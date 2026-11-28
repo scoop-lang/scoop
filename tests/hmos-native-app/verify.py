@@ -82,6 +82,10 @@ class Validation:
     def execute(self, name, path, *, arguments=(), variables=(), expected=None):
         remote = self.send(name, path)
         command = shlex.join(["env", *variables, remote, *arguments])
+        if os.name == "nt" and not command.isascii():
+            # HDC's narrow Windows argv uses the system code page.
+            encoded = "".join(f"\\{byte:03o}" for byte in command.encode("utf-8"))
+            command = "sh -c \"$(printf '" + encoded + "')\""
         output = self.command(
             f"run-{name}",
             [

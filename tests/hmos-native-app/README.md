@@ -12,6 +12,8 @@ python3 tests/hmos-native-app/verify.py \
 
 macOS 开发构建的 `scoopc` 需要可加载配套 LLVM；使用 [LLVM 准备说明](../../scripts/README.md) 中的 RPATH 设置。Windows 使用 `--scoop <安装根>/bin/sco.exe`。路径通过进程参数传递，设备命令按设备 shell 转义，不使用宿主 shell。
 
+本次 Windows 环境的 HDC 将命令行中的中文参数转换成了 `?`。验证脚本对非 ASCII 设备命令使用 ASCII 的八进制转义传输，再由设备上的 `printf` 恢复 UTF-8；程序仍收到真实的中文参数，无需改变宿主的系统代码页。
+
 默认依次运行以下各组；`--case` 可重复指定，修复局部问题时只运行受影响项：
 
 - `smoke`：UTF-8 argv、GC、异常展开和 finally，消费预编译 core。
