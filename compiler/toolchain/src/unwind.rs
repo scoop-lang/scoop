@@ -30,6 +30,17 @@ pub fn runtime_unwind_include(
         .selection
         .backend()
         .contract();
+    if scoop_target_data::definition(target.id())
+        .is_some_and(|definition| definition.os == scoop_target_data::TargetOs::Hmos)
+    {
+        if prefix.is_some() {
+            return Err(ToolchainError::new(
+                scoop_source::DiagnosticCode::E2307,
+                "HMOS uses the selected OHOS SDK unwinder and Clang unwind headers".into(),
+            ));
+        }
+        return Ok(None);
+    }
     if backend.unwind_provider == scoop_lir::UnwindProviderV1::DarwinLibSystem {
         if prefix.is_some() {
             return Err(ToolchainError::new(

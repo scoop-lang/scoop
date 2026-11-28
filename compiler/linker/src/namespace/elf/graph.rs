@@ -301,6 +301,9 @@ impl ElfNamespace {
         for id in &self.selected {
             let provider = &self.providers[id];
             self.needed.insert(provider.name.clone());
+            if !self.include_library_rpaths {
+                continue;
+            }
             self.rpaths.insert(
                 provider
                     .locator

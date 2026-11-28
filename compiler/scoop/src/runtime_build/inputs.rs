@@ -104,6 +104,7 @@ impl Inputs {
                 Some(deployment.minimum_os().packed())
             }
             scoop_lir::CBridgePlatformContractV1::Linux { .. }
+            | scoop_lir::CBridgePlatformContractV1::Hmos { .. }
             | scoop_lir::CBridgePlatformContractV1::Windows { .. } => None,
         };
         let key = serde_json::to_vec(&(

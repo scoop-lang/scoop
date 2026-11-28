@@ -29,6 +29,13 @@ enum PlatformRecord {
         compiler: LinuxCompilerRecord,
         configuration: [u8; 32],
     },
+    Hmos {
+        native_sysroot: HostPathCarrier,
+        search_path: HostPathCarrier,
+        system_root: Option<HostPathCarrier>,
+        version: [u32; 3],
+        configuration: [u8; 32],
+    },
     Windows {
         native_sysroot: Option<HostPathCarrier>,
         includes: Vec<HostPathCarrier>,
@@ -52,6 +59,24 @@ impl InvocationRecord {
         c: &ValidatedCBridgeToolchainInvocation,
     ) -> Result<Self, ToolchainError> {
         let platform = match c.profile().contract().platform() {
+            CBridgePlatformContractV1::Hmos { compiler } => {
+                let command = c.driver_command();
+                let environment = |name| {
+                    command
+                        .get_envs()
+                        .find(|(key, _)| *key == name)
+                        .and_then(|(_, value)| value)
+                };
+                PlatformRecord::Hmos {
+                    native_sysroot: path(c.native_sysroot().expect("HMOS sysroot"))?,
+                    search_path: path(Path::new(environment("PATH").expect("HMOS PATH")))?,
+                    system_root: environment("SystemRoot")
+                        .map(|value| path(Path::new(value)))
+                        .transpose()?,
+                    version: compiler.version(),
+                    configuration: *compiler.inputs().as_array(),
+                }
+            }
             CBridgePlatformContractV1::Windows { compiler } => {
                 let environment = c
                     .windows_environment()
@@ -147,6 +172,36 @@ impl InvocationRecord {
             .to_path_buf()
             .map_err(|cause| error(scoop_source::DiagnosticCode::E2502, cause))?;
         match self.platform {
+            PlatformRecord::Hmos {
+                native_sysroot,
+                search_path,
+                system_root,
+                version,
+                configuration,
+            } => {
+                let decode = |path: HostPathCarrier| {
+                    path.to_path_buf()
+                        .map_err(|cause| error(scoop_source::DiagnosticCode::E2502, cause))
+                };
+                let compiler = scoop_lir::ClangCompilerIdentityV1::new(
+                    version,
+                    Digest256::from_array(configuration),
+                );
+                let profile = scoop_target_data::hmos_c_bridge_profile(target, compiler)
+                    .map_err(|cause| error(scoop_source::DiagnosticCode::E2502, cause))?;
+                ValidatedCBridgeToolchainInvocation::new_hmos(
+                    target,
+                    profile,
+                    driver,
+                    decode(native_sysroot)?,
+                    decode(search_path)?.into_os_string(),
+                    system_root
+                        .map(decode)
+                        .transpose()?
+                        .map(PathBuf::into_os_string),
+                )
+                .map_err(|cause| error(scoop_source::DiagnosticCode::E2502, cause))
+            }
             PlatformRecord::Windows {
                 native_sysroot,
                 includes,

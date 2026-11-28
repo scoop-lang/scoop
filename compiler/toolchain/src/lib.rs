@@ -24,6 +24,7 @@ mod cxx;
 mod final_link;
 mod generators;
 pub use generators::{GeneratorPrograms, record_generator_input};
+mod hmos;
 mod linux_c;
 mod linux_target;
 mod windows_c;
@@ -50,8 +51,8 @@ mod windows_resource;
 
 pub use cxx::ValidatedCxxToolchain;
 pub use final_link::{
-    ElfLinkInputs, FinalLinkOptions, FinalOutputKind, LinkMode, LinuxFinalLinkProfile,
-    ValidatedFinalLinkProfile, WindowsFinalLinkProfile,
+    ElfLinkInputs, FinalLinkOptions, FinalOutputKind, HmosFinalLinkProfile, LinkMode,
+    LinuxFinalLinkProfile, ValidatedFinalLinkProfile, WindowsFinalLinkProfile,
 };
 pub use linux_c::resolve_linux_c_toolchain;
 pub use native::{

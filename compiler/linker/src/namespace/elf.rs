@@ -46,6 +46,7 @@ pub(crate) struct ElfNamespace {
     pub expanded: BTreeSet<NativeInputId>,
     pub edges: BTreeMap<NativeInputId, Vec<NativeInputId>>,
     pub rpaths: BTreeSet<PathBuf>,
+    include_library_rpaths: bool,
     pub paths: Vec<PathBuf>,
     pub needed: BTreeSet<String>,
 }
@@ -73,6 +74,7 @@ impl ElfNamespace {
             expanded: BTreeSet::new(),
             edges: BTreeMap::new(),
             rpaths: BTreeSet::new(),
+            include_library_rpaths: elf.include_library_rpaths,
             bindings: BTreeMap::new(),
             paths: elf.system_paths.to_vec(),
             needed: BTreeSet::new(),

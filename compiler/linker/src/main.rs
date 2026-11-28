@@ -33,7 +33,7 @@ struct Cli {
     cc: Option<PathBuf>,
     #[arg(long)]
     cxx: Option<PathBuf>,
-    /// Darwin LLD or Windows linker executable.
+    /// Darwin/HMOS LLD or Windows linker executable.
     #[arg(long)]
     linker: Option<PathBuf>,
     #[arg(long)]

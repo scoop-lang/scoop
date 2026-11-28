@@ -19,6 +19,15 @@ WINDOWS = "x86_64-pc-windows-msvc-ucrt"
 
 
 class SysrootSelectionTests(unittest.TestCase):
+    def test_hmos_initial_base_uses_its_own_os_and_complete_dependency_graph(self):
+        target = "aarch64-unknown-linux-ohos"
+        with tempfile.TemporaryDirectory() as temporary:
+            order = cone_order(prepare_sysroot.ROOT / "sysroot", Path(temporary), target)
+        self.assertEqual(set(order), {"scoop.core", "scoop.std", "scoop.test"})
+        self.assertEqual(order[0], "scoop.core")
+        self.assertTrue(prepare_sysroot.matches_target({"os": "hmos", "env": "ohos"}, target))
+        self.assertFalse(prepare_sysroot.matches_target({"os": "linux"}, target))
+
     def test_builtin_dependency_order_selects_production_target_edges(self):
         manifest = {
             "dependencies": {

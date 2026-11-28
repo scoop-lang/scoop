@@ -1,0 +1,16 @@
+schema = 1
+
+[cone]
+group = "dev.scoop.hmos"
+name = "native-app-probe"
+version = "0.1.0"
+kind = "native-app"
+
+[native]
+cxx = true
+
+[[native.sources]]
+path = "native/probe.cpp"
+
+[[native.libraries]]
+name = "m"

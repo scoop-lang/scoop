@@ -65,6 +65,7 @@ fn target_os(value: &str) -> &'static str {
         "darwin" => "Darwin",
         "ios" => "Ios",
         "linux" => "Linux",
+        "hmos" => "Hmos",
         "windows" => "Windows",
         _ => panic!("unsupported target OS {value:?}"),
     }
@@ -97,6 +98,7 @@ fn final_link_family(value: &str) -> &'static str {
     match value {
         "Darwin" => "apple",
         "Linux" => "linux",
+        "Hmos" => "hmos",
         "Windows" => "windows",
         _ => panic!("unsupported final-link profile {value:?}"),
     }
@@ -108,6 +110,7 @@ fn deployment(value: &str) -> (&'static str, &'static str) {
         "Ios" => ("ios", "Apple(crate::ApplePlatform::Ios)"),
         "IosSimulator" => ("ios", "Apple(crate::ApplePlatform::IosSimulator)"),
         "Linux" => ("linux", "Linux"),
+        "Hmos" => ("hmos", "Hmos"),
         "Windows" => ("windows", "Windows"),
         _ => panic!("unsupported deployment profile {value:?}"),
     }
@@ -117,6 +120,7 @@ fn native_environment_family(value: &str) -> &'static str {
     match value {
         "Darwin" => "apple",
         "LinuxGnu" | "LinuxMusl" => "linux",
+        "Hmos" => "hmos",
         "MicrosoftUcrt" | "LlvmMingwMsvcrt" | "LlvmMingwUcrt" => "windows",
         _ => panic!("unsupported native environment {value:?}"),
     }

@@ -13,9 +13,9 @@ pub(super) enum RuntimeDeployment {
 impl RuntimeDeployment {
     pub fn for_toolchain(toolchain: &CBridgeToolchainProfileV1) -> Self {
         match toolchain.contract().platform() {
-            CBridgePlatformContractV1::Linux { .. } | CBridgePlatformContractV1::Windows { .. } => {
-                Self::TargetBaseline
-            }
+            CBridgePlatformContractV1::Linux { .. }
+            | CBridgePlatformContractV1::Hmos { .. }
+            | CBridgePlatformContractV1::Windows { .. } => Self::TargetBaseline,
             CBridgePlatformContractV1::Darwin { deployment, .. } => {
                 Self::Darwin(deployment.minimum_os())
             }

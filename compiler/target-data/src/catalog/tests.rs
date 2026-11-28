@@ -1,6 +1,27 @@
 use scoop_lir::NativeSymbolNormalization;
 
 #[test]
+fn hmos_has_independent_identity_and_reuses_the_aapcs64_backend() {
+    let target = crate::named_target("aarch64-unknown-linux-ohos").unwrap();
+    assert_eq!(
+        (target.source_os(), target.source_arch(), target.env),
+        ("hmos", "aarch64", "ohos")
+    );
+    assert_eq!(target.native_environment, crate::NativeEnvironment::Hmos);
+    assert_eq!(target.final_link, crate::FinalLinkProfile::Hmos);
+    assert_eq!(target.native_environment.c_long_size_bytes(), 8);
+    assert_eq!(
+        target.selection.backend(),
+        crate::LINUX_AARCH64_GNU_LLVM_22_1.backend()
+    );
+    assert_ne!(
+        target.selection.target().id(),
+        crate::LINUX_AARCH64_MUSL.id()
+    );
+    assert_eq!(target.llvm_triple, "aarch64-unknown-linux-ohos");
+}
+
+#[test]
 fn backend_machine_policies_are_explicit_catalog_contracts() {
     assert_eq!(
         crate::LLVM_22_1_DARWIN_AARCH64.contract().red_zone,
@@ -76,15 +97,20 @@ fn spelling_and_host_selection_use_the_complete_catalog() {
                 crate::DeploymentProfile::Linux,
                 crate::FinalLinkProfile::Linux
             ) | (
+                crate::TargetOs::Hmos,
+                crate::DeploymentProfile::Hmos,
+                crate::FinalLinkProfile::Hmos
+            ) | (
                 crate::TargetOs::Windows,
                 crate::DeploymentProfile::Windows,
                 crate::FinalLinkProfile::Windows
             )
         ));
         let expected_debug_information = match target.os {
-            crate::TargetOs::Darwin | crate::TargetOs::Ios | crate::TargetOs::Linux => {
-                scoop_lir::BackendDebugInformationFormatV1::Dwarf5
-            }
+            crate::TargetOs::Darwin
+            | crate::TargetOs::Ios
+            | crate::TargetOs::Linux
+            | crate::TargetOs::Hmos => scoop_lir::BackendDebugInformationFormatV1::Dwarf5,
             crate::TargetOs::Windows => scoop_lir::BackendDebugInformationFormatV1::CodeView,
         };
         assert_eq!(

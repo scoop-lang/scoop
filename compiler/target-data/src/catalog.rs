@@ -6,6 +6,7 @@ pub enum TargetOs {
     Darwin,
     Ios,
     Linux,
+    Hmos,
     Windows,
 }
 
@@ -15,6 +16,7 @@ impl TargetOs {
             Self::Darwin => "darwin",
             Self::Ios => "ios",
             Self::Linux => "linux",
+            Self::Hmos => "hmos",
             Self::Windows => "windows",
         }
     }
@@ -25,6 +27,7 @@ pub enum NativeEnvironment {
     Darwin,
     LinuxGnu,
     LinuxMusl,
+    Hmos,
     MicrosoftUcrt,
     LlvmMingwMsvcrt,
     LlvmMingwUcrt,
@@ -34,6 +37,7 @@ pub enum NativeEnvironment {
 pub enum FinalLinkProfile {
     Darwin,
     Linux,
+    Hmos,
     Windows,
 }
 
@@ -41,6 +45,7 @@ pub enum FinalLinkProfile {
 pub enum DeploymentProfile {
     Apple(crate::ApplePlatform),
     Linux,
+    Hmos,
     Windows,
 }
 
@@ -49,6 +54,7 @@ impl FinalLinkProfile {
         match self {
             Self::Darwin => "darwin",
             Self::Linux => "linux",
+            Self::Hmos => "hmos",
             Self::Windows => "windows",
         }
     }
@@ -62,7 +68,7 @@ impl NativeEnvironment {
     /// Width of the target C ABI's `long` type in bytes.
     pub const fn c_long_size_bytes(self) -> u8 {
         match self {
-            Self::Darwin | Self::LinuxGnu | Self::LinuxMusl => 8,
+            Self::Darwin | Self::LinuxGnu | Self::LinuxMusl | Self::Hmos => 8,
             Self::MicrosoftUcrt | Self::LlvmMingwMsvcrt | Self::LlvmMingwUcrt => 4,
         }
     }
@@ -111,7 +117,7 @@ impl TargetDefinition {
     pub const fn apple_platform(self) -> Option<crate::ApplePlatform> {
         match self.deployment {
             DeploymentProfile::Apple(platform) => Some(platform),
-            DeploymentProfile::Linux | DeploymentProfile::Windows => None,
+            DeploymentProfile::Linux | DeploymentProfile::Hmos | DeploymentProfile::Windows => None,
         }
     }
 

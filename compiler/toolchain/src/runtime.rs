@@ -62,7 +62,7 @@ impl ValidatedRuntimeBuildProfile {
                 sources::UNIX_TRACE,
                 sources::DARWIN_THREAD_VM_OPS,
             ),
-            TargetOs::Linux => (
+            TargetOs::Linux | TargetOs::Hmos => (
                 sources::LINUX_OS,
                 &["-pthread"],
                 sources::UNIX_TRACE,
@@ -109,7 +109,7 @@ impl ValidatedRuntimeBuildProfile {
         };
         let (loaded_image, trace_loader, metadata_image_ops_flag): (&[&str], &[&str], &str) =
             match (definition.os, target.native_object_format()) {
-                (TargetOs::Linux, NativeObjectFormat::Elf64) => (
+                (TargetOs::Linux | TargetOs::Hmos, NativeObjectFormat::Elf64) => (
                     sources::LINUX_ELF_LOADED_IMAGE,
                     sources::LINUX_ELF_TRACE_LOADER,
                     sources::LINUX_ELF_METADATA_IMAGE_OPS,

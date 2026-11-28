@@ -56,6 +56,14 @@ pub(super) fn check_relocation_and_compatible_toolchains(
 
 fn compatible_consumer(target: &ResolvedTargetProfile) -> CBridgeToolchainProfileV1 {
     match target.c_bridge_toolchain().profile().contract().platform() {
+        CBridgePlatformContractV1::Hmos { compiler } => scoop_target_data::hmos_c_bridge_profile(
+            target.lir_target(),
+            scoop_lir::ClangCompilerIdentityV1::new(
+                compiler.version(),
+                scoop_wire::sha256(b"compatible HMOS consumer"),
+            ),
+        )
+        .unwrap(),
         scoop_lir::CBridgePlatformContractV1::Windows { compiler } => {
             scoop_target_data::windows_c_bridge_profile(
                 target.lir_target(),

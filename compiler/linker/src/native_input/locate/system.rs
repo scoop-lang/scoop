@@ -11,6 +11,7 @@ pub(super) fn find(
     match profile {
         ValidatedFinalLinkProfile::Darwin(_) => darwin(key, profile, observed),
         ValidatedFinalLinkProfile::Linux(linux) => linux_library(key, profile, linux),
+        ValidatedFinalLinkProfile::Hmos(hmos) => hmos_library(key, profile, hmos, observed),
         ValidatedFinalLinkProfile::Windows(windows) => {
             super::windows::system(key, profile, windows, observed)
         }
@@ -228,4 +229,43 @@ fn missing(key: &NativeLinkRequirementKey, profile: &ValidatedFinalLinkProfile) 
             profile.canonical_triple()
         ),
     )
+}
+
+fn hmos_library(
+    key: &NativeLinkRequirementKey,
+    profile: &ValidatedFinalLinkProfile,
+    hmos: &scoop_toolchain::HmosFinalLinkProfile,
+    observed: &mut Vec<PathBuf>,
+) -> Result<LibraryResolution, LinkError> {
+    let requested = key.library().as_str();
+    if key.kind() == NativeLibraryKind::Framework {
+        return Err(missing(key, profile));
+    }
+    let alias = key.kind() != NativeLibraryKind::StaticArchive
+        && matches!(requested, "m" | "pthread" | "dl" | "rt" | "util");
+    let name = if alias { "c" } else { requested };
+    let candidates = match key.kind() {
+        NativeLibraryKind::StaticArchive => vec![(format!("lib{name}.a"), NativeFileKind::Archive)],
+        NativeLibraryKind::Dynamic => vec![(format!("lib{name}.so"), NativeFileKind::SharedObject)],
+        NativeLibraryKind::TargetDefault => vec![
+            (format!("lib{name}.so"), NativeFileKind::SharedObject),
+            (format!("lib{name}.a"), NativeFileKind::Archive),
+        ],
+        NativeLibraryKind::Framework => unreachable!("framework rejected above"),
+    };
+    for (file, kind) in candidates {
+        let path = hmos.system_library_directory().join(file);
+        observed.push(path.clone());
+        if path
+            .try_exists()
+            .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?
+        {
+            return Ok(LibraryResolution {
+                files: vec![read(&path, kind, profile, true)?],
+                scripts: Vec::new(),
+                system_alias: alias,
+            });
+        }
+    }
+    Err(missing(key, profile))
 }
