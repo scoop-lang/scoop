@@ -48,8 +48,26 @@ fn records(cache: &ArtifactCacheRoot) -> Vec<(std::path::PathBuf, std::time::Sys
 #[test]
 fn summaries_reuse_records_and_follow_actual_artifact_updates() {
     let temp = tempfile::tempdir().unwrap();
+    check_summary_updates(&temp.path().join("cache"));
+}
+
+#[cfg(windows)]
+#[test]
+fn long_artifact_summary_cache_publishes_and_reuses_updates() {
+    let temp = tempfile::tempdir().unwrap();
+    let cache = temp
+        .path()
+        .join("artifact 缓存-".repeat(12))
+        .join("artifact 缓存-".repeat(12));
+    assert!(cache.to_string_lossy().encode_utf16().count() > 260);
+    assert!(!cache.to_string_lossy().starts_with(r"\\?\"));
+    check_summary_updates(&cache);
+}
+
+fn check_summary_updates(cache_root: &Path) {
+    let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("library.slib");
-    let cache = ArtifactCacheRoot::new(temp.path().join("cache")).unwrap();
+    let cache = ArtifactCacheRoot::new(cache_root).unwrap();
     write_artifact(&path, "first", UNIX_EPOCH - Duration::from_secs(1));
     let first = cache.load_artifact(&path, TARGET).unwrap();
     let before = records(&cache);
