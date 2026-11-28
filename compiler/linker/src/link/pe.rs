@@ -40,7 +40,11 @@ pub(super) fn link(
         arguments.push(path.as_os_str().to_owned());
         paths.push(path);
     }
-    response::write_pe_arguments(directory, &arguments, profile.microsoft())?;
+    response::write_linker_arguments(
+        directory,
+        arguments.iter().map(|argument| argument.as_os_str()),
+        cfg!(windows) || profile.microsoft(),
+    )?;
     let mut command = if profile.import_library_path(candidate).is_some() {
         profile.command(directory, candidate)
     } else {

@@ -1,4 +1,5 @@
 use super::*;
+use object::{Object, ObjectSymbol};
 use scoop_process::CommandExt;
 
 #[test]
@@ -14,7 +15,7 @@ fn long_link_archive_cache_publishes_and_reuses_real_objects() {
     let object = directory.path().join("entry.o");
     std::fs::write(&source, "int scoop_app_init(void) { return 0; }\n").unwrap();
     let clang = std::env::var_os("SCOOP_TEST_CLANG").unwrap_or_else(|| "clang".into());
-    let output = std::process::Command::new(clang)
+    let output = std::process::Command::new(&clang)
         .args(["-target", "aarch64-unknown-linux-ohos", "-c"])
         .arg(&source)
         .arg("-o")
@@ -41,5 +42,29 @@ fn long_link_archive_cache_publishes_and_reuses_real_objects() {
     assert_eq!(
         std::fs::metadata(&second[0]).unwrap().modified().unwrap(),
         modified
+    );
+
+    super::super::response::write_paths(directory.path(), &first).unwrap();
+    let library = directory.path().join("libscoop_app.so");
+    let linker =
+        PathBuf::from(clang).with_file_name(scoop_toolchain::host_executable_name("ld.lld"));
+    let output = std::process::Command::new(linker)
+        .current_dir(directory.path())
+        .args(["-shared", "@objects.rsp", "-o"])
+        .arg(&library)
+        .scoop_output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let bytes = std::fs::read(library).unwrap();
+    let linked = object::File::parse(bytes.as_slice()).unwrap();
+    assert_eq!(linked.architecture(), object::Architecture::Aarch64);
+    assert!(
+        linked
+            .dynamic_symbols()
+            .any(|symbol| symbol.name().unwrap() == "scoop_app_init")
     );
 }
