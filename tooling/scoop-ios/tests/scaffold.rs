@@ -25,6 +25,7 @@ fn creates_a_runnable_project_without_xcode_or_a_build() {
     );
     let manifest = fs::read_to_string(project.join("Cone.toml")).unwrap();
     assert!(manifest.contains("kind = \"native-app\""));
+    assert!(manifest.contains("\"scoop:scoop.ui.style.liquidglass\""));
     assert!(
         fs::read_to_string(project.join("ios/App.xcconfig"))
             .unwrap()

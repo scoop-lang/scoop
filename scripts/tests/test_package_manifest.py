@@ -19,9 +19,13 @@ class ManifestTests(unittest.TestCase):
         root.mkdir()
         targets = list(host_definition(host)["distribution_targets"])
         components = ["sources", "vendor", "bin-" + host]
+        if any(TARGETS[target]["os"] == "ios" for target in targets):
+            components.append("ios")
         for target in targets:
+            if TARGETS[target]["os"] == "ios":
+                continue
             components.append("lib-base-" + target)
-            if "musl" not in target and TARGETS[target]["os"] != "ios":
+            if "musl" not in target:
                 components.append("lib-gui-" + target)
             if "llvm-mingw" in target:
                 components.append("native-" + target)
@@ -62,9 +66,15 @@ class ManifestTests(unittest.TestCase):
             actual = tomllib.loads((root / "manifest.toml").read_text())
             self.assertEqual(set(actual["hosts"]), set(hosts))
             self.assertEqual(set(actual["targets"]), set(TARGETS))
+            self.assertEqual(actual["hosts"]["aarch64-apple-darwin"]["ios"], "ios")
+            self.assertEqual(
+                [h for h, info in actual["hosts"].items() if "ios" in info],
+                ["aarch64-apple-darwin"],
+            )
             for target in ("aarch64-apple-ios", "aarch64-apple-ios-sim"):
                 self.assertIn(target, actual["hosts"]["aarch64-apple-darwin"]["targets"])
-                self.assertEqual(actual["targets"][target]["base"], f"lib-base-{target}")
+                self.assertEqual(actual["targets"][target]["base"], "ios")
+                self.assertNotIn(f"lib-base-{target}", actual["archives"])
                 self.assertNotIn("gui", actual["targets"][target])
                 self.assertNotIn("system_cones", actual["targets"][target]["requirements"])
             for arch in ("x86_64", "aarch64"):

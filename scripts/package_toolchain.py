@@ -37,6 +37,7 @@ from prepare_gtk import LINK_INPUTS as GTK_LINK_INPUTS
 from prepare_sysroot import cone_order, target_dependencies
 from prepare_tray import LINK_INPUTS as TRAY_LINK_INPUTS
 from target_catalog import (
+    IOS_TARGETS,
     LINUX_GNU_TARGETS,
     NATIVE_TARGETS,
     TARGETS,
@@ -68,11 +69,27 @@ def run_script(name, arguments, environment):
 def prepare_targets(args, targets, binaries, environment):
     sysroot = ROOT / "sysroot"
     for target in targets:
-        native = (
-            prepare_desktop_dependencies(args, target, sysroot, environment)
-            if target in NATIVE_TARGETS
-            else []
-        )
+        if target in IOS_TARGETS:
+            run_script(
+                "prepare_ios_ui.py",
+                [
+                    "--target",
+                    target,
+                    "--sysroot",
+                    sysroot,
+                    "--binaries",
+                    binaries[0].parent,
+                    "--build-dir",
+                    args.work_dir,
+                    "--gn",
+                    args.gn,
+                    "--jobs",
+                    args.jobs,
+                ],
+                environment,
+            )
+            continue
+        native = prepare_desktop_dependencies(args, target, sysroot, environment)
         run_script(
             "prepare_sysroot.py",
             [
@@ -405,10 +422,19 @@ def assemble_base_libraries(root, target, args, cones):
                 shutil.copy2(
                     source / component / "lib" / name, destination / component / "lib" / name
                 )
-    ios_text = TARGETS[target]["os"] == "ios" and "scoop.charset" in cones
-    if ios_text:
-        shutil.copy2(source / RUST_TEXT_LIBRARY, destination / RUST_TEXT_LIBRARY)
-    package_licenses.collect_base_libraries(root, sysroot, target, ios_text=ios_text)
+    elif target in IOS_TARGETS:
+        for library in (
+            RUST_TEXT_LIBRARY,
+            "liburiparser.a",
+            "libpcre2-8.a",
+            SKIA_LIBRARY,
+            "openssl/lib/libcrypto.a",
+        ):
+            path = destination / library
+            path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source / library, path)
+        return
+    package_licenses.collect_base_libraries(root, sysroot, target)
 
 
 def assemble_gui_libraries(root, target, args, cones):
@@ -419,15 +445,14 @@ def assemble_gui_libraries(root, target, args, cones):
     destination.mkdir(parents=True)
     for cone in cones:
         shutil.copy2(source / f"{cone}.slib", destination / f"{cone}.slib")
-    ios_skia = TARGETS[target]["os"] == "ios" and "scoop.graphics" in cones
-    if target in SKIA_TARGETS or ios_skia:
+    if target in SKIA_TARGETS:
         shutil.copy2(source / SKIA_LIBRARY, destination / SKIA_LIBRARY)
     if target in LINUX_GNU_TARGETS:
         for library in GTK_LINK_INPUTS:
             shutil.copy2(source / library, destination / library)
         for library in TRAY_LINK_INPUTS:
             shutil.copy2(source / library, destination / library)
-    package_licenses.collect_gui_libraries(root, sysroot, target, ios_skia=ios_skia)
+    package_licenses.collect_gui_libraries(root, sysroot, target)
 
 
 def assemble_bin(root, targets, args, release, extension, orders, python_version, native):
@@ -507,7 +532,11 @@ def assemble_bin(root, targets, args, release, extension, orders, python_version
         manifest += [
             f"{key} = {json.dumps(value)}" for key, value in release["targets"][target].items()
         ]
-        base_cones, gui_cones = split_gui_cones(sysroot, orders[target], target)
+        base_cones, gui_cones = (
+            (orders[target], [])
+            if target in IOS_TARGETS
+            else split_gui_cones(sysroot, orders[target], target)
+        )
         manifest.append(f"cones = {json.dumps(base_cones)}")
         manifest.append(f"gui_cones = {json.dumps(gui_cones)}")
         (plan / f"{target}.list").write_text("\n".join(base_cones) + "\n", encoding="utf-8")
@@ -848,7 +877,11 @@ def build_release(parser, args, release, host_system):
         assemble_sources(sources_root, args)
         publish(f"bin-{args.host}", bin_root)
         publish("sources", sources_root)
+        ios_root = base / "ios"
         for target in targets:
+            if target in IOS_TARGETS:
+                assemble_base_libraries(ios_root, target, args, orders[target])
+                continue
             base_cones, gui_cones = split_gui_cones(sysroot, orders[target], target)
             lib_root = base / f"lib-base-{target}"
             assemble_base_libraries(lib_root, target, args, base_cones)
@@ -861,6 +894,9 @@ def build_release(parser, args, release, host_system):
                 native_root = base / f"native-{target}"
                 package_windows.stage_target_sdk(native_root, target, args)
                 publish(f"native-{target}", native_root)
+        if ios_root.exists():
+            package_licenses.collect_ios_libraries(ios_root, sysroot)
+            publish("ios", ios_root)
         vendor_root = base / "vendor"
         assemble_vendor(vendor_root, args)
         publish("vendor", vendor_root)

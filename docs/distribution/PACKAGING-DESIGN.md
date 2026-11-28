@@ -33,7 +33,7 @@ Scoop 仓库继续负责依赖维护、编译、目标资源、发行组件和 m
 - `native/text_backend/` 的 Scoop Rust 适配代码和自有头放入 sources；其 encoding_rs、ICU4X 等依赖源码放入 vendor。
 - LLVM、Skia、OpenSSL 等上游源码及对上游应用的补丁归 vendor。现有 `llvm-sources` 合入 vendor；包括从 `scripts/patches/` 组装的 LLDB 补丁。
 - 第一阶段公开 Scoop FFI 头仍随默认 sources 安装。未来允许省略 sources 时，先将应用编译必需的公开头移入必装组件。
-- 二进制库所需随附许可归对应 bin／base／GUI／native 组件；vendor 另带其上游源码许可，普通安装不靠下载 vendor 获得二进制发行的必要通知。
+- 二进制库所需随附许可归对应 bin／base／GUI／iOS／native 组件；vendor 另带其上游源码许可，普通安装不靠下载 vendor 获得二进制发行的必要通知。
 
 LSP 继续从 `.slib` 获取依赖语义，从 `src/<name>/Cone.toml` 及生产源码建立导航映射。sources 保持与二进制组件一致的发行版本和逻辑路径；该操作不编译 native 或上游库，不要求 vendor。文档生成同样只消费所选库的自有源码和预编译依赖。
 

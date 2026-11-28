@@ -1,22 +1,39 @@
 package __PACKAGE__
 
-@CLayout
-private struct CounterApi(val increment: FunPtr<(Ptr<Unit>) -> Int>, val context: Ptr<Unit>)
+import scoop.graphics.text.TextAlignment
+import scoop.ui.*
+import scoop.ui.component.*
+import scoop.ui.style.ThemeMode
+import scoop.ui.style.ThemeSource
+import scoop.ui.style.liquidglass.liquidGlassTheme
 
-private class Counter {
-    private var count = 0
+internal val appTheme = ThemeSource(liquidGlassTheme())
 
-    fun increment(): Int {
-        count += 1
-        return count
-    }
+internal fun useDarkAppearance(dark: Boolean) {
+    val mode = if (dark) ThemeMode.Dark else ThemeMode.Light
+    if (appTheme.current.value.tokens.mode != mode) appTheme.current.value = liquidGlassTheme(mode)
 }
 
-@Unsafe
-fun appInit(hostApi: Ptr<Unit>, outAppApi: Ptr<Unit>) {
-    val counter = Counter()
-    val increment = foreignCallback<(Ptr<Unit>) -> Int>(
-        { counter.increment() }, 0L, ForeignCallbackMode.Reusable
-    )
-    outAppApi.cast<CounterApi>().store(CounterApi(increment.function, increment.context))
+internal class Counter(scope: ComponentScope) : Component(scope) {
+    private val count = state(0)
+
+    public override fun render(): View {
+        val count = this.count
+        val controls = column {
+            spacing = 20.0
+            label(count.value.toString()) {
+                settings { alignment = TextAlignment.Center }
+                style {
+                    fontSize = Some(56.0)
+                    weight = Some(600)
+                }
+                semantics = ComponentSemantics(automationId = Some("counter-value"))
+            }
+            button("Increment", { count.value += 1 }) {
+                size = ButtonSize.Lg
+                semantics = ComponentSemantics(automationId = Some("counter-increment"))
+            }
+        }
+        return frame(controls) { maxWidth = Some(156.0) }
+    }
 }

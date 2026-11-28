@@ -80,8 +80,13 @@ export TMPDIR="$scoop_work/scratch" TMP="$scoop_work/scratch" TEMP="$scoop_work/
 
 # Target triples contain no whitespace; Cone paths are read one per line.
 for scoop_target in $scoop_targets; do
-    scoop_installed "$scoop_target" ||
-        scoop_error "target $scoop_target is not installed: extract scoop-$scoop_version-lib-base-$scoop_target.tar.xz into $scoop_root first"
+    if ! scoop_installed "$scoop_target"; then
+        case $scoop_target in
+            aarch64-apple-ios|aarch64-apple-ios-sim) scoop_package=ios ;;
+            *) scoop_package=lib-base-$scoop_target ;;
+        esac
+        scoop_error "target $scoop_target is not installed: extract scoop-$scoop_version-$scoop_package.tar.xz into $scoop_root first"
+    fi
 
     printf 'Generating API documentation for %s\n' "$scoop_target"
     set -- doc

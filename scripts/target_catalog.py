@@ -29,6 +29,13 @@ NATIVE_TARGETS = {
     if name in _DISTRIBUTION_TARGETS and target["os"] != "ios"
 }
 IOS_TARGETS = tuple(name for name, target in TARGETS.items() if target["os"] == "ios")
+IOS_NATIVE_TARGETS = dict.fromkeys(IOS_TARGETS, ("Darwin", "/usr/bin/clang"))
+
+
+def ios_sdk(target):
+    return "iphonesimulator" if TARGETS[target]["env"] == "simulator" else "iphoneos"
+
+
 LINUX_GNU_TARGETS = tuple(
     name for name, target in TARGETS.items() if target["native_environment"] == "LinuxGnu"
 )

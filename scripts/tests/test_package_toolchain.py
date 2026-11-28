@@ -473,18 +473,27 @@ class ComponentArchiveTests(unittest.TestCase):
         for target in ("aarch64-apple-ios", "aarch64-apple-ios-sim"):
             with self.subTest(target=target), tempfile.TemporaryDirectory() as temporary:
                 work = Path(temporary)
-                args = SimpleNamespace(work_dir=work, jobs=2)
+                args = SimpleNamespace(work_dir=work, jobs=2, gn="gn")
                 with patch.object(package_toolchain, "run_script") as run:
                     package_toolchain.prepare_targets(args, [target], [work / "scoop"], {})
-                run.assert_called_once()
                 script, arguments, _ = run.call_args.args
-                self.assertEqual(script, "prepare_sysroot.py")
+                self.assertEqual(script, "prepare_ios_ui.py")
                 self.assertEqual(arguments[arguments.index("--target") + 1], target)
                 sysroot = package_toolchain.ROOT / "sysroot"
                 order = cone_order(sysroot, work, target)
-                base, gui = package_toolchain.split_gui_cones(sysroot, order, target)
-                self.assertEqual(set(base), {"scoop.core", "scoop.std", "scoop.os.ios"})
-                self.assertEqual(gui, [])
+                self.assertTrue(
+                    {
+                        "scoop.core",
+                        "scoop.os.ios",
+                        "scoop.crypto",
+                        "scoop.regex",
+                        "scoop.url",
+                        "scoop.graphics",
+                        "scoop.ui.component",
+                        "scoop.ui.style.shadcn",
+                    }.issubset(order)
+                )
+                self.assertNotIn("scoop.desktop", order)
 
     def test_packaging_builds_system_libraries_and_runtime(self):
         for target in (

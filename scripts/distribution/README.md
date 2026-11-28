@@ -2,7 +2,10 @@
 
 Windows 的主驱动名为 `sco.exe`，在 PowerShell 中使用 `sco --version`、`sco run main.scoop`、`sco pm` 和 `sco example`。macOS／Linux 仍使用 `scoop`；下文示例中的 `scoop` 在 Windows 上替换为 `sco`。其余程序名不变：`scoopc.exe`、`scoop-link.exe`、`scoop-lsp.exe`、`scoop-pm.exe` 以及 `commands/scoop-example.exe`。Windows 工具包不提供 `scoop.exe` 别名，避免与同名包管理器冲突。
 
-发行按组件分包：每个 release 提供每宿主的 `scoop-<version>-bin-<host>.tar.xz`、全局一份的 `scoop-<version>-sources.tar.xz`，以及每目标的 `scoop-<version>-lib-base-<target>.tar.xz`（非 GUI 系统库与 runtime）和 `scoop-<version>-lib-gui-<target>.tar.xz`（`scoop.window`、`scoop.graphics`、`scoop.ui` 等 GUI 系统库及 Skia 等 native 库）。不开发 GUI 程序时可以只安装 lib-base 包；lib-gui 包须与同目标的 lib-base 包一起安装。各归档直接包含安装根内容，将同一版本的组件归档解压到同一安装根（默认 `~/.scoop`）即为完整安装，再运行 post-install 生成离线 API 文档，最后把 `~/.scoop/bin` 加入 PATH。同一 release 的包按相同版本号成组安装，不跨版本混装；bin 包包含所需 LLVM／LLDB 工具、Python 和动态依赖；完整开发 SDK 不进入运行包。macOS／Linux 可以使用官网安装脚本自动完成：
+发行按组件分包：每个 release 提供每宿主的 `scoop-<version>-bin-<host>.tar.xz`、全局一份的 `scoop-<version>-sources.tar.xz`，以及每个桌面目标的 `scoop-<version>-lib-base-<target>.tar.xz`（非 GUI 系统库与 runtime）和 `scoop-<version>-lib-gui-<target>.tar.xz`（`scoop.window`、`scoop.graphics`、`scoop.ui` 等 GUI 系统库及 Skia 等 native 库）。不开发 GUI 程序时可以只安装 lib-base 包；lib-gui 包须与同目标的 lib-base 包一起安装。各归档直接包含安装根内容，将同一版本的组件归档解压到同一安装根（默认 `~/.scoop`）即为完整安装，再运行 post-install 生成离线 API 文档，最后把 `~/.scoop/bin` 加入 PATH。同一 release 的包按相同版本号成组安装，不跨版本混装；bin 包包含所需 LLVM／LLDB 工具、Python 和动态依赖；完整开发 SDK 不进入运行包。macOS／Linux 可以使用官网安装脚本自动完成：
+
+Apple Silicon macOS 的可选 `scoop-<version>-ios.tar.xz` 同时提供设备与模拟器的系统库、UI、配套原生静态库和四种 runtime。使用 `scoop-install component add ios` 追加，首次安装也可用 `scoop-install toolchain install latest --component ios`。
+
 
 ```sh
 curl -fsSL https://scoop-lang.org/install.sh | sh
@@ -24,7 +27,7 @@ scoop --version
 
 各组件归档内没有额外的版本目录、`.scoop` 或 `sysroot` 层，无需 `--strip-components`。五个命令通过实际执行文件定位相邻资源，也支持正常软链接启动。也可解压到其他安装根；移动整个目录后可以直接继续使用。追加目标时解压对应的 `scoop-<version>-lib-base-<target>.tar.xz`，Windows MinGW 目标还需同目标的 `native-<target>`，需要 GUI 时加上 `lib-gui-<target>`，然后为该目标重跑 post-install。之后追加 lib-gui 包同样重跑 post-install 即可补齐 GUI 库文档。
 
-Apple Silicon macOS 上开发 iOS 应用时，真机选择 `aarch64-apple-ios`，模拟器选择 `aarch64-apple-ios-sim`。两个目标可以一起安装。各自的 `lib-base` 组件包含同目标的 `scoop.core`、`scoop.std`、`scoop.os.ios` 和 runtime，可从 Xcode SDK 链接 UIKit。 macOS 宿主的 `commands/scoop-ios` 提供 `scoop ios new counter --group dev.example` 和 `scoop ios generate`。打开生成的 `ios/App.xcodeproj` 运行，或用 `scoop ios run --simulator <UDID>` 安装并启动。真机在项目 xcconfig 中选择开发团队和可用的 Bundle ID 后使用 `--device <UDID>`。
+在 Apple Silicon Mac 上运行 `scoop-install component add ios`，即可为真机 `aarch64-apple-ios` 和模拟器 `aarch64-apple-ios-sim` 安装系统库、UI、主题及 runtime。用 `scoop ios new counter --group dev.example` 创建 Liquid Glass 计数器，打开生成的 `ios/App.xcodeproj` 运行，或用 `scoop ios run --simulator <UDID>` 安装并启动。用 `scoop ios generate` 更新已有工程。真机在项目 xcconfig 中选择开发团队和可用的 Bundle ID 后使用 `--device <UDID>`。
 
 Windows 在 PowerShell 中解压各组件归档并运行 post-install（默认目标为 MSVC UCRT），然后将安装根的 `bin` 加入用户 PATH：
 

@@ -20,7 +20,7 @@ from build_support import (
     reusable,
     save_record,
 )
-from target_catalog import NATIVE_TARGETS, native_configuration
+from target_catalog import IOS_NATIVE_TARGETS, NATIVE_TARGETS, ios_sdk, native_configuration
 
 VERSION = "3.5.9"
 # Configure names are OpenSSL recipe choices, keyed by actual machine/environment.
@@ -41,6 +41,10 @@ TARGETS = {
     for target in [native_configuration(name)]
 }
 
+for name, (host, cc) in IOS_NATIVE_TARGETS.items():
+    config = "ios64-xcrun" if ios_sdk(name) == "iphoneos" else "iossimulator-arm64-xcrun"
+    TARGETS[name] = (config, cc, host)
+
 OPTIONS = [
     "no-shared",
     "no-module",
@@ -58,7 +62,15 @@ def compiler_flags(target):
     release = tomllib.loads(RELEASE_CONFIG.read_text())["targets"][target]
     architecture = native_configuration(target)["arch"]
     flags = [] if host == "Windows" else ["-fPIC"]
-    if host == "Darwin":
+    if target in IOS_NATIVE_TARGETS:
+        deployment = os.environ.get("IPHONEOS_DEPLOYMENT_TARGET") or release["minimum_os"]
+        flag = (
+            "-mios-simulator-version-min"
+            if ios_sdk(target) == "iphonesimulator"
+            else "-miphoneos-version-min"
+        )
+        flags.append(f"{flag}={deployment}")
+    elif host == "Darwin":
         baseline = release["minimum_os"]
         flags.append("-mmacosx-version-min=" + os.environ.get("MACOSX_DEPLOYMENT_TARGET", baseline))
         # Apple's default CPU includes the AES/SHA features used by OpenSSL's
@@ -134,6 +146,7 @@ def prepare(args):
                 "CL",
                 "_CL_",
                 "MACOSX_DEPLOYMENT_TARGET",
+                "IPHONEOS_DEPLOYMENT_TARGET",
                 "MSYS2_ENV_CONV_EXCL",
             )
         },
@@ -158,6 +171,10 @@ def prepare(args):
     environment = dict(
         os.environ, TMPDIR=str(scratch), TEMP=str(scratch), TMP=str(scratch), CC=tools["cc"]
     )
+    if args.target in IOS_NATIVE_TARGETS:
+        environment["SDKROOT"] = subprocess.check_output(
+            ["xcrun", "--sdk", ios_sdk(args.target), "--show-sdk-path"], text=True
+        ).strip()
     make = [tools["make"]]
     configure_prefix = prefix.as_posix()
     if host == "Windows":

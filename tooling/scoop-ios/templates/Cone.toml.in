@@ -1,0 +1,15 @@
+schema = 1
+
+[cone]
+group = "__GROUP__"
+name = "__NAME__"
+version = "0.1.0"
+kind = "native-app"
+
+[dependencies]
+"scoop:scoop.graphics.text" = "0.1.0"
+"scoop:scoop.ui" = "0.1.0"
+"scoop:scoop.ui.component" = "0.1.0"
+"scoop:scoop.ui.style" = "0.1.0"
+"scoop:scoop.ui.style.liquidglass" = "0.1.0"
+"scoop:scoop.window" = "0.1.0"

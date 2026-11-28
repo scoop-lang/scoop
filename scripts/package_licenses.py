@@ -10,8 +10,8 @@ from build_skia import DISTRIBUTION_TARGETS as SKIA_TARGETS
 from prepare_gtk import NOTICE_DIRECTORY as GTK_NOTICE_DIRECTORY
 from prepare_tray import NOTICE_DIRECTORY as TRAY_NOTICE_DIRECTORY
 from target_catalog import (
+    IOS_TARGETS,
     LINUX_GNU_TARGETS,
-    TARGETS,
     host_definition,
     linux_compiler_builtins,
     llvm_mingw_resource_triple,
@@ -190,7 +190,7 @@ def collect_vendor(root, sysroot):
     collector.finish()
 
 
-def collect_base_libraries(root, sysroot, target, *, ios_text=False):
+def collect_base_libraries(root, sysroot, target):
     """Licenses of one target's base package: Rust-built and toolchain components."""
     collector = Collector(root, "lib-base-" + target)
     if linux_compiler_builtins(target):
@@ -199,19 +199,23 @@ def collect_base_libraries(root, sysroot, target, *, ios_text=False):
             "Apache-2.0 WITH LLVM-exception",
             [sysroot / "lib" / target / "unwind/share/compiler-rt/LICENSE.TXT"],
         )
-    if TARGETS[target]["os"] == "ios":
-        if ios_text:
-            notices = sysroot / "lib" / target / NOTICE_DIRECTORY
-            collector.add("Rust-std-" + target, "See included documents", sorted(notices.iterdir()))
-            vendor = sysroot / "vendor/text_backend"
-            collector.add("text_backend", "See included documents", license_files(vendor))
-            collect_text_packages(collector, vendor)
-        for name in ("ryu", "libbacktrace"):
-            collector.add(name, "See included documents", license_files(sysroot / "vendor" / name))
-    else:
+    notices = sysroot / "lib" / target / NOTICE_DIRECTORY
+    collector.add("Rust-std-" + target, "See included documents", sorted(notices.iterdir()))
+    collect_upstream(collector, sysroot, include_gui=False)
+    collector.finish()
+
+
+def collect_ios_libraries(root, sysroot):
+    collector = Collector(root, "ios")
+    for target in IOS_TARGETS:
         notices = sysroot / "lib" / target / NOTICE_DIRECTORY
         collector.add("Rust-std-" + target, "See included documents", sorted(notices.iterdir()))
-        collect_upstream(collector, sysroot, include_gui=False)
+    for name in ("ryu", "libbacktrace", "openssl", "uriparser", "pcre2", "text_backend", "skia"):
+        collector.add(name, "See included documents", license_files(sysroot / "vendor" / name))
+    collect_text_packages(collector, sysroot / "vendor/text_backend")
+    collector.add(
+        "Lucide", "ISC and included MIT notices", license_files(sysroot / "src/scoop.icons.lucide")
+    )
     collector.finish()
 
 
@@ -228,10 +232,10 @@ def collect_mingw(root, prefix, component, architecture):
     collector.finish()
 
 
-def collect_gui_libraries(root, sysroot, target, *, ios_skia=False):
+def collect_gui_libraries(root, sysroot, target):
     """Licenses of one target's GUI package native components."""
     collector = Collector(root, "lib-gui-" + target)
-    if target in SKIA_TARGETS or ios_skia:
+    if target in SKIA_TARGETS:
         collector.add("Skia", "See included documents", license_files(sysroot / "vendor/skia"))
         collector.add(
             "Lucide",
