@@ -73,7 +73,7 @@ def target_dependencies(manifest, target):
 
 def cone_order(sysroot, work, target):
     source = sysroot / "src"
-    configured = SYSTEM_CONES.get(target)
+    configured = SYSTEM_CONES.get(TARGETS[target]["os"])
     manifests = sorted(
         source.glob("*/Cone.toml")
         if configured is None

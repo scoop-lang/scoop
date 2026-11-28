@@ -117,7 +117,7 @@ PCRE2 的三个 Windows target 在 Windows 构建，使用原生 Ninja；Microso
 
 维护脚本共用 `compiler/target-data/targets.toml` 的目标与宿主事实。CMake 的 Apple 架构名及 C/C++ CPU 参数从所选架构产生，Darwin 不隐含 arm64；OpenSSL Configure 和 Rust 标准库仍选择各自实际需要的 recipe／Rust target。宿主工具默认目标与发行包携带的目标资源分别配置，fixture 的执行能力也不从发行组合推导。
 
-Apple Silicon macOS 的发行 manifest 提供 `lib-base-aarch64-apple-ios` 和 `lib-base-aarch64-apple-ios-sim`。安装所需组件即可用对应的预编译库和 runtime 链接 UIKit 应用。
+Apple Silicon macOS 上执行 `scoop-install component add ios`，一次安装 iPhone／iPad 真机和 arm64 模拟器的全部 iOS 系统 Cone、UI、原生后端与 runtime。两种目标分别使用对应的 Xcode SDK。
 
 本地开发 iOS 图形应用时，可用下列命令准备模拟器专用的原生库。Skia 从仓库的固定归档构建，文字后端使用 vendored Rust 依赖。设备资源将目标改为 `aarch64-apple-ios` 并选择单独的工作目录。这些命令只写本地 sysroot。
 
@@ -127,7 +127,7 @@ python3 scripts/build_text_backends.py --target aarch64-apple-ios-sim --build-di
 python3 scripts/build_skia.py --target aarch64-apple-ios-sim --build-dir tmp/ios-skia-sim --gn /path/to/gn
 ```
 
-macOS Xcode 宿主可用 `prepare_sysroot.py --target aarch64-apple-ios-sim --scoop target/release/scoop` 准备模拟器的 `scoop.core`、`scoop.std`、`scoop.os.ios` 与 runtime，真机使用 `--target aarch64-apple-ios`。用 `package_ios_xcframework.py` 将 iOS `native-app` Mach-O 和 C 头打成宿主可导入的 XCFramework。构建命令、平台选择和模拟器验收见 [iOS native-app 示例](../tests/ios-native-app/README.md)。
+维护者可运行 `python3 scripts/prepare_ios_ui.py --target aarch64-apple-ios-sim --build-dir tmp/ios` 准备开发 sysroot，真机使用 `--target aarch64-apple-ios`。准备脚本先构建原生依赖，再按 `release.toml` 的 iOS 清单构建系统库。用 `package_ios_xcframework.py` 将 iOS `native-app` Mach-O 和 C 头打成宿主可导入的 XCFramework。构建命令、平台选择和模拟器验收见 [iOS native-app 示例](../tests/ios-native-app/README.md)。
 
 需要重新配置已有 CMake 构建目录时，若其缓存的 `CMAKE_<LANG>_COMPILER` 与本次选择不同，准备脚本先删除 `CMakeCache.txt` 和 `CMakeFiles`（等同 `cmake --fresh`）；否则 CMake 会自行清空缓存并丢弃脚本传入的其余 `-D` 选项。编译器未变化时仍使用普通增量构建。
 
@@ -141,7 +141,7 @@ macOS Xcode 宿主可用 `prepare_sysroot.py --target aarch64-apple-ios-sim --sc
 
 Linux GNU 的 native 与系统库默认使用本次准备或通过 `--llvm-prefix` 选择的 LLVM Clang；GUI 的 native 警告选项要求 Clang。`--gnu-cc` 仍可显式覆盖编译器。musl 使用自己的 `--musl-cc`，不会复用 GNU Clang 配置。
 
-已显式准备的系统资源可通过 `--prepared-sysroot <目录>` 直接组装，跳过 native 后端与 runtime 的重复构建；宿主命令、示例与归档仍走同一流程。该目录应包含本宿主交付的各目标 native／runtime 资源、源码、vendor 和头文件，并包含各目标已经构建的系统 `.slib`；这些 `.slib` 按 GUI 划分打进对应 target 的 `lib-base-<target>`／`lib-gui-<target>` 组件包。还需保留维护准备产生的目标许可材料，例如 `lib/<target>/rust-std/`。已安装发行包将这些许可收集到 `share/licenses/`，从安装目录复用资源时需补齐维护输入布局。缺失文件按普通 I/O 报错，不加入生产过程复核。
+已显式准备的系统资源可通过 `--prepared-sysroot <目录>` 直接组装，跳过 native 后端与 runtime 的重复构建；宿主命令、示例与归档仍走同一流程。该目录应包含本宿主交付的各目标 native／runtime 资源、源码、vendor 和头文件，并包含各目标已经构建的系统 `.slib`；两个 iOS 目标共同进入 `ios` 组件；桌面目标的 `.slib` 按 GUI 划分打进对应 target 的 `lib-base-<target>`／`lib-gui-<target>` 组件包。还需保留维护准备产生的目标许可材料，例如 `lib/<target>/rust-std/`。已安装发行包将这些许可收集到 `share/licenses/`，从安装目录复用资源时需补齐维护输入布局。缺失文件按普通 I/O 报错，不加入生产过程复核。
 
 Windows 在 x64 MSVC／Windows SDK 开发环境中运行，提供 `--mingw-msvcrt <prefix>` 与 `--mingw-ucrt <prefix>`，二者使用 `release.toml` 固定的 LLVM-MinGW 版本。UCRT prefix 同时用于 GNU-LLVM Rust 宿主和可选的宿主 LLVM 构建；Scoop 应用默认目标仍为 MSVC UCRT。默认完整准备还需要 `--windows-perl` 选择原生 Windows Perl，`--msys-perl`、`--msys-make`、`--msys-shell` 选择 MinGW OpenSSL 的完整 MSYS Perl、GNU Make 和 shell，以及 PATH 上的 NASM、NMake、CMake、Ninja、Cargo 和 npm。使用 `--prepared-sysroot` 时不调用这些 native 构建工具。
 

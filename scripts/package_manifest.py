@@ -6,7 +6,7 @@ import json
 import tomllib
 from pathlib import Path
 
-from target_catalog import host_definition
+from target_catalog import IOS_TARGETS, host_definition
 
 IDENTITY = ("schema", "release", "version", "revision", "sources", "vendor")
 SECTIONS = ("hosts", "targets", "archives")
@@ -43,6 +43,8 @@ def validate(manifest):
         if selection["default-target"] not in selection["targets"]:
             raise ValueError(f"Default target is not available for {host}")
         references.add(selection["bin"])
+        if "ios" in selection:
+            references.add(selection["ios"])
         for target in selection["targets"]:
             if target not in manifest["targets"]:
                 raise ValueError(f"Missing target {target} for {host}")
@@ -87,8 +89,11 @@ def produce(output, version, revision, host, targets, packages, release):
         "targets": {},
         "archives": archives,
     }
+    if any(target in IOS_TARGETS for target in targets):
+        manifest["hosts"][host]["ios"] = "ios"
     for target in targets:
-        selection = {"base": "lib-base-" + target, "requirements": release["targets"][target]}
+        base = "ios" if target in IOS_TARGETS else "lib-base-" + target
+        selection = {"base": base, "requirements": release["targets"][target]}
         for key, component in (("gui", "lib-gui"), ("native", "native")):
             if (name := component + "-" + target) in archives:
                 selection[key] = name

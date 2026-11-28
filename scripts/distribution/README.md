@@ -2,7 +2,10 @@
 
 Windows 的主驱动名为 `sco.exe`，在 PowerShell 中使用 `sco --version`、`sco run main.scoop`、`sco pm` 和 `sco example`。macOS／Linux 仍使用 `scoop`；下文示例中的 `scoop` 在 Windows 上替换为 `sco`。其余程序名不变：`scoopc.exe`、`scoop-link.exe`、`scoop-lsp.exe`、`scoop-pm.exe` 以及 `commands/scoop-example.exe`。Windows 工具包不提供 `scoop.exe` 别名，避免与同名包管理器冲突。
 
-发行按组件分包：每个 release 提供每宿主的 `scoop-<version>-bin-<host>.tar.xz`、全局一份的 `scoop-<version>-sources.tar.xz`，以及每目标的 `scoop-<version>-lib-base-<target>.tar.xz`（非 GUI 系统库与 runtime）和 `scoop-<version>-lib-gui-<target>.tar.xz`（`scoop.window`、`scoop.graphics`、`scoop.ui` 等 GUI 系统库及 Skia 等 native 库）。不开发 GUI 程序时可以只安装 lib-base 包；lib-gui 包须与同目标的 lib-base 包一起安装。各归档直接包含安装根内容，将同一版本的组件归档解压到同一安装根（默认 `~/.scoop`）即为完整安装，再运行 post-install 生成离线 API 文档，最后把 `~/.scoop/bin` 加入 PATH。同一 release 的包按相同版本号成组安装，不跨版本混装；bin 包包含所需 LLVM／LLDB 工具、Python 和动态依赖；完整开发 SDK 不进入运行包。macOS／Linux 可以使用官网安装脚本自动完成：
+发行按组件分包：每个 release 提供每宿主的 `scoop-<version>-bin-<host>.tar.xz`、全局一份的 `scoop-<version>-sources.tar.xz`，以及每个桌面目标的 `scoop-<version>-lib-base-<target>.tar.xz`（非 GUI 系统库与 runtime）和 `scoop-<version>-lib-gui-<target>.tar.xz`（`scoop.window`、`scoop.graphics`、`scoop.ui` 等 GUI 系统库及 Skia 等 native 库）。不开发 GUI 程序时可以只安装 lib-base 包；lib-gui 包须与同目标的 lib-base 包一起安装。各归档直接包含安装根内容，将同一版本的组件归档解压到同一安装根（默认 `~/.scoop`）即为完整安装，再运行 post-install 生成离线 API 文档，最后把 `~/.scoop/bin` 加入 PATH。同一 release 的包按相同版本号成组安装，不跨版本混装；bin 包包含所需 LLVM／LLDB 工具、Python 和动态依赖；完整开发 SDK 不进入运行包。macOS／Linux 可以使用官网安装脚本自动完成：
+
+Apple Silicon macOS 的可选 `scoop-<version>-ios.tar.xz` 同时提供设备与模拟器的系统库、UI、配套原生静态库和四种 runtime。使用 `scoop-install component add ios` 追加，首次安装也可用 `scoop-install toolchain install latest --component ios`。
+
 
 ```sh
 curl -fsSL https://scoop-lang.org/install.sh | sh

@@ -62,7 +62,7 @@ LLVM_SYS_221_PREFIX = /absolute/path/to/llvm
 
 真机使用 `aarch64-apple-ios` 的库，可用同一条准备命令切换 `--target`。在 `ios/Local.xcconfig` 填写 `DEVELOPMENT_TEAM` 和团队可用的 `PRODUCT_BUNDLE_IDENTIFIER`，然后在 Xcode 选择已配对的 iPhone 或 iPad，或运行 `scoop ios run "$demo" --project-dir . --release --device "$DEVICE_UDID"`。两个目标的最低系统版本均为 iOS 17。
 
-如需复验本地拆包，在准备命令后加 `--package-dir tmp/ios-ui/packages`。已有库时可加 `--package-only`。基础包包含 runtime、异步定时和文字后端，GUI 包包含 Skia、窗口、组件及五套样式。模拟器和设备分别制包。
+使用发行工具链时，在 Apple Silicon Mac 上执行 `scoop-install component add ios` 即可安装两套预编译库，包括原生后端、运行时与全部五套样式。
 
 此前的 iOS 移植验收在 iPhone 模拟器逐页打开并返回了当时全部 69 页，用系统拼音填写并保存了 Settings，也用 VoiceOver 朗读目录并双击进入页面。iPad 模拟器验证了 Workspace 草稿、付款删除和撤销、Conversation 流式回复和离页取消，以及与「照片」并排时的窄窗导航。iPhone 13 Pro Max 验证了触摸导航、后台恢复、系统拼音保存，以及旁白的朗读顺序、双击、三指滚动和编辑。[移植验收记录](../../../../../docs/ui/IOS-PORT.md#本期交付记录)
 

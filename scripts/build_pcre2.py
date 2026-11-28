@@ -22,8 +22,9 @@ from build_support import (
     reusable,
     save_record,
 )
-from target_catalog import NATIVE_TARGETS as TARGETS
-from target_catalog import native_configuration
+from target_catalog import IOS_NATIVE_TARGETS, NATIVE_TARGETS, ios_sdk, native_configuration
+
+TARGETS = NATIVE_TARGETS | IOS_NATIVE_TARGETS
 
 VERSION = "10.49"
 
@@ -63,7 +64,13 @@ def prepare(args):
         }
         if host == "Windows"
         else None,
-        "deployment": os.environ.get("MACOSX_DEPLOYMENT_TARGET") if host == "Darwin" else None,
+        "deployment": os.environ.get(
+            "IPHONEOS_DEPLOYMENT_TARGET"
+            if args.target in IOS_NATIVE_TARGETS
+            else "MACOSX_DEPLOYMENT_TARGET"
+        )
+        if host == "Darwin"
+        else None,
     }
     record = build / "inputs.json"
     outputs = [prefix / "libpcre2-8.a", prefix / "include/pcre2.h"]
@@ -107,6 +114,9 @@ def prepare(args):
             native_configuration(args.target)["arch"]
         )
         options["CMAKE_OSX_DEPLOYMENT_TARGET"] = inputs["deployment"] or release["minimum_os"]
+        if args.target in IOS_NATIVE_TARGETS:
+            options.update(CMAKE_SYSTEM_NAME="iOS", CMAKE_OSX_SYSROOT=ios_sdk(args.target))
+            options["PCRE2_SUPPORT_JIT"] = "OFF"
     scratch = build / "scratch"
     scratch.mkdir(exist_ok=True)
     environment = dict(os.environ, TMPDIR=str(scratch), TEMP=str(scratch), TMP=str(scratch))

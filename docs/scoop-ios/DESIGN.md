@@ -79,7 +79,7 @@ Xcode 从 Finder 启动也应能定位工具。共享配置默认令 `SCOOP_TOOL
 
 终端中的 `generate` 通过调用环境的 `SCOOP_EXECUTABLE` 或当前工具安装根的 `bin/scoop` 查询成员。外层 `scoop --sysroot <目录> ios …` 的 `--sysroot` 用于查找外部命令，单独指定构建的目标库时应使用 `SCOOP_SYSROOT`。
 
-Gallery 的移动端 Cone 位于 `shadcn/ios/Cone.toml`，页面和模型由 path 依赖共享。UIKit 代码位于 `Host/`，应用表声明位于 `Bridge/AppApi.h`，宿主导入 `ScoopApp` 并复用 Gallery 的 Bundle ID、部署版本和场景清单。在该成员目录运行 `scoop ios generate . --project-dir .` 即可更新工程。GUI 系统库通过现有组件准备流程提供。[Gallery 成员](../../sysroot/src/scoop.ui.component/examples/shadcn/ios/Cone.toml) · [Gallery 宿主](../../sysroot/src/scoop.ui.component/examples/shadcn/ios/Host/main.m) · [本地图形库准备](../../scripts/prepare_ios_ui.py)
+Gallery 的移动端 Cone 位于 `shadcn/ios/Cone.toml`，页面和模型由 path 依赖共享。UIKit 代码位于 `Host/`，应用表声明位于 `Bridge/AppApi.h`，宿主导入 `ScoopApp` 并复用 Gallery 的 Bundle ID、部署版本和场景清单。在该成员目录运行 `scoop ios generate . --project-dir .` 即可更新工程。在 Apple Silicon Mac 上通过 `scoop-install component add ios` 安装两个目标的完整预编译库。[Gallery 成员](../../sysroot/src/scoop.ui.component/examples/shadcn/ios/Cone.toml) · [Gallery 宿主](../../sysroot/src/scoop.ui.component/examples/shadcn/ios/Host/main.m) · [本地图形库准备](../../scripts/prepare_ios_ui.py)
 
 ## 5. 实施顺序和验收
 

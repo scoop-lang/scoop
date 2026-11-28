@@ -12,7 +12,8 @@ vendor = "vendor"
 
 [hosts.aarch64-apple-darwin]
 default-target = "aarch64-apple-darwin"
-targets = ["aarch64-apple-darwin", "x86_64-apple-darwin"]
+targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "aarch64-apple-ios", "aarch64-apple-ios-sim"]
+ios = "ios"
 bin = "bin-aarch64-apple-darwin"
 
 [hosts.aarch64-apple-darwin.requirements]
@@ -27,13 +28,24 @@ gui = "lib-gui-aarch64-apple-darwin"
 minimum_os = "27.0.1"
 sdk = "27.0"
 
+[targets.aarch64-apple-ios]
+base = "ios"
+
+[targets.aarch64-apple-ios-sim]
+base = "ios"
+
+[archives.ios]
+path = "scoop-0.0.0-dev.20261111-ios.tar.xz"
+size = 67890
+sha256 = "<64 lowercase hex digits>"
+
 [archives.sources]
 path = "scoop-0.0.0-dev.20261111-sources.tar.xz"
 size = 12345
 sha256 = "<64 lowercase hex digits>"
 ```
 
-示例省略其他宿主、target 和归档记录。完整索引包含每个引用的归档。`native` 仅在 target 需要额外 SDK 包时存在；`gui` 不存在就表示该发行目标不提供 GUI。`requirements` 沿用 `scripts/release.toml` 的平台基线，没有新的版本范围求解规则。
+示例省略其他宿主、target 和归档记录。完整索引包含每个引用的归档。`native` 仅在 target 需要额外 SDK 包时存在。`gui` 指向可单独安装的目标 GUI 包。宿主的可选 `ios` 字段指向包含 UI 的完整 iOS 组件，两个 iOS 目标的 `base` 都引用它。默认安装 macOS 工具链时不下载该组件，显式安装组件或任一 iOS 目标时一次取得两套库。`requirements` 沿用 `scripts/release.toml` 的平台基线，没有新的版本范围求解规则。
 
 归档 `path` 可以是相对于本 manifest URL 的路径或绝对 HTTP(S) URL。生产脚本输出同目录文件名；镜像发布时依据明确的上传位置改写 path。`size` 与 `sha256` 从本次新归档生成，安装时在首次下载边界检查一次。已经安装的组件直接复用。
 
