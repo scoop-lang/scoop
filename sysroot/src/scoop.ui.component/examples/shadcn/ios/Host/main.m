@@ -1,4 +1,4 @@
-@import ScoopGallery;
+@import ScoopApp;
 @import UIKit;
 #include <stdio.h>
 

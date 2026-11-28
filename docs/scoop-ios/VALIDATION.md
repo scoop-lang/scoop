@@ -1,0 +1,23 @@
+# scoop-ios 本机验收
+
+2026-11-29，在 Apple Silicon Mac、Xcode 27.2（27B52）、iOS 27.2 SDK 和 iPhone 17 模拟器上验证。基础用例在仓库外创建，路径包含空格。使用独立安装目录中的 macOS 命令、目标基础库和公开头文件。
+
+| 场景 | 实测结果 |
+| --- | --- |
+| 从骨架启动 | `scoop ios new` 创建计数器。从空的 DerivedData 构建，安装并启动后，XCUITest 读到 0，点击 Increment 后读到 1。 |
+| 增量编辑 | 修改应用步长，再用 `scoop ios run --simulator` 运行，点击结果变为 2。将步长移到本地 Cone，只改该依赖，结果变为 3。无修改时再次构建，产品中 framework 二进制的修改时间相同。 |
+| 失败后恢复 | 在 Scoop 文件末尾引入语法错误，Xcode 指向 `app.scoop:27:1`，命令失败并在安装前退出。修复后从 Finder 可使用的 Xcode 应用入口打开工程，执行 Run，默认 DerivedData 中生成应用，模拟器启动了新进程。 |
+| 工程更新 | 重复 `generate` 保持生成文件内容和修改时间。自定义 scheme、资源与显示名均保留，构建出的应用包含新增资源和配置后的名称。同名手工工程及非 `native-app` 成员得到对应诊断。 |
+| 平台切换 | 用同一工程构建 Debug 模拟器与 Release 设备版本。宿主和内嵌 framework 的 Mach-O 均对应所选平台，最低版本为 17.0，framework 的 install name 为 `@rpath/ScoopApp.framework/ScoopApp`。 |
+| 现有 Gallery | 用 `--project-dir .` 生成并构建 Release 工程。`scoop ios run --simulator` 从已关机的 iPhone 17 模拟器完成引导、安装和启动。XCUITest 打开 Settings，退到后台再恢复，搜索 Toast 页面，并切换文字方向与减少动态设置。同一工程通过 `--sdk device --no-sign` 构建设备应用。 |
+
+要复验骨架交互，用 `scoop ios new counter --group dev.scoop.ios-tool` 创建测试目标，进入该项目执行 `scoop ios run --simulator "$SIMULATOR_UDID"`。随后从 Scoop 仓库根目录运行以下命令。若修改了步长，在命令前设置 `TEST_RUNNER_SCOOP_IOS_COUNTER_STEP` 为预期值。
+
+```sh
+xcodebuild test -project tests/ios-native-app/interaction/Interaction.xcodeproj \
+  -scheme Interaction -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+  -parallel-testing-enabled NO \
+  -only-testing:InteractionTests/InteractionTests/testGeneratedCounter
+```
+
+Gallery 使用同一测试工程，启动 Gallery 后将测试选择改为 `-only-testing:InteractionTests/GalleryTests/testGalleryNavigation`。本机原有的模拟器 sysroot 缺少新加的 Liquid Glass 主题库，运行 Gallery 的标准准备命令后构建通过。[Gallery 运行说明](../../sysroot/src/scoop.ui.component/examples/shadcn/README.md#在-iphone-和-ipad-上运行)

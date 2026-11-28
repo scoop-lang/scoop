@@ -22,6 +22,9 @@ class SourceComponentTests(unittest.TestCase):
                 "src/scoop.demo/Cone.toml",
                 "src/scoop.demo/src/demo.scoop",
                 "src/scoop.demo/native/glue.c",
+                "src/scoop.demo/ios/App.xcconfig",
+                "src/scoop.demo/ios/App.xcodeproj/project.pbxproj",
+                "src/scoop.demo/ios/App.xcodeproj/xcshareddata/xcschemes/App.xcscheme",
                 "native/text_backend/src/lib.rs",
                 "include/scoop_ffi.h",
                 "share/scoop/examples/catalog.toml",
@@ -33,7 +36,12 @@ class SourceComponentTests(unittest.TestCase):
                 f"{llvm}/README.md",
                 f"{llvm}/patches/backend.patch",
             )
-            for name in (*own, *upstream):
+            local = (
+                "src/scoop.demo/ios/Local.xcconfig",
+                "src/scoop.demo/ios/App.xcodeproj/project.xcworkspace/contents.xcworkspacedata",
+                "src/scoop.demo/ios/App.xcodeproj/xcuserdata/dev.xcuserdatad/UserInterfaceState",
+            )
+            for name in (*own, *upstream, *local):
                 path = sysroot / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(name)
@@ -61,6 +69,8 @@ class SourceComponentTests(unittest.TestCase):
                 package_toolchain.assemble_vendor(vendor, args)
             for name in own:
                 self.assertEqual((sources / name).read_text(), name)
+            for name in local:
+                self.assertFalse((sources / name).exists())
             self.assertFalse((sources / "vendor").exists())
             self.assertFalse((vendor / "src").exists())
             for name in upstream:

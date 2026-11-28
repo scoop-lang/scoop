@@ -290,7 +290,14 @@ def assemble_sources(root, args):
             sysroot / name,
             root / name,
             ignore=shutil.ignore_patterns(
-                "target", "Cone.lock", "*.slib", "__pycache__", ".DS_Store"
+                "target",
+                "Cone.lock",
+                "*.slib",
+                "__pycache__",
+                ".DS_Store",
+                "Local.xcconfig",
+                "project.xcworkspace",
+                "xcuserdata",
             ),
         )
     relocate_markdown_links(root, args.revision)

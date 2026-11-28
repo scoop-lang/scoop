@@ -1,8 +1,8 @@
 # scoop-ios · iOS 应用与 Xcode 工程设计
 
-2026-11-28 设计稿。首版拟在 macOS 上提供 `scoop ios new` 和 `scoop ios generate`。验收从开发者打开新项目开始。在 Xcode 选择 iPhone 模拟器并按 ⌘R，就能运行由 Scoop 驱动的应用。修改 Scoop 代码后，再按一次 ⌘R 即可看到变化。选择已配对的真机后，同一工程使用开发团队的签名运行。
+`scoop-ios` 是面向 macOS 的 Scoop 外部命令。`new` 创建 iOS 应用骨架，`generate` 生成或更新 Xcode 工程。在 Xcode 选择 iPhone 模拟器并按 ⌘R，就能运行由 Scoop 驱动的应用。修改 Scoop 代码后，再按一次 ⌘R 即可看到变化。选择已配对的真机后，同一工程使用开发团队的签名运行。终端的 `build` 与 `run` 复用同一工程。[使用说明](../../tooling/scoop-ios/README.md)
 
-现有 Gallery 已在模拟器和 iPhone 上运行。其 UIKit 宿主负责应用生命周期，Scoop Cone 以 `native-app` 形式提供业务代码。目前开发者要先从仓库运行 `build_framework.py`，再打开引用预制 XCFramework 的工程。脚本还会向上查找仓库中的打包程序。新工具把这一步接入 Xcode 的构建，并从用户安装的 Scoop 工具链取得编译器和公开头文件。[Gallery 构建脚本](../../sysroot/src/scoop.ui.component/examples/shadcn/ios/build_framework.py) · [原工程](../../sysroot/src/scoop.ui.component/examples/shadcn/ios/Gallery.xcodeproj/project.pbxproj) · [既有真机记录](../ui/IOS-PORT.md)
+设计沿用 Gallery 已在模拟器和 iPhone 上验证的应用结构。UIKit 宿主管理应用生命周期，Scoop Cone 以 `native-app` 形式提供业务代码。此前开发者需要从仓库手动制作 XCFramework。生成的工程把所选平台的 framework 接入每一次 Xcode Build，编译器和公开头文件取自用户安装的 Scoop 工具链。[Gallery 工程](../../sysroot/src/scoop.ui.component/examples/shadcn/ios/App.xcodeproj) · [iOS 移植记录](../ui/IOS-PORT.md)
 
 ## 1. 命令与首次运行
 
@@ -79,11 +79,11 @@ Xcode 从 Finder 启动也应能定位工具。共享配置默认令 `SCOOP_TOOL
 
 终端中的 `generate` 通过调用环境的 `SCOOP_EXECUTABLE` 或当前工具安装根的 `bin/scoop` 查询成员。外层 `scoop --sysroot <目录> ios …` 的 `--sysroot` 用于查找外部命令，单独指定构建的目标库时应使用 `SCOOP_SYSROOT`。
 
-Gallery 已经把移动端 Cone 放在 `shadcn/ios/Cone.toml`，页面和模型通过其现有 path 依赖共享。接入时先将 UIKit 源放入 `Host/`、现有应用表声明放入 `Bridge/AppApi.h`，将宿主的模块导入改为 `ScoopApp`，沿用原 Bundle ID、部署版本和场景清单。然后在该成员目录运行 `scoop ios generate . --project-dir .` 即可生成工程。完成同一工程的模拟器运行和设备构建后，再更新 Gallery 的日常构建说明。GUI 系统库继续通过现有组件准备流程提供。[Gallery 成员](../../sysroot/src/scoop.ui.component/examples/shadcn/ios/Cone.toml) · [Gallery 宿主](../../sysroot/src/scoop.ui.component/examples/shadcn/ios/main.m) · [本地图形库准备](../../scripts/prepare_ios_ui.py)
+Gallery 的移动端 Cone 位于 `shadcn/ios/Cone.toml`，页面和模型由 path 依赖共享。UIKit 代码位于 `Host/`，应用表声明位于 `Bridge/AppApi.h`，宿主导入 `ScoopApp` 并复用 Gallery 的 Bundle ID、部署版本和场景清单。在该成员目录运行 `scoop ios generate . --project-dir .` 即可更新工程。GUI 系统库通过现有组件准备流程提供。[Gallery 成员](../../sysroot/src/scoop.ui.component/examples/shadcn/ios/Cone.toml) · [Gallery 宿主](../../sysroot/src/scoop.ui.component/examples/shadcn/ios/Host/main.m) · [本地图形库准备](../../scripts/prepare_ios_ui.py)
 
 ## 5. 实施顺序和验收
 
-实施时先在实现规范 §2.7 记录 macOS 外部命令，在 §2.8.2 补充从源码直接为 Xcode 当前平台生成 framework 的流程。随后打通计数器的 `new → Xcode Run`，再完成工程更新、Gallery 接入与 macOS 打包，并同步工具帮助和编程材料。应用启动遵循已有语言和 runtime 合同。[编程材料更新工作流](../scoop-programming/UPDATE-WORKFLOW.md)
+实现规范 §2.7 记录 macOS 外部命令，§2.8.2 定义从源码直接为 Xcode 当前平台生成 framework 的流程。验收覆盖计数器的 `new → Xcode Run`、工程更新、Gallery 接入与 macOS 打包。应用启动遵循已有语言和 runtime 合同。[本机验收记录](VALIDATION.md) · [编程材料更新工作流](../scoop-programming/UPDATE-WORKFLOW.md)
 
 | 验收场景 | 可观察结果 |
 | --- | --- |
@@ -93,6 +93,6 @@ Gallery 已经把移动端 Cone 放在 `shadcn/ios/Cone.toml`，页面和模型�
 | 切换目标与签名 | 同一工程从 Debug 模拟器切到 Release 设备 SDK，核对各自的 Mach-O 平台、部署下限、install name 和最终嵌入路径。用已配对且具备开发签名的 iPhone 单列安装启动结果，设备 SDK 构建与真机运行分别记录。 |
 | 已有应用 | 用已准备的 GUI 组件构建 Gallery。打开已有页面并操作一个控件，确认共享源码和自定义场景回调通过生成的工程工作。 |
 
-## 6. 后续的终端命令
+## 6. 终端构建和运行
 
-第二阶段可提供 `scoop ios build`、`scoop ios run --simulator <UDID>` 和 `scoop ios run --device <UDID>`。三者使用首版同一个共享 scheme，通过 `xcodebuild` 选择 configuration 和 destination。从该次构建设置取得 `TARGET_BUILD_DIR`、`WRAPPER_NAME`、`PRODUCT_BUNDLE_IDENTIFIER`，据此定位实际应用。模拟器用 `xcrun simctl` 安装并启动，真机使用 Xcode 已配置的开发签名和 `xcrun devicectl` 安装并启动。首版通过 Xcode 的 Run 完成同样的开发循环。[Apple 命令行工具](https://developer.apple.com/documentation/xcode/xcode-command-line-tool-reference)
+`scoop ios build` 默认构建 Debug 模拟器应用并输出 `.app` 路径。`--sdk device --release --no-sign` 可在 Mac 上检查设备构建。`scoop ios run --simulator <UDID>` 和 `scoop ios run --device <UDID>` 使用同一个共享 scheme，通过 `xcodebuild` 选择 configuration 和 destination。从该次构建设置取得 `TARGET_BUILD_DIR`、`WRAPPER_NAME`、`PRODUCT_BUNDLE_IDENTIFIER`，据此定位实际应用。模拟器用 `xcrun simctl` 引导、安装并启动，真机使用 Xcode 的开发签名和 `xcrun devicectl` 安装并启动。[Apple 命令行工具](https://developer.apple.com/documentation/xcode/xcode-command-line-tool-reference)
