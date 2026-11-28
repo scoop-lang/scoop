@@ -1,6 +1,6 @@
 # HMOS target 第一阶段实施清单
 
-2026-11-29。状态：实施中，工作分支 `codex/scoop-hmos`。正式 target、runtime 与 core / std / test 已通过 PR #278 合入 main；最小 HAP 工具与模板已完成 macOS 模拟器验收。公共 base / native 组件已完成归档、搬迁后编译与设备运行验证，各宿主发行和 Linux / Windows 验收继续推进。下面的问题来源保留最初实验背景，当前结果以[执行方案](EXECUTION-PLAN.md)和正式验证入口为准。
+2026-11-29。状态：首批代码已实现，工作分支 `codex/scoop-hmos` 已同步主线 `fcbaf4323`。正式 target、runtime 与 core / std / test 已通过 PR #278 合入 main，实施中的通用缺口通过 PR #277、#279–#281 独立修复。macOS ARM64、Linux x86-64 GNU、Windows x86-64 消费同一份 base / native 资源，在各自宿主完成编译并通过原生产物与完整最小 HAP 的模拟器验证。六类宿主的发行配置已接入；新版整包、另外三类宿主、DevEco GUI、真机签名及其余非 UI base 保留为后续项。下面的问题来源保留最初实验背景，当前结果以[执行方案](EXECUTION-PLAN.md)和正式验证入口为准。
 
 本阶段交付正式 hmos target、基础库和各宿主 toolchain，使用户能够通过正常的 `scoop build --target …` 编译，并在鸿蒙运行原生程序。首期架构按已实测的 ARM64 规划；“各平台 toolchain”指现有宿主工具包都能交叉编译到该目标。按照最新范围，首批同时提供 macOS / Linux / Windows 可用的 `scoop-hmos` 外部工具，以及鸿蒙应用外壳加载 Scoop 动态库的唯一默认模板，命令、工程归属、构建链和批次见[执行方案](EXECUTION-PLAN.md)。
 
@@ -22,41 +22,41 @@ Scoop UI、Skia、字体、窗口、Surface、输入法、无障碍和 Gallery �
 
 ### T1 · 定义目标与规范
 
-- [ ] 定稿 canonical target、源码条件、native environment、最低系统/API 和 SDK 基线。建议沿用生态名称 `aarch64-unknown-linux-ohos`，源码条件独立使用 `os = "hmos"`；名称在规范中统一确定，后续不再借用 musl 身份。
-- [ ] 明确三种名字的用途：Scoop 完整 target identity、Clang 的 OHOS triple、Rust 的 `aarch64-unknown-linux-ohos`。由目标目录提供各自投影，不从字符串拆分推断 OS 或 SDK。
-- [ ] 以已验证 SDK 26.0.1.120 / API 26 为初始准备基线，明确程序实际最低 API；不从“能在当前模拟器运行”推导更低版本支持。
-- [ ] 先更新三份 spec 中受影响的目标、原生产物、runtime 选择与构建契约，再登记目标及其已实现的分支。复用现有 ELF64、AAPCS64、固定帧和异常实现，不复制整套 ABI 算法。
-- [ ] 为 `.slib`、runtime、缓存和系统库建立独立目标身份与目录；核对 driver、manifest、LIR/codegen、linker、工具和测试脚本消费同一目录。
+- [x] 定稿 canonical target、源码条件、native environment 和 SDK 基线：`aarch64-unknown-linux-ohos`、`os = "hmos"`、OHOS native environment；不借用 musl 身份。实测 API 26，更低系统未验收。
+- [x] 明确三种名字的用途：Scoop 完整 target identity、Clang 的 OHOS triple、Rust 的 `aarch64-unknown-linux-ohos`。由目标目录提供各自投影，不从字符串拆分推断 OS 或 SDK。
+- [x] 以已验证 SDK 26.0.1.120 / API 26 为初始准备基线，明确程序实际最低 API；不从“能在当前模拟器运行”推导更低版本支持。
+- [x] 先更新三份 spec 中受影响的目标、原生产物、runtime 选择与构建契约，再登记目标及其已实现的分支。复用现有 ELF64、AAPCS64、固定帧和异常实现，不复制整套 ABI 算法。
+- [x] 为 `.slib`、runtime、缓存和系统库建立独立目标身份与目录；核对 driver、manifest、LIR/codegen、linker、工具和测试脚本消费同一目录。
 
 主要入口：[targets.toml](../../compiler/target-data/targets.toml)、[typed catalog](../../compiler/target-data/src/catalog.rs)、[C bridge profile](../../compiler/target-data/src/c_bridge.rs)、[语言规范](../specs/SCOOP-SPEC.md)、[实现规范](../specs/SCOOP-IMPL-SPEC.md)、[runtime 规范](../specs/SCOOP-RUNTIME-SPEC.md)。
 
 ### T2 · 接通正式 C / C++ 工具与 SDK
 
-- [ ] 优先复用各 host 包内的 LLVM 22 Clang / LLD / llvm-ar；配套 OHOS target 数据。完成真实编译和运行测试后，替换当前依赖 SDK Clang 15 的实验 wrapper。
-- [ ] 解析目标 SDK 的 C 头、目标专用 include、CRT、libc、compiler-rt builtins、libunwind、libc++ / libc++abi；Clang 内建头继续匹配实际运行的宿主 Clang。
-- [ ] 为 generated-C、原生 C/C++、汇编和 startup 统一 target / sysroot / API 参数、PIC、原生 ELF TLS、所需展开信息与架构基线。
-- [ ] 正式支持 `native.cxx = true` 的 hmos 组合，选择目标 libc++，并让 C 与 C++ 最终链接使用同一 unwind 来源；解决已观察到的 `_Unwind_Backtrace` 冲突。
-- [ ] 保持显式 compiler / linker / native sysroot 等覆盖能力；目标 SDK 根与宿主 executable 分别解析，Windows 宿主不能选到 MSVC / MinGW 的目标资源。
-- [ ] 核对跨平台路径、空格、Unicode、`.exe`、响应文件与环境变量处理。命中正常构建缓存时复用已有结果，不新增 SDK 来源审核或逐次全量资源扫描。
+- [x] 优先复用各 host 包内的 LLVM 22 Clang / LLD / llvm-ar；配套 OHOS target 数据。完成真实编译和运行测试后，替换当前依赖 SDK Clang 15 的实验 wrapper。
+- [x] 解析目标 SDK 的 C 头、目标专用 include、CRT、libc、compiler-rt builtins、libunwind、libc++ / libc++abi；Clang 内建头继续匹配实际运行的宿主 Clang。
+- [x] 为 generated-C、原生 C/C++、汇编和 startup 统一 target / sysroot / API 参数、PIC、原生 ELF TLS、所需展开信息与架构基线。
+- [x] 正式支持 `native.cxx = true` 的 hmos 组合，选择目标 libc++，并让 C 与 C++ 最终链接使用同一 unwind 来源；解决已观察到的 `_Unwind_Backtrace` 冲突。
+- [x] 保持显式 compiler / linker / native sysroot 等覆盖能力；目标 SDK 根与宿主 executable 分别解析，Windows 宿主不能选到 MSVC / MinGW 的目标资源。
+- [x] 核对跨平台路径、空格、Unicode、`.exe`、响应文件与环境变量处理。命中正常构建缓存时复用已有结果，不新增 SDK 来源审核或逐次全量资源扫描。
 
 主要入口：`compiler/toolchain` 的 C bridge、native、C++、目标解析；[LLVM 资源组装](../../scripts/package_llvm.py)、[脚本目标投影](../../scripts/target_catalog.py)。
 
 ### T3 · runtime 与最终链接
 
-- [ ] 为 hmos 显式选择可复用的 POSIX OS services、ELF image / loaded-image、ARM64 frame / managed-entry / ABI shim；核对线程栈、TLS、mmap、信号及动态模块枚举的实际行为。
-- [ ] 准备正常、GC stress、startup stats 及组合配置的 runtime archive / index，沿用现有 runtime 发布格式。
-- [ ] 默认产出动态 PIE；支持正式 `native-app` 共享库的初始化、可见性、回调与生命周期。分别选择 executable / shared 所需 CRT、解释器、system libraries 和 linker 参数。
-- [ ] 按 OHOS 资源处理 libc / libm / pthread / dl 与 compiler-rt，避免继承 GNU 或 musl 的错误默认值。
-- [ ] 区分 SDK 的链接查找路径与设备运行路径，修正 ELF provider 把宿主 SDK 目录写入 RUNPATH 的问题。
-- [ ] 明确静态模式合同。建议首个运行闭环以动态模式验收，静态先给出明确诊断；若列入首期支持，必须先闭合已发现的 `.scoop_metadata (READONLY)` / LLD 问题并独立验证只读布局与运行，不能继承 musl 的静态默认值。
+- [x] 为 hmos 显式选择可复用的 POSIX OS services、ELF image / loaded-image、ARM64 frame / managed-entry / ABI shim；核对线程栈、TLS、mmap、信号及动态模块枚举的实际行为。
+- [x] 准备正常、GC stress、startup stats 及组合配置的 runtime archive / index，沿用现有 runtime 发布格式。
+- [x] 默认产出动态 PIE；支持正式 `native-app` 共享库的初始化、可见性、回调与生命周期。分别选择 executable / shared 所需 CRT、解释器、system libraries 和 linker 参数。
+- [x] 按 OHOS 资源处理 libc / libm / pthread / dl 与 compiler-rt，避免继承 GNU 或 musl 的错误默认值。
+- [x] 区分 SDK 的链接查找路径与设备运行路径，修正 ELF provider 把宿主 SDK 目录写入 RUNPATH 的问题。
+- [x] 明确静态模式合同：首批支持动态 PIE / native-app，静态请求给出明确诊断，不继承 musl 的静态默认值。
 
 主要入口：[runtime composition](../../compiler/toolchain/src/runtime.rs)、[final link](../../compiler/toolchain/src/final_link.rs)、[当前 Linux final link](../../compiler/toolchain/src/final_link/linux.rs)、[ELF namespace](../../compiler/linker/src/namespace/elf/graph.rs)、`runtime/src/platform`。
 
 ### T4 · 构建 hmos 基础库
 
-- [ ] 从正式 Cone 清单选择 hmos 源码和原生资源，消除实验中的 shadow manifest、手工复制 `.slib` 和外置 wrapper。
-- [ ] 在 `release.toml` 确定实际支持的 hmos base 集合，在 `prepare_sysroot.py` 准备其依赖闭包。只有真实实现和验收通过的库进入该集合。
-- [ ] 第一批先完成 core / std / test、平台必需能力和低依赖普通库，得到正常源码编译、产物消费、链接、运行与测试闭环。
+- [x] 从正式 Cone 清单选择 hmos 源码和原生资源，消除实验中的 shadow manifest、手工复制 `.slib` 和外置 wrapper。
+- [x] 在 `release.toml` 确定实际支持的 hmos base 集合，在 `prepare_sysroot.py` 准备其依赖闭包。只有真实实现和验收通过的库进入该集合。
+- [x] 第一批完成 core / std / test 和必需 runtime，得到正常源码编译、产物消费、链接、运行与测试闭环。低依赖普通库与其余非 UI base 按下表继续，当前 base 清单不包含它们。
 - [ ] 随后按下表补齐非 UI 基础库；分别记录编译、链接和运行结果。后几组尚未完成时，不把“最小程序可运行”记成“完整 base 库已完成”。
 
 | 分组 | 具体范围 | 实施与验收重点 |
@@ -85,32 +85,33 @@ Scoop UI、Skia、字体、窗口、Surface、输入法、无障碍和 Gallery �
 
 ### T6 · 目标资源包与各 host toolchain
 
-- [ ] 增加独立 `lib-base-<hmos-target>`，包含实际支持的 `.slib`、native 链接库、runtime archive / index 和许可证。
-- [ ] 明确 OHOS SDK 目标数据的交付方式。优先沿现有 `native-<target>` 组件放置可随包交付的目标头、CRT、系统链接库与 C++ / compiler-rt 资源；固定版本并收集对应许可。若某部分仍需外部 SDK，则由正式配置定位并给出明确依赖。
-- [ ] 所有宿主 bin 使用自身可执行的 Clang / LLD；hmos 目标资源不包含 macOS、Linux 或 Windows 的 SDK compiler executable，也不包含模拟器、IDE、ArkTS 或 GUI 依赖。
-- [ ] 在全部 host bin 包中构建并安装 `scoop-hmos[.exe]`，复用 `build_external_command.py`；独立配置 HAP 构建所需的宿主 Hvigor / OHPM / Node / JRE / ArkTS / HDC，并按执行方案完成三平台端到端验收。
-- [ ] hmos 目标资源由一个明确的构建任务生产，各 host 消费同一份结果。调整当前“每个 host 重新构建自己的所有 target”的流程，避免同名 hmos 归档内容不同而在 manifest 合并时冲突。
-- [ ] 将 hmos 加入下节 6 类 host 的可安装目标列表，保持原有默认 target；Windows 的三个 CRT target 仍属于同一个 Windows host 包。
-- [ ] 更新发行 manifest、`toolchain.toml`、安装目标清单、target 添加/更新/卸载及安装后的 API 文档生成；复用现有安装协议。补齐目标资源重定位和显式外部 SDK 的验收。
+- [x] 增加独立 `lib-base-<hmos-target>`，包含实际支持的 `.slib`、native 链接库、runtime archive / index 和许可证。
+- [x] 明确 OHOS SDK 目标数据的交付方式。优先沿现有 `native-<target>` 组件放置可随包交付的目标头、CRT、系统链接库与 C++ / compiler-rt 资源；固定版本并收集对应许可。若某部分仍需外部 SDK，则由正式配置定位并给出明确依赖。
+- [x] 所有宿主 bin 使用自身可执行的 Clang / LLD；hmos 目标资源不包含 macOS、Linux 或 Windows 的 SDK compiler executable，也不包含模拟器、IDE、ArkTS 或 GUI 依赖。
+- [x] 全部 host bin 的打包流程接入 `scoop-hmos[.exe]` 与 `build_external_command.py`；三个实测宿主分别配置本机 Hvigor / OHPM / Node / JRE / ArkTS / HDC，完整 HAP 验收通过。新版整包和扩展宿主的实际结果单列于 T7。
+- [x] hmos 目标资源由一个明确的构建任务生产，各 host 消费同一份结果。调整当前“每个 host 重新构建自己的所有 target”的流程，避免同名 hmos 归档内容不同而在 manifest 合并时冲突。
+- [x] 将 hmos 加入下节 6 类 host 的可安装目标列表，保持原有默认 target；Windows 的三个 CRT target 仍属于同一个 Windows host 包。
+- [x] 更新发行 manifest、`toolchain.toml` 与安装目标清单，复用现有安装协议和 API 文档流程；组件添加 / 更新 / 卸载、重定位与显式外部 SDK 通过验证。安装器实验复用旧宿主归档与当前源码配套工具，新版整包验收仍待执行。
 
 主要入口：[package_toolchain.py](../../scripts/package_toolchain.py)、[package_manifest.py](../../scripts/package_manifest.py)、[install_toolchain.py](../../scripts/install_toolchain.py)、[prepare_sysroot.py](../../scripts/prepare_sysroot.py)、[发行配置](../../scripts/release.toml)。
 
 ### T7 · 跨宿主与设备验收
 
-- [ ] 将既有 ABI、GC、EH、TLS、callback、协程及基础库测试切换为正式 hmos target，覆盖 release 和确有必要的 debug / ABI 模式。
+- [x] 将既有 ABI、GC、EH、TLS、callback、协程及基础库测试切换为正式 hmos target，覆盖 release 和确有必要的 debug / ABI 模式。
 - [ ] 每类 host 从安装后的工具包编译纯 Scoop、带 C 输入、带 C++ 输入以及消费预编译 `.slib` 的程序；检查目标对象、系统链接资源和动态依赖。
-- [ ] 各 host 产物统一送到实际 ARM64 鸿蒙设备/模拟器执行并核对退出码和测试事件；交叉编译成功与目标执行成功分别记录。无需为每类 host 新建一套模拟器。
-- [ ] 为 fixture runner 增加实际需要的 hmos companion / HDC 运行与结果回收；普通库行为仍使用 Cone 测试，GC stress 仅用于定向 GC 用例。
-- [ ] 验证动态 PIE、小型 native-app 加载、跨线程回调和共享库存活期；若声明静态支持，单列静态验收。
-- [ ] 验证最小 HAP 模板中的初始化与函数表调用，覆盖 `scoop hmos build/run` 和 DevEco 直接 Build / Run；修改 Scoop 源码及本地依赖后均更新动态库，构建失败不能继续安装旧产物。
-- [ ] 运行相关 Rust、脚本、安装器和现有宿主目标回归，确认新增 target 不改变宿主默认配置或旧目标选择。
+- [x] 三个实测 host 的产物送到同一 ARM64 鸿蒙模拟器执行，分别核对编译、运行退出码和事件。其他三类 host 保留在上项的整包验收矩阵中。
+- [x] 使用专门的 `tests/hmos-native-app/verify.py` 完成 HDC 运行与结果回收，复用已有 ABI / GC fixture 和 core consumer Cone；不为同一功能复制 fixture，GC stress 仅用于定向用例。
+- [x] 验证动态 PIE、小型 native-app 加载、跨线程回调和共享库存活期；若声明静态支持，单列静态验收。
+- [x] 三平台验证最小 HAP 的初始化与函数表调用，覆盖 `scoop hmos build/run` 和直接 Hvigor；修改 Scoop 源码、manifest 及本地依赖后均更新动态库，构建失败不安装旧产物。
+- [ ] 操作 DevEco GUI 的 Build / Run，单独记录结果；不由直接 Hvigor 验证推导已经完成 GUI 验收。
+- [x] 运行相关 Rust、脚本、安装器和现有宿主目标回归，确认新增 target 不改变宿主默认配置或旧目标选择。
 - [ ] 保留真机验收项；当前只有模拟器证据。目标初次交付清楚注明系统/API 基线和实测设备，不能宣称未测试设备已支持。
 
 ### T8 · 文档与编程材料
 
-- [ ] 更新正式构建、SDK 配置、交叉编译、target 安装及 HDC 部署说明；记录支持的 base 库集合和链接模式。
-- [ ] 按[编程材料工作流](../scoop-programming/UPDATE-WORKFLOW.md)同步受影响的目标条件、命令说明、示例、声明文档与 programming skill；新增 `scoop hmos` 最小外壳示例，Scoop UI 示例留待后续。
-- [ ] 把实验记录与正式验收结果分开；正式流程通过后，实验 wrapper 和 shadow manifest 不再作为用户构建入口。
+- [x] 更新正式构建、SDK 配置、交叉编译、target 安装及 HDC 部署说明；记录支持的 base 库集合和链接模式。
+- [x] 按[编程材料工作流](../scoop-programming/UPDATE-WORKFLOW.md)同步受影响的目标条件、命令说明、示例、声明文档与 programming skill；新增 `scoop hmos` 最小外壳示例，Scoop UI 示例留待后续。
+- [x] 把实验记录与正式验收结果分开；正式流程通过后，实验 wrapper 和 shadow manifest 不再作为用户构建入口。
 
 ## 3. 各宿主的具体清单
 
@@ -125,7 +126,7 @@ Scoop UI、Skia、字体、窗口、Surface、输入法、无障碍和 Gallery �
 | Linux x86-64 musl · `x86_64-unknown-linux-musl` | 无独立 job | 核对 host 工具实际执行及其加载依赖；hmos 的 OHOS libc 不能与 host musl 混用 |
 | Windows x86-64 · `x86_64-pc-windows-gnullvm` | 有 | 使用 `clang.exe` / `ld.lld.exe` 生成 ARM64 ELF；处理 Windows 路径和进程参数，避免选择本机 MSVC / MinGW CRT；安装和目标运行 |
 
-当前只有 4 个 release job。要声称全部已登记 host toolchain 都支持 hmos，另两类也必须有对应构建/安装/运行结果；可使用合适 runner 或维护验证环境，不能由一个 macOS 实验代替。CI 改动入口：[release.yml](../../.github/workflows/release.yml)。
+当前只有 4 个 release job。六类 host 的目标和打包配置均已修改，实际验收覆盖 macOS ARM64、Linux x86-64 GNU、Windows x86-64；另外三类宿主和新版整包仍需对应的构建 / 安装 / 运行结果。不能把配置已接入或现有 CI job 当作实际验收证据。CI 改动入口：[release.yml](../../.github/workflows/release.yml)。
 
 ## 4. 实施顺序与完成判据
 

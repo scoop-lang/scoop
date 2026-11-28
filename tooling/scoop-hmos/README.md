@@ -23,7 +23,7 @@ PowerShell 中使用 `$env:SCOOP_HMOS_HOME = 'E:\command-line-tools'` 配置宿�
 
 **当前 Hvigor 不接受中文等非 ASCII 工程路径**，会报 `00306003 Invalid project path`。HAP 工程目录应采用 SDK 接受的 ASCII 字符；已验证路径可包含空格。Scoop 源码目录、命令参数和生成器本身支持 UTF-8，但不能据此推导第三方 SDK 支持同一组路径字符。
 
-`--no-sign` 使用 Hvigor 的 `enableSignTask=false`，只产出 unsigned HAP。普通 build / run 沿用 `hmos/build-profile.json5` 中的签名配置。模拟器上可安装未签名 HAP不代表真机无需签名；真机使用 DevEco 的正常开发签名流程，工具不管理账号、证书或设备策略。
+`--no-sign` 使用 Hvigor 的 `enableSignTask=false`，只产出 unsigned HAP。普通 build / run 沿用 `hmos/build-profile.json5` 中的签名配置。模拟器上可安装未签名 HAP 不代表真机无需签名；真机使用 DevEco 的正常开发签名流程，工具不管理账号、证书或设备策略。
 
 ## 命令与文件
 
@@ -81,4 +81,8 @@ python3 tooling/scoop-hmos/tests/verify_device.py \
   --work-dir ../scoop-validation/hmos-hap
 ```
 
-脚本创建临时工程并在退出时清理，日志保存在显式工作目录。2026-11-29 在 macOS ARM64 与 HarmonyOS 7 / API 26 ARM64 模拟器通过：debug / release 页面与按钮、前后台恢复、修改应用源码 / manifest / 本地依赖后直接执行 Hvigor 更新 HAP、未变化共享库 mtime 保持、编译失败不打包或安装旧 HAP、初始化异常显示。该结果不代替 DevEco GUI 操作、真机签名或 Linux / Windows 的实际验收。
+脚本创建临时工程并在退出时清理，日志保存在显式工作目录。2026-11-29 在 macOS ARM64、Linux x86-64 GNU、Windows x86-64 分别使用本机 Scoop、LLVM 22.1.8 与对应 Command Line Tools，全部通过：debug / release 页面与按钮、前后台恢复、修改应用源码 / manifest / 本地依赖后直接执行 Hvigor 更新 HAP、未变化共享库 mtime 保持、编译失败不打包或安装旧 HAP、初始化异常显示。6 项 Rust / CLI 测试也在三个宿主通过。
+
+设备为同一 HarmonyOS 7 / API 26 ARM64 模拟器，Linux / Windows 通过 HDC 端口转发连接；每次验证只保留一个宿主的连接。三平台各自在本机构建 HAP，消费同一份 HMOS base / native 资源。Windows 的深层 native 缓存和 debug 构建另有[原生产物验证](../../tests/hmos-native-app/README.md)。
+
+上述结果不代替新版整包发行、DevEco GUI 操作或真机签名验收。macOS x86-64、Linux ARM64 GNU、Linux x86-64 musl 已接入工具与公共资源的打包配置，尚未完成这些宿主上的实际 HAP 验收。首批 base 仅有 core / std / test，其余基础库和 Scoop UI 留后续。
