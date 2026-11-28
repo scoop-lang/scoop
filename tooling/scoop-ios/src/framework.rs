@@ -128,7 +128,7 @@ fn assemble(
         .iter()
         .map(|p| Input::read(p))
         .collect::<Result<Vec<_>>>()?;
-    let state = serde_json::to_vec(&(1, &output, facts, info))?;
+    let state = serde_json::to_vec(&(2, &output, facts, info))?;
     if tools::read_optional(&record)?.as_deref() == Some(&state)
         && CONTENTS.iter().all(|p| output.join(p).is_file())
     {
@@ -143,6 +143,12 @@ fn assemble(
         fs::copy(source, candidate.join(dest))
             .with_context(|| format!("copy {}", source.display()))?;
     }
+    // Xcode's Embed & Sign preserves an existing identifier. Let it use the framework's plist.
+    tools::run(
+        Command::new("/usr/bin/codesign")
+            .arg("--remove-signature")
+            .arg(candidate.join("ScoopApp")),
+    )?;
     fs::write(candidate.join("Modules/module.modulemap"), MODULE_MAP)?;
     let mut plist = plist::Dictionary::new();
     for (key, value) in [
@@ -175,13 +181,29 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reuses_the_framework_and_repackages_a_changed_application_header() -> Result<()> {
+    fn packages_incrementally_and_uses_the_framework_identifier_when_signed() -> Result<()> {
         let root = tempfile::tempdir()?;
         let products = root.path().join("Products");
         let binary = root.path().join("ScoopApp");
         let public = root.path().join("scoop_app.h");
         let bridge = root.path().join("AppApi.h");
-        fs::write(&binary, b"binary")?;
+        tools::run(
+            Command::new("xcrun")
+                .args([
+                    "--sdk",
+                    "iphonesimulator",
+                    "clang",
+                    "-target",
+                    "arm64-apple-ios17.0-simulator",
+                    "-dynamiclib",
+                    "-Wl,-adhoc_codesign",
+                    "-x",
+                    "c",
+                    "/dev/null",
+                    "-o",
+                ])
+                .arg(&binary),
+        )?;
         fs::write(&public, "int scoop_app_init(void);")?;
         fs::write(&bridge, "int step(void);")?;
         let inputs = [binary.as_path(), public.as_path(), bridge.as_path()];
@@ -209,6 +231,26 @@ mod tests {
         assert_eq!(
             plist.as_dictionary().unwrap()["MinimumOSVersion"].as_string(),
             Some("17.0")
+        );
+        tools::run(
+            Command::new("/usr/bin/codesign")
+                .args([
+                    "--force",
+                    "--sign",
+                    "-",
+                    "--preserve-metadata=identifier,entitlements,flags",
+                ])
+                .arg(&framework),
+        )?;
+        let signature = Command::new("/usr/bin/codesign")
+            .args(["-d", "--verbose=2"])
+            .arg(&framework)
+            .output()?;
+        assert!(signature.status.success());
+        assert!(
+            String::from_utf8(signature.stderr)?
+                .lines()
+                .any(|line| line == "Identifier=dev.example.counter.scoop")
         );
         Ok(())
     }

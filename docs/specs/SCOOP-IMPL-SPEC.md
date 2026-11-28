@@ -1571,7 +1571,7 @@ Apple Silicon macOS 宿主的发行清单分别提供 `lib-base-aarch64-apple-io
 
 `native-app` 使用原有 `scoop_app_init` 和 C 函数表 ABI。`scoop build` 与 artifact-only `scoop link` 可产生用于 framework 的动态 Mach-O，使用 `--install-name @rpath/<Name>.framework/<Name>` 并以 `<Name>` 为二进制名称。组装使用扁平 `<Name>.framework`，其根目录含可执行文件和 `Info.plist`，`Headers/` 含 `scoop_app.h` 与应用公开头，`Modules/module.modulemap` 公布 C 模块。每个 Apple 部署平台提供一份 framework，由 Xcode 的 `-create-xcframework` 组装并按宿主平台选择；设备和模拟器可共同组装，也可各自组装。最终 `.app` 的 framework 嵌入和签名由 Xcode 宿主构建负责。平台和容器依据 [Apple XCFramework 文档](https://developer.apple.com/documentation/xcode/creating-a-multi-platform-binary-framework-bundle)。
 
-应用源码开发时，Xcode 宿主显式依赖 Scoop 构建 target。根据 `PLATFORM_NAME`、SDK、最低部署版本和 Debug/Release 配置调用配套 `scoop build`，仅为本次平台生成动态 framework，并由宿主链接、嵌入和签名。修改 Scoop 源码或路径依赖后直接运行同一 scheme，编译与链接复用 Scoop 的正常缓存。首次构建可以从空的 Xcode 产品目录开始。
+应用源码开发时，Xcode 宿主显式依赖 Scoop 构建 target。根据 `PLATFORM_NAME`、SDK、最低部署版本和 Debug/Release 配置调用配套 `scoop build`，仅为本次平台生成动态 framework，并由宿主链接、嵌入和签名。组装时从 framework 内的二进制副本移除链接器的临时签名。宿主执行 Embed & Sign 时使用 framework 的 CFBundleIdentifier 作为签名标识。修改 Scoop 源码或路径依赖后直接运行同一 scheme，编译与链接复用 Scoop 的正常缓存。首次构建可以从空的 Xcode 产品目录开始。
 
 ### 2.9 虚方法与接口分派
 
