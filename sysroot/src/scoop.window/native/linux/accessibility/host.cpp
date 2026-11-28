@@ -73,6 +73,14 @@ void WindowHost::fail(int error) {
   if (window && !window->destroying)
     sw_fail(window->application, error);
 }
+// A bus endpoint that does not exist means the desktop does not provide the
+// service; this includes a stale address whose socket was removed or refused.
+static bool busAbsent(const GError *error) {
+  return g_error_matches(error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND) ||
+         g_error_matches(error, G_IO_ERROR, G_IO_ERROR_CONNECTION_REFUSED) ||
+         g_error_matches(error, G_DBUS_ERROR, G_DBUS_ERROR_NO_SERVER) ||
+         g_error_matches(error, G_DBUS_ERROR, G_DBUS_ERROR_FILE_NOT_FOUND);
+}
 void WindowHost::attach() {
   auto owner = tree.lock();
   path = "/org/scoop/a11y/window_" + std::to_string(owner->identity);
@@ -85,11 +93,7 @@ void WindowHost::attach() {
   GError *error = nullptr;
   auto *session = g_bus_get_sync(G_BUS_TYPE_SESSION, cancellable, &error);
   if (!session) {
-    const bool absent =
-        g_error_matches(error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND) ||
-        g_error_matches(error, G_IO_ERROR, G_IO_ERROR_CONNECTION_REFUSED) ||
-        g_error_matches(error, G_DBUS_ERROR, G_DBUS_ERROR_NO_SERVER) ||
-        g_error_matches(error, G_DBUS_ERROR, G_DBUS_ERROR_FILE_NOT_FOUND);
+    const bool absent = busAbsent(error);
     g_clear_error(&error);
     if (absent)
       return;
@@ -119,7 +123,10 @@ void WindowHost::attach() {
       nullptr, cancellable, &error);
   g_variant_unref(reply);
   if (!bus) {
+    const bool absent = busAbsent(error);
     g_clear_error(&error);
+    if (absent)
+      return;
     throw std::runtime_error("Cannot connect to the accessibility bus");
   }
   g_dbus_connection_set_exit_on_close(bus, FALSE);
