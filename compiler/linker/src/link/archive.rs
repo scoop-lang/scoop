@@ -43,6 +43,12 @@ pub(super) fn build(
     }
     std::fs::create_dir_all(&namespace)
         .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
+    // tempfile passes both paths directly to the native Windows rename API.
+    #[cfg(windows)]
+    let namespace = std::fs::canonicalize(&namespace)
+        .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
+    #[cfg(windows)]
+    let record = namespace.join(format!("{key}.json"));
     let lock = OpenOptions::new()
         .read(true)
         .write(true)
@@ -124,6 +130,9 @@ pub(super) fn build(
         .map_err(|source| error(scoop_source::DiagnosticCode::E2201, source.error))?;
     Ok(paths)
 }
+
+#[cfg(all(test, windows))]
+mod tests;
 
 fn load(record: &Path, namespace: &Path) -> Result<Option<Vec<PathBuf>>, LinkError> {
     let file = match File::open(record) {
