@@ -54,6 +54,11 @@ impl ArtifactCacheRoot {
             parse_single_file_dependencies(source.source_text().as_str()).map_err(|error| {
                 SingleFileInputError::header(locator.display_path().to_owned(), error)
             })?;
+        // tempfile passes both paths directly to the native Windows rename API.
+        #[cfg(windows)]
+        let directory = std::fs::canonicalize(&directory)
+            .map_err(|error| io_error(&record, Operation::Write, error))?;
+        let record = directory.join(format!("{name}.json"));
         let mut output = tempfile::NamedTempFile::new_in(&directory)
             .map_err(|error| io_error(&record, Operation::Write, error))?;
         let header = HeaderRecord {
