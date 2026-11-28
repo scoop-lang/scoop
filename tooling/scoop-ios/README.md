@@ -4,7 +4,7 @@
 
 ## 第一次运行
 
-安装 macOS Scoop 工具链、完整 Xcode 和目标基础库。arm64 模拟器使用 `lib-base-aarch64-apple-ios-sim`，真机使用 `lib-base-aarch64-apple-ios`。在 Xcode 安装一个 iOS Simulator runtime 后，运行以下命令。
+安装 macOS Scoop 工具链、完整 Xcode 和目标基础库。arm64 模拟器使用 `lib-base-aarch64-apple-ios-sim`，真机使用 `lib-base-aarch64-apple-ios`。若手动解包，还需同版本的 `sources` 组件提供 `include/scoop_app.h`，标准安装默认包含它。在 Xcode 安装一个 iOS Simulator runtime 后，运行以下命令。
 
 ```sh
 scoop ios new counter --group dev.example
