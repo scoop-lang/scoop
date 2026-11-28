@@ -7,8 +7,8 @@ fn long_link_archive_cache_publishes_and_reuses_real_objects() {
     let directory = tempfile::tempdir().unwrap();
     let cache = directory
         .path()
-        .join("native-app-cache-".repeat(7))
-        .join("native-app-cache-".repeat(7));
+        .join("native app 缓存 cache-".repeat(7))
+        .join("native app 缓存 cache-".repeat(7));
     assert!(cache.as_os_str().len() > 260);
     assert!(!cache.to_string_lossy().starts_with(r"\\?\"));
     let source = directory.path().join("entry.c");
@@ -50,7 +50,13 @@ fn long_link_archive_cache_publishes_and_reuses_real_objects() {
         PathBuf::from(clang).with_file_name(scoop_toolchain::host_executable_name("ld.lld"));
     let output = std::process::Command::new(linker)
         .current_dir(directory.path())
-        .args(["-shared", "@objects.rsp", "-o"])
+        .args([
+            "-shared",
+            "--whole-archive",
+            "@objects.rsp",
+            "--no-whole-archive",
+            "-o",
+        ])
         .arg(&library)
         .scoop_output()
         .unwrap();
