@@ -1,5 +1,7 @@
 # iOS native-app 宿主示例
 
+新建应用可在 Mac 上运行 `scoop ios new counter --group dev.example`，打开 `counter/ios/App.xcodeproj` 后选择模拟器并按 ⌘R。本文的 Swift 和 Objective-C 专测使用显式组装的 XCFramework，覆盖两个宿主的 ABI、GC 与平台交互。[scoop-ios 日常用法](../../tooling/scoop-ios/README.md)
+
 使用装有 iOS Simulator SDK 和 runtime 的 macOS Xcode、LLVM／LLD 22.1 和 Python 3.11 以上版本。以下命令从仓库根目录执行。
 
 ```sh
