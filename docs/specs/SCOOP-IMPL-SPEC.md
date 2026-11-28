@@ -1364,6 +1364,8 @@ native-app 的共享库只动态导出 `scoop_app_init`。Darwin 使用 `-dylib`
 
 输出类别、显式 loader name 与固定导出配置进入实际 final-link 调用及最终产物的更新判断，不保存工具发现缓存或执行工具预演。最终结果复用仍在源码读取、工具发现与链接准备之前判断输入更新；仅新增这些真实链接输入及所需 import library，不读取命中产物复核内容。格式、语言实体与 runtime ABI 不因这组 native 链接选项改变。
 
+已完成链接的发布结果键同时包含请求更新键、实际外部输入状态和已经计算的 `ResolvedLinkPlanFingerprint`。切换工具链命名空间后，即使源码、显式选项和 SDK 文件状态相同，新的链接方案仍须发布其结果，不能因旧发布键相同而保留原输出。复用现有链接方案指纹，不重新读取或散列二进制；同一结果的重复发布保持文件 mtime。最终链接记录使用 `final-products-v9`，旧记录随 namespace 自然失效。
+
 PE 的 native 输入可能通过 `dllexport`／`.drectve` 追加导出；最终共享库的新链接结果在发布前检查固定导出集合，额外导出为普通链接错误，不发布 candidate。该检查不进入缓存命中路径。
 
 Windows executable 的 subsystem 由根 Cone 的 `[windows].subsystem` 决定，默认 console；单文件与测试 executable 使用 console。manifest 的 Cone record 可带 field 5 的 Windows subsystem（Console=1、Gui=2），仅 executable 使用；无该字段的现有产物按 console 解释，library 与非 Windows producer 不写该字段。此配置不改变 Cone／实体 identity 或语言 ABI，保存在 executable `.slib` 供 artifact-only 链接读取，并作为最终链接的实际输入参与更新与链接指纹。GUI 链接使用 PE Windows subsystem；Microsoft 显式选择 Unicode `wmainCRTStartup`，MinGW 使用配套 Unicode CRT startup。两者均由生成的 `wmain` 进入同一 Scoop startup，保持 CRT 初始化／终止与 argv 处理。
