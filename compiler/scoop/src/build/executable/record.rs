@@ -115,7 +115,12 @@ pub(super) fn save(
             .transpose()?,
         result_key: executable.result_key,
     };
-    let mut file = tempfile::NamedTempFile::new_in(path.parent().unwrap())
+    let parent = path.parent().unwrap();
+    #[cfg(windows)]
+    let parent = std::fs::canonicalize(parent)
+        .map_err(|error| failure(scoop_source::DiagnosticCode::E2201, error))?;
+    let path = parent.join(path.file_name().unwrap());
+    let mut file = tempfile::NamedTempFile::new_in(parent)
         .map_err(|error| failure(scoop_source::DiagnosticCode::E2201, error))?;
     {
         let mut writer = BufWriter::new(&mut file);

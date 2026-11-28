@@ -32,3 +32,45 @@ fn changed_link_plan_replaces_published_output_and_unchanged_result_keeps_mtime(
         modified
     );
 }
+
+#[cfg(windows)]
+#[test]
+fn long_final_result_records_publish_reuse_and_replace() {
+    let directory = tempfile::tempdir().unwrap();
+    let parent = directory
+        .path()
+        .join("native-app-result-".repeat(7))
+        .join("native-app-result-".repeat(7));
+    std::fs::create_dir_all(&parent).unwrap();
+    let path = parent.join("result.json");
+    assert!(path.as_os_str().len() > 260);
+    assert!(!path.to_string_lossy().starts_with(r"\\?\"));
+    let output = parent.join("libscoop_app.so");
+    let debug = parent.join("libscoop_app.so.debug");
+    std::fs::write(&output, "linked program").unwrap();
+    std::fs::write(&debug, "debug file").unwrap();
+    for result_key in [[1; 32], [2; 32]] {
+        let executable = Executable {
+            path: output.clone(),
+            runtime_index: parent.join("runtime-index.json"),
+            debug_file: Some(scoop_linker::DebugFile {
+                kind: scoop_toolchain::DebugFileKind::Elf,
+                path: debug.clone(),
+            }),
+            import_library: None,
+            fingerprint: ResolvedLinkPlanFingerprint::from_array(result_key),
+            result_key,
+            native_outputs: Vec::new(),
+        };
+        record::save(&path, &executable, Vec::new()).unwrap();
+        let modified = std::fs::metadata(&path).unwrap().modified().unwrap();
+        let reused = record::load(&path).unwrap().unwrap();
+        assert_eq!(reused.result_key, result_key);
+        assert_eq!(reused.path, output);
+        assert_eq!(reused.debug_file.unwrap().path, debug);
+        assert_eq!(
+            std::fs::metadata(&path).unwrap().modified().unwrap(),
+            modified
+        );
+    }
+}

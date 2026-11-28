@@ -3,6 +3,7 @@ use object::{Object, ObjectSection};
 
 #[test]
 fn windows_resources_compile_real_coff_and_follow_headers_and_assets() {
+    let workers = scoop_process::WorkerSlots::new(std::num::NonZeroUsize::new(1).unwrap());
     let directory = tempfile::Builder::new()
         .prefix("scoop RC 资源 ")
         .tempdir()
@@ -62,6 +63,7 @@ fn windows_resources_compile_real_coff_and_follow_headers_and_assets() {
                 CompilationPurpose::Production,
                 directory.path(),
                 &cache,
+                &workers,
             )
             .unwrap()
             .unwrap()
@@ -98,7 +100,8 @@ fn windows_resources_compile_real_coff_and_follow_headers_and_assets() {
                 &|| Ok(&target),
                 CompilationPurpose::Production,
                 directory.path(),
-                &failure_cache
+                &failure_cache,
+                &workers,
             )
             .is_err()
         );
@@ -118,7 +121,8 @@ fn windows_resources_compile_real_coff_and_follow_headers_and_assets() {
                 &|| Ok(&target),
                 CompilationPurpose::Test,
                 directory.path(),
-                &failure_cache
+                &failure_cache,
+                &workers,
             )
             .unwrap()
             .is_none()

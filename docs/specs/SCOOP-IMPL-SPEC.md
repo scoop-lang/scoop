@@ -1119,6 +1119,10 @@ JSON 接口中的 host path 保留平台编码标签，字节字段采用标准 
 
 必要的小型 JSON 记录使用缓冲写入并在原子发布前检查 flush 错误。单文件头部记录仅复用依赖选择输入，避免热构建打开源码；不保存检查成功结果。README 直接读取并解析本次文档输入及资源引用，删除单独保存全文和引用的 `documentation-readme-v1` 记录；最终文档结果仍按已有输入更新规则复用。
 
+Windows 的链接归档、最终产物及 runtime 构建记录发布时，临时文件和目标文件均使用已创建父目录的原生长路径形式，保证深层工程缓存可正常原子替换。路径解析只服务实际文件操作，不改变输入更新判断或产物身份，也不要求用户启用系统长路径策略。
+
+LLD 响应文件使用实际工具接受的宿主引号规则：Windows 宿主的 ELF 与 COFF 链接均使用 Windows 转义及 UTF-16LE BOM 编码，保留原生长路径前缀；其他宿主的 GNU 风格链接使用 Unix 转义，Microsoft 风格 COFF 链接仍使用 Windows 引号规则。不能从目标为 ELF 推导宿主使用 Unix 路径规则。
+
 文档是独立的输出意图，源码用途固定为 Production，且只接受 manifest Cone。机器／文档请求的 single-Cone 输出为 `.slib`、文档渲染输入、或两者同时生产的闭合选择；仅文档请求不携带虚假的 `.slib` 输出路径。检查意图按上文设计另加无产物的闭合分支。driver 在 parser 后整理文档，再完成正常 HIR 及 §2.2 的文档投影；仅文档随后发布本地 JSON 渲染输入并返回，不进入 MIR／LIR、native 编译或机器对象生产。该路径只用共享 target registry 选择目标，不探测无关的 C／C++ 工具或准备 runtime。生产附带文档从同一次 HIR 提取，在实际机器生产成功后发布文档输入；输出与普通 `.slib` 分别保存。
 
 文档成功响应携带渲染输入位置及独立的文档 warning，普通编译 warning 仍保留原分类；渲染输入包含页面目录组装所需的声明、typed 路由和诊断。仅文档成功没有 artifact summary。文档请求不与 observation-only 混用；仅文档可输出 AST／generated／HIR dump，不能请求尚未执行的 MIR／optimizations／LIR 观察。普通编译不整理或报告文档问题；语言正文、默认值或可见性错误仍阻止文档输出，失败不覆盖之前的结果。文档输入通过同目录临时文件原子发布；Windows 对临时文件及目标文件均使用父目录解析后的长路径形式，支持版本化安装目录内的深层缓存。工具本地 JSON 随编译器版本更新，不是 `.slib` section 或独立分发合同。
@@ -2595,7 +2599,7 @@ VS Code 在顶层普通 `main` 及测试容器直接声明的 `@Test` 方法上�
 
 Linux 打包时查找实际共享依赖，依次使用选定 LLVM 的 library 目录、所选配套 Python 通过 sysconfig 提供的 library 目录，以及构建环境已有的 `LD_LIBRARY_PATH`。显式选择非系统 Python 时不要求额外手工设置同一库目录。收集后的非系统库随包发布，最终加载路径仍改写为相对安装目录。附带的 ELF executable 使用 Scoop 宿主命令所用的系统 interpreter，避免 Python 保留 Homebrew 等构建环境的绝对 loader 路径；共享库不增加 interpreter。
 
-所有宿主的 bin 组件包在公开 `bin` 目录中为 LLVM／LLDB 命令统一增加 `scoop-` 前缀：`scoop-lldb`、`scoop-lldb-dap`、`scoop-dsymutil`、`scoop-llvm-objcopy`、`scoop-llvm-strip`、`scoop-llvm-symbolizer`、`scoop-llvm-nm` 与 `scoop-llvm-readobj`；Windows 附加 `.exe`。不在该目录保留无前缀别名，避免加入 PATH 后与其他 LLVM 安装冲突。编译器查找同目录的调试工具、编辑器的默认 adapter 与性能分析命令使用发行名称；显式选择外部 LLVM 时仍使用其上游名称。私有 `libexec` 布局保留上游工具名。
+所有宿主的 bin 组件包在公开 `bin` 目录中为 LLVM／LLDB 命令统一增加 `scoop-` 前缀：`scoop-lldb`、`scoop-lldb-dap`、`scoop-dsymutil`、`scoop-llvm-objcopy`、`scoop-llvm-strip`、`scoop-llvm-symbolizer`、`scoop-llvm-nm` 与 `scoop-llvm-readobj`；Windows 附加 `.exe`。不在该目录保留无前缀别名，避免加入 PATH 后与其他 LLVM 安装冲突。编译器查找同目录的调试工具、编辑器的默认 adapter 与性能分析命令使用发行名称；显式选择外部 LLVM 时仍使用其上游名称。调试工具的可执行后缀由宿主决定：Windows 查找 LLVM prefix、发行目录和 PATH 时均使用 `.exe`，即使正在为 ELF 目标生成独立调试文件。私有 `libexec` 布局保留上游工具名。
 
 Windows 的 `bin/scoop-lldb.exe` 与 `bin/scoop-lldb-dap.exe` 使用原生 launcher，定位安装根下的私有 LLDB、Python 和 formatter，并保留用户参数、工作目录、标准流及子进程退出码。LLDB 的 Clang resource headers 与其 DLL 按相对安装布局一同发布，使迁移安装目录后的表达式解析仍可使用配套头文件。
 
