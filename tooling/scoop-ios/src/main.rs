@@ -7,6 +7,7 @@ mod framework;
 mod project;
 mod scaffold;
 mod tools;
+mod xcode;
 
 #[derive(Parser)]
 #[command(
@@ -25,6 +26,10 @@ enum Action {
     New(scaffold::New),
     /// Generate or update the Xcode project for an existing native-app member.
     Generate(project::Location),
+    /// Build the generated Xcode scheme and print its application path.
+    Build(xcode::Build),
+    /// Build, install and launch the application on the selected destination.
+    Run(xcode::Run),
     #[command(hide = true)]
     XcodeFramework { manifest: PathBuf },
 }
@@ -40,6 +45,8 @@ fn execute() -> Result<()> {
             println!("{}", directory.join("App.xcodeproj").display());
             Ok(())
         }
+        Action::Build(args) => args.execute(),
+        Action::Run(args) => args.execute(),
         Action::XcodeFramework { manifest } => framework::build(&manifest),
     }
 }
