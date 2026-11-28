@@ -73,7 +73,7 @@ counter/
 
 ## 4. 安装与已有应用接入
 
-`tooling/scoop-ios/` 按现有外部命令组织为独立 Rust 工具，工程模板随工具交付。macOS 宿主包将可执行文件安装到 `commands/scoop-ios`。构建使用完整 Xcode、所选 iOS 目标的基础库及配套公共头文件。模拟器运行另需已安装的 arm64 Simulator runtime。首轮在 Gallery 已验证的 Apple Silicon 和 Xcode 27.2 环境验收。缺少目标基础包时，诊断指出具体的 `lib-base-<target>` 组件。真机签名或配对失败时直接展示 Xcode 的诊断。[工具链安装布局](../../scripts/README.md) · [外部命令分派](../../compiler/scoop/src/cli/external.rs)
+`tooling/scoop-ios/` 按现有外部命令组织为独立 Rust 工具，工程模板随工具交付。macOS 宿主包将可执行文件安装到 `commands/scoop-ios`。构建使用完整 Xcode、所选 iOS 目标的基础库及配套公共头文件。模拟器运行另需已安装的 arm64 Simulator runtime。首轮在 Gallery 已验证的 Apple Silicon 和 Xcode 27.2 环境验收。缺少 iOS 目标库时，诊断给出目标、sysroot 与 `scoop-install component add ios` 安装命令。真机签名或配对失败时直接展示 Xcode 的诊断。[工具链安装布局](../../scripts/README.md) · [外部命令分派](../../compiler/scoop/src/cli/external.rs)
 
 Xcode 从 Finder 启动也应能定位工具。共享配置默认令 `SCOOP_TOOLCHAIN_ROOT = $(HOME)/.scoop`，以其 `commands/scoop-ios`、`bin/scoop` 和 `include/scoop_app.h` 分别取得辅助入口、驱动和公共头。`SCOOP_EXECUTABLE` 默认指向该驱动，`SCOOP_SYSROOT` 默认取同一根，供目标库查询。若 `new` 由另一安装根执行，或显式选择了另一目标 sysroot，将本机路径写入新项目忽略提交的 `Local.xcconfig`。在已有检出或源码开发环境中也可用该文件指定工具根、驱动和目标库，开发 LLVM 沿用 `LLVM_SYS_221_PREFIX`。[安装根与目标资源规则](../../scripts/README.md)
 
@@ -87,7 +87,7 @@ Gallery 的移动端 Cone 位于 `shadcn/ios/Cone.toml`，页面和模型由 pat
 
 | 验收场景 | 可观察结果 |
 | --- | --- |
-| 仓库外首次运行 | 使用已安装工具链、模拟器基础包、新建项目和空的 DerivedData。从 Finder 打开工程并按 ⌘R，首次编译能导入 `ScoopApp`，按钮从 0 点到 1。 |
+| 仓库外首次运行 | 使用已安装工具链、iOS 组件、新建项目和空的 DerivedData。从 Finder 打开工程并按 ⌘R，首次编译能导入 `ScoopApp`，按钮从 0 点到 1。 |
 | 日常编辑与失败 | 修改 Scoop 步长后按 ⌘R 得到 2。用同一工程修改一个本地 Cone 依赖也能看到新行为。无改动再 Build 时复用编译和链接结果。引入 Scoop 语法错误时 Xcode 显示源码位置，本次 Build 失败，修正后可再次运行。 |
 | 工程更新与文件归属 | 连续两次 `generate` 后生成文件无 diff。在 `Host/` 添加资源、修改 `App.xcconfig`、保留用户 scheme，更新后仍能读取资源并使用原配置。对同名手工工程及非 `native-app` 输入验证路径和诊断。 |
 | 切换目标与签名 | 同一工程从 Debug 模拟器切到 Release 设备 SDK，核对各自的 Mach-O 平台、部署下限、install name 和最终嵌入路径。用已配对且具备开发签名的 iPhone 单列安装启动结果，设备 SDK 构建与真机运行分别记录。 |

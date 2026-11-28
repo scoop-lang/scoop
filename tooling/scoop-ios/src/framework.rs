@@ -65,7 +65,7 @@ pub fn build(manifest: &Path) -> Result<()> {
             .is_file()
         {
             return Err(error)
-                .with_context(|| format!("install lib-base-{target} in {}", sysroot.display()));
+                .with_context(|| format!("missing {target} libraries in {}: run `scoop-install component add ios` for this toolchain", sysroot.display()));
         }
         return Err(error);
     }

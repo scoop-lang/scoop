@@ -170,7 +170,8 @@ musl 的 C 开发环境也需要 Linux UAPI 头。Debian／Ubuntu 的 `musl-gcc`
 - `scoop-<version>-bin-<host>.tar.xz`：每宿主一份，包含 `bin/`（五个命令，Windows 主驱动为 `sco.exe`）、`commands/`、`VERSION`、`post-install.sh`／`post-install.ps1`、`tooling/`（VSIX 与 scoop-programming skill）、`share/scoop/`（toolchain.toml、install/targets.list、各 `<target>.list` 与 `<target>.gui.list`、README、RELEASE-NOTES）及 Scoop 自身许可。 同一包还包含 `libexec/llvm/` 中选定的 Clang／LLD／LLVM 工具、Clang builtin headers 和实际动态依赖，`libexec/lldb/` 中的 LLDB／Python，公开的 `scoop-` 前缀调试工具及 formatter 和许可；不包含 LLVM SDK 头、静态库、CMake exports、llvm-config 或 llc。
 
 - `scoop-<version>-sources.tar.xz`：全局一份，包含 `src/`（全部内置 Cone 源码、清单、胶水和资源）、`native/text_backend/`、`include/` 和 `share/scoop/examples/`。
-- `scoop-<version>-lib-base-<target>.tar.xz`：每 target 一份，与构建宿主无关，包含 `lib/<target>/` 中非 GUI 系统 Cone 的预编译 `*.slib`、对应 native 静态库、`openssl/`、`nghttp2/`、`unwind/`（非 Darwin）与四种 `runtime*/` 配置，以及该 target 的 native 组件与 rust-std 许可。Darwin/AArch64 宿主发行 AArch64／x86_64 两个 Darwin 目标的 lib 包，Darwin/x86_64 宿主发行 x86_64 目标，Linux/GNU amd64 宿主同时发行 GNU／musl 两套目标。
+- `scoop-<version>-ios.tar.xz` 同时包含两个 arm64 iOS 目标的预编译系统库、UI、原生后端与 runtime，由 Apple Silicon macOS 宿主构建。
+- `scoop-<version>-lib-base-<target>.tar.xz`：每个桌面 target 一份，与构建宿主无关，包含 `lib/<target>/` 中非 GUI 系统 Cone 的预编译 `*.slib`、对应 native 静态库、`openssl/`、`nghttp2/`、`unwind/`（非 Darwin）与四种 `runtime*/` 配置，以及该 target 的 native 组件与 rust-std 许可。Darwin/AArch64 宿主发行 AArch64／x86_64 两个 Darwin 目标的 lib 包，Darwin/x86_64 宿主发行 x86_64 目标，Linux/GNU amd64 宿主同时发行 GNU／musl 两套目标。
 - `scoop-<version>-lib-gui-<target>.tar.xz`：该 target 有 GUI Cone 时每 target 一份，包含 GUI Cone（`scoop.window`、`scoop.graphics` 及所有依赖它们的 Cone，由 `package_toolchain.py` 按 Cone 依赖图划分）的预编译 `*.slib`，以及 Skia、GTK／libadwaita、tray 等 GUI native 链接库和许可；须与同 target 的 lib-base 包一起安装。
 - `scoop-<version>-native-<target>.tar.xz`：仅两个 MinGW 目标，提供 `lib/<target>/toolchain` 内的 CRT／libc++ 配置头、启动对象、Windows／CRT 导入库、C++ 静态库及 compiler-rt builtins；不包含 executable。公共 MinGW／libc++ 头由 Windows bin 的 `libexec/mingw/include` 提供一次。MSVC 继续使用本机 SDK 或显式 msvc.toml，不发空的 native 包。
 - `scoop-<version>-vendor.tar.xz`：全局一份，包含 `vendor/` 中全部上游源码、固定版本说明、许可及编译补丁；LLVM 原始归档和 LLVM／LLDB 补丁也归此包。按需安装，默认开发组合不下载。所有组件的归档顶层均为安装根内容。
@@ -204,7 +205,7 @@ musl 的 C 开发环境也需要 Linux UAPI 头。Debian／Ubuntu 的 `musl-gcc`
 
 `--target <triple>` 可重复选择其他已安装的随包目标，`--all-targets` 处理清单中全部已安装的目标，跳过未安装的目标。支持 `--target`、`--all-targets`、`--jobs` 及 `--work-dir`；默认工作目录为安装根的 `build/post-install`，保留普通构建缓存和 lock，重复运行复用未变化的结果。文档生成失败返回非零状态，修正实际错误后重试同一命令。
 
-安装对应 `lib-base-<target>`（及需要 GUI 时的 `lib-gui-<target>`）组件包，Windows MinGW 同时安装对应 `native-<target>` 后，`~/.scoop/bin/scoop` 默认使用相邻的 `~/.scoop/lib/<target-triple>/*.slib`，不因 debug profile 或空缓存重编系统库。显式 `--sysroot`／`SCOOP_SYSROOT` 选择目标库与 Scoop 资源根，宿主 LLVM 工具及公共头由实际执行文件所属安装根提供；source locator 保持原有规则。安装及 VSIX 使用步骤见[随包说明](distribution/README.md)。
+iOS 选择 `ios` 组件，桌面安装对应 `lib-base-<target>`（及需要 GUI 时的 `lib-gui-<target>`）组件包，Windows MinGW 同时安装对应 `native-<target>` 后，`~/.scoop/bin/scoop` 默认使用相邻的 `~/.scoop/lib/<target-triple>/*.slib`，不因 debug profile 或空缓存重编系统库。显式 `--sysroot`／`SCOOP_SYSROOT` 选择目标库与 Scoop 资源根，宿主 LLVM 工具及公共头由实际执行文件所属安装根提供；source locator 保持原有规则。安装及 VSIX 使用步骤见[随包说明](distribution/README.md)。
 
 `sysroot/commands` 整目录进入安装包，保留程序的可执行权限；空目录也保留，`.gitkeep` 不打包。`scoop [--sysroot path] somecommand <args>` 直接执行所选安装根的 `commands/scoop-somecommand`，后续参数全部原样交给该程序。
 
@@ -243,7 +244,7 @@ python3 scripts/install_toolchain.py --install-dir "$HOME/.scoop-dev" --jobs 6
 
 推送 `vMAJOR.MINOR.PATCH` tag（可带预发布和 build metadata）时启动发行工作流，也可通过 `workflow_dispatch` 指定已有 tag 重跑。四个宿主任务使用 `xcode-27`（macOS AArch64）、`windows-2025`（Windows x64）、`ubuntu-26.04`（Linux x86_64）和 `ubuntu-26.04-arm`（Linux AArch64）。依赖版本由 `release.toml` 指定，各任务可复用匹配的 LLVM／LLDB SDK 缓存。[发行工作流](../.github/workflows/release.yml)
 
-每个宿主用 `package_toolchain.py` 生成 `bin-<host>` 及各目标的 `lib-base-<target>` 和适用的 `lib-gui-<target>` 归档。macOS AArch64 任务负责上传共用的 `sources` 和 `vendor`。各任务在带空格的独立目录中解压组件、执行 post-install 并编译运行程序。Linux 两个宿主都验证 GNU、默认静态 musl 和显式动态 musl，动态程序还核对 ELF 解释器及 libc 依赖。四个任务成功后，工作流把组件上传到同一 GitHub Release 草稿。带预发布标识的 tag 发布为 prerelease，普通版本更新 latest。在草稿阶段重跑同一 tag 时会更新同名附件。已发布版本的后续构建使用新 tag。
+每个宿主用 `package_toolchain.py` 生成 `bin-<host>` 及各目标的 `lib-base-<target>` 和适用的 `lib-gui-<target>` 归档。macOS AArch64 任务另提供设备和模拟器共用的 `ios` 归档，并负责上传共用的 `sources` 和 `vendor`。各任务在带空格的独立目录中解压组件、执行 post-install 并编译运行程序。Linux 两个宿主都验证 GNU、默认静态 musl 和显式动态 musl，动态程序还核对 ELF 解释器及 libc 依赖。四个任务成功后，工作流把组件上传到同一 GitHub Release 草稿。带预发布标识的 tag 发布为 prerelease，普通版本更新 latest。在草稿阶段重跑同一 tag 时会更新同名附件。已发布版本的后续构建使用新 tag。
 
 官网安装脚本 `install.sh` 位于独立仓库 `scoop-lang.org`；它读取 `https://release.scoop-lang.org/latest.txt` 的组件索引，并从同一发布站点下载本平台归档。`--release <日期目录>`（别名 `--version`）选择指定 release。`curl -fsSL https://scoop-lang.org/install.sh | sh` 将组件包解压到 `~/.scoop` 并执行 post-install（生成文档），成功后更新 shell rc。额外准备参数放在 `--` 后，例如 `sh install.sh --release 2026-11-09 -- --jobs 2`。Windows 按索引下载所选组件后运行随包 PowerShell 入口；MinGW 目标还需要对应的 `native` 包。
 
