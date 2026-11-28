@@ -105,6 +105,8 @@ python3 scripts/prepare_sysroot.py \
 
 普通程序和 `native-app` 使用相同的 `--target`、`--sysroot` 与 `--native-sysroot` 选择。此目标生成动态 PIE 或共享库，系统库由鸿蒙提供；显式 `--link-mode static` 不适用。首批目标尚未包含其余 platform、网络或 UI 库。设备端验证见 [HMOS 原生验证](../tests/hmos-native-app/README.md)。
 
+维护者可用 `python3 scripts/prepare_hmos.py --native-sdk /path/to/openharmony/native --sysroot ./sysroot` 将固定 SDK 的 ARM64 目标头、CRT、libc、C++、compiler-rt 和许可放入 `lib/aarch64-unknown-linux-ohos/native/`。这一步不构建 Scoop 库，也不复制 SDK 的宿主程序。之后开发准备和普通编译可省略 `--native-sysroot`，从所选 Scoop sysroot 定位目标资源；显式覆盖仍有效。
+
 `build_nghttp2.py` 从 vendor 的固定 1.70.0 tag 归档构建纯静态协议库，保留完整上游核心，不构建应用、工具、测试或文档。使用同一目标部署／CPU 配置；工作目录默认为 `tmp/nghttp2/<triple>`，支持 `--build-dir`、`--prefix`、`--cc`。更新判断先于解包和 CMake，命中不读取或复验 archive。llhttp 9.4.3 的发布 C 源码由普通 HTTP Cone 编译，不另加工具或命令。三个 Windows target 使用 Ninja；Microsoft 在 x64 SDK／MSVC 开发环境中使用 clang-cl／cl 和 `/MD`，两个 LLVM-MinGW target 通过 `--cc` 指定其 CRT prefix 的 Clang。可用 `--build-dir E:/scoop-work/nghttp2/<target>` 将构建文件放在另一磁盘。
 
 `build_openssl.py` 使用固定 OpenSSL 3.5.9 的上游构建。Windows 的 Microsoft target 在 x64 SDK／MSVC 开发环境中以 clang-cl／cl、原生 Windows Perl、NASM、NMake 构建 `VC-WIN64A`，使用动态 CRT `/MD`。两个 MinGW target 必须通过 `--cc` 选择各自 CRT prefix 的 Clang，并使用完整的 MSYS Perl、GNU Make 和 Unix shell 构建 `mingw64`；`--perl`、`--make`、`--shell` 可显式指定维护工具。`--jobs` 控制 GNU Make 并发，NMake 串行执行。构建目录可用 `--build-dir E:/scoop-work/openssl-msvc`；目标资源位于 `sysroot/lib/<triple>/openssl`，普通应用无需 Perl／Make／MSYS。输入未变化时在解包和工具调用之前复用；`--rebuild` 可显式重新准备。
@@ -153,6 +155,8 @@ python3 scripts/build_skia.py --target aarch64-apple-ios-sim --build-dir tmp/ios
 
 Linux GNU 的 native 与系统库默认使用本次准备或通过 `--llvm-prefix` 选择的 LLVM Clang；GUI 的 native 警告选项要求 Clang。`--gnu-cc` 仍可显式覆盖编译器。musl 使用自己的 `--musl-cc`，不会复用 GNU Clang 配置。
 
+六类已登记宿主都声明可安装 HMOS target，默认桌面 target 不变。HMOS 的 `lib-base-aarch64-unknown-linux-ohos` 和 `native-aarch64-unknown-linux-ohos` 由 Apple Silicon macOS job 生产一次；其他宿主只打包自己的目标，发布时合并到同一份 manifest。生产者须传 `--hmos-native-sdk <OHOS Native SDK>` 或设置 `SCOOP_HMOS_NATIVE_SDK`，版本采用 `release.toml` 固定的 `26.0.1.120`；使用 `--prepared-sysroot` 时直接消费其中已准备的 HMOS 库与 native 目录。发行 workflow 从仓库变量 `SCOOP_HMOS_NATIVE_SDK` 取得 macOS runner 上已安装的 SDK 路径，需在发版前配置。下载和安装 SDK 使用华为提供的正常流程；本脚本不代替开发者账号、协议或 SDK 安装工具。
+
 已显式准备的系统资源可通过 `--prepared-sysroot <目录>` 直接组装，跳过 native 后端与 runtime 的重复构建；宿主命令、示例与归档仍走同一流程。该目录应包含本宿主交付的各目标 native／runtime 资源、源码、vendor 和头文件，并包含各目标已经构建的系统 `.slib`；两个 iOS 目标共同进入 `ios` 组件；桌面目标的 `.slib` 按 GUI 划分打进对应 target 的 `lib-base-<target>`／`lib-gui-<target>` 组件包。还需保留维护准备产生的目标许可材料，例如 `lib/<target>/rust-std/`。已安装发行包将这些许可收集到 `share/licenses/`，从安装目录复用资源时需补齐维护输入布局。缺失文件按普通 I/O 报错，不加入生产过程复核。
 
 Windows 在 x64 MSVC／Windows SDK 开发环境中运行，提供 `--mingw-msvcrt <prefix>` 与 `--mingw-ucrt <prefix>`，二者使用 `release.toml` 固定的 LLVM-MinGW 版本。UCRT prefix 同时用于 GNU-LLVM Rust 宿主和可选的宿主 LLVM 构建；Scoop 应用默认目标仍为 MSVC UCRT。默认完整准备还需要 `--windows-perl` 选择原生 Windows Perl，`--msys-perl`、`--msys-make`、`--msys-shell` 选择 MinGW OpenSSL 的完整 MSYS Perl、GNU Make 和 shell，以及 PATH 上的 NASM、NMake、CMake、Ninja、Cargo 和 npm。使用 `--prepared-sysroot` 时不调用这些 native 构建工具。
@@ -183,9 +187,9 @@ musl 的 C 开发环境也需要 Linux UAPI 头。Debian／Ubuntu 的 `musl-gcc`
 
 - `scoop-<version>-sources.tar.xz`：全局一份，包含 `src/`（全部内置 Cone 源码、清单、胶水和资源）、`native/text_backend/`、`include/` 和 `share/scoop/examples/`。
 - `scoop-<version>-ios.tar.xz` 同时包含两个 arm64 iOS 目标的预编译系统库、UI、原生后端与 runtime，由 Apple Silicon macOS 宿主构建。
-- `scoop-<version>-lib-base-<target>.tar.xz`：每个桌面 target 一份，与构建宿主无关，包含 `lib/<target>/` 中非 GUI 系统 Cone 的预编译 `*.slib`、对应 native 静态库、`openssl/`、`nghttp2/`、`unwind/`（非 Darwin）与四种 `runtime*/` 配置，以及该 target 的 native 组件与 rust-std 许可。Darwin/AArch64 宿主发行 AArch64／x86_64 两个 Darwin 目标的 lib 包，Darwin/x86_64 宿主发行 x86_64 目标，Linux/GNU amd64 宿主同时发行 GNU／musl 两套目标。
+- `scoop-<version>-lib-base-<target>.tar.xz`：每个桌面 target 和 HMOS target 一份，与构建宿主无关，包含 `lib/<target>/` 中非 GUI 系统 Cone 的预编译 `*.slib`、该目标实际需要的 native 静态库与四种 `runtime*/` 配置及许可。桌面目标还包含其 `openssl/`、`nghttp2/`、`unwind/` 等资源；首批 HMOS 只包含 core / std / test 和 runtime。Darwin/AArch64 宿主发行 AArch64／x86_64 两个 Darwin 目标的 lib 包，Darwin/x86_64 宿主发行 x86_64 目标，Linux/GNU amd64 宿主同时发行 GNU／musl 两套目标。
 - `scoop-<version>-lib-gui-<target>.tar.xz`：该 target 有 GUI Cone 时每 target 一份，包含 GUI Cone（`scoop.window`、`scoop.graphics` 及所有依赖它们的 Cone，由 `package_toolchain.py` 按 Cone 依赖图划分）的预编译 `*.slib`，以及 Skia、GTK／libadwaita、tray 等 GUI native 链接库和许可；须与同 target 的 lib-base 包一起安装。
-- `scoop-<version>-native-<target>.tar.xz`：仅两个 MinGW 目标，提供 `lib/<target>/toolchain` 内的 CRT／libc++ 配置头、启动对象、Windows／CRT 导入库、C++ 静态库及 compiler-rt builtins；不包含 executable。公共 MinGW／libc++ 头由 Windows bin 的 `libexec/mingw/include` 提供一次。MSVC 继续使用本机 SDK 或显式 msvc.toml，不发空的 native 包。
+- `scoop-<version>-native-<target>.tar.xz`：两个 MinGW 目标提供 `lib/<target>/toolchain` 内的 CRT／libc++ 配置头、启动对象、Windows／CRT 导入库、C++ 静态库及 compiler-rt builtins；公共 MinGW／libc++ 头由 Windows bin 提供一次。HMOS 包提供 `lib/<target>/native` 内的 OHOS ARM64 sysroot、C++ 头和库、compiler-rt 及许可，所有宿主共用。不包含宿主 executable。MSVC 继续使用本机 SDK 或显式 msvc.toml，不发空的 native 包。
 - `scoop-<version>-vendor.tar.xz`：全局一份，包含 `vendor/` 中全部上游源码、固定版本说明、许可及编译补丁；LLVM 原始归档和 LLVM／LLDB 补丁也归此包。按需安装，默认开发组合不下载。所有组件的归档顶层均为安装根内容。
 
 同一 release 的包按相同版本号成组安装，不跨版本混装。
@@ -306,4 +310,4 @@ Linux 的同类检查还包括 ELF loader 记录、GNU／musl 实际 DAP 会话�
 
 发行 base／GUI 包不复制第三方开发头、源码或完整工具链；runtime 的 index.cbor 和 objects/*.o 必须成组保留，Linux GUI 继续包含实际链接用共享库。最终链接默认从 bin 读取公共 unwind 头，从所选 sysroot 读取目标 libunwind.a；显式 --unwind-prefix 和 runtime 源码准备仍使用各自完整维护 prefix。
 
-发行目录同时包含 `manifest.toml`、本宿主 `manifest-<host>.toml` 与 `manifest-shared.toml`。本地可直接使用完整 manifest；CI 合并各宿主片段及一份全局片段后发布完整索引。格式与发布规则见 [发行索引 schema 1](../docs/distribution/MANIFEST.md)。
+发行目录同时包含 `manifest.toml`、本宿主 `manifest-<host>.toml` 与 `manifest-shared.toml`。本地 manifest 只选择本次实际生产的目标；非 HMOS 生产者须与同一发行的生产者片段及归档合并，才能安装 HMOS。CI 合并各宿主片段及一份全局片段后，将同一 HMOS base / native 组件登记到全部已收集宿主；缺少公共目标资源时报错。格式与发布规则见 [发行索引 schema 1](../docs/distribution/MANIFEST.md)。

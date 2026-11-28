@@ -294,7 +294,7 @@ system = "Darwin"
 machines = ["arm64", "aarch64"]
 rust_target = "aarch64-apple-darwin"
 default_target = "aarch64-apple-darwin"
-distribution_targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "aarch64-apple-ios", "aarch64-apple-ios-sim"]
+distribution_targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "aarch64-apple-ios", "aarch64-apple-ios-sim", "aarch64-unknown-linux-ohos"]
 
 [[hosts]]
 os = "macos"
@@ -304,7 +304,7 @@ system = "Darwin"
 machines = ["x86_64", "amd64"]
 rust_target = "x86_64-apple-darwin"
 default_target = "x86_64-apple-darwin"
-distribution_targets = ["x86_64-apple-darwin"]
+distribution_targets = ["x86_64-apple-darwin", "aarch64-unknown-linux-ohos"]
 
 [[hosts]]
 os = "linux"
@@ -314,7 +314,7 @@ system = "Linux"
 machines = ["aarch64", "arm64"]
 rust_target = "aarch64-unknown-linux-gnu"
 default_target = "aarch64-unknown-linux-gnu"
-distribution_targets = ["aarch64-unknown-linux-gnu", "aarch64-unknown-linux-musl"]
+distribution_targets = ["aarch64-unknown-linux-gnu", "aarch64-unknown-linux-musl", "aarch64-unknown-linux-ohos"]
 
 [[hosts]]
 os = "linux"
@@ -324,7 +324,7 @@ system = "Linux"
 machines = ["x86_64", "amd64"]
 rust_target = "x86_64-unknown-linux-gnu"
 default_target = "x86_64-unknown-linux-gnu"
-distribution_targets = ["x86_64-unknown-linux-gnu", "x86_64-unknown-linux-musl"]
+distribution_targets = ["x86_64-unknown-linux-gnu", "x86_64-unknown-linux-musl", "aarch64-unknown-linux-ohos"]
 
 [[hosts]]
 os = "linux"
@@ -334,7 +334,7 @@ system = "Linux"
 machines = ["x86_64", "amd64"]
 rust_target = "x86_64-unknown-linux-musl"
 default_target = "x86_64-unknown-linux-musl"
-distribution_targets = ["x86_64-unknown-linux-musl"]
+distribution_targets = ["x86_64-unknown-linux-musl", "aarch64-unknown-linux-ohos"]
 
 [[hosts]]
 os = "windows"
@@ -344,4 +344,4 @@ system = "Windows"
 machines = ["amd64", "x86_64"]
 rust_target = "x86_64-pc-windows-gnullvm"
 default_target = "x86_64-pc-windows-msvc-ucrt"
-distribution_targets = ["x86_64-pc-windows-msvc-ucrt", "x86_64-w64-windows-llvm-mingw-msvcrt", "x86_64-w64-windows-llvm-mingw-ucrt"]
+distribution_targets = ["x86_64-pc-windows-msvc-ucrt", "x86_64-w64-windows-llvm-mingw-msvcrt", "x86_64-w64-windows-llvm-mingw-ucrt", "aarch64-unknown-linux-ohos"]

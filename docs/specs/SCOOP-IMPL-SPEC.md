@@ -12,6 +12,10 @@ Windows 的三个完整 target 分别使用 MSVC＋UCRT、LLVM-MinGW＋MSVCRT �
 
 发行组件按宿主、目标与全局输入划分。`bin-<host>` 合并 Scoop 命令、外部命令与 LLVM／LLDB／Python 运行资源，不另发 `llvm-<host>` 包。维护 LLVM prefix 保留 llvm-config、开发头文件、静态 SDK 库与 CMake exports；发行只选择实际使用的 Clang／LLD／LLVM 工具、Clang builtin resource headers 和非系统动态依赖。公开工具名与私有 `libexec/llvm` 路径沿用 2.22。`sources` 交付 Scoop 自己的内置 Cone、清单、C／C++／Rust 胶水、资源、示例和 Scoop FFI 公开头，默认安装以支持源码导航与应用 native 编译；`vendor` 单独交付上游源码、版本说明、许可和编译补丁（含 LLVM／LLDB），按需安装。各二进制组件携带自身需要的第三方许可，不依赖 sources 或 vendor 补足许可。发布入口使用本次成功生成的组件清单，不通过目录通配把旧组件重新加入发行。
 
+HMOS 的 `lib-base-aarch64-unknown-linux-ohos` 与 `native-aarch64-unknown-linux-ohos` 是跨宿主公共组件，首批由 macOS ARM64 job 生产一次。所有已登记宿主的 bin 包包含对应宿主的 `scoop-hmos` 与 LLVM；最终发行清单为各宿主关联同一份 HMOS base / native 归档，不在每个宿主重复生产同名目标库。各 host 的清单片段记录其实际生产的组件，合并时以已成功生成的公共目标组件补齐宿主选择；缺少生产方的目标或归档应报错。默认桌面目标保持原有选择，添加 HMOS 时同时安装 base 和 native。
+
+HMOS native 组件放在 `lib/<target>/native/`，只带 OHOS 公共 / ARM64 头、ARM64 系统链接库、CRT、compiler-rt builtins、OHOS libc++ 头与 C++ / ABI / unwind 目标库，并包含 SDK 与 LLVM 许可。它不包含 SDK Clang、CMake、Ninja、ArkTS、Node、JRE 或 HDC 等宿主程序；那些工具由应用开发环境提供。资源准备从显式的固定版本 native SDK 复制所需输入，后续应用无需指定 `--native-sysroot` 即可使用安装布局。不同目录的安装必须能够消费同一份预编译 base 和目标资源。
+
 `lib-base-<target>` 和 `lib-gui-<target>` 只交付预编译 `.slib`、所需对象与链接库、runtime 索引及许可证，不带第三方开发头或完整工具链。Linux GUI 保留实际需要的共享库。Windows 使用同一 GNU-LLVM Rust 宿主构建主命令、外部命令和内部 runtime 准备程序；两个 LLVM-MinGW 目标分别增加 `native-<target>`，在 `lib/<target>/toolchain` 保存 CRT 配置头、启动对象、导入库、C++ 目标库与必要 compiler-rt。公共 MinGW／libc++ 头由 Windows bin 的 `libexec/mingw/include` 提供一次；目标配置头优先于公共头。目标 native 包不带宿主 executable、其他架构或其他操作系统资源。Microsoft SDK／MSVC toolset 仍由本机开发环境或显式配置提供，不生成空的 native-msvc 包。默认安装选择 bin、sources 和默认目标 base；MinGW 还需同目标 native，GUI 按需追加。宿主与目标的实际许可随所属组件收集，安装后的 API 文档生成沿用同一目标选择。详细布局见[发行组件设计](../distribution/DESIGN.md)。
 
 发行脚本默认显式准备目标 native 与 runtime 资源，也可通过 `--prepared-sysroot` 消费维护者已经准备的 sysroot，跳过这些资源的重建；两种入口均使用同一编译器构建系统 `.slib` 并随对应 target 组件包交付，`--prepared-sysroot` 消费的 sysroot 应已包含这些 `.slib`；后续命令构建、示例、组装和归档流程相同。Linux GNU 的发行准备默认使用本次 LLVM prefix 中的 Clang 编译 native 与系统库，`--gnu-cc` 可显式覆盖；musl 保持独立目标工具链。该入口是普通产物消费，不增加来源审核或生产过程复核；缺失资源按实际 I/O 报错，编译消费仍执行既有格式／ABI 检查。

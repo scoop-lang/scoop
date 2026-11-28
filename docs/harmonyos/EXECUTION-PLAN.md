@@ -4,6 +4,8 @@
 
 当前正式验证入口为 [原生产物验证](../../tests/hmos-native-app/README.md) 与 [scoop-hmos](../../tooling/scoop-hmos/README.md)。macOS 上已验证 debug / release、按钮的 Scoop 返回值、前后台恢复、直接 Hvigor 构建时的应用源码 / manifest / 本地依赖更新、未变更时产物 mtime 不变、编译失败阻止旧 HAP 安装和初始化异常显示。当前 SDK 的 Hvigor 拒绝中文工程路径；生成器和 Scoop 参数支持 UTF-8，完整 HAP 验证使用含空格的 ASCII 工程路径。
 
+公共发行资源已接入：六类 host 的目标清单包含 HMOS，Apple Silicon macOS 单次生产 base / native，最终 manifest 为其他 host 引用同一组件。SDK 准备只复制目标数据，发行 CI 通过仓库变量 `SCOOP_HMOS_NATIVE_SDK` 选择生产节点的固定 Native SDK。macOS 已将真实归档解压并搬迁到含空格目录，省略 `--native-sysroot` 编译 C++ native-app 与 PIE，均在鸿蒙模拟器运行通过。现有 `scoop-install` 在隔离安装目录完成 target 添加、移除、重新添加及版本更新后保留 base / native；此安装器验证复用既有宿主归档，由当前 checkout 的配套命令编译已安装的 HMOS 资源，未把旧宿主包记为新版工具链验收。17 项发行脚本测试和 12 项 target catalog 测试通过；Linux / Windows 的实际宿主编译与 HAP 验收继续单独记录。
+
 第一批交付正式 ARM64 hmos target、运行所需的基础库、各宿主工具链支持，以及 macOS / Linux / Windows 可用的 `scoop-hmos` 外部工具。用户新建项目后，能够构建普通 HarmonyOS HAP，在设备上加载 Scoop 动态库；修改 Scoop 源码后重新构建即可看到结果。
 
 首批只提供一个默认工程模板：**ArkTS 应用外壳 → NAPI 桥接 → Scoop native-app 动态库**。页面仅用于显示和调用 Scoop 中的简单计数逻辑，不依赖 Scoop UI。Skia、XComponent、Surface、窗口、输入法、无障碍、主题、Gallery 和完整 UI 后端留待后续。

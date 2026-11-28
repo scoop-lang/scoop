@@ -1,6 +1,6 @@
 # HMOS target 第一阶段实施清单
 
-2026-11-29。状态：范围与实施清单，尚未开始正式 target 改造。分支为 `codex/harmonyos-validation`。
+2026-11-29。状态：实施中，工作分支 `codex/scoop-hmos`。正式 target、runtime 与 core / std / test 已通过 PR #278 合入 main；最小 HAP 工具与模板已完成 macOS 模拟器验收。公共 base / native 组件已完成归档、搬迁后编译与设备运行验证，各宿主发行和 Linux / Windows 验收继续推进。下面的问题来源保留最初实验背景，当前结果以[执行方案](EXECUTION-PLAN.md)和正式验证入口为准。
 
 本阶段交付正式 hmos target、基础库和各宿主 toolchain，使用户能够通过正常的 `scoop build --target …` 编译，并在鸿蒙运行原生程序。首期架构按已实测的 ARM64 规划；“各平台 toolchain”指现有宿主工具包都能交叉编译到该目标。按照最新范围，首批同时提供 macOS / Linux / Windows 可用的 `scoop-hmos` 外部工具，以及鸿蒙应用外壳加载 Scoop 动态库的唯一默认模板，命令、工程归属、构建链和批次见[执行方案](EXECUTION-PLAN.md)。
 
@@ -8,7 +8,7 @@ Scoop UI、Skia、字体、窗口、Surface、输入法、无障碍和 Gallery �
 
 依据：[原生运行验证](VALIDATION.md)、[UI 实验中暴露的工具链差异](UI-PORT.md)、[目标目录](../../compiler/target-data/targets.toml)、[发行配置](../../scripts/release.toml)、[发行组件设计](../distribution/DESIGN.md)。已有实验通过项不等同于正式 target 已交付。
 
-## 1. 现状与直接影响
+## 1. 初始实验的问题与直接影响
 
 - core / std / test 已使用 OHOS 原生资源交叉编译，core consumer 142/142 通过；GC、异常、AAPCS64、跨线程 callback、TLS 和协程已有设备证据。
 - Scoop 仍借用 Linux musl target identity 和实验 compiler wrapper。正式目录、资源选择、系统库清单、发行及安装流程均未登记 hmos。

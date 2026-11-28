@@ -26,6 +26,7 @@ import package_manifest
 import package_native
 import package_tooling
 import package_windows
+import prepare_hmos
 from build_llvm import VERSION
 from build_rust_text import LIBRARY as RUST_TEXT_LIBRARY
 from build_skia import DISTRIBUTION_TARGETS as SKIA_TARGETS
@@ -37,6 +38,7 @@ from prepare_gtk import LINK_INPUTS as GTK_LINK_INPUTS
 from prepare_sysroot import cone_order, target_dependencies
 from prepare_tray import LINK_INPUTS as TRAY_LINK_INPUTS
 from target_catalog import (
+    HMOS_TARGET,
     IOS_TARGETS,
     LINUX_GNU_TARGETS,
     NATIVE_TARGETS,
@@ -45,6 +47,7 @@ from target_catalog import (
     host_definition,
     linux_compiler_builtins,
     native_target_for_host,
+    produced_targets,
 )
 
 TOOLS = (
@@ -89,7 +92,15 @@ def prepare_targets(args, targets, binaries, environment):
                 environment,
             )
             continue
-        native = prepare_desktop_dependencies(args, target, sysroot, environment)
+        if target == HMOS_TARGET:
+            native = [
+                "--native-sysroot",
+                prepare_hmos.stage_native_sdk(
+                    args.hmos_native_sdk, sysroot / "lib" / target / "native"
+                ),
+            ]
+        else:
+            native = prepare_desktop_dependencies(args, target, sysroot, environment)
         run_script(
             "prepare_sysroot.py",
             [
@@ -626,6 +637,12 @@ def argument_parser(description=__doc__, *, include_version=True):
     parser.add_argument("--unwind-cc", default="clang")
     parser.add_argument("--unwind-cxx", default="clang++")
     parser.add_argument("--musl-include", type=Path, help="Linux musl development headers")
+    parser.add_argument(
+        "--hmos-native-sdk",
+        type=Path,
+        default=os.environ.get("SCOOP_HMOS_NATIVE_SDK") or None,
+        help="Fixed OHOS native SDK directory for the shared HMOS component producer",
+    )
     package_windows.arguments(parser)
     parser.add_argument("--jobs", type=int, default=min(os.cpu_count() or 1, 6))
     return parser
@@ -659,6 +676,12 @@ def build_package(parser, args):
     args.download_dir = download_directory(args.download_dir)
     if args.prepared_sysroot is not None:
         args.prepared_sysroot = args.prepared_sysroot.resolve(strict=True)
+    elif HMOS_TARGET in produced_targets(args.host):
+        if args.hmos_native_sdk is None:
+            parser.error(
+                "HMOS component production requires --hmos-native-sdk or SCOOP_HMOS_NATIVE_SDK"
+            )
+        args.hmos_native_sdk = args.hmos_native_sdk.resolve(strict=True)
     lock_dir = ROOT / "tmp"
     lock_dir.mkdir(exist_ok=True)
     # Packaging writes shared sysroot and tooling outputs in this checkout.
@@ -816,8 +839,9 @@ def build_release(parser, args, release, host_system):
         binary = build_external_command.build(name, args.work_dir / name, example_environment)
         build_external_command.install(binary, sysroot)
     targets = list(host_definition(args.host)["distribution_targets"])
+    local_targets = produced_targets(args.host)
     if args.prepared_sysroot is None:
-        prepare_targets(args, targets, binaries, environment)
+        prepare_targets(args, local_targets, binaries, environment)
     orders = {}
     for target in targets:
         selection = args.work_dir / "cones" / target
@@ -878,7 +902,7 @@ def build_release(parser, args, release, host_system):
         publish(f"bin-{args.host}", bin_root)
         publish("sources", sources_root)
         ios_root = base / "ios"
-        for target in targets:
+        for target in local_targets:
             if target in IOS_TARGETS:
                 assemble_base_libraries(ios_root, target, args, orders[target])
                 continue
@@ -886,6 +910,14 @@ def build_release(parser, args, release, host_system):
             lib_root = base / f"lib-base-{target}"
             assemble_base_libraries(lib_root, target, args, base_cones)
             publish(f"lib-base-{target}", lib_root)
+            if target == HMOS_TARGET:
+                native_root = base / f"native-{target}"
+                shutil.copytree(
+                    sysroot / "lib" / target / "native",
+                    native_root / "lib" / target / "native",
+                )
+                package_licenses.collect_hmos_native(native_root, sysroot)
+                publish(f"native-{target}", native_root)
             if gui_cones:
                 gui_root = base / f"lib-gui-{target}"
                 assemble_gui_libraries(gui_root, target, args, gui_cones)
@@ -908,7 +940,7 @@ def build_release(parser, args, release, host_system):
     staged.write_text("\n".join(packages) + "\n", encoding="utf-8")
     staged.replace(listing)
     package_manifest.produce(
-        output, args.version, args.revision, args.host, targets, packages, release
+        output, args.version, args.revision, args.host, local_targets, packages, release
     )
     return output / "manifest.toml"
 

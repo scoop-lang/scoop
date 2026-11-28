@@ -6,7 +6,7 @@ import json
 import tomllib
 from pathlib import Path
 
-from target_catalog import IOS_TARGETS, host_definition
+from target_catalog import HMOS_PRODUCER, HMOS_TARGET, IOS_TARGETS, host_definition
 
 IDENTITY = ("schema", "release", "version", "revision", "sources", "vendor")
 SECTIONS = ("hosts", "targets", "archives")
@@ -94,6 +94,8 @@ def produce(output, version, revision, host, targets, packages, release):
     for target in targets:
         base = "ios" if target in IOS_TARGETS else "lib-base-" + target
         selection = {"base": base, "requirements": release["targets"][target]}
+        if target == HMOS_TARGET:
+            selection["native"] = "native-" + target
         for key, component in (("gui", "lib-gui"), ("native", "native")):
             if (name := component + "-" + target) in archives:
                 selection[key] = name
@@ -128,6 +130,14 @@ def merge(paths):
                 if key in combined[section] and combined[section][key] != value:
                     raise ValueError(f"Conflicting {section}.{key} in {path}")
                 combined[section][key] = value
+    for host, selection in combined["hosts"].items():
+        if HMOS_TARGET in host_definition(host)["distribution_targets"]:
+            if HMOS_TARGET not in combined["targets"]:
+                raise ValueError(
+                    f"Missing shared target {HMOS_TARGET}; include {HMOS_PRODUCER} components"
+                )
+            if HMOS_TARGET not in selection["targets"]:
+                selection["targets"].append(HMOS_TARGET)
     validate(combined)
     return combined
 
