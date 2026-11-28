@@ -65,16 +65,18 @@ impl ValidatedCxxToolchain {
             )?,
             None => discovery::paired_driver(c)?,
         };
-        let compiler_macros = run(c
-            .driver_command_for(&driver, NativeCompilerFamily::Gcc)
+        let mut probe = c.driver_command_for(&driver, NativeCompilerFamily::Gcc);
+        crate::hmos::configure_cxx(&mut probe, c);
+        let compiler_macros = run(probe
             .args(["-dM", "-E", "-x", "c++", "-"])
             .stdin(Stdio::null()))?;
         let family = NativeCompilerFamily::from_gnu_macros(
             std::str::from_utf8(&compiler_macros.stdout)
                 .map_err(|cause| error(scoop_source::DiagnosticCode::E2303, cause))?,
         )?;
-        let macros = run(c
-            .driver_command_for(&driver, family)
+        let mut probe = c.driver_command_for(&driver, family);
+        crate::hmos::configure_cxx(&mut probe, c);
+        let macros = run(probe
             .args(["-dM", "-E", "-x", "c++", "-include", "string", "-"])
             .stdin(Stdio::null()))?;
         Ok(Discovery {

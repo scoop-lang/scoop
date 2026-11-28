@@ -65,6 +65,7 @@ pub(crate) fn resolve(
                 options.native_sysroot.as_deref(),
             )?
         }
+        scoop_target_data::TargetOs::Hmos => crate::hmos::resolve(target, options)?,
         scoop_target_data::TargetOs::Windows => crate::windows_c::resolve_default(
             target,
             options.native_sysroot.as_deref(),

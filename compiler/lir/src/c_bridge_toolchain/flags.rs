@@ -13,6 +13,7 @@ pub enum CanonicalCBridgeFlagContractV1 {
     LinuxClangAarch64,
     LinuxClangX86_64,
     WindowsClangAmd64,
+    HmosClangAarch64,
 }
 
 impl CanonicalCBridgeFlagContractV1 {
@@ -24,6 +25,7 @@ impl CanonicalCBridgeFlagContractV1 {
             Self::LinuxGccAarch64 => &CanonicalCBridgeFlagV1::LINUX_GCC_AARCH64,
             Self::LinuxClangX86_64 => &CanonicalCBridgeFlagV1::LINUX_CLANG_X86_64,
             Self::LinuxClangAarch64 => &CanonicalCBridgeFlagV1::LINUX_CLANG_AARCH64,
+            Self::HmosClangAarch64 => &CanonicalCBridgeFlagV1::HMOS_CLANG_AARCH64,
             Self::WindowsClangAmd64 => &CanonicalCBridgeFlagV1::WINDOWS_CLANG_AMD64,
         }
     }
@@ -68,6 +70,7 @@ pub enum CanonicalCBridgeFlagV1 {
     Windows10Baseline,
     ReproducibleCoff,
     SeparateFunctionAndDataSections,
+    NativeElfTls,
 }
 
 impl CanonicalCBridgeFlagV1 {
@@ -108,6 +111,24 @@ impl CanonicalCBridgeFlagV1 {
         Self::WindowsCrt,
         Self::Windows10Baseline,
         Self::ReproducibleCoff,
+    ];
+    pub const HMOS_CLANG_AARCH64: [Self; 16] = [
+        Self::SeparateFunctionAndDataSections,
+        Self::ExplicitCanonicalTarget,
+        Self::ExplicitResolvedSdkRoot,
+        Self::Armv8ABaseline,
+        Self::C11,
+        Self::RelocatableObject,
+        Self::SelectedOptimization,
+        Self::NoDebugInformation,
+        Self::NoCommonSymbols,
+        Self::OmitCompilerIdentification,
+        Self::NoStackProtector,
+        Self::UnwindTables,
+        Self::AsynchronousUnwindTables,
+        Self::NoBuiltinSubstitution,
+        Self::PositionIndependent,
+        Self::NativeElfTls,
     ];
     pub const LINUX_CLANG_X86_64: [Self; 14] = Self::linux_clang(Self::X86_64Baseline);
     pub const LINUX_CLANG_AARCH64: [Self; 14] = Self::linux_clang(Self::Armv8ABaseline);
@@ -191,6 +212,7 @@ impl CanonicalCBridgeFlagV1 {
             Self::Windows10Baseline => 22,
             Self::ReproducibleCoff => 23,
             Self::SeparateFunctionAndDataSections => 24,
+            Self::NativeElfTls => 26,
         }
     }
 }

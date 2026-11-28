@@ -164,6 +164,21 @@ fn link_inputs(
             linux.append_system_libraries(&mut command);
             elf::run(&mut command)?;
         }
+        ValidatedFinalLinkProfile::Hmos(hmos) => {
+            let mut command = hmos
+                .command(directory.path(), &candidate)
+                .map_err(|cause| error(cause.code(), cause))?;
+            elf::append_inputs(
+                &mut command,
+                inputs,
+                directory.path(),
+                &archives,
+                retain_symbols,
+                dead_strip,
+            )?;
+            hmos.append_system_libraries(&mut command);
+            elf::run(&mut command)?;
+        }
         ValidatedFinalLinkProfile::Windows(windows) => {
             link_input_paths = pe::link(
                 windows,
@@ -367,7 +382,7 @@ fn dump(
     ));
     text.push_str(match profile {
         ValidatedFinalLinkProfile::Darwin(_) => "link inputs: startup, cone/member order, runtime/object order, libSystem\n",
-        ValidatedFinalLinkProfile::Linux(_) => "link inputs: startup, cone/member order, runtime/object order, native CRT/libc/LLVM unwind\n",
+        ValidatedFinalLinkProfile::Linux(_) | ValidatedFinalLinkProfile::Hmos(_) => "link inputs: startup, cone/member order, runtime/object order, native CRT/libc/LLVM unwind\n",
         ValidatedFinalLinkProfile::Windows(_) => "link inputs: Unicode startup, cone/member order, runtime/object order, COFF/import libraries, selected Windows CRT/LLVM unwind\n",
     });
     text.push_str(&inputs.native.dump());

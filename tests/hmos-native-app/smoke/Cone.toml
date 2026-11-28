@@ -1,0 +1,7 @@
+schema = 1
+
+[cone]
+group = "dev.scoop.hmos"
+name = "cli-probe"
+version = "0.1.0"
+kind = "executable"

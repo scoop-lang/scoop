@@ -24,6 +24,7 @@ fn selected_final_link(
 
 mod darwin;
 mod elf;
+mod hmos;
 mod linux;
 mod output;
 #[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
@@ -31,6 +32,7 @@ mod shared_tests;
 mod windows;
 pub use darwin::DarwinFinalLinkProfile;
 pub use elf::ElfLinkInputs;
+pub use hmos::HmosFinalLinkProfile;
 pub use linux::LinuxFinalLinkProfile;
 pub use output::FinalOutputKind;
 use output::OutputConfiguration;
@@ -50,7 +52,7 @@ pub struct FinalLinkOptions {
     pub install_name: Option<String>,
     /// Override the SONAME of an ELF shared library.
     pub soname: Option<String>,
-    /// Darwin LLD or Windows linker executable, independently of the native producer.
+    /// Darwin/HMOS LLD or Windows linker executable, independently of the native producer.
     pub linker: Option<PathBuf>,
     pub sysroot: Option<PathBuf>,
     pub unwind_prefix: Option<PathBuf>,
@@ -90,6 +92,7 @@ impl FinalLinkOptions {
 pub enum ValidatedFinalLinkProfile {
     Darwin(DarwinFinalLinkProfile),
     Linux(LinuxFinalLinkProfile),
+    Hmos(HmosFinalLinkProfile),
     Windows(WindowsFinalLinkProfile),
 }
 
@@ -138,6 +141,9 @@ impl ValidatedFinalLinkProfile {
             scoop_target_data::FinalLinkProfile::Linux => {
                 LinuxFinalLinkProfile::resolve(startup, options, cxx, native_roots).map(Self::Linux)
             }
+            scoop_target_data::FinalLinkProfile::Hmos => {
+                HmosFinalLinkProfile::resolve(startup, options, cxx, native_roots).map(Self::Hmos)
+            }
             scoop_target_data::FinalLinkProfile::Windows => {
                 WindowsFinalLinkProfile::resolve(startup, options, cxx).map(Self::Windows)
             }
@@ -152,6 +158,7 @@ impl ValidatedFinalLinkProfile {
         match self {
             Self::Darwin(profile) => profile.data.output.kind(),
             Self::Linux(profile) => profile.data.output.kind(),
+            Self::Hmos(profile) => profile.data.output.kind(),
             Self::Windows(profile) => profile.data.output.kind(),
         }
     }
@@ -160,6 +167,7 @@ impl ValidatedFinalLinkProfile {
         match self {
             Self::Darwin(profile) => &profile.data.native_roots,
             Self::Linux(profile) => &profile.data.native_roots,
+            Self::Hmos(profile) => &profile.data.native_roots,
             Self::Windows(profile) => &profile.data.native_roots,
         }
     }
@@ -167,6 +175,7 @@ impl ValidatedFinalLinkProfile {
     pub fn elf_inputs(&self) -> Option<ElfLinkInputs<'_>> {
         match self {
             Self::Linux(profile) => Some(profile.elf_inputs()),
+            Self::Hmos(profile) => Some(profile.elf_inputs()),
             Self::Darwin(_) | Self::Windows(_) => None,
         }
     }
@@ -175,6 +184,7 @@ impl ValidatedFinalLinkProfile {
         match self {
             Self::Darwin(profile) => profile.cxx(),
             Self::Linux(profile) => profile.cxx(),
+            Self::Hmos(profile) => profile.cxx(),
             Self::Windows(profile) => profile.cxx(),
         }
     }
@@ -191,6 +201,7 @@ impl ValidatedFinalLinkProfile {
         match self {
             Self::Darwin(profile) => profile.startup_toolchain(),
             Self::Linux(profile) => profile.startup_toolchain(),
+            Self::Hmos(profile) => profile.startup_toolchain(),
             Self::Windows(profile) => profile.startup_toolchain(),
         }
     }
@@ -199,6 +210,7 @@ impl ValidatedFinalLinkProfile {
         match self {
             Self::Darwin(profile) => profile.linker_driver(),
             Self::Linux(profile) => profile.linker_driver(),
+            Self::Hmos(profile) => profile.linker_driver(),
             Self::Windows(profile) => profile.linker_driver(),
         }
     }
@@ -207,6 +219,7 @@ impl ValidatedFinalLinkProfile {
         match self {
             Self::Darwin(profile) => profile.linker_args(),
             Self::Linux(profile) => profile.linker_args(),
+            Self::Hmos(profile) => profile.linker_args(),
             Self::Windows(profile) => profile.linker_args(),
         }
     }
@@ -214,7 +227,7 @@ impl ValidatedFinalLinkProfile {
     pub fn system_provider(&self) -> Result<&SystemProvider, ToolchainError> {
         match self {
             Self::Darwin(profile) => Ok(profile.system_provider()),
-            Self::Linux(_) | Self::Windows(_) => Err(error(
+            Self::Linux(_) | Self::Hmos(_) | Self::Windows(_) => Err(error(
                 scoop_source::DiagnosticCode::E2001,
                 "this target uses native CRT/libc inputs, not Darwin system stubs",
             )),
@@ -224,7 +237,7 @@ impl ValidatedFinalLinkProfile {
     pub fn linker_system_requirements(&self) -> &'static [&'static str] {
         match self {
             Self::Darwin(profile) => profile.linker_system_requirements(),
-            Self::Linux(_) | Self::Windows(_) => &[],
+            Self::Linux(_) | Self::Hmos(_) | Self::Windows(_) => &[],
         }
     }
 
@@ -239,6 +252,7 @@ impl ValidatedFinalLinkProfile {
                 output,
             ),
             Self::Linux(profile) => profile.command(scratch, output),
+            Self::Hmos(profile) => profile.command(scratch, output),
             Self::Windows(profile) => profile.command(scratch, output),
         }
     }
@@ -254,6 +268,7 @@ impl WireEncode for ValidatedFinalLinkProfile {
         match self {
             Self::Darwin(profile) => profile.encode(encoder),
             Self::Linux(profile) => profile.encode(encoder),
+            Self::Hmos(profile) => profile.encode(encoder),
             Self::Windows(profile) => profile.encode(encoder),
         }
     }

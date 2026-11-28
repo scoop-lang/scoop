@@ -10,6 +10,9 @@ pub(super) fn paired_driver(
         .unwrap_or_default();
     let paired = match c.native_environment() {
         scoop_target_data::NativeEnvironment::Darwin => "clang++".to_owned(),
+        scoop_target_data::NativeEnvironment::Hmos => crate::host_executable_name("clang++")
+            .into_string()
+            .expect("ASCII tool name"),
         scoop_target_data::NativeEnvironment::LinuxGnu
             if c.compiler_family() == NativeCompilerFamily::Clang =>
         {

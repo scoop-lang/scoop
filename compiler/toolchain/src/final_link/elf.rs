@@ -8,6 +8,8 @@ pub struct ElfLinkInputs<'a> {
     pub compatibility_providers: &'static [&'static str],
     pub conflicting_unwind_prefixes: &'static [&'static str],
     pub linker_defined_symbols: &'static [&'static str],
+    /// Whether link-time DSO locations are also valid on the runtime host.
+    pub include_library_rpaths: bool,
 }
 
 pub(super) const GNU_ELF_LINKER_SYMBOLS: &[&str] = &["__ehdr_start", "_GLOBAL_OFFSET_TABLE_"];

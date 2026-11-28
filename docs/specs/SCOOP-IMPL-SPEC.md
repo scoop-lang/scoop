@@ -36,6 +36,7 @@ Swift 原生库第一阶段见 2.7.1～2.8.1 及 [Swift 设计](../swift-librari
 | `aarch64-apple-ios-sim` | `org.scoop-lang.target-profile/ios-simulator-aarch64/1` | Mach-O relocatable | iOS Simulator/AArch64 |
 | `aarch64-unknown-linux-gnu` | `org.scoop-lang.target-profile/linux-aarch64-gnu/1` | AArch64 ELF64 relocatable | Linux/AArch64、glibc |
 | `aarch64-unknown-linux-musl` | `org.scoop-lang.target-profile/linux-aarch64-musl/1` | AArch64 ELF64 relocatable | Linux/AArch64、musl |
+| `aarch64-unknown-linux-ohos` | `org.scoop-lang.target-profile/hmos-aarch64/1` | AArch64 ELF64 relocatable | HarmonyOS/AArch64、OHOS libc |
 | `x86_64-unknown-linux-gnu` | `org.scoop-lang.target-profile/linux-x86-64-gnu/1` | ELF64 relocatable | Linux/amd64、glibc |
 | `x86_64-unknown-linux-musl` | `org.scoop-lang.target-profile/linux-x86-64-musl/1` | ELF64 relocatable | Linux/amd64、musl |
 | `x86_64-pc-windows-msvc-ucrt` | `org.scoop-lang.target-profile/windows-x86-64-msvc-ucrt/1` | AMD64 COFF | Windows/amd64、Microsoft UCRT |
@@ -1364,6 +1365,8 @@ native-app 的共享库只动态导出 `scoop_app_init`。Darwin 使用 `-dylib`
 
 输出类别、显式 loader name 与固定导出配置进入实际 final-link 调用及最终产物的更新判断，不保存工具发现缓存或执行工具预演。最终结果复用仍在源码读取、工具发现与链接准备之前判断输入更新；仅新增这些真实链接输入及所需 import library，不读取命中产物复核内容。格式、语言实体与 runtime ABI 不因这组 native 链接选项改变。
 
+已完成链接的发布结果键同时包含请求更新键、实际外部输入状态和已经计算的 `ResolvedLinkPlanFingerprint`。切换工具链命名空间后，即使源码、显式选项和 SDK 文件状态相同，新的链接方案仍须发布其结果，不能因旧发布键相同而保留原输出。复用现有链接方案指纹，不重新读取或散列二进制；同一结果的重复发布保持文件 mtime。最终链接记录使用 `final-products-v9`，旧记录随 namespace 自然失效。
+
 PE 的 native 输入可能通过 `dllexport`／`.drectve` 追加导出；最终共享库的新链接结果在发布前检查固定导出集合，额外导出为普通链接错误，不发布 candidate。该检查不进入缓存命中路径。
 
 Windows executable 的 subsystem 由根 Cone 的 `[windows].subsystem` 决定，默认 console；单文件与测试 executable 使用 console。manifest 的 Cone record 可带 field 5 的 Windows subsystem（Console=1、Gui=2），仅 executable 使用；无该字段的现有产物按 console 解释，library 与非 Windows producer 不写该字段。此配置不改变 Cone／实体 identity 或语言 ABI，保存在 executable `.slib` 供 artifact-only 链接读取，并作为最终链接的实际输入参与更新与链接指纹。GUI 链接使用 PE Windows subsystem；Microsoft 显式选择 Unicode `wmainCRTStartup`，MinGW 使用配套 Unicode CRT startup。两者均由生成的 `wmain` 进入同一 Scoop startup，保持 CRT 初始化／终止与 argv 处理。
@@ -1572,6 +1575,16 @@ Apple Silicon macOS 工具链提供可选组件 `ios`。一个归档同时安装
 `native-app` 使用原有 `scoop_app_init` 和 C 函数表 ABI。`scoop build` 与 artifact-only `scoop link` 可产生用于 framework 的动态 Mach-O，使用 `--install-name @rpath/<Name>.framework/<Name>` 并以 `<Name>` 为二进制名称。组装使用扁平 `<Name>.framework`，其根目录含可执行文件和 `Info.plist`，`Headers/` 含 `scoop_app.h` 与应用公开头，`Modules/module.modulemap` 公布 C 模块。每个 Apple 部署平台提供一份 framework，由 Xcode 的 `-create-xcframework` 组装并按宿主平台选择；设备和模拟器可共同组装，也可各自组装。最终 `.app` 的 framework 嵌入和签名由 Xcode 宿主构建负责。平台和容器依据 [Apple XCFramework 文档](https://developer.apple.com/documentation/xcode/creating-a-multi-platform-binary-framework-bundle)。
 
 应用源码开发时，Xcode 宿主显式依赖 Scoop 构建 target。根据 `PLATFORM_NAME`、SDK、最低部署版本和 Debug/Release 配置调用配套 `scoop build`，仅为本次平台生成动态 framework，并由宿主链接、嵌入和签名。组装时从 framework 内的二进制副本移除链接器的临时签名。宿主执行 Embed & Sign 时使用 framework 的 CFBundleIdentifier 作为签名标识。修改 Scoop 源码或路径依赖后直接运行同一 scheme，编译与链接复用 Scoop 的正常缓存。首次构建可以从空的 Xcode 产品目录开始。
+
+#### 2.8.3 HarmonyOS ARM64 原生产物
+
+`aarch64-unknown-linux-ohos` 使用独立 target identity、`hmos` 源码 OS、`ohos` native environment、C producer 和 final-link profile，共用现有 ELF64 / AAPCS64、Armv8-A 调优和 LLVM 22 Linux AArch64 机器 backend。OHOS 的 Clang 宏与资源选择不决定 Scoop 源码条件；这些条件只来自目标目录。基础 SDK 为 HarmonyOS Native SDK 26.0.1 / API 26，低于该基线的系统不在本次支持范围。
+
+macOS、Linux、Windows 宿主运行自身配套的 LLVM Clang / LLD。`--cc`、`--cxx` 和 `--linker` 可显式选取相应工具，默认依次使用安装包、`LLVM_SYS_221_PREFIX` 和 PATH 中的 LLVM 工具。`--native-sysroot` 指定 OHOS Native SDK 的 `sysroot/` 目录；缺省使用 Scoop target 库目录中的 `native/sysroot/`。其相邻 `llvm/` 目录提供目标 libc++ 头（`include/libcxx-ohos/include/c++/v1`，使用 SDK 的 `__n1` ABI）、C++ / unwind archive 及 compiler-rt，不要求运行 SDK 附带的宿主 compiler。Clang 内建头与实际执行的 Clang 保持配套。正常发现记录与更新判断继续使用已有合同。
+
+C、C++、generated-C、runtime 与 startup 使用同一 OHOS triple、目标 sysroot、Armv8-A 和 `-fno-emulated-tls`；Scoop 机器代码及原生代码均使用 ELF TLS。C producer contract 记录独立 HMOS 平台、实际 Clang identity 和原生 TLS flags。runtime 复用 POSIX 线程 / 虚拟内存、ELF loaded-image 和现有 AAPCS64 frame / entry / shim。
+
+最终输出为动态 PIE 或 native-app 共享库，静态模式为无效目标组合。HMOS profile 显式选择 CRT、OHOS libc、compiler-rt 与 LLVM unwind；C++ 模式使用目标 libc++ / libc++abi，和 C 模式共享同一个 unwind 来源。PIE 的解释器为 `/lib/ld-musl-aarch64.so.1`。复用 GNU ELF plan 的 SONAME、导出表、metadata RELRO 和链接选项；native-app 仍仅导出 `scoop_app_init`，生命周期遵守运行时规范 2.8.1。宿主 SDK 的链接查找目录不作为设备运行路径写入 RUNPATH；应用所需动态库由宿主工程一起打包。
 
 ### 2.9 虚方法与接口分派
 

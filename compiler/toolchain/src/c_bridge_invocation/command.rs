@@ -21,7 +21,7 @@ impl ValidatedCBridgeToolchainInvocation {
                 source,
                 object,
             ),
-            CBridgeCommandParameters::Linux { .. } => {
+            CBridgeCommandParameters::Linux { .. } | CBridgeCommandParameters::Hmos { .. } => {
                 let mut command = self.driver_command();
                 command
                     .arg("-std=c11")
@@ -143,6 +143,9 @@ fn canonical_object_compilation_command(
             }
             CanonicalCBridgeFlagV1::NoBuiltinSubstitution => {
                 command.arg("-fno-builtin");
+            }
+            CanonicalCBridgeFlagV1::NativeElfTls => {
+                command.arg("-fno-emulated-tls");
             }
             CanonicalCBridgeFlagV1::PositionIndependent => {
                 command.arg("-fPIC");
