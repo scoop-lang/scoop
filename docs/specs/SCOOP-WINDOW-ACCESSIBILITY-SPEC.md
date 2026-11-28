@@ -202,7 +202,7 @@ Linux 使用 GTK 4.14 起公开的 gtk_at_spi_socket_new 和 gtk_accessible_set_
 
 AT-SPI 的 D-Bus 对象路径没有逐对象 Release。Linux 只保留已请求或已通知的导出对象，按客户端总线退出释放相关引用，窗口关闭时撤销导出并关闭该窗口的协议连接。逻辑集合更新后的缓存通知在既有 GMainContext 中合并处理，只刷新已导出的条目，不在 publish 的回调中查询业务数据。名称、状态或索引变化不退休稳定 key，删除则发送 defunct 和 RemoveAccessible。
 
-桌面未提供会话／accessibility bus 或明确设置 GTK_A11Y=none 时，不导出 AT-SPI 内容，普通窗口仍可运行；其他连接失败照常报告。X11 屏幕原点使用实际原生坐标，Wayland 无法提供全局屏幕原点时明确返回 NotSupported，窗口和父节点坐标仍可查询。D-Bus string 无法表达内含 NUL 的文本，此类查询返回 NotSupported；无法表达的文本通知不截断或伪造正文，也不导致整个应用退出。
+桌面未提供会话／accessibility bus（含 org.a11y.Bus 返回的地址已不存在或拒绝连接）或明确设置 GTK_A11Y=none 时，不导出 AT-SPI 内容，普通窗口仍可运行；其他连接失败照常报告。X11 屏幕原点使用实际原生坐标，Wayland 无法提供全局屏幕原点时明确返回 NotSupported，窗口和父节点坐标仍可查询。D-Bus string 无法表达内含 NUL 的文本，此类查询返回 NotSupported；无法表达的文本通知不截断或伪造正文，也不导致整个应用退出。
 
 文本动作 `revealText(range, scroll)` 显露指定 UTF-8 范围而不改变选区或焦点。SemanticTextScroll(horizontal, vertical) 使用 Start／Center／End／Nearest 描述最近滚动视口的对齐，其外层视口只做必要显露。动作使用同一内容版本校验、真实已呈现排版与滚动路径；等待新 Accepted 几何时返回 Busy，期间文档变化、隐藏、输入边界或新滚动意图使请求取消。正文版本独立于名称和说明版本；仅名称变化不会使未跟踪文档的文本范围失效。
 
