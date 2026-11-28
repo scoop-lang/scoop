@@ -12,9 +12,12 @@ python3 tests/hmos-native-app/verify.py \
 
 macOS 开发构建的 `scoopc` 需要可加载配套 LLVM；使用 [LLVM 准备说明](../../scripts/README.md) 中的 RPATH 设置。Windows 使用 `--scoop <安装根>/bin/sco.exe`。路径通过进程参数传递，设备命令按设备 shell 转义，不使用宿主 shell。
 
+本次 Windows 环境的 HDC 将命令行中的中文参数转换成了 `?`。验证脚本对非 ASCII 设备命令使用 ASCII 的八进制转义传输，再由设备上的 `printf` 恢复 UTF-8；程序仍收到真实的中文参数，无需改变宿主的系统代码页。
+
 默认依次运行以下各组；`--case` 可重复指定，修复局部问题时只运行受影响项：
 
 - `smoke`：UTF-8 argv、GC、异常展开和 finally，消费预编译 core。
+- `paths`：在包含空格、中文的深层缓存中构建 debug ELF 程序及调试文件并运行，覆盖 Windows 链接进程的 cwd 限制与长路径发布。
 - `aapcs64`：复用编译器正确性用例，在 debug / release 验证 C 聚合参数和返回值。
 - `core`：运行 core consumer Cone，核对测试事件及实际用例总数。
 - `native_app`：debug / release Scoop 动态库只导出 `scoop_app_init`；SDK 编译的 C 宿主通过 dlopen 调用，与宿主双向回调，在加载前创建的原生线程上调用；同时覆盖 moving GC、C++ 异常和 TLS、鸿蒙 libc 中的数学函数、初始化失败和重复初始化。模块保持加载到进程退出。

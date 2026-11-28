@@ -138,6 +138,24 @@ fn link_inputs(
     let dead_strip = profile
         .output_kind()
         .dead_strip(profile.target(), retain_symbols);
+    // Windows can reject a deeply nested cache as the linker's working directory.
+    let elf_scratch = if cfg!(windows)
+        && matches!(
+            profile,
+            ValidatedFinalLinkProfile::Linux(_) | ValidatedFinalLinkProfile::Hmos(_)
+        ) {
+        Some(
+            tempfile::Builder::new()
+                .prefix("scoop-elf-")
+                .tempdir()
+                .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?,
+        )
+    } else {
+        None
+    };
+    let elf_directory = elf_scratch
+        .as_ref()
+        .map_or(directory.path(), |scratch| scratch.path());
     let mut link_input_paths = Vec::new();
     match profile {
         ValidatedFinalLinkProfile::Darwin(_) => darwin::link(
@@ -151,12 +169,12 @@ fn link_inputs(
         )?,
         ValidatedFinalLinkProfile::Linux(linux) => {
             let mut command = linux
-                .command(directory.path(), &candidate)
+                .command(elf_directory, &candidate)
                 .map_err(|cause| error(cause.code(), cause))?;
             elf::append_inputs(
                 &mut command,
                 inputs,
-                directory.path(),
+                elf_directory,
                 &archives,
                 retain_symbols,
                 dead_strip,
@@ -166,12 +184,12 @@ fn link_inputs(
         }
         ValidatedFinalLinkProfile::Hmos(hmos) => {
             let mut command = hmos
-                .command(directory.path(), &candidate)
+                .command(elf_directory, &candidate)
                 .map_err(|cause| error(cause.code(), cause))?;
             elf::append_inputs(
                 &mut command,
                 inputs,
-                directory.path(),
+                elf_directory,
                 &archives,
                 retain_symbols,
                 dead_strip,
