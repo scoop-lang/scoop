@@ -64,7 +64,7 @@ jobs:
         include:
           - runner: xcode-27
             host: aarch64-apple-darwin
-            rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
+            rust-targets: aarch64-apple-darwin,x86_64-apple-darwin,aarch64-apple-ios,aarch64-apple-ios-sim
           - runner: windows-2025
             host: x86_64-pc-windows-gnullvm
             rust-targets: x86_64-pc-windows-msvc,x86_64-pc-windows-gnu,x86_64-pc-windows-gnullvm
@@ -236,11 +236,16 @@ jobs:
           available = (installed / 'share/scoop/install/targets.list').read_text().splitlines()
           targets = available if windows or sys.platform == 'linux' else available[:1]
           ios_targets = [target for target in available if TARGETS[target]['os'] == 'ios']
+          manifest = tomllib.loads((dist / 'manifest.toml').read_text())
+          extracted = set()
           for target in [*targets, *ios_targets]:
-              for component in ('base', 'gui'):
-                  path = dist / f'scoop-{version}-lib-{component}-{target}.tar.xz'
-                  if component == 'gui' and not path.exists():
+              selection = manifest['targets'][target]
+              for key in ('base', 'gui'):
+                  component = selection.get(key)
+                  if component is None or component in extracted:
                       continue
+                  extracted.add(component)
+                  path = dist / manifest['archives'][component]['path']
                   with tarfile.open(path) as package:
                       names = package.getnames()
                       if not any(name.endswith('.slib') for name in names):
