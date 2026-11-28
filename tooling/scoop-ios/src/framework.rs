@@ -169,3 +169,47 @@ fn assemble(
     }
     tools::write_file(&record, &state)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reuses_the_framework_and_repackages_a_changed_application_header() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let products = root.path().join("Products");
+        let binary = root.path().join("ScoopApp");
+        let public = root.path().join("scoop_app.h");
+        let bridge = root.path().join("AppApi.h");
+        fs::write(&binary, b"binary")?;
+        fs::write(&public, "int scoop_app_init(void);")?;
+        fs::write(&bridge, "int step(void);")?;
+        let inputs = [binary.as_path(), public.as_path(), bridge.as_path()];
+        let info = FrameworkInfo {
+            bundle_id: "dev.example.counter.scoop".into(),
+            platform: "iPhoneSimulator",
+            minimum: "17.0".into(),
+            version: "1.0".into(),
+            build: "1".into(),
+        };
+        assemble(&products, root.path(), inputs, &info)?;
+        let framework = products.join("ScoopApp.framework");
+        let embedded_binary = framework.join("ScoopApp");
+        let modified = fs::metadata(&embedded_binary)?.modified()?;
+        assemble(&products, root.path(), inputs, &info)?;
+        assert_eq!(fs::metadata(&embedded_binary)?.modified()?, modified);
+
+        fs::write(&bridge, "long current_step(void);")?;
+        assemble(&products, root.path(), inputs, &info)?;
+        assert_eq!(
+            fs::read_to_string(framework.join("Headers/AppApi.h"))?,
+            "long current_step(void);"
+        );
+        let plist = plist::Value::from_file(framework.join("Info.plist"))?;
+        assert_eq!(
+            plist.as_dictionary().unwrap()["MinimumOSVersion"].as_string(),
+            Some("17.0")
+        );
+        Ok(())
+    }
+}

@@ -117,3 +117,50 @@ pub fn generate(manifest: &Path, directory: &Path) -> Result<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn updates_generated_files_and_preserves_user_files_and_foreign_projects() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let manifest = root.path().join("Cone.toml");
+        let ios = root.path().join("ios");
+        let config = ios.join("App.xcconfig");
+        fs::create_dir_all(ios.join("Host"))?;
+        fs::create_dir(ios.join("Bridge"))?;
+        fs::write(&manifest, "")?;
+        fs::write(&config, "APP_DISPLAY_NAME = My App\n")?;
+        fs::write(ios.join("Info.plist"), "")?;
+        fs::write(ios.join("Bridge/AppApi.h"), "")?;
+
+        generate(&manifest, &ios)?;
+        let project = ios.join("App.xcodeproj");
+        let pbx = project.join("project.pbxproj");
+        let schemes = project.join("xcshareddata/xcschemes");
+        let original = fs::read_to_string(&pbx)?;
+        let modified = fs::metadata(&pbx)?.modified()?;
+        generate(&manifest, &ios)?;
+        assert_eq!(fs::metadata(&pbx)?.modified()?, modified);
+
+        fs::write(&pbx, format!("{original}\n"))?;
+        fs::write(schemes.join("App.xcscheme"), "outdated scheme")?;
+        fs::write(schemes.join("Custom.xcscheme"), "user scheme")?;
+        generate(&manifest, &ios)?;
+        assert_eq!(fs::read_to_string(&pbx)?, original);
+        assert_eq!(fs::read_to_string(schemes.join("App.xcscheme"))?, SCHEME);
+        assert_eq!(
+            fs::read_to_string(schemes.join("Custom.xcscheme"))?,
+            "user scheme"
+        );
+        assert_eq!(fs::read_to_string(config)?, "APP_DISPLAY_NAME = My App\n");
+
+        let foreign_project = "{ objects = {}; }";
+        fs::write(&pbx, foreign_project)?;
+        let error = generate(&manifest, &ios).unwrap_err();
+        assert!(error.to_string().contains("has no Scoop build target"));
+        assert_eq!(fs::read_to_string(&pbx)?, foreign_project);
+        Ok(())
+    }
+}
