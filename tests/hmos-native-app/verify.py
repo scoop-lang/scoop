@@ -42,7 +42,7 @@ class Validation:
             raise RuntimeError(f"{name}: exit {result.returncode}\n{result.stdout[-6000:]}")
         return result.stdout
 
-    def build(self, name, source, *, profile="release", extra=(), tests=False):
+    def build(self, name, source, *, profile="release", extra=(), tests=False, cache_dir=None):
         print(f"Building {name}", flush=True)
         output = self.command(
             f"build-{name}",
@@ -59,7 +59,7 @@ class Validation:
                 "--native-sysroot",
                 self.native / "sysroot",
                 "--cache-dir",
-                self.work / "cache",
+                cache_dir if cache_dir is not None else self.work / "cache",
                 "--target-dir",
                 self.work / "target" / name,
                 "--lockfile",
@@ -82,6 +82,10 @@ class Validation:
     def execute(self, name, path, *, arguments=(), variables=(), expected=None):
         remote = self.send(name, path)
         command = shlex.join(["env", *variables, remote, *arguments])
+        if os.name == "nt" and not command.isascii():
+            # HDC's narrow Windows argv uses the system code page.
+            encoded = "".join(f"\\{byte:03o}" for byte in command.encode("utf-8"))
+            command = "sh -c \"$(printf '" + encoded + "')\""
         output = self.command(
             f"run-{name}",
             [
@@ -117,6 +121,16 @@ class Validation:
         product = self.build("smoke", HERE / "smoke")
         self.execute(
             "smoke",
+            product["output"],
+            arguments=["鸿蒙", "hello world"],
+            expected="Scoop on HarmonyOS\nUTF-8 argv, GC, catch and finally passed\n",
+        )
+
+    def paths(self):
+        cache = self.work / ("native app 缓存 cache-" * 7) / ("native app 缓存 cache-" * 7)
+        product = self.build("deep-path", HERE / "smoke", profile="debug", cache_dir=cache)
+        self.execute(
+            "deep-path",
             product["output"],
             arguments=["鸿蒙", "hello world"],
             expected="Scoop on HarmonyOS\nUTF-8 argv, GC, catch and finally passed\n",
@@ -251,7 +265,7 @@ def main():
     parser.add_argument("--llvm", type=Path, required=True, help="Host LLVM 22 prefix")
     parser.add_argument("--device", required=True, help="Connected ARM64 HDC target ID")
     parser.add_argument("--work-dir", type=Path, required=True)
-    cases = ("smoke", "aapcs64", "core", "native_app", "gc")
+    cases = ("smoke", "paths", "aapcs64", "core", "native_app", "gc")
     parser.add_argument("--case", choices=cases, action="append")
     args = parser.parse_args()
     validation = Validation(args)
