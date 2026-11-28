@@ -16,8 +16,8 @@ import tomllib
 from pathlib import Path
 from urllib.parse import quote
 
+import build_external_command
 import build_scoop_api
-import build_scoop_bundle
 import build_scoop_example
 import package_debugger
 import package_licenses
@@ -265,13 +265,20 @@ def assemble_llvm(root, args, host_system):
 
 def stage_commands(root, args):
     sysroot = args.prepared_sysroot or ROOT / "sysroot"
+    system = host_definition(args.host)["system"]
+    names = ["scoop-example", "scoop-bundle", "scoop-api"]
+    ignored = [".gitkeep"]
+    if system == "Darwin":
+        names.append("scoop-ios")
+    else:
+        ignored.append("scoop-ios")
     shutil.copytree(
-        sysroot / "commands", root / "commands", ignore=shutil.ignore_patterns(".gitkeep")
+        sysroot / "commands", root / "commands", ignore=shutil.ignore_patterns(*ignored)
     )
-    suffix = ".exe" if host_definition(args.host)["system"] == "Windows" else ""
+    suffix = ".exe" if system == "Windows" else ""
     return {
         (sysroot / "commands" / (name + suffix)).resolve(): root / "commands" / (name + suffix)
-        for name in ("scoop-example", "scoop-bundle", "scoop-api")
+        for name in names
     }
 
 
@@ -283,7 +290,14 @@ def assemble_sources(root, args):
             sysroot / name,
             root / name,
             ignore=shutil.ignore_patterns(
-                "target", "Cone.lock", "*.slib", "__pycache__", ".DS_Store"
+                "target",
+                "Cone.lock",
+                "*.slib",
+                "__pycache__",
+                ".DS_Store",
+                "Local.xcconfig",
+                "project.xcworkspace",
+                "xcuserdata",
             ),
         )
     relocate_markdown_links(root, args.revision)
@@ -761,11 +775,17 @@ def build_release(parser, args, release, host_system):
     binaries = [cargo_output / "release" / (name + suffix) for name in TOOLS]
     example_environment = environment.copy()
     example_environment.pop("CARGO_ENCODED_RUSTFLAGS", None)
-    example = build_scoop_example.build(args.work_dir / "scoop-example", example_environment)
+    example = build_external_command.build(
+        "scoop-example", args.work_dir / "scoop-example", example_environment
+    )
     build_scoop_example.install(example, sysroot)
     build_scoop_api.install(cargo_output / "release" / ("scoop-api" + suffix), sysroot)
-    bundle = build_scoop_bundle.build(args.work_dir / "scoop-bundle", example_environment)
-    build_scoop_bundle.install(bundle, sysroot)
+    commands = ["scoop-bundle"]
+    if host_definition(args.host)["system"] == "Darwin":
+        commands.append("scoop-ios")
+    for name in commands:
+        binary = build_external_command.build(name, args.work_dir / name, example_environment)
+        build_external_command.install(binary, sysroot)
     targets = list(host_definition(args.host)["distribution_targets"])
     if args.prepared_sysroot is None:
         prepare_targets(args, targets, binaries, environment)

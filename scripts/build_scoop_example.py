@@ -3,40 +3,15 @@
 import argparse
 import os
 import shutil
-import subprocess
 from pathlib import Path
 
+from build_external_command import build
+from build_external_command import install as install_binary
 from build_support import ROOT
-from target_catalog import host_definition
-
-
-def build(target_dir, environment=None):
-    environment = os.environ.copy() if environment is None else environment
-    subprocess.run(
-        [
-            "cargo",
-            "build",
-            "--manifest-path",
-            str(ROOT / "tooling/scoop-example/Cargo.toml"),
-            "--release",
-            "--locked",
-            "--target-dir",
-            str(target_dir),
-        ],
-        cwd=ROOT,
-        env=environment,
-        check=True,
-    )
-    target = environment.get("CARGO_BUILD_TARGET")
-    output = target_dir / target if target else target_dir
-    windows = host_definition(target)["system"] == "Windows" if target else os.name == "nt"
-    return output / "release" / ("scoop-example.exe" if windows else "scoop-example")
 
 
 def install(binary, sysroot):
-    commands = sysroot / "commands"
-    commands.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(binary, commands / binary.name)
+    install_binary(binary, sysroot)
     source = ROOT / "sysroot/share/scoop/examples"
     destination = sysroot / "share/scoop/examples"
     if source.resolve() != destination.resolve():
@@ -52,7 +27,7 @@ def main():
         default=ROOT.parent / "scoop-work/scoop-example/cargo",
     )
     args = parser.parse_args()
-    binary = build(args.target_dir.resolve(), os.environ.copy())
+    binary = build("scoop-example", args.target_dir.resolve(), os.environ.copy())
     install(binary, args.sysroot.resolve())
     print(f"Installed {args.sysroot.resolve() / 'commands' / binary.name}")
 

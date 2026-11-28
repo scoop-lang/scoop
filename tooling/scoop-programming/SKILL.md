@@ -70,7 +70,8 @@ scoop example start/cone --format json
 
 需要当前位置的类型、成员或调用签名时，检查所选工具链的 `scoop-lsp query --help`，按[语言服务查询](references/projects-and-tools.md#语言服务查询)使用 hover、completion、signature 等入口。它按当前 Cone 和依赖回答；按名字发现尚未使用的库 API 用 `scoop api search`，读取完整重载用 `scoop api show`；文档没有记录的行为继续核对源码和测试。
 
-新建多文件项目优先使用 `scoop new my-app --group example.app`，目标目录必须尚不存在；默认带测试。小型独立程序可以使用单文件模式。具体依赖、package、源码选择、测试和工具选项见[项目与命令](references/projects-and-tools.md)。特别注意：
+新建多文件项目优先使用 `scoop new my-app --group example.app`，目标目录须尚不存在，默认带测试。iPhone 或 iPad 应用在 macOS 上用 `scoop ios new my-app --group example.app`，随后打开 `my-app/ios/App.xcodeproj`。小型独立程序可以使用单文件模式。[项目与命令](references/projects-and-tools.md)
+
 - 传项目目录或 `Cone.toml` 才会编译整个 Cone；传 `src/main.scoop` 会选择单文件模式。
 - 依赖声明和 import 分别负责可用库与可用名称；单文件 `//! dep:` 注释在 manifest 模式中不起作用。
 - 复用系统库的现有能力；按业务需要处理缺失值、错误、取消和资源关闭。

@@ -33,27 +33,38 @@ SCOOP_SYSROOT="$PWD/sysroot" target/release/scoop run sysroot/src/scoop.ui.compo
 
 iOS 使用同一份页面、模型和五套主题。可用宽度小于 720 点时先显示可搜索的目录；点条目后全宽展示内容，点 **Examples** 返回之前的滚动位置。**Appearance** 可切换样式、明暗、文字方向和动画。宽屏同时显示目录和示例。Settings、Workspace、Data、Conversation 都可直接从 Applications 打开。
 
-在装有 Xcode、arm64 模拟器、GN 和仓库 LLVM 工具链的 Mac 上，从仓库根目录执行以下命令。将 `SCOOP_LLD` 指向该工具链的 `bin/lld`。本地基础库、图形库和原生依赖放入开发 sysroot。已有对应库时可直接构建示例。[开发工具链准备](../../../../../scripts/README.md)
+在 Mac 上打开 [App.xcodeproj](ios/App.xcodeproj)，选择共享 scheme `App` 和一个 arm64 模拟器，按 ⌘R。Xcode 会为当前目标编译 Gallery 及其共享页面，并嵌入 `ScoopApp.framework`。使用终端时，在仓库根目录执行以下命令，将 `SIMULATOR_UDID` 设为列表中的设备标识。
 
 ```sh
 demo=sysroot/src/scoop.ui.component/examples/shadcn/ios
-python3 scripts/prepare_ios_ui.py --target aarch64-apple-ios-sim \
-  --build-dir "$HOME/repos/scoop-dep/build/ios-ui"
-python3 "$demo/build_framework.py" --sdk simulator --linker "$SCOOP_LLD"
-xcodebuild -project "$demo/Gallery.xcodeproj" -scheme ScoopGallery \
-  -destination 'generic/platform=iOS Simulator' -derivedDataPath "$demo/target/xcode" build
-xcrun simctl list devices booted
-xcrun simctl install "$SIMULATOR_UDID" "$demo/target/xcode/Build/Products/Release-iphonesimulator/ScoopGallery.app"
-xcrun simctl launch "$SIMULATOR_UDID" dev.scoop.gallery
+xcrun simctl list devices available
+scoop ios run "$demo" --project-dir . --release --simulator "$SIMULATOR_UDID"
 ```
 
-`SIMULATOR_UDID` 取自已启动设备的列表。也可在生成框架后打开 `ios/Gallery.xcodeproj`，选择 ScoopGallery 和目标模拟器运行。Window 场景连接时创建主题、根模型和字体，断开时释放它们并取消子任务。按 Home 返回后保留当前页面、草稿和阅读位置。[UIKit 场景入口](ios/src/app.scoop) · [共用页面](src/gallery.scoop)
+这里的 `--project-dir .` 表示宿主和 `Cone.toml` 同在 `ios/`。更新工程模板时运行 `scoop ios generate "$demo" --project-dir .`。编辑页面、资源或场景代理后直接再次运行即可。Window 场景连接时创建主题、根模型和字体，断开时释放它们并取消子任务。按 Home 返回后保留当前页面、草稿和阅读位置。[UIKit 场景入口](ios/src/app.scoop) · [共用页面](src/gallery.scoop)
 
-真机开发运行还需用相同的 `prepare_ios_ui.py` 命令准备 `aarch64-apple-ios`，再运行 `python3 "$demo/build_framework.py" --sdk both --linker "$SCOOP_LLD"`。在 Xcode 的 Signing & Capabilities 选择自己的开发团队和可用的 Bundle ID，然后选中已配对的 iPhone 或 iPad 运行。两个切片的最低系统版本为 iOS 17。
+**从开发仓库准备依赖。** 在有完整 Xcode、GN 和配套 LLVM 的 Mac 上，先按开发说明安装 `scoop-ios`。GUI 库缺失或其源码更新时，在仓库根目录运行以下命令，复用已有的原生构建目录。开发驱动运行上方命令时可用 `"$SCOOP_EXECUTABLE"` 代替 `scoop`。[开发工具链准备](../../../../../scripts/README.md)
+
+```sh
+export SCOOP_EXECUTABLE="$PWD/target/release/scoop" SCOOP_SYSROOT="$PWD/sysroot"
+python3 scripts/build_scoop_ios.py
+python3 scripts/prepare_ios_ui.py --target aarch64-apple-ios-sim \
+  --build-dir "$HOME/repos/scoop-dep/build/ios-ui"
+```
+
+使用仓库工具链时，在 `ios/Local.xcconfig` 填入以下设置，并把最后一行换成本机的 LLVM 安装目录。已安装整套工具和 GUI 库时，可将 `SCOOP_TOOLCHAIN_ROOT` 指向安装根，沿用共享配置中驱动和目标库的默认路径。[工具安装与配置](../../../../../docs/scoop-ios/DESIGN.md#4-安装与已有应用接入)
+
+```xcconfig
+SCOOP_TOOLCHAIN_ROOT = $(SRCROOT)/../../../../..
+SCOOP_EXECUTABLE = $(SCOOP_TOOLCHAIN_ROOT)/../target/release/scoop
+LLVM_SYS_221_PREFIX = /absolute/path/to/llvm
+```
+
+真机使用 `aarch64-apple-ios` 的库，可用同一条准备命令切换 `--target`。在 `ios/Local.xcconfig` 填写 `DEVELOPMENT_TEAM` 和团队可用的 `PRODUCT_BUNDLE_IDENTIFIER`，然后在 Xcode 选择已配对的 iPhone 或 iPad，或运行 `scoop ios run "$demo" --project-dir . --release --device "$DEVICE_UDID"`。两个目标的最低系统版本均为 iOS 17。
 
 如需复验本地拆包，在准备命令后加 `--package-dir tmp/ios-ui/packages`。已有库时可加 `--package-only`。基础包包含 runtime、异步定时和文字后端，GUI 包包含 Skia、窗口、组件及五套样式。模拟器和设备分别制包。
 
-本期在 iPhone 模拟器逐页打开并返回了全部 69 页，用系统拼音填写并保存了 Settings，也用 VoiceOver 朗读目录并双击进入页面。iPad 模拟器验证了 Workspace 草稿、付款删除和撤销、Conversation 流式回复和离页取消，以及与「照片」并排时的窄窗导航。iPhone 13 Pro Max 上用同一工程的开发签名版验证了触摸导航、后台恢复、系统拼音保存，以及旁白的朗读顺序、双击、三指滚动和编辑。[分设备验收记录](../../../../../docs/ui/IOS-PORT.md#本期交付记录)
+此前的 iOS 移植验收在 iPhone 模拟器逐页打开并返回了当时全部 69 页，用系统拼音填写并保存了 Settings，也用 VoiceOver 朗读目录并双击进入页面。iPad 模拟器验证了 Workspace 草稿、付款删除和撤销、Conversation 流式回复和离页取消，以及与「照片」并排时的窄窗导航。iPhone 13 Pro Max 验证了触摸导航、后台恢复、系统拼音保存，以及旁白的朗读顺序、双击、三指滚动和编辑。[移植验收记录](../../../../../docs/ui/IOS-PORT.md#本期交付记录)
 
 Gallery 的 macOS 入口在附着窗口前调用 `configureFpsReportingFromEnvironment()`。在同一命令前加 `SCOOP_SURFACE_FPS=1` 即可查看实际呈现帧率。Button 页可供静止对照，Spinner 或 Skeleton 页可测连续动画。输出字段见 [Surface README](../../../scoop.surface/README.md)。
 

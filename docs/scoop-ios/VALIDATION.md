@@ -1,0 +1,26 @@
+# scoop-ios 本机验收
+
+2026-11-29，在 Apple Silicon Mac 上用 Xcode 27.2（27B52）和 iOS 27.2 SDK，分别验证了 iPhone 17 模拟器和 iPhone 13 Pro Max 真机。基础用例在仓库外创建，覆盖含空格的路径，使用独立安装目录中的 macOS 命令、目标基础库和公开头文件。
+
+| 场景 | 实测结果 |
+| --- | --- |
+| 从骨架启动 | `scoop ios new` 创建计数器。通过 macOS 打开新工程，在 Xcode 选择 App 和 iPhone 17，直接按 ⌘R。从空的 DerivedData 构建、安装并启动后，XCUITest 读到 0，点击 Increment 后读到 1。 |
+| 增量编辑 | 只把 Scoop 源码中的步长改为 2，再按 ⌘R，XCUITest 读到 0，点击后读到 2。终端的 `scoop ios run --simulator` 同样得到 2。将步长移到本地 Cone，只改该依赖，结果变为 3。无修改时再次构建，产品中 framework 二进制的修改时间相同。 |
+| 失败后恢复 | 在 Scoop 文件末尾引入语法错误，Xcode 指向 `app.scoop:27:1`，命令失败并在安装前退出。修复后从 Finder 可使用的 Xcode 应用入口打开工程，执行 Run，默认 DerivedData 中生成应用，模拟器启动了新进程。 |
+| 工程更新 | 重复 `generate` 保持生成文件内容和修改时间。自定义 scheme、资源与显示名均保留，构建出的应用包含新增资源和配置后的名称。同名手工工程及非 `native-app` 成员得到对应诊断。 |
+| 平台切换 | 用同一工程构建 Debug 模拟器与 Release 设备版本。宿主和内嵌 framework 的 Mach-O 均对应所选平台，最低版本为 17.0，framework 的 install name 为 `@rpath/ScoopApp.framework/ScoopApp`。 |
+| 真机签名与交互 | `scoop ios run --device <UDID>` 用 Xcode 开发签名构建并在已配对的 iPhone 13 Pro Max 上安装、启动 `dev.scoop.ios-tool.counter`。手机上点一次 Increment，计数从 0 变为 1。 |
+| 现有 Gallery | 用 `--project-dir .` 生成并构建 Release 工程。`scoop ios run --simulator` 从已关机的 iPhone 17 模拟器完成引导、安装和启动。XCUITest 打开 Settings，退到后台再恢复，搜索 Toast 页面，并切换文字方向与减少动态设置。同一工程通过 `--sdk device --no-sign` 构建设备应用。 |
+
+首次安装时，iPhone 报 `MismatchedBundleIDSigningIdentifier`。Xcode 的 Embed & Sign 保留了链接器临时签名中的标识。修复后，在同一 DerivedData 中重新构建，内嵌 framework 的签名标识和 `CFBundleIdentifier` 均为 `dev.scoop.ios-tool.counter.scoop`，真机安装成功。同一工具重新引导 iPhone 17 模拟器并运行计数器，XCUITest 再次验证了 0 → 1。回归测试使用带临时签名的 Mach-O 和 Xcode 的保留元数据参数重签，核对最终标识。[framework 组装与回归测试](../../tooling/scoop-ios/src/framework.rs)
+
+要复验骨架交互，用 `scoop ios new counter --group dev.scoop.ios-tool` 创建测试目标，进入该项目执行 `scoop ios run --simulator "$SIMULATOR_UDID"`。随后从 Scoop 仓库根目录运行以下命令。若修改了步长，在命令前设置 `TEST_RUNNER_SCOOP_IOS_COUNTER_STEP` 为预期值。
+
+```sh
+xcodebuild test -project tests/ios-native-app/interaction/Interaction.xcodeproj \
+  -scheme Interaction -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+  -parallel-testing-enabled NO \
+  -only-testing:InteractionTests/InteractionTests/testGeneratedCounter
+```
+
+Gallery 使用同一测试工程，启动 Gallery 后将测试选择改为 `-only-testing:InteractionTests/GalleryTests/testGalleryNavigation`。本机原有的模拟器 sysroot 缺少新加的 Liquid Glass 主题库，运行 Gallery 的标准准备命令后构建通过。[Gallery 运行说明](../../sysroot/src/scoop.ui.component/examples/shadcn/README.md#在-iphone-和-ipad-上运行)

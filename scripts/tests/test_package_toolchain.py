@@ -167,8 +167,11 @@ class ComponentArchiveTests(unittest.TestCase):
                     path = target_root / relative
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_text(relative)
+                external_commands = ["scoop-example", "scoop-bundle", "scoop-api"]
+                if host.endswith("-apple-darwin"):
+                    external_commands.append("scoop-ios")
                 if populated:
-                    for name in ("scoop-example", "scoop-bundle", "scoop-api"):
+                    for name in external_commands:
                         command = sysroot / f"commands/{name}{suffix}"
                         command.write_text("#!/bin/sh\nexit 37\n")
                         command.chmod(0o755)
@@ -367,7 +370,7 @@ class ComponentArchiveTests(unittest.TestCase):
                 self.assertTrue(commands.is_dir())
                 self.assertFalse((commands / ".gitkeep").exists())
                 if populated:
-                    for name in ("scoop-example", "scoop-bundle", "scoop-api"):
+                    for name in external_commands:
                         command = sysroot / f"commands/{name}{suffix}"
                         self.assertEqual(
                             (commands / command.name).read_bytes(), command.read_bytes()
