@@ -8,6 +8,9 @@ use std::collections::BTreeSet;
 mod key;
 mod record;
 
+#[cfg(test)]
+mod tests;
+
 pub(super) struct Request<'a> {
     pub graph: &'a crate::BuildGraphOutcome,
     pub runtime: &'a RuntimeInput,
@@ -50,7 +53,7 @@ pub(super) struct Executable {
 
 pub(super) fn get(request: Request<'_>) -> BuildResult<Executable> {
     let key = key::of(&request)?;
-    let namespace = request.cache.join("final-products-v8");
+    let namespace = request.cache.join("final-products-v9");
     let entry = namespace.join(format!("{key}.json"));
     if let Some(mut executable) = record::load(&entry)? {
         refresh_outputs(&mut executable, request.native_outputs);
@@ -129,11 +132,7 @@ pub(super) fn get(request: Request<'_>) -> BuildResult<Executable> {
         .iter()
         .map(|path| NativeInputMetadata::read(path).map_err(|error| failure(error.code(), error)))
         .collect::<BuildResult<Vec<_>>>()?;
-    let result_key = *scoop_wire::sha256(
-        &serde_json::to_vec(&(key.as_array(), &inputs))
-            .map_err(|error| failure(scoop_source::DiagnosticCode::ICE2201, error))?,
-    )
-    .as_array();
+    let result_key = publication_key(key, &inputs, linked.fingerprint)?;
     let executable = Executable {
         native_outputs: linked.native_outputs,
         path: linked.path,
@@ -150,6 +149,16 @@ pub(super) fn get(request: Request<'_>) -> BuildResult<Executable> {
 
 fn failure(code: scoop_source::DiagnosticCode, error: impl std::fmt::Display) -> Box<BuildFailure> {
     BuildFailure::tool(code, BuildFailurePhase::FinalLink, error)
+}
+
+fn publication_key(
+    request: scoop_wire::Digest256,
+    inputs: &[NativeInputMetadata],
+    plan: ResolvedLinkPlanFingerprint,
+) -> BuildResult<[u8; 32]> {
+    let bytes = serde_json::to_vec(&(request.as_array(), inputs, plan.as_array()))
+        .map_err(|error| failure(scoop_source::DiagnosticCode::ICE2201, error))?;
+    Ok(*scoop_wire::sha256(&bytes).as_array())
 }
 
 fn refresh_outputs(executable: &mut Executable, current: &[scoop_toolchain::NativeLibraryOutput]) {
