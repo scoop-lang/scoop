@@ -6,6 +6,7 @@ use scoop_target_data::{ApplePlatform, DeploymentProfile};
 pub(super) enum ObjectDeployment {
     Apple(ApplePlatform, DarwinPackedVersionV1),
     Linux,
+    Hmos,
     Windows,
 }
 
@@ -29,6 +30,7 @@ impl ObjectDeployment {
                 Self::Apple(platform, version)
             }
             DeploymentProfile::Linux => Self::Linux,
+            DeploymentProfile::Hmos => Self::Hmos,
             DeploymentProfile::Windows => Self::Windows,
         }
     }
@@ -50,6 +52,7 @@ impl ObjectDeployment {
                 CBridgePlatformContractV1::Darwin { deployment, .. },
             ) => Ok(Self::Apple(platform, deployment.minimum_os())),
             (DeploymentProfile::Linux, CBridgePlatformContractV1::Linux { .. }) => Ok(Self::Linux),
+            (DeploymentProfile::Hmos, CBridgePlatformContractV1::Hmos { .. }) => Ok(Self::Hmos),
             (DeploymentProfile::Windows, CBridgePlatformContractV1::Windows { .. }) => {
                 Ok(Self::Windows)
             }
@@ -67,7 +70,7 @@ impl ObjectDeployment {
     ) -> String {
         match self {
             Self::Apple(platform, version) => platform.llvm_triple(architecture, version),
-            Self::Linux | Self::Windows => llvm_triple.into(),
+            Self::Linux | Self::Hmos | Self::Windows => llvm_triple.into(),
         }
     }
 }

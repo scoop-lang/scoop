@@ -92,6 +92,8 @@ Git/GitHub 可指定 branch、tag 或 rev，最终完整 commit 写入 `Cone.loc
 
 普通应用验证使用 release，已有项目的明确 profile 要求优先。选择其他 target 时先确认工具包及 native 环境确实支持它，使用 `--target <triple>`，不从规划文档推断已支持的平台。
 
+HarmonyOS ARM64 的目标是 `aarch64-unknown-linux-ohos`，源码条件使用 `when = { os = "hmos" }`，环境值为 `ohos`。它与 Linux GNU / musl 的库和条件独立。首批支持 core、std、test、C / C++ 输入、动态可执行文件和 `native-app` 共享库。开发环境用 `--native-sysroot <OHOS Native SDK>/sysroot` 选择目标头和运行库，宿主 Clang / LLD 使用配套 LLVM 22；普通应用消费已准备的目标 `.slib` 和 runtime。原生产物需在鸿蒙设备或 ARM64 模拟器运行，静态可执行文件、platform 和 UI 库不在这一批范围内。[准备与验证步骤](../../../tests/hmos-native-app/README.md)
+
 在 Apple Silicon Mac 上运行 `scoop-install component add ios` 安装设备和模拟器的系统库、UI 及运行时。用 `scoop ios new counter --group dev.example` 创建带 UIKit 宿主的 `native-app`，打开 `counter/ios/App.xcodeproj` 选择模拟器并按 ⌘R。初始界面是 Liquid Glass 计数器，修改 `src/app.scoop` 即可调整布局、主题和点击行为。在成员目录运行 `scoop ios build` 可取得 `.app`，`scoop ios run --simulator <UDID>` 和 `scoop ios run --device <UDID>` 可安装并启动，后者需要 Xcode 开发签名。已有成员用 `scoop ios generate` 更新工程。宿主代码与资源放在 `ios/Host/`，应用回调声明在 `ios/Bridge/AppApi.h`，签名与显示名称使用 xcconfig。所选 SDK 决定目标 `aarch64-apple-ios-sim` 或 `aarch64-apple-ios`。`when = { os = "ios" }` 选择两者，加上 `env = "simulator"` 只选择模拟器。每个子命令均提供 `--help`。
 
 Swift 和 Objective-C 宿主都可从 C 模块调用 `scoop_app_init`，再持有返回的函数表和 context。自绘窗口在 `appInit` 创建 `scoop.window.ios.UIKitApplication`，由场景代理转发连接和断开，在 `SceneConnected` 接收窗口。用 `SurfaceHost.attach(window, content)` 挂载 Skia 绘制内容，场景失活和恢复继续使用同一个根。需要向独立宿主分发二进制时，可将设备与模拟器 framework 组装为 XCFramework。[双向调用与 XCFramework 示例](../../../tests/ios-native-app/README.md)

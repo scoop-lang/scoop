@@ -265,7 +265,10 @@ def main():
     scratch = work / "scratch"
     scratch.mkdir(exist_ok=True)
     environment = dict(os.environ, TMPDIR=str(scratch), TMP=str(scratch), TEMP=str(scratch))
-    if args.unwind_prefix is None and TARGETS[args.target]["native_environment"] != "Darwin":
+    if args.unwind_prefix is None and TARGETS[args.target]["native_environment"] not in (
+        "Darwin",
+        "Hmos",
+    ):
         args.unwind_prefix = args.sysroot / "lib" / args.target / "unwind"
     native = []
     for flag, value in (

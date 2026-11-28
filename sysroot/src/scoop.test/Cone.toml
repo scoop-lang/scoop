@@ -16,7 +16,7 @@ path = "native/process.c"
 path = "native/process_result.c"
 [[native.sources]]
 path = "native/process_posix.c"
-when = { os = ["darwin", "linux", "ios"] }
+when = { os = ["darwin", "linux", "ios", "hmos"] }
 [[native.sources]]
 path = "native/process_windows.c"
 when = { os = "windows" }

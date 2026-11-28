@@ -107,7 +107,11 @@ impl NativeDriver {
         if crate::windows_native::is_windows_target(c) {
             crate::windows_native::command(c, &self.path, self.kind, language, false)
         } else {
-            c.driver_command_for(&self.path, self.family)
+            let mut command = c.driver_command_for(&self.path, self.family);
+            if language == scoop_manifest::NativeSourceLanguage::Cxx {
+                crate::hmos::configure_cxx(&mut command, c);
+            }
+            command
         }
     }
 }

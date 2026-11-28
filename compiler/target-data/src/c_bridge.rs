@@ -73,6 +73,30 @@ pub fn linux_c_bridge_profile(
     CBridgeToolchainProfileV1::new(id, contract).map_err(CBridgeToolchainBuildError::Hash)
 }
 
+pub fn hmos_c_bridge_profile(
+    target: LirTargetProfile,
+    compiler: ClangCompilerIdentityV1,
+) -> Result<CBridgeToolchainProfileV1, CBridgeToolchainBuildError> {
+    if !crate::definition(target.id()).is_some_and(|definition| {
+        definition.selection.target() == target && definition.os == crate::TargetOs::Hmos
+    }) {
+        return Err(CBridgeToolchainBuildError::Platform(
+            CBridgePlatformError::ExpectedHmos,
+        ));
+    }
+    let contract = CBridgeToolchainContractV1::new(
+        target,
+        CBridgePlatformContractV1::Hmos { compiler },
+        CanonicalCBridgeFlagContractV1::HmosClangAarch64,
+    )
+    .map_err(CBridgeToolchainBuildError::Hash)?;
+    CBridgeToolchainProfileV1::new(
+        c_bridge_toolchain_id(target.id()).expect("registered HMOS C producer"),
+        contract,
+    )
+    .map_err(CBridgeToolchainBuildError::Hash)
+}
+
 pub fn c_bridge_toolchain_id(target: TargetProfileId) -> Option<CBridgeToolchainProfileId> {
     crate::definition(target).map(|target| {
         CBridgeToolchainProfileId::new(target.c_bridge_profile, 1).expect("registered C producer")

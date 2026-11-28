@@ -19,6 +19,7 @@ brotli = "1.2.0"
 skia = "f326a1e25fc736704063922b9ce76b527b1c5efe"
 
 [system_cones]
+hmos = ["scoop.core", "scoop.std", "scoop.test"]
 ios = [
     "scoop.asyncio", "scoop.charset", "scoop.cli", "scoop.concurrent", "scoop.core",
     "scoop.crypto", "scoop.graphics", "scoop.graphics.svg", "scoop.graphics.text",
@@ -66,6 +67,12 @@ minimum_libc = "2.43"
 minimum_gtk = "4.18"
 minimum_libadwaita = "1.4"
 build_system = "Ubuntu 26.04.1"
+
+[targets.aarch64-unknown-linux-ohos]
+cpu = "generic Armv8-A"
+minimum_os = "HarmonyOS API 26"
+sdk = "26.0.1.120"
+build_system = "macOS, Linux or Windows with LLVM 22.1.8 and OHOS native resources"
 
 [targets.aarch64-unknown-linux-musl]
 cpu = "generic"
