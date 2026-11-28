@@ -1,7 +1,13 @@
 @import UIKit;
 @import ScoopApp;
 
-static CounterApi counter;
+static SceneApi app;
+static BOOL appReady;
+
+static void sendEvent(int32_t event, id sender) {
+    if (appReady && !app.handle(app.context, (__bridge void *)sender, event))
+        NSLog(@"Scoop could not handle UIKit event %d", event);
+}
 
 @interface CounterAppDelegate : UIResponder <UIApplicationDelegate>
 @end
@@ -9,7 +15,8 @@ static CounterApi counter;
 @implementation CounterAppDelegate
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
     ScoopAppError error = {0};
-    if (scoop_app_init((__bridge void *)application, &counter, &error) == SCOOP_APP_INIT_OK)
+    appReady = scoop_app_init((__bridge void *)application, &app, &error) == SCOOP_APP_INIT_OK;
+    if (appReady)
         return YES;
     NSString *message = [[NSString alloc] initWithBytes:error.bytes
                                                 length:error.length
@@ -17,53 +24,25 @@ static CounterApi counter;
     NSLog(@"Scoop initialization failed: %@", message);
     return NO;
 }
-@end
-
-@interface CounterController : UIViewController
-@property(nonatomic, strong) UILabel *countLabel;
-@end
-
-@implementation CounterController
-- (void)viewDidLoad {
-    [super viewDidLoad];
-    self.view.backgroundColor = UIColor.systemBackgroundColor;
-    self.countLabel = [[UILabel alloc] init];
-    self.countLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleLargeTitle];
-    self.countLabel.text = @"0";
-    self.countLabel.accessibilityIdentifier = @"counter-value";
-
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
-    [button setTitle:@"Increment" forState:UIControlStateNormal];
-    button.accessibilityIdentifier = @"counter-increment";
-    [button addTarget:self action:@selector(increment) forControlEvents:UIControlEventTouchUpInside];
-
-    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[self.countLabel, button]];
-    stack.axis = UILayoutConstraintAxisVertical;
-    stack.alignment = UIStackViewAlignmentCenter;
-    stack.spacing = 16;
-    stack.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.view addSubview:stack];
-    [NSLayoutConstraint activateConstraints:@[
-        [stack.centerXAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.centerXAnchor],
-        [stack.centerYAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.centerYAnchor],
-    ]];
-}
-
-- (void)increment {
-    self.countLabel.text = [@(counter.increment(counter.context)) stringValue];
+- (void)applicationWillTerminate:(UIApplication *)application {
+    sendEvent(AppTerminate, application);
 }
 @end
 
 @interface CounterSceneDelegate : UIResponder <UIWindowSceneDelegate>
-@property(nonatomic, strong) UIWindow *window;
 @end
 
 @implementation CounterSceneDelegate
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session
       options:(UISceneConnectionOptions *)options {
-    self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
-    self.window.rootViewController = [[CounterController alloc] init];
-    [self.window makeKeyAndVisible];
+    sendEvent(SceneConnect, scene);
+    UIView *view = ((UIWindowScene *)scene).keyWindow.rootViewController.view;
+    // Composite the transparent Metal content over the same backdrop across the safe area.
+    view.opaque = NO;
+    view.backgroundColor = UIColor.secondarySystemBackgroundColor;
+}
+- (void)sceneDidDisconnect:(UIScene *)scene {
+    sendEvent(SceneDisconnect, scene);
 }
 @end
 

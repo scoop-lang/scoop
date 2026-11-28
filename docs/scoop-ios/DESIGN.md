@@ -12,7 +12,7 @@ cd counter
 open ios/App.xcodeproj
 ```
 
-在 Xcode 选择共享 scheme `App` 和一个 arm64 模拟器，运行后显示计数 0。每点一次按钮，UIKit 调用 Scoop，取得新的计数并更新标签。把 Scoop 中的步长改成 2，再按 ⌘R，第一次点击就应显示 2。
+在 Xcode 选择共享 scheme `App` 和一个 arm64 模拟器，运行后显示计数 0 和一个 Liquid Glass 风格的 **Increment** 按钮。按钮每次点击把 Scoop 组件的计数加 1，标签随状态更新。把 `src/app.scoop` 中的步长改成 2，再按 ⌘R，第一次点击就应显示 2。
 
 | 命令 | 行为 |
 | --- | --- |
@@ -26,18 +26,19 @@ open ios/App.xcodeproj
 ```text
 counter/
   Cone.toml                    # kind = "native-app"
-  src/app.scoop                # appInit and counter state
+  src/app.scoop                # counter state and UI
+  src/ios.scoop                # appInit and UIKit scene lifecycle
   ios/
     App.xcconfig               # shared app and signing settings
     Info.plist                 # UIKit scene and app metadata
     Host/
-      main.m                   # UIKit delegates and button
+      main.m                   # UIKit delegates
       Assets.xcassets/
     Bridge/AppApi.h            # app-specific C function table
     App.xcodeproj/             # generated project and shared App scheme
 ```
 
-**应用作者维护** `Cone.toml`、Scoop 源码、`Host/`、`Bridge/AppApi.h`、`Info.plist` 和 `App.xcconfig`。模板采用 Objective-C/UIKit 宿主。应用启动时在主线程调用一次 `scoop_app_init`，传入非空的宿主表和输出表。只有返回 `SCOOP_APP_INIT_OK` 后才保存并使用输出表。按钮通过函数指针及配对的 context 访问 Scoop 持有的状态。初始化失败时，宿主按 `ScoopAppError.length` 显示或记录错误。新建 UIKit scene 时复用进程内的初始化结果。基础模板只依赖所选目标的基础库，图形库和 Skia 由采用 Scoop UI 的应用按需安装。[语言入口 §12.4.4](../specs/SCOOP-SPEC.md) · [运行时启动合同 §2.8.1](../specs/SCOOP-RUNTIME-SPEC.md) · [公开 C 头](../../runtime/include/scoop_app.h) · [iOS 基础库清单](../../scripts/release.toml)
+**应用作者维护** `Cone.toml`、Scoop 源码、`Host/`、`Bridge/AppApi.h`、`Info.plist` 和 `App.xcconfig`。UIKit 宿主在主线程调用一次 `scoop_app_init`，传入非空的宿主表和输出表。成功后，宿主通过输出表转发场景连接、断开和应用退出事件。初始化失败时按 `ScoopAppError.length` 记录错误。Scoop 的 `UIKitApplication` 连接场景，`UiHost` 为每个窗口挂载计数器。计数标签和按钮共享 `liquidGlassTheme()`，所需的 UI 库和原生绘图库由 `ios` 组件提供。[语言入口 §12.4.4](../specs/SCOOP-SPEC.md) · [运行时启动合同 §2.8.1](../specs/SCOOP-RUNTIME-SPEC.md) · [公开 C 头](../../runtime/include/scoop_app.h) · [iOS 组件清单](../../scripts/release.toml)
 
 **生成器维护** `App.xcodeproj/` 内的 `project.pbxproj` 和 `xcshareddata/xcschemes/App.xcscheme`，使用固定的 target、对象 ID 和相对路径。这两个文件可以提交到 Git。同样的输入重复生成应无 diff。更新按文件进行，保留其他 scheme、`xcuserdata` 和 workspace 用户数据。手改上述两个生成文件会在下次生成时被替换。接入时如果同名工程已经存在且缺少模板中的 Scoop 构建 target，命令报告路径冲突，便于先给原工程改名。缺少宿主配置或桥接头时也给出具体路径。
 
@@ -73,7 +74,7 @@ counter/
 
 ## 4. 安装与已有应用接入
 
-`tooling/scoop-ios/` 按现有外部命令组织为独立 Rust 工具，工程模板随工具交付。macOS 宿主包将可执行文件安装到 `commands/scoop-ios`。构建使用完整 Xcode、所选 iOS 目标的基础库及配套公共头文件。模拟器运行另需已安装的 arm64 Simulator runtime。首轮在 Gallery 已验证的 Apple Silicon 和 Xcode 27.2 环境验收。缺少 iOS 目标库时，诊断给出目标、sysroot 与 `scoop-install component add ios` 安装命令。真机签名或配对失败时直接展示 Xcode 的诊断。[工具链安装布局](../../scripts/README.md) · [外部命令分派](../../compiler/scoop/src/cli/external.rs)
+`tooling/scoop-ios/` 按现有外部命令组织为独立 Rust 工具，工程模板随工具交付。macOS 宿主包将可执行文件安装到 `commands/scoop-ios`。构建默认计数器需要完整 Xcode、工具链的公共头文件和包含 Liquid Glass 主题的 `ios` 组件。模拟器运行另需已安装的 arm64 Simulator runtime。首轮在 Gallery 已验证的 Apple Silicon 和 Xcode 27.2 环境验收。缺少 iOS 目标库时，诊断给出目标、sysroot 与 `scoop-install component add ios` 安装命令。真机签名或配对失败时直接展示 Xcode 的诊断。[工具链安装布局](../../scripts/README.md) · [外部命令分派](../../compiler/scoop/src/cli/external.rs)
 
 Xcode 从 Finder 启动也应能定位工具。共享配置默认令 `SCOOP_TOOLCHAIN_ROOT = $(HOME)/.scoop`，以其 `commands/scoop-ios`、`bin/scoop` 和 `include/scoop_app.h` 分别取得辅助入口、驱动和公共头。`SCOOP_EXECUTABLE` 默认指向该驱动，`SCOOP_SYSROOT` 默认取同一根，供目标库查询。若 `new` 由另一安装根执行，或显式选择了另一目标 sysroot，将本机路径写入新项目忽略提交的 `Local.xcconfig`。在已有检出或源码开发环境中也可用该文件指定工具根、驱动和目标库，开发 LLVM 沿用 `LLVM_SYS_221_PREFIX`。[安装根与目标资源规则](../../scripts/README.md)
 
@@ -91,7 +92,7 @@ Gallery 的移动端 Cone 位于 `shadcn/ios/Cone.toml`，页面和模型由 pat
 | 日常编辑与失败 | 修改 Scoop 步长后按 ⌘R 得到 2。用同一工程修改一个本地 Cone 依赖也能看到新行为。无改动再 Build 时复用编译和链接结果。引入 Scoop 语法错误时 Xcode 显示源码位置，本次 Build 失败，修正后可再次运行。 |
 | 工程更新与文件归属 | 连续两次 `generate` 后生成文件无 diff。在 `Host/` 添加资源、修改 `App.xcconfig`、保留用户 scheme，更新后仍能读取资源并使用原配置。对同名手工工程及非 `native-app` 输入验证路径和诊断。 |
 | 切换目标与签名 | 同一工程从 Debug 模拟器切到 Release 设备 SDK，核对各自的 Mach-O 平台、部署下限、install name 和最终嵌入路径。用已配对且具备开发签名的 iPhone 单列安装启动结果，设备 SDK 构建与真机运行分别记录。 |
-| 已有应用 | 用已准备的 GUI 组件构建 Gallery。打开已有页面并操作一个控件，确认共享源码和自定义场景回调通过生成的工程工作。 |
+| 已有应用 | 使用同一套 `ios` 组件构建 Gallery。打开已有页面并操作一个控件，确认共享源码和自定义场景回调通过生成的工程工作。 |
 
 ## 6. 终端构建和运行
 

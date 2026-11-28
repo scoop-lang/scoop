@@ -35,9 +35,9 @@ pub fn create(args: New) -> Result<()> {
     let bundle = args.bundle_id.unwrap_or_else(|| format!("{group}.{name}"));
     ensure!(bundle.contains('.') && bundle.split('.').all(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')),
         "invalid reverse-DNS bundle identifier {bundle:?}");
-    let manifest = format!(
-        "schema = 1\n\n[cone]\ngroup = \"{group}\"\nname = \"{name}\"\nversion = \"0.1.0\"\nkind = \"native-app\"\n"
-    );
+    let manifest = include_str!("../templates/Cone.toml.in")
+        .replace("__GROUP__", group)
+        .replace("__NAME__", name);
     scoop_manifest::parse_cone_manifest(&manifest, &[])?;
     // Escaped identifiers cover keywords and hyphenated coordinate segments.
     let package = group
@@ -49,6 +49,7 @@ pub fn create(args: New) -> Result<()> {
         .replace("__BUNDLE_ID__", &bundle)
         .replace("__DISPLAY_NAME__", name);
     let source = include_str!("../templates/app.scoop").replace("__PACKAGE__", &package);
+    let scene = include_str!("../templates/ios.scoop").replace("__PACKAGE__", &package);
     let local = local_settings()?;
     let parent = directory
         .parent()
@@ -65,6 +66,7 @@ pub fn create(args: New) -> Result<()> {
     for (relative, contents) in [
         ("Cone.toml", manifest.as_str()),
         ("src/app.scoop", source.as_str()),
+        ("src/ios.scoop", scene.as_str()),
         ("ios/App.xcconfig", config.as_str()),
         ("ios/Info.plist", include_str!("../templates/Info.plist")),
         ("ios/Host/main.m", include_str!("../templates/main.m")),

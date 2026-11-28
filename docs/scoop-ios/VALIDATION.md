@@ -1,5 +1,11 @@
 # scoop-ios 本机验收
 
+## Liquid Glass 计数器模板
+
+2026-11-29，在 Apple Silicon Mac 上用开发工具链的 `scoop ios new` 新建项目，通过 `scoop ios run --simulator` 在 iOS 27.2 的 iPhone 17 模拟器运行。XCUITest 在浅色模式点一次 **Increment** 得到 1，切换到深色后再点一次得到 2。测试同时检查了按钮居中，以及状态栏和内容区的背景亮度。该项目的设备 SDK Release 构建通过，内嵌 framework 标记为 iOS，最低版本为 17.0。
+
+## 初版 UIKit 模板与工程工具
+
 2026-11-29，在 Apple Silicon Mac 上用 Xcode 27.2（27B52）和 iOS 27.2 SDK，分别验证了 iPhone 17 模拟器和 iPhone 13 Pro Max 真机。基础用例在仓库外创建，覆盖含空格的路径，使用独立安装目录中的 macOS 命令、目标基础库和公开头文件。
 
 | 场景 | 实测结果 |

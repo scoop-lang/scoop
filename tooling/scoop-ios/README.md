@@ -12,7 +12,7 @@ cd counter
 open ios/App.xcodeproj
 ```
 
-选择共享 scheme `App` 和一个 iPhone 模拟器，按 ⌘R。在应用中点 **Increment**，计数会从 0 变为 1。修改 `src/app.scoop` 里的步长，再按 ⌘R 即可验证变化。默认 Bundle ID 是 `dev.example.counter`，创建时可以用 `--bundle-id` 指定自己的标识。
+选择共享 scheme `App` 和一个 iPhone 模拟器，按 ⌘R。新应用显示数字 **0** 和 Liquid Glass 风格的 **Increment** 按钮，每点一次加 1。界面跟随系统的浅色和深色外观。计数状态、布局和主题都在 `src/app.scoop`，修改步长后再按 ⌘R 即可看到变化。`src/ios.scoop` 将这个组件挂载到 UIKit 窗口。默认 Bundle ID 是 `dev.example.counter`，创建时可以用 `--bundle-id` 指定自己的标识。
 
 ## 终端命令
 
