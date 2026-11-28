@@ -70,11 +70,14 @@ def collect_bin(root, repository, host):
     )
     packages = {}
     dependencies = {}
-    for workspace in (
+    workspaces = [
         repository,
         repository / "tooling/scoop-example",
         repository / "tooling/scoop-bundle",
-    ):
+    ]
+    if host_definition(host)["system"] == "Darwin":
+        workspaces.append(repository / "tooling/scoop-ios")
+    for workspace in workspaces:
         metadata = json.loads(
             subprocess.check_output(
                 [
@@ -106,6 +109,7 @@ def collect_bin(root, repository, host):
             "scoop-pm",
             "scoop-example",
             "scoop-bundle",
+            "scoop-ios",
         }
     ]
     visited = set()

@@ -81,11 +81,15 @@ class ComponentLicenseTests(unittest.TestCase):
                 "packages": [package("scoop-bundle", False), package("bundle-only")],
                 "resolve": {"nodes": [node("scoop-bundle", ["bundle-only"]), node("bundle-only")]},
             }
+            ios = {
+                "packages": [package("scoop-ios", False), package("ios-only")],
+                "resolve": {"nodes": [node("scoop-ios", ["ios-only"]), node("ios-only")]},
+            }
             installation = root / "installation"
             with patch.object(
                 package_licenses.subprocess,
                 "check_output",
-                side_effect=[json.dumps(main), json.dumps(example), json.dumps(bundle)],
+                side_effect=[json.dumps(data) for data in (main, example, bundle, ios)],
             ) as metadata:
                 package_licenses.collect_bin(installation, repository, "aarch64-apple-darwin")
                 self.assertEqual(
@@ -94,10 +98,18 @@ class ComponentLicenseTests(unittest.TestCase):
                         repository,
                         repository / "tooling/scoop-example",
                         repository / "tooling/scoop-bundle",
+                        repository / "tooling/scoop-ios",
                     ],
                 )
             licenses = installation / "share/licenses"
-            for name in ("shared", "main-only", "example-only", "bundle-only", "pubgrub"):
+            for name in (
+                "shared",
+                "main-only",
+                "example-only",
+                "bundle-only",
+                "ios-only",
+                "pubgrub",
+            ):
                 self.assertEqual(
                     (licenses / f"{name}-1.0.0/LICENSE").read_text(), f"{name} license"
                 )
