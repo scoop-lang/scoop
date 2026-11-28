@@ -3,7 +3,11 @@ use super::*;
 pub(super) const FILE_NAME: &str = "objects.rsp";
 
 pub(super) fn write_paths(directory: &Path, paths: &[PathBuf]) -> Result<(), LinkError> {
-    write_arguments(directory, paths.iter().map(|path| path.as_os_str()))
+    write_linker_arguments(
+        directory,
+        paths.iter().map(|path| path.as_os_str()),
+        cfg!(windows),
+    )
 }
 
 fn write_arguments<'argument>(
@@ -24,16 +28,13 @@ fn write_arguments<'argument>(
     write_new(&directory.join(FILE_NAME), &contents)
 }
 
-pub(super) fn write_pe_arguments(
+pub(super) fn write_linker_arguments<'argument>(
     directory: &Path,
-    arguments: &[std::ffi::OsString],
-    microsoft: bool,
+    arguments: impl IntoIterator<Item = &'argument std::ffi::OsStr>,
+    windows_syntax: bool,
 ) -> Result<(), LinkError> {
-    if !cfg!(windows) && !microsoft {
-        return write_arguments(
-            directory,
-            arguments.iter().map(|argument| argument.as_os_str()),
-        );
+    if !windows_syntax {
+        return write_arguments(directory, arguments);
     }
     #[cfg(windows)]
     {
@@ -50,7 +51,7 @@ pub(super) fn write_pe_arguments(
     #[cfg(not(windows))]
     {
         let contents: Vec<u8> = arguments
-            .iter()
+            .into_iter()
             .flat_map(|argument| windows_quote(argument.as_encoded_bytes()))
             .collect();
         write_new(&directory.join(FILE_NAME), &contents)
