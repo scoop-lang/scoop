@@ -1,0 +1,22 @@
+package __PACKAGE__
+
+@CLayout
+private struct CounterApi(val increment: FunPtr<(Ptr<Unit>) -> Int>, val context: Ptr<Unit>)
+
+private class Counter {
+    private var count = 0
+
+    fun increment(): Int {
+        count += 1
+        return count
+    }
+}
+
+@Unsafe
+fun appInit(hostApi: Ptr<Unit>, outAppApi: Ptr<Unit>) {
+    val counter = Counter()
+    val increment = foreignCallback<(Ptr<Unit>) -> Int>(
+        { counter.increment() }, 0L, ForeignCallbackMode.Reusable
+    )
+    outAppApi.cast<CounterApi>().store(CounterApi(increment.function, increment.context))
+}

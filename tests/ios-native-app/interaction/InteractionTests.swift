@@ -2,6 +2,17 @@ import XCTest
 import UIKit
 
 final class InteractionTests: XCTestCase {
+    func testGeneratedCounter() throws {
+        let app = XCUIApplication(bundleIdentifier: "dev.scoop.ios-tool.counter")
+        let step = ProcessInfo.processInfo.environment["SCOOP_IOS_COUNTER_STEP"] ?? "1"
+        app.launch()
+        let label = app.staticTexts["counter-value"]
+        XCTAssertTrue(label.waitForExistence(timeout: 8))
+        XCTAssertEqual(label.label, "0")
+        app.buttons["counter-increment"].tap()
+        XCTAssertEqual(label.label, step)
+    }
+
     func testSurfacePresentation() throws {
         let app = XCUIApplication(bundleIdentifier: "dev.scoop.ios-probe.surface")
         app.launchArguments = ["--observe"]

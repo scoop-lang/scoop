@@ -1,0 +1,171 @@
+use std::{
+    env, fs,
+    path::{Path, PathBuf},
+    process::Command,
+    time::SystemTime,
+};
+
+use anyhow::{Context, Result, bail};
+use rustix::fs::{CWD, RenameFlags, renameat_with};
+use serde::Serialize;
+
+use crate::tools;
+
+const MODULE_MAP: &str =
+    "framework module ScoopApp {\n  header \"scoop_app.h\"\n  header \"AppApi.h\"\n  export *\n}\n";
+const CONTENTS: [&str; 5] = [
+    "ScoopApp",
+    "Headers/scoop_app.h",
+    "Headers/AppApi.h",
+    "Modules/module.modulemap",
+    "Info.plist",
+];
+
+fn setting(key: &str) -> Result<String> {
+    env::var(key).with_context(|| format!("missing Xcode build setting {key}"))
+}
+
+pub fn build(manifest: &Path) -> Result<()> {
+    let (target, platform) = match setting("PLATFORM_NAME")?.as_str() {
+        "iphoneos" => ("aarch64-apple-ios", "iPhoneOS"),
+        "iphonesimulator" => ("aarch64-apple-ios-sim", "iPhoneSimulator"),
+        value => bail!("unsupported iOS platform {value}"),
+    };
+    let profile = match setting("CONFIGURATION")?.as_str() {
+        "Debug" => "debug",
+        "Release" => "release",
+        value => bail!("unsupported Xcode configuration {value}"),
+    };
+    let sysroot = PathBuf::from(setting("SCOOP_SYSROOT")?);
+    let temporary = PathBuf::from(setting("TARGET_TEMP_DIR")?).join("scoop");
+    let binary = temporary.join("ScoopApp");
+    let mut command = Command::new(tools::driver()?);
+    command
+        .arg("--sysroot")
+        .arg(&sysroot)
+        .arg("build")
+        .arg(manifest)
+        .args([
+            "--target",
+            target,
+            "--profile",
+            profile,
+            "--native-sysroot",
+            &setting("SDKROOT")?,
+            "--install-name",
+            "@rpath/ScoopApp.framework/ScoopApp",
+            "-o",
+        ])
+        .arg(&binary);
+    if let Err(error) = tools::run(&mut command) {
+        if !sysroot
+            .join("lib")
+            .join(target)
+            .join("scoop.core.slib")
+            .is_file()
+        {
+            return Err(error)
+                .with_context(|| format!("install lib-base-{target} in {}", sysroot.display()));
+        }
+        return Err(error);
+    }
+
+    let headers = PathBuf::from(setting("SCOOP_TOOLCHAIN_ROOT")?).join("include/scoop_app.h");
+    let bridge = PathBuf::from(setting("SRCROOT")?).join("Bridge/AppApi.h");
+    let metadata = FrameworkInfo {
+        bundle_id: format!("{}.scoop", setting("PRODUCT_BUNDLE_IDENTIFIER")?),
+        platform,
+        minimum: setting("IPHONEOS_DEPLOYMENT_TARGET")?,
+        version: setting("MARKETING_VERSION")?,
+        build: setting("CURRENT_PROJECT_VERSION")?,
+    };
+    let products = PathBuf::from(setting("BUILT_PRODUCTS_DIR")?);
+    assemble(
+        &products,
+        &temporary,
+        [&binary, &headers, &bridge],
+        &metadata,
+    )
+}
+
+#[derive(Serialize)]
+struct FrameworkInfo<'a> {
+    bundle_id: String,
+    platform: &'a str,
+    minimum: String,
+    version: String,
+    build: String,
+}
+
+#[derive(Serialize)]
+struct Input<'a> {
+    path: &'a Path,
+    size: u64,
+    modified: SystemTime,
+}
+
+impl<'a> Input<'a> {
+    fn read(path: &'a Path) -> Result<Self> {
+        let info = fs::metadata(path)
+            .with_context(|| format!("read framework input {}", path.display()))?;
+        Ok(Self {
+            path,
+            size: info.len(),
+            modified: info.modified()?,
+        })
+    }
+}
+
+fn assemble(
+    products: &Path,
+    temporary: &Path,
+    inputs: [&Path; 3],
+    info: &FrameworkInfo,
+) -> Result<()> {
+    let output = products.join("ScoopApp.framework");
+    let record = temporary.join("framework-inputs.json");
+    let facts = inputs
+        .iter()
+        .map(|p| Input::read(p))
+        .collect::<Result<Vec<_>>>()?;
+    let state = serde_json::to_vec(&(1, &output, facts, info))?;
+    if tools::read_optional(&record)?.as_deref() == Some(&state)
+        && CONTENTS.iter().all(|p| output.join(p).is_file())
+    {
+        return Ok(());
+    }
+    fs::create_dir_all(products)?;
+    let stage = tempfile::tempdir_in(products)?;
+    let candidate = stage.path().join("ScoopApp.framework");
+    fs::create_dir_all(candidate.join("Headers"))?;
+    fs::create_dir(candidate.join("Modules"))?;
+    for (source, dest) in inputs.iter().zip(CONTENTS) {
+        fs::copy(source, candidate.join(dest))
+            .with_context(|| format!("copy {}", source.display()))?;
+    }
+    fs::write(candidate.join("Modules/module.modulemap"), MODULE_MAP)?;
+    let mut plist = plist::Dictionary::new();
+    for (key, value) in [
+        ("CFBundleExecutable", "ScoopApp"),
+        ("CFBundleName", "ScoopApp"),
+        ("CFBundlePackageType", "FMWK"),
+        ("CFBundleInfoDictionaryVersion", "6.0"),
+        ("CFBundleIdentifier", &info.bundle_id),
+        ("MinimumOSVersion", &info.minimum),
+        ("CFBundleShortVersionString", &info.version),
+        ("CFBundleVersion", &info.build),
+    ] {
+        plist.insert(key.into(), value.into());
+    }
+    plist.insert(
+        "CFBundleSupportedPlatforms".into(),
+        plist::Value::Array(vec![info.platform.into()]),
+    );
+    plist::Value::Dictionary(plist).to_file_xml(candidate.join("Info.plist"))?;
+    if output.try_exists()? {
+        renameat_with(CWD, &candidate, CWD, &output, RenameFlags::EXCHANGE)?;
+    } else {
+        fs::rename(candidate, &output)?;
+    }
+    tools::write_file(&record, &state)
+}
