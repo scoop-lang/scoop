@@ -1,0 +1,46 @@
+package dev.scoop.harmonyos
+
+@CLayout
+struct CallbackApi(
+    val run: FunPtr<(Int, Ptr<Unit>) -> Int>,
+    val context: Ptr<Unit>,
+    val close: FunPtr<(Ptr<Unit>) -> Unit>,
+    val closeContext: Ptr<Unit>
+)
+
+class State(var value: Int)
+
+class Request(val expected: Int, val state: State)
+
+@Extern(name = "scoop_probe_last_moved")
+private fun movedObjects(): Long
+
+@Unsafe
+fun appInit(hostApi: Ptr<Unit>, outAppApi: Ptr<Unit>) {
+    val state = State(0)
+    val run = foreignCallback<(Int, Ptr<Unit>) -> Int>(
+        { value: Int ->
+            val request = Request(value, state)
+            state.value = value
+            gcCollect()
+            var moved = 0L
+            @Unsafe {
+                moved = movedObjects()
+            }
+            if (moved <= 0L || request.state !== state || request.expected != state.value)
+                -1
+            else
+                state.value
+        }, 1L, ForeignCallbackMode.Reusable
+    )
+    val close = foreignCallback<(Ptr<Unit>) -> Unit>(
+        {
+            @Unsafe {
+                releaseForeignCallback(run)
+            }
+        }, 0L, ForeignCallbackMode.OneShot
+    )
+    outAppApi
+        .cast<CallbackApi>()
+        .store(CallbackApi(run.function, run.context, close.function, close.context))
+}

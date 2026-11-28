@@ -1,0 +1,16 @@
+schema = 1
+[cone]
+group = "dev.scoop.harmonyos"
+name = "callback-probe"
+version = "0.1.0"
+kind = "native-app"
+
+[dependencies]
+"scoop:scoop.core" = "0.1.0"
+
+[native]
+include = [{ sysroot = "include" }]
+c_flags = ["-Wall", "-Wextra", "-Werror"]
+
+[[native.sources]]
+path = "native/metrics.c"
