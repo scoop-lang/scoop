@@ -1,6 +1,8 @@
 # HMOS target、跨平台工具链与 scoop-hmos 执行方案
 
-2026-11-29。状态：待实施方案。工作分支 `codex/harmonyos-validation` 已快进到 `origin/main` 的 `78b5c6c96`，包含新加入的 `scoop-ios`。本文中的新增命令、目标和模板均为拟交付能力。
+2026-11-29。状态：实施中，工作分支 `codex/scoop-hmos` 已合并 `origin/main` 的 `df87ba5b6`。正式 target 与首批基础库通过 [PR #278](https://github.com/scoop-lang/scoop/pull/278) 合入主线；实施中发现的通用链接结果发布缺口已独立通过 [PR #277](https://github.com/scoop-lang/scoop/pull/277) 修复。`scoop-hmos` 与最小模板已接通 macOS 本机的实际 HAP 构建和 ARM64 模拟器安装运行。跨宿主发行、Linux / Windows 运行和其余非 UI base 仍在后续批次中。
+
+当前正式验证入口为 [原生产物验证](../../tests/hmos-native-app/README.md) 与 [scoop-hmos](../../tooling/scoop-hmos/README.md)。macOS 上已验证 debug / release、按钮的 Scoop 返回值、前后台恢复、直接 Hvigor 构建时的应用源码 / manifest / 本地依赖更新、未变更时产物 mtime 不变、编译失败阻止旧 HAP 安装和初始化异常显示。当前 SDK 的 Hvigor 拒绝中文工程路径；生成器和 Scoop 参数支持 UTF-8，完整 HAP 验证使用含空格的 ASCII 工程路径。
 
 第一批交付正式 ARM64 hmos target、运行所需的基础库、各宿主工具链支持，以及 macOS / Linux / Windows 可用的 `scoop-hmos` 外部工具。用户新建项目后，能够构建普通 HarmonyOS HAP，在设备上加载 Scoop 动态库；修改 Scoop 源码后重新构建即可看到结果。
 

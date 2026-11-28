@@ -283,7 +283,7 @@ def assemble_llvm(root, args, host_system):
 def stage_commands(root, args):
     sysroot = args.prepared_sysroot or ROOT / "sysroot"
     system = host_definition(args.host)["system"]
-    names = ["scoop-example", "scoop-bundle", "scoop-api"]
+    names = ["scoop-example", "scoop-bundle", "scoop-api", "scoop-hmos"]
     ignored = [".gitkeep"]
     if system == "Darwin":
         names.append("scoop-ios")
@@ -809,7 +809,7 @@ def build_release(parser, args, release, host_system):
     )
     build_scoop_example.install(example, sysroot)
     build_scoop_api.install(cargo_output / "release" / ("scoop-api" + suffix), sysroot)
-    commands = ["scoop-bundle"]
+    commands = ["scoop-bundle", "scoop-hmos"]
     if host_definition(args.host)["system"] == "Darwin":
         commands.append("scoop-ios")
     for name in commands:

@@ -1,0 +1,23 @@
+package __PACKAGE__
+
+@CLayout
+struct HostApi(val initialValue: Int)
+
+@CLayout
+struct AppApi(val count: FunPtr<(Int, Ptr<Unit>) -> Int>, val context: Ptr<Unit>)
+
+class Counter(var value: Int)
+
+@Unsafe
+fun appInit(hostApi: Ptr<Unit>, outAppApi: Ptr<Unit>) {
+    val state = Counter(hostApi.cast<HostApi>().load().initialValue)
+    val counter = foreignCallback<(Int, Ptr<Unit>) -> Int>(
+        { delta: Int ->
+            state.value += delta
+            state.value
+        },
+        1L,
+        ForeignCallbackMode.Reusable
+    )
+    outAppApi.cast<AppApi>().store(AppApi(counter.function, counter.context))
+}

@@ -74,6 +74,7 @@ def collect_bin(root, repository, host):
         repository,
         repository / "tooling/scoop-example",
         repository / "tooling/scoop-bundle",
+        repository / "tooling/scoop-hmos",
     ]
     if host_definition(host)["system"] == "Darwin":
         workspaces.append(repository / "tooling/scoop-ios")
@@ -110,6 +111,7 @@ def collect_bin(root, repository, host):
             "scoop-example",
             "scoop-bundle",
             "scoop-ios",
+            "scoop-hmos",
         }
     ]
     visited = set()

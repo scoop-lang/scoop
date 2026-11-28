@@ -1075,6 +1075,14 @@ scoopc build <file.scoop> [--direct-slib direct.slib]... [--support-slib support
 
 macOS 外部命令 `scoop ios new` 创建带 UIKit 宿主的 native-app Cone。`scoop ios generate` 为已有成员生成或更新 Xcode 工程和共享 scheme，文件归属与参数见 [scoop-ios 设计](../scoop-ios/DESIGN.md)。成员发现复用 PM。终端的 `scoop ios build`、`scoop ios run` 调用同一工程的 xcodebuild，模拟器与真机分别通过 simctl 与 devicectl 安装并启动。源码编译、求解和链接仍由已有 Scoop 工具完成。
 
+macOS、Linux、Windows 外部命令 `scoop hmos` 提供 `new`、`generate`、`build` 和 `run`，Windows 由 `sco hmos` 调用。`new` 创建 native-app Cone 与 `hmos/` 中的标准 HarmonyOS 工程；首模板仅通过 ArkTS / NAPI 加载 Scoop 共享库和调用计数函数表，不依赖 Scoop UI。`generate` 通过 PM 选择唯一 native-app，维护 `scoop.generated.ts`，不覆盖作者的源码、Hvigor 接入文件、资源或签名配置。创建工程不要求 SDK。目标目录必须不存在，bundleName 必须满足鸿蒙名称规则，不能静默改写。
+
+Hvigor 模块任务每次构建都调用隐藏的 `hvigor-library` 入口，在 native 构建和库收集之前通过正常 `scoop build` 更新 `aarch64-unknown-linux-ohos` 的 `libscoop_app.so`。debug / release 与 Hvigor 的模式一致，各模式分目录；该工具不另建源码更新缓存。失败终止宿主构建，不能继续安装旧 HAP。Scoop 动态库只导出 `scoop_app_init`，NAPI 桥接在首次正常调用时初始化一次并保留库到进程退出，错误按 `ScoopAppError.length` 读取；Ability 重建不重复初始化或卸载 runtime。
+
+`SCOOP_HMOS_HOME` 或被忽略的 `scoop.local.json` 指定 Command Line Tools 根。CLI 使用其中的 Node 执行 OHPM / Hvigor 的 JavaScript 入口，使用 `DEVECO_SDK_HOME`（缺省为工具根下 `sdk`）与配套 JRE。Hvigor 内的 Scoop 编译消费该工程实际选择的 native SDK。`SCOOP_EXECUTABLE`、`SCOOP_SYSROOT` 和 `LLVM_SYS_221_PREFIX` 可覆盖 Scoop 工具位置；本地配置记录需要传给 IDE 的覆盖，共享生成文件只保存相对路径。进程参数不经宿主 shell，Windows 正确使用 `sco.exe` 与外部命令 `.exe`。
+
+`build --no-sign` 使用 Hvigor 的禁用签名选项产出 unsigned HAP；普通 build 保持工程签名配置。`run` 构建成功后通过 HDC 安装和启动工程声明的 bundle / ability；多设备需指定 `--device`，安装结果同时核对 HDC 输出，不能只信宿主退出 0。证书和开发者签名由鸿蒙工程管理，工具不修改设备安全策略。具体模板、SDK 基线和交付范围见 [HMOS 执行方案](../harmonyos/EXECUTION-PLAN.md)。
+
 `scoop new` 创建普通 manifest Cone，group 必需，name 默认取目标目录名，kind 默认 executable，version 默认 0.1.0，package 默认 group；名称、版本与 package 使用现有 coordinate 和源码名称规则，显式 package 必须为 group 本身或其子包。生成 package 时按名称段转义连字符或关键字。固定模板包含 Cone.toml、executable 的 src/main.scoop 或 library 的 src/lib.scoop；默认还包含 tests/basic.scoop 及 scoop.test 测试依赖，`--no-tests` 同时省略两者。生产依赖沿用 manifest 的默认 core 规则，library 不生成 main。所有参数先验证，再创建目标目录；目标必须不存在，普通文件、空目录、非空目录均拒绝覆盖。父目录可按实际需要创建，I/O 失败按原路径报告；此命令不构建、不下载模板，也不读取 sysroot 或构建缓存。 `new` 的 CLI 参数校验可对内存中的 package 声明调用现有 parser，以复用转义标识符和关键字规则；它不读取或解析项目源码。构建编排库继续通过 scoopc 执行源码编译，不调用 HIR/MIR/LIR lowering 或 codegen 实现。
 
 **源码格式化与检查。** `scoop fmt`、`scoop check` 及低层 `scoopc check` 的完整命令、格式规则、缓存和验收范围见[设计](../fmt-check/DESIGN.md)。两项命令均已实现，验证状态见设计文首及验证记录。
