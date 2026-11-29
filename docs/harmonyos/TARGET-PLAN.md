@@ -1,6 +1,6 @@
 # HMOS target 第一阶段实施清单
 
-2026-11-29。状态：首批代码已实现，工作分支 `codex/scoop-hmos` 已同步主线 `fcbaf4323`。正式 target、runtime 与 core / std / test 已通过 PR #278 合入 main，实施中的通用缺口通过 PR #277、#279–#281 独立修复。macOS ARM64、Linux x86-64 GNU、Windows x86-64 消费同一份 base / native 资源，在各自宿主完成编译并通过原生产物与完整最小 HAP 的模拟器验证。六类宿主的发行配置已接入；新版整包、另外三类宿主、DevEco GUI、真机签名及其余非 UI base 保留为后续项。下面的问题来源保留最初实验背景，当前结果以[执行方案](EXECUTION-PLAN.md)和正式验证入口为准。
+2026-11-29。状态：首批代码已实现，工作分支 `codex/scoop-hmos` 持续同步主线。正式 target、runtime 与 core / std / test 已通过 PR #278 合入 main，实施中的通用缺口通过 PR #277、#279–#281 独立修复。macOS ARM64、Linux x86-64 GNU、Windows x86-64 消费同一份 base / native 资源，在各自宿主完成编译并通过原生产物与完整最小 HAP 的模拟器验证。非 UI base 已扩展为二十七库支持集合，六类宿主的发行配置已接入；新版整包、另外三类宿主、DevEco GUI 和真机签名保留后续。下面的问题来源保留最初实验背景，当前结果以[执行方案](EXECUTION-PLAN.md)和正式验证入口为准。
 
 本阶段交付正式 hmos target、基础库和各宿主 toolchain，使用户能够通过正常的 `scoop build --target …` 编译，并在鸿蒙运行原生程序。首期架构按已实测的 ARM64 规划；“各平台 toolchain”指现有宿主工具包都能交叉编译到该目标。按照最新范围，首批同时提供 macOS / Linux / Windows 可用的 `scoop-hmos` 外部工具，以及鸿蒙应用外壳加载 Scoop 动态库的唯一默认模板，命令、工程归属、构建链和批次见[执行方案](EXECUTION-PLAN.md)。
 
@@ -58,8 +58,8 @@ Scoop UI、Skia、字体、窗口、Surface、输入法、无障碍和 Gallery �
 
 - [x] 从正式 Cone 清单选择 hmos 源码和原生资源，消除实验中的 shadow manifest、手工复制 `.slib` 和外置 wrapper。
 - [x] 在 `release.toml` 确定实际支持的 hmos base 集合，在 `prepare_sysroot.py` 准备其依赖闭包。只有真实实现和验收通过的库进入该集合。
-- [x] 第一批完成 core / std / test 和必需 runtime，得到正常源码编译、产物消费、链接、运行与测试闭环。后续已增加 platform / concurrent / asyncio、cli / json / math / regex、log / log.console，见[基础库接入记录](BASE-LIBRARIES.md)；其余非 UI base 按下表继续。
-- [ ] 随后按下表补齐非 UI 基础库；分别记录编译、链接和运行结果。后几组尚未完成时，不把“最小程序可运行”记成“完整 base 库已完成”。
+- [x] 第一批完成 core / std / test 和必需 runtime，得到正常源码编译、产物消费、链接、运行与测试闭环。
+- [x] 已按下表接通本轮二十七库支持集合，分别记录编译、链接和实际运行范围，见[基础库记录](BASE-LIBRARIES.md)、[asyncio](ASYNCIO.md)、[TLS](TLS.md)和[终端 / OS](TERMINAL-OS.md)。process / TTY / PTY 不在当前 HMOS 源集合中，未运行测试不计为通过。
 
 | 分组 | 具体范围 | 实施与验收重点 |
 | --- | --- | --- |
@@ -69,19 +69,19 @@ Scoop UI、Skia、字体、窗口、Surface、输入法、无障碍和 Gallery �
 | 文本及解析 | `scoop.charset`、`scoop.idna`、`scoop.url`、`scoop.regex` | Rust OHOS backend、uriparser、PCRE2；Unicode、编码、边界与错误路径测试 |
 | 密码与压缩 | `scoop.crypto`、`scoop.compression` | OpenSSL、zstd、zlib-ng、Brotli 的 OHOS 构建；压缩库的异步部分依赖下一组 |
 | 异步与网络 | `scoop.asyncio`、`scoop.tls`、`scoop.tls.asyncio`、`scoop.http`、`scoop.http.asyncio`、`scoop.http.client`、`scoop.http.server` | 先探测实际 I/O 能力，不能假定 io_uring 可用；必要时实现有真实调用需求的 OHOS 后端。TLS 接入实际系统信任来源；验证本地 socket、取消、超时、TLS 错误和 HTTP client/server；原生依赖含 nghttp2、既有 llhttp 源码 |
-| 受运行环境约束 | platform 的 process / PTY / 终端控制，`scoop.terminal`、`scoop.terminal.asyncio`、`scoop.readline` | 分别验证 hdc shell 与普通应用环境；修复或排除无实现的源码/API。不能用空实现补缺失的 spawn 接口，也不能从 shell 成功推导应用沙箱支持 |
+| 受运行环境约束 | `scoop.terminal`、`scoop.terminal.asyncio`、`scoop.readline`、`scoop.os.nix`；platform 的 process / PTY / 终端控制继续排除 | 显式流、宿主驱动编辑、Unix 文件元数据 / FIFO 已接通；分别记录非交互 shell 与 HAP 的 TTY / PTY / 最小原生 spawn 结果，不据此开放完整进程 API |
 
-本阶段不选入 graphics、window、surface、UI、desktop、tray，以及其他 OS 专属库。平台专属能力按实际 API 需求提供，不为 target 名称创建空库。
+本阶段不选入 graphics、window、surface、UI、desktop、tray，以及 Linux / macOS / iOS / Windows 专属库。平台专属能力按实际 API 需求提供，不为 target 名称创建空库。
 
 主要入口：`sysroot/src/*/Cone.toml`、[平台清单](../../sysroot/src/scoop.platform/Cone.toml)、[asyncio io_uring 依赖](../../sysroot/src/scoop.asyncio/native/linux/ring.c)、[TLS Linux 信任来源](../../sysroot/src/scoop.tls/native/system_linux.c)。
 
 ### T5 · 更新原生依赖准备流程
 
-- [ ] PCRE2 的 OHOS 构建与 JIT OFF 已接通；继续为 OpenSSL、Rust text、uriparser、nghttp2、zstd、zlib-ng、Brotli 增加 OHOS 构建配置；保持仓库固定版本与现有供应源码。
-- [ ] 将真正的构建 host 工具选择与 output target 配置分开，去除 hmos 路径上的“目标 OS 必须等于宿主 OS”约束。维护脚本需要交叉编译的配置与小范围复用，不新增通用交叉编译框架。
-- [ ] CMake / OpenSSL / Cargo 显式指定目标 compiler、sysroot、库路径和目标参数；configure 的运行探测不能误执行 ARM64 鸿蒙程序或退回宿主头库。
-- [ ] 将实验的 Rust `aarch64-unknown-linux-ohos` 成功路径接入正式 `build_rust_text.py`，在需要重建目标后端的构建 job 上准备对应 Rust target。
-- [ ] 保持正常输入更新、失败不发布和已有缓存复用；SDK 或目标参数变化进入已有更新判定，不新增产物复核层。
+- [x] PCRE2 的 OHOS 构建与 JIT OFF、OpenSSL、Rust text、uriparser、nghttp2、zstd、zlib-ng、Brotli 的 OHOS 配置均已接通；保持仓库固定版本与现有供应源码。
+- [x] 已将真正的构建 host 工具选择与 output target 配置分开，去除 hmos 路径上的“目标 OS 必须等于宿主 OS”约束。维护脚本使用交叉编译配置与必要复用，不新增通用交叉编译框架。
+- [x] CMake / OpenSSL / Cargo 显式指定目标 compiler、sysroot、库路径和目标参数；configure 不执行 ARM64 鸿蒙程序或退回宿主头库。
+- [x] Rust `aarch64-unknown-linux-ohos` 已接入正式 `build_rust_text.py`，生产 job 使用对应 Rust target 和标准库。
+- [x] 保持正常输入更新、失败不发布和已有缓存复用；SDK 与目标参数使用已有更新判定，不新增产物复核层。
 
 主要入口：[target_catalog.py](../../scripts/target_catalog.py)、[build_text_backends.py](../../scripts/build_text_backends.py)、[build_rust_text.py](../../scripts/build_rust_text.py)、`scripts/build_openssl.py`、`build_nghttp2.py`、`build_uriparser.py`、`build_pcre2.py`、`build_compression.py`。
 
@@ -102,6 +102,7 @@ Scoop UI、Skia、字体、窗口、Surface、输入法、无障碍和 Gallery �
 - [x] 将既有 ABI、GC、EH、TLS、callback、协程及基础库测试切换为正式 hmos target，覆盖 release 和确有必要的 debug / ABI 模式。
 - [ ] 每类 host 从安装后的工具包编译纯 Scoop、带 C 输入、带 C++ 输入以及消费预编译 `.slib` 的程序；检查目标对象、系统链接资源和动态依赖。
 - [x] 三个实测 host 的产物送到同一 ARM64 鸿蒙模拟器执行，分别核对编译、运行退出码和事件。其他三类 host 保留在上项的整包验收矩阵中。
+- [x] 二十七库扩展完成后三个宿主各自消费同一组件构建综合 HAP，97 个入口与包含其中的 10 次独立 TLS 互通分别通过，见[资源消费矩阵](BASE-LIBRARIES.md#二十七库的三宿主消费)。
 - [x] 使用专门的 `tests/hmos-native-app/verify.py` 完成 HDC 运行与结果回收，复用已有 ABI / GC fixture 和 core consumer Cone；不为同一功能复制 fixture，GC stress 仅用于定向用例。
 - [x] 验证动态 PIE、小型 native-app 加载、跨线程回调和共享库存活期；若声明静态支持，单列静态验收。
 - [x] 三平台验证最小 HAP 的初始化与函数表调用，覆盖 `scoop hmos build/run` 和直接 Hvigor；修改 Scoop 源码、manifest 及本地依赖后均更新动态库，构建失败不安装旧产物。

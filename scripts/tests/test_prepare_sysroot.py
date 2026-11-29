@@ -49,6 +49,10 @@ class SysrootSelectionTests(unittest.TestCase):
                 "scoop.http.asyncio",
                 "scoop.http.client",
                 "scoop.http.server",
+                "scoop.os.nix",
+                "scoop.readline",
+                "scoop.terminal",
+                "scoop.terminal.asyncio",
             },
         )
         self.assertEqual(order[0], "scoop.core")

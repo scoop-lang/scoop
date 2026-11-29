@@ -23,8 +23,9 @@ hmos = [
     "scoop.asyncio", "scoop.charset", "scoop.cli", "scoop.compression", "scoop.concurrent",
     "scoop.core", "scoop.crypto", "scoop.http", "scoop.http.asyncio", "scoop.http.client",
     "scoop.http.server", "scoop.idna", "scoop.json", "scoop.log", "scoop.log.console",
-    "scoop.math", "scoop.platform", "scoop.regex", "scoop.std", "scoop.test", "scoop.tls",
-    "scoop.tls.asyncio", "scoop.url",
+    "scoop.math", "scoop.os.nix", "scoop.platform", "scoop.readline", "scoop.regex", "scoop.std",
+    "scoop.terminal", "scoop.terminal.asyncio", "scoop.test", "scoop.tls", "scoop.tls.asyncio",
+    "scoop.url",
 ]
 ios = [
     "scoop.asyncio", "scoop.charset", "scoop.cli", "scoop.compression", "scoop.concurrent",

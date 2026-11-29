@@ -39,9 +39,11 @@ HMOS 不包含 platform.process；需要在目标端启动 Python / OpenSSL 的�
 | 独立 TLS 对端 | 10 次双向互通通过 | 宿主 OpenSSL 4.1.0，经 HDC 端口转发连接普通 HAP；TLS 1.2 / 1.3、DNS / IP、SNI、ALPN、保留的客户端身份、关闭握手 |
 | HTTP server / client HAP | 4 组通过 | HTTP/1.1 与 HTTP/2，各自覆盖明文 / TLS、路由参数、gzip、SSE、文件 Range；HTTP/1 另覆盖 WS / WSS |
 
-85 项 consumer 包含认证刷新与取消、代理、缓存、Cookie、下载、请求上下文、multipart、SSE、WebSocket、压缩和资源生命周期；普通 HAP 声明 INTERNET 权限。独立对端与 HTTP server 组合共用另一个 HAP 的 6 个入口，使用已有公开接口。原始日志、测试事件、生成的 HAP 与受控对端程序放在仓库外。
+85 项 consumer 包含认证刷新与取消、代理、缓存、Cookie、下载、请求上下文、multipart、SSE、WebSocket、压缩和资源生命周期；普通 HAP 声明 INTERNET 权限。独立对端与 HTTP server 组合共用另一个 HAP 的 6 个入口，使用已有公开接口。原始日志、测试事件与受控对端程序保留在仓库外；旧 HAP 工程与组件在后续综合验证完成后清理。
 
 正式 base 组装与归档入口生成二十三库、四种 runtime、原生资源和许可；将归档解压到含空格的新安装目录，补入公共 runtime 头并使用同一 Native SDK，重新构建安装上述 6 入口 HAP，全部通过。资源准备与打包的 16 项 Python 规则测试通过。
+
+后续二十七库综合验证复用这 6 个入口，与终端 / OS 用例组成 97 入口 HAP；macOS、Linux 和 Windows 各用本机工具消费同一目标归档并在模拟器通过，每个宿主的独立 TLS 对端 10 次互通均成功，版本与范围见[三宿主消费矩阵](BASE-LIBRARIES.md#二十七库的三宿主消费)。
 
 桌面进程用例调整目录后，macOS ARM64 的 29 项 TLS release Cone 测试全部通过，包含独立 OpenSSL 客户端／服务端、客户端证书、不同签名密钥、系统与显式信任、文件加载及同步流回归。
 

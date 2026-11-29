@@ -22,3 +22,5 @@ printf '(\nScoop)\n' | scoop run --release multiline.scoop
 ```
 
 前者包含 `You entered: hello`，后者在 `Accepted:` 后输出两行括号内容。
+
+iOS 和 HMOS 使用宿主提供的输入输出：`Editor.readLineFrom(source, output, prompt)` 读取显式字节流，`Editor.start()` 接收宿主转换后的编辑事件。上述 REPL 的 `readLine` 在这两个目标读取标准输入，普通 HAP 的标准输入可能立即结束并抛出 `ReadlineEofException`。交互终端模式只适用于桌面目标。

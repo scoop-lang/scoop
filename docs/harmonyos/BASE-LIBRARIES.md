@@ -4,9 +4,25 @@
 
 ## 当前集合
 
-`scripts/release.toml` 已登记二十三个库：core、std、test、platform、concurrent、asyncio、cli、json、math、regex、log、log.console、idna、charset、url、crypto、compression、http、tls、tls.asyncio、http.asyncio、http.client、http.server。它们由正式 `prepare_sysroot.py` 准备，并复用原有 base / native 组件；默认 `scoop-hmos` 工程模板仍只使用最小动态库桥接。TLS 的系统信任和网络上层见[独立记录](TLS.md)。
+`scripts/release.toml` 已登记二十七个库：core、std、test、platform、concurrent、asyncio、cli、json、math、regex、log、log.console、idna、charset、url、crypto、compression、http、tls、tls.asyncio、http.asyncio、http.client、http.server、terminal、terminal.asyncio、readline、os.nix。它们由正式 `prepare_sysroot.py` 准备，并复用原有 base / native 组件；默认 `scoop-hmos` 工程模板仍只使用最小动态库桥接。TLS 的系统信任和网络上层见[独立记录](TLS.md)，终端数据处理与 Unix 文件扩展见[支持范围](TERMINAL-OS.md)。
 
 本批 cli / json / log / log.console 复用现有实现。math 加入 OHOS 数学库声明及 fused FMA 测试。regex 使用同一 PCRE2-8 10.49 静态引擎，语法、Unicode、捕获、替换与并发只读合同不变。
+
+后文的十二库、十六库和十八库为各历史批次的实际组件数量；二十三库 TLS 批次的证据见 [TLS 记录](TLS.md)。当前二十七库资源已准备，新增四库的 105 项 release Cone 测试与普通 HAP 的 91 项公开接口复验通过，详见[终端与 OS 验证](TERMINAL-OS.md)。
+
+## 二十七库的三宿主消费
+
+同一个正式 base 归档含二十七库、四种 runtime、原生 archive、头文件与许可证。三个宿主分别解压到含空格的安装目录，配合公共 runtime 头、同一套 OHOS 目标资源和各自可执行的 LLVM 22.1.8 / Command Line Tools 26.0.1.290，在本机经 `scoop-hmos build/run` 构建 HAP；Linux / Windows 通过 SSH 转发 HDC，构建未转交 macOS。每次只由一个宿主连接同一 ARM64 API 26 模拟器。
+
+| 构建宿主 | 综合 HAP | 独立 TLS 对端 | TLS 互通 |
+| --- | ---: | --- | ---: |
+| macOS ARM64 | 97 / 97 | Python OpenSSL 4.1.0 | 10 / 10 |
+| Linux x86-64 GNU (`nuc12`) | 97 / 97 | Python OpenSSL 3.5.5 | 10 / 10 |
+| Windows x86-64 | 97 / 97 | Python OpenSSL 3.5.9 | 10 / 10 |
+
+97 个入口由终端 / Unix 文件的 91 项与 TLS / HTTP 的 6 个组合入口组成。10 次独立 TLS 1.2 / 1.3 互通和 HTTP/1.1 / HTTP/2 × 明文 / TLS 四组包含在后 6 个入口内，不重复计为额外 HAP 测试。网络组合还覆盖 DNS / IP、SNI、ALPN、客户端证书、gzip、SSE、Range、WS / WSS。Scoop 使用正式目标 OpenSSL 3.5.9，表内版本是各宿主独立对端的版本。
+
+三个宿主各 6 项工具 Rust / CLI 测试也通过。该矩阵验证源码配套工具消费共享组件，不代替新版整包发行 / 安装验收；另外三类已登记宿主、真机与其他系统版本仍未验收。原始日志与结果位于仓库外 `scoop-validation/hmos-cross-host-20261129/`；远程副本位于各宿主验证日志目录。
 
 ## PCRE2 正式资源
 
@@ -35,9 +51,9 @@ CMake 明确采用交叉编译配置，compiler target 为 OHOS，头库来自�
 
 该 HAP 的 `/proc/self/fd/1` 和 `/proc/self/fd/2` 均指向 `/dev/null`；日志调用与格式化通过，标准流不会自动成为 HiLog。鸿蒙专用日志后端按后续独立工作处理，不属于本批验收。
 
-资源准备与打包规则的 16 项 Python 测试通过；十二库、四种 runtime、PCRE2 归档 / 头文件及许可已由实际 base 组装入口生成组件。将该归档解压到含空格的安装目录，配合公共 runtime 头和同一 Native SDK，重新构建 / 安装 HAP，6 项复验仍全部通过。原始日志、测试事件和临时 HAP 工程保留在仓库外。
+资源准备与打包规则的 16 项 Python 测试通过；十二库、四种 runtime、PCRE2 归档 / 头文件及许可已由实际 base 组装入口生成组件。将该归档解压到含空格的安装目录，配合公共 runtime 头和同一 Native SDK，重新构建 / 安装 HAP，6 项复验仍全部通过。原始日志与测试事件保留在仓库外；不再使用的临时工程和旧组件在各批完成后清理。
 
-本批新增依赖脚本在 macOS ARM64 实测；Linux / Windows 的本批资源消费矩阵、其他三类宿主、完整发行 CI、低于 API 26 的系统和真机不据此标为已验收。原有三宿主最小 HAP 验证范围保持见执行方案。
+该批新增依赖脚本在 macOS ARM64 实测；扩展库的 Linux / Windows 消费已由上面的二十七库矩阵补齐，其他三类宿主、完整发行 CI、低于 API 26 的系统和真机不据此标为已验收。原有三宿主最小 HAP 验证范围保持见执行方案。
 
 ## 文本与 crypto 正式资源
 
@@ -59,7 +75,7 @@ OpenSSL 的配置名为 `linux-aarch64`，实际 C 编译使用 OHOS triple / sy
 
 共 84 项通过。普通 HAP 另复验 9 个已有 consumer 方法体：IDNA、charset、两个 URL consumer 和五个 crypto consumer；全部通过，包括普通应用环境下的随机数和密钥生成。没有将系统 CA 信任计入显式 TrustStore 验证。
 
-28 项相关 Python 规则测试完成，26 项通过、2 项依平台条件跳过。正式 base 组装入口生成十六库及全部原生资源和许可；将组件搬迁到含空格目录，补入公共 runtime 头并配合同一 Native SDK 后重新构建安装 HAP，9 项仍全部通过。其他宿主的新增资源消费在后续统一验收。原始测试事件、日志与 HAP 工程位于仓库外。
+28 项相关 Python 规则测试完成，26 项通过、2 项依平台条件跳过。正式 base 组装入口生成十六库及全部原生资源和许可；将组件搬迁到含空格目录，补入公共 runtime 头并配合同一 Native SDK 后重新构建安装 HAP，9 项仍全部通过。其他宿主的新增资源消费已随最终集合统一验收。原始测试事件和日志位于仓库外。
 
 ## 压缩与 HTTP 协议资源
 
@@ -76,4 +92,4 @@ Zstd 的上游字典训练器使用 SDK 缺少的 `qsort_r`。Scoop 规范不提
 
 普通 HAP 合计 8 项，还包含五种格式的多线程增量编码、同步文件流和 RawDeflate 消息；声明 INTERNET 权限，文件使用应用 TMPDIR。测试直接消费正式组装后置于含空格目录的十八库 base 组件、公共 runtime 头与同一 Native SDK，全部通过。HAP 执行已有 consumer 方法体，未嵌入完整测试 runner；没有将 HTTP 协议验证计为 TLS 或 HTTP transport 已完成。
 
-27 项相关 Python 规则测试完成，25 项通过、2 项按平台条件跳过。本批所需原生资源均已在 macOS ARM64 真实交叉构建；扩展后的 Linux / Windows 消费在整组资源完成后统一验收，其他宿主和真机限制保持不变。
+27 项相关 Python 规则测试完成，25 项通过、2 项按平台条件跳过。本批所需原生资源均已在 macOS ARM64 真实交叉构建；扩展后的 Linux / Windows 消费已在整组资源完成后统一验收，其他宿主和真机限制保持不变。

@@ -1,12 +1,12 @@
 # HMOS target、跨平台工具链与 scoop-hmos 执行方案
 
-2026-11-29。状态：正式 target、必需基础库、跨宿主发行接入和 `scoop-hmos` 首模板已实现；macOS ARM64、Linux x86-64 GNU、Windows x86-64 均通过真实 HAP 构建与 ARM64 模拟器运行。工作分支 `codex/scoop-hmos` 已合并 `origin/main` 的 `fcbaf4323`。正式 target 与 core / std / test 通过 [PR #278](https://github.com/scoop-lang/scoop/pull/278) 合入主线；通用链接发布、Windows 工具定位、响应文件、长路径与工作目录缺口已独立通过 [PR #277](https://github.com/scoop-lang/scoop/pull/277)、[#279](https://github.com/scoop-lang/scoop/pull/279)、[#280](https://github.com/scoop-lang/scoop/pull/280)、[#281](https://github.com/scoop-lang/scoop/pull/281) 修复。外部工具、模板及发行接入保留在工作分支。
+2026-11-29。状态：正式 target、必需基础库、跨宿主发行接入和 `scoop-hmos` 首模板已实现；macOS ARM64、Linux x86-64 GNU、Windows x86-64 均通过真实 HAP 构建与 ARM64 模拟器运行。工作分支 `codex/scoop-hmos` 持续合并 `origin/main`，本轮已接入主线的通用工具配置与 iOS 库扩展。正式 target 与 core / std / test 通过 [PR #278](https://github.com/scoop-lang/scoop/pull/278) 合入主线；通用链接发布、Windows 工具定位、响应文件、长路径与工作目录缺口已独立通过 [PR #277](https://github.com/scoop-lang/scoop/pull/277)、[#279](https://github.com/scoop-lang/scoop/pull/279)、[#280](https://github.com/scoop-lang/scoop/pull/280)、[#281](https://github.com/scoop-lang/scoop/pull/281) 修复。外部工具、模板及发行接入保留在工作分支。
 
 当前正式验证入口为 [原生产物验证](../../tests/hmos-native-app/README.md) 与 [scoop-hmos](../../tooling/scoop-hmos/README.md)。上述三个宿主均已验证 debug / release、按钮的 Scoop 返回值、前后台恢复、直接 Hvigor 构建时的应用源码 / manifest / 本地依赖更新、未变更时产物 mtime 不变、编译失败阻止旧 HAP 安装和初始化异常显示。当前 SDK 的 Hvigor 拒绝中文工程路径；生成器和 Scoop 参数支持 UTF-8，完整 HAP 验证使用含空格的 ASCII 工程路径。Windows 另行通过含中文与空格的深层 native 缓存、debug ELF / 调试文件发布及真实 UTF-8 argv 验证。
 
 公共发行资源已接入：六类 host 的目标清单包含 HMOS，Apple Silicon macOS 单次生产 base / native，最终 manifest 为其他 host 引用同一组件。SDK 准备只复制目标数据，发行 CI 通过仓库变量 `SCOOP_HMOS_NATIVE_SDK` 选择生产节点的固定 Native SDK。macOS 已将真实归档解压并搬迁到含空格目录，省略 `--native-sysroot` 编译 C++ native-app 与 PIE；Linux / Windows 使用同一份 base / native 归档和各自 LLVM 22.1.8 编译，三个宿主的产物均在鸿蒙模拟器运行通过。现有 `scoop-install` 在隔离安装目录完成 target 添加、移除、重新添加及版本更新后保留 base / native；此安装器验证复用既有宿主归档，由当前 checkout 的配套命令编译已安装的 HMOS 资源，未把旧宿主包记为新版工具链验收。17 项发行脚本测试和 12 项 target catalog 测试通过，macOS / Linux / Windows 既有默认 target 回归通过。
 
-本轮未运行新版整包发行 CI，未验证 macOS x86-64、Linux ARM64 GNU 与 Linux x86-64 musl 的完整安装 / HAP 链路，也未操作 DevEco GUI 或完成真机签名验收。E5 已增加 platform / concurrent / asyncio 的 HMOS 源集合与 epoll 后端；当前 base 已扩展为十八个库，包含 cli / json / math / regex、log / log.console 和 idna / charset / url / crypto，见[基础库接入记录](BASE-LIBRARIES.md)。其余非 UI base 与 Scoop UI 仍为后续工作，新增库的实际验证范围见 [HMOS asyncio](ASYNCIO.md)。
+本轮未运行新版整包发行 CI，未验证 macOS x86-64、Linux ARM64 GNU 与 Linux x86-64 musl 的完整安装 / HAP 链路，也未操作 DevEco GUI 或完成真机签名验收。E5 已接通二十七库集合，包含平台 / 并发、epoll 异步、文本 / crypto、压缩 / TLS / HTTP，以及宿主驱动的终端数据处理与 Unix 文件扩展，见[基础库接入记录](BASE-LIBRARIES.md)、[HMOS asyncio](ASYNCIO.md)、[TLS](TLS.md)和[终端 / OS](TERMINAL-OS.md)。完整进程与 TTY / PTY、HiLog 和 Scoop UI 保留后续。
 
 第一批交付正式 ARM64 hmos target、运行所需的基础库、各宿主工具链支持，以及 macOS / Linux / Windows 可用的 `scoop-hmos` 外部工具。用户新建项目后，能够构建普通 HarmonyOS HAP，在设备上加载 Scoop 动态库；修改 Scoop 源码后重新构建即可看到结果。
 
@@ -162,6 +162,8 @@ DevEco Build / Run             scoop hmos build / run
 
 前三行均在各自宿主编译并使用 HarmonyOS 7 / API 26 ARM64 模拟器运行，Linux / Windows 通过 SSH 转发连接模拟器的 HDC，未把构建转交给 macOS。每次设备验证只保留一个宿主的 HDC 连接，避免相互断连。独立工具的 6 项 Rust / CLI 测试在三个宿主均通过。
 
+上述最小模板与原生产物验收之后，三个宿主又消费同一二十七库归档构建综合 HAP，各自 97 个入口及包含其中的 10 次独立 TLS 互通全部通过，详见[扩展库的三宿主矩阵](BASE-LIBRARIES.md#二十七库的三宿主消费)。该结果仍使用源码配套工具，不扩张为新版整包验收。
+
 其余三类仍保留正式工具链验收项；外部 SDK 的宿主架构、libc 要求和 HAP 状态分别记录。已接入打包配置不代表对应包已经构建或安装成功；当前 release workflow 只有四个宿主 job，本轮未执行新版 release CI。
 
 ## 6. 按批次执行
@@ -177,7 +179,7 @@ DevEco Build / Run             scoop hmos build / run
 
 实施顺序为 **E0 → E1 → E2 → E3 → E4**；SDK 可用性和跨平台基础调用在 E0 提前验证，不等最后打包才发现。E5 按基础库依赖推进，不要求先移植完整网络 / 终端栈才能交付最小 HAP 模板。
 
-当前 E0–E2 已完成，E2 初始登记 core / std / test，E5 已扩展为二十三个基础库。E3 的 CLI、直接 Hvigor 和三个宿主的完整 HAP 分组已完成，DevEco GUI 的手动操作仍待验收。E4 的实现、公共组件、搬迁、安装器生命周期和三个宿主的源码工具链验证已完成；新版整包发行与其余三类宿主仍待验收。E5 已接通 platform / concurrent、asyncio 的独立 HMOS 后端、文本 / crypto、压缩和 [TLS / HTTP 网络栈](TLS.md)，PCRE2 正式资源在构建时关闭 JIT；其余库按依赖继续；使用材料随能力同步。
+当前 E0–E2 已完成，E2 初始登记 core / std / test，E5 已扩展为二十七个基础库。E3 的 CLI、直接 Hvigor 和三个宿主的完整 HAP 分组已完成，DevEco GUI 的手动操作仍待验收。E4 的实现、公共组件、搬迁、安装器生命周期和三个宿主的源码工具链验证已完成；新版整包发行与其余三类宿主仍待验收。E5 的 L1–L6 支持集合已接通，PCRE2 正式资源在构建时关闭 JIT；TLS 支持 DNS System，IP 使用显式 TrustStore；终端库使用宿主提供的流，process / TTY / PTY 仍排除。使用材料随能力同步。
 
 E5 的[非 UI 库调研](LIBRARY-PORT.md)已补齐生产 / 测试依赖、原生构建脚本改动和实施批次，并记录 cli / json / math / regex 的设备 Cone 测试与普通 HAP 能力探针。HMOS PCRE2 必须在构建时关闭 JIT；当前模拟器的 io_uring 不可用，asyncio 已按实际可用的 epoll / eventfd / timerfd 实现，并与 platform / concurrent 一起加入 base，见[验证记录](ASYNCIO.md)。
 
@@ -211,7 +213,8 @@ E5 的[非 UI 库调研](LIBRARY-PORT.md)已补齐生产 / 测试依赖、原生
 - [x] 记录 HarmonyOS 7 / API 26 ARM64 模拟器、SDK 基线和 unsigned HAP 的真实安装 / 运行结果。
 - [ ] 记录真机、正常开发签名与实际安装 / 运行结果，不由模拟器结果推导。
 - [x] 公共资源归档、目标添加 / 移除 / 重新添加 / 更新和路径迁移通过；三平台默认 target 回归通过。安装器验证复用旧宿主归档与当前源码配套工具。
+- [x] macOS ARM64、Linux x86-64 GNU、Windows x86-64 各自消费同一扩展后二十七库组件，完成 97 入口综合 HAP 与独立 TLS 对端复验。
 - [ ] 执行新版整包发行 / 安装验收，以及另外三类已登记宿主的工具链与 SDK 验收。
 - [x] 同步 `scripts/README.md`、工具 README / 帮助、发行说明、ROADMAP 和[编程材料](../scoop-programming/UPDATE-WORKFLOW.md)。文档只保留结果与限制，原始日志保存在仓库外。
 
-首批完成意味着：**正式 target + 必需基础库 + 各宿主交叉工具链 + 三平台 scoop-hmos + 可重新构建并运行的最小 HAP / Scoop 动态库模板**。非 UI base 其余分组沿原清单继续推进，Scoop UI 移植不进入这批验收。
+首批完成意味着：**正式 target + 必需基础库 + 各宿主交叉工具链 + 三平台 scoop-hmos + 可重新构建并运行的最小 HAP / Scoop 动态库模板**。非 UI base 后续已完成本轮二十七库支持集合；环境限制和未验收的宿主 / 设备分别记录，Scoop UI 移植不进入这批验收。
