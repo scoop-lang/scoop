@@ -118,11 +118,7 @@ pub fn generate(manifest: &Path, directory: &Path, config: &HostConfig) -> Resul
     for (path, contents) in [
         (project.join("xcshareddata/xcschemes/App.xcscheme"), SCHEME),
         (
-            directory.join("Generated/ScoopSceneHost.h"),
-            include_str!("../templates/ScoopSceneHost.h"),
-        ),
-        (
-            directory.join("Generated/ScoopSceneHost.m"),
+            directory.join("Generated/ScoopSceneHost.swift"),
             scene_host.as_str(),
         ),
     ] {
@@ -149,6 +145,9 @@ mod tests {
         fs::write(&config, "APP_DISPLAY_NAME = My App\n")?;
         fs::write(ios.join("Info.plist"), "")?;
         fs::write(ios.join("Bridge/AppApi.h"), "")?;
+        let delegate = ios.join("Host/SceneDelegate.swift");
+        let user_source = "final class SceneDelegate: ScoopSceneHost<MySceneEvents> {}\n";
+        fs::write(&delegate, user_source)?;
 
         let config_default = HostConfig::default();
         generate(&manifest, &ios, &config_default)?;
@@ -157,7 +156,7 @@ mod tests {
         let schemes = project.join("xcshareddata/xcschemes");
         let original = fs::read_to_string(&pbx)?;
         let modified = fs::metadata(&pbx)?.modified()?;
-        let source = ios.join("Generated/ScoopSceneHost.m");
+        let source = ios.join("Generated/ScoopSceneHost.swift");
         let baseline = fs::read_to_string(&source)?;
         let both: HostConfig =
             toml::from_str("host-features = ['open-url', 'notification-response']")?;
@@ -181,6 +180,7 @@ mod tests {
             "user scheme"
         );
         assert_eq!(fs::read_to_string(config)?, "APP_DISPLAY_NAME = My App\n");
+        assert_eq!(fs::read_to_string(delegate)?, user_source);
 
         let foreign_project = "{ objects = {}; }";
         fs::write(&pbx, foreign_project)?;

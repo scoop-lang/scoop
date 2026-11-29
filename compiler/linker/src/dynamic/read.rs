@@ -28,13 +28,18 @@ pub(crate) fn read(
         .map_err(|cause| error(cause.code(), cause))?
         .into_iter()
         .map(|record| {
-            let id = DynamicProvider::id(input, &record.install_name, profile)?;
-            let (exports, dependencies) =
-                super::stub::entries(record.exports, &record.previous_exports, record.reexports);
+            let id = DynamicProvider::id(input, &record.declared_install_name, profile)?;
+            let (exports, dependencies) = super::stub::entries(
+                record.exports,
+                &record.previous_exports,
+                record.reexports,
+                system,
+            );
             Ok(Arc::new(DynamicProvider {
                 id,
                 input,
                 directive_only: false,
+                declared_install_name: record.declared_install_name,
                 install_name: record.install_name,
                 current_version: record.current_version,
                 compatibility_version: record.compatibility_version,
@@ -145,6 +150,7 @@ pub(crate) fn read(
         id,
         input,
         directive_only: false,
+        declared_install_name: commands.name.clone(),
         install_name: commands.name,
         current_version: commands.current,
         compatibility_version: commands.compatibility,

@@ -26,16 +26,18 @@ impl DynamicInputs {
             NativeFileKind::TextStub,
             profile,
         )?;
-        let id = DynamicProvider::id(input, system.install_name(), profile)?;
+        let id = DynamicProvider::id(input, scoop_toolchain::LIBSYSTEM_INSTALL_NAME, profile)?;
         let (exports, dependencies) = super::stub::entries(
             system.exports().clone(),
             system.previous_exports(),
             Vec::new(),
+            true,
         );
         let provider = Arc::new(DynamicProvider {
             id,
             input,
             directive_only: false,
+            declared_install_name: scoop_toolchain::LIBSYSTEM_INSTALL_NAME.into(),
             install_name: system.install_name().into(),
             current_version: system.current_version(),
             compatibility_version: system.compatibility_version(),
@@ -70,7 +72,7 @@ impl DynamicInputs {
             .providers
             .values()
             .filter(|p| !p.directive_only)
-            .map(|p| (p.install_name.clone(), p.id))
+            .map(|p| (p.declared_install_name.clone(), p.id))
             .collect();
         for file in native.ordered_files() {
             if let NativeContent::Dynamic(records) = &file.content {
@@ -127,7 +129,7 @@ impl DynamicInputs {
                     };
                     let target = records
                         .iter()
-                        .find(|record| record.install_name == edge.name)
+                        .find(|record| record.declared_install_name == edge.name)
                         .or_else(|| edge.name.starts_with("@loader_path/").then(|| &records[0]))
                         .ok_or_else(|| {
                             error(
@@ -174,6 +176,7 @@ impl DynamicInputs {
                 id,
                 input,
                 directive_only: true,
+                declared_install_name: edge.name.clone(),
                 install_name: edge.name.clone(),
                 current_version,
                 compatibility_version: edge.compatibility_version,
@@ -191,14 +194,14 @@ impl DynamicInputs {
         record: Arc<DynamicProvider>,
         names: &mut BTreeMap<String, NativeDynamicProviderId>,
     ) -> Result<(), LinkError> {
-        if let Some(previous) = names.insert(record.install_name.clone(), record.id)
+        if let Some(previous) = names.insert(record.declared_install_name.clone(), record.id)
             && previous != record.id
         {
             return Err(error(
                 scoop_source::DiagnosticCode::E2306,
                 format!(
                     "conflicting native providers for install name {}: {} and {}",
-                    record.install_name,
+                    record.declared_install_name,
                     self.providers[&previous].locator.display(),
                     record.locator.display()
                 ),

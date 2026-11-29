@@ -27,10 +27,12 @@ fn creates_a_runnable_project_without_xcode_or_a_build() {
     assert!(manifest.contains("kind = \"native-app\""));
     assert!(manifest.contains("\"scoop:scoop.ui.style.liquidglass\""));
     assert!(manifest.contains("[tool.ios]\nhost-features = []"));
-    assert!(project.join("ios/Generated/ScoopSceneHost.h").is_file());
-    let scene_host = fs::read_to_string(project.join("ios/Generated/ScoopSceneHost.m")).unwrap();
-    assert!(!scene_host.contains("openURLContexts:"));
-    assert!(!scene_host.contains("notificationResponse"));
+    assert!(project.join("ios/Host/AppDelegate.swift").is_file());
+    assert!(project.join("ios/Host/SceneDelegate.swift").is_file());
+    let scene_host =
+        fs::read_to_string(project.join("ios/Generated/ScoopSceneHost.swift")).unwrap();
+    assert!(!scene_host.contains("openURLContexts contexts:"));
+    assert!(!scene_host.contains("options.notificationResponse"));
     assert!(
         fs::read_to_string(project.join("ios/App.xcconfig"))
             .unwrap()

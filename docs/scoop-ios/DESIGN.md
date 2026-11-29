@@ -32,24 +32,24 @@ counter/
     App.xcconfig               # shared app and signing settings
     Info.plist                 # UIKit scene and app metadata
     Host/
-      main.m                   # UIKit delegates
+      AppDelegate.swift        # UIKit entry and Scoop initialization
+      SceneDelegate.swift      # app-specific scene event handling
       Assets.xcassets/
     Bridge/AppApi.h            # app-specific C function table
-    Generated/ScoopSceneHost.h # scene events and delegate initializer
-    Generated/ScoopSceneHost.m # selected UIKit lifecycle callbacks
+    Generated/ScoopSceneHost.swift # scene event codes and selected UIKit callbacks
     App.xcodeproj/             # generated project and shared App scheme
 ```
 
-**应用作者维护** `Cone.toml`、Scoop 源码、`Host/`、`Bridge/AppApi.h`、`Info.plist` 和 `App.xcconfig`。UIKit 宿主在主线程调用一次 `scoop_app_init`，传入非空的宿主表和输出表。成功后，宿主通过输出表转发场景连接、断开和应用退出事件。初始化失败时按 `ScoopAppError.length` 记录错误。Scoop 的 `UIKitApplication` 连接场景，`UiHost` 为每个窗口挂载计数器。计数标签和按钮共享 `liquidGlassTheme()`，所需的 UI 库和原生绘图库由 `ios` 组件提供。[语言入口 §12.4.4](../specs/SCOOP-SPEC.md) · [运行时启动合同 §2.8.1](../specs/SCOOP-RUNTIME-SPEC.md) · [公开 C 头](../../runtime/include/scoop_app.h) · [iOS 组件清单](../../scripts/release.toml)
+**应用作者维护** `Cone.toml`、Scoop 源码、`Host/`、`Bridge/AppApi.h`、`Info.plist` 和 `App.xcconfig`。Swift 宿主通过 `import ScoopApp` 使用公开 C 模块，在主线程调用一次 `scoop_app_init`，传入非空的宿主表和输出表。成功后，宿主通过输出表转发场景连接、断开和应用退出事件。初始化失败时按 `ScoopAppError.length` 记录错误。Scoop 的 `UIKitApplication` 连接场景，`UiHost` 为每个窗口挂载计数器。计数标签和按钮共享 `liquidGlassTheme()`，所需的 UI 库和原生绘图库由 `ios` 组件提供。[语言入口 §12.4.4](../specs/SCOOP-SPEC.md) · [运行时启动合同 §2.8.1](../specs/SCOOP-RUNTIME-SPEC.md) · [公开 C 头](../../runtime/include/scoop_app.h) · [iOS 组件清单](../../scripts/release.toml)
 
-**生成器维护** `Generated/ScoopSceneHost.{h,m}`、`App.xcodeproj/project.pbxproj` 和共享 `App.xcscheme`。这些文件可以提交。相同功能集重复生成会保留文件的修改时间。移除功能后重新生成，对应的可选回调从实现中移除。其他 scheme、`xcuserdata` 和作者的文件保留。接入时如果同名工程缺少 Scoop 构建 target，命令报告路径冲突。缺少宿主配置或桥接头时也给出具体路径。
+**生成器维护** `Generated/ScoopSceneHost.swift`、`App.xcodeproj/project.pbxproj` 和共享 `App.xcscheme`。这些文件可以提交。相同功能集重复生成会保留文件的修改时间。移除功能后重新生成，对应的可选回调从实现中移除。其他 scheme、`xcuserdata` 和作者的文件保留。接入时如果同名工程缺少 Scoop 构建 target，命令报告路径冲突。缺少宿主配置或桥接头时也给出具体路径。
 
-成员清单的 `[tool.ios]` 接受 `host-features` 字符串数组。表或字段省略时使用空集。生成器检查字段名、类型和功能名。场景代理按 UIKit 的调用时序同步转发，先连接应用窗口，再处理该场景的启动事件。处理函数接收场景、事件编号和本次调用内借用的原生对象。
+成员清单的 `[tool.ios]` 接受 `host-features` 字符串数组。表或字段省略时使用空集。生成器检查字段名、类型和功能名。UIKit 按 `Info.plist` 中的 `$(PRODUCT_MODULE_NAME).SceneDelegate` 创建场景代理。应用在 `Host/SceneDelegate.swift` 选择自己的 `ScoopSceneEventHandling` 实现作为 `ScoopSceneHost` 的类型参数。生成的基类实现 `UIWindowSceneDelegate`，按 UIKit 的调用时序同步转发，先连接应用窗口，再处理该场景的启动事件。处理函数接收场景、事件编号和本次调用内借用的原生对象。
 
 | 功能 | 事件和对象 |
 | --- | --- |
 | 默认 | 场景连接（1）、断开（2），负载为空。模板的应用代理另外转发应用退出（3）。 |
-| `open-url` | 新场景从 `connectionOptions.URLContexts` 读取，已有场景实现 `scene:openURLContexts:`。每个 `UIOpenURLContext` 产生一次事件 4。URL scheme 由应用在 `Info.plist` 注册。 |
+| `open-url` | 新场景从 `connectionOptions.urlContexts` 读取，已有场景实现 `scene:openURLContexts:`。每个 `UIOpenURLContext` 产生一次事件 4。URL scheme 由应用在 `Info.plist` 注册。 |
 | `notification-response` | 系统因通知响应而连接场景时，将 `connectionOptions.notificationResponse` 作为事件 5 交给应用。通知库在启动时安装 `UNUserNotificationCenterDelegate`，接收通知中心交付的动作。冷启动时两个入口可能收到同一响应。应用可在场景回调定位初始窗口，由通知中心代理统一执行业务动作。 |
 
 生成的代码只使用 UIKit 场景接口。应用在自己的 Cone 中选择 Kit 依赖，解析通知、展示照片选择器等功能所用的 framework 由对应 Cone 的 `native.libraries` 链入 `ScoopApp.framework`。[Apple 场景连接参数](https://developer.apple.com/documentation/uikit/uiscene/connectionoptions) · [Apple 通知响应代理](https://developer.apple.com/documentation/usernotifications/unusernotificationcenterdelegate)
@@ -72,7 +72,7 @@ counter/
 两个目标都是 arm64。模板据此设置 `ARCHS`，平台选择以 `PLATFORM_NAME` 为准。每次构建只需所选平台的预编译库和 runtime。目标与配置不同的 framework 落入 Xcode 各自的产品目录。[iOS 目标与动态 framework 合同 §2.8.2](../specs/SCOOP-IMPL-SPEC.md) · [Apple 平台定义](../../compiler/target-data/src/apple.rs)
 
 1. **编译 Scoop。** `Build Scoop` 的 Run Script 从工具链的 `commands/` 调用内部入口 `scoop-ios xcode-framework <Cone.toml>`。清单路径相对于 `SRCROOT` 生成，SDK、配置及产品目录取自 Xcode 的构建环境。辅助入口以参数数组执行下方等价命令。Scoop 沿用 workspace 或独立 Cone 的 `Cone.lock` 与普通构建缓存，路径依赖也进入同一次构建。
-2. **组装当前平台的 framework。** Scoop 先输出到 `TARGET_TEMP_DIR` 下固定的位置，其发布锁和内部记录留在临时目录。成功后在 `$(BUILT_PRODUCTS_DIR)/ScoopApp.framework` 放入 Mach-O、`Headers/scoop_app.h`（来自配套工具链）、`Headers/AppApi.h`（来自项目 `Bridge/`）、`Modules/module.modulemap` 和 `Info.plist`。模块名固定为 `ScoopApp`，宿主可直接 `@import ScoopApp;`。framework 的 Bundle ID 取应用 ID 加 `.scoop`，plist 使用本次 SDK 平台和最低部署版本。[现有 framework 组装逻辑](../../scripts/package_ios_xcframework.py) · [Scoop 输出发布逻辑](../../compiler/scoop/src/materialize.rs)
+2. **组装当前平台的 framework。** Scoop 先输出到 `TARGET_TEMP_DIR` 下固定的位置，其发布锁和内部记录留在临时目录。成功后在 `$(BUILT_PRODUCTS_DIR)/ScoopApp.framework` 放入 Mach-O、`Headers/scoop_app.h`（来自配套工具链）、`Headers/AppApi.h`（来自项目 `Bridge/`）、`Modules/module.modulemap` 和 `Info.plist`。模块名固定为 `ScoopApp`，宿主可直接 `import ScoopApp`。framework 的 Bundle ID 取应用 ID 加 `.scoop`，plist 使用本次 SDK 平台和最低部署版本。[现有 framework 组装逻辑](../../scripts/package_ios_xcframework.py) · [Scoop 输出发布逻辑](../../compiler/scoop/src/materialize.rs)
 3. **编译、嵌入和签名。** Run Script 将 framework 及上述文件声明为输出。`App` 的 framework 搜索路径包含 `$(BUILT_PRODUCTS_DIR)`，运行搜索路径包含 `@executable_path/Frameworks`。组装时从 framework 中的 Mach-O 副本移除链接器生成的临时签名。Xcode 链接该 framework，通过 Embed & Sign 拷入 `App.app/Frameworks`，并以其 `CFBundleIdentifier` 作为签名标识。首次构建时，宿主模块扫描、链接与嵌入各自等到所需文件生成。显式分发模拟器和设备二进制时，现有打包入口仍可用 `xcodebuild -create-xcframework` 合并两个 framework。[Xcode target 依赖](https://developer.apple.com/documentation/xcode/configuring-a-new-target-in-your-project) · [Xcode 构建阶段](https://developer.apple.com/documentation/xcode/customizing-the-build-phases-of-a-target)
 
 ```sh
@@ -92,7 +92,7 @@ Xcode 从 Finder 启动也应能定位工具。共享配置默认令 `SCOOP_TOOL
 
 终端中的 `generate` 通过调用环境的 `SCOOP_EXECUTABLE` 或当前工具安装根的 `bin/scoop` 查询成员。外层 `scoop --sysroot <目录> ios …` 的 `--sysroot` 用于查找外部命令，单独指定构建的目标库时应使用 `SCOOP_SYSROOT`。
 
-Gallery 的移动端 Cone 位于 `shadcn/ios/Cone.toml`，页面和模型由 path 依赖共享。UIKit 代码位于 `Host/`，应用表声明位于 `Bridge/AppApi.h`，宿主导入 `ScoopApp` 并复用 Gallery 的 Bundle ID、部署版本和场景清单。在该成员目录运行 `scoop ios generate . --project-dir .` 即可更新工程。在 Apple Silicon Mac 上通过 `scoop-install component add ios` 安装两个目标的完整预编译库。[Gallery 成员](../../sysroot/src/scoop.ui.component/examples/shadcn/ios/Cone.toml) · [Gallery 宿主](../../sysroot/src/scoop.ui.component/examples/shadcn/ios/Host/main.m) · [本地图形库准备](../../scripts/prepare_ios_ui.py)
+Gallery 的移动端 Cone 位于 `shadcn/ios/Cone.toml`，页面和模型由 path 依赖共享。UIKit 代码位于 `Host/`，应用表声明位于 `Bridge/AppApi.h`，宿主导入 `ScoopApp` 并复用 Gallery 的 Bundle ID、部署版本和场景清单。在该成员目录运行 `scoop ios generate . --project-dir .` 即可更新工程。在 Apple Silicon Mac 上通过 `scoop-install component add ios` 安装两个目标的完整预编译库。[Gallery 成员](../../sysroot/src/scoop.ui.component/examples/shadcn/ios/Cone.toml) · [Gallery 宿主](../../sysroot/src/scoop.ui.component/examples/shadcn/ios/Host/SceneDelegate.swift) · [本地图形库准备](../../scripts/prepare_ios_ui.py)
 
 ## 5. 实施顺序和验收
 

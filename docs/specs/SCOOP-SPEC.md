@@ -3128,7 +3128,7 @@ when = { os = "linux" }
 
 依赖名称查找同样使用定义处的生产／测试角色：生产源码只收集生产 direct dependency 的公开 binding，测试源码收集生产与测试 direct dependency 的并集。筛选先于 package 前缀、同名冲突、重载及 re-export 路由合并；仅来自测试依赖的 package 不遮蔽生产源码中的类型或值。筛选依据当前 Cone 的直接依赖边，不按实体的原始声明 Cone 排除：同一实体经生产依赖 re-export 时仍可用；已经选中的生产 API 签名及其公开成员继续使用完整依赖闭包中的 typed 实体。core 始终沿生产依赖绑定，不能被分类为仅用于测试的依赖。
 
-#### 12.2.5 Swift 包原生库（第一阶段）
+#### 12.2.5 Swift 包原生库
 
 本节规定 Swift 包生产、缓存和 C ABI 消费合同，实现及目标验收进度见 [实施记录](../swift-libraries/PROGRESS.md)。完整流程见 [Swift 原生库设计](../swift-libraries/DESIGN.md)。本阶段消费 Swift package 中已经存在的 `@c` 导出，由用户手写 Scoop `@Extern`；bindgen 和自动 Swift 包装留到下一阶段。
 
@@ -3148,7 +3148,7 @@ env = ["SWIFTMATH_FEATURE"]
 - `package` 必需，指向含 Package.swift 的目录，使用相对 Cone 根的普通 native 路径规则，允许用于共用输入的 `..`；不接受 shell 展开或 glob。
 - `product` 必需，是 SwiftPM 的实际 library product 名，同时作为逻辑 native 库名。`linkage` 必需，为 `static` 或 `dynamic`；SwiftPM product 必须显式声明相同类型，automatic product 不保证独立库，缺少匹配的 `.a`／`.dylib` 时报告所需产物；不分析或改写其清单，也不生成空壳 Swift target。
 - `format` 默认 `library`，也可为 `framework`。library 按 linkage 交付 `.a` 或 `.dylib`。framework 必需 `bundle_id`，且实际构建必须提供与 product 同名的 Swift 模块；模块可以有正常依赖。library 禁止 bundle_id。framework 可含静态或动态二进制，不能从目录后缀推导 linkage。
-- `when` 使用 12.2.2 的目标条件。先检查全部条目格式，再筛选；未选中时不读取包、检查输入存在性或启动 Swift。首期仅支持 macOS 宿主构建现有 Darwin AArch64／x86-64 target，其他匹配目标报告不支持，不回退宿主。
+- `when` 使用 12.2.2 的目标条件。先检查全部条目格式，再筛选；未选中时不读取包、检查输入存在性或启动 Swift。macOS 宿主可以为 macOS AArch64／x86-64、iOS ARM64 设备或模拟器构建。iOS 配方可使用 `when = { os = "ios" }` 同时选择设备与模拟器，实际 SDK、部署版本和产物分别跟随应用目标（实现规范 2.8.2）。
 - `inputs` 为可选附加文件／目录路径数组，按 Cone 根解析；`env` 为可选环境变量名数组；两者缺省为空。包根递归参与缓存更新；包外本地／editable 依赖、framework、宏／插件输入必须用 inputs 显式声明，Scoop 不分析可执行的 Package.swift 来推导依赖。环境的未设置、空值与具体值不同。更新规则见实现规范 2.7.1 和包管理规范 11.3。
 - 同一 target 选中的同名 product 声明不能重复或指定不同生产配置。与同名 `native.libraries` 的要求按原合并规则处理，相同 kind 合并，不相容 kind 报错。无 Scoop extern、仅由 native 代码使用时也必须构建声明的 product。
 - Swift 声明不提供 workspace 继承，不用于 virtual workspace 或 single-file 模式；不向 Scoop 依赖增加 build dependency、feature、任意脚本或通用任务 DSL。SwiftPM 内部的依赖、target 和 host 宏／插件仍由 Swift 工具负责。

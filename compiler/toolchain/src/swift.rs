@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use scoop_lir::OptimizationMode;
 use scoop_manifest::{SwiftLibrary, SwiftLibraryFormat, SwiftLinkage};
 use scoop_protocol::{HostPathCarrier, TargetSelectionRequestV1};
+use scoop_target_data::ApplePlatform;
 use scoop_wire::Digest256;
 use serde::{Deserialize, Serialize};
 
@@ -39,6 +40,7 @@ pub struct SwiftBuildRequest {
     format: SwiftLibraryFormat,
     inputs: Vec<PathBuf>,
     target: TargetSelectionRequestV1,
+    platform: ApplePlatform,
     configuration: &'static str,
     options: SwiftBuildOptions,
     shared_source: bool,
@@ -70,15 +72,17 @@ impl SwiftBuildRequest {
         shared_source: bool,
         cache_root: &Path,
     ) -> Result<Self, ToolchainError> {
-        if !cfg!(target_os = "macos")
-            || scoop_target_data::named_target(target.canonical_triple())
-                .and_then(|definition| definition.apple_platform())
-                != Some(scoop_target_data::ApplePlatform::MacOs)
-        {
-            return Err(error(
-                "Swift package production requires a macOS host and macOS target",
-            ));
+        if !cfg!(target_os = "macos") {
+            return Err(error("Swift package production requires a macOS host"));
         }
+        let platform = scoop_target_data::named_target(target.canonical_triple())
+            .and_then(|definition| definition.apple_platform())
+            .ok_or_else(|| {
+                error(format!(
+                    "Swift package production requires a macOS or iOS target, got {}",
+                    target.canonical_triple()
+                ))
+            })?;
         let package = cone_root.join(library.package().as_str());
         let package = package.canonicalize().map_err(error)?;
         let inputs = library
@@ -95,6 +99,7 @@ impl SwiftBuildRequest {
             .iter()
             .map(String::as_str)
             .chain([
+                platform.deployment_variable(),
                 "DEVELOPER_DIR",
                 "TOOLCHAINS",
                 "SDKROOT",
@@ -115,7 +120,7 @@ impl SwiftBuildRequest {
         let package_key = build_record::fingerprint(&path(&package)?)?;
         // Layout is deliberately absent: a framework can reuse the same product.
         let key = build_record::fingerprint(&(
-            6u32,
+            7u32,
             path(&package)?,
             library.product().as_str(),
             library.linkage(),
@@ -142,6 +147,7 @@ impl SwiftBuildRequest {
             format: library.format().clone(),
             inputs,
             target,
+            platform,
             configuration,
             options,
             shared_source,
@@ -238,7 +244,14 @@ impl PendingSwiftBuild {
                     plan::BuildPlan::read(&scratch, &bin, &request.product, request.linkage)?;
                 let (inputs, selections) = declared::read(request)?;
                 let dependencies = plan.binaries(request, &bin)?;
-                let result = product::publish(request, &bin, &plan, selections, dependencies)?;
+                let result = product::publish(
+                    request,
+                    &bin,
+                    &plan,
+                    selections,
+                    dependencies,
+                    tools.minimum_os,
+                )?;
                 Ok(Record { inputs, result })
             },
         )?;
@@ -248,6 +261,7 @@ impl PendingSwiftBuild {
 
 #[derive(Serialize, Deserialize)]
 struct Produced {
+    minimum_os: String,
     product: SwiftProduct,
     selections: Vec<inputs::Selection>,
     #[serde(with = "values::paths")]

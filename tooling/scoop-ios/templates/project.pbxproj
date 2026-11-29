@@ -125,6 +125,7 @@
         INFOPLIST_FILE = Info.plist;
         LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
         PRODUCT_NAME = App;
+        SWIFT_VERSION = 6.0;
       };
       name = Debug;
     };
@@ -137,6 +138,7 @@
         INFOPLIST_FILE = Info.plist;
         LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
         PRODUCT_NAME = App;
+        SWIFT_VERSION = 6.0;
       };
       name = Release;
     };
@@ -178,13 +180,12 @@
     };
     200000000000000000000018 /* Generated */ = {
       isa = PBXGroup;
-      children = (200000000000000000000019, 20000000000000000000001A);
+      children = (20000000000000000000001A);
       path = Generated;
       sourceTree = "<group>";
     };
-    200000000000000000000019 /* ScoopSceneHost.h */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ScoopSceneHost.h; sourceTree = "<group>"; };
-    20000000000000000000001A /* ScoopSceneHost.m */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ScoopSceneHost.m; sourceTree = "<group>"; };
-    20000000000000000000001B /* ScoopSceneHost.m in Sources */ = { isa = PBXBuildFile; fileRef = 20000000000000000000001A; };
+    20000000000000000000001A /* ScoopSceneHost.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoopSceneHost.swift; sourceTree = "<group>"; };
+    20000000000000000000001B /* ScoopSceneHost.swift in Sources */ = { isa = PBXBuildFile; fileRef = 20000000000000000000001A; };
     200000000000000000000020 /* Build Scoop */ = {
       isa = PBXAggregateTarget;
       buildConfigurationList = 200000000000000000000021;

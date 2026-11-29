@@ -1,0 +1,69 @@
+schema = 1
+name = "swift-ios-framework"
+when = { os = "ios" }
+requires_target_execution = false
+inputs = ["app"]
+tools = ["scoop", "scoopc", "cc"]
+tags = ["swift", "ios", "native-link", "compiler-correctness"]
+
+[vars]
+framework = "${work}/mobile.native/libraries/MobileKit.framework"
+
+[[steps]]
+name = "prepare"
+files = [{copy = {from = "${fixture}/app", to = "${work}/app"}}]
+
+[[steps]]
+name = "emit"
+env = { SDKROOT = "${sdk}" }
+argv = ["${scoop}", "build", "${work}/app", "--release", "--emit-slib", {each = "${compile_args}"}, "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "--message-format", "json", "-o", "${work}/mobile.slib"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [
+    { file = "${framework}/Info.plist", exists = true },
+    { file = "${framework}/MobileKit", exists = true },
+]
+
+[[steps]]
+name = "link"
+argv = ["${scoop}", "link", "--root-slib", "${work}/mobile.slib", "--dependency-slib", "${emit.result.dependencies.0.path}", "--library-path", "${work}/mobile.native", {each = "${link_args}"}, "--sysroot", "${sysroot}", "--cache-dir", "${cache}", "--message-format", "json", "-o", "${work}/program"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "single-slice"
+argv = ["xcrun", "lipo", "-archs", "${framework}/MobileKit"]
+exit = 0
+stdout = "arm64\n"
+stderr = ""
+
+[[steps]]
+name = "install-name"
+argv = ["xcrun", "otool", "-D", "${framework}/MobileKit"]
+exit = 0
+stdout = { regex = "(?s).*\\n@rpath/MobileKit\\.framework/MobileKit\\n" }
+stderr = ""
+
+[[steps]]
+name = "select-static-library"
+files = [
+    {replace = {path = "${work}/app/Cone.toml", old = 'linkage = "dynamic"', new = 'linkage = "static"'}},
+    {replace = {path = "${work}/app/Cone.toml", old = "format = \"framework\"\nbundle_id = \"dev.scoop.MobileKit\"\n", new = ""}},
+    {replace = {path = "${work}/app/native/Package.swift", old = "type: .dynamic", new = "type: .static"}},
+]
+
+[[steps]]
+name = "link-static"
+argv = ["${scoop}", "build", "${work}/app", "--release", {each = "${link_args}"}, "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "--message-format", "json", "-o", "${work}/static-program"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [{actual = "${link-static.result.native_outputs.0.linkage}", equals = "static"}]

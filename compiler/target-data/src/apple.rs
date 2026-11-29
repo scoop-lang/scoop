@@ -61,6 +61,19 @@ impl ApplePlatform {
             TargetArchitecture::Aarch64 => "aarch64",
             TargetArchitecture::X86_64 => "x86_64",
         };
+        self.versioned_triple(architecture, minimum)
+    }
+
+    /// Swift Build uses Xcode architecture names when selecting a single slice.
+    pub fn swift_triple(
+        self,
+        architecture: TargetArchitecture,
+        minimum: DarwinPackedVersionV1,
+    ) -> String {
+        self.versioned_triple(apple_architecture(architecture), minimum)
+    }
+
+    fn versioned_triple(self, architecture: &str, minimum: DarwinPackedVersionV1) -> String {
         match self {
             Self::MacOs => format!("{architecture}-apple-macosx{minimum}"),
             Self::Ios => format!("{architecture}-apple-ios{minimum}"),

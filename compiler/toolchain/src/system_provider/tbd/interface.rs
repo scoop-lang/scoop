@@ -3,6 +3,8 @@ use serde::Serialize;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TextStubInterface {
+    /// Name referenced by SDK dependencies and re-exports before deployment redirects.
+    pub declared_install_name: String,
     pub install_name: String,
     pub current_version: u32,
     pub compatibility_version: u32,
@@ -49,7 +51,10 @@ pub fn read_text_stubs(
                     &mut reexports,
                 )?;
                 Ok(TextStubInterface {
-                    install_name: directives.install_name.unwrap_or(record.install_name),
+                    install_name: directives
+                        .install_name
+                        .unwrap_or_else(|| record.install_name.clone()),
+                    declared_install_name: record.install_name,
                     current_version: record.current_version,
                     compatibility_version: directives
                         .compatibility_version
@@ -63,18 +68,18 @@ pub fn read_text_stubs(
     let mut unique = Vec::new();
     let mut names = BTreeMap::new();
     for record in records {
-        if let Some(index) = names.get(&record.install_name) {
+        if let Some(index) = names.get(&record.declared_install_name) {
             if unique[*index] != record {
                 return Err(ToolchainError::new(
                     scoop_source::DiagnosticCode::E2303,
                     format!(
                         "conflicting text stub records for install name {}",
-                        record.install_name
+                        record.declared_install_name
                     ),
                 ));
             }
         } else {
-            names.insert(record.install_name.clone(), unique.len());
+            names.insert(record.declared_install_name.clone(), unique.len());
             unique.push(record);
         }
     }
