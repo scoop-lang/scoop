@@ -69,7 +69,14 @@ pub fn create(args: New) -> Result<()> {
         ("src/ios.scoop", scene.as_str()),
         ("ios/App.xcconfig", config.as_str()),
         ("ios/Info.plist", include_str!("../templates/Info.plist")),
-        ("ios/Host/main.m", include_str!("../templates/main.m")),
+        (
+            "ios/Host/AppDelegate.swift",
+            include_str!("../templates/AppDelegate.swift"),
+        ),
+        (
+            "ios/Host/SceneDelegate.swift",
+            include_str!("../templates/SceneDelegate.swift"),
+        ),
         (
             "ios/Host/Assets.xcassets/Contents.json",
             "{\n  \"info\": { \"author\": \"xcode\", \"version\": 1 }\n}\n",

@@ -38,18 +38,19 @@ impl HostConfig {
         let mut on_connect = String::new();
         let mut open_urls = "";
         if self.host_features.contains(&HostFeature::OpenUrl) {
-            on_connect.push_str("    [self scene:scene openURLContexts:options.URLContexts];\n");
-            open_urls = include_str!("../templates/open-url.m.inc");
+            on_connect
+                .push_str("        self.scene(scene, openURLContexts: options.urlContexts)\n");
+            open_urls = include_str!("../templates/open-url.swift.inc");
         }
         if self
             .host_features
             .contains(&HostFeature::NotificationResponse)
         {
-            on_connect.push_str(include_str!("../templates/notification-response.m.inc"));
+            on_connect.push_str(include_str!("../templates/notification-response.swift.inc"));
         }
-        include_str!("../templates/ScoopSceneHost.m.in")
-            .replace("/*__CONNECTION_EVENTS__*/\n", &on_connect)
-            .replace("/*__OPEN_URL_METHOD__*/\n", open_urls)
+        include_str!("../templates/ScoopSceneHost.swift.in")
+            .replace("//__CONNECTION_EVENTS__\n", &on_connect)
+            .replace("//__OPEN_URL_METHOD__\n", open_urls)
     }
 }
 
@@ -83,8 +84,8 @@ mod tests {
             let source = parse(&format!("host-features = {features}"))
                 .unwrap()
                 .scene_host();
-            assert_eq!(source.contains("openURLContexts:"), url);
-            assert_eq!(source.contains("options.URLContexts"), url);
+            assert_eq!(source.contains("openURLContexts contexts:"), url);
+            assert_eq!(source.contains("options.urlContexts"), url);
             assert_eq!(
                 source.contains("options.notificationResponse"),
                 notification

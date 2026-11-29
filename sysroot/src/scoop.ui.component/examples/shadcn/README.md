@@ -41,7 +41,7 @@ xcrun simctl list devices available
 scoop ios run "$demo" --project-dir . --release --simulator "$SIMULATOR_UDID"
 ```
 
-这里的 `--project-dir .` 表示宿主和 `Cone.toml` 同在 `ios/`。Gallery 使用共用的生成场景代理和自己的 Scoop 回调表，默认只接收连接和断开事件。在 Xcode 中构建前若修改了 `[tool.ios]`，运行 `scoop ios generate "$demo" --project-dir .`。编辑页面或资源后直接再次构建即可。Window 场景连接时创建主题、根模型和字体，断开时释放它们并取消子任务。按 Home 返回后保留当前页面、草稿和阅读位置。[UIKit 场景入口](ios/src/app.scoop) · [共用页面](src/gallery.scoop)
+这里的 `--project-dir .` 表示宿主和 `Cone.toml` 同在 `ios/`。Gallery 的 [Swift 场景代理](ios/Host/SceneDelegate.swift) 使用生成的 UIKit 回调和自己的 Scoop 函数表，默认只接收连接和断开事件。在 Xcode 中构建前若修改了 `[tool.ios]`，运行 `scoop ios generate "$demo" --project-dir .`。编辑页面或资源后直接再次构建即可。Window 场景连接时创建主题、根模型和字体，断开时释放它们并取消子任务。按 Home 返回后保留当前页面、草稿和阅读位置。[UIKit 场景入口](ios/src/app.scoop) · [共用页面](src/gallery.scoop)
 
 **从开发仓库准备依赖。** 在有完整 Xcode、GN 和配套 LLVM 的 Mac 上，先按开发说明安装 `scoop-ios`。GUI 库缺失或其源码更新时，在仓库根目录运行以下命令，复用已有的原生构建目录。开发驱动运行上方命令时可用 `"$SCOOP_EXECUTABLE"` 代替 `scoop`。[开发工具链准备](../../../../../scripts/README.md)
 

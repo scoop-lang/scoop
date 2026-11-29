@@ -34,7 +34,7 @@
 					<key>UISceneConfigurationName</key>
 					<string>Gallery</string>
 					<key>UISceneDelegateClassName</key>
-					<string>GallerySceneDelegate</string>
+					<string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
 				</dict>
 			</array>
 		</dict>
