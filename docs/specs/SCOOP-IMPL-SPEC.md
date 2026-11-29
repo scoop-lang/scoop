@@ -1602,7 +1602,7 @@ Apple Silicon macOS 工具链提供可选组件 `ios`。一个归档同时安装
 
 macOS、Linux、Windows 宿主运行自身配套的 LLVM Clang / LLD。`--cc`、`--cxx` 和 `--linker` 可显式选取相应工具，默认依次使用安装包、`LLVM_SYS_221_PREFIX` 和 PATH 中的 LLVM 工具。`--native-sysroot` 指定 OHOS Native SDK 的 `sysroot/` 目录；缺省使用 Scoop target 库目录中的 `native/sysroot/`。其相邻 `llvm/` 目录提供目标 libc++ 头（`include/libcxx-ohos/include/c++/v1`，使用 SDK 的 `__n1` ABI）、C++ / unwind archive 及 compiler-rt，不要求运行 SDK 附带的宿主 compiler。Clang 内建头与实际执行的 Clang 保持配套。正常发现记录与更新判断继续使用已有合同。
 
-C、C++、generated-C、runtime 与 startup 使用同一 OHOS triple、目标 sysroot、Armv8-A 和 `-fno-emulated-tls`；Scoop 机器代码及原生代码均使用 ELF TLS。C producer contract 记录独立 HMOS 平台、实际 Clang identity 和原生 TLS flags。runtime 复用 POSIX 线程 / 虚拟内存、ELF loaded-image 和现有 AAPCS64 frame / entry / shim。
+C、C++、generated-C、runtime 与 startup 使用同一 OHOS triple、目标 sysroot、Armv8-A 和 `-fno-emulated-tls`；Scoop 机器代码及原生代码均使用 ELF TLS。C++ 系统头搜索参数用于源码预处理与直接源码编译；已预处理 translation unit 的对象编译不再传入头搜索参数，保留用户的严格警告设置。C producer contract 记录独立 HMOS 平台、实际 Clang identity 和原生 TLS flags。runtime 复用 POSIX 线程 / 虚拟内存、ELF loaded-image 和现有 AAPCS64 frame / entry / shim。
 
 最终输出为动态 PIE 或 native-app 共享库，静态模式为无效目标组合。HMOS profile 显式选择 CRT、OHOS libc、compiler-rt 与 LLVM unwind；C++ 模式使用目标 libc++ / libc++abi，和 C 模式共享同一个 unwind 来源。PIE 的解释器为 `/lib/ld-musl-aarch64.so.1`。复用 GNU ELF plan 的 SONAME、导出表、metadata RELRO 和链接选项；native-app 仍仅导出 `scoop_app_init`，生命周期遵守运行时规范 2.8.1。宿主 SDK 的链接查找目录不作为设备运行路径写入 RUNPATH；应用所需动态库由宿主工程一起打包。
 

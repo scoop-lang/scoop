@@ -103,12 +103,13 @@ impl NativeDriver {
         &self,
         c: &ValidatedCBridgeToolchainInvocation,
         language: scoop_manifest::NativeSourceLanguage,
+        preprocessed: bool,
     ) -> std::process::Command {
         if crate::windows_native::is_windows_target(c) {
-            crate::windows_native::command(c, &self.path, self.kind, language, false)
+            crate::windows_native::command(c, &self.path, self.kind, language, preprocessed)
         } else {
             let mut command = c.driver_command_for(&self.path, self.family);
-            if language == scoop_manifest::NativeSourceLanguage::Cxx {
+            if !preprocessed && language == scoop_manifest::NativeSourceLanguage::Cxx {
                 crate::hmos::configure_cxx(&mut command, c);
             }
             command

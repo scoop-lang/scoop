@@ -97,8 +97,16 @@ impl ValidatedCxxToolchain {
     }
 
     pub fn command(&self, c: &ValidatedCBridgeToolchainInvocation) -> Command {
+        self.command_for_input(c, false)
+    }
+
+    pub(crate) fn command_for_input(
+        &self,
+        c: &ValidatedCBridgeToolchainInvocation,
+        preprocessed: bool,
+    ) -> Command {
         self.native
-            .command(c, scoop_manifest::NativeSourceLanguage::Cxx)
+            .command(c, scoop_manifest::NativeSourceLanguage::Cxx, preprocessed)
     }
 
     pub(crate) fn kind(&self) -> NativeDriverKind {

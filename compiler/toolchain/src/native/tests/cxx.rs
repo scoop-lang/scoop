@@ -108,7 +108,7 @@ extern "C" int answer(void) {
     objects.push(object);
     let binary = root.join("check");
     let result = compiler
-        .command(NativeSourceLanguage::Cxx)
+        .command(NativeSourceLanguage::Cxx, false)
         .unwrap()
         .args(objects)
         .arg("-o")
