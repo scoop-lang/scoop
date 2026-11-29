@@ -11,7 +11,11 @@ final class InteractionTests: XCTestCase {
         defer { device.appearance = originalAppearance }
         app.launch()
         let label = app.staticTexts["counter-value"]
-        XCTAssertTrue(label.waitForExistence(timeout: 8))
+        guard label.waitForExistence(timeout: 8) else {
+            let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+            XCTFail(alert.exists ? "System alert covering the counter: \(alert.label)" : app.debugDescription)
+            return
+        }
         XCTAssertEqual(label.label, "0")
         let button = app.buttons["counter-increment"]
         XCTAssertEqual(button.frame.midX, app.frame.midX, accuracy: 2)

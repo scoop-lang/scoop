@@ -34,7 +34,7 @@
 					<key>UISceneConfigurationName</key>
 					<string>App</string>
 					<key>UISceneDelegateClassName</key>
-					<string>CounterSceneDelegate</string>
+					<string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
 				</dict>
 			</array>
 		</dict>
