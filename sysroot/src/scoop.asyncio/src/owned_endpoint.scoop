@@ -20,7 +20,7 @@ internal class OwnedEndpoint(
     val loop: LoopOwner,
     val pointer: Ptr<Unit>,
     val kind: EndpointKind
-): LoopResource {
+) : LoopResource {
     // Generic control operations share attachment fields; byte slots are installed once.
     private val lock = IoLock()
     private val state = AtomicInt(0)
@@ -33,8 +33,8 @@ internal class OwnedEndpoint(
     private var closeFailure: Throwable? = None
     private var waiters = ArrayList<(Throwable?) -> Unit>()
 
-    val isClosed: Boolean get() =
-        (state.load(MemoryOrder.Acquire) and ENDPOINT_PHASE) == ENDPOINT_CLOSED
+    val isClosed: Boolean
+        get() = (state.load(MemoryOrder.Acquire) and ENDPOINT_PHASE) == ENDPOINT_CLOSED
     val isClosing: Boolean get() = (state.load(MemoryOrder.Acquire) and ENDPOINT_PHASE) != 0
 
     fun installTransfers(input: ByteTransfer?, output: ByteTransfer?) {
@@ -43,28 +43,21 @@ internal class OwnedEndpoint(
     }
 
     fun acquireDirection(writing: Boolean) {
-        val bit =
-            if (writing)
-                ENDPOINT_OUTPUT
-            else
-                ENDPOINT_INPUT
+        val bit = if (writing) ENDPOINT_OUTPUT else ENDPOINT_INPUT
         var previous = state.load(MemoryOrder.Acquire)
         while (true) {
-            if ((previous and ENDPOINT_PHASE) != 0)
-                throw IoClosedException()
-            if ((previous and bit) != 0)
-                throw IllegalStateException(Some("I/O direction is busy"))
+            if ((previous and ENDPOINT_PHASE) != 0) throw IoClosedException()
+            if ((previous and bit) != 0) throw IllegalStateException(Some("I/O direction is busy"))
             if (writing && (previous and ENDPOINT_ENDED) != 0)
                 throw IllegalStateException(Some("TCP output was shut down"))
-            val observed =
-                state.compareAndExchange(
+            val observed = state
+                .compareAndExchange(
                     previous,
                     previous or bit,
                     MemoryOrder.AcqRel,
                     MemoryOrder.Acquire
                 )
-            if (observed == previous)
-                return
+            if (observed == previous) return
             previous = observed
         }
     }
@@ -75,37 +68,23 @@ internal class OwnedEndpoint(
     }
 
     fun attach(operation: LoopOperation, writing: Boolean) {
-        val closing =
-            lock.withLock {
-                if (writing)
-                    output = Some(operation)
-                else
-                    input = Some(operation)
+        val closing = lock
+            .withLock {
+                if (writing) output = Some(operation) else input = Some(operation)
                 isClosing
             }
-        if (closing)
-            operation.selectFailure(IoClosedException())
+        if (closing) operation.selectFailure(IoClosedException())
     }
 
     fun releaseDirection(writing: Boolean) {
-        lock.withLock {
-            if (writing)
-                output = None
-            else
-                input = None
-        }
+        lock.withLock { if (writing) output = None else input = None }
         releaseTransfer(writing)
     }
 
     fun releaseTransfer(writing: Boolean) {
-        val bit =
-            if (writing)
-                ENDPOINT_OUTPUT
-            else
-                ENDPOINT_INPUT
+        val bit = if (writing) ENDPOINT_OUTPUT else ENDPOINT_INPUT
         val previous = state.fetchAnd(bit.inv(), MemoryOrder.AcqRel)
-        if ((previous and ENDPOINT_PHASE) == ENDPOINT_CLOSING)
-            loop.post { finishClose() }
+        if ((previous and ENDPOINT_PHASE) == ENDPOINT_CLOSING) loop.post { finishClose() }
     }
 
     fun markOutputEnded() {
@@ -113,32 +92,30 @@ internal class OwnedEndpoint(
     }
 
     suspend fun close() {
-        if (isClosed)
-            return
+        if (isClosed) return
         loop.requireJob(false)
-        suspendCoroutine<Unit> {
-            continuation -> loop.post {
-                closeOnLoop {
-                    error -> when (error) {
-                        case Some(val value) -> continuation.resumeWithException(value)
-                        case None -> continuation.resume(Unit)
+        suspendCoroutine<Unit> { continuation ->
+            loop
+                .post {
+                    closeOnLoop { error ->
+                        when (error) {
+                            case Some(val value) -> continuation.resumeWithException(value)
+                            case None -> continuation.resume(Unit)
+                        }
                     }
                 }
-            }
         }
     }
 
     fun closeOnLoop(waiter: (Throwable?) -> Unit) {
         val previous = state.load(MemoryOrder.Acquire) and ENDPOINT_PHASE
-        if (previous == 0)
-            state.fetchOr(ENDPOINT_CLOSING, MemoryOrder.AcqRel)
+        if (previous == 0) state.fetchOr(ENDPOINT_CLOSING, MemoryOrder.AcqRel)
         if (previous == ENDPOINT_CLOSED) {
             loop.enqueueReady { waiter(None) }
             return
         }
         waiters.add(waiter)
-        if (previous == ENDPOINT_CLOSING)
-            return
+        if (previous == ENDPOINT_CLOSING) return
         inputTransfer?.selectFailure(IoClosedException())
         outputTransfer?.selectFailure(IoClosedException())
         val active = lock.withLock { (input, output) }
@@ -150,43 +127,39 @@ internal class OwnedEndpoint(
             case Some(val operation) -> operation.selectFailure(IoClosedException());
             case None -> {}
         }
-        val closing =
-            CallbackOperation(
-                loop,
-                loop.nextOperation(),
+        val closing = CallbackOperation(
+            loop,
+            loop.nextOperation(),
+            { _, id ->
+                @Unsafe
                 {
-                    _,
-                    id -> @Unsafe
-                    {
-                        return@CallbackOperation nativeStatus(
-                            id,
-                            when (kind) {
-                                case Tcp -> nativeTcpClose(pointer, id)
-                                case Udp -> nativeUdpClose(pointer, id)
-                                case Tty -> nativeTtyClose(pointer, id)
-                            }
-                        )
-                    }
-                },
-                { _, _ -> },
-                {
-                    event, selected ->
-                    nativeClosed = true
-                    closeFailure = completionFailure("I/O endpoint close", event.result, selected)
-                    finishClose()
+                    return@CallbackOperation nativeStatus(
+                        id,
+                        when (kind) {
+                            case Tcp -> nativeTcpClose(pointer, id)
+                            case Udp -> nativeUdpClose(pointer, id)
+                            case Tty -> nativeTtyClose(pointer, id)
+                        }
+                    )
                 }
-            )
+            },
+            { _, _ -> },
+            { event, selected ->
+                nativeClosed = true
+                closeFailure = completionFailure("I/O endpoint close", event.result, selected)
+                finishClose()
+            }
+        )
         loop.submit(closing)
     }
 
     private fun finishClose() {
         val current = state.load(MemoryOrder.Acquire)
-        if (
-            (current and ENDPOINT_PHASE) !=
-                ENDPOINT_CLOSING ||
-                !nativeClosed ||
-                (current and (ENDPOINT_INPUT or ENDPOINT_OUTPUT)) !=
-                0
+        if ((current and ENDPOINT_PHASE) !=
+            ENDPOINT_CLOSING ||
+            !nativeClosed ||
+            (current and (ENDPOINT_INPUT or ENDPOINT_OUTPUT)) !=
+            0
         )
             return
         inputTransfer?.closeSlot()
@@ -200,8 +173,8 @@ internal class OwnedEndpoint(
     }
 
     public override fun closeFromLoop() {
-        closeOnLoop {
-            error -> when (error) {
+        closeOnLoop { error ->
+            when (error) {
                 case Some(val value) -> loop.cleanupFailed(value);
                 case None -> {}
             }
@@ -212,10 +185,12 @@ internal class OwnedEndpoint(
 internal class EndpointReservation(
     private val owner: OwnedEndpoint,
     private val writing: Boolean
-): Disposable {
+) : Disposable {
     private val released: AtomicBoolean = AtomicBoolean(false)
     public override fun dispose() {
-        if (released.compareAndSet(false, true))
-            owner.releaseDirection(writing)
+        if (released.compareAndSet(false, true)) owner.releaseDirection(writing)
     }
 }
+
+@Extern(name = "scoop_io_tty_close")
+private fun nativeTtyClose(tty: Ptr<Unit>, id: Long): Int

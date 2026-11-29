@@ -9,6 +9,10 @@ kind = "library"
 [[sources]]
 path = "src"
 
+[[sources]]
+path = "platform/desktop"
+when = { os = ["darwin", "linux", "windows"] }
+
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
 "scoop:scoop.std" = "0.1.0"

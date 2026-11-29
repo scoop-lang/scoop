@@ -90,7 +90,7 @@ TlsClientContext 的最后一个可选参数为 identity，默认 None，旧的 
 
 Linux 的 System 装载目标运行环境的系统 CA 配置，保留加载失败、权限和格式错误；路径属于平台集成数据，不能使用构建机前缀或打包机证书。Darwin 的 System 使用系统信任验证，尊重系统／管理员／用户的 TLS 信任设置，不能将导出的根证书列表宣称为完整等价的系统政策。默认禁止验证过程触发额外 AIA／OCSP／CRL 网络获取，与现有离线验证边界一致。
 
-系统信任集成和平台 native 链验证属于 scoop.tls。Darwin 通过目标条件链接 Security／CoreFoundation；Linux 继续使用目标 OpenSSL 和实际 CA 数据。普通 platform 只提供所需文件／OS 原语，不依赖 crypto，crypto 保持内存库。系统策略失败统一保存 TlsFailureKind.Verification 与实际平台原因，不能自动改用另一套更宽松验证。
+系统信任集成和平台 native 链验证属于 scoop.tls。macOS、iOS 设备及模拟器通过目标条件链接 Security／CoreFoundation；Linux 继续使用目标 OpenSSL 和实际 CA 数据。普通 platform 只提供所需文件／OS 原语，不依赖 crypto，crypto 保持内存库。系统策略失败统一保存 TlsFailureKind.Verification 与实际平台原因，不能自动改用另一套更宽松验证。
 
 Windows 的 System 使用 Crypt32 的当前用户证书链引擎和 SSL 服务端策略，消费 Windows 的用户／机器信任配置；不把根证书导出到 OpenSSL 后另行验证。叶证书与对端提供的中间证书仅作为待验证输入，不能因此成为信任锚。通过 `CertGetCertificateChain` 指定 serverAuth 用途，再以 `CertVerifyCertificateChainPolicy(CERT_CHAIN_POLICY_SSL)` 检查平台链策略及名称；验证当前时间，保留实际 Windows 错误码与 UTF-8 描述。构建链时禁止 AIA、根证书自动更新和其他 URL 网络获取，维持离线验证合同；不忽略未知 CA、过期、用途或名称错误。对应 API 及离线 flags 见 [Microsoft 链构建说明](https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-certgetcertificatechain)和 [SSL 策略说明](https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-certverifycertificatechainpolicy)。
 

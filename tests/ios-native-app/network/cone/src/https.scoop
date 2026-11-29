@@ -1,0 +1,173 @@
+package scoop.tests.ios.network
+
+import scoop.asyncio.*
+import scoop.compression.*
+import scoop.crypto.PrivateKey
+import scoop.crypto.x509.*
+import scoop.http.*
+import scoop.http.client.*
+import scoop.http.server.*
+import scoop.os.nix.fs.*
+import scoop.platform.fs.*
+import scoop.platform.system.*
+import scoop.tests.scoop.crypto.testdata.*
+import scoop.tls.*
+import scoop.url.Url
+
+private const val MESSAGE = "{\"ios\":true}"
+
+private fun expect(ok: Boolean, reason: String) {
+    if (!ok) throw IllegalStateException(Some(reason))
+}
+
+private fun checkContainer(directory: Path, file: Path) {
+    val link = directory.resolve(Path.fromString("link"))
+    link.createSymbolicLink(file)
+    expect(link.unixMetadata().inode == file.unixMetadata().inode, "stat")
+    expect(link.unixMetadata(false).basic.kind == FileKind.SymbolicLink, "lstat")
+    val fifo = directory.resolve(Path.fromString("fifo"))
+    try {
+        fifo.createFifo(0x180)
+        expect(fifo.unixMetadata().basic.kind == FileKind.Fifo, "FIFO")
+        println("scoop-ios-fifo-created")
+    } catch (error: PlatformException) {
+        val native = error.nativeError ?: throw error
+        if (native.domain != NativeErrorDomain.PosixErrno || (native.code != 1 && native.code != 13)
+        ) {
+            throw error
+        }
+        println("scoop-ios-fifo-errno=" + native.code.toString())
+    }
+}
+
+private fun serverContext(): TlsServerContext = Certificate
+    .fromPem(serverPem())
+    .use { leaf ->
+        Certificate
+            .fromPem(intermediatePem())
+            .use { intermediate ->
+                PrivateKey
+                    .fromPem(serverKeyPem())
+                    .use { key ->
+                        TlsServerContext(
+                            [leaf, intermediate], key,
+                            TlsOptions(alpn = ["h2".toByteArray(), "http/1.1".toByteArray()])
+                        )
+                    }
+            }
+    }
+
+private suspend fun checkResponses(directory: Path, origin: String, config: HttpClientConfig) {
+    withHttpClient(config) suspend { client ->
+        val request = httpRequest(Url.parse(origin + "/json"))
+        for (status in [HttpCacheStatus.Network, HttpCacheStatus.Hit]) {
+            client
+                .withResponse(request) suspend { response ->
+                    expect(response.cacheStatus == status, "disk cache")
+                    expect(response.version == HttpVersion.Http2, "HTTP/2 ALPN")
+                    expect(response.body.text(128L) == MESSAGE, "gzip JSON")
+                }
+        }
+        val target = directory.resolve(Path.fromString("download.json"))
+        val saved = client.download(httpRequest(Url.parse(origin + "/download")), target)
+        expect(saved.byteCount == MESSAGE.byteLength, "download size")
+        expect(target.readText() == MESSAGE, "download content")
+    }
+    val http1 = config.copy { this.versionPolicy = HttpVersionPolicy.Http1Only }
+    withHttpClient(http1) suspend { client ->
+        client
+            .withResponse(httpRequest(Url.parse(origin + "/file"))) suspend { response ->
+                expect(response.version == HttpVersion.Http11, "HTTP/1.1 ALPN")
+                expect(response.body.text(128L) == MESSAGE, "HTTP/1.1 file")
+            }
+    }
+}
+
+private suspend fun checkLocalServer(directory: Path, port: Int) {
+    val ca = directory.resolve(Path.fromString("ca.pem"))
+    ca.writeText(rootPem())
+    val pem = currentEventLoop()
+        .openFile(ca)
+        .useAsync suspend { file -> String.fromUtf8(file.readAllBytes()) }
+    TrustStore
+        .fromPem(pem)
+        .use suspend { trust ->
+            val cache = DiskHttpCache.open(directory.resolve(Path.fromString("cache")))
+            val config = httpClientConfig {
+                this.tls = httpClientTlsConfig { this.trust = TlsTrustSource.Store(trust) }
+                this.cache = Some(HttpCacheOptions(cache))
+            }
+            checkResponses(directory, "https://localhost:" + port.toString(), config)
+        }
+}
+
+internal suspend fun exerciseHttps(
+    scope: CoroutineScope,
+    systemUrl: String?,
+    foreground: suspend () -> Unit
+) {
+    val directory = createTempDirectory()
+    try {
+        val payload = directory.resolve(Path.fromString("payload.json"))
+        payload.writeText(MESSAGE)
+        checkContainer(directory, payload)
+        val gzip = compress(MESSAGE.toByteArray(), CompressionOptions.Gzip(GzipOptions()))
+        val options = fileResponseOptions { this.contentType = Some("application/json") }
+        serverContext()
+            .use suspend { tls ->
+                val transport = httpServerOptions { this.tls = Some(tls) }
+                HttpServer
+                    .listen(scope, port = 0, options = transport) {
+                        this
+                            .get(
+                                "/download",
+                                suspend { _ ->
+                                    foreground()
+                                    file(payload, options)
+                                }
+                            )
+                        this.get("/file", suspend { _ -> file(payload, options) })
+                        this
+                            .get(
+                                "/json",
+                                suspend { _ ->
+                                    bytes(gzip, "application/json")
+                                        .copy {
+                                            this
+                                                .fields {
+                                                    this.add("Content-Encoding", "gzip")
+                                                    this.add("Cache-Control", "max-age=600")
+                                                }
+                                        }
+                                }
+                            )
+                    }
+                    .useAsync suspend { server ->
+                        checkLocalServer(directory, server.localAddress.port)
+                    }
+            }
+        when (systemUrl) {
+            case Some(val address) ->
+                withHttpClient { client ->
+                    val remote = Url.parse(address)
+                    expect(remote.scheme == Some("https"), "system trust requires HTTPS")
+                    val target = directory.resolve(Path.fromString("system-download"))
+                    val saved = client.download(httpRequest(remote), target)
+                    expect(
+                        saved.byteCount > 0L && target.metadata().size == saved.byteCount,
+                        "system trust download"
+                    )
+                    println(
+                        "scoop-ios-system-response status=" +
+                            saved.head.status.toString() +
+                            " bytes=" +
+                            saved.byteCount.toString()
+                    )
+                    println("scoop-ios-system-https-ok")
+                }
+            case None -> {}
+        }
+    } finally {
+        directory.deleteRecursively()
+    }
+}

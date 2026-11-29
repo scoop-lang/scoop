@@ -18,6 +18,7 @@ Scoop 尚未发布首个版本。语言、库和工具随主线一起演进。�
 - 程序执行性能按工作负载比较，GC、代码生成和内置库的改动分别保留正确性覆盖。[基准入口](../benchmark/README.md) · [已启用的优化](program-performance/ENABLED-OPTIMIZATIONS.md)
 - 编辑器、调试器、桌面及控件库分别记录其功能边界。DataGrid 在独立仓库实施，各平台的实际支持与验收以所属文档为准。[语言服务](language-service/PROGRESS.md) · [桌面与控件规范](specs/SCOOP-UI-COMPONENT-SPEC.md) · [DataGrid 设计](ui/data-grid/DESIGN.md)
 - iOS Gallery 与新建应用在 macOS 上使用 `scoop ios` 生成 Xcode 工程。开发者可从共享 scheme 运行，也可在终端构建、安装并启动模拟器或真机应用。[工具用法](../tooling/scoop-ios/README.md) · [工具设计](scoop-ios/DESIGN.md) · [Gallery 示例](../sysroot/src/scoop.ui.component/examples/shadcn/README.md) · [iOS 移植方案](ui/IOS-PORT.md)
+- iOS 设备和模拟器各交付 43 个系统库，支持压缩、TLS、前台 HTTP/1.1 与 HTTP/2 客户端和服务端。异步文件和网络复用 Darwin 的 Grand Central Dispatch 后端，SQLite 可通过独立库接入。Unix 文件、终端编解码和行编辑均有移动端接口。[移植实施计划](scoop-ios/LIBRARY-PORT-PLAN.md) · [缺口与实验结果](scoop-ios/LIBRARY-GAPS.md)
 - 仍待实施或明确的工作集中记录在[待办清单](TODO.md)。
 
 首次发布前的代码审查记录了编译阶段的数据所有权、错误诊断、系统库查找成本与 fixture 的维护边界。[首次发布前代码审查](RELEASE-REVIEW.md)

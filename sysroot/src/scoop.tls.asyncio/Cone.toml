@@ -5,6 +5,13 @@ name = "scoop.tls.asyncio"
 version = "0.1.0"
 kind = "library"
 
+[[test.sources]]
+path = "test-platform/desktop"
+when = { os = ["darwin", "linux", "windows"] }
+
+[[test.sources]]
+path = "tests"
+
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
 "scoop:scoop.std" = "0.1.0"

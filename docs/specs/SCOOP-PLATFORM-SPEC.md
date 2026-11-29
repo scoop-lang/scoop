@@ -12,7 +12,7 @@ IO 端点、文件／进程观察权和 native buffer 使用 core Closeable.clos
 
 本期目标为 `aarch64-apple-darwin`、`x86_64-unknown-linux-gnu`、`x86_64-unknown-linux-musl`。路径、参数与环境使用 POSIX 原始字节。阻塞操作走 NativeSafe FFI，只有符合语言规范 14 章的短操作才标记 GCLeaf。native 返回的错误在调用边界保存，不能晚些时候重新读取 errno。
 
-在 `aarch64-apple-ios` 和 `aarch64-apple-ios-sim` 上，应用可以从源码构建 `concurrent`、`env`、`fs`、`io`、`memory`、`system` 和 `time` 包。路径沿用 POSIX 字节，`homeDirectory()` 与 `temporaryDirectory()` 分别取 Foundation 提供的应用容器主目录和临时目录。`executablePath()` 返回宿主可执行文件的实际路径。随包资源由宿主从 `NSBundle` 取得文件系统路径并交给 `Path` 读取。`native-app` 的 `arguments()` 为空，见语言规范 12.4.4。`process`、`net`、`random` 和终端作业控制不在这两个目标的源集合中。
+在 `aarch64-apple-ios` 和 `aarch64-apple-ios-sim` 上，预编译库提供 `concurrent`、`env`、`fs`、`io`、`memory`、`net`、`random`、`system` 和 `time` 包。路径沿用 POSIX 字节，`homeDirectory()` 与 `temporaryDirectory()` 分别取 Foundation 提供的应用容器主目录和临时目录。`executablePath()` 返回宿主可执行文件的实际路径。随包资源由宿主从 `NSBundle` 取得文件系统路径并交给 `Path` 读取。`native-app` 的 `arguments()` 为空，见语言规范 12.4.4。同步网络使用 POSIX 名称解析和 BSD socket，支持 IPv4、IPv6 和 UDP。进程和终端作业控制由桌面目标提供。
 
 库行为通过同 Cone 的 `tests/` 和 `scoop test` 验证；编译错误、真实产物消费及 GC／ABI／进程边界保留必要 fixture。普通库代码不要求重复整个编译器验收。原始验证日志不进入仓库，仅记录结果概要。
 
@@ -272,7 +272,7 @@ TimeMark.elapsedNow() 为 `source.markNow() - this`。measureTime(source: TimeSo
 
 `scoop.platform.random.SystemRandom` 实现 scoop.random.Random，nextBits 按 0..32 的既有合同返回位值；0 不调用 OS。覆盖 nextBytes(size) 与 nextBytes(MutableArray, fromIndex, toIndex) 的批量路径，不逐字节请求。fill(buffer: NativeByteBuffer, count: Long = buffer.writableBytes) 检查当前尾部容量，返回成功填充数量；零请求不执行 native 操作。
 
-Linux 使用 getrandom、Darwin 使用 getentropy，按目标单次上限分块并重试未产生数据的 EINTR；允许短结果后继续。NativeByteBuffer 每次只提交本次成功的前缀，后续失败保留已提交进度，未初始化尾部仍不可读；数组失败保留已写区间。native 正请求无进度作为 IO 错误处理，不忙循环或退化为 PRNG。所有系统熵操作使用 NativeSafe，可以与 GC 并行。Uuid.random(SystemRandom) 与既有 Random 默认方法沿普通接口组合，不增加隐式随机源或密码学算法。
+iOS 使用 Security 的 SecRandomCopyBytes，系统生成失败通过 POSIX EIO 报告。Linux 使用 getrandom、macOS 使用 getentropy，按目标单次上限分块并重试未产生数据的 EINTR；允许短结果后继续。NativeByteBuffer 每次只提交本次成功的前缀，后续失败保留已提交进度，未初始化尾部仍不可读；数组失败保留已写区间。native 正请求无进度作为 IO 错误处理，不忙循环或退化为 PRNG。所有系统熵操作使用 NativeSafe，可以与 GC 并行。Uuid.random(SystemRandom) 与既有 Random 默认方法沿普通接口组合，不增加隐式随机源或密码学算法。
 
 Windows 使用 BCryptGenRandom 的 BCRYPT_USE_SYSTEM_PREFERRED_RNG，按 ULONG 长度范围分块；失败同次返回原 NTSTATUS，成功后才提交本段进度。按 target 声明系统 bcrypt 导入库，不管理额外 provider handle 或使用 CRT PRNG 代替系统熵。
 

@@ -12,62 +12,67 @@ internal enum IoResult {
     Metadata(FileMetadata), Position(Long), Temporary(CreatedTemporaryFile), DirectoryName(
         OsString
     ),
-    TtyResize(Long, Long), TtyTimeout, TtySizeValue(TtySize), TtyMode(Boolean)
+    TtyResize(Long, Long), TtyTimeout, TtySizeValue(Long, Long, Long, Long), TtyMode(Boolean)
 }
 
-internal fun decodeEvent(record: NativeRecord): NativeEvent =
-    NativeEvent(
-        record.id,
-        when (record.kind) {
-            case 0 -> IoResult.Done
-            case 1 -> IoResult.Bytes(record.count)
-            case 2 -> IoResult.Eof
-            case 3 -> IoResult.Created(record.resource!!)
-            case 5 -> IoResult.Failed(
-                NativeError(NativeErrorDomain.PosixErrno, record.code),
-                record.count
-            )
-            case 6 -> IoResult.Addresses(record.resource)
-            case 7 -> IoResult.Failed(
-                NativeError(
-                    NativeErrorDomain.AddressResolution,
-                    record.code,
-                    if (record.count < 0L)
-                        None
-                    else
-                        Some(record.count.toInt())
-                ),
-                0L
-            )
-            case 8 -> IoResult.Packet(takeDatagram(record.resource!!))
-            case 9 -> IoResult.Failed(
-                NativeError(NativeErrorDomain.Win32, record.code),
-                record.count
-            )
-            case 10 -> IoResult.Failed(
-                NativeError(NativeErrorDomain.Winsock, record.code),
-                record.count
-            )
-            case 11 -> IoResult.Failed(
-                NativeError(NativeErrorDomain.NtStatus, record.code),
-                record.count
-            )
-            // File and directory events: 0x100..0x1ff, matching native/loop.h.
-            case 0x100 -> IoResult.Metadata(takeFileMetadata(record.resource!!))
-            case 0x101 -> IoResult.Position(record.count)
-            case 0x102 -> IoResult.Temporary(takeTemporaryFile(record.resource!!))
-            case 0x103 -> IoResult.DirectoryName(takeDirectoryName(record.resource!!))
-            // TTY events: 0x200..0x2ff, matching native/loop.h.
-            case 0x200 -> IoResult.TtyResize(record.count shr 32L, record.count and 4294967295L)
-            case 0x201 -> IoResult.TtyTimeout
-            else -> throw IllegalStateException(Some("invalid native I/O event"))
-        }
-    )
-
-internal fun resultProgress(result: IoResult): Long =
-    when (result) {
-        case Bytes(val count) -> count
-        case Packet(val value) -> value.count
-        case Failed(_, val count) -> count
-        case _ -> 0L
+internal fun decodeEvent(record: NativeRecord): NativeEvent = NativeEvent(
+    record.id,
+    when (record.kind) {
+        case 0 -> IoResult.Done
+        case 1 -> IoResult.Bytes(record.count)
+        case 2 -> IoResult.Eof
+        case 3 -> IoResult.Created(record.resource!!)
+        case 5 ->
+            IoResult
+                .Failed(
+                    NativeError(NativeErrorDomain.PosixErrno, record.code),
+                    record.count
+                )
+        case 6 -> IoResult.Addresses(record.resource)
+        case 7 ->
+            IoResult
+                .Failed(
+                    NativeError(
+                        NativeErrorDomain.AddressResolution,
+                        record.code,
+                        if (record.count < 0L) None else Some(record.count.toInt())
+                    ),
+                    0L
+                )
+        case 8 -> IoResult.Packet(takeDatagram(record.resource!!))
+        case 9 ->
+            IoResult
+                .Failed(
+                    NativeError(NativeErrorDomain.Win32, record.code),
+                    record.count
+                )
+        case 10 ->
+            IoResult
+                .Failed(
+                    NativeError(NativeErrorDomain.Winsock, record.code),
+                    record.count
+                )
+        case 11 ->
+            IoResult
+                .Failed(
+                    NativeError(NativeErrorDomain.NtStatus, record.code),
+                    record.count
+                )
+        // File and directory events: 0x100..0x1ff, matching native/loop.h.
+        case 0x100 -> IoResult.Metadata(takeFileMetadata(record.resource!!))
+        case 0x101 -> IoResult.Position(record.count)
+        case 0x102 -> IoResult.Temporary(takeTemporaryFile(record.resource!!))
+        case 0x103 -> IoResult.DirectoryName(takeDirectoryName(record.resource!!))
+        // TTY events: 0x200..0x2ff, matching native/loop.h.
+        case 0x200 -> IoResult.TtyResize(record.count shr 32L, record.count and 4294967295L)
+        case 0x201 -> IoResult.TtyTimeout
+        else -> throw IllegalStateException(Some("invalid native I/O event"))
     }
+)
+
+internal fun resultProgress(result: IoResult): Long = when (result) {
+    case Bytes(val count) -> count
+    case Packet(val value) -> value.count
+    case Failed(_, val count) -> count
+    case _ -> 0L
+}

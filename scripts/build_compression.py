@@ -22,8 +22,9 @@ from build_support import (
     save_record,
 )
 from compression_backends import PACKAGES
-from target_catalog import NATIVE_TARGETS as TARGETS
-from target_catalog import native_configuration
+from target_catalog import IOS_NATIVE_TARGETS, NATIVE_TARGETS, ios_sdk, native_configuration
+
+TARGETS = NATIVE_TARGETS | IOS_NATIVE_TARGETS
 
 
 def prepare(package, args):
@@ -46,7 +47,13 @@ def prepare(package, args):
         "cc": args.cc or default_cc,
         "prefix": str(prefix),
         "package": package,
-        "deployment": os.environ.get("MACOSX_DEPLOYMENT_TARGET") if host == "Darwin" else None,
+        "deployment": os.environ.get(
+            "IPHONEOS_DEPLOYMENT_TARGET"
+            if args.target in IOS_NATIVE_TARGETS
+            else "MACOSX_DEPLOYMENT_TARGET"
+        )
+        if host == "Darwin"
+        else None,
         "environment": {
             name: os.environ.get(name)
             for name in (
@@ -113,7 +120,6 @@ def prepare(package, args):
         directory.mkdir()
     scratch.mkdir(exist_ok=True)
     release = tomllib.loads(RELEASE_CONFIG.read_text())["targets"][args.target]
-    darwin = native_configuration(args.target)["os"] == "darwin"
     options = dict(
         package["options"],
         CMAKE_C_COMPILER=cc,
@@ -147,11 +153,13 @@ def prepare(package, args):
             if msvc:
                 options["ZSTD_USE_STATIC_RUNTIME"] = "OFF"
             tools.append(cxx)
-    if darwin:
+    if host == "Darwin":
         options["CMAKE_OSX_ARCHITECTURES"] = apple_architecture(
             native_configuration(args.target)["arch"]
         )
         options["CMAKE_OSX_DEPLOYMENT_TARGET"] = inputs["deployment"] or release["minimum_os"]
+        if args.target in IOS_NATIVE_TARGETS:
+            options.update(CMAKE_SYSTEM_NAME="iOS", CMAKE_OSX_SYSROOT=ios_sdk(args.target))
     environment = dict(os.environ, TMPDIR=str(scratch), TEMP=str(scratch), TMP=str(scratch))
     if host == "Windows":
         environment["PATH"] = str(Path(cc).parent) + os.pathsep + environment["PATH"]

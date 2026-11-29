@@ -1,0 +1,25 @@
+package scoop.readline
+
+import scoop.platform.io.*
+import scoop.platform.env.environmentVariable
+import scoop.terminal.TerminalSession
+import scoop.terminal.StandardStream
+import scoop.terminal.isTerminal
+import scoop.time.Duration
+
+internal fun Editor.readDefaultLine(prompt: String, initial: String, cursor: Long): String {
+    val term = environmentVariable("TERM")
+    val dumb = term != None && term!!.display() == "dumb"
+    if (!isTerminal(StandardStream.Input) || dumb) {
+        return readLineFrom(
+            standardInput,
+            standardOutput,
+            if (dumb) prompt else ""
+        )
+    }
+    return TerminalSession
+        .open(
+            Duration.milliseconds(config.keySequenceTimeoutMilliseconds)
+        )
+        .use { terminal -> readTerminal(terminal, prompt, start(initial, cursor)) }
+}

@@ -7,6 +7,7 @@ import plistlib
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -14,6 +15,7 @@ ROOT = HERE.parent.parent
 MODULE = "ScoopProbe"
 TARGETS = {"simulator": "aarch64-apple-ios-sim", "device": "aarch64-apple-ios"}
 PROBES = {
+    "network": (HERE / "network/cone", HERE / "network/NetworkProbe.h"),
     "asyncio": (HERE / "asyncio/cone", HERE / "asyncio/AsyncResult.h"),
     "callbacks": (HERE / "cone", HERE / "ScoopHostApi.h"),
     "protected": (HERE / "protected-data/cone", HERE / "protected-data/ProtectedDataApi.h"),
@@ -26,6 +28,7 @@ PROBES = {
 
 
 SCENE_DELEGATES = {
+    "network": "NetworkScene",
     "protected": "ProtectedDataScene",
     "window": "WindowProbeScene",
     "surface": "SurfaceProbeScene",
@@ -220,6 +223,50 @@ def exercise(simulator, identifier, expected, *args, gc_stress=True):
         raise RuntimeError(f"{identifier} did not report {expected}")
 
 
+def exercise_network_lifecycle(simulator, identifier, log, system_url=None):
+    launch = ["xcrun", "simctl", "launch"]
+    with (
+        log.open("w") as output,
+        subprocess.Popen(
+            [
+                *launch,
+                "--console",
+                "--terminate-running-process",
+                simulator,
+                identifier,
+                "--lifecycle",
+                *(["--system-url", system_url] if system_url else []),
+            ],
+            stdout=output,
+            stderr=subprocess.STDOUT,
+        ) as process,
+    ):
+        try:
+            for marker, app in (
+                ("scoop-ios-network-ready", "com.apple.Preferences"),
+                ("scoop-ios-network-background", identifier),
+            ):
+                deadline = time.monotonic() + 45
+                while marker not in log.read_text().splitlines():
+                    if process.poll() is not None or time.monotonic() >= deadline:
+                        raise RuntimeError(
+                            f"{identifier} did not report {marker}\n{log.read_text()}"
+                        )
+                    time.sleep(0.1)
+                run(*launch, simulator, app)
+            process.wait(timeout=45)
+        finally:
+            if process.poll() is None:
+                process.kill()
+                subprocess.run(["xcrun", "simctl", "terminate", simulator, identifier], check=False)
+    result = log.read_text()
+    print(result, end="", flush=True)
+    if process.returncode or "scoop-ios-network-ok" not in result.splitlines():
+        raise RuntimeError(f"{identifier} failed the foreground download")
+    if system_url and "scoop-ios-system-https-ok" not in result.splitlines():
+        raise RuntimeError(f"{identifier} failed the system trust download")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--simulator", required=True, help="booted Simulator UDID")
@@ -227,6 +274,9 @@ def main():
     parser.add_argument("--sysroot", type=Path, default=ROOT / "sysroot")
     parser.add_argument("--binaries", type=Path, default=ROOT / "target/release")
     parser.add_argument("--linker", type=Path, required=True, help="LLVM 22.1 Mach-O LLD")
+    parser.add_argument(
+        "--system-url", help="also download a system-trusted HTTPS URL with --network"
+    )
     parser.add_argument(
         "--include-device", action="store_true", help="also build the device slice and hosts"
     )
@@ -251,6 +301,13 @@ def main():
         dest="probe",
         const="asyncio",
         help="exercise structured timers and cancellation on the main dispatch queue",
+    )
+    probes.add_argument(
+        "--network",
+        action="store_const",
+        dest="probe",
+        const="network",
+        help="exercise foreground HTTPS and GCD I/O in a UIKit scene",
     )
     parser.set_defaults(probe="callbacks")
     probes.add_argument(
@@ -282,6 +339,8 @@ def main():
         help="mount and interact with real Scoop controls on the simulator",
     )
     args = parser.parse_args()
+    if args.system_url and args.probe != "network":
+        parser.error("--system-url requires --network")
     work = args.work_dir.resolve()
     work.mkdir(parents=True, exist_ok=False)
     variants = ("simulator", "device") if args.include_device else ("simulator",)
@@ -311,6 +370,10 @@ def main():
                 "-only-testing:InteractionTests/InteractionTests/testUiControls",
                 "-derivedDataPath",
                 work / "xctest",
+            )
+        elif language == "network":
+            exercise_network_lifecycle(
+                args.simulator, identifier, work / "network.log", args.system_url
             )
         elif args.probe != "callbacks":
             marker = "protected-data" if language == "protected" else language

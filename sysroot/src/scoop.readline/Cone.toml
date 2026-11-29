@@ -6,6 +6,17 @@ name = "scoop.readline"
 version = "0.1.0"
 kind = "library"
 
+[[sources]]
+path = "src"
+
+[[sources]]
+path = "platform/desktop"
+when = { os = ["darwin", "linux", "windows"] }
+
+[[sources]]
+path = "platform/ios"
+when = { os = "ios" }
+
 [[test.sources]]
 path = "tests"
 
@@ -17,6 +28,10 @@ when = { os = ["darwin", "linux"] }
 path = "test-platform/windows"
 when = { os = "windows" }
 
+[[test.sources]]
+path = "test-platform/desktop"
+when = { os = ["darwin", "linux", "windows"] }
+
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
 "scoop:scoop.std" = "0.1.0"
@@ -26,4 +41,4 @@ when = { os = "windows" }
 
 [test-dependencies]
 "scoop:scoop.test" = "0.1.0"
-"scoop.tests:readline-native" = { version = "0.1.0", path = "test-native" }
+"scoop.tests:readline-native" = { version = "0.1.0", path = "test-native", when = { os = ["darwin", "linux", "windows"] } }

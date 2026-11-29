@@ -18,7 +18,7 @@ Scoop 尚未发布任何版本。语言、库 API、runtime ABI、native 产物�
 
 | 已有实现 | 可复用的事实 | 窗口层的责任 |
 | --- | --- | --- |
-| [PlatformEventLoop](../../sysroot/src/scoop.asyncio/src/platform_event_loop.scoop) | 单次 run／attach；attach 捕获 Context；初始化失败回滚 | 从主线程、当前 Job 外安装，不在窗口事件内再启动 loop |
+| [PlatformEventLoop](../../sysroot/src/scoop.asyncio/platform/desktop/platform_event_loop.scoop) | 单次 run／attach；attach 捕获 Context；初始化失败回滚 | 从主线程、当前 Job 外安装，不在窗口事件内再启动 loop |
 | [LoopDriver](../../sysroot/src/scoop.asyncio/src/loop/loop_drive.scoop) | 有限批次、非阻塞 pump、阻止递归进入 | 宿主保留原生输入和重绘的执行机会 |
 | [LoopMailbox](../../sysroot/src/scoop.asyncio/src/loop/loop_mailbox.scoop) | post 经根 continuation 执行；取消交给 owner | 直接复用任务、Context 和取消规则，不另建 GUI Job |
 | [EventLoopSession](../../sysroot/src/scoop.asyncio/src/loop/event_loop_session.scoop) | I/O 排空后注销 watch，再销毁并通知 onClosed | 在 onClosed 之前维持原生主循环 |

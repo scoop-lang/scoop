@@ -1,7 +1,7 @@
 /* Isolate a real platform trust evaluation without changing machine policy. */
 #include "../../native/system.h"
 #include <stdlib.h>
-#ifdef SCOOP_TARGET_OS_DARWIN
+#if defined(SCOOP_TARGET_OS_DARWIN) || defined(SCOOP_TARGET_OS_IOS)
 #include "../../native/verification_darwin.h"
 #elif defined(SCOOP_TARGET_OS_WINDOWS)
 #include "../../native/verification_windows.h"
@@ -11,7 +11,7 @@ int scoop_test_tls_isolated_verify(ScoopTlsVerification *work,
                                    uint64_t anchor) {
   X509 *root = (X509 *)(uintptr_t)anchor;
   ERR_clear_error();
-#ifdef SCOOP_TARGET_OS_DARWIN
+#if defined(SCOOP_TARGET_OS_DARWIN) || defined(SCOOP_TARGET_OS_IOS)
   SecTrustRef trust = scoop_tls_darwin_trust(work, &work->result);
   if (trust) {
     unsigned char *der = NULL;

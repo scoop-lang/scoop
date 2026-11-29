@@ -4,9 +4,9 @@
 
 ## Unix 文件系统
 
-`scoop.os.nix.fs` 在 macOS 和 Linux GNU、musl 上由 `scoop.os.nix` 提供。`Path.unixMetadata(followLinks: Boolean = true): UnixFileMetadata` 返回一次 stat 或 lstat 的快照。值类型字段为 `basic: FileMetadata`、`userId: UInt`、`groupId: UInt`、`deviceId: ULong`、`inode: ULong`、`linkCount: Long`。basic 与其他字段取自同一份结果。设备号按目标位宽保留全部位再零扩展，链接数超出 Long 抛 ArithmeticException。关闭跟随只观察最后一个路径分量自身，悬空符号链接也可观察。
+`scoop.os.nix.fs` 在 macOS、iOS 设备与模拟器及 Linux GNU、musl 上由 `scoop.os.nix` 提供。`Path.unixMetadata(followLinks: Boolean = true): UnixFileMetadata` 返回一次 stat 或 lstat 的快照。值类型字段为 `basic: FileMetadata`、`userId: UInt`、`groupId: UInt`、`deviceId: ULong`、`inode: ULong`、`linkCount: Long`。basic 与其他字段取自同一份结果。设备号按目标位宽保留全部位再零扩展，链接数超出 Long 抛 ArithmeticException。关闭跟随只观察最后一个路径分量自身，悬空符号链接也可观察。
 
-`Path.createFifo(mode: Int)` 创建命名管道节点并返回 Unit。mode 要求位于 0 到 0xfff，实际权限受 umask 影响。路径按原始字节传递，系统失败抛 PlatformException，包含 PosixErrno 和原始路径。重复创建保留 EEXIST。节点的打开、读写与删除使用已有 File 和 Path 操作。
+`Path.createFifo(mode: Int)` 创建命名管道节点并返回 Unit。mode 要求位于 0 到 0xfff，实际权限受 umask 影响。路径按原始字节传递，系统失败抛 PlatformException，包含 PosixErrno 和原始路径。重复创建保留 EEXIST。节点的打开、读写与删除使用已有 File 和 Path 操作。iOS 由应用沙箱决定路径是否可用及是否允许创建 FIFO，系统拒绝时保留 errno。
 
 首版 Unix 扩展的进程边界排除 `fork()`。Scoop 子进程继续执行 managed 代码所需的运行时语义留待单独设计。
 

@@ -65,7 +65,10 @@ class ManifestTests(unittest.TestCase):
             package_manifest.write(root / "manifest.toml", merged)
             actual = tomllib.loads((root / "manifest.toml").read_text())
             self.assertEqual(set(actual["hosts"]), set(hosts))
-            self.assertEqual(set(actual["targets"]), set(TARGETS))
+            distributed = {
+                target for host in hosts for target in host_definition(host)["distribution_targets"]
+            }
+            self.assertEqual(set(actual["targets"]), distributed)
             self.assertEqual(actual["hosts"]["aarch64-apple-darwin"]["ios"], "ios")
             self.assertEqual(
                 [h for h, info in actual["hosts"].items() if "ios" in info],
