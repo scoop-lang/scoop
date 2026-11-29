@@ -70,6 +70,10 @@ class SysrootSelectionTests(unittest.TestCase):
                 "scoop.ui",
                 "scoop.ui.style",
                 "scoop.ui.style.shadcn",
+                "scoop.ui.style.macos",
+                "scoop.ui.style.material",
+                "scoop.ui.style.fluent",
+                "scoop.ui.style.liquidglass",
                 "scoop.ui.component",
             },
         )

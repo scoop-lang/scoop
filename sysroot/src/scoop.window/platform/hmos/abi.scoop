@@ -77,7 +77,8 @@ internal fun hmosSceneUpdate(
     screenX: Double,
     screenY: Double,
     viewportWidth: Int,
-    viewportHeight: Int
+    viewportHeight: Int,
+    reduceMotion: Int
 ): Long
 
 @Extern(name = "scoop_window_hmos_snapshot")

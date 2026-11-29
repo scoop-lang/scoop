@@ -89,8 +89,8 @@ std::shared_ptr<Host> lookup(const char *instance);
 ArkUI_AccessibilityProviderCallbacksWithInstance &callbacks();
 bool fill(const Projection &projection, int64_t number, Info *info,
           bool screenCoordinates = false);
-bool navigable(const swax::State &state);
-std::vector<ArkUI_AccessibleAction> actions(const swax::State &state);
+int activation(const swax::State &state);
+bool navigable(const Projection &projection, int64_t number);
 int perform(const char *instance, int64_t id, Action action,
             ArkUI_AccessibilityActionArguments *arguments);
 int clearFocus(const char *instance);

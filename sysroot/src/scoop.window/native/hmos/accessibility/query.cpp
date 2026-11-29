@@ -40,7 +40,13 @@ int findById(const char *instance, int64_t id,
     }
     if (mode &
         ARKUI_ACCESSIBILITY_NATIVE_SEARCH_MODE_PREFETCH_RECURSIVE_CHILDREN) {
-      auto descendants = p.order(*number);
+      // ArkUI batch consumers expect siblings to be adjacent in the result.
+      // Keep the depth-first semantic order for focus navigation separately.
+      std::vector<int64_t> descendants{*number};
+      for (size_t index = 0; index < descendants.size(); ++index) {
+        auto children = p.children(descendants[index]);
+        descendants.insert(descendants.end(), children.begin(), children.end());
+      }
       values.insert(values.end(), descendants.begin(), descendants.end());
     } else if (mode &
                ARKUI_ACCESSIBILITY_NATIVE_SEARCH_MODE_PREFETCH_CHILDREN) {
@@ -115,7 +121,7 @@ int nextFocus(const char *instance, int64_t id,
           passed = true;
           continue;
         }
-        if (passed && next && navigable(*p.tree->nodes.at(next))) {
+        if (passed && next && navigable(p, next)) {
           candidate = next;
           break;
         }
@@ -127,7 +133,7 @@ int nextFocus(const char *instance, int64_t id,
       double distance = std::numeric_limits<double>::infinity();
       for (auto next : ordered) {
         const auto &state = *p.tree->nodes.at(next);
-        if (!next || next == *number || !navigable(state))
+        if (!next || next == *number || !navigable(p, next))
           continue;
         const auto dx = state.data.visible_x + state.data.visible_width / 2 - x;
         const auto dy =

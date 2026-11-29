@@ -208,13 +208,11 @@ void scoop_window_hmos_scene_destroy(void *pointer) {
   swh_text_close(window);
   delete window;
 }
-int64_t scoop_window_hmos_scene_update(void *pointer, double scale,
-                                       int foreground, int focused, int dark,
-                                       double top, double left, double bottom,
-                                       double right, double textScale,
-                                       double screenX, double screenY,
-                                       int32_t viewportWidth,
-                                       int32_t viewportHeight) {
+int64_t scoop_window_hmos_scene_update(
+    void *pointer, double scale, int foreground, int focused, int dark,
+    double top, double left, double bottom, double right, double textScale,
+    double screenX, double screenY, int32_t viewportWidth,
+    int32_t viewportHeight, int32_t reduceMotion) {
   auto *window = static_cast<SWHWindow *>(pointer);
   if (!std::isfinite(scale) || scale <= 0)
     return -4;
@@ -259,8 +257,11 @@ int64_t scoop_window_hmos_scene_update(void *pointer, double scale,
       swh_emit(window, 101);
     if (suspended)
       swh_emit(window, 102);
-    if (textScale != window->app->preferences.text_scale_factor) {
-      window->app->preferences.text_scale_factor = textScale;
+    auto &preferences = window->app->preferences;
+    if (textScale != preferences.text_scale_factor ||
+        reduceMotion != preferences.reduce_motion) {
+      preferences.text_scale_factor = textScale;
+      preferences.reduce_motion = reduceMotion;
       swh_emit(window, 104);
     }
     return 0;

@@ -62,3 +62,13 @@ window / surface / window.asyncio / ui / component / style / shadcn 的 OHOS rel
 API 26 模拟器上的原生 Dialog 生命周期回调没有返回注册的 userdata，菜单改用实际 root 节点的布局 / 消失事件管理定位和退休。菜单可在键盘上方滚动；触觉请求的设备操作失败按现有合同返回 Unavailable，不宣称验证了物理振动。HDC 按键不提供 Unicode，公共字符接口验证不能替代真实外接键盘布局；窄遮挡注入也不替代真实浮动输入法模式。完整语义编辑 / 滚动与真机屏幕朗读继续在 U5 及后续设备验收处理。
 
 受影响的 OHOS GUI 库 release 构建、生产与 HAP 原生代码严格编译 / 格式、Scoop 格式、Python Ruff、window API 文档生成和新增接口查询通过。资源集合仍为 38 库。原始日志和截图保存在仓库外，生成工程、安装应用及设备临时文件清理后继续复用依赖缓存。
+
+## U5：完整语义与系统适配
+
+2026-11-30 完成。原生语义批量查询按广度优先返回相邻兄弟节点，符合系统消费者的遍历方式，普通语义身份与焦点导航保持原顺序。滚动容器从实际可滚动的子滚动条投影动作；编辑器的辅助点击转为输入焦点。HarmonyViewState 增加可选 reduceMotion，字体比例和减少动态共同发布现有 InteractionPreferencesChanged。其余四套共享主题选入 HMOS，正式资源集合增至 base 27 加 GUI 15，共 42 库。
+
+[语义与配置 HAP](../../tests/hmos-native-app/accessibility/README.md)从全新工程构建通过：系统查询多个编辑器、滚动区域与按钮；独立线程执行辅助焦点、清除、输入焦点、设置文字、反向 UTF-16 选择、光标与非法边界、受保护字段拒绝、按钮激活和双向滚动；节点原生 ID 保持稳定，关闭后旧动作被拒绝。参数动作通过测试自有的 SDK 参数读取适配进入实际注册回调，不等同于完整屏幕朗读服务验收。
+
+正式应用配置 API 将字体比例从 1.0 改为 1.6，布局、语义边界和实际触摸一起更新；深色模式、阿拉伯语 RTL / locale 及恢复通过。配置必须消费 onConfigurationUpdate 的参数，同步通知中 context.config 可能仍是旧值。五套主题实际出图且保留文本和模型，Surface 重建后语义树仍完整。截图确认中文、emoji、RTL、主题颜色和几何变化；减少动态读取当前系统值，高对比度与减少透明度仍为 None，不从主题猜测。
+
+window 及依赖、四套主题的 OHOS release 构建，生产 / 探针原生严格编译与格式、Scoop 格式及 Python Ruff 通过。 window API 文档生成与 reduceMotion 查询、准备脚本 8 项测试及实际 GUI staging 通过，收集 15 个 slib、Skia 和许可。旋转、density 与已呈现几何复用 U2 / U3 的验证；真实屏幕朗读、减少动态设置切换及其他设备仍列后续验收。临时 HAP 与安装应用已清理，日志和截图保留在仓库外。

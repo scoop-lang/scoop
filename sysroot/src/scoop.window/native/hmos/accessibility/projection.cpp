@@ -55,20 +55,46 @@ std::vector<int64_t> Projection::order(int64_t number) const {
   }
   return result;
 }
-bool navigable(const swax::State &state) {
+int32_t capabilities(const Projection &p, int64_t number) {
+  const auto &data = p.tree->nodes.at(number)->data;
+  int32_t result = data.actions;
+  if (data.role == 4 || data.role == 5)
+    for (auto child : p.children(number)) {
+      const auto &bar = p.tree->nodes.at(child)->data;
+      if (bar.role == 6 && (bar.flags & SWAXHasScrollRange) &&
+          !(bar.flags & SWAXIgnored))
+        result |= bar.actions & (256 | 512);
+    }
+  return result;
+}
+int activation(const swax::State &state) {
+  const auto &data = state.data;
+  return data.actions & 1                       ? 0
+         : data.actions & 2                     ? 1
+         : data.actions & 16384                 ? 15
+         : data.actions & 32768                 ? (data.expanded == 1 ? 18 : 17)
+         : data.role == 4 && (data.actions & 8) ? 3
+                                                : -1;
+}
+bool navigable(const Projection &p, int64_t number) {
+  const auto &state = *p.tree->nodes.at(number);
   const auto &data = state.data;
   if (!data.visible || (data.flags & (SWAXHidden | SWAXIgnored)))
     return false;
   if (data.role == 27)
     return false;
   if (data.role == 0 || data.role == 5 || data.role == 6)
-    return data.actions || state.text[0] || state.text[1] || state.text[3];
+    return capabilities(p, number) || state.text[0] || state.text[1] ||
+           state.text[3];
   return true;
 }
-std::vector<ArkUI_AccessibleAction> actions(const swax::State &state) {
+std::vector<ArkUI_AccessibleAction> actions(const Projection &p,
+                                            int64_t number) {
+  const auto &state = *p.tree->nodes.at(number);
+  const auto available = capabilities(p, number);
   const auto &data = state.data;
   std::vector<ArkUI_AccessibleAction> result;
-  if (navigable(state)) {
+  if (navigable(p, number)) {
     result.push_back(
         {ARKUI_ACCESSIBILITY_NATIVE_ACTION_TYPE_GAIN_ACCESSIBILITY_FOCUS,
          "Focus"});
@@ -76,16 +102,16 @@ std::vector<ArkUI_AccessibleAction> actions(const swax::State &state) {
         {ARKUI_ACCESSIBILITY_NATIVE_ACTION_TYPE_CLEAR_ACCESSIBILITY_FOCUS,
          "Clear focus"});
   }
-  if (data.actions & (1 | 2 | 16384 | 32768))
+  if (activation(state) >= 0)
     result.push_back(
         {ARKUI_ACCESSIBILITY_NATIVE_ACTION_TYPE_CLICK, "Activate"});
   if (data.actions & 64)
     result.push_back(
         {ARKUI_ACCESSIBILITY_NATIVE_ACTION_TYPE_LONG_CLICK, "Context menu"});
-  if (data.actions & (512 | 4096))
+  if (available & (512 | 4096))
     result.push_back(
         {ARKUI_ACCESSIBILITY_NATIVE_ACTION_TYPE_SCROLL_FORWARD, "Forward"});
-  if (data.actions & (256 | 8192))
+  if (available & (256 | 8192))
     result.push_back(
         {ARKUI_ACCESSIBILITY_NATIVE_ACTION_TYPE_SCROLL_BACKWARD, "Backward"});
   if ((data.actions & 4) && !(data.flags & SWAXReadOnly))
@@ -142,10 +168,12 @@ bool fill(const Projection &p, int64_t number, Info *info,
     OH_ArkUI_AccessibilityElementInfoSetComponentIdentifier(
         info, state.text[2]->c_str());
   OH_ArkUI_AccessibilityElementInfoSetAccessibilityLevel(
-      info, number && navigable(state) ? "yes" : "no");
+      info, number && navigable(p, number) ? "yes" : "no");
   const bool available =
       number ? data.visible && p.view.visible : p.view.visible;
   OH_ArkUI_AccessibilityElementInfoSetVisible(info, available);
+  OH_ArkUI_AccessibilityElementInfoSetAccessibilityOpacity(
+      info, available ? 1.0f : 0.0f);
   OH_ArkUI_AccessibilityElementInfoSetEnabled(
       info, p.enabled && (data.flags & SWAXEnabled));
   OH_ArkUI_AccessibilityElementInfoSetCheckable(info, data.checked >= 0);
@@ -156,16 +184,15 @@ bool fill(const Projection &p, int64_t number, Info *info,
                                                                   number);
   OH_ArkUI_AccessibilityElementInfoSetAccessibilityFocused(
       info, p.accessibilityFocus == number);
-  OH_ArkUI_AccessibilityElementInfoSetClickable(
-      info, data.actions & (1 | 2 | 16384 | 32768));
+  OH_ArkUI_AccessibilityElementInfoSetClickable(info, activation(state) >= 0);
   OH_ArkUI_AccessibilityElementInfoSetLongClickable(info, data.actions & 64);
-  OH_ArkUI_AccessibilityElementInfoSetScrollable(info,
-                                                 data.actions & (256 | 512));
+  OH_ArkUI_AccessibilityElementInfoSetScrollable(info, capabilities(p, number) &
+                                                           (256 | 512));
   OH_ArkUI_AccessibilityElementInfoSetEditable(
       info, data.role == 4 && !(data.flags & SWAXReadOnly));
   OH_ArkUI_AccessibilityElementInfoSetIsPassword(info,
                                                  data.flags & SWAXProtected);
-  auto permitted = actions(state);
+  auto permitted = actions(p, number);
   if (!permitted.empty())
     OH_ArkUI_AccessibilityElementInfoSetOperationActions(
         info, static_cast<int32_t>(permitted.size()), permitted.data());

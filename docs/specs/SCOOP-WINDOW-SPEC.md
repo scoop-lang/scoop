@@ -420,6 +420,14 @@ UIKit 窗口在有前台焦点时可用反馈生成器提交触觉请求；返�
 
 宿主通过 `update(window, HarmonyViewState)` 发布实际显示比例、前台 / 焦点状态、主题与逻辑安全区。可选 `viewport: PhysicalSize?` 发布实际布局视口；未提供时使用 XComponent 的 Surface 尺寸。宿主应从 onAreaChange 换算并提供视口，因为系统可能不为零尺寸布局更新原生 Surface。窗口 metrics 使用该视口除以显示比例得到逻辑尺寸；触摸位置同样只换算一次。Surface 实际尺寸与视口尚不一致时暂缓绘制，Surface 不存在、零尺寸或后台时不可呈现；几何 / 活动状态变化通过公共事件发布。进程中的 Scoop 模块保持初始化，Surface 或页面重建不重新初始化 runtime。
 
+`HarmonyViewState.textScaleFactor` 来自实际 Configuration 的 fontSizeScale，与显示 density 分开；可选 `reduceMotion: Boolean?` 来自公开 accessibility 的 animation-reduce 查询 / 通知。两者更新现有 InteractionPreferences，变化时交付公共偏好事件；无法取得系统值的可选偏好保持 None，不根据主题猜测高对比度或透明度偏好。宿主在配置通知与布局变化时重新发布主题、density 和安全区。安全区是系统 avoid-area 与实际内容视口的相交边缘；外壳已经避开的系统栏不能再次作为 Scoop inset。
+
+应用语言 / locale 与布局方向由宿主从 Configuration / i18n 交给应用内容，使用已有 TextStyle.locale 和 direction(content, LayoutDirection)；它们不改变 Window 的输入坐标。应用需要在语言变化时更新自己的文本、主题文字样式与方向，不在窗口库中另建本地化中心。
+
+HMOS accessibility provider 的递归预取结果按广度优先排列，使同一父节点的孩子连续出现；系统批量查询依赖该排列来遍历兄弟节点。节点的父子顺序、稳定身份和辅助焦点导航仍沿用公共语义树，不能为查询排列改变阅读顺序。原生快照应明确发布节点可见性与 opacity，不能依赖 SDK ElementInfo 的透明默认值。
+
+输入框的辅助激活映射到公共 Focus 动作，辅助焦点与实际编辑焦点分别查询。Scroll / 可滚动输入框把实际子滚动条的能力暴露为系统 scrollForward / scrollBackward，优先使用纵轴，再用横轴；不选择 ignored 或没有真实范围的轴。系统选择与光标位置使用完整正文的 UTF-16 标量边界，受保护正文不对辅助文本查询暴露内容。
+
 `NativeWindowLease.handle.HarmonyOS(host)` 借用这一窗口连接的原生状态。渲染器用窗口库原生头中的 C 接口取得有引用的 `OHNativeWindow`、实际像素配置及 Surface 代次；lease 防止连接状态销毁，原生对象引用防止跨回调借用失效。绑定替换、Surface 销毁、尺寸或显示比例改变都会使已取得的旧配置失效。原生回调表具有静态存储期，解绑先撤销组件到连接的关联，晚到的回调无法再找到已退休连接。
 
 owner mailbox 使用宿主 libuv 的 `uv_async` 合并唤醒并排空队列；WindowDeadline 使用单次 `uv_timer`。关闭先清除托管回调，再关闭 native handle；native 状态保留到 `uv_close` 完成，不让已释放的 ForeignCallback 被再次调用。XComponent / VSync 回调不得跨 C ABI 抛出异常。目标的输入法、剪贴板、无障碍和系统偏好遵守前述公共模型，按[鸿蒙 UI 实施记录](../harmonyos/UI-IMPLEMENTATION.md)区分已验证范围。

@@ -43,11 +43,13 @@ int scroll(const std::shared_ptr<swax::Tree> &tree, int64_t number,
       return tree->perform(number, step);
     auto children = snapshot->children.find(number);
     if (children != snapshot->children.end()) {
-      for (int axis : {1, 0})
+      for (int axis : {2, 1})
         for (auto child : children->second) {
           auto bar = tree->state(child);
           if (bar && bar->data.role == 6 &&
               bar->data.scroll_orientation == axis &&
+              (bar->data.flags & SWAXHasScrollRange) &&
+              !(bar->data.flags & (SWAXHidden | SWAXIgnored)) &&
               (bar->data.actions & swax::actionCapability(action)))
             return tree->perform(child, action);
         }
@@ -78,16 +80,12 @@ int perform(const char *instance, int64_t id, Action action,
     const auto &data = state->data;
     switch (action) {
     case ARKUI_ACCESSIBILITY_NATIVE_ACTION_TYPE_GAIN_ACCESSIBILITY_FOCUS:
-      return navigable(*state) && host->focus(*number) ? 1 : 5;
+      return navigable(*projection, *number) && host->focus(*number) ? 1 : 5;
     case ARKUI_ACCESSIBILITY_NATIVE_ACTION_TYPE_CLEAR_ACCESSIBILITY_FOCUS:
       return projection->accessibilityFocus == *number && host->focus(-1) ? 1
                                                                           : 5;
     case ARKUI_ACCESSIBILITY_NATIVE_ACTION_TYPE_CLICK: {
-      const int invoke = data.actions & 1       ? 0
-                         : data.actions & 2     ? 1
-                         : data.actions & 16384 ? 15
-                         : data.actions & 32768 ? (data.expanded == 1 ? 18 : 17)
-                                                : -1;
+      const int invoke = activation(*state);
       if (invoke < 0)
         return 3;
       const int completed = tree->perform(*number, invoke);
