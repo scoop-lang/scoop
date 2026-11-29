@@ -19,7 +19,7 @@ WINDOWS = "x86_64-pc-windows-msvc-ucrt"
 
 
 class SysrootSelectionTests(unittest.TestCase):
-    def test_hmos_asyncio_base_uses_its_own_os_and_complete_dependency_graph(self):
+    def test_hmos_base_uses_its_own_os_and_complete_dependency_graph(self):
         target = "aarch64-unknown-linux-ohos"
         with tempfile.TemporaryDirectory() as temporary:
             order = cone_order(prepare_sysroot.ROOT / "sysroot", Path(temporary), target)
@@ -32,11 +32,19 @@ class SysrootSelectionTests(unittest.TestCase):
                 "scoop.platform",
                 "scoop.concurrent",
                 "scoop.asyncio",
+                "scoop.cli",
+                "scoop.json",
+                "scoop.log",
+                "scoop.log.console",
+                "scoop.math",
+                "scoop.regex",
             },
         )
         self.assertEqual(order[0], "scoop.core")
         self.assertLess(order.index("scoop.platform"), order.index("scoop.concurrent"))
         self.assertLess(order.index("scoop.concurrent"), order.index("scoop.asyncio"))
+        self.assertLess(order.index("scoop.platform"), order.index("scoop.log"))
+        self.assertLess(order.index("scoop.log"), order.index("scoop.log.console"))
         self.assertTrue(prepare_sysroot.matches_target({"os": "hmos", "env": "ohos"}, target))
         self.assertFalse(prepare_sysroot.matches_target({"os": "linux"}, target))
 

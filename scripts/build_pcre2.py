@@ -22,9 +22,15 @@ from build_support import (
     reusable,
     save_record,
 )
-from target_catalog import IOS_NATIVE_TARGETS, NATIVE_TARGETS, ios_sdk, native_configuration
+from target_catalog import (
+    HMOS_TARGET,
+    IOS_NATIVE_TARGETS,
+    NATIVE_TARGETS,
+    ios_sdk,
+    native_configuration,
+)
 
-TARGETS = NATIVE_TARGETS | IOS_NATIVE_TARGETS
+TARGETS = NATIVE_TARGETS | IOS_NATIVE_TARGETS | {HMOS_TARGET: (None, "clang")}
 
 VERSION = "10.49"
 
@@ -57,6 +63,7 @@ def prepare(args):
         "target_configuration": native_configuration(args.target),
         "prefix": str(prefix),
         "cc": args.cc or default_cc,
+        "native_sysroot": str(args.native_sysroot) if args.target == HMOS_TARGET else None,
         "options": OPTIONS,
         "path": os.environ.get("PATH"),
         "msvc_environment": {
@@ -82,8 +89,9 @@ def prepare(args):
     cmake = shutil.which("cmake")
     if not cc or not cmake:
         raise ValueError("the selected C compiler and cmake must be installed")
-    ninja = shutil.which("ninja") if host == "Windows" else None
-    if host == "Windows" and not ninja:
+    windows_host = platform.system() == "Windows"
+    ninja = shutil.which("ninja") if windows_host else None
+    if windows_host and not ninja:
         raise ValueError("Windows PCRE2 preparation requires Ninja")
     source = build / f"pcre2-{VERSION}"
     source_record = build / "source.json"
@@ -97,9 +105,10 @@ def prepare(args):
     release = tomllib.loads(RELEASE_CONFIG.read_text())["targets"][args.target]
     options = dict(OPTIONS, CMAKE_C_COMPILER=cc)
     options["CMAKE_C_FLAGS"] = cpu_flag(native_configuration(args.target)["arch"], release["cpu"])
+    if ninja:
+        options["CMAKE_MAKE_PROGRAM"] = ninja
     msvc = native_configuration(args.target)["native_environment"] == "MicrosoftUcrt"
     if host == "Windows":
-        options["CMAKE_MAKE_PROGRAM"] = ninja
         options["CMAKE_SYSTEM_NAME"] = "Windows"
         options["PCRE2_STATIC_PIC"] = "OFF"
         options["CMAKE_C_FLAGS"] += " -D_WIN32_WINNT=0x0a00"
@@ -117,17 +126,35 @@ def prepare(args):
         if args.target in IOS_NATIVE_TARGETS:
             options.update(CMAKE_SYSTEM_NAME="iOS", CMAKE_OSX_SYSROOT=ios_sdk(args.target))
             options["PCRE2_SUPPORT_JIT"] = "OFF"
+    if args.target == HMOS_TARGET:
+        tools_root = Path(cc).parent
+        suffix = ".exe" if windows_host else ""
+        options.update(
+            CMAKE_SYSTEM_NAME="Linux",
+            CMAKE_SYSTEM_PROCESSOR="aarch64",
+            CMAKE_SYSROOT=str(args.native_sysroot),
+            CMAKE_C_COMPILER_TARGET=native_configuration(args.target)["llvm_triple"],
+            CMAKE_C_FLAGS=options["CMAKE_C_FLAGS"] + " -fPIC -fno-emulated-tls",
+            CMAKE_TRY_COMPILE_TARGET_TYPE="STATIC_LIBRARY",
+            CMAKE_AR=str(tools_root / ("llvm-ar" + suffix)),
+            CMAKE_RANLIB=str(tools_root / ("llvm-ranlib" + suffix)),
+            CMAKE_FIND_ROOT_PATH_MODE_PROGRAM="NEVER",
+            CMAKE_FIND_ROOT_PATH_MODE_LIBRARY="ONLY",
+            CMAKE_FIND_ROOT_PATH_MODE_INCLUDE="ONLY",
+            CMAKE_FIND_ROOT_PATH_MODE_PACKAGE="ONLY",
+            PCRE2_SUPPORT_JIT="OFF",
+        )
     scratch = build / "scratch"
     scratch.mkdir(exist_ok=True)
     environment = dict(os.environ, TMPDIR=str(scratch), TEMP=str(scratch), TMP=str(scratch))
-    if host == "Windows":
+    if windows_host:
         environment["PATH"] = str(Path(cc).parent) + os.pathsep + environment["PATH"]
     objects = build / "objects"
     configure_cmake(
         [
             cmake,
             "-G",
-            "Ninja" if host == "Windows" else "Unix Makefiles",
+            "Ninja" if windows_host else "Unix Makefiles",
             "-S",
             str(source),
             "-B",
@@ -162,6 +189,8 @@ def prepare(args):
         shutil.copy2(built, temporary)
         temporary.replace(output)
     tools = [cc, cmake]
+    if args.target == HMOS_TARGET:
+        tools += [options["CMAKE_AR"], options["CMAKE_RANLIB"]]
     if ninja:
         tools.append(ninja)
     save_record(record, inputs, objects, tools=tools)
@@ -174,9 +203,10 @@ def main():
     parser.add_argument("--build-dir", required=True, type=Path)
     parser.add_argument("--prefix", type=Path)
     parser.add_argument("--cc")
+    parser.add_argument("--native-sysroot", type=Path, help="OHOS native SDK sysroot")
     parser.add_argument("--jobs", type=int, default=min(os.cpu_count() or 1, 6))
     args = parser.parse_args()
-    if platform.system() != TARGETS[args.target][0]:
+    if TARGETS[args.target][0] is not None and platform.system() != TARGETS[args.target][0]:
         parser.error(f"prepare {args.target} on a {TARGETS[args.target][0]} build host")
     if args.jobs < 1:
         parser.error("--jobs must be positive")
@@ -184,6 +214,13 @@ def main():
         parser.error("--cc must select clang.exe from the LLVM-MinGW prefix for this CRT")
     args.build_dir = args.build_dir.resolve()
     args.prefix = (args.prefix or ROOT / "sysroot/lib" / args.target).resolve()
+    if args.target == HMOS_TARGET:
+        args.native_sysroot = (args.native_sysroot or args.prefix / "native/sysroot").resolve()
+        llvm = os.environ.get("LLVM_SYS_221_PREFIX")
+        if args.cc is None and llvm:
+            args.cc = str(Path(llvm) / "bin" / ("clang.exe" if os.name == "nt" else "clang"))
+    elif args.native_sysroot is not None:
+        parser.error("--native-sysroot is only used for the HMOS target")
     args.build_dir.mkdir(parents=True, exist_ok=True)
     with build_lock(args.build_dir / "build.lock"):
         prepare(args)

@@ -4,7 +4,7 @@
 
 ## 支持范围与准备
 
-`scripts/release.toml` 的 HMOS 集合为 core、std、test、platform、concurrent 和 asyncio。按[准备说明](../../scripts/README.md)构建预编译资源；应用显式依赖 `scoop:scoop.asyncio:0.1.0`，使用已有的 `eventLoop().run` 或 `asyncRuntime().run`。这些根入口会等待作用域内的任务和资源退出，应该从允许阻塞的宿主调用中进入。
+HMOS 的异步基础由 core、std、test、platform、concurrent 和 asyncio 组成；当前完整发行集合见 `scripts/release.toml` 与[基础库接入记录](BASE-LIBRARIES.md)。按[准备说明](../../scripts/README.md)构建预编译资源；应用显式依赖 `scoop:scoop.asyncio:0.1.0`，使用已有的 `eventLoop().run` 或 `asyncRuntime().run`。这些根入口会等待作用域内的任务和资源退出，应该从允许阻塞的宿主调用中进入。
 
 HMOS 源集合提供 timer、文件、目录、DNS、TCP / UDP、SOCKS5 客户端握手和多 worker 的 `AsyncRuntime`。`scoop.platform` 提供所需的路径、流、内存、线程、时钟、随机数和网络；目标身份为 `OperatingSystem.Hmos`。进程、TTY / PTY、TLS / HTTP 和 Scoop UI 留待后续，不向 HMOS 暴露缺少实现的 API。
 

@@ -1,10 +1,12 @@
 # HMOS 非 UI 库移植调研
 
-2026-11-29。基线为 `codex/scoop-hmos` 的正式 `aarch64-unknown-linux-ohos` target、core / std / test 和最小 HAP，主线基线 `fcbaf4323`。本文整理后续库的实际依赖、源码与构建入口、设备证据和实施顺序；后续已接通 platform / concurrent / asyncio，并加入 `scripts/release.toml`；实现和验收见 [HMOS asyncio](ASYNCIO.md)。其余库继续按本文的依赖推进。首批工具与目标资源状态见[执行方案](EXECUTION-PLAN.md)，UI、图形、窗口、桌面和托盘相关库仍留在 [UI 移植记录](UI-PORT.md)。
+2026-11-29。初始调研基于 `codex/scoop-hmos` 的正式 `aarch64-unknown-linux-ohos` target、core / std / test 和最小 HAP，主线基线 `fcbaf4323`。本文整理库的实际依赖、源码与构建入口、设备证据和实施顺序；当前十二库集合已登记到 `scripts/release.toml`，实现与验收见[基础库接入记录](BASE-LIBRARIES.md)和 [HMOS asyncio](ASYNCIO.md)。其余库继续按本文的依赖推进。首批工具与目标资源状态见[执行方案](EXECUTION-PLAN.md)，UI、图形、窗口、桌面和托盘相关库仍留在 [UI 移植记录](UI-PORT.md)。
 
-platform / concurrent 和 asyncio 后端已接通，后续可以推进 cli / json / math，以及 PCRE2、Rust 文本后端和 OpenSSL 的目标资源。`scoop.tls` 的系统信任适配仍需独立实施。**HMOS 与 iOS 一样，PCRE2 必须在构建时关闭 JIT。**
+platform / concurrent、asyncio 后端、cli / json / math / regex 和 log / log.console 已接通并加入发行集合。PCRE2 的正式 recipe 已完成，math FMA 与 Regex consumer 的验证已闭合，见[基础库接入记录](BASE-LIBRARIES.md)。后续推进 Rust 文本后端、OpenSSL 及协议库；`scoop.tls` 的系统信任适配仍需独立实施。**HMOS 与 iOS 一样，PCRE2 必须在构建时关闭 JIT。**
 
-## 1. 本轮实测与适用范围
+## 1. 初始调研实测与适用范围
+
+本节保留正式接入前的实验结果，表内“尚未接入”描述当时状态。当前正式库、资源和 consumer 验证以[基础库接入记录](BASE-LIBRARIES.md)及 [asyncio 验证](ASYNCIO.md)为准。
 
 宿主为 macOS ARM64，Scoop 使用仓库补丁版 LLVM 22.1.8，目标使用 Native SDK 26.0.1.120 / API 26。设备是 ARM64 模拟器，公开 deviceinfo API 返回 `OpenHarmony-7.0.0.105`、API 26，内核为 Linux 5.10.210。普通 HAP 通过当前 `scoop-hmos` 创建与构建，声明 `ohos.permission.INTERNET`，使用 SDK Clang 15.0.4 编译独立 C 探针；Scoop 测试程序使用正式 HMOS target。
 
@@ -43,12 +45,12 @@ platform / concurrent 和 asyncio 后端已接通，后续可以推进 cli / jso
 
 | 库或库组 | 生产依赖 / 原生后端 | 必须完成的移植工作 | 相对工作量 |
 | --- | --- | --- | --- |
-| `scoop.cli`、`scoop.json` | 纯 Scoop | 加入 HMOS 资源准备与发行；CLI 测试另依赖 JSON | 小，已有设备 Cone 测试 |
-| `scoop.math` | `native/hypot.c`、C 数学函数 | 补齐 ohos 的 FMA 测试选择，核对数学库声明与 libc 映射，再加入发行 | 小 |
+| `scoop.cli`、`scoop.json` | 纯 Scoop | 已加入 HMOS 资源准备与发行；CLI 测试消费正式 JSON | 本批已实现，9 / 111 项设备测试通过 |
+| `scoop.math` | `native/hypot.c`、C 数学函数 | 已接通 ohos 的 FMA 测试及数学库声明，并加入发行 | 本批已实现，40 项及 2 项 consumer 通过 |
 | `scoop.platform` | POSIX C 与目标相关 Scoop 源码 | 已接通文件、线程、系统信息、随机数和网络；OS 为 Hmos，process / TTY / PTY 留待后续 | 本批已实现，验证见 asyncio 记录 |
 | `scoop.concurrent` | platform | 复用既有实现，80 项 HMOS release Cone 测试通过 | 本批已实现 |
-| `scoop.log`、`scoop.log.console` | platform；console 还依赖 log | 接通时间、线程及流输出；验证 HAP 中的实际输出位置 | 小；HiLog sink 是独立需求 |
-| `scoop.regex` | PCRE2-8 | 接通 JIT 关闭的目标静态库、完整 Cone / consumer 验收与发行 | 小到中；consumer 测试依赖 platform |
+| `scoop.log`、`scoop.log.console` | platform；console 还依赖 log | 已加入发行并验证标准流输出；HAP 标准流指向 `/dev/null` | 本批已实现；鸿蒙日志后端明确留待后续 |
+| `scoop.regex` | PCRE2-8 | 已接通 JIT 关闭的正式静态库、Cone / consumer 与发行 | 本批已实现，19 项及 3 项 consumer 通过 |
 | `scoop.idna` | Rust 文本后端 | 接通 OHOS Rust 静态库和许可证；生产库不依赖 platform，但当前测试依赖它 | 中，已有早期交叉编译依据 |
 | `scoop.crypto` | JSON、OpenSSL libcrypto | 构建 OHOS libcrypto，验证随机数、算法、密钥、证书及 JWS/JWK | 中；保持内存库 |
 | `scoop.charset` | platform、Rust 文本后端 | 接通 portable 编码 / Unicode 后端和流能力；测试另依赖 URL | 中 |
@@ -71,12 +73,12 @@ platform / concurrent 和 asyncio 后端已接通，后续可以推进 cli / jso
 
 ### 3.1 共享入口
 
-当前[脚本目标目录](../../scripts/target_catalog.py)的 `_NATIVE_RECIPE_TOOLS` 没有 `Hmos`；`NATIVE_TARGETS` 有意排除了它。已有 PCRE2 / uriparser / OpenSSL 的 iOS 特例不能直接变成 HMOS 配置，nghttp2 / compression 的入口也只消费当前 native recipes。
+PCRE2 已提供独立的 HMOS recipe，区分目标 OHOS 和实际构建宿主。其余[脚本目标目录](../../scripts/target_catalog.py)的 `NATIVE_TARGETS` 仍有意排除尚未接通的 HMOS recipes；不能只扩大目标清单就声称所有依赖可用。uriparser / OpenSSL 的 iOS 特例不能直接变成 HMOS 配置，nghttp2 / compression 也须接入实际交叉编译参数。
 
-- [ ] 为现有依赖构建脚本分开“在哪个宿主执行工具”和“产出哪个目标”。不要把 target 的 OS 当成 `platform.system()`，也不要把 `Hmos` 伪装成 `LinuxMusl`；需要补的是现有脚本的实际复用，不是新建通用交叉编译框架。
-- [ ] 复用各宿主 LLVM 22.1.8 的 Clang / LLD / llvm-ar / llvm-ranlib；显式传 OHOS compiler target、native sysroot、目标头库、PIC 和原生 TLS。CMake 配置按交叉编译处理，配置测试不能执行 ARM64 目标程序或误用宿主头库。
-- [ ] 修正[发行配置](../../scripts/release.toml)的 HMOS `cpu = "generic Armv8-A"`。当前 `cpu_flag` / Rust `target-cpu` 会把它直接作为编译参数；依赖脚本接通前应改为工具接受的 `generic`，Armv8-A 的说明留在文档。首批路径未使用这些依赖脚本，因此不能把这个待接入问题当作已有 HMOS 程序运行失败。
-- [ ] 补齐[打包入口](../../scripts/package_toolchain.py)的 HMOS 依赖准备。当前分支只 stage Native SDK，再准备 core / std / test，不调用桌面依赖准备；仅在 `release.toml` 添加库名还不够。
+- [ ] 为其余依赖构建脚本区分实际宿主与目标；PCRE2 已完成。不要把 target 的 OS 当成 `platform.system()`，也不要把 `Hmos` 伪装成 `LinuxMusl`；需要补的是现有脚本的实际复用，不是新建通用交叉编译框架。
+- [ ] 复用各宿主 LLVM 22.1.8 的 Clang / LLD / llvm-ar / llvm-ranlib；显式传 OHOS compiler target、native sysroot、目标头库、PIC 和原生 TLS。PCRE2 已采用此配置，其余 CMake / Rust / OpenSSL recipes 继续接入；配置测试不能执行 ARM64 目标程序或误用宿主头库。
+- [x] [发行配置](../../scripts/release.toml)的 HMOS CPU 已改为工具接受的 `generic`，Armv8-A 的说明留在规范。
+- [ ] 继续补齐[打包入口](../../scripts/package_toolchain.py)的其余 HMOS 依赖准备；已按 Native SDK → PCRE2 → 十二库的顺序接通首批，静态库、头文件和许可进入 base。仅在 `release.toml` 添加库名还不够。
 - [ ] 随各批实际完成的库扩展 `system_cones.hmos`，归档对应静态库、头文件、`.slib` 与许可证；继续复用现有 base / native 组件。
 
 保持当前“一处生产 HMOS 资源、各 host 消费相同结果”的发行方式。增加库不要求 macOS / Linux / Windows 的应用开发者分别编译 OpenSSL、安装 Perl 或重建 Rust 后端。六类 host 的目标选择与资源安装已接入首批工作；新增库后重点验证各 host 包内的工具能从这些公共资源编译、链接与打包 HAP。先完成 macOS ARM64、Linux x86-64、Windows x86-64 的实际消费验收，另外三类 host 的实测欠项继续如实保留，详见[目标清单](TARGET-PLAN.md#3-各宿主的具体清单)。
@@ -85,7 +87,7 @@ platform / concurrent 和 asyncio 后端已接通，后续可以推进 cli / jso
 
 | 依赖与当前固定版本 | 当前入口 | HMOS 工作与验证 |
 | --- | --- | --- |
-| PCRE2 10.49 | [build_pcre2.py](../../scripts/build_pcre2.py) | 增加 OHOS 交叉编译配置，**显式 `PCRE2_SUPPORT_JIT=OFF`**，保留 8-bit 静态库；设备检查 JIT 配置及解释器行为 |
+| PCRE2 10.49 | [build_pcre2.py](../../scripts/build_pcre2.py) | 已接通 OHOS 交叉编译，**显式 `PCRE2_SUPPORT_JIT=OFF`**；正式资源与普通 HAP 的配置 / 解释器 / 并发行为通过 |
 | OpenSSL 3.5.9 | [build_openssl.py](../../scripts/build_openssl.py) | 按 ARM64 ELF 配置接入真正的 OHOS compiler / sysroot / archive 工具；保留现有静态、无外部 provider module / engine 等选项；验证 RAND、密码算法和 libssl，而非仅检查 archive 存在 |
 | Rust 文本后端 0.1.0 | [build_text_backends.py](../../scripts/build_text_backends.py)、[build_rust_text.py](../../scripts/build_rust_text.py) | 使用已登记的 `aarch64-unknown-linux-ohos` Rust target 与正确 CPU；接入 Rust std / 目标链接参数、静态库和许可证。非 macOS 路径已有 portable IDNA / ICU4X / encoding_rs，无需新增鸿蒙算法实现 |
 | uriparser 1.0.2 | [build_uriparser.py](../../scripts/build_uriparser.py) | 按现有静态、8-bit 配置交叉构建；与 IDNA 一起验证解析、序列化、错误和 Unicode 主机名转换 |
@@ -101,7 +103,7 @@ Rust 文本后端的较早 UI 实验已有 OHOS 静态编译依据，见[UI 记�
 
 - HMOS 与 iOS 的 PCRE2 **构建配置必须为 JIT OFF**。不能以运行时 JIT 失败后回退作为交付方式，也不依赖应用取得可执行内存权限。
 - 不改变正则语法、Unicode 行为、捕获、回溯、替换或错误映射；无需换引擎或另做降级 API。
-- 除构建配置断言外，运行既有 release Cone 测试；platform 接通后再运行预编译 Regex consumer 的并发只读等测试。HAP 中验证使用同一目标 archive，普通测试不增加 GC stress。
+- 除构建配置断言外，既有 release Cone 和预编译 Regex consumer 的并发只读等测试已通过。HAP 使用同一正式 archive，普通测试不增加 GC stress。
 - 同步[正则规范](../specs/SCOOP-REGEX-SPEC.md)、[库说明](../../sysroot/src/scoop.regex/README.md)与实际支持范围。规范约束不意味着 HMOS 资源已随包交付。
 
 ## 4. platform：按实际能力接入
@@ -164,6 +166,6 @@ Native SDK API 26 有值得优先验证的公开 C 接口：
 
 原生依赖准备与 platform 调整可以分别推进；TLS 系统政策调研也可以先于 L4。批次表达依赖和交付边界，不要求串行等待所有低风险工作，更不把 UI 引入其中。
 
-当前 L2 中的 platform / concurrent 和 L4 的后端实现已完成；已运行的用例与尚未覆盖范围见 [asyncio 验证](ASYNCIO.md)。L2 的日志库、共享原生资源和其余批次继续按各自依赖推进。
+当前 L1、L2 中的 platform / concurrent / log / log.console 和 L4 后端已实现；设备覆盖及剩余验收项见[基础库接入记录](BASE-LIBRARIES.md)与 [asyncio 验证](ASYNCIO.md)。L2 的共享原生资源和其余批次继续推进。鸿蒙专用日志后端已明确留待后续，不作为当前标准流日志库的交付前提。
 
 每批遵循 spec 先行及[编程材料更新工作流](../scoop-programming/UPDATE-WORKFLOW.md)：修改实际受影响的规范、manifest、脚本、库说明与示例；新增普通 API 行为测试放所属 Cone，跨产物 / ABI / CLI 才使用必要 fixture。完成库的预编译资源后，三类已实测 host 复用同一份 HMOS 资源验证消费，不逐个应用重建依赖。真机、其他宿主和完整发行包的未验收项单独保留。

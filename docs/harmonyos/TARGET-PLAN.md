@@ -58,7 +58,7 @@ Scoop UI、Skia、字体、窗口、Surface、输入法、无障碍和 Gallery �
 
 - [x] 从正式 Cone 清单选择 hmos 源码和原生资源，消除实验中的 shadow manifest、手工复制 `.slib` 和外置 wrapper。
 - [x] 在 `release.toml` 确定实际支持的 hmos base 集合，在 `prepare_sysroot.py` 准备其依赖闭包。只有真实实现和验收通过的库进入该集合。
-- [x] 第一批完成 core / std / test 和必需 runtime，得到正常源码编译、产物消费、链接、运行与测试闭环。后续已增加 platform / concurrent / asyncio；低依赖普通库与其余非 UI base 按下表继续。
+- [x] 第一批完成 core / std / test 和必需 runtime，得到正常源码编译、产物消费、链接、运行与测试闭环。后续已增加 platform / concurrent / asyncio、cli / json / math / regex、log / log.console，见[基础库接入记录](BASE-LIBRARIES.md)；其余非 UI base 按下表继续。
 - [ ] 随后按下表补齐非 UI 基础库；分别记录编译、链接和运行结果。后几组尚未完成时，不把“最小程序可运行”记成“完整 base 库已完成”。
 
 | 分组 | 具体范围 | 实施与验收重点 |
@@ -77,7 +77,7 @@ Scoop UI、Skia、字体、窗口、Surface、输入法、无障碍和 Gallery �
 
 ### T5 · 更新原生依赖准备流程
 
-- [ ] 为本阶段选入的 OpenSSL、Rust text、uriparser、PCRE2、nghttp2、zstd、zlib-ng、Brotli 增加 OHOS 构建配置；保持仓库固定版本与现有供应源码。
+- [ ] PCRE2 的 OHOS 构建与 JIT OFF 已接通；继续为 OpenSSL、Rust text、uriparser、nghttp2、zstd、zlib-ng、Brotli 增加 OHOS 构建配置；保持仓库固定版本与现有供应源码。
 - [ ] 将真正的构建 host 工具选择与 output target 配置分开，去除 hmos 路径上的“目标 OS 必须等于宿主 OS”约束。维护脚本需要交叉编译的配置与小范围复用，不新增通用交叉编译框架。
 - [ ] CMake / OpenSSL / Cargo 显式指定目标 compiler、sysroot、库路径和目标参数；configure 的运行探测不能误执行 ARM64 鸿蒙程序或退回宿主头库。
 - [ ] 将实验的 Rust `aarch64-unknown-linux-ohos` 成功路径接入正式 `build_rust_text.py`，在需要重建目标后端的构建 job 上准备对应 Rust target。

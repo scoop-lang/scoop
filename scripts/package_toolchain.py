@@ -99,6 +99,23 @@ def prepare_targets(args, targets, binaries, environment):
                     args.hmos_native_sdk, sysroot / "lib" / target / "native"
                 ),
             ]
+            run_script(
+                "build_pcre2.py",
+                [
+                    "--target",
+                    target,
+                    "--build-dir",
+                    args.work_dir / "pcre2" / target,
+                    "--prefix",
+                    sysroot / "lib" / target,
+                    "--cc",
+                    args.llvm_prefix / "bin/clang",
+                    "--jobs",
+                    args.jobs,
+                    *native,
+                ],
+                environment,
+            )
         else:
             native = prepare_desktop_dependencies(args, target, sysroot, environment)
         run_script(
@@ -433,6 +450,10 @@ def assemble_base_libraries(root, target, args, cones):
                 shutil.copy2(
                     source / component / "lib" / name, destination / component / "lib" / name
                 )
+    elif target == HMOS_TARGET:
+        shutil.copy2(source / "libpcre2-8.a", destination / "libpcre2-8.a")
+        (destination / "include").mkdir()
+        shutil.copy2(source / "include/pcre2.h", destination / "include/pcre2.h")
     elif target in IOS_TARGETS:
         for library in (
             RUST_TEXT_LIBRARY,

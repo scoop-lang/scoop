@@ -78,10 +78,10 @@ class HmosSdkTests(unittest.TestCase):
                 prepare_hmos.stage_native_sdk(sdk, destination)
             self.assertEqual((destination / "NOTICE.txt").read_text(), "NOTICE.txt")
 
-    def test_base_notices_only_require_the_runtime_upstreams(self):
+    def test_base_notices_include_the_runtime_and_pcre2_upstreams(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            for name in ("ryu", "libbacktrace"):
+            for name in ("ryu", "libbacktrace", "pcre2"):
                 source = root / "sysroot/vendor" / name
                 source.mkdir(parents=True)
                 (source / "LICENSE").write_text(name)
@@ -90,6 +90,7 @@ class HmosSdkTests(unittest.TestCase):
             )
             notices = root / "package/share/licenses" / ("lib-base-" + prepare_hmos.TARGET)
             self.assertEqual((notices / "ryu/LICENSE").read_text(), "ryu")
+            self.assertEqual((notices / "pcre2/LICENSE").read_text(), "pcre2")
 
 
 if __name__ == "__main__":
