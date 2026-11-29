@@ -7,7 +7,22 @@ pub fn parse_package_manifest(
     text: &str,
     catalog: &[crate::SourceTarget<'_>],
 ) -> Result<PackageDocument, ManifestParseError> {
-    let raw: RawPackage = toml::from_str(text).map_err(|error: toml::de::Error| {
+    let document = crate::toml_document::parse(text)?;
+    let mut tool = BTreeMap::new();
+    for (key, fields) in crate::toml_document::tool_tables(&document)? {
+        let fields = fields
+            .iter()
+            .map(|(name, item)| (name, item.clone()))
+            .collect::<toml_edit::Table>();
+        tool.insert(
+            key.get().to_owned(),
+            ToolMetadata {
+                toml: toml_edit::DocumentMut::from(fields).to_string(),
+                span: key.span().expect("parsed tool name has a source span"),
+            },
+        );
+    }
+    let raw: RawPackage = toml_edit::de::from_document(document).map_err(|error| {
         ManifestParseError::new(
             ManifestParseErrorKind::InvalidToml(error.to_string()),
             error.span(),
@@ -50,17 +65,13 @@ pub fn parse_package_manifest(
             ));
         }
     }
-    if let (None, Some(bundle)) = (&raw.cone, &raw.bundle) {
+    if let (None, Some((_, entry))) = (&raw.cone, tool.first_key_value()) {
         return Err(invalid(
             scoop_source::DiagnosticCode::E2009,
-            "bundle metadata requires a Cone member",
-            bundle.span(),
+            "tool configuration requires a Cone member",
+            entry.span.clone(),
         ));
     }
-    let bundle = raw.bundle.map(|value| BundleMetadata {
-        span: value.span(),
-        table: value.into_inner(),
-    });
     let native = raw.native.parse(catalog)?;
     let cone = raw.cone.map(cone).transpose()?;
     let windows = crate::windows::parse(
@@ -99,7 +110,7 @@ pub fn parse_package_manifest(
         native,
         windows,
         publish,
-        bundle,
+        tool,
     })
 }
 

@@ -61,6 +61,8 @@ kind = "executable"
 
 workspace 根用 `[workspace] members = ["app", "library"]` 列出成员目录，可配置 `default-members`。成员通过 `{ workspace = true }` 显式继承根的 `[workspace.cone]` 字段或 `[workspace.dependencies]` 条目。`--workspace` 选择全部成员，`-p group:name` 选择指定成员；`run` 要求所选成员中只有一个 executable。不同程序可以锁定同一依赖的不同版本。
 
+每个成员可以在自己的 `Cone.toml` 中添加 `[tool.<名称>]`。例如在 `[tool.bundle]` 中写 `config = "packaging/Bundle.toml"` 即可引用打包配置。外部工具通过 `scoop pm members --json` 读取该成员的具名表，各自解释字段。
+
 非 `scoop` group 的裸版本依赖要求明确的 `[registry] default`；它不会按 `--cone-path` 猜测本地产物。来源写法例如：
 
 ```toml
@@ -127,7 +129,7 @@ Swift 包根递归参与更新检查，包外本地依赖、第三方 framework�
 
 库构建和 `--emit-slib` 交付相邻 `<stem>.native/`；搬迁时一起复制，并向 `scoop link` 传 `--library-path <stem>.native`，独立链接不构建 Swift。resource bundle 随程序部署，项目模式打包自动放入 app 的 `Contents/Resources`。
 
-bundle metadata 单独列出私有 framework，复用 `[[bundle.files]]` 的 from、to、`kind = "framework"`。系统 framework 不列入，不复制也不修改路径。rpath／私有加载名修改和签名只在 bundle 的副本上进行，最终链接保持普通库搜索职责。自动包装和 bindgen 属于下一阶段。
+scoop-bundle 通过 `[[tool.bundle.files]]` 的 from、to 和 `kind = "framework"` 单独列出私有 framework。系统 framework 不列入，不复制也不修改路径。rpath／私有加载名修改和签名只在 bundle 的副本上进行，最终链接保持普通库搜索职责。自动包装和 bindgen 属于下一阶段。
 
 ## 语言服务查询
 

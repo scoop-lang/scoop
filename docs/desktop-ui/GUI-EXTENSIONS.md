@@ -180,7 +180,7 @@ UI 的 FontWatch 改为订阅集合变化，把实际读者加入现有失效／
 
 ### 5.1 应用标识与文字含义
 
-在 ApplicationOptions 增加可选 applicationId，供 Windows 显式 AppUserModelID 和 Linux 应用／desktop 关联在首个窗口前设置。部署值与 bundle.identifier 对齐；macOS 的实际 bundle identifier 来自 app，运行期字段不改写 Info.plist。相互冲突的配置报告错误，不从可执行文件名猜测身份。
+在 ApplicationOptions 增加可选 applicationId，供 Windows 显式 AppUserModelID 和 Linux 应用／desktop 关联在首个窗口前设置。部署值与 tool.bundle.identifier 对齐；macOS 的实际 bundle identifier 来自 app，运行期字段不改写 Info.plist。相互冲突的配置报告错误，不从可执行文件名猜测身份。
 
 普通 Window.setTitle 已覆盖窗口标题。应用显示名称和默认应用图标来自 bundle／PE 资源／desktop metadata；它们不等价于动态角标或 tooltip。特殊文字入口只在原生定义对应含义时提供：macOS miniwindowTitle，Windows thumbnail tooltip。首批不提供一个会在不同平台偷偷修改不同东西的 setCaption。
 
@@ -216,7 +216,7 @@ macOS Dock 菜单复用现有 Menu、NativeMenuLease 和 MenuItemId。通过现�
 
 Windows 用独立的 `JumpListTask` 描述，包含标题、可选说明、启动本应用的参数及可选原生图标位置。ICustomDestinationList／IShellLink 消费这些描述；不把任意层级 Menu、勾选状态或 managed 闭包转换成 Jump List。任务是 Shell 启动动作，应用退出后仍可存在，参数沿正常程序入口处理。不会为了模仿 Dock 回调而引入单实例服务或后台代理。显式清除 tasks 才删除发布内容，关闭运行期控制对象不删除用户的 Jump List。
 
-Linux 首批将应用启动动作作为 bundle.linux desktop actions 发布；不提供虚假的运行期菜单附着。任务栏／Dock 的系统菜单项、固定／取消固定及 Shell 自有选项不由库接管。
+Linux 首批将应用启动动作通过 `[[tool.bundle.linux.actions]]` 发布为 desktop actions；不提供虚假的运行期菜单附着。任务栏／Dock 的系统菜单项、固定／取消固定及 Shell 自有选项不由库接管。
 
 ### 5.5 原生接入
 

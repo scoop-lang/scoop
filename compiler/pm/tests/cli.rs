@@ -78,12 +78,13 @@ fn malformed_manifest_reports_its_path_and_location() {
 }
 
 #[test]
-fn members_delivers_inherited_metadata_and_bundle_without_loading_resources() {
+fn members_delivers_inherited_metadata_and_each_tools_toml() {
     let directory = tempfile::tempdir().unwrap();
     fs::create_dir(directory.path().join("app")).unwrap();
+    fs::create_dir(directory.path().join("lib")).unwrap();
     fs::write(
         directory.path().join("Cone.toml"),
-        "schema = 1\n[workspace]\nmembers = ['app']\n[workspace.cone]\n\
+        "schema = 1\n[workspace]\nmembers = ['app', 'lib']\n[workspace.cone]\n\
          group = 'dev.example'\nversion = '1.2.3'\nlicense = 'MIT'\n",
     )
     .unwrap();
@@ -92,7 +93,15 @@ fn members_delivers_inherited_metadata_and_bundle_without_loading_resources() {
         "schema = 1\n[cone]\ngroup = { workspace = true }\nname = 'app'\n\
          version = { workspace = true }\nkind = 'executable'\n\
          license = { workspace = true }\ndescription = 'A bundle consumer'\n\
-         [bundle]\nconfig = 'packaging/Bundle.toml'\n",
+         [tool.bundle]\nconfig = 'packaging/Bundle.toml'\n\
+         [tool.ios]\nhost-features = ['notification-response']\n\
+         [tool.example.nested]\non = 2026-01-01\nlimit = inf\n",
+    )
+    .unwrap();
+    fs::write(
+        directory.path().join("lib/Cone.toml"),
+        "schema = 1\n[cone]\ngroup = { workspace = true }\nname = 'lib'\n\
+         version = { workspace = true }\nkind = 'library'\n",
     )
     .unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_scoop-pm"))
@@ -106,10 +115,33 @@ fn members_delivers_inherited_metadata_and_bundle_without_loading_resources() {
         String::from_utf8_lossy(&output.stderr)
     );
     let result: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        result["format"],
+        scoop_protocol::package::PACKAGE_PROTOCOL_VERSION
+    );
     let member = &result["members"][0];
+    assert_eq!(result["members"][1]["coordinate"], "dev.example:lib:1.2.3");
+    assert_eq!(result["members"][1]["tool"], serde_json::json!({}));
     assert_eq!(member["coordinate"], "dev.example:app:1.2.3");
     assert_eq!(member["metadata"]["license"], "MIT");
     assert_eq!(member["metadata"]["description"], "A bundle consumer");
-    assert_eq!(member["bundle"]["table"]["config"], "packaging/Bundle.toml");
+    let table = |name: &str| {
+        member["tool"][name]["toml"]
+            .as_str()
+            .unwrap()
+            .parse::<toml::Table>()
+            .unwrap()
+    };
+    assert_eq!(
+        table("bundle")["config"].as_str(),
+        Some("packaging/Bundle.toml")
+    );
+    assert_eq!(
+        table("ios")["host-features"][0].as_str(),
+        Some("notification-response")
+    );
+    let example = table("example");
+    assert!(example["nested"]["on"].is_datetime());
+    assert_eq!(example["nested"]["limit"].as_float(), Some(f64::INFINITY));
     assert!(!directory.path().join("Cone.lock").exists());
 }

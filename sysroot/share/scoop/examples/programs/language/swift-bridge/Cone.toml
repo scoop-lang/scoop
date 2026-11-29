@@ -21,6 +21,6 @@ name = "CoreFoundation"
 kind = "framework"
 when = { os = "darwin" }
 
-[bundle]
+[tool.bundle]
 schema = 1
 identifier = "dev.example.swift-system-bridge"
