@@ -9,7 +9,7 @@ internal fun dispatchNativeWork(native: Ptr<Unit>, pool: BlockingTaskPool) {
             val task = nativeWorkTake(native) ?: return
             try {
                 pool.submit(NativeBlockingWork(task))
-            } catch (error: ExecutorClosedException) {
+            } catch (_: ExecutorClosedException) {
                 // Retire a rejected task through the same owner completion path.
                 nativeWorkReject(task)
             }

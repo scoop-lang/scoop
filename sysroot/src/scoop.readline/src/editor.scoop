@@ -118,7 +118,7 @@ public class Editor public constructor(
                 } else
                     buffer.insert(character.toString())
             }
-            when (val result = validator.validate(buffer.text)) {
+            when (validator.validate(buffer.text)) {
                 case Valid(val message) -> {
                     if (message != None) {
                         output.writeText(message!!);
