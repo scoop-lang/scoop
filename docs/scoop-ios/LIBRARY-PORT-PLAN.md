@@ -56,6 +56,8 @@ iOS 已经选入 macOS 使用的 `native/darwin/{loop,host,request,timer,wait}.c
 
 ## 验收记录
 
+实现提交为 `11293361a`。安装两端的预编译组件后，已有的 `--asyncio` 主队列计时与取消宿主，以及 `--ui` 的 XCUITest 控件交互用例，均在同一模拟器通过。[宿主入口](../../tests/ios-native-app/verify.py) · [控件交互用例](../../tests/ios-native-app/interaction/InteractionTests.swift)
+
 - 两个目标各构建 43 个 release 系统库。两套切片分别链接本目标的 OpenSSL、nghttp2、zstd、zlib-ng 和 Brotli。网络应用的 XCFramework 对两端均只导出 `scoop_app_init`。[发行配置](../../scripts/release.toml) · [组件组装测试](../../scripts/tests/test_package_toolchain.py)
 - 从组装并解压的 iOS 组件构建独立消费者。模拟器宿主用 `scoop-database`（`8734043a04`）在应用容器的 SQLite 文件中建表、提交事务，关闭后重开并读回预期的 42。同一应用用 `scoop-markdown`（`bff90d2711`）解析出一级标题。设备切片和宿主均已交叉链接。
 - 13 个移植或扩展的系统库在 iOS 模拟器的 release 测试中完成 1,320 个用例，覆盖同步与异步回环网络、短读写与取消、压缩和解析错误、信任失败、磁盘缓存、范围续传、连接停机以及无控制终端的行编辑。macOS 的 asyncio、TLS、HTTP 服务端、terminal 和 readline 等 7 个库另通过 537 个用例，包含桌面 TTY、PTY 和 OpenSSL 互操作。
