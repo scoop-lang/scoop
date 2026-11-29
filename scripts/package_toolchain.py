@@ -344,6 +344,38 @@ def stage_commands(root, args):
     }
 
 
+def source_ignores(directory, names):
+    ignored = set(
+        shutil.ignore_patterns(
+            "target",
+            "Cone.lock",
+            "*.slib",
+            "__pycache__",
+            ".DS_Store",
+            "Local.xcconfig",
+            "project.xcworkspace",
+            "xcuserdata",
+        )(directory, names)
+    )
+    # Keep authored Harmony projects, excluding their local SDK state and outputs.
+    if "build-profile.json5" in names and "hvigorfile.ts" in names:
+        ignored.update(
+            set(names)
+            & {
+                "scoop.local.json",
+                "local.properties",
+                ".hvigor",
+                ".cxx",
+                ".scoop",
+                "node_modules",
+                "oh_modules",
+                "build",
+                "libs",
+            }
+        )
+    return ignored
+
+
 def assemble_sources(root, args):
     """Stage Scoop Cones, native glue, headers and examples for source navigation."""
     sysroot = args.prepared_sysroot or ROOT / "sysroot"
@@ -351,16 +383,7 @@ def assemble_sources(root, args):
         shutil.copytree(
             sysroot / name,
             root / name,
-            ignore=shutil.ignore_patterns(
-                "target",
-                "Cone.lock",
-                "*.slib",
-                "__pycache__",
-                ".DS_Store",
-                "Local.xcconfig",
-                "project.xcworkspace",
-                "xcuserdata",
-            ),
+            ignore=source_ignores,
         )
     relocate_markdown_links(root, args.revision)
     shutil.copytree(

@@ -100,7 +100,21 @@ fn real_pm_selects_members_and_generate_preserves_author_files() {
     let root = tempfile::tempdir().unwrap();
     let one = root.path().join("one");
     let two = root.path().join("two");
-    create(&one);
+    successful(
+        tool()
+            .arg("new")
+            .arg(&one)
+            .args([
+                "--group",
+                "dev.example",
+                "--name",
+                "counter",
+                "--template",
+                "ui",
+            ])
+            .output()
+            .unwrap(),
+    );
     create(&two);
     let second_manifest = fs::read_to_string(two.join("Cone.toml")).unwrap();
     fs::write(
@@ -124,6 +138,10 @@ fn real_pm_selects_members_and_generate_preserves_author_files() {
         "hmos/build-profile.json5",
         "hmos/entry/hvigorfile.ts",
         "hmos/entry/src/main/ets/pages/Index.ets",
+        "hmos/entry/src/main/ets/HostWindow.ets",
+        "hmos/entry/src/main/cpp/bridge.cpp",
+        "src/app.scoop",
+        "src/host.scoop",
     ] {
         let path = one.join(file);
         let original = fs::read_to_string(&path).unwrap();
@@ -138,6 +156,10 @@ fn real_pm_selects_members_and_generate_preserves_author_files() {
         "hmos/build-profile.json5",
         "hmos/entry/hvigorfile.ts",
         "hmos/entry/src/main/ets/pages/Index.ets",
+        "hmos/entry/src/main/ets/HostWindow.ets",
+        "hmos/entry/src/main/cpp/bridge.cpp",
+        "src/app.scoop",
+        "src/host.scoop",
     ] {
         assert!(
             fs::read_to_string(one.join(file))

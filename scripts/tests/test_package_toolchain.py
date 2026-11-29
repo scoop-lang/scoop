@@ -30,6 +30,38 @@ from target_catalog import WINDOWS_TARGETS, host_definition
 
 
 class ComponentArchiveTests(unittest.TestCase):
+    def test_harmony_source_package_keeps_author_files_without_local_outputs(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary) / "source"
+            for module in ("hmos", "hmos/entry"):
+                path = source / module
+                path.mkdir(parents=True)
+                for name in ("build-profile.json5", "hvigorfile.ts", "scoop.local.json"):
+                    (path / name).write_text(name)
+                for name in ("build", "libs", ".hvigor", ".cxx", ".scoop", "oh_modules"):
+                    (path / name).mkdir()
+                    (path / name / "output").write_text("local output")
+            page = source / "hmos/entry/src/Index.ets"
+            page.parent.mkdir()
+            page.write_text("authored page")
+            destination = Path(temporary) / "installed"
+            shutil.copytree(source, destination, ignore=package_toolchain.source_ignores)
+            self.assertEqual((destination / page.relative_to(source)).read_text(), "authored page")
+            self.assertEqual(
+                {
+                    p.relative_to(destination).as_posix()
+                    for p in destination.rglob("*")
+                    if p.is_file()
+                },
+                {
+                    "hmos/build-profile.json5",
+                    "hmos/hvigorfile.ts",
+                    "hmos/entry/build-profile.json5",
+                    "hmos/entry/hvigorfile.ts",
+                    "hmos/entry/src/Index.ets",
+                },
+            )
+
     def test_component_packages_are_assembled_and_archived(self):
         release = tomllib.loads(package_toolchain.RELEASE_CONFIG.read_text())
         hosts = (

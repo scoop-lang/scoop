@@ -8,6 +8,7 @@ mod device;
 mod library;
 mod project;
 mod scaffold;
+mod templates;
 mod tools;
 
 #[derive(Parser)]

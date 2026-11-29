@@ -1,6 +1,6 @@
 # 鸿蒙 UI 库移植方案
 
-2026-11-29。调研分支 `codex/hmos-ui-port`，从本地 `main` 的 `48bdb9768`（#282）创建。U1 的正式图形 / 字体资源、U2 的窗口 / Surface、U3 的真实 UI / 基础语义 / 异步桥、U4 的输入 / 编辑交互和 U5 的完整语义 / 系统配置已实现并在普通 HAP 验证；工具与 Gallery 交付继续按 U6 实施。逐阶段进展与验证边界见[实施记录](UI-IMPLEMENTATION.md)。
+2026-11-29。调研分支 `codex/hmos-ui-port`，从本地 `main` 的 `48bdb9768`（#282）创建。截至 2026-11-30，U1 的正式图形 / 字体资源、U2 的窗口 / Surface、U3 的真实 UI / 基础语义 / 异步桥、U4 的输入 / 编辑交互、U5 的完整语义 / 系统配置和 U6 的 UI 模板 / Gallery / 安装消费均已完成本轮本机与普通 HAP 验证。逐阶段进展与验证边界见[实施记录](UI-IMPLEMENTATION.md)。
 
 实施分支为 `codex/hmos-ui`。按用户确定的本轮范围，保持以下功能与各宿主资源支持的设计，验证集中在本机 macOS ARM64 与鸿蒙 ARM64 模拟器；其他宿主和真机运行列为后续验收，不阻塞本轮本机交付。每个完整大项验证后提交、推送并合并 `origin/main`；通用编译器或底层缺口单独分支修复，经 PR 合入主线、更新工具链后继续。
 
@@ -133,18 +133,18 @@ XComponent 的 `OH_NativeXComponent_GetNativeAccessibilityProvider` 和 `OH_ArkU
 
 ## 5. scoop-hmos、资源包与各宿主
 
-保留当前 `scoop-hmos new` 的最小 native-app 默认模板。建议增加显式的 UI 模板选择（拟 `--template ui`，**当前尚无此选项**），生成 XComponent 宿主、C ABI 连接表、UI 生命周期桥和一个真实 UiHost 页面；普通应用无需手工拼接实验工程。
+`scoop-hmos new` 默认保留最小 native-app 计数器，可显式选择 `--template counter`；`--template ui` 已实现，生成 XComponent 宿主、C ABI 连接表、UI 生命周期桥和一个使用 shadcn、中文 Label 与 Button 的 UiHost 页面。两种模板共用跨宿主工具，应用直接编辑生成的 Scoop / ArkTS / C++ 文件。具体入口见[工具说明](../../tooling/scoop-hmos/README.md)。
 
-最小模板目前使用 `OHOS_STL=none`。本轮发现 SDK 的 XComponent C++ 头引用 `<vector>`，UI 宿主需选择 SDK libc++（探针用 `c++_shared`），并打包相应依赖。NAPI 宿主与 Scoop 模块保持 C ABI 边界，Skia 与 Scoop 自身 C++ 继续使用正式 target 规定的运行库与 unwind；不跨 DSO 传 STL / Skia 对象或转移 C++ 分配的所有权。
+最小模板使用 `OHOS_STL=none`。SDK 的 XComponent C++ 头引用 `<vector>`，正式 UI 宿主选择 SDK `c++_shared`；HAP 包含 Scoop 模块、NAPI 桥接与对应的 libc++ 动态库。NAPI 宿主与 Scoop 模块保持 C ABI 边界，Skia 与 Scoop 自身 C++ 继续使用正式 target 规定的运行库与 unwind；不跨 DSO 传 STL / Skia 对象或转移 C++ 分配的所有权。
 
-Gallery 沿 [`examples/shadcn/ios`](../../sysroot/src/scoop.ui.component/examples/shadcn/ios/Cone.toml) 的组织方式，在同级增加 HMOS native-app 宿主，消费现有 `examples/shadcn/src` 公共 Gallery Cone，保留桌面入口。窗口异步桥完成后可复用 Gallery 的现有异步内容。
+[HMOS Gallery](../../sysroot/src/scoop.ui.component/examples/shadcn/hmos/README.md)沿 iOS 示例的组织方式，在同级提供 native-app 宿主，消费现有 `examples/shadcn/src` 公共 Gallery Cone；通过窗口异步桥运行组件、主题和应用组合。
 
 发行沿现有组件设计：
 
 - 在 `scripts/release.toml` 的 HMOS 集合登记验证通过的 GUI 库，利用已有 `split_gui_cones` 分出 `lib-gui-aarch64-unknown-linux-ohos`，base 保持 27 库。
 - `prepare_hmos_dependencies` 增加正式 Skia 准备；`DISTRIBUTION_TARGETS`、`assemble_gui_libraries` 与 `collect_gui_libraries` 接入 HMOS，收集 Skia / FreeType / Lucide 等实际许可，不引入 GTK / Fontconfig / 托盘资源。
 - GUI 与现有 base / native 同为目标组件，可以由生产宿主构建一次，供六类宿主共享。宿主命令与 SDK 的 HDC / Hvigor 等工具仍按宿主选择。普通使用者安装预编译组件后不需要 GN、Skia 源码或 FreeType 构建环境。
-- 先在 macOS ARM64 完成资源生产与模拟器用例，再由 Linux x86-64 GNU 和 Windows x86-64 消费同一 GUI 组件，各自完成真实 UI native-app 与 HAP 构建，交回同一模拟器验证。macOS x86-64、Linux ARM64、Windows ARM64 继续列为独立实机验收项，不以配置登记替代运行结果。
+- 本轮在 macOS ARM64 完成资源生产与模拟器用例。Linux x86-64 GNU、Windows x86-64、macOS x86-64、Linux ARM64 GNU 与 Linux x86-64 musl 共用相同的目标组件；这些宿主的新版 UI HAP 运行另列后续验收，不以基础计数器已通过或配置登记替代 UI 运行结果。
 - 保留正常的输入变化、失败不发布和缓存命中测试；不通过移走编译器 / 源码证明缓存，也不要求每个宿主重新构建未变化的 GUI 资源。
 
 本阶段仍以已验证的 API 26 / ARM64 为基线。头文件中部分接口的较早 `since` 不足以证明较低系统完整兼容。真机签名、安装与 GPU 行为必须单独验收。
@@ -160,11 +160,11 @@ Gallery 沿 [`examples/shadcn/ios`](../../sysroot/src/scoop.ui.component/example
 | U3 · 真实 UI 与异步桥 | UiHost、Label / Button / 图标、shadcn、基本语义；`scoop.window.asyncio` 宿主 watch | 点击与辅助激活均恰加一次；旋转后命中对齐；后台恢复保留模型；I/O / timer 能唤醒 UI；关闭 scope 与移除 watch 完成，无已关闭对象回调 |
 | U4 · 触摸、滚动与编辑 | 多指与取消、ScrollArea / Input、TextEditorProxy、剪贴板、编辑菜单与键盘避让 | 真正中文输入法组合 / 选词、emoji 删除和选区正确；拖动与轻点区分，取消不误点；浮动 / 软键盘、硬件快捷键、复制粘贴与失焦通过 |
 | U5 · 完整语义与适配 | 滚动 / 编辑语义、辅助焦点、字体比例、主题 / locale、安全区和可变视口 | 系统能查询并操作 Scoop 语义树；放大文字、旋转、窗口尺寸变化后绘制 / 输入 / 焦点框一致；各主题和 Gallery 的实际控件组合通过 |
-| U6 · 工具交付与跨宿主 / 真机 | 可选 UI 模板、共享 GUI 组件、HMOS Gallery、安装消费流程 | 三个首批宿主消费相同预编译资源构建真实 UI HAP；六类宿主逐项记录；在真机完成签名启动、GPU、中文输入法、前后台和屏幕朗读；受影响桌面 / iOS 路径回归通过 |
+| U6 · 工具与安装交付 | 可选 UI 模板、共享 GUI 组件、HMOS Gallery、安装消费流程 | 本轮在 macOS ARM64 消费迁移后的预编译 sysroot，构建真实模板与 Gallery HAP，通过交互、生命周期和配置验证；六类宿主分别记录支持与运行状态；其他宿主、整包发行、DevEco GUI 和真机签名 / GPU / 屏幕朗读保留后续验收 |
 
 U1 可以先用独立最小 HAP 验证，但 U3 的验收必须进入现有组件链，不继续扩充手写命中区域。U3 的异步桥已通过独立普通 HAP 的 TCP / timer、根取消、回调失败与 watch / 窗口 lease 退休验证；真实 UiHost / 控件、系统语义查询和外部线程辅助激活也已通过普通 UI HAP 验证。一般控件 / 布局 / 文字行为放在所属 Cone 的 release 测试；HAP 生命周期、输入法、无障碍和跨线程关闭用必要的宿主验证；编译产物、链接与 CLI 才使用对应 fixture。GC stress 仅用于独立的回调 / GC 定向用例，不用于完整图形初始化。
 
-U1–U4 已通过本轮本机与模拟器验收，继续推进 U5。U4 已验证小艺真实选词提交、原生组合回调、长文本全局选区、剪贴板、滚动菜单与同窗文本拖放；窄键盘遮挡和 Unicode 快捷键通过公共宿主接口验证，实际浮动键盘及外接键盘布局仍待对应设备验收。完整编辑 / 滚动语义、系统配置适配及真机 GPU / 屏幕朗读行为继续按后续阶段验证。
+U1–U6 已通过本轮本机与模拟器验收。U4 已验证小艺真实选词提交、原生组合回调、长文本全局选区、剪贴板、滚动菜单与同窗文本拖放；窄键盘遮挡和 Unicode 快捷键通过公共宿主接口验证，实际浮动键盘及外接键盘布局仍待对应设备验收。完整编辑 / 滚动语义和系统配置已通过 U5；U6 已通过正式模板、Gallery、返回收起键盘、前后台及迁移安装目录后的构建消费。其他宿主的新 UI HAP、整包发行与真机 GPU / 屏幕朗读行为仍属于后续验收。
 
 本方案不改变已确定的 PCRE2 关闭 JIT 和 TLS 信任规则。HiLog 后端、完整进程 / TTY / PTY、Vulkan 和其他新增系统服务继续留在各自后续范围。
 

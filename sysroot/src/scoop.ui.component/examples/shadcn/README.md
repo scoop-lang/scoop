@@ -29,6 +29,16 @@ Tooltip 页展示原按钮动作、延迟、禁用按钮提示、四向箭头、
 SCOOP_SYSROOT="$PWD/sysroot" target/release/scoop run sysroot/src/scoop.ui.component/examples/shadcn --release
 ```
 
+### 在 HarmonyOS 上运行
+
+[HMOS 宿主](hmos/README.md)消费同一份公共 Gallery Cone，包含 XComponent、UIAbility 生命周期与实际配置 / 输入转发。安装 ARM64 OHOS 的 base、GUI 和 native 组件，并设置 `SCOOP_HMOS_HOME` 后运行：
+
+```sh
+scoop hmos run sysroot/src/scoop.ui.component/examples/shadcn/hmos --profile release --no-sign --device 127.0.0.1:5555
+```
+
+Windows 主命令使用 `sco hmos`；真机按 DevEco 正常开发签名配置构建，省略 `--no-sign`。本轮 UI 设备结果来自 macOS ARM64 和 API 26 模拟器，完整交付与其他设备边界见[实施记录](../../../../../docs/harmonyos/UI-IMPLEMENTATION.md)。
+
 ### 在 iPhone 和 iPad 上运行
 
 iOS 使用同一份页面、模型和五套主题。可用宽度小于 720 点时先显示可搜索的目录；点条目后全宽展示内容，点 **Examples** 返回之前的滚动位置。**Appearance** 可切换样式、明暗、文字方向和动画。宽屏同时显示目录和示例。Settings、Workspace、Data、Conversation 都可直接从 Applications 打开。

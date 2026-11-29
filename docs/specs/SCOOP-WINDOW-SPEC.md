@@ -440,7 +440,7 @@ HMOS 的剪贴板通过 Pasteboard / UDMF 提供 `text/plain`，其他文本 MIM
 
 编辑菜单按实际键盘矩形选择未被遮挡的区域，空间不足时由原生滚动容器承载命令，保证列表中的后续命令仍可访问。
 
-`scoop.window.asyncio.hmos.HarmonyEventLoopHost(loop)` 接受同一 NAPI 主线程的 `uv_loop_t`，只借用并监听 asyncio 的 `ReadableDescriptor`，不读取 eventfd 或关闭 epoll。安装失败不留下监听；移除先停止 `uv_poll`，在 `uv_close` 回调中交付一次完成，此后不能再进入 ready。宿主必须继续运行到 `EventLoopSession.onClosed`，不在主线程调用阻塞的 run。
+`scoop.window.asyncio.hmos.HarmonyEventLoopHost(loop)` 接受同一 NAPI 主线程的 `uv_loop_t`，只借用并监听 asyncio 的 `ReadableDescriptor`，不读取 eventfd 或关闭 epoll。安装失败不留下监听；安装 / 移除后通过宿主异步唤醒提交 libuv 的待处理注册和关闭工作，不依赖 ArkTS 轮询。移除先停止 `uv_poll`，在 poll 与唤醒 handle 的 `uv_close` 都完成后交付一次完成，此后不能再进入 ready。宿主必须继续运行到 `EventLoopSession.onClosed`，不在主线程调用阻塞的 run。
 
 `scoop.window.asyncio.attachHarmonyWindow(loop, handler, onConnected, onClosed)` 返回 Closeable。在附着会话的根作用域中异步创建 HarmonyApplication / Window，再调用 `onConnected(application, window)`；窗口事件、绘制及输入继承该作用域，能够调用 `currentApplicationScope()`。宿主在 onConnected 中绑定仍然有效的 XComponent / context / Surface；连接前负责保留这些借用对象。关闭或业务失败开始退休窗口并取消根作用域，普通前后台和 Surface 重建不取消任务。onClosed 在 Window.Destroyed 已处理、子任务和 watch 已退休后调用一次；保留业务与清理失败，不让异常穿过 C 回调。关闭请求与所有窗口操作仍在 owner 线程进行。
 

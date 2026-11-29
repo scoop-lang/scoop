@@ -5,7 +5,7 @@ use clap::Args;
 use scoop_identity::ConeCoordinate;
 use serde_json::json;
 
-use crate::{project, tools};
+use crate::{project, templates::Template, tools};
 
 #[derive(Args)]
 pub struct New {
@@ -19,6 +19,9 @@ pub struct New {
     /// HarmonyOS bundleName; defaults to <group>.<name>.
     #[arg(long)]
     bundle_id: Option<String>,
+    /// Counter uses ArkTS controls; ui uses Scoop controls in an XComponent.
+    #[arg(long, value_enum, default_value_t = Template::Counter)]
+    template: Template,
 }
 
 fn valid_bundle(value: &str) -> bool {
@@ -47,9 +50,12 @@ pub fn create(args: New) -> Result<()> {
         valid_bundle(&bundle),
         "invalid HarmonyOS bundleName {bundle:?}; use --bundle-id with 7–127 ASCII letters, digits, underscores and dots; each segment starts with a letter"
     );
-    let manifest = include_str!("../templates/Cone.toml.in")
+    let mut manifest = include_str!("../templates/Cone.toml.in")
         .replace("__GROUP__", coordinate.group())
         .replace("__NAME__", name);
+    if args.template == Template::Ui {
+        manifest.push_str(include_str!("../templates/ui/Cone.toml.inc"));
+    }
     scoop_manifest::parse_cone_manifest(&manifest, &[])?;
     let package = coordinate
         .group()
@@ -57,7 +63,7 @@ pub fn create(args: New) -> Result<()> {
         .map(|part| format!("`{part}`"))
         .collect::<Vec<_>>()
         .join(".");
-    let source = include_str!("../templates/app.scoop").replace("__PACKAGE__", &package);
+    let source = args.template.source().replace("__PACKAGE__", &package);
     let local = serde_json::to_vec_pretty(&tools::Local::current()?)?;
     fs::create_dir_all(
         directory
@@ -83,36 +89,23 @@ pub fn create(args: New) -> Result<()> {
             "import { hapTasks } from '@ohos/hvigor-ohos-plugin';\nimport { scoopPlugin } from '../scoop.generated';\nexport default { system: hapTasks, plugins: [scoopPlugin()] };\n",
         ),
         (
-            "hmos/entry/src/main/ets/entryability/EntryAbility.ets",
-            include_str!("../templates/EntryAbility.ets"),
-        ),
-        (
-            "hmos/entry/src/main/ets/pages/Index.ets",
-            include_str!("../templates/Index.ets"),
-        ),
-        (
-            "hmos/entry/src/main/cpp/bridge.cpp",
-            include_str!("../templates/bridge.cpp"),
-        ),
-        (
-            "hmos/entry/src/main/cpp/AppApi.h",
-            include_str!("../templates/AppApi.h"),
-        ),
-        (
-            "hmos/entry/src/main/cpp/CMakeLists.txt",
-            include_str!("../templates/CMakeLists.txt"),
-        ),
-        (
-            "hmos/entry/src/main/cpp/types/libscoop_bridge/index.d.ts",
-            "export const value: () => number;\nexport const increment: () => number;\n",
-        ),
-        (
             "hmos/AppScope/resources/base/media/app_icon.svg",
             include_str!("../templates/app_icon.svg"),
         ),
     ] {
         tools::write_file(&directory.join(relative), contents.as_bytes())?;
     }
+    for (relative, contents) in args.template.files() {
+        tools::write_file(
+            &directory.join(relative),
+            contents.replace("__PACKAGE__", &package).as_bytes(),
+        )?;
+    }
+    let native_arguments = if args.template == Template::Ui {
+        "-DOHOS_STL=c++_shared"
+    } else {
+        "-DOHOS_STL=none"
+    };
     for (relative, contents) in [
         (
             "hvigor/hvigor-config.json5",
@@ -131,7 +124,7 @@ pub fn create(args: New) -> Result<()> {
         ),
         (
             "entry/build-profile.json5",
-            json!({"apiType":"stageMode","buildOption":{"externalNativeOptions":{"path":"./src/main/cpp/CMakeLists.txt","arguments":"-DOHOS_STL=none","abiFilters":["arm64-v8a"]}},"targets":[{"name":"default"}]}),
+            json!({"apiType":"stageMode","buildOption":{"externalNativeOptions":{"path":"./src/main/cpp/CMakeLists.txt","arguments":native_arguments,"abiFilters":["arm64-v8a"]}},"targets":[{"name":"default"}]}),
         ),
         (
             "entry/oh-package.json5",

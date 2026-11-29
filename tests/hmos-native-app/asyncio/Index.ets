@@ -6,7 +6,6 @@ struct Index {
   @State output: string = '';
   aboutToAppear(): void {
     this.output = bridge.report(0);
-    setTimeout(() => { this.output = bridge.report(0); }, 700);
   }
   build() {
     Column({ space: 20 }) {

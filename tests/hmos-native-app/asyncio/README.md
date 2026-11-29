@@ -21,3 +21,5 @@ python3 tests/hmos-native-app/asyncio/verify.py \
 
 用例声明 `ohos.permission.INTERNET`。生成工程、安装包及设备布局在完成后清理；
 原始日志留在 work-dir，不提交到仓库。此用例验证宿主桥，完整图形 / UI 验证另见相邻目录。
+
+宿主不设置启动报告定时器；HarmonyEventLoopHost 安装与移除监听后通过原生异步 handle 唤醒系统 libuv。无额外 JS 定时器的首屏启动另由[正式 UI 模板](../template/README.md)验证，本用例继续覆盖失败安装、借用 fd、子任务清理和不同关闭路径。

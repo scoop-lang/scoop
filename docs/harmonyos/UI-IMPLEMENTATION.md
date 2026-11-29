@@ -72,3 +72,28 @@ API 26 模拟器上的原生 Dialog 生命周期回调没有返回注册的 user
 正式应用配置 API 将字体比例从 1.0 改为 1.6，布局、语义边界和实际触摸一起更新；深色模式、阿拉伯语 RTL / locale 及恢复通过。配置必须消费 onConfigurationUpdate 的参数，同步通知中 context.config 可能仍是旧值。五套主题实际出图且保留文本和模型，Surface 重建后语义树仍完整。截图确认中文、emoji、RTL、主题颜色和几何变化；减少动态读取当前系统值，高对比度与减少透明度仍为 None，不从主题猜测。
 
 window 及依赖、四套主题的 OHOS release 构建，生产 / 探针原生严格编译与格式、Scoop 格式及 Python Ruff 通过。 window API 文档生成与 reduceMotion 查询、准备脚本 8 项测试及实际 GUI staging 通过，收集 15 个 slib、Skia 和许可。旋转、density 与已呈现几何复用 U2 / U3 的验证；真实屏幕朗读、减少动态设置切换及其他设备仍列后续验收。临时 HAP 与安装应用已清理，日志和截图保留在仓库外。
+
+## U6：UI 模板、Gallery 与安装消费
+
+2026-11-30 完成本轮范围。`scoop hmos new --template ui` 创建真实 Scoop 组件页面、shadcn 主题、窗口异步连接与 ArkTS / XComponent 宿主；默认 `counter` 模板仍可独立使用。`src/app.scoop` 管理应用模型，`src/host.scoop` 管理连接与绘制资源，作者可直接修改。UI C++ 外壳选择 SDK `c++_shared`，通过 C ABI 调用 Scoop；进程内只初始化模块一次，不跨动态库传递 STL / Skia 对象。
+
+[正式模板 HAP](../../tests/hmos-native-app/template/README.md)由交付命令创建，使用迁移后的预编译目标 sysroot 构建并验证通过：无启动辅助定时器的首屏 / 中文、实际按钮计数、前后台、Surface 重建、完整 Window 关闭后重连、窄视口、横竖屏、1.6 倍字号后的触摸、深色模式与阿拉伯语 RTL。计数最终为 7；HAP 恰好包含 Scoop 模块、NAPI 桥接和 SDK libc++ 三个动态库。再次构建复用未变化的 Scoop 共享库，源码和工具一直保留。
+
+这一用例发现旧验证页的 ArkTS 定时刷新掩盖了 libuv 启动问题：`uv_poll_start` 的待提交注册未立即进入系统 loop。HMOS watch 现在持有 `uv_async`，在安装和移除时唤醒系统 libuv；poll 与 async 两个 handle 全部关闭后才报告移除完成。更新后，移除了首帧辅助延时的 [asyncio HAP](../../tests/hmos-native-app/asyncio/README.md)重新通过借用 fd、TCP / UDP / timer、线程唤醒、安装失败、非内联退休，以及显式关闭 / 根取消 / 回调失败三条清理路径。正式模板不再依赖 ArkTS 轮询。
+
+[HMOS Gallery](../../sysroot/src/scoop.ui.component/examples/shadcn/hmos/README.md)复用公共 Gallery Cone 和同一宿主。[交付工程验证](../../tests/hmos-native-app/gallery/README.md)通过真实系统语义查询与触摸：目录 / 详情导航、Button 计数、实际小艺拼音选词提交为“Scoop你”、主题切换保留正文、Material 明暗与 RTL、Liquid Glass 材质及背景滚动、前后台恢复后的页面和输入模型保持。检查背景变化时只比较实际 glass-backdrop 区域，排除系统时钟。当前测试覆盖这些组件组合；其他页面由公共 Gallery 提供，未将每个页面在鸿蒙逐项手测记为通过。
+
+Gallery 也暴露了自绘编辑器的返回键差异：ArkUI 不会自动替 Scoop 的原生输入连接收起键盘。模板在 onBackPress 查询实际 Window 的键盘可见性，显示时请求系统隐藏并消费这次返回；不根据固定键盘高度猜测，也不重复注入字符。键盘隐藏后页面与正文仍在；其他返回沿 ArkUI 页面处理。实际窗口配置、已避免的安全区、Surface 重绑、减少动态和未知偏好继续按 U4 / U5 合同转发。
+
+正式 base / GUI 组装入口验证 27 加 15 库、四种 runtime、Skia 及所需许可；目标资源复制到独立安装根并迁移目录后，模板与 Gallery 均成功消费。sources 组装保留 Gallery 作者源码与相对路径集成，排除工程本机 SDK 配置、Hvigor / OHPM 缓存和构建输出。源码打包测试 6 项、工具 Rust 测试 6 项（含真实 PM 的 UI / counter 多成员选择及作者文件保留）、Rust 格式 / Clippy、Python Ruff、生产原生严格编译与 Scoop 格式通过。这里只验证实际目标组件组装和消费，没有将其记为六宿主整包发行或 DevEco GUI 验收。
+
+| 宿主 | 当前资源 / 工具支持 | 本轮新版 UI HAP 运行 |
+| --- | --- | --- |
+| macOS ARM64 | 生产公共 HMOS base / GUI / native 组件，打包本机 scoop-hmos | 模板与 Gallery 构建、安装、交互通过 |
+| macOS x86-64 | 登记相同目标组件与本机外部工具 | 后续验收 |
+| Linux x86-64 GNU | 登记相同目标组件与本机外部工具；原计数器已在前期验证 | 后续验收 |
+| Linux ARM64 GNU | 登记相同目标组件与本机外部工具 | 后续验收 |
+| Linux x86-64 musl | 登记相同目标组件与本机外部工具 | 后续验收 |
+| Windows x86-64 | 登记相同目标组件与本机外部工具；原计数器已在前期验证 | 后续验收 |
+
+U1–U6 的本轮本机 / API 26 ARM64 模拟器范围完成。真机签名与 GPU、完整屏幕朗读、实际浮动输入法、外接键盘布局、减少动态设置切换，以及其他宿主运行继续独立验收。HiLog、完整进程 / TTY / PTY 和 Vulkan 保持原先的后续范围。日志与截图保存在仓库外；临时诊断工程、安装应用和设备临时文件清理，复用的依赖与构建缓存保留。
