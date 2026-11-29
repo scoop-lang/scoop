@@ -2,7 +2,7 @@
 
 `scoop.readline` 是显式依赖的普通 Scoop Cone，以 rustyline 19.0.0 为移植基线。
 编辑、历史、补全与布局使用 Scoop，复用 terminal 会话、charset Unicode 分段和
-platform 文件 API。目标为 Darwin、Linux 和三个 Windows 环境；不包含 SQLite
+platform 文件 API。桌面会话适用于 macOS、Linux 和三个 Windows 环境。iOS 提供显式流上的 `Editor.readLineFrom`、事件驱动的 `Editor.start`、历史与补全，由宿主提供输入输出。在 iOS 调用 readLine 使用标准输入流；UIKit 交互由宿主显式驱动。自动打开控制终端和作业控制属于桌面适配。库不包含 SQLite
 backend 或 Rust derive 宏。不新增 intrinsic、runtime ABI 或编译器特殊处理。
 
 ## 1. 编辑与扩展

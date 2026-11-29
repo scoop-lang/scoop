@@ -68,7 +68,7 @@ prepare 读取安装注册中的 CustomActivator CLSID，在当前进程注册 C
 
 prepare 在创建 COM／消息窗口之前复用 window 后端的 DPI 准备入口，确保当前 owner 创建的 HWND 使用 Per-Monitor V2。沿 Window 合同设置尚未配置的进程，或仅升级已有 Per-Monitor V1 创建线程；不会改变既有 HWND 的 awareness，也不能在通知创建了 HWND 后才尝试改变进程 DPI 模式。该入口只是两个实际创建路径共享的原生初始化，不增加另一套窗口生命周期。
 
-NSIS／MSI 安装器按 `bundle.windows.notifications = true` 写入开始菜单快捷方式的 AppUserModelID、ToastActivatorCLSID，以及 AppUserModelId／CLSID LocalServer32 注册。CLSID 按应用 identifier 稳定生成，只是 COM 对象标识。LocalServer32 指向安装后的应用，使用正确的路径引用；卸载移除本安装的条目。运行期发送通知不写注册表或创建快捷方式；缺少注册返回 NotConfigured。
+NSIS／MSI 安装器按 `tool.bundle.windows.notifications = true` 写入开始菜单快捷方式的 AppUserModelID、ToastActivatorCLSID，以及 AppUserModelId／CLSID LocalServer32 注册。CLSID 按应用 identifier 稳定生成，只是 COM 对象标识。LocalServer32 指向安装后的应用，使用正确的路径引用；卸载移除本安装的条目。运行期发送通知不写注册表或创建快捷方式；缺少注册返回 NotConfigured。
 
 ### Linux GNU
 

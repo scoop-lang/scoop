@@ -206,7 +206,7 @@ fn members(args: LocalMembersArgs) -> PmResult<()> {
                     sources: member.cone.sources.clone(),
                     test_sources: member.cone.test_sources.clone(),
                     metadata: member.cone.metadata.clone(),
-                    bundle: member.document.bundle.clone(),
+                    tool: member.document.tool.clone(),
                 })
             })
             .collect::<PmResult<Vec<_>>>()?;

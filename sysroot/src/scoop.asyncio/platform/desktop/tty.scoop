@@ -39,7 +39,7 @@ public enum TtyRead {
  * An owned asynchronous terminal handle with byte output, input/resize events, and raw-mode
  * control.
  */
-public interface AsyncTty: AsyncByteSink, AsyncCloseable {
+public interface AsyncTty : AsyncByteSink, AsyncCloseable {
     /**
      * Whether terminal cleanup has completed.
      */
@@ -71,7 +71,7 @@ public interface AsyncTty: AsyncByteSink, AsyncCloseable {
     public suspend fun disableRawMode()
 }
 
-internal class TtyEndpoint(internal val owner: OwnedEndpoint): AsyncTty {
+internal class TtyEndpoint(internal val owner: OwnedEndpoint) : AsyncTty {
     private val outputTransfer = TtyWrite(owner)
     init {
         owner.installTransfers(None, Some(outputTransfer))
@@ -94,16 +94,16 @@ internal class TtyEndpoint(internal val owner: OwnedEndpoint): AsyncTty {
         owner.close()
     }
 
-    public override suspend fun size(): TtySize =
-        when (controlTty(owner, TtyControl.Size)) {
-            case IoResult.TtySizeValue(val size) -> size
-            case _ -> throw IllegalStateException(Some("TTY size returned no value"))
-        }
-    public override suspend fun isRawMode(): Boolean =
-        when (controlTty(owner, TtyControl.ReadMode)) {
-            case IoResult.TtyMode(val raw) -> raw
-            case _ -> throw IllegalStateException(Some("TTY mode returned no value"))
-        }
+    public override suspend fun size(): TtySize = when (controlTty(owner, TtyControl.Size)) {
+        case IoResult.TtySizeValue(val columns, val rows, val width, val height) ->
+            TtySize(columns, rows, width, height)
+        case _ -> throw IllegalStateException(Some("TTY size returned no value"))
+    }
+    public override suspend fun isRawMode(): Boolean = when (controlTty(owner, TtyControl.ReadMode)
+    ) {
+        case IoResult.TtyMode(val raw) -> raw
+        case _ -> throw IllegalStateException(Some("TTY mode returned no value"))
+    }
     public override suspend fun enableRawMode() {
         controlTty(owner, TtyControl.Enable)
     }
@@ -114,32 +114,28 @@ internal class TtyEndpoint(internal val owner: OwnedEndpoint): AsyncTty {
 
 internal suspend fun openTtyOnLoop(loop: LoopOwner): AsyncTty {
     val job = loop.requireJob()
-    return suspendCoroutine<AsyncTty> {
-        continuation ->
-        val operation =
-            CallbackOperation(
-                loop,
-                loop.nextOperation(),
+    return suspendCoroutine<AsyncTty> { continuation ->
+        val operation = CallbackOperation(
+            loop,
+            loop.nextOperation(),
+            { native, id ->
+                @Unsafe
                 {
-                    native,
-                    id -> @Unsafe
-                    {
-                        return@CallbackOperation nativeStatus(id, nativeTtyOpen(native, id))
-                    }
-                },
-                { _, _ -> },
-                {
-                    event,
-                    selected -> finishEndpointCreation<AsyncTty>(
-                        loop,
-                        EndpointKind.Tty,
-                        event.result,
-                        selected,
-                        continuation,
-                        { owner -> TtyEndpoint(owner) }
-                    )
+                    return@CallbackOperation nativeStatus(id, nativeTtyOpen(native, id))
                 }
-            )
+            },
+            { _, _ -> },
+            { event, selected ->
+                finishEndpointCreation<AsyncTty>(
+                    loop,
+                    EndpointKind.Tty,
+                    event.result,
+                    selected,
+                    continuation,
+                    { owner -> TtyEndpoint(owner) }
+                )
+            }
+        )
         operation.subscribe(job)
         loop.submit(operation)
     }

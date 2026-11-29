@@ -2,6 +2,8 @@
 
 应用层路由、请求 Context、middleware 与结果执行属于独立的 [HTTP server 库](SCOOP-HTTP-SERVER-SPEC.md)，不进入本协议引擎。
 
+iOS 设备和模拟器各自提供协议、异步流适配、客户端和服务端的预编译 Cone 与配套 nghttp2 归档。前台客户端和监听服务跟随应用的 EventLoop 生命周期。
+
 本规范使用[库 API 风格](SCOOP-API-STYLE.md)、[异步 I/O](SCOOP-ASYNCIO-SPEC.md)和 [TLS](SCOOP-TLS-SPEC.md)的既有合同，不改变语言语义、runtime ABI 或编译阶段职责。
 
 ## 1. 分层与后端

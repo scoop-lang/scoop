@@ -20,6 +20,8 @@ struct RawManifest {
     #[serde(default)]
     native: crate::native::RawNativeConfig,
     windows: Option<Spanned<crate::windows::RawWindowsConfig>>,
+    #[serde(rename = "tool")]
+    _tool: Option<serde::de::IgnoredAny>,
 }
 
 #[derive(Deserialize)]
@@ -50,14 +52,8 @@ pub fn parse_cone_manifest(
     source: &str,
     catalog: &[crate::SourceTarget<'_>],
 ) -> Result<ParsedConeManifest, ManifestParseError> {
-    let document = source.parse::<toml_edit::ImDocument<String>>().map_err(
-        |error: toml_edit::TomlError| {
-            ManifestParseError::new(
-                ManifestParseErrorKind::InvalidToml(error.to_string()),
-                error.span(),
-            )
-        },
-    )?;
+    let document = crate::toml_document::parse(source)?;
+    crate::toml_document::tool_tables(&document)?;
     let raw: RawManifest = toml::from_str(source).map_err(|error: toml::de::Error| {
         ManifestParseError::new(
             ManifestParseErrorKind::InvalidToml(error.to_string()),

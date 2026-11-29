@@ -1,4 +1,8 @@
-use std::{collections::BTreeMap, path::PathBuf, process::Command};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+    process::Command,
+};
 
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::Value;
@@ -87,8 +91,8 @@ pub fn prepare(args: &Args) -> Result<Input> {
     let members: Value =
         serde_json::from_slice(&result.stdout).context("invalid PM members JSON")?;
     ensure!(
-        members["format"] == 10,
-        "scoop-bundle requires PM members protocol 10; update the paired Scoop tools"
+        members["format"] == 11,
+        "scoop-bundle requires PM members protocol 11; update the paired Scoop tools"
     );
     let selected: Vec<_> = members["members"]
         .as_array()
@@ -117,41 +121,7 @@ pub fn prepare(args: &Args) -> Result<Input> {
             let path = host_path::absolute(path)?;
             (config::parse_external(&path)?, path)
         }
-        None => {
-            let table = &member["bundle"]["table"];
-            ensure!(
-                table.is_object(),
-                "{}: missing [bundle] configuration",
-                manifest.display()
-            );
-            if let Some(reference) = table.get("config") {
-                ensure!(
-                    table.as_object().is_some_and(|t| t.len() == 1),
-                    "{}: bundle.config cannot be combined with inline fields",
-                    manifest.display()
-                );
-                let path = manifest
-                    .parent()
-                    .context("manifest has no directory")?
-                    .join(
-                        reference
-                            .as_str()
-                            .context("bundle.config must be a path string")?,
-                    );
-                (config::parse_external(&path)?, path)
-            } else {
-                (
-                    serde_json::from_value::<Config>(table.clone()).with_context(|| {
-                        format!(
-                            "{}: [bundle] at {}",
-                            manifest.display(),
-                            member["bundle"]["span"]
-                        )
-                    })?,
-                    manifest.clone(),
-                )
-            }
-        }
+        None => member_config(member, &manifest)?,
     };
     let settings = Loaded::finish(
         config,
@@ -238,6 +208,38 @@ pub fn prepare(args: &Args) -> Result<Input> {
     })
 }
 
+fn member_config(member: &Value, manifest: &Path) -> Result<(Config, PathBuf)> {
+    let entry = &member["tool"]["bundle"];
+    let text = entry["toml"].as_str().with_context(|| {
+        format!(
+            "{}: missing [tool.bundle] configuration",
+            manifest.display()
+        )
+    })?;
+    let location = || format!("{}: [tool.bundle] at {}", manifest.display(), entry["span"]);
+    let table: toml::Table = toml::from_str(text).with_context(location)?;
+    if let Some(reference) = table.get("config") {
+        ensure!(
+            table.len() == 1,
+            "{}: tool.bundle.config cannot be combined with inline fields",
+            manifest.display()
+        );
+        let relative = reference
+            .as_str()
+            .context("tool.bundle.config must be a path string")
+            .with_context(location)?;
+        let path = manifest
+            .parent()
+            .context("manifest has no directory")?
+            .join(relative);
+        return Ok((config::parse_external(&path)?, path));
+    }
+    Ok((
+        table.try_into::<Config>().with_context(location)?,
+        manifest.to_owned(),
+    ))
+}
+
 fn resources(record: &Value) -> Result<Vec<PathBuf>> {
     let mut resources = std::collections::BTreeSet::new();
     for output in record["native_outputs"]
@@ -261,4 +263,30 @@ fn output_root(args: &Args, target: PathBuf) -> Result<PathBuf> {
             .clone()
             .unwrap_or_else(|| args.target_dir.clone().unwrap_or(target).join("bundle")),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn member_config_selects_only_bundle_and_resolves_its_external_file() {
+        let root = tempfile::tempdir().unwrap();
+        let manifest = root.path().join("Cone.toml");
+        let external = root.path().join("Bundle.toml");
+        let fields = "schema = 1\nidentifier = 'dev.example.app'\n";
+        std::fs::write(&external, format!("[bundle]\n{fields}")).unwrap();
+        let member = |toml: &str| {
+            json!({"tool": {
+                "bundle": {"toml": toml, "span": {"start": 20, "end": 26}},
+                "ios": {"toml": "host-features = ['notification-response']"}
+            }})
+        };
+        for (table, origin) in [(fields, &manifest), ("config = 'Bundle.toml'", &external)] {
+            let (config, source) = member_config(&member(table), &manifest).unwrap();
+            assert_eq!(config.identifier, "dev.example.app");
+            assert_eq!(&source, origin);
+        }
+    }
 }

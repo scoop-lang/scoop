@@ -6,7 +6,7 @@
 
 普通 Cone `scoop.desktop` 依赖 window／platform／std，不依赖 UI、Skia 或 tray。它使用系统已经提供的应用／窗口图标、角标、菜单和进度能力。没有相应 API 的平台返回 Unsupported，不绘制替代角标／进度，不修改标题模拟状态。
 
-ApplicationOptions.applicationId 为可选稳定应用标识；ActiveApplication.applicationId 提供原快照。非空值不能是空串或包含 NUL，平台自身的格式限制在原生应用创建时报告。标识在第一个窗口创建前应用：Windows 设置显式 AppUserModelID，Linux 设置 Wayland application id／X11 WM_CLASS；macOS 校验已有 bundle identifier，运行期选项不改写 Info.plist。裸程序没有 bundle 时可以保留选项值，不能据此声称通知部署已完成。发行配置的 bundle.identifier 应与该值相同。
+ApplicationOptions.applicationId 为可选稳定应用标识；ActiveApplication.applicationId 提供原快照。非空值不能是空串或包含 NUL，平台自身的格式限制在原生应用创建时报告。标识在第一个窗口创建前应用：Windows 设置显式 AppUserModelID，Linux 设置 Wayland application id／X11 WM_CLASS；macOS 校验已有 bundle identifier，运行期选项不改写 Info.plist。裸程序没有 bundle 时可以保留选项值，不能据此声称通知部署已完成。发行配置的 tool.bundle.identifier 应与该值相同。
 
 窗口标题继续使用 Window.setTitle。应用显示名和默认图标来自 bundle、PE／快捷方式和 desktop 文件；miniwindow caption、thumbnail tooltip 和 badge text 是不同的原生语义，不合并成一个跨平台 caption setter。
 
@@ -30,7 +30,7 @@ Dock 菜单复用 Menu 和 NativeMenuLease，不能同时附着于菜单栏或�
 
 Windows JumpListTask 是启动任务，包含 title、arguments: Array<String>、可选 description 和可选 JumpListIcon(path: Path, index: Int)。执行目标固定为当前应用可执行文件，参数按 Windows argv 规则引用；图标路径保留原生路径编码。任务使用 ICustomDestinationList／IShellLink 发布到应用标识对应的 Jump List，不保存闭包，不转换任意 Menu 树。空数组显式清除任务；close 不删除已经发布的任务。没有显式应用标识时报告 InvalidState。
 
-Linux 的启动任务由 bundle.linux.actions 写入 desktop actions，运行期 setJumpListTasks 返回 Unsupported。
+Linux 的启动任务由 tool.bundle.linux.actions 写入 desktop actions，运行期 setJumpListTasks 返回 Unsupported。
 
 ## 4. 窗口级操作
 

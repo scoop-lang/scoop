@@ -113,7 +113,7 @@ GNU 风格 C++ driver 独立探测 compiler family，Clang 的 target 参数不�
 
 Linux 的默认 C／C++、runtime 与 startup 编译按机器显式使用 `-march=x86-64` 或 `-march=armv8-a`，与 LLVM backend 的 CPU 基线一致；该选项属于普通 C 生产配置。用户 manifest 仍可按既有 native 参数规则显式选择自己的附加编译选项。
 
-Native C++ 支持由语言规范 12.2.1 的 `native.cxx` 显式选择；Boolean 或 `when` 条件在所选 target 下产生同一项 C++ 需求。GTK/libadwaita 的 Linux GNU 窗口后端据此声明其动态依赖所需的 C++ 运行库，其他平台的窗口后端不引入这项需求。目标环境包括 Darwin/AArch64 与 amd64、Linux/amd64 与 AArch64 的 GNU 环境，以及三个 Windows 完整 target 各自的 Microsoft／LLVM-MinGW 环境。当前 musl 工具链未配套 C++ 标准库和 ABI 运行库，C++ 与 musl 的静态／动态链接组合均不支持；源码构建和 artifact-only 消费都必须诊断该组合。展开 manifest 保存已解析的目标条件，compiler protocol 为 27、package protocol 为 6；PM 的清单解析记录使用 `manifests-v6`，含已解析清单的 registry 缓存使用 `registry-v3`。旧本机请求和解析记录按 namespace 自然失效，`.slib` 仍保存所选 target 的 Boolean 需求，产物格式与 runtime ABI 不变。
+Native C++ 支持由语言规范 12.2.1 的 `native.cxx` 显式选择；Boolean 或 `when` 条件在所选 target 下产生同一项 C++ 需求。GTK/libadwaita 的 Linux GNU 窗口后端据此声明其动态依赖所需的 C++ 运行库，其他平台的窗口后端不引入这项需求。目标环境包括 Darwin/AArch64 与 amd64、Linux/amd64 与 AArch64 的 GNU 环境，以及三个 Windows 完整 target 各自的 Microsoft／LLVM-MinGW 环境。当前 musl 工具链未配套 C++ 标准库和 ABI 运行库，C++ 与 musl 的静态／动态链接组合均不支持；源码构建和 artifact-only 消费都必须诊断该组合。展开 manifest 保存已解析的目标条件。PM 通过带版本的清单和 registry 缓存复用解析记录。协议与缓存布局见[包管理规范](SCOOP-PACKAGE-SPEC.md)。`.slib` 仍保存所选 target 的 Boolean 需求，产物格式与 runtime ABI 不变。
 
 Linux GNU GUI 的维护准备按目标架构选择对应的 multiarch 目录，通过 `pkg-config` 取得 GTK 4.18 以上和 libadwaita 1.4 以上的开发输入，将实际头文件和链接输入放入目标 sysroot。GNU target 组件包交付这些资源及相应许可，运行时依赖系统的 GTK/libadwaita SONAME；不复制一套私有桌面环境或驱动。输入未变化时复用准备结果，不重新调用 `pkg-config` 或复制输入。musl 不交付 GUI 资源。
 
@@ -1580,13 +1580,13 @@ macOS app 打包同样保留弱装载：无实际候选时保留该可选 load�
 
 开发态 build/run/test 使用已解析的库位置及正常加载路径，最终链接不复制私有 framework，不重写产物的 rpath／依赖加载名。Darwin 链接预留 `-headerpad_max_install_names`，供随后打包修改 load commands。
 
-发布时由 bundle metadata 自己显式列出私有 framework／dylib，复用 `bundle.files` 的 `kind = "framework"`／`"library"`，不从 Cone native metadata 或 Swift 清单推导打包清单。bundle 在副本上部署到 `Contents/Frameworks`，统一处理 rpath、install name 和私有库之间的加载路径，再签名；文件描述、metadata 和产物位置进入已有 bundle 更新记录。系统 framework／dylib 位于系统固定位置，不列入私有清单，bundle 跳过它们，不复制、不修改加载路径、不重签。SwiftPM resource bundle 仍通过既有资源交接进入 `Contents/Resources`。
+发布时，Cone 通过 `[[tool.bundle.files]]` 列出需要随包交付的私有 framework／dylib，分别使用 `kind = "framework"` 和 `kind = "library"`。bundle 在副本上部署到 `Contents/Frameworks`，统一处理 rpath、install name 和私有库之间的加载路径，再签名；文件描述、metadata 和产物位置进入已有 bundle 更新记录。系统 framework／dylib 位于系统固定位置，不列入私有清单，bundle 跳过它们，不复制、不修改加载路径、不重签。SwiftPM resource bundle 仍通过既有资源交接进入 `Contents/Resources`。
 
 **调用。** `@c` 入口按语言规范 12.2.5、13.4、13.8 使用现有 C ABI symbol、参数和 NativeSafe 调用。runtime 合同见运行时规范 4.5、5.5；不增加 Swift ABI、ARC/GC 合并、自动类型转换或 bindgen。
 
 #### 2.8.2 iOS native-app 与 XCFramework
 
-Apple Silicon macOS 工具链提供可选组件 `ios`。一个归档同时安装 `aarch64-apple-ios` 和 `aarch64-apple-ios-sim` 的预编译系统 Cone（含 UI、组件、图标与主题）、对应平台的原生静态库及各自四种 runtime 配置。两个目标共用 `scripts/release.toml` 的 iOS 系统 Cone 清单，编译与链接仍按各自的 target identity 进行。UIKit、Objective-C runtime 与系统展开库由 Xcode 的对应 SDK 提供。
+Apple Silicon macOS 工具链提供可选组件 `ios`。一个归档同时安装 `aarch64-apple-ios` 和 `aarch64-apple-ios-sim` 的预编译系统 Cone（含 UI、异步文件与网络、压缩、TLS、HTTP 和终端协议）、对应平台的原生静态库及各自四种 runtime 配置。两个目标共用 `scripts/release.toml` 的 iOS 系统 Cone 清单，编译与链接仍按各自的 target identity 进行。UIKit、Objective-C runtime 与系统展开库由 Xcode 的对应 SDK 提供。
 
 开发宿主使用 macOS Xcode。`aarch64-apple-ios-sim` 选择 `iphonesimulator` SDK、带版本的 `arm64-apple-ios<version>-simulator` triple、Mach-O `IOSSIMULATOR` 平台与 LLD `-platform_version ios-simulator`。`aarch64-apple-ios` 选择 `iphoneos` SDK、`arm64-apple-ios<version>` triple、Mach-O `IOS` 平台与 LLD `-platform_version ios`。两者默认最低版本为 iOS 17.0，`IPHONEOS_DEPLOYMENT_TARGET` 可指定本次应用的部署版本。Scoop 对象、generated-C、C／C++／Objective-C 对象、runtime 与 startup 均按目标生成，各自的开发 sysroot 提供 `scoop.core`、`scoop.std` 和 runtime。应用可从源码构建其他相容的 Cone。
 

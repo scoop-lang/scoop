@@ -24,9 +24,16 @@ from build_support import (
     save_record,
 )
 from compression_backends import PACKAGES
-from target_catalog import HMOS_NATIVE_TARGETS, HMOS_TARGET, NATIVE_TARGETS, native_configuration
+from target_catalog import (
+    HMOS_NATIVE_TARGETS,
+    HMOS_TARGET,
+    IOS_NATIVE_TARGETS,
+    NATIVE_TARGETS,
+    ios_sdk,
+    native_configuration,
+)
 
-TARGETS = NATIVE_TARGETS | HMOS_NATIVE_TARGETS
+TARGETS = NATIVE_TARGETS | IOS_NATIVE_TARGETS | HMOS_NATIVE_TARGETS
 
 
 def prepare(package, args):
@@ -50,7 +57,13 @@ def prepare(package, args):
         "native_sysroot": str(args.native_sysroot) if args.target == HMOS_TARGET else None,
         "prefix": str(prefix),
         "package": package,
-        "deployment": os.environ.get("MACOSX_DEPLOYMENT_TARGET") if host == "Darwin" else None,
+        "deployment": os.environ.get(
+            "IPHONEOS_DEPLOYMENT_TARGET"
+            if args.target in IOS_NATIVE_TARGETS
+            else "MACOSX_DEPLOYMENT_TARGET"
+        )
+        if host == "Darwin"
+        else None,
         "environment": {
             name: os.environ.get(name)
             for name in (
@@ -118,7 +131,6 @@ def prepare(package, args):
         directory.mkdir()
     scratch.mkdir(exist_ok=True)
     release = tomllib.loads(RELEASE_CONFIG.read_text())["targets"][args.target]
-    darwin = native_configuration(args.target)["os"] == "darwin"
     options = dict(
         package["options"],
         CMAKE_C_COMPILER=cc,
@@ -153,11 +165,13 @@ def prepare(package, args):
             if msvc:
                 options["ZSTD_USE_STATIC_RUNTIME"] = "OFF"
             tools.append(cxx)
-    if darwin:
+    if host == "Darwin":
         options["CMAKE_OSX_ARCHITECTURES"] = apple_architecture(
             native_configuration(args.target)["arch"]
         )
         options["CMAKE_OSX_DEPLOYMENT_TARGET"] = inputs["deployment"] or release["minimum_os"]
+        if args.target in IOS_NATIVE_TARGETS:
+            options.update(CMAKE_SYSTEM_NAME="iOS", CMAKE_OSX_SYSROOT=ios_sdk(args.target))
     if args.target == HMOS_TARGET:
         configure_hmos_cmake(options, cc, args.native_sysroot, cxx=name == "zstd")
         tools += [options["CMAKE_AR"], options["CMAKE_RANLIB"]]

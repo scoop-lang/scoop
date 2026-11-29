@@ -32,7 +32,7 @@ path = "src/time"
 
 [[sources]]
 path = "src/net"
-when = {os = ["darwin", "linux", "windows", "hmos"]}
+when = {os = ["darwin", "ios", "linux", "windows", "hmos"]}
 
 [[sources]]
 path = "src/process"
@@ -40,7 +40,7 @@ when = {os = ["darwin", "linux", "windows"]}
 
 [[sources]]
 path = "src/random"
-when = {os = ["darwin", "linux", "windows", "hmos"]}
+when = {os = ["darwin", "ios", "linux", "windows", "hmos"]}
 
 [[sources]]
 path = "platform/windows"
@@ -49,6 +49,10 @@ when = {os = "windows"}
 [[sources]]
 path = "platform/posix"
 when = {os = ["darwin", "linux"]}
+
+[[sources]]
+path = "platform/posix/resolve.scoop"
+when = {os = "ios"}
 
 [[sources]]
 path = "platform/posix/files.scoop"
@@ -88,6 +92,14 @@ when = {os = ["ios", "hmos"]}
 [[test.sources]]
 path = "tests/fs"
 when = {os = ["ios", "hmos"]}
+
+[[test.sources]]
+path = "tests/net"
+when = {os = "ios"}
+
+[[test.sources]]
+path = "tests/random"
+when = {os = "ios"}
 
 [[test.sources]]
 path = "tests/memory"
@@ -143,6 +155,11 @@ when = {os = "hmos"}
 
 [native]
 c_flags = ["-Wextra", "-Werror"]
+
+[[native.libraries]]
+name = "Security"
+kind = "framework"
+when = {os = "ios"}
 
 [[native.libraries]]
 name = "Foundation"
@@ -230,6 +247,9 @@ path = "native/target.c"
 [[native.sources]]
 path = "native/time.c"
 [[native.sources]]
+path = "native/random_ios.c"
+when = {os = "ios"}
+[[native.sources]]
 path = "native/random.c"
 when = {os = ["darwin", "linux", "windows", "hmos"]}
 [[native.sources]]
@@ -267,16 +287,16 @@ path = "native/pty_windows.c"
 when = {os = "windows"}
 [[native.sources]]
 path = "native/socket_addresses.c"
-when = {os = ["darwin", "linux", "windows", "hmos"]}
+when = {os = ["darwin", "ios", "linux", "windows", "hmos"]}
 [[native.sources]]
 path = "native/socket_open.c"
-when = {os = ["darwin", "linux", "windows", "hmos"]}
+when = {os = ["darwin", "ios", "linux", "windows", "hmos"]}
 [[native.sources]]
 path = "native/socket_io.c"
-when = {os = ["darwin", "linux", "windows", "hmos"]}
+when = {os = ["darwin", "ios", "linux", "windows", "hmos"]}
 [[native.sources]]
 path = "native/resolve.c"
-when = {os = ["darwin", "linux", "windows", "hmos"]}
+when = {os = ["darwin", "ios", "linux", "windows", "hmos"]}
 
 [[native.sources]]
 path = "native/tty/managed.c"

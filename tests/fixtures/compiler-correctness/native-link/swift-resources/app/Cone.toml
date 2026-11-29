@@ -12,7 +12,7 @@ product = "ResourceBridge"
 linkage = "static"
 when = { os = "darwin" }
 
-[bundle]
+[tool.bundle]
 schema = 1
 identifier = "dev.scoop.swift-resources"
 display-name = "Swift Resources"

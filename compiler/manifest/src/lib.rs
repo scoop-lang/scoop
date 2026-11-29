@@ -15,6 +15,7 @@ mod selection;
 mod semantic;
 mod serde_record;
 mod single_file;
+mod toml_document;
 mod windows;
 
 pub use windows::WindowsConfig;

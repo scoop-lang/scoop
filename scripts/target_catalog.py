@@ -26,7 +26,9 @@ _DISTRIBUTION_TARGETS = {target for host in HOSTS for target in host["distributi
 NATIVE_TARGETS = {
     name: _NATIVE_RECIPE_TOOLS[target["native_environment"]]
     for name, target in TARGETS.items()
-    if name in _DISTRIBUTION_TARGETS and target["native_environment"] in _NATIVE_RECIPE_TOOLS
+    if name in _DISTRIBUTION_TARGETS
+    and target["os"] != "ios"
+    and target["native_environment"] in _NATIVE_RECIPE_TOOLS
 }
 IOS_TARGETS = tuple(name for name, target in TARGETS.items() if target["os"] == "ios")
 IOS_NATIVE_TARGETS = dict.fromkeys(IOS_TARGETS, ("Darwin", "/usr/bin/clang"))

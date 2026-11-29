@@ -34,7 +34,7 @@
 | iOS 定制 | `homeDirectory()`、`temporaryDirectory()` 及 bundle 资源路径来源 | 前两者分别从 Foundation 的 `NSHomeDirectory()`、`NSTemporaryDirectory()` 取得。可执行路径复用已有的 Apple `executablePath()` 实现。随包字体、图片由宿主用 bundle 定位，再用 Scoop 文件 API 读取。临时文件在可写目录创建。`native-app` 入口的 `arguments()` 按现有契约返回空序列。 |
 | iOS 定制 | 目标判定与 Apple 平台差异 | 清单中 `os = "darwin"` 表示 macOS，`os = "ios"` 覆盖设备和模拟器，`env = "simulator"` 可区分后两者。运行时则把两个 iOS 目标都报告为 `OperatingSystem.Darwin`。检查滚动物理和拖动编辑中按 Darwin 判断的分支，分别按触摸手势和实际修饰键处理。 |
 | 仅桌面 | `Command`、`ChildProcess`、`Command.spawnPtyNative`、`suspendCurrentProcess()` 及 PTY/终端作业控制 | 从 iOS 平台集合排除进程启动、伪终端及终端作业控制的声明与原生源。普通文件描述符读写可独立选入。 |
-| 按需 | `SystemRandom.fill`、`resolve`、`TcpStream`、`TcpListener`、`UdpSocket` | 随机数需接 iOS SDK 支持的熵源。网络 API 可独立移植。基础控件的首屏没有这些依赖。 |
+| iOS 可用 | `SystemRandom`、`resolve`、`TcpStream`、`TcpListener`、`UdpSocket` | 系统随机数使用 Security，网络使用 BSD socket 和 POSIX 名称解析。[系统库移植](../scoop-ios/LIBRARY-PORT-PLAN.md) |
 
 调研基线的清单在 iOS 上选入整个 `src/`，却只在 macOS 和 Linux 选入 `platform/posix`，导致编译时缺少 `OsString.withPlatformString`、`Path.withPlatformPath` 和 `createPlatformTemporaryPath`。阶段 1 的正式清单已按目录选入 `src/{concurrent,env,fs,io,memory,native,system,time}`、`platform/posix` 下的 `files.scoop`、`temporary.scoop`、`system_version.scoop` 及对应 C 源。把 macOS 选择的 40 个原生 C 文件送入设备 SDK 做语法检查，有 3 个直接失败，分别是 `random.c` 的 `<sys/random.h>`、`process.c` 的 `posix_spawn_file_actions_addchdir_np` 和 `pty_posix.c` 的 `<libproc.h>`。这三个文件继续按桌面目标选择。[平台清单](../../sysroot/src/scoop.platform/Cone.toml) · [原生后端](../../sysroot/src/scoop.platform/native/) · [目标和产物规范](../specs/SCOOP-IMPL-SPEC.md) · [native-app 入口规范](../specs/SCOOP-SPEC.md)
 

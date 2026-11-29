@@ -24,9 +24,16 @@ from build_support import (
     reusable,
     save_record,
 )
-from target_catalog import HMOS_NATIVE_TARGETS, HMOS_TARGET, NATIVE_TARGETS, native_configuration
+from target_catalog import (
+    HMOS_NATIVE_TARGETS,
+    HMOS_TARGET,
+    IOS_NATIVE_TARGETS,
+    NATIVE_TARGETS,
+    ios_sdk,
+    native_configuration,
+)
 
-TARGETS = NATIVE_TARGETS | HMOS_NATIVE_TARGETS
+TARGETS = NATIVE_TARGETS | IOS_NATIVE_TARGETS | HMOS_NATIVE_TARGETS
 
 VERSION = "1.70.0"
 
@@ -67,7 +74,13 @@ def prepare(args):
             name: os.environ.get(name)
             for name in ("PATH", "CFLAGS", "LDFLAGS", "INCLUDE", "LIB", "LIBPATH", "CL", "_CL_")
         },
-        "deployment": os.environ.get("MACOSX_DEPLOYMENT_TARGET") if host == "Darwin" else None,
+        "deployment": os.environ.get(
+            "IPHONEOS_DEPLOYMENT_TARGET"
+            if args.target in IOS_NATIVE_TARGETS
+            else "MACOSX_DEPLOYMENT_TARGET"
+        )
+        if host == "Darwin"
+        else None,
     }
     record = build / "inputs.json"
     outputs = [
@@ -125,10 +138,14 @@ def prepare(args):
         else:
             options["CMAKE_C_COMPILER_TARGET"] = native_configuration(args.target)["llvm_triple"]
     if host == "Darwin":
+        # Match Scoop's Mach-O C objects so the native-app export list also hides stream_root.
+        options["CMAKE_C_FLAGS"] += " -fno-common"
         options["CMAKE_OSX_ARCHITECTURES"] = apple_architecture(
             native_configuration(args.target)["arch"]
         )
         options["CMAKE_OSX_DEPLOYMENT_TARGET"] = inputs["deployment"] or release["minimum_os"]
+        if args.target in IOS_NATIVE_TARGETS:
+            options.update(CMAKE_SYSTEM_NAME="iOS", CMAKE_OSX_SYSROOT=ios_sdk(args.target))
     if args.target == HMOS_TARGET:
         configure_hmos_cmake(options, cc, args.native_sysroot, cxx=True)
     scratch = build / "scratch"

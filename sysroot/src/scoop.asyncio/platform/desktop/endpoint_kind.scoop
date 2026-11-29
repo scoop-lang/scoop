@@ -11,3 +11,6 @@ internal fun nativeEndpointClose(kind: EndpointKind, pointer: Ptr<Unit>, id: Lon
     case Udp -> nativeUdpClose(pointer, id)
     case Tty -> nativeTtyClose(pointer, id)
 }
+
+@Extern(name = "scoop_io_tty_close")
+private fun nativeTtyClose(tty: Ptr<Unit>, id: Long): Int

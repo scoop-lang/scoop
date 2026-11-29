@@ -90,17 +90,17 @@ Scoop 源码编译与 Swift 生产可以独立调度；最终链接缓存检查�
 
 library build／emit-slib 发布 `.slib` 和相邻 `<stem>.native/`，保存 Swift 已产出的原生文件、资源及相对路径描述。独立链接只消费它们和显式库目录，不构建 Swift。Cone 的链接要求已经在 `.slib` 中，不在 Swift 产品描述中复制一套要求。
 
-私有 framework 的打包清单直接写在 bundle metadata，复用已有文件映射：
+Cone.toml 通过打包工具的文件映射列出私有 framework。
 
 ```toml
-[[bundle.files]]
+[[tool.bundle.files]]
 from = "vendor/Acme.framework"
 to = "Acme.framework"
 kind = "framework"
 when = { os = "darwin" }
 ```
 
-外部 Bundle.toml 同样使用 `[[bundle.files]]`。列表只包含要随应用交付的私有代码；不读取 Cone native metadata 或 Package.swift 来推导。系统 framework 不列入清单，bundle 跳过它们。
+外部 Bundle.toml 使用 `[[bundle.files]]`。列表只包含要随应用交付的私有代码；不读取 Cone native metadata 或 Package.swift 来推导。系统 framework 不列入清单，bundle 跳过它们。
 
 bundle 复制私有 framework 到 `Contents/Frameworks`，保留版本目录和 symlink；按实际 Mach-O 加载信息改写副本的 rpath、install name 和私有依赖路径，保持 weak-load／re-export 种类，再由内向外签名。资源放入 `Contents/Resources`。这些输入与所需输出纳入 bundle 的已有更新记录，命中直接复用。原始编译结果、第三方输入及系统 framework 保持原样。
 
