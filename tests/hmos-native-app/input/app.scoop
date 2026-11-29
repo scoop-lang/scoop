@@ -1,0 +1,569 @@
+package scoop.hmosinput
+
+import scoop.graphics.*
+import scoop.graphics.text.FontCollection
+import scoop.ui.*
+import scoop.ui.component.*
+import scoop.ui.component.column as makeColumn
+import scoop.ui.component.frame as makeFrame
+import scoop.ui.component.scrollArea as makeScrollArea
+import scoop.ui.style.*
+import scoop.ui.style.shadcn.shadcnTheme
+import scoop.ui.text.*
+import scoop.window.*
+import scoop.window.asyncio.*
+import scoop.window.hmos.*
+
+@CLayout
+struct HostApi(
+    val loop: Ptr<Unit>,
+    val environment: Ptr<Unit>,
+    val publish: FunPtr<(Ptr<UInt8>, Long) -> Unit>
+)
+
+@CLayout
+struct AppApi(
+    val invoke: FunPtr<
+        (Int, Ptr<Unit>?, Ptr<Unit>?, Ptr<Unit>?, Double, Double, Ptr<Unit>, Ptr<Unit>) -> Int
+    >,
+    val context: Ptr<Unit>
+)
+
+@CLayout
+struct KeyInput(val code: UInt, val pressed: Int, val unicode: UInt, val flags: Int)
+
+@CLayout
+struct KeyboardInput(
+    val state: Int,
+    val x: Double,
+    val y: Double,
+    val width: Double,
+    val height: Double
+)
+
+@CLayout
+struct Report(val closed: Long)
+
+@Extern(name = "hmos_input_probe")
+private fun inputProbe(operation: Int): Int
+
+@Extern(name = "hmos_input_metric")
+private fun inputMetric(kind: Int): Long
+
+@Extern(name = "hmos_test_failure")
+private fun nativeFailure(message: Ptr<Int8>)
+
+private fun fail(error: Throwable): Nothing {
+    val primary = if (error is ResourceUseException) error.primaryFailure else error
+    val message = if (primary is Exception)
+        primary.message ?: "input test failed"
+    else
+        "input test failed"
+    @Unsafe {
+        val nativeCode = if (primary is WindowException) primary.nativeCode ?: 0L else 0L
+        val diagnostic = f"${message}; native code=${nativeCode}; IME attach status=${
+            inputMetric(6)
+        }; clipboard status=${inputMetric(7)}"
+        diagnostic
+            .withCString { pointer ->
+                @Unsafe {
+                    nativeFailure(pointer)
+                }
+            }
+    }
+    throw error
+}
+
+private class Panel(private val model: State, scope: ComponentScope) : Component(scope) {
+    public override fun render(): View {
+        val model = this.model
+        return makeFrame(
+            makeColumn {
+                spacing = 8.0
+                padding = Insets.all(12.0)
+                input(model.editor) {
+                    placeholder = "中文 input"
+                    label = "Source"
+                    focus = FocusOptions(Some(model.focus))
+                    semantics = ComponentSemantics(automationId = Some("editor"))
+                    onEdited = { _ -> model.edited() }
+                    drag = TextDragOptions(onCompleted = { result -> model.dragged(result) })
+                }
+                input(model.destination) {
+                    placeholder = "Drop here"
+                    label = "Destination"
+                    semantics = ComponentSemantics(automationId = Some("destination"))
+                }
+                add(
+                    makeScrollArea(
+                        makeColumn {
+                            spacing = 12.0
+                            for (index in 1..20) {
+                                button(f"Row ${index}", { model.clicks += 1L }) {
+                                    semantics = ComponentSemantics(
+                                        automationId = Some(f"row${index}")
+                                    )
+                                }
+                            }
+                            input(model.lowerEditor) {
+                                label = "Scrolled input"
+                                focus = FocusOptions(Some(model.lowerFocus))
+                                semantics = ComponentSemantics(automationId = Some("lowerEditor"))
+                            }
+                        }
+                    ) {
+                        state = Some(model.scroll)
+                        height = Some(320.0)
+                        semantics = ComponentSemantics(automationId = Some("scroll"))
+                    }
+                )
+            }
+        ) {
+            alignment = Alignment(AxisAlignment.Start, AxisAlignment.Start)
+            style { background(Some(Paint(Color(1.0, 1.0, 1.0)))) }
+        }
+    }
+}
+
+private class State(private val host: HostApi) {
+    val editor = TextEditorState()
+    val destination = TextEditorState()
+    val lowerEditor = TextEditorState()
+    val focus = FocusHandle()
+    val lowerFocus = FocusHandle()
+    val scroll = ScrollState()
+    val theme = ThemeSource(shadcnTheme())
+    var fonts: FontCollection? = None
+    var ui: UiHost? = None
+    var window: Window? = None
+    var application: HarmonyApplication? = None
+    var active: ActiveApplication? = None
+    var connection: Closeable? = None
+    var menu: HarmonyEditMenu? = None
+    var closed = 0L
+    var clicks = 0L
+    var changes = 0L
+    var lastCommitted = ""
+    var key = ""
+    var keys = 0L
+    var keyReleases = 0L
+    var keyRepeats = 0L
+    var keySynthetic = 0L
+    var contacts = 0L
+    var cancels = 0L
+    var liveContacts = 0L
+    var maxContacts = 0L
+    var drags = 0L
+    var dropped = 0L
+    var menuActions = 0L
+    var clipboardChecks = 0L
+    var probe = 0
+    var haptic = "unknown"
+    var scale = 1.0
+    var foreground = true
+    var origin = PhysicalPosition(0.0, 0.0)
+    var viewport: PhysicalSize? = None
+
+    fun edited() {
+        val value = editor.committedText
+        if (value != lastCommitted) {
+            lastCommitted = value;
+            changes += 1L
+        }
+    }
+    fun dragged(result: TextDragResult) {
+        drags += 1L
+        when (result) {
+            case Copied -> dropped += 1L
+            case Moved -> dropped += 1L
+            case Failed(val error) -> fail(error)
+            else -> {}
+        }
+    }
+    @Unsafe
+    fun connect(component: Ptr<Unit>, contextPointer: Ptr<Unit>, surface: Ptr<Unit>?) {
+        when (window) {
+            case Some(val value) -> {
+                application!!
+                    .bind(value, component, contextPointer, surface, Some(host.environment));
+                update()
+            }
+
+            case None -> {
+                fonts = Some(FontCollection())
+                context(theme) {
+                    val content = UiHost(onRootError = { _, error -> fail(error) }) {
+                        content,
+                        app,
+                        event
+                        ->
+                        active = Some(app)
+                        when (event) {
+                            case SceneConnected(val value) -> {
+                                window = Some(value)
+                                content
+                                    .attach(
+                                        value,
+                                        { scope -> Panel(this @State, scope) },
+                                        fonts = fonts
+                                    )
+                            }
+
+                            case Window(_, Keyboard(val value)) -> {
+                                if (value.state == ElementState.Pressed) {
+                                    keys += 1L
+                                    key = when (value.logicalKey) {
+                                        case Character(val text) -> text
+                                        else -> "named"
+                                    }
+                                } else
+                                    keyReleases += 1L
+                                if (value.isRepeat) keyRepeats += 1L
+                                if (value.synthetic) keySynthetic += 1L
+                            }
+
+                            case Window(_, Contact(Began(_))) -> {
+                                contacts += 1L
+                                liveContacts += 1L
+                                if (liveContacts > maxContacts) maxContacts = liveContacts
+                            }
+
+                            case Window(_, Contact(Ended(_))) -> liveContacts -= 1L
+
+                            case Window(_, Contact(Cancelled(_, _, _))) -> {
+                                cancels += 1L
+                                liveContacts -= 1L
+                            }
+
+                            else -> {}
+                        }
+                    }
+                    ui = Some(content)
+                    connection = Some(
+                        attachHarmonyWindow(
+                            host.loop,
+                            content,
+                            { app, value ->
+                                application = Some(app)
+                                update()
+                                @Unsafe {
+                                    app
+                                        .bind(
+                                            value,
+                                            component,
+                                            contextPointer,
+                                            surface,
+                                            Some(host.environment)
+                                        )
+                                }
+                            }
+                        ) { failure ->
+                            content.close()
+                            fonts!!.close()
+                            fonts = None
+                            closed += 1L
+                            when (failure) {
+                                case Some(val error) -> fail(error);
+                                case None -> {}
+                            }
+                        }
+                    )
+                }
+            }
+        }
+    }
+    private fun update() {
+        val value = window ?: return
+        if (value.state == WindowState.Open)
+            application
+                ?.update(
+                    value,
+                    HarmonyViewState(
+                        scale, foreground = foreground,
+                        focused = foreground, viewport = viewport, screenOrigin = origin
+                    )
+                )
+    }
+    private fun reset(text: String, selection: Utf8Selection? = None) {
+        editor.replaceAll(text, selection)
+        lastCommitted = text
+        focus.requestFocus()
+    }
+    private fun command(code: Int) {
+        val value = window!!
+        when (code) {
+            1 -> reset("A😀é")
+            2 -> reset("A😀B", Some(Utf8Selection(5L, 5L)))
+            3 -> reset("")
+
+            4 -> {
+                val text = StringBuilder()
+                for (_ in 0..<10000)
+                    text.append("a")
+                reset(text.toString())
+            }
+
+            5 -> {
+                editor.setSelection(Utf8Selection(0L, editor.text.byteLength));
+                focus.requestFocus()
+            }
+
+            6 -> {
+                reset("Move me");
+                editor.setSelection(Utf8Selection(0L, 7L));
+                destination.replaceAll("")
+            }
+
+            7 -> lowerFocus.requestFocus()
+
+            201 -> {
+                value.clipboard.writeText("")
+                if (value.clipboard.readText() != Some(""))
+                    throw IllegalStateException(Some("empty clipboard lost"))
+                value.clipboard.writeText("中文😀\r\ncopy")
+                if (value.clipboard.readText() != Some("中文😀\ncopy"))
+                    throw IllegalStateException(Some("clipboard text mismatch"))
+                try {
+                    value.clipboard.readText("text/html")
+                    throw IllegalStateException(Some("unexpected HTML clipboard support"))
+                } catch (error: WindowException) {
+                    if (error.kind != WindowErrorKind.Unsupported) throw error
+                }
+                clipboardChecks += 1L
+            }
+
+            202 -> {
+                try {
+                    haptic = when (value.requestHapticFeedback()) {
+                        case Requested -> "requested";
+                        case Unavailable -> "unavailable";
+                        case Unsupported -> "unsupported"
+                    }
+                } catch (error: WindowException) {
+                    haptic = f"error${error.nativeCode ?: 0L}"
+                }
+            }
+
+            203 -> {
+                menu?.close()
+                menu = Some(
+                    HarmonyEditMenu(
+                        value, PopupPlacement.Pointer(LogicalPosition(12.0, 80.0)),
+                        active!!.textContextMenuTemplate(), TextCommandAvailability(copy = true),
+                        false
+                    ) { _ -> menuActions += 1L }
+                )
+            }
+
+            204 -> menu?.update(TextCommandAvailability(copy = false))
+            205 -> menu?.close()
+
+            206 -> {
+                editor.replaceAll(value.clipboard.readText() ?: "");
+                focus.requestFocus()
+            }
+
+            207 -> {
+                // HDC does not supply Unicode. Exercise the public Unicode path separately.
+                val app = application!!
+                app.dispatchKey(value, HarmonyKeyInput(2017u, true, 97u, control = true))
+                app.dispatchKey(value, HarmonyKeyInput(2017u, true, 97u, control = true))
+                app.dispatchKey(value, HarmonyKeyInput(2017u, false))
+            }
+
+            208 -> application!!.dispatchKey(value, HarmonyKeyInput(2017u, true, 97u))
+
+            209 ->
+                application!!
+                    .updateSoftwareKeyboard(
+                        value, SoftwareKeyboardState
+                            .Shown(
+                                Some(
+                                    LogicalRect(
+                                        LogicalPosition(200.0, 80.0), LogicalSize(60.0, 50.0)
+                                    )
+                                )
+                            )
+                    )
+
+            else ->
+                if (code >= 101 && code <= 109) {
+                    @Unsafe {
+                        probe = inputProbe(code - 100)
+                    }
+                    if (probe != 0)
+                        throw IllegalStateException(Some(f"native input probe ${code}: ${probe}"))
+                } else
+                    throw IllegalArgumentException(Some("unknown input test command"))
+        }
+    }
+    @Unsafe
+    fun invoke(
+        operation: Int,
+        component: Ptr<Unit>?,
+        contextPointer: Ptr<Unit>?,
+        surface: Ptr<Unit>?,
+        value: Double,
+        second: Double,
+        output: Ptr<Unit>
+    ): Int {
+        when (operation) {
+            0 -> {
+                scale = value;
+                connect(component!!, contextPointer!!, surface)
+            }
+
+            1 -> {}
+            2 -> command(value.toInt())
+
+            4 -> {
+                menu?.close();
+                connection?.close()
+            }
+
+            6 -> {
+                foreground = value != 0.0;
+                update()
+            }
+
+            7 -> if (closed == 0L) application?.unbind(window!!)
+
+            9 -> {
+                viewport = Some(PhysicalSize(value.toInt(), second.toInt()));
+                update()
+            }
+
+            13 -> {
+                origin = PhysicalPosition(value, second);
+                update()
+            }
+
+            20 -> {
+                val input = component!!.cast<KeyInput>().load()
+                application
+                    ?.dispatchKey(
+                        window!!,
+                        HarmonyKeyInput(
+                            input.code, input.pressed != 0, input.unicode,
+                            shift = input.flags.and(2) != 0, control = input.flags.and(1) != 0,
+                            alt = input.flags.and(4) != 0, superKey = input.flags.and(16) != 0,
+                            capsLock = input.flags.and(32) != 0, numLock = input.flags.and(64) != 0,
+                            scrollLock = input.flags.and(128) != 0
+                        )
+                    )
+            }
+
+            21 -> {
+                if (window?.state == Some(WindowState.Open)) {
+                    val input = component!!.cast<KeyboardInput>().load()
+                    val state = when (input.state) {
+                        0 -> SoftwareKeyboardState.Unknown
+                        1 -> SoftwareKeyboardState.Hidden
+                        2 -> SoftwareKeyboardState.Shown(None)
+                        else ->
+                            SoftwareKeyboardState
+                                .Shown(
+                                    Some(
+                                        LogicalRect(
+                                            LogicalPosition(input.x, input.y),
+                                            LogicalSize(input.width, input.height)
+                                        )
+                                    )
+                                )
+                    }
+                    application?.updateSoftwareKeyboard(window!!, state)
+                }
+            }
+
+            else -> throw IllegalArgumentException(Some("unknown input host operation"))
+        }
+        val keyboard = if (window?.state == Some(WindowState.Open))
+            window!!.softwareKeyboard
+        else
+            SoftwareKeyboardState.Hidden
+        var overlap = 0.0
+        var keyboardTop = 0.0
+        var keyboardLeft = 0.0
+        var keyboardWidth = 0.0
+        val keyboardCode = when (keyboard) {
+            case Unknown -> 0;
+            case Hidden -> 1;
+            case Shown(None) -> 2
+
+            case Shown(Some(val rect)) -> {
+                overlap = rect.size.height;
+                keyboardTop = rect.origin.y;
+                keyboardLeft = rect.origin.x;
+                keyboardWidth = rect.size.width;
+                3
+            }
+        }
+        val text = f"changes=${changes} composing=${if (editor.isComposing) 1L else 0L} revision=${
+            editor.revision
+        } anchor=${editor.selection.anchor} cursor=${editor.selection.cursor} bytes=${
+            editor.text.byteLength
+        } previews=${inputMetric(0)} inserts=${inputMetric(1)} finishes=${
+            inputMetric(2)
+        } attached=${inputMetric(3)} retired=${inputMetric(4)} active=${inputMetric(5)} keyboard=${
+            keyboardCode
+        } overlap=${overlap} keyboardTop=${keyboardTop} keyboardLeft=${
+            keyboardLeft
+        } keyboardWidth=${keyboardWidth} scroll=${scroll.offset.y} clicks=${clicks} contacts=${
+            contacts
+        } cancels=${cancels} liveContacts=${liveContacts} maxContacts=${maxContacts} key=${
+            key
+        } keys=${keys} keyReleases=${keyReleases} keyRepeats=${keyRepeats} keySynthetic=${
+            keySynthetic
+        } drags=${drags} dropped=${dropped} menu=${menuActions} clipboard=${
+            clipboardChecks
+        } haptic=${haptic} focused=${
+            if (window?.state == Some(WindowState.Open) && window!!.isFocused) 1L else 0L
+        } closed=${closed};destination=${destination.text};text=${
+            if (editor.text.byteLength < 128L) editor.text else "long"
+        }"
+        text
+            .withUtf8Bytes { bytes, length ->
+                @Unsafe {
+                    host.publish(bytes, length)
+                }
+            }
+        output.cast<Report>().store(Report(closed))
+        return 1
+    }
+}
+
+@Unsafe
+fun appInit(hostApi: Ptr<Unit>, outAppApi: Ptr<Unit>) {
+    val state = State(hostApi.cast<HostApi>().load())
+    val callback = foreignCallback<
+        (Int, Ptr<Unit>?, Ptr<Unit>?, Ptr<Unit>?, Double, Double, Ptr<Unit>, Ptr<Unit>) -> Int
+    >(
+        {
+            operation: Int,
+            component: Ptr<Unit>?,
+            contextPointer: Ptr<Unit>?,
+            surface: Ptr<Unit>?,
+            value: Double,
+            second: Double,
+            output: Ptr<Unit>
+            ->
+            try {
+                @Unsafe {
+                    return@foreignCallback state
+                        .invoke(
+                            operation,
+                            component,
+                            contextPointer,
+                            surface,
+                            value,
+                            second,
+                            output
+                        )
+                }
+            } catch (error: Throwable) {
+                fail(error)
+            }
+        }, 7L, ForeignCallbackMode.Reusable
+    )
+    outAppApi.cast<AppApi>().store(AppApi(callback.function, callback.context))
+}

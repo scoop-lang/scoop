@@ -1,0 +1,348 @@
+package scoop.hmosui
+
+import scoop.asyncio.*
+import scoop.graphics.text.FontCollection
+import scoop.graphics.Color
+import scoop.graphics.Paint
+import scoop.ui.component.frame as makeFrame
+import scoop.icons.lucide.plus
+import scoop.platform.memory.NativeByteBuffer
+import scoop.platform.net.*
+import scoop.time.Duration
+import scoop.ui.*
+import scoop.ui.component.*
+import scoop.ui.component.column as makeColumn
+import scoop.ui.style.*
+import scoop.ui.style.shadcn.shadcnTheme
+import scoop.window.*
+import scoop.window.asyncio.*
+import scoop.window.hmos.*
+
+@CLayout
+struct HostApi(val loop: Ptr<Unit>)
+
+@CLayout
+struct AppApi(
+    val invoke: FunPtr<
+        (Int, Ptr<Unit>?, Ptr<Unit>?, Ptr<Unit>?, Double, Double, Ptr<Unit>, Ptr<Unit>) -> Int
+    >,
+    val context: Ptr<Unit>
+)
+
+@CLayout
+struct Report(
+    val count: Long,
+    val io: Long,
+    val timers: Long,
+    val closed: Long,
+    val destroyed: Long,
+    val cleaned: Long,
+    val requests: Long,
+    val callbacks: Long,
+    val activated: Long,
+    val rejected: Long,
+    val width: Double,
+    val height: Double,
+    val scale: Double
+)
+
+@Extern(name = "hmos_test_vsync_requests")
+private fun requestCount(): Long
+
+@Extern(name = "hmos_test_vsync_callbacks")
+private fun callbackCount(): Long
+
+@Extern(name = "hmos_test_failure")
+private fun nativeFailure(message: Ptr<Int8>)
+
+@Extern(name = "hmos_ui_activate")
+private fun activate()
+
+@Extern(name = "hmos_ui_activated")
+private fun activated(): Long
+
+@Extern(name = "hmos_ui_rejected")
+private fun rejected(): Long
+
+private fun fail(error: Throwable): Nothing {
+    val primary = if (error is ResourceUseException) error.primaryFailure else error
+    val message = if (primary is Exception)
+        primary.message ?: "UI callback failed"
+    else
+        "UI callback failed"
+    @Unsafe {
+        message
+            .withCString { pointer ->
+                @Unsafe {
+                    nativeFailure(pointer)
+                }
+            }
+    }
+    throw error
+}
+
+private class Panel(private val model: State, scope: ComponentScope) : Component(scope) {
+    public override fun render(): View {
+        val model = this.model
+        return makeFrame(
+            makeColumn {
+                spacing = 8.0
+                padding = Insets.all(16.0)
+                row {
+                    spacing = 8.0
+                    icon(plus) { size = 24.0 }
+                    label("HarmonyOS 中文 😀")
+                }
+                label(f"Count ${model.count.value}")
+                button("Increment", { model.count.value += 1L }) {
+                    semantics = ComponentSemantics(automationId = Some("increment"))
+                }
+                label(f"I/O ${model.io.value}; timers ${model.timers.value}")
+            }
+        ) {
+            alignment = Alignment(AxisAlignment.Start, AxisAlignment.Start)
+            style { background(Some(Paint(Color(1.0, 1.0, 1.0)))) }
+        }
+    }
+}
+
+private class State(private val loop: Ptr<Unit>) {
+    val count = state(0L)
+    val io = state(0L)
+    val timers = state(0L)
+    val theme = ThemeSource(shadcnTheme())
+    var fonts: FontCollection? = None
+    var host: UiHost? = None
+    var window: Window? = None
+    var application: HarmonyApplication? = None
+    var connection: Closeable? = None
+    var proxy: ApplicationProxy? = None
+    var closed = 0L
+    var destroyed = 0L
+    var cleaned = 0L
+    var scale = 1.0
+    var foreground = true
+    var origin = PhysicalPosition(0.0, 0.0)
+    var viewport: PhysicalSize? = None
+
+    @Unsafe
+    fun connect(component: Ptr<Unit>, contextPointer: Ptr<Unit>, surface: Ptr<Unit>?) {
+        when (window) {
+            case Some(val value) -> {
+                application!!.bind(value, component, contextPointer, surface)
+                update()
+            }
+
+            case None -> {
+                fonts = Some(FontCollection())
+                context(theme) {
+                    val ui = UiHost(onRootError = { _, error -> fail(error) }) {
+                        host,
+                        active,
+                        event
+                        ->
+                        when (event) {
+                            case SceneConnected(val value) -> {
+                                window = Some(value)
+                                proxy = Some(active.proxy())
+                                host
+                                    .attach(
+                                        value,
+                                        { mount -> Panel(this @State, mount) },
+                                        fonts = fonts
+                                    )
+                                val scope = currentApplicationScope()
+                                scope.launch suspend { this @State.transfer(scope) }
+                                scope.launch suspend { this @State.untilClosed() }
+                            }
+
+                            case Window(_, Destroyed) -> destroyed += 1L
+                            else -> {}
+                        }
+                    }
+                    host = Some(ui)
+                    connection = Some(
+                        attachHarmonyWindow(
+                            loop,
+                            ui,
+                            { app, value ->
+                                application = Some(app)
+                                update()
+                                @Unsafe {
+                                    app.bind(value, component, contextPointer, surface)
+                                }
+                            }
+                        ) { failure ->
+                            ui.close()
+                            fonts!!.close()
+                            fonts = None
+                            closed += 1L
+                            when (failure) {
+                                case Some(val error) -> fail(error)
+                                case None -> {}
+                            }
+                            if (!ui.isClosed || destroyed != 1L || cleaned != 1L)
+                                throw IllegalStateException(
+                                    Some("UI closed before its resources retired")
+                                )
+                        }
+                    )
+                }
+            }
+        }
+    }
+    private fun update() {
+        val app = application ?: return
+        val value = window ?: return
+        if (value.state == WindowState.Open)
+            app
+                .update(
+                    value,
+                    HarmonyViewState(
+                        scale, foreground = foreground, focused = foreground,
+                        viewport = viewport, screenOrigin = origin
+                    )
+                )
+    }
+    private suspend fun transfer(scope: CoroutineScope) {
+        val loop = currentEventLoop()
+        loop
+            .listenTcp(SocketAddress(IpAddress.IPV4_LOOPBACK, 0))
+            .useAsync suspend { listener ->
+                val pending = scope
+                    .async<AsyncTcpStream> suspend { loop.connectTcp(listener.localAddress) }
+                listener
+                    .accept()
+                    .useAsync suspend { server ->
+                        pending
+                            .await()
+                            .useAsync suspend { client ->
+                                NativeByteBuffer
+                                    .allocate(1L)
+                                    .use suspend { bytes ->
+                                        bytes.writeByte(42.toByte())
+                                        client.writeFully(bytes)
+                                        bytes.clear()
+                                        server.readFully(bytes, 1L)
+                                        if (bytes.readByte() != 42.toByte())
+                                            throw IllegalStateException(
+                                                Some("UI TCP payload mismatch")
+                                            )
+                                        io.value += 1L
+                                    }
+                            }
+                    }
+            }
+        loop.sleep(Duration.milliseconds(30L))
+        timers.value += 1L
+    }
+    private suspend fun untilClosed() {
+        try {
+            currentEventLoop()
+                .bindUdp(SocketAddress(IpAddress.IPV4_LOOPBACK, 0))
+                .useAsync suspend { socket ->
+                    NativeByteBuffer
+                        .allocate(1L)
+                        .use suspend { bytes -> socket.receiveFrom(bytes, 1L) }
+                }
+        } finally {
+            this @State.cleaned += 1L
+        }
+    }
+    @Unsafe
+    fun invoke(
+        operation: Int,
+        component: Ptr<Unit>?,
+        context: Ptr<Unit>?,
+        surface: Ptr<Unit>?,
+        value: Double,
+        second: Double,
+        output: Ptr<Unit>
+    ): Int {
+        when (operation) {
+            0 -> {
+                scale = value;
+                connect(component!!, context!!, surface)
+            }
+
+            1 -> {}
+            2 ->
+                proxy!!
+                    .post { _ ->
+                        currentApplicationScope()
+                            .launch suspend {
+                                currentEventLoop().sleep(Duration.milliseconds(30L))
+                                this @State.timers.value += 1L
+                            }
+                    }
+            4 -> connection?.close()
+
+            6 -> {
+                foreground = value != 0.0;
+                update()
+            }
+
+            7 -> {
+                if (closed == 0L) application?.unbind(window!!)
+            }
+
+            9 -> {
+                viewport = Some(PhysicalSize(value.toInt(), second.toInt()));
+                update()
+            }
+
+            10 -> activate()
+
+            13 -> {
+                origin = PhysicalPosition(value, second);
+                update()
+            }
+
+            else -> throw IllegalArgumentException(Some("unknown UI host operation"))
+        }
+        val metrics = if (window?.state == Some(WindowState.Open)) window!!.metrics else None
+        output
+            .cast<Report>()
+            .store(
+                Report(
+                    count.value, io.value, timers.value, closed, destroyed, cleaned,
+                    requestCount(), callbackCount(), activated(), rejected(), metrics
+                        ?.logicalSize
+                        ?.width ?:
+                        0.0,
+                    metrics?.logicalSize?.height ?: 0.0, scale
+                )
+            )
+        return 1
+    }
+}
+
+@Unsafe
+fun appInit(hostApi: Ptr<Unit>, outAppApi: Ptr<Unit>) {
+    val state = State(hostApi.cast<HostApi>().load().loop)
+    val callback = foreignCallback<
+        (Int, Ptr<Unit>?, Ptr<Unit>?, Ptr<Unit>?, Double, Double, Ptr<Unit>, Ptr<Unit>) -> Int
+    >(
+        {
+            operation: Int,
+            component: Ptr<Unit>?,
+            context: Ptr<Unit>?,
+            surface: Ptr<Unit>?,
+            value: Double,
+            second: Double,
+            output: Ptr<Unit>
+            ->
+            try {
+                @Unsafe {
+                    return@foreignCallback state
+                        .invoke(operation, component, context, surface, value, second, output)
+                }
+            } catch (error: Throwable) {
+                fail(error)
+            }
+        },
+        7L,
+        ForeignCallbackMode.Reusable
+    )
+    outAppApi.cast<AppApi>().store(AppApi(callback.function, callback.context))
+}

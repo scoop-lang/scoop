@@ -44,6 +44,14 @@ fn creates_a_native_app_without_sdk_and_refuses_existing_directories() {
     assert!(project.join("hmos/entry/src/main/cpp/bridge.cpp").is_file());
     let generated = fs::read_to_string(project.join("hmos/scoop.generated.ts")).unwrap();
     assert!(!generated.contains(root.path().to_str().unwrap()));
+    let module: serde_json::Value = serde_json::from_str(
+        &fs::read_to_string(project.join("hmos/entry/src/main/module.json5")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        module["module"]["requestPermissions"],
+        serde_json::json!([])
+    );
     let duplicate = tool()
         .arg("new")
         .arg(&project)
@@ -100,8 +108,30 @@ fn real_pm_selects_members_and_generate_preserves_author_files() {
     let root = tempfile::tempdir().unwrap();
     let one = root.path().join("one");
     let two = root.path().join("two");
-    create(&one);
+    successful(
+        tool()
+            .arg("new")
+            .arg(&one)
+            .args([
+                "--group",
+                "dev.example",
+                "--name",
+                "counter",
+                "--template",
+                "ui",
+            ])
+            .output()
+            .unwrap(),
+    );
     create(&two);
+    let module: serde_json::Value = serde_json::from_str(
+        &fs::read_to_string(one.join("hmos/entry/src/main/module.json5")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        module["module"]["requestPermissions"],
+        serde_json::json!([{"name": "ohos.permission.VIBRATE"}])
+    );
     let second_manifest = fs::read_to_string(two.join("Cone.toml")).unwrap();
     fs::write(
         two.join("Cone.toml"),
@@ -123,7 +153,12 @@ fn real_pm_selects_members_and_generate_preserves_author_files() {
     for file in [
         "hmos/build-profile.json5",
         "hmos/entry/hvigorfile.ts",
+        "hmos/entry/src/main/module.json5",
         "hmos/entry/src/main/ets/pages/Index.ets",
+        "hmos/entry/src/main/ets/HostWindow.ets",
+        "hmos/entry/src/main/cpp/bridge.cpp",
+        "src/app.scoop",
+        "src/host.scoop",
     ] {
         let path = one.join(file);
         let original = fs::read_to_string(&path).unwrap();
@@ -137,7 +172,12 @@ fn real_pm_selects_members_and_generate_preserves_author_files() {
     for file in [
         "hmos/build-profile.json5",
         "hmos/entry/hvigorfile.ts",
+        "hmos/entry/src/main/module.json5",
         "hmos/entry/src/main/ets/pages/Index.ets",
+        "hmos/entry/src/main/ets/HostWindow.ets",
+        "hmos/entry/src/main/cpp/bridge.cpp",
+        "src/app.scoop",
+        "src/host.scoop",
     ] {
         assert!(
             fs::read_to_string(one.join(file))

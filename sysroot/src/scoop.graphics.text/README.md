@@ -1,5 +1,7 @@
 # scoop.graphics.text
 
+鸿蒙 ARM64 使用系统公开字体配置与 FreeType，支持系统通用家族、别名、字重映射和 BCP 47 语言回退。`FontCollection()` 可直接排版中文和 emoji，不需要登记实验字体路径；排版仍使用当前 Skia / HarfBuzz / ICU，偏移为 UTF-8 字节。系统字体快照在集合创建时读取，`FontCollection(false)`、应用字体登记和复制沿公共合同。
+
 独立的字体与段落排版 Cone，依赖 graphics 的几何、颜色与画布，不需要 window、surface 或 UI。字体来自显式数据和系统 fallback；shaping／排版复用 SkParagraph、HarfBuzz 与 SkUnicode（macOS 使用 Apple 后端）。
 
 ```toml

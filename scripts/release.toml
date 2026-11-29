@@ -26,6 +26,11 @@ hmos = [
     "scoop.math", "scoop.os.nix", "scoop.platform", "scoop.readline", "scoop.regex", "scoop.std",
     "scoop.terminal", "scoop.terminal.asyncio", "scoop.test", "scoop.tls", "scoop.tls.asyncio",
     "scoop.url",
+    "scoop.graphics", "scoop.graphics.svg", "scoop.graphics.text", "scoop.icons.lucide",
+    "scoop.window", "scoop.surface", "scoop.window.asyncio",
+    "scoop.ui", "scoop.ui.component", "scoop.ui.style", "scoop.ui.style.shadcn",
+    "scoop.ui.style.macos", "scoop.ui.style.material", "scoop.ui.style.fluent",
+    "scoop.ui.style.liquidglass",
 ]
 ios = [
     "scoop.asyncio", "scoop.charset", "scoop.cli", "scoop.compression", "scoop.concurrent",

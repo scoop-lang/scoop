@@ -1,8 +1,7 @@
 package scoop.graphics
 
 import scoop.graphics.native.RenderTarget
-import scoop.graphics.native.linux.GLESContext
 
 internal fun withGpuTestTarget(width: Int = 64, height: Int = 32, block: (RenderTarget) -> Unit) {
-    GLESContext.createOffscreen().use { context -> context.offscreen(width, height).use(block) }
+    createTestGLESContext().use { context -> context.offscreen(width, height).use(block) }
 }

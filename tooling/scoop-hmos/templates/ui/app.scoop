@@ -1,0 +1,58 @@
+package __PACKAGE__
+
+import scoop.graphics.Paint
+import scoop.ui.*
+import scoop.ui.component.*
+import scoop.ui.component.column as makeColumn
+import scoop.ui.component.frame as makeFrame
+import scoop.ui.style.*
+import scoop.ui.style.shadcn.shadcnTheme
+
+internal class AppModel {
+    val count = state(0L)
+    val theme = ThemeSource(shadcnTheme())
+    private var language = ""
+    private var dark = false
+
+    fun configure(language: String, dark: Boolean) {
+        if (this.language == language && this.dark == dark) return
+        this.language = language
+        this.dark = dark
+        theme.current.value = shadcnTheme(if (dark) ThemeMode.Dark else ThemeMode.Light) {
+            tokens {
+                typography {
+                    body { locale = language }
+                    caption { locale = language }
+                    action { locale = language }
+                    input { locale = language }
+                }
+            }
+        }
+    }
+
+    fun root(scope: ComponentScope): Component = Counter(this, scope)
+}
+
+private class Counter(private val model: AppModel, scope: ComponentScope) : Component(scope) {
+    public override fun render(): View {
+        val model = this.model
+        val palette = model.theme.current.value.tokens.palette
+        return makeFrame(
+            makeColumn {
+                padding = Insets.all(24.0)
+                spacing = 16.0
+                label("Scoop · HarmonyOS")
+                label("你好，鸿蒙！")
+                label(f"Count ${model.count.value}") {
+                    semantics = ComponentSemantics(automationId = Some("count"))
+                }
+                button("Increment", { model.count.value += 1L }) {
+                    semantics = ComponentSemantics(automationId = Some("increment"))
+                }
+            }
+        ) {
+            alignment = Alignment(AxisAlignment.Start, AxisAlignment.Start)
+            style { background(Some(Paint(palette.background.background))) }
+        }
+    }
+}

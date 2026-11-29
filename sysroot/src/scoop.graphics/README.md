@@ -1,5 +1,7 @@
 # scoop.graphics
 
+鸿蒙 ARM64 使用正式 OHOS target 的同一 CPU 绘图能力；GPU 入口为 `scoop.graphics.native.hmos.GLESContext.create()`，提供 `offscreen` 和借用宿主 EGLSurface 的 `target`。它拥有 GLES 3 context，以 pbuffer 支持无窗口操作，所有资源在创建线程使用；宿主拥有窗口 Surface 并负责提交。`close` 释放包装引用，目标和图像继续保活 context；显式 `abandon` 结束该 context 的原生使用。构建与验证见[鸿蒙 UI 方案](../../../docs/harmonyos/UI-PLAN.md)。
+
 普通 Scoop Cone，提供与窗口无关的 Skia 2D 绘图。共享接口使用左上原点的 Double 逻辑坐标；目标资源覆盖 macOS ARM64／x86_64、Linux GNU x86_64，以及 Windows x64 的 Microsoft UCRT、LLVM-MinGW UCRT／MSVCRT。CPU 离屏使用不要求启动 Application。返回的矩形从原生四条边计算 Double 宽高，保留分数位置下的右／下端点；裁剪范围与完整范围不会因尺寸再次舍入而互相越界。
 
 ```toml

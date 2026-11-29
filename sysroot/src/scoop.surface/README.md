@@ -2,6 +2,8 @@
 
 本库提供窗口呈现、帧调度、动画与区域输入。上层的 [scoop.ui](../scoop.ui/README.md) 提供自绘框架，`scoop.ui.component` 使用其公开能力实现 Label／Button 等基础控件；Linux GNU 的 Wayland／X11 共用这些接口，见 [UI 设计](../../../docs/ui/DESIGN.md)。
 
+HMOS 在 `HarmonyApplication` 的 `SceneConnected` 中通过同一 `SurfaceHost.attach(window, content)` 连接 `SurfaceContent`。后端使用 EGL / GLES 与 XComponent 的 OHNativeWindow；NativeVSync 只发放一次帧机会，经 libuv 回到 owner 后绘制。静止、隐藏和零尺寸停止请求，动画继续使用共享时间轴。Surface 重建保留内容根，旧配置的帧返回 Discarded；只有成功提交的帧发布区域几何。宿主接法和设备验证见 [HMOS 用例](../../../tests/hmos-native-app/window/README.md)。
+
 公共字体和段落 API 已迁入 [scoop.graphics.text](../scoop.graphics.text/README.md)，已实现 StyledText／SpanStyle 和行内对象，详细合同见[设计](../../../docs/graphics/text/DESIGN.md)。Surface 继续只管理呈现、动画和区域几何，文本或 UI 宿主拥有具体内容和资源。
 
 普通 Scoop Cone，提供共享 Surface 宿主、动画、区域输入与按目标选择的平台 renderer。macOS 与 iOS 的 Metal 渲染器共用 CAMetalDisplayLink 和 Skia Ganesh Metal。UIKit 场景借用视图自带的 CAMetalLayer，随场景激活和帧需求启停。Windows 使用 D3D12、DXGI swapchain／frame-latency waitable object 和 DirectComposition；Linux GNU 的 Wayland／X11 使用 EGL／GLES 和 Skia Ganesh。共享代码只依赖 window 的事件、配置、代理和 lease 合同。

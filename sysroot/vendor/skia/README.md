@@ -13,6 +13,7 @@
 | D3D12MemoryAllocator（Windows） | [GPUOpen-LibrariesAndSDKs/D3D12MemoryAllocator](https://github.com/GPUOpen-LibrariesAndSDKs/D3D12MemoryAllocator/tree/169895d529dfce00390a20e69c2f516066fe7a3b) |
 | SPIRV-Cross（Windows） | [KhronosGroup/SPIRV-Cross](https://github.com/KhronosGroup/SPIRV-Cross/tree/b8fcf307f1f347089e3c46eb4451d27f32ebc8d3) |
 | zlib（Windows） | [Chromium zlib](https://chromium.googlesource.com/chromium/src/third_party/zlib/+/646b7f569718921d7d4b5b8e22572ff6c76f2596) |
+| FreeType（HMOS） | [freetype/freetype](https://github.com/freetype/freetype/tree/264b5fbf5b912b39f98d038bf75d39be0a73f21b)，同一 Skia DEPS 固定版本 |
 
 归档保留上游 tar 内容，仅将 gzip 压缩改为 xz；源码、许可及版权声明均保留。常用许可另置于本目录，随既有发行许可收集流程发布。Darwin 使用所选 macOS SDK 的系统 zlib，不额外编入另一份 zlib。
 
@@ -25,6 +26,8 @@ Windows 不依赖外置 `icudtl.dat`；将同一 ICU common 数据通过上游�
 Windows 同一入口将 Metal 换为 Ganesh Direct3D 12，字体使用 DirectWrite；其他启用模块相同。三个完整 Windows target 使用各自的 `--cc`（Microsoft 为 clang-cl，MinGW 为相应 CRT prefix 的 clang），C++ driver 从同一目录选择或通过 `--cxx` 指定。Microsoft 构建在匹配发行配置的 x64 MSVC／Windows SDK 开发环境运行。各 target 使用独立 build-dir，输出仍为目标目录中的 `libscoop_skia.a`，格式为包含对应 COFF 对象的普通 archive。
 
 Linux GNU 同一入口启用 Ganesh GL，限定 GLES，并使用 EGL；字体使用系统 Fontconfig／FreeType，保留相同的段落、ICU、PathOps 和 codec 模块。需要 GN、Ninja、Clang／Clang++、llvm-ar、pkg-config 及这些系统库的开发头文件；`--cc`／`--cxx` 可指定本地 LLVM 工具。输出为 ELF 对象组成的 `libscoop_skia.a`，同时服务 Wayland 和 X11；不会应用 Darwin 部署或 Windows 平台补丁。musl 目标不提供此 GUI 资源。
+
+HMOS 使用 `aarch64-unknown-linux-ohos`、OHOS sysroot 与配套 LLVM 22，启用 Ganesh GLES / EGL、静态 FreeType 和 ICU，不依赖 Fontconfig 或 GTK。`--native-sysroot` 指向正式 native 组件的 sysroot；C++ 头来自同一组件的 `llvm/include/libcxx-ohos/include/c++/v1`，开启该 SDK 的实验性 C++20 支持以构建 Skia。GN 内部使用 linux 规则，但 C / C++ / 汇编都使用 OHOS triple 和原生 ELF TLS，archive 由 llvm-ar 合并。macOS / Linux / Windows 使用同一目标 recipe，不随宿主选择 Metal、DirectWrite 或宿主字体库。ICU 的公开头随 HMOS 目标资源安装，供系统字体适配解析 BCP 47。普通应用不联网、不构建 FreeType；FreeType 的原始许可与两个授权选项随 GUI 组件收集。
 
 Darwin ARM64 与 x86_64 分别在独立工作目录构建。部署目标和 CPU 来自 `scripts/release.toml`；SDK 默认使用当前 Xcode 的 macosx，也可用 `--sdk` 显式选择。`patches/macos-deployment.patch` 将 Skia 硬编码的 macOS 11 target 改为 GN 参数，让 C++／Objective-C++ 与 C／assembly 使用同一部署版本。没有屏蔽 SDK 可用性错误。
 

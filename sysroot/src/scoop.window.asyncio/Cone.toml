@@ -8,11 +8,27 @@ kind = "library"
 
 [[sources]]
 path = "shared"
-when = { os = ["darwin", "windows", "ios"] }
+when = { os = ["darwin", "windows", "ios", "hmos"] }
 
 [[sources]]
 path = "platform/ios"
 when = { os = "ios" }
+
+[[sources]]
+path = "platform/hmos"
+when = { os = "hmos" }
+
+[native]
+cxx = true
+cxx_flags = ["-Wall", "-Wextra", "-Werror"]
+
+[[native.sources]]
+path = "native/hmos/host.cpp"
+when = { os = "hmos" }
+
+[[native.libraries]]
+name = "uv"
+when = { os = "hmos" }
 
 [[sources]]
 path = "src"

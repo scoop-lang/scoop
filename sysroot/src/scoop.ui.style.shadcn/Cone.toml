@@ -8,7 +8,7 @@ kind = "library"
 
 [[sources]]
 path = "src"
-when = { os = ["darwin", "windows", "ios"] }
+when = { os = ["darwin", "windows", "ios", "hmos"] }
 
 [[sources]]
 path = "src"

@@ -10,6 +10,8 @@ macOS 的 Services 子菜单直接由 AppKit 填充，保留系统名称、分�
 
 当前提供 macOS aarch64／x86_64 与 Linux GNU x86_64 实现，包含独立自绘闭环及公共文本子包；基础控件由独立的 `scoop.ui.component` 提供。公开合同见 [UI 规范](../../../docs/specs/SCOOP-UI-SPEC.md)，macOS 验证见 [实施记录](../../../docs/ui/PROGRESS.md)，Linux 验证见 [Linux GUI 记录](../../../docs/linux-gui/PROGRESS.md)。
 
+HMOS 原生 HAP 使用同一 `UiHost`：将它传给 `scoop.window.asyncio.attachHarmonyWindow`，在 `SceneConnected` 中调用 `host.attach(window, create, fonts = Some(fonts))`，在 onConnected 中绑定实际 XComponent / UIContext。Label、Button、Lucide、样式和状态更新仍使用公共 API。业务 scope、UiHost 和字体集合的关闭顺序见[完整 HAP 用例](../../../tests/hmos-native-app/ui/app.scoop)；系统输入、无障碍和配置的具体通过范围见[鸿蒙实施记录](../../../docs/harmonyos/UI-IMPLEMENTATION.md)。
+
 ## 内容缩放与旋转
 
 `scope.transformGesture(area, TransformGestureOptions()) { event -> ... }` 将原生缩放／旋转和直接接触的双指变换沿同一 InputArea 组合，返回随挂载关闭的行为。`enabled`、`magnify`、`rotate`、`contacts` 可分别配置；`contactThreshold` 默认 8，只影响直接接触的局部移动阈值，必须有限非负。`update` 替换配置和回调，`cancel` 结束当前会话，`isTransforming` 查询是否仍活动。Started／Changed／Ended／Cancelled／Discrete 提供局部位置、累计 scale／rotation、本次 scaleDelta／rotationDelta 与 input；倍率相乘，旋转为顺时针弧度相加。input 为 Native 或带两个 ContactId／ContactKind 的 Contacts，保留真实来源。

@@ -18,7 +18,7 @@ path = "native/text_semantics_geometry.cpp"
 
 [[sources]]
 path = "src"
-when = { os = ["darwin", "windows", "ios"] }
+when = { os = ["darwin", "windows", "ios", "hmos"] }
 
 [[sources]]
 path = "platform/desktop"
@@ -356,3 +356,11 @@ when = { os = "linux", env = "gnu" }
 [[test.sources]]
 path = "tests/overlay_retirement.scoop"
 when = { os = ["linux", "windows"] }
+
+[[sources]]
+path = "platform/mobile"
+when = { os = ["ios", "hmos"] }
+
+[[sources]]
+path = "platform/hmos"
+when = { os = "hmos" }

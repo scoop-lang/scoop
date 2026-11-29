@@ -13,6 +13,7 @@ import tarfile
 import tomllib
 from pathlib import Path
 
+import build_skia_hmos
 import build_skia_windows
 from build_support import (
     RELEASE_CONFIG,
@@ -21,19 +22,20 @@ from build_support import (
     build_lock,
     cpu_flag,
     gn_cpu,
+    hmos_compiler,
     metadata,
     reusable,
     save_record,
     source_patch_environment,
 )
-from target_catalog import IOS_TARGETS, native_configuration
+from target_catalog import HMOS_TARGET, IOS_TARGETS, native_configuration
 from target_catalog import TARGETS as CATALOG_TARGETS
 
 REVISION = "f326a1e25fc736704063922b9ce76b527b1c5efe"
 DISTRIBUTION_TARGETS = tuple(
     name
     for name, target in CATALOG_TARGETS.items()
-    if target["os"] in {"darwin", "windows"} or target["native_environment"] == "LinuxGnu"
+    if target["os"] in {"darwin", "windows", "hmos"} or target["native_environment"] == "LinuxGnu"
 )
 LIBRARY = "libscoop_skia.a"
 PACKAGES = (
@@ -155,9 +157,10 @@ def prepare(args):
     target_configuration = native_configuration(args.target)
     windows = target_configuration["os"] == "windows"
     linux = target_configuration["os"] == "linux"
+    hmos = args.target == HMOS_TARGET
     platform_patch = (
         []
-        if linux
+        if linux or hmos
         else [
             vendor
             / "patches"
@@ -194,6 +197,10 @@ def prepare(args):
         "skcms",
     )
     packages = (*PACKAGES, *build_skia_windows.PACKAGES) if windows else PACKAGES
+    if hmos:
+        packages = (*packages, *build_skia_hmos.PACKAGES)
+        libraries = (*libraries, "freetype2")
+    headers_to_stage = (*HEADERS, *build_skia_hmos.HEADERS) if hmos else HEADERS
     archives = [vendor / f"{name}.tar.xz" for name, _, _ in packages]
     sources = [metadata(path) for path in (*archives, *patches)]
     inputs = {
@@ -203,6 +210,7 @@ def prepare(args):
             for path in (
                 __file__,
                 build_skia_windows.__file__,
+                build_skia_hmos.__file__,
                 RELEASE_CONFIG,
                 ROOT / "scripts/build_support.py",
             )
@@ -215,6 +223,7 @@ def prepare(args):
         "cc": args.cc,
         "cxx": args.cxx,
         "sdk": args.sdk,
+        "native_sysroot": str(args.native_sysroot) if hmos else None,
         "options": OPTIONS,
         "environment": {
             name: os.environ.get(name)
@@ -235,7 +244,10 @@ def prepare(args):
             "IPHONEOS_DEPLOYMENT_TARGET"
         )
     record = args.build_dir / "inputs.json"
-    outputs = [args.prefix / LIBRARY, *(args.prefix / "include/skia" / path for path in HEADERS)]
+    outputs = [
+        args.prefix / LIBRARY,
+        *(args.prefix / "include/skia" / path for path in headers_to_stage),
+    ]
     if reusable(record, inputs, outputs):
         print(f"Reusing {args.target} Skia {REVISION}: {args.prefix}", flush=True)
         return
@@ -247,6 +259,8 @@ def prepare(args):
     release = tomllib.loads(RELEASE_CONFIG.read_text())["targets"][args.target]
     if windows:
         platform_options, platform_tools = build_skia_windows.configuration(args, release)
+    elif hmos:
+        platform_options, platform_tools = build_skia_hmos.configuration(args, release)
     elif linux:
         platform_options, platform_tools = linux_configuration(args, release)
     else:
@@ -292,7 +306,7 @@ def prepare(args):
         build_skia_windows.combine(
             args, objects, staged, (*libraries, *build_skia_windows.ARCHIVES), platform_tools[-1]
         )
-    elif linux:
+    elif linux or hmos:
         staged.unlink(missing_ok=True)
         subprocess.run(
             [
@@ -317,7 +331,7 @@ def prepare(args):
         )
     args.prefix.mkdir(parents=True, exist_ok=True)
     headers = args.prefix / "include/skia"
-    for relative in HEADERS:
+    for relative in headers_to_stage:
         origin = source / relative
         destination = headers / relative
         if origin.is_dir():
@@ -418,13 +432,25 @@ def main():
     parser.add_argument("--cc")
     parser.add_argument("--cxx")
     parser.add_argument("--sdk", help="override the Apple SDK selected by the target")
+    parser.add_argument("--native-sysroot", type=Path, help="OHOS native SDK sysroot")
     parser.add_argument("--jobs", type=int, default=min(os.cpu_count() or 1, 6))
     args = parser.parse_args()
-    host = {"darwin": "Darwin", "ios": "Darwin", "windows": "Windows", "linux": "Linux"}[
-        native_configuration(args.target)["os"]
-    ]
-    if platform.system() != host:
-        parser.error(f"prepare {args.target} Skia resources on a {host} host")
+    if args.target == HMOS_TARGET:
+        args.native_sysroot = (
+            args.native_sysroot
+            or (args.prefix or ROOT / "sysroot/lib" / args.target) / "native/sysroot"
+        ).resolve()
+        args.cc = hmos_compiler(args.cc)
+        if args.sdk is not None:
+            parser.error("HMOS uses --native-sysroot rather than an Apple --sdk")
+    else:
+        if args.native_sysroot is not None:
+            parser.error("--native-sysroot requires the HMOS target")
+        host = {"darwin": "Darwin", "ios": "Darwin", "windows": "Windows", "linux": "Linux"}[
+            native_configuration(args.target)["os"]
+        ]
+        if platform.system() != host:
+            parser.error(f"prepare {args.target} Skia resources on a {host} host")
     if args.jobs < 1:
         parser.error("--jobs must be positive")
     args.build_dir = args.build_dir.resolve()

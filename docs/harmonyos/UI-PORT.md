@@ -1,5 +1,7 @@
 # 鸿蒙 UI 移植验证
 
+本文保留正式 target 建立前的图形实验记录。当前 main 已包含独立 HMOS target、C++ / unwind / SDK 链接与二十七库基础；后续 UI 工作以[正式 UI 移植方案](UI-PLAN.md)为准，其中补充了基于正式 target 的 VSync 线程、epoll 主循环接入和系统字体配置实测。
+
 2026-11-29，在 `codex/harmonyos-validation` 分支继续验证；编译器基线为 `3948d410f1c00fb0d342f776e2bd41f3e17db173`。
 
 **现有 Scoop 图形与文字库已在普通 HarmonyOS HAP 中显示并响应触摸，自绘 UI 的原生承载路径可行。完整的 `scoop.ui` / `scoop.ui.component` 尚未移植：本次计数区域使用实验中的命中逻辑，没有运行 `UiHost` 或现有 `Button`。** [复现步骤与源码](../../spikes/harmonyos/ui/README.md) · [命令行基础验证](VALIDATION.md)

@@ -3,7 +3,7 @@ package scoop.window
 import scoop.platform.time.MonotonicTimeSource
 import scoop.time.Duration
 
-/** A drag between Scoop controls in the same UIKit scene. */
+/** A drag between Scoop controls in the same mobile scene. */
 public class DragSession internal constructor(
     private val owner: WindowOwner,
     private val content: DragContent,
@@ -119,7 +119,11 @@ public class DragSession internal constructor(
     internal fun move(pointer: PointerState) {
         position = pointer
         @Unsafe {
-            iosDragPosition(owner.pointer!!, pointer.logicalPosition.x, pointer.logicalPosition.y)
+            platformDragPosition(
+                owner.pointer!!,
+                pointer.logicalPosition.x,
+                pointer.logicalPosition.y
+            )
         }
         offer()
     }
@@ -173,7 +177,7 @@ public class DragSession internal constructor(
                 if (session === this) {
                     owner.dragSession = None
                     @Unsafe {
-                        iosDragEnd(owner.pointer!!)
+                        platformDragEnd(owner.pointer!!)
                     }
                     owner.dropTarget?.leave()
                 }
@@ -250,9 +254,3 @@ internal fun WindowOwner.dispatchContact(event: ContactEvent) {
     }
     dragSession?.start()
 }
-
-@Extern(name = "scoop_window_ios_drag_position")
-private fun iosDragPosition(scene: Ptr<Unit>, x: Double, y: Double)
-
-@Extern(name = "scoop_window_ios_drag_end")
-private fun iosDragEnd(scene: Ptr<Unit>)

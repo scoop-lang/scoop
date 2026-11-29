@@ -7,7 +7,7 @@ kind = "library"
 
 [[sources]]
 path = "src/shared"
-when = { os = ["darwin", "windows", "ios"] }
+when = { os = ["darwin", "windows", "ios", "hmos"] }
 [[sources]]
 path = "src/platform/metal"
 when = { os = ["darwin", "ios"] }
@@ -48,7 +48,7 @@ path = "tests-darwin"
 when = { os = "darwin" }
 
 [native]
-include = [{ sysroot = "include/gtk", when = { os = "linux", env = "gnu" } }]
+include = [{ path = "../scoop.window/native/hmos", when = { os = "hmos" } }, { sysroot = "include/gtk", when = { os = "linux", env = "gnu" } }]
 cxx = true
 cxx_flags = ["-Wmost", "-Wextra", "-Werror", "-Wno-unused-parameter"]
 objc_flags = ["-Wall", "-Wextra", "-Werror", "-Wno-unused-parameter"]
@@ -251,3 +251,41 @@ when = { os = "linux", env = "gnu" }
 [[test.sources]]
 path = "tests/input_hit.scoop"
 when = { os = "linux", env = "gnu" }
+
+[[sources]]
+path = "src/platform/hmos"
+when = { os = "hmos" }
+
+[[native.sources]]
+path = "native/hmos/clock.cpp"
+when = { os = "hmos" }
+
+[[native.sources]]
+path = "native/hmos/renderer.cpp"
+when = { os = "hmos" }
+
+
+[[native.libraries]]
+name = "EGL"
+kind = "dynamic"
+when = { os = "hmos" }
+
+[[native.libraries]]
+name = "GLESv3"
+kind = "dynamic"
+when = { os = "hmos" }
+
+[[native.libraries]]
+name = "native_window"
+kind = "dynamic"
+when = { os = "hmos" }
+
+[[native.libraries]]
+name = "native_vsync"
+kind = "dynamic"
+when = { os = "hmos" }
+
+[[native.libraries]]
+name = "uv"
+kind = "dynamic"
+when = { os = "hmos" }

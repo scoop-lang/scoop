@@ -8,19 +8,25 @@ kind = "library"
 
 [[sources]]
 path = "src/geometry"
-when = { os = ["darwin", "ios", "windows"] }
+when = { os = ["darwin", "ios", "windows", "hmos"] }
 [[sources]]
 path = "src/drawing"
-when = { os = ["darwin", "ios", "windows"] }
+when = { os = ["darwin", "ios", "windows", "hmos"] }
 [[sources]]
 path = "src/native"
-when = { os = ["darwin", "ios", "windows"] }
+when = { os = ["darwin", "ios", "windows", "hmos"] }
 [[sources]]
 path = "src/platform/darwin"
 when = { os = ["darwin", "ios"] }
 [[sources]]
 path = "src/platform/windows"
 when = { os = "windows" }
+[[sources]]
+path = "src/platform/hmos"
+when = { os = "hmos" }
+[[sources]]
+path = "src/platform/linux/access.scoop"
+when = { os = "hmos" }
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
@@ -122,6 +128,12 @@ when = { os = "windows" }
 [[native.sources]]
 path = "native/linux/gpu.cpp"
 when = { os = "linux", env = "gnu" }
+[[native.sources]]
+path = "native/linux/gpu.cpp"
+when = { os = "hmos" }
+[[native.sources]]
+path = "native/hmos/gles.cpp"
+when = { os = "hmos" }
 
 [[native.sources]]
 path = "native/shared/path.cpp"
@@ -156,6 +168,18 @@ kind = "static"
 [[native.libraries]]
 name = "z"
 when = { os = ["darwin", "ios"] }
+[[native.libraries]]
+name = "z"
+kind = "dynamic"
+when = { os = "hmos" }
+[[native.libraries]]
+name = "EGL"
+kind = "dynamic"
+when = { os = "hmos" }
+[[native.libraries]]
+name = "GLESv3"
+kind = "dynamic"
+when = { os = "hmos" }
 [[native.libraries]]
 name = "CoreFoundation"
 kind = "framework"
@@ -277,3 +301,19 @@ path = "native/shared/region.cpp"
 
 [[test.sources]]
 path = "tests/region.scoop"
+
+[[test.sources]]
+path = "tests/gles_context_linux.scoop"
+when = { os = "linux", env = "gnu" }
+
+[[test.sources]]
+path = "tests/gles_context_hmos.scoop"
+when = { os = "hmos" }
+
+[[test.sources]]
+path = "tests/gles.scoop"
+when = { os = "hmos" }
+
+[[test.sources]]
+path = "tests/gpu_gles.scoop"
+when = { os = "hmos" }

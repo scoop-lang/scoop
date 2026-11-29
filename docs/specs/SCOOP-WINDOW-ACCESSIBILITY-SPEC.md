@@ -190,6 +190,10 @@ AppKit 的 accessibilityHitTest 从屏幕点经当前 NSWindow／NSView 转为�
 
 ## 平台原生投影与线程边界
 
+HarmonyOS 使用 XComponent 的公开 accessibility provider 与带 instanceId 的回调表，复用原生不可变语义树。逻辑 provider 可以先于 XComponent 绑定创建；Surface 重建只重新注册实际组件，保留语义节点。查询只读取已发布的属性、子序、文本及 Accepted 几何；屏幕坐标以同一窗口比例与屏幕原点转换。SDK 的文本选区使用 UTF-16，转换不能切开代理对；受保护文本不公开正文和选区。无法用原生 C 字符串表示的内含 NUL 文本返回不可用，不截断正文。
+
+系统辅助动作经 libuv 投递到 owner 串行执行，原生同步等待不运行私有循环；关闭先退休回调实例关联并完成等待中的请求，再释放原生 handle，晚到请求不可进入托管回调。辅助焦点与输入焦点分别维护。角色、可执行动作和 enabled / checked / selected / readonly / protected 等状态来自同一发布模型；不通过合成坐标点击替代 invoke。系统查询包含虚拟集合当前已挂载的条目与逻辑总数，滚动使用现有实际滚动动作继续显露条目。原生事件只通知内容、焦点及已发生变化，不再保存可写的 UI 模型。具体实现与本轮设备范围见[鸿蒙 UI 实施记录](../harmonyos/UI-IMPLEMENTATION.md)。
+
 `SemanticProperties.selectionMode: SemanticSelectionMode?` 为实际挂载子项的选择容器声明 Single／Multiple；required 表示是否必须保留选择。它只用于 Group／List／RadioGroup／TabGroup／Table，不能与同一节点的虚拟集合选择快照同时声明。没有声明的普通列表不自动变成选择容器，平台不能从 role 猜测是否必选或多选。静态容器只遍历已挂载的选择后代，嵌套选择容器具有独立边界；虚拟集合仍从已发布的 selected keys 查询，不创建条目 View。
 
 Windows 使用 HWND 的 WM_GETOBJECT 返回 UIA Simple／Fragment／FragmentRoot。静态事实在原生不可变快照内读取；Action、按需集合描述和显式集合操作通过窗口 owner 消息调用原入口，不在 COM 线程调用 Scoop。同步等待不启动私有事件循环；owner 重入、发布中和关闭分别按既有 Busy／Unavailable 拒绝。COM 对象仅保留原生树和文档范围，窗口关闭使后续调用返回元素不可用。直接宿于 HWND 的根在 GetRuntimeId 返回成功及空数组指针，由 UIA host 提供标识；其余元素使用 UiaAppendRuntimeId、窗口投影实例与稳定节点／按需代理身份，删除后复用 key 不复活旧对象。
