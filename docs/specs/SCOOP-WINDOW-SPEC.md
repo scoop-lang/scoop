@@ -414,4 +414,10 @@ UIKit 窗口在有前台焦点时可用反馈生成器提交触觉请求；返�
 
 owner mailbox 使用宿主 libuv 的 `uv_async` 合并唤醒并排空队列；WindowDeadline 使用单次 `uv_timer`。关闭先清除托管回调，再关闭 native handle；native 状态保留到 `uv_close` 完成，不让已释放的 ForeignCallback 被再次调用。XComponent / VSync 回调不得跨 C ABI 抛出异常。目标的输入法、剪贴板、无障碍和系统偏好遵守前述公共模型，按[鸿蒙 UI 实施记录](../harmonyos/UI-IMPLEMENTATION.md)区分已验证范围。
 
+`scoop.window.asyncio.hmos.HarmonyEventLoopHost(loop)` 接受同一 NAPI 主线程的 `uv_loop_t`，只借用并监听 asyncio 的 `ReadableDescriptor`，不读取 eventfd 或关闭 epoll。安装失败不留下监听；移除先停止 `uv_poll`，在 `uv_close` 回调中交付一次完成，此后不能再进入 ready。宿主必须继续运行到 `EventLoopSession.onClosed`，不在主线程调用阻塞的 run。
+
+`scoop.window.asyncio.attachHarmonyWindow(loop, handler, onConnected, onClosed)` 返回 Closeable。在附着会话的根作用域中异步创建 HarmonyApplication / Window，再调用 `onConnected(application, window)`；窗口事件、绘制及输入继承该作用域，能够调用 `currentApplicationScope()`。宿主在 onConnected 中绑定仍然有效的 XComponent / context / Surface；连接前负责保留这些借用对象。关闭或业务失败开始退休窗口并取消根作用域，普通前后台和 Surface 重建不取消任务。onClosed 在 Window.Destroyed 已处理、子任务和 watch 已退休后调用一次；保留业务与清理失败，不让异常穿过 C 回调。关闭请求与所有窗口操作仍在 owner 线程进行。
+
+HarmonyApplication 构造可传 `onFailure: ((Throwable) -> Unit)?`，接收宿主 pump 中未被业务处理的异常，包括 deadline、proxy 投递及原生派发。回调在 owner 上执行，负责关闭应用或明确处理失败，不能再次抛错；未提供时保留未处理原生回调失败的终止行为。异步连接助手使用此入口将失败合并到 onClosed 的结果。
+
 文本连接通过实际 ArkUI_ContextHandle 调用 `OH_InputMethodController_AttachWithUIContext`，并用 `OH_TextEditorProxy_SetCallbackInMainThread(true)` 将编辑与查询固定在 owner 上；GetTextConfig 在调用 Attach 的同一线程执行。系统 UTF-16 位置转换为公共 UTF-8 字节范围，不能切开代理对；连续删除按完整字素边界生成替换。已发布文本与系统待应用投影分开，原生批次按连接与序号确认；程序发布不生成新编辑。关闭连接先 Detach，再删除回调关联及 TextEditorProxy，旧连接的状态或几何发布返回 false。候选矩形从逻辑内容位置按显示比例和宿主提供的屏幕原点换算为物理屏幕坐标。

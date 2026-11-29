@@ -6,6 +6,8 @@ HMOS 的 `native-app` 使用 `scoop.window.hmos.HarmonyApplication`：在 NAPI �
 
 HMOS 已接入 owner mailbox、一次性 deadline、触摸、键码与按需重绘。文本连接使用系统 TextEditorProxy；真实输入法、系统剪贴板和无障碍的验收范围见[实施记录](../../../docs/harmonyos/UI-IMPLEMENTATION.md)，不能把下文的桌面系统服务清单整体套用到 HMOS。
 
+需要异步任务时使用 `scoop.window.asyncio.attachHarmonyWindow`，在 onConnected 中绑定宿主对象，在页面断开时关闭返回的连接，保持主循环运行到 onClosed。独立宿主也可在 HarmonyApplication 构造中提供 `onFailure` 处理 pump 中的业务异常；回调在 owner 上运行并负责关闭应用或处理失败，不能再次抛错。[异步宿主用法](../scoop.window.asyncio/README.md)
+
 iOS 的复制粘贴使用 `window.clipboard` 或 `application.clipboard`。用户执行粘贴时再调用 `readText()`，可获取 UIKit 通用剪贴板上的纯文本。复制时可用 `writeTexts` 将纯文本和 HTML 等表示放在同一个系统条目中。iOS 的 `primarySelection.isAvailable` 返回 false。[UIPasteboard 的条目与表示](https://developer.apple.com/documentation/uikit/uipasteboard/items)
 
 通过 `window.textCommandAvailability` 将当前选区可执行的命令交给 UIKit。系统的编辑动作进入 `WindowEvent.TextCommand`，由文档模型执行一次。可选择的只读文字也可以发布复制动作。

@@ -1,0 +1,308 @@
+package scoop.hmosasyncio
+
+import scoop.asyncio.*
+import scoop.asyncio.host.*
+import scoop.platform.concurrent.Thread
+import scoop.platform.concurrent.currentThreadId
+import scoop.platform.memory.NativeByteBuffer
+import scoop.platform.net.*
+import scoop.platform.time.MonotonicTimeSource
+import scoop.time.Duration
+import scoop.window.*
+import scoop.window.asyncio.*
+import scoop.window.asyncio.hmos.HarmonyEventLoopHost
+import scoop.window.native.*
+
+@CLayout
+struct HostApi(val loop: Ptr<Unit>)
+
+@CLayout
+struct AppApi(val invoke: FunPtr<(Int, Ptr<Unit>, Ptr<Unit>) -> Int>, val context: Ptr<Unit>)
+
+@CLayout
+struct Report(
+    val ready: Long,
+    val removed: Long,
+    val rejected: Long,
+    val connected: Long,
+    val tcp: Long,
+    val timers: Long,
+    val deadlines: Long,
+    val started: Long,
+    val cleaned: Long,
+    val destroyed: Long,
+    val closed: Long,
+    val wakes: Long,
+    val failures: Long
+)
+
+@Extern(name = "hmos_async_probe_create")
+private fun probeCreate(): Ptr<Unit>
+
+@Extern(name = "hmos_async_probe_descriptor")
+private fun probeDescriptor(probe: Ptr<Unit>): Int
+
+@Extern(name = "hmos_async_probe_signal")
+private fun probeSignal(probe: Ptr<Unit>)
+
+@Extern(name = "hmos_async_probe_close")
+private fun probeClose(probe: Ptr<Unit>): Boolean
+
+@Extern(name = "hmos_async_failure")
+private fun nativeFailure(message: Ptr<Int8>)
+
+private fun check(value: Boolean, message: String) {
+    if (!value) throw IllegalStateException(Some(message))
+}
+
+private class State(private val loop: Ptr<Unit>) : ApplicationHandler {
+    val thread = currentThreadId()
+    var ready = 0L
+    var removed = 0L
+    var rejected = 0L
+    var connected = 0L
+    var tcp = 0L
+    var timers = 0L
+    var deadlines = 0L
+    var started = 0L
+    var cleaned = 0L
+    var destroyed = 0L
+    var closed = 0L
+    var wakes = 0L
+    var failures = 0L
+    var expectedFailure = false
+    var closing = false
+    var scope: CoroutineScope? = None
+    var proxy: ApplicationProxy? = None
+    var connection: Closeable? = None
+    var watch: EventLoopWatch? = None
+    var lease: NativeWindowLease? = None
+
+    @Unsafe
+    fun start() {
+        val host = HarmonyEventLoopHost(loop)
+        val probe = probeCreate()
+        watch = Some(
+            host
+                .watch(EventLoopNotification.ReadableDescriptor(probeDescriptor(probe))) {
+                    check(thread == currentThreadId(), "watch left the owner thread")
+                    ready += 1L
+                    watch!!
+                        .remove {
+                            @Unsafe {
+                                check(probeClose(probe), "watch consumed its borrowed descriptor")
+                            }
+                            removed += 1L
+                        }
+                    check(removed == 0L, "watch removal ran inline")
+                }
+        )
+        check(ready == 0L, "watch registration ran inline")
+        probeSignal(probe)
+        try {
+            host.watch(EventLoopNotification.WindowsEvent(loop)) { ready += 100L }
+            throw IllegalStateException(Some("accepted a Windows event"))
+        } catch (_: IllegalArgumentException) {
+            rejected += 1L
+        }
+        try {
+            host.watch(EventLoopNotification.ReadableDescriptor(-1)) { ready += 100L }
+            throw IllegalStateException(Some("accepted an invalid descriptor"))
+        } catch (_: WindowException) {
+            rejected += 1L
+        }
+        connection = Some(
+            attachHarmonyWindow(loop, this, { _, _ -> connected += 1L }) { error ->
+                when (error) {
+                    case Some(val value) -> {
+                        if (!expectedFailure) fail(value)
+                        check(value is IllegalStateException, "unexpected callback error type")
+                        failures += 1L
+                    }
+
+                    case None -> {}
+                }
+                check(destroyed == 1L && cleaned == 1L, "closed before window or child retired")
+                check(thread == currentThreadId(), "close left the owner thread")
+                closed += 1L
+            }
+        )
+    }
+
+    public override fun onEvent(application: ActiveApplication, event: ApplicationEvent) {
+        check(thread == currentThreadId() && closed == 0L, "late or foreign window callback")
+        when (event) {
+            case SceneConnected(val window) -> {
+                val root = currentApplicationScope()
+                scope = Some(root)
+                proxy = Some(application.proxy())
+                @Unsafe {
+                    lease = Some(window.acquireNativeWindow())
+                }
+                window
+                    .createDeadline {
+                        check(currentApplicationScope() === root, "deadline lost its root scope")
+                        deadlines += 1L
+                    }
+                    .schedule(MonotonicTimeSource.now() + Duration.milliseconds(20L))
+                root.launch suspend { this @State.transfer(root) }
+                root.launch suspend { this @State.receiveUntilClosed() }
+            }
+
+            case Window(_, Closing) -> closing = true
+            case Window(_, Destroyed) -> destroyed += 1L
+            else -> {}
+        }
+    }
+
+    private suspend fun transfer(root: CoroutineScope) {
+        val io = currentEventLoop()
+        io
+            .listenTcp(SocketAddress(IpAddress.IPV4_LOOPBACK, 0))
+            .useAsync suspend { listener ->
+                val connecting = root
+                    .async<AsyncTcpStream> suspend { io.connectTcp(listener.localAddress) }
+                listener
+                    .accept()
+                    .useAsync suspend { server ->
+                        connecting
+                            .await()
+                            .useAsync suspend { client ->
+                                NativeByteBuffer
+                                    .allocate(3L)
+                                    .use suspend { bytes ->
+                                        bytes.writeBytes([1.toByte(), 2.toByte(), 3.toByte()])
+                                        client.writeFully(bytes)
+                                        bytes.clear()
+                                        server.readFully(bytes, 3L)
+                                        check(
+                                            bytes.readByte() == 1.toByte(),
+                                            "TCP content mismatch"
+                                        )
+                                        check(
+                                            bytes.readByte() == 2.toByte(),
+                                            "TCP content mismatch"
+                                        )
+                                        check(
+                                            bytes.readByte() == 3.toByte(),
+                                            "TCP content mismatch"
+                                        )
+                                        tcp += 1L
+                                    }
+                            }
+                    }
+            }
+        io.sleep(Duration.milliseconds(30L))
+        check(thread == currentThreadId(), "timer left the owner thread")
+        timers += 1L
+    }
+
+    private suspend fun receiveUntilClosed() {
+        val io = currentEventLoop()
+        try {
+            io
+                .bindUdp(SocketAddress(IpAddress.IPV4_LOOPBACK, 0))
+                .useAsync suspend { socket ->
+                    NativeByteBuffer
+                        .allocate(1L)
+                        .use suspend { bytes ->
+                            started += 1L
+                            socket.receiveFrom(bytes, 1L)
+                        }
+                }
+        } finally {
+            nonCancellableScope<Unit> {
+                io.sleep(Duration.milliseconds(30L))
+                check(this @State.closing, "child cleanup preceded the window close request")
+                this @State.cleaned += 1L
+                this @State.lease!!.close()
+            }
+        }
+    }
+
+    @Unsafe
+    fun invoke(operation: Int, output: Ptr<Unit>): Int {
+        when (operation) {
+            1 ->
+                Thread
+                    .start {
+                        check(
+                            proxy!!
+                                .post { _ ->
+                                    currentApplicationScope()
+                                        .launch suspend {
+                                            currentEventLoop().sleep(Duration.milliseconds(15L))
+                                            check(
+                                                this @State.thread == currentThreadId(),
+                                                "worker wake left the owner thread"
+                                            )
+                                            this @State.wakes += 1L
+                                        }
+                                },
+                            "worker post was rejected"
+                        )
+                    }
+                    .use { it.join() }
+
+            2 -> {
+                gcCollect();
+                connection!!.close()
+            }
+
+            3 -> {
+                gcCollect();
+                scope!!.job.cancel()
+            }
+
+            4 -> {
+                expectedFailure = true
+                proxy!!
+                    .post { _ ->
+                        throw IllegalStateException(Some("expected host callback failure"))
+                    }
+            }
+
+            else -> {}
+        }
+        output
+            .cast<Report>()
+            .store(
+                Report(
+                    ready, removed, rejected, connected, tcp, timers, deadlines,
+                    started, cleaned, destroyed, closed, wakes, failures
+                )
+            )
+        return 1
+    }
+
+    private fun fail(error: Throwable) {
+        val primary = if (error is ResourceUseException) error.primaryFailure else error
+        val message = if (primary is Exception)
+            primary.message ?: "asyncio callback failed"
+        else
+            "asyncio callback failed"
+        @Unsafe {
+            message
+                .withCString { value ->
+                    @Unsafe {
+                        nativeFailure(value)
+                    }
+                }
+        }
+    }
+}
+
+@Unsafe
+fun appInit(hostApi: Ptr<Unit>, outAppApi: Ptr<Unit>) {
+    val state = State(hostApi.cast<HostApi>().load().loop)
+    state.start()
+    val callback = foreignCallback<(Int, Ptr<Unit>, Ptr<Unit>) -> Int>(
+        { operation: Int, output: Ptr<Unit> ->
+            @Unsafe {
+                return@foreignCallback state.invoke(operation, output)
+            }
+        },
+        2L, ForeignCallbackMode.Reusable
+    )
+    outAppApi.cast<AppApi>().store(AppApi(callback.function, callback.context))
+}

@@ -31,7 +31,11 @@ public class ApplicationProxy internal constructor(private val owner: Applicatio
         .post { block(owner.active) }
 }
 
-internal class ApplicationOwner(loop: Ptr<Unit>, eventHandler: ApplicationHandler) {
+internal class ApplicationOwner(
+    loop: Ptr<Unit>,
+    eventHandler: ApplicationHandler,
+    onFailure: ((Throwable) -> Unit)?
+) {
     val mailbox = ApplicationMailbox()
     val windows = ArrayList<WindowOwner>()
     val deadlines = ArrayList<WindowDeadline>()
@@ -83,7 +87,14 @@ internal class ApplicationOwner(loop: Ptr<Unit>, eventHandler: ApplicationHandle
                 throw IllegalStateException(Some("HarmonyApplication requires the main thread"))
             val callback = foreignCallback<(Ptr<Unit>, Int) -> Int>(
                 { stage: Int ->
-                    pump(stage);
+                    try {
+                        pump(stage)
+                    } catch (error: Throwable) {
+                        when (onFailure) {
+                            case Some(val report) -> report(error)
+                            case None -> throw error
+                        }
+                    }
                     1
                 }, 0L, ForeignCallbackMode.Reusable
             )

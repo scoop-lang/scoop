@@ -17,9 +17,10 @@ public struct HarmonyViewState(
 /** Registers with the NAPI owner's uv_loop_t; the system continues to run the loop. */
 public class HarmonyApplication @Unsafe public constructor(
     loop: Ptr<Unit>,
-    handler: ApplicationHandler
+    handler: ApplicationHandler,
+    onFailure: ((Throwable) -> Unit)? = None
 ) : Closeable {
-    private val owner = ApplicationOwner(loop, handler)
+    private val owner = ApplicationOwner(loop, handler, onFailure)
 
     /** Creates a logical window, independently of its replaceable native surface. */
     public fun connect(): Window {

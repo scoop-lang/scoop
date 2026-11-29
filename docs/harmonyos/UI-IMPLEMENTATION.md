@@ -29,3 +29,11 @@
 两项设备行为已在后端闭合：模拟器 GL_STENCIL_BITS 返回 4，而实际 EGLConfig 为 8，窗口目标改为读取创建时的 EGL 配置；零高度布局不更新 XComponent 的 native Surface 尺寸，宿主通过 onAreaChange 发布 `HarmonyViewState.viewport`，Surface 与实际视口不一致时暂缓呈现。系统 Unicode 操作显式调用公开系统 ICU，避免同 Skia 内置 ICU 的同名符号混用。
 
 window / surface 的 OHOS release 预编译、native 严格编译与格式检查、离线 API 文档及 HarmonyApplication / viewport 查询通过。GUI staging 收集六个 slib、Skia 和许可；HMOS 资源清单目前为 base 27 加 GUI 6，共 33 库。打包测试 5 项、macOS window 生产源码检查通过；后者仍报告原有的未使用绑定警告。输入法连接与 UTF-16 / UTF-8 转换已有实现，中文组合、剪贴板、硬件字符输入和无障碍尚未完成设备验收，不能用本阶段结果宣称这些服务已可用。U3–U6 继续推进。
+
+## U3：异步宿主桥
+
+2026-11-29 完成 U3 的 `scoop.window.asyncio` 部分。HarmonyEventLoopHost 借用 NAPI 主线程的 libuv loop，以 uv_poll 观察现有 epoll 后端；uv_close 完成后才交付 watch 移除。attachHarmonyWindow 在附着根作用域内创建 Window，关闭等待窗口销毁、子任务清理与 watch 退休。HarmonyApplication 的 onFailure 将 deadline / proxy 等宿主回调错误交给异步连接助手，最后保留在 onClosed 的结果中。
+
+[普通 asyncio HAP](../../tests/hmos-native-app/asyncio/README.md)验证通过：真实 TCP / UDP、timer、窗口 deadline、Context 继承、后台线程经 proxy 唤醒、借用 fd 不被读取或关闭、安装失败及非内联注销。显式关闭、根取消和业务回调失败三条路径都完成在途 UDP 的异步清理及窗口 lease 释放，Window.Destroyed / onClosed 各一次，关闭后无业务回调；GC 后仍正确退休。
+
+window / window.asyncio 的 OHOS release 构建、native 格式与严格编译、Python Ruff、离线 API 文档和两个 HMOS 入口的实际查询通过；macOS window.asyncio 生产检查通过。打包测试 5 项及真实 GUI staging 通过，发布清单增至 base 27 加 GUI 7，共 34 库。生成 HAP 工程、安装应用及设备布局已清理，日志仍在仓库外。UiHost / 基础控件与无障碍继续作为 U3 的下一部分实施，尚不宣称 U3 整体完成。

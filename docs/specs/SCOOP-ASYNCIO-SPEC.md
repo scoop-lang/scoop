@@ -381,6 +381,8 @@ session 暴露 `loop: EventLoop`、`isClosed: Boolean`、`post(block: CoroutineS
 
 Darwin 提供主 dispatch queue 的 `MainDispatchHost`，Linux GUI 在自己的 fd watch 中监听 eventfd，Windows GUI 将借出的 event 接入自己的等待／消息循环。宿主仍负责窗口、输入、显示刷新和其连接协议。使用主队列的适配器只在宿主服务该队列时取得执行机会，不保证任意自定义 run-loop mode 都运行。具体声明与异常出口见[设计第 3 节](../asyncio-backends/DESIGN.md#3-公共入口与宿主协议)。
 
+HMOS 的 `scoop.window.asyncio.hmos.HarmonyEventLoopHost` 用 NAPI 主线程所属 libuv 的 `uv_poll` 监听后端借出的 epoll descriptor。它只观察可读性；停止 poll 并等待 `uv_close` 完成后才通知注销。此 libuv 是系统 UI 宿主的事件循环，不取代 HMOS 的 epoll／eventfd／timerfd I/O 后端。窗口连接助手与关闭顺序见[窗口规范第 15 节](SCOOP-WINDOW-SPEC.md#15-harmonyos-宿主与-xcomponent)。
+
 LoopExecutor 的全部真实挂起恢复都在 owner 线程进入 managed，包括第三方回调和跨 executor 同步。显式切换到其他 executor 后，该任务在目标 executor 上执行，返回时回原 execution；UI 对象与 host API 的线程要求仍由调用者遵守。外部应用消息可通过 session.post 进入根作用域，内部 continuation 不经该可丢弃消息通道。
 
 ### 11.4 取消、借用与最终关闭
