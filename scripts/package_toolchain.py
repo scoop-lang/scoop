@@ -128,10 +128,12 @@ def prepare_hmos_dependencies(args, target, sysroot, environment):
         ("build_text_backends.py", "text"),
         ("build_uriparser.py", "uriparser"),
         ("build_pcre2.py", "pcre2"),
+        ("build_nghttp2.py", "nghttp2"),
+        ("build_compression.py", "compression"),
     ):
         prefix = sysroot / "lib" / target
-        if directory == "openssl":
-            prefix /= "openssl"
+        if directory in ("openssl", "nghttp2"):
+            prefix /= directory
         run_script(
             script,
             [
@@ -466,14 +468,33 @@ def assemble_base_libraries(root, target, args, cones):
     elif target == HMOS_TARGET:
         for name in (RUST_TEXT_LIBRARY, "liburiparser.a", "libpcre2-8.a"):
             shutil.copy2(source / name, destination / name)
+        for package in COMPRESSION_PACKAGES:
+            for library in package["libraries"]:
+                shutil.copy2(source / library, destination / library)
         (destination / "include").mkdir()
-        for name in (RUST_TEXT_HEADER, "pcre2.h"):
+        for name in (
+            RUST_TEXT_HEADER,
+            "pcre2.h",
+            "zstd.h",
+            "zdict.h",
+            "zstd_errors.h",
+            "zlib-ng.h",
+            "zconf-ng.h",
+            "zlib_name_mangling-ng.h",
+        ):
             shutil.copy2(source / "include" / name, destination / "include" / name)
-        shutil.copytree(source / "include/uriparser", destination / "include/uriparser")
-        shutil.copytree(source / "openssl/include", destination / "openssl/include")
-        (destination / "openssl/lib").mkdir()
-        for name in ("libcrypto.a", "libssl.a"):
-            shutil.copy2(source / "openssl/lib" / name, destination / "openssl/lib" / name)
+        for directory in ("uriparser", "brotli"):
+            shutil.copytree(source / "include" / directory, destination / "include" / directory)
+        for component, libraries in (
+            ("openssl", ("libcrypto.a", "libssl.a")),
+            ("nghttp2", ("libnghttp2.a",)),
+        ):
+            shutil.copytree(source / component / "include", destination / component / "include")
+            (destination / component / "lib").mkdir()
+            for name in libraries:
+                shutil.copy2(
+                    source / component / "lib" / name, destination / component / "lib" / name
+                )
     elif target in IOS_TARGETS:
         for library in (
             RUST_TEXT_LIBRARY,

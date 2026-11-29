@@ -197,7 +197,20 @@ def collect_base_libraries(root, sysroot, target):
     """Licenses of one target's base package: Rust-built and toolchain components."""
     collector = Collector(root, "lib-base-" + target)
     if target == HMOS_TARGET:
-        for name in ("ryu", "libbacktrace", "pcre2", "uriparser", "openssl", "text_backend"):
+        for name in (
+            "ryu",
+            "libbacktrace",
+            "pcre2",
+            "uriparser",
+            "openssl",
+            "text_backend",
+            "nghttp2",
+            "zstd",
+            "zlib-ng",
+            "brotli",
+            "llhttp",
+            "publicsuffix",
+        ):
             collector.add(name, "See included documents", license_files(sysroot / "vendor" / name))
         collect_text_packages(collector, sysroot / "vendor/text_backend")
         notices = sysroot / "lib" / target / NOTICE_DIRECTORY

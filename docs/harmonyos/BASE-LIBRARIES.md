@@ -4,7 +4,7 @@
 
 ## 当前集合
 
-`scripts/release.toml` 已登记十六个库：core、std、test、platform、concurrent、asyncio、cli、json、math、regex、log、log.console、idna、charset、url、crypto。它们由正式 `prepare_sysroot.py` 准备，并复用原有 base / native 组件；默认 `scoop-hmos` 工程模板仍只使用最小动态库桥接。
+`scripts/release.toml` 已登记十八个库：core、std、test、platform、concurrent、asyncio、cli、json、math、regex、log、log.console、idna、charset、url、crypto、compression、http。它们由正式 `prepare_sysroot.py` 准备，并复用原有 base / native 组件；默认 `scoop-hmos` 工程模板仍只使用最小动态库桥接。
 
 本批 cli / json / log / log.console 复用现有实现。math 加入 OHOS 数学库声明及 fused FMA 测试。regex 使用同一 PCRE2-8 10.49 静态引擎，语法、Unicode、捕获、替换与并发只读合同不变。
 
@@ -60,3 +60,20 @@ OpenSSL 的配置名为 `linux-aarch64`，实际 C 编译使用 OHOS triple / sy
 共 84 项通过。普通 HAP 另复验 9 个已有 consumer 方法体：IDNA、charset、两个 URL consumer 和五个 crypto consumer；全部通过，包括普通应用环境下的随机数和密钥生成。没有将系统 CA 信任计入显式 TrustStore 验证。
 
 28 项相关 Python 规则测试完成，26 项通过、2 项依平台条件跳过。正式 base 组装入口生成十六库及全部原生资源和许可；将组件搬迁到含空格目录，补入公共 runtime 头并配合同一 Native SDK 后重新构建安装 HAP，9 项仍全部通过。其他宿主的新增资源消费在后续统一验收。原始测试事件、日志与 HAP 工程位于仓库外。
+
+## 压缩与 HTTP 协议资源
+
+第三批接通 nghttp2 1.70.0、zstd 1.5.7、zlib-ng 2.3.3 和 Brotli 1.2.0，正式 base 扩至十八库。`build_nghttp2.py` 与 `build_compression.py` 接受 `--native-sysroot`，复用 OHOS CMake 配置；需要配置 C++ / ASM 的上游项目同样选择目标 Clang，不借用宿主编译器。Windows 选择 Ninja 和实际宿主的 patch 工具。CPU 为 `generic`，保持 PIC、原生 TLS 以及 zlib-ng 的运行时指令探测。
+
+Zstd 的上游字典训练器使用 SDK 缺少的 `qsort_r`。Scoop 规范不提供训练 API，因此 HMOS recipe 使用上游 `ZSTD_BUILD_DICTBUILDER=OFF`，保留全部压缩 / 解压与预共享字典能力。nghttp2 保留完整协议核心；llhttp 与 public suffix 数据按原来的 Cone 输入编译。base 同时打包各静态库、完整头文件及许可，不包含上游应用、测试或构建目录元数据。
+
+同一 API 26 ARM64 模拟器上的 release 验证：
+
+| 库 | shell | 普通 HAP | 结论 |
+| --- | ---: | --- | --- |
+| `scoop.compression` | 48 / 49 | 剩下 1 项真实 TCP 上传 / 下载、gzip / zstd 与取消 consumer 通过 | 全部 49 项已在适用环境执行；包含字典、同步 / 异步生命周期和边界 |
+| `scoop.http` | 314 / 314 | HTTP/1、HTTP/2 未发送流拒绝 / GOAWAY 确认、WebSocket 压缩帧 consumer 复验通过 | 内存协议与内容处理测试全部通过 |
+
+普通 HAP 合计 8 项，还包含五种格式的多线程增量编码、同步文件流和 RawDeflate 消息；声明 INTERNET 权限，文件使用应用 TMPDIR。测试直接消费正式组装后置于含空格目录的十八库 base 组件、公共 runtime 头与同一 Native SDK，全部通过。HAP 执行已有 consumer 方法体，未嵌入完整测试 runner；没有将 HTTP 协议验证计为 TLS 或 HTTP transport 已完成。
+
+27 项相关 Python 规则测试完成，25 项通过、2 项按平台条件跳过。本批所需原生资源均已在 macOS ARM64 真实交叉构建；扩展后的 Linux / Windows 消费在整组资源完成后统一验收，其他宿主和真机限制保持不变。

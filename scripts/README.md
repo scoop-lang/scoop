@@ -93,7 +93,7 @@ python3 scripts/build_skia.py --target "$target" \
 
 `--runtime-only` 只准备公开头文件和四种 runtime 配置，不选择或构建系统 Cone，也不要求 `--scoop`。发行打包现在构建并打包系统 `.slib`，不再使用这个选项；它仅用于只需要 runtime 与头文件的开发场景。
 
-HarmonyOS ARM64 使用独立目标 `aarch64-unknown-linux-ohos`，准备 core / std / test、platform / concurrent / asyncio、cli / json / math / regex、log / log.console、idna / charset / url / crypto 和四种 runtime。宿主使用配套 LLVM 22，目标数据来自 OHOS Native SDK 26.0.1.120；`--native-sysroot` 指向 SDK 的 `native/sysroot`，相邻的 `native/llvm` 提供 C++ 头、CRT、compiler-rt、libc++ 和 unwind。开发命令可通过 `LLVM_SYS_221_PREFIX` 选择 LLVM；无需为 hmos 构建单独的 Linux unwind。先准备 Native SDK，再用下列依赖脚本准备该目标的 OpenSSL、Rust 文本后端、uriparser 和 PCRE2，最后准备系统库。
+HarmonyOS ARM64 使用独立目标 `aarch64-unknown-linux-ohos`，准备 core / std / test、platform / concurrent / asyncio、cli / json / math / regex、log / log.console、idna / charset / url / crypto、compression / http 和四种 runtime。宿主使用配套 LLVM 22，目标数据来自 OHOS Native SDK 26.0.1.120；`--native-sysroot` 指向 SDK 的 `native/sysroot`，相邻的 `native/llvm` 提供 C++ 头、CRT、compiler-rt、libc++ 和 unwind。开发命令可通过 `LLVM_SYS_221_PREFIX` 选择 LLVM；无需为 hmos 构建单独的 Linux unwind。先准备 Native SDK，再用下列依赖脚本准备该目标的 OpenSSL、Rust 文本后端、uriparser、PCRE2、nghttp2 和压缩后端，最后准备系统库。
 
 ```sh
 python3 scripts/prepare_sysroot.py \
@@ -111,11 +111,13 @@ python3 scripts/build_openssl.py --target aarch64-unknown-linux-ohos --build-dir
 python3 scripts/build_text_backends.py --target aarch64-unknown-linux-ohos --build-dir ../scoop-work/hmos/text
 python3 scripts/build_uriparser.py --target aarch64-unknown-linux-ohos --build-dir ../scoop-work/hmos/uriparser
 python3 scripts/build_pcre2.py --target aarch64-unknown-linux-ohos --build-dir ../scoop-work/hmos/pcre2
+python3 scripts/build_nghttp2.py --target aarch64-unknown-linux-ohos --build-dir ../scoop-work/hmos/nghttp2
+python3 scripts/build_compression.py --target aarch64-unknown-linux-ohos --build-dir ../scoop-work/hmos/compression
 ```
 
-这四个入口均区分目标与实际宿主，可在 macOS、Linux 或 Windows 上准备 HMOS 资源。C 库通过 `--cc` 或 `LLVM_SYS_221_PREFIX` 使用 LLVM Clang，配合 OHOS sysroot、PIC、原生 TLS 和相邻 LLVM archive 工具；Windows 的 CMake 构建使用 Ninja，OpenSSL 使用 MSYS Perl / Make / shell。OpenSSL 的 `linux-aarch64` 是 ELF 构建规则，实际 compiler target 仍为 OHOS；`libcrypto` 可用不代表 TLS 系统信任已接通。uriparser 在交叉配置中关闭 SDK 未提供的 `reallocarray` 探测，使用上游的有溢出检查的分配路径。Rust 使用 OHOS target 的 `no_std + alloc` 静态库与 PIC，不复用 Linux musl archive。验证与限制见[基础库接入记录](../docs/harmonyos/BASE-LIBRARIES.md)。
+这些入口均区分目标与实际宿主，可在 macOS、Linux 或 Windows 上准备 HMOS 资源。C 库通过 `--cc` 或 `LLVM_SYS_221_PREFIX` 使用 LLVM Clang，配合 OHOS sysroot、PIC、原生 TLS 和相邻 LLVM archive 工具；Windows 的 CMake 构建使用 Ninja，OpenSSL 使用 MSYS Perl / Make / shell。OpenSSL 的 `linux-aarch64` 是 ELF 构建规则，实际 compiler target 仍为 OHOS；`libcrypto` 可用不代表 TLS 系统信任已接通。uriparser 在交叉配置中关闭 SDK 未提供的 `reallocarray` 探测，使用上游的有溢出检查的分配路径。Rust 使用 OHOS target 的 `no_std + alloc` 静态库与 PIC，不复用 Linux musl archive。nghttp2 保留完整上游协议核心；压缩库保留全部五种公开格式、流与预共享字典功能，Zstd 的未公开训练器通过上游选项关闭。验证与限制见[基础库接入记录](../docs/harmonyos/BASE-LIBRARIES.md)。
 
-普通程序和 `native-app` 使用相同的 `--target`、`--sysroot` 与 `--native-sysroot` 选择。此目标生成动态 PIE 或共享库，系统库由鸿蒙提供；显式 `--link-mode static` 不适用。HMOS asyncio 使用 epoll / eventfd / timerfd；文件和 DNS 复用 managed blocking pool。当前不提供 process、TTY、PTY、TLS / HTTP 或 UI 库。普通 HAP 网络须声明 `ohos.permission.INTERNET`。设备端验证见 [HMOS 原生验证](../tests/hmos-native-app/README.md)及[asyncio 验证](../docs/harmonyos/ASYNCIO.md)。
+普通程序和 `native-app` 使用相同的 `--target`、`--sysroot` 与 `--native-sysroot` 选择。此目标生成动态 PIE 或共享库，系统库由鸿蒙提供；显式 `--link-mode static` 不适用。HMOS asyncio 使用 epoll / eventfd / timerfd；文件和 DNS 复用 managed blocking pool。当前提供 compression 和内存 HTTP 协议库；process、TTY、PTY、TLS / HTTP transport 和 UI 仍留后续。普通 HAP 网络须声明 `ohos.permission.INTERNET`。设备端验证见 [HMOS 原生验证](../tests/hmos-native-app/README.md)及[asyncio 验证](../docs/harmonyos/ASYNCIO.md)。
 
 维护者可用 `python3 scripts/prepare_hmos.py --native-sdk /path/to/openharmony/native --sysroot ./sysroot` 将固定 SDK 的 ARM64 目标头、CRT、libc、C++、compiler-rt 和许可放入 `lib/aarch64-unknown-linux-ohos/native/`。这一步不构建 Scoop 库，也不复制 SDK 的宿主程序。之后开发准备和普通编译可省略 `--native-sysroot`，从所选 Scoop sysroot 定位目标资源；显式覆盖仍有效。
 
@@ -199,7 +201,7 @@ musl 的 C 开发环境也需要 Linux UAPI 头。Debian／Ubuntu 的 `musl-gcc`
 
 - `scoop-<version>-sources.tar.xz`：全局一份，包含 `src/`（全部内置 Cone 源码、清单、胶水和资源）、`native/text_backend/`、`include/` 和 `share/scoop/examples/`。
 - `scoop-<version>-ios.tar.xz` 同时包含两个 arm64 iOS 目标的预编译系统库、UI、原生后端与 runtime，由 Apple Silicon macOS 宿主构建。
-- `scoop-<version>-lib-base-<target>.tar.xz`：每个桌面 target 和 HMOS target 一份，与构建宿主无关，包含 `lib/<target>/` 中非 GUI 系统 Cone 的预编译 `*.slib`、该目标实际需要的 native 静态库与四种 `runtime*/` 配置及许可。桌面目标还包含其 `openssl/`、`nghttp2/`、`unwind/` 等资源；HMOS 包含 `system_cones.hmos` 登记的十六个库、runtime、Rust 文本后端、uriparser、PCRE2 和 OpenSSL，头文件及许可随资源一起归档。Darwin/AArch64 宿主发行 AArch64／x86_64 两个 Darwin 目标的 lib 包，Darwin/x86_64 宿主发行 x86_64 目标，Linux/GNU amd64 宿主同时发行 GNU／musl 两套目标。
+- `scoop-<version>-lib-base-<target>.tar.xz`：每个桌面 target 和 HMOS target 一份，与构建宿主无关，包含 `lib/<target>/` 中非 GUI 系统 Cone 的预编译 `*.slib`、该目标实际需要的 native 静态库与四种 `runtime*/` 配置及许可。桌面目标还包含其 `openssl/`、`nghttp2/`、`unwind/` 等资源；HMOS 包含 `system_cones.hmos` 登记的十八个库、runtime、Rust 文本后端、uriparser、PCRE2、OpenSSL、nghttp2 和压缩后端，头文件及许可随资源一起归档。Darwin/AArch64 宿主发行 AArch64／x86_64 两个 Darwin 目标的 lib 包，Darwin/x86_64 宿主发行 x86_64 目标，Linux/GNU amd64 宿主同时发行 GNU／musl 两套目标。
 - `scoop-<version>-lib-gui-<target>.tar.xz`：该 target 有 GUI Cone 时每 target 一份，包含 GUI Cone（`scoop.window`、`scoop.graphics` 及所有依赖它们的 Cone，由 `package_toolchain.py` 按 Cone 依赖图划分）的预编译 `*.slib`，以及 Skia、GTK／libadwaita、tray 等 GUI native 链接库和许可；须与同 target 的 lib-base 包一起安装。
 - `scoop-<version>-native-<target>.tar.xz`：两个 MinGW 目标提供 `lib/<target>/toolchain` 内的 CRT／libc++ 配置头、启动对象、Windows／CRT 导入库、C++ 静态库及 compiler-rt builtins；公共 MinGW／libc++ 头由 Windows bin 提供一次。HMOS 包提供 `lib/<target>/native` 内的 OHOS ARM64 sysroot、C++ 头和库、compiler-rt 及许可，所有宿主共用。不包含宿主 executable。MSVC 继续使用本机 SDK 或显式 msvc.toml，不发空的 native 包。
 - `scoop-<version>-vendor.tar.xz`：全局一份，包含 `vendor/` 中全部上游源码、固定版本说明、许可及编译补丁；LLVM 原始归档和 LLVM／LLDB 补丁也归此包。按需安装，默认开发组合不下载。所有组件的归档顶层均为安装根内容。

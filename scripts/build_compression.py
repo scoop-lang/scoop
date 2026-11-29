@@ -16,14 +16,17 @@ from build_support import (
     ROOT,
     apple_architecture,
     build_lock,
+    configure_hmos_cmake,
     cpu_flag,
+    hmos_compiler,
     metadata,
     reusable,
     save_record,
 )
 from compression_backends import PACKAGES
-from target_catalog import NATIVE_TARGETS as TARGETS
-from target_catalog import native_configuration
+from target_catalog import HMOS_NATIVE_TARGETS, HMOS_TARGET, NATIVE_TARGETS, native_configuration
+
+TARGETS = NATIVE_TARGETS | HMOS_NATIVE_TARGETS
 
 
 def prepare(package, args):
@@ -44,6 +47,7 @@ def prepare(package, args):
         "target": args.target,
         "target_configuration": native_configuration(args.target),
         "cc": args.cc or default_cc,
+        "native_sysroot": str(args.native_sysroot) if args.target == HMOS_TARGET else None,
         "prefix": str(prefix),
         "package": package,
         "deployment": os.environ.get("MACOSX_DEPLOYMENT_TARGET") if host == "Darwin" else None,
@@ -72,14 +76,15 @@ def prepare(package, args):
     if not cc or not cmake:
         raise ValueError("the selected C compiler and CMake must be installed")
     tools = [cc, cmake]
-    ninja = shutil.which("ninja") if host == "Windows" else None
-    if host == "Windows":
+    windows_host = platform.system() == "Windows"
+    ninja = shutil.which("ninja") if windows_host else None
+    if windows_host:
         if not ninja:
             raise ValueError("Windows compression preparation requires Ninja")
         tools.append(ninja)
     patch_tool = None
     if patches:
-        patch_tool = shutil.which("git" if host == "Windows" else "patch")
+        patch_tool = shutil.which("git" if windows_host else "patch")
         if not patch_tool:
             raise ValueError("vendor patches require Git on Windows or patch on Unix")
         tools.append(patch_tool)
@@ -97,12 +102,12 @@ def prepare(package, args):
         for patch in patches:
             command = (
                 [patch_tool, "apply", "-"]
-                if host == "Windows"
+                if windows_host
                 else [patch_tool, "--batch", "-p1", "-i", str(patch)]
             )
             # A Windows checkout can use CRLF; the vendor archive retains LF.
             patch_input = (
-                patch.read_text(encoding="utf-8").encode("utf-8") if host == "Windows" else None
+                patch.read_text(encoding="utf-8").encode("utf-8") if windows_host else None
             )
             subprocess.run(command, input=patch_input, cwd=source, check=True)
         source_record.write_text(json.dumps(source_inputs) + "\n")
@@ -126,8 +131,9 @@ def prepare(package, args):
         CMAKE_C_FLAGS=cpu_flag(native_configuration(args.target)["arch"], release["cpu"]),
     )
     msvc = native_configuration(args.target)["native_environment"] == "MicrosoftUcrt"
-    if host == "Windows":
+    if ninja:
         options["CMAKE_MAKE_PROGRAM"] = ninja
+    if host == "Windows":
         options["CMAKE_SYSTEM_NAME"] = "Windows"
         options["CMAKE_POSITION_INDEPENDENT_CODE"] = "OFF"
         options["CMAKE_C_FLAGS"] += " -D_WIN32_WINNT=0x0a00"
@@ -152,14 +158,25 @@ def prepare(package, args):
             native_configuration(args.target)["arch"]
         )
         options["CMAKE_OSX_DEPLOYMENT_TARGET"] = inputs["deployment"] or release["minimum_os"]
+    if args.target == HMOS_TARGET:
+        configure_hmos_cmake(options, cc, args.native_sysroot, cxx=name == "zstd")
+        tools += [options["CMAKE_AR"], options["CMAKE_RANLIB"]]
+        if name == "zstd":
+            # Scoop consumes pre-shared dictionaries, not the optional trainer
+            # whose Linux qsort_r dependency is absent from the OHOS SDK.
+            options["ZSTD_BUILD_DICTBUILDER"] = "OFF"
+            options["CMAKE_ASM_COMPILER"] = cc
+            options["CMAKE_ASM_COMPILER_TARGET"] = options["CMAKE_C_COMPILER_TARGET"]
+            options["CMAKE_ASM_FLAGS"] = options["CMAKE_C_FLAGS"]
+            tools.append(options["CMAKE_CXX_COMPILER"])
     environment = dict(os.environ, TMPDIR=str(scratch), TEMP=str(scratch), TMP=str(scratch))
-    if host == "Windows":
+    if windows_host:
         environment["PATH"] = str(Path(cc).parent) + os.pathsep + environment["PATH"]
     subprocess.run(
         [
             cmake,
             "-G",
-            "Ninja" if host == "Windows" else "Unix Makefiles",
+            "Ninja" if windows_host else "Unix Makefiles",
             "-S",
             str(source / package["source"]),
             "-B",
@@ -201,10 +218,11 @@ def main():
     parser.add_argument("--build-dir", type=Path, required=True)
     parser.add_argument("--prefix", type=Path)
     parser.add_argument("--cc")
+    parser.add_argument("--native-sysroot", type=Path, help="OHOS native SDK sysroot")
     parser.add_argument("--jobs", type=int, default=min(os.cpu_count() or 1, 6))
     args = parser.parse_args()
     host, _ = TARGETS[args.target]
-    if platform.system() != host:
+    if host is not None and platform.system() != host:
         parser.error(f"prepare {args.target} on a {host} build host")
     if args.jobs < 1:
         parser.error("--jobs must be positive")
@@ -212,6 +230,11 @@ def main():
         parser.error("--cc must select clang.exe from the LLVM-MinGW prefix for this CRT")
     args.build_dir = args.build_dir.resolve()
     args.prefix = (args.prefix or ROOT / "sysroot/lib" / args.target).resolve()
+    if args.target == HMOS_TARGET:
+        args.native_sysroot = (args.native_sysroot or args.prefix / "native/sysroot").resolve()
+        args.cc = hmos_compiler(args.cc)
+    elif args.native_sysroot is not None:
+        parser.error("--native-sysroot is only used for the HMOS target")
     args.build_dir.mkdir(parents=True, exist_ok=True)
     with build_lock(args.build_dir / "build.lock"):
         for package in PACKAGES:

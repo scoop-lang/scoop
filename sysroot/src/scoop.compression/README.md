@@ -2,6 +2,8 @@
 
 内存、增量、同步流和异步流使用同一个 Cone，支持 gzip、zlib、raw DEFLATE、Brotli 和 zstd。通用压缩默认 zstd level 3；实现使用固定的 Zstandard 1.5.7、zlib-ng 2.3.3 和 Brotli 1.2.0。
 
+HMOS 的 `aarch64-unknown-linux-ohos` base 提供三套目标静态后端，同步与异步 API 沿用下述用法；异步传输使用 HMOS epoll 后端。普通 HAP 的 socket 使用需要声明 `ohos.permission.INTERNET`，临时文件使用应用的 `TMPDIR`。支持范围和设备验证见[基础库接入记录](../../../docs/harmonyos/BASE-LIBRARIES.md)。
+
 ## 依赖与内存操作
 
 ```toml

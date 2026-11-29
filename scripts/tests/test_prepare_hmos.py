@@ -81,7 +81,20 @@ class HmosSdkTests(unittest.TestCase):
     def test_base_notices_include_runtime_and_prepared_dependency_upstreams(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            for name in ("ryu", "libbacktrace", "pcre2", "uriparser", "openssl", "text_backend"):
+            for name in (
+                "ryu",
+                "libbacktrace",
+                "pcre2",
+                "uriparser",
+                "openssl",
+                "text_backend",
+                "nghttp2",
+                "zstd",
+                "zlib-ng",
+                "brotli",
+                "llhttp",
+                "publicsuffix",
+            ):
                 source = root / "sysroot/vendor" / name
                 source.mkdir(parents=True)
                 (source / "LICENSE").write_text(name)

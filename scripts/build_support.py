@@ -31,7 +31,7 @@ def hmos_compiler(explicit=None):
     return str(Path(prefix) / "bin" / executable) if prefix else executable
 
 
-def configure_hmos_cmake(options, compiler, native_sysroot):
+def configure_hmos_cmake(options, compiler, native_sysroot, *, cxx=False):
     tools = Path(compiler).parent
     suffix = ".exe" if os.name == "nt" else ""
     options.update(
@@ -48,6 +48,12 @@ def configure_hmos_cmake(options, compiler, native_sysroot):
         CMAKE_FIND_ROOT_PATH_MODE_INCLUDE="ONLY",
         CMAKE_FIND_ROOT_PATH_MODE_PACKAGE="ONLY",
     )
+    if cxx:
+        options.update(
+            CMAKE_CXX_COMPILER=str(tools / ("clang++" + suffix)),
+            CMAKE_CXX_COMPILER_TARGET=options["CMAKE_C_COMPILER_TARGET"],
+            CMAKE_CXX_FLAGS=options["CMAKE_C_FLAGS"],
+        )
 
 
 def gn_cpu(architecture):
