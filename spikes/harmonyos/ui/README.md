@@ -1,5 +1,7 @@
 # HarmonyOS 自绘 UI 实验
 
+此目录保留正式 target 建立前的图形实验。基于当前正式 HMOS target 的后续调研见[移植方案](../../../docs/harmonyos/UI-PLAN.md)和[宿主主循环探针](host_loop/README.md)。
+
 实验将现有 `scoop.graphics`、`scoop.graphics.text` 和 `scoop.charset` 接入普通 ArkTS / XComponent 应用，验证原生共享库、Skia / GLES、中文、emoji、触摸、GC 与前后台恢复。[实测结果和正式移植范围](../../../docs/harmonyos/UI-PORT.md)
 
 画面中的点击区域采用实验命中逻辑，没有使用 `scoop.ui.component.Button`。正式 `scoop.window`、`scoop.surface`、`UiHost`、输入法与无障碍后端尚未实现。Scoop 部分暂借 Linux musl target identity，仅供隔离实验，不得将产物合并到正常 Linux sysroot。
