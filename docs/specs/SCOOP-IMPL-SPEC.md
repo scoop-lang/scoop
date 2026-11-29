@@ -1079,7 +1079,7 @@ scoopc build <file.scoop> [--direct-slib direct.slib]... [--support-slib support
 
 `scoop bundle` 是上述外部命令，实际安装于 `commands/scoop-bundle`，负责已链接应用的资源、动态运行依赖、平台包与签名；其[设计](../scoop-bundle/DESIGN.md)首期覆盖 app、deb、rpm、AppImage、NSIS、MSI，Flatpak/MSIX 后置。Windows 安装器的快捷方式使用显式配置的 bundle 图标，缺省时沿主程序的默认图标，不因此重写 PE 资源。它可以调用正常 build，但不参与编译 stage 或工具链/sysroot 发行准备。build 的 JSON 成功记录增加实际 canonical `target`，与 `output`、root coordinate、profile 一起供外部工具消费，不要求打开 `.slib` 推导安装信息。package machine protocol 当前为 6，成员 JSON 增加工具 metadata；编译请求和产物格式不因 bundle 改变。
 
-macOS 外部命令 `scoop ios new` 创建带 UIKit 宿主的 native-app Cone。`scoop ios generate` 为已有成员生成或更新 Xcode 工程和共享 scheme，文件归属与参数见 [scoop-ios 设计](../scoop-ios/DESIGN.md)。成员发现复用 PM。终端的 `scoop ios build`、`scoop ios run` 调用同一工程的 xcodebuild，模拟器与真机分别通过 simctl 与 devicectl 安装并启动。源码编译、求解和链接仍由已有 Scoop 工具完成。
+macOS 外部命令 `scoop ios new` 创建带 UIKit 宿主的 native-app Cone。`scoop ios generate` 通过 PM 选择成员，读取该成员的 `[tool.ios].host-features`，用同一模板生成或更新 Xcode 工程、共享 scheme 和场景代理。功能集默认为空。生成的代理只转发所选的可选事件，Kit 的原生 framework 由消费它的 Cone 按常规链接规则声明。文件归属、事件和参数见 [scoop-ios 设计](../scoop-ios/DESIGN.md)。终端的 `scoop ios build`、`scoop ios run` 先同步生成文件，再调用同一工程的 xcodebuild，模拟器与真机分别通过 simctl 与 devicectl 安装并启动。源码编译、求解和链接仍由已有 Scoop 工具完成。
 
 macOS、Linux、Windows 外部命令 `scoop hmos` 提供 `new`、`generate`、`build` 和 `run`，Windows 由 `sco hmos` 调用。`new` 创建 native-app Cone 与 `hmos/` 中的标准 HarmonyOS 工程；首模板仅通过 ArkTS / NAPI 加载 Scoop 共享库和调用计数函数表，不依赖 Scoop UI。`generate` 通过 PM 选择唯一 native-app，维护 `scoop.generated.ts`，不覆盖作者的源码、Hvigor 接入文件、资源或签名配置。创建工程不要求 SDK。目标目录必须不存在，bundleName 必须满足鸿蒙名称规则，不能静默改写。
 

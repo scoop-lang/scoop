@@ -6,7 +6,7 @@ import scoop.window.ios.UIKitApplication
 
 @CLayout
 private struct SceneApi(
-    val handle: FunPtr<(Ptr<Unit>, Ptr<Unit>, Int) -> Int>,
+    val handle: FunPtr<(Ptr<Unit>, Ptr<Unit>, Int, Ptr<Unit>) -> Int>,
     val context: Ptr<Unit>
 )
 
@@ -26,15 +26,16 @@ fun appInit(hostApi: Ptr<Unit>, outAppApi: Ptr<Unit>) {
             }
         }
         val app = UIKitApplication(host)
-        val callback = foreignCallback<(Ptr<Unit>, Ptr<Unit>, Int) -> Int>(
-            { scene: Ptr<Unit>, event: Int ->
+        val callback = foreignCallback<(Ptr<Unit>, Ptr<Unit>, Int, Ptr<Unit>) -> Int>(
+            { scene: Ptr<Unit>, event: Int, payload: Ptr<Unit> ->
                 try {
                     @Unsafe {
                         when (event) {
                             1 -> app.connect(scene)
                             2 -> app.disconnect(scene)
                             3 -> app.close()
-                            else -> throw IllegalArgumentException(Some("unknown UIKit event"))
+                            // The counter only consumes lifecycle events.
+                            else -> Unit
                         }
                     }
                     1

@@ -54,7 +54,7 @@
     };
     200000000000000000000003 /* Files */ = {
       isa = PBXGroup;
-      children = (200000000000000000000008, 20000000000000000000000C, 20000000000000000000000D, 20000000000000000000000E, 200000000000000000000004);
+      children = (200000000000000000000008, 200000000000000000000018, 20000000000000000000000C, 20000000000000000000000D, 20000000000000000000000E, 200000000000000000000004);
       sourceTree = "<group>";
     };
     200000000000000000000004 /* Products */ = {
@@ -143,7 +143,7 @@
     200000000000000000000012 /* Sources */ = {
       isa = PBXSourcesBuildPhase;
       buildActionMask = 2147483647;
-      files = ();
+      files = (20000000000000000000001B);
       runOnlyForDeploymentPostprocessing = 0;
     };
     200000000000000000000013 /* Frameworks */ = {
@@ -176,6 +176,15 @@
       fileRef = 20000000000000000000000A;
       settings = { ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy); };
     };
+    200000000000000000000018 /* Generated */ = {
+      isa = PBXGroup;
+      children = (200000000000000000000019, 20000000000000000000001A);
+      path = Generated;
+      sourceTree = "<group>";
+    };
+    200000000000000000000019 /* ScoopSceneHost.h */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ScoopSceneHost.h; sourceTree = "<group>"; };
+    20000000000000000000001A /* ScoopSceneHost.m */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ScoopSceneHost.m; sourceTree = "<group>"; };
+    20000000000000000000001B /* ScoopSceneHost.m in Sources */ = { isa = PBXBuildFile; fileRef = 20000000000000000000001A; };
     200000000000000000000020 /* Build Scoop */ = {
       isa = PBXAggregateTarget;
       buildConfigurationList = 200000000000000000000021;

@@ -1,11 +1,13 @@
 @import UIKit;
 @import ScoopApp;
+#import "../Generated/ScoopSceneHost.h"
 
 static SceneApi app;
 static BOOL appReady;
 
-static void sendEvent(int32_t event, id sender) {
-    if (appReady && !app.handle(app.context, (__bridge void *)sender, event))
+static void sendEvent(int32_t event, id sender, id payload) {
+    if (appReady && !app.handle(app.context, (__bridge void *)sender, event,
+                                (__bridge void *)payload))
         NSLog(@"Scoop could not handle UIKit event %d", event);
 }
 
@@ -25,24 +27,26 @@ static void sendEvent(int32_t event, id sender) {
     return NO;
 }
 - (void)applicationWillTerminate:(UIApplication *)application {
-    sendEvent(AppTerminate, application);
+    sendEvent(AppTerminate, application, nil);
 }
 @end
 
-@interface CounterSceneDelegate : UIResponder <UIWindowSceneDelegate>
+static void handleSceneEvent(UIScene *scene, ScoopSceneEvent event, id payload) {
+    sendEvent(event, scene, payload);
+    if (event == ScoopSceneConnect) {
+        UIView *view = ((UIWindowScene *)scene).keyWindow.rootViewController.view;
+        // Composite the transparent Metal content over the same backdrop across the safe area.
+        view.opaque = NO;
+        view.backgroundColor = UIColor.secondarySystemBackgroundColor;
+    }
+}
+
+@interface CounterSceneDelegate : ScoopHostSceneDelegate
 @end
 
 @implementation CounterSceneDelegate
-- (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session
-      options:(UISceneConnectionOptions *)options {
-    sendEvent(SceneConnect, scene);
-    UIView *view = ((UIWindowScene *)scene).keyWindow.rootViewController.view;
-    // Composite the transparent Metal content over the same backdrop across the safe area.
-    view.opaque = NO;
-    view.backgroundColor = UIColor.secondarySystemBackgroundColor;
-}
-- (void)sceneDidDisconnect:(UIScene *)scene {
-    sendEvent(SceneDisconnect, scene);
+- (instancetype)init {
+    return [super initWithEventHandler:handleSceneEvent];
 }
 @end
 

@@ -30,3 +30,19 @@ xcodebuild test -project tests/ios-native-app/interaction/Interaction.xcodeproj 
 ```
 
 Gallery 使用同一测试工程，启动 Gallery 后将测试选择改为 `-only-testing:InteractionTests/GalleryTests/testGalleryNavigation`。本机原有的模拟器 sysroot 缺少新加的 Liquid Glass 主题库，运行 Gallery 的标准准备命令后构建通过。[Gallery 运行说明](../../sysroot/src/scoop.ui.component/examples/shadcn/README.md#在-iphone-和-ipad-上运行)
+
+## 按功能生成宿主
+
+2026-11-29，在 Xcode 27.2、iOS 27.2 arm64 模拟器上用同一份计数器工程切换配置，构建 Release。分别对 `App.app/App` 和 `App.app/Frameworks/ScoopApp.framework/ScoopApp` 执行 `xcrun otool -L`，与默认计数器比较。
+
+| 成员配置与消费代码 | 主程序新增 framework | 内嵌 ScoopApp 新增 framework |
+| --- | --- | --- |
+| 单独启用 `open-url`、单独启用 `notification-response`、同时启用两者 | 无 | 无 |
+| 同时启用两项，并调用一个声明 UserNotifications 的本地测试 Cone | 无 | UserNotifications |
+| 空功能集，调用一个创建 `PHPickerConfiguration` 的本地测试 Cone | 无 | PhotosUI |
+| 移除可选功能和测试 Cone 后增量构建 | 无 | 无 |
+
+- iPhone 18 Pro 的冷启动和运行中打开 URL 各向 Scoop 交付了一次准确的 URL。两次回调处于同一进程、同一场景和主线程，窗口已连接。关闭功能并重新安装后，用同一 scheme 打开应用只收到场景连接。
+- XCUITest 实际点击了两条本地通知。冷启动先连接场景，再收到事件 5 和正确的 `UNNotificationResponse`。该次点击也进入了测试 Cone 的通知中心代理。应用在后台时点击另一条通知，原进程的通知中心代理收到响应。
+- iPhone 17 的默认计数器通过浅深色和按钮交互，Gallery 使用自定义 Scoop 函数表通过导航、后台恢复测试。iPhone 18 Pro 的计数器深色截图断言在本分支和此次分支点的原模板上均出现超时。直接用 `simctl ui` 切换时，状态栏和画布的两个取样点都从浅色变为深色。
+- 命令行验证了两个 workspace 成员各自生成选定功能，非法配置保留已有输出，重复或颠倒功能顺序保留修改时间。独立工具通过 Clippy 和全部 7 项 Rust 测试。[配置和接入步骤](../../tooling/scoop-ios/README.md#选择宿主接收的系统事件)
