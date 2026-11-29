@@ -63,12 +63,12 @@ void destroyed(OH_NativeXComponent *component, void *) {
     if (!window)
       return;
     auto previous = swh_snapshot(window);
-    swh_cancel_contacts(window, SWPointerSystemOperation);
-    swh_cancel_keys(window);
-    swh_text_deactivate(window);
     replaceSurface(window, nullptr);
     window->width = window->height = 0;
     activity(window, previous);
+    swh_cancel_contacts(window, SWPointerSystemOperation);
+    swh_cancel_keys(window);
+    swh_text_deactivate(window);
     swh_emit(window, 2);
   } catch (...) {
     swh_failure("surface retirement failed");
@@ -92,10 +92,10 @@ void hidden(OH_NativeXComponent *component, void *) {
       auto previous = swh_snapshot(window);
       window->surfaceVisible = false;
       advance(window);
+      activity(window, previous);
       swh_cancel_contacts(window, SWPointerSystemOperation);
       swh_cancel_keys(window);
       swh_text_deactivate(window);
-      activity(window, previous);
     }
   } catch (...) {
     swh_failure("surface hide failed");
@@ -140,7 +140,8 @@ void *scoop_window_hmos_scene_create(void *pointer, int64_t identity) {
   return window;
 }
 int64_t scoop_window_hmos_scene_bind(void *pointer, void *component,
-                                     void *context, void *surface) {
+                                     void *context, void *surface,
+                                     void *environment) {
   ownerThread();
   auto *window = static_cast<SWHWindow *>(pointer);
   auto *value = static_cast<OH_NativeXComponent *>(component);
@@ -154,13 +155,12 @@ int64_t scoop_window_hmos_scene_bind(void *pointer, void *component,
     bindings.emplace(value, window);
     window->component = value;
     window->context = static_cast<ArkUI_ContextHandle>(context);
+    window->environment = environment;
     int status = OH_NativeXComponent_RegisterCallback(value, &callbacks);
     if (!status)
       status = OH_NativeXComponent_RegisterFocusEventCallback(value, swh_focus);
     if (!status)
       status = OH_NativeXComponent_RegisterBlurEventCallback(value, swh_blur);
-    if (!status)
-      status = OH_NativeXComponent_RegisterKeyEventCallback(value, swh_key);
     if (!status)
       status = OH_NativeXComponent_RegisterSurfaceShowCallback(value, shown);
     if (!status)
@@ -189,13 +189,14 @@ void scoop_window_hmos_scene_unbind(void *pointer) {
     bindings.erase(window->component);
   window->component = nullptr;
   try {
+    replaceSurface(window, nullptr);
+    window->width = window->height = 0;
+    activity(window, previous);
     swh_cancel_contacts(window, SWPointerSystemOperation);
     swh_cancel_keys(window);
     swh_text_deactivate(window);
-    replaceSurface(window, nullptr);
     window->context = nullptr;
-    window->width = window->height = 0;
-    activity(window, previous);
+    window->environment = nullptr;
     swh_emit(window, 2);
   } catch (...) {
     swh_failure("component retirement failed");
@@ -244,6 +245,7 @@ int64_t scoop_window_hmos_scene_update(void *pointer, double scale,
     swh_ax_refresh(window);
     if (geometryChanged || activityChanged)
       advance(window);
+    activity(window, previous);
     if (!swh_snapshot(window).focused) {
       swh_cancel_contacts(window, SWPointerFocusLost);
       swh_cancel_keys(window);
@@ -251,7 +253,6 @@ int64_t scoop_window_hmos_scene_update(void *pointer, double scale,
     }
     if (geometryChanged)
       swh_emit(window, 2);
-    activity(window, previous);
     if (themeChanged)
       swh_emit(window, 6);
     if (resumed)

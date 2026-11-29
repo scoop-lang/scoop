@@ -7,10 +7,6 @@ struct TextSnapshot {
   const uint8_t *text;
   int64_t length, anchor, cursor, markedStart, markedEnd;
 };
-struct KeyboardState {
-  int32_t state;
-  double x, y, width, height;
-};
 } // namespace
 int64_t swh_cursor(SWHText *editor) {
   if (!editor->input || !editor->caretKnown)
@@ -68,9 +64,7 @@ int64_t scoop_window_publish_text(void *pointer, TextSnapshot data) {
       editor->cursor = cursor;
       editor->markedStart = start;
       editor->markedEnd = end;
-      return OH_InputMethodProxy_NotifySelectionChange(
-          editor->input, editor->text.data(), editor->text.size(),
-          std::min(anchor, cursor), std::max(anchor, cursor));
+      swh_input_selection(editor);
     }
     return 0;
   } catch (...) {
@@ -126,8 +120,7 @@ int64_t scoop_window_keyboard_request(void *pointer, int64_t connection,
   return visible ? OH_InputMethodProxy_ShowKeyboard(editor->input)
                  : OH_InputMethodProxy_HideKeyboard(editor->input);
 }
-KeyboardState scoop_window_keyboard_state(void *pointer) {
-  auto *editor = static_cast<SWHWindow *>(pointer)->editor;
-  return {editor ? (editor->input ? editor->keyboard : 1) : 0, 0, 0, 0, 0};
+SWHKeyboard scoop_window_keyboard_state(void *pointer) {
+  return static_cast<SWHWindow *>(pointer)->keyboard;
 }
 }

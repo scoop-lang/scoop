@@ -6,14 +6,14 @@
 
 namespace {
 std::unordered_map<InputMethod_TextEditorProxy *, SWHText *> editors;
-void enabled(SWHText *editor, bool value) {
+} // namespace
+void swh_text_enabled(SWHText *editor, bool value) {
   auto event = std::make_unique<SWHEvent>();
   event->header = swh_header(editor->window, 14);
   event->data.flags = value;
   event->data.a = editor->connection;
   swh_enqueue(editor->window->app, std::move(event));
 }
-} // namespace
 SWHText *swh_editor(InputMethod_TextEditorProxy *proxy) {
   auto entry = editors.find(proxy);
   return entry == editors.end() ? nullptr : entry->second;
@@ -78,6 +78,11 @@ int64_t swh_utf8_offset(const std::u16string &text, int32_t position) {
       swh_utf8(text.data(), static_cast<size_t>(position)).size());
 }
 void swh_text_batch(SWHText *editor, SWHTextEdit edit) {
+  std::vector<SWHTextEdit> edits;
+  edits.push_back(std::move(edit));
+  swh_text_batch(editor, std::move(edits));
+}
+void swh_text_batch(SWHText *editor, std::vector<SWHTextEdit> edits) {
   if (editor->sequence == INT64_MAX)
     swh_failure("text sequence exhausted");
   auto event = std::make_unique<SWHEvent>();
@@ -88,7 +93,7 @@ void swh_text_batch(SWHText *editor, SWHTextEdit edit) {
     event->data.b = editor->revision;
   }
   event->data.c = ++editor->sequence;
-  event->edits.push_back(std::move(edit));
+  event->edits = std::move(edits);
   editor->caretKnown = false;
   swh_enqueue(editor->window->app, std::move(event));
 }
@@ -143,16 +148,15 @@ InputMethod_EnterKeyType swh_enter_type(int purpose) {
 }
 void swh_text_deactivate(SWHWindow *window) {
   auto *editor = window->editor;
-  if (!editor || !editor->input)
+  if (!editor || !editor->notifications)
     return;
-  auto status = OH_InputMethodController_Detach(editor->input);
-  if (status != IME_ERR_OK && status != IME_ERR_DETACHED)
-    swh_failure("input method detach failed");
-  editor->input = nullptr;
-  swh_unregister_editor(editor);
-  enabled(editor, false);
-  OH_TextEditorProxy_Destroy(editor->proxy);
-  editor->proxy = nullptr;
+  const bool wasEnabled = editor->input != nullptr;
+  swh_input_detach(editor);
+  if (window->component)
+    OH_NativeXComponent_SetNeedSoftKeyboard(window->component, false);
+  swh_keyboard(window, {1, 0, 0, 0, 0});
+  if (wasEnabled)
+    swh_text_enabled(editor, false);
 }
 void swh_text_close(SWHWindow *window) {
   swh_text_deactivate(window);
@@ -173,11 +177,10 @@ extern "C" int32_t scoop_window_ime_allowed(void *pointer, int32_t allowed) {
     swh_text_deactivate(window);
     return 0;
   }
-  if (window->editor && window->editor->input)
+  if (window->editor && window->editor->notifications)
     return 0;
-  if (!window->context || !swh_snapshot(window).focused)
+  if (!window->context || !window->environment || !swh_snapshot(window).focused)
     return -2;
-  InputMethod_AttachOptions *options = nullptr;
   try {
     int64_t previous = window->editor ? window->editor->connection : 0;
     if (previous == INT64_MAX)
@@ -189,22 +192,13 @@ extern "C" int32_t scoop_window_ime_allowed(void *pointer, int32_t allowed) {
     auto *editor = window->editor;
     editor->connection = previous + 1;
     editor->proxy = OH_TextEditorProxy_Create();
-    options = OH_AttachOptions_Create(false);
-    if (!editor->proxy || !options)
+    if (!editor->proxy)
       throw std::runtime_error("input method allocation failed");
     swh_register_editor(editor);
     swh_text_callbacks(editor);
-    auto result = OH_InputMethodController_AttachWithUIContext(
-        window->context, editor->proxy, options, &editor->input);
-    OH_AttachOptions_Destroy(options);
-    options = nullptr;
-    if (result != IME_ERR_OK)
-      throw std::runtime_error("input method attach failed");
-    enabled(editor, true);
+    swh_input_attach(editor);
     return 0;
   } catch (...) {
-    if (options)
-      OH_AttachOptions_Destroy(options);
     auto *editor = window->editor;
     if (editor) {
       swh_text_deactivate(window);

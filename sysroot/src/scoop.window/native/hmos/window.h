@@ -47,6 +47,14 @@ struct SWHApplication {
   SWInteractionPreferences preferences = sw_unknown_preferences();
 };
 struct SWHText;
+struct SWHKey {
+  SWKeyboardData value{};
+  std::string text;
+};
+struct SWHKeyboard {
+  int32_t state;
+  double x, y, width, height;
+};
 namespace swhax {
 class Host;
 }
@@ -58,6 +66,7 @@ struct SWHWindow {
   int64_t identity = 0;
   OH_NativeXComponent *component = nullptr;
   ArkUI_ContextHandle context = nullptr;
+  void *environment = nullptr;
   OHNativeWindow *surface = nullptr;
   uint64_t generation = 0;
   int32_t width = 0, height = 0;
@@ -68,7 +77,8 @@ struct SWHWindow {
   int32_t textCommands = 0;
   int64_t nextContact = 1;
   std::unordered_map<int32_t, SWContactData> contacts;
-  std::unordered_map<int32_t, SWKeyboardData> keys;
+  std::unordered_map<int32_t, SWHKey> keys;
+  SWHKeyboard keyboard{};
   int64_t modifiers = 0;
   void *renderer = nullptr;
   SWHText *editor = nullptr;
@@ -83,13 +93,13 @@ void swh_emit(SWHWindow *window, int32_t kind);
 void swh_cancel_contacts(SWHWindow *window, int32_t reason);
 void swh_cancel_keys(SWHWindow *window);
 void swh_touch(OH_NativeXComponent *component, void *surface);
-void swh_key(OH_NativeXComponent *component, void *surface);
 void swh_focus(OH_NativeXComponent *component, void *surface);
 void swh_blur(OH_NativeXComponent *component, void *surface);
 SWHWindow *swh_find(OH_NativeXComponent *component);
 void swh_text_close(SWHWindow *window);
 void swh_text_deactivate(SWHWindow *window);
 void swh_text_configure(SWHWindow *window);
+void swh_keyboard(SWHWindow *window, SWHKeyboard value);
 int swh_ax_bind(SWHWindow *window);
 void swh_ax_unbind(SWHWindow *window);
 void swh_ax_refresh(SWHWindow *window);

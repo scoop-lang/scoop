@@ -11,6 +11,7 @@ public:
     int32_t role;
   };
   std::vector<Entry> entries;
+  ArkUI_NodeHandle column = nullptr;
   int flags = 0;
   float x = 0, y = 0;
   bool activated = false;
@@ -57,7 +58,21 @@ swh::Created scoop_window_hmos_edit_menu_create(void *pointer,
   Menu *menu = nullptr;
   try {
     menu = new Menu(window);
-    int code = menu->initialize(ARKUI_NODE_COLUMN, true);
+    int code = menu->initialize(ARKUI_NODE_SCROLL, true);
+    if (!code) {
+      const auto scope = menu->inScope([&] {
+        menu->column = menu->createNode(ARKUI_NODE_COLUMN);
+        if (!menu->column) {
+          code = ENOMEM;
+          return;
+        }
+        code = menu->scalar(menu->root, NODE_WIDTH, 168);
+        if (!code)
+          code = menu->nodes->addChild(menu->root, menu->column);
+      });
+      if (scope)
+        code = scope;
+    }
     if (code) {
       menu->retire();
       return {nullptr, code};
@@ -103,7 +118,7 @@ int64_t scoop_window_hmos_edit_menu_add(void *pointer, int32_t role,
       if (!code)
         code = menu->nodes->addNodeEventReceiver(button, Menu::clicked);
       if (!code)
-        code = menu->nodes->addChild(menu->root, button);
+        code = menu->nodes->addChild(menu->column, button);
     });
     return scope ? scope : code;
   } catch (const std::bad_alloc &) {
@@ -118,10 +133,28 @@ int64_t scoop_window_hmos_edit_menu_present(void *pointer) {
   const auto view = swh_snapshot(menu->window);
   const float width = static_cast<float>(view.width);
   const float height = static_cast<float>(view.height);
-  return menu->show(
-      std::clamp(menu->x, 0.f, std::max(0.f, width - 168)),
-      std::clamp(menu->y, 0.f,
-                 std::max(0.f, height - 44 * menu->entries.size())));
+  const float x = std::clamp(menu->x, 0.f, std::max(0.f, width - 168));
+  float top = 0, bottom = height;
+  const auto &keyboard = menu->window->keyboard;
+  if (keyboard.state == 3 && keyboard.x < x + 168 &&
+      keyboard.x + keyboard.width > x) {
+    const float above = std::clamp(static_cast<float>(keyboard.y), 0.f, height);
+    const float below = std::clamp(
+        static_cast<float>(keyboard.y + keyboard.height), 0.f, height);
+    if (above >= height - below)
+      bottom = above;
+    else
+      top = below;
+  }
+  const float viewport =
+      std::min(bottom - top, 44.f * static_cast<float>(menu->entries.size()));
+  if (viewport <= 0)
+    return -2;
+  const auto scope = menu->inScope(
+      [&] { code = menu->scalar(menu->root, NODE_HEIGHT, viewport); });
+  if (scope || code)
+    return scope ? scope : code;
+  return menu->show(x, std::clamp(menu->y, top, bottom - viewport));
 }
 int32_t scoop_window_hmos_edit_menu_pending(void *pointer) {
   const auto *menu = static_cast<Menu *>(pointer);

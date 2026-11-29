@@ -52,10 +52,10 @@ void finish(InputMethod_TextEditorProxy *proxy) {
     auto *editor = swh_editor(proxy);
     if (!editor || editor->markedStart < 0)
       return;
-    auto text = editor->text.substr(editor->markedStart,
-                                    editor->markedEnd - editor->markedStart);
-    swh_text_replace(editor, text.data(), text.size(), editor->markedStart,
-                     editor->markedEnd, false);
+    SWHTextEdit edit;
+    edit.value.kind = 2;
+    editor->markedStart = editor->markedEnd = -1;
+    swh_text_batch(editor, std::move(edit));
   } catch (...) {
     swh_failure("native composition completion failed");
   }
@@ -77,11 +77,15 @@ void erase(InputMethod_TextEditorProxy *proxy, int32_t length, bool before) {
         throw std::runtime_error("grapheme query failed");
       if (before) {
         start = std::max(0, start - length);
+        if (!swh_boundary(editor->text, start))
+          --start;
         if (!swh_unicode().isBoundary(boundaries, start))
           start = swh_unicode().preceding(boundaries, start);
       } else {
         end +=
             std::min(length, static_cast<int32_t>(editor->text.size()) - end);
+        if (!swh_boundary(editor->text, end))
+          ++end;
         if (!swh_unicode().isBoundary(boundaries, end))
           end = swh_unicode().following(boundaries, end);
       }
@@ -106,10 +110,12 @@ void select(InputMethod_TextEditorProxy *proxy, int32_t anchor,
     if (!editor || !swh_boundary(editor->text, anchor) ||
         !swh_boundary(editor->text, cursor))
       return;
+    std::vector<SWHTextEdit> edits;
+    edits.reserve(2);
     if (editor->markedStart >= 0) {
       SWHTextEdit clear;
       clear.value.kind = 2;
-      swh_text_batch(editor, std::move(clear));
+      edits.push_back(std::move(clear));
       editor->markedStart = editor->markedEnd = -1;
     }
     SWHTextEdit edit;
@@ -118,7 +124,8 @@ void select(InputMethod_TextEditorProxy *proxy, int32_t anchor,
     edit.value.cursor = swh_utf8_offset(editor->text, cursor);
     editor->anchor = anchor;
     editor->cursor = cursor;
-    swh_text_batch(editor, std::move(edit));
+    edits.push_back(std::move(edit));
+    swh_text_batch(editor, std::move(edits));
   } catch (...) {
     swh_failure("native selection failed");
   }
@@ -194,10 +201,8 @@ void status(InputMethod_TextEditorProxy *proxy,
     editor->keyboard = value == IME_KEYBOARD_STATUS_SHOW   ? 2
                        : value == IME_KEYBOARD_STATUS_HIDE ? 1
                                                            : 0;
-    auto event = std::make_unique<SWHEvent>();
-    event->header = swh_header(editor->window, 22);
-    event->data.flags = editor->keyboard;
-    swh_enqueue(editor->window->app, std::move(event));
+    if (editor->keyboard != 2 || editor->window->keyboard.state != 3)
+      swh_keyboard(editor->window, {editor->keyboard, 0, 0, 0, 0});
   } catch (...) {
     swh_failure("keyboard state delivery failed");
   }
@@ -237,6 +242,12 @@ int32_t index(InputMethod_TextEditorProxy *proxy) {
   auto *editor = swh_editor(proxy);
   return editor ? editor->cursor : 0;
 }
+int32_t privateCommand(InputMethod_TextEditorProxy *proxy,
+                       InputMethod_PrivateCommand *[], size_t) {
+  // The toolkit has no private protocol with an input method. Every required
+  // callback must nevertheless be registered before the SDK accepts Attach.
+  return swh_editor(proxy) ? IME_ERR_PARAMCHECK : IME_ERR_DETACHED;
+}
 } // namespace
 void swh_text_callbacks(SWHText *editor) {
   auto *proxy = editor->proxy;
@@ -255,4 +266,5 @@ void swh_text_callbacks(SWHText *editor) {
   check(OH_TextEditorProxy_SetGetLeftTextOfCursorFunc(proxy, left));
   check(OH_TextEditorProxy_SetGetRightTextOfCursorFunc(proxy, right));
   check(OH_TextEditorProxy_SetGetTextIndexAtCursorFunc(proxy, index));
+  check(OH_TextEditorProxy_SetReceivePrivateCommandFunc(proxy, privateCommand));
 }

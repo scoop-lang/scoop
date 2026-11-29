@@ -2,13 +2,13 @@
 
 iOS 的 `native-app` 在 `appInit` 创建 `scoop.window.ios.UIKitApplication(handler)`。场景代理在主线程转发 `connect(scene)` 和 `disconnect(scene)`。在 `ApplicationEvent.SceneConnected(window)` 中取得窗口，按 `window.metrics` 的逻辑尺寸、显示比例和 `safeAreaInsets` 布局。跨线程操作通过 `application.proxy().post` 投递。[可运行的 UIKit 宿主](../../../tests/ios-native-app/window/main.m)
 
-HMOS 的 `native-app` 使用 `scoop.window.hmos.HarmonyApplication`：在 NAPI 主线程以 Unsafe 构造传入实际 `uv_loop_t`，`connect()` 创建逻辑窗口，`bind(window, component, context, surface)` 绑定 XComponent、ArkUI context 和已创建且有引用的 OHNativeWindow。`HarmonyViewState` 由宿主发布显示比例、前台 / 焦点、主题、安全区、字体比例、屏幕原点与实际布局视口。`unbind` 只退休 Surface 绑定，重新 bind 可继续使用原窗口和模型；页面真正关闭时使用 `disconnect`，应用注册结束使用 `close`。主循环始终由系统驱动。[HMOS 窗口与 Surface 用例](../../../tests/hmos-native-app/window/README.md)
+HMOS 的 `native-app` 使用 `scoop.window.hmos.HarmonyApplication`：在 NAPI 主线程以 Unsafe 构造传入实际 `uv_loop_t`，`connect()` 创建逻辑窗口，`bind(window, component, context, surface, environment)` 绑定 XComponent、ArkUI context、已有的 OHNativeWindow 和同线程的 `napi_env`。需要文字输入时必须提供 environment，并保持它存活到异步输入通知收尾；仅绘图的宿主可省略。`HarmonyViewState` 由宿主发布显示比例、前台 / 焦点、主题、安全区、字体比例、屏幕原点与实际布局视口。`unbind` 只退休 Surface 绑定，重新 bind 可继续使用原窗口和模型；页面真正关闭时使用 `disconnect`，应用注册结束使用 `close`。主循环始终由系统驱动。[HMOS 窗口与 Surface 用例](../../../tests/hmos-native-app/window/README.md)
 
-HMOS 已接入 owner mailbox、一次性 deadline、触摸、键码与按需重绘。文本连接使用系统 TextEditorProxy；真实输入法、系统剪贴板和无障碍的验收范围见[实施记录](../../../docs/harmonyos/UI-IMPLEMENTATION.md)，不能把下文的桌面系统服务清单整体套用到 HMOS。
+HMOS 已接入 owner mailbox、一次性 deadline、触摸、键码与按需重绘。文本连接使用系统 TextEditorProxy，完整正文与选区通过公开 `inputMethod` JS API 通知，避免 NDK 的 8K 限制。XComponent 连接后请求原生焦点，在其 ArkTS 容器的 `onKeyEvent` 中调用 `dispatchKey`，只转发输入法未消费的事件；Unicode 为零时保留未知逻辑键。`updateSoftwareKeyboard` 接收键盘与 XComponent 的实际逻辑坐标交集，浮动矩形不能扩为整窗宽度。真实输入法、系统剪贴板和无障碍的验收范围见[实施记录](../../../docs/harmonyos/UI-IMPLEMENTATION.md)，不能把下文的桌面系统服务清单整体套用到 HMOS。
 
 需要异步任务时使用 `scoop.window.asyncio.attachHarmonyWindow`，在 onConnected 中绑定宿主对象，在页面断开时关闭返回的连接，保持主循环运行到 onClosed。独立宿主也可在 HarmonyApplication 构造中提供 `onFailure` 处理 pump 中的业务异常；回调在 owner 上运行并负责关闭应用或处理失败，不能再次抛错。[异步宿主用法](../scoop.window.asyncio/README.md)
 
-HMOS 的 `window.clipboard` 首批只支持 `text/plain`，用户执行粘贴时再读取；系统授权错误会正常报告。`primarySelection.isAvailable` 为 false。`scoop.window.hmos.HarmonyEditMenu` 接收标准编辑模板、PopupPlacement 和实际命令可用性，使用原生 ArkUI 按钮呈现；UiHost 的编辑器已选择该入口。场景内拖放只在同一 Scoop Window 的来源和 DropTarget 之间协商，预览由原生 ArkUI 图像显示。调用触觉前由宿主声明 `ohos.permission.VIBRATE`，Requested 仍只表示系统接受请求。
+HMOS 的 `window.clipboard` 首批只支持 `text/plain`，宿主声明并取得 `ohos.permission.READ_PASTEBOARD` 后，在用户执行粘贴时读取；系统授权错误会正常报告。`primarySelection.isAvailable` 为 false。`scoop.window.hmos.HarmonyEditMenu` 接收标准编辑模板、PopupPlacement 和实际命令可用性，使用可滚动的原生 ArkUI 按钮呈现并避开实际键盘矩形；UiHost 的编辑器已选择该入口。场景内拖放只在同一 Scoop Window 的来源和 DropTarget 之间协商，预览由原生 ArkUI 图像显示。调用触觉前由宿主声明 `ohos.permission.VIBRATE`，Requested 仍只表示系统接受请求；设备操作失败返回 Unavailable，权限等错误仍正常报告。完整输入宿主见[输入 HAP](../../../tests/hmos-native-app/input/README.md)。
 
 iOS 的复制粘贴使用 `window.clipboard` 或 `application.clipboard`。用户执行粘贴时再调用 `readText()`，可获取 UIKit 通用剪贴板上的纯文本。复制时可用 `writeTexts` 将纯文本和 HTML 等表示放在同一个系统条目中。iOS 的 `primarySelection.isAvailable` 返回 false。[UIPasteboard 的条目与表示](https://developer.apple.com/documentation/uikit/uipasteboard/items)
 

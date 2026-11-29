@@ -406,7 +406,17 @@ UIKit 窗口在有前台焦点时可用反馈生成器提交触觉请求；返�
 
 ## 15. HarmonyOS 宿主与 XComponent
 
-`aarch64-unknown-linux-ohos` 使用系统 UIAbility / ArkUI 主循环。`scoop.window.hmos.HarmonyApplication(loop, handler)` 的 Unsafe 构造接收 NAPI 主线程的 `uv_loop_t`，在同一 owner 上调用 `connect()` 创建一个逻辑 Window 并交付 `SceneConnected`。Unsafe `bind(window, component, context, surface = None)` 将实际 `OH_NativeXComponent` 与 `ArkUI_ContextHandle` 绑定到该窗口；宿主已收到 SurfaceCreated 时一并传入仍有引用的 surface，避免丢失首次创建事件。`unbind(window)` 只退休这次 XComponent 绑定与 Surface，窗口和内容根继续存在。新的组件可以重新绑定到同一 Window。`disconnect(window)` 才开始 Window 的 Closing / Destroyed；`close()` 退休整个应用注册，系统主循环继续运行。各操作检查窗口归属和 owner 线程。
+文本输入使用 API 26 的 TextEditorProxy owner 线程回调。SetPreviewText 更新已有组合范围，InsertText 提交一次替换，FinishTextPreview 只接受已显示的组合，不再次插入正文；native 临时文本用于同一连接连续回调的 UTF-16 查询，应用按批次 origin 回写已经生效的状态。文档范围转换为 UTF-8 前检查完整标量边界，删除按真实 grapheme 边界扩展。SDK 要求的私有命令回调也必须注册；未约定的私有命令明确返回拒绝，不将其解释为普通编辑或伪造成功。关闭、失焦与解绑撤销连接，旧代理不再查询或修改当前编辑器。
+
+需要文本输入的宿主在 `bind` 时提供同一 owner 的 `napi_env`。完整文本与选区通过公开 `inputMethod.getController().changeSelection` 通知系统；C 接口同名通知的 8K 上限不成为 Scoop 文档上限，也不通过截断正文或改变全局选区规避。通知按调用顺序执行，原生 Attach / Detach 与通知共用顺序；旧通知完成后才把系统连接交给新编辑器。退休连接的待发通知撤销，在途通知只保留其原生连接到完成，不再访问已关闭的窗口或托管对象。系统异步通知失败按原生回调失败处理。
+
+同一次原生选择回调中的接受组合与 SetSelection 合成一个批次。失焦、后台或 Surface 消失时，先交付新的窗口活动状态，再交付输入连接 Disabled，避免仍看到旧焦点的编辑器在退休过程中重新 attach。
+
+`HarmonyApplication.dispatchKey(window, HarmonyKeyInput)` 接收 XComponent 焦点路径上的 ArkTS `onKeyEvent` 中尚未被输入法消费的按键。宿主应在 XComponent 连接后请求其原生焦点，并在包围它的 ArkTS 容器接收冒泡按键；不能只依赖 Surface 型 XComponent 的通用 `onKeyEvent` 回调。输入保留 SDK keyCode、按下状态、系统 Unicode 和实际修饰键；Unicode 为零时不猜测键盘布局。native 只形成 Keyboard / ModifiersChanged，不把字符再次转成 Commit。按下集合负责 repeat 和失焦时的 synthetic release。宿主只转发这一路事件，不同时安装旧 XComponent native key callback，因为该旧接口不提供系统 Unicode，且两路转发会重复交付。平台返回事件继续由实际页面导航处理。
+
+`HarmonyApplication.updateSoftwareKeyboard(window, state)` 发布系统键盘通知；Shown 的矩形为实际键盘与 XComponent 的重叠，使用窗口内容逻辑坐标。宿主结合 keyboardDidShow / keyboardDidHide、窗口 avoid-area 与组件布局通知更新它，浮动键盘保留原矩形，不扩成全宽底边。无法得到位置时使用 Shown(None)，不能从键盘可见推造高度。文本代理的可见性回调补充没有几何的状态，已有可见矩形在重复 Shown 通知时保留；Hidden 和连接结束清除遮挡。上层继续用既有 reveal / scroll 机制避让。
+
+`aarch64-unknown-linux-ohos` 使用系统 UIAbility / ArkUI 主循环。`scoop.window.hmos.HarmonyApplication(loop, handler)` 的 Unsafe 构造接收 NAPI 主线程的 `uv_loop_t`，在同一 owner 上调用 `connect()` 创建一个逻辑 Window 并交付 `SceneConnected`。Unsafe `bind(window, component, context, surface = None, environment = None)` 将实际 `OH_NativeXComponent`、`ArkUI_ContextHandle` 与可选的 `napi_env` 绑定到该窗口；宿主已收到 SurfaceCreated 时一并传入仍有引用的 surface，避免丢失首次创建事件。不使用文本输入的窗口可省略 environment；使用时它必须在绑定与在途系统通知结束前保持有效。`unbind(window)` 只退休这次 XComponent 绑定与 Surface，窗口和内容根继续存在。新的组件可以重新绑定到同一 Window。`disconnect(window)` 才开始 Window 的 Closing / Destroyed；`close()` 退休整个应用注册，系统主循环继续运行。各操作检查窗口归属和 owner 线程。
 
 宿主通过 `update(window, HarmonyViewState)` 发布实际显示比例、前台 / 焦点状态、主题与逻辑安全区。可选 `viewport: PhysicalSize?` 发布实际布局视口；未提供时使用 XComponent 的 Surface 尺寸。宿主应从 onAreaChange 换算并提供视口，因为系统可能不为零尺寸布局更新原生 Surface。窗口 metrics 使用该视口除以显示比例得到逻辑尺寸；触摸位置同样只换算一次。Surface 实际尺寸与视口尚不一致时暂缓绘制，Surface 不存在、零尺寸或后台时不可呈现；几何 / 活动状态变化通过公共事件发布。进程中的 Scoop 模块保持初始化，Surface 或页面重建不重新初始化 runtime。
 
@@ -414,9 +424,13 @@ UIKit 窗口在有前台焦点时可用反馈生成器提交触觉请求；返�
 
 owner mailbox 使用宿主 libuv 的 `uv_async` 合并唤醒并排空队列；WindowDeadline 使用单次 `uv_timer`。关闭先清除托管回调，再关闭 native handle；native 状态保留到 `uv_close` 完成，不让已释放的 ForeignCallback 被再次调用。XComponent / VSync 回调不得跨 C ABI 抛出异常。目标的输入法、剪贴板、无障碍和系统偏好遵守前述公共模型，按[鸿蒙 UI 实施记录](../harmonyos/UI-IMPLEMENTATION.md)区分已验证范围。
 
-HMOS 的剪贴板通过 Pasteboard / UDMF 提供 `text/plain`，其他文本 MIME 返回 Unsupported；读取保留系统授权错误，空剪贴板与已有空字符串仍有区别。平台没有独立 PRIMARY selection，因此该能力报告不可用。触觉使用 `VIBRATOR_USAGE_TOUCH` 提交短振动，要求宿主声明系统振动权限；Requested 只表示系统接受请求，未授权和其他原生错误按正常失败返回。
+HMOS 的剪贴板通过 Pasteboard / UDMF 提供 `text/plain`，其他文本 MIME 返回 Unsupported；读取保留系统授权错误，空剪贴板与已有空字符串仍有区别。需要读取剪贴板的 HAP 声明 `ohos.permission.READ_PASTEBOARD`，并由宿主通过系统权限流程取得授权。平台没有独立 PRIMARY selection，因此该能力报告不可用。触觉使用 `VIBRATOR_USAGE_TOUCH` 提交短振动，要求宿主声明系统振动权限；Requested 只表示系统接受请求。SDK 报告 DEVICE_OPERATION_FAILED 时返回 Unavailable，不能据此推断设备不存在；未授权、参数错误和其他原生错误按正常失败返回。
 
 `scoop.window.hmos.HarmonyEditMenu` 在当前 ArkUI UIContext 中呈现原生按钮组成的编辑菜单，采用公共标准命令模板和调用方标签；没有系统专用菜单模板时，PreferSystem 按已有合同回退到 Standard。动作使用实时可用性并回到窗口 owner 执行。关闭或解绑先断开托管回调，原生节点在消失通知和 libuv 退休完成后释放。场景内拖放复用移动端接触捕获、payload 与 DropTarget 协商，只在同一个 Scoop 窗口中交付；可选预览使用实际 ArkUI 图像，不声明跨应用拖放能力。
+
+编辑菜单与拖放预览保留原编辑窗口的键盘焦点。Overlay 的公共坐标仍为 XComponent 局部逻辑坐标；显示后根据原生内容节点的实际屏幕位置换算平移，包含外壳偏移。后续拖动更新节点平移，不重复调用只在 show 前有效的对话框对齐配置。
+
+编辑菜单按实际键盘矩形选择未被遮挡的区域，空间不足时由原生滚动容器承载命令，保证列表中的后续命令仍可访问。
 
 `scoop.window.asyncio.hmos.HarmonyEventLoopHost(loop)` 接受同一 NAPI 主线程的 `uv_loop_t`，只借用并监听 asyncio 的 `ReadableDescriptor`，不读取 eventfd 或关闭 epoll。安装失败不留下监听；移除先停止 `uv_poll`，在 `uv_close` 回调中交付一次完成，此后不能再进入 ready。宿主必须继续运行到 `EventLoopSession.onClosed`，不在主线程调用阻塞的 run。
 

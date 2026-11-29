@@ -61,6 +61,12 @@ private:
   uv_async_t cleanup{};
   bool hasCleanup = false;
   bool closing = false;
+  bool appeared = false;
+  float x = 0, y = 0;
+  float placedX = 0, placedY = 0;
+  bool placed = false;
+  static void event(ArkUI_NodeEvent *event);
+  int place();
   void collect();
 };
 struct Created {

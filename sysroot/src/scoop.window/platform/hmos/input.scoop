@@ -1,0 +1,44 @@
+package scoop.window.hmos
+
+import scoop.window.*
+
+/** The actual ArkTS KeyEvent after the input method has had a chance to consume it. */
+public struct HarmonyKeyInput(
+    val keyCode: UInt,
+    val pressed: Boolean,
+    val unicode: UInt = 0u,
+    val shift: Boolean = false,
+    val control: Boolean = false,
+    val alt: Boolean = false,
+    val superKey: Boolean = false,
+    val capsLock: Boolean = false,
+    val numLock: Boolean = false,
+    val scrollLock: Boolean = false
+)
+
+internal fun harmonyKeyFlags(input: HarmonyKeyInput): Long = (if (input.control) 1L else 0L) +
+    (if (input.shift) 2L else 0L) +
+    (if (input.alt) 4L else 0L) +
+    (if (input.superKey) 16L else 0L) +
+    (if (input.capsLock) 32L else 0L) +
+    (if (input.numLock) 64L else 0L) +
+    (if (input.scrollLock) 128L else 0L)
+
+@Extern(name = "scoop_window_hmos_key")
+internal fun hmosKey(
+    window: Ptr<Unit>,
+    code: UInt,
+    pressed: Int,
+    unicode: UInt,
+    modifiers: Long
+): Long
+
+@Extern(name = "scoop_window_hmos_keyboard")
+internal fun hmosKeyboard(
+    window: Ptr<Unit>,
+    state: Int,
+    x: Double,
+    y: Double,
+    width: Double,
+    height: Double
+): Long

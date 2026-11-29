@@ -55,7 +55,8 @@ internal fun hmosSceneBind(
     window: Ptr<Unit>,
     component: Ptr<Unit>,
     context: Ptr<Unit>,
-    surface: Ptr<Unit>?
+    surface: Ptr<Unit>?,
+    environment: Ptr<Unit>?
 ): Long
 
 @Extern(name = "scoop_window_hmos_scene_unbind")

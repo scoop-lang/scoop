@@ -47,3 +47,18 @@ window / window.asyncio 的 OHOS release 构建、native 格式与严格编译�
 本批也接入纯文本系统剪贴板、原生编辑菜单、触觉和场景内拖放预览，使公共 UI 源码具有对应的平台实现；这些交互仍须在 U4 单独做设备验收，不能由首屏通过推定可用。独立 PRIMARY 选择区按移动平台合同返回无内容，不模拟平台不存在的服务。
 
 window / surface / window.asyncio / ui / component / style / shadcn 的 OHOS release 构建、native 严格编译、Scoop 格式和 Python Ruff 通过；macOS UI、iOS window 生产源码检查通过。iOS UI 的独立检查因本机缺少 iOS 模拟器 charset 预编译库未执行完整，不计为通过。window API 文档及 HarmonyEditMenu 查询通过；准备脚本测试 8 项、真实 GUI staging 通过。当前发布集合为 base 27 加 GUI 11，共 38 库。HAP 工程、设备布局和安装应用均已清理，截图与日志保存在仓库外。
+
+## U4：输入、滚动与编辑交互
+
+2026-11-30 完成。宿主将实际 `napi_env` 交给 `HarmonyApplication.bind`，完整正文和全局选区通过公开 `inputMethod.changeSelection` 通知系统，避免 NDK 通知接口的 8,192 UTF-16 单元限制。原生 Attach / Detach 与异步通知按输入连接顺序执行；退休后在途通知只保留原生状态。TextEditorProxy 在主线程处理 UTF-16 / UTF-8 转换、组合接受、反向选区和字素删除。ArkTS 从获得焦点的 XComponent 的祖先节点转发带 Unicode 的按键，软件键盘发布相对于 Scoop 内容的真实遮挡矩形。
+
+[普通输入 HAP](../../tests/hmos-native-app/input/README.md)从全新模板构建并完整验证通过：
+
+- 小艺中文 QWERTY 实际触摸 `n`、`i`、候选“你”，正文只提交一次；在 10,000 字符文档末尾继续真实输入，查询与选区保留全局坐标。本版小艺在候选栏保存组合，没有调用 SetPreviewText；连续组合事务另由已注册的原生回调验证，二者不混记。
+- emoji / 组合字素删除、反向 UTF-16 选区、非法代理对分割、完整长文查询；真实 Shift+Left / Backspace 与公共 Unicode Ctrl+A / repeat 接口；Surface 重绑合成释放按住的键。
+- 授权后的纯文本剪贴板、空文本、中文 emoji、换行规范化及不支持格式错误；原生编辑菜单禁用动作、滚动到末项、激活恰一次且保持输入焦点；同窗选中文本移动到另一个真实 Input。
+- 实际双指、ScrollArea 滚动接管且不误点、后台取消尚未结束的接触；底部编辑器随真实键盘滚动显露；窄遮挡矩形保留宽度；重绑保留模型，关闭后所有输入代理均退休（最终 attached = retired = 15）。
+
+API 26 模拟器上的原生 Dialog 生命周期回调没有返回注册的 userdata，菜单改用实际 root 节点的布局 / 消失事件管理定位和退休。菜单可在键盘上方滚动；触觉请求的设备操作失败按现有合同返回 Unavailable，不宣称验证了物理振动。HDC 按键不提供 Unicode，公共字符接口验证不能替代真实外接键盘布局；窄遮挡注入也不替代真实浮动输入法模式。完整语义编辑 / 滚动与真机屏幕朗读继续在 U5 及后续设备验收处理。
+
+受影响的 OHOS GUI 库 release 构建、生产与 HAP 原生代码严格编译 / 格式、Scoop 格式、Python Ruff、window API 文档生成和新增接口查询通过。资源集合仍为 38 库。原始日志和截图保存在仓库外，生成工程、安装应用及设备临时文件清理后继续复用依赖缓存。

@@ -5,6 +5,11 @@
 namespace swh {
 Overlay::~Overlay() { destroyContent(); }
 void Overlay::destroyContent() {
+  if (root) {
+    nodes->unregisterNodeEvent(root, NODE_EVENT_ON_AREA_CHANGE);
+    nodes->unregisterNodeEvent(root, NODE_EVENT_ON_DISAPPEAR);
+    nodes->removeNodeEventReceiver(root, event);
+  }
   if (dialog) {
     api->nativeDialogAPI1.dispose(dialog);
     dialog = nullptr;
@@ -12,6 +17,7 @@ void Overlay::destroyContent() {
   for (auto it = ownedNodes.rbegin(); it != ownedNodes.rend(); ++it)
     nodes->disposeNode(*it);
   ownedNodes.clear();
+  root = nullptr;
 }
 ArkUI_NodeHandle Overlay::createNode(ArkUI_NodeType type) {
   auto node = nodes->createNode(type);
@@ -64,16 +70,19 @@ int Overlay::initialize(ArkUI_NodeType type, bool interactive) {
     if (!code)
       code = base.setBackgroundColor(dialog, 0);
     if (!code)
-      code = api->setFocusable(dialog, interactive);
+      code = api->setFocusable(dialog, false);
     if (!code)
       code = api->setKeyboardAvoidMode(dialog, ARKUI_KEYBOARD_AVOID_MODE_NONE);
     if (!code)
-      code = api->registerOnDidDisappear(dialog, this, [](void *pointer) {
-        auto *value = static_cast<Overlay *>(pointer);
-        value->shown = false;
-        if (uv_async_send(&value->cleanup))
-          swh_failure("overlay retirement wake failed");
-      });
+      code = base.setContentAlignment(dialog, ARKUI_ALIGNMENT_TOP_START, 0, 0);
+    if (!code)
+      code = scalar(root, NODE_OPACITY, 0);
+    if (!code)
+      code = nodes->registerNodeEvent(root, NODE_EVENT_ON_AREA_CHANGE, 1, this);
+    if (!code)
+      code = nodes->registerNodeEvent(root, NODE_EVENT_ON_DISAPPEAR, 2, this);
+    if (!code)
+      code = nodes->addNodeEventReceiver(root, event);
   });
   return scope ? scope : code;
 }
@@ -96,14 +105,50 @@ int Overlay::string(ArkUI_NodeHandle node, ArkUI_NodeAttributeType key,
   const ArkUI_AttributeItem item{nullptr, 0, value, nullptr};
   return nodes->setAttribute(node, key, &item);
 }
-int Overlay::position(float x, float y) {
+int Overlay::place() {
+  ArkUI_IntOffset offset{};
+  int code = OH_ArkUI_NodeUtils_GetLayoutPositionInScreen(root, &offset);
+  if (code)
+    return code;
+  ArkUI_NumberValue values[3]{};
+  values[0].f32 = (window->screenX - offset.x) / window->scale + x;
+  values[1].f32 = (window->screenY - offset.y) / window->scale + y;
+  if (placed && placedX == values[0].f32 && placedY == values[1].f32)
+    return 0;
+  const ArkUI_AttributeItem item{values, 3, nullptr, nullptr};
+  code = nodes->setAttribute(root, NODE_TRANSLATE, &item);
+  if (!code)
+    code = scalar(root, NODE_OPACITY, 1);
+  if (!code) {
+    placed = true;
+    placedX = values[0].f32;
+    placedY = values[1].f32;
+  }
+  return code;
+}
+void Overlay::event(ArkUI_NodeEvent *event) {
+  auto *value = static_cast<Overlay *>(OH_ArkUI_NodeEvent_GetUserData(event));
+  if (!value)
+    swh_failure("overlay node callback lost its owner");
+  if (OH_ArkUI_NodeEvent_GetTargetId(event) == 1) {
+    value->appeared = true;
+    if (value->window && !value->retired && value->place())
+      swh_failure("overlay positioning failed");
+  } else {
+    value->shown = false;
+    if (uv_async_send(&value->cleanup))
+      swh_failure("overlay retirement wake failed");
+  }
+}
+int Overlay::position(float newX, float newY) {
   if (!dialog || retired)
     return -4;
+  x = newX;
+  y = newY;
+  if (!appeared)
+    return 0;
   int code = 0;
-  int scope = inScope([&] {
-    code = api->nativeDialogAPI1.setContentAlignment(
-        dialog, ARKUI_ALIGNMENT_TOP_START, x, y);
-  });
+  int scope = inScope([&] { code = place(); });
   return scope ? scope : code;
 }
 int Overlay::show(float x, float y) {

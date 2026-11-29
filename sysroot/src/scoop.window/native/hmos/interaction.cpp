@@ -11,5 +11,7 @@ extern "C" int64_t scoop_window_haptic_feedback(void *pointer,
   const int durations[] = {10, 5, 15};
   const int code = OH_Vibrator_PlayVibration(
       durations[pattern], Vibrator_Attribute{0, VIBRATOR_USAGE_TOUCH});
+  if (code == DEVICE_OPERATION_FAILED)
+    return 1;
   return code == UNSUPPORTED ? -1 : code;
 }
