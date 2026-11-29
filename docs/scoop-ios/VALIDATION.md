@@ -2,7 +2,11 @@
 
 ## Swift UIKit 宿主
 
-在 Xcode 27.2 和 iOS 27.2 上，新建计数器和 Gallery 的 Swift 宿主均通过 arm64 模拟器与设备 SDK 的 Release 构建，最低系统版本为 iOS 17。模拟器中的计数器在浅色和深色下分别从 0 点到 1、从 1 点到 2。Gallery 可打开 Settings，退到后台再恢复，返回目录后打开 Toast 并切换样式。设备侧验证使用未签名的构建。[计数器交互](../../tests/ios-native-app/interaction/InteractionTests.swift) · [Gallery 导航](../../tests/ios-native-app/interaction/GalleryTests.swift)
+在 Xcode 27.2 和 iOS 27.2 上，新建计数器和 Gallery 的 Swift 宿主均通过 arm64 模拟器与设备 SDK 的 Release 构建，最低系统版本为 iOS 17。模拟器中的计数器在浅色和深色下分别从 0 点到 1、从 1 点到 2。Gallery 可打开 Settings，退到后台再恢复，返回目录后打开 Toast 并切换样式。[计数器交互](../../tests/ios-native-app/interaction/InteractionTests.swift) · [Gallery 导航](../../tests/ios-native-app/interaction/GalleryTests.swift)
+
+2026-11-30，用 Xcode 开发签名将两个 Release 包原位安装到 iPhone 13 Pro Max（iOS 27.2.1）。通过 Device Hub 连点两次 `Increment`，屏幕读数依次为 0、1、2。重新启动计数器后，通过 LLDB 在 UIKit 中读到静态文本 `counter-value` 和按钮 `counter-increment`。调用按钮的 `accessibilityActivate()` 返回 `true`，`counter-value` 的标签从 0 更新为 1。
+
+在同一台真机上，Gallery 从后台恢复后仍在原进程的 `Profile settings` 页。返回目录，打开 `Button` 并点击 `Continue`，操作计数从 0 变为 1。设备上免费开发签名的三个应用名额已满，真机 XCUITest 运行器在安装阶段被系统拒绝。
 
 四种宿主功能组合生成的 Swift 文件均通过两个 SDK 的 Swift 6 类型检查。启用两项功能的应用在模拟器上接收了冷启动和运行中的 URL，每个 URL 在同一进程和场景的主线程交付一次。终止应用后点击本地通知，新进程先收到连接事件 1，再收到带原通知标识的事件 5。[宿主功能](../../tooling/scoop-ios/README.md#选择宿主接收的系统事件)
 
