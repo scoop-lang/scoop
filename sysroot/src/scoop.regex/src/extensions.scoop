@@ -9,7 +9,7 @@ public fun String.toRegex(options: Set<RegexOption> = emptySet()): Regex = Regex
 /** Returns None only for pattern syntax errors; allocation and unrelated failures still propagate. */
 public fun String.toRegexOrNone(options: Set<RegexOption> = emptySet()): Regex? {
     try { return Some(Regex(this, options)) }
-    catch (error: RegexSyntaxException) { return None }
+    catch (_: RegexSyntaxException) { return None }
 }
 
 internal fun escapeRegexLiteral(literal: String): String =

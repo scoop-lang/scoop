@@ -10,7 +10,7 @@ internal fun logExceptionSummary(failure: Throwable): String {
 
 private fun fallback(body: () -> String) {
     try { standardError.writeText("[log fallback] " + body() + "\n") }
-    catch (ignored: Throwable) {
+    catch (_: Throwable) {
         // The final recovery attempt deliberately drops its own failure.
         return
     }

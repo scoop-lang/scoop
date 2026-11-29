@@ -66,6 +66,6 @@ private fun InputParser.acceptPaste(byte: Int) {
     for (index in 0L..<pasteEnd.size) {
         if (pending[start + index] != pasteEnd[index]) return
     }
-    for (index in 0L..<pasteEnd.size) pending.removeAt(pending.size - 1L)
+    for (_ in 0L..<pasteEnd.size) pending.removeAt(pending.size - 1L)
     emit(InputItem.User(Event.Paste(String.fromUtf8Lossy(pending))))
 }

@@ -56,5 +56,5 @@ internal fun decodePart(text: String): Array<Byte> = when (urlEncoding.decodeOrN
 
 internal fun headerText(bytes: Array<Byte>): String {
     try { return String.fromUtf8(bytes) }
-    catch (error: CharacterCodingException) { throw JwsException("protected header is not UTF-8") }
+    catch (_: CharacterCodingException) { throw JwsException("protected header is not UTF-8") }
 }

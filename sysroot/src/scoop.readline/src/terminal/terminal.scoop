@@ -48,7 +48,7 @@ private fun terminalLoop(terminal: TerminalSession, prompt: String, session: Edi
     var size = terminal.size()
     renderer.draw(renderLine(prompt, session, size.columns, size.rows))
     while (true) {
-        when (val printer = session.printer) {
+        when (session.printer) {
             case Some(val value) -> {
                 val messages = value.drain()
                 if (messages.size > 0L) {
@@ -74,7 +74,7 @@ private fun terminalLoop(terminal: TerminalSession, prompt: String, session: Edi
                     else -> session.handle(event)
                 }
             }
-        } catch (error: TerminalDisconnectedException) { EditResult.Eof }
+        } catch (_: TerminalDisconnectedException) { EditResult.Eof }
         if (result != EditResult.Continue) {
             renderer.draw(renderLine(prompt, session, size.columns, size.rows, final = true))
             terminal.writeText("\r\n")
