@@ -1,0 +1,21 @@
+# 鸿蒙 UI 实施记录
+
+实施方案见 [UI-PLAN](UI-PLAN.md)。本轮在 macOS ARM64、仓库 LLVM 22.1.8、Native SDK 26.0.1.120 / API 26 和 ARM64 模拟器验证。其他宿主、其他系统版本与真机列为后续验收；源码登记和资源包支持不代替实际运行结果。
+
+## U1：正式图形与系统字体
+
+2026-11-29 完成。正式 OHOS recipe 构建固定版本 Skia 与 FreeType，启用 EGL / GLES、HarfBuzz、ICU、SkParagraph、SVG 和图像解码。产物进入目标 sysroot，GUI 组件收集四个库（graphics、text、svg、Lucide）、Skia archive 及实际许可，base 仍为二十七库。宿主 recipe 根据目标合并 ELF archive，不依赖宿主 GTK / Fontconfig。
+
+`scoop.graphics.native.hmos.GLESContext` 提供 owner 线程上的 EGL context、窗口目标与离屏目标，复用现有 GPU 资源接口。默认 display 与 ArkUI 共享，进程内保留；关闭独立 context / pbuffer 不调用 `eglTerminate`。字体管理器读取系统公开配置，使用 FreeType 读取字体，处理 generic、alias、字重、可变字体轴、locale 和有序缺字回退；不跨系统 Skia ABI 传递对象。应用注册字体继续按公共合同优先匹配。
+
+验证范围与结果：
+
+- 正式 Skia 构建、四个库的 release 预编译和 API 文档生成通过；HMOS GLES API 搜索结果包含正确的目标 import 路径。
+- [普通 HAP 验证](../../tests/hmos-native-app/graphics/README.md)通过：复用十二个现有 Cone 测试方法，覆盖 GLES、GPU buffer、GPU image、跨 context、快照存活、关闭顺序、通用字体及多语言回退；另验证离屏像素、真实 SVG 图标、中文 / emoji 排版、UTF-8 边界和前后台恢复。
+- 模拟器 shell：SVG 13 项、Lucide 1 项通过。graphics 的 83 项中，62 项通过，21 项因 shell 中 `eglInitialize` 失败而无法运行；text 的测试进程在系统动态库加载阶段被 shell namespace 阻止（`libark_jsruntime.so`），未进入断言。GUI 运行结果以上述普通 HAP 为准，没有将 shell 的完整 GPU / text 测试记为通过。
+- macOS 通用系统字体回归 3 项通过，覆盖共享字体匹配改动及 native 编译选项。
+- 资源打包与 recipe 测试 41 项完成（其中 5 项按宿主条件跳过），真实 GUI staging 验证四个 slib、Skia archive、FreeType / Lucide 许可收集。Python Ruff、native 严格编译和格式检查通过。
+
+正式构建中暴露的 HMOS C++ 预处理参数问题已通过独立 [PR #287](https://github.com/scoop-lang/scoop/pull/287) 合入主线：预处理后的对象编译不再重复传系统头目录。真实 SDK 编译回归通过，本机工具链已更新后重新构建上述四库与 HAP。
+
+原始日志和生成产物保存在仓库外的 `scoop-validation/hmos-ui-implementation-20261129`。HAP 验证结束自动卸载本次应用并清理生成工程和设备布局文件；可复用的依赖与构建缓存保留。U2–U6 尚未完成，不能将本阶段结果解读为完整 UI、输入法或无障碍后端已经可用。

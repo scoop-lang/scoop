@@ -1,6 +1,6 @@
 # 鸿蒙 UI 库移植方案
 
-2026-11-29。调研分支 `codex/hmos-ui-port`，从本地 `main` 的 `48bdb9768`（#282）创建。本文是后续实施方案；当前完整的 `scoop.window` / `scoop.surface` / `scoop.ui` 鸿蒙后端尚未实现。
+2026-11-29。调研分支 `codex/hmos-ui-port`，从本地 `main` 的 `48bdb9768`（#282）创建。U1 的正式图形与字体资源已实现并在普通 HAP 验证；当前完整的 `scoop.window` / `scoop.surface` / `scoop.ui` 鸿蒙后端尚未实现。逐阶段进展与验证边界见[实施记录](UI-IMPLEMENTATION.md)。
 
 实施分支为 `codex/hmos-ui`。按用户确定的本轮范围，保持以下功能与各宿主资源支持的设计，验证集中在本机 macOS ARM64 与鸿蒙 ARM64 模拟器；其他宿主和真机运行列为后续验收，不阻塞本轮本机交付。每个完整大项验证后提交、推送并合并 `origin/main`；通用编译器或底层缺口单独分支修复，经 PR 合入主线、更新工具链后继续。
 
@@ -151,7 +151,7 @@ Gallery 沿 [`examples/shadcn/ios`](../../sysroot/src/scoop.ui.component/example
 
 ## 6. 实施顺序与通过条件
 
-每阶段先修订受影响的库规范，再改实现与相应编程材料。本轮范围为调研与探针，不提前把 HMOS 列为正式 UI 支持平台。
+每阶段先修订受影响的库规范，再改实现与相应编程材料。按已通过验证的阶段登记目标资源，不提前把完整 UI 后端列为已支持。
 
 | 阶段 | 交付与主要入口 | 通过条件 |
 | --- | --- | --- |
@@ -164,7 +164,7 @@ Gallery 沿 [`examples/shadcn/ios`](../../sysroot/src/scoop.ui.component/example
 
 U1 可以先用独立最小 HAP 验证，但 U3 的验收必须进入现有组件链，不继续扩充手写命中区域。一般控件 / 布局 / 文字行为放在所属 Cone 的 release 测试；HAP 生命周期、输入法、无障碍和跨线程关闭用必要的宿主验证；编译产物、链接与 CLI 才使用对应 fixture。GC stress 仅用于独立的回调 / GC 定向用例，不用于完整图形初始化。
 
-首个实施批次应从 **U1 的正式 Skia / FreeType 资源、无 GTK 的 GLES 入口和系统字体适配**开始。较大的剩余不确定性是 NativeVSync 退休竞争、输入法同步查询与回调线程、accessibility 查询 / 动作 / 注销，以及真机 GPU 行为；这些已列入各阶段的通过条件，不由早期绘图成功替代。
+U1 的正式 Skia / FreeType 资源、无 GTK 的 GLES 入口和系统字体适配已经通过本机与模拟器验收，继续推进 U2。较大的剩余不确定性是 NativeVSync 退休竞争、输入法同步查询与回调线程、accessibility 查询 / 动作 / 注销，以及真机 GPU 行为；这些已列入各阶段的通过条件，不由早期绘图成功替代。
 
 本方案不改变已确定的 PCRE2 关闭 JIT 和 TLS 信任规则。HiLog 后端、完整进程 / TTY / PTY、Vulkan 和其他新增系统服务继续留在各自后续范围。
 

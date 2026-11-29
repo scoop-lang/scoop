@@ -69,3 +69,17 @@ when = { os = "linux", env = "gnu" }
 name = "GLESv2"
 kind = "dynamic"
 when = { os = "linux", env = "gnu" }
+
+[[native.sources]]
+path = "native/gpu_gles.cpp"
+when = { os = "hmos" }
+
+[[native.libraries]]
+name = "EGL"
+kind = "dynamic"
+when = { os = "hmos" }
+
+[[native.libraries]]
+name = "GLESv3"
+kind = "dynamic"
+when = { os = "hmos" }

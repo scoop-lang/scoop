@@ -130,6 +130,7 @@ def prepare_hmos_dependencies(args, target, sysroot, environment):
         ("build_pcre2.py", "pcre2"),
         ("build_nghttp2.py", "nghttp2"),
         ("build_compression.py", "compression"),
+        ("build_skia.py", "skia"),
     ):
         prefix = sysroot / "lib" / target
         if directory in ("openssl", "nghttp2"):
@@ -148,6 +149,7 @@ def prepare_hmos_dependencies(args, target, sysroot, environment):
                 "--jobs",
                 args.jobs,
                 *(native if directory != "text" else []),
+                *(["--gn", args.gn] if directory == "skia" else []),
             ],
             environment,
         )

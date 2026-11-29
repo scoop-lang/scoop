@@ -12,6 +12,8 @@
 
 macOS 与 iOS 共用 `scoop.graphics.native.metal.MetalContext`。它借用同一设备上的 Metal 队列及 BGRA8 纹理构造绘制目标，窗口或视图的所有权归宿主。设备和模拟器按自己的目标链接 Metal 与 Skia。
 
+鸿蒙使用 `scoop.graphics.native.hmos.GLESContext.create()` 创建拥有的 EGL / GLES 3 context，以小型 pbuffer 支持离屏操作和无窗口期间的资源收尾。默认 EGL display 与 ArkUI 等宿主代码共享，初始化后为进程保留，context 关闭不对它调用 eglTerminate。它提供借用的 `display`、`configuration`、`nativeContext`，以及 `target(surface, width, height, scale)`、`offscreen(width, height, scale)`、`drain`、`abandon`、`close`；操作均限创建线程。窗口 EGLSurface 由宿主持有，关闭对应 RenderTarget 后才能销毁；target 的创建和绘图不自行 swap。普通 context close 释放自己的引用，已创建的目标和 GPU 图像继续持有实际 context；显式 abandon 排空并终止其原生使用，随后对仍持有资源的绘图访问失败。OHNativeWindow、前后台和 VSync 的生命周期归窗口 / Surface 宿主，图形库不依赖 ArkTS 或启动另一事件循环。
+
 ## 2. 可写 buffer
 
 `GpuDevice.createBuffer(width, height, format, layout, colorSpace = Srgb, scale = 1.0): GpuBuffer` 分配同一 context 的可渲染、可采样、单层、单采样二维纹理，初始通道清零；含 alpha 的格式为透明黑，无 alpha 的格式保持其原生不透明解释。GPU 资源由 Skia 管理；native format 保留，尺寸不为 RGBA8 人为换算或限制。scale 只影响 Scoop draw 的根坐标。

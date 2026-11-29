@@ -10,6 +10,9 @@ STFonts::STFonts(sk_sp<SkFontMgr> manager, bool enabled)
     auto styles = system->matchFamily(family.c_str());
     if (styles->count() == 0)
       throw std::runtime_error("system generic font is unavailable");
+    // A manager that resolves the generic name keeps its own style matching rules.
+    if (family.equals(aliases[category]))
+      continue;
     for (int index = 0; index < styles->count(); ++index) {
       auto face = styles->createTypeface(index);
       if (!face)
