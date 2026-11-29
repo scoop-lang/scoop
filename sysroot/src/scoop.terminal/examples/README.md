@@ -13,3 +13,5 @@ scoop run --release parse_input.scoop
 ```
 
 样式示例在 ANSI 终端中显示彩色标题，末行恢复普通文本；重定向输出时仍可能包含控制序列。解析示例只处理内存中的字节，依次输出 `character=a`、`up`、`escape`；显式推进时间使单独的 Escape 与未完成转义序列区分开。
+
+iOS 和 HMOS 同样提供这些编解码接口。应用将命令写入自己选择的 `ByteSink`，并把收到的字节交给 `InputParser`；标准输出不会自动显示在 UIKit 或 ArkTS 页面上。

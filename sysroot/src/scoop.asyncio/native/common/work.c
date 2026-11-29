@@ -6,6 +6,10 @@
 #include "../darwin/backend.h"
 #define work_lock(loop) pthread_mutex_lock(&(loop)->mutex)
 #define work_unlock(loop) pthread_mutex_unlock(&(loop)->mutex)
+#elif defined(SCOOP_ASYNCIO_EPOLL)
+#include "../epoll/backend.h"
+#define work_lock(loop) pthread_mutex_lock(&(loop)->mutex)
+#define work_unlock(loop) pthread_mutex_unlock(&(loop)->mutex)
 #else
 #include "../linux/backend.h"
 #define work_lock(loop) pthread_mutex_lock(&(loop)->mutex)

@@ -4,6 +4,9 @@ typedef ScoopIoSocket TcpEndpoint;
 #elif defined(__APPLE__)
 #include "../darwin/endpoint.h"
 typedef ScoopIoEndpoint TcpEndpoint;
+#elif defined(SCOOP_ASYNCIO_EPOLL)
+#include "../epoll/endpoint.h"
+typedef ScoopIoEndpoint TcpEndpoint;
 #else
 #include "../linux/endpoint.h"
 typedef ScoopIoEndpoint TcpEndpoint;
@@ -39,7 +42,7 @@ ScoopIoBatch scoop_io_tcp_flush(ScoopIoLoop *loop) {
             continue;
         }
 #else
-#if defined(__APPLE__)
+#if defined(__APPLE__) || defined(SCOOP_ASYNCIO_EPOLL)
         if (scoop_io_tcp_try_transfer(entry.endpoint, entry.id, entry.bytes, entry.count,
                                       entry.writing, &submissions->results[completed])) {
             completed++;

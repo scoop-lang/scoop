@@ -14,6 +14,8 @@
 
 三个 Windows 目标分别使用所选 CRT 的编译器准备静态后端；Microsoft UCRT 使用动态 CRT（`/MD`），两个 LLVM-MinGW 环境分别使用其 MSVCRT／UCRT prefix。后端以完整 target 隔离，发布固定的 `libzstd.a`、`libz-ng.a` 和 `libbrotli{enc,dec,common}.a` 及头文件；Windows 的 COFF archive 可采用这些统一文件名，不改变 archive 内容。普通 Cone 构建消费预编译资源，不现场构建或下载后端。
 
+HMOS 使用 `aarch64-unknown-linux-ohos` 的独立静态后端。维护脚本采用 OHOS compiler target / sysroot、ARM64 CPU 基线、PIC 和原生 TLS；CMake 配置不执行目标程序或选取宿主头库。Zstd 关闭本库没有公开的上游字典训练器，保留预共享字典的压缩与解压能力。同步与异步压缩在同一 Cone 中提供，异步能力消费 HMOS 的 epoll 后端；公开的格式、字节进度、取消和资源语义保持一致。资源、头文件及许可由共享 HMOS base 组件分发。
+
 `CompressionFormat { Gzip, Zlib, RawDeflate, Brotli, Zstd }` 表达不同格式；默认的通用压缩配置使用 Zstd level 3。各格式均支持压缩和解压，不以仅能解压冒充格式支持。gzip／zlib 包装层不同；HTTP 的 `deflate` 表示 RFC 1950 zlib 包装的 DEFLATE，不能遇错后静默改按 raw DEFLATE 重试。Zstd 不能代替另三种 HTTP 内容编码。
 
 不提供 ZIP／tar 归档、文件目录管理、压缩包路径提取、并行压缩调度器或 HTTP 字典协商。本期的字典支持限于 zstd 的显式预共享字典；字典训练没有当前调用需求，不加入公开接口。

@@ -167,7 +167,7 @@ class ComponentArchiveTests(unittest.TestCase):
                     path = target_root / relative
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_text(relative)
-                external_commands = ["scoop-example", "scoop-bundle", "scoop-api"]
+                external_commands = ["scoop-example", "scoop-bundle", "scoop-api", "scoop-hmos"]
                 if host.endswith("-apple-darwin"):
                     external_commands.append("scoop-ios")
                 if populated:

@@ -7,8 +7,8 @@ version = "0.1.0"
 kind = "library"
 
 [[test.sources]]
-path = "test-platform/desktop"
-when = { os = ["darwin", "linux", "windows"] }
+path = "test-platform/standalone"
+when = { os = ["darwin", "linux", "windows", "hmos"] }
 
 [[test.sources]]
 path = "tests"

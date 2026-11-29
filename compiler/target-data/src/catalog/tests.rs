@@ -155,7 +155,11 @@ fn spelling_and_host_selection_use_the_complete_catalog() {
     let gnu = crate::LINUX_AARCH64_GNU.contract().canonical_triple();
     let musl = crate::LINUX_AARCH64_MUSL.contract().canonical_triple();
     assert_eq!(arm_linux.default_target, gnu);
-    assert_eq!(arm_linux.distribution_targets, &[gnu, musl]);
+    let hmos = crate::HMOS_AARCH64.contract().canonical_triple();
+    assert_eq!(arm_linux.distribution_targets, &[gnu, musl, hmos]);
+    for host in crate::HOSTS {
+        assert!(host.distribution_targets.contains(&hmos));
+    }
     assert_eq!(
         crate::named_target("aarch64-linux-musl")
             .unwrap()

@@ -2,6 +2,8 @@
 
 `scoop:scoop.http:0.1.0` 是普通内存协议库。它不连接 socket、不进行 TLS 握手；传入／取出的字节使用既有 NativeByteBuffer，调用者串行操作同一实例并显式 close。公开合同见 [HTTP 规范](../../../docs/specs/SCOOP-HTTP-SPEC.md)，完成范围见 [M53 记录](https://github.com/scoop-lang/scoop/blob/aa937c52e02120837e78c9a0c8b9572fd318e3a1/docs/milestone53/PROGRESS.md)。
 
+HMOS 的 `aarch64-unknown-linux-ohos` base 提供本协议库以及 nghttp2、zlib-ng、llhttp 和 public suffix 输入。HTTP/1、HTTP/2 与内容处理 API 保持一致；实际网络 transport 和 TLS 系统信任按独立适配推进，验证见[基础库接入记录](../../../docs/harmonyos/BASE-LIBRARIES.md)。
+
 `AwsEventStreamDecoder` 读取 HTTP body 内的 AWS 二进制 EventStream，使用 receive／nextMessage／endInput，与 SSE 各有明确的 wire 格式。解码器验证帧长、前缀与消息 CRC，保留 typed headers 和原始 payload，最多保留一条待交付消息。异步 source 位于 scoop.http.asyncio，合同见 [EventStream 接收规范](../../../docs/specs/SCOOP-HTTP-EVENTSTREAM-SPEC.md)。
 
 `NdjsonDecoder(maxRecordBytes = 1048576)` 按 LF／CRLF 定界严格 UTF-8 记录，使用 receive／nextRecord／endInput；保留空行和未改写的 JSON 文本，最多保留一条待交付记录，允许 EOF 交付最后一条非空尾行。该层不解析 JSON，具体消息由上层解释；见 [NDJSON 接收规范](../../../docs/specs/SCOOP-HTTP-NDJSON-SPEC.md)。

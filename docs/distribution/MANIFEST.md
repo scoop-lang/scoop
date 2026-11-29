@@ -12,7 +12,7 @@ vendor = "vendor"
 
 [hosts.aarch64-apple-darwin]
 default-target = "aarch64-apple-darwin"
-targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "aarch64-apple-ios", "aarch64-apple-ios-sim"]
+targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "aarch64-apple-ios", "aarch64-apple-ios-sim", "aarch64-unknown-linux-ohos"]
 ios = "ios"
 bin = "bin-aarch64-apple-darwin"
 
@@ -34,6 +34,10 @@ base = "ios"
 [targets.aarch64-apple-ios-sim]
 base = "ios"
 
+[targets.aarch64-unknown-linux-ohos]
+base = "lib-base-aarch64-unknown-linux-ohos"
+native = "native-aarch64-unknown-linux-ohos"
+
 [archives.ios]
 path = "scoop-0.0.0-dev.20261111-ios.tar.xz"
 size = 67890
@@ -49,7 +53,9 @@ sha256 = "<64 lowercase hex digits>"
 
 归档 `path` 可以是相对于本 manifest URL 的路径或绝对 HTTP(S) URL。生产脚本输出同目录文件名；镜像发布时依据明确的上传位置改写 path。`size` 与 `sha256` 从本次新归档生成，安装时在首次下载边界检查一次。已经安装的组件直接复用。
 
-`package_toolchain.py` 输出本宿主的完整 manifest（可用于本地安装测试）、`manifest-<host>.toml` 和 `manifest-shared.toml`。CI 从三个宿主收集 host 片段，仅从 macOS 收集 sources／vendor 及 shared 片段，用 `scripts/package_manifest.py` 合并，避免把其他宿主生成的同名全局归档混入。`packages-<host>.list` 继续只列本次归档。
+`package_toolchain.py` 输出本次已生产目标的 manifest（可用于本地安装测试）、`manifest-<host>.toml` 和 `manifest-shared.toml`。CI 从各宿主收集 host 片段，仅从 Apple Silicon macOS 收集 sources／vendor 及 shared 片段，用 `scripts/package_manifest.py` 合并，避免把其他宿主生成的同名全局归档混入。`packages-<host>.list` 继续只列本次归档。
+
+HMOS 的 base / native 只由 `aarch64-apple-darwin` job 生产，其 host 片段包含这两个组件和 target 记录。其他宿主片段不重复生产或声明缺失的归档；最终合并时，按目标目录为全部已收集宿主追加同一个 `aarch64-unknown-linux-ohos` 选择，缺少生产者资源时失败。该 target 没有 GUI 组件，安装器沿现有 `native` 字段同时取得两份资源。发布 manifest 包含完整关系，不要求使用者知道生产宿主。
 
 发布顺序为归档、固定 manifest、最后 latest。固定 release 内容不能被另一套构建覆盖，重打包使用新的版本／release。官网镜像的固定版本入口为 `versions/<version>.toml`，其中归档可引用实际存储目录；latest 使用：
 

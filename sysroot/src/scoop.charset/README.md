@@ -30,6 +30,8 @@ val username = normalizeNfc("Jose\u{0301}") // José
 
 固定后端和许可在 [Rust vendor](../../vendor/text_backend/README.md) 维护。准备过程与 IDNA 共享 `build_text_backends.py`，普通应用消费预编译 `.slib` 和目标静态库。完整合同见 [字符集规范](../../../docs/specs/SCOOP-CHARSET-SPEC.md)。
 
+HMOS 的 `aarch64-unknown-linux-ohos` base 包提供同目标 Rust 文本后端及 platform 资源；字符集、Unicode 和流 API 沿用上述用法。[基础库接入记录](../../../docs/harmonyos/BASE-LIBRARIES.md)包含设备和普通 HAP 的转换、Unicode 及并发验证。
+
 M61 按用户确认缩减到 43 个 canonical name，65 个旧名称及其别名退役。GB18030 年份、CJK 扩展和 Windows 单字节映射差异见编码列表；不保证严格转换可逐标量往返。名称与 NFC 输出在复制后分别交回对应后端释放；上游不可恢复 OOM／panic 终止进程，不保证转为 Scoop 异常。详见 [迁移进度](https://github.com/scoop-lang/scoop/blob/aa937c52e02120837e78c9a0c8b9572fd318e3a1/docs/milestone61/PROGRESS.md)。
 
 `graphemeBoundaries`／`graphemes` 使用扩展字素簇，公开索引仍按 Unicode 标量计数。大小写映射使用完整字符串上下文及与用户 locale 无关的根语言规则；默认完整折叠不采用 Turkic 特例。`isUnicodeAlphanumeric` 对应 Alphabetic 或 Decimal_Number，包括字母性组合符号。`unicodeScalarWidth(character, ambiguousAsWide = false)` 与 `unicodeTextWidth(text, ambiguousAsWide = false)` 显式选择模糊宽度策略，NUL／控制字符为 -1，少数符号可为 3 列；完整文本宽度处理 VS15/VS16、ZWJ、组合字符及旗帜，不应逐标量相加。空串宽度为 0；调用者负责 tab、换行、裁切及终端序列。`unicodeTerminalDataVersion()` 返回分段与宽度的固定数据版本，不代表系统大小写或 NFC 的数据版本。GNU 文本后端已全部移除。

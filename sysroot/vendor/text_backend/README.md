@@ -17,3 +17,5 @@
 Windows 维护构建使用 `scripts/release.toml` 固定的 Rust 1.99.1，安装 MSVC、GNU、GNU-LLVM 三种 x86-64 标准库，分别服务 Scoop 的 Microsoft UCRT、LLVM-MinGW MSVCRT、LLVM-MinGW UCRT 目标。`build_text_backends.py` 将实际 COFF 静态库发布为各目标目录下的 `libscoop_text_backend.a`；no_std 分配器使用所选 CRT 的 aligned allocation 和 abort，不再依赖 Rust std 的 Windows 系统库集合。此次调整已完成 macOS aarch64 验证及 x86_64 Rosetta 补验，完整 UI／HTTP 程序的实际链接闭包没有 Rust unwind personality，范围见 [UI 实施记录](../../../docs/ui/PROGRESS.md)。Windows 新资源及组合验收留待后续，原 W0 结果不作为新归档已验证的依据。
 
 固定的数据生成说明见 `icu_normalizer_data`、`icu_properties_data`、`icu_casemap_data`、`icu_segmenter_data` 2.3.0 的 `src/lib.rs`：ICU release-78.1rc、CLDR 48.2.1；Unicode 版本对应 [ICU 头文件](https://github.com/unicode-org/icu/blob/release-78.1rc/icu4c/source/common/unicode/uchar.h)。
+
+HMOS 维护构建安装 Rust 的 `aarch64-unknown-linux-ohos` target，通过 `build_text_backends.py --target aarch64-unknown-linux-ohos` 编译 portable 后端，显式使用 PIC 和目标 CPU 基线。目标 staticlib 只依赖系统分配和 abort，不执行目标 linker 或复用 Linux musl archive；正式资源位于 HMOS 独立目录，Rust 与各固定依赖许可随 base 组件分发。应用开发者无需安装 Rust。

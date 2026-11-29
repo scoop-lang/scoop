@@ -1,9 +1,5 @@
 package scoop.asyncio
 
-internal enum EndpointKind {
-    Tcp, Udp, Tty
-}
-
 private const val ENDPOINT_CLOSING: Int = 1
 
 private const val ENDPOINT_CLOSED: Int = 2
@@ -135,11 +131,7 @@ internal class OwnedEndpoint(
                 {
                     return@CallbackOperation nativeStatus(
                         id,
-                        when (kind) {
-                            case Tcp -> nativeTcpClose(pointer, id)
-                            case Udp -> nativeUdpClose(pointer, id)
-                            case Tty -> nativeTtyClose(pointer, id)
-                        }
+                        nativeEndpointClose(kind, pointer, id)
                     )
                 }
             },
@@ -191,6 +183,3 @@ internal class EndpointReservation(
         if (released.compareAndSet(false, true)) owner.releaseDirection(writing)
     }
 }
-
-@Extern(name = "scoop_io_tty_close")
-private fun nativeTtyClose(tty: Ptr<Unit>, id: Long): Int

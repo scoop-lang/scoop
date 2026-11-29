@@ -6,7 +6,9 @@
 
 库显式依赖 core、std、json，提供内存中的密码、密钥、证书和 JWS 操作，不依赖 platform、asyncio 或 libssl。文件、网络、系统 CA、在线 JWKS 和 claims 策略由调用者负责。安全随机与密钥生成使用系统熵。
 
-Darwin、Linux GNU／musl 和三个 Windows 完整 target 统一使用 OpenSSL 3.5.9 LTS，Apache-2.0 许可证。上游完整源码归档位于 `sysroot/vendor/openssl/`，普通准备脚本 `scripts/build_openssl.py --target <triple>` 在仓库外构建；选项和来源见 vendor README。使用上游默认 provider、正常汇编与线程支持，关闭动态模块、engine、自动配置加载及共享库。不在运行时搜索或替换后端，不调用进程级 OPENSSL_cleanup。
+Darwin、Linux GNU／musl、HMOS 和三个 Windows 完整 target 统一使用 OpenSSL 3.5.9 LTS，Apache-2.0 许可证。上游完整源码归档位于 `sysroot/vendor/openssl/`，普通准备脚本 `scripts/build_openssl.py --target <triple>` 在仓库外构建；选项和来源见 vendor README。使用上游默认 provider、正常汇编与线程支持，关闭动态模块、engine、自动配置加载及共享库。不在运行时搜索或替换后端，不调用进程级 OPENSSL_cleanup。
+
+HMOS 采用上游 `linux-aarch64` 的 ELF / ARM64 构建规则，编译命令显式选择 `aarch64-unknown-linux-ohos` 与 OHOS native sysroot，使用宿主 LLVM 的 Clang 和归档工具、PIC 及原生 TLS；不消费 Linux libc 或宿主 OpenSSL。OpenSSL 原生库准备与 HMOS TLS 系统信任是分开的工作；crypto 仍只提供本规范的内存算法与显式 TrustStore。
 
 生成的头文件与 `libcrypto.a`、`libssl.a` 位于 `sysroot/lib/<triple>/openssl/{include,lib}`。manifest 使用语言规范 12.2.1 的条件 include 选择目标头文件，crypto 声明 static `crypto`，TLS 声明 static `ssl` 并使用传递的 crypto 要求；最终命令使用 `--library-path <sysroot>/lib/<triple>/openssl/lib`。发行包必须包含这组目标资源，musl 不使用宿主 GNU 库或要求发行版 musl OpenSSL 包。源代码准备与应用构建分离，未准备头文件时普通 include 诊断报告目标路径缺失，准备步骤见 [M51 使用说明](https://github.com/scoop-lang/scoop/blob/aa937c52e02120837e78c9a0c8b9572fd318e3a1/docs/milestone51/USAGE.md)；不自动下载或退回系统头文件。
 

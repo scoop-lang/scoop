@@ -10,6 +10,7 @@ from build_skia import DISTRIBUTION_TARGETS as SKIA_TARGETS
 from prepare_gtk import NOTICE_DIRECTORY as GTK_NOTICE_DIRECTORY
 from prepare_tray import NOTICE_DIRECTORY as TRAY_NOTICE_DIRECTORY
 from target_catalog import (
+    HMOS_TARGET,
     IOS_TARGETS,
     LINUX_GNU_TARGETS,
     host_definition,
@@ -74,6 +75,7 @@ def collect_bin(root, repository, host):
         repository,
         repository / "tooling/scoop-example",
         repository / "tooling/scoop-bundle",
+        repository / "tooling/scoop-hmos",
     ]
     if host_definition(host)["system"] == "Darwin":
         workspaces.append(repository / "tooling/scoop-ios")
@@ -110,6 +112,7 @@ def collect_bin(root, repository, host):
             "scoop-example",
             "scoop-bundle",
             "scoop-ios",
+            "scoop-hmos",
         }
     ]
     visited = set()
@@ -193,6 +196,27 @@ def collect_vendor(root, sysroot):
 def collect_base_libraries(root, sysroot, target):
     """Licenses of one target's base package: Rust-built and toolchain components."""
     collector = Collector(root, "lib-base-" + target)
+    if target == HMOS_TARGET:
+        for name in (
+            "ryu",
+            "libbacktrace",
+            "pcre2",
+            "uriparser",
+            "openssl",
+            "text_backend",
+            "nghttp2",
+            "zstd",
+            "zlib-ng",
+            "brotli",
+            "llhttp",
+            "publicsuffix",
+        ):
+            collector.add(name, "See included documents", license_files(sysroot / "vendor" / name))
+        collect_text_packages(collector, sysroot / "vendor/text_backend")
+        notices = sysroot / "lib" / target / NOTICE_DIRECTORY
+        collector.add("Rust-std-" + target, "See included documents", sorted(notices.iterdir()))
+        collector.finish()
+        return
     if linux_compiler_builtins(target):
         collector.add(
             "compiler-rt",
@@ -202,6 +226,14 @@ def collect_base_libraries(root, sysroot, target):
     notices = sysroot / "lib" / target / NOTICE_DIRECTORY
     collector.add("Rust-std-" + target, "See included documents", sorted(notices.iterdir()))
     collect_upstream(collector, sysroot, include_gui=False)
+    collector.finish()
+
+
+def collect_hmos_native(root, sysroot):
+    collector = Collector(root, "native-" + HMOS_TARGET)
+    native = sysroot / "lib" / HMOS_TARGET / "native"
+    collector.add("OHOS-SDK", "See included documents", [native / "NOTICE.txt"])
+    collector.add("LLVM", "See included documents", [native / "llvm/NOTICE"])
     collector.finish()
 
 

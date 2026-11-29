@@ -6,7 +6,7 @@ import scoop.concurrent.CoroutineWorkerDriver
 internal class RuntimeReactor(
     private val runtime: RuntimeEventLoop,
     private val index: Int
-): CoroutineWorkerDriver {
+) : CoroutineWorkerDriver {
     val owner = LoopOwner(Some(runtime), index)
     private var native: Ptr<Unit>? = None
     private var recordedFailure: Throwable? = None
@@ -25,8 +25,7 @@ internal class RuntimeReactor(
     }
 
     public override fun park() {
-        if (!owner.hasQueuedWork())
-            owner.poll(native!!, true)
+        if (!owner.hasQueuedWork()) owner.poll(native!!, true)
     }
 
     public override fun wake() {
@@ -46,6 +45,7 @@ internal class RuntimeReactor(
                     RuntimeWorkerContext.leave(runtime.identity)
                 }
             }
+
             case None -> {}
         }
     }
@@ -84,10 +84,7 @@ internal object RuntimeWorkerContext {
     fun current(runtime: Long): Int {
         @Unsafe
         {
-            return if (physicalRuntime == runtime)
-                physicalReactor
-            else
-                -1
+            return if (physicalRuntime == runtime) physicalReactor else -1
         }
     }
 }

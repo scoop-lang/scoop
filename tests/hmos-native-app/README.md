@@ -25,4 +25,8 @@ macOS 开发构建的 `scoopc` 需要可加载配套 LLVM；使用 [LLVM 准备�
 
 所有日志和构建产物位于显式工作目录；每次结束清理本次设备临时目录。HDC 的宿主退出状态不代替设备退出状态，脚本另外核对设备 shell 返回码。完整 HAP、ArkTS / NAPI、签名和 UI 不属于本组验证。
 
-2026-11-29 在 macOS ARM64、仓库 LLVM 22.1.8、Native SDK 26.0.1.120 和 HarmonyOS 7 / API 26 ARM64 模拟器完成上述全部分组：core 142 个用例通过，AAPCS64 与 native-app 的 debug / release 均通过。共享库的唯一导出为 `scoop_app_init`，`DT_NEEDED` 只有 `libc.so`，SONAME 为 `libscoop_app.so`，RUNPATH 为 `$ORIGIN`。这批记录不代表 Linux / Windows 宿主、其他系统版本、真机或 HAP 已完成验收。
+2026-11-29 在 macOS ARM64、仓库 LLVM 22.1.8、Native SDK 26.0.1.120 和 HarmonyOS 7 / API 26 ARM64 模拟器完成上述全部分组：core 142 个用例通过，AAPCS64 与 native-app 的 debug / release 均通过。共享库的唯一导出为 `scoop_app_init`，`DT_NEEDED` 只有 `libc.so`，SONAME 为 `libscoop_app.so`，RUNPATH 为 `$ORIGIN`。
+
+Linux x86-64 GNU 与 Windows x86-64 使用各自 LLVM 22.1.8 消费同一份 base / native 归档，分别构建 release PIE 与带 C++ 的 native-app；其产物在同一模拟器通过 UTF-8 argv、GC、异常 / finally、宿主回调和初始化成功 / 失败检查。Windows 另行通过 `paths` 分组及深层缓存中的 debug native-app，覆盖 `.exe` 工具选择、响应文件、长路径发布与链接工作目录。core 全量与 AAPCS64 的结果仅计入 macOS 的上述完整分组，没有在其他宿主重复计数。
+
+三平台的完整 HAP 另见 [scoop-hmos 验证](../../tooling/scoop-hmos/README.md)。其他系统版本、真机签名及另外三类已登记宿主仍未验收，完整状态见[执行方案](../../docs/harmonyos/EXECUTION-PLAN.md)。

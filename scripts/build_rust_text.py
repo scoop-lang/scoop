@@ -160,6 +160,7 @@ def prepare_locked(args, source, archive, build):
         "--",
         "--print=native-static-libs",
         "-Ctarget-cpu=" + release["cpu"],
+        *(["-Crelocation-model=pic"] if target_configuration["os"] == "hmos" else []),
     ]
     subprocess.run(command, env=environment, check=True)
     (build / "toolchain.txt").write_text(version)

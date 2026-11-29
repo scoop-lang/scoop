@@ -8,9 +8,13 @@ import scoop.crypto.x509.TrustStore
 public enum TlsTrustSource {
     /**
      * Loads the host system's trusted certificate roots.
+     * On HMOS, requires API 26 and applies the app's network security configuration.
+     * The current HMOS system API supports DNS identities; use an explicit [Store]
+     * for IP SAN verification.
      */
     System,
     /**
      * Uses the supplied certificate trust store.
      */
-    Store(TrustStore) }
+    Store(TrustStore)
+}

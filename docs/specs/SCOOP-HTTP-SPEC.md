@@ -14,6 +14,8 @@ HTTP/1 使用 llhttp 9.4.3；HTTP/2 使用 nghttp2 1.70.0 的完整上游协议�
 
 三个 Windows 目标均消费各自预编译的 nghttp2 静态库；Microsoft UCRT 使用动态 CRT（`/MD`），LLVM-MinGW 使用目标 CRT 的编译器 prefix。发布位置统一为 `sysroot/lib/<target>/nghttp2/lib/libnghttp2.a` 与同 prefix 的 `include`；llhttp 仍作为 HTTP Cone 的 native C 源码编译。协议处理与公共 API 不随 Windows CRT 改变。
 
+HMOS 的协议库消费 `aarch64-unknown-linux-ohos` 的预编译 nghttp2 / zlib-ng，使用真正的 OHOS target / sysroot、ARM64 CPU 基线、PIC 与原生 TLS；llhttp 和 public suffix 数据随普通 Cone 输入消费。原生库、头文件及许可进入共享 base 组件。HTTP/1、HTTP/2、消息及内容处理的内存 API 不依赖 HAP 网络权限；实际 socket、TLS 和 HTTP transport 须在各自平台适配中验证，不能从协议库可用推导系统信任或联网已验收。
+
 协议引擎不增加连接池、自动重试、路由、Cookie jar、响应缓存或下载目的地选择；这些客户端策略由独立 client 库承担。M54 的字段、Cookie 数据、multipart、SSE 与 WebSocket 协议补充见第 9 节，内容压缩由独立 compression 库提供。HTTP/2 的库核心保持完整，普通消息接口不提供 server push 或通用扩展插件。客户端明确声明禁用 push；这不等于裁掉后端机器码。HTTP/3 不在本规范范围。
 
 ## 2. 消息、字段与错误

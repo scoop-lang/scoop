@@ -14,8 +14,8 @@ path = "platform/desktop"
 when = { os = ["darwin", "linux", "windows"] }
 
 [[sources]]
-path = "platform/ios"
-when = { os = "ios" }
+path = "platform/mobile"
+when = { os = ["ios", "hmos"] }
 
 [[test.sources]]
 path = "tests"

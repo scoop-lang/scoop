@@ -14,6 +14,8 @@ IO 端点、文件／进程观察权和 native buffer 使用 core Closeable.clos
 
 在 `aarch64-apple-ios` 和 `aarch64-apple-ios-sim` 上，预编译库提供 `concurrent`、`env`、`fs`、`io`、`memory`、`net`、`random`、`system` 和 `time` 包。路径沿用 POSIX 字节，`homeDirectory()` 与 `temporaryDirectory()` 分别取 Foundation 提供的应用容器主目录和临时目录。`executablePath()` 返回宿主可执行文件的实际路径。随包资源由宿主从 `NSBundle` 取得文件系统路径并交给 `Path` 读取。`native-app` 的 `arguments()` 为空，见语言规范 12.4.4。同步网络使用 POSIX 名称解析和 BSD socket，支持 IPv4、IPv6 和 UDP。进程和终端作业控制由桌面目标提供。
 
+在 `aarch64-unknown-linux-ohos` 上，首批源集合包含 `concurrent`、`env`、`fs`、`io`、`memory`、`system`、`time`、`net` 和 `random`；不包含子进程、PTY 或终端作业控制。路径、文件、线程和网络调用使用 OHOS SDK 的 POSIX ABI。环境目录遵守第 7 节的 POSIX 规则；宿主可将应用的 cache/files 目录作为普通 `Path` 传入，不把安装位置或 HAP 身份硬编码到库内。`executablePath()` 通过 `/proc/self/exe` 查询宿主主程序，`systemVersion()` 返回实际内核 release；应用发行版本应由宿主平台 API 查询。普通 HAP 的网络访问需由应用声明 `ohos.permission.INTERNET`。
+
 库行为通过同 Cone 的 `tests/` 和 `scoop test` 验证；编译错误、真实产物消费及 GC／ABI／进程边界保留必要 fixture。普通库代码不要求重复整个编译器验收。原始验证日志不进入仓库，仅记录结果概要。
 
 ## 2. 系统字符串与路径
@@ -250,7 +252,7 @@ currentDirectory(): Path 查询实际 cwd，不读取 PWD；POSIX 的 homeDirect
 
 Windows 的 currentDirectory 使用 GetCurrentDirectoryW；homeDirectory 优先使用非空 USERPROFILE，否则通过当前进程的 TOKEN_QUERY handle 查询 GetUserProfileDirectoryW，并关闭该临时 handle。空 profile 返回 None，实际查询失败保留 Win32 code；不读取 HOME、PWD 或把不存在的用户配置拼成路径。查询结果无损保留 UTF-16，路径存在性仍由后续实际文件系统操作判断。POSIX 的 HOME／passwd 规则保持。
 
-`scoop.platform.system` 提供 OperatingSystem(Darwin/Linux/Windows)、Architecture(Aarch64/X86_64)、operatingSystem 与 architecture 只读值，标识当前构建目标。POSIX 的 systemVersion(): String 返回 uname 的系统 release，logicalProcessorCount: Long 返回 OS 报告的在线逻辑 CPU 数；失败照常抛系统错误，不推导容器配额或调度能力。
+`scoop.platform.system` 提供 OperatingSystem(Darwin/Linux/Windows/Hmos)、Architecture(Aarch64/X86_64)、operatingSystem 与 architecture 只读值，标识当前构建目标。HMOS 保持独立 OS 身份，不因采用 Linux 内核而返回 Linux。POSIX 的 systemVersion(): String 返回 uname 的系统 release，logicalProcessorCount: Long 返回 OS 报告的在线逻辑 CPU 数；失败照常抛系统错误，不推导容器配额或调度能力。
 
 Windows 的 systemVersion 使用 [RtlGetVersion](https://learn.microsoft.com/en-us/windows/win32/devnotes/rtlgetversion)，将实际 major、minor 与 build 以十进制 `major.minor.build` 返回，不追加产品名称或补丁 revision，也不根据此字符串推断 API 可用性。logicalProcessorCount 使用 [GetActiveProcessorCount](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-getactiveprocessorcount) 的 ALL_PROCESSOR_GROUPS，返回全部处理器组的活动逻辑 CPU 总数，不缩减为当前线程 affinity 或进程配额。版本查询失败保存 NtStatus，CPU 查询失败保存 Win32 code；原生调用在返回时携带本次结果与错误，managed 分配不改变错误来源。
 

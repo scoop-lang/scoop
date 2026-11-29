@@ -17,14 +17,23 @@ from build_support import (
     apple_architecture,
     build_lock,
     configure_cmake,
+    configure_hmos_cmake,
     cpu_flag,
+    hmos_compiler,
     metadata,
     reusable,
     save_record,
 )
-from target_catalog import IOS_NATIVE_TARGETS, NATIVE_TARGETS, ios_sdk, native_configuration
+from target_catalog import (
+    HMOS_NATIVE_TARGETS,
+    HMOS_TARGET,
+    IOS_NATIVE_TARGETS,
+    NATIVE_TARGETS,
+    ios_sdk,
+    native_configuration,
+)
 
-TARGETS = NATIVE_TARGETS | IOS_NATIVE_TARGETS
+TARGETS = NATIVE_TARGETS | IOS_NATIVE_TARGETS | HMOS_NATIVE_TARGETS
 
 VERSION = "1.70.0"
 
@@ -59,6 +68,7 @@ def prepare(args):
         "target_configuration": native_configuration(args.target),
         "prefix": str(prefix),
         "cc": args.cc or default_cc,
+        "native_sysroot": str(args.native_sysroot) if args.target == HMOS_TARGET else None,
         "options": OPTIONS,
         "environment": {
             name: os.environ.get(name)
@@ -88,8 +98,9 @@ def prepare(args):
     cc, cmake = shutil.which(inputs["cc"]), shutil.which("cmake")
     if not cc or not cmake:
         raise ValueError("the selected C compiler and CMake must be installed")
-    ninja = shutil.which("ninja") if host == "Windows" else None
-    if host == "Windows" and not ninja:
+    windows_host = platform.system() == "Windows"
+    ninja = shutil.which("ninja") if windows_host else None
+    if windows_host and not ninja:
         raise ValueError("Windows nghttp2 preparation requires Ninja")
     source = build / f"nghttp2-{VERSION}"
     source_record = build / "source.json"
@@ -109,8 +120,9 @@ def prepare(args):
         CMAKE_C_FLAGS=cpu_flag(native_configuration(args.target)["arch"], release["cpu"]),
     )
     msvc = native_configuration(args.target)["native_environment"] == "MicrosoftUcrt"
-    if host == "Windows":
+    if ninja:
         options["CMAKE_MAKE_PROGRAM"] = ninja
+    if host == "Windows":
         options["CMAKE_SYSTEM_NAME"] = "Windows"
         options["CMAKE_POSITION_INDEPENDENT_CODE"] = "OFF"
         options["CMAKE_C_FLAGS"] += " -D_WIN32_WINNT=0x0a00"
@@ -134,17 +146,19 @@ def prepare(args):
         options["CMAKE_OSX_DEPLOYMENT_TARGET"] = inputs["deployment"] or release["minimum_os"]
         if args.target in IOS_NATIVE_TARGETS:
             options.update(CMAKE_SYSTEM_NAME="iOS", CMAKE_OSX_SYSROOT=ios_sdk(args.target))
+    if args.target == HMOS_TARGET:
+        configure_hmos_cmake(options, cc, args.native_sysroot, cxx=True)
     scratch = build / "scratch"
     scratch.mkdir(exist_ok=True)
     environment = dict(os.environ, TMPDIR=str(scratch), TEMP=str(scratch), TMP=str(scratch))
-    if host == "Windows":
+    if windows_host:
         environment["PATH"] = str(Path(cc).parent) + os.pathsep + environment["PATH"]
     objects = build / "objects"
     configure_cmake(
         [
             cmake,
             "-G",
-            "Ninja" if host == "Windows" else "Unix Makefiles",
+            "Ninja" if windows_host else "Unix Makefiles",
             "-S",
             str(source),
             "-B",
@@ -174,6 +188,8 @@ def prepare(args):
     temporary.replace(output)
     shutil.copytree(stage / "include/nghttp2", prefix / "include/nghttp2", dirs_exist_ok=True)
     tools = [cc, cmake]
+    if args.target == HMOS_TARGET:
+        tools += [options[name] for name in ("CMAKE_CXX_COMPILER", "CMAKE_AR", "CMAKE_RANLIB")]
     if ninja:
         tools.append(ninja)
     save_record(record, inputs, objects, tools=tools)
@@ -186,10 +202,11 @@ def main():
     parser.add_argument("--build-dir", type=Path)
     parser.add_argument("--prefix", type=Path)
     parser.add_argument("--cc")
+    parser.add_argument("--native-sysroot", type=Path, help="OHOS native SDK sysroot")
     parser.add_argument("--jobs", type=int, default=min(os.cpu_count() or 1, 6))
     args = parser.parse_args()
     host, _ = TARGETS[args.target]
-    if platform.system() != host:
+    if host is not None and platform.system() != host:
         parser.error(f"prepare {args.target} on a {host} build host")
     if args.jobs < 1:
         parser.error("--jobs must be positive")
@@ -197,6 +214,13 @@ def main():
         parser.error("--cc must select clang.exe from the LLVM-MinGW prefix for this CRT")
     args.build_dir = (args.build_dir or ROOT / "tmp/nghttp2" / args.target).resolve()
     args.prefix = (args.prefix or ROOT / "sysroot/lib" / args.target / "nghttp2").resolve()
+    if args.target == HMOS_TARGET:
+        args.native_sysroot = (
+            args.native_sysroot or args.prefix.parent / "native/sysroot"
+        ).resolve()
+        args.cc = hmos_compiler(args.cc)
+    elif args.native_sysroot is not None:
+        parser.error("--native-sysroot is only used for the HMOS target")
     args.build_dir.mkdir(parents=True, exist_ok=True)
     with build_lock(args.build_dir / "build.lock"):
         prepare(args)

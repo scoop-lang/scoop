@@ -85,11 +85,15 @@ class ComponentLicenseTests(unittest.TestCase):
                 "packages": [package("scoop-ios", False), package("ios-only")],
                 "resolve": {"nodes": [node("scoop-ios", ["ios-only"]), node("ios-only")]},
             }
+            hmos = {
+                "packages": [package("scoop-hmos", False), package("hmos-only")],
+                "resolve": {"nodes": [node("scoop-hmos", ["hmos-only"]), node("hmos-only")]},
+            }
             installation = root / "installation"
             with patch.object(
                 package_licenses.subprocess,
                 "check_output",
-                side_effect=[json.dumps(data) for data in (main, example, bundle, ios)],
+                side_effect=[json.dumps(data) for data in (main, example, bundle, hmos, ios)],
             ) as metadata:
                 package_licenses.collect_bin(installation, repository, "aarch64-apple-darwin")
                 self.assertEqual(
@@ -98,6 +102,7 @@ class ComponentLicenseTests(unittest.TestCase):
                         repository,
                         repository / "tooling/scoop-example",
                         repository / "tooling/scoop-bundle",
+                        repository / "tooling/scoop-hmos",
                         repository / "tooling/scoop-ios",
                     ],
                 )
@@ -108,6 +113,7 @@ class ComponentLicenseTests(unittest.TestCase):
                 "example-only",
                 "bundle-only",
                 "ios-only",
+                "hmos-only",
                 "pubgrub",
             ):
                 self.assertEqual(

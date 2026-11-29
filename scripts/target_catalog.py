@@ -26,10 +26,24 @@ _DISTRIBUTION_TARGETS = {target for host in HOSTS for target in host["distributi
 NATIVE_TARGETS = {
     name: _NATIVE_RECIPE_TOOLS[target["native_environment"]]
     for name, target in TARGETS.items()
-    if name in _DISTRIBUTION_TARGETS and target["os"] != "ios"
+    if name in _DISTRIBUTION_TARGETS
+    and target["os"] != "ios"
+    and target["native_environment"] in _NATIVE_RECIPE_TOOLS
 }
 IOS_TARGETS = tuple(name for name, target in TARGETS.items() if target["os"] == "ios")
 IOS_NATIVE_TARGETS = dict.fromkeys(IOS_TARGETS, ("Darwin", "/usr/bin/clang"))
+HMOS_TARGET = "aarch64-unknown-linux-ohos"
+HMOS_PRODUCER = "aarch64-apple-darwin"
+HMOS_NATIVE_TARGETS = {HMOS_TARGET: (None, "clang")}
+
+
+def produced_targets(host):
+    """HMOS components are built once; every host advertises the shared target."""
+    return [
+        target
+        for target in host_definition(host)["distribution_targets"]
+        if target != HMOS_TARGET or host == HMOS_PRODUCER
+    ]
 
 
 def ios_sdk(target):

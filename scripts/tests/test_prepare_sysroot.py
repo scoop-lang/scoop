@@ -19,12 +19,54 @@ WINDOWS = "x86_64-pc-windows-msvc-ucrt"
 
 
 class SysrootSelectionTests(unittest.TestCase):
-    def test_hmos_initial_base_uses_its_own_os_and_complete_dependency_graph(self):
+    def test_hmos_base_uses_its_own_os_and_complete_dependency_graph(self):
         target = "aarch64-unknown-linux-ohos"
         with tempfile.TemporaryDirectory() as temporary:
             order = cone_order(prepare_sysroot.ROOT / "sysroot", Path(temporary), target)
-        self.assertEqual(set(order), {"scoop.core", "scoop.std", "scoop.test"})
+        self.assertEqual(
+            set(order),
+            {
+                "scoop.core",
+                "scoop.std",
+                "scoop.test",
+                "scoop.platform",
+                "scoop.concurrent",
+                "scoop.asyncio",
+                "scoop.cli",
+                "scoop.json",
+                "scoop.log",
+                "scoop.log.console",
+                "scoop.math",
+                "scoop.regex",
+                "scoop.idna",
+                "scoop.charset",
+                "scoop.url",
+                "scoop.crypto",
+                "scoop.compression",
+                "scoop.http",
+                "scoop.tls",
+                "scoop.tls.asyncio",
+                "scoop.http.asyncio",
+                "scoop.http.client",
+                "scoop.http.server",
+                "scoop.os.nix",
+                "scoop.readline",
+                "scoop.terminal",
+                "scoop.terminal.asyncio",
+            },
+        )
         self.assertEqual(order[0], "scoop.core")
+        self.assertLess(order.index("scoop.platform"), order.index("scoop.concurrent"))
+        self.assertLess(order.index("scoop.concurrent"), order.index("scoop.asyncio"))
+        self.assertLess(order.index("scoop.platform"), order.index("scoop.log"))
+        self.assertLess(order.index("scoop.log"), order.index("scoop.log.console"))
+        self.assertLess(order.index("scoop.idna"), order.index("scoop.url"))
+        self.assertLess(order.index("scoop.json"), order.index("scoop.crypto"))
+        self.assertLess(order.index("scoop.asyncio"), order.index("scoop.compression"))
+        self.assertLess(order.index("scoop.charset"), order.index("scoop.http"))
+        self.assertLess(order.index("scoop.tls"), order.index("scoop.tls.asyncio"))
+        self.assertLess(order.index("scoop.http.asyncio"), order.index("scoop.http.client"))
+        self.assertLess(order.index("scoop.http.asyncio"), order.index("scoop.http.server"))
         self.assertTrue(prepare_sysroot.matches_target({"os": "hmos", "env": "ohos"}, target))
         self.assertFalse(prepare_sysroot.matches_target({"os": "linux"}, target))
 

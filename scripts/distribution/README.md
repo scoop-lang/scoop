@@ -29,6 +29,8 @@ scoop --version
 
 在 Apple Silicon Mac 上运行 `scoop-install component add ios`，即可为真机 `aarch64-apple-ios` 和模拟器 `aarch64-apple-ios-sim` 安装系统库、UI、主题及 runtime。用 `scoop ios new counter --group dev.example` 创建 Liquid Glass 计数器，打开生成的 `ios/App.xcodeproj` 运行，或用 `scoop ios run --simulator <UDID>` 安装并启动。用 `scoop ios generate` 更新已有工程。真机在项目 xcconfig 中选择开发团队和可用的 Bundle ID 后使用 `--device <UDID>`。
 
+鸿蒙 ARM64 使用 `scoop-install target add aarch64-unknown-linux-ohos` 安装同版本的 `lib-base` 和 `native`；macOS、Linux、Windows 共用目标资源，各自使用本宿主的 LLVM 和 `commands/scoop-hmos`。手动安装需同时解压 `lib-base-aarch64-unknown-linux-ohos` 与 `native-aarch64-unknown-linux-ohos`，然后用 post-install 的 `--target aarch64-unknown-linux-ohos` 生成文档。首批提供 core / std / test 和 runtime，普通原生产物编译不要求另装完整鸿蒙 SDK。完整 HAP 构建还需要本宿主的 Command Line Tools，设置 `SCOOP_HMOS_HOME` 后用 `scoop hmos new hello --group dev.example` 创建 ArkTS / NAPI 外壳与 Scoop 动态库工程；Windows 对应 `sco hmos`。签名、SDK 配置和当前路径限制见[工具说明](https://github.com/scoop-lang/scoop/blob/main/tooling/scoop-hmos/README.md)。
+
 Windows 在 PowerShell 中解压各组件归档并运行 post-install（默认目标为 MSVC UCRT），然后将安装根的 `bin` 加入用户 PATH：
 
 ```powershell

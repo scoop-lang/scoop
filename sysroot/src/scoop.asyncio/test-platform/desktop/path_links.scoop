@@ -1,0 +1,47 @@
+package scoop.asyncio
+
+import scoop.platform.fs.*
+import scoop.platform.system.*
+import scoop.test.*
+
+@Test
+private class AsyncPathLinkModificationTest {
+    @Test
+    fun `path deletion removes links and empty directories without recursive deletion`() {
+        IoTestDirectory()
+            .use { tree ->
+                val directory = tree.child("directory")
+                directory.createDirectory()
+                val child = directory.resolve(Path.fromString("child"))
+                child.writeText("keep")
+                val link = tree.child("link")
+                link.createSymbolicLink(directory, targetIsDirectory = true)
+                val moved = tree.child("moved-link")
+                val loop = eventLoop()
+                loop
+                    .run {
+                        loop.moveFile(link, moved)
+                        assertTrue(
+                            loop.metadata(moved, followLinks = false).kind == FileKind.SymbolicLink
+                        )
+                        loop.deleteFile(moved)
+                        assertTrue(child.exists())
+                        try {
+                            loop.deleteFile(directory);
+                            fail(Some("nonempty directory removed"))
+                        } catch (error: PlatformException) {
+                            assertTrue(error.nativeError!!.domain == testFileErrorDomain())
+                            assertEquals(directory.toOsString(), error.context!!)
+                        }
+                        loop.deleteFile(child)
+                        loop.deleteFile(directory)
+                        try {
+                            loop.deleteFile(directory);
+                            fail(Some("missing path removed"))
+                        } catch (error: PlatformException) {
+                            assertTrue(error.kind == PlatformErrorKind.NotFound)
+                        }
+                    }
+            }
+    }
+}

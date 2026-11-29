@@ -7,7 +7,9 @@ public enum OperatingSystem {
     /** The Linux operating-system family. */
     Linux,
     /** The Windows operating-system family. */
-    Windows
+    Windows,
+    /** HarmonyOS using the OHOS native ABI. */
+    Hmos
 }
 
 /** The processor architecture selected by the compilation target. */
@@ -30,7 +32,8 @@ private fun currentOperatingSystem(): OperatingSystem {
         return when (nativeOperatingSystem()) {
             case 0 -> OperatingSystem.Darwin
             case 1 -> OperatingSystem.Linux
-            else -> OperatingSystem.Windows
+            case 2 -> OperatingSystem.Windows
+            else -> OperatingSystem.Hmos
         }
     }
 }
@@ -38,10 +41,7 @@ private fun currentOperatingSystem(): OperatingSystem {
 private fun currentArchitecture(): Architecture {
     @Unsafe
     {
-        return if (nativeArchitecture() == 0)
-            Architecture.Aarch64
-        else
-            Architecture.X86_64
+        return if (nativeArchitecture() == 0) Architecture.Aarch64 else Architecture.X86_64
     }
 }
 

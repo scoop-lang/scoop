@@ -56,6 +56,8 @@ URL 从已解析的 host 组件调用 IDNA；百分号解码和 IP 识别属于 
 
 release 保持 panic=abort 与 LTO。验收查看实际消费者所需的归档成员和最终链接结果，确认文本后端没有引入 Rust unwind personality；不以未选中 compiler_builtins 成员的符号作为消费者依赖，也不删除归档成员或展开信息来规避链接。此边界支持 GUI／HTTP 闭包同时使用 Scoop、C++ 和 Objective-C 异常机制。
 
+HMOS 使用正式 Rust target `aarch64-unknown-linux-ohos`、`generic` CPU 与 PIC，生成自身目标目录的文本归档和头文件。此目标复用锁定的 portable IDNA / ICU4X / encoding_rs 实现及 Unix 分配器，不借用 Linux GNU／musl 产物。no_std 静态归档的构建不调用目标链接器，最终 Scoop 消费仍使用 OHOS sysroot、libc 与既有异常展开实现；第三方源码及 Rust 许可随 base 组件交付。
+
 `idna` 使用 MIT／Apache-2.0，ICU4X 与 Unicode 数据使用 Unicode-3.0。普通应用只消费 `.slib` 和静态归档，不执行 Cargo 或探测 Rust 工具链。共同归档复用现有 native library 闭包去重与目标链接规则，见实现规范 §2.8。
 
 测试验证 Scoop 自有的 profile 参数适配、根点与单标签边界、异常映射及结果所有权。Unicode 算法和数据由对应目标的系统库或锁定的 Rust 依赖提供，不引入官方一致性数据，也不新增针对上游 Unicode 兼容性或完备性的正例、负例。

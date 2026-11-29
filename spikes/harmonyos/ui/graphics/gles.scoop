@@ -1,0 +1,35 @@
+package scoop.graphics.native.ohos
+
+import scoop.graphics.*
+import scoop.graphics.native.RenderTarget
+
+/** Borrows the host's current EGL context on its rendering thread. */
+public class GLESContext private constructor(private val resource: GraphicsResource) : Closeable {
+    public fun target(width: Int, height: Int, scale: Double): RenderTarget {
+        pixelBytes(width, height)
+        requireGraphics(scale > 0.0, "invalid target scale")
+        @Unsafe {
+            return RenderTarget(
+                ownedGraphics(wrapTarget(resource.get(), width, height), "wrap OHOS framebuffer"),
+                width, height, scale
+            )
+        }
+    }
+
+    public override fun close() {
+        resource.close()
+    }
+
+    public companion object {
+        @Unsafe
+        public fun borrowCurrent(): GLESContext = GLESContext(
+            ownedGraphics(borrowContext(), "borrow OHOS EGL context")
+        )
+    }
+}
+
+@Extern(name = "scoop_harmony_graphics_context")
+private fun borrowContext(): Ptr<Unit>?
+
+@Extern(name = "scoop_harmony_graphics_target")
+private fun wrapTarget(context: Ptr<Unit>, width: Int, height: Int): Ptr<Unit>?

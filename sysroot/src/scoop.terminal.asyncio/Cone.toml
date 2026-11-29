@@ -12,7 +12,7 @@ when = { os = ["darwin", "linux", "windows"] }
 
 [[sources]]
 path = "src/output.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
