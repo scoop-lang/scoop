@@ -26,6 +26,14 @@ iOS 17 及以上的设备和模拟器使用窗口租约中的内容视图。该�
 
 场景活跃且有帧需求时才接收主线程的显示机会。失活时立即停帧并丢弃待提交的 drawable；再次激活时恢复现有需求。进入后台返回系统之前，在已提交的最后一个命令缓冲上等待调度。完成资源回收时沿用已提交缓冲，不在后台额外提交同步命令。[Apple Metal 后台规则](https://developer.apple.com/documentation/metal/preparing-your-metal-app-to-run-in-the-background)
 
+### HarmonyOS 上的 GLES 呈现
+
+HarmonyApplication 的逻辑 Window 使用相同 SurfaceHost / SurfaceContent。renderer 从窗口连接取得当前有引用的 OHNativeWindow，使用 HMOS GLESContext 建立 EGL window surface；Surface 更换只替换目标，保留内容根、动画与模型。一次窗口绑定只允许一个 renderer。acquire 与 submit 都核对原生 Surface 代次、像素尺寸、显示比例及可呈现状态，失效返回 Deferred 或 Discarded；只有 `eglSwapBuffers` 接受本帧后才发布输入和语义几何。
+
+帧机会使用按需 NativeVSync 请求。系统回调线程只记录 ready 状态，并以 uv_async 唤醒 owner；EGL、Skia、托管回调及 SurfaceContent 均在 owner 上执行。进程共享一个 NativeVSync 接收器，其回调状态保留到进程退出，不假定 Destroy 能排空用户回调。窗口关闭时从接收器移除注册并清除托管回调，uv_async 退休后释放窗口通知状态；在途系统回调只访问仍存活的接收器。取消需求后不续订，隐藏 / 零尺寸 / Surface 销毁立即停止有效帧需求；恢复由真实宿主状态变化触发。
+
+普通帧提交不调用 glFinish；目标更换和 renderer 关闭时先完成需要回收的 GPU 工作，再释放 EGLSurface 和 OHNativeWindow 引用。共享 EGL display 由 graphics 保留，renderer 不调用 eglTerminate。完整目标与应用验收见[鸿蒙 UI 实施记录](../harmonyos/UI-IMPLEMENTATION.md)。
+
 ## 2. 几何与绘制
 
 公开几何采用有限 Double、内容区左上原点、向右／向下递增。Size 与 Rect 的尺寸非负；矩形端点及 native scalar 转换发生溢出时拒绝该操作。原生矩形返回 Double 时，先提升四条边，再以 Double 计算宽高，保留原生端点；不得先以 native scalar 相减后再提升尺寸，否则完整范围与可见交集会因额外舍入失去包含关系。Canvas 的用户坐标为逻辑单位；DPI 到设备像素的转换只在渲染目标根部施加一次。桌面坐标不参与此转换。

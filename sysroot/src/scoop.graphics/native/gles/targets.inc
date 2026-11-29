@@ -20,9 +20,20 @@ SGTarget *scoop_graphics_gles_target(SGContext *context, void *surface,
     if (!result->gl->activate(surface))
       return nullptr;
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
+#ifdef __OHOS__
+    // Framebuffer zero uses this EGLConfig. The Harmony emulator's GL
+    // stencil/sample queries can disagree with the configuration.
+    EGLint stencil = 0, samples = 0;
+    if (!eglGetConfigAttrib(result->gl->display, result->gl->config,
+                            EGL_STENCIL_SIZE, &stencil) ||
+        !eglGetConfigAttrib(result->gl->display, result->gl->config,
+                            EGL_SAMPLES, &samples))
+      return nullptr;
+#else
     GLint stencil = 0, samples = 0;
     glGetIntegerv(GL_STENCIL_BITS, &stencil);
     glGetIntegerv(GL_SAMPLES, &samples);
+#endif
     context->context->resetContext();
     GrGLFramebufferInfo info = {0, GL_RGBA8};
     auto backend =

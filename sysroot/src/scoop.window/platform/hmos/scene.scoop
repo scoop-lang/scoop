@@ -1,0 +1,99 @@
+package scoop.window.hmos
+
+import scoop.window.*
+
+/** State supplied by the owning UIAbility/UIContext, in logical content coordinates. */
+public struct HarmonyViewState(
+    val scaleFactor: Double,
+    val foreground: Boolean = true,
+    val focused: Boolean = true,
+    val theme: Theme = Theme.Light,
+    val safeAreaInsets: WindowInsets = WindowInsets(0.0, 0.0, 0.0, 0.0),
+    val textScaleFactor: Double = 1.0,
+    val screenOrigin: PhysicalPosition = PhysicalPosition(0.0, 0.0),
+    val viewport: PhysicalSize? = None
+)
+
+/** Registers with the NAPI owner's uv_loop_t; the system continues to run the loop. */
+public class HarmonyApplication @Unsafe public constructor(
+    loop: Ptr<Unit>,
+    handler: ApplicationHandler
+) : Closeable {
+    private val owner = ApplicationOwner(loop, handler)
+
+    /** Creates a logical window, independently of its replaceable native surface. */
+    public fun connect(): Window {
+        @Unsafe {
+            return owner.connect()
+        }
+    }
+
+    /** Binds the actual OH_NativeXComponent and ArkUI_ContextHandle on the owner thread. */
+    @Unsafe
+    public fun bind(
+        window: Window,
+        component: Ptr<Unit>,
+        context: Ptr<Unit>,
+        surface: Ptr<Unit>? = None
+    ) {
+        owner.checkWindow(window)
+        window.owner.requireOpen()
+        checkNativeStatus(
+            hmosSceneBind(window.owner.pointer!!, component, context, surface),
+            "bind XComponent"
+        )
+    }
+
+    /** Retires only the native component binding; the Window and its content remain alive. */
+    public fun unbind(window: Window) {
+        owner.checkWindow(window)
+        window.owner.requireOpen()
+        @Unsafe {
+            hmosSceneUnbind(window.owner.pointer!!)
+        }
+    }
+
+    public fun update(window: Window, state: HarmonyViewState) {
+        owner.checkWindow(window)
+        window.owner.requireOpen()
+        requireWindow(
+            state.scaleFactor.isFinite() && state.scaleFactor > 0.0,
+            "invalid display scale"
+        )
+        requireWindow(
+            state.textScaleFactor.isFinite() && state.textScaleFactor > 0.0,
+            "invalid text scale"
+        )
+        requireWindow(
+            state.screenOrigin.x.isFinite() && state.screenOrigin.y.isFinite(),
+            "invalid screen origin"
+        )
+        val insets = state.safeAreaInsets
+        for (value in [insets.top, insets.left, insets.bottom, insets.right])
+            requireWindow(value.isFinite() && value >= 0.0, "invalid safe area inset")
+        when (state.viewport) {
+            case Some(val size) ->
+                requireWindow(size.width >= 0 && size.height >= 0, "invalid viewport")
+            case None -> {}
+        }
+        @Unsafe {
+            checkNativeStatus(
+                hmosSceneUpdate(
+                    window.owner.pointer!!, state.scaleFactor,
+                    flag(state.foreground), flag(state.focused), flag(state.theme == Theme.Dark),
+                    insets.top, insets.left, insets.bottom, insets.right, state.textScaleFactor,
+                    state.screenOrigin.x, state.screenOrigin.y,
+                    state.viewport?.width ?: -1, state.viewport?.height ?: -1
+                ),
+                "update Harmony window"
+            )
+        }
+    }
+
+    public fun disconnect(window: Window) {
+        owner.disconnect(window)
+    }
+    public override fun close() {
+        owner.close()
+    }
+}

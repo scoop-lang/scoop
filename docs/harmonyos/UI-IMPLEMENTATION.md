@@ -18,4 +18,14 @@
 
 正式构建中暴露的 HMOS C++ 预处理参数问题已通过独立 [PR #287](https://github.com/scoop-lang/scoop/pull/287) 合入主线：预处理后的对象编译不再重复传系统头目录。真实 SDK 编译回归通过，本机工具链已更新后重新构建上述四库与 HAP。
 
-原始日志和生成产物保存在仓库外的 `scoop-validation/hmos-ui-implementation-20261129`。HAP 验证结束自动卸载本次应用并清理生成工程和设备布局文件；可复用的依赖与构建缓存保留。U2–U6 尚未完成，不能将本阶段结果解读为完整 UI、输入法或无障碍后端已经可用。
+原始日志和生成产物保存在仓库外的 `scoop-validation/hmos-ui-implementation-20261129`。HAP 验证结束自动卸载本次应用并清理生成工程和设备布局文件；可复用的依赖与构建缓存保留。
+
+## U2：窗口与按需呈现
+
+2026-11-29 完成。新增 `scoop.window.hmos.HarmonyApplication`，借用 NAPI 主线程的 libuv loop，连接逻辑 Window 与可替换 XComponent；Surface 使用正式 GLESContext、NativeWindow 引用和 native lease。公共帧调度与动画继续共用；NativeVSync 在回调线程只标记帧机会，经 libuv 和 owner mailbox 进入托管代码。进程寿命的 VSync 接收者不保存已退休窗口；每窗 libuv handle 关闭完成后才释放 native 状态。
+
+普通 [窗口 HAP](../../tests/hmos-native-app/window/README.md)在 ARM64 模拟器 `7.0.0.107(SP8DEVC00E999R4P11)` 通过：真实 SurfaceContent 的色块 / 三角形裁剪像素、跨线程 post 与 owner 检查、单次 / 取消 deadline、空闲时实际 VSync 请求与回调均停止、动画、resize、零尺寸主动请求帧、density 变化导致 Discarded 且保留已接受的输入几何、Surface 重建保留模型、触摸、前后台和带在途通知的关闭。内容与 Window 各关闭一次，随后无新增绘制或请求。
+
+两项设备行为已在后端闭合：模拟器 GL_STENCIL_BITS 返回 4，而实际 EGLConfig 为 8，窗口目标改为读取创建时的 EGL 配置；零高度布局不更新 XComponent 的 native Surface 尺寸，宿主通过 onAreaChange 发布 `HarmonyViewState.viewport`，Surface 与实际视口不一致时暂缓呈现。系统 Unicode 操作显式调用公开系统 ICU，避免同 Skia 内置 ICU 的同名符号混用。
+
+window / surface 的 OHOS release 预编译、native 严格编译与格式检查、离线 API 文档及 HarmonyApplication / viewport 查询通过。GUI staging 收集六个 slib、Skia 和许可；HMOS 资源清单目前为 base 27 加 GUI 6，共 33 库。打包测试 5 项、macOS window 生产源码检查通过；后者仍报告原有的未使用绑定警告。输入法连接与 UTF-16 / UTF-8 转换已有实现，中文组合、剪贴板、硬件字符输入和无障碍尚未完成设备验收，不能用本阶段结果宣称这些服务已可用。U3–U6 继续推进。

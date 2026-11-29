@@ -16,47 +16,47 @@ when = { os = "ios" }
 
 [[sources]]
 path = "src/identity.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/geometry.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/handler.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/activity.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/deadline.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/preferences.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/native/preferences.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/native/loop.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/native/lifetime.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/owner/mailbox.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/owner/deadlines.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/drag_drop/values.scoop"
@@ -84,7 +84,7 @@ when = { os = "ios" }
 
 [[sources]]
 path = "src/input/contact.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/input/clipboard.scoop"
@@ -104,79 +104,79 @@ when = { os = "ios" }
 
 [[sources]]
 path = "src/input/pointer.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/input/gesture.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/input/keyboard.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/input/shortcuts.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/input/shortcut_builder.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/input/key_names.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/input/shortcut_compare.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/native/input/keyboard.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/input/time.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/text/commands.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/text/menu_commands.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/native/input/contacts.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/text/types.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/text/apply.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/native/text.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/native/results.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/input/text_snapshot.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/input/software_keyboard.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/native/text_snapshot.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "platform/apple"
@@ -1086,3 +1086,68 @@ when = { os = "ios" }
 name = "CoreGraphics"
 kind = "framework"
 when = { os = "ios" }
+
+[[sources]]
+path = "platform/hmos"
+when = { os = "hmos" }
+
+[[sources]]
+path = "platform/linux/editing_keys.scoop"
+when = { os = "hmos" }
+
+[[sources]]
+path = "platform/linux/commands.scoop"
+when = { os = "hmos" }
+
+[[native.sources]]
+path = "native/hmos/application.cpp"
+when = { os = "hmos" }
+
+[[native.sources]]
+path = "native/hmos/input.cpp"
+when = { os = "hmos" }
+
+[[native.sources]]
+path = "native/hmos/scene.cpp"
+when = { os = "hmos" }
+
+[[native.sources]]
+path = "native/hmos/text_callbacks.cpp"
+when = { os = "hmos" }
+
+[[native.sources]]
+path = "native/hmos/text_snapshot.cpp"
+when = { os = "hmos" }
+
+[[native.sources]]
+path = "native/hmos/text_state.cpp"
+when = { os = "hmos" }
+
+
+[[native.libraries]]
+name = "uv"
+kind = "dynamic"
+when = { os = "hmos" }
+
+[[native.libraries]]
+name = "ace_ndk.z"
+kind = "dynamic"
+when = { os = "hmos" }
+
+[[native.libraries]]
+name = "native_window"
+kind = "dynamic"
+when = { os = "hmos" }
+
+[[native.libraries]]
+name = "ohinputmethod"
+kind = "dynamic"
+when = { os = "hmos" }
+
+[[native.libraries]]
+name = "dl"
+when = { os = "hmos" }
+
+[[native.sources]]
+path = "native/hmos/unicode.cpp"
+when = { os = "hmos" }

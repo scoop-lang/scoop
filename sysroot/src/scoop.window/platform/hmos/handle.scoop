@@ -1,0 +1,6 @@
+package scoop.window.native
+
+/** Borrows the native connection, including replaceable XComponent surface state. */
+public enum NativeWindowHandle {
+    HarmonyOS(val host: Ptr<Unit>)
+}

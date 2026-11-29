@@ -403,3 +403,15 @@ UIKit 的文本连接复用 `TextInputState`、`TextInputBatch` 和 UTF-8 字节
 Scoop 焦点目标可独立发布 `Window.textCommandAvailability`。UIKit 的标准剪切、复制、粘贴、全选、删除以及 undo manager 按该快照查询可用性，每次已启用的动作交付一个 `WindowEvent.TextCommand`。只读内容无需开启键盘便可接收复制。Scoop 编辑器拥有撤销历史，系统响应者的文本投影与应用回写不另建一份用户操作。
 
 UIKit 窗口在有前台焦点时可用反馈生成器提交触觉请求；返回 `Requested` 表示已向 UIKit 提交，设备与用户设置决定实际反馈。
+
+## 15. HarmonyOS 宿主与 XComponent
+
+`aarch64-unknown-linux-ohos` 使用系统 UIAbility / ArkUI 主循环。`scoop.window.hmos.HarmonyApplication(loop, handler)` 的 Unsafe 构造接收 NAPI 主线程的 `uv_loop_t`，在同一 owner 上调用 `connect()` 创建一个逻辑 Window 并交付 `SceneConnected`。Unsafe `bind(window, component, context, surface = None)` 将实际 `OH_NativeXComponent` 与 `ArkUI_ContextHandle` 绑定到该窗口；宿主已收到 SurfaceCreated 时一并传入仍有引用的 surface，避免丢失首次创建事件。`unbind(window)` 只退休这次 XComponent 绑定与 Surface，窗口和内容根继续存在。新的组件可以重新绑定到同一 Window。`disconnect(window)` 才开始 Window 的 Closing / Destroyed；`close()` 退休整个应用注册，系统主循环继续运行。各操作检查窗口归属和 owner 线程。
+
+宿主通过 `update(window, HarmonyViewState)` 发布实际显示比例、前台 / 焦点状态、主题与逻辑安全区。可选 `viewport: PhysicalSize?` 发布实际布局视口；未提供时使用 XComponent 的 Surface 尺寸。宿主应从 onAreaChange 换算并提供视口，因为系统可能不为零尺寸布局更新原生 Surface。窗口 metrics 使用该视口除以显示比例得到逻辑尺寸；触摸位置同样只换算一次。Surface 实际尺寸与视口尚不一致时暂缓绘制，Surface 不存在、零尺寸或后台时不可呈现；几何 / 活动状态变化通过公共事件发布。进程中的 Scoop 模块保持初始化，Surface 或页面重建不重新初始化 runtime。
+
+`NativeWindowLease.handle.HarmonyOS(host)` 借用这一窗口连接的原生状态。渲染器用窗口库原生头中的 C 接口取得有引用的 `OHNativeWindow`、实际像素配置及 Surface 代次；lease 防止连接状态销毁，原生对象引用防止跨回调借用失效。绑定替换、Surface 销毁、尺寸或显示比例改变都会使已取得的旧配置失效。原生回调表具有静态存储期，解绑先撤销组件到连接的关联，晚到的回调无法再找到已退休连接。
+
+owner mailbox 使用宿主 libuv 的 `uv_async` 合并唤醒并排空队列；WindowDeadline 使用单次 `uv_timer`。关闭先清除托管回调，再关闭 native handle；native 状态保留到 `uv_close` 完成，不让已释放的 ForeignCallback 被再次调用。XComponent / VSync 回调不得跨 C ABI 抛出异常。目标的输入法、剪贴板、无障碍和系统偏好遵守前述公共模型，按[鸿蒙 UI 实施记录](../harmonyos/UI-IMPLEMENTATION.md)区分已验证范围。
+
+文本连接通过实际 ArkUI_ContextHandle 调用 `OH_InputMethodController_AttachWithUIContext`，并用 `OH_TextEditorProxy_SetCallbackInMainThread(true)` 将编辑与查询固定在 owner 上；GetTextConfig 在调用 Attach 的同一线程执行。系统 UTF-16 位置转换为公共 UTF-8 字节范围，不能切开代理对；连续删除按完整字素边界生成替换。已发布文本与系统待应用投影分开，原生批次按连接与序号确认；程序发布不生成新编辑。关闭连接先 Detach，再删除回调关联及 TextEditorProxy，旧连接的状态或几何发布返回 false。候选矩形从逻辑内容位置按显示比例和宿主提供的屏幕原点换算为物理屏幕坐标。

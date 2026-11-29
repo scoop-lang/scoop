@@ -1,6 +1,10 @@
 # scoop.window
 
-iOS 的 `native-app` 在 `appInit` 创建 `scoop.window.ios.UIKitApplication(handler)`。场景代理在主线程转发 `connect(scene)` 和 `disconnect(scene)`。在 `ApplicationEvent.SceneConnected(window)` 中取得窗口，按 `window.metrics` 的逻辑尺寸、显示比例和 `safeAreaInsets` 布局。跨线程操作通过 `application.proxy().post` 投递。[可运行的 UIKit 宿主](../../../tests/ios-native-app/window/)
+iOS 的 `native-app` 在 `appInit` 创建 `scoop.window.ios.UIKitApplication(handler)`。场景代理在主线程转发 `connect(scene)` 和 `disconnect(scene)`。在 `ApplicationEvent.SceneConnected(window)` 中取得窗口，按 `window.metrics` 的逻辑尺寸、显示比例和 `safeAreaInsets` 布局。跨线程操作通过 `application.proxy().post` 投递。[可运行的 UIKit 宿主](../../../tests/ios-native-app/window/main.m)
+
+HMOS 的 `native-app` 使用 `scoop.window.hmos.HarmonyApplication`：在 NAPI 主线程以 Unsafe 构造传入实际 `uv_loop_t`，`connect()` 创建逻辑窗口，`bind(window, component, context, surface)` 绑定 XComponent、ArkUI context 和已创建且有引用的 OHNativeWindow。`HarmonyViewState` 由宿主发布显示比例、前台 / 焦点、主题、安全区、字体比例、屏幕原点与实际布局视口。`unbind` 只退休 Surface 绑定，重新 bind 可继续使用原窗口和模型；页面真正关闭时使用 `disconnect`，应用注册结束使用 `close`。主循环始终由系统驱动。[HMOS 窗口与 Surface 用例](../../../tests/hmos-native-app/window/README.md)
+
+HMOS 已接入 owner mailbox、一次性 deadline、触摸、键码与按需重绘。文本连接使用系统 TextEditorProxy；真实输入法、系统剪贴板和无障碍的验收范围见[实施记录](../../../docs/harmonyos/UI-IMPLEMENTATION.md)，不能把下文的桌面系统服务清单整体套用到 HMOS。
 
 iOS 的复制粘贴使用 `window.clipboard` 或 `application.clipboard`。用户执行粘贴时再调用 `readText()`，可获取 UIKit 通用剪贴板上的纯文本。复制时可用 `writeTexts` 将纯文本和 HTML 等表示放在同一个系统条目中。iOS 的 `primarySelection.isAvailable` 返回 false。[UIPasteboard 的条目与表示](https://developer.apple.com/documentation/uikit/uipasteboard/items)
 
