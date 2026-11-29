@@ -9,17 +9,17 @@ kind = "executable"
 package = "native"
 product = "SystemBridge"
 linkage = "static"
-when = { os = "darwin" }
+when = { os = ["darwin", "ios"] }
 
 [[native.libraries]]
 name = "CoreText"
 kind = "framework"
-when = { os = "darwin" }
+when = { os = ["darwin", "ios"] }
 
 [[native.libraries]]
 name = "CoreFoundation"
 kind = "framework"
-when = { os = "darwin" }
+when = { os = ["darwin", "ios"] }
 
 [tool.bundle]
 schema = 1

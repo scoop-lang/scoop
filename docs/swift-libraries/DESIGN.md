@@ -8,7 +8,7 @@
 
 ## 1. 范围
 
-macOS 宿主，为现有 AArch64 和 x86-64 Darwin target 构建。Swift 工具链支持正式 `@c`（Swift 6.3+）和 Swift Build 后端。交付普通 `.a`／`.dylib`，或以它们组装单目标 framework。Swift 内部 LLVM 可以不同于 Scoop 的 LLVM 22.1，只交接机器码。
+macOS 宿主为 macOS ARM64／x86-64 和 iOS ARM64 设备／模拟器构建。Swift 工具链支持正式 `@c`（Swift 6.3+）和 Swift Build 后端。交付普通 `.a`／`.dylib`，或以它们组装单目标 framework。Swift 内部 LLVM 可以不同于 Scoop 的 LLVM 22.1，只交接机器码。
 
 重点是 staticlib bridge；`.a` 不表示 Swift runtime 或最终程序全静态。SwiftPM 自己处理包内 target、远端／本地包、宏、插件、二进制输入和内部链接。Scoop 不复制这套依赖图。
 
@@ -42,7 +42,7 @@ when = { os = "darwin" }
 
 ## 3. Swift 构建与工具选择
 
-`--swift-toolchain` 可明确选择工具链，否则使用所选 Xcode 环境。SDK、目标架构、profile、product、scratch 和 jobs 由 driver 显式传给 `swift build --build-system swiftbuild`，架构使用 `--arch arm64`／`--arch x86_64`。本次最低系统版本传入环境，SwiftPM 仍管理包自身部署设置；实际库的最低版本须与最终目标相容，不能因此抬高最终程序基线。真实产物路径通过工具结果取得。
+`--swift-toolchain` 可明确选择工具链，否则使用所选 Xcode 环境。SDK、目标架构、profile、product、scratch 和 jobs 由 driver 显式传给 `swift build --build-system swiftbuild`，macOS 使用 `--arch`，iOS 使用包含部署版本和平台的 `--triple` 选择单一 ARM64 切片。本次最低系统版本传入环境，SwiftPM 仍管理包自身部署设置；实际库的最低版本须与最终目标相容，不能因此抬高最终程序基线。真实产物路径通过工具结果取得。
 
 Package.swift 是程序，由 SwiftPM 执行。Scoop 不解析它，也不调用 dump-package、describe、show-dependencies 推导缓存或链接依赖。构建失败按实际工具诊断返回；缺少要求的独立 `.a`／`.dylib` 或 framework 模块时报告所需产物。
 

@@ -1339,7 +1339,7 @@ human 诊断采用源码片段展示：先输出 severity、可用的错误代�
 
 #### 2.7.1 Swift 包生产与更新记录
 
-源码配置使用语言规范 12.2.5 的 `native.swift`，依赖选择和 lock 见包管理规范 6.3。首期仅为 macOS 宿主上的现有 Darwin AArch64／x86-64 target；实际 Swift 工具链必须支持包的 tools version 和 Swift 6.3 起的正式 `@c`。driver、compiler、PM 与链接工具须使用相容的配套协议。
+源码配置使用语言规范 12.2.5 的 `native.swift`，依赖选择和 lock 见包管理规范 6.3。macOS 宿主支持 macOS AArch64／x86-64、iOS ARM64 设备与模拟器 target；实际 Swift 工具链必须支持包的 tools version 和 Swift 6.3 起的正式 `@c`。driver、compiler、PM 与链接工具须使用相容的配套协议。
 
 **职责与输入投影。** PM 只交付展开的生产声明；`scoop` 负责更新检查、Swift 子进程和产物发布；SwiftPM 负责包内依赖、target 选择、host 宏／插件和实际编译；`scoopc` 只接收投影后的普通 native 库要求与 Scoop 源码。选定 Swift product 是独立生产节点，不取得 ConeIdentity，也不把 Swift target 复制成 Scoop 编译节点。
 
@@ -1347,7 +1347,7 @@ Swift 配方不进入已有 C/C++ native 对象键或 Scoop 源码编译键。li
 
 **配置与工具。** `--swift-toolchain <path>` 选择含 `usr/bin/swift`、`usr/bin/swiftc` 和配套资源的根；缺省采用本次 Xcode 开发环境的默认工具链。Darwin SDK、目标架构和 debug/release 显式传给 Swift，不能采用宿主默认目标；本次最低部署版本传入环境，包自身的部署设置仍由 SwiftPM 管理。package/product、configuration、scratch、jobs 和输出参数由 driver 管理；直接传 argv，不经过 shell。SwiftPM 的编译 flags／traits 由包清单表达，本阶段不提供任意构建 hook。只交接普通机器码，不要求 Swift 内部 LLVM 与 Scoop 相同，不使用跨工具链 bitcode／LTO。
 
-首期明确选用 SwiftPM 的 Swift Build 后端（`--build-system swiftbuild`），所选工具必须支持它，不静默切换其他后端的输入／资源合同。AArch64、x86-64 分别使用 `--arch arm64`、`--arch x86_64`，配合选定 macOS SDK；不同时传互斥的 `--triple`，也不依赖该参数控制 Swift Build 的架构。SwiftPM 可以按包声明生成最低版本更低的库；实际产物要求的最低系统版本高于本次目标时由普通 native 消费检查报告不相容，不静默抬高最终程序基线，不解析 Package.swift 重建部署设置。PM 共享 Git／registry 源码中的 Swift 根按包管理规范 6.3 消费随包 lock，scratch／下载／产物不得回写共享源码。
+首期明确选用 SwiftPM 的 Swift Build 后端（`--build-system swiftbuild`），所选工具必须支持它，不静默切换其他后端的输入／资源合同。macOS 以 `--arch arm64` 或 `--arch x86_64` 选择架构。iOS 以带部署版本的 `--triple arm64-apple-ios<version>` 或 `arm64-apple-ios<version>-simulator` 指定运行平台，分别传入设备或模拟器 SDK 和 `IPHONEOS_DEPLOYMENT_TARGET`。目标 SDK 只通过 `--sdk` 传给 SwiftPM，iOS 构建移除 Xcode 注入的 `SDKROOT`，使 Package.swift 能使用 macOS 宿主 SDK。构建和查询产品目录采用相同参数。SwiftPM 可以按包声明生成最低版本更低的库；实际产物要求的最低系统版本高于本次目标时由普通 native 消费检查报告不相容，不静默抬高最终程序基线，不解析 Package.swift 重建部署设置。PM 共享 Git／registry 源码中的 Swift 根按包管理规范 6.3 消费随包 lock，scratch／下载／产物不得回写共享源码。
 
 节点配置键由实际 package locator、product、linkage、format／bundle_id、目标与部署、SDK／工具链选择、profile、附加 inputs/env 及 adapter 格式版本构成。无关 source Cone identity 不妨碍相同配置共享；不同来源或配置不能仅凭同名 product 合并。工具的有效选择配置进入记录，实际发现与版本／target-info 查询在未命中后执行；继续遵守 2.7 不巡检整套工具文件或 SDK 的规则。
 
@@ -1385,7 +1385,7 @@ native-app 的共享库只动态导出 `scoop_app_init`。Darwin 使用 `-dylib`
 
 输出类别、显式 loader name 与固定导出配置进入实际 final-link 调用及最终产物的更新判断，不保存工具发现缓存或执行工具预演。最终结果复用仍在源码读取、工具发现与链接准备之前判断输入更新；仅新增这些真实链接输入及所需 import library，不读取命中产物复核内容。格式、语言实体与 runtime ABI 不因这组 native 链接选项改变。
 
-已完成链接的发布结果键同时包含请求更新键、实际外部输入状态和已经计算的 `ResolvedLinkPlanFingerprint`。切换工具链命名空间后，即使源码、显式选项和 SDK 文件状态相同，新的链接方案仍须发布其结果，不能因旧发布键相同而保留原输出。复用现有链接方案指纹，不重新读取或散列二进制；同一结果的重复发布保持文件 mtime。最终链接记录使用 `final-products-v9`，旧记录随 namespace 自然失效。
+已完成链接的发布结果键同时包含请求更新键、实际外部输入状态和已经计算的 `ResolvedLinkPlanFingerprint`。切换工具链命名空间后，即使源码、显式选项和 SDK 文件状态相同，新的链接方案仍须发布其结果，不能因旧发布键相同而保留原输出。复用现有链接方案指纹，不重新读取或散列二进制；同一结果的重复发布保持文件 mtime。最终链接记录使用 `final-products-v10`，旧记录随 namespace 自然失效。
 
 PE 的 native 输入可能通过 `dllexport`／`.drectve` 追加导出；最终共享库的新链接结果在发布前检查固定导出集合，额外导出为普通链接错误，不发布 candidate。该检查不进入缓存命中路径。
 
@@ -1479,7 +1479,7 @@ Linux 默认目录来自已选 native toolchain/sysroot 及其 target/link-mode 
 
 Linux 系统库选择由所选 C driver/linker 按目标配置完成。链接器报告的每个库路径作为一个输入保留，包括工具链安装目录中的空格。发行版提供的标准 linker script（例如 GNU 的 `libm.so`）可解析为多个实际 archive/ELF 输入；其脚本内容摘要、实际输入及顺序进入同一解析结果和 link plan。最终链接消费已选文件快照，不重新解释系统脚本或按宿主目录重新选库。该规则不开放显式用户脚本输入。
 
-重复声明已经包含在 target 固定系统输入中的同一 provider 时复用既有定义，不产生第二个符号候选；相同加载名但不同内容仍是冲突。Darwin SDK 的 `$ld$previous$` 指令按 platform 和 deployment 的半开版本区间选择符号的实际加载库及 compatibility version，区间端点可为零（例如 iOS SDK 的 `0.0` 下界），起止版本相等时区间为空，对所有部署版本均不生效。未命中的指令不改变当前接口。符号重定向给出的绝对 install name 可以只出现在公开 SDK 的指令里。引用该符号时按指令记录其加载名和版本，未引用的旧符号不产生加载项。指令省略符号的版本时沿用声明库的 current 和 compatibility version。
+重复声明已经包含在 target 固定系统输入中的同一 provider 时复用既有定义。不同输入声明同一个 install name 仍是冲突。Darwin SDK 的 `$ld$previous$` 指令按 platform 和 deployment 的半开版本区间选择符号的实际加载库及 compatibility version，区间端点可为零（例如 iOS SDK 的 `0.0` 下界），起止版本相等时区间为空，对所有部署版本均不生效。未命中的指令不改变当前接口。SDK stub 声明的 install name 用于查找依赖与 re-export。整库重定向给出的旧 install name 用于本次部署版本的实际装载，多个不同的 SDK 接口可以汇入同一个旧库。符号级重定向的绝对路径或 `@rpath` 可以只出现在 SDK 指令里，只有实际引用该符号才记录旧加载名和版本。应用宿主按该加载名部署需要的 Swift 兼容库。指令省略符号的版本时沿用声明库的 current 和 compatibility version。
 
 musl 将数学库、pthread 等接口合入 libc；所选工具链为这些固定系统库提供的空兼容 archive 按该平台规则绑定到现有 libc provider。此别名仅适用于实际系统解析选中的固定兼容文件，显式 roots 中的空 archive 不获得额外符号。
 
@@ -1532,7 +1532,7 @@ DSO 依赖查找使用显式 roots、provider 目录、实际 RPATH/RUNPATH 与�
 native-app 最终链接由 root `.slib` 的完整 entry 分支选择 shared-library profile，生成唯一公开 `scoop_app_init`，内部调用 `scoop_rt_init_native_app(images, image_count, native_app_entry, host_api, out_app_api, out_error, enable_stack_trace)`。默认输出为 Darwin `lib<name>.dylib`、ELF `lib<name>.so`、Windows `<name>.dll`；显式输出名原样保留。`build` 和 artifact-only `link` 共用此路径，`run` 报告需要 native host。`--install-name`／`--soname` 只适用于对应平台的 shared-library profile。Windows import library 和所需调试文件随最终产物一起发布，并作为缓存命中所需输出；新链接的 PE 必须在发布前检查实际 export 恰为 scoop_app_init。更新记录包含输出种类、实际 loader name 与 bootstrap 配置；未变化且输出齐备时直接复用，不读取命中动态库或 import library。
 
 
-ResolvedLinkPlan 使用 `scoop-resolved-link-plan-v11`，覆盖 root/依赖、Code 与对象内容、runtime/native/startup 输入、ODR 选择、最终 image 内容、系统 providers、库绑定、archive members、加载路径、工具配置和有序操作。动态依赖保存普通 load、weak-load、re-export 的种类及实际 provider 或缺席的 weak-load；物化与输出 locator 不进入内容身份，实际 install name/runpath、普通符号保留与最终 dead strip 策略必须进入。源码构建的最终产物复用键同样包含生效的裁剪策略。
+ResolvedLinkPlan 使用 `scoop-resolved-link-plan-v12`，覆盖 root/依赖、Code 与对象内容、runtime/native/startup 输入、ODR 选择、最终 image 内容、系统 providers、库绑定、archive members、加载路径、工具配置和有序操作。动态依赖保存普通 load、weak-load、re-export 的种类及实际 provider 或缺席的 weak-load；物化与输出 locator 不进入内容身份，实际 install name/runpath、普通符号保留与最终 dead strip 策略必须进入。源码构建的最终产物复用键同样包含生效的裁剪策略。
 
 Darwin 最终链接在默认 native 命名空间缺少实现时，使用当前 C 编译器为同一 target 和 SDK 选择的 compiler-rt builtins archive。按实际引用抽取目标切片的成员，包括 Clang 为系统版本判断生成的调用。显式指定库的 extern 只在该库解析；已有的对象和系统符号沿用原有绑定。
 
@@ -1546,9 +1546,9 @@ Darwin 最终链接在默认 native 命名空间缺少实现时，使用当前 C
 
 **库与框架。** `.a` 使用 SwiftPM 实际完整 archive，不当作 `.o` 传给 scoopc，也不把所有 target 对象盲目拼接。静态 product 仍可依赖动态库、系统库和资源。`.dylib` 使用其普通 Mach-O 符号和装载依赖。
 
-framework 对语言规范 12.2.5 中实际产出同名 Swift 模块的 product 提供固定组装：先生产匹配 linkage 的普通库，再形成 `<product>.framework/Versions/A/<product>`、`Resources/Info.plist` 和 `Modules/<product>.swiftmodule/`，建立正常的 Versions/Current 与顶层链接。使用实际 compiler module 文件，不为 C ABI 消费强制 library evolution，不生成 Swift wrapper。Info.plist 使用声明的 bundle_id、product 和 FMWK 包类别。静态 framework 的二进制按 archive 读取，动态 framework 按 Mach-O 读取；Framework requirement 表示容器要求，实际二进制决定链接分支。
+framework 对语言规范 12.2.5 中实际产出同名 Swift 模块的 product 提供固定组装：先生产匹配 linkage 的普通库，macOS 使用 `<product>.framework/Versions/A/<product>`、`Resources/Info.plist` 和 `Modules/<product>.swiftmodule/`，建立 Versions/Current 与顶层链接。iOS 采用扁平布局，二进制、Info.plist 与 Modules 位于 framework 根目录。使用实际 compiler module 文件，不为 C ABI 消费强制 library evolution，不生成 Swift wrapper。Info.plist 使用声明的 bundle_id、product 和 FMWK 包类别。静态 framework 的二进制按 archive 读取，动态 framework 按 Mach-O 读取；Framework requirement 表示容器要求，实际二进制决定链接分支。
 
-动态 framework 在发布副本上由平台工具设置 `@rpath/<product>.framework/Versions/A/<product>` install name，并完成实际需要的路径调整与开发 ad-hoc signing。静态 framework 只参与链接。resource bundle 保留 SwiftPM 实际名称，作为独立配套输出；首期 Swift Build 资源访问器支持 CLI 程序相邻位置与 `.app/Contents/Resources`，须按这两种布局实际部署并运行验收，不能依赖构建目录回退或只复制 framework 后假定资源齐全。此流程不接管任意 Xcode project、Universal 或 XCFramework 生产。
+动态 framework 在发布副本上由平台工具设置与实际布局相符的 install name，macOS 为 `@rpath/<product>.framework/Versions/A/<product>`，iOS 为 `@rpath/<product>.framework/<product>`，并完成实际需要的路径调整与开发 ad-hoc signing。静态 framework 只参与链接。resource bundle 保留 SwiftPM 实际名称，作为独立配套输出。macOS 在 CLI 程序相邻位置或 `.app/Contents/Resources` 部署资源。iOS 应用由 Xcode 宿主将私有动态 framework 嵌入 `.app/Frameworks`，将 SwiftPM 资源 bundle 放入应用资源目录。此流程不接管任意 Xcode project、Universal 或 XCFramework 生产。
 
 **生产绑定与独立消费。** source 构建中，driver 将逻辑 requirement 直接绑定到本次 Swift 生产结果，不把生成目录加入全局 roots 后重新任选库。普通未绑定的 native requirements 继续按 2.8 的搜索规则解析。artifact-only `scoop link`／`scoop-link` 通过既有 `--library-path` 接收 `.slib` 的配套原生目录，不构建 Swift、不回源修复缺库。两个入口接受相同 `--swift-toolchain` 资源选择以定位实际需要的 compatibility library；正常工具信息查询不表示允许 Swift 源码编译。缺失 native 文件、目标不相容和库归属冲突按普通链接错误报告。
 

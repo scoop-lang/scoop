@@ -96,6 +96,7 @@ pub(crate) struct DynamicProvider {
     pub id: NativeDynamicProviderId,
     pub input: NativeInputId,
     pub directive_only: bool,
+    pub declared_install_name: String,
     pub install_name: String,
     pub current_version: u32,
     pub compatibility_version: u32,
