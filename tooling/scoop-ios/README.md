@@ -51,13 +51,13 @@ host-features = ["open-url", "notification-response"]
 | 要改什么 | 在哪里改 |
 | --- | --- |
 | Scoop 代码和依赖 | `src/` 和 `Cone.toml`。直接 Build 即可编译变更的本地依赖。 |
-| UIKit 代码及资源 | `ios/Host/`。Xcode 会自动纳入新源文件和资源。 |
-| 宿主与 Scoop 交换的函数表 | `ios/Bridge/AppApi.h` 和配套的 Scoop 声明。宿主通过 `@import ScoopApp;` 使用公开接口。 |
+| Swift UIKit 宿主及资源 | `ios/Host/AppDelegate.swift` 初始化 Scoop，`ios/Host/SceneDelegate.swift` 处理场景事件。Xcode 会自动纳入新源文件和资源。 |
+| 宿主与 Scoop 交换的函数表 | `ios/Bridge/AppApi.h` 和配套的 Scoop 声明。宿主通过 `import ScoopApp` 使用公开接口。 |
 | Bundle ID、版本、部署下限、签名 | `ios/App.xcconfig` 存放共享设置，`ios/Info.plist` 存放场景清单，`ios/Local.xcconfig` 接受本机覆盖。 |
-| 场景包装与 Xcode 构建规则 | 运行 `scoop ios generate`。生成器维护 `ios/Generated/ScoopSceneHost.{h,m}`、`App.xcodeproj/project.pbxproj` 和共享 `App.xcscheme`，这些文件可以提交。 |
+| 场景包装与 Xcode 构建规则 | 运行 `scoop ios generate`。生成器维护 `ios/Generated/ScoopSceneHost.swift`、`App.xcodeproj/project.pbxproj` 和共享 `App.xcscheme`，这些文件可以提交。 |
 
 `generate`、`build` 和 `run` 都接受成员目录或 `Cone.toml` 路径。已有 `native-app` 提供上表的宿主、桥接头和配置后，使用 `scoop ios generate <成员路径>` 即可接入。工程目录默认在成员的 `ios/`，也可用 `--project-dir` 指定相对于成员目录的位置。Gallery 的宿主就在成员目录内。[Gallery 示例](../../sysroot/src/scoop.ui.component/examples/shadcn/README.md#在-iphone-和-ipad-上运行)
 
-已有自定义宿主只需接入场景代理一次。在 `Host/main.m` 导入 `../Generated/ScoopSceneHost.h`，让清单中的场景代理继承 `ScoopHostSceneDelegate`，在 `-init` 中调用 `[super initWithEventHandler:handleSceneEvent]`。将原先连接和断开场景的处理移到这个函数，并把需要的事件及负载送给应用。如果沿用旧计数器模板，将 `Bridge/AppApi.h` 的 `handle` 和 `src/ios.scoop` 中对应的函数指针、闭包一起加上最后一个 `payload` 指针。完成这次接入后，切换功能只需改清单和相应的业务处理。[计数器宿主](templates/main.m) · [Scoop 回调](templates/ios.scoop) · [Gallery 自定义回调](../../sysroot/src/scoop.ui.component/examples/shadcn/ios/Host/main.m)
+接入自定义宿主时，在 `Host/` 用 `ScoopSceneEventHandling` 实现静态方法 `handle(_:in:payload:)`。计数器的场景代理继承 `ScoopSceneHost<CounterSceneEvents>`。在 `Info.plist` 的 `UISceneDelegateClassName` 填入该代理的模块名和类名，例如 `$(PRODUCT_MODULE_NAME).SceneDelegate`。UIKit 创建代理后，生成的生命周期方法把事件交给应用自己的 Scoop 函数表。从 Objective-C 模板迁移时，把原 `main.m` 的应用和场景逻辑移到两个 Swift 源文件，移除旧入口和旧的 `Generated/ScoopSceneHost.h`、`.m`。运行 `scoop ios generate` 更新工程。[计数器宿主](templates/AppDelegate.swift) · [计数器场景](templates/SceneDelegate.swift) · [Gallery 自定义回调](../../sysroot/src/scoop.ui.component/examples/shadcn/ios/Host/SceneDelegate.swift)
 
 共享配置默认从 `~/.scoop` 读取工具、头文件和目标库。用其他安装根执行 `new` 时，新项目会在忽略提交的 `Local.xcconfig` 中记录它。在另一台 Mac 检出项目时，将本机安装根填入该文件的 `SCOOP_TOOLCHAIN_ROOT`。如驱动或目标库独立安装，再设置 `SCOOP_EXECUTABLE` 或 `SCOOP_SYSROOT`。开发仓库可设置 `LLVM_SYS_221_PREFIX` 指向配套 LLVM。这样从 Finder 打开的 Xcode 也能找到同一工具链。[开发安装](../../scripts/README.md) · [工程和构建契约](../../docs/scoop-ios/DESIGN.md)
