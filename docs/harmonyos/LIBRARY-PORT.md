@@ -1,8 +1,8 @@
 # HMOS 非 UI 库移植调研
 
-2026-11-29。基线为 `codex/scoop-hmos` 的正式 `aarch64-unknown-linux-ohos` target、core / std / test 和最小 HAP，主线基线 `fcbaf4323`。本文整理后续库的实际依赖、源码与构建入口、设备证据和实施顺序；尚未扩大 `scripts/release.toml` 的 HMOS 系统库集合。首批工具与目标资源状态见[执行方案](EXECUTION-PLAN.md)，UI、图形、窗口、桌面和托盘相关库仍留在 [UI 移植记录](UI-PORT.md)。
+2026-11-29。基线为 `codex/scoop-hmos` 的正式 `aarch64-unknown-linux-ohos` target、core / std / test 和最小 HAP，主线基线 `fcbaf4323`。本文整理后续库的实际依赖、源码与构建入口、设备证据和实施顺序；后续已接通 platform / concurrent / asyncio，并加入 `scripts/release.toml`；实现和验收见 [HMOS asyncio](ASYNCIO.md)。其余库继续按本文的依赖推进。首批工具与目标资源状态见[执行方案](EXECUTION-PLAN.md)，UI、图形、窗口、桌面和托盘相关库仍留在 [UI 移植记录](UI-PORT.md)。
 
-最先可以推进 cli / json / math，以及 PCRE2、Rust 文本后端和 OpenSSL 的目标资源。主要实现工作集中在 `scoop.platform` 的目标选择与应用环境、`scoop.asyncio` 的鸿蒙后端、`scoop.tls` 的系统信任适配。**HMOS 与 iOS 一样，PCRE2 必须在构建时关闭 JIT。**
+platform / concurrent 和 asyncio 后端已接通，后续可以推进 cli / json / math，以及 PCRE2、Rust 文本后端和 OpenSSL 的目标资源。`scoop.tls` 的系统信任适配仍需独立实施。**HMOS 与 iOS 一样，PCRE2 必须在构建时关闭 JIT。**
 
 ## 1. 本轮实测与适用范围
 
@@ -45,16 +45,16 @@
 | --- | --- | --- | --- |
 | `scoop.cli`、`scoop.json` | 纯 Scoop | 加入 HMOS 资源准备与发行；CLI 测试另依赖 JSON | 小，已有设备 Cone 测试 |
 | `scoop.math` | `native/hypot.c`、C 数学函数 | 补齐 ohos 的 FMA 测试选择，核对数学库声明与 libc 映射，再加入发行 | 小 |
-| `scoop.platform` | POSIX C 与目标相关 Scoop 源码 | 选择可用包和 native 文件，修正 OS 身份，明确应用目录 / 网络权限 / 进程与终端边界 | 大，其他系统库的基础 |
-| `scoop.concurrent` | platform | 平台线程、同步、时钟接通后运行既有并发与取消测试 | 中，主要验证 |
+| `scoop.platform` | POSIX C 与目标相关 Scoop 源码 | 已接通文件、线程、系统信息、随机数和网络；OS 为 Hmos，process / TTY / PTY 留待后续 | 本批已实现，验证见 asyncio 记录 |
+| `scoop.concurrent` | platform | 复用既有实现，80 项 HMOS release Cone 测试通过 | 本批已实现 |
 | `scoop.log`、`scoop.log.console` | platform；console 还依赖 log | 接通时间、线程及流输出；验证 HAP 中的实际输出位置 | 小；HiLog sink 是独立需求 |
 | `scoop.regex` | PCRE2-8 | 接通 JIT 关闭的目标静态库、完整 Cone / consumer 验收与发行 | 小到中；consumer 测试依赖 platform |
 | `scoop.idna` | Rust 文本后端 | 接通 OHOS Rust 静态库和许可证；生产库不依赖 platform，但当前测试依赖它 | 中，已有早期交叉编译依据 |
 | `scoop.crypto` | JSON、OpenSSL libcrypto | 构建 OHOS libcrypto，验证随机数、算法、密钥、证书及 JWS/JWK | 中；保持内存库 |
 | `scoop.charset` | platform、Rust 文本后端 | 接通 portable 编码 / Unicode 后端和流能力；测试另依赖 URL | 中 |
 | `scoop.url` | IDNA、uriparser | 构建静态 uriparser；当前测试另依赖 JSON / platform | 小到中 |
-| `scoop.asyncio` | platform、concurrent、OS 事件后端 | 新增基于实际可用接口的 HMOS 后端，接通配置与源选择，保持现有异步合同 | 大，当前主要阻塞 |
-| `scoop.compression` | platform、**asyncio**；zstd / zlib-ng / Brotli | 构建三个原生依赖，再验收同一 Cone 中的同步与异步接口 | 中；完整库必须等待 asyncio |
+| `scoop.asyncio` | platform、concurrent、OS 事件后端 | 已接入 epoll / eventfd / timerfd；文件、目录和 DNS 复用 blocking pool | 本批已实现，验证及限制见 asyncio 记录 |
+| `scoop.compression` | platform、**asyncio**；zstd / zlib-ng / Brotli | 构建三个原生依赖，再验收同一 Cone 中的同步与异步接口 | 中；平台和异步依赖已接通，原生资源与组合验收待实施 |
 | `scoop.tls` | crypto、platform、OpenSSL libssl | 内存 TLS 引擎与显式 TrustStore 先验证，系统信任另做 HMOS 适配 | 大，系统政策必须单独闭合 |
 | `scoop.tls.asyncio` | tls、asyncio | 接通 TLS 传输、取消、关闭和系统验证 worker 流程 | 中 |
 | `scoop.http` | platform、IDNA、URL、charset、crypto；nghttp2 / zlib-ng / vendored llhttp | 先构建协议库；完整测试依赖 compression，验收顺序要考虑 asyncio | 中 |
@@ -108,32 +108,32 @@ Rust 文本后端的较早 UI 实验已有 OHOS 静态编译依据，见[UI 记�
 
 主要入口：[Cone.toml](../../sysroot/src/scoop.platform/Cone.toml)、[系统身份](../../sysroot/src/scoop.platform/src/system/target.scoop)、[原生身份](../../sysroot/src/scoop.platform/native/target.c)、[平台规范](../specs/SCOOP-PLATFORM-SPEC.md)。
 
-当前 net / process / random 的 Scoop 文件和大量 POSIX native 文件仍只选择既有 OS。首批建议接通线程 / 同步、时钟、内存、环境查询、路径与文件、随机数及普通网络所需的实际文件，同时同步对应测试选择。iOS 已使用较小源集合，可以沿现有条件表达 HMOS 的支持范围；不把缺少系统实现的函数留成空实现。
+HMOS 已选入线程 / 同步、时钟、内存、环境查询、路径与文件、随机数和网络的 Scoop / native 文件及对应测试。process 与终端能力排除在当前源集合外。各目标通过既有 manifest 条件表达支持范围。
 
-必须处理的具体问题：
+本次接入后的合同与后续问题：
 
-1. `OperatingSystem` 目前只有 Darwin / Linux / Windows，native 的非 Apple、非 Windows 分支返回 Linux。HMOS 应有独立目标身份：先改平台规范，再改枚举、C 映射及相关 exhaustive `when` 调用与测试。
+1. `OperatingSystem.Hmos` 已在平台规范、Scoop 枚举、C 映射与测试中接通；不因内核来自 Linux 而报告 Linux。
 2. 临时目录优先消费目标进程现有 `TMPDIR`。实测 HAP 已提供自己的 cache 路径；`/tmp` 回退在该 HAP 中不存在。应用文件 / 资源的定位使用宿主提供的 `filesDir` / `cacheDir` 等实际路径，不假定 HOME、cwd 或可执行文件旁就是应用可写目录，不硬编码本轮设备路径。
 3. `executablePath()` 的现有合同是进程主程序，HAP 中 `/proc/self/exe` 返回 appspawn 与这个合同一致，不能拿它寻找 `libscoop_app.so` 或 HAP 资源。POSIX `systemVersion()` 的现有合同是 uname release，因此会得到 Linux 内核版本；如以后要改为鸿蒙发行版本，应先另行修改合同，不能在接入时悄悄改变语义。诊断探针可通过公开 deviceinfo API 区分 OS 版本与 SDK API。
-4. 网络功能须在声明 INTERNET 权限的普通 HAP 内验证。shell 的 bind 权限结果不能代替应用结果；DNS、IPv4 / IPv6、错误映射和真实收发仍需所属 Cone 测试。
+4. 网络功能须在声明 INTERNET 权限的普通 HAP 内验证。shell 的 bind 权限结果不能代替应用结果；本次已在 HAP 复验所选 DNS、IPv4 / IPv6、错误映射和真实收发用例，完整范围见 asyncio 验证记录。
 5. `native/process.c:117` 调用 SDK 未声明的 `posix_spawn_file_actions_addchdir_np`。进程工作目录不能通过全局 `chdir` 回退。先确定普通 HAP 对进程功能的需求与支持范围，再实现正确的目标 spawn 路径或从该目标源集合排除相应公开 API；PTY / job control 一起单列验证。
 6. `scoop.log.console` 可以复用标准流，但标准流并不自动等价于 HiLog。需要系统日志集成时，单独定义实际 sink；不为基础移植扩大日志框架。
 
 本轮 `scoop.os.nix` / `scoop.os.linux` 的原生 C 语法探针也通过，但 OS 专用库的公开语义与普通 HAP 权限没有因此得到验证。不要通过把 HMOS 标成 Linux 来开放它们。
 
-## 5. asyncio：需要实际的鸿蒙事件后端
+## 5. asyncio：epoll 后端已接通
 
 当前 [Linux ring](../../sysroot/src/scoop.asyncio/native/linux/ring.c)要求 io_uring 初始化成功、`IORING_FEAT_NODROP`，以及 ACCEPT / CONNECT / RECV / SEND / RECVMSG / SENDMSG / READ / WRITE / FSYNC / TIMEOUT / ASYNC_CANCEL / POLL_ADD 等 opcode。本轮连 `io_uring_setup` 都返回 ENOSYS，因此“扩大 when.os，再复用 liburing”不能交付当前基线。
 
-建议在现有 backend 划分内增加 HMOS 的 epoll 实现，使用已在 HAP 验证的 eventfd 唤醒和 timerfd 定时器。Darwin 后端依赖 GCD / dispatch source，也不是可以直接切换到鸿蒙的通用 poll 实现。
+现已在原有 backend 划分内增加 HMOS 的 epoll 实现，使用 eventfd 唤醒和 timerfd 定时器。Linux 继续使用 io_uring，Darwin 继续使用 GCD / dispatch source。详细生命周期、源码选择、Linux 先行验证与模拟器结果见 [HMOS asyncio](ASYNCIO.md)。
 
-- [ ] 补齐 `env = "ohos"` 的配置头、native 源集合和构建条件；common 文件当前的非 Apple / Windows 分支也会引用 Linux backend 结构，需要接入新后端。不能借用 musl 身份或把本轮探针的配置头当正式结果。
-- [ ] 实现 loop 等待 / 唤醒 / timer，以及非阻塞 socket 的接受、连接、读写与 poll 状态转换。
-- [ ] 复用现有 common 与 blocking worker 能力承接文件、路径、DNS 等操作。普通文件在 epoll 下不具备 io_uring 的异步完成语义，不能机械映射每个请求。
-- [ ] 保持现有完成一次、取消、迟到完成、close、worker 引用存活期与 Scoop coroutine / GC 合同。不要把异步移植扩展成另一套调度或通用 worker 框架。
-- [ ] 运行所属 release Cone 测试与必要组合：唤醒、timer、文件读写、TCP / UDP、短传输、背压、取消和关闭；ABI / moving GC 只使用已有相关专测。分别记录 shell 与 HAP 的可用 API，不默认提供 PTY。
+- [x] 接通独立的 HMOS 配置、native 源集合和 common 后端分支；不借用 musl 配置头。
+- [x] 实现 loop 等待 / 唤醒 / timer，以及非阻塞 socket 的接受、连接、读写与 poll 状态转换。
+- [x] 复用现有 common 与 blocking worker 能力承接文件、路径、DNS 等操作。普通文件在 epoll 下不具备 io_uring 的异步完成语义，不能机械映射每个请求。
+- [x] 保持现有完成一次、取消、迟到完成、close、worker 引用存活期与 Scoop coroutine / GC 合同。不要把异步移植扩展成另一套调度或通用 worker 框架。
+- [x] 完成 Linux 原生用例、模拟器原生复验及所选 release Cone / HAP 组合；逐项范围与环境权限限制见验证记录，不将未执行的用例或真机标成已验收。
 
-当前 `scoop.compression` 的同步与异步流在同一个 Cone，生产依赖包含 asyncio。可以提前构建 zstd / zlib-ng / Brotli，但完整 Scoop compression 不能因此提前发布。若以后确有独立同步压缩的交付需求，应明确设计源码 / Cone 边界，再实施拆分；本轮不增加这项改造。
+当前 `scoop.compression` 的同步与异步流在同一个 Cone，生产依赖包含 asyncio。异步依赖已接通，仍须完成 zstd / zlib-ng / Brotli 目标资源与同一 Cone 的组合验收；仅构建原生 archive 不代表完整库可发布。若以后确有独立同步压缩的交付需求，应明确设计源码 / Cone 边界，再实施拆分；本轮不增加这项改造。
 
 ## 6. TLS：系统信任独立于 OpenSSL 编译
 
@@ -155,7 +155,7 @@ Native SDK API 26 有值得优先验证的公开 C 接口：
 
 | 批次 | 工作 | 完成判据 |
 | --- | --- | --- |
-| L1：低依赖库 | cli / json / math，PCRE2 关闭 JIT 的正式 recipe 与 regex；补齐准备 / 发行入口 | 所属测试在 HMOS 通过，math 包含 fused 测试；Regex consumer 的 platform 依赖明确留给 L2，不把未跑项记为通过 |
+| L1：低依赖库 | cli / json / math，PCRE2 关闭 JIT 的正式 recipe 与 regex；补齐准备 / 发行入口 | 所属测试在 HMOS 通过，math 包含 fused 测试；platform 已可用，Regex consumer 仍须实际验收 |
 | L2：平台基础与共享原生资源 | platform 的实际支持子集，concurrent、log、log.console；Rust 文本与 OpenSSL 的目标 recipe | HMOS 身份正确，HAP 目录 / 线程 / 随机数 / 网络原语通过；各依赖生成真正的 OHOS archive |
 | L3：文本与内存协议能力 | IDNA、charset、URL、crypto；构建 HTTP 协议库 | 所属测试和可运行 consumer 通过；HTTP 依赖 compression 的完整测试随 L5 闭合 |
 | L4：异步后端 | HMOS epoll / eventfd / timerfd、阻塞工作、请求与取消生命周期 | 现有 asyncio API 的实际支持集通过所属测试与 HAP 验收，无 io_uring 依赖 |
@@ -163,5 +163,7 @@ Native SDK API 26 有值得优先验证的公开 C 接口：
 | L6：终端与 OS 扩展 | terminal、readline、terminal.asyncio、确有需求的 Unix / HMOS 原语 | shell / HAP 的支持范围分别明确，TTY / PTY / spawn 各自有运行证据 |
 
 原生依赖准备与 platform 调整可以分别推进；TLS 系统政策调研也可以先于 L4。批次表达依赖和交付边界，不要求串行等待所有低风险工作，更不把 UI 引入其中。
+
+当前 L2 中的 platform / concurrent 和 L4 的后端实现已完成；已运行的用例与尚未覆盖范围见 [asyncio 验证](ASYNCIO.md)。L2 的日志库、共享原生资源和其余批次继续按各自依赖推进。
 
 每批遵循 spec 先行及[编程材料更新工作流](../scoop-programming/UPDATE-WORKFLOW.md)：修改实际受影响的规范、manifest、脚本、库说明与示例；新增普通 API 行为测试放所属 Cone，跨产物 / ABI / CLI 才使用必要 fixture。完成库的预编译资源后，三类已实测 host 复用同一份 HMOS 资源验证消费，不逐个应用重建依赖。真机、其他宿主和完整发行包的未验收项单独保留。

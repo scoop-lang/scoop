@@ -32,7 +32,7 @@ path = "src/time"
 
 [[sources]]
 path = "src/net"
-when = {os = ["darwin", "linux", "windows"]}
+when = {os = ["darwin", "linux", "windows", "hmos"]}
 
 [[sources]]
 path = "src/process"
@@ -40,7 +40,7 @@ when = {os = ["darwin", "linux", "windows"]}
 
 [[sources]]
 path = "src/random"
-when = {os = ["darwin", "linux", "windows"]}
+when = {os = ["darwin", "linux", "windows", "hmos"]}
 
 [[sources]]
 path = "platform/windows"
@@ -52,15 +52,19 @@ when = {os = ["darwin", "linux"]}
 
 [[sources]]
 path = "platform/posix/files.scoop"
-when = {os = "ios"}
+when = {os = ["ios", "hmos"]}
 
 [[sources]]
 path = "platform/posix/system_version.scoop"
-when = {os = "ios"}
+when = {os = ["ios", "hmos"]}
 
 [[sources]]
 path = "platform/posix/temporary.scoop"
-when = {os = "ios"}
+when = {os = ["ios", "hmos"]}
+
+[[sources]]
+path = "platform/posix/resolve.scoop"
+when = {os = "hmos"}
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
@@ -75,47 +79,47 @@ when = {os = ["darwin", "linux", "windows"]}
 
 [[test.sources]]
 path = "tests/concurrent"
-when = {os = "ios"}
+when = {os = ["ios", "hmos"]}
 
 [[test.sources]]
 path = "tests/env"
-when = {os = "ios"}
+when = {os = ["ios", "hmos"]}
 
 [[test.sources]]
 path = "tests/fs"
-when = {os = "ios"}
+when = {os = ["ios", "hmos"]}
 
 [[test.sources]]
 path = "tests/memory"
-when = {os = "ios"}
+when = {os = ["ios", "hmos"]}
 
 [[test.sources]]
 path = "tests/resources"
-when = {os = "ios"}
+when = {os = ["ios", "hmos"]}
 
 [[test.sources]]
 path = "tests/system"
-when = {os = "ios"}
+when = {os = ["ios", "hmos"]}
 
 [[test.sources]]
 path = "tests/time"
-when = {os = "ios"}
+when = {os = ["ios", "hmos"]}
 
 [[test.sources]]
 path = "tests/io/buffered.scoop"
-when = {os = "ios"}
+when = {os = ["ios", "hmos"]}
 
 [[test.sources]]
 path = "tests/io/pipes.scoop"
-when = {os = "ios"}
+when = {os = ["ios", "hmos"]}
 
 [[test.sources]]
 path = "tests/io/streams.scoop"
-when = {os = "ios"}
+when = {os = ["ios", "hmos"]}
 
 [[test.sources]]
 path = "tests/io/support.scoop"
-when = {os = "ios"}
+when = {os = ["ios", "hmos"]}
 
 [[test.sources]]
 path = "test-windows"
@@ -124,6 +128,18 @@ when = {os = "windows"}
 [[test.sources]]
 path = "test-posix"
 when = {os = ["darwin", "linux"]}
+
+[[test.sources]]
+path = "tests/net"
+when = {os = "hmos"}
+
+[[test.sources]]
+path = "tests/random"
+when = {os = "hmos"}
+
+[[test.sources]]
+path = "test-posix/fs"
+when = {os = "hmos"}
 
 [native]
 c_flags = ["-Wextra", "-Werror"]
@@ -169,13 +185,13 @@ path = "native/memory.c"
 
 [[native.sources]]
 path = "native/io.c"
-when = {os = ["darwin", "ios", "linux"]}
+when = {os = ["darwin", "ios", "linux", "hmos"]}
 [[native.sources]]
 path = "native/files.c"
-when = {os = ["darwin", "ios", "linux"]}
+when = {os = ["darwin", "ios", "linux", "hmos"]}
 [[native.sources]]
 path = "native/file_metadata.c"
-when = {os = ["darwin", "ios", "linux"]}
+when = {os = ["darwin", "ios", "linux", "hmos"]}
 [[native.sources]]
 path = "native/file_handles.c"
 [[native.sources]]
@@ -186,19 +202,19 @@ path = "native/file_handle_metadata.c"
 path = "native/path_operations.c"
 [[native.sources]]
 path = "native/paths.c"
-when = {os = ["darwin", "ios", "linux"]}
+when = {os = ["darwin", "ios", "linux", "hmos"]}
 [[native.sources]]
 path = "native/path_links.c"
 [[native.sources]]
 path = "native/path_canonical.c"
 [[native.sources]]
 path = "native/temporary_directory.c"
-when = {os = ["darwin", "linux", "windows"]}
+when = {os = ["darwin", "linux", "windows", "hmos"]}
 [[native.sources]]
 path = "native/strings.c"
 [[native.sources]]
 path = "native/directory.c"
-when = {os = ["darwin", "ios", "linux"]}
+when = {os = ["darwin", "ios", "linux", "hmos"]}
 [[native.sources]]
 path = "native/directory_owner.c"
 [[native.sources]]
@@ -215,7 +231,7 @@ path = "native/target.c"
 path = "native/time.c"
 [[native.sources]]
 path = "native/random.c"
-when = {os = ["darwin", "linux", "windows"]}
+when = {os = ["darwin", "linux", "windows", "hmos"]}
 [[native.sources]]
 path = "native/threads.c"
 [[native.sources]]
@@ -224,7 +240,7 @@ path = "native/mutex.c"
 path = "native/condition.c"
 [[native.sources]]
 path = "native/pipes.c"
-when = {os = ["darwin", "ios", "linux"]}
+when = {os = ["darwin", "ios", "linux", "hmos"]}
 [[native.sources]]
 path = "native/process.c"
 when = {os = ["darwin", "linux"]}
@@ -251,16 +267,16 @@ path = "native/pty_windows.c"
 when = {os = "windows"}
 [[native.sources]]
 path = "native/socket_addresses.c"
-when = {os = ["darwin", "linux", "windows"]}
+when = {os = ["darwin", "linux", "windows", "hmos"]}
 [[native.sources]]
 path = "native/socket_open.c"
-when = {os = ["darwin", "linux", "windows"]}
+when = {os = ["darwin", "linux", "windows", "hmos"]}
 [[native.sources]]
 path = "native/socket_io.c"
-when = {os = ["darwin", "linux", "windows"]}
+when = {os = ["darwin", "linux", "windows", "hmos"]}
 [[native.sources]]
 path = "native/resolve.c"
-when = {os = ["darwin", "linux", "windows"]}
+when = {os = ["darwin", "linux", "windows", "hmos"]}
 
 [[native.sources]]
 path = "native/tty/managed.c"

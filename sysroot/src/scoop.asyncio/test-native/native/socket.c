@@ -26,13 +26,21 @@ int scoop_test_socket_output_blocked(ScoopIoSocket *socket) {
 #else
 #ifdef __APPLE__
 #include "../../native/darwin/endpoint.h"
+#elif defined(SCOOP_ASYNCIO_EPOLL)
+#include "../../native/epoll/endpoint.h"
 #else
 #include "../../native/linux/endpoint.h"
 #endif
 #include <errno.h>
 #include <poll.h>
 
-static int socket_fd(void *pointer) { return ((ScoopIoEndpoint *)pointer)->fd; }
+static int socket_fd(void *pointer) {
+#ifdef SCOOP_ASYNCIO_EPOLL
+    return ((ScoopIoEndpoint *)pointer)->watch.fd;
+#else
+    return ((ScoopIoEndpoint *)pointer)->fd;
+#endif
+}
 
 int scoop_test_socket_break_output(void *pointer) {
     int fd = socket_fd(pointer);

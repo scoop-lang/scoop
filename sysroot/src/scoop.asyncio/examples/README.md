@@ -2,6 +2,8 @@
 
 先完成[运行准备](../../../README.md#运行准备)，以下命令在本目录执行。
 
+HMOS 的 `aarch64-unknown-linux-ohos` 提供事件循环、文件、DNS、TCP / UDP 和多 worker 的 `AsyncRuntime`。后端使用 epoll / eventfd / timerfd，普通 HAP 的网络访问须声明 `ohos.permission.INTERNET`。在宿主正常回调中运行 Scoop 业务，或使用已有的 `EventLoopHost` 合同驱动循环；本库尚未提供 ArkTS / UI 宿主适配。首批源集合没有 `openTty` / `spawnPty`，因此下面的 PTY 示例只适用于桌面目标。目标准备与验证见 [HMOS asyncio](../../../../docs/harmonyos/ASYNCIO.md)。
+
 | 文件 | 内容 |
 | --- | --- |
 | [tasks.scoop](tasks.scoop) | 两个并发定时任务、await、取消与 finally 清理 |

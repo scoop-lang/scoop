@@ -19,7 +19,7 @@ brotli = "1.2.0"
 skia = "f326a1e25fc736704063922b9ce76b527b1c5efe"
 
 [system_cones]
-hmos = ["scoop.core", "scoop.std", "scoop.test"]
+hmos = ["scoop.core", "scoop.std", "scoop.test", "scoop.platform", "scoop.concurrent", "scoop.asyncio"]
 ios = [
     "scoop.asyncio", "scoop.charset", "scoop.cli", "scoop.concurrent", "scoop.core",
     "scoop.crypto", "scoop.graphics", "scoop.graphics.svg", "scoop.graphics.text",

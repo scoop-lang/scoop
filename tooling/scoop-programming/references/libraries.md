@@ -129,7 +129,9 @@ struct User(val name: String, val note: String? = None) {
 
 对仅在部分目标发布的 Cone，在 `Cone.toml` 对直接依赖和使用相应 import 的源集设置相同的 `when` 条件。比如 `scoop.os.nix` 选择 `os = ["darwin", "linux"]`，iOS 真机与模拟器选择 `os = "ios"`。
 
-iOS 应用从源码构建 `scoop.platform` 后可使用路径和文件、标准流和管道、缓冲区、线程同步和时钟。读取随包文件时，由宿主从 `NSBundle` 取得资源路径，临时文件使用 `createTempFile()`。进程启动、PTY、网络和系统随机数属于当前桌面源集合。[本地构建与宿主示例](../../../tests/ios-native-app/README.md)
+iOS 应用从源码构建 `scoop.platform` 后可使用路径和文件、标准流和管道、缓冲区、线程同步和时钟。读取随包文件时，由宿主从 `NSBundle` 取得资源路径，临时文件使用 `createTempFile()`。这两个 iOS 目标目前没有进程启动、PTY、网络和系统随机数的源集合。[本地构建与宿主示例](../../../tests/ios-native-app/README.md)
+
+HMOS 选择 `--target aarch64-unknown-linux-ohos` 和 `os = "hmos"`；`operatingSystem` 为 `OperatingSystem.Hmos`。目标已提供 `scoop.platform`、`scoop.concurrent` 和 `scoop.asyncio` 的文件、线程、随机数、DNS、TCP / UDP 与定时器能力。asyncio 使用 epoll / eventfd / timerfd，文件和 DNS 使用 managed blocking pool；`eventLoop().run` 与 `asyncRuntime().run` 沿用原有的根调用和关闭规则。普通 HAP 的网络访问由应用声明 `ohos.permission.INTERNET`；应用文件位置使用宿主传入的路径，临时目录沿用 `TMPDIR`。进程、TTY / PTY、TLS / HTTP 与 Scoop UI 仍在后续范围，不能给 HMOS 选择 Linux 专属库。[支持范围与验证](../../../docs/harmonyos/ASYNCIO.md)
 
 从 `io/files` 查 `Path`、`OsString` 和文本／字节操作；从 `io/resources` 查正常与异常路径的关闭。路径表示、编码和字符串不是可任意互换的类型。只清理当前任务实际创建的临时资源。
 

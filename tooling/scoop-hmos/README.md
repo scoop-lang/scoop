@@ -85,4 +85,4 @@ python3 tooling/scoop-hmos/tests/verify_device.py \
 
 设备为同一 HarmonyOS 7 / API 26 ARM64 模拟器，Linux / Windows 通过 HDC 端口转发连接；每次验证只保留一个宿主的连接。三平台各自在本机构建 HAP，消费同一份 HMOS base / native 资源。Windows 的深层 native 缓存和 debug 构建另有[原生产物验证](../../tests/hmos-native-app/README.md)。
 
-上述结果不代替新版整包发行、DevEco GUI 操作或真机签名验收。macOS x86-64、Linux ARM64 GNU、Linux x86-64 musl 已接入工具与公共资源的打包配置，尚未完成这些宿主上的实际 HAP 验收。首批 base 仅有 core / std / test，其余基础库和 Scoop UI 留后续。
+上述结果不代替新版整包发行、DevEco GUI 操作或真机签名验收。macOS x86-64、Linux ARM64 GNU、Linux x86-64 musl 已接入工具与公共资源的打包配置，尚未完成这些宿主上的实际 HAP 验收。base 已扩展为 core / std / test / platform / concurrent / asyncio；新增库的 Linux 与 HAP 验证见 [HMOS asyncio](../../docs/harmonyos/ASYNCIO.md)。其他基础库和 Scoop UI 留后续，默认计数器模板不增加依赖。

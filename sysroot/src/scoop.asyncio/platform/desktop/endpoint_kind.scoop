@@ -1,0 +1,13 @@
+package scoop.asyncio
+
+internal enum EndpointKind {
+    Tcp, Udp, Tty
+}
+
+@Unsafe
+internal fun nativeEndpointClose(kind: EndpointKind, pointer: Ptr<Unit>, id: Long): Int = when (kind
+) {
+    case Tcp -> nativeTcpClose(pointer, id)
+    case Udp -> nativeUdpClose(pointer, id)
+    case Tty -> nativeTtyClose(pointer, id)
+}

@@ -18,7 +18,7 @@ Scoop 尚未发布首个版本。语言、库和工具随主线一起演进。�
 - 程序执行性能按工作负载比较，GC、代码生成和内置库的改动分别保留正确性覆盖。[基准入口](../benchmark/README.md) · [已启用的优化](program-performance/ENABLED-OPTIMIZATIONS.md)
 - 编辑器、调试器、桌面及控件库分别记录其功能边界。DataGrid 在独立仓库实施，各平台的实际支持与验收以所属文档为准。[语言服务](language-service/PROGRESS.md) · [桌面与控件规范](specs/SCOOP-UI-COMPONENT-SPEC.md) · [DataGrid 设计](ui/data-grid/DESIGN.md)
 - iOS Gallery 与新建应用在 macOS 上使用 `scoop ios` 生成 Xcode 工程。开发者可从共享 scheme 运行，也可在终端构建、安装并启动模拟器或真机应用。[工具用法](../tooling/scoop-ios/README.md) · [工具设计](scoop-ios/DESIGN.md) · [Gallery 示例](../sysroot/src/scoop.ui.component/examples/shadcn/README.md) · [iOS 移植方案](ui/IOS-PORT.md)
-- 鸿蒙正式 `aarch64-unknown-linux-ohos` target 与 core / std / test 已实现。macOS ARM64、Linux x86-64 GNU、Windows x86-64 均用公共目标资源通过原生产物运行与完整最小 HAP 验证；`scoop-hmos` 首模板连接 ArkTS / NAPI 外壳和 Scoop 动态库。六类宿主已接入目标资源与外部工具打包，新版整包发行、另外三类宿主、DevEco GUI 和真机签名仍待验收，其余非 UI base 继续按后续清单推进。[执行方案](harmonyos/EXECUTION-PLAN.md) · [target 与基础库清单](harmonyos/TARGET-PLAN.md)
+- 鸿蒙正式 `aarch64-unknown-linux-ohos` target 与 core / std / test / platform / concurrent / asyncio 已实现，asyncio 使用 epoll / eventfd / timerfd。macOS ARM64、Linux x86-64 GNU、Windows x86-64 均用公共目标资源通过原生产物运行与完整最小 HAP 验证；`scoop-hmos` 首模板连接 ArkTS / NAPI 外壳和 Scoop 动态库。六类宿主已接入目标资源与外部工具打包，新版整包发行、另外三类宿主、DevEco GUI 和真机签名仍待验收；其余非 UI base 继续按后续清单推进。[asyncio 验证](harmonyos/ASYNCIO.md) · [执行方案](harmonyos/EXECUTION-PLAN.md) · [target 与基础库清单](harmonyos/TARGET-PLAN.md)
 - 鸿蒙图形实验已在普通 HAP 显示现有 Skia 图形与中文排版，并验证触摸和前后台恢复；这些是后续 Scoop UI 移植的实验依据，完整 UI 后端尚未实现。[原始运行实验](harmonyos/VALIDATION.md) · [UI 移植验证](harmonyos/UI-PORT.md)
 - 仍待实施或明确的工作集中记录在[待办清单](TODO.md)。
 

@@ -1,0 +1,79 @@
+package scoop.asyncio
+
+import scoop.platform.system.OperatingSystem
+import scoop.platform.system.operatingSystem
+import scoop.test.*
+
+@Test
+private class EpollBackendTest {
+    @Test
+    fun `HMOS uses an independent target identity`() {
+        assertEquals(OperatingSystem.Hmos, operatingSystem)
+    }
+
+    @Test
+    fun `timers retain long deadlines cancellation and bounded completion batches`() {
+        @Unsafe
+        {
+            assertEquals(0, testTimers())
+        }
+    }
+
+    @Test
+    fun `descriptor readiness preserves concurrent and coalesced wakeups`() {
+        @Unsafe
+        {
+            assertEquals(0, testNotifications())
+        }
+    }
+
+    @Test
+    fun `TCP cancellation retains unread data and completed progress`() {
+        @Unsafe
+        {
+            assertEquals(0, testTcp())
+        }
+    }
+
+    @Test
+    fun `read and write readiness share one registration during backpressure and close`() {
+        @Unsafe
+        {
+            assertEquals(0, testBackpressure())
+        }
+    }
+
+    @Test
+    fun `UDP retains truncation and empty datagram boundaries`() {
+        @Unsafe
+        {
+            assertEquals(0, testUdp())
+        }
+    }
+
+    @Test
+    fun `running native work completes before borrowed storage can retire`() {
+        @Unsafe
+        {
+            assertEquals(0, testWork())
+        }
+    }
+}
+
+@Extern(name = "scoop_test_epoll_timers")
+private fun testTimers(): Int
+
+@Extern(name = "scoop_test_epoll_notifications")
+private fun testNotifications(): Int
+
+@Extern(name = "scoop_test_epoll_tcp")
+private fun testTcp(): Int
+
+@Extern(name = "scoop_test_epoll_backpressure")
+private fun testBackpressure(): Int
+
+@Extern(name = "scoop_test_epoll_udp")
+private fun testUdp(): Int
+
+@Extern(name = "scoop_test_epoll_workers")
+private fun testWork(): Int

@@ -8,7 +8,7 @@ Scoop UI、Skia、字体、窗口、Surface、输入法、无障碍和 Gallery �
 
 依据：[原生运行验证](VALIDATION.md)、[UI 实验中暴露的工具链差异](UI-PORT.md)、[目标目录](../../compiler/target-data/targets.toml)、[发行配置](../../scripts/release.toml)、[发行组件设计](../distribution/DESIGN.md)。已有实验通过项不等同于正式 target 已交付。
 
-其余非 UI 库的后续工作见[库移植调研](LIBRARY-PORT.md)：包含生产 / 测试依赖、原生依赖 recipe、普通 HAP 能力探针和实施批次。PCRE2 在 HMOS 与 iOS 均要求构建时关闭 JIT；当前模拟器的 io_uring 不可用，asyncio 需要另接鸿蒙后端。
+其余非 UI 库的后续工作见[库移植调研](LIBRARY-PORT.md)：包含生产 / 测试依赖、原生依赖 recipe、普通 HAP 能力探针和实施批次。PCRE2 在 HMOS 与 iOS 均要求构建时关闭 JIT；当前模拟器的 io_uring 不可用；asyncio 已接入 epoll / eventfd / timerfd，并与 platform / concurrent 一起加入 base，见[实现与验证](ASYNCIO.md)。
 
 ## 1. 初始实验的问题与直接影响
 
@@ -58,7 +58,7 @@ Scoop UI、Skia、字体、窗口、Surface、输入法、无障碍和 Gallery �
 
 - [x] 从正式 Cone 清单选择 hmos 源码和原生资源，消除实验中的 shadow manifest、手工复制 `.slib` 和外置 wrapper。
 - [x] 在 `release.toml` 确定实际支持的 hmos base 集合，在 `prepare_sysroot.py` 准备其依赖闭包。只有真实实现和验收通过的库进入该集合。
-- [x] 第一批完成 core / std / test 和必需 runtime，得到正常源码编译、产物消费、链接、运行与测试闭环。低依赖普通库与其余非 UI base 按下表继续，当前 base 清单不包含它们。
+- [x] 第一批完成 core / std / test 和必需 runtime，得到正常源码编译、产物消费、链接、运行与测试闭环。后续已增加 platform / concurrent / asyncio；低依赖普通库与其余非 UI base 按下表继续。
 - [ ] 随后按下表补齐非 UI 基础库；分别记录编译、链接和运行结果。后几组尚未完成时，不把“最小程序可运行”记成“完整 base 库已完成”。
 
 | 分组 | 具体范围 | 实施与验收重点 |

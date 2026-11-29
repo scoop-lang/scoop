@@ -12,7 +12,7 @@ iOS 的目标集合公开 `eventLoop`、`currentEventLoop`、`executor`、`sleep
 
 库内 C shim 的完成记录 kind 与 Scoop 解码保持一致：既有通用／网络事件保留原编号，使用 `0x000–0x0ff` 段；文件／目录事件使用 `0x100–0x1ff` 段，依次为 Metadata `0x100`、Position `0x101`、Temporary `0x102`、DirectoryName `0x103`；TTY 事件使用 `0x200–0x2ff` 段，Resize 为 `0x200`、Timeout 为 `0x201`。两类新增事件分别在自己的段内追加，保留已有编号；未分配值仍按非法完成记录处理。此编号仅用于该 Cone 的 native 接口，不属于 runtime ABI 或公共 Scoop 枚举身份。
 
-支持 aarch64-apple-darwin、x86_64-unknown-linux-gnu、x86_64-unknown-linux-musl，以及实现规范第 1 节列出的三个 Windows x64 target；Windows 工具链与库资源入口见[支持范围](../windows-targets/README.md)。PlatformEventLoop 由目标平台选择后端：Darwin 使用系统 libdispatch，Linux 使用第 11 节规定的 io_uring，Windows 使用 IOCP。C11 shim 只管理 native I/O、稳定存储及完成记录，OS callback 不进入 managed 代码，阻塞任务由 managed worker 调用同步 shim。TLS、HTTP 属于各自库，文件监听、进程和任意 fd 接管不在本版范围；文件与自有 TTY 能力分别见第 9、10 节。
+支持 aarch64-apple-darwin、x86_64-unknown-linux-gnu、x86_64-unknown-linux-musl，以及实现规范第 1 节列出的三个 Windows x64 target；Windows 工具链与库资源入口见[支持范围](../windows-targets/README.md)。HMOS 的 `aarch64-unknown-linux-ohos` 使用第 11.7 节的 epoll 后端，公开事件循环、executor、timer、文件／目录、DNS、TCP／UDP 和 AsyncRuntime；TTY、PTY 与宿主 UI 适配不在该目标的首批源集合中。PlatformEventLoop 由目标平台选择后端：Darwin 使用系统 libdispatch，Linux 使用第 11 节规定的 io_uring，Windows 使用 IOCP。C11 shim 只管理 native I/O、稳定存储及完成记录，OS callback 不进入 managed 代码，阻塞任务由 managed worker 调用同步 shim。TLS、HTTP 属于各自库，文件监听、进程和任意 fd 接管不在本版范围；文件与自有 TTY 能力分别见第 9、10 节。
 
 Linux C 工具链同时需要所选 libc 的开发头文件和对应架构的 Linux UAPI 头文件（包括 linux/errqueue.h）。只带 musl libc 的 musl-gcc 包装器须补齐内核头文件搜索路径，可通过普通 --cc 包装脚本配置；不把 glibc 用户态头文件加入 musl 的搜索路径。
 
@@ -359,7 +359,7 @@ async raw 作用域使用这两个入口和 useAsync，GC 不承担恢复。
 
 ### 11.1 共享层与平台后端
 
-`EventLoop` 提供 I/O 服务与 executor 属性，同步泛型根入口归 `PlatformEventLoop`。Darwin 绑定系统 libdispatch，Linux 绑定 io_uring／固定 liburing，Windows 绑定 IOCP。所有端点、文件、目录和操作只依赖同一共享 owner；Job／CoroutineScope／execution 来自 core。native 后端管理原生资源、请求、完成记录，不拥有另一套任务树，也不直接执行 managed I/O continuation。
+`EventLoop` 提供 I/O 服务与 executor 属性，同步泛型根入口归 `PlatformEventLoop`。Darwin 绑定系统 libdispatch，Linux 绑定 io_uring／固定 liburing，HMOS 绑定 epoll／eventfd／timerfd，Windows 绑定 IOCP。所有端点、文件、目录和操作只依赖同一共享 owner；Job／CoroutineScope／execution 来自 core。native 后端管理原生资源、请求、完成记录，不拥有另一套任务树，也不直接执行 managed I/O continuation。
 
 后端按目标构建选择，不公开后端注册表。`PlatformEventLoop` 取代 `LibuvEventLoop`，不保留 libuv 依赖或兼容别名；不修改语言、runtime ABI、IR 或产物格式。平台能力与依赖版本见[设计第 7～10 节](../asyncio-backends/DESIGN.md#7-macoslibdispatch-后端)。
 
@@ -409,6 +409,20 @@ timer 按 QPC 单调截止时间等待并核对实际到期，长时长分段等
 
 Win32／IOCP 与 Winsock 错误分别保留真实 domain 和完整 32 位 code；CRT 的 errno 保留 PosixErrno。创建、等待和销毁的直接结果使用同次返回的错误记录，不以负 Int 编码 DWORD。详细执行与测试范围见[后端设计第 13 节](../asyncio-backends/DESIGN.md#13-windowsiocp-后端)。
 
+
+### 11.7 HMOS 就绪后端
+
+HMOS 使用 level-triggered epoll 等待非阻塞 socket，eventfd 汇合跨线程命令与阻塞 worker 完成，timerfd 使用 CLOCK_MONOTONIC 驱动 native timer。后端由目标源码集合选择，不在运行时从 io_uring 探测失败后回退。Linux 的正式目标继续使用 io_uring；同一 epoll 原生实现可以在 Linux 验证，不改变其目标身份或系统库选择。
+
+一个 loop 的请求、就绪注册、逻辑完成和端点方向均由 owner 更新。每次 poll 只消费有限 epoll 就绪快照；read／write／accept／connect 尝试非阻塞 syscall，EAGAIN／EWOULDBLOCK 保持等待，实际成功、EOF 和错误只发布一次完成。读写方向共用同一端点注册，某方向退休不取消反向等待；没有请求的方向不保持无用就绪订阅。TCP 提交批次可直接返回已完成的非阻塞传输，未就绪请求才登记等待；结果继续进入原 managed 仲裁与 ready，不从 native 栈恢复 continuation。
+
+取消在 owner 上移除尚在等待的请求及其就绪订阅，然后交付取消完成。epoll 就绪通知不代表已有数据操作在后台访问用户 buffer；已经执行完的非阻塞 syscall 保留实际字节数，不能被后来的取消覆盖。close 停止接纳，结束等待并移除注册，实际关闭 fd 后交付关闭完成。完成记录和关闭端点仍沿有限批次的延迟释放规则存活，当前快照与已排队命令不得访问已释放内存，也不能把 fd 复用后的新资源当作旧请求。
+
+通知发布与 eventfd 消费在同一 mutex 边界协调；一个未消费提示可以合并后续通知，消费之后的新发布必须再次唤醒。宿主借用的 ReadableDescriptor 是 epoll descriptor，使 socket、timer 和 eventfd 都能使宿主观察到可读；宿主不读取、消费或关闭这个 descriptor。仅暴露命令 eventfd 无法在没有收集线程时通知 socket／timer 就绪。剩余逻辑完成与 managed ready 在返回宿主或进入等待前 rearm。
+
+timer 保留单调总截止时间，零时长正常完成而非关闭 timerfd，长时长按可表示的剩余区间设定并在实际通知后重新核对截止时间。取消关闭并退休相应 timerfd，不提前交付已在途的其他操作。普通文件数据 I/O、fsync、路径、目录及 DNS 复用现有 managed 阻塞池与同步平台 shim，已经开始的阻塞操作仍等真实返回后解除借用；不把普通文件当作 epoll 就绪 socket。
+
+错误保留实际 PosixErrno 或 AddressResolution。应用使用自己的可访问路径，并按 HarmonyOS 正常方式声明网络权限。验证先在 Linux 执行同一后端的就绪、通知、取消、关闭、批次与 worker 生命周期用例，再在 ARM64 模拟器复验；涉及普通应用权限的网络和文件操作须另在 HAP 内运行。
 
 ### TCP 连接配置
 

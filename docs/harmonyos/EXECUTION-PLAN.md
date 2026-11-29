@@ -6,7 +6,7 @@
 
 公共发行资源已接入：六类 host 的目标清单包含 HMOS，Apple Silicon macOS 单次生产 base / native，最终 manifest 为其他 host 引用同一组件。SDK 准备只复制目标数据，发行 CI 通过仓库变量 `SCOOP_HMOS_NATIVE_SDK` 选择生产节点的固定 Native SDK。macOS 已将真实归档解压并搬迁到含空格目录，省略 `--native-sysroot` 编译 C++ native-app 与 PIE；Linux / Windows 使用同一份 base / native 归档和各自 LLVM 22.1.8 编译，三个宿主的产物均在鸿蒙模拟器运行通过。现有 `scoop-install` 在隔离安装目录完成 target 添加、移除、重新添加及版本更新后保留 base / native；此安装器验证复用既有宿主归档，由当前 checkout 的配套命令编译已安装的 HMOS 资源，未把旧宿主包记为新版工具链验收。17 项发行脚本测试和 12 项 target catalog 测试通过，macOS / Linux / Windows 既有默认 target 回归通过。
 
-本轮未运行新版整包发行 CI，未验证 macOS x86-64、Linux ARM64 GNU 与 Linux x86-64 musl 的完整安装 / HAP 链路，也未操作 DevEco GUI 或完成真机签名验收。E5 的其余非 UI base 与 Scoop UI 仍为后续工作；当前交付的 base 集合只有 core / std / test。
+本轮未运行新版整包发行 CI，未验证 macOS x86-64、Linux ARM64 GNU 与 Linux x86-64 musl 的完整安装 / HAP 链路，也未操作 DevEco GUI 或完成真机签名验收。E5 已增加 platform / concurrent / asyncio 的 HMOS 源集合与 epoll 后端；当前 base 为 core / std / test / platform / concurrent / asyncio。其余非 UI base 与 Scoop UI 仍为后续工作，新增库的实际验证范围见 [HMOS asyncio](ASYNCIO.md)。
 
 第一批交付正式 ARM64 hmos target、运行所需的基础库、各宿主工具链支持，以及 macOS / Linux / Windows 可用的 `scoop-hmos` 外部工具。用户新建项目后，能够构建普通 HarmonyOS HAP，在设备上加载 Scoop 动态库；修改 Scoop 源码后重新构建即可看到结果。
 
@@ -177,9 +177,9 @@ DevEco Build / Run             scoop hmos build / run
 
 实施顺序为 **E0 → E1 → E2 → E3 → E4**；SDK 可用性和跨平台基础调用在 E0 提前验证，不等最后打包才发现。E5 按基础库依赖推进，不要求先移植完整网络 / 终端栈才能交付最小 HAP 模板。
 
-当前 E0–E2 已完成，E2 仅登记 core / std / test。E3 的 CLI、直接 Hvigor 和三个宿主的完整 HAP 分组已完成，DevEco GUI 的手动操作仍待验收。E4 的实现、公共组件、搬迁、安装器生命周期和三个宿主的源码工具链验证已完成；新版整包发行与其余三类宿主仍待验收。E5 尚未实施，首批使用材料已随本轮交付。
+当前 E0–E2 已完成，E2 初始登记 core / std / test，E5 已扩展为六个基础库。E3 的 CLI、直接 Hvigor 和三个宿主的完整 HAP 分组已完成，DevEco GUI 的手动操作仍待验收。E4 的实现、公共组件、搬迁、安装器生命周期和三个宿主的源码工具链验证已完成；新版整包发行与其余三类宿主仍待验收。E5 已接通 platform / concurrent 及 asyncio 的独立 HMOS 后端，其余库按依赖继续；使用材料随能力同步。
 
-E5 的[非 UI 库调研](LIBRARY-PORT.md)已补齐生产 / 测试依赖、原生构建脚本改动和实施批次，并记录 cli / json / math / regex 的设备 Cone 测试与普通 HAP 能力探针。HMOS PCRE2 必须在构建时关闭 JIT；当前模拟器的 io_uring 不可用，后续 asyncio 按实际可用的 epoll / eventfd / timerfd 规划。该调研不改变当前发行的 base 集合。
+E5 的[非 UI 库调研](LIBRARY-PORT.md)已补齐生产 / 测试依赖、原生构建脚本改动和实施批次，并记录 cli / json / math / regex 的设备 Cone 测试与普通 HAP 能力探针。HMOS PCRE2 必须在构建时关闭 JIT；当前模拟器的 io_uring 不可用，asyncio 已按实际可用的 epoll / eventfd / timerfd 实现，并与 platform / concurrent 一起加入 base，见[验证记录](ASYNCIO.md)。
 
 安装器的实现由现有发行体系所在仓库维护。本仓库先正确生成 target / native 组件关系，并做真实安装验证；若安装器存在目标或组件白名单，在对应实现中同步修改。不为 hmos 另写安装器，也不把当前未实现的安装命令写成已经可用。
 

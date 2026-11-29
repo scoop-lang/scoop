@@ -8,7 +8,15 @@ kind = "library"
 
 [[sources]]
 path = "src"
+when = { os = ["darwin", "linux", "windows", "hmos"] }
+
+[[sources]]
+path = "platform/desktop"
 when = { os = ["darwin", "linux", "windows"] }
+
+[[sources]]
+path = "platform/hmos"
+when = { os = "hmos" }
 
 [[sources]]
 path = "src/loop"
@@ -24,7 +32,7 @@ when = { os = "ios" }
 
 [[sources]]
 path = "platform/unix"
-when = { os = ["darwin", "linux"] }
+when = { os = ["darwin", "linux", "hmos"] }
 
 [[sources]]
 path = "platform/darwin"
@@ -36,6 +44,10 @@ when = { os = "windows" }
 
 [[test.sources]]
 path = "tests"
+when = { os = ["darwin", "linux", "windows"] }
+
+[[test.sources]]
+path = "test-platform/desktop"
 when = { os = ["darwin", "linux", "windows"] }
 
 [[test.sources]]
@@ -54,6 +66,90 @@ when = { os = ["darwin", "linux"] }
 path = "test-platform/windows"
 when = { os = "windows" }
 
+[[test.sources]]
+path = "tests/loop"
+when = { os = "hmos" }
+
+[[test.sources]]
+path = "tests/files"
+when = { os = "hmos" }
+
+[[test.sources]]
+path = "tests/tcp"
+when = { os = "hmos" }
+
+[[test.sources]]
+path = "tests/udp"
+when = { os = "hmos" }
+
+[[test.sources]]
+path = "tests/dns"
+when = { os = "hmos" }
+
+[[test.sources]]
+path = "tests/socks5"
+when = { os = "hmos" }
+
+[[test.sources]]
+path = "tests/streams"
+when = { os = "hmos" }
+
+[[test.sources]]
+path = "tests/host"
+when = { os = "hmos" }
+
+[[test.sources]]
+path = "tests/native_errors.scoop"
+when = { os = "hmos" }
+
+[[test.sources]]
+path = "tests/consumer/cleanup-files"
+when = { os = "hmos" }
+
+[[test.sources]]
+path = "tests/consumer/directory"
+when = { os = "hmos" }
+
+[[test.sources]]
+path = "tests/consumer/file-control"
+when = { os = "hmos" }
+
+[[test.sources]]
+path = "tests/consumer/path-modify"
+when = { os = "hmos" }
+
+[[test.sources]]
+path = "tests/consumer/read-limit"
+when = { os = "hmos" }
+
+[[test.sources]]
+path = "tests/consumer/tcp-connect"
+when = { os = "hmos" }
+
+[[test.sources]]
+path = "tests/consumer/tcp-deadlines"
+when = { os = "hmos" }
+
+[[test.sources]]
+path = "tests/consumer/tcp-observation"
+when = { os = "hmos" }
+
+[[test.sources]]
+path = "tests/consumer/temporary-file"
+when = { os = "hmos" }
+
+[[test.sources]]
+path = "test-platform/hmos"
+when = { os = "hmos" }
+
+[[test.sources]]
+path = "test-platform/unix/host.scoop"
+when = { os = "hmos" }
+
+[[test.sources]]
+path = "test-platform/unix/tcp_signals.scoop"
+when = { os = "hmos" }
+
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
 "scoop:scoop.std" = "0.1.0"
@@ -62,7 +158,7 @@ when = { os = "windows" }
 
 [test-dependencies]
 "scoop:scoop.os.nix" = { version = "0.1.0", when = { os = ["darwin", "linux"] } }
-"scoop:scoop.crypto" = "0.1.0"
+"scoop:scoop.crypto" = { version = "0.1.0", when = { os = ["darwin", "linux", "windows"] } }
 "scoop:scoop.test" = "0.1.0"
 "scoop.tests:asyncio-native" = { version = "0.1.0", path = "test-native" }
 
@@ -79,39 +175,39 @@ path = "native/common/batch.c"
 
 [[native.sources]]
 path = "native/common/tcp_batch.c"
-when = { os = ["darwin", "linux", "windows"] }
+when = { os = ["darwin", "linux", "windows", "hmos"] }
 
 [[native.sources]]
 path = "native/common/deadline.c"
-when = { os = ["darwin", "ios", "linux"] }
+when = { os = ["darwin", "ios", "linux", "hmos"] }
 
 [[native.sources]]
 path = "native/common/directory.c"
-when = { os = ["darwin", "linux", "windows"] }
+when = { os = ["darwin", "linux", "windows", "hmos"] }
 
 [[native.sources]]
 path = "native/common/directory_next.c"
-when = { os = ["darwin", "linux", "windows"] }
+when = { os = ["darwin", "linux", "windows", "hmos"] }
 
 [[native.sources]]
 path = "native/common/file_control.c"
-when = { os = ["darwin", "linux", "windows"] }
+when = { os = ["darwin", "linux", "windows", "hmos"] }
 
 [[native.sources]]
 path = "native/common/file_io.c"
-when = { os = ["darwin", "windows"] }
+when = { os = ["darwin", "windows", "hmos"] }
 
 [[native.sources]]
 path = "native/common/file_metadata.c"
-when = { os = ["darwin", "linux", "windows"] }
+when = { os = ["darwin", "linux", "windows", "hmos"] }
 
 [[native.sources]]
 path = "native/common/file_open.c"
-when = { os = ["darwin", "linux", "windows"] }
+when = { os = ["darwin", "linux", "windows", "hmos"] }
 
 [[native.sources]]
 path = "native/common/file_temporary.c"
-when = { os = ["darwin", "linux"] }
+when = { os = ["darwin", "linux", "hmos"] }
 
 [[native.sources]]
 path = "native/common/work.c"
@@ -178,19 +274,19 @@ when = { os = "windows" }
 
 [[native.sources]]
 path = "native/common/temporary.c"
-when = { os = ["darwin", "linux", "windows"] }
+when = { os = ["darwin", "linux", "windows", "hmos"] }
 
 [[native.sources]]
 path = "native/common/paths.c"
-when = { os = ["darwin", "linux", "windows"] }
+when = { os = ["darwin", "linux", "windows", "hmos"] }
 
 [[native.sources]]
 path = "native/common/resolve.c"
-when = { os = ["darwin", "linux", "windows"] }
+when = { os = ["darwin", "linux", "windows", "hmos"] }
 
 [[native.sources]]
 path = "native/common/strings.c"
-when = { os = ["darwin", "linux", "windows"] }
+when = { os = ["darwin", "linux", "windows", "hmos"] }
 
 [[native.sources]]
 path = "native/darwin/endpoint.c"
@@ -291,3 +387,27 @@ when = { os = "linux" }
 [[native.sources]]
 path = "../../vendor/liburing/2.15/src/version.c"
 when = { os = "linux" }
+
+[[native.sources]]
+path = "native/epoll/endpoint.c"
+when = { os = "hmos" }
+
+[[native.sources]]
+path = "native/epoll/loop.c"
+when = { os = "hmos" }
+
+[[native.sources]]
+path = "native/epoll/request.c"
+when = { os = "hmos" }
+
+[[native.sources]]
+path = "native/epoll/socket_create.c"
+when = { os = "hmos" }
+
+[[native.sources]]
+path = "native/epoll/socket_io.c"
+when = { os = "hmos" }
+
+[[native.sources]]
+path = "native/epoll/timer.c"
+when = { os = "hmos" }
