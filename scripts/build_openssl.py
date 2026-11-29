@@ -16,11 +16,18 @@ from build_support import (
     ROOT,
     build_lock,
     cpu_flag,
+    hmos_compiler,
     metadata,
     reusable,
     save_record,
 )
-from target_catalog import IOS_NATIVE_TARGETS, NATIVE_TARGETS, ios_sdk, native_configuration
+from target_catalog import (
+    HMOS_TARGET,
+    IOS_NATIVE_TARGETS,
+    NATIVE_TARGETS,
+    ios_sdk,
+    native_configuration,
+)
 
 VERSION = "3.5.9"
 # Configure names are OpenSSL recipe choices, keyed by actual machine/environment.
@@ -44,6 +51,8 @@ TARGETS = {
 for name, (host, cc) in IOS_NATIVE_TARGETS.items():
     config = "ios64-xcrun" if ios_sdk(name) == "iphoneos" else "iossimulator-arm64-xcrun"
     TARGETS[name] = (config, cc, host)
+
+TARGETS[HMOS_TARGET] = ("linux-aarch64", "clang", None)
 
 OPTIONS = [
     "no-shared",
@@ -113,6 +122,8 @@ def prepare(args):
     config, default_cc, host = TARGETS[args.target]
     msvc = config == "VC-WIN64A"
     mingw = config == "mingw64"
+    hmos = args.target == HMOS_TARGET
+    windows_posix = platform.system() == "Windows" and (mingw or hmos)
     archive = ROOT / f"sysroot/vendor/openssl/openssl-{VERSION}.tar.gz"
     build = args.build_dir
     prefix = args.prefix
@@ -125,9 +136,10 @@ def prepare(args):
         "target_configuration": native_configuration(args.target),
         "config": config,
         "cc": args.cc or default_cc,
+        "native_sysroot": str(args.native_sysroot) if hmos else None,
         "perl": args.perl,
         "make": args.make or ("nmake" if msvc else "make"),
-        "shell": args.shell or ("sh" if mingw else None),
+        "shell": args.shell or ("sh" if windows_posix else None),
         "prefix": str(prefix),
         "options": OPTIONS,
         "environment": {
@@ -177,9 +189,9 @@ def prepare(args):
         ).strip()
     make = [tools["make"]]
     configure_prefix = prefix.as_posix()
-    if host == "Windows":
+    if platform.system() == "Windows":
         search_paths = [str(Path(tools["cc"]).parent)]
-        if mingw:
+        if windows_posix:
             # Make recipes need the utilities beside the selected MSYS shell.
             search_paths.append(str(Path(tools["shell"]).parent))
         environment["PATH"] = os.pathsep.join((*search_paths, environment["PATH"]))
@@ -191,14 +203,25 @@ def prepare(args):
             if path is None:
                 raise ValueError(f"Windows OpenSSL preparation requires {name}")
             tools[name] = path
-    if mingw:
+    if mingw or hmos:
         environment["CC"] = shlex.quote(tools["cc"])
+        suffix = ".exe" if os.name == "nt" else ""
         for name in ("ar", "ranlib"):
-            path = Path(tools["cc"]).parent / ("llvm-" + name + ".exe")
+            path = Path(tools["cc"]).parent / ("llvm-" + name + suffix)
             if not path.is_file():
-                raise ValueError(f"the selected LLVM-MinGW prefix is missing {path.name}")
+                raise ValueError(f"the selected LLVM prefix is missing {path.name}")
             tools[name] = path.as_posix()
             environment[name.upper()] = shlex.quote(tools[name])
+    if hmos:
+        environment["CC"] = shlex.join(
+            [
+                tools["cc"],
+                "--target=" + native_configuration(args.target)["llvm_triple"],
+                "--sysroot=" + args.native_sysroot.as_posix(),
+                "-fno-emulated-tls",
+            ]
+        )
+    if windows_posix:
         environment["SHELL"] = tools["shell"]
         # A native GNU Make must also invoke the selected MSYS Perl and shell.
         make.extend((f"SHELL={tools['shell']}", f"PERL={shlex.quote(tools['perl'])}"))
@@ -251,12 +274,13 @@ def main():
     parser.add_argument("--cc", help="Compiler for the selected target libc")
     parser.add_argument("--perl", default="perl")
     parser.add_argument("--make")
-    parser.add_argument("--shell", help="Unix shell for the LLVM-MinGW build")
+    parser.add_argument("--shell", help="Unix shell for LLVM-MinGW or HMOS builds on Windows")
+    parser.add_argument("--native-sysroot", type=Path, help="OHOS native SDK sysroot")
     parser.add_argument("--jobs", type=int, default=min(os.cpu_count() or 1, 8))
     parser.add_argument("--rebuild", action="store_true")
     args = parser.parse_args()
     host = TARGETS[args.target][2]
-    if platform.system() != host:
+    if host is not None and platform.system() != host:
         parser.error(f"prepare {args.target} on a {host} build host")
     if args.jobs < 1:
         parser.error("--jobs must be positive")
@@ -264,6 +288,13 @@ def main():
         parser.error("--cc must select clang.exe from the LLVM-MinGW prefix for this CRT")
     args.build_dir = (args.build_dir or ROOT / "tmp/openssl" / args.target).resolve()
     args.prefix = (args.prefix or ROOT / "sysroot/lib" / args.target / "openssl").resolve()
+    if args.target == HMOS_TARGET:
+        args.native_sysroot = (
+            args.native_sysroot or args.prefix.parent / "native/sysroot"
+        ).resolve()
+        args.cc = hmos_compiler(args.cc)
+    elif args.native_sysroot is not None:
+        parser.error("--native-sysroot is only used for the HMOS target")
     args.build_dir.mkdir(parents=True, exist_ok=True)
     with build_lock(args.build_dir / "build.lock"):
         prepare(args)

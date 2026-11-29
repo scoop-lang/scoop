@@ -18,6 +18,8 @@ val encoded = Punycode.encode("bücher")
 
 准备同目标 native 资源后可直接运行本 Cone 的 `scoop test`。完整合同见 [IDNA 规范](../../../docs/specs/SCOOP-IDNA-SPEC.md)，构建及许可见 [vendor 说明](../../vendor/text_backend/README.md)。
 
+HMOS 使用 `aarch64-unknown-linux-ohos` 的预编译 Rust 文本后端，采用上述 portable IDNA / ICU4X 实现；不依赖宿主或 Linux musl 产物。库调用方式不变，设备与 HAP 验证见[基础库接入记录](../../../docs/harmonyos/BASE-LIBRARIES.md)。
+
 M61 接受 UTS #46 允许的符号域名（如 `☃.example`）和 ContextO 情形（如 `a·b.cat`），不声明完整严格 IDNA2008 校验。上游不能细分的有效性错误统一为 InvalidLabel，code／labelIndex 没有实际值时为 None。
 
 原始 Punycode 保留空串、ASCII 末尾分隔符、内嵌 NUL 与标点；它不提供域名有效性保证。Rust 内部不可恢复 OOM／panic 会终止进程，不保证转成 Backend 异常；普通格式失败始终通过返回状态处理。

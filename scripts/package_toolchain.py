@@ -28,6 +28,7 @@ import package_tooling
 import package_windows
 import prepare_hmos
 from build_llvm import VERSION
+from build_rust_text import HEADER as RUST_TEXT_HEADER
 from build_rust_text import LIBRARY as RUST_TEXT_LIBRARY
 from build_skia import DISTRIBUTION_TARGETS as SKIA_TARGETS
 from build_skia import LIBRARY as SKIA_LIBRARY
@@ -93,29 +94,7 @@ def prepare_targets(args, targets, binaries, environment):
             )
             continue
         if target == HMOS_TARGET:
-            native = [
-                "--native-sysroot",
-                prepare_hmos.stage_native_sdk(
-                    args.hmos_native_sdk, sysroot / "lib" / target / "native"
-                ),
-            ]
-            run_script(
-                "build_pcre2.py",
-                [
-                    "--target",
-                    target,
-                    "--build-dir",
-                    args.work_dir / "pcre2" / target,
-                    "--prefix",
-                    sysroot / "lib" / target,
-                    "--cc",
-                    args.llvm_prefix / "bin/clang",
-                    "--jobs",
-                    args.jobs,
-                    *native,
-                ],
-                environment,
-            )
+            native = prepare_hmos_dependencies(args, target, sysroot, environment)
         else:
             native = prepare_desktop_dependencies(args, target, sysroot, environment)
         run_script(
@@ -137,6 +116,40 @@ def prepare_targets(args, targets, binaries, environment):
             ],
             environment,
         )
+
+
+def prepare_hmos_dependencies(args, target, sysroot, environment):
+    native = [
+        "--native-sysroot",
+        prepare_hmos.stage_native_sdk(args.hmos_native_sdk, sysroot / "lib" / target / "native"),
+    ]
+    for script, directory in (
+        ("build_openssl.py", "openssl"),
+        ("build_text_backends.py", "text"),
+        ("build_uriparser.py", "uriparser"),
+        ("build_pcre2.py", "pcre2"),
+    ):
+        prefix = sysroot / "lib" / target
+        if directory == "openssl":
+            prefix /= "openssl"
+        run_script(
+            script,
+            [
+                "--target",
+                target,
+                "--build-dir",
+                args.work_dir / directory / target,
+                "--prefix",
+                prefix,
+                "--cc",
+                args.llvm_prefix / "bin/clang",
+                "--jobs",
+                args.jobs,
+                *(native if directory != "text" else []),
+            ],
+            environment,
+        )
+    return native
 
 
 def prepare_desktop_dependencies(args, target, sysroot, environment):
@@ -451,9 +464,16 @@ def assemble_base_libraries(root, target, args, cones):
                     source / component / "lib" / name, destination / component / "lib" / name
                 )
     elif target == HMOS_TARGET:
-        shutil.copy2(source / "libpcre2-8.a", destination / "libpcre2-8.a")
+        for name in (RUST_TEXT_LIBRARY, "liburiparser.a", "libpcre2-8.a"):
+            shutil.copy2(source / name, destination / name)
         (destination / "include").mkdir()
-        shutil.copy2(source / "include/pcre2.h", destination / "include/pcre2.h")
+        for name in (RUST_TEXT_HEADER, "pcre2.h"):
+            shutil.copy2(source / "include" / name, destination / "include" / name)
+        shutil.copytree(source / "include/uriparser", destination / "include/uriparser")
+        shutil.copytree(source / "openssl/include", destination / "openssl/include")
+        (destination / "openssl/lib").mkdir()
+        for name in ("libcrypto.a", "libssl.a"):
+            shutil.copy2(source / "openssl/lib" / name, destination / "openssl/lib" / name)
     elif target in IOS_TARGETS:
         for library in (
             RUST_TEXT_LIBRARY,

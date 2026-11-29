@@ -17,12 +17,15 @@ from build_support import (
     apple_architecture,
     build_lock,
     configure_cmake,
+    configure_hmos_cmake,
     cpu_flag,
+    hmos_compiler,
     metadata,
     reusable,
     save_record,
 )
 from target_catalog import (
+    HMOS_NATIVE_TARGETS,
     HMOS_TARGET,
     IOS_NATIVE_TARGETS,
     NATIVE_TARGETS,
@@ -30,7 +33,7 @@ from target_catalog import (
     native_configuration,
 )
 
-TARGETS = NATIVE_TARGETS | IOS_NATIVE_TARGETS | {HMOS_TARGET: (None, "clang")}
+TARGETS = NATIVE_TARGETS | IOS_NATIVE_TARGETS | HMOS_NATIVE_TARGETS
 
 VERSION = "10.49"
 
@@ -127,23 +130,8 @@ def prepare(args):
             options.update(CMAKE_SYSTEM_NAME="iOS", CMAKE_OSX_SYSROOT=ios_sdk(args.target))
             options["PCRE2_SUPPORT_JIT"] = "OFF"
     if args.target == HMOS_TARGET:
-        tools_root = Path(cc).parent
-        suffix = ".exe" if windows_host else ""
-        options.update(
-            CMAKE_SYSTEM_NAME="Linux",
-            CMAKE_SYSTEM_PROCESSOR="aarch64",
-            CMAKE_SYSROOT=str(args.native_sysroot),
-            CMAKE_C_COMPILER_TARGET=native_configuration(args.target)["llvm_triple"],
-            CMAKE_C_FLAGS=options["CMAKE_C_FLAGS"] + " -fPIC -fno-emulated-tls",
-            CMAKE_TRY_COMPILE_TARGET_TYPE="STATIC_LIBRARY",
-            CMAKE_AR=str(tools_root / ("llvm-ar" + suffix)),
-            CMAKE_RANLIB=str(tools_root / ("llvm-ranlib" + suffix)),
-            CMAKE_FIND_ROOT_PATH_MODE_PROGRAM="NEVER",
-            CMAKE_FIND_ROOT_PATH_MODE_LIBRARY="ONLY",
-            CMAKE_FIND_ROOT_PATH_MODE_INCLUDE="ONLY",
-            CMAKE_FIND_ROOT_PATH_MODE_PACKAGE="ONLY",
-            PCRE2_SUPPORT_JIT="OFF",
-        )
+        configure_hmos_cmake(options, cc, args.native_sysroot)
+        options["PCRE2_SUPPORT_JIT"] = "OFF"
     scratch = build / "scratch"
     scratch.mkdir(exist_ok=True)
     environment = dict(os.environ, TMPDIR=str(scratch), TEMP=str(scratch), TMP=str(scratch))
@@ -216,9 +204,7 @@ def main():
     args.prefix = (args.prefix or ROOT / "sysroot/lib" / args.target).resolve()
     if args.target == HMOS_TARGET:
         args.native_sysroot = (args.native_sysroot or args.prefix / "native/sysroot").resolve()
-        llvm = os.environ.get("LLVM_SYS_221_PREFIX")
-        if args.cc is None and llvm:
-            args.cc = str(Path(llvm) / "bin" / ("clang.exe" if os.name == "nt" else "clang"))
+        args.cc = hmos_compiler(args.cc)
     elif args.native_sysroot is not None:
         parser.error("--native-sysroot is only used for the HMOS target")
     args.build_dir.mkdir(parents=True, exist_ok=True)

@@ -20,9 +20,9 @@ skia = "f326a1e25fc736704063922b9ce76b527b1c5efe"
 
 [system_cones]
 hmos = [
-    "scoop.asyncio", "scoop.cli", "scoop.concurrent", "scoop.core", "scoop.json",
-    "scoop.log", "scoop.log.console", "scoop.math", "scoop.platform", "scoop.regex",
-    "scoop.std", "scoop.test",
+    "scoop.asyncio", "scoop.charset", "scoop.cli", "scoop.concurrent", "scoop.core",
+    "scoop.crypto", "scoop.idna", "scoop.json", "scoop.log", "scoop.log.console",
+    "scoop.math", "scoop.platform", "scoop.regex", "scoop.std", "scoop.test", "scoop.url",
 ]
 ios = [
     "scoop.asyncio", "scoop.charset", "scoop.cli", "scoop.concurrent", "scoop.core",

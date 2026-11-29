@@ -38,6 +38,10 @@ class SysrootSelectionTests(unittest.TestCase):
                 "scoop.log.console",
                 "scoop.math",
                 "scoop.regex",
+                "scoop.idna",
+                "scoop.charset",
+                "scoop.url",
+                "scoop.crypto",
             },
         )
         self.assertEqual(order[0], "scoop.core")
@@ -45,6 +49,8 @@ class SysrootSelectionTests(unittest.TestCase):
         self.assertLess(order.index("scoop.concurrent"), order.index("scoop.asyncio"))
         self.assertLess(order.index("scoop.platform"), order.index("scoop.log"))
         self.assertLess(order.index("scoop.log"), order.index("scoop.log.console"))
+        self.assertLess(order.index("scoop.idna"), order.index("scoop.url"))
+        self.assertLess(order.index("scoop.json"), order.index("scoop.crypto"))
         self.assertTrue(prepare_sysroot.matches_target({"os": "hmos", "env": "ohos"}, target))
         self.assertFalse(prepare_sysroot.matches_target({"os": "linux"}, target))
 

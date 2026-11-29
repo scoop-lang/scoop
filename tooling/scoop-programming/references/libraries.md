@@ -131,7 +131,7 @@ struct User(val name: String, val note: String? = None) {
 
 iOS 应用从源码构建 `scoop.platform` 后可使用路径和文件、标准流和管道、缓冲区、线程同步和时钟。读取随包文件时，由宿主从 `NSBundle` 取得资源路径，临时文件使用 `createTempFile()`。这两个 iOS 目标目前没有进程启动、PTY、网络和系统随机数的源集合。[本地构建与宿主示例](../../../tests/ios-native-app/README.md)
 
-HMOS 选择 `--target aarch64-unknown-linux-ohos` 和 `os = "hmos"`；`operatingSystem` 为 `OperatingSystem.Hmos`。目标已提供 `scoop.platform`、`scoop.concurrent` 和 `scoop.asyncio` 的文件、线程、随机数、DNS、TCP / UDP 与定时器能力。asyncio 使用 epoll / eventfd / timerfd，文件和 DNS 使用 managed blocking pool；`eventLoop().run` 与 `asyncRuntime().run` 沿用原有的根调用和关闭规则。普通 HAP 的网络访问由应用声明 `ohos.permission.INTERNET`；应用文件位置使用宿主传入的路径，临时目录沿用 `TMPDIR`。CLI、JSON、math、regex 和 log / log.console 也已加入 HMOS base；PCRE2 构建时关闭 JIT。`log.console` 保持标准流语义，HAP 的系统日志后端另行接入。进程、TTY / PTY、TLS / HTTP 与 Scoop UI 仍在后续范围，不能给 HMOS 选择 Linux 专属库。[支持范围与验证](../../../docs/harmonyos/ASYNCIO.md)
+HMOS 选择 `--target aarch64-unknown-linux-ohos` 和 `os = "hmos"`；`operatingSystem` 为 `OperatingSystem.Hmos`。目标已提供 `scoop.platform`、`scoop.concurrent` 和 `scoop.asyncio` 的文件、线程、随机数、DNS、TCP / UDP 与定时器能力。asyncio 使用 epoll / eventfd / timerfd，文件和 DNS 使用 managed blocking pool；`eventLoop().run` 与 `asyncRuntime().run` 沿用原有的根调用和关闭规则。普通 HAP 的网络访问由应用声明 `ohos.permission.INTERNET`；应用文件位置使用宿主传入的路径，临时目录沿用 `TMPDIR`。CLI、JSON、math、regex、log / log.console、IDNA、charset、URL 和 crypto 也已加入 HMOS base；PCRE2 构建时关闭 JIT。文本使用同目标 Rust 后端，crypto 使用 OHOS OpenSSL 静态库，显式 TrustStore 沿用内存验证 API。`log.console` 保持标准流语义，HAP 的系统日志后端另行接入。进程、TTY / PTY、TLS / HTTP 与 Scoop UI 仍在后续范围，不能给 HMOS 选择 Linux 专属库。[支持范围与验证](../../../docs/harmonyos/ASYNCIO.md)
 
 从 `io/files` 查 `Path`、`OsString` 和文本／字节操作；从 `io/resources` 查正常与异常路径的关闭。路径表示、编码和字符串不是可任意互换的类型。只清理当前任务实际创建的临时资源。
 

@@ -2,6 +2,8 @@
 
 独立 URI／IRI 解析、相对引用、组件拼装、百分号和表单 codec。依赖 core、std、idna，使用固定 uriparser 1.0.2；没有网络或文件 I/O，也没有需要用户关闭的 parser。
 
+HMOS 的 `aarch64-unknown-linux-ohos` base 包包含同目标 uriparser、IDNA 和本库，调用方式不变；[基础库接入记录](../../../docs/harmonyos/BASE-LIBRARIES.md)包含完整 Cone 测试与普通 HAP consumer 验证。
+
 ```scoop
 import scoop.url.*
 
