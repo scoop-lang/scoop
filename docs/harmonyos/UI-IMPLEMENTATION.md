@@ -37,3 +37,13 @@ window / surface 的 OHOS release 预编译、native 严格编译与格式检查
 [普通 asyncio HAP](../../tests/hmos-native-app/asyncio/README.md)验证通过：真实 TCP / UDP、timer、窗口 deadline、Context 继承、后台线程经 proxy 唤醒、借用 fd 不被读取或关闭、安装失败及非内联注销。显式关闭、根取消和业务回调失败三条路径都完成在途 UDP 的异步清理及窗口 lease 释放，Window.Destroyed / onClosed 各一次，关闭后无业务回调；GC 后仍正确退休。
 
 window / window.asyncio 的 OHOS release 构建、native 格式与严格编译、Python Ruff、离线 API 文档和两个 HMOS 入口的实际查询通过；macOS window.asyncio 生产检查通过。打包测试 5 项及真实 GUI staging 通过，发布清单增至 base 27 加 GUI 7，共 34 库。生成 HAP 工程、安装应用及设备布局已清理，日志仍在仓库外。UiHost / 基础控件与无障碍继续作为 U3 的下一部分实施，尚不宣称 U3 整体完成。
+
+## U3：真实控件与基础语义
+
+2026-11-29 完成 U3 的其余部分。OHOS 选入公共 UiHost、component、style 与 shadcn；iOS 的无桌面窗口集成、移动 cursor 和场景内拖放模型提取为两个移动平台共用。窗口增加基于 XComponent accessibility provider 的语义适配：原生查询读取不可变发布快照，外部线程的动作经 owner 队列执行；关闭 / 重绑退休旧实例，旧动作返回不可用。SDK 的 32 位节点 ID 单独映射现有语义身份，普通查询使用窗口局部物理坐标，由 ArkUI 加上 XComponent 的屏幕偏移。
+
+[普通 UI HAP](../../tests/hmos-native-app/ui/README.md)在同一 API 26 模拟器通过：现有 Label、Button、Lucide 图标、中文与 emoji 实际出图；触摸和外部线程辅助激活各加一次；真实 TCP / timer 更新界面；resize 和真实横竖屏切换后按钮命中正确；Surface 重绑、前后台保留模型；空闲时 VSync 停止；关闭完成在途 UDP 清理、Window / UiHost 各关闭一次，后续辅助动作被拒绝。语义查询由系统 `uitest dumpLayout` 执行，动作由测试应用调用系统注册回调；完整屏幕朗读服务仍属于后续真机验收。
+
+本批也接入纯文本系统剪贴板、原生编辑菜单、触觉和场景内拖放预览，使公共 UI 源码具有对应的平台实现；这些交互仍须在 U4 单独做设备验收，不能由首屏通过推定可用。独立 PRIMARY 选择区按移动平台合同返回无内容，不模拟平台不存在的服务。
+
+window / surface / window.asyncio / ui / component / style / shadcn 的 OHOS release 构建、native 严格编译、Scoop 格式和 Python Ruff 通过；macOS UI、iOS window 生产源码检查通过。iOS UI 的独立检查因本机缺少 iOS 模拟器 charset 预编译库未执行完整，不计为通过。window API 文档及 HarmonyEditMenu 查询通过；准备脚本测试 8 项、真实 GUI staging 通过。当前发布集合为 base 27 加 GUI 11，共 38 库。HAP 工程、设备布局和安装应用均已清理，截图与日志保存在仓库外。

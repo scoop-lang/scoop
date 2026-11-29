@@ -165,6 +165,8 @@ int64_t scoop_window_hmos_scene_bind(void *pointer, void *component,
       status = OH_NativeXComponent_RegisterSurfaceShowCallback(value, shown);
     if (!status)
       status = OH_NativeXComponent_RegisterSurfaceHideCallback(value, hidden);
+    if (!status)
+      status = swh_ax_bind(window);
     if (!status) {
       if (surface)
         geometry(value, surface);
@@ -181,6 +183,8 @@ void scoop_window_hmos_scene_unbind(void *pointer) {
   ownerThread();
   auto *window = static_cast<SWHWindow *>(pointer);
   auto previous = swh_snapshot(window);
+  swh_ax_unbind(window);
+  swh_overlay_unbind(window);
   if (window->component)
     bindings.erase(window->component);
   window->component = nullptr;
@@ -237,6 +241,7 @@ int64_t scoop_window_hmos_scene_update(void *pointer, double scale,
     window->foreground = foreground;
     window->focused = focused;
     window->dark = dark;
+    swh_ax_refresh(window);
     if (geometryChanged || activityChanged)
       advance(window);
     if (!swh_snapshot(window).focused) {

@@ -30,6 +30,8 @@ void swh_enqueue(SWHApplication *app, std::unique_ptr<SWHEvent> event) {
     swh_failure("owner wake failed");
 }
 void swh_emit(SWHWindow *window, int32_t kind) {
+  if (kind == 2 || kind == 4 || kind == 5 || kind == 6)
+    swh_ax_refresh(window);
   auto event = std::make_unique<SWHEvent>();
   event->header = swh_header(window, kind);
   event->snapshot = swh_snapshot(window);

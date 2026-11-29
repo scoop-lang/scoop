@@ -1,6 +1,9 @@
 package scoop.window
 
 import scoop.window.native.NativeWindowLease
+import scoop.window.hmos.HarmonyEditMenu
+import scoop.window.accessibility.AccessibilityProvider
+import scoop.window.accessibility.SemanticIdentity
 
 /** A logical window whose XComponent surface can be replaced independently. */
 public class Window internal constructor(internal val owner: WindowOwner) {
@@ -54,6 +57,13 @@ internal class WindowOwner(
     var leases = 0L
     val closingLeases = ArrayList<NativeWindowLease>()
     val activityObservers = ArrayList<WindowActivityObserver>()
+    val semanticIdentity = SemanticIdentity()
+    var accessibility: AccessibilityProvider? = None
+    var dispatchingContact: ContactState? = None
+    var capturedDrag: ContactId? = None
+    var dragSession: DragSession? = None
+    var dropTarget: DropTarget? = None
+    var editMenu: HarmonyEditMenu? = None
 
     fun requireOpen() {
         application.checkThread()
@@ -70,6 +80,10 @@ internal class WindowOwner(
         if (phase != WindowState.Open) return
         phase = WindowState.Closing
         dirty = false
+        editMenu?.close()
+        dragSession?.close()
+        dropTarget?.close()
+        accessibility?.close()
         @Unsafe {
             hmosSceneUnbind(pointer!!)
         }

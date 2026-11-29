@@ -10,6 +10,8 @@
 
 UIKit 在场景连接事件中把已有窗口交给 `UiHost.attach`。应用级与窗口级 scope 复用生命周期、状态、资源、焦点和窗口事件观察。系统菜单栏、窗口装饰及桌面文件／模态会话的声明和观察由桌面扩展提供。公共挂载只在当前目标存在这些集成时通知它们。UIKit 的根布局和树内弹层使用同一帧的安全区。所有可见区域、控件命中与辅助功能边界继续使用视图坐标，键盘遮挡另按窗口报告的实际矩形处理。
 
+HarmonyOS 同样在 `SceneConnected` 中调用 `UiHost.attach`，使用窗口库的 HarmonyApplication / XComponent 与正式 GLES Surface。需要 I/O 的应用以 `attachHarmonyWindow` 附着宿主主循环，UiHost 作为其 ApplicationHandler。现有布局、状态、控件、文本、主题和语义发布共用；桌面装饰不进入移动端挂载。鸿蒙编辑菜单由目标源码选择 HarmonyEditMenu。辅助节点复用 Window provider，几何只随 Accepted 帧更新；Surface 重绑继续使用原模型，页面关闭遵循 UiHost、窗口 lease 与异步 scope 的原有退休顺序。[目标方案与验证范围](../harmonyos/UI-PLAN.md)
+
 ## 1. 定位与依赖
 
 生产 Scoop 源码不限定 Darwin，也不包含 OS native 代码或运行期平台判断；键盘、文本服务、字体和呈现均依赖基础库的公共合同。尚在分批接入的原生能力，其工厂通过 Cone 的目标源码选择提供：当前语义登记工厂与 Window provider 一同在 Darwin 可用，资源管理与场景发布仍为公共实现，不为其他目标提供空 provider。其他后端补齐基础能力后使用同一份上层实现。

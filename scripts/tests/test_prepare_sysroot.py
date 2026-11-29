@@ -10,6 +10,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import prepare_sysroot
+from package_toolchain import split_gui_cones
 from prepare_sysroot import cone_order, has_target_sources
 from target_catalog import TARGET_FACTS
 
@@ -23,8 +24,9 @@ class SysrootSelectionTests(unittest.TestCase):
         target = "aarch64-unknown-linux-ohos"
         with tempfile.TemporaryDirectory() as temporary:
             order = cone_order(prepare_sysroot.ROOT / "sysroot", Path(temporary), target)
+        base, gui = split_gui_cones(prepare_sysroot.ROOT / "sysroot", order, target)
         self.assertEqual(
-            set(order),
+            set(base),
             {
                 "scoop.core",
                 "scoop.std",
@@ -53,6 +55,22 @@ class SysrootSelectionTests(unittest.TestCase):
                 "scoop.readline",
                 "scoop.terminal",
                 "scoop.terminal.asyncio",
+            },
+        )
+        self.assertEqual(
+            set(gui),
+            {
+                "scoop.graphics",
+                "scoop.graphics.svg",
+                "scoop.graphics.text",
+                "scoop.icons.lucide",
+                "scoop.window",
+                "scoop.surface",
+                "scoop.window.asyncio",
+                "scoop.ui",
+                "scoop.ui.style",
+                "scoop.ui.style.shadcn",
+                "scoop.ui.component",
             },
         )
         self.assertEqual(order[0], "scoop.core")

@@ -414,6 +414,10 @@ UIKit 窗口在有前台焦点时可用反馈生成器提交触觉请求；返�
 
 owner mailbox 使用宿主 libuv 的 `uv_async` 合并唤醒并排空队列；WindowDeadline 使用单次 `uv_timer`。关闭先清除托管回调，再关闭 native handle；native 状态保留到 `uv_close` 完成，不让已释放的 ForeignCallback 被再次调用。XComponent / VSync 回调不得跨 C ABI 抛出异常。目标的输入法、剪贴板、无障碍和系统偏好遵守前述公共模型，按[鸿蒙 UI 实施记录](../harmonyos/UI-IMPLEMENTATION.md)区分已验证范围。
 
+HMOS 的剪贴板通过 Pasteboard / UDMF 提供 `text/plain`，其他文本 MIME 返回 Unsupported；读取保留系统授权错误，空剪贴板与已有空字符串仍有区别。平台没有独立 PRIMARY selection，因此该能力报告不可用。触觉使用 `VIBRATOR_USAGE_TOUCH` 提交短振动，要求宿主声明系统振动权限；Requested 只表示系统接受请求，未授权和其他原生错误按正常失败返回。
+
+`scoop.window.hmos.HarmonyEditMenu` 在当前 ArkUI UIContext 中呈现原生按钮组成的编辑菜单，采用公共标准命令模板和调用方标签；没有系统专用菜单模板时，PreferSystem 按已有合同回退到 Standard。动作使用实时可用性并回到窗口 owner 执行。关闭或解绑先断开托管回调，原生节点在消失通知和 libuv 退休完成后释放。场景内拖放复用移动端接触捕获、payload 与 DropTarget 协商，只在同一个 Scoop 窗口中交付；可选预览使用实际 ArkUI 图像，不声明跨应用拖放能力。
+
 `scoop.window.asyncio.hmos.HarmonyEventLoopHost(loop)` 接受同一 NAPI 主线程的 `uv_loop_t`，只借用并监听 asyncio 的 `ReadableDescriptor`，不读取 eventfd 或关闭 epoll。安装失败不留下监听；移除先停止 `uv_poll`，在 `uv_close` 回调中交付一次完成，此后不能再进入 ready。宿主必须继续运行到 `EventLoopSession.onClosed`，不在主线程调用阻塞的 run。
 
 `scoop.window.asyncio.attachHarmonyWindow(loop, handler, onConnected, onClosed)` 返回 Closeable。在附着会话的根作用域中异步创建 HarmonyApplication / Window，再调用 `onConnected(application, window)`；窗口事件、绘制及输入继承该作用域，能够调用 `currentApplicationScope()`。宿主在 onConnected 中绑定仍然有效的 XComponent / context / Surface；连接前负责保留这些借用对象。关闭或业务失败开始退休窗口并取消根作用域，普通前后台和 Surface 重建不取消任务。onClosed 在 Window.Destroyed 已处理、子任务和 watch 已退休后调用一次；保留业务与清理失败，不让异常穿过 C 回调。关闭请求与所有窗口操作仍在 owner 线程进行。

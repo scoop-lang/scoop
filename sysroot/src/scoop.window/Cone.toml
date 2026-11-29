@@ -12,7 +12,7 @@ when = { os = ["darwin", "windows"] }
 
 [[sources]]
 path = "src/accessibility"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/identity.scoop"
@@ -60,27 +60,27 @@ when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/drag_drop/values.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/drag_drop/preview.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/menu/text_template.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/menu/placement.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/menu/image.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/input/haptic.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/input/contact.scoop"
@@ -88,19 +88,19 @@ when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/input/clipboard.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/input/clipboard_native.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/input/primary_selection.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/input/primary_native.scoop"
-when = { os = "ios" }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "src/input/pointer.scoop"
@@ -801,7 +801,7 @@ when = { os = "linux", env = "gnu" }
 
 [[native.sources]]
 path = "native/accessibility/tree.cpp"
-when = { os = ["windows", "ios"] }
+when = { os = ["windows", "ios", "hmos"] }
 
 [[native.sources]]
 path = "native/accessibility/tree.cpp"
@@ -809,7 +809,7 @@ when = { os = "linux", env = "gnu" }
 
 [[native.sources]]
 path = "native/accessibility/publication.cpp"
-when = { os = ["windows", "ios"] }
+when = { os = ["windows", "ios", "hmos"] }
 
 [[native.sources]]
 path = "native/accessibility/publication.cpp"
@@ -817,7 +817,7 @@ when = { os = "linux", env = "gnu" }
 
 [[native.sources]]
 path = "native/accessibility/text.cpp"
-when = { os = ["windows", "ios"] }
+when = { os = ["windows", "ios", "hmos"] }
 
 [[native.sources]]
 path = "native/accessibility/text.cpp"
@@ -825,7 +825,7 @@ when = { os = "linux", env = "gnu" }
 
 [[native.sources]]
 path = "native/accessibility/element.cpp"
-when = { os = ["windows", "ios"] }
+when = { os = ["windows", "ios", "hmos"] }
 
 [[native.sources]]
 path = "native/accessibility/element.cpp"
@@ -833,7 +833,7 @@ when = { os = "linux", env = "gnu" }
 
 [[native.sources]]
 path = "native/accessibility/grid.cpp"
-when = { os = ["windows", "ios"] }
+when = { os = ["windows", "ios", "hmos"] }
 
 [[native.sources]]
 path = "native/accessibility/grid.cpp"
@@ -1150,4 +1150,64 @@ when = { os = "hmos" }
 
 [[native.sources]]
 path = "native/hmos/unicode.cpp"
+when = { os = "hmos" }
+
+[[native.sources]]
+path = "native/hmos/accessibility/host.cpp"
+when = { os = "hmos" }
+
+[[native.sources]]
+path = "native/hmos/accessibility/projection.cpp"
+when = { os = "hmos" }
+
+[[native.sources]]
+path = "native/hmos/accessibility/query.cpp"
+when = { os = "hmos" }
+
+[[native.sources]]
+path = "native/hmos/accessibility/action.cpp"
+when = { os = "hmos" }
+
+[[sources]]
+path = "platform/mobile"
+when = { os = ["ios", "hmos"] }
+
+[[native.sources]]
+path = "native/hmos/clipboard.cpp"
+when = { os = "hmos" }
+
+[[native.sources]]
+path = "native/hmos/interaction.cpp"
+when = { os = "hmos" }
+
+[[native.sources]]
+path = "native/hmos/overlay.cpp"
+when = { os = "hmos" }
+
+[[native.sources]]
+path = "native/hmos/edit_menu.cpp"
+when = { os = "hmos" }
+
+[[native.sources]]
+path = "native/hmos/drag.cpp"
+when = { os = "hmos" }
+
+[[native.libraries]]
+name = "pasteboard"
+kind = "dynamic"
+when = { os = "hmos" }
+
+[[native.libraries]]
+name = "udmf"
+kind = "dynamic"
+when = { os = "hmos" }
+
+[[native.libraries]]
+name = "ohvibrator.z"
+kind = "dynamic"
+when = { os = "hmos" }
+
+[[native.libraries]]
+name = "pixelmap"
+kind = "dynamic"
 when = { os = "hmos" }

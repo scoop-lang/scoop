@@ -28,6 +28,7 @@ hmos = [
     "scoop.url",
     "scoop.graphics", "scoop.graphics.svg", "scoop.graphics.text", "scoop.icons.lucide",
     "scoop.window", "scoop.surface", "scoop.window.asyncio",
+    "scoop.ui", "scoop.ui.component", "scoop.ui.style", "scoop.ui.style.shadcn",
 ]
 ios = [
     "scoop.asyncio", "scoop.charset", "scoop.cli", "scoop.compression", "scoop.concurrent",

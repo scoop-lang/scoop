@@ -47,6 +47,12 @@ struct SWHApplication {
   SWInteractionPreferences preferences = sw_unknown_preferences();
 };
 struct SWHText;
+namespace swhax {
+class Host;
+}
+namespace swh {
+class Overlay;
+}
 struct SWHWindow {
   SWHApplication *app = nullptr;
   int64_t identity = 0;
@@ -66,6 +72,8 @@ struct SWHWindow {
   int64_t modifiers = 0;
   void *renderer = nullptr;
   SWHText *editor = nullptr;
+  std::weak_ptr<swhax::Host> accessibility;
+  swh::Overlay *editMenu = nullptr, *dragPreview = nullptr;
 };
 
 SWHSnapshot swh_snapshot(SWHWindow *window);
@@ -82,6 +90,10 @@ SWHWindow *swh_find(OH_NativeXComponent *component);
 void swh_text_close(SWHWindow *window);
 void swh_text_deactivate(SWHWindow *window);
 void swh_text_configure(SWHWindow *window);
+int swh_ax_bind(SWHWindow *window);
+void swh_ax_unbind(SWHWindow *window);
+void swh_ax_refresh(SWHWindow *window);
+void swh_overlay_unbind(SWHWindow *window);
 [[noreturn]] void swh_failure(const char *message);
 extern "C" void scoop_window_hmos_scene_unbind(void *pointer);
 #endif
