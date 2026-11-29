@@ -6,7 +6,7 @@ Darwin、Linux GNU／musl 与 Windows IOCP 后端、宿主接入和消费者迁�
 
 ## 1. 决策与范围
 
-公共 `EventLoop` 继续表示异步 I/O 服务。提供 `PlatformEventLoop` 作为默认实现，macOS 使用系统 libdispatch，Linux 使用 io_uring 与 liburing，Windows 使用 IOCP。任务树、取消结果选择、buffer 借用、资源关闭和 continuation 恢复共用一份 Scoop 实现；平台后端只负责原生操作及其真实完成。
+公共 `EventLoop` 继续表示异步 I/O 服务。提供 `PlatformEventLoop` 作为默认实现，macOS 和 iOS 使用系统 libdispatch，Linux 使用 io_uring 与 liburing，Windows 使用 IOCP。任务树、取消结果选择、buffer 借用、资源关闭和 continuation 恢复共用一份 Scoop 实现；平台后端只负责原生操作及其真实完成。
 
 同一个实现支持两种驱动方式：命令行程序用现有同步 `run`；GUI 用 `attach` 把非阻塞处理接入宿主主循环。AppKit／其他 GUI 主循环继续负责窗口、输入、菜单和显示刷新，EventLoop 不接管这些职责。
 
@@ -102,7 +102,7 @@ mailbox 的执行通过根协程自己的 continuation 恢复完整 Context；�
 
 该协议只要求宿主提供对应原生通知资源的监听和注销完成，不要求 timer、worker pool 或通用 `dispatch` 接口。后端用自己的统一通知资源把命令、完成和计时到期接入这个入口。
 
-Darwin 的内置 `MainDispatchHost` 用主 dispatch queue 上的 READ source 观察通知 pipe，沿已有 FFI callback 桥进入共享处理；cancel handler 负责移除完成。它适用于正常服务主 dispatch queue 的 AppKit／CFRunLoop 宿主，不调用永不返回的 `dispatch_main()`。自定义 run-loop mode、模态和嵌套循环的服务时机由宿主决定；需要其他 mode 行为的 GUI 层实现同一 host 协议，不能宣称任意 mode 都自动获得主队列服务。Apple 对主队列与主循环的关系见 [queue.h](https://github.com/apple-oss-distributions/libdispatch/blob/main/dispatch/queue.h)。
+Darwin 的内置 `MainDispatchHost` 用主 dispatch queue 上的 READ source 观察通知 pipe，沿已有 FFI callback 桥进入共享处理；cancel handler 负责移除完成。它适用于正常服务主 dispatch queue 的 AppKit、UIKit／CFRunLoop 宿主，不调用永不返回的 `dispatch_main()`。自定义 run-loop mode、模态和嵌套循环的服务时机由宿主决定；需要其他 mode 行为的 GUI 层实现同一 host 协议，不能宣称任意 mode 都自动获得主队列服务。Apple 对主队列与主循环的关系见 [queue.h](https://github.com/apple-oss-distributions/libdispatch/blob/main/dispatch/queue.h)。
 
 Linux 的 GUI 层把通知 eventfd 加入自己已有的 fd watch。Wayland 连接继续由 GUI 层遵守 libwayland 的 prepare／read／cancel 协议；X11、窗口事件和渲染也不转给 asyncio。参见 [Wayland 外部事件循环接口](https://wayland.freedesktop.org/docs/html/apb.html)。
 
@@ -216,7 +216,9 @@ loop 生命周期为 `Created → Running → Stopping → Draining → Detachin
 
 错误统一保留实际来源：POSIX syscall 立即保存 errno，io_uring 的负结果取相反数形成 `PosixErrno`；DNS 保留 `AddressResolution` 与 `EAI_SYSTEM` 的 errno。正常 timer 到期的 `-ETIME` 解码为到期，不报 I/O 失败；Job 取消和 `IoClosedException` 仍由共享层决定。最终后端不产生 `.Libuv` 错误；清理平台库中该枚举项须与全部实际消费者迁移一起进行，不伪造 UV 错误码来维持内部测试。
 
-## 7. macOS：libdispatch 后端
+## 7. macOS 与 iOS 的 libdispatch 后端
+
+iOS 的两种 arm64 目标复用 Darwin 的 socket、文件、目录与 DNS 路径，由 UIKit 主队列驱动场景。桌面目标另提供 TTY、PTY 及进程监听。[iOS 接口与验证](../scoop-ios/LIBRARY-PORT-PLAN.md)
 
 每个 loop 有一条串行 I/O dispatch queue，负责 endpoint、source 与请求的原生状态。串行 queue 不等于固定线程；其 event／cancel handler 都只执行 C、发布完成，不运行 Scoop 用户代码。owner 的 submit／cancel 通过 `dispatch_async_f` 等 C 入口入队，不用 `dispatch_sync` 等待 owner 与 I/O queue 互相返回。
 

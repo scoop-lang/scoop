@@ -127,9 +127,9 @@ struct User(val name: String, val note: String? = None) {
 
 ## 文件、终端与资源
 
-对仅在部分目标发布的 Cone，在 `Cone.toml` 对直接依赖和使用相应 import 的源集设置相同的 `when` 条件。比如 `scoop.os.nix` 选择 `os = ["darwin", "linux"]`，iOS 真机与模拟器选择 `os = "ios"`。
+对仅在部分目标发布的 Cone，在 `Cone.toml` 对直接依赖和使用相应 import 的源集设置相同的 `when` 条件。比如 `scoop.os.nix` 选择 `os = ["darwin", "ios", "linux"]`，iOS 真机与模拟器选择 `os = "ios"`。
 
-iOS 应用从源码构建 `scoop.platform` 后可使用路径和文件、标准流和管道、缓冲区、线程同步和时钟。读取随包文件时，由宿主从 `NSBundle` 取得资源路径，临时文件使用 `createTempFile()`。进程启动、PTY、网络和系统随机数属于当前桌面源集合。[本地构建与宿主示例](../../../tests/ios-native-app/README.md)
+iOS 组件提供文件、流、线程同步、时钟、系统随机数和 IPv4／IPv6 网络。UIKit 场景通过 `attachUIKitScene` 使用当前循环，在其协程中用 `currentEventLoop().openFile` 或 `withHttpClient` 读写容器文件和发起前台 HTTPS 请求。读取随包文件时，由宿主从 `NSBundle` 取得资源路径，临时文件使用 `createTempFile()`。终端协议可通过显式字节流使用。控制终端和子进程由桌面目标提供。[本地构建与宿主示例](../../../tests/ios-native-app/README.md)
 
 从 `io/files` 查 `Path`、`OsString` 和文本／字节操作；从 `io/resources` 查正常与异常路径的关闭。路径表示、编码和字符串不是可任意互换的类型。只清理当前任务实际创建的临时资源。
 

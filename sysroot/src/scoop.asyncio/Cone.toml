@@ -8,23 +8,19 @@ kind = "library"
 
 [[sources]]
 path = "src"
-when = { os = ["darwin", "linux", "windows"] }
+when = { os = ["darwin", "ios", "linux", "windows"] }
 
 [[sources]]
-path = "src/loop"
-when = { os = "ios" }
+path = "platform/desktop"
+when = { os = ["darwin", "linux", "windows"] }
 
 [[sources]]
 path = "platform/ios"
 when = { os = "ios" }
 
 [[sources]]
-path = "platform/unix/notification.scoop"
-when = { os = "ios" }
-
-[[sources]]
 path = "platform/unix"
-when = { os = ["darwin", "linux"] }
+when = { os = ["darwin", "ios", "linux"] }
 
 [[sources]]
 path = "platform/darwin"
@@ -37,6 +33,42 @@ when = { os = "windows" }
 [[test.sources]]
 path = "tests"
 when = { os = ["darwin", "linux", "windows"] }
+
+[[test.sources]]
+path = "tests/dns"
+when = { os = "ios" }
+
+[[test.sources]]
+path = "tests/files"
+when = { os = "ios" }
+
+[[test.sources]]
+path = "tests/streams"
+when = { os = "ios" }
+
+[[test.sources]]
+path = "tests/socks5"
+when = { os = "ios" }
+
+[[test.sources]]
+path = "tests/tcp"
+when = { os = "ios" }
+
+[[test.sources]]
+path = "tests/udp"
+when = { os = "ios" }
+
+[[test.sources]]
+path = "tests/loop/native_pool.scoop"
+when = { os = "ios" }
+
+[[test.sources]]
+path = "tests/loop/executor_support.scoop"
+when = { os = "ios" }
+
+[[test.sources]]
+path = "tests/native_errors.scoop"
+when = { os = "ios" }
 
 [[test.sources]]
 path = "test-platform/darwin"
@@ -53,6 +85,10 @@ when = { os = ["darwin", "linux"] }
 [[test.sources]]
 path = "test-platform/windows"
 when = { os = "windows" }
+
+[[test.sources]]
+path = "test-platform/desktop"
+when = { os = ["darwin", "linux", "windows"] }
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
@@ -79,7 +115,7 @@ path = "native/common/batch.c"
 
 [[native.sources]]
 path = "native/common/tcp_batch.c"
-when = { os = ["darwin", "linux", "windows"] }
+when = { os = ["darwin", "ios", "linux", "windows"] }
 
 [[native.sources]]
 path = "native/common/deadline.c"
@@ -87,31 +123,31 @@ when = { os = ["darwin", "ios", "linux"] }
 
 [[native.sources]]
 path = "native/common/directory.c"
-when = { os = ["darwin", "linux", "windows"] }
+when = { os = ["darwin", "ios", "linux", "windows"] }
 
 [[native.sources]]
 path = "native/common/directory_next.c"
-when = { os = ["darwin", "linux", "windows"] }
+when = { os = ["darwin", "ios", "linux", "windows"] }
 
 [[native.sources]]
 path = "native/common/file_control.c"
-when = { os = ["darwin", "linux", "windows"] }
+when = { os = ["darwin", "ios", "linux", "windows"] }
 
 [[native.sources]]
 path = "native/common/file_io.c"
-when = { os = ["darwin", "windows"] }
+when = { os = ["darwin", "ios", "windows"] }
 
 [[native.sources]]
 path = "native/common/file_metadata.c"
-when = { os = ["darwin", "linux", "windows"] }
+when = { os = ["darwin", "ios", "linux", "windows"] }
 
 [[native.sources]]
 path = "native/common/file_open.c"
-when = { os = ["darwin", "linux", "windows"] }
+when = { os = ["darwin", "ios", "linux", "windows"] }
 
 [[native.sources]]
 path = "native/common/file_temporary.c"
-when = { os = ["darwin", "linux"] }
+when = { os = ["darwin", "ios", "linux"] }
 
 [[native.sources]]
 path = "native/common/work.c"
@@ -178,23 +214,23 @@ when = { os = "windows" }
 
 [[native.sources]]
 path = "native/common/temporary.c"
-when = { os = ["darwin", "linux", "windows"] }
+when = { os = ["darwin", "ios", "linux", "windows"] }
 
 [[native.sources]]
 path = "native/common/paths.c"
-when = { os = ["darwin", "linux", "windows"] }
+when = { os = ["darwin", "ios", "linux", "windows"] }
 
 [[native.sources]]
 path = "native/common/resolve.c"
-when = { os = ["darwin", "linux", "windows"] }
+when = { os = ["darwin", "ios", "linux", "windows"] }
 
 [[native.sources]]
 path = "native/common/strings.c"
-when = { os = ["darwin", "linux", "windows"] }
+when = { os = ["darwin", "ios", "linux", "windows"] }
 
 [[native.sources]]
 path = "native/darwin/endpoint.c"
-when = { os = "darwin" }
+when = { os = ["darwin", "ios"] }
 
 [[native.sources]]
 path = "native/darwin/host.c"
@@ -210,11 +246,11 @@ when = { os = ["darwin", "ios"] }
 
 [[native.sources]]
 path = "native/darwin/socket_create.c"
-when = { os = "darwin" }
+when = { os = ["darwin", "ios"] }
 
 [[native.sources]]
 path = "native/darwin/socket_io.c"
-when = { os = "darwin" }
+when = { os = ["darwin", "ios"] }
 
 [[native.sources]]
 path = "native/darwin/timer.c"

@@ -1,6 +1,8 @@
 # iOS 系统库的移植缺口
 
-2026-11-29 核对 `main`（`d1417f602`）。`sysroot/src` 下有 50 个顶层系统 Cone，iOS 组件为设备和模拟器各选入同样的 32 个。本机已安装的 `0.0.0-dev.20261129`（`78b5c6c96`）两端也各有这 32 份 `.slib`。普通应用目前能处理文件、JSON、URL 和密码学数据，最大的缺口是异步文件、网络及其上层的 HTTP 客户端。[系统库清单](../../scripts/release.toml) · [目标准备](../../scripts/prepare_sysroot.py) · [iOS 组件打包](../../scripts/package_toolchain.py)
+本文保留移植前的调查结果。现行两个 iOS 目标各交付 43 个系统 Cone，已完成的移植和待真机验收的项目见[实施计划](LIBRARY-PORT-PLAN.md)。
+
+2026-11-29 核对 `main`（`d1417f602`）。`sysroot/src` 下有 50 个顶层系统 Cone，iOS 组件为设备和模拟器各选入同样的 32 个。本机已安装的 `0.0.0-dev.20261129`（`78b5c6c96`）两端也各有这 32 份 `.slib`。该基线下的普通应用能处理文件、JSON、URL 和密码学数据，最大的缺口是异步文件、网络及其上层的 HTTP 客户端。[系统库清单](../../scripts/release.toml) · [目标准备](../../scripts/prepare_sysroot.py) · [iOS 组件打包](../../scripts/package_toolchain.py)
 
 ## 已交付的 32 个 Cone
 
@@ -21,7 +23,7 @@
 | 2 | `tls`、`tls.asyncio` | 同步 TLS 的 IP 对端名同样引用 `IpAddress`。OpenSSL 的 iOS 准备脚本已生成 `libcrypto.a` 和 `libssl.a`，组件目前只装前者。系统信任后端及 Security、CoreFoundation 的清单条件只选 macOS。异步 TLS 的 CA 文件重载还调用 `EventLoop.openFile`。[OpenSSL 准备](../../scripts/build_openssl.py) · [TLS 清单](../../sysroot/src/scoop.tls/Cone.toml) · [CA 文件入口](../../sysroot/src/scoop.tls.asyncio/src/context.scoop) |
 | 2 | `http.client`、`http.server` | 两端都消费上述协议、压缩和 TLS 库。客户端另需异步 DNS/TCP、代理连接、重试抖动用的 `SystemRandom`，以及磁盘缓存、断点下载用的异步文件和目录。服务端还需要监听、接受连接及文件响应。前台请求可以用独立测试服务验收，实施客户端不用等待服务端移植。[客户端清单](../../sysroot/src/scoop.http.client/Cone.toml) · [重试延时](../../sysroot/src/scoop.http.client/src/retry/delay.scoop) · [磁盘缓存](../../sysroot/src/scoop.http.client/src/cache/disk.scoop) · [服务端清单](../../sysroot/src/scoop.http.server/Cone.toml) |
 | 1 | `os.nix` | 当前只为 macOS/Linux 选择源码。现有 C 后端的 `stat`、`lstat` 和 `mkfifo` 通过了两个 iOS SDK 的语法检查。若应用需要 Unix 元数据或 FIFO，还需在应用容器中验证成功路径与实际错误。[Unix 文件实现](../../sysroot/src/scoop.os.nix/native/files.c) · [公开接口](../../sysroot/src/scoop.os.nix/src/files.scoop) |
-| 3 | `terminal`、`terminal.asyncio`、`readline` | `terminal` 在模拟器目标可从源码编出 `.slib`，但调用 `TerminalSession.open()` 的应用链接时缺少 `_scoop_platform_terminal_close`。终端会话、异步 TTY 和行编辑依赖终端设备或作业控制。内存里的 ANSI 命令与输入解析可由终端模拟器类应用按需复用。[终端原生声明](../../sysroot/src/scoop.terminal/src/internal/platform/native.scoop) · [内存输入解析示例](../../sysroot/src/scoop.terminal/examples/parse_input.scoop) · [Readline 规范](../specs/SCOOP-READLINE-SPEC.md) |
+| 3 | `terminal`、`terminal.asyncio`、`readline` | `terminal` 在模拟器目标可从源码编出 `.slib`，但调用 `TerminalSession.open()` 的应用链接时缺少 `_scoop_platform_terminal_close`。终端会话、异步 TTY 和行编辑依赖终端设备或作业控制。内存里的 ANSI 命令与输入解析可由终端模拟器类应用按需复用。[终端原生声明](../../sysroot/src/scoop.terminal/platform/desktop/internal/platform/native.scoop) · [内存输入解析示例](../../sysroot/src/scoop.terminal/examples/parse_input.scoop) · [Readline 规范](../specs/SCOOP-READLINE-SPEC.md) |
 | 4 | `desktop`、`tray`、`ui.component.desktop`、`ui.component.tray` | 桌面窗口集成、系统托盘及相应组件。移动端文件选择或通知有不同的宿主入口，已有 UI 方案记录了按实际调用方接入的范围。[移动端接口取舍](../ui/IOS-PORT.md#三个库的接口取舍) |
 | 3 | `os.linux`、`os.macos`、`os.windows` | 各自提供 Linux 事件计数器、macOS 目录事件和 Windows 注册表，按所属操作系统交付。[操作系统扩展规范](../specs/SCOOP-OS-SPEC.md) |
 
@@ -36,7 +38,7 @@
 | 压缩和 HTTP 编解码 | 在同步网络和异步资源关闭的基础上，再选入 `scoop.asyncio` 的 `src/streams.scoop`。沿用仓库固定的上游源码、补丁和静态库配置，用 CMake 的 `iOS`、对应 SDK、arm64 和 17.0 构建 nghttp2、zstd、zlib-ng、Brotli。两端均生成所需的六个原生归档，分别抽取对象核对 Mach-O 平台与部署版本。`compression`、`http`、`http.asyncio` 均生成两端的 `.slib`。模拟器完成 zstd、gzip、Brotli 的字节往返，解出 HTTP/1.1 请求并读到结束事件，也从 nghttp2 客户端读到 HTTP/2 连接前言。[异步字节流](../../sysroot/src/scoop.asyncio/src/streams.scoop) · [压缩准备脚本](../../scripts/build_compression.py) · [nghttp2 准备脚本](../../scripts/build_nghttp2.py) |
 | 同步 TLS 与系统信任 | 在目标开发库中使用已有的 `libssl.a`，为 iOS 选入已有 Apple 验证源与两个系统 framework。模拟器通过 TCP 连接本地 TLS 服务。显式信任测试 CA 且名称为 `localhost` 时握手成功，错误的主机名得到验证失败，使用系统信任时同一张自签证书也被拒绝。在同一原型上构建 `tls.asyncio`，首个错误定位到 `context.scoop` 的 CA 文件重载，iOS 的 `EventLoop` 缺少 `openFile`。[Apple 验证后端](../../sysroot/src/scoop.tls/native/verification_darwin.c) · [Apple 信任评估接口](https://developer.apple.com/documentation/security/sectrustevaluatewitherror%28_%3A_%3A%29) |
 
-异步传输还有两处需要改源码。iOS 的完成事件当前只解码计时成功和 POSIX 错误，文件和网络还会返回字节数、EOF、新句柄、地址和数据报。现有 Darwin 后端的文件、socket 与 dispatch 等 18 份候选 C 源通过了两个 SDK 的语法检查，但共享端点关闭函数仍引用 `scoop_terminal_close`。接入文件和网络时应按实际资源类型关闭，并保持 UIKit 主循环上的取消、唤醒及资源回收。[iOS 完成事件](../../sysroot/src/scoop.asyncio/platform/ios/completion.scoop) · [已有 I/O 完成事件](../../sysroot/src/scoop.asyncio/src/native_loop.scoop) · [Darwin 端点关闭](../../sysroot/src/scoop.asyncio/native/darwin/endpoint.c)
+异步传输还有两处需要改源码。iOS 的完成事件当前只解码计时成功和 POSIX 错误，文件和网络还会返回字节数、EOF、新句柄、地址和数据报。现有 Darwin 后端的文件、socket 与 dispatch 等 18 份候选 C 源通过了两个 SDK 的语法检查，但共享端点关闭函数仍引用 `scoop_terminal_close`。接入文件和网络时应按实际资源类型关闭，并保持 UIKit 主循环上的取消、唤醒及资源回收。[基线 iOS 完成事件](https://github.com/scoop-lang/scoop/blob/d1417f6028637dc245367f9bd5bc93b9640f6769/sysroot/src/scoop.asyncio/platform/ios/completion.scoop) · [已有 I/O 完成事件](../../sysroot/src/scoop.asyncio/src/native_loop.scoop) · [Darwin 端点关闭](../../sysroot/src/scoop.asyncio/native/darwin/endpoint.c)
 
 系统随机数是另一处小改动。现有 `random.c` 在两个 iOS SDK 上均编译失败，缺少 `<sys/random.h>`。改用 `SecRandomCopyBytes(kSecRandomDefault, …)` 的 C 探针在两端链接成功，在模拟器请求 32 字节得到成功状态。它可以在原有 `SystemRandom` 接口下提供 iOS 熵源。`crypto.secureRandomBytes` 已有独立的 OpenSSL 实现。[平台熵源](../../sysroot/src/scoop.platform/native/random.c) · [crypto 随机接口](../../sysroot/src/scoop.crypto/src/digest.scoop) · [Apple 随机数接口](https://developer.apple.com/documentation/security/randomization-services)
 

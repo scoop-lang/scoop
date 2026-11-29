@@ -210,12 +210,28 @@ def collect_ios_libraries(root, sysroot):
     for target in IOS_TARGETS:
         notices = sysroot / "lib" / target / NOTICE_DIRECTORY
         collector.add("Rust-std-" + target, "See included documents", sorted(notices.iterdir()))
-    for name in ("ryu", "libbacktrace", "openssl", "uriparser", "pcre2", "text_backend", "skia"):
+    for name in (
+        "ryu",
+        "libbacktrace",
+        "openssl",
+        "uriparser",
+        "pcre2",
+        "text_backend",
+        "skia",
+        "zstd",
+        "zlib-ng",
+        "brotli",
+        "llhttp",
+        "nghttp2",
+        "publicsuffix",
+    ):
         collector.add(name, "See included documents", license_files(sysroot / "vendor" / name))
     collect_text_packages(collector, sysroot / "vendor/text_backend")
     collector.add(
         "Lucide", "ISC and included MIT notices", license_files(sysroot / "src/scoop.icons.lucide")
     )
+    for name in ("scoop.terminal", "scoop.readline"):
+        collector.add(name, "See included documents", license_files(sysroot / "src" / name))
     collector.finish()
 
 

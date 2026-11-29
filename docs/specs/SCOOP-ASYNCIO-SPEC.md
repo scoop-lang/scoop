@@ -4,7 +4,7 @@
 
 第 1～10 节规定公共 I/O 语义，第 11 节规定平台后端与宿主接入合同。实施状态与验证范围见 [实施记录](../asyncio-backends/PROGRESS.md)。详细拆分、平台映射与验收见 [EventLoop 后端设计](../asyncio-backends/DESIGN.md)。
 
-iOS 的目标集合公开 `eventLoop`、`currentEventLoop`、`executor`、`sleep`、`schedule` 及 `EventLoopSession`。场景在主线程通过 `MainDispatchHost` 附着既有循环，普通回调和计时恢复沿用同一 owner，关闭时取消整棵 Job 树并等待已登记的工作退出。桌面文件、网络和终端操作仍按各自目标选入。
+iOS 设备和模拟器使用 Darwin libdispatch，提供单循环的异步资源、字节流、文件与目录、DNS、TCP、SOCKS5、UDP 和计时操作。UIKit 场景在主线程通过 `MainDispatchHost` 附着循环。阻塞文件和解析工作由 worker 执行，完成、取消和借用退休由所属 loop 仲裁。场景断开时请求关闭，宿主驱动到全部工作退休并收到一次 `onClosed`。控制终端、伪终端和子进程仅由桌面目标提供。
 
 ## 1. 分层与目标
 

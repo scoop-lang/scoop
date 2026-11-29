@@ -3,14 +3,9 @@ package scoop.readline
 import scoop.readline.history.*
 import scoop.platform.fs.Path
 import scoop.platform.io.*
-import scoop.platform.env.environmentVariable
-import scoop.terminal.TerminalSession
-import scoop.terminal.StandardStream
-import scoop.terminal.isTerminal
 import scoop.terminal.event.KeyEvent
-import scoop.time.Duration
 
-/** A reusable Unix line editor with pluggable history and independent extension callbacks. */
+/** A reusable line editor with pluggable history and independent extension callbacks. */
 public class Editor public constructor(
     public val config: Config = readlineConfig(),
     public val history: History = FileHistory(config)
@@ -28,6 +23,7 @@ public class Editor public constructor(
     public fun createExternalPrinter(): ExternalPrinter {
         when (printer) {
             case Some(val value) -> return value
+
             case None -> {
                 val value = ExternalPrinter()
                 printer = Some(value)
@@ -38,17 +34,16 @@ public class Editor public constructor(
 
     /** Creates the event-driven editor used by the terminal adapter. */
     public fun start(initial: String = "", cursor: Long = initial.charLength): EditingSession {
-        val session =
-            EditingSession(
-                config,
-                history,
-                initial,
-                cursor,
-                completer,
-                hinter,
-                highlighter,
-                validator
-            )
+        val session = EditingSession(
+            config,
+            history,
+            initial,
+            cursor,
+            completer,
+            hinter,
+            highlighter,
+            validator
+        )
         session.kills = killRing
         session.printer = printer
         for (binding in bindings)
@@ -62,8 +57,7 @@ public class Editor public constructor(
     }
     /** Binds a literal key sequence to a context-dependent command. */
     public fun bindSequence(keys: Array<KeyEvent>, handler: (LineBuffer, Context) -> Command) {
-        if (keys.size == 0L)
-            throw IllegalArgumentException(Some("empty key sequence"))
+        if (keys.size == 0L) throw IllegalArgumentException(Some("empty key sequence"))
         removeBinding(bindings, keys)
         bindings.add(KeyBinding(keys.toArray(), handler))
     }
@@ -71,31 +65,16 @@ public class Editor public constructor(
     /** Removes an exact custom key sequence from subsequent editing sessions. */
     public fun unbindSequence(keys: Array<KeyEvent>): Boolean = removeBinding(bindings, keys)
 
-    /** Reads a line, selecting terminal editing or redirected-stream input automatically. */
+    /** Reads a line, selecting terminal editing when available or reading from standard input. */
     public fun readLine(
         prompt: String = "",
         initial: String = "",
         cursor: Long = initial.charLength
     ): String {
-        if (active)
-            throw IllegalStateException(Some("editor is already reading"))
+        if (active) throw IllegalStateException(Some("editor is already reading"))
         active = true
         try {
-            val term = environmentVariable("TERM")
-            val dumb = term != None && term!!.display() == "dumb"
-            if (!isTerminal(StandardStream.Input) || dumb) {
-                return readLineFrom(
-                    standardInput,
-                    standardOutput,
-                    if (dumb)
-                        prompt
-                    else
-                        ""
-                )
-            }
-            return TerminalSession.open(
-                Duration.milliseconds(config.keySequenceTimeoutMilliseconds)
-            ).use { terminal -> readTerminal(terminal, prompt, start(initial, cursor)) }
+            return readDefaultLine(prompt, initial, cursor)
         } finally {
             active = false
         }
@@ -110,8 +89,7 @@ public class Editor public constructor(
         val buffer = LineBuffer()
         while (true) {
             val input = source.readLine()
-            if (input == None)
-                throw ReadlineEofException()
+            if (input == None) throw ReadlineEofException()
             for (character in input!!) {
                 if (character == '\b' || character == '\u007f') {
                     buffer.replace(buffer.previous(buffer.cursor), buffer.cursor, "")
@@ -124,16 +102,17 @@ public class Editor public constructor(
                         output.writeText(message!!);
                         output.flush()
                     }
-                    if (config.autoAddHistory)
-                        history.add(buffer.text)
+                    if (config.autoAddHistory) history.add(buffer.text)
                     return buffer.text
                 }
+
                 case Invalid(val message) -> {
                     if (message != None) {
                         output.writeText(message!!);
                         output.flush()
                     }
                 }
+
                 case Incomplete -> buffer.insert("\n")
             }
         }
@@ -154,8 +133,7 @@ public class Editor public constructor(
 
     private fun persistentHistory(): PersistentHistory {
         val backend = history
-        if (backend is PersistentHistory)
-            return backend
+        if (backend is PersistentHistory) return backend
         throw IllegalStateException(Some("history backend has no persistence capability"))
     }
 }

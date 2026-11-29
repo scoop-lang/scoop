@@ -14,9 +14,6 @@ internal struct NativeTtySizeResult(val size: NativeTtySize, val status: NativeI
 @Extern(name = "scoop_io_tty_open")
 internal fun nativeTtyOpen(loop: Ptr<Unit>, id: Long): Int
 
-@Extern(name = "scoop_io_tty_close")
-internal fun nativeTtyClose(tty: Ptr<Unit>, id: Long): Int
-
 @Extern(name = "scoop_io_tty_receive")
 internal fun nativeTtyReceive(
     tty: Ptr<Unit>,

@@ -4,7 +4,7 @@
 
 ## 1. Cone、格式与后端
 
-提供独立的普通 Cone `scoop:scoop.compression:0.1.0`，依赖 core、std、platform、asyncio。内存 API、同步流和异步流在同一个 Cone 中交付；异步声明位于 `scoop.compression.asyncio`，不再拆出第二个压缩 Cone。各入口共享一套 native codec，不依赖 HTTP，也不解释 Content-Encoding。
+提供独立的普通 Cone `scoop:scoop.compression:0.1.0`，依赖 core、std、platform、asyncio。内存 API、同步流和异步流在同一个 Cone 中交付；异步声明位于 `scoop.compression.asyncio`，不再拆出第二个压缩 Cone。iOS 设备与模拟器分别使用为本目标 SDK 构建的三个后端。各入口共享一套 native codec，不依赖 HTTP，也不解释 Content-Encoding。
 
 | 格式 | 固定后端 | 本期用途 |
 | --- | --- | --- |

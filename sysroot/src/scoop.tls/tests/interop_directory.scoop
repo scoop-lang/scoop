@@ -1,0 +1,17 @@
+package scoop.tls
+
+import scoop.tests.scoop.crypto.testdata.*
+import scoop.platform.fs.*
+
+internal class InteropDirectory : Disposable {
+    val path: Path = createTempDirectory(prefix = "scoop-openssl-peer-")
+    fun child(name: String): Path = path.resolve(Path.fromString(name))
+    fun certificates() {
+        child("root.pem").writeText(rootPem())
+        child("server.pem").writeText(serverPem() + intermediatePem())
+        child("server-key.pem").writeText(serverKeyPem())
+    }
+    public override fun dispose() {
+        path.deleteRecursively()
+    }
+}

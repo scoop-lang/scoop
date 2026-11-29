@@ -485,6 +485,13 @@ class ComponentArchiveTests(unittest.TestCase):
                     {
                         "scoop.core",
                         "scoop.os.ios",
+                        "scoop.os.nix",
+                        "scoop.readline",
+                        "scoop.terminal.asyncio",
+                        "scoop.http.client",
+                        "scoop.http.server",
+                        "scoop.tls.asyncio",
+                        "scoop.compression",
                         "scoop.crypto",
                         "scoop.regex",
                         "scoop.url",
@@ -494,6 +501,42 @@ class ComponentArchiveTests(unittest.TestCase):
                     }.issubset(order)
                 )
                 self.assertNotIn("scoop.desktop", order)
+                libraries = [
+                    package_toolchain.RUST_TEXT_LIBRARY,
+                    package_toolchain.SKIA_LIBRARY,
+                    "liburiparser.a",
+                    "libpcre2-8.a",
+                    "openssl/lib/libcrypto.a",
+                    "openssl/lib/libssl.a",
+                    "nghttp2/lib/libnghttp2.a",
+                    *(
+                        lib
+                        for package in package_toolchain.COMPRESSION_PACKAGES
+                        for lib in package["libraries"]
+                    ),
+                ]
+                args.prepared_sysroot = work / "prepared"
+                source = args.prepared_sysroot / "lib" / target
+                for name in libraries:
+                    path = source / name
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(target)
+                for variant in (
+                    "runtime",
+                    "runtime-stress",
+                    "runtime-startup-stats",
+                    "runtime-stress-startup-stats",
+                ):
+                    directory = source / variant
+                    directory.mkdir()
+                    (directory / "runtime.a").touch()
+                    (directory / "index.cbor").touch()
+                for cone in order:
+                    (source / f"{cone}.slib").touch()
+                component = work / "ios"
+                assemble_base_libraries(component, target, args, order)
+                for name in libraries:
+                    self.assertEqual((component / "lib" / target / name).read_text(), target)
 
     def test_packaging_builds_system_libraries_and_runtime(self):
         for target in (

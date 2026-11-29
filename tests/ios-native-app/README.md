@@ -47,6 +47,23 @@ xcrun devicectl device process launch --device "$DEVICE_ID" --console \
 
 使用 `dev.scoop.ios-probe.objc` 验证 Objective-C 宿主。在 Swift 启动命令末尾加 `-- --fail` 验证初始化异常返回。
 
+## UIKit 场景中的 HTTPS 与文件
+
+```sh
+python3 tests/ios-native-app/verify.py --network --include-device \
+  --simulator "$SIMULATOR_UUID" --sysroot "$SCOOP_SYSROOT" \
+  --work-dir target/ios-network-probe --linker "$LLVM_SYS_221_PREFIX/bin/lld"
+```
+
+宿主在回环临时端口建立 TLS 服务，通过 ALPN 协商 HTTP/2，用显式 CA 读取 gzip JSON、命中磁盘缓存，再用 HTTP/1.1 读取文件。下载请求在途时，脚本把模拟器切到「设置」，收到场景进入后台的通知后再切回应用，核对容器文件的内容。最后关闭仍有 TCP 读操作在等待的场景，核对主线程上的取消收尾和一次关闭通知。控制台依次输出 `scoop-ios-network-ready`、`scoop-ios-network-background` 和 `scoop-ios-network-ok`。容器内的 stat、lstat 与 FIFO 测试另输出 `scoop-ios-fifo-created` 或沙箱拒绝时的原始 errno。
+
+在上述模拟器命令增加 `--system-url "$HTTPS_URL"` 也会验证系统信任。设备构建在 `target/ios-network-probe/device/network.app`。使用匹配应用标识的开发签名和 provisioning profile 安装后，可传入一条设备信任且正文非空的 HTTPS 地址，额外核对系统信任和实际下载。看到 ready 后回到主屏，再重新打开同一应用，等待 `scoop-ios-system-https-ok` 和 `scoop-ios-network-ok`。
+
+```sh
+xcrun devicectl device process launch --device "$DEVICE_ID" --console \
+  --terminate-existing dev.scoop.ios-probe.network -- --lifecycle --system-url "$HTTPS_URL"
+```
+
 ## iOS 平台基础库
 
 用本地开发 sysroot 构建平台库，模拟器命令如下。设备切片使用 `aarch64-apple-ios`。这两份本地库供开发宿主消费。

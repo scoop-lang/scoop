@@ -22,6 +22,7 @@ path = "native/fence_work.c"
 
 [[native.sources]]
 path = "native/pty_child.c"
+when = { os = ["darwin", "linux", "windows"] }
 
 [[native.sources]]
 path = "native/socket.c"
@@ -101,3 +102,4 @@ when = { os = ["darwin", "linux"] }
 
 [[native.sources]]
 path = "native/tty_completion.c"
+when = { os = ["darwin", "linux", "windows"] }

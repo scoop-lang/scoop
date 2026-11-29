@@ -429,6 +429,9 @@ def assemble_base_libraries(root, target, args, cones):
             "libpcre2-8.a",
             SKIA_LIBRARY,
             "openssl/lib/libcrypto.a",
+            "openssl/lib/libssl.a",
+            "nghttp2/lib/libnghttp2.a",
+            *(library for package in COMPRESSION_PACKAGES for library in package["libraries"]),
         ):
             path = destination / library
             path.parent.mkdir(parents=True, exist_ok=True)

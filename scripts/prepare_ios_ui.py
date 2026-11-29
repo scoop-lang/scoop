@@ -31,6 +31,8 @@ def main():
     common = ["--target", target, "--jobs", str(args.jobs)]
     for script, directory, prefix, options in (
         ("build_openssl.py", "openssl", lib / "openssl", []),
+        ("build_nghttp2.py", "nghttp2", lib / "nghttp2", []),
+        ("build_compression.py", "compression", lib, []),
         ("build_uriparser.py", "uriparser", lib, []),
         ("build_pcre2.py", "pcre2", lib, []),
         ("build_text_backends.py", "text", lib, []),

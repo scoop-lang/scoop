@@ -1,4 +1,5 @@
 #include "endpoint.h"
+#include <TargetConditionals.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <unistd.h>
@@ -22,8 +23,13 @@ int scoop_io_nonblocking(int fd) {
 void scoop_io_endpoint_idle(ScoopIoEndpoint *endpoint) {
     if (!endpoint->closing || endpoint->active)
         return;
-    int status =
-        endpoint->terminal ? scoop_terminal_close(endpoint->terminal) : close(endpoint->fd);
+    int status;
+#if TARGET_OS_OSX
+    if (endpoint->terminal)
+        status = scoop_terminal_close(endpoint->terminal);
+    else
+#endif
+        status = close(endpoint->fd);
     int error = status < 0 ? errno : 0;
     scoop_io_complete(endpoint->loop, &endpoint->completion, -error);
 }
