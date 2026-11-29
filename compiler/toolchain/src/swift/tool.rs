@@ -1,8 +1,9 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use scoop_lir::DarwinPackedVersionV1;
+use scoop_lir::{DarwinPackedVersionV1, TargetArchitecture};
 use scoop_process::CommandExt;
+use scoop_target_data::{ApplePlatform, apple_architecture};
 
 use super::{NonZeroUsize, ResolvedTargetProfile, SwiftBuildRequest, ToolchainError, error};
 
@@ -10,7 +11,7 @@ pub(super) struct SwiftTools {
     swift: PathBuf,
     pub(super) root: PathBuf,
     pub(super) sdk: PathBuf,
-    architecture: &'static str,
+    architecture: TargetArchitecture,
     pub(super) minimum_os: DarwinPackedVersionV1,
 }
 
@@ -39,8 +40,7 @@ impl SwiftTools {
             .deployment()
             .map_err(error)?
             .minimum_os();
-        let architecture =
-            scoop_target_data::apple_architecture(target.lir_target().architecture());
+        let architecture = target.lir_target().architecture();
         Ok(Self {
             swift,
             root,
@@ -89,15 +89,27 @@ impl SwiftTools {
                     "--product",
                     &request.product,
                 ])
-                .arg("--arch")
-                .arg(self.architecture)
                 .arg("--sdk")
                 .arg(&self.sdk)
                 .arg("--toolchain")
                 .arg(&self.root)
                 .arg("--jobs")
                 .arg(jobs.to_string())
-                .env("MACOSX_DEPLOYMENT_TARGET", self.minimum_os.to_string());
+                .env(
+                    request.platform.deployment_variable(),
+                    self.minimum_os.to_string(),
+                );
+            match request.platform {
+                ApplePlatform::MacOs => command
+                    .arg("--arch")
+                    .arg(apple_architecture(self.architecture)),
+                // Xcode exports the target SDKROOT to build phases. SwiftPM
+                // must still compile and execute Package.swift for the host.
+                platform => command
+                    .env_remove("SDKROOT")
+                    .arg("--triple")
+                    .arg(platform.swift_triple(self.architecture, self.minimum_os)),
+            };
             if request.options.locked || request.shared_source {
                 command.arg("--force-resolved-versions");
             }

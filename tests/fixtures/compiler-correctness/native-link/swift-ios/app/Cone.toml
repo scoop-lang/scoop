@@ -1,0 +1,23 @@
+schema = 1
+
+[cone]
+group = "dev.swift"
+name = "mobile"
+version = "0.1.0"
+kind = "executable"
+
+[[native.swift]]
+package = "native"
+product = "MobileKit"
+linkage = "dynamic"
+format = "framework"
+bundle_id = "dev.scoop.MobileKit"
+when = { os = "ios" }
+
+[[native.libraries]]
+name = "CryptoKit"
+kind = "framework"
+
+[[native.libraries]]
+name = "Foundation"
+kind = "framework"

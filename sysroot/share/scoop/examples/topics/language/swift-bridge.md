@@ -1,12 +1,19 @@
 ## 运行
 
-仅在 macOS 上运行。按显示路径保存全部文件，在 Cone.toml 所在目录执行：
+在 macOS 上按显示路径保存全部文件，进入 Cone.toml 所在目录。
 
 ```sh
 scoop run --release .
 ```
 
-需要指定 Swift 工具链时，用 `--swift-toolchain /path/to/Toolchain.xctoolchain`。工具链必须支持正式 `@c` 和 Swift Build 后端。
+安装 iOS 目标组件后，同一个示例可以构建为模拟器程序并在已启动的模拟器中执行。
+
+```sh
+scoop build --release --target aarch64-apple-ios-sim -o ./swift-bridge-sim .
+xcrun simctl spawn booted "$PWD/swift-bridge-sim"
+```
+
+设备构建使用 `--target aarch64-apple-ios`。需要指定 Swift 工具链时，用 `--swift-toolchain /path/to/Toolchain.xctoolchain`。工具链必须支持正式 `@c` 和 Swift Build 后端。
 
 ## 预期结果
 

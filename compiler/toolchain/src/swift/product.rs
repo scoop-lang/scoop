@@ -1,6 +1,8 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use scoop_lir::DarwinPackedVersionV1;
+use scoop_target_data::ApplePlatform;
 use serde::{Deserialize, Serialize};
 
 use super::inputs::{Rule, Selection};
@@ -64,6 +66,7 @@ pub(super) fn publish(
     plan: &BuildPlan,
     selections: Vec<Selection>,
     mut dependencies: Vec<crate::NativeLibraryDependency>,
+    minimum_os: DarwinPackedVersionV1,
 ) -> Result<Produced, ToolchainError> {
     let bin = bin.canonicalize().map_err(error)?;
     let main = bin.join(format!(
@@ -134,6 +137,7 @@ pub(super) fn publish(
     required.extend(modules.required);
     required.extend(resources.required);
     Ok(Produced {
+        minimum_os: minimum_os.to_string(),
         product: SwiftProduct {
             producer_key: request.key,
             link_key,
@@ -256,37 +260,94 @@ pub(super) fn layout(
         error("framework requires a built Swift module with the same name as the product")
     })?;
     let key = layout_key(request, result)?;
-    Ok(with_resources(build_record::cached(&request.directory.join("layouts"), key, |layout: &Layout| outputs_exist(&layout.required), || {
-        let directory = tempfile::Builder::new().prefix("framework").tempdir_in(&request.directory).map_err(error)?;
-        let framework = directory.path().join(format!("{}.framework", request.product));
-        let version = framework.join("Versions/A");
-        let binary = version.join(&request.product);
-        let mut required = Vec::new();
-        copy(&result.product.output.binary, &binary, &mut required)?;
-        copy(module, &version.join("Modules").join(format!("{}.swiftmodule", request.product)), &mut required)?;
-        let plist = version.join("Resources/Info.plist");
-        std::fs::create_dir_all(plist.parent().expect("framework Resources")).map_err(error)?;
-        let xml = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?><!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\"><plist version=\"1.0\"><dict><key>CFBundleIdentifier</key><string>{bundle_id}</string><key>CFBundleName</key><string>{0}</string><key>CFBundleExecutable</key><string>{0}</string><key>CFBundlePackageType</key><string>FMWK</string></dict></plist>\n", xml_escape(&request.product));
-        std::fs::write(&plist, xml).map_err(error)?;
-        required.push(plist);
-        symlink(Path::new("A"), &framework.join("Versions/Current"))?;
-        for entry in [&request.product, "Resources", "Modules"] {
-            let link = framework.join(entry);
-            symlink(&Path::new("Versions/Current").join(entry), &link)?;
-            required.push(link);
-        }
-        if request.linkage == SwiftLinkage::Dynamic {
-            super::tool::run(std::process::Command::new("/usr/bin/install_name_tool").arg("-id").arg(format!("@rpath/{}.framework/Versions/A/{}", request.product, request.product)).arg(&binary))?;
-            super::tool::run(std::process::Command::new("/usr/bin/codesign").args(["--force", "--sign", "-"]).arg(&framework))?;
-            required.extend(Selection::read(framework.clone(), Rule::All)?.files().iter().cloned());
-        }
-        let mut product = result.product.clone();
-        product.output.format = request.format.clone(); product.output.library = framework; product.output.binary = binary;
-        product.producer_key = build_record::fingerprint(&(request.key.as_array(), &request.format))?;
-        product.link_key = build_record::fingerprint(&(result.product.link_key.as_array(), &request.format))?;
-        let _ = directory.keep();
-        Ok(Record { inputs: Vec::new(), result: Layout { product, required } })
-    })?.result.product, result))
+    let record = build_record::cached(
+        &request.directory.join("layouts"),
+        key,
+        |layout: &Layout| outputs_exist(&layout.required),
+        || {
+            let directory = tempfile::Builder::new()
+                .prefix("framework")
+                .tempdir_in(&request.directory)
+                .map_err(error)?;
+            let framework = directory
+                .path()
+                .join(format!("{}.framework", request.product));
+            let versioned = request.platform == ApplePlatform::MacOs;
+            let contents = if versioned {
+                framework.join("Versions/A")
+            } else {
+                framework.clone()
+            };
+            let binary = contents.join(&request.product);
+            let mut required = Vec::new();
+            copy(&result.product.output.binary, &binary, &mut required)?;
+            copy(
+                module,
+                &contents
+                    .join("Modules")
+                    .join(format!("{}.swiftmodule", request.product)),
+                &mut required,
+            )?;
+            let plist = if versioned {
+                contents.join("Resources/Info.plist")
+            } else {
+                contents.join("Info.plist")
+            };
+            std::fs::create_dir_all(plist.parent().expect("framework contents")).map_err(error)?;
+            let xml = framework_plist(
+                &request.product,
+                bundle_id,
+                request.platform,
+                &result.minimum_os,
+            );
+            std::fs::write(&plist, xml).map_err(error)?;
+            required.push(plist);
+            if versioned {
+                symlink(Path::new("A"), &framework.join("Versions/Current"))?;
+                for entry in [&request.product, "Resources", "Modules"] {
+                    let link = framework.join(entry);
+                    symlink(&Path::new("Versions/Current").join(entry), &link)?;
+                    required.push(link);
+                }
+            }
+            if request.linkage == SwiftLinkage::Dynamic {
+                let relative = binary
+                    .strip_prefix(directory.path())
+                    .expect("framework binary");
+                super::tool::run(
+                    std::process::Command::new("/usr/bin/install_name_tool")
+                        .arg("-id")
+                        .arg(format!("@rpath/{}", relative.display()))
+                        .arg(&binary),
+                )?;
+                super::tool::run(
+                    std::process::Command::new("/usr/bin/codesign")
+                        .args(["--force", "--sign", "-"])
+                        .arg(&framework),
+                )?;
+                required.extend(
+                    Selection::read(framework.clone(), Rule::All)?
+                        .files()
+                        .iter()
+                        .cloned(),
+                );
+            }
+            let mut product = result.product.clone();
+            product.output.format = request.format.clone();
+            product.output.library = framework;
+            product.output.binary = binary;
+            product.producer_key =
+                build_record::fingerprint(&(request.key.as_array(), &request.format))?;
+            product.link_key =
+                build_record::fingerprint(&(result.product.link_key.as_array(), &request.format))?;
+            let _ = directory.keep();
+            Ok(Record {
+                inputs: Vec::new(),
+                result: Layout { product, required },
+            })
+        },
+    )?;
+    Ok(with_resources(record.result.product, result))
 }
 
 fn with_resources(mut product: SwiftProduct, result: &Produced) -> SwiftProduct {
@@ -333,6 +394,42 @@ fn symlink(source: &Path, destination: &Path) -> Result<(), ToolchainError> {
         let _ = (source, destination);
         Err(error("Swift frameworks require a macOS host"))
     }
+}
+
+fn framework_plist(
+    name: &str,
+    bundle_id: &str,
+    platform: ApplePlatform,
+    minimum_os: &str,
+) -> String {
+    let supported = match platform {
+        ApplePlatform::MacOs => None,
+        ApplePlatform::Ios => Some("iPhoneOS"),
+        ApplePlatform::IosSimulator => Some("iPhoneSimulator"),
+    };
+    let mobile = supported
+        .map(|sdk| {
+            format!(
+                r#"
+<key>CFBundleSupportedPlatforms</key><array><string>{sdk}</string></array>
+<key>MinimumOSVersion</key><string>{minimum_os}</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>1.0</string>"#
+            )
+        })
+        .unwrap_or_default();
+    let name = xml_escape(name);
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>{bundle_id}</string>
+<key>CFBundleName</key><string>{name}</string>
+<key>CFBundleExecutable</key><string>{name}</string>
+<key>CFBundlePackageType</key><string>FMWK</string>{mobile}
+</dict></plist>
+"#
+    )
 }
 
 fn xml_escape(text: &str) -> String {

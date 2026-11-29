@@ -144,7 +144,9 @@ pub(super) fn dependency(
             })?;
         if let NativeContent::Dynamic(records) = &file.content {
             if !name.starts_with("@loader_path/")
-                && !records.iter().any(|record| record.install_name == name)
+                && !records
+                    .iter()
+                    .any(|record| record.declared_install_name == name)
             {
                 return Err(error(
                     scoop_source::DiagnosticCode::E2305,
@@ -234,7 +236,9 @@ pub(super) fn runpath(
     roots: &[PathBuf],
     profile: &ValidatedFinalLinkProfile,
 ) -> Result<Option<String>, LinkError> {
-    if provider.install_name.starts_with('/') {
+    // SDK directives describe the runtime load name. The app hosts any
+    // back-deployment library referenced through its own runpaths.
+    if provider.directive_only || provider.install_name.starts_with('/') {
         return Ok(None);
     }
     let suffix = provider

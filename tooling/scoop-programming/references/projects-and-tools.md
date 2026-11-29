@@ -106,32 +106,34 @@ Swift 和 Objective-C 宿主都可从 C 模块调用 `scoop_app_init`，再持�
 
 single-file run 允许第一个普通程序位置参数开始转发；为避免选项歧义，示例统一使用显式 `--`。从样例复制命令时，确认工作目录、文件名、运行前提和参数都对应当前项目。
 
-## macOS Swift staticlib bridge
+## macOS 与 iOS 的 Swift 原生库
 
 完整可运行示例用 `scoop example language/swift-bridge` 查看；JSON 输出包含 Cone.toml、Swift package 和 Scoop 调用代码。
 
-需要调用系统 framework 时，可以在普通库 Cone 中维护 Swift package，手写 `@c` 导出函数和 Scoop `@Extern` 声明。Swift 工具链须支持正式 `@c`（Swift 6.3+）及 Swift Build 后端，目标为 macOS AArch64 或 x86-64。在 Cone.toml 声明：
+需要调用系统 framework 时，可以在普通库 Cone 中维护 Swift package，手写 `@c` 导出函数和 Scoop `@Extern` 声明。Swift 工具链须支持正式 `@c`（Swift 6.3+）及 Swift Build 后端，在 macOS 上可构建 macOS ARM64／x86-64、iPhone 或 iOS 模拟器的原生库。下面是两个 Apple 系统共用的配置。
 
 ```toml
 [[native.swift]]
 package = "native"
 product = "SystemBridge"
 linkage = "static"
-when = { os = "darwin" }
+when = { os = ["darwin", "ios"] }
 
 [[native.libraries]]
 name = "CoreText"
 kind = "framework"
-when = { os = "darwin" }
+when = { os = ["darwin", "ios"] }
 ```
 
 `Package.swift` 必须将该 product 显式声明为 `.static`。`@Extern(lib = "SystemBridge", name = "scoop_ct_font_size")` 使用相同 product 名和 Swift 导出名；跨 Cone 调用的 Scoop 声明须为 `public`，参数／返回值遵守既有 C ABI。`build/run/test` 自动构建传递源码 Cone 的 Swift products；可用 `--swift-toolchain` 选择工具链根。`.a` 不代表 Swift runtime 全静态，系统 framework 与 runtime 由实际 autolink 需求解析。
+
+iOS 包在 `Package.swift` 设置兼容的部署版本，例如 `.iOS(.v17)`。分别使用 `--target aarch64-apple-ios` 和 `--target aarch64-apple-ios-sim` 构建设备与模拟器产物。iOS 私有动态 framework 和资源 bundle 由 Xcode 宿主嵌入应用，系统 framework 沿 SDK 链接。
 
 在同一个 Cone.toml 的 `native.libraries` 中显式声明 bridge 所需的系统／第三方 framework；Swift 包自己的链接设置只用于其构建。第三方库沿现有 `--library-path` 提供位置。
 
 Swift 包根递归参与更新检查，包外本地依赖、第三方 framework、宏／插件输入必须在 `native.swift.inputs` 中列出目录／文件，环境变量列入 env；Scoop 不分析可执行的 Package.swift 来推导依赖。只改 Swift 实现时复用 Scoop `.slib`。`Package.resolved` 固定 Swift 远端选择；命中不调用 Swift。offline／frozen 支持命中复用，SwiftPM 无完整离线构建模式，未命中需先正常构建。
 
-库构建和 `--emit-slib` 交付相邻 `<stem>.native/`；搬迁时一起复制，并向 `scoop link` 传 `--library-path <stem>.native`，独立链接不构建 Swift。resource bundle 随程序部署，项目模式打包自动放入 app 的 `Contents/Resources`。
+库构建和 `--emit-slib` 交付相邻 `<stem>.native/`；搬迁时一起复制，并向 `scoop link` 传 `--library-path <stem>.native`，独立链接不构建 Swift。resource bundle 随程序部署，macOS 项目模式打包自动放入 app 的 `Contents/Resources`。
 
 scoop-bundle 通过 `[[tool.bundle.files]]` 的 from、to 和 `kind = "framework"` 单独列出私有 framework。系统 framework 不列入，不复制也不修改路径。rpath／私有加载名修改和签名只在 bundle 的副本上进行，最终链接保持普通库搜索职责。自动包装和 bindgen 属于下一阶段。
 

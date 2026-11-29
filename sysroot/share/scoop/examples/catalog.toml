@@ -551,12 +551,12 @@ files = [
 
 [[topics]]
 id = "language/swift-bridge"
-title = "用 Swift 静态库桥接 macOS framework"
+title = "用 Swift 静态库桥接 Apple framework"
 summary = "Swift 导出两个 CoreText C ABI 函数，Scoop 通过 staticlib 调用。"
 aliases = ["swift-bridge", "Swift", "staticlib"]
-keywords = ["CoreText", "CoreFoundation", "framework", "native.swift", "native.libraries", "@c", "@Extern", "macOS", "bridge", "FFI", "bundle"]
+keywords = ["CoreText", "CoreFoundation", "framework", "native.swift", "native.libraries", "@c", "@Extern", "macOS", "iOS", "bridge", "FFI", "bundle"]
 document = "topics/language/swift-bridge.md"
-requirements = ["仅 macOS；需要 Swift 6.3+、Swift Build 后端及配套 Xcode SDK。", "使用配套 Scoop 工具链与预编译系统库；以下命令使用 release。"]
+requirements = ["在 macOS 上使用 Swift 6.3+、Swift Build 后端及所选目标的 Xcode SDK。", "使用配套 Scoop 工具链与预编译系统库；以下命令使用 release。"]
 related = ["start/cone", "language/visibility"]
 files = [
   { path = "Cone.toml", source = "share/scoop/examples/programs/language/swift-bridge/Cone.toml", language = "toml" },

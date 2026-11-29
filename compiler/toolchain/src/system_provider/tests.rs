@@ -86,6 +86,7 @@ fn previous_sdk_library_name_and_version_apply_without_a_symbol() {
         true,
     )
     .unwrap();
+    assert_eq!(records[0].declared_install_name, "/usr/lib/current.dylib");
     assert_eq!(records[0].install_name, "/usr/lib/previous.dylib");
     assert_eq!(records[0].compatibility_version, 3 << 16);
     assert!(records[0].previous_exports.is_empty());
@@ -102,6 +103,33 @@ fn previous_sdk_library_name_and_version_apply_without_a_symbol() {
         )
         .unwrap();
         assert_eq!(records[0].compatibility_version, expected);
+    }
+}
+
+#[test]
+fn distinct_sdk_interfaces_can_redirect_to_one_runtime_library() {
+    let interface = |name: &str| {
+        format!(
+            "--- !tapi-tbd\ntbd-version: 4\ntargets: [arm64-ios]\ninstall-name: /usr/lib/{name}.dylib\nexports:\n  - targets: [arm64-ios]\n    symbols: [_{name}, '$ld$previous$/usr/lib/old.dylib$$2$12.2$18.0$$']\n"
+        )
+    };
+    let text = interface("first") + &interface("second");
+    let records = read_text_stubs(
+        TargetArchitecture::Aarch64,
+        ApplePlatform::Ios,
+        text.as_bytes(),
+        DarwinPackedVersionV1::from_components(17, 0, 0).unwrap(),
+        true,
+    )
+    .unwrap();
+    assert_eq!(records.len(), 2);
+    for (record, name) in records.iter().zip(["first", "second"]) {
+        assert_eq!(
+            record.declared_install_name,
+            format!("/usr/lib/{name}.dylib")
+        );
+        assert_eq!(record.install_name, "/usr/lib/old.dylib");
+        assert!(record.exports.contains_key(&format!("_{name}")));
     }
 }
 

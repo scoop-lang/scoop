@@ -1,6 +1,6 @@
 # Swift 原生库实施记录
 
-分支：`codex/swift-native-libraries`。平台范围：macOS AArch64 与 x86-64。按最新安排，先完成 AArch64 的全部能力，再统一验证 x86-64。bindgen 不属于本轮。
+首期分支：`codex/swift-native-libraries`。首期平台范围：macOS AArch64 与 x86-64。按最新安排，先完成 AArch64 的全部能力，再统一验证 x86-64。bindgen 不属于本轮。
 
 ## 当前进度
 
@@ -65,6 +65,12 @@
 
 验证：相关格式化／clippy 通过（新代码无警告）；真实 clang 对象／dylib 的两架构正反例通过，覆盖旧式及新式记录。x86-64 四组正式 Swift fixture 全部通过，共 43 个进程步骤；架构参数调整后的 AArch64 CoreText 回归通过 10 个步骤。x86-64 静态 framework、普通 dylib、动态 framework、Foundation 宏和实际 compatibility archives 均完成构建、热复用、目标架构及运行检查。两种动态产物的显式 bundle、热复用、复制 app 运行及签名通过；动态 framework 的 `.slib` 配套目录复制后，`scoop link` 和 `scoop-link` 均可运行。x86-64 weak-load fixture 通过 12 个步骤。最初两个架构参数互斥、旧式部署记录缺失及测试类型推导错误均已闭合。
 
-第一阶段已完成：macOS 两架构覆盖 `.a`／`.dylib`／静态和动态 framework，优先交付系统／第三方 framework 的手写 staticlib bridge。最终依赖显式属于 Cone；私有 framework 由 bundle metadata 独立列出，在打包副本上调整路径并签名，系统 framework 跳过。offline／frozen 只复用已有 Swift 结果，未命中须先正常构建。当前未验证其他平台，也不提供自动 Swift 包装、类型导入或 bindgen。
+第一阶段已完成：macOS 两架构覆盖 `.a`／`.dylib`／静态和动态 framework，优先交付系统／第三方 framework 的手写 staticlib bridge。最终依赖显式属于 Cone；私有 framework 由 bundle metadata 独立列出，在打包副本上调整路径并签名，系统 framework 跳过。offline／frozen 只复用已有 Swift 结果，未命中须先正常构建。这次验收覆盖 macOS，两种架构均使用手写 Swift 导出及 Scoop 声明。
 
 后续进入独立的 bindgen 设计。本阶段各项已按要求提交、推送，并逐项合并检查 origin/main；原始日志和临时工程不进入仓库，完成后清理。未改动用户已有的 benchmark/results/2026-11-07 数据。
+
+## iOS 设备与模拟器
+
+在 macOS 上，`[[native.swift]]` 可以随应用目标构建 iOS ARM64 设备与模拟器产物。用带部署版本的 `arm64` 三元组选择 Swift Build 的单一目标切片。Package.swift 由宿主工具执行，Xcode 构建阶段传入的 iOS SDK 只用于目标产物。
+
+iOS 17 部署目标下，CoreText 静态库和封装 CryptoKit 的动态 framework 均已构建并链接。动态 framework 随 `.slib` 交付后可独立链接。模拟器分别运行了两个 CoreText 调用，并通过 Scoop 调用 Swift 计算出 SHA-256 的预期首字节 186。在 Xcode 生成的应用中，`appInit` 也通过 Swift 静态库得到了同一结果。设备侧验收范围为交叉构建。
