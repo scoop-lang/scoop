@@ -44,5 +44,11 @@ Gallery 使用同一测试工程，启动 Gallery 后将测试选择改为 `-onl
 
 - iPhone 18 Pro 的冷启动和运行中打开 URL 各向 Scoop 交付了一次准确的 URL。两次回调处于同一进程、同一场景和主线程，窗口已连接。关闭功能并重新安装后，用同一 scheme 打开应用只收到场景连接。
 - XCUITest 实际点击了两条本地通知。冷启动先连接场景，再收到事件 5 和正确的 `UNNotificationResponse`。该次点击也进入了测试 Cone 的通知中心代理。应用在后台时点击另一条通知，原进程的通知中心代理收到响应。
-- iPhone 17 的默认计数器通过浅深色和按钮交互，Gallery 使用自定义 Scoop 函数表通过导航、后台恢复测试。iPhone 18 Pro 的计数器深色截图断言在本分支和此次分支点的原模板上均出现超时。直接用 `simctl ui` 切换时，状态栏和画布的两个取样点都从浅色变为深色。
+- 默认计数器在 iPhone 17 和 iPhone 18 Pro 上通过浅深色和按钮交互测试。Gallery 在 iPhone 17 上使用自定义 Scoop 函数表通过导航、后台恢复测试。
 - 命令行验证了两个 workspace 成员各自生成选定功能，非法配置保留已有输出，重复或颠倒功能顺序保留修改时间。独立工具通过 Clippy 和全部 7 项 Rust 测试。[配置和接入步骤](../../tooling/scoop-ios/README.md#选择宿主接收的系统事件)
+
+### iPhone 18 Pro 的深色截图超时
+
+在受影响的模拟器上，XCTest 经 `testmanagerd`、`simctl ui` 经 `CoreSimulatorBridge` 向同一服务写入外观偏好。出错时两者都能读回深色，但 SpringBoard 没有把变更传给场景。计数器的窗口和视图仍报告浅色，截图背景保持 RGB(242, 242, 247)。先前 `simctl` 成功的那次，日志中有 SpringBoard 切换到深色的记录。复测时也观察到 `simctl` 写入后视图持续 86 秒保持浅色。
+
+单独重启计数器或 `testmanagerd` 后仍能复现。对该模拟器执行 `xcrun simctl spawn "$SIMULATOR_UDID" launchctl stop com.apple.SpringBoard`，系统重新拉起 SpringBoard 后，同一个 `testmanagerd` 的深色请求在约 24 毫秒内传到视图，两个截图取样点均变为 RGB(28, 28, 30)。换回无诊断代码的计数器，使用原来的 8 秒断言，各自启动新的测试进程，从浅色起步连续三次通过，从深色起步再运行一次也通过，并恢复了初始外观。[计数器交互测试](../../tests/ios-native-app/interaction/InteractionTests.swift)
