@@ -27,7 +27,8 @@ pub(super) struct RawPackage {
     pub windows: Option<Spanned<crate::windows::RawWindowsConfig>>,
     #[serde(default)]
     pub publish: RawPublish,
-    pub bundle: Option<Spanned<toml::Table>>,
+    #[serde(rename = "tool")]
+    _tool: Option<serde::de::IgnoredAny>,
 }
 
 #[derive(Deserialize)]

@@ -122,10 +122,10 @@ pub struct PublishFile {
     pub to: ConeRelativePath,
 }
 
-/// Tool-owned metadata, excluded from compiler input and dependency semantics.
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct BundleMetadata {
-    pub table: toml::Table,
+/// Standalone TOML preserves the tool's value types across the JSON member protocol.
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct ToolMetadata {
+    pub toml: String,
     pub span: Range<usize>,
 }
 
@@ -146,7 +146,7 @@ pub struct PackageDocument {
     #[serde(default)]
     pub windows: crate::WindowsConfig,
     pub publish: PublishConfig,
-    pub bundle: Option<BundleMetadata>,
+    pub tool: BTreeMap<String, ToolMetadata>,
 }
 
 fn invalid(

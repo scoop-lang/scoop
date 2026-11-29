@@ -35,7 +35,7 @@ pub struct PackageMemberV1 {
     pub sources: scoop_manifest::SourceSelection,
     pub test_sources: scoop_manifest::SourceSelection,
     pub metadata: BTreeMap<String, String>,
-    pub bundle: Option<scoop_manifest::package::BundleMetadata>,
+    pub tool: BTreeMap<String, scoop_manifest::package::ToolMetadata>,
 }
 
 impl PackageMembersV1 {

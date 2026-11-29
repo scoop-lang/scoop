@@ -3021,7 +3021,7 @@ kind = "library" # 或 "executable"、"native-app"
 - 单文件依赖头部仅到首个语言 token（包括被忽略的 package）之前；允许首行 shebang、空白和普通注释穿插。只有真实行注释 `//! dep: group:name:version` 指定精确坐标；不读取块注释、文档正文或字符串中的相似文本。dep 缺少冒号/坐标、非法 coordinate/SemVer、重复显式坐标均定位到原始注释行报错；其他 `//!` 与 token 后的所有注释按普通注释处理。默认依赖始终为 `scoop:scoop.core:0.1.0` 和 `scoop:scoop.std:0.1.0`，显式相同坐标只合并边，重复源码声明仍报错；不同版本沿现有版本冲突规则处理。普通 manifest build/test/doc 不解释这些注释。依赖不隐式导入名称，core prelude 保持；
 - manifest Cone的source identity是`(ConeIdentity, normalized Cone-relative source path)`，保留从Cone根开始的完整路径，不以显式源码根为基准截短；single-file 的原始输入使用相同pair形态，第一项固定为由reserved `scoop:single-file:0.0.0`计算的`ConeIdentity`，第二项固定为`main.scoop`。生成方法体在同一 Cone 下保留自己的逻辑来源，不成为额外的输入文件或顶层声明。host绝对路径、CLI relative/absolute/symlink spelling、inode、mtime、目录枚举顺序与临时输出路径不进入语义identity；只有语言允许跨文件同名的file-private/hidden实体才把该source identity加入其declaration key。single-file构建记录另外区分实际source及其修改时间／大小、实际依赖结果、compiler/schema/target/toolchain；需要编译时源码内容参与正常语义计算，不因共用reserved identity而冒用另一输入的缓存；
 
-Cone 可声明仅供应用打包工具消费的 `[bundle]` 表或 `bundle.config` 文件引用，见[包管理规范 §2.3](SCOOP-PACKAGE-SPEC.md#23-bundle-工具-metadata)和[scoop-bundle 设计](../scoop-bundle/DESIGN.md)。该表不改变语言编译配置、实体身份、依赖或 `.slib`；普通 build/check 不读取其外置文件。
+Cone 可通过 `[tool.<名称>]` 表为外部工具保存配置。成员发现保留各工具的 TOML 内容和声明位置，普通编译只消费语言和构建字段。各工具负责解释自己的字段，例如 `scoop bundle` 使用 `[tool.bundle]` 选择打包配置或外置文件。详见[包管理规范 §2.3](SCOOP-PACKAGE-SPEC.md#23-外部工具配置)。
 
 executable Cone 可使用 `[windows]` 节：`subsystem = "console" | "gui"`（缺省 `"console"`）选择 Windows PE 的 console／GUI subsystem；可选 `rc = "resources/app.rc"` 指定相对于 Cone 根的 RC 文件。两项属于同一节，未知字段、非法取值及非 executable Cone 使用该节均为 manifest 错误。配置只作用于 Windows target；其他 target 不读取 RC 文件。两种 subsystem 保留相同的 Scoop `main`、Unicode argv、CRT 初始化／终止及退出码规则，不隐式启动窗口库或消息循环。测试 executable 始终使用 console，不继承生产 executable 的 GUI 配置。资源编译与 artifact-only 链接合同见实现规范及 [Windows 设计 3.4](../windows-targets/DESIGN.md#34-windows-executable-配置与资源)。
 
@@ -3155,7 +3155,7 @@ env = ["SWIFTMATH_FEATURE"]
 
 选中声明向 `.slib` 投影逻辑 native requirement：library/static 为 StaticArchive，library/dynamic 为 Dynamic，framework 为 Framework。只有这份投影进入 Scoop 编译配置；package 定位、Swift 源码、锁文件、附加 inputs/env、Swift 构建结果和本机路径由 driver 的独立原生生产记录保存，不进入 ConeIdentity 或 HIR/MIR/LIR 语义。Swift 实现变化但逻辑要求与手写声明未变时，应复用已有 Scoop 编译结果。
 
-最终需要链接的系统／第三方 framework 和库在所属 Cone 的 `native.libraries` 显式声明；Swift 包内依赖由 SwiftPM 管理，不自动提升为 Cone 链接依赖。bundle metadata 用 `bundle.files` 单独列出要打包的私有 framework；路径调整和签名在 bundle 阶段完成，系统 framework 不参与。
+最终需要链接的系统／第三方 framework 和库在所属 Cone 的 `native.libraries` 显式声明；Swift 包内依赖由 SwiftPM 管理，不自动提升为 Cone 链接依赖。Cone 打包配置用 `tool.bundle.files` 单独列出要打包的私有 framework；路径调整和签名在 bundle 阶段完成，系统 framework 不参与。
 
 source Cone 的生产结果沿完整构建闭包交给最终链接，应用不重复配置依赖 Cone 的 Swift 包。同名逻辑库若被绑定到不同生产结果则报告冲突。library 构建及 `--emit-slib` 交付 `.slib` 与相邻 `<slib-stem>.native/`，配套目录包含普通原生文件及 `native-outputs.json` 链接／资源描述；显式 artifact-only 链接通过现有 `--library-path` 接收它们，不自动构建 Swift。具体生产、发布及链接合同见实现规范 2.7.1～2.8.1。
 

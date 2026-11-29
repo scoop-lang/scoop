@@ -11,31 +11,31 @@ license = "UNLICENSED"
 [dependencies]
 "scoop:scoop.platform" = "0.1.0"
 
-[bundle]
+[tool.bundle]
 schema = 1
 identifier = "dev.scoop.resource-app"
 display-name = "Scoop Resource App"
 publisher = "Scoop Examples"
 icons = ["assets/icon.png"]
 
-[[bundle.files]]
+[[tool.bundle.files]]
 from = "assets"
 to = "assets"
 kind = "resource"
 
-[bundle.macos]
+[tool.bundle.macos]
 formats = ["app"]
 
-[bundle.linux]
+[tool.bundle.linux]
 formats = ["deb", "rpm", "appimage"]
 terminal = true
 
-[bundle.linux.deb]
+[tool.bundle.linux.deb]
 maintainer = "Scoop Examples <noreply@example.com>"
 
-[bundle.windows]
+[tool.bundle.windows]
 formats = ["nsis", "msi"]
 vc-runtime = "system"
 
-[bundle.windows.msi]
+[tool.bundle.windows.msi]
 upgrade-code = "7c64998b-c73c-56bf-9b8b-63a4e06fd661"

@@ -17,35 +17,35 @@ license = "UNLICENSED"
 subsystem = "gui"
 rc = "packaging/windows.rc"
 
-[bundle]
+[tool.bundle]
 schema = 1
 identifier = "dev.scoop.gui-app"
 display-name = "Scoop Bundle Window"
 publisher = "Scoop Examples"
 icons = ["../resources/assets/icon.png"]
 
-[[bundle.files]]
+[[tool.bundle.files]]
 from = "../resources/assets"
 to = "assets"
 kind = "resource"
 
-[bundle.macos]
+[tool.bundle.macos]
 formats = ["app"]
 
-[bundle.linux]
+[tool.bundle.linux]
 formats = ["deb", "rpm", "appimage"]
 categories = ["Utility"]
 
-[bundle.linux.deb]
+[tool.bundle.linux.deb]
 maintainer = "Scoop Examples <noreply@example.com>"
 depends = ["libgtk-4-1 (>= 4.18)", "libadwaita-1-0 (>= 1.4)"]
 
-[bundle.linux.rpm]
+[tool.bundle.linux.rpm]
 requires = ["gtk4 >= 4.18", "libadwaita >= 1.4"]
 
-[bundle.windows]
+[tool.bundle.windows]
 formats = ["nsis", "msi"]
 vc-runtime = "system"
 
-[bundle.windows.msi]
+[tool.bundle.windows.msi]
 upgrade-code = "4d5ed72d-df09-542d-a284-4f70a9be2040"
