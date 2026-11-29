@@ -100,6 +100,7 @@ private class Probe(private val host: Host, private val url: String?) : Applicat
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Throwable) {
+            if (error is Exception && error.message != None) println(error.message!!)
             error.printStackTrace()
             @Unsafe {
                 host.event(-1)

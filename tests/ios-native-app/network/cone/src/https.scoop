@@ -157,6 +157,12 @@ internal suspend fun exerciseHttps(
                         saved.byteCount > 0L && target.metadata().size == saved.byteCount,
                         "system trust download"
                     )
+                    println(
+                        "scoop-ios-system-response status=" +
+                            saved.head.status.toString() +
+                            " bytes=" +
+                            saved.byteCount.toString()
+                    )
                     println("scoop-ios-system-https-ok")
                 }
             case None -> {}

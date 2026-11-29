@@ -40,7 +40,7 @@ iOS 已经选入 macOS 使用的 `native/darwin/{loop,host,request,timer,wait}.c
 
 | Cone | 状态 | 计划与完成条件 |
 | --- | --- | --- |
-| `scoop.os.nix` | 已交付，待真机核对沙箱 | 在应用容器验证 `Path.unixMetadata` 对文件和符号链接的结果，以及 `createFifo` 在模拟器和签名设备应用中的实际行为。按结果在 OS 规范界定可用接口、权限错误及目标条件，完成可用子集的预编译交付。[Unix 文件接口](../../sysroot/src/scoop.os.nix/src/files.scoop) |
+| `scoop.os.nix` | 已交付并通过真机验收 | 模拟器和签名 iPhone 应用在各自容器的临时目录中核对了 stat 与 lstat 的结果，也创建了 FIFO 并读回其文件类型。其他路径受沙箱权限约束，失败时保留原始 errno。[Unix 文件接口](../../sysroot/src/scoop.os.nix/src/files.scoop) · [OS 规范](../specs/SCOOP-OS-SPEC.md#unix-文件系统) |
 | `scoop.terminal` | 已交付 | 移植内存输入解析、按键事件和 ANSI 命令编码。按目标分开依赖控制终端的 `TerminalSession.open()`、raw mode 与尺寸查询。用移动端消费者解析分段转义序列并写出预期字节，完成最终链接，覆盖调研发现的 TTY 符号依赖。[输入解析示例](../../sysroot/src/scoop.terminal/examples/parse_input.scoop) · [TTY 声明](../../sysroot/src/scoop.terminal/platform/desktop/internal/platform/native.scoop) |
 | `scoop.terminal.asyncio` | 已交付 | 第 1 批与终端命令子集完成后，交付现有 `AsyncByteSink.queue/execute`。用应用提供的 sink 验证写入顺序和 flush。`AsyncTerminalSession.open()` 依赖 `openTty`，由具备控制终端的目标提供。[异步输出](../../sysroot/src/scoop.terminal.asyncio/src/output.scoop) |
 | `scoop.readline` | 已交付 | 基于终端事件子集移植 `Editor.start` 驱动的编辑会话、历史与显式字节流上的 `readLineFrom`。用按键编辑一行 Unicode 文本，并用输入输出流验证提交与 EOF。自动打开控制终端和挂起进程的入口按桌面目标选取。[编辑器](../../sysroot/src/scoop.readline/src/editor.scoop) · [终端适配](../../sysroot/src/scoop.readline/platform/desktop/terminal/terminal.scoop) |
@@ -62,4 +62,4 @@ iOS 已经选入 macOS 使用的 `native/darwin/{loop,host,request,timer,wait}.c
 - 从组装并解压的 iOS 组件构建独立消费者。模拟器宿主用 `scoop-database`（`8734043a04`）在应用容器的 SQLite 文件中建表、提交事务，关闭后重开并读回预期的 42。同一应用用 `scoop-markdown`（`bff90d2711`）解析出一级标题。设备切片和宿主均已交叉链接。
 - 13 个移植或扩展的系统库在 iOS 模拟器的 release 测试中完成 1,320 个用例，覆盖同步与异步回环网络、短读写与取消、压缩和解析错误、信任失败、磁盘缓存、范围续传、连接停机以及无控制终端的行编辑。macOS 的 asyncio、TLS、HTTP 服务端、terminal 和 readline 等 7 个库另通过 537 个用例，包含桌面 TTY、PTY 和 OpenSSL 互操作。
 - iPhone 18 Pro 模拟器（iOS 27.2）中的 UIKit 场景通过 ALPN 协商 HTTP/2，读取 Gzip JSON 并命中磁盘缓存，再经 HTTP/1.1 读取文件。下载在途时切到「设置」，切回同一进程后核对容器中的文件内容。关闭场景时，挂起的 TCP 读在主线程取消，资源释放后收到一次关闭通知。用默认系统信任向 `https://example.com/` 下载成功。容器内 stat、lstat 和 FIFO 创建也成功。[可复跑的宿主及真机参数](../../tests/ios-native-app/README.md#uikit-场景中的-https-与文件)
-- [ ] **签名 iPhone。** 用设备系统信任的 HTTPS 站点实际下载一次，在设备上切到主屏再回到同一应用，核对内容、关闭时的取消和一次 `onClosed`。记录本机沙箱的 FIFO 创建结果或原始 errno。
+- [x] **签名 iPhone。** 2026-11-29 在 iPhone 13 Pro Max（iOS 27.2.1）上验证。回环 HTTPS 文件下载进行中切到主屏，再激活同一进程，落盘内容与原文件一致。随后用设备的默认系统信任下载百度首页，两次复测均返回 HTTP 200，写入 17,143 字节，与容器内的文件大小一致。容器内 stat、lstat 和 FIFO 创建成功。关闭场景时，挂起的 TCP 读在主线程取消，收到一次 `onClosed`，应用以状态码 0 退出。[设备复跑步骤](../../tests/ios-native-app/README.md#uikit-场景中的-https-与文件) · [百度测试地址](https://www.baidu.com/)

@@ -60,8 +60,16 @@ python3 tests/ios-native-app/verify.py --network --include-device \
 在上述模拟器命令增加 `--system-url "$HTTPS_URL"` 也会验证系统信任。设备构建在 `target/ios-network-probe/device/network.app`。使用匹配应用标识的开发签名和 provisioning profile 安装后，可传入一条设备信任且正文非空的 HTTPS 地址，额外核对系统信任和实际下载。看到 ready 后回到主屏，再重新打开同一应用，等待 `scoop-ios-system-https-ok` 和 `scoop-ios-network-ok`。
 
 ```sh
+HTTPS_URL=https://www.baidu.com/
 xcrun devicectl device process launch --device "$DEVICE_ID" --console \
   --terminate-existing dev.scoop.ios-probe.network -- --lifecycle --system-url "$HTTPS_URL"
+```
+
+也可从 Mac 操作真机。控制台出现 `scoop-ios-network-ready` 后，在另一个终端运行第一条命令回到主屏。看到 `scoop-ios-network-background` 后，运行第二条回到同一应用。公网下载成功时，控制台还会输出最终响应的 HTTP 状态和写入的字节数。
+
+```sh
+xcrun devicectl device process launch --device "$DEVICE_ID" --activate com.apple.springboard
+xcrun devicectl device process launch --device "$DEVICE_ID" --activate dev.scoop.ios-probe.network
 ```
 
 ## iOS 平台基础库
