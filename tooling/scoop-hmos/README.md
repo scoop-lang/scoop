@@ -73,6 +73,8 @@ scoop hmos run hello-ui --profile release --no-sign --device 127.0.0.1:5555
 
 `src/app.scoop` 是普通 Scoop 组件和状态；`src/host.scoop` 创建 FontCollection、UiHost 和 attachHarmonyWindow，并管理可替换的 Surface 与窗口连接。ArkTS 的 `HostWindow.ets` 转发配置、焦点、实际 viewport、安全区与键盘遮挡，`Index.ets` 提供 XComponent、原生焦点和未消费的按键。应用可直接编辑这些文件；生成器只更新集成文件。
 
+UI 模板声明 `ohos.permission.VIBRATE`，供文字长按选择等默认触觉使用。已有工程可在 `entry/src/main/module.json5` 的 `requestPermissions` 中添加该权限；没有权限时，窗口触觉返回 `Unavailable`，正常交互仍可继续。
+
 宿主以 px 传 viewport / 屏幕原点，以逻辑单位传安全区与键盘交集；系统栏已经被 ArkTS 避开时不重复扣除。Configuration 回调参数决定字体比例、颜色模式和语言；显示比例与字号独立。减少动态来自公开 accessibility API，未知的高对比度 / 减少透明度不由主题推测。固定键盘转为浮动时仅清除已失效的遮挡矩形，可见性继续由实际 TextEditorProxy 通知；真实浮动模式仍需单独设备验收。 返回请求先根据原生编辑器的当前状态收起键盘，其余情况交给 ArkUI 页面；这一路不会重复向 Scoop 注入字符。
 
 进程持有应用模型和一次初始化的 Scoop 函数表，窗口断开则关闭 UiHost、字体与异步连接；onClosed 等待资源与 watch 退休。Surface 单独重建保留当前窗口及模型。异步根错误通过宿主 reportError 报告并关闭连接；示例默认写标准错误，鸿蒙系统日志后端另行处理。UI 模板不默认请求剪贴板读取、网络或振动权限；添加相关功能时按平台要求在 module.json5 声明，并在实际用户操作中取得需要的授权。

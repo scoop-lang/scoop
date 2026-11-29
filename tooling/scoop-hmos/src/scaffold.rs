@@ -106,6 +106,11 @@ pub fn create(args: New) -> Result<()> {
     } else {
         "-DOHOS_STL=none"
     };
+    let permissions = if args.template == Template::Ui {
+        json!([{"name":"ohos.permission.VIBRATE"}])
+    } else {
+        json!([])
+    };
     for (relative, contents) in [
         (
             "hvigor/hvigor-config.json5",
@@ -146,6 +151,7 @@ pub fn create(args: New) -> Result<()> {
             "entry/src/main/module.json5",
             json!({"module":{
                 "name":"entry","type":"entry","mainElement":"EntryAbility","deviceTypes":["phone","tablet"],"deliveryWithInstall":true,"installationFree":false,"pages":"$profile:main_pages",
+                "requestPermissions": permissions,
                 "abilities":[{"name":"EntryAbility","srcEntry":"./ets/entryability/EntryAbility.ets","exported":true,"label":"$string:app_name","icon":"$media:app_icon","startWindowIcon":"$media:app_icon","startWindowBackground":"$color:start_window_background","skills":[{"entities":["entity.system.home"],"actions":["ohos.want.action.home"]}]}]
             }}),
         ),

@@ -8,17 +8,19 @@ public enum HapticFeedbackRequest {
     Requested, Unavailable, Unsupported
 }
 
-/** Requested confirms native submission, not the presence of a haptic device. */
+/**
+ * Requested confirms native submission, not the presence of a haptic device.
+ * HMOS returns Unavailable when vibration permission or device operation is unavailable.
+ */
 public fun Window.requestHapticFeedback(
     pattern: HapticFeedbackPattern = HapticFeedbackPattern.Generic
 ): HapticFeedbackRequest {
     owner.requireOpen()
-    val kind =
-        when (pattern) {
-            case Generic -> 0
-            case Alignment -> 1
-            case LevelChange -> 2
-        }
+    val kind = when (pattern) {
+        case Generic -> 0
+        case Alignment -> 1
+        case LevelChange -> 2
+    }
     @Unsafe
     {
         val status = nativeHapticFeedback(owner.pointer!!, kind)
@@ -26,6 +28,7 @@ public fun Window.requestHapticFeedback(
             0L -> HapticFeedbackRequest.Requested
             1L -> HapticFeedbackRequest.Unavailable
             -1L -> HapticFeedbackRequest.Unsupported
+
             else -> {
                 checkNativeStatus(status, "request haptic feedback")
                 HapticFeedbackRequest.Unavailable

@@ -102,7 +102,7 @@ class AsyncValidation(Validation):
         initial = self.report()
         expected = {
             "ready": 1,
-            "removed": 1,
+            "removed": 2,
             "rejected": 2,
             "connected": 1,
             "tcp": 1,

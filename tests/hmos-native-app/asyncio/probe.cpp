@@ -1,3 +1,4 @@
+#include <cerrno>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -37,12 +38,13 @@ void hmos_async_probe_signal(void *pointer) {
   if (write(probe->signal, &value, sizeof(value)) != sizeof(value))
     hmos_async_failure("cannot signal readiness probe");
 }
-bool hmos_async_probe_close(void *pointer) {
+bool hmos_async_probe_close(void *pointer, bool signaled) {
   auto *probe = static_cast<Probe *>(pointer);
   uint64_t value = 0;
-  bool result = fcntl(probe->epoll, F_GETFD) >= 0 &&
-                read(probe->signal, &value, sizeof(value)) == sizeof(value) &&
-                value == 1;
+  bool result = fcntl(probe->epoll, F_GETFD) >= 0;
+  const ssize_t count = read(probe->signal, &value, sizeof(value));
+  result = result && (signaled ? count == sizeof(value) && value == 1
+                               : count < 0 && errno == EAGAIN);
   close(probe->epoll);
   close(probe->signal);
   delete probe;

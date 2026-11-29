@@ -1087,7 +1087,7 @@ Hvigor 模块任务每次构建都调用隐藏的 `hvigor-library` 入口，在 
 
 `SCOOP_HMOS_HOME` 或被忽略的 `scoop.local.json` 指定 Command Line Tools 根。CLI 使用其中的 Node 执行 OHPM / Hvigor 的 JavaScript 入口，使用 `DEVECO_SDK_HOME`（缺省为工具根下 `sdk`）与配套 JRE。Hvigor 内的 Scoop 编译消费该工程实际选择的 native SDK。`SCOOP_EXECUTABLE`、`SCOOP_SYSROOT` 和 `LLVM_SYS_221_PREFIX` 可覆盖 Scoop 工具位置；本地配置记录需要传给 IDE 的覆盖，共享生成文件只保存相对路径。进程参数不经宿主 shell，Windows 正确使用 `sco.exe` 与外部命令 `.exe`。
 
-`build --no-sign` 使用 Hvigor 的禁用签名选项产出 unsigned HAP；普通 build 保持工程签名配置。`run` 构建成功后通过 HDC 安装和启动工程声明的 bundle / ability；多设备需指定 `--device`，安装结果同时核对 HDC 输出，不能只信宿主退出 0。证书和开发者签名由鸿蒙工程管理，工具不修改设备安全策略。具体模板、SDK 基线和交付范围见 [HMOS 执行方案](../harmonyos/EXECUTION-PLAN.md)。
+`build --no-sign` 使用 Hvigor 的禁用签名选项产出 unsigned HAP；普通 build 保持工程签名配置。`run` 构建成功后通过 HDC 安装和启动工程声明的 bundle / ability；多设备需指定 `--device`，安装结果同时核对 HDC 输出，不能只信宿主退出 0。UI 模板声明 `ohos.permission.VIBRATE`，供默认文字选择触觉使用；其他宿主未声明或未获得该权限时，窗口触觉入口仍按窗口规范返回 Unavailable。证书和开发者签名由鸿蒙工程管理，工具不修改设备安全策略。具体模板、SDK 基线和交付范围见 [HMOS 执行方案](../harmonyos/EXECUTION-PLAN.md)。
 
 `scoop new` 创建普通 manifest Cone，group 必需，name 默认取目标目录名，kind 默认 executable，version 默认 0.1.0，package 默认 group；名称、版本与 package 使用现有 coordinate 和源码名称规则，显式 package 必须为 group 本身或其子包。生成 package 时按名称段转义连字符或关键字。固定模板包含 Cone.toml、executable 的 src/main.scoop 或 library 的 src/lib.scoop；默认还包含 tests/basic.scoop 及 scoop.test 测试依赖，`--no-tests` 同时省略两者。生产依赖沿用 manifest 的默认 core 规则，library 不生成 main。所有参数先验证，再创建目标目录；目标必须不存在，普通文件、空目录、非空目录均拒绝覆盖。父目录可按实际需要创建，I/O 失败按原路径报告；此命令不构建、不下载模板，也不读取 sysroot 或构建缓存。 `new` 的 CLI 参数校验可对内存中的 package 声明调用现有 parser，以复用转义标识符和关键字规则；它不读取或解析项目源码。构建编排库继续通过 scoopc 执行源码编译，不调用 HIR/MIR/LIR lowering 或 codegen 实现。
 

@@ -292,14 +292,19 @@ class InputValidation(UI.UiValidation):
         assert floating["overlap"] == 50 and shown["keyboardWidth"] > 60, floating
         self.tap(640, 1450)
         self.expect(lambda x: x["active"] == 0, "Retire lower editor")
-        self.control(6)
-        before = self.report()
-        self.shell("text-drag", "uitest", "uiInput", "swipe", "245", "1080", "400", "1300", "1000")
-        moved = self.expect(
-            lambda x: x["drags"] == before["drags"] + 1 and x["destination"] == "Move me",
-            "Selected text moves to another real Input",
-        )
-        assert moved["text"] == "" and moved["dropped"] == before["dropped"] + 1, moved
+        for attempt in range(3):
+            self.control(6)
+            before = self.report()
+            self.shell(
+                "text-drag", "uitest", "uiInput", "swipe", "245", "1080", "400", "1300", "1000"
+            )
+            moved = self.expect(
+                lambda x, expected=before["drags"] + 1: (
+                    x["drags"] == expected and x["destination"] == "Move me"
+                ),
+                f"Selected text moves to another real Input ({attempt + 1}/3)",
+            )
+            assert moved["text"] == "" and moved["dropped"] == before["dropped"] + 1, moved
 
     def verify_cancel(self):
         self.tap(640, 1450)
@@ -364,6 +369,31 @@ class InputValidation(UI.UiValidation):
         self.verify_cancel()
         self.verify_lifetime()
 
+    def verify_without_haptic_permission(self):
+        module = self.host / "entry/src/main/module.json5"
+        data = json.loads(module.read_text())
+        data["module"]["requestPermissions"] = [
+            entry
+            for entry in data["module"]["requestPermissions"]
+            if entry["name"] != "ohos.permission.VIBRATE"
+        ]
+        module.write_text(json.dumps(data, indent=2) + "\n")
+        self.tool("build-no-vibrate", "build", self.project, "--profile", "release", "--no-sign")
+        self.command("uninstall-permitted", [*self.hdc, "uninstall", self.bundle])
+        self.install("input-no-vibrate")
+        self.wait_text("report")
+        for _ in range(3):
+            value = self.control(202)
+            assert value["haptic"] == "unavailable" and value["closed"] == 0, value
+        self.control(1)
+        self.control(101)
+        self.expect(
+            lambda x: x["text"] == "A😀" and x["closed"] == 0,
+            "Missing vibration permission preserves the input session",
+        )
+        self.click("close")
+        self.expect(lambda x: x["closed"] == 1, "Unpermitted input session closes normally")
+
     def run(self):
         self.prepare()
         self.tool("build", "build", self.project, "--profile", "release", "--no-sign")
@@ -371,6 +401,7 @@ class InputValidation(UI.UiValidation):
         self.wait_text("report")
         self.verify_native()
         self.verify_interactive()
+        self.verify_without_haptic_permission()
 
 
 def main():

@@ -30,6 +30,11 @@
     "mainElement": "EntryAbility",
     "name": "entry",
     "pages": "$profile:main_pages",
+    "requestPermissions": [
+      {
+        "name": "ohos.permission.VIBRATE"
+      }
+    ],
     "type": "entry"
   }
 }

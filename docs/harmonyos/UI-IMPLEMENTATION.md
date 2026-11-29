@@ -1,6 +1,6 @@
 # 鸿蒙 UI 实施记录
 
-实施方案见 [UI-PLAN](UI-PLAN.md)。本轮在 macOS ARM64、仓库 LLVM 22.1.8、Native SDK 26.0.1.120 / API 26 和 ARM64 模拟器验证。其他宿主、其他系统版本与真机列为后续验收；源码登记和资源包支持不代替实际运行结果。
+实施方案见 [UI-PLAN](UI-PLAN.md)。U1–U6 在 macOS ARM64、仓库 LLVM 22.1.8、Native SDK 26.0.1.120 / API 26 和 ARM64 模拟器验证。2026-11-30 增加同一宿主上的真机签名、Gallery 安装与实际出图验证，范围见末节；其他宿主和其他系统版本仍待验收。源码登记和资源包支持不代替实际运行结果。
 
 ## U1：正式图形与系统字体
 
@@ -97,3 +97,19 @@ Gallery 也暴露了自绘编辑器的返回键差异：ArkUI 不会自动替 Sc
 | Windows x86-64 | 登记相同目标组件与本机外部工具；原计数器已在前期验证 | 后续验收 |
 
 U1–U6 的本轮本机 / API 26 ARM64 模拟器范围完成。真机签名与 GPU、完整屏幕朗读、实际浮动输入法、外接键盘布局、减少动态设置切换，以及其他宿主运行继续独立验收。HiLog、完整进程 / TTY / PTY 和 Vulkan 保持原先的后续范围。日志与截图保存在仓库外；临时诊断工程、安装应用和设备临时文件清理，复用的依赖与构建缓存保留。
+
+## 真机首轮部署
+
+2026-11-30，在 ALN-AL80、HarmonyOS 7.0.0.111(SP10C00E111R4P3) / API 26 上完成 Gallery 的开发签名、安装和实际出图。使用官方 DevEco CLI 1.3.0-stable，用户完成账号授权后由 `signature generate` 生成调试证书和 profile；`scoop-hmos run --profile release --device <设备>` 消费工程签名配置。签名工程及材料保存在仓库外，Gallery 留在手机上供手动操作。
+
+首次启动暴露真机宿主差异：把 Scoop 的 epoll fd 加入 NAPI libuv 的 backend 时，`epoll_ctl` 与 `uv_poll_init` 都返回 `ELOOP`；独立 epoll 嵌套以及 `poll` 观察该 fd 均成功。HarmonyEventLoopHost 现为每个 watch 使用阻塞等待线程，经 `uv_async` 在 owner 交付就绪；每次回调结束前不重新观察，私有 eventfd 用于唤醒并退休等待线程。所有 HMOS 设备使用同一实现，不改变 asyncio 的 epoll / eventfd / timerfd 后端。
+
+原生严格编译、Scoop 格式和 Python Ruff 通过。更新后的 asyncio HAP 在 API 26 模拟器通过就绪及空闲 watch 的非内联注销、借用 fd 保留、非法安装、TCP / UDP / timer、窗口 deadline、跨线程唤醒，以及显式关闭 / 根取消 / 回调失败清理。真机签名 Gallery 重装后持续运行，读取到 Liquid Glass 页面语义节点并确认控件列表实际渲染；后续日志未再出现本次启动异常。此轮只覆盖真机部署、基本图形呈现与手动操作入口，真机完整输入法、屏幕朗读、外接键盘及更广泛 GPU 场景仍待专门验收。
+
+## 真机 Typography 长按与拖放
+
+2026-11-30，在同一真机复现 Typography 选择文字后界面停止响应：进程仍存活，长按菜单请求触觉时，未声明振动权限的 Gallery 收到 `PERMISSION_DENIED (201)`。原实现将其抛成 WindowException，导致 UI 会话收尾、语义树撤销，外壳保留最后一帧。HMOS 触觉现将权限缺失与设备操作不可用统一返回 Unavailable，其他原生错误仍报告；UI 模板与 Gallery 同时声明 `ohos.permission.VIBRATE`。
+
+先保留真机包的无权限配置，连续三轮长按、全选整段和实际拖动均完成，拖动预览已截图确认，随后页面宽度按钮仍正常响应。日志确认系统仍返回 201，但不再触发 UI 会话错误。移除仓库外临时桥接日志、加入权限并重新签名安装后，同样三轮操作和页面宽度切换再次通过，Gallery 保留在 Typography 页面。正式包的触觉请求仍收到 DEVICE_OPERATION_FAILED（14600101），按 Unavailable 降级，未将此轮记为物理振动通过。未引入正式 HiLog backend。
+
+模拟器使用同一输入 HAP 定向验证连续三次文字移动，每次开始、落下和源正文删除各一次；移除 VIBRATE 并重新安装后，连续三次触觉请求返回 Unavailable，随后编辑和正常关闭通过。完整输入脚本本轮在剪贴板步骤未取得页面报告，未计为整套通过；真实拼音及按键步骤此前已在本轮运行完成。窗口与受影响 GUI 库 release 构建、原生严格编译、Scoop / Rust 格式、Clippy、Ruff、工具 6 项测试以及更新的窗口 API 文档查询通过。原始日志、截图和测试工程均保存在仓库外。

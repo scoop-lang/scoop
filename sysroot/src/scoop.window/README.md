@@ -8,7 +8,7 @@ HMOS 已接入 owner mailbox、一次性 deadline、触摸、键码与按需重�
 
 需要异步任务时使用 `scoop.window.asyncio.attachHarmonyWindow`，在 onConnected 中绑定宿主对象，在页面断开时关闭返回的连接，保持主循环运行到 onClosed。独立宿主也可在 HarmonyApplication 构造中提供 `onFailure` 处理 pump 中的业务异常；回调在 owner 上运行并负责关闭应用或处理失败，不能再次抛错。[异步宿主用法](../scoop.window.asyncio/README.md)
 
-HMOS 的 `window.clipboard` 首批只支持 `text/plain`，宿主声明并取得 `ohos.permission.READ_PASTEBOARD` 后，在用户执行粘贴时读取；系统授权错误会正常报告。`primarySelection.isAvailable` 为 false。`scoop.window.hmos.HarmonyEditMenu` 接收标准编辑模板、PopupPlacement 和实际命令可用性，使用可滚动的原生 ArkUI 按钮呈现并避开实际键盘矩形；UiHost 的编辑器已选择该入口。场景内拖放只在同一 Scoop Window 的来源和 DropTarget 之间协商，预览由原生 ArkUI 图像显示。调用触觉前由宿主声明 `ohos.permission.VIBRATE`，Requested 仍只表示系统接受请求；设备操作失败返回 Unavailable，权限等错误仍正常报告。完整输入宿主见[输入 HAP](../../../tests/hmos-native-app/input/README.md)。
+HMOS 的 `window.clipboard` 首批只支持 `text/plain`，宿主声明并取得 `ohos.permission.READ_PASTEBOARD` 后，在用户执行粘贴时读取；系统授权错误会正常报告。`primarySelection.isAvailable` 为 false。`scoop.window.hmos.HarmonyEditMenu` 接收标准编辑模板、PopupPlacement 和实际命令可用性，使用可滚动的原生 ArkUI 按钮呈现并避开实际键盘矩形；UiHost 的编辑器已选择该入口。场景内拖放只在同一 Scoop Window 的来源和 DropTarget 之间协商，预览由原生 ArkUI 图像显示。宿主声明 `ohos.permission.VIBRATE` 后可请求触觉，Requested 仍只表示系统接受请求；缺少权限或设备操作失败返回 Unavailable，文字选择等交互继续正常处理。完整输入宿主见[输入 HAP](../../../tests/hmos-native-app/input/README.md)。
 
 iOS 的复制粘贴使用 `window.clipboard` 或 `application.clipboard`。用户执行粘贴时再调用 `readText()`，可获取 UIKit 通用剪贴板上的纯文本。复制时可用 `writeTexts` 将纯文本和 HTML 等表示放在同一个系统条目中。iOS 的 `primarySelection.isAvailable` 返回 false。[UIPasteboard 的条目与表示](https://developer.apple.com/documentation/uikit/uipasteboard/items)
 

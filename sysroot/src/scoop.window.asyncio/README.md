@@ -26,8 +26,8 @@
 
 需要自己组织窗口生命周期时，可以用 Unsafe
 `scoop.window.asyncio.hmos.HarmonyEventLoopHost(loop)` 接入
-`eventLoop().attach(host, onClosed)`。它用系统 libuv 监听 HMOS 后端的 epoll descriptor，
-仅借用通知资源，不读取 eventfd 或关闭 epoll；不在主线程运行阻塞的 `run`。 安装与移除会显式唤醒系统 libuv，提交待处理的 poll 注册和 close 队列；首次工作及注销不依赖 ArkTS 定时器或 UI 轮询。
+`eventLoop().attach(host, onClosed)`。它观察 HMOS 后端的 epoll descriptor，通过系统 libuv 交付就绪回调，
+仅借用通知资源，不读取 eventfd 或关闭 epoll；不在主线程运行阻塞的 `run`。原生等待线程以阻塞 `poll` 观察就绪，再通过 `uv_async` 回到主线程；这也适用于系统拒绝继续嵌套 epoll 的真机。移除等待线程退休和异步 handle 关闭；首次工作及注销不依赖 ArkTS 定时器或 UI 轮询。
 
 真实 HAP 的 TCP、timer、工作线程唤醒、窗口 lease 与异步关闭用例见
 [宿主验证](../../../tests/hmos-native-app/asyncio/README.md)。

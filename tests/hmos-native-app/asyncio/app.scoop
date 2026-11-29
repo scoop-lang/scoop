@@ -46,7 +46,7 @@ private fun probeDescriptor(probe: Ptr<Unit>): Int
 private fun probeSignal(probe: Ptr<Unit>)
 
 @Extern(name = "hmos_async_probe_close")
-private fun probeClose(probe: Ptr<Unit>): Boolean
+private fun probeClose(probe: Ptr<Unit>, signaled: Boolean): Boolean
 
 @Extern(name = "hmos_async_failure")
 private fun nativeFailure(message: Ptr<Int8>)
@@ -87,18 +87,39 @@ private class State(private val loop: Ptr<Unit>) : ApplicationHandler {
                 .watch(EventLoopNotification.ReadableDescriptor(probeDescriptor(probe))) {
                     check(thread == currentThreadId(), "watch left the owner thread")
                     ready += 1L
+                    val previouslyRemoved = removed
                     watch!!
                         .remove {
                             @Unsafe {
-                                check(probeClose(probe), "watch consumed its borrowed descriptor")
+                                check(
+                                    probeClose(probe, true),
+                                    "watch consumed its borrowed descriptor"
+                                )
                             }
                             removed += 1L
                         }
-                    check(removed == 0L, "watch removal ran inline")
+                    check(removed == previouslyRemoved, "watch removal ran inline")
                 }
         )
         check(ready == 0L, "watch registration ran inline")
         probeSignal(probe)
+        val idleProbe = probeCreate()
+        val idleWatch = host
+            .watch(
+                EventLoopNotification.ReadableDescriptor(probeDescriptor(idleProbe))
+            ) { ready += 100L }
+        idleWatch
+            .remove {
+                @Unsafe {
+                    check(
+                        probeClose(idleProbe, false),
+                        "idle watch consumed its borrowed descriptor"
+                    )
+                }
+                check(thread == currentThreadId(), "idle watch removal left the owner thread")
+                removed += 1L
+            }
+        check(removed == 0L, "idle watch removal ran inline")
         try {
             host.watch(EventLoopNotification.WindowsEvent(loop)) { ready += 100L }
             throw IllegalStateException(Some("accepted a Windows event"))
