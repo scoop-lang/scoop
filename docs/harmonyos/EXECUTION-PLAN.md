@@ -177,7 +177,7 @@ DevEco Build / Run             scoop hmos build / run
 
 实施顺序为 **E0 → E1 → E2 → E3 → E4**；SDK 可用性和跨平台基础调用在 E0 提前验证，不等最后打包才发现。E5 按基础库依赖推进，不要求先移植完整网络 / 终端栈才能交付最小 HAP 模板。
 
-当前 E0–E2 已完成，E2 初始登记 core / std / test，E5 已扩展为十八个基础库。E3 的 CLI、直接 Hvigor 和三个宿主的完整 HAP 分组已完成，DevEco GUI 的手动操作仍待验收。E4 的实现、公共组件、搬迁、安装器生命周期和三个宿主的源码工具链验证已完成；新版整包发行与其余三类宿主仍待验收。E5 已接通 platform / concurrent、asyncio 的独立 HMOS 后端和首批低依赖库，PCRE2 正式资源在构建时关闭 JIT；其余库按依赖继续；使用材料随能力同步。
+当前 E0–E2 已完成，E2 初始登记 core / std / test，E5 已扩展为二十三个基础库。E3 的 CLI、直接 Hvigor 和三个宿主的完整 HAP 分组已完成，DevEco GUI 的手动操作仍待验收。E4 的实现、公共组件、搬迁、安装器生命周期和三个宿主的源码工具链验证已完成；新版整包发行与其余三类宿主仍待验收。E5 已接通 platform / concurrent、asyncio 的独立 HMOS 后端、文本 / crypto、压缩和 [TLS / HTTP 网络栈](TLS.md)，PCRE2 正式资源在构建时关闭 JIT；其余库按依赖继续；使用材料随能力同步。
 
 E5 的[非 UI 库调研](LIBRARY-PORT.md)已补齐生产 / 测试依赖、原生构建脚本改动和实施批次，并记录 cli / json / math / regex 的设备 Cone 测试与普通 HAP 能力探针。HMOS PCRE2 必须在构建时关闭 JIT；当前模拟器的 io_uring 不可用，asyncio 已按实际可用的 epoll / eventfd / timerfd 实现，并与 platform / concurrent 一起加入 base，见[验证记录](ASYNCIO.md)。
 

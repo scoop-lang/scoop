@@ -4,7 +4,7 @@
 
 ## 当前集合
 
-`scripts/release.toml` 已登记十八个库：core、std、test、platform、concurrent、asyncio、cli、json、math、regex、log、log.console、idna、charset、url、crypto、compression、http。它们由正式 `prepare_sysroot.py` 准备，并复用原有 base / native 组件；默认 `scoop-hmos` 工程模板仍只使用最小动态库桥接。
+`scripts/release.toml` 已登记二十三个库：core、std、test、platform、concurrent、asyncio、cli、json、math、regex、log、log.console、idna、charset、url、crypto、compression、http、tls、tls.asyncio、http.asyncio、http.client、http.server。它们由正式 `prepare_sysroot.py` 准备，并复用原有 base / native 组件；默认 `scoop-hmos` 工程模板仍只使用最小动态库桥接。TLS 的系统信任和网络上层见[独立记录](TLS.md)。
 
 本批 cli / json / log / log.console 复用现有实现。math 加入 OHOS 数学库声明及 fused FMA 测试。regex 使用同一 PCRE2-8 10.49 静态引擎，语法、Unicode、捕获、替换与并发只读合同不变。
 
@@ -45,7 +45,7 @@ CMake 明确采用交叉编译配置，compiler target 为 OHOS，头库来自�
 
 Rust 使用 `aarch64-unknown-linux-ohos` 的 `no_std + alloc` 后端、目标 CPU 和 PIC；本次维护构建使用 Rust 1.99.0，实际 target 和标准库已安装。URI / PCRE2 共用 OHOS CMake 参数，Clang target、SDK sysroot、PIC、原生 TLS 和 LLVM archive 工具均显式选择；配置探测只编译静态目标，不执行 ARM64 程序。uriparser 的 `reallocarray` 符号检查在这种探测下会误报，因此为 HMOS 关闭该项，使用上游已有的 checked allocation 路径。
 
-OpenSSL 的配置名为 `linux-aarch64`，实际 C 编译使用 OHOS triple / sysroot 和原生 TLS；保留上游汇编、线程、默认 provider 与既有静态构建选项，不引入动态 provider module。base 组件包含文本 / URI / PCRE2 archive、所需头文件、OpenSSL `libcrypto.a` / `libssl.a` 及各依赖许可；不携带含构建目录的 OpenSSL pkg-config 元数据。当前 crypto 提供随机数、算法、密钥、JWS/JWK 和显式 X.509 TrustStore；TLS 的系统信任仍是后续独立工作。
+OpenSSL 的配置名为 `linux-aarch64`，实际 C 编译使用 OHOS triple / sysroot 和原生 TLS；保留上游汇编、线程、默认 provider 与既有静态构建选项，不引入动态 provider module。base 组件包含文本 / URI / PCRE2 archive、所需头文件、OpenSSL `libcrypto.a` / `libssl.a` 及各依赖许可；不携带含构建目录的 OpenSSL pkg-config 元数据。crypto 提供随机数、算法、密钥、JWS/JWK 和显式 X.509 TrustStore；该批未覆盖的 TLS 系统信任现已单独接通，见 [TLS 验证](TLS.md)。
 
 第二批在同一 ARM64 模拟器运行 release Cone 测试：
 

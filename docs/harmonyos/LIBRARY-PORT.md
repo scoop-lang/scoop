@@ -1,8 +1,8 @@
 # HMOS 非 UI 库移植调研
 
-2026-11-29。初始调研基于 `codex/scoop-hmos` 的正式 `aarch64-unknown-linux-ohos` target、core / std / test 和最小 HAP，主线基线 `fcbaf4323`。本文整理库的实际依赖、源码与构建入口、设备证据和实施顺序；当前十八库集合已登记到 `scripts/release.toml`，实现与验收见[基础库接入记录](BASE-LIBRARIES.md)和 [HMOS asyncio](ASYNCIO.md)。其余库继续按本文的依赖推进。首批工具与目标资源状态见[执行方案](EXECUTION-PLAN.md)，UI、图形、窗口、桌面和托盘相关库仍留在 [UI 移植记录](UI-PORT.md)。
+2026-11-29。初始调研基于 `codex/scoop-hmos` 的正式 `aarch64-unknown-linux-ohos` target、core / std / test 和最小 HAP，主线基线 `fcbaf4323`。本文整理库的实际依赖、源码与构建入口、设备证据和实施顺序；当前二十三库集合已登记到 `scripts/release.toml`，实现与验收见[基础库接入记录](BASE-LIBRARIES.md)、[HMOS asyncio](ASYNCIO.md)和 [TLS / 网络上层](TLS.md)。其余库继续按本文的依赖推进。首批工具与目标资源状态见[执行方案](EXECUTION-PLAN.md)，UI、图形、窗口、桌面和托盘相关库仍留在 [UI 移植记录](UI-PORT.md)。
 
-platform / concurrent、asyncio 后端、cli / json / math / regex 和 log / log.console 已接通并加入发行集合。PCRE2 的正式 recipe 已完成，math FMA 与 Regex consumer 的验证已闭合，见[基础库接入记录](BASE-LIBRARIES.md)。Rust 文本后端、uriparser 和 OpenSSL 的正式目标资源及 IDNA / charset / URL / crypto 也已接通，84 项设备测试和 9 项普通 HAP consumer 通过；压缩及 HTTP 协议库的正式资源已接通；`scoop.tls` 的系统信任适配仍需独立实施。**HMOS 与 iOS 一样，PCRE2 必须在构建时关闭 JIT。**
+platform / concurrent、asyncio 后端、cli / json / math / regex 和 log / log.console 已接通并加入发行集合。PCRE2 的正式 recipe 已完成，math FMA 与 Regex consumer 的验证已闭合，见[基础库接入记录](BASE-LIBRARIES.md)。Rust 文本后端、uriparser 和 OpenSSL 的正式目标资源及 IDNA / charset / URL / crypto 也已接通，84 项设备测试和 9 项普通 HAP consumer 通过；压缩、TLS 系统信任及 HTTP 协议、transport、client / server 均已接通。**HMOS 与 iOS 一样，PCRE2 必须在构建时关闭 JIT。**
 
 ## 1. 初始调研实测与适用范围
 
@@ -57,11 +57,11 @@ platform / concurrent、asyncio 后端、cli / json / math / regex 和 log / log
 | `scoop.url` | IDNA、uriparser | 已接通同目标静态 uriparser 与公开 consumer | 已实现，22 项设备测试通过 |
 | `scoop.asyncio` | platform、concurrent、OS 事件后端 | 已接入 epoll / eventfd / timerfd；文件、目录和 DNS 复用 blocking pool | 本批已实现，验证及限制见 asyncio 记录 |
 | `scoop.compression` | platform、**asyncio**；zstd / zlib-ng / Brotli | 已构建独立 OHOS 依赖，同步与异步接口在同一 Cone 验收 | 已实现；运行范围见基础库接入记录 |
-| `scoop.tls` | crypto、platform、OpenSSL libssl | 内存 TLS 引擎与显式 TrustStore 先验证，系统信任另做 HMOS 适配 | 大，系统政策必须单独闭合 |
-| `scoop.tls.asyncio` | tls、asyncio | 接通 TLS 传输、取消、关闭和系统验证 worker 流程 | 中 |
-| `scoop.http` | platform、IDNA、URL、charset、crypto；nghttp2 / zlib-ng / vendored llhttp | 已接通协议核心与内容处理，测试消费 compression | 已实现；网络 transport 随 TLS 继续 |
-| `scoop.http.asyncio` | http、asyncio、concurrent、compression | 验证流、背压、取消及协议与连接的组合 | 中 |
-| `scoop.http.client`、`scoop.http.server` | 上述 HTTP / TLS / 压缩链及 JSON 等 | 链路完成后做实际 HAP 网络与生命周期验收；server 的监听能力单列 | 中到大，以集成为主 |
+| `scoop.tls` | crypto、platform、OpenSSL libssl / net_ssl | 已接通内存引擎、显式 Store 和 API 26 System；系统信任支持 DNS，IP 显式选择 Store | 已实现；系统版本范围见 TLS 验证 |
+| `scoop.tls.asyncio` | tls、asyncio | TLS 传输、取消、关闭和系统验证 worker 流程已验证 | 已实现 |
+| `scoop.http` | platform、IDNA、URL、charset、crypto；nghttp2 / zlib-ng / vendored llhttp | 已接通协议核心与内容处理，测试消费 compression | 已实现 |
+| `scoop.http.asyncio` | http、asyncio、concurrent、compression | 已验证流、背压、取消及协议与连接的 consumer 组合 | 已实现 |
+| `scoop.http.client`、`scoop.http.server` | 上述 HTTP / TLS / 压缩链及 JSON 等 | 普通 HAP 已验证 consumer、监听、HTTP/1、HTTP/2、TLS、文件与流组合 | 已实现；覆盖范围见 TLS 验证 |
 | `scoop.terminal`、`scoop.readline` | platform；readline 还依赖 charset | shell 中验证 TTY、原始模式、尺寸事件与行编辑；普通 HAP 没有默认终端 | 独立后续组 |
 | `scoop.terminal.asyncio` | terminal、asyncio | 同时依赖终端能力与新事件后端 | 独立后续组 |
 | `scoop.os.nix` | platform、POSIX native | 逐项决定 HMOS 可公开的 Unix 原语；语法编译通过不代表所有进程 / 信号操作可用 | 按真实调用选择 |
@@ -78,7 +78,7 @@ PCRE2、uriparser、OpenSSL、Rust 文本后端、nghttp2 和 compression 已提
 - [x] 非 UI 依赖构建脚本已区分实际宿主与目标。不要把 target 的 OS 当成 `platform.system()`，也不要把 `Hmos` 伪装成 `LinuxMusl`；需要补的是现有脚本的实际复用，不是新建通用交叉编译框架。
 - [x] 复用各宿主 LLVM 22.1.8 的 Clang / LLD / llvm-ar / llvm-ranlib；显式传 OHOS compiler target、native sysroot、目标头库、PIC 和原生 TLS。CMake / OpenSSL recipes 已采用此配置，Rust 使用独立 OHOS target / PIC；配置测试不能执行 ARM64 目标程序或误用宿主头库。
 - [x] [发行配置](../../scripts/release.toml)的 HMOS CPU 已改为工具接受的 `generic`，Armv8-A 的说明留在规范。
-- [x] [打包入口](../../scripts/package_toolchain.py)已按 Native SDK → 原生依赖 → 十八库的顺序接通，静态库、头文件和许可进入 base。仅在 `release.toml` 添加库名还不够。
+- [x] [打包入口](../../scripts/package_toolchain.py)已按 Native SDK → 原生依赖 → 二十三库的顺序接通，静态库、头文件和许可进入 base。仅在 `release.toml` 添加库名还不够。
 - [ ] 随各批实际完成的库扩展 `system_cones.hmos`，归档对应静态库、头文件、`.slib` 与许可证；继续复用现有 base / native 组件。
 
 保持当前“一处生产 HMOS 资源、各 host 消费相同结果”的发行方式。增加库不要求 macOS / Linux / Windows 的应用开发者分别编译 OpenSSL、安装 Perl 或重建 Rust 后端。六类 host 的目标选择与资源安装已接入首批工作；新增库后重点验证各 host 包内的工具能从这些公共资源编译、链接与打包 HAP。先完成 macOS ARM64、Linux x86-64、Windows x86-64 的实际消费验收，另外三类 host 的实测欠项继续如实保留，详见[目标清单](TARGET-PLAN.md#3-各宿主的具体清单)。
@@ -88,7 +88,7 @@ PCRE2、uriparser、OpenSSL、Rust 文本后端、nghttp2 和 compression 已提
 | 依赖与当前固定版本 | 当前入口 | HMOS 工作与验证 |
 | --- | --- | --- |
 | PCRE2 10.49 | [build_pcre2.py](../../scripts/build_pcre2.py) | 已接通 OHOS 交叉编译，**显式 `PCRE2_SUPPORT_JIT=OFF`**；正式资源与普通 HAP 的配置 / 解释器 / 并发行为通过 |
-| OpenSSL 3.5.9 | [build_openssl.py](../../scripts/build_openssl.py) | 已按 ARM64 ELF 配置接入真正的 OHOS compiler / sysroot / archive 工具；RAND、算法、密钥及显式证书信任已在设备和 HAP 验证，libssl / 系统信任随下一批闭合 |
+| OpenSSL 3.5.9 | [build_openssl.py](../../scripts/build_openssl.py) | 已按 ARM64 ELF 配置接入真正的 OHOS compiler / sysroot / archive 工具；crypto、libssl、显式 Store 与独立对端均已验证；System 另由 net_ssl 适配 |
 | Rust 文本后端 0.1.0 | [build_text_backends.py](../../scripts/build_text_backends.py)、[build_rust_text.py](../../scripts/build_rust_text.py) | 已用 `aarch64-unknown-linux-ohos` Rust target、CPU 和 PIC 构建 `no_std + alloc` 后端；静态库和许可证已进入 base，IDNA / charset 的设备及 HAP consumer 通过 |
 | uriparser 1.0.2 | [build_uriparser.py](../../scripts/build_uriparser.py) | 已按静态、8-bit 配置交叉构建，关闭 SDK 未提供的 reallocarray 探测；解析、序列化、错误、Unicode 主机名转换及 consumer 已验证 |
 | nghttp2 1.70.0 | [build_nghttp2.py](../../scripts/build_nghttp2.py) | 已准备 OHOS 静态库和头文件，保持完整协议核心及应用 / 工具关闭选择；HTTP/2 帧和流行为随协议库验收 |
@@ -141,15 +141,15 @@ HMOS 已选入线程 / 同步、时钟、内存、环境查询、路径与文件
 
 OpenSSL 的内存密码与 TLS 引擎可以独立准备；`scoop.crypto` 不需要系统文件 / 网络依赖，显式 `TrustStore` 可继续使用现有 OpenSSL 验证。默认 `TlsTrustSource.System` 必须按[现有 TLS 规范](../specs/SCOOP-TLS-SPEC.md#8-m54-身份与系统信任)适配，不能复制 Linux 的 CA 路径，也不能用空 TrustStore 或跳过验证代替。
 
-Native SDK API 26 有值得优先验证的公开 C 接口：
+Native SDK API 26 的系统信任接口选择如下：
 
-- `network/netstack/net_ssl/net_ssl_c.h` / `libnet_ssl.so` 的 `OH_NetStack_CreateAndVerifySortedCertChain`，自 API 26.0.0 提供、Stage Model 使用。它接受完整待验证链和 hostname，`caCert == NULL` 使用预设 CA；需要返回链时由 `OH_NetStack_FreeCertChain` 释放。本轮普通 HAP 已能加载该库并解析此符号。
+- `network/netstack/net_ssl/net_ssl_c.h` / `libnet_ssl.so` 的 `OH_NetStack_CreateAndVerifySortedCertChain`，自 API 26.0.0 提供、Stage Model 使用。它接受完整待验证链和 hostname，`caCert == NULL` 使用系统与应用信任配置；返回链由 `OH_NetStack_FreeCertChain` 释放。正式 provider 已使用该接口。
 - 同一库 API 12 的 `OH_NetStack_GetCertificatesForHostName` 只能作为进一步调查的入口；不能仅凭“取出证书”宣称等价于系统的完整 TLS 信任政策。更早的单证书校验接口也不能直接代替完整链与名称验证。
 - `device_certificate/certmanager/cm_native_api.h` 是访问用户 / 私有凭据的证书管理接口，并带相应权限；它不是此处默认系统根信任的直接替代。
 
-下一步需要用受控证书链实际确认 API 26 接口的 serverAuth 用途、DNS / IP 名称、时间、中间证书、未知 CA，以及系统 / 用户 / 管理员信任配置和离线行为。当前只验证符号可用性，**尚未证明这些政策与 Scoop 合同一致**。尤其不能把对端传来的中间证书提升为信任锚，也不能静默触发额外 AIA / OCSP / CRL 网络获取。
+受控证书链已验证 serverAuth、DNS / IP、时间、中间证书、未知 CA、应用信任根 / 固定策略及离线行为。API 26 缺少用途选择，适配层对已验证链补查 serverAuth 与严格通配符；它仍会拒绝合法 IP SAN，因此按已确定的范围先支持 DNS System，IP 显式使用 Store。没有把对端中间证书提升为信任锚，也没有额外 AIA / OCSP / CRL 网络请求。真实用户／管理员信任配置和其他系统版本仍未验收，详细证据见 [TLS 验证](TLS.md)。
 
-接入时复用现有装载 / 验证工作与 `WantVerification` 流程：同步调用或 executor worker 执行系统验证，完成后继续同一握手；native certificate callback 内不挂起，不在同一路径机械重复两遍完整链验证。必要的 API 基线与行为先写入 TLS 规范，再改目标 provider、Cone 系统链接声明和测试。
+实现复用现有装载 / 验证工作与 `WantVerification` 流程：同步调用或 executor worker 执行系统验证，完成后继续同一握手；native certificate callback 内不挂起，不在同一路径机械重复两遍完整链验证。API 基线、名称范围与失败行为已同步 TLS 规范、目标 provider、Cone 系统链接声明和测试。
 
 系统信任测试用隔离测试配置，不修改开发设备的真实信任设置，不依赖公网站点作为成功条件。系统验证失败保留原生原因，不能自动换成更宽松的验证方式。
 
@@ -166,6 +166,6 @@ Native SDK API 26 有值得优先验证的公开 C 接口：
 
 原生依赖准备与 platform 调整可以分别推进；TLS 系统政策调研也可以先于 L4。批次表达依赖和交付边界，不要求串行等待所有低风险工作，更不把 UI 引入其中。
 
-当前 L1、L2 中的 platform / concurrent / log / log.console 和 L4 后端已实现；设备覆盖及剩余验收项见[基础库接入记录](BASE-LIBRARIES.md)与 [asyncio 验证](ASYNCIO.md)。L2 的共享原生资源、L3 的文本 / crypto / HTTP 协议库及 L5 的 compression 已完成；TLS 系统信任和网络上层继续推进。鸿蒙专用日志后端已明确留待后续，不作为当前标准流日志库的交付前提。
+当前 L1、L2 中的 platform / concurrent / log / log.console 和 L4 后端已实现；设备覆盖及剩余验收项见[基础库接入记录](BASE-LIBRARIES.md)与 [asyncio 验证](ASYNCIO.md)。L2 的共享原生资源、L3 的文本 / crypto / HTTP 协议库及 L5 的 compression、TLS、网络上层均已接通，具体执行范围见 [TLS 验证](TLS.md)。鸿蒙专用日志后端已明确留待后续，不作为当前标准流日志库的交付前提。
 
 每批遵循 spec 先行及[编程材料更新工作流](../scoop-programming/UPDATE-WORKFLOW.md)：修改实际受影响的规范、manifest、脚本、库说明与示例；新增普通 API 行为测试放所属 Cone，跨产物 / ABI / CLI 才使用必要 fixture。完成库的预编译资源后，三类已实测 host 复用同一份 HMOS 资源验证消费，不逐个应用重建依赖。真机、其他宿主和完整发行包的未验收项单独保留。

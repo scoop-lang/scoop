@@ -27,6 +27,11 @@ name = "ssl"
 kind = "static"
 
 [[native.libraries]]
+name = "net_ssl"
+kind = "dynamic"
+when = { os = "hmos" }
+
+[[native.libraries]]
 name = "Security"
 kind = "framework"
 when = { os = "darwin" }
@@ -62,3 +67,18 @@ when = { os = "darwin" }
 [[native.sources]]
 path = "native/verification_windows.c"
 when = { os = "windows" }
+
+[[native.sources]]
+path = "native/verification_hmos.c"
+when = { os = "hmos" }
+
+[[test.sources]]
+path = "tests"
+
+[[test.sources]]
+path = "test-platform/desktop"
+when = { os = ["darwin", "linux", "windows"] }
+
+[[test.sources]]
+path = "test-platform/hmos"
+when = { os = "hmos" }
