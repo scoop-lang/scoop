@@ -14,17 +14,8 @@ pub(super) fn base(
     optimization: OptimizationMode,
     preprocessed: bool,
 ) -> Result<Command, ToolchainError> {
-    let mut command = compiler.command(language)?;
+    let mut command = compiler.command(language, preprocessed)?;
     let kind = compiler.kind(language);
-    if preprocessed && crate::windows_native::is_windows_target(compiler.c()) {
-        command = crate::windows_native::command(
-            compiler.c(),
-            Path::new(command.get_program()),
-            kind,
-            language,
-            true,
-        );
-    }
     if kind.microsoft() {
         command.arg(match language {
             NativeSourceLanguage::C => "/std:c11",
@@ -182,7 +173,7 @@ pub(super) fn system_roots(
     }
     let output = run(
         compiler
-            .command(language)?
+            .command(language, false)?
             .args(["-E", "-v", "-x", language.input_name(), "-"])
             .stdin(Stdio::null()),
         "system include search",

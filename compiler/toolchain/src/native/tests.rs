@@ -12,6 +12,7 @@ use crate::ResolvedTargetProfile;
 mod cxx;
 #[cfg(target_os = "macos")]
 mod darwin_targets;
+mod hmos;
 mod objects;
 mod target_include;
 #[cfg(windows)]
@@ -143,7 +144,7 @@ fn relocation_preserves_preprocessed_bytes_and_native_behavior() {
         .unwrap();
         let binary = directory.path().join(format!("check-{name}"));
         let output = compiler
-            .command(NativeSourceLanguage::C)
+            .command(NativeSourceLanguage::C, false)
             .unwrap()
             .arg(&main)
             .arg(&object)
