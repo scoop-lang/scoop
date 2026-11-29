@@ -25,7 +25,7 @@ internal suspend fun startClientOwner(state: ClientState, parent: CoroutineScope
     val cancelled = caller.invokeOnCancellation { _ -> task.cancel() }
     try {
         nonCancellableScope { ready.receive() }
-    } catch (error: ChannelClosedException) {
+    } catch (_: ChannelClosedException) {
         caller.ensureActive()
         task.ensureActive()
         state.lock.withLock { throw (state.closeFailure ?: HttpClientClosedException()) }
