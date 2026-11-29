@@ -34,6 +34,8 @@ Regex 实现 Closeable；优先使用 `use`，close 可重复调用。编译后�
 
 目标资源通过 [PCRE2 准备脚本](../../../scripts/README.md)与预编译 sysroot 交付；PCRE2 是独立 C 静态库，不增加 Rust 后端。完整合同见 [regex 规范](../../../docs/specs/SCOOP-REGEX-SPEC.md)。
 
+iOS 真机、模拟器与 HMOS 的目标资源要求在构建 PCRE2 时显式设置 `PCRE2_SUPPORT_JIT=OFF`，使用完整解释器，不依靠运行时 JIT 失败回退。HMOS 正式依赖准备与发行尚待接入；当前调研和设备探针结果见[非 UI 库移植记录](../../../docs/harmonyos/LIBRARY-PORT.md)，不表示现有 HMOS base 包已包含正则库。
+
 开发验证只使用 release `scoop.test`：
 
 ```sh

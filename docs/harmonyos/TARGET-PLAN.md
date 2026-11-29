@@ -8,6 +8,8 @@ Scoop UI、Skia、字体、窗口、Surface、输入法、无障碍和 Gallery �
 
 依据：[原生运行验证](VALIDATION.md)、[UI 实验中暴露的工具链差异](UI-PORT.md)、[目标目录](../../compiler/target-data/targets.toml)、[发行配置](../../scripts/release.toml)、[发行组件设计](../distribution/DESIGN.md)。已有实验通过项不等同于正式 target 已交付。
 
+其余非 UI 库的后续工作见[库移植调研](LIBRARY-PORT.md)：包含生产 / 测试依赖、原生依赖 recipe、普通 HAP 能力探针和实施批次。PCRE2 在 HMOS 与 iOS 均要求构建时关闭 JIT；当前模拟器的 io_uring 不可用，asyncio 需要另接鸿蒙后端。
+
 ## 1. 初始实验的问题与直接影响
 
 - core / std / test 已使用 OHOS 原生资源交叉编译，core consumer 142/142 通过；GC、异常、AAPCS64、跨线程 callback、TLS 和协程已有设备证据。

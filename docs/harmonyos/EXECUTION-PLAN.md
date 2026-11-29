@@ -179,6 +179,8 @@ DevEco Build / Run             scoop hmos build / run
 
 当前 E0–E2 已完成，E2 仅登记 core / std / test。E3 的 CLI、直接 Hvigor 和三个宿主的完整 HAP 分组已完成，DevEco GUI 的手动操作仍待验收。E4 的实现、公共组件、搬迁、安装器生命周期和三个宿主的源码工具链验证已完成；新版整包发行与其余三类宿主仍待验收。E5 尚未实施，首批使用材料已随本轮交付。
 
+E5 的[非 UI 库调研](LIBRARY-PORT.md)已补齐生产 / 测试依赖、原生构建脚本改动和实施批次，并记录 cli / json / math / regex 的设备 Cone 测试与普通 HAP 能力探针。HMOS PCRE2 必须在构建时关闭 JIT；当前模拟器的 io_uring 不可用，后续 asyncio 按实际可用的 epoll / eventfd / timerfd 规划。该调研不改变当前发行的 base 集合。
+
 安装器的实现由现有发行体系所在仓库维护。本仓库先正确生成 target / native 组件关系，并做真实安装验证；若安装器存在目标或组件白名单，在对应实现中同步修改。不为 hmos 另写安装器，也不把当前未实现的安装命令写成已经可用。
 
 ### 已知问题在何处闭合
