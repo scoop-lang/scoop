@@ -4,6 +4,7 @@ use anyhow::Result;
 use clap::{Parser, Subcommand};
 
 mod framework;
+mod host;
 mod project;
 mod scaffold;
 mod tools;
@@ -24,7 +25,7 @@ struct Cli {
 enum Action {
     /// Create a native-app Cone and its runnable Xcode project.
     New(scaffold::New),
-    /// Generate or update the Xcode project for an existing native-app member.
+    /// Generate the Xcode project and scene host selected by [tool.ios].host-features.
     Generate(project::Location),
     /// Build the generated Xcode scheme and print its application path.
     Build(xcode::Build),
@@ -40,9 +41,7 @@ fn execute() -> Result<()> {
     match cli.command {
         Action::New(args) => scaffold::create(args),
         Action::Generate(location) => {
-            let (manifest, directory) = location.resolve()?;
-            project::generate(&manifest, &directory)?;
-            println!("{}", directory.join("App.xcodeproj").display());
+            println!("{}", location.generate()?.display());
             Ok(())
         }
         Action::Build(args) => args.execute(),

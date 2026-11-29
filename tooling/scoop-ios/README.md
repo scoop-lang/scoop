@@ -28,6 +28,24 @@ scoop ios run --device "$DEVICE_UDID" --release
 
 `build` 默认构建 Debug 模拟器版本，最后一行给出实际 `.app` 路径。`run` 为选定设备构建、安装并启动应用，可自动引导模拟器。用 `--release` 选择 Release，`--derived-data <目录>` 可为 Xcode 指定构建目录。真机运行需要已配对的设备和 Xcode 开发签名。个人设置可写在 `ios/Local.xcconfig`，例如 `DEVELOPMENT_TEAM = YOUR_TEAM_ID`。
 
+## 选择宿主接收的系统事件
+
+在应用成员的 `Cone.toml` 中填写需要的功能，然后运行 `scoop ios generate`。新建应用默认使用空列表，所有组合共用同一个 Xcode 工程模板。终端 `build` 和 `run` 会自动同步，直接从 Xcode 构建时先手动生成一次。
+
+```toml
+[tool.ios]
+host-features = ["open-url", "notification-response"]
+```
+
+| 功能 | `src/ios.scoop` 回调收到的值 |
+| --- | --- |
+| `open-url` | 事件 4，`scene` 是目标场景，`payload` 是一个 `UIOpenURLContext`。新场景连接和已打开的场景都能收到。多个 URL 逐个交付。先在应用的 `Info.plist` 注册 URL scheme，可用 `xcrun simctl openurl booted 'myapp://example'` 验证。 |
+| `notification-response` | 事件 5，`scene` 是因通知响应而连接的场景，`payload` 是对应的 `UNNotificationResponse`。运行中的通知动作由通知库自己的 `UNUserNotificationCenterDelegate` 接收。冷启动时该代理也可能收到同一次点击，可用事件 5 定位初始窗口，把业务动作统一交给通知中心代理执行一次。 |
+
+两个指针仅在这次主线程回调中借用。在对应的 `when (event)` 分支将它们交给消费该事件的原生桥接函数，若需异步处理，先复制所需值或持有原生对象。连接事件 1 先于同一场景的启动负载。URL scheme、通知授权和签名能力由应用配置。
+
+选择照片、分享文件等从当前窗口发起的操作只需添加相应 Cone 依赖。Kit 库在自己的 `[[native.libraries]]` 声明所用 framework。启用上面的场景转发只使用 UIKit。删除功能并重新生成后，对应的可选转发代码也会移除。
+
 ## 维护工程
 
 | 要改什么 | 在哪里改 |
@@ -36,8 +54,10 @@ scoop ios run --device "$DEVICE_UDID" --release
 | UIKit 代码及资源 | `ios/Host/`。Xcode 会自动纳入新源文件和资源。 |
 | 宿主与 Scoop 交换的函数表 | `ios/Bridge/AppApi.h` 和配套的 Scoop 声明。宿主通过 `@import ScoopApp;` 使用公开接口。 |
 | Bundle ID、版本、部署下限、签名 | `ios/App.xcconfig` 存放共享设置，`ios/Info.plist` 存放场景清单，`ios/Local.xcconfig` 接受本机覆盖。 |
-| 更新工具提供的 Xcode 构建规则 | 运行 `scoop ios generate`。生成器维护 `App.xcodeproj/project.pbxproj` 和共享 `App.xcscheme`，保留项目自有文件及其他 scheme。 |
+| 场景包装与 Xcode 构建规则 | 运行 `scoop ios generate`。生成器维护 `ios/Generated/ScoopSceneHost.{h,m}`、`App.xcodeproj/project.pbxproj` 和共享 `App.xcscheme`，这些文件可以提交。 |
 
 `generate`、`build` 和 `run` 都接受成员目录或 `Cone.toml` 路径。已有 `native-app` 提供上表的宿主、桥接头和配置后，使用 `scoop ios generate <成员路径>` 即可接入。工程目录默认在成员的 `ios/`，也可用 `--project-dir` 指定相对于成员目录的位置。Gallery 的宿主就在成员目录内。[Gallery 示例](../../sysroot/src/scoop.ui.component/examples/shadcn/README.md#在-iphone-和-ipad-上运行)
+
+已有自定义宿主只需接入场景代理一次。在 `Host/main.m` 导入 `../Generated/ScoopSceneHost.h`，让清单中的场景代理继承 `ScoopHostSceneDelegate`，在 `-init` 中调用 `[super initWithEventHandler:handleSceneEvent]`。将原先连接和断开场景的处理移到这个函数，并把需要的事件及负载送给应用。如果沿用旧计数器模板，将 `Bridge/AppApi.h` 的 `handle` 和 `src/ios.scoop` 中对应的函数指针、闭包一起加上最后一个 `payload` 指针。完成这次接入后，切换功能只需改清单和相应的业务处理。[计数器宿主](templates/main.m) · [Scoop 回调](templates/ios.scoop) · [Gallery 自定义回调](../../sysroot/src/scoop.ui.component/examples/shadcn/ios/Host/main.m)
 
 共享配置默认从 `~/.scoop` 读取工具、头文件和目标库。用其他安装根执行 `new` 时，新项目会在忽略提交的 `Local.xcconfig` 中记录它。在另一台 Mac 检出项目时，将本机安装根填入该文件的 `SCOOP_TOOLCHAIN_ROOT`。如驱动或目标库独立安装，再设置 `SCOOP_EXECUTABLE` 或 `SCOOP_SYSROOT`。开发仓库可设置 `LLVM_SYS_221_PREFIX` 指向配套 LLVM。这样从 Finder 打开的 Xcode 也能找到同一工具链。[开发安装](../../scripts/README.md) · [工程和构建契约](../../docs/scoop-ios/DESIGN.md)

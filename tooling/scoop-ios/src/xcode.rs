@@ -131,13 +131,7 @@ impl Run {
 
 impl Options {
     fn build(&self, sdk: Sdk, destination: String, no_sign: bool) -> Result<Product> {
-        let (_, host) = self.location.resolve()?;
-        let project = host.join("App.xcodeproj");
-        ensure!(
-            project.join("project.pbxproj").is_file(),
-            "missing {}; run scoop ios generate",
-            project.display()
-        );
+        let project = self.location.generate()?;
         let configuration = if self.release { "Release" } else { "Debug" };
         let mut args: Vec<OsString> = vec!["-project".into(), project.into_os_string()];
         args.extend(

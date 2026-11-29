@@ -7,7 +7,7 @@ use anyhow::{Context, Result, ensure};
 use clap::Args;
 use scoop_identity::ConeCoordinate;
 
-use crate::{project, tools};
+use crate::{host::HostConfig, project, tools};
 
 #[derive(Args)]
 pub struct New {
@@ -82,7 +82,7 @@ pub fn create(args: New) -> Result<()> {
     if !local.is_empty() {
         tools::write_file(&ios.join("Local.xcconfig"), local.as_bytes())?;
     }
-    project::generate(&candidate.join("Cone.toml"), &ios)?;
+    project::generate(&candidate.join("Cone.toml"), &ios, &HostConfig::default())?;
     use rustix::fs::{CWD, RenameFlags, renameat_with};
     renameat_with(CWD, &candidate, CWD, &directory, RenameFlags::NOREPLACE)
         .with_context(|| format!("publish new project {}", directory.display()))?;

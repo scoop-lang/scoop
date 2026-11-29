@@ -1,5 +1,6 @@
 @import ScoopApp;
 @import UIKit;
+#import "../Generated/ScoopSceneHost.h"
 #include <stdio.h>
 
 static ScoopGalleryApi gallery;
@@ -19,20 +20,27 @@ static ScoopGalleryApi gallery;
 }
 @end
 
-@interface GallerySceneDelegate : UIResponder <UIWindowSceneDelegate>
+static void handleSceneEvent(UIScene *scene, ScoopSceneEvent event, id payload) {
+  int32_t galleryEvent;
+  switch (event) {
+  case ScoopSceneConnect:
+    galleryEvent = ScoopGalleryConnect;
+    break;
+  case ScoopSceneDisconnect:
+    galleryEvent = ScoopGalleryDisconnect;
+    break;
+  default:
+    return;
+  }
+  if (!gallery.scene(gallery.context, (__bridge void *)scene, galleryEvent))
+    NSLog(@"Could not handle Scoop Gallery scene event %d", galleryEvent);
+}
+
+@interface GallerySceneDelegate : ScoopHostSceneDelegate
 @end
 @implementation GallerySceneDelegate
-- (void)scene:(UIScene *)scene
-    willConnectToSession:(UISceneSession *)session
-                 options:(UISceneConnectionOptions *)options {
-  if (!gallery.scene(gallery.context, (__bridge void *)scene,
-                     ScoopGalleryConnect))
-    NSLog(@"Could not connect the Scoop Gallery scene");
-}
-- (void)sceneDidDisconnect:(UIScene *)scene {
-  if (!gallery.scene(gallery.context, (__bridge void *)scene,
-                     ScoopGalleryDisconnect))
-    NSLog(@"Could not disconnect the Scoop Gallery scene");
+- (instancetype)init {
+  return [super initWithEventHandler:handleSceneEvent];
 }
 @end
 

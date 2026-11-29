@@ -102,6 +102,8 @@ HarmonyOS ARM64 的目标是 `aarch64-unknown-linux-ohos`，源码条件使用 `
 
 Swift 和 Objective-C 宿主都可从 C 模块调用 `scoop_app_init`，再持有返回的函数表和 context。自绘窗口在 `appInit` 创建 `scoop.window.ios.UIKitApplication`，由场景代理转发连接和断开，在 `SceneConnected` 接收窗口。用 `SurfaceHost.attach(window, content)` 挂载 Skia 绘制内容，场景失活和恢复继续使用同一个根。需要向独立宿主分发二进制时，可将设备与模拟器 framework 组装为 XCFramework。[双向调用与 XCFramework 示例](../../../tests/ios-native-app/README.md)
 
+需要接收外部 URL 或因通知响应而连接的场景时，在成员 `[tool.ios]` 中填写 `host-features = ["open-url", "notification-response"]`，按需选取。修改后在 Xcode 构建前执行 `scoop ios generate`，终端 `build` 和 `run` 会自动同步。默认功能集为空。各 Kit 的原生 framework 由所用 Cone 的 `native.libraries` 声明。[宿主事件与已有工程接入](../../scoop-ios/README.md#选择宿主接收的系统事件)
+
 single-file run 允许第一个普通程序位置参数开始转发；为避免选项歧义，示例统一使用显式 `--`。从样例复制命令时，确认工作目录、文件名、运行前提和参数都对应当前项目。
 
 ## macOS Swift staticlib bridge

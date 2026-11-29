@@ -1,9 +1,9 @@
 #pragma once
 #include <stdint.h>
 
-enum { SceneConnect = 1, SceneDisconnect = 2, AppTerminate = 3 };
+enum { AppTerminate = 3 };
 
 typedef struct {
-    int32_t (*handle)(void *context, void *scene, int32_t event);
+    int32_t (*handle)(void *context, void *sender, int32_t event, void *payload);
     void *context;
 } SceneApi;

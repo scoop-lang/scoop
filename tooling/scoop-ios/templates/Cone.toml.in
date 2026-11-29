@@ -13,3 +13,6 @@ kind = "native-app"
 "scoop:scoop.ui.style" = "0.1.0"
 "scoop:scoop.ui.style.liquidglass" = "0.1.0"
 "scoop:scoop.window" = "0.1.0"
+
+[tool.ios]
+host-features = []
