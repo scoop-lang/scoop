@@ -9,7 +9,7 @@ use clap::Args;
 use scoop_manifest::RequestedConeKind;
 use scoop_protocol::package::{PACKAGE_PROTOCOL_VERSION, PackageMembersV1};
 
-use crate::tools;
+use crate::{host::HostConfig, tools};
 
 #[derive(Args)]
 pub struct Location {
@@ -21,7 +21,7 @@ pub struct Location {
 }
 
 impl Location {
-    pub fn resolve(&self) -> Result<(PathBuf, PathBuf)> {
+    pub fn generate(&self) -> Result<PathBuf> {
         let mut command = Command::new(tools::driver()?);
         command.args(["pm", "--diagnostic-format", "human", "members", "--json"]);
         command.args(&self.input);
@@ -55,7 +55,10 @@ impl Location {
             .directory
             .to_path_buf()?
             .join(self.project_dir.as_deref().unwrap_or(Path::new("ios")));
-        Ok((member.manifest.to_path_buf()?, directory))
+        let manifest = member.manifest.to_path_buf()?;
+        let config = HostConfig::from_member(&manifest, member.tool.get("ios"))?;
+        generate(&manifest, &directory, &config)?;
+        Ok(directory.join("App.xcodeproj"))
     }
 }
 
@@ -63,7 +66,7 @@ const PBX: &str = include_str!("../templates/project.pbxproj");
 const SCHEME: &str = include_str!("../templates/App.xcscheme");
 const BUILD_TARGET_ID: &str = "200000000000000000000020";
 
-pub fn generate(manifest: &Path, directory: &Path) -> Result<()> {
+pub fn generate(manifest: &Path, directory: &Path, config: &HostConfig) -> Result<()> {
     ensure!(
         directory.join("Host").is_dir(),
         "missing UIKit host directory {}",
@@ -111,9 +114,21 @@ pub fn generate(manifest: &Path, directory: &Path) -> Result<()> {
         }
         tools::write_file(&pbx_path, output.as_bytes())?;
     }
-    let scheme = project.join("xcshareddata/xcschemes/App.xcscheme");
-    if tools::read_optional(&scheme)?.as_deref() != Some(SCHEME.as_bytes()) {
-        tools::write_file(&scheme, SCHEME.as_bytes())?;
+    let scene_host = config.scene_host();
+    for (path, contents) in [
+        (project.join("xcshareddata/xcschemes/App.xcscheme"), SCHEME),
+        (
+            directory.join("Generated/ScoopSceneHost.h"),
+            include_str!("../templates/ScoopSceneHost.h"),
+        ),
+        (
+            directory.join("Generated/ScoopSceneHost.m"),
+            scene_host.as_str(),
+        ),
+    ] {
+        if tools::read_optional(&path)?.as_deref() != Some(contents.as_bytes()) {
+            tools::write_file(&path, contents.as_bytes())?;
+        }
     }
     Ok(())
 }
@@ -135,19 +150,30 @@ mod tests {
         fs::write(ios.join("Info.plist"), "")?;
         fs::write(ios.join("Bridge/AppApi.h"), "")?;
 
-        generate(&manifest, &ios)?;
+        let config_default = HostConfig::default();
+        generate(&manifest, &ios, &config_default)?;
         let project = ios.join("App.xcodeproj");
         let pbx = project.join("project.pbxproj");
         let schemes = project.join("xcshareddata/xcschemes");
         let original = fs::read_to_string(&pbx)?;
         let modified = fs::metadata(&pbx)?.modified()?;
-        generate(&manifest, &ios)?;
+        let source = ios.join("Generated/ScoopSceneHost.m");
+        let baseline = fs::read_to_string(&source)?;
+        let both: HostConfig =
+            toml::from_str("host-features = ['open-url', 'notification-response']")?;
+        generate(&manifest, &ios, &both)?;
+        assert_ne!(fs::read_to_string(&source)?, baseline);
+        let feature_modified = fs::metadata(&source)?.modified()?;
+        generate(&manifest, &ios, &both)?;
+        assert_eq!(fs::metadata(&source)?.modified()?, feature_modified);
+        generate(&manifest, &ios, &config_default)?;
+        assert_eq!(fs::read_to_string(&source)?, baseline);
         assert_eq!(fs::metadata(&pbx)?.modified()?, modified);
 
         fs::write(&pbx, format!("{original}\n"))?;
         fs::write(schemes.join("App.xcscheme"), "outdated scheme")?;
         fs::write(schemes.join("Custom.xcscheme"), "user scheme")?;
-        generate(&manifest, &ios)?;
+        generate(&manifest, &ios, &config_default)?;
         assert_eq!(fs::read_to_string(&pbx)?, original);
         assert_eq!(fs::read_to_string(schemes.join("App.xcscheme"))?, SCHEME);
         assert_eq!(
@@ -158,9 +184,10 @@ mod tests {
 
         let foreign_project = "{ objects = {}; }";
         fs::write(&pbx, foreign_project)?;
-        let error = generate(&manifest, &ios).unwrap_err();
+        let error = generate(&manifest, &ios, &both).unwrap_err();
         assert!(error.to_string().contains("has no Scoop build target"));
         assert_eq!(fs::read_to_string(&pbx)?, foreign_project);
+        assert_eq!(fs::read_to_string(source)?, baseline);
         Ok(())
     }
 }

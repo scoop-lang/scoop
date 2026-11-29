@@ -35,14 +35,26 @@ counter/
       main.m                   # UIKit delegates
       Assets.xcassets/
     Bridge/AppApi.h            # app-specific C function table
+    Generated/ScoopSceneHost.h # scene events and delegate initializer
+    Generated/ScoopSceneHost.m # selected UIKit lifecycle callbacks
     App.xcodeproj/             # generated project and shared App scheme
 ```
 
 **应用作者维护** `Cone.toml`、Scoop 源码、`Host/`、`Bridge/AppApi.h`、`Info.plist` 和 `App.xcconfig`。UIKit 宿主在主线程调用一次 `scoop_app_init`，传入非空的宿主表和输出表。成功后，宿主通过输出表转发场景连接、断开和应用退出事件。初始化失败时按 `ScoopAppError.length` 记录错误。Scoop 的 `UIKitApplication` 连接场景，`UiHost` 为每个窗口挂载计数器。计数标签和按钮共享 `liquidGlassTheme()`，所需的 UI 库和原生绘图库由 `ios` 组件提供。[语言入口 §12.4.4](../specs/SCOOP-SPEC.md) · [运行时启动合同 §2.8.1](../specs/SCOOP-RUNTIME-SPEC.md) · [公开 C 头](../../runtime/include/scoop_app.h) · [iOS 组件清单](../../scripts/release.toml)
 
-**生成器维护** `App.xcodeproj/` 内的 `project.pbxproj` 和 `xcshareddata/xcschemes/App.xcscheme`，使用固定的 target、对象 ID 和相对路径。这两个文件可以提交到 Git。同样的输入重复生成应无 diff。更新按文件进行，保留其他 scheme、`xcuserdata` 和 workspace 用户数据。手改上述两个生成文件会在下次生成时被替换。接入时如果同名工程已经存在且缺少模板中的 Scoop 构建 target，命令报告路径冲突，便于先给原工程改名。缺少宿主配置或桥接头时也给出具体路径。
+**生成器维护** `Generated/ScoopSceneHost.{h,m}`、`App.xcodeproj/project.pbxproj` 和共享 `App.xcscheme`。这些文件可以提交。相同功能集重复生成会保留文件的修改时间。移除功能后重新生成，对应的可选回调从实现中移除。其他 scheme、`xcuserdata` 和作者的文件保留。接入时如果同名工程缺少 Scoop 构建 target，命令报告路径冲突。缺少宿主配置或桥接头时也给出具体路径。
 
-`Host/` 使用 Xcode 可构建文件夹，新增或移除宿主源码、图片、资源目录后直接 Build。`Info.plist` 放在该文件夹之外，由 `INFOPLIST_FILE` 引用。Scoop 源码与依赖仍由 `Cone.toml` 选择，修改它们也只需重新 Build。升级工程模板或重新创建工程文件时才需要 `generate`。[Xcode 可构建文件夹](https://developer.apple.com/documentation/xcode-release-notes/xcode-16-release-notes)
+成员清单的 `[tool.ios]` 接受 `host-features` 字符串数组。表或字段省略时使用空集。生成器检查字段名、类型和功能名。场景代理按 UIKit 的调用时序同步转发，先连接应用窗口，再处理该场景的启动事件。处理函数接收场景、事件编号和本次调用内借用的原生对象。
+
+| 功能 | 事件和对象 |
+| --- | --- |
+| 默认 | 场景连接（1）、断开（2），负载为空。模板的应用代理另外转发应用退出（3）。 |
+| `open-url` | 新场景从 `connectionOptions.URLContexts` 读取，已有场景实现 `scene:openURLContexts:`。每个 `UIOpenURLContext` 产生一次事件 4。URL scheme 由应用在 `Info.plist` 注册。 |
+| `notification-response` | 系统因通知响应而连接场景时，将 `connectionOptions.notificationResponse` 作为事件 5 交给应用。通知库在启动时安装 `UNUserNotificationCenterDelegate`，接收通知中心交付的动作。冷启动时两个入口可能收到同一响应。应用可在场景回调定位初始窗口，由通知中心代理统一执行业务动作。 |
+
+生成的代码只使用 UIKit 场景接口。应用在自己的 Cone 中选择 Kit 依赖，解析通知、展示照片选择器等功能所用的 framework 由对应 Cone 的 `native.libraries` 链入 `ScoopApp.framework`。[Apple 场景连接参数](https://developer.apple.com/documentation/uikit/uiscene/connectionoptions) · [Apple 通知响应代理](https://developer.apple.com/documentation/usernotifications/unusernotificationcenterdelegate)
+
+`Host/` 使用 Xcode 可构建文件夹，新增或移除宿主源码、图片、资源目录后直接 Build。`Info.plist` 放在该文件夹之外，由 `INFOPLIST_FILE` 引用。Scoop 源码与依赖仍由 `Cone.toml` 选择，修改它们也只需重新 Build。调整宿主功能集或升级工程模板后，在 Xcode Build 前运行 `scoop ios generate`。终端 `build` 和 `run` 自动执行这一步。[Xcode 可构建文件夹](https://developer.apple.com/documentation/xcode-release-notes/xcode-16-release-notes)
 
 `App.xcconfig` 保存 Bundle ID、显示名、发布版本、构建号和最低部署版本，设备签名使用 `CODE_SIGN_STYLE = Automatic`。项目可在这里填写 `DEVELOPMENT_TEAM` 或 `CODE_SIGN_ENTITLEMENTS`。文件末尾用 `#include? "Local.xcconfig"` 接受本机覆盖，骨架的 `.gitignore` 将该文件排除。个人 Team 和工具链路径适合放在这里。通过 Xcode 的 Signing & Capabilities 写入工程的设置，若需跨重新生成保留，应将对应值放入 xcconfig，并把 entitlements 文件保存在项目中。[Xcode 配置文件](https://developer.apple.com/documentation/xcode/adding-a-build-configuration-file-to-your-project)
 
