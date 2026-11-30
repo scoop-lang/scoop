@@ -62,6 +62,7 @@ public class NativeContextMenuBuilder internal constructor() {
     public var key: ViewKey = ViewKey.Position
 }
 
+/** Exposes the ShowContextMenu accessibility action on the content group while the menu is enabled. */
 public fun nativeContextMenu(
     content: View,
     menu: NativeMenuContent,

@@ -26,6 +26,6 @@
 
 设置查询、显式授权、提交和撤回均异步回到创建线程。`post` 返回 Submitted 只说明系统接受请求；同一 ID 用于替换。`observe` 接收真实激活、关闭和后续失败；ID、具名动作及 payload 保留原文。关闭或取消只停止本地回调，不擅自撤回 OS 通知。
 
-macOS 使用实际 `.app` 并由系统授权。Windows 在 `tool.bundle.windows.notifications = true` 时由 NSIS／MSI 写入开始菜单快捷方式与 COM 激活注册；运行期不自建注册。Linux 使用当前会话的通知服务，不承诺进程退出后的动作交付。缺少部署、授权或服务时返回相应状态。
+macOS 使用实际 `.app`。`requestPermission` 同时请求提醒、声音和角标权限，Dock 角标的显示遵循用户的通知设置。Windows 在 `tool.bundle.windows.notifications = true` 时由 NSIS／MSI 写入开始菜单快捷方式与 COM 激活注册；运行期不自建注册。Linux 使用当前会话的通知服务，不承诺进程退出后的动作交付。缺少部署、授权或服务时返回相应状态。
 
 可直接构建不含 UI／Skia 的[通知示例](examples/notifications/README.md)。启动、线程、错误、部署与平台能力的完整合同见[系统通知规范](../../../docs/specs/SCOOP-DESKTOP-NOTIFICATION-SPEC.md)。
