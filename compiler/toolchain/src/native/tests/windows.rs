@@ -64,7 +64,7 @@ kind = "library"
 cxx = true
 include = ["include"]
 c_flags = ["{macro_flag}", "EXTRA=5", "{warnings}"]
-cxx_flags = ["{warnings}"]
+cxx_flags = ["{warnings}", "-frtti"]
 [[native.sources]]
 path = "answer.c"
 [[native.sources]]

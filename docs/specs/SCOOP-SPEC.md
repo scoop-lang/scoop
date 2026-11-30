@@ -3043,6 +3043,8 @@ include 搜索目录允许不存在，直接交给所选 C/C++ 编译器按搜�
 
 Windows Microsoft driver 的 `/I`、`/FI` 路径及 `/D`、`/U` 宏参数使用相同规则，其余 `/` 编译选项按原 argv 传递。目标、CRT linkage、输入语言、编译阶段、依赖输出、产物位置和 LTCG 仍由 driver 管理；不能用 native flags 改换这些配置。GNU 风格的 include 选项只在所选 driver 能保持相应语义时使用，否则给出正常的选项不支持诊断。
 
+`cxx_flags` 中的 `-frtti` 和 `-fno-rtti` 分别开启和关闭当前 Cone 的 native C++ RTTI，可在 GNU 风格和 Microsoft 风格的 C++ driver 间共用。
+
 manifest Cone 通过 `[native]` 中的 `cxx` 字段显式启用 C++，省略时为 `false`。该字段接受 Boolean，或包含 `when` 的表；后者按 12.2.2 的目标条件决定本次编译是否需要 C++。例如：
 
 ```toml
