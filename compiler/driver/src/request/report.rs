@@ -162,6 +162,7 @@ impl CurrentConeDiagnosticSet {
             output.push(match note.source().map(|identity| self.source(identity)) {
                 Some(source) => match &source.source_text {
                     Some(text) => note.render_with_source(&source.display_locator, text),
+                    None if !note.import_path.is_empty() => format!("{kind}: {}", note.message),
                     None => render_without_text(source, note.span(), &kind, &note.message),
                 },
                 None => format!("{kind}: {}", note.message),

@@ -20,15 +20,6 @@
           "path": "src/compiler/environment.scoop",
           "start": 576
         }
-      },
-      {
-        "code": "H0402",
-        "kind": "help",
-        "message": "bare enum variants without an exact enum expected type must be qualified as `E.V` or given a type annotation",
-        "notes": [],
-        "origin": {
-          "kind": "none"
-        }
       }
     ],
     "origin": {

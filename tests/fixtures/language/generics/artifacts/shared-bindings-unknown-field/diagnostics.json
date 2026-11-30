@@ -15,17 +15,7 @@
   {
     "code": "E0401",
     "message": "unknown variable `value`",
-    "notes": [
-      {
-        "code": "H0402",
-        "kind": "help",
-        "message": "bare enum variants without an exact enum expected type must be qualified as `E.V` or given a type annotation",
-        "notes": [],
-        "origin": {
-          "kind": "none"
-        }
-      }
-    ],
+    "notes": [],
     "origin": {
       "cone": "295dfafdfa5c9c5520dffd695403a5c9447d8d8c4b735377f76b504a9d0ab124",
       "end": 159,

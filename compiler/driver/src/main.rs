@@ -281,14 +281,44 @@ fn build(args: BuildArgs, stderr: &mut impl Write) -> io::Result<ExitCode> {
             Ok(ExitCode::SUCCESS)
         }
         Err(error) => {
-            if let Some(warnings) = error.warnings().filter(|warnings| !warnings.is_empty()) {
-                writeln!(stderr, "{}", warnings.render_human())?;
-            }
-            writeln!(stderr, "error[{}]: {error}", error.code())?;
-            print_notes(stderr, &error.notes(), 1)?;
+            print_compilation_error(stderr, &error)?;
             Ok(ExitCode::FAILURE)
         }
     }
+}
+
+fn print_compilation_error(
+    stderr: &mut impl Write,
+    error: &scoopc::SingleConeProductionError,
+) -> io::Result<()> {
+    if let Some(warnings) = error.warnings().filter(|warnings| !warnings.is_empty()) {
+        writeln!(stderr, "{}", warnings.render_human())?;
+    }
+    if let scoopc::SingleConeProductionError::Preflight(
+        scoopc::SingleConePreflightError::SingleFile(input),
+    ) = error
+        && let scoop_manifest::SingleFileInputErrorKind::Header {
+            error: header,
+            text,
+        } = input.kind()
+        && let (Ok(start), Ok(end)) = (
+            u32::try_from(header.span.start),
+            u32::try_from(header.span.end),
+        )
+    {
+        let diagnostic = scoop_source::Diagnostic::at(
+            input.code(),
+            scoop_source::Span::new(start, end),
+            &header.message,
+        );
+        return writeln!(
+            stderr,
+            "{}",
+            diagnostic.render_with_source(&input.path().to_string_lossy(), text)
+        );
+    }
+    writeln!(stderr, "error[{}]: {error}", error.code())?;
+    print_notes(stderr, &error.notes(), 1)
 }
 
 fn print_notes(

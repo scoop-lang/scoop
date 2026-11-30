@@ -4037,6 +4037,6 @@ TestFailure 保留捕获后的 managed Throwable，遵守 16.2 与运行时规�
 
 合成入口调用 runSelectedTestCase。普通用例经 runReportedTestCase 执行，先记录开始，再调用 runTestCase，在完整生命周期结束后记录单调耗时、结果及首次／清理失败；父入口在 finishTestRun 中写一次完成记录，子进程交付单用例结果后退出。独立运行或开启 --nocapture 时，子进程继承 stdout/stderr。事件 I/O、计时和串行 stdio 重定向由 scoop.test 自身的普通 native 源码提供，不增加公共 runtime ABI。Windows 使用所选 CRT 的 descriptor 复制／恢复、宽字符结果目录和二进制输出文件，并以 QueryPerformanceCounter 计时；Unicode 结果路径和标准流字节遵守相同测试报告合同。诊断保留断言 kind/message、expected/actual 的可用／渲染失败状态和 cause；普通 Exception 使用 message，其他 Throwable 可通过 ToString 提供说明，说明转换抛出时保留固定的渲染失败说明，不覆盖原测试失败。
 
-测试入口接受普通 `Array<String>` 参数并返回 Int，数组按 12.4.4 包含 `argv[0]` 的启动路径。`scoop` 按已编译目录的顺序选择用例，以 `--scoop-test-cases` 后跟扁平目录下零基序号的十进制字符串传给入口；该序号仅在当前测试程序内定位目录项，不代替 callable 的实体身份。`isTestSelected` 在没有用户参数时选择未忽略用例，在上述显式清单中跳过启动路径与标记，再按 caseIndex 是否出现选择；只有选中后才进入完整生命周期。过滤与忽略选择由 `scoop` 使用目录中的完整显示名及 Ignore 信息完成，列表复用同一选择结果。
+测试入口接受普通 `Array<String>` 参数并返回 Int，数组按 12.4.4 包含 `argv[0]` 的启动路径。`scoop` 按已编译目录的顺序选择用例，以 `--scoop-test-cases` 后跟扁平目录下零基序号的十进制字符串传给入口；该序号仅在当前测试程序内定位目录项，不代替 callable 的实体身份。`isTestSelected` 在没有用户参数时选择未忽略用例，在上述显式清单中跳过启动路径与标记，再按 caseIndex 是否出现选择；只有选中后才进入完整生命周期。`scoop` 按目录中的完整显示名过滤。默认列表也列出匹配的 Ignore 用例及原因，默认运行跳过这些用例。`--ignored` 只列出或执行匹配的 Ignore 用例。
 
 独立运行生成的测试程序时，也支持 `--scoop-test-filter` 后跟完整显示名的子串，默认排除 Ignore；显式 `--scoop-test-filter-ignored` 选择匹配的忽略用例。合成入口将目录中已有的 caseName 传给普通选择函数，无新目录或反射查询。此入口用于调试及 scoop.test 中的子进程测试，不修改 scoop 命令的现有筛选合同。未知标记与缺失过滤词不选择任何用例。

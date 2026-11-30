@@ -30,6 +30,11 @@ pub enum BuildFailureLocation {
         path: PathBuf,
         span: Option<Range<usize>>,
     },
+    Source {
+        path: PathBuf,
+        span: Range<usize>,
+        text: scoop_source::SourceText,
+    },
     Artifact {
         path: PathBuf,
         member: String,
@@ -140,11 +145,17 @@ impl BuildFailure {
     }
 
     pub(crate) fn root(error: LoadBuildRootError) -> Box<Self> {
-        let location = match &error {
-            LoadBuildRootError::SingleFile(source) => BuildFailureLocation::Host {
-                path: source.path().to_owned(),
-                span: source.span(),
-            },
+        let LoadBuildRootError::SingleFile(input) = &error;
+        let path = input.path().to_owned();
+        let location = match input.kind() {
+            scoop_manifest::SingleFileInputErrorKind::Header { error, text } => {
+                BuildFailureLocation::Source {
+                    path,
+                    span: error.span.clone(),
+                    text: text.clone(),
+                }
+            }
+            _ => BuildFailureLocation::Host { path, span: None },
         };
         let mut failure = Self::classified(error);
         failure.location = location;

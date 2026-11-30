@@ -144,8 +144,7 @@ class Checks:
         self.set_source(text)
         cli = self.compiler()
         lsp = published(self.peer, self.uri, self.version)
-        # Editing continues past a broken import header. The strict compiler
-        # stops at that header, so only this named dependent error is additional.
+        # Editing queries can also report which use depends on a broken declaration.
         comparable = [item for item in lsp if item["message"] not in editor_extra]
         assert sorted(item["message"] for item in lsp if item["message"] in editor_extra) == sorted(
             editor_extra
@@ -244,6 +243,15 @@ def diagnostic_text(diagnostic):
 
 
 def check_roots(checks):
+    for caller in ("fun check() { println(f(1)) }", "fun check(): Int { return f(1) }"):
+        cli, lsp = checks.agree(
+            f"package test.app\nfun f(x: Missing): Int = 1\n{caller}\n",
+            editor_extra=("declaration `f` is incomplete",),
+        )
+        assert [(item["code"], item["message"]) for item in cli] == [
+            ("E0401", "unknown type `Missing`")
+        ]
+        assert any(item["code"] == "E2505" for item in lsp), lsp
     header = "package test.app\nimport scoop.test.assertEquals\nfun optional(value: String?): String? = value\n"
     for call in [
         'assertEquals(Some("x"), optional("bad"))',
@@ -295,6 +303,30 @@ def check_roots(checks):
 
 
 def check_imports(checks):
+    cli, _ = checks.agree(
+        "package test.app\nimport scoop.test.AssertionValue\n"
+        "fun check() { val x = Unavailable; NoSuchVariant() }\n"
+    )
+    assert {
+        item["message"] for item in cli if any(note["code"] == "H0402" for note in item["notes"])
+    } == {"unknown variable `Unavailable`"}
+
+    cli, _ = checks.agree("package test.app\nfun check() { listOf(1) }\n")
+    [error] = cli
+    [help_note] = error["notes"]
+    assert help_note["code"] == "H0401" and help_note["importPath"] == [
+        "scoop",
+        "collections",
+        "listOf",
+    ]
+    assert help_note["origin"]["path"] == "src/collections/lists.scoop"
+    human = checks.compiler(human=True)
+    assert human.returncode == 1
+    assert (
+        human.stderr.splitlines()[-1]
+        == "help[H0401]: available with import `scoop`.`collections`.`listOf`"
+    )
+
     for body, paths in [
         ("fun check() { choose() }", [["test", "first", "choose"], ["test", "second", "choose"]]),
         ('fun check() { "x".decorate() }', [["test", "first", "decorate"]]),

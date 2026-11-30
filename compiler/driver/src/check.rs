@@ -46,11 +46,7 @@ pub(super) fn run(args: CheckArgs, stderr: &mut impl Write) -> io::Result<ExitCo
             Ok(ExitCode::SUCCESS)
         }
         Err(error) => {
-            if let Some(warnings) = error.warnings().filter(|warnings| !warnings.is_empty()) {
-                writeln!(stderr, "{}", warnings.render_human())?;
-            }
-            writeln!(stderr, "error[{}]: {error}", error.code())?;
-            super::print_notes(stderr, &error.notes(), 1)?;
+            super::print_compilation_error(stderr, &error)?;
             Ok(ExitCode::FAILURE)
         }
     }

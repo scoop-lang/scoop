@@ -35,12 +35,16 @@ pub struct RegistryClient<'a> {
 
 impl<'a> RegistryClient<'a> {
     pub fn new(cache: &'a PackageCache) -> Self {
-        let http = ureq::Agent::config_builder()
+        let mut config = ureq::Agent::config_builder()
             .timeout_connect(Some(std::time::Duration::from_secs(30)))
-            .timeout_per_read(Some(std::time::Duration::from_secs(30)))
-            .build()
-            .into();
-        Self { cache, http }
+            .timeout_per_read(Some(std::time::Duration::from_secs(30)));
+        if let Some(proxy) = http::proxy_with_trimmed_exclusions() {
+            config = config.proxy(Some(proxy));
+        }
+        Self {
+            cache,
+            http: config.build().into(),
+        }
     }
 }
 

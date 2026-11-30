@@ -39,11 +39,19 @@ fn selection_keeps_compiled_indices_and_removes_empty_groups() {
     let report = select(&directory, None, false, Purpose::Run);
     assert_eq!(report.case_indices, [0, 2]);
     assert_eq!(report.containers[0].cases.len(), 3);
+    let only_ignored = select(&directory, Some("ignored"), false, Purpose::Run);
+    assert_eq!(
+        only_ignored.empty_reason,
+        Some("all matching tests ignored")
+    );
+    assert!(only_ignored.case_indices.is_empty());
+    assert_eq!(only_ignored.containers[0].cases.len(), 1);
     for (filter, ignored, expected) in [
-        (None, false, vec![0, 2]),
+        (None, false, vec![0, 1, 2]),
         (Some("Cases::first 雪"), false, vec![0]),
         (Some("Cases::"), true, vec![1]),
-        (Some(""), false, vec![0, 2]),
+        (Some(""), false, vec![0, 1, 2]),
+        (Some("ignored"), false, vec![1]),
     ] {
         let selected = select(&directory, filter, ignored, Purpose::List);
         assert_eq!(selected.containers.len(), 1);
@@ -59,12 +67,6 @@ fn empty_selection_retains_its_reason_and_explicit_empty_run() {
         (TestDirectory::default(), None, false, "no tests"),
         (directory(), Some("FIRST"), false, "no matching tests"),
         (directory(), Some("first"), true, "no ignored tests"),
-        (
-            directory(),
-            Some("ignored"),
-            false,
-            "all matching tests ignored",
-        ),
     ] {
         let selected = select(&directory, filter, ignored, Purpose::List);
         assert!(selected.containers.is_empty());

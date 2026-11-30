@@ -50,6 +50,46 @@ pub(super) fn index(server: &Server, name: &str, versions: Vec<RegistryVersion>)
 }
 
 #[test]
+fn registry_honors_spaced_no_proxy_entries() {
+    let registry = Server::new();
+    let proxy = Server::new();
+    index(&registry, "a", vec![publish(&registry, "a", "1.0.0", "")]);
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    core(root);
+    app(
+        root,
+        "app",
+        &format!(
+            "'org.example:a'={{version='1.0.0',registry='{}'}}",
+            registry.url
+        ),
+    );
+    let resolve = |var: &str, exclusions: &str| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_scoop-pm"))
+            .current_dir(root.join("app"))
+            .arg("resolve")
+            .arg("--package-cache-dir")
+            .arg(root.join("cache"))
+            .env("ALL_PROXY", &proxy.url)
+            .env_remove("NO_PROXY")
+            .env_remove("no_proxy")
+            .env(var, exclusions)
+            .output()
+            .unwrap()
+    };
+    assert!(!resolve("NO_PROXY", "localhost, 127.0.0.2").status.success());
+    let proxied = proxy.total();
+    assert!(proxied > 0);
+    assert_eq!(registry.total(), 0);
+    success(resolve("no_proxy", "localhost, \t127.0.0.1  , "));
+    assert_eq!(proxy.total(), proxied);
+    assert_eq!(registry.count("/config.json"), 1);
+    assert_eq!(registry.count("/packages/org.example/a.json"), 1);
+    assert_eq!(registry.count("/archives/a-1.0.0.tar.zst"), 1);
+}
+
+#[test]
 fn real_registry_resolution_downloads_only_selected_versions_and_shares_across_projects() {
     let server = Server::new();
     let url = &server.url;

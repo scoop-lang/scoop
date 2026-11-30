@@ -188,7 +188,7 @@ pub(super) struct TestArgs {
     /// Build and link without running the test executable.
     #[arg(long, conflicts_with = "list")]
     pub no_run: bool,
-    /// List compiled test containers and cases without running them.
+    /// List matching tests, including ignored cases and their reasons.
     #[arg(long)]
     pub list: bool,
     /// Match a substring of the complete test name, including its container.

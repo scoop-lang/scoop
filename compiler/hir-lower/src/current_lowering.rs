@@ -278,6 +278,11 @@ impl Lowerer {
     pub(crate) fn take_source_diagnostics(&mut self) -> Vec<Diagnostic> {
         let sources = self.diagnostic_source_identities();
         let mut diagnostics = std::mem::take(&mut self.diagnostics);
+        if self.editing_declarations.is_none() {
+            // A blocked use is an error during recovery. The compiler reports
+            // its failed declaration, while editing queries also report the use.
+            diagnostics.retain(|diagnostic| diagnostic.code != scoop_source::DiagnosticCode::E2505);
+        }
         for diagnostic in &mut diagnostics {
             diagnostic.resolve_sources(&sources);
         }

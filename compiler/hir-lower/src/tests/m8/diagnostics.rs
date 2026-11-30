@@ -73,7 +73,7 @@ fn catch_local_is_not_visible_after_the_try() {
     assert_eq!(errors.len(), 1);
     assert_eq!(
         crate::tests::diagnostic_text(&errors[0]),
-        "unknown variable `e`; bare enum variants without an exact enum expected type must be qualified as `E.V` or given a type annotation"
+        "unknown variable `e`"
     );
 }
 
