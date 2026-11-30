@@ -31,7 +31,7 @@ internal class UiMenuBarSlot(private val owner: UiMenuBars, val window: Window?)
             }
             case None -> {}
         }
-        if (owner.closed)
+        if (!owner.canRefresh)
             return
         val selected = source ?: return
         if (!selected.available)
@@ -47,12 +47,12 @@ internal class UiMenuBarSlot(private val owner: UiMenuBars, val window: Window?)
     }
     private fun create(source: UiMenuBarDeclaration) {
         source.dispatch {
-            if (!source.available || owner.closed)
+            if (!source.available || !owner.canRefresh)
                 return@dispatch
             val content = source.create()
             var binding: MenuBarBinding? = None
             try {
-                if (!source.available || owner.closed) {
+                if (!source.available || !owner.canRefresh) {
                     content.close()
                     return@dispatch
                 }

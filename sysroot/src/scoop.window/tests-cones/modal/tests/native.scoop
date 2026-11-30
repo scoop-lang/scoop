@@ -469,7 +469,9 @@ private class ModalProbe: ApplicationHandler {
                         )
                     exitSession = Some(finalWindow.showModal(ModalOptions(ModalScope.Application)))
                     finished = true
+                    assertFalse(application.isExiting)
                     application.requestExit()
+                    assertTrue(application.isExiting)
                     return
                 }
             }
