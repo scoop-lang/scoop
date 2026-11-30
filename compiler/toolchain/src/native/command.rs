@@ -8,6 +8,14 @@ use scoop_process::CommandExt;
 use super::{NativeSourceInput, NativeToolchain, ToolchainError, error};
 use crate::native_driver::NativeDriverKind;
 
+fn driver_argument(kind: NativeDriverKind, language: NativeSourceLanguage, argument: &str) -> &str {
+    match (kind.microsoft(), language, argument) {
+        (true, NativeSourceLanguage::Cxx, "-fno-rtti") => "/GR-",
+        (true, NativeSourceLanguage::Cxx, "-frtti") => "/GR",
+        _ => argument,
+    }
+}
+
 pub(super) fn base(
     compiler: &NativeToolchain,
     language: NativeSourceLanguage,
@@ -76,7 +84,7 @@ pub(super) fn configure_preprocessor(
     for flag in config.flags(language) {
         match flag {
             NativeCompileFlag::Argument(argument) => {
-                command.arg(argument);
+                command.arg(driver_argument(kind, language, argument));
             }
             NativeCompileFlag::Include {
                 kind: include,
@@ -239,7 +247,7 @@ pub(super) fn compile(
             && !argument.starts_with("/D")
             && !argument.starts_with("/U")
         {
-            command.arg(argument);
+            command.arg(driver_argument(kind, language, argument));
         }
     }
     command.current_dir(dunce::simplified(&directory_path));
