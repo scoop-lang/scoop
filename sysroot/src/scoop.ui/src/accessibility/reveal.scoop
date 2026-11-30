@@ -89,13 +89,13 @@ internal class SemanticRevealController(private val root: UiRoot) {
     private var pending: PendingSemanticReveal? = None
 
     fun request(handle: SemanticsHandle): SemanticActionResult {
-        when (val result = eligibility(handle, None, None)) {
+        when (eligibility(handle, None, None)) {
             case Some(val value) -> return value
             case None -> {}
         }
         val placement = placement(handle) ?: return SemanticActionResult.Unavailable
         val value =
-            when (val previous = pending) {
+            when (pending) {
                 case Some(val current) -> if (
                     current.handle === handle && current.matches(placement)
                 )
@@ -114,7 +114,7 @@ internal class SemanticRevealController(private val root: UiRoot) {
         horizontal: ScrollAlignment,
         vertical: ScrollAlignment
     ): SemanticActionResult {
-        when (val result = eligibility(handle, None, None)) {
+        when (eligibility(handle, None, None)) {
             case Some(val value) -> return value;
             case None -> {}
         }
@@ -156,7 +156,7 @@ internal class SemanticRevealController(private val root: UiRoot) {
         val viewport = parent.collectionViewport ?: return SemanticActionResult.Unsupported
         if (!viewport.active)
             return SemanticActionResult.Unavailable
-        when (val result = eligibility(handle, Some(parent), Some(entry), column)) {
+        when (eligibility(handle, Some(parent), Some(entry), column)) {
             case Some(val value) -> return value
             case None -> {}
         }
@@ -305,7 +305,7 @@ internal class SemanticRevealController(private val root: UiRoot) {
         scene: SemanticRevealPlacement
     ): SemanticActionResult {
         val bounds =
-            when (val region = value.region) {
+            when (value.region) {
                 case Some(val read) -> when (read()) {
                     case Some(val rect) -> rect
                     case None -> {

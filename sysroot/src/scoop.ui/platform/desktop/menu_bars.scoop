@@ -163,7 +163,7 @@ internal class UiMenuBars(internal val host: UiHost): Closeable {
                     val applicationBar =
                         host.activeApplication.desktopCapabilities().menus.applicationMenuBar
                     if (applicationBar) {
-                        when (val source = applicationSource()) {
+                        when (applicationSource()) {
                             case Some(_) -> slot(None)
                             case None -> {}
                         }

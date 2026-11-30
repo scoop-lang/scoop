@@ -251,7 +251,7 @@ public class SemanticsHandle internal constructor(
         focus = None
         explicitParent = None
         parent = None
-        when (val route = owner.semanticRoute) {
+        when (owner.semanticRoute) {
             case Some(val value) -> if (value === this) owner.semanticRoute = None
             case None -> {}
         }

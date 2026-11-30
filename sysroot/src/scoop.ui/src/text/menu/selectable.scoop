@@ -124,7 +124,7 @@ internal fun selectableMenuAnchor(
 ): Rect? {
     val range = host.selection.range
     for (box in frame.layout.selection(TextRange(range.start, range.end))) {
-        when (val anchor = textMenuAnchor(host.area, box.rect, bounds)) {
+        when (textMenuAnchor(host.area, box.rect, bounds)) {
             case Some(val rect) -> return Some(rect)
             case None -> {}
         }

@@ -25,7 +25,7 @@ internal class CommandRows(
     public override fun indexOfKey(key: ViewKey): Long? = source.indexOfKey(key)
     fun describe(index: Long): SemanticItemProperties? =
         Some(
-            when (val entry = source.entryAt(index)) {
+            when (source.entryAt(index)) {
                 case Item(val item) -> SemanticItemProperties(
                     name = Some(item.label),
                     enabled = input.input.enabled && item.enabled

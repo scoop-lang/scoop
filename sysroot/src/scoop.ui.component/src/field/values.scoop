@@ -49,7 +49,7 @@ public class FieldProps public constructor(
         fieldLength(spacing);
         fieldLength(contentSpacing)
         padding.totals()
-        when (val title = heading) {
+        when (heading) {
             case Some(FieldHeading.Label(_, val labelTarget)) -> when (target) {
                 case Some(val explicit) -> requireComponent(
                     explicit === labelTarget,

@@ -55,7 +55,7 @@ internal class ApplicationOwner(eventHandler: ApplicationHandler) {
             }
     fun failAccessibility(error: Throwable) {
         accessibilityFailure = Some(
-            when (val previous = accessibilityFailure) {
+            when (accessibilityFailure) {
                 case Some(val old) -> ResourceUseException(old, error)
                 case None -> error
             }
@@ -63,7 +63,7 @@ internal class ApplicationOwner(eventHandler: ApplicationHandler) {
         mailbox.wake()
     }
     fun reportAccessibilityFailure() {
-        when (val failure = accessibilityFailure) {
+        when (accessibilityFailure) {
             case Some(val error) -> {
                 accessibilityFailure = None
                 close()

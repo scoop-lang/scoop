@@ -50,7 +50,7 @@ public class AccessibilityProvider internal constructor(
         set(value) {
             checkOpen()
             checkParent(value)
-            when (val previous = focus) {
+            when (focus) {
                 case Some(val old) ->
                     when (value) {
                         case Some(val next) -> if (old === next) return
@@ -160,7 +160,7 @@ public class AccessibilityProvider internal constructor(
         pendingGeometry.remove(node.id.number)
         nodes.remove(node.id.number)
         removed.add(node.id.number)
-        when (val current = focus) {
+        when (focus) {
             case Some(val value) ->
                 if (value === node) {
                     focus = None
@@ -354,7 +354,7 @@ public class AccessibilityProvider internal constructor(
                 return SemanticActionResult.Unsupported
             try {
                 checkTextRange(node.properties.value!!.toByteArray(), selection.range)
-            } catch (error: IllegalArgumentException) {
+            } catch (_: IllegalArgumentException) {
                 return SemanticActionResult.InvalidArgument
             }
             if (action == 6 && node.properties.selection?.range != Some(selection.range))
@@ -418,7 +418,7 @@ public class AccessibilityProvider internal constructor(
             case 17 -> actions.setExpanded?.invoke(true) ?: SemanticActionResult.Unsupported
             case 18 -> actions.setExpanded?.invoke(false) ?: SemanticActionResult.Unsupported
             case 21 ->
-                when (val scroll = semanticTextScroll(position)) {
+                when (semanticTextScroll(position)) {
                     case Some(val value) ->
                         actions.revealText?.invoke(selection.range, value) ?:
                             SemanticActionResult.Unsupported
@@ -460,7 +460,7 @@ public class AccessibilityProvider internal constructor(
         removed.clear()
         roots.clear()
         focus = None
-        when (val value = projection) {
+        when (projection) {
             case Some(val current) -> current.close()
             case None -> {}
         }

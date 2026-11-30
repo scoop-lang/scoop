@@ -114,7 +114,7 @@ private fun performSemanticItem(
             case None -> {}
         }
         return result
-    } catch (ended: UiLayoutEnded) {
+    } catch (_: UiLayoutEnded) {
         return SemanticActionResult.Unavailable
     } finally {
         request.retention?.close()

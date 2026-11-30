@@ -145,7 +145,7 @@ internal class SwitchInk(private val props: Props<SwitchInkProps>, scope: Compon
         val options = switchOptions(input.input, input.theme, visual.interaction, progress)
         val size = context.size
         val bounds = Rect(0.0, 0.0, size.width, size.height)
-        when (val handle = input.semantics) {
+        when (input.semantics) {
             case Some(val value) -> context.semantics(value, bounds)
             case None -> {}
         }

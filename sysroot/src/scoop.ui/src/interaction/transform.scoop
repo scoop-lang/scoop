@@ -155,15 +155,14 @@ public class TransformGesture internal constructor(
         }
         val sample =
             when (
-                val value =
-                    transformSample(
-                        position!!,
-                        latest,
-                        scaleDelta,
-                        rotationDelta,
-                        native.state.time,
-                        TransformGestureInput.Native
-                    )
+                transformSample(
+                    position!!,
+                    latest,
+                    scaleDelta,
+                    rotationDelta,
+                    native.state.time,
+                    TransformGestureInput.Native
+                )
             ) {
                 case Some(val value) -> value
                 case None -> {

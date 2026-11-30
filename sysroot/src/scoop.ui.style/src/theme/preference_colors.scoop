@@ -44,7 +44,7 @@ internal fun contrastThemeColor(color: Color, background: Color, minimum: Double
     var high = 1.0
     var result = target
     // Binary search the least sRGB change that reaches the requested contrast.
-    for (step in 0..<24) {
+    for (_ in 0..<24) {
         val middle = (low + high) / 2.0
         val candidate = mixThemeColor(source, target, middle)
         if (themeContrast(candidate, background) >= minimum) {

@@ -226,8 +226,7 @@ private fun MenuOwner.appendNative(node: MenuNode, parent: Long) {
         when (description.image) {
             case Some(val image) -> for (representation in image.representations) {
                 representation.pixels.withDataPointer {
-                    bytes,
-                    count -> @Unsafe
+                    bytes, _ -> @Unsafe
                     {
                         checkNativeStatus(
                             nativeMenuImage(

@@ -144,7 +144,7 @@ internal class DragLogicProbe(
         native.session = Some(session)
         last = Some(session)
         session.bind(native)
-        when (val data = session.localData) {
+        when (session.localData) {
             case Some(val value) -> assertTrue(value === marker)
             case None -> fail(Some("source lost its local data"))
         }

@@ -193,32 +193,39 @@ internal fun messageIssue(owner: MessageViewport, request: MessageRequest) {
     )
     val epoch = model.epoch
     model.internalRequest = true
-    var accepted = false
-    try {
-        accepted =
-            when (request.destination) {
-                case Reading(val anchor) -> model.list.restore(anchor)
-                case Turn(_) -> model.list.scrollToItem(
-                    key,
-                    ScrollAlignment.Start,
-                    model.options.scrollMargin * input.density,
-                    model.options.previousItemPeek * input.density
-                )
-                case Item(_, val alignment) -> model.list.scrollToItem(
-                    key,
-                    alignment,
-                    model.options.scrollMargin * input.density
-                )
-                case Start -> model.list.scrollToItem(key, ScrollAlignment.Start)
-                case End -> model.list.scrollToItem(key, ScrollAlignment.End)
-                case Initial(val position) -> model.list.scrollToItem(
-                    key,
-                    if (position == MessageInitialPosition.Start)
-                        ScrollAlignment.Start
-                    else
-                        ScrollAlignment.End
-                )
-            }
+    val accepted = try {
+        when (request.destination) {
+            case Reading(val anchor) -> model.list.restore(anchor)
+            case Turn(_) ->
+                model
+                    .list
+                    .scrollToItem(
+                        key,
+                        ScrollAlignment.Start,
+                        model.options.scrollMargin * input.density,
+                        model.options.previousItemPeek * input.density
+                    )
+            case Item(_, val alignment) ->
+                model
+                    .list
+                    .scrollToItem(
+                        key,
+                        alignment,
+                        model.options.scrollMargin * input.density
+                    )
+            case Start -> model.list.scrollToItem(key, ScrollAlignment.Start)
+            case End -> model.list.scrollToItem(key, ScrollAlignment.End)
+            case Initial(val position) ->
+                model
+                    .list
+                    .scrollToItem(
+                        key,
+                        if (position == MessageInitialPosition.Start)
+                            ScrollAlignment.Start
+                        else
+                            ScrollAlignment.End
+                    )
+        }
     } finally {
         model.internalRequest = false
     }

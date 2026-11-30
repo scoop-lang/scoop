@@ -116,13 +116,13 @@ internal fun editorContextMenu(
 }
 
 internal fun editorMenuAnchor(host: TextEditHost, frame: EditorFrame, bounds: Rect): Rect? {
-    when (val caret = host.area.visibleCaretBounds) {
+    when (host.area.visibleCaretBounds) {
         case Some(val rect) -> if (rect.height > 0.0)
             return Some(rect)
         case None -> {}
     }
     for (box in frame.layout.selection(frame.display.displayRange(host.current.selection.range))) {
-        when (val anchor = textMenuAnchor(host.area, box.rect, bounds)) {
+        when (textMenuAnchor(host.area, box.rect, bounds)) {
             case Some(val rect) -> return Some(rect)
             case None -> {}
         }

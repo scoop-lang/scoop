@@ -188,10 +188,10 @@ public class TextInputStarter internal constructor(
         val prepared =
             try {
                 prepareEditorInput(value, batch)
-            } catch (error: IllegalArgumentException) {
+            } catch (_: IllegalArgumentException) {
                 invalid = true;
                 None
-            } catch (error: IllegalStateException) {
+            } catch (_: IllegalStateException) {
                 invalid = true;
                 None
             }

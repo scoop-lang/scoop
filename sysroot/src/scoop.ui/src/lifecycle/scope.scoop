@@ -45,7 +45,7 @@ public class ComponentScope internal constructor(private val node: MountedNode) 
         checkDropMutation()
         requireBehaviorArea(area)
         val controller =
-            when (val current = root.drops) {
+            when (root.drops) {
                 case Some(val value) -> value
                 case None -> {
                     val value = RootDrops(root, createTarget)
@@ -67,7 +67,7 @@ public class ComponentScope internal constructor(private val node: MountedNode) 
         checkSemanticsMutation()
         checkSemanticParent(node, parent)
         val controller =
-            when (val current = root.semantics) {
+            when (root.semantics) {
                 case Some(val value) -> value
                 case None -> {
                     val provider = createProvider()

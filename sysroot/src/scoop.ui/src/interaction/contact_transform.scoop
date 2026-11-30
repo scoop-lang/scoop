@@ -123,10 +123,7 @@ internal class ContactTransform(
 
     private fun sample(current: ContactTransformPair, time: InputTime): TransformGestureSample? {
         val previous =
-            when (
-                val value =
-                    contactTransformFrame(area, current.previousFirst, current.previousSecond)
-            ) {
+            when (contactTransformFrame(area, current.previousFirst, current.previousSecond)) {
                 case Some(val value) -> value
                 case None -> {
                     cancel(TransformGestureCancelReason.GeometryUnavailable)
@@ -134,9 +131,7 @@ internal class ContactTransform(
                 }
             }
         val next =
-            when (
-                val value = contactTransformFrame(area, current.firstPointer, current.secondPointer)
-            ) {
+            when (contactTransformFrame(area, current.firstPointer, current.secondPointer)) {
                 case Some(val value) -> value
                 case None -> {
                     cancel(TransformGestureCancelReason.GeometryUnavailable)

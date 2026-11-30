@@ -37,7 +37,7 @@ public fun Window.registerDropTarget(handlers: DropHandlers): DropTarget {
                                     platformModifiers(modifiers),
                                     local != 0,
                                     if (bit(local, 2))
-                                        when (val source = owner.application.dragSource) {
+                                        when (owner.application.dragSource) {
                                             case Some(val session) -> session.localData
                                             case None -> None
                                         }
@@ -55,7 +55,7 @@ public fun Window.registerDropTarget(handlers: DropHandlers): DropTarget {
                                     case 4 -> DragEffect.Link
                                     case _ -> return@perform 0
                                 }
-                            when (val content = dropContent(payload!!, choice / 256)) {
+                            when (dropContent(payload!!, choice / 256)) {
                                 case Some(val value) -> target.drop(
                                     DropRequest(offer, effect, value)
                                 )
@@ -145,7 +145,7 @@ private fun dropContent(pointer: Ptr<Unit>, format: Int): DragContent? {
         if (format == 1 || format == 2) {
             if (count != 1L)
                 return None
-            when (val text = dropText(nativeDropText(pointer, 0L))) {
+            when (dropText(nativeDropText(pointer, 0L))) {
                 case Some(val value) -> return Some(
                     if (format == 1)
                         DragContent.Text(value)
@@ -174,11 +174,11 @@ private fun dropText(value: NativeDropText): String? {
         return None
     if (value.length == 0L)
         return Some("")
-    when (val data = value.data) {
+    when (value.data) {
         case Some(val bytes) -> {
             try {
                 return Some(String.fromUtf8(bytes, value.length))
-            } catch (error: CharacterCodingException) {
+            } catch (_: CharacterCodingException) {
                 return None
             }
         }

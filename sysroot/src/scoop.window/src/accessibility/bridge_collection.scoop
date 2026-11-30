@@ -52,7 +52,7 @@ internal class NativeCollectionQueries(
                 "publish semantic collection"
             )
             publishCollectionDetails(pointer, node)
-            when (val key = node.itemKey) {
+            when (node.itemKey) {
                 case Some(val value) -> {
                     withCollectionKey(value) { kind, number, bytes, length ->
                         @Unsafe

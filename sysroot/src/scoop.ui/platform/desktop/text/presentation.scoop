@@ -37,13 +37,13 @@ internal class TextContextMenu(
     private var closed = false
 
     val hasTarget: Boolean get() =
-        when (val value = current) {
+        when (current) {
             case Some(val session) -> session.valid
             case None -> false
         }
 
     val pending: Boolean get() =
-        when (val value = current) {
+        when (current) {
             case Some(val session) -> when (session.popup.result) {
                 case Some(_) -> false
                 case None -> true
@@ -228,7 +228,7 @@ internal class TextContextMenu(
         val completion = session.completion
         session.actions = None
         session.completion = None
-        when (val value = current) {
+        when (current) {
             case Some(val active) -> if (active === session)
                 current = None
             case None -> {}

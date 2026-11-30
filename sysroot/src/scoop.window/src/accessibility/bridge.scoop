@@ -143,7 +143,7 @@ private class NativeAccessibilityProjection(
                 "publish accessibility node"
             )
             collections.publish(pointer, node)
-            when (val hit = node.hit) {
+            when (node.hit) {
                 case Some(val value) ->
                     checkNativeStatus(
                         nativeAccessibilityHit(pointer, node.id.number, value.native),
@@ -151,7 +151,7 @@ private class NativeAccessibilityProjection(
                     )
                 case None -> {}
             }
-            when (val geometry = node.textGeometry) {
+            when (node.textGeometry) {
                 case Some(val value) ->
                     checkNativeStatus(
                         nativeAccessibilityTextGeometry(
@@ -314,7 +314,7 @@ private fun describe(node: AccessibilityNode): NativeSemanticNode {
     }
     val bounds = node.placement?.bounds ?:
         LogicalRect(LogicalPosition(0.0, 0.0), LogicalSize(0.0, 0.0))
-    val visible = when (val geometry = node.placement) {
+    val visible = when (node.placement) {
         case Some(val placed) -> placed.visibleBounds
         case None -> None
     }

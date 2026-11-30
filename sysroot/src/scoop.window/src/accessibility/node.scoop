@@ -552,7 +552,7 @@ public class AccessibilityNode internal constructor(
             requireWindow(current !== this, "semantic parent would create a cycle")
             ancestor = current.parentNode
         }
-        val sameParent = when (val current = parentNode) {
+        val sameParent = when (parentNode) {
             case Some(val value) ->
                 when (parent) {
                     case Some(val next) -> value === next

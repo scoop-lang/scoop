@@ -207,7 +207,7 @@ private class TreeCellInk<T>(private val props: Props<TreeCellInput<T>>, scope: 
     public override fun update(): UiInvalidation {
         val input = props.value
         val plan = input.row.plan
-        val row = input.row.row
+        input.row.row
         semantics
             ?.update(
                 SemanticProperties(

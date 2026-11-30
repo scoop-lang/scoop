@@ -28,7 +28,7 @@ private fun stageAccessibilityGeometry(pointer: Ptr<Unit>, nodes: Collection<Acc
             val texts = (hits + count).cast<NativeSemanticTextGeometry>()
             var index = 0L
             for (node in nodes) {
-                val hit = when (val snapshot = node.hit) {
+                val hit = when (node.hit) {
                     case Some(val value) -> {
                         val address = hits + index
                         address.store(value.native)
@@ -37,7 +37,7 @@ private fun stageAccessibilityGeometry(pointer: Ptr<Unit>, nodes: Collection<Acc
 
                     case None -> None
                 }
-                val text = when (val snapshot = node.textGeometry) {
+                val text = when (node.textGeometry) {
                     case Some(val value) -> {
                         val address = texts + index
                         address.store(value.native)

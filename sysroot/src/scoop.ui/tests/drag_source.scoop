@@ -67,7 +67,7 @@ private class UiDragSourceTest {
             active,
             event -> when (event) {
                 case Resumed -> {
-                    for (index in 0 ..< 2) {
+                    for (_ in 0 ..< 2) {
                         val window =
                             active.createWindow(
                                 windowAttributes {

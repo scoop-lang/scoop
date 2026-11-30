@@ -24,7 +24,7 @@ internal fun decodeClipboardText(result: NativeClipboardText, operation: String)
                 case Some(val bytes) -> {
                     try {
                         Some(String.fromUtf8(bytes, result.length))
-                    } catch (error: CharacterCodingException) {
+                    } catch (_: CharacterCodingException) {
                         throw WindowException(operation, WindowErrorKind.NativeFailure)
                     }
                 }

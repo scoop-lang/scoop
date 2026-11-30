@@ -106,7 +106,7 @@ private class ChoiceNavigation(
         return LayoutResult(result, Unit)
     }
     public override fun scene(context: SceneContext, measured: Unit) {
-        when (val handle = props.value.semantics) {
+        when (props.value.semantics) {
             case Some(val value) ->
                 context
                     .semantics(

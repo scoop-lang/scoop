@@ -47,7 +47,7 @@ internal class NativeDesktopAttachment(
         val input = read()
         application.setIcon(input.icon)
         application.setBadgeText(input.badgeText)
-        when (val tasks = input.jumpListTasks) {
+        when (input.jumpListTasks) {
             case Some(val value) -> if (!sameDesktopTasks(publishedTasks, value)) {
                 application.setJumpListTasks(value)
                 publishedTasks = Some(value)

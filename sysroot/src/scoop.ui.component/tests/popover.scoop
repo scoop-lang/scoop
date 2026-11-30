@@ -19,7 +19,7 @@ private class PopoverTest {
         val focus = FocusHandle()
         val anchor = LayoutAnchor()
         val captured = ArrayList<PopoverBuilder>()
-        val view =
+        val _ =
             popover(open, empty()) {
                 captured.add(this)
                 trigger("Open") { this.focus = FocusOptions(Some(focus)) }
