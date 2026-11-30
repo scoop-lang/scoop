@@ -9,9 +9,15 @@ use super::{NativeSourceInput, NativeToolchain, ToolchainError, error};
 use crate::native_driver::NativeDriverKind;
 
 fn driver_argument(kind: NativeDriverKind, language: NativeSourceLanguage, argument: &str) -> &str {
-    match (kind.microsoft(), language, argument) {
-        (true, NativeSourceLanguage::Cxx, "-fno-rtti") => "/GR-",
-        (true, NativeSourceLanguage::Cxx, "-frtti") => "/GR",
+    if language != NativeSourceLanguage::Cxx {
+        return argument;
+    }
+    match (kind, argument) {
+        // clang-cl's /GR- disables RTTI data but still enables typeid.
+        (NativeDriverKind::ClangCl, "-fno-rtti") => "/clang:-fno-rtti",
+        (NativeDriverKind::ClangCl, "-frtti") => "/clang:-frtti",
+        (NativeDriverKind::Msvc, "-fno-rtti") => "/GR-",
+        (NativeDriverKind::Msvc, "-frtti") => "/GR",
         _ => argument,
     }
 }

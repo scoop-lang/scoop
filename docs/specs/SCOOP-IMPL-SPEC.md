@@ -1273,7 +1273,7 @@ Microsoft native 默认 `/MD`、C11／C++20、`/EHsc`、UTF-8 源码／执行字
 
 `c_flags`／`cxx_flags` 只作用于当前 Cone 的相应 native 源码，按 argv 元素与声明顺序传递。native 默认语言标准分别为 C11 和 C++20，可由对应 flags 中的 `-std` 覆盖。`cxx` 和实际生效的编译参数、C++ 源码及实际头文件进入构建输入和 compile key。library 构建把 C++ 链接及运行库需求写入 `.slib` 的逻辑 native requirements，不执行最终 C++ 链接。
 
-native C++ 的预处理和对象编译使用相同的 RTTI 选项。对 `clang-cl` 和 `cl`，按声明顺序将 `-frtti` 和 `-fno-rtti` 分别传为 `/GR` 和 `/GR-`。GNU 风格的 driver 直接接收原选项。
+native C++ 的预处理和对象编译使用相同的 RTTI 选项。对 `-frtti` 和 `-fno-rtti`，GNU 风格的 driver 直接接收原选项，`clang-cl` 使用 `/clang:-frtti` 和 `/clang:-fno-rtti` 转交 Clang，`cl` 使用 `/GR` 和 `/GR-`。
 
 Darwin native `.m` 按语言规范 12.2.1 使用所选 Apple Clang，预处理输入语言为 Objective-C，编译输入为对应预处理结果；两步均使用 ARC。`objc_flags` 与 C／C++ flags 分开传递和记录，只在实际选中 Objective-C 源码时进入 native 对象配置；实际头文件和目标沿普通 native 更新规则处理。条件筛选先于 `.m` 的目标限制，非 Darwin 选中时在预处理前诊断。ARC、Objective-C runtime ABI 与输入语言由 driver 管理；`.mm` 不支持。对象按已有 native member 打包，类、selector、ARC 引用和 framework 使用普通 Mach-O 符号解析与最终链接，不增加窗口专用对象种类或 linker 入口。
 
