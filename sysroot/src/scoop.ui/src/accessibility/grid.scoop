@@ -125,7 +125,7 @@ private fun performSemanticCell(
         )
             return SemanticActionResult.Unavailable
         return result
-    } catch (ended: UiLayoutEnded) {
+    } catch (_: UiLayoutEnded) {
         return SemanticActionResult.Unavailable
     } finally {
         retained.column?.close()

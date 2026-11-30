@@ -301,7 +301,7 @@ public class DragSource internal constructor(
         clearCandidate()
         preparing = false
         revision += 1uL
-        return when (val current = session) {
+        return when (session) {
             case Some(val value) -> value.cancelPending()
             case None -> candidate
         }
@@ -319,7 +319,7 @@ public class DragSource internal constructor(
         val previous = session
         session = None
         completion = None
-        when (val current = root.dragSource) {
+        when (root.dragSource) {
             case Some(val value) -> if (value === this)
                 root.dragSource = None
             case None -> {}

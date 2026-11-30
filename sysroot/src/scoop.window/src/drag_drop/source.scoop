@@ -177,12 +177,12 @@ public class DragSession internal constructor(
         pending = false
         completion = None
         localData = None
-        when (val current = owner.dragSource) {
+        when (owner.dragSource) {
             case Some(val value) -> if (value === this)
                 owner.dragSource = None
             case None -> {}
         }
-        when (val current = owner.application.dragSource) {
+        when (owner.application.dragSource) {
             case Some(val value) -> if (value === this)
                 owner.application.dragSource = None
             case None -> {}

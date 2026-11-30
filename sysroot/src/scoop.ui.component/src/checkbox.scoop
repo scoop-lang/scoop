@@ -298,7 +298,7 @@ private class CheckboxInk(
     }
     public override fun scene(context: SceneContext, bounds: Rect) {
         val value = props.value
-        when (val handle = value.semantics) {
+        when (value.semantics) {
             case Some(val semantic) ->
                 context
                     .semantics(

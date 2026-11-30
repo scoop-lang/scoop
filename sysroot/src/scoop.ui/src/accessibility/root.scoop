@@ -64,7 +64,7 @@ internal class RootSemantics(
     fun publish() {
         if (closed || !dirty || !root.isOpen || provider.isClosed) return
         if (structure) {
-            when (val node = root.node) {
+            when (root.node) {
                 case Some(val value) -> {
                     val order = SemanticOrder()
                     order.apply(value, None)
@@ -128,7 +128,7 @@ internal class RootSemantics(
 
     fun checkFocus(handle: SemanticsHandle, target: FocusTarget) {
         for (other in handles)
-            when (val bound = other.focus) {
+            when (other.focus) {
                 case Some(val value) ->
                     requireUi(
                         other === handle || !other.active || value !== target,

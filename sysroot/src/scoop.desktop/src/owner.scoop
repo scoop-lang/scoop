@@ -36,8 +36,7 @@ internal class DesktopOwner(val application: ActiveApplication) {
             try {
                 val bridge =
                     foreignCallback<(Ptr<Unit>, Int) -> Int>(
-                        {
-                            event: Int ->
+                        { _: Int ->
                             resource!!.postControl { settle() }
                             1
                         },

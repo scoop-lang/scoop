@@ -46,7 +46,7 @@ internal class NativeDesktopElement(
 ): ApplicationElement(scope) {
     private var attachment: NativeDesktopAttachment? = None
     public override fun update() {
-        when (val current = attachment) {
+        when (attachment) {
             case Some(val value) -> if (!(value.controller === props.value.controller)) {
                 value.close()
                 attachment = None

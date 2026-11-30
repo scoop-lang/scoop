@@ -104,7 +104,7 @@ public class HarmonyEditMenu public constructor(
         }
     public fun update(value: TextCommandAvailability) {
         window.owner.application.checkThread()
-        when (val handle = native) {
+        when (native) {
             case Some(val valueHandle) ->
                 @Unsafe {
                     checkNativeStatus(updateFlags(valueHandle, value.menuFlags), "update edit menu")
@@ -115,12 +115,12 @@ public class HarmonyEditMenu public constructor(
     public override fun close() {
         val owner = window.owner
         owner.application.checkThread()
-        when (val menu = owner.editMenu) {
+        when (owner.editMenu) {
             case Some(val current) -> if (current === this) owner.editMenu = None
             case None -> {}
         }
         @Unsafe {
-            when (val handle = native) {
+            when (native) {
                 case Some(val value) -> {
                     native = None;
                     dismiss(value)
@@ -128,7 +128,7 @@ public class HarmonyEditMenu public constructor(
 
                 case None -> {}
             }
-            when (val saved = registration) {
+            when (registration) {
                 case Some(val callback) -> {
                     registration = None;
                     releaseForeignCallback(callback)

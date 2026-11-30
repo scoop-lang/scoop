@@ -174,7 +174,7 @@ private fun appendReadTextServices(
                 valid,
                 {
                     _ -> if (valid())
-                        when (val rect = anchor()) {
+                        when (anchor()) {
                             case Some(val value) -> {
                                 scope.nativeWindow.showTextDefinition(text, value);
                                 Unit

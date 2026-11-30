@@ -25,7 +25,7 @@ private class DragSourceTest {
         var failed = false
         try {
             Application().run(probe)
-        } catch (error: DragCompletionFailure) {
+        } catch (_: DragCompletionFailure) {
             failed = true
         }
         assertTrue(failed)

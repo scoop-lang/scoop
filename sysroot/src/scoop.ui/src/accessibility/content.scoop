@@ -17,9 +17,9 @@ internal class SemanticContent(private val ordered: Array<SemanticsHandle>) {
         for (handle in ordered) {
             if (!handle.active) continue
             var hidden = handle.properties.hidden || semanticInputExposure(handle) == 2
-            when (val parent = handle.parent) {
+            when (handle.parent) {
                 case Some(val value) -> {
-                    val siblings = when (val existing = children[value.id]) {
+                    val siblings = when (children[value.id]) {
                         case Some(val items) -> items
 
                         case None -> {

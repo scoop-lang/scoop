@@ -22,7 +22,7 @@ private class UiTextCacheTest {
             }
         val view =
             component<UnbuiltInline>(
-                { mount -> throw IllegalStateException(Some("must stay lazy")) }
+                { _ -> throw IllegalStateException(Some("must stay lazy")) }
             )
         val first = inlineView(InlineKey.Text("a"), view)
         val second = inlineView(InlineKey.Number(1L), view)

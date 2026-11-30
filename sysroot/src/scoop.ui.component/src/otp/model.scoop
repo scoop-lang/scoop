@@ -99,7 +99,7 @@ public class InputOtp public constructor(
     private val interactionChanged: (TextEditInteraction) -> Unit = { next -> visual.value = next }
     public override fun render(): View {
         val input = props.value
-        val snapshot = input.state.inputState
+        input.state.inputState
         val interaction = visual.value
         val theme = themes.read(input.theme)
         val children = ArrayList<View>()

@@ -125,7 +125,7 @@ internal class FieldLink(
             refreshSemantics()
     }
     fun relations(source: SemanticsHandle, declared: SemanticRelations): SemanticRelations =
-        when (val current = target) {
+        when (target) {
             case Some(val value) -> value.relations(source, declared)
             case None -> declared
         }

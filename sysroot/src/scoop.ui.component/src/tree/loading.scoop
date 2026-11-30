@@ -127,7 +127,7 @@ internal class TreeLoading<T>(
             ensureActive()
             check()
             value
-        } catch (cancelled: CancellationException) {
+        } catch (_: CancellationException) {
             retire(request)
             return
         } catch (error: Throwable) {

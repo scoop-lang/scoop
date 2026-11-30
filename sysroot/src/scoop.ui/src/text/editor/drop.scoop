@@ -111,7 +111,7 @@ internal class EditorDropTarget(
             return DropDecision.Reject
         }
         val next =
-            when (val result = locate(Point(value.position.x, value.position.y), point)) {
+            when (locate(Point(value.position.x, value.position.y), point)) {
                 case Some(val position) -> position
                 case None -> {
                     clear();

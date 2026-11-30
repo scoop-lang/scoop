@@ -21,23 +21,17 @@ internal fun aspectSize(
     constraints: Constraints,
     natural: Size = Size(0.0, 0.0)
 ): Size {
-    var width = 0.0
-    var height = 0.0
-    when (constraints.maxWidth) {
-        case Some(val value) -> {
-            width = value;
-            height = value / ratio
-        }
-        case None -> when (constraints.maxHeight) {
-            case Some(val value) -> {
-                height = value;
-                width = value * ratio
+    var(width, height) = when (constraints.maxWidth) {
+        case Some(val value) -> (value, value / ratio)
+        case None ->
+            when (constraints.maxHeight) {
+                case Some(val value) -> (value * ratio, value)
+
+                case None -> {
+                    val naturalWidth = lowerBound(natural.width, natural.height * ratio)
+                    (naturalWidth, naturalWidth / ratio)
+                }
             }
-            case None -> {
-                width = lowerBound(natural.width, natural.height * ratio);
-                height = width / ratio
-            }
-        }
     }
     when (constraints.maxHeight) {
         case Some(val limit) -> if (height > limit) {

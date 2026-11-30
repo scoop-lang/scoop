@@ -58,8 +58,7 @@ internal class NotificationOwner(val applicationId: String) {
             try {
                 val bridge =
                     foreignCallback<(Ptr<Unit>, Int) -> Int>(
-                        {
-                            event: Int ->
+                        { _: Int ->
                             resource!!.post { drain() };
                             1
                         },

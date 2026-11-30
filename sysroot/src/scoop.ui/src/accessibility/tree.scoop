@@ -46,7 +46,7 @@ internal fun inheritedSemantics(node: MountedNode): SemanticsHandle? {
             case Portal(_) -> return None
             else -> {}
         }
-        when (val route = current.semanticRoute) {
+        when (current.semanticRoute) {
             case Some(val handle) -> if (handle.active)
                 return Some(handle)
             case None -> {}

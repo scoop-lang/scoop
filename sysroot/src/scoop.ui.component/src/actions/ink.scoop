@@ -261,7 +261,7 @@ internal class ActionInk(private val props: Props<ActionInkProps>, scope: Compon
         )
         val geometry = actionGlassGeometry(grouped, value.glass)
         val painter = painters!!.get(value.theme)
-        when (val handle = currentSemantics) {
+        when (currentSemantics) {
             case Some(val semantic) -> context.semantics(semantic, geometry.bounds)
             case None -> {}
         }

@@ -107,7 +107,7 @@ public class DragSession internal constructor(
             true,
             localData
         )
-        return when (val choice = target.offer(value)) {
+        return when (target.offer(value)) {
             case Accept(val proposed, val effect) ->
                 if (available && target.available && proposed == format && allowed.allows(effect))
                     Some(DropRequest(value, effect, content))
@@ -172,7 +172,7 @@ public class DragSession internal constructor(
     }
     private fun retire() {
         timer.close()
-        when (val active = owner.dragSession) {
+        when (owner.dragSession) {
             case Some(val session) ->
                 if (session === this) {
                     owner.dragSession = None

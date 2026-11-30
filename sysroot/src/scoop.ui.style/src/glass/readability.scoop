@@ -26,7 +26,7 @@ public fun glassSurfaceFill(pair: ColorPair, canvas: Color, minimum: Double = 4.
     if (target <= 1.0) return background.withAlpha(0.0)
     var low = 0.0
     var high = 1.0
-    for (step in 0..<24) {
+    for (_ in 0..<24) {
         val alpha = (low + high) * 0.5
         if (glassContrastFloor(background.withAlpha(alpha), foreground) >= target)
             high = alpha

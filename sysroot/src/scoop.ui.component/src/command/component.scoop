@@ -111,8 +111,7 @@ public class Command public constructor(
                 }
             )
         )
-        var height = 0.0
-        if (source.itemCount == 0L) {
+        val height = if (source.itemCount == 0L) {
             children.add(
                 panelFrame(
                     panelCaption(
@@ -127,7 +126,7 @@ public class Command public constructor(
                     Insets(8.0 * density, 24.0 * density, 8.0 * density, 24.0 * density)
                 )
             )
-            height = input.maxHeight * density
+            input.maxHeight * density
         } else {
             val rows = rows(source, input, theme)
             children.add(
@@ -144,7 +143,7 @@ public class Command public constructor(
                     overscan = 32.0 * density
                 }
             )
-            height = upperBound(input.maxHeight * density, source.count.toDouble() * 32.0 * density)
+            upperBound(input.maxHeight * density, source.count.toDouble() * 32.0 * density)
         }
         val body =
             element(

@@ -162,7 +162,7 @@ private class RadioInk(private val props: Props<RadioInkProps>, scope: Component
     }
     public override fun scene(context: SceneContext, measured: Unit) {
         val input = props.value.input
-        when (val handle = props.value.semantics) {
+        when (props.value.semantics) {
             case Some(val value) ->
                 context
                     .semantics(

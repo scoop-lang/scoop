@@ -286,12 +286,11 @@ internal class EditorDragSource(
             result = TextDragResult.SourceRetained
             try {
                 when (
-                    val edit =
-                        prepareEditorDragRemoval(
-                            transfer,
-                            host.options.policy,
-                            !host.options.multiline
-                        )
+                    prepareEditorDragRemoval(
+                        transfer,
+                        host.options.policy,
+                        !host.options.multiline
+                    )
                 ) {
                     case Some(val value) -> {
                         host.perform(

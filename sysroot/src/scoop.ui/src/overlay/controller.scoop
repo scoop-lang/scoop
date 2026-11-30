@@ -55,7 +55,7 @@ internal class OverlayController(private val root: UiRoot): Closeable {
     private val drawable: Boolean get() =
         root.window.isVisible &&
             !root.window.isOccluded &&
-            when (val metrics = root.window.metrics) {
+            when (root.window.metrics) {
                 case Some(val value) -> value.physicalSize.isDrawable
                 case None -> false
             }

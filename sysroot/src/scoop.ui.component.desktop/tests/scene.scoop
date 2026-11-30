@@ -31,7 +31,7 @@ internal class UiDesktopApplication(
                 dockMenu = menu
             }
         )
-        when (val window = probe.target.value) {
+        when (probe.target.value) {
             case Some(val value) -> items.add(
                 nativeDesktopWindow(controller, value, ViewKey.Text("window")) {
                     icon = Some(probe.image)

@@ -22,7 +22,7 @@ public fun <C: Component> runUiApplication(
                 fonts,
                 preferences
             )
-            case Window(val id, WindowEvent.CloseRequested) -> active.requestExit()
+            case Window(_, WindowEvent.CloseRequested) -> active.requestExit()
             else -> {}
         }
     }.use { host -> application.run(host) }

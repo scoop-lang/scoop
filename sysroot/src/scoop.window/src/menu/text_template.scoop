@@ -39,7 +39,7 @@ public fun ActiveApplication.textContextMenuTemplate(
     val overrides = labels ?: return template
     val entries =
         Array<TextContextMenuEntry>(template.entries.size) {
-            index -> when (val entry = template.entries[index]) {
+            index -> when (template.entries[index]) {
                 case Command(val command, val label, val shortcut) -> TextContextMenuEntry.Command(
                     command,
                     textMenuLabel(command, overrides) ?: label,

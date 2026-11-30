@@ -266,7 +266,7 @@ private class FieldsRoot(
                     case 1 -> title(probe.caption.value)
                     else -> {}
                 }
-                when (val hint = probe.description.value) {
+                when (probe.description.value) {
                     case Some(val text) -> description(text)
                     case None -> {}
                 }
