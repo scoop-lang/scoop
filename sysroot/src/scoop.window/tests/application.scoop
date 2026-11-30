@@ -270,6 +270,7 @@ private class LifecycleHandler(val proxy: ApplicationProxy): ApplicationHandler 
                                 first.setVisible(true)
                                 first.setWindowLevel(WindowLevel.AlwaysOnTop)
                                 first.requestFocus()
+                                prepareNativeInputWindow(first)
                                 first.requestRedraw()
                                 gcCollect()
                             }

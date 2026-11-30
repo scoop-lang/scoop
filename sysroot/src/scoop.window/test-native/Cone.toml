@@ -26,6 +26,10 @@ path = "native/modes.m"
 when = { os = "darwin" }
 
 [[native.sources]]
+path = "native/activation.m"
+when = { os = "darwin" }
+
+[[native.sources]]
 path = "native/input.m"
 when = { os = "darwin" }
 

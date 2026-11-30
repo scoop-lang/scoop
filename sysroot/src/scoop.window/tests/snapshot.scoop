@@ -49,6 +49,7 @@ private class SnapshotHandler: ApplicationHandler {
                 window = Some(created)
                 created.setWindowLevel(WindowLevel.AlwaysOnTop)
                 created.requestFocus()
+                prepareNativeInputWindow(created)
                 created.requestRedraw()
                 application.setControlFlow(
                     ControlFlow.WaitUntil(MonotonicTimeSource.now() + Duration.seconds(30L))

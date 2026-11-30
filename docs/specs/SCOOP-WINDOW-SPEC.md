@@ -114,6 +114,8 @@ WindowMetrics 包含 logicalSize、physicalSize、scaleFactor，scaleFactor 必�
 
 尺寸约束分别保存可选 min／max，非负且 min 不大于 max；创建尺寸必须满足约束。运行中收紧约束时请求调整当前内容大小，实际结果由 GeometryChanged 确认。resize increments 为可选的有限正尺寸，None 恢复平台默认。属性在创建返回前复制并应用，再按 visible／activation 请求显示窗口；不会先显示一个忽略所需属性的窗口。
 
+请求窗口激活或焦点返回 Requested，只表示请求已提交；AppKit 的协作式应用激活不保证立即或最终取得焦点。实际焦点以 Focused 事件和 isFocused 为准。
+
 AppKit 使用原生内容尺寸／桌面坐标、titlebar 按钮、window level、miniaturize／zoom、appearance 与 NSVisualEffectView。改变装饰、resizable 或 full-size-content 的 style mask 后恢复输入 view 为 first responder，保证键盘路由连续。模糊背景放在 renderer 宿主 view 后面，关闭模糊时恢复独立的 transparent 设置。content protection 使用系统分享提示，返回 Requested，不保证屏幕捕获系统遵守该提示。macOS 的 activation policy 和 titlebar／full-size-content 选项位于 platform.macos；应用标识只查询实际 main bundle，命令行进程没有 bundle identifier 时返回 None。
 
 ### 4.1 多窗口
@@ -286,6 +288,8 @@ WindowLoopHost 将这些实际操作适配为[asyncio 规范 11.3](SCOOP-ASYNCIO
 Darwin 使用语言规范 12.2.1、实现规范 2.7 的普通 native Objective-C `.m`／ARC 与 framework 声明。AppKit backend 由 NSApplication 正常循环驱动，以 stop 和唤醒返回；不调用 terminate。通知监听以 dispatch READ source 观察 fd，通过 common／tracking／modal modes 的 CFRunLoopSource 在 owner 派发；等待消费时暂停重复通知，注销先平衡暂停并等待 cancel handler，再退休 owner source。渲染层自行管理实际 layer／surface。
 
 本阶段以所属 Cone 的 scoop.test 验证值、输入归一、API、真实 AppKit／Win32、native callback 与 asyncio 收尾；native 编译／链接／诊断使用必要的 compiler fixture。真实 surface 示例用单独 renderer Cone 消费 native lease。显示器热插拔、混合 DPI、输入法候选交互与真实用户拖动等依赖实际硬件／桌面输入的验收单独记录，不能用合成事件冒充。Linux／其他平台验收留待后续。
+
+依赖 AppKit key window 与真实输入上下文的测试由所属 native 辅助 Cone 明确激活测试应用并请求测试窗口成为 key window，再以实际焦点和原生事件推进用例；不能把普通协作式 requestFocus 请求当成必然获得焦点的测试准备。
 
 ## 10. Win32 后端
 
