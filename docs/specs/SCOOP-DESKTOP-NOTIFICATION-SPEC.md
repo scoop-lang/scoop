@@ -52,7 +52,7 @@ NotificationEvent 包含：
 
 使用 UNUserNotificationCenter、UNNotificationRequest 和 category/action。必须使用真实 app bundle；prepare 在 AppKit finishLaunching 之前安装通知 delegate，保留原 delegate，并把不属于本库的事件转交它。关闭时仅当 delegate 仍由本库持有才恢复原值。
 
-请求标识与 category 使用本库前缀，userInfo 保存公开 ID 与 payload。注册 category 时保留既有类别，串行合并当前请求的动作，避免并发请求覆盖其他通知类别。授权使用系统 alert／sound 选项。原生 completion 和 delegate 在收到数据后复制／保留普通原生值，经主 run loop source 唤醒 owner 后交付。默认点击与自定义动作可随系统启动响应交付；关闭事件仅在 UserNotifications 实际报告时产生。
+请求标识与 category 使用本库前缀，userInfo 保存公开 ID 与 payload。注册 category 时保留既有类别，串行合并当前请求的动作，避免并发请求覆盖其他通知类别。requestPermission 同时请求系统的 alert、sound 和 badge 授权。Dock 角标仍由 DesktopApplication.setBadgeText 设置，显示遵循用户的系统角标设置。原生 completion 和 delegate 在收到数据后复制／保留普通原生值，经主 run loop source 唤醒 owner 后交付。默认点击与自定义动作可随系统启动响应交付；关闭事件仅在 UserNotifications 实际报告时产生。
 
 ### Windows
 

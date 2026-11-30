@@ -32,6 +32,8 @@ activate 只接受自己的 MenuId、仍存在且祖先均启用的条目；Role
 
 `nativeContextMenu(content, menu, configure = {})` 透传正文布局，`NativeContextMenuProps` 与 builder 另保存 enabled = true、handle = None、onClosed = {}；builder 的 key 默认 Position。右键按下、菜单键或 Shift+F10 发起原生展示。已有正文焦点保留；正文没有焦点时使用不进入 Tab 顺序的包装焦点作为后备。后代已消费的键盘默认动作不再重复打开菜单。
 
+启用时，包装正文的 Group 语义节点发布 ShowContextMenu。该动作使用已提交的可见区域作为锚点，建立与键盘入口相同的原生菜单会话后返回 Completed。已有会话返回 Busy，缺少锚点或输入受限时拒绝请求。禁用菜单时撤下该动作，正文保留自己的语义和操作。
+
 NativeContextMenuProps 与 builder 的 longPress 默认为 LongPressOptions()，使用公共 LongPress 识别直接触摸／笔尖，可独立配置开关、延迟和移动容差。成功取得原 contact 后按真实窗口逻辑坐标调用同一原生 popup 请求，保留正文焦点与包装退路；短按、内层文本长按和滚动依照原接触归属竞争。已有 pending session 不重复打开，禁用或卸载继续取消原 session。 菜单显示期间更新参数或描述后，关闭后的新长按仍按最新 enabled／longPress 配置识别，不保留临时 pending 导致的禁用状态。关闭长按不影响右键和键盘菜单。原生菜单条目继续由系统 accessibility provider 暴露，不创建重复子树。
 
 `NativePopupHandle()` 可选地关联一个已挂载触发器。`isPending` 可被 render 观察；`requestOpen(): Boolean` 从当前已提交锚点发起一次请求，`cancel()` 取消当前 session。一个 handle 不能同时绑定两个触发器，移除或替换 handle 后旧 handle 不再控制该触发器。没有有效提交区域、触发器不可用／不在当前输入范围、已存在 pending session 或 handle 未挂载时，requestOpen 返回 false；系统拒绝展示仍报告真实 Window 错误。
