@@ -4,6 +4,7 @@ import scoop.graphics.text.TextAlignment
 import scoop.ui.*
 import scoop.ui.style.ThemeSource
 import scoop.window.PopupResult
+import scoop.window.accessibility.*
 
 public class NativeMenuButtonProps public constructor(
     public val trigger: PopupTriggerSpec,
@@ -70,17 +71,37 @@ public class NativeContextMenu public constructor(
     private val local = NativePopupHandle()
     public override fun render(): View {
         val input = props.value
+        val handle = input.handle ?: local
+        val actions = if (input.enabled)
+            SemanticActions(showContextMenu = Some { showMenu(handle) })
+        else
+            SemanticActions()
         return element(
             NativePopupInput(
                 input.menu.snapshot(),
                 input.enabled,
                 true,
-                input.handle ?: local,
+                handle,
                 input.onClosed,
                 input.longPress
             ),
             { current, mount -> NativePopupLayout(current, scope = mount) },
-            [input.content]
+            [
+                semanticContent(
+                    input.content,
+                    SemanticRole.Group,
+                    SemanticProperties(),
+                    actions,
+                    mergeLabels = false
+                )
+            ]
         )
+    }
+    private fun showMenu(handle: NativePopupHandle): SemanticActionResult {
+        if (handle.isPending) return SemanticActionResult.Busy
+        return if (handle.requestOpen())
+            SemanticActionResult.Completed
+        else
+            SemanticActionResult.Rejected
     }
 }

@@ -248,7 +248,8 @@ int64_t scoop_notification_settings(void *pointer, int64_t request,
   } else {
     [owner.center
         requestAuthorizationWithOptions:UNAuthorizationOptionAlert |
-                                        UNAuthorizationOptionSound
+                                        UNAuthorizationOptionSound |
+                                        UNAuthorizationOptionBadge
                       completionHandler:^(BOOL granted, NSError *error) {
                         if (error) {
                           SNEvent *event = sn_event(SN_PERMISSION, request);

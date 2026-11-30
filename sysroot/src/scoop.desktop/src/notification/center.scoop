@@ -81,6 +81,7 @@ public class NotificationCenter internal constructor(
         callback: (Result<NotificationSettings, NotificationError>) -> Unit
     ): NotificationOperation = query(false, callback)
 
+    /** On macOS, requests alerts, sounds and Dock badges together. */
     public fun requestPermission(
         callback: (Result<NotificationSettings, NotificationError>) -> Unit
     ): NotificationOperation = query(true, callback)

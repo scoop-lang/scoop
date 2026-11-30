@@ -135,7 +135,7 @@ internal class UiRoot(
             host.enqueue(this)
     }
     fun flush() {
-        if (!isOpen)
+        if (!acceptsUpdates)
             return
         val turn = UpdateTurn()
         val work = pending.toArray().sortedBy<MountedNode, Long> { value -> value.depth }
