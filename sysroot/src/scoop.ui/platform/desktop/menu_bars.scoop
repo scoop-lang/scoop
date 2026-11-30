@@ -12,7 +12,8 @@ internal class UiMenuBars(internal val host: UiHost): Closeable {
     private var lastFocused: WindowId? = None
     private var refreshing = false
     private var dirty = false
-    internal var closed = false
+    private var closed = false
+    internal val canRefresh: Boolean get() = !closed && !host.activeApplication.isExiting
 
     fun checkThread() {
         host.checkThread()
@@ -25,7 +26,7 @@ internal class UiMenuBars(internal val host: UiHost): Closeable {
         create: () -> UiMenuBarContent
     ): UiMenuBarDeclaration {
         checkThread()
-        if (closed)
+        if (!canRefresh)
             throw IllegalStateException(Some("UI menu bars are closed"))
         val capabilities = host.activeApplication.desktopCapabilities().menus
         if (!capabilities.applicationMenuBar && !capabilities.windowMenuBar)
@@ -150,14 +151,14 @@ internal class UiMenuBars(internal val host: UiHost): Closeable {
         return value
     }
     fun refresh() {
-        if (closed)
+        if (!canRefresh)
             return
         dirty = true
         if (refreshing)
             return
         refreshing = true
         try {
-            while (dirty && !closed) {
+            while (dirty && canRefresh) {
                 dirty = false
                 if (declarations.size > 0L) {
                     val applicationBar =
