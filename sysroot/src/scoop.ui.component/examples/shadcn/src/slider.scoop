@@ -3,7 +3,9 @@ package scoop.examples.ui.shadcn
 import scoop.ui.*
 import scoop.ui.component.*
 import scoop.ui.component.column as makeColumn
+import scoop.ui.component.fieldLabel as makeFieldLabel
 import scoop.ui.component.slider as makeSlider
+import scoop.ui.component.typography as makeTypography
 import scoop.ui.style.*
 
 internal class SliderExamplesModel {
@@ -27,6 +29,16 @@ internal class SliderExamplesModel {
     val target = FieldTarget()
 }
 
+// Each readout subscribes to its own values during render, independently of the catalog.
+private class SliderReadout(private val content: Props<() -> View>, scope: ComponentScope) :
+    Component(scope) {
+    public override fun render(): View = content.value()
+}
+
+private fun ChildrenBuilder.readout(content: () -> View) {
+    add(component(content, ::SliderReadout))
+}
+
 internal fun sliderExamples(model: GalleryModel): View {
     val data = model.sliders
     return makeColumn {
@@ -35,7 +47,10 @@ internal fun sliderExamples(model: GalleryModel): View {
             "Drag a thumb or click its track. Arrow keys step, Home / End reach the allowed endpoints, and Page keys move ten steps. Escape cancels a drag.",
             TypographyRole.Muted
         )
-        this.typography(f"Volume: ${data.single.value[0L].toInt()}%", TypographyRole.Small)
+        this
+            .readout {
+                makeTypography(f"Volume: ${data.single.value[0L].toInt()}%", TypographyRole.Small)
+            }
         this.frame(
             makeSlider(
                 data.single.binding(),
@@ -55,10 +70,14 @@ internal fun sliderExamples(model: GalleryModel): View {
                         560.0
                 )
         }
-        this.fieldLabel(
-            f"Price range: $${data.range.value[0L].toInt()} – $${data.range.value[1L].toInt()}",
-            data.target
-        )
+        this
+            .readout {
+                val range = data.range.value
+                makeFieldLabel(
+                    f"Price range: $${range[0L].toInt()} – $${range[1L].toInt()}",
+                    data.target
+                )
+            }
         this.frame(
             makeSlider(
                 data.range.binding(),
@@ -90,12 +109,16 @@ internal fun sliderExamples(model: GalleryModel): View {
                 this.onValueCancel = { _, _ -> data.cancels.value += 1 }
             }
         ) { this.width = Some(560.0) }
-        this.typography(
-            f"Continuous range: ${(data.continuous.value[0L] * 100.0).toInt()}% – ${
-                (data.continuous.value[1L] * 100.0).toInt()
-            }%",
-            TypographyRole.Small
-        )
+        this
+            .readout {
+                val range = data.continuous.value
+                makeTypography(
+                    f"Continuous range: ${(range[0L] * 100.0).toInt()}% – ${
+                        (range[1L] * 100.0).toInt()
+                    }%",
+                    TypographyRole.Small
+                )
+            }
         this.frame(
             makeSlider(data.continuous.binding(), RangeSpec(0.0, 1.0, minimumGap = 0.1)) {
                 this.keyboardStep = Some(0.01)
@@ -132,10 +155,13 @@ internal fun sliderExamples(model: GalleryModel): View {
             ) { this.variant = ButtonVariant.Outline }
             this.spacing = 8.0
         }
-        this.typography(
-            f"Commits: ${data.commits.value} · Cancellations: ${data.cancels.value}",
-            TypographyRole.Muted
-        )
+        this
+            .readout {
+                makeTypography(
+                    f"Commits: ${data.commits.value} · Cancellations: ${data.cancels.value}",
+                    TypographyRole.Muted
+                )
+            }
         this.typography("Vertical", TypographyRole.H3)
         this.row {
             for (value in data.vertical)
