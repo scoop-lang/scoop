@@ -1,5 +1,7 @@
 #include "graphics.h"
 #include "include/pathops/SkPathOps.h"
+#include <algorithm>
+#include <limits>
 
 static SGPoint queryPoint(const SkMatrix &matrix, SGPoint point) {
   if (matrix.hasPerspective())
