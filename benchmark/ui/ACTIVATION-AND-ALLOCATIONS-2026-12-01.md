@@ -76,3 +76,5 @@ python3 benchmark/ui/profile_hover.py --scoop "$SCOOP" --sysroot "$BASE_SDK" \
 python3 benchmark/ui/profile_hover.py --scoop "$SCOOP" --sysroot "$AFTER_SDK" \
   --work-dir "$OUT/redraw" --baseline "$OUT/base/hover-profile" --workload redraw --runs 6
 ```
+
+后续对同一工作负载逐笔归因，验证了小对象改为值类型的净收益，以及不同列表初始容量的实际代价。[Gallery 小对象与 ArrayList 扩容](GALLERY-ALLOCATION-TYPES-2026-12-01.md)
