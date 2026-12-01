@@ -78,7 +78,7 @@ internal class TraceTheme(
     }
     fun assertClosed() {
         assertTrue(surfaces > 0 && checkboxes > 0)
-        assertEquals(surfaces * 2, surfaceDraws)
+        assertTrue(surfaceDraws >= surfaces * 2)
         assertEquals(checkboxes, checkboxDraws)
         assertEquals(3L, painters.size)
         for (painter in painters) {
@@ -94,6 +94,7 @@ internal class TracePainter(
     private val probe: ControlProbe
 ) : ThemePainter {
     var closes = 0
+    private var backgroundSurface: SurfaceGeometry? = None
     public override val isClosed: Boolean get() = base.isClosed
     public override fun drawSurface(
         canvas: Canvas,
@@ -101,6 +102,16 @@ internal class TracePainter(
         visual: SurfaceVisual,
         layer: SurfaceLayer
     ) {
+        when ((layer, backgroundSurface)) {
+            case(Background, None) -> backgroundSurface = Some(geometry)
+
+            case(Foreground, Some(val background)) -> {
+                assertSame(background, geometry)
+                backgroundSurface = None
+            }
+
+            else -> fail(Some("expected matching control background and foreground"))
+        }
         base.drawSurface(canvas, geometry, visual, layer)
         theme.surfaceDraws += 1
         probe.themeDraws += 1
@@ -138,6 +149,10 @@ internal class TracePainter(
     }
     public override fun close() {
         if (!base.isClosed) {
+            when (backgroundSurface) {
+                case Some(_) -> fail(Some("control foreground was not drawn"))
+                case None -> {}
+            }
             closes += 1
             base.close()
         }
