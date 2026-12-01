@@ -436,6 +436,8 @@ HMOS accessibility provider 的递归预取结果按广度优先排列，使同�
 
 owner mailbox 使用宿主 libuv 的 `uv_async` 合并唤醒并排空队列；WindowDeadline 使用单次 `uv_timer`。关闭先清除托管回调，再关闭 native handle；native 状态保留到 `uv_close` 完成，不让已释放的 ForeignCallback 被再次调用。XComponent / VSync 回调不得跨 C ABI 抛出异常。目标的输入法、剪贴板、无障碍和系统偏好遵守前述公共模型，按[鸿蒙 UI 实施记录](../harmonyos/UI-IMPLEMENTATION.md)区分已验证范围。
 
+窗口事件与 Surface 的 owner 原生回调在进入托管代码前取得或借用当前线程的 runtime attachment。首次取得的外层 attachment 由窗口后端按 OS 线程保存，后续回调复用同一登记；每次托管回调返回仍恢复之前的 mode（顶层空闲线程为 NativeSafe）、退出本次根与 Context，并退役本次分配区。OS 线程正常退出时通过 pthread TLS 析构解除后端拥有的 attachment。已经由外层登记的线程只被借用，后端不接管或解除其 attachment。关闭 Window、Surface 或 HarmonyApplication 只退休相应 UI 资源，不结束仍存活的 owner 线程；native-app 进程终止沿运行时规范 2.8.1 的进程生命周期处理，不依赖进程退出析构。
+
 HMOS 的剪贴板通过 Pasteboard / UDMF 提供 `text/plain`，其他文本 MIME 返回 Unsupported；读取保留系统授权错误，空剪贴板与已有空字符串仍有区别。需要读取剪贴板的 HAP 声明 `ohos.permission.READ_PASTEBOARD`，并由宿主通过系统权限流程取得授权。平台没有独立 PRIMARY selection，因此该能力报告不可用。触觉使用 `VIBRATOR_USAGE_TOUCH` 提交短振动，声明 `ohos.permission.VIBRATE` 的宿主可使用该服务；Requested 只表示系统接受请求。SDK 报告 PERMISSION_DENIED 或 DEVICE_OPERATION_FAILED 时返回 Unavailable，不能据此推断设备不存在；参数错误和其他原生错误按正常失败返回。
 
 `scoop.window.hmos.HarmonyEditMenu` 在当前 ArkUI UIContext 中呈现原生按钮组成的编辑菜单，采用公共标准命令模板和调用方标签；没有系统专用菜单模板时，PreferSystem 按已有合同回退到 Standard。动作使用实时可用性并回到窗口 owner 执行。关闭或解绑先断开托管回调，原生节点在消失通知和 libuv 退休完成后释放。场景内拖放复用移动端接触捕获、payload 与 DropTarget 协商，只在同一个 Scoop 窗口中交付；可选预览使用实际 ArkUI 图像，不声明跨应用拖放能力。
