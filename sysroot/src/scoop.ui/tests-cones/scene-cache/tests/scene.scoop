@@ -49,7 +49,8 @@ private fun sceneContents(probe: SceneCacheProbe, active: ActiveApplication): Vi
                     )
                 anchorVisibility = AnchorVisibility.Hide
             }
-        }
+        },
+        element({ scope -> SampledScene(probe, scope) }, comparison = Some(stableInput))
     ],
     comparison = Some(stableInput)
 )
@@ -76,6 +77,8 @@ private class TestCanvas(
         context.placeChild(1L, Point(20.0, 90.0))
         context.measureChild(2L, Constraints())
         context.placeChild(2L, Point(0.0, 0.0))
+        context.measureChild(3L, Constraints.tight(Size(1.0, 1.0)))
+        context.placeChild(3L, Point(0.0, 0.0))
         return LayoutResult(LayoutMetrics(constraints.constrain(Size(320.0, 160.0))), Unit)
     }
     public override fun scene(context: SceneContext, layout: Unit) {
@@ -237,6 +240,23 @@ private class TestDynamic(private val probe: SceneCacheProbe, scope: ComponentSc
             .onFrameComplete { _ ->
                 assertEquals(probe.dynamicCompleted + 1, frameId)
                 probe.dynamicCompleted = frameId
+            }
+    }
+}
+
+private class SampledScene(private val probe: SceneCacheProbe, scope: ComponentScope) :
+    Element<Unit>(scope) {
+    public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
+        Unit
+    > = LayoutResult(LayoutMetrics(constraints.constrain(Size(1.0, 1.0))), Unit)
+    public override fun scene(context: SceneContext, layout: Unit) {
+        probe.sampledScenes += 1
+        context
+            .withState { child ->
+                child.clipRect(Rect(0.0, 0.0, 1.0, 1.0))
+                if (probe.readAnimation) probe.sampledAlpha = probe.animation!!.value
+                if (probe.readClock) probe.sampledTime = Some(child.time)
+                Unit
             }
     }
 }

@@ -13,7 +13,7 @@ import scoop.window.Window
 import scoop.window.WindowState
 import scoop.window.InteractionPreferences
 
-private class SceneCompletion(val node: MountedNode, val action: (FrameCompletion) -> Unit)
+private struct SceneCompletion(val node: MountedNode, val action: (FrameCompletion) -> Unit)
 
 /** Owns one root; closing it leaves the caller's native window intact. */
 public class UiWindow internal constructor(internal val root: UiRoot): Closeable {

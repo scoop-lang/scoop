@@ -16,14 +16,6 @@ internal enum SceneCommand {
     Children(Array<Long>?, Array<SceneEpoch>), Drawing(CachedPaintLayer), Scope(Array<SceneCommand>)
 }
 
-internal class SceneRecorder {
-    private val commands = ArrayList<SceneCommand>()
-    fun add(value: SceneCommand) {
-        commands.add(value)
-    }
-    fun finish(): Array<SceneCommand> = commands.toArray()
-}
-
 /** Replays local operations into this frame; it never stores submitted input geometry. */
 internal class CachedScene(
     private val version: Long,
