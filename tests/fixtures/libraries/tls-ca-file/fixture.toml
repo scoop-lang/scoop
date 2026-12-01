@@ -6,7 +6,7 @@ support = [
     "../../../../sysroot/src/scoop.crypto/test-certificates/src/server.scoop",
     "../../../../sysroot/src/scoop.crypto/test-certificates/src/intermediate.scoop",
     "../../../../sysroot/src/scoop.crypto/test-certificates/src/client.scoop",
-    "../../../../sysroot/src/scoop.tls/tests/identity_peer_script.scoop",
+    "../../../../sysroot/src/scoop.tls/test-platform/desktop/identity_peer_script.scoop",
     "../tls-identity/consumer/src/peer.scoop",
 ]
 tools = ["scoop", "scoopc"]
@@ -21,7 +21,7 @@ files = [
     {copy = {from = "${repo}/sysroot/src/scoop.crypto/test-certificates/src/server.scoop", to = "${work}/consumer/src/server.scoop"}},
     {copy = {from = "${repo}/sysroot/src/scoop.crypto/test-certificates/src/intermediate.scoop", to = "${work}/consumer/src/intermediate.scoop"}},
     {copy = {from = "${repo}/sysroot/src/scoop.crypto/test-certificates/src/client.scoop", to = "${work}/consumer/src/client.scoop"}},
-    {copy = {from = "${repo}/sysroot/src/scoop.tls/tests/identity_peer_script.scoop", to = "${work}/consumer/src/peer_script.scoop"}},
+    {copy = {from = "${repo}/sysroot/src/scoop.tls/test-platform/desktop/identity_peer_script.scoop", to = "${work}/consumer/src/peer_script.scoop"}},
     {"replace" = {"path" = "${work}/consumer/src/peer_script.scoop", "old" = "package scoop.tls\n", "new" = "package scoop.tests.scoop.tls\n"}},
     {copy = {from = "${repo}/tests/fixtures/libraries/tls-identity/consumer/src/peer.scoop", to = "${work}/consumer/src/peer.scoop"}},
 ]

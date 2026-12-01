@@ -15,12 +15,14 @@ use super::{
 use crate::local_values::LocalValueRegistry;
 use mir::optimization_report::InlineOutcome;
 
+mod callback_pair;
 mod class_fields;
 mod clone;
 mod closures;
 mod exception_edges;
 mod exception_paths;
 mod policy;
+mod receiver_uses;
 mod selection;
 mod summary;
 mod suspend;
@@ -47,6 +49,11 @@ struct Choice {
     callee: Target,
     call: mir::Call,
     blocks: Vec<(mir::BlockId, mir::BasicBlock)>,
+}
+
+struct Selected {
+    outer: Choice,
+    callbacks: Vec<Choice>,
 }
 
 pub(super) struct Session {
@@ -304,9 +311,10 @@ impl Context<'_, '_> {
             changed = true;
             // Reverse application preserves every selected source position.
             // Selection and growth accounting above remain in stable order.
-            for choice in choices.into_iter().rev() {
+            for selected in choices.into_iter().rev() {
+                let choice = selected.outer;
                 let callee = self.template(choice.callee);
-                clone::apply(
+                let expansion = clone::apply(
                     &mut function,
                     callee,
                     choice,
@@ -317,6 +325,39 @@ impl Context<'_, '_> {
                     &mut state.ancestry,
                     &[],
                 );
+                if !selected.callbacks.is_empty() {
+                    let moved = exception_edges::separate_entries_in(
+                        &mut function,
+                        &mut state.ancestry,
+                        expansion.blocks.iter().flatten().copied(),
+                    );
+                    for mut child in selected.callbacks.into_iter().rev() {
+                        let block = expansion.blocks[index(child.block)]
+                            .expect("selected callback block was cloned");
+                        child.block = block;
+                        if let Some((_, body)) = moved.iter().find(|(pad, _)| *pad == block) {
+                            child.block = *body;
+                            child.statement -= 1;
+                        }
+                        let mir::StatementKind::Call(effect) =
+                            &function.body.blocks[child.block].statements[child.statement].kind
+                        else {
+                            unreachable!("selected callback invocation was cloned")
+                        };
+                        child.call = super::call(effect).clone();
+                        clone::apply(
+                            &mut function,
+                            self.template(child.callee),
+                            child,
+                            registry,
+                            &mut debug_records,
+                            owner,
+                            id,
+                            &mut state.ancestry,
+                            &[],
+                        );
+                    }
+                }
             }
         }
         if !self.ordinary && !changed {

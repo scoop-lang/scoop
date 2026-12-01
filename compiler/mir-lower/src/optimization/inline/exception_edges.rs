@@ -13,22 +13,24 @@ pub(super) fn separate_entries(
     function: &mut mir::Function,
     ancestry: &mut Vec<Vec<Target>>,
 ) -> Vec<(mir::BlockId, mir::BlockId)> {
-    let pads = function
-        .body
-        .blocks
-        .iter()
-        .filter_map(|(id, block)| {
-            matches!(
-                block.statements.first().map(|statement| &statement.kind),
-                Some(mir::StatementKind::Eh(mir::EhStatement::LandingPad { .. }))
-            )
-            .then_some(id)
-        })
-        .collect::<Vec<_>>();
+    let ids = (0..function.body.blocks.len()).map(|i| mir::BlockId::from_raw((i as u32).into()));
+    separate_entries_in(function, ancestry, ids)
+}
+
+pub(super) fn separate_entries_in(
+    function: &mut mir::Function,
+    ancestry: &mut Vec<Vec<Target>>,
+    ids: impl IntoIterator<Item = mir::BlockId>,
+) -> Vec<(mir::BlockId, mir::BlockId)> {
     let mut moved = Vec::new();
-    for pad in pads {
+    for pad in ids {
         let block = &mut function.body.blocks[pad];
-        if block.statements.len() == 1 && matches!(block.terminator, mir::Terminator::Goto(_)) {
+        if !matches!(
+            block.statements.first().map(|s| &s.kind),
+            Some(mir::StatementKind::Eh(mir::EhStatement::LandingPad { .. }))
+        ) || (block.statements.len() == 1
+            && matches!(block.terminator, mir::Terminator::Goto(_)))
+        {
             continue;
         }
         let body = mir::BasicBlock {

@@ -203,6 +203,29 @@ impl<'a> Analysis<'a> {
         incoming
     }
 
+    /// The exact type shared by all reachable normal returns at this call site.
+    pub fn returned_actual(&self) -> Option<ActualType> {
+        let mut result = None;
+        let incoming = self.solve();
+        for (id, block) in self.function.body.blocks.iter() {
+            let mir::Terminator::Return { value } = &block.terminator else {
+                continue;
+            };
+            let Some(mut state) = incoming[index(id)].clone() else {
+                continue;
+            };
+            for statement in &block.statements {
+                self.statement(statement, &mut state);
+            }
+            let actual = self.expression(value, &state).actual;
+            if actual == ActualType::Unknown || result.is_some_and(|other| other != actual) {
+                return None;
+            }
+            result = Some(actual);
+        }
+        result
+    }
+
     pub fn statement(&self, statement: &mir::Statement, state: &mut State) {
         match &statement.kind {
             mir::StatementKind::ValDecl { local, init: value }

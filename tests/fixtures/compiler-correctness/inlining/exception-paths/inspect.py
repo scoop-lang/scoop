@@ -1,5 +1,6 @@
 """Inspect actual callers, retaining unknown effects and enclosing handlers."""
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -55,7 +56,43 @@ if release:
     assert "landing_pad" in body("cleanupFailure")
     assert "ClosureAlloc" in body("bodyFailure") and calls_use(body("bodyFailure"))
     assert calls_use(body("unresolved"))
-    assert re.search(r"^      call .*external\d+ direct", body("opaqueGuarded"), re.M)
+    assert "      call " not in body("externalCleanup")
+    report = json.loads(path.with_name("optimizations.json").read_text())
+
+    def external_estimates(caller, callee):
+        local = next(f["id"] for f in report["functions"] if f["name"] == caller)
+        external = next(f["id"] for f in report["external_callables"] if f["name"] == callee)
+        return [
+            event
+            for event in report["events"]
+            if event["pass"] == "inline"
+            and event["site"]["function"] == local
+            and event["target"].get("callee") == {"kind": "external", "id": external}
+            and event["estimate"] is not None
+        ]
+
+    for caller, callee, copies in (
+        ("gated", "ifPositive", 1),
+        ("twoArms", "selectArm", 2),
+        ("normalCallback", "withHandler", 1),
+        ("throwingCallback", "withHandler", 1),
+    ):
+        event = next(
+            e for e in external_estimates(caller, callee) if e["outcome"] == "inlined-callback-pair"
+        )
+        estimate = event["estimate"]
+        pair = estimate["callback_pair"]
+        assert (
+            pair["invokes"] == copies
+            and pair["cost"]["growth"] <= estimate["caller_remaining_growth"]
+        )
+        assert pair["region_growth"] <= estimate["region_remaining_growth"]
+        assert "ClosureAlloc" not in body(caller) and "ClosureCapture" not in body(caller), caller
+        if caller == "throwingCallback":
+            assert estimate["ordinary"]["growth"] > estimate["region_remaining_growth"]
+            assert "landing_pad" in body(caller)
+    forwarded = external_estimates("passCallback", "withHandler")
+    assert forwarded and all(e["estimate"]["callback_pair"] is None for e in forwarded)
     # The returned object is the only live root at both collections; eliminated
     # closure locals must not turn into extra roots merely because they remain declared.
     retained_id = next(

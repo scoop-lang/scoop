@@ -40,6 +40,26 @@ fn statements(body: &[Statement]) -> bool {
                 && statements(then_body)
                 && else_body.as_ref().is_none_or(|body| statements(body))
         }
+        StatementKind::When(branch) => {
+            branch.subject().is_none_or(expression)
+                && branch.arms().all(|arm| {
+                    let condition = match arm.condition {
+                        WhenConditionRef::Case(value) => pattern(value),
+                        WhenConditionRef::Predicate(value) => guard(value),
+                        WhenConditionRef::Always => true,
+                    };
+                    condition && arm.guard.is_none_or(guard) && statements(arm.body)
+                })
+                && match branch.fallback() {
+                    WhenFallbackRef::Else(body) => statements(body),
+                    WhenFallbackRef::Fallthrough | WhenFallbackRef::Impossible(_) => true,
+                }
+        }
+        StatementKind::Try(block) => {
+            statements(&block.body)
+                && block.catches.iter().all(|catch| statements(&catch.body))
+                && block.finally_body.as_deref().is_none_or(statements)
+        }
         StatementKind::While {
             condition_setup,
             cond,
@@ -49,6 +69,29 @@ fn statements(body: &[Statement]) -> bool {
         StatementKind::Break { .. } | StatementKind::Continue { .. } => true,
         _ => false,
     })
+}
+
+fn guard(guard: &WhenGuard) -> bool {
+    statements(&guard.setup) && expression(&guard.condition)
+}
+
+fn pattern(value: &Pattern) -> bool {
+    match value {
+        Pattern::Binding { .. } | Pattern::Wildcard => true,
+        Pattern::Literal {
+            value, equality, ..
+        } => {
+            expression(value)
+                && match equality {
+                    LiteralPatternEquality::Ordinary { equals } => ordinary_target(*equals),
+                    _ => true,
+                }
+        }
+        Pattern::Variant { fields, .. } | Pattern::Struct { fields, .. } => {
+            fields.iter().all(|(_, field)| pattern(field))
+        }
+        Pattern::Tuple(fields) => fields.iter().all(pattern),
+    }
 }
 
 fn expression(value: &Expr) -> bool {
@@ -93,6 +136,10 @@ fn expression(value: &Expr) -> bool {
         | E::PtrToULong(operand)
         | E::PtrFromNonZeroULong(operand)
         | E::SomeWrap(operand)
+        | E::IsSome(operand)
+        | E::Unwrap { operand, .. }
+        | E::Upcast(operand)
+        | E::IsInstance { operand, .. }
         | E::FieldAccess {
             receiver: operand, ..
         } => expression(operand),
@@ -112,6 +159,7 @@ fn expression(value: &Expr) -> bool {
             pointer, offset, ..
         } => expression(pointer) && expression(offset),
         E::Call { callee, args, .. } => ordinary_target(*callee) && args.iter().all(expression),
+        E::CallableCall { callee, args, .. } => expression(callee) && args.iter().all(expression),
         E::MethodCall {
             receiver,
             args,

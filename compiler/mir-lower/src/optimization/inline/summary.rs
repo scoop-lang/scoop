@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use super::{exception_paths, flow, mir, policy, simplify};
+use super::{Context, Target, exception_paths, flow, mir, policy, simplify};
 
 pub(super) struct Summary {
     pub original: policy::Cost,
@@ -130,4 +130,34 @@ pub(super) fn complexity(blocks: &[(mir::BlockId, mir::BasicBlock)]) -> usize {
                 + 2 * usize::from(block.unwind.is_some())
         })
         .sum()
+}
+
+impl Context<'_, '_> {
+    pub(super) fn specialized_blocks(
+        &self,
+        target: Target,
+        arguments: &[flow::ValueFacts],
+        effects: &mut exception_paths::Effects<'_>,
+    ) -> Vec<(mir::BlockId, mir::BasicBlock)> {
+        let source = self.template(target);
+        let facts = self.summary(target, effects);
+        let mut blocks = if facts.argument_sensitive(arguments) {
+            let blocks = simplify::blocks(self.module, source, arguments, self.types);
+            if facts.indirect_calls {
+                effects.resolve_calls(source, arguments, blocks)
+            } else {
+                blocks
+            }
+        } else {
+            facts.blocks.clone()
+        };
+        if self.ordinary
+            && self.exceptional.contains(&target)
+            && !policy::supported_blocks(blocks.iter().map(|(_, b)| b))
+            && let Some(specialized) = effects.specialize(source, arguments, blocks.clone())
+        {
+            blocks = specialized;
+        }
+        blocks
+    }
 }
