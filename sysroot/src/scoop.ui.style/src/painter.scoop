@@ -14,6 +14,12 @@ private struct DecorationDrawing(
     val backdrop: ImageFilter?
 )
 
+private class PreparedSurfaceLayer(
+    val surface: SurfaceGeometry,
+    val foreground: Boolean,
+    val drawing: DecorationDrawing
+)
+
 /** Owns just the current filters and outlines; register once in the using element's scope. */
 public class StylePainter public constructor() : Closeable {
     private val owner = currentThreadId()
@@ -23,6 +29,7 @@ public class StylePainter public constructor() : Closeable {
     private val boxFilters = BoxFilterCache()
     private val geometry = DecorationGeometry()
     private val glassFilters = GlassFilterCache()
+    private var surfaceLayer: PreparedSurfaceLayer? = None
     public val isClosed: Boolean get() = closed
 
     private fun checkOpen() {
@@ -45,8 +52,7 @@ public class StylePainter public constructor() : Closeable {
         backdrop: ImageFilter?,
         content: (SceneContext) -> Unit
     ) {
-        val size = context.size
-        scene(context, Rect(0.0, 0.0, size.width, size.height), style, backdrop, content)
+        scene(context, sceneBounds(context), style, backdrop, content)
     }
     public fun scene(
         context: SceneContext,
@@ -63,14 +69,54 @@ public class StylePainter public constructor() : Closeable {
         backdrop: ImageFilter?,
         content: (SceneContext) -> Unit
     ) {
+        sceneContent(context, bounds, style, backdrop, Some(content))
+    }
+    /** Presents the element's children in their normal order between background and border. */
+    public fun scene(context: SceneContext, style: Style) {
+        scene(context, sceneBounds(context), style)
+    }
+    /** Presents children using the given local decoration bounds. */
+    public fun scene(context: SceneContext, bounds: Rect, style: Style) {
+        sceneContent(context, bounds, style, None, None)
+    }
+    private fun sceneBounds(context: SceneContext): Rect {
+        val size = context.size
+        return Rect(0.0, 0.0, size.width, size.height)
+    }
+    private fun sceneContent(
+        context: SceneContext,
+        bounds: Rect,
+        style: Style,
+        backdrop: ImageFilter?,
+        content: ((SceneContext) -> Unit)?
+    ) {
         checkOpen()
         painting = true
         try {
             val drawing = prepare(bounds, style, context.layoutDirection, backdrop)
-            context.draw { paint -> background(paint.canvas, bounds, drawing) }
+            val hasBackground = when ((style.background, style.glass, backdrop)) {
+                case(None, None, None) -> drawing.shadows.size > 0L
+                else -> true
+            }
+            if (hasBackground)
+                context.draw { paint -> background(paint.canvas, bounds, drawing) }
+            else
+                glassFilters.clear()
             val clip = if (style.clipContent) Some(drawing.paths!!.outline) else None
-            drawContent(context, clip, drawing.filter, content)
-            context.draw { paint -> border(paint.canvas, bounds, drawing) }
+            when (content) {
+                case Some(val block) -> drawContent(context, clip, drawing.filter, block)
+                case None ->
+                    when ((clip, drawing.filter)) {
+                        case(None, None) -> context.children()
+                        else ->
+                            drawContent(context, clip, drawing.filter) { child -> child.children() }
+                    }
+            }
+            when (drawing.paths?.border) {
+                case Some(Some(_)) ->
+                    context.draw { paint -> border(paint.canvas, bounds, drawing) }
+                else -> {}
+            }
         } finally {
             painting = false
         }
@@ -145,7 +191,7 @@ public class StylePainter public constructor() : Closeable {
         }
     }
 
-    // These theme layers contain only decorations. Their caller already owns a canvas scope.
+    // Theme decorations are drawn inside the caller's canvas scope.
     internal fun paintDecoration(canvas: Canvas, bounds: Rect, style: Style) {
         checkOpen()
         painting = true
@@ -157,12 +203,54 @@ public class StylePainter public constructor() : Closeable {
             painting = false
         }
     }
+    internal fun paintSurfaceLayer(canvas: Canvas, surface: SurfaceGeometry, foreground: Boolean) {
+        checkOpen()
+        painting = true
+        try {
+            val bounds = surface.outline.bounds
+            val drawing = prepareSurfaceLayer(surface, foreground)
+            if (foreground) {
+                glassFilters.clear()
+                border(canvas, bounds, drawing)
+            } else
+                background(canvas, bounds, drawing)
+        } finally {
+            painting = false
+        }
+    }
+    private fun prepareSurfaceLayer(
+        surface: SurfaceGeometry,
+        foreground: Boolean
+    ): DecorationDrawing {
+        when (surfaceLayer) {
+            case Some(val ready) ->
+                if (ready.surface === surface && ready.foreground == foreground)
+                    return ready.drawing
+            case None -> {}
+        }
+        val style = surface.style
+        val corners = Corners.Physical(surface.outline.radii)
+        val layer = if (foreground)
+            Style(border = style.border, corners = corners)
+        else
+            Style(
+                background = style.background,
+                corners = corners,
+                boxShadows = style.boxShadows,
+                glass = style.glass
+            )
+        val drawing = prepare(surface.outline.bounds, layer, LayoutDirection.Ltr, None)
+        surfaceLayer = Some(PreparedSurfaceLayer(surface, foreground, drawing))
+        return drawing
+    }
     private fun prepare(
         bounds: Rect,
         style: Style,
         direction: LayoutDirection,
         backdrop: ImageFilter?
     ): DecorationDrawing {
+        // A preparation can replace or close the paths and filters referenced by the previous layer.
+        surfaceLayer = None
         val conflict = when ((style.glass, backdrop)) {
             case(Some(_), Some(_)) -> true
             else -> false
@@ -272,6 +360,7 @@ public class StylePainter public constructor() : Closeable {
         if (painting) throw IllegalStateException(Some("style painter has an active draw"))
         if (closed) return
         closed = true
+        surfaceLayer = None
         var failure = cleanupStyle(None) { contentFilters.close() }
         failure = cleanupStyle(failure) { boxFilters.close() }
         failure = cleanupStyle(failure) { geometry.close() }

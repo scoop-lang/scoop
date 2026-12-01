@@ -311,10 +311,7 @@ internal class ActionInk(private val props: Props<ActionInkProps>, scope: Compon
             case Press(val owner, _, _) -> context.place(owner.area, geometry.bounds)
             case Passive -> {}
         }
-        content!!
-            .scene(context, geometry.bounds, surface.contentStyle) { children ->
-                children.children()
-            }
+        content!!.scene(context, geometry.bounds, surface.contentStyle)
         context
             .draw { paint ->
                 painter.drawSurface(paint.canvas, geometry, visual, SurfaceLayer.Foreground)

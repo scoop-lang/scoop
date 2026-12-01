@@ -46,27 +46,9 @@ internal class ShapeThemePainter(
                 }
             }
             if (layer != SurfaceLayer.Foreground)
-                background
-                    .paintDecoration(
-                        local,
-                        geometry.outline.bounds,
-                        Style(
-                            background = style.background,
-                            corners = Corners.Physical(geometry.outline.radii),
-                            boxShadows = style.boxShadows,
-                            glass = style.glass
-                        )
-                    )
+                background.paintSurfaceLayer(local, geometry, foreground = false)
             if (layer != SurfaceLayer.Background) {
-                foreground
-                    .paintDecoration(
-                        local,
-                        geometry.outline.bounds,
-                        Style(
-                            border = style.border,
-                            corners = Corners.Physical(geometry.outline.radii)
-                        )
-                    )
+                foreground.paintSurfaceLayer(local, geometry, foreground = true)
                 drawFocus(local, geometry.ring, focusPainter)
             }
             if (layer == SurfaceLayer.All && geometry.opacity < 1.0) local.restore()

@@ -1,0 +1,62 @@
+package scoop.tests.ui.themes
+
+import scoop.graphics.*
+import scoop.test.*
+import scoop.ui.style.*
+import scoop.ui.style.material.materialTheme
+
+@Test
+private class SurfaceLayerReuseTest {
+    @Test
+    fun `reusing a painter keeps each surface layer current across changes and a failed draw`() {
+        val theme = materialTheme()
+        val visual = SurfaceVisual()
+        val bounds = Rect(12.0, 12.0, 50.0, 32.0)
+        val red = Color(1.0, 0.0, 0.0)
+        val blue = Color(0.0, 0.0, 1.0)
+        val first = surface(theme, visual, bounds, Paint(red), blue)
+        val second = surface(theme, visual, bounds, Paint(blue), red)
+        val invalid = surface(theme, visual, bounds, Paint(red, PaintingStyle.Stroke), blue)
+        theme
+            .createPainter()
+            .use { painter ->
+                val initial = pixels { canvas -> painter.drawSurface(canvas, first, visual) }
+                pixelColor(initial, 128, 30, 28, red)
+                pixelColor(initial, 128, 13, 28, blue)
+                val changed = pixels { canvas ->
+                    painter.drawSurface(canvas, second, visual, SurfaceLayer.Foreground)
+                    painter.drawSurface(canvas, second, visual, SurfaceLayer.Background)
+                    painter.drawSurface(canvas, second, visual, SurfaceLayer.Foreground)
+                }
+                pixelColor(changed, 128, 30, 28, blue)
+                pixelColor(changed, 128, 13, 28, red)
+                val restored = pixels { canvas ->
+                    assertFailsWith<IllegalArgumentException> {
+                        painter.drawSurface(canvas, invalid, visual)
+                    }
+                    painter.drawSurface(canvas, first, visual)
+                }
+                assertEquals(0, differences(initial, restored))
+            }
+    }
+}
+
+private fun surface(
+    theme: Theme,
+    visual: SurfaceVisual,
+    bounds: Rect,
+    fill: Paint,
+    edge: Color
+): SurfaceGeometry = theme
+    .surfaceGeometry(
+        bounds,
+        visual,
+        surfaceOptions {
+            style {
+                background(Some(fill))
+                border(Some(Border.all(4.0, edge)))
+                corners(Corners.all(0.0))
+                boxShadows([])
+            }
+        }
+    )

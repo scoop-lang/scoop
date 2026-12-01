@@ -230,7 +230,7 @@ private class ToastPanel(private val props: Props<ToastItemInput>, scope: Compon
             .then(input.props.style)
             .then(input.entry.data.value.style)
             .resolve(style())
-        painter.scene(context, visual) { local -> local.children() }
+        painter.scene(context, visual)
     }
 }
 
