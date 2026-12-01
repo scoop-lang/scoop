@@ -26,6 +26,7 @@ private class InputHitTest {
             rig.button(5.0, 100.0, ElementState.Pressed)
             rig.log.events.clear()
             val invalidations = rig.log.invalidations
+            val acceptedRevision = rig.router.observeHitRevision()
             val route = rig.router.hitInput(Point(50.0, 30.0))
             assertEquals(4L, route.size)
             assertTrue(route[0L].scope === child.scope)
@@ -51,6 +52,7 @@ private class InputHitTest {
                     frame.place(canvas, child, Rect(0.0, 0.0, 40.0, 40.0))
                 }
             }
+            assertEquals(acceptedRevision, rig.router.observeHitRevision())
             assertTrue(rig.router.hitInput(Point(50.0, 30.0))[0L].scope === child.scope)
             rig.frame {
                 frame, canvas ->
@@ -58,9 +60,53 @@ private class InputHitTest {
                 canvas.translate(100.0, 100.0)
                 frame.place(canvas, child, Rect(0.0, 0.0, 40.0, 40.0))
             }
+            assertTrue(acceptedRevision != rig.router.observeHitRevision())
             assertTrue(rig.router.hitInput(Point(50.0, 30.0))[0L].scope === parent.scope)
             assertEquals(Some(Point(5.0, 5.0)), route[0L].localPosition)
         }
+    }
+
+    @Test
+    fun `revision follows accepted paths even when their outer bounds stay fixed`() {
+        InputRig()
+            .use { rig ->
+                val background = rig.area("background")
+                val foreground = rig.area("foreground")
+                val bounds = Rect(0.0, 0.0, 80.0, 80.0)
+                val center = Point(40.0, 40.0)
+                val initial = rig.router.observeHitRevision()
+                val solid = { frame: InputFrame, canvas: Canvas ->
+                    frame.place(canvas, background, bounds)
+                    frame.place(canvas, foreground, bounds)
+                }
+                rig.frame(solid)
+                val filled = rig.router.observeHitRevision()
+                assertTrue(initial != filled)
+                assertTrue(rig.router.hitInput(center)[0L].scope === foreground.scope)
+                foreground.setCaret(Some(Rect(4.0, 8.0, 1.0, 16.0)), Some(1L))
+                rig.frame(solid)
+                assertEquals(filled, rig.router.observeHitRevision())
+                path(FillRule.EvenOdd) {
+                    addRect(bounds)
+                    addRect(Rect(20.0, 20.0, 40.0, 40.0))
+                }
+                    .use { hole ->
+                        rig
+                            .frame { frame, canvas ->
+                                frame.place(canvas, background, bounds)
+                                frame.place(canvas, foreground, hole)
+                            }
+                    }
+                assertTrue(filled != rig.router.observeHitRevision())
+                assertTrue(rig.router.hitInput(center)[0L].scope === background.scope)
+                val group = rig.router.createScope(None) { _, _ -> Unit }
+                val beforeReparent = rig.router.observeHitRevision()
+                rig.router.reparent(foreground.scope, Some(group))
+                assertTrue(beforeReparent != rig.router.observeHitRevision())
+                val beforeDisable = rig.router.observeHitRevision()
+                group.enabled = false
+                assertTrue(beforeDisable != rig.router.observeHitRevision())
+            }
     }
 
     @Test
@@ -91,7 +137,9 @@ private class InputHitTest {
             ring.close()
             assertTrue(rig.router.hitInput(Point(10.0, 40.0))[0L].scope === background.scope)
             assertEquals(0L, rig.router.hitInput(Point(300.0, 10.0)).size)
+            val beforeClose = rig.router.observeHitRevision()
             rig.router.close()
+            assertTrue(beforeClose != rig.router.observeHitRevision())
             assertEquals(0L, rig.router.hitInput(Point(10.0, 40.0)).size)
         }
     }

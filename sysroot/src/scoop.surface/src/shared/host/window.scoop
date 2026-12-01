@@ -35,6 +35,12 @@ public class SurfaceWindow internal constructor(
             host.checkThread()
             return inputs.rootScope
         }
+    /** Revision of accepted hit geometry, order and logical pointer eligibility. */
+    public val inputHitRevision: ULong
+        get() {
+            host.checkThread()
+            return inputs.observeHitRevision()
+        }
     public val focusedArea: InputArea?
         get() {
             host.checkThread();

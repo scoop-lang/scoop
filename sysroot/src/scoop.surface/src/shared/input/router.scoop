@@ -21,6 +21,12 @@ internal class InputRouter(
     internal var closed = false
     internal var windowRegions: WindowDecorations? = None
     internal var scene = AreaScene([])
+    private var tracksHits = false
+    private var hitRevision = 0UL
+    fun observeHitRevision(): ULong {
+        tracksHits = true
+        return hitRevision
+    }
     private val owned = ArrayList<InputScope>()
     internal val rootScope = InputScope(this, None, None, { _, _ -> Unit })
     private val retired = ArrayList<AreaScene>()
@@ -106,7 +112,7 @@ internal class InputRouter(
         }
         if (!sameScope(scope.ancestor, Some(next))) {
             scope.ancestor = Some(next)
-            changed()
+            changed(hitRouting = true)
         }
     }
     fun beginFrame(): InputFrame {
@@ -118,7 +124,9 @@ internal class InputRouter(
         requireInput(frame.owner === this, "input frame belongs to another window")
         val next = frame.take()
         try {
+            val hitsChanged = tracksHits && !scene.sameHits(next)
             retired.add(scene)
+            if (hitsChanged) hitRevision += 1UL
         }
         catch (error: Throwable) {
             throwFailure(cleanupFailure(Some(error)) { next.close() });
@@ -130,10 +138,11 @@ internal class InputRouter(
         activityDirty = true
         drain()
     }
-    fun changed() {
+    fun changed(hitRouting: Boolean = false) {
         checkThread()
         if (closed)
             return
+        if (hitRouting) hitRevision += 1UL
         windowRegions?.refreshEligibility()
         pending = true
         dispatch { invalidate() }
@@ -160,7 +169,7 @@ internal class InputRouter(
             }
             index += 1L
         }
-        changed()
+        changed(hitRouting = true)
     }
     fun dispatchWindowInput(
         event: WindowEvent,
@@ -337,6 +346,7 @@ internal class InputRouter(
             return
         dispatch {
             closed = true
+            hitRevision += 1UL
             for (scope in owned) {
                 scope.closed = true
                 scope.retireDefaultActions()

@@ -130,11 +130,12 @@ internal fun InputRouter.removeBoundary(value: InputBoundary) {
 }
 
 private fun InputRouter.boundaryChanged(previous: InputBoundary?) {
-    if (!sameBoundary(previous, currentBoundary)) {
+    val different = !sameBoundary(previous, currentBoundary)
+    if (different) {
         boundaryRevision += 1uL
         pendingBoundaryChange = true
     }
-    changed()
+    changed(hitRouting = different)
 }
 
 internal fun InputRouter.allows(scope: InputScope): Boolean {

@@ -256,6 +256,8 @@ frame.place 同时捕获该次 caret／revision 和区域几何，caret 的可�
 
 共享 caret 适配通过 window 的公共入口工作：基础接入调用 setImeCursorArea，清除调用 clearImeCursorArea；带 revision 的接入使用当前 TextInputConnection 的 publishTextInputCaret，等待原生文档与批次进度匹配后发布。没有新的帧不会重复发布已经成功接受的同一几何，旧连接的缓存不阻止新连接更新。macOS 的 AppKit 与 Windows 的 TSF 后端遵守同一连接／revision 合同，Surface 不保留忽略连接／revision 的另一套候选位置路径。
 
+`SurfaceWindow.inputHitRevision: ULong` 供消费已接受输入场景的调用方比较同一窗口的两次观察。实际命中资格、作用域层级或输入边界发生变化，以及接受的区域、层叠顺序或命中几何发生变化时推进修订。仅重新绘制相同的输入场景和丢弃候选帧可沿用既有修订。
+
 ### 6.1 组合默认行为
 
 InputScope.addDefaultAction(handler) 为该节点登记额外默认行为，返回随 scope 生命周期退休的 Closeable；关闭登记后不会再调用它。每个节点先调用 defaultAction，再按登记顺序调用额外行为，然后匹配该节点的 ShortcutScope；窗口根最后执行所属 SurfaceHost 的快捷键回退。消费后停止。这个固定顺序服务焦点导航、弹层关闭和快捷键，不暴露任意优先级整数。

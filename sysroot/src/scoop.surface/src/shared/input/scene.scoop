@@ -13,6 +13,18 @@ internal class AreaPlacement(
 
 /** Owns one published set of independent native geometry snapshots. */
 internal class AreaScene(val placements: Array<AreaPlacement>): Closeable {
+    fun sameHits(other: AreaScene): Boolean {
+        if (placements.size != other.placements.size) return false
+        var index = 0L
+        while (index < placements.size) {
+            val before = placements[index]
+            val after = other.placements[index]
+            if (before.area !== after.area || !before.geometry.hasSameHitGeometry(after.geometry))
+                return false
+            index += 1L
+        }
+        return true
+    }
     fun find(area: InputArea): AreaPlacement? {
         for (placement in placements)
             if (placement.area === area)

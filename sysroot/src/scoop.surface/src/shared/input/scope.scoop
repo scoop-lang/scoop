@@ -97,7 +97,7 @@ public class InputScope internal constructor(
         checkOpen()
         if (accepts != value) {
             accepts = value
-            owner.changed()
+            owner.changed(hitRouting = true)
         }
     }
     public var handler: (RoutedEventContext, InputEvent) -> Unit
