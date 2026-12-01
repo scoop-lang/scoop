@@ -129,6 +129,18 @@ public class StylePainter public constructor() : Closeable {
         }
     }
 
+    // These theme layers contain only decorations. Their caller already owns a canvas scope.
+    internal fun paintDecoration(canvas: Canvas, bounds: Rect, style: Style) {
+        checkOpen()
+        painting = true
+        try {
+            val drawing = prepare(bounds, style, LayoutDirection.Ltr, None)
+            background(canvas, bounds, style, drawing)
+            border(canvas, bounds, drawing)
+        } finally {
+            painting = false
+        }
+    }
     private fun prepare(
         bounds: Rect,
         style: Style,

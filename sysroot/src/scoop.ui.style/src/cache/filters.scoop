@@ -93,20 +93,24 @@ private fun createFilter(effect: ContentEffect): ImageFilter =
     }
 
 private fun sameEffects(a: Array<ContentEffect>, b: Array<ContentEffect>): Boolean {
-    if (a.size != b.size)
-        return false
-    for (i in 0L until a.size)
-        if (a[i] != b[i])
-            return false
+    if (a === b) return true
+    if (a.size != b.size) return false
+    var index = 0L
+    while (index < a.size) {
+        if (a[index] != b[index]) return false
+        index += 1L
+    }
     return true
 }
 
 private fun sameShadows(a: Array<BoxShadow>, b: Array<BoxShadow>): Boolean {
-    if (a.size != b.size)
-        return false
-    for (i in 0L until a.size)
-        if (a[i] != b[i])
-            return false
+    if (a === b) return true
+    if (a.size != b.size) return false
+    var index = 0L
+    while (index < a.size) {
+        if (a[index] != b[index]) return false
+        index += 1L
+    }
     return true
 }
 

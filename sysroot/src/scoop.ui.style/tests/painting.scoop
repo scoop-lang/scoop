@@ -25,6 +25,59 @@ internal fun renderStyle(style: Style, content: (Canvas) -> Unit): Array<Byte> =
 @Test
 private class StylePaintTest {
     @Test
+    fun `theme decorations preserve the pixels and canvas state of an empty content draw`() {
+        val styles = [
+            style {
+                background = Some(Paint(Color(1.0, 0.0, 0.0, 0.5)))
+                corners = Corners.all(4.0)
+                boxShadows = [BoxShadow(Point(2.0, 1.0), 1.0, 1.0, Color.Black)]
+            },
+            style {
+                border = Some(
+                    Border
+                        .Physical(
+                            BorderEdges(
+                                BorderEdge(2.0, Color.White), BorderEdge(3.0, Color.Black),
+                                BorderEdge(4.0, Color.Black), BorderEdge(1.0, Color.White)
+                            )
+                        )
+                )
+            },
+            style { glass = Some(clearGlass()) },
+            style()
+        ]
+        val expected = decorationPixels(styles, false)
+        val actual = decorationPixels(styles, true)
+        assertEquals(expected.size, actual.size)
+        for (index in 0L..<expected.size)
+            assertEquals(expected[index], actual[index])
+    }
+
+    private fun decorationPixels(styles: Array<Style>, direct: Boolean): Array<Byte> =
+        StylePainter()
+            .use { painter ->
+                RasterSurface(64, 48)
+                    .use { target ->
+                        target
+                            .draw { canvas ->
+                                canvas.clear(Color.White)
+                                canvas.clipRect(Rect(1.0, 2.0, 60.0, 42.0))
+                                canvas.translate(2.0, 1.0)
+                                canvas.drawRect(Rect(25.0, 0.0, 30.0, 36.0), Paint(Color.Black))
+                                val bounds = Rect(8.0, 7.0, 30.0, 22.0)
+                                for (value in styles) {
+                                    if (direct)
+                                        painter.paintDecoration(canvas, bounds, value)
+                                    else
+                                        painter.paint(canvas, bounds, value) { _ -> }
+                                }
+                                canvas.drawRect(Rect(4.0, 34.0, 52.0, 4.0), Paint(Color.Black))
+                            }
+                        target.readPixels()
+                    }
+            }
+
+    @Test
     fun `ordered state overrides preserve inheritance until resolving the current theme`() {
         val basic =
             styleOverride {

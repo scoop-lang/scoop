@@ -47,7 +47,7 @@ internal class ShapeThemePainter(
             }
             if (layer != SurfaceLayer.Foreground)
                 background
-                    .paint(
+                    .paintDecoration(
                         local,
                         geometry.outline.bounds,
                         Style(
@@ -56,17 +56,17 @@ internal class ShapeThemePainter(
                             boxShadows = style.boxShadows,
                             glass = style.glass
                         )
-                    ) { _ -> }
+                    )
             if (layer != SurfaceLayer.Background) {
                 foreground
-                    .paint(
+                    .paintDecoration(
                         local,
                         geometry.outline.bounds,
                         Style(
                             border = style.border,
                             corners = Corners.Physical(geometry.outline.radii)
                         )
-                    ) { _ -> }
+                    )
                 drawFocus(local, geometry.ring, focusPainter)
             }
             if (layer == SurfaceLayer.All && geometry.opacity < 1.0) local.restore()
@@ -207,14 +207,14 @@ private fun drawFocus(canvas: Canvas, focus: OutlineRing?, painter: StylePainter
     when (focus) {
         case Some(val value) ->
             painter
-                .paint(
+                .paintDecoration(
                     canvas,
                     value.outline.bounds,
                     Style(
                         border = Some(Border.all(value.border.width, value.border.color)),
                         corners = Corners.Physical(value.outline.radii)
                     )
-                ) { _ -> }
+                )
         case None -> {}
     }
 }
