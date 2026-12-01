@@ -1,5 +1,13 @@
 # UI 原生算法测量
 
+桌面 Gallery 的九个场景使用相同的系统输入脚本，记录进程 CPU、函数调用栈、托管分配和动画帧率。[最初采样](GALLERY-CPU-2026-12-01.md) · [优化前后对照](GALLERY-BASELINE-COMPARISON-2026-12-01.md)
+
+桌面与 UIKit Gallery 的线程注册次数、iPhone 真机每帧 CPU 和短回调对照见[线程注册调研（2026-12-01）](NATIVE-THREAD-ATTACH-2026-12-01.md)。
+
+Darwin arm64 返回 Scoop 时的 `fesetenv` 指令、调用方、等价原型与计时见[浮点环境调研](FLOAT-ENVIRONMENT-2026-12-01.md)。
+
+iPhone Gallery 的 GC、根帧和线程切换采样，以及按实际调用站点统计的 C 往返见 [runtime 与 C 互操作调研](RUNTIME-C-INTEROP-2026-12-01.md)。
+
 `clips.cpp` 测量保存画布、追加裁剪、捕获几何和释放快照的组合成本。使用真实 Skia recording Canvas，避免把大图像的 CPU 抗锯齿光栅化混入几何测量。每层保留自己的快照，最后验证中心点命中；矩形与椭圆路径分别覆盖 8、64、256、1024 层。
 
 在仓库根目录以 C++20、`-O2 -DSK_RELEASE` 编译 `benchmark/ui/clips.cpp` 与 `sysroot/src/scoop.graphics/native/shared/geometry.cpp`、`layers.cpp`，头文件目录为该 shared 目录和已准备目标的 `include/skia`，链接同目标的 `libscoop_skia.a` 及其平台库。在同一机器上顺序运行修改前后的 executable，各执行三次，以每个深度的中位数比较。构建与原始结果保存在仓库外。
