@@ -194,6 +194,8 @@ private class PublicationHandler: ApplicationHandler {
                     val child = provider.createNode(SemanticRole.Link, Some(text))
                     text.textChildren = [SemanticTextChild(child.id, Utf8Range(1L, 5L))]
                     assertEquals(1L, text.textChildren.size)
+                    text.textChildren = [SemanticTextChild(child.id, Utf8Range(5L, 6L))]
+                    assertEquals(Utf8Range(5L, 6L), text.textChildren[0L].range)
                     child.reparent(Some(group))
                     assertEquals(0L, text.textChildren.size)
                     text.announce("Retired")

@@ -2,6 +2,8 @@
 
 桌面 Gallery 的九个场景使用相同的系统输入脚本，记录进程 CPU、函数调用栈、托管分配和动画帧率。[最初采样](GALLERY-CPU-2026-12-01.md) · [优化前后对照](GALLERY-BASELINE-COMPARISON-2026-12-01.md)
 
+合并后的通用绘制和布局分配、滑块拖动引发的目录重建及本机对照见[每帧托管分配调研](GALLERY-FRAME-ALLOCATIONS-2026-12-01.md)。
+
 桌面与 UIKit Gallery 的线程注册次数、iPhone 真机每帧 CPU 和短回调对照见[线程注册调研（2026-12-01）](NATIVE-THREAD-ATTACH-2026-12-01.md)。
 
 Darwin arm64 返回 Scoop 时的 `fesetenv` 指令、调用方、等价原型与计时见[浮点环境调研](FLOAT-ENVIRONMENT-2026-12-01.md)。

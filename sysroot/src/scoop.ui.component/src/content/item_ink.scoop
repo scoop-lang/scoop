@@ -197,10 +197,7 @@ internal class ItemInk(private val props: Props<ItemInkProps>, scope: ComponentS
             case Passive -> {}
             case Press(val owner, _, _) -> context.place(owner.area, surface.bounds)
         }
-        content!!
-            .scene(context, surface.bounds, surface.contentStyle) { children ->
-                children.children()
-            }
+        content!!.scene(context, surface.bounds, surface.contentStyle)
         context
             .draw { paint ->
                 painter.drawSurface(paint.canvas, surface, state, SurfaceLayer.Foreground)

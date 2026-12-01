@@ -108,10 +108,7 @@ private class GroupTextInk(
             .draw { paint ->
                 painter.drawSurface(paint.canvas, surface, visual, SurfaceLayer.Background)
             }
-        content!!
-            .scene(context, surface.bounds, surface.contentStyle) { children ->
-                children.children()
-            }
+        content!!.scene(context, surface.bounds, surface.contentStyle)
         context
             .draw { paint ->
                 painter.drawSurface(paint.canvas, surface, visual, SurfaceLayer.Foreground)

@@ -35,6 +35,8 @@ sigma 是 Gaussian 标准差，sigma 和 offset 使用局部逻辑单位。根 D
 
 完全自绘 Element 在 onMount 中保存 `scope.resource { StylePainter() }`，在 scene 中调用 `painter.scene(context, style) { content -> ... }`；回调使用 SceneContext，可调用 children 或提交 draw 块。也提供显式 Rect，以及独立的 paint(Canvas, Rect, Style, direction = LayoutDirection.Ltr, content) 入口，供离屏使用。原生滤镜／轮廓由 painter 缓存并及时替换关闭，组件卸载或窗口关闭由 scope 清理。回调内不能重入或提前关闭同一 painter，另一个 painter 可以正常嵌套。
 
+给普通子项添加装饰时可直接调用 `painter.scene(context, style)`，需要指定局部边界时用 `painter.scene(context, bounds, style)`。两种写法都按原顺序呈现子项，并应用样式中的内容裁剪和滤镜。
+
 玻璃可直接用资源无关的材质描述，多个组件共享同一个值，由各自的 StylePainter 缓存当前滤镜：
 
 ```scoop

@@ -241,10 +241,7 @@ private class FrameInk(private val props: Props<FrameInput>, scope: ComponentSco
                                 SurfaceLayer.Background
                             )
                     }
-                style!!
-                    .scene(context, geometry.bounds, geometry.contentStyle) { content ->
-                        content.children()
-                    }
+                style!!.scene(context, geometry.bounds, geometry.contentStyle)
                 context
                     .draw { paint ->
                         painter

@@ -16,6 +16,8 @@ Linux GNU 与 macOS 共用这些协议及实现；Wayland 和 X11 通过 GLES Re
 
 第三方 Element 可在 onMount 中 `scope.resource { StylePainter() }`，在 scene 中调用公共 `StylePainter.scene(context, style, content)`；也可提供显式局部 bounds。回调接收隔离后的 SceneContext，可提交 draw 块并调用 children。StylePainter 同时保留独立的 paint(Canvas, Rect, Style, direction = LayoutDirection.Ltr, content) 入口，供真实离屏组合使用。隔离复用通用 SceneContext.withState／Canvas.withState，不访问 UI 内部节点。回调借用不能逃出作用域。
 
+`StylePainter.scene(context, style)` 和显式指定边界的 `scene(context, bounds, style)` 在背景与边框之间按正常顺序呈现子项一次。样式中的内容裁剪和滤镜作用于这些子项，与在内容回调内调用 `children()` 一致。
+
 ## 2. 描述与参数
 
 Style 是普通不可变、可复用的完整描述 class，经 Props 传递，不拥有需要调用方 close 的 native 对象。主题的局部输入使用 StyleOverride，只替换明确指定的属性；StyleValue<T>.Inherit／Set 区分继承和显式清除。覆盖在最终几何计算前解析，具体协议见主题规范第 3 节。
