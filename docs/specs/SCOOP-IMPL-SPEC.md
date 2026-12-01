@@ -468,7 +468,9 @@ release 默认启用 MIR 优化，debug 保留未优化的完整 MIR；两种模
 
 构造期间的普通`this`使用遵守语言规范9.1.1。HIR lowering在基类委派完成后的初始化区域绑定实际constructor receiver，方法、属性、callable reference及闭包捕获复用普通receiver选择与捕获通道；直接字段就绪诊断仍由当前初始化序列承担。嵌套callable不继承外层字段就绪快照，其字段读取按普通正文处理；不新增跨函数初始化效果、运行时字段状态或重复语义检查。具体化与MIR沿已有constructor receiver和普通值／引用传递保留同一对象或struct值，GC及异常边使用原root与relocation规则。外来构造模板保留相同的receiver、局部binding和捕获关系，不依赖消费方重新读取源码。
 
-已知装箱值或 final intrinsic class 的接口调用，也可消费 concrete HIR 中同一 exact owner／typed interface slot 的完整实现选择；这些语义关系随已使用类型保留，不要求在 consumer 重建 provider 的物理 itable。选中外部 primitive intrinsic 时保留其操作身份及完整签名，以原 primitive 下降生成优化正文；装箱 receiver 显式解箱，实参和结果必须匹配已选实现的 exact 类型。该正文与本地 intrinsic 一样强制展开，包含除零异常准备，不受普通内联策略影响；未知实际类型或不匹配的调用继续原动态分派。
+对实际类型唯一、物理 itable 归依赖所有的 class，消费方按 concrete HIR 已选定的具体 class、精确 interface application 和 slot 取得实现，包括继承实现与默认方法。去虚拟化及内联收益估算使用同一选择。已选外部入口或已物化的泛型实现能够按原调用的实参、结果和 receiver 表示直接调用时，消费方可改写调用。实际类型未知、选择为抽象声明或仍需参数／结果适配时，保留动态分派。物理表及其适配入口仍由提供方定义。
+
+已知装箱值或 final intrinsic class 同样可按已选接口实现取得 primitive intrinsic。选中外部 primitive intrinsic 时保留其操作身份及完整签名，以原 primitive 下降生成优化正文。装箱 receiver 显式解箱，实参和结果必须匹配已选实现的 exact 类型。该正文与本地 intrinsic 一样强制展开，包含除零异常准备，不受普通内联策略影响。
 
 自动内联处理本 Cone 已有完整 concrete 正文的非递归 callable，包括本地物化的外部泛型和普通 adapter；也可消费依赖公开的普通非泛型可移植正文。后者复用 shared-source 的可移植 HIR 正文格式，保留提供方声明身份，经 hir-lower 成为独立的完整 concrete 优化正文，经 mir-lower 的原正文下降和 CFG 构造进入同一内联成本模型。优化正文不是当前 Cone 的函数定义，不产生外部 Strong 的副本；没有正文或未选中展开时仍调用原外部入口。普通正文选择可完整移植的标量／值计算、字符串常量、字段读写、构造表达式、分支、while／do-while 与局部 break／continue、GC-free place 取址及 typed pointer cast／offset／load／store、普通调用和同步函数值调用。if／when 的条件、模式、guard、分支及 try／catch／finally 的子正文均按相同规则选择。导入的函数值调用保留已决议的函数签名和实参求值顺序，异常路径保留 catch 的顺序、绑定及 finally 的清理时机。调用方能否展开包装、去除闭包分配，由 2.19 的 MIR 调用点决策。创建新闭包、Context 或协程等不在本选择范围内的正文仍调用外部入口。循环 target、条件 setup、pointer 的 exact pointee、读写及取址 local 身份复用既有可移植正文和 MIR 克隆规则，保留原求值顺序、循环 poll、异常和 GC 语义；取址存储属于该次展开产生的独立 local，不延伸其生命周期或引入 managed root。字符串保留提供方常量身份，字段与构造器使用原 typed 引用；字段 receiver 和构造实参按原顺序各求值一次，写屏障、异常、初始化与发布语义沿用普通下降。该选择不改变语言可用性或公共签名。
 

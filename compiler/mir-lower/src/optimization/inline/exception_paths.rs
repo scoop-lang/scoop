@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use super::{Target, flow, graph, mir, policy, simplify};
-use crate::imported_bodies::{ImportedBodies, IntrinsicDispatch};
+use crate::imported_bodies::{ImportedBodies, InterfaceTargets};
 use crate::optimization::{call, dispatch};
 
 mod operations;
@@ -12,7 +12,7 @@ pub(super) struct Effects<'a> {
     module: &'a mir::Module,
     types: flow::ModuleTypes,
     selected: &'a mir::SelectedExternalMirSet,
-    dispatch: &'a IntrinsicDispatch,
+    dispatch: &'a InterfaceTargets,
     imported: &'a ImportedBodies,
     nonthrowing: HashMap<Target, bool>,
 }
@@ -21,7 +21,7 @@ impl<'a> Effects<'a> {
     pub(super) fn new(
         module: &'a mir::Module,
         selected: &'a mir::SelectedExternalMirSet,
-        dispatch: &'a IntrinsicDispatch,
+        dispatch: &'a InterfaceTargets,
         imported: &'a ImportedBodies,
         types: flow::ModuleTypes,
     ) -> Self {

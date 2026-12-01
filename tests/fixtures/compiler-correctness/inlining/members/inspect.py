@@ -34,7 +34,13 @@ for name in (
     else:
         assert "      call " in function, name
 
-for name in ("virtualKernel", "interfaceKernel", "defaultKernel"):
+default = functions["defaultKernel"]
+if release:
+    assert "      call " not in default
+else:
+    assert " interface Label[0]" in default
+
+for name in ("virtualKernel", "interfaceKernel"):
     function = functions[name]
     assert "      call " in function and " direct" not in function, name
 

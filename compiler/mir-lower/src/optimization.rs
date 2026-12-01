@@ -236,7 +236,7 @@ fn devirtualize(
     selected: &mir::SelectedExternalMirSet,
     active: &[bool],
     required: Option<&intrinsics::Entries>,
-    dispatch: &crate::imported_bodies::IntrinsicDispatch,
+    dispatch: &crate::imported_bodies::InterfaceTargets,
 ) -> Vec<bool> {
     let types = flow::ModuleTypes::new(module);
     let mut rewrites = Vec::new();

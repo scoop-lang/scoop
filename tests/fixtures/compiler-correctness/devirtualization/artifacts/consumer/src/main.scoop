@@ -24,11 +24,27 @@ fun externalResult(): Int = fixedResult().get()
 
 fun varyingExternal(hidden: Boolean): Int = selectedResult(hidden).get()
 
+fun interfaceParameter(value: Measure): Int = value.get()
+
+fun inheritedInterface(): Int {
+    val value: Measure = Inherited(5)
+    return value.get()
+}
+
+fun projectedInt(value: Int): Int = intProject().project(value)
+
+fun projectedLong(value: Long): Int = longProject().project(value)
+
+fun defaultProjection(value: Long): Int = longProject().doubled(value)
+
 fun main() {
     check(known() == 70 && inherited() == 5)
     check(openParameter(Final(1)) == 70)
     check(openParameter(fixedResult()) == 99 && externalResult() == 99)
     check(varyingExternal(true) == 99 && varyingExternal(false) == 5)
+    check(interfaceParameter(fixedResult()) == 99 && interfaceParameter(Inherited(5)) == 5)
+    check(inheritedInterface() == 5)
+    check(projectedInt(7) == 8 && projectedLong(7L) == 9 && defaultProjection(12L) == 28)
     check(generic(Final(2)) == 70)
     println("devirtualized artifacts")
 }

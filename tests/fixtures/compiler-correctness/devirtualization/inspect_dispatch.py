@@ -25,8 +25,20 @@ if suite == "locals":
         "exceptionMerge": "interface",
     }
 else:
-    known = {"known": "virtual", "inherited": "virtual", "externalResult": "virtual"}
-    dynamic = {"openParameter": "virtual", "varyingExternal": "virtual"}
+    known = {
+        "known": "virtual",
+        "inherited": "virtual",
+        "externalResult": "virtual",
+        "inheritedInterface": "interface",
+        "projectedInt": "interface",
+        "projectedLong": "interface",
+        "defaultProjection": "interface",
+    }
+    dynamic = {
+        "openParameter": "virtual",
+        "varyingExternal": "virtual",
+        "interfaceParameter": "interface",
+    }
 
 for name, kind in (known | dynamic).items():
     calls = re.findall(r"^\s*call [^\n]*?\b(virtual|interface)(?=\[| )", bodies[name], re.M)
