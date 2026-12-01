@@ -6,9 +6,11 @@
 
 这个测量只反映 native 几何算法，不代表整个 UI 帧率或 GPU 占用。具体环境、结果和功能验证范围见 [实施记录](../../docs/ui/infrastructure/PROGRESS.md)。
 
-## shadcn 悬停场景
+## shadcn Gallery 交互
 
 `profile_hover.py` 在 macOS 构建真实 Gallery 的独立 release 测量程序：使用同一套 demo 源码、系统配色和默认字体，等待首帧稳定，按 16 ms 间隔在左侧控件间往返移动鼠标 240 次，离开控件并等待动画收束，再观察静止窗口。计数来自实际 Metal command buffer 与 render pass，观察器只在该进程内安装。
+
+默认的 `--workload hover` 测悬停。`--workload scroll` 在目录上发送 240 次往返滚动，`--workload redraw` 在界面稳定后逐次请求并等待 120 帧。三个场景都按实际呈现帧报告进程 CPU 和托管分配，并记录活动窗口内的 minor、full GC 次数。用同一版脚本分别链接两套 sysroot，即可通过 `--baseline` 交替比较。[激活点几何与组件分配的本机对照](ACTIVATION-AND-ALLOCATIONS-2026-12-01.md)
 
 先准备 sysroot，并重建修改涉及的 graphics、surface、UI、style、主题和 component 预编译库；程序消费这些当前产物，不自动准备系统库。默认使用 `target/release/scoop`、仓库 `sysroot` 和 `tmp/sysroot/aarch64-apple-darwin/cache`，可通过同名选项覆盖。构建目录必须放在仓库外，例如：
 

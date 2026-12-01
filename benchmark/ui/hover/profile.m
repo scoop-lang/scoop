@@ -1,9 +1,11 @@
+#include "scoop_rt.h"
 #import <Metal/Metal.h>
 #import <objc/runtime.h>
 #include <stdatomic.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <sys/resource.h>
 
 typedef struct {
   int64_t buffers, completed, passes, pixels, large_passes;
@@ -14,6 +16,16 @@ static _Atomic(bool) enabled;
 static _Atomic(int64_t) buffers, completed, passes, pixels, large_passes,
     gpu_ns;
 static IMP commit_impl, encoder_impl;
+static ScoopGcMetrics start_gc;
+static int64_t start_cpu;
+
+static int64_t cpu_microseconds(void) {
+  struct rusage usage;
+  if (getrusage(RUSAGE_SELF, &usage) != 0)
+    abort();
+  return (usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) * INT64_C(1000000) +
+         usage.ru_utime.tv_usec + usage.ru_stime.tv_usec;
+}
 
 static void observe_commit(id<MTLCommandBuffer> command, SEL selector) {
   if (atomic_load(&enabled)) {
@@ -62,6 +74,8 @@ int32_t hover_gpu_install(void) {
   return 1;
 }
 void hover_gpu_begin(void) {
+  scoop_rt_gc_debug_metrics(&start_gc);
+  start_cpu = cpu_microseconds();
   atomic_store(&buffers, 0);
   atomic_store(&completed, 0);
   atomic_store(&passes, 0);
@@ -78,11 +92,20 @@ HoverGpuStats hover_gpu_end(void) {
       atomic_load(&large_passes), atomic_load(&gpu_ns) / 1e6};
 }
 void hover_gpu_report(void) {
+  int64_t cpu = cpu_microseconds() - start_cpu;
   HoverGpuStats stats = hover_gpu_end();
-  printf("{\"buffers\":%lld,\"completed\":%lld,\"passes\":%lld,\"target_"
-         "pixels\":%lld,\"large_passes\":%lld,\"gpu_ms\":%.4f}\n",
-         (long long)stats.buffers, (long long)stats.completed,
-         (long long)stats.passes, (long long)stats.pixels,
-         (long long)stats.large_passes, stats.gpu_ms);
+  ScoopGcMetrics gc;
+  scoop_rt_gc_debug_metrics(&gc);
+  printf(
+      "{\"buffers\":%lld,\"completed\":%lld,\"passes\":%lld,"
+      "\"target_pixels\":%lld,\"large_passes\":%lld,\"gpu_ms\":%.4f,"
+      "\"cpu_ms\":%.3f,\"allocated_bytes\":%llu,"
+      "\"minor_gc\":%llu,\"full_gc\":%llu}\n",
+      (long long)stats.buffers, (long long)stats.completed,
+      (long long)stats.passes, (long long)stats.pixels,
+      (long long)stats.large_passes, stats.gpu_ms, cpu / 1000.0,
+      (unsigned long long)(gc.allocated_bytes - start_gc.allocated_bytes),
+      (unsigned long long)(gc.minor_collections - start_gc.minor_collections),
+      (unsigned long long)(gc.full_collections - start_gc.full_collections));
   fflush(stdout);
 }
