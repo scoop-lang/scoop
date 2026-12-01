@@ -561,7 +561,7 @@ fn candidate_independent_unknown_names_keep_their_focused_diagnostic() {
     assert_eq!(errors.len(), 1, "{errors:?}");
     assert_eq!(
         crate::tests::diagnostic_text(&errors[0]),
-        "unknown variable `missing`; bare enum variants without an exact enum expected type must be qualified as `E.V` or given a type annotation"
+        "unknown variable `missing`"
     );
 }
 

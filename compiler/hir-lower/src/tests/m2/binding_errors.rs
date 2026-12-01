@@ -90,7 +90,7 @@ fn variable_out_of_scope_is_an_error() {
     assert_eq!(errors.len(), 1);
     assert_eq!(
         crate::tests::diagnostic_text(&errors[0]),
-        "unknown variable `y`; bare enum variants without an exact enum expected type must be qualified as `E.V` or given a type annotation"
+        "unknown variable `y`"
     );
 }
 
@@ -107,7 +107,7 @@ fn if_body_does_not_leak_is_an_error() {
     assert_eq!(errors.len(), 1);
     assert_eq!(
         crate::tests::diagnostic_text(&errors[0]),
-        "unknown variable `y`; bare enum variants without an exact enum expected type must be qualified as `E.V` or given a type annotation"
+        "unknown variable `y`"
     );
 }
 
@@ -121,6 +121,6 @@ fn unknown_variable_read_is_an_error() {
     assert_eq!(errors.len(), 1);
     assert_eq!(
         crate::tests::diagnostic_text(&errors[0]),
-        "unknown variable `y`; bare enum variants without an exact enum expected type must be qualified as `E.V` or given a type annotation"
+        "unknown variable `y`"
     );
 }

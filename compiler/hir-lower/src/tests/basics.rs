@@ -91,7 +91,7 @@ fn unknown_function_is_an_error_with_callee_span() {
     assert_eq!(errors.len(), 1);
     assert_eq!(
         crate::tests::diagnostic_text(&errors[0]),
-        "unknown function `hello`; bare enum variants without an exact enum expected type must be qualified as `E.V` or given a type annotation"
+        "unknown function `hello`"
     );
     assert_eq!(errors[0].span(), Some(callee_span));
 }
@@ -159,10 +159,10 @@ fn collects_multiple_diagnostics() {
     assert_eq!(errors.len(), 2);
     assert_eq!(
         crate::tests::diagnostic_text(&errors[0]),
-        "unknown function `missing_one`; bare enum variants without an exact enum expected type must be qualified as `E.V` or given a type annotation"
+        "unknown function `missing_one`"
     );
     assert_eq!(
         crate::tests::diagnostic_text(&errors[1]),
-        "unknown function `missing_two`; bare enum variants without an exact enum expected type must be qualified as `E.V` or given a type annotation"
+        "unknown function `missing_two`"
     );
 }

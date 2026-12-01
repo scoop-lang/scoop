@@ -575,8 +575,8 @@
 
 | 规则编号 | 规则 | 触发条件与归并边界 | 代表证据 |
 | --- | --- | --- | --- |
-| <a id="h0401"></a>`H0401` | 导入可用声明 | 给出可导入的完整路径，保留原结构化 import_path；不凭文案反向解析编辑。 | [N10](INVENTORY.md#n10)；[hir-lower/src/imports/suggestions.rs:82](../../compiler/hir-lower/src/imports/suggestions.rs#L82) |
-| <a id="h0402"></a>`H0402` | 限定名称或明确接收者 | 裸 variant 使用 E.V/期望类型；外部 receiver 使用 this@label 或显式对象。 | [F0601](FRONTEND.md#f0601)；[F0790](FRONTEND.md#f0790)；[F0801](FRONTEND.md#f0801)；[hir-lower/src/expr/generic_calls.rs:129](../../compiler/hir-lower/src/expr/generic_calls.rs#L129) |
+| <a id="h0401"></a>`H0401` | 导入可用声明 | 给出可导入的完整路径。依赖声明有源码映射时展示其位置，只有产物位置时终端直接显示建议。结构化输出保留来源和 import_path，编辑器据此生成导入操作。 | [N10](INVENTORY.md#n10)、[导入建议](../../compiler/hir-lower/src/imports/suggestions.rs#L156) |
+| <a id="h0402"></a>`H0402` | 限定名称或明确接收者 | 有同名可见变体时提示用 E.V 或给出期望类型。外部 receiver 使用 this@label 或显式对象。 | [F0601](FRONTEND.md#f0601)、[F0790](FRONTEND.md#f0790)、[F0801](FRONTEND.md#f0801)、[变体建议](../../compiler/hir-lower/src/imports/suggestions.rs#L40)、[接收者建议](../../compiler/hir-lower/src/expr/receivers.rs#L138) |
 
 ### 05 · 类型与转换
 

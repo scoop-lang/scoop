@@ -6,8 +6,7 @@ use std::time::Duration;
 
 use scoop_manifest::{
     SingleFileDependency, SingleFileInputError, SingleFileInputIoOperation as Operation,
-    SingleFileLocator, load_single_file_source, parse_single_file_dependencies,
-    select_single_file_source,
+    SingleFileLocator, load_single_file_source, select_single_file_source,
 };
 use scoop_wire::sha256;
 
@@ -50,10 +49,7 @@ impl ArtifactCacheRoot {
             return Ok(header);
         }
         let source = load_single_file_source(locator)?;
-        let dependencies =
-            parse_single_file_dependencies(source.source_text().as_str()).map_err(|error| {
-                SingleFileInputError::header(locator.display_path().to_owned(), error)
-            })?;
+        let dependencies = source.single_file_dependencies()?;
         // tempfile passes both paths directly to the native Windows rename API.
         #[cfg(windows)]
         let directory = std::fs::canonicalize(&directory)

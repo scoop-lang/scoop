@@ -5,8 +5,12 @@ use scoop_slib::{TestCaseListing, TestContainerListing, TestDirectory, TestSourc
 impl Reporter {
     pub fn test_list(&self, target: &str, selected: &SelectedTests<'_>) -> io::Result<()> {
         let cases = selected.case_indices.len();
-        let ignored = if selected.run_ignored { cases } else { 0 };
         let groups = &selected.containers;
+        let ignored = groups
+            .iter()
+            .flat_map(|group| &group.cases)
+            .filter(|case| case.ignore_reason.is_some())
+            .count();
         match self.0 {
             MessageFormat::Json => write_json(&json!({
                 "schema": 2, "kind": "test-list", "target": target,

@@ -48,7 +48,7 @@ vars = { mode = "type", expected = "error[E0501]: current Cone HIR lowering fail
 
 [[variants]]
 name = "unknown-name"
-vars = { mode = "unknown-name", expected = "error[E0401]: current Cone HIR lowering failed with 1 diagnostic(s)\nerror[E0401]: unknown variable `missingName`\n --> generated/function/6c06a95bf001818dfa22cbd05cc3fdc59e433b60d92dbd9303ce5ff1f5865595.scoop:2:12\n  |\n2 |     return missingName\n  |            ^^^^^^^^^^^\nhelp[H0402]: bare enum variants without an exact enum expected type must be qualified as `E.V` or given a type annotation\nnote[N0003]: implementation requested here\n --> ${root}:3:29\n  |\n3 | @GenerateWith(\"test.peer\", [\"Value\"])\n  |                             ^^^^^^^\n" }
+vars = { mode = "unknown-name", expected = "error[E0401]: current Cone HIR lowering failed with 1 diagnostic(s)\nerror[E0401]: unknown variable `missingName`\n --> generated/function/6c06a95bf001818dfa22cbd05cc3fdc59e433b60d92dbd9303ce5ff1f5865595.scoop:2:12\n  |\n2 |     return missingName\n  |            ^^^^^^^^^^^\nnote[N0003]: implementation requested here\n --> ${root}:3:29\n  |\n3 | @GenerateWith(\"test.peer\", [\"Value\"])\n  |                             ^^^^^^^\n" }
 
 [[variants]]
 name = "error"

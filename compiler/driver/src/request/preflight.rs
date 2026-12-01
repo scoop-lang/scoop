@@ -252,13 +252,9 @@ fn load_current_input(
         CurrentConeInput::SingleFile { source } => {
             let input = load_single_file_source(&source)
                 .map_err(|error| SingleConePreflightError::SingleFile(Box::new(error)))?;
-            let dependencies =
-                scoop_manifest::parse_single_file_dependencies(input.source_text().as_str())
-                    .map_err(|error| {
-                        SingleConePreflightError::SingleFile(Box::new(
-                            SingleFileInputError::header(source.display_path().to_owned(), error),
-                        ))
-                    })?;
+            let dependencies = input
+                .single_file_dependencies()
+                .map_err(|error| SingleConePreflightError::SingleFile(Box::new(error)))?;
             Ok(LoadedCurrentConeInput::SingleFile {
                 source,
                 input: Box::new(input),

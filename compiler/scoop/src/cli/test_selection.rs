@@ -41,12 +41,13 @@ pub(super) fn select<'a>(
                 continue;
             }
             any_match = true;
-            if case.ignore_reason.is_some() == ignored {
+            let is_ignored = case.ignore_reason.is_some();
+            if ignored && !is_ignored {
+                continue;
+            }
+            cases.push(case);
+            if purpose == Purpose::List || is_ignored == ignored {
                 case_indices.push(index);
-                cases.push(case);
-            } else if purpose == Purpose::Run && !ignored {
-                // Default run reports also explain which matching cases were skipped.
-                cases.push(case);
             }
         }
         if !cases.is_empty() {

@@ -62,6 +62,9 @@ impl Reporter {
             return self.diagnostics(&failure.diagnostics, &failure.sources);
         }
         let (origin, display, location) = match &failure.location {
+            BuildFailureLocation::Source { path, span, text } => {
+                return self.source_failure(failure, path, span.clone(), text);
+            }
             BuildFailureLocation::None => (json!({"kind": "none"}), Value::Null, String::new()),
             BuildFailureLocation::Host { path, span } => {
                 let start = span.as_ref().map(|span| span.start);

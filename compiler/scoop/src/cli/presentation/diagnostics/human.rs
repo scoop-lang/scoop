@@ -47,6 +47,17 @@ fn render_note(
     let mut output = match snippet(note.origin(), sources, contents) {
         Some((path, text, span)) => DiagnosticNote::at(note.code(), 0, span, note.message())
             .render_with_color(&path, text.as_str(), color),
+        None if !note.import_path().is_empty()
+            && matches!(note.origin(), DiagnosticOriginV1::SemanticSourceSpan { .. })
+            && display(note.origin(), sources, contents).is_null() =>
+        {
+            format!(
+                "{}[{}]: {}",
+                note.code().role().as_str(),
+                note.code(),
+                note.message()
+            )
+        }
         None => format!(
             "{}{}[{}]: {}",
             location(note.origin(), sources, contents),
