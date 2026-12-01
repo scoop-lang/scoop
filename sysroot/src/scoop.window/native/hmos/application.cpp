@@ -38,8 +38,11 @@ void swh_emit(SWHWindow *window, int32_t kind) {
   swh_enqueue(window->app, std::move(event));
 }
 static void deliver(SWHApplication *app, int stage) {
-  if (app->callback && !app->callback(app->context, stage))
-    swh_failure("unhandled application callback failure");
+  if (app->callback) {
+    scoop_window_hmos_ensure_thread_attachment();
+    if (!app->callback(app->context, stage))
+      swh_failure("unhandled application callback failure");
+  }
 }
 static void closed(uv_handle_t *handle) {
   auto *app = static_cast<SWHApplication *>(handle->data);

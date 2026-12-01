@@ -532,7 +532,7 @@ NativeSafe 不访问未固定、未受保护的 managed 指针；其冻结栈段
 
 转换可嵌套，按 LIFO 保存与恢复 previous mode、boundary 和精确 anchor。活动与冻结 managed 栈段必须分别可识别；walker 在真实 native boundary 停止，不能跨任意 C frame 反向猜测 managed 栈。
 
-foreign thread 在执行 callback 前 attach；只有 attachment 的拥有者可以在退出全部 managed/native-root frames 后 detach。线程栈范围必须与当前实际映射一致；可增长的栈由该线程在同步边界发布有效范围，collector 使用已发布快照。
+foreign thread 在执行 callback 前 attach；只有 attachment 的拥有者可以在退出全部 managed/native-root frames 后 detach。宿主原生组件可以在线程外层持有 attachment 并供多次 callback 借用；每次 callback 仍按正常规则进入 managed、清理本次根与 Context 并恢复之前的 mode。空闲的已登记 NativeSafe 线程不阻止 GC 停稳。外层拥有者在其生命周期结束或 OS 线程正常退出时 detach，普通 executable 仍须满足第 7 章的 shutdown 条件；bootstrap 与 callback 只解除它们自己新建的临时 attachment。线程栈范围必须与当前实际映射一致；可增长的栈由该线程在同步边界发布有效范围，collector 使用已发布快照。
 
 **NativeSafe 发布与返回**
 

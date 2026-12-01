@@ -42,8 +42,11 @@ void notify(uv_async_t *handle) {
     callback = renderer->callback;
     data = renderer->data;
   }
-  if (callback && !callback(data, 1))
-    ssh_clock_demand(renderer, false, false);
+  if (callback) {
+    scoop_window_hmos_ensure_thread_attachment();
+    if (!callback(data, 1))
+      ssh_clock_demand(renderer, false, false);
+  }
 }
 } // namespace
 int ssh_clock_install(SSHRenderer *renderer, uv_loop_t *loop) {
