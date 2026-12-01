@@ -97,9 +97,35 @@ Apple M4 Pro、macOS 27.2.1、arm64 release，同一窗口和屏幕缩放。基�
 
 本机 release 的样式、主题、缓存和交互等 96 项测试通过，含 1,296 种四边组合及同一画笔跨分区改色的回归。两版 Gallery 静态截图一致，固定重绘和滚动首尾的 115 条无障碍记录及 21 个激活点也一致。逐轮计时、分配栈、离屏像素及汇总保存在本机 `scoop-work/gallery-frame-allocations-20261201-Cogjt5/border-colors/`。[边框回归测试](../../sysroot/src/scoop.ui.style/tests/borders.scoop)
 
+## 帧依赖版本检查的增量实测
+
+以边框改动 `f5d881652` 为基线，`FrameInputs.frameChanged` 在每个固定重绘帧中分别遍历动画、默认字体和偏好三个依赖数组，各 237 次。原来的每个 `for` 都先向数组索取一个 48 B 的 `ListIterator`。调用栈显示，每类各有 204 次来自节点帧依赖检查、31 次来自场景缓存匹配、2 次来自绘制层。三类遍历合计 **711 个对象、34,128 B/帧**。[数组迭代](../../sysroot/src/scoop.core/src/arrays.scoop)
+
+固定重绘另做了仅跳过空数组的对照。每帧还创建 102 个动画迭代器和 1 个偏好迭代器，默认字体为零。因此原来的 711 次中有 608 次只为遍历空数组。实现 `97d58d34b` 按下标读取三个不可变数组，时间标记最先检查，任一版本不同时立即返回。逐笔记录中，这个方法在固定重绘、悬停和滚动的迭代器分配均降到零。两个版本的全量分配记录均与同轮 runtime 字节计数一致。[帧依赖检查](../../sysroot/src/scoop.ui/src/layout/dependencies.scoop)
+
+| 普通 release | 托管分配 MB/帧，基线 → 改后 | 配对分配变化 | 进程 CPU ms/帧，基线 → 改后 | 配对 CPU 变化 | CPU 较低 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 固定重绘 | 0.986 → 0.952 | −3.44% | 4.255 → 4.347 | −0.16% | 3/6 |
+| 目录悬停 | 1.072 → 1.038 | −3.15% | 3.769 → 3.736 | −0.80% | 4/6 |
+| 目录往返滚动 | 1.061 → 1.026 | −3.28% | 3.767 → 3.752 | +0.89% | 2/6 |
+
+三个场景的 18 对运行均减少了托管分配，整帧 CPU 的变化方向不一致。表中 ms/帧分别取两个版本的中位数，百分比则先算每轮的配对变化再取中位数。固定重绘六轮覆盖基线、仅判空和按下标读取的全部六种出场顺序。仅判空相对基线的配对分配变化为 −2.94%，CPU 为 +3.20%。悬停和滚动各跑六对独立进程，基线与改后版本交替先行。所有场景均为每帧 2 个 Metal command buffer、4 个 render pass，空闲观察期为 0 帧。
+
+另将各版本的 `FrameInputs` 与同一段测量循环编译成独立的 release 程序，每种输入预热后连续检查 300,000 次。六轮轮换三个版本的运行顺序。每轮都核对变化次数和实际调用动画版本 getter 的次数。下表分配单位为 B/次，CPU 为每次检查的进程时间中位数。
+
+| 单次检查 | 原实现 B | 仅跳过空数组 B | 按下标读取 B | 进程 CPU ns，原实现 → 按下标读取 |
+| --- | ---: | ---: | ---: | ---: |
+| 无依赖 | 144 | 0 | 0 | 17.7 → 3.1 |
+| 两个动画版本均匹配 | 144 | 48 | 0 | 22.8 → 5.8 |
+| 第一个动画版本已变 | 48 | 48 | 0 | 8.2 → 2.5 |
+| 第二个动画版本已变 | 48 | 48 | 0 | 12.6 → 4.1 |
+| 时间标记已变 | 0 | 0 | 0 | 2.8 → 2.8 |
+
+本机 release 的 UI、帧复用、场景与绘制缓存、默认字体和偏好等 188 项测试通过。新增断言检查时间和动画的提前返回，以及复用同一依赖快照时对偏好和默认字体更新的响应。两版 Gallery 的静态截图逐字节一致，固定重绘与滚动首尾的 115 条无障碍记录及 21 个激活点均一致。本机 `scoop-work/gallery-frame-allocations-20261201-Cogjt5/frame-checks/` 保留了采样栈、逐轮结果、独立测量程序及 `summary.json`。[依赖回归测试](../../sysroot/src/scoop.ui/tests/frame_dependencies.scoop)
+
 ## 下一批候选
 
-- **帧依赖检查。** 改后的固定帧中，`FrameInputs.frameChanged` 遍历动画、默认字体及偏好快照，平均分配 711 个 `ListIterator`，合计 34,128 B/帧。这是按直接调用方统计的分配量。[帧依赖检查](../../sysroot/src/scoop.ui/src/layout/dependencies.scoop)
+- **主题表面的背景和前景样式。** 改后在三个场景中，`ShapeThemePainter.drawSurface` 回调内有两个 `Style` 分配点，背景和前景各 97 次/帧，每个 304 B，合计 58,976 B/帧。这两个调用各自用已解析的样式字段和圆角组装阶段所需的参数。[主题表面绘制](../../sysroot/src/scoop.ui.style/src/theme/painter.scoop)
 - **子节点索引循环。** 相同固定帧中，`sameSemanticTextChildren` 的范围及迭代器为 20,736 B/帧，`presentChildren` 为 17,376 B/帧。[语义文字比较](../../sysroot/src/scoop.window/src/accessibility/text_children.scoop) · [呈现子节点](../../sysroot/src/scoop.ui/src/layout/present.scoop)
 - **按用途设置列表容量。** 固定重绘的 `ArrayList.grow` 在基线和通用原型里都约 24.3 kB/帧、206 次。最大的两类是 `AnimationRead`（102 次、8,976 B）和 `PaintKey`（75 次、6,600 B）。滑块原始场景是 150.7 kB/帧，缩小更新范围后为 108.1 kB/帧。预留容量时应把初始后备数组一起计入，优先关注创建后确实写入的列表。[列表增长策略](../../sysroot/src/scoop.core/src/array_list.scoop) · [上轮容量对照](GALLERY-ALLOCATION-TYPES-2026-12-01.md)
 
