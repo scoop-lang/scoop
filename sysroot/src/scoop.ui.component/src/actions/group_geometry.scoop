@@ -126,6 +126,11 @@ internal fun groupSurfaceMetrics(
     )
 }
 
+internal fun groupContentBounds(bounds: Rect, metrics: SurfaceMetrics): Rect {
+    val inset = metrics.contentInsets
+    return RoundedOutline(bounds).inset(inset.left, inset.top, inset.right, inset.bottom).bounds
+}
+
 internal fun groupSurfaceGeometry(
     original: SurfaceGeometry,
     metrics: SurfaceMetrics,
@@ -153,7 +158,6 @@ internal fun groupSurfaceGeometry(
             case None -> None
         }
     val edges = metrics.borderInsets
-    val inset = metrics.contentInsets
     val ring =
         when (original.ring) {
             case Some(val value) -> Some(
@@ -170,12 +174,7 @@ internal fun groupSurfaceGeometry(
         original.bounds,
         outline,
         outline.inset(edges.left, edges.top, edges.right, edges.bottom),
-        RoundedOutline(original.bounds).inset(
-            inset.left,
-            inset.top,
-            inset.right,
-            inset.bottom
-        ).bounds,
+        groupContentBounds(original.bounds, metrics),
         ring,
         original.style.copy {
             this.border = border

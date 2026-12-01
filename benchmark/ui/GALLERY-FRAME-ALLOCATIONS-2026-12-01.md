@@ -182,6 +182,26 @@ Apple M4 Pro、macOS 27.2.1、arm64 release，同一窗口和屏幕缩放。基�
 
 本机仓库外的 `scoop-work/gallery-frame-allocations-20261201-Cogjt5/frame-wide/` 保留 `summary.json`、逐次分配栈和交替测量记录。`study.py` 和 `slider_compare.py` 分别驱动目录及滑块负载，`report.py` 和 `drag_report.py` 生成分组统计。
 
+## ActionInk 的布局测量
+
+以 `54dd3faef` 的滑块读数优化为基线。按钮、徽章、切换按钮和标签页共用的 `ActionInk` 现在按挂载实例保留已解析的选项与布局指标。主题或样式实例、控件形态、变体、视觉状态、组内位置或布局方向改变时重新解析。测量只保留最近一个最终尺寸对应的内容矩形，每次仍按当前子项尺寸计算放置点。自定义主题决定内容区域，组合控件按主题实际返回的外边界扣除接缝和内边距，绘制继续采样当前动画。[测量数据](../../sysroot/src/scoop.ui.component/src/actions/measurement.scoop) · [子项放置](../../sysroot/src/scoop.ui.component/src/actions/ink.scoop) · [回归测试](../../sysroot/src/scoop.ui.component/tests/action_measurement.scoop)
+
+本机 macOS arm64 release 的逐笔分配追踪覆盖改前 595 帧、改后 596 帧。两版均对真实窗口发送 540 次拖动输入，滑块从 35% 到 67%。下表按实际呈现帧计，后两行已包含在第一行中。
+
+| 托管分配 | 改前 kB/帧 | 改后 kB/帧 |
+| --- | ---: | ---: |
+| 整帧 | 1,448.0 | 1,342.2 |
+| 布局测量调用栈 | 280.0 | 174.9 |
+| `ActionInk.measure` 栈中的 `StyleOverride`、`SurfaceOptions`、两类 builder、`Style` 和 `SurfaceGeometry` | 89.5 | 0.0 |
+
+关闭逐笔追踪，以独立进程交替先后运行六对相同拖动。整帧分配中位数从 1.457 降至 1.351 MB/帧，六对均降低，配对变化中位数为 −7.25%。进程 CPU 中位数从 6.308 降至 6.153 ms/帧，六对中四对降低，配对变化中位数为 −1.94%。两版实际呈现速率中位数分别为 65.64 和 65.65 帧/秒。
+
+另外用 Instruments Time Profiler 以 1 ms 间隔，交换先后顺序各录两次，只统计拖动期间主线程处于运行状态的样本。改前 1,185 帧中有 176 个样本经过 `ActionInk.measure`，改后 1,183 帧中有 111 个，含子项的采样 CPU 从约 0.149 降至 0.094 ms/帧。去掉其调用 `MeasureContext.measureChild` 期间的样本，两版分别剩 55 和 2 个。
+
+链接产物中 `ActionInk` 的对象本体从 288 B 变为 96 B，每个实例另持有一份 416 B 的 `ActionMeasurement`，两者本体净增 224 B。解析后的 `SurfaceOptions` 及它引用的样式也随控件保留。六对拖动开始前，整进程 RSS 的配对差值中位数为 +1.21 MB。
+
+本机 release 的组件库 295 项、Gallery 24 项、交互与相关布局套件 18 项共 337 项通过。两个滑块位置的截图均与基线逐字节相同，各有 114 条无障碍节点记录逐项相同。本机研究目录下的 `frame-wide/action-measure-x9s7006_/` 保留逐次计数、分配栈和 Instruments 录制。
+
 ## 下一批候选
 
 - **节点进入场景时的准备工作。** 改后每个固定帧仍有 182 次创建场景上下文。上下文、帧依赖读取和命令记录等直接初始化合计 138 kB/帧，拖动时为 140 kB/帧。可继续测量实际录制、提前失去缓存资格及有效重放的节点，再决定哪些准备可延后。[节点场景入口](../../sysroot/src/scoop.ui/src/layout/present.scoop)
