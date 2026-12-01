@@ -70,9 +70,37 @@ Apple M4 Pro、macOS 27.2.1、arm64 release，同一窗口和屏幕缩放。基�
 
 本机 release 的 style、真实样式窗口、异常清理、主题、场景与绘制缓存、控件输入复用和交互共 **94 项测试通过**。像素用例对比 LTR、RTL 和同一几何改色后的方向边框与玻璃圆角，窗口用例检查普通、仅裁剪、仅滤镜、裁剪加滤镜这四种回调的借用及异常恢复。两版 Gallery 的静态截图逐字节一致，固定重绘和滚动首尾的 115 条无障碍记录及 21 个激活点均一致。本机的 `scoop-work/gallery-frame-allocations-20261201-Cogjt5/scene-captures/` 保留了逐次分配、六轮计时和 `summary.json`。[方向像素对照](../../sysroot/src/scoop.ui.style/tests/borders.scoop) · [场景借用回归](../../sysroot/src/scoop.ui.style/tests-cones/ui/tests/elements.scoop)
 
+## 边框颜色判断的增量实测
+
+以上一轮场景闭包实现 `0131d5c07` 为基线，分别重跑固定重绘、目录悬停和往返滚动。逐笔分配显示，原来的 `BorderEdges.uniformColor` 在三个场景中每帧都创建 198 个 `Array<BorderEdge>`，每个 184 B，合计 **36,432 B/帧**。边已经是 struct，每条占 40 B 并内联在数组里。固定重绘的调用栈把这 198 次均分为两组，准备几何路径与实际绘制各 99 次。三个场景的逐笔记录均未出现单独分配的 `ListIterator<BorderEdge>`。
+
+实现 `f5d881652` 在准备路径时直接比较有宽度的边。绘制时沿用路径已有的分区结果，单色环从当前样式读颜色，多色边框按左、上、右、下顺序着色。这样既能复用几何，也能在宽度固定、颜色改变时画出新颜色。改后上述三个场景的四边数组分配均为零。[颜色判断](../../sysroot/src/scoop.ui.style/src/borders.scoop) · [路径准备](../../sysroot/src/scoop.ui.style/src/cache/geometry.scoop) · [边框绘制](../../sysroot/src/scoop.ui.style/src/painter.scoop)
+
+| 六轮普通 release 配对 | 托管分配 MB/帧，基线 → 改后 | 配对分配变化 | 进程 CPU ms/帧，基线 → 改后 | 配对 CPU 变化 | CPU 较低 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 固定重绘 | 1.024 → 0.986 | −3.61% | 4.328 → 4.377 | +0.31% | 3/6 |
+| 目录悬停 | 1.108 → 1.072 | −3.30% | 3.762 → 3.808 | +0.70% | 2/6 |
+| 目录往返滚动 | 1.097 → 1.061 | −3.33% | 3.762 → 3.789 | +1.22% | 2/6 |
+
+上表 18 对运行的每帧分配量均降低。滚动另做六组三版本交叉对照，基线、仅去掉数组和完整实现的六种出场顺序各跑一次。后两版相对基线都省 3.32% 的每帧分配，配对 CPU 分别为 +0.79%（3/6 轮较低）和 +1.53%（2/6 轮较低）。两次滚动实验的整帧 CPU 配对中位数均小幅上升。各次采样的每个呈现帧都完成 2 个 Metal command buffer 和 4 个 render pass，空闲观察期均为 0 帧。
+
+离屏另用同一个 `StylePainter` 在 RTL 布局交替绘制两种样式，拆分直接读边与复用分区的贡献。下表单位为每次绘制的托管字节数。
+
+| 离屏工作负载 | 基线 | 仅在颜色判断中去掉数组 | 同时复用分区并直接绘制四边 |
+| --- | ---: | ---: | ---: |
+| 四边宽度均为零 | 440 | 440 | 440 |
+| 单色边框改色 | 1,008 | 640 | 640 |
+| 多色边框改色 | 2,184 | 1,816 | 1,536 |
+| 单色与多色来回切换 | 4,492 | 4,124 | 3,984 |
+
+多色路径每次共少分配 648 B，来自三个四边数组、一个范围及其迭代器。离屏改色的六轮配对中，完整实现的每次绘制 CPU 中位变化为单色 −1.88%、多色 −1.48%。八份 40 × 32 的完整 RGBA 缓冲区在三个版本间逐字节相同。
+
+本机 release 的样式、主题、缓存和交互等 96 项测试通过，含 1,296 种四边组合及同一画笔跨分区改色的回归。两版 Gallery 静态截图一致，固定重绘和滚动首尾的 115 条无障碍记录及 21 个激活点也一致。逐轮计时、分配栈、离屏像素及汇总保存在本机 `scoop-work/gallery-frame-allocations-20261201-Cogjt5/border-colors/`。[边框回归测试](../../sysroot/src/scoop.ui.style/tests/borders.scoop)
+
 ## 下一批候选
 
-- **四边颜色判断。** `BorderEdges.uniformColor` 每次先创建含四条边的数组，每个固定帧 198 次、36,432 B。直接访问四条边可以避免这份数组。语义文字子节点比较和呈现子节点的索引循环分别还分配 20,736 B 和 17,376 B 的范围及迭代器。[边框颜色](../../sysroot/src/scoop.ui.style/src/borders.scoop) · [语义文字比较](../../sysroot/src/scoop.ui/src/accessibility/text_children.scoop) · [呈现子节点](../../sysroot/src/scoop.ui/src/layout/present.scoop)
+- **帧依赖检查。** 改后的固定帧中，`FrameInputs.frameChanged` 遍历动画、默认字体及偏好快照，平均分配 711 个 `ListIterator`，合计 34,128 B/帧。这是按直接调用方统计的分配量。[帧依赖检查](../../sysroot/src/scoop.ui/src/layout/dependencies.scoop)
+- **子节点索引循环。** 相同固定帧中，`sameSemanticTextChildren` 的范围及迭代器为 20,736 B/帧，`presentChildren` 为 17,376 B/帧。[语义文字比较](../../sysroot/src/scoop.window/src/accessibility/text_children.scoop) · [呈现子节点](../../sysroot/src/scoop.ui/src/layout/present.scoop)
 - **按用途设置列表容量。** 固定重绘的 `ArrayList.grow` 在基线和通用原型里都约 24.3 kB/帧、206 次。最大的两类是 `AnimationRead`（102 次、8,976 B）和 `PaintKey`（75 次、6,600 B）。滑块原始场景是 150.7 kB/帧，缩小更新范围后为 108.1 kB/帧。预留容量时应把初始后备数组一起计入，优先关注创建后确实写入的列表。[列表增长策略](../../sysroot/src/scoop.core/src/array_list.scoop) · [上轮容量对照](GALLERY-ALLOCATION-TYPES-2026-12-01.md)
 
 ## 验证与复测
