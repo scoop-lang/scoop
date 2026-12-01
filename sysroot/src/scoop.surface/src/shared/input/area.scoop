@@ -169,8 +169,8 @@ public class InputArea internal constructor(
     set(value) {
         checkOpen();
         if (ignored != value) {
-            ignored = value;
-            owner.changed()
+            ignored = value
+            owner.changed(hitRouting = true)
         }
     }
     /** Returns false when this area has no active placement or does not accept focus. */

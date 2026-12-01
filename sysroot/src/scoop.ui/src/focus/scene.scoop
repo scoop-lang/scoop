@@ -5,7 +5,7 @@ import scoop.graphics.Rect
 import scoop.graphics.native.captureGeometry
 import scoop.surface.InputArea
 
-private class FocusPlacement(val area: InputArea, val path: Array<ScrollReveal>)
+private struct FocusPlacement(val area: InputArea, val path: Array<ScrollReveal>)
 
 /** Keeps only the scroll paths and independent geometry of one submitted scene. */
 internal class FocusScene : Closeable {

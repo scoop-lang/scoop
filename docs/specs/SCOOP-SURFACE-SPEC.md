@@ -66,6 +66,8 @@ Canvas 是一次绘制作用域内的借用对象，不得跨帧保存或在其�
 
 独立文本库使用同一 package 的 `@Unsafe fun <T> Canvas.withSkiaCanvas(independentTiles: Boolean = false, block: (Ptr<Unit>) -> T): T`。它在当前有效 Canvas 的 owner 线程同步借出实际 SkCanvas 指针，调用前保存原生画布状态，正常返回或异常退出都恢复原状态；不施加第二次 DPI 变换。指针只在 block 内有效，不能保存、释放、跨线程或挂起使用。block 只通过该指针进行 Skia 绘制，不重入同一 Canvas 的 Scoop 操作或几何捕获，不恢复到借用入口保存层以下，不自行提交目标或变更 GPU context。调用方承担这项 Unsafe 约束；graphics 的私有包装、资源析构和 clip 记录不向另一 Cone 开放。
 
+捕获几何时一起取得窗口逻辑坐标中的保守命中范围，范围外可以跳过原生查询。范围内继续按原路径、变换、裁剪和 viewport 精确命中。`CanvasGeometry.hasSameHitGeometry(other: CanvasGeometry): Boolean` 在两个打开的快照上比较决定命中和局部坐标的几何状态，包括路径填充、变换、裁剪链和 viewport。相同边界矩形本身不足以复用命中。
+
 原生 accessibility 等需要在绘制之外查询几何的消费者使用 `@Unsafe fun <T> CanvasGeometry.withNativeGeometry(block: (NativeGeometry) -> T): T`。它在几何资源的 owner 线程创建独立、只读的 native 快照，并在 block 中借出一个 GC-free、CLayout 的值：context 为 opaque Ptr<Unit>，retain／release 为 FunPtr<(Ptr<Unit>) -> Unit>，contains 为 FunPtr<(Ptr<Unit>, Double, Double) -> Int>，另有 toLocal 与 mapRect。成套函数直接操作 native 几何与引用计数，不进入 Scoop 回调、runtime、UI 状态或布局。
 
 正常返回和异常退出均释放本次借用引用。需要继续保存或交给其他线程的 native 消费者在借用结束前 retain(context)，每个拥有的引用最后 release(context) 一次；函数指针与 context 必须始终成套使用，普通 struct 复制不自动增加引用。保留的快照不借用原 Canvas、CanvasGeometry、绘制目标或 GPU；它们关闭后仍可并发只读查询，最后一个拥有者可在其线程释放。所有查询期间必须持有有效引用；框架不为这一 Unsafe 边界增加动态逃逸或线程登记。
@@ -253,6 +255,8 @@ InputArea.textInput 可变；开启使区域可聚焦，关闭只结束输入法
 frame.place 同时捕获该次 caret／revision 和区域几何，caret 的可见交集使用相同 Canvas、区域形状和真实 clip，复用 Graphics 几何查询。成功提交后才发布窗口逻辑包围矩形；不能把新的局部 caret 与旧帧变换拼接。文档修订或 caret 已变化但新帧尚未接受、窗口配置已改变、区域完全裁剪或缺席时，原生几何立即设为 unavailable。Discarded 保留旧场景，只有它仍对应当前 caret／文档时才可继续使用；原生文档快照始终由编辑器在编辑生效时独立发布。
 
 共享 caret 适配通过 window 的公共入口工作：基础接入调用 setImeCursorArea，清除调用 clearImeCursorArea；带 revision 的接入使用当前 TextInputConnection 的 publishTextInputCaret，等待原生文档与批次进度匹配后发布。没有新的帧不会重复发布已经成功接受的同一几何，旧连接的缓存不阻止新连接更新。macOS 的 AppKit 与 Windows 的 TSF 后端遵守同一连接／revision 合同，Surface 不保留忽略连接／revision 的另一套候选位置路径。
+
+`SurfaceWindow.inputHitRevision: ULong` 供消费已接受输入场景的调用方比较同一窗口的两次观察。实际命中资格、作用域层级或输入边界发生变化，以及接受的区域、层叠顺序或命中几何发生变化时推进修订。仅重新绘制相同的输入场景和丢弃候选帧可沿用既有修订。
 
 ### 6.1 组合默认行为
 

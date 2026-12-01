@@ -73,6 +73,11 @@ public class FocusTarget internal constructor(
         closed = true
         node.root.focus.cancel(this)
         reference.unbind(this)
+        for (handle in node.semanticHandles)
+            when (handle.focus) {
+                case Some(val target) -> if (target === this) handle.invalidateActivation()
+                case None -> {}
+            }
         node.root.semantics?.changed()
         var index = 0L
         while (index < node.focusTargets.size) {

@@ -1,6 +1,7 @@
 package scoop.tests.ui.scenecache
 
 import scoop.graphics.*
+import scoop.platform.time.MonotonicInstant
 import scoop.platform.time.MonotonicTimeSource
 import scoop.surface.*
 import scoop.test.*
@@ -34,6 +35,11 @@ private class UiSceneCacheTest {
 }
 
 internal class SceneCacheProbe {
+    var sampledScenes = 0
+    var readAnimation = true
+    var readClock = false
+    var sampledAlpha = 0.0
+    var sampledTime: MonotonicInstant? = None
     val revision = state(0L)
     val open = state(true)
     val anchor = LayoutAnchor()
@@ -107,6 +113,10 @@ internal class SceneCacheProbe {
     fun accepted(active: ActiveApplication) {
         when (phase) {
             case 0 -> {
+                assertEquals(1, sampledScenes)
+                assertEquals(1.0, sampledAlpha)
+                readAnimation = false
+                readClock = true
                 for (index in 0L..<2L) {
                     assertEquals(1, measures[index])
                     assertEquals(1, scenes[index])
@@ -117,6 +127,9 @@ internal class SceneCacheProbe {
             }
 
             case 1 -> {
+                assertEquals(2, sampledScenes)
+                assertTrue(sampledTime != None)
+                readClock = false
                 assertEquals(1, groupScenes)
                 assertEquals(1, scenes[0L])
                 assertEquals(1, scenes[1L])
@@ -126,6 +139,7 @@ internal class SceneCacheProbe {
             }
 
             case 2 -> {
+                assertEquals(3, sampledScenes)
                 assertEquals(Some(Rect(50.0, 20.0, 40.0, 30.0)), areas[0L]!!.visibleBounds)
                 assertEquals(Some(Point(25.0, 10.0)), areas[0L]!!.toLocal(Point(75.0, 30.0)))
                 assertEquals(50.0, overlayX)
@@ -136,6 +150,7 @@ internal class SceneCacheProbe {
             }
 
             case 3 -> {
+                assertEquals(3, sampledScenes)
                 assertEquals(Some(Rect(50.0, 20.0, 35.0, 30.0)), areas[0L]!!.visibleBounds)
                 assertEquals(Some(Rect(70.0, 20.0, 15.0, 30.0)), areas[1L]!!.visibleBounds)
                 assertEquals(0x00ff00L, overlap)

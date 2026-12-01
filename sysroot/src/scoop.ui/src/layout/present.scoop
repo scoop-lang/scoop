@@ -128,7 +128,7 @@ private fun NodeLayout.sceneElement(
                     }
                 case None -> {}
             }
-            val recorder = if (epochs.size > 0L) Some(SceneRecorder()) else None
+            val recorder = if (epochs.size > 0L) Some(ArrayList<SceneCommand>(1L)) else None
             val pass = ScenePass()
             val context = SceneContext(
                 node,
@@ -139,12 +139,12 @@ private fun NodeLayout.sceneElement(
                 scrollPath = scrollPath,
                 paintCache = paintCache,
                 epochs = epochs,
-                recorder = recorder
+                commands = recorder
             )
             try {
                 sceneCache = None
                 val version = node.sceneVersion
-                val reads = FrameReads(node, frame.time)
+                val reads = FrameReads(node, frame.time, Some(pass))
                 evaluateUi<Unit>(None, Some(reads)) { value.scene(context) }
                 if (node.active && node.root.isOpen) {
                     context.finish()
@@ -152,12 +152,12 @@ private fun NodeLayout.sceneElement(
                     node.frameInputs.setScene(inputs)
                     when (recorder) {
                         case Some(val commands) ->
-                            if (pass.cacheable && !inputs.perFrame)
+                            if (pass.cacheable)
                                 sceneCache = Some(
                                     CachedScene(
                                         version,
                                         epochs,
-                                        commands.finish(),
+                                        commands.toArray(),
                                         pass.layers.toArray(),
                                         pass.paintKeys,
                                         pass.presentedChildren

@@ -6,6 +6,7 @@ import scoop.ui.style.*
 
 internal class InputTheme(private val base: Theme) : Theme {
     var metrics = 0
+    var sceneGeometries = 0
     var inScene = false
     var hovered = false
     public override val tokens: ThemeTokens get() = base.tokens
@@ -29,6 +30,7 @@ internal class InputTheme(private val base: Theme) : Theme {
         options: SurfaceOptions,
         direction: LayoutDirection
     ): SurfaceGeometry {
+        if (inScene) sceneGeometries += 1
         hovered = visual.interaction.hovered
         return base.surfaceGeometry(bounds, visual, options, direction)
     }

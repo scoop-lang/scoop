@@ -215,6 +215,13 @@ struct SGGeometry : SGObject {
   SGBounds visible = {};
 };
 
+struct SGCapturedGeometry {
+  SGGeometry *geometry;
+  struct {
+    float left, top, right, bottom;
+  } hitBounds;
+};
+
 inline SkPoint sg_point(SGPoint p) { return {(float)p.x, (float)p.y}; }
 inline SGPoint sg_point(SkPoint p) { return {p.x(), p.y()}; }
 inline SkRect sg_rect(SGRect r) {

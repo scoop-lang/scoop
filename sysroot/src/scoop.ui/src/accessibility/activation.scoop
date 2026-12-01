@@ -3,6 +3,8 @@ package scoop.ui
 import scoop.graphics.Point
 import scoop.window.LogicalPosition
 
+private val activationFractions = [0.5, 0.25, 0.75, 0.1, 0.9]
+
 /** Runs on the normal owner publication path against the accepted input scene. */
 internal fun SemanticsHandle.refreshActivation() {
     resource.activationPoint = semanticActivation(this)
@@ -24,9 +26,8 @@ private fun semanticActivation(handle: SemanticsHandle): LogicalPosition? {
     if (visible.size.width <= 0.0 || visible.size.height <= 0.0)
         return None
     // Every candidate is tested through the actual input path, including foreground areas.
-    val fractions = [0.5, 0.25, 0.75, 0.1, 0.9]
-    for (y in fractions)
-        for (x in fractions) {
+    for (y in activationFractions)
+        for (x in activationFractions) {
             val point =
                 Point(
                     visible.origin.x + visible.size.width * x,

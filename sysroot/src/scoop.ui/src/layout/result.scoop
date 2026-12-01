@@ -104,7 +104,7 @@ internal class LayoutStore : Closeable {
         result.node.layoutRequests.add(result)
     }
     fun finish(success: Boolean) {
-        val keep = ArrayList<NodeLayout>()
+        val keep = ArrayList<NodeLayout>(results.size)
         var failure: Throwable? = None
         for (result in results) {
             val retained = if (success)

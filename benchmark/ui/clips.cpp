@@ -5,9 +5,9 @@
 extern "C" {
 int32_t scoop_graphics_canvas_save(SGCanvas *, double, bool, SGFilter *,
                                    int32_t, bool, SGRect);
-int32_t scoop_graphics_canvas_clip_rect(SGCanvas *, SGRect);
+int32_t scoop_graphics_canvas_clip_rect(SGCanvas *, SGRect, bool);
 int32_t scoop_graphics_canvas_clip_path(SGCanvas *, SGPath *);
-SGGeometry *scoop_graphics_geometry_rect(SGCanvas *, SGRect);
+SGCapturedGeometry scoop_graphics_geometry_rect(SGCanvas *, SGRect);
 int32_t scoop_graphics_geometry_hit(SGGeometry *, SGPoint);
 }
 
@@ -32,10 +32,11 @@ int main() {
             SGPath path(SkPathBuilder().addOval(sg_rect(rect)).detach());
             scoop_graphics_canvas_clip_path(&canvas, &path);
           } else {
-            scoop_graphics_canvas_clip_rect(&canvas, rect);
+            scoop_graphics_canvas_clip_rect(&canvas, rect, true);
           }
           snapshots.emplace_back(
-              scoop_graphics_geometry_rect(&canvas, {0, 0, 2048, 2048}));
+              scoop_graphics_geometry_rect(&canvas, {0, 0, 2048, 2048})
+                  .geometry);
         }
         hits +=
             scoop_graphics_geometry_hit(snapshots.back().get(), {1024, 1024});

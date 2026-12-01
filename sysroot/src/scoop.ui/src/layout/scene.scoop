@@ -27,8 +27,9 @@ public class SceneContext internal constructor(
     private val scrollPath: Array<ScrollReveal> = [],
     private val paintCache: PaintCachePolicy = PaintCachePolicy.None,
     private val epochs: Array<SceneEpoch> = [],
-    private val recorder: SceneRecorder? = None
+    private val commands: ArrayList<SceneCommand>? = None
 ) {
+    private val recorder: ArrayList<SceneCommand>? get() = if (pass.cacheable) commands else None
     private val extent = layout.metrics.size
     public val layoutDirection: LayoutDirection
         get() {
@@ -271,8 +272,9 @@ public class SceneContext internal constructor(
         try {
             return frame
                 .withState { childFrame ->
+                    // Most nested scopes record a single command with a large inline payload.
                     val commands = when (recorder) {
-                        case Some(_) -> Some(SceneRecorder())
+                        case Some(_) -> Some(ArrayList<SceneCommand>(1L))
                         case None -> None
                     }
                     val child = SceneContext(
@@ -290,7 +292,7 @@ public class SceneContext internal constructor(
                         val result = block(child)
                         when (commands) {
                             case Some(val value) ->
-                                recorder?.add(SceneCommand.Scope(value.finish()))
+                                recorder?.add(SceneCommand.Scope(value.toArray()))
                             case None -> {}
                         }
                         result

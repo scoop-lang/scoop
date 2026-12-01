@@ -24,7 +24,6 @@ internal class FrameInputs(
 ) {
     val dynamic: Boolean get() =
         animations.size > 0L || time != None || defaults.size > 0L || preferences.size > 0L
-    val perFrame: Boolean get() = animations.size > 0L || time != None
     fun changed(mark: MonotonicInstant): Boolean {
         if (frameChanged(mark))
             return true
@@ -57,7 +56,8 @@ internal class FrameInputs(
 
 internal class FrameReads(
     private val node: MountedNode,
-    private val mark: MonotonicInstant
+    private val mark: MonotonicInstant,
+    private val scene: ScenePass? = None
 ): AnimationReadObserver {
     private val animations = ArrayList<AnimationRead>()
     private val fonts = ArrayList<FontRead>()
@@ -65,7 +65,15 @@ internal class FrameReads(
     private val defaults = ArrayList<DefaultFontRead>()
     private val preferences = ArrayList<PreferenceRead>()
     private var time = false
+    // A scene that reads time or animation state cannot replay its recorded commands.
+    private fun markPerFrame() {
+        when (scene) {
+            case Some(val pass) -> pass.cacheable = false
+            case None -> {}
+        }
+    }
     public override fun read(source: AnimationSource) {
+        markPerFrame()
         for (previous in animations)
             if (previous.source === source)
                 return
@@ -78,6 +86,7 @@ internal class FrameReads(
         defaults.add(DefaultFontRead(source, source.revision))
     }
     fun readTime() {
+        markPerFrame()
         time = true
     }
     fun readPreferences(source: RootPreferences) {
@@ -230,6 +239,7 @@ internal class NodeFrameInputs(val node: MountedNode) {
                 index += 1L
             }
         }
+        if (layout.fonts.size == 0L && scene.fonts.size == 0L) return
         for (read in layout.fonts)
             bind(read.watch, true)
         for (read in scene.fonts)

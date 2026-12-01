@@ -15,34 +15,48 @@ private class SemanticPlacement(
     val generation: ULong,
     private val geometry: SemanticGeometry,
     private val order: Long,
-    private val hit: NativeGeometry,
+    private val shape: CanvasGeometry,
     val reveal: SemanticRevealPlacement
 ): Closeable {
-    private var closed = false
-    init {
+    private var ownsShape = true
+    fun apply(handle: SemanticsHandle) {
+        val previous = handle.acceptedShape
+        if (handle.acceptedOrder ==
+            order &&
+            handle.resource.geometry ==
+            Some(geometry) &&
+            (previous?.hasSameHitGeometry(shape) ?: false)
+        )
+            return
         @Unsafe
         {
-            hit.retain(hit.context)
+            shape
+                .withNativeGeometry { hit ->
+                    @Unsafe
+                    {
+                        handle
+                            .resource
+                            .setGeometry(
+                                geometry,
+                                NativeSemanticHitTest(
+                                    hit.context,
+                                    hit.retain,
+                                    hit.release,
+                                    hit.contains
+                                ),
+                                order
+                            )
+                    }
+                }
         }
-    }
-    fun apply(node: AccessibilityNode) {
-        @Unsafe
-        {
-            node.setGeometry(
-                geometry,
-                NativeSemanticHitTest(hit.context, hit.retain, hit.release, hit.contains),
-                order
-            )
-        }
+        ownsShape = false
+        handle.acceptedShape = Some(shape)
+        handle.acceptedOrder = order
+        handle.invalidateActivation()
+        previous?.close()
     }
     public override fun close() {
-        if (closed)
-            return
-        closed = true
-        @Unsafe
-        {
-            hit.release(hit.context)
-        }
+        if (ownsShape) shape.close()
     }
 }
 
@@ -90,7 +104,7 @@ internal class SemanticScene: Closeable {
         check(handle)
         @Unsafe
         {
-            captureGeometry(canvas, rect).use { shape -> append(handle, shape, path) }
+            append(handle, captureGeometry(canvas, rect), path)
         }
     }
 
@@ -98,7 +112,7 @@ internal class SemanticScene: Closeable {
         check(handle)
         @Unsafe
         {
-            captureGeometry(canvas, shape).use { value -> append(handle, value, path) }
+            append(handle, captureGeometry(canvas, shape), path)
         }
     }
 
@@ -107,37 +121,24 @@ internal class SemanticScene: Closeable {
     }
 
     private fun append(handle: SemanticsHandle, shape: CanvasGeometry, path: Array<ScrollReveal>) {
-        val visible =
-            when (shape.visibleBounds) {
+        try {
+            val visible = when (shape.visibleBounds) {
                 case Some(val bounds) -> Some(semanticRect(bounds))
                 case None -> None
             }
-        val rect = shape.bounds
-        val bounds = SemanticGeometry(semanticRect(rect), visible)
-        val revealed =
-            when (visible) {
+            val rect = shape.bounds
+            val bounds = SemanticGeometry(semanticRect(rect), visible)
+            val revealed = when (visible) {
                 case Some(val value) -> value.size.width > 0.0 && value.size.height > 0.0
                 case None -> false
             }
-        @Unsafe
-        {
-            shape.withNativeGeometry {
-                hit ->
-                val placement =
-                    SemanticPlacement(
-                        handle.generation,
-                        bounds,
-                        placements.size,
-                        hit,
-                        SemanticRevealPlacement(handle.generation, path, rect, revealed)
-                    )
-                try {
-                    placements[handle.id] = placement
-                } catch (error: Throwable) {
-                    placement.close()
-                    throw error
-                }
-            }
+            placements[handle.id] = SemanticPlacement(
+                handle.generation, bounds, placements.size, shape,
+                SemanticRevealPlacement(handle.generation, path, rect, revealed)
+            )
+        } catch (error: Throwable) {
+            shape.close()
+            throw error
         }
     }
 
@@ -148,14 +149,15 @@ internal class SemanticScene: Closeable {
         }
         when (placements[handle.id]) {
             case Some(val value) -> if (value.generation == handle.generation) {
-                value.apply(handle.resource)
+                value.apply(handle)
                 handle.revealPlacement = Some(value.reveal)
-                text[handle.id]?.apply(handle)
+                if (!(text[handle.id]?.apply(handle) ?: false))
+                    @Unsafe { handle.resource.setTextGeometry(None) }
                 return
             }
             case None -> {}
         }
-        handle.resource.geometry = None
+        handle.clearAcceptedGeometry()
         handle.revealPlacement = None
     }
 
@@ -182,13 +184,14 @@ private class SemanticTextPlacement(
             native.retain(native.context)
         }
     }
-    fun apply(handle: SemanticsHandle) {
-        if (binding.active && generation == handle.generation)
-            @Unsafe
-            {
-                handle.resource.setTextGeometry(Some(native))
-                binding.path = Some(path)
-            }
+    fun apply(handle: SemanticsHandle): Boolean {
+        if (!binding.active || generation != handle.generation) return false
+        @Unsafe
+        {
+            handle.resource.setTextGeometry(Some(native))
+            binding.path = Some(path)
+        }
+        return true
     }
     public override fun close() {
         if (closed)

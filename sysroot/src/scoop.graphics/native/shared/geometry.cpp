@@ -1,5 +1,7 @@
 #include "graphics.h"
 #include "include/pathops/SkPathOps.h"
+#include <algorithm>
+#include <limits>
 
 static SGPoint queryPoint(const SkMatrix &matrix, SGPoint point) {
   if (matrix.hasPerspective())
@@ -51,7 +53,89 @@ static int32_t clip(SGCanvas *value, const SkPath &path, bool antiAlias = true) 
     return 0;
   }
 }
-static SGGeometry *geometry(SGCanvas *value, SkPath shape) {
+// Enclose points that Skia's float inverse transform can map into the local
+// path bounds. Restrict each window axis using the other axis's entire range.
+static void restrictAxis(float &lo, float &hi, double coefficient, double other,
+                         double otherLo, double otherHi, double offset,
+                         double localLo, double localHi) {
+  if (coefficient == 0 || lo > hi)
+    return;
+  const double p = other * otherLo, q = other * otherHi;
+  const double magnitude =
+      std::abs(coefficient) *
+          std::max(std::abs(double(lo)), std::abs(double(hi))) +
+      std::max(std::abs(p), std::abs(q)) + std::abs(offset);
+  if (magnitude >= std::numeric_limits<float>::max())
+    return;
+  // Covers both rounded products and additions (or fused operations), plus
+  // subnormal results. Only reject when even that interval misses the path.
+  const double error = 8 * (std::numeric_limits<float>::epsilon() * magnitude +
+                            std::numeric_limits<float>::min());
+  const double a = ((localLo - std::max(p, q)) - offset - error) / coefficient;
+  const double b = ((localHi - std::min(p, q)) - offset + error) / coefficient;
+  const double lower = std::min(a, b), upper = std::max(a, b);
+  if (lower > hi || upper < lo) {
+    lo = 1;
+    hi = 0;
+    return;
+  }
+  if (lower > lo)
+    lo = std::nextafter(static_cast<float>(lower), -INFINITY);
+  if (upper < hi)
+    hi = std::nextafter(static_cast<float>(upper), INFINITY);
+}
+
+static SkRect windowHitBounds(const SGGeometry &value) {
+  if (!value.invertible || value.viewport.isEmpty() ||
+      (value.clips && value.clips->bounds.isEmpty()))
+    return SkRect::MakeLTRB(1, 1, 0, 0);
+  auto bounds = value.viewport;
+  if (value.clips) {
+    const auto &clip = value.clips->bounds;
+    bounds = SkRect::MakeLTRB(std::max(bounds.left(), clip.left()),
+                              std::max(bounds.top(), clip.top()),
+                              std::min(bounds.right(), clip.right()),
+                              std::min(bounds.bottom(), clip.bottom()));
+  }
+  const auto &m = value.inverse;
+  const auto shape = value.shape.getBounds();
+  if (m.hasPerspective() || value.shape.isInverseFillType() ||
+      !shape.isFinite() || bounds.left() > bounds.right() ||
+      bounds.top() > bounds.bottom())
+    return bounds;
+  // Translation is the common case. Expand the local edges before undoing
+  // the float addition, including when a large translation cancels the point.
+  if (m.isTranslate()) {
+    const auto lower = [](float edge, float offset) {
+      return std::nextafterf(std::nextafterf(edge, -INFINITY) - offset,
+                             -INFINITY);
+    };
+    const auto upper = [](float edge, float offset) {
+      return std::nextafterf(std::nextafterf(edge, INFINITY) - offset,
+                             INFINITY);
+    };
+    return SkRect::MakeLTRB(
+        std::max(bounds.left(), lower(shape.left(), m.getTranslateX())),
+        std::max(bounds.top(), lower(shape.top(), m.getTranslateY())),
+        std::min(bounds.right(), upper(shape.right(), m.getTranslateX())),
+        std::min(bounds.bottom(), upper(shape.bottom(), m.getTranslateY())));
+  }
+  float l = bounds.left(), r = bounds.right(), t = bounds.top(),
+        b = bounds.bottom();
+  restrictAxis(l, r, m.getScaleX(), m.getSkewX(), t, b, m.getTranslateX(),
+               shape.left(), shape.right());
+  restrictAxis(l, r, m.getSkewY(), m.getScaleY(), t, b, m.getTranslateY(),
+               shape.top(), shape.bottom());
+  if (l <= r) {
+    restrictAxis(t, b, m.getSkewX(), m.getScaleX(), l, r, m.getTranslateX(),
+                 shape.left(), shape.right());
+    restrictAxis(t, b, m.getScaleY(), m.getSkewY(), l, r, m.getTranslateY(),
+                 shape.top(), shape.bottom());
+  }
+  return SkRect::MakeLTRB(l, t, r, b);
+}
+
+static SGCapturedGeometry geometry(SGCanvas *value, SkPath shape) {
   try {
     auto result = std::make_unique<SGGeometry>();
     result->matrix = value->logical();
@@ -59,9 +143,11 @@ static SGGeometry *geometry(SGCanvas *value, SkPath shape) {
     result->clips = value->clips.back();
     result->shape = std::move(shape);
     result->viewport = value->viewport;
-    return result.release();
+    const auto bounds = windowHitBounds(*result);
+    return {result.release(),
+            {bounds.left(), bounds.top(), bounds.right(), bounds.bottom()}};
   } catch (...) {
-    return nullptr;
+    return {};
   }
 }
 
@@ -157,15 +243,28 @@ int32_t scoop_graphics_canvas_clip_rect(SGCanvas *value, SGRect rect,
 int32_t scoop_graphics_canvas_clip_path(SGCanvas *value, SGPath *path) {
   return clip(value, path->path);
 }
-SGGeometry *scoop_graphics_geometry_rect(SGCanvas *value, SGRect rect) {
+SGCapturedGeometry scoop_graphics_geometry_rect(SGCanvas *value, SGRect rect) {
   try {
     return geometry(value, SkPathBuilder().addRect(sg_rect(rect)).detach());
   } catch (...) {
-    return nullptr;
+    return {};
   }
 }
-SGGeometry *scoop_graphics_geometry_path(SGCanvas *value, SGPath *path) {
+SGCapturedGeometry scoop_graphics_geometry_path(SGCanvas *value, SGPath *path) {
   return geometry(value, path->path);
+}
+int32_t scoop_graphics_geometry_same(const SGGeometry *a, const SGGeometry *b) {
+  if (a->matrix != b->matrix || a->viewport != b->viewport ||
+      a->shape != b->shape)
+    return 0;
+  auto x = a->clips.get(), y = b->clips.get();
+  while (x != y) {
+    if (!x || !y || x->path != y->path)
+      return 0;
+    x = x->previous.get();
+    y = y->previous.get();
+  }
+  return 1;
 }
 int32_t scoop_graphics_geometry_hit(const SGGeometry *value, SGPoint point) {
   if (!value->invertible || !std::isfinite(point.x) || !std::isfinite(point.y))

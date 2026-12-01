@@ -24,6 +24,8 @@ internal class RootSemantics(
     private var structure = true
     private var content = true
     private var dirty = true
+    private var activationWork = true
+    private var lastHitRevision: ULong? = None
     private var closed = false
     private var drawing: SemanticScene? = None
     private var focusedArea: InputArea? = None
@@ -52,6 +54,9 @@ internal class RootSemantics(
         dirty = true
         if (!closed && root.isOpen) root.scheduleUpdate()
     }
+    fun activationsChanged() {
+        activationWork = true
+    }
     fun structureChanged() {
         structure = true
         contentChanged()
@@ -62,7 +67,9 @@ internal class RootSemantics(
     }
 
     fun publish() {
-        if (closed || !dirty || !root.isOpen || provider.isClosed) return
+        if (closed || !root.isOpen || provider.isClosed) return
+        if (!dirty && !activationWork && lastHitRevision == Some(root.surface.inputHitRevision))
+            return
         if (structure) {
             when (root.node) {
                 case Some(val value) -> {
@@ -93,8 +100,17 @@ internal class RootSemantics(
                 break
             }
         }
-        for (handle in handles)
-            if (handle.active) handle.refreshActivation()
+        val revision = root.surface.inputHitRevision
+        val routeChanged = lastHitRevision != Some(revision)
+        if (routeChanged || activationWork) {
+            for (handle in handles)
+                if (handle.active && (routeChanged || handle.activationDirty)) {
+                    handle.refreshActivation()
+                    handle.activationDirty = false
+                }
+            lastHitRevision = Some(revision)
+            activationWork = false
+        }
         provider.focused = focused
         provider.publish()
         dirty = false
@@ -221,7 +237,7 @@ internal class RootSemantics(
                         case Some(val value) -> value.apply(handle)
 
                         case None -> {
-                            handle.resource.geometry = None
+                            handle.clearAcceptedGeometry()
                             when (handle.textBinding) {
                                 case Some(val binding) -> binding.path = None;
                                 case None -> {}

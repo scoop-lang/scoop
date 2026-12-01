@@ -4,30 +4,29 @@ import scoop.graphics.*
 
 /** Independent shape, transform and clip snapshot of the same state used for drawing. */
 public class CanvasGeometry internal constructor(
-    private val resource: GraphicsResource
-): Closeable {
+    private val resource: GraphicsResource,
+    private val hitBounds: GeometryHitBounds
+) : Closeable {
     /** Window-logical bounds before clipping. */
-    public val bounds: Rect get() {
-        @Unsafe
-        {
-            val result = geometryBounds(resource.get())
-            checkRect(result)
-            return result
+    public val bounds: Rect
+        get() {
+            @Unsafe
+            {
+                val result = geometryBounds(resource.get())
+                checkRect(result)
+                return result
+            }
         }
-    }
     /** Exact shape/clip intersection bounds, including the target viewport. */
-    public val visibleBounds: Rect? get() {
-        @Unsafe
-        {
-            val result = geometryVisible(resource.get())
-            if (result.found < 0)
-                throw GraphicsException("query visible geometry")
-            return if (result.found == 0)
-                None
-            else
-                Some(result.rect)
+    public val visibleBounds: Rect?
+        get() {
+            @Unsafe
+            {
+                val result = geometryVisible(resource.get())
+                if (result.found < 0) throw GraphicsException("query visible geometry")
+                return if (result.found == 0) None else Some(result.rect)
+            }
         }
-    }
     /** Rasterizes final transformed coverage and all clips on a logical grid. */
     public fun rasterizeRegion(scale: Double = 1.0): Array<Rect> {
         checkRegionScale(scale)
@@ -40,22 +39,41 @@ public class CanvasGeometry internal constructor(
         checkPoint(windowPoint)
         @Unsafe
         {
-            return geometryHit(resource.get(), windowPoint) != 0
+            val pointer = resource.get()
+            val x = windowPoint.x.toFloat()
+            val y = windowPoint.y.toFloat()
+            if (x <
+                hitBounds.left ||
+                x >
+                hitBounds.right ||
+                y <
+                hitBounds.top ||
+                y >
+                hitBounds.bottom
+            )
+                return false
+            return geometryHit(pointer, windowPoint) != 0
+        }
+    }
+    /** Compares the shape, transform, viewport and clip paths of two open snapshots. */
+    public fun hasSameHitGeometry(other: CanvasGeometry): Boolean {
+        @Unsafe
+        {
+            return geometrySame(resource.get(), other.resource.get()) != 0
         }
     }
     /** Borrows native hit, coordinate and visible-rectangle queries independent of this resource. */
     @Unsafe
-    public fun <T> withNativeGeometry(block: (NativeGeometry) -> T): T =
-        withGeometry(resource.get(), block)
+    public fun <T> withNativeGeometry(block: (NativeGeometry) -> T): T = withGeometry(
+        resource.get(),
+        block
+    )
     public fun toLocal(windowPoint: Point): Point? {
         checkPoint(windowPoint)
         @Unsafe
         {
             val result = geometryPoint(resource.get(), windowPoint, true)
-            return if (result.found == 0)
-                None
-            else
-                Some(result.position)
+            return if (result.found == 0) None else Some(result.position)
         }
     }
     public fun toWindow(localPoint: Point): Point {
@@ -85,26 +103,39 @@ public class CanvasGeometry internal constructor(
 @Unsafe
 public fun captureGeometry(canvas: Canvas, shape: Rect): CanvasGeometry {
     checkRect(shape)
+    val captured = geometryRect(canvas.resource.get(), shape)
     return CanvasGeometry(
-        ownedGraphics(geometryRect(canvas.resource.get(), shape), "capture rectangle geometry")
+        ownedGraphics(captured.pointer, "capture rectangle geometry"),
+        captured.bounds
     )
 }
 
 /** Copies the path's native data so the snapshot survives closing the public Path. */
 @Unsafe
-public fun captureGeometry(canvas: Canvas, shape: Path): CanvasGeometry =
-    CanvasGeometry(
-        ownedGraphics(
-            geometryPath(canvas.resource.get(), shape.resource.get()),
-            "capture path geometry"
-        )
-    )
+public fun captureGeometry(canvas: Canvas, shape: Path): CanvasGeometry {
+    val captured = geometryPath(canvas.resource.get(), shape.resource.get())
+    return CanvasGeometry(ownedGraphics(captured.pointer, "capture path geometry"), captured.bounds)
+}
+
+@CLayout
+internal struct GeometryHitBounds(
+    val left: Float,
+    val top: Float,
+    val right: Float,
+    val bottom: Float
+)
+
+@CLayout
+private struct CapturedGeometry(val pointer: Ptr<Unit>?, val bounds: GeometryHitBounds)
 
 @Extern(name = "scoop_graphics_geometry_rect")
-private fun geometryRect(canvas: Ptr<Unit>, rect: Rect): Ptr<Unit>?
+private fun geometryRect(canvas: Ptr<Unit>, rect: Rect): CapturedGeometry
 
 @Extern(name = "scoop_graphics_geometry_path")
-private fun geometryPath(canvas: Ptr<Unit>, path: Ptr<Unit>): Ptr<Unit>?
+private fun geometryPath(canvas: Ptr<Unit>, path: Ptr<Unit>): CapturedGeometry
+
+@Extern(name = "scoop_graphics_geometry_same")
+private fun geometrySame(first: Ptr<Unit>, second: Ptr<Unit>): Int
 
 @Extern(name = "scoop_graphics_geometry_hit")
 private fun geometryHit(geometry: Ptr<Unit>, point: Point): Int
