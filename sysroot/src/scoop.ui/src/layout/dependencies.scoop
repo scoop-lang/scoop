@@ -33,17 +33,25 @@ internal class FrameInputs(
         return false
     }
     fun frameChanged(mark: MonotonicInstant): Boolean {
-        if (time != None && time != Some(mark))
-            return true
-        for (read in animations)
-            if (read.source.revision != read.revision)
-                return true
-        for (read in defaults)
-            if (read.source.revision != read.revision)
-                return true
-        for (read in preferences)
-            if (read.source.revision != read.revision)
-                return true
+        if (time != None && time != Some(mark)) return true
+        var index = 0L
+        while (index < animations.size) {
+            val read = animations[index]
+            if (read.source.revision != read.revision) return true
+            index += 1L
+        }
+        index = 0L
+        while (index < defaults.size) {
+            val read = defaults[index]
+            if (read.source.revision != read.revision) return true
+            index += 1L
+        }
+        index = 0L
+        while (index < preferences.size) {
+            val read = preferences[index]
+            if (read.source.revision != read.revision) return true
+            index += 1L
+        }
         return false
     }
     fun uses(watch: FontWatch): Boolean {
