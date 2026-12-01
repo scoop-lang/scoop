@@ -9,10 +9,10 @@ mod intrinsics;
 pub(super) struct ImportedBodies {
     pub functions: HashMap<mir::ExternalCallableUseId, mir::Function>,
     pub required: HashSet<mir::ExternalCallableUseId>,
-    pub dispatch: dispatch::IntrinsicDispatch,
+    pub dispatch: dispatch::InterfaceTargets,
 }
 
-pub(super) use dispatch::IntrinsicDispatch;
+pub(super) use dispatch::InterfaceTargets;
 
 impl Lowerer {
     pub(super) fn lower_imported_bodies(&mut self, module: &hir::Module) -> ImportedBodies {

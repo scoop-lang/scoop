@@ -89,7 +89,7 @@ pub(super) fn normalize(
     module: &mut mir::Module,
     selected: &mir::SelectedExternalMirSet,
     required: &Entries,
-    dispatch: &crate::imported_bodies::IntrinsicDispatch,
+    dispatch: &crate::imported_bodies::InterfaceTargets,
     expansion: &mut inline::Session,
     registry: &mut LocalValueRegistry,
 ) -> Vec<bool> {
