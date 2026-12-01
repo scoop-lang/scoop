@@ -95,13 +95,11 @@ internal fun NodeLayout.presentChildren(
     epochs: Array<SceneEpoch>,
     order: Array<Long>?
 ) {
-    when (order) {
-        case Some(val value) ->
-            for (index in value)
-                presentChild(index, frame, overlay, scrollPath, paintCache, epochs)
-        case None ->
-            for (index in 0L..<children.size)
-                presentChild(index, frame, overlay, scrollPath, paintCache, epochs)
+    val count = order?.size ?: children.size
+    var index = 0L
+    while (index < count) {
+        presentChild(order?.get(index) ?: index, frame, overlay, scrollPath, paintCache, epochs)
+        index += 1L
     }
 }
 

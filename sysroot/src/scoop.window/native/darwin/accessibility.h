@@ -101,7 +101,7 @@ typedef struct {
     NSDictionary<NSNumber *, SWAccessibilityState *> *published;
 @property(nonatomic, strong)
     NSDictionary<NSNumber *, NSArray<NSNumber *> *> *children;
-@property(nonatomic, strong) NSArray<NSNumber *> *hitOrder;
+@property(nonatomic, readonly) NSArray<NSNumber *> *hitOrder;
 @property(nonatomic, strong)
     NSMutableDictionary<NSNumber *, SWAccessibilityState *> *pending;
 @property(nonatomic, strong) NSMutableSet<NSNumber *> *removed;

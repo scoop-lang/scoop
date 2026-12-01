@@ -202,10 +202,26 @@ Apple M4 Pro、macOS 27.2.1、arm64 release，同一窗口和屏幕缩放。基�
 
 本机 release 的组件库 295 项、Gallery 24 项、交互与相关布局套件 18 项共 337 项通过。两个滑块位置的截图均与基线逐字节相同，各有 114 条无障碍节点记录逐项相同。本机研究目录下的 `frame-wide/action-measure-x9s7006_/` 保留逐次计数、分配栈和 Instruments 录制。
 
+## 帧内索引循环与 macOS 无障碍命中顺序
+
+以 `162d8c8a7` 为基线。语义文字子项比较、布局子节点呈现和输入活动快照比较改用下标遍历。macOS 在 AppKit 第一次按坐标命中时，按已发布树的场景顺序和节点 ID 建立索引。已排序的节点列表可跨发布复用，精确命中读取当前节点几何。可命中成员增删或成员的场景顺序改变时丢弃旧索引，再次查询时重建。[语义文字子项](../../sysroot/src/scoop.window/src/accessibility/text_children.scoop) · [子节点呈现](../../sysroot/src/scoop.ui/src/layout/present.scoop) · [输入活动快照](../../sysroot/src/scoop.surface/src/shared/input/activity.scoop) · [AppKit 命中索引](../../sysroot/src/scoop.window/native/darwin/accessibility.m)
+
+本机 macOS arm64 Gallery，每轮按 60 Hz 发送 540 次系统拖动，音量从 35% 到 67%，保留 70 项目录。普通 release 使用六对独立进程，交替先后顺序，按每轮实际呈现帧数计算。下表分别给出两个版本的中位数，变化率按同一轮配对后取中位数。
+
+| 整帧指标 | 改前 | 改后 | 配对变化 | 降低轮数 |
+| --- | ---: | ---: | ---: | ---: |
+| 托管分配 MB/帧 | 1.354 | 1.290 | −4.76% | 6/6 |
+| 进程 CPU ms/帧 | 6.089 | 5.962 | −3.12% | 4/6 |
+
+逐笔分配追踪覆盖改前 590 帧、改后 593 帧，记录字节数分别与 runtime 同区间计数一致。三个调用点原先直接产生的 `LongRange` 与 `LongRangeIterator` 分别占 26.8、15.4、13.8 kB/帧，合计 1,167 个对象/帧。改后三处均为零。此前的固定重绘记录中，前两处分别为 20,736 和 16,896 B/帧。
+
+两版各取得两次完整的 Instruments 录制，采样间隔 1 ms。一次停止超时的录制已重跑。改前 1,182 帧中有 311 个排序比较器样本，占主线程运行样本的 5.88%，改后 1,177 帧中有 0 个。原生无障碍提交栈含子调用的采样 CPU 从约 0.361 降至 0.042 ms/帧。另在拖动过程中主动发起 54 次系统坐标查询，并核对首尾把手与搜索框，全部命中相同目标。
+
+本机 release 的窗口无障碍、语义发布、输入活动与路由、场景缓存、文字及布局共 22 项定向测试通过。新增断言覆盖等长文字子项的范围变化，以及连续两次发布后还有待发布修改时的首次 AppKit 命中。滑块在 35% 和 67% 时的截图均与基线逐字节一致，各 114 条无障碍记录逐项一致。本机研究目录 `frame-wide/frame-index-hit-ISMZGscg/` 保留逐轮数据、分配栈与 Instruments 录制。[窗口命中回归](../../sysroot/src/scoop.window/tests-cones/accessibility/test-darwin/geometry.scoop) · [文字子项回归](../../sysroot/src/scoop.window/tests/semantic_publication.scoop)
+
 ## 下一批候选
 
 - **节点进入场景时的准备工作。** 改后每个固定帧仍有 182 次创建场景上下文。上下文、帧依赖读取和命令记录等直接初始化合计 138 kB/帧，拖动时为 140 kB/帧。可继续测量实际录制、提前失去缓存资格及有效重放的节点，再决定哪些准备可延后。[节点场景入口](../../sysroot/src/scoop.ui/src/layout/present.scoop)
-- **子节点索引循环。** 改后固定重绘中，`sameSemanticTextChildren` 的范围及迭代器为 20,736 B/帧，`presentChildren` 为 16,896 B/帧。[语义文字比较](../../sysroot/src/scoop.window/src/accessibility/text_children.scoop) · [呈现子节点](../../sysroot/src/scoop.ui/src/layout/present.scoop)
 - **按用途设置列表容量。** 改后固定重绘的 `ArrayList.grow` 共 23.2 kB/帧，约 202 次，其中动画依赖占 9.0 kB，绘制键占 6.6 kB。滑块拖动中共 79.3 kB/帧，其中输入路由的 `InputScope` 后备数组占 32.8 kB。预留容量时应把初始后备数组一起计入。[列表增长策略](../../sysroot/src/scoop.core/src/array_list.scoop) · [输入路径](../../sysroot/src/scoop.surface/src/shared/input/scene.scoop)
 
 ## 验证与复测

@@ -37,17 +37,18 @@ internal class InputActivitySnapshot(
     fun same(other: InputActivitySnapshot): Boolean {
         if (boundaries.size != other.boundaries.size || contacts.size != other.contacts.size)
             return false
-        for (index in 0L ..< boundaries.size)
-            if (boundaries[index] !== other.boundaries[index])
-                return false
-        for (index in 0L ..< contacts.size)
-            if (
-                contacts[index].id !=
-                    other.contacts[index].id ||
-                    contacts[index].scope !==
-                    other.contacts[index].scope
-            )
-                return false
+        var index = 0L
+        while (index < boundaries.size) {
+            if (boundaries[index] !== other.boundaries[index]) return false
+            index += 1L
+        }
+        index = 0L
+        while (index < contacts.size) {
+            val contact = contacts[index]
+            val otherContact = other.contacts[index]
+            if (contact.id != otherContact.id || contact.scope !== otherContact.scope) return false
+            index += 1L
+        }
         return sameScope(focus, other.focus) &&
             sameScope(press, other.press) &&
             sameScope(scroll, other.scroll) &&

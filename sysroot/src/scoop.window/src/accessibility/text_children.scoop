@@ -9,11 +9,12 @@ internal fun sameSemanticTextChildren(
     a: Array<SemanticTextChild>,
     b: Array<SemanticTextChild>
 ): Boolean {
-    if (a.size != b.size)
-        return false
-    for (index in 0L ..< a.size)
-        if (a[index] != b[index])
-            return false
+    if (a.size != b.size) return false
+    var index = 0L
+    while (index < a.size) {
+        if (a[index] != b[index]) return false
+        index += 1L
+    }
     return true
 }
 

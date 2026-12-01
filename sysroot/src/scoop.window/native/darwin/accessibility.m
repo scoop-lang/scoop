@@ -122,7 +122,30 @@
 }
 @end
 
+@interface SWAccessibilityTree ()
+@property(nonatomic, strong) NSArray<NSNumber *> *cachedHitOrder;
+@end
+
 @implementation SWAccessibilityTree
+- (NSArray<NSNumber *> *)hitOrder {
+  if (!_cachedHitOrder) {
+    NSDictionary<NSNumber *, SWAccessibilityState *> *states = self.published;
+    NSMutableArray<NSNumber *> *numbers = [NSMutableArray new];
+    for (NSNumber *number in states)
+      if (states[number].hit)
+        [numbers addObject:number];
+    _cachedHitOrder = [numbers sortedArrayUsingComparator:^NSComparisonResult(
+                                   NSNumber *left, NSNumber *right) {
+      int64_t a = states[left].data.scene_order;
+      int64_t b = states[right].data.scene_order;
+      return a < b   ? NSOrderedAscending
+             : a > b ? NSOrderedDescending
+                     : [left compare:right];
+    }];
+  }
+  return _cachedHitOrder;
+}
+
 - (SWAccessibilityNode *)element:(int64_t)number {
   if (self.closed)
     return nil;
@@ -164,7 +187,6 @@ SWResult scoop_window_accessibility_create(void *window,
       tree.context = context;
       tree.published = @{};
       tree.children = @{};
-      tree.hitOrder = @[];
       tree.elements = [NSMutableDictionary new];
       tree.retiring = [NSMutableSet new];
       tree.rootState = [SWAccessibilityState new];
@@ -534,22 +556,6 @@ static void notify(id node, SWAccessibilityState *old,
   notifyGeometry(node, old, next);
 }
 
-static NSArray<NSNumber *> *
-hitIndex(NSDictionary<NSNumber *, SWAccessibilityState *> *states) {
-  NSMutableArray<NSNumber *> *numbers = [NSMutableArray new];
-  for (NSNumber *number in states)
-    if (states[number].hit)
-      [numbers addObject:number];
-  return [numbers sortedArrayUsingComparator:^NSComparisonResult(
-                      NSNumber *left, NSNumber *right) {
-    int64_t a = states[left].data.scene_order;
-    int64_t b = states[right].data.scene_order;
-    return a < b   ? NSOrderedAscending
-           : a > b ? NSOrderedDescending
-                   : [left compare:right];
-  }];
-}
-
 int64_t scoop_window_accessibility_commit(void *pointer, int64_t focused) {
   @autoreleasepool {
     @try {
@@ -561,26 +567,33 @@ int64_t scoop_window_accessibility_commit(void *pointer, int64_t focused) {
       NSDictionary<NSNumber *, SWAccessibilityState *> *changes = tree.pending;
       NSSet<NSNumber *> *removed = tree.removed;
       NSMutableDictionary *next = [previous mutableCopy];
-      for (NSNumber *number in removed)
+      NSArray<NSNumber *> *hitOrder = tree.cachedHitOrder;
+      for (NSNumber *number in removed) {
+        if (hitOrder && previous[number].hit)
+          hitOrder = nil;
         [next removeObjectForKey:number];
+      }
       [next addEntriesFromDictionary:changes];
       BOOL orderChanged = removed.count != 0;
-      BOOL hitOrderChanged = removed.count != 0;
       for (NSNumber *number in changes) {
         SWAccessibilityState *old = previous[number];
         SWAccessibilityState *value = changes[number];
         SWAccessibilityData before = old ? old.data : (SWAccessibilityData){0};
         orderChanged |= !old || before.parent != value.data.parent ||
                         before.order != value.data.order;
-        hitOrderChanged |= (old.hit == nil) != (value.hit == nil) ||
-                           before.scene_order != value.data.scene_order;
+        if (hitOrder) {
+          BOOL wasHit = old.hit != nil;
+          BOOL isHit = value.hit != nil;
+          if (wasHit != isHit ||
+              (isHit && before.scene_order != value.data.scene_order))
+            hitOrder = nil;
+        }
       }
       NSDictionary *children = orderChanged ? childIndex(next) : tree.children;
-      NSArray *hits = hitOrderChanged ? hitIndex(next) : tree.hitOrder;
       int64_t oldFocus = tree.focused;
       tree.published = next;
       tree.children = children;
-      tree.hitOrder = hits;
+      tree.cachedHitOrder = hitOrder;
       tree.focused = focused;
       BOOL rootChanged = sw_accessibility_collections_commit(
           tree, previous, changes, removed, oldFocus);
@@ -654,7 +667,7 @@ void scoop_window_accessibility_close(void *pointer) {
   [tree.retiring removeAllObjects];
   tree.published = @{};
   tree.children = @{};
-  tree.hitOrder = @[];
+  tree.cachedHitOrder = nil;
   tree.pending = nil;
   tree.removed = nil;
 }
