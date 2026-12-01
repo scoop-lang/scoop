@@ -58,7 +58,7 @@ internal class DecorationGeometry : Closeable {
             close()
             return None
         }
-        val nextInput = OutlineInput(outline, insets, hasBorder && edges.uniformColor() == None)
+        val nextInput = OutlineInput(outline, insets, hasBorder && edges.hasMixedColors())
         if (input == Some(nextInput)) return current
         val next = decorationPaths(nextInput, edges)
         val previous = current

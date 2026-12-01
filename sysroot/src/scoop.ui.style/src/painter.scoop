@@ -246,28 +246,25 @@ public class StylePainter public constructor() : Closeable {
         val paths = drawing.paths ?: return
         val ring = paths.border ?: return
         val edges = physicalEdges(drawing.style, drawing.direction)
-        when (edges.uniformColor()) {
-            case Some(val color) -> canvas.drawPath(ring, Paint(color))
-            case None ->
-                canvas
-                    .withState { local ->
-                        local.clipRect(bounds)
-                        local.saveLayer(bounds = Some(bounds))
-                        val colors = edges.values()
-                        for (index in 0L..<paths.regions.size) {
-                            if (colors[index].width == 0.0) continue
-                            // Sum disjoint antialias coverage without darkening their shared joins.
-                            local.saveLayer(blendMode = BlendMode.Plus, bounds = Some(bounds))
-                            local.drawPath(paths.regions[index], Paint(colors[index].color))
-                            local.restore()
-                        }
-                        // Apply one common rounded ring to the assembled colors.
-                        local.saveLayer(blendMode = BlendMode.DstIn, bounds = Some(bounds))
-                        local.drawPath(ring, Paint(Color.White))
-                        local.restore()
-                        local.restore()
-                    }
+        if (paths.regions.size == 0L) {
+            canvas.drawPath(ring, Paint(edges.uniformRingColor()))
+            return
         }
+        canvas
+            .withState { local ->
+                local.clipRect(bounds)
+                local.saveLayer(bounds = Some(bounds))
+                // The regions are built in the same physical order as the edges.
+                local.drawBorderRegion(bounds, paths.regions[0L], edges.left)
+                local.drawBorderRegion(bounds, paths.regions[1L], edges.top)
+                local.drawBorderRegion(bounds, paths.regions[2L], edges.right)
+                local.drawBorderRegion(bounds, paths.regions[3L], edges.bottom)
+                // Apply one common rounded ring to the assembled colors.
+                local.saveLayer(blendMode = BlendMode.DstIn, bounds = Some(bounds))
+                local.drawPath(ring, Paint(Color.White))
+                local.restore()
+                local.restore()
+            }
     }
 
     public override fun close() {
@@ -281,4 +278,12 @@ public class StylePainter public constructor() : Closeable {
         failure = cleanupStyle(failure) { glassFilters.close() }
         throwStyle(failure)
     }
+}
+
+private fun Canvas.drawBorderRegion(bounds: Rect, path: Path, edge: BorderEdge) {
+    if (edge.width == 0.0) return
+    // Sum disjoint antialias coverage without darkening their shared joins.
+    saveLayer(blendMode = BlendMode.Plus, bounds = Some(bounds))
+    drawPath(path, Paint(edge.color))
+    restore()
 }

@@ -7,6 +7,82 @@ import scoop.ui.LayoutDirection
 @Test
 private class StyleBorderTest {
     @Test
+    fun `only painted edges participate in border color classification`() {
+        val red = Color(1.0, 0.0, 0.0)
+        val choices = [
+            BorderEdge(0.0, Color.White),
+            BorderEdge(-0.0, red),
+            BorderEdge(1.0, red),
+            BorderEdge(4.0, red),
+            BorderEdge(2.0, red.withAlpha(0.5)),
+            BorderEdge(1.0, Color.Transparent)
+        ]
+        for (left in choices)
+            for (top in choices)
+                for (right in choices)
+                    for (bottom in choices) {
+                        val edges = BorderEdges(left, top, right, bottom)
+                        val colors = ArrayList<Color>()
+                        for (edge in [left, top, right, bottom])
+                            if (edge.width != 0.0) colors.add(edge.color)
+                        var mixed = false
+                        for (color in colors)
+                            if (color != colors[0L]) mixed = true
+                        assertEquals(mixed, edges.hasMixedColors())
+                        if (colors.size > 0L && !mixed)
+                            assertEquals(colors[0L], edges.uniformRingColor())
+                    }
+    }
+
+    @Test
+    fun `a reused border painter follows uniform and partitioned recolors at fixed widths`() {
+        val red = Color(1.0, 0.0, 0.0)
+        val blue = Color(0.0, 0.0, 1.0)
+        val top = [red, blue, red, blue, red]
+        val bottom = [red, blue, blue, red, red]
+        val bounds = Rect(2.0, 2.0, 20.0, 20.0)
+        StylePainter()
+            .use { painter ->
+                RasterSurface(24, 24)
+                    .use { surface ->
+                        for (i in 0L..<top.size) {
+                            val value = style {
+                                border = Some(
+                                    Border
+                                        .Physical(
+                                            BorderEdges(
+                                                BorderEdge(0.0, Color.White), BorderEdge(
+                                                    4.0,
+                                                    top[i]
+                                                ),
+                                                BorderEdge(), BorderEdge(4.0, bottom[i])
+                                            )
+                                        )
+                                )
+                            }
+                            surface
+                                .draw { canvas ->
+                                    canvas.clear(Color.Transparent)
+                                    painter.paint(canvas, bounds, value) { _ -> }
+                                }
+                            val pixels = surface.readPixels()
+                            assertEquals(
+                                (top[i].red * 255.0).toInt(),
+                                channel(pixels, 24, 12, 3, 0)
+                            )
+                            assertEquals(
+                                (bottom[i].blue * 255.0).toInt(),
+                                channel(pixels, 24, 12, 20, 2)
+                            )
+                            assertEquals(255, channel(pixels, 24, 12, 3, 3))
+                            assertEquals(255, channel(pixels, 24, 12, 20, 3))
+                            assertEquals(0, channel(pixels, 24, 3, 12, 3))
+                        }
+                    }
+            }
+    }
+
+    @Test
     fun `logical edges and corners resolve once without changing physical descriptions`() {
         val border =
             Border.Logical(

@@ -27,19 +27,25 @@ public struct BorderEdges(
         result.totals()
         return result
     }
-    internal fun values(): Array<BorderEdge> = [left, top, right, bottom]
-    internal fun uniformColor(): Color? {
-        var result: Color? = None
-        for (edge in values()) {
-            if (edge.width == 0.0)
-                continue
-            when (result) {
-                case Some(val color) -> if (color != edge.color)
-                    return None
-                case None -> result = Some(edge.color)
-            }
+    internal fun hasMixedColors(): Boolean {
+        var previous = left
+        if (top.width != 0.0) {
+            if (previous.width != 0.0 && previous.color != top.color) return true
+            previous = top
         }
-        return result
+        if (right.width != 0.0) {
+            if (previous.width != 0.0 && previous.color != right.color) return true
+            previous = right
+        }
+        return bottom.width != 0.0 && previous.width != 0.0 && previous.color != bottom.color
+    }
+
+    // A uniform ring has at least one nonzero edge; its color belongs to the current style.
+    internal fun uniformRingColor(): Color {
+        if (left.width != 0.0) return left.color
+        if (top.width != 0.0) return top.color
+        if (right.width != 0.0) return right.color
+        return bottom.color
     }
 }
 
