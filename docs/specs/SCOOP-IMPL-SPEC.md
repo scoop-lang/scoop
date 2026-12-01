@@ -470,7 +470,7 @@ release 默认启用 MIR 优化，debug 保留未优化的完整 MIR；两种模
 
 已知装箱值或 final intrinsic class 的接口调用，也可消费 concrete HIR 中同一 exact owner／typed interface slot 的完整实现选择；这些语义关系随已使用类型保留，不要求在 consumer 重建 provider 的物理 itable。选中外部 primitive intrinsic 时保留其操作身份及完整签名，以原 primitive 下降生成优化正文；装箱 receiver 显式解箱，实参和结果必须匹配已选实现的 exact 类型。该正文与本地 intrinsic 一样强制展开，包含除零异常准备，不受普通内联策略影响；未知实际类型或不匹配的调用继续原动态分派。
 
-自动内联处理本 Cone 已有完整 concrete 正文的非递归 callable，包括本地物化的外部泛型和普通 adapter；也可消费依赖公开的普通非泛型可移植正文。后者复用 shared-source 的可移植 HIR 正文格式，保留提供方声明身份，经 hir-lower 成为独立的完整 concrete 优化正文，经 mir-lower 的原正文下降和 CFG 构造进入同一内联成本模型。优化正文不是当前 Cone 的函数定义，不产生外部 Strong 的副本；没有正文或未选中展开时仍调用原外部入口。普通正文选择可完整移植的标量／值计算、字符串常量、字段读写、构造表达式、分支、while／do-while 与局部 break／continue、GC-free place 取址及 typed pointer cast／offset／load／store、普通调用；closure、Context、协程和局部异常处理仍保留外部调用。循环 target、条件 setup、pointer 的 exact pointee、读写及取址 local 身份复用既有可移植正文和 MIR 克隆规则，保留原求值顺序、循环 poll、异常和 GC 语义；取址存储属于该次展开产生的独立 local，不延伸其生命周期或引入 managed root。字符串保留提供方常量身份，字段与构造器使用原 typed 引用；字段 receiver 和构造实参按原顺序各求值一次，写屏障、异常、初始化与发布语义沿用普通下降。该选择不改变语言可用性或公共签名。
+自动内联处理本 Cone 已有完整 concrete 正文的非递归 callable，包括本地物化的外部泛型和普通 adapter；也可消费依赖公开的普通非泛型可移植正文。后者复用 shared-source 的可移植 HIR 正文格式，保留提供方声明身份，经 hir-lower 成为独立的完整 concrete 优化正文，经 mir-lower 的原正文下降和 CFG 构造进入同一内联成本模型。优化正文不是当前 Cone 的函数定义，不产生外部 Strong 的副本；没有正文或未选中展开时仍调用原外部入口。普通正文选择可完整移植的标量／值计算、字符串常量、字段读写、构造表达式、分支、while／do-while 与局部 break／continue、GC-free place 取址及 typed pointer cast／offset／load／store、普通调用和同步函数值调用。if／when 的条件、模式、guard、分支及 try／catch／finally 的子正文均按相同规则选择。导入的函数值调用保留已决议的函数签名和实参求值顺序，异常路径保留 catch 的顺序、绑定及 finally 的清理时机。调用方能否展开包装、去除闭包分配，由 2.19 的 MIR 调用点决策。创建新闭包、Context 或协程等不在本选择范围内的正文仍调用外部入口。循环 target、条件 setup、pointer 的 exact pointee、读写及取址 local 身份复用既有可移植正文和 MIR 克隆规则，保留原求值顺序、循环 poll、异常和 GC 语义；取址存储属于该次展开产生的独立 local，不延伸其生命周期或引入 managed root。字符串保留提供方常量身份，字段与构造器使用原 typed 引用；字段 receiver 和构造实参按原顺序各求值一次，写屏障、异常、初始化与发布语义沿用普通下降。该选择不改变语言可用性或公共签名。
 
 上述普通优化正文同时适用于顶层函数、名义类型的普通方法及属性访问器；声明的源码种类不构成顶层限定。只有完整正文的 owner 与 callable 类型实参均为空时才作为非泛型优化正文导入；泛型宿主及泛型成员继续使用已有具体化路径。成员的 receiver 从原可移植正文与名义声明取得，作为完整调用签名的首个实参下降，访问器保留独立的 typed accessor identity；不把实例成员改成无 receiver 的顶层函数。字段、继承/default 选择、调用 effect 和参数／结果表示沿原绑定传递，取得正文不授权去虚拟化未知动态调用或扩大源码可见性。导出仅判断当前可移植正文所支持的结构，不以节点数量预先决定 consumer 的内联收益；移除旧的 96 节点尺寸过滤。已导出正文引用的普通 helper 若同样可完整移植，沿现有 typed callable 依赖队列递归携带其正文；队列按真实声明去重并终止递归依赖，不把内部可见性改变为源码可见性。消费方可在内联暴露该调用点后继续按原成本模型评估，不能只导出第一层包装。消费方同步完成新发现的普通 callable 正文，只处理新增依赖使用，复用已完成的签名与正文；不能因只扫描一次而遗漏后续 helper。导入后的调用可保留已完整绑定的 imported callable application，包括原有 intrinsic 声明；该表示变化不使原本可移植的正文失去资格，下降继续使用其真实 typed 身份及签名。导出选择对各 profile 一致，实际自动内联仍为 release 默认能力；复用已有 shared-source 格式与 provider 物理入口，没有优化正文的相容旧库保持外部调用。
 
@@ -480,9 +480,9 @@ release 默认启用 MIR 优化，debug 保留未优化的完整 MIR；两种模
 
 递归 SCC、无正文的外部 Strong、native／callback／gateway 和无法完整重写的特定 EH／Context／协程控制流保留调用。内联重分配 local、value、block 和临时存储身份，连接 return／异常出口，保留实参各求值一次、独立按值 place、位置、初始化发布和清理。Managed、分配或可能抛异常本身不构成拒绝理由；不复制后端 root/frame plan，站点由后续 LIR 统一形成。导入正文的局部值仅在实际展开时取得 caller 的新身份，候选之间以本地函数或外部 callable 的不同 typed id 区分，防止跨 Cone 调用环反复展开。
 
-含 EH 的普通正文可以按 2.19 的调用点事实先消除已经证明不可达的异常路径；只有剩余正文可由现有内联器完整展开时才入选。原生异常状态、重抛与清理的残余路径仍保留原调用，不通过共享函数内异常槽模拟新的内联异常作用域。
+含 EH 的普通正文可以按 2.19 的调用点事实先消除已经证明不可达的异常路径。展开剩余路径时，为每次调用分配独立异常状态，按 2.19 组合 callee 的 landing pad、catch、清理与 caller 的异常出口。
 
-首版克隆不含自身 landing pad／catch／resume 协议的普通 CFG；callee 的可能抛出操作与显式 throw 继承调用点的异常出口，caller 已有 catch／finally 可以继续承接异常。依赖函数局部异常槽的 callee 及协程执行入口保留调用。克隆产生的局部值属于 caller 的新 SyntheticValue 身份，所有形参先取得独立局部副本；常量折叠只处理可证明无副作用的布尔与整数运算，整数保留对应 MIR 运算的精确位宽与符号规则。地址可见的 local 不参与常量替换。Managed callee 的循环保留 poll 标记，NoGC callee 的循环内联到 Managed caller 后也不得新增 poll。
+克隆产生的局部值属于 caller 的新 SyntheticValue 身份，所有形参先取得独立局部副本；常量折叠只处理可证明无副作用的布尔与整数运算，整数保留对应 MIR 运算的精确位宽与符号规则。地址可见的 local 不参与常量替换。Managed callee 的循环保留 poll 标记，NoGC callee 的循环内联到 Managed caller 后也不得新增 poll。
 
 多个内联 return 先写入独立的汇合临时值，再在 continuation 初始化原调用结果；不得把原本稳定的结果 local 改为可重复赋值的身份，破坏其后 variant test／payload projection 的关系。优化删除引用后，已选外部 callable 声明目录可以保留未使用项及其稳定索引；声明的完整签名仍保留，实际链接成员由对象中的真实引用选择，不因目录项无调用而拒绝合法 MIR。
 

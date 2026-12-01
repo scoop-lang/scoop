@@ -1,5 +1,6 @@
 """Inspect actual callers, retaining unknown effects and enclosing handlers."""
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -55,7 +56,25 @@ if release:
     assert "landing_pad" in body("cleanupFailure")
     assert "ClosureAlloc" in body("bodyFailure") and calls_use(body("bodyFailure"))
     assert calls_use(body("unresolved"))
-    assert re.search(r"^      call .*external\d+ direct", body("opaqueGuarded"), re.M)
+    assert "      call " not in body("externalCleanup")
+    report = json.loads(path.with_name("optimizations.json").read_text())
+
+    def external_estimates(caller, callee):
+        local = next(f["id"] for f in report["functions"] if f["name"] == caller)
+        external = next(f["id"] for f in report["external_callables"] if f["name"] == callee)
+        return [
+            event
+            for event in report["events"]
+            if event["pass"] == "inline"
+            and event["site"]["function"] == local
+            and event["target"].get("callee") == {"kind": "external", "id": external}
+            and event["estimate"] is not None
+        ]
+
+    for caller, callee in (("gated", "ifPositive"), ("normalCallback", "withHandler")):
+        assert any(e["outcome"].startswith("inlined") for e in external_estimates(caller, callee))
+        assert "ClosureAlloc" not in body(caller), caller
+    assert external_estimates("throwingCallback", "withHandler")
     # The returned object is the only live root at both collections; eliminated
     # closure locals must not turn into extra roots merely because they remain declared.
     retained_id = next(

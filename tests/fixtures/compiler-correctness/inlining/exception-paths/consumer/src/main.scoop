@@ -3,8 +3,7 @@ package dev.performance.resources
 import dev.performance.resources.provider.*
 
 fun check(value: Boolean) {
-    if (!value)
-        throw IllegalStateException()
+    if (!value) throw IllegalStateException()
 }
 
 class Marker(var value: Int)
@@ -23,9 +22,33 @@ fun importedGuarded(value: Int): Int {
     return result * 100 + marker.value
 }
 
-fun opaqueGuarded(value: Int): Int = opaque(value)
+fun externalCleanup(value: Int): Int = cleanupLeaf(value)
 
-class FailingLease(val failure: Throwable): Disposable {
+fun gated(log: CallbackLog, value: Int?): Int = ifPositive(value) { number ->
+    log.calls += 1
+    number + 1
+}
+
+fun normalCallback(log: CallbackLog): Int = withHandler(log) { 19 }
+
+fun throwingCallback(log: CallbackLog, failure: Throwable): Int = withHandler(log) { throw failure }
+
+fun verifyCallbacks(failure: Throwable) {
+    val log = CallbackLog(0, 0)
+    check(gated(log, None) == 0 && gated(log, Some(0)) == -1 && log.calls == 0)
+    check(gated(log, Some(3)) == 4 && log.calls == 1)
+    check(normalCallback(log) == 19 && log.cleanups == 1)
+    check(throwingCallback(log, IllegalArgumentException()) == -2 && log.cleanups == 2)
+    try {
+        throwingCallback(log, failure)
+    } catch (actual: Throwable) {
+        check(actual === failure && log.cleanups == 3)
+        return
+    }
+    check(false)
+}
+
+class FailingLease(val failure: Throwable) : Disposable {
     public override fun dispose() {
         throw failure
     }
@@ -64,7 +87,7 @@ fun escapingPayload(value: Int): Payload {
     return payload
 }
 
-class CollectingLease: Disposable {
+class CollectingLease : Disposable {
     public override fun dispose() {
         gcCollect()
     }
@@ -78,26 +101,15 @@ fun retainedReference(value: Int): Int {
     return result.value
 }
 
-class CleanupCounter(var value: Int)
-
-fun protectedCallback(counter: CleanupCounter, body: () -> Int): Int {
-    try {
-        return body()
-    } finally {
-        counter.value += 1
-    }
-}
-
 fun protectedLoop(failure: Throwable): Int {
-    val counter = CleanupCounter(0)
+    val counter = CallbackLog(0, 0)
     var sum = 0
     var index = 0
     while (index < 16) {
         val current = index
         try {
             sum += protectedCallback(counter) {
-                if (current % 2 == 0)
-                    throw failure
+                if (current % 2 == 0) throw failure
                 current
             }
         } catch (actual: Throwable) {
@@ -106,7 +118,7 @@ fun protectedLoop(failure: Throwable): Int {
         }
         index += 1
     }
-    return counter.value * 10000 + sum
+    return counter.cleanups * 10000 + sum
 }
 
 fun nestedCleanup(first: Throwable, second: Throwable, transient: Throwable): Boolean {
@@ -141,7 +153,8 @@ fun main() {
     }
     check(importedGuarded(7) == 1108)
     check(importedGuarded(-9) == -508)
-    check(opaqueGuarded(7) == 11)
+    check(externalCleanup(7) == 11)
+    verifyCallbacks(failure)
     check(cleanupFailure(failure))
     check(bodyFailure(failure))
     check(unresolved(Lease(0L), { 19 }) == 19)
