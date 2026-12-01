@@ -6,6 +6,7 @@ import scoop.graphics.*
 public class CanvasGeometry internal constructor(
     private val resource: GraphicsResource
 ): Closeable {
+    private var hitBounds: NativeHitBounds? = None
     /** Window-logical bounds before clipping. */
     public val bounds: Rect get() {
         @Unsafe
@@ -40,7 +41,24 @@ public class CanvasGeometry internal constructor(
         checkPoint(windowPoint)
         @Unsafe
         {
-            return geometryHit(resource.get(), windowPoint) != 0
+            val pointer = resource.get()
+            val bounds = when (hitBounds) {
+                case Some(val known) -> known
+
+                case None -> {
+                    val known = geometryHitBounds(pointer)
+                    hitBounds = Some(known)
+                    known
+                }
+            }
+            if (bounds.translated != 0) {
+                // Match Skia's inverse translation in scalar precision, including rounded edges.
+                val x = windowPoint.x.toFloat() + bounds.dx
+                val y = windowPoint.y.toFloat() + bounds.dy
+                if (x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom)
+                    return false
+            }
+            return geometryHit(pointer, windowPoint) != 0
         }
     }
     /** Borrows native hit, coordinate and visible-rectangle queries independent of this resource. */
@@ -105,6 +123,20 @@ private fun geometryRect(canvas: Ptr<Unit>, rect: Rect): Ptr<Unit>?
 
 @Extern(name = "scoop_graphics_geometry_path")
 private fun geometryPath(canvas: Ptr<Unit>, path: Ptr<Unit>): Ptr<Unit>?
+
+@CLayout
+private struct NativeHitBounds(
+    val translated: Int,
+    val dx: Float,
+    val dy: Float,
+    val left: Float,
+    val top: Float,
+    val right: Float,
+    val bottom: Float
+)
+
+@Extern(name = "scoop_graphics_geometry_hit_bounds")
+private fun geometryHitBounds(geometry: Ptr<Unit>): NativeHitBounds
 
 @Extern(name = "scoop_graphics_geometry_hit")
 private fun geometryHit(geometry: Ptr<Unit>, point: Point): Int

@@ -167,6 +167,23 @@ SGGeometry *scoop_graphics_geometry_rect(SGCanvas *value, SGRect rect) {
 SGGeometry *scoop_graphics_geometry_path(SGCanvas *value, SGPath *path) {
   return geometry(value, path->path);
 }
+struct SGHitBounds {
+  int32_t translated;
+  float dx, dy, left, top, right, bottom;
+};
+SGHitBounds scoop_graphics_geometry_hit_bounds(const SGGeometry *value) {
+  if (!value->invertible || !value->inverse.isTranslate() ||
+      value->shape.isInverseFillType())
+    return {};
+  const auto bounds = value->shape.getBounds();
+  return {1,
+          value->inverse.getTranslateX(),
+          value->inverse.getTranslateY(),
+          bounds.left(),
+          bounds.top(),
+          bounds.right(),
+          bounds.bottom()};
+}
 int32_t scoop_graphics_geometry_hit(const SGGeometry *value, SGPoint point) {
   if (!value->invertible || !std::isfinite(point.x) || !std::isfinite(point.y))
     return 0;

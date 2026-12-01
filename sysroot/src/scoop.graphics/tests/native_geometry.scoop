@@ -7,6 +7,53 @@ import scoop.tests.graphics.queryNativeGeometry
 @Test
 private class NativeGeometryTest {
     @Test
+    fun `repeated hit queries agree with native paths at rounded edges holes and clips`() {
+        path(FillRule.EvenOdd) {
+            addRect(Rect(0.0, 0.0, 40.0, 40.0))
+            addRect(Rect(10.0, 10.0, 20.0, 20.0))
+        }
+            .use { ring ->
+                RasterSurface(90, 80)
+                    .use { surface ->
+                        for (scale in [1.0, 1.5, 0.0])
+                            surface
+                                .draw { canvas ->
+                                    canvas.clipRect(Rect(0.0, 0.0, 60.0, 48.0))
+                                    canvas.translate(12.25, 17.5)
+                                    canvas.scale(scale, 1.0)
+                                    @Unsafe
+                                    {
+                                        val geometry = captureGeometry(canvas, ring)
+                                        geometry.use { shape -> compareHits(shape) }
+                                        assertFailsWith<IllegalStateException> {
+                                            geometry.hitTest(Point(75.0, 70.0))
+                                        }
+                                    }
+                                }
+                    }
+            }
+    }
+
+    private fun compareHits(shape: CanvasGeometry) {
+        val xs = [0.0, 12.24999999, 12.25, 17.25, 32.25, 52.25, 52.25000001, 75.0]
+        @Unsafe
+        {
+            shape
+                .withNativeGeometry { native ->
+                    @Unsafe
+                    {
+                        for (y in [17.5, 22.5, 37.5, 48.0, 70.0])
+                            for (x in xs)
+                                assertEquals(
+                                    native.contains(native.context, x, y) == 1,
+                                    shape.hitTest(Point(x, y))
+                                )
+                    }
+                }
+        }
+    }
+
+    @Test
     fun `retained native queries preserve transformed holes and viewport after source close`() {
         val geometry =
             RasterSurface(100, 80).use {
