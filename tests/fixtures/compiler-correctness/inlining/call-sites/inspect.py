@@ -72,3 +72,40 @@ else:
             assert cost["benefit"]["simplification"] < 12, event
         if name == "coldSite":
             assert estimate["heat"]["source"] == "cold-exit" and cost["size"] <= 16, event
+
+    def local_site(caller, target):
+        callees = [
+            {"kind": "direct", "callee": {"kind": "function", "id": f["id"]}}
+            for f in report["functions"]
+            if f["name"] == target
+        ]
+        return next(
+            e
+            for e in report["events"]
+            if e["pass"] == "inline"
+            and e["site"]["function"] == functions[caller]
+            and len(e["site"]["inline_path"]) == 1
+            and e["target"] in callees
+            and e["estimate"] is not None
+        )
+
+    repeated = local_site("repeated", "Readings.acquire")
+    assert repeated["outcome"] == "inlined"
+    assert repeated["estimate"]["heat"]["loop_depth"] == 0
+    assert repeated["estimate"]["ordinary"]["benefit"]["loop_dispatch"] > 0
+    assert (
+        local_site("single", "Readings.acquire")["estimate"]["ordinary"]["benefit"]["loop_dispatch"]
+        == 0
+    )
+    assert (
+        local_site("ambiguous", "Readings.choose")["estimate"]["ordinary"]["benefit"][
+            "loop_dispatch"
+        ]
+        == 0
+    )
+    assert not re.search(r"^      call .* interface ", body("repeated"), re.M)
+    assert re.search(r"^      call .* interface ", body("ambiguous"), re.M)
+    # A for loop lowered through the same producer/receiver protocol.
+    assert not re.search(r"^      call .* interface ", body("arraySum"), re.M)
+    assert local_site("arraySum", "iterator")["outcome"].startswith("inlined")
+    assert local_site("arraySum", "next")["outcome"].startswith("inlined")

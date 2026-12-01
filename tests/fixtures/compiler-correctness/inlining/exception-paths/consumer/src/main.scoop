@@ -33,10 +33,22 @@ fun normalCallback(log: CallbackLog): Int = withHandler(log) { 19 }
 
 fun throwingCallback(log: CallbackLog, failure: Throwable): Int = withHandler(log) { throw failure }
 
+fun twoArms(log: CallbackLog, mode: Int): Int = selectArm(mode) { value ->
+    log.calls += 1
+    value + log.calls
+}
+
+fun passCallback(log: CallbackLog, block: () -> Int): Int = withHandler(log, block)
+
 fun verifyCallbacks(failure: Throwable) {
     val log = CallbackLog(0, 0)
     check(gated(log, None) == 0 && gated(log, Some(0)) == -1 && log.calls == 0)
     check(gated(log, Some(3)) == 4 && log.calls == 1)
+    check(twoArms(log, 0) == -1 && log.calls == 1)
+    check(twoArms(log, 1) == 12 && log.calls == 2)
+    check(twoArms(log, 2) == 24 && log.calls == 3)
+    val forwarding = CallbackLog(0, 0)
+    check(passCallback(forwarding) { 5 } == 5 && forwarding.cleanups == 1)
     check(normalCallback(log) == 19 && log.cleanups == 1)
     check(throwingCallback(log, IllegalArgumentException()) == -2 && log.cleanups == 2)
     try {

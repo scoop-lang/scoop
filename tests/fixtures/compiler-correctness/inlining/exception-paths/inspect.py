@@ -71,10 +71,28 @@ if release:
             and event["estimate"] is not None
         ]
 
-    for caller, callee in (("gated", "ifPositive"), ("normalCallback", "withHandler")):
-        assert any(e["outcome"].startswith("inlined") for e in external_estimates(caller, callee))
-        assert "ClosureAlloc" not in body(caller), caller
-    assert external_estimates("throwingCallback", "withHandler")
+    for caller, callee, copies in (
+        ("gated", "ifPositive", 1),
+        ("twoArms", "selectArm", 2),
+        ("normalCallback", "withHandler", 1),
+        ("throwingCallback", "withHandler", 1),
+    ):
+        event = next(
+            e for e in external_estimates(caller, callee) if e["outcome"] == "inlined-callback-pair"
+        )
+        estimate = event["estimate"]
+        pair = estimate["callback_pair"]
+        assert (
+            pair["invokes"] == copies
+            and pair["cost"]["growth"] <= estimate["caller_remaining_growth"]
+        )
+        assert pair["region_growth"] <= estimate["region_remaining_growth"]
+        assert "ClosureAlloc" not in body(caller) and "ClosureCapture" not in body(caller), caller
+        if caller == "throwingCallback":
+            assert estimate["ordinary"]["growth"] > estimate["region_remaining_growth"]
+            assert "landing_pad" in body(caller)
+    forwarded = external_estimates("passCallback", "withHandler")
+    assert forwarded and all(e["estimate"]["callback_pair"] is None for e in forwarded)
     # The returned object is the only live root at both collections; eliminated
     # closure locals must not turn into extra roots merely because they remain declared.
     retained_id = next(

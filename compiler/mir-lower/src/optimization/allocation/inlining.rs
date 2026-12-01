@@ -17,6 +17,19 @@ impl InlineReceivers {
         super::has_candidate(function).then(|| Self(Plan::new(module, function, false)))
     }
 
+    pub fn closure_allocation(&self, operand: &mir::Expr, class: mir::ClosureClassId) -> bool {
+        let Some(local) = super::local_alias(operand) else {
+            return false;
+        };
+        self.0.sources.locals[index(local)]
+            .unique()
+            .is_some_and(|id| {
+                self.0.single_use[index(id)]
+                    && matches!(&self.0.sources.allocations[id].kind,
+                AllocationKind::Closure { class: actual, .. } if *actual == class)
+            })
+    }
+
     pub fn receiver(&self, operand: &mir::Expr) -> Option<Receiver> {
         let candidate = self.0.sources.locals[index(super::local_alias(operand)?)].unique()?;
         if !self.0.single_use[index(candidate)] {

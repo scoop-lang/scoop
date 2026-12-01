@@ -6,6 +6,7 @@ pub(super) fn inline(outcome: InlineOutcome) -> &'static str {
         InlineOutcome::Inlined => "inlined",
         InlineOutcome::ClassFields => "inlined-with-class-fields",
         InlineOutcome::KnownClosure => "inlined-known-closure",
+        InlineOutcome::ClosurePair => "inlined-callback-pair",
         InlineOutcome::Required => "required-expansion",
         InlineOutcome::Profitability => "not-profitable",
         InlineOutcome::CallerGrowth => "caller-growth",
@@ -31,6 +32,7 @@ pub(super) fn estimate(estimate: &InlineEstimate) -> Value {
             InlineProjection::Unproven => json!({"status": "unproven"}),
             InlineProjection::Estimated(estimate) => json!({"status": "estimated", "cost": cost(estimate)}),
         },
+        "callback_pair": estimate.callback_pair.map(|p| json!({"cost": cost(p.cost), "region_growth": p.region_growth, "invokes": p.invokes})),
         "remaining_growth": estimate.remaining_growth, "in_loop": estimate.in_loop,
         "region_remaining_growth": estimate.region_remaining_growth,
         "caller_remaining_growth": estimate.caller_remaining_growth,
@@ -52,7 +54,7 @@ pub(super) fn estimate(estimate: &InlineEstimate) -> Value {
 fn cost(cost: InlineCost) -> Value {
     json!({"execution": cost.execution, "size": cost.size,
         "growth": cost.growth, "net_growth": cost.net_growth, "complexity": cost.complexity,
-        "benefit": {"call": cost.benefit.call, "abi": cost.benefit.abi,
+        "benefit": {"call": cost.benefit.call, "abi": cost.benefit.abi, "loop_dispatch": cost.benefit.loop_dispatch,
             "simplification": cost.benefit.simplification, "projection": cost.benefit.projection},
         "weighted_benefit": cost.weighted_benefit, "penalty": cost.penalty})
 }
