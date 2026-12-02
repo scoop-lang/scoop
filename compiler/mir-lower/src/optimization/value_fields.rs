@@ -72,7 +72,16 @@ pub(super) fn run(module: &mut mir::Module, registry: &mut LocalValueRegistry) {
         {
             continue;
         }
+        let crosses_call_or_poll = function.gc_effect == mir::GcEffect::Managed
+            && (!function.body.loop_header_polls.is_empty()
+                || function.body.blocks.iter().any(|(_, block)| {
+                    block
+                        .statements
+                        .iter()
+                        .any(|s| matches!(s.kind, mir::StatementKind::Call(_)))
+                }));
         let uses = uses::collect(function);
+        let mut entry_fields = Vec::new();
         let locals: Vec<_> = function.body.locals.iter().map(|(id, _)| id).collect();
         let mut fields: Vec<Option<Fields>> = locals.iter().map(|_| None).collect();
         let mut storage = Storage {
@@ -83,12 +92,21 @@ pub(super) fn run(module: &mut mir::Module, registry: &mut LocalValueRegistry) {
         };
         let mut changed = false;
         for (local, usage) in locals.into_iter().zip(uses) {
-            if !usage.defined || usage.keep_storage || usage.projections == 0 {
+            if usage.keep_storage || usage.projections == 0 || (!usage.parameter && !usage.defined)
+            {
                 continue;
             }
             let source = &storage.locals[local];
             let ty = source.ty.clone();
             let mutable = source.mutable;
+            if usage.parameter
+                && (usage.defined
+                    || usage.reads != usage.projections
+                    || !crosses_call_or_poll
+                    || crate::types::mir_type_gc_free(&ty, &module.structs, &module.enums))
+            {
+                continue;
+            }
             let types: Vec<_> = match &ty {
                 mir::Type::Tuple(elements) => elements.clone(),
                 mir::Type::Struct(id) => match &module.structs[*id].representation {
@@ -99,7 +117,10 @@ pub(super) fn run(module: &mut mir::Module, registry: &mut LocalValueRegistry) {
                 },
                 _ => continue,
             };
-            let slots = types
+            if usage.parameter && usage.fields.len() == types.len() {
+                continue;
+            }
+            let slots: Vec<_> = types
                 .into_iter()
                 .enumerate()
                 .map(|(field, ty)| {
@@ -113,6 +134,28 @@ pub(super) fn run(module: &mut mir::Module, registry: &mut LocalValueRegistry) {
                         })
                 })
                 .collect();
+            if usage.parameter {
+                for (field, slot) in slots
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, slot)| slot.map(|slot| (i, slot)))
+                {
+                    entry_fields.push(mir::Statement {
+                        debug_origin: mir::DebugOrigin::Generated,
+                        span: mir::SourceSpan::new(0, 0).expect("synthetic span is ordered"),
+                        kind: mir::StatementKind::ValDecl {
+                            local: slot,
+                            init: mir::Expr::new(
+                                storage.locals[slot].ty.clone(),
+                                mir::ExprKind::FieldAccess {
+                                    receiver: Box::new(mir::Expr::local(local, ty.clone())),
+                                    index: field as u32,
+                                },
+                            ),
+                        },
+                    });
+                }
+            }
             fields[index(local)] = Some(Fields { ty, slots });
             changed = true;
         }
@@ -132,6 +175,9 @@ pub(super) fn run(module: &mut mir::Module, registry: &mut LocalValueRegistry) {
                 rewrite(e, &fields, storage.locals)
             });
         }
+        function.body.blocks[function.body.entry]
+            .statements
+            .splice(0..0, entry_fields);
     }
 }
 

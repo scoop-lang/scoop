@@ -4,6 +4,7 @@ use super::{constructor, index, mir, projection};
 
 #[derive(Default)]
 pub(super) struct Uses {
+    pub(super) parameter: bool,
     pub(super) defined: bool,
     pub(super) keep_storage: bool,
     pub(super) reads: usize,
@@ -32,7 +33,7 @@ pub(super) fn collect(function: &mir::Function) -> Vec<Uses> {
         .map(|_| Uses::default())
         .collect();
     for parameter in &function.params {
-        uses[index(parameter.local)].keep_storage = true;
+        uses[index(parameter.local)].parameter = true;
     }
     for (_, block) in function.body.blocks.iter() {
         for statement in &block.statements {

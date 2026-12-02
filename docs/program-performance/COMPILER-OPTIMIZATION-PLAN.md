@@ -56,6 +56,12 @@ release MIR 沿逻辑字段拆分未取址的 struct 与 tuple 局部。多字�
 
 macOS ARM64 上，对两个 Long 的 `@CLayout` 值更新 `x` 后只返回 `y`，原 release 机器码已经消除了整值复制。两边都执行 `nextX()`，函数 text 同为 64 B。对于含两个 String 的循环状态，原机器码也没有整值 store，但循环 poll 保活两个引用。字段传播后只有整数 `count` 参与迭代，循环 poll 留下一个引用，内层每 64 轮回到外层检查一次。函数 text 为 148 → 236 B。约 6400 万次更新，预热后 11 组交错运行的中位数为 27.61 → 23.23 ms，两边校验和均为 2048000032000007。该基准的一次冷编译为 6.06 → 6.05 s，程序 `__text` 为 191220 → 191308 B。[循环基准](../../tests/benchmarks/small-values/field-updates.scoop)
 
+### 调用点字段根的实施结果
+
+macOS ARM64 release 的 `fieldAfterGc(RootPair)` 只使用 `first`。对照两份真实对象中的 compact GC map，入口 poll 的返回 PC 为函数内偏移 48，两边各有 2 个根；`scoop_rt_gc_collect` 的返回 PC 为偏移 72，从 2 个根降至 1 个。调用后返回重定位过的标量，函数 text 为 100 → 92 B。LLVM 原先能消掉部分普通复制，但仍须按编译器交给 statepoint 的整值保活两个引用。[根选择实现](../../compiler/mir-lower/src/optimization/value_fields.rs) · [调用点专测](../../tests/fixtures/compiler-correctness/optimization/lowering/value-field-roots/inspect.py)
+
+首次实现处理未取址、未重赋值、全函数只投影部分字段的 struct 或 tuple 形参。正常路径读 `first`、catch 读 `second` 的样例在 invoke 保留覆盖偏移 0、8 的根描述。整值传给接口方法的 `passWhole` 在入口、收集调用和间接调用各有 3 个机器根，分别覆盖两个字段和 receiver。运行用例用动态构造的两个不同字符串，分别通过 moving 与 minor stress。一次独立冷编译为 8.39 → 8.96 s。[运行及异常用例](../../tests/fixtures/compiler-correctness/optimization/lowering/value-field-roots/program.scoop)
+
 ## 普通 struct 的字段重排
 
 先在语言规范 §4.1 和实现规范 §2.4～2.6 区分字段声明顺序与目标存储顺序。对每个具体普通 struct 比较原布局和按自然对齐降序的稳定排列，泛型在单态化后计算，仅在总尺寸缩小时采用新排列。对齐相同的字段按声明序放置，ZST 遵守 §4.7 的对齐与偏移规则。`@CLayout` 按 §13.5 使用声明序及其 pack／align 合同，intrinsic 类型使用各自规定的表示。[语言规范](../specs/SCOOP-SPEC.md) · [实现规范](../specs/SCOOP-IMPL-SPEC.md)

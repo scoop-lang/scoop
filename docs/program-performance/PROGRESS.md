@@ -6,6 +6,8 @@
 
 值类型布局、GC 安全点、逃逸分析及后续 MIR 优化的实测基线、交付顺序与验收样例见[编译器优化实施计划](COMPILER-OPTIMIZATION-PLAN.md)。
 
+- `RootPair` 调用 `gcCollect()` 后只读第一个 String 时，该调用点的机器根从 2 个降至 1 个，入口仍有 2 个。移动 GC、异常后继和整值传参均有本地用例。[机器根表与适用条件](COMPILER-OPTIMIZATION-PLAN.md#调用点字段根的实施结果)
+
 - 按逻辑字段传播值副本后，含引用的状态循环只迭代变化的整数，循环 poll 的机器根从两个减到一个。macOS ARM64 的 6400 万次更新中位数为 27.61 → 23.23 ms。[副本更新与投影](COMPILER-OPTIMIZATION-PLAN.md#副本更新与投影的实施结果)
 
 - enum 含引用变体共用等形槽后，`JsonNode` 从 56 B 降至 40 B。macOS ARM64 的 JSON 解析与遍历基准少分配 4.4 MB，GC 少扫描 3048 个引用槽。[验证与测量](COMPILER-OPTIMIZATION-PLAN.md#等形槽共享的实施结果)

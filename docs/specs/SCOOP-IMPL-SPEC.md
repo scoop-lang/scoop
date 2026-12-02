@@ -398,6 +398,8 @@ MIR 只接收 LocalConcreteHir 和实际选用的依赖 MIR metadata，不接受
 
 release MIR 可以把未取址的 struct 和 tuple 局部按逻辑字段保存。副本更新沿用同一快照的未变字段。更新表达式按原顺序求值，所有求值正常完成后才提交对旧局部的覆盖，异常后继观察先前的值。整值逃入调用、装箱、返回或存储时按原类型重建，含 `@CLayout` 的值使用规定的 ABI。通过地址可见的局部保留独立存储。
 
+若含托管引用的不可变值形参只按字段读取，release MIR 可以在入口取得后续需要的字段。正常边、异常边与整值实参的活跃性由 LIR 按变换后的实际使用确定。入口 poll 单独按其位置计算。
+
 errno 捕获调用保留 HIR 已确定的结果适配和 native 合同，表达式的结果仍为完整的 Scoop tuple。后续解构、存储或跨 suspend 保存使用普通值规则；不引入 last-error 读取节点、线程槽位或额外的 managed error 对象。
 
 原生函数指针调用降为完整的 `NativePointerCall { callee, signature, call_mode, arguments }`。callee 与每个实参按语言求值顺序先后物化，callee 不是 symbol、managed closure 或虚构的 extern declaration；转换 intrinsic 降为保持 exact type 的 typed code-pointer copy。MIR 的效果和 liveness 按 call mode 处理：NativeSafe 是可能阻塞、回调并触发 GC 的 native boundary，GcLeaf 不建立本次 safepoint／transition，但调用前后其他表达式的真实效果保持。
