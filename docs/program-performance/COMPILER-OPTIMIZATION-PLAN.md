@@ -165,6 +165,10 @@ fun readOrPublish(x: Long, publish: Boolean): Long {
 | 协程 frame 槽复用 | 利用各挂起点已有的活跃集合，为从不同时存活且物理类型与 scan 相同的 local 分配同一字段。保留各自的逻辑 saved value 身份，按状态保存、恢复和清除引用。按实现 §2.3、§2.13 及 runtime §8 确定跨 profile 共享 frame 的布局。[frame 构造](../../compiler/mir-lower/src/coroutine/frame.rs) | 两次真实挂起的程序覆盖互斥与同时存活两组 local，检查恢复值、异常／取消和挂起期间搬迁。比较 frame 字节、分配量及旧引用清除，并验证混合 profile 的共享实例。[协程基准](../../tests/benchmarks/coroutines/README.md) |
 | 反馈指导的去虚拟化与内联（PGO） | 先用现有符号采样定位仍热的间接调用，再在训练构建记录该调用点的接收者频率。编译时为高频目标生成类型检查与直接调用，未命中执行完整动态分派。以实现 §2.9、§2.19 为起点，将实际消费的 profile 作为构建输入。已有 exact receiver 的静态去虚拟化继续优先。[分派实现](../../compiler/mir-lower/src/optimization/dispatch.rs) · [现有 CPU 归因](CPU-PROFILING.md) | 用集合遍历或 UI 分派训练，在独立输入上比较普通 release 与反馈构建，记录命中率、耗时和 text 增量。增加接收者分布变化及缺少匹配记录的对照，检验后备路径。[跨 Cone 成员基准](../../tests/benchmarks/inlining/members/README.md) |
 
+### when 的 guard 后继共享
+
+一个 arm 里的模式测试、绑定、guard setup 与 guard 判定按源码顺序下降。模式或 guard 失败时跳到同一个后继，成功时只执行当前正文。后续 arm 在 MIR 中出现一次。六个 `Some` 分支分别调用有副作用、可抛异常的 guard，macOS ARM64 release 的 `guarded` 在 `fd68598a7` 上有 385 个 MIR 块、21 处静态 guard 调用、7 份最终的零结果。共享后为 31 块、6 处调用、1 份零结果。LLVM 已合并大部分重复机器路径，函数 text 为 256 → 252 B，机器 GC 站点均为 9 个。单次冷编译 5.64 → 5.60 s。定向用例核对 subject 求值次数、None 跳过全部 guard、第四个成功，以及第三个抛出时停止。[源码与静态调用断言](../../tests/fixtures/compiler-correctness/optimization/lowering/when-guard-sharing/inspect.py) · [两条失败边的 MIR](../../tests/fixtures/compiler-correctness/mir/unit-snapshots/a_failed_guard_falls_through_to_the_next_arm.mir.snap)
+
 ### 协程 frame 槽复用的实施结果
 
 所有 profile 都在状态机生成时分配物理字段。入口实参同时占用各自的槽，每个挂起点同时容纳跨正常／异常路径存活的值、清理状态和恢复结果。精确槽类型相同且没有共同挂起状态的 local，按持久身份顺序复用第一个可用槽。Context mark 保留独立清理，异步驱动恢复后或同步注册领取状态后清空已消费的共享引用字段。不同 Cone 中选入的泛型 driver 与 adapter 使用同一映射，按新目标合同重建系统库。[frame 构造](../../compiler/mir-lower/src/coroutine/frame.rs) · [互调与取消测试](../../tests/fixtures/compiler-correctness/coroutines/mixed-profiles/program/src/main.scoop)

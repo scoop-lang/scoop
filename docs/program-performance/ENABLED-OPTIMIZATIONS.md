@@ -12,6 +12,7 @@
 
 | 已采纳方案 | 开启条件 | 适用范围与主要限制 |
 | --- | --- | --- |
+| [when 的 guard 后继共享](COMPILER-OPTIMIZATION-PLAN.md#when-的-guard-后继共享) | 全部 profile | 一个 arm 的模式失败和 guard 失败都进入同一份后续决策，绑定与 guard 副作用按源码顺序执行。 |
 | [协程 frame 槽复用](COMPILER-OPTIMIZATION-PLAN.md#协程-frame-槽复用的实施结果) | 所有 profile，新目标 ABI 下重建 | 不同时存活的同类型值共享字段。按状态恢复并清空共享引用槽，Context mark 保留独立清理。 |
 | [按逃逸分支物化 class](COMPILER-OPTIMIZATION-PLAN.md#单函数部分逃逸的实施结果) | release 默认 | 同一构造路径上初始化的对象可在只用字段的返回边省去分配，实际发布的路径构造并使用同一个对象。 |
 | [已知直调省去 statepoint](COMPILER-OPTIMIZATION-PLAN.md#已知直调的实施结果) | release 默认 | 同一 Cone 的强定义之间直接调用有界无停顿正文时，调用点省去根展开与恢复。递归、ODR 和动态目标使用原协议。 |

@@ -6,6 +6,8 @@
 
 值类型布局、GC 安全点、逃逸分析及后续 MIR 优化的实测基线、交付顺序与验收样例见[编译器优化实施计划](COMPILER-OPTIMIZATION-PLAN.md)。
 
+- 有 guard 的 when 共用模式及 guard 失败的后继。六个 guard 的 release MIR 从 385 块降到 31 块，机器函数从 256 降到 252 B。[源码顺序及测量](COMPILER-OPTIMIZATION-PLAN.md#when-的-guard-后继共享)
+
 - 条件发布的 class 已可沿实际逃逸分支物化。两百万轮均不发布时少分配 48 MB，每轮都发布的对照保留两百万个真实对象。[实现与两条路径的对照](COMPILER-OPTIMIZATION-PLAN.md#单函数部分逃逸的实施结果)
 
 - 本 Cone 内已知有界叶函数的直接调用省去机器安全点。ARM64 的真实直调少一次写栈和一次读回，3000 万次调用的内核中位数由 52.50 降至 45.61 ms。[直接调用和握手测量](COMPILER-OPTIMIZATION-PLAN.md#已知直调的实施结果)

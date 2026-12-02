@@ -657,9 +657,8 @@ fn a_failed_guard_falls_through_to_the_next_arm() {
     );
     let module = lower(&h.finish(main));
 
-    // The guard nests inside the typed variant test's then branch; failing
-    // it falls through to the next arm — the `else` body here,
-    // which is lowered once per fallthrough edge.
+    // Both failure edges target the same fallback, while the successful guard
+    // uses the binding established by the matching variant.
     check_mir_snapshot(
         "a_failed_guard_falls_through_to_the_next_arm",
         &module,
