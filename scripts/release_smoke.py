@@ -173,9 +173,9 @@ def main():
         raise ValueError(
             f"Unexpected version from the bundled LLDB Python module: {debugger_version}"
         )
-    default = manifest["hosts"][host]["default-target"]
-    if "gui" in manifest["targets"][default]:
-        check_graphics(driver, lsp, installed, default)
+    for target in targets:
+        if "gui" in manifest["targets"][target]:
+            check_graphics(driver, lsp, installed, target)
     for target in hmos_targets:
         library = installed.parent / "libscoop_app.so"
         subprocess.run(
