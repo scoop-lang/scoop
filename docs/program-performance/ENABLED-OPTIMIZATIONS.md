@@ -12,6 +12,7 @@
 
 | 已采纳方案 | 开启条件 | 适用范围与主要限制 |
 | --- | --- | --- |
+| [已知 enum 变体与 payload](COMPILER-OPTIMIZATION-PLAN.md#已知-enum-变体的实施结果) | release 默认 | 相同且稳定的快照在构造或成功匹配后复用判别与投影。控制流合流只保留一致的事实。 |
 | [按字段提取值形参的活跃根](COMPILER-OPTIMIZATION-PLAN.md#调用点字段根的实施结果) | release 默认 | 含引用的形参未取址、未重赋值且只投影部分字段时，跨调用或循环 poll 仅跟踪实际使用的字段。入口握手按原 ABI 接收参数。 |
 | [不可变值的副本更新与投影](COMPILER-OPTIMIZATION-PLAN.md#副本更新与投影的实施结果) | release 默认 | 对未取址、来源可分解的 struct 和 tuple 局部按需保留字段。整值使用处重新构造，多字段更新保持求值次序与异常行为。 |
 | [tagged enum 等形槽共享](COMPILER-OPTIMIZATION-PLAN.md#等形槽共享的实施结果) | 所有 profile，按新目标布局重建 | 含引用变体的大小、对齐和托管引用偏移一致时共用一个槽。物理字段重排能进一步缩小整个 enum 时采用重排。 |

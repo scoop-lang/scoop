@@ -41,7 +41,7 @@ enum 等形共享与删除 `@InteriorMutable` 已分别交付。按字段优化�
 
 传播对象是一次已经求值的 struct、enum 或 tuple 快照。字段来源沿现有 MIR 定义与控制流传递。普通属性读取、间接调用、getter、原子操作和可能抛出的表达式按源码顺序执行。对取址、装箱、整值 ABI 实参／返回或需要落地的存储，在使用处根据各字段构造完整值。`@CLayout` 临时值可拆分，实际取址或穿越 ABI 时使用其约定偏移和对齐。
 
-每项实施前固定同一 release 输入，保存 MIR、LIR、优化后机器码及相应 GC 表。先定位 LLVM 的 SROA、复制传播、`memcpyopt`、DSE 已经消掉的复制或投影，再选择仍有实际成本的路径。同一基准在变更后重测，记录适用条件、反例、冷构建、程序 text 和运行代价。[现有 LLVM 优化管线](../../compiler/codegen/src/statepoint/policy.rs) · [MIR 数据流](../../compiler/mir-lower/src/optimization/flow.rs)
+每项实施前固定同一 release 输入，保存 MIR、LIR、优化后机器码及相应 GC 表。先定位 LLVM 的 SROA、复制传播、`memcpyopt`、DSE 已经消掉的复制或投影，再选择仍有实际成本的路径。同一基准在变更后重测，记录适用条件、反例、冷构建、程序 text 和运行代价。[现有 LLVM 优化管线](../../compiler/codegen/src/statepoint/policy.rs) · [MIR 数据流](../../compiler/mir-lower/src/optimization/flow.rs) · [LLVM 22.1 优化 pass](https://releases.llvm.org/22.1.0/docs/Passes.html) · [LLVM 22.1 statepoint 与重定位](https://releases.llvm.org/22.1.0/docs/Statepoints.html)
 
 | 交付顺序 | 允许的变换与必要条件 | release 验收 |
 | --- | --- | --- |
@@ -61,6 +61,12 @@ macOS ARM64 上，对两个 Long 的 `@CLayout` 值更新 `x` 后只返回 `y`�
 macOS ARM64 release 的 `fieldAfterGc(RootPair)` 只使用 `first`。对照两份真实对象中的 compact GC map，入口 poll 的返回 PC 为函数内偏移 48，两边各有 2 个根；`scoop_rt_gc_collect` 的返回 PC 为偏移 72，从 2 个根降至 1 个。调用后返回重定位过的标量，函数 text 为 100 → 92 B。LLVM 原先能消掉部分普通复制，但仍须按编译器交给 statepoint 的整值保活两个引用。[根选择实现](../../compiler/mir-lower/src/optimization/value_fields.rs) · [调用点专测](../../tests/fixtures/compiler-correctness/optimization/lowering/value-field-roots/inspect.py)
 
 首次实现处理未取址、未重赋值、全函数只投影部分字段的 struct 或 tuple 形参。正常路径读 `first`、catch 读 `second` 的样例在 invoke 保留覆盖偏移 0、8 的根描述。整值传给接口方法的 `passWhole` 在入口、收集调用和间接调用各有 3 个机器根，分别覆盖两个字段和 receiver。运行用例用动态构造的两个不同字符串，分别通过 moving 与 minor stress。一次独立冷编译为 8.39 → 8.96 s。[运行及异常用例](../../tests/fixtures/compiler-correctness/optimization/lowering/value-field-roots/program.scoop)
+
+### 已知 enum 变体的实施结果
+
+成功匹配边和已知构造为同一未取址、未重定义的快照提供变体事实。合流取交集；可能抛出调用后的独立快照、重新执行的 getter 和动态 guard 各自求值。多个 guard 的用例记录了首个成功即停止、失败才执行下一个 guard 的实际顺序。两次 getter 依次返回 `Some`、`None`，仍分别匹配。动态字符串在正常返回和 catch 中均通过 moving／minor stress。[实现](../../compiler/mir-lower/src/optimization/enum_values.rs) · [匹配与反例](../../tests/fixtures/compiler-correctness/optimization/lowering/enum-snapshots/program.scoop)
+
+macOS ARM64 上，嵌套 `Some` 加 guard 的 MIR tag 测试为 4 → 1，payload 投影为 3 → 1，LLVM 原先已经只发射一次指针判空，两边函数均为 124 B。带异常分支的普通 tagged enum 在机器码中原有入口、正常后继、异常后继三处判别，现仅入口一处，函数 text 为 276 → 212 B。已知 `Some(x)` 随即匹配的函数在 MIR 消除了构造、判别和投影，函数 text 为 52 → 16 B。首次对照的冷编译为 6.04 → 8.82 s。[release 检查](../../tests/fixtures/compiler-correctness/optimization/lowering/enum-snapshots/inspect.py)
 
 ## 普通 struct 的字段重排
 

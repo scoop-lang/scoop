@@ -5,7 +5,7 @@ use super::{
     mir,
 };
 
-mod stability;
+pub(super) mod stability;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum ActualType {

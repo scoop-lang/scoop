@@ -5,6 +5,7 @@ use scoop_mir as mir;
 mod allocation;
 mod constants;
 mod dispatch;
+mod enum_values;
 mod flow;
 mod graph;
 mod inline;
@@ -214,6 +215,7 @@ fn run_with_intrinsics(
     }
     if options.inline {
         simplify::copies(module);
+        enum_values::run(module);
     }
     if options.allocation_elision {
         value_fields::run(module, &mut registry);
