@@ -60,6 +60,7 @@ impl ParsedConeManifest {
                 .collect(),
             sources: document.sources.clone(),
             native: document.native.clone(),
+            receiver_profile: document.receiver_profile.clone(),
             windows: document.windows.clone(),
         };
         let locators = DependencyLocatorTable(

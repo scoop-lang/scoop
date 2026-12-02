@@ -9,6 +9,8 @@ mod file_snapshot;
 mod input;
 mod native;
 pub mod package;
+mod receivers;
+pub use receivers::ReceiverProfile;
 mod requirement;
 mod root;
 mod selection;

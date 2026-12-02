@@ -85,8 +85,7 @@ pub(super) fn empty_struct(
         RepresentationRole::ManagedValue,
         ScanRole::InlineValue,
     );
-    let value =
-        crate::ExactValueLayoutV1::ordinary_struct(identity, false, &[], &foundation).unwrap();
+    let value = crate::ExactValueLayoutV1::ordinary_struct(identity, &[], &foundation).unwrap();
     (value, foundation)
 }
 
@@ -115,7 +114,6 @@ pub(super) fn struct_with_field(
     );
     let value = crate::ExactValueLayoutV1::ordinary_struct(
         identity,
-        false,
         &[crate::NominalLayoutFieldInputV1 {
             field: &field,
             value: external.value(),

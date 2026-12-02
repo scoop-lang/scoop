@@ -308,7 +308,7 @@ source是带kind的封闭记录，各分支必需字段如下，不接收其他�
 
 driver 消费的是 lock 的精确图和本次已准备好的本地输入。portable source 不能直接当作本机文件路径，因此 PM 将 lock 投影为 `PreparedWorkspace` 返回；这份投影不是第二份 lock，不接受独立编辑，不记录另一套版本选择，也不是构建结果收据。
 
-`scoop-pm prepare` 是唯一自动构建接口。请求/响应采用版本为 10 的 UTF-8 JSON，展开 native 配置包含独立的 `objc_flags` 和 Swift 原生库生产声明；一次进程从 stdin 读取一个请求至 EOF，处理本次选中的全部根，成功后将完整响应写入 stdout。driver 并发写入请求和读取 stdout／stderr，只消费正常退出进程的完整响应；失败不提供部分成功结果。不为 IPC 创建请求／响应文件或临时目录，不保留旧的文件参数入口；PM 的正常包源码缓存和解析复用不受影响。
+`scoop-pm prepare` 是唯一自动构建接口。请求/响应采用版本为 12 的 UTF-8 JSON，展开 native 配置包含独立的 `objc_flags` 和 Swift 原生库生产声明；一次进程从 stdin 读取一个请求至 EOF，处理本次选中的全部根，成功后将完整响应写入 stdout。driver 并发写入请求和读取 stdout／stderr，只消费正常退出进程的完整响应；失败不提供部分成功结果。不为 IPC 创建请求／响应文件或临时目录，不保留旧的文件参数入口；PM 的正常包源码缓存和解析复用不受影响。
 
 失败诊断默认写 stderr 的单个 JSON 记录，字段为 `version` 和 `diagnostic`，后者复用 `StructuredDiagnosticV1` 的 canonical CBOR 字节表示，保存实现规范 §2.11 的规则编号与递归原因、附注和建议；清单主位置及相关声明保留为 host path/span，driver 直接交给现有诊断展示。其他面向人的 PM 命令默认输出文本诊断。全局 `--diagnostic-format human|json` 可独立选择 stderr 的诊断格式，不改变成功的数据输出；例如打包器用 `--diagnostic-format human members --json` 取得结构化成员信息并直接展示失败原因。未知协议版本明确失败，不在 driver 中降级成旧解析器。
 
@@ -359,9 +359,11 @@ LSP 在 workspace 根打开时发现全部成员，显式成员目录只选择�
 
 同一次加载发现 lock 缺失时，共用该 lock 的各成员和配置都执行初始化。`auto` 此时初始化 production 图。实际记录无法加载时报告该记录的问题。缺少适用记录及可用源码依赖输入的成员同样报告诊断。本地源码、语法诊断和 workspace 符号仍可使用，其他成员的图独立加载。首次 lock 只依据磁盘清单生成，未保存文本仅作为随后 members/metadata 的覆盖输入。已安装系统库的源码导航也使用 members 提供的源码选择。`Cone.lock` 与清单、源码和产物共同参与文件监听。已有 lock 的依赖准备仍由显式 resolve/fetch/build 触发。LSP 的 `packageManager` 默认取实际 scoop-lsp 同目录的 scoop-pm，`packageCacheDir` 与 `lockfile` 可显式配置，均沿配置根解析相对路径。
 
-`members --json` 的格式 11 同样由 `scoop-protocol` 定义：返回 workspace root、所有成员的 coordinate/kind/相对路径/本地目录/清单路径、selected 标记、生产/测试 SourceSelection 及第 2 节的成员 metadata 和具名工具表；本地路径使用无损 host path 载体。formatter 消费所选成员的源码集合，clean 使用 workspace root 定位统一 target；两者不调用 prepare，不创建或读取 lock。JSON 失败默认使用与 prepare 相同的结构化诊断记录，也可显式选择文本诊断。`fmt` 支持 `--workspace` 和可重复 `-p`，成员选择只接受一个 workspace 输入；多个显式文件仍可合并格式化。显式 `.scoop` 文件模式独立于 PM。
+`members --json` 的格式 12 同样由 `scoop-protocol` 定义：返回 workspace root、所有成员的 coordinate/kind/相对路径/本地目录/清单路径、selected 标记、生产/测试 SourceSelection 及第 2 节的成员 metadata 和具名工具表；本地路径使用无损 host path 载体。formatter 消费所选成员的源码集合，clean 使用 workspace root 定位统一 target；两者不调用 prepare，不创建或读取 lock。JSON 失败默认使用与 prepare 相同的结构化诊断记录，也可显式选择文本诊断。`fmt` 支持 `--workspace` 和可重复 `-p`，成员选择只接受一个 workspace 输入；多个显式文件仍可合并格式化。显式 `.scoop` 文件模式独立于 PM。
 
 ### 7.3 Swift 生产的 driver 交接
+
+source 配置向编译器传递每个成员在 `[optimization]` 中选择的接收者训练或消费记录。它是当前 release 节点的编译输入，依赖版本求解及 lock 沿用原规则。详见实现规范 §2.19。
 
 prepare 的 source 配置增加已展开的 Swift 声明及其诊断位置，保留 package 路径、product、linkage、format、bundle_id、inputs/env 和目标选择。PM 已知的本地／共享源码属性用于执行 6.3 的 lock 写入规则；不要求 driver 再解释原始来源声明。协议版本和配套命令在实际实现时同步演进，不预留一套可编辑的 Swift 图或第二份 lock。
 

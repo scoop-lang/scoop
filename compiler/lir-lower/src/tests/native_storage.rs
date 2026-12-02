@@ -9,7 +9,6 @@ fn native_abi_replays_c_field_geometry_before_recording_the_contract() {
         "Pair",
         mir::MirCLayoutValue::Natural,
         mir::MirCLayoutValue::Natural,
-        false,
         &[("flag", mir::Type::Boolean), ("value", LONG)],
     );
     builder.c_extern(

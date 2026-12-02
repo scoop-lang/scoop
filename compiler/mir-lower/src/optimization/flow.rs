@@ -5,7 +5,7 @@ use super::{
     mir,
 };
 
-mod stability;
+pub(super) mod stability;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum ActualType {
@@ -173,6 +173,11 @@ impl<'a> Analysis<'a> {
             }
             match &block.terminator {
                 mir::Terminator::Goto(target) => propagate(*target, &state),
+                mir::Terminator::Switch { .. } => {
+                    for target in block.terminator.normal_successors() {
+                        propagate(target, &state);
+                    }
+                }
                 mir::Terminator::Branch {
                     cond,
                     then_block,

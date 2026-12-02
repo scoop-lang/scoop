@@ -1,0 +1,20 @@
+struct DurationParts(val negative: Boolean, val seconds: ULong, val nanos: Int)
+
+fun main(args: Array<String>) {
+    val count = 1600000L + args.size
+    val parts = Array<DurationParts>(count) { i ->
+        DurationParts(i % 3L == 0L, i.toULong(), (i % 997L).toInt())
+    }
+    var sum = 0L
+    var round = 0
+    while (round < 40) {
+        var index = 0L
+        while (index < count) {
+            sum += parts[index].nanos.toLong()
+            index += 1L
+        }
+        round += 1
+    }
+    println(sizeOf<DurationParts>())
+    println(sum)
+}

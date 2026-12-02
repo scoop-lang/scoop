@@ -22,7 +22,6 @@ struct Multiple(val value: Int) {
 }
 
 struct Raw(val pointer: Ptr<UInt8>)
-@InteriorMutable
 struct NativeWord(val value: Int)
 
 fun check(value: Boolean) {

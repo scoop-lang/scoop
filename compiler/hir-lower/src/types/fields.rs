@@ -21,10 +21,6 @@ impl Lowerer {
         self.struct_definition(template).attributes.c_layout
     }
 
-    pub(crate) fn struct_interior_mutable(&self, template: hir::SourceNominalId) -> bool {
-        self.struct_definition(template).attributes.interior_mutable
-    }
-
     /// Resolve declaration-order fields for the complete application. The
     /// consumers use the same field identities and types regardless of where
     /// the declaration is stored.

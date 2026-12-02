@@ -30,7 +30,6 @@ impl Fixture {
         let value_bound = crate::exact_layout::tests::Bound::value(exact_record.clone());
         let value = ExactValueLayoutV1::ordinary_struct(
             value_bound.identity.clone(),
-            false,
             &[],
             &value_bound.foundation,
         )

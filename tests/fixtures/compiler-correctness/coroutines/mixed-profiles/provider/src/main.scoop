@@ -23,3 +23,24 @@ public suspend fun <T> afterTwoResumes(gate: SuspendRegistration<Int>, value: T)
 }
 
 public suspend fun fromProvider(gate: SuspendRegistration<Int>): Int = afterTwoResumes(gate, 40)
+
+public class Snapshots public constructor(public var first: String, public var second: String, public var both: String) {
+    public var observed = 0L
+}
+
+public suspend fun <T> packed(gate: SuspendRegistration<Int>, text: Snapshots, value: T): T {
+    val first = text.first
+    val both = text.both
+    if (suspendCoroutine(gate) != 1) throw IllegalStateException()
+    text.observed += first.byteLength
+    val second = text.second
+    try {
+        if (suspendCoroutine(gate) != 2) throw IllegalStateException()
+    } finally {
+        text.observed += both.byteLength + second.byteLength
+    }
+    return value
+}
+
+public suspend fun packedFromProvider(gate: SuspendRegistration<Int>, text: Snapshots): Int =
+    packed(gate, text, 40)

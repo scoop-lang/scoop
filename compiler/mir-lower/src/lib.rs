@@ -59,7 +59,7 @@ mod members;
 mod nominals;
 mod optimization;
 mod throwable;
-pub use optimization::MirOptimizationOptions;
+pub use optimization::{MirOptimizationOptions, ReceiverFeedback};
 mod immortals;
 mod pipeline;
 mod production;

@@ -1,0 +1,73 @@
+class Cell(val count: Long, val text: String)
+
+fun mix(c: Cell, a: Long): Long {
+    var v = c.count
+    v = v * a + 1L
+    v = v * a + 2L
+    v = v * a + 3L
+    v = v * a + 4L
+    return v
+}
+
+fun chain(c: Cell, a: Long): Long = mix(c, a) + 1L
+fun repeated(c: Cell, a: Long): Long = chain(c, a) + chain(c, a + 1L) + chain(c, a + 2L)
+
+fun held(c: Cell, a: Long): Long {
+    val n = mix(c, a)
+    return n + c.text.byteLength
+}
+
+fun <T: ref> genericMix(c: Cell, a: Long): Long {
+    var v = c.count
+    v = v * a + 1L
+    v = v * a + 2L
+    v = v * a + 3L
+    v = v * a + 4L
+    return v
+}
+
+fun genericCaller(c: Cell, a: Long): Long = genericMix<Cell>(c, a) + c.text.byteLength
+
+fun collecting(c: Cell, a: Long): Long {
+    gcCollect()
+    if (a < 0L) throw IllegalStateException()
+    return held(c, a)
+}
+
+fun guarded(c: Cell, a: Long): Long {
+    try {
+        val n = mix(c, a)
+        return n + collecting(c, a)
+    } catch (_: IllegalStateException) {
+        gcCollect()
+        return c.text.byteLength
+    }
+}
+
+interface Reader { fun read(c: Cell, a: Long): Long }
+class Plain : Reader {
+    public override fun read(c: Cell, a: Long): Long = mix(c, a)
+}
+class Collect : Reader {
+    public override fun read(c: Cell, a: Long): Long = collecting(c, a)
+}
+fun dispatch(r: Reader, c: Cell, a: Long): Long = r.read(c, a) + c.text.byteLength
+
+fun recursive(c: Cell, n: Long): Long {
+    if (n == 0L) return c.count
+    return recursive(c, n - 1L) + 1L
+}
+
+fun main(args: Array<String>) {
+    val c = Cell(3L, f"cell-${args.size}")
+    val n = mix(c, 2L)
+    if (n != 74L || held(c, 2L) != n + c.text.byteLength) throw IllegalStateException()
+    if (genericCaller(c, 2L) != n + c.text.byteLength) throw IllegalStateException()
+    if (chain(c, 2L) != n + 1L || recursive(c, 3L) != 6L) throw IllegalStateException()
+    if (repeated(c, 2L) != n + mix(c, 3L) + mix(c, 4L) + 3L) throw IllegalStateException()
+    if (guarded(c, 2L) != n * 2L + c.text.byteLength) throw IllegalStateException()
+    if (guarded(c, -1L) != c.text.byteLength) throw IllegalStateException()
+    if (dispatch(Plain(), c, 2L) != n + c.text.byteLength) throw IllegalStateException()
+    if (dispatch(Collect(), c, 2L) != n + 2L * c.text.byteLength) throw IllegalStateException()
+    println("bounded direct calls")
+}

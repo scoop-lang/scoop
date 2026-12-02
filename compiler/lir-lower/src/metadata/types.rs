@@ -192,15 +192,15 @@ pub(crate) fn lower_structs(
         let exact_type = exact_type_record(module, &definition.physical_type(id)).id();
         match &definition.representation {
             mir::StructRepresentation::Declared(declared) => {
-                let (layouts, size, align) =
-                    declared_struct_shape(context, module, &enum_shape, declared)?;
+                let shape = declared_struct_geometry(context, module, &enum_shape, declared)?;
+                let size = shape.storage.size();
+                let align = shape.storage.alignment().get();
                 let target = if let Some(contract) = declared.c_layout {
                     FieldTarget::C(structs.alloc_c(
                         exact_type,
                         definition.name.clone(),
                         size,
                         align,
-                        declared.interior_mutable,
                         lower_c_layout(contract),
                         Vec::new(),
                     ))
@@ -210,11 +210,10 @@ pub(crate) fn lower_structs(
                         definition.name.clone(),
                         size,
                         align,
-                        declared.interior_mutable,
                         Vec::new(),
                     ))
                 };
-                pending_fields.push((target, &declared.fields, layouts));
+                pending_fields.push((target, &declared.fields, shape));
             }
             mir::StructRepresentation::Intrinsic(representation) => {
                 let (size, align) =
@@ -232,7 +231,8 @@ pub(crate) fn lower_structs(
 
     // C pointer pointees may refer to this or a later shell. Each patch keeps
     // the classification and field layout produced by the allocation pass.
-    for (target, fields, layouts) in pending_fields {
+    for (target, fields, shape) in pending_fields {
+        let layouts = shape.fields.into_iter().map(lir::FieldLayout::from);
         match target {
             FieldTarget::C(reference) => {
                 let fields = fields
@@ -255,7 +255,7 @@ pub(crate) fn lower_structs(
                         layout,
                     })
                     .collect();
-                structs.set_scoop_fields(reference, fields);
+                structs.set_scoop_fields(reference, fields, shape.order);
             }
         }
     }

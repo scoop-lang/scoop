@@ -144,6 +144,8 @@ pub struct PackageDocument {
     pub isolate_tests: bool,
     pub native: NativeConfig,
     #[serde(default)]
+    pub receiver_profile: crate::ReceiverProfile,
+    #[serde(default)]
     pub windows: crate::WindowsConfig,
     pub publish: PublishConfig,
     pub tool: BTreeMap<String, ToolMetadata>,

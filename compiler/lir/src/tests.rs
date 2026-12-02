@@ -132,6 +132,7 @@ fn foreign_callback_role_bundles_lock_wire_ordinals_and_failure_provenance() {
         ),
         name: "ForeignCallbackMode".to_string(),
         repr: EnumRepr::Tagged {
+            tag: crate::IntegerWidth::W64,
             variants: vec![unit_variant(), unit_variant()],
             size: 8,
             align: 8,
@@ -145,6 +146,7 @@ fn foreign_callback_role_bundles_lock_wire_ordinals_and_failure_provenance() {
         ),
         name: "ForeignCallbackState".to_string(),
         repr: EnumRepr::Tagged {
+            tag: crate::IntegerWidth::W64,
             variants: (0..4).map(|_| unit_variant()).collect(),
             size: 8,
             align: 8,
@@ -262,6 +264,7 @@ fn enum_store_is_the_only_checked_variant_and_payload_field_ref_producer() {
         ),
         name: "Tagged".to_string(),
         repr: EnumRepr::Tagged {
+            tag: crate::IntegerWidth::W64,
             variants: vec![
                 EnumVariantRepr {
                     fields: Vec::new(),
@@ -1057,7 +1060,6 @@ fn exact_c_types_totally_determine_their_lir_storage() {
         "CValue".to_string(),
         4,
         4,
-        false,
         LirCLayoutContract {
             aligned: LirCLayoutValue::Natural,
             packed: LirCLayoutValue::Natural,
@@ -1159,11 +1161,11 @@ fn target_contract_and_fingerprint_match_the_fixed_vectors() {
     let profile = crate::target_fixtures::DARWIN_AARCH64;
     assert_eq!(
         hex(&scoop_wire::encode(&profile.contract()).unwrap()),
-        "b60174616172636836342d6170706c652d64617277696e027847652d6d3a6f2d703237303a33323a33322d703237313a33323a33322d703237323a36343a36342d6936343a36342d693132383a3132382d6e33323a36342d533132382d466e333203a301781c6f72672e73636f6f702d6c616e672e6f626a6563742d666f726d617402726d6163682d6f2d72656c6f63617461626c65030104010585a3010102010301a3010202010301a3010302020302a3010402040304a301050208030806a20108020807a4010802080301040108a4010802080301040109a2010802080a100b100c1b7fffffffffffffff0d040e030f011001110112011301140115011601"
+        "b60174616172636836342d6170706c652d64617277696e027847652d6d3a6f2d703237303a33323a33322d703237313a33323a33322d703237323a36343a36342d6936343a36342d693132383a3132382d6e33323a36342d533132382d466e333203a301781c6f72672e73636f6f702d6c616e672e6f626a6563742d666f726d617402726d6163682d6f2d72656c6f63617461626c65030104010585a3010102010301a3010202010301a3010302020302a3010402040304a301050208030806a20108020807a4010802080301040108a4010802080301040109a2010802080a100b100c1b7fffffffffffffff0d0e0e030f011001110112011301140115011601"
     );
     assert_eq!(
         profile.fingerprint().unwrap().to_string(),
-        "80dc53948c3c991a0ee6c01cec8b8ade9ff0e2eb0e8a44b885ae0ec34b2a1637"
+        "da9830488f0c4f02179cb5b60ee160868109efbbdcae03ffb6db04b305d21d40"
     );
     assert_eq!(
         crate::target_fixtures::DARWIN_AARCH64_LLVM_22_1.target(),

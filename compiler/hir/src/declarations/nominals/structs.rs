@@ -98,7 +98,6 @@ pub enum StructApplicationRepresentation {
 pub struct StructAttributes {
     pub no_gc: bool,
     pub c_layout: Option<HirCLayoutContract>,
-    pub interior_mutable: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

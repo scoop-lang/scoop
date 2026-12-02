@@ -52,10 +52,14 @@ fn equal_physical_nominals_keep_their_distinct_exact_identities() {
     let first = &output.enums[enum_def_id(first_enum)];
     let second = &output.enums[enum_def_id(second_enum)];
     assert_eq!(first.name, second.name);
-    let lir::EnumRepr::Tagged { size, align, .. } = &first.repr else {
+    let lir::EnumRepr::Tagged {
+        tag, size, align, ..
+    } = &first.repr
+    else {
         panic!("the first unit enum has a tagged representation")
     };
     let lir::EnumRepr::Tagged {
+        tag: second_tag,
         size: second_size,
         align: second_align,
         ..
@@ -63,7 +67,8 @@ fn equal_physical_nominals_keep_their_distinct_exact_identities() {
     else {
         panic!("the second unit enum has a tagged representation")
     };
-    assert_eq!((size, align), (second_size, second_align));
+    assert_eq!((tag, size, align), (second_tag, second_size, second_align));
+    assert_eq!((*tag, *size, *align), (lir::IntegerWidth::W8, 1, 1));
     assert_ne!(first.exact_type, second.exact_type);
     for (id, definition) in input.enums.iter() {
         let actual = &output.enums[enum_def_id(id)];
@@ -335,7 +340,6 @@ fn exact_layout_producer_replays_c_layout_without_a_native_boundary() {
         "Packed",
         mir::MirCLayoutValue::A16,
         mir::MirCLayoutValue::A1,
-        false,
         &[("flag", mir::Type::Boolean), ("value", LONG)],
     );
     let fixture = Fixture::new(builder);

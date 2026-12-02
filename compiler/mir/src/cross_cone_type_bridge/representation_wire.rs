@@ -14,7 +14,6 @@ pub enum DecodedMirTypeRepresentationV1 {
     Struct {
         fields: Vec<DecodedMirRepresentationFieldV1>,
         c_layout: MirTypeCLayoutPolicyV1,
-        interior_mutable: bool,
     },
     Enum {
         representation: crate::EnumRepresentation,
@@ -58,14 +57,9 @@ impl DecodedMirTypeRepresentationV1 {
             Self::MaybeUninit { value } => MirTypeRepresentationV1::MaybeUninit {
                 value: graph.resolve(value)?,
             },
-            Self::Struct {
-                fields,
-                c_layout,
-                interior_mutable,
-            } => MirTypeRepresentationV1::Struct {
+            Self::Struct { fields, c_layout } => MirTypeRepresentationV1::Struct {
                 fields: resolve_fields(fields, graph)?,
                 c_layout,
-                interior_mutable,
             },
             Self::Enum {
                 variants,
@@ -140,18 +134,12 @@ macro_rules! encode_representation {
                         encoder.field(1)?;
                         value.encode(encoder)
                     }
-                    Self::Struct {
-                        fields,
-                        c_layout,
-                        interior_mutable,
-                    } => {
-                        tag(encoder, 4, 2)?;
+                    Self::Struct { fields, c_layout } => {
+                        tag(encoder, 3, 2)?;
                         encoder.field(1)?;
                         sequence(encoder, fields)?;
                         encoder.field(2)?;
-                        c_layout.encode(encoder)?;
-                        encoder.field(3)?;
-                        encoder.unsigned(u64::from(*interior_mutable))
+                        c_layout.encode(encoder)
                     }
                     Self::Enum {
                         variants,
@@ -241,8 +229,8 @@ impl WireDecode for DecodedMirTypeRepresentationV1 {
             decoder,
             count,
             match kind {
-                2 | 4 => 4,
-                14 => 3,
+                2 | 14 => 3,
+                4 => 4,
                 5 => 1,
                 _ => 2,
             },
@@ -254,7 +242,6 @@ impl WireDecode for DecodedMirTypeRepresentationV1 {
             2 => Ok(Self::Struct {
                 fields: decoder.field(1, decode_fields)?,
                 c_layout: decoder.field(2, MirTypeCLayoutPolicyV1::decode)?,
-                interior_mutable: decoder.field(3, decode_boolean)?,
             }),
             3 | 14 => Ok(Self::Enum {
                 variants: decoder.field(1, decode_variants)?,
@@ -307,12 +294,4 @@ fn decode_variants(
     decoder: &mut Decoder<'_>,
 ) -> Result<Vec<DecodedMirRepresentationVariantV1>, WireError> {
     decoder.decode_array(|decoder, _| DecodedMirRepresentationVariantV1::decode(decoder))
-}
-
-fn decode_boolean(decoder: &mut Decoder<'_>) -> Result<bool, WireError> {
-    match decoder.unsigned()? {
-        0 => Ok(false),
-        1 => Ok(true),
-        tag => Err(error(decoder, WireErrorKind::UnknownTag { tag })),
-    }
 }

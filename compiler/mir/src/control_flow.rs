@@ -241,6 +241,8 @@ pub enum StatementKind {
         array_type: ClassId,
         array: Expr,
         index: Expr,
+        /// A logical field of an initialized struct element, or the entire element.
+        field: Option<u32>,
         value: Expr,
     },
     FieldSet {
@@ -301,6 +303,12 @@ pub enum Terminator {
         then_block: BlockId,
         else_block: BlockId,
     },
+    /// Compare the integer or logical enum tag against exact-width bit patterns.
+    Switch {
+        value: Expr,
+        cases: Vec<(u64, BlockId)>,
+        otherwise: BlockId,
+    },
     Return {
         /// Complete semantic result, including the normal Unit value.
         value: Expr,
@@ -326,6 +334,40 @@ pub enum Terminator {
         message: String,
     },
     Unreachable,
+}
+
+impl Terminator {
+    pub fn successors(&self) -> impl Iterator<Item = BlockId> {
+        let unwind = match self {
+            Self::Throw { unwind, .. } | Self::Rethrow { unwind } => *unwind,
+            _ => None,
+        };
+        self.normal_successors().chain(unwind)
+    }
+
+    pub fn normal_successors(&self) -> impl Iterator<Item = BlockId> {
+        let (fixed, cases): (_, &[(u64, BlockId)]) = match self {
+            Self::Goto(target) => ([Some(*target), None], &[]),
+            Self::Branch {
+                then_block,
+                else_block,
+                ..
+            } => ([Some(*then_block), Some(*else_block)], &[]),
+            Self::Switch {
+                cases, otherwise, ..
+            } => ([Some(*otherwise), None], cases),
+            Self::Return { .. }
+            | Self::Throw { .. }
+            | Self::Rethrow { .. }
+            | Self::Resume { .. }
+            | Self::Trap { .. }
+            | Self::Unreachable => ([None, None], &[]),
+        };
+        cases
+            .iter()
+            .map(|(_, target)| *target)
+            .chain(fixed.into_iter().flatten())
+    }
 }
 
 /// A MIR expression whose semantic result type is complete by construction.
@@ -704,6 +746,12 @@ impl StringConcatPart {
     }
 }
 
+#[derive(Debug, Clone, Copy)]
+pub enum ReceiverClassOperation {
+    Record(u64),
+    Equals(ClassId),
+}
+
 #[derive(Debug, Clone)]
 pub enum ExprKind {
     MaybeUninit {
@@ -868,8 +916,12 @@ pub enum ExprKind {
     Box(Box<Expr>),
     /// Unbox a reference back to a value type.
     Unbox(Box<Expr>),
-    /// `expr is T` (result `Boolean`). The checked type is in
-    /// `check_ty`.
+    /// Read the actual descriptor of an evaluated method receiver.
+    ReceiverClass {
+        operand: Box<Expr>,
+        operation: ReceiverClassOperation,
+    },
+    /// `expr is T` checks the full runtime subtype relation.
     IsInstance {
         operand: Box<Expr>,
         check_ty: Box<Type>,

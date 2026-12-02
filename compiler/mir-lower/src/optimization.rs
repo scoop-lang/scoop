@@ -3,8 +3,11 @@
 use scoop_mir as mir;
 
 mod allocation;
+mod array_fields;
 mod constants;
 mod dispatch;
+mod enum_values;
+mod field_readers;
 mod flow;
 mod graph;
 mod inline;
@@ -12,12 +15,17 @@ mod interface_views;
 mod intrinsics;
 mod observation;
 mod poll_chunks;
+mod receivers;
+pub use receivers::ReceiverFeedback;
 mod simplify;
 mod strings;
+mod switches;
+mod value_fields;
 
 /// Producer choices; they do not change entity or ABI identity.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct MirOptimizationOptions {
+pub struct MirOptimizationOptions<'a> {
+    pub receivers: ReceiverFeedback<'a>,
     pub devirtualize: bool,
     pub inline: bool,
     pub allocation_elision: bool,
@@ -26,8 +34,9 @@ pub struct MirOptimizationOptions {
     pub poll_chunking: bool,
 }
 
-impl MirOptimizationOptions {
+impl MirOptimizationOptions<'_> {
     pub const RELEASE: Self = Self {
+        receivers: ReceiverFeedback::Off,
         devirtualize: true,
         inline: true,
         allocation_elision: true,
@@ -208,14 +217,91 @@ fn run_with_intrinsics(
         }
         active = changed;
     }
+    if options.receivers != ReceiverFeedback::Off
+        && let Some(inliner) = &mut inliner
+    {
+        let active = receivers::run(
+            module,
+            selected,
+            &dispatch,
+            options.receivers,
+            &mut registry,
+            inliner,
+        );
+        if active.iter().any(|changed| *changed) {
+            inliner.run(
+                module,
+                selected,
+                &dispatch,
+                &active,
+                &mut registry,
+                observer.as_ref(),
+            );
+            if has_intrinsics {
+                intrinsics::normalize_selected(
+                    module,
+                    selected,
+                    required,
+                    &dispatch,
+                    inliner,
+                    &mut registry,
+                    active,
+                );
+            }
+        }
+    }
     if options.allocation_elision {
         strings::run(module);
+    }
+    if options.inline {
+        simplify::copies(module);
+        enum_values::run(module);
+    }
+    if options.allocation_elision {
+        if let Some(inliner) = &mut inliner {
+            let first = module.functions.len();
+            let rewritten = field_readers::run(module, inliner, &mut registry);
+            if module.functions.len() > first {
+                let workers = (0..module.functions.len())
+                    .map(|i| i >= first)
+                    .collect::<Vec<_>>();
+                inliner.run(
+                    module,
+                    selected,
+                    &dispatch,
+                    &workers,
+                    &mut registry,
+                    observer.as_ref(),
+                );
+                if has_intrinsics {
+                    intrinsics::normalize_selected(
+                        module,
+                        selected,
+                        required,
+                        &dispatch,
+                        inliner,
+                        &mut registry,
+                        workers,
+                    );
+                }
+                allocation::run(
+                    module,
+                    &rewritten,
+                    &mut registry,
+                    observer.as_ref(),
+                    Some(inliner),
+                );
+            }
+        }
+        allocation::sink_conditional(module, &mut registry, observer.as_ref(), inliner.as_ref());
+        array_fields::run(module);
+        value_fields::run(module, &mut registry);
     }
     if options.poll_chunking {
         poll_chunks::run(module, &mut registry);
     }
     if options.inline {
-        simplify::copies(module);
+        switches::run(module);
     }
     module.meta.local_values = registry.finish();
     if let Some(observer) = &observer {

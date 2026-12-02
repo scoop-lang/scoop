@@ -117,7 +117,7 @@ impl Lowerer {
                 "Extern" => {
                     extern_ = self.annotation_extern(annotation, &decl.name.text);
                 }
-                "CLayout" | "Global" | "ThreadLocal" | "InteriorMutable" => self.error(
+                "CLayout" | "Global" | "ThreadLocal" => self.error(
                     scoop_source::DiagnosticCode::E1301,
                     annotation.span,
                     format!("`@{name}` is not allowed on a function"),

@@ -80,7 +80,7 @@ pub(super) fn failure_resume_block(
             continue;
         }
         if let Some(slot) = frame_slots.get(local) {
-            statements.push(restore_statement(
+            statements.extend(restore_statements(
                 mir::Expr::local(frame, body.locals[frame].ty.clone()),
                 *local,
                 slot,

@@ -19,6 +19,36 @@ pub(super) enum Initialization {
     FieldStores,
 }
 
+pub(super) fn local(
+    function: &mut mir::Function,
+    id: mir::FunctionId,
+    owner: CallableMaterialization,
+    registry: &mut LocalValueRegistry,
+    source: mir::LocalId,
+    projection: Projection,
+    ty: &mir::Type,
+) -> mir::LocalId {
+    let field = match projection {
+        Projection::BoxPayload => "payload".to_owned(),
+        Projection::Capture(field) => format!("capture.{field}"),
+        Projection::Field(field) => format!("field.{field}"),
+    };
+    let local = function.body.locals.alloc(mir::Local {
+        debug_variable: Default::default(),
+        name: format!("$allocation.{}.{field}", index(source)),
+        ty: ty.clone(),
+        mutable: matches!(projection, Projection::Field(_)),
+    });
+    registry.record_generated_local(
+        id,
+        local,
+        owner,
+        StructuralDefinitionSiteRole::SyntheticValue,
+        SyntheticLocalRole::Temporary,
+    );
+    local
+}
+
 pub(super) fn create(
     module: &mir::Module,
     function: &mut mir::Function,
@@ -35,23 +65,14 @@ pub(super) fn create(
                 return Vec::new();
             }
             let mut record = |projection: Projection, ty: &mir::Type, initialization| {
-                let field = match projection {
-                    Projection::BoxPayload => "payload".to_owned(),
-                    Projection::Capture(field) => format!("capture.{field}"),
-                    Projection::Field(field) => format!("field.{field}"),
-                };
-                let local = function.body.locals.alloc(mir::Local {
-                    debug_variable: Default::default(),
-                    name: format!("$allocation.{}.{field}", index(creation.local)),
-                    ty: ty.clone(),
-                    mutable: matches!(projection, Projection::Field(_)),
-                });
-                registry.record_generated_local(
+                let local = local(
+                    function,
                     id,
-                    local,
                     owner,
-                    StructuralDefinitionSiteRole::SyntheticValue,
-                    SyntheticLocalRole::Temporary,
+                    registry,
+                    creation.local,
+                    projection,
+                    ty,
                 );
                 ReplacementLocal {
                     projection,

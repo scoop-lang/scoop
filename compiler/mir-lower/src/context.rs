@@ -35,14 +35,10 @@ pub(super) fn type_context(
     for (_, def) in structs.iter() {
         let representation = match &def.representation {
             mir::StructRepresentation::Declared(mir::DeclaredStruct {
-                c_layout,
-                c_abi,
-                interior_mutable,
-                ..
+                c_layout, c_abi, ..
             }) => mir::StructRepresentation::Declared(mir::DeclaredStruct {
                 c_layout: *c_layout,
                 c_abi: *c_abi,
-                interior_mutable: *interior_mutable,
                 fields: Vec::new(),
             }),
             mir::StructRepresentation::Intrinsic(representation) => {

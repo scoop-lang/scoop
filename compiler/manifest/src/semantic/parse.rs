@@ -19,6 +19,7 @@ struct RawManifest {
     test_dependencies: BTreeMap<String, Spanned<RawDependency>>,
     #[serde(default)]
     native: crate::native::RawNativeConfig,
+    optimization: Option<Spanned<crate::receivers::RawOptimization>>,
     windows: Option<Spanned<crate::windows::RawWindowsConfig>>,
     #[serde(rename = "tool")]
     _tool: Option<serde::de::IgnoredAny>,
@@ -145,6 +146,7 @@ pub fn parse_cone_manifest(
             dependencies,
             sources: crate::selection::parse_sources(raw.sources, catalog)?,
             native: raw.native.parse(catalog)?,
+            receiver_profile: crate::receivers::parse(raw.optimization)?,
             windows: crate::windows::parse(raw.windows, requested_kind)?,
         },
         locators: DependencyLocatorTable(locators),

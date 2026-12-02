@@ -164,6 +164,7 @@ pub fn dump(module: &Module) -> String {
                 variants,
                 size,
                 align,
+                ..
             } => {
                 let variants: Vec<String> = variants
                     .iter()
@@ -394,6 +395,17 @@ pub fn dump(module: &Module) -> String {
                     block_name(function, *then_block),
                     block_name(function, *else_block)
                 )),
+                Terminator::Switch {
+                    value,
+                    cases,
+                    otherwise,
+                } => {
+                    out.push_str(&format!("    switch {}", value_name(*value)));
+                    for (bits, target) in cases {
+                        out.push_str(&format!(" {bits}:@{}", block_name(function, *target)));
+                    }
+                    out.push_str(&format!(" else @{}\n", block_name(function, *otherwise)));
+                }
                 Terminator::Return { value } => match value {
                     Some(value) => out.push_str(&format!("    ret {}\n", value_name(*value))),
                     None => out.push_str("    ret\n"),

@@ -244,7 +244,6 @@ impl Fixture {
                 MirTypeRepresentationV1::Struct {
                     fields: vec![],
                     c_layout: MirTypeCLayoutPolicyV1::Ordinary,
-                    interior_mutable: false,
                 },
             ),
             (

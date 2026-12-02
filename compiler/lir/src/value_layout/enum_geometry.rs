@@ -1,18 +1,48 @@
 //! Target-qualified tagged-enum geometry shared by local construction and
-//! cross-Cone replay. GC facts and niche eligibility remain caller-owned.
+//! cross-Cone replay. Every shared region has a fixed managed-reference map.
 
 use scoop_wire::{WireError, WirePath};
+
+mod packing;
 
 use super::{
     NonZeroPow2, StorageGeometryV1, StorageLayoutCursorV1, StoragePlacementPolicyV1,
     StoragePlacementV1,
 };
-use crate::{BackendScalarKind, LirTargetProfile, TypeInstanceShapeError};
+use crate::{BackendScalarKind, LirTargetProfile, RefScan, TypeInstanceShapeError};
 
-#[derive(Clone, Copy, Debug)]
-pub struct EnumVariantGeometryInputV1<'a> {
-    pub fields: &'a [StorageGeometryV1],
-    pub gc_free: bool,
+#[derive(Clone, Debug)]
+pub struct EnumFieldGeometryV1 {
+    storage: StorageGeometryV1,
+    references: Vec<u64>,
+}
+
+impl EnumFieldGeometryV1 {
+    pub fn new(
+        storage: StorageGeometryV1,
+        scan: &RefScan,
+    ) -> Result<Self, EnumStorageGeometryErrorV1> {
+        let references = match scan {
+            RefScan::None => Vec::new(),
+            RefScan::References(offsets) => offsets.clone(),
+            // Inline value scans are normalized before field placement. Variable
+            // array scans belong to heap objects, never to an inline payload.
+            RefScan::Array { .. } | RefScan::Sequence(_) => {
+                return Err(EnumStorageGeometryErrorV1::VariableScan);
+            }
+        };
+        Ok(Self {
+            storage,
+            references,
+        })
+    }
+
+    fn order_key(&self) -> (std::cmp::Reverse<NonZeroPow2>, bool) {
+        (
+            std::cmp::Reverse(self.storage.alignment()),
+            self.references.is_empty(),
+        )
+    }
 }
 
 /// A reserved region need not have a size divisible by its alignment: the
@@ -39,12 +69,13 @@ impl EnumStorageRegionV1 {
 pub enum EnumVariantSlotV1 {
     /// The complete maximum-sized shared region, not this variant's size.
     SharedPure(EnumStorageRegionV1),
-    Dedicated(EnumStorageRegionV1),
+    /// This variant’s occupied extent at the shared physical slot start.
+    RefBearing(EnumStorageRegionV1),
 }
 impl EnumVariantSlotV1 {
     pub const fn region(self) -> EnumStorageRegionV1 {
         match self {
-            Self::SharedPure(region) | Self::Dedicated(region) => region,
+            Self::SharedPure(region) | Self::RefBearing(region) => region,
         }
     }
 }
@@ -79,73 +110,24 @@ pub struct EnumStorageGeometryV1 {
 impl EnumStorageGeometryV1 {
     pub fn tagged(
         target: LirTargetProfile,
-        inputs: &[EnumVariantGeometryInputV1<'_>],
-    ) -> Result<Self, EnumStorageGeometryErrorV1> {
-        let path = WirePath::root();
-        let mut natural = reserve(inputs.len(), &path)?;
-        for input in inputs.iter() {
-            // Natural layout and absolute field projection each visit once.
-
-            let mut cursor =
-                StorageLayoutCursorV1::new(target, StoragePlacementPolicyV1::Ordinary)?;
-            for field in input.fields {
-                cursor.push(*field)?;
-            }
-            natural.push(cursor.finish()?);
+        inputs: &[Vec<EnumFieldGeometryV1>],
+    ) -> Result<(Self, RefScan), EnumStorageGeometryErrorV1> {
+        let declared = packing::layout(target, inputs, false);
+        if inputs
+            .iter()
+            .all(|fields| fields.is_sorted_by_key(EnumFieldGeometryV1::order_key))
+        {
+            return declared;
         }
-        let mut pure_size = 0;
-        let mut pure_alignment = NonZeroPow2::new(1)?;
-        for (input, geometry) in inputs.iter().zip(&natural) {
-            if input.gc_free {
-                pure_size = pure_size.max(geometry.size());
-                pure_alignment = pure_alignment.max(geometry.alignment());
+        let reordered = packing::layout(target, inputs, true);
+        match (declared, reordered) {
+            (Ok(original), Ok(compact)) if compact.0.storage.size() < original.0.storage.size() => {
+                Ok(compact)
             }
+            (Ok(original), _) => Ok(original),
+            (Err(_), Ok(compact)) => Ok(compact),
+            (Err(error), Err(_)) => Err(error),
         }
-        let tag = target.scalar_layout(BackendScalarKind::I64);
-        let tag = StorageGeometryV1::new(target, tag.size_bytes(), tag.alignment_bytes())?;
-        let mut cursor = StorageLayoutCursorV1::new(target, StoragePlacementPolicyV1::Ordinary)?;
-        let tag_layout = EnumStorageRegionV1 {
-            offset: cursor.push(tag)?.offset(),
-            byte_size: tag.size(),
-            alignment: tag.alignment(),
-        };
-        let pure_region = EnumStorageRegionV1 {
-            offset: cursor.reserve_region(pure_size, pure_alignment)?.offset(),
-            byte_size: pure_size,
-            alignment: pure_alignment,
-        };
-        let mut variants = reserve(inputs.len(), &path)?;
-        for (index, (input, storage)) in inputs.iter().zip(natural).enumerate() {
-            let slot = if input.gc_free {
-                EnumVariantSlotV1::SharedPure(pure_region)
-            } else {
-                EnumVariantSlotV1::Dedicated(EnumStorageRegionV1 {
-                    offset: cursor
-                        .reserve_region(storage.size(), storage.alignment())?
-                        .offset(),
-                    byte_size: storage.size(),
-                    alignment: storage.alignment(),
-                })
-            };
-            let mut fields = reserve(input.fields.len(), &path.clone().index(index as u64))?;
-            let prefix =
-                StorageGeometryV1::new(target, slot.region().offset(), storage.alignment().get())?;
-            let mut field_cursor = StorageLayoutCursorV1::with_prefix(prefix);
-            for field in input.fields {
-                fields.push(field_cursor.push(*field)?);
-            }
-            variants.push(EnumVariantStorageGeometryV1 {
-                storage,
-                fields,
-                slot,
-            });
-        }
-        Ok(Self {
-            storage: cursor.finish()?,
-            tag_layout,
-            pure_region,
-            variants,
-        })
     }
 
     pub const fn storage(&self) -> StorageGeometryV1 {
@@ -166,6 +148,7 @@ impl EnumStorageGeometryV1 {
 pub enum EnumStorageGeometryErrorV1 {
     Shape(TypeInstanceShapeError),
     Resource(WireError),
+    VariableScan,
 }
 impl From<TypeInstanceShapeError> for EnumStorageGeometryErrorV1 {
     fn from(error: TypeInstanceShapeError) -> Self {

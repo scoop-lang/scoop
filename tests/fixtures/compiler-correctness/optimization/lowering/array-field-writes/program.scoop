@@ -1,0 +1,68 @@
+struct Element(val x: Long, val name: String)
+fun privateUpdate(seed: String, i: Long, x: Long): String {
+    val a = MutableArray<Element>(2L) { n -> Element(n, seed) }
+    gcCollect()
+    a[i] = a[i].{x: x}
+    return if (a[i].x == x) a[i].name else "wrong value"
+}
+fun shared(a: MutableArray<Element>, i: Long, x: Long) {
+    a[i] = a[i].{x: x}
+}
+var pressureSink = ""
+fun nurseryPressure() {
+    var n = 0L
+    while (n < 4096L) {
+        pressureSink = f"pressure-${n}"
+        n += 1L
+    }
+}
+fun privateReference(seed: String, i: Long): String {
+    val a = MutableArray<Element>(2L) { n -> Element(n, seed) }
+    gcCollect()
+    nurseryPressure()
+    val young = f"young-${i}"
+    a[i] = a[i].{name: young}
+    nurseryPressure()
+    return a[i].name
+}
+fun change(slot: MutableArray<Element>, i: Long, fail: Boolean): Long {
+    slot[i] = Element(92L, "replaced")
+    if (fail) throw IllegalStateException()
+    return 51L
+}
+fun aliased(seed: String, i: Long, fail: Boolean): String {
+    val a = MutableArray<Element>(2L) { n -> Element(n, seed) }
+    val alias = a
+    try {
+        a[i] = a[i].{x: change(alias, i, fail)}
+    } catch (_: IllegalStateException) {
+        if (a[i].x != 92L) throw IllegalStateException()
+        return a[i].name
+    }
+    if (a[i].x != 51L) throw IllegalStateException()
+    return a[i].name
+}
+fun different(seed: String): String {
+    val a = MutableArray<Element>(2L) { n -> Element(n, f"${seed}-${n}") }
+    a[0L] = a[1L].{x: 42L}
+    return a[0L].name
+}
+struct Many(val enabled: Boolean, val count: Long, val name: String, val ready: Boolean)
+fun twoChanges(seed: String): String {
+    val a = MutableArray<Many>(1L) { n -> Many(false, n, seed, true) }
+    a[0L] = a[0L].{enabled: true, count: 12L}
+    val result = a[0L]
+    if (!result.enabled || result.count != 12L || !result.ready) throw IllegalStateException()
+    return result.name
+}
+fun main(args: Array<String>) {
+    val seed = f"original-${args.size}"
+    if (privateUpdate(seed, 1L, 41L) != seed || privateReference(seed, 1L) != "young-1") throw IllegalStateException()
+    if (aliased(seed, 0L, false) != seed || aliased(seed, 0L, true) != "replaced") throw IllegalStateException()
+    val a = MutableArray<Element>(1L) { n -> Element(n, seed) }
+    shared(a, 0L, 12L)
+    if (a[0L].x != 12L || a[0L].name != seed) throw IllegalStateException()
+    if (different(seed) != f"${seed}-1") throw IllegalStateException()
+    if (twoChanges(seed) != seed) throw IllegalStateException()
+    println("array fields")
+}

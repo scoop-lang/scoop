@@ -41,7 +41,27 @@ pub(super) fn assemble(
             selected,
             match request.optimization() {
                 lir::OptimizationMode::Debug => scoop_mir_lower::MirOptimizationOptions::default(),
-                lir::OptimizationMode::Release => scoop_mir_lower::MirOptimizationOptions::RELEASE,
+                lir::OptimizationMode::Release => {
+                    use scoop_mir_lower::{MirOptimizationOptions, ReceiverFeedback};
+                    let receivers = match request.current() {
+                        ValidatedCurrentConeInput::Manifest { manifest } => {
+                            match manifest.parsed().semantic().receiver_profile() {
+                                scoop_manifest::ReceiverProfile::Collect => {
+                                    ReceiverFeedback::Collect
+                                }
+                                scoop_manifest::ReceiverProfile::Use(rows) => {
+                                    ReceiverFeedback::Use(rows)
+                                }
+                                scoop_manifest::ReceiverProfile::Off => ReceiverFeedback::Off,
+                            }
+                        }
+                        ValidatedCurrentConeInput::SingleFile { .. } => ReceiverFeedback::Off,
+                    };
+                    MirOptimizationOptions {
+                        receivers,
+                        ..MirOptimizationOptions::RELEASE
+                    }
+                }
             },
             report.as_mut(),
         )

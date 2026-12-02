@@ -79,7 +79,6 @@ fn nested_tuple_fields_expand_only_to_nominal_leaves() {
                 value: exacts[1],
             }],
             c_layout: MirTypeCLayoutPolicyV1::Ordinary,
-            interior_mutable: false,
         },
         fixture.empty_export().base_and_interfaces().clone(),
     )

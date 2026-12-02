@@ -75,16 +75,15 @@ pub(super) fn enum_constant<'ctx>(
             for field in ty.get_field_types() {
                 let value = match field {
                     BasicTypeEnum::IntType(ty) => {
+                        let length = (ty.get_bit_width() / 8) as usize;
                         let bytes = encoder
                             .bytes
-                            .get(offset..offset + 8)
+                            .get(offset..offset + length)
                             .ok_or_else(bounds_error)?;
-                        offset += 8;
-                        ty.const_int(
-                            u64::from_le_bytes(bytes.try_into().expect("the tag has eight bytes")),
-                            false,
-                        )
-                        .into()
+                        let mut word = [0; 8];
+                        word[..length].copy_from_slice(bytes);
+                        offset += length;
+                        ty.const_int(u64::from_le_bytes(word), false).into()
                     }
                     BasicTypeEnum::PointerType(ty) => {
                         let pointer = encoder
@@ -178,10 +177,13 @@ impl<'ctx> EnumConstantEncoder<'_, 'ctx> {
                     require_fields(fields, 0)
                 }
             }
-            EnumRepr::Tagged { variants, .. } => {
+            EnumRepr::Tagged { tag, variants, .. } => {
                 let representation = &variants[variant.index() as usize];
                 require_fields(fields, representation.fields.len())?;
-                self.write(base, &u64::from(variant.index()).to_le_bytes())?;
+                self.write(
+                    base,
+                    &u64::from(variant.index()).to_le_bytes()[..tag.bytes() as usize],
+                )?;
                 for (field, layout) in fields.iter().zip(&representation.fields) {
                     self.field(
                         &layout.ty,

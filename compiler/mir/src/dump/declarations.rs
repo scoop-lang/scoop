@@ -180,7 +180,6 @@ pub fn dump(module: &Module) -> String {
             StructRepresentation::Declared(DeclaredStruct {
                 c_layout,
                 c_abi,
-                interior_mutable,
                 fields,
             }) => {
                 let fields: Vec<String> = fields
@@ -197,9 +196,6 @@ pub fn dump(module: &Module) -> String {
                         layout.aligned.name(),
                         layout.packed.name()
                     ));
-                }
-                if *interior_mutable {
-                    attributes.push("interior-mutable".to_string());
                 }
                 let attributes = if attributes.is_empty() {
                     String::new()

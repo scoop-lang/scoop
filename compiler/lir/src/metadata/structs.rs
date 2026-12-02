@@ -7,7 +7,6 @@ pub struct StructDef {
     pub name: String,
     pub size: u64,
     pub align: u64,
-    pub interior_mutable: bool,
     pub representation: StructRepresentation,
 }
 
@@ -44,7 +43,6 @@ impl StructDefs {
         name: String,
         size: u64,
         align: u64,
-        interior_mutable: bool,
         fields: Vec<StructField>,
     ) -> ScoopStructRef {
         ScoopStructRef(self.definitions.alloc(StructDef {
@@ -52,8 +50,10 @@ impl StructDefs {
             name,
             size,
             align,
-            interior_mutable,
-            representation: StructRepresentation::Scoop { fields },
+            representation: StructRepresentation::Scoop {
+                fields,
+                order: StructFieldOrder::default(),
+            },
         }))
     }
 
@@ -64,7 +64,6 @@ impl StructDefs {
         name: String,
         size: u64,
         align: u64,
-        interior_mutable: bool,
         contract: LirCLayoutContract,
         fields: Vec<CStructField>,
     ) -> CStructRef {
@@ -73,7 +72,6 @@ impl StructDefs {
             name,
             size,
             align,
-            interior_mutable,
             representation: StructRepresentation::C { contract, fields },
         });
         CStructRef::from_validated_definition(id)
@@ -92,19 +90,25 @@ impl StructDefs {
             name,
             size,
             align,
-            interior_mutable: false,
             representation: StructRepresentation::Intrinsic(representation),
         })
     }
 
-    pub fn set_scoop_fields(&mut self, reference: ScoopStructRef, fields: Vec<StructField>) {
+    pub fn set_scoop_fields(
+        &mut self,
+        reference: ScoopStructRef,
+        fields: Vec<StructField>,
+        order: StructFieldOrder,
+    ) {
         let StructRepresentation::Scoop {
             fields: stored_fields,
+            order: stored_order,
         } = &mut self.definitions[reference.definition()].representation
         else {
             unreachable!("ScoopStructRef preserves its store classification")
         };
         *stored_fields = fields;
+        *stored_order = order;
     }
 
     pub fn set_c_fields(&mut self, reference: CStructRef, fields: Vec<CStructField>) {
@@ -190,6 +194,7 @@ pub struct CStructField {
 pub enum StructRepresentation {
     Scoop {
         fields: Vec<StructField>,
+        order: StructFieldOrder,
     },
     C {
         contract: LirCLayoutContract,
@@ -216,7 +221,7 @@ impl StructDef {
 
     pub fn scoop_fields(&self) -> Option<&[StructField]> {
         match &self.representation {
-            StructRepresentation::Scoop { fields } => Some(fields),
+            StructRepresentation::Scoop { fields, .. } => Some(fields),
             StructRepresentation::C { .. } | StructRepresentation::Intrinsic(_) => None,
         }
     }
@@ -231,7 +236,7 @@ impl StructDef {
 
     pub fn field_count(&self) -> usize {
         match &self.representation {
-            StructRepresentation::Scoop { fields } => fields.len(),
+            StructRepresentation::Scoop { fields, .. } => fields.len(),
             StructRepresentation::C { fields, .. } => fields.len(),
             StructRepresentation::Intrinsic(_) => 0,
         }
@@ -239,7 +244,9 @@ impl StructDef {
 
     pub fn field_layout(&self, index: usize) -> Option<FieldLayout> {
         match &self.representation {
-            StructRepresentation::Scoop { fields } => fields.get(index).map(|field| field.layout),
+            StructRepresentation::Scoop { fields, .. } => {
+                fields.get(index).map(|field| field.layout)
+            }
             StructRepresentation::C { fields, .. } => fields.get(index).map(|field| field.layout),
             StructRepresentation::Intrinsic(_) => None,
         }
@@ -247,7 +254,7 @@ impl StructDef {
 
     pub fn field_storage_type(&self, index: usize) -> Option<LirType> {
         match &self.representation {
-            StructRepresentation::Scoop { fields } => {
+            StructRepresentation::Scoop { fields, .. } => {
                 fields.get(index).map(|field| field.ty.clone())
             }
             StructRepresentation::C { fields, .. } => {
@@ -264,6 +271,15 @@ pub struct FieldLayout {
     /// Alignment that a load/store of this field may claim. Packed layouts
     /// cap this independently of the field type's natural alignment.
     pub access_align: u64,
+}
+
+impl From<StoragePlacementV1> for FieldLayout {
+    fn from(placement: StoragePlacementV1) -> Self {
+        Self {
+            offset: placement.offset(),
+            access_align: placement.access_alignment().get(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

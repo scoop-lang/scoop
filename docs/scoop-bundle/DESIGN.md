@@ -43,7 +43,7 @@ Windows 快捷方式写入与 tool.bundle.identifier 一致的 AppUserModelID。
 
 PM 通过成员的 `tool.bundle` 条目交付 TOML 内容和清单位置。scoop-bundle 解释打包字段，按需读取外部配置和资源。通用工具表的编译与协议合同见[包管理规范 §2.3](../specs/SCOOP-PACKAGE-SPEC.md#23-外部工具配置)。
 
-成员接口提供已展开的名称、版本、description、license、repository，打包器不再解释 workspace 继承或依赖规则。当前成员 JSON 使用协议 11，HostPathCarrier 的 bytes 是标准 Base64 字符串，按宿主保留 Unix 原始字节或 Windows WTF-16LE；构建结果中的普通字符串及非 Unicode 路径展示继续按其各自格式读取。调用时使用 PM 的 `--diagnostic-format human`，成功 stdout 仍为成员 JSON，失败 stderr 可直接展示清单位置及原因，不把 CBOR 字节数组打印给用户。原始 manifest 文本仍只服务诊断。上述两处 JSON 扩展按各自现有格式规则同步生产者与消费者，不另建构建收据或完整编译协议。
+成员接口提供已展开的名称、版本、description、license、repository，打包器不再解释 workspace 继承或依赖规则。当前成员 JSON 使用协议 12，HostPathCarrier 的 bytes 是标准 Base64 字符串，按宿主保留 Unix 原始字节或 Windows WTF-16LE；构建结果中的普通字符串及非 Unicode 路径展示继续按其各自格式读取。调用时使用 PM 的 `--diagnostic-format human`，成功 stdout 仍为成员 JSON，失败 stderr 可直接展示清单位置及原因，不把 CBOR 字节数组打印给用户。原始 manifest 文本仍只服务诊断。上述两处 JSON 扩展按各自现有格式规则同步生产者与消费者，不另建构建收据或完整编译协议。
 
 项目构建结果的 `native_outputs[].resources` 提供原生库所需的已部署 resource bundle，macOS 将它们按原名复制到 `Contents/Resources`，静态 Swift 库同样适用。这些资源的路径及 metadata 纳入既有 bundle 更新记录；不读取 Swift 配方或推断 `.a` 内的资源，静态库本身不成为应用 payload。已有程序模式继续由 `bundle.files` 显式声明额外资源。
 

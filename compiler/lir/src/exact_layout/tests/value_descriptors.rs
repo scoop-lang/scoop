@@ -10,8 +10,7 @@ fn source_value_descriptors_keep_same_exact_and_boxed_instance_shape() {
     let unit = unit();
     let integer = integer("Int", IntegerKind::SIGNED_64);
     let zero = Bound::value(exact(&source("Empty", SourceNominalKind::Struct, 0)));
-    let zero =
-        ExactValueLayoutV1::ordinary_struct(zero.identity, false, &[], &zero.foundation).unwrap();
+    let zero = ExactValueLayoutV1::ordinary_struct(zero.identity, &[], &zero.foundation).unwrap();
     for (value, minimum, inline_size) in [(&unit, 16, 0), (&zero, 16, 0), (&integer, 24, 8)] {
         let descriptor = own_descriptor(value);
         assert_eq!(descriptor.identity().exact(), value.identity().exact());
@@ -34,7 +33,6 @@ fn source_aggregate_descriptor_translates_payload_scan_from_same_exact_layout() 
     let bound = Bound::value(exact(&owner));
     let value = ExactValueLayoutV1::ordinary_struct(
         bound.identity,
-        false,
         &[NominalLayoutFieldInputV1 {
             field: &field,
             value: reference.value(),

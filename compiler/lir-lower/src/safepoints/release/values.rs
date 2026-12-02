@@ -23,7 +23,7 @@ impl<'a> MachineValues<'a> {
                     return *value;
                 }
                 let value = match &self.module.structs[*id].representation {
-                    lir::StructRepresentation::Scoop { fields } => {
+                    lir::StructRepresentation::Scoop { fields, .. } => {
                         fields.iter().all(|field| self.gc_free(&field.ty))
                     }
                     lir::StructRepresentation::C { .. } => true,

@@ -323,7 +323,13 @@ fn suspend_call_generates_a_liveness_based_frame_and_resume_point() {
         mir::Type::MachineScalar(mir::MachineScalarKind::CoroutineFrameState)
     );
     assert_eq!(fields[1].name, "completion");
-    for (index, saved) in frame.identity().saved_fields().iter().enumerate() {
+    for (index, _) in frame.identity().saved_slots().iter().enumerate() {
+        let saved = frame
+            .identity()
+            .saved_fields()
+            .iter()
+            .find(|value| value.slot() as usize == index)
+            .unwrap();
         assert_eq!(
             fields[index + 3].name,
             format!(

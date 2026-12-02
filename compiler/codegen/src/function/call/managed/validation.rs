@@ -73,6 +73,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                 ExternFunctionKind::C { .. }
             ),
             scoop_lir::CallDestination::Local(_)
+            | scoop_lir::CallDestination::LocalLeaf(_)
             | scoop_lir::CallDestination::External(_)
             | scoop_lir::CallDestination::Runtime(_)
             | scoop_lir::CallDestination::Dispatch { .. } => false,
@@ -85,7 +86,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
         }
 
         match destination {
-            scoop_lir::CallDestination::Local(id) => {
+            scoop_lir::CallDestination::Local(id) | scoop_lir::CallDestination::LocalLeaf(id) => {
                 let declaration = self.functions.get(id.into_u32() as usize).ok_or_else(|| {
                     CodegenError::internal(format!(
                         "typed local call @{} has invalid function id {}",
@@ -110,6 +111,11 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                 }
                 let expected_effect = match protocol {
                     CallProtocol::Managed { .. } | CallProtocol::ManagedInvoke { .. } => {
+                        scoop_lir::GcEffect::Managed
+                    }
+                    CallProtocol::NoGc
+                        if matches!(destination, scoop_lir::CallDestination::LocalLeaf(_)) =>
+                    {
                         scoop_lir::GcEffect::Managed
                     }
                     CallProtocol::NoGc => scoop_lir::GcEffect::NoGc,
@@ -275,6 +281,9 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                                 "boxing runtime calls require a descriptor-refined operation"
                                     .into(),
                             ));
+                        }
+                        scoop_lir::NoGcRuntimeFunction::RecordReceiver => {
+                            (vec![LirType::I64, scoop_lir::METADATA_PTR], LirType::Void)
                         }
                         scoop_lir::NoGcRuntimeFunction::IsInstance => (
                             vec![scoop_lir::MANAGED_PTR, scoop_lir::METADATA_PTR],

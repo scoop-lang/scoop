@@ -39,12 +39,14 @@ impl Projection<'_> {
             (
                 lir::ExactRepresentationKindV1::TaggedEnum(expected),
                 lir::EnumRepr::Tagged {
+                    tag,
                     variants,
                     size,
                     align,
                 },
             ) => {
-                if expected.geometry().storage().size() != *size
+                if expected.geometry().tag_layout().byte_size() != tag.bytes()
+                    || expected.geometry().storage().size() != *size
                     || expected.geometry().storage().alignment().get() != *align
                     || expected.variants().len() != variants.len()
                 {

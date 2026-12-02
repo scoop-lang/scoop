@@ -171,6 +171,7 @@ impl<'a> CfgLowerer<'a> {
                         array_type: *array_type,
                         array,
                         index,
+                        field: None,
                         value,
                     },
                     span,

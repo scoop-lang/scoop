@@ -1,0 +1,26 @@
+"""Check the retained calls, their scalar arguments, and identity-observing alternatives."""
+
+import re
+import sys
+from pathlib import Path
+
+mir = Path(sys.argv[1]).read_text()
+functions = re.split(r"(?=^  fun )", mir, flags=re.M)[1:]
+
+
+def body(name):
+    return next(part for part in functions if part.startswith(f"  fun {name} @"))
+
+
+for name in ("freshLocal", "freshAcross", "nestedLocal"):
+    assert "ClassAlloc" not in body(name), name
+for name in ("freshReturned", "freshSaved", "freshNested", "opaqueConstructor"):
+    assert "ClassAlloc" in body(name), name
+workers = [part for part in functions if ".$fields @" in part.splitlines()[0]]
+assert len(workers) == 2
+for part in workers:
+    header = part.splitlines()[0]
+    assert ": Pair" not in header
+    target = re.search(r"@fn(\d+)\(", header)[1]
+    assert f"= @fn{target} direct" in part
+    assert "FieldAccess" not in part

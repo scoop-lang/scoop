@@ -225,7 +225,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                             Some(layout) => {
                                 c_physical_field_index(self.structs, self.enums, layout, i as u32)?
                             }
-                            None => i as u32,
+                            None => natural_field_index(self.structs, ty, i as u32),
                         };
                         Ok((
                             definition.field_storage_type(i).expect("field has a type"),

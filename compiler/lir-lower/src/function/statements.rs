@@ -68,13 +68,12 @@ impl<'a> FunctionLowerer<'a> {
             mir::StatementKind::GlobalAssign { global, value } => {
                 self.lower_global_assign(*global, value)?;
             }
-            // `m[i] = v`: bounds check and the element store are
-            // codegen's job; the element layout comes from the array
-            // operand's type.
+            // The language-level bounds check has already run.
             mir::StatementKind::ArraySet {
                 array_type,
                 array,
                 index,
+                field,
                 value,
             } => {
                 let array = self.lower_expr(array)?;
@@ -83,6 +82,7 @@ impl<'a> FunctionLowerer<'a> {
                 self.push(lir::Instruction::ArraySet {
                     array,
                     index,
+                    field: *field,
                     value,
                     array_type: self.array_type_id(*array_type),
                 });
@@ -224,6 +224,21 @@ impl<'a> FunctionLowerer<'a> {
                     cond,
                     then_block: self.block_map[then_block],
                     else_block: self.block_map[else_block],
+                });
+            }
+            mir::Terminator::Switch {
+                value,
+                cases,
+                otherwise,
+            } => {
+                let value = self.lower_expr(value)?;
+                self.seal(lir::Terminator::Switch {
+                    value,
+                    cases: cases
+                        .iter()
+                        .map(|(bits, id)| (*bits, self.block_map[id]))
+                        .collect(),
+                    otherwise: self.block_map[otherwise],
                 });
             }
             mir::Terminator::Return { value } => {

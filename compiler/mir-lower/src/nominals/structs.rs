@@ -23,7 +23,6 @@ impl Lowerer {
                         aligned: lower_c_layout_value(layout.aligned),
                         packed: lower_c_layout_value(layout.packed),
                     }),
-                    interior_mutable: attributes.interior_mutable,
                     fields: Vec::new(),
                 }),
                 hir::StructRepresentation::Intrinsic { application, .. } => {

@@ -6,12 +6,27 @@
 
 相关 API 调整：[String 的字符扫描名称](STRING-API.md)在全部 profile 生效，无开关；`charLength`／`getCharAt` 保持 O(n)，`byteLength` 保持 O(1)，内部存储保持。扫描、编码与后备职责迁移见 [Runtime 职责收敛](RUNTIME-RESPONSIBILITIES.md)。
 
-表中 ABI 版本注明各项引入时的合同；当前统一 runtime contract 为 **26**、metadata ABI 为 **9**，配套库／runtime／sysroot 按当前合同重建。
+表中 ABI 版本对应各项引入时的合同。当前 runtime contract 为 **36**，metadata ABI 为 **12**，系统库、runtime 和机器产物按同一合同重建。[运行时规范 §2.8](../specs/SCOOP-RUNTIME-SPEC.md#28-多-image-登记与启动-abi)
 
 ## 程序优化
 
 | 已采纳方案 | 开启条件 | 适用范围与主要限制 |
 | --- | --- | --- |
+| 按站点的接收者反馈 | release Cone 显式收集并选择 `[optimization].receivers` | 精确 TD 命中时直调或内联，未命中仍动态分派。选中 JSON Map 查找的独立输入、代码尺寸和门槛见[实施结果](COMPILER-OPTIMIZATION-PLAN.md#按-cone-消费接收者反馈的实施结果)。 |
+| [跨函数按字段传参](COMPILER-OPTIMIZATION-PLAN.md#跨函数按字段传参的实施结果) | release 默认 | 对已初始化且尚未发布的新建 class，在仍保留的只读 Strong 直调前消去分配。支持直接递归和预编译普通正文。 |
+| [循环外的 when 多路分派](COMPILER-OPTIMIZATION-PLAN.md#循环外的-when-多路分派) | release 默认 | 对同一未取址局部的至少三个互斥整数常量或代数 enum tag，保留全部后继并交给 LLVM 分派。 |
+| [when 的 guard 后继共享](COMPILER-OPTIMIZATION-PLAN.md#when-的-guard-后继共享) | 全部 profile | 一个 arm 的模式失败和 guard 失败都进入同一份后续决策，绑定与 guard 副作用按源码顺序执行。 |
+| [协程 frame 槽复用](COMPILER-OPTIMIZATION-PLAN.md#协程-frame-槽复用的实施结果) | 所有 profile，新目标 ABI 下重建 | 不同时存活的同类型值共享字段。按状态恢复并清空共享引用槽，Context mark 保留独立清理。 |
+| [按逃逸分支物化 class](COMPILER-OPTIMIZATION-PLAN.md#单函数部分逃逸的实施结果) | release 默认 | 同一构造路径上初始化的对象可在只用字段的返回边省去分配，实际发布的路径构造并使用同一个对象。 |
+| [已知直调省去 statepoint](COMPILER-OPTIMIZATION-PLAN.md#已知直调的实施结果) | release 默认 | 同一 Cone 的强定义之间直接调用有界无停顿正文时，调用点省去根展开与恢复。递归、ODR 和动态目标使用原协议。 |
+| [无字段代数 enum 窄 tag](COMPILER-OPTIMIZATION-PLAN.md#无字段-enum-窄-tag-的实施结果) | 所有 profile，新目标 ABI 下重建 | 非空且全部变体无字段时按最大逻辑序号选用 1、2、4 或 8 字节。 |
+| [不同大小的 enum payload 共享](COMPILER-OPTIMIZATION-PLAN.md#不同大小的兼容槽实施结果) | 所有 profile，新目标 ABI 下重建 | 重叠范围内扫描偏移相同的含引用变体可从同一位置开始，短变体尾部的扫描字清零。 |
+| [数组元素按变化字段写回](COMPILER-OPTIMIZATION-PLAN.md#数组元素字段写回的实施结果) | release 默认 | 读写同一本地私有数组的同一已初始化元素，区间内数组、索引与槽值有效时，只为变化字段发出 store 与所需屏障。 |
+| [已知 enum 变体与 payload](COMPILER-OPTIMIZATION-PLAN.md#已知-enum-变体的实施结果) | release 默认 | 相同且稳定的快照在构造或成功匹配后复用判别与投影。控制流合流只保留一致的事实。 |
+| [按字段提取值形参的活跃根](COMPILER-OPTIMIZATION-PLAN.md#调用点字段根的实施结果) | release 默认 | 含引用的形参未取址、未重赋值且只投影部分字段时，跨调用或循环 poll 仅跟踪实际使用的字段。入口握手按原 ABI 接收参数。 |
+| [不可变值的副本更新与投影](COMPILER-OPTIMIZATION-PLAN.md#副本更新与投影的实施结果) | release 默认 | 对未取址、来源可分解的 struct 和 tuple 局部按需保留字段。整值使用处重新构造，多字段更新保持求值次序与异常行为。 |
+| [tagged enum 等形槽共享](COMPILER-OPTIMIZATION-PLAN.md#等形槽共享的实施结果) | 所有 profile，按新目标布局重建 | 含引用变体的大小、对齐和托管引用偏移一致时共用一个槽。物理字段重排能进一步缩小整个 enum 时采用重排。 |
+| [普通 struct 字段重排](COMPILER-OPTIMIZATION-PLAN.md#普通-struct-的实施结果) | 所有 profile，按新目标布局重建系统库与消费者 | 普通 struct 的具体实例在重排能缩小总尺寸时使用新偏移。`@CLayout` 遵守声明的 C 布局。 |
 | [标记直接消费连续 block head](GC-EVOLUTION.md#第七十七阶段标记直接消费连续-block-head) | 新版 runtime 所有 profile 默认；重链接即可，无新开关 | 标记索引／复制分组移入已有 head，普通对象省去完整 block 读取并复用检查时的局部值；总 metadata 结构大小保持。两平台 mark 和单 worker 大图改善，部分完整暂停缩短；吞吐、分片和线程尾部的有限回退见记录，无对象、屏障、根或 ABI 增量。 |
 | [pin 位图按实际使用建立](GC-EVOLUTION.md#第七十五阶段pin-位图按实际使用建立) | 新版 runtime 所有 profile 默认；重链接即可，无新开关 | 小块首次显式／临时 pin 才分配位图，未建立时直接判定无 pin；已有缓冲保留复用。两平台清扫减少约 20%～29%，部分完整暂停改善；GNU 线程尾部／部分吞吐与树形 RSS 代价见记录。无新增字段、分配指令或 ABI。 |
 | [清扫后复用精确槽存活量](GC-EVOLUTION.md#第七十四阶段清扫后复用精确槽存活量) | 新版 runtime 随既有旧槽等级 1～3 生效、默认 2；所有 profile，无新开关 | 完整存活量在清扫局部保留，省去登记余量时的 64-word popcount；失败回滚仍按 starts 恢复。两平台清扫和主要 minor 尾部改善，接受有限吞吐／CPU 和部分尾部回退；无新增存储、分配指令或 ABI。 |
@@ -112,6 +127,8 @@
 | [循环内联优先级与传值调用估价](LOOP-INLINING.md) | release 默认 | 更深循环优先使用累计增长；及时消费已知 receiver，复用完整调用适配；参数／返回值快照参与估价；原执行上限由调用点收益评分替代。累计增长、六层展开和完整冷分支体积限制保持。 |
 | [minor 局部块遍历与连续清卡跳过](MINOR-BLOCKS.md) | 新版 runtime，所有 profile 默认 | minor 的准备、汇总、搬迁选择和收尾只枚举年轻块／新目标；可用 region 直接索引，连续清卡由 `memchr` 跳过。对象／TLAB／ABI 不变，保留可选 survivor 的年轻成员关系与所需卡。 |
 | [普通 poll 单次 phase 读取与有界叶函数省入口](ACTIVE-POLLS.md) | 新编译器生成的所有 profile 默认 | 普通 Managed poll 不读取 TLS／mode／epoch；既有有界叶函数省去入口 poll，效果仍为 Managed。root／初始化 gateway 保留首次激活，循环与慢边精确 roots 保持。 |
+| [入口与首次循环头共用 Full poll](ACTIVE-POLLS.md#入口直达循环头) | 所有 profile 的普通 Managed 入口 | 入口只经最多 64 条标量局部写入与无条件跳转到达循环头时，循环头承担首次检查。零次循环也执行该检查，Gateway 仍在入口激活。 |
+| [倒序与常量步长循环分块](ARRAY-BOUNDS.md#倒序动态起点与常量步长) | release 默认 | 严格单调方向的 Int／Long 计数循环每组至多 64 次。动态起点和跨符号区间使用实际距离，整数回绕后重测原条件。有额外边界检查的数组保留标量后备。 |
 | [紧凑 GC 元数据](GC-METADATA.md) | 所有 profile 默认，配套 runtime contract 34／metadata ABI 11，旧产物和缓存须重建 | callable 直接引用定长机器根表，函数内共享完整根布局；runtime 使用每 site 24 B 的 PC 索引，根位置直接引用映像。完整身份与所选定义冲突在编译／Link 边界处理，替代原逐 site 登记及启动 owner join。Darwin AArch64 两个 UI 样本的完整文件缩小 39.9%／43.5%，保留全部实际 site 与根。 |
 | [poll 的本线程 relaxed 读取](POLL-OWNER-READS.md) | Gateway 完整检查中，所有 profile 默认 | 全局 epoch／phase 保持 acquire，所属线程的 mode／observed epoch 使用 relaxed；普通 Full poll 已由上项进一步简化。runtime 跨线程发布与停稳协议保持。 |
 | [普通内联增长额度调整](INLINE-GROWTH.md) | release 默认 | 基础额度为 `min(size / 2 + 128, 384)`，统一适用于本地、泛型及跨 Cone 正文；后续按上述自然循环区域分配，六层深度和跨轮累计保持，同步 suspend 基础常数仍为 96。 |

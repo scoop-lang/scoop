@@ -1,7 +1,6 @@
 use super::*;
 
 mod accessor_forms;
-mod interior_mutability;
 
 #[test]
 fn formal_publication_preserves_private_storage_and_nested_declaration_support() {

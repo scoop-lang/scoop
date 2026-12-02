@@ -1,0 +1,26 @@
+var trace = 0L
+var reads = 0
+fun snapshot(value: Int?): Int? { reads += 1; return value }
+fun accept(ordinal: Long, stop: Long): Boolean {
+    trace = trace * 10L + ordinal
+    if (stop < 0L && ordinal == 3L) throw IllegalStateException()
+    return stop == ordinal
+}
+fun guarded(value: Int?, stop: Long): Int =
+    when (snapshot(value)) {
+        case Some(val a) if accept(1L, stop) -> a + 1
+        case Some(val b) if accept(2L, stop) -> b + 2
+        case Some(val c) if accept(3L, stop) -> c + 3
+        case Some(val d) if accept(4L, stop) -> d + 4
+        case Some(val e) if accept(5L, stop) -> e + 5
+        case Some(val f) if accept(6L, stop) -> f + 6
+        else -> 0
+    }
+fun main() {
+    if (guarded(None, 4L) != 0 || trace != 0L) throw IllegalStateException()
+    if (guarded(Some(20), 4L) != 24 || trace != 1234L) throw IllegalStateException()
+    trace = 0L
+    try { guarded(Some(40), -1L) } catch (_: IllegalStateException) {}
+    if (trace != 123L || reads != 3) throw IllegalStateException()
+    println("ordered guards")
+}

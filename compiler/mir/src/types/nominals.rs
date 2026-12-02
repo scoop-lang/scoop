@@ -21,7 +21,6 @@ pub enum StructRepresentation {
 pub struct DeclaredStruct {
     pub c_layout: Option<MirCLayoutContract>,
     pub c_abi: StructCAbi,
-    pub interior_mutable: bool,
     pub fields: Vec<DeclaredStructField>,
 }
 

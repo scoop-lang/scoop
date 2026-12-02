@@ -1,0 +1,22 @@
+struct RootPair(val first: String, val second: String)
+fun fieldAfterGc(p: RootPair): String { gcCollect(); return p.first }
+interface PairReader { fun read(p: RootPair): String }
+class Second : PairReader {
+    public override fun read(p: RootPair): String { gcCollect(); return p.second }
+}
+fun passWhole(p: RootPair, reader: PairReader): String { gcCollect(); return reader.read(p) }
+fun maybeFail(fail: Boolean) { gcCollect(); if (fail) throw IllegalStateException() }
+fun exceptional(p: RootPair, fail: Boolean): String {
+    try { maybeFail(fail); return p.first }
+    catch (_: IllegalStateException) { return p.second }
+}
+fun check(ok: Boolean) { if (!ok) throw IllegalStateException() }
+fun main(args: Array<String>) {
+    val first = f"first-${args.size}"
+    val second = f"second-${args.size}"
+    val p = RootPair(first, second)
+    check(fieldAfterGc(p) == first)
+    check(exceptional(p, false) == first && exceptional(p, true) == second)
+    check(passWhole(p, Second()) == second)
+    println("relocated projections")
+}

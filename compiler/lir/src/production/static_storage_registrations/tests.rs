@@ -91,7 +91,6 @@ fn encoded_integer_templates_preserve_target_bits_and_zero_padding() {
         "Pair".to_string(),
         8,
         4,
-        false,
         vec![
             crate::StructField {
                 ty: LirType::I8,

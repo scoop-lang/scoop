@@ -227,6 +227,7 @@ pub struct ConeCompileCacheInputV1 {
     apple_minimum_os: Option<scoop_lir::DarwinPackedVersionV1>,
     optimization: scoop_lir::OptimizationMode,
     debug_info: scoop_lir::DebugInfoLevel,
+    receiver_profile: scoop_manifest::ReceiverProfile,
     purpose: CompilationPurpose,
 }
 
@@ -250,12 +251,21 @@ impl ConeCompileCacheInputV1 {
             apple_minimum_os,
             optimization: scoop_lir::OptimizationMode::Debug,
             debug_info: scoop_lir::DebugInfoLevel::None,
+            receiver_profile: scoop_manifest::ReceiverProfile::Off,
             purpose: CompilationPurpose::Production,
         }
     }
 
     pub(crate) fn with_optimization(mut self, mode: scoop_lir::OptimizationMode) -> Self {
         self.optimization = mode;
+        self
+    }
+
+    pub(crate) fn with_receiver_profile(
+        mut self,
+        profile: &scoop_manifest::ReceiverProfile,
+    ) -> Self {
+        self.receiver_profile = profile.clone();
         self
     }
 
@@ -292,7 +302,9 @@ impl ConeCompileCacheInputV1 {
 
 impl WireEncode for ConeCompileCacheInputV1 {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        encoder.map(11)?;
+        let feedback = self.optimization == scoop_lir::OptimizationMode::Release
+            && self.receiver_profile != scoop_manifest::ReceiverProfile::Off;
+        encoder.map(if feedback { 12 } else { 11 })?;
         encoder.field(1)?;
         encoder.unsigned(1)?;
         encoder.field(2)?;
@@ -316,7 +328,12 @@ impl WireEncode for ConeCompileCacheInputV1 {
         encoder.field(11)?;
         encoder.unsigned(u64::from(
             self.apple_minimum_os.map_or(0, |version| version.packed()),
-        ))
+        ))?;
+        if feedback {
+            encoder.field(12)?;
+            self.receiver_profile.encode(encoder)?;
+        }
+        Ok(())
     }
 }
 

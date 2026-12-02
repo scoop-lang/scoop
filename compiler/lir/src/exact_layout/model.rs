@@ -215,7 +215,6 @@ impl ExactRepresentationLayoutV1 {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct StructRepresentationLayoutV1 {
     pub(super) policy: StructLayoutPolicyV1,
-    pub(super) interior_mutable: bool,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -226,9 +225,6 @@ pub enum StructLayoutPolicyV1 {
 impl StructRepresentationLayoutV1 {
     pub const fn policy(&self) -> &StructLayoutPolicyV1 {
         &self.policy
-    }
-    pub const fn interior_mutable(&self) -> bool {
-        self.interior_mutable
     }
     pub fn fields(&self) -> &[PlacedFieldStorageV1] {
         match &self.policy {

@@ -250,7 +250,6 @@ pub(super) fn value_layout(exact: PersistentExactTypeId) -> Layout {
         align: 8,
         fields: Vec::new(),
         c_layout: None,
-        interior_mutable: false,
         kind: LayoutKind::Plain {
             scan: RefScan::References(vec![0]),
         },
@@ -266,7 +265,6 @@ pub(super) fn instance_layout(exact: PersistentExactTypeId) -> Layout {
         align: 8,
         fields: Vec::new(),
         c_layout: None,
-        interior_mutable: false,
         kind: LayoutKind::Plain {
             scan: RefScan::None,
         },

@@ -38,8 +38,15 @@ if not roots:
     repeated = body("repeatSum")
     # Both the initializer and the inlined reduction must have a bounded inner.
     assert repeated.count(" poll.full.") == (2 if release else 0)
-    for name in ["sideEffect", "stepped", "negative"]:
+    # A statically negative first access always throws before reaching the latch.
+    for name in ["sideEffect", "negative"]:
         assert "poll.full." not in body(name), name
+    for name in ["stepped", "forwardFrom", "reverseStride"]:
+        function = body(name)
+        assert function.count("<loop-header-poll>") == 1, name
+        assert ("poll.full." in function) == release, name
+        if release:
+            assert "poll.bounds." in function and "      throw" in function, name
     rebound = body("rebound")
     assert "poll.bounds." not in rebound
     if release:

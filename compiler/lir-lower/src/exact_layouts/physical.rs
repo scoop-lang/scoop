@@ -66,7 +66,6 @@ impl Projection<'_> {
         if !matches!(actual.kind, lir::LayoutKind::Plain { .. })
             || !actual.fields.is_empty()
             || actual.c_layout.is_some()
-            || actual.interior_mutable
             || actual.identity.scan_record().id() != value.scan()
         {
             return Err(ExactLayoutLoweringError::PhysicalLayout(id));
@@ -106,13 +105,6 @@ impl Projection<'_> {
             } => Some(crate::metadata::lower_c_layout(*contract)),
             _ => None,
         };
-        let mutable = matches!(
-            source.representation(),
-            mir::MirTypeRepresentationV1::Struct {
-                interior_mutable: true,
-                ..
-            }
-        );
         let family = match (value.representation().kind(), &actual.kind) {
             (
                 Kind::Scalar(lir::ScalarRepresentationKindV1::Float(expected)),
@@ -152,7 +144,7 @@ impl Projection<'_> {
             ) => true,
             _ => false,
         };
-        if !family || actual.c_layout != policy || actual.interior_mutable != mutable {
+        if !family || actual.c_layout != policy {
             return Err(ExactLayoutLoweringError::PhysicalLayout(
                 value.identity().layout(),
             ));
@@ -196,7 +188,6 @@ impl Projection<'_> {
         if actual.size != instance.shape().minimum_size()
             || actual.align != instance.shape().instance_alignment()
             || actual.c_layout.is_some()
-            || actual.interior_mutable
         {
             return Err(ExactLayoutLoweringError::PhysicalLayout(id));
         }

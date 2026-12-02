@@ -59,6 +59,35 @@ fun retained(n: Int): Int {
     return sum
 }
 
+fun descending(start: Long): Long {
+    var i = start
+    var sum = 0L
+    while (i > 0L) { sum += i; i -= 1L }
+    return sum
+}
+
+fun upThree(start: Int, end: Int): Int {
+    var i = start
+    var visits = 0
+    while (i < end) {
+        visits += 1
+        if (visits == 131) break
+        i += 3
+    }
+    return visits
+}
+
+fun downFive(start: Long, end: Long): Int {
+    var i = start
+    var visits = 0
+    while (i > end) {
+        visits += 1
+        if (visits == 131) break
+        i -= 5L
+    }
+    return visits
+}
+
 fun main() {
     val lengths = Array<Long>(9L) { i -> when (i) {
         0L -> -1L; 1L -> 0L; 2L -> 1L; 3L -> 15L; 4L -> 63L;
@@ -67,6 +96,7 @@ fun main() {
     for (n in lengths) {
         val expected = if (n <= 0L) 0L else n * (n - 1L) / 2L * 3L + n * 7L
         check(sumInt(n.toInt()) == expected && sumLong(n) == expected)
+        check(descending(n) == (if (n < 0L) 0L else n * (n + 1L) / 2L))
     }
     check(nearLimit(9223372036854775807L) == 130L)
     check(nearLimit(-1L) == 0L)
@@ -74,5 +104,11 @@ fun main() {
     check(checksum(65) == 646509759)
     check(withException(65) == 2145L)
     check(retained(10) == 8)
+    check(upThree(1, 0) == 0 && upThree(-5, 190) == 65)
+    check(upThree(-2147483648, 2147483647) == 131)
+    check(upThree(2147483646, 2147483647) == 131)
+    check(downFive(0L, 1L) == 0 && downFive(324L, 1L) == 65)
+    check(downFive(9223372036854775807L, -9223372036854775808L) == 131)
+    check(downFive(-9223372036854775807L, -9223372036854775808L) == 131)
     println("bounded poll chunks preserve counts, limits and control flow")
 }

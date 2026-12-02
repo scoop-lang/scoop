@@ -179,7 +179,8 @@ impl CanonicalHirFoundation {
                 self.callable_names(CallableTemplateOwner::Constructor(*constructor))
             }
             // These machine helpers do not introduce a source lexical scope.
-            GeneratedCallableKey::DerivedEquality { .. }
+            GeneratedCallableKey::FieldReader { .. }
+            | GeneratedCallableKey::DerivedEquality { .. }
             | GeneratedCallableKey::AnnotationDescription { .. }
             | GeneratedCallableKey::FunctionAdapter { .. }
             | GeneratedCallableKey::DynamicFunctionAdapter { .. }

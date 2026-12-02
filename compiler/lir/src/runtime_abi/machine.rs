@@ -54,6 +54,7 @@ impl RuntimeAbiSymbolV1 {
             Self::LirCall(RuntimeFunction::NoGc(function)) => {
                 let (parameters, result): (&'static [_], _) = match function {
                     N::ContextTryGet => (&[P], P),
+                    N::RecordReceiver => (&[I(64), P], V),
                     N::IsInstance => (&[P, P], Boolean),
                     N::ITableLookup | N::ITableFind => (&[P, P], P),
                     N::Pin | N::Unpin => (&[P], P),

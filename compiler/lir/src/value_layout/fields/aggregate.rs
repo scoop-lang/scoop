@@ -7,16 +7,32 @@ pub struct AggregateStorageLayoutV1 {
 }
 
 impl AggregateStorageLayoutV1 {
-    /// Declaration order is retained. ZST fields have canonical offset zero,
-    /// and their alignment still participates in the aggregate alignment.
+    /// Fields retain declaration identities while offsets follow the same
+    /// concrete Scoop struct geometry as local lowering.
     pub fn ordinary(
         target: LirTargetProfile,
         fields: &[DeclaredFieldStorageV1<'_>],
     ) -> Result<Self, StorageReplayError> {
-        let cursor = StorageLayoutCursorV1::new(target, StoragePlacementPolicyV1::Ordinary)
-            .map_err(StorageReplayError::Shape)?;
-        let placed = place(target, fields, cursor, BTreeSet::new())?;
-        finish(target, placed)
+        let geometry = fields
+            .iter()
+            .map(|field| field_geometry(target, field))
+            .collect::<Result<Vec<_>, _>>()?;
+        let shape =
+            DeclaredStructGeometry::new(target, StoragePlacementPolicyV1::Ordinary, &geometry)
+                .map_err(StorageReplayError::Shape)?;
+        let mut seen = BTreeSet::new();
+        let fields = fields
+            .iter()
+            .zip(shape.fields)
+            .map(|(field, placement)| placed_field(field, placement, &mut seen))
+            .collect::<Result<_, _>>()?;
+        finish(
+            target,
+            Placement {
+                fields,
+                geometry: shape.storage,
+            },
+        )
     }
 
     pub const fn storage(&self) -> &ValueStorageLayoutV1 {
@@ -40,38 +56,53 @@ pub(super) fn place(
 ) -> Result<Placement, StorageReplayError> {
     let mut placed = Vec::with_capacity(fields.len());
     for field in fields {
-        if field.layout.target != target {
-            return Err(StorageReplayError::TargetMismatch);
-        }
-        if !seen.insert(field.field) {
-            return Err(StorageReplayError::DuplicateField(field.field));
-        }
-        let geometry = StorageGeometryV1::new(
-            target,
-            field.layout.storage.byte_size(),
-            field.layout.storage.alignment().get(),
-        )
-        .map_err(StorageReplayError::Shape)?;
+        let geometry = field_geometry(target, field)?;
         let placement = cursor.push(geometry).map_err(StorageReplayError::Shape)?;
-        let storage = match field.layout.nonzero_ref() {
-            Some(layout) => FieldStorageV1(FieldBody::Stored {
-                offset: ByteOffsetV1(placement.offset()),
-                layout,
-            }),
-            None => FieldStorageV1(FieldBody::ElidedZst {
-                exact: field.layout.exact(),
-                alignment: geometry.alignment(),
-            }),
-        };
-        placed.push(PlacedFieldStorageV1 {
-            field: field.field,
-            storage,
-            access_alignment: placement.access_alignment(),
-        });
+        placed.push(placed_field(field, placement, &mut seen)?);
     }
     Ok(Placement {
         fields: placed,
         geometry: cursor.finish().map_err(StorageReplayError::Shape)?,
+    })
+}
+
+fn field_geometry(
+    target: LirTargetProfile,
+    field: &DeclaredFieldStorageV1<'_>,
+) -> Result<StorageGeometryV1, StorageReplayError> {
+    if field.layout.target != target {
+        return Err(StorageReplayError::TargetMismatch);
+    }
+    StorageGeometryV1::new(
+        target,
+        field.layout.storage.byte_size(),
+        field.layout.storage.alignment().get(),
+    )
+    .map_err(StorageReplayError::Shape)
+}
+
+fn placed_field(
+    field: &DeclaredFieldStorageV1<'_>,
+    placement: StoragePlacementV1,
+    seen: &mut BTreeSet<PersistentFieldId>,
+) -> Result<PlacedFieldStorageV1, StorageReplayError> {
+    if !seen.insert(field.field) {
+        return Err(StorageReplayError::DuplicateField(field.field));
+    }
+    let storage = match field.layout.nonzero_ref() {
+        Some(layout) => FieldStorageV1(FieldBody::Stored {
+            offset: ByteOffsetV1(placement.offset()),
+            layout,
+        }),
+        None => FieldStorageV1(FieldBody::ElidedZst {
+            exact: field.layout.exact(),
+            alignment: field.layout.storage.alignment(),
+        }),
+    };
+    Ok(PlacedFieldStorageV1 {
+        field: field.field,
+        storage,
+        access_alignment: placement.access_alignment(),
     })
 }
 

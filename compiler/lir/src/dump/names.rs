@@ -113,7 +113,9 @@ pub(super) fn callable_ref_name(reference: CallableRef) -> String {
 
 pub(super) fn call_destination_name(function: &Function, destination: CallDestination) -> String {
     match destination {
-        CallDestination::Local(id) => format!("local-fn{}", id.into_u32()),
+        CallDestination::Local(id) | CallDestination::LocalLeaf(id) => {
+            format!("local-fn{}", id.into_u32())
+        }
         CallDestination::External(id) => {
             format!("external-fn{}", id.into_raw())
         }

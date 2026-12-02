@@ -45,7 +45,6 @@ pub(crate) fn class_definition_layout(
                     })
                     .collect::<StorageResult<Vec<_>>>()?,
                 c_layout: None,
-                interior_mutable: false,
                 kind: lir::LayoutKind::Plain {
                     scan: layout.scan.clone(),
                 },
@@ -62,7 +61,6 @@ pub(crate) fn class_definition_layout(
                         align: shape.instance_alignment(),
                         fields: Vec::new(),
                         c_layout: None,
-                        interior_mutable: false,
                         kind: lir::LayoutKind::Plain {
                             scan: shape.object_scan().clone(),
                         },
@@ -77,7 +75,6 @@ pub(crate) fn class_definition_layout(
                         align: layout.align,
                         fields: Vec::new(),
                         c_layout: None,
-                        interior_mutable: false,
                         kind: lir::LayoutKind::Plain { scan: layout.scan },
                     });
                 }
@@ -107,7 +104,6 @@ pub(crate) fn class_definition_layout(
                 align,
                 fields: Vec::new(),
                 c_layout: None,
-                interior_mutable: false,
                 kind: lir::LayoutKind::Intrinsic(kind),
             }
         }

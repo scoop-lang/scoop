@@ -1,0 +1,50 @@
+enum Packet { Empty, A(String), B(String), C(String), D, E }
+
+fun choose(index: Int, a: String, b: String, c: String): String {
+    gcCollect()
+    return when (index) {
+        case -7 -> a
+        case 0 -> b
+        case 117 -> c
+        else -> "fallback"
+    }
+}
+fun raise(fail: Boolean) { gcCollect(); if (fail) throw IllegalStateException() }
+fun unpack(packet: Packet, fail: Boolean): String = when (packet) {
+    case Empty -> "empty"
+    case A(val a) -> { gcCollect(); a }
+    case B(val b) -> try { raise(fail); "normal" } catch (_: IllegalStateException) { b }
+    case C(val c) -> c
+    case D -> "d"
+    case E -> "e"
+}
+fun wide(x: ULong): Int = when (x) {
+    case 18446744073709551615UL -> 1
+    case 9223372036854775808UL -> 2
+    case 0UL -> 3
+    else -> 4
+}
+fun countKeys(limit: Int): Long {
+    var i = 0
+    var total = 0L
+    while (i < limit) {
+        total += when (i) { case 1 -> 1L; case 5 -> 2L; case 101 -> 8L; else -> 0L }
+        i += 1
+    }
+    return total
+}
+fun main(args: Array<String>) {
+    val a = f"a-${args.size}"
+    val b = f"b-${args.size}"
+    val c = f"c-${args.size}"
+    if (choose(-7, a, b, c) != a || choose(0, a, b, c) != b ||
+        choose(117, a, b, c) != c || choose(5, a, b, c) != "fallback") throw IllegalStateException()
+    if (unpack(Packet.A(a), true) != a || unpack(Packet.B(b), true) != b ||
+        unpack(Packet.B(b), false) != "normal" || unpack(Packet.C(c), false) != c ||
+        unpack(Packet.Empty, true) != "empty" || unpack(Packet.D, true) != "d" ||
+        unpack(Packet.E, true) != "e") throw IllegalStateException()
+    if (wide(18446744073709551615UL) != 1 || wide(9223372036854775808UL) != 2 ||
+        wide(0UL) != 3 || wide(1UL) != 4) throw IllegalStateException()
+    if (countKeys(102) != 11L) throw IllegalStateException()
+    println("multiway dispatch")
+}

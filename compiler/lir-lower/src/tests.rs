@@ -659,7 +659,6 @@ fn strong_lowering_retains_complete_materialized_exact_type_records() {
         "RetainedCValue",
         mir::MirCLayoutValue::Natural,
         mir::MirCLayoutValue::Natural,
-        false,
         &[("value", LONG)],
     );
     let main = builder.main(Arena::new(), Vec::new());
@@ -1300,7 +1299,6 @@ fn canonical_c_abi_metadata_handles_struct_function_pointer_recursion() {
         "Node",
         mir::MirCLayoutValue::Natural,
         mir::MirCLayoutValue::Natural,
-        false,
         &[("handler", handler_type.clone())],
     );
     assert_eq!(node, node_id);
@@ -1381,7 +1379,6 @@ fn canonical_c_abi_metadata_includes_external_global_layouts() {
         "Header",
         mir::MirCLayoutValue::A8,
         mir::MirCLayoutValue::A1,
-        false,
         &[("flag", mir::Type::Boolean), ("value", INT)],
     );
     let main = builder.main(Arena::new(), Vec::new());
@@ -1585,7 +1582,6 @@ fn foreign_callback_bridge_preserves_its_nominal_family() {
         representation: mir::StructRepresentation::Declared(mir::DeclaredStruct {
             c_abi: mir::StructCAbi::SourceRepresentation,
             c_layout: None,
-            interior_mutable: false,
             fields: vec![
                 mir::DeclaredStructField {
                     identity: test_field_identity("Lookalike", "function"),

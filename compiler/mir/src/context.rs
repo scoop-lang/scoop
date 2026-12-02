@@ -22,7 +22,6 @@ pub fn context_type_representation(storage: ContextStorageType) -> crate::MirTyp
         ContextStorageRole::Mark | ContextStorageRole::SwitchGuard => Repr::Struct {
             fields,
             c_layout: crate::MirTypeCLayoutPolicyV1::Ordinary,
-            interior_mutable: false,
         },
     }
 }

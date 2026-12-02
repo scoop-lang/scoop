@@ -217,19 +217,11 @@ impl<'a> Projection<'a> {
             {
                 Ok(())
             }
-            (
-                Kind::Struct {
-                    fields,
-                    c_layout,
-                    interior_mutable,
-                },
-                mir::Type::Struct(id),
-            ) => {
+            (Kind::Struct { fields, c_layout }, mir::Type::Struct(id)) => {
                 let definition = &self.module.structs[*id];
                 let mir::StructRepresentation::Declared(mir::DeclaredStruct {
                     fields: actual,
                     c_layout: actual_c,
-                    interior_mutable: actual_mutable,
                     ..
                 }) = &definition.representation
                 else {
@@ -240,7 +232,6 @@ impl<'a> Projection<'a> {
                     mir::MirTypeCLayoutPolicyV1::CLayout(contract) => Some(*contract),
                 };
                 if expected_c != *actual_c
-                    || interior_mutable != actual_mutable
                     || definition.gc_free != (source.facts().gc() == mir::MirGcKindV1::GcFree)
                     || fields.len() != actual.len()
                 {

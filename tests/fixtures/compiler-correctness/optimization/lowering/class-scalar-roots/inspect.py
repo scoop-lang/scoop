@@ -45,7 +45,22 @@ exceptional = [
     line for line in references.splitlines() if f"local{field}:refs[0, 8, 16, 24]:unwind" in line
 ]
 assert len(exceptional) == 2
-assert all(line.count(":refs[0, 8, 16, 24]:unwind") >= 2 for line in exceptional)
+# The other Payload snapshot is scalarized into Node, (Node, String), and Read.
+snapshots = {}
+for slot, owner, field in re.findall(
+    r"^    local %(\d+) \$value\.(\d+)\.field\.(\d+):", references, re.M
+):
+    snapshots.setdefault(owner, {})[int(field)] = slot
+assert any(
+    set(slots) == {0, 1, 2}
+    and all(
+        f"local{slots[0]}:unwind" in line
+        and f"local{slots[1]}:refs[0, 8]:unwind" in line
+        and f"local{slots[2]}:unwind" in line
+        for line in exceptional
+    )
+    for slots in snapshots.values()
+)
 
 returned = body("exceptionReturn")
 snapshot = re.search(r"^    local %(\d+) snapshot: ptr<managed>$", returned, re.M)[1]

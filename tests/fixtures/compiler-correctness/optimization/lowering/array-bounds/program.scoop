@@ -58,6 +58,16 @@ fun negative(values: MutableArray<Int>) {
     while (i < values.size) { values[i] = 9; i += 1L }
 }
 
+fun reverseStride(values: MutableArray<Int>, start: Long, end: Long) {
+    var i = start
+    while (i > end) { values[i] = i.toInt(); i -= 2L }
+}
+
+fun forwardFrom(values: MutableArray<Int>, start: Long) {
+    var i = start
+    while (i < values.size) { values[i] = 7; i += 1L }
+}
+
 fun main() {
     check(repeatSum(129L, 3L) == 24768L)
     for (size in [0L, 1L, 63L, 64L, 65L, 127L, 128L, 129L, 1025L]) {
@@ -107,5 +117,17 @@ fun main() {
     caught = false
     try { negative(first) } catch (_: IndexOutOfBoundsException) { caught = true }
     check(caught && first[0L] == 0)
+    val reverse = MutableArray<Int>(130L) { _ -> -1 }
+    reverseStride(reverse, 129L, -1L)
+    check(reverse[129L] == 129 && reverse[1L] == 1 && reverse[2L] == -1)
+    val partial = MutableArray<Int>(130L) { _ -> -1 }
+    caught = false
+    try { reverseStride(partial, 129L, -5L) } catch (_: IndexOutOfBoundsException) { caught = true }
+    check(caught && partial[129L] == 129 && partial[1L] == 1 && partial[0L] == -1)
+    caught = false
+    try { forwardFrom(partial, -1L) } catch (_: IndexOutOfBoundsException) { caught = true }
+    check(caught && partial[0L] == -1)
+    forwardFrom(partial, 1L)
+    check(partial[0L] == -1 && partial[1L] == 7 && partial[129L] == 7)
     println("array bounds preserve ranges, aliases and exceptional prefixes")
 }
