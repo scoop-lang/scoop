@@ -527,6 +527,8 @@ debug 在原读取位置将含 managed 引用的普通聚合 load 分解为实�
 
 LIR lowering 在最终 CFG 上按运行时规范 3.2 省去有界普通叶函数的入口 poll，普通入口与循环选 Full。root／initialization startup gateway 由已有的完整 callable body key 区分，入口始终选 Gateway；callback adapter 沿 runtime 已激活协议选择普通模式。叶函数资格由明确的操作集合、无环直线路径和小值复制决定，不依赖源函数名称或调用方推测；codegen 消费已选模式，不再重做资格分析。所有 profile 一致，缺少 poll 的合法 body 仍有 callable registration；既有 `.slib` 与 ABI 相容，不新增跨 Cone 效果承诺。
 
+release LIR 在编制机器根之前检查本 Cone 最终选择的强定义。若调用者和被调者均为本 Cone 的强定义，且被调正文的完整路径无停顿，可沿用该调用的物理签名，省去该站点的 statepoint、根展开和恢复。逐层纳入同样已证实的直调时，把被调路径的指令数计入现有叶函数上限。循环、未确定的目标、ODR 正文与递归调用保留通常的调用协议。调用方的其他 safepoint 分别计算。
+
 在分配站点身份和建立根计划前，若普通 Full 入口沿无条件跳转直达已标记的循环头，沿途仅有整数、浮点或 Boolean 的局部写入，且写入与跳转合计最多 64 条，则由循环头承担入口 poll。遇到条件分支、调用、异常边或其他指令即保留入口 poll。循环头仍按其实际活跃值生成根计划。
 
 driver 按“lir-lower 准备布局与逻辑签名 → codegen 规划目标 ABI → lir-lower 完成正文”的顺序编排，stage 之间只传递 LIR crate 定义的完整数据。准备结果与最终 Module 是不同类型；不得用缺失签名、默认 ABI 或完整 lowering 后丢弃正文重跑来实现准备。布局、scalar leaves、扫描信息与已选依赖 ABI 在准备时建立／映射一次并复用。聚合输入以 typed 字段引用共享已准备的存储节点；不按逻辑字节数展开大型 tagged payload，也不复制嵌套值布局。后端只为可能使用寄存器的聚合读取其标量叶子。

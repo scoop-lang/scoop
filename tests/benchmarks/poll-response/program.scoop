@@ -25,11 +25,48 @@ fun computeDescending(count: Int): Long {
     return sum
 }
 
+class Coefficients(val multiplier: Long, val offset: Long)
+
+fun evaluate(p: Coefficients, x: Long): Long {
+    val a = p.multiplier
+    var value = x
+    value = value * a + 1L
+    value = value * a + 2L
+    value = value * a + 3L
+    value = value * a + 4L
+    return value
+}
+
+interface Term { fun read(p: Coefficients, x: Long): Long }
+class Polynomial : Term {
+    public override fun read(p: Coefficients, x: Long): Long = evaluate(p, x) + p.offset
+}
+
+class UnitStep : Term {
+    public override fun read(p: Coefficients, x: Long): Long = x + 1L
+}
+var currentTerm: Term = UnitStep()
+
+fun computeWithLeaf(term: Term, p: Coefficients, count: Int): Long {
+    var sum = 0L
+    var index = 0
+    while (index < count) {
+        sum += term.read(p, index.toLong())
+        index += 1
+    }
+    return sum
+}
+
 fun main() {
     @Unsafe {
-        val descending = mode() == 7
+        val selected = mode()
+        if (selected == 8) { currentTerm = Polynomial() }
         val worker = foreignCallback<(Int, Ptr<Unit>) -> Long>(
-            { count: Int -> if (descending) computeDescending(count) else compute(count) },
+            { count: Int ->
+                if (selected == 8) computeWithLeaf(currentTerm, Coefficients(1L, -9L), count)
+                else if (selected == 7) computeDescending(count)
+                else compute(count)
+            },
             1, ForeignCallbackMode.Reusable
         )
         val collector = foreignCallback<(Int, Ptr<Unit>) -> Long>(

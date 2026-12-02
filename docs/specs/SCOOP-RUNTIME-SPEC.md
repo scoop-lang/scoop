@@ -457,7 +457,7 @@ managed 函数入口（下述有界叶函数除外）和循环回边，包括 co
 
 已激活的普通 Managed 入口若只沿一条有界直线路径初始化标量局部，然后必定到达带 Full poll 的循环头，首次握手由该循环头承担。循环条件第一次即为假时也执行此检查。所有再次进入循环头的路径仍执行同一检查。
 
-短小的普通 Managed 叶函数可省去入口 poll：正常返回的无环直线路径（可含内联产生的跳转块）、最多 64 条标量／固定大小值操作、字段读取及终结指令，每个值复制不超过 64 字节，无调用、分配、循环、异常或 native／全局存储访问。已激活的线程直接执行有限正文并返回 caller；此选择不改变 callable 的 Managed effect，不向 caller 传播免 poll 资格，不承诺墙钟停止上界。root／initialization gateway 无论正文是否短小都保留首次激活。
+短小的普通 Managed 叶函数可省去入口 poll。其正文沿无环直线路径正常返回，最多执行 64 条标量或固定大小值操作、字段读取和终结指令，每个值至多复制 64 字节。release 下，对同一 Cone 最终强定义的直接调用，若被调路径满足上述条件，则调用处可省去机器安全点。调用链逐次累计这些操作及调用本身，整条路径也在此上限内时可省去其入口 poll。分配、循环、异常和 native 或全局存储访问沿普通协议执行。该选择不改变声明的 Managed effect。激活 gateway 保留入口握手，动态调用、跨 Cone 与 ODR 目标沿用声明协议。
 
 普通入口与循环中的 Full poll 只以 acquire 原子读取 world phase，RUNNING 时继续执行，不读取 TLS、mode 或 epoch。collector 在 STOPPING 后仍须等待该 MANAGED 线程停稳；若本次读取与停止请求交错，线程到后续真实 safepoint 才停下，不能在其执行期间扫描或移动对象。原子检查不能被提升出循环。正常路径不取 world lock、不广播、不建立 runtime anchor，也不无条件物化该 poll 的显式 roots；慢路径仍调用协调入口、发布 anchor、按原 phase／epoch 协议 park 并执行 relocation，合流连接快路径原值与慢路径新值。NativeSafe 返回、callback 和 NativeBorrowed 保留各自原握手。
 

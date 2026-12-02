@@ -349,20 +349,16 @@ pub(super) fn lower_graph(
         );
         lowered_functions.push(gateway);
     }
-    let functions = lowered_functions
-        .into_iter()
-        .map(|function| {
-            safepoints::complete_function(
-                &context,
-                function,
-                &structs,
-                &enums,
-                signatures.runtime(lir::RuntimeFunction::Managed(
-                    lir::ManagedRuntimeFunction::Safepoint,
-                )),
-            )
-        })
-        .collect::<StorageResult<Vec<_>>>()?;
+    let functions = safepoints::complete_functions(
+        &context,
+        lowered_functions,
+        &structs,
+        &enums,
+        signatures.runtime(lir::RuntimeFunction::Managed(
+            lir::ManagedRuntimeFunction::Safepoint,
+        )),
+        optimization,
+    )?;
 
     let layouts = layouts(
         &context,

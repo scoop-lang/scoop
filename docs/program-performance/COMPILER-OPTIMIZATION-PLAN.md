@@ -124,6 +124,14 @@ macOS ARM64 release 中，`Left(String, Int)` 和 `Right(Int, String)` 的 paylo
 2. **已知直接调用省 statepoint。** 先处理本 Cone 内确定最终正文的直调叶函数，再沿可确定的调用链向上传播“执行期间不会到达 safepoint”。按完整正文处理入口与回边 poll、分配慢路径、被调函数、异常和 native 转换。无法确定最终目标、跨 profile 可能选到另一 ODR 正文，或存在未分析递归时使用原 Managed 调用协议。源码 `@NoGC` 继续按语言规则检查，内部事实可以适用于只读 managed 字段的有界函数。用实际保留的非内联直调验证 caller 中少一个机器站点及其 spill/reload，并以同签名的可分配目标和动态调用作对照。[调用协议选择](../../compiler/lir-lower/src/function/call/protocol.rs) · [statepoint 下降](../../compiler/codegen/src/statepoint/policy.rs)
 3. **按字段保留跨点活跃根。** 从不可变、未取址的按值参数开始。如果函数在 `gcCollect()` 后只读 `RootPair` 两个 `String` 字段中的 `first`，可在调用前投影该字段，让既有根分析只跟踪它。检查机器根表及恢复后的真实读取，目标是该内层调用的根数从 2 降到 1。整值被传给 callee 时须覆盖调用期间的实参，整值返回或复制、别名取址、invoke 的正常与异常后继分别按真实用途保活。[现有活跃根展开](../../compiler/lir-lower/src/safepoints/roots.rs) · [接口与重定位 SSA](INTERFACE-SSA.md)
 
+### 已知直调的实施结果
+
+release LIR 在根定稿前识别同一 Cone 的强定义直调。沿完整无环返回路径累计原叶函数允许的操作，每出现一次调用就计入一次被调正文，整条路径上限为 64 条，每个值至多 64 B。合格的直调和 invoke 保留实际 ABI 与异常后继，省去自己对应的 statepoint。可收集的调用、动态分派、递归、ODR 目标和激活 gateway 继续承担原握手。三个合格直调累积超限的调用方仍有入口 poll。一个本 Cone 中恰好没有 poll 的泛型 ODR 实例也按 Managed 协议调用。[LIR 选择](../../compiler/lir-lower/src/safepoints/direct_calls.rs) · [强定义、ODR、递归和异常专测](../../tests/fixtures/compiler-correctness/optimization/calls/direct-leaf/inspect.py)
+
+以 `d8c4c49ac` 为基线，macOS ARM64 中持有 `Cell`、跨非内联叶调用再读取其 String 的函数，原紧凑 GC 表有偏移 44 的入口和偏移 60 的调用，各有一个根。现在仅有偏移 48 的入口慢路径，一个根。机器码仍有 `bl`，引用在该调用两边从一次栈写和一次栈读改为跨调用留在寄存器。函数 text 均为 92 B，对象 1848 → 1832 B。稍长且含入口 poll 的同签名对照仍有两个机器站点。正常、异常、移动 GC 和 minor 专测通过。
+
+模式 8 的回调循环通过接口进入 `Polynomial.read`，再直接调用 `evaluate`。两边均从实际热循环和链接符号核实这两层调用。每轮 3000 万次，每组预热一轮后交错七对，生产 runtime 的单 worker 内核中位数为 52.50 → 45.61 ms。单独启用并发 GC 观测，请求至停稳的 p99 中位数在一个 worker 上为 10 → 11 µs，四个 worker 上为 39 → 37 µs。七轮的实际收集数分别为 2928 → 2529 和 3053 → 2621。程序 text 为 166520 → 166476 B，单次冷编译均为 5.70 s。[工作负载与运行方法](../../tests/benchmarks/poll-response/README.md)
+
 ## 部分逃逸与跨函数逃逸
 
 现有 MIR 可在构造与字段操作可见时消除 box、闭包环境和无 release hook 的普通 class，也能处理部分异常区域。当前每个分配点使用一项整体的可消除判定。先在实现规范 §2.3、§2.19 明确物化时机，按语言规范 §9.1 和 runtime 规范 §3.1 约束构造副作用、对象身份及发布。[逐用途判定](../../compiler/mir-lower/src/optimization/allocation/uses.rs) · [已有 class 标量替换](CLASS-SCALARS.md) · [异常区域覆盖](EXCEPTION-SCALARS.md)

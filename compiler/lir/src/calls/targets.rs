@@ -234,6 +234,7 @@ impl<Destination> Default for ProtocolCallTargets<Destination> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CallDestination {
     Local(LocalFunctionId),
+    LocalLeaf(LocalFunctionId),
     External(ExternalCallableId),
     Runtime(RuntimeFunction),
     Extern(ExternFunctionId),
@@ -358,6 +359,8 @@ impl ManagedCallDestination {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NoGcCallDestination {
     Local(NoGcLocalFunctionRef),
+    /// A Managed strong definition whose selected machine body cannot reach a safepoint.
+    LocalLeaf(ManagedLocalFunctionRef),
     External(ExternalCallableId),
     Runtime(NoGcRuntimeFunction),
     Dispatch {
@@ -386,6 +389,7 @@ impl NoGcCallDestination {
     pub fn view(self) -> CallDestination {
         match self {
             Self::Local(function) => CallDestination::Local(function.declaration()),
+            Self::LocalLeaf(function) => CallDestination::LocalLeaf(function.declaration()),
             Self::External(function) => CallDestination::External(function),
             Self::Runtime(function) => CallDestination::Runtime(RuntimeFunction::NoGc(function)),
             Self::Dispatch { table, slot } => CallDestination::Dispatch {

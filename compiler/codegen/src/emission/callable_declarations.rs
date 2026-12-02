@@ -128,7 +128,7 @@ impl References {
             );
         for destination in destinations {
             match view(destination) {
-                CallDestination::Local(id) => {
+                CallDestination::Local(id) | CallDestination::LocalLeaf(id) => {
                     self.local.push(id);
                 }
                 CallDestination::External(id) => {

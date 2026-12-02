@@ -244,7 +244,8 @@ pub(super) fn integer_compare_expr(
 
 pub(super) fn call_symbol(module: &lir::Module, destination: lir::CallDestination) -> String {
     match destination {
-        lir::CallDestination::Local(id) => module.functions[id.into_u32() as usize]
+        lir::CallDestination::Local(id) | lir::CallDestination::LocalLeaf(id) => module.functions
+            [id.into_u32() as usize]
             .symbol()
             .to_string(),
         lir::CallDestination::External(id) => module.meta.external_callables[id]

@@ -12,6 +12,7 @@
 
 | 已采纳方案 | 开启条件 | 适用范围与主要限制 |
 | --- | --- | --- |
+| [已知直调省去 statepoint](COMPILER-OPTIMIZATION-PLAN.md#已知直调的实施结果) | release 默认 | 同一 Cone 的强定义之间直接调用有界无停顿正文时，调用点省去根展开与恢复。递归、ODR 和动态目标使用原协议。 |
 | [无字段代数 enum 窄 tag](COMPILER-OPTIMIZATION-PLAN.md#无字段-enum-窄-tag-的实施结果) | 所有 profile，新目标 ABI 下重建 | 非空且全部变体无字段时按最大逻辑序号选用 1、2、4 或 8 字节。 |
 | [不同大小的 enum payload 共享](COMPILER-OPTIMIZATION-PLAN.md#不同大小的兼容槽实施结果) | 所有 profile，新目标 ABI 下重建 | 重叠范围内扫描偏移相同的含引用变体可从同一位置开始，短变体尾部的扫描字清零。 |
 | [数组元素按变化字段写回](COMPILER-OPTIMIZATION-PLAN.md#数组元素字段写回的实施结果) | release 默认 | 读写同一本地私有数组的同一已初始化元素，区间内数组、索引与槽值有效时，只为变化字段发出 store 与所需屏障。 |

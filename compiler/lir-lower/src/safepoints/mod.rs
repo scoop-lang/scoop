@@ -16,6 +16,7 @@ use super::{LoweringContext, StorageLoweringError, StorageResult};
 
 mod cfg;
 mod constants;
+mod direct_calls;
 
 mod identity;
 mod layout;
@@ -69,8 +70,46 @@ pub(super) fn complete_function(
     enums: &lir::EnumDefs,
     poll_signature: &lir::ScoopAbiSignature,
 ) -> StorageResult<lir::Function> {
+    normalize(&mut lowered);
+    finish(context, lowered, structs, enums, poll_signature, false)
+}
+
+fn normalize(lowered: &mut LoweredFunction) {
     fold_constant_branches(&mut lowered.function);
-    prune_unreachable_blocks(&mut lowered);
+    prune_unreachable_blocks(lowered);
+}
+
+pub(super) fn complete_functions(
+    context: &LoweringContext,
+    mut functions: Vec<LoweredFunction>,
+    structs: &lir::StructDefs,
+    enums: &lir::EnumDefs,
+    poll_signature: &lir::ScoopAbiSignature,
+    optimization: lir::OptimizationMode,
+) -> StorageResult<Vec<lir::Function>> {
+    for function in &mut functions {
+        normalize(function);
+    }
+    let leaves = if optimization == lir::OptimizationMode::Release {
+        direct_calls::specialize(context, &mut functions, structs, enums)?
+    } else {
+        vec![false; functions.len()]
+    };
+    functions
+        .into_iter()
+        .zip(leaves)
+        .map(|(f, leaf)| finish(context, f, structs, enums, poll_signature, leaf))
+        .collect()
+}
+
+fn finish(
+    context: &LoweringContext,
+    mut lowered: LoweredFunction,
+    structs: &lir::StructDefs,
+    enums: &lir::EnumDefs,
+    poll_signature: &lir::ScoopAbiSignature,
+    known_leaf: bool,
+) -> StorageResult<lir::Function> {
     let entry_kind = if matches!(
         lowered
             .function
@@ -83,7 +122,9 @@ pub(super) fn complete_function(
             | scoop_identity::CallableBodyKeyKind::InitializationStartupGateway(_)
     ) {
         Some(lir::ManagedPollKind::Gateway)
-    } else if leaf::eligible(context, &lowered.function, structs, enums)? {
+    } else if known_leaf
+        || leaf::summary(context, &lowered.function, structs, enums, false)?.is_some()
+    {
         None
     } else {
         Some(lir::ManagedPollKind::Full)
