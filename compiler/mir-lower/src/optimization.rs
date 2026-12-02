@@ -14,6 +14,7 @@ mod observation;
 mod poll_chunks;
 mod simplify;
 mod strings;
+mod value_fields;
 
 /// Producer choices; they do not change entity or ABI identity.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -211,11 +212,14 @@ fn run_with_intrinsics(
     if options.allocation_elision {
         strings::run(module);
     }
-    if options.poll_chunking {
-        poll_chunks::run(module, &mut registry);
-    }
     if options.inline {
         simplify::copies(module);
+    }
+    if options.allocation_elision {
+        value_fields::run(module, &mut registry);
+    }
+    if options.poll_chunking {
+        poll_chunks::run(module, &mut registry);
     }
     module.meta.local_values = registry.finish();
     if let Some(observer) = &observer {

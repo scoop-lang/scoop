@@ -12,6 +12,7 @@
 
 | 已采纳方案 | 开启条件 | 适用范围与主要限制 |
 | --- | --- | --- |
+| [不可变值的副本更新与投影](COMPILER-OPTIMIZATION-PLAN.md#副本更新与投影的实施结果) | release 默认 | 对未取址、来源可分解的 struct 和 tuple 局部按需保留字段。整值使用处重新构造，多字段更新保持求值次序与异常行为。 |
 | [tagged enum 等形槽共享](COMPILER-OPTIMIZATION-PLAN.md#等形槽共享的实施结果) | 所有 profile，按新目标布局重建 | 含引用变体的大小、对齐和托管引用偏移一致时共用一个槽。物理字段重排能进一步缩小整个 enum 时采用重排。 |
 | [普通 struct 字段重排](COMPILER-OPTIMIZATION-PLAN.md#普通-struct-的实施结果) | 所有 profile，按新目标布局重建系统库与消费者 | 普通 struct 的具体实例在重排能缩小总尺寸时使用新偏移。`@CLayout` 遵守声明的 C 布局。 |
 | [标记直接消费连续 block head](GC-EVOLUTION.md#第七十七阶段标记直接消费连续-block-head) | 新版 runtime 所有 profile 默认；重链接即可，无新开关 | 标记索引／复制分组移入已有 head，普通对象省去完整 block 读取并复用检查时的局部值；总 metadata 结构大小保持。两平台 mark 和单 worker 大图改善，部分完整暂停缩短；吞吐、分片和线程尾部的有限回退见记录，无对象、屏障、根或 ABI 增量。 |

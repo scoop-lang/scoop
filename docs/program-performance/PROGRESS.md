@@ -6,6 +6,8 @@
 
 值类型布局、GC 安全点、逃逸分析及后续 MIR 优化的实测基线、交付顺序与验收样例见[编译器优化实施计划](COMPILER-OPTIMIZATION-PLAN.md)。
 
+- 按逻辑字段传播值副本后，含引用的状态循环只迭代变化的整数，循环 poll 的机器根从两个减到一个。macOS ARM64 的 6400 万次更新中位数为 27.61 → 23.23 ms。[副本更新与投影](COMPILER-OPTIMIZATION-PLAN.md#副本更新与投影的实施结果)
+
 - enum 含引用变体共用等形槽后，`JsonNode` 从 56 B 降至 40 B。macOS ARM64 的 JSON 解析与遍历基准少分配 4.4 MB，GC 少扫描 3048 个引用槽。[验证与测量](COMPILER-OPTIMIZATION-PLAN.md#等形槽共享的实施结果)
 
 - 普通 struct 在目标总尺寸变小时采用字段重排。ARM64 的 `DurationParts` 从 24 B 降到 16 B，按值传参和返回均可走寄存器。数组耗时的两次对照方向不同，内存尺寸和调用 ABI 的收益稳定。[布局、验证与测量](COMPILER-OPTIMIZATION-PLAN.md#普通-struct-的实施结果)

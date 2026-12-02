@@ -23,7 +23,7 @@
 | 后续批次 | 跨函数逃逸与对象字段引用关系、循环范围、`when` 多路分派、协程 frame 槽复用 | 跨函数特化复用已验证的物化路径。其余三项按各自工作负载独立推进 |
 | 反馈优化 | 用实际接收者频率指导去虚拟化和内联 | 先选定有持续动态分派成本、且有独立训练及评估输入的调用点 |
 
-下一轮先完成在途的 enum 等形共享，随后独立提交删除 `@InteriorMutable`。按字段优化优先交付副本更新／投影传播和跨 safepoint 活跃根，再交付已知变体传播与数组字段写回。下列各项复用现有分支 `codex/compiler-optimization-plan`，每项完成后提交、推送并合入最新的 `origin/main`。先在本机完成实现、定向验收和对照测量，再进行其他平台验证。需要先修复的编译器或底层库缺口沿独立分支、PR 合入、更新 main 和配套工具链的流程处理。
+enum 等形共享与删除 `@InteriorMutable` 已分别交付。按字段优化优先交付副本更新／投影传播和跨 safepoint 活跃根，再交付已知变体传播与数组字段写回。后续各项沿用分支 `codex/compiler-optimization-plan`，每项独立提交、推送，再用 `git fetch origin main` 和 `git merge origin/main` 将主线更新合入工作分支。先在本机完成实现、定向验收和对照测量，再进行其他平台验证。需要先修复的编译器或底层库缺口沿独立分支、PR 合入、更新 main 和配套工具链的流程处理。
 
 ## 删除 `@InteriorMutable`
 
@@ -49,6 +49,12 @@
 | 2. 跨 safepoint 活跃根 | 按投影与各后继的用途计算活跃字段，在调用前提取所需引用，复用现有根定稿、搬迁与恢复机制。整值作为实参时覆盖它在被调方执行期间需要的全部根。 | 比较 `RootPair` 的入口与内层 `gcCollect()` 的两张机器根表，内层只读 `first` 时从 2 个根减为 1 个。另验异常后继读取 `second`、整值传参及移动 GC 后的字段值。与下文“按字段保留跨点活跃根”合并交付。 |
 | 3. 已知 enum 变体 | 已构造的变体或已通过 tag 判断的同一快照提供 tag 和 payload 事实。支配路径上复用投影，构造后立即匹配可省去中间值。重新读取可变属性取得新的快照。 | 检查重复 tag 比较、payload 载入和整值物化。反例用两次 getter 读取返回不同变体。验证 `when` 首匹配、guard 副作用顺序及移动 GC 后的引用恢复。 |
 | 4. 数组元素字段写回 | 对 `a[i] = a[i].{x: newX}`，先证实数组与索引相同、元素已初始化、读取至存储期间别名和其他线程均不能改写该槽。仅在这些条件成立时写入变化字段。 | 整数字段变化时检查最终机器码中的字段 store，以及未变引用的载入、存储和卡标记。RHS 经别名改写同一元素时从原快照执行完整赋值。RHS 抛出时保留已经发生的副作用并跳过最终写回。旧代数组写入新引用仍须经屏障，在 minor GC 后可读。 |
+
+### 副本更新与投影的实施结果
+
+release MIR 沿逻辑字段拆分未取址的 struct 与 tuple 局部。多字段更新先按原顺序求出右值，再提交新快照。交换两个字段、第二个更新抛出后在 catch 读取旧值、tuple 求值顺序及 `@CLayout` 按值返回均已覆盖。问卷 Cone 的测试让真实 `ApplicationComponent.render()` 读取可选题答案，随后调用 `skip()`。首轮观察到未跳过，setter 发布后触发第二次渲染，观察到已跳过。[字段用例](../../tests/fixtures/compiler-correctness/optimization/lowering/value-fields/program.scoop) · [问卷订阅用例](../../sysroot/src/scoop.ui.component/tests/questionnaire_observation.scoop)
+
+macOS ARM64 上，对两个 Long 的 `@CLayout` 值更新 `x` 后只返回 `y`，原 release 机器码已经消除了整值复制。两边都执行 `nextX()`，函数 text 同为 64 B。对于含两个 String 的循环状态，原机器码也没有整值 store，但循环 poll 保活两个引用。字段传播后只有整数 `count` 参与迭代，循环 poll 留下一个引用，内层每 64 轮回到外层检查一次。函数 text 为 148 → 236 B。约 6400 万次更新，预热后 11 组交错运行的中位数为 27.61 → 23.23 ms，两边校验和均为 2048000032000007。该基准的一次冷编译为 6.06 → 6.05 s，程序 `__text` 为 191220 → 191308 B。[循环基准](../../tests/benchmarks/small-values/field-updates.scoop)
 
 ## 普通 struct 的字段重排
 
