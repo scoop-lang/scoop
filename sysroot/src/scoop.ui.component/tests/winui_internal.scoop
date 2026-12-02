@@ -1,0 +1,61 @@
+package scoop.ui.component
+
+import scoop.datetime.LocalTime
+import scoop.graphics.Color
+import scoop.test.*
+import scoop.ui.*
+
+@Test
+private class WinuiEditorSynchronizationTest {
+    @Test
+    fun `number box endpoint buttons use the actual accepted range value`() {
+        val value = state<Double?>(Some(10.0))
+        val model = NumberBoxState(
+            value.binding(),
+            NumberBoxOptions(minimum = Some(0.0), maximum = Some(10.0))
+        )
+        assertFalse(model.canStep(1))
+        assertTrue(model.canStep(-1))
+        value.value = Some(0.0)
+        assertTrue(model.canStep(1))
+        assertFalse(model.canStep(-1))
+    }
+    @Test
+    fun `number box synchronization preserves active drafts and accepts idle updates`() {
+        val value = state<Double?>(Some(2.0))
+        val model = NumberBoxState(value.binding())
+        value.value = Some(5.0)
+        model.synchronize(false)
+        assertEquals("5", model.editor.text)
+        model.editor.replaceAll("6.")
+        value.value = Some(9.0)
+        model.synchronize(true)
+        assertEquals("6.", model.editor.text)
+        assertTrue(model.reset())
+        assertEquals("9", model.editor.text)
+    }
+    @Test
+    fun `time picker external changes wait for active editing and then synchronize at idle`() {
+        val value = state<LocalTime?>(Some(LocalTime(8, 0)))
+        val model = TimePickerState(value.binding())
+        model.editor.replaceAll("08:")
+        value.value = Some(LocalTime(10, 5))
+        model.synchronize(true)
+        assertEquals("08:", model.editor.text)
+        model.synchronize(false)
+        assertEquals("10:05", model.editor.text)
+        assertEquals("10:05", model.displayText)
+    }
+    @Test
+    fun `color picker external colors update HSV while preserving an active hex draft`() {
+        val value = state(Color(1.0, 0.0, 0.0))
+        val model = ColorPickerState(value.binding(), ColorPickerOptions(alphaEnabled = true))
+        model.hexEditor.replaceAll("#12")
+        value.value = Color(0.0, 1.0, 0.0)
+        model.synchronize(true)
+        assertEquals("#12", model.hexEditor.text)
+        assertEquals(120.0, model.hue)
+        model.synchronize(false)
+        assertEquals("#FF00FF00", model.hexEditor.text)
+    }
+}

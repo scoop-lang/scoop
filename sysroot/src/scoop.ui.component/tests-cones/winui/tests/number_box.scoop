@@ -1,7 +1,8 @@
-package scoop.ui.component
+package scoop.tests.ui.winui
 
 import scoop.test.*
 import scoop.ui.*
+import scoop.ui.component.*
 
 @Test
 private class NumberBoxTest {
@@ -45,11 +46,9 @@ private class NumberBoxTest {
         assertEquals(Some(4.25), value.value)
         assertTrue(model.stepBy(1, true))
         assertEquals(Some(5.0), value.value)
-        assertFalse(model.canStep(1))
         for (_ in 0..<3)
             model.stepBy(-1, true)
         assertEquals(Some(0.0), value.value)
-        assertFalse(model.canStep(-1))
         model.editor.replaceAll("no number")
         assertFalse(model.stepBy(1))
         assertEquals(Some(0.0), value.value)
@@ -98,20 +97,6 @@ private class NumberBoxTest {
         assertEquals(1, writes.value)
         assertEquals(Some(3.0), value.value)
         assertEquals("8", model.editor.text)
-    }
-    @Test
-    fun `external updates synchronize idle editors but preserve active drafts`() {
-        val value = state<Double?>(Some(2.0))
-        val model = NumberBoxState(value.binding())
-        value.value = Some(5.0)
-        model.synchronize(false)
-        assertEquals("5", model.editor.text)
-        model.editor.replaceAll("6.")
-        value.value = Some(9.0)
-        model.synchronize(true)
-        assertEquals("6.", model.editor.text)
-        assertTrue(model.reset())
-        assertEquals("9", model.editor.text)
     }
     @Test
     fun `view construction does not parse drafts or execute actions`() {

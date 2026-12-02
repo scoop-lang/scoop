@@ -1,0 +1,252 @@
+package scoop.ui.component
+
+import scoop.datetime.LocalTime
+import scoop.graphics.*
+import scoop.icons.lucide.clock
+import scoop.ui.*
+import scoop.ui.style.*
+import scoop.ui.component.fieldError as makeFieldError
+
+public class TimePicker public constructor(
+    private val props: Props<TimePickerProps>,
+    scope: ComponentScope
+) : Component(scope) {
+    private val themes = ThemeAccess(scope)
+    private val control = TimePickerControl(props, scope)
+    public override fun onMount() {
+        themes.mount(props.value.theme)
+    }
+    public override fun render(): View {
+        val control = this.control
+        val input = props.value
+        val model = input.state
+        val current = model.value.value
+        val showing = control.open.value
+        val error = model.error
+        val theme = themes.read(input.theme)
+        val semantics = input
+            .semantics
+            .copy { relations = semanticControls(relations, control.reference.id) }
+        val body = column {
+            this.spacing = 12.0
+            this
+                .row {
+                    this.spacing = 8.0
+                    this.add(timePartSelector(control, TimePickerPart.Hour, "Hour"))
+                    this.add(timePartSelector(control, TimePickerPart.Minute, "Minute"))
+                    if (model.options.showSeconds)
+                        this.add(timePartSelector(control, TimePickerPart.Second, "Second"))
+                    if (model.options.clock == TimePickerClock.Hour12)
+                        this.add(timePartSelector(control, TimePickerPart.Period, "Period"))
+                }
+            when (error) {
+                case Some(val message) -> this.label(message);
+                case None -> Unit
+            }
+            this
+                .row {
+                    this.spacing = 8.0
+                    this
+                        .button(
+                            "Confirm",
+                            {
+                                control.apply();
+                                Unit
+                            }
+                        ) {
+                            this.theme = input.theme;
+                            this.enabled = input.mutable
+                        }
+                    this
+                        .button(
+                            "Cancel",
+                            {
+                                control.close();
+                                Unit
+                            }
+                        ) {
+                            this.variant = ButtonVariant.Outline;
+                            this.theme = input.theme
+                        }
+                }
+        }
+        val popup = popover(control.open, body) {
+            this.anchor = Some(control.anchor)
+            this.handle = Some(control.popup)
+            this.alignment = OverlayAlignment.Start
+            this.width = if (model.options.clock ==
+                TimePickerClock.Hour12 &&
+                model.options.showSeconds
+            )
+                368.0
+            else if (model.options.clock == TimePickerClock.Hour12 || model.options.showSeconds)
+                288.0
+            else
+                208.0
+            this.enabled = input.mutable
+            this.theme = input.theme
+            this.fonts = input.fonts
+            this.semantics = ComponentSemantics(
+                name = Some(if (input.label.byteLength > 0L) input.label else "Choose time"),
+                reference = Some(control.reference)
+            )
+            this.onCloseRequest = { reason -> control.props.value.onCloseRequest(reason) }
+            this.onClosed = { reason -> control.props.value.onClosed(reason) }
+        }
+        val density = theme.tokens.typography.body.fontSize / 14.0
+        val width = input.width ?:
+            (
+                if (model.options.clock == TimePickerClock.Hour12 && model.options.showSeconds)
+                    322.0
+                else
+                    242.0
+            ) *
+            density
+        val field = if (input.editable) {
+            val icon = popupSemanticButton(
+                ButtonProps(
+                    ButtonContent
+                        .Resolved { appearance ->
+                            makeIcon(clock) {
+                                this.size = appearance.iconSize;
+                                this.color = Some(appearance.text.color)
+                            }
+                        },
+                    { control.toggle() }, enabled = input.mutable, theme = input.theme, style =
+                        input.buttonStyle,
+                    variant = ButtonVariant.Ghost, size = ButtonSize.IconXs, semantics =
+                        ComponentSemantics(name = Some("Open time picker"))
+                ),
+                showing,
+                { value -> control.expand(value) }
+            )
+            component(
+                InputGroupProps(
+                    InputGroupControl
+                        .Input(
+                            InputProps(
+                                model.editor, placeholder = "HH:MM", enabled = input.enabled,
+                                readOnly = input.readOnly,
+                                invalid = error != None, theme = input.theme, fonts = input.fonts,
+                                style = input.inputStyle,
+                                focus = FocusOptions(
+                                    Some(control.focus),
+                                    input.focus.tabStop,
+                                    input.focus.order
+                                ),
+                                labelTarget = Some(control.target), semantics = semantics,
+                                expansion = Some(
+                                    TextFieldExpansion(showing, { value -> control.expand(value) })
+                                ),
+                                onEdited = { _ -> model.clearError() }, onSubmit = { _ ->
+                                    control.commit();
+                                    Unit
+                                }
+                            )
+                        ),
+                    [InputGroupAddon(icon, InputGroupAlign.InlineEnd)],
+                    input.enabled,
+                    error != None,
+                    input.fonts,
+                    input.theme
+                ),
+                { value, mount -> InputGroup(value, mount) }
+            )
+        } else {
+            val buttonStyle = input
+                .buttonStyle
+                .copy { this.surface { if (this.padding == None) this.padding = Some(Insets()) } }
+            popupSemanticButton(
+                ButtonProps(
+                    ButtonContent
+                        .Resolved { appearance ->
+                            timeSegments(input, current, appearance, theme, width)
+                        },
+                    { control.toggle() }, enabled = input.mutable, style = buttonStyle, theme =
+                        input.theme,
+                    variant = ButtonVariant.Outline, focus = FocusOptions(
+                        Some(control.focus),
+                        input.focus.tabStop,
+                        input.focus.order
+                    ),
+                    labelTarget = Some(control.target), semantics = semantics
+                ),
+                showing,
+                { value -> control.expand(value) },
+                value = Some(model.displayText),
+                fallbackName = Some("Choose time")
+            )
+        }
+        val trigger = column {
+            this.spacing = 4.0
+            this.alignment = CrossAlignment.Start
+            if (input.label.byteLength > 0L)
+                this
+                    .fieldLabel(input.label, control.target) {
+                        this.theme = input.theme;
+                        this.fonts = input.fonts
+                    }
+            this.frame(field) { this.width = Some(width) }
+            when (error) {
+                case Some(val message) ->
+                    this
+                        .add(
+                            makeFieldError(message) {
+                                this.target = Some(control.target);
+                                this.fonts = input.fonts;
+                                this.theme = input.theme
+                            }
+                        )
+                case None -> Unit
+            }
+        }
+        return element(
+            TimePickerRootProps(control, current, showing),
+            { value, mount -> TimePickerRoot(value, mount) },
+            [trigger, popup]
+        )
+    }
+}
+
+private fun timePartSelector(control: TimePickerControl, part: TimePickerPart, name: String): View {
+    val input = control.props.value
+    val options = input.state.options
+    val current = timePartValue(control, part)
+    val choices = ArrayList<Choice<Long>>()
+    if (part == TimePickerPart.Period) {
+        choices.add(Choice(ViewKey.Number(0L), 0L, options.am))
+        choices.add(Choice(ViewKey.Number(1L), 1L, options.pm))
+    } else {
+        val start = if (part == TimePickerPart.Hour && options.clock == TimePickerClock.Hour12)
+            1
+        else
+            0
+        val end = if (part == TimePickerPart.Hour)
+            (if (options.clock == TimePickerClock.Hour12) 13 else 24)
+        else
+            60
+        val increment = when (part) {
+            case Minute -> options.minuteIncrement;
+            case Second -> options.secondIncrement;
+            else -> 1
+        }
+        for (value in start..<end)
+            if (value % increment == 0 || value == current)
+                choices
+                    .add(Choice(ViewKey.Number(value.toLong()), value.toLong(), timeDigits(value)))
+    }
+    return select(
+        binding<Long?>(
+            { Some(timePartValue(control, part).toLong()) },
+            { value -> setTimePart(control, part, value) }
+        ),
+        choices.toArray()
+    ) {
+        this.enabled = input.mutable
+        this.theme = input.theme
+        this.fonts = input.fonts
+        this.width = Some(if (part == TimePickerPart.Period) 80.0 else 72.0)
+        this.maxHeight = 240.0
+        this.semantics = ComponentSemantics(name = Some(name))
+    }
+}

@@ -6,6 +6,8 @@ import scoop.icons.lucide.chevronDown
 import scoop.ui.*
 import scoop.ui.style.*
 import scoop.window.*
+import scoop.ui.component.fieldError as makeFieldError
+import scoop.ui.component.fieldDescription as makeFieldDescription
 
 /** Numeric editing and spin controls share a single framed editor. */
 public class NumberBox public constructor(
@@ -54,7 +56,7 @@ public class NumberBox public constructor(
             enabled = input.enabled,
             readOnly = input.readOnly,
             invalid = input.invalid || error != None,
-            description = error ?: input.description,
+            description = "",
             fonts = input.fonts,
             style = input.inputStyle,
             theme = input.theme,
@@ -64,9 +66,9 @@ public class NumberBox public constructor(
                 control.commit();
                 Unit
             },
-            labelTarget = input.labelTarget,
+            labelTarget = Some(control.target),
             semantics = input.semantics,
-            label = input.label
+            label = ""
         )
         val group = component(
             InputGroupProps(
@@ -75,15 +77,48 @@ public class NumberBox public constructor(
             ),
             { value, mount -> InputGroup(value, mount) }
         )
+        val field = column {
+            this.spacing = 4.0
+            if (input.label.byteLength > 0L)
+                this
+                    .fieldLabel(input.label, control.target) {
+                        this.fonts = input.fonts;
+                        this.theme = input.theme
+                    }
+            this.add(group)
+            when (error) {
+                case Some(val message) ->
+                    this
+                        .add(
+                            makeFieldError(message) {
+                                this.target = Some(control.target);
+                                this.fonts = input.fonts;
+                                this.theme = input.theme
+                            }
+                        )
+                case None ->
+                    if (input.description.byteLength > 0L)
+                        this
+                            .add(
+                                makeFieldDescription(input.description) {
+                                    this.target = Some(control.target);
+                                    this.fonts = input.fonts;
+                                    this.theme = input.theme
+                                }
+                            )
+            }
+        }
         return element(
             NumberBoxRootProps(control, current),
-            { value, mount -> NumberBoxRoot(value, mount) }, [group]
+            { value, mount -> NumberBoxRoot(value, mount) }, [field]
         )
     }
 }
 
 internal class NumberBoxControl(val props: Props<NumberBoxProps>, val scope: ComponentScope) {
     private val localFocus = FocusHandle()
+    private val localTarget = FieldTarget()
+    val target: FieldTarget get() = props.value.labelTarget ?: localTarget
     val focus: FocusHandle get() = props.value.focus.handle ?: localFocus
     private var focused = false
     fun commit(): Boolean = change { props.value.state.commit() }

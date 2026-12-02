@@ -1,0 +1,85 @@
+package scoop.ui.component
+
+import scoop.datetime.LocalTime
+import scoop.graphics.text.FontCollection
+import scoop.ui.*
+import scoop.ui.style.*
+
+public class TimePickerProps public constructor(
+    public val state: TimePickerState,
+    public val label: String = "",
+    public val editable: Boolean = false,
+    public val enabled: Boolean = true,
+    public val readOnly: Boolean = false,
+    public val commitOnBlur: Boolean = false,
+    public val open: Binding<Boolean>? = None,
+    public val fonts: FontCollection? = None,
+    public val theme: ThemeSource? = None,
+    public val inputStyle: TextFieldStyle = textFieldStyle(),
+    public val buttonStyle: ButtonStyle = buttonStyle(),
+    public val focus: FocusOptions = FocusOptions(),
+    public val labelTarget: FieldTarget? = None,
+    public val semantics: ComponentSemantics = ComponentSemantics(),
+    public val onValueChange: (LocalTime?) -> Unit = { _ -> Unit },
+    public val onOpenChange: (Boolean) -> Unit = { _ -> Unit },
+    public val onCloseRequest: (OverlayCloseReason) -> Boolean = { _ -> true },
+    public val onClosed: (OverlayCloseReason) -> Unit = { _ -> Unit },
+    public val width: Double? = None
+) {
+    init {
+        when (width) {
+            case Some(val value) -> nonnegative(value, "invalid time picker width");
+            case None -> Unit
+        }
+    }
+    internal val mutable: Boolean get() = enabled && !readOnly
+}
+
+public class TimePickerBuilder internal constructor() {
+    public var label: String = ""
+    public var editable: Boolean = false
+    public var enabled: Boolean = true
+    public var readOnly: Boolean = false
+    public var commitOnBlur: Boolean = false
+    public var open: Binding<Boolean>? = None
+    public var width: Double? = None
+    public var fonts: FontCollection? = None
+    public var theme: ThemeSource? = None
+    public var inputStyle: TextFieldStyle = textFieldStyle()
+    public var buttonStyle: ButtonStyle = buttonStyle()
+    public var focus: FocusOptions = FocusOptions()
+    public var labelTarget: FieldTarget? = None
+    public var semantics: ComponentSemantics = ComponentSemantics()
+    public var onValueChange: (LocalTime?) -> Unit = { _ -> Unit }
+    public var onOpenChange: (Boolean) -> Unit = { _ -> Unit }
+    public var onCloseRequest: (OverlayCloseReason) -> Boolean = { _ -> true }
+    public var onClosed: (OverlayCloseReason) -> Unit = { _ -> Unit }
+    public var key: ViewKey = ViewKey.Position
+    public fun inputStyle(configure: TextFieldStyleBuilder.() -> Unit) {
+        inputStyle = inputStyle.copy(configure)
+    }
+    public fun buttonStyle(configure: ButtonStyleBuilder.() -> Unit) {
+        buttonStyle = buttonStyle.copy(configure)
+    }
+    public fun focus(configure: FocusOptionsBuilder.() -> Unit) {
+        focus = focus.copy(configure)
+    }
+    internal fun snapshot(state: TimePickerState): TimePickerProps = TimePickerProps(
+        state, label, editable, enabled, readOnly, commitOnBlur, open, fonts, theme,
+        inputStyle, buttonStyle, focus, labelTarget, semantics, onValueChange,
+        onOpenChange, onCloseRequest, onClosed, width
+    )
+}
+
+public fun timePicker(state: TimePickerState, configure: TimePickerBuilder.() -> Unit = {}): View =
+    makeTimePicker(state, configure)
+
+internal fun makeTimePicker(state: TimePickerState, configure: TimePickerBuilder.() -> Unit): View {
+    val builder = TimePickerBuilder()
+    builder.configure()
+    return component(
+        builder.snapshot(state),
+        { props, scope -> TimePicker(props, scope) },
+        builder.key
+    )
+}

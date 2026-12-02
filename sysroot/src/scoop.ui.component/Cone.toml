@@ -72,5 +72,5 @@ path = "tests/glass_effect.scoop"
 when = { os = "windows" }
 
 [[test.sources]]
-path = "tests/number_box.scoop"
+path = "tests/winui_internal.scoop"
 when = { os = "windows" }

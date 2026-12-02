@@ -99,9 +99,9 @@
 | 程序生成的背景轮廓 | `Canvas.drawBackdrop(bounds, filter, mask)` 使用 Shader 的 alpha 遮罩单次背景处理，bounds 限定输出，滤镜可从声明的外部邻域采样。坐标随当前局部变换；结果在原背景和过滤结果之间按预乘 alpha 插值，后续绘图与输入几何不受遮罩改变。与 Path 重载相同，绘图记录保留实际资源并在重放时读取当前背景，不能缓存为独立像素瓦片。 |
 | 原生宿主的几何与文本查询 | `scoop.graphics.native` 的 `@Unsafe CanvasGeometry.withNativeGeometry` 借出 NativeGeometry，提供精确 contains、toLocal 和完整／可见 mapRect。打开的几何用 `CanvasGeometry.hasSameHitGeometry(other)` 比较形状、变换、视口与裁剪。复用整个窗口的输入命中结果时，比较同一 `SurfaceWindow.inputHitRevision`，同时匹配查询点。`scoop.graphics.text.native` 的 `@Unsafe TextLayout.withNativeLayout` 借出同一排版的 hit／caret／boxes／单位与行查询。仿射点查询以 Double 保留远端间距，完整范围在大平移导致原生尺寸归零时仍保留实际局部尺寸；离屏范围不因此具有可见交集或命中。原生消费者以配套 retain／release 管理跨借用和跨线程寿命，不回调 Scoop；普通 struct 复制不拥有额外引用。文本偏移仍为布局正文 UTF-8，投影、层叠、内容版本及 Accepted 发布由宿主负责；完整合同见 graphics／text README 和对应规范 |
 
-## JSON 与 DTO
+新增输入 UI 使用 `NumberBoxState(Binding<Double?>, NumberBoxOptions(...))`、`TimePickerState(Binding<LocalTime?>, TimePickerOptions(...))` 和 `ColorPickerState(Binding<Color>, ColorPickerOptions(...))`，分别由 numberBox／timePicker／colorPicker 呈现。应用持有原绑定和唯一编辑模型，明确提交回读实际采纳值，无效与拒绝输入保留草稿；reset 恢复原值显示。数值范围／步进、12／24 小时和 RGB／HSV／Hex／透明度的完整用法与运行页面见 [WinUI 组件 API](../../../docs/ui/winui/API.md) 和组件 Gallery。
 
-新增数值 UI 使用 `NumberBoxState(Binding<Double?>, NumberBoxOptions(...))` 和 `numberBox(state) { ... }`。范围／整数／步长在 options 中定义，editor 是唯一文本草稿，commit／stepBy 回读业务绑定，失败保留草稿；reset 明确恢复显示。输入、禁用、只读和拒绝绑定的运行示例位于组件 Gallery，完整入口见 [WinUI 组件 API](../../../docs/ui/winui/API.md)。
+## JSON 与 DTO
 
 从 `json/typed` 复制实际的 companion 声明：
 

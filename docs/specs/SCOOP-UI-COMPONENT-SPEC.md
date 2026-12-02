@@ -1485,3 +1485,43 @@ KeepVisible 默认保留吸顶区下方第一实际阅读行的 key 和项内偏
 commit 解析完整已提交草稿，空文本按 required 判断；非法、越界或 Binding 拒绝均保留草稿和原值。reset 用原绑定重新格式化，composition 时拒绝。外部有限值变化仅在非编辑且非 composition 期间同步草稿，不自行夹取或改写外部值。解析器只在提交／步进执行，不能在 render／measure／scene 中运行。
 
 stepBy(direction: Int, large: Boolean=false) 接受 -1／1，读取当前草稿并计算一次候选，再夹到边界并一次提交；空值以 0 为起点。数值溢出局部饱和到实际边界或有限 Double 极值。所有提交回读 Binding，只有实际采纳的变化才通知 onValueChange。Up／Down 使用小步长，PageUp／PageDown 使用大步长；composition、系统修饰键、禁用、只读不调整。按住按钮使用一个原生 deadline，释放、取消、移出、第二触点、失活、禁用和卸载收尾，不补触发迟到动作。
+
+## 56. TimePicker
+
+`TimePickerState(value: Binding<LocalTime?>, options: TimePickerOptions = TimePickerOptions())` 保存原绑定和唯一 editor；commit、reset 和可观察 error 区分草稿、解析失败及已接受值。options 提供 clock=Hour24（另有 Hour12）、minuteIncrement=1、secondIncrement=1、showSeconds=false、required=false、am="AM"／pm="PM"，以及可选 parse／format；步长为 1–59，两个时段标签非空且不同。默认解析 ISO 小时／分钟／可选秒，12 小时格式明确区分 AM／PM，12 AM 为 0 点，12 PM 为 12 点。时间使用 LocalTime，不查询时钟或推测时区。
+
+`timePicker(state, configure: TimePickerBuilder.() -> Unit = {}): View` 和 ChildrenBuilder 同名成员使用同一构造实现。Props／builder 提供 label、editable=false、enabled=true、readOnly=false、commitOnBlur=false、open=None、width=None、fonts／theme、inputStyle／buttonStyle、focus、labelTarget、semantics、onValueChange、onOpenChange、onCloseRequest、onClosed 和 key。非编辑入口以独立的小时／分钟／可选秒／时段单元及竖向分隔线显示时间；自定义 formatter 使用缓存的完整显示。width 默认按字体密度采用 242，四段采用 322，显式值为有限非负逻辑尺寸；标题和错误在控件边框之外。编辑入口借用同一 editor；两者打开相同的非模态选择弹层。
+
+弹层保留独立的待确认 LocalTime，小时、分钟、可选秒和时段只改变该草稿，确认后一次写入绑定，取消不写入。选项保留当前不在步进序列上的值，不暗中舍入；未显示的秒和纳秒在弹层编辑其他部分时保留。非法输入、required 空值或 Binding 拒绝均保留错误和草稿。外部变化不覆盖聚焦、composition 或打开弹层中的草稿；idle 更新及 reset 同步原值。解析／格式化在明确动作或同步时执行，render 不调用解析器。输入、选择和关闭均使用最新 Props，只有实际接受的变化才通知；禁用、只读、IME、关闭 veto、焦点恢复、卸载与主题继承沿原 UI 合同。
+
+## 57. ColorPicker
+
+`ColorPickerState(value: Binding<Color>, options: ColorPickerOptions = ColorPickerOptions())` 保存原 sRGB Color 绑定、唯一 hexEditor、RGB／HSV／透明度的 NumberBoxState 及 error。options 提供 alphaEnabled=false、showHex=true、showChannels=true；分量须有限且在 0–1 范围。hue 为 0–360 度，saturation／brightness／opacity 为 0–100；灰色保留已选择的 hue，黑色同时保留 saturation，使调整亮度能恢复用户选择。模型的 setHsv／setRgb／setAlpha／commitHex／reset 是明确动作，不在 render 中写状态。
+
+`colorPicker(state, configure: ColorPickerBuilder.() -> Unit = {}): View` 与 ChildrenBuilder 同名成员共用实现。Props／builder 提供 label、enabled=true、readOnly=false、width=320、spectrumHeight=180、fonts／theme、focus、semantics、onValueChange、onValueCommit、onValueCancel 和 key。正文包含二维饱和度／亮度色谱、hue 滑块、可选透明度滑块、棋盘预览、Hex 输入以及 RGB／HSV 通道切换。非透明度编辑保留原 alpha；alphaEnabled=false 隐藏透明度控件并拒绝含 alpha 的 Hex 输入，不静默丢失业务透明度。
+
+Hex 使用 #RRGGBB 或启用 alpha 后的 #AARRGGBB，六位形式保留当前 alpha。只在 Enter／明确 commitHex 解析，非法和 Binding 拒绝保留草稿与错误。RGB 通道为 0–255 整数；HSV 通道按显示单位编辑且不预先量化原色彩。accepted 写入均回读 Binding，回调只报告实际采纳的变化，idle 外部更新同步各编辑文档。
+
+色谱复用 Drag 的鼠标／触摸捕获和取消合同，只有被接受帧的几何参与命中；拖动、方向键和辅助技术操作使用当前 Props。左右改变饱和度，上下改变亮度；Escape 撤销当前拖动，仅在绑定仍为本次拖动最后一次接受值时恢复起始色彩，外部更新不被旧拖动覆盖。释放通知 commit，失焦、禁用、失活和卸载收尾；HSV 数字编辑为不能使用二维指针的用户提供相同功能。色谱和预览呈现实际色彩，主题负责边框、文字、焦点和禁用外观。
+
+## 58. CommandBar
+
+`CommandAction(key, label, onInvoke, icon=None, enabled=true, checked=None, priority=0, alwaysOverflow=false)` 描述一个可调用或可切换的命令。`CommandBarEntry.Action(action)` 与 Separator(key) 组成有序 primary／secondary；所有 key 显式、唯一，Position 不能作为命令身份。checked 使用原 Boolean Binding，切换回读实际采纳值后才调用 onInvoke。界面及溢出菜单始终按 key 查找当前动作，不调用已删除或禁用的旧回调。
+
+`commandBar(primary, configure: CommandBarBuilder.() -> Unit = {}): View` 与 ChildrenBuilder 同名成员共用实现。Props／builder 提供 secondary=[]、content=None、open=None、enabled=true、showLabels=false、spacing=4、padding=Insets.all(8)、width=None、overflowWidth=256、fonts／theme、semantics、onOpenChange、onOverflowChange、onCloseRequest、onClosed 和 key。图标存在时默认使用紧凑按钮，showLabels 显示图标旁文字；没有图标时保留文字。content 是独立的逻辑 Start 内容，不随命令重排改变父节点。
+
+宽度不足时按 priority 从低到高、同优先级从逻辑 End 起把 primary 动作放入溢出菜单；保留动作的原顺序，alwaysOverflow 和 secondary 始终进菜单。首尾及连续分隔符不会单独保留。布局先用自然命令尺寸判断是否需要溢出，再为溢出按钮预留宽度；隐藏动作退出该帧的绘制、输入与可访问性，菜单使用同一业务动作而没有第二份状态。只有接受帧才发布 onOverflowChange；测量不执行业务回调或写响应式模型。
+
+命令栏是一个 Toolbar 导航组，方向键、Home／End 和 Tab 沿现有 KeyNavigation 跳过隐藏及禁用动作；溢出使用原非模态菜单、关闭 veto 和焦点恢复。宽度变化使当前命令隐藏时，接受帧把焦点移到溢出入口。嵌套 content 的输入保留自己的焦点与键盘处理。主题、文字密度、RTL、减少动画和卸载沿既有 Button／Toggle／Menu／Overlay 合同。
+
+## 59. DocumentTabs
+
+`DocumentTab(key, title, content, icon=None, enabled=true, closable=true, dirty=false)` 是一个带持久正文的文档。`DocumentTabsValue(tabs, selected=None)` 是有序文档和选中 key 的一次快照；key 显式唯一，selected 为 None 或当前文档 key。`DocumentTabsState(initial, binding=None)` 提供 value Binding、select／close／move／insert／replace。所有操作构造一次完整值并回读原绑定；拒绝不会只删除正文或单独改选中值。close 选中项时优先选择其后的可用文档，再选择其前的可用文档，最后为 None。
+
+`documentTabs(state, configure: DocumentTabsBuilder.() -> Unit = {}): View` 与 ChildrenBuilder 同名成员共用实现。Props／builder 提供 enabled=true、reorderable=true、tabWidth=160、headerHeight=44、retention=KeepMounted、fonts／theme、semantics、onAdd=None、onCloseRequest={true}、onClosed、onReordered、onValueChange 和 key。没有 onAdd 时不显示加号或提供添加动作。dirty 只呈现未保存标记，是否允许关闭由 onCloseRequest 决定；业务可在回调中呈现自己的确认流程。
+
+标题、关闭及加号是独立的真实输入动作；关闭按钮不会先选择该文档。点击标题和自动方向键导航选择文档，Ctrl+Tab／Ctrl+Shift+Tab 切换，Ctrl+F4／Ctrl+W 请求关闭，Ctrl+T 请求添加；已消费事件及系统修饰键不越过正文输入。标题列使用横向滚动，关闭及添加后把实际选中项带入视口。只有绑定实际采纳后才通知变化及关闭；外部变化使用当前快照。
+
+标题与正文以原 key 作为稳定父节点，重排和切换不替换同一文档的挂载实例；KeepMounted 保留非活动正文，原 DisclosureBody 负责暂停绘制、输入、语义和动画，Dispose 在不活动时释放。关闭只卸载实际关闭的文档。Tab／TabGroup 的 selected、controls 和 labelledBy 关联保持一致，关闭按钮明确命名，dirty 不重复导出正文。
+
+重排复用原 DragSource／DropTarget。只有同一 DocumentTabsState 的实际文档能作为来源和目标；接受帧记录标题几何，按阅读方向判断 Before／After，当前快照再次验证落点。drop 一次调用 move，不维护平行文档副本，不支持隐式跨窗口移动。禁用、删除、关闭或拖放取消撤销反馈；键盘和辅助技术仍使用同一文档模型。
