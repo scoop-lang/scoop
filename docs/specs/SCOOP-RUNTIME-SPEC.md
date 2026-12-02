@@ -86,7 +86,7 @@ target profile 的 `maximum_managed_alignment` 与 `maximum_managed_object_size`
 
 `object_scan` 的 offset 相对对象起点，`inline_scan` 相对 value payload 或数组元素起点。BoxedValue 的 object scan 等于 inline scan 按 payload offset 平移；含引用数组的 scan 使用 length offset 16，first-element offset 与 shape 相同。GC-free 或 ZST payload／元素的这两种 scan 均为 null。Ptr、FunPtr、GCLeafFunPtr 和整数不是 managed root。
 
-tagged enum 中，相同大小、对齐和引用偏移的变体可以共用连续槽。scan 按物理位置列举对齐的 managed pointer，每处一次。活动变体在这些位置存入合法引用或 null，其他扫描位置在构造时清零。minor、移动和回写均使用同一组位置，扫描无需读取 tag。
+tagged enum 中，含引用变体在重叠的存储范围内具有相同引用偏移时可以共用连续槽。较短变体占用范围以外的引用字在构造时清零。scan 按物理位置列举对齐的 managed pointer，每处一次。活动变体在这些位置存入合法引用或 null，其他扫描位置在构造时清零。minor、移动和回写均使用同一组位置，扫描无需读取 tag。
 
 接口的 value scan 只包含 offset 0；itab 不标记、不搬迁。struct、enum、数组、closure、Context、native region 和 coroutine frame 内的接口同样递归扫描这一 leaf，移动后保留原 itab。
 

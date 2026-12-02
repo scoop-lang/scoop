@@ -1,5 +1,3 @@
-use std::collections::BTreeMap;
-
 use super::*;
 
 struct Payload {
@@ -46,11 +44,39 @@ impl Payload {
                 place(index)?;
             }
         }
+        references.sort_unstable();
         Ok(Self {
             storage: cursor.finish()?,
             fields: positions,
             references,
         })
+    }
+}
+
+/// Reference words must agree throughout the occupied prefix. A shorter variant
+/// leaves the tail of the zero-initialized enum untouched.
+struct ReferenceSlot<'a> {
+    size: u64,
+    align: NonZeroPow2,
+    references: &'a [u64],
+}
+
+impl<'a> ReferenceSlot<'a> {
+    fn admits(&self, payload: &Payload) -> bool {
+        let overlap = self.size.min(payload.storage.size());
+        let a = self.references.partition_point(|&offset| offset < overlap);
+        let b = payload
+            .references
+            .partition_point(|&offset| offset < overlap);
+        self.references[..a] == payload.references[..b]
+    }
+
+    fn include(&mut self, payload: &'a Payload) {
+        self.align = self.align.max(payload.storage.alignment());
+        if self.size < payload.storage.size() {
+            self.size = payload.storage.size();
+            self.references = &payload.references;
+        }
     }
 }
 
@@ -90,30 +116,49 @@ pub(super) fn layout(
         NonZeroPow2::new(tag.alignment_bytes())?,
     )?;
     let pure_region = region(&mut cursor, pure_size, pure_align)?;
-    let mut slots = BTreeMap::new();
-    let mut references = Vec::new();
-    let mut variants = reserve(inputs.len(), &WirePath::root())?;
-    for (mut payload, input) in payloads.into_iter().zip(inputs) {
-        let storage = payload.storage;
-        let slot = if payload.references.is_empty() {
-            EnumVariantSlotV1::SharedPure(pure_region)
+    let mut groups: Vec<ReferenceSlot<'_>> = Vec::new();
+    let mut owners = Vec::with_capacity(payloads.len());
+    for payload in &payloads {
+        if payload.references.is_empty() {
+            owners.push(None);
+            continue;
+        }
+        let index = if let Some(i) = groups.iter().position(|group| group.admits(payload)) {
+            groups[i].include(payload);
+            i
         } else {
-            let key = (storage.size(), storage.alignment(), payload.references);
-            let slot = match slots.entry(key) {
-                std::collections::btree_map::Entry::Occupied(entry) => *entry.get(),
-                std::collections::btree_map::Entry::Vacant(entry) => {
-                    let slot = region(&mut cursor, storage.size(), storage.alignment())?;
-                    for offset in &entry.key().2 {
-                        references.push(
-                            slot.offset()
-                                .checked_add(*offset)
-                                .ok_or(TypeInstanceShapeError::ScanOffsetOverflow)?,
-                        );
-                    }
-                    *entry.insert(slot)
-                }
-            };
-            EnumVariantSlotV1::RefBearing(slot)
+            groups.push(ReferenceSlot {
+                size: payload.storage.size(),
+                align: payload.storage.alignment(),
+                references: &payload.references,
+            });
+            groups.len() - 1
+        };
+        owners.push(Some(index));
+    }
+    let mut starts = Vec::with_capacity(groups.len());
+    let mut references = Vec::new();
+    for group in groups {
+        let start = region(&mut cursor, group.size, group.align)?.offset();
+        starts.push(start);
+        for &offset in group.references {
+            references.push(
+                start
+                    .checked_add(offset)
+                    .ok_or(TypeInstanceShapeError::ScanOffsetOverflow)?,
+            );
+        }
+    }
+    let mut variants = reserve(inputs.len(), &WirePath::root())?;
+    for ((mut payload, input), owner) in payloads.into_iter().zip(inputs).zip(owners) {
+        let storage = payload.storage;
+        let slot = match owner {
+            Some(group) => EnumVariantSlotV1::RefBearing(EnumStorageRegionV1 {
+                offset: starts[group],
+                byte_size: storage.size(),
+                alignment: storage.alignment(),
+            }),
+            None => EnumVariantSlotV1::SharedPure(pure_region),
         };
         for (position, field) in payload.fields.iter_mut().zip(input) {
             if field.storage.size() != 0 {

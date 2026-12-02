@@ -269,18 +269,18 @@ fn recursive_scans_preserve_tagged_enums_in_aggregates_and_arrays() {
             .unwrap_or_else(|| panic!("missing layout for {name}"))
     };
 
-    // Msg has two ref-bearing variants, so Text and Pair receive
-    // disjoint slots. Empty is the zero-sized shared pure region.
+    // Reordering Pair puts its reference at the same offset as Text.
+    // Empty uses the zero-sized pure region.
     let msg_layout = by_name("Msg");
-    assert_eq!((msg_layout.size, msg_layout.align), (32, 8));
+    assert_eq!((msg_layout.size, msg_layout.align), (24, 8));
     let lir::LayoutKind::Enum { scan } = &msg_layout.kind else {
         panic!("an enum layout keeps fixed scan offsets")
     };
-    assert_eq!(*scan, lir::RefScan::References(vec![8, 24]));
+    assert_eq!(*scan, lir::RefScan::References(vec![8]));
     let lir::EnumRepr::Tagged { variants, .. } = &edef(&module, msg).repr else {
         panic!("Msg is tagged")
     };
-    assert_ne!(variants[0].slot_offset, variants[1].slot_offset);
+    assert_eq!(variants[0].slot_offset, variants[1].slot_offset);
     assert_eq!(variants[2].slot_offset, 8);
     assert_eq!(
         variants[0].fields,
@@ -295,7 +295,7 @@ fn recursive_scans_preserve_tagged_enums_in_aggregates_and_arrays() {
             .iter()
             .map(|field| field.offset)
             .collect::<Vec<_>>(),
-        [16, 24]
+        [16, 8]
     );
 
     // The niche layout: the payload variant is the reference
@@ -314,11 +314,11 @@ fn recursive_scans_preserve_tagged_enums_in_aggregates_and_arrays() {
     assert_eq!(plain_refs(s_layout), [0]);
 
     let nested_layout = by_name("Nested");
-    assert_eq!((nested_layout.size, nested_layout.align), (40, 8));
+    assert_eq!((nested_layout.size, nested_layout.align), (32, 8));
     assert_eq!(
         nested_layout.kind,
         lir::LayoutKind::Plain {
-            scan: lir::RefScan::References(vec![16, 32]),
+            scan: lir::RefScan::References(vec![16]),
         }
     );
 
@@ -330,11 +330,11 @@ fn recursive_scans_preserve_tagged_enums_in_aggregates_and_arrays() {
             holder_td.instance_shape.minimum_size(),
             holder_td.instance_shape.instance_alignment()
         ),
-        (64, 8)
+        (56, 8)
     );
     assert_eq!(
         *fixed_scan(holder_td),
-        lir::RefScan::References(vec![16, 40, 56])
+        lir::RefScan::References(vec![16, 40])
     );
 
     let array_scan = |name: &str| {
@@ -346,12 +346,9 @@ fn recursive_scans_preserve_tagged_enums_in_aggregates_and_arrays() {
         );
         array.layout.instance().inline_scan().clone()
     };
-    assert_eq!(
-        array_scan("Array<Msg>"),
-        lir::RefScan::References(vec![8, 24])
-    );
+    assert_eq!(array_scan("Array<Msg>"), lir::RefScan::References(vec![8]));
     assert_eq!(
         array_scan("Array<Nested>"),
-        lir::RefScan::References(vec![16, 32])
+        lir::RefScan::References(vec![16])
     );
 }

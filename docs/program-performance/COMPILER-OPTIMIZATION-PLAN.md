@@ -90,7 +90,7 @@ macOS ARM64 实测 `DurationParts` 的字段按声明分别位于 12、0、8 字
 
 ## tagged enum 的变体共享与窄 tag
 
-现行语言规范 §7.4 和 runtime 规范 §2.2 要求含引用的每个变体独占连续槽。先修订这两处及实现规范 §2.4、§2.5，规定哪些变体可共用 payload，以及 GC 可无条件扫描的固定偏移。继续按变体身份判断 tag，按变体字段身份取得 payload。构造时先清零完整值，再写 tag 和活动字段。任何可见的扫描字都须为合法 managed ref 或零，itab、整数和原生指针只能占用非扫描字。[语言规范](../specs/SCOOP-SPEC.md) · [运行时规范](../specs/SCOOP-RUNTIME-SPEC.md) · [enum 布局计算](../../compiler/lir/src/value_layout/enum_geometry.rs)
+语言规范 §7.4、runtime 规范 §2.2 及实现规范 §2.4、§2.5 规定可共用 payload 的变体和 GC 可无条件扫描的固定偏移。继续按变体身份判断 tag，按变体字段身份取得 payload。构造时先清零完整值，再写 tag 和活动字段。任何可见的扫描字都须为合法 managed ref 或零，itab、整数和原生指针只能占用非扫描字。[语言规范](../specs/SCOOP-SPEC.md) · [运行时规范](../specs/SCOOP-RUNTIME-SPEC.md) · [enum 布局计算](../../compiler/lir/src/value_layout/enum_geometry.rs)
 
 1. **等形共享。** 对每个变体计算字段的物理排列以及相对 payload 起点的引用偏移集合。大小、对齐与引用偏移集合相同的变体可共用一个槽，现有纯值共享区继续按最大 payload 容纳变体。以整个 enum 的大小判断重排收益，即使某个变体自身仍是 16 B，调整其字段也可能让两个槽合为一个。`JsonNode.Number`、`Text` 和 `Sequence` 均只含一个对象引用，先用这三个变体验收。
 2. **兼容但大小不同的槽。** 从 `JsonNode.Record(Map)` 开始。16 B 的接口值由对象引用和 itab 组成，前三个单字变体可以共用首字，次字仅由 `Record` 作为 metadata 使用。按最大大小和对齐预留槽。逐个比较共享范围内的扫描位置，只有所有活动变体都能满足固定扫描、未写入位置保持零时才采用。用数组和 `MaybeUninit<JsonNode>` 测更新、复制、清槽及移动 GC 回写，检查机器根和描述符只枚举一次共享位置。
@@ -103,6 +103,12 @@ macOS ARM64 实测 `DurationParts` 的字段按声明分别位于 12、0、8 字
 macOS ARM64 release 中，`Left(String, Int)` 和 `Right(Int, String)` 的 payload 都从偏移 8 开始，整值 40 → 24 B，固定扫描位置由两个减到一个。`JsonNode.Number`、`Text`、`Sequence` 共用偏移 16，`Record` 单用偏移 24，整值及数组元素步长由 56 降到 40 B，扫描位置由四个减到两个。固定字段中同一字存放引用与整数的两个嵌套结构使用不同槽。跨 Cone 双向 profile 互调及数组更新后的 moving／minor GC 用例通过。[几何反例](../../compiler/lir/src/value_layout/enum_geometry/tests.rs) · [跨产物运行用例](../../tests/fixtures/compiler-correctness/small-values/artifacts/consumer/src/main.scoop)
 
 以字段重排后的 `523f5cd7c` 为基线，各自重建 core、std 和 `scoop.json`。解析并遍历同一文档 5000 次，七组预热后交错运行的中位数为 18.02 → 17.11 ms，校验和均为 215000。三轮单独开启 `SCOOP_GC_STATS` 的中位分配量为 51880096 → 47480096 B，标记扫描的引用槽为 9563 → 6515，minor 收集为 49 → 45 次。程序 `__text` 为 252384 → 249828 B。一次冷构建的根 Cone 编译时间为 10.65 → 10.59 s，两端均用 debug 宿主生成 release 产物。[JSON 工作负载](../../tests/benchmarks/small-values/json-tree/src/main.scoop)
+
+### 不同大小的兼容槽实施结果
+
+共享区内各变体在重叠字节上的扫描偏移必须相同。较短变体末尾之外的字保持构造时的零值，较长变体可以在那里放置引用或标量。每个变体在产物中记录自身有效尺寸、对齐和共享的起点。两个长变体若在尾部将同一个字分别用作指针与标量，纵使两者都与某个短变体兼容，它们仍占不同的槽。[几何与反例](../../compiler/lir/src/value_layout/enum_geometry/tests.rs) · [跨 Cone 数组与 MaybeUninit](../../tests/fixtures/compiler-correctness/small-values/artifacts/consumer/src/main.scoop)
+
+与 `d881e1282` 对照，各自重建 release core、std 和 JSON。macOS ARM64 的 `JsonNode.Record` 的对象引用与三个单字变体共用偏移 16，itab 位于 24。整值与元素步长 40 → 32 B，扫描偏移从 16、24 变为仅 16。5000 次解析与遍历的七组交错运行中位数 17.37 → 16.57 ms，校验和 215000。三次统计运行的中位分配量 47480096 → 45280096 B，扫描引用槽 6515 → 4576，minor 45 → 43 次。整程序 text 249828 → 250456 B，单次冷编译 11.02 → 10.38 s。跨 Cone debug／release 互调及独立 moving、minor 运行均通过。[JSON 基准](../../tests/benchmarks/small-values/json-tree/src/main.scoop)
 
 ## GC poll、调用点与机器根
 

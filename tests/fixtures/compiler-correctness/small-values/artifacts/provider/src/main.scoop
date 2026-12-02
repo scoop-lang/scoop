@@ -33,3 +33,15 @@ public fun registers(a: Long, b: Long, c: Long, d: Long, e: Long, f: Long,
     if (a + b + c + d + e + f != 21L || tail != 2.5) { throw IllegalStateException() }
     return value
 }
+
+public enum SharedPrefix { Text(String), Reader(Transform), Flag(Boolean) }
+public fun readPrefix(value: SharedPrefix): String {
+    gcCollect()
+    return when (value) {
+        case SharedPrefix.Text(val text) -> text
+        case SharedPrefix.Reader(val reader) -> f"${reader.apply(Mixed(0.0, 1L)).tag}"
+        case SharedPrefix.Flag(_) -> "flag"
+    }
+}
+public enum Tail { Pair(String, String), Single(String), Empty }
+public fun savedTail(value: Tail): MaybeUninit<Tail> = MaybeUninit<Tail>.initialized(value)

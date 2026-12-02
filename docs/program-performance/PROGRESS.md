@@ -6,6 +6,8 @@
 
 值类型布局、GC 安全点、逃逸分析及后续 MIR 优化的实测基线、交付顺序与验收样例见[编译器优化实施计划](COMPILER-OPTIMIZATION-PLAN.md)。
 
+- enum 的较短变体可复用较大变体的兼容前缀。`JsonNode` 从 40 降至 32 B，5000 轮 JSON 工作负载又少分配 2.2 MB。[布局与实测](COMPILER-OPTIMIZATION-PLAN.md#不同大小的兼容槽实施结果)
+
 - 已初始化的私有数组元素可只写变化字段。ARM64 的整数更新省掉原有的一次卡标记，引用更新在实际 minor 后读回成功。[机器写入和脏卡](COMPILER-OPTIMIZATION-PLAN.md#数组元素字段写回的实施结果)
 
 - 同一 enum 快照在带异常的匹配中复用判别与 payload，ARM64 的三处机器判别减至一处；简单 Option 嵌套原已有一次判空。[正常与异常路径对照](COMPILER-OPTIMIZATION-PLAN.md#已知-enum-变体的实施结果)

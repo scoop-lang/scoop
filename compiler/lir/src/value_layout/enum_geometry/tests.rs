@@ -142,3 +142,39 @@ fn embedded_scalar_and_reference_words_with_conflicting_offsets_stay_disjoint() 
     assert_eq!(value.storage(), geometry(40, 8));
     assert_eq!(scan, RefScan::References(vec![8, 32]));
 }
+
+#[test]
+fn a_shorter_payload_shares_the_pointer_word_of_an_interface() {
+    let (value, scan) = EnumStorageGeometryV1::tagged(
+        TARGET,
+        &[vec![refs(8, &[0])], vec![refs(16, &[0])], vec![pure(8, 8)]],
+    )
+    .unwrap();
+    assert_eq!(value.storage(), geometry(32, 8));
+    assert_eq!(scan, RefScan::References(vec![16]));
+    for (v, size) in value.variants()[..2].iter().zip([8, 16]) {
+        assert_eq!(v.slot().region().offset(), 16);
+        assert_eq!(v.slot().region().byte_size(), size);
+    }
+}
+
+#[test]
+fn sharing_a_short_prefix_does_not_hide_conflicts_in_two_longer_variants() {
+    let (value, scan) = EnumStorageGeometryV1::tagged(
+        TARGET,
+        &[
+            vec![refs(8, &[0])],
+            vec![refs(16, &[0, 8])],
+            vec![refs(16, &[0])],
+        ],
+    )
+    .unwrap();
+    assert_eq!(value.storage(), geometry(40, 8));
+    assert_eq!(scan, RefScan::References(vec![8, 16, 24]));
+    let offsets: Vec<_> = value
+        .variants()
+        .iter()
+        .map(|v| v.slot().region().offset())
+        .collect();
+    assert_eq!(offsets, [8, 8, 24]);
+}

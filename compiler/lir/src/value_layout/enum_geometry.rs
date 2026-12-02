@@ -69,6 +69,7 @@ impl EnumStorageRegionV1 {
 pub enum EnumVariantSlotV1 {
     /// The complete maximum-sized shared region, not this variant's size.
     SharedPure(EnumStorageRegionV1),
+    /// This variant’s occupied extent at the shared physical slot start.
     RefBearing(EnumStorageRegionV1),
 }
 impl EnumVariantSlotV1 {

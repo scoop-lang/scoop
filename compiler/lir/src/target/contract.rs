@@ -29,10 +29,10 @@ pub enum ScoopAbiClassifier {
 
 impl WireEncode for ScoopAbiClassifier {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        // Versions 8/9 share tagged-enum regions with identical reference maps.
+        // Versions 10/11 share enum payloads with compatible reference prefixes.
         encoder.unsigned(match self {
-            Self::ScalarInterfaceAndSmallValueParts => 8,
-            Self::Win64CallerCopyAndIndirectInterfaceResult => 9,
+            Self::ScalarInterfaceAndSmallValueParts => 10,
+            Self::Win64CallerCopyAndIndirectInterfaceResult => 11,
         })
     }
 }
