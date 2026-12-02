@@ -95,6 +95,7 @@ BUILTINS = {
     "zstd",
     "sdk",
     "deployment",
+    "deployment_option",
     "runtime",
     "variant",
     "variants",

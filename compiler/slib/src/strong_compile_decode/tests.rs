@@ -149,7 +149,8 @@ pub(crate) fn build_artifact_for_profile_with_dependencies(
     lir_sections: Vec<MetadataSection>,
 ) -> Vec<u8> {
     let producer = cone.identity();
-    let compatibility = CompatibilityRecord::new(selection(), profile).unwrap();
+    let compatibility =
+        CompatibilityRecord::new(selection(), profile, crate::test_macos_minimum()).unwrap();
     let known_hir = known_sections(&hir_sections);
     let known_mir = known_sections(&mir_sections);
     let known_lir = known_sections(&lir_sections);

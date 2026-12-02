@@ -24,7 +24,6 @@ use super::{
 use crate::{DecodedSlibMemberRecord, SlibMemberRoleValidationError};
 
 const MANIFEST_MAGIC: &[u8; 9] = b"SCOOPSLIB";
-const CURRENT_SCHEMA: u32 = 6;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DecodedBootstrapManifest {
@@ -223,6 +222,15 @@ pub enum SchemaKind {
     Container,
 }
 
+impl SchemaKind {
+    const fn version(self) -> u32 {
+        match self {
+            Self::Manifest => super::MANIFEST_SCHEMA,
+            Self::Container => super::CONTAINER_SCHEMA,
+        }
+    }
+}
+
 impl fmt::Display for SchemaKind {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
@@ -278,7 +286,8 @@ impl fmt::Display for BootstrapManifestValidationError {
             Self::UnsupportedSchema { kind, actual } => {
                 write!(
                     formatter,
-                    "{kind} schema must be {CURRENT_SCHEMA}, found {actual}"
+                    "{kind} schema must be {}, found {actual}",
+                    kind.version()
                 )
             }
             Self::Producer(error) => error.fmt(formatter),
@@ -333,7 +342,7 @@ fn require_initial_schema(
     kind: SchemaKind,
     actual: u32,
 ) -> Result<(), BootstrapManifestValidationError> {
-    if actual == CURRENT_SCHEMA {
+    if actual == kind.version() {
         Ok(())
     } else {
         Err(BootstrapManifestValidationError::UnsupportedSchema { kind, actual })

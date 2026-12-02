@@ -4,6 +4,7 @@ edition.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+clap.workspace = true
 scoop-hir.workspace = true
 scoop-identity.workspace = true
 scoop-source.workspace = true

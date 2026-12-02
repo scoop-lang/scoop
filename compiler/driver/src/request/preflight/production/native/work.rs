@@ -155,6 +155,7 @@ impl Job {
         let objects = scoop_toolchain::prepare_native_objects(
             &self.manifest,
             self.target.lir_target(),
+            self.target.apple_minimum_os(),
             || Ok(&self.target),
             self.optimization,
             &sysroot,

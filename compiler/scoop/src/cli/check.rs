@@ -92,6 +92,7 @@ pub(super) fn execute(
     )?;
     let target = scoop_toolchain::CToolchainOptions {
         sysroot: Some(sysroot.clone()),
+        deployment: Default::default(),
         cxx_compiler: args.cxx,
         compiler: args
             .cc

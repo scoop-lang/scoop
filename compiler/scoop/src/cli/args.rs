@@ -230,6 +230,8 @@ pub(super) struct LinkArgs {
 
 #[derive(Args)]
 pub(super) struct NativeOptions {
+    #[command(flatten)]
+    pub deployment: scoop_toolchain::AppleDeploymentOptions,
     /// macOS Swift toolchain root containing usr/bin/swift and usr/bin/swiftc.
     #[arg(long)]
     pub swift_toolchain: Option<PathBuf>,

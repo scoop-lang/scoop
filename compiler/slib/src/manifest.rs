@@ -1,6 +1,9 @@
 mod fingerprint;
 pub use fingerprint::*;
 
+const MANIFEST_SCHEMA: u32 = 7;
+const CONTAINER_SCHEMA: u32 = 6;
+
 mod records;
 pub use records::*;
 

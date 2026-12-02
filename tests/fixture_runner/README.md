@@ -49,7 +49,7 @@ Linux 复用已有预定义宏探测，Darwin／Windows 使用其配套 Clang。
 所选文件在工具确定后、执行步骤前加载并校验，未使用的 compiler 期望不参与本次运行。
 普通 C 辅助可执行程序使用 `{each = "${cc_link_args}"}`，其中 musl 附加 `-static`。需要装载共享库的 C／C++ 宿主使用 `{each = "${cc_dynamic_link_args}"}`，取得所选 companion 的链接参数及动态 libc。对象和共享库只使用 `${cc_args}`。
 Apple deployment 采用 macOS 的 `MACOSX_DEPLOYMENT_TARGET`、iOS 的 `IPHONEOS_DEPLOYMENT_TARGET` 或 `scripts/release.toml` 的明确基线，
-与开发工具保持一致，不读取宿主系统版本。
+与开发工具保持一致，不读取宿主系统版本。`${deployment_option}` 是该目标的 Scoop 部署选项，可用于显式覆盖环境变量。
 `${target_facts.os}`、`${target_facts.arch}` 和 `${target_facts.env}` 来自共享目标目录，适合按 OS／架构／环境检查源码选择，不必在 fixture 中复制完整目标名单。
 `${target_profile}` 是内部 target profile 名称，core artifact 目录使用 canonical `${target}`；`${symbol_prefix}` 是 C/编译器逻辑名字
 在对象符号表中的平台前缀；`${errno_eloop}` 是宿主文件系统的符号链接循环错误码。

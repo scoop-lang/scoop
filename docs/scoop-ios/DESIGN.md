@@ -66,7 +66,7 @@ counter/
 | --- | --- |
 | `PLATFORM_NAME=iphonesimulator` | `--target aarch64-apple-ios-sim` |
 | `PLATFORM_NAME=iphoneos` | `--target aarch64-apple-ios` |
-| `SDKROOT`、`IPHONEOS_DEPLOYMENT_TARGET` | 用 `--native-sysroot` 传入本次 Xcode 选中的 SDK 路径，并传递同一最低部署版本，模板默认 `17.0` |
+| `SDKROOT`、`IPHONEOS_DEPLOYMENT_TARGET` | 分别用 `--native-sysroot` 和 `--ios-deployment-target` 传入本次 Xcode 选中的 SDK 路径和最低部署版本，模板默认 `17.0` |
 | `CONFIGURATION=Debug` 或 `Release` | 分别传 `--profile debug` 或 `--profile release` |
 
 两个目标都是 arm64。模板据此设置 `ARCHS`，平台选择以 `PLATFORM_NAME` 为准。每次构建只需所选平台的预编译库和 runtime。目标与配置不同的 framework 落入 Xcode 各自的产品目录。[iOS 目标与动态 framework 合同 §2.8.2](../specs/SCOOP-IMPL-SPEC.md) · [Apple 平台定义](../../compiler/target-data/src/apple.rs)
@@ -78,6 +78,7 @@ counter/
 ```sh
 "$SCOOP_EXECUTABLE" --sysroot "$SCOOP_SYSROOT" build "$cone_manifest" \
   --target "$scoop_target" --profile "$scoop_profile" --native-sysroot "$SDKROOT" \
+  --ios-deployment-target "$IPHONEOS_DEPLOYMENT_TARGET" \
   --install-name '@rpath/ScoopApp.framework/ScoopApp' \
   -o "$TARGET_TEMP_DIR/scoop/ScoopApp"
 ```

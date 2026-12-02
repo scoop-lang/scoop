@@ -43,6 +43,9 @@ struct Options {
     /// Use the Release configuration (default: Debug).
     #[arg(long)]
     release: bool,
+    /// Override the minimum iOS version for the host app and Scoop framework.
+    #[arg(long, env = "IPHONEOS_DEPLOYMENT_TARGET", value_name = "VERSION")]
+    ios_deployment_target: Option<String>,
     /// Set Xcode's DerivedData directory. Defaults to Xcode's project setting.
     #[arg(long, value_name = "PATH")]
     derived_data: Option<PathBuf>,
@@ -148,6 +151,9 @@ impl Options {
         if let Some(derived) = &self.derived_data {
             args.push("-derivedDataPath".into());
             args.push(std::path::absolute(derived)?.into_os_string());
+        }
+        if let Some(version) = &self.ios_deployment_target {
+            args.push(format!("IPHONEOS_DEPLOYMENT_TARGET={version}").into());
         }
         if no_sign {
             args.push("CODE_SIGNING_ALLOWED=NO".into());

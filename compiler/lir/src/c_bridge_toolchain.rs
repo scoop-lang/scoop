@@ -165,6 +165,12 @@ impl CBridgeToolchainContractV1 {
         &self.platform
     }
 
+    pub fn apple_minimum_os(&self) -> Option<DarwinPackedVersionV1> {
+        self.deployment()
+            .ok()
+            .map(|deployment| deployment.minimum_os())
+    }
+
     pub fn deployment(&self) -> Result<&DarwinCBridgeDeploymentContractV1, CBridgePlatformError> {
         match &self.platform {
             CBridgePlatformContractV1::Darwin { deployment, .. } => Ok(deployment),

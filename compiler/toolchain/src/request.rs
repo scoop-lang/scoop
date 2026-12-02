@@ -22,10 +22,13 @@ impl CToolchainOptions {
                 })
                 .transpose()
         };
+        let selection = crate::select_target(&triple)?;
+        let minimum = self.deployment.minimum_os(selection.target())?;
         Ok(TargetSelectionRequestV1::new(triple)
             .map_err(|error| {
                 ToolchainError::new(scoop_source::DiagnosticCode::E2301, error.to_string())
             })?
+            .with_apple_minimum_os(minimum)
             .with_native_toolchain(
                 path(&self.compiler)?,
                 path(
@@ -61,7 +64,18 @@ impl CToolchainOptions {
                     ToolchainError::new(scoop_source::DiagnosticCode::E2502, error.to_string())
                 })
         };
+        let deployment = match request.apple_minimum_os() {
+            Some(version) => {
+                let target = crate::select_target(request.canonical_triple())?;
+                crate::AppleDeploymentOptions::for_platform(
+                    crate::c_bridge::apple_platform(target.target())?,
+                    version,
+                )
+            }
+            None => Default::default(),
+        };
         Ok(Self {
+            deployment,
             compiler: path(request.compiler())?,
             cxx_compiler: path(request.cxx_compiler())?,
             native_sysroot: path(request.native_sysroot())?,
@@ -80,7 +94,7 @@ impl ResolvedTargetProfile {
                         format!("C toolchain request: {e}"),
                     )
                 })?;
-            return record.into_target(request.canonical_triple());
+            return record.into_target(request.canonical_triple(), request.apple_minimum_os());
         }
         Self::resolve_with(
             request.canonical_triple(),
@@ -94,13 +108,13 @@ impl ResolvedTargetProfile {
                 ToolchainError::new(scoop_source::DiagnosticCode::ICE2501, error.to_string())
             })?;
         let record = crate::native_invocation::ResolvedInvocation::from_target(self)?;
-        Ok(
-            request.with_resolved_toolchain(serde_json::to_vec(&record).map_err(|e| {
+        Ok(request
+            .with_apple_minimum_os(self.apple_minimum_os())
+            .with_resolved_toolchain(serde_json::to_vec(&record).map_err(|e| {
                 ToolchainError::new(
                     scoop_source::DiagnosticCode::ICE2501,
                     format!("C toolchain request: {e}"),
                 )
-            })?),
-        )
+            })?))
     }
 }

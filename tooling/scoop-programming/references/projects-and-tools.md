@@ -106,6 +106,12 @@ Swift 和 Objective-C 宿主都可从 C 模块调用 `scoop_app_init`，再持�
 
 single-file run 允许第一个普通程序位置参数开始转发；为避免选项歧义，示例统一使用显式 `--`。从样例复制命令时，确认工作目录、文件名、运行前提和参数都对应当前项目。
 
+## Apple 应用的最低部署版本
+
+`scoop build --release --macos-deployment-target 15.0` 构建 macOS 程序。iPhone 使用 `scoop build --release --target aarch64-apple-ios --ios-deployment-target 17.0`，模拟器将目标改为 `aarch64-apple-ios-sim`。`scoop link` 接受相同选项，`scoop bundle` 的 macOS 项目模式也可传 `--macos-deployment-target`。Xcode 宿主用 `IPHONEOS_DEPLOYMENT_TARGET` 同时设置宿主和 Scoop framework。
+
+显式选项优先于 `MACOSX_DEPLOYMENT_TARGET`／`IPHONEOS_DEPLOYMENT_TARGET`。缺省值分别为 15.0 和 17.0。分发的系统库按这些版本编译，可用于相同或更高部署版本的应用。若依赖要求更高版本，可提高应用下限或以所需基线重建该依赖。
+
 ## macOS 与 iOS 的 Swift 原生库
 
 完整可运行示例用 `scoop example language/swift-bridge` 查看；JSON 输出包含 Cone.toml、Swift package 和 Scoop 调用代码。

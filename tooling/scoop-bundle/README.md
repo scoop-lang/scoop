@@ -8,7 +8,7 @@
 python3 scripts/build_external_command.py scoop-bundle --sysroot ./sysroot
 
 # Installed toolchain.
-scoop bundle ./my-application --format app
+scoop bundle ./my-application --format app --macos-deployment-target 15.0
 
 # Development checkout with explicitly paired tools.
 SCOOP_SYSROOT="$PWD/sysroot" target/release/scoop bundle \
@@ -19,6 +19,8 @@ SCOOP_SYSROOT="$PWD/sysroot" target/release/scoop bundle \
 scoop bundle --executable ./dist/editor --target aarch64-apple-darwin \
   --config packaging/Bundle.toml --format app
 ```
+
+macOS 项目模式的 `--macos-deployment-target` 同时设置主程序和 `.app` 的最低系统版本，优先于 `tool.bundle.macos.minimum-system-version`。包内附加的 framework、dylib 和可执行文件也须支持该版本。
 
 项目配置位于 `Cone.toml` 的 `[tool.bundle]`，也可以仅声明 `config = "packaging/Bundle.toml"`。独立文件仍使用 `[bundle]` 表；已有程序模式必须提供 name、version、identifier。命令行 `--config` 选择完整外置配置，相对文件路径以该配置文件所在目录为基准。
 

@@ -173,7 +173,7 @@ def configure(source, build, prefix, cc, cxx, host, release):
     else:
         options["CMAKE_INSTALL_RPATH"] = "@loader_path/../lib" if darwin else "$ORIGIN/../lib"
     if darwin:
-        options["CMAKE_OSX_DEPLOYMENT_TARGET"] = target["minimum_os"]
+        options["CMAKE_OSX_DEPLOYMENT_TARGET"] = release["macos_host_minimum"]
         options["CMAKE_OSX_ARCHITECTURES"] = apple_architecture(host_definition(host)["arch"])
     return [
         "cmake",

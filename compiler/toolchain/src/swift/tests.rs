@@ -345,3 +345,43 @@ public func resource() -> URL { Bundle.module.bundleURL }
         PreparedSwiftBuild::Pending(_)
     ));
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn deployment_changes_the_swift_build_key_before_tool_discovery() {
+    let temp = tempfile::tempdir().unwrap();
+    let manifest = crate::parse_cone_manifest(
+        "schema = 1\n[cone]\ngroup = 'swift.test'\nname = 'client'\nversion = '0.1.0'\nkind = 'library'\n[[native.swift]]\npackage = '.'\nproduct = 'Probe'\nlinkage = 'static'",
+    ).unwrap();
+    for triple in [
+        "aarch64-apple-darwin",
+        "aarch64-apple-ios",
+        "aarch64-apple-ios-sim",
+    ] {
+        let target = scoop_target_data::named_target(triple).unwrap();
+        let library = manifest
+            .semantic()
+            .native()
+            .swift_libraries(target.selection.target().id())
+            .next()
+            .unwrap();
+        let key = |minor| {
+            let version = scoop_lir::DarwinPackedVersionV1::from_components(26, minor, 0).unwrap();
+            let request = TargetSelectionRequestV1::new(triple.into())
+                .unwrap()
+                .with_apple_minimum_os(Some(version));
+            SwiftBuildRequest::new(
+                temp.path(),
+                library,
+                request,
+                OptimizationMode::Release,
+                SwiftBuildOptions::default(),
+                false,
+                &temp.path().join("cache"),
+            )
+            .unwrap()
+            .key()
+        };
+        assert_ne!(key(0), key(1), "{triple}");
+    }
+}

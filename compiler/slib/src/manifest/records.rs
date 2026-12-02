@@ -10,7 +10,6 @@ use super::{
 use crate::{CompatibilityRecord, MemberPurposeSet, SlibMember, SlibMemberId, SlibMemberRecord};
 
 const MANIFEST_MAGIC: &[u8; 9] = b"SCOOPSLIB";
-const CURRENT_SCHEMA: u64 = 6;
 const ARTIFACT_FINGERPRINT_DOMAIN: &[u8] = b"scoop-artifact-v1";
 const MAX_PRODUCER_BYTES: usize = 255;
 
@@ -711,9 +710,9 @@ impl ArtifactManifestInput<'_> {
         encoder.field(1)?;
         encoder.bytes(MANIFEST_MAGIC)?;
         encoder.field(2)?;
-        encoder.unsigned(CURRENT_SCHEMA)?;
+        encoder.unsigned(u64::from(super::MANIFEST_SCHEMA))?;
         encoder.field(3)?;
-        encoder.unsigned(CURRENT_SCHEMA)?;
+        encoder.unsigned(u64::from(super::CONTAINER_SCHEMA))?;
         encoder.field(4)?;
         self.producer.encode(encoder)?;
         encoder.field(5)?;

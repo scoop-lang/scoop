@@ -302,6 +302,7 @@ impl SlibDiagnostic for GraphValidationError {
 
 fn compatibility_diagnostic(error: &CompatibilityValidationError) -> SlibDiagnosticRecord {
     let (code, field) = match error {
+        CompatibilityValidationError::DeploymentPlatform => (DiagnosticCode::E2404, 15),
         CompatibilityValidationError::UnsupportedSelection => (DiagnosticCode::E2404, 5),
         CompatibilityValidationError::UnsupportedSchema { kind, .. } => (
             DiagnosticCode::E2402,

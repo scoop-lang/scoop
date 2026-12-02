@@ -1,4 +1,4 @@
-use scoop_lir::{CBridgePlatformContractV1, CBridgeToolchainProfileV1, DarwinPackedVersionV1};
+use scoop_lir::{CBridgeToolchainProfileV1, DarwinPackedVersionV1};
 use scoop_wire::{Decoder, Encoder, WireDecode, WireEncode, WireError};
 
 use crate::{LinkError, error};
@@ -12,14 +12,10 @@ pub(super) enum RuntimeDeployment {
 
 impl RuntimeDeployment {
     pub fn for_toolchain(toolchain: &CBridgeToolchainProfileV1) -> Self {
-        match toolchain.contract().platform() {
-            CBridgePlatformContractV1::Linux { .. }
-            | CBridgePlatformContractV1::Hmos { .. }
-            | CBridgePlatformContractV1::Windows { .. } => Self::TargetBaseline,
-            CBridgePlatformContractV1::Darwin { deployment, .. } => {
-                Self::Darwin(deployment.minimum_os())
-            }
-        }
+        toolchain
+            .contract()
+            .apple_minimum_os()
+            .map_or(Self::TargetBaseline, Self::Darwin)
     }
 
     pub fn check(self, toolchain: &CBridgeToolchainProfileV1) -> Result<(), LinkError> {

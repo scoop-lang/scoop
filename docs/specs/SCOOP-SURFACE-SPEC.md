@@ -380,7 +380,7 @@ macOS 的 `scoop.surface.configureFpsReportingFromEnvironment()` 显式读取进
 
 系统字体由 Skia 的 CoreText font manager 提供，段落算法和 HarfBuzz shaping 继续使用共享实现。Objective-C `.m` 负责 AppKit／QuartzCore／Metal 对象，C++ `.cpp` 负责 Skia；经 C ABI 的不透明句柄连接，不要求 Cone 新增 `.mm` 支持。
 
-支持基线沿用 [发行配置](../../scripts/release.toml)。当前配置为 macOS 27.0.1／SDK 27.0，满足 CAMetalDisplayLink 的 macOS 14 API 要求；本设计不据此宣称支持 macOS 14，也不新增旧系统定时器后备实现。
+两个 macOS 架构的目标库均以 15.0 为最低部署版本，可以直接使用 macOS 14 引入的 CAMetalDisplayLink。[发行配置](../../scripts/release.toml)
 
 Skia 与其 HarfBuzz／ICU 等依赖固定配套输入，由维护脚本显式准备为目标原生资源；普通应用使用预编译 Cone 和声明的链接依赖，不自动联网、下载或构建依赖。静态 SVG 由独立的 [scoop.graphics.svg](SCOOP-GRAPHICS-SVG-SPEC.md) 经 withSkiaCanvas 绘制，随 Skia 增加 SVG／skresources／Expat，不进入 Surface 的窗口职责。库行为测试归所属 Cone；实际 Metal 呈现、IME、拖动、混合 DPI 与主循环收尾另行验证并记录，不能用离屏测试代替。
 

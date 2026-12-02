@@ -17,6 +17,7 @@ impl NativeOptions {
             CToolchainOptions {
                 sysroot: Some(sysroot.to_owned()),
                 compiler: self.cc,
+                deployment: self.deployment,
                 cxx_compiler: self.cxx,
                 native_sysroot: self
                     .native_sysroot

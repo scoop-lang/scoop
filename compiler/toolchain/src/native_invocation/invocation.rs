@@ -17,7 +17,6 @@ pub(super) struct InvocationRecord {
 enum PlatformRecord {
     Darwin {
         sdk_root: HostPathCarrier,
-        minimum_os: u32,
         sdk: u32,
         compiler: (u32, u32, u32, String),
         tools: Vec<(u32, u32)>,
@@ -116,7 +115,6 @@ impl InvocationRecord {
                     c.sdk_root()
                         .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2201, cause))?,
                 )?,
-                minimum_os: deployment.minimum_os().packed(),
                 sdk: deployment.sdk().packed(),
                 compiler: (
                     compiler.version_major(),
@@ -166,11 +164,18 @@ impl InvocationRecord {
     pub(super) fn into_invocation(
         self,
         target: scoop_lir::LirTargetProfile,
+        minimum: Option<DarwinPackedVersionV1>,
     ) -> Result<ValidatedCBridgeToolchainInvocation, ToolchainError> {
         let driver = self
             .driver
             .to_path_buf()
             .map_err(|cause| error(scoop_source::DiagnosticCode::E2502, cause))?;
+        if matches!(&self.platform, PlatformRecord::Darwin { .. }) != minimum.is_some() {
+            return Err(error(
+                scoop_source::DiagnosticCode::E2502,
+                "minimum OS does not match the native toolchain platform",
+            ));
+        }
         match self.platform {
             PlatformRecord::Hmos {
                 native_sysroot,
@@ -247,7 +252,6 @@ impl InvocationRecord {
             }
             PlatformRecord::Darwin {
                 sdk_root,
-                minimum_os,
                 sdk,
                 compiler: (major, minor, patch, build),
                 tools,
@@ -275,8 +279,7 @@ impl InvocationRecord {
                     })
                     .collect::<Result<_, ToolchainError>>()?;
                 let deployment = DarwinCBridgeDeploymentContractV1::new(
-                    DarwinPackedVersionV1::new(minimum_os)
-                        .map_err(|cause| error(scoop_source::DiagnosticCode::E2502, cause))?,
+                    minimum.expect("Darwin toolchain has a selected minimum OS"),
                     DarwinPackedVersionV1::new(sdk)
                         .map_err(|cause| error(scoop_source::DiagnosticCode::E2502, cause))?,
                     tools,

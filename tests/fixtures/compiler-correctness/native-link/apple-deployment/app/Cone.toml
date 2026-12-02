@@ -1,0 +1,10 @@
+schema = 1
+
+[cone]
+group = "dev.deployment"
+name = "app"
+version = "0.1.0"
+kind = "executable"
+
+[dependencies]
+"dev.deployment:provider" = { version = "=0.1.0", artifact = "../provider.slib" }

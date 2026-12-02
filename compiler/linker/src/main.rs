@@ -12,6 +12,8 @@ use scoop_linker::ArtifactLinkRequest;
     about = "Link Scoop artifacts into an executable or native-app shared library"
 )]
 struct Cli {
+    #[command(flatten)]
+    deployment: scoop_toolchain::AppleDeploymentOptions,
     /// Link a runtime that allows GC stress to be controlled by environment variables.
     #[arg(long)]
     enable_gc_stress: bool,
@@ -128,6 +130,7 @@ fn run() -> io::Result<ExitCode> {
         c_toolchain: scoop_toolchain::CToolchainOptions {
             sysroot: cli.sysroot.clone(),
             compiler: cli.cc,
+            deployment: cli.deployment,
             cxx_compiler: cli.cxx,
             native_sysroot: cli.native_sysroot,
         },

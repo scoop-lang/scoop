@@ -31,7 +31,7 @@ fn hmos_invocation_keeps_target_tls_sdk_and_environment_when_transported() {
     let encoded = serde_json::to_vec(&record).unwrap();
     let decoded: crate::native_invocation::ResolvedInvocation =
         serde_json::from_slice(&encoded).unwrap();
-    assert_eq!(decoded.into_target(TARGET).unwrap(), resolved);
+    assert_eq!(decoded.into_target(TARGET, None).unwrap(), resolved);
     let command =
         invocation.object_compilation_command(Path::new("input.c"), Path::new("output.o"));
     let arguments = command.get_args().collect::<Vec<_>>();

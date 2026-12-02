@@ -42,6 +42,8 @@ enum Command {
 
 #[derive(clap::Args)]
 struct BuildArgs {
+    #[command(flatten)]
+    deployment: scoop_toolchain::AppleDeploymentOptions,
     /// One `.scoop` file; use `scoop build` for Cone projects.
     input: PathBuf,
     /// Direct dependency artifact; may be repeated.
@@ -191,6 +193,7 @@ fn write_machine_capability(stderr: &mut impl Write) -> io::Result<ExitCode> {
 
 fn build(args: BuildArgs, stderr: &mut impl Write) -> io::Result<ExitCode> {
     let BuildArgs {
+        deployment,
         input,
         direct_slibs,
         support_slibs,
@@ -219,6 +222,7 @@ fn build(args: BuildArgs, stderr: &mut impl Write) -> io::Result<ExitCode> {
         c_toolchain: scoop_toolchain::CToolchainOptions {
             sysroot,
             compiler: cc,
+            deployment,
             cxx_compiler: cxx,
             native_sysroot,
         },

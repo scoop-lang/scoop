@@ -14,6 +14,8 @@ open ios/App.xcodeproj
 
 选择共享 scheme `App` 和一个 iPhone 模拟器，按 ⌘R。新应用显示数字 **0** 和 Liquid Glass 风格的 **Increment** 按钮，每点一次加 1。界面跟随系统的浅色和深色外观。计数状态、布局和主题都在 `src/app.scoop`，修改步长后再按 ⌘R 即可看到变化。`src/ios.scoop` 将这个组件挂载到 UIKit 窗口。默认 Bundle ID 是 `dev.example.counter`，创建时可以用 `--bundle-id` 指定自己的标识。
 
+工程默认最低版本为 iOS 17.0。在 `ios/App.xcconfig` 设置 `IPHONEOS_DEPLOYMENT_TARGET` 可调整整个工程。单次构建可用 `scoop ios build --ios-deployment-target 26.0`，`scoop ios run` 同样支持。终端构建依次采用显式选项、环境变量 `IPHONEOS_DEPLOYMENT_TARGET`、工程设置。Xcode 宿主和 Scoop framework 使用同一版本。
+
 ## 终端命令
 
 从刚创建的项目目录运行以下命令。`SIMULATOR_UDID` 取自 `xcrun simctl list devices available`。真机使用 Xcode「Devices and Simulators」中对应设备的 Identifier。

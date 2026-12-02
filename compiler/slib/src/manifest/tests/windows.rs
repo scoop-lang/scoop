@@ -54,6 +54,7 @@ fn subsystem_changes_artifact_fingerprint_and_rejects_unknown_wire_values() {
             CompatibilityRecord::new(
                 scoop_target_data::WINDOWS_X86_64_MSVC_UCRT_LLVM_22_1,
                 ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+                None,
             )
             .unwrap(),
             cone,

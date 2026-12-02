@@ -35,6 +35,7 @@ struct Outputs {
 pub fn prepare_native_objects<'a>(
     manifest: &LoadedConeManifest,
     target: scoop_lir::LirTargetProfile,
+    apple_minimum_os: Option<scoop_lir::DarwinPackedVersionV1>,
     resolve: impl Fn() -> Result<&'a crate::ResolvedTargetProfile, ToolchainError>,
     optimization: OptimizationMode,
     sysroot: &Path,
@@ -46,6 +47,7 @@ pub fn prepare_native_objects<'a>(
     let mut prepared = prepare_c_objects(
         manifest,
         target,
+        apple_minimum_os,
         &resolve,
         optimization,
         sysroot,
@@ -81,9 +83,11 @@ pub fn selected_native_object_sources(
     sources
 }
 
+#[allow(clippy::too_many_arguments)]
 fn prepare_c_objects<'a>(
     manifest: &LoadedConeManifest,
     target: scoop_lir::LirTargetProfile,
+    apple_minimum_os: Option<scoop_lir::DarwinPackedVersionV1>,
     resolve: &impl Fn() -> Result<&'a crate::ResolvedTargetProfile, ToolchainError>,
     optimization: OptimizationMode,
     sysroot: &Path,
@@ -105,6 +109,10 @@ fn prepare_c_objects<'a>(
             inputs: Vec::new(),
         });
     }
+    let key = match apple_minimum_os {
+        Some(minimum) => fingerprint(&(key.as_array(), minimum.packed()))?,
+        None => key,
+    };
     let directory = cache.join("native-objects-v3");
     let record = cached(
         &directory,

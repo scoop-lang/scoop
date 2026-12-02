@@ -24,8 +24,12 @@ pub(super) fn artifact(
         SlibMember::new(cone.identity(), key, role, b"opaque metadata".to_vec()).unwrap()
     })
     .collect::<Vec<_>>();
-    let compatibility =
-        CompatibilityRecord::new(target, ArtifactCapabilityProfile::CROSS_CONE_GENERIC).unwrap();
+    let compatibility = CompatibilityRecord::new(
+        target,
+        ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        Some(scoop_lir::DarwinPackedVersionV1::from_components(15, 0, 0).unwrap()),
+    )
+    .unwrap();
     let semantic = SemanticFingerprintRecord::from_digests(
         HirFingerprint::from_array([seed; 32]),
         MirFingerprint::from_array([seed; 32]),
