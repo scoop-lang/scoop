@@ -122,6 +122,8 @@ def main():
     }
     record = build / "inputs.json"
     outputs = [prefix / "include/unwind.h", prefix / "lib/libunwind.a"]
+    unwind_license = prefix / "share/libunwind/LICENSE.TXT"
+    outputs.append(unwind_license)
     if builtins:
         inputs["compiler_rt_license"] = metadata(source / "compiler-rt/LICENSE.TXT")
         license_file = prefix / "share/compiler-rt/LICENSE.TXT"
@@ -201,6 +203,8 @@ def main():
         )
         license_file.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source / "compiler-rt/LICENSE.TXT", license_file)
+    unwind_license.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source / "libunwind/LICENSE.TXT", unwind_license)
     save_record(record, inputs, build / "objects")
     print(f"Installed {args.target} LLVM runtime archives in {prefix}")
     print("Verify the target libc with the EH link/run test before using this archive.")

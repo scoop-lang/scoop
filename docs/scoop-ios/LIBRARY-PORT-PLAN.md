@@ -51,7 +51,7 @@ iOS 已经选入 macOS 使用的 `native/darwin/{loop,host,request,timer,wait}.c
 ## 每批如何交付
 
 1. 先在所属库规范写明本批 iOS 公开接口、适用条件和错误行为，再改 Cone 源码选择与实现。公开写法随该批同步到声明、示例和编程材料。[编程材料更新工作流](../scoop-programming/UPDATE-WORKFLOW.md)
-2. 新 Cone 在同一批加入 `system_cones.ios`。需要原生依赖时同步两端准备、组件打包和对应许可。用安装后的 `ios` 组件编译消费应用，确保设备与模拟器分别链接本目标的归档。[发布清单](../../scripts/release.toml) · [开发 sysroot 准备](../../scripts/prepare_ios_ui.py) · [组件打包](../../scripts/package_toolchain.py) · [许可收集](../../scripts/package_licenses.py)
+2. 新 Cone 在同一批加入 `system_cones.ios`。需要原生依赖时同步两端准备、组件打包和对应许可。用安装后的 `ios` 组件编译消费应用，确保设备与模拟器分别链接本目标的归档。[发布清单](../../scripts/release.toml) · [开发 sysroot 准备](../../scripts/build_target.py) · [组件打包](../../scripts/package_toolchain.py) · [许可收集](../../scripts/package_licenses.py)
 3. 普通库行为复用所属 Cone 的 release 测试。涉及 SDK、UIKit 主队列、应用容器或签名的行为用现有 `native-app` 宿主；改动 Darwin 共用实现时运行对应 macOS 回归。模拟器运行、设备交叉链接和 iPhone 实际运行分别记录。首个完整 HTTPS 下载在签名设备上验收一次，覆盖系统信任、前后台恢复与场景关闭。[宿主测试](../../tests/ios-native-app/README.md) · [设备构建及运行](../../tooling/scoop-ios/README.md)
 
 ## 验收记录

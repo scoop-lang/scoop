@@ -5,7 +5,7 @@
 设计与阶段范围见 [设计文档](../../docs/scoop-bundle/DESIGN.md)，验证进度见 [实施记录](../../docs/scoop-bundle/PROGRESS.md)。首期格式为 macOS app、Linux deb/rpm/AppImage 和 Windows NSIS/MSI。各宿主的实际验证范围以实施记录为准。
 
 ```sh
-python3 scripts/build_scoop_bundle.py --sysroot ./sysroot
+python3 scripts/build_external_command.py scoop-bundle --sysroot ./sysroot
 
 # Installed toolchain.
 scoop bundle ./my-application --format app

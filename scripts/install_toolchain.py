@@ -37,33 +37,23 @@ def install_package(installer, install_dir, args, manifest):
             install += ["--component", "gui"]
         return subprocess.run([*install, *docs_options]).returncode
 
-    result = subprocess.run(
-        [*command, "target", "list", "--installed", "--toolchain", current],
-        stdout=subprocess.PIPE,
-        text=True,
-    )
-    if result.returncode:
-        return result.returncode
-    targets = [line.removesuffix(" (installed)") for line in result.stdout.splitlines()]
-    gui_targets = [target for target in targets if "gui" in release["targets"].get(target, {})]
-    if gui_targets:
-        # Stage the GUI targets before update carries over the old selection and activates it.
-        all_targets_staged = gui_targets == targets
-        result = subprocess.run(
-            [
-                *install,
-                "--target",
-                ",".join(gui_targets),
-                "--component",
-                "gui",
-                *(docs_options if all_targets_staged else ["--skip-docs"]),
-            ]
-        )
-        if result.returncode:
-            return result.returncode
-        if all_targets_staged:
-            docs_options = ["--skip-docs"]
     return subprocess.run([*command, "update", *package, *docs_options]).returncode
+
+
+def local_targets(installer, install_dir, host):
+    current = default_toolchain(install_dir)
+    if not current:
+        return [host["default_target"]]
+    command = [installer, "--home", install_dir, "--host", host["rust_target"]]
+    options = ["list", "--installed", "--toolchain", current]
+    targets = {}
+    for line in subprocess.check_output([*command, "target", *options], text=True).splitlines():
+        targets[line.removesuffix(" (installed)")] = None
+    # A source-only target also needs a manifest entry to carry its selection across versions.
+    for line in subprocess.check_output([*command, "component", *options], text=True).splitlines():
+        if " --target " in line:
+            targets[line.rsplit(" --target ", 1)[1].removesuffix(" (installed)")] = None
+    return list(targets) or [host["default_target"]]
 
 
 def local_dependencies(args):
@@ -74,21 +64,22 @@ def local_dependencies(args):
     host = current_host()
     if host is None:
         return
-    prepared = args.work_dir or dependencies / "build" / f"package-{host['rust_target']}"
+    legacy = dependencies / "build" / f"package-{host['rust_target']}"
+    args.work_dir = args.work_dir or dependencies / "build/components"
     suffix = ".exe" if os.name == "nt" else ""
-    if prepared.is_dir():
-        args.work_dir = prepared
+    for prepared in (args.work_dir / "host" / host["rust_target"], legacy):
         llvm = prepared / "llvm/installed"
         if args.llvm_prefix is None and (llvm / "bin" / ("llvm-config" + suffix)).is_file():
             args.llvm_prefix = llvm
         lldb = prepared / "lldb/installed"
         if args.debugger_prefix is None and (lldb / "bin" / ("lldb" + suffix)).is_file():
             args.debugger_prefix = lldb
-        args.vscode_extension = args.vscode_extension or next(prepared.glob("tooling/*.vsix"), None)
     if args.gn == "gn":
-        gn = dependencies / "gn" / ("gn" + suffix)
-        if gn.is_file():
-            args.gn = str(gn)
+        for folder in ("tools", "gn"):
+            gn = dependencies / folder / ("gn" + suffix)
+            if gn.is_file():
+                args.gn = str(gn)
+                break
 
 
 def main(argv=None):
@@ -111,6 +102,11 @@ def main(argv=None):
 
     release = tomllib.loads(RELEASE_CONFIG.read_text(encoding="utf-8"))
     args.version = f"{release['version']}.local.{datetime.now(UTC):%Y%m%d%H%M%S%f}"
+    host = current_host()
+    if host is None or args.scope != "all":
+        parser.error("local installation requires --scope all on a supported build host")
+    inherited = local_targets(installer, install_dir, host)
+    args.target = list(dict.fromkeys([*inherited, *(args.target or [])]))
     local_dependencies(args)
     manifest = build_package(parser, args)
     return install_package(installer, install_dir, args, manifest)

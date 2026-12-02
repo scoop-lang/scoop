@@ -7,7 +7,10 @@
 ```sh
 cargo build --release -p scoop -p scoopc -p scoop-linker -p scoop-pm --bins
 rustup target add aarch64-apple-ios-sim
-python3 scripts/prepare_ios_ui.py --target aarch64-apple-ios-sim --build-dir tmp/ios
+python3 scripts/build_host.py
+for part in vendor-base base vendor-gui gui; do
+  python3 scripts/build_target.py --part "$part" --target aarch64-apple-ios-sim --sysroot sysroot
+done
 ```
 
 构建自己的 `native-app` 时，二进制名和 install name 应与 framework 名一致。应用的 C 头声明自己的函数表布局，组装脚本把它与 `scoop_app.h` 一起公开。
@@ -22,7 +25,7 @@ python3 scripts/package_ios_xcframework.py --name ScoopApp \
   --header /path/to/AppApi.h --output target/ios/ScoopApp.xcframework
 ```
 
-需要设备切片时，用 `rustup target add aarch64-apple-ios` 和 `python3 scripts/prepare_ios_ui.py --target aarch64-apple-ios --build-dir tmp/ios` 准备同目标的资源，再以该 target 和同一个 install name 把设备二进制构建到另一目录。将 `--device /path/to/device/ScoopApp` 和 `--simulator target/ios/ScoopApp` 一起传给组装脚本。
+需要设备切片时，用 `rustup target add aarch64-apple-ios` ，再用同一组构建步骤将 target 换成 `aarch64-apple-ios` 准备设备资源，再以该 target 和同一个 install name 把设备二进制构建到另一目录。将 `--device /path/to/device/ScoopApp` 和 `--simulator target/ios/ScoopApp` 一起传给组装脚本。
 
 在 Xcode 的宿主 target 添加 XCFramework 并选择 **Embed & Sign**。Swift 用 `import ScoopApp`，Objective-C 用 `@import ScoopApp;`。宿主第一次调用 `scoop_app_init` 成功后保存返回的函数表，后续把配对的 context 传给每个回调；应用可通过函数表关闭业务资源。
 

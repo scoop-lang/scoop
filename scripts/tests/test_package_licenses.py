@@ -10,6 +10,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import package_licenses
+from package_sources import BASE_GROUPS, base_vendor
 
 
 class ComponentLicenseTests(unittest.TestCase):
@@ -138,17 +139,13 @@ class ComponentLicenseTests(unittest.TestCase):
                 json.dumps([{"name": "encoding_rs", "version": "1.0.0", "license": "MIT"}])
             )
             installation = root / "installation"
-            package_licenses.collect_vendor(installation, sysroot)
-            licenses = installation / "share/licenses/vendor"
-            self.assertEqual((licenses / "liburing/COPYING").read_text(), "liburing license")
-            self.assertEqual(
-                (licenses / "text-encoding_rs-1.0.0/COPYRIGHT").read_text(),
-                "encoding_rs license",
-            )
-            table = (licenses / "README.md").read_text()
-            self.assertIn("| liburing |", table)
-            self.assertIn("| text-encoding_rs-1.0.0 | MIT |", table)
             target = "x86_64-unknown-linux-gnu"
+            for group in base_vendor(target):
+                for name in BASE_GROUPS.get(group, ()):
+                    (sysroot / "vendor" / name).mkdir(exist_ok=True)
+            unwind = sysroot / "lib" / target / "unwind/share/libunwind/LICENSE.TXT"
+            unwind.parent.mkdir(parents=True)
+            unwind.touch()
             notices = sysroot / "lib" / target / "rust-std"
             notices.mkdir(parents=True)
             (notices / "COPYRIGHT-library.txt").write_text("Rust license")
@@ -189,7 +186,10 @@ class ComponentLicenseTests(unittest.TestCase):
             notices = root / "sysroot/lib" / target / "rust-std"
             notices.mkdir(parents=True)
             (notices / "COPYRIGHT-library.txt").write_text("Rust license")
-            (root / "sysroot/vendor").mkdir()
+            for group in base_vendor(target):
+                for name in BASE_GROUPS.get(group, ()):
+                    (root / "sysroot/vendor" / name).mkdir(parents=True)
+            (root / "sysroot/vendor/text_backend/packages.json").write_text("[]")
             installation = root / "installation"
             package_licenses.collect_base_libraries(installation, root / "sysroot", target)
             licenses = installation / f"share/licenses/lib-base-{target}"
@@ -213,19 +213,27 @@ class ComponentLicenseTests(unittest.TestCase):
             library = root / "sysroot/lib" / target
             for relative, content in (
                 ("rust-std/COPYRIGHT-library.txt", "Rust license"),
+                ("unwind/share/libunwind/LICENSE.TXT", "LLVM license"),
                 ("gtk-licenses/gtk4/COPYING", "GTK license"),
                 ("tray-licenses/libdbusmenu/COPYING", "dbusmenu license"),
             ):
                 (library / relative).parent.mkdir(parents=True)
                 (library / relative).write_text(content)
+            for group in base_vendor(target):
+                for name in BASE_GROUPS.get(group, ()):
+                    directory = root / "sysroot/vendor" / name
+                    if name == "liburing":
+                        directory /= "2.15"
+                    directory.mkdir(parents=True)
+            (root / "sysroot/vendor/text_backend/packages.json").write_text("[]")
             installation = root / "installation"
             package_licenses.collect_base_libraries(installation, root / "sysroot", target)
             package_licenses.collect_gui_libraries(installation, root / "sysroot", target)
             base = installation / f"share/licenses/lib-base-{target}"
             gui = installation / f"share/licenses/lib-gui-{target}"
-            self.assertEqual(
-                {path.name for path in base.iterdir()}, {"README.md", f"Rust-std-{target}"}
-            )
+            self.assertTrue((base / "libunwind/LICENSE.TXT").is_file())
+            self.assertFalse((base / "GTK-gtk4").exists())
+            self.assertFalse((base / "Skia").exists())
             self.assertEqual(
                 (gui / "GTK-gtk4/COPYING").read_text(),
                 "GTK license",

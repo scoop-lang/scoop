@@ -79,6 +79,6 @@ npm run package
 WASI SDK 或外部 Tree-sitter 服务。语义功能需要 `scoop-lsp` 和已准备的 sysroot；
 默认发现 `~/.scoop/bin/scoop-lsp`，配置和测试准备见扩展 README。
 
-完整工具链发行由仓库根的 `python3 scripts/package_toolchain.py` 统一构建；该入口
-按同一 lockfile 安装 npm 依赖并生成 VSIX，放入安装包的 `tooling/`。无需预先手动
-构建扩展，安装包的使用者可直接安装 `~/.scoop/tooling/` 中的 VSIX。
+发行中的共享扩展由 `python3 scripts/build_tools.py` 按 npm lockfile 构建。运行
+`python3 scripts/package_component.py tools` 将 VSIX 与编程 skill 装入同一份跨宿主归档。
+安装后的 VSIX 位于工具链根目录的 `tooling/`，宿主提供配套的 LSP 和调试器。

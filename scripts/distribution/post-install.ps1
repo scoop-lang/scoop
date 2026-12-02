@@ -89,10 +89,7 @@ try {
         # GUI Cones are documented only when the target's lib-gui package is installed.
         $scoopGuiPlan = "$scoopPlan/$scoopTarget.gui.list"
         if (Test-Path -LiteralPath $scoopGuiPlan) {
-            $scoopGuiCones = @(Get-Content -LiteralPath $scoopGuiPlan)
-            if (Test-Path -LiteralPath "$scoopRoot/lib/$scoopTarget/$($scoopGuiCones[0]).slib") {
-                $scoopCones += $scoopGuiCones
-            }
+            $scoopCones += @(Get-Content -LiteralPath $scoopGuiPlan)
         }
         Write-Output "Generating API documentation for $scoopTarget"
         $scoopCommand = @('doc') + @(

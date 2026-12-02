@@ -57,9 +57,11 @@ scoop ios run "$demo" --project-dir . --release --simulator "$SIMULATOR_UDID"
 
 ```sh
 export SCOOP_EXECUTABLE="$PWD/target/release/scoop" SCOOP_SYSROOT="$PWD/sysroot"
-python3 scripts/build_scoop_ios.py
-python3 scripts/prepare_ios_ui.py --target aarch64-apple-ios-sim \
-  --build-dir "$HOME/repos/scoop-dep/build/ios-ui"
+python3 scripts/build_external_command.py scoop-ios
+python3 scripts/build_host.py
+for part in vendor-base base vendor-gui gui; do
+  python3 scripts/build_target.py --target aarch64-apple-ios-sim --part "$part" --sysroot "$SCOOP_SYSROOT"
+done
 ```
 
 使用仓库工具链时，在 `ios/Local.xcconfig` 填入以下设置，并把最后一行换成本机的 LLVM 安装目录。已安装整套工具和 GUI 库时，可将 `SCOOP_TOOLCHAIN_ROOT` 指向安装根，沿用共享配置中驱动和目标库的默认路径。[工具安装与配置](../../../../../docs/scoop-ios/DESIGN.md#4-安装与已有应用接入)

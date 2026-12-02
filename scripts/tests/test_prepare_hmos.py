@@ -82,6 +82,7 @@ class HmosSdkTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for name in (
+                "num-bigint",
                 "ryu",
                 "libbacktrace",
                 "pcre2",

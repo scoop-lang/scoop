@@ -158,105 +158,61 @@ python3 scripts/build_text_backends.py --target aarch64-apple-ios-sim --build-di
 python3 scripts/build_skia.py --target aarch64-apple-ios-sim --build-dir tmp/ios-skia-sim --gn /path/to/gn
 ```
 
-维护者可运行 `python3 scripts/prepare_ios_ui.py --target aarch64-apple-ios-sim --build-dir tmp/ios` 准备开发 sysroot，真机使用 `--target aarch64-apple-ios`。准备脚本先构建原生依赖，再按 `release.toml` 的 iOS 清单构建系统库。用 `package_ios_xcframework.py` 将 iOS `native-app` Mach-O 和 C 头打成宿主可导入的 XCFramework。构建命令、平台选择和模拟器验收见 [iOS native-app 示例](../tests/ios-native-app/README.md)。
+准备完整的 iOS 开发 sysroot 时，先运行 `build_host.py`，再按下节的顺序执行 `vendor-base`、`base`、`vendor-gui`、`gui`。四步都传 `--sysroot sysroot` 和同一个 `--target`，模拟器选 `aarch64-apple-ios-sim`，真机选 `aarch64-apple-ios`。其中 `base` 和 `gui` 会编译 `release.toml` 中对应的系统库。用 `package_ios_xcframework.py` 将 iOS `native-app` Mach-O 和 C 头打成宿主可导入的 XCFramework。[iOS native-app 示例](../tests/ios-native-app/README.md)
 
 需要重新配置已有 CMake 构建目录时，若其缓存的 `CMAKE_<LANG>_COMPILER` 与本次选择不同，准备脚本先删除 `CMakeCache.txt` 和 `CMakeFiles`（等同 `cmake --fresh`）；否则 CMake 会自行清空缓存并丢弃脚本传入的其余 `-D` 选项。编译器未变化时仍使用普通增量构建。
 
-## 单一入口构建发行组件包
+## 独立构建与打包发行组件
 
-发行组件布局和 Windows native 资源拆分见[分发设计](../docs/distribution/DESIGN.md)。宿主 bin 已合并 LLVM／LLDB 运行资源，开发 SDK 仅留在维护 prefix；目标库只分发链接产物，两个 MinGW SDK 的目标数据由 native 包提供。
+`build_host.py` 在当前宿主构建 LLVM、LLDB，以及用 Rust 编写的 Scoop 编译器和配套命令。可传 `--llvm-source`、`--llvm-prefix`、`--debugger-prefix` 复用上游输入和开发 SDK。产物在 `<work>/host/<host>/root`，内部 runtime builder 保存在其相邻目录。Windows 还需同时传入 `--mingw-msvcrt` 和 `--mingw-ucrt`。
 
-开发与发行 sysroot 均准备 `runtime`、`runtime-stress`、`runtime-startup-stats`、`runtime-stress-startup-stats` 四组目标 runtime，每组包含 `index.cbor`。默认构建使用 `runtime`，不编入 GC stress 或启动统计支持；`scoop --enable-gc-stress build/run/test/link` 选择 stress 配置，随后由 `SCOOP_GC_STRESS_MOVE` / `SCOOP_GC_STRESS_MINOR` 决定运行时是否开启。`--enable-startup-stats` 独立选择启动统计配置，编入后每次启动直接向 stderr 输出记录；未传时预处理完全排除计时和报告代码。两个开关可以组合，独立 `scoop-link` 同样支持。普通 fixtures 不传这些开关，相关专测显式选择。旧 schema 6 runtime 索引需要重新准备，`.slib` 和 runtime ABI 不变。
-
-`package_toolchain.py` 是发行组件包的唯一入口：取得固定 LLVM 输入、按 lockfile 构建 VS Code 扩展、构建 LLVM、五个 release 宿主命令与独立的 scoop-example、scoop-bundle、scoop-api、scoop-hmos（macOS 宿主还包含 scoop-ios），准备该宿主支持的全部 native／runtime 资源，并用本次编译器为各发行目标构建系统库 `.slib`，随包复制内置 Cone 源码、vendor、Scoop 编程 skill 和 post-install 脚本，最后按宿主／目标／全局维度生成下述组件归档。打包不生成 API 文档；文档由安装后的配套工具现场生成。无需事先逐个执行其他准备或扩展打包脚本。默认工作位置为 `tmp/package/<host>`，全部归档集中于以版本命名的 `tmp/dist/scoop-<version>/`；用 `--work-dir`、`--output-dir` 可选择外置盘目录。脚本不自动运行测试。
-
-Linux GNU 的 native 与系统库默认使用本次准备或通过 `--llvm-prefix` 选择的 LLVM Clang；GUI 的 native 警告选项要求 Clang。`--gnu-cc` 仍可显式覆盖编译器。musl 使用自己的 `--musl-cc`，不会复用 GNU Clang 配置。
-
-六类已登记宿主都声明可安装 HMOS target，默认桌面 target 不变。HMOS 的 `lib-base-aarch64-unknown-linux-ohos`、`lib-gui-aarch64-unknown-linux-ohos` 和 `native-aarch64-unknown-linux-ohos` 由 Apple Silicon macOS job 生产一次；其他宿主只打包自己的目标，发布时合并到同一份 manifest。生产者须传 `--hmos-native-sdk <OHOS Native SDK>` 或设置 `SCOOP_HMOS_NATIVE_SDK`，版本采用 `release.toml` 固定的 `26.0.1.120`；使用 `--prepared-sysroot` 时直接消费其中已准备的 HMOS 库与 native 目录。发行 workflow 从仓库变量 `SCOOP_HMOS_NATIVE_SDK` 取得 macOS runner 上已安装的 SDK 路径，需在发版前配置。下载和安装 SDK 使用华为提供的正常流程；本脚本不代替开发者账号、协议或 SDK 安装工具。
-
-已显式准备的系统资源可通过 `--prepared-sysroot <目录>` 直接组装，跳过 native 后端与 runtime 的重复构建；宿主命令、示例与归档仍走同一流程。该目录应包含本宿主交付的各目标 native／runtime 资源、源码、vendor 和头文件，并包含各目标已经构建的系统 `.slib`；两个 iOS 目标共同进入 `ios` 组件；桌面目标的 `.slib` 按 GUI 划分打进对应 target 的 `lib-base-<target>`／`lib-gui-<target>` 组件包。还需保留维护准备产生的目标许可材料，例如 `lib/<target>/rust-std/`。已安装发行包将这些许可收集到 `share/licenses/`，从安装目录复用资源时需补齐维护输入布局。缺失文件按普通 I/O 报错，不加入生产过程复核。
-
-Windows 在 x64 MSVC／Windows SDK 开发环境中运行，提供 `--mingw-msvcrt <prefix>` 与 `--mingw-ucrt <prefix>`，二者使用 `release.toml` 固定的 LLVM-MinGW 版本。UCRT prefix 同时用于 GNU-LLVM Rust 宿主和可选的宿主 LLVM 构建；Scoop 应用默认目标仍为 MSVC UCRT。默认完整准备还需要 `--windows-perl` 选择原生 Windows Perl，`--msys-perl`、`--msys-make`、`--msys-shell` 选择 MinGW OpenSSL 的完整 MSYS Perl、GNU Make 和 shell，以及 PATH 上的 NASM、NMake、CMake、Ninja、Cargo 和 npm。使用 `--prepared-sysroot` 时不调用这些 native 构建工具。
-
-MinGW OpenSSL 构建将所选 compiler 和 MSYS shell 的目录加入子进程 PATH，compiler 目录优先，使 Make recipe 能找到同一 MSYS 安装中的 `rm`、`mkdir` 等工具；不修改用户全局 PATH。
-
-例如，已有 LLVM 与含系统 `.slib` 的三目标 sysroot 时可运行 `python scripts/package_toolchain.py --llvm-prefix E:/scoop-work/llvm/installed --prepared-sysroot ./sysroot --mingw-msvcrt E:/llvm-mingw-msvcrt --mingw-ucrt E:/llvm-mingw-ucrt --work-dir E:/scoop-work/package --output-dir E:/scoop-work/dist --jobs 3`。Windows 发行产出三个 target 的 `lib-base-<target>` 组件包（各含非 GUI 预编译 `.slib`、native 库、runtime、每目标的 unwind archive）和 `lib-gui-<target>` 组件包（GUI `.slib` 与 Skia），两个 MinGW 目标另产出 `native-<target>`（CRT 配置头、启动对象、导入库、C++ 库和 compiler-rt），以及 `libexec/llvm/bin` 中带宿主 Clang／LLD／RC 工具和配套 resource headers 的 bin 组件包。Microsoft SDK／MSVC toolset 从使用者的开发环境发现，不复制维护机的 SDK 路径配置。
-
-构建机需要 Python 3.12+ 及其开发文件、Git、SWIG 4、Ninja、Rust/Cargo、C/C++ 开发工具链、CMake、Make、Perl、Node.js 22.18+ 和 npm。npm 依赖、首次缺失的 LLVM 归档以及 Tree-sitter WASM 工具链需要联网取得；其余 native 上游输入已在 vendor 中。已有 WASI SDK／Binaryen 可按 [tooling 说明](../tooling/README.md) 选择。
-
-`--vscode-extension /path/to/scoop-language-support-<version>.vsix` 可复用已经构建的当前扩展，跳过 npm 安装和扩展构建；未指定时仍自动构建。这样重试工具链打包时无需重新下载 Tree-sitter CLI。
+`build_tools.py` 将扩展和 Tree-sitter WASM 构建成一份 VSIX，并收集编程 skill。可用 `--vscode-extension PATH` 显式选择已有扩展。全局工具和 Scoop 自有源码各自打包。
 
 ```sh
-python3 scripts/package_toolchain.py --jobs 6
+python3 scripts/build_tools.py
+python3 scripts/package_component.py tools
+python3 scripts/package_component.py sources
 ```
 
-上例用于 Darwin。Linux 还需安装 `musl-gcc`、`patchelf` 与构建 LLVM libunwind 用的 Clang／Clang++。在 Debian 或 Ubuntu 上，ARM64 使用 `--musl-include /usr/include/aarch64-linux-musl` 和 Rust 目标 `aarch64-unknown-linux-musl`，amd64 对应 `/usr/include/x86_64-linux-musl` 和 `x86_64-unknown-linux-musl`。可通过 `--gnu-cc`、`--musl-cc`、`--unwind-cc`、`--unwind-cxx` 明确选择工具。Linux 宿主发行同时包含 GNU 与 musl 目标资源。
+每个目标在 `<work>/targets/<target>/sysroot` 准备资源。以下示例先产出基础库，再追加 UI。
 
-ARM64 musl 从相同的 LLVM 源码准备 libunwind 和 compiler-rt builtins。运行 `build_llvm_unwind.py` 时用 `--musl-include` 指向该目标的 musl 头文件。静态、动态程序均从目标的 unwind prefix 使用 `lib/libclang_rt.builtins-aarch64.a`，发行时该归档随 musl 基础库包交付。
-
-musl 的 C 开发环境也需要 Linux UAPI 头。Debian／Ubuntu 的 `musl-gcc` 默认搜索目录可能缺少 `linux/mman.h`；此时可在工作目录准备仅包含 `linux`、`asm`、`asm-generic` 的头文件搜索根，以编译器包装脚本添加该根，并通过 `--musl-cc` 选择包装脚本。这些目录可指向系统已安装的对应 Linux 头；保留 musl 自己的 libc 头文件搜索顺序。
-
-`--download-dir` 指定可跨工作目录复用的外部依赖原文件目录，优先于 `SCOOP_DOWNLOAD_DIR`，默认仓库 `tmp/downloads`；相对路径按调用 cwd 解析。自动选择先复用该目录固定条目，再用 vendor 的已有输入，均缺失才下载；命中不发送网络请求或重新计算摘要。LLVM 按 `llvm-project/<version>/<filename>` 保存原归档，工作目录的 `inputs` 只存解包副本及更新记录。LLVM-MinGW ZIP 和所选 CPython LICENSE 也复用此目录；补丁只应用于工作副本。也可传入已有的 `--llvm-source` 和 `--llvm-archive`，显式路径不存在时直接报错。已经准备的匹配版本宿主 LLVM 可通过 `--llvm-prefix` 复用；省略时脚本在自己的工作目录构建。`--version` 和 `--revision` 可显式设置发行标识，默认采用配置版本与当前 Git revision，存在未提交修改时标注 `+modified`。这些参数也写入安装根的 `VERSION`。
-
-同一 release 的全部归档输出到以版本命名的目录（`tmp/dist/scoop-<version>/`），按维度分为组件包；每个归档内直接是安装根内容，并集解压到同一安装根（如 `~/.scoop`）即为完整安装，不需要 `--strip-components`：
-
-- `scoop-<version>-bin-<host>.tar.xz`：每宿主一份，包含 `bin/`（五个命令，Windows 主驱动为 `sco.exe`）、`commands/`、`VERSION`、`post-install.sh`／`post-install.ps1`、`tooling/`（VSIX 与 scoop-programming skill）、`share/scoop/`（toolchain.toml、install/targets.list、各 `<target>.list` 与 `<target>.gui.list`、README、RELEASE-NOTES）及 Scoop 自身许可。 同一包还包含 `libexec/llvm/` 中选定的 Clang／LLD／LLVM 工具、Clang builtin headers 和实际动态依赖，`libexec/lldb/` 中的 LLDB／Python，公开的 `scoop-` 前缀调试工具及 formatter 和许可；不包含 LLVM SDK 头、静态库、CMake exports、llvm-config 或 llc。
-
-- `scoop-<version>-sources.tar.xz`：全局一份，包含 `src/`（全部内置 Cone 源码、清单、胶水和资源）、`native/text_backend/`、`include/` 和 `share/scoop/examples/`。
-- `scoop-<version>-ios.tar.xz` 同时包含两个 arm64 iOS 目标的预编译系统库、UI、原生后端与 runtime，由 Apple Silicon macOS 宿主构建。
-- `scoop-<version>-lib-base-<target>.tar.xz`：每个桌面 target 和 HMOS target 一份，与构建宿主无关，包含 `lib/<target>/` 中非 GUI 系统 Cone 的预编译 `*.slib`、该目标实际需要的 native 静态库与四种 `runtime*/` 配置及许可。桌面目标还包含其 `openssl/`、`nghttp2/`、`unwind/` 等资源；HMOS 包含 `system_cones.hmos` 中划分到 base 的二十七个库、runtime、Rust 文本后端、uriparser、PCRE2、OpenSSL、nghttp2 和压缩后端，头文件及许可随资源一起归档。Darwin/AArch64 宿主发行 AArch64／x86_64 两个 Darwin 目标的 lib 包，Darwin/x86_64 宿主发行 x86_64 目标，Linux/GNU amd64 宿主同时发行 GNU／musl 两套目标。
-- `scoop-<version>-lib-gui-<target>.tar.xz`：该 target 有 GUI Cone 时每 target 一份，包含 GUI Cone（`scoop.window`、`scoop.graphics` 及所有依赖它们的 Cone，由 `package_toolchain.py` 按 Cone 依赖图划分）的预编译 `*.slib`，以及 Skia、GTK／libadwaita、tray 等 GUI native 链接库和许可；须与同 target 的 lib-base 包一起安装。
-- `scoop-<version>-native-<target>.tar.xz`：两个 MinGW 目标提供 `lib/<target>/toolchain` 内的 CRT／libc++ 配置头、启动对象、Windows／CRT 导入库、C++ 静态库及 compiler-rt builtins；公共 MinGW／libc++ 头由 Windows bin 提供一次。HMOS 包提供 `lib/<target>/native` 内的 OHOS ARM64 sysroot、C++ 头和库、compiler-rt 及许可，所有宿主共用。不包含宿主 executable。MSVC 继续使用本机 SDK 或显式 msvc.toml，不发空的 native 包。
-- `scoop-<version>-vendor.tar.xz`：全局一份，包含 `vendor/` 中全部上游源码、固定版本说明、许可及编译补丁；LLVM 原始归档和 LLVM／LLDB 补丁也归此包。按需安装，默认开发组合不下载。所有组件的归档顶层均为安装根内容。
-
-同一 release 的包按相同版本号成组安装，不跨版本混装。
-
-```text
-~/.scoop/
-  VERSION               发行版本、源码 revision 与宿主平台（bin 包）
-  post-install.sh       Unix 安装后文档生成入口；Windows 为 post-install.ps1（bin 包）
-  bin/                  scoop、scoopc、scoop-link、scoop-lsp、scoop-pm 及两个内置生成器（bin 包）；
-                        scoop-lldb 等 LLVM 启动器（bin 包）
-  commands/             scoop-example 与其他外部子命令（bin 包）
-  lib/<target-triple>/  预编译 *.slib、native 链接库、四种 runtime 配置（lib-base-<target> 包）；
-                        GUI *.slib、Skia 等 GUI native 库（lib-gui-<target> 包）
-  include/              公开 Scoop C 头文件（sources 包）
-  src/                  全部内置 Cone 源码（sources 包）
-  vendor/               native 上游输入和补丁（sources 包）
-  native/               Rust 文本后端维护源码（sources 包）
-  libexec/scoop/include/unwind/  Linux／Windows 的公共链接探测头（bin 包）
-  libexec/mingw/include/         Windows 公共 MinGW／libc++ 头（bin 包）
-  libexec/llvm/         选定 LLVM 工具、builtin headers 和动态依赖（bin 包）
-  libexec/lldb/         LLDB、DAP、argdumper、平台进程调试 helper 及随包 Python（bin 包）
-  share/scoop/          toolchain.toml、install 清单、README、RELEASE-NOTES（bin 包）；
-                        示例（sources 包）、debugger formatter（bin 包）、各组件许可
-  docs/                 安装后由 post-install 生成的离线 API 文档
-  tooling/              scoop-language-support-<extension-version>.vsix、scoop-programming/（bin 包）
+```sh
+target=aarch64-apple-darwin
+python3 scripts/build_host.py
+python3 scripts/package_component.py bin
+python3 scripts/build_target.py --target "$target" --part vendor-base
+python3 scripts/build_target.py --target "$target" --part base
+python3 scripts/package_component.py lib-base --target "$target"
+python3 scripts/build_target.py --target "$target" --part vendor-gui --gn /path/to/gn
+python3 scripts/build_target.py --target "$target" --part gui
+python3 scripts/package_component.py lib-gui --target "$target"
 ```
 
-同一 release 的组件包按相同版本号成组安装，依次解压到同一安装根后运行 `sh ~/.scoop/post-install.sh`，Windows 运行 `& "$HOME/.scoop/post-install.ps1"`。脚本使用 POSIX shell／PowerShell 直接调用随包编译器，不要求用户安装 Python、Rust、Cargo、CMake 或 vendor 构建工具；LLDB 所需的配套 Python 仍随 bin 包提供。post-install 只负责为已安装的目标生成离线 API 文档，不再构建系统库；它对每个所选目标先检查 `lib/<target>/` 已随对应 `lib-base-<target>` 组件包安装（含系统 `.slib`），缺失时报错并指出应安装的 `scoop-<version>-lib-base-<target>.tar.xz`；已安装 `lib-gui-<target>` 时同时为 GUI Cone 生成文档。
+基础步骤构建四组 runtime，以及基础 Cone 的 release `.slib`。GUI 步骤只编译该目标的 UI Cone。musl 在 base 结束。iOS 真机和模拟器各自构建。鸿蒙在 vendor 步骤传 `--hmos-native-sdk PATH`。Linux musl 传 `--musl-cc`、`--musl-include`，GNU GUI 从 `--gtk-prefix` 和 `--tray-prefix` 取系统开发文件。Windows 的 MinGW 目标准备对应 CRT 的 SDK，MSVC 目标在开发环境中构建。
 
-`--target <triple>` 可重复选择其他已安装的随包目标，`--all-targets` 处理清单中全部已安装的目标，跳过未安装的目标。支持 `--target`、`--all-targets`、`--jobs` 及 `--work-dir`；默认工作目录为安装根的 `build/post-install`，保留普通构建缓存和 lock，重复运行复用未变化的结果。文档生成失败返回非零状态，修正实际错误后重试同一命令。
+只打包已准备的目标资源可用 `package_component.py lib-base --target T --prepared-sysroot PATH`。只取上游源码用 `package_component.py vendor-base --target T` 或 `vendor-gui --target T`。LLVM 源码归档通过 `--llvm-archive` 或 `--download-dir` 选择。维护配方从 checkout 的 Cone 和 vendor 目录读取源码。
 
-iOS 选择 `ios` 组件，桌面安装对应 `lib-base-<target>`（及需要 GUI 时的 `lib-gui-<target>`）组件包，Windows MinGW 同时安装对应 `native-<target>` 后，`~/.scoop/bin/scoop` 默认使用相邻的 `~/.scoop/lib/<target-triple>/*.slib`，不因 debug profile 或空缓存重编系统库。显式 `--sysroot`／`SCOOP_SYSROOT` 选择目标库与 Scoop 资源根，宿主 LLVM 工具及公共头由实际执行文件所属安装根提供；source locator 保持原有规则。安装及 VSIX 使用步骤见[随包说明](distribution/README.md)。
+各入口共用 `--work-dir`（默认 `tmp/package`）、`--version` 和 `--revision`。默认版本取自 `release.toml`，revision 取自当前 checkout。归档与片段在 `<output-dir>/scoop-<version>/`。一键构建使用下列入口。
 
-`sysroot/commands` 整目录进入安装包，保留程序的可执行权限；空目录也保留，`.gitkeep` 不打包。`scoop [--sysroot path] somecommand <args>` 直接执行所选安装根的 `commands/scoop-somecommand`，后续参数全部原样交给该程序。
+```sh
+python3 scripts/package_toolchain.py --target aarch64-apple-darwin
+python3 scripts/package_toolchain.py --scope shared
+python3 scripts/package_toolchain.py --scope host
+```
 
-`tooling/scoop-programming/` 原样进入 dist bin 组件包的同名目录，包含 `SKILL.md`、界面元数据和参考资料；`share/scoop/toolchain.toml` 的 `programming_skill` 字段记录其安装根相对路径。skill 引导 AI 使用配套示例、库文档和 CLI，不需要额外构建步骤，也不写入任何 AI 工具的技能目录或用户配置。内容与维护说明见 [tooling README](../tooling/README.md#scoop-编程-skill)。
+第一条命令生成指定目标的完整本地索引；省略 `--target` 时构建该宿主负责的全部目标。CI 分开执行共享作业和宿主作业。宿主各编译一次，Apple Silicon 同时生产供四个宿主复用的鸿蒙资源。运行 `release_smoke.py --dist DIR --work-dir DIR` 可以从归档验证安装、LSP、调试器、离线文档以及目标程序。[组件设计](../docs/distribution/COMPONENT-BUILD-DESIGN.md) · [发行索引](../docs/distribution/MANIFEST.md)
 
-脚本读取宿主命令的实际动态依赖，将所需非系统库复制到 `libexec/llvm/lib`，为实际引用这些私有库的 Darwin 文件设置相对加载路径。目标资源和许可说明按实际组件收集；`--jobs` 同时控制独立组件的并行压缩数，每个归档在完整写入后才替换同名文件，全部归档成功后才写本次组件清单。安装方法、系统开发环境要求及升级说明随包放在 `share/scoop`。
+已有组件可以直接组成局部安装索引。例如，只安装 Apple Silicon 的宿主和基础库时，汇总四个片段即可。
 
-Windows 的宿主 DLL 通过同一归档内的硬链接放在实际使用它们的 `bin`、外部命令目录及 `libexec/llvm/bin`；公共 LLVM／LLDB／Python 的 DLL 只在同一个 bin 归档内共享，不与目标资源跨包链接。LLDB／Python 的依赖优先从所选 Python 安装查找，包含 Conda 的 `Library/bin`，再回退到环境 `PATH`；仅收集实际导入的 DLL 及其传递依赖。LLVM、libc++／libc++abi、libunwind、compiler-rt、MinGW runtime 与 Rust 的许可随包收集，版本与目标信息进入组件清单。
+```sh
+host=aarch64-apple-darwin
+dist=tmp/dist/scoop-0.0.0-dev
+python3 scripts/package_manifest.py --local --check-archives --output "$dist/base.toml" \
+  "$dist/manifest-bin-$host.toml" "$dist/manifest-tools.toml" \
+  "$dist/manifest-sources.toml" "$dist/manifest-lib-base-$host.toml"
+```
 
-打包从 `sysroot/src/*/Cone.toml` 生成目标生产清单：显式非空 `sources` 中至少一项满足该目标的条件才进入清单；缺省或显式空表仍由编译器处理。选中库依赖该目标未提供的内置库时报告错误。清单中的 Cone 目录按依赖顺序保存在 `share/scoop/toolchain.toml` 的各目标 `cones` 数组，`default_target` 记录宿主默认目标。同一选择写入 `share/scoop/install/targets.list`（本 release 为该 host 提供的目标，默认目标在首行）及 `<target>.list`（逐行 Cone 目录），供 post-install 的文档生成直接读取。Linux GNU 的 GUI Cone 进入 GNU 清单，未提供 musl 源码的 GUI Cone 不进入 musl 清单，不需要空后端。
-
-post-install 使用配套 `scoop`／`scoopc`，显式选择上述目标清单，以 `--no-deps --deny-doc-warnings` 为所选目标生成共同站点。嵌套测试／辅助 Cone 不进入发行清单。工作目录下的 `doc-target` 和普通 `cache` 保留中间结果；文档直接生成到安装根的 `docs/<target>`，保留普通文档更新记录，重复执行复用未变化的文档。文档失败使本次 post-install 返回非零状态，不将失败报告为安装成功。
-
-安装根的 `docs/index.html` 列出已经准备的目标，具体站点位于 `docs/<canonical-target-triple>/`。追加准备其他目标时保留已经生成的站点。源码原文嵌入 HTML，搜索和库内资源均在本地；指向仓库 `docs/`、`scripts/`、`tests/` 的 Markdown 链接在组装时改为本次源码 revision 的 GitHub 链接，作为设计及维护文档的外部参考。`.slib` 不保存完整源码。手工验收时检查安装后的目标及库清单、跨库链接、源码页、离线搜索与重复生成的复用情况；文档能力的详细范围见 [M60 设计](https://github.com/scoop-lang/scoop/blob/aa937c52e02120837e78c9a0c8b9572fd318e3a1/docs/milestone60/DESIGN.md)。
-
-手工验证发布包时，将同一版本的 bin、sources 与所选 lib 组件归档（MinGW 还需同目标 native）依次解压到同一个新目录，可使用带空格路径；保留源码、原工具和原产物。确认 lib 归档包含该目标的系统 `.slib`、所有包没有 `docs/`，再执行 post-install。运行五个命令的版本查询，检查实际加载的私有 LLVM，再用空缓存完成含 native／泛型／GC 的应用、crypto／TLS、普通库测试和两个 link 入口，重复构建检查复用。Linux 还应覆盖 GNU 与 musl 的既有链接模式。常规 fixture 使用已准备的开发 sysroot，不执行打包或解压步骤。
-
-打包脚本的归档布局与失败保留检查使用 `python3 -m unittest discover -s scripts/tests`；运行前对改动的 Python 脚本执行与 fixture runner 相同版本的 Ruff 格式化及 lint。完整包验收还应确认 `VERSION` 与命令版本一致、VSIX 内包含扩展代码及两个 WASM，并使用解压目录中的工具完成冷构建／运行及再次复用。
+需要目标 SDK 的平台同时传入 `manifest-native-<target>.toml`。加入 `lib-gui` 片段即可提供 GUI 二进制，加入某一 vendor 组的全部源码片段即可提供该组源码。[发行索引](../docs/distribution/MANIFEST.md)
 
 ## 从源码更新本地工具链
 
@@ -267,19 +223,13 @@ python3 scripts/install_toolchain.py
 python3 scripts/install_toolchain.py --install-dir "$HOME/.scoop-dev" --jobs 6
 ```
 
-默认安装根为 `~/.scoop`。脚本优先使用所选安装根 `bin` 中的 `scoop-install`，也可复用 `~/.scoop/bin` 或 `PATH` 中的安装器。首次安装使用宿主默认目标，更新时继承原默认工具链已安装的目标和 vendor 选择。脚本为每个已选目标一并安装该目标提供的 GUI 包，其中包含 `scoop.ui`、`scoop.ui.component` 等适用的 `.slib` 和 Skia 等原生链接库。所选组件安装成功后，新版本才成为默认工具链。旧版本仍可通过 `scoop-install` 选择。
+默认安装根为 `~/.scoop`。使用支持 schema 2 的 `scoop-install` 0.3.0 或更新版本，脚本依次在所选安装根、默认安装根和 PATH 查找。首次安装默认目标和适用的 GUI。之后按已有目标、GUI 和 vendor 选择更新，成功后切换默认版本。使用 `--target T` 可在本地索引中另外提供可供安装的目标。
 
-脚本沿用上节的完整打包流程与构建依赖。可传入 `--work-dir`、`--download-dir`、`--llvm-prefix`、`--debugger-prefix` 等打包选项复用已有构建资源。每次生成独立的本地版本，归档和 manifest 默认留在 `tmp/dist`，可用 `--output-dir` 改位置。后续为本地版本追加目标或组件时仍需这些文件。可用 `--skip-docs` 暂缓生成离线 API 文档，之后用 `scoop-install docs` 补齐。
-
-复用本地依赖时，使用所选工作目录中已有的 LLVM／LLDB 和 VSIX；缺失时由打包入口正常下载源码并构建。未指定 `--gn` 时可复用已有的 `scoop-dep/gn/gn`（Windows 为 `gn.exe`）；该文件不存在时沿用 `PATH` 中的 `gn`。Cargo／npm 继续使用调用环境与工具自身的缓存、联网配置，缺失依赖正常下载；`--download-dir` 和 `--work-dir` 不会切换它们的缓存目录或强制离线。
+`--work-dir`、`--download-dir`、`--llvm-prefix` 和 `--debugger-prefix` 可显式选择资源。未指定时，本地入口复用相邻的 `scoop-dep/downloads`、已准备的 LLVM／LLDB，以及 `scoop-dep/tools/gn` 或 `scoop-dep/gn/gn`。Cargo 和 npm 使用调用方的缓存配置。各个本地版本的归档和 manifest 供后续追加组件使用。用 `--skip-docs` 暂缓文档生成，之后用 `scoop-install docs` 补齐。
 
 ## GitHub Release
 
-推送 `vMAJOR.MINOR.PATCH` tag（可带预发布和 build metadata）时启动发行工作流，也可通过 `workflow_dispatch` 指定已有 tag 重跑。四个宿主任务使用 `xcode-27`（macOS AArch64）、`windows-2025`（Windows x64）、`ubuntu-26.04`（Linux x86_64）和 `ubuntu-26.04-arm`（Linux AArch64）。依赖版本由 `release.toml` 指定，各任务可复用匹配的 LLVM／LLDB SDK 缓存。[发行工作流](../.github/workflows/release.yml)
-
-每个宿主用 `package_toolchain.py` 生成 `bin-<host>` 及各目标的 `lib-base-<target>` 和适用的 `lib-gui-<target>` 归档。macOS AArch64 任务另提供设备和模拟器共用的 `ios` 归档，并负责上传共用的 `sources` 和 `vendor`。各任务在带空格的独立目录中解压组件、执行 post-install 并编译运行程序。Linux 两个宿主都验证 GNU、默认静态 musl 和显式动态 musl，动态程序还核对 ELF 解释器及 libc 依赖。四个任务成功后，工作流把组件上传到同一 GitHub Release 草稿。带预发布标识的 tag 发布为 prerelease，普通版本更新 latest。在草稿阶段重跑同一 tag 时会更新同名附件。已发布版本的后续构建使用新 tag。
-
-官网安装脚本 `install.sh` 位于独立仓库 `scoop-lang.org`；它读取 `https://release.scoop-lang.org/latest.txt` 的组件索引，并从同一发布站点下载本平台归档。`--release <日期目录>`（别名 `--version`）选择指定 release。`curl -fsSL https://scoop-lang.org/install.sh | sh` 将组件包解压到 `~/.scoop` 并执行 post-install（生成文档），成功后更新 shell rc。额外准备参数放在 `--` 后，例如 `sh install.sh --release 2026-11-09 -- --jobs 2`。Windows 按索引下载所选组件后运行随包 PowerShell 入口；MinGW 目标还需要对应的 `native` 包。
+版本 tag 或显式指定已有 tag 的 workflow dispatch 触发发行。共享作业构建 VSIX 和源码包，四个宿主作业构建 native 工具与分配给它们的目标。烟测合并对应宿主的归档与共同的鸿蒙资源，发布作业汇总本次成功产出的全部片段，先上传归档和固定 manifest，再发布 GitHub Release。[发行工作流](../.github/workflows/release.yml)
 
 ## 独立示例命令
 
@@ -290,11 +240,11 @@ python3 scripts/install_toolchain.py --install-dir "$HOME/.scoop-dev" --jobs 6
 
 ## 应用打包外部命令
 
-`python3 scripts/build_scoop_bundle.py` 独立构建 `tooling/scoop-bundle` 并安装到开发 sysroot 的 `commands/`，不构建 LLVM。`--sysroot` 与 `--target-dir` 分别选择安装位置和构建缓存。完整工具链打包自动包含该命令及其 Rust 依赖许可；应用本身的打包用 `scoop bundle`，配置与示例见 [工具说明](../tooling/scoop-bundle/README.md)。各格式的系统打包工具由维护环境显式准备。
+`python3 scripts/build_external_command.py scoop-bundle` 独立构建 `tooling/scoop-bundle` 并安装到开发 sysroot 的 `commands/`，不构建 LLVM。`--sysroot` 与 `--target-dir` 分别选择安装位置和构建缓存。完整工具链打包自动包含该命令及其 Rust 依赖许可；应用本身的打包用 `scoop bundle`，配置与示例见 [工具说明](../tooling/scoop-bundle/README.md)。各格式的系统打包工具由维护环境显式准备。
 
-`python3 scripts/build_scoop_hmos.py` 在 macOS、Linux、Windows 构建并安装 `commands/scoop-hmos[.exe]`。开发环境设置 `SCOOP_EXECUTABLE`、`SCOOP_SYSROOT`、配套的 `LLVM_SYS_221_PREFIX` 和 `SCOOP_HMOS_HOME` 后，用 `scoop hmos new hello --group dev.example` 创建最小 ArkTS / NAPI / Scoop 动态库工程；Windows 对应 `sco hmos`。构建、HDC 运行、IDE 配置和 SDK 路径限制见 [工具说明](../tooling/scoop-hmos/README.md)。生成项目无需 SDK，构建前须显式准备正式 hmos target 的基础库和 native SDK。 `new --template ui` 生成 Scoop 自绘控件宿主，还需同目标 GUI 组件；UI 库共 15 个，base 保持 27 个，原生资源不混用 Linux target。
+`python3 scripts/build_external_command.py scoop-hmos` 在 macOS、Linux、Windows 构建并安装 `commands/scoop-hmos[.exe]`。开发环境设置 `SCOOP_EXECUTABLE`、`SCOOP_SYSROOT`、配套的 `LLVM_SYS_221_PREFIX` 和 `SCOOP_HMOS_HOME` 后，用 `scoop hmos new hello --group dev.example` 创建最小 ArkTS / NAPI / Scoop 动态库工程；Windows 对应 `sco hmos`。构建、HDC 运行、IDE 配置和 SDK 路径限制见 [工具说明](../tooling/scoop-hmos/README.md)。生成项目无需 SDK，构建前须显式准备正式 hmos target 的基础库和 native SDK。 `new --template ui` 生成 Scoop 自绘控件宿主，还需同目标 GUI 组件；UI 库共 15 个，base 保持 27 个，原生资源不混用 Linux target。
 
-macOS 上运行 `python3 scripts/build_scoop_ios.py` 可将 iOS 项目工具安装到开发 sysroot 的 `commands/`，也可用 `--sysroot` 选择安装位置、`--target-dir` 复用 Cargo 构建目录。开发布局中先设置 `SCOOP_EXECUTABLE="$PWD/target/release/scoop"`、`SCOOP_SYSROOT="$PWD/sysroot"` 和配套的 `LLVM_SYS_221_PREFIX`，再通过 `"$SCOOP_EXECUTABLE" ios new counter --group dev.example` 创建项目。标准安装由 macOS 宿主包提供配套命令。[iOS 应用工程设计](../docs/scoop-ios/DESIGN.md)
+macOS 上运行 `python3 scripts/build_external_command.py scoop-ios` 可将 iOS 项目工具安装到开发 sysroot 的 `commands/`，也可用 `--sysroot` 选择安装位置、`--target-dir` 复用 Cargo 构建目录。开发布局中先设置 `SCOOP_EXECUTABLE="$PWD/target/release/scoop"`、`SCOOP_SYSROOT="$PWD/sysroot"` 和配套的 `LLVM_SYS_221_PREFIX`，再通过 `"$SCOOP_EXECUTABLE" ios new counter --group dev.example` 创建项目。标准安装由 macOS 宿主包提供配套命令。[iOS 应用工程设计](../docs/scoop-ios/DESIGN.md)
 
 ## 调试器发行资源
 

@@ -35,7 +35,8 @@ REVISION = "f326a1e25fc736704063922b9ce76b527b1c5efe"
 DISTRIBUTION_TARGETS = tuple(
     name
     for name, target in CATALOG_TARGETS.items()
-    if target["os"] in {"darwin", "windows", "hmos"} or target["native_environment"] == "LinuxGnu"
+    if target["os"] in {"darwin", "ios", "windows", "hmos"}
+    or target["native_environment"] == "LinuxGnu"
 )
 LIBRARY = "libscoop_skia.a"
 PACKAGES = (

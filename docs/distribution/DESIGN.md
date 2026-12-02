@@ -1,5 +1,8 @@
 # 发行组件精简与 Windows 工具资源拆分设计
 
+本文记录早期组件布局的设计背景。现行构建入口、组件划分和索引见[组件构建设计](COMPONENT-BUILD-DESIGN.md)和[发行索引 schema 2](MANIFEST.md)。
+
+
 日期：2026-11-09。
 
 2026-11-29 补充：HMOS 使用相同的 base / native 组件关系，目标资源由 Apple Silicon macOS 生产一次、各宿主共用；宿主 bin 均包含 `scoop-hmos`。首批 target 与 SDK 资源布局、生产配置和跨平台验收进度见 [HMOS 执行方案](../harmonyos/EXECUTION-PLAN.md)；下面关于桌面资源拆分的历史验证不代表 HMOS 已在全部宿主验证。

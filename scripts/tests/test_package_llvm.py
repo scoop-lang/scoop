@@ -1,5 +1,6 @@
 """Exercise local LLVM inputs, extraction reuse and archive updates."""
 
+import os
 import shutil
 import sys
 import tarfile
@@ -11,8 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import package_llvm
 from build_llvm import VERSION
+from package_component import archive
 from package_llvm import prepare
-from package_toolchain import archive
 
 
 class LlvmSourceTests(unittest.TestCase):
@@ -25,11 +26,16 @@ class LlvmSourceTests(unittest.TestCase):
             license_file.write_text("original license")
             archive = work / f"{original.name}.tar.xz"
 
-            def write_archive():
+            def write_archive(name):
+                previous = archive.stat().st_mtime if archive.exists() else None
                 with tarfile.open(archive, "w:xz") as output:
-                    output.add(original, arcname=original.name)
+                    output.add(original, arcname=name)
+                if previous is not None:
+                    # Make each rewrite observable even with coarse filesystem timestamps.
+                    modified = previous + 2
+                    os.utime(archive, (modified, modified))
 
-            write_archive()
+            write_archive(original.name)
             source, selected_archive = prepare(work / "build", None, archive)
             self.assertEqual(selected_archive, archive.resolve())
             self.assertEqual((source / "LICENSE.TXT").read_text(), "original license")
@@ -37,11 +43,10 @@ class LlvmSourceTests(unittest.TestCase):
             reused, _ = prepare(work / "build", None, archive)
             self.assertEqual(reused.stat().st_mtime_ns, original_stat.st_mtime_ns)
             license_file.write_text("updated upstream license")
-            write_archive()
+            write_archive(original.name)
             updated, _ = prepare(work / "build", None, archive)
             self.assertEqual((updated / "LICENSE.TXT").read_text(), "updated upstream license")
-            with tarfile.open(archive, "w:xz") as output:
-                output.add(original, arcname="unexpected-directory")
+            write_archive("unexpected-directory")
             with self.assertRaisesRegex(ValueError, "does not contain"):
                 prepare(work / "build", None, archive)
             self.assertEqual((updated / "LICENSE.TXT").read_text(), "updated upstream license")

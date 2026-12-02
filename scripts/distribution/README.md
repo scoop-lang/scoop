@@ -2,21 +2,21 @@
 
 Windows 的主驱动名为 `sco.exe`，在 PowerShell 中使用 `sco --version`、`sco run main.scoop`、`sco pm` 和 `sco example`。macOS／Linux 仍使用 `scoop`；下文示例中的 `scoop` 在 Windows 上替换为 `sco`。其余程序名不变：`scoopc.exe`、`scoop-link.exe`、`scoop-lsp.exe`、`scoop-pm.exe` 以及 `commands/scoop-example.exe`。Windows 工具包不提供 `scoop.exe` 别名，避免与同名包管理器冲突。
 
-发行按组件分包：每个 release 提供每宿主的 `scoop-<version>-bin-<host>.tar.xz`、全局一份的 `scoop-<version>-sources.tar.xz`，以及每个桌面目标的 `scoop-<version>-lib-base-<target>.tar.xz`（非 GUI 系统库与 runtime）和 `scoop-<version>-lib-gui-<target>.tar.xz`（`scoop.window`、`scoop.graphics`、`scoop.ui` 等 GUI 系统库及 Skia 等 native 库）。不开发 GUI 程序时可以只安装 lib-base 包；lib-gui 包须与同目标的 lib-base 包一起安装。各归档直接包含安装根内容，将同一版本的组件归档解压到同一安装根（默认 `~/.scoop`）即为完整安装，再运行 post-install 生成离线 API 文档，最后把 `~/.scoop/bin` 加入 PATH。同一 release 的包按相同版本号成组安装，不跨版本混装；bin 包包含所需 LLVM／LLDB 工具、Python 和动态依赖；完整开发 SDK 不进入运行包。macOS／Linux 可以使用官网安装脚本自动完成：
+默认安装包括本机的 `bin-<host>`、共享的 `tools` 和 `sources`、所选目标的 `lib-base-<target>` 以及适用的 `native-<target>`。宿主包提供原生命令、LLVM、LLDB 与 Python；共享工具包提供 VSIX 和编程 skill。需要 UI 时追加 `lib-gui-<target>`，需要维护源码时用 `component add vendor-base --target T` 或 `component add vendor-gui --target T`。同一版本的组件都解压到同一安装根。
 
-Apple Silicon macOS 的可选 `scoop-<version>-ios.tar.xz` 同时提供设备与模拟器的系统库、UI、配套原生静态库和四种 runtime。使用 `scoop-install component add ios` 追加，首次安装也可用 `scoop-install toolchain install latest --component ios`。
-
+Apple Silicon macOS 可以用 `scoop-install component add ios` 一次安装设备和模拟器的基础库、UI 库与运行时。单独安装某个 iOS target 时只取该目标的归档。macOS 和 Linux 可通过官网引导脚本安装。
 
 ```sh
 curl -fsSL https://scoop-lang.org/install.sh | sh
 ```
 
-脚本默认读取[最新组件索引](https://release.scoop-lang.org/latest.txt)；指定 release 目录可用 `curl -fsSL https://scoop-lang.org/install.sh | sh -s -- --release 2026-11-09`。手动安装时，按索引下载所选平台的组件，或从 [GitHub Releases](https://github.com/scoop-lang/scoop/releases) 的同一 release 下载对应归档，再执行以下命令；将归档文件名替换为实际版本、宿主平台与所选目标：
+安装器默认读取[最新发行指针](https://release.scoop-lang.org/latest.toml)。指定版本时把版本号作为引导脚本的位置参数。手动安装时，按索引下载所选平台的组件，或从 [GitHub Releases](https://github.com/scoop-lang/scoop/releases) 的同一 release 下载对应归档，再执行以下命令；将归档文件名替换为实际版本、宿主平台与所选目标：
 
 ```sh
 mkdir -p "$HOME/.scoop"
 tar -xJf scoop-0.0.0-dev-bin-aarch64-apple-darwin.tar.xz -C "$HOME/.scoop"
 tar -xJf scoop-0.0.0-dev-sources.tar.xz -C "$HOME/.scoop"
+tar -xJf scoop-0.0.0-dev-tools.tar.xz -C "$HOME/.scoop"
 tar -xJf scoop-0.0.0-dev-lib-base-aarch64-apple-darwin.tar.xz -C "$HOME/.scoop"
 tar -xJf scoop-0.0.0-dev-lib-gui-aarch64-apple-darwin.tar.xz -C "$HOME/.scoop"
 sh "$HOME/.scoop/post-install.sh"
@@ -37,6 +37,7 @@ Windows 在 PowerShell 中解压各组件归档并运行 post-install（默认�
 New-Item -ItemType Directory -Force "$HOME/.scoop"
 tar -xJf scoop-0.0.0-dev-bin-x86_64-pc-windows-gnullvm.tar.xz -C "$HOME/.scoop"
 tar -xJf scoop-0.0.0-dev-sources.tar.xz -C "$HOME/.scoop"
+tar -xJf scoop-0.0.0-dev-tools.tar.xz -C "$HOME/.scoop"
 tar -xJf scoop-0.0.0-dev-lib-base-x86_64-pc-windows-msvc-ucrt.tar.xz -C "$HOME/.scoop"
 tar -xJf scoop-0.0.0-dev-lib-gui-x86_64-pc-windows-msvc-ucrt.tar.xz -C "$HOME/.scoop"
 & "$HOME/.scoop/post-install.ps1"

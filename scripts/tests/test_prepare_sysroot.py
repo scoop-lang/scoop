@@ -10,8 +10,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import prepare_sysroot
-from package_toolchain import split_gui_cones
-from prepare_sysroot import cone_order, has_target_sources
+from prepare_sysroot import cone_order, cone_plan, has_target_sources
 from target_catalog import TARGET_FACTS
 
 DARWIN = "aarch64-apple-darwin"
@@ -23,8 +22,9 @@ class SysrootSelectionTests(unittest.TestCase):
     def test_hmos_base_uses_its_own_os_and_complete_dependency_graph(self):
         target = "aarch64-unknown-linux-ohos"
         with tempfile.TemporaryDirectory() as temporary:
-            order = cone_order(prepare_sysroot.ROOT / "sysroot", Path(temporary), target)
-        base, gui = split_gui_cones(prepare_sysroot.ROOT / "sysroot", order, target)
+            plan = cone_plan(prepare_sysroot.ROOT / "sysroot", Path(temporary), target)
+        base, gui = plan["base"], plan["gui"]
+        order = plan["order"]
         self.assertEqual(
             set(base),
             {
@@ -221,7 +221,7 @@ class SysrootSelectionTests(unittest.TestCase):
                 patch.object(sys, "argv", arguments),
                 patch.object(prepare_sysroot, "runtime") as runtime,
                 patch.object(
-                    prepare_sysroot, "cone_order", side_effect=AssertionError("selected Cones")
+                    prepare_sysroot, "cone_plan", side_effect=AssertionError("selected Cones")
                 ),
                 patch.object(
                     prepare_sysroot, "build_cones", side_effect=AssertionError("built Cones")

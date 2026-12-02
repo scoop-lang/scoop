@@ -4,7 +4,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import call, patch
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -51,9 +51,10 @@ class LocalDependenciesTests(unittest.TestCase):
             },
         ):
             with self.subTest(environment=environment), patch.dict(os.environ, environment):
+                before = os.environ.copy()
                 install_toolchain.local_dependencies(self.arguments())
 
-                self.assertEqual(dict(os.environ), environment)
+                self.assertEqual(os.environ.copy(), before)
 
     def test_uses_existing_local_gn(self):
         self.gn.parent.mkdir()
@@ -96,9 +97,8 @@ class LocalDependenciesTests(unittest.TestCase):
         for relative in (
             "llvm/installed/bin/llvm-config" + suffix,
             "lldb/installed/bin/lldb" + suffix,
-            "tooling/scoop.vsix",
         ):
-            path = work / relative
+            path = work / "host/aarch64-apple-darwin" / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             path.touch()
         args = self.arguments("--work-dir", str(work))
@@ -106,9 +106,9 @@ class LocalDependenciesTests(unittest.TestCase):
         install_toolchain.local_dependencies(args)
 
         self.assertEqual(args.work_dir, work)
-        self.assertEqual(args.llvm_prefix, work / "llvm/installed")
-        self.assertEqual(args.debugger_prefix, work / "lldb/installed")
-        self.assertEqual(args.vscode_extension, work / "tooling/scoop.vsix")
+        self.assertEqual(args.llvm_prefix, work / "host/aarch64-apple-darwin/llvm/installed")
+        self.assertEqual(args.debugger_prefix, work / "host/aarch64-apple-darwin/lldb/installed")
+        self.assertIsNone(args.vscode_extension)
 
     def test_reuses_gn_before_the_first_build(self):
         self.gn.parent.mkdir()
@@ -137,6 +137,14 @@ class InstallToolchainTests(unittest.TestCase):
         self.targets = {self.host: {"gui": f"lib-gui-{self.host}"}}
         self.enterContext(patch.object(Path, "home", return_value=self.home))
         self.enterContext(patch.object(install_toolchain, "local_dependencies"))
+        self.enterContext(
+            patch.object(
+                install_toolchain,
+                "current_host",
+                side_effect=lambda: {"rust_target": self.host, "default_target": self.host},
+            )
+        )
+        self.query = self.enterContext(patch.object(install_toolchain.subprocess, "check_output"))
         self.build = self.enterContext(
             patch.object(install_toolchain, "build_package", side_effect=self.build_package)
         )
@@ -165,38 +173,16 @@ class InstallToolchainTests(unittest.TestCase):
         (self.default_dir / "settings.toml").write_text('default = "old"\n', encoding="utf-8")
         target = "x86_64-apple-darwin"
         self.targets[target] = {"gui": f"lib-gui-{target}"}
-        self.run_installer.return_value.stdout = f"{target} (installed)\n"
-
+        self.query.side_effect = [
+            target + " (installed)\n",
+            "vendor-base --target aarch64-apple-ios (installed)\n",
+        ]
         self.assertEqual(install_toolchain.main(["--jobs", "2"]), 0)
-
         args = self.build.call_args.args[1]
+        self.assertEqual(args.target, [target, "aarch64-apple-ios"])
         self.assertEqual(args.jobs, 2)
-        self.assertIn(".local.", args.version)
-        self.assertEqual(
-            self.run_installer.call_args_list,
-            [
-                call(
-                    self.command("target", "list", "--installed", "--toolchain", "old"),
-                    stdout=subprocess.PIPE,
-                    text=True,
-                ),
-                call(
-                    self.command(
-                        "toolchain",
-                        "install",
-                        args.version,
-                        "--manifest",
-                        self.manifest,
-                        "--target",
-                        target,
-                        "--component",
-                        "gui",
-                    )
-                ),
-                call(
-                    self.command("update", args.version, "--manifest", self.manifest, "--skip-docs")
-                ),
-            ],
+        self.run_installer.assert_called_once_with(
+            self.command("update", args.version, "--manifest", self.manifest)
         )
 
     def test_installs_into_an_empty_custom_directory(self):
@@ -221,52 +207,6 @@ class InstallToolchainTests(unittest.TestCase):
                 home=custom_dir,
             )
         )
-
-    def test_stages_only_gui_targets_in_a_mixed_update(self):
-        (self.default_dir / "settings.toml").write_text('default = "old"\n', encoding="utf-8")
-        self.host = "x86_64-unknown-linux-gnu"
-        musl = "x86_64-unknown-linux-musl"
-        self.targets = {self.host: {"gui": f"lib-gui-{self.host}"}, musl: {}}
-        self.run_installer.return_value.stdout = f"{self.host} (installed)\n{musl} (installed)\n"
-
-        self.assertEqual(install_toolchain.main([]), 0)
-
-        version = self.build.call_args.args[1].version
-        self.assertEqual(
-            self.run_installer.call_args_list,
-            [
-                call(
-                    self.command("target", "list", "--installed", "--toolchain", "old"),
-                    stdout=subprocess.PIPE,
-                    text=True,
-                ),
-                call(
-                    self.command(
-                        "toolchain",
-                        "install",
-                        version,
-                        "--manifest",
-                        self.manifest,
-                        "--target",
-                        self.host,
-                        "--component",
-                        "gui",
-                        "--skip-docs",
-                    )
-                ),
-                call(self.command("update", version, "--manifest", self.manifest)),
-            ],
-        )
-
-    def test_failed_gui_stage_does_not_activate_the_new_version(self):
-        (self.default_dir / "settings.toml").write_text('default = "old"\n', encoding="utf-8")
-        self.run_installer.side_effect = [
-            subprocess.CompletedProcess([], 0, stdout=f"{self.host} (installed)\n"),
-            subprocess.CompletedProcess([], 7),
-        ]
-
-        self.assertEqual(install_toolchain.main([]), 7)
-        self.assertEqual(self.run_installer.call_count, 2)
 
     def test_omits_gui_when_the_default_target_has_no_gui_package(self):
         self.targets[self.host] = {}
