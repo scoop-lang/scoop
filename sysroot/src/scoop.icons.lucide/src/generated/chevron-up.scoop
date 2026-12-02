@@ -4,6 +4,7 @@ package scoop.icons.lucide
 import scoop.compiler.includeStr
 import scoop.graphics.svg.SvgAsset
 
-public val chevronUp: SvgAsset get() {
-    return SvgAsset(includeStr("../../assets/chevron-up.svg"))
-}
+public val chevronUp: SvgAsset
+    get() {
+        return SvgAsset(includeStr("../../assets/chevron-up.svg"))
+    }
