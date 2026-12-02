@@ -2,13 +2,14 @@
 """Prepare one target's native inputs, base libraries or GUI libraries."""
 
 import os
+import tomllib
 from pathlib import Path
 
 import package_llvm
 import package_windows
 import prepare_hmos
 import release_build
-from build_support import ROOT, build_lock
+from build_support import RELEASE_CONFIG, ROOT, build_lock
 from prepare_sysroot import cone_plan
 from target_catalog import HMOS_TARGET, LINUX_GNU_TARGETS, TARGETS
 
@@ -58,6 +59,12 @@ def prepare(args, target, part, work, sysroot):
     lib = sysroot / "lib" / target
     facts = TARGETS[target]
     env = os.environ.copy()
+    if facts["os"] in ("darwin", "ios"):
+        variable = (
+            "MACOSX_DEPLOYMENT_TARGET" if facts["os"] == "darwin" else "IPHONEOS_DEPLOYMENT_TARGET"
+        )
+        with RELEASE_CONFIG.open("rb") as source:
+            env[variable] = tomllib.load(source)["targets"][target]["minimum_os"]
     env["PATH"] = str(root / "bin") + os.pathsep + env.get("PATH", "")
     llvm = args.llvm_prefix or root / "libexec/llvm"
     native = []

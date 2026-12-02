@@ -44,7 +44,7 @@ fn windows_c_discovery_uses_selected_headers_and_transports_real_commands() {
         let record = InvocationRecord::from_invocation(&invocation).unwrap();
         let record: InvocationRecord =
             serde_json::from_slice(&serde_json::to_vec(&record).unwrap()).unwrap();
-        let restored = record.into_invocation(target).unwrap();
+        let restored = record.into_invocation(target, None).unwrap();
         assert_eq!(restored, invocation);
         let source = directory.path().join("输入 source.c");
         let object = directory.path().join("输出 object.obj");

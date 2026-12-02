@@ -144,7 +144,7 @@ post-install 同时生成所选目标的文档。用浏览器打开安装根的 
 
 `scoop.regex` 提供 PCRE2 原生模式语法，使用独立的 PCRE2-8 C 静态库。各发行目标的 archive、头文件与许可已随包提供，应用无需另行安装 PCRE2 或 Rust。查询、替换、分割、Unicode 标量索引和 close/use 的说明见 `src/scoop.regex/README.md`。
 
-Darwin 默认最低版本由发行配置确定；`MACOSX_DEPLOYMENT_TARGET` 可显式选择兼容的部署版本。默认 runtime 的最低要求不能高于所选版本。较老系统的支持必须另经实际验证，不能通过降低此变量得到保证。
+发行清单在宿主组件的 `requirements.minimum_os` 记录工具需要的 macOS 27.0.1，在目标组件的同一字段记录 macOS 15.0 或 iOS 17.0。目标库按各自的基线构建。应用可用 `--macos-deployment-target` 或 `--ios-deployment-target` 指定更高的版本。未指定选项时，按 `MACOSX_DEPLOYMENT_TARGET` 或 `IPHONEOS_DEPLOYMENT_TARGET`、目标基线的顺序选择。每个 `.slib`、runtime 和所需原生库的最低版本都必须与应用兼容。
 
 官网脚本升级时下载新版组件包并替换工具、系统源码、native 库、runtime 和文档目录，重新执行 post-install；保留 `packages` 下载缓存、`build` 工作结果和用户添加的外部命令。其他目标需要解压对应的新版 lib 组件包。手动升级可先备份旧安装，再将新版组件包解压到新目录并执行 post-install，避免旧 `.slib` 残留；无需删除整个用户缓存。第三方许可见 `../licenses/README.md`；Scoop 自身的许可状态也列在该文件中，应以维护者确定的项目许可为准。
 

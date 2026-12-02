@@ -79,6 +79,7 @@ fn input(source_modified: u64) -> ConeCompileCacheInputV1 {
         Vec::new(),
         selection.target().fingerprint().unwrap(),
         selection.backend().fingerprint().unwrap(),
+        Some(scoop_lir::DarwinPackedVersionV1::from_components(15, 0, 0).unwrap()),
     )
 }
 
@@ -164,6 +165,7 @@ fn rich_input() -> ConeCompileCacheInputV1 {
         )],
         selection.target().fingerprint().unwrap(),
         selection.backend().fingerprint().unwrap(),
+        Some(scoop_lir::DarwinPackedVersionV1::from_components(15, 0, 0).unwrap()),
     )
 }
 

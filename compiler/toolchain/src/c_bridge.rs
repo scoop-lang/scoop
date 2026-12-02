@@ -18,7 +18,7 @@ use crate::ToolchainError;
 const XCRUN: &str = "/usr/bin/xcrun";
 const MACHO_TOOL_LLD: u32 = 4;
 
-fn apple_platform(target: LirTargetProfile) -> Result<ApplePlatform, ToolchainError> {
+pub(crate) fn apple_platform(target: LirTargetProfile) -> Result<ApplePlatform, ToolchainError> {
     scoop_target_data::definition(target.id())
         .and_then(|definition| definition.apple_platform())
         .ok_or_else(|| {
@@ -32,38 +32,13 @@ fn apple_platform(target: LirTargetProfile) -> Result<ApplePlatform, ToolchainEr
         })
 }
 
-pub(super) fn deployment_version(target: LirTargetProfile) -> Result<String, ToolchainError> {
-    let variable = apple_platform(target)?.deployment_variable();
-    match std::env::var(variable) {
-        Ok(value) => Ok(value),
-        Err(std::env::VarError::NotPresent) => crate::DARWIN_DEPLOYMENT_BASELINES
-            .iter()
-            .find(|(canonical, _)| *canonical == target.contract().canonical_triple())
-            .map(|(_, version)| (*version).to_owned())
-            .ok_or_else(|| {
-                ToolchainError::new(
-                    scoop_source::DiagnosticCode::E2303,
-                    format!(
-                        "no Darwin deployment baseline for {}",
-                        target.contract().canonical_triple()
-                    ),
-                )
-            }),
-        Err(std::env::VarError::NotUnicode(_)) => Err(ToolchainError::new(
-            scoop_source::DiagnosticCode::E2303,
-            format!("{variable} must be UTF-8 major.minor[.patch]"),
-        )),
-    }
-}
-
 pub(super) fn probe_system_c_bridge_toolchain(
     target: LirTargetProfile,
     compiler: Option<&Path>,
     sdk: Option<&Path>,
+    minimum_os: DarwinPackedVersionV1,
 ) -> Result<ValidatedCBridgeToolchainInvocation, ToolchainError> {
     let platform = apple_platform(target)?;
-    let deployment_version = deployment_version(target)?;
-    let minimum_os = parse_darwin_version(&deployment_version, platform.deployment_variable())?;
     let compiler_path = match compiler {
         Some(path) => crate::paths::find_program(
             path.as_os_str(),
@@ -140,7 +115,7 @@ pub(super) fn probe_system_c_bridge_toolchain(
         compiler_driver,
         sdk_root,
         sdk_version,
-        deployment_version,
+        minimum_os,
         compiler_version,
         tools,
     };
@@ -152,7 +127,7 @@ struct CBridgeToolchainFacts {
     compiler_driver: PathBuf,
     sdk_root: PathBuf,
     sdk_version: String,
-    deployment_version: String,
+    minimum_os: DarwinPackedVersionV1,
     compiler_version: String,
     tools: Vec<DarwinBuildToolVersionContractV1>,
 }
@@ -163,7 +138,7 @@ fn resolve_c_bridge_toolchain(
     require_absolute(&facts.compiler_driver, "Apple Clang compiler")?;
     require_absolute(&facts.sdk_root, "Apple SDK root")?;
     let sdk = parse_darwin_version(&facts.sdk_version, "Apple SDK version")?;
-    let minimum_os = parse_darwin_version(&facts.deployment_version, "Apple deployment version")?;
+    let minimum_os = facts.minimum_os;
     let compiler = parse_apple_clang_identity(&facts.compiler_version)?;
     let deployment =
         DarwinCBridgeDeploymentContractV1::new(minimum_os, sdk, facts.tools).map_err(|error| {
@@ -565,7 +540,11 @@ pub(crate) fn parse_darwin_version(
     role: &'static str,
 ) -> Result<DarwinPackedVersionV1, ToolchainError> {
     let components = spelling.split('.').collect::<Vec<_>>();
-    if !(2..=3).contains(&components.len()) {
+    if !(2..=3).contains(&components.len())
+        || !spelling
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || byte == b'.')
+    {
         return Err(ToolchainError::new(
             scoop_source::DiagnosticCode::E2303,
             format!("invalid {role} {spelling:?}: expected major.minor[.patch]"),

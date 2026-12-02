@@ -136,7 +136,7 @@ def configure(source, build, prefix, llvm, python, host, release, cc, cxx):
             )
         options["CMAKE_INSTALL_RPATH"] = ";".join(rpath)
     if darwin:
-        options["CMAKE_OSX_DEPLOYMENT_TARGET"] = target["minimum_os"]
+        options["CMAKE_OSX_DEPLOYMENT_TARGET"] = release["macos_host_minimum"]
         options["CMAKE_OSX_ARCHITECTURES"] = apple_architecture(host_definition(host)["arch"])
         options["LLDB_CODESIGN_IDENTITY"] = "-"
     return [

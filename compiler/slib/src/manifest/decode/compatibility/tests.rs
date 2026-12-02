@@ -4,8 +4,12 @@ use scoop_wire::{decode_canonical, encode};
 #[test]
 fn retired_artifact_profiles_require_rebuilding() {
     let selection = scoop_target_data::DARWIN_AARCH64_LLVM_22_1;
-    let current =
-        CompatibilityRecord::new(selection, ArtifactCapabilityProfile::CROSS_CONE_GENERIC).unwrap();
+    let current = CompatibilityRecord::new(
+        selection,
+        ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        crate::test_macos_minimum(),
+    )
+    .unwrap();
     for name in ["single-cone-strong", "cross-cone-semantics-strong"] {
         let mut decoded: DecodedCompatibilityRecord =
             decode_canonical(&encode(&current).unwrap()).unwrap();
@@ -22,8 +26,12 @@ fn retired_artifact_profiles_require_rebuilding() {
 #[test]
 fn unknown_or_mismatched_backend_identity_is_rejected_even_with_known_fingerprint() {
     let selection = scoop_target_data::DARWIN_AARCH64_LLVM_22_1;
-    let record =
-        CompatibilityRecord::new(selection, ArtifactCapabilityProfile::CROSS_CONE_GENERIC).unwrap();
+    let record = CompatibilityRecord::new(
+        selection,
+        ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        crate::test_macos_minimum(),
+    )
+    .unwrap();
     for (name, version) in [
         ("future-backend", 1),
         ("llvm-22-1-darwin-aarch64", 2),
@@ -50,7 +58,8 @@ fn compatibility_reader_selects_the_exact_registered_artifact_profile() {
     let selection = scoop_target_data::DARWIN_AARCH64_LLVM_22_1;
     let profile = ArtifactCapabilityProfile::CROSS_CONE_GENERIC;
 
-    let expected = CompatibilityRecord::new(selection, profile).unwrap();
+    let expected =
+        CompatibilityRecord::new(selection, profile, crate::test_macos_minimum()).unwrap();
     let decoded =
         decode_canonical::<DecodedCompatibilityRecord>(&encode(&expected).unwrap()).unwrap();
     let actual = decoded.validate(selection).unwrap();
@@ -61,8 +70,12 @@ fn compatibility_reader_selects_the_exact_registered_artifact_profile() {
 #[test]
 fn compatibility_reader_rejects_each_old_outer_schema_and_mixed_generations() {
     let selection = scoop_target_data::DARWIN_AARCH64_LLVM_22_1;
-    let current =
-        CompatibilityRecord::new(selection, ArtifactCapabilityProfile::CROSS_CONE_GENERIC).unwrap();
+    let current = CompatibilityRecord::new(
+        selection,
+        ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        crate::test_macos_minimum(),
+    )
+    .unwrap();
     for old_schema in 1..4 {
         for (kind, schemas) in [
             (CompatibilitySchemaKind::Hir, (old_schema, 4, 4)),
@@ -96,8 +109,12 @@ fn canonical_unknown_target_is_rejected_even_with_matching_fingerprints() {
         target,
         scoop_target_data::LLVM_22_1_DARWIN_AARCH64,
     );
-    let record =
-        CompatibilityRecord::new(selection, ArtifactCapabilityProfile::CROSS_CONE_GENERIC).unwrap();
+    let record = CompatibilityRecord::new(
+        selection,
+        ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        crate::test_macos_minimum(),
+    )
+    .unwrap();
     let decoded: DecodedCompatibilityRecord = decode_canonical(&encode(&record).unwrap()).unwrap();
     assert!(matches!(
         decoded.validate(selection),
@@ -108,8 +125,12 @@ fn canonical_unknown_target_is_rejected_even_with_matching_fingerprints() {
 #[test]
 fn target_identity_must_match_the_selected_consumer_profile() {
     let selection = scoop_target_data::DARWIN_AARCH64_LLVM_22_1;
-    let record =
-        CompatibilityRecord::new(selection, ArtifactCapabilityProfile::CROSS_CONE_GENERIC).unwrap();
+    let record = CompatibilityRecord::new(
+        selection,
+        ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        crate::test_macos_minimum(),
+    )
+    .unwrap();
     for (name, version) in [
         ("unknown-target", 1),
         ("darwin-aarch64", 2),

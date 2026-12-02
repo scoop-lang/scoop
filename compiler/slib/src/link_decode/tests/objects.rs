@@ -150,9 +150,12 @@ pub(super) fn finalized_link_object_fixture() -> (
         static_storages,
         initializations,
     );
-    let compatibility =
-        CompatibilityRecord::new(selection(), ArtifactCapabilityProfile::CROSS_CONE_GENERIC)
-            .unwrap();
+    let compatibility = CompatibilityRecord::new(
+        selection(),
+        ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        crate::test_macos_minimum(),
+    )
+    .unwrap();
     let image = crate::compute_runtime_image_fingerprint_v1(image, patched, compatibility).unwrap();
     let final_objects = crate::FinalRuntimeObjectsV1::new(image, entry);
     (production, final_objects, defined_symbols, requirements)

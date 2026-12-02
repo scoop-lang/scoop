@@ -8,6 +8,8 @@ use scoop_toolchain::{CToolchainOptions, ResolvedTargetProfile};
 
 #[derive(Parser)]
 struct Arguments {
+    #[command(flatten)]
+    deployment: scoop_toolchain::AppleDeploymentOptions,
     #[arg(long)]
     enable_gc_stress: bool,
     #[arg(long)]
@@ -32,6 +34,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args = Arguments::parse();
     let tools = CToolchainOptions {
         compiler: args.cc,
+        deployment: args.deployment,
         native_sysroot: args.native_sysroot,
         ..Default::default()
     };

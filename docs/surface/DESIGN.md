@@ -279,7 +279,7 @@ Keyboard／ModifiersChanged 可用于快捷键与编辑命令；文本仅由 Tex
 
 绘图采用 Skia Ganesh Metal，段落采用共享 SkParagraph；系统字体用 Skia 的 CoreText font manager。选择 Ganesh 是为了先完成当前实际 Metal 接入，不同时实施 Graphite／Dawn 或另一套软件窗口 renderer。CPU RasterSurface 仍是 graphics 的真实离屏能力。
 
-使用 CAMetalDisplayLink，它从 macOS 14 提供与 CAMetalLayer 关联的更新、drawable 及预测时间。本仓库当前[发行配置](../../scripts/release.toml)为 macOS 27.0.1／SDK 27.0，两个 Darwin target 都沿用该基线；不能由 API 最低版本推导 Scoop 已支持旧系统。
+使用 CAMetalDisplayLink 获取与 CAMetalLayer 关联的更新、drawable 及预测时间。该 API 从 macOS 14 提供，两个 Darwin 目标库的最低部署版本均为 macOS 15.0。[发行配置](../../scripts/release.toml)
 
 当前 SDK 声明已经核实：CAMetalDisplayLink 提供 addToRunLoop、paused、invalidate；Update 提供 drawable、targetTimestamp、targetPresentationTimestamp。Skia Metal backend 的 GrMTLHandle 是 `const void*`，可由纯 C++ 持有。这允许继续使用现有 `.m` + `.cpp` 构建边界。
 

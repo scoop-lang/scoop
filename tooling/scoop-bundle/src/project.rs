@@ -143,6 +143,9 @@ pub fn prepare(args: &Args) -> Result<Input> {
         .args(["--profile", profile, "--message-format", "json"])
         .arg("--target-dir")
         .arg(&target_dir);
+    if let Some(version) = &args.macos_deployment_target {
+        build.args(["--macos-deployment-target", version]);
+    }
     if let Some(target) = &args.target {
         build.args(["--target", target]);
     }

@@ -1,0 +1,3 @@
+package dev.deployment
+
+fun main() { println(number().toString()) }

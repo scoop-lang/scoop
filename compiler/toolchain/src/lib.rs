@@ -12,6 +12,8 @@ pub use compiler_inputs::{CompileTimeInputs, compiler_inputs_current};
 pub const VERSION: &str = env!("SCOOP_BUILD_VERSION");
 include!(concat!(env!("OUT_DIR"), "/deployment.rs"));
 
+mod apple_deployment;
+pub use apple_deployment::AppleDeploymentOptions;
 mod c_bridge;
 mod c_bridge_invocation;
 pub use c_bridge_invocation::{

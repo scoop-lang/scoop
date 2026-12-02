@@ -1,5 +1,6 @@
 version = "0.0.0-dev"
 llvm = "22.1.8"
+macos_host_minimum = "27.0.1"
 rust_windows = "1.99.1"
 llvm_mingw = "20260616"
 openssl = "3.5.9"
@@ -47,13 +48,13 @@ ios = [
 
 [targets.aarch64-apple-darwin]
 cpu = "generic"
-minimum_os = "27.0.1"
+minimum_os = "15.0"
 sdk = "27.0"
 build_system = "macOS 27.0.1"
 
 [targets.x86_64-apple-darwin]
 cpu = "x86-64"
-minimum_os = "27.0.1"
+minimum_os = "15.0"
 sdk = "27.0"
 build_system = "macOS 27.0.1 (Rosetta on Apple Silicon)"
 

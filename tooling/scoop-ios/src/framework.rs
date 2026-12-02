@@ -39,6 +39,7 @@ pub fn build(manifest: &Path) -> Result<()> {
     let sysroot = PathBuf::from(setting("SCOOP_SYSROOT")?);
     let temporary = PathBuf::from(setting("TARGET_TEMP_DIR")?).join("scoop");
     let binary = temporary.join("ScoopApp");
+    let minimum = setting("IPHONEOS_DEPLOYMENT_TARGET")?;
     let mut command = Command::new(tools::driver()?);
     command
         .arg("--sysroot")
@@ -50,6 +51,8 @@ pub fn build(manifest: &Path) -> Result<()> {
             target,
             "--profile",
             profile,
+            "--ios-deployment-target",
+            &minimum,
             "--native-sysroot",
             &setting("SDKROOT")?,
             "--install-name",
@@ -75,7 +78,7 @@ pub fn build(manifest: &Path) -> Result<()> {
     let metadata = FrameworkInfo {
         bundle_id: format!("{}.scoop", setting("PRODUCT_BUNDLE_IDENTIFIER")?),
         platform,
-        minimum: setting("IPHONEOS_DEPLOYMENT_TARGET")?,
+        minimum,
         version: setting("MARKETING_VERSION")?,
         build: setting("CURRENT_PROJECT_VERSION")?,
     };

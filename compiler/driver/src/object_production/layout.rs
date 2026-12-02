@@ -15,6 +15,7 @@ pub(crate) use verification::prepare;
 
 pub(crate) struct PreparedLayoutObjects {
     pub(crate) target_selection: ValidatedLirTargetSelection,
+    apple_minimum_os: Option<scoop_lir::DarwinPackedVersionV1>,
     pub(crate) foundation: ConeLirFoundation,
     pub(crate) production: ConeProductionSectionV2,
     pub(crate) builtins: VerifiedBuiltinObjectStrongRelocationSetV1,

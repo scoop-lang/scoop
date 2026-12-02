@@ -135,6 +135,7 @@ pub struct CompatibilityRecord {
     language_abi: LanguageAbiFingerprint,
     runtime_abi: RuntimeAbiFingerprint,
     mangling_schema: ManglingSchemaIdentity,
+    apple_minimum_os: Option<scoop_lir::DarwinPackedVersionV1>,
     target_profile: TargetProfileWireId,
     target_fingerprint: TargetProfileFingerprint,
     backend_profile: BackendProfileWireId,
@@ -148,6 +149,7 @@ impl CompatibilityRecord {
     pub fn new(
         selection: ValidatedLirTargetSelection,
         artifact_profile: ArtifactCapabilityProfile,
+        apple_minimum_os: Option<scoop_lir::DarwinPackedVersionV1>,
     ) -> Result<Self, HashError> {
         let descriptor = IdentityAbiDescriptor::current()?;
         let target = selection.target();
@@ -157,6 +159,7 @@ impl CompatibilityRecord {
             runtime_abi: descriptor.runtime_abi(),
             mangling_schema: descriptor.mangling_schema(),
             target_profile: target.wire_id(),
+            apple_minimum_os,
             target_fingerprint: target.fingerprint()?,
             backend_profile: backend.wire_id(),
             backend_fingerprint: backend.fingerprint()?,
@@ -176,6 +179,10 @@ impl CompatibilityRecord {
 
     pub const fn mangling_schema(&self) -> ManglingSchemaIdentity {
         self.mangling_schema
+    }
+
+    pub const fn apple_minimum_os(&self) -> Option<scoop_lir::DarwinPackedVersionV1> {
+        self.apple_minimum_os
     }
 
     pub const fn target_profile(&self) -> &TargetProfileWireId {
@@ -209,7 +216,7 @@ impl CompatibilityRecord {
 
 impl WireEncode for CompatibilityRecord {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        encoder.map(14)?;
+        encoder.map(15)?;
         encoder.field(1)?;
         self.language_abi.encode(encoder)?;
         encoder.field(2)?;
@@ -239,7 +246,11 @@ impl WireEncode for CompatibilityRecord {
         encoder.field(13)?;
         self.artifact_profile.encode(encoder)?;
         encoder.field(14)?;
-        self.artifact_profile_fingerprint.encode(encoder)
+        self.artifact_profile_fingerprint.encode(encoder)?;
+        encoder.field(15)?;
+        encoder.unsigned(u64::from(
+            self.apple_minimum_os.map_or(0, |version| version.packed()),
+        ))
     }
 }
 
@@ -249,6 +260,11 @@ fn encode_initial_schema(
 ) -> Result<(), scoop_wire::cbor::EncodeError> {
     encoder.field(field)?;
     encoder.unsigned(INITIAL_SCHEMA)
+}
+
+#[cfg(test)]
+pub(crate) fn test_macos_minimum() -> Option<scoop_lir::DarwinPackedVersionV1> {
+    Some(scoop_lir::DarwinPackedVersionV1::from_components(15, 0, 0).unwrap())
 }
 
 #[cfg(test)]
@@ -290,11 +306,12 @@ mod tests {
         let record = CompatibilityRecord::new(
             scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
             ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+            crate::test_macos_minimum(),
         )
         .unwrap();
         let encoded = encode(&record).unwrap();
 
-        assert_eq!(encoded[0], 0xae);
+        assert_eq!(encoded[0], 0xaf);
         assert_eq!(
             record.target_fingerprint().to_string(),
             "80dc53948c3c991a0ee6c01cec8b8ade9ff0e2eb0e8a44b885ae0ec34b2a1637"

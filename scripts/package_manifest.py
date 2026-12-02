@@ -37,11 +37,14 @@ def write(path, manifest):
 def host_entry(host, release):
     info = host_definition(host)
     targets = info["distribution_targets"]
+    requirements = release["targets"][info["default_target"]].copy()
+    if info["system"] == "Darwin":
+        requirements["minimum_os"] = release["macos_host_minimum"]
     entry = {
         "bin": "bin-" + host,
         "default-target": info["default_target"],
         "targets": targets,
-        "requirements": release["targets"][info["default_target"]],
+        "requirements": requirements,
     }
     if ios := [name for name in targets if name in IOS_TARGETS]:
         entry["ios"] = ios

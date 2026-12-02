@@ -1,10 +1,10 @@
 //! Deterministic archive assembly for the cross-Cone layout strong profile.
 
 use crate::{
-    ArtifactCapabilityProfile, ArtifactFingerprint, BootstrapManifest, CanonicalSlibArchive,
-    CompatibilityRecord, ConeRecord, CrossConeLayoutCodeDataV1, DependencyRecord,
-    FingerprintAvailability, LinkIdentityClosureSectionV1, ProducerRecord,
-    SemanticFingerprintRecord, UncompressedObjectMember,
+    ArtifactFingerprint, BootstrapManifest, CanonicalSlibArchive, ConeRecord,
+    CrossConeLayoutCodeDataV1, DependencyRecord, FingerprintAvailability,
+    LinkIdentityClosureSectionV1, ProducerRecord, SemanticFingerprintRecord,
+    UncompressedObjectMember,
 };
 use scoop_lir::{ConeLirFoundation, ValidatedLirTargetSelection};
 
@@ -95,11 +95,13 @@ impl AssembledCrossConeLayoutArtifactV1 {
         let (code, link_support) = layout_code.into_parts();
 
         let target_selection = code.undefined_symbols().selection();
-        let compatibility = CompatibilityRecord::new(
-            target_selection,
-            ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
-        )
-        .map_err(CrossConeLayoutArtifactWriteError::Compatibility)?;
+        let compatibility = code
+            .production()
+            .link_objects()
+            .final_objects()
+            .runtime_image()
+            .compatibility()
+            .clone();
         let mut link_identity_closure =
             LinkIdentityClosureSectionV1::from_verified_layout_code(&code);
         if let Some(dependencies) = dependencies {

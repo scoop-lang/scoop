@@ -193,6 +193,12 @@ def environment(repo, work, fixtures, args):
         if args.native_sysroot
         else [],
     }
+    if apple is not None:
+        common["deployment_option"] = (
+            "--macos-deployment-target"
+            if target_definition["os"] == "darwin"
+            else "--ios-deployment-target"
+        )
     if args.cc:
         # Keep the invocation name used to locate the paired C++ driver.
         common["compile_args"] += ["--cc", str(args.cc.absolute())]

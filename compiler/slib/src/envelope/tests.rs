@@ -41,6 +41,7 @@ fn manifest(members: &[SlibMember]) -> BootstrapManifest {
         CompatibilityRecord::new(
             selection(),
             crate::ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+            crate::test_macos_minimum(),
         )
         .unwrap(),
         ConeRecord::new(

@@ -98,8 +98,8 @@ impl SwiftBuildRequest {
             .env()
             .iter()
             .map(String::as_str)
+            .filter(|key| *key != platform.deployment_variable())
             .chain([
-                platform.deployment_variable(),
                 "DEVELOPER_DIR",
                 "TOOLCHAINS",
                 "SDKROOT",
@@ -120,12 +120,13 @@ impl SwiftBuildRequest {
         let package_key = build_record::fingerprint(&path(&package)?)?;
         // Layout is deliberately absent: a framework can reuse the same product.
         let key = build_record::fingerprint(&(
-            7u32,
+            8u32,
             path(&package)?,
             library.product().as_str(),
             library.linkage(),
             (
                 target.canonical_triple(),
+                target.apple_minimum_os().map(|version| version.packed()),
                 target.compiler(),
                 target.native_sysroot(),
                 target.cxx_compiler(),

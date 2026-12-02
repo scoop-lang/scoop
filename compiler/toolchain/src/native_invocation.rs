@@ -27,11 +27,15 @@ impl ResolvedInvocation {
         })
     }
 
-    pub(crate) fn into_target(self, triple: &str) -> Result<ResolvedTargetProfile, ToolchainError> {
+    pub(crate) fn into_target(
+        self,
+        triple: &str,
+        minimum: Option<scoop_lir::DarwinPackedVersionV1>,
+    ) -> Result<ResolvedTargetProfile, ToolchainError> {
         let target = crate::registry::select_target(triple)?;
         Ok(ResolvedTargetProfile::from_c_toolchain(
             target,
-            self.invocation.into_invocation(target.target())?,
+            self.invocation.into_invocation(target.target(), minimum)?,
         )?
         .with_native_drivers(
             self.native_c
@@ -57,12 +61,14 @@ pub(crate) fn resolve(
     let selection = crate::registry::select_target(triple)?;
     let target = selection.target();
     let definition = scoop_target_data::definition(target.id()).expect("selected target");
+    let minimum = options.deployment.minimum_os(target)?;
     let invocation = match definition.os {
         scoop_target_data::TargetOs::Darwin | scoop_target_data::TargetOs::Ios => {
             crate::c_bridge::probe_system_c_bridge_toolchain(
                 target,
                 options.compiler.as_deref(),
                 options.native_sysroot.as_deref(),
+                minimum.expect("Apple targets have a deployment baseline"),
             )?
         }
         scoop_target_data::TargetOs::Hmos => crate::hmos::resolve(target, options)?,

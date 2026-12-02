@@ -9,6 +9,7 @@ fn parallel_translation_units_preserve_object_bytes_order_and_input_observations
         prepare_native_objects(
             &manifest,
             target().lir_target(),
+            target().apple_minimum_os(),
             || Ok(target()),
             OptimizationMode::Debug,
             &crate::development_runtime_root(),
@@ -45,6 +46,7 @@ fn parallel_failures_report_the_first_source_and_leave_no_partial_outputs() {
         let failure = prepare_native_objects(
             &manifest,
             target().lir_target(),
+            target().apple_minimum_os(),
             || Ok(target()),
             OptimizationMode::Debug,
             &crate::development_runtime_root(),
@@ -110,6 +112,7 @@ fn object_records_reuse_outputs_and_follow_actual_header_changes() {
         prepare_native_objects(
             &manifest,
             target().lir_target(),
+            target().apple_minimum_os(),
             || {
                 resolutions.set(resolutions.get() + 1);
                 Ok(target())
@@ -171,6 +174,7 @@ fn quoted_macro_include_observes_its_own_directory() {
         prepare_native_objects(
             &manifest,
             target().lir_target(),
+            target().apple_minimum_os(),
             || Ok(target()),
             OptimizationMode::Debug,
             &crate::development_runtime_root(),
@@ -202,6 +206,7 @@ fn native_compilation_failure_does_not_publish_a_record() {
         prepare_native_objects(
             &manifest,
             target().lir_target(),
+            target().apple_minimum_os(),
             || Ok(target()),
             OptimizationMode::Debug,
             &crate::development_runtime_root(),

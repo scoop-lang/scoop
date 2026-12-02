@@ -8,7 +8,7 @@
 python3 scripts/build_external_command.py scoop-bundle --sysroot ./sysroot
 
 # Installed toolchain.
-scoop bundle ./my-application --format app
+scoop bundle ./my-application --format app --macos-deployment-target 15.0
 
 # Development checkout with explicitly paired tools.
 SCOOP_SYSROOT="$PWD/sysroot" target/release/scoop bundle \

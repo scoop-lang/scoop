@@ -53,6 +53,7 @@ impl PreparedLayoutObjects {
         let compatibility = slib::CompatibilityRecord::new(
             self.target_selection,
             ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+            self.apple_minimum_os,
         )
         .map_err(BuiltinObjectProductionError::Compatibility)?;
         let image = slib::compute_runtime_image_fingerprint_v2(image, registrations, compatibility)

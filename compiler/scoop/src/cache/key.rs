@@ -12,7 +12,7 @@ use scoop_wire::{Encoder, HashError, WireEncode, domain_separated_cbor_hash};
 mod testing;
 pub use testing::TestCompileConfiguration;
 
-const CACHE_KEY_DOMAIN: &str = "scoop-cone-compile-cache-v14";
+const CACHE_KEY_DOMAIN: &str = "scoop-cone-compile-cache-v15";
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct ConeCompileCacheKeyV1([u8; 32]);
@@ -224,6 +224,7 @@ pub struct ConeCompileCacheInputV1 {
     dependencies: Vec<CompileDependencyInputV1>,
     lir_target: TargetProfileFingerprint,
     backend: BackendProfileFingerprint,
+    apple_minimum_os: Option<scoop_lir::DarwinPackedVersionV1>,
     optimization: scoop_lir::OptimizationMode,
     debug_info: scoop_lir::DebugInfoLevel,
     purpose: CompilationPurpose,
@@ -237,6 +238,7 @@ impl ConeCompileCacheInputV1 {
         dependencies: Vec<CompileDependencyInputV1>,
         lir_target: TargetProfileFingerprint,
         backend: BackendProfileFingerprint,
+        apple_minimum_os: Option<scoop_lir::DarwinPackedVersionV1>,
     ) -> Self {
         Self {
             cone,
@@ -245,6 +247,7 @@ impl ConeCompileCacheInputV1 {
             dependencies,
             lir_target,
             backend,
+            apple_minimum_os,
             optimization: scoop_lir::OptimizationMode::Debug,
             debug_info: scoop_lir::DebugInfoLevel::None,
             purpose: CompilationPurpose::Production,
@@ -289,7 +292,7 @@ impl ConeCompileCacheInputV1 {
 
 impl WireEncode for ConeCompileCacheInputV1 {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        encoder.map(10)?;
+        encoder.map(11)?;
         encoder.field(1)?;
         encoder.unsigned(1)?;
         encoder.field(2)?;
@@ -309,7 +312,11 @@ impl WireEncode for ConeCompileCacheInputV1 {
         encoder.field(9)?;
         self.purpose.encode(encoder)?;
         encoder.field(10)?;
-        self.debug_info.encode(encoder)
+        self.debug_info.encode(encoder)?;
+        encoder.field(11)?;
+        encoder.unsigned(u64::from(
+            self.apple_minimum_os.map_or(0, |version| version.packed()),
+        ))
     }
 }
 

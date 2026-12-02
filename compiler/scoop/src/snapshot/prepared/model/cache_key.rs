@@ -96,6 +96,7 @@ impl PreparedBuildGraph {
             dependencies,
             lir_target,
             backend,
+            self.native_target().apple_minimum_os(),
         )
         .with_optimization(self.context.optimization)
         .with_debug_info(self.context.debug_info)

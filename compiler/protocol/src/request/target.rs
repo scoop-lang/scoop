@@ -1,3 +1,4 @@
+use scoop_lir::DarwinPackedVersionV1;
 use scoop_wire::{Decoder, Encoder, WireDecode, WireEncode, WireError};
 
 use crate::path::DecodedHostPathCarrier;
@@ -7,6 +8,7 @@ use crate::{HostPathCarrier, ProtocolValidationError};
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TargetSelectionRequestV1 {
     canonical_triple: String,
+    apple_minimum_os: Option<DarwinPackedVersionV1>,
     toolchain: ToolchainSelection<HostPathCarrier>,
     sysroot: Option<HostPathCarrier>,
 }
@@ -33,6 +35,7 @@ impl TargetSelectionRequestV1 {
         }
         Ok(Self {
             canonical_triple,
+            apple_minimum_os: None,
             toolchain: ToolchainSelection::Discover {
                 compiler: None,
                 native_sysroot: None,
@@ -67,6 +70,15 @@ impl TargetSelectionRequestV1 {
     pub fn with_resolved_toolchain(mut self, record: Vec<u8>) -> Self {
         self.toolchain = ToolchainSelection::Resolved(record);
         self
+    }
+
+    pub fn with_apple_minimum_os(mut self, minimum: Option<DarwinPackedVersionV1>) -> Self {
+        self.apple_minimum_os = minimum;
+        self
+    }
+
+    pub fn apple_minimum_os(&self) -> Option<DarwinPackedVersionV1> {
+        self.apple_minimum_os
     }
 
     pub fn canonical_triple(&self) -> &str {
@@ -118,6 +130,7 @@ impl WireEncode for TargetSelectionRequestV1 {
             &self.canonical_triple,
             &self.toolchain,
             &self.sysroot,
+            self.apple_minimum_os,
         )
     }
 }
@@ -125,18 +138,21 @@ impl WireEncode for TargetSelectionRequestV1 {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) struct DecodedTargetSelectionRequestV1 {
     triple: String,
+    apple_minimum_os: Option<DarwinPackedVersionV1>,
     toolchain: ToolchainSelection<DecodedHostPathCarrier>,
     sysroot: Option<DecodedHostPathCarrier>,
 }
 
 impl DecodedTargetSelectionRequestV1 {
     pub(super) fn validate(self) -> Result<TargetSelectionRequestV1, ProtocolValidationError> {
-        let request = TargetSelectionRequestV1::new(self.triple)?.with_sysroot(
-            self.sysroot
-                .map(DecodedHostPathCarrier::validate)
-                .transpose()
-                .map_err(ProtocolValidationError::HostPath)?,
-        );
+        let request = TargetSelectionRequestV1::new(self.triple)?
+            .with_apple_minimum_os(self.apple_minimum_os)
+            .with_sysroot(
+                self.sysroot
+                    .map(DecodedHostPathCarrier::validate)
+                    .transpose()
+                    .map_err(ProtocolValidationError::HostPath)?,
+            );
         Ok(match self.toolchain {
             ToolchainSelection::Resolved(record) => request.with_resolved_toolchain(record),
             ToolchainSelection::Discover {
@@ -163,7 +179,13 @@ impl DecodedTargetSelectionRequestV1 {
 
 impl WireEncode for DecodedTargetSelectionRequestV1 {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        encode(encoder, &self.triple, &self.toolchain, &self.sysroot)
+        encode(
+            encoder,
+            &self.triple,
+            &self.toolchain,
+            &self.sysroot,
+            self.apple_minimum_os,
+        )
     }
 }
 
@@ -172,8 +194,9 @@ fn encode<P: WireEncode>(
     triple: &str,
     toolchain: &ToolchainSelection<P>,
     sysroot: &Option<P>,
+    minimum: Option<DarwinPackedVersionV1>,
 ) -> Result<(), scoop_wire::cbor::EncodeError> {
-    encoder.map(3)?;
+    encoder.map(4)?;
     encoder.field(1)?;
     encoder.text(triple)?;
     encoder.field(2)?;
@@ -196,7 +219,9 @@ fn encode<P: WireEncode>(
         }
     }?;
     encoder.field(3)?;
-    encode_path(encoder, sysroot)
+    encode_path(encoder, sysroot)?;
+    encoder.field(4)?;
+    encoder.unsigned(u64::from(minimum.map_or(0, DarwinPackedVersionV1::packed)))
 }
 
 fn encode_path(
@@ -212,7 +237,7 @@ fn encode_path(
 
 impl WireDecode for DecodedTargetSelectionRequestV1 {
     fn decode(decoder: &mut Decoder<'_>) -> Result<Self, WireError> {
-        decoder.expect_map(3)?;
+        decoder.expect_map(4)?;
         Ok(Self {
             triple: decoder.field(1, Decoder::owned_text)?,
             toolchain: decoder.field(2, |d| {
@@ -236,6 +261,7 @@ impl WireDecode for DecodedTargetSelectionRequestV1 {
                 }
             })?,
             sysroot: decoder.field(3, decode_path)?,
+            apple_minimum_os: DarwinPackedVersionV1::new(decoder.field(4, Decoder::u32)?).ok(),
         })
     }
 }

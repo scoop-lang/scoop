@@ -55,6 +55,13 @@ class ManifestTests(unittest.TestCase):
             ),
         )
 
+    def test_macos_host_and_target_components_report_their_own_minimum_os(self):
+        for target in ("aarch64-apple-darwin", "x86_64-apple-darwin"):
+            host = package_manifest.host_entry(target, self.release)
+            component = target_entry(target, True, self.release)
+            self.assertEqual(host["requirements"]["minimum_os"], self.release["macos_host_minimum"])
+            self.assertEqual(component["requirements"]["minimum_os"], "15.0")
+
     def test_release_references_shared_tools_vendor_and_one_producer_per_target(self):
         manifest = package_manifest.merge(self.paths.values())
         self.assertEqual(set(manifest["hosts"]), set(self.hosts))

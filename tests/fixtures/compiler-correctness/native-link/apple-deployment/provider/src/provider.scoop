@@ -1,0 +1,3 @@
+package dev.deployment
+
+public fun number(): Int = 42

@@ -43,9 +43,12 @@ pub(crate) fn verified_layout_code_link_object_members()
         registrations.static_storages().clone(),
         initializations,
     );
-    let compatibility =
-        CompatibilityRecord::new(selection(), ArtifactCapabilityProfile::CROSS_CONE_GENERIC)
-            .unwrap();
+    let compatibility = CompatibilityRecord::new(
+        selection(),
+        ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        crate::test_macos_minimum(),
+    )
+    .unwrap();
     let image = crate::compute_runtime_image_fingerprint_v2(
         previous_image.image().clone(),
         patched,

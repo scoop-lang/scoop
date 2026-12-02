@@ -84,6 +84,7 @@ pub(super) fn execute(
     let target = scoop_toolchain::CToolchainOptions {
         sysroot: Some(sysroot.clone()),
         compiler: args.cc,
+        deployment: Default::default(),
         cxx_compiler: args.cxx,
         native_sysroot: args
             .native_sysroot

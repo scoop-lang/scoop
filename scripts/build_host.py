@@ -334,8 +334,7 @@ def build_locked(args, release, work, python):
         CARGO_TARGET_DIR=os.environ.get("CARGO_TARGET_DIR", str(work / "cargo")),
     )
     if host_system == "Darwin":
-        host_target, _ = native_target_for_host(args.host)
-        environment["MACOSX_DEPLOYMENT_TARGET"] = release["targets"][host_target]["minimum_os"]
+        environment["MACOSX_DEPLOYMENT_TARGET"] = release["macos_host_minimum"]
     if windows:
         package_windows.host_environment(args, environment)
     if args.llvm_source is None:

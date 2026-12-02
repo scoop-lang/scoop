@@ -8,6 +8,7 @@ use crate::{FinalLinkOptions, ToolchainError, ValidatedFinalLinkProfile};
 
 #[derive(Clone, Debug, Default)]
 pub struct CToolchainOptions {
+    pub deployment: crate::AppleDeploymentOptions,
     pub compiler: Option<PathBuf>,
     pub cxx_compiler: Option<PathBuf>,
     pub native_sysroot: Option<PathBuf>,
@@ -82,6 +83,13 @@ impl ResolvedTargetProfile {
 
     pub const fn lir_target_selection(&self) -> ValidatedLirTargetSelection {
         self.lir_target
+    }
+
+    pub fn apple_minimum_os(&self) -> Option<scoop_lir::DarwinPackedVersionV1> {
+        self.c_bridge_toolchain
+            .profile()
+            .contract()
+            .apple_minimum_os()
     }
 
     pub const fn backend(&self) -> BackendProfile {

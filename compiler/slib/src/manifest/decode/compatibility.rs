@@ -18,6 +18,7 @@ pub(super) struct DecodedCompatibilityRecord {
     mangling_schema: String,
     target_profile: DecodedCapabilityId,
     target_fingerprint: Digest256,
+    apple_minimum_os: u32,
     backend_profile: DecodedCapabilityId,
     backend_fingerprint: Digest256,
     hir_schema: u32,
@@ -33,9 +34,9 @@ impl DecodedCompatibilityRecord {
         self,
         selection: ValidatedLirTargetSelection,
     ) -> Result<CompatibilityRecord, CompatibilityValidationError> {
-        if scoop_target_data::selection(selection.target().id()) != Some(selection) {
-            return Err(CompatibilityValidationError::UnsupportedSelection);
-        }
+        let target = scoop_target_data::definition(selection.target().id())
+            .filter(|target| target.selection == selection)
+            .ok_or(CompatibilityValidationError::UnsupportedSelection)?;
         require_schema(CompatibilitySchemaKind::Identity, self.identity_schema)?;
         require_schema(CompatibilitySchemaKind::Hir, self.hir_schema)?;
         require_schema(CompatibilitySchemaKind::Mir, self.mir_schema)?;
@@ -50,7 +51,11 @@ impl DecodedCompatibilityRecord {
         let profile = ArtifactCapabilityProfile::from_id(&artifact_profile)
             .expect("every refined artifact profile is registered");
 
-        let expected = CompatibilityRecord::new(selection, profile)
+        let minimum = scoop_lir::DarwinPackedVersionV1::new(self.apple_minimum_os).ok();
+        if target.apple_platform().is_some() != minimum.is_some() {
+            return Err(CompatibilityValidationError::DeploymentPlatform);
+        }
+        let expected = CompatibilityRecord::new(selection, profile, minimum)
             .map_err(CompatibilityValidationError::Hash)?;
         if self.mangling_schema != ManglingSchemaIdentity.canonical_name() {
             return Err(CompatibilityValidationError::ManglingSchema {
@@ -137,7 +142,7 @@ impl DecodedCompatibilityRecord {
 
 impl WireEncode for DecodedCompatibilityRecord {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        encoder.map(14)?;
+        encoder.map(15)?;
         encoder.field(1)?;
         self.language_abi.encode(encoder)?;
         encoder.field(2)?;
@@ -161,13 +166,14 @@ impl WireEncode for DecodedCompatibilityRecord {
         encoder.field(13)?;
         self.artifact_profile.encode(encoder)?;
         encoder.field(14)?;
-        self.artifact_profile_fingerprint.encode(encoder)
+        self.artifact_profile_fingerprint.encode(encoder)?;
+        encode_u32_field(encoder, 15, self.apple_minimum_os)
     }
 }
 
 impl WireDecode for DecodedCompatibilityRecord {
     fn decode(decoder: &mut Decoder<'_>) -> Result<Self, WireError> {
-        decoder.expect_map(14)?;
+        decoder.expect_map(15)?;
         Ok(Self {
             language_abi: decoder.field(1, Digest256::decode)?,
             runtime_abi: decoder.field(2, Digest256::decode)?,
@@ -183,6 +189,7 @@ impl WireDecode for DecodedCompatibilityRecord {
             composite_identity_abi: decoder.field(12, Digest256::decode)?,
             artifact_profile: decoder.field(13, DecodedCapabilityId::decode)?,
             artifact_profile_fingerprint: decoder.field(14, Digest256::decode)?,
+            apple_minimum_os: decoder.field(15, Decoder::u32)?,
         })
     }
 }
@@ -255,6 +262,7 @@ impl fmt::Display for CompatibilityProfileKind {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum CompatibilityValidationError {
+    DeploymentPlatform,
     UnsupportedSelection,
     UnsupportedSchema {
         kind: CompatibilitySchemaKind,
@@ -284,6 +292,9 @@ pub enum CompatibilityValidationError {
 impl fmt::Display for CompatibilityValidationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::DeploymentPlatform => {
+                formatter.write_str("artifact minimum OS must be present exactly for Apple targets")
+            }
             Self::UnsupportedSelection => {
                 formatter.write_str("unsupported target/backend selection for artifact consumption")
             }

@@ -80,10 +80,36 @@ impl<'a> ProgramInputs<'a> {
                 "runtime target differs from final-link target",
             ));
         }
-        let target_os = scoop_target_data::definition(profile.target().id())
+        let definition = scoop_target_data::definition(profile.target().id())
             .filter(|definition| definition.selection.target() == profile.target())
-            .expect("validated final-link target")
-            .os;
+            .expect("validated final-link target");
+        let target_os = definition.os;
+        if let Some(platform) = definition.apple_platform() {
+            let selected = profile
+                .startup_toolchain()
+                .profile()
+                .contract()
+                .deployment()
+                .expect("Apple final-link profile")
+                .minimum_os();
+            for (artifact, _) in closure.artifacts() {
+                let manifest = artifact.manifest();
+                let required = manifest
+                    .compatibility()
+                    .apple_minimum_os()
+                    .expect("Apple artifact manifest");
+                if required > selected {
+                    return Err(error(
+                        scoop_source::DiagnosticCode::E2307,
+                        format!(
+                            "{} requires {} {required}, but the selected deployment is {selected}",
+                            manifest.cone().coordinate(),
+                            platform.name()
+                        ),
+                    ));
+                }
+            }
+        }
         let (declarations, libraries) = native::declarations::read(closure)?;
         let selected_names: BTreeSet<_> = libraries
             .values()
