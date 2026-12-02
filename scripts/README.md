@@ -202,6 +202,18 @@ python3 scripts/package_toolchain.py --scope host
 
 第一条命令生成指定目标的完整本地索引；省略 `--target` 时构建该宿主负责的全部目标。CI 分开执行共享作业和宿主作业。宿主各编译一次，Apple Silicon 同时生产供四个宿主复用的鸿蒙资源。运行 `release_smoke.py --dist DIR --work-dir DIR` 可以从归档验证安装、LSP、调试器、离线文档以及目标程序。[组件设计](../docs/distribution/COMPONENT-BUILD-DESIGN.md) · [发行索引](../docs/distribution/MANIFEST.md)
 
+已有组件可以直接组成局部安装索引。例如，只安装 Apple Silicon 的宿主和基础库时，汇总四个片段即可。
+
+```sh
+host=aarch64-apple-darwin
+dist=tmp/dist/scoop-0.0.0-dev
+python3 scripts/package_manifest.py --local --check-archives --output "$dist/base.toml" \
+  "$dist/manifest-bin-$host.toml" "$dist/manifest-tools.toml" \
+  "$dist/manifest-sources.toml" "$dist/manifest-lib-base-$host.toml"
+```
+
+需要目标 SDK 的平台同时传入 `manifest-native-<target>.toml`。加入 `lib-gui` 片段即可提供 GUI 二进制，加入某一 vendor 组的全部源码片段即可提供该组源码。[发行索引](../docs/distribution/MANIFEST.md)
+
 ## 从源码更新本地工具链
 
 可以从仓库根目录运行脚本。

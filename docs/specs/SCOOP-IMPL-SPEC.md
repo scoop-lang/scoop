@@ -10,7 +10,7 @@ Windows 的三个完整 target 分别使用 MSVC＋UCRT、LLVM-MinGW＋MSVCRT �
 
 宿主 LLVM 准备同时安装 LLVM／Clang 动态库、Rust 构建所需的 llvm-config／头文件、Clang／clang-cl／Clang++、LLD 及所需 LLVM 对象／归档／资源工具。LLVM 与 inkwell 均只启用实际使用的 AArch64／X86 backend，不引用未构建 target 的初始化入口。Windows x64 宿主采用 LLVM-MinGW UCRT 开发环境构建，Rust 宿主为 `x86_64-pc-windows-gnullvm`；宿主身份不覆盖应用选择的完整 Scoop target。Windows 使用原生 Ninja 和 `.exe`／DLL 布局，必需的宿主 LLVM／Clang、C++／unwind DLL 与实际引用它们的工具相邻安装；Darwin／Linux 保持各自的 rpath 与动态库规则。开发安装与运行期工具包的组装仍由维护脚本负责，普通编译不构建宿主 LLVM。
 
-发行工具链按宿主、共享工具和目标库构建。每个宿主的 bin 交付该机器上运行的 Scoop 原生命令、LLVM／LLDB／Python 和相应动态库。维护 SDK 另保留 llvm-config、开发头、静态库和 CMake exports。全局 tools 交付同一次构建的 VSIX、WASM 和编程 skill，sources 交付 Scoop 的内置 Cone、原生胶水、示例和 FFI 公开头。目标基础库和 GUI 库分别交付 release .slib 及该目标所需的原生链接输入，必要许可随组件交付。上游源码与补丁按 target 的 vendor-base／vendor-gui 选取，多个目标可共用同一源码归档。完整组成见[组件构建设计](../distribution/COMPONENT-BUILD-DESIGN.md)。
+发行工具链按宿主、共享工具和目标库构建。每个宿主的 bin 交付该机器上运行的 Scoop 原生命令、LLVM／LLDB／Python 和相应动态库。维护 SDK 另保留 llvm-config、开发头、静态库和 CMake exports。全局 tools 交付同一次构建的 VSIX、WASM 和编程 skill，sources 交付 Scoop 的内置 Cone、原生胶水、示例和 FFI 公开头。目标基础库和 GUI 库分别交付 release .slib 及该目标所需的原生链接输入，必要许可随组件交付。上游源码与补丁按 target 的 vendor-base／vendor-gui 选取，多个目标可共用同一源码归档。完整发行索引列出计划交付的组件。本地索引可只交付一个目标的基础库，独立提供已有的 GUI 二进制或完整的 vendor 源码组。完整组成见[组件构建设计](../distribution/COMPONENT-BUILD-DESIGN.md)。
 
 HMOS 的 lib-base、lib-gui 与 native 目标归档 是跨宿主公共组件，首批由 macOS ARM64 job 生产一次。所有已登记宿主的 bin 包包含对应宿主的 `scoop-hmos` 与 LLVM；最终发行清单为各宿主关联同一套 HMOS base / GUI / native 归档，不在每个宿主重复生产同名目标库。各 host 的清单片段记录其实际生产的组件，合并时以已成功生成的公共目标组件补齐宿主选择；缺少生产方的目标或归档应报错。默认桌面目标保持原有选择，添加 HMOS 时同时安装 base 和 native。
 

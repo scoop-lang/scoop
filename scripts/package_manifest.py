@@ -48,7 +48,7 @@ def host_entry(host, release):
     return entry
 
 
-def validate(manifest):
+def validate(manifest, *, local=False):
     if manifest["schema"] != 2:
         raise ValueError("Unsupported release manifest schema")
     if not manifest["hosts"]:
@@ -71,9 +71,11 @@ def validate(manifest):
             raise ValueError(f"Missing base for {target}")
         references.add(entry["base"])
         references.update(entry[key] for key in ("gui", "native") if key in entry)
-        if not entry.get("vendor-base") or bool(entry.get("gui")) != bool(entry.get("vendor-gui")):
+        if not local and (
+            not entry.get("vendor-base") or bool(entry.get("gui")) != bool(entry.get("vendor-gui"))
+        ):
             raise ValueError(f"Incomplete vendor selections for {target}")
-        references.update(entry["vendor-base"])
+        references.update(entry.get("vendor-base", []))
         references.update(entry.get("vendor-gui", []))
     if missing := references - manifest["archives"].keys():
         raise ValueError(f"Missing component archives: {', '.join(sorted(missing))}")
@@ -94,20 +96,29 @@ def merge(paths, *, local=False):
                     raise ValueError(f"Conflicting {section}.{key} in {path}")
                 combined[section][key] = value
     combined.update(tools="tools", sources="sources")
-    if "vendor-llvm" in combined["archives"]:
+    archives = combined["archives"]
+    if "vendor-llvm" in archives:
         combined["vendor-llvm"] = "vendor-llvm"
     if local:
+        for entry in combined["targets"].values():
+            if "gui" in entry and entry["gui"] not in archives:
+                del entry["gui"]
+            for source_group in ("vendor-base", "vendor-gui"):
+                if set(entry.get(source_group, ())).difference(archives):
+                    del entry[source_group]
         for selection in combined["hosts"].values():
             selection["targets"] = [
                 target for target in selection["targets"] if target in combined["targets"]
             ]
             ios = selection.pop("ios", [])
-            if ios and set(ios).issubset(selection["targets"]):
+            if ios and all(
+                target in selection["targets"] and "gui" in combined["targets"][target]
+                for target in ios
+            ):
                 selection["ios"] = ios
             if selection["targets"] and selection["default-target"] not in selection["targets"]:
                 selection["default-target"] = selection["targets"][0]
-    references = validate(combined)
-    archives = combined["archives"]
+    references = validate(combined, local=local)
     if local:
         combined["archives"] = {key: value for key, value in archives.items() if key in references}
     elif unused := archives.keys() - references:
@@ -119,7 +130,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument(
-        "--local", action="store_true", help="Limit host target lists to locally produced targets"
+        "--local",
+        action="store_true",
+        help="Include locally available targets and optional components",
     )
     parser.add_argument(
         "--check-archives",

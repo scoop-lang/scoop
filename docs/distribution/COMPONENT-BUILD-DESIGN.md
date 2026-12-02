@@ -99,7 +99,7 @@ vendor-gui = ["vendor-gui-common"]
 
 宿主提供 `VERSION`、`share/scoop/toolchain.toml`、受支持的 `targets.list` 和对应平台的 post-install。宿主说明字段可由仓库配置、Cone 清单和扩展版本生成。把现有 `<target>.list` 与 `<target>.gui.list` 分别随 base、gui 包交付，直接使用本次构建的有序清单。安装后只为已安装的目标和库生成文档。[POSIX post-install](../../scripts/distribution/post-install.sh) · [PowerShell post-install](../../scripts/distribution/post-install.ps1)
 
-CI 增设一个共享作业，构建一次 VSIX，制作 `tools`、`sources` 和本次发行用到的 vendor 源码归档。沿用现有四个宿主 runner，每个先构建一次宿主工具，再在同一 runner 上按其负责的目标运行所需步骤，直接复用本地开发 SDK。目标目录描述哪些宿主可以消费某目标，CI 为每份机器产物只安排一个生产者。单组件打包到写出自身片段即完成。本地安装汇总所选组合的片段，完整 release 汇总全部计划发布的组合。汇总作业核对引用后发布本次归档和固定 manifest，最后更新发行入口。[当前 CI](../../.github/workflows/release.yml) · [目标生产者](../../scripts/target_catalog.py) · [索引合并](../../scripts/package_manifest.py)
+CI 增设一个共享作业，构建一次 VSIX，制作 `tools`、`sources` 和本次发行用到的 vendor 源码归档。沿用现有四个宿主 runner，每个先构建一次宿主工具，再在同一 runner 上按其负责的目标运行所需步骤，直接复用本地开发 SDK。目标目录描述哪些宿主可以消费某目标，CI 为每份机器产物只安排一个生产者。单组件打包到写出自身片段即完成。本地索引可以只汇总宿主、共享工具和源码、目标 base 及必需的 native。GUI 二进制与两组 vendor 源码分别在其归档齐备时加入选择。完整 release 汇总全部计划发布的组合。汇总作业核对引用后发布本次归档和固定 manifest，最后更新发行入口。[当前 CI](../../.github/workflows/release.yml) · [目标生产者](../../scripts/target_catalog.py) · [索引合并](../../scripts/package_manifest.py)
 
 ## 6. 实施顺序与验收
 

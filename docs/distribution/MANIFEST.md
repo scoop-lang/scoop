@@ -42,6 +42,8 @@ sha256 = "<64 lowercase hex digits>"
 
 每个归档对应一个 `manifest-<组件 ID>.toml`。宿主片段声明可消费的目标，base 片段声明目标所需的其他组件。共享作业只生产一次 tools、sources 和原始 vendor 源码。鸿蒙目标的三个机器包由 Apple Silicon 生产，四个宿主引用相同的 ID。发布时按本次作业的清单收集归档及片段，检查发行身份、引用、文件和大小，最后更新固定索引。每个归档的 SHA-256 在生成时计算。[构建设计](COMPONENT-BUILD-DESIGN.md) · [发行工作流](../../.github/workflows/release.yml)
 
+本地按组件汇总时，`package_manifest.py --local` 需要宿主、tools、sources、所选目标的 base 和运行该目标所需的 native。GUI 二进制已归档即可列入索引，每组 vendor 源码所需的归档齐全后即可单独列入。iOS 整组在真机和模拟器的基础库与 GUI 都具备时提供。正式发行仍核对全部计划归档。
+
 官网镜像先上传归档，再发布 `versions/<版本>.toml`。最后更新的 `latest.toml` 是独立的指针格式。
 
 ```toml

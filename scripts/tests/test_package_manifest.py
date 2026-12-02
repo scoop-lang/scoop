@@ -71,6 +71,28 @@ class ManifestTests(unittest.TestCase):
             self.assertIn("vendor-base-common", row["vendor-base"])
         self.assertEqual(manifest["tools"], "tools")
 
+    def test_local_base_gui_and_vendor_can_be_assembled_independently(self):
+        target = "aarch64-apple-darwin"
+        components = ["bin-" + target, "tools", "sources", "lib-base-" + target]
+
+        def selected():
+            manifest = package_manifest.merge([self.paths[key] for key in components], local=True)
+            return manifest["targets"][target], set(manifest["archives"])
+
+        row, archives = selected()
+        self.assertEqual(archives, set(components))
+        self.assertTrue({"gui", "vendor-base", "vendor-gui"}.isdisjoint(row))
+        components.extend(["vendor-gui-common", "vendor-base-common"])
+        row, archives = selected()
+        self.assertEqual(row["vendor-gui"], ["vendor-gui-common"])
+        self.assertNotIn("gui", row)
+        self.assertNotIn("vendor-base-common", archives)
+        components.extend(["vendor-backtrace", "lib-gui-" + target])
+        row, archives = selected()
+        self.assertEqual(archives, set(components))
+        self.assertEqual(row["gui"], "lib-gui-" + target)
+        self.assertEqual(row["vendor-base"], ["vendor-base-common", "vendor-backtrace"])
+
     def test_complete_and_local_merges_detect_missing_planned_artifacts(self):
         missing = "lib-base-" + HMOS_TARGET
         with self.assertRaisesRegex(ValueError, "Missing target"):
@@ -80,6 +102,13 @@ class ManifestTests(unittest.TestCase):
         selected = {k: v for k, v in self.paths.items() if k != "lib-base-" + IOS_TARGETS[1]}
         local = package_manifest.merge(selected.values(), local=True)
         self.assertNotIn("ios", local["hosts"]["aarch64-apple-darwin"])
+        missing = "lib-gui-" + IOS_TARGETS[1]
+        selected = [path for key, path in self.paths.items() if key != missing]
+        with self.assertRaisesRegex(ValueError, "Missing component archives"):
+            package_manifest.merge(selected)
+        local = package_manifest.merge(selected, local=True)
+        self.assertNotIn("ios", local["hosts"]["aarch64-apple-darwin"])
+        self.assertNotIn("gui", local["targets"][IOS_TARGETS[1]])
         path = self.paths["tools"]
         data = tomllib.loads(path.read_text())
         data["revision"] = "another-revision"
