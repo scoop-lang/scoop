@@ -31,9 +31,10 @@ public class ShapeTheme internal constructor(
         options: SurfaceOptions,
         direction: LayoutDirection
     ): Style {
-        val part = surfaces.get(visual.kind)
-        val glass = options.style.glass.resolve(tokens.glassSurfaces.get(visual.role))
-        val background = when (options.style.background) {
+        val part = surfaces.get(visual.kind, visual.role)
+        val appearance = part.states.apply(part.style, visual.interaction).then(options.style)
+        val glass = appearance.glass.resolve(tokens.glassSurfaces.get(visual.role))
+        val background = when (appearance.background) {
             case Set(val value) -> value
 
             case Inherit -> {
@@ -59,8 +60,7 @@ public class ShapeTheme internal constructor(
             }
         }
         return physicalStyle(
-            options
-                .style
+            appearance
                 .resolve(
                     Style(
                         background = background,
@@ -84,7 +84,7 @@ public class ShapeTheme internal constructor(
         )
     }
     public override fun surfaceTextColor(visual: SurfaceVisual): Color = surfaces
-        .get(visual.kind)
+        .get(visual.kind, visual.role)
         .foreground
         .resolve(visual.interaction)
     public override fun surfaceMetrics(
@@ -92,14 +92,14 @@ public class ShapeTheme internal constructor(
         options: SurfaceOptions,
         direction: LayoutDirection
     ): SurfaceMetrics {
-        val part = surfaces.get(visual.kind)
-        val border = when (options.style.border) {
+        val part = surfaces.get(visual.kind, visual.role)
+        val appearance = part.states.apply(part.style, visual.interaction).then(options.style)
+        val border = when (appearance.border) {
             case Inherit -> part.metrics.borderInsets
             case Set(Some(val value)) -> value.resolve(direction).insets
             case Set(None) -> Insets()
         }
-        val corners = options
-            .style
+        val corners = appearance
             .corners
             .resolve(Corners.Physical(part.metrics.corners))
             .resolve(direction)
@@ -138,7 +138,7 @@ public class ShapeTheme internal constructor(
             outlineTheme(
                 outline,
                 visual.interaction,
-                options.focus ?: surfaces.get(visual.kind).focus,
+                options.focus ?: surfaces.get(visual.kind, visual.role).focus,
                 options.validation ?: tokens.validation
             ),
             surfaceStyle(visual, options, direction),

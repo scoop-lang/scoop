@@ -82,7 +82,12 @@ internal fun preferenceSurfaces(
     preferenceSurface(parts.plain, canvas, contrast, false, disabledOpacity),
     preferenceSurface(parts.action, canvas, contrast, true, disabledOpacity),
     preferenceSurface(parts.outlinedAction, canvas, contrast, false, disabledOpacity),
-    preferenceSurface(parts.elevated, canvas, contrast, false, disabledOpacity)
+    preferenceSurface(parts.elevated, canvas, contrast, false, disabledOpacity),
+    when (parts.input) {
+        case Some(val input) ->
+            Some(preferenceSurface(input, canvas, contrast, false, disabledOpacity))
+        case None -> None
+    }
 )
 
 private fun preferenceSurface(

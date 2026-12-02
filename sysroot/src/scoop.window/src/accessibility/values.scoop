@@ -23,7 +23,7 @@ public class SemanticNodeId internal constructor(
 /** Roles implemented by the initial native content provider. */
 public enum SemanticRole {
     Group, Text, Button, Checkbox, TextField, ScrollArea, ScrollBar, Switch, ToggleButton, RadioButton, RadioGroup, Image, List,
-    Link, Heading, Slider, ProgressBar, Menu, MenuItem, TabGroup, Tab, Dialog, Table, Cell, RowHeader, ColumnHeader, Disclosure, Separator, Row, Tree, TreeItem
+    Link, Heading, Slider, ProgressBar, Menu, MenuItem, TabGroup, Tab, Dialog, Table, Cell, RowHeader, ColumnHeader, Disclosure, Separator, Row, Tree, TreeItem, Toolbar
 }
 
 public enum SemanticSelectionMode {

@@ -54,7 +54,9 @@ SemanticRelations 还提供 `activeDescendant: SemanticDescendant?` 以及 rowHe
 
 ### 2.1 控件状态与数值范围
 
-角色还包括 Link、Heading、Slider、ProgressBar、Menu、MenuItem、TabGroup、Tab、Dialog、Table、Cell、RowHeader、ColumnHeader、Disclosure 与 Separator，用于实际存在的相应控件。角色本身不授予动作。SemanticProperties 的 selected／expanded 为可选布尔值，None 表示不适用；invalid、busy、modal 默认 false，分别表达实际校验结果、业务忙碌与真实模态边界，不自动建立验证器、禁用控件或阻塞输入。headingLevel 为 1～6 的可选整数，仅用于 Heading；url 是 Link 的可选目标，不因提供 URL 自动执行导航。
+角色还包括 Link、Heading、Slider、ProgressBar、Menu、MenuItem、TabGroup、Tab、Dialog、Table、Cell、RowHeader、ColumnHeader、Disclosure、Separator 与 Toolbar，用于实际存在的相应控件。角色本身不授予动作。SemanticProperties 的 selected／expanded 为可选布尔值，None 表示不适用；invalid、busy、modal 默认 false，分别表达实际校验结果、业务忙碌与真实模态边界，不自动建立验证器、禁用控件或阻塞输入。headingLevel 为 1～6 的可选整数，仅用于 Heading；url 是 Link 的可选目标，不因提供 URL 自动执行导航。
+
+Toolbar 表达有序命令栏容器，子节点保留各自 Button／ToggleButton／MenuItem 的动作与实际状态，容器本身不自动生成焦点或选择。AppKit 映射 Toolbar，UIA 映射 ToolBar，AT-SPI 映射 ToolBar；iOS 使用已有的语义组容器。桥接角色编号为 31，沿同一节点父子、几何及退休合同。
 
 `SemanticValueRange(minimum, maximum, value, step = 0)` 表达有限数值，minimum ≤ value ≤ maximum、step ≥ 0。SemanticProperties.range 用于 Slider／ProgressBar／可调整 Separator 的实际数值；ProgressBar 的 None 表示进度未知，不伪造零进度。范围与文本 value 不同时发布。数值写入／增减只在真实 handler 存在时公布；请求不改变键盘焦点。范围、选择和展开变化发送相应原生通知，静止状态不重复通知。
 

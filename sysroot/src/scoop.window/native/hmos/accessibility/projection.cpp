@@ -143,7 +143,7 @@ bool fill(const Projection &p, int64_t number, Info *info,
       "Slider",     "Progress",  "Menu",    "MenuItem",  "Tabs",
       "TabContent", "Dialog",    "Grid",    "GridItem",  "Text",
       "Text",       "Button",    "Divider", "ListItem",  "List",
-      "ListItem"};
+      "ListItem", "Row"};
   const char *role =
       data.role >= 0 && data.role < static_cast<int>(std::size(roles))
           ? roles[data.role]

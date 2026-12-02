@@ -152,6 +152,8 @@ public class ThemeTokensBuilder internal constructor(initial: ThemeTokens) {
     public var glassSurfaces: GlassSurfaces = initial.glassSurfaces
     public var controlMetrics: ThemeControlMetrics = initial.controlMetrics
     public var controlThumb: StyleOverride = initial.controlThumb
+    public var sliderThumb: StyleOverride = initial.sliderThumb
+    public var sliderThumbStates: InteractionStyles = initial.sliderThumbStates
 
     public fun glassSurfaces(configure: GlassSurfacesBuilder.() -> Unit): Unit {
         glassSurfaces = glassSurfaces.copy(configure)
@@ -186,6 +188,8 @@ public class ThemeTokensBuilder internal constructor(initial: ThemeTokens) {
         textField = textField,
         glassSurfaces = glassSurfaces,
         controlMetrics = controlMetrics,
-        controlThumb = controlThumb
+        controlThumb = controlThumb,
+        sliderThumb = sliderThumb,
+        sliderThumbStates = sliderThumbStates
     )
 }
