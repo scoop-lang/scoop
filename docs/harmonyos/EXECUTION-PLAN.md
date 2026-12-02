@@ -173,7 +173,7 @@ DevEco Build / Run             scoop hmos build / run
 | E0：定稿规范和 SDK 基线 | T1；三份 spec、`compiler/target-data/targets.toml`；补充外部命令 / 工程构建合同。核对三平台 SDK、Hvigor、OHPM、Node、JRE、CMake / Ninja、HDC 的版本及可执行性。 | target、`when.os`、动态链接模式、SDK / 最低 API 和三平台依赖清楚；最小原生 NAPI 工程能在三平台构建，尽早闭合 Linux / Windows 工具问题。 |
 | E1：正式 target 和 LLVM / runtime | T2 / T3；`compiler/target-data`、`compiler/toolchain`、codegen / linker 相关枚举、runtime composition。接通 CRT、C++、unwind、TLS 和最终链接。 | 正常 CLI 以正式 target 产生 ARM64 PIE / native-app，在鸿蒙运行；不使用实验 wrapper 或 musl identity。 |
 | E2：第一批基础库 | T4 第一批；`prepare_sysroot.py`、`release.toml`、core / std / test 及必需原生后备。 | 从已准备 sysroot 消费 `.slib`；core、GC / EH / TLS / callback 等定向用例通过，后续模板只依赖已交付能力。 |
-| E3：scoop-hmos 和唯一默认模板 | 新增 `tooling/scoop-hmos/`、模板、CLI / 项目选择 / Hvigor / HDC 模块、独立 Cargo 测试及 `scripts/build_scoop_hmos.py`。先闭合一个真实工程，再完成三平台进程与路径差异。 | `new/generate/build/run` 可用；页面显示 Scoop 结果；IDE 与 CLI 都可在修改 Scoop 后重新构建；生成器保留作者文件，失败构建不安装旧产物。 |
+| E3：scoop-hmos 和唯一默认模板 | 新增 `tooling/scoop-hmos/`、模板、CLI / 项目选择 / Hvigor / HDC 模块、独立 Cargo 测试及 `python3 scripts/build_external_command.py scoop-hmos`。先闭合一个真实工程，再完成三平台进程与路径差异。 | `new/generate/build/run` 可用；页面显示 Scoop 结果；IDE 与 CLI 都可在修改 Scoop 后重新构建；生成器保留作者文件，失败构建不安装旧产物。 |
 | E4：各 host 安装交付和三平台 HAP | T6 / T7；`package_toolchain.py`、`package_manifest.py`、`target_catalog.py`、`release.toml`、发行 workflow、安装器集成测试。复用 `build_external_command.py` 构建工具。 | 六类已登记 host 完成目标工具链验证；三平台首批环境从安装包完成 HAP 构建和运行；目标组件可添加、更新、卸载并在新路径使用。 |
 | E5：补齐非 UI base 与材料 | T4 后续各组 / T5 / T8；原生依赖准备脚本、受影响 Cone、CLI 帮助、programming skill / 示例、使用及验收文档。首个可运行版本的文档随 E3 / E4 一起交付。 | 分组完成文本、系统、密码 / 压缩、异步 / 网络和终端能力；每项按真实 API 和测试登记，清楚区分最小 base 与完整 base。UI 另立后续阶段。 |
 
