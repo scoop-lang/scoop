@@ -158,7 +158,21 @@ def main():
     if b'"capabilities"' not in response.stdout:
         raise ValueError(f"Missing LSP initialize result: {response.stdout!r}")
     debugger = installed / "bin" / ("scoop-lldb.exe" if windows else "scoop-lldb")
-    subprocess.run([debugger, "--version"], check=True)
+    debugger_version = subprocess.check_output(
+        [
+            debugger,
+            "--batch",
+            "-o",
+            "script import lldb, scoop_lldb; print(lldb.SBDebugger.GetVersionString())",
+        ],
+        text=True,
+    )
+    if not any(
+        line.startswith("lldb version " + release["llvm"]) for line in debugger_version.splitlines()
+    ):
+        raise ValueError(
+            f"Unexpected version from the bundled LLDB Python module: {debugger_version}"
+        )
     default = manifest["hosts"][host]["default-target"]
     if "gui" in manifest["targets"][default]:
         check_graphics(driver, lsp, installed, default)
