@@ -262,6 +262,8 @@ fn tagged_repr(
     }
     Ok((
         lir::EnumRepr::Tagged {
+            tag: lir::IntegerWidth::from_bytes(geometry.tag_layout().byte_size())
+                .expect("enum geometry uses a machine integer tag"),
             variants,
             size: geometry.storage().size(),
             align: geometry.storage().alignment().get(),

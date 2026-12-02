@@ -110,6 +110,12 @@ macOS ARM64 release 中，`Left(String, Int)` 和 `Right(Int, String)` 的 paylo
 
 与 `d881e1282` 对照，各自重建 release core、std 和 JSON。macOS ARM64 的 `JsonNode.Record` 的对象引用与三个单字变体共用偏移 16，itab 位于 24。整值与元素步长 40 → 32 B，扫描偏移从 16、24 变为仅 16。5000 次解析与遍历的七组交错运行中位数 17.37 → 16.57 ms，校验和 215000。三次统计运行的中位分配量 47480096 → 45280096 B，扫描引用槽 6515 → 4576，minor 45 → 43 次。整程序 text 249828 → 250456 B，单次冷编译 11.02 → 10.38 s。跨 Cone debug／release 互调及独立 moving、minor 运行均通过。[JSON 基准](../../tests/benchmarks/small-values/json-tree/src/main.scoop)
 
+### 无字段 enum 窄 tag 的实施结果
+
+非空且没有任何变体携带字段的普通代数 enum 使用能容纳最大序号的无符号整数。macOS ARM64 的六变体 `JsonValueKind` 和 256 变体样例均为 1 B，257 变体样例为 2 B。跨 Cone 双向 debug／release 测试覆盖末项 255、256 的静态初值、按值传回、嵌套数组和模式判断。DWARF 的 `ByteTag::Tag`、`WideTag::Tag` 也分别为 1、2 B。含字段的普通代数 enum、整型 enum、niche enum 各用原有表示。native callback 的状态码按目标 tag 宽度转换。[边界用例](../../tests/fixtures/compiler-correctness/small-values/narrow-tags/consumer/src/main.scoop) · [布局和 LLVM 类型](../../compiler/codegen/src/llvm_types.rs)
+
+与 `83238e2a4` 对照，同一数组程序创建 1000001 个 JSON 种类值并遍历 32 轮。数组步长 8 → 1 B，GC 统计总分配 8000216 → 1000216 B。预热后七组交错运行的中位数 40.73 → 43.27 ms；独立 31 组为 41.50 → 43.59 ms，两组的校验和均为 6400032。这个负载以约 5%～6% 的端到端耗时增长换取内存缩减。程序 text 为 175248 → 175540 B，一次冷编译为 11.01 → 8.87 s。[JSON 种类数组](../../tests/benchmarks/small-values/json-kinds/src/main.scoop)
+
 ## GC poll、调用点与机器根
 
 普通 Full poll 的快路径读取 world phase，慢路径才进入 runtime 并产生 statepoint。真正可能停顿的调用由各自返回 PC 定位机器根，同一函数内根位置序列相同的站点已经共享布局。先更新实现规范 §2.4、§2.19，并在改变握手机会或根活跃规则时同步 runtime 规范 §3.2、§3.3、§3.5。[现有 poll 实现与条件](ACTIVE-POLLS.md) · [LIR 放置与根定稿顺序](../../compiler/lir-lower/src/safepoints/mod.rs)

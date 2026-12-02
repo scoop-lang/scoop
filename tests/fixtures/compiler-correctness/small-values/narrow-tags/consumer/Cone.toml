@@ -1,0 +1,8 @@
+schema = 1
+[cone]
+group = "dev.tags"
+name = "consumer"
+version = "0.1.0"
+kind = "executable"
+[dependencies]
+"dev.tags:provider" = { version = "=0.1.0", artifact = "../../artifacts/dev.tags/provider/0.1.0/cone.slib" }

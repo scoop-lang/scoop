@@ -97,6 +97,7 @@ fn callback_state(module: &mut Module, name: &str) -> scoop_lir::EnumDefId {
         ),
         name: name.to_string(),
         repr: EnumRepr::Tagged {
+            tag: scoop_lir::IntegerWidth::W64,
             variants: (0..4)
                 .map(|_| EnumVariantRepr {
                     fields: Vec::new(),
@@ -121,6 +122,7 @@ fn callback_mode(module: &mut Module) -> scoop_lir::EnumDefId {
         ),
         name: "ForeignCallbackMode".to_string(),
         repr: EnumRepr::Tagged {
+            tag: scoop_lir::IntegerWidth::W64,
             variants: (0..2)
                 .map(|_| EnumVariantRepr {
                     fields: Vec::new(),
@@ -385,6 +387,7 @@ fn c_layout_matches_llvm_and_generated_c_assertions() {
         ),
         name: "Wrapped".to_string(),
         repr: EnumRepr::Tagged {
+            tag: scoop_lir::IntegerWidth::W64,
             variants: vec![
                 EnumVariantRepr {
                     fields: vec![EnumFieldRepr {

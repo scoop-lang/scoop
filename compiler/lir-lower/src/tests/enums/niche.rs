@@ -304,6 +304,7 @@ fn niche_detection_requires_option_isomorphic_pointer_shape() {
         variants,
         size,
         align,
+        ..
     } = &edef(&module, option_i).repr
     else {
         panic!("Option<Int> must use the tagged representation")

@@ -14,6 +14,7 @@ fn tagged(enums: &mut lir::EnumDefs, size: u64, scan: lir::RefScan) -> lir::LirT
         ),
         name: "ScanValue".to_string(),
         repr: lir::EnumRepr::Tagged {
+            tag: scoop_lir::IntegerWidth::W64,
             variants: Vec::new(),
             size,
             align: 8,

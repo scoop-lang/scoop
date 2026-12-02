@@ -319,6 +319,18 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                             )
                         })?;
                         builder.position_at_end(valid_block);
+                        let states = family.states;
+                        let enum_id = states.definition();
+                        let EnumRepr::Tagged {
+                            tag: width,
+                            size,
+                            align,
+                            ..
+                        } = &self.enums[enum_id].repr
+                        else {
+                            unreachable!("validated callback state enum uses a tagged layout")
+                        };
+                        let tag_ty = crate::llvm_types::integer_ty(context, *width);
                         let state_tag = |wire_code: u64,
                                          variant: scoop_lir::LirVariantRef,
                                          fallback: inkwell::values::IntValue<'ctx>|
@@ -339,9 +351,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                             builder
                                 .build_select(
                                     matches,
-                                    context
-                                        .i64_type()
-                                        .const_int(u64::from(variant.index()), false),
+                                    tag_ty.const_int(u64::from(variant.index()), false),
                                     fallback,
                                     "callback_state_tag",
                                 )
@@ -353,23 +363,17 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                                     )
                                 })
                         };
-                        let states = family.states;
                         let state = state_tag(
                             2,
                             states.completed(),
-                            context
-                                .i64_type()
-                                .const_int(u64::from(states.failed().index()), false),
+                            tag_ty.const_int(u64::from(states.failed().index()), false),
                         )?;
                         let state = state_tag(1, states.active(), state)?;
                         let state = state_tag(0, states.registered(), state)?;
-                        let enum_id = states.definition();
-                        let EnumRepr::Tagged { size, align, .. } = &self.enums[enum_id].repr else {
-                            unreachable!("validated callback state enum uses a tagged layout")
-                        };
                         let ty = tagged_ty(
                             context,
                             self.managed_address_space,
+                            *width,
                             *size,
                             *align,
                             &self.enums[enum_id].scan,

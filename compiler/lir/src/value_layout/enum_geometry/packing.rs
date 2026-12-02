@@ -108,7 +108,15 @@ pub(super) fn layout(
         }
         payloads.push(payload);
     }
-    let tag = target.scalar_layout(BackendScalarKind::I64);
+    let tag = match inputs.len() {
+        0 => BackendScalarKind::I64,
+        _ if inputs.iter().any(|fields| !fields.is_empty()) => BackendScalarKind::I64,
+        1..=256 => BackendScalarKind::I8,
+        257..=65536 => BackendScalarKind::I16,
+        count if u32::try_from(count - 1).is_ok() => BackendScalarKind::I32,
+        _ => BackendScalarKind::I64,
+    };
+    let tag = target.scalar_layout(tag);
     let mut cursor = StorageLayoutCursorV1::new(target, StoragePlacementPolicyV1::Ordinary)?;
     let tag_layout = region(
         &mut cursor,

@@ -164,6 +164,7 @@ pub fn dump(module: &Module) -> String {
                 variants,
                 size,
                 align,
+                ..
             } => {
                 let variants: Vec<String> = variants
                     .iter()

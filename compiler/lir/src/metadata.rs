@@ -1165,6 +1165,7 @@ pub enum EnumRepr {
     /// A tag followed by one optional shared pure-value payload slot and
     /// slots whose variants have compatible reference maps.
     Tagged {
+        tag: crate::IntegerWidth,
         variants: Vec<EnumVariantRepr>,
         size: u64,
         align: u64,

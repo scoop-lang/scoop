@@ -15,6 +15,16 @@ pub enum IntegerWidth {
 }
 
 impl IntegerWidth {
+    pub const fn from_bytes(bytes: u64) -> Option<Self> {
+        match bytes {
+            1 => Some(Self::W8),
+            2 => Some(Self::W16),
+            4 => Some(Self::W32),
+            8 => Some(Self::W64),
+            _ => None,
+        }
+    }
+
     pub const fn bits(self) -> u32 {
         match self {
             Self::W8 => 8,

@@ -6,6 +6,8 @@
 
 值类型布局、GC 安全点、逃逸分析及后续 MIR 优化的实测基线、交付顺序与验收样例见[编译器优化实施计划](COMPILER-OPTIMIZATION-PLAN.md)。
 
+- 无字段代数 enum 按最大序号使用窄 tag。1000001 个 JSON 种类值的数组少分配 7 MB，32 轮遍历的两次对照耗时均上升约 5%～6%。[边界与取舍](COMPILER-OPTIMIZATION-PLAN.md#无字段-enum-窄-tag-的实施结果)
+
 - enum 的较短变体可复用较大变体的兼容前缀。`JsonNode` 从 40 降至 32 B，5000 轮 JSON 工作负载又少分配 2.2 MB。[布局与实测](COMPILER-OPTIMIZATION-PLAN.md#不同大小的兼容槽实施结果)
 
 - 已初始化的私有数组元素可只写变化字段。ARM64 的整数更新省掉原有的一次卡标记，引用更新在实际 minor 后读回成功。[机器写入和脏卡](COMPILER-OPTIMIZATION-PLAN.md#数组元素字段写回的实施结果)

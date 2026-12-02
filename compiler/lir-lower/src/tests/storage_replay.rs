@@ -207,6 +207,7 @@ fn tagged_enum_shared_region_retains_its_size_and_zst_payload_never_removes_tag(
         variants,
         size,
         align,
+        ..
     } = &enums[enum_def_id(enum_id)].repr
     else {
         panic!("tagged enum")
@@ -227,6 +228,7 @@ fn tagged_enum_shared_region_retains_its_size_and_zst_payload_never_removes_tag(
         variants,
         size,
         align,
+        ..
     } = &enums[enum_def_id(zst)].repr
     else {
         panic!("ZST payload keeps the discriminant")

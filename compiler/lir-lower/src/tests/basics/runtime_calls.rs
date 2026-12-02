@@ -211,6 +211,7 @@ fn enum_unit_constant_maps_between_checked_stage_local_refs() {
         ),
         name: "Flag".to_string(),
         repr: lir::EnumRepr::Tagged {
+            tag: scoop_lir::IntegerWidth::W64,
             variants: vec![lir::EnumVariantRepr {
                 fields: Vec::new(),
                 slot_offset: 8,

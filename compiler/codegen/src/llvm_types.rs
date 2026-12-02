@@ -77,9 +77,12 @@ pub(crate) fn basic_ty<'ctx>(
                 managed_address_space,
                 &kind.storage_type(),
             )?,
-            EnumRepr::Tagged { size, align, .. } => tagged_ty(
+            EnumRepr::Tagged {
+                tag, size, align, ..
+            } => tagged_ty(
                 context,
                 managed_address_space,
+                *tag,
                 *size,
                 *align,
                 &enums[*id].scan,
@@ -403,11 +406,12 @@ pub(crate) fn struct_ty<'ctx>(
 pub(crate) fn tagged_ty<'ctx>(
     context: &'ctx Context,
     managed_address_space: ManagedAddressSpace,
+    tag: IntegerWidth,
     size: u64,
     align: u64,
     scan: &RefScan,
 ) -> Result<inkwell::types::StructType<'ctx>, CodegenError> {
-    if size < 8 || align < 8 || !align.is_power_of_two() || size % align != 0 {
+    if size < tag.bytes() || align < tag.bytes() || !align.is_power_of_two() || size % align != 0 {
         return Err(CodegenError::internal(format!(
             "invalid tagged enum size/alignment {size}/{align}"
         )));
@@ -420,8 +424,8 @@ pub(crate) fn tagged_ty<'ctx>(
         ));
     }
 
-    let mut fields: Vec<BasicTypeEnum> = vec![context.i64_type().into()];
-    let mut cursor = 8u64;
+    let mut fields: Vec<BasicTypeEnum> = vec![integer_ty(context, tag).into()];
+    let mut cursor = tag.bytes();
     for offset in references {
         let end = offset.checked_add(8).ok_or_else(|| {
             CodegenError::internal("tagged enum reference offset overflows u64".to_string())
