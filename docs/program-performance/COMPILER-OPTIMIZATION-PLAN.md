@@ -169,6 +169,12 @@ fun readOrPublish(x: Long, publish: Boolean): Long {
 
 一个 arm 里的模式测试、绑定、guard setup 与 guard 判定按源码顺序下降。模式或 guard 失败时跳到同一个后继，成功时只执行当前正文。后续 arm 在 MIR 中出现一次。六个 `Some` 分支分别调用有副作用、可抛异常的 guard，macOS ARM64 release 的 `guarded` 在 `fd68598a7` 上有 385 个 MIR 块、21 处静态 guard 调用、7 份最终的零结果。共享后为 31 块、6 处调用、1 份零结果。LLVM 已合并大部分重复机器路径，函数 text 为 256 → 252 B，机器 GC 站点均为 9 个。单次冷编译 5.64 → 5.60 s。定向用例核对 subject 求值次数、None 跳过全部 guard、第四个成功，以及第三个抛出时停止。[源码与静态调用断言](../../tests/fixtures/compiler-correctness/optimization/lowering/when-guard-sharing/inspect.py) · [两条失败边的 MIR](../../tests/fixtures/compiler-correctness/mir/unit-snapshots/a_failed_guard_falls_through_to_the_next_arm.mir.snap)
 
+### 循环外的 when 多路分派
+
+release MIR 将同一未取址 local 上至少三个不同的整数常量或普通代数 enum tag 合为一条 switch。中间块须只有一条入边、没有语句、握手和异常区域变化。guard、多重入口、重复 key 或重新求值会截断链。MIR、LIR 及 LLVM 均保留完整后继。三个独立 String 跨过 `gcCollect()`，随后在整数 switch 各分支读取时，ARM64 入口 PC 48 和收集调用 PC 68 的机器根均为 3 个。带 payload 的六变体匹配在抛出及移动 GC 后返回正确的 String。另测负 Int、ULong 最高位与最大值。[分派识别](../../compiler/mir-lower/src/optimization/switches.rs) · [MIR、LIR 和运行专测](../../tests/fixtures/compiler-correctness/optimization/lowering/multiway-dispatch/program.scoop)
+
+以 `84eca2166` 为基线分别编译 JSON provider 和使用方。`JsonValue.kind`、六路权重与六路稀疏整数函数在 MIR 各从 6 个判定变为 1 条 switch，独立机器函数的指令序列分别保持 76、64、156 B。LLVM 22.1 已为它们分别选择位提取、查表和比较树。1200 万轮的组合程序在循环内也改写时，31 组交错运行的中位数在 JSON 路径为 13.07 → 12.06 ms，稀疏路径为 14.82 → 17.80 ms。后者单独编译运行 2400 万轮时为 22.40 → 22.49 ms；仅对整数稀疏循环关闭变换仍复现组合程序的回退。首版保留循环内原判定，仅折叠无环分派。采用这一范围后，热调用方的反汇编也与基线一致，31 组的中位数分别为 13.07 → 13.01 ms、15.00 → 14.91 ms。校验和为 216000000、22734375，两版整程序 text 都是 263992 B。单次冷构建中 JSON Cone 为 15.66 → 15.93 s，使用方为 9.10 → 9.20 s。[两条热路径](../../tests/benchmarks/dispatch/multiway/src/main.scoop)
+
 ### 协程 frame 槽复用的实施结果
 
 所有 profile 都在状态机生成时分配物理字段。入口实参同时占用各自的槽，每个挂起点同时容纳跨正常／异常路径存活的值、清理状态和恢复结果。精确槽类型相同且没有共同挂起状态的 local，按持久身份顺序复用第一个可用槽。Context mark 保留独立清理，异步驱动恢复后或同步注册领取状态后清空已消费的共享引用字段。不同 Cone 中选入的泛型 driver 与 adapter 使用同一映射，按新目标合同重建系统库。[frame 构造](../../compiler/mir-lower/src/coroutine/frame.rs) · [互调与取消测试](../../tests/fixtures/compiler-correctness/coroutines/mixed-profiles/program/src/main.scoop)

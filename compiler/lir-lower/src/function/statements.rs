@@ -226,6 +226,21 @@ impl<'a> FunctionLowerer<'a> {
                     else_block: self.block_map[else_block],
                 });
             }
+            mir::Terminator::Switch {
+                value,
+                cases,
+                otherwise,
+            } => {
+                let value = self.lower_expr(value)?;
+                self.seal(lir::Terminator::Switch {
+                    value,
+                    cases: cases
+                        .iter()
+                        .map(|(bits, id)| (*bits, self.block_map[id]))
+                        .collect(),
+                    otherwise: self.block_map[otherwise],
+                });
+            }
             mir::Terminator::Return { value } => {
                 let value = match (&value.kind, self.returns_void) {
                     (mir::ExprKind::UnitLiteral, true) => None,

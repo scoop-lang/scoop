@@ -1,0 +1,42 @@
+package dev.performance.json
+
+import scoop.json.Json
+import scoop.json.JsonValueKind
+
+fun sparse(v: Long): Long = when (v) {
+    case 1L -> 9L
+    case 4L -> 81L
+    case 23L -> 4L
+    case 49L -> 7L
+    case 97L -> 83L
+    case 229L -> 51L
+    else -> 1L
+}
+
+fun weight(kind: JsonValueKind): Long = when (kind) {
+    case JsonValueKind.Null -> 3L
+    case JsonValueKind.Boolean -> 13L
+    case JsonValueKind.Number -> 29L
+    case JsonValueKind.String -> 41L
+    case JsonValueKind.Object -> 5L
+    case JsonValueKind.Array -> 17L
+}
+
+fun main(args: Array<String>) {
+    val values = Json.parse("""[null,true,23,"abc",{},[]]""")
+    val entries = Array(values.size) { i -> values[i] }
+    var total = 0L
+    var i = 0L
+    if (args.size == 1L) {
+        while (i < 12000000L) {
+            total += weight(entries[i % 6L].kind)
+            i += 1L
+        }
+    } else {
+        while (i < 12000000L) {
+            total += sparse(i.and(255L))
+            i += 1L
+        }
+    }
+    println(total)
+}

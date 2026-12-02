@@ -407,7 +407,9 @@ pub fn visit_statement_exprs(statement: &Statement, visitor: &mut impl FnMut(&Ex
 
 pub fn visit_terminator_exprs(terminator: &Terminator, visitor: &mut impl FnMut(&Expr)) {
     match terminator {
-        Terminator::Branch { cond, .. } => visit_expr(cond, visitor),
+        Terminator::Branch { cond, .. } | Terminator::Switch { value: cond, .. } => {
+            visit_expr(cond, visitor)
+        }
         Terminator::Return { value } => visit_expr(value, visitor),
         Terminator::Throw { exception, .. } => visit_expr(exception, visitor),
         Terminator::Goto(_)

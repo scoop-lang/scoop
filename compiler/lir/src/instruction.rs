@@ -720,6 +720,11 @@ pub enum Terminator {
         then_block: BlockId,
         else_block: BlockId,
     },
+    Switch {
+        value: Value,
+        cases: Vec<(u64, BlockId)>,
+        otherwise: BlockId,
+    },
     /// `value` is absent exactly for void (Unit-returning) functions.
     Return {
         value: Option<Value>,
@@ -743,17 +748,23 @@ impl Terminator {
     }
 
     pub fn successors(&self) -> impl Iterator<Item = BlockId> {
-        let targets = match self {
-            Self::Br(target) => [Some(*target), None],
+        let (fixed, cases): (_, &[(u64, BlockId)]) = match self {
+            Self::Br(target) => ([Some(*target), None], &[]),
             Self::CondBr {
                 then_block,
                 else_block,
                 ..
-            } => [Some(*then_block), Some(*else_block)],
-            Self::Invoke { site } => [Some(site.normal()), Some(site.unwind())],
-            Self::Return { .. } | Self::Resume { .. } | Self::Unreachable => [None, None],
+            } => ([Some(*then_block), Some(*else_block)], &[]),
+            Self::Switch {
+                cases, otherwise, ..
+            } => ([Some(*otherwise), None], cases),
+            Self::Invoke { site } => ([Some(site.normal()), Some(site.unwind())], &[]),
+            Self::Return { .. } | Self::Resume { .. } | Self::Unreachable => ([None, None], &[]),
         };
-        targets.into_iter().flatten()
+        cases
+            .iter()
+            .map(|(_, target)| *target)
+            .chain(fixed.into_iter().flatten())
     }
 }
 

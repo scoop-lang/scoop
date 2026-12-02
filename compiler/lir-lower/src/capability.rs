@@ -162,7 +162,7 @@ fn validate_terminator(
     terminator: &mir::Terminator,
 ) -> Result<(), StrongLirCapabilityError> {
     match terminator {
-        mir::Terminator::Branch { cond, .. } => {
+        mir::Terminator::Branch { cond, .. } | mir::Terminator::Switch { value: cond, .. } => {
             validate_expr(module, roots, dependencies, function, cond)
         }
         mir::Terminator::Return { value } => {

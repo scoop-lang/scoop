@@ -16,6 +16,7 @@ mod observation;
 mod poll_chunks;
 mod simplify;
 mod strings;
+mod switches;
 mod value_fields;
 
 /// Producer choices; they do not change entity or ABI identity.
@@ -225,6 +226,9 @@ fn run_with_intrinsics(
     }
     if options.poll_chunking {
         poll_chunks::run(module, &mut registry);
+    }
+    if options.inline {
+        switches::run(module);
     }
     module.meta.local_values = registry.finish();
     if let Some(observer) = &observer {

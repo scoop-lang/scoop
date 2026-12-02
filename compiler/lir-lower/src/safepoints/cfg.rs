@@ -64,6 +64,14 @@ pub(super) fn remap_block_targets(block: &mut lir::BasicBlock, block_map: &[Opti
             *then_block = remap_block(*then_block, block_map);
             *else_block = remap_block(*else_block, block_map);
         }
+        lir::Terminator::Switch {
+            cases, otherwise, ..
+        } => {
+            for (_, target) in cases {
+                *target = remap_block(*target, block_map);
+            }
+            *otherwise = remap_block(*otherwise, block_map);
+        }
         lir::Terminator::Invoke { site } => match site {
             lir::InvokeSite::Managed(site) => {
                 site.normal = remap_block(site.normal, block_map);

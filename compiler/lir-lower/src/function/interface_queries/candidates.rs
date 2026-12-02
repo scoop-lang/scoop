@@ -50,22 +50,7 @@ fn cyclic_blocks(body: &mir::Body) -> HashSet<mir::BlockId> {
     let mut successors = HashMap::new();
     let mut predecessors = HashMap::<_, Vec<_>>::new();
     for (id, block) in body.blocks.iter() {
-        let mut edges = Vec::new();
-        match block.terminator {
-            mir::Terminator::Goto(target) => edges.push(target),
-            mir::Terminator::Branch {
-                then_block,
-                else_block,
-                ..
-            } => {
-                edges.extend([then_block, else_block]);
-            }
-            mir::Terminator::Throw { unwind, .. } | mir::Terminator::Rethrow { unwind } => {
-                edges.extend(unwind);
-            }
-            _ => {}
-        }
-        edges.extend(block.unwind);
+        let edges: Vec<_> = block.terminator.successors().chain(block.unwind).collect();
         for target in &edges {
             predecessors.entry(*target).or_default().push(id);
         }

@@ -137,6 +137,18 @@ pub(super) fn dump_terminator(
             ));
             dump_expr(module, locals, cond, indent + 1, out);
         }
+        Terminator::Switch {
+            value,
+            cases,
+            otherwise,
+        } => {
+            out.push_str(&format!("{pad}switch"));
+            for (bits, target) in cases {
+                out.push_str(&format!(" {bits}:bb{}", block_number(*target)));
+            }
+            out.push_str(&format!(" else bb{}\n", block_number(*otherwise)));
+            dump_expr(module, locals, value, indent + 1, out);
+        }
         Terminator::Return { value } => {
             out.push_str(&format!("{pad}return\n"));
             dump_expr(module, locals, value, indent + 1, out);
