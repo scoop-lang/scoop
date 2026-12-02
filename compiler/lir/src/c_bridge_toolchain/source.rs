@@ -30,10 +30,10 @@ impl WireEncode for GeneratedCSourceTemplateContractV1 {
             encode_unsigned_field(
                 encoder,
                 2,
-                if component == GeneratedCSourceTemplateComponentV1::OutboundWrappers {
-                    2
-                } else {
-                    1
+                match component {
+                    GeneratedCSourceTemplateComponentV1::LayoutAssertions
+                    | GeneratedCSourceTemplateComponentV1::OutboundWrappers => 2,
+                    _ => 1,
                 },
             )?;
         }
