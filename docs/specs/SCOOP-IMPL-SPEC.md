@@ -10,17 +10,17 @@ Windows 的三个完整 target 分别使用 MSVC＋UCRT、LLVM-MinGW＋MSVCRT �
 
 宿主 LLVM 准备同时安装 LLVM／Clang 动态库、Rust 构建所需的 llvm-config／头文件、Clang／clang-cl／Clang++、LLD 及所需 LLVM 对象／归档／资源工具。LLVM 与 inkwell 均只启用实际使用的 AArch64／X86 backend，不引用未构建 target 的初始化入口。Windows x64 宿主采用 LLVM-MinGW UCRT 开发环境构建，Rust 宿主为 `x86_64-pc-windows-gnullvm`；宿主身份不覆盖应用选择的完整 Scoop target。Windows 使用原生 Ninja 和 `.exe`／DLL 布局，必需的宿主 LLVM／Clang、C++／unwind DLL 与实际引用它们的工具相邻安装；Darwin／Linux 保持各自的 rpath 与动态库规则。开发安装与运行期工具包的组装仍由维护脚本负责，普通编译不构建宿主 LLVM。
 
-发行组件按宿主、目标与全局输入划分。`bin-<host>` 合并 Scoop 命令、外部命令与 LLVM／LLDB／Python 运行资源，不另发 `llvm-<host>` 包。维护 LLVM prefix 保留 llvm-config、开发头文件、静态 SDK 库与 CMake exports；发行只选择实际使用的 Clang／LLD／LLVM 工具、Clang builtin resource headers 和非系统动态依赖。公开工具名与私有 `libexec/llvm` 路径沿用 2.22。`sources` 交付 Scoop 自己的内置 Cone、清单、C／C++／Rust 胶水、资源、示例和 Scoop FFI 公开头，默认安装以支持源码导航与应用 native 编译；`vendor` 单独交付上游源码、版本说明、许可和编译补丁（含 LLVM／LLDB），按需安装。各二进制组件携带自身需要的第三方许可，不依赖 sources 或 vendor 补足许可。发布入口使用本次成功生成的组件清单，不通过目录通配把旧组件重新加入发行。
+发行工具链按宿主、共享工具和目标库构建。每个宿主的 bin 交付该机器上运行的 Scoop 原生命令、LLVM／LLDB／Python 和相应动态库。维护 SDK 另保留 llvm-config、开发头、静态库和 CMake exports。全局 tools 交付同一次构建的 VSIX、WASM 和编程 skill，sources 交付 Scoop 的内置 Cone、原生胶水、示例和 FFI 公开头。目标基础库和 GUI 库分别交付 release .slib 及该目标所需的原生链接输入，必要许可随组件交付。上游源码与补丁按 target 的 vendor-base／vendor-gui 选取，多个目标可共用同一源码归档。完整组成见[组件构建设计](../distribution/COMPONENT-BUILD-DESIGN.md)。
 
-HMOS 的 `lib-base-aarch64-unknown-linux-ohos` 与 `native-aarch64-unknown-linux-ohos` 是跨宿主公共组件，首批由 macOS ARM64 job 生产一次。所有已登记宿主的 bin 包包含对应宿主的 `scoop-hmos` 与 LLVM；最终发行清单为各宿主关联同一份 HMOS base / native 归档，不在每个宿主重复生产同名目标库。各 host 的清单片段记录其实际生产的组件，合并时以已成功生成的公共目标组件补齐宿主选择；缺少生产方的目标或归档应报错。默认桌面目标保持原有选择，添加 HMOS 时同时安装 base 和 native。
+HMOS 的 lib-base、lib-gui 与 native 目标归档 是跨宿主公共组件，首批由 macOS ARM64 job 生产一次。所有已登记宿主的 bin 包包含对应宿主的 `scoop-hmos` 与 LLVM；最终发行清单为各宿主关联同一套 HMOS base / GUI / native 归档，不在每个宿主重复生产同名目标库。各 host 的清单片段记录其实际生产的组件，合并时以已成功生成的公共目标组件补齐宿主选择；缺少生产方的目标或归档应报错。默认桌面目标保持原有选择，添加 HMOS 时同时安装 base 和 native。
 
 HMOS native 组件放在 `lib/<target>/native/`，只带 OHOS 公共 / ARM64 头、ARM64 系统链接库、CRT、compiler-rt builtins、OHOS libc++ 头与 C++ / ABI / unwind 目标库，并包含 SDK 与 LLVM 许可。它不包含 SDK Clang、CMake、Ninja、ArkTS、Node、JRE 或 HDC 等宿主程序；那些工具由应用开发环境提供。资源准备从显式的固定版本 native SDK 复制所需输入，后续应用无需指定 `--native-sysroot` 即可使用安装布局。不同目录的安装必须能够消费同一份预编译 base 和目标资源。
 
 HMOS 第三方库的准备脚本使用宿主的 LLVM 22 工具和同一 OHOS 目标资源，支持显式 `--cc` / `--native-sysroot`；默认 sysroot 位于所选目标 prefix 的 `native/sysroot`。目标 CPU 参数为 `generic`（Armv8-A），C 代码使用 PIC 与原生 ELF TLS。CMake 配置按交叉编译处理，配置阶段不运行目标程序；归档工具来自配套 LLVM。PCRE2 的 8-bit 静态库、头文件与许可随 base 交付，HMOS 和 iOS 均在构建时关闭 JIT，保持相同解释器语义。
 
-`lib-base-<target>` 和 `lib-gui-<target>` 只交付预编译 `.slib`、所需对象与链接库、runtime 索引及许可证，不带第三方开发头或完整工具链。Linux GUI 保留实际需要的共享库。Windows 使用同一 GNU-LLVM Rust 宿主构建主命令、外部命令和内部 runtime 准备程序；两个 LLVM-MinGW 目标分别增加 `native-<target>`，在 `lib/<target>/toolchain` 保存 CRT 配置头、启动对象、导入库、C++ 目标库与必要 compiler-rt。公共 MinGW／libc++ 头由 Windows bin 的 `libexec/mingw/include` 提供一次；目标配置头优先于公共头。目标 native 包不带宿主 executable、其他架构或其他操作系统资源。Microsoft SDK／MSVC toolset 仍由本机开发环境或显式配置提供，不生成空的 native-msvc 包。默认安装选择 bin、sources 和默认目标 base；MinGW 还需同目标 native，GUI 按需追加。宿主与目标的实际许可随所属组件收集，安装后的 API 文档生成沿用同一目标选择。详细布局见[发行组件设计](../distribution/DESIGN.md)。
+`lib-base-<target>` 和 `lib-gui-<target>` 只交付预编译 `.slib`、所需对象与链接库、runtime 索引及许可证，鸿蒙 base 额外交付上节明确的配套开发头。Linux GUI 保留实际需要的共享库。Windows 使用同一 GNU-LLVM Rust 宿主构建主命令、外部命令和内部 runtime 准备程序；两个 LLVM-MinGW 目标分别增加 `native-<target>`，在 `lib/<target>/toolchain` 保存 CRT 配置头、启动对象、导入库、C++ 目标库与必要 compiler-rt。公共 MinGW／libc++ 头由 Windows bin 的 `libexec/mingw/include` 提供一次；目标配置头优先于公共头。目标 native 包不带宿主 executable、其他架构或其他操作系统资源。Microsoft SDK／MSVC toolset 仍由本机开发环境或显式配置提供，不生成空的 native-msvc 包。默认安装选择 bin、tools、sources 和默认目标 base；MinGW 还需同目标 native，GUI 按需追加。宿主与目标的实际许可随所属组件收集，安装后的 API 文档生成沿用同一目标选择。详细布局见[发行组件设计](../distribution/DESIGN.md)。
 
-发行脚本默认显式准备目标 native 与 runtime 资源，也可通过 `--prepared-sysroot` 消费维护者已经准备的 sysroot，跳过这些资源的重建；两种入口均使用同一编译器构建系统 `.slib` 并随对应 target 组件包交付，`--prepared-sysroot` 消费的 sysroot 应已包含这些 `.slib`；后续命令构建、示例、组装和归档流程相同。Linux GNU 的发行准备默认使用本次 LLVM prefix 中的 Clang 编译 native 与系统库，`--gnu-cc` 可显式覆盖；musl 保持独立目标工具链。该入口是普通产物消费，不增加来源审核或生产过程复核；缺失资源按实际 I/O 报错，编译消费仍执行既有格式／ABI 检查。
+维护脚本分别准备宿主工具、平台无关工具，以及每个目标的基础原生依赖、基础 Cone 与 runtime、GUI 原生依赖和 GUI Cone。构建 GUI 时使用已准备的基础产物。打包从已有组件目录或显式 --prepared-sysroot 组装，无需启动编译。Linux GNU 的目标准备默认采用所选 LLVM 的 Clang，--gnu-cc 可显式覆盖，musl 使用本目标工具链。
 
 一个 Cone 是一次独立编译的单位。library 和 executable Cone 都产生完整 `.slib`；executable 的最终程序由独立链接阶段从产物闭包生成。产物是编译结果，不承担独立分发认证或源码／工具移除后的可用性保证。缓存只判断正常输入是否变化，不检查输出是否遭到外部破坏。
 
@@ -1031,25 +1031,25 @@ MIR `identity-foundation/6` 与 LIR foundation 保存实际实现的实体目录
 
 开发 sysroot 准备、发行组装、安装及打包属于仓库维护脚本，不进入 `scoop` 命令或 driver。脚本调用普通 Cone 构建与已有 runtime 编译库；日常命令只消费选定的 sysroot 和显式指定的构建输入。
 
-`scripts/package_toolchain.py` 是安装包的单一构建入口，负责 LLVM 输入准备、宿主命令、该宿主支持的目标 native／runtime、系统 `.slib` 和 VS Code 扩展。组件组成遵守第 1 节与[发行组件设计](../distribution/DESIGN.md)：每宿主一个 bin、每目标 base／可选 GUI、两个 MinGW 目标各一个 native，以及全局 sources／vendor。所有组件以安装根内容为归档顶层，合并解压即可使用。系统 `.slib` 由本次编译器预编译，按既有格式／目标／ABI 合同消费。同一 release 按相同版本成组选取，不另做跨版本混装校验。
+仓库提供 build_host.py、build_tools.py 和按 --target、--part 选择的 build_target.py。package_component.py 独立组装所选产物，package_toolchain.py 编排本次选择的构建、组包与索引合并。host、target 与共享源码的归属遵守第 1 节。各归档直接包含安装根相对内容，普通程序按既有目标和 ABI 合同消费预编译系统库。
 
 `scripts/install_toolchain.py` 复用该入口更新本地工具链；自动选择本地依赖资源时只复用实际存在的资源，LLVM／LLDB 和扩展缺失时继续由打包入口按原流程下载／构建，保留显式工具参数。下载／工作目录选择不改变 Cargo 或 npm 的缓存与联网配置，这些配置继续由调用环境及相应工具管理，缺失依赖按工具的正常流程下载。
 
-归档输出至 `tmp/dist/scoop-<version>/` 或显式输出目录，全部成功后写入 `packages-<host>.list`；发布侧只从该清单选取本次附件。安装根继续包含 `bin`、`commands`、`lib/<target>`、`include`、`src`、`vendor`、`native`、`libexec`、`share`、`tooling` 和 post-install 入口。commands 按原内容和 executable 权限复制，空目录仍进入包，`.gitkeep` 不进入包。VSIX 按 npm lockfile 构建，源码 revision、版本与宿主写入纯文本 VERSION 和说明性 toolchain.toml；docs 由安装后生成。默认 LLVM 输入缺失时由维护脚本取得固定上游归档，显式输入失败照常报错。宿主／目标集合不变，Darwin AArch64 同时发行两个 Darwin 目标，Linux GNU 同时发行 GNU／musl。
+归档输出至 tmp/dist/scoop-<version>/ 或显式目录。每个组件成功后产生独立索引片段，发布只选本次请求的组件。宿主 VERSION 记录版本、revision 和宿主，VSIX 随 tools，目标库的有序 Cone 清单分别随 base 与 gui。安装后生成离线文档。
 
 Windows 默认工具选择分别保存实际宿主安装根与所选 Scoop sysroot：Clang／LLD、Clang builtin headers 和 MinGW 公共头取自宿主安装根，目标 SDK 取自 `<sysroot>/lib/<target>/toolchain`。generated-C、native C/C++、RC 预处理和最终链接消费同一次解析结果；目标配置头优先于公共头，C++ 另加配置与公共 libc++ 目录，Clang resource-dir 指向目标 compiler-rt，并显式保留宿主 builtin include。最终 driver／linker 不从目标数据包寻找。显式完整外部 native prefix 仍使用自身的头、库与工具，不混入随包公共头。Scoop sysroot 加入 target request 的 field 3；compiler protocol 为 35，按同一请求传递实际调用配置，删除原调用配置中的工具输入指纹，不保存 native 工具巡检记录，不改 `.slib` 或 runtime ABI。
 
-发行组件索引使用 schema 1 TOML。每个固定 release 的 `manifest.toml` 记录 release／version／revision、sources／vendor 引用、宿主默认 target 与可用 target、各 target 的 base／可选 GUI／native 引用和平台要求；每个归档记录相对 path、压缩 size 和 SHA-256。索引仅来自本次成功组装的归档。各宿主生成独立片段，全局 sources／vendor 仅选一个生产宿主的片段；发布作业合并为完整索引，再更新 `latest.toml` 指向它。普通命令与已安装组件复用不读取归档做摘要检查。具体字段见[发行索引格式](../distribution/MANIFEST.md)。
+发行组件索引使用 schema 2 TOML。固定 release 记录 tools、sources、宿主 LLVM 源码归档、宿主 bin、默认及可用 target。每个目标记录 base、可选 gui／native、相应的 vendor 源码归档列表；宿主的 ios 列表选择真机和模拟器的 base 与 gui。每份归档记录 path、size 和 SHA-256，只在生成新归档时计算。片段按发行身份合并为完整索引，再更新 latest 入口。具体字段见[发行索引格式](../distribution/MANIFEST.md)。
 
 维护下载目录由 `--download-dir`、`SCOOP_DOWNLOAD_DIR`、仓库 `tmp/downloads` 依次选择，相对路径按调用 cwd 解析。原文件按依赖、固定版本／revision 和文件名保存，与工作目录及 Scoop 版本无关。显式本地输入优先；自动获取先复用下载目录，再用已有 vendor 输入，均缺失才请求声明的固定 URL。命中只判断输入配置／元信息和文件存在，不读内容、重算摘要或发送网络请求；普通构建复用先于下载和输入准备。首次下载使用单文件锁、同目录临时文件和原子替换；失败不发布。已有固定摘要只在首次下载流检查，解包和补丁工作在独立 work-dir。LLVM 源码归档、LLVM-MinGW ZIP 和所选 CPython LICENSE 使用此入口；其余本地 vendor 输入和 Cargo／npm 缓存沿用原有机制。详见[源码与下载设计](../distribution/PACKAGING-DESIGN.md)。
 
 post-install 使用 POSIX shell／PowerShell 和配套 `scoop`／`scoopc`，只负责为已安装的所选目标生成离线 API 文档，不再构建系统 `.slib`。发行清单保存默认目标及各目标的有序 Cone 目录清单，并在 `share/scoop/install` 以逐行文本提供相同选择供脚本读取；`targets.list` 列出本 release 为该 host 提供的目标，首行为默认目标，`<target>.list` 为该目标非 GUI Cone 的目录顺序，`<target>.gui.list` 为 GUI Cone 的目录顺序（该目标无 GUI Cone 时不生成）。清单由既有生产 sources 条件与依赖选择得到，仅用于文档编排。默认处理宿主的默认目标；`--target` 可选择其他随包目标，`--all-targets` 处理全部已安装的目标并跳过未安装的目标。post-install 对每个选中目标先检查 `lib/<canonical-target-triple>` 已安装（含系统 `.slib`），缺失时报错并指出应安装的 `scoop-<version>-lib-base-<target>.tar.xz`；`<target>.gui.list` 首个 Cone 的 `.slib` 存在时视为已安装 lib-gui 包，GUI Cone 与非 GUI Cone 一起生成文档，否则只为非 GUI Cone 生成文档。文档生成不执行 Cargo 或重建 vendor 库、LLVM、runtime，也不使用 Python；LLDB 继续携带与自身构建版本匹配的 Python。工作目录保存普通构建缓存、lock 和中间结果，重复运行复用未变化的输入与结果；失败报告实际错误，修正后可重试。日常命令继续只消费 `.slib`，不会隐式运行安装脚本。
 
-GitHub Release workflow 对版本 tag 构建 macOS AArch64、Windows x64 与 Linux GNU x64 三个宿主 job，各产出本宿主的 `scoop-<version>-bin-<host>.tar.xz` 和该 host 发行目标的 `scoop-<version>-lib-base-<target>.tar.xz`／`scoop-<version>-lib-gui-<target>.tar.xz`，另发布全局一份的 `scoop-<version>-sources.tar.xz` 与 `scoop-<version>-vendor.tar.xz`；同一 release 的附件列表即以版本命名的完整组件集合。安装验收在另外解压的目录合并解压组件包、执行 post-install 并实际编译运行程序，验收产物不进入归档。官网 shell／PowerShell bootstrap 下载独立的 `scoop-install`，并转交版本、target 与组件选择参数。安装器按固定 manifest 将所选组件安装到 `~/.scoop/toolchains/<version>-<host>`，生成命令代理并调用 post-install；bootstrap 成功后幂等地将 `~/.scoop/bin` 加入相应 shell rc 或用户 PATH。安装与发布不进入编译器或 PM 的命令实现。
+发行工作流分别构建共享组件、macOS ARM64、Windows x64 和 Linux GNU x64／ARM64 的宿主工具及各自负责的目标。每个目标只有一个生产者。独立解压目录中的验收程序使用当前发行的共享组件、宿主和目标资源。官网 bootstrap 将选择交给 scoop-install，由安装器合并组件、生成命令代理并调用 post-install。
 
 `scripts/install_toolchain.py` 使用现有打包入口从当前源码生成独立的本地版本，构建成功后把生成的 manifest 交给 `scoop-install`。安装根默认为 `~/.scoop`，可用 `--install-dir` 指定。首次安装选择宿主默认目标。更新继承原默认工具链已安装的目标和 vendor 选择，并保留旧版本。脚本为每个已选目标安装新 manifest 提供的 GUI 组件，组件安装成功后切换默认版本。归档与 manifest 留在打包输出目录，供后续追加目标或组件使用。
 
-仓库的 `tooling/scoop-programming/` 保存面向 AI 的 Scoop 编程 skill，包含 `SKILL.md`、界面元数据与按需阅读的参考资料。完整打包入口将该目录原样复制到 bin 组件包的 `tooling/scoop-programming/`，在 `share/scoop/toolchain.toml` 的 `programming_skill` 字段记录安装根相对路径。skill 使用配套的 `scoop example`、CLI、离线 API 文档及库源码指导程序开发，不另行复制示例库或实现编译入口；打包及普通命令不自动安装、注册 skill，也不修改 AI 工具的用户配置。
+仓库的 `tooling/scoop-programming/` 保存面向 AI 的 Scoop 编程 skill，包含 `SKILL.md`、界面元数据与按需阅读的参考资料。完整打包入口将该目录原样复制到 tools 组件包的 `tooling/scoop-programming/`，在 `share/scoop/toolchain.toml` 的 `programming_skill` 字段记录安装根相对路径。skill 使用配套的 `scoop example`、CLI、离线 API 文档及库源码指导程序开发，不另行复制示例库或实现编译入口；打包及普通命令不自动安装、注册 skill，也不修改 AI 工具的用户配置。
 
 bin 中的五个 Scoop 命令与 LLVM／LLDB 运行资源统一组装，版本与路径遵守第 1 节和 2.22。Darwin 通过相对 rpath 和 dylib install name 加载，Linux 每层私有依赖使用相对 `$ORIGIN` RUNPATH；Windows 非系统 DLL 保留所需相邻加载位置，通过归档内硬链接共享相同内容。依赖收集和加载路径修改只发生在发行组装，不进入日常命令启动。版本、源码 revision、目标部署、Cone coordinate 和 native 版本写入说明性 toolchain.toml，不作为认证或逐文件验证输入；发行构建不作为普通测试前置。
 
