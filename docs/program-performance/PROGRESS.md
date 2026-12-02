@@ -6,6 +6,8 @@
 
 值类型布局、GC 安全点、逃逸分析及后续 MIR 优化的实测基线、交付顺序与验收样例见[编译器优化实施计划](COMPILER-OPTIMIZATION-PLAN.md)。
 
+- release Cone 可使用训练时的实际接收者分布特化选中调用点。默认链接下三百万次 JSON 查找全部命中时 125.87 → 119.91 ms，混合接收者 153.82 → 142.48 ms，全 miss 136.70 → 138.29 ms；默认构建保留原分派。[训练方法与独立复测](COMPILER-OPTIMIZATION-PLAN.md#按-cone-消费接收者反馈的实施结果)
+
 - 只读递归 helper 可用字段承接新对象。一百万轮的实测分配从 32000160 B 降至 160 B，返回或保存原引用的路径保留对象身份。[预编译验证与测量](COMPILER-OPTIMIZATION-PLAN.md#跨函数按字段传参的实施结果)
 
 - 循环外的整数和普通 enum 的互斥判定可合成 MIR／LIR switch。六路 JSON getter 和稀疏整数已由 LLVM 生成高效分派；循环内候选在组合负载上有可复现的回退，保留原 lowering。[机器码、根与对照](COMPILER-OPTIMIZATION-PLAN.md#循环外的-when-多路分派)

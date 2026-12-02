@@ -146,6 +146,16 @@ impl Session {
         }
     }
 
+    pub(super) fn inherit_block_ancestry(
+        &mut self,
+        function: mir::FunctionId,
+        original: mir::BlockId,
+        count: usize,
+    ) {
+        let paths = &mut self.callers[index(function)].ancestry;
+        paths.extend(std::iter::repeat_n(paths[index(original)].clone(), count));
+    }
+
     pub(super) fn register_reader(&mut self, module: &mir::Module, id: mir::FunctionId) {
         let function = &module.functions[id];
         let size = policy::function_cost(&module.structs, function).size;

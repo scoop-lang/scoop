@@ -350,6 +350,18 @@ pub(super) fn dump_expr(
             out.push_str(&format!("{pad}Unbox\n"));
             dump_expr(module, locals, operand, indent + 1, out);
         }
+        ExprKind::ReceiverClass { operation, operand } => {
+            match operation {
+                ReceiverClassOperation::Record(site) => {
+                    out.push_str(&format!("{pad}RecordReceiver {site:016x}\n"))
+                }
+                ReceiverClassOperation::Equals(class) => out.push_str(&format!(
+                    "{pad}ExactReceiver {}\n",
+                    module.classes[*class].name
+                )),
+            }
+            dump_expr(module, locals, operand, indent + 1, out);
+        }
         ExprKind::IsInstance { operand, check_ty } => {
             out.push_str(&format!(
                 "{pad}IsInstance {}\n",

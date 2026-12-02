@@ -79,9 +79,15 @@ pub struct ConeManifestSemantic {
     native: crate::NativeConfig,
     #[serde(default)]
     windows: crate::WindowsConfig,
+    #[serde(default)]
+    receiver_profile: crate::ReceiverProfile,
 }
 
 impl ConeManifestSemantic {
+    pub fn receiver_profile(&self) -> &crate::ReceiverProfile {
+        &self.receiver_profile
+    }
+
     pub fn windows(&self) -> &crate::WindowsConfig {
         &self.windows
     }

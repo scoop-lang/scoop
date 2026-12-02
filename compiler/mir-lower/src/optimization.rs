@@ -15,6 +15,8 @@ mod interface_views;
 mod intrinsics;
 mod observation;
 mod poll_chunks;
+mod receivers;
+pub use receivers::ReceiverFeedback;
 mod simplify;
 mod strings;
 mod switches;
@@ -22,7 +24,8 @@ mod value_fields;
 
 /// Producer choices; they do not change entity or ABI identity.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct MirOptimizationOptions {
+pub struct MirOptimizationOptions<'a> {
+    pub receivers: ReceiverFeedback<'a>,
     pub devirtualize: bool,
     pub inline: bool,
     pub allocation_elision: bool,
@@ -31,8 +34,9 @@ pub struct MirOptimizationOptions {
     pub poll_chunking: bool,
 }
 
-impl MirOptimizationOptions {
+impl MirOptimizationOptions<'_> {
     pub const RELEASE: Self = Self {
+        receivers: ReceiverFeedback::Off,
         devirtualize: true,
         inline: true,
         allocation_elision: true,
@@ -212,6 +216,39 @@ fn run_with_intrinsics(
             break;
         }
         active = changed;
+    }
+    if options.receivers != ReceiverFeedback::Off
+        && let Some(inliner) = &mut inliner
+    {
+        let active = receivers::run(
+            module,
+            selected,
+            &dispatch,
+            options.receivers,
+            &mut registry,
+            inliner,
+        );
+        if active.iter().any(|changed| *changed) {
+            inliner.run(
+                module,
+                selected,
+                &dispatch,
+                &active,
+                &mut registry,
+                observer.as_ref(),
+            );
+            if has_intrinsics {
+                intrinsics::normalize_selected(
+                    module,
+                    selected,
+                    required,
+                    &dispatch,
+                    inliner,
+                    &mut registry,
+                    active,
+                );
+            }
+        }
     }
     if options.allocation_elision {
         strings::run(module);

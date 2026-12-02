@@ -88,7 +88,7 @@ impl WireEncode for RuntimeAbiContract {
         for field in 1..=3 {
             encoder.field(field)?;
             encoder.unsigned(match field {
-                1 => 35,
+                1 => 36,
                 3 => 2,
                 _ => INITIAL_SCHEMA,
             })?;
@@ -137,7 +137,7 @@ pub enum RuntimeAbiSymbolV1 {
 }
 
 impl RuntimeAbiSymbolV1 {
-    pub const ALL: [Self; 61] = [
+    pub const ALL: [Self; 62] = [
         Self::ContextSlot,
         Self::PollState,
         Self::WorldPhase,
@@ -178,6 +178,7 @@ impl RuntimeAbiSymbolV1 {
         Self::LirCall(RuntimeFunction::Managed(
             ManagedRuntimeFunction::InitializationCycleMessage,
         )),
+        Self::LirCall(RuntimeFunction::NoGc(NoGcRuntimeFunction::RecordReceiver)),
         Self::LirCall(RuntimeFunction::NoGc(NoGcRuntimeFunction::IsInstance)),
         Self::LirCall(RuntimeFunction::NoGc(NoGcRuntimeFunction::ITableLookup)),
         Self::LirCall(RuntimeFunction::NoGc(NoGcRuntimeFunction::ITableFind)),
@@ -267,6 +268,9 @@ impl RuntimeAbiSymbolV1 {
             Self::LirCall(RuntimeFunction::Managed(
                 ManagedRuntimeFunction::InitializationCycleMessage,
             )) => "scoop_rt_init_cycle_message",
+            Self::LirCall(RuntimeFunction::NoGc(NoGcRuntimeFunction::RecordReceiver)) => {
+                "scoop_rt_record_receiver"
+            }
             Self::LirCall(RuntimeFunction::NoGc(NoGcRuntimeFunction::IsInstance)) => {
                 "scoop_rt_is_instance"
             }
@@ -797,11 +801,11 @@ mod tests {
     fn runtime_abi_contract_versions_current_metadata_layout() {
         assert_eq!(
             hex(&encode(&RuntimeAbiContract).unwrap()),
-            "a301182302010302"
+            "a301182402010302"
         );
         assert_eq!(
             RuntimeAbiContract.fingerprint().unwrap().to_string(),
-            "590e6c270da672b75511050912cbec921028f8092f799c197aba5ceeedfb3a2c"
+            "2c20da72b2fa64d4c7ff494c581b1e5f04d6f6f110e747a3786f259d2fe0864d"
         );
     }
 
@@ -892,7 +896,7 @@ mod tests {
         assert_eq!(allocation.symbol(), RuntimeAbiSymbolV1::AllocationContext);
         assert_eq!(
             allocation.id().to_string(),
-            "06da7484b7075f25a49729b14f09c84ac146d9e2748d78170ebb754dd1ee306c"
+            "8b7876156014f77e73f6412547c5078a6e765ea89f5425fc51f0020eb135ac9b"
         );
         assert!(
             registry
@@ -948,7 +952,7 @@ mod tests {
                 .unwrap()
                 .id()
                 .to_string(),
-            "7e795f62e63037e0bc06ae87d71a0e9175d283805a3e24265dd93b10532d3ca5"
+            "3f134be337b6e89009bcbad657d6617a786b07a11b92e0c6ffebe504d3e6cb51"
         );
     }
 

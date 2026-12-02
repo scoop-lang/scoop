@@ -526,6 +526,7 @@ pub enum ManagedRuntimeFunction {
 pub enum NoGcRuntimeFunction {
     ContextTryGet,
 
+    RecordReceiver,
     IsInstance,
     ITableLookup,
     ITableFind,
@@ -592,6 +593,7 @@ impl RuntimeFunction {
                 ManagedRuntimeFunction::ThrowablePrintStackTrace => 18,
             },
             Self::NoGc(function) => match function {
+                NoGcRuntimeFunction::RecordReceiver => 27,
                 NoGcRuntimeFunction::IsInstance => 1,
                 NoGcRuntimeFunction::ITableLookup => 2,
                 NoGcRuntimeFunction::ITableFind => 25,
@@ -635,6 +637,7 @@ impl RuntimeFunction {
                 ManagedRuntimeFunction::ThrowablePrintStackTrace,
             )),
 
+            (2, 27) => Some(Self::NoGc(NoGcRuntimeFunction::RecordReceiver)),
             (2, 1) => Some(Self::NoGc(NoGcRuntimeFunction::IsInstance)),
             (2, 2) => Some(Self::NoGc(NoGcRuntimeFunction::ITableLookup)),
             (2, 3) => Some(Self::NoGc(NoGcRuntimeFunction::Pin)),

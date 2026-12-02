@@ -1,0 +1,6 @@
+schema = 1
+[cone]
+group = "dev.optimization"
+name = "receiver-feedback"
+version = "0.1.0"
+kind = "executable"

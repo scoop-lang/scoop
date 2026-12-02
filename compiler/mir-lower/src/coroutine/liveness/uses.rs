@@ -173,6 +173,7 @@ pub(super) fn expr_uses(expr: &mir::Expr, uses: &mut HashSet<mir::LocalId>) {
         }
         | mir::ExprKind::Box(operand)
         | mir::ExprKind::Unbox(operand)
+        | mir::ExprKind::ReceiverClass { operand, .. }
         | mir::ExprKind::IsInstance {
             operand,
             check_ty: _,

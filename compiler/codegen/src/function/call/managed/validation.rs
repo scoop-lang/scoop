@@ -282,6 +282,9 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                                     .into(),
                             ));
                         }
+                        scoop_lir::NoGcRuntimeFunction::RecordReceiver => {
+                            (vec![LirType::I64, scoop_lir::METADATA_PTR], LirType::Void)
+                        }
                         scoop_lir::NoGcRuntimeFunction::IsInstance => (
                             vec![scoop_lir::MANAGED_PTR, scoop_lir::METADATA_PTR],
                             LirType::I1,

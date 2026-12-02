@@ -1,0 +1,54 @@
+package dev.optimization
+
+interface Select {
+    fun choose(value: String, i: Int): String
+}
+
+class First(val head: String): Select {
+    override fun choose(value: String, i: Int): String {
+        if (i == 0) gcCollect()
+        if (i == 61) throw ArithmeticException()
+        return head
+    }
+}
+
+class Second: Select {
+    override fun choose(value: String, i: Int): String {
+        if (i == 0) gcCollect()
+        if (i == 61) throw ArithmeticException()
+        return value
+    }
+}
+
+var order = 0
+
+fun receiver(item: Select): Select { order = order * 10 + 1; return item }
+
+fun argument(value: String, i: Int): String {
+    order = order * 10 + 2
+    if (i == 60) throw IllegalStateException()
+    return value
+}
+
+fun main(args: Array<String>): Int {
+    val hit = args.size == 1L
+    val first = f"first-${args.size}"
+    val second = f"second-${args.size}"
+    val item: Select = if (hit) First(first) else Second()
+    var i = 0
+    while (i < 64) {
+        order = 0
+        try {
+            val got = receiver(item).choose(argument(second, i), i)
+            if (i == 60 || i == 61 || got !== (if (hit) first else second)) return 1
+        } catch (_: IllegalStateException) {
+            if (i != 60) return 2
+        } catch (_: ArithmeticException) {
+            if (i != 61) return 3
+        }
+        if (order != 12) return 4
+        i += 1
+    }
+    println("receiver feedback")
+    return 0
+}

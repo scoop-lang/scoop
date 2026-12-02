@@ -746,6 +746,12 @@ impl StringConcatPart {
     }
 }
 
+#[derive(Debug, Clone, Copy)]
+pub enum ReceiverClassOperation {
+    Record(u64),
+    Equals(ClassId),
+}
+
 #[derive(Debug, Clone)]
 pub enum ExprKind {
     MaybeUninit {
@@ -910,8 +916,12 @@ pub enum ExprKind {
     Box(Box<Expr>),
     /// Unbox a reference back to a value type.
     Unbox(Box<Expr>),
-    /// `expr is T` (result `Boolean`). The checked type is in
-    /// `check_ty`.
+    /// Read the actual descriptor of an evaluated method receiver.
+    ReceiverClass {
+        operand: Box<Expr>,
+        operation: ReceiverClassOperation,
+    },
+    /// `expr is T` checks the full runtime subtype relation.
     IsInstance {
         operand: Box<Expr>,
         check_ty: Box<Type>,

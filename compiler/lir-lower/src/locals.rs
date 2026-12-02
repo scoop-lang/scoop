@@ -86,6 +86,7 @@ pub(super) fn address_taken(function: &mir::Function) -> HashSet<mir::LocalId> {
             }
             | mir::ExprKind::Box(operand)
             | mir::ExprKind::Unbox(operand)
+            | mir::ExprKind::ReceiverClass { operand, .. }
             | mir::ExprKind::IsInstance { operand, .. }
             | mir::ExprKind::ArrayAllocate { count: operand, .. }
             | mir::ExprKind::ArrayLen { operand, .. }
