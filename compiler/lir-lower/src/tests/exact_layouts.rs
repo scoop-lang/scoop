@@ -335,7 +335,6 @@ fn exact_layout_producer_replays_c_layout_without_a_native_boundary() {
         "Packed",
         mir::MirCLayoutValue::A16,
         mir::MirCLayoutValue::A1,
-        false,
         &[("flag", mir::Type::Boolean), ("value", LONG)],
     );
     let fixture = Fixture::new(builder);

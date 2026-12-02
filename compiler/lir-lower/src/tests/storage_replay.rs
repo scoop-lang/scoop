@@ -16,7 +16,6 @@ fn producer_ordinary_fields_and_c_packing_use_the_shared_checked_cursor() {
         "Packed",
         mir::MirCLayoutValue::A16,
         mir::MirCLayoutValue::A1,
-        false,
         &[("byte", mir::Type::Boolean), ("long", LONG)],
     );
     let module = finish(builder);
@@ -166,7 +165,6 @@ fn tagged_enum_shared_region_retains_its_size_and_zst_payload_never_removes_tag(
         "Aligned",
         mir::MirCLayoutValue::A16,
         mir::MirCLayoutValue::Natural,
-        false,
         &[("long", LONG)],
     );
     let triple = builder.strukt("Triple", &[("a", LONG), ("b", LONG), ("c", LONG)]);
@@ -282,7 +280,6 @@ fn empty_c_layout_and_zero_sized_c_fields_are_rejected_before_lir_emission() {
             "InvalidC",
             mir::MirCLayoutValue::Natural,
             mir::MirCLayoutValue::Natural,
-            false,
             &fields,
         );
         let module = finish(builder);

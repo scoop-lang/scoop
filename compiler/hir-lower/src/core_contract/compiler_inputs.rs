@@ -84,9 +84,7 @@ impl Lowerer {
             return None;
         };
         let directory_template = self.struct_applications[directory].template;
-        if self.struct_interior_mutable(directory_template)
-            || self.struct_c_layout(directory_template).is_some()
-        {
+        if self.struct_c_layout(directory_template).is_some() {
             return None;
         }
         let fields = self.struct_fields(ty)?.fields;
@@ -104,9 +102,7 @@ impl Lowerer {
             return None;
         };
         let file_template = self.struct_applications[file].template;
-        if self.struct_interior_mutable(file_template)
-            || self.struct_c_layout(file_template).is_some()
-        {
+        if self.struct_c_layout(file_template).is_some() {
             return None;
         }
         let fields = self.struct_fields(array.element)?.fields;

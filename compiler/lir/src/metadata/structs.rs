@@ -7,7 +7,6 @@ pub struct StructDef {
     pub name: String,
     pub size: u64,
     pub align: u64,
-    pub interior_mutable: bool,
     pub representation: StructRepresentation,
 }
 
@@ -44,7 +43,6 @@ impl StructDefs {
         name: String,
         size: u64,
         align: u64,
-        interior_mutable: bool,
         fields: Vec<StructField>,
     ) -> ScoopStructRef {
         ScoopStructRef(self.definitions.alloc(StructDef {
@@ -52,7 +50,6 @@ impl StructDefs {
             name,
             size,
             align,
-            interior_mutable,
             representation: StructRepresentation::Scoop {
                 fields,
                 order: StructFieldOrder::default(),
@@ -67,7 +64,6 @@ impl StructDefs {
         name: String,
         size: u64,
         align: u64,
-        interior_mutable: bool,
         contract: LirCLayoutContract,
         fields: Vec<CStructField>,
     ) -> CStructRef {
@@ -76,7 +72,6 @@ impl StructDefs {
             name,
             size,
             align,
-            interior_mutable,
             representation: StructRepresentation::C { contract, fields },
         });
         CStructRef::from_validated_definition(id)
@@ -95,7 +90,6 @@ impl StructDefs {
             name,
             size,
             align,
-            interior_mutable: false,
             representation: StructRepresentation::Intrinsic(representation),
         })
     }

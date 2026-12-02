@@ -201,7 +201,6 @@ pub(crate) fn lower_structs(
                         definition.name.clone(),
                         size,
                         align,
-                        declared.interior_mutable,
                         lower_c_layout(contract),
                         Vec::new(),
                     ))
@@ -211,7 +210,6 @@ pub(crate) fn lower_structs(
                         definition.name.clone(),
                         size,
                         align,
-                        declared.interior_mutable,
                         Vec::new(),
                     ))
                 };

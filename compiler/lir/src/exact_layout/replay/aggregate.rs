@@ -56,7 +56,6 @@ pub(super) fn nominal_fields_for_owner<'a>(
 impl ExactValueLayoutV1 {
     pub fn ordinary_struct(
         identity: ExactLayoutIdentityV1,
-        interior_mutable: bool,
         fields: &[NominalLayoutFieldInputV1<'_>],
         foundation: &ConeLirFoundation,
     ) -> Result<Self, ExactLayoutReplayError> {
@@ -66,7 +65,6 @@ impl ExactValueLayoutV1 {
         let storage = aggregate.storage().clone();
         let representation = StructRepresentationLayoutV1 {
             policy: StructLayoutPolicyV1::Ordinary(aggregate),
-            interior_mutable,
         };
         finish_value(
             identity,
@@ -78,7 +76,6 @@ impl ExactValueLayoutV1 {
 
     pub fn c_struct(
         identity: ExactLayoutIdentityV1,
-        interior_mutable: bool,
         fields: &[NominalLayoutFieldInputV1<'_>],
         contract: &scoop_identity::CanonicalCAbiLayoutFingerprintRecord,
         dependencies: &[&ExactValueLayoutV1],
@@ -114,7 +111,6 @@ impl ExactValueLayoutV1 {
         let storage = layout.aggregate().storage().clone();
         let representation = StructRepresentationLayoutV1 {
             policy: StructLayoutPolicyV1::CLayout(layout),
-            interior_mutable,
         };
         finish_value(
             identity,

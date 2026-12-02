@@ -406,7 +406,6 @@ pub struct Layout {
     pub align: u64,
     pub fields: Vec<FieldLayout>,
     pub c_layout: Option<LirCLayoutContract>,
-    pub interior_mutable: bool,
     pub kind: LayoutKind,
 }
 

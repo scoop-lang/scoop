@@ -84,7 +84,6 @@ fn c_projection_composes_with_c_layout_fields_pointers_and_function_pointer_sign
         "Packet",
         mir::MirCLayoutValue::Natural,
         mir::MirCLayoutValue::Natural,
-        false,
         &[
             ("tag", mir::Type::Integer(mir::IntegerKind::UNSIGNED_8)),
             ("value", handle.clone()),

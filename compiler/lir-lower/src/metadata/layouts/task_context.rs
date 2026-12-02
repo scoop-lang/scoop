@@ -59,7 +59,6 @@ pub(super) fn append(
                     })
                     .collect(),
                 c_layout: None,
-                interior_mutable: false,
                 kind: lir::LayoutKind::Plain { scan },
             });
         }
@@ -76,7 +75,6 @@ pub(super) fn append(
                 align,
                 fields,
                 c_layout: None,
-                interior_mutable: false,
                 kind: lir::LayoutKind::Plain { scan },
             });
         }

@@ -137,7 +137,6 @@ pub(crate) fn layouts(
             align,
             fields: Vec::new(),
             c_layout: None,
-            interior_mutable: false,
             kind: lir::LayoutKind::Plain { scan },
         });
     }
@@ -161,7 +160,6 @@ pub(crate) fn layouts(
             align,
             fields: Vec::new(),
             c_layout: None,
-            interior_mutable: false,
             kind: lir::LayoutKind::Plain {
                 scan: ref_scan(context, module, enums, root.ty(), 0)?,
             },
@@ -221,7 +219,6 @@ pub(crate) fn layouts(
             align,
             fields: Vec::new(),
             c_layout: None,
-            interior_mutable: false,
             kind: lir::LayoutKind::Plain {
                 scan: ref_scan(context, module, enums, payload, 0)?,
             },
@@ -243,7 +240,6 @@ fn managed_reference_value_layout(
         align: pointer.align,
         fields: Vec::new(),
         c_layout: None,
-        interior_mutable: false,
         kind: lir::LayoutKind::Plain {
             scan: lir::RefScan::References(vec![0]),
         },

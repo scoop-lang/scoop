@@ -1057,7 +1057,6 @@ fn exact_c_types_totally_determine_their_lir_storage() {
         "CValue".to_string(),
         4,
         4,
-        false,
         LirCLayoutContract {
             aligned: LirCLayoutValue::Natural,
             packed: LirCLayoutValue::Natural,

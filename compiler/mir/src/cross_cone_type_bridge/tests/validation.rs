@@ -80,7 +80,6 @@ fn field_order_survives_but_foreign_and_duplicate_fields_are_rejected() {
     let shape = MirTypeRepresentationV1::Struct {
         fields: fields.clone(),
         c_layout: MirTypeCLayoutPolicyV1::Ordinary,
-        interior_mutable: true,
     };
     let exported = fixture
         .source(
@@ -97,7 +96,6 @@ fn field_order_survives_but_foreign_and_duplicate_fields_are_rejected() {
     let duplicate = MirTypeRepresentationV1::Struct {
         fields: vec![fields[0].clone(), fields[0].clone()],
         c_layout: MirTypeCLayoutPolicyV1::Ordinary,
-        interior_mutable: false,
     };
     assert!(matches!(
         fixture.source(fixture.empty.id(), exported.facts(), duplicate),

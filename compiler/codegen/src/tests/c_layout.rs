@@ -69,7 +69,6 @@ fn callback_struct(module: &mut Module, name: &str) -> scoop_lir::StructDefId {
             name.to_string(),
             16,
             8,
-            false,
             vec![
                 scoop_lir::StructField {
                     ty: CODE_PTR,
@@ -317,7 +316,6 @@ fn c_layout_matches_llvm_and_generated_c_assertions() {
         "Inner".to_string(),
         16,
         8,
-        false,
         scoop_lir::LirCLayoutContract {
             aligned: scoop_lir::LirCLayoutValue::A8,
             packed: scoop_lir::LirCLayoutValue::A1,
@@ -347,7 +345,6 @@ fn c_layout_matches_llvm_and_generated_c_assertions() {
         "Outer".to_string(),
         32,
         16,
-        true,
         scoop_lir::LirCLayoutContract {
             aligned: scoop_lir::LirCLayoutValue::A16,
             packed: scoop_lir::LirCLayoutValue::A2,
@@ -1142,7 +1139,6 @@ fn nullable_data_pointer_ref_rejects_a_mismatched_exact_pointee() {
         "MalformedNullableData".to_string(),
         8,
         8,
-        false,
         scoop_lir::LirCLayoutContract {
             aligned: scoop_lir::LirCLayoutValue::Natural,
             packed: scoop_lir::LirCLayoutValue::Natural,
@@ -1196,7 +1192,6 @@ fn nullable_code_pointer_ref_rejects_a_mismatched_exact_signature() {
         "MalformedNullableCode".to_string(),
         8,
         8,
-        false,
         scoop_lir::LirCLayoutContract {
             aligned: scoop_lir::LirCLayoutValue::Natural,
             packed: scoop_lir::LirCLayoutValue::Natural,
@@ -1250,7 +1245,6 @@ fn c_layout_pointer_spelling_follows_niche_provenance() {
         "PointerFields".to_string(),
         16,
         8,
-        false,
         scoop_lir::LirCLayoutContract {
             aligned: scoop_lir::LirCLayoutValue::A8,
             packed: scoop_lir::LirCLayoutValue::Natural,
@@ -1367,7 +1361,6 @@ fn exact_c_pointer_tree_survives_fields_functions_and_globals() {
         "PointerTree".to_string(),
         32,
         8,
-        false,
         scoop_lir::LirCLayoutContract {
             aligned: scoop_lir::LirCLayoutValue::A8,
             packed: scoop_lir::LirCLayoutValue::Natural,
@@ -1492,7 +1485,6 @@ fn c_layout_exact_declarators_support_recursive_struct_and_function_pointers() {
         "Node".to_string(),
         16,
         8,
-        false,
         scoop_lir::LirCLayoutContract {
             aligned: scoop_lir::LirCLayoutValue::Natural,
             packed: scoop_lir::LirCLayoutValue::Natural,
@@ -1576,7 +1568,6 @@ fn c_layout_rejects_a_mutual_by_value_struct_cycle() {
         "A".to_string(),
         1,
         1,
-        false,
         scoop_lir::LirCLayoutContract {
             aligned: scoop_lir::LirCLayoutValue::Natural,
             packed: scoop_lir::LirCLayoutValue::Natural,
@@ -1588,7 +1579,6 @@ fn c_layout_rejects_a_mutual_by_value_struct_cycle() {
         "B".to_string(),
         1,
         1,
-        false,
         scoop_lir::LirCLayoutContract {
             aligned: scoop_lir::LirCLayoutValue::Natural,
             packed: scoop_lir::LirCLayoutValue::Natural,

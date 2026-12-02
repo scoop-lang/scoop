@@ -171,7 +171,6 @@ impl Builder {
             representation: mir::StructRepresentation::Declared(mir::DeclaredStruct {
                 c_abi: mir::StructCAbi::SourceRepresentation,
                 c_layout: None,
-                interior_mutable: false,
                 fields: fields
                     .iter()
                     .map(|(field_name, ty)| mir::DeclaredStructField {
@@ -189,7 +188,6 @@ impl Builder {
         name: &str,
         aligned: mir::MirCLayoutValue,
         packed: mir::MirCLayoutValue,
-        interior_mutable: bool,
         fields: &[(&str, mir::Type)],
     ) -> mir::StructId {
         let gc_free = fields.iter().all(|(_, ty)| self.type_gc_free(ty));
@@ -200,7 +198,6 @@ impl Builder {
             representation: mir::StructRepresentation::Declared(mir::DeclaredStruct {
                 c_abi: mir::StructCAbi::SourceRepresentation,
                 c_layout: Some(mir::MirCLayoutContract { aligned, packed }),
-                interior_mutable,
                 fields: fields
                     .iter()
                     .map(|(field_name, ty)| mir::DeclaredStructField {

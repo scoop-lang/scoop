@@ -1,5 +1,4 @@
 @CLayout(aligned = 16, packed = 2)
-@InteriorMutable
 public struct SharedMirPacket(val flag: Boolean, val value: Int, val extra: Long)
 public enum SharedMirChoice { Empty, Packet(SharedMirPacket), Text(String) }
 public interface SharedMirReadable {

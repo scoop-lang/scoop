@@ -924,7 +924,6 @@ pub(super) fn string_metadata_for(target: scoop_lir::LirTargetProfile) -> LirMet
         align: 8,
         fields: Vec::new(),
         c_layout: None,
-        interior_mutable: false,
         kind: LayoutKind::Intrinsic(scoop_lir::IntrinsicTypeRepresentation::String),
     });
     let mut type_descriptors = Arena::new();

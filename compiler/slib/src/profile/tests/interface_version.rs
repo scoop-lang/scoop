@@ -1,10 +1,10 @@
 use super::*;
 
 #[test]
-fn source_interface_v94_requires_root_coroutine_handshakes() {
+fn source_interface_v95_encodes_struct_fields_and_layout_policy() {
     assert_retired_version(
         hir_cross_cone_interface_capability(),
-        94,
+        95,
         MemberPurposeSet::COMPILE,
         &[ArtifactCapabilityProfile::CROSS_CONE_GENERIC],
     );
@@ -21,10 +21,10 @@ fn type_semantics_v32_describes_gc_leaf_function_pointer_shapes() {
 }
 
 #[test]
-fn mir_type_bridge_v21_carries_gc_leaf_function_pointer_types() {
+fn mir_type_bridge_v22_encodes_struct_fields_and_layout_policy() {
     assert_retired_version(
         mir_cross_cone_type_bridge_capability(),
-        21,
+        22,
         MemberPurposeSet::COMPILE,
         &[ArtifactCapabilityProfile::CROSS_CONE_GENERIC],
     );
@@ -41,10 +41,10 @@ fn mir_foundation_v10_encodes_gc_leaf_function_pointer_identity() {
 }
 
 #[test]
-fn lir_layout_abi_v20_separates_interfaces_from_private_imports() {
+fn lir_layout_abi_v21_encodes_struct_fields_and_layout_policy() {
     assert_retired_version(
         lir_cross_cone_layout_abi_capability(),
-        20,
+        21,
         MemberPurposeSet::COMPILE_AND_LINK,
         &[ArtifactCapabilityProfile::CROSS_CONE_GENERIC],
     );

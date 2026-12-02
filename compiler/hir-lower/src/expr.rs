@@ -659,11 +659,6 @@ impl Lowerer {
             ast::Expr::When(when) => self.lower_when_expression(when, sink, expected),
             ast::Expr::Try(try_) => self.lower_try_expression(try_, sink, expected),
         };
-        if let Some(value) = &lowered
-            && !self.require_unsafe_type_use(value.ty, value.span)
-        {
-            return None;
-        }
         if let Some(value) = &lowered {
             self.materialize_callable_captures(value, sink);
             self.advance_smart_casts(incoming, &sink[start..], Some(value));

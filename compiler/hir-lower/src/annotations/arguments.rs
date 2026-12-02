@@ -156,6 +156,5 @@ pub(crate) fn is_core_annotation(name: &str) -> bool {
             | "CallingConvention"
             | "Global"
             | "ThreadLocal"
-            | "InteriorMutable"
     )
 }

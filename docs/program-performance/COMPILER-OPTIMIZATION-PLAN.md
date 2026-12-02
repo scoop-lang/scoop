@@ -33,6 +33,10 @@
 2. 移除内置注解识别、只针对该标记的 unsafe 检查及诊断，清理 HIR、MIR、LIR、跨 Cone 模板、布局和 `.slib` 编解码中的专用字段。按现有格式机制更新受影响的版本和固定向量，重建系统库。同步诊断索引、bindgen 或编程材料中受影响的说明。[注解入口](../../compiler/hir-lower/src/annotations.rs) · [编程材料更新流程](../scoop-programming/UPDATE-WORKFLOW.md)
 3. 删除只验证旧注解的用例。以真实取址和 FFI 写入覆盖副本独立性，以含 `AtomicInt` 字段的值覆盖共享对象和两次原子读取。保留这些语义在内联、预编译泛型和混合 profile 下的必要覆盖。
 
+### 注解移除的实施结果
+
+语言规范 §13.7 直接规定了值副本、取址和原子引用的行为。HIR 接口、MIR 类型桥和 LIR 布局 section 升至 95、22、21，已在 macOS ARM64 重建 release core 和 std。C 函数分别经两个副本的指针修改嵌套的 packed record，各自读回独立的值。debug 和 release 用例还验证了含 `AtomicInt` 的 struct 副本共享对象。先 acquire load，经副本 release store，再 seq-cst load，两次读数分别为 3 和 8。系统库的五种原子类型均为 class。[C 写入用例](../../tests/fixtures/compiler-correctness/nominals/c-layout/program.scoop) · [原子字段用例](../../tests/fixtures/compiler-correctness/inlining/semantics/program.scoop)
+
 ## MIR 按字段传播值
 
 传播对象是一次已经求值的 struct、enum 或 tuple 快照。字段来源沿现有 MIR 定义与控制流传递。普通属性读取、间接调用、getter、原子操作和可能抛出的表达式按源码顺序执行。对取址、装箱、整值 ABI 实参／返回或需要落地的存储，在使用处根据各字段构造完整值。`@CLayout` 临时值可拆分，实际取址或穿越 ABI 时使用其约定偏移和对齐。

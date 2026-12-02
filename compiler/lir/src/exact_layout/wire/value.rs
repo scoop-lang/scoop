@@ -19,11 +19,10 @@ impl WireEncode for ExactRepresentationLayoutV1 {
                 pointer(encoder, kind)
             }
             ExactRepresentationKindV1::Struct(value) => {
-                sum(encoder, 3, 3)?;
+                sum(encoder, 3, 2)?;
                 encoder.field(1)?;
                 policy(encoder, value.policy())?;
-                unsigned(encoder, 2, u64::from(value.interior_mutable()))?;
-                encoder.field(3)?;
+                encoder.field(2)?;
                 nominal_fields(encoder, value.fields())
             }
             ExactRepresentationKindV1::Tuple(value) => {

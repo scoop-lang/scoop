@@ -244,17 +244,11 @@ pub(super) fn dump_metadata(module: &Module, out: &mut String) {
                 .collect::<Vec<_>>()
                 .join(",");
             out.push_str(&format!(
-                "  layout-meta {} c-layout(aligned={},packed={}) fields=[{}] interior-mutable={}\n",
+                "  layout-meta {} c-layout(aligned={},packed={}) fields=[{}]\n",
                 layout.name,
                 c_layout.aligned.bytes().unwrap_or(0),
                 c_layout.packed.bytes().unwrap_or(0),
-                fields,
-                layout.interior_mutable
-            ));
-        } else if layout.interior_mutable {
-            out.push_str(&format!(
-                "  layout-meta {} interior-mutable=true\n",
-                layout.name
+                fields
             ));
         }
     }

@@ -230,7 +230,7 @@ Scoop 的源码函数/方法调用一律是 **pass-by-value**：每个实参表�
 - 方法返回的 closure 若引用 `this`，按 8.1.3 捕获的就是这个隐含参数的值：value-type `this` 复制完整值，ref-type `this` 复制引用值。两者都不保留调用方 receiver binding/place。
 - 经装箱值的 interface 分派调用值类型实现时，dispatch thunk 语义上用 box payload 的值初始化 value-type `this`；box identity 不会成为该 `this` 的 identity。
 
-按值传递不得使 callee 取得调用方 place 的别名。当 value receiver 直接或间接含 `@InteriorMutable` value、出现 `addressOf(this)`，或其他 unsafe 操作观察存储时，观察到的必须是独立的方法局部副本；其地址不得指向调用方 binding 或 box payload，有效期不超过当前方法调用。
+按值传递不得使 callee 取得调用方 place 的别名。当出现 `addressOf(this)` 或其他 unsafe 操作观察 value receiver 的存储时，观察到的必须是独立的方法局部副本；其地址不得指向调用方 binding 或 box payload，有效期不超过当前方法调用。
 
 ---
 
@@ -2524,7 +2524,7 @@ public fun <T : Equals<T>> sameKey(left: T, right: T): Boolean =
 - generic value 的结构比较只依赖实际字段／payload，不额外约束未存储的 phantom 参数。`Box<T>(val value: T)` 可对任意合法 T 构造；只有需要比较时才要求相应字段可比较。例如 `Box<Int>` 可使用结构 `==`，仍不自动满足 `Equals<Box<Int>>`。字段不可比较时，在要求结构比较的使用处诊断首个失败字段／variant 路径；仅构造、传递或装箱不要求生成比较正文。
 - generic body 的普通 operator 调用继续遵守已有的泛型 bound 与重载规则。普通 `Equals.equals` 接口不改变既有结构比较的派生、具体化或跨库算法，也不增加按调用上下文区分结构比较正文的要求。
 - 手写 `operator fun equals(other: R): Boolean` 按普通成员规则参与决议，无需声明 Equals。同类型签名被手写成员占用时不再生成第二个同签名方法；判定占用不以 operator 标记或调用处可见性过滤，普通同签名 `equals` 也会阻止派生，但它本身不参与 `==`。其他参数类型的重载不屏蔽同类型派生；实际继承／覆写遵守普通规则。
-- 派生比较遵守 value-type `this` 按值传递规则。tuple 派生方法的有效访问域由完整类型决定，helper 所在文件或首次创建位置不增加源码访问限制；Unit 使用 core 的公开显式成员。含 `@InteriorMutable` 的值仍按 13.7 在构造、读取、传递和比较处执行 unsafe 类型使用检查。
+- 派生比较遵守 value-type `this` 按值传递规则。tuple 派生方法的有效访问域由完整类型决定，helper 所在文件或首次创建位置不增加源码访问限制；Unit 使用 core 的公开显式成员。
 - Float/Double 字段的 operator 比较遵守 11.2.2：所有 NaN 彼此相等，正负零相等。结构比较仍保留每个字段的实际语义；其他字段的用户自定义 equals 可以不满足自反性。因此不能对任意结构值改用 bitwise equality、`memcmp` 或相同存储／identity 的快捷返回，也不能将任意结构值的 `x == x` 恒折叠为 true；泛型具体化同样适用。
 - **引用类型**：class/object 可以直接声明或继承成员 operator，不自动派生结构比较。只使用表达式静态类型可见的成员；`Any == Any` 非法，运行期对象另有方法不能补齐静态类型的成员。需要 identity 比较时显式使用 `===`。
 - **`Equals<T>`（库相等）**：类型须显式声明或继承适用的 interface application，并提供合法的 `override operator fun equals`；普通继承与接口默认实现规则照常适用。只有手写 operator equals 或结构比较不产生 conformance；显式 adopt 却缺少合法实现仍是编译错误，派生结构比较不补齐接口实现。
@@ -3565,15 +3565,11 @@ annotation class ThreadLocal
 - ordinary top-level `val`/`var`不要求这两个annotation，可以含managed ref，由compiler-managed accessor、global root与initialization unit承载。一般成组全局状态仍建议用`object`表达；
 - extern `var`仍必须用`@Global`/`@ThreadLocal`说明native symbol是否TLS并满足C-FFI-safe；extern `val`只读view不要求这两个annotation。
 
-### 13.7 `@InteriorMutable`
+### 13.7 值副本与可寻址存储
 
-```
-annotation class InteriorMutable
-```
+struct、enum 和 tuple 按值复制。对两个已经复制的值分别取址时，每个副本都有独立的存储。将其中一个副本的地址传给可写 FFI 后，对这个副本的读取应当反映实际写入，另一个副本保留复制时的值。取址、指针生命周期和 FFI 操作遵守 §13.3、§13.10 和 §13.11 的规则。
 
-- 用于 struct：标明该 struct value 内部的值可能会被改变，不能保证 immutability。常用场景：struct 带有 atomic 字段，或 FFI 会修改传给它的 struct 参数。
-- 带有此注解的 struct 及其 value 只能在 unsafe context 中使用（见 13.3）。
-- 该注解不为 value 引入 identity，也不改变按值复制边界：两个 copy 仍是两份独立存储。值类型成员方法仍按 3.3 取得独立的 `this` copy，不得因 ABI 指针传递而把调用方存储暴露给方法。
+值字段含有 class 引用时，复制该字段会得到指向同一对象的引用。例如 `val` 字段保存 `AtomicInt` 时，各个副本都访问同一原子对象。每次 load、store 和读改写操作遵守该次调用指定的内存序。
 
 ### 13.8 FFI ABI
 

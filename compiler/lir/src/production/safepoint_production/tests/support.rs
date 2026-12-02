@@ -203,7 +203,6 @@ fn metadata() -> LirMeta {
         align: 8,
         fields: Vec::new(),
         c_layout: None,
-        interior_mutable: false,
         kind: LayoutKind::Intrinsic(IntrinsicTypeRepresentation::String),
     });
     let mut type_descriptors = Arena::new();

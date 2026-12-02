@@ -1,7 +1,6 @@
 public struct SharedLayoutEmpty()
 public struct SharedLayoutPair(val first: SharedLayoutEmpty, val second: SharedLayoutEmpty)
 @CLayout(aligned = 16, packed = 2)
-@InteriorMutable
 public struct SharedLayoutPacket(val marker: UInt8, val payload: Long)
 public enum SharedLayoutChoice {
     Empty,

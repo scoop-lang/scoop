@@ -9,14 +9,12 @@ fn c_layout_keeps_packing_alignment_offsets_and_identity() {
         "Inner",
         mir::MirCLayoutValue::A8,
         mir::MirCLayoutValue::A1,
-        false,
         &[("flag", mir::Type::Boolean), ("value", INT)],
     );
     let outer = b.c_strukt(
         "Outer",
         mir::MirCLayoutValue::A16,
         mir::MirCLayoutValue::A2,
-        true,
         &[
             ("tag", mir::Type::Boolean),
             ("inner", mir::Type::Struct(inner)),
@@ -140,7 +138,6 @@ fn c_layout_keeps_packing_alignment_offsets_and_identity() {
             test_field_identity("Outer", "tail"),
         ]
     );
-    assert!(outer_def.interior_mutable);
     assert_eq!(
         outer_def.c_layout(),
         Some(lir::LirCLayoutContract {
@@ -171,7 +168,6 @@ fn c_layout_keeps_packing_alignment_offsets_and_identity() {
             .map(|field| field.layout)
             .collect::<Vec<_>>()
     );
-    assert!(outer_layout.interior_mutable);
     let array_layout = array_metadata(&module, "Array<Outer>");
     assert_eq!(
         (
@@ -192,9 +188,10 @@ fn c_layout_keeps_packing_alignment_offsets_and_identity() {
         ),
         (32, 16)
     );
-    assert!(lir::dump(&module).contains(
-            "layout-meta Outer c-layout(aligned=16,packed=2) fields=[0@1,2@2,10@2] interior-mutable=true"
-        ));
+    assert!(
+        lir::dump(&module)
+            .contains("layout-meta Outer c-layout(aligned=16,packed=2) fields=[0@1,2@2,10@2]")
+    );
 }
 
 #[test]

@@ -456,8 +456,7 @@ shim symbol 由 binding coordinate、完整 target、声明 kind、原 selector 
 不能把 record 中的 inline array 也当作 pointer。
 
 `const`／`restrict` 保存在文档与 IR，raw 层没有只读 pointer 类型。mutable record field
-仍生成 Scoop 的 `val` 字段；需要修改 native 存储时通过显式 unsafe pointer 操作和
-`@InteriorMutable` 合同，不能生成 Scoop 不允许的 struct `var`。
+生成 Scoop 的 `val` 字段。写入 native 存储须通过显式 unsafe pointer 操作。
 
 对 volatile／atomic pointee 或其他无法表达的 data pointee，可以保留 opaque pointer
 并明确禁止由生成 API 直接 load/store；这只承诺地址可传递。地址空间、特殊 pointer
@@ -491,9 +490,7 @@ scalar layout 和字段布局计算 Scoop 候选，要求 size、alignment、每
 by-value record 的调用约定继续交给 Scoop 编译器与目标 C compiler，不在 bindgen 中
 实现 SysV／Win64／AArch64 ABI classifier。
 
-对于会暴露可写 typed pointer 的 record，生成 `@InteriorMutable`，包括字段引用闭包中
-实际受到该可变访问影响的嵌套 record。只按值使用或仅通过 const pointer 观察的类型不因
-来自 C 就一律标注。完全 opaque 的 record 不生成伪造的字段或零尺寸 nominal type。
+调用方将 record 的地址传给 C 时，写入只影响该地址指定的存储，先前取得的按值副本保留原值。完全 opaque 的 record 不生成伪造的字段或零尺寸 nominal type。
 
 ### 7.4 函数、global 与 TLS
 
@@ -513,8 +510,7 @@ variadic、非默认 convention、static inline 分别按 §8 适配。C symbol 
 | atomic object、不可表达的 global 按值 view | Unsupported；可另选择有明确签名的原库访问函数 |
 | header-local static object | 不导出；显式选择时报 Unsupported，避免为每个 TU 制造独立状态副本 |
 
-volatile getter／setter 不扩大为通用内存访问 API；`@InteriorMutable` 不能替代 volatile
-或 atomic。raw extern 默认使用空 `lib`，`native.libraries` 明确记录链接需求，由现有
+volatile getter／setter 在 native 端执行 volatile 读写。raw extern 默认使用空 `lib`，`native.libraries` 明确记录链接需求，由现有
 链接规则绑定实际符号；不根据 header 目录猜测库名。
 
 ### 7.5 callback

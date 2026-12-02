@@ -152,7 +152,6 @@ fn initialization_covers_dense_reference_structs_and_tuples() {
                 "ReferenceInitializationPair".into(),
                 16,
                 8,
-                false,
                 fields
                     .iter()
                     .enumerate()

@@ -30,7 +30,6 @@ fn aggregate_zst_alignment_and_managed_leaves_share_checked_placement() {
         "Empty".to_string(),
         0,
         16,
-        false,
         Vec::new(),
     );
     let enums = lir::EnumDefs::default();
@@ -62,7 +61,6 @@ fn abi_classification_propagates_invalid_geometry_and_void_value_errors() {
         "Invalid".to_string(),
         8,
         0,
-        false,
         Vec::new(),
     );
     assert_eq!(
@@ -97,7 +95,6 @@ fn aggregate_target_extent_and_scan_translation_overflow_return_errors() {
         "Large".to_string(),
         maximum,
         1,
-        false,
         Vec::new(),
     );
     let ty = lir::LirType::Aggregate(vec![
@@ -174,7 +171,6 @@ fn recursive_value_roots_return_cycle_error() {
         "Recursive".to_string(),
         8,
         8,
-        false,
         Vec::new(),
     );
     structs.set_scoop_fields(

@@ -31,10 +31,7 @@ pub(super) fn representation(
         mir::Type::Struct(id) => {
             let definition = &module.structs[*id];
             let mir::StructRepresentation::Declared(mir::DeclaredStruct {
-                fields,
-                c_layout,
-                interior_mutable,
-                ..
+                fields, c_layout, ..
             }) = &definition.representation
             else {
                 panic!("declared")
@@ -68,7 +65,6 @@ pub(super) fn representation(
                         mir::MirTypeCLayoutPolicyV1::Ordinary,
                         mir::MirTypeCLayoutPolicyV1::CLayout,
                     ),
-                    interior_mutable: *interior_mutable,
                 },
                 if empty {
                     Kind::ZeroSizedValue

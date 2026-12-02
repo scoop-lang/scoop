@@ -30,7 +30,6 @@ impl Lowerer {
             && callback_decl.type_params[0].kind() == hir::TypeParamKind::Any
             && callback_decl.interfaces.is_empty()
             && callback_decl.attributes.c_layout.is_none()
-            && !callback_decl.attributes.interior_mutable
             && matches!(callback_decl.semantic_fields(), [function, context]
                 if function.name == "function"
                     && matches!(self.types[function.ty], hir::Type::Struct(application)

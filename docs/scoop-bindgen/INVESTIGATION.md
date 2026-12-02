@@ -373,7 +373,7 @@ function pointer 使用 `FunPtr<F>` 或 `Option<FunPtr<F>>`。生成器永不自
 - 只读 external object → extern `val`；
 - 可写 object → `@Global var`；
 - thread-local object → `@ThreadLocal`；
-- interior mutable／volatile 必须按规范的显式语义处理，不能仅由 `const` 拼写反推；
+- 可写指针和 volatile 访问按其显式语义处理；
 - 没有 external storage 的 header-local static 不作为 global 导出。
 
 object-like 宏先通过预处理记录收集 token，再在 synthetic translation unit 中构造类型明确的
