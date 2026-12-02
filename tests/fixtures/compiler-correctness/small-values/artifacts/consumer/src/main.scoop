@@ -13,6 +13,9 @@ import dev.m34.smallvalues.provider.Envelope
 import dev.m34.smallvalues.provider.changeParts
 import dev.m34.smallvalues.provider.initialParts
 import dev.m34.smallvalues.provider.keepEnvelope
+import dev.m34.smallvalues.provider.Directional
+import dev.m34.smallvalues.provider.initialDirection
+import dev.m34.smallvalues.provider.mirrored
 
 var order = 0
 fun record(digit: Int): Int { order = order * 10 + digit; return digit }
@@ -40,6 +43,14 @@ fun main() {
     val kept = keepEnvelope(entries[1L])
     check(kept.entry.flag && kept.entry.value == "item 1" && kept.entry.count == 1)
     check(entries[2L].entry.value == "item 2")
+    check(sizeOf<Directional>() == 24uL)
+    val directions = MutableArray<Directional>(3L) { _ -> initialDirection }
+    gcCollect()
+    directions[1L] = Directional.Left(f"item ${order}", 17)
+    val moved = mirrored(directions[1L])
+    check(moved == Directional.Right(17, "item 123"))
+    check(mirrored(directions[0L]) == Directional.Left("initial", 11))
+    check(directions[2L] == initialDirection)
     val source = Mixed(1.25, 42L)
     val value = identity(source)
     check(value.number == 1.25 && value.tag == 42L)

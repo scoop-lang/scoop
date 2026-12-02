@@ -314,7 +314,7 @@ mod tests {
         assert_eq!(encoded[0], 0xaf);
         assert_eq!(
             record.target_fingerprint().to_string(),
-            "26baf005c3f78f04de6e72faf490f2692651863c94fad2ed4113fefca47e1611"
+            "36f07eee727748c6b6978844258ff561be4200623e49def32f1913b8817a4845"
         );
         assert_eq!(
             record.backend_fingerprint().to_string(),

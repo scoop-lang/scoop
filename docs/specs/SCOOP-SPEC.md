@@ -833,7 +833,9 @@ niche表示的适用范围严格限于与上述`Option<T>`同构的enum：恰有
 
 `MaybeUninit<T>` 的全零表示是合法 wrapper，不能继承 T 的 niche；`Option<MaybeUninit<T>>` 使用普通 tagged 表示。`MaybeUninit<Option<T>>` 则与该 Option 的存储等大，已初始化的 None 是合法 payload；嵌套 Option 仍逐层保持不同状态。
 
-tagged enum的表示由tag、一个可选的**pure-value共享payload区**以及若干**ref-bearing独占连续slot**组成。递归检查后完全不含managed ref的多个variant可以复用同一块共享payload空间；每个直接或间接包含managed ref的variant则必须拥有自己的连续slot，不能与其他variant重叠。共享区或独占slot都按对应variant字段的正常值布局保存其全部字段。构造tagged enum时必须先把整个值（包括共享区、所有inactive ref-bearing slot和padding）清零，再写入tag及当前variant所用的payload；复制按完整值复制。GC只需无条件检查所有ref-bearing独占slot中的固定ref位置，全0 inactive slot不形成引用，扫描不读取tag、不选择variant。`Ptr`及两种原生函数指针都不是managed ref；在未采用niche的tagged enum中，包含它们但不含managed ref的variant仍属于pure-value共享区。
+tagged enum 由 tag、可选的纯值共享区和含引用变体使用的连续槽组成。递归检查后完全不含 managed ref 的变体复用纯值区。含引用变体可以重排物理字段，大小、对齐、相对槽首的 managed ref 字节偏移集合相同的变体可以共享一个槽。构造实参、模式解构、比较和变体身份遵循声明顺序。`Ptr`、两种原生函数指针、接口的 itab 和整数都只能出现在未扫描的字节内。
+
+构造时先清零整个值，再写 tag 和活动变体的字段。复制包含整个值。每个固定扫描位置只枚举一次，内容为合法 managed ref 或零。GC 按固定位置扫描和回写，具体变体由使用该值的程序通过 tag 区分。
 
 ---
 

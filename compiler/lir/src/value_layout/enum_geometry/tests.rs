@@ -6,29 +6,22 @@ fn geometry(size: u64, alignment: u64) -> StorageGeometryV1 {
     StorageGeometryV1::new(TARGET, size, alignment).unwrap()
 }
 
+fn pure(size: u64, alignment: u64) -> EnumFieldGeometryV1 {
+    EnumFieldGeometryV1::new(geometry(size, alignment), &RefScan::None).unwrap()
+}
+
+fn refs(size: u64, offsets: &[u64]) -> EnumFieldGeometryV1 {
+    EnumFieldGeometryV1::new(geometry(size, 8), &RefScan::References(offsets.to_vec())).unwrap()
+}
+
 #[test]
-fn independent_pure_maxima_do_not_pad_the_shared_region_before_dedicated_slots() {
-    let wide = [geometry(16, 16)];
-    let triple = [geometry(8, 8); 3];
-    let reference = [geometry(8, 8)];
-    let value = EnumStorageGeometryV1::tagged(
+fn independent_pure_maxima_do_not_pad_the_shared_region_before_reference_slots() {
+    let (value, scan) = EnumStorageGeometryV1::tagged(
         TARGET,
-        &[
-            EnumVariantGeometryInputV1 {
-                fields: &wide,
-                gc_free: true,
-            },
-            EnumVariantGeometryInputV1 {
-                fields: &triple,
-                gc_free: true,
-            },
-            EnumVariantGeometryInputV1 {
-                fields: &reference,
-                gc_free: false,
-            },
-        ],
+        &[vec![pure(16, 16)], vec![pure(8, 8); 3], vec![refs(8, &[0])]],
     )
     .unwrap();
+    assert_eq!(scan, RefScan::References(vec![40]));
     assert_eq!(value.storage(), geometry(48, 16));
     assert_eq!(
         (
@@ -55,32 +48,23 @@ fn independent_pure_maxima_do_not_pad_the_shared_region_before_dedicated_slots()
     ));
     assert!(matches!(
         value.variants()[2].slot(),
-        EnumVariantSlotV1::Dedicated(_)
+        EnumVariantSlotV1::RefBearing(_)
     ));
 }
 
 #[test]
-fn zero_sized_fields_are_elided_in_shared_and_dedicated_variants() {
-    let pure = [geometry(1, 1), geometry(0, 16), geometry(8, 8)];
-    let refs = [geometry(0, 16), geometry(8, 8), geometry(0, 1)];
-    let value = EnumStorageGeometryV1::tagged(
+fn zero_sized_fields_are_elided_in_pure_and_ref_bearing_variants() {
+    let with_refs = vec![pure(0, 16), refs(8, &[0]), pure(0, 1)];
+    let (value, scan) = EnumStorageGeometryV1::tagged(
         TARGET,
         &[
-            EnumVariantGeometryInputV1 {
-                fields: &pure,
-                gc_free: true,
-            },
-            EnumVariantGeometryInputV1 {
-                fields: &refs,
-                gc_free: false,
-            },
-            EnumVariantGeometryInputV1 {
-                fields: &refs,
-                gc_free: false,
-            },
+            vec![pure(1, 1), pure(0, 16), pure(8, 8)],
+            with_refs.clone(),
+            with_refs,
         ],
     )
     .unwrap();
+    assert_eq!(scan, RefScan::References(vec![32]));
     let offsets = value
         .variants()
         .iter()
@@ -94,29 +78,15 @@ fn zero_sized_fields_are_elided_in_shared_and_dedicated_variants() {
         .collect::<Vec<_>>();
     assert_eq!(
         offsets,
-        vec![vec![16, 0, 24], vec![0, 32, 0], vec![0, 48, 0]]
+        vec![vec![16, 0, 24], vec![0, 32, 0], vec![0, 32, 0]]
     );
-    assert_eq!(value.storage(), geometry(64, 16));
+    assert_eq!(value.storage(), geometry(48, 16));
     assert_eq!(value.variants()[1].fields()[0].access_alignment().get(), 16);
 }
 
 #[test]
 fn empty_variants_keep_the_tag_and_do_not_allocate_payload_bytes() {
-    let zst = [geometry(0, 16)];
-    let value = EnumStorageGeometryV1::tagged(
-        TARGET,
-        &[
-            EnumVariantGeometryInputV1 {
-                fields: &[],
-                gc_free: true,
-            },
-            EnumVariantGeometryInputV1 {
-                fields: &zst,
-                gc_free: true,
-            },
-        ],
-    )
-    .unwrap();
+    let (value, _) = EnumStorageGeometryV1::tagged(TARGET, &[vec![], vec![pure(0, 16)]]).unwrap();
     assert_eq!(value.storage(), geometry(16, 16));
     assert_eq!(value.pure_region().offset(), 16);
     assert_eq!(value.pure_region().byte_size(), 0);
@@ -124,6 +94,7 @@ fn empty_variants_keep_the_tag_and_do_not_allocate_payload_bytes() {
     assert_eq!(
         EnumStorageGeometryV1::tagged(TARGET, &[])
             .unwrap()
+            .0
             .storage(),
         geometry(8, 8)
     );
@@ -131,17 +102,43 @@ fn empty_variants_keep_the_tag_and_do_not_allocate_payload_bytes() {
 
 #[test]
 fn tagged_geometry_propagates_extent_overflow() {
-    let huge = [geometry(TARGET.contract().maximum_managed_object_size(), 1)];
+    let huge = vec![pure(TARGET.contract().maximum_managed_object_size(), 1)];
     assert!(matches!(
-        EnumStorageGeometryV1::tagged(
-            TARGET,
-            &[EnumVariantGeometryInputV1 {
-                fields: &huge,
-                gc_free: true
-            }]
-        ),
+        EnumStorageGeometryV1::tagged(TARGET, &[huge]),
         Err(EnumStorageGeometryErrorV1::Shape(
             TypeInstanceShapeError::ManagedObjectTooLarge { .. }
         ))
     ));
+}
+
+#[test]
+fn reordered_fields_share_one_region_and_keep_logical_field_offsets() {
+    let (value, scan) = EnumStorageGeometryV1::tagged(
+        TARGET,
+        &[
+            vec![refs(8, &[0]), pure(4, 4)],
+            vec![pure(4, 4), refs(8, &[0])],
+        ],
+    )
+    .unwrap();
+    assert_eq!(value.storage(), geometry(24, 8));
+    assert_eq!(scan, RefScan::References(vec![8]));
+    let offsets = |v: usize| {
+        value.variants()[v]
+            .fields()
+            .iter()
+            .map(|f| f.offset())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(offsets(0), [8, 16]);
+    assert_eq!(offsets(1), [16, 8]);
+}
+
+#[test]
+fn embedded_scalar_and_reference_words_with_conflicting_offsets_stay_disjoint() {
+    let (value, scan) =
+        EnumStorageGeometryV1::tagged(TARGET, &[vec![refs(16, &[0])], vec![refs(16, &[8])]])
+            .unwrap();
+    assert_eq!(value.storage(), geometry(40, 8));
+    assert_eq!(scan, RefScan::References(vec![8, 32]));
 }

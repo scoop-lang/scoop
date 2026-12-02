@@ -29,10 +29,10 @@ pub enum ScoopAbiClassifier {
 
 impl WireEncode for ScoopAbiClassifier {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        // Versions 6/7 lay out ordinary Scoop structs in compact field order.
+        // Versions 8/9 share tagged-enum regions with identical reference maps.
         encoder.unsigned(match self {
-            Self::ScalarInterfaceAndSmallValueParts => 6,
-            Self::Win64CallerCopyAndIndirectInterfaceResult => 7,
+            Self::ScalarInterfaceAndSmallValueParts => 8,
+            Self::Win64CallerCopyAndIndirectInterfaceResult => 9,
         })
     }
 }

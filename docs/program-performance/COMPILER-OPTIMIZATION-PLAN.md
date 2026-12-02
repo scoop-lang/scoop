@@ -70,6 +70,12 @@ macOS ARM64 实测 `DurationParts` 的字段按声明分别位于 12、0、8 字
 
 字段映射、tag 宽度或调用 ABI 的变化进入现有目标与产物兼容规则，按新规则重建受影响的系统库及消费者。加入大小相同但扫描位置与标量重叠的反例，检查这类变体在冲突仍存在时各用独立槽。验收非活动槽、旧对象接收新引用后的 minor GC，以及调试／发布产物互调。对 `JsonNode` 另测解析和遍历同一批 JSON 的吞吐、数组占用和 GC 扫描成本。
 
+### 等形槽共享的实施结果
+
+macOS ARM64 release 中，`Left(String, Int)` 和 `Right(Int, String)` 的 payload 都从偏移 8 开始，整值 40 → 24 B，固定扫描位置由两个减到一个。`JsonNode.Number`、`Text`、`Sequence` 共用偏移 16，`Record` 单用偏移 24，整值及数组元素步长由 56 降到 40 B，扫描位置由四个减到两个。固定字段中同一字存放引用与整数的两个嵌套结构使用不同槽。跨 Cone 双向 profile 互调及数组更新后的 moving／minor GC 用例通过。[几何反例](../../compiler/lir/src/value_layout/enum_geometry/tests.rs) · [跨产物运行用例](../../tests/fixtures/compiler-correctness/small-values/artifacts/consumer/src/main.scoop)
+
+以字段重排后的 `523f5cd7c` 为基线，各自重建 core、std 和 `scoop.json`。解析并遍历同一文档 5000 次，七组预热后交错运行的中位数为 18.02 → 17.11 ms，校验和均为 215000。三轮单独开启 `SCOOP_GC_STATS` 的中位分配量为 51880096 → 47480096 B，标记扫描的引用槽为 9563 → 6515，minor 收集为 49 → 45 次。程序 `__text` 为 252384 → 249828 B。一次冷构建的根 Cone 编译时间为 10.65 → 10.59 s，两端均用 debug 宿主生成 release 产物。[JSON 工作负载](../../tests/benchmarks/small-values/json-tree/src/main.scoop)
+
 ## GC poll、调用点与机器根
 
 普通 Full poll 的快路径读取 world phase，慢路径才进入 runtime 并产生 statepoint。真正可能停顿的调用由各自返回 PC 定位机器根，同一函数内根位置序列相同的站点已经共享布局。先更新实现规范 §2.4、§2.19，并在改变握手机会或根活跃规则时同步 runtime 规范 §3.2、§3.3、§3.5。[现有 poll 实现与条件](ACTIVE-POLLS.md) · [LIR 放置与根定稿顺序](../../compiler/lir-lower/src/safepoints/mod.rs)
