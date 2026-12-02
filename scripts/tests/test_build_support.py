@@ -160,7 +160,7 @@ class MicrosoftDependencyTests(unittest.TestCase):
             self.assertTrue(source.is_file())
 
 
-@unittest.skipUnless(shutil.which("cmake") and shutil.which("cc"), "requires CMake and cc")
+@unittest.skipUnless(shutil.which("cmake"), "requires CMake")
 class CMakeCompilerChangeTests(unittest.TestCase):
     def test_changed_compiler_keeps_requested_options(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -172,15 +172,27 @@ class CMakeCompilerChangeTests(unittest.TestCase):
                 "project(probe C)\n"
                 'option(PROBE_OPTION "" OFF)\n'
             )
-            compiler = Path(shutil.which("cc")).resolve()
-            renamed = root / "bin/cc"
-            renamed.parent.mkdir()
-            renamed.symlink_to(compiler)
+            if os.name == "nt":
+                first, second = shutil.which("cl"), shutil.which("clang-cl")
+                if not (first and second and shutil.which("ninja")):
+                    self.skipTest("requires Ninja, cl and clang-cl")
+                compilers = [Path(first), Path(second)]
+                generator = ["-G", "Ninja"]
+            else:
+                if not (cc := shutil.which("cc")):
+                    self.skipTest("requires cc")
+                compiler = Path(cc).resolve()
+                renamed = root / "bin/cc"
+                renamed.parent.mkdir()
+                renamed.symlink_to(compiler)
+                compilers = [compiler, renamed]
+                generator = []
             objects = root / "objects"
-            for selected in (compiler, renamed):
+            for selected in compilers:
                 configure_cmake(
                     [
                         "cmake",
+                        *generator,
                         "-S",
                         str(source),
                         "-B",
@@ -191,7 +203,8 @@ class CMakeCompilerChangeTests(unittest.TestCase):
                     stdout=subprocess.DEVNULL,
                 )
             cache = (objects / "CMakeCache.txt").read_text().splitlines()
-            self.assertIn(f"CMAKE_C_COMPILER:STRING={renamed}", cache)
+            selected = next(line for line in cache if line.startswith("CMAKE_C_COMPILER:"))
+            self.assertEqual(Path(selected.split("=", 1)[1]), compilers[-1])
             self.assertIn("PROBE_OPTION:BOOL=ON", cache)
 
 

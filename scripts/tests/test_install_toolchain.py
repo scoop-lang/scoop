@@ -51,9 +51,10 @@ class LocalDependenciesTests(unittest.TestCase):
             },
         ):
             with self.subTest(environment=environment), patch.dict(os.environ, environment):
+                before = os.environ.copy()
                 install_toolchain.local_dependencies(self.arguments())
 
-                self.assertEqual(dict(os.environ), environment)
+                self.assertEqual(os.environ.copy(), before)
 
     def test_uses_existing_local_gn(self):
         self.gn.parent.mkdir()
