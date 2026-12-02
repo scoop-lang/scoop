@@ -149,6 +149,9 @@
 
 ## 当前进展
 
+- 协程 frame 按挂起状态复用同类型的保存槽。macOS ARM64 的双挂起函数由 136 降到 112 B，五万轮少分配 1.2 MB。泛型实例的双向混合 profile、异常清理与搬迁检查通过。[适用范围与实测](COMPILER-OPTIMIZATION-PLAN.md#协程-frame-槽复用的实施结果)
+
+
 - [静态常量与图标资源按需裁剪](IMMORTAL-PRUNING.md)已完成实现与七目标定向验收（2026-11-09）：逐对象 Strong 分组与 ODR 后登记关联复用既有符号遍历，未使用 String／字节数组／目录对象及登记退出成品。六个 GUI 目标的真实 Lucide 零／单／全引用为 0／1／31 份 SVG，扩库后单引用仍为 352 字节；库容器增加约 20 KiB，构建成本已记录。Darwin 双架构（x86_64 经 Rosetta）、Linux GNU／musl 和 Windows 三环境的跨 Cone 内联、重复泛型候选、静态初值、目录子对象与定向 GC 通过，保持全局存储和初始化规则。编译器调用路径及 PE／换行检查问题已闭合，发行打包按用户要求取消。
 
 - 已完成[已知小型 box 生成分配](BOX-ALLOCATION.md)：≤128 B 实例复用 TLAB／慢路径，源值沿既有根计划移动回写，完整复制 padding 并保留值屏障；不再进入动态 box C 后备和额外 native region frame。三目标 ZST、整数和引用小值耗时降低约 67%～83%，实际分配／minor 保持，较大值继续共享后备；text 增加 896～960 B，冷编译无明显增长。两机 8 项 IR 单测及三目标跨 Cone／packed／identity／moving 专测通过，release 默认，ABI 不变。

@@ -18,6 +18,7 @@ pub(super) fn rewrite_registration(
     unwind: Option<mir::BlockId>,
     call: mir::CallEffect,
     returned: Option<(mir::LocalId, mir::Type)>,
+    consumed: &[mir::Statement],
 ) {
     let throwable = crate::coroutine_registry::throwable_type(module, &lowerer.class_map);
     let outer_suspended = lowerer
@@ -506,5 +507,14 @@ pub(super) fn rewrite_registration(
             }
         }
     };
+    // These exits won the frame claim and keep using their original locals.
+    for target in [
+        success,
+        failure,
+        registration_propagate,
+        registration_protocol,
+    ] {
+        body.blocks[target].statements.extend_from_slice(consumed);
+    }
     body.blocks[register_call].unwind = Some(registration_failure);
 }

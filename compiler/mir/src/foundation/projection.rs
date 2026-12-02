@@ -107,12 +107,8 @@ fn field_records(module: &Module) -> Result<Vec<FieldRecord>, MirFoundationBuild
         ] {
             insert_identity(&mut records, field, MirFoundationTable::Field)?;
         }
-        for saved in identity.saved_fields() {
-            insert_identity(
-                &mut records,
-                saved.field_record(),
-                MirFoundationTable::Field,
-            )?;
+        for field in identity.saved_slots() {
+            insert_identity(&mut records, field, MirFoundationTable::Field)?;
         }
     }
     for (_, point) in module.meta.coroutine_resume_points.iter() {

@@ -49,6 +49,7 @@ pub(super) fn construct(
     locals: &Arena<mir::Local>,
     completion_ty: &mir::Type,
     saved: &mut [mir::LocalId],
+    live_states: &HashMap<mir::LocalId, HashSet<usize>>,
 ) -> ConstructedFrame {
     let metadata = &lowerer.coroutines.functions[coroutine];
     let function_id = metadata.function;
@@ -78,12 +79,6 @@ pub(super) fn construct(
             )
         })
         .collect::<HashMap<_, _>>();
-    let frame_identity = mir::CoroutineFrameIdentity::new(
-        source_materialization,
-        saved_identity_by_local.values().cloned().collect(),
-        source_odr_group,
-    )
-    .expect("a coroutine frame has one persistent generated identity");
     saved.sort_by_key(|local| saved_identity_by_local[local].id());
 
     let task_storage = mir::ContextStorageType::new(
@@ -105,14 +100,32 @@ pub(super) fn construct(
         },
     ];
     let mut frame_slots = HashMap::new();
+    let mut occupied: HashMap<mir::CoroutineSlotId, Vec<(u32, HashSet<usize>)>> = HashMap::new();
+    let mut shared = HashSet::new();
     for local in saved.iter() {
         let value_ty = locals[*local].ty.clone();
         let (slot_id, slot_ty) = lowerer.coroutine_slot_for(&value_ty);
-        let field = frame_fields.len() as u32;
-        frame_fields.push(mir::Field {
-            name: format!("local${}", locals[*local].name),
-            ty: slot_ty.clone(),
+        let states = &live_states[local];
+        let candidates = occupied.entry(slot_id).or_default();
+        // Context restore clears its mark independently of the resume protocol.
+        let reuse = candidates.iter_mut().find(|(_, used)| {
+            !matches!(value_ty, mir::Type::Context(_)) && used.is_disjoint(states)
         });
+        let field = if let Some((field, used)) = reuse {
+            used.extend(states);
+            if !lowerer.enums.defs[lowerer.coroutines.slots[slot_id].enum_id()].gc_free {
+                shared.insert(*field);
+            }
+            *field
+        } else {
+            let field = frame_fields.len() as u32;
+            frame_fields.push(mir::Field {
+                name: format!("local${}", locals[*local].name),
+                ty: slot_ty.clone(),
+            });
+            candidates.push((field, states.clone()));
+            field
+        };
         frame_slots.insert(
             *local,
             FrameSlot::new(
@@ -123,6 +136,23 @@ pub(super) fn construct(
             ),
         );
     }
+    for slot in frame_slots.values_mut() {
+        slot.clear_after_use = shared.contains(&slot.field);
+    }
+    let frame_identity = mir::CoroutineFrameIdentity::new(
+        source_materialization,
+        saved
+            .iter()
+            .map(|local| {
+                (
+                    saved_identity_by_local[local].clone(),
+                    frame_slots[local].field - 3,
+                )
+            })
+            .collect(),
+        source_odr_group,
+    )
+    .expect("the physical slots follow persistent saved value order");
     let (failure_slot_id, failure_slot_ty) = lowerer.coroutine_slot_for(&throwable_ty);
     let failure_slot = FrameSlot::new(
         frame_fields.len() as u32,

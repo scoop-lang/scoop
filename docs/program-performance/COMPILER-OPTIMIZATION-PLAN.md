@@ -165,6 +165,12 @@ fun readOrPublish(x: Long, publish: Boolean): Long {
 | 协程 frame 槽复用 | 利用各挂起点已有的活跃集合，为从不同时存活且物理类型与 scan 相同的 local 分配同一字段。保留各自的逻辑 saved value 身份，按状态保存、恢复和清除引用。按实现 §2.3、§2.13 及 runtime §8 确定跨 profile 共享 frame 的布局。[frame 构造](../../compiler/mir-lower/src/coroutine/frame.rs) | 两次真实挂起的程序覆盖互斥与同时存活两组 local，检查恢复值、异常／取消和挂起期间搬迁。比较 frame 字节、分配量及旧引用清除，并验证混合 profile 的共享实例。[协程基准](../../tests/benchmarks/coroutines/README.md) |
 | 反馈指导的去虚拟化与内联（PGO） | 先用现有符号采样定位仍热的间接调用，再在训练构建记录该调用点的接收者频率。编译时为高频目标生成类型检查与直接调用，未命中执行完整动态分派。以实现 §2.9、§2.19 为起点，将实际消费的 profile 作为构建输入。已有 exact receiver 的静态去虚拟化继续优先。[分派实现](../../compiler/mir-lower/src/optimization/dispatch.rs) · [现有 CPU 归因](CPU-PROFILING.md) | 用集合遍历或 UI 分派训练，在独立输入上比较普通 release 与反馈构建，记录命中率、耗时和 text 增量。增加接收者分布变化及缺少匹配记录的对照，检验后备路径。[跨 Cone 成员基准](../../tests/benchmarks/inlining/members/README.md) |
 
+### 协程 frame 槽复用的实施结果
+
+所有 profile 都在状态机生成时分配物理字段。入口实参同时占用各自的槽，每个挂起点同时容纳跨正常／异常路径存活的值、清理状态和恢复结果。精确槽类型相同且没有共同挂起状态的 local，按持久身份顺序复用第一个可用槽。Context mark 保留独立清理，异步驱动恢复后或同步注册领取状态后清空已消费的共享引用字段。不同 Cone 中选入的泛型 driver 与 adapter 使用同一映射，按新目标合同重建系统库。[frame 构造](../../compiler/mir-lower/src/coroutine/frame.rs) · [互调与取消测试](../../tests/fixtures/compiler-correctness/coroutines/mixed-profiles/program/src/main.scoop)
+
+以 `97676f062` 为基线，两次真实挂起之间读取不同的 String，另一个 String 跨两次挂起都存活。macOS ARM64 上 `staged` 的 frame 为 136 → 112 B，扫描位置 7 → 6。实际热路径中，编译器将函数合入 suspend lambda，后者的 frame 也从 144 → 120 B。同一基准启动 50000 次，分配 34400160 → 33200160 B，单 worker 的 minor 为 32 → 31 次，校验和均为 1250825000。预热后十一组交错运行的端到端中位数为 12.71 → 12.70 ms。程序 text 186152 → 187000 B，一次独立冷编译为 6.10 → 6.12 s。混合 debug／release 测试实测正常恢复、取消时运行 finally、挂起期间搬迁和 minor GC，并检查共享字段在恢复后写入 Empty。[基准](../../tests/benchmarks/coroutines/frame-slots.scoop) · [恢复与清槽断言](../../tests/fixtures/compiler-correctness/coroutines/mixed-profiles/inspect.py)
+
 ## 验证与采纳
 
 - 每项实现先修订实际受影响的规范，再提交编译器、runtime 或产物变更。普通语言与库行为放在所属 Cone 测试。布局、调用 ABI、IR 变换和机器根使用小型编译器正确性专测。跨 Cone 用真实预编译库链接运行，移动／minor GC 仅用于对应的引用与握手用例。对用户可见的写法或工具行为有变化时，同步编程材料。[仓库约定](../../AGENTS.md) · [编程材料更新工作流](../scoop-programming/UPDATE-WORKFLOW.md)

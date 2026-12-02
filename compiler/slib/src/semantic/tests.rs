@@ -81,7 +81,7 @@ fn semantic_layer_fingerprints_have_fixed_vectors() {
         [
             "73b16c51a38037f3800aab3a5af638b8c61d141193d9d32019ae2c27f533799a",
             "404ff448d0b9829c2800775729a8cf76073e7c7c85287612a3f1a1397dd83342",
-            "d8457590da9d834a3a6cae60dbbaf3a1f1b37b11c967251ff8efbb9dc2fb0082",
+            "883ef98338596edbd71b7384aa932f19490d8169db167b1846c571442aa0f542",
         ]
     );
 }

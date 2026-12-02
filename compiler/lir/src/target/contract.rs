@@ -29,10 +29,10 @@ pub enum ScoopAbiClassifier {
 
 impl WireEncode for ScoopAbiClassifier {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        // Versions 12/13 use the smallest unsigned tag for fieldless algebraic enums.
+        // Versions 14/15 pack mutually exclusive coroutine values into frame slots.
         encoder.unsigned(match self {
-            Self::ScalarInterfaceAndSmallValueParts => 12,
-            Self::Win64CallerCopyAndIndirectInterfaceResult => 13,
+            Self::ScalarInterfaceAndSmallValueParts => 14,
+            Self::Win64CallerCopyAndIndirectInterfaceResult => 15,
         })
     }
 }
