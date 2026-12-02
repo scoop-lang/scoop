@@ -158,13 +158,13 @@ python3 scripts/build_text_backends.py --target aarch64-apple-ios-sim --build-di
 python3 scripts/build_skia.py --target aarch64-apple-ios-sim --build-dir tmp/ios-skia-sim --gn /path/to/gn
 ```
 
-维护者可运行 `python3 scripts/build_target.py --part gui --target aarch64-apple-ios-sim --sysroot sysroot` 准备开发 sysroot，真机使用 `--target aarch64-apple-ios`。先依次执行下节的 vendor-base、base、vendor-gui、gui 四步，再按 `release.toml` 的 iOS 清单构建系统库。用 `package_ios_xcframework.py` 将 iOS `native-app` Mach-O 和 C 头打成宿主可导入的 XCFramework。构建命令、平台选择和模拟器验收见 [iOS native-app 示例](../tests/ios-native-app/README.md)。
+准备完整的 iOS 开发 sysroot 时，先运行 `build_host.py`，再按下节的顺序执行 `vendor-base`、`base`、`vendor-gui`、`gui`。四步都传 `--sysroot sysroot` 和同一个 `--target`，模拟器选 `aarch64-apple-ios-sim`，真机选 `aarch64-apple-ios`。其中 `base` 和 `gui` 会编译 `release.toml` 中对应的系统库。用 `package_ios_xcframework.py` 将 iOS `native-app` Mach-O 和 C 头打成宿主可导入的 XCFramework。[iOS native-app 示例](../tests/ios-native-app/README.md)
 
 需要重新配置已有 CMake 构建目录时，若其缓存的 `CMAKE_<LANG>_COMPILER` 与本次选择不同，准备脚本先删除 `CMakeCache.txt` 和 `CMakeFiles`（等同 `cmake --fresh`）；否则 CMake 会自行清空缓存并丢弃脚本传入的其余 `-D` 选项。编译器未变化时仍使用普通增量构建。
 
 ## 独立构建与打包发行组件
 
-`build_host.py` 在当前宿主构建 LLVM、LLDB、Rust 编译器与外部命令。可传 `--llvm-source`、`--llvm-prefix`、`--debugger-prefix` 复用上游输入和开发 SDK。产物在 `<work>/host/<host>/root`，内部 runtime builder 保存在其相邻目录。Windows 还需同时传入 `--mingw-msvcrt` 和 `--mingw-ucrt`。
+`build_host.py` 在当前宿主构建 LLVM、LLDB，以及用 Rust 编写的 Scoop 编译器和配套命令。可传 `--llvm-source`、`--llvm-prefix`、`--debugger-prefix` 复用上游输入和开发 SDK。产物在 `<work>/host/<host>/root`，内部 runtime builder 保存在其相邻目录。Windows 还需同时传入 `--mingw-msvcrt` 和 `--mingw-ucrt`。
 
 `build_tools.py` 将扩展和 Tree-sitter WASM 构建成一份 VSIX，并收集编程 skill。可用 `--vscode-extension PATH` 显式选择已有扩展。全局工具和 Scoop 自有源码各自打包。
 

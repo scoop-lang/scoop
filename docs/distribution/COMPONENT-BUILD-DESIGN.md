@@ -50,7 +50,7 @@ VSIX 每次发行构建一次，供所有宿主安装。每个 target 可以独�
 
 ## 4. 脚本入口和产物交接
 
-| 拟议入口 | 职责 |
+| 入口 | 职责 |
 | --- | --- |
 | `scripts/build_host.py` | 构建当前宿主的 SDK、Rust 命令和内部 helper，接受已有的 `--llvm-prefix`、`--debugger-prefix`。在该宿主完成动态依赖收集、加载路径调整、适用的签名和许可收集，得到可归档的宿主目录 |
 | `scripts/build_tools.py` | 复用现有 VSIX 构建流程，支持显式传入已经构建的 VSIX，并准备 skill。Node、npm 和 WASM 工具在这里使用 |
@@ -115,3 +115,17 @@ CI 增设一个共享作业，构建一次 VSIX，制作 `tools`、`sources` 和
 | 独立源码或二进制打包 | 在源码和工具均存在的条件下，从准备好的文件重打包，检查实际子进程记录及归档内容。源码包可单独取得，库包可直接链接，打包过程无需启动编译 |
 | 目标组合 | musl 只生成基础组件。两个 iOS 目标各自链接现有 native-app 样例。不同宿主可使用同一鸿蒙组件链接样例。Windows 的 MSVC 和两个 MinGW 目标各以配套资源运行程序 |
 | 安装、更新和失败重试 | 默认安装可以生成文档并从 LSP 跳到内置源码。追加 vendor 或另一个 target 时只下载缺少的归档。一个目标的制作失败时不发布缺件的完整索引，重试时复用已完成的组件 |
+
+## 7. 本次验证结果
+
+2026-12-02 先在 Apple Silicon 上完成构建、打包和安装，再用同一批共享归档验证 Linux 和 Windows。四个发行宿主都从归档运行了本机编译器、LSP 和带 Python 格式化脚本的 LLDB，并使用 Apple Silicon 生成的同一套鸿蒙库与 SDK 交叉链接 `libscoop_app.so`。
+
+| 验证环境 | 实际使用的目标产物 |
+| --- | --- |
+| macOS arm64 | 运行原生程序和离屏绘图，核对 x86_64 Darwin 程序的 Mach-O 架构，分别链接 iOS 真机与模拟器的 `native-app`。另用四个归档安装基础工具链并运行程序，再单独增删 GUI vendor 源码 |
+| Linux x86_64、Linux arm64 | 两种架构分别运行 GNU、静态 musl 和动态 musl 程序。GNU 目标还运行了离屏绘图，LSP 能跳到已安装的图形库源码 |
+| Windows x86_64 | MSVC UCRT、MinGW MSVCRT 和 MinGW UCRT 各产出 27 个基础 `.slib`、19 个 GUI `.slib` 和四种 runtime。三个目标都从安装目录运行了普通程序和绘图样例，读回的白色像素通道值均为 255 |
+
+通过官网的 PowerShell 引导安装后，同时添加 Windows 和鸿蒙的 GUI vendor 源码。移除 Windows 的选择时，安装器只删除 Windows 专用归档。移除鸿蒙的选择后，安装器才删除公共 Skia 源码。
+
+完整索引覆盖 12 个目标和 39 个实际归档，其中 10 个是共享归档，包含一份 VSIX。汇总后核对了所有归档的文件大小与 SHA-256，并用此索引完成了官网镜像发布预演。
