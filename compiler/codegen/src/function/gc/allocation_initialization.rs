@@ -134,11 +134,12 @@ impl FnEmitter<'_, '_> {
             },
             LirType::Struct(id) => {
                 let definition = &self.structs[*id];
-                let StructRepresentation::Scoop { fields } = &definition.representation else {
+                let StructRepresentation::Scoop { fields, order } = &definition.representation
+                else {
                     return Ok(None);
                 };
                 let mut end = 0;
-                for field in fields {
+                for (_, field) in order.physical_fields(fields) {
                     let Some(bytes) = self.dense_store_size(&field.ty)? else {
                         return Ok(None);
                     };

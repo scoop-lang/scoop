@@ -116,7 +116,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                             .build_insert_value(
                                 aggregate,
                                 self.value(*element)?,
-                                index as u32,
+                                natural_field_index(self.structs, lir_ty, index as u32),
                                 &name,
                             )
                             .map_err(|e| {
@@ -203,7 +203,11 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                         })?
                 } else {
                     builder
-                        .build_extract_value(aggregate, *index, &name)
+                        .build_extract_value(
+                            aggregate,
+                            natural_field_index(self.structs, &aggregate_ty, *index),
+                            &name,
+                        )
                         .map_err(|e| {
                             CodegenError::backend(
                                 format!("extractvalue @{symbol}: {e}", symbol = function.symbol()),

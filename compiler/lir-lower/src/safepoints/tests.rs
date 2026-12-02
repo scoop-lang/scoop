@@ -186,6 +186,7 @@ fn recursive_value_roots_return_cycle_error() {
                 access_align: 8,
             },
         }],
+        lir::StructFieldOrder::default(),
     );
     assert_eq!(
         root_scan(

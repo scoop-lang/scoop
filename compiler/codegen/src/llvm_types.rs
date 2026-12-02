@@ -230,11 +230,13 @@ pub(crate) fn llvm_constant<'ctx>(
             }
             let struct_type = ty.into_struct_type();
             match &definition.representation {
-                StructRepresentation::Scoop { fields: field_defs } => {
-                    let values = fields
-                        .iter()
-                        .zip(field_defs)
-                        .map(|(value, field)| {
+                StructRepresentation::Scoop {
+                    fields: field_defs,
+                    order,
+                } => {
+                    let values = order
+                        .physical_fields(field_defs)
+                        .map(|(index, field)| {
                             llvm_constant(
                                 context,
                                 structs,
@@ -243,7 +245,7 @@ pub(crate) fn llvm_constant<'ctx>(
                                 managed_address_space,
                                 target_data,
                                 &field.ty,
-                                value,
+                                &fields[index],
                             )
                         })
                         .collect::<Result<Vec<_>, _>>()?;
@@ -336,6 +338,17 @@ pub(crate) fn integer_ty(context: &Context, width: IntegerWidth) -> inkwell::typ
     }
 }
 
+/// Tuple/interface indices are positional. C-layout payloads use their own
+/// explicit-padding mapping, handled before this natural aggregate path.
+pub(crate) fn natural_field_index(structs: &StructDefs, ty: &LirType, declared: u32) -> u32 {
+    if let LirType::Struct(id) = ty
+        && let StructRepresentation::Scoop { order, .. } = &structs[*id].representation
+    {
+        return order.physical_index(declared as usize) as u32;
+    }
+    declared
+}
+
 pub(crate) fn struct_ty<'ctx>(
     context: &'ctx Context,
     structs: &StructDefs,
@@ -355,10 +368,12 @@ pub(crate) fn struct_ty<'ctx>(
             definition.align,
             scan,
         ),
-        StructRepresentation::Scoop { fields } => {
-            let fields = fields
-                .iter()
-                .map(|field| basic_ty(context, structs, enums, managed_address_space, &field.ty))
+        StructRepresentation::Scoop { fields, order } => {
+            let fields = order
+                .physical_fields(fields)
+                .map(|(_, field)| {
+                    basic_ty(context, structs, enums, managed_address_space, &field.ty)
+                })
                 .collect::<Result<Vec<_>, _>>()?;
             Ok(context.struct_type(&fields, false))
         }

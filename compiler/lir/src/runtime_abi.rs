@@ -892,7 +892,7 @@ mod tests {
         assert_eq!(allocation.symbol(), RuntimeAbiSymbolV1::AllocationContext);
         assert_eq!(
             allocation.id().to_string(),
-            "9696f4ffe8022f8e061fba7cfc288edb9aea265361fffbb307e4cbd80cbef93b"
+            "0116c67089b2999d11085f547e12cc5d3a70a91c45b290545a44277cb8ec0c5a"
         );
         assert!(
             registry
@@ -948,7 +948,7 @@ mod tests {
                 .unwrap()
                 .id()
                 .to_string(),
-            "7a81efe2f4186c2f877f02c23303bdbc6c362fee42ad1ece3886ed124a05a45c"
+            "d2fce5c6ac193aec9e0fdd04838f7505b16c9d24f27816071753564c5f0991ba"
         );
     }
 

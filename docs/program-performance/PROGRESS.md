@@ -6,6 +6,8 @@
 
 值类型布局、GC 安全点、逃逸分析及后续 MIR 优化的实测基线、交付顺序与验收样例见[编译器优化实施计划](COMPILER-OPTIMIZATION-PLAN.md)。
 
+- 普通 struct 在目标总尺寸变小时采用字段重排。ARM64 的 `DurationParts` 从 24 B 降到 16 B，按值传参和返回均可走寄存器。数组耗时的两次对照方向不同，内存尺寸和调用 ABI 的收益稳定。[布局、验证与测量](COMPILER-OPTIMIZATION-PLAN.md#普通-struct-的实施结果)
+
 - [倒序与常量步长分块](ARRAY-BOUNDS.md#倒序动态起点与常量步长)覆盖动态起点、整数回绕和倒序数组边界。macOS ARM64 的倒序求和耗时减少 23.0%，程序 text 增加 68 B。
 
 - [入口与首次循环头共用 Full poll](ACTIVE-POLLS.md#入口直达循环头)已在 macOS ARM64 完成 LIR、机器码与 GC 请求响应对照。正序、倒序求和各少一次 phase 读取，循环头和 Gateway 的握手照常执行。

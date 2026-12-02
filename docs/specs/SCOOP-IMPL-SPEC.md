@@ -494,6 +494,8 @@ release 默认启用 MIR 优化，debug 保留未优化的完整 MIR；两种模
 
 ### 2.4 LIR
 
+普通声明 struct 在单态化后先计算声明序的目标布局，再比较按字段自然对齐降序稳定排列的布局，仅在总尺寸缩小时采用重排。相同对齐保持声明序，零尺寸字段的规范偏移为零。LIR 按声明序保存字段及实际字节偏移，并保有声明序号到物理序号的映射。debug 与 release 使用同一规则。`@CLayout`、tuple、class 及各 intrinsic 使用自身的布局合同。
+
 Tagged enum 的 LIR 布局决定 tag、payload 字段偏移、大小、对齐和固定 GC 槽。物理调用的 carrier、byval 和 sret 由 ABI 计划决定，非引用区间的 LLVM 元素类型由后端选择。
 
 从已有栈存储读取 tagged enum 字段时可直接使用该字段的地址。转发按值实参仍保有独立副本；两个规范栈槽之间可以沿用局部聚合值的拷贝。调用发布的根按该来源已有的扫描描述恢复：在正常返回和异常出口只重新读取及写回托管引用位置。NativeSafe 返回先完成握手，在弹出 caller roots 之前读取这些槽，弹出后再恢复；实际的函数结果仍按完整结果类型读取。
@@ -616,6 +618,8 @@ LIR metadata 保存完整 value/instance/element layout、Scoop/C ABI、scan、T
 整型枚举的 MIR/LIR 保留 exact enum 身份并直接使用底层整数标量布局；variant 构造产生其已检查常量，匹配按该表示区分 variant。参数、结果、字段、数组及 C ABI 使用同一整数的 size、alignment、signedness 与目标分类，不添加 tag、payload 区域或值域检查。boxed enum 的父 TD 指向 boxed integer，父整数解箱与函数值适配遵守运行时规范 2.3。Option 的现有 niche 范围不变，源码 enum 身份不能因机器签名相同而合并。
 
 ### 2.5 Codegen 与对象合同
+
+普通 struct 的 LLVM 字段类型、常量、构造和投影消费 2.4 的物理映射，零尺寸字段可放在载体起始处。ABI scalar leaves、调试字段与 GC 引用使用实际字节偏移。构造实参仍按语言规定在生成聚合前求值。
 
 Tagged enum 的 LLVM 存储保留 i64 tag 和单独的 AS1 引用槽。按实际对齐用整数单元表示连续非引用空间，与 MaybeUninit 共用原始存储表示。静态初值按同一布局编码整数和引用重定位，未激活的槽与 padding 保持零。
 
@@ -780,6 +784,8 @@ Mach-O／ELF 对象按实际目标格式读取 section、符号及 relocation，
 
 
 ### 2.6 `.slib` 格式与指纹
+
+普通 struct 字段重排计入目标 profile 的 Scoop ABI classifier 编码。库和消费者须采用同一布局规则，旧 profile 的产物按既有目标指纹规则重建。
 
 紧凑 GC 元数据使用 runtime contract 34／metadata ABI 11。LIR `identity-foundation` 升至 15、`cone-production` 升至 18，共用生产投影的 `strong-production` 升至 28；容器、manifest 和 metadata 外层格式不变。实际受影响的 LIR production、symbol、definition role 与 Link 投影按当前格式直接演进：删除独立 SafepointRegistration 及只服务该记录的 Strong entity、ODR discriminator、atom subkey，保留完整语义 site 与映射，登记表为五组。生产边界保留 `scoop-stackmap-record-v1` 域的归一化记录指纹：对既有 typed site／owner、LLVM v3 记录头、规范化位置及 live-out 按固定 little-endian runtime 编码计算，ConstantIndex 先还原常量；该指纹只参与 callable 内容归属，不发射运行时字段。最终对象与所属 GC 表由已有 body／Code／Artifact 内容指纹覆盖；RuntimeImage 使用运行时规范 2.8 的五表 v3 编码。backend、runtime 配置及 Code、Artifact、Link 更新键随实际 ABI 变化失效，缓存命中仍先判断更新，不读取对象复核。旧编译器、runtime、系统库与含机器正文的产物配套重建，不保留旧 runtime 解码路径。
 

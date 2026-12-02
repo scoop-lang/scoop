@@ -31,6 +31,12 @@
 
 验收用 `DurationParts` 检查 `sizeOf`、数组步长和按值调用。用带副作用的构造实参及可短路的字段比较检查求值次序。以嵌套含引用泛型值覆盖跨 Cone 传参、返回与搬迁后的字段读取，再以已有 `@CLayout` C 调用检验稳定偏移。
 
+### 普通 struct 的实施结果
+
+macOS ARM64 实测 `DurationParts` 的字段按声明分别位于 12、0、8 字节，值大小和数组步长均由 24 B 降至 16 B。按值参数和结果使用两个 64 位寄存器。泛型 `Entry<String>` 嵌在 `Envelope` 中时同为 16 B，唯一扫描槽在偏移 0。跨 Cone 专测在 debug／release 互调下覆盖求值次序、解构、常量、短路比较和 GC 后的实际读取。release 消费者另启用了 moving／minor stress。`@CLayout` 的 C 调用通过原有偏移与返回值专测。[跨产物用例](../../tests/fixtures/compiler-correctness/small-values/artifacts/fixture.toml) · [C 布局用例](../../tests/fixtures/compiler-correctness/nominals/c-layout/fixture.toml)
+
+以 `48752be1e` 为对照，各自重建 core、std 和同一 release 程序。约 160 万个元素的数组少占约 12.8 MB。遍历 40 轮的端到端耗时有波动，预热后七组交错运行的中位数为 34.65 → 39.18 ms，独立的 31 组为 39.47 → 38.62 ms。两组校验和相同，当前可复现的收益是布局和调用 ABI。三个独立冷构建的墙钟中位数为 8.93 → 8.92 s，两边都使用同设置的 debug 宿主编译器。程序 `__text` 为 176964 → 176948 B，可执行文件均为 425776 B。[遍历基准](../../tests/benchmarks/small-values/duration-parts.scoop)
+
 ## tagged enum 的变体共享与窄 tag
 
 现行语言规范 §7.4 和 runtime 规范 §2.2 要求含引用的每个变体独占连续槽。先修订这两处及实现规范 §2.4、§2.5，规定哪些变体可共用 payload，以及 GC 可无条件扫描的固定偏移。继续按变体身份判断 tag，按变体字段身份取得 payload。构造时先清零完整值，再写 tag 和活动字段。任何可见的扫描字都须为合法 managed ref 或零，itab、整数和原生指针只能占用非扫描字。[语言规范](../specs/SCOOP-SPEC.md) · [运行时规范](../specs/SCOOP-RUNTIME-SPEC.md) · [enum 布局计算](../../compiler/lir/src/value_layout/enum_geometry.rs)
