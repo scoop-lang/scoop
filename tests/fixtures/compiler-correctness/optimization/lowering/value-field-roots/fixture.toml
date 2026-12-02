@@ -3,7 +3,7 @@ name = "value-field-roots"
 root = "program.scoop"
 inputs = ["program.scoop", "inspect.py"]
 tools = ["scoop", "python"]
-when = { os = ["darwin", "linux"] }
+when = { os = ["darwin", "linux", "windows"] }
 tags = ["optimization", "values", "gc", "compiler-correctness"]
 
 [[steps]]

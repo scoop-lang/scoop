@@ -3,7 +3,7 @@ name = "array-field-writes"
 root = "program.scoop"
 inputs = ["program.scoop", "inspect.py", "minor.py"]
 tools = ["scoop", "python"]
-when = { os = ["darwin", "linux"] }
+when = { os = ["darwin", "linux", "windows"] }
 tags = ["optimization", "values", "gc", "compiler-correctness"]
 
 [[steps]]
