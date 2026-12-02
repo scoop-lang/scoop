@@ -1,6 +1,6 @@
 # scoop.icons.lucide
 
-提供 `lucide-static 1.70.0` 中选定的 31 个原始 SVG 图标。每个 lowerCamelCase 入口返回不可变 SvgAsset；读取资源不会解析 SVG，也不会创建 native 对象。清单见 [icons.txt](icons.txt)，ISC 和适用的 Feather MIT 声明完整保存在 [LICENSE](LICENSE)。
+提供 `lucide-static 1.70.0` 中选定的 32 个原始 SVG 图标。每个 lowerCamelCase 入口返回不可变 SvgAsset；读取资源不会解析 SVG，也不会创建 native 对象。清单见 [icons.txt](icons.txt)，ISC 和适用的 Feather MIT 声明完整保存在 [LICENSE](LICENSE)。新增的 `clock` 可用于时间选择入口，沿相同的 24 单位网格、主题颜色和资源裁剪合同。
 
 ```scoop
 import scoop.icons.lucide.search
