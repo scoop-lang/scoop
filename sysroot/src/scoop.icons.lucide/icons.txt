@@ -8,6 +8,7 @@ ellipsis
 search
 loader-circle
 calendar-days
+clock
 panel-left
 info
 circle-check

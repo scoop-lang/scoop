@@ -4,6 +4,7 @@ package scoop.icons.lucide
 import scoop.compiler.includeStr
 import scoop.graphics.svg.SvgAsset
 
-public val loaderCircle: SvgAsset get() {
-    return SvgAsset(includeStr("../../assets/loader-circle.svg"))
-}
+public val loaderCircle: SvgAsset
+    get() {
+        return SvgAsset(includeStr("../../assets/loader-circle.svg"))
+    }

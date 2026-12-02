@@ -22,9 +22,10 @@ def declaration(name):
         "package scoop.icons.lucide\n\n"
         "import scoop.compiler.includeStr\n"
         "import scoop.graphics.svg.SvgAsset\n\n"
-        f"public val {identifier(name)}: SvgAsset get() {{\n"
-        f'    return SvgAsset(includeStr("../../assets/{name}.svg"))\n'
-        "}\n"
+        f"public val {identifier(name)}: SvgAsset\n"
+        "    get() {\n"
+        f'        return SvgAsset(includeStr("../../assets/{name}.svg"))\n'
+        "    }\n"
     )
 
 
