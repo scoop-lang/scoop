@@ -6,7 +6,7 @@
 
 相关 API 调整：[String 的字符扫描名称](STRING-API.md)在全部 profile 生效，无开关；`charLength`／`getCharAt` 保持 O(n)，`byteLength` 保持 O(1)，内部存储保持。扫描、编码与后备职责迁移见 [Runtime 职责收敛](RUNTIME-RESPONSIBILITIES.md)。
 
-表中 ABI 版本注明各项引入时的合同；当前统一 runtime contract 为 **26**、metadata ABI 为 **9**，配套库／runtime／sysroot 按当前合同重建。
+表中 ABI 版本对应各项引入时的合同。当前 runtime contract 为 **36**，metadata ABI 为 **12**，系统库、runtime 和机器产物按同一合同重建。[运行时规范 §2.8](../specs/SCOOP-RUNTIME-SPEC.md#28-多-image-登记与启动-abi)
 
 ## 程序优化
 

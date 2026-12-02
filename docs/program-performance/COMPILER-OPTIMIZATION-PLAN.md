@@ -1,6 +1,6 @@
 # 编译器优化实施计划
 
-2026-12-03。首批交付普通 struct 字段重排、含托管引用的 enum 变体共享存储，以及入口与循环头的重复 poll 消除。布局工作以每个值占用的字节和精确扫描槽数验收，poll 工作同时看热路径和 GC 请求响应。后续批次处理逃逸路径、活跃根和真实调用目标。当前已启用的优化及其适用范围见[已采纳清单](ENABLED-OPTIMIZATIONS.md)。
+2026-12-03。工作分支已交付值布局、循环 poll 分块、逃逸分析、调用点优化及协程 frame 槽复用。`@InteriorMutable` 独立删除。新增的四项 MIR 优化依次完成了副本更新与投影消除、字段级机器根、enum 已知变体传播和数组元素按字段写回。下文保留各项实施前的 release 基线、反例和实测结果。[已采纳清单](ENABLED-OPTIMIZATIONS.md)
 
 ## 基线与交付顺序
 
@@ -124,6 +124,12 @@ macOS ARM64 release 中，`Left(String, Int)` 和 `Right(Int, String)` 的 paylo
 2. **已知直接调用省 statepoint。** 先处理本 Cone 内确定最终正文的直调叶函数，再沿可确定的调用链向上传播“执行期间不会到达 safepoint”。按完整正文处理入口与回边 poll、分配慢路径、被调函数、异常和 native 转换。无法确定最终目标、跨 profile 可能选到另一 ODR 正文，或存在未分析递归时使用原 Managed 调用协议。源码 `@NoGC` 继续按语言规则检查，内部事实可以适用于只读 managed 字段的有界函数。用实际保留的非内联直调验证 caller 中少一个机器站点及其 spill/reload，并以同签名的可分配目标和动态调用作对照。[调用协议选择](../../compiler/lir-lower/src/function/call/protocol.rs) · [statepoint 下降](../../compiler/codegen/src/statepoint/policy.rs)
 3. **按字段保留跨点活跃根。** 从不可变、未取址的按值参数开始。如果函数在 `gcCollect()` 后只读 `RootPair` 两个 `String` 字段中的 `first`，可在调用前投影该字段，让既有根分析只跟踪它。检查机器根表及恢复后的真实读取，目标是该内层调用的根数从 2 降到 1。整值被传给 callee 时须覆盖调用期间的实参，整值返回或复制、别名取址、invoke 的正常与异常后继分别按真实用途保活。[现有活跃根展开](../../compiler/lir-lower/src/safepoints/roots.rs) · [接口与重定位 SSA](INTERFACE-SSA.md)
 
+### 循环 poll 分块的实施结果
+
+基线已能把部分从非负常量开始、步长为 1 的正序循环分块。现在 release MIR 对符合条件的 `Int`／`Long` 计数循环，也支持倒序、运行期起点和方向一致的非零常量步长。外层循环头执行 Full poll，完整内层块执行 64 次，内层回边跳过 poll。尾段按剩余次数执行，提前退出、数组越界前的写入及整数步进回绕仍按源码发生。无法识别唯一归纳更新、循环体含不透明调用或不能证明内层有界时，保留原有握手。[分块实现](../../compiler/mir-lower/src/optimization/poll_chunks.rs) · [边界、回绕和提前退出用例](../../tests/fixtures/gc-correctness/poll/codegen/counting/program.scoop)
+
+在 macOS ARM64 的五亿次倒序求和中，每次迭代从 0.396 降至 0.305 ns。独立 GC 观测中，单 worker 请求至停稳的 p99 为 13 → 12 µs，四 worker 为 43 → 41 µs。入口直接进入已有循环头时另可合并首次检查，该变换在 LIR 根与站点定稿前完成。[分块对照与适用条件](ARRAY-BOUNDS.md#倒序动态起点与常量步长) · [入口与循环头合并实测](ACTIVE-POLLS.md#入口直达循环头)
+
 ### 已知直调的实施结果
 
 release LIR 在根定稿前识别同一 Cone 的强定义直调。沿完整无环返回路径累计原叶函数允许的操作，每出现一次调用就计入一次被调正文，整条路径上限为 64 条，每个值至多 64 B。合格的直调和 invoke 保留实际 ABI 与异常后继，省去自己对应的 statepoint。可收集的调用、动态分派、递归、ODR 目标和激活 gateway 继续承担原握手。三个合格直调累积超限的调用方仍有入口 poll。一个本 Cone 中恰好没有 poll 的泛型 ODR 实例也按 Managed 协议调用。[LIR 选择](../../compiler/lir-lower/src/safepoints/direct_calls.rs) · [强定义、ODR、递归和异常专测](../../tests/fixtures/compiler-correctness/optimization/calls/direct-leaf/inspect.py)
@@ -230,3 +236,25 @@ release MIR 将同一未取址 local 上至少三个不同的整数常量或普�
 - 用 `scoop build --release --emit all --dump-dir DIR` 保留样例的优化报告、MIR 和 LIR。分配看实际热路径，poll 看最终机器码，根数看调用点所属机器对象的紧凑 GC 表。窄 tag 和共享槽同时检查独立数组元素的步长、构造、跨产物传参与返回。[优化报告用法](OPTIMIZATION-REPORT.md)
 - 每个候选与仅相差该项的基线在同机交错运行。布局变更配套重建两组各自的系统库与消费者。GC 诊断与正常吞吐分开测量，poll 改动另测停稳尾延迟。优先在 macOS ARM64 和 Linux x86-64 复测热路径，有关目标 ABI 的用例覆盖实际受影响的分类。报告结构收益、运行收益、编译耗时和产物大小，以及复现的回退。[A/B 基准入口](../../tests/benchmarks/README.md)
 - 每项采纳后，在实施记录中列出适用范围、测量结果及已知代价，再更新已采纳清单。若候选只改善局部指标，记录真实工作负载的对照后再决定适用范围。原始报告、汇编和逐次测量留在仓库外。[实施记录](PROGRESS.md) · [已采纳清单](ENABLED-OPTIMIZATIONS.md)
+
+## 跨平台验收
+
+先在 macOS ARM64 验证各项实现，再在 Linux GNU x86-64、Windows MSVC UCRT x86-64 分别用补丁版 LLVM 22.1.8 编译工作分支 `b03b13b13` 的宿主工具、runtime 和目标库。定向验收覆盖本计划实际改动的路径。
+
+- **macOS ARM64**。20 项正式 fixture、29 个配置、120 个子进程和 4 份产物快照通过。另运行真实问卷组件，首次渲染读到 `skipped == false`，调用 `skip()` 后恰好再次渲染并读到 `true`。每项优化的单变更 A/B 记录见上文。[问卷订阅测试](../../sysroot/src/scoop.ui.component/tests/questionnaire_observation.scoop)
+- **Linux GNU x86-64**。同样的 20 项、29 个配置全部通过。用 ELF 对象里的调用重定位核对 compact GC 表，`fieldAfterGc` 的入口 poll 在返回 PC 46 保留 2 个根。`gcCollect()` 在基线 PC 81 有 2 个根，当前 PC 73 有 1 个根。整值传出的 `passWhole` 在入口、收集和间接调用处仍各有 3 个根。移动和 minor GC 下，正常和异常分支均返回预期字段。[字段根样例](../../tests/fixtures/compiler-correctness/optimization/lowering/value-field-roots/program.scoop)
+- **Windows MSVC UCRT x86-64**。相同的字段、enum、数组写屏障和异常用例在原生进程中通过 moving 与 minor GC。四项字段优化已纳入正式 Windows fixture 选择。COFF 的 `fieldAfterGc` 入口 PC 44 保留 2 个根，收集调用由基线 PC 79 的 2 个根变为当前 PC 71 的 1 个根，`passWhole` 的三个站点各有 3 个根。另外验证了按值复制原子引用、三种分块循环配置，以及实际接收者反馈的命中、未命中和缺失记录路径。[四项字段优化](#mir-按字段传播值) · [循环分块](#循环-poll-分块的实施结果)
+
+Windows 复验还发现一个既有 FFI 问题。对齐 8 的内层 record 放进 `packed = 2` 的外层时，原 C 桥把字段放在偏移 8，尾字段移到 16，外层尺寸变为 48 B。Scoop 合同分别要求 2、10 和 32 B。已安装工具链复现了三个静态断言失败。独立修复已合入主线。原生 Windows 的正式 fixture 和 release 程序均通过按值 C 调用、回调和分别经两个副本地址写入的检查，写入前后读回 18、24、25、32。Linux 上用 GCC 编译同一 C companion，配套已安装工具链也读回这些值。主线合回优化分支后，macOS 又通过了包含该 FFI 用例、四项字段优化和接收者反馈的 6 项正式 fixture，共 32 个子进程。[主线修复 #305](https://github.com/scoop-lang/scoop/pull/305) · [C companion](../../tests/fixtures/compiler-correctness/nominals/c-layout/native.c)
+
+Linux 另以已安装的 2026-12-02 开发工具链及其配套系统库对照本分支，两端均构建带符号的 release 程序。预热后 11 组交错运行的中位数如下。这组数据反映整条工具链的累计差异。分配和 minor 次数使用独立进程测量。
+
+| Linux 工作负载 | 已安装 → 本分支（ms） | 已安装 → 本分支分配量（B） | minor 次数 |
+| --- | ---: | ---: | ---: |
+| 6400 万次 struct 副本更新 | 29.80 → 11.16 | 288 → 288 | 0 → 0 |
+| 100 万次跨函数读取新对象字段 | 10.58 → 9.98 | 32000160 → 160 | 30 → 0 |
+| 200 万次条件逃逸，走无发布路径 | 6.05 → 2.82 | 48000160 → 160 | 45 → 0 |
+
+Windows 对照已安装的 2026-12-03 开发工具链，在相同输入和计时方法下，以上三项中位数依次为 83.78 → 29.36、30.98 → 25.21、25.22 → 18.48 ms。跨函数读字段和条件逃逸两项的分配量及 minor 次数与 Linux 表中对应行相同。
+
+Linux 接收者反馈复测使用同一套新工具链、同一份 JSON 库和默认 release 链接，只有选定调用点的反馈配置不同。七组交错运行中，三百万次查找全部命中为 177.45 → 155.39 ms，半数命中为 187.39 → 177.00 ms，全走后备路径为 194.02 → 194.42 ms。两种完整解码输入分别为 1165.90 → 1159.77、1625.57 → 1623.00 ms。两对象训练的三个调用点各记录 720000 次，独立查找点记录 3000000 次。[程序与复现输入](../../tests/benchmarks/dispatch/json-receivers/src/main.scoop)

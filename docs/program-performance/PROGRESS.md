@@ -4,7 +4,7 @@
 
 各项已采纳方案的开启方式与适用条件统一见[简略清单](ENABLED-OPTIMIZATIONS.md)，后续交付与默认策略调整时同步更新。
 
-值类型布局、GC 安全点、逃逸分析及后续 MIR 优化的实测基线、交付顺序与验收样例见[编译器优化实施计划](COMPILER-OPTIMIZATION-PLAN.md)。
+值类型布局、GC 安全点、逃逸分析及后续 MIR 优化的实测基线、交付顺序与验收样例见[编译器优化实施计划](COMPILER-OPTIMIZATION-PLAN.md)。`RootPair` 在收集调用处只活跃一个字段，macOS ARM64、Linux 和 Windows x86-64 的机器根表都只保留一个根。[跨平台验收](COMPILER-OPTIMIZATION-PLAN.md#跨平台验收)
 
 - release Cone 可使用训练时的实际接收者分布特化选中调用点。默认链接下三百万次 JSON 查找全部命中时 125.87 → 119.91 ms，混合接收者 153.82 → 142.48 ms，全 miss 136.70 → 138.29 ms；默认构建保留原分派。[训练方法与独立复测](COMPILER-OPTIMIZATION-PLAN.md#按-cone-消费接收者反馈的实施结果)
 
