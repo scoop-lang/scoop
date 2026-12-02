@@ -107,7 +107,15 @@ extern "C" int32_t scoop_ax_test_windows_properties() {
     heading->data.heading_level = 3;
     auto button = node(2, 2);
     button->data.actions = 1;
-    publish(tree, {heading, button});
+    auto toolbar = node(3, 31);
+    publish(tree, {heading, button, toolbar});
+    Com<IRawElementProviderSimple> bar(swax::win::simple(tree->actual(3)));
+    VARIANT barType;
+    CHECK(bar->GetPropertyValue(UIA_ControlTypePropertyId, &barType) == S_OK);
+    CHECK(barType.vt == VT_I4 && barType.lVal == UIA_ToolBarControlTypeId);
+    VariantClear(&barType);
+    IUnknown *barAction = nullptr;
+    CHECK(bar->GetPatternProvider(UIA_InvokePatternId, &barAction) == S_OK && !barAction);
     Com<IRawElementProviderSimple> title(swax::win::simple(tree->actual(1)));
     Com<IRawElementProviderSimple> control(swax::win::simple(tree->actual(2)));
     Com<IRawElementProviderSimple> root(swax::win::simple(tree->actual(0)));

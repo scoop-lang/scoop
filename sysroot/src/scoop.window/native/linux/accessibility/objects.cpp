@@ -5,7 +5,7 @@ namespace swax::atspi {
 uint32_t role(const State &state) {
   static const uint32_t roles[] = {99, 61, 43, 7,  79, 49, 48, 130, 62, 44, 99,
                                    27, 31, 88, 83, 51, 42, 33, 35,  38, 37, 16,
-                                   55, 56, 47, 10, 62, 50, 90, 65,  91};
+                                   55, 56, 47, 10, 62, 50, 90, 65,  91, 63};
   if (state.data.role == 29 &&
       (!state.columns.empty() || state.data.table_columns > 0))
     return 66;
@@ -31,7 +31,7 @@ const char *roleName(const State &state) {
       "progress bar",  "menu",          "menu item",     "page tab list",
       "page tab",      "dialog",        "table",         "table cell",
       "row header",    "column header", "toggle button", "separator",
-      "table row",     "tree",          "tree item"};
+      "table row",     "tree",          "tree item", "tool bar"};
   if (state.data.role == 29 &&
       (!state.columns.empty() || state.data.table_columns > 0))
     return "tree table";

@@ -111,7 +111,12 @@ internal fun sliderThumbOptions(
             )
         this.corners(Corners.all(1000.0))
     }
-        .then(controlThumbOverride(theme, fill, visual))
+        .then(
+            controlThumbOverride(
+                theme, fill, visual,
+                theme.tokens.sliderThumbStates.apply(theme.tokens.sliderThumb, visual)
+            )
+        )
         .then(local.thumb)
     return surfaceOptions {
         this.style = local.states.apply(base, visual)

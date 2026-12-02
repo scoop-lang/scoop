@@ -7,9 +7,15 @@ import scoop.ui.style.*
 internal fun controlThumbOverride(
     theme: Theme,
     fallback: Color,
-    visual: InteractionVisual
+    visual: InteractionVisual,
+    extra: StyleOverride = styleOverride()
 ): StyleOverride {
-    val base = theme.tokens.controlThumb
+    val base = accessibleThumbOverride(theme, theme.tokens.controlThumb)
+    return shadeThumbOverride(theme, base, fallback, visual)
+        .then(accessibleThumbOverride(theme, extra))
+}
+
+private fun accessibleThumbOverride(theme: Theme, base: StyleOverride): StyleOverride {
     val accessible = if (!theme.preferences.highContrast && !theme.preferences.reduceTransparency)
         base
     else
@@ -23,6 +29,15 @@ internal fun controlThumbOverride(
                     border = StyleValue.Inherit
                 }
             }
+    return accessible
+}
+
+private fun shadeThumbOverride(
+    theme: Theme,
+    accessible: StyleOverride,
+    fallback: Color,
+    visual: InteractionVisual
+): StyleOverride {
     if (theme.preferences.highContrast || !visual.enabled) return accessible
     val hover = visual.hoverProgress ?: if (visual.hovered) 1.0 else 0.0
     val press = visual.pressProgress ?: if (visual.pressed) 1.0 else 0.0

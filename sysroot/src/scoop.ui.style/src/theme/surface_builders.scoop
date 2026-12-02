@@ -39,6 +39,14 @@ public class SurfacePartBuilder internal constructor(initial: SurfacePart) {
     public var focus: OutlineStyle = initial.focus
     public var shadows: Array<BoxShadow> = initial.shadows
     public var hoverShadows: Array<BoxShadow>? = initial.hoverShadows
+    public var style: StyleOverride = initial.style
+    public var states: InteractionStyles = initial.states
+    public fun style(configure: StyleOverrideBuilder.() -> Unit) {
+        style = style.copy(configure)
+    }
+    public fun states(configure: InteractionStylesBuilder.() -> Unit) {
+        states = states.copy(configure)
+    }
 
     internal fun snapshot(): SurfacePart = SurfacePart(
         metrics = metrics,
@@ -47,7 +55,9 @@ public class SurfacePartBuilder internal constructor(initial: SurfacePart) {
         foreground = foreground,
         focus = focus,
         shadows = shadows,
-        hoverShadows = hoverShadows
+        hoverShadows = hoverShadows,
+        style = style,
+        states = states
     )
 }
 
@@ -57,13 +67,15 @@ public fun surfaceParts(
     action: SurfacePart,
     outlinedAction: SurfacePart,
     elevated: SurfacePart,
+    input: SurfacePart? = None,
     configure: SurfacePartsBuilder.() -> Unit = {}
 ): SurfaceParts = configureSurfaceParts(
     SurfaceParts(
         plain = plain,
         action = action,
         outlinedAction = outlinedAction,
-        elevated = elevated
+        elevated = elevated,
+        input = input
     ),
     configure
 )
@@ -83,6 +95,7 @@ public class SurfacePartsBuilder internal constructor(initial: SurfaceParts) {
     public var action: SurfacePart = initial.action
     public var outlinedAction: SurfacePart = initial.outlinedAction
     public var elevated: SurfacePart = initial.elevated
+    public var input: SurfacePart? = initial.input
 
     public fun plain(configure: SurfacePartBuilder.() -> Unit): Unit {
         plain = plain.copy(configure)
@@ -104,6 +117,7 @@ public class SurfacePartsBuilder internal constructor(initial: SurfaceParts) {
         plain = plain,
         action = action,
         outlinedAction = outlinedAction,
-        elevated = elevated
+        elevated = elevated,
+        input = input
     )
 }
