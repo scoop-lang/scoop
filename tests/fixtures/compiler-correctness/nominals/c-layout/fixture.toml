@@ -3,7 +3,7 @@ name = "nominals-c-layout"
 root = "program.scoop"
 inputs = ["program.scoop", "native.c"]
 tools = ["scoop", "scoopc", "cc", "ar"]
-when = { os = ["darwin", "linux"] }
+when = { os = ["darwin", "linux", "windows"] }
 tags = ["nominals", "c-layout", "callback", "compiler-correctness"]
 [[steps]]
 name = "native"

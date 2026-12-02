@@ -21,35 +21,29 @@ impl Lowerer {
         mut declaration: Arc<hir::ImportedNominalDeclaration>,
     ) -> Result<(), ImportedSignatureTypeError> {
         self.normalize_imported_struct_c_abi(&mut declaration)?;
-        let (c_layout, interior_mutable, representation) =
-            match declaration.interface.source_shape() {
-                hir::NominalSourceShapeV1::Struct(shape) => (
-                    match shape.c_layout_policy() {
-                        hir::NominalCLayoutPolicyV1::Ordinary => None,
-                        hir::NominalCLayoutPolicyV1::CLayout { contract } => Some(contract),
-                    },
-                    shape.interior_mutable(),
-                    hir::StructRepresentation::Declared(Vec::new()),
-                ),
-                hir::NominalSourceShapeV1::Intrinsic(shape)
-                    if matches!(
-                        shape.family(),
-                        hir::IntrinsicTypeKind::FunPtr
-                            | hir::IntrinsicTypeKind::GcLeafFunPtr
-                            | hir::IntrinsicTypeKind::Ptr
-                            | hir::IntrinsicTypeKind::Float(_)
-                            | hir::IntrinsicTypeKind::Char
-                            | hir::IntrinsicTypeKind::MaybeUninit
-                    ) =>
-                {
-                    (
-                        None,
-                        false,
-                        hir::StructRepresentation::Intrinsic(shape.family()),
-                    )
-                }
-                _ => return Err(ImportedSignatureTypeError::Structural),
-            };
+        let (c_layout, representation) = match declaration.interface.source_shape() {
+            hir::NominalSourceShapeV1::Struct(shape) => (
+                match shape.c_layout_policy() {
+                    hir::NominalCLayoutPolicyV1::Ordinary => None,
+                    hir::NominalCLayoutPolicyV1::CLayout { contract } => Some(contract),
+                },
+                hir::StructRepresentation::Declared(Vec::new()),
+            ),
+            hir::NominalSourceShapeV1::Intrinsic(shape)
+                if matches!(
+                    shape.family(),
+                    hir::IntrinsicTypeKind::FunPtr
+                        | hir::IntrinsicTypeKind::GcLeafFunPtr
+                        | hir::IntrinsicTypeKind::Ptr
+                        | hir::IntrinsicTypeKind::Float(_)
+                        | hir::IntrinsicTypeKind::Char
+                        | hir::IntrinsicTypeKind::MaybeUninit
+                ) =>
+            {
+                (None, hir::StructRepresentation::Intrinsic(shape.family()))
+            }
+            _ => return Err(ImportedSignatureTypeError::Structural),
+        };
         let owner = declaration.owner();
         let source_span = declaration.origin.origin().span();
         let span = Span {
@@ -105,7 +99,6 @@ impl Lowerer {
                             .instantiation_conditions()
                             .no_gc(),
                         c_layout,
-                        interior_mutable,
                     },
                     self_application,
                     type_params: type_params.clone(),

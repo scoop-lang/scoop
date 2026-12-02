@@ -60,6 +60,8 @@ CONTROLTYPEID controlType(const State &value) {
     return UIA_TreeControlTypeId;
   case 30:
     return UIA_TreeItemControlTypeId;
+  case 31:
+    return UIA_ToolBarControlTypeId;
   default:
     return UIA_GroupControlTypeId;
   }

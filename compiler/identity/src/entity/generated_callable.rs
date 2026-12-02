@@ -154,6 +154,10 @@ pub enum GeneratedCallableKey {
         annotation: crate::PersistentAnnotationId,
         parent: CallableTemplateOwner,
     },
+    FieldReader {
+        cone: crate::ConeIdentity,
+        function: PersistentFunctionId,
+    },
     TestEntry {
         cone: crate::ConeIdentity,
     },
@@ -311,6 +315,9 @@ impl GeneratedCallableKey {
 impl WireEncode for GeneratedCallableKey {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
         match self {
+            Self::FieldReader { cone, function } => {
+                decode::encode_two_value_sum(encoder, 20, cone, function)
+            }
             Self::TestEntry { cone } => encode_value_sum(encoder, 17, cone),
             Self::AnnotationDescription { annotation, parent } => {
                 encoder.map(3)?;

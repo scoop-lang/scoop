@@ -345,7 +345,6 @@ fn layout(exact: PersistentExactTypeId) -> Layout {
         align: 1,
         fields: Vec::new(),
         c_layout: None,
-        interior_mutable: false,
         kind: LayoutKind::Plain {
             scan: RefScan::None,
         },
@@ -365,7 +364,6 @@ fn instance_layout(exact: PersistentExactTypeId) -> Layout {
         align: 1,
         fields: Vec::new(),
         c_layout: None,
-        interior_mutable: false,
         kind: LayoutKind::Plain {
             scan: RefScan::None,
         },

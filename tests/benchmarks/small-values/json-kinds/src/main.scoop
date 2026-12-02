@@ -1,0 +1,20 @@
+package dev.performance.json
+
+import scoop.json.JsonValueKind
+
+fun main(args: Array<String>) {
+    val kinds = Array<JsonValueKind>(1000000L + args.size) { i ->
+        if (i % 5L == 0L) JsonValueKind.Object else JsonValueKind.String
+    }
+    var total = 0L
+    var pass = 0
+    while (pass < 32) {
+        var i = 0L
+        while (i < kinds.size) {
+            if (kinds[i] == JsonValueKind.Object) total += 1L
+            i += 1L
+        }
+        pass += 1
+    }
+    println(total)
+}

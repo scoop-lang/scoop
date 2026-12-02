@@ -134,7 +134,9 @@ val geometry = theme.checkboxGeometry(bounds, options = changed)
 
 `theme.surfaceFocus(kind = SurfaceKind.Plain)` 返回已经解析根偏好的表面焦点描述。自绘复合控件使用它共享焦点宽度、外扩和半透明颜色；仅在 `borderColor` 明确指定时替换内边框。第三方 Theme 实现这一纯描述入口，包装主题直接转交 base。不要再次将 ring 乘以固定透明度或将悬停当作键盘焦点。
 
-Switch 与 Slider 的主题尺寸通过 `tokens { controlMetrics = ThemeControlMetrics(...) }` 配置。字段为 `switchSize`、`switchSmallSize`、`switchThumbSize`、`switchSmallThumbSize`、`sliderThumbSize`、`sliderThickness`；Size 和标量均使用逻辑单位，控件按正文缩放一次。滑块默认外观可用 `controlThumb = styleOverride { background(Some(Paint(Color.White))); boxShadows(...) }` 配置；组件的局部 style 最后覆盖。高对比度恢复语义填充与边线，减少透明度移除主题滑块投影，均保留显式局部设置。
+Switch 与 Slider 的主题尺寸通过 `tokens { controlMetrics = ThemeControlMetrics(...) }` 配置。字段为 `switchSize`、`switchSmallSize`、`switchThumbSize`、`switchSmallThumbSize`、`sliderThumbSize`、`sliderThickness`；Size 和标量均使用逻辑单位，控件按正文缩放一次。共享滑块外观可用 `controlThumb = styleOverride { background(Some(Paint(Color.White))); boxShadows(...) }` 配置；Slider 另有 `sliderThumb` 与 `sliderThumbStates`，先组合共享外观，再应用自己的默认值，最后应用组件局部 style。高对比度恢复语义填充与边线，减少透明度移除主题滑块投影，均保留显式局部设置。
+
+`SurfaceParts.input` 默认 None，表示 Plain 的 Input 用途沿用 plain；提供 Some(SurfacePart) 后独立设置输入框。每个 SurfacePart 的 `style` 与 `states` 同时参与布局和绘制，再应用 SurfaceOptions.style。状态覆盖共用 `scoop.ui.style.interactionStyles`，启用时按 hovered、pressed、focused、invalid 组合，禁用时只应用 disabled；旧组件命名空间不保留转发。输入框的两色边线和焦点底边可通过这两个字段直接表达。
 
 可编辑正文使用 `tokens.typography.input`，`themeTypography` 初始取 body，可通过 `typography { input { ... } }` 独立配置；文字缩放同时作用于该角色。`tokens.textField` 为 `TextFieldTreatment.Standard` 或 `Outlined`，前者使用外置标签，后者使用带缺口的浮动标签，由 Input／Textarea 消费普通描述并保留同一编辑宿主。Material 默认选用 Outlined。
 

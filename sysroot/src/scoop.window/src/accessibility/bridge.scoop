@@ -360,6 +360,7 @@ private fun describe(node: AccessibilityNode): NativeSemanticNode {
             case Row -> 28
             case Tree -> 29
             case TreeItem -> 30
+            case Toolbar -> 31
         },
         flag(value.enabled) +
             2 *

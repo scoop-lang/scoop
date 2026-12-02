@@ -387,7 +387,9 @@ pub fn visit_terminator_uses(
                 use_value(value);
             }
         }
-        Terminator::CondBr { cond, .. } => use_value(*cond),
+        Terminator::CondBr { cond, .. } | Terminator::Switch { value: cond, .. } => {
+            use_value(*cond)
+        }
         Terminator::Return { value: Some(value) } => use_value(*value),
         Terminator::Resume { exception } => use_value(*exception),
         Terminator::Br(_) | Terminator::Return { value: None } | Terminator::Unreachable => {}

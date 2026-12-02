@@ -22,7 +22,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
             scoop_lir::CallDestination::NativePointer { callee, .. } => {
                 return Ok(PreparedCallee::NativePointer(callee));
             }
-            scoop_lir::CallDestination::Local(id) => {
+            scoop_lir::CallDestination::Local(id) | scoop_lir::CallDestination::LocalLeaf(id) => {
                 let symbol = self
                     .functions
                     .get(id.into_u32() as usize)

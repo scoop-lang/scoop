@@ -29,10 +29,10 @@ pub enum ScoopAbiClassifier {
 
 impl WireEncode for ScoopAbiClassifier {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        // Version 4 adds zero extension for scalar Boolean arguments/results.
+        // Versions 14/15 pack mutually exclusive coroutine values into frame slots.
         encoder.unsigned(match self {
-            Self::ScalarInterfaceAndSmallValueParts => 4,
-            Self::Win64CallerCopyAndIndirectInterfaceResult => 5,
+            Self::ScalarInterfaceAndSmallValueParts => 14,
+            Self::Win64CallerCopyAndIndirectInterfaceResult => 15,
         })
     }
 }

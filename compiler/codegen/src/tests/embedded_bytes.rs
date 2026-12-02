@@ -101,7 +101,6 @@ fn embedded_files_emit_struct_elements_with_static_child_relocations() {
             "EmbeddedFile".into(),
             16,
             8,
-            false,
             [0, 8]
                 .into_iter()
                 .map(|offset| scoop_lir::StructField {

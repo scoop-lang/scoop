@@ -1,0 +1,8 @@
+schema = 1
+[cone]
+group = "dev.optimization"
+name = "reader-consumer"
+version = "0.1.0"
+kind = "executable"
+[dependencies]
+"dev.optimization:reader-provider" = { version = "=0.1.0", artifact = "../reader.slib" }

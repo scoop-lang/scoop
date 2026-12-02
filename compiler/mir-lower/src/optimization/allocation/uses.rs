@@ -127,6 +127,39 @@ impl Plan {
         }
     }
 
+    /// Every field passed by value has a completed write for this allocation.
+    pub fn initialized_fields(
+        &self,
+        module: &mir::Module,
+        function: &mir::Function,
+        operand: &mir::Expr,
+        fields: &[u32],
+        use_site: Site,
+    ) -> bool {
+        let Some(candidate) =
+            local_alias(operand).and_then(|local| self.sources.locals[index(local)].unique())
+        else {
+            return false;
+        };
+        let mut missing = fields.to_vec();
+        for (block, body) in function.body.blocks.iter() {
+            for (statement, node) in body.statements.iter().enumerate() {
+                let site = Site { block, statement };
+                if let Some((source, Projection::Field(field))) =
+                    self.field_write(module, node, site)
+                    && source == candidate
+                    && self.control.dominates(site, use_site)
+                {
+                    missing.retain(|&f| f != field);
+                    if missing.is_empty() {
+                        return true;
+                    }
+                }
+            }
+        }
+        false
+    }
+
     pub fn reachable(&self, block: mir::BlockId) -> bool {
         self.control.reachable(block)
     }

@@ -30,6 +30,7 @@ fn variant_primitives_track_their_operand_use_and_temp_definition() {
         ),
         name: "Tracked".to_string(),
         repr: lir::EnumRepr::Tagged {
+            tag: scoop_lir::IntegerWidth::W64,
             variants: vec![lir::EnumVariantRepr {
                 fields: vec![lir::EnumFieldRepr {
                     ty: lir::MANAGED_PTR,

@@ -547,9 +547,6 @@ fn dump_struct_attributes(attributes: StructAttributes) -> String {
             dump_c_layout_value(layout.packed)
         ));
     }
-    if attributes.interior_mutable {
-        values.push("interior-mutable".to_string());
-    }
     if values.is_empty() {
         String::new()
     } else {

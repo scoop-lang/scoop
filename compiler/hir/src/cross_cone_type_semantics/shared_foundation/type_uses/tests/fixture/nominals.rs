@@ -43,12 +43,8 @@ impl Artifact {
             SourceNominalKind::Struct => (
                 PublicNominalKindV1::Struct,
                 NominalSourceShapeV1::Struct(
-                    StructSourceShapeV1::try_new(
-                        Vec::new(),
-                        NominalCLayoutPolicyV1::Ordinary,
-                        false,
-                    )
-                    .unwrap(),
+                    StructSourceShapeV1::try_new(Vec::new(), NominalCLayoutPolicyV1::Ordinary)
+                        .unwrap(),
                 ),
                 NominalInheritanceModalityV1::Final,
             ),

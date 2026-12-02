@@ -2,8 +2,8 @@ var trace: Int = 0
 var cleanups: Int = 0
 class Payload(val value: Int)
 struct Pair(val left: Int, val right: Int)
-@InteriorMutable
 struct Cell(val value: Int)
+struct AtomicField(val cell: AtomicInt)
 
 fun check(value: Boolean) { if (!value) { throw IllegalStateException() } }
 fun next(value: Int): Int { trace = trace * 10 + value; return value }
@@ -48,6 +48,11 @@ fun ownHandler(): Int {
 fun main() {
     check(first(next(1), next(2)) == 1 && trace == 12)
     check(optional(7, trace == 12)!! == 7 && optional(8, trace == 0)!! == -8)
+    val shared = AtomicField(AtomicInt(3))
+    val alias = shared
+    val before = shared.cell.load(MemoryOrder.Acquire)
+    alias.cell.store(8, MemoryOrder.Release)
+    check(before == 3 && shared.cell.load(MemoryOrder.SeqCst) == 8)
     val pair = Pair(3, 4)
     @Unsafe {
         val cell = Cell(9)

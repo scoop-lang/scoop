@@ -7,10 +7,71 @@ import dev.m34.smallvalues.provider.identity
 import dev.m34.smallvalues.provider.floats
 import dev.m34.smallvalues.provider.generic
 import dev.m34.smallvalues.provider.registers
+import dev.m34.smallvalues.provider.DurationParts
+import dev.m34.smallvalues.provider.Entry
+import dev.m34.smallvalues.provider.Envelope
+import dev.m34.smallvalues.provider.changeParts
+import dev.m34.smallvalues.provider.initialParts
+import dev.m34.smallvalues.provider.keepEnvelope
+import dev.m34.smallvalues.provider.SharedPrefix
+import dev.m34.smallvalues.provider.readPrefix
+import dev.m34.smallvalues.provider.Tail
+import dev.m34.smallvalues.provider.savedTail
+import dev.m34.smallvalues.provider.Directional
+import dev.m34.smallvalues.provider.initialDirection
+import dev.m34.smallvalues.provider.mirrored
+
+var order = 0
+fun record(digit: Int): Int { order = order * 10 + digit; return digit }
+var compared = 0
+struct Observed(val number: Long) {
+    public operator fun equals(other: Observed): Boolean {
+        compared += 1
+        return number == other.number
+    }
+}
+struct Ordered(val flag: Boolean, val value: Observed, val count: Int)
 
 fun check(value: Boolean) { if (!value) { throw IllegalStateException() } }
+@Unsafe fun sharedSlots() {
+    check(sizeOf<SharedPrefix>() == 32uL && sizeOf<Tail>() == 24uL)
+    val values = MutableArray<SharedPrefix>(2L) { _ -> SharedPrefix.Reader(Worker(9L)) }
+    gcCollect()
+    values[0L] = SharedPrefix.Text(f"short-${order}")
+    check(readPrefix(values[0L]) == "short-123" && readPrefix(values[1L]) == "10")
+    val tails = MutableArray<MaybeUninit<Tail>>(3L) { i ->
+        savedTail(Tail.Pair(f"first-${i}", f"second-${i}"))
+    }
+    gcCollect()
+    tails[0L] = savedTail(Tail.Single(f"single-${order}"))
+    tails[2L] = MaybeUninit<Tail>.uninit()
+    gcCollect()
+    check(tails[0L].assumeInit() == Tail.Single("single-123"))
+    check(tails[1L].assumeInit() == Tail.Pair("first-1", "second-1"))
+}
 fun dispatch(value: Transform, argument: Mixed): Mixed = value.apply(argument)
-fun main() {
+@Unsafe fun main() {
+    check(sizeOf<DurationParts>() == 16uL && sizeOf<Entry<String>>() == 16uL)
+    val parts = changeParts(DurationParts(record(1) == 1, record(2).toULong(), record(3)))
+    val (negative, seconds, nanos) = parts
+    check(order == 123 && !negative && seconds == 3uL && nanos == 5)
+    check(initialParts == DurationParts(false, 11uL, 23))
+    val ordered = Ordered(false, Observed(1L), 17)
+    check(ordered != Ordered(true, Observed(1L), 17) && compared == 0)
+    check(ordered == Ordered(false, Observed(1L), 17) && compared == 1)
+    val entries = Array<Envelope>(3L) { i -> Envelope(Entry(i == 1L, f"item ${i}", i.toInt())) }
+    val kept = keepEnvelope(entries[1L])
+    check(kept.entry.flag && kept.entry.value == "item 1" && kept.entry.count == 1)
+    check(entries[2L].entry.value == "item 2")
+    check(sizeOf<Directional>() == 24uL)
+    val directions = MutableArray<Directional>(3L) { _ -> initialDirection }
+    gcCollect()
+    directions[1L] = Directional.Left(f"item ${order}", 17)
+    val moved = mirrored(directions[1L])
+    check(moved == Directional.Right(17, "item 123"))
+    check(mirrored(directions[0L]) == Directional.Left("initial", 11))
+    check(directions[2L] == initialDirection)
+    sharedSlots()
     val source = Mixed(1.25, 42L)
     val value = identity(source)
     check(value.number == 1.25 && value.tag == 42L)

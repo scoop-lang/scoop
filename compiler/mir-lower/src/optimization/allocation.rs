@@ -11,6 +11,7 @@ mod control;
 mod inlining;
 mod observation;
 mod origins;
+mod partial;
 mod rewrite;
 mod storage;
 mod uses;
@@ -18,6 +19,7 @@ mod uses;
 pub(super) use control::ControlFlow;
 pub(super) use inlining::InlineReceivers;
 pub(super) use origins::{defined_local, is_class_field, local_alias, statement_alias};
+pub(super) use partial::sink_conditional;
 
 pub(super) fn run(
     module: &mut mir::Module,

@@ -98,3 +98,81 @@ fn large_copies_and_long_bodies_retain_full_polls() {
         );
     }
 }
+
+#[test]
+fn coalescing_requires_bounded_scalar_initialization_and_an_unconditional_header() {
+    for (copies, bypass, call, entry_poll_expected) in [
+        (63, false, false, false),
+        (64, false, false, true),
+        (0, true, false, true),
+        (0, false, true, true),
+    ] {
+        let mut builder = Builder::new();
+        let mut locals = Arena::new();
+        let flag = locals.alloc(local("flag", mir::Type::Boolean));
+        let param = mir::Param {
+            name: "flag".into(),
+            ty: mir::Type::Boolean,
+            local: flag,
+        };
+        let mut init = Vec::new();
+        for _ in 0..copies {
+            let slot = locals.alloc(local("copy", mir::Type::Boolean));
+            init.push(val_decl(slot, local_expr(flag, mir::Type::Boolean)));
+        }
+        if call {
+            let callee =
+                builder.managed_scoop_extern("visit", "test_visit", vec![], mir::Type::Unit);
+            init.push(call_stmt(extern_call(callee, vec![])));
+        }
+        let mut blocks = Arena::new();
+        let entry = cfg_block(&mut blocks, "entry");
+        let header = cfg_block(&mut blocks, "header");
+        let exit = cfg_block(&mut blocks, "exit");
+        let branch = || mir::Terminator::Branch {
+            cond: local_expr(flag, mir::Type::Boolean),
+            then_block: header,
+            else_block: exit,
+        };
+        let enter = if bypass {
+            branch()
+        } else {
+            mir::Terminator::Goto(header)
+        };
+        set_cfg_block(&mut blocks, entry, init, enter, None);
+        set_cfg_block(&mut blocks, header, vec![], branch(), None);
+        set_cfg_block(
+            &mut blocks,
+            exit,
+            vec![],
+            mir::Terminator::Return {
+                value: mir::Expr::unit(),
+            },
+            None,
+        );
+        let function = builder.user_fn_body(
+            "work",
+            vec![param],
+            mir::Type::Unit,
+            mir::Body {
+                exception_states: Default::default(),
+                locals,
+                blocks,
+                entry,
+                loop_header_polls: vec![mir::LoopHeaderPollTarget::new(header)],
+            },
+        );
+        let module = lower(builder.finish(function));
+        let function = &module.functions[0];
+        for block in function.blocks.values() {
+            let polled = matches!(
+                block.instructions.first(),
+                Some(lir::Instruction::ManagedPoll { .. })
+            );
+            assert_eq!(
+                polled,
+                block.name == "header" || (block.name == "entry" && entry_poll_expected)
+            );
+        }
+    }
+}

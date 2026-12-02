@@ -50,6 +50,7 @@ fn enum_module_with(
         ),
         name: "Shape".to_string(),
         repr: EnumRepr::Tagged {
+            tag: scoop_lir::IntegerWidth::W64,
             variants: vec![
                 EnumVariantRepr {
                     fields: vec![],

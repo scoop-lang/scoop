@@ -7,3 +7,5 @@
 C2 对照基线已包含 C1 tail forwarding，因此不能把此结果当作尾转交单项收益。真实挂起及跨线程语义使用 `tests/fixtures/m58-coroutines`，这里不模拟等待。原始日志置于仓库外，方法与结果见 [PERFORMANCE.md](https://github.com/scoop-lang/scoop/blob/aa937c52e02120837e78c9a0c8b9572fd318e3a1/docs/milestone58/PERFORMANCE.md) 第 10 节。
 
 `tail.scoop` 单独覆盖 C1：四层 exact Long 尾包装转交到实际调用 suspendCoroutine 的 leaf，leaf 恢复后加一。`immediate` 在 register 中完成；`deferred` 保存 continuation，在 startCoroutine 返回后再恢复。两种模式均执行 50,000 次，校验完成次数，预期输出均为 `1250025000`。关闭／启用尾转交时保持 C2 和其他优化相同；真实挂起原语使该路径不能由同步内联取代。此处 deferred 不引入计时器或跨线程等待，跨线程正确性由正式 fixture 覆盖。
+
+`frame-slots.scoop` 每轮实际挂起两次，分别保存 first、second 两个字符串和一个两次都使用的字符串。50000 轮的校验和为 1250825000。以正常 release 程序计时，另设 `SCOOP_GC_STATS=1 SCOOP_GC_WORKERS=1` 统计分配和收集次数。在 LIR 中查看 staged 及实际内联到的 suspend lambda 的 frame 大小和扫描偏移。[实施记录](../../../docs/program-performance/COMPILER-OPTIMIZATION-PLAN.md#协程-frame-槽复用的实施结果)

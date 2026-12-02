@@ -58,21 +58,12 @@ impl Projection<'_> {
                 foundation,
             )?,
             Kind::Interface => lir::ExactValueLayoutV1::interface(identity, foundation)?,
-            Kind::Struct {
-                fields,
-                c_layout,
-                interior_mutable,
-            } => {
+            Kind::Struct { fields, c_layout } => {
                 let fields = self.fields(fields)?;
                 let fields = fields.inputs()?;
                 match c_layout {
                     mir::MirTypeCLayoutPolicyV1::Ordinary => {
-                        lir::ExactValueLayoutV1::ordinary_struct(
-                            identity,
-                            *interior_mutable,
-                            &fields,
-                            foundation,
-                        )?
+                        lir::ExactValueLayoutV1::ordinary_struct(identity, &fields, foundation)?
                     }
                     mir::MirTypeCLayoutPolicyV1::CLayout(_) => {
                         let contract = foundation
@@ -93,12 +84,7 @@ impl Projection<'_> {
                         let mut nested = self.reserve(dependencies.len())?;
                         nested.extend(dependencies.iter().map(AsRef::as_ref));
                         lir::ExactValueLayoutV1::c_struct(
-                            identity,
-                            *interior_mutable,
-                            &fields,
-                            contract,
-                            &nested,
-                            foundation,
+                            identity, &fields, contract, &nested, foundation,
                         )?
                     }
                 }

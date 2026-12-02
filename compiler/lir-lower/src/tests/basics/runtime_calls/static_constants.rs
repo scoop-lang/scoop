@@ -32,6 +32,7 @@ fn static_enum_constants_lower_payloads_and_string_references() {
         ),
         name: "Payload".into(),
         repr: lir::EnumRepr::Tagged {
+            tag: scoop_lir::IntegerWidth::W64,
             variants: vec![lir::EnumVariantRepr {
                 fields: vec![
                     lir::EnumFieldRepr {

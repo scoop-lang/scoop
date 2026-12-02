@@ -474,6 +474,38 @@ pub(super) fn emit_function<'ctx>(
                     )
                     .map_err(|e| CodegenError::backend(format!("cbr @{}: {e}", block.name), e))?;
             }
+            Terminator::Switch {
+                value,
+                cases,
+                otherwise,
+            } => {
+                let ty = function.value_ty(module_ctx.globals_arena, *value);
+                if !matches!(
+                    ty,
+                    LirType::I8
+                        | LirType::I16
+                        | LirType::I32
+                        | LirType::I64
+                        | LirType::MachineScalar(MachineScalarKind::EnumTag)
+                ) {
+                    return Err(CodegenError::internal(format!(
+                        "switch @{} requires integer bits or an enum tag, got {}",
+                        block.name,
+                        ty.dump()
+                    )));
+                }
+                let value = emitter.value(*value)?.into_int_value();
+                let int_type = value.get_type();
+                let cases: Vec<_> = cases
+                    .iter()
+                    .map(|(bits, id)| (int_type.const_int(*bits, false), blocks[arena_index(*id)]))
+                    .collect();
+                builder
+                    .build_switch(value, blocks[arena_index(*otherwise)], &cases)
+                    .map_err(|e| {
+                        CodegenError::backend(format!("switch @{}: {e}", block.name), e)
+                    })?;
+            }
             Terminator::Return { value } => {
                 let logical_result_ty = function.signature.result().logical_storage_type();
                 match (value, logical_result_ty) {

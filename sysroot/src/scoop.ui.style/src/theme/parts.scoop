@@ -166,7 +166,9 @@ public class SurfacePart internal constructor(
     public val focus: OutlineStyle,
     public val shadows: Array<BoxShadow> = [],
     /** None inherits shadows; an empty array removes the hover elevation. */
-    public val hoverShadows: Array<BoxShadow>? = None
+    public val hoverShadows: Array<BoxShadow>? = None,
+    public val style: StyleOverride = styleOverride(),
+    public val states: InteractionStyles = interactionStyles()
 ) {
     public fun copy(configure: SurfacePartBuilder.() -> Unit = {}): SurfacePart =
         configureSurfacePart(this, configure)
@@ -176,16 +178,20 @@ public class SurfaceParts internal constructor(
     public val plain: SurfacePart,
     public val action: SurfacePart,
     public val outlinedAction: SurfacePart,
-    public val elevated: SurfacePart
+    public val elevated: SurfacePart,
+    public val input: SurfacePart? = None
 ) {
     public fun copy(configure: SurfacePartsBuilder.() -> Unit = {}): SurfaceParts =
         configureSurfaceParts(this, configure)
 
-    public fun get(kind: SurfaceKind): SurfacePart = when (kind) {
-        case Plain -> plain;
-        case Action -> action;
-        case OutlinedAction -> outlinedAction;
-        case Elevated -> elevated
+    public fun get(kind: SurfaceKind, role: SurfaceRole = SurfaceRole.Content): SurfacePart {
+        if (kind == SurfaceKind.Plain && role == SurfaceRole.Input) return input ?: plain
+        return when (kind) {
+            case Plain -> plain;
+            case Action -> action;
+            case OutlinedAction -> outlinedAction;
+            case Elevated -> elevated
+        }
     }
 }
 

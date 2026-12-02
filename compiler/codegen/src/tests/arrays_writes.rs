@@ -25,6 +25,7 @@ fn fixture(element: LirType, size: u64, scan: RefScan) -> Module {
         terminator_origin: Default::default(),
         name: "entry".into(),
         instructions: vec![Instruction::ArraySet {
+            field: None,
             array: Value::Param(0),
             index: Value::Param(1),
             value: Value::Param(2),
@@ -152,6 +153,7 @@ fn unchanged_and_null_references_remove_marks_but_keep_scalar_updates() {
                 ],
             },
             Instruction::ArraySet {
+                field: None,
                 array: Value::Param(0),
                 index: Value::Param(1),
                 value: Value::Temp(new),

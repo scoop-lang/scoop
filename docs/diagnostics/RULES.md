@@ -222,14 +222,13 @@
 
 | 规则编号 | 规则 | 触发条件与归并边界 | 代表证据 |
 | --- | --- | --- | --- |
-| <a id="e1101"></a>`E1101` | 操作要求 unsafe 上下文 | unsafe 函数、地址/FFI 等操作或 InteriorMutable 暴露要求显式不安全上下文。 | [F0424](FRONTEND.md#f0424)；[F1016](FRONTEND.md#f1016)；[F1017](FRONTEND.md#f1017)；[hir-lower/src/effects/type_properties.rs:250](../../compiler/hir-lower/src/effects/type_properties.rs#L250) |
+| <a id="e1101"></a>`E1101` | 操作要求 unsafe 上下文 | unsafe 函数、地址/FFI 等操作要求显式不安全上下文。 | [F1016](FRONTEND.md#f1016)；[F1017](FRONTEND.md#f1017) |
 | <a id="e1102"></a>`E1102` | unsafe 函数不能存入普通托管函数值 | 当前函数类型不携带 safety 身份，不能抹去 unsafe 调用限制。 | [F0077](FRONTEND.md#f0077)；[hir-lower/src/call_resolution/applicability/references.rs:57](../../compiler/hir-lower/src/call_resolution/applicability/references.rs#L57) |
 | <a id="e1103"></a>`E1103` | 当前位置不能调用 suspend 函数 | 普通 callable/初始化等上下文不允许挂起。 | [F0526](FRONTEND.md#f0526)；[F1015](FRONTEND.md#f1015)；[hir-lower/src/expr/callables/values.rs:98](../../compiler/hir-lower/src/expr/callables/values.rs#L98) |
 | <a id="e1104"></a>`E1104` | NoGC 中的调用可能分配/转换/抛出 | 直接托管调用、function value、NativeSafe pointer、constructor/requirement 等不满足 NoGC 调用合同。 | [F0410](FRONTEND.md#f0410)；[F0411](FRONTEND.md#f0411)；[F0412](FRONTEND.md#f0412)；[hir-lower/src/effects/calls.rs:92](../../compiler/hir-lower/src/effects/calls.rs#L92) |
 | <a id="e1105"></a>`E1105` | NoGC 中的操作要求 GC 或可抛出 | 分配、托管读写、异常、装箱、类型检查、数组、字符串等按实际效果被禁止；操作名/效果为原因。 | [F0428](FRONTEND.md#f0428)；[F0429](FRONTEND.md#f0429)；[F0430](FRONTEND.md#f0430)；[hir-lower/src/effects/violations.rs:26](../../compiler/hir-lower/src/effects/violations.rs#L26) |
 | <a id="e1106"></a>`E1106` | NoGC 中的值类型不是 GC-free | 签名、局部、receiver、具体类型实参或表示中包含非 GC-free 值。 | [F0414](FRONTEND.md#f0414)；[F0264](FRONTEND.md#f0264)；[F0399](FRONTEND.md#f0399)；[hir-lower/src/effects/constructors.rs:91](../../compiler/hir-lower/src/effects/constructors.rs#L91) |
 | <a id="e1107"></a>`E1107` | 泛型约束不能证明 GC-free | ref kind 等约束与 GC-free 要求冲突。 | [F0419](FRONTEND.md#f0419)；[hir-lower/src/effects/no_gc_generics.rs:97](../../compiler/hir-lower/src/effects/no_gc_generics.rs#L97) |
-| <a id="e1108"></a>`E1108` | safe 签名暴露 InteriorMutable | safe 接口不能通过参数/返回/receiver 暴露受限制的内部可变值。 | [F0406](FRONTEND.md#f0406)；[F0407](FRONTEND.md#f0407)；[F0408](FRONTEND.md#f0408)；[hir-lower/src/effects.rs:196](../../compiler/hir-lower/src/effects.rs#L196) |
 | <a id="e1109"></a>`E1109` | release 所属类型不合法 | 只能用于普通 final class，Throwable 子类型和其他 owner 不允许。 | [F1139](FRONTEND.md#f1139)；[F1140](FRONTEND.md#f1140)；[F1141](FRONTEND.md#f1141)；[hir-lower/src/release.rs:39](../../compiler/hir-lower/src/release.rs#L39) |
 | <a id="e1110"></a>`E1110` | 同一类重复 release | 每个类最多一个 release block。 | [F1138](FRONTEND.md#f1138)；[hir-lower/src/release.rs:31](../../compiler/hir-lower/src/release.rs#L31) |
 | <a id="e1111"></a>`E1111` | release 读取非本类普通 backing field | release 只能读取自己的 backing field。 | [F1142](FRONTEND.md#f1142)；[hir-lower/src/release/fields.rs:26](../../compiler/hir-lower/src/release/fields.rs#L26) |

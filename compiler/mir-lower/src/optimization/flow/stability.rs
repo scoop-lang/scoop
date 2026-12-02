@@ -5,7 +5,10 @@ use std::collections::HashSet;
 use super::mir;
 use crate::optimization::graph::{self, index};
 
-pub(super) fn locals(function: &mir::Function, addressed: &HashSet<mir::LocalId>) -> Vec<bool> {
+pub(in crate::optimization) fn locals(
+    function: &mir::Function,
+    addressed: &HashSet<mir::LocalId>,
+) -> Vec<bool> {
     let body = &function.body;
     let cyclic = graph::cyclic_nodes(&graph::block_edges(body));
     let mut writes = vec![0_u32; body.locals.len()];

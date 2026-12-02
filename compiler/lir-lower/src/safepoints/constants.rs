@@ -18,11 +18,12 @@ enum KnownValue {
 /// Propagate already evaluated constants along straight CFG chains before
 /// assigning roots and sites. Joins and backedges begin with unknown facts.
 pub(super) fn fold_constant_branches(function: &mut lir::Function) {
-    if !function
-        .blocks
-        .values()
-        .any(|block| matches!(block.terminator, lir::Terminator::CondBr { .. }))
-    {
+    if !function.blocks.values().any(|block| {
+        matches!(
+            block.terminator,
+            lir::Terminator::CondBr { .. } | lir::Terminator::Switch { .. }
+        )
+    }) {
         return;
     }
     let mut address_taken = HashSet::new();
@@ -65,14 +66,36 @@ pub(super) fn fold_constant_branches(function: &mut lir::Function) {
             for instruction in &block.instructions {
                 constants.apply(instruction, &function.locals, &address_taken);
             }
-            if let lir::Terminator::CondBr {
-                cond,
-                then_block,
-                else_block,
-            } = block.terminator
-                && let Some(value) = boolean_value(cond, &constants.values)
-            {
-                block.terminator = lir::Terminator::Br(if value { then_block } else { else_block });
+            let target = match &block.terminator {
+                lir::Terminator::CondBr {
+                    cond,
+                    then_block,
+                    else_block,
+                } => boolean_value(*cond, &constants.values)
+                    .map(|yes| if yes { *then_block } else { *else_block }),
+                lir::Terminator::Switch {
+                    value,
+                    cases,
+                    otherwise,
+                } => {
+                    let bits = match known_value(*value, &constants.values) {
+                        Some(KnownValue::Scalar(lir::Value::IntegerConst(i))) => Some(i.raw_bits()),
+                        Some(KnownValue::Scalar(lir::Value::MachineScalar(
+                            lir::MachineScalarValue::EnumTag(tag),
+                        ))) => Some(u64::from(tag)),
+                        _ => None,
+                    };
+                    bits.map(|bits| {
+                        cases
+                            .iter()
+                            .find(|(key, _)| *key == bits)
+                            .map_or(*otherwise, |(_, id)| *id)
+                    })
+                }
+                _ => None,
+            };
+            if let Some(target) = target {
+                block.terminator = lir::Terminator::Br(target);
             }
             let lir::Terminator::Br(next) = block.terminator else {
                 break;

@@ -2,6 +2,22 @@ package dev.m34.smallvalues.provider
 
 public struct Mixed(val number: Double, val tag: Long)
 public struct Floats(val first: Float, val second: Float, val third: Float)
+public struct DurationParts(val negative: Boolean, val seconds: ULong, val nanos: Int)
+public struct Entry<T>(val flag: Boolean, val value: T, val count: Int)
+public struct Envelope(val entry: Entry<String>)
+public val initialParts: DurationParts = DurationParts(false, 11uL, 23)
+public fun changeParts(value: DurationParts): DurationParts =
+    DurationParts(!value.negative, value.seconds + 1uL, value.nanos + 2)
+public fun keepEnvelope(value: Envelope): Envelope { gcCollect(); return value }
+public enum Directional { Left(String, Int), Right(Int, String) }
+public val initialDirection: Directional = Directional.Right(11, "initial")
+public fun mirrored(value: Directional): Directional {
+    gcCollect()
+    return when (value) {
+        case Directional.Left(val text, val n) -> Directional.Right(n, text)
+        case Directional.Right(val n, val text) -> Directional.Left(text, n)
+    }
+}
 public interface Transform { public fun apply(value: Mixed): Mixed }
 public class Worker public constructor(val delta: Long) : Transform {
     public override fun apply(value: Mixed): Mixed = Mixed(value.number, value.tag + delta)
@@ -17,3 +33,15 @@ public fun registers(a: Long, b: Long, c: Long, d: Long, e: Long, f: Long,
     if (a + b + c + d + e + f != 21L || tail != 2.5) { throw IllegalStateException() }
     return value
 }
+
+public enum SharedPrefix { Text(String), Reader(Transform), Flag(Boolean) }
+public fun readPrefix(value: SharedPrefix): String {
+    gcCollect()
+    return when (value) {
+        case SharedPrefix.Text(val text) -> text
+        case SharedPrefix.Reader(val reader) -> f"${reader.apply(Mixed(0.0, 1L)).tag}"
+        case SharedPrefix.Flag(_) -> "flag"
+    }
+}
+public enum Tail { Pair(String, String), Single(String), Empty }
+public fun savedTail(value: Tail): MaybeUninit<Tail> = MaybeUninit<Tail>.initialized(value)

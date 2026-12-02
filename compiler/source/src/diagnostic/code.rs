@@ -235,7 +235,7 @@ diagnostic_codes! {
     E1105 => Error,
     E1106 => Error,
     E1107 => Error,
-    E1108 => Error,
+
     E1109 => Error,
     E1110 => Error,
     E1111 => Error,

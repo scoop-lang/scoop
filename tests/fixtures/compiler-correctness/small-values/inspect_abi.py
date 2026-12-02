@@ -12,7 +12,7 @@ if role == "native":
     signatures = dict(re.findall(r"^  extern ef\d+ \S+ @(small_\w+)(\(.*)$", lir, re.M))
 else:
     names = {
-        "provider": ["identity", "floats", "registers", "Worker.apply"],
+        "provider": ["changeParts", "identity", "floats", "registers", "Worker.apply"],
         "consumer": ["dispatch", "generic"],
     }[role]
     symbols = json.loads((dump / "symbols.json").read_text(encoding="utf-8"))["symbols"]

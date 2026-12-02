@@ -70,7 +70,6 @@ pub(super) fn aggregate(zst: bool) -> ExactLayoutExportV1 {
     let bound = Bound::value(exact(&owner));
     ExactValueLayoutV1::ordinary_struct(
         bound.identity,
-        false,
         if zst { &[] } else { &input },
         &bound.foundation,
     )

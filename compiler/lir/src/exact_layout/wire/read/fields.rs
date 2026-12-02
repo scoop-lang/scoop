@@ -89,7 +89,7 @@ impl WireEncode for RawRegion {
 #[derive(Debug)]
 pub(super) enum RawSlot {
     Shared { size: u64, alignment: u64 },
-    Dedicated(RawRegion),
+    RefBearing(RawRegion),
 }
 impl WireDecode for RawSlot {
     fn decode(decoder: &mut Decoder<'_>) -> Result<Self, WireError> {
@@ -104,7 +104,7 @@ impl WireDecode for RawSlot {
             }
             2 => {
                 length(decoder, fields, 4)?;
-                Ok(Self::Dedicated(RawRegion {
+                Ok(Self::RefBearing(RawRegion {
                     offset: decoder.field(1, Decoder::unsigned)?,
                     size: decoder.field(2, Decoder::unsigned)?,
                     alignment: decoder.field(3, Decoder::unsigned)?,
@@ -122,7 +122,7 @@ impl WireEncode for RawSlot {
                 unsigned(encoder, 1, *size)?;
                 unsigned(encoder, 2, *alignment)
             }
-            Self::Dedicated(region) => {
+            Self::RefBearing(region) => {
                 sum(encoder, 2, 3)?;
                 unsigned(encoder, 1, region.offset)?;
                 unsigned(encoder, 2, region.size)?;

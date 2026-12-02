@@ -1,5 +1,6 @@
 pub(super) const COMMON: &[&str] = &[
     "runtime/src/rt.c",
+    "runtime/src/receiver_profile.c",
     "runtime/src/io.c",
     "runtime/src/process.c",
     "runtime/src/floating_parse.c",

@@ -15,6 +15,7 @@ mod linear;
 mod operations;
 mod recognize;
 mod region;
+mod trip_count;
 mod values;
 
 pub(super) use inlining::CallRanges;
@@ -27,7 +28,8 @@ struct Loop {
     index: mir::LocalId,
     bound: mir::Expr,
     kind: mir::IntegerKind,
-    start: i128,
+    step: i128,
+    nonnegative: bool,
     header_chain: Vec<mir::BlockId>,
     temporaries: BTreeSet<mir::LocalId>,
 }
@@ -53,16 +55,18 @@ pub(super) fn run(module: &mut mir::Module, registry: &mut LocalValueRegistry) {
             let Some(head) = header::analyze(module, function, target.header(), &incoming) else {
                 continue;
             };
+            let Some(original) = recognize::shape(function, target.header(), &head, &incoming)
+            else {
+                continue;
+            };
             // A checked failure is now an ordinary side exit. Fold proven
             // checks before accepting that region, so it can still vectorize.
             let (mut counted, mut projected, guards) = if let Some(projection) =
-                checks::project(module, function, target.header(), &head, &incoming)
+                checks::project(module, function, target.header(), &head, &original)
             {
                 (projection.counted, Some(projection.body), projection.guards)
-            } else if let Some(counted) =
-                recognize::counted(module, function, target.header(), &head, &incoming)
-            {
-                (counted, None, Vec::new())
+            } else if recognize::eligible(module, function, &head, &original) {
+                (original, None, Vec::new())
             } else {
                 continue;
             };
@@ -93,7 +97,7 @@ pub(super) fn run(module: &mut mir::Module, registry: &mut LocalValueRegistry) {
             let counter = function.body.locals.alloc(mir::Local {
                 debug_variable: Default::default(),
                 name: format!("$poll.remaining.{}", function.body.locals.len()),
-                ty: mir::Type::Integer(counted.kind),
+                ty: mir::Type::Integer(counted.counter_kind()),
                 mutable: true,
             });
             registry.record_generated_local(
@@ -122,17 +126,19 @@ fn expand(
     counted: Loop,
     counter: mir::LocalId,
     full: region::Region,
-    guards: &[values::Length],
+    guards: &[checks::facts::Guard],
 ) {
+    let counter_kind = counted.counter_kind();
+    let iterations = counted.trip_count();
     let Loop {
         header,
         body: inner,
         index,
         bound,
         kind,
+        step,
         ..
     } = counted;
-    let ty = mir::Type::Integer(kind);
     let span = full
         .blocks
         .iter()
@@ -140,17 +146,11 @@ fn expand(
         .last()
         .expect("counted loop updates its index")
         .span;
-    let constant = |value| {
-        mir::Expr::integer(if kind == mir::IntegerKind::SIGNED_32 {
-            mir::MirIntegerConstant::Signed32(value)
-        } else {
-            mir::MirIntegerConstant::Signed64(u64::from(value))
-        })
-    };
-    let read = || mir::Expr::local(counter, ty.clone());
+    let constant = |value| trip_count::literal(counter_kind, u64::from(value));
+    let read = || mir::Expr::local(counter, mir::Type::Integer(counter_kind));
     let compare = |operator, rhs| {
         mir::Expr::integer_compare(
-            mir::IntegerComparisonOperation::new(kind, operator),
+            mir::IntegerComparisonOperation::new(counter_kind, operator),
             read(),
             rhs,
         )
@@ -170,19 +170,43 @@ fn expand(
         unwind: None,
     });
     let mut full_entry = clamp;
-    for length in guards.iter().rev() {
+    for guard in guards.iter().rev() {
+        use checks::facts::Guard;
+        use mir::IntegerComparisonOperator as Cmp;
+        let index = || mir::Expr::local(index, mir::Type::Integer(kind));
+        let (lhs, operator, rhs) = match guard {
+            Guard::Length(length) if step > 0 => {
+                (bound.clone(), Cmp::LessThanOrEqual, length.expression())
+            }
+            Guard::Length(length) => (index(), Cmp::LessThan, length.expression()),
+            Guard::Nonnegative if step > 0 => (
+                index(),
+                Cmp::GreaterThanOrEqual,
+                trip_count::literal(kind, 0),
+            ),
+            Guard::Nonnegative => {
+                // For integer i > bound, bound >= -1 suffices for the whole chunk.
+                let minus_one = if kind == mir::IntegerKind::SIGNED_32 {
+                    u64::from(u32::MAX)
+                } else {
+                    u64::MAX
+                };
+                (
+                    bound.clone(),
+                    Cmp::GreaterThanOrEqual,
+                    trip_count::literal(kind, minus_one),
+                )
+            }
+        };
         full_entry = body.blocks.alloc(mir::BasicBlock {
             terminator_origin: Default::default(),
             name: format!("poll.bounds.{}", body.blocks.len()),
             statements: Vec::new(),
             terminator: mir::Terminator::Branch {
                 cond: mir::Expr::integer_compare(
-                    mir::IntegerComparisonOperation::new(
-                        kind,
-                        mir::IntegerComparisonOperator::LessThanOrEqual,
-                    ),
-                    bound.clone(),
-                    length.expression(),
+                    mir::IntegerComparisonOperation::new(kind, operator),
+                    lhs,
+                    rhs,
                 ),
                 then_block: full_entry,
                 else_block: inner.entry,
@@ -197,11 +221,7 @@ fn expand(
             debug_origin: Default::default(),
             kind: mir::StatementKind::ValDecl {
                 local: counter,
-                init: mir::Expr::integer_binary(
-                    mir::IntegerBinaryOperation::new(kind, mir::IntegerBinaryOperator::Subtract),
-                    bound,
-                    mir::Expr::local(index, ty.clone()),
-                ),
+                init: iterations,
             },
             span,
         }],
@@ -225,7 +245,10 @@ fn expand(
             kind: mir::StatementKind::Assign {
                 local: counter,
                 value: mir::Expr::integer_binary(
-                    mir::IntegerBinaryOperation::new(kind, mir::IntegerBinaryOperator::Subtract),
+                    mir::IntegerBinaryOperation::new(
+                        counter_kind,
+                        mir::IntegerBinaryOperator::Subtract,
+                    ),
                     read(),
                     constant(1),
                 ),

@@ -116,21 +116,24 @@ fn transform_function(
     let completion_old = completion.local;
     let completion_ty = completion.ty.clone();
     let source_params = &old_params[..old_params.len() - 1];
-    let mut saved = HashSet::new();
-    saved.extend(source_params.iter().map(|param| param.local));
-    for planned in &sites {
-        let site = &planned.resume;
-        saved.extend(
-            site.live_after
-                .iter()
-                .copied()
-                .filter(|local| *local != completion_old),
-        );
-        if let Some(destination) = site.destination {
-            saved.insert(destination);
+    let mut live_states = HashMap::<_, HashSet<usize>>::new();
+    for param in source_params {
+        live_states.entry(param.local).or_default().insert(0);
+    }
+    for (index, site) in sites.iter().enumerate() {
+        for local in site
+            .resume
+            .live_after
+            .iter()
+            .copied()
+            .chain(site.resume.destination)
+        {
+            if local != completion_old {
+                live_states.entry(local).or_default().insert(index + 1);
+            }
         }
     }
-    let mut saved: Vec<_> = saved.into_iter().collect();
+    let mut saved: Vec<_> = live_states.keys().copied().collect();
     let frame::ConstructedFrame {
         class: frame_class,
         frame,
@@ -146,6 +149,7 @@ fn transform_function(
         &body.locals,
         &completion_ty,
         &mut saved,
+        &live_states,
     );
 
     let driver = lowerer.functions.alloc(mir::Function {
@@ -252,8 +256,8 @@ fn transform_function(
         name: "coroutine.initial".to_string(),
         statements: source_params
             .iter()
-            .map(|param| {
-                restore_statement(
+            .flat_map(|param| {
+                restore_statements(
                     mir::Expr::local(frame_local, mir::Type::Class(frame_class)),
                     param.local,
                     &frame_slots[&param.local],
@@ -350,6 +354,7 @@ struct FrameSlot {
     field: u32,
     slot: mir::CoroutineSlotId,
     slot_ty: mir::Type,
+    clear_after_use: bool,
     value_ty: mir::Type,
     empty: mir::MirVariantRef,
     value_payload: mir::MirVariantFieldRef,
@@ -375,6 +380,7 @@ impl FrameSlot {
             field,
             slot,
             slot_ty,
+            clear_after_use: false,
             value_ty: metadata.value().clone(),
             empty: metadata.empty(),
             value_payload: metadata.value_payload(),

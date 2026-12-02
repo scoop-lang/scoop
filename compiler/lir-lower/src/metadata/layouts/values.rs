@@ -22,7 +22,6 @@ pub(crate) fn struct_layout(
                         align,
                         fields: Vec::new(),
                         c_layout: None,
-                        interior_mutable: false,
                         kind: lir::LayoutKind::Plain {
                             scan: ref_scan(context, module, enums, value, 0)?,
                         },
@@ -102,7 +101,6 @@ pub(crate) fn struct_layout(
                 align,
                 fields: Vec::new(),
                 c_layout: None,
-                interior_mutable: false,
                 kind: lir::LayoutKind::Intrinsic(representation),
             });
         }
@@ -111,7 +109,6 @@ pub(crate) fn struct_layout(
     let (fields, size, align) = declared_struct_shape(context, module, &enum_shape, declared)?;
     let mir::DeclaredStruct {
         c_layout,
-        interior_mutable,
         fields: definition_fields,
         ..
     } = declared;
@@ -128,7 +125,6 @@ pub(crate) fn struct_layout(
         align,
         fields,
         c_layout: c_layout.map(lower_c_layout),
-        interior_mutable: *interior_mutable,
         kind: lir::LayoutKind::Plain { scan },
     })
 }
@@ -150,7 +146,6 @@ pub(crate) fn enum_layout(
         align,
         fields: Vec::new(),
         c_layout: None,
-        interior_mutable: false,
         kind: lir::LayoutKind::Enum {
             scan: enums[enum_def_id(id)].scan.clone(),
         },

@@ -31,6 +31,7 @@ pub(crate) fn runtime_signature(
         },
         F::NoGc(function) => match function {
             Leaf::ContextTryGet => (vec![R], P),
+            Leaf::RecordReceiver => (vec![T::I64, M], T::Void),
             Leaf::IsInstance => (vec![P, M], T::I1),
             Leaf::ITableLookup | Leaf::ITableFind => (vec![M, M], M),
             Leaf::Pin | Leaf::GetHandle => (vec![P], T::I64),

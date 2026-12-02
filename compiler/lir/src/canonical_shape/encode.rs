@@ -37,7 +37,7 @@ impl WireEncode for ShapeProjection<'_> {
     fn encode(&self, e: &mut Encoder) -> Result {
         match self.shape {
             ShapeContent::Fixed(layout) => {
-                tagged(e, 1, 8)?;
+                tagged(e, 1, 7)?;
                 e.field(1)?;
                 layout.identity.layout_record().id().encode(e)?;
                 e.field(2)?;
@@ -59,8 +59,6 @@ impl WireEncode for ShapeProjection<'_> {
                     e.unsigned(contract.packed.bytes().unwrap_or(0))?;
                 }
                 e.field(6)?;
-                e.unsigned(u64::from(layout.interior_mutable))?;
-                e.field(7)?;
                 self.layout_kind(&layout.kind, e)
             }
             ShapeContent::Array(array) => {

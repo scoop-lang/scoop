@@ -63,7 +63,6 @@ pub enum MirTypeRepresentationV1 {
     Struct {
         fields: Vec<MirRepresentationFieldV1>,
         c_layout: MirTypeCLayoutPolicyV1,
-        interior_mutable: bool,
     },
     Enum {
         representation: crate::EnumRepresentation,

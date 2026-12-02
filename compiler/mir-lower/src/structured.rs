@@ -70,6 +70,7 @@ pub(crate) struct PatternDecision {
 
 #[derive(Debug)]
 pub(crate) enum PatternDecisionStep {
+    Statements(Vec<Statement>),
     Materialize { local: mir::LocalId, init: Expr },
     Test(Expr),
 }

@@ -126,8 +126,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
         slot: PointerValue<'ctx>,
         ty: inkwell::types::StructType<'ctx>,
     ) -> Result<PointerValue<'ctx>, CodegenError> {
-        // SAFETY: constant indexes 0, 0 address the i64 tag of the
-        // `{ i64, [M x i8] }` object `slot` points to.
+        // SAFETY: constant indexes 0, 0 address the leading integer tag of this struct.
         unsafe {
             self.builder.build_gep(
                 ty,

@@ -2,15 +2,26 @@
 
 use super::*;
 
-pub(super) fn eligible(
+pub(super) const INSTRUCTION_LIMIT: usize = 64;
+
+pub(super) struct Summary {
+    pub cost: usize,
+    pub calls: Vec<lir::LocalFunctionId>,
+}
+
+pub(super) fn summary(
     context: &LoweringContext,
     function: &lir::Function,
     structs: &lir::StructDefs,
     enums: &lir::EnumDefs,
-) -> StorageResult<bool> {
-    if function.gc_effect == lir::GcEffect::NoGc || !bounded_path(function) {
-        return Ok(false);
+    direct_calls: bool,
+) -> StorageResult<Option<Summary>> {
+    if function.gc_effect == lir::GcEffect::NoGc {
+        return Ok(None);
     }
+    let Some(summary) = bounded_path(function, direct_calls) else {
+        return Ok(None);
+    };
     let types = function
         .signature
         .arguments()
@@ -21,31 +32,52 @@ pub(super) fn eligible(
         .chain(function.temps.values().map(|temp| &temp.ty));
     for ty in types {
         if lir_size_align(context, ty, structs, enums)?.0 > 64 {
-            return Ok(false);
+            return Ok(None);
         }
     }
-    Ok(true)
+    Ok(Some(summary))
 }
 
-fn bounded_path(function: &lir::Function) -> bool {
+fn bounded_path(function: &lir::Function, direct_calls: bool) -> Option<Summary> {
+    let mut calls = Vec::new();
     let mut visited = vec![false; function.blocks.len()];
     let mut current = function.entry;
     let mut instructions = 0usize;
     loop {
         if std::mem::replace(&mut visited[arena_index(current)], true) {
-            return false;
+            return None;
         }
         let block = &function.blocks[current];
         instructions = instructions
             .saturating_add(block.instructions.len())
             .saturating_add(1);
-        if instructions > 64 || !block.instructions.iter().all(bounded_instruction) {
-            return false;
+        if instructions > INSTRUCTION_LIMIT {
+            return None;
+        }
+        for instruction in &block.instructions {
+            if bounded_instruction(instruction) {
+                continue;
+            }
+            if direct_calls
+                && let lir::Instruction::Call { site } = instruction
+                && matches!(site, lir::CallSite::Managed(_))
+                && let lir::CallDestination::Local(target) =
+                    site.destination(&function.call_targets)
+            {
+                calls.push(target);
+            } else {
+                return None;
+            }
         }
         match block.terminator {
-            lir::Terminator::Return { .. } => return true,
+            lir::Terminator::Return { .. } => {
+                return Some(Summary {
+                    cost: instructions,
+                    calls,
+                });
+            }
             lir::Terminator::Br(next) => current = next,
-            _ => return false,
+            _ => return None,
         }
     }
 }

@@ -129,7 +129,7 @@ impl std::error::Error for CoroutineDriverIdentityError {}
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CoroutineFrameSavedFieldIdentity {
     value: LocalValueRecord,
-    field: FieldRecord,
+    slot: u32,
 }
 
 impl CoroutineFrameSavedFieldIdentity {
@@ -137,8 +137,8 @@ impl CoroutineFrameSavedFieldIdentity {
         &self.value
     }
 
-    pub const fn field_record(&self) -> &FieldRecord {
-        &self.field
+    pub const fn slot(&self) -> u32 {
+        self.slot
     }
 }
 
@@ -151,6 +151,7 @@ pub struct CoroutineFrameIdentity {
     completion: FieldRecord,
     task: FieldRecord,
     saved: Vec<CoroutineFrameSavedFieldIdentity>,
+    saved_slots: Vec<FieldRecord>,
     failure: FieldRecord,
     odr_member: Option<OdrMemberRecord>,
 }
@@ -158,7 +159,7 @@ pub struct CoroutineFrameIdentity {
 impl CoroutineFrameIdentity {
     pub fn new(
         source: CallableMaterialization,
-        saved: Vec<LocalValueRecord>,
+        mut saved: Vec<(LocalValueRecord, u32)>,
         odr_group: Option<OdrGroupId>,
     ) -> Result<Self, CoroutineFrameIdentityError> {
         if source.context() != CallableMaterializationContext::NoSubstitution && odr_group.is_none()
@@ -167,7 +168,7 @@ impl CoroutineFrameIdentity {
         }
         if saved
             .iter()
-            .any(|value| value.key().owner().context() != source.context())
+            .any(|(value, _)| value.key().owner().context() != source.context())
         {
             return Err(CoroutineFrameIdentityError::MaterializationContextMismatch);
         }
@@ -186,22 +187,27 @@ impl CoroutineFrameIdentity {
         let failure = field(FieldIdentityKey::coroutine_frame_failure(
             generated_type.key(),
         ))?;
-        let mut saved = saved
-            .into_iter()
-            .map(|value| {
-                let field = field(FieldIdentityKey::coroutine_frame_saved(
-                    generated_type.key(),
-                    value.id(),
-                ))?;
-                Ok(CoroutineFrameSavedFieldIdentity { value, field })
-            })
-            .collect::<Result<Vec<_>, CoroutineFrameIdentityError>>()?;
-        saved.sort_by_key(|entry| entry.value.id());
+        saved.sort_by_key(|(value, _)| value.id());
         if saved
             .windows(2)
-            .any(|pair| pair[0].value.id() == pair[1].value.id())
+            .any(|pair| pair[0].0.id() == pair[1].0.id())
         {
             return Err(CoroutineFrameIdentityError::DuplicateSavedValue);
+        }
+        let mut saved_slots = Vec::new();
+        let mut logical = Vec::with_capacity(saved.len());
+        for (value, slot) in saved {
+            let index = slot as usize;
+            if index > saved_slots.len() {
+                return Err(CoroutineFrameIdentityError::InvalidSavedSlot);
+            }
+            if index == saved_slots.len() {
+                saved_slots.push(field(FieldIdentityKey::coroutine_frame_saved(
+                    generated_type.key(),
+                    value.id(),
+                ))?);
+            }
+            logical.push(CoroutineFrameSavedFieldIdentity { value, slot });
         }
         let odr_member = odr_group
             .map(|group| {
@@ -221,7 +227,8 @@ impl CoroutineFrameIdentity {
             state,
             completion,
             task,
-            saved,
+            saved: logical,
+            saved_slots,
             failure,
             odr_member,
         })
@@ -259,11 +266,8 @@ impl CoroutineFrameIdentity {
         self.odr_member.as_ref()
     }
 
-    pub fn physical_saved_index(&self, value: PersistentLocalValueId) -> Option<u32> {
-        self.saved
-            .binary_search_by_key(&value, |entry| entry.value.id())
-            .ok()
-            .and_then(|index| u32::try_from(index).ok())
+    pub fn saved_slots(&self) -> &[FieldRecord] {
+        &self.saved_slots
     }
 }
 
@@ -279,6 +283,7 @@ pub enum CoroutineFrameIdentityError {
     MissingOdrGroup,
     MaterializationContextMismatch,
     DuplicateSavedValue,
+    InvalidSavedSlot,
     GeneratedType(GeneratedNominalIdentityError),
     Field(FieldIdentityError),
     OdrMember(OdrMemberIdentityError),
@@ -292,6 +297,9 @@ impl fmt::Display for CoroutineFrameIdentityError {
                 .write_str("a specialized coroutine source requires an ODR group for its frame"),
             Self::MaterializationContextMismatch => formatter
                 .write_str("coroutine frame and saved values must share a materialization context"),
+            Self::InvalidSavedSlot => {
+                formatter.write_str("coroutine saved slots must be contiguous in first-use order")
+            }
             Self::DuplicateSavedValue => {
                 formatter.write_str("a coroutine frame cannot save the same value twice")
             }
@@ -454,8 +462,12 @@ mod tests {
         );
         let first = saved_value(source, 0);
         let second = saved_value(source, 1);
-        let identity =
-            CoroutineFrameIdentity::new(source, vec![second.clone(), first.clone()], None).unwrap();
+        let identity = CoroutineFrameIdentity::new(
+            source,
+            vec![(second.clone(), 0), (first.clone(), 0)],
+            None,
+        )
+        .unwrap();
 
         assert_eq!(
             identity.generated_type_record().key(),
@@ -476,16 +488,21 @@ mod tests {
                 vec![second.id(), first.id()]
             }
         );
-        for field in identity.saved_fields() {
-            assert_eq!(
-                field.field_record().key(),
-                &FieldIdentityKey::coroutine_frame_saved(
-                    identity.generated_type_record().key(),
-                    field.value_record().id(),
-                )
-                .unwrap()
-            );
-        }
+        assert!(
+            identity
+                .saved_fields()
+                .iter()
+                .all(|value| value.slot() == 0)
+        );
+        assert_eq!(identity.saved_slots().len(), 1);
+        assert_eq!(
+            identity.saved_slots()[0].key(),
+            &FieldIdentityKey::coroutine_frame_saved(
+                identity.generated_type_record().key(),
+                first.id().min(second.id()),
+            )
+            .unwrap(),
+        );
     }
 
     #[test]
@@ -506,7 +523,8 @@ mod tests {
         );
 
         assert_eq!(
-            CoroutineFrameIdentity::new(source, vec![saved_value(other, 0)], None).unwrap_err(),
+            CoroutineFrameIdentity::new(source, vec![(saved_value(other, 0), 0)], None)
+                .unwrap_err(),
             CoroutineFrameIdentityError::MaterializationContextMismatch
         );
     }

@@ -20,8 +20,13 @@ fun <T> keep(value: T): T { gcCollect(); return value }
     println(result.value.flag)
     println(result.value.count)
     println(result.tail)
+    val copy = result
+    val copyAddress = addressOf(copy)
     val address = addressOf(result)
     rewrite(address)
+    if (copyAddress.load().value.count != 18 || copy.tail != 24L) throw IllegalStateException()
+    rewrite(copyAddress)
+    if (address.load().value.count != 25 || copy.tail != 32L) throw IllegalStateException()
     val wrapped = MaybeUninit<Envelope>.initialized(address.load())
     val restored = keep(wrapped).assumeInit()
     println(restored.value.count)

@@ -1,0 +1,15 @@
+class Pair(val x: Long, val y: Long)
+fun digest(p: Pair, iterations: Long): Long {
+    if (iterations == 0L) return p.x
+    return (digest(p, iterations - 1L) * 31L + p.y + iterations).and(65535L)
+}
+fun main(args: Array<String>) {
+    var i = 0L
+    var result = 0L
+    val iters = args.size + 3L
+    while (i < 1000000L) {
+        result += digest(Pair(i, i + 2L), iters)
+        i += 1L
+    }
+    println(result)
+}

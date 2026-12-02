@@ -38,6 +38,30 @@ fn debug_info_changes_code_reuse_without_changing_semantic_dependencies() {
 }
 
 #[test]
+fn only_release_reuse_depends_on_receiver_feedback() {
+    use scoop_manifest::ReceiverProfile;
+    let ordinary = input(1);
+    let trained = ordinary
+        .clone()
+        .with_receiver_profile(&ReceiverProfile::Collect);
+    assert_eq!(ordinary.key().unwrap(), trained.key().unwrap());
+    let release = ordinary.with_optimization(scoop_lir::OptimizationMode::Release);
+    let baseline = release.key().unwrap();
+    let collect = release
+        .clone()
+        .with_receiver_profile(&ReceiverProfile::Collect)
+        .key()
+        .unwrap();
+    let consume = release
+        .with_receiver_profile(&ReceiverProfile::Use(vec![(1, 2, 3)]))
+        .key()
+        .unwrap();
+    assert_ne!(baseline, collect);
+    assert_ne!(baseline, consume);
+    assert_ne!(collect, consume);
+}
+
+#[test]
 fn test_purpose_and_source_roles_are_independent_key_inputs() {
     let production = input(1);
     let test = production.clone().with_purpose(CompilationPurpose::Test);

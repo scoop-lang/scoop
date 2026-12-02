@@ -1,6 +1,6 @@
 # 前端错误文案
 
-本表共 **1524** 条去重错误相关文案。计数规则、范围及限制见 [盘点总表](INVENTORY.md)。序号仅用于本次清单定位，不是诊断编号；“错误类型显示”和“错误构造/上下文”包含内部合同、格式错误和外层包装。
+原清点共 1524 条，移除 5 条已退役的文案后，本表保留 **1519** 条。计数规则、范围及限制见 [盘点总表](INVENTORY.md)。序号仅用于本次清单定位，不是诊断编号；“错误类型显示”和“错误构造/上下文”包含内部合同、格式错误和外层包装。
 
 归并后的规则与编号见 [编号方案](NUMBERING.md)，本表每行的处置见 [完整归并对照](RULE-MAPPING.md)。旧序号保留用于追溯。
 
@@ -413,10 +413,6 @@
 | <a id="f0403"></a>403 | 效果与 NoGC | 诊断构造 | `` `@NoGC` function `{}` has non-GC-free parameter `{}` of type {} `` | [hir-lower/src/effects.rs:112](../../compiler/hir-lower/src/effects.rs#L112) |
 | <a id="f0404"></a>404 | 效果与 NoGC | 诊断构造 | `` `@NoGC` function `{}` has non-GC-free return type {} `` | [hir-lower/src/effects.rs:127](../../compiler/hir-lower/src/effects.rs#L127) |
 | <a id="f0405"></a>405 | 效果与 NoGC | 诊断构造 | `` `@NoGC` function `{}` has local `{}` of non-GC-free type {} `` | [hir-lower/src/effects.rs:149](../../compiler/hir-lower/src/effects.rs#L149) |
-| <a id="f0406"></a>406 | 效果与 NoGC | 诊断构造 | `` safe extern function `{}` exposes `@InteriorMutable` parameter {} `` | [hir-lower/src/effects.rs:196](../../compiler/hir-lower/src/effects.rs#L196) |
-| <a id="f0407"></a>407 | 效果与 NoGC | 诊断构造 | `` safe extern function `{}` exposes an `@InteriorMutable` return type `` | [hir-lower/src/effects.rs:207](../../compiler/hir-lower/src/effects.rs#L207) |
-| <a id="f0408"></a>408 | 效果与 NoGC | 诊断构造 | `` safe function `{}` exposes `@InteriorMutable` parameter `{}` `` | [hir-lower/src/effects.rs:219](../../compiler/hir-lower/src/effects.rs#L219) |
-| <a id="f0409"></a>409 | 效果与 NoGC | 诊断构造 | `` safe function `{}` exposes an `@InteriorMutable` return type `` | [hir-lower/src/effects.rs:229](../../compiler/hir-lower/src/effects.rs#L229) |
 | <a id="f0410"></a>410 | 效果与 NoGC | 诊断辅助文案 | `` native calls requiring a state transition are not allowed in `@NoGC` code `` | [hir-lower/src/effects/calls.rs:92](../../compiler/hir-lower/src/effects/calls.rs#L92) |
 | <a id="f0411"></a>411 | 效果与 NoGC | 诊断辅助文案 | `` `@NoGC` code may not call managed function `{}` `` | [hir-lower/src/effects/calls.rs:101](../../compiler/hir-lower/src/effects/calls.rs#L101) |
 | <a id="f0412"></a>412 | 效果与 NoGC | 诊断辅助文案 | `` calling a managed dependency function is not allowed in `@NoGC` code `` | [hir-lower/src/effects/calls.rs:105](../../compiler/hir-lower/src/effects/calls.rs#L105) |
@@ -431,7 +427,6 @@
 | <a id="f0421"></a>421 | 效果与 NoGC | 诊断构造 | `` `release` requires ReleaseValue values and direct NoTransition calls; allocation, managed access, transitions and trapping operations are forbidden `` | [hir-lower/src/effects/release/hooks.rs:43](../../compiler/hir-lower/src/effects/release/hooks.rs#L43) |
 | <a id="f0422"></a>422 | 效果与 NoGC | 诊断构造 | `` release requirement for `{}` contradicts its reference bound `` | [hir-lower/src/effects/release/hooks.rs:54](../../compiler/hir-lower/src/effects/release/hooks.rs#L54) |
 | <a id="f0423"></a>423 | 效果与 NoGC | 诊断构造 | `` type {} requires ReleaseValue arguments for its `release` block `` | [hir-lower/src/effects/release/hooks/applications.rs:48](../../compiler/hir-lower/src/effects/release/hooks/applications.rs#L48) |
-| <a id="f0424"></a>424 | 效果与 NoGC | 诊断构造 | `` value of type {} contains `@InteriorMutable` state and requires an unsafe context `` | [hir-lower/src/effects/type_properties.rs:250](../../compiler/hir-lower/src/effects/type_properties.rs#L250) |
 | <a id="f0425"></a>425 | 效果与 NoGC | 诊断辅助文案 | ` {kind} is not C-FFI-safe: {error} ` | [hir-lower/src/effects/type_validation.rs:90](../../compiler/hir-lower/src/effects/type_validation.rs#L90) |
 | <a id="f0426"></a>426 | 效果与 NoGC | 诊断辅助文案 | `` `@NoGC` {kind} specialization `{}` is not GC-free because it directly or indirectly contains a ref type `` | [hir-lower/src/effects/type_validation.rs:129](../../compiler/hir-lower/src/effects/type_validation.rs#L129) |
 | <a id="f0427"></a>427 | 效果与 NoGC | 诊断辅助文案 | `` managed member requirement is not allowed in `@NoGC` code `` | [hir-lower/src/effects/violations.rs:16](../../compiler/hir-lower/src/effects/violations.rs#L16) |

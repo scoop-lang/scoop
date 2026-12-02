@@ -10,11 +10,40 @@ pub(crate) fn sequence(
     )
 }
 
+pub(super) type EnumLookup<'a> =
+    dyn Fn(mir::EnumId) -> StorageResult<(&'a lir::EnumRepr, &'a lir::RefScan)> + 'a;
+
+fn completed(
+    enums: &lir::EnumDefs,
+    id: mir::EnumId,
+) -> StorageResult<(&lir::EnumRepr, &lir::RefScan)> {
+    let def = &enums[enum_def_id(id)];
+    Ok((&def.repr, &def.scan))
+}
+
 /// Scan program for `fields` laid out at `offsets`, shifted by `base`.
 pub(crate) fn scan_fields(
     context: &LoweringContext,
     module: &mir::Module,
     enums: &lir::EnumDefs,
+    fields: &[mir::Type],
+    offsets: &[u64],
+    base: u64,
+) -> StorageResult<lir::RefScan> {
+    nested_fields(
+        context,
+        module,
+        &|id| completed(enums, id),
+        fields,
+        offsets,
+        base,
+    )
+}
+
+fn nested_fields(
+    context: &LoweringContext,
+    module: &mir::Module,
+    lookup: &EnumLookup<'_>,
     fields: &[mir::Type],
     offsets: &[u64],
     base: u64,
@@ -31,7 +60,7 @@ pub(crate) fn scan_fields(
             let offset = base
                 .checked_add(*offset)
                 .ok_or(lir::RefScanValidationError::OffsetOverflow)?;
-            ref_scan(context, module, enums, field, offset)
+            field_ref_scan(context, module, lookup, field, offset)
         })
         .collect::<StorageResult<Vec<_>>>()?;
     sequence(scans)
@@ -45,6 +74,17 @@ pub(crate) fn ref_scan(
     ty: &mir::Type,
     base: u64,
 ) -> StorageResult<lir::RefScan> {
+    field_ref_scan(context, module, &|id| completed(enums, id), ty, base)
+}
+
+pub(super) fn field_ref_scan(
+    context: &LoweringContext,
+    module: &mir::Module,
+    lookup: &EnumLookup<'_>,
+    ty: &mir::Type,
+    base: u64,
+) -> StorageResult<lir::RefScan> {
+    let enum_shape = |id| Ok(repr_shape(context, lookup(id)?.0));
     Ok(match ty {
         mir::Type::Context(storage) => {
             if storage.role == mir::ContextStorageRole::Mark {
@@ -68,7 +108,7 @@ pub(crate) fn ref_scan(
             ) => lir::RefScan::None,
             mir::StructRepresentation::Intrinsic(
                 mir::IntrinsicStructRepresentation::MaybeUninit { value },
-            ) => ref_scan(context, module, enums, value, base)?,
+            ) => field_ref_scan(context, module, lookup, value, base)?,
             mir::StructRepresentation::Intrinsic(_) => {
                 return Err(StorageLoweringError::InvalidRepresentation(
                     "intrinsic scalar requires its canonical value type",
@@ -80,49 +120,36 @@ pub(crate) fn ref_scan(
                     .iter()
                     .map(|field| field.ty.clone())
                     .collect();
-                let enum_shape =
-                    |id: mir::EnumId| Ok(repr_shape(context, &enums[enum_def_id(id)].repr));
                 let (layouts, _, _) =
                     declared_struct_shape(context, module, &enum_shape, declared)?;
                 let offsets: Vec<_> = layouts.iter().map(|field| field.offset).collect();
-                scan_fields(context, module, enums, &fields, &offsets, base)?
+                nested_fields(context, module, lookup, &fields, &offsets, base)?
             }
         },
         mir::Type::Tuple(fields) => {
-            let enum_shape =
-                |id: mir::EnumId| Ok(repr_shape(context, &enums[enum_def_id(id)].repr));
             let (offsets, _, _) = aggregate_shape(context, module, &enum_shape, fields)?;
-            scan_fields(context, module, enums, fields, &offsets, base)?
+            nested_fields(context, module, lookup, fields, &offsets, base)?
         }
-        mir::Type::Enum(id, _) => match &enums[enum_def_id(*id)].repr {
-            lir::EnumRepr::Integral { .. } => lir::RefScan::None,
-            lir::EnumRepr::Niche {
-                kind: lir::NullNicheKind::Managed | lir::NullNicheKind::Interface,
-                ..
-            } => lir::RefScan::References(vec![base]),
-            lir::EnumRepr::Niche {
-                kind: lir::NullNicheKind::Raw | lir::NullNicheKind::Code,
-                ..
-            } => lir::RefScan::None,
-            lir::EnumRepr::Tagged { variants, .. } => sequence(
-                module.enums[*id]
-                    .variants
-                    .iter()
-                    .zip(variants)
-                    .filter(|(_, repr)| !repr.gc_free)
-                    .map(|(variant, repr)| {
-                        let fields: Vec<mir::Type> = variant
-                            .fields
-                            .iter()
-                            .map(|field| field.ty.clone())
-                            .collect();
-                        let offsets: Vec<u64> =
-                            repr.fields.iter().map(|field| field.offset).collect();
-                        scan_fields(context, module, enums, &fields, &offsets, base)
-                    })
-                    .collect::<StorageResult<Vec<_>>>()?,
-            )?,
-        },
+        mir::Type::Enum(id, _) => {
+            let (_, scan) = lookup(*id)?;
+            match scan {
+                lir::RefScan::None => lir::RefScan::None,
+                lir::RefScan::References(offsets) => lir::RefScan::References(
+                    offsets
+                        .iter()
+                        .map(|offset| {
+                            base.checked_add(*offset)
+                                .ok_or(lir::RefScanValidationError::OffsetOverflow)
+                        })
+                        .collect::<Result<_, _>>()?,
+                ),
+                _ => {
+                    return Err(StorageLoweringError::InvalidRepresentation(
+                        "an inline enum requires fixed reference offsets",
+                    ));
+                }
+            }
+        }
         mir::Type::Unit
         | mir::Type::Integer(_)
         | mir::Type::MachineScalar(_)

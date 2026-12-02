@@ -122,13 +122,9 @@ impl Lowerer {
             NamedFunctionLikeProbe::Callable(probe) => probe.requirement_effects(),
             NamedFunctionLikeProbe::ImportedDependency(probe) => probe.requirement_effects(),
             NamedFunctionLikeProbe::Nominal(probe) => probe.requirement_effects(),
-            NamedFunctionLikeProbe::ImportedDerivedEquality(probe) => hir::RequiredCallEffects {
+            NamedFunctionLikeProbe::ImportedDerivedEquality(_) => hir::RequiredCallEffects {
                 is_suspend: false,
-                safety: if self.requires_unsafe_use(probe.owner) {
-                    hir::Safety::Unsafe
-                } else {
-                    hir::Safety::Safe
-                },
+                safety: hir::Safety::Safe,
                 gc_effect: hir::GcEffect::Managed,
             },
             NamedFunctionLikeProbe::IntrinsicStruct(_) => hir::RequiredCallEffects {

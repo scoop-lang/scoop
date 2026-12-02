@@ -89,6 +89,12 @@ impl PreparedBuildGraph {
             .backend()
             .fingerprint()
             .map_err(CompileCacheKeyError::Hash)?;
+        let profile = match self.nodes.get(&identity) {
+            Some(PreparedGraphNode::ManifestSource(node)) => {
+                node.snapshot.manifest_semantic.receiver_profile()
+            }
+            _ => &scoop_manifest::ReceiverProfile::Off,
+        };
         Ok(ConeCompileCacheInputV1::new(
             cone,
             current_semantic,
@@ -99,6 +105,7 @@ impl PreparedBuildGraph {
             self.native_target().apple_minimum_os(),
         )
         .with_optimization(self.context.optimization)
+        .with_receiver_profile(profile)
         .with_debug_info(self.context.debug_info)
         .with_purpose(self.compilation_purpose(identity)))
     }

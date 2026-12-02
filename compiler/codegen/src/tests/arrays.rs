@@ -109,6 +109,7 @@ pub(super) fn arrays_module() -> Module {
                 array_type: int_array,
             },
             Instruction::ArraySet {
+                field: None,
                 array: Value::Local(numbers),
                 index: signed64(0),
                 value: Value::Temp(t2),
@@ -153,6 +154,7 @@ pub(super) fn arrays_module() -> Module {
                 index: 1,
             },
             Instruction::ArraySet {
+                field: None,
                 array: Value::Temp(t5),
                 index: Value::Temp(t1),
                 value: Value::Temp(t6),
@@ -177,12 +179,14 @@ pub(super) fn arrays_module() -> Module {
                 rhs: Value::Temp(t7),
             },
             Instruction::ArraySet {
+                field: None,
                 array: Value::Temp(t3),
                 index: signed64(0),
                 value: signed64(0),
                 array_type: mutable_int_array,
             },
             Instruction::ArraySet {
+                field: None,
                 array: Value::Temp(t8),
                 index: signed64(0),
                 value: Value::Temp(t6),

@@ -4,6 +4,8 @@
 
 复用 [FFI 基准](../ffi/README.md) 的 `runner.c`、`leaf.c`、callback 生命周期及 STOPPING／STOPPED／RESUMING 观测点，不修改生产 runtime。按该文档创建启用 `SCOOP_THREAD_TESTING` 的 runtime 副本，再将 Scoop 输入替换成本目录的 `program.scoop`。runner 的 `BENCH_MODE=2` 选择实际 Scoop callback，`BENCH_GC=1` 启用 collector，`BENCH_ITERATIONS=100000000` 指定每个工作线程一亿次循环；分别用 `BENCH_THREADS=1` 和 `4` 运行。
 
+同一程序的 `BENCH_MODE=7` 选择从 count 递减到 1 的 Scoop 求和，按相同校验和与线程配置检验倒序分块。模式 8 每轮通过接口调用 `Polynomial.read`，其正文直接调用有界的 `evaluate`，再读取同一托管对象的偏移量。系数给出同一校验和，循环继续保留回边 poll。省略 `BENCH_GC` 可在没有 GC 请求时对照循环吞吐。
+
 runner 独立校验每个线程的结果为 `count * (count + 1) / 2`。它报告从请求到全部线程停稳及从请求到恢复的 p50／p99／最大值，同时记录实际 collection 数；`ns_per_call` 字段在本用例表示每次整数循环的聚合墙钟成本。计时包含一次 callback attach／detach，测试观测回调也有开销，不将此结果称为无观测开销的生产延迟。
 
 最终 M33／M34 对照使用两套各自匹配的工具、core 和 runtime，七轮交替运行，保存每轮报告与 GC 统计。正常无请求路径的吞吐由原有 `primitive.scoop` 单独测量；本用例用于确认轻量 poll 在其他线程请求 GC 时仍及时响应。

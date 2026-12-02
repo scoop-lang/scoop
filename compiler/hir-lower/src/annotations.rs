@@ -192,11 +192,6 @@ impl Lowerer {
                         attributes.c_layout = Some(layout);
                     }
                 }
-                "InteriorMutable" => {
-                    if self.annotation_marker(annotation) {
-                        attributes.interior_mutable = true;
-                    }
-                }
                 "Intrinsic" => {
                     intrinsic = self.check_intrinsic_type_annotation(
                         annotation,

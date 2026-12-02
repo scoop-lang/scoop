@@ -194,6 +194,20 @@ VS Code 的 `Peek Type Hierarchy` 逐层展开直接父类型和子类型，`Pee
 
 需要排查具体编译转换或性能问题时，`scoop build . --release --emit optimizations --dump-dir observations` 可观察优化决策；`--emit` 还支持 ast/generated/hir/mir/lir/symbols/all。只选所需阶段，普通程序开发不依赖完整 IR 快照。已有产物链接用 `scoop link --help`；`scoopc` 和 `scoop-link` 是低层入口，应用通常使用 umbrella `scoop` 完成编排。
 
+对仍然很热的虚方法或接口分派，可在需要优化的 Cone 的 `Cone.toml` 写入以下配置，编译一次 release 训练程序。
+
+```toml
+[optimization]
+collect-receivers = true
+```
+
+```sh
+scoop build . --release -o ./train --emit mir --dump-dir observations
+SCOOP_RECEIVER_PROFILE=counts.toml ./train
+```
+
+`counts.toml` 包含可直接替换收集配置的 `[optimization]` 表。MIR 中的 `RecordReceiver` 显示源码调用点对应的十六进制编号。可以只保留选中调用点的全部类型记录，再以普通 `scoop build . --release` 构建。至少观察到 32 次且占该点调用数的 90% 时，编译器才尝试解析快边；实测时另选独立输入与不同接收者分布。对预编译库内部的调用，训练和消费都应在生产该库时进行。每个训练进程使用自己的输出路径。
+
 查看 CLI、codec 或其他 generator 生成的源码，使用 `scoop build . --release --emit generated --dump-dir observations`，结果位于 `observations/<ConeIdentity>/generated.scoop`。文件按虚拟源码路径分段保留 generator 返回的方法体原文；它不含声明签名，供阅读，不是独立可编译的源码。`--emit all` 将该文件与 ast.txt、hir.txt、mir.txt 等观察放在同一目录；`--dump-scope sources` 同时导出源码依赖 Cone，预编译依赖不会重新生成。缓存中已有观察时直接复制，缺少时只补充所需编译阶段。生成或检查失败仍以诊断展示片段，不发布成功导出。直接使用 `scoopc build main.scoop --out-slib main.slib --emit generated --dump-dir observations` 时，文件位于 `observations/generated.scoop`；省略 `--dump-dir` 则输出到 stdout。
 
 `scoop clean` 会删除所选 target 目录及其中全部 profile／构建缓存；只在确实要清理输出时使用，不作为类型或库查找错误的常规修复。系统库准备与发行脚本属于工具链维护流程。

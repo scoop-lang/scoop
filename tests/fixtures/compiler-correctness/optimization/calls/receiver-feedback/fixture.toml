@@ -1,0 +1,102 @@
+schema = 1
+name = "receiver-feedback"
+inputs = ["program", "feedback.py"]
+tools = ["scoop", "python"]
+tags = ["optimization", "dispatch", "gc", "compiler-correctness"]
+
+[[steps]]
+name = "prepare"
+files = [{ copy = { from = "${fixture}/program", to = "${work}/program" } }]
+
+[[steps]]
+name = "collect"
+argv = ["${python}", "${fixture}/feedback.py", "collect", "${work}/program/Cone.toml"]
+exit = 0
+stdout = ""
+stderr = ""
+
+[[steps]]
+name = "train"
+argv = ["${scoop}", "--enable-gc-stress", "build", {each = "${link_args}"}, "${work}/program", "--release", "--sysroot", "${sysroot}", "--target-dir", "${work}/target", "--cache-dir", "${cache}", "--emit", "all", "--dump-dir", "${work}/train", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "observe"
+argv = ["${train.result.output}"]
+env = {SCOOP_RECEIVER_PROFILE = "${work}/counts.toml"}
+exit = 0
+stdout = "receiver feedback\n"
+stderr = ""
+
+[[steps]]
+name = "use"
+argv = ["${python}", "${fixture}/feedback.py", "use", "${work}/program/Cone.toml", "${work}/counts.toml", "${work}/train/${train.result.root.identity}/mir.txt"]
+exit = 0
+stdout = ""
+stderr = ""
+
+[[steps]]
+name = "optimized"
+argv = ["${scoop}", "--enable-gc-stress", "build", {each = "${link_args}"}, "${work}/program", "--release", "--sysroot", "${sysroot}", "--target-dir", "${work}/target", "--cache-dir", "${cache}", "--emit", "all", "--dump-dir", "${work}/optimized", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "check-fast"
+argv = ["${python}", "${fixture}/feedback.py", "check-fast", "${work}/program/Cone.toml", "${work}/optimized/${optimized.result.root.identity}/mir.txt"]
+exit = 0
+stdout = ""
+stderr = ""
+
+[[steps]]
+name = "hit"
+argv = ["${optimized.result.output}"]
+env = {SCOOP_GC_STRESS_MOVE = "1"}
+exit = 0
+stdout = "receiver feedback\n"
+stderr = ""
+
+[[steps]]
+name = "miss"
+argv = ["${optimized.result.output}", "alternate"]
+env = {SCOOP_GC_STRESS_MINOR = "1"}
+exit = 0
+stdout = "receiver feedback\n"
+stderr = ""
+
+[[steps]]
+name = "missing"
+argv = ["${python}", "${fixture}/feedback.py", "missing", "${work}/program/Cone.toml"]
+exit = 0
+stdout = ""
+stderr = ""
+
+[[steps]]
+name = "unmatched"
+argv = ["${scoop}", "--enable-gc-stress", "build", {each = "${link_args}"}, "${work}/program", "--release", "--sysroot", "${sysroot}", "--target-dir", "${work}/target", "--cache-dir", "${cache}", "--emit", "all", "--dump-dir", "${work}/unmatched", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "check-missing"
+argv = ["${python}", "${fixture}/feedback.py", "check-missing", "${work}/program/Cone.toml", "${work}/unmatched/${unmatched.result.root.identity}/mir.txt"]
+exit = 0
+stdout = ""
+stderr = ""
+
+[[steps]]
+name = "ordinary"
+argv = ["${unmatched.result.output}", "alternate"]
+exit = 0
+stdout = "receiver feedback\n"
+stderr = ""

@@ -318,7 +318,6 @@
 | [F0399](FRONTEND.md#f0399) | 1 | 主/因 | [E1106](RULES.md#e1106) | NoGC 中的值类型不是 GC-free |
 | [F0400](FRONTEND.md#f0400) | 1 | 透传 | 仅转发/汇总/包装 | 仅转发/汇总/包装 |
 | [F0401](FRONTEND.md#f0401)–F0405 | 5 | 主/因 | [E1106](RULES.md#e1106) | NoGC 中的值类型不是 GC-free |
-| [F0406](FRONTEND.md#f0406)–F0409 | 4 | 主/因 | [E1108](RULES.md#e1108) | safe 签名暴露 InteriorMutable |
 | [F0410](FRONTEND.md#f0410)–F0413 | 4 | 主/因 | [E1104](RULES.md#e1104) | NoGC 中的调用可能分配/转换/抛出 |
 | [F0414](FRONTEND.md#f0414) | 1 | 主/因 | [E1106](RULES.md#e1106) | NoGC 中的值类型不是 GC-free |
 | [F0415](FRONTEND.md#f0415) | 1 | 主/因 | [E1104](RULES.md#e1104) | NoGC 中的调用可能分配/转换/抛出 |
@@ -327,7 +326,6 @@
 | [F0419](FRONTEND.md#f0419) | 1 | 主/因 | [E1107](RULES.md#e1107) | 泛型约束不能证明 GC-free |
 | [F0420](FRONTEND.md#f0420) | 1 | 主/因 | [E1106](RULES.md#e1106) | NoGC 中的值类型不是 GC-free |
 | [F0421](FRONTEND.md#f0421)–F0423 | 3 | 主/因 | [E1114](RULES.md#e1114) | release 泛型值/调用合同不成立 |
-| [F0424](FRONTEND.md#f0424) | 1 | 主/因 | [E1101](RULES.md#e1101) | 操作要求 unsafe 上下文 |
 | [F0425](FRONTEND.md#f0425) | 1 | 主/因 | [E1201](RULES.md#e1201) | 类型不能用于选定 FFI ABI |
 | [F0426](FRONTEND.md#f0426) | 1 | 主/因 | [E1106](RULES.md#e1106) | NoGC 中的值类型不是 GC-free |
 | [F0427](FRONTEND.md#f0427) | 1 | 主/因 | [E1104](RULES.md#e1104) | NoGC 中的调用可能分配/转换/抛出 |

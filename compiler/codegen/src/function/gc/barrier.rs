@@ -101,7 +101,9 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
         match ty {
             LirType::Ptr(PointerKind::Managed) | LirType::Interface => offsets.push(base),
             LirType::Struct(id) => {
-                if let StructRepresentation::Scoop { fields } = &self.structs[*id].representation {
+                if let StructRepresentation::Scoop { fields, .. } =
+                    &self.structs[*id].representation
+                {
                     for field in fields {
                         self.heap_reference_offsets(
                             &field.ty,

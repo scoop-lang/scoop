@@ -82,6 +82,15 @@ impl MirGeneratedCallableIdentities {
         Ok(Self { entries })
     }
 
+    /// Register a newly allocated function with its freshly generated identity.
+    pub fn insert_new(&mut self, entry: MirGeneratedCallableIdentity) {
+        let index = self
+            .entries
+            .binary_search_by_key(&entry.identity.id(), |e| e.identity.id())
+            .expect_err("newly generated callable identity must be unique");
+        self.entries.insert(index, entry);
+    }
+
     pub fn get(&self, function: FunctionId) -> Option<&MirGeneratedCallableIdentity> {
         self.entries
             .iter()

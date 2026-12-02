@@ -14,6 +14,9 @@ pub(super) struct Header {
     pub index: mir::LocalId,
     pub kind: mir::IntegerKind,
     pub bound: mir::Expr,
+    pub ascending: bool,
+    pub start: Option<i128>,
+    pub start_nonnegative: bool,
     pub locals: BTreeSet<mir::LocalId>,
     pub invariants: Invariants,
 }
@@ -62,9 +65,11 @@ pub(super) fn analyze(
     else {
         return None;
     };
-    if operation.operator() != mir::IntegerComparisonOperator::LessThan {
-        return None;
-    }
+    let ascending = match operation.operator() {
+        mir::IntegerComparisonOperator::LessThan => true,
+        mir::IntegerComparisonOperator::GreaterThan => false,
+        _ => return None,
+    };
     let (lhs, rhs) = match &resolve(lhs, &aliases).kind {
         mir::ExprKind::IntegerCompareTo { lhs: a, rhs: b, .. }
             if integer(resolve(rhs, &aliases)) == Some(0) =>
@@ -84,19 +89,23 @@ pub(super) fn analyze(
     {
         return None;
     }
+    let invariants = Invariants::new(function, header, *then_block, *else_block);
     let mut entries = incoming[index(header)].iter().copied().filter(|&id| {
-        matches!(body.blocks[id].terminator, mir::Terminator::Goto(next) if next == header)
-            && body.blocks[id].statements.iter().any(|statement| {
-                definition(statement).is_some_and(|(local, value)| {
-                    local == iv && integer(value).is_some_and(|value| value >= 0)
-                })
-            })
+        invariants.dominates(id, header)
+            && matches!(body.blocks[id].terminator, mir::Terminator::Goto(next) if next == header)
     });
     let preheader = entries.next()?;
     if entries.next().is_some() {
         return None;
     }
-    let invariants = Invariants::new(function, header, *then_block, *else_block);
+    let (_, initial) = body.blocks[preheader]
+        .statements
+        .iter()
+        .filter_map(definition)
+        .find(|(local, _)| *local == iv)?;
+    let initial = invariants.resolve(initial);
+    let start = integer(initial);
+    let start_nonnegative = start.is_some_and(|n| n >= 0) || invariants.length(initial).is_some();
     let bound = match &rhs.kind {
         mir::ExprKind::IntegerLiteral(_) => rhs.clone(),
         mir::ExprKind::Local(local) if invariants.contains(*local) => rhs.clone(),
@@ -121,6 +130,9 @@ pub(super) fn analyze(
         index: iv,
         kind,
         bound,
+        ascending,
+        start,
+        start_nonnegative,
         locals,
         invariants,
     })

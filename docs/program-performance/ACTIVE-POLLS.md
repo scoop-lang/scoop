@@ -7,7 +7,7 @@
 - 普通 Managed 函数从已经激活的线程进入。Full poll 只以 acquire 读取全局 world phase，RUNNING 时继续；不读取 TLS、mode、全局 epoch 或 observed epoch。ARM64 每个 Full poll 从上一步的两条 `ldar` 加两条 `ldr` 降为一条 `ldar`。更早四条 `ldar` 的基线见上项记录。
 - root／initialization startup gateway 按完整 callable body key 识别，保留 Gateway 入口检查与 MANAGED_PENDING 的有锁激活。callback 由 runtime 先激活，native 返回保留原握手。没有按源函数名称选择优化。
 - collector 在 STOPPING 后仍等待每个 MANAGED 线程停稳。线程暂时读到 RUNNING 只会推迟停稳，不能允许 collector 提前扫描或移动它的引用。共享 phase 的原子读取不能被提升出循环；慢边、anchor、epoch 协议、精确 roots 和 relocation 保持。
-- 原有界叶函数资格保持：最终 CFG 是正常返回的无环直线路径，最多 64 条操作与终结指令，每个值不超过 64 B，无调用、分配、循环、异常或 native／全局存储访问。这些普通函数省去入口 poll；不扩展到任意 NoGC 调用，不向 caller 传播新效果承诺，callable 仍为 Managed。
+- 此轮只优化叶函数入口。后续本 Cone 强定义直调的条件见[编译器优化实施计划](COMPILER-OPTIMIZATION-PLAN.md#已知直调的实施结果)。当时的资格为最终 CFG 是正常返回的无环直线路径，最多 64 条操作与终结指令，每个值不超过 64 B，无调用、分配、循环、异常或 native／全局存储访问。这些普通函数省去入口 poll；不扩展到任意 NoGC 调用，不向 caller 传播新效果承诺，callable 仍为 Managed。
 - 有界叶函数没有自身 safepoint 也保留 callable registration。旧库多做检查仍相容；接口、装箱、值 ABI 与对象大小不变，没有新增对象引用或 GC root。
 
 ## 定向验证
@@ -45,3 +45,9 @@ ARM64 六个成员基准内核每个有入口、循环两个 Full poll：`ldar` 
 清理本机 67 份被更新会话替代的旧 Rust 增量缓存，移除约 6.74 GiB 逻辑文件大小；保留每个 crate 目录的最新完成会话及工作中会话。
 
 诊断／测量代码没有新增。原始命令、产物、计时与复测保留在两机仓库忽略的 `tmp/program-performance/active-polls/`。
+
+## 入口直达循环头
+
+LIR 在根计划与站点编号定稿前，识别普通 Managed 入口到已有循环头的直线路径。沿途只有标量局部写入和无条件跳转时，第一次进入循环头即完成入口检查。跳过循环的条件分支、调用和较长初始化各自保留入口检查。循环头原有回边及所需的搬迁根继续使用同一慢路径。
+
+以 `2cd422d89` 为基线，macOS ARM64 上的 release 正序与倒序求和各从两条 `ldar` 减到一条，两处函数的 text 分别由 204、96 B 减至 192、84 B。GC 观测构建在每个 worker 五亿次循环下预热一轮，再对两版本交错七轮。请求至停稳的 p99 中位数在单 worker 均为 11 µs，四 worker 均为 37 µs，每种组合累计 8,416～8,844 次实际收集。[响应基准](../../tests/benchmarks/poll-response/README.md)

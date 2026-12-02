@@ -223,7 +223,6 @@ fn type_semantics(types: &[TypeArtifacts]) -> StrongTypeDescriptorSemanticPlanSe
         align: 8,
         fields: Vec::new(),
         c_layout: None,
-        interior_mutable: false,
         kind: LayoutKind::Plain {
             scan: RefScan::None,
         },

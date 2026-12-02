@@ -77,9 +77,12 @@ pub(crate) fn basic_ty<'ctx>(
                 managed_address_space,
                 &kind.storage_type(),
             )?,
-            EnumRepr::Tagged { size, align, .. } => tagged_ty(
+            EnumRepr::Tagged {
+                tag, size, align, ..
+            } => tagged_ty(
                 context,
                 managed_address_space,
+                *tag,
                 *size,
                 *align,
                 &enums[*id].scan,
@@ -230,11 +233,13 @@ pub(crate) fn llvm_constant<'ctx>(
             }
             let struct_type = ty.into_struct_type();
             match &definition.representation {
-                StructRepresentation::Scoop { fields: field_defs } => {
-                    let values = fields
-                        .iter()
-                        .zip(field_defs)
-                        .map(|(value, field)| {
+                StructRepresentation::Scoop {
+                    fields: field_defs,
+                    order,
+                } => {
+                    let values = order
+                        .physical_fields(field_defs)
+                        .map(|(index, field)| {
                             llvm_constant(
                                 context,
                                 structs,
@@ -243,7 +248,7 @@ pub(crate) fn llvm_constant<'ctx>(
                                 managed_address_space,
                                 target_data,
                                 &field.ty,
-                                value,
+                                &fields[index],
                             )
                         })
                         .collect::<Result<Vec<_>, _>>()?;
@@ -336,6 +341,17 @@ pub(crate) fn integer_ty(context: &Context, width: IntegerWidth) -> inkwell::typ
     }
 }
 
+/// Tuple/interface indices are positional. C-layout payloads use their own
+/// explicit-padding mapping, handled before this natural aggregate path.
+pub(crate) fn natural_field_index(structs: &StructDefs, ty: &LirType, declared: u32) -> u32 {
+    if let LirType::Struct(id) = ty
+        && let StructRepresentation::Scoop { order, .. } = &structs[*id].representation
+    {
+        return order.physical_index(declared as usize) as u32;
+    }
+    declared
+}
+
 pub(crate) fn struct_ty<'ctx>(
     context: &'ctx Context,
     structs: &StructDefs,
@@ -355,10 +371,12 @@ pub(crate) fn struct_ty<'ctx>(
             definition.align,
             scan,
         ),
-        StructRepresentation::Scoop { fields } => {
-            let fields = fields
-                .iter()
-                .map(|field| basic_ty(context, structs, enums, managed_address_space, &field.ty))
+        StructRepresentation::Scoop { fields, order } => {
+            let fields = order
+                .physical_fields(fields)
+                .map(|(_, field)| {
+                    basic_ty(context, structs, enums, managed_address_space, &field.ty)
+                })
                 .collect::<Result<Vec<_>, _>>()?;
             Ok(context.struct_type(&fields, false))
         }
@@ -388,11 +406,12 @@ pub(crate) fn struct_ty<'ctx>(
 pub(crate) fn tagged_ty<'ctx>(
     context: &'ctx Context,
     managed_address_space: ManagedAddressSpace,
+    tag: IntegerWidth,
     size: u64,
     align: u64,
     scan: &RefScan,
 ) -> Result<inkwell::types::StructType<'ctx>, CodegenError> {
-    if size < 8 || align < 8 || !align.is_power_of_two() || size % align != 0 {
+    if size < tag.bytes() || align < tag.bytes() || !align.is_power_of_two() || size % align != 0 {
         return Err(CodegenError::internal(format!(
             "invalid tagged enum size/alignment {size}/{align}"
         )));
@@ -405,8 +424,8 @@ pub(crate) fn tagged_ty<'ctx>(
         ));
     }
 
-    let mut fields: Vec<BasicTypeEnum> = vec![context.i64_type().into()];
-    let mut cursor = 8u64;
+    let mut fields: Vec<BasicTypeEnum> = vec![integer_ty(context, tag).into()];
+    let mut cursor = tag.bytes();
     for offset in references {
         let end = offset.checked_add(8).ok_or_else(|| {
             CodegenError::internal("tagged enum reference offset overflows u64".to_string())

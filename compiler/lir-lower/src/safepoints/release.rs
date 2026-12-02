@@ -47,6 +47,7 @@ fn validate_body(module: &lir::Module, function: &lir::Function) -> StorageResul
             block.terminator,
             lir::Terminator::Br(_)
                 | lir::Terminator::CondBr { .. }
+                | lir::Terminator::Switch { .. }
                 | lir::Terminator::Return { value: None }
                 | lir::Terminator::Unreachable
         ) {

@@ -64,6 +64,14 @@ pub(super) fn remap_block_targets(block: &mut lir::BasicBlock, block_map: &[Opti
             *then_block = remap_block(*then_block, block_map);
             *else_block = remap_block(*else_block, block_map);
         }
+        lir::Terminator::Switch {
+            cases, otherwise, ..
+        } => {
+            for (_, target) in cases {
+                *target = remap_block(*target, block_map);
+            }
+            *otherwise = remap_block(*otherwise, block_map);
+        }
         lir::Terminator::Invoke { site } => match site {
             lir::InvokeSite::Managed(site) => {
                 site.normal = remap_block(site.normal, block_map);
@@ -95,7 +103,11 @@ pub(super) fn insert_polls(
     for target in loop_header_polls {
         poll_blocks[arena_index(target.block())] = Some(lir::ManagedPollKind::Full);
     }
-    if let Some(kind) = entry_kind {
+    if let Some(kind) = entry_kind
+        && !(kind == lir::ManagedPollKind::Full
+            && !loop_header_polls.is_empty()
+            && reaches_header_after_scalar_stores(function, &poll_blocks))
+    {
         poll_blocks[arena_index(function.entry)] = Some(kind);
     }
     if poll_blocks.iter().all(Option::is_none) {
@@ -138,4 +150,34 @@ pub(super) fn insert_polls(
             },
         );
     }
+}
+
+/// The marked header polls before testing its condition, including on zero trips.
+fn reaches_header_after_scalar_stores(
+    function: &lir::Function,
+    polls: &[Option<lir::ManagedPollKind>],
+) -> bool {
+    use lir::LirType as T;
+    let mut current = function.entry;
+    let mut remaining = 64usize;
+    while polls[arena_index(current)].is_none() {
+        let block = &function.blocks[current];
+        let lir::Terminator::Br(next) = block.terminator else {
+            return false;
+        };
+        let Some(left) = remaining.checked_sub(block.instructions.len() + 1) else {
+            return false;
+        };
+        if !block.instructions.iter().all(|instruction| {
+            matches!(instruction, lir::Instruction::Store { local, .. } if matches!(
+                function.locals[*local].ty(),
+                T::I1 | T::I8 | T::I16 | T::I32 | T::I64 | T::F32 | T::F64
+            ))
+        }) {
+            return false;
+        }
+        remaining = left;
+        current = next;
+    }
+    true
 }

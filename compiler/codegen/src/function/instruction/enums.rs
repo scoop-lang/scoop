@@ -68,6 +68,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                         }
                     }
                     EnumRepr::Tagged {
+                        tag,
                         variants,
                         size,
                         align,
@@ -78,6 +79,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                         let ty = tagged_ty(
                             context,
                             self.managed_address_space,
+                            *tag,
                             *size,
                             *align,
                             &def.scan,
@@ -96,7 +98,8 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                         builder
                             .build_store(
                                 tag_ptr,
-                                context.i64_type().const_int(variant_index as u64, false),
+                                crate::llvm_types::integer_ty(context, *tag)
+                                    .const_int(variant_index as u64, false),
                             )
                             .map_err(|e| {
                                 CodegenError::backend(
@@ -204,14 +207,21 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                                 )
                             })?
                     }
-                    EnumRepr::Tagged { .. } => builder
-                        .build_extract_value(operand.into_struct_value(), 0, &name)
-                        .map_err(|e| {
-                            CodegenError::backend(
-                                format!("enum_tag @{symbol}: {e}", symbol = function.symbol()),
-                                e,
-                            )
-                        })?,
+                    EnumRepr::Tagged { .. } => {
+                        let tag = builder
+                            .build_extract_value(operand.into_struct_value(), 0, &name)
+                            .map_err(|e| {
+                                CodegenError::backend(
+                                    format!("enum_tag @{}: {e}", function.symbol()),
+                                    e,
+                                )
+                            })?
+                            .into_int_value();
+                        builder
+                            .build_int_z_extend_or_bit_cast(tag, context.i64_type(), &name)
+                            .map_err(|e| CodegenError::backend(format!("extend enum tag: {e}"), e))?
+                            .into()
+                    }
                 };
                 self.temps.insert(*out, result);
             }
@@ -414,7 +424,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                             .build_int_compare(
                                 IntPredicate::EQ,
                                 tag,
-                                context.i64_type().const_int(variant.index() as u64, false),
+                                tag.get_type().const_int(variant.index() as u64, false),
                                 &name,
                             )
                             .map_err(|error| {

@@ -115,6 +115,10 @@ fn all_generated_callable_records_round_trip_and_resolve() {
         CallableMaterializationContext::NoSubstitution,
     );
     let keys = vec![
+        GeneratedCallableKey::FieldReader {
+            cone: crate::ConeIdentity::expected(),
+            function: PersistentFunctionId::expected(),
+        },
         GeneratedCallableKey::TestEntry {
             cone: crate::ConeIdentity::expected(),
         },
@@ -240,8 +244,8 @@ fn generated_callable_resolution_rejects_nonlexical_generated_parent() {
 
 #[test]
 fn generated_callable_decoder_rejects_unknown_tags_and_roles() {
-    let outer = decode_canonical::<DecodedGeneratedCallableKey>(b"\xa1\x00\x14").unwrap_err();
-    assert_eq!(outer.kind(), &WireErrorKind::UnknownTag { tag: 20 });
+    let outer = decode_canonical::<DecodedGeneratedCallableKey>(b"\xa1\x00\x15").unwrap_err();
+    assert_eq!(outer.kind(), &WireErrorKind::UnknownTag { tag: 21 });
 
     let parent_bytes = [b"\xa2\x00\x07\x01\x58\x20".as_slice(), &[0; 32]].concat();
     let parent = decode_canonical::<DecodedLexicalCallableParent>(&parent_bytes).unwrap_err();

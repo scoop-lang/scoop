@@ -98,6 +98,7 @@ fn validate_statement(
             array,
             index,
             value,
+            ..
         } => {
             require_array(roots, function, *array_type)?;
             validate_expr(module, roots, dependencies, function, array)?;
@@ -161,7 +162,7 @@ fn validate_terminator(
     terminator: &mir::Terminator,
 ) -> Result<(), StrongLirCapabilityError> {
     match terminator {
-        mir::Terminator::Branch { cond, .. } => {
+        mir::Terminator::Branch { cond, .. } | mir::Terminator::Switch { value: cond, .. } => {
             validate_expr(module, roots, dependencies, function, cond)
         }
         mir::Terminator::Return { value } => {
@@ -251,6 +252,12 @@ fn expression_requirement(
         mir::ExprKind::Unbox(_) => {
             unavailable_descriptor(module, roots, dependencies, &expression.ty)
         }
+        mir::ExprKind::ReceiverClass { operation, .. } => match *operation {
+            mir::ReceiverClassOperation::Equals(class) => {
+                unavailable_descriptor(module, roots, dependencies, &mir::Type::Class(class))
+            }
+            mir::ReceiverClassOperation::Record(_) => None,
+        },
         mir::ExprKind::IsInstance { check_ty, .. } => {
             unavailable_descriptor(module, roots, dependencies, check_ty)
         }

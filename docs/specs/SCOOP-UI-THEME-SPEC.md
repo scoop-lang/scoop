@@ -88,7 +88,7 @@ SurfaceOptionsBuilder／CheckboxOptionsBuilder 提供真实成员 `style(configu
 | themeMotion | 无 | hover／press／selection: AnimationSpec? = None；preference: MotionPreference = Full |
 | themeTokens | palette: ThemePalette；typography: ThemeTypography；spacing: ThemeSpacing；corners: ThemeCorners；validation: OutlineStyle | mode: ThemeMode = Light；motion: ThemeMotion = themeMotion()；effects: ThemeEffects = themeEffects()；disabledOpacity: Double = 1.0；textField: TextFieldTreatment = Standard |
 | surfacePart | metrics: SurfaceMetrics；fill／border／foreground: StateColors；focus: OutlineStyle | shadows: Array<BoxShadow> = []；hoverShadows: Array<BoxShadow>? = None |
-| surfaceParts | plain／action／outlinedAction／elevated: SurfacePart | 无 |
+| surfaceParts | plain／action／outlinedAction／elevated: SurfacePart | input=None 表示 Input 角色沿用 plain |
 | markerAppearance | empty／selected／border／selectedBorder／mark: StateColors；focus: OutlineStyle | shadows: Array<BoxShadow> = []；stateLayer: MarkerStateLayer? = None |
 | checkboxPart | metrics: CheckboxMetrics；appearance: MarkerAppearance | mixedAppearance: MarkerAppearance? = None；mixedShape: MixedMarkShape = Bar |
 | radioPart | metrics: RadioMetrics；appearance: MarkerAppearance | 无 |
@@ -134,6 +134,10 @@ Surface／Checkbox 的 metrics 与 geometry 方法接收最后一个 direction: 
 `mixThemeColor` 在预乘 alpha 的 sRGB 通道数值上插值，alpha 同步线性插值，再还原为普通 Color；两端均透明时返回透明色，进度端点保留原值。StateColors 依次混合 normal／hovered 和 pressed，禁用直接使用 disabled。透明色中不可见的 RGB 不能在过渡中造成先变暗再变亮的闪色。
 
 SurfacePart.hoverShadows 为 None 时沿用 shadows；Some([]) 显式清除悬停阴影。提供覆盖时，启用表面按 hoverProgress × (1 − pressProgress) 在两组投影之间淡入淡出，未提供采样时使用布尔状态；禁用或按下的稳定状态回到 shadows。最终阴影保存到 SurfaceGeometry.style，普通 StyleOverride.boxShadows 仍可覆盖。高对比度或减少透明度移除两组默认投影。
+
+SurfacePart 另有 style: StyleOverride 和 states: InteractionStyles，均默认空覆盖。states 按当前交互状态组合在 style 上，再组合调用方 SurfaceOptions.style；边框、圆角和填充的最终覆盖同时参与 metrics 与 geometry。SurfaceParts.input: SurfacePart? 默认 None，仅在 Plain 的 Input 角色提供独立描述，None 沿用 plain，不缺少任何必需部件。高对比度或减少透明度使用经偏好解析的基础颜色，不保留这两项主题覆盖；调用方的显式局部覆盖仍在最后应用。
+
+InteractionStyles、InteractionStylesBuilder 和 interactionStyles 移到 scoop.ui.style，供主题及组件共用；不保留原命名空间转发。apply(base, visual) 是无资源、无副作用的公开组合操作。启用时按 hovered、pressed、focused、invalid 组合，禁用时只组合 disabled；五项均为默认空 StyleOverride。ThemeTokens.sliderThumb: StyleOverride 和 sliderThumbStates: InteractionStyles 为 Slider 单独提供主题默认值；先组合共享 controlThumb，再组合 Slider 默认值，最后应用局部 SliderStyle。高对比度的语义填充和边线、减少透明度的默认效果清理继续适用，Switch 不消费 Slider 的单独覆盖。
 
 MarkerAppearance.stateLayer 使用 `MarkerStateLayer(size: Double, empty: StateColors, selected: StateColors)` 描述标记背后的圆形交互底层，None 表示无此效果。size 为有限非负直径，实际直径不小于标记外框；颜色沿选择进度混合 empty／selected 各自解析的交互色，禁用时不绘制。invalid 时保留解析 alpha 并使用验证颜色。CheckboxGeometry／RadioGeometry 的 `stateLayer: MarkerStateLayerGeometry? = None` 保存最终 `circle: Circle` 和 `color: Color`，ThemePainter 先画状态层再画标记，不从 visual 重算尺寸或颜色。配置状态层时，普通焦点环围绕该圆形轮廓；Checkbox Options 显式覆盖 corners 时，焦点改用已经解析方向的标记轮廓，以保留局部形状覆盖。仅覆盖 focus 的颜色、宽度或外扩不会改变主题默认轮廓。验证环始终围绕标记本身。metrics.focusOutset 包含状态层及最终焦点所需的外扩，标记本体不扩张；控件使用该度量预留外围布局空间，主题本身不创建布局节点或输入区域。高对比度／减少透明度隐藏此装饰但保留轮廓尺寸和焦点；全程复用已有动画采样，不创建任务或时钟。
 

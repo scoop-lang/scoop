@@ -25,7 +25,6 @@ pub(super) fn descriptor(
         align: shape.inline_alignment(),
         fields: vec![],
         c_layout: None,
-        interior_mutable: false,
         kind: LayoutKind::Plain {
             scan: shape.inline_scan().clone(),
         },

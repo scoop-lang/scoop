@@ -115,6 +115,9 @@ SCOOP_RT_NORETURN void scoop_rt_trap(const char *message);
 /* Checked core collection growth cannot represent another Long element. */
 SCOOP_RT_NORETURN void scoop_rt_allocation_overflow(void);
 
+/* Count an exact receiver type in an explicitly instrumented program. */
+void scoop_rt_record_receiver(uint64_t site, const ScoopTypeDescriptor *td);
+
 /* Test a non-null object's descriptor against a target type (runtime spec 2.2).
  * The subtype relation covers class and interface inheritance, the bottom
  * type and function parameter/result variance. */

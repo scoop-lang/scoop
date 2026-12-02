@@ -79,7 +79,8 @@ static BOOL isCollectionRowArray(NSAccessibilityAttributeName attribute) {
                                  NSAccessibilitySplitterRole,
                                  NSAccessibilityRowRole,
                                  NSAccessibilityOutlineRole,
-                                 NSAccessibilityRowRole};
+                                 NSAccessibilityRowRole,
+                                 NSAccessibilityToolbarRole};
   return roles[state.data.role];
 }
 - (NSString *)accessibilitySubrole {

@@ -21,6 +21,7 @@ fn static_enum_constants_keep_nested_relocations_and_float_bits() {
         exact_type: crate::tests::test_physical_exact("Packet", SourceNominalKind::Enum),
         name: "Packet".into(),
         repr: EnumRepr::Tagged {
+            tag: crate::IntegerWidth::W64,
             variants: vec![
                 crate::EnumVariantRepr {
                     fields: Vec::new(),

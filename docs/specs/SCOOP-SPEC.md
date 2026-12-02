@@ -230,7 +230,7 @@ Scoop 的源码函数/方法调用一律是 **pass-by-value**：每个实参表�
 - 方法返回的 closure 若引用 `this`，按 8.1.3 捕获的就是这个隐含参数的值：value-type `this` 复制完整值，ref-type `this` 复制引用值。两者都不保留调用方 receiver binding/place。
 - 经装箱值的 interface 分派调用值类型实现时，dispatch thunk 语义上用 box payload 的值初始化 value-type `this`；box identity 不会成为该 `this` 的 identity。
 
-按值传递不得使 callee 取得调用方 place 的别名。当 value receiver 直接或间接含 `@InteriorMutable` value、出现 `addressOf(this)`，或其他 unsafe 操作观察存储时，观察到的必须是独立的方法局部副本；其地址不得指向调用方 binding 或 box payload，有效期不超过当前方法调用。
+按值传递不得使 callee 取得调用方 place 的别名。当出现 `addressOf(this)` 或其他 unsafe 操作观察 value receiver 的存储时，观察到的必须是独立的方法局部副本；其地址不得指向调用方 binding 或 box payload，有效期不超过当前方法调用。
 
 ---
 
@@ -253,6 +253,8 @@ struct S(val f1: Int, val f2: String = "")
 - **不支持 `init` 块**。所有初始化逻辑必须位于构造函数中。
 - 不支持继承其他类型，但可以实现 interface（见 4.4.3）。
 - struct 没有 body 内可变状态；body 中可以声明成员函数、伴生对象（companion object 本身是引用类型的单例）与计算属性。
+
+字段的声明顺序决定位置构造、解构、派生比较与编码顺序。普通 struct 的物理字段顺序由目标布局选择，每个泛型实例按其具体字段类型确定。只有 `@CLayout` 对字段的物理声明序提供 13.5 的保证。
 
 #### 4.1.1 构造
 
@@ -831,7 +833,9 @@ niche表示的适用范围严格限于与上述`Option<T>`同构的enum：恰有
 
 `MaybeUninit<T>` 的全零表示是合法 wrapper，不能继承 T 的 niche；`Option<MaybeUninit<T>>` 使用普通 tagged 表示。`MaybeUninit<Option<T>>` 则与该 Option 的存储等大，已初始化的 None 是合法 payload；嵌套 Option 仍逐层保持不同状态。
 
-tagged enum的表示由tag、一个可选的**pure-value共享payload区**以及若干**ref-bearing独占连续slot**组成。递归检查后完全不含managed ref的多个variant可以复用同一块共享payload空间；每个直接或间接包含managed ref的variant则必须拥有自己的连续slot，不能与其他variant重叠。共享区或独占slot都按对应variant字段的正常值布局保存其全部字段。构造tagged enum时必须先把整个值（包括共享区、所有inactive ref-bearing slot和padding）清零，再写入tag及当前variant所用的payload；复制按完整值复制。GC只需无条件检查所有ref-bearing独占slot中的固定ref位置，全0 inactive slot不形成引用，扫描不读取tag、不选择variant。`Ptr`及两种原生函数指针都不是managed ref；在未采用niche的tagged enum中，包含它们但不含managed ref的variant仍属于pure-value共享区。
+tagged enum 由 tag、可选的纯值共享区和含引用变体使用的连续槽组成。非空且所有变体均无字段的普通代数 enum，tag 采用能容纳最大声明序号的最小无符号机器整数。含字段变体使用原有 64 位 tag。递归检查后完全不含 managed ref 的变体复用纯值区。含引用变体可以重排物理字段，若两个变体在共同占用的字节内具有相同的 managed ref 偏移，就可共用槽首。槽按所需最大大小与对齐预留，较短变体末尾之外的扫描位置在构造时清零。构造实参、模式解构、比较和变体身份遵循声明顺序。`Ptr`、两种原生函数指针、接口的 itab 和整数都只能出现在未扫描的字节内。
+
+构造时先清零整个值，再写 tag 和活动变体的字段。复制包含整个值。每个固定扫描位置只枚举一次，内容为合法 managed ref 或零。GC 按固定位置扫描和回写，具体变体由使用该值的程序通过 tag 区分。
 
 ---
 
@@ -2520,7 +2524,7 @@ public fun <T : Equals<T>> sameKey(left: T, right: T): Boolean =
 - generic value 的结构比较只依赖实际字段／payload，不额外约束未存储的 phantom 参数。`Box<T>(val value: T)` 可对任意合法 T 构造；只有需要比较时才要求相应字段可比较。例如 `Box<Int>` 可使用结构 `==`，仍不自动满足 `Equals<Box<Int>>`。字段不可比较时，在要求结构比较的使用处诊断首个失败字段／variant 路径；仅构造、传递或装箱不要求生成比较正文。
 - generic body 的普通 operator 调用继续遵守已有的泛型 bound 与重载规则。普通 `Equals.equals` 接口不改变既有结构比较的派生、具体化或跨库算法，也不增加按调用上下文区分结构比较正文的要求。
 - 手写 `operator fun equals(other: R): Boolean` 按普通成员规则参与决议，无需声明 Equals。同类型签名被手写成员占用时不再生成第二个同签名方法；判定占用不以 operator 标记或调用处可见性过滤，普通同签名 `equals` 也会阻止派生，但它本身不参与 `==`。其他参数类型的重载不屏蔽同类型派生；实际继承／覆写遵守普通规则。
-- 派生比较遵守 value-type `this` 按值传递规则。tuple 派生方法的有效访问域由完整类型决定，helper 所在文件或首次创建位置不增加源码访问限制；Unit 使用 core 的公开显式成员。含 `@InteriorMutable` 的值仍按 13.7 在构造、读取、传递和比较处执行 unsafe 类型使用检查。
+- 派生比较遵守 value-type `this` 按值传递规则。tuple 派生方法的有效访问域由完整类型决定，helper 所在文件或首次创建位置不增加源码访问限制；Unit 使用 core 的公开显式成员。
 - Float/Double 字段的 operator 比较遵守 11.2.2：所有 NaN 彼此相等，正负零相等。结构比较仍保留每个字段的实际语义；其他字段的用户自定义 equals 可以不满足自反性。因此不能对任意结构值改用 bitwise equality、`memcmp` 或相同存储／identity 的快捷返回，也不能将任意结构值的 `x == x` 恒折叠为 true；泛型具体化同样适用。
 - **引用类型**：class/object 可以直接声明或继承成员 operator，不自动派生结构比较。只使用表达式静态类型可见的成员；`Any == Any` 非法，运行期对象另有方法不能补齐静态类型的成员。需要 identity 比较时显式使用 `===`。
 - **`Equals<T>`（库相等）**：类型须显式声明或继承适用的 interface application，并提供合法的 `override operator fun equals`；普通继承与接口默认实现规则照常适用。只有手写 operator equals 或结构比较不产生 conformance；显式 adopt 却缺少合法实现仍是编译错误，派生结构比较不补齐接口实现。
@@ -3561,15 +3565,11 @@ annotation class ThreadLocal
 - ordinary top-level `val`/`var`不要求这两个annotation，可以含managed ref，由compiler-managed accessor、global root与initialization unit承载。一般成组全局状态仍建议用`object`表达；
 - extern `var`仍必须用`@Global`/`@ThreadLocal`说明native symbol是否TLS并满足C-FFI-safe；extern `val`只读view不要求这两个annotation。
 
-### 13.7 `@InteriorMutable`
+### 13.7 值副本与可寻址存储
 
-```
-annotation class InteriorMutable
-```
+struct、enum 和 tuple 按值复制。对两个已经复制的值分别取址时，每个副本都有独立的存储。将其中一个副本的地址传给可写 FFI 后，对这个副本的读取应当反映实际写入，另一个副本保留复制时的值。取址、指针生命周期和 FFI 操作遵守 §13.3、§13.10 和 §13.11 的规则。
 
-- 用于 struct：标明该 struct value 内部的值可能会被改变，不能保证 immutability。常用场景：struct 带有 atomic 字段，或 FFI 会修改传给它的 struct 参数。
-- 带有此注解的 struct 及其 value 只能在 unsafe context 中使用（见 13.3）。
-- 该注解不为 value 引入 identity，也不改变按值复制边界：两个 copy 仍是两份独立存储。值类型成员方法仍按 3.3 取得独立的 `this` copy，不得因 ABI 指针传递而把调用方存储暴露给方法。
+值字段含有 class 引用时，复制该字段会得到指向同一对象的引用。例如 `val` 字段保存 `AtomicInt` 时，各个副本都访问同一原子对象。每次 load、store 和读改写操作遵守该次调用指定的内存序。
 
 ### 13.8 FFI ABI
 

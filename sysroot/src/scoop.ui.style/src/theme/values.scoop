@@ -226,7 +226,9 @@ public class ThemeTokens internal constructor(
     public val textField: TextFieldTreatment = TextFieldTreatment.Standard,
     public val glassSurfaces: GlassSurfaces = glassSurfaces(),
     public val controlMetrics: ThemeControlMetrics = ThemeControlMetrics(),
-    public val controlThumb: StyleOverride = styleOverride()
+    public val controlThumb: StyleOverride = styleOverride(),
+    public val sliderThumb: StyleOverride = styleOverride(),
+    public val sliderThumbStates: InteractionStyles = interactionStyles()
 ) {
     public fun copy(configure: ThemeTokensBuilder.() -> Unit = {}): ThemeTokens =
         configureThemeTokens(this, configure)

@@ -85,7 +85,7 @@ fn shared_provider_references_reject_retired_and_cross_profile_versions_in_every
 fn generated_entry_formats_require_the_updated_hir_and_mir_sections() {
     for (current, version) in [
         (hir_identity_foundation_capability(), 11),
-        (mir_identity_foundation_capability(), 10),
+        (mir_identity_foundation_capability(), 11),
         (hir_core_bootstrap_interface_capability(), 23),
         (mir_core_bootstrap_bridge_capability(), 4),
     ] {

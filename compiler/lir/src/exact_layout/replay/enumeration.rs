@@ -7,8 +7,7 @@ use scoop_identity::{
 
 use super::*;
 use crate::{
-    EnumStorageGeometryV1, EnumVariantGeometryInputV1, FieldStorageV1, NullNicheKind,
-    StorageGeometryV1,
+    EnumFieldGeometryV1, EnumStorageGeometryV1, FieldStorageV1, NullNicheKind, StorageGeometryV1,
 };
 
 #[derive(Clone, Copy, Debug)]
@@ -75,21 +74,14 @@ impl ExactValueLayoutV1 {
         for variant in variants {
             let mut fields = reserve(variant.fields.len())?;
             for field in variant.fields {
-                fields.push(geometry(field.value)?);
+                fields.push(EnumFieldGeometryV1::new(
+                    geometry(field.value)?,
+                    storage_scan(field.value.storage()),
+                )?);
             }
             geometries.push(fields);
         }
-        let mut inputs = reserve(variants.len())?;
-        for (variant, fields) in variants.iter().zip(&geometries) {
-            inputs.push(EnumVariantGeometryInputV1 {
-                fields,
-                gc_free: variant
-                    .fields
-                    .iter()
-                    .all(|field| !storage_scan(field.value.storage()).contains_reference()),
-            });
-        }
-        let geometry = EnumStorageGeometryV1::tagged(identity.target(), &inputs)?;
+        let (geometry, scan) = EnumStorageGeometryV1::tagged(identity.target(), &geometries)?;
         let mut placed = reserve(variants.len())?;
         for (variant, placement) in variants.iter().zip(geometry.variants()) {
             let mut fields = reserve(variant.fields.len())?;
@@ -109,11 +101,6 @@ impl ExactValueLayoutV1 {
                 fields,
             });
         }
-        let fields = placed
-            .iter()
-            .flat_map(|variant| variant.fields.iter().map(EnumVariantFieldLayoutV1::storage));
-
-        let scan = FieldStorageV1::combined_scan(fields)?;
         let storage = ValueStorageLayoutV1::inline(
             geometry.storage().size(),
             geometry.storage().alignment().get(),

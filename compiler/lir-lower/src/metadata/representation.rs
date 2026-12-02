@@ -30,7 +30,7 @@ pub(crate) fn lower_enums(
     context: &LoweringContext,
     module: &mir::Module,
 ) -> StorageResult<lir::EnumDefs> {
-    let mut reprs: Vec<Option<lir::EnumRepr>> = Vec::new();
+    let mut reprs: Vec<Option<(lir::EnumRepr, lir::RefScan)>> = Vec::new();
     reprs.resize_with(module.enums.len(), || None);
     let mut visiting = std::collections::HashSet::new();
 
@@ -39,6 +39,11 @@ pub(crate) fn lower_enums(
     }
     let mut enums = lir::EnumDefs::default();
     for ((mir_id, def), repr) in module.enums.iter().zip(reprs) {
+        let (repr, scan) = repr.ok_or(StorageLoweringError::InvalidRepresentation(
+            "enum representation is incomplete",
+        ))?;
+        let (size, alignment) = repr_shape(context, &repr);
+        value_storage(context, size, alignment, scan.clone())?;
         let definition = lir::EnumDef {
             exact_type: exact_type_record(
                 module,
@@ -46,10 +51,8 @@ pub(crate) fn lower_enums(
             )
             .id(),
             name: def.name.clone(),
-            repr: repr.ok_or(StorageLoweringError::InvalidRepresentation(
-                "enum representation is incomplete",
-            ))?,
-            scan: lir::RefScan::None,
+            repr,
+            scan,
         };
         let lir_id = match c_nullable_option_kind(module, mir_id) {
             Some(lir::NullNicheKind::Raw) => enums.alloc_c_nullable_data_pointer_option(definition),
@@ -66,12 +69,6 @@ pub(crate) fn lower_enums(
             enum_def_id(mir_id),
             "MIR and LIR enum definition stores remain index-aligned",
         );
-    }
-    for (id, _) in module.enums.iter() {
-        let scan = ref_scan(context, module, &enums, &mir::Type::Enum(id, Vec::new()), 0)?;
-        let (size, alignment) = repr_shape(context, &enums[enum_def_id(id)].repr);
-        value_storage(context, size, alignment, scan.clone())?;
-        enums.set_scan(enum_def_id(id), scan);
     }
     Ok(enums)
 }
@@ -92,6 +89,9 @@ pub(crate) fn nested_enums(module: &mir::Module, ty: &mir::Type, out: &mut Vec<m
                     nested_enums(module, &field.ty, out);
                 }
             }
+            mir::StructRepresentation::Intrinsic(
+                mir::IntrinsicStructRepresentation::MaybeUninit { value },
+            ) => nested_enums(module, value, out),
             mir::StructRepresentation::Intrinsic(_) => {}
         },
         // References hide whatever they point at behind a pointer.
@@ -139,13 +139,11 @@ fn niche_pointer_kind(ty: &mir::Type) -> lir::NullNicheKind {
 
 /// Compute (memoized) the representation of one enum. Niche layout is
 /// restricted to the exact Option-isomorphic cases from spec 7.4.
-/// Tagged layout gives all GC-free variants one shared payload region
-/// and every non-GC-free variant its own disjoint slot. Nested enums are
-/// computed first because variant sizing needs their shapes.
+/// Resolve nested layouts first so every field supplies its physical size and scan.
 pub(crate) fn compute_repr(
     context: &LoweringContext,
     module: &mir::Module,
-    reprs: &mut Vec<Option<lir::EnumRepr>>,
+    reprs: &mut Vec<Option<(lir::EnumRepr, lir::RefScan)>>,
     visiting: &mut std::collections::HashSet<mir::EnumId>,
     id: mir::EnumId,
 ) -> StorageResult<()> {
@@ -160,10 +158,13 @@ pub(crate) fn compute_repr(
     }
     let def = &module.enums[id];
     if let mir::EnumRepresentation::Integral { kind, values } = &def.representation {
-        reprs[index] = Some(lir::EnumRepr::Integral {
-            kind: super::integer_kind(*kind),
-            values: values.clone(),
-        });
+        reprs[index] = Some((
+            lir::EnumRepr::Integral {
+                kind: super::integer_kind(*kind),
+                values: values.clone(),
+            },
+            lir::RefScan::None,
+        ));
         visiting.remove(&id);
         return Ok(());
     }
@@ -191,25 +192,33 @@ pub(crate) fn compute_repr(
         if let (true, Some((payload_index, payload_variant))) = (has_unit, payload) {
             if payload_variant.fields.len() == 1 && is_niche_payload(&payload_variant.fields[0].ty)
             {
-                reprs[index] = Some(lir::EnumRepr::Niche {
-                    kind: niche_pointer_kind(&payload_variant.fields[0].ty),
-                    payload_variant: payload_index as u32,
-                });
+                let kind = niche_pointer_kind(&payload_variant.fields[0].ty);
+                let scan = match kind {
+                    lir::NullNicheKind::Managed | lir::NullNicheKind::Interface => {
+                        lir::RefScan::References(vec![0])
+                    }
+                    lir::NullNicheKind::Code | lir::NullNicheKind::Raw => lir::RefScan::None,
+                };
+                reprs[index] = Some((
+                    lir::EnumRepr::Niche {
+                        kind,
+                        payload_variant: payload_index as u32,
+                    },
+                    scan,
+                ));
                 visiting.remove(&id);
                 return Ok(());
             }
         }
     }
 
-    // First compute each variant's natural field layout independent of
-    // its eventual slot assignment.
-    let enum_shape = |id: mir::EnumId| {
-        let repr = reprs[id.into_raw().into_u32() as usize].as_ref().ok_or(
+    let lookup = |id: mir::EnumId| {
+        let (repr, scan) = reprs[id.into_raw().into_u32() as usize].as_ref().ok_or(
             StorageLoweringError::InvalidRepresentation("nested enum representation is incomplete"),
         )?;
-        Ok(repr_shape(context, repr))
+        Ok((repr, scan))
     };
-    reprs[index] = Some(tagged_repr(context, module, &enum_shape, def)?);
+    reprs[index] = Some(tagged_repr(context, module, &lookup, def)?);
     visiting.remove(&id);
     Ok(())
 }
@@ -217,30 +226,23 @@ pub(crate) fn compute_repr(
 fn tagged_repr(
     context: &LoweringContext,
     module: &mir::Module,
-    enum_shape: &dyn Fn(mir::EnumId) -> StorageResult<(u64, u64)>,
+    lookup: &EnumLookup<'_>,
     definition: &mir::EnumDef,
-) -> StorageResult<lir::EnumRepr> {
+) -> StorageResult<(lir::EnumRepr, lir::RefScan)> {
+    let enum_shape = |id| Ok(repr_shape(context, lookup(id)?.0));
     let mut field_geometries = reserve(definition.variants.len())?;
     for variant in &definition.variants {
         let mut fields = reserve(variant.fields.len())?;
         for field in &variant.fields {
-            let (size, alignment) = size_align(context, module, enum_shape, &field.ty)?;
-            fields.push(lir::StorageGeometryV1::new(
-                context.target_profile(),
-                size,
-                alignment,
-            )?);
+            let (size, alignment) = size_align(context, module, &enum_shape, &field.ty)?;
+            let storage = lir::StorageGeometryV1::new(context.target_profile(), size, alignment)?;
+            let scan = field_ref_scan(context, module, lookup, &field.ty, 0)?;
+            fields.push(lir::EnumFieldGeometryV1::new(storage, &scan)?);
         }
         field_geometries.push(fields);
     }
-    let mut inputs = reserve(definition.variants.len())?;
-    for (variant, fields) in definition.variants.iter().zip(&field_geometries) {
-        inputs.push(lir::EnumVariantGeometryInputV1 {
-            fields,
-            gc_free: variant.gc_free,
-        });
-    }
-    let geometry = lir::EnumStorageGeometryV1::tagged(context.target_profile(), &inputs)?;
+    let (geometry, scan) =
+        lir::EnumStorageGeometryV1::tagged(context.target_profile(), &field_geometries)?;
     let mut variants = reserve(definition.variants.len())?;
     for (source, variant) in definition.variants.iter().zip(geometry.variants()) {
         let mut fields = reserve(source.fields.len())?;
@@ -255,14 +257,19 @@ fn tagged_repr(
             slot_offset: variant.slot().region().offset(),
             slot_size: variant.storage().size(),
             slot_align: variant.storage().alignment().get(),
-            gc_free: source.gc_free,
+            gc_free: matches!(variant.slot(), lir::EnumVariantSlotV1::SharedPure(_)),
         });
     }
-    Ok(lir::EnumRepr::Tagged {
-        variants,
-        size: geometry.storage().size(),
-        align: geometry.storage().alignment().get(),
-    })
+    Ok((
+        lir::EnumRepr::Tagged {
+            tag: lir::IntegerWidth::from_bytes(geometry.tag_layout().byte_size())
+                .expect("enum geometry uses a machine integer tag"),
+            variants,
+            size: geometry.storage().size(),
+            align: geometry.storage().alignment().get(),
+        },
+        scan,
+    ))
 }
 
 fn reserve<T>(length: usize) -> StorageResult<Vec<T>> {
@@ -276,7 +283,7 @@ fn reserve<T>(length: usize) -> StorageResult<Vec<T>> {
 
 /// Size and alignment of an enum value from its representation: the
 /// niche form is a bare pointer; tagged size/alignment are fixed by its
-/// shared pure-value region and disjoint ref-bearing slots.
+/// payload storage regions.
 pub(crate) fn repr_shape(context: &LoweringContext, repr: &lir::EnumRepr) -> (u64, u64) {
     match repr {
         lir::EnumRepr::Niche { kind, .. } => kind.layout(context.target_profile()),

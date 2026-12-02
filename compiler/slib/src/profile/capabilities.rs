@@ -10,12 +10,12 @@ pub fn hir_identity_foundation_capability() -> CapabilityId {
 }
 
 pub fn mir_identity_foundation_capability() -> CapabilityId {
-    CapabilityId::new("org.scoop-lang.mir", "identity-foundation", 10)
+    CapabilityId::new("org.scoop-lang.mir", "identity-foundation", 11)
         .expect("built-in capability id is valid")
 }
 
 pub fn lir_identity_foundation_capability() -> CapabilityId {
-    CapabilityId::new("org.scoop-lang.lir", "identity-foundation", 15)
+    CapabilityId::new("org.scoop-lang.lir", "identity-foundation", 16)
         .expect("built-in capability id is valid")
 }
 
@@ -29,7 +29,7 @@ pub fn hir_core_bootstrap_interface_capability() -> CapabilityId {
 }
 
 pub fn hir_cross_cone_interface_capability() -> CapabilityId {
-    CapabilityId::new("org.scoop-lang.hir", "cross-cone-interface", 94)
+    CapabilityId::new("org.scoop-lang.hir", "cross-cone-interface", 95)
         .expect("built-in capability id is valid")
 }
 
@@ -63,12 +63,12 @@ pub fn hir_cross_cone_type_semantics_capability() -> CapabilityId {
 }
 
 pub fn mir_cross_cone_type_bridge_capability() -> CapabilityId {
-    CapabilityId::new("org.scoop-lang.mir", "cross-cone-type-bridge", 21)
+    CapabilityId::new("org.scoop-lang.mir", "cross-cone-type-bridge", 22)
         .expect("built-in capability id is valid")
 }
 
 pub fn lir_cross_cone_layout_abi_capability() -> CapabilityId {
-    CapabilityId::new("org.scoop-lang.lir", "cross-cone-layout-abi", 20)
+    CapabilityId::new("org.scoop-lang.lir", "cross-cone-layout-abi", 21)
         .expect("built-in capability id is valid")
 }
 

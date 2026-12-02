@@ -84,6 +84,24 @@ pub(crate) fn declared_struct_shape(
     enum_shape: &dyn Fn(mir::EnumId) -> StorageResult<(u64, u64)>,
     declared: &mir::DeclaredStruct,
 ) -> StorageResult<(Vec<lir::FieldLayout>, u64, u64)> {
+    let shape = declared_struct_geometry(context, module, enum_shape, declared)?;
+    Ok((
+        shape
+            .fields
+            .into_iter()
+            .map(lir::FieldLayout::from)
+            .collect(),
+        shape.storage.size(),
+        shape.storage.alignment().get(),
+    ))
+}
+
+pub(crate) fn declared_struct_geometry(
+    context: &LoweringContext,
+    module: &mir::Module,
+    enum_shape: &dyn Fn(mir::EnumId) -> StorageResult<(u64, u64)>,
+    declared: &mir::DeclaredStruct,
+) -> StorageResult<lir::DeclaredStructGeometry> {
     let mir::DeclaredStruct {
         c_layout, fields, ..
     } = declared;
@@ -93,19 +111,22 @@ pub(crate) fn declared_struct_shape(
     let policy = c_layout.map_or(lir::StoragePlacementPolicyV1::Ordinary, |contract| {
         lir::StoragePlacementPolicyV1::CLayout(lower_c_layout(contract))
     });
-    let mut cursor = lir::StorageLayoutCursorV1::new(context.target_profile(), policy)?;
-    let mut layouts = Vec::with_capacity(fields.len());
-    for field in fields {
-        let (size, align) = size_align(context, module, enum_shape, &field.ty)?;
-        let geometry = lir::StorageGeometryV1::new(context.target_profile(), size, align)?;
-        let placement = cursor.push(geometry)?;
-        layouts.push(lir::FieldLayout {
-            offset: placement.offset(),
-            access_align: placement.access_alignment().get(),
-        });
-    }
-    let geometry = cursor.finish()?;
-    Ok((layouts, geometry.size(), geometry.alignment().get()))
+    let fields = fields
+        .iter()
+        .map(|field| {
+            let (size, align) = size_align(context, module, enum_shape, &field.ty)?;
+            Ok(lir::StorageGeometryV1::new(
+                context.target_profile(),
+                size,
+                align,
+            )?)
+        })
+        .collect::<StorageResult<Vec<_>>>()?;
+    Ok(lir::DeclaredStructGeometry::new(
+        context.target_profile(),
+        policy,
+        &fields,
+    )?)
 }
 
 /// Size and alignment of a value of type `ty`. `String` and the M6

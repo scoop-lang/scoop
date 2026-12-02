@@ -129,6 +129,14 @@ pub(super) fn body(
     rewrite_body(module, function, types, false)
 }
 
+pub(super) fn body_with_copies(
+    module: &mir::Module,
+    function: &mir::Function,
+    types: flow::ModuleTypes,
+) -> mir::Body {
+    rewrite_body(module, function, types, true).0
+}
+
 pub(super) fn copies(module: &mut mir::Module) {
     let types = flow::ModuleTypes::new(module);
     let changed = module
