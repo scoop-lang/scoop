@@ -2094,6 +2094,8 @@ Linux/amd64 release 的最内层循环采用 LLVM 的 32 字节优先入口对�
 
 普通优化可以消除已证明不可达的代码及 site，但保留实际求值、异常、Context、initialization、release-ready 与严格浮点语义。类型错误不能因优化删除代码而消失。
 
+release MIR 可在普通 class 的不逃逸返回路径省去分配。若无 release hook、构造未向外提供对象、到分支前的字段写入均可定位，构造实参与字段右值在原处求值并存入类型化局部。一条分支直接以这些值返回时，另一条分支可在首次需要真实引用前分配一次并按原字段填充。内联后的返回可将投影写入调用方结果局部，再继续其控制流。只有在再次定义该分配局部前已无整对象用途时，才可沿此边跳过物化。发布后执行的别名、同步、调用及字段读写都使用真实对象。若构造已泄漏对象、无法区分循环中的不同实例，或异常后继可在物化前观察对象，保留原始分配。
+
 release 的普通 LLVM 优化按 callable 选择。typed LIR effect 为 NoGc 且该 callable 的实际调用／poll 合同不含任何 safepoint 时，可以运行循环规范化、归纳变量化简、LICM 及 loop／SLP vectorization；不能仅凭优化前没有 LLVM statepoint 指令推断资格。其余定义使用不复制 site／恢复标记、不移动握手位置的标量管线，包括表达式重结合、关闭 PRE 和回边加载拆分的 GVN、位级死代码消除。严格浮点不启用 fast-math；正常 Managed 回边 poll、原子顺序、invoke 出口及逻辑根恢复保持。普通优化后保留实际 site 与逻辑根身份，再执行 RS4GC 并从其 relocation 结果记录物理根数；机器层限制继续适用。
 
 codegen 在生成带 SafepointId 的普通调用、显式 statepoint 以及保留逻辑根身份的 llvm.fake.use 时，统一附加 LLVM noduplicate 调用属性，使 LLVM IR 变换直接遵守调用点与恢复标记不可复制的约束。优化仍可消除已证明不可达的完整调用点及对应恢复；普通 ID 值在编译器数据结构中的复制不代表产生新的调用点。GC 根定稿继续核对实际保留的 site，机器层仍遵守前述 LLVM 22.1 限制。

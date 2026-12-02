@@ -1,0 +1,17 @@
+class Point(val x: Long)
+var saved: Point? = None
+fun readOrPublish(x: Long, publish: Boolean): Long {
+    val point = Point(x)
+    if (publish) { saved = Some(point) }
+    return point.x
+}
+fun main(args: Array<String>) {
+    val publish = args.size > 1L
+    var i = 0L
+    var sum = 0L
+    while (i < 2000000L) {
+        sum += readOrPublish(i, publish)
+        i += 1L
+    }
+    println(sum)
+}

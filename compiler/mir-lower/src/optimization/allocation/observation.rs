@@ -80,3 +80,30 @@ pub(super) fn record(
         }
     }
 }
+
+pub(super) fn conditional(
+    observer: &Observer<'_>,
+    inliner: Option<&inline::Session>,
+    function: mir::FunctionId,
+    site: super::origins::Site,
+    span: mir::SourceSpan,
+    class: mir::ClassId,
+) {
+    observer.record(
+        OptimizationSite {
+            function,
+            block: site.block,
+            statement: site.statement,
+            span,
+            inline_path: inliner.map_or_else(
+                || vec![mir::Callee::User(function)],
+                |s| s.ancestry(function, site.block),
+            ),
+        },
+        OptimizationDecision::Allocation {
+            kind: AllocationKind::Class,
+            ty: mir::Type::Class(class),
+            outcome: AllocationOutcome::MaterializedOnEscape,
+        },
+    );
+}

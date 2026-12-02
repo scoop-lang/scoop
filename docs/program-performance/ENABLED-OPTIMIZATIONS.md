@@ -12,6 +12,7 @@
 
 | 已采纳方案 | 开启条件 | 适用范围与主要限制 |
 | --- | --- | --- |
+| [按逃逸分支物化 class](COMPILER-OPTIMIZATION-PLAN.md#单函数部分逃逸的实施结果) | release 默认 | 同一构造路径上初始化的对象可在只用字段的返回边省去分配，实际发布的路径构造并使用同一个对象。 |
 | [已知直调省去 statepoint](COMPILER-OPTIMIZATION-PLAN.md#已知直调的实施结果) | release 默认 | 同一 Cone 的强定义之间直接调用有界无停顿正文时，调用点省去根展开与恢复。递归、ODR 和动态目标使用原协议。 |
 | [无字段代数 enum 窄 tag](COMPILER-OPTIMIZATION-PLAN.md#无字段-enum-窄-tag-的实施结果) | 所有 profile，新目标 ABI 下重建 | 非空且全部变体无字段时按最大逻辑序号选用 1、2、4 或 8 字节。 |
 | [不同大小的 enum payload 共享](COMPILER-OPTIMIZATION-PLAN.md#不同大小的兼容槽实施结果) | 所有 profile，新目标 ABI 下重建 | 重叠范围内扫描偏移相同的含引用变体可从同一位置开始，短变体尾部的扫描字清零。 |

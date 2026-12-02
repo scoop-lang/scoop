@@ -24,7 +24,7 @@ target/release/scoop build tests/fixtures/driver/stage-observations/main.scoop \
 
 [调用点评分](CALL-SITE-INLINING.md)将报告升为 schema 2：`original` 保存原始模板成本，`baseline` 保存未知实参时的独立化简成本，`ordinary` 保存当前调用点的候选成本。`heat` 给出来源、循环深度及静态相对频次；同时记录 caller 规模、常量／exact type 实参数量和结果用途。`benefit` 分开记录调用边界、值 ABI、保留路径上的化简和已有字段替换证明的收益；`weighted_benefit` 与 `penalty` 直接对应接受／拒绝比较。`net_growth` 是预计净增长，`growth` 是至少一单位的累计计数，`complexity` 是分支及异常边权重；这些都不是机器周期或字节。旧 `execution_limit` 字段和 `execution-cost` 原因被移除，收益不足使用 `not-profitable`。
 
-`class_projection` 区分未尝试、证明不足和实际估价。分配消除报告复用已有来源／循环／支配／使用计数，不增加另一套逃逸分析。`rounds`／`converged` 描述普通局部优化主循环；逐项事件覆盖普通 MIR 内联与分配消除，不覆盖前置同步 suspend／必需 intrinsic 规范化、后置 poll chunking 或 LLVM passes。下面的首批测量保留其当时模型与 schema 1 的数值。
+`class_projection` 区分未尝试、证明不足和实际估价。分配消除报告复用已有来源／循环／支配／使用计数，不增加另一套逃逸分析。`rounds`／`converged` 描述普通局部优化主循环；逐项事件覆盖普通 MIR 内联与分配消除，不覆盖前置同步 suspend／必需 intrinsic 规范化、后置 poll chunking 或 LLVM passes。条件发布路径单独物化时，最后一轮记录原分配点的 `materialized-on-escape`。各轮早先保留该对象的原因仍可查看。下面的首批测量保留其当时模型与 schema 1 的数值。
 
 后续的[循环范围指导内联](ARRAY-INLINING.md)将已证明不可达的数组检查直接从候选正文中删除，`ordinary` 因而反映实际保留的正文成本，`original` 继续保存模板成本。该使用者复用现有 schema 和观察点，不为报告重跑范围分析；同一调用先拒绝、在后续普通化简暴露范围后接受时，两次实际决策都会保留。
 

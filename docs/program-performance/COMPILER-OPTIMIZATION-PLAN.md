@@ -150,6 +150,12 @@ fun readOrPublish(x: Long, publish: Boolean): Long {
 1. **只在逃逸的分支物化。** 沿 MIR 控制流传递候选对象的字段值，在第一次发布对象的边上分配并填充当时的字段。参数求值、构造中的可观察操作和异常仍发生在原位置。未物化对象的引用字段按普通局部值保活，物化分配若触发 GC，填充使用搬迁后的值。首次实现选择来源唯一、无 release hook、构造期间未发布 `this` 的普通 class。遇到身份观察、无法统一的别名或循环实例时保守使用已有分配。验收上例两条路径的分配次数，并检查同一对象沿多个别名发布时身份一致，抛出前已经发生的副作用仍可见。
 2. **跨函数与字段间传播。** 对实际保留下来的直接 helper，区分仅读取字段、保存参数、经返回值传出别名，以及把内层候选存入外层对象字段。已知 helper 仅读字段时可生成传字段的内部特化体。仍须传真实对象的调用在调用前物化。先在同一 Cone 上验证只读、返回别名、保存到全局三种情况，再用预编译 provider／consumer 验证确有使用者的跨 Cone 信息。复用现有调用点内联与成本选择，测真实分配字节、热路径耗时和特化带来的代码增长。[内联与分配决策报告](OPTIMIZATION-REPORT.md) · [局部分配基准](../../tests/benchmarks/allocation/README.md)
 
+### 单函数部分逃逸的实施结果
+
+普通 class 的构造没有泄漏 `this`，字段在同一条构造路径上完成初始化，其中一条后继只投影字段并返回时，release MIR 在另一条后继上分配对象。按字段暂存右值，构造中的调用、异常与其他副作用仍在原位置。发布分支及与之共用的原后继继续经真实对象读写，别名修改可见。内联进循环时，若一条后继只把字段投影写入结果局部，并且下次构造前已无其他对象用途，该轮也可省去分配。构造已外传、带 release hook、取址、别名来源不明或需要穿越未处理的异常边时保留原分配。优化报告在实际移入分支时记录 `materialized-on-escape`。[MIR 实现](../../compiler/mir-lower/src/optimization/allocation/partial.rs) · [正常、异常和两个发布别名](../../tests/fixtures/compiler-correctness/optimization/lowering/partial-escape/program.scoop)
+
+以 `d2f1167d0` 为基线，macOS ARM64 的 `readOrPublish` 及其内联进热循环的副本都只在发布分支保留一个 `ClassAlloc`。两百万次循环从不发布时，整程序分配 48000208 → 208 B，minor 从 45 → 0 次。每次发布时两边均分配 48000248 B，均有 45 次 minor。两种输入的校验和都为 1999999000000。预热后十一组交错运行的端到端中位数分别为 7.31 → 3.91 ms 和 7.33 → 7.36 ms。程序 text 191648 → 191652 B，一次独立冷编译为 5.92 → 8.60 s。带 String 字段的用例在物化分配点保留这个引用根，之后填充的是恢复后的引用。定向 moving／minor、异常前的计数器更新和发布后的别名写入均通过。[条件发布基准](../../tests/benchmarks/allocation/conditional.scoop) · [根与物化分支检查](../../tests/fixtures/compiler-correctness/optimization/lowering/partial-escape/inspect.py)
+
 ## 循环、模式匹配、协程与反馈优化
 
 | 优化 | 第一步与实现位置 | 验收 |

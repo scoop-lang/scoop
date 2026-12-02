@@ -1,0 +1,101 @@
+class Point(var x: Long, val text: String)
+var saved: Point? = None
+var second: Point? = None
+var effect = 0
+
+fun check(ok: Boolean) { if (!ok) throw IllegalStateException() }
+
+fun readOrPublish(x: Long, text: String, publish: Boolean): String {
+    val point = Point(x, text)
+    if (publish) { saved = Some(point) }
+    return point.text
+}
+
+fun aliases(x: Long, text: String, publish: Boolean): Long {
+    val point = Point(x, text)
+    if (publish) {
+        val alias = point
+        saved = Some(point)
+        second = Some(alias)
+        gcCollect()
+        val actual = when (second) { case Some(val ref) -> ref; case None -> throw IllegalStateException() }
+        actual.x += 3L
+    }
+    return point.x
+}
+
+fun evaluated(x: Long, fail: Boolean): Long {
+    effect += 1
+    if (fail) throw ArithmeticException()
+    return x
+}
+
+fun construction(fail: Boolean, publish: Boolean): Long {
+    val p = Point(evaluated(41L, fail), "constructed")
+    if (publish) { saved = Some(p) }
+    return p.x
+}
+
+class Early(val text: String) {
+    init { early = Some(this) }
+}
+var early: Early? = None
+fun leaksInInit(text: String, publish: Boolean): String {
+    val p = Early(text)
+    if (publish) { early = Some(p) }
+    return p.text
+}
+
+class Finalized(val x: Long) { release { val _read = x } }
+var finalRef: Finalized? = None
+fun withRelease(x: Long, publish: Boolean): Long {
+    val p = Finalized(x)
+    if (publish) { finalRef = Some(p) }
+    return p.x
+}
+
+fun loopValues(text: String): Long {
+    var total = 0L
+    var i = 0L
+    while (i < 17L) {
+        val point = Point(i, text)
+        if (i % 3L == 0L) { saved = Some(point) }
+        total += point.x
+        i += 1L
+    }
+    return total
+}
+
+fun inlineCalls(text: String, publish: Boolean): Long {
+    var result = 0L
+    var i = 0L
+    while (i < 7L) {
+        result += readOrPublish(i, text, publish).byteLength
+        i += 1L
+    }
+    return result
+}
+
+fun main(args: Array<String>) {
+    val text = f"root-${args.size}"
+    check(readOrPublish(3L, text, false) === text)
+    check(when (saved) { case None -> true; case Some(_) -> false })
+    check(readOrPublish(6L, text, true) === text)
+    gcCollect()
+    check(when (saved) { case Some(val p) -> p.text === text && p.x == 6L; case None -> false })
+    check(aliases(8L, text, false) == 8L)
+    check(aliases(8L, text, true) == 11L)
+    val first = when (saved) { case Some(val p) -> p; case None -> throw IllegalStateException() }
+    check(when (second) { case Some(val p) -> p === first; case None -> false })
+    check(construction(false, false) == 41L && effect == 1)
+    try { construction(true, true) } catch (_: ArithmeticException) { effect += 10 }
+    check(effect == 12)
+    check(leaksInInit(text, false) === text)
+    check(when (early) { case Some(val p) -> p.text === text; case None -> false })
+    check(withRelease(17L, false) == 17L)
+    check(loopValues(text) == 136L)
+    check(when (saved) { case Some(val p) -> p.x == 15L && p !== first; case None -> false })
+    check(inlineCalls(text, false) == 7L * text.byteLength)
+    check(inlineCalls(text, true) == 7L * text.byteLength)
+    println("conditional allocation")
+}

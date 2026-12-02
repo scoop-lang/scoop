@@ -219,6 +219,7 @@ fn run_with_intrinsics(
         enum_values::run(module);
     }
     if options.allocation_elision {
+        allocation::sink_conditional(module, &mut registry, observer.as_ref(), inliner.as_ref());
         array_fields::run(module);
         value_fields::run(module, &mut registry);
     }

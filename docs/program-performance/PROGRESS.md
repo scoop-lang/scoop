@@ -6,6 +6,8 @@
 
 值类型布局、GC 安全点、逃逸分析及后续 MIR 优化的实测基线、交付顺序与验收样例见[编译器优化实施计划](COMPILER-OPTIMIZATION-PLAN.md)。
 
+- 条件发布的 class 已可沿实际逃逸分支物化。两百万轮均不发布时少分配 48 MB，每轮都发布的对照保留两百万个真实对象。[实现与两条路径的对照](COMPILER-OPTIMIZATION-PLAN.md#单函数部分逃逸的实施结果)
+
 - 本 Cone 内已知有界叶函数的直接调用省去机器安全点。ARM64 的真实直调少一次写栈和一次读回，3000 万次调用的内核中位数由 52.50 降至 45.61 ms。[直接调用和握手测量](COMPILER-OPTIMIZATION-PLAN.md#已知直调的实施结果)
 
 - 无字段代数 enum 按最大序号使用窄 tag。1000001 个 JSON 种类值的数组少分配 7 MB，32 轮遍历的两次对照耗时均上升约 5%～6%。[边界与取舍](COMPILER-OPTIMIZATION-PLAN.md#无字段-enum-窄-tag-的实施结果)
