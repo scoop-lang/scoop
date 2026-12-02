@@ -49,6 +49,6 @@
 各批的依赖、GCD 后端调整、验收条件及进度见 [iOS 系统库移植实施计划](LIBRARY-PORT-PLAN.md)。
 
 1. **先交付可独立使用的存储和同步网络。** 为 iOS 选入异步资源关闭和字节流、同步网络，补上 `SystemRandom`。以应用容器内的 SQLite 文件关闭再打开、IPv4/IPv6 回环收发和随机缓冲区填充验收。SQLite 可以先于整个网络栈交付。
-2. **交付压缩、协议和同步 TLS。** 将两种 SDK 的原生构建接入准备脚本，在 iOS 组件中加入六个归档、`libssl.a` 及对应 Cone。用安装包构建消费应用，复验压缩、HTTP 消息和 TLS 验证，再补完整 HTTP/2 请求与响应、系统信任成功的握手。[iOS 准备入口](../../scripts/prepare_ios_ui.py) · [打包入口](../../scripts/package_toolchain.py)
+2. **交付压缩、协议和同步 TLS。** 将两种 SDK 的原生构建接入准备脚本，在 iOS 组件中加入六个归档、`libssl.a` 及对应 Cone。用安装包构建消费应用，复验压缩、HTTP 消息和 TLS 验证，再补完整 HTTP/2 请求与响应、系统信任成功的握手。[iOS 准备入口](../../scripts/build_target.py) · [打包入口](../../scripts/package_toolchain.py)
 3. **贯通前台 HTTPS 请求与下载。** 接入异步文件、目录、DNS 和 TCP，复用现有 Darwin 后端和 UIKit 事件循环。验收应用用 `scoop.http.client` 请求 HTTPS JSON、解压响应、下载到容器文件，并取消一次传输。用本地测试服务覆盖证书错误和取消后关闭。需要应用退到后台甚至挂起后仍能继续的系统下载时，Apple 提供独立的 background `URLSession`。[客户端用法](../../sysroot/src/scoop.http.client/README.md) · [Apple 网络 API 与后台传输](https://developer.apple.com/documentation/technotes/tn3151-choosing-the-right-networking-api)
 4. **按调用方补监听和平台扩展。** 有嵌入式服务需求时验证 `http.server` 在前台绑定回环地址、接受请求和停止。UDP 异步收发、Unix 文件扩展及移动端系统服务各自按实际用例验收。需要 SDK、宿主生命周期或设备交互的部分可沿用现有 iOS 宿主。[宿主用例](../../tests/ios-native-app/README.md)

@@ -11,8 +11,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import package_llvm
 from build_llvm import VERSION
+from package_component import archive
 from package_llvm import prepare
-from package_toolchain import archive
 
 
 class LlvmSourceTests(unittest.TestCase):

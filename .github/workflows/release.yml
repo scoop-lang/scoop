@@ -56,6 +56,45 @@ jobs:
                   print(f'{name}={value}', file=output)
           PY
 
+  shared:
+    needs: version
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.revision }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: tooling/package-lock.json
+      - uses: actions/cache@v6
+        with:
+          path: tmp/downloads
+          key: release-shared-downloads-${{ hashFiles('scripts/release.toml') }}
+      - name: Package the shared tools and upstream sources once
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          REVISION: ${{ needs.version.outputs.revision }}
+        run: |
+          python3 scripts/package_toolchain.py --scope shared --version "$VERSION" --revision "$REVISION" --download-dir tmp/downloads
+          cd "tmp/dist/scoop-$VERSION"
+          mkdir -p ../../release-defaults ../../release-vendor
+          while IFS= read -r file; do
+            case "$file" in *-vendor-*.tar.xz) mv "$file" ../../release-vendor/ ;; *) mv "$file" ../../release-defaults/ ;; esac
+          done < packages-shared.list
+      - uses: actions/upload-artifact@v7
+        with:
+          name: scoop-release-defaults
+          path: tmp/release-defaults/*
+          compression-level: 0
+      - uses: actions/upload-artifact@v7
+        with:
+          name: scoop-release-vendor
+          path: tmp/release-vendor/*
+          compression-level: 0
+
   package:
     needs: version
     strategy:
@@ -64,7 +103,7 @@ jobs:
         include:
           - runner: xcode-27
             host: aarch64-apple-darwin
-            rust-targets: aarch64-apple-darwin,x86_64-apple-darwin,aarch64-apple-ios,aarch64-apple-ios-sim
+            rust-targets: aarch64-apple-darwin,x86_64-apple-darwin,aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-unknown-linux-ohos
           - runner: windows-2025
             host: x86_64-pc-windows-gnullvm
             rust-targets: x86_64-pc-windows-msvc,x86_64-pc-windows-gnu,x86_64-pc-windows-gnullvm
@@ -93,21 +132,16 @@ jobs:
         id: python
         with:
           python-version: '3.13'
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: tooling/package-lock.json
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ runner.os == 'Windows' && needs.version.outputs.rust-windows || 'stable' }}
           targets: ${{ matrix.rust-targets }}
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: . -> tmp/package/${{ matrix.host }}/cargo
+          workspaces: . -> tmp/package/host/${{ matrix.host }}/cargo
       - name: Install macOS build dependencies
         if: runner.os == 'macOS'
-        run: brew install cmake ninja swig pkg-config
+        run: brew install cmake ninja swig pkg-config gn
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
         run: |
@@ -128,6 +162,12 @@ jobs:
           choco install nasm swig strawberryperl --yes --no-progress
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "$env:ProgramFiles\NASM" >> $env:GITHUB_PATH
+          $gn = Join-Path $env:RUNNER_TEMP 'gn'
+          $url = 'https://chrome-infra-packages.appspot.com/dl/gn/gn/windows-amd64/+/git_revision:ed7fee04cb30b96ed40ef188acfad5417349e399'
+          curl.exe -fL --retry 3 $url -o "$gn.zip"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Expand-Archive -LiteralPath "$gn.zip" -DestinationPath $gn
+          $gn >> $env:GITHUB_PATH
       - name: Prepare MSYS Perl and Make for MinGW OpenSSL
         if: runner.os == 'Windows'
         id: msys2
@@ -148,8 +188,8 @@ jobs:
         uses: actions/cache@v6
         with:
           path: |
-            tmp/package/${{ matrix.host }}/llvm/installed
-            tmp/package/${{ matrix.host }}/lldb/installed
+            tmp/package/host/${{ matrix.host }}/llvm/installed
+            tmp/package/host/${{ matrix.host }}/lldb/installed
           key: release-sdk-${{ matrix.runner }}-python-${{ steps.python.outputs.python-version }}-${{ hashFiles('scripts/release.toml', 'scripts/build_llvm.py', 'scripts/build_lldb.py', 'scripts/build_support.py', 'scripts/patches/**', 'compiler/target-data/targets.toml', 'sysroot/vendor/llvm-project/**') }}
       - name: Check maintenance scripts
         run: |
@@ -157,7 +197,7 @@ jobs:
           ruff format --check scripts
           ruff check scripts
           python -m unittest discover -s scripts/tests
-      - name: Package sources, native libraries and tools
+      - name: Build the host tools and their production targets
         env:
           MSYS2_ROOT: ${{ steps.msys2.outputs.msys2-location }}
           SCOOP_HMOS_NATIVE_SDK: ${{ vars.SCOOP_HMOS_NATIVE_SDK }}
@@ -166,7 +206,7 @@ jobs:
           import os, platform, shlex, subprocess, sys, tomllib
           from pathlib import Path
           host = os.environ['PACKAGE_HOST']
-          work = Path('tmp/package', host).resolve()
+          work = Path('tmp/package').resolve()
           work.mkdir(parents=True, exist_ok=True)
           release = tomllib.loads(Path('scripts/release.toml').read_text())
           sys.path.insert(0, str(Path('scripts').resolve()))
@@ -175,7 +215,7 @@ jobs:
           downloads = download_directory(Path('tmp/downloads'))
           license_file = python_license(downloads, platform.python_version())
           arguments = [
-              sys.executable, 'scripts/package_toolchain.py',
+              sys.executable, 'scripts/package_toolchain.py', '--scope', 'host',
               '--version', os.environ['RELEASE_VERSION'],
               '--revision', os.environ['SOURCE_REVISION'],
               '--work-dir', str(work), '--output-dir', 'tmp/dist',
@@ -187,7 +227,7 @@ jobs:
               ('llvm', '--llvm-prefix', 'llvm-config'),
               ('lldb', '--debugger-prefix', 'lldb'),
           ):
-              prefix = work / component / 'installed'
+              prefix = work / 'host' / host / component / 'installed'
               if (prefix / 'bin' / (executable + suffix)).is_file():
                   arguments += [option, str(prefix)]
           if sys.platform == 'linux':
@@ -215,150 +255,75 @@ jobs:
               ]
           subprocess.run(arguments, check=True)
           PY
-      - name: Install the archives and run a program
+      - name: Select the archives and fragments from this build
         run: |
-          python - <<'PY'
-          import os, re, shutil, subprocess, sys, tarfile, tomllib
-          from pathlib import Path
-          sys.path.insert(0, 'scripts')
-          from target_catalog import HMOS_TARGET, TARGETS
-          version = os.environ['RELEASE_VERSION']
-          host = os.environ['PACKAGE_HOST']
-          windows = os.name == 'nt'
-          dist = Path('tmp/dist', f'scoop-{version}')
-          installed = Path('tmp/release smoke/install root').resolve()
-          installed.mkdir(parents=True)
-          for component in (f'bin-{host}', 'sources'):
-              with tarfile.open(dist / f'scoop-{version}-{component}.tar.xz') as package:
-                  names = package.getnames()
-                  if any(name.endswith('.slib') or name.startswith('./docs/') for name in names):
-                      raise SystemExit(f'{component} must not contain slibs or generated API documentation')
-                  package.extractall(installed, filter='data')
-          available = (installed / 'share/scoop/install/targets.list').read_text().splitlines()
-          native_targets = [target for target in available if TARGETS[target]['os'] != 'hmos']
-          targets = native_targets if windows or sys.platform == 'linux' else native_targets[:1]
-          ios_targets = [target for target in available if TARGETS[target]['os'] == 'ios']
-          manifest = tomllib.loads((dist / 'manifest.toml').read_text())
-          hmos_targets = [HMOS_TARGET] if HMOS_TARGET in manifest['targets'] else []
-          extracted = set()
-          for target in [*targets, *ios_targets, *hmos_targets]:
-              selection = manifest['targets'][target]
-              for key in ('base', 'gui'):
-                  component = selection.get(key)
-                  if component is None or component in extracted:
-                      continue
-                  extracted.add(component)
-                  path = dist / manifest['archives'][component]['path']
-                  with tarfile.open(path) as package:
-                      names = package.getnames()
-                      if not any(name.endswith('.slib') for name in names):
-                          raise SystemExit('Target packages must contain the prebuilt system slibs')
-                      if any(name.endswith('.h') or name.startswith('./docs/') for name in names):
-                          raise SystemExit('Library packages must not contain development headers or generated documentation')
-                      package.extractall(installed, filter='data')
-              if 'native' in selection:
-                  with tarfile.open(dist / manifest['archives'][selection['native']]['path']) as package:
-                      if any(name.endswith(('.exe', '.dll')) for name in package.getnames()):
-                          raise SystemExit('Target SDK packages must not contain host programs')
-                      package.extractall(installed, filter='data')
-          release = tomllib.loads(Path('scripts/release.toml').read_text())
-          clang = installed / 'libexec/llvm/bin' / ('clang.exe' if windows else 'clang')
-          actual = subprocess.check_output([clang, '--version'], text=True).splitlines()[0]
-          if ('clang version ' + release['llvm']) not in actual:
-              raise SystemExit(f'Bundled LLVM mismatch: expected {release["llvm"]}, found {actual}')
-          post_install = (
-              ['pwsh', '-NoProfile', '-File', str(installed / 'post-install.ps1')]
-              if windows else ['sh', str(installed / 'post-install.sh')]
-          )
-          subprocess.run([*post_install, '--jobs', os.environ['BUILD_JOBS']], check=True)
-          program = installed.parent / 'hello.scoop'
-          program.write_text('fun main() { println("Scoop release smoke") }\n')
-          driver = installed / 'bin' / ('sco.exe' if windows else 'scoop')
-          for target in hmos_targets:
-              library = installed.parent / 'libscoop_app.so'
-              subprocess.run([
-                  driver, 'build', Path('tests/hmos-native-app/cone').resolve(),
-                  '--release', '--target', target, '--sysroot', installed,
-                  '--lockfile', installed.parent / f'{target}.lock',
-                  '--target-dir', installed.parent / 'hmos-build',
-                  '--soname', 'libscoop_app.so', '-o', library,
-              ], cwd=installed.parent, check=True)
-              llvm = installed / 'libexec/llvm/bin'
-              suffix = '.exe' if windows else ''
-              symbols = subprocess.check_output([
-                  llvm / ('llvm-nm' + suffix), '--dynamic', '--defined-only', library,
-              ], text=True)
-              if {line.split()[-1] for line in symbols.splitlines()} != {'scoop_app_init'}:
-                  raise SystemExit(f'Unexpected HMOS exports: {symbols}')
-              dynamic = subprocess.check_output([
-                  llvm / ('llvm-readobj' + suffix), '--elf-output-style=GNU', '--dynamic-table', library,
-              ], text=True)
-              if (re.findall(r'\(NEEDED\).*\[(.*)\]', dynamic) != ['libc.so']
-                  or re.findall(r'\(RUNPATH\).*\[(.*)\]', dynamic) != ['$ORIGIN']):
-                  raise SystemExit(f'Unexpected HMOS runtime dependencies: {dynamic}')
-          for target in ios_targets:
-              subprocess.run([
-                  driver, 'build', Path('tests/ios-native-app/protected-data/cone').resolve(),
-                  '--release', '--target', target, '--sysroot', installed,
-                  '--lockfile', installed.parent / f'{target}.lock',
-                  '--target-dir', installed.parent / 'ios-build',
-                  '--install-name', '@rpath/ScoopProbe.framework/ScoopProbe',
-                  '-o', installed.parent / f'ScoopProbe-{target}',
-              ], cwd=installed.parent, check=True)
-          for target in targets:
-              options = ['--release', '--target', target, '--sysroot', str(installed)]
-              result = subprocess.run(
-                  [str(driver), 'run', str(program), *options],
-                  cwd=installed.parent, text=True, stdout=subprocess.PIPE, check=True,
-              )
-              if result.stdout.strip() != 'Scoop release smoke':
-                  raise SystemExit(f'Unexpected program output for {target}: {result.stdout!r}')
-              if TARGETS[target]['env'] == 'musl':
-                  pie = installed.parent / f'hello-{target}-dynamic'
-                  subprocess.run(
-                      [driver, 'build', program, *options, '--link-mode', 'dynamic', '-o', pie],
-                      cwd=installed.parent, check=True,
-                  )
-                  headers = subprocess.check_output(['readelf', '-Wld', pie], text=True)
-                  loader = f"/lib/ld-musl-{TARGETS[target]['arch']}.so.1"
-                  if loader not in headers or '[libc.so]' not in headers:
-                      raise SystemExit(f'Expected {loader} and libc.so in {pie}')
-                  if subprocess.check_output([pie], text=True).strip() != 'Scoop release smoke':
-                      raise SystemExit(f'Unexpected output from the dynamic musl program for {target}')
-          if not (installed / 'docs/index.html').is_file():
-              raise SystemExit('Post-install did not generate API documentation')
-          upload = Path('tmp/release-upload')
-          if upload.exists():
-              shutil.rmtree(upload)
-          for name in (dist / f'packages-{host}.list').read_text().splitlines():
-              shared = name in (f'scoop-{version}-sources.tar.xz', f'scoop-{version}-vendor.tar.xz')
-              if shared and host != 'aarch64-apple-darwin':
-                  continue
-              directory = upload / ('sources' if shared else 'host')
-              directory.mkdir(parents=True, exist_ok=True)
-              shutil.copy2(dist / name, directory / name)
-          shutil.copy2(dist / f'manifest-{host}.toml', upload / 'host')
-          if host == 'aarch64-apple-darwin':
-              shutil.copy2(dist / 'manifest-shared.toml', upload / 'sources')
-          PY
-      - name: Upload the host packages
-        uses: actions/upload-artifact@v7
+          cd "tmp/dist/scoop-$RELEASE_VERSION"
+          mkdir -p ../../release-host ../../release-hmos
+          while IFS= read -r file; do
+            case "$file" in *-aarch64-unknown-linux-ohos.*) mv "$file" ../../release-hmos/ ;; *) mv "$file" ../../release-host/ ;; esac
+          done < "packages-$PACKAGE_HOST.list"
+      - uses: actions/upload-artifact@v7
         with:
           name: scoop-release-${{ matrix.host }}
-          path: tmp/release-upload/host/*
+          path: tmp/release-host/*
           compression-level: 0
           if-no-files-found: error
-      - name: Upload the shared source packages
-        if: matrix.host == 'aarch64-apple-darwin'
-        uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'macOS'
         with:
-          name: scoop-release-sources
-          path: tmp/release-upload/sources/*
+          name: scoop-release-hmos
+          path: tmp/release-hmos/*
           compression-level: 0
           if-no-files-found: error
 
+  smoke:
+    needs: [version, shared, package]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: xcode-27, host: aarch64-apple-darwin}
+          - {runner: windows-2025, host: x86_64-pc-windows-gnullvm}
+          - {runner: ubuntu-26.04, host: x86_64-unknown-linux-gnu}
+          - {runner: ubuntu-26.04-arm, host: aarch64-unknown-linux-gnu}
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.revision }}
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+        with:
+          arch: amd64
+      - name: Install the system runtime for the dynamic musl probe
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y musl
+      - uses: actions/download-artifact@v8
+        with:
+          name: scoop-release-defaults
+          path: packages
+      - uses: actions/download-artifact@v8
+        with:
+          name: scoop-release-${{ matrix.host }}
+          path: packages
+      - uses: actions/download-artifact@v8
+        with:
+          name: scoop-release-hmos
+          path: packages
+      - name: Install shared and native packages and exercise the tools
+        run: |
+          python scripts/package_manifest.py --local --output packages/manifest.toml packages/manifest-*.toml
+          python scripts/release_smoke.py --dist packages --work-dir "tmp/release smoke"
+
   publish:
-    needs: [version, package]
+    needs: [version, smoke]
     runs-on: ubuntu-26.04
     permissions:
       contents: write
@@ -373,7 +338,7 @@ jobs:
           path: packages
           merge-multiple: true
       - name: Merge the release manifest
-        run: python3 scripts/package_manifest.py --output packages/manifest.toml packages/manifest-*.toml
+        run: python3 scripts/package_manifest.py --check-archives --output packages/manifest.toml packages/manifest-*.toml
       - name: Publish all packages to GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}

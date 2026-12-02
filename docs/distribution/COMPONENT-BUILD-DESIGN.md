@@ -1,13 +1,13 @@
 # 宿主工具、共享工具和目标库的构建与打包
 
-2026-12-02 · 设计提案，待实施。下文的脚本入口和发行索引 schema 2 均为拟议接口。现行入口和 schema 1 分别见[维护脚本说明](../../scripts/README.md)与[发行索引](MANIFEST.md)。
+2026-12-02 · 构建与发行设计。脚本用法与 schema 2 分别见[维护脚本说明](../../scripts/README.md)与[发行索引](MANIFEST.md)。
 
 VSIX 每次发行构建一次，供所有宿主安装。每个 target 可以独立准备第三方依赖、编译基础库或编译 UI 库。例如，只改 `scoop.ui.component` 时，维护者可以直接使用已有的宿主工具、基础库和 Skia 构建 UI 并重打 GUI 包。
 
-## 1. 当前耦合在哪里
+## 1. 原有构建流程
 
-- `package_toolchain.py` 在同一次调用中准备 LLVM 源码、构建 VSIX、LLVM、LLDB 和 Rust 命令，然后遍历宿主支持的目标。当前 release 的四个宿主都会制作 `sources` 和 `vendor` 归档，上传时才选用 Apple Silicon 作业的一份。仓库级打包锁还把写入 `sysroot/commands`、目标库及扩展工作区的操作串在一起。[发行入口](../../scripts/package_toolchain.py) · [发行工作流](../../.github/workflows/release.yml)
-- 桌面、iOS、鸿蒙各自串起 OpenSSL、文本后端、Skia 等步骤。`prepare_sysroot.py` 默认编译该 target 的全部 Cone 和四种 runtime。桌面及鸿蒙在装包时才划分 base／GUI，iOS 则把真机和模拟器的全部库装进同一个 `ios` 包。[目标准备](../../scripts/prepare_sysroot.py) · [iOS 准备](../../scripts/prepare_ios_ui.py)
+- `package_toolchain.py` 在同一次调用中准备 LLVM 源码、构建 VSIX、LLVM、LLDB 和 Rust 命令，然后遍历宿主支持的目标。拆分前四个宿主都会制作 `sources` 和 `vendor` 归档，上传时才选用 Apple Silicon 作业的一份。仓库级打包锁还把写入 `sysroot/commands`、目标库及扩展工作区的操作串在一起。[发行入口](../../scripts/package_toolchain.py) · [发行工作流](../../.github/workflows/release.yml)
+- 桌面、iOS、鸿蒙各自串起 OpenSSL、文本后端、Skia 等步骤。`prepare_sysroot.py` 默认编译该 target 的全部 Cone 和四种 runtime。桌面及鸿蒙在装包时才划分 base／GUI，iOS 则把真机和模拟器的全部库装进同一个 `ios` 包。[目标准备](../../scripts/prepare_sysroot.py) · [目标组件入口](../../scripts/build_target.py)
 
 ## 2. 构建单元
 
@@ -26,7 +26,7 @@ VSIX 每次发行构建一次，供所有宿主安装。每个 target 可以独�
 
 ### 在编译前划分基础库和 UI 库
 
-沿用 `cone_order` 的目标源码选择、生产依赖和拓扑顺序。将现有 `split_gui_cones` 移到这一步，取 `scoop.window`、`scoop.graphics` 以及直接或间接依赖它们的 Cone 为 GUI，其余为 base。两个入口按各自的有序清单调用现有的 `build_cones`。基础步骤生成 GC stress 和启动统计两个开关对应的四种 runtime 配置。构建 GUI 时直接从目标 sysroot 查找基础 `.slib`。[Cone 选择](../../scripts/prepare_sysroot.py) · [现有 GUI 划分](../../scripts/package_toolchain.py) · [运行时规范第 7 节](../specs/SCOOP-RUNTIME-SPEC.md)
+由 `cone_plan` 一次选择目标源码、生产依赖和拓扑顺序，并在这一步划分基础和 GUI Cone，取 `scoop.window`、`scoop.graphics` 以及直接或间接依赖它们的 Cone 为 GUI，其余为 base。两个入口按各自的有序清单调用现有的 `build_cones`。基础步骤生成 GC stress 和启动统计两个开关对应的四种 runtime 配置。构建 GUI 时直接从目标 sysroot 查找基础 `.slib`。[Cone 选择](../../scripts/prepare_sysroot.py) · [运行时规范第 7 节](../specs/SCOOP-RUNTIME-SPEC.md)
 
 按当前生产清单计算，每个 Darwin 和 Linux GNU 目标都是 28 个基础 Cone、19 个 GUI Cone，三个 Windows 目标各为 27／19，iOS 真机和模拟器各为 28／15，鸿蒙为 27／15，两个 Linux musl 目标各为 28／0。数字用于核对这次拆分，实际选择始终由源码清单计算。musl 的完整构建在 base 结束。显式请求该目标的 `gui` 或 `vendor-gui` 时，入口报告该目标只提供基础库。[移动平台库清单](../../scripts/release.toml)
 
@@ -62,7 +62,7 @@ VSIX 每次发行构建一次，供所有宿主安装。每个 target 可以独�
 
 发行作业把同一个 `--version` 和 `--revision` 传给宿主构建和各个组包入口，归档输出到 `tmp/dist/scoop-<version>/` 或显式输出目录。独立的本地调用沿用发行配置版本与当前 Git revision 的默认值。打包已有产物时直接选用对应发行身份和输入目录。
 
-例如，在 macOS ARM64 上只构建并打包基础库，拟议的最短调用为
+例如，在 macOS ARM64 上只构建并打包基础库，最短调用为
 
 ```sh
 target=aarch64-apple-darwin
@@ -78,7 +78,7 @@ python3 scripts/package_component.py lib-base --target "$target"
 
 ## 5. 发行索引、安装和 CI
 
-拟议的 schema 2 在顶层记录 `tools`、`sources` 和可选维护源码 `vendor-llvm` 的归档 ID。宿主记录 `bin`、默认目标和可选目标。目标记录 `base`、`vendor-base`，以及适用的 `gui`、`vendor-gui`、`native`。例如，Linux ARM64 GNU 的目标片段为
+schema 2 在顶层记录 `tools`、`sources` 和可选维护源码 `vendor-llvm` 的归档 ID。宿主记录 `bin`、默认目标和可选目标。目标记录 `base`、`vendor-base`，以及适用的 `gui`、`vendor-gui`、`native`。例如，Linux ARM64 GNU 的目标片段为
 
 ```toml
 [targets."aarch64-unknown-linux-gnu"]

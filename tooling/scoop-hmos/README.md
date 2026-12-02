@@ -7,7 +7,7 @@
 安装正式 `aarch64-unknown-linux-ohos` target 的 runtime、core、std、test 和 native SDK 资源。源码开发环境按 [准备脚本](../../scripts/README.md) 显式构建这些资源，然后安装外部命令：
 
 ```sh
-python3 scripts/build_scoop_hmos.py --sysroot "$PWD/sysroot"
+python3 scripts/build_external_command.py scoop-hmos --sysroot "$PWD/sysroot"
 export SCOOP_EXECUTABLE="$PWD/target/debug/scoop"
 export SCOOP_SYSROOT="$PWD/sysroot"
 export SCOOP_HMOS_HOME=/path/to/command-line-tools

@@ -7,12 +7,14 @@ from pathlib import Path
 
 from build_rust_text import NOTICE_DIRECTORY
 from build_skia import DISTRIBUTION_TARGETS as SKIA_TARGETS
+from package_sources import BASE_GROUPS, HMOS_SKIA, WINDOWS_SKIA, base_vendor
 from prepare_gtk import NOTICE_DIRECTORY as GTK_NOTICE_DIRECTORY
 from prepare_tray import NOTICE_DIRECTORY as TRAY_NOTICE_DIRECTORY
 from target_catalog import (
     HMOS_TARGET,
     IOS_TARGETS,
     LINUX_GNU_TARGETS,
+    TARGETS,
     host_definition,
     linux_compiler_builtins,
     llvm_mingw_resource_triple,
@@ -35,8 +37,8 @@ def license_files(directory):
 class Collector:
     """Write one component's license table and documents under share/licenses."""
 
-    def __init__(self, root, component=None):
-        self.destination = root / "share/licenses"
+    def __init__(self, root, component=None, *, destination=None):
+        self.destination = destination if destination is not None else root / "share/licenses"
         if component is not None:
             self.destination /= component
         self.destination.mkdir(parents=True, exist_ok=True)
@@ -105,6 +107,7 @@ def collect_bin(root, repository, host):
         in {
             "scoop",
             "scoopc",
+            "scoop-api",
             "scoop-linker",
             "scoop-generators",
             "scoop-lsp",
@@ -175,57 +178,35 @@ def collect_text_packages(collector, vendor):
         )
 
 
-def collect_upstream(collector, sysroot, *, include_gui):
-    """Include notices with both upstream sources and the binaries built from them."""
-    for vendor in (sysroot / "vendor").iterdir():
-        if vendor.is_dir() and vendor.name != "llvm-project":
-            if vendor.name == "skia" and not include_gui:
-                continue
-            license_root = vendor / "2.15" if vendor.name == "liburing" else vendor
-            collector.add(vendor.name, "See included documents", license_files(license_root))
-            if vendor.name == "text_backend":
-                collect_text_packages(collector, vendor)
-
-
-def collect_vendor(root, sysroot):
-    collector = Collector(root, "vendor")
-    collect_upstream(collector, sysroot, include_gui=True)
-    collector.finish()
-
-
-def collect_base_libraries(root, sysroot, target):
-    """Licenses of one target's base package: Rust-built and toolchain components."""
+def collect_base_libraries(root, sysroot, target, *, source=None):
+    """Ship notices for the libraries actually distributed for this target."""
+    source = source or sysroot
     collector = Collector(root, "lib-base-" + target)
-    if target == HMOS_TARGET:
-        for name in (
-            "ryu",
-            "libbacktrace",
-            "pcre2",
-            "uriparser",
-            "openssl",
-            "text_backend",
-            "nghttp2",
-            "zstd",
-            "zlib-ng",
-            "brotli",
-            "llhttp",
-            "publicsuffix",
-        ):
-            collector.add(name, "See included documents", license_files(sysroot / "vendor" / name))
-        collect_text_packages(collector, sysroot / "vendor/text_backend")
-        notices = sysroot / "lib" / target / NOTICE_DIRECTORY
-        collector.add("Rust-std-" + target, "See included documents", sorted(notices.iterdir()))
-        collector.finish()
-        return
+    for group in base_vendor(target):
+        for name in BASE_GROUPS.get(group, ()):
+            directory = source / "vendor" / name
+            if name == "liburing":
+                directory /= "2.15"
+            collector.add(name, "See included documents", license_files(directory))
+            if name == "text_backend":
+                collect_text_packages(collector, directory)
+    notices = sysroot / "lib" / target / NOTICE_DIRECTORY
+    collector.add("Rust-std-" + target, "See included documents", sorted(notices.iterdir()))
+    if TARGETS[target]["os"] in ("linux", "windows"):
+        collector.add(
+            "libunwind",
+            "Apache-2.0 WITH LLVM-exception",
+            [sysroot / "lib" / target / "unwind/share/libunwind/LICENSE.TXT"],
+        )
     if linux_compiler_builtins(target):
         collector.add(
             "compiler-rt",
             "Apache-2.0 WITH LLVM-exception",
             [sysroot / "lib" / target / "unwind/share/compiler-rt/LICENSE.TXT"],
         )
-    notices = sysroot / "lib" / target / NOTICE_DIRECTORY
-    collector.add("Rust-std-" + target, "See included documents", sorted(notices.iterdir()))
-    collect_upstream(collector, sysroot, include_gui=False)
+    if target in IOS_TARGETS:
+        for name in ("scoop.terminal", "scoop.readline"):
+            collector.add(name, "See included documents", license_files(source / "src" / name))
     collector.finish()
 
 
@@ -237,38 +218,8 @@ def collect_hmos_native(root, sysroot):
     collector.finish()
 
 
-def collect_ios_libraries(root, sysroot):
-    collector = Collector(root, "ios")
-    for target in IOS_TARGETS:
-        notices = sysroot / "lib" / target / NOTICE_DIRECTORY
-        collector.add("Rust-std-" + target, "See included documents", sorted(notices.iterdir()))
-    for name in (
-        "ryu",
-        "libbacktrace",
-        "openssl",
-        "uriparser",
-        "pcre2",
-        "text_backend",
-        "skia",
-        "zstd",
-        "zlib-ng",
-        "brotli",
-        "llhttp",
-        "nghttp2",
-        "publicsuffix",
-    ):
-        collector.add(name, "See included documents", license_files(sysroot / "vendor" / name))
-    collect_text_packages(collector, sysroot / "vendor/text_backend")
-    collector.add(
-        "Lucide", "ISC and included MIT notices", license_files(sysroot / "src/scoop.icons.lucide")
-    )
-    for name in ("scoop.terminal", "scoop.readline"):
-        collector.add(name, "See included documents", license_files(sysroot / "src" / name))
-    collector.finish()
-
-
-def collect_mingw(root, prefix, component, architecture):
-    collector = Collector(root, component)
+def collect_mingw(root, prefix, component, architecture, *, destination=None):
+    collector = Collector(root, component if destination is None else None, destination=destination)
     collector.add(
         "LLVM-MinGW",
         "See included documents",
@@ -280,15 +231,31 @@ def collect_mingw(root, prefix, component, architecture):
     collector.finish()
 
 
-def collect_gui_libraries(root, sysroot, target):
+def skia_notices(directory, target):
+    files = license_files(directory)
+    if target != HMOS_TARGET:
+        files = [path for path in files if path.name not in HMOS_SKIA]
+    if TARGETS[target]["os"] == "windows":
+        files.extend(
+            directory / name
+            for name in sorted(WINDOWS_SKIA)
+            if "LICENSE" in name and (directory / name).is_file()
+        )
+    return files
+
+
+def collect_gui_libraries(root, sysroot, target, *, source=None):
     """Licenses of one target's GUI package native components."""
+    source = source or sysroot
     collector = Collector(root, "lib-gui-" + target)
     if target in SKIA_TARGETS:
-        collector.add("Skia", "See included documents", license_files(sysroot / "vendor/skia"))
+        collector.add(
+            "Skia", "See included documents", skia_notices(source / "vendor/skia", target)
+        )
         collector.add(
             "Lucide",
             "ISC and included MIT notices",
-            license_files(sysroot / "src/scoop.icons.lucide"),
+            license_files(source / "src/scoop.icons.lucide"),
         )
     if target in LINUX_GNU_TARGETS:
         for directory in sorted((sysroot / "lib" / target / GTK_NOTICE_DIRECTORY).iterdir()):

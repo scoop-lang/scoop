@@ -9,7 +9,9 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import package_toolchain
+import package_component
+import package_sources
+from build_llvm import VERSION
 
 
 class SourceComponentTests(unittest.TestCase):
@@ -26,13 +28,15 @@ class SourceComponentTests(unittest.TestCase):
                 "src/scoop.demo/ios/App.xcodeproj/project.pbxproj",
                 "src/scoop.demo/ios/App.xcodeproj/xcshareddata/xcschemes/App.xcscheme",
                 "native/text_backend/src/lib.rs",
-                "include/scoop_ffi.h",
+                "include/scoop_app.h",
+                "include/scoop_rt.h",
+                "include/scoop_runtime_metadata_v1.h",
                 "share/scoop/examples/catalog.toml",
             )
-            llvm = f"vendor/llvm-project/{package_toolchain.VERSION}"
+            llvm = f"vendor/llvm-project/{VERSION}"
             upstream = (
-                "vendor/demo/source.tar.xz",
-                "vendor/demo/LICENSE",
+                "vendor/ryu/source.tar.xz",
+                "vendor/ryu/LICENSE",
                 f"{llvm}/README.md",
                 f"{llvm}/patches/backend.patch",
             )
@@ -42,7 +46,7 @@ class SourceComponentTests(unittest.TestCase):
                 "src/scoop.demo/ios/App.xcodeproj/xcuserdata/dev.xcuserdatad/UserInterfaceState",
             )
             for name in (*own, *upstream, *local):
-                path = sysroot / name
+                path = (repository / "runtime" if name.startswith("include/") else sysroot) / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(name)
             patch_file = repository / "scripts/patches/lldb-scoop-source-names.patch"
@@ -64,9 +68,13 @@ class SourceComponentTests(unittest.TestCase):
             )
             sources = root / "sources"
             vendor = root / "vendor"
-            with patch.object(package_toolchain, "ROOT", repository):
-                package_toolchain.assemble_sources(sources, args)
-                package_toolchain.assemble_vendor(vendor, args)
+            with patch.object(package_sources, "ROOT", repository):
+                package_component.copy_files(
+                    package_sources.source_files(), sources, package_sources.source_ignores
+                )
+                selected = package_sources.vendor_files("vendor-llvm", args)
+                selected.append((sysroot / "vendor/ryu", Path("vendor/ryu")))
+                package_component.copy_files(selected, vendor)
             for name in own:
                 self.assertEqual((sources / name).read_text(), name)
             for name in local:
@@ -79,9 +87,7 @@ class SourceComponentTests(unittest.TestCase):
                 (vendor / llvm / "patches/lldb-scoop-source-names.patch").read_text(), "LLDB patch"
             )
             self.assertEqual(
-                (
-                    vendor / llvm / f"llvm-project-{package_toolchain.VERSION}.src.tar.xz"
-                ).read_bytes(),
+                (vendor / llvm / f"llvm-project-{VERSION}.src.tar.xz").read_bytes(),
                 archive.read_bytes(),
             )
             self.assertFalse(any(path.name == "older-version.tar.xz" for path in vendor.rglob("*")))

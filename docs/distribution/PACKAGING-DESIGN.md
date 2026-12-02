@@ -1,5 +1,8 @@
 # 发行源码拆分与外部依赖下载目录设计
 
+本文记录早期组件布局的设计背景。现行构建入口、组件划分和索引见[组件构建设计](COMPONENT-BUILD-DESIGN.md)和[发行索引 schema 2](MANIFEST.md)。
+
+
 日期：2026-11-11。状态：源码拆包、共享下载目录、结构化发行索引和独立安装器接入已实现；验收结果见[实施记录](IMPLEMENTATION.md)。
 
 本设计落实两项生产侧改动：将源码发行拆为 `sources`／`vendor`，以及允许打包脚本指定并复用外部依赖的下载目录。安装管理程序名称固定为 `scoop-install`，位于独立仓库；其设计见[安装程序文档](https://github.com/scoop-lang/scoop-install/blob/codex/scoop-install/docs/DESIGN.md)。

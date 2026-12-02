@@ -74,7 +74,15 @@ def prepare(args, build, prefix):
         },
     }
     record = build / "inputs.json"
-    if reusable(record, inputs, [prefix / "include/unwind.h", prefix / "lib/libunwind.a"]):
+    if reusable(
+        record,
+        inputs,
+        [
+            prefix / "include/unwind.h",
+            prefix / "lib/libunwind.a",
+            prefix / "share/libunwind/LICENSE.TXT",
+        ],
+    ):
         print(f"Reusing {args.target} LLVM libunwind: {prefix}", flush=True)
         return
 
@@ -182,7 +190,10 @@ def prepare(args, build, prefix):
     canonical = stage / "lib/libunwind.a"
     if microsoft and (stage / "lib/unwind.lib").is_file():
         shutil.copy2(stage / "lib/unwind.lib", canonical)
-    files = [Path("lib/libunwind.a")]
+    license_path = Path("share/libunwind/LICENSE.TXT")
+    (stage / license_path).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(args.source / "libunwind/LICENSE.TXT", stage / license_path)
+    files = [Path("lib/libunwind.a"), license_path]
     files.extend(
         sorted(path.relative_to(stage) for path in (stage / "include").rglob("*") if path.is_file())
     )

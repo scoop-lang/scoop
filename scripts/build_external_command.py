@@ -4,6 +4,7 @@ import argparse
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 from build_support import ROOT
@@ -39,13 +40,19 @@ def install(binary, sysroot):
     shutil.copy2(binary, commands / binary.name)
 
 
-def main(name, description):
-    parser = argparse.ArgumentParser(description=description)
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("name", choices=["scoop-bundle", "scoop-hmos", "scoop-ios"])
     parser.add_argument("--sysroot", type=Path, default=ROOT / "sysroot")
-    parser.add_argument(
-        "--target-dir", type=Path, default=ROOT.parent / "scoop-work" / name / "cargo"
-    )
+    parser.add_argument("--target-dir", type=Path)
     args = parser.parse_args()
-    binary = build(name, args.target_dir.resolve())
+    if args.name == "scoop-ios" and sys.platform != "darwin":
+        parser.error("scoop-ios requires macOS")
+    target_dir = args.target_dir or ROOT.parent / "scoop-work" / args.name / "cargo"
+    binary = build(args.name, target_dir.resolve())
     install(binary, args.sysroot.resolve())
     print(f"Installed {args.sysroot.resolve() / 'commands' / binary.name}")
+
+
+if __name__ == "__main__":
+    main()

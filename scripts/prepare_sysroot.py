@@ -71,7 +71,10 @@ def target_dependencies(manifest, target):
     ]
 
 
-def cone_order(sysroot, work, target):
+GUI_ROOT_CONES = ("scoop.window", "scoop.graphics")
+
+
+def cone_plan(sysroot, work, target):
     source = sysroot / "src"
     configured = SYSTEM_CONES.get(TARGETS[target]["os"])
     manifests = sorted(
@@ -86,7 +89,7 @@ def cone_order(sysroot, work, target):
     if record.exists():
         saved = json.loads(record.read_text())
         if saved.get("target") == target and saved["inputs"] == inputs:
-            return saved["order"]
+            return saved["plan"]
 
     cones, dependencies = {}, {}
     for path in manifests:
@@ -105,13 +108,24 @@ def cone_order(sysroot, work, target):
         dependencies[name].sort()
     if not cones:
         raise ValueError(f"no Cone manifests under {sysroot / 'src'}")
-    order = []
+    plan = {"order": [], "base": [], "gui": []}
+    gui = set()
     for name in graphlib.TopologicalSorter(dependencies).static_order():
         if name not in cones:
             raise ValueError(f"sysroot dependency {name} has no source Cone")
-        order.append(cones[name])
-    save_record(record, {"target": target, "inputs": inputs, "order": order})
-    return order
+        directory = cones[name]
+        if directory in GUI_ROOT_CONES or any(
+            dependency in gui for dependency in dependencies[name]
+        ):
+            gui.add(name)
+        plan["order"].append(directory)
+        plan["gui" if name in gui else "base"].append(directory)
+    save_record(record, {"target": target, "inputs": inputs, "plan": plan})
+    return plan
+
+
+def cone_order(sysroot, work, target):
+    return cone_plan(sysroot, work, target)["order"]
 
 
 def publish_files(source, destination, files, record):
@@ -160,23 +174,30 @@ def prepare_headers(runtime_root, sysroot):
 
 
 def runtime(args, work, environment, native, enable_gc_stress=False, enable_startup_stats=False):
-    command = [
-        "cargo",
-        "run",
-        "--quiet",
-        "--release",
-        "--locked",
-        "--manifest-path",
-        str(ROOT / "scripts/runtime_builder/Cargo.toml"),
-        "--target-dir",
-        environment.get("CARGO_TARGET_DIR", str(work / "rust")),
-        "--",
+    builder = args.runtime_builder
+    command = (
+        [str(builder)]
+        if builder
+        else [
+            "cargo",
+            "run",
+            "--quiet",
+            "--release",
+            "--locked",
+            "--manifest-path",
+            str(ROOT / "scripts/runtime_builder/Cargo.toml"),
+            "--target-dir",
+            environment.get("CARGO_TARGET_DIR", str(work / "rust")),
+            "--",
+        ]
+    )
+    command += [
         "--target",
         args.target,
         "--runtime-root",
         str(args.runtime_root),
         "--vendor-root",
-        str(args.sysroot / "vendor"),
+        str(args.source_sysroot / "vendor"),
         "--cache-dir",
         str(args.cache_dir),
         *native,
@@ -202,14 +223,26 @@ def runtime(args, work, environment, native, enable_gc_stress=False, enable_star
     )
 
 
-def build_cones(sysroot, target, names, binaries, work, cache, jobs, environment, *, native=()):
+def build_cones(
+    sysroot,
+    target,
+    names,
+    binaries,
+    work,
+    cache,
+    jobs,
+    environment,
+    *,
+    native=(),
+    source_sysroot=None,
+):
     for name in names:
         print(f"Building {name} for {target}", flush=True)
         subprocess.run(
             [
                 binaries[0],
                 "build",
-                sysroot / "src" / name,
+                (source_sysroot or sysroot) / "src" / name,
                 "--release",
                 "--jobs",
                 str(jobs),
@@ -240,6 +273,13 @@ def main():
     parser.add_argument("--scoop", type=Path)
     parser.add_argument("--scoopc", type=Path)
     parser.add_argument("--sysroot", type=Path, default=ROOT / "sysroot")
+    parser.add_argument(
+        "--source-sysroot", type=Path, help="Cone and vendor source root; defaults to --sysroot"
+    )
+    parser.add_argument(
+        "--runtime-builder", type=Path, help="Use the prebuilt host runtime builder"
+    )
+    parser.add_argument("--part", choices=("base", "gui"))
     parser.add_argument("--runtime-root", type=Path, default=ROOT / "runtime")
     parser.add_argument("--work-dir", type=Path)
     parser.add_argument("--cache-dir", type=Path)
@@ -258,6 +298,7 @@ def main():
     if not args.runtime_only and args.scoop is None:
         parser.error("--scoop is required unless --runtime-only is used")
     args.sysroot = args.sysroot.resolve()
+    args.source_sysroot = (args.source_sysroot or args.sysroot).resolve()
     args.runtime_root = args.runtime_root.resolve()
     work = (args.work_dir or ROOT / "tmp/sysroot" / args.target).resolve()
     work.mkdir(parents=True, exist_ok=True)
@@ -279,23 +320,30 @@ def main():
         if value is not None:
             native.extend([flag, str(value)])
 
-    prepare_headers(args.runtime_root, args.sysroot)
+    if args.part != "gui":
+        prepare_headers(args.runtime_root, args.sysroot)
     if not args.runtime_only:
         scoop = args.scoop.resolve()
         scoopc = (
             args.scoopc or scoop.with_name("scoopc.exe" if os.name == "nt" else "scoopc")
         ).resolve()
+        names = cone_plan(args.source_sysroot, work, args.target)[args.part or "order"]
+        if not names:
+            parser.error(f"{args.target} provides base libraries only")
         build_cones(
             args.sysroot,
             args.target,
-            cone_order(args.sysroot, work, args.target),
+            names,
             [scoop, scoopc],
             work,
             args.cache_dir,
             args.jobs,
             environment,
             native=native,
+            source_sysroot=args.source_sysroot,
         )
+    if args.part == "gui":
+        return
     for enable_gc_stress in (False, True):
         for enable_startup_stats in (False, True):
             runtime(args, work, environment, native, enable_gc_stress, enable_startup_stats)

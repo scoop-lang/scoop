@@ -96,12 +96,9 @@ for scoop_target in $scoop_targets; do
     # GUI Cones are documented only when the target's lib-gui package is installed.
     scoop_gui_plan="$scoop_plan/$scoop_target.gui.list"
     if [ -f "$scoop_gui_plan" ]; then
-        IFS= read -r scoop_gui_cone < "$scoop_gui_plan"
-        if [ -f "$scoop_root/lib/$scoop_target/$scoop_gui_cone.slib" ]; then
-            while IFS= read -r scoop_cone; do
-                set -- "$@" "$scoop_root/src/$scoop_cone/Cone.toml"
-            done < "$scoop_gui_plan"
-        fi
+        while IFS= read -r scoop_cone; do
+            set -- "$@" "$scoop_root/src/$scoop_cone/Cone.toml"
+        done < "$scoop_gui_plan"
     fi
     "$scoop_root/bin/scoop" "$@" --jobs "$scoop_jobs" --target "$scoop_target" \
         --sysroot "$scoop_root" --scoopc "$scoop_root/bin/scoopc" \
