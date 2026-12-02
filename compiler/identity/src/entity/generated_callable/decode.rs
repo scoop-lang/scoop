@@ -118,6 +118,10 @@ pub enum DecodedGeneratedCallableKey {
         annotation: DecodedPersistentId<crate::PersistentAnnotationId>,
         parent: crate::DecodedCallableTemplateOwner,
     },
+    FieldReader {
+        cone: DecodedPersistentId<crate::ConeIdentity>,
+        function: DecodedPersistentId<PersistentFunctionId>,
+    },
     TestEntry {
         cone: DecodedPersistentId<crate::ConeIdentity>,
     },
@@ -215,6 +219,10 @@ impl DecodedGeneratedCallableKey {
                         .map_err(GeneratedCallableResolutionError::Reference)?,
                 }
             }
+            Self::FieldReader { cone, function } => GeneratedCallableKey::FieldReader {
+                cone: resolve_id(resolver, cone)?,
+                function: resolve_id(resolver, function)?,
+            },
             Self::TestEntry { cone } => GeneratedCallableKey::TestEntry {
                 cone: resolve_id(resolver, cone)?,
             },
@@ -320,6 +328,9 @@ impl DecodedGeneratedCallableKey {
 impl WireEncode for DecodedGeneratedCallableKey {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
         match self {
+            Self::FieldReader { cone, function } => {
+                encode_two_value_sum(encoder, 20, cone, function)
+            }
             Self::TestEntry { cone } => encode_value_sum(encoder, 17, cone),
             Self::AnnotationDescription { annotation, parent } => {
                 encode_two_value_sum(encoder, 18, annotation, parent)
@@ -384,6 +395,13 @@ impl WireDecode for DecodedGeneratedCallableKey {
     fn decode(decoder: &mut Decoder<'_>) -> Result<Self, WireError> {
         let (fields, tag) = decode_sum_header(decoder)?;
         match tag {
+            20 => {
+                expect_sum_length(decoder, fields, 3)?;
+                Ok(Self::FieldReader {
+                    cone: decoder.field(1, DecodedPersistentId::decode)?,
+                    function: decoder.field(2, DecodedPersistentId::decode)?,
+                })
+            }
             17 => decode_id_variant(decoder, fields, |cone| Self::TestEntry { cone }),
             18 => {
                 expect_sum_length(decoder, fields, 3)?;
@@ -619,7 +637,7 @@ fn encode_value_sum(
     value.encode(encoder)
 }
 
-fn encode_two_value_sum(
+pub(super) fn encode_two_value_sum(
     encoder: &mut Encoder,
     tag: u64,
     first: &impl WireEncode,

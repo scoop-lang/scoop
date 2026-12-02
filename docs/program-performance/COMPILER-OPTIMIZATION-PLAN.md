@@ -156,6 +156,14 @@ fun readOrPublish(x: Long, publish: Boolean): Long {
 
 以 `d2f1167d0` 为基线，macOS ARM64 的 `readOrPublish` 及其内联进热循环的副本都只在发布分支保留一个 `ClassAlloc`。两百万次循环从不发布时，整程序分配 48000208 → 208 B，minor 从 45 → 0 次。每次发布时两边均分配 48000248 B，均有 45 次 minor。两种输入的校验和都为 1999999000000。预热后十一组交错运行的端到端中位数分别为 7.31 → 3.91 ms 和 7.33 → 7.36 ms。程序 text 191648 → 191652 B，一次独立冷编译为 5.92 → 8.60 s。带 String 字段的用例在物化分配点保留这个引用根，之后填充的是恢复后的引用。定向 moving／minor、异常前的计数器更新和发布后的别名写入均通过。[条件发布基准](../../tests/benchmarks/allocation/conditional.scoop) · [根与物化分支检查](../../tests/fixtures/compiler-correctness/optimization/lowering/partial-escape/inspect.py)
 
+### 跨函数按字段传参的实施结果
+
+release 在常规内联之后检查仍保留的 Strong 直调。普通 class 在调用方来源唯一、没有 release hook，字段已写入，且对象的最后一种整值用途是该实参时，为只读这些字段的普通函数生成内部入口。传入的字段按声明顺序排列。递归向自身转交同一对象时，只传这些值。原函数仍供持有真实对象的调用者使用。预编译正文能看见简单 getter 时可还原字段投影；不透明的外部构造器仍执行。[调用点与读者判定](../../compiler/mir-lower/src/optimization/field_readers.rs) · [内部入口](../../compiler/mir-lower/src/optimization/field_readers/materialize.rs)
+
+以 `6b6433591` 为基线，普通的只读 helper 已被原内联器展开，一百万轮几乎没有分配。另一组以运行期深度递归读取两个 Long，原 release 仍逐轮分配 `Pair`。macOS ARM64 上固定 argv[0]，新旧程序校验和均为 32767435616。整程序分配 32000160 → 160 B，minor 次数 30 → 0。预热后 21 组交错运行的中位数 8.01 → 7.48 ms，程序 text 为 191752 → 191560 B。独立冷编译各一次为 8.97 → 9.02 s。普通入口签名和公开 ABI 保留；MIR／LIR identity-foundation 分别升至 11／16。[递归工作负载](../../tests/benchmarks/allocation/field-reader.scoop)
+
+预编译 provider 分别以 debug、release 产出，release consumer 使用相同的已发布普通正文。调用方能看见 `Pair<String>` 构造时，本 Cone 与外部只读 helper 的入口分别只收 String，以及 Long 和 String；字段在递归和 moving／minor GC 后读回正确。局部 Holder 的字段可继续传播。返回原对象、保存到全局、把内层对象放入已发布 Holder 的三条路径保留真实分配，发布后经别名修改可见。普通外部 class 的构造正文不可见时，仍分配对象并且执行一次构造副作用。[预编译与身份专测](../../tests/fixtures/compiler-correctness/optimization/calls/field-readers/consumer/src/main.scoop)
+
 ## 循环、模式匹配、协程与反馈优化
 
 | 优化 | 第一步与实现位置 | 验收 |

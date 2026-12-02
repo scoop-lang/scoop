@@ -7,6 +7,7 @@ mod array_fields;
 mod constants;
 mod dispatch;
 mod enum_values;
+mod field_readers;
 mod flow;
 mod graph;
 mod inline;
@@ -220,6 +221,41 @@ fn run_with_intrinsics(
         enum_values::run(module);
     }
     if options.allocation_elision {
+        if let Some(inliner) = &mut inliner {
+            let first = module.functions.len();
+            let rewritten = field_readers::run(module, inliner, &mut registry);
+            if module.functions.len() > first {
+                let workers = (0..module.functions.len())
+                    .map(|i| i >= first)
+                    .collect::<Vec<_>>();
+                inliner.run(
+                    module,
+                    selected,
+                    &dispatch,
+                    &workers,
+                    &mut registry,
+                    observer.as_ref(),
+                );
+                if has_intrinsics {
+                    intrinsics::normalize_selected(
+                        module,
+                        selected,
+                        required,
+                        &dispatch,
+                        inliner,
+                        &mut registry,
+                        workers,
+                    );
+                }
+                allocation::run(
+                    module,
+                    &rewritten,
+                    &mut registry,
+                    observer.as_ref(),
+                    Some(inliner),
+                );
+            }
+        }
         allocation::sink_conditional(module, &mut registry, observer.as_ref(), inliner.as_ref());
         array_fields::run(module);
         value_fields::run(module, &mut registry);

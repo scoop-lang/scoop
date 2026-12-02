@@ -102,12 +102,22 @@ impl LocalValueRegistry {
         owner: hir::CallableMaterialization,
         params: &[mir::Param],
     ) {
+        self.record_generated_parameters(function, owner, params, true);
+    }
+
+    pub(super) fn record_generated_parameters(
+        &mut self,
+        function: mir::FunctionId,
+        owner: hir::CallableMaterialization,
+        params: &[mir::Param],
+        has_receiver: bool,
+    ) {
         for (index, param) in params.iter().enumerate() {
-            let selector = if index == 0 {
+            let selector = if has_receiver && index == 0 {
                 hir::LocalValueSelector::This
             } else {
                 hir::LocalValueSelector::Parameter {
-                    declaration_index: u32::try_from(index - 1)
+                    declaration_index: u32::try_from(index - usize::from(has_receiver))
                         .expect("one generated callable cannot exhaust parameter indices"),
                 }
             };

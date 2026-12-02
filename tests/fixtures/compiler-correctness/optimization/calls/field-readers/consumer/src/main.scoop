@@ -1,0 +1,55 @@
+package dev.optimization.consumer
+import dev.optimization.reader.*
+
+var published: Pair<String>? = None
+class Holder(val value: Pair<String>)
+var held: Holder? = None
+
+fun readLocal(p: Pair<String>, depth: Long): String {
+    if (depth == 0L) { gcCollect(); return p.text }
+    val value = readLocal(p, depth - 1L)
+    if (value !== p.text) throw IllegalStateException()
+    return value
+}
+
+fun save(p: Pair<String>, depth: Long) {
+    if (depth == 0L) { published = Some(p); return }
+    save(p, depth - 1L)
+}
+
+fun retain(p: Pair<String>, depth: Long) {
+    if (depth == 0L) { held = Some(Holder(p)); return }
+    retain(p, depth - 1L)
+}
+
+fun freshLocal(s: String, depth: Long): String = readLocal(Pair<String>(7L, s), depth)
+fun freshAcross(s: String, depth: Long): Long = readAcross(Pair<String>(10L, s), depth)
+fun freshReturned(s: String, depth: Long): Pair<String> = returned(Pair<String>(12L, s), depth)
+fun nestedLocal(s: String, depth: Long): String {
+    val holder = Holder(Pair<String>(0L, s))
+    return readLocal(holder.value, depth)
+}
+fun opaqueConstructor(s: String, depth: Long): String = readRemote(Remote(s), depth)
+fun freshSaved(s: String, depth: Long) { save(Pair<String>(31L, s), depth) }
+fun freshNested(s: String, depth: Long) { retain(Pair<String>(42L, s), depth) }
+fun main(args: Array<String>): Int {
+    val s = f"root-${args.size}"
+    val depth = args.size + 3L
+    if (freshLocal(s, depth) !== s) return 1
+    if (freshAcross(s, depth) != s.byteLength + depth * 10L) return 2
+    val p = freshReturned(s, depth)
+    if (p.text !== s || returned(p, depth) !== p) return 3
+    freshSaved(s, depth)
+    freshNested(s, depth)
+    gcCollect()
+    val saved = when (published) { case Some(val v) -> v; case None -> return 4 }
+    if (saved.x != 31L || saved.text !== s) return 5
+    val inner = when (held) { case Some(val h) -> h.value; case None -> return 6 }
+    if (inner.x != 42L || inner.text !== s || inner === saved) return 7
+    save(inner, depth)
+    inner.x = 81L
+    if (when (published) { case Some(val v) -> v.x != 81L; case None -> true }) return 8
+    if (nestedLocal(s, depth) !== s || opaqueConstructor(s, depth) !== s || constructions != 1L) return 9
+    println("field readers")
+    return 0
+}

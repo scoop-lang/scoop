@@ -131,6 +131,38 @@ impl Session {
         }
     }
 
+    pub(super) fn reader_template<'a>(
+        &'a self,
+        module: &'a mir::Module,
+        callee: mir::Callee,
+    ) -> Option<&'a mir::Function> {
+        match callee {
+            mir::Callee::User(id) if !self.protocol[index(id)] => Some(&module.functions[id]),
+            mir::Callee::Monomorphized(id) => {
+                Some(&module.functions[module.meta.instances[id].function])
+            }
+            mir::Callee::External(id) => self.imported.functions.get(&id),
+            _ => None,
+        }
+    }
+
+    pub(super) fn register_reader(&mut self, module: &mir::Module, id: mir::FunctionId) {
+        let function = &module.functions[id];
+        let size = policy::function_cost(&module.structs, function).size;
+        let template = self.templates.alloc(function.clone());
+        assert_eq!(id, template);
+        self.protocol.push(false);
+        self.executable.push(true);
+        if !policy::supported_blocks(function.body.blocks.iter().map(|(_, b)| b)) {
+            self.exceptional.insert(Target::Local(id));
+        }
+        self.summaries.push(OnceCell::new());
+        self.callers.push(CallerState {
+            growth: policy::Growth::new(size, 128),
+            ancestry: vec![vec![Target::Local(id)]; function.body.blocks.len()],
+        });
+    }
+
     pub(super) fn run(
         &mut self,
         module: &mut mir::Module,

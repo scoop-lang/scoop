@@ -6,6 +6,8 @@
 
 值类型布局、GC 安全点、逃逸分析及后续 MIR 优化的实测基线、交付顺序与验收样例见[编译器优化实施计划](COMPILER-OPTIMIZATION-PLAN.md)。
 
+- 只读递归 helper 可用字段承接新对象。一百万轮的实测分配从 32000160 B 降至 160 B，返回或保存原引用的路径保留对象身份。[预编译验证与测量](COMPILER-OPTIMIZATION-PLAN.md#跨函数按字段传参的实施结果)
+
 - 循环外的整数和普通 enum 的互斥判定可合成 MIR／LIR switch。六路 JSON getter 和稀疏整数已由 LLVM 生成高效分派；循环内候选在组合负载上有可复现的回退，保留原 lowering。[机器码、根与对照](COMPILER-OPTIMIZATION-PLAN.md#循环外的-when-多路分派)
 
 - 有 guard 的 when 共用模式及 guard 失败的后继。六个 guard 的 release MIR 从 385 块降到 31 块，机器函数从 256 降到 252 B。[源码顺序及测量](COMPILER-OPTIMIZATION-PLAN.md#when-的-guard-后继共享)

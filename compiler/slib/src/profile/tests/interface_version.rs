@@ -31,10 +31,10 @@ fn mir_type_bridge_v22_encodes_struct_fields_and_layout_policy() {
 }
 
 #[test]
-fn mir_foundation_v10_encodes_gc_leaf_function_pointer_identity() {
+fn mir_foundation_v11_encodes_field_readers() {
     assert_retired_version(
         mir_identity_foundation_capability(),
-        10,
+        11,
         MemberPurposeSet::COMPILE_AND_LINK,
         &[ArtifactCapabilityProfile::CROSS_CONE_GENERIC],
     );
@@ -124,10 +124,10 @@ fn hir_foundation_v11_encodes_gc_leaf_function_pointer_identity() {
 }
 
 #[test]
-fn lir_foundation_v15_retires_physical_safepoint_registration() {
+fn lir_foundation_v16_encodes_field_readers() {
     assert_retired_version(
         lir_identity_foundation_capability(),
-        15,
+        16,
         MemberPurposeSet::COMPILE_AND_LINK,
         &[ArtifactCapabilityProfile::CROSS_CONE_GENERIC],
     );

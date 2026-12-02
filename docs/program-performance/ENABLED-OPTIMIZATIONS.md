@@ -12,6 +12,7 @@
 
 | 已采纳方案 | 开启条件 | 适用范围与主要限制 |
 | --- | --- | --- |
+| [跨函数按字段传参](COMPILER-OPTIMIZATION-PLAN.md#跨函数按字段传参的实施结果) | release 默认 | 对已初始化且尚未发布的新建 class，在仍保留的只读 Strong 直调前消去分配。支持直接递归和预编译普通正文。 |
 | [循环外的 when 多路分派](COMPILER-OPTIMIZATION-PLAN.md#循环外的-when-多路分派) | release 默认 | 对同一未取址局部的至少三个互斥整数常量或代数 enum tag，保留全部后继并交给 LLVM 分派。 |
 | [when 的 guard 后继共享](COMPILER-OPTIMIZATION-PLAN.md#when-的-guard-后继共享) | 全部 profile | 一个 arm 的模式失败和 guard 失败都进入同一份后续决策，绑定与 guard 副作用按源码顺序执行。 |
 | [协程 frame 槽复用](COMPILER-OPTIMIZATION-PLAN.md#协程-frame-槽复用的实施结果) | 所有 profile，新目标 ABI 下重建 | 不同时存活的同类型值共享字段。按状态恢复并清空共享引用槽，Context mark 保留独立清理。 |
