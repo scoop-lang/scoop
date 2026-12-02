@@ -7,20 +7,25 @@ use crate::{Args, cache, config, deploy::Plan, target::Target};
 #[test]
 fn existing_binary_requires_target_config_and_rejects_build_options() {
     assert!(Args::try_parse_from(["bundle", "--executable", "app"]).is_err());
-    assert!(
-        Args::try_parse_from([
-            "bundle",
-            "--executable",
-            "app",
-            "--config",
-            "Bundle.toml",
-            "--target",
-            "aarch64-apple-darwin",
-            "--profile",
-            "release"
-        ])
-        .is_err()
-    );
+    for [option, value] in [
+        ["--profile", "release"],
+        ["--macos-deployment-target", "15.0"],
+    ] {
+        assert!(
+            Args::try_parse_from([
+                "bundle",
+                "--executable",
+                "app",
+                "--config",
+                "Bundle.toml",
+                "--target",
+                "aarch64-apple-darwin",
+                option,
+                value,
+            ])
+            .is_err()
+        );
+    }
     assert!(
         Args::try_parse_from([
             "bundle",

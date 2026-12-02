@@ -20,6 +20,8 @@ scoop bundle --executable ./dist/editor --target aarch64-apple-darwin \
   --config packaging/Bundle.toml --format app
 ```
 
+macOS 项目模式的 `--macos-deployment-target` 同时设置主程序和 `.app` 的最低系统版本，优先于 `tool.bundle.macos.minimum-system-version`。包内附加的 framework、dylib 和可执行文件也须支持该版本。
+
 项目配置位于 `Cone.toml` 的 `[tool.bundle]`，也可以仅声明 `config = "packaging/Bundle.toml"`。独立文件仍使用 `[bundle]` 表；已有程序模式必须提供 name、version、identifier。命令行 `--config` 选择完整外置配置，相对文件路径以该配置文件所在目录为基准。
 
 项目入口消费当前配套包管理器的 `pm members --json` 协议 11，选定一个 executable Cone 并读取其 metadata 和 `tool.bundle` 配置；构建仍交给同一 Scoop 工具链。macOS 自动接收构建 JSON 中的 Swift resource bundle，并按原名放入 `Contents/Resources`，包含来自静态库的资源。已有程序模式用 `bundle.files` 显式声明这些资源。

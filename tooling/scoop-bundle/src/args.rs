@@ -46,7 +46,7 @@ pub struct Args {
     pub profile: Option<Profile>,
     #[arg(long)]
     pub target: Option<String>,
-    /// Minimum macOS version to pass to the project build.
+    /// Minimum macOS version for the project executable and app bundle.
     #[arg(long, conflicts_with = "executable", value_name = "VERSION")]
     pub macos_deployment_target: Option<String>,
     #[arg(long)]
