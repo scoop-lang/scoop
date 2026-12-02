@@ -101,6 +101,8 @@
 
 ## JSON 与 DTO
 
+新增数值 UI 使用 `NumberBoxState(Binding<Double?>, NumberBoxOptions(...))` 和 `numberBox(state) { ... }`。范围／整数／步长在 options 中定义，editor 是唯一文本草稿，commit／stepBy 回读业务绑定，失败保留草稿；reset 明确恢复显示。输入、禁用、只读和拒绝绑定的运行示例位于组件 Gallery，完整入口见 [WinUI 组件 API](../../../docs/ui/winui/API.md)。
+
 从 `json/typed` 复制实际的 companion 声明：
 
 ```scoop

@@ -46,6 +46,9 @@ import scoop.ui.component.sidebarInput as appendSidebarInput
 
 /** Collects one ordered child sequence; members append exactly once. */
 public open class ChildrenBuilder internal constructor() {
+    public fun numberBox(state: NumberBoxState, configure: NumberBoxBuilder.() -> Unit = {}) {
+        add(makeNumberBox(state, configure))
+    }
     public fun bubble(content: String, configure: BubbleBuilder.() -> Unit = {}) {
         add(makeBubble(conversationText(content), configure))
     }
@@ -254,7 +257,7 @@ public open class ChildrenBuilder internal constructor() {
     ) {
         add(appendNavigationMenuLink(content, onNavigate, configure))
     }
-    public fun <T: Equals<T>> combobox(
+    public fun <T : Equals<T>> combobox(
         value: Binding<T?>,
         choices: ChoiceSource<T>,
         query: TextEditorState,
@@ -262,7 +265,7 @@ public open class ChildrenBuilder internal constructor() {
     ) {
         add(appendCombobox(value, choices, query, configure))
     }
-    public fun <T: Equals<T>> combobox(
+    public fun <T : Equals<T>> combobox(
         value: Binding<Array<T>>,
         choices: ChoiceSource<T>,
         query: TextEditorState,
@@ -270,7 +273,7 @@ public open class ChildrenBuilder internal constructor() {
     ) {
         add(appendCombobox(value, choices, query, configure))
     }
-    public fun <T: Equals<T>> combobox(
+    public fun <T : Equals<T>> combobox(
         value: Binding<T?>,
         choices: Array<Choice<T>>,
         query: TextEditorState,
@@ -278,7 +281,7 @@ public open class ChildrenBuilder internal constructor() {
     ) {
         add(appendCombobox(value, choices, query, configure))
     }
-    public fun <T: Equals<T>> combobox(
+    public fun <T : Equals<T>> combobox(
         value: Binding<Array<T>>,
         choices: Array<Choice<T>>,
         query: TextEditorState,
@@ -295,13 +298,13 @@ public open class ChildrenBuilder internal constructor() {
         add(makeCommand(source, query, configure))
     }
 
-    public fun <T: Equals<T>> select(
+    public fun <T : Equals<T>> select(
         value: Binding<T?>,
         configure: SelectBuilder<T>.() -> Unit = {}
     ) {
         add(makeSelect(value, [], configure))
     }
-    public fun <T: Equals<T>> select(
+    public fun <T : Equals<T>> select(
         value: Binding<T?>,
         choices: Array<Choice<T>>,
         configure: SelectBuilder<T>.() -> Unit = {}
@@ -388,7 +391,7 @@ public open class ChildrenBuilder internal constructor() {
     ) {
         add(makePagination(page, pageCount, configure))
     }
-    public fun <T: Equals<T>> tabs(
+    public fun <T : Equals<T>> tabs(
         selected: Binding<T?>,
         configure: TabsBuilder<T>.() -> Unit = {}
     ) {
@@ -547,19 +550,19 @@ public open class ChildrenBuilder internal constructor() {
         add(makeInputGroup(configure))
     }
 
-    public fun <T: Equals<T>> radioGroup(
+    public fun <T : Equals<T>> radioGroup(
         selected: Binding<T?>,
         configure: RadioGroupBuilder<T>.() -> Unit = {}
     ): Unit {
         add(makeRadioGroup(selected, configure))
     }
-    public fun <T: Equals<T>> toggleGroup(
+    public fun <T : Equals<T>> toggleGroup(
         selected: Binding<T?>,
         configure: ToggleGroupBuilder<T>.() -> Unit = {}
     ): Unit {
         add(makeToggleGroup(ToggleGroupSelection.Single(selected), configure))
     }
-    public fun <T: Equals<T>> toggleGroup(
+    public fun <T : Equals<T>> toggleGroup(
         selected: Binding<Array<T>>,
         configure: ToggleGroupBuilder<T>.() -> Unit = {}
     ): Unit {
@@ -840,13 +843,13 @@ public open class ChildrenBuilder internal constructor() {
     ): Unit {
         add(makeCollapsible(open, content, configure))
     }
-    public fun <T: Equals<T>> accordion(
+    public fun <T : Equals<T>> accordion(
         selected: Binding<T?>,
         configure: AccordionBuilder<T>.() -> Unit = {}
     ): Unit {
         add(makeAccordion(selected, configure))
     }
-    public fun <T: Equals<T>> accordion(
+    public fun <T : Equals<T>> accordion(
         selected: Binding<Array<T>>,
         configure: AccordionBuilder<T>.() -> Unit = {}
     ): Unit {

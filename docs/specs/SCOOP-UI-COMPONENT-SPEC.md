@@ -1475,3 +1475,13 @@ KeepVisible 默认保留吸顶区下方第一实际阅读行的 key 和项内偏
 祖先背景不透明，正文与祖先在同一轨道和裁剪范围内绘制；吸顶区提供边界分隔。选择背景沿 Table 使用主题的 muted 表面，保持默认及自定义单元格正文色可读。主题的密度、RTL、减少动画与默认文字样式共同生效。静态标题、错误描述和自定义内容保留原可访问性身份。
 
 展开箭头、选择和 hover 使用现有 Animatable；结构变更只对新出现或重排的实际挂载行过渡，折叠行立即退出输入与语义，不保留可点击的旧行副本。滚动新挂载行和吸顶位置不做追赶动画，减少动画立即收束；静止时不持续提交动画帧。
+
+## 55. NumberBox
+
+`NumberBoxState(value: Binding<Double?>, options: NumberBoxOptions = NumberBoxOptions())` 持有原数值绑定和唯一的 TextEditorState editor；error 是可观察的显式提交错误。数值为有限 Double；integers=true 要求没有小数部分，不承诺全部 Long 精度。options 提供 minimum／maximum=None、step=1、largeStep=10、required=false、integers=false，以及明确的 parse／format 函数。边界有限有序，步长有限且为正；整数模式的边界和步长为整数。
+
+`numberBox(state, configure: NumberBoxBuilder.() -> Unit = {}): View` 与 ChildrenBuilder 同名成员共用构造实现。NumberBoxProps／builder 提供 label／placeholder／description、enabled=true、readOnly=false、invalid=false、spinButtons=true、commitOnBlur=true、fonts／theme=None、inputStyle／buttonStyle、focus、labelTarget、semantics、onValueChange 和 key。输入正文与步进按钮组成同一 InputGroup，保留一份输入宿主、撤销和 IME 连接；默认按钮在逻辑 End。
+
+commit 解析完整已提交草稿，空文本按 required 判断；非法、越界或 Binding 拒绝均保留草稿和原值。reset 用原绑定重新格式化，composition 时拒绝。外部有限值变化仅在非编辑且非 composition 期间同步草稿，不自行夹取或改写外部值。解析器只在提交／步进执行，不能在 render／measure／scene 中运行。
+
+stepBy(direction: Int, large: Boolean=false) 接受 -1／1，读取当前草稿并计算一次候选，再夹到边界并一次提交；空值以 0 为起点。数值溢出局部饱和到实际边界或有限 Double 极值。所有提交回读 Binding，只有实际采纳的变化才通知 onValueChange。Up／Down 使用小步长，PageUp／PageDown 使用大步长；composition、系统修饰键、禁用、只读不调整。按住按钮使用一个原生 deadline，释放、取消、移出、第二触点、失活、禁用和卸载收尾，不补触发迟到动作。

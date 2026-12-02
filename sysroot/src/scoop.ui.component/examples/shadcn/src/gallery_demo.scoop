@@ -17,6 +17,7 @@ internal fun galleryDemo(model: GalleryModel, value: Demo): View = when (value) 
             { scope -> ConversationApplication(model.appConversation, scope) }
         )
     case Button -> controlDemo(model, ControlDemo.Button)
+    case NumberBox -> numberBoxExamples(model.numberBoxes, model.source)
     case Input -> controlDemo(model, ControlDemo.Input)
     case Checkbox -> controlDemo(model, ControlDemo.Checkbox)
     case Badge -> badgeExamples(model)

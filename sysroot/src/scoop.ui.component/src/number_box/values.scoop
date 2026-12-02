@@ -1,0 +1,74 @@
+package scoop.ui.component
+
+import scoop.graphics.text.FontCollection
+import scoop.ui.*
+import scoop.ui.style.*
+
+public class NumberBoxProps public constructor(
+    public val state: NumberBoxState,
+    public val label: String = "",
+    public val placeholder: String = "",
+    public val description: String = "",
+    public val enabled: Boolean = true,
+    public val readOnly: Boolean = false,
+    public val invalid: Boolean = false,
+    public val spinButtons: Boolean = true,
+    public val commitOnBlur: Boolean = true,
+    public val fonts: FontCollection? = None,
+    public val theme: ThemeSource? = None,
+    public val inputStyle: TextFieldStyle = textFieldStyle(),
+    public val buttonStyle: ButtonStyle = buttonStyle(),
+    public val focus: FocusOptions = FocusOptions(),
+    public val labelTarget: FieldTarget? = None,
+    public val semantics: ComponentSemantics = ComponentSemantics(),
+    public val onValueChange: (Double?) -> Unit = { _ -> Unit }
+) {
+    internal val mutable: Boolean get() = enabled && !readOnly
+}
+
+public class NumberBoxBuilder internal constructor() {
+    public var label: String = ""
+    public var placeholder: String = ""
+    public var description: String = ""
+    public var enabled: Boolean = true
+    public var readOnly: Boolean = false
+    public var invalid: Boolean = false
+    public var spinButtons: Boolean = true
+    public var commitOnBlur: Boolean = true
+    public var fonts: FontCollection? = None
+    public var theme: ThemeSource? = None
+    public var inputStyle: TextFieldStyle = textFieldStyle()
+    public var buttonStyle: ButtonStyle = buttonStyle()
+    public var focus: FocusOptions = FocusOptions()
+    public var labelTarget: FieldTarget? = None
+    public var semantics: ComponentSemantics = ComponentSemantics()
+    public var onValueChange: (Double?) -> Unit = { _ -> Unit }
+    public var key: ViewKey = ViewKey.Position
+    public fun inputStyle(configure: TextFieldStyleBuilder.() -> Unit) {
+        inputStyle = inputStyle.copy(configure)
+    }
+    public fun buttonStyle(configure: ButtonStyleBuilder.() -> Unit) {
+        buttonStyle = buttonStyle.copy(configure)
+    }
+    public fun focus(configure: FocusOptionsBuilder.() -> Unit) {
+        focus = focus.copy(configure)
+    }
+    internal fun snapshot(state: NumberBoxState): NumberBoxProps = NumberBoxProps(
+        state, label, placeholder, description, enabled, readOnly, invalid,
+        spinButtons, commitOnBlur, fonts, theme, inputStyle, buttonStyle,
+        focus, labelTarget, semantics, onValueChange
+    )
+}
+
+public fun numberBox(state: NumberBoxState, configure: NumberBoxBuilder.() -> Unit = {}): View =
+    makeNumberBox(state, configure)
+
+internal fun makeNumberBox(state: NumberBoxState, configure: NumberBoxBuilder.() -> Unit): View {
+    val builder = NumberBoxBuilder()
+    builder.configure()
+    return component(
+        builder.snapshot(state),
+        { props, scope -> NumberBox(props, scope) },
+        builder.key
+    )
+}
