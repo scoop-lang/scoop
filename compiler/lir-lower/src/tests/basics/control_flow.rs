@@ -213,11 +213,10 @@ fn while_becomes_basic_blocks() {
       fun @scoop$1$cb$a59ba8328a87a3c09df1111305261ccbca23796630e0ce6dea24e3ae106f48ca() -> void
         local %0 n: i32
       block entry
-        poll managed-void-target0 sp<managed-poll:0> live=[]
         store integer<Int>(0x00000000) -> local0
         br @while.cond.1
       block while.cond.1
-        poll managed-void-target0 sp<managed-poll:1> live=[]
+        poll managed-void-target0 sp<managed-poll:0> live=[]
         t0 = integer_compare_Less<Int> local0, integer<Int>(0x00000003) : i1
         cbr t0 then @while.body.2 else @while.exit.3
       block while.body.2
@@ -708,6 +707,7 @@ fn loop_header_poll_carries_live_managed_root() {
     lir::CanonicalLirFoundation::from_module(&module)
         .expect("lowered callable and safepoint identities must project canonically");
     let function = &module.functions[0];
+    assert_eq!(managed_poll_block_names(function), vec!["while.cond"]);
     let header = function
         .blocks
         .values()
