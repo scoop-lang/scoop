@@ -98,6 +98,7 @@ fn validate_statement(
             array,
             index,
             value,
+            ..
         } => {
             require_array(roots, function, *array_type)?;
             validate_expr(module, roots, dependencies, function, array)?;

@@ -68,6 +68,12 @@ macOS ARM64 release 的 `fieldAfterGc(RootPair)` 只使用 `first`。对照两�
 
 macOS ARM64 上，嵌套 `Some` 加 guard 的 MIR tag 测试为 4 → 1，payload 投影为 3 → 1，LLVM 原先已经只发射一次指针判空，两边函数均为 124 B。带异常分支的普通 tagged enum 在机器码中原有入口、正常后继、异常后继三处判别，现仅入口一处，函数 text 为 276 → 212 B。已知 `Some(x)` 随即匹配的函数在 MIR 消除了构造、判别和投影，函数 text 为 52 → 16 B。首次对照的冷编译为 6.04 → 8.82 s。[release 检查](../../tests/fixtures/compiler-correctness/optimization/lowering/enum-snapshots/inspect.py)
 
+### 数组元素字段写回的实施结果
+
+release MIR 从刚分配且所有引用都仅用于元素访问或长度读取的数组开始。成功读取的已初始化元素和副本构造都须在相应写回前执行；沿所有前驱检查相同数组、索引及两次求值间的写入。一旦数组外传、索引不同、出现干扰写入或无法确定异常前驱，就执行原整值赋值。可拆分时，各右值先求完，再按实际字段的偏移和对齐存储；写入含托管引用的字段继续发出写屏障。[MIR 实现](../../compiler/mir-lower/src/optimization/array_fields.rs) · [字段存储与屏障](../../compiler/codegen/src/function/instruction/arrays/access.rs)
+
+macOS ARM64 的 `Element(Long, String)` 只更新 Long 时，原 release 机器码已省去未变 String 的载入与存储，仍为该槽执行了卡标记。现在写回路径只有一条整数字段 store，卡标记 1 → 0；数组初始化仍有自己的标记。该函数 text 为 920 → 632 B。只改 String 时，写回仍有一次卡标记，函数为 936 → 968 B。数组作为参数、RHS 经别名改写、索引不同三项对照均保持整值语义。RHS 正常完成时恢复旧快照的未变字段，抛出时保留别名写入。旧数组接收动态新字符串后经分配触发 minor 并读回该字段。定向运行实测 19 次 minor、1 张脏卡、2 个老代引用槽。一次冷编译为 8.99 → 9.15 s。[运行反例](../../tests/fixtures/compiler-correctness/optimization/lowering/array-field-writes/program.scoop) · [minor 与脏卡断言](../../tests/fixtures/compiler-correctness/optimization/lowering/array-field-writes/minor.py)
+
 ## 普通 struct 的字段重排
 
 先在语言规范 §4.1 和实现规范 §2.4～2.6 区分字段声明顺序与目标存储顺序。对每个具体普通 struct 比较原布局和按自然对齐降序的稳定排列，泛型在单态化后计算，仅在总尺寸缩小时采用新排列。对齐相同的字段按声明序放置，ZST 遵守 §4.7 的对齐与偏移规则。`@CLayout` 按 §13.5 使用声明序及其 pack／align 合同，intrinsic 类型使用各自规定的表示。[语言规范](../specs/SCOOP-SPEC.md) · [实现规范](../specs/SCOOP-IMPL-SPEC.md)

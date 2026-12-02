@@ -100,6 +100,7 @@ fn barrier_module() -> Module {
                 value: signed64(42),
             },
             Instruction::ArraySet {
+                field: None,
                 array: Value::Param(1),
                 index: signed64(0),
                 value: signed64(7),
@@ -273,6 +274,7 @@ fn reference_array_module(meta: LirMeta) -> Module {
     );
     let function = &mut module.functions[0];
     function.blocks[function.entry].instructions[3] = Instruction::ArraySet {
+        field: None,
         array: Value::Param(1),
         index: signed64(0),
         value: Value::Param(1),

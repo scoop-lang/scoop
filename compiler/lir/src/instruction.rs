@@ -502,6 +502,8 @@ pub enum Instruction {
     ArraySet {
         array: Value,
         index: Value,
+        /// Logical field index for a partial store into an initialized struct.
+        field: Option<u32>,
         value: Value,
         array_type: ArrayTypeId,
     },

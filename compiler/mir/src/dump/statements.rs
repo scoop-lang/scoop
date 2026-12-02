@@ -61,10 +61,12 @@ pub(super) fn dump_statements(
                 array_type,
                 array,
                 index,
+                field,
                 value,
             } => {
+                let field = field.map(|i| format!(" field {i}")).unwrap_or_default();
                 out.push_str(&format!(
-                    "{pad}array_set {}\n",
+                    "{pad}array_set {}{field}\n",
                     type_name(module, &Type::Class(*array_type))
                 ));
                 dump_expr(module, locals, array, indent + 1, out);

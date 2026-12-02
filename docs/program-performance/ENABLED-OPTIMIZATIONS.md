@@ -12,6 +12,7 @@
 
 | 已采纳方案 | 开启条件 | 适用范围与主要限制 |
 | --- | --- | --- |
+| [数组元素按变化字段写回](COMPILER-OPTIMIZATION-PLAN.md#数组元素字段写回的实施结果) | release 默认 | 读写同一本地私有数组的同一已初始化元素，区间内数组、索引与槽值有效时，只为变化字段发出 store 与所需屏障。 |
 | [已知 enum 变体与 payload](COMPILER-OPTIMIZATION-PLAN.md#已知-enum-变体的实施结果) | release 默认 | 相同且稳定的快照在构造或成功匹配后复用判别与投影。控制流合流只保留一致的事实。 |
 | [按字段提取值形参的活跃根](COMPILER-OPTIMIZATION-PLAN.md#调用点字段根的实施结果) | release 默认 | 含引用的形参未取址、未重赋值且只投影部分字段时，跨调用或循环 poll 仅跟踪实际使用的字段。入口握手按原 ABI 接收参数。 |
 | [不可变值的副本更新与投影](COMPILER-OPTIMIZATION-PLAN.md#副本更新与投影的实施结果) | release 默认 | 对未取址、来源可分解的 struct 和 tuple 局部按需保留字段。整值使用处重新构造，多字段更新保持求值次序与异常行为。 |

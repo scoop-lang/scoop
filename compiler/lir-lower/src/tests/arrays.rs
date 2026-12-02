@@ -152,6 +152,7 @@ fn array_nodes_become_array_instructions() {
                 ),
             ),
             stmt(mir::StatementKind::ArraySet {
+                field: None,
                 array_type: mutable_class,
                 array: local_expr(m, mir::Type::Class(mutable_class)),
                 index: long_expr(0),

@@ -3,6 +3,7 @@
 use scoop_mir as mir;
 
 mod allocation;
+mod array_fields;
 mod constants;
 mod dispatch;
 mod enum_values;
@@ -218,6 +219,7 @@ fn run_with_intrinsics(
         enum_values::run(module);
     }
     if options.allocation_elision {
+        array_fields::run(module);
         value_fields::run(module, &mut registry);
     }
     if options.poll_chunking {

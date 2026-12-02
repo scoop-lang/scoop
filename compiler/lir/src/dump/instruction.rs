@@ -724,14 +724,16 @@ pub(super) fn dump_instruction(
         Instruction::ArraySet {
             array,
             index,
+            field,
             value,
             array_type,
         } => buf.push_str(&format!(
-            "    array_set array{} {} {} {}\n",
+            "    array_set array{} {} {} {}{}\n",
             array_type.into_raw(),
             value_name(*array),
             value_name(*index),
-            value_name(*value)
+            value_name(*value),
+            field.map(|i| format!(" field {i}")).unwrap_or_default()
         )),
         Instruction::ArrayClone {
             source_type,

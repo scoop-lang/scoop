@@ -72,6 +72,7 @@ fn zst_arrays_keep_count_checks_without_payload_access() {
                 array_type: source,
             },
             Instruction::ArraySet {
+                field: None,
                 array: Value::Temp(assembled),
                 index: signed64(1),
                 value: Value::Temp(loaded),

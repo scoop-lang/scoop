@@ -241,6 +241,8 @@ pub enum StatementKind {
         array_type: ClassId,
         array: Expr,
         index: Expr,
+        /// A logical field of an initialized struct element, or the entire element.
+        field: Option<u32>,
         value: Expr,
     },
     FieldSet {

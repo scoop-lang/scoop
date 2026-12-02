@@ -400,6 +400,8 @@ release MIR 可以把未取址的 struct 和 tuple 局部按逻辑字段保存�
 
 若含托管引用的不可变值形参只按字段读取，release MIR 可以在入口取得后续需要的字段。正常边、异常边与整值实参的活跃性由 LIR 按变换后的实际使用确定。入口 poll 单独按其位置计算。
 
+release MIR 对刚分配且只在本函数内用于元素访问的 MutableArray，可把同一已初始化元素的副本更新降为字段写入。原读取须支配写回，数组、索引与待复用的字段在两者之间保持有效。RHS 按原位置完整求值，抛出时沿原异常边退出。LIR 按逻辑字段取得目标偏移和访问对齐，只为实际写入的托管引用执行对应屏障。
+
 errno 捕获调用保留 HIR 已确定的结果适配和 native 合同，表达式的结果仍为完整的 Scoop tuple。后续解构、存储或跨 suspend 保存使用普通值规则；不引入 last-error 读取节点、线程槽位或额外的 managed error 对象。
 
 原生函数指针调用降为完整的 `NativePointerCall { callee, signature, call_mode, arguments }`。callee 与每个实参按语言求值顺序先后物化，callee 不是 symbol、managed closure 或虚构的 extern declaration；转换 intrinsic 降为保持 exact type 的 typed code-pointer copy。MIR 的效果和 liveness 按 call mode 处理：NativeSafe 是可能阻塞、回调并触发 GC 的 native boundary，GcLeaf 不建立本次 safepoint／transition，但调用前后其他表达式的真实效果保持。
