@@ -1,0 +1,84 @@
+# 编译器优化实施计划
+
+2026-12-03。首批交付普通 struct 字段重排、含托管引用的 enum 变体共享存储，以及入口与循环头的重复 poll 消除。布局工作以每个值占用的字节和精确扫描槽数验收，poll 工作同时看热路径和 GC 请求响应。后续批次处理逃逸路径、活跃根和真实调用目标。当前已启用的优化及其适用范围见[已采纳清单](ENABLED-OPTIMIZATIONS.md)。
+
+## 基线与交付顺序
+
+源码基线为 `2cd422d89`。以下观测取自在 macOS ARM64 上用 `0bf29074c` 编译的 release 程序，两次提交之间相关优化实现一致。布局样例沿用了标准库声明。候选字节数按该目标的字段大小和对齐推算，吞吐与停顿收益有待比较。[DurationParts](../../sysroot/src/scoop.std/src/time/duration_parts.scoop) · [JsonNode](../../sysroot/src/scoop.json/src/json.scoop) · [JsonValueKind](../../sysroot/src/scoop.json/src/value_kind.scoop)
+
+| 样例 | 调研实测 | 实施后的验收目标 |
+| --- | --- | --- |
+| `DurationParts(Boolean, ULong, Int)` | 24 B，手动按 `ULong, Int, Boolean` 声明的对照为 16 B | 原源码得到 16 B，并核对 16 B 小聚合的目标 ABI 分类 |
+| `Left(String, Int)` 与 `Right(Int, String)` | 整个 enum 为 40 B，扫描偏移为 8、32 | 保留 8 B tag，两个变体复用同一 16 B 槽，预计 24 B、1 个扫描槽 |
+| `JsonNode` | 56 B，扫描偏移为 16、24、32、48，数组元素步长为 56 B | 等形变体共享后预计 40 B。进一步共享接口的对象引用字后预计 32 B、1 个扫描槽 |
+| 只有六个无字段变体的 `JsonValueKind` | 8 B | 单独缩窄 tag 后预计 1 B |
+| 入口直接进入倒序求和循环 | 入口和循环头各有一条 `ldar` 和一个条件慢路径 | 首次进入循环头只执行一次 phase 检查，后续回边仍有握手机会 |
+| 局部对象仅在条件成立时写入全局 | MIR 的 `ClassAlloc` 在入口，报告为 3 次读取、2 次可替换 | 普通分支零次对象分配，发布分支物化一次 |
+| 含两个 `String` 的值参数，调用 `gcCollect()` 后只返回首字段 | 入口 poll 和内层调用的机器根表各有 2 个根 | 在内层调用处只保留首字段的根，分别核对入口与调用站点 |
+
+| 批次 | 可独立交付的改动 | 依赖 |
+| --- | --- | --- |
+| 第一批 | 普通 struct 重排、enum 字段重排与等形槽共享、相邻 Full poll 消除 | enum 复用字段身份到物理位置的映射。poll 可与布局并行 |
+| 第二批 | enum 共享不同大小的兼容槽、无字段 enum 窄 tag、聚合字段级根、已知直调的安全点消除、单函数部分逃逸 | 变长槽建立在等形共享上。根和直调分别使用现有 LIR 活跃性与调用协议。部分逃逸复用 MIR 局部标量替换 |
+| 后续批次 | 跨函数逃逸与对象字段引用关系、循环范围、`when` 多路分派、协程 frame 槽复用 | 跨函数特化复用已验证的物化路径。其余三项按各自工作负载独立推进 |
+| 反馈优化 | 用实际接收者频率指导去虚拟化和内联 | 先选定有持续动态分派成本、且有独立训练及评估输入的调用点 |
+
+## 普通 struct 的字段重排
+
+先在语言规范 §4.1 和实现规范 §2.4～2.6 区分字段声明顺序与目标存储顺序。对每个具体普通 struct 比较原布局和按自然对齐降序的稳定排列，泛型在单态化后计算，仅在总尺寸缩小时采用新排列。对齐相同的字段按声明序放置，ZST 遵守 §4.7 的对齐与偏移规则。`@CLayout` 按 §13.5 使用声明序及其 pack／align 合同，intrinsic 类型使用各自规定的表示。[语言规范](../specs/SCOOP-SPEC.md) · [实现规范](../specs/SCOOP-IMPL-SPEC.md)
+
+在 LIR 的现有布局计算中保留“声明字段 → 字节偏移、物理字段序号”的对应关系。构造实参、解构、派生比较和编码按语言顺序求值，LLVM 构造、投影、常量、调试字段、ABI scalar leaves 和 GC scan 消费物理位置。provider 和 consumer 对同一 exact type 使用相同布局，debug 与 release 可以互调。[LIR 布局计算](../../compiler/lir-lower/src/metadata/layouts/shapes.rs) · [已有字段身份与位置](../../compiler/lir/src/value_layout/fields/aggregate.rs) · [LLVM 构造与投影](../../compiler/codegen/src/function/instruction/aggregates.rs)
+
+验收用 `DurationParts` 检查 `sizeOf`、数组步长和按值调用。用带副作用的构造实参及可短路的字段比较检查求值次序。以嵌套含引用泛型值覆盖跨 Cone 传参、返回与搬迁后的字段读取，再以已有 `@CLayout` C 调用检验稳定偏移。
+
+## tagged enum 的变体共享与窄 tag
+
+现行语言规范 §7.4 和 runtime 规范 §2.2 要求含引用的每个变体独占连续槽。先修订这两处及实现规范 §2.4、§2.5，规定哪些变体可共用 payload，以及 GC 可无条件扫描的固定偏移。继续按变体身份判断 tag，按变体字段身份取得 payload。构造时先清零完整值，再写 tag 和活动字段。任何可见的扫描字都须为合法 managed ref 或零，itab、整数和原生指针只能占用非扫描字。[语言规范](../specs/SCOOP-SPEC.md) · [运行时规范](../specs/SCOOP-RUNTIME-SPEC.md) · [enum 布局计算](../../compiler/lir/src/value_layout/enum_geometry.rs)
+
+1. **等形共享。** 对每个变体计算字段的物理排列以及相对 payload 起点的引用偏移集合。大小、对齐与引用偏移集合相同的变体可共用一个槽，现有纯值共享区继续按最大 payload 容纳变体。以整个 enum 的大小判断重排收益，即使某个变体自身仍是 16 B，调整其字段也可能让两个槽合为一个。`JsonNode.Number`、`Text` 和 `Sequence` 均只含一个对象引用，先用这三个变体验收。
+2. **兼容但大小不同的槽。** 从 `JsonNode.Record(Map)` 开始。16 B 的接口值由对象引用和 itab 组成，前三个单字变体可以共用首字，次字仅由 `Record` 作为 metadata 使用。按最大大小和对齐预留槽。逐个比较共享范围内的扫描位置，只有所有活动变体都能满足固定扫描、未写入位置保持零时才采用。用数组和 `MaybeUninit<JsonNode>` 测更新、复制、清槽及移动 GC 回写，检查机器根和描述符只枚举一次共享位置。
+3. **窄 tag 单独交付。** 先处理全部变体均无字段的普通代数 enum。按能容纳最大变体序号的目标无符号整数宽度存储，读取时转换为原逻辑 tag。同步调整 §2.5 的固定 `i64` 条款、LLVM 类型、静态初值、ABI 分类及调试表示。用六变体、256／257 变体的边界和跨 Cone 返回验收。显式整型 enum 和 §7.4 规定的 Option niche 各自沿用其表示。[LLVM tagged 表示](../../compiler/codegen/src/llvm_types.rs)
+
+字段映射、tag 宽度或调用 ABI 的变化进入现有目标与产物兼容规则，按新规则重建受影响的系统库及消费者。加入大小相同但扫描位置与标量重叠的反例，检查这类变体在冲突仍存在时各用独立槽。验收非活动槽、旧对象接收新引用后的 minor GC，以及调试／发布产物互调。对 `JsonNode` 另测解析和遍历同一批 JSON 的吞吐、数组占用和 GC 扫描成本。
+
+## GC poll、调用点与机器根
+
+普通 Full poll 的快路径读取 world phase，慢路径才进入 runtime 并产生 statepoint。真正可能停顿的调用由各自返回 PC 定位机器根，同一函数内根位置序列相同的站点已经共享布局。先更新实现规范 §2.4、§2.19，并在改变握手机会或根活跃规则时同步 runtime 规范 §3.2、§3.3、§3.5。[现有 poll 实现与条件](ACTIVE-POLLS.md) · [LIR 放置与根定稿顺序](../../compiler/lir-lower/src/safepoints/mod.rs)
+
+1. **相邻 Full poll 合并。** 从“入口只初始化标量局部，所有路径随即进入带 Full poll 的循环头”开始。在 LIR 建立根计划和分配最终站点身份前，让循环头承担首次检查。提前返回、绕过后一个 poll、可能抛出或调用、再次进入循环的边分别按实际控制流处理。Gateway 的首次激活、native 返回握手和无界循环的回边仍有各自职责。以倒序循环的两次 phase 读取降为一次首次检查验收，并测零次、短循环、长循环和其他线程请求 GC 时的停稳 p99。历史上普遍放宽分支叶函数曾在 ARM64、GNU x86-64 出现回退，此改动独立对照。[poll 放置](../../compiler/lir-lower/src/safepoints/cfg.rs) · [历史实验](LEAF-CALL-EVALUATION.md) · [握手响应基准](../../tests/benchmarks/poll-response/README.md)
+2. **已知直接调用省 statepoint。** 先处理本 Cone 内确定最终正文的直调叶函数，再沿可确定的调用链向上传播“执行期间不会到达 safepoint”。按完整正文处理入口与回边 poll、分配慢路径、被调函数、异常和 native 转换。无法确定最终目标、跨 profile 可能选到另一 ODR 正文，或存在未分析递归时使用原 Managed 调用协议。源码 `@NoGC` 继续按语言规则检查，内部事实可以适用于只读 managed 字段的有界函数。用实际保留的非内联直调验证 caller 中少一个机器站点及其 spill/reload，并以同签名的可分配目标和动态调用作对照。[调用协议选择](../../compiler/lir-lower/src/function/call/protocol.rs) · [statepoint 下降](../../compiler/codegen/src/statepoint/policy.rs)
+3. **按字段保留跨点活跃根。** 从不可变、未取址的按值参数开始。如果函数在 `gcCollect()` 后只读 `RootPair` 两个 `String` 字段中的 `first`，可在调用前投影该字段，让既有根分析只跟踪它。检查机器根表及恢复后的真实读取，目标是该内层调用的根数从 2 降到 1。整值被传给 callee 时须覆盖调用期间的实参，整值返回或复制、别名取址、invoke 的正常与异常后继分别按真实用途保活。[现有活跃根展开](../../compiler/lir-lower/src/safepoints/roots.rs) · [接口与重定位 SSA](INTERFACE-SSA.md)
+
+## 部分逃逸与跨函数逃逸
+
+现有 MIR 可在构造与字段操作可见时消除 box、闭包环境和无 release hook 的普通 class，也能处理部分异常区域。当前每个分配点使用一项整体的可消除判定。先在实现规范 §2.3、§2.19 明确物化时机，按语言规范 §9.1 和 runtime 规范 §3.1 约束构造副作用、对象身份及发布。[逐用途判定](../../compiler/mir-lower/src/optimization/allocation/uses.rs) · [已有 class 标量替换](CLASS-SCALARS.md) · [异常区域覆盖](EXCEPTION-SCALARS.md)
+
+```kotlin
+class Point(val x: Long)
+var saved: Point? = None
+
+fun readOrPublish(x: Long, publish: Boolean): Long {
+    val point = Point(x)
+    if (publish) { saved = Some(point) }
+    return point.x
+}
+```
+
+1. **只在逃逸的分支物化。** 沿 MIR 控制流传递候选对象的字段值，在第一次发布对象的边上分配并填充当时的字段。参数求值、构造中的可观察操作和异常仍发生在原位置。未物化对象的引用字段按普通局部值保活，物化分配若触发 GC，填充使用搬迁后的值。首次实现选择来源唯一、无 release hook、构造期间未发布 `this` 的普通 class。遇到身份观察、无法统一的别名或循环实例时保守使用已有分配。验收上例两条路径的分配次数，并检查同一对象沿多个别名发布时身份一致，抛出前已经发生的副作用仍可见。
+2. **跨函数与字段间传播。** 对实际保留下来的直接 helper，区分仅读取字段、保存参数、经返回值传出别名，以及把内层候选存入外层对象字段。已知 helper 仅读字段时可生成传字段的内部特化体。仍须传真实对象的调用在调用前物化。先在同一 Cone 上验证只读、返回别名、保存到全局三种情况，再用预编译 provider／consumer 验证确有使用者的跨 Cone 信息。复用现有调用点内联与成本选择，测真实分配字节、热路径耗时和特化带来的代码增长。[内联与分配决策报告](OPTIMIZATION-REPORT.md) · [局部分配基准](../../tests/benchmarks/allocation/README.md)
+
+## 循环、模式匹配、协程与反馈优化
+
+| 优化 | 第一步与实现位置 | 验收 |
+| --- | --- | --- |
+| 循环范围与分块 | 在 MIR 先识别倒序单位步长，再覆盖常量步长和运行期已证非负的起点。复用现有有界内层、边界 guard 与原循环后备。对可能溢出的步进使用原整数语义。先对照实现 §2.19 和 runtime §3.2 的分块条件。[循环识别](../../compiler/mir-lower/src/optimization/poll_chunks/recognize.rs) | 正序／倒序都验证零次、短尾和长循环。比较每块 poll、逐元素边界检查和吞吐，保留首次越界前的写入以及提前退出结果。[数组边界基准](ARRAY-BOUNDS.md) |
+| `when` 多路分派 | 在 MIR 把同一已求值 subject 的互斥 enum tag 或内建整数常量分组，模式失败和 guard 失败共享后续决策块。将全部后继纳入 CFG 和活跃性分析，经 MIR／LIR 多路分支交由 LLVM 选择比较树或跳转表。以语言 §5 规定的首个匹配和 guard 求值顺序为准。[当前分支 lowering](../../compiler/mir-lower/src/body/when.rs) | 用 `JsonValue.kind` 的六个变体和一个稀疏整数分支比较代码大小、热分派耗时。另验 subject 只求值一次，以及重叠模式与有副作用 guard 的顺序。[JSON 分派实例](../../sysroot/src/scoop.json/src/value.scoop) |
+| 协程 frame 槽复用 | 利用各挂起点已有的活跃集合，为从不同时存活且物理类型与 scan 相同的 local 分配同一字段。保留各自的逻辑 saved value 身份，按状态保存、恢复和清除引用。按实现 §2.3、§2.13 及 runtime §8 确定跨 profile 共享 frame 的布局。[frame 构造](../../compiler/mir-lower/src/coroutine/frame.rs) | 两次真实挂起的程序覆盖互斥与同时存活两组 local，检查恢复值、异常／取消和挂起期间搬迁。比较 frame 字节、分配量及旧引用清除，并验证混合 profile 的共享实例。[协程基准](../../tests/benchmarks/coroutines/README.md) |
+| 反馈指导的去虚拟化与内联（PGO） | 先用现有符号采样定位仍热的间接调用，再在训练构建记录该调用点的接收者频率。编译时为高频目标生成类型检查与直接调用，未命中执行完整动态分派。以实现 §2.9、§2.19 为起点，将实际消费的 profile 作为构建输入。已有 exact receiver 的静态去虚拟化继续优先。[分派实现](../../compiler/mir-lower/src/optimization/dispatch.rs) · [现有 CPU 归因](CPU-PROFILING.md) | 用集合遍历或 UI 分派训练，在独立输入上比较普通 release 与反馈构建，记录命中率、耗时和 text 增量。增加接收者分布变化及缺少匹配记录的对照，检验后备路径。[跨 Cone 成员基准](../../tests/benchmarks/inlining/members/README.md) |
+
+## 验证与采纳
+
+- 每项实现先修订实际受影响的规范，再提交编译器、runtime 或产物变更。普通语言与库行为放在所属 Cone 测试。布局、调用 ABI、IR 变换和机器根使用小型编译器正确性专测。跨 Cone 用真实预编译库链接运行，移动／minor GC 仅用于对应的引用与握手用例。对用户可见的写法或工具行为有变化时，同步编程材料。[仓库约定](../../AGENTS.md) · [编程材料更新工作流](../scoop-programming/UPDATE-WORKFLOW.md)
+- 用 `scoop build --release --emit all --dump-dir DIR` 保留样例的优化报告、MIR 和 LIR。分配看实际热路径，poll 看最终机器码，根数看调用点所属机器对象的紧凑 GC 表。窄 tag 和共享槽同时检查独立数组元素的步长、构造、跨产物传参与返回。[优化报告用法](OPTIMIZATION-REPORT.md)
+- 每个候选与仅相差该项的基线在同机交错运行。布局变更配套重建两组各自的系统库与消费者。GC 诊断与正常吞吐分开测量，poll 改动另测停稳尾延迟。优先在 macOS ARM64 和 Linux x86-64 复测热路径，有关目标 ABI 的用例覆盖实际受影响的分类。报告结构收益、运行收益、编译耗时和产物大小，以及复现的回退。[A/B 基准入口](../../tests/benchmarks/README.md)
+- 每项采纳后，在实施记录中列出适用范围、测量结果及已知代价，再更新已采纳清单。若候选只改善局部指标，记录真实工作负载的对照后再决定适用范围。原始报告、汇编和逐次测量留在仓库外。[实施记录](PROGRESS.md) · [已采纳清单](ENABLED-OPTIMIZATIONS.md)
