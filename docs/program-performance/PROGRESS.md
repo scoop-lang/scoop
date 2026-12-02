@@ -6,6 +6,8 @@
 
 值类型布局、GC 安全点、逃逸分析及后续 MIR 优化的实测基线、交付顺序与验收样例见[编译器优化实施计划](COMPILER-OPTIMIZATION-PLAN.md)。
 
+- [倒序与常量步长分块](ARRAY-BOUNDS.md#倒序动态起点与常量步长)覆盖动态起点、整数回绕和倒序数组边界。macOS ARM64 的倒序求和耗时减少 23.0%，程序 text 增加 68 B。
+
 - [入口与首次循环头共用 Full poll](ACTIVE-POLLS.md#入口直达循环头)已在 macOS ARM64 完成 LIR、机器码与 GC 请求响应对照。正序、倒序求和各少一次 phase 读取，循环头和 Gateway 的握手照常执行。
 
 - [GC 第二十七阶段](GC-EVOLUTION.md)让完整对象的平坦扫描对 marker 可见，消除共享解释器调用、逐边间接 visitor 与无用范围判断；复杂 scan 沿原路径。所有 profile 默认、ABI 25 不变。M3／GNU 树耗时减少 2.1%／2.5%，十六线程减少 3.2%／6.0%；GNU 线程请求 p99 12.562 → 11.738 ms，M3 尾暂停回退保留。两机四项定向 C 回归及三目标六变体通过，下一项评估更高并行上限对实际 STW 的作用。

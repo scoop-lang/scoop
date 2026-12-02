@@ -113,6 +113,7 @@
 | [minor 局部块遍历与连续清卡跳过](MINOR-BLOCKS.md) | 新版 runtime，所有 profile 默认 | minor 的准备、汇总、搬迁选择和收尾只枚举年轻块／新目标；可用 region 直接索引，连续清卡由 `memchr` 跳过。对象／TLAB／ABI 不变，保留可选 survivor 的年轻成员关系与所需卡。 |
 | [普通 poll 单次 phase 读取与有界叶函数省入口](ACTIVE-POLLS.md) | 新编译器生成的所有 profile 默认 | 普通 Managed poll 不读取 TLS／mode／epoch；既有有界叶函数省去入口 poll，效果仍为 Managed。root／初始化 gateway 保留首次激活，循环与慢边精确 roots 保持。 |
 | [入口与首次循环头共用 Full poll](ACTIVE-POLLS.md#入口直达循环头) | 所有 profile 的普通 Managed 入口 | 入口只经最多 64 条标量局部写入与无条件跳转到达循环头时，循环头承担首次检查。零次循环也执行该检查，Gateway 仍在入口激活。 |
+| [倒序与常量步长循环分块](ARRAY-BOUNDS.md#倒序动态起点与常量步长) | release 默认 | 严格单调方向的 Int／Long 计数循环每组至多 64 次。动态起点和跨符号区间使用实际距离，整数回绕后重测原条件。有额外边界检查的数组保留标量后备。 |
 | [紧凑 GC 元数据](GC-METADATA.md) | 所有 profile 默认，配套 runtime contract 34／metadata ABI 11，旧产物和缓存须重建 | callable 直接引用定长机器根表，函数内共享完整根布局；runtime 使用每 site 24 B 的 PC 索引，根位置直接引用映像。完整身份与所选定义冲突在编译／Link 边界处理，替代原逐 site 登记及启动 owner join。Darwin AArch64 两个 UI 样本的完整文件缩小 39.9%／43.5%，保留全部实际 site 与根。 |
 | [poll 的本线程 relaxed 读取](POLL-OWNER-READS.md) | Gateway 完整检查中，所有 profile 默认 | 全局 epoch／phase 保持 acquire，所属线程的 mode／observed epoch 使用 relaxed；普通 Full poll 已由上项进一步简化。runtime 跨线程发布与停稳协议保持。 |
 | [普通内联增长额度调整](INLINE-GROWTH.md) | release 默认 | 基础额度为 `min(size / 2 + 128, 384)`，统一适用于本地、泛型及跨 Cone 正文；后续按上述自然循环区域分配，六层深度和跨轮累计保持，同步 suspend 基础常数仍为 96。 |
