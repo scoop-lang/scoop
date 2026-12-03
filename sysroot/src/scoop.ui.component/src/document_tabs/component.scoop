@@ -20,6 +20,9 @@ public class DocumentTabs public constructor(
         val value = input.state.value.value
         val theme = themes.read(input.theme)
         val density = theme.tokens.typography.body.fontSize / 14.0
+        val appearance = documentTabAppearance(theme)
+        val visual = styleOverride { background(Some(Paint(appearance.page))) }.then(input.style)
+        val page = visual.background.resolve(None)
         val links = control.resolve(value)
         val keys = Array<ViewKey>(value.tabs.size) { index -> value.tabs[index].key }
         val handles = Array<FocusHandle>(links.size) { index -> links[index].title }
@@ -31,7 +34,14 @@ public class DocumentTabs public constructor(
             component(
                 DocumentHeaderProps(
                     input, value.tabs[index], links[index], control,
-                    theme, density, value.selected == Some(keys[index])
+                    theme, density, value.selected == Some(keys[index]), page,
+                    value.selected !=
+                        Some(keys[index]) &&
+                        index +
+                        1L <
+                        keys.size &&
+                        value.selected !=
+                        Some(keys[index + 1L])
                 ),
                 { current, mount -> DocumentHeader(current, scope = mount) }
             )
@@ -77,9 +87,7 @@ public class DocumentTabs public constructor(
                 DocumentHeaderBarProps(height, panelPresent(input.onAdd), 8.0 * density),
                 { current, mount -> DocumentHeaderBar(current, scope = mount) }, [scroll, add]
             ),
-            visual = styleOverride {
-                background(Some(Paint(theme.tokens.palette.muted.background)))
-            }
+            visual = styleOverride { background(Some(Paint(appearance.strip))) }
         )
         val panels = Array<View>(value.tabs.size) { index ->
             val tab = value.tabs[index]
@@ -102,8 +110,6 @@ public class DocumentTabs public constructor(
                     [], tab.key
             )
         }
-        val visual = styleOverride { background(Some(Paint(theme.tokens.palette.card.background))) }
-            .then(input.style)
         return semanticContent(
             element(
                 DocumentRootProps(control, input.tabWidth * density, height),

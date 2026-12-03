@@ -1,0 +1,113 @@
+package scoop.ui.component
+
+import scoop.graphics.*
+import scoop.graphics.text.*
+import scoop.math.floor
+import scoop.ui.*
+import scoop.ui.style.*
+
+public class GridViewProps<T> public constructor(
+    public val state: CollectionState<T>,
+    public val enabled: Boolean = true,
+    public val width: Double? = None,
+    public val height: Double? = Some(320.0),
+    public val itemSize: Size = Size(160.0, 128.0),
+    public val spacing: Double = 8.0,
+    public val overscan: Double = 80.0,
+    public val scroll: ScrollState? = None,
+    public val handle: GridViewHandle? = None,
+    public val itemContent: ((CollectionItem<T>, Boolean) -> View)? = None,
+    public val itemClickEnabled: Boolean = false,
+    public val fonts: FontCollection? = None,
+    public val theme: ThemeSource? = None,
+    public val itemStyle: StyleOverride = styleOverride(),
+    public val selectedStyle: StyleOverride = styleOverride(),
+    public val states: InteractionStyles = interactionStyles(),
+    public val selectionIndicators: Boolean = true,
+    public val padding: Insets = Insets.all(8.0),
+    public val semantics: ComponentSemantics = ComponentSemantics(),
+    public val onSelectionChange: (Array<ViewKey>) -> Unit = {},
+    public val onItemInvoked: (CollectionItem<T>) -> Unit = {},
+    public val itemFocus: OutlineStyle? = None
+) {
+    init {
+        nonnegative(itemSize.width, "invalid grid item width")
+        nonnegative(itemSize.height, "invalid grid item height")
+        requireComponent(
+            itemSize.width > 0.0 && itemSize.height > 0.0,
+            "grid item size must be positive"
+        )
+        nonnegative(spacing, "invalid grid spacing")
+        nonnegative(overscan, "invalid grid overscan")
+        for (dimension in [width, height])
+            when (dimension) {
+                case Some(val value) -> nonnegative(value, "invalid grid viewport dimension")
+                case None -> {}
+            }
+        padding.totals()
+    }
+}
+
+private fun <T> gridInput(value: GridViewProps<T>): CollectionViewInput<T> = CollectionViewInput(
+    value.state, value.enabled, value.itemContent, value.itemClickEnabled, value.fonts, value.theme,
+    value.itemStyle, value.selectedStyle, value.states, value.selectionIndicators, value.padding,
+    true, value.onSelectionChange, value.onItemInvoked, value.itemFocus
+)
+
+public class GridView<T> public constructor(
+    private val props: Props<GridViewProps<T>>,
+    scope: ComponentScope
+) : Component(scope) {
+    private val themes = ThemeAccess(scope)
+    private val localScroll = ScrollState()
+    private val localHandle = GridViewHandle()
+    private val control = CollectionControl<T>(
+        scope, { gridInput(props.value) },
+        { key -> (props.value.handle ?: localHandle).focusItem(key) },
+        { (props.value.handle ?: localHandle).columns },
+        {
+            val value = props.value
+            val density = themes.read(value.theme).tokens.typography.body.fontSize / 14.0
+            val rows = floor(
+                (value.scroll ?: localScroll).viewport.height /
+                    ((value.itemSize.height + value.spacing) * density)
+            )
+            val count = value.state.value.value.data.count
+            val amount = rows * (value.handle ?: localHandle).columns.toDouble()
+            if (amount >= count.toDouble() && count > 0L)
+                count
+            else if (amount > 1.0) amount.toLong() else 1L
+        }
+    )
+    public override fun onMount() {
+        themes.mount(props.value.theme)
+    }
+    public override fun render(): View {
+        val input = props.value
+        val theme = themes.read(input.theme)
+        val density = theme.tokens.typography.body.fontSize / 14.0
+        val source = CollectionSource(gridInput(input), input.state.value.value, control)
+        val handle = input.handle ?: localHandle
+        val controls = ScrollControlProps(
+            input.scroll ?: localScroll, ScrollAxes.Vertical,
+            (input.itemSize.height + input.spacing) * density,
+            ScrollChain.Chain, ScrollbarVisibility.Auto, scrollbarOptions(), input.enabled,
+            FocusOptions(tabStop = false), PaintCachePolicy.None, theme
+        )
+        return lazyElement(
+            source,
+            GridViewInkProps(
+                source, source.semantics({ handle.columns }), controls, input.width, input.height,
+                Size(input.itemSize.width * density, input.itemSize.height * density),
+                input.spacing * density, input.overscan * density, handle, input.semantics
+            ),
+            { current, mount -> GridViewInk(current, scope = mount) },
+            retention = ItemRetention.Dispose
+        )
+    }
+}
+
+public fun <T> gridView(
+    state: CollectionState<T>,
+    configure: GridViewBuilder<T>.() -> Unit = {}
+): View = makeGridView(state, configure)

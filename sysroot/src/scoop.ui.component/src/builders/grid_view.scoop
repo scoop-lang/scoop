@@ -1,0 +1,56 @@
+package scoop.ui.component
+
+import scoop.graphics.*
+import scoop.graphics.text.*
+import scoop.ui.*
+import scoop.ui.style.*
+
+public class GridViewBuilder<T> internal constructor() {
+    public var enabled: Boolean = true
+    public var width: Double? = None
+    public var height: Double? = Some(320.0)
+    public var itemSize: Size = Size(160.0, 128.0)
+    public var spacing: Double = 8.0
+    public var overscan: Double = 80.0
+    public var scroll: ScrollState? = None
+    public var handle: GridViewHandle? = None
+    public var itemContent: ((CollectionItem<T>, Boolean) -> View)? = None
+    public var itemClickEnabled: Boolean = false
+    public var fonts: FontCollection? = None
+    public var theme: ThemeSource? = None
+    public var itemStyle: StyleOverride = styleOverride()
+    public var selectedStyle: StyleOverride = styleOverride()
+    public var states: InteractionStyles = interactionStyles()
+    public var selectionIndicators: Boolean = true
+    public var padding: Insets = Insets.all(8.0)
+    public var semantics: ComponentSemantics = ComponentSemantics()
+    public var onSelectionChange: (Array<ViewKey>) -> Unit = {}
+    public var onItemInvoked: (CollectionItem<T>) -> Unit = {}
+    public var itemFocus: OutlineStyle? = None
+    public var key: ViewKey = ViewKey.Position
+    public fun itemStyle(configure: StyleOverrideBuilder.() -> Unit) {
+        itemStyle = itemStyle.copy(configure)
+    }
+    public fun selectedStyle(configure: StyleOverrideBuilder.() -> Unit) {
+        selectedStyle = selectedStyle.copy(configure)
+    }
+    public fun states(configure: InteractionStylesBuilder.() -> Unit) {
+        states = states.copy(configure)
+    }
+    internal fun snapshot(state: CollectionState<T>): GridViewProps<T> = GridViewProps(
+        state, enabled, width, height, itemSize, spacing, overscan, scroll, handle,
+        itemContent, itemClickEnabled, fonts, theme, itemStyle, selectedStyle, states,
+        selectionIndicators, padding, semantics, onSelectionChange, onItemInvoked, itemFocus
+    )
+}
+
+internal fun <T> makeGridView(
+    state: CollectionState<T>,
+    configure: GridViewBuilder<T>.() -> Unit
+): View {
+    val builder = GridViewBuilder<T>()
+    builder.configure()
+    return component(
+        builder.snapshot(state), { current, mount -> GridView(current, scope = mount) }, builder.key
+    )
+}

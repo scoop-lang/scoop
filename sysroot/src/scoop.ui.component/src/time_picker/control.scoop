@@ -9,21 +9,26 @@ internal class TimePickerControl(val props: Props<TimePickerProps>, val scope: C
     private val ownFocus = FocusHandle()
     private val localOpen = state(false)
     val pending = state(LocalTime(0, 0))
+    val opening = state(LocalTime(0, 0))
+    val wheelSession = state(0L)
     val anchor = LayoutAnchor()
     val popup = OverlayHandle()
     val reference = SemanticsReference()
     private val ownTarget = FieldTarget()
     val target: FieldTarget get() = props.value.labelTarget ?: ownTarget
     val focus: FocusHandle get() = props.value.focus.handle ?: ownFocus
-    val open = binding({ props.value.open?.value ?: localOpen.value }, { value -> setOpen(value) })
+    val open = binding(
+        { if (scope.isMounted) props.value.open?.value ?: localOpen.value else false },
+        { value -> setOpen(value) }
+    )
     private var previousOpen = false
     private var focused = false
     private var blurRevision: Long? = None
     private val blur = scope.createDeadline { commitBlur() }
     private fun setOpen(value: Boolean) {
+        if (!scope.isMounted) return
         val input = props.value
-        if (!scope.isMounted || (value && (!input.mutable || input.state.editor.isComposing)))
-            return
+        if (value && (!input.mutable || input.state.editor.isComposing)) return
         val before = open.value
         if (before == value) return
         when (input.open) {
@@ -32,16 +37,24 @@ internal class TimePickerControl(val props: Props<TimePickerProps>, val scope: C
         }
         val accepted = open.value
         if (before != accepted) {
-            if (accepted) pending.value = input.state.value.value ?: LocalTime(0, 0)
+            if (accepted) {
+                pending.value = input.state.value.value ?: LocalTime(0, 0)
+                opening.value = pending.value
+                wheelSession.value += 1L
+            }
             previousOpen = accepted
             blur.cancel()
             blurRevision = None
-            props.value.onOpenChange(accepted)
+            if (scope.isMounted) props.value.onOpenChange(accepted)
         }
     }
     fun synchronize(showing: Boolean) {
         val input = props.value
-        if (showing && !previousOpen) pending.value = input.state.value.value ?: LocalTime(0, 0)
+        if (showing && !previousOpen) {
+            pending.value = input.state.value.value ?: LocalTime(0, 0)
+            opening.value = pending.value
+            wheelSession.value += 1L
+        }
         previousOpen = showing
         input.state.synchronize((input.editable && focus.hasFocus) || showing)
         if (!input.mutable || showing || !input.commitOnBlur) {
@@ -70,12 +83,13 @@ internal class TimePickerControl(val props: Props<TimePickerProps>, val scope: C
         if (open.value) close() else show()
     }
     private fun change(action: () -> Boolean): Boolean {
+        if (!scope.isMounted) return false
         val input = props.value
-        if (!scope.isMounted || !input.mutable || input.state.editor.isComposing) return false
+        if (!input.mutable || input.state.editor.isComposing) return false
         val before = input.state.value.value
         val accepted = action()
         val after = input.state.value.value
-        if (accepted && before != after) props.value.onValueChange(after)
+        if (accepted && before != after && scope.isMounted) props.value.onValueChange(after)
         return accepted
     }
     fun commit(): Boolean = change { props.value.state.commit() }
@@ -85,6 +99,7 @@ internal class TimePickerControl(val props: Props<TimePickerProps>, val scope: C
         return accepted
     }
     fun activity() {
+        if (!scope.isMounted) return
         val active = scope.input.activity.hasFocus
         if (focused && !active && !open.value && props.value.editable && props.value.commitOnBlur) {
             blurRevision = Some(props.value.state.editor.revision)
@@ -97,6 +112,7 @@ internal class TimePickerControl(val props: Props<TimePickerProps>, val scope: C
         focused = active
     }
     private fun commitBlur() {
+        if (!scope.isMounted) return
         val revision = blurRevision ?: return
         blurRevision = None
         if (!scope.input.activity.hasFocus &&

@@ -89,7 +89,7 @@ SurfaceOptionsBuilder／CheckboxOptionsBuilder 提供真实成员 `style(configu
 
 ### 3.2 完整主题与部件外观的接收者配置
 
-五套预设的入口为 `macosTheme(mode: ThemeMode = ThemeMode.Light, palette: ThemePalette? = None, configure: ShapeThemeBuilder.() -> Unit = {}): ShapeTheme`，materialTheme／fluentTheme／shadcnTheme／liquidGlassTheme 使用相同签名。palette 为 None 时使用风格预设配色；提供 palette 时，文字、表面、标记、滚动条、焦点／验证与效果颜色从其语义角色生成，保留该风格的字体、尺寸、轮廓、阴影几何与动效。Fluent 的预设状态使用官方 token；外部配色的 hover／pressed 从所给语义色派生，不遗留固定品牌蓝。先产生完整数据，再同步执行 configure 一次。返回的 ShapeTheme 继续实现 Theme；第三方 Theme 实现不需要采用这些 builder。
+五套预设的入口为 `macosTheme(mode: ThemeMode = ThemeMode.Light, palette: ThemePalette? = None, configure: ShapeThemeBuilder.() -> Unit = {}): ShapeTheme`，materialTheme／fluentTheme／shadcnTheme／liquidGlassTheme 使用相同签名。palette 为 None 时使用风格预设配色；提供 palette 时，文字、表面、标记、滚动条、焦点／验证与效果颜色从其语义角色生成，保留该风格的字体、尺寸、轮廓、阴影几何与动效。Fluent 的预设状态以官方 token 为基准；亮色的中性悬停层按当前可读性需求提高至 18／255 黑，文档标签的选中页体与独立按压背景保留对应原生资源。外部配色的 hover／pressed 从所给语义色派生，不遗留固定品牌蓝。先产生完整数据，再同步执行 configure 一次。返回的 ShapeTheme 继续实现 Theme；第三方 Theme 实现不需要采用这些 builder。
 
 独立主题使用 `shapeTheme(tokens: ThemeTokens, surfaces: SurfaceParts, checkbox: CheckboxPart, radio: RadioPart, scrollbar: ScrollbarPart, configure: ShapeThemeBuilder.() -> Unit = {}): ShapeTheme`。五个必需参数都是完整描述，不使用未初始化字段、None 或虚构部件补足必需数据。
 
@@ -225,7 +225,7 @@ ScrollbarMetrics 包含建议厚度、最小滑块长度、轨道／滑块内缩
 | shadcn | Base Nova／Neutral，14／20 文字、32 高操作表面、10 基准圆角、3 宽焦点环；完整 Light／Dark、图表与侧栏语义配色 |
 | macOS | macOS Sequoia（15）的 Aqua／Dark Aqua；13／16 系统风格文字、22 高常规操作面、5 圆角与细边框、14 大小标记、贴边的 3 宽焦点外框及无端部按钮的中性滚动条 |
 | Material | Material Design 3／Material Web；Roboto 14／20 文字、40 高胶囊操作面与 24 水平留白、18 复选框／20 单选框、40 圆形交互状态层，按状态提升的阴影和中性滚动条 |
-| Fluent | Fluent 2 Web 的品牌与中性色状态、Segoe UI 字体回退、14／20 正文与操作文字、12／16 辅助文字；32 高操作面、4 圆角、16 大小标记、清晰的 2 宽焦点边框、分层浮动阴影及中性细滚动条 |
+| Fluent | WinUI 3 的强调与中性色状态、Segoe UI Variable Text 字体回退、14／20 正文、12／16 辅助文字及 400 操作字重；32 高操作面、4 圆角、20 大小标记、40×20 开关、20 大小滑块、聚焦输入底线及 2 宽焦点外环 |
 
 这些是自绘预设，具体数字、颜色、轮廓与状态组合在各实现库中明确声明并测试。Light／Dark 调整整组语义颜色、边框／阴影强度和可读内容，而不只替换画布背景。共享字体描述使用系统存在的 family 回退列表；测试使用已有固定字体资源，不能依赖本机某一种商业字体一定安装。
 
@@ -233,9 +233,13 @@ macOS 预设固定以 Sequoia 的窗口正文控件为基准，参考 Apple 的 
 
 macOS 普通按钮、默认操作按钮及 Checkbox／Radio 在 hover 时保留原有外观，按下立即显示压下色；不将普通按钮染为强调色。禁用状态不保留强调底色，使用中性控件底色与禁用文字，不再额外衰减整个控件。Checkbox 的 On／Mixed 均为强调色底，分别绘制对比色勾／横线；Radio 为强调色实心圆与对比色小圆点。3 宽焦点环直接贴合控件外缘，保留配色中焦点色的透明度，禁用时不绘制。选择标记使用短暂的 100ms ease-in-out 过渡；hover／press 不插值。按钮使用轻微投影，浮动面使用柔和分层阴影，默认不使用辉光。滚动条使用 15 宽条带、内缩的圆头中性滑块且不带端部按钮；显示／隐藏及条带预留继续由组件的 ScrollbarBehavior 决定。外部 palette 仍适用于全部部件，不改变上述尺寸、轮廓与动效。
 
-Fluent 预设以微软 [Fluent UI tokens](https://github.com/microsoft/fluentui/tree/master/packages/tokens/src) 和 [Fluent UI React components](https://github.com/microsoft/fluentui/tree/master/packages/react-components) 为配色及四类公共部件的对照。Action 的 Light／Dark 默认品牌背景分别为 #0f6cbd／#115ea3，标签均为白色；Checkbox／Radio 使用独立的 compound brand 状态色，不能在 Dark 中复用操作面的深蓝。普通和操作面不附加投影或辉光；浮动面使用环境与方向两层阴影，CSS blur 转换为本库的 Gaussian sigma。Checkbox 的 On 为品牌底色勾选，Mixed 为透明底色、品牌边框与方形；Radio 保持透明底色、品牌边框与实心品牌圆点。禁用颜色取独立中性 token，不由任意混色推导。滚动条默认不带端部按钮，hover／pressed 滑块均保持中性色；显式 buttonLength 覆盖仍由公共几何处理。
+Fluent 预设以微软 [WinUI 3 控件及主题资源](https://github.com/microsoft/microsoft-ui-xaml/tree/main/controls/dev) 为配色与实际部件的对照。固定预设的 Light／Dark 强调色为 #005FB8／#60CDFF，分别配白／黑文字；hover／pressed 使用原强调色 0.9／0.8 alpha。根背景为 #F3F3F3／#202020，控件、边框、文字和禁用颜色保留资源的原 alpha。显式 palette 仍从所给完整语义色派生，不保留固定预设蓝色。按钮不强制 96 宽，至少 32 高，padding 为 11／5／11／6；操作字重为 400。普通按钮保持平面，浮动面使用实体背景和分层阴影。普通焦点使用 2 宽外环与独立的内边色；Input 使用独立 SurfaceParts.input，实际聚焦后为实体输入底色及 2 宽强调底线，不把指针聚焦误当键盘焦点提示。
 
-Fluent 的 hover／press 使用 durationFaster（100ms）与 curveEasyEase（cubic-bezier(0.33, 0, 0.67, 1)）；Checkbox／Radio 的选择标记即时更新，与对应 Web 控件一致。减少动态仍通过公共 ThemeMotion.resolve 关闭过渡。
+Checkbox 的 On／Mixed 都使用强调底色，分别画对比色勾／横线；本体为 20、4 圆角、1 边宽。Radio 为 20 大小的强调实心圆及对比色圆点，点直径 normal／hover／press 为 8／12／4；未选中内部及边框沿独立中性资源。Switch 的轨道为 40×20，滑块 normal／hover／press 为 12×12／14×14／17×14，开启／关闭色及稳定端点中心沿 SwitchAppearance。Slider 为 4 高轨道、20 外径滑块，强调内圆直径为 10／12／8，实体外圈边宽为 5／4／6；track／range 独立状态色沿 ThemeTokens。局部覆盖保留最高优先级，高对比度／减少透明度沿原主题偏好回退。滚动条默认不带端部按钮，hover／pressed 滑块保持中性色；显式 buttonLength 覆盖由公共几何处理。
+
+Fluent 的 hover／press 使用 WinUI ControlFastAnimationDuration（167ms）／ControlFasterAnimationDuration（83ms）与 ControlFastOutSlowInKeySpline（cubic-bezier(0, 0, 0, 1)）；Checkbox／Radio 的选择标记沿原状态即时更新。减少动态仍通过公共 ThemeMotion.resolve 关闭过渡。
+
+Fluent 的 Slider 禁用轨道填充采用 ControlStrongFillColorDisabled（Light #51000000／Dark #3FFFFFFF），与 ControlStrongStrokeColorDisabled（Light #37000000／Dark #28FFFFFF）分开。强调表面的禁用填充采用 AccentFillColorDisabled，集合的禁用选中标记与边框复用该颜色；不把文字禁用色当作填充色。
 
 Material 预设以 Google [Material Web 的 M3 tokens](https://github.com/material-components/material-web/tree/main/tokens/versions/v0_192) 及 [Checkbox](https://github.com/material-components/material-web/blob/main/checkbox/internal/_checkbox.scss)／[Radio](https://github.com/material-components/material-web/blob/main/radio/internal/_radio.scss) 为基准。Light／Dark 的 surface 为 #fef7ff／#141218，primary 为 #6750a4／#d0bcff，on-primary 为 #ffffff／#381e72；surface-container、secondary-container、outline／outline-variant 和 error／on-error 分别映射到对应语义角色，避免用近似紫色或背景色代替。正文使用 Roboto 回退的 14／20、0.25 字距，辅助文字为 12／16、0.4 字距，操作标签为 14／20、500 字重和 0.1 字距。
 
@@ -246,6 +250,8 @@ Material 的输入控件同时遵循 [Text fields 规格](https://m3.material.io
 Material Checkbox 使用 18 大小、2 圆角／边宽和 2 宽勾／横线；Radio 使用 20 大小、2 宽圆环和 10 直径圆点。未选中内部透明，普通边框取 on-surface-variant，hover／pressed 取 on-surface；选择后保持 primary 标记，Checkbox 的勾／半选线使用 on-primary。禁用标记使用 38% on-surface，选中 Checkbox 的标记使用 surface，边框不与半透明填充重复合成。两种标记共享 40 大小圆形状态层：未选中 hover 为 8% on-surface、pressed 为 12% primary，选中 hover 为 8% primary、pressed 为 12% on-surface；焦点轮廓跟随该圆形区域。hover／press 使用 100ms，选择变化使用 200ms，均采用 M3 standard easing（0.2, 0, 0, 1）。滚动条保留桌面的 14 宽条带和 32 最小滑块，以 on-surface-variant 中性色表达状态；不冒充 Material Web 未提供的滚动条组件。所有颜色仍从所给 palette 派生，外部配色不改变以上几何与动画。
 
 `scoop.ui.component/examples/shadcn` 的右上角 Style 下拉框选择 shadcn、macOS、Material、Fluent、Liquid Glass。配色来源是独立的 Preset／System 设置，提供系统取色适配时默认 System，否则固定 Preset。System 适用于全部五种风格，通过相同的 palette 参数传入当前风格工厂；只在 System 被选中时读取系统颜色。切换风格保留配色来源，切换配色保留风格；二者通过同一个 ThemeSource 发布完整主题，并保留明暗、减少动态、布局方向、页面、编辑内容与业务状态。
+
+Gallery 的动态设置默认跟随当前 UI 根的有效偏好。顶部按钮提供 On／Off／System 三态，点击按 System→On→Off→System 循环；On 打开动画，Off 减少动态，System 跟随系统并显示当前实际 On／Off。显式选择通过既有 UiWindow.preferences.reduceMotion 的 Some(false)／Some(true) 覆盖当前窗口，System 清除为 None，同时同步基础主题。完整动态不能只改主题而仍继承根的 reduceMotion=true。各页的完整／减少动态按钮操作同一个窗口设置；Liquid Glass 页的 System preferences 清除包括动态在内的覆盖。后续根偏好变化同步按钮与主题，不修改操作系统设置。Spinner、Progress、Skeleton 及其他过渡继续消费同一有效 ThemeMotion，实际加载动画、停止、恢复与切页使用真实窗口验证。
 
 ### 5.1 Liquid Glass
 

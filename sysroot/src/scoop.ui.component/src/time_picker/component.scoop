@@ -3,9 +3,12 @@ package scoop.ui.component
 import scoop.datetime.LocalTime
 import scoop.graphics.*
 import scoop.icons.lucide.clock
+import scoop.icons.lucide.check as confirmTimeIcon
+import scoop.icons.lucide.x as cancelTimeIcon
 import scoop.ui.*
 import scoop.ui.style.*
 import scoop.ui.component.fieldError as makeFieldError
+import scoop.ui.component.button as makeTimeButton
 
 public class TimePicker public constructor(
     private val props: Props<TimePickerProps>,
@@ -27,72 +30,6 @@ public class TimePicker public constructor(
         val semantics = input
             .semantics
             .copy { relations = semanticControls(relations, control.reference.id) }
-        val body = column {
-            this.spacing = 12.0
-            this
-                .row {
-                    this.spacing = 8.0
-                    this.add(timePartSelector(control, TimePickerPart.Hour, "Hour"))
-                    this.add(timePartSelector(control, TimePickerPart.Minute, "Minute"))
-                    if (model.options.showSeconds)
-                        this.add(timePartSelector(control, TimePickerPart.Second, "Second"))
-                    if (model.options.clock == TimePickerClock.Hour12)
-                        this.add(timePartSelector(control, TimePickerPart.Period, "Period"))
-                }
-            when (error) {
-                case Some(val message) -> this.label(message);
-                case None -> Unit
-            }
-            this
-                .row {
-                    this.spacing = 8.0
-                    this
-                        .button(
-                            "Confirm",
-                            {
-                                control.apply();
-                                Unit
-                            }
-                        ) {
-                            this.theme = input.theme;
-                            this.enabled = input.mutable
-                        }
-                    this
-                        .button(
-                            "Cancel",
-                            {
-                                control.close();
-                                Unit
-                            }
-                        ) {
-                            this.variant = ButtonVariant.Outline;
-                            this.theme = input.theme
-                        }
-                }
-        }
-        val popup = popover(control.open, body) {
-            this.anchor = Some(control.anchor)
-            this.handle = Some(control.popup)
-            this.alignment = OverlayAlignment.Start
-            this.width = if (model.options.clock ==
-                TimePickerClock.Hour12 &&
-                model.options.showSeconds
-            )
-                368.0
-            else if (model.options.clock == TimePickerClock.Hour12 || model.options.showSeconds)
-                288.0
-            else
-                208.0
-            this.enabled = input.mutable
-            this.theme = input.theme
-            this.fonts = input.fonts
-            this.semantics = ComponentSemantics(
-                name = Some(if (input.label.byteLength > 0L) input.label else "Choose time"),
-                reference = Some(control.reference)
-            )
-            this.onCloseRequest = { reason -> control.props.value.onCloseRequest(reason) }
-            this.onClosed = { reason -> control.props.value.onClosed(reason) }
-        }
         val density = theme.tokens.typography.body.fontSize / 14.0
         val width = input.width ?:
             (
@@ -102,6 +39,72 @@ public class TimePicker public constructor(
                     242.0
             ) *
             density
+        val count = 2 +
+            (if (model.options.showSeconds) 1 else 0) +
+            (if (model.options.clock == TimePickerClock.Hour12) 1 else 0)
+        val wheelWidth = lowerBound(width / density - 2.0, 0.0) / count.toDouble()
+        val body = column {
+            this.spacing = 0.0
+            this
+                .row {
+                    this.spacing = 0.0
+                    this.add(timePartWheel(control, TimePickerPart.Hour, "Hour", wheelWidth))
+                    this.add(timePartWheel(control, TimePickerPart.Minute, "Minute", wheelWidth))
+                    if (model.options.showSeconds)
+                        this
+                            .add(
+                                timePartWheel(control, TimePickerPart.Second, "Second", wheelWidth)
+                            )
+                    if (model.options.clock == TimePickerClock.Hour12)
+                        this
+                            .add(
+                                timePartWheel(control, TimePickerPart.Period, "Period", wheelWidth)
+                            )
+                }
+            when (error) {
+                case Some(val message) -> this.label(message);
+                case None -> Unit
+            }
+            this
+                .add(
+                    timePickerFooter(
+                        makeTimeButton(
+                            { appearance ->
+                                makeIcon(confirmTimeIcon) {
+                                    size = appearance.iconSize;
+                                    color = Some(appearance.text.color)
+                                }
+                            },
+                            {
+                                control.apply();
+                                Unit
+                            }
+                        ) {
+                            this.theme = input.theme;
+                            enabled = input.mutable;
+                            variant = ButtonVariant.Ghost
+                            this.semantics = ComponentSemantics(name = Some("Confirm time"))
+                        },
+                        makeTimeButton(
+                            { appearance ->
+                                makeIcon(cancelTimeIcon) {
+                                    size = appearance.iconSize;
+                                    color = Some(appearance.text.color)
+                                }
+                            },
+                            {
+                                control.close();
+                                Unit
+                            }
+                        ) {
+                            this.theme = input.theme;
+                            variant = ButtonVariant.Ghost
+                            this.semantics = ComponentSemantics(name = Some("Cancel time"))
+                        }, theme
+                    )
+                )
+        }
+        val popup = timePickerPopup(control, body, theme, width, count.toLong())
         val field = if (input.editable) {
             val icon = popupSemanticButton(
                 ButtonProps(
@@ -186,7 +189,10 @@ public class TimePicker public constructor(
                         this.theme = input.theme;
                         this.fonts = input.fonts
                     }
-            this.frame(field) { this.width = Some(width) }
+            this
+                .frame(
+                    element({ mount -> TimePickerFieldAnchor(control.anchor, mount) }, [field])
+                ) { this.width = Some(width) }
             when (error) {
                 case Some(val message) ->
                     this
@@ -205,48 +211,5 @@ public class TimePicker public constructor(
             { value, mount -> TimePickerRoot(value, mount) },
             [trigger, popup]
         )
-    }
-}
-
-private fun timePartSelector(control: TimePickerControl, part: TimePickerPart, name: String): View {
-    val input = control.props.value
-    val options = input.state.options
-    val current = timePartValue(control, part)
-    val choices = ArrayList<Choice<Long>>()
-    if (part == TimePickerPart.Period) {
-        choices.add(Choice(ViewKey.Number(0L), 0L, options.am))
-        choices.add(Choice(ViewKey.Number(1L), 1L, options.pm))
-    } else {
-        val start = if (part == TimePickerPart.Hour && options.clock == TimePickerClock.Hour12)
-            1
-        else
-            0
-        val end = if (part == TimePickerPart.Hour)
-            (if (options.clock == TimePickerClock.Hour12) 13 else 24)
-        else
-            60
-        val increment = when (part) {
-            case Minute -> options.minuteIncrement;
-            case Second -> options.secondIncrement;
-            else -> 1
-        }
-        for (value in start..<end)
-            if (value % increment == 0 || value == current)
-                choices
-                    .add(Choice(ViewKey.Number(value.toLong()), value.toLong(), timeDigits(value)))
-    }
-    return select(
-        binding<Long?>(
-            { Some(timePartValue(control, part).toLong()) },
-            { value -> setTimePart(control, part, value) }
-        ),
-        choices.toArray()
-    ) {
-        this.enabled = input.mutable
-        this.theme = input.theme
-        this.fonts = input.fonts
-        this.width = Some(if (part == TimePickerPart.Period) 80.0 else 72.0)
-        this.maxHeight = 240.0
-        this.semantics = ComponentSemantics(name = Some(name))
     }
 }

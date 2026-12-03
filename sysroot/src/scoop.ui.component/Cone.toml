@@ -339,3 +339,7 @@ when = { os = "darwin" }
 [[test-cones]]
 path = "tests-cones/virtual"
 when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/winui"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }

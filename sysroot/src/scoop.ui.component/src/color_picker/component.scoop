@@ -205,13 +205,7 @@ private fun colorBarSlider(control: ColorPickerControl, theme: Theme, kind: Pick
             control.notify();
             control.props.value.onValueCancel(model.value.value, reason)
         }
-        this
-            .style {
-                this.thickness = Some(20.0);
-                this.thumbSize = Some(20.0);
-                this.track { this.background(None) };
-                this.range { this.background(None) }
-            }
+        this.style = colorPickerSliderStyle(theme)
     }
     return pickerBar(
         kind,

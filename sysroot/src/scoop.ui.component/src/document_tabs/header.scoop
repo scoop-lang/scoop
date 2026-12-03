@@ -16,59 +16,47 @@ internal class DocumentHeaderProps(
     val control: DocumentTabsControl,
     val theme: Theme,
     val density: Double,
-    val selected: Boolean
+    val selected: Boolean,
+    val page: Paint?,
+    val divider: Boolean
 )
 
 internal class DocumentHeader(
     private val props: Props<DocumentHeaderProps>,
     scope: ComponentScope
 ) : Component(scope) {
+    private val text = ActionTextStyle()
+    private val interaction = DocumentHeaderInteraction(props, scope)
     public override fun render(): View {
         val value = props.value
+        val interaction = this.interaction
         val key = value.tab.key
-        val content = ButtonContent
-            .Resolved { appearance ->
-                documentTitle(value.tab, value.input.fonts, appearance, value.density)
-            }
-        val titleStyle = buttonStyle {
-            surface {
-                padding = Some(
-                    Insets(
-                        8.0 * value.density, 3.0 * value.density,
-                        4.0 * value.density, 3.0 * value.density
-                    )
+        val shape = ActionShape.Tab(TabsVariant.Default, value.selected)
+        val enabled = value.input.enabled && value.tab.enabled
+        val visual = interaction.press.interaction.asVisual(enabled)
+        val base = text
+            .resolve(
+                value.theme.tokens.typography.action,
+                documentTitleColor(value.theme, value.selected, visual),
+                None, actionFontScale(shape), actionLineHeight(shape)
+            )
+        val title = frame(
+            documentTitle(
+                value.tab, value.input.fonts,
+                actionContentStyle(base, shape, ButtonVariant.Ghost, visual),
+                value.density
+            )
+        ) {
+            padding = Some(
+                Insets(
+                    8.0 * value.density,
+                    3.0 * value.density,
+                    4.0 * value.density,
+                    3.0 * value.density
                 )
-                minimumSize = Some(Size(0.0, 0.0))
-                style = styleOverride {
-                    background(None)
-                    border(None)
-                    corners(Corners.all(4.0 * value.density))
-                    boxShadows([])
-                }
-            }
-            states {
-                hovered { background(Some(Paint(value.theme.tokens.palette.accent.background))) }
-            }
+            )
+            alignment = Alignment(AxisAlignment.Start, AxisAlignment.Center)
         }
-        val title = component(
-            TabControlProps(
-                content, value.selected,
-                value.input.enabled && value.tab.enabled, TabsVariant.Default, FlexAxis.Horizontal,
-                titleStyle, FocusOptions(handle = Some(value.link.title)), value.theme,
-                { value.control.select(key) }, { value.control.selectSemantically(key) },
-                ComponentSemantics(
-                    name = Some(value.tab.title),
-                    description = if (value.tab.dirty) Some("Unsaved document") else None,
-                    reference = Some(value.link.trigger),
-                    relations = semanticControls(SemanticRelations(), value.link.panel.id)
-                )
-            ),
-            { current, mount -> TabControl(current, scope = mount) }
-        )
-        val source = element(
-            value,
-            { current, mount -> DocumentDragSource(current, scope = mount) }, [title]
-        )
         val close = if (value.tab.closable)
             button("×", { props.value.control.close(key) }) {
                 this.theme = value.input.theme
@@ -83,7 +71,10 @@ internal class DocumentHeader(
             row {}
         return element(
             value,
-            { current, mount -> DocumentHeaderLayout(current, scope = mount) }, [source, close]
+            { current, mount -> DocumentHeaderLayout(current, interaction, scope = mount) }, [
+                title,
+                close
+            ]
         )
     }
 }
@@ -199,21 +190,16 @@ private class DocumentTitleLayout(
 
 internal class DocumentHeaderLayout(
     private val props: Props<DocumentHeaderProps>,
+    private val interaction: DocumentHeaderInteraction,
     scope: ComponentScope
 ) : Element<Unit>(scope) {
-    private var area: InputArea? = None
     private var painter: StylePainter? = None
-    private var drop: DocumentDropTarget? = None
+    private val focusPainters = scope.resource { ThemePainterCache() }
     public override fun onMount() {
-        val value = scope.createArea()
-        area = Some(value)
-        scope.routeChildren(value)
         painter = Some(scope.resource { StylePainter() })
-        drop = Some(scope.resource { DocumentDropTarget(scope, value) { props.value } })
-        scope.resource { value.scope.observeActivity { scope.requestFrame() } }
     }
     public override fun update(): UiInvalidation {
-        drop!!.update()
+        interaction.update()
         return UiInvalidation.Layout
     }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
@@ -270,18 +256,28 @@ internal class DocumentHeaderLayout(
         val size = context.size
         val top = upperBound(8.0 * value.density, size.height)
         val bounds = Rect(0.0, top, size.width, lowerBound(size.height - top, 0.0))
-        val background = if (value.selected)
-            Some(Paint(value.theme.tokens.palette.card.background))
-        else if (area!!.scope.isHovered)
-            Some(Paint(value.theme.tokens.palette.accent.background))
-        else
-            None
+        val palette = value.theme.tokens.palette
+        val interaction = this
+            .interaction
+            .press
+            .interaction
+            .asVisual(value.input.enabled && value.tab.enabled)
+        val background = documentHeaderBackground(
+            value.theme,
+            value.selected,
+            value.page,
+            interaction
+        )
         painter!!
             .scene(
                 context,
                 bounds,
                 style {
                     this.background = background
+                    this.border = if (value.selected && value.theme.preferences.highContrast)
+                        Some(Border.all(value.density, palette.ring))
+                    else
+                        None
                     this.corners = Corners
                         .Physical(
                             CornerRadii(
@@ -291,9 +287,43 @@ internal class DocumentHeaderLayout(
                         )
                 }
             ) { _ -> }
+        if (value.divider && !interaction.hovered && !interaction.pressed) {
+            val width = upperBound(value.density, bounds.width)
+            val height = upperBound(16.0 * value.density, bounds.height)
+            val separator = Rect(
+                if (context.layoutDirection == LayoutDirection.Rtl) 0.0 else bounds.width - width,
+                bounds.y + (bounds.height - height) / 2.0, width, height
+            )
+            context.draw { drawing -> drawing.canvas.drawRect(separator, Paint(palette.border)) }
+        }
         context.clipRect(Rect(0.0, 0.0, size.width, size.height))
-        context.place(area!!, bounds)
+        context.place(this.interaction.area, bounds)
+        when (this.interaction.semantics) {
+            case Some(val handle) -> context.semantics(handle, bounds);
+            case None -> {}
+        }
         context.children()
-        drop!!.scene(context, bounds)
+        val ring = value.theme.surfaceFocus()
+        val visual = SurfaceVisual(
+            SurfaceKind.Plain,
+            interaction,
+            SurfaceRole.Navigation
+        )
+        val options = surfaceOptions {
+            focus = Some(OutlineStyle(ring.color, ring.width, 0.0))
+            style {
+                background(None);
+                border(None);
+                boxShadows([]);
+                corners(Corners.all(4.0 * value.density))
+            }
+        }
+        val geometry = value.theme.surfaceGeometry(bounds, visual, options, context.layoutDirection)
+        val focusPainter = focusPainters.get(value.theme)
+        context
+            .draw { drawing ->
+                focusPainter.drawSurface(drawing.canvas, geometry, visual, SurfaceLayer.Foreground)
+            }
+        this.interaction.drop.scene(context, bounds)
     }
 }

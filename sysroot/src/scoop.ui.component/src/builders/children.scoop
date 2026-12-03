@@ -46,6 +46,18 @@ import scoop.ui.component.sidebarInput as appendSidebarInput
 
 /** Collects one ordered child sequence; members append exactly once. */
 public open class ChildrenBuilder internal constructor() {
+    public fun <T> listView(
+        state: CollectionState<T>,
+        configure: ListViewBuilder<T>.() -> Unit = {}
+    ) {
+        add(makeListView(state, configure))
+    }
+    public fun <T> gridView(
+        state: CollectionState<T>,
+        configure: GridViewBuilder<T>.() -> Unit = {}
+    ) {
+        add(makeGridView(state, configure))
+    }
     public fun documentTabs(
         state: DocumentTabsState,
         configure: DocumentTabsBuilder.() -> Unit = {}

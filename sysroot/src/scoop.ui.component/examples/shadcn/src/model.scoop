@@ -16,11 +16,15 @@ import scoop.window.*
 
 internal enum Demo {
     LiquidGlass,
-    Button, NumberBox, TimePicker, ColorPicker, CommandBar, DocumentTabs, Input, Checkbox, Badge, Spinner, Card, Separator, AspectRatio, Alert, Empty, Avatar, Skeleton, Progress, Typography, Kbd, Label, ButtonGroup, Item, Switch, Toggle, InputOtp, RadioGroup, ToggleGroup, Slider, Textarea, InputGroup, Field, Direction, ScrollArea, Collapsible, Accordion, Tabs, Breadcrumb, Pagination, Popover, Tooltip, HoverCard, Dialog, AlertDialog, Sheet, DropdownMenu, ContextMenu, Menubar, Select, Command, Combobox, NavigationMenu, Resizable, Carousel, Drawer, Sidebar, Toast, Calendar, DatePicker, Table, DataTable, Tree, Chart, MessageScroller, Bubble, Message, Marker, Attachment, Trace, Questionnaire, AppSettings, AppWorkspace, AppData, AppConversation
+    Button, NumberBox, TimePicker, ColorPicker, CommandBar, DocumentTabs, ListView, GridView, Input, Checkbox, Badge, Spinner, Card, Separator, AspectRatio, Alert, Empty, Avatar, Skeleton, Progress, Typography, Kbd, Label, ButtonGroup, Item, Switch, Toggle, InputOtp, RadioGroup, ToggleGroup, Slider, Textarea, InputGroup, Field, Direction, ScrollArea, Collapsible, Accordion, Tabs, Breadcrumb, Pagination, Popover, Tooltip, HoverCard, Dialog, AlertDialog, Sheet, DropdownMenu, ContextMenu, Menubar, Select, Command, Combobox, NavigationMenu, Resizable, Carousel, Drawer, Sidebar, Toast, Calendar, DatePicker, Table, DataTable, Tree, Chart, MessageScroller, Bubble, Message, Marker, Attachment, Trace, Questionnaire, AppSettings, AppWorkspace, AppData, AppConversation
 }
 
 internal enum ControlDemo {
     Button, Input, Checkbox
+}
+
+internal enum GalleryMotion {
+    System, On, Off
 }
 
 internal fun demoTitle(value: Demo): String = when (value) {
@@ -31,6 +35,8 @@ internal fun demoTitle(value: Demo): String = when (value) {
     case ColorPicker -> "ColorPicker"
     case CommandBar -> "CommandBar"
     case DocumentTabs -> "DocumentTabs"
+    case ListView -> "ListView"
+    case GridView -> "GridView"
     case Input -> "Input"
     case Checkbox -> "Checkbox"
     case Badge -> "Badge"
@@ -133,6 +139,8 @@ internal class GalleryModel(private val systemPalette: ((ThemeMode) -> ThemePale
     val colorPickers = ColorPickerExamplesModel()
     val commandBars = CommandBarExamplesModel()
     val documentTabs = DocumentTabsExamplesModel()
+    val listViews = CollectionExamplesModel()
+    val gridViews = CollectionExamplesModel()
     val items = ItemExamplesModel()
     val selection = SelectionExamplesModel()
     val otp = OtpExamplesModel()
@@ -283,7 +291,41 @@ internal class GalleryModel(private val systemPalette: ((ThemeMode) -> ThemePale
             }
     }
     fun toggleMotion() {
-        reduced.value = !reduced.value
+        setMotion(if (reduced.value) GalleryMotion.On else GalleryMotion.Off)
+    }
+    fun motionSetting(): GalleryMotion = when (glass.preferences.value.reduceMotion) {
+        case None -> GalleryMotion.System
+        case Some(val value) -> if (value) GalleryMotion.Off else GalleryMotion.On
+    }
+    fun motionTitle(): String = when (motionSetting()) {
+        case System -> if (reduced.value) "Motion: System (Off)" else "Motion: System (On)"
+        case On -> "Motion: On"
+        case Off -> "Motion: Off"
+    }
+    fun cycleMotion() {
+        setMotion(
+            when (motionSetting()) {
+                case System -> GalleryMotion.On
+                case On -> GalleryMotion.Off
+                case Off -> GalleryMotion.System
+            }
+        )
+    }
+    fun setMotion(value: GalleryMotion) {
+        val next = when (value) {
+            case System -> None
+            case On -> Some(false)
+            case Off -> Some(true)
+        }
+        glass.updatePreferences(glass.preferences.value.copy { reduceMotion = next })
+        when (next) {
+            case Some(val reduced) -> updateMotion(reduced)
+            case None -> if (!glass.attached.value) updateMotion(false)
+        }
+    }
+    fun updateMotion(value: Boolean) {
+        if (reduced.value == value) return
+        reduced.value = value
         refreshTheme()
     }
     fun toggleDirection() {
@@ -308,6 +350,8 @@ internal class GalleryModel(private val systemPalette: ((ThemeMode) -> ThemePale
                 Demo.ColorPicker,
                 Demo.CommandBar,
                 Demo.DocumentTabs,
+                Demo.ListView,
+                Demo.GridView,
                 Demo.Input,
                 Demo.Checkbox,
                 Demo.Badge,

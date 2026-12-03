@@ -83,7 +83,6 @@ internal class CommandBarRoot(
         return LayoutResult(LayoutMetrics(size), Unit)
     }
     public override fun scene(context: SceneContext, measured: Unit) {
-        context.clipRect(Rect(0.0, 0.0, context.size.width, context.size.height))
         context.children()
     }
 }
@@ -167,7 +166,7 @@ internal class CommandBarGroup(
                         items.add(NavigationItem(input.handles[index]))
                 case Separator(_) -> {}
             }
-        items.add(NavigationItem(input.control.moreFocus))
+        if (input.control.hasOverflow()) items.add(NavigationItem(input.control.moreFocus))
         return NavigationOptions(items.toArray(), NavigationLayout.Horizontal)
     }
     public override fun onMount() {
@@ -230,7 +229,6 @@ internal class CommandBarGroup(
     }
     public override fun scene(context: SceneContext, measured: CommandBarGroupLayout) {
         val input = props.value
-        context.clipRect(Rect(0.0, 0.0, context.size.width, context.size.height))
         context.children()
         context
             .onFrameComplete { result ->

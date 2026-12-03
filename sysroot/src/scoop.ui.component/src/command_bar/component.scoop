@@ -21,6 +21,7 @@ public class CommandBar public constructor(
         val theme = themes.read(input.theme)
         val density = theme.tokens.typography.body.fontSize / 14.0
         val handles = control.resolve()
+        val hasOverflow = control.hasOverflow()
         val slots = Array<View>(input.primary.size) { index ->
             val entry = input.primary[index]
             val key = commandBarKey(entry)
@@ -50,18 +51,21 @@ public class CommandBar public constructor(
                     DropdownMenuProps(
                         control.open, control.menu(),
                         MenuOptions(
-                            width = input.overflowWidth, enabled = input.enabled,
+                            width = input.overflowWidth, enabled = input.enabled && hasOverflow,
                             fonts = input.fonts, theme = input.theme
                         ),
                         trigger = Some(
                             PopupTriggerSpec(
                                 ButtonContent
                                     .Label(LabelProps(LabelText.Plain("…", None), input.fonts)),
-                                enabled = input.enabled, variant = ButtonVariant.Ghost,
+                                enabled = input.enabled && hasOverflow, variant = ButtonVariant
+                                    .Ghost,
                                 size = ButtonSize.IconSm, style = commandBarButtonStyle(density),
                                 focus = FocusOptions(handle = Some(control.moreFocus)),
                                 fonts = input.fonts,
-                                semantics = ComponentSemantics(name = Some("More commands"))
+                                semantics = ComponentSemantics(
+                                    name = Some("More commands"), hidden = !hasOverflow
+                                )
                             )
                         ),
                         alignment = OverlayAlignment.End,
@@ -131,6 +135,24 @@ internal class CommandBarControl(
             var found = false
             for (entry in keys)
                 if (entry == key) found = true
+            found
+        }
+    }
+    fun hasOverflow(): Boolean = when (overflow.value) {
+        case Some(val keys) -> keys.size > 0L
+
+        case None -> {
+            var found = false
+            for (entry in props.value.primary)
+                when (entry) {
+                    case Action(val action) -> if (action.alwaysOverflow) found = true
+                    case Separator(_) -> {}
+                }
+            for (entry in props.value.secondary)
+                when (entry) {
+                    case Action(_) -> found = true
+                    case Separator(_) -> {}
+                }
             found
         }
     }
@@ -262,9 +284,10 @@ private class CommandBarButton(
                             )
                 }
             }
-        val enabled = value.input.enabled && action.enabled && value.control.visible(key)
+        val visible = value.control.visible(key)
+        val enabled = value.input.enabled && action.enabled && visible
         val focus = FocusOptions(handle = Some(value.focus))
-        val semantics = ComponentSemantics(name = Some(action.label))
+        val semantics = ComponentSemantics(name = Some(action.label), hidden = !visible)
         return if (panelPresent(action.checked))
             component(
                 ToggleProps(

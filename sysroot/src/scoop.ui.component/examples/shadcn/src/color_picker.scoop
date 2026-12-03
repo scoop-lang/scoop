@@ -36,6 +36,7 @@ internal fun colorPickerExamples(model: ColorPickerExamplesModel, theme: ThemeSo
         this
             .row {
                 this.spacing = 8.0
+                this.alignment = CrossAlignment.Center
                 this
                     .checkbox(model.enabled.binding()) {
                         this.labelTarget = Some(model.enabledTarget);

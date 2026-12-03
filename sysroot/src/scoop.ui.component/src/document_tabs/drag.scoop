@@ -7,55 +7,18 @@ import scoop.window.*
 
 private class DocumentDragPayload(val state: DocumentTabsState, val tab: DocumentTab)
 
-internal class DocumentDragSource(
-    private val props: Props<DocumentHeaderProps>,
-    scope: ComponentScope
-) : Element<Unit>(scope) {
-    private var area: InputArea? = None
-    private var source: DragSource? = None
-    private fun enabled(): Boolean {
-        val input = props.value.control.props.value
-        return input.enabled &&
-            input.reorderable &&
-            (input.state.value.value.tab(props.value.tab.key)?.enabled ?: false)
-    }
-    private fun prepare(start: DragSourceStart): DragSourceData? {
-        if (!scope.isMounted || !enabled()) return None
-        val model = props.value.control.props.value.state
-        val tab = model.value.value.tab(props.value.tab.key) ?: return None
-        return Some(
-            DragSourceData(
-                DragContent.Text(tab.title), DragEffects(false, true, false),
-                Some(DocumentDragPayload(model, tab))
-            )
+internal fun prepareDocumentDrag(input: DocumentHeaderProps): DragSourceData? {
+    val current = input.control.props.value
+    if (!current.enabled || !current.reorderable) return None
+    val model = current.state
+    val tab = model.value.value.tab(input.tab.key) ?: return None
+    if (!tab.enabled) return None
+    return Some(
+        DragSourceData(
+            DragContent.Text(tab.title), DragEffects(false, true, false),
+            Some(DocumentDragPayload(model, tab))
         )
-    }
-    public override fun onMount() {
-        val value = scope.createArea()
-        area = Some(value)
-        scope.routeChildren(value)
-        source = Some(
-            scope
-                .dragSource(value, DragSourceOptions(enabled = enabled())) { start ->
-                    prepare(start)
-                }
-        )
-    }
-    public override fun update(): UiInvalidation {
-        source!!.update(DragSourceOptions(enabled = enabled())) { start -> prepare(start) }
-        return UiInvalidation.Layout
-    }
-    public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
-        Unit
-    > {
-        val child = context.measureChild(0L, constraints)
-        context.placeChild(0L, Point(0.0, 0.0))
-        return LayoutResult(child, Unit)
-    }
-    public override fun scene(context: SceneContext, measured: Unit) {
-        context.place(area!!, Rect(0.0, 0.0, context.size.width, context.size.height))
-        context.children()
-    }
+    )
 }
 
 private class DocumentInsertion(val key: ViewKey, val before: ViewKey?, val leading: Boolean)
