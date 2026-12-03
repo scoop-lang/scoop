@@ -169,7 +169,7 @@ impl ValidatedBackendProfile {
             lir_target_selection: selection,
             canonical_triple: definition.canonical(),
             llvm_triple: definition.llvm_triple,
-            tuning: TargetTuning::for_profile(definition.tuning),
+            tuning: TargetTuning::for_target(definition),
             deployment,
             cpu: selection.backend().contract().cpu,
             features: selection.backend().contract().features,

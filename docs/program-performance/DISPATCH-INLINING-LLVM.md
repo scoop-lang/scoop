@@ -59,6 +59,8 @@ release 在 LIR 的 GC roots 定稿前，由 MIR 内联器消费建议。首版�
 
 在 M4 Pro 上，65,536 元素、每进程遍历 1,024 次的两批各 15 对交替运行中，值 2 的配对耗时中位数分别下降 6.9% 和 7.0%，共 29/30 对更快。17 元素的 15 对中只有 6 对更快，中位耗时增加 0.7%。实施时对照完整调用方的机器码，覆盖短输入、尾块及长数组。只将有代表性收益的循环类别纳入对应目标的默认策略。[浮点数组内核](../../tests/benchmarks/arrays/floating/src/kernels.scoop) · [边界与特殊浮点值](../../tests/fixtures/compiler-correctness/optimization/lowering/float-arrays)
 
+实际编译的 macOS ARM64 release 程序通过运行期选择的函数引用调用原版 `transformDouble`，两版输出逐项相同。M4 Pro 上交替运行 15 对，65,536 个元素用时中位数下降 6.36%，65,539 个（含尾块）下降 7.34%，各 15/15 对更快。17 个元素上升 1.39%，7/15 对更快。最终函数从 188 条增至 191 条指令，向量体每轮从一次变为两次 `fmul.2d`。综合负载内联进 `runArrays` 后，两版的 1,316 条指令相同，长 Double 变换耗时相差 +0.20%。默认启用范围为 macOS ARM64 上已通过有界循环检查、以元素步长读写浮点数且跨轮仅传递归纳变量的内层。LLVM 继续检查别名和向量化合法性。
+
 ### x86-64 的整数 switch
 
 在现有 `simplifycfg` 位置分别试 `switch-to-arithmetic` 和 `switch-to-lookup`，观察整数或无 payload enum 到常量的映射。由 LLVM 根据实际 switch、默认边及目标成本选择算式、常量表或原控制流。两项开关作用在函数管线上。Managed 继续关闭块推测及公共指令提升／下沉，并验证同一函数中其他 switch 的常量和 relocation。只在通过原生对照的目标与管线上启用。[LLVM 22.1.8 SimplifyCFG](https://github.com/llvm/llvm-project/blob/llvmorg-22.1.8/llvm/lib/Transforms/Utils/SimplifyCFG.cpp) · [引用常量表回归用例](../../tests/fixtures/regressions/switch-reference-table/program/src/main.scoop)

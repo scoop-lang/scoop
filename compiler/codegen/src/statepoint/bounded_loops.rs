@@ -6,6 +6,7 @@ use super::*;
 
 mod card_regions;
 use super::edges;
+mod offsets;
 mod operations;
 mod reference_reads;
 mod region;
@@ -41,9 +42,17 @@ pub(super) fn optimize(
                 .const_int(u64::from(scalar), false)
                 .into(),
         ]);
+        let count = if scalar
+            && tuning.interleave_float_transforms
+            && operations::floating_transform(&region, machine)
+        {
+            2
+        } else {
+            1
+        };
         let interleave = context.metadata_node(&[
             context.metadata_string("llvm.loop.interleave.count").into(),
-            context.i32_type().const_int(1, false).into(),
+            context.i32_type().const_int(count, false).into(),
         ]);
         let unroll_hint = if scalar {
             context.metadata_node(&[context.metadata_string("llvm.loop.unroll.disable").into()])
