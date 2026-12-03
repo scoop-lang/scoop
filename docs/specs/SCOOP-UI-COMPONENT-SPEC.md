@@ -1518,9 +1518,9 @@ Hex 使用 #RRGGBB 或启用 alpha 后的 #AARRGGBB，六位形式保留当前 a
 
 ## 59. DocumentTabs
 
-`DocumentTab(key, title, content, icon=None, enabled=true, closable=true, dirty=false)` 是一个带持久正文的文档。`DocumentTabsValue(tabs, selected=None)` 是有序文档和选中 key 的一次快照；key 显式唯一，selected 为 None 或当前文档 key。`DocumentTabsState(initial, binding=None)` 提供 value Binding、select／close／move／insert／replace。所有操作构造一次完整值并回读原绑定；拒绝不会只删除正文或单独改选中值。close 选中项时优先选择其后的可用文档，再选择其前的可用文档，最后为 None。
+`DocumentTab(key, title, content, icon=None, enabled=true, closable=true, dirty=false)` 是一个带持久正文的文档。`DocumentTabsValue(tabs, selected=None)` 是有序文档和选中 key 的一次快照；key 显式唯一，selected 为 None 或当前文档 key，tab(key)／indexOf(key) 复用构造时的索引。`DocumentTabsState(initial, binding=None)` 提供 value: Binding<DocumentTabsValue>、select(key)、close(key)、move(key, before: ViewKey?)、insert(tab, before=None, select=true) 与 replace(value)，返回是否发生被采纳的变化。所有操作构造一次完整值并回读原绑定；拒绝不会只删除正文或单独改选中值。close 选中项时优先选择其后的可用文档，再选择其前的可用文档，最后为 None。move 的 None 表示移至末尾；insert 仅自动选择可用的新文档。
 
-`documentTabs(state, configure: DocumentTabsBuilder.() -> Unit = {}): View` 与 ChildrenBuilder 同名成员共用实现。Props／builder 提供 enabled=true、reorderable=true、tabWidth=160、headerHeight=44、retention=KeepMounted、fonts／theme、semantics、onAdd=None、onCloseRequest={true}、onClosed、onReordered、onValueChange 和 key。没有 onAdd 时不显示加号或提供添加动作。dirty 只呈现未保存标记，是否允许关闭由 onCloseRequest 决定；业务可在回调中呈现自己的确认流程。
+`documentTabs(state, configure: DocumentTabsBuilder.() -> Unit = {}): View` 与 ChildrenBuilder 同名成员共用实现。Props／builder 提供 enabled=true、reorderable=true、tabWidth=160、headerHeight=40、retention=KeepMounted、fonts／theme、style、semantics、onAdd: (() -> Unit)?=None、onCloseRequest: (DocumentTab) -> Boolean={true}、onClosed: (ViewKey) -> Unit、onReordered: (ViewKey, Long) -> Unit、onValueChange: (DocumentTabsValue) -> Unit 和 key。默认标题高度含 WinUI 3 的 8 高顶部余量和至少 32 高标题，关闭／添加按钮为 24 高。没有 onAdd 时不显示加号或提供添加动作。dirty 只呈现未保存标记，是否允许关闭由 onCloseRequest 决定；业务可在回调中呈现自己的确认流程。
 
 标题、关闭及加号是独立的真实输入动作；关闭按钮不会先选择该文档。点击标题和自动方向键导航选择文档，Ctrl+Tab／Ctrl+Shift+Tab 切换，Ctrl+F4／Ctrl+W 请求关闭，Ctrl+T 请求添加；已消费事件及系统修饰键不越过正文输入。标题列使用横向滚动，关闭及添加后把实际选中项带入视口。只有绑定实际采纳后才通知变化及关闭；外部变化使用当前快照。
 

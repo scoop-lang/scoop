@@ -2,7 +2,7 @@
 
 真实原生窗口，使用同一套 `scoop.ui.component`，右上角 Style 下拉框可选择 shadcn、macOS、Material、Fluent、Liquid Glass 五套完整主题。示例目录保留 `shadcn` 名称。导航分为 Applications 和 Components，包含组件与材质的独立页面，以及四个可操作的应用组合。
 
-WinUI 扩充页面包括 NumberBox、TimePicker、ColorPicker 和 CommandBar。CommandBar 展示按宽度和优先级的溢出、独立过滤输入、同一绑定的切换命令、禁用及关闭否决；页面与状态位于 [command_bar.scoop](src/command_bar.scoop)，边界及验证见 [WinUI 实施记录](../../../../../docs/ui/winui/PROGRESS.md)。
+WinUI 扩充页面包括 NumberBox、TimePicker、ColorPicker、CommandBar 和 DocumentTabs。CommandBar 展示按宽度和优先级的溢出、独立过滤输入、同一绑定的切换命令、禁用及关闭否决。DocumentTabs 展示文档关闭、添加、拖放重排、编辑正文保留／释放、dirty 否决与绑定拒绝；页面位于 [command_bar.scoop](src/command_bar.scoop) 和 [document_tabs.scoop](src/document_tabs.scoop)，边界及验证见 [WinUI 实施记录](../../../../../docs/ui/winui/PROGRESS.md)。
 
 目录和详情共用一棵挂载树。页面通过 Flex 的 layoutFor／itemFor 读取父容器逻辑宽度，达到 720 时并排显示，较窄时按当前导航位置显示目录或详情。目录的每组按钮用最小列宽 152 的 FlexGrid 自动分列，详情的 Frame 将正文宽度限制在 960。窗口拖动、旋转和分屏只改变子项的测量与放置，显式返回目录结束当前详情页面。实现见 [Gallery 布局](src/gallery.scoop)。
 

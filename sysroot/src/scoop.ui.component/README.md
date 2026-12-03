@@ -1,5 +1,7 @@
 # 自绘基础控件
 
+`documentTabs(DocumentTabsState(...))` 提供持久文档页、独立关闭／添加、横向滚动、快捷键和真实标题拖放。数据与选中项通过一份 Binding 原子更新，KeepMounted 沿原 DisclosureBody 保留正文，局部关闭否决与拒绝绑定使用当前快照；入口见 [WinUI API](../../../docs/ui/winui/API.md)，示例见 [Gallery DocumentTabs](examples/shadcn/src/document_tabs.scoop)。
+
 `commandBar(primary) { secondary = ... }` 提供按优先级适配宽度的工具栏和溢出菜单。命令使用显式 key，切换命令共用原 Boolean Binding；独立 content 保留自己的输入，方向键使用现有导航组。公开入口与边界见 [WinUI API](../../../docs/ui/winui/API.md)，交互见 [Gallery CommandBar 页面](examples/shadcn/src/command_bar.scoop)。
 
 `timePicker(TimePickerState(value, options))` 提供 12／24 小时选择和可选文字编辑，弹层确认一次提交，取消保留原民用时间。`colorPicker(ColorPickerState(value, options))` 提供二维色谱、Hue／透明度、RGB／HSV 和 Hex 编辑，使用原 sRGB 绑定；无效输入和拒绝写入保留草稿。两者的 API、状态示例和验证入口见 [WinUI 组件 API](../../../docs/ui/winui/API.md)。

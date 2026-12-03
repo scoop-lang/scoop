@@ -104,6 +104,8 @@
 
 `commandBar(primary) { secondary = ... }` 按自然宽度和 priority 分配溢出命令，key 在两组中显式唯一。checked 共用业务 Binding，content 可放原输入控件；Toolbar 导航与 More 菜单沿现有焦点和关闭合同。完整参数、接受帧回调与可运行页面仍见上述 WinUI API，不另维护命令副本。
 
+`documentTabs(DocumentTabsState(DocumentTabsValue(tabs, selected)))` 将有序文档与选择放入一份 Binding，close／move／insert 原子回读；标题、关闭和添加为独立动作，默认 KeepMounted 保留正文。真实拖放、关闭否决与 Ctrl 快捷键见 WinUI API 和 Gallery DocumentTabs 页面，复用原 DisclosureBody 与 DragSource／DropTarget。
+
 ## JSON 与 DTO
 
 从 `json/typed` 复制实际的 companion 声明：

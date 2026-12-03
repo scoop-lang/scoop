@@ -1,5 +1,23 @@
 # WinUI 组件使用入口
 
+## DocumentTabs
+
+应用持有 `DocumentTabsState(DocumentTabsValue(tabs, selected), binding)`。每个 DocumentTab 使用显式唯一 key 和持久 content；状态的 value 是整个文档序列与选中的一次 Binding。select／close／move／insert／replace 回读实际采纳值，拒绝不会只删正文或单独切换选中项。move(key, before) 的 None 表示移至末尾，close 选中项后优先选择其后可用文档，再选择其前文档。
+
+```scoop
+import scoop.ui.*
+import scoop.ui.component.*
+
+val first = DocumentTab(ViewKey.Number(1L), "Notes", column { this.label("Notes content") })
+val second = DocumentTab(ViewKey.Number(2L), "Draft", column { this.label("Draft content") })
+val documents = DocumentTabsState(DocumentTabsValue([first, second], Some(first.key)))
+fun documentWorkspace(): View = documentTabs(documents) {
+    onCloseRequest = { tab -> !tab.dirty }
+}
+```
+
+KeepMounted 默认保留非活动正文并暂停输入、绘制、语义及动画，Dispose 释放非活动子树。标题、关闭及加号为独立操作；没有 onAdd 时不提供添加入口。onCloseRequest 收到当前文档，可拒绝未保存项；onClosed 只报告实际移除，onReordered 报告实际 key 与新位置。拖放只移动同一个状态中的实际文档，重排仍保留原 key 和正文；Ctrl+Tab／Ctrl+Shift+Tab 切换，Ctrl+W／Ctrl+F4 关闭，Ctrl+T 添加。完整可运行页面及绑定拒绝、正文生命周期示例见 [Gallery DocumentTabs](../../../sysroot/src/scoop.ui.component/examples/shadcn/src/document_tabs.scoop)。
+
 ## CommandBar
 
 `commandBar(Array<CommandBarEntry>)` 提供自然宽度的命令栏；`width` 指定包含 padding 的总宽度，最终仍受父视口限制。`CommandAction` 的显式 key 在 primary 与 secondary 间唯一；标签、图标、enabled、priority 和 alwaysOverflow 属于同一个动作，checked 使用应用持有的 Boolean Binding。低优先级先溢出，同优先级从逻辑 End 起；菜单保留原动作顺序并去掉空分隔符。

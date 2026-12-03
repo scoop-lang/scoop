@@ -1,0 +1,288 @@
+package scoop.ui.component
+
+import scoop.graphics.*
+import scoop.graphics.text.*
+import scoop.surface.*
+import scoop.ui.*
+import scoop.ui.style.*
+import scoop.ui.style.Theme
+import scoop.window.*
+import scoop.window.accessibility.*
+
+internal class DocumentHeaderProps(
+    val input: DocumentTabsProps,
+    val tab: DocumentTab,
+    val link: DocumentLinks,
+    val control: DocumentTabsControl,
+    val theme: Theme,
+    val density: Double,
+    val selected: Boolean
+)
+
+internal class DocumentHeader(
+    private val props: Props<DocumentHeaderProps>,
+    scope: ComponentScope
+) : Component(scope) {
+    public override fun render(): View {
+        val value = props.value
+        val key = value.tab.key
+        val content = ButtonContent
+            .Resolved { appearance ->
+                documentTitle(value.tab, value.input.fonts, appearance, value.density)
+            }
+        val titleStyle = buttonStyle {
+            surface {
+                padding = Some(
+                    Insets(
+                        8.0 * value.density, 3.0 * value.density,
+                        4.0 * value.density, 3.0 * value.density
+                    )
+                )
+                minimumSize = Some(Size(0.0, 0.0))
+                style = styleOverride {
+                    background(None)
+                    border(None)
+                    corners(Corners.all(4.0 * value.density))
+                    boxShadows([])
+                }
+            }
+            states {
+                hovered { background(Some(Paint(value.theme.tokens.palette.accent.background))) }
+            }
+        }
+        val title = component(
+            TabControlProps(
+                content, value.selected,
+                value.input.enabled && value.tab.enabled, TabsVariant.Default, FlexAxis.Horizontal,
+                titleStyle, FocusOptions(handle = Some(value.link.title)), value.theme,
+                { value.control.select(key) }, { value.control.selectSemantically(key) },
+                ComponentSemantics(
+                    name = Some(value.tab.title),
+                    description = if (value.tab.dirty) Some("Unsaved document") else None,
+                    reference = Some(value.link.trigger),
+                    relations = semanticControls(SemanticRelations(), value.link.panel.id)
+                )
+            ),
+            { current, mount -> TabControl(current, scope = mount) }
+        )
+        val source = element(
+            value,
+            { current, mount -> DocumentDragSource(current, scope = mount) }, [title]
+        )
+        val close = if (value.tab.closable)
+            button("×", { props.value.control.close(key) }) {
+                this.theme = value.input.theme
+                this.enabled = value.input.enabled && value.tab.enabled
+                this.variant = ButtonVariant.Ghost
+                this.size = ButtonSize.IconSm
+                this.style = documentCloseStyle(value.density)
+                this.focus = FocusOptions(tabStop = false)
+                this.semantics = ComponentSemantics(name = Some(f"Close ${value.tab.title}"))
+            }
+        else
+            row {}
+        return element(
+            value,
+            { current, mount -> DocumentHeaderLayout(current, scope = mount) }, [source, close]
+        )
+    }
+}
+
+internal fun documentCloseStyle(density: Double): ButtonStyle = buttonStyle {
+    surface {
+        suggestedSize = Some(Size(24.0 * density, 24.0 * density))
+        minimumSize = Some(Size(24.0 * density, 24.0 * density))
+        padding = Some(Insets())
+        style = styleOverride {
+            background(None)
+            border(None)
+            corners(Corners.all(4.0 * density))
+            boxShadows([])
+        }
+    }
+}
+
+private class DocumentTitleProps(val density: Double)
+
+private fun documentTitle(
+    tab: DocumentTab,
+    fonts: FontCollection?,
+    appearance: ActionContentStyle,
+    density: Double
+): View = element(
+    DocumentTitleProps(density),
+    { current, mount -> DocumentTitleLayout(current, scope = mount) }, [
+        tab.icon ?: row {},
+        component(
+            LabelProps(
+                LabelText.Plain(tab.title, None), fonts,
+                Some(
+                    paragraphStyle {
+                        maxLines = Some(1L);
+                        alignment = TextAlignment.Start
+                    }
+                ),
+                baseStyle = Some(appearance.text)
+            ),
+            { current, mount -> Label(current, scope = mount) }
+        ),
+        if (tab.dirty)
+            component(
+                LabelProps(
+                    LabelText.Plain("●", None), fonts,
+                    baseStyle = Some(appearance.text), semantics = ComponentSemantics(
+                        ignored = true
+                    )
+                ),
+                { current, mount -> Label(current, scope = mount) }
+            )
+        else
+            row {}
+    ]
+)
+
+private class DocumentTitleLayout(
+    private val props: Props<DocumentTitleProps>,
+    scope: ComponentScope
+) : Element<Unit>(scope) {
+    public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
+        Unit
+    > {
+        val icon = context.measureChild(0L, Constraints()).size
+        val dirty = context.measureChild(2L, Constraints()).size
+        val start = icon.width + if (icon.width > 0.0) 6.0 * props.value.density else 0.0
+        val end = dirty.width + if (dirty.width > 0.0) 4.0 * props.value.density else 0.0
+        val remaining: Double? = when (constraints.maxWidth) {
+            case Some(val width) -> Some(lowerBound(width - start - end, 0.0))
+            case None -> None
+        }
+        val title = context.measureChild(1L, Constraints(maxWidth = remaining)).size
+        val size = constraints
+            .constrain(
+                Size(
+                    constraints.maxWidth ?: (start + title.width + end),
+                    lowerBound(title.height, lowerBound(icon.height, dirty.height))
+                )
+            )
+        val rtl = context.layoutDirection == LayoutDirection.Rtl
+        context
+            .placeChild(
+                0L,
+                Point(
+                    if (rtl) size.width - icon.width else 0.0,
+                    (size.height - icon.height) / 2.0
+                )
+            )
+        context
+            .placeChild(
+                1L,
+                Point(
+                    if (rtl) size.width - start - title.width else start,
+                    (size.height - title.height) / 2.0
+                )
+            )
+        context
+            .placeChild(
+                2L,
+                Point(
+                    if (rtl) 0.0 else size.width - dirty.width,
+                    (size.height - dirty.height) / 2.0
+                )
+            )
+        return LayoutResult(LayoutMetrics(size), Unit)
+    }
+    public override fun scene(context: SceneContext, measured: Unit) {
+        context.clipRect(Rect(0.0, 0.0, context.size.width, context.size.height))
+        context.children()
+    }
+}
+
+internal class DocumentHeaderLayout(
+    private val props: Props<DocumentHeaderProps>,
+    scope: ComponentScope
+) : Element<Unit>(scope) {
+    private var area: InputArea? = None
+    private var painter: StylePainter? = None
+    private var drop: DocumentDropTarget? = None
+    public override fun onMount() {
+        val value = scope.createArea()
+        area = Some(value)
+        scope.routeChildren(value)
+        painter = Some(scope.resource { StylePainter() })
+        drop = Some(scope.resource { DocumentDropTarget(scope, value) { props.value } })
+        scope.resource { value.scope.observeActivity { scope.requestFrame() } }
+    }
+    public override fun update(): UiInvalidation {
+        drop!!.update()
+        return UiInvalidation.Layout
+    }
+    public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
+        Unit
+    > {
+        val value = props.value
+        val size = constraints
+            .constrain(
+                Size(
+                    value.input.tabWidth * value.density,
+                    value.input.headerHeight * value.density
+                )
+            )
+        val top = upperBound(8.0 * value.density, size.height)
+        val height = lowerBound(size.height - top, 0.0)
+        val margin = upperBound(4.0 * value.density, size.width)
+        val close = context
+            .measureChild(
+                1L,
+                Constraints(
+                    maxWidth = Some(lowerBound(size.width - margin, 0.0)),
+                    maxHeight = Some(height)
+                )
+            )
+            .size
+        val width = lowerBound(size.width - close.width - margin, 0.0)
+        val title = context.measureChild(0L, Constraints.tight(Size(width, height))).size
+        val rtl = context.layoutDirection == LayoutDirection.Rtl
+        context.placeChild(0L, Point(if (rtl) size.width - title.width else 0.0, top))
+        if (value.tab.closable)
+            context
+                .placeChild(
+                    1L,
+                    Point(
+                        if (rtl) margin else size.width - close.width - margin,
+                        top + (height - close.height) / 2.0
+                    )
+                )
+        return LayoutResult(LayoutMetrics(size), Unit)
+    }
+    public override fun scene(context: SceneContext, measured: Unit) {
+        val value = props.value
+        val size = context.size
+        val top = upperBound(8.0 * value.density, size.height)
+        val bounds = Rect(0.0, top, size.width, lowerBound(size.height - top, 0.0))
+        val background = if (value.selected)
+            Some(Paint(value.theme.tokens.palette.card.background))
+        else if (area!!.scope.isHovered)
+            Some(Paint(value.theme.tokens.palette.accent.background))
+        else
+            None
+        painter!!
+            .scene(
+                context,
+                bounds,
+                style {
+                    this.background = background
+                    this.corners = Corners
+                        .Physical(
+                            CornerRadii(
+                                topLeft = Size(4.0 * value.density, 4.0 * value.density),
+                                topRight = Size(4.0 * value.density, 4.0 * value.density)
+                            )
+                        )
+                }
+            ) { _ -> }
+        context.clipRect(Rect(0.0, 0.0, size.width, size.height))
+        context.place(area!!, bounds)
+        context.children()
+        drop!!.scene(context, bounds)
+    }
+}

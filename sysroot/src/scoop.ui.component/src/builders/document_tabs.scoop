@@ -1,0 +1,47 @@
+package scoop.ui.component
+
+import scoop.graphics.text.FontCollection
+import scoop.ui.*
+import scoop.ui.style.*
+
+public class DocumentTabsBuilder internal constructor() {
+    public var enabled: Boolean = true
+    public var reorderable: Boolean = true
+    public var tabWidth: Double = 160.0
+    public var headerHeight: Double = 40.0
+    public var retention: ContentRetention = ContentRetention.KeepMounted
+    public var fonts: FontCollection? = None
+    public var theme: ThemeSource? = None
+    public var style: StyleOverride = styleOverride()
+    public var semantics: ComponentSemantics = ComponentSemantics()
+    public var onAdd: (() -> Unit)? = None
+    public var onCloseRequest: (DocumentTab) -> Boolean = { _ -> true }
+    public var onClosed: (ViewKey) -> Unit = {}
+    public var onReordered: (ViewKey, Long) -> Unit = { _, _ -> }
+    public var onValueChange: (DocumentTabsValue) -> Unit = {}
+    public var key: ViewKey = ViewKey.Position
+    public fun style(configure: StyleOverrideBuilder.() -> Unit) {
+        style = style.copy(configure)
+    }
+    internal fun snapshot(state: DocumentTabsState): DocumentTabsProps = DocumentTabsProps(
+        state, enabled, reorderable, tabWidth, headerHeight, retention, fonts, theme, style,
+        semantics, onAdd, onCloseRequest, onClosed, onReordered, onValueChange
+    )
+}
+
+public fun documentTabs(
+    state: DocumentTabsState,
+    configure: DocumentTabsBuilder.() -> Unit = {}
+): View = makeDocumentTabs(state, configure)
+
+internal fun makeDocumentTabs(
+    state: DocumentTabsState,
+    configure: DocumentTabsBuilder.() -> Unit
+): View {
+    val builder = DocumentTabsBuilder()
+    builder.configure()
+    return component(
+        builder.snapshot(state),
+        { current, mount -> DocumentTabs(current, scope = mount) }, builder.key
+    )
+}
