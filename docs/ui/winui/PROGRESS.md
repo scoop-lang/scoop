@@ -19,3 +19,5 @@ NumberBox 的首批验证使用 0.0.0-dev.20261201；后续已切换到安装的
 共享样式与工具栏语义的独立分支 codex/winui-ui-foundations 已通过 [PR #307](https://github.com/scoop-lang/scoop/pull/307) 合并，并合回工作分支。SurfaceParts.input、共享 InteractionStyles（含 invalid）、Slider 单独的默认覆盖以及 Toolbar 原生角色已补齐；3 项样式优先级与输入表面测试、3 项 Windows UIA 测试通过。Fluent 预设自身的 WinUI 3 参数调整仍在后续大项中完成。
 
 同步 main 的值类型布局与编译优化后，从 ecdfaa264f66336be57ea2e3837ff5524217d629 构建 0.0.0-dev.local.20261203-winui。27 个基础 Cone、四种配套运行时和 19 个 GUI Cone 全部重建成功，复用本机 LLVM／LLDB 22.1.8 与现有 Skia、Windows SDK。公开组件测试集中到独立消费 Cone，18 项 Windows release 测试全部通过；Gallery 检查及构建通过。实际窗口验证 NumberBox 10→11 只通知一次、TimePicker 16:07:11→16:15:11 保留秒值且只通知一次、ColorPicker 色谱更新 RGB 并保留透明度；ColorPicker 的绘制回调已改为在进入子作用域前保存方向，页面进入崩溃已闭合。
+
+新工具链已完整安装到 ~/.scoop/toolchains/0.0.0-dev.local.20261203-winui-x86_64-pc-windows-gnullvm，并设为默认；旧版 sco 启动器已用当前安装器的启动入口更新。默认 sco --version 与工具链目录内的命令均返回上述版本和提交号，UI 库使用新编译器重建的产物。安装后的默认入口消费正式工具链目录，Gallery release 检查通过（41.30 秒）。
