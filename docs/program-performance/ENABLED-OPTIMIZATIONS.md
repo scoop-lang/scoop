@@ -12,7 +12,11 @@
 
 | 已采纳方案 | 开启条件 | 适用范围与主要限制 |
 | --- | --- | --- |
-| 按站点的接收者反馈 | release Cone 显式收集并选择 `[optimization].receivers` | 精确 TD 命中时直调或内联，未命中仍动态分派。选中 JSON Map 查找的独立输入、代码尺寸和门槛见[实施结果](COMPILER-OPTIMIZATION-PLAN.md#按-cone-消费接收者反馈的实施结果)。 |
+| [工厂返回类型与去虚化](DISPATCH-INLINING-LLVM.md#已知目标的去虚化) | release 默认 | 可见稳定正文的所有可达正常返回具有相同实际类型时，后继动态调用可以直达已证明的入口。 |
+| [源码 `inline` 建议](DISPATCH-INLINING-LLVM.md#inline-如何影响选择) | 带标记的具体函数或 accessor，release | 在合法、非冷且有增长空间的调用点增加内联倾向。按实际选中的实现跨 Cone 传递。 |
+| [连续浮点数组交错](DISPATCH-INLINING-LLVM.md#arm64-的有界-managed-数组循环) | macOS ARM64 release | 合格的有界 Managed 浮点读写内层使用两组向量，严格归约沿用原策略。 |
+| [穷尽整数映射](DISPATCH-INLINING-LLVM.md#x86-64-的整数-switch) | Linux x86-64 GNU release | 函数中已有 switch 且所有默认块均以 `unreachable` 开头时，SimplifyCFG 可以查表或化成算式。 |
+| 按站点的接收者反馈 | release Cone 显式收集并选择 `[optimization].receivers` | 精确 TD 命中时直调或内联，未命中仍动态分派。守卫按实际命中及其余观测数设置 LLVM 分支权重。选中 JSON Map 查找的独立输入、代码尺寸和门槛见[实施结果](COMPILER-OPTIMIZATION-PLAN.md#按-cone-消费接收者反馈的实施结果)。 |
 | [跨函数按字段传参](COMPILER-OPTIMIZATION-PLAN.md#跨函数按字段传参的实施结果) | release 默认 | 对已初始化且尚未发布的新建 class，在仍保留的只读 Strong 直调前消去分配。支持直接递归和预编译普通正文。 |
 | [循环外的 when 多路分派](COMPILER-OPTIMIZATION-PLAN.md#循环外的-when-多路分派) | release 默认 | 对同一未取址局部的至少三个互斥整数常量或代数 enum tag，保留全部后继并交给 LLVM 分派。 |
 | [when 的 guard 后继共享](COMPILER-OPTIMIZATION-PLAN.md#when-的-guard-后继共享) | 全部 profile | 一个 arm 的模式失败和 guard 失败都进入同一份后续决策，绑定与 guard 副作用按源码顺序执行。 |
