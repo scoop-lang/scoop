@@ -36,6 +36,11 @@ internal class Gallery(private val model: GalleryModel, scope: ComponentScope) :
 
     public override fun onMount() {
         val window = scope.nativeWindow
+        model.updateMotion(scope.interactionPreferences.reduceMotion ?: false)
+        scope
+            .observeInteractionPreferences { value ->
+                model.updateMotion(value.reduceMotion ?: false)
+            }
         updateKeyboard(dockedInset(window.metrics, window.softwareKeyboard))
         scope
             .observeWindow(window) { event ->
@@ -235,10 +240,7 @@ private fun galleryAppearance(model: GalleryModel): View {
         alignment = CrossAlignment.Center
         button(theme, { model.toggleTheme() }) { variant = ButtonVariant.Outline }
         button(direction, { model.toggleDirection() }) { variant = ButtonVariant.Outline }
-        button(
-            if (model.reduced.value) "Full motion" else "Reduce motion",
-            { model.toggleMotion() }
-        ) { variant = ButtonVariant.Outline }
+        button(model.motionTitle(), { model.cycleMotion() }) { variant = ButtonVariant.Outline }
         if (model.hasSystemColors)
             button(
                 if (model.usesSystemColors) "Colors: System" else "Colors: Preset",

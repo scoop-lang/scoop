@@ -1,0 +1,79 @@
+package scoop.ui.component
+
+import scoop.collections.HashMap
+import scoop.collections.HashSet
+import scoop.collections.contains
+import scoop.ui.*
+
+public enum CollectionSelectionMode {
+    None, Single, Multiple, Extended
+}
+
+public class CollectionItem<T> public constructor(
+    public val key: ViewKey,
+    public val label: String,
+    public val value: T,
+    public val enabled: Boolean = true
+)
+
+/** Index the immutable data once; views and selection share this mapping. */
+public class CollectionData<T> public constructor(public val items: Array<CollectionItem<T>>) {
+    private val indices = HashMap<ViewKey, Long>()
+    init {
+        for (index in 0L..<items.size) {
+            val key = items[index].key
+            requireComponent(key != ViewKey.Position, "collection item requires an explicit key")
+            requireComponent(indices[key] == None, "duplicate collection item key")
+            indices.put(key, index)
+        }
+    }
+    public val count: Long get() = items.size
+    public fun indexOf(key: ViewKey): Long? = indices[key]
+    public fun item(key: ViewKey): CollectionItem<T>? = when (indices[key]) {
+        case Some(val index) -> Some(items[index])
+        case None -> None
+    }
+}
+
+/** Mode and selection cannot be published independently of their data. */
+public class CollectionValue<T> public constructor(
+    public val data: CollectionData<T>,
+    public val selected: Array<ViewKey> = [],
+    public val mode: CollectionSelectionMode = CollectionSelectionMode.Single
+) {
+    private val keys = HashSet<ViewKey>()
+    init {
+        for (key in selected) {
+            requireComponent(data.indexOf(key) != None, "selected collection item does not exist")
+            requireComponent(keys.add(key), "duplicate selected collection item key")
+        }
+        requireComponent(
+            mode != CollectionSelectionMode.None || selected.size == 0L,
+            "selection is unavailable in None mode"
+        )
+        requireComponent(
+            mode != CollectionSelectionMode.Single || selected.size <= 1L,
+            "single selection contains more than one item"
+        )
+    }
+    public fun isSelected(key: ViewKey): Boolean = keys.contains(key)
+}
+
+internal fun <T> collectionSelectionEqual(
+    left: CollectionValue<T>,
+    right: CollectionValue<T>
+): Boolean {
+    if (left.selected.size != right.selected.size) return false
+    for (key in left.selected)
+        if (!right.isSelected(key)) return false
+    return true
+}
+
+internal fun <T> collectionValueEqual(
+    left: CollectionValue<T>,
+    right: CollectionValue<T>
+): Boolean = left.data ===
+    right.data &&
+    left.mode ==
+    right.mode &&
+    collectionSelectionEqual(left, right)

@@ -1,10 +1,22 @@
 # Scoop UI Gallery
 
-真实原生窗口，使用同一套 `scoop.ui.component`，右上角 Style 下拉框可选择 shadcn、macOS、Material、Fluent、Liquid Glass 五套完整主题。示例目录保留 `shadcn` 名称。导航分为 Applications 和 Components，包含 66 项组件与材质的独立页面，以及四个可操作的应用组合。
+真实原生窗口，使用同一套 `scoop.ui.component`，右上角 Style 下拉框可选择 shadcn、macOS、Material、Fluent、Liquid Glass 五套完整主题。示例目录保留 `shadcn` 名称。导航分为 Applications 和 Components，包含组件与材质的独立页面，以及四个可操作的应用组合。
+
+顶部 Motion 按钮按 System→On→Off→System 切换。On 打开当前窗口的动画，Off 减少动态，System 跟随系统并显示实际 On／Off；默认 System。各加载、滚动和弹层页面沿同一设置，页面内的完整／减少动态按钮同步当前窗口的显式覆盖。Liquid Glass 的 System preferences 清除包括动态在内的覆盖，恢复系统偏好，不修改操作系统设置。
+
+CommandBar 的普通命令、切换命令及 More 入口共享主题中性悬停层，并提供更深的按压反馈；Fluent Light 使用黑 18／255，避免接近画布的 muted 底色掩盖悬停。窄宽和隐藏标签使用相同外观，高对比度保留配对文字与填充。
+
+WinUI 扩充页面包括 NumberBox、TimePicker、ColorPicker、CommandBar、DocumentTabs、ListView 和 GridView。CommandBar 展示按宽度和优先级的溢出、独立过滤输入、同一绑定的切换命令、禁用及关闭否决。DocumentTabs 展示文档关闭、添加、拖放重排、编辑正文保留／释放、dirty 否决与绑定拒绝。ListView／GridView 分别提供 5000 项的列表和卡片集合，支持四种选择模式、拒绝绑定、重排、窄宽与离屏聚焦；网格展示实际列数及卡片数。页面见 [command_bar.scoop](src/command_bar.scoop)、[document_tabs.scoop](src/document_tabs.scoop) 和 [collections.scoop](src/collections.scoop)，边界及验证见 [WinUI 实施记录](../../../../../docs/ui/winui/PROGRESS.md)。
+
+集合项的键盘焦点框完整位于项边界内。GridView 的标题与说明是纯展示文字，点击文字或留白都能选择卡片，鼠标选中后可接着使用方向键；Local clicks 按钮只改变自己的局部计数。
+
+NumberBox、TimePicker 和 ColorPicker 的 Checkbox／FieldLabel 选项行使用 `CrossAlignment.Center`，使带留白的方框和紧行高的文字垂直居中；标签继续关联原 FieldTarget，点击文字和点击方框执行同一动作。
+
+DocumentTabs 的标签栏与实体页体使用不同底色，选中标题与正文衔接；未选中标签之间有细分隔线，明暗模式、悬停、按压和 RTL 使用同一布局，切换外观不重建正文。
 
 目录和详情共用一棵挂载树。页面通过 Flex 的 layoutFor／itemFor 读取父容器逻辑宽度，达到 720 时并排显示，较窄时按当前导航位置显示目录或详情。目录的每组按钮用最小列宽 152 的 FlexGrid 自动分列，详情的 Frame 将正文宽度限制在 960。窗口拖动、旋转和分屏只改变子项的测量与放置，显式返回目录结束当前详情页面。实现见 [Gallery 布局](src/gallery.scoop)。
 
-**Liquid Glass** 页提供 Frosted／Clear／Liquid 三种共享材质。滚动彩色底图或点击 Scroll colors，可观察固定表面处理当帧下层；Separate／Connect 与 Stretch／Round 更新稳定 key 的实际位置、尺寸和圆角，Reverse order 保留两项独立计数。Opacity、禁用和错误状态可组合操作。默认沿用当前 Style 的玻璃用途；Theme defaults 恢复默认，Custom material 或首次修改用途进入自定义。八个用途开关通过 ThemeTokens.glassSurfaces 应用于整个 Gallery，输入草稿和弹层使用真实控件。Liquid Glass 默认将玻璃用于操作、导航、工具栏和浮动层，正文与输入保留稳定底色。页面中的高对比度、减少透明度和文字缩放修改当前 UiWindow.preferences，System preferences 恢复跟随系统；Motion 与顶部设置共用主题策略。实体回退保留内容和操作。Measured layouts 使用真实标签测量和 Wrap 展示窄宽、长文字及增删项；同页的 ButtonGroup 与 Tabs 使用当前主题的共享材质和选中底板。实现见 [材质与策略模型](src/glass/model.scoop)、[页面](src/glass/page.scoop)和[背景与融合](src/glass/preview.scoop)。桌面入口与 UIKit 的 GalleryScene.bind 绑定借用的 UI 根，不修改系统设置。
+**Liquid Glass** 页提供 Frosted／Clear／Liquid 三种共享材质。滚动彩色底图或点击 Scroll colors，可观察固定表面处理当帧下层；Separate／Connect 与 Stretch／Round 更新稳定 key 的实际位置、尺寸和圆角，Reverse order 保留两项独立计数。Opacity、禁用和错误状态可组合操作。默认沿用当前 Style 的玻璃用途；Theme defaults 恢复默认，Custom material 或首次修改用途进入自定义。八个用途开关通过 ThemeTokens.glassSurfaces 应用于整个 Gallery，输入草稿和弹层使用真实控件。Liquid Glass 默认将玻璃用于操作、导航、工具栏和浮动层，正文与输入保留稳定底色。页面中的高对比度、减少透明度和文字缩放修改当前 UiWindow.preferences；Motion 与顶部及各页设置共同覆盖当前窗口的动态偏好，按钮显示有效状态。System preferences 清除包括动态在内的覆盖并恢复跟随系统；系统关闭动画时仍可在 Gallery 明确选择 Full motion。实体回退保留内容和操作。Measured layouts 使用真实标签测量和 Wrap 展示窄宽、长文字及增删项；同页的 ButtonGroup 与 Tabs 使用当前主题的共享材质和选中底板。实现见 [材质与策略模型](src/glass/model.scoop)、[页面](src/glass/page.scoop)和[背景与融合](src/glass/preview.scoop)。桌面入口与 UIKit 的 GalleryScene.bind 绑定借用的 UI 根，不修改系统设置。
 
 - **Settings app**：资料与偏好表单，组合中文输入、邮件与验证码校验、生日选择、勾选／开关／单选和存储滑块；固定操作区提交时会显露并聚焦错误字段。
 - **Workspace app**：侧栏、文档／预览页签和可调面板，配合 File 菜单、命令搜索、重命名 Dialog、嵌套 Sheet 和活动 Drawer；窗口变窄后使用移动侧栏，草稿随应用模型保留。

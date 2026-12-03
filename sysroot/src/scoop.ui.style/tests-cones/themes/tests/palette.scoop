@@ -91,19 +91,16 @@ private class ThemePaletteOverrideTest {
                 )
                 if (index == 2L) {
                     assertEquals(
-                        Color.Transparent,
+                        palette.primary.background,
                         theme.checkboxGeometry(marker, mixed).style.background!!.color
                     )
                     assertEquals(
-                        palette.primary.background,
+                        palette.primary.foreground,
                         theme.checkboxGeometry(marker, mixed).markColor
                     )
                 }
                 assertEquals(
-                    if (index == 1L || index == 2L)
-                        palette.primary.background
-                    else
-                        palette.primary.foreground,
+                    if (index == 1L) palette.primary.background else palette.primary.foreground,
                     theme.radioGeometry(marker, RadioVisual(true)).dotColor
                 )
                 val focused = SurfaceVisual(

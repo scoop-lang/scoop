@@ -1,0 +1,101 @@
+package scoop.ui.component
+
+import scoop.graphics.*
+import scoop.graphics.text.*
+import scoop.math.floor
+import scoop.ui.*
+import scoop.ui.style.*
+
+public class ListViewProps<T> public constructor(
+    public val state: CollectionState<T>,
+    public val enabled: Boolean = true,
+    public val width: Double? = None,
+    public val height: Double? = Some(320.0),
+    public val itemHeight: Double = 40.0,
+    public val overscan: Double = 80.0,
+    public val scroll: ScrollState? = None,
+    public val handle: VirtualListHandle? = None,
+    public val scrollbars: ScrollbarVisibility = ScrollbarVisibility.Auto,
+    public val itemContent: ((CollectionItem<T>, Boolean) -> View)? = None,
+    public val itemClickEnabled: Boolean = false,
+    public val fonts: FontCollection? = None,
+    public val theme: ThemeSource? = None,
+    public val itemStyle: StyleOverride = styleOverride(),
+    public val selectedStyle: StyleOverride = styleOverride(),
+    public val states: InteractionStyles = interactionStyles(),
+    public val selectionIndicators: Boolean = true,
+    public val padding: Insets = Insets(12.0, 4.0, 12.0, 4.0),
+    public val semantics: ComponentSemantics = ComponentSemantics(),
+    public val onSelectionChange: (Array<ViewKey>) -> Unit = {},
+    public val onItemInvoked: (CollectionItem<T>) -> Unit = {},
+    public val itemFocus: OutlineStyle? = None
+) {
+    init {
+        nonnegative(itemHeight, "invalid list item height")
+        requireComponent(itemHeight > 0.0, "list item height must be positive")
+        nonnegative(overscan, "invalid list overscan")
+        for (dimension in [width, height])
+            when (dimension) {
+                case Some(val value) -> nonnegative(value, "invalid list viewport dimension")
+                case None -> {}
+            }
+        padding.totals()
+    }
+}
+
+private fun <T> listInput(value: ListViewProps<T>): CollectionViewInput<T> = CollectionViewInput(
+    value.state, value.enabled, value.itemContent, value.itemClickEnabled, value.fonts, value.theme,
+    value.itemStyle, value.selectedStyle, value.states, value.selectionIndicators, value.padding,
+    false, value.onSelectionChange, value.onItemInvoked, value.itemFocus
+)
+
+public class ListView<T> public constructor(
+    private val props: Props<ListViewProps<T>>,
+    scope: ComponentScope
+) : Component(scope) {
+    private val themes = ThemeAccess(scope)
+    private val localScroll = ScrollState()
+    private val localHandle = VirtualListHandle()
+    private val control = CollectionControl<T>(
+        scope, { listInput(props.value) },
+        { key -> (props.value.handle ?: localHandle).focusItem(key) },
+        { 1L },
+        {
+            val value = props.value
+            val density = themes.read(value.theme).tokens.typography.body.fontSize / 14.0
+            val visible = (value.scroll ?: localScroll).viewport.height
+            val rows = floor(visible / (value.itemHeight * density)).toLong()
+            if (rows > 0L) rows else 1L
+        }
+    )
+    public override fun onMount() {
+        themes.mount(props.value.theme)
+    }
+    public override fun render(): View {
+        val input = props.value
+        val density = themes.read(input.theme).tokens.typography.body.fontSize / 14.0
+        val snapshot = input.state.value.value
+        val source = CollectionSource(listInput(input), snapshot, control)
+        return component(
+            VirtualListProps(
+                source, ItemExtent.Fixed(input.itemHeight * density),
+                state = Some(input.scroll ?: localScroll),
+                overscan = input.overscan * density,
+                width = input.width, height = input.height,
+                lineStep = input.itemHeight * density,
+                enabled = input.enabled, theme = input.theme,
+                handle = Some(input.handle ?: localHandle),
+                scrollbars = input.scrollbars,
+                navigation = ItemNavigation.Roving(),
+                itemSemantics = Some(source.semantics()),
+                collectionSemantics = input.semantics
+            ),
+            { current, mount -> VirtualList(current, scope = mount) }
+        )
+    }
+}
+
+public fun <T> listView(
+    state: CollectionState<T>,
+    configure: ListViewBuilder<T>.() -> Unit = {}
+): View = makeListView(state, configure)

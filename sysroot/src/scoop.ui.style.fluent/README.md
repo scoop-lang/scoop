@@ -1,12 +1,16 @@
 # scoop.ui.style.fluent
 
-普通自绘主题库，提供 `fluentTheme(ThemeMode.Light)` 与 `fluentTheme(ThemeMode.Dark)`，返回实现 Theme 的 scoop.ui.style.ShapeTheme。以 [Fluent 2 的官方 token](https://github.com/microsoft/fluentui/tree/master/packages/tokens/src) 和 [Fluent UI React 的控件样式](https://github.com/microsoft/fluentui/tree/master/packages/react-components) 为四类公共绘图部件的视觉对照，不依赖控件库，不创建输入区域、State 或任务，也不更改原生窗口装饰。
+普通自绘主题库，提供 `fluentTheme(ThemeMode.Light)` 与 `fluentTheme(ThemeMode.Dark)`，返回实现 Theme 的 scoop.ui.style.ShapeTheme。以 [WinUI 3 控件与主题资源](https://github.com/microsoft/microsoft-ui-xaml/tree/main/controls/dev) 为视觉对照，不依赖控件库，不创建输入区域、State 或任务。资源对照及实际验证见 [WinUI 实施记录](../../../docs/ui/winui/PROGRESS.md)。
 
-正文和操作文字为 14／20，辅助文字为 12／16，操作字重 600，优先使用 Segoe UI 并提供通用字体回退。操作面高 32、圆角 4，使用独立的 normal／hover／pressed／disabled 配色；明暗模式的默认品牌背景分别为 #0f6cbd／#115ea3，均配白色文字。普通控件保持平面，浮动面使用 Fluent shadow16 的两层阴影，CSS blur 已转换为 Gaussian sigma；不添加强调辉光。
+正文为 14／20，辅助文字为 12／16，操作字重 400，优先使用 Segoe UI Variable Text、Segoe UI 和通用字体回退。操作面至少高 32、圆角 4、padding 为 11／5／11／6，不强制按钮宽度。明暗模式的预设强调色分别为 #005FB8／#60CDFF，配白／黑文字；hover／press 沿原色的 0.9／0.8 alpha。根背景、文字、控件与边框保留 WinUI 资源的 alpha，普通按钮保持平面，浮动层使用实体底色和两层阴影。
 
-Checkbox 和 Radio 为 16 大小，使用各自的外观：勾选框填充 compound brand，半选框保留透明底并绘制品牌色方形，单选框保留空心圆环和品牌色圆点。深色选择标记使用较亮的 compound brand 色，和操作面的深蓝区分。禁用标记、文字、边框使用独立中性色。焦点边框宽 2；滚动条为中性细滑块，hover／pressed 不变成品牌蓝，默认不带端部按钮，仍可通过 ScrollbarOptions.buttonLength 显式添加。
+Checkbox 和 Radio 为 20 大小，选中时均填充强调色，Checkbox 的 On／Mixed 分别绘制对比色勾／横线；Radio 的对比色圆点直径 normal／hover／press 为 8／12／4。Switch 使用 40×20 轨道与 12×12／14×14／17×14 滑块，按压增长仍保持端点中心；Slider 使用 4 高轨道和 20 外径滑块，强调内圆直径为 10／12／8。禁用标记、文字、边框沿独立资源。普通焦点外环宽 2；独立 Input 表面在实际聚焦时显示实体输入底色和 2 宽强调底线，局部覆盖最后应用。滚动条保持中性色，默认不带端部按钮，仍可通过 ScrollbarOptions.buttonLength 显式添加。
 
-hover／press 使用 Fluent 的 100ms 与 curveEasyEase 曲线；Checkbox／Radio 的选择标记即时更新。减少动态沿公共 ThemeMotion 偏好生效。
+hover／press 使用 WinUI 的 167／83ms 与 cubic-bezier(0, 0, 0, 1)；Checkbox／Radio 的选择标记即时更新。减少动态沿公共 ThemeMotion 偏好生效。
+
+集合项通过主题 accent 的浅层配色区分悬停、按压与选择；为提高亮色可辨识性，明／暗模式的两级填充 alpha 为 18／12 和 15／10（分母 255）。亮色 hover 比原生的 9／10 黑色状态层更明显。ListView 的选择短条使用圆头，GridView 的选中边框使用强调色及其 hover／press 状态。控件从语义 palette 取得颜色，高对比度与减少透明度保留主题已解析的不透明颜色。
+
+DocumentTabs 通过 `tokens.documentTabs` 使用独立背景：预设页体为 Light #F9F9F9／Dark #282828，未选中按压为 #B3FFFFFF／#733A3A3A，选中标签各指针状态保持与正文相连的实体页体。`tokens.tertiaryText` 保留原生按压文字色；ColorPicker 的 `tokens.colorPickerThumb` 使用原生中性中心，悬停为 Light #171717／Dark #F2F2F2，内部中心保持 10×10，普通 Slider 的强调中心保持原行为。
 
 通过 Theme 查询表面、Checkbox／Radio 标记和 Scrollbar 的 metrics／geometry，再交给主题创建的 ThemePainter 绘制。离屏直接使用普通 Canvas；自绘 Element 通过 ComponentScope 持有 ThemePainterCache，换主题时替换并关闭旧 painter，应用无需逐组件 use。
 

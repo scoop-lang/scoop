@@ -1,0 +1,51 @@
+package scoop.ui.component
+
+import scoop.graphics.text.FontCollection
+import scoop.ui.*
+import scoop.ui.style.*
+
+public class CommandBarBuilder internal constructor() {
+    public var secondary: Array<CommandBarEntry> = []
+    public var content: View? = None
+    public var open: Binding<Boolean>? = None
+    public var enabled: Boolean = true
+    public var showLabels: Boolean = false
+    public var spacing: Double = 4.0
+    public var padding: Insets = Insets.all(8.0)
+    public var width: Double? = None
+    public var overflowWidth: Double = 256.0
+    public var fonts: FontCollection? = None
+    public var theme: ThemeSource? = None
+    public var style: StyleOverride = styleOverride()
+    public var semantics: ComponentSemantics = ComponentSemantics()
+    public var onOpenChange: (Boolean) -> Unit = {}
+    public var onOverflowChange: (Array<ViewKey>) -> Unit = {}
+    public var onCloseRequest: (OverlayCloseReason) -> Boolean = { _ -> true }
+    public var onClosed: (OverlayCloseReason) -> Unit = {}
+    public var key: ViewKey = ViewKey.Position
+    public fun style(configure: StyleOverrideBuilder.() -> Unit) {
+        style = style.copy(configure)
+    }
+    internal fun snapshot(primary: Array<CommandBarEntry>): CommandBarProps = CommandBarProps(
+        primary, secondary, content, open, enabled, showLabels, spacing, padding, width,
+        overflowWidth, fonts, theme, style, semantics, onOpenChange, onOverflowChange,
+        onCloseRequest, onClosed
+    )
+}
+
+public fun commandBar(
+    primary: Array<CommandBarEntry>,
+    configure: CommandBarBuilder.() -> Unit = {}
+): View = makeCommandBar(primary, configure)
+
+internal fun makeCommandBar(
+    primary: Array<CommandBarEntry>,
+    configure: CommandBarBuilder.() -> Unit
+): View {
+    val builder = CommandBarBuilder()
+    builder.configure()
+    return component(
+        builder.snapshot(primary),
+        { current, mount -> CommandBar(current, scope = mount) }, builder.key
+    )
+}

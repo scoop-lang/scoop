@@ -1,0 +1,75 @@
+package scoop.ui.component
+
+import scoop.collections.HashMap
+import scoop.graphics.text.FontCollection
+import scoop.ui.*
+import scoop.ui.style.*
+
+public class DocumentTab public constructor(
+    public val key: ViewKey,
+    public val title: String,
+    public val content: View,
+    public val icon: View? = None,
+    public val enabled: Boolean = true,
+    public val closable: Boolean = true,
+    public val dirty: Boolean = false
+)
+
+/** One immutable ordered document and selection snapshot. */
+public class DocumentTabsValue public constructor(
+    public val tabs: Array<DocumentTab>,
+    public val selected: ViewKey? = None
+) {
+    private val indices = HashMap<ViewKey, Long>()
+    init {
+        for (index in 0L..<tabs.size) {
+            val key = tabs[index].key
+            requireComponent(key != ViewKey.Position, "document requires an explicit key")
+            requireComponent(indices[key] == None, "duplicate document key")
+            indices.put(key, index)
+        }
+        when (selected) {
+            case Some(val key) ->
+                requireComponent(indices[key] != None, "selected document does not exist")
+            case None -> {}
+        }
+    }
+    public fun indexOf(key: ViewKey): Long? = indices[key]
+    public fun tab(key: ViewKey): DocumentTab? = when (indices[key]) {
+        case Some(val index) -> Some(tabs[index])
+        case None -> None
+    }
+}
+
+public class DocumentTabsProps public constructor(
+    public val state: DocumentTabsState,
+    public val enabled: Boolean = true,
+    public val reorderable: Boolean = true,
+    public val tabWidth: Double = 160.0,
+    public val headerHeight: Double = 40.0,
+    public val retention: ContentRetention = ContentRetention.KeepMounted,
+    public val fonts: FontCollection? = None,
+    public val theme: ThemeSource? = None,
+    public val style: StyleOverride = styleOverride(),
+    public val semantics: ComponentSemantics = ComponentSemantics(),
+    public val onAdd: (() -> Unit)? = None,
+    public val onCloseRequest: (DocumentTab) -> Boolean = { _ -> true },
+    public val onClosed: (ViewKey) -> Unit = {},
+    public val onReordered: (ViewKey, Long) -> Unit = { _, _ -> },
+    public val onValueChange: (DocumentTabsValue) -> Unit = {}
+) {
+    init {
+        nonnegative(tabWidth, "invalid document tab width")
+        nonnegative(headerHeight, "invalid document header height")
+        requireComponent(tabWidth > 0.0, "document tab width must be positive")
+        requireComponent(headerHeight > 0.0, "document header height must be positive")
+    }
+}
+
+internal fun documentValuesEqual(first: DocumentTabsValue, second: DocumentTabsValue): Boolean {
+    if (first === second) return true
+    if (first.selected != second.selected || first.tabs.size != second.tabs.size) return false
+    for (index in 0L..<first.tabs.size)
+        if (first.tabs[index] !== second.tabs[index]) return false
+    return true
+}

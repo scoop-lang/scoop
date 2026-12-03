@@ -1,5 +1,21 @@
 # 自绘基础控件
 
+`listView(CollectionState<T>(...))` 和 `gridView(state)` 提供同一集合的单选、多选与 Extended 范围选择。CollectionData 的显式 key 索引只在数据更新时构造，选择、主题和虚拟卡片换列复用原 key；只实现视口及活动输入需要的项。ListView 复用 VirtualListHandle，GridViewHandle 提供聚焦、显露与接受帧列数／实际卡片数。完整用法见 [WinUI API](../../../docs/ui/winui/API.md)，5000 项可操作例子见 [Gallery 集合页面](examples/shadcn/src/collections.scoop)。
+
+集合项的默认 itemFocus 保留主题颜色和线宽，外扩为 0，使左右边缘的完整轮廓位于项边界内。自定义内容中的展示文字使用 label 或 `typography(...) { selectable = false }`，点击文字即可选择项目；内嵌按钮、编辑器和可选择文字仍处理自己的输入。
+
+`documentTabs(DocumentTabsState(...))` 提供持久文档页、独立关闭／添加、横向滚动、快捷键和真实标题拖放。数据与选中项通过一份 Binding 原子更新，KeepMounted 沿原 DisclosureBody 保留正文，局部关闭否决与拒绝绑定使用当前快照；入口见 [WinUI API](../../../docs/ui/winui/API.md)，示例见 [Gallery DocumentTabs](examples/shadcn/src/document_tabs.scoop)。
+
+`commandBar(primary) { secondary = ... }` 提供按优先级适配宽度的工具栏和溢出菜单。命令使用显式 key，切换命令共用原 Boolean Binding；独立 content 保留自己的输入，方向键使用现有导航组。栏内按钮、切换命令与 More 共享主题 accent 悬停层和更深的按压反馈，Fluent Light 的高亮不再由接近底色的 muted 填充承担；减少透明度与高对比度沿原偏好合同。公开入口与边界见 [WinUI API](../../../docs/ui/winui/API.md)，交互见 [Gallery CommandBar 页面](examples/shadcn/src/command_bar.scoop)。
+
+`timePicker(TimePickerState(value, options))` 提供 12／24 小时选择和可选文字编辑，打开弹层后可从当前小时直接用方向键调整、Enter 确认；确认一次提交，取消保留原民用时间。`colorPicker(ColorPickerState(value, options))` 提供二维色谱、Hue／透明度、RGB／HSV 和 Hex 编辑，使用原 sRGB 绑定；无效输入和拒绝写入保留草稿。两者的 API、状态示例和验证入口见 [WinUI 组件 API](../../../docs/ui/winui/API.md)。
+
+DocumentTabs 的选中标题与正文共享实体底色，未选中标题之间有主题分隔线，避免亮色下叠加半透明填充而弱化选中状态；根背景覆盖同时影响选中标题和正文。外观变化保留原文档 key 和正文挂载。
+
+DocumentTabs 使用主题 documentTabs 的独立背景状态及 tertiaryText；悬停标题使用正文前景以提高可辨识性，选中标题保持与正文相同的实体页体。ColorPicker 的中性滑块使用 colorPickerThumb，内部中心保持 10×10。CommandBar 的内容槽和命令组保留焦点外框的外绘制空间，工具栏既有 padding 承担留白，隐藏标签和宽度变化保留原焦点导航。
+
+WinUI 组件扩充的范围与实际验证见 [实施记录](../../../docs/ui/winui/PROGRESS.md)。`numberBox(NumberBoxState(value, options)) { ... }` 复用唯一编辑文档，提供有限 Double 的范围、整数模式、解析／格式化、提交错误、键盘和按住步进。`commit()`／`stepBy()` 回读原 Binding，拒绝写入时保留草稿；`reset()` 明确恢复显示。使用说明见 [WinUI API](../../../docs/ui/winui/API.md)，可运行的 Gallery 页面支持禁用、只读、拒绝绑定和空值。
+
 Switch 消费 `ThemeTokens.switchAppearance` 的开启／关闭状态色与两轴 Size 缩放，保留共享及局部样式的优先级；高对比度和减少透明度恢复原语义填充。`scoop.ui.style.switchThumbBounds` 沿 thumbAlignment 保留平衡帽端或稳定端点中心，RTL 沿同一布局反向。单选标记消费 RadioPart 的 hoveredDotInset／pressedDotInset，显式 RadioOptions.dotInset 最后覆盖；见 [主题规范](../../../docs/specs/SCOOP-UI-THEME-SPEC.md)。
 
 `tree(model) { ... }` 与 `directoryTree(model) { ... }` 使用同一套树模型、惰性行和多列布局。`TreeData<T>`、`TreeState<T>` 提供显式唯一 `ViewKey`、已知／待加载子项、展开投影、单／多选、级联／独立勾选及 Unicode 查询。`TreeColumns<T>(columns, treeColumn)` 把同一节点分成多列，树列可位于任意位置；`TreeColumnState<T>` 将定义、隐藏列、宽度覆盖和同级排序作为一次原子更新。各能力的验收进度见[Tree 实施记录](../../../docs/ui/tree/PROGRESS.md)。

@@ -1,0 +1,86 @@
+package scoop.ui.component
+
+import scoop.graphics.Color
+import scoop.graphics.text.FontCollection
+import scoop.ui.*
+import scoop.ui.style.*
+
+public class ColorPickerProps public constructor(
+    public val state: ColorPickerState,
+    public val label: String = "",
+    public val enabled: Boolean = true,
+    public val readOnly: Boolean = false,
+    public val width: Double = 320.0,
+    public val spectrumHeight: Double = 180.0,
+    public val fonts: FontCollection? = None,
+    public val theme: ThemeSource? = None,
+    public val focus: FocusOptions = FocusOptions(),
+    public val semantics: ComponentSemantics = ComponentSemantics(),
+    public val onValueChange: (Color) -> Unit = { _ -> Unit },
+    public val onValueCommit: (Color) -> Unit = { _ -> Unit },
+    public val onValueCancel: (Color, DragCancelReason) -> Unit = { _, _ -> Unit }
+) {
+    init {
+        requireComponent(
+            width.isFinite() && width > 0.0,
+            "color picker width must be finite and positive"
+        );
+        requireComponent(
+            spectrumHeight.isFinite() && spectrumHeight > 0.0,
+            "color spectrum height must be finite and positive"
+        )
+    }
+    internal val mutable: Boolean get() = enabled && !readOnly
+}
+
+public class ColorPickerBuilder internal constructor() {
+    public var label: String = ""
+    public var enabled: Boolean = true
+    public var readOnly: Boolean = false
+    public var width: Double = 320.0
+    public var spectrumHeight: Double = 180.0
+    public var fonts: FontCollection? = None
+    public var theme: ThemeSource? = None
+    public var focus: FocusOptions = FocusOptions()
+    public var semantics: ComponentSemantics = ComponentSemantics()
+    public var onValueChange: (Color) -> Unit = { _ -> Unit }
+    public var onValueCommit: (Color) -> Unit = { _ -> Unit }
+    public var onValueCancel: (Color, DragCancelReason) -> Unit = { _, _ -> Unit }
+    public var key: ViewKey = ViewKey.Position
+    public fun focus(configure: FocusOptionsBuilder.() -> Unit) {
+        focus = focus.copy(configure)
+    }
+    internal fun snapshot(state: ColorPickerState): ColorPickerProps = ColorPickerProps(
+        state,
+        label,
+        enabled,
+        readOnly,
+        width,
+        spectrumHeight,
+        fonts,
+        theme,
+        focus,
+        semantics,
+        onValueChange,
+        onValueCommit,
+        onValueCancel
+    )
+}
+
+public fun colorPicker(
+    state: ColorPickerState,
+    configure: ColorPickerBuilder.() -> Unit = {}
+): View = makeColorPicker(state, configure)
+
+internal fun makeColorPicker(
+    state: ColorPickerState,
+    configure: ColorPickerBuilder.() -> Unit
+): View {
+    val builder = ColorPickerBuilder()
+    builder.configure()
+    return component(
+        builder.snapshot(state),
+        { current, mount -> ColorPicker(current, mount) },
+        builder.key
+    )
+}

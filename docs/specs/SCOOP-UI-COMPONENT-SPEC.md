@@ -774,6 +774,8 @@ FieldLabel 的 Props／builder 提供 `semantics: ComponentSemantics = Component
 
 相同 FieldTarget 也可登记第 23 节的说明和错误节点。控件每类显式非空关系优先于该类自动关系，显式 name／description／error（包括空串）继续优先于关系解析。关系变化在普通逻辑更新中刷新现有控件节点，不要求布局、绘制、焦点或用户动作；正文变化沿已有引用依赖更新名称和说明。关联资源由注释的挂载拥有，FieldTarget 只借用活跃资源，不保活已卸载组件。
 
+独立 Checkbox／Switch 与 FieldLabel 横排组合时，示例采用 `row { alignment = CrossAlignment.Center }`，把标记及其留白与标签的紧行高放在同一垂直中心；不改变 Row 的通用默认对齐，也不去掉控件的焦点留白。NumberBox、TimePicker 和 ColorPicker 的 Gallery 选项行使用这一组合。
+
 ## 16. ButtonGroup
 
 `buttonGroup(configure: ButtonGroupBuilder.() -> Unit)` 创建 ButtonGroupProps／ButtonGroup，ChildrenBuilder 提供同名成员。根字段为 entries: Array<ButtonGroupEntry>、axis: FlexAxis = Horizontal、fonts／theme: None、style: StyleOverride = styleOverride()；builder 另有 key。ButtonGroupEntry 保存明确的 ButtonGroupContent、key: ViewKey = Position 和 layout: FlexItemOptions = FlexItemOptions()。ButtonGroupContent 区分 Button(ButtonProps)、Input(InputProps)、Text(PanelContent, FontCollection?, StyleOverride)、Separator(Color?)、Custom((GroupPosition) -> View)、Plain(View)、Nested(View)，不检查或克隆不透明 View。空组自然尺寸为零。
@@ -1477,3 +1479,93 @@ KeepVisible 默认保留吸顶区下方第一实际阅读行的 key 和项内偏
 祖先背景不透明，正文与祖先在同一轨道和裁剪范围内绘制；吸顶区提供边界分隔。选择背景沿 Table 使用主题的 muted 表面，保持默认及自定义单元格正文色可读。主题的密度、RTL、减少动画与默认文字样式共同生效。静态标题、错误描述和自定义内容保留原可访问性身份。
 
 展开箭头、选择和 hover 使用现有 Animatable；结构变更只对新出现或重排的实际挂载行过渡，折叠行立即退出输入与语义，不保留可点击的旧行副本。滚动新挂载行和吸顶位置不做追赶动画，减少动画立即收束；静止时不持续提交动画帧。
+
+## 55. NumberBox
+
+`NumberBoxState(value: Binding<Double?>, options: NumberBoxOptions = NumberBoxOptions())` 持有原数值绑定和唯一的 TextEditorState editor；error 是可观察的显式提交错误。数值为有限 Double；integers=true 要求没有小数部分，不承诺全部 Long 精度。options 提供 minimum／maximum=None、step=1、largeStep=10、required=false、integers=false，以及明确的 parse／format 函数。边界有限有序，步长有限且为正；整数模式的边界和步长为整数。
+
+`numberBox(state, configure: NumberBoxBuilder.() -> Unit = {}): View` 与 ChildrenBuilder 同名成员共用构造实现。NumberBoxProps／builder 提供 label／placeholder／description、enabled=true、readOnly=false、invalid=false、spinButtons=true、commitOnBlur=true、fonts／theme=None、inputStyle／buttonStyle、focus、labelTarget、semantics、onValueChange 和 key。输入正文与步进按钮组成同一 InputGroup，保留一份输入宿主、撤销和 IME 连接；默认按钮在逻辑 End。
+
+commit 解析完整已提交草稿，空文本按 required 判断；非法、越界或 Binding 拒绝均保留草稿和原值。reset 用原绑定重新格式化，composition 时拒绝。外部有限值变化仅在非编辑且非 composition 期间同步草稿，不自行夹取或改写外部值。解析器只在提交／步进执行，不能在 render／measure／scene 中运行。
+
+stepBy(direction: Int, large: Boolean=false) 接受 -1／1，读取当前草稿并计算一次候选，再夹到边界并一次提交；空值以 0 为起点。数值溢出局部饱和到实际边界或有限 Double 极值。所有提交回读 Binding，只有实际采纳的变化才通知 onValueChange。Up／Down 使用小步长，PageUp／PageDown 使用大步长；composition、系统修饰键、禁用、只读不调整。按住按钮使用一个原生 deadline，释放、取消、移出、第二触点、失活、禁用和卸载收尾，不补触发迟到动作。
+
+## 56. TimePicker
+
+`TimePickerState(value: Binding<LocalTime?>, options: TimePickerOptions = TimePickerOptions())` 保存原绑定和唯一 editor；commit、reset 和可观察 error 区分草稿、解析失败及已接受值。options 提供 clock=Hour24（另有 Hour12）、minuteIncrement=1、secondIncrement=1、showSeconds=false、required=false、am="AM"／pm="PM"，以及可选 parse／format；步长为 1–59，两个时段标签非空且不同。默认解析 ISO 小时／分钟／可选秒，12 小时格式明确区分 AM／PM，12 AM 为 0 点，12 PM 为 12 点。时间使用 LocalTime，不查询时钟或推测时区。
+
+`timePicker(state, configure: TimePickerBuilder.() -> Unit = {}): View` 和 ChildrenBuilder 同名成员使用同一构造实现。Props／builder 提供 label、editable=false、enabled=true、readOnly=false、commitOnBlur=false、open=None、width=None、fonts／theme、inputStyle／buttonStyle、focus、labelTarget、semantics、onValueChange、onOpenChange、onCloseRequest、onClosed 和 key。非编辑入口以独立的小时／分钟／可选秒／时段单元及竖向分隔线显示时间；自定义 formatter 使用缓存的完整显示。width 默认按字体密度采用 242，四段采用 322，显式值为有限非负逻辑尺寸；标题和错误在控件边框之外。编辑入口借用同一 editor；两者打开相同的非模态选择弹层。
+
+弹层保留独立的待确认 LocalTime，小时、分钟、可选秒和时段以并排的滚动选择列呈现；默认每行 40、九行视口，中心行显示待选值，选中带使用主题小圆角和外侧留白，列之间以细线分隔。选择列隐藏滚动条，仍支持滚轮、触摸与键盘滚动。在接受帧的全部状态发布完成后读取 ScrollState 并更新中心项，不用上一帧的位置覆盖点击或键盘选择；停止后贴合整行，点击和键盘选择把目标放入中心。打开后把真实焦点交给小时列的当前项，方向键调整待确认值，Enter 确认。确认／取消位于列下方，只确认后一次写入绑定，取消不写入。选择列复用原 ListView／VirtualList 和 ScrollState，不创建嵌套下拉菜单。选项保留打开时不在步进序列上的值，不暗中舍入；未显示的秒和纳秒在弹层编辑其他部分时保留。非法输入、required 空值或 Binding 拒绝均保留错误和草稿。外部变化不覆盖聚焦、composition 或打开弹层中的草稿；idle 更新及 reset 同步原值。解析／格式化在明确动作或同步时执行，render 不调用解析器。输入、选择和关闭均使用最新 Props，只有实际接受的变化才通知；禁用、只读、IME、关闭 veto、焦点恢复、卸载与主题继承沿原 UI 合同。
+
+选择列的居中请求在目标位置被接受前保留待选值；键盘选择随后产生的惰性焦点显露请求不能把待选值改回旧中心。先完成实际项焦点，再完成该项居中；用户滚动可以打断尚未完成的居中请求。两者复用 ScrollState 的请求版本与原焦点合同，不增加第二个滚动所有者。
+
+小时、分钟与秒列循环显示有效候选，边界的上下邻行仍有可选择的值，点击、键盘与滚动可以跨过首尾。使用同一候选序列的有限重复段与原 VirtualList；停止滚动后把外侧重复段平移回中央段，相同值的九行画面不变。只有该列已有实际焦点时同时迁移焦点，再完成居中，不抢走其他列的焦点。AM／PM 保持两个非循环候选，边缘空行不可选择。
+
+退出与卸载期间的输入活动、关闭和延迟提交先检查所属挂载；不从已退休的 Props 读取状态或触发通知。关闭整个 UI 根不提交时间草稿，也不改写借用的业务绑定。
+
+## 57. ColorPicker
+
+`ColorPickerState(value: Binding<Color>, options: ColorPickerOptions = ColorPickerOptions())` 保存原 sRGB Color 绑定、唯一 hexEditor、RGB／HSV／透明度的 NumberBoxState 及 error。options 提供 alphaEnabled=false、showHex=true、showChannels=true；分量须有限且在 0–1 范围。hue 为 0–360 度，saturation／brightness／opacity 为 0–100；灰色保留已选择的 hue，黑色同时保留 saturation，使调整亮度能恢复用户选择。模型的 setHsv／setRgb／setAlpha／commitHex／reset 是明确动作，不在 render 中写状态。
+
+`colorPicker(state, configure: ColorPickerBuilder.() -> Unit = {}): View` 与 ChildrenBuilder 同名成员共用实现。Props／builder 提供 label、enabled=true、readOnly=false、width=320、spectrumHeight=180、fonts／theme、focus、semantics、onValueChange、onValueCommit、onValueCancel 和 key。正文包含二维饱和度／亮度色谱、hue 滑块、可选透明度滑块、棋盘预览、Hex 输入以及 RGB／HSV 通道切换。非透明度编辑保留原 alpha；alphaEnabled=false 隐藏透明度控件并拒绝含 alpha 的 Hex 输入，不静默丢失业务透明度。
+
+Hex 使用 #RRGGBB 或启用 alpha 后的 #AARRGGBB，六位形式保留当前 alpha。只在 Enter／明确 commitHex 解析，非法和 Binding 拒绝保留草稿与错误。RGB 通道为 0–255 整数；HSV 通道按显示单位编辑且不预先量化原色彩。accepted 写入均回读 Binding，回调只报告实际采纳的变化，idle 外部更新同步各编辑文档。
+
+色谱复用 Drag 的鼠标／触摸捕获和取消合同，只有被接受帧的几何参与命中；拖动、方向键和辅助技术操作使用当前 Props。左右改变饱和度，上下改变亮度；Escape 撤销当前拖动，仅在绑定仍为本次拖动最后一次接受值时恢复起始色彩，外部更新不被旧拖动覆盖。释放通知 commit，失焦、禁用、失活和卸载收尾；HSV 数字编辑为不能使用二维指针的用户提供相同功能。色谱和预览呈现实际色彩，主题负责边框、文字、焦点和禁用外观。
+
+ColorPicker 的色彩滑块使用本组件的中性采样标记：普通／按压取主题正文前景，悬停采用前景与画布的轻微混色，高对比度采用强调色，禁用取滑块轨道的禁用填充。默认外径 20，沿主题中性外环保持 10 内径，不继承普通 Slider 的强调色中心或悬停／按压内径变化；普通 Slider 的默认外观保持其原合同。
+
+## 58. CommandBar
+
+`CommandAction(key, label, onInvoke, icon=None, enabled=true, checked=None, priority=0, alwaysOverflow=false)` 描述一个可调用或可切换的命令。`CommandBarEntry.Action(action)` 与 Separator(key) 组成有序 primary／secondary；所有 key 显式、唯一，Position 不能作为命令身份。checked 使用原 Boolean Binding，切换回读实际采纳值后才调用 onInvoke。界面及溢出菜单始终按 key 查找当前动作，不调用已删除或禁用的旧回调。
+
+`commandBar(primary, configure: CommandBarBuilder.() -> Unit = {}): View` 与 ChildrenBuilder 同名成员共用实现。Props／builder 提供 secondary=[]、content=None、open=None、enabled=true、showLabels=false、spacing=4、padding=Insets.all(8)、width=None、overflowWidth=256、fonts／theme、style、semantics、onOpenChange、onOverflowChange、onCloseRequest、onClosed 和 key。图标存在时默认使用紧凑按钮，showLabels 显示图标旁文字；没有图标时保留文字。content 是独立的逻辑 Start 内容，不随命令重排改变父节点。width 包含 padding，受父约束限制；onOverflowChange 按菜单中的动作顺序报告 key，不包括分隔符。
+
+宽度不足时按 priority 从低到高、同优先级从逻辑 End 起把 primary 动作放入溢出菜单；保留动作的原顺序，alwaysOverflow 和 secondary 始终进菜单。首尾及连续分隔符不会单独保留。布局先测量内容及命令的自然尺寸；独立 content 只占自己的自然宽度，空间不足时先为 More 预留可用宽度再限制 content。随后按剩余空间分配命令及溢出按钮，输入框不能独占整栏并遮住命令入口。隐藏动作退出该帧的绘制、输入与可访问性，菜单使用同一业务动作而没有第二份状态。只有接受帧才发布 onOverflowChange；测量不执行业务回调或写响应式模型。
+
+命令栏是一个 Toolbar 导航组，方向键、Home／End 和 Tab 沿现有 KeyNavigation 跳过隐藏及禁用动作；溢出使用原非模态菜单、关闭 veto 和焦点恢复。宽度变化使当前命令隐藏时，接受帧把焦点移到溢出入口。嵌套 content 的输入保留自己的焦点与键盘处理。主题、文字密度、RTL、减少动画和卸载沿既有 Button／Toggle／Menu／Overlay 合同。
+
+栏内普通命令、切换命令与 More 入口共享局部交互外观：悬停采用主题 accent.background，按压在该层上混入 8% background.foreground，覆盖通用 Ghost／Toggle 的 muted 悬停底色。Fluent Light／Dark 的预设中性悬停层分别为黑 18／255 与白 15／255；普通、选中与禁用状态继续沿原 Button／Toggle 合同。减少透明度先合成到根底色，高对比度保留原配对前景与填充。显示或隐藏标签不改变这些状态颜色。
+
+命令组与内容槽内部不按子项的紧凑高度再次裁剪绘制；完整焦点外框可以占用工具栏既有的外侧 padding。显式容器裁剪应用于带 padding 的外框；溢出命令由布局跳过，不能以裁掉其焦点外框代替隐藏。焦点装饰不扩展按钮的输入区域，窄宽度、隐藏标签与 RTL 使用相同边界。
+
+## 59. DocumentTabs
+
+`DocumentTab(key, title, content, icon=None, enabled=true, closable=true, dirty=false)` 是一个带持久正文的文档。`DocumentTabsValue(tabs, selected=None)` 是有序文档和选中 key 的一次快照；key 显式唯一，selected 为 None 或当前文档 key，tab(key)／indexOf(key) 复用构造时的索引。`DocumentTabsState(initial, binding=None)` 提供 value: Binding<DocumentTabsValue>、select(key)、close(key)、move(key, before: ViewKey?)、insert(tab, before=None, select=true) 与 replace(value)，返回是否发生被采纳的变化。所有操作构造一次完整值并回读原绑定；拒绝不会只删除正文或单独改选中值。close 选中项时优先选择其后的可用文档，再选择其前的可用文档，最后为 None。move 的 None 表示移至末尾；insert 仅自动选择可用的新文档。
+
+`documentTabs(state, configure: DocumentTabsBuilder.() -> Unit = {}): View` 与 ChildrenBuilder 同名成员共用实现。Props／builder 提供 enabled=true、reorderable=true、tabWidth=160、headerHeight=40、retention=KeepMounted、fonts／theme、style、semantics、onAdd: (() -> Unit)?=None、onCloseRequest: (DocumentTab) -> Boolean={true}、onClosed: (ViewKey) -> Unit、onReordered: (ViewKey, Long) -> Unit、onValueChange: (DocumentTabsValue) -> Unit 和 key。默认标题高度含 WinUI 3 的 8 高顶部余量和至少 32 高标题，关闭／添加按钮为 24×24，极小边界按实际空间限制；不让关闭按钮扩展占用标题。标题条在有限宽度下填满视口并按逻辑起始边排列，超出可用宽度时横向滚动；LTR／RTL 沿同一布局。没有 onAdd 时不显示加号或提供添加动作。dirty 只呈现未保存标记，是否允许关闭由 onCloseRequest 决定；业务可在回调中呈现自己的确认流程。
+
+标题、关闭及加号是独立的真实输入动作；关闭按钮不会先选择该文档。点击标题和自动方向键导航选择文档，Ctrl+Tab／Ctrl+Shift+Tab 切换，Ctrl+F4／Ctrl+W 请求关闭，Ctrl+T 请求添加；已消费事件及系统修饰键不越过正文输入。标题列使用横向滚动，关闭及添加后把实际选中项带入视口。只有绑定实际采纳后才通知变化及关闭；外部变化使用当前快照。
+
+标题与正文以原 key 作为稳定父节点，重排和切换不替换同一文档的挂载实例；KeepMounted 保留非活动正文，原 DisclosureBody 负责暂停绘制、输入、语义和动画，Dispose 在不活动时释放。关闭只卸载实际关闭的文档。Tab／TabGroup 的 selected、controls 和 labelledBy 关联保持一致，关闭按钮明确命名，dirty 不重复导出正文。
+
+重排复用原 DragSource／DropTarget。只有同一 DocumentTabsState 的实际文档能作为来源和目标；接受帧记录标题几何，按阅读方向判断 Before／After，当前快照再次验证落点。drop 一次调用 move，不维护平行文档副本，不支持隐式跨窗口移动。禁用、删除、关闭或拖放取消撤销反馈；键盘和辅助技术仍使用同一文档模型。
+
+默认正文与选中标题共享实体页体色，优先使用主题 documentTabs.page／strip 及独立 header 状态色；缺少描述时由主题 card 色覆盖 root 底色取得，不重复叠加半透明填充，标签栏与页体相同时使用实体 muted 底色区分。未选中标题之间绘制主题 border 色的 1×16 分隔线，选中相邻边及悬停／按压的标题隐藏自身分隔线；LTR／RTL 沿逻辑 End 放置。未选中标签的悬停与按压分别取当前 header 状态，不把按压色固定为悬停色的比例；选中标签各指针状态保持 page。高对比度下选中标题补充主题轮廓。显式根 style 的背景覆盖同时用于选中标题和正文，保持两者衔接。
+
+DocumentTabs 标题的选中及悬停前景为主题正文色，普通未选中为次要文字色，按压优先使用主题 tertiaryText；缺少描述时使用更弱的次要前景。高对比度下未选中标签的悬停／按压使用强调背景的配对文字色；减少透明度保持有效的实体文字色，禁用使用主题禁用文字色。标题与图标读取同一个实际 Press 状态，不复制交互状态或创建第二个输入目标。
+
+## 60. ListView 与集合选择
+
+`CollectionItem<T>(key, label, value, enabled=true)` 使用显式唯一 key；Position 不作为数据身份。`CollectionData<T>(items)` 在不可变数据边界建立 key 索引，提供 count、item(key) 与 indexOf(key)，不在每帧重新建立全量索引。`CollectionValue<T>(data, selected=[], mode=Single)` 把数据、选中 key 与选择模式合成一次快照；选中 key 必须唯一且存在，None 模式为空，Single 最多一个。已选中项变为禁用时可以保留展示，用户操作不新增禁用项。
+
+`CollectionSelectionMode` 为 None／Single／Multiple／Extended。`CollectionState<T>(initial, binding=None)` 提供 value: Binding<CollectionValue<T>>、select(key, control=false, shift=false)、setSelected(key, selected)、clear()、selectAll()、configure(mode)、replaceData(data) 与 replace(value)。普通 Single 点击选中一个，Control 可取消当前项；Multiple 普通点击切换单项；Extended 普通点击替换，Control 切换，Shift 从最后接受的锚点连续选择，Control+Shift 合并范围。范围跳过禁用项，锚点随实际 key 保留；被拒绝的写入不改变锚点。模式调整和数据替换一次发布完整值，并保留仍存在的选中 key；不改变的操作不写 Binding。返回值表示请求产生了被采纳的变化。
+
+`listView(state, configure: ListViewBuilder<T>.() -> Unit = {}): View` 与 ChildrenBuilder 同名成员共用实现。默认行高 40、视口高 320，提供宽高、overscan、ScrollState、VirtualListHandle、scrollbars=ScrollbarVisibility.Auto、字体／主题、禁用、局部 itemStyle／selectedStyle／InteractionStyles、itemFocus: OutlineStyle?=None、自定义 itemContent、选择指示和调用回调。itemFocus 默认沿主题取颜色与线宽，外扩为 0，使边缘项的完整外框留在项边界内；显式描述只覆盖项的焦点轮廓，不取消实际焦点或键盘资格；GridView 提供相同覆盖。默认内容使用 label，自定义内容收到当前 item 与 selected。复用 VirtualList 与原 ItemSource／ItemSemantics，仅构建视口、overscan 和输入会话需要的项；替换数据、选择、主题和布局方向保留原 key 的实例。
+
+方向键、Home／End、PageUp／PageDown、Space、Control+A 沿当前数据和模式处理；Control 方向键只移动焦点，Shift 可扩展范围。点击可用行／卡片获取真实指针焦点，随后键盘继续操作该项；实际焦点沿原 VirtualListHandle 显露并准备目标，隐藏／禁用项不成为键盘目标。装饰性选择标记不提供第二个焦点环。Enter／双击调用当前可用项；可选 itemClickEnabled 允许单击调用。onSelectionChange 只报告实际采纳的选中 key，onItemInvoked 收到当前项。List／ListItem 的名称、选择模式、选中、禁用及未实现项的准备／显露沿现有集合语义。
+
+自定义 itemContent 的按钮、编辑器和可选择文字保留原有输入处理；已经消费的事件不会再次触发行／卡片的选择或调用。用于选择项目的纯展示标题和说明使用 label，或 typography 的 selectable=false，使点击文字和点击留白都能选择同一个项目。Gallery 卡片按此配置，局部计数按钮继续独立操作，不先改变项目选择。
+
+集合项的默认悬停、按压和选择填充沿主题 accent 的浅层色；较浅层采用其三分之二透明度。ListView 的悬停／选中用浅层、按压／选中悬停用较浅层、选中按压用浅层；GridView 的悬停用浅层、按压／选中／选中悬停用较浅层、选中按压用浅层。选中且禁用时使用浅层填充。网格选择边框为 2，悬停和按压分别采用主题 primary 的 90% 和 80% 透明度，禁用使用主题禁用色；列表的单选指示为 3×16 的圆头短条。高对比度与减少透明度保留主题提供的不透明状态色。局部 itemStyle、selectedStyle 和 InteractionStyles 按原顺序覆盖这些默认值。
+
+禁用的选中网格边框和列表短条采用主题强调表面的禁用填充，不使用禁用文字色；局部选择样式仍可覆盖。颜色沿既有主题表面数据与有效偏好解析，保持高对比度与减少透明度的实体外观。
+
+## 61. GridView 虚拟卡片网格
+
+`gridView(state, configure: GridViewBuilder<T>.() -> Unit = {}): View` 复用 §60 的同一集合与选择模型，提供默认 160×128 项尺寸、8 间距、320 视口高度、宽高、overscan、ScrollState、字体／主题、局部样式、自定义内容和相同选择／调用回调。`GridViewHandle` 提供稳定的实际集合引用、focusItem(key) 和 scrollToItem(key)，未挂载或 key 不存在时返回 false。
+
+网格按有限视口宽度计算至少一列，极窄边界限制实际项宽；RTL 镜像列位置。通过现有 LazyElement 直接按原 item key 准备卡片，只实现可见、overscan、活动输入及待聚焦项；不把卡片包进会随列数变化的行 key。宽度改变和重排仍保留同一个被实现的卡片实例，集合大小不决定一帧的实际构建数量。
+
+左右／上下按当前列数导航，Home／End、PageUp／PageDown、Space、Control+A 与范围选择沿 §60；焦点和选择是两个明确动作。布局、显露、命中和语义使用同一份接受帧的网格坐标，未实现项沿原集合准备及 LazyFocus 显露。使用 List 集合及对应的行列描述，局部卡片样式在主题外观之后应用；测量和绘制不写业务选择或执行调用回调。

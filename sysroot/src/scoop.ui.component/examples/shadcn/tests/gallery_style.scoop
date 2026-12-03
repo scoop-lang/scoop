@@ -3,6 +3,7 @@ package scoop.examples.ui.shadcn
 import scoop.test.*
 import scoop.ui.LayoutDirection
 import scoop.ui.state
+import scoop.ui.uiPreferences
 import scoop.ui.style.*
 import scoop.ui.style.fluent.fluentTheme
 import scoop.ui.style.liquidglass.liquidGlassTheme
@@ -12,6 +13,25 @@ import scoop.ui.style.shadcn.shadcnTheme
 
 @Test
 private class GalleryStyleTest {
+    @Test
+    fun `motion cycles through system on and off without clearing other root preferences`() {
+        val model = GalleryModel()
+        model.glass.updatePreferences(uiPreferences { highContrast = Some(true) })
+        assertEquals(GalleryMotion.System, model.motionSetting())
+        model.cycleMotion()
+        assertEquals(GalleryMotion.On, model.motionSetting())
+        assertEquals(Some(false), model.glass.preferences.value.reduceMotion)
+        assertFalse(model.reduced.value)
+        model.cycleMotion()
+        assertEquals(GalleryMotion.Off, model.motionSetting())
+        assertEquals(Some(true), model.glass.preferences.value.reduceMotion)
+        assertTrue(model.reduced.value)
+        model.cycleMotion()
+        assertEquals(GalleryMotion.System, model.motionSetting())
+        assertEquals(None, model.glass.preferences.value.reduceMotion)
+        assertFalse(model.reduced.value)
+        assertEquals(Some(true), model.glass.preferences.value.highContrast)
+    }
     @Test
     fun `style selection replaces the complete theme and retains the gallery model and preferences`() {
         val model = GalleryModel()

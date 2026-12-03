@@ -9,7 +9,17 @@ internal fun runGallery(model: GalleryModel) {
     FontCollection()
         .use { fonts ->
             context(model.source) {
-                UiHost { host, active, event ->
+                UiHost(
+                    onRootError = { _, error ->
+                        if (error is WindowException)
+                            println(
+                                f"Gallery window operation=${error.operation}, native code=${
+                                    error.nativeCode ?: -1L
+                                }"
+                            )
+                        throw error
+                    }
+                ) { host, active, event ->
                     when (event) {
                         case Resumed -> {
                             val window = active

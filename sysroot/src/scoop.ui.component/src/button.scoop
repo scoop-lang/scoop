@@ -51,6 +51,7 @@ internal class ButtonControl(
     private val click: () -> Unit = { read().onClick() }
     private val control = PressControl(scope, PressOptions(read().enabled), read().focus, click)
     private val semantics = createComponentSemantics(scope, role)
+    val interaction: InteractionState get() = control.press.interaction
     init {
         when (semantics) {
             case Some(val handle) -> {

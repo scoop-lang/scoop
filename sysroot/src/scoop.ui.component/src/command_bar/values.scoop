@@ -1,0 +1,110 @@
+package scoop.ui.component
+
+import scoop.collections.HashSet
+import scoop.graphics.*
+import scoop.graphics.text.FontCollection
+import scoop.ui.*
+import scoop.ui.style.*
+
+public class CommandAction public constructor(
+    public val key: ViewKey,
+    public val label: String,
+    public val onInvoke: () -> Unit,
+    public val icon: View? = None,
+    public val enabled: Boolean = true,
+    public val checked: Binding<Boolean>? = None,
+    public val priority: Int = 0,
+    public val alwaysOverflow: Boolean = false
+)
+
+public enum CommandBarEntry {
+    Action(CommandAction), Separator(ViewKey)
+}
+
+public class CommandBarProps public constructor(
+    public val primary: Array<CommandBarEntry>,
+    public val secondary: Array<CommandBarEntry> = [],
+    public val content: View? = None,
+    public val open: Binding<Boolean>? = None,
+    public val enabled: Boolean = true,
+    public val showLabels: Boolean = false,
+    public val spacing: Double = 4.0,
+    public val padding: Insets = Insets.all(8.0),
+    public val width: Double? = None,
+    public val overflowWidth: Double = 256.0,
+    public val fonts: FontCollection? = None,
+    public val theme: ThemeSource? = None,
+    public val style: StyleOverride = styleOverride(),
+    public val semantics: ComponentSemantics = ComponentSemantics(),
+    public val onOpenChange: (Boolean) -> Unit = {},
+    public val onOverflowChange: (Array<ViewKey>) -> Unit = {},
+    public val onCloseRequest: (OverlayCloseReason) -> Boolean = { _ -> true },
+    public val onClosed: (OverlayCloseReason) -> Unit = {}
+) {
+    init {
+        val keys = HashSet<ViewKey>()
+        for (entries in [primary, secondary])
+            for (entry in entries) {
+                val key = commandBarKey(entry)
+                requireComponent(key != ViewKey.Position, "command requires an explicit key")
+                requireComponent(!keys.contains(key), "duplicate command key")
+                keys.add(key)
+            }
+        nonnegative(spacing, "invalid command spacing")
+        nonnegative(overflowWidth, "invalid command menu width")
+        when (width) {
+            case Some(val value) -> nonnegative(value, "invalid command bar width")
+            case None -> {}
+        }
+    }
+}
+
+internal fun commandBarKey(entry: CommandBarEntry): ViewKey = when (entry) {
+    case Action(val action) -> action.key
+    case Separator(val key) -> key
+}
+
+internal fun commandBarAction(input: CommandBarProps, key: ViewKey): CommandAction? {
+    for (entries in [input.primary, input.secondary])
+        for (entry in entries)
+            when (entry) {
+                case Action(val action) -> if (action.key == key) return Some(action)
+                case Separator(_) -> {}
+            }
+    return None
+}
+
+/** Read the current command and notify only after a checked binding accepts a change. */
+internal fun invokeCommandBar(
+    input: CommandBarProps,
+    key: ViewKey,
+    checked: Boolean? = None
+): Boolean {
+    if (!input.enabled) return false
+    val action = commandBarAction(input, key) ?: return false
+    if (!action.enabled) return false
+    when (action.checked) {
+        case Some(val target) -> {
+            val previous = target.value
+            val requested = checked ?: !previous
+            if (requested == previous) return true
+            target.value = requested
+            val accepted = target.value
+            if (accepted != previous) action.onInvoke()
+            return accepted == requested
+        }
+
+        case None -> {
+            if (checked != None) return false
+            action.onInvoke()
+            return true
+        }
+    }
+}
+
+internal fun commandKeysEqual(first: Array<ViewKey>, second: Array<ViewKey>): Boolean {
+    if (first.size != second.size) return false
+    for (index in 0L..<first.size)
+        if (first[index] != second[index]) return false
+    return true
+}
