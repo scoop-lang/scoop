@@ -4,8 +4,8 @@
 
 | 大项 | 状态 |
 | --- | --- |
-| NumberBox | 已实现并加入 Gallery；Windows release 的含测试语义检查通过，8 项模型测试全部通过；真实 Gallery 交互在整批完成后统一验证 |
-| TimePicker、ColorPicker | 模型、输入／选择交互和 Gallery 页面已写入；正在用新工具链检查并重建 |
+| NumberBox | 已实现并加入 Gallery；新工具链 Windows release 下 7 项公开模型测试通过，实际 Gallery 步进与变化计数验证通过；标题／错误移到输入框外 |
+| TimePicker、ColorPicker | 已实现并加入 Gallery；新工具链下 5／6 项公开模型测试通过；时间分段、确认保留秒值和色谱更新通道值的实际交互通过 |
 | CommandBar、DocumentTabs | 待实施 |
 | 可选择列表、虚拟卡片网格 | 待实施 |
 | Fluent | 已确认当前预设参照 Fluent UI Web，正在核对 WinUI 3 资源 |
@@ -15,3 +15,7 @@ WinUI 3 资源参考 microsoft/microsoft-ui-xaml 的 5f128f13297aa01ffbc1e9f6fc5
 NumberBox 的首批验证使用 0.0.0-dev.20261201；后续已切换到安装的 0.0.0-dev.20261203（2cd422d894d57dba3262feca6f52e7f4d7365a60）和 x86_64-pc-windows-msvc-ucrt，按用户要求从工作源码重建全部 GUI Cone。Skia 开发头复用现有依赖；不与旧 ABI 产物混用。后续按输入、工作区、集合大项组织定向验证，避免每个小改动重新链接整个控件测试。
 
 底层 Lucide 库补齐 clock，独立分支 codex/lucide-clock 的 [PR #304](https://github.com/scoop-lang/scoop/pull/304) 已合并；本地 main 已更新并合回工作分支。生成模板、Ruff 检查与 Windows release 下 32 个图标的解析和像素绘制测试通过。新增资源沿用 lucide-static 1.70.0，不引入另一套图标来源。
+
+共享样式与工具栏语义的独立分支 codex/winui-ui-foundations 已通过 [PR #307](https://github.com/scoop-lang/scoop/pull/307) 合并，并合回工作分支。SurfaceParts.input、共享 InteractionStyles（含 invalid）、Slider 单独的默认覆盖以及 Toolbar 原生角色已补齐；3 项样式优先级与输入表面测试、3 项 Windows UIA 测试通过。Fluent 预设自身的 WinUI 3 参数调整仍在后续大项中完成。
+
+同步 main 的值类型布局与编译优化后，从 ecdfaa264f66336be57ea2e3837ff5524217d629 构建 0.0.0-dev.local.20261203-winui。27 个基础 Cone、四种配套运行时和 19 个 GUI Cone 全部重建成功，复用本机 LLVM／LLDB 22.1.8 与现有 Skia、Windows SDK。公开组件测试集中到独立消费 Cone，18 项 Windows release 测试全部通过；Gallery 检查及构建通过。实际窗口验证 NumberBox 10→11 只通知一次、TimePicker 16:07:11→16:15:11 保留秒值且只通知一次、ColorPicker 色谱更新 RGB 并保留透明度；ColorPicker 的绘制回调已改为在进入子作用域前保存方向，页面进入崩溃已闭合。
