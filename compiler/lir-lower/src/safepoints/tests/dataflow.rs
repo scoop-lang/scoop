@@ -80,6 +80,9 @@ fn variant_primitives_track_their_operand_use_and_temp_definition() {
                     lir::RefScan::References(vec![8]),
                 )
                 .expect("test enum is a non-void ABI value"),
+                lir::IndirectPassing::ByValue {
+                    alignment: std::num::NonZeroU64::new(8).unwrap(),
+                },
             )],
             lir::AbiReturn::UnitVoid,
             lir::CallingConvention::Cdecl,

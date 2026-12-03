@@ -15,7 +15,9 @@ fn prefix_zst_arguments<Destination>(call: &mut scoop_lir::TypedCall<Destination
 }
 
 fn mixed_abi_module() -> Module {
-    let mut module = aggregate_abi_module();
+    let mut module = aggregate_abi_module(scoop_lir::IndirectPassing::ByValue {
+        alignment: std::num::NonZeroU64::new(8).unwrap(),
+    });
     let zst = LirType::Aggregate(Vec::new());
     let signature = plain_scoop_signature(
         vec![zst.clone(), LirType::I64, zst.clone(), aggregate_type()],

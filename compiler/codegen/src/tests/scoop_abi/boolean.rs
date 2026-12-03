@@ -128,7 +128,9 @@ fn boolean_module() -> Module {
         value: Some(Value::Temp(result)),
     };
 
-    let mut module = aggregate_abi_module();
+    let mut module = aggregate_abi_module(scoop_lir::IndirectPassing::ByValue {
+        alignment: std::num::NonZeroU64::new(8).unwrap(),
+    });
     module.functions = vec![
         boolean_function("boolean_no_gc", GcEffect::NoGc),
         boolean_caller(

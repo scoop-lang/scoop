@@ -298,11 +298,6 @@ impl ValidatedBackendProfile {
         self.tuning
     }
 
-    pub(crate) fn indirect_arguments_use_byval(self) -> bool {
-        self.lir_target_profile().contract().scoop_abi_classifier()
-            == scoop_lir::ScoopAbiClassifier::ScalarInterfaceAndSmallValueParts
-    }
-
     pub fn managed_address_space(self) -> u32 {
         self.managed_address_space.llvm()
     }

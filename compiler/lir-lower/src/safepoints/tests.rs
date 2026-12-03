@@ -50,7 +50,7 @@ fn aggregate_zst_alignment_and_managed_leaves_share_checked_placement() {
         lir::RefScan::References(vec![24])
     );
     let argument = crate::abi::classify_argument(&context(), ty, &structs, &enums).unwrap();
-    assert!(matches!(argument, lir::AbiArgument::Indirect(_)));
+    assert!(matches!(argument, lir::AbiArgument::Indirect(..)));
 }
 
 #[test]

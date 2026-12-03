@@ -868,7 +868,12 @@ fn abi_argument(
                 scoop_lir::AbiDirectParts::interface(value).unwrap(),
             ))
         }
-        scoop_lir::ScoopAbiValueShape::Aggregate => scoop_lir::AbiArgument::Indirect(value),
+        scoop_lir::ScoopAbiValueShape::Aggregate => {
+            let passing = scoop_lir::IndirectPassing::ByValue {
+                alignment: value.layout().alignment(),
+            };
+            scoop_lir::AbiArgument::Indirect(value, passing)
+        }
     }
 }
 
@@ -888,7 +893,7 @@ pub(super) fn scoop_signature(
         match abi_argument(structs, enums, return_ty) {
             scoop_lir::AbiArgument::ElidedZst(value) => scoop_lir::AbiReturn::ElidedZst(value),
             scoop_lir::AbiArgument::Direct(value) => scoop_lir::AbiReturn::Direct(value),
-            scoop_lir::AbiArgument::Indirect(value) => scoop_lir::AbiReturn::Indirect(value),
+            scoop_lir::AbiArgument::Indirect(value, _) => scoop_lir::AbiReturn::Indirect(value),
         }
     };
     scoop_lir::ScoopAbiSignature::new(arguments, result, scoop_lir::CallingConvention::Cdecl)

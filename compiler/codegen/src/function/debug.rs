@@ -78,7 +78,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                                 .expect("the ABI parameter is declared");
                             debug.value(binding.storage, value, None, block);
                         }
-                        (AbiArgument::Indirect(_), AbiArgumentLocation::Parameter(index)) => {
+                        (AbiArgument::Indirect(..), AbiArgumentLocation::Parameter(index)) => {
                             let pointer = self
                                 .llvm_function
                                 .get_nth_param(index as u32)

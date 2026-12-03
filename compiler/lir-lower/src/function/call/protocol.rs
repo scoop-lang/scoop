@@ -175,7 +175,7 @@ impl<'a> FunctionLowerer<'a> {
             lowered_args.push(match argument {
                 lir::AbiArgument::ElidedZst(_) => lir::AbiCallArgument::ElidedZst(value),
                 lir::AbiArgument::Direct(_) => lir::AbiCallArgument::Direct(value),
-                lir::AbiArgument::Indirect(expected) => {
+                lir::AbiArgument::Indirect(expected, _) => {
                     let storage = self.new_hidden_local(expected.storage_type().clone())?;
                     self.push(lir::Instruction::Store {
                         local: storage,

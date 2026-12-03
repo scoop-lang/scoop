@@ -17,7 +17,7 @@ pub(super) fn probe(
     let donor = named("SharedAbiEmpty.drop");
     assert!(matches!(
         value.abi_signature().arguments()[1],
-        scoop_identity::ScoopAbiArgument::Indirect(_)
+        scoop_identity::ScoopAbiArgument::Indirect(..)
     ));
     assert!(matches!(
         value.abi_signature().result(),

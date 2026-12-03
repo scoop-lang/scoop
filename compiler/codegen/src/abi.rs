@@ -138,10 +138,26 @@ fn apply_parameter_attributes(
                 CodegenError::internal("Scoop ABI parameter index exceeds u32::MAX".to_string())
                     .with_code(scoop_source::DiagnosticCode::E2205)
             })?;
-        let attribute_name = match parameter.origin() {
-            AbiPhysicalParameterOrigin::IndirectReturn => Some("sret"),
-            AbiPhysicalParameterOrigin::IndirectArgument { .. } => {
-                profile.indirect_arguments_use_byval().then_some("byval")
+        let (attribute_name, alignment) = match parameter.origin() {
+            AbiPhysicalParameterOrigin::IndirectReturn => {
+                (Some("sret"), parameter.value().layout().alignment())
+            }
+            AbiPhysicalParameterOrigin::IndirectArgument { passing, .. } => (
+                matches!(passing, scoop_lir::IndirectPassing::ByValue { .. }).then_some("byval"),
+                passing.alignment(),
+            ),
+            AbiPhysicalParameterOrigin::DirectArgumentPart {
+                stack_alignment: Some(alignment),
+                ..
+            } => {
+                add(
+                    AttributeLoc::Param(index),
+                    context.create_enum_attribute(
+                        Attribute::get_named_enum_kind_id("alignstack"),
+                        alignment.get(),
+                    ),
+                );
+                continue;
             }
             AbiPhysicalParameterOrigin::DirectArgument { .. }
                 if parameter.value().storage_type() == &scoop_lir::LirType::I1 =>
@@ -170,10 +186,8 @@ fn apply_parameter_attributes(
         }
         add(
             AttributeLoc::Param(index),
-            context.create_enum_attribute(
-                Attribute::get_named_enum_kind_id("align"),
-                parameter.value().layout().alignment().get(),
-            ),
+            context
+                .create_enum_attribute(Attribute::get_named_enum_kind_id("align"), alignment.get()),
         );
     }
     Ok(())

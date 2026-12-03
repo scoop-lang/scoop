@@ -5,6 +5,8 @@ import dev.m34.m34.direct.Big
 import dev.m34.m34.direct.Transform
 import dev.m34.m34.direct.Worker
 import dev.m34.m34.direct.leaf
+import dev.m34.m34.direct.scoopHfa
+import dev.m34.m34.direct.scoopCopies
 import dev.m34.m34.direct.safe
 import dev.m34.m34.direct.word
 import dev.m34.m34.direct.nested
@@ -19,6 +21,10 @@ fun main() {
     val cell = Cell(91)
     val source = Hfa4(1.25, 2.25, 3.25, 4.25)
     @Unsafe {
+        check(scoopHfa(Wrap(source)).value.a == 3.25 && source.a == 1.25)
+        val original = Big(1L, 2L, 3L, 4L, 5L)
+        val copied = scoopCopies(original, original)
+        check(copied.e == 12L && copied.a == 1L && original.e == 5L)
         check(leaf(source).d == 4.75 && safe(source).d == 4.75)
         check(word(Wrap(37L)).value == 42L)
         val value = nested(Wrap(source)).value

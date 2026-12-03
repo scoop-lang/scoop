@@ -337,7 +337,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                             RootStorage { pointer, ty }
                         }
                         (
-                            scoop_lir::AbiArgument::Indirect(_),
+                            scoop_lir::AbiArgument::Indirect(..),
                             scoop_lir::AbiArgumentLocation::Parameter(physical_index),
                         ) => {
                             let physical_index =

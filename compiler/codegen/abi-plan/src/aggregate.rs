@@ -44,7 +44,16 @@ impl Aggregate<'_> {
     fn aarch64(&self, abi: ProcedureAbi, position: AbiValuePosition) -> Option<AbiCoercion> {
         let aapcs_argument = abi == ProcedureAbi::Aapcs64 && position == AbiValuePosition::Argument;
         if let Some(carrier) = self.hfa(aapcs_argument) {
-            return Some(AbiCoercion::One(self.part(carrier, 0, self.size)));
+            let part = self.part(carrier, 0, self.size);
+            return Some(if aapcs_argument {
+                AbiCoercion::StackAligned {
+                    part,
+                    alignment: std::num::NonZeroU64::new(self.field_alignment.clamp(8, 16))
+                        .expect("positive stack alignment"),
+                }
+            } else {
+                AbiCoercion::One(part)
+            });
         }
         if self.size == 0 || self.size > 16 {
             return None;
@@ -187,3 +196,19 @@ enum Eightbyte {
 
 #[cfg(test)]
 mod tests;
+
+/// Stack by-value arguments and writable copies have different ownership and alignment.
+pub fn indirect_passing(abi: ProcedureAbi, value: &lir::AbiValue) -> lir::IndirectPassing {
+    let natural = value.layout().alignment();
+    match abi {
+        ProcedureAbi::DarwinAarch64 | ProcedureAbi::Aapcs64 => {
+            lir::IndirectPassing::CallerCopy { alignment: natural }
+        }
+        ProcedureAbi::SysvAmd64 => lir::IndirectPassing::ByValue {
+            alignment: natural.max(std::num::NonZeroU64::new(8).unwrap()),
+        },
+        ProcedureAbi::Win64 => lir::IndirectPassing::CallerCopy {
+            alignment: natural.max(std::num::NonZeroU64::new(16).unwrap()),
+        },
+    }
+}

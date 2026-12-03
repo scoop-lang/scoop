@@ -56,7 +56,7 @@ fn large_tagged_payload_remains_one_shared_storage_node() {
             .scoop(request)
             .arguments()
             .iter()
-            .all(|arg| matches!(arg, lir::AbiArgument::Indirect(_)))
+            .all(|arg| matches!(arg, lir::AbiArgument::Indirect(..)))
     );
     assert!(matches!(
         plans.scoop(request).result(),

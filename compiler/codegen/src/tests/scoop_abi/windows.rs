@@ -12,7 +12,10 @@ fn windows_caller_copies_keep_sret_without_byval_through_statepoints() {
                 .unwrap();
         let machine = profile.create_target_machine().unwrap();
         let context = Context::create();
-        let mut module = aggregate_abi_module();
+        let passing = scoop_lir::IndirectPassing::CallerCopy {
+            alignment: std::num::NonZeroU64::new(16).unwrap(),
+        };
+        let mut module = aggregate_abi_module(passing);
         module.meta = string_metadata_for(scoop_target_data::layout(target).unwrap());
         let llvm = emit_llvm_module(&context, &module, &machine, profile).unwrap();
         llvm.verify().unwrap();
@@ -50,20 +53,26 @@ fn windows_aggregate_values_roundtrip_between_scoop_and_native_c() {
             ValidatedBackendProfile::for_selection(scoop_target_data::selection(target).unwrap())
                 .unwrap()
                 .with_optimization(scoop_lir::OptimizationMode::Release);
-        let mut module = aggregate_abi_module();
+        let passing = scoop_lir::IndirectPassing::CallerCopy {
+            alignment: std::num::NonZeroU64::new(16).unwrap(),
+        };
+        let mut module = aggregate_abi_module(passing);
         module.meta = string_metadata_for(scoop_target_data::layout(target).unwrap());
         module.output = scoop_lir::LirOutput::Library;
         module.functions.truncate(2);
-        module
-            .functions
-            .push(aggregate_identity("windowsNativeIdentity", GcEffect::NoGc));
+        module.functions.push(aggregate_identity(
+            passing,
+            "windowsNativeIdentity",
+            GcEffect::NoGc,
+        ));
         let caller = &mut module.functions[1];
         let (locals, argument, result) = aggregate_call_storage();
         caller.locals = locals;
         caller.temps = Arena::new();
-        caller.signature = aggregate_signature();
+        caller.signature = aggregate_signature(passing);
         caller.call_targets = CallTargets::default();
         let site = aggregate_call(
+            passing,
             &mut caller.call_targets,
             TestCallProtocol::NoGc {
                 destination: no_gc_local(0),

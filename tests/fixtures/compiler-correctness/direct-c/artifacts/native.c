@@ -11,3 +11,11 @@ Big m34_art_big(Big value) {
     value.e += 5;
     return value;
 }
+
+NestedHfa m34_scoop_hfa(NestedHfa value) { value.value.a += 2; return value; }
+Big m34_scoop_copies(Big first, Big second) {
+    volatile Big *written = &first;
+    written->a = first.a + 7;
+    second.e += first.a - second.a;
+    return second;
+}

@@ -24,3 +24,8 @@ public fun <T> retained(value: T): T {
     catch (_: IllegalStateException) { return value }
 }
 public fun wrapped(value: Hfa4): Hfa4 { gcCollect(); @Unsafe { return safe(value) } }
+
+@NoGC @Extern(lib = "fixture_direct_c", name = "m34_scoop_hfa", abi = "scoop")
+public fun scoopHfa(value: Wrap<Hfa4>): Wrap<Hfa4>
+@NoGC @Extern(lib = "fixture_direct_c", name = "m34_scoop_copies", abi = "scoop")
+public fun scoopCopies(first: Big, second: Big): Big

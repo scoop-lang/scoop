@@ -12,16 +12,20 @@ fn aggregate_value() -> scoop_lir::AbiValue {
     abi_value_with_layout(aggregate_type(), 24, 8, RefScan::None)
 }
 
-fn aggregate_signature() -> scoop_lir::ScoopAbiSignature {
+fn aggregate_signature(passing: scoop_lir::IndirectPassing) -> scoop_lir::ScoopAbiSignature {
     let value = aggregate_value();
     scoop_lir::ScoopAbiSignature::new(
-        vec![scoop_lir::AbiArgument::Indirect(value.clone())],
+        vec![scoop_lir::AbiArgument::Indirect(value.clone(), passing)],
         scoop_lir::AbiReturn::Indirect(value),
         scoop_lir::CallingConvention::Cdecl,
     )
 }
 
-fn aggregate_identity(symbol: &str, gc_effect: GcEffect) -> Function {
+fn aggregate_identity(
+    passing: scoop_lir::IndirectPassing,
+    symbol: &str,
+    gc_effect: GcEffect,
+) -> Function {
     let mut blocks = Arena::new();
     let entry = blocks.alloc(BasicBlock {
         terminator_origin: Default::default(),
@@ -39,7 +43,7 @@ fn aggregate_identity(symbol: &str, gc_effect: GcEffect) -> Function {
         callable_body: callable_body(symbol),
         safepoints: scoop_lir::SafepointIdentities::default(),
         gc_effect,
-        signature: aggregate_signature(),
+        signature: aggregate_signature(passing),
         call_targets: CallTargets::default(),
         locals: Arena::new(),
         temps: Arena::new(),
@@ -49,6 +53,7 @@ fn aggregate_identity(symbol: &str, gc_effect: GcEffect) -> Function {
 }
 
 fn aggregate_call(
+    passing: scoop_lir::IndirectPassing,
     targets: &mut CallTargets,
     protocol: TestCallProtocol,
     argument: scoop_lir::LocalId,
@@ -59,7 +64,7 @@ fn aggregate_call(
     let signature = targets
         .indirect_result_signatures
         .alloc(IndirectResultCallSignature::sret(
-            vec![scoop_lir::AbiArgument::Indirect(value.clone())],
+            vec![scoop_lir::AbiArgument::Indirect(value.clone(), passing)],
             value.clone(),
             scoop_lir::CallingConvention::Cdecl,
         ));
@@ -96,12 +101,24 @@ fn aggregate_literal(temps: &mut Arena<Temp>) -> (TempId, Instruction) {
     )
 }
 
-fn ordinary_caller(symbol: &str, gc_effect: GcEffect, protocol: TestCallProtocol) -> Function {
+fn ordinary_caller(
+    passing: scoop_lir::IndirectPassing,
+    symbol: &str,
+    gc_effect: GcEffect,
+    protocol: TestCallProtocol,
+) -> Function {
     let (locals, argument, result) = aggregate_call_storage();
     let mut temps = Arena::new();
     let (value, make_value) = aggregate_literal(&mut temps);
     let mut call_targets = CallTargets::default();
-    let site = aggregate_call(&mut call_targets, protocol, argument, result, &locals);
+    let site = aggregate_call(
+        passing,
+        &mut call_targets,
+        protocol,
+        argument,
+        result,
+        &locals,
+    );
     let mut blocks = Arena::new();
     let entry = blocks.alloc(BasicBlock {
         terminator_origin: Default::default(),
@@ -134,7 +151,7 @@ fn ordinary_caller(symbol: &str, gc_effect: GcEffect, protocol: TestCallProtocol
     }
 }
 
-fn invoke_caller() -> Function {
+fn invoke_caller(passing: scoop_lir::IndirectPassing) -> Function {
     let (locals, argument, result) = aggregate_call_storage();
     let mut temps = Arena::new();
     let (value, make_value) = aggregate_literal(&mut temps);
@@ -145,6 +162,7 @@ fn invoke_caller() -> Function {
     let caught = temps.alloc(Temp { ty: MANAGED_PTR });
     let mut call_targets = CallTargets::default();
     let site = aggregate_call(
+        passing,
         &mut call_targets,
         TestCallProtocol::Managed {
             safepoint: 1,
@@ -213,13 +231,14 @@ fn invoke_caller() -> Function {
     }
 }
 
-fn aggregate_dispatch_caller() -> Function {
+fn aggregate_dispatch_caller(passing: scoop_lir::IndirectPassing) -> Function {
     let (locals, argument, result) = aggregate_call_storage();
     let mut temps = Arena::new();
     let (value, make_value) = aggregate_literal(&mut temps);
     let mut call_targets = CallTargets::default();
     let dispatch = dispatch_destination(&mut call_targets, Value::Param(0), 0);
     let site = aggregate_call(
+        passing,
         &mut call_targets,
         TestCallProtocol::Managed {
             safepoint: 3,
@@ -261,7 +280,7 @@ fn aggregate_dispatch_caller() -> Function {
     }
 }
 
-fn aggregate_abi_module() -> Module {
+fn aggregate_abi_module(passing: scoop_lir::IndirectPassing) -> Module {
     let mut module = Module {
         release_hooks: Default::default(),
         cone: scoop_identity::ConeIdentity::SINGLE_FILE,
@@ -276,16 +295,18 @@ fn aggregate_abi_module() -> Module {
         foreign_callback_families: Arena::new(),
         foreign_callback_bridges: Arena::new(),
         functions: vec![
-            aggregate_identity("scoop.aggregate_no_gc", GcEffect::NoGc),
+            aggregate_identity(passing, "scoop.aggregate_no_gc", GcEffect::NoGc),
             ordinary_caller(
+                passing,
                 "scoop.aggregate_no_gc_caller",
                 GcEffect::NoGc,
                 TestCallProtocol::NoGc {
                     destination: no_gc_local(0),
                 },
             ),
-            aggregate_identity("scoop.aggregate_managed", GcEffect::Managed),
+            aggregate_identity(passing, "scoop.aggregate_managed", GcEffect::Managed),
             ordinary_caller(
+                passing,
                 "scoop.aggregate_managed_caller",
                 GcEffect::Managed,
                 TestCallProtocol::Managed {
@@ -293,8 +314,8 @@ fn aggregate_abi_module() -> Module {
                     destination: managed_local(2),
                 },
             ),
-            invoke_caller(),
-            aggregate_dispatch_caller(),
+            invoke_caller(passing),
+            aggregate_dispatch_caller(passing),
         ],
         output: scoop_lir::LirOutput::Executable {
             entry: managed_function_ref(4),
@@ -331,7 +352,12 @@ fn managed_aggregate_value() -> scoop_lir::AbiValue {
 fn managed_aggregate_signature() -> scoop_lir::ScoopAbiSignature {
     let value = managed_aggregate_value();
     scoop_lir::ScoopAbiSignature::new(
-        vec![scoop_lir::AbiArgument::Indirect(value.clone())],
+        vec![scoop_lir::AbiArgument::Indirect(
+            value.clone(),
+            scoop_lir::IndirectPassing::ByValue {
+                alignment: std::num::NonZeroU64::new(8).unwrap(),
+            },
+        )],
         scoop_lir::AbiReturn::Indirect(value),
         scoop_lir::CallingConvention::Cdecl,
     )
@@ -363,7 +389,12 @@ fn native_aggregate_module() -> Module {
         call_targets
             .indirect_result_signatures
             .alloc(IndirectResultCallSignature::sret(
-                vec![scoop_lir::AbiArgument::Indirect(abi_value.clone())],
+                vec![scoop_lir::AbiArgument::Indirect(
+                    abi_value.clone(),
+                    scoop_lir::IndirectPassing::ByValue {
+                        alignment: std::num::NonZeroU64::new(8).unwrap(),
+                    },
+                )],
                 abi_value.clone(),
                 scoop_lir::CallingConvention::Cdecl,
             ));
@@ -463,7 +494,9 @@ fn has_ordered_managed_aggregate_attributes(line: &str) -> bool {
 
 #[test]
 fn aggregate_abi_attributes_survive_definitions_calls_and_statepoint_rewrite() {
-    let module = aggregate_abi_module();
+    let module = aggregate_abi_module(scoop_lir::IndirectPassing::ByValue {
+        alignment: std::num::NonZeroU64::new(8).unwrap(),
+    });
     let machine = host_target_machine().expect("target machine");
     let context = Context::create();
     let llvm = emit_llvm_module(&context, &module, &machine, host_profile())
