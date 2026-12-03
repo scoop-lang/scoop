@@ -41,7 +41,7 @@ UIKit 场景的 `Window.createAccessibilityProvider()` 也使用 `scoop.window.a
 
 ```sh
 export SCOOP_SYSROOT="$PWD/sysroot"
-target/debug/scoop run sysroot/src/scoop.window/examples/metal/app --release
+target/debug/scoop run sysroot/src/scoop.window --example metal --release
 ```
 
 ## 当前能力
@@ -85,7 +85,7 @@ Windows 从 WM_POINTER 和对应查询复制触点，整条消息路径一致交
 
 从 `scoop.window` 导入 `requestFullscreen` 和 `isFullscreen`。在窗口 owner 线程，对已显示的独立普通窗口调用 `window.requestFullscreen(true)`，退出时传 `false`。请求返回后，通过 `window.isFullscreen` 读取系统确认的状态。应用可以在收到 `WindowEvent.FrameChanged` 时重新读取它，随后更新按钮和布局。全屏使用窗口所在的显示器，退出后恢复窗口布局。AppKit 完成过渡前，正在进行的同向请求可重复提交，反向请求会抛出 `WindowException`（`ResourceBusy`）。
 
-`scoop.ui.component/examples/native-desktop` 演示从 UI 发起切换并显示观察到的状态。在仓库根目录用 `scoop test sysroot/src/scoop.window/tests-cones/fullscreen --release` 运行桌面测试。Linux 可分别设置 `SCOOP_WINDOW_BACKEND=wayland` 和 `x11`。
+`scoop.ui.component/examples/native-desktop` 演示从 UI 发起切换并显示观察到的状态。在仓库根目录用 `scoop test sysroot/src/scoop.window --test-cone fullscreen --release` 运行桌面测试。Linux 可分别设置 `SCOOP_WINDOW_BACKEND=wayland` 和 `x11`。
 
 ## 系统交互偏好
 
@@ -259,10 +259,10 @@ renderer 在 owner 上通过 `scoop.window.native` 的 Unsafe `acquireNativeWind
 
 ```sh
 target/debug/scoop test sysroot/src/scoop.window --release
-target/debug/scoop test sysroot/src/scoop.window/tests-cones/deadlines --release
-target/debug/scoop test sysroot/src/scoop.window/tests-cones/preferences --release
+target/debug/scoop test sysroot/src/scoop.window --test-cone deadlines --release
+target/debug/scoop test sysroot/src/scoop.window --test-cone preferences --release
 target/debug/scoop test sysroot/src/scoop.window.asyncio --release
-target/debug/scoop test sysroot/src/scoop.window/examples/metal/app --release
+target/debug/scoop test sysroot/src/scoop.window --example metal --release
 ```
 
 这些测试使用 `scoop.test`，包括真实 AppKit 窗口、NSEvent 与 NSTextInputClient 协议调用、UTF 范围／编辑批次、跨线程投递和 lease、真实 modal／menu tracking 中的 I/O，以及实际 Metal drawable 提交。Metal 验收需要可用图形设备。
@@ -283,13 +283,13 @@ Win32 桌面坐标采用物理虚拟桌面单位；内容区按窗口 DPI 转换
 
 ```powershell
 scoop test sysroot/src/scoop.window --release --target x86_64-pc-windows-msvc-ucrt
-scoop test sysroot/src/scoop.window/tests-cones/dpi --release --target x86_64-pc-windows-msvc-ucrt
-scoop test sysroot/src/scoop.window/tests-cones/input --release --target x86_64-pc-windows-msvc-ucrt
-scoop test sysroot/src/scoop.window/tests-cones/errors --release --target x86_64-pc-windows-msvc-ucrt
-scoop test sysroot/src/scoop.window/tests-cones/watch --release --target x86_64-pc-windows-msvc-ucrt
+scoop test sysroot/src/scoop.window --test-cone dpi --release --target x86_64-pc-windows-msvc-ucrt
+scoop test sysroot/src/scoop.window --test-cone input --release --target x86_64-pc-windows-msvc-ucrt
+scoop test sysroot/src/scoop.window --test-cone errors --release --target x86_64-pc-windows-msvc-ucrt
+scoop test sysroot/src/scoop.window --test-cone watch --release --target x86_64-pc-windows-msvc-ucrt
 scoop test sysroot/src/scoop.window.asyncio --release --target x86_64-pc-windows-msvc-ucrt
-scoop test sysroot/src/scoop.window.asyncio/tests-cones/no-window --release --target x86_64-pc-windows-msvc-ucrt
-scoop test sysroot/src/scoop.window/examples/dxgi/app --release --target x86_64-pc-windows-msvc-ucrt
+scoop test sysroot/src/scoop.window.asyncio --test-cone no-window --release --target x86_64-pc-windows-msvc-ucrt
+scoop test sysroot/src/scoop.window --example dxgi --release --target x86_64-pc-windows-msvc-ucrt
 ```
 
 DPI、输入、错误收尾、watch 和无窗口退出用例各自成 Cone，因为 Application 与进程 DPI 模式不可在同一测试进程中重启。测试不会重置库的单次入口约束。输入测试通过真实 HWND 消息及与 IMM32 共用的 native UTF-16 归一路径验证批次、候选窗矩形和载荷所有权；不冒充已安装中／日输入法的候选交互。watch 测试验证 WaitUntil、借入 manual-reset HANDLE、ready 内 remove 和重复 remove；无窗口退出测试验证实际 IOCP 接收取消与异步 finally。实际显示器／输入法覆盖边界见 [PROGRESS.md](../../../docs/windowing/PROGRESS.md)。

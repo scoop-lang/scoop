@@ -42,7 +42,7 @@ iOS 真机、模拟器与 HMOS 的目标资源在构建 PCRE2 时显式设置 `P
 SCOOP_SYSROOT="$PWD/sysroot" target/release/scoop test sysroot/src/scoop.regex --release
 SCOOP_SYSROOT="$PWD/sysroot" target/release/scoop build sysroot/src/scoop.regex --release \
   -o sysroot/lib/aarch64-apple-darwin/scoop.regex.slib
-SCOOP_SYSROOT="$PWD/sysroot" target/release/scoop test sysroot/src/scoop.regex/consumer-tests --release
+SCOOP_SYSROOT="$PWD/sysroot" target/release/scoop test sysroot/src/scoop.regex --test-cone consumer --release
 ```
 
 consumer-tests 从 sysroot 消费预编译 Regex，覆盖公开 API 组合与只读并发使用，不重复验证编译器、链接器或上游 Unicode 算法。

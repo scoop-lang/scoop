@@ -83,3 +83,7 @@ path = "native/jws.c"
 
 [[native.sources]]
 path = "native/jwk.c"
+
+[[test-cones]]
+name = "consumer"
+path = "consumer-tests"

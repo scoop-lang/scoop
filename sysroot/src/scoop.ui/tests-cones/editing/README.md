@@ -3,7 +3,7 @@
 使用配套工具链和当前依赖产物运行：
 
 ```sh
-scoop test sysroot/src/scoop.ui/tests-cones/editing --release
+scoop test sysroot/src/scoop.ui --test-cone editing --release
 ```
 
 macOS 实窗用例复用多个 TextEditHost 和一个 SelectableTextHost，覆盖实际键盘／指针、选择、组合输入、显示投影、滚动、原生菜单和生命周期。需要可以呈现和聚焦窗口的桌面会话；编译通过不代表运行通过。

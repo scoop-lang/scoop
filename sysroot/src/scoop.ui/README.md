@@ -299,12 +299,12 @@ LazyElement 也可用 `SceneContext.item(key)` 将最终布局的每个已放置
 
 ```sh
 scoop test sysroot/src/scoop.ui --release --target aarch64-apple-darwin --sysroot /path/to/sysroot
-scoop test sysroot/src/scoop.ui/tests-cones/drawing --release --target aarch64-apple-darwin --sysroot /path/to/sysroot
-scoop test sysroot/src/scoop.ui/tests-cones/errors --release --target aarch64-apple-darwin --sysroot /path/to/sysroot
-scoop test sysroot/src/scoop.ui/tests-cones/focus --release --target aarch64-apple-darwin --sysroot /path/to/sysroot
-scoop test sysroot/src/scoop.ui/tests-cones/navigation --release --target aarch64-apple-darwin --sysroot /path/to/sysroot
-scoop test sysroot/src/scoop.ui/tests-cones/overlay --release --target aarch64-apple-darwin --sysroot /path/to/sysroot
-scoop test sysroot/src/scoop.ui/tests-cones/text --release --target aarch64-apple-darwin --sysroot /path/to/sysroot
+scoop test sysroot/src/scoop.ui --test-cone drawing --release --target aarch64-apple-darwin --sysroot /path/to/sysroot
+scoop test sysroot/src/scoop.ui --test-cone errors --release --target aarch64-apple-darwin --sysroot /path/to/sysroot
+scoop test sysroot/src/scoop.ui --test-cone focus --release --target aarch64-apple-darwin --sysroot /path/to/sysroot
+scoop test sysroot/src/scoop.ui --test-cone navigation --release --target aarch64-apple-darwin --sysroot /path/to/sysroot
+scoop test sysroot/src/scoop.ui --test-cone overlay --release --target aarch64-apple-darwin --sysroot /path/to/sysroot
+scoop test sysroot/src/scoop.ui --test-cone text --release --target aarch64-apple-darwin --sysroot /path/to/sysroot
 ```
 
 普通测试验证状态／Binding、线程规则和约束，并以隐藏原生窗口验证多根组合；drawing Cone 从公开接口验证真实绘制、输入、动画、可选放置和回调关闭；errors Cone 验证构造、挂载、更新、布局和绘制失败下的清理。创建 `Application` 的测试方法使用 `@Test(useProcess = true)`，每个窗口场景独占一个子进程及其主线程。普通状态和布局测试共享套件进程。开发时先按仓库 scripts 说明准备目标 sysroot，并显式使用同一套 scoop／scoopc。

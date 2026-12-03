@@ -1,6 +1,17 @@
 # Sysroot 示例
 
-每个正式库 Cone 的 `examples/` 都包含可运行示例和中文说明。示例使用公开 API；单文件头部的 `//! dep:` 声明额外依赖，core 和 std 由单文件入口默认提供。父库默认只编译 `src/`，这些示例不会进入库的生产源码。
+每个正式库 Cone 的 `examples/` 都包含可运行示例和中文说明。示例使用公开 API；单文件头部的 `//! dep:` 声明额外依赖，core 和 std 由单文件入口默认提供。父库按自己的 `sources` 编译生产源码，默认目录为 `src/`。
+
+完整示例和独立测试项目登记在父库 `Cone.toml` 的 `[[examples]]` 与 `[[test-cones]]` 中。在仓库根目录选择项目：
+
+```sh
+scoop run sysroot/src/scoop.ui.component --example shadcn --release
+scoop test sysroot/src/scoop.test --example assertions --release
+scoop check sysroot/src/scoop.window --test-cone clicks --release
+scoop test sysroot/src/scoop.core --test-cone consumer --release
+```
+
+用 VS Code 打开父库即可编辑示例和独立测试项目。项目共用父库的 `Cone.lock` 和默认构建目录，各自使用自己的依赖。`scoop test <父库> --test-cones` 执行当前目标适用的独立测试项目，其中的图形测试会打开原生窗口。
 
 按问题阅读已发布的 26 个主题，可直接使用已安装的外部命令：
 
@@ -33,7 +44,7 @@ cd sysroot/src/scoop.json/examples
 scoop run --release typed.scoop
 ```
 
-所有示例使用 release。单文件消费预编译库，不会自动编译相邻的父 Cone；库源码更新后需重新准备 sysroot。单文件示例的编译输出默认放在当前目录的 `target/`，也可用 `--target-dir` 指定位置。`scoop.test` 的示例是独立测试 Cone，使用 `scoop test --release`。
+所有示例使用 release。单文件消费预编译库，不会自动编译相邻的父 Cone；库源码更新后需重新准备 sysroot。单文件示例的编译输出默认放在当前目录的 `target/`，也可用 `--target-dir` 指定位置。`scoop.test` 的两个完整示例都是带测试的 library Cone。
 
 ## 示例索引
 
@@ -67,4 +78,4 @@ scoop run --release typed.scoop
 | [scoop.terminal.asyncio](src/scoop.terminal.asyncio/examples/README.md) | 异步按键、尺寸、定时输出 | 真实 TTY |
 | [scoop.readline](src/scoop.readline/examples/README.md) | 历史提示、Vi、多行输入和补全 | 交互终端或重定向输入 |
 
-网络示例默认只使用本机回环地址，不需要外网。TLS 示例现场生成短期证书，不附带固定私钥。嵌套的 `consumer-tests`、`test-native` 和测试数据 Cone 是测试辅助项目，不属于这里的正式库清单。
+网络示例默认只使用本机回环地址，不需要外网。TLS 示例现场生成短期证书，不附带固定私钥。`consumer-tests` 目录作为父库名为 `consumer` 的独立测试项目登记。`test-native` 和测试数据 Cone 由使用它们的测试项目通过依赖引用。

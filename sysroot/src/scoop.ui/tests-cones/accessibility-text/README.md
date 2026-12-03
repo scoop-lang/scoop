@@ -3,9 +3,9 @@
 使用配套工具链和当前 Window／Surface／UI 开发产物运行：
 
 ```sh
-scoop test sysroot/src/scoop.ui/tests-cones/accessibility-text --release --filter .AccessibleEditorWithoutSceneTest
-scoop test sysroot/src/scoop.ui/tests-cones/accessibility-text --release --filter .AccessibleEditorTest
-scoop test sysroot/src/scoop.ui/tests-cones/accessibility-text --release --filter .AccessibleTextGeometryTest
+scoop test sysroot/src/scoop.ui --test-cone accessibility-text --release --filter .AccessibleEditorWithoutSceneTest
+scoop test sysroot/src/scoop.ui --test-cone accessibility-text --release --filter .AccessibleEditorTest
+scoop test sysroot/src/scoop.ui --test-cone accessibility-text --release --filter .AccessibleTextGeometryTest
 ```
 
 macOS 用例将同一挂载的 TextField 语义与 TextEditHost 通过 updateTextEditor 接入。正文、几何查询与动作调用公开 NSAccessibility 协议；保留范围辅助持有生产代码的原生文档端点，用于核对编辑事务的实际偏移映射。通过实际模型、策略计数、undo 和发布结果验证动作，不把无返回值 setter 的调用当作写入成功。

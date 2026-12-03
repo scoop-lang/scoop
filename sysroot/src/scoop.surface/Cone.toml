@@ -289,3 +289,55 @@ when = { os = "hmos" }
 name = "uv"
 kind = "dynamic"
 when = { os = "hmos" }
+
+[[examples]]
+path = "examples/basics"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[test-cones]]
+path = "tests-cones/animation-deadlines"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/asyncio"
+when = { os = ["darwin", "windows"] }
+
+[[test-cones]]
+path = "tests-cones/content"
+when = { os = ["darwin", "windows"] }
+
+[[test-cones]]
+path = "tests-cones/errors"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[test-cones]]
+path = "tests-cones/frame-demand"
+when = { os = ["linux", "windows"], env = ["gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[test-cones]]
+path = "tests-cones/host-shortcuts"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/initial-focus"
+when = { os = "linux", env = "gnu" }
+
+[[test-cones]]
+path = "tests-cones/input"
+when = { os = ["darwin", "windows"] }
+
+[[test-cones]]
+path = "tests-cones/presentation"
+when = { os = "windows" }
+
+[[test-cones]]
+path = "tests-cones/scroll"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/shortcuts"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/text-caret"
+when = { os = ["darwin", "windows"] }

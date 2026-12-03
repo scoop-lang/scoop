@@ -3,7 +3,7 @@
 使用三平台公共接口的独立自绘应用，通过 ComponentScope.dragSource 启动原生来源，以及 Window → Surface Accepted 命中 → ComponentScope.dropTarget 接收通路。启动时创建同程序两个窗口。Touch／Pen 选区拖出在支持直接接触的后端使用相同阈值和事务；macOS 仍使用 AppKit 真实鼠标来源。复用已准备的开发 sysroot，在仓库根执行：
 
 ```sh
-scoop run sysroot/src/scoop.ui/examples/drop-target --release
+scoop run sysroot/src/scoop.ui --example drop-target --release
 ```
 
 左侧区域接收纯文本，右侧接收 URL；背景接收完整文件列表。将文件拖到任一子区域时，子区域拒绝对应格式，沿逻辑父链交给背景。正在接受的区域改变底色，释放后显示实际收到的内容或文件数量。两个彩色区域与文件背景只协商 Copy，保留源内容；下方编辑器另外支持完整文本 Move。
