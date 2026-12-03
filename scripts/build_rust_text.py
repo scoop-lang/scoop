@@ -80,27 +80,21 @@ def prepare_locked(args, source, archive, build):
     if not cargo or not rustc:
         raise ValueError("preparing the Rust text backend requires Cargo and rustc")
     rustc = os.path.abspath(rustc)
-    configuration = tomllib.loads(RELEASE_CONFIG.read_text())
-    version = subprocess.check_output([rustc, "--version"], text=True)
     rust_sysroot = Path(subprocess.check_output([rustc, "--print=sysroot"], text=True).strip())
     notices = [rust_sysroot / "share/doc/rust" / name for name in NOTICE_FILES]
     for notice in notices:
         if not notice.is_file():
             raise ValueError(f"Rust standard library license document is missing: {notice}")
-    rust_tools = [Path(cargo), Path(rustc)]
-    tools = [*rust_tools, *notices]
-    # A rustup proxy can keep its timestamp when its backing toolchain changes.
-    for tool in rust_tools:
-        rustup = tool.with_name("rustup" + tool.suffix)
-        if rustup.is_file() and tool.samefile(rustup):
-            settings = (
-                Path(os.environ.get("RUSTUP_HOME") or Path.home() / ".rustup") / "settings.toml"
-            )
-            if settings.is_file() and settings not in tools:
-                tools.insert(0, settings)
-            selected = subprocess.run([rustup, "which", tool.stem], capture_output=True, text=True)
-            if selected.returncode == 0:
-                tools.append(Path(selected.stdout.strip()))
+    tools = [Path(cargo), Path(rustc), *notices]
+    rustup_home = Path(os.environ.get("RUSTUP_HOME") or Path.home() / ".rustup")
+    settings = rustup_home / "settings.toml"
+    if settings.is_file():
+        tools.insert(0, settings)
+    suffix = ".exe" if os.name == "nt" else ""
+    for name in ("cargo", "rustc"):
+        executable = rust_sysroot / "bin" / (name + suffix)
+        if executable.is_file():
+            tools.append(executable)
 
     scratch = build / "scratch"
     scratch.mkdir(exist_ok=True)
@@ -115,7 +109,7 @@ def prepare_locked(args, source, archive, build):
             package.extractall(vendor, filter="data")
         vendor_record.write_text(json.dumps(archive_input) + "\n")
 
-    release = configuration["targets"][args.target]
+    release = tomllib.loads(RELEASE_CONFIG.read_text())["targets"][args.target]
     environment = dict(
         os.environ,
         RUSTC=rustc,
@@ -166,7 +160,6 @@ def prepare_locked(args, source, archive, build):
         *(["-Crelocation-model=pic"] if target_configuration["os"] == "hmos" else []),
     ]
     subprocess.run(command, env=environment, check=True)
-    (build / "toolchain.txt").write_text(version)
     stage = build / "stage"
     stage.mkdir(exist_ok=True)
     built_name = (
@@ -189,4 +182,4 @@ def prepare_locked(args, source, archive, build):
     temporary = record.with_suffix(".new")
     temporary.write_text(json.dumps(state, separators=(",", ":")) + "\n")
     temporary.replace(record)
-    print(f"Prepared {args.target} Rust text backend ({version.strip()})", flush=True)
+    print(f"Prepared {args.target} Rust text backend", flush=True)

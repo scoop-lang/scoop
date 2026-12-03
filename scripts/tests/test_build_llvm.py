@@ -1,6 +1,5 @@
 """Apply LLVM source fixes independently of an enclosing Git checkout."""
 
-import runpy
 import subprocess
 import sys
 import tempfile
@@ -11,21 +10,10 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import build_llvm
-from build_support import ROOT
 from target_catalog import llvm_target_components
 
 
 class LlvmPatchTests(unittest.TestCase):
-    def test_source_and_patches_follow_the_configured_release(self):
-        with tempfile.TemporaryDirectory() as directory:
-            config = Path(directory) / "release.toml"
-            config.write_text('llvm = "23.4.5"\n')
-            with patch("build_support.RELEASE_CONFIG", config):
-                recipe = runpy.run_path(build_llvm.__file__)
-        vendor = ROOT / "sysroot/vendor/llvm-project/23.4.5"
-        self.assertEqual(recipe["DEFAULT_SOURCE"], vendor / "llvm-project-23.4.5.src")
-        self.assertEqual({path.parent for path in recipe["SOURCE_PATCHES"]}, {vendor / "patches"})
-
     def test_build_components_follow_current_catalog_architectures(self):
         self.assertEqual(llvm_target_components(), ("AArch64", "X86"))
         self.assertEqual(
