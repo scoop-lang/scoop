@@ -181,7 +181,8 @@ pub fn visit_instruction_uses(
                 ArrayAssemblyPart::Element(value) | ArrayAssemblyPart::CopyArray(value) => *value,
             })
             .for_each(&mut visit),
-        Instruction::Store { value, .. }
+        Instruction::CopyValue { value, .. }
+        | Instruction::Store { value, .. }
         | Instruction::TaskContextStore { value }
         | Instruction::GlobalStore { value, .. }
         | Instruction::NativeGlobalStore { value, .. } => {
@@ -278,7 +279,8 @@ pub fn visit_instruction_defs(instruction: &Instruction, mut visit: impl FnMut(V
                 }
             };
         }
-        Instruction::BoxValue { out, .. }
+        Instruction::CopyValue { out, .. }
+        | Instruction::BoxValue { out, .. }
         | Instruction::BinOp { out, .. }
         | Instruction::UnaryOp { out, .. }
         | Instruction::FloatUnary { out, .. }

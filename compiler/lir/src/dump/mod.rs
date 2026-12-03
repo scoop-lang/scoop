@@ -360,6 +360,7 @@ pub fn dump(module: &Module) -> String {
                     place.value().representation().layout().alignment(),
                 ),
                 LocalStorage::NonZero(_) => String::new(),
+                LocalStorage::IncomingResult(_) => " incoming sret".to_owned(),
             };
             out.push_str(&format!(
                 "    local %{} {}: {}{}\n",

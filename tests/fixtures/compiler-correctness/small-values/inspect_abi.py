@@ -25,6 +25,19 @@ else:
     if missing := set(names) - signatures.keys():
         sys.exit(f"missing {role} ABI signatures: {sorted(missing)}")
 
+if role == "consumer":
+    bodies = {
+        match[1]: match[0]
+        for match in re.finditer(r"^  fun @(\S+?)\(.*?(?=^  fun |\Z)", lir, re.M | re.S)
+    }
+    named = {item["name"]: bodies[item["symbol"]] for item in symbols if item.get("symbol") in bodies}
+    for name in ("forwardWide", "checkedWide"):
+        body = named[name]
+        slot = re.search(r"local %(\d+) [^\n]* incoming sret", body)[1]
+        assert re.search(rf" local{slot} = sig=indirect\d+ \(sret [^\n]* external-fn", body), name
+        assert f"    ret local{slot}\n" in body, name
+    assert re.search(r"^    ret t\d+$", named["checkedSmall"], re.M)
+
 # Struct ordinals belong to the producing Cone. The caller and callee agree on the
 # lowered parts, offsets, alignment and passing mode recorded in the signature.
 with Path(destination).open("w", encoding="utf-8", newline="\n") as output:

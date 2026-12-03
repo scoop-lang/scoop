@@ -60,6 +60,11 @@ pub enum Value {
 
 #[derive(Debug)]
 pub enum Instruction {
+    /// Bind a single-definition register result to its source-level value.
+    CopyValue {
+        out: TempId,
+        value: Value,
+    },
     /// Read the active task context from the current thread's native root slot.
     TaskContextLoad {
         out: TempId,

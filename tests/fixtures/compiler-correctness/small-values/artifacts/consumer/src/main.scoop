@@ -1,4 +1,7 @@
 package dev.m34
+import dev.m34.smallvalues.provider.Wide
+import dev.m34.smallvalues.provider.makeWide
+import dev.m34.smallvalues.provider.makeSmall
 import dev.m34.smallvalues.provider.Mixed
 import dev.m34.smallvalues.provider.Floats
 import dev.m34.smallvalues.provider.Transform
@@ -50,7 +53,39 @@ fun check(value: Boolean) { if (!value) { throw IllegalStateException() } }
     check(tails[1L].assumeInit() == Tail.Pair("first-1", "second-1"))
 }
 fun dispatch(value: Transform, argument: Mixed): Mixed = value.apply(argument)
+public fun forwardWide(n: Long): Wide = makeWide(n)
+public fun checkedWide(n: Long): Wide {
+    val r = makeWide(n)
+    if (r.c != n + 2L) { throw IllegalStateException() }
+    return r
+}
+public fun checkedSmall(n: Long): Mixed {
+    val r = makeSmall(n)
+    if (r.tag != n) { throw IllegalStateException() }
+    return r
+}
+@Unsafe fun pendingWide(mode: Int): Wide {
+    val r = makeWide(10L)
+    val p = addressOf(r)
+    try { return r }
+    finally {
+        p.store(makeWide(90L))
+        if (mode == 1) { return makeWide(20L) }
+        if (mode == 2) { throw IllegalStateException() }
+    }
+}
+@Unsafe fun mutateWide(p: Ptr<Wide>): Long { p.store(makeWide(30L)); return 3L }
+fun observedWide(first: Wide, second: Long): Long = first.a + second
 @Unsafe fun main() {
+    check(forwardWide(7L).f == 12L && checkedWide(11L).a == 11L && checkedSmall(6L).tag == 6L)
+    check(pendingWide(0).a == 10L && pendingWide(1).a == 20L)
+    var old = makeWide(42L)
+    try { old = pendingWide(2); throw IllegalArgumentException() }
+    catch (_: IllegalStateException) { check(old.a == 42L) }
+    val original = makeWide(9L)
+    val p = addressOf(original)
+    check(observedWide(original, mutateWide(p)) == 12L && original.a == 30L)
+
     check(sizeOf<DurationParts>() == 16uL && sizeOf<Entry<String>>() == 16uL)
     val parts = changeParts(DurationParts(record(1) == 1, record(2).toULong(), record(3)))
     val (negative, seconds, nanos) = parts

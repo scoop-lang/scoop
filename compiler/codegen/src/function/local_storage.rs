@@ -52,6 +52,14 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
         for id in local_allocation_order(self.function) {
             let local = &self.function.locals[id];
             let (ty, alignment, token) = match local.storage() {
+                scoop_lir::LocalStorage::IncomingResult(value) => {
+                    let slot = self.return_slot.filter(|_| {
+                        matches!(self.function.signature.result(), scoop_lir::AbiReturn::Indirect(result)
+                            if result == value && !value.scan().contains_reference())
+                    }).ok_or_else(|| CodegenError::internal("incompatible incoming result binding".into()))?;
+                    self.allocas.insert(id, LocalAllocation::NonZero(slot));
+                    continue;
+                }
                 scoop_lir::LocalStorage::LogicalZst(_) => {
                     self.allocas.insert(id, LocalAllocation::LogicalZst);
                     continue;

@@ -104,7 +104,8 @@ pub(crate) fn instruction_temp_defs(instruction: &Instruction) -> [Option<TempId
             scoop_lir::UnboxResult::ZeroSized { out, .. } => Some(*out),
             scoop_lir::UnboxResult::NonZero(_) => None,
         },
-        Instruction::BoxValue { out, .. }
+        Instruction::CopyValue { out, .. }
+        | Instruction::BoxValue { out, .. }
         | Instruction::BinOp { out, .. }
         | Instruction::UnaryOp { out, .. }
         | Instruction::FloatUnary { out, .. }

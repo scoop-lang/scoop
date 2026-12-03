@@ -157,13 +157,14 @@ impl<'a> FunctionLowerer<'a> {
         args: Vec<lir::Value>,
     ) -> StorageResult<(PendingTypedCall, Option<lir::Value>)> {
         let signature = self.signatures.runtime(function).clone();
-        self.typed_call_with_signature(&signature, args)
+        self.typed_call_with_signature(&signature, args, None)
     }
 
     pub(in crate::function) fn typed_call_with_signature(
         &mut self,
         signature: &lir::ScoopAbiSignature,
         args: Vec<lir::Value>,
+        result_slot: Option<lir::LocalId>,
     ) -> StorageResult<(PendingTypedCall, Option<lir::Value>)> {
         assert_eq!(
             signature.logical_argument_count(),
@@ -175,12 +176,20 @@ impl<'a> FunctionLowerer<'a> {
             lowered_args.push(match argument {
                 lir::AbiArgument::ElidedZst(_) => lir::AbiCallArgument::ElidedZst(value),
                 lir::AbiArgument::Direct(_) => lir::AbiCallArgument::Direct(value),
-                lir::AbiArgument::Indirect(expected, _) => {
-                    let storage = self.new_hidden_local(expected.storage_type().clone())?;
-                    self.push(lir::Instruction::Store {
-                        local: storage,
-                        value,
-                    });
+                lir::AbiArgument::Indirect(expected, passing) => {
+                    let storage = match value {
+                        lir::Value::Local(local)
+                            if self.locals[local].storage().value() == Some(expected)
+                                && self.argument_slots.can_pass(local, *passing) =>
+                        {
+                            local
+                        }
+                        _ => {
+                            let local = self.new_hidden_local(expected.storage_type().clone())?;
+                            self.push(lir::Instruction::Store { local, value });
+                            local
+                        }
+                    };
                     lir::AbiCallArgument::Indirect(
                         lir::AbiArgumentStorage::new(storage, self.locals[storage].ty(), expected)
                             .expect("fresh indirect argument storage has its exact ABI type"),
@@ -239,7 +248,10 @@ impl<'a> FunctionLowerer<'a> {
                 )
             }
             lir::AbiReturn::Indirect(result) => {
-                let storage = self.new_hidden_local(result.storage_type().clone())?;
+                let storage = match result_slot {
+                    Some(local) if self.locals[local].storage().value() == Some(result) => local,
+                    _ => self.new_hidden_local(result.storage_type().clone())?,
+                };
                 let signature = self.call_targets.indirect_result_signatures.alloc(
                     lir::IndirectResultCallSignature::sret(
                         arguments,

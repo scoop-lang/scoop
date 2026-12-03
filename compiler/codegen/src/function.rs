@@ -63,6 +63,7 @@ struct FnEmitter<'a, 'ctx> {
     return_slot: Option<PointerValue<'ctx>>,
     allocas: HashMap<scoop_lir::LocalId, local_storage::LocalAllocation<'ctx>>,
     temps: HashMap<TempId, BasicValueEnum<'ctx>>,
+    direct_results: HashMap<(BasicValueEnum<'ctx>, scoop_lir::AbiCoercion), BasicValueEnum<'ctx>>,
     /// Canonical addressable storage for every parameter/temporary named by
     /// a complete LIR root plan. Locals reuse their ordinary alloca. All
     /// post-safepoint uses reload from this storage, so values remain valid
@@ -346,6 +347,7 @@ pub(super) fn emit_function<'ctx>(
         return_slot,
         allocas: HashMap::with_capacity(function.locals.len()),
         temps: HashMap::new(),
+        direct_results: HashMap::new(),
         root_storage: HashMap::new(),
         interface_values: interface_values::StoredInterfaces::new(
             module_ctx.reuse_interface_values,
@@ -371,7 +373,8 @@ pub(super) fn emit_function<'ctx>(
     emitter.initialize_debug_variables()?;
     let mut initialization_successors = None;
     let mut young_successors = HashMap::new();
-    for (block_id, block) in function.blocks.iter() {
+    for block_id in function.reverse_postorder() {
+        let block = &function.blocks[block_id];
         emitter.current_block = block_id;
         emitter.field_barrier = None;
         emitter.young_allocation = young_successors.remove(&block_id);
@@ -564,16 +567,20 @@ pub(super) fn emit_function<'ctx>(
                         })?;
                     }
                     scoop_lir::AbiReturn::Indirect(_) => {
-                        let value = emitter.value(value.expect("indirect result was validated"))?;
-                        let slot = emitter
-                            .return_slot
-                            .expect("indirect-result function has its sret parameter");
-                        builder.build_store(slot, value).map_err(|e| {
-                            CodegenError::backend(
-                                format!("ret slot @{}: {e}", function.symbol()),
-                                e,
-                            )
-                        })?;
+                        let value = value.expect("indirect result was validated");
+                        if !matches!(value, Value::Local(id) if matches!(function.locals[id].storage(), scoop_lir::LocalStorage::IncomingResult(_)))
+                        {
+                            let value = emitter.value(value)?;
+                            let slot = emitter
+                                .return_slot
+                                .expect("indirect-result function has its sret parameter");
+                            builder.build_store(slot, value).map_err(|e| {
+                                CodegenError::backend(
+                                    format!("ret slot @{}: {e}", function.symbol()),
+                                    e,
+                                )
+                            })?;
+                        }
                         builder.build_return(None).map_err(|e| {
                             CodegenError::backend(format!("ret @{}: {e}", function.symbol()), e)
                         })?;

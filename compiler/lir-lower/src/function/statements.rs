@@ -41,15 +41,18 @@ impl<'a> FunctionLowerer<'a> {
             }
             mir::StatementKind::Call(effect) => match effect {
                 mir::CallEffect::Unit(call) => {
-                    let _ = self.lower_call(call, &mir::Type::Unit)?;
+                    let _ = self.lower_call(call, &mir::Type::Unit, None)?;
                 }
                 mir::CallEffect::Value { destination, call } => {
                     let ty = self.mir_locals[*destination].ty.clone();
-                    let value = self.lower_call(call, &ty)?;
-                    self.push(lir::Instruction::Store {
-                        local: self.local_slot(*destination),
-                        value,
-                    });
+                    let result_slot = match self.local_map[destination] {
+                        LocalSlot::Slot(local) if self.fresh_results.contains(&local) => {
+                            Some(local)
+                        }
+                        _ => None,
+                    };
+                    let value = self.lower_call(call, &ty, result_slot)?;
+                    self.store_value(*destination, value);
                 }
             },
             // Initialization and assignment are both stores into the
@@ -60,10 +63,7 @@ impl<'a> FunctionLowerer<'a> {
                     Some(slot) => self.checked_condition(value, slot)?,
                     None => self.lower_expr(value)?,
                 };
-                self.push(lir::Instruction::Store {
-                    local: self.local_slot(*local),
-                    value,
-                });
+                self.store_value(*local, value);
             }
             mir::StatementKind::GlobalAssign { global, value } => {
                 self.lower_global_assign(*global, value)?;

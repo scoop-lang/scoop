@@ -41,6 +41,27 @@ pub struct Function {
 }
 
 impl Function {
+    /// Dominators precede their uses in every reachable block, including invoke continuations.
+    pub fn reverse_postorder(&self) -> Vec<BlockId> {
+        let mut visited = vec![false; self.blocks.len()];
+        let mut order = Vec::with_capacity(self.blocks.len());
+        let mut stack = vec![(self.entry, false)];
+        while let Some((block, expanded)) = stack.pop() {
+            if expanded {
+                order.push(block);
+                continue;
+            }
+            if std::mem::replace(&mut visited[block.into_raw().into_u32() as usize], true) {
+                continue;
+            }
+            stack.push((block, true));
+            let successors: Vec<_> = self.blocks[block].terminator.successors().collect();
+            stack.extend(successors.into_iter().rev().map(|target| (target, false)));
+        }
+        order.reverse();
+        order
+    }
+
     pub fn symbol(&self) -> &str {
         self.callable_body.symbol()
     }

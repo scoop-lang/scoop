@@ -45,3 +45,14 @@ public fun readPrefix(value: SharedPrefix): String {
 }
 public enum Tail { Pair(String, String), Single(String), Empty }
 public fun savedTail(value: Tail): MaybeUninit<Tail> = MaybeUninit<Tail>.initialized(value)
+
+public struct Wide(val a: Long, val b: Long, val c: Long, val d: Long, val e: Long, val f: Long)
+public fun makeWide(n: Long): Wide {
+    try {
+        if (n < 0L) { throw IllegalStateException() }
+        return Wide(n, n + 1L, n + 2L, n + 3L, n + 4L, n + 5L)
+    } catch (e: IllegalStateException) { throw e }
+}
+public fun makeSmall(n: Long): Mixed {
+    try { return Mixed(n.toDouble(), n) } finally { gcCollect() }
+}

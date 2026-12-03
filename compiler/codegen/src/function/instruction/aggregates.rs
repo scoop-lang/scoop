@@ -9,6 +9,10 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
         let builder = self.builder;
         let function = self.function;
         match instruction {
+            Instruction::CopyValue { out, value } => {
+                let value = self.value(*value)?;
+                self.temps.insert(*out, value);
+            }
             Instruction::MakeZstValue { out, value } => {
                 let ty = basic_ty(
                     context,
