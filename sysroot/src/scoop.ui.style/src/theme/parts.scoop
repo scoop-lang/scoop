@@ -228,8 +228,17 @@ public class CheckboxPart internal constructor(
 
 public class RadioPart internal constructor(
     public val metrics: RadioMetrics,
-    public val appearance: MarkerAppearance
+    public val appearance: MarkerAppearance,
+    public val hoveredDotInset: Double? = None,
+    public val pressedDotInset: Double? = None
 ) {
+    init {
+        for (value in [hoveredDotInset, pressedDotInset])
+            when (value) {
+                case Some(val amount) -> themeLength(amount)
+                case None -> {}
+            }
+    }
     public fun copy(configure: RadioPartBuilder.() -> Unit = {}): RadioPart = configureRadioPart(
         this,
         configure

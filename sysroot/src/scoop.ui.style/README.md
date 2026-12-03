@@ -1,6 +1,8 @@
 # scoop.ui.style
 
-四套风格工厂均支持独立的 `palette: ThemePalette?` 输入：None 使用风格预设，提供语义配色则同时生成对应的文字和各控件状态颜色，并保留该风格的几何与动效。系统配色与风格选择可以分别存储，再通过同一 ThemeSource 发布组合结果。
+现有 Switch 可通过 `tokens.switchAppearance = Some(SwitchAppearance(...))` 配置开／关的轨道、边线、滑块 StateColors 及悬停／按压缩放；解析方法使用同一选择进度，显式状态色不再额外混合通用 hover／press 染色。`switchThumbBounds` 按实际尺寸保留平衡的帽端余量并处理 RTL。`radio { hoveredDotInset = ...; pressedDotInset = ... }` 配置单选内圆的交互大小，局部 RadioOptions.dotInset 优先。纯值消费测试见 [control-states](tests-cones/control-states/README.md)，完整合同见 [主题规范](../../../docs/specs/SCOOP-UI-THEME-SPEC.md)。
+
+五套风格工厂均支持独立的 `palette: ThemePalette?` 输入：None 使用风格预设，提供语义配色则同时生成对应的文字和各控件状态颜色，并保留该风格的几何与动效。系统配色与风格选择可以分别存储，再通过同一 ThemeSource 发布组合结果。
 
 普通 Scoop 库，提供公共主题绘图协议、几何、语义参数，以及可复用的装饰与内容效果。`scoop.ui` 不依赖本库，基础控件和第三方自绘使用同一套公开接入。macOS 验证见[实施记录](../../../docs/ui/PROGRESS.md)，场景协议迁移见[基础交互实施记录](../../../docs/ui/foundations/PROGRESS.md)，Linux GNU 验证见[Linux GUI 记录](../../../docs/linux-gui/PROGRESS.md)。
 

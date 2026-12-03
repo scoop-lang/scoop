@@ -300,7 +300,16 @@ public class ShapeTheme internal constructor(
         )
         val interior = Circle(outer.center, themeMax(0.0, outer.radius - metrics.ringWidth))
         val amount = themeProgress(visual.selectionProgress, visual.selected)
-        val dot = Circle(outer.center, themeMax(0.0, outer.radius - metrics.dotInset) * amount)
+        var inset = metrics.dotInset
+        if (options.dotInset == None && visual.interaction.enabled) {
+            val hovered = radio.hoveredDotInset ?: inset
+            val pressed = radio.pressedDotInset ?: hovered
+            inset += (hovered - inset) *
+                themeProgress(visual.interaction.hoverProgress, visual.interaction.hovered)
+            inset += (pressed - inset) *
+                themeProgress(visual.interaction.pressProgress, visual.interaction.pressed)
+        }
+        val dot = Circle(outer.center, themeMax(0.0, outer.radius - inset) * amount)
         val appearance = radio.appearance
         val style = markerStyle(
             appearance,
