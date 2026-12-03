@@ -13,7 +13,10 @@ private class UiSwitchAppearanceTest {
         StateColors.solid(Color.Black), StateColors.solid(Color.White),
         StateColors(Color.Black, Color.White, Color.Black, Color.White),
         StateColors(Color.White, Color.Black, Color.White, Color.Black),
-        hoveredThumbScale = 7.0 / 6.0, pressedThumbScale = 17.0 / 12.0
+        hoveredThumbScale = Size(7.0 / 6.0, 7.0 / 6.0), pressedThumbScale = Size(
+            17.0 / 12.0,
+            7.0 / 6.0
+        )
     )
     @Test
     fun `switch consumes exact theme state colors without a second hover shade`() {
@@ -33,11 +36,11 @@ private class UiSwitchAppearanceTest {
             Color.Black,
             switchOptions(input, theme, hover, 1.0).style.resolve(style()).background!!.color
         )
-        assertEquals(7.0 / 6.0, switchThumbScale(theme, hover))
-        assertEquals(17.0 / 12.0, switchThumbScale(theme, press))
+        assertEquals(Size(7.0 / 6.0, 7.0 / 6.0), switchThumbScale(theme, hover))
+        assertEquals(Size(17.0 / 12.0, 7.0 / 6.0), switchThumbScale(theme, press))
         val disabled = InteractionVisual(enabled = false, hovered = true, pressed = true)
         assertEquals(Color.White, switchThumbStyle(input, theme, 0.0, disabled).background!!.color)
-        assertEquals(1.0, switchThumbScale(theme, disabled))
+        assertEquals(Size(1.0, 1.0), switchThumbScale(theme, disabled))
     }
     @Test
     fun `switch keeps global and local thumb overrides after resolved state colors`() {
@@ -84,7 +87,7 @@ private class UiSwitchAppearanceTest {
                 switchThumbStyle(input, base, 0.0, hover).background!!.color,
                 switchThumbStyle(input, resolved, 0.0, hover).background!!.color
             )
-            assertEquals(1.0, switchThumbScale(resolved, hover))
+            assertEquals(Size(1.0, 1.0), switchThumbScale(resolved, hover))
         }
     }
 }

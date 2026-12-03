@@ -156,11 +156,14 @@ private fun switchThemeAppearance(theme: Theme): SwitchAppearance? = if (theme
 else
     theme.tokens.switchAppearance
 
-internal fun switchThumbScale(theme: Theme, visual: InteractionVisual): Double {
-    if (!visual.enabled) return 1.0
-    val part = switchThemeAppearance(theme) ?: return 1.0
+internal fun switchThumbScale(theme: Theme, visual: InteractionVisual): Size {
+    val part = switchThemeAppearance(theme) ?: return Size(1.0, 1.0)
     return part.thumbScale(visual)
 }
+
+internal fun switchThumbAlignment(theme: Theme): SwitchThumbAlignment = switchThemeAppearance(theme)
+    ?.thumbAlignment ?:
+    SwitchThumbAlignment.Balanced
 
 internal fun switchHitBounds(bounds: Rect, insets: Insets): Rect = if (bounds.width ==
     0.0 ||

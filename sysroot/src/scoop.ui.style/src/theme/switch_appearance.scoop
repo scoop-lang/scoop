@@ -3,6 +3,11 @@ package scoop.ui.style
 import scoop.graphics.*
 import scoop.ui.LayoutDirection
 
+/** Positions either balanced caps or stable endpoint centers during thumb growth. */
+public enum SwitchThumbAlignment {
+    Balanced, Centered
+}
+
 /** State colors and thumb growth used by the existing switch control. */
 public class SwitchAppearance public constructor(
     public val offTrack: StateColors,
@@ -11,12 +16,13 @@ public class SwitchAppearance public constructor(
     public val onBorder: StateColors,
     public val offThumb: StateColors,
     public val onThumb: StateColors,
-    public val hoveredThumbScale: Double = 1.0,
-    public val pressedThumbScale: Double = 1.0
+    public val hoveredThumbScale: Size = Size(1.0, 1.0),
+    public val pressedThumbScale: Size = Size(1.0, 1.0),
+    public val thumbAlignment: SwitchThumbAlignment = SwitchThumbAlignment.Balanced
 ) {
     init {
-        themeLength(hoveredThumbScale)
-        themeLength(pressedThumbScale)
+        themeSize(hoveredThumbScale)
+        themeSize(pressedThumbScale)
     }
     public fun trackColor(visual: InteractionVisual, progress: Double): Color = mixThemeColor(
         offTrack.resolve(visual),
@@ -33,14 +39,16 @@ public class SwitchAppearance public constructor(
         onThumb.resolve(visual),
         progress
     )
-    public fun thumbScale(visual: InteractionVisual): Double {
-        if (!visual.enabled) return 1.0
-        val hovered = 1.0 +
-            (hoveredThumbScale - 1.0) *
-            themeProgress(visual.hoverProgress, visual.hovered)
-        return hovered +
-            (pressedThumbScale - hovered) *
-            themeProgress(visual.pressProgress, visual.pressed)
+    public fun thumbScale(visual: InteractionVisual): Size {
+        if (!visual.enabled) return Size(1.0, 1.0)
+        val hover = themeProgress(visual.hoverProgress, visual.hovered)
+        val press = themeProgress(visual.pressProgress, visual.pressed)
+        val width = 1.0 + (hoveredThumbScale.width - 1.0) * hover
+        val height = 1.0 + (hoveredThumbScale.height - 1.0) * hover
+        return Size(
+            width + (pressedThumbScale.width - width) * press,
+            height + (pressedThumbScale.height - height) * press
+        )
     }
 }
 
@@ -49,15 +57,20 @@ public fun switchThumbBounds(
     inner: Rect,
     preferred: Size,
     progress: Double,
-    direction: LayoutDirection
+    direction: LayoutDirection,
+    alignment: SwitchThumbAlignment = SwitchThumbAlignment.Balanced
 ): Rect {
     themeBounds(inner)
     themeSize(preferred)
     val amount = themeUnit(progress)
     val width = themeMin(preferred.width, inner.width)
     val height = themeMin(preferred.height, inner.height)
+    val cap = when (alignment) {
+        case Balanced -> height
+        case Centered -> width
+    }
     val inset = themeMin(
-        themeMax((inner.height - height) / 2.0, 0.0),
+        themeMax((inner.height - cap) / 2.0, 0.0),
         themeMax((inner.width - width) / 2.0, 0.0)
     )
     val position = if (direction == LayoutDirection.Rtl) 1.0 - amount else amount

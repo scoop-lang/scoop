@@ -12,7 +12,10 @@ private class ControlStateTest {
         StateColors.solid(Color.Black), StateColors.solid(Color.White),
         StateColors.solid(Color.Black), StateColors.solid(Color.White),
         StateColors.solid(Color.White), StateColors.solid(Color.Black),
-        hoveredThumbScale = 7.0 / 6.0, pressedThumbScale = 17.0 / 12.0
+        hoveredThumbScale = Size(7.0 / 6.0, 7.0 / 6.0), pressedThumbScale = Size(
+            17.0 / 12.0,
+            7.0 / 6.0
+        )
     )
     @Test
     fun `switch appearance resolves both endpoints and interpolates their actual colors`() {
@@ -35,17 +38,20 @@ private class ControlStateTest {
             StateColors(Color.White, Color.Black, Color.White, Color.Black),
             StateColors.solid(Color.Transparent), StateColors.solid(Color.Transparent),
             StateColors.solid(Color.White), StateColors.solid(Color.Black),
-            hoveredThumbScale = 7.0 / 6.0, pressedThumbScale = 17.0 / 12.0
+            hoveredThumbScale = Size(7.0 / 6.0, 7.0 / 6.0), pressedThumbScale = Size(
+                17.0 / 12.0,
+                7.0 / 6.0
+            )
         )
         assertEquals(Color.White, part.trackColor(InteractionVisual(hovered = true), 0.0))
         assertEquals(Color.Black, part.trackColor(InteractionVisual(hovered = true), 1.0))
-        assertEquals(7.0 / 6.0, part.thumbScale(InteractionVisual(hovered = true)))
+        assertEquals(Size(7.0 / 6.0, 7.0 / 6.0), part.thumbScale(InteractionVisual(hovered = true)))
         assertEquals(
-            17.0 / 12.0,
+            Size(17.0 / 12.0, 7.0 / 6.0),
             part.thumbScale(InteractionVisual(hovered = true, pressed = true))
         )
         val disabled = InteractionVisual(enabled = false, hovered = true, pressed = true)
-        assertEquals(1.0, part.thumbScale(disabled))
+        assertEquals(Size(1.0, 1.0), part.thumbScale(disabled))
         assertEquals(Color.White, part.trackColor(disabled, 0.0))
         assertEquals(Color.Black, part.trackColor(disabled, 1.0))
     }
@@ -138,7 +144,7 @@ private class ControlStateTest {
         assertFailsWith<IllegalArgumentException> {
             SwitchAppearance(
                 part.offTrack, part.onTrack, part.offBorder, part.onBorder,
-                part.offThumb, part.onThumb, hoveredThumbScale = -1.0
+                part.offThumb, part.onThumb, hoveredThumbScale = Size(-1.0, 1.0)
             )
         }
         assertFailsWith<IllegalArgumentException> {
