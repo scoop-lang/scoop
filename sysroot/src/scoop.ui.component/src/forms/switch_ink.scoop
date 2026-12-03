@@ -162,10 +162,10 @@ internal class SwitchInk(private val props: Props<SwitchInkProps>, scope: Compon
             switchThumbBounds(
                 geometry.content,
                 Size(
-                    upperBound(thumbSize.width * density * scale, geometry.content.width),
-                    upperBound(thumbSize.height * density * scale, geometry.content.height)
+                    upperBound(thumbSize.width * density * scale.width, geometry.content.width),
+                    upperBound(thumbSize.height * density * scale.height, geometry.content.height)
                 ),
-                progress, context.layoutDirection
+                progress, context.layoutDirection, switchThumbAlignment(input.theme)
             ),
             switchThumbStyle(input.input, input.theme, progress, visual.interaction),
             switchHitBounds(

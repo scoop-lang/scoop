@@ -34,11 +34,11 @@ Theme 是不可变的主题描述／协议实现，提供语义参数和各部�
 
 `ThemeTokens.controlMetrics: ThemeControlMetrics` 提供现有 Switch 的普通／小尺寸轨道与滑块 Size，以及 Slider 的滑块直径与轨道厚度；数值为有限非负逻辑尺寸，组件按正文缩放一次，局部尺寸仍优先。默认值保持 32×18.4／24×14、16×16／12×12、12／4。`ThemeTokens.controlThumb: StyleOverride` 为这两类实际滑块提供共享的默认外观覆盖，不作用于内容或按钮。组件先解析语义填充，再应用该主题描述，最后应用局部覆盖；高对比度恢复可辨识的语义填充与边线，减少透明度移除默认阴影，二者均保留显式局部覆盖。无需按预设名称分支或向主题注册控件。
 
-`ThemeTokens.switchAppearance: SwitchAppearance? = None` 为现有 Switch 单独提供 offTrack／onTrack、offBorder／onBorder、offThumb／onThumb 六组完整 StateColors，以及 hoveredThumbScale／pressedThumbScale（默认 1）。None 使用原语义色解析；提供描述时先解析各自的交互状态，再用同一个选择进度混合开启与关闭的颜色。缩放为有限非负数，只改变场景中的实际滑块，不改变轨道布局或输入范围；滑块始终限制在内框中。共享 controlThumb 与局部覆盖仍在此之后应用。高对比度或减少透明度时恢复原语义解析，不消费这组预设状态色。该数据只由 Switch 消费，Slider 不继承它。
+`ThemeTokens.switchAppearance: SwitchAppearance? = None` 为现有 Switch 单独提供 offTrack／onTrack、offBorder／onBorder、offThumb／onThumb 六组完整 StateColors，以及 hoveredThumbScale／pressedThumbScale: Size（默认 Size(1, 1)）。两个方向分别表达滑块增长，WinUI 3 的 12×12、14×14、17×14 可以由同一份描述实现。None 使用原语义色解析；提供描述时先解析各自的交互状态，再用同一个选择进度混合开启与关闭的颜色。缩放的各轴为有限非负数，只改变场景中的实际滑块，不改变轨道布局或输入范围；滑块始终限制在内框中。thumbAlignment: SwitchThumbAlignment 默认 Balanced，保留帽端与垂直留白相同的布局；Centered 根据宽度单独计算横向留白，使椭圆增长时端点中心保持稳定。共享 controlThumb 与局部覆盖仍在此之后应用。高对比度或减少透明度时恢复原语义解析，不消费这组预设状态色和定位。该数据只由 Switch 消费，Slider 不继承它。
 
 `RadioPart.hoveredDotInset`／pressedDotInset 默认 None，可配置当前单选标记的交互内缩。启用时先从普通 dotInset 混合至 hovered，再混合至 pressed；禁用使用普通值。缺少 pressed 时保持 hovered 的值。选择进度继续缩放实际圆点；RadioOptions.dotInset 显式覆盖全部交互状态。数值为有限非负逻辑长度，不改变外圆、布局或焦点范围。
 
-SwitchAppearance.trackColor／borderColor／thumbColor(visual, progress) 和 thumbScale(visual) 是组件实际使用的无副作用解析入口。原开关滑块计算集中到 scoop.ui.style.switchThumbBounds(inner, preferred, progress, direction)：有限内框与首选尺寸被约束后，按相同的横／纵余量居中并沿逻辑方向移动；有限 progress 沿既有主题规则限制在 0…1，不保留组件命名空间的重复实现。
+SwitchAppearance.trackColor／borderColor／thumbColor(visual, progress) 和 thumbScale(visual): Size 是组件实际使用的无副作用解析入口。开关滑块计算集中到 scoop.ui.style.switchThumbBounds(inner, preferred, progress, direction, alignment: SwitchThumbAlignment = Balanced)：有限内框与首选尺寸被约束后，按所选帽端规则居中并沿逻辑方向移动；有限 progress 沿既有主题规则限制在 0…1，不保留组件命名空间的重复实现。尺寸改变及 RTL 沿同一个矩形处理。
 
 五套预设共同使用 `ShapeTheme` 的圆角表面、勾选线段、圆环／圆点和滚动条几何算法，各库显式构造自己的参数。Theme 协议仍允许普通第三方实现独立的几何与 ThemePainter；控件不依赖 ShapeTheme。复用只覆盖这四类已有部件，不引入主题插件、节点注册或自动控件生成。
 
