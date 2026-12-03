@@ -21,6 +21,8 @@ workspace/symbol 搜索已加载项目的顶层声明与名义类型成员，支
 
 工作区先通过配套 `scoop-pm members` 确认成员和 workspace 根。打开 workspace 根会加载全部成员，包括不在 default-members 中的成员。单独打开成员目录只选择该成员。默认 `auto` 按成员读取当前目标下已锁定的生产图和测试图，也可分析仅作为源码依赖使用的成员。实际 `Cone.lock`（或配置的 `lockfile`）不存在时，服务器调用 PM 的 resolve 按已保存的清单初始化所选成员和目标的生产图（显式 `test` 配置初始化测试图），再通过 `metadata --offline` 加载语义信息。首次解析可按声明获取 Git／registry 来源。已有 lock 时，缺少本地依赖提示 `scoop pm fetch`，缺少适用记录或声明已变化时提示 `scoop pm resolve`。解析失败的成员仍有语法诊断和符号查询。未保存的清单文本仅用于编辑态分析。
 
+父 Cone 的 `[[examples]]` 和 `[[test-cones]]` 通过打开的文件按需加载。嵌套登记使用最深的匹配目录。对登记的子项目，`auto` 根据当前目标和打开文件的生产／测试源码选择，按需在父 workspace 的锁文件中补齐相应用途。
+
 工作区复用普通 Cone.toml 与源码条件。workspaceFolders 或 rootUri 可指向 Cone 根；较大的仓库目录在打开文件时选择其最近的 Cone 根，同时加载声明的源码依赖。未归属项目的文件继续提供语法服务。打开的 Cone.toml 也覆盖磁盘；错误 manifest、缺失依赖与无效目标以 `SCOOP_PROJECT` 诊断发布。服务器响应 workspace/didChangeConfiguration、workspace/didChangeWorkspaceFolders 和文件变更通知；客户端支持动态文件监听注册时，服务器请求监听 manifest、Cone.lock、Scoop 源码与 slib。
 
 初始化选项支持如下配置；同样的对象可放在配置变更通知的 `settings.scoop` 中：

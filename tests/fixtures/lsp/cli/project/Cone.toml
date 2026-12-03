@@ -11,3 +11,9 @@ kind = "library"
 
 [test-dependencies]
 "scoop:scoop.test" = "0.1.0"
+
+[[examples]]
+path = "examples/demo"
+
+[[test-cones]]
+path = "unopened/consumer"

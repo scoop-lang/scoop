@@ -18,7 +18,7 @@ mod validate;
 pub use members::{PackageLockedPurposesV1, PackageMemberV1, PackageMembersV1};
 pub use overlays::{ManifestOverlayV1, ManifestOverlaysV1};
 
-pub const PACKAGE_PROTOCOL_VERSION: u32 = 12;
+pub const PACKAGE_PROTOCOL_VERSION: u32 = 13;
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -41,6 +41,7 @@ pub struct PrepareRequestV1 {
     pub cwd: HostPathCarrier,
     pub input: Option<HostPathCarrier>,
     pub members: PackageMemberSelectionV1,
+    pub subprojects: Option<SubprojectSelection>,
     pub purpose: CompilationPurpose,
     pub target: String,
     pub sysroot: HostPathCarrier,
@@ -49,6 +50,13 @@ pub struct PrepareRequestV1 {
     pub lockfile: Option<HostPathCarrier>,
     pub locked: bool,
     pub offline: bool,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SubprojectSelection {
+    pub role: scoop_manifest::package::SubprojectRole,
+    pub name: Option<String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]

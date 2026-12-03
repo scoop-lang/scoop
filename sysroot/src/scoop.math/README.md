@@ -33,7 +33,7 @@ Windows 使用所选 CRT 的数学实现。LLVM-MinGW 20260616 的 MSVCRT `fma`�
 ```sh
 export SCOOP_SYSROOT="$PWD/sysroot"
 scoop test --release sysroot/src/scoop.math
-scoop test --release sysroot/src/scoop.math/consumer-tests
+scoop test --release sysroot/src/scoop.math --test-cone consumer
 ```
 
 第二条消费已发布的 `scoop.math.slib`，包括泛型运算、接口视图、集合、共享存储及显式 GC 后的运算。Linux 最小定向确认使用 `--filter platformSmoke`，无需运行完整套件。

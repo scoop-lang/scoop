@@ -1185,6 +1185,10 @@ Cone、package、类型、函数 overload 组与源码页在所属 catalog 内�
 
 `scoop-doc` 使用 pulldown-cmark 处理 Markdown，使用 MiniJinja 的内置模板与 HTML 转义生成页面；原始 HTML 当作文本显示，不执行代码示例或活动 URL。站点共享样式和脚本保存在本地，导航在无 JavaScript 时仍可用；搜索索引通过普通静态 JavaScript 加载，覆盖 Cone／package、名称、声明种类、摘要、DocAlias 及可见 re-export，不使用 fetch、CDN 或外部服务。渲染只消费投影、README 内容与调用方已确定的资源路由，不重新发现或读取源码。
 
+完整项目示例和独立测试项目由 PM 按[包管理规范 §3.4](SCOOP-PACKAGE-SPEC.md#34-示例与独立测试子项目)选择。`build/check/run/test` 使用各选中根自身的精确图，`run` 选唯一 executable，native-app 使用对应宿主。`test --example <name>` 可执行示例自己的测试；`test --test-cones` 批量构建并执行独立测试根，`check --test-cone <name>` 及 `check --test-cones` 检查 Test 用途。普通 `test` 执行原选中成员的单元测试。格式化按同一登记选择成员，覆盖所选项目各平台的生产与测试源码。
+
+语言服务打开父 Cone 或外层 workspace 时，根据已打开文件和 PM 登记路径按需加载子项目；嵌套登记优先匹配最深目录。第一次打开已登记项目的测试源码时，auto 为它准备当前目标下缺少的 Test 记录；打开其他源码时使用适用的生产配置。新增记录只解析所需的磁盘清单，未保存清单继续通过离线覆盖读取，已有记录按 §2.7 的锁定规则使用。无需为未打开的子项目准备依赖；一个成员的配置诊断不阻断其他成员的语义服务。
+
 `scoop test [root-input]` 使用同一构建图，只对 manifest 根 Cone 启用 Test 用途：发现根的生产与测试依赖，依赖节点仍按 Production 构建，不递归启用依赖自身的测试。根按 executable 产物规划和链接，保留源码 manifest 及 ConeIdentity。测试编译键包含用途、每个源码的角色、测试源码选择与测试依赖语义；本机源码实际路径、修改时间和大小参与更新判定，诊断显示 locator 与 span 不进入键；生产键不包含这些测试配置。测试源码或配置改变不使未改变的生产依赖缓存失效。
 
 按语言规范 16.3～16.5，驱动为非空选择启动一次测试程序，将 Cone.toml 的 `[test] isolate` 开关作为本次运行参数传给生成的 TestEntry。入口自行调度注解要求隔离的用例，开关为 true 时对所有选中用例应用同一机制。每个子进程只执行一个目录序号。父入口等待实际退出，将子进程的结果、退出状态与两路输出归到该用例，随后调度下一例。子进程中断算该用例失败，整轮中断仍按已有规则记录未运行用例。运行参数只影响调度，过滤、列举和 `--no-run` 继续使用现有目录。[测试进程与报告设计](../conditional-dependencies-and-test-processes/DESIGN.md#测试进程)
@@ -2587,7 +2591,7 @@ LSP 负责协议生命周期、文档版本与取消请求的映射；共享分�
 
 工作区符号查询索引已选项目的源码声明，按同一文件实际生效的配置去重；包含顶层声明与名义类型的成员，不将 callable 内部局部声明放入工作区符号表。索引记录 grammar 已取得的名称、容器及指定版本的位置，不声称错误声明已有成功语义身份；签名或正文尚未完成时仍可导航已知名称。每份不可变源码按需复用自己的声明索引，文件修改或移出所选输入后旧记录不进入当前查询。工作区请求使用实际工作区快照，不伪造文档 URI 或 SourceId。引用和重命名仍须使用普通前端的绑定目标，不能以该名称索引代替语义绑定。
 
-`scoop-analysis` 是与编译 driver 同层的分析宿主，保存本地 SourceId、文本 revision 与共享不可变输入；语法结果按文件按需建立并复用。输入更新使旧分析快照失效，读取时检查取消；快照保留原版本的文本，不混用新输入。工作区加载经配套 PM 的 members 确认成员和 workspace 根，检查实际 lock 路径；文件缺失时由 PM 的普通 resolve 按磁盘清单生成所选成员、target/purpose 的锁定记录，再经 metadata --offline 取得精确图，从已展开配置选择源码与 SourceIdentity。已有 lock 时继续离线消费；分析宿主不自行解析包声明、匹配版本、下载依赖或启动编译。未保存清单经版本 4 overlays 输入同一 PM 展开路径，不写回清单或 lock。解析失败或缺少锁定输入的成员保留本地语法与符号，其他成员可继续分析，完整边界见包管理规范 7.2。不从本地句柄派生语言身份，也不处理 LSP URI、客户端版本或进程传输。`scoop-lsp` 是独立 stdio 命令，传输线程、文档输入与分析 worker 分离；初版通过 LSP 3.17 的基础协议能力提供同步、诊断与结构查询，只声明实际实现的能力。
+`scoop-analysis` 是与编译 driver 同层的分析宿主，保存本地 SourceId、文本 revision 与共享不可变输入；语法结果按文件按需建立并复用。输入更新使旧分析快照失效，读取时检查取消；快照保留原版本的文本，不混用新输入。工作区加载经配套 PM 的 members 确认成员和 workspace 根，检查实际 lock 路径；文件缺失时由 PM 的普通 resolve 按磁盘清单生成所选成员、target/purpose 的锁定记录，再经 metadata --offline 取得精确图，从已展开配置选择源码与 SourceIdentity。已有记录继续离线消费，已登记子项目按打开文件的用途补齐缺少的记录。分析宿主不自行解析包声明、匹配版本、下载依赖或启动编译。未保存清单经配套 PM 的 overlays 协议输入同一展开路径，不写回清单或 lock。解析失败或缺少锁定输入的成员保留本地语法与符号，其他成员可继续分析，完整边界见包管理规范 7.2。不从本地句柄派生语言身份，也不处理 LSP URI、客户端版本或进程传输。`scoop-lsp` 是独立 stdio 命令，传输线程、文档输入与分析 worker 分离；初版通过 LSP 3.17 的基础协议能力提供同步、诊断与结构查询，只声明实际实现的能力。
 
 VS Code 扩展通过标准 LSP 客户端启动 `scoop-lsp --stdio`，管理初始化、文档增量同步、工作区与文件监听、配置更新及退出。服务器依次取显式配置、`~/.scoop/bin/scoop-lsp`、`PATH`；命令不使用 shell 解释。语义配置只传递服务器支持的 target、sysroot、purpose、artifactSearchRoots、packageManager、packageCacheDir、lockfile、configurations 和 activeConfiguration，未指定值沿服务端默认规则。扩展同步 `.scoop` 与打开的 `Cone.toml`，由服务器提供诊断、补全、签名、导航、符号、引用、重命名、选择范围与 quickfix；Tree-sitter 继续提供高亮、折叠和缩进，避免重复注册折叠结果。未找到或启动失败的服务器不影响这些本地语法能力，用户可查看输出并显式重启。受限工作区只启用本地语法能力，信任工作区后启动服务器。编辑态语言服务不执行编译、sysroot 准备或生成器；用户显式运行或调试时按 2.22 调用普通构建入口。
 

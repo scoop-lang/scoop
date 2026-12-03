@@ -89,3 +89,23 @@ checks = [
   {actual = "${doc.result.cones.length}", equals = 1},
   {file = "${doc.result.cones.0.output}", contains = "README from configured path."},
 ]
+
+[[steps]]
+name = "run_example"
+argv = ["${scoop}", "run", "${work}/project", "--example", "lookup", "--release", {each = "${link_args}"}, {each = "${options}"}]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [{file = "${work}/project/Cone.lock", contains = 'root = "one/examples/demo"'}]
+
+[[steps]]
+name = "format_examples"
+argv = ["${scoop}", "fmt", "${work}/project", "--examples", "--check", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [{actual = "${format_examples.result.files.length}", equals = 1}]

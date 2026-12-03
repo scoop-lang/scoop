@@ -82,6 +82,7 @@ fn resolve_request(
     Ok(ResolveRequest {
         cwd: path(&request.cwd)?,
         input: request.input.as_ref().map(path).transpose()?,
+        subprojects: request.subprojects,
         members: match request.members {
             PackageMemberSelectionV1::Default => MemberSelection::Default,
             PackageMemberSelectionV1::All => MemberSelection::All,

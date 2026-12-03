@@ -12,10 +12,13 @@ pub mod format;
 mod parse;
 mod raw;
 mod registry;
+mod subprojects;
+pub use subprojects::{Subproject, SubprojectRole};
 
 pub use parse::parse_package_manifest;
-pub(crate) use raw::RawTest;
+pub(crate) use raw::{RawSubproject, RawTest};
 pub use registry::RegistryUrl;
+pub(crate) use subprojects::parse as parse_subprojects;
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ManifestValue<T> {
@@ -134,6 +137,7 @@ pub struct PackageDocument {
     pub schema_span: Range<usize>,
     pub cone: Option<ConeDeclaration>,
     pub workspace: Option<WorkspaceDefinition>,
+    pub subprojects: Vec<Subproject>,
     pub registry: Option<RegistryUrl>,
     pub dependencies: BTreeMap<DependencyCoordinateKey, DependencyDeclaration>,
     pub test_dependencies: BTreeMap<DependencyCoordinateKey, DependencyDeclaration>,

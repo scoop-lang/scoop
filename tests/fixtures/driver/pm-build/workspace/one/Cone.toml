@@ -8,3 +8,7 @@ readme = "guide/intro.md"
 [dependencies]
 "dev.pm:shared" = { workspace = true }
 "dev.pm:remote" = { workspace = true }
+
+[[examples]]
+name = "lookup"
+path = "examples/demo"

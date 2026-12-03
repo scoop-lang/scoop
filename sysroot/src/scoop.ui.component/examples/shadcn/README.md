@@ -26,7 +26,7 @@ Tooltip 页展示原按钮动作、延迟、禁用按钮提示、四向箭头、
 在准备好开发 sysroot 后运行：
 
 ```sh
-SCOOP_SYSROOT="$PWD/sysroot" target/release/scoop run sysroot/src/scoop.ui.component/examples/shadcn --release
+SCOOP_SYSROOT="$PWD/sysroot" target/release/scoop run sysroot/src/scoop.ui.component --example shadcn --release
 ```
 
 ### 在 HarmonyOS 上运行
@@ -84,7 +84,7 @@ Gallery 的 macOS 入口在附着窗口前调用 `configureFpsReportingFromEnvir
 
 Style 始终提供 `shadcn`、`macOS`、`Material`、`Fluent` 和 `Liquid Glass`。其左侧的 `Colors: Preset／System` 独立选择配色来源：Preset 使用当前风格的预设配色，System 把系统强调色、背景、文字及分隔线应用于任意风格，同时保留该风格的字体、尺寸、轮廓及动效。切换 Style 保留配色来源，切换 Colors 保留 Style。macOS 默认 shadcn + System；只有启用 System 时，切换明暗或重新聚焦窗口才读取系统颜色。其他平台固定 Preset，系统取色适配只在 macOS 提供。
 
-窗口测试遵守每进程一个 Application 的合同，须串行、按单个用例启动；`--list` 可列出名称，再以 `scoop test sysroot/src/scoop.ui.component/examples/shadcn --release --filter 'real gallery retains'` 等命令分别运行。普通模型测试可按容器筛选，例如 `--filter GalleryStyleTest` 验证样式切换和状态保持。
+窗口测试遵守每进程一个 Application 的合同，须串行、按单个用例启动；`--list` 可列出名称，再以 `scoop test sysroot/src/scoop.ui.component --example shadcn --release --filter 'real gallery retains'` 等命令分别运行。普通模型测试可按容器筛选，例如 `--filter GalleryStyleTest` 验证样式切换和状态保持。
 
 Liquid Glass 的定向验证可分别筛选 `GalleryGlassModelTest`、`GlassGalleryWindowTest`、`LiquidGlassPagesTest` 和 `ApplicationWindowTest`，覆盖继承／覆盖模型、35 阶段材质与交互会话、全部 70 页的明亮宽窗／暗色窄窗 RTL，以及四个应用的实际编辑和弹层操作。原生会话还验证偏好、隐藏、卸载与静止停帧。结果和平台限制见[独立主题验收记录](../../../../../docs/ui/liquid-glass/STYLE.md)。
 

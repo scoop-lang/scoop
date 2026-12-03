@@ -57,8 +57,49 @@ impl<'a> PackageInputs<'a> {
     }
 
     pub fn members(&self, root: &Path) -> Result<PackageMembersV1, LoadError> {
-        let result: PackageMembersV1 =
-            self.invoke(root, self.command("members", root), Some(&self.overlays))?;
+        self.list_members(root, self.command("members", root), Some(&self.overlays))
+    }
+
+    pub fn subproject(
+        &self,
+        owner: &PackageMemberV1,
+        entry: &scoop_manifest::package::Subproject,
+        directory: &Path,
+    ) -> Result<PackageMemberV1, LoadError> {
+        use scoop_manifest::package::SubprojectRole;
+        let mut command = self.command("members", directory);
+        command
+            .arg("-p")
+            .arg(format!(
+                "{}:{}",
+                owner.coordinate.group(),
+                owner.coordinate.name()
+            ))
+            .arg(match entry.role {
+                SubprojectRole::Example => "--example",
+                SubprojectRole::TestCone => "--test-cone",
+            })
+            .arg(&entry.name);
+        self.list_members(directory, command, Some(&self.overlays))?
+            .members
+            .into_iter()
+            .find(|member| member.selected)
+            .ok_or_else(|| {
+                LoadError::new(
+                    scoop_source::DiagnosticCode::E2502,
+                    directory.join("Cone.toml"),
+                    "package manager returned no selected subproject",
+                )
+            })
+    }
+
+    fn list_members(
+        &self,
+        root: &Path,
+        command: Command,
+        overlays: Option<&ManifestOverlaysV1>,
+    ) -> Result<PackageMembersV1, LoadError> {
+        let result: PackageMembersV1 = self.invoke(root, command, overlays)?;
         result
             .validate()
             .map_err(|error| LoadError::new(scoop_source::DiagnosticCode::E2502, root, error))?;
@@ -88,9 +129,29 @@ impl<'a> PackageInputs<'a> {
         member: &PackageMemberV1,
         purpose: CompilationPurpose,
         initialize_lockfile: bool,
+        workspace_root: &Path,
     ) -> Result<PreparedResolutionV1, LoadError> {
         let manifest = root.join("Cone.toml");
         if initialize_lockfile {
+            if member.owner.is_some() && !self.overlays.manifests.is_empty() {
+                let disk = self.list_members(root, self.command("members", root), None)?;
+                if !disk
+                    .root
+                    .to_path_buf()
+                    .is_ok_and(|root| root == workspace_root)
+                    || !disk.members.iter().any(|saved| {
+                        saved.path == member.path
+                            && saved.coordinate == member.coordinate
+                            && saved.owner == member.owner
+                    })
+                {
+                    return Err(LoadError::new(
+                        scoop_source::DiagnosticCode::E2111,
+                        &manifest,
+                        "save the subproject registration before resolving its dependencies",
+                    ));
+                }
+            }
             self.invoke::<serde_json::Value>(
                 &manifest,
                 self.dependency_command("resolve", root, member, purpose),

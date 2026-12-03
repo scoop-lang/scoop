@@ -3,7 +3,7 @@
 普通测试 Cone，用真实 UiHost、Application 根、窗口根和 renderer 验证共享 State、错误隔离、popup／modal／文件完成观察及最近提交的窗框区域。
 
 ```sh
-scoop test sysroot/src/scoop.ui/tests-cones/desktop --release --sysroot sysroot
+scoop test sysroot/src/scoop.ui --test-cone desktop --release --sysroot sysroot
 ```
 
 macOS 和 Linux 默认执行；Linux 分别设置 `SCOOP_WINDOW_BACKEND=x11`／`wayland` 并使用实际显示会话。Windows 的完整程序默认编译但忽略 GUI 用例，在交互桌面使用 `--ignored` 执行。安装后的 Windows CLI 名为 `sco`，仓库开发构建为 `scoop.exe`。

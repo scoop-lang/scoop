@@ -1,0 +1,10 @@
+schema = 1
+
+[cone]
+group = { workspace = true }
+name = "demo"
+version = { workspace = true }
+kind = "executable"
+
+[dependencies]
+"dev.pm:shared" = { workspace = true }

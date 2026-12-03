@@ -32,6 +32,9 @@ pub struct PackageMemberV1 {
     pub directory: HostPathCarrier,
     pub manifest: HostPathCarrier,
     pub selected: bool,
+    /// Workspace-relative directory of the registering Cone.
+    pub owner: Option<String>,
+    pub subprojects: Vec<scoop_manifest::package::Subproject>,
     pub sources: scoop_manifest::SourceSelection,
     pub test_sources: scoop_manifest::SourceSelection,
     pub metadata: BTreeMap<String, String>,

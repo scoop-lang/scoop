@@ -71,7 +71,7 @@ pub(super) fn execute(args: DepsArgs) -> PmResult<()> {
     }
     let cwd = std::env::current_dir()
         .map_err(|error| PmError::new(scoop_source::DiagnosticCode::E2201, error.to_string()))?;
-    let workspace = Workspace::discover(&cwd, args.members.input.as_deref())?;
+    let mut workspace = Workspace::discover(&cwd, args.members.input.as_deref())?;
     let path = args
         .lockfile
         .map(|path| cwd.join(path))
@@ -90,10 +90,19 @@ pub(super) fn execute(args: DepsArgs) -> PmResult<()> {
     } else {
         MemberSelection::Packages(args.members.package)
     };
+    let profile = scoop_toolchain::select_target(&target)
+        .and_then(|selected| scoop_toolchain::source_target(selected.target().id()))
+        .map_err(|error| PmError::new(error.code(), error.to_string()))?;
     let resolutions = workspace
-        .select(&selection)?
+        .select_roots(
+            &selection,
+            args.members.subprojects.selection().as_ref(),
+            Some(&profile),
+            None,
+        )?
         .into_iter()
-        .map(|member| {
+        .map(|key| {
+            let member = &workspace.members[&key];
             lock.resolution(&member.relative_path, args.purpose, &target)
                 .cloned()
                 .ok_or_else(|| {

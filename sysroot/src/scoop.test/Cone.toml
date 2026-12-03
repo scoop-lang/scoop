@@ -20,3 +20,9 @@ when = { os = ["darwin", "linux", "ios", "hmos"] }
 [[native.sources]]
 path = "native/process_windows.c"
 when = { os = "windows" }
+
+[[examples]]
+path = "examples/assertions"
+
+[[examples]]
+path = "examples/lifecycle"

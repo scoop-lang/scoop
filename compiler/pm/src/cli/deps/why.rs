@@ -46,6 +46,7 @@ pub(super) fn execute(args: DepsArgs, key: DependencyCoordinateKey) -> PmResult<
     let request = ResolveRequest {
         cwd,
         input: args.members.input,
+        subprojects: args.members.subprojects.selection(),
         members: if args.members.workspace {
             MemberSelection::All
         } else if args.members.package.is_empty() {
