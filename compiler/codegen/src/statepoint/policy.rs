@@ -30,6 +30,65 @@ pub(crate) fn configure_function(
     }
 }
 
+/// Keep the Managed CFG restrictions when enabling target-specific switch folding.
+fn release_pipelines(fold_exhaustive: bool) -> (&'static str, &'static str) {
+    macro_rules! pipelines {
+        ($cfg:literal, $managed_cfg:literal) => {
+            (
+                concat!(
+                    "sroa,mem2reg,instcombine<no-verify-fixpoint>,early-cse,reassociate,",
+                    "constraint-elimination,correlated-propagation,sccp,instcombine<no-verify-fixpoint>,",
+                    "gvn<no-pre;no-load-pre;no-split-backedge-load-pre>,bdce,memcpyopt,dse,adce,",
+                    "early-cse<memssa>,unreachableblockelim,", $cfg,
+                    ",loop-simplify,lcssa,loop-mssa(loop-rotate,licm,simple-loop-unswitch<nontrivial;trivial>),",
+                    "loop(indvars),loop-load-elim,loop-unroll<O2;full-unroll-max=4;no-partial;no-peeling;no-profile-peeling;no-runtime;no-upperbound>,",
+                    "loop-vectorize,slp-vectorizer,instcombine<no-verify-fixpoint>,", $cfg, ",dse,adce"
+                ),
+                // No PRE or backedge splitting: sites and root restores stay unique.
+                concat!(
+                    "sroa,mem2reg,instcombine<no-verify-fixpoint>,early-cse,reassociate,",
+                    "constraint-elimination,correlated-propagation,sccp,instcombine<no-verify-fixpoint>,",
+                    "gvn<no-pre;no-load-pre;no-split-backedge-load-pre>,bdce,memcpyopt,dse,adce,",
+                    $managed_cfg, ",early-cse<memssa>,unreachableblockelim"
+                ),
+            )
+        };
+    }
+    if fold_exhaustive {
+        pipelines!(
+            "simplifycfg<switch-to-lookup>",
+            "simplifycfg<no-speculate-blocks;no-hoist-common-insts;no-sink-common-insts;switch-to-lookup>"
+        )
+    } else {
+        pipelines!(
+            "simplifycfg",
+            "simplifycfg<no-speculate-blocks;no-hoist-common-insts;no-sink-common-insts>"
+        )
+    }
+}
+
+/// A reachable default can dominate the input distribution. Keep its normal
+/// lowering. The SimplifyCFG options apply to every switch in a function.
+fn has_only_exhaustive_switches(function: FunctionValue<'_>) -> bool {
+    let mut found = false;
+    for switch in function
+        .get_basic_block_iter()
+        .filter_map(|block| block.get_terminator())
+        .filter(|term| term.get_opcode() == InstructionOpcode::Switch)
+    {
+        // LLVM switch operands start with the discriminator and default block.
+        let first = switch
+            .get_operand(1)
+            .and_then(|operand| operand.block())
+            .and_then(|block| block.get_first_instruction());
+        if !first.is_some_and(|inst| inst.get_opcode() == InstructionOpcode::Unreachable) {
+            return false;
+        }
+        found = true;
+    }
+    found
+}
+
 /// Run the qualified ordinary passes and retain their logical root identities.
 pub(crate) fn optimize(
     module: &LlvmModule<'_>,
@@ -67,20 +126,12 @@ pub(crate) fn optimize(
             (scoop_lir::OptimizationMode::Debug, _) => {
                 "sroa,mem2reg,sccp,early-cse,instsimplify,unreachableblockelim"
             }
-            (scoop_lir::OptimizationMode::Release, true) => {
-                "sroa,mem2reg,instcombine<no-verify-fixpoint>,early-cse,reassociate,constraint-elimination,correlated-propagation,sccp,instcombine<no-verify-fixpoint>,gvn<no-pre;no-load-pre;no-split-backedge-load-pre>,bdce,memcpyopt,dse,adce,early-cse<memssa>,unreachableblockelim,simplifycfg,loop-simplify,lcssa,loop-mssa(loop-rotate,licm,simple-loop-unswitch<nontrivial;trivial>),loop(indvars),loop-load-elim,loop-unroll<O2;full-unroll-max=4;no-partial;no-peeling;no-profile-peeling;no-runtime;no-upperbound>,loop-vectorize,slp-vectorizer,instcombine<no-verify-fixpoint>,simplifycfg,dse,adce"
-            }
-            (scoop_lir::OptimizationMode::Release, false) => {
-                // No PRE or backedge splitting: sites and logical root restores
-                // must stay unique until the physical root plan is finalized.
-                concat!(
-                    "sroa,mem2reg,instcombine<no-verify-fixpoint>,early-cse,reassociate,",
-                    "constraint-elimination,correlated-propagation,sccp,",
-                    "instcombine<no-verify-fixpoint>,",
-                    "gvn<no-pre;no-load-pre;no-split-backedge-load-pre>,bdce,memcpyopt,dse,adce,",
-                    "simplifycfg<no-speculate-blocks;no-hoist-common-insts;no-sink-common-insts>,",
-                    "early-cse<memssa>,unreachableblockelim"
-                )
+            (scoop_lir::OptimizationMode::Release, no_gc) => {
+                let (ordinary, managed) = release_pipelines(
+                    profile.tuning().fold_exhaustive_switches
+                        && has_only_exhaustive_switches(function),
+                );
+                if no_gc { ordinary } else { managed }
             }
         };
         function

@@ -3,7 +3,7 @@ use object::{ObjectComdat, ObjectSection};
 use scoop_lir::{CallableConstantKind, OptimizationMode};
 
 fn numeric_switch(odr: bool, has_table: bool, with_constant: bool) -> Module {
-    let mut module = constants::lookup_module();
+    let mut module = constants::lookup_module(true);
     module.globals = Arena::new();
     let function = &mut module.functions[0];
     function.callable_body = if odr {
@@ -11,14 +11,31 @@ fn numeric_switch(odr: bool, has_table: bool, with_constant: bool) -> Module {
     } else {
         callable_body("numericSwitch")
     };
-    function.signature = plain_scoop_signature(vec![LirType::I64], LirType::I64);
+    function.signature = plain_scoop_signature(vec![LirType::I64; 2], LirType::I64);
     for (_, block) in function.blocks.iter_mut() {
         if block.name == "default" {
             block.terminator = Terminator::Unreachable;
         } else if let Some(index) = block.name.strip_prefix("result-") {
             let index = index.parse::<u64>().unwrap();
+            // Keep these case destinations distinct even when LLVM folds
+            // switches returning only constants into an expression or data table.
+            let out = function.temps.alloc(Temp { ty: LirType::I64 });
+            let operations = [
+                IntegerBinaryOperation::Add,
+                IntegerBinaryOperation::Multiply,
+                IntegerBinaryOperation::BitwiseAnd,
+                IntegerBinaryOperation::BitwiseXor,
+            ];
+            block.instructions = vec![Instruction::IntegerBinary {
+                out,
+                kind: IntegerKind::SIGNED_64,
+                operation: operations[index as usize % operations.len()],
+                lhs: Value::Param(1),
+                rhs: signed64(index * 31 + 7),
+            }]
+            .into();
             block.terminator = Terminator::Return {
-                value: Some(signed64(index * 31 + 7)),
+                value: Some(Value::Temp(out)),
             };
         }
     }

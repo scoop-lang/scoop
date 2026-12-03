@@ -72,7 +72,20 @@ release 在 LIR 的 GC roots 定稿前，由 MIR 内联器消费建议。首版�
 | JSON 样本 `weight` | 查表 | 30 → 17 |
 | 稀疏整数样本 `sparse` | 两项分别测试 | 41 → 41 |
 
-`weight` 的 text 从 116 B 变为 47 B，另增加 48 B 常量表。同一样本组在 ARM64 上的机器指令数均未变化。下一步用原生 x86-64 分别测密集、稀疏、越界走默认臂的输入，记录吞吐和包含常量表的尺寸，再决定是否组合这两个选项。[窗口库映射](../../sysroot/src/scoop.window/src/menu/description.scoop) · [正则选项](../../sysroot/src/scoop.regex/src/options.scoop) · [密集与稀疏分派基准](../../tests/benchmarks/dispatch/multiway/src/main.scoop)
+`weight` 的 text 从 116 B 变为 47 B，另增加 48 B 常量表。同一样本组在 ARM64 上的机器指令数均未变化。下列原生对照决定最终启用范围。[窗口库映射](../../sysroot/src/scoop.window/src/menu/description.scoop) · [正则选项](../../sysroot/src/scoop.regex/src/options.scoop) · [密集与稀疏分派基准](../../tests/benchmarks/dispatch/multiway/src/main.scoop)
+
+在 nuc12 的 Linux x86-64 GNU（Core i7-12700H）上，用同一工具链、系统库和输入分别编译原管线、仅算术化、仅查表、组合四个完整程序。测量进程固定在同一性能核，2,400 万次调用，11 轮轮换执行顺序并检查结果。对带可达默认臂的 Managed 映射，组合选项在密集非线性输入上用时下降 7.97%，在约 95% 进入默认臂的输入上却增加 20.78%，后者 11/11 对更慢。稀疏映射指令数保持 41。仅查表与两项组合的 ELF 逐字节相同，LLVM 在查表选项下也识别线性映射。
+
+最终仅在 Linux x86-64 GNU release 对已有 switch 且每个 switch 的默认块以 `unreachable` 开头的函数启用 `switch-to-lookup`。一次 15 对原生对照通过函数引用调用穷尽的六路 JSON 枚举映射，比较当前默认管线和以上策略。
+
+| 负载 | 基线耗时中位数 | 启用后 | 配对变化中位数 |
+| --- | ---: | ---: | ---: |
+| `weight` 非线性映射 | 90.44 ms | 77.64 ms | −17.02% |
+| 线性枚举映射 | 67.54 ms | 46.63 ms | −28.11% |
+| `@NoGC weight` | 67.87 ms | 46.27 ms | −31.29% |
+| `@NoGC` 线性枚举映射 | 67.12 ms | 46.17 ms | −28.91% |
+
+四组分别 15/15 对更快。映射均内联进真实执行的函数引用入口，四个入口从各 92 B 缩至 47 或 48 B。整个可执行文件的 `.text` 从 283,550 B 降至 283,358 B，`.rodata` 均为 90,916 B。带可达默认臂的整数对照、直接调用的仓库完整 JSON 分派程序各自生成与基线逐字节相同的 ELF。额外的 JSON 稠密、稀疏、整数默认臂耗时变化分别为 +0.20%、−0.28%、−0.27%。这里只把可执行文件有变化的四组计为收益。标准库真实查表在 GNU ELF 的关联常量归属由独立修复保证。[ELF 常量修复](https://github.com/scoop-lang/scoop/pull/311) · [目标策略](../../compiler/codegen/src/target/tuning.rs) · [SimplifyCFG 选择](../../compiler/codegen/src/statepoint/policy.rs)
 
 ### 其余 pass 的测量结果
 
