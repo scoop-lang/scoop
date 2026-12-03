@@ -375,6 +375,9 @@ fn emit_llvm_module_with_surface<'ctx, R>(
     if let Some(debug) = debug {
         debug.finish();
     }
+    // Later passes can synthesize private lookup tables owned by the callable.
+    // Only place the constants that Scoop has emitted.
+    crate::metadata_sections::place_immutable_metadata(&llvm, profile);
     Ok((llvm, runtime_metadata))
 }
 
