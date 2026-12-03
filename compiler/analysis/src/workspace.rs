@@ -15,6 +15,7 @@ mod graph;
 mod loader;
 mod package;
 mod sources;
+mod subprojects;
 
 pub use files::normalize_path;
 pub use loader::WorkspaceLoader;

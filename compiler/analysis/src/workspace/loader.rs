@@ -81,18 +81,37 @@ impl WorkspaceLoader {
             // All members and configurations in this load need their own lock records.
             missing_lockfiles.insert(lockfile.clone());
         }
-        let mut selected = members
-            .members
-            .iter()
-            .filter(|member| all || member.selected)
-            .collect::<Vec<_>>();
-        let locked_purposes = if configuration.purpose.is_none() && !initialize_lockfile {
+        let target = scoop_toolchain::source_target(configuration.target.target().id())
+            .map_err(|error| LoadError::new(error.code(), root, error))?;
+        let (mut selected, errors) = super::subprojects::open_members(
+            members
+                .members
+                .into_iter()
+                .filter(|member| (all && member.owner.is_none()) || member.selected),
+            overlays,
+            &package,
+            configuration,
+            target,
+        )?;
+        for error in errors {
+            self.report(host, overlays, configuration, error, inputs);
+        }
+        let needs_purposes = configuration.purpose.is_none()
+            || selected.iter().any(|open| open.member.owner.is_some());
+        let locked_purposes = if needs_purposes && !initialize_lockfile {
             match package.locked_purposes(&lockfile) {
                 Ok(purposes) => Some(purposes),
                 Err(error) => {
                     self.report(host, overlays, configuration, error, inputs);
-                    for member in selected {
-                        self.keep_local_member(host, overlays, configuration, member, true, inputs);
+                    for open in selected {
+                        self.keep_local_member(
+                            host,
+                            overlays,
+                            configuration,
+                            &open.member,
+                            true,
+                            inputs,
+                        );
                     }
                     return Ok(());
                 }
@@ -102,21 +121,20 @@ impl WorkspaceLoader {
         };
         if let Some(purposes) = &locked_purposes {
             // Load actual root graphs before checking for dependency-only members.
-            selected.sort_by_key(|member| !purposes.contains_key(&member.path));
+            selected.sort_by_key(|open| !purposes.contains_key(&open.member.path));
         }
         let first_project = inputs.projects.len();
-        let default_purpose = [configuration.purpose.unwrap_or_default()];
-        for member in selected {
-            let directory = member.directory.to_path_buf().map_err(|error| {
-                LoadError::new(scoop_source::DiagnosticCode::E2502, root, error)
-            })?;
+        for open in selected {
+            let member = &open.member;
             let mut member_configuration = configuration.clone();
-            member_configuration.root = directory;
+            member_configuration.root = open.directory.clone();
             let locked = locked_purposes
                 .as_ref()
                 .and_then(|purposes| purposes.get(&member.path));
             let without_root = locked_purposes.is_some() && locked.is_none();
             if without_root
+                && member.owner.is_none()
+                && configuration.purpose.is_none()
                 && inputs.projects[first_project..].iter().any(|project| {
                     project.complete
                         && project
@@ -133,13 +151,17 @@ impl WorkspaceLoader {
             }
 
             let mut failed_purpose = None;
-            for &purpose in locked.map(Vec::as_slice).unwrap_or(&default_purpose) {
+            for purpose in open.purposes(configuration, locked.map(Vec::as_slice)) {
+                let initialize = initialize_lockfile
+                    || (member.owner.is_some()
+                        && locked.is_none_or(|purposes| !purposes.contains(&purpose)));
                 let result = package
                     .load_member(
                         &member_configuration.root,
                         member,
                         purpose,
-                        initialize_lockfile,
+                        initialize,
+                        &workspace_root,
                     )
                     .and_then(|resolution| {
                         ProjectBuilder::load(

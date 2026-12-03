@@ -124,6 +124,40 @@ fn manifest_buffers_are_versioned_and_configuration_errors_leave_syntax_availabl
 }
 
 #[test]
+fn unsaved_subproject_registration_does_not_create_a_standalone_lock() {
+    let directory = tempfile::tempdir_in(std::env::temp_dir().canonicalize().unwrap()).unwrap();
+    let root = directory.path();
+    let original = setup(root);
+    let parent = root.join("app");
+    let demo = parent.join("examples/demo");
+    let manifest = original
+        .replace("name = 'editor'", "name = 'demo'")
+        .replace("../core", "../../../core");
+    write(&demo, "Cone.toml", &manifest);
+    let file = write(&demo, "src/demo.scoop", "package demo\nclass Model\n");
+    let mut client = Client::start();
+    initialize(
+        &mut client,
+        std::slice::from_ref(&parent),
+        json!({"packageCacheDir": root.join("pm-cache")}),
+    );
+    client.open(
+        &uri(&parent.join("Cone.toml")),
+        &(original + "\n[[examples]]\npath='examples/demo'\n"),
+    );
+    client.open(&uri(&file), "package demo\nclass Model\n");
+    let diagnostics = client.diagnostics(&uri(&demo.join("Cone.toml")), None);
+    assert!(
+        diagnostics
+            .to_string()
+            .contains("save the subproject registration"),
+        "{diagnostics}"
+    );
+    assert!(!demo.join("Cone.lock").exists());
+    client.finish();
+}
+
+#[test]
 fn target_and_test_dependency_changes_refresh_configuration_diagnostics() {
     let directory = tempfile::tempdir_in(std::env::temp_dir().canonicalize().unwrap()).unwrap();
     let root = directory.path();
