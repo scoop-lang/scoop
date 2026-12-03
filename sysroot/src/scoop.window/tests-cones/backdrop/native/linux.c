@@ -1,4 +1,7 @@
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wunused-value"
 #include <gtk/gtk.h>
+#pragma clang diagnostic pop
 #include <stdint.h>
 
 int64_t scoop_test_backdrop_query(void *window_pointer, void *view_pointer,
