@@ -1,7 +1,6 @@
 version = "0.0.0-dev"
 llvm = "22.1.8"
 macos_host_minimum = "27.0.1"
-rust_windows = "1.99.1"
 llvm_mingw = "20260616"
 openssl = "3.5.9"
 llhttp = "9.4.3"
@@ -87,8 +86,7 @@ build_system = "Ubuntu 26.04.1"
 [targets.aarch64-unknown-linux-ohos]
 cpu = "generic"
 minimum_os = "HarmonyOS API 26"
-sdk = "26.0.1.120"
-build_system = "macOS, Linux or Windows with LLVM 22.1.8 and OHOS native resources"
+build_system = "macOS, Linux or Windows with Scoop LLVM and OHOS native resources"
 
 [targets.aarch64-unknown-linux-musl]
 cpu = "generic"

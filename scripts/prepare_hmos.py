@@ -1,13 +1,11 @@
 """Stage host-independent HarmonyOS ARM64 native resources from an explicit SDK."""
 
 import argparse
-import json
 import shutil
-import tomllib
 from pathlib import Path
 
 import release_build
-from build_support import RELEASE_CONFIG, ROOT, build_lock
+from build_support import ROOT, build_lock
 
 TARGET = "aarch64-unknown-linux-ohos"
 SDK_TARGET = "aarch64-linux-ohos"
@@ -40,21 +38,13 @@ def stage_native_sdk(sdk, destination):
     record = destination.parent / (destination.name + "-inputs.json")
     with build_lock(record.with_suffix(".lock")):
         inputs = release_build.file_inputs(
-            [*(sdk / path for path in [*directories, *files]), RELEASE_CONFIG, Path(__file__)],
+            [*(sdk / path for path in [*directories, *files]), Path(__file__)],
             ignored,
         )
         if release_build.matches(
             record, inputs, [destination / name for name in [*directories, *files]]
         ):
             return destination / "sysroot"
-        version = json.loads((sdk / "oh-uni-package.json").read_text(encoding="utf-8"))
-        expected = tomllib.loads(RELEASE_CONFIG.read_text(encoding="utf-8"))["targets"][TARGET][
-            "sdk"
-        ]
-        if version["version"] != expected:
-            raise ValueError(
-                f"HMOS release resources require SDK {expected}, got {version['version']}"
-            )
         with release_build.stage_directory(destination) as staged:
             for path in directories:
                 shutil.copytree(sdk / path, staged / path, ignore=ignored)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build Python-enabled LLVM 22 LLDB against an installed LLVM/Clang SDK."""
+"""Build Python-enabled LLDB against an installed LLVM/Clang SDK."""
 
 import argparse
 import os
@@ -7,10 +7,9 @@ import platform
 import shutil
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 
-from build_llvm import VERSION
+from build_llvm import RELEASE, VERSION
 from build_support import (
     RELEASE_CONFIG,
     ROOT,
@@ -227,8 +226,7 @@ def main():
         env=source_patch_environment(copied),
         check=True,
     )
-    release = tomllib.loads(RELEASE_CONFIG.read_text())
-    configuration = configure(copied, build, prefix, llvm, python, host, release, cc, cxx)
+    configuration = configure(copied, build, prefix, llvm, python, host, RELEASE, cc, cxx)
     configuration.append(f"-DCMAKE_MAKE_PROGRAM={Path(ninja).as_posix()}")
     configure_cmake(configuration)
     subprocess.run(

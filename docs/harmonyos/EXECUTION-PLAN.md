@@ -4,7 +4,7 @@
 
 当前正式验证入口为 [原生产物验证](../../tests/hmos-native-app/README.md) 与 [scoop-hmos](../../tooling/scoop-hmos/README.md)。上述三个宿主均已验证 debug / release、按钮的 Scoop 返回值、前后台恢复、直接 Hvigor 构建时的应用源码 / manifest / 本地依赖更新、未变更时产物 mtime 不变、编译失败阻止旧 HAP 安装和初始化异常显示。当前 SDK 的 Hvigor 拒绝中文工程路径；生成器和 Scoop 参数支持 UTF-8，完整 HAP 验证使用含空格的 ASCII 工程路径。Windows 另行通过含中文与空格的深层 native 缓存、debug ELF / 调试文件发布及真实 UTF-8 argv 验证。
 
-公共发行资源已接入：六类 host 的目标清单包含 HMOS，Apple Silicon macOS 单次生产 base / native，最终 manifest 为其他 host 引用同一组件。SDK 准备只复制目标数据，发行 CI 通过仓库变量 `SCOOP_HMOS_NATIVE_SDK` 选择生产节点的固定 Native SDK。macOS 已将真实归档解压并搬迁到含空格目录，省略 `--native-sysroot` 编译 C++ native-app 与 PIE；Linux / Windows 使用同一份 base / native 归档和各自 LLVM 22.1.8 编译，三个宿主的产物均在鸿蒙模拟器运行通过。现有 `scoop-install` 在隔离安装目录完成 target 添加、移除、重新添加及版本更新后保留 base / native；此安装器验证复用既有宿主归档，由当前 checkout 的配套命令编译已安装的 HMOS 资源，未把旧宿主包记为新版工具链验收。17 项发行脚本测试和 12 项 target catalog 测试通过，macOS / Linux / Windows 既有默认 target 回归通过。
+公共发行资源已接入：六类 host 的目标清单包含 HMOS，Apple Silicon macOS 单次生产 base / native，最终 manifest 为其他 host 引用同一组件。SDK 准备只复制目标数据，发行 CI 通过仓库变量 `SCOOP_HMOS_NATIVE_SDK` 选择生产节点的 Native SDK。macOS 已将真实归档解压并搬迁到含空格目录，省略 `--native-sysroot` 编译 C++ native-app 与 PIE；Linux / Windows 使用同一份 base / native 归档和各自 LLVM 22.1.8 编译，三个宿主的产物均在鸿蒙模拟器运行通过。现有 `scoop-install` 在隔离安装目录完成 target 添加、移除、重新添加及版本更新后保留 base / native；此安装器验证复用既有宿主归档，由当前 checkout 的配套命令编译已安装的 HMOS 资源，未把旧宿主包记为新版工具链验收。17 项发行脚本测试和 12 项 target catalog 测试通过，macOS / Linux / Windows 既有默认 target 回归通过。
 
 本轮未运行新版整包发行 CI，未验证 macOS x86-64、Linux ARM64 GNU 与 Linux x86-64 musl 的完整安装 / HAP 链路，也未操作 DevEco GUI 或完成真机签名验收。E5 已接通二十七库集合，包含平台 / 并发、epoll 异步、文本 / crypto、压缩 / TLS / HTTP，以及宿主驱动的终端数据处理与 Unix 文件扩展，见[基础库接入记录](BASE-LIBRARIES.md)、[HMOS asyncio](ASYNCIO.md)、[TLS](TLS.md)和[终端 / OS](TERMINAL-OS.md)。完整进程与 TTY / PTY、HiLog 和 Scoop UI 保留后续。
 
@@ -141,7 +141,7 @@ DevEco Build / Run             scoop hmos build / run
 | 部分 | 交付 / 定位方式 |
 | --- | --- |
 | Scoop 驱动、LLVM、`scoop-hmos` | 随每个 host 的 bin 包交付；外部工具用该 host 的可执行格式，Windows 为 `.exe`。 |
-| OHOS 目标资源 | 沿用 `native-<target>` 放置可随包交付的目标头、CRT、libc、compiler-rt、C++ / unwind 资源；所需外部 SDK 通过正式配置定位。固定资源版本并收集对应许可。 |
+| OHOS 目标资源 | 沿用 `native-<target>` 放置可随包交付的目标头、CRT、libc、compiler-rt、C++ / unwind 资源；所需外部 SDK 通过正式配置定位。保留所选 SDK 的原始清单并收集对应许可。 |
 | Scoop 基础库和 runtime | 沿用 `lib-base-<target>`，仅包含已支持的 base 集合；通过现有 target 安装关系关联 native 资源。首批不新增包含 GUI 的聚合组件。 |
 | Hvigor、OHPM、Node、JRE、ArkTS 编译工具、CMake / Ninja、HDC | 使用宿主可运行的 HarmonyOS 开发工具。它们不属于跨宿主共享的目标数据，不能将本机 macOS SDK 可执行文件复制进 Linux / Windows 包。 |
 

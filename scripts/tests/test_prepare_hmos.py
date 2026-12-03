@@ -3,7 +3,6 @@
 import json
 import sys
 import tempfile
-import tomllib
 import unittest
 from pathlib import Path
 
@@ -11,13 +10,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import package_licenses
 import prepare_hmos
-from build_support import RELEASE_CONFIG
 
 
 class HmosSdkTests(unittest.TestCase):
-    def sdk(self, root):
+    def sdk(self, root, version="26.0.1.121"):
         root.mkdir()
-        version = tomllib.loads(RELEASE_CONFIG.read_text())["targets"][prepare_hmos.TARGET]["sdk"]
         (root / "oh-uni-package.json").write_text(json.dumps({"version": version}))
         for name in [
             "NOTICE.txt",
@@ -67,16 +64,26 @@ class HmosSdkTests(unittest.TestCase):
             prepare_hmos.stage_native_sdk(sdk, destination)
             self.assertEqual((selected / "usr/include/stdio.h").read_text(), "updated stdio")
 
-    def test_rejects_wrong_sdk_version_before_replacing_existing_resources(self):
+    def test_stages_the_selected_sdk_manifest_and_resources_together(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             sdk = self.sdk(root / "SDK")
             destination = root / "installed"
             prepare_hmos.stage_native_sdk(sdk, destination)
-            (sdk / "oh-uni-package.json").write_text(json.dumps({"version": "1.0.0"}))
-            with self.assertRaisesRegex(ValueError, "require SDK"):
-                prepare_hmos.stage_native_sdk(sdk, destination)
-            self.assertEqual((destination / "NOTICE.txt").read_text(), "NOTICE.txt")
+            updated = self.sdk(root / "updated", "27.0.0.1")
+            (updated / "NOTICE.txt").write_text("updated SDK notice")
+            prepare_hmos.stage_native_sdk(updated, destination)
+            manifest = Path("oh-uni-package.json")
+            self.assertEqual(
+                (destination / manifest).read_bytes(), (updated / manifest).read_bytes()
+            )
+            self.assertEqual((destination / "NOTICE.txt").read_text(), "updated SDK notice")
+
+            incomplete = self.sdk(root / "incomplete")
+            (incomplete / "llvm/lib/aarch64-linux-ohos/libunwind.a").unlink()
+            with self.assertRaises(FileNotFoundError):
+                prepare_hmos.stage_native_sdk(incomplete, destination)
+            self.assertEqual((destination / "NOTICE.txt").read_text(), "updated SDK notice")
 
     def test_base_notices_include_runtime_and_prepared_dependency_upstreams(self):
         with tempfile.TemporaryDirectory() as directory:

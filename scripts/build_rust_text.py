@@ -52,6 +52,9 @@ def prepare_locked(args, source, archive, build):
             name: os.environ.get(name)
             for name in (
                 "PATH",
+                "RUSTC",
+                "CARGO_BUILD_RUSTC",
+                "RUSTUP_HOME",
                 "RUSTUP_TOOLCHAIN",
                 "RUSTFLAGS",
                 "CARGO_ENCODED_RUSTFLAGS",
@@ -73,32 +76,31 @@ def prepare_locked(args, source, archive, build):
         return
 
     cargo = shutil.which("cargo")
-    rustc = shutil.which("rustc")
+    rustc = shutil.which(os.environ.get("RUSTC") or os.environ.get("CARGO_BUILD_RUSTC") or "rustc")
     if not cargo or not rustc:
         raise ValueError("preparing the Rust text backend requires Cargo and rustc")
+    rustc = os.path.abspath(rustc)
     configuration = tomllib.loads(RELEASE_CONFIG.read_text())
     version = subprocess.check_output([rustc, "--version"], text=True)
-    if (
-        target_configuration["os"] == "windows"
-        and version.split()[1] != configuration["rust_windows"]
-    ):
-        raise ValueError("Windows text preparation requires Rust " + configuration["rust_windows"])
     rust_sysroot = Path(subprocess.check_output([rustc, "--print=sysroot"], text=True).strip())
     notices = [rust_sysroot / "share/doc/rust" / name for name in NOTICE_FILES]
     for notice in notices:
         if not notice.is_file():
             raise ValueError(f"Rust standard library license document is missing: {notice}")
-    tools = [Path(cargo), Path(rustc)]
-    tools += notices
-    # rustup's selected compiler can change without replacing its proxy binaries.
-    rustup = shutil.which("rustup")
-    if rustup:
-        for name in ("cargo", "rustc"):
-            selected = subprocess.check_output([rustup, "which", name], text=True).strip()
-            tools.append(Path(selected))
-        settings = Path(os.environ.get("RUSTUP_HOME", Path.home() / ".rustup")) / "settings.toml"
-        if settings.exists():
-            tools.append(settings)
+    rust_tools = [Path(cargo), Path(rustc)]
+    tools = [*rust_tools, *notices]
+    # A rustup proxy can keep its timestamp when its backing toolchain changes.
+    for tool in rust_tools:
+        rustup = tool.with_name("rustup" + tool.suffix)
+        if rustup.is_file() and tool.samefile(rustup):
+            settings = (
+                Path(os.environ.get("RUSTUP_HOME") or Path.home() / ".rustup") / "settings.toml"
+            )
+            if settings.is_file() and settings not in tools:
+                tools.insert(0, settings)
+            selected = subprocess.run([rustup, "which", tool.stem], capture_output=True, text=True)
+            if selected.returncode == 0:
+                tools.append(Path(selected.stdout.strip()))
 
     scratch = build / "scratch"
     scratch.mkdir(exist_ok=True)
@@ -116,6 +118,7 @@ def prepare_locked(args, source, archive, build):
     release = configuration["targets"][args.target]
     environment = dict(
         os.environ,
+        RUSTC=rustc,
         TMPDIR=str(scratch),
         TEMP=str(scratch),
         TMP=str(scratch),

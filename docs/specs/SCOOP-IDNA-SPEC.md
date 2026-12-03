@@ -52,7 +52,7 @@ URL 从已解析的 host 组件调用 IDNA；百分号解码和 IP 识别属于 
 
 ## 5. 构建与验收
 
-维护脚本从固定 Rust package 与锁定依赖，为[实现规范](SCOOP-IMPL-SPEC.md)所列的当前完整 target 分别准备 `libscoop_text_backend.a` 和 C 头文件；源码及许可沿 M52 布局交付。目标选择共用静态目录，Darwin AArch64／amd64 的资源分别构建。Windows 使用发行配置固定的 Rust 版本，分别映射到 `x86_64-pc-windows-msvc`、`x86_64-pc-windows-gnu`、`x86_64-pc-windows-gnullvm`，Microsoft COFF archive 以相同的 `.a` 名称发布，各目标产物独立。系统分配与 abort 由所选目标的普通 CRT 提供，不再引入 Rust std 的 ntdll／userenv／ws2_32／dbghelp 依赖集合；Scoop 的展开实现和最终链接器不变。
+维护脚本从固定 Rust package 与锁定依赖，为[实现规范](SCOOP-IMPL-SPEC.md)所列的当前完整 target 分别准备 `libscoop_text_backend.a` 和 C 头文件；源码及许可沿 M52 布局交付。目标选择共用静态目录，Darwin AArch64／amd64 的资源分别构建。各平台使用能编译该 package 且已安装目标标准库的 Rust 工具链。Windows 三种目标分别映射到 `x86_64-pc-windows-msvc`、`x86_64-pc-windows-gnu`、`x86_64-pc-windows-gnullvm`，Microsoft COFF archive 以相同的 `.a` 名称发布，各目标产物独立。系统分配与 abort 由所选目标的普通 CRT 提供，不再引入 Rust std 的 ntdll／userenv／ws2_32／dbghelp 依赖集合；Scoop 的展开实现和最终链接器不变。
 
 release 保持 panic=abort 与 LTO。验收查看实际消费者所需的归档成员和最终链接结果，确认文本后端没有引入 Rust unwind personality；不以未选中 compiler_builtins 成员的符号作为消费者依赖，也不删除归档成员或展开信息来规避链接。此边界支持 GUI／HTTP 闭包同时使用 Scoop、C++ 和 Objective-C 异常机制。
 
