@@ -112,7 +112,8 @@ internal class InputGroupInk(
             props.value.enabled,
             area!!.scope.isHovered,
             focusVisible = props.value.focus.isFocusVisible,
-            invalid = props.value.invalid
+            invalid = props.value.invalid,
+            focused = props.value.focus.isFocusActive
         ),
         SurfaceRole.Input
     )

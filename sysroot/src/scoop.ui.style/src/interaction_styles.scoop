@@ -5,6 +5,7 @@ public class InteractionStyles internal constructor(
     public val hovered: StyleOverride = styleOverride(),
     public val pressed: StyleOverride = styleOverride(),
     public val focused: StyleOverride = styleOverride(),
+    public val focusVisible: StyleOverride = styleOverride(),
     public val disabled: StyleOverride = styleOverride(),
     public val invalid: StyleOverride = styleOverride()
 ) {
@@ -15,7 +16,8 @@ public class InteractionStyles internal constructor(
         if (visual.enabled) {
             if (visual.hovered) result = result.then(hovered)
             if (visual.pressed) result = result.then(pressed)
-            if (visual.focusVisible) result = result.then(focused)
+            if (visual.focused) result = result.then(focused)
+            if (visual.focusVisible) result = result.then(focusVisible)
             if (visual.invalid) result = result.then(invalid)
         } else
             result = result.then(disabled)
@@ -40,6 +42,7 @@ public class InteractionStylesBuilder internal constructor(initial: InteractionS
     public var hovered: StyleOverride = initial.hovered
     public var pressed: StyleOverride = initial.pressed
     public var focused: StyleOverride = initial.focused
+    public var focusVisible: StyleOverride = initial.focusVisible
     public var disabled: StyleOverride = initial.disabled
     public var invalid: StyleOverride = initial.invalid
     public fun hovered(configure: StyleOverrideBuilder.() -> Unit) {
@@ -51,6 +54,9 @@ public class InteractionStylesBuilder internal constructor(initial: InteractionS
     public fun focused(configure: StyleOverrideBuilder.() -> Unit) {
         focused = focused.copy(configure)
     }
+    public fun focusVisible(configure: StyleOverrideBuilder.() -> Unit) {
+        focusVisible = focusVisible.copy(configure)
+    }
     public fun disabled(configure: StyleOverrideBuilder.() -> Unit) {
         disabled = disabled.copy(configure)
     }
@@ -61,6 +67,7 @@ public class InteractionStylesBuilder internal constructor(initial: InteractionS
         hovered,
         pressed,
         focused,
+        focusVisible,
         disabled,
         invalid
     )

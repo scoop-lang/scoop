@@ -61,7 +61,8 @@ internal class SliderThumb(
         area!!.scope.isHovered,
         props.value.pressed,
         area!!.isFocusVisible,
-        invalid = props.value.input.props.invalid
+        invalid = props.value.input.props.invalid,
+        focused = area!!.isFocusActive
     )
     private fun refresh() {
         val input = props.value.input

@@ -100,7 +100,7 @@ private class UiFoundationTest {
             .copy {
                 style { border(Some(Border.all(2.0, Color.Black))) }
                 states {
-                    focused { border(Some(Border.all(3.0, Color.White))) }
+                    focusVisible { border(Some(Border.all(3.0, Color.White))) }
                     invalid { background(Some(Paint(Color.Black))) }
                 }
             }
@@ -144,7 +144,7 @@ private class UiFoundationTest {
     fun `invalid overrides follow focus and disabled ignores active overrides`() {
         val states = interactionStyles {
             hovered { background(Some(Paint(Color.Black))) }
-            focused { background(Some(Paint(Color.White))) }
+            focusVisible { background(Some(Paint(Color.White))) }
             invalid { background(None) }
             disabled { border(None) }
         }

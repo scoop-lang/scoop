@@ -155,6 +155,8 @@ public class ThemeTokensBuilder internal constructor(initial: ThemeTokens) {
     public var sliderThumb: StyleOverride = initial.sliderThumb
     public var sliderThumbStates: InteractionStyles = initial.sliderThumbStates
     public var switchAppearance: SwitchAppearance? = initial.switchAppearance
+    public var sliderTrack: StateColors? = initial.sliderTrack
+    public var sliderRange: StateColors? = initial.sliderRange
 
     public fun glassSurfaces(configure: GlassSurfacesBuilder.() -> Unit): Unit {
         glassSurfaces = glassSurfaces.copy(configure)
@@ -192,6 +194,8 @@ public class ThemeTokensBuilder internal constructor(initial: ThemeTokens) {
         controlThumb = controlThumb,
         sliderThumb = sliderThumb,
         sliderThumbStates = sliderThumbStates,
-        switchAppearance = switchAppearance
+        switchAppearance = switchAppearance,
+        sliderTrack = sliderTrack,
+        sliderRange = sliderRange
     )
 }
