@@ -1,10 +1,10 @@
 # 值类型优化设计
 
-2026-12-03，设计待实现。Scoop 的实参、返回值和捕获在语言层面都是值快照。同一快照的存储字段或整个值可以直接用于后续计算。字段若保存引用，复用的是该引用，读取对象的可变状态、执行 getter 或原子操作仍遵守各自的求值规则。首先统一聚合值的物理调用约定，再消除调用链上的中间副本。
+2026-12-03，五批优化已实现。Scoop 的实参、返回值和捕获在语言层面都是值快照。同一快照的存储字段或整个值可以直接用于后续计算。字段若保存引用，复用的是该引用，读取对象的可变状态、执行 getter 或原子操作仍遵守各自的求值规则。首先统一聚合值的物理调用约定，再消除调用链上的中间副本。
 
 ## 1. 按目标 C ABI 分类聚合参数和结果
 
-普通 Scoop ABI 目前先用大小 ≤ 16 B、对齐 ≤ 8 B 筛选无托管引用的聚合，只有通过筛选才调用目标分类器。普通 Scoop 的间接参数统一记作 `Indirect`，codegen 再按目标选择是否加 `byval`。已有的 C ABI 规划会识别最多四个浮点成员的聚合，也明确区分栈上传值和传副本地址。无需捕获 errno 的普通固定签名 C extern 已经走 `DirectC`。这里要消除的是同一个值在 Scoop 入口与原生调用之间因分类不同而发生的拆装。[Scoop 分类](../../compiler/codegen/abi-plan/src/scoop.rs) · [C 分类](../../compiler/codegen/abi-plan/src/c.rs) · [extern 调用选择](../../compiler/lir-lower/src/externs.rs)
+改动前，普通 Scoop ABI 先用大小 ≤ 16 B、对齐 ≤ 8 B 筛选无托管引用的聚合，只有通过筛选才调用目标分类器。普通 Scoop 的间接参数统一记作 `Indirect`，codegen 再按目标选择是否加 `byval`。已有的 C ABI 规划会识别最多四个浮点成员的聚合，也明确区分栈上传值和传副本地址。无需捕获 errno 的普通固定签名 C extern 已经走 `DirectC`。这里要消除的是同一个值在 Scoop 入口与原生调用之间因分类不同而发生的拆装。[Scoop 分类](../../compiler/codegen/abi-plan/src/scoop.rs) · [C 分类](../../compiler/codegen/abi-plan/src/c.rs) · [extern 调用选择](../../compiler/lir-lower/src/externs.rs)
 
 对已具体化、非零尺寸且无托管引用的普通聚合，用其最终布局直接进入已有目标分类器，移除 Scoop 外层的统一尺寸和对齐门槛。对于具有相同 C 内存表示的 `@CLayout` struct，包括嵌套和具体化后的泛型，等价物理签名位置上的参数和结果应取得与目标 C 编译器相同的传递方式。普通 struct、tuple 及 tagged enum 也可以就自身布局使用这套算法。它们的字段重排、tag 与共享 payload 仍由 Scoop 布局决定，调用分类不会赋予新的 C FFI 资格。标量、ZST、含托管引用的聚合、interface 及 niche 表示走各自已有的 Scoop 规则。C 边界有显式表示转换时仍执行转换。[布局与标量叶](../../compiler/codegen/abi-plan/src/layout.rs) · [C 值投影](../../compiler/lir-lower/src/function/c_storage.rs)
 
@@ -23,7 +23,7 @@ LIR 准备阶段提供准确的 size、alignment、字段偏移、叶类型和 s
 
 ## 2. 复用大值的实参槽和返回槽
 
-现在 LIR lowering 为每个间接实参创建局部槽并写入整值，为每个间接结果另建一槽。嵌套调用可能因此先取得结果，再把它复制到下一次调用。LLVM 已能合并其中一部分。设计让 lowering 在知道最终目的地时直接生成一次写入，并以最终机器码确认实际省掉的搬运。[现有调用 lowering](../../compiler/lir-lower/src/function/call/protocol.rs) · [机器实参组装](../../compiler/codegen/src/function/call/managed/arguments.rs)
+改动前，LIR lowering 为每个间接实参创建局部槽并写入整值，为每个间接结果另建一槽。嵌套调用可能因此先取得结果，再把它复制到下一次调用。LLVM 已能合并其中一部分。设计让 lowering 在知道最终目的地时直接生成一次写入，并以最终机器码确认实际省掉的搬运。[现有调用 lowering](../../compiler/lir-lower/src/function/call/protocol.rs) · [机器实参组装](../../compiler/codegen/src/function/call/managed/arguments.rs)
 
 ### 实参槽
 
@@ -67,13 +67,13 @@ LIR 准备阶段提供准确的 size、alignment、字段偏移、叶类型和 s
 
 **第 3 批，跨未内联的直调按字段传参。** 对目标唯一且有可用正文的调用，若值形参只读取若干存储字段且可省去整值搬运，复用已有按字段生成私有入口的做法。调用者在原求值点取得所需字段，保留构造、getter 及其他实参的副作用和异常。公开入口、函数值和动态分派仍可接收完整值。整值外传或取址的调用走原入口。[已有私有入口](../../compiler/mir-lower/src/optimization/field_readers.rs)
 
-**第 4 批，在实际取址的路径上物化快照。** 当前任一 `addressOf` 都会要求整个局部保留存储。改为在首次可观察其地址的路径建立该 binding 的独立存储，同一 binding 的后续取址始终取得同一地址。在可能经该地址写入后，从槽重新载入，并按正常与异常后继合流。地址跨回边或别名无法界定时，继续使用覆盖其完整可观察期的局部槽。热路径只读字段时可以一直使用寄存器。[局部用途分析](../../compiler/mir-lower/src/optimization/value_fields/uses.rs)
+**第 4 批，在实际取址的路径上物化快照。** 改动前，任一 `addressOf` 都会要求整个局部保留存储。改为在首次可观察其地址的路径建立该 binding 的独立存储，同一 binding 的后续取址始终取得同一地址。在可能经该地址写入后，从槽重新载入，并按正常与异常后继合流。地址跨回边或别名无法界定时，继续使用覆盖其完整可观察期的局部槽。热路径只读字段时可以一直使用寄存器。[局部用途分析](../../compiler/mir-lower/src/optimization/value_fields/uses.rs)
 
 **第 5 批，让逃逸闭包按字段保存值快照。** 对合法按值捕获的 `val`、参数或值类型 `this`，在函数值创建时保存正文真正读取的存储字段。当前规范还保证嵌套托管引用保活到闭包不可达，因此可以省去未用的无引用部分。未读的托管引用仍须保活，只有已有强引用能保证同一对象的同等生命期时才可合并。调用 getter、读取引用对象的可变状态和原子操作仍在原执行点。需要观察整值、地址或无法消费同一布局的环境使用整值捕获。由具体化正文确定私有环境的投影，使构造、invoke、适配入口、类型描述与扫描布局一致。共享泛型环境的投影与调用者热度及 debug／release 选择无关。[捕获规则](../specs/SCOOP-SPEC.md#813-捕获与局部函数) · [现有环境字段](../../compiler/mir-lower/src/closures/lambdas.rs)
 
-## 4. 需要更新的规范
+## 4. 规范更新
 
-| 规范 | 拟更新的条款 |
+| 规范 | 本次更新的条款 |
 | --- | --- |
 | 语言规范 §3.3、§4.4、§4.5、§8.5.3、§13.7 | 明确按值复制和副本更新定义可观察的快照、求值时机及独立可写 place。允许复用物理字段或槽，并用后续实参改写先前来源、方法内对 `this` 取址说明边界。[值传递](../specs/SCOOP-SPEC.md#33-参数传递receiver-与-this) · [可寻址存储](../specs/SCOOP-SPEC.md#137-值副本与可寻址存储) |
 | 语言规范 §8、§8.8 | 定义返回表达式只求值一次、结果按值形成快照、仅正常返回才提交。具名局部和直接构造遵循同一返回语义，`finally` 可覆盖待返回动作。具体的 RVO、转发和受限 NRVO 保证引用实现规范 §2.3～§2.5。[函数](../specs/SCOOP-SPEC.md#8-函数) · [跳转表达式](../specs/SCOOP-SPEC.md#88-跳转表达式) |
@@ -86,7 +86,7 @@ LIR 准备阶段提供准确的 size、alignment、字段偏移、叶类型和 s
 
 1. **用独立的目标 C 编译器验证 ABI。** 对每个 ABI 家族比较 C 与 Scoop 的参数、返回、LLVM 属性及目标机器码。用独立编译的 C 函数改变字段后返回，并通过既有 C 回调入口做反向互调。比较嵌套 HFA、同尺寸的混合字段、带 padding 与 packed 未对齐字段、16 B 对齐、小整数与浮点特殊位型。用前置参数耗尽整数或浮点寄存器，并单列隐藏 `sret` 与后续参数的组合。分别检查 DirectC 对真实 C 符号的调用与需要 `captureErrno` 的路径。[已有实机互调](../../tests/fixtures/compiler-correctness/direct-c/linux-aapcs64) · [跨产物 C 调用](../../tests/fixtures/compiler-correctness/direct-c/artifacts)
 
-2. **用真实库和同形自定义值做对照。** 图形库的 `Rect` 是 32 B、四个 `Double`，覆盖 ARM64 的 HFA。沿 `CanvasGeometry.toWindow` 到 C 的实际调用检查参数和返回。48 B、六个 `Double` 的 `Transform` 覆盖更大的普通聚合，在构造、组合和返回链上检查槽转发。为两种形状各用不同声明的用户类型重复验证，另用同为 32 B 的非 HFA 覆盖不同分类。这些名称只出现在验收用例。已用 Clang 22.1.8 交叉编译等形 C 声明，确认上述 ARM64 签名、SysV 的栈上 `byval` 和 Win64 的副本指针。Scoop 端的收益在实现后测量。[图形值定义](../../sysroot/src/scoop.graphics/src/geometry/values.scoop) · [实际 C 边界](../../sysroot/src/scoop.graphics/src/native/geometry.scoop)
+2. **用真实库和同形自定义值做对照。** 图形库的 `Rect` 是 32 B、四个 `Double`，覆盖 ARM64 的 HFA。沿 `CanvasGeometry.toWindow` 到 C 的实际调用检查参数和返回。48 B、六个 `Double` 的 `Transform` 覆盖更大的普通聚合，在构造、组合和返回链上检查槽转发。为两种形状各用不同声明的用户类型重复验证，另用同为 32 B 的非 HFA 覆盖不同分类。这些名称只出现在验收用例。已用 Clang 22.1.8 交叉编译等形 C 声明，确认上述 ARM64 签名、SysV 的栈上 `byval` 和 Win64 的副本指针。Scoop 端的实测结果见第 6 节。[图形值定义](../../sysroot/src/scoop.graphics/src/geometry/values.scoop) · [实际 C 边界](../../sysroot/src/scoop.graphics/src/native/geometry.scoop)
 
 3. **验证快照、异常与 GC。** 在正常结果、后续实参抛出、callee 抛出和 finally 观察旧值四种路径核对求值顺序。让具名返回在 `finally` 中遇到三种情况，分别为经先前取得的指针改写局部后正常退出、改为返回另一值、改为抛出。核对调用者分别收到原快照、替代值、异常，第三种路径上的赋值目标仍是旧值。令 C 修改按值收到的形参，检查两个同时传入的逻辑副本各自独立。覆盖同一 binding 重复取址和可写 FFI 后的读取。含引用用例在后续实参、调用和正常／异常后继触发定向 moving／minor GC，对照机器根表并实际读取搬迁后的字段。对压缩的闭包核对环境大小和扫描偏移，覆盖重复调用、可变引用对象及仅用于保活的嵌套引用。[求值顺序专测](../../tests/fixtures/compiler-correctness/evaluation-order/aggregate-calls) · [字段根专测](../../tests/fixtures/compiler-correctness/optimization/lowering/value-field-roots)
 
@@ -95,3 +95,47 @@ LIR 准备阶段提供准确的 size、alignment、字段偏移、叶类型和 s
 5. **验证其他优化的机器效果。** 在保留间接入口和共享泛型的用例中，核对私有入口只接收所需字段，未取址的热路径消除整值落栈。统计整值 load/store、展开的块复制、栈帧和实参搬运字节，单列 ABI 要求的出参栈复制和寄存器 spill。若基线 LLVM 已生成同样的机器码，记录为已有优化。[按字段调用专测](../../tests/fixtures/compiler-correctness/optimization/calls/field-readers)
 
 6. **比较原生性能。** 每批以其上一步为基线，相同工具链、输入、release 配置和结果校验，预热后交错运行，记录中位数、离散程度及最终 text 大小。分别测试实参／结果转发链、只读少数字段的保留调用、冷分支取址和逃逸闭包，区分 ABI 对齐与后续优化的增量。本机 AArch64 完成本机正确性和原生对照，并可检查其他目标的静态 IR／汇编。x86_64 的性能数据取自 nuc12 的原生 Linux，分别标明 GNU／musl。其他目标记录实际完成的交叉静态检查或原生互调，模拟执行数据不计入原生收益。[小值基准](../../tests/benchmarks/small-values/README.md) · [FFI 基准](../../tests/benchmarks/ffi/README.md)
+
+## 6. 实现与验证记录
+
+普通固定签名 C extern 和 C 函数指针原本已能直接调用真实 C 入口。本次让等价的 Scoop 聚合签名使用同一套目标分类，并把已求值的参数槽和结果目的地传给该入口。`captureErrno` 桥可从对齐、同型且稳定的既有槽读取参数。生成的 C 代码在调用前清零 errno，在调用后立即保存它。静态 `@NoGC` 回调仍由 trampoline 保存和恢复浮点环境，通过地址转发参数与结果。有托管上下文的回调还要执行线程进入、GC 和闭包调用协议。进一步省掉静态回调的存储适配，须核对整条物理签名及表示转换，并保留浮点环境边界。[C 调用 lowering](../../compiler/lir-lower/src/function/call/native_c.rs) · [errno 桥](../../compiler/codegen/src/c_bridge/outbound.rs) · [回调入口](../../compiler/codegen/src/c_bridge.rs)
+
+- Apple M4 Pro 原生的 debug／release 跨 Cone 互调覆盖独立 C 修改两个按值副本、C 回调 Scoop 并返回嵌套四 `Double` 聚合、返回聚合时获取 errno。实际图形库用例通过了变换和裁剪后的精确像素与矩形坐标断言。[跨 Cone 互调](../../tests/fixtures/compiler-correctness/direct-c/artifacts) · [图形库测试](../../sysroot/src/scoop.graphics/tests/drawing.scoop)
+- 在 AArch64 的 release 目标对象中，`CanvasGeometry.toWindow(Rect)` 调用真实的 `scoop_graphics_geometry_rect_map`。矩形通过 d0–d3 传递与返回。该 Scoop 函数从 288 B 减到 280 B，固定栈帧从 272 B 减到 160 B，直接以 sp 为基址的装载或存储指令由 30 条减到 18 条。`Transform.then` 从 368 B 减到 292 B。同形用户类型也经过相同分类。[图形原生边界](../../sysroot/src/scoop.graphics/src/native/geometry.scoop) · [用户类型基准](../../tests/benchmarks/value-snapshots/provider/src/values.scoop)
+- 小值返回按分量转发。48 B 工厂的直接返回和带字段检查的具名返回共用调用者传入的结果地址。对同一 48 B 值连续调用两个未知入口时，允许 callee 写入的目标仅在最后一次调用交出原槽，SysV 可两次复用同一个稳定的 byval 源。测试还覆盖 finally 改写、替代返回和抛出、同一 binding 的可写别名、冷路径及回边。[结果与实参槽](../../tests/fixtures/compiler-correctness/small-values/artifacts) · [地址观察](../../tests/fixtures/compiler-correctness/optimization/lowering/value-address)
+- 逃逸闭包的一个用例从 72 B 减到 48 B，保留偏移 24、32 的两个托管引用，另一个泛型用例从 56 B 减到 32 B，保留偏移 24 的引用。debug／release 均在 moving／minor GC 后调用闭包，并核对 getter 的求值次数、原子字段的当前值和对象身份。[闭包布局与行为](../../tests/fixtures/compiler-correctness/optimization/lowering/value-snapshots)
+- Clang 22.1.8 对 Darwin ARM64、AAPCS64、SysV AMD64 和 Win64 四个家族生成了独立的 LLVM IR 和汇编。检查 32 B HFA／同尺寸混合字段、48 B 聚合、padding、packed、16 B 对齐，以及寄存器耗尽和隐藏结果参数。Scoop 的 ABI 单测直接断言分量、按值栈传递、私有副本对齐和整条签名的寄存器分配。Win64 后端还检查 statepoint 重写前后的 `sret`、16 B 对齐的实际副本，并发射三种 Windows profile 的对象。[Win64 后端测试](../../compiler/codegen/src/tests/scoop_abi/windows.rs) · [目标分类测试](../../compiler/codegen/abi-plan/src/aggregate/tests.rs) · [完整签名测试](../../compiler/codegen/abi-plan/src/tests.rs)
+
+nuc12 的 Core i7-12700H 在 x86_64 Linux 上分别运行 GNU 动态链接和 musl 静态链接的程序。每个环境共通过 14 项定向测试、19 个变体和 104 次子进程调用，含双向 C 聚合互调、errno 回调、最后一次实参槽转发、字段投影和搬迁后的读取。[互调](../../tests/fixtures/compiler-correctness/direct-c/artifacts) · [GC 字段根](../../tests/fixtures/compiler-correctness/optimization/lowering/value-field-roots)
+
+导入成员和值类型的四个跨产物用例也改用独立 C 调用方。测试将函数声明绑定到实际发布的 Scoop 符号，由目标 C 编译器决定 24 B 三字段结构体的调用方式。此前测试手写 LLVM 调用，把 SysV 的 `byval` 属性也用于了 AArch64。[导入成员的原生调用方](../../tests/fixtures/language/imported-members/runtime.c) · [导入结构体的原生调用方](../../tests/fixtures/language/imported-struct-values/runtime.c)
+
+最终 Rust workspace 通过 6,551 项测试，另有 3 项标为忽略。fixture runner 自身的 86 项测试中，82 项通过、4 项按平台跳过。本机完整 fixture 发现 4,382 项，适用于 macOS 的 4,350 项全部通过，另外 32 项有目标平台限制。首次全跑后，对 33 个失败项用配套的 15.0 原生库、开发 sysroot 与修正后的测试重新验证。最终覆盖 4,615 个变体、13,754 次子进程调用和 39 个 golden 检查。复核内容包括原生调用方、异常路径共享快照的实际根、现有常量折叠和循环入口 poll，以及发行部署版本。[测试入口](../../tests/fixture_runner/README.md)
+
+独立 provider／consumer 基准使用同一份源码、release 目标代码与独立编译的 C 静态库。`compare.py build` 接受对应版本的工具目录、sysroot、目标、C 编译器和工作目录。`compare.py measure --before … --after … --case … --runs 11` 先各预热一次，再交错执行两份程序并校验每次输出。每批与直接前一批对照，远端固定同一颗逻辑 CPU。基线为 `021d30a76`，五批依次为 `9689eaec0`、`b0420086b`、`47fabbfbb`、`cf3dd58a3`、`4be102491`。补充最后一次使用分析后，三种环境中面向各自目标的最终基准可执行文件均与第五批逐字节相同。六字段转发用例在每次迭代中调用独立 C 对象里的 `advance_six`，按值传入并返回 48 B。早期纯算术版本的调用已被 LLVM 内联成标量循环，因此采用保留 C 调用的版本测量转发。固定迭代数为 80,000,002，闭包用例为 10,000,000 次创建并轮换保留 64 个实例。[复现脚本与工作负载](../../tests/benchmarks/value-snapshots/compare.py)
+
+下表列出端到端耗时中位数与四分位距（括号内），单位为毫秒。耗时变化按未取整的中位数计算，负值表示更快。text 列为最终可执行文件代码段的字节数。
+
+| 平台 | 单独变更与工作负载 | 变更前 ms（IQR） | 变更后 ms（IQR） | 耗时变化 | text B（前 → 后） |
+| --- | --- | ---: | ---: | ---: | ---: |
+| M4 Pro | 聚合 ABI，四 Double 往返 C | 530.25（4.26） | 111.48（7.45） | -79.0% | 184,584 → 184,500 |
+| M4 Pro | 实参／结果槽，六 Double 往返 C | 797.78（5.79） | 665.51（7.06） | -16.6% | 184,500 → 184,468 |
+| M4 Pro | 字段入口，递归读取两个字段 | 303.27（1.93） | 367.36（4.68） | +21.1% | 184,468 → 184,388 |
+| M4 Pro | 冷路径取址，每 4096 次一次 | 56.64（0.36） | 56.76（0.37） | +0.2% | 184,388 → 184,388 |
+| M4 Pro | 逃逸闭包，轮换保存 | 63.12（1.06） | 49.59（0.82） | -21.4% | 184,388 → 184,372 |
+| nuc12 GNU | 聚合 ABI，四 Double 往返 C | 1256.52（30.07） | 1256.54（5.06） | ≈0.0% | 265,409 → 265,409 |
+| nuc12 GNU | 实参／结果槽，六 Double 往返 C | 1306.69（10.15） | 1185.14（4.06） | -9.3% | 265,409 → 265,377 |
+| nuc12 GNU | 字段入口，递归读取两个字段 | 1397.22（18.70） | 220.59（1.87） | -84.2% | 265,377 → 265,201 |
+| nuc12 GNU | 冷路径取址，每 4096 次一次 | 70.45（3.00） | 70.49（0.03） | +0.1% | 265,201 → 265,201 |
+| nuc12 GNU | 逃逸闭包，轮换保存 | 97.49（1.81） | 86.13（0.28） | -11.6% | 265,201 → 265,201 |
+| nuc12 musl | 聚合 ABI，四 Double 往返 C | 1264.10（4.65） | 1256.54（34.48） | -0.6% | 333,614 → 333,614 |
+| nuc12 musl | 实参／结果槽，六 Double 往返 C | 1275.04（33.58） | 1101.83（19.30） | -13.6% | 333,614 → 333,550 |
+| nuc12 musl | 字段入口，递归读取两个字段 | 1398.15（17.57） | 210.73（1.01） | -84.9% | 333,550 → 333,422 |
+| nuc12 musl | 冷路径取址，每 4096 次一次 | 70.53（7.00） | 70.55（7.18） | ≈0.0% | 333,422 → 333,422 |
+| nuc12 musl | 逃逸闭包，轮换保存 | 99.23（18.37） | 86.91（1.98） | -12.4% | 333,422 → 333,422 |
+
+M4 的四 Double 往返 C 用时下降 79.0%。SysV 将同样的 32 B 普通结构体放在栈上，GNU 和 musl 在各自 ABI 变更前后的完整二进制均逐字节相同。六 Double 用例在 M4、GNU、musl 上分别下降 16.6%、9.3%、13.6%。在 M4 的 C 调用处，转发结果地址后，栈帧从 128 B 减到 64 B，省去返回后的 48 B 复制。GNU 和 musl 的对象均保留对 `advance_six` 的调用，并把收到的隐藏结果地址传给它。
+
+两字段递归调用在 nuc12 GNU、musl 上分别下降 84.2%、84.9%，在 M4 上增加 21.1%。M4 调用者的循环体省去每次 48 B 的整值写入，直接传递两个浮点寄存器，栈帧从 144 B 减到 64 B。递归入口仍需保存和恢复寄存器。
+
+三个环境的冷取址用例在各自变更前后的完整二进制均逐字节相同，计时差异归为运行波动。逃逸闭包在 M4、GNU、musl 上的中位耗时分别下降 21.4%、11.6%、12.4%，其中 musl 基线的四分位距为 18.37 ms。
