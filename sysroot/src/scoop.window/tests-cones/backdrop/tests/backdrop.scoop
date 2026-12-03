@@ -103,9 +103,16 @@ private class BackdropProbe : ApplicationHandler {
     }
 
     private fun tick() {
-        ticks += 1
-        assertTrue(ticks < 160, Some(f"backdrop stage ${stage} did not complete"))
         val target = window!!
+        ticks += 1
+        assertTrue(
+            ticks < 160,
+            Some(
+                f"backdrop stage ${stage} did not complete: frames=${acceptedFrames}/${
+                    requiredFrames
+                }, visible=${target.isVisible}, occluded=${target.isOccluded}"
+            )
+        )
         if (acceptedFrames < requiredFrames || target.metrics == None) {
             schedule()
             return
