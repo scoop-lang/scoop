@@ -156,7 +156,7 @@ pub enum GeneratedCallableKey {
     },
     FieldReader {
         cone: crate::ConeIdentity,
-        function: PersistentFunctionId,
+        function: CallableMaterialization,
     },
     TestEntry {
         cone: crate::ConeIdentity,

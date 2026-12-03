@@ -19,3 +19,9 @@ public fun readRemote(p: Remote, depth: Long): String {
     if (depth == 0L) return p.text
     return readRemote(p, depth - 1L)
 }
+
+public struct Sample<T>(val ignored: Long, val result: T, val more: Long, val tail: Long)
+public fun readPart(depth: Long, value: Sample<String>): String {
+    if (depth == 0L) { gcCollect(); return value.result }
+    return readPart(depth - 1L, value)
+}

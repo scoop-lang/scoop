@@ -117,7 +117,7 @@ fn all_generated_callable_records_round_trip_and_resolve() {
     let keys = vec![
         GeneratedCallableKey::FieldReader {
             cone: crate::ConeIdentity::expected(),
-            function: PersistentFunctionId::expected(),
+            function: source_callable,
         },
         GeneratedCallableKey::TestEntry {
             cone: crate::ConeIdentity::expected(),

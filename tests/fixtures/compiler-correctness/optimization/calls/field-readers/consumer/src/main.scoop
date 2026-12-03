@@ -32,6 +32,10 @@ fun nestedLocal(s: String, depth: Long): String {
 fun opaqueConstructor(s: String, depth: Long): String = readRemote(Remote(s), depth)
 fun freshSaved(s: String, depth: Long) { save(Pair<String>(31L, s), depth) }
 fun freshNested(s: String, depth: Long) { retain(Pair<String>(42L, s), depth) }
+var seen: Long = 0L
+fun countField(n: Long): Long { seen = seen * 10L + n; return n }
+fun valueReader(s: String, depth: Long): String =
+    readPart(depth, Sample<String>(countField(1L), s, countField(2L), countField(3L)))
 fun main(args: Array<String>): Int {
     val s = f"root-${args.size}"
     val depth = args.size + 3L
@@ -50,6 +54,9 @@ fun main(args: Array<String>): Int {
     inner.x = 81L
     if (when (published) { case Some(val v) -> v.x != 81L; case None -> true }) return 8
     if (nestedLocal(s, depth) !== s || opaqueConstructor(s, depth) !== s || constructions != 1L) return 9
+    if (valueReader(s, depth) !== s || seen != 123L) return 10
+    val full: (Long, Sample<String>) -> String = ::readPart
+    if (full(1L, Sample<String>(0L, s, 0L, 0L)) !== s) return 11
     println("field readers")
     return 0
 }

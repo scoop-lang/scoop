@@ -120,7 +120,7 @@ pub enum DecodedGeneratedCallableKey {
     },
     FieldReader {
         cone: DecodedPersistentId<crate::ConeIdentity>,
-        function: DecodedPersistentId<PersistentFunctionId>,
+        function: DecodedCallableMaterialization,
     },
     TestEntry {
         cone: DecodedPersistentId<crate::ConeIdentity>,
@@ -221,7 +221,9 @@ impl DecodedGeneratedCallableKey {
             }
             Self::FieldReader { cone, function } => GeneratedCallableKey::FieldReader {
                 cone: resolve_id(resolver, cone)?,
-                function: resolve_id(resolver, function)?,
+                function: function
+                    .resolve(resolver)
+                    .map_err(GeneratedCallableResolutionError::Reference)?,
             },
             Self::TestEntry { cone } => GeneratedCallableKey::TestEntry {
                 cone: resolve_id(resolver, cone)?,
@@ -399,7 +401,7 @@ impl WireDecode for DecodedGeneratedCallableKey {
                 expect_sum_length(decoder, fields, 3)?;
                 Ok(Self::FieldReader {
                     cone: decoder.field(1, DecodedPersistentId::decode)?,
-                    function: decoder.field(2, DecodedPersistentId::decode)?,
+                    function: decoder.field(2, DecodedCallableMaterialization::decode)?,
                 })
             }
             17 => decode_id_variant(decoder, fields, |cone| Self::TestEntry { cone }),

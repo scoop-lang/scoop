@@ -17,7 +17,9 @@ for name in ("freshLocal", "freshAcross", "nestedLocal"):
 for name in ("freshReturned", "freshSaved", "freshNested", "opaqueConstructor"):
     assert "ClassAlloc" in body(name), name
 workers = [part for part in functions if ".$fields @" in part.splitlines()[0]]
-assert len(workers) == 2
+assert len(workers) == 3
+assert any(": Sample" not in part.splitlines()[0] and ": Long" in part.splitlines()[0] and ": String" in part.splitlines()[0] for part in workers)
+assert "Sample" not in body("valueReader").split(" direct ")[-1].splitlines()[0]
 for part in workers:
     header = part.splitlines()[0]
     assert ": Pair" not in header
