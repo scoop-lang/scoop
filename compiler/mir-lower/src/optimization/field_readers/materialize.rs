@@ -6,7 +6,7 @@ use scoop_identity::{
     SyntheticLocalRole,
 };
 
-use super::{LocalValueRegistry, Reader, Site, forwards_object, index, mir, statement_call_mut};
+use super::{LocalValueRegistry, Reader, Site, forwards_parameter, index, mir, statement_call_mut};
 
 impl Reader {
     pub(super) fn create(
@@ -42,10 +42,7 @@ impl Reader {
         for (_, block) in function.body.blocks.iter_mut() {
             for statement in &mut block.statements {
                 if let Some(call) = statement_call_mut(statement)
-                    && matches!(call.target, mir::CallTarget::Direct(callee) if callee == self.callee)
-                    && self.parameters.iter().enumerate().all(|(i, p)| {
-                        p.is_none() || forwards_object(call, self.callee, i, originals[i].local)
-                    })
+                    && forwards_parameter(call, self.callee, &originals, &self.parameters)
                 {
                     self.project_args(call);
                     call.target = mir::CallTarget::Direct(mir::Callee::User(worker));

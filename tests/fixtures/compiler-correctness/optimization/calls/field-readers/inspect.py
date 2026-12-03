@@ -17,12 +17,21 @@ for name in ("freshLocal", "freshAcross", "nestedLocal"):
 for name in ("freshReturned", "freshSaved", "freshNested", "opaqueConstructor"):
     assert "ClassAlloc" in body(name), name
 workers = [part for part in functions if ".$fields @" in part.splitlines()[0]]
-assert len(workers) == 3
-assert any(": Sample" not in part.splitlines()[0] and ": Long" in part.splitlines()[0] and ": String" in part.splitlines()[0] for part in workers)
+assert len(workers) == 4
+assert any(
+    ": Sample" not in part.splitlines()[0]
+    and ": Long" in part.splitlines()[0]
+    and ": String" in part.splitlines()[0]
+    for part in workers
+)
 assert "Sample" not in body("valueReader").split(" direct ")[-1].splitlines()[0]
 for part in workers:
     header = part.splitlines()[0]
     assert ": Pair" not in header
     target = re.search(r"@fn(\d+)\(", header)[1]
     assert f"= @fn{target} direct" in part
-    assert "FieldAccess" not in part
+    if header.startswith("  fun partial.$fields"):
+        assert "(ignored: Long, more: Long, next: Sample<String>, depth: Long)" in header
+        assert re.findall(r"FieldAccess (\d+)", part) == ["2"]
+    else:
+        assert "FieldAccess" not in part

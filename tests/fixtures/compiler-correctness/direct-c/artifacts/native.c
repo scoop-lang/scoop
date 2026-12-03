@@ -1,5 +1,6 @@
 #include "../../../language/direct-c/native.h"
 #include <assert.h>
+#include <errno.h>
 
 typedef struct { int64_t value; } Word;
 typedef struct { Hfa4 value; } NestedHfa;
@@ -18,4 +19,15 @@ Big m34_scoop_copies(Big first, Big second) {
     written->a = first.a + 7;
     second.e += first.a - second.a;
     return second;
+}
+
+NestedHfa m34_invoke_nested(NestedHfa (*callback)(NestedHfa), NestedHfa value) {
+    NestedHfa returned = callback(value);
+    assert(returned.value.b == value.value.b + 4 && returned.value.c == value.value.c);
+    return returned;
+}
+Hfa4 m34_capture_hfa(Hfa4 value) {
+    value.b += 3;
+    errno = 29;
+    return value;
 }

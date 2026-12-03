@@ -139,6 +139,22 @@ impl Reader {
         if parameters.iter().all(Option::is_none) {
             return None;
         }
+        // A recursive call can forward some original parameters and replace
+        // others. Repeating a compound replacement could repeat its effects.
+        for (_, block) in function.body.blocks.iter() {
+            for statement in &block.statements {
+                if let mir::StatementKind::Call(effect) = &statement.kind {
+                    let call = super::call(effect);
+                    if forwards_parameter(call, callee, &function.params, &parameters)
+                        && call.args.iter().zip(&parameters).any(|(arg, projection)| {
+                            projection.is_some() && !matches!(arg.kind, mir::ExprKind::Local(_))
+                        })
+                    {
+                        return None;
+                    }
+                }
+            }
+        }
         let exact = |ty: &mir::Type| {
             module
                 .meta
@@ -182,6 +198,21 @@ fn forwards_object(
             .args
             .get(position)
             .is_some_and(|arg| is_local(arg, local))
+}
+
+fn forwards_parameter(
+    call: &mir::Call,
+    target: mir::Callee,
+    originals: &[mir::Param],
+    projections: &[Option<Projection>],
+) -> bool {
+    originals
+        .iter()
+        .zip(projections)
+        .enumerate()
+        .any(|(i, (param, projection))| {
+            projection.is_some() && forwards_object(call, target, i, param.local)
+        })
 }
 
 fn statement_call_mut(statement: &mut mir::Statement) -> Option<&mut mir::Call> {

@@ -1,0 +1,61 @@
+package dev.values.bench.app
+import dev.values.bench.api.*
+
+fun relay(value: Six): Six = stepSix(value)
+fun abi(n: Long): Long {
+    var value = Four(0.0, 1.0, 2.0, 3.0)
+    var i = 0L
+    while (i < n) { value = stepFour(value); i += 1L }
+    return (value.a + value.d).toLong()
+}
+fun slots(n: Long): Long {
+    var value = Six(0.0, 1.0, 2.0, 3.0, 4.0, 5.0)
+    var i = 0L
+    while (i < n) { value = relay(value); i += 1L }
+    return (value.a + value.f).toLong()
+}
+fun reads(n: Long): Long {
+    var sum = 0.0
+    var i = 0L
+    while (i < n) {
+        sum += projected(3L, Six(i.toDouble(), 1.0, 2.0, 3.0, 4.0, 5.0))
+        i += 1L
+    }
+    return sum.toLong()
+}
+fun addresses(n: Long): Long {
+    var sum = 0.0
+    var i = 0L
+    while (i < n) {
+        sum += coldRead(Six(i.toDouble(), 1.0, 2.0, 3.0, 4.0, 5.0), i % 4096L == 0L)
+        i += 1L
+    }
+    return sum.toLong()
+}
+fun closures(n: Long): Long {
+    val zero: () -> Double = { 0.0 }
+    val ring = MutableArray<() -> Double>(64L) { _ -> zero }
+    var sum = 0.0
+    var i = 0L
+    while (i < n) {
+        val slot = i % 64L
+        sum += ring[slot]()
+        ring[slot] = capture(Six(i.toDouble(), 1.0, 2.0, 3.0, 4.0, 5.0))
+        i += 1L
+    }
+    var j = 0L
+    while (j < 64L) { sum += ring[j](); j += 1L }
+    return sum.toLong()
+}
+fun main(args: Array<String>) {
+    val n = 2000000L + args.size
+    val result = when (args[1L]) {
+        "abi" -> abi(n)
+        "slots" -> slots(n)
+        "fields" -> reads(n)
+        "address" -> addresses(n)
+        "closure" -> closures(n / 8L)
+        else -> -1L
+    }
+    println(result)
+}

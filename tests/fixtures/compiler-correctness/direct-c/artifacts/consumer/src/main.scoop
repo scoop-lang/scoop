@@ -5,6 +5,8 @@ import dev.m34.m34.direct.Big
 import dev.m34.m34.direct.Transform
 import dev.m34.m34.direct.Worker
 import dev.m34.m34.direct.leaf
+import dev.m34.m34.direct.captureHfa
+import dev.m34.m34.direct.invokeNested
 import dev.m34.m34.direct.scoopHfa
 import dev.m34.m34.direct.scoopCopies
 import dev.m34.m34.direct.safe
@@ -14,6 +16,11 @@ import dev.m34.m34.direct.large
 import dev.m34.m34.direct.retained
 import dev.m34.m34.direct.wrapped
 
+@NoGC
+fun reverse(value: Wrap<Hfa4>): Wrap<Hfa4> {
+    val h = value.value
+    return Wrap(Hfa4(h.a, h.b + 4.0, h.c, h.d))
+}
 class Cell(val value: Int)
 fun check(value: Boolean) { if (!value) { throw IllegalStateException() } }
 fun dispatch(worker: Transform, value: Hfa4): Hfa4 = worker.apply(value)
@@ -22,6 +29,10 @@ fun main() {
     val source = Hfa4(1.25, 2.25, 3.25, 4.25)
     @Unsafe {
         check(scoopHfa(Wrap(source)).value.a == 3.25 && source.a == 1.25)
+        val callback: FunPtr<(Wrap<Hfa4>) -> Wrap<Hfa4>> = ::reverse
+        check(invokeNested(callback, Wrap(source)).value.b == 6.25 && source.b == 2.25)
+        val (output, error) = captureHfa(source)
+        check(output.b == 5.25 && source.b == 2.25 && error == 29)
         val original = Big(1L, 2L, 3L, 4L, 5L)
         val copied = scoopCopies(original, original)
         check(copied.e == 12L && copied.a == 1L && original.e == 5L)

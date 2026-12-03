@@ -1,17 +1,26 @@
-class Cell(var number: Long)
+var reads: Int = 0
+class Cell(var number: Long) {
+    val delta = AtomicInt(0)
+    val current: Long get() {
+        reads += 1
+        return number + delta.load(MemoryOrder.Acquire).toLong()
+    }
+}
 struct Keep(val ignored: Cell, val pad: Long)
 struct Packet(val observed: Cell, val keep: Keep, val a: Long, val b: Long, val c: Long)
-fun capture(p: Packet): () -> Long = { p.observed.number + p.a }
+fun capture(p: Packet): () -> Long = { p.observed.current + p.a }
 struct Quad<T>(val first: T, val a: Long, val b: Long, val c: Long)
 fun <T> captureFirst(value: Quad<T>): () -> T = { value.first }
 @Unsafe fun main() {
     val c = Cell(4L)
     val fn = capture(Packet(c, Keep(Cell(77L), 19L), 3L, 11L, 22L))
     val generic = captureFirst(Quad(c, 1L, 2L, 3L))
+    if (reads != 0) throw IllegalStateException()
     gcCollect()
     if (fn() != 7L || generic() !== c) throw IllegalStateException()
     c.number = 14L
+    c.delta.store(2, MemoryOrder.Release)
     gcCollect()
-    if (fn() != 17L || generic().number != 14L) throw IllegalStateException()
+    if (fn() != 19L || generic().number != 14L || reads != 2) throw IllegalStateException()
     println("capture snapshots")
 }
