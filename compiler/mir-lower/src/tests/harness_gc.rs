@@ -57,6 +57,7 @@ impl Harness {
             let type_params = type_params.into_iter().map(type_param).collect();
             let id = self.functions.alloc(hir::Function {
                 signature: hir::CallableSignature {
+                    inline_hint: false,
                     context_parameters: Vec::new(),
                     release_callability: Default::default(),
                     name: name.to_string(),

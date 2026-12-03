@@ -40,3 +40,5 @@ code-actions 的编辑附带本次 buffer 版本 1；它不是磁盘文件的持
 客户端发送 initialize/initialized，必要时发送 didOpen，再执行查询。diagnostics 使用已有 publishDiagnostics；文档查询等待同一版本的诊断，防止将缺失项目误报为“没有类型”。读取服务器通知和响应使用已有 lsp-server 协议实现。结束时发送 shutdown/exit 并回收自己启动的子进程，异常路径也释放管道与进程。
 
 缺少 lock 时由现有 PM 解析入口初始化，`auto` 初始化生产图。已有 lock 时离线取得已锁定的依赖 metadata，需补充测试图时可运行 `scoop pm resolve --purpose test`。缺失源码、目标库或无效配置会以实际诊断说明。
+
+以父 Cone 作为 `--project` 查询 `[[examples]]` 或 `[[test-cones]]` 内的文件时，`auto` 会按打开文件的角色补齐该子项目缺少的生产或测试图。

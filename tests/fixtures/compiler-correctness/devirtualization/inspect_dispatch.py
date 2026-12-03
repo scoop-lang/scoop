@@ -33,6 +33,7 @@ else:
         "projectedInt": "interface",
         "projectedLong": "interface",
         "defaultProjection": "interface",
+        "retainedFactory": "interface",
     }
     dynamic = {
         "openParameter": "virtual",
@@ -45,3 +46,14 @@ for name, kind in (known | dynamic).items():
     expected = [kind] if profile == "debug" or name in dynamic else []
     if calls != expected:
         sys.exit(f"{name} in {profile}: expected {expected}, found {calls}")
+
+
+# The factory is the only external provider call returning Measure here.
+if (
+    suite == "artifacts"
+    and profile == "release"
+    and not re.search(
+        r"^      call [^\n]*: Measure = external\d+ direct", bodies["retainedFactory"], re.M
+    )
+):
+    sys.exit("retainedFactory lost its external factory call")

@@ -232,7 +232,9 @@ public class ThemeTokens internal constructor(
     public val sliderThumbStates: InteractionStyles = interactionStyles(),
     public val switchAppearance: SwitchAppearance? = None,
     public val sliderTrack: StateColors? = None,
-    public val sliderRange: StateColors? = None
+    public val sliderRange: StateColors? = None,
+    public val tertiaryText: Color? = None,
+    public val colorPickerThumb: StateColors? = None
 ) {
     public fun copy(configure: ThemeTokensBuilder.() -> Unit = {}): ThemeTokens =
         configureThemeTokens(this, configure)

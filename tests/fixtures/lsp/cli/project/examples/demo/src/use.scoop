@@ -1,0 +1,3 @@
+package demo
+
+fun readValue(): Int = demoValue()

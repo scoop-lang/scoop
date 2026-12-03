@@ -142,6 +142,7 @@ pub(super) fn dispatch_block(
         name: format!("coroutine.dispatch.{state}"),
         statements: Vec::new(),
         terminator: mir::Terminator::Branch {
+            weights: None,
             cond: machine_eq(
                 mir::Expr::local(
                     dispatch_state,

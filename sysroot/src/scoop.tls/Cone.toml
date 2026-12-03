@@ -83,3 +83,7 @@ when = { os = "hmos" }
 [[test.sources]]
 path = "test-platform/hmos"
 when = { os = "hmos" }
+
+[[test-cones]]
+name = "consumer"
+path = "consumer-tests"

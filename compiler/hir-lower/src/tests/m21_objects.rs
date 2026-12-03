@@ -9,6 +9,7 @@ fn public_visibility() -> ast::VisibilitySyntax {
 
 fn const_property(name: &str, value: Expr) -> ast::PropertyDecl {
     ast::PropertyDecl {
+        inline_hint: false,
         context_parameters: Vec::new(),
         annotations: Vec::new(),
         visibility: ast::VisibilitySyntax::Omitted,

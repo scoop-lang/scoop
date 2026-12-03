@@ -229,6 +229,7 @@ impl Parser {
             .min()
             .unwrap_or(keyword.span.start);
         Ok(PropertyDecl {
+            inline_hint: prefix.modifiers.inline_span.is_some(),
             context_parameters: prefix.modifiers.context_parameters,
             annotations,
             visibility,
@@ -249,7 +250,7 @@ impl Parser {
         let mut accessors = AccessorSyntax::default();
         loop {
             let checkpoint = self.checkpoint();
-            let (annotations, visibility) = self.parse_accessor_prefix()?;
+            let (annotations, visibility, inline_hint) = self.parse_accessor_prefix()?;
             let token = self.peek().clone();
             let TokenKind::Ident(name) = &token.kind else {
                 self.restore(checkpoint);
@@ -271,7 +272,7 @@ impl Parser {
                             "a getter cannot declare visibility separately from its property",
                         ));
                     }
-                    let getter = self.parse_getter(annotations)?;
+                    let getter = self.parse_getter(annotations, inline_hint)?;
                     self.attach_documentation(checkpoint.position, getter.span);
                     accessors.getter = Some(getter);
                 }
@@ -289,7 +290,7 @@ impl Parser {
                         }
                         VisibilitySyntax::Omitted => SetterVisibilitySyntax::Inherited,
                     };
-                    let setter = self.parse_setter(annotations, visibility)?;
+                    let setter = self.parse_setter(annotations, visibility, inline_hint)?;
                     self.attach_documentation(checkpoint.position, setter.span);
                     accessors.setter = Some(setter);
                 }
@@ -302,7 +303,11 @@ impl Parser {
         Ok(accessors)
     }
 
-    fn parse_getter(&mut self, annotations: Vec<Annotation>) -> Result<GetterDecl, Diagnostic> {
+    fn parse_getter(
+        &mut self,
+        annotations: Vec<Annotation>,
+        inline_hint: bool,
+    ) -> Result<GetterDecl, Diagnostic> {
         let keyword = self.bump();
         self.expect("`(` after `get`", |kind| matches!(kind, TokenKind::LParen))?;
         let close = self.expect("`)` after `get(`", |kind| matches!(kind, TokenKind::RParen))?;
@@ -312,6 +317,7 @@ impl Parser {
             .first()
             .map_or(keyword.span.start, |annotation| annotation.span.start);
         Ok(GetterDecl {
+            inline_hint,
             annotations,
             body,
             span: Span::new(start, end),
@@ -322,6 +328,7 @@ impl Parser {
         &mut self,
         annotations: Vec<Annotation>,
         visibility: SetterVisibilitySyntax,
+        inline_hint: bool,
     ) -> Result<SetterDecl, Diagnostic> {
         let keyword = self.bump();
         let open = self.expect("`(` after `set`", |kind| matches!(kind, TokenKind::LParen))?;
@@ -352,6 +359,7 @@ impl Parser {
             .min()
             .unwrap_or(keyword.span.start);
         Ok(SetterDecl {
+            inline_hint,
             annotations,
             visibility,
             parameter,

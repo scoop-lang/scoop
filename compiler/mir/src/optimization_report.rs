@@ -45,6 +45,7 @@ pub enum OptimizationDecision {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum InlineOutcome {
     Inlined,
+    InlineHint,
     ClassFields,
     KnownClosure,
     ClosurePair,
@@ -64,6 +65,7 @@ pub enum InlineOutcome {
 
 #[derive(Debug)]
 pub struct InlineEstimate {
+    pub inline_hint: bool,
     pub original_execution: usize,
     pub original_size: usize,
     pub baseline_execution: usize,

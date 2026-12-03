@@ -98,7 +98,6 @@ pub(super) fn prepare_callable_strong_llvm_module<'ctx, D, C, I>(
             ))
         },
     )?;
-    crate::metadata_sections::place_immutable_metadata(&llvm, profile);
     statepoint::optimize(&llvm, machine, expected, profile)?;
     let has_unwind = prune_unused_personalities(&llvm);
     let safepoints = statepoint::lower(&llvm, machine)?;
@@ -118,7 +117,6 @@ pub(super) fn prepare_callable_strong_llvm_module<'ctx, D, C, I>(
     if profile.lir_target_profile().native_object_format() == scoop_lir::NativeObjectFormat::Elf64 {
         symbol_plans.prepare_callable(&llvm, machine)?;
     }
-    crate::metadata_sections::place_immutable_metadata(&llvm, profile);
     Ok(PreparedCallableModule {
         llvm,
         plan: CallableCodePlan {
@@ -149,7 +147,6 @@ fn optimize_and_lower_module(
     profile: ValidatedBackendProfile,
     expected_safepoints: &statepoint::ExpectedSafepoints,
 ) -> Result<(), CodegenError> {
-    crate::metadata_sections::place_immutable_metadata(llvm, profile);
     statepoint::optimize(llvm, machine, expected_safepoints, profile)?;
     statepoint::lower(llvm, machine).map(|_| ())
 }

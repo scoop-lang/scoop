@@ -102,6 +102,7 @@ impl VisibilitySyntax {
 /// migrated feature-by-feature without maintaining a second field model.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PropertyDecl {
+    pub inline_hint: bool,
     pub context_parameters: Vec<crate::ContextParameter>,
     pub annotations: Vec<Annotation>,
     pub visibility: VisibilitySyntax,
@@ -168,6 +169,7 @@ pub struct AccessorSyntax {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct GetterDecl {
+    pub inline_hint: bool,
     pub annotations: Vec<Annotation>,
     pub body: AccessorBodySyntax,
     pub span: Span,
@@ -175,6 +177,7 @@ pub struct GetterDecl {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SetterDecl {
+    pub inline_hint: bool,
     pub annotations: Vec<Annotation>,
     pub visibility: SetterVisibilitySyntax,
     pub parameter: SetterParameterSyntax,

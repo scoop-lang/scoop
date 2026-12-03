@@ -173,6 +173,7 @@ fn context_reads_check_current_before_reading_bindings_or_execution() {
                 cond,
                 then_block,
                 else_block,
+                ..
             } = function.blocks[function.entry].terminator
             else {
                 panic!("snapshot must branch before the heap access");

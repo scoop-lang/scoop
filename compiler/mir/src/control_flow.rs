@@ -10,6 +10,7 @@ pub use visit_mut::*;
 
 #[derive(Debug, Clone)]
 pub struct Function {
+    pub inline_hint: bool,
     pub debug_origin: DebugOrigin,
     /// Whether this body participates in managed GC instrumentation.
     pub gc_effect: GcEffect,
@@ -300,6 +301,8 @@ pub enum Terminator {
     Goto(BlockId),
     Branch {
         cond: Expr,
+        /// Observed weights in true-edge, false-edge order.
+        weights: Option<[u32; 2]>,
         then_block: BlockId,
         else_block: BlockId,
     },

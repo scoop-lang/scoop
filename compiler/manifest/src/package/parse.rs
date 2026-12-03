@@ -55,6 +55,13 @@ pub fn parse_package_manifest(
             raw.schema.span(),
         ));
     }
+    let subprojects = subprojects::parse(
+        raw.examples,
+        raw.test_cones,
+        raw.cone.is_some(),
+        catalog,
+        raw.schema.span(),
+    )?;
     let dependencies = dependency::declarations(raw.dependencies, catalog)?;
     let test_dependencies = dependency::declarations(raw.test_dependencies, catalog)?;
     for (key, declaration) in &test_dependencies {
@@ -93,6 +100,7 @@ pub fn parse_package_manifest(
         schema_span: raw.schema.span(),
         cone,
         workspace: raw.workspace.map(workspace).transpose()?,
+        subprojects,
         registry: raw
             .registry
             .default
@@ -210,7 +218,9 @@ fn field<T>(value: Spanned<T>) -> ManifestValue<T> {
     }
 }
 
-fn relative(value: Spanned<String>) -> Result<ManifestValue<ConeRelativePath>, ManifestParseError> {
+pub(super) fn relative(
+    value: Spanned<String>,
+) -> Result<ManifestValue<ConeRelativePath>, ManifestParseError> {
     Ok(ManifestValue {
         value: ConeRelativePath::new(value.get_ref()).map_err(|message| {
             invalid(scoop_source::DiagnosticCode::E2012, message, value.span())

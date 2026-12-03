@@ -7,6 +7,7 @@ fn top_level_property(
     body: ast::PropertyBodySyntax,
 ) -> ast::PropertyDecl {
     ast::PropertyDecl {
+        inline_hint: false,
         context_parameters: Vec::new(),
         annotations: Vec::new(),
         visibility: ast::VisibilitySyntax::Omitted,
@@ -61,6 +62,7 @@ fn ordinary_top_level_properties_own_managed_storage_and_backing_accessors() {
     };
     let custom_accessors = ast::AccessorSyntax {
         getter: Some(ast::GetterDecl {
+            inline_hint: false,
             annotations: Vec::new(),
             body: ast::AccessorBodySyntax::Expr(Box::new(binary(
                 BinOp::Add,

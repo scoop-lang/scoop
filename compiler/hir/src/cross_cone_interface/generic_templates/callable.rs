@@ -21,6 +21,7 @@ pub use decode::*;
 /// The statement body has explicit returns, unlike a default expression root.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ExportGenericCallableBodyV1 {
+    pub inline_hint: bool,
     owner: DefaultCallableDeclarationV1,
     locals: CanonicalTemplateLocalTableV1,
     parameters: Vec<LocalValueSelector>,
@@ -48,6 +49,7 @@ impl ExportGenericCallableBodyV1 {
         definition_origin: ExportDefinitionSourceV1,
         capture_types: Vec<SignatureTypeKey>,
         context_parameters: Vec<crate::SourceParameterShapeV1>,
+        inline_hint: bool,
     ) -> Result<Self, GenericCallableBodyBuildError> {
         if effects.implementation() != CallableImplementationV1::Scoop {
             return Err(GenericCallableBodyBuildError::BodylessImplementation(
@@ -74,6 +76,7 @@ impl ExportGenericCallableBodyV1 {
         u32::try_from(capture_types.len())
             .map_err(|_| GenericCallableBodyBuildError::TooManyCaptures)?;
         let body = Self {
+            inline_hint,
             owner,
             locals,
             parameters,
@@ -177,7 +180,7 @@ pub struct IndexedExportGenericCallableBodyV1<'a> {
 
 impl WireEncode for IndexedExportGenericCallableBodyV1<'_> {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        encoder.map(11)?;
+        encoder.map(12)?;
         encoder.field(1)?;
         self.body.owner.encode(encoder)?;
         encoder.field(2)?;
@@ -208,7 +211,8 @@ impl WireEncode for IndexedExportGenericCallableBodyV1<'_> {
         for parameter in &self.body.context_parameters {
             parameter.encode(encoder)?;
         }
-        Ok(())
+        encoder.field(12)?;
+        crate::CanonicalBooleanV1::from(self.body.inline_hint).encode(encoder)
     }
 }
 

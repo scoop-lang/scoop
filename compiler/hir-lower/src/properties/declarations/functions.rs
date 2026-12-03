@@ -80,6 +80,7 @@ impl Lowerer {
         let function = self.functions.alloc(
             Function {
                 signature: hir::CallableSignature {
+                    inline_hint: declaration.inline_hint,
                     context_parameters: Vec::new(),
                     release_callability: Default::default(),
                     name,
@@ -225,6 +226,7 @@ impl Lowerer {
     ) -> ast::FunctionDecl {
         ast::FunctionDecl {
             signature: ast::FunctionSignature {
+                inline_hint: property.inline_hint || getter.inline_hint,
                 context_parameters: property.context_parameters.clone(),
                 annotations: accessor_annotations(
                     property,
@@ -261,6 +263,7 @@ impl Lowerer {
         self.getter_function_declaration(
             property,
             &ast::GetterDecl {
+                inline_hint: false,
                 annotations: Vec::new(),
                 body,
                 span: property.span,
@@ -282,6 +285,7 @@ impl Lowerer {
         };
         ast::FunctionDecl {
             signature: ast::FunctionSignature {
+                inline_hint: property.inline_hint || setter.inline_hint,
                 context_parameters: property.context_parameters.clone(),
                 annotations: accessor_annotations(
                     property,
@@ -333,6 +337,7 @@ impl Lowerer {
         self.setter_function_declaration(
             property,
             &ast::SetterDecl {
+                inline_hint: false,
                 annotations: Vec::new(),
                 visibility: ast::SetterVisibilitySyntax::Inherited,
                 parameter: ast::SetterParameterSyntax::Default {

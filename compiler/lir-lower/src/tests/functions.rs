@@ -221,6 +221,7 @@ fn return_inside_a_branch_seals_its_block() {
         entry,
         Vec::new(),
         mir::Terminator::Branch {
+            weights: None,
             cond: mir::Expr::bool(true),
             then_block,
             else_block: merge,

@@ -44,6 +44,7 @@ fn diamond(variant: usize) -> (mir::Module, mir::FunctionId) {
     );
     function.body.blocks[inner].statements.clear();
     function.body.blocks[inner].terminator = mir::Terminator::Branch {
+        weights: None,
         cond: condition.clone(),
         then_block: left,
         else_block: right,
@@ -64,6 +65,7 @@ fn diamond(variant: usize) -> (mir::Module, mir::FunctionId) {
         }
         3 => {
             function.body.blocks[right].terminator = mir::Terminator::Branch {
+                weights: None,
                 cond: condition,
                 then_block: right,
                 else_block: latch,

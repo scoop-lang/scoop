@@ -126,15 +126,20 @@ pub(super) fn dump_terminator(
             out.push_str(&format!("{pad}goto bb{}\n", block_number(*target)));
         }
         Terminator::Branch {
+            weights,
             cond,
             then_block,
             else_block,
         } => {
             out.push_str(&format!(
-                "{pad}branch bb{} bb{}\n",
+                "{pad}branch bb{} bb{}",
                 block_number(*then_block),
                 block_number(*else_block)
             ));
+            if let Some([yes, no]) = weights {
+                out.push_str(&format!(" weights=[{yes},{no}]"));
+            }
+            out.push('\n');
             dump_expr(module, locals, cond, indent + 1, out);
         }
         Terminator::Switch {

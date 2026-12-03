@@ -1,0 +1,10 @@
+schema = 1
+
+[cone]
+group = "dev.performance"
+name = "enum-switches"
+version = "0.1.0"
+kind = "executable"
+
+[dependencies]
+"scoop:scoop.json" = "0.1.0"

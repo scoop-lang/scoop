@@ -191,6 +191,7 @@ fn failing_type_check_prunes_only_the_impossible_success_path() {
         unwind: None,
     });
     body.blocks[body.entry].terminator = mir::Terminator::Branch {
+        weights: None,
         cond: check,
         then_block: success,
         else_block: failure,

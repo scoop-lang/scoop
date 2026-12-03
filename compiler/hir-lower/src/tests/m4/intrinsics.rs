@@ -200,6 +200,7 @@ fn unknown_annotation_is_an_error() {
     let mut core = core_file();
     core.declarations.push(Decl::Function(FunctionDecl {
         signature: ast::FunctionSignature {
+            inline_hint: false,
             context_parameters: Vec::new(),
             annotations: vec![ast::Annotation {
                 use_site: None,

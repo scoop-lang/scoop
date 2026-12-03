@@ -717,6 +717,8 @@ pub enum Terminator {
     Br(BlockId),
     CondBr {
         cond: Value,
+        /// Observed weights in true-edge, false-edge order.
+        weights: Option<[u32; 2]>,
         then_block: BlockId,
         else_block: BlockId,
     },

@@ -57,6 +57,7 @@ fn fold_blocks(
             cond,
             then_block,
             else_block,
+            ..
         } = &block.terminator
             && let Some(Constant::Boolean(value)) = analysis.expression(cond, &state).constant
         {

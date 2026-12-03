@@ -87,6 +87,7 @@ impl Lowerer {
         let id = self.functions.alloc(
             Function {
                 signature: hir::CallableSignature {
+                    inline_hint: decl.inline_hint,
                     context_parameters: Vec::new(),
                     release_callability: Default::default(),
                     name,
@@ -202,6 +203,7 @@ impl Lowerer {
         let id = self.functions.alloc(
             Function {
                 signature: hir::CallableSignature {
+                    inline_hint: decl.inline_hint,
                     context_parameters: Vec::new(),
                     release_callability: Default::default(),
                     name: decl.name.text.clone(),

@@ -67,6 +67,7 @@ impl Lowerer {
             bodies.insert(
                 callable,
                 mir::Function {
+                    inline_hint: source.inline_hint,
                     debug_origin: Default::default(),
                     name: "imported inline body".into(),
                     gc_effect,

@@ -451,3 +451,7 @@ when = { os = "hmos" }
 [[native.sources]]
 path = "native/epoll/timer.c"
 when = { os = "hmos" }
+
+[[test-cones]]
+name = "consumer"
+path = "consumer-tests"

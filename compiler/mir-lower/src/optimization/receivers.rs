@@ -16,7 +16,13 @@ pub enum ReceiverFeedback<'a> {
     Use(&'a [(u64, u64, u64)]),
 }
 
-fn predictions(rows: &[(u64, u64, u64)]) -> BTreeMap<u64, u64> {
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct Prediction {
+    receiver: u64,
+    weights: [u32; 2],
+}
+
+fn predictions(rows: &[(u64, u64, u64)]) -> BTreeMap<u64, Prediction> {
     let mut counts = BTreeMap::<u64, BTreeMap<u64, u128>>::new();
     for &(site, ty, count) in rows {
         *counts.entry(site).or_default().entry(ty).or_default() += u128::from(count);
@@ -26,7 +32,13 @@ fn predictions(rows: &[(u64, u64, u64)]) -> BTreeMap<u64, u64> {
         .filter_map(|(site, types)| {
             let total: u128 = types.values().sum();
             let (receiver, hits) = types.into_iter().max_by_key(|(_, count)| *count)?;
-            (hits >= 32 && hits * 10 >= total * 9).then_some((site, receiver))
+            if hits < 32 || hits < total - total / 10 {
+                return None;
+            }
+            // One scale preserves proportions and keeps an unobserved fallback live.
+            let scale = hits.div_ceil(u128::from(u32::MAX));
+            let weights = [hits, total - hits].map(|count| count.div_ceil(scale).max(1) as u32);
+            Some((site, Prediction { receiver, weights }))
         })
         .collect()
 }
@@ -43,6 +55,7 @@ fn site_key(owner: &[u8], span: scoop_identity::SourceSpan, ordinal: u64) -> u64
 enum Action {
     Count(u64),
     Promote {
+        weights: [u32; 2],
         class: mir::ClassId,
         target: mir::DispatchCallee,
         receiver_ty: mir::Type,
@@ -111,7 +124,10 @@ pub(super) fn run(
                 let action = if feedback == ReceiverFeedback::Collect {
                     Action::Count(site)
                 } else {
-                    let Some(&class) = predictions.get(&site).and_then(|ty| classes.get(ty)) else {
+                    let Some(prediction) = predictions.get(&site) else {
+                        continue;
+                    };
+                    let Some(&class) = classes.get(&prediction.receiver) else {
                         continue;
                     };
                     let result = match effect {
@@ -132,6 +148,7 @@ pub(super) fn run(
                     };
                     promoted[index(id)] = true;
                     Action::Promote {
+                        weights: prediction.weights,
                         class,
                         target,
                         receiver_ty,
@@ -224,6 +241,7 @@ fn apply(
             );
         }
         Action::Promote {
+            weights,
             class,
             target,
             receiver_ty,
@@ -262,6 +280,7 @@ fn apply(
                 .alloc(arm("dispatch.hit", stmt(mir::StatementKind::Call(fast))));
             let else_block = body.blocks.alloc(arm("dispatch.miss", original));
             body.blocks[block].terminator = mir::Terminator::Branch {
+                weights: Some(weights),
                 cond: observe(
                     mir::ReceiverClassOperation::Equals(class),
                     mir::Type::Boolean,
@@ -289,6 +308,24 @@ mod tests {
             (3, 9, 100),
             (3, 7, 100),
         ]);
-        assert_eq!(result, BTreeMap::from([(1, 9)]));
+        assert_eq!(
+            result,
+            BTreeMap::from([(
+                1,
+                Prediction {
+                    receiver: 9,
+                    weights: [36, 4]
+                }
+            )])
+        );
+    }
+
+    #[test]
+    fn scales_wide_counts_together_and_keeps_unseen_fallbacks() {
+        let max = u64::MAX;
+        let result = predictions(&[(1, 1, max), (1, 1, max), (1, 2, max / 8), (2, 1, 32)]);
+        let [hit, miss] = result[&1].weights;
+        assert!(hit > u32::MAX / 2 && hit.abs_diff(miss.saturating_mul(16)) < 32);
+        assert_eq!(result[&2].weights, [32, 1]);
     }
 }

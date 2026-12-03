@@ -1,6 +1,6 @@
 # scoop.test 示例
 
-先完成[运行准备](../../../README.md#运行准备)，以下命令在本目录执行。这两个示例是独立的普通 library Cone，生产源码在 `src/`，测试在 `tests/`，测试库只声明在 `[test-dependencies]` 中。
+先完成[运行准备](../../../README.md#运行准备)，以下命令在父库 `scoop.test/` 目录执行。这两个示例是独立的普通 library Cone，生产源码在 `src/`，测试在 `tests/`，测试库只声明在 `[test-dependencies]` 中。
 
 | Cone | 内容 |
 | --- | --- |
@@ -8,10 +8,10 @@
 | [lifecycle](lifecycle/Cone.toml) | `@BeforeTest`、`@AfterTest`、每个测试的独立实例 |
 
 ```sh
-scoop test --release assertions
-scoop test --release lifecycle
-scoop test --release assertions --list
-scoop test --release assertions --filter CalculatorTests
+scoop test --release --example assertions
+scoop test --release --example lifecycle
+scoop test --release --example assertions --list
+scoop test --release --example assertions --filter CalculatorTests
 ```
 
 assertions 的完整文件、运行步骤与预期结果见 `scoop example test/assertions`（[正文](../../../share/scoop/examples/topics/test/assertions.md)）。

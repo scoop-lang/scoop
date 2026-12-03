@@ -26,5 +26,11 @@ else:
     if mode == "check-fast":
         assert "ExactReceiver First" in mir and "dispatch.miss" in mir
         assert "interface Select[" in mir
+        assert "weights=[63,1]" in mir
+        lir = Path(inputs[0]).with_name("lir.txt").read_text()
+        assert any(
+            "dispatch.hit" in line and "dispatch.miss" in line and "weights=[63,1]" in line
+            for line in lir.splitlines()
+        )
     else:
         assert mode == "check-missing" and "ExactReceiver" not in mir

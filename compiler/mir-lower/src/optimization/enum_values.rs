@@ -143,6 +143,7 @@ fn solve(body: &mir::Body, stable: &[bool]) -> Vec<Option<Facts>> {
             cond,
             then_block,
             else_block,
+            ..
         } = &block.terminator
             && let Some((local, variant)) = test(cond, stable)
         {
@@ -207,6 +208,7 @@ pub(super) fn run(module: &mut mir::Module) {
                 cond,
                 then_block,
                 else_block,
+                ..
             } = &block.terminator
                 && let mir::ExprKind::BoolLiteral(value) = cond.kind
             {

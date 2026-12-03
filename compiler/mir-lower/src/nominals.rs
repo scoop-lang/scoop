@@ -291,6 +291,7 @@ impl Lowerer {
         let function = &module.functions[hir_id];
         let name = fn_name(function);
         let id = self.functions.alloc(mir::Function {
+            inline_hint: function.inline_hint,
             debug_origin: module
                 .debug_sources
                 .function(function.materialization, &mut self.debug_records),

@@ -31,6 +31,7 @@ pub(crate) fn fun_sig(
 ) -> Decl {
     Decl::Function(FunctionDecl {
         signature: ast::FunctionSignature {
+            inline_hint: false,
             context_parameters: Vec::new(),
             annotations: Vec::new(),
             visibility: ast::VisibilitySyntax::Omitted,
@@ -87,6 +88,7 @@ pub(crate) fn fun_expr(
 ) -> Decl {
     Decl::Function(FunctionDecl {
         signature: ast::FunctionSignature {
+            inline_hint: false,
             context_parameters: Vec::new(),
             annotations: Vec::new(),
             visibility: ast::VisibilitySyntax::Omitted,
@@ -153,6 +155,7 @@ pub(crate) fn intrinsic_generic_fun(
 ) -> Decl {
     Decl::Function(FunctionDecl {
         signature: ast::FunctionSignature {
+            inline_hint: false,
             context_parameters: Vec::new(),
             annotations: vec![ast::Annotation {
                 use_site: None,

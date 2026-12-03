@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use inkwell::targets::TargetData;
 use inkwell::values::{BasicValueEnum, IntValue, PhiValue};
 
-use super::{BasicValue, InstructionOpcode, InstructionValue, Region};
+use super::{BasicValue, InstructionOpcode, InstructionValue, region::Region};
 
 pub(super) struct Offsets<'a, 'ctx> {
     region: &'a Region<'ctx>,
@@ -27,6 +27,17 @@ impl<'a, 'ctx> Offsets<'a, 'ctx> {
             return None;
         }
         u64::try_from(self.step(offset.as_basic_value_enum())?).ok()
+    }
+
+    pub fn contiguous(
+        &mut self,
+        pointer: inkwell::values::PointerValue<'ctx>,
+        value: BasicValueEnum<'ctx>,
+    ) -> bool {
+        let bytes = self.data.get_abi_size(&value.get_type());
+        self.step(pointer.as_basic_value_enum())
+            .and_then(|step| u64::try_from(step).ok())
+            == Some(bytes)
     }
 
     fn step(&mut self, value: BasicValueEnum<'ctx>) -> Option<i64> {
@@ -124,7 +135,7 @@ impl<'a, 'ctx> Offsets<'a, 'ctx> {
             .then_some(0)
     }
 
-    fn induction(&self, instruction: InstructionValue<'ctx>) -> Option<i64> {
+    pub fn induction(&self, instruction: InstructionValue<'ctx>) -> Option<i64> {
         let phi = PhiValue::try_from(instruction).ok()?;
         if instruction.get_parent() != Some(self.region.header) || phi.count_incoming() != 2 {
             return None;

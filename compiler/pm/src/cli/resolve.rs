@@ -7,6 +7,8 @@ use super::*;
 
 #[derive(Args)]
 pub(super) struct ResolveArgs {
+    #[command(flatten)]
+    subprojects: scoop_toolchain::SubprojectArgs,
     input: Option<PathBuf>,
     #[arg(long, conflicts_with = "member")]
     workspace: bool,
@@ -77,6 +79,7 @@ pub(super) fn execute(
         cwd,
         input: args.input,
         members,
+        subprojects: args.subprojects.selection(),
         purpose: args.purpose,
         target: args
             .target

@@ -299,6 +299,7 @@ impl Builder {
         return_ty: mir::Type,
     ) -> mir::FunctionId {
         self.functions.alloc(mir::Function {
+            inline_hint: false,
             debug_origin: Default::default(),
             gc_effect: mir::GcEffect::Managed,
             name: name.to_string(),
@@ -341,6 +342,7 @@ impl Builder {
             unwind: None,
         });
         let id = self.functions.alloc(mir::Function {
+            inline_hint: false,
             debug_origin: Default::default(),
             gc_effect: mir::GcEffect::Managed,
             name: name.to_string(),
@@ -366,6 +368,7 @@ impl Builder {
         body: mir::Body,
     ) -> mir::FunctionId {
         let id = self.functions.alloc(mir::Function {
+            inline_hint: false,
             debug_origin: Default::default(),
             gc_effect: mir::GcEffect::Managed,
             name: name.to_string(),

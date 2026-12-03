@@ -6,6 +6,10 @@
 
 值类型布局、GC 安全点、逃逸分析及后续 MIR 优化的实测基线、交付顺序与验收样例见[编译器优化实施计划](COMPILER-OPTIMIZATION-PLAN.md)。`RootPair` 在收集调用处只活跃一个字段，macOS ARM64、Linux 和 Windows x86-64 的机器根表都只保留一个根。[跨平台验收](COMPILER-OPTIMIZATION-PLAN.md#跨平台验收)
 
+- 工厂保留直调时可将一致的正常返回类型传给后继接收者。大调用者内，标准范围与用户实现的逐元素间接分派均已消除。`inline` 在 release 影响选中正文的展开评分，可经预编译 Cone 传递。[去虚化、源码建议与反例计时](DISPATCH-INLINING-LLVM.md#已知目标的去虚化)
+
+- 接收者训练计数决定 LLVM 守卫边的权重。macOS ARM64 有界连续 Double 变换在长数组及尾块对照快 6.36% 和 7.34%。原生 Linux x86-64 GNU 的穷尽枚举映射快 17%～31%，有可达默认分支的整数对照保持相同的 ELF。[LLVM 对照与默认范围](DISPATCH-INLINING-LLVM.md#llvm-的三个候选项)
+
 - release Cone 可使用训练时的实际接收者分布特化选中调用点。默认链接下三百万次 JSON 查找全部命中时 125.87 → 119.91 ms，混合接收者 153.82 → 142.48 ms，全 miss 136.70 → 138.29 ms；默认构建保留原分派。[训练方法与独立复测](COMPILER-OPTIMIZATION-PLAN.md#按-cone-消费接收者反馈的实施结果)
 
 - 只读递归 helper 可用字段承接新对象。一百万轮的实测分配从 32000160 B 降至 160 B，返回或保存原引用的路径保留对象身份。[预编译验证与测量](COMPILER-OPTIMIZATION-PLAN.md#跨函数按字段传参的实施结果)

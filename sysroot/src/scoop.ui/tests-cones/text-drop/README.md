@@ -3,7 +3,7 @@
 此 macOS Cone 使用真实 UiHost／TextEditHost／SelectableTextHost、固定测试字体和 Accepted 窗口帧，调用 SWView 的公开 AppKit destination 与鼠标输入方法。接收和来源场景在同一个 Application 中顺序执行。使用已准备的 sysroot 和当前 UI 开发产物运行：
 
 ```sh
-scoop test sysroot/src/scoop.ui/tests-cones/text-drop --release
+scoop test sysroot/src/scoop.ui --test-cone text-drop --release
 ```
 
 覆盖窗口平移后的文本落点、Text／URL Copy、单行清洗与撤销、接收开关／只读／禁用、相同正文及修订下的模型重绑定、遮罩映射、composition 接受与拒绝、边缘滚动及 Leave 停止，以及接收回调关闭根后仍返回真实结果。预编辑注入等待真实窗口焦点及原生选区发布，不只依据绘制帧数判断输入连接就绪。使用独立命名的 pasteboard，不修改系统剪贴板；native 方法在 AppKit 主队列、普通 owner 派发栈之外执行，不绕过库的重入检查。

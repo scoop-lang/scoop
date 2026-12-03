@@ -1,0 +1,3 @@
+package demo
+
+public fun demoValue(): Int = 42

@@ -77,6 +77,7 @@ impl std::ops::Deref for FunctionHeaderRef<'_> {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct FunctionSignature {
+    pub inline_hint: bool,
     pub context_parameters: Vec<crate::ContextParameter>,
     /// Compiler-recognized annotations in source order (spec 9.4 / M12).
     pub annotations: Vec<Annotation>,

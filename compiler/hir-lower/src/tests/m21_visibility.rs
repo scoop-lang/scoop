@@ -34,6 +34,7 @@ fn set_method_visibility(method: &mut ast::FunctionDecl, value: ast::DeclaredVis
 
 fn global(name: &str, value: i64, visibility_value: ast::DeclaredVisibility) -> Decl {
     Decl::Global(ast::PropertyDecl {
+        inline_hint: false,
         context_parameters: Vec::new(),
         annotations: vec![ast::Annotation {
             use_site: None,

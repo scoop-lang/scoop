@@ -451,6 +451,7 @@ pub(super) fn emit_function<'ctx>(
                 }
             }
             Terminator::CondBr {
+                weights,
                 cond,
                 then_block,
                 else_block,
@@ -466,13 +467,26 @@ pub(super) fn emit_function<'ctx>(
                     )));
                 }
                 let cond = emitter.value(*cond)?.into_int_value();
-                builder
+                let branch = builder
                     .build_conditional_branch(
                         cond,
                         blocks[arena_index(*then_block)],
                         blocks[arena_index(*else_block)],
                     )
                     .map_err(|e| CodegenError::backend(format!("cbr @{}: {e}", block.name), e))?;
+                if let Some([hit, miss]) = weights {
+                    let i32_ty = context.i32_type();
+                    let metadata = context.metadata_node(&[
+                        context.metadata_string("branch_weights").into(),
+                        i32_ty.const_int(u64::from(*hit), false).into(),
+                        i32_ty.const_int(u64::from(*miss), false).into(),
+                    ]);
+                    branch
+                        .set_metadata(metadata, context.get_kind_id("prof"))
+                        .map_err(|e| {
+                            CodegenError::backend(format!("cbr weights @{}: {e}", block.name), e)
+                        })?;
+                }
             }
             Terminator::Switch {
                 value,

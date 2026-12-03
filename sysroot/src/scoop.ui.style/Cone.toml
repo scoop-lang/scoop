@@ -20,6 +20,9 @@ when = { os = ["darwin", "windows", "ios", "hmos"] }
 "scoop:scoop.surface" = "0.1.0"
 "scoop:scoop.ui" = "0.1.0"
 
+[overrides]
+"scoop:scoop.ui.style" = { path = "." }
+
 [test-dependencies]
 "scoop:scoop.test" = "0.1.0"
 "scoop.tests:graphics-native" = { version = "0.1.0", path = "../scoop.graphics/test-native" }
@@ -103,3 +106,19 @@ when = { os = ["linux", "windows"] }
 [[test.sources]]
 path = "tests/glass_readability.scoop"
 when = { os = ["linux", "windows"] }
+
+[[test-cones]]
+path = "tests-cones/control-states"
+when = { env = ["none", "simulator", "ohos", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[test-cones]]
+path = "tests-cones/errors"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[test-cones]]
+path = "tests-cones/themes"
+when = { env = ["none", "simulator", "ohos", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[test-cones]]
+path = "tests-cones/ui"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }

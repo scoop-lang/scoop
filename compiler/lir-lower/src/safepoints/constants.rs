@@ -71,6 +71,7 @@ pub(super) fn fold_constant_branches(function: &mut lir::Function) {
                     cond,
                     then_block,
                     else_block,
+                    ..
                 } => boolean_value(*cond, &constants.values)
                     .map(|yes| if yes { *then_block } else { *else_block }),
                 lir::Terminator::Switch {

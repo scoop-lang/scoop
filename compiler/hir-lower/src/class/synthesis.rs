@@ -29,6 +29,7 @@ impl Lowerer {
         let function = self.functions.alloc(
             hir::Function {
                 signature: hir::CallableSignature {
+                    inline_hint: false,
                     context_parameters: signature.context_parameters.clone(),
                     release_callability: Default::default(),
                     name: format!("{}.{}", owner.describe_name(self), name),

@@ -85,6 +85,34 @@ internal fun resolveShapePreferences(base: ShapeTheme, preferences: ThemePrefere
             if (colors) {
                 this.effects = themeEffects()
                 this.glassSurfaces = glassSurfaces()
+                this.tertiaryText = when (base.tokens.tertiaryText) {
+                    case Some(val value) ->
+                        Some(
+                            if (preferences.highContrast)
+                                palette.muted.foreground
+                            else
+                                opaqueThemeColor(value, background)
+                        )
+                    case None -> None
+                }
+                this.colorPickerThumb = when (base.tokens.colorPickerThumb) {
+                    case Some(val value) ->
+                        Some(
+                            if (preferences.highContrast)
+                                StateColors(
+                                    palette.background.foreground, palette.primary.background,
+                                    palette.background.foreground, palette.disabledText
+                                )
+                            else
+                                StateColors(
+                                    opaqueThemeColor(value.normal, background),
+                                    opaqueThemeColor(value.hovered, background),
+                                    opaqueThemeColor(value.pressed, background),
+                                    opaqueThemeColor(value.disabled, background)
+                                )
+                        )
+                    case None -> None
+                }
             }
             if (preferences.highContrast) {
                 this.disabledOpacity = 1.0

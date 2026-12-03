@@ -25,7 +25,7 @@
 使用已准备的 GNU sysroot，运行共享的主题测试：
 
 ```sh
-scoop test sysroot/src/scoop.ui.style/tests-cones/themes --release --sysroot ~/.scoop
+scoop test sysroot/src/scoop.ui.style --test-cone themes --release --sysroot ~/.scoop
 ```
 
 本主题可用于 Wayland 与 X11 的自绘窗口；名称表示视觉风格，不要求相应操作系统。依赖、测试范围及实际限制见 [Linux GUI 记录](../../../docs/linux-gui/PROGRESS.md)。

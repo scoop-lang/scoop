@@ -135,6 +135,7 @@ pub(crate) fn method_full(
 ) -> FunctionDecl {
     FunctionDecl {
         signature: ast::FunctionSignature {
+            inline_hint: false,
             context_parameters: Vec::new(),
             annotations: Vec::new(),
             visibility: ast::VisibilitySyntax::Omitted,

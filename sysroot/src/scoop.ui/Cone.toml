@@ -364,3 +364,179 @@ when = { os = ["ios", "hmos"] }
 [[sources]]
 path = "platform/hmos"
 when = { os = "hmos" }
+
+[[examples]]
+path = "examples/custom"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[examples]]
+path = "examples/drop-target"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[examples]]
+path = "examples/gestures"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/accessibility"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/accessibility-content"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/accessibility-reveal"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/accessibility-scene"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/accessibility-selectable"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/accessibility-text"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/application"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[test-cones]]
+path = "tests-cones/description-reuse"
+when = { os = ["darwin", "linux"], env = ["none", "gnu"] }
+
+[[test-cones]]
+path = "tests-cones/desktop"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[test-cones]]
+path = "tests-cones/direction"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/drag-source"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/drawing"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[test-cones]]
+path = "tests-cones/editing"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/errors"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[test-cones]]
+path = "tests-cones/focus"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/font-wakeup"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/frame-reuse"
+when = { os = ["darwin", "linux"], env = ["none", "gnu"] }
+
+[[test-cones]]
+path = "tests-cones/frames"
+when = { os = ["darwin", "linux"], env = ["none", "gnu"] }
+
+[[test-cones]]
+path = "tests-cones/grid-accessibility"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/input-reuse"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/item-scenes"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/layout-results"
+when = { os = ["darwin", "linux"], env = ["none", "gnu"] }
+
+[[test-cones]]
+path = "tests-cones/lazy"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/modal"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/mount-fonts"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[test-cones]]
+path = "tests-cones/navigation"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/orthogonal-reveal"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/overlay"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/portal-modes"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/preferences"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/press-drag"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/scene-cache"
+when = { os = ["darwin", "linux"], env = ["none", "gnu"] }
+
+[[test-cones]]
+path = "tests-cones/scroll"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/scroll-pan"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/shared-viewport"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/text"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[test-cones]]
+path = "tests-cones/text-drop"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/text-start"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/transform-gesture"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/tree-accessibility"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/window-errors"
+when = { os = ["darwin", "linux"], env = ["none", "gnu"] }

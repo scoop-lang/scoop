@@ -63,6 +63,7 @@ fn object(name: &str) -> ast::Decl {
 
 fn property(name: &str, receiver: Option<ast::TypeRef>) -> ast::Decl {
     ast::Decl::Global(ast::PropertyDecl {
+        inline_hint: false,
         context_parameters: Vec::new(),
         annotations: Vec::new(),
         visibility: ast::VisibilitySyntax::Omitted,
@@ -76,6 +77,7 @@ fn property(name: &str, receiver: Option<ast::TypeRef>) -> ast::Decl {
         ty: Some(ty_named("Int")),
         body: ast::PropertyBodySyntax::Computed(ast::AccessorSyntax {
             getter: Some(ast::GetterDecl {
+                inline_hint: false,
                 annotations: Vec::new(),
                 body: ast::AccessorBodySyntax::Expr(Box::new(int_lit(1))),
                 span: sp(),

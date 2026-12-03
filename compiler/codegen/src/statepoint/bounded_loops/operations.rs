@@ -42,6 +42,57 @@ pub(super) fn prepare(region: &Region<'_>) -> bool {
     true
 }
 
+/// Qualify contiguous scalar transforms. LLVM still checks memory dependences
+/// (including aliasing) before it selects a vector loop.
+pub(super) fn floating_transform(
+    region: &Region<'_>,
+    machine: &inkwell::targets::TargetMachine,
+) -> bool {
+    let mut offsets = super::offsets::Offsets::new(region, machine.get_target_data());
+    let mut loads = false;
+    let mut stores = false;
+    for instruction in region
+        .blocks
+        .iter()
+        .flat_map(|block| block.get_instructions())
+    {
+        let (value, pointer) = match instruction.get_opcode() {
+            InstructionOpcode::Phi if instruction.get_parent() == Some(region.header) => {
+                if offsets.induction(instruction).is_none() {
+                    return false;
+                }
+                continue;
+            }
+            InstructionOpcode::Load => {
+                loads = true;
+                (
+                    inkwell::values::FloatValue::try_from(instruction)
+                        .ok()
+                        .map(BasicValueEnum::from),
+                    address(instruction, 0),
+                )
+            }
+            InstructionOpcode::Store => {
+                stores = true;
+                (
+                    instruction
+                        .get_operand(0)
+                        .and_then(|operand| operand.value()),
+                    address(instruction, 1),
+                )
+            }
+            _ => continue,
+        };
+        let Some((value, pointer)) = value.zip(pointer) else {
+            return false;
+        };
+        if !value.is_float_value() || !offsets.contiguous(pointer, value) {
+            return false;
+        }
+    }
+    loads && stores
+}
+
 pub(super) fn supported(
     instruction: InstructionValue<'_>,
     blocks: &[BasicBlock<'_>],

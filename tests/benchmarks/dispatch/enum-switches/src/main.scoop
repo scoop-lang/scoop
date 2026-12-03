@@ -1,0 +1,63 @@
+package dev.performance.json
+
+import scoop.json.JsonValueKind
+
+fun weight(kind: JsonValueKind): Long = when (kind) {
+    case JsonValueKind.Null -> 3L
+    case JsonValueKind.Boolean -> 13L
+    case JsonValueKind.Number -> 29L
+    case JsonValueKind.String -> 41L
+    case JsonValueKind.Object -> 5L
+    case JsonValueKind.Array -> 17L
+}
+
+fun affine(kind: JsonValueKind): Long = when (kind) {
+    case JsonValueKind.Null -> 7L
+    case JsonValueKind.Boolean -> 38L
+    case JsonValueKind.Number -> 69L
+    case JsonValueKind.String -> 100L
+    case JsonValueKind.Array -> 131L
+    case JsonValueKind.Object -> 162L
+}
+
+@NoGC fun weightNoGc(kind: JsonValueKind): Long = when (kind) {
+    case JsonValueKind.Null -> 3L
+    case JsonValueKind.Boolean -> 13L
+    case JsonValueKind.Number -> 29L
+    case JsonValueKind.String -> 41L
+    case JsonValueKind.Object -> 5L
+    case JsonValueKind.Array -> 17L
+}
+
+@NoGC fun affineNoGc(kind: JsonValueKind): Long = when (kind) {
+    case JsonValueKind.Null -> 7L
+    case JsonValueKind.Boolean -> 38L
+    case JsonValueKind.Number -> 69L
+    case JsonValueKind.String -> 100L
+    case JsonValueKind.Array -> 131L
+    case JsonValueKind.Object -> 162L
+}
+fun main(args: Array<String>) {
+    val mode = if (args.size > 1L) args[1L] else "weight"
+    val map: (JsonValueKind) -> Long = when (mode) {
+        case "affine" -> ::affine
+        case "affineNoGc" -> ::affineNoGc
+        case "weightNoGc" -> ::weightNoGc
+        else -> ::weight
+    }
+    val items = Array<JsonValueKind>(6L) { i -> when (i) {
+        case 0L -> JsonValueKind.Null
+        case 1L -> JsonValueKind.Boolean
+        case 2L -> JsonValueKind.Number
+        case 3L -> JsonValueKind.String
+        case 4L -> JsonValueKind.Array
+        else -> JsonValueKind.Object
+    } }
+    var i = 0L
+    var total = 0L
+    while (i < 24000000L) {
+        total += map(items[i % 6L])
+        i += 1L
+    }
+    println(total)
+}

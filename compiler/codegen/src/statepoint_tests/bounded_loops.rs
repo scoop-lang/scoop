@@ -65,6 +65,49 @@ fn bounded_float_arrays_vectorize_without_relaxing_rounding_or_root_contracts() 
 }
 
 #[test]
+fn darwin_interleaves_unit_stride_floating_transforms() {
+    let source = r#"
+define void @scale(ptr addrspace(1) %base, i64 %start) {
+entry:
+  br label %loop
+loop:
+  %i = phi i64 [%start, %entry], [%next, %loop]
+  %left = phi i64 [64, %entry], [%remaining, %loop]
+  %element = getelementptr double, ptr addrspace(1) %base, i64 %i
+  %value = load double, ptr addrspace(1) %element
+  %scaled = fmul double %value, 1.5
+  store double %scaled, ptr addrspace(1) %element
+  %next = add i64 %i, 1
+  %remaining = sub i64 %left, 1
+  %again = icmp ne i64 %remaining, 0
+  br i1 %again, label %loop, label %exit
+exit:
+  ret void
+}
+"#;
+    for (selection, groups) in [
+        (scoop_target_data::DARWIN_AARCH64_LLVM_22_1, 2),
+        (scoop_target_data::LINUX_X86_64_GNU_LLVM_22_1, 1),
+    ] {
+        let profile = ValidatedBackendProfile::for_selection(selection).unwrap();
+        let machine = profile.create_target_machine().unwrap();
+        let context = Context::create();
+        let module = parse(&context, source);
+        module.set_triple(&machine.get_triple());
+        module.set_data_layout(&machine.get_target_data().get_data_layout());
+        crate::statepoint::bounded_loops::optimize(
+            module.get_function("scale").unwrap(),
+            &machine,
+            profile.tuning(),
+        )
+        .unwrap();
+        module.verify().unwrap();
+        let ir = module.print_to_string().to_string();
+        assert_eq!(ir.matches("fmul <").count(), groups, "{ir}");
+    }
+}
+
+#[test]
 fn vectorization_hints_do_not_authorize_reassociation_of_strict_reductions() {
     for element in ["float", "double"] {
         let mut source = include_str!("bounded_loops.ll")

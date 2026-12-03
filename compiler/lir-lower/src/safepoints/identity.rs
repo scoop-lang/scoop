@@ -165,6 +165,7 @@ mod tests {
             }]
             .into(),
             terminator: lir::Terminator::CondBr {
+                weights: None,
                 cond: lir::Value::BoolConst(true),
                 then_block,
                 else_block,

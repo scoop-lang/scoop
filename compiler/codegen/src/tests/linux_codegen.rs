@@ -30,12 +30,11 @@ mod slib_types;
 #[cfg(target_os = "linux")]
 fn native_linux_targets() -> impl Iterator<Item = scoop_lir::LirTargetProfile> {
     let host = scoop_target_data::host("linux", std::env::consts::ARCH, "").unwrap();
-    host.distribution_targets.iter().map(|name| {
-        scoop_target_data::named_target(name)
-            .unwrap()
-            .selection
-            .target()
-    })
+    host.distribution_targets
+        .iter()
+        .map(|name| scoop_target_data::named_target(name).unwrap())
+        .filter(|target| target.os == scoop_target_data::TargetOs::Linux)
+        .map(|target| target.selection.target())
 }
 
 fn for_target(mut module: Module, target: scoop_lir::TargetProfileId) -> Module {
@@ -74,7 +73,6 @@ fn emit(module: &Module, optimization: OptimizationLevel, separate_sections: boo
         }
     }
     let expected = statepoint::expectations(module).unwrap();
-    crate::metadata_sections::place_immutable_metadata(&llvm, profile);
     llvm.verify().expect("valid LLVM IR");
     statepoint::rewrite(&llvm, &machine, &expected, profile).expect("RS4GC");
     llvm.verify().expect("valid rewritten IR");

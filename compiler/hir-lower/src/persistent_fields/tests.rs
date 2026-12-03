@@ -11,6 +11,7 @@ use crate::tests::{
 
 fn stored_property(name: &str) -> ast::PropertyDecl {
     ast::PropertyDecl {
+        inline_hint: false,
         context_parameters: Vec::new(),
         annotations: Vec::new(),
         visibility: ast::VisibilitySyntax::Omitted,

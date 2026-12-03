@@ -62,7 +62,7 @@ pub(super) fn execute(
     } else {
         BuildProfile::Debug
     });
-    let purpose = if args.tests {
+    let purpose = if args.tests || args.packages.selects_test_cones() {
         scoop_protocol::CompilationPurpose::Test
     } else {
         scoop_protocol::CompilationPurpose::Production

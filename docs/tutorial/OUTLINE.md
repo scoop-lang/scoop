@@ -66,7 +66,7 @@
 - 扩展函数与扩展属性。
 - 函数类型、lambda、尾随 lambda、带标签的 `return@label`。
 - 闭包捕获规则（★ 不能通过 `var` 的 smart cast 视图隐式捕获）、局部函数、callable reference。
-- `inline` / `reified`；`tailrec` 等兼容修饰符只解析，没有效果。
+- `inline` 的尽量内联建议及其适用位置。`reified`、`tailrec` 等修饰符按语法兼容处理。[语言规范 §8.4](../specs/SCOOP-SPEC.md#84-inline--crossinline--noinline--reified--tailrec)
 
 ### 第 7 章 值类型 ★
 

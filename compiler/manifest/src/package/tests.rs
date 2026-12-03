@@ -9,6 +9,7 @@ const CONE: &str = "schema = 1\n[cone]\ngroup = 'dev.example'\nname = 'app'\nver
 #[test]
 fn virtual_workspaces_do_not_silently_accept_build_inputs() {
     for fields in [
+        "[[examples]]\npath='demo'",
         "[native]\ncxx = true",
         "[windows]\nsubsystem = 'gui'",
         "[publish]\ninclude = ['src']",
@@ -21,6 +22,35 @@ fn virtual_workspaces_do_not_silently_accept_build_inputs() {
             ))
             .is_err()
         );
+    }
+}
+
+#[test]
+fn validates_owned_project_paths_names_and_conditions_at_the_declaration() {
+    let doc = parse(&format!(
+        "{CONE}\n[[examples]]\npath='examples/demo'\n[[test-cones]]\npath='consumers/demo'\n"
+    ))
+    .unwrap();
+    let declared = format!("{CONE}\n[[examples]]\npath='examples/demo'\n");
+    let standalone = crate::test_catalog::parse_cone_manifest(&declared).unwrap();
+    assert_eq!(
+        standalone.semantic(),
+        crate::test_catalog::parse_cone_manifest(CONE)
+            .unwrap()
+            .semantic()
+    );
+    assert_eq!(doc.subprojects[0].name, "demo");
+    assert_eq!(doc.subprojects[1].role, SubprojectRole::TestCone);
+    for fields in [
+        "[[examples]]\npath='.'",
+        "[[test-cones]]\npath='../demo'",
+        "[[examples]]\npath='a/demo'\n[[examples]]\npath='b/demo'",
+        "[[examples]]\npath='a/demo'\n[[test-cones]]\npath='a/./demo'",
+        "[[examples]]\npath='a/demo'\nname='a/b'",
+        "[[examples]]\npath='a/demo'\nwhen={os='unknown-os'}",
+    ] {
+        let error = parse(&format!("{CONE}\n{fields}\n")).unwrap_err();
+        assert!(error.span().is_some(), "{fields}");
     }
 }
 

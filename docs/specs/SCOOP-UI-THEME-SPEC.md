@@ -38,6 +38,10 @@ Theme 是不可变的主题描述／协议实现，提供语义参数和各部�
 
 `RadioPart.hoveredDotInset`／pressedDotInset 默认 None，可配置当前单选标记的交互内缩。启用时先从普通 dotInset 混合至 hovered，再混合至 pressed；禁用使用普通值。缺少 pressed 时保持 hovered 的值。选择进度继续缩放实际圆点；RadioOptions.dotInset 显式覆盖全部交互状态。数值为有限非负逻辑长度，不改变外圆、布局或焦点范围。
 
+`ThemeTokens.tertiaryText: Color? = None` 提供当前 DocumentTabs 按压标题需要的第三层文字色；`colorPickerThumb: StateColors? = None` 提供 ColorPicker 中性采样滑块的普通／悬停／按压／禁用填充。二者为可选的纯主题数据，copy／builder 保留未修改值，显式 None 清除覆盖。None 由控件按原语义配色解析，提供描述时直接使用当前状态色，普通 Slider 不消费 ColorPicker 描述。它们用于表达 WinUI 3 的明确资源值，不增加输入、动画时钟、控件注册或平行主题实现。
+
+根只缩放文字或减少动态时保留这两项颜色。减少透明度把所提供颜色合成为实体色；高对比度把第三层文字映射到当前次要文字色，把采样滑块映射为正文前景／强调悬停／正文前景／禁用文字色。取消这些偏好恢复基础描述，不叠加解析结果。
+
 SwitchAppearance.trackColor／borderColor／thumbColor(visual, progress) 和 thumbScale(visual): Size 是组件实际使用的无副作用解析入口。开关滑块计算集中到 scoop.ui.style.switchThumbBounds(inner, preferred, progress, direction, alignment: SwitchThumbAlignment = Balanced)：有限内框与首选尺寸被约束后，按所选帽端规则居中并沿逻辑方向移动；有限 progress 沿既有主题规则限制在 0…1，不保留组件命名空间的重复实现。尺寸改变及 RTL 沿同一个矩形处理。
 
 五套预设共同使用 `ShapeTheme` 的圆角表面、勾选线段、圆环／圆点和滚动条几何算法，各库显式构造自己的参数。Theme 协议仍允许普通第三方实现独立的几何与 ThemePainter；控件不依赖 ShapeTheme。复用只覆盖这四类已有部件，不引入主题插件、节点注册或自动控件生成。

@@ -50,6 +50,7 @@ fn trap_terminators_branch_to_a_shared_trap_block() {
         entry,
         Vec::new(),
         mir::Terminator::Branch {
+            weights: None,
             cond: cond(),
             then_block: then1,
             else_block: else1,
@@ -77,6 +78,7 @@ fn trap_terminators_branch_to_a_shared_trap_block() {
         merge1,
         Vec::new(),
         mir::Terminator::Branch {
+            weights: None,
             cond: cond(),
             then_block: then2,
             else_block: else2,

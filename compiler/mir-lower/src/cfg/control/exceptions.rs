@@ -114,6 +114,7 @@ impl<'a> CfgLowerer<'a> {
             } else {
                 let next = self.new_block_with("try.next", None);
                 self.seal(mir::Terminator::Branch {
+                    weights: None,
                     cond: mir::Expr::new(
                         mir::Type::Boolean,
                         mir::ExprKind::IsInstance {
@@ -325,6 +326,7 @@ impl<'a> CfgLowerer<'a> {
             } else {
                 let next = self.new_block_with("try.next", None);
                 self.seal(mir::Terminator::Branch {
+                    weights: None,
                     cond: mir::Expr::new(
                         mir::Type::Boolean,
                         mir::ExprKind::IsInstance {

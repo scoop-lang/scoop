@@ -1,6 +1,6 @@
 # 双窗口交互展示
 
-在已准备当前库的开发 sysroot 上执行 `scoop run sysroot/src/scoop.ui.component/examples/touch-input --release`。示例打开两个窗口，按普通系统策略获得用户输入，不循环请求前台激活。
+在已准备当前库的开发 sysroot 上执行 `scoop run sysroot/src/scoop.ui.component --example touch-input --release`。示例打开两个窗口，按普通系统策略获得用户输入，不循环请求前台激活。
 
 同一场景包含：
 

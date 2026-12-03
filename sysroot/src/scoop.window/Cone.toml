@@ -1228,3 +1228,80 @@ when = { os = "hmos" }
 name = "pixelmap"
 kind = "dynamic"
 when = { os = "hmos" }
+
+[[examples]]
+path = "examples/drag-drop"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[examples]]
+name = "dxgi"
+path = "examples/dxgi/app"
+when = { os = "windows" }
+
+[[examples]]
+name = "metal"
+path = "examples/metal/app"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/accessibility"
+when = { env = ["none", "simulator", "ohos", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[test-cones]]
+path = "tests-cones/clicks"
+
+[[test-cones]]
+path = "tests-cones/deadlines"
+when = { os = ["darwin", "linux"], env = ["none", "gnu"] }
+
+[[test-cones]]
+path = "tests-cones/dialogs"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[test-cones]]
+path = "tests-cones/dpi"
+when = { os = "windows" }
+
+[[test-cones]]
+path = "tests-cones/drag-drop"
+when = { os = ["darwin", "windows"] }
+
+[[test-cones]]
+path = "tests-cones/errors"
+when = { os = "windows" }
+
+[[test-cones]]
+path = "tests-cones/frame"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[test-cones]]
+path = "tests-cones/fullscreen"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[test-cones]]
+path = "tests-cones/ime"
+when = { os = "windows" }
+
+[[test-cones]]
+path = "tests-cones/input"
+when = { os = "windows" }
+
+[[test-cones]]
+path = "tests-cones/menus"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[test-cones]]
+path = "tests-cones/modal"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[test-cones]]
+path = "tests-cones/preferences"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[test-cones]]
+path = "tests-cones/snapshot"
+when = { os = "windows" }
+
+[[test-cones]]
+path = "tests-cones/watch"
+when = { os = ["linux", "windows"], env = ["gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }

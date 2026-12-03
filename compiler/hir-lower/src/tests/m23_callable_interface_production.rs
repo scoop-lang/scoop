@@ -10,6 +10,7 @@ fn public_declarations(declarations: Vec<Decl>) -> Vec<Decl> {
 
 fn mutable_property(name: &str) -> Decl {
     Decl::Global(ast::PropertyDecl {
+        inline_hint: false,
         context_parameters: Vec::new(),
         annotations: Vec::new(),
         visibility: ast::VisibilitySyntax::Omitted,
@@ -23,11 +24,13 @@ fn mutable_property(name: &str) -> Decl {
         ty: Some(ty_named("Int")),
         body: ast::PropertyBodySyntax::Computed(ast::AccessorSyntax {
             getter: Some(ast::GetterDecl {
+                inline_hint: false,
                 annotations: Vec::new(),
                 body: ast::AccessorBodySyntax::Expr(Box::new(int_lit(4))),
                 span: sp(),
             }),
             setter: Some(ast::SetterDecl {
+                inline_hint: false,
                 annotations: Vec::new(),
                 visibility: ast::SetterVisibilitySyntax::Inherited,
                 parameter: ast::SetterParameterSyntax::Default { span: sp() },

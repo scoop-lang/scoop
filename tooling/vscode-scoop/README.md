@@ -81,6 +81,8 @@ code --install-extension "$HOME"/.scoop/tooling/scoop-language-support-*.vsix
 源码、manifest、Cone.lock 和 slib 的变更。缺少 Cone.lock 时，LSP 自动调用配套 PM，按已保存的清单解析并准备依赖、生成锁文件，无需先 build；已有锁文件时离线消费锁定图，依赖更新或补充缺失来源仍通过显式 resolve/fetch 或 build/run 完成。workspace 根加载全部成员，解析失败或缺少锁定输入的成员仍保留语法服务。使用测试或多目标配置的完整例子见
 [服务器说明](../../compiler/lsp/README.md)。
 
+直接用 VS Code 打开父 Cone 后，打开其 `[[examples]]` 或 `[[test-cones]]` 登记项目里的 Scoop 文件，即可使用子项目的补全和跨文件跳转。`auto` 按打开文件的源码角色准备当前目标所需的记录，首次打开测试文件也能使用测试依赖。多个项目共用父 workspace 的 `Cone.lock`。
+
 命令面板提供 `Scoop: Restart Language Server` 和 `Scoop: Show Language Server Output`。
 启动失败时可在输出中检查路径和配置；修正后重启即可，高亮、折叠和缩进仍可使用。
 

@@ -30,6 +30,7 @@ fn an_outer_iteration_object_keeps_mutable_state_through_an_inner_loop() {
     body.blocks[entry].terminator = mir::Terminator::Goto(outer);
     body.blocks[outer].terminator = mir::Terminator::Goto(inner);
     body.blocks[inner].terminator = mir::Terminator::Branch {
+        weights: None,
         cond: value(body, "flag"),
         then_block: inner,
         else_block: outer,

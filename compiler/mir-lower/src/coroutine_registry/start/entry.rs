@@ -129,6 +129,7 @@ pub(super) fn create_entry(
         unwind: None,
     });
     functions.alloc(mir::Function {
+        inline_hint: false,
         debug_origin: Default::default(),
         gc_effect: mir::GcEffect::Managed,
         name: format!("startCoroutineExecution<{result_name}>"),
