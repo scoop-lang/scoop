@@ -1,0 +1,99 @@
+package scoop.tests.ui.themes
+
+import scoop.graphics.*
+import scoop.test.*
+import scoop.ui.style.*
+import scoop.ui.style.shadcn.shadcnTheme
+
+@Test
+private class ThemeStateColorsTest {
+    @Test
+    fun `optional text and sampler states survive snapshots and explicit clearing`() {
+        val original = shadcnTheme()
+        val colors = StateColors(
+            Color.Black,
+            Color.White,
+            Color(0.2, 0.3, 0.4),
+            Color.Black.withAlpha(0.3)
+        )
+        val changed = original
+            .copy {
+                tokens {
+                    tertiaryText = Some(Color.Black.withAlpha(0.45))
+                    colorPickerThumb = Some(colors)
+                }
+            }
+        assertEquals(None, original.tokens.tertiaryText)
+        assertEquals(None, original.tokens.colorPickerThumb)
+        val snapshot = changed.copy()
+        assertEquals(changed.tokens.tertiaryText, snapshot.tokens.tertiaryText)
+        assertEquals(colors.normal, snapshot.tokens.colorPickerThumb!!.normal)
+        assertEquals(colors.hovered, snapshot.tokens.colorPickerThumb!!.hovered)
+        assertEquals(colors.pressed, snapshot.tokens.colorPickerThumb!!.pressed)
+        assertEquals(colors.disabled, snapshot.tokens.colorPickerThumb!!.disabled)
+        val cleared = snapshot
+            .copy {
+                tokens {
+                    tertiaryText = None;
+                    colorPickerThumb = None
+                }
+            }
+        assertEquals(None, cleared.tokens.tertiaryText)
+        assertEquals(None, cleared.tokens.colorPickerThumb)
+        assertEquals(colors.normal, changed.tokens.colorPickerThumb!!.normal)
+    }
+    @Test
+    fun `root color preferences resolve sampler states once and restore their base`() {
+        for (mode in [ThemeMode.Light, ThemeMode.Dark]) {
+            val original = shadcnTheme(mode)
+                .copy {
+                    tokens {
+                        tertiaryText = Some(Color.Black.withAlpha(0.45))
+                        colorPickerThumb = Some(
+                            StateColors(
+                                Color.Black.withAlpha(0.7),
+                                Color.White.withAlpha(0.8),
+                                Color.Black.withAlpha(0.6),
+                                Color.White.withAlpha(0.3)
+                            )
+                        )
+                    }
+                }
+            val size = original
+                .withPreferences(ThemePreferences(textScaleFactor = 1.5, reduceMotion = true))
+            assertEquals(original.tokens.tertiaryText, size.tokens.tertiaryText)
+            assertEquals(
+                original.tokens.colorPickerThumb!!.normal,
+                size.tokens.colorPickerThumb!!.normal
+            )
+            val solid = original.withPreferences(ThemePreferences(reduceTransparency = true))
+            assertEquals(1.0, solid.tokens.tertiaryText!!.alpha)
+            val sampler = solid.tokens.colorPickerThumb!!
+            for (color in [sampler.normal, sampler.hovered, sampler.pressed, sampler.disabled])
+                assertEquals(1.0, color.alpha)
+            val contrast = original.withPreferences(ThemePreferences(highContrast = true))
+            assertEquals(
+                Some(contrast.tokens.palette.muted.foreground),
+                contrast.tokens.tertiaryText
+            )
+            assertEquals(
+                contrast.tokens.palette.background.foreground,
+                contrast.tokens.colorPickerThumb!!.normal
+            )
+            assertEquals(
+                contrast.tokens.palette.primary.background,
+                contrast.tokens.colorPickerThumb!!.hovered
+            )
+            assertEquals(
+                contrast.tokens.palette.disabledText,
+                contrast.tokens.colorPickerThumb!!.disabled
+            )
+            val restored = solid.withPreferences(ThemePreferences())
+            assertEquals(original.tokens.tertiaryText, restored.tokens.tertiaryText)
+            assertEquals(
+                original.tokens.colorPickerThumb!!.disabled,
+                restored.tokens.colorPickerThumb!!.disabled
+            )
+        }
+    }
+}

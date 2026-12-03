@@ -20,6 +20,9 @@ when = { os = ["darwin", "windows", "ios", "hmos"] }
 "scoop:scoop.surface" = "0.1.0"
 "scoop:scoop.ui" = "0.1.0"
 
+[overrides]
+"scoop:scoop.ui.style" = { path = "." }
+
 [test-dependencies]
 "scoop:scoop.test" = "0.1.0"
 "scoop.tests:graphics-native" = { version = "0.1.0", path = "../scoop.graphics/test-native" }
