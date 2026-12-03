@@ -203,6 +203,7 @@ fn expand(
             name: format!("poll.bounds.{}", body.blocks.len()),
             statements: Vec::new(),
             terminator: mir::Terminator::Branch {
+                weights: None,
                 cond: mir::Expr::integer_compare(
                     mir::IntegerComparisonOperation::new(kind, operator),
                     lhs,
@@ -226,6 +227,7 @@ fn expand(
             span,
         }],
         terminator: mir::Terminator::Branch {
+            weights: None,
             cond: compare(
                 mir::IntegerComparisonOperator::GreaterThanOrEqual,
                 constant(CHUNK),
@@ -256,6 +258,7 @@ fn expand(
             span,
         });
         body.blocks[inner.latch].terminator = mir::Terminator::Branch {
+            weights: None,
             cond: compare(mir::IntegerComparisonOperator::NotEqual, constant(0)),
             then_block: inner.entry,
             else_block: header,

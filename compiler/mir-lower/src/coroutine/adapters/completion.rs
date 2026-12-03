@@ -130,6 +130,7 @@ pub(super) fn generate_completion_method(
             ),
         })],
         terminator: mir::Terminator::Branch {
+            weights: None,
             cond: machine_eq(
                 mir::Expr::local(
                     claim,

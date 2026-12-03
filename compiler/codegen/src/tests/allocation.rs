@@ -215,6 +215,7 @@ fn allocation_context_reuse_does_not_load_tls_on_the_no_allocation_path() {
         name: "allocation_guard".into(),
         instructions: Vec::new().into(),
         terminator: Terminator::CondBr {
+            weights: None,
             cond: Value::Param(0),
             then_block: function.entry,
             else_block: skip,

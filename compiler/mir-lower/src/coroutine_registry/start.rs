@@ -199,6 +199,7 @@ impl CoroutineRegistry {
                 },
             ))],
             terminator: mir::Terminator::Branch {
+                weights: None,
                 cond: mir::Expr::machine_eq(
                     mir::Expr::enum_tag(mir::Expr::local(step, step_ty.clone())),
                     mir::MachineScalarValue::EnumTag(completed_variant.variant_index()),

@@ -50,6 +50,7 @@ pub(super) fn lookup_module() -> Module {
             }]
             .into(),
             terminator: Terminator::CondBr {
+                weights: None,
                 cond: Value::Temp(condition),
                 then_block: result,
                 else_block: entry,

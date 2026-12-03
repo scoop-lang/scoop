@@ -190,6 +190,7 @@ impl<'a> Analysis<'a> {
                     cond,
                     then_block,
                     else_block,
+                    ..
                 } => match self.expression(cond, &state).constant {
                     Some(Constant::Boolean(true)) => propagate(*then_block, &state),
                     Some(Constant::Boolean(false)) => propagate(*else_block, &state),

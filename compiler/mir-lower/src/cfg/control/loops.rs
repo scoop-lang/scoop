@@ -35,6 +35,7 @@ impl<'a> CfgLowerer<'a> {
             self.seal(mir::Terminator::Goto(body_block));
         } else {
             self.seal(mir::Terminator::Branch {
+                weights: None,
                 cond,
                 then_block: body_block,
                 else_block: exit_block,
@@ -85,6 +86,7 @@ impl<'a> CfgLowerer<'a> {
                     self.seal(mir::Terminator::Goto(body_block));
                 } else {
                     self.seal(mir::Terminator::Branch {
+                        weights: None,
                         cond,
                         then_block: body_block,
                         else_block: exit_block,

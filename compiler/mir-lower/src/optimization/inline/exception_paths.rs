@@ -245,6 +245,7 @@ impl<'a> Effects<'a> {
                     cond,
                     then_block,
                     else_block,
+                    ..
                 } => match analysis.expression(cond, &state).constant {
                     Some(crate::optimization::constants::Constant::Boolean(value)) => {
                         pending.push(if value { *then_block } else { *else_block });

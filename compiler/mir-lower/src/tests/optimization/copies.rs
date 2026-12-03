@@ -217,6 +217,7 @@ fn loop_defined_values_propagate_through_copy_chains() {
     exit.statements.clear();
     let exit = function.body.blocks.alloc(exit);
     function.body.blocks[entry].terminator = mir::Terminator::Branch {
+        weights: None,
         cond: mir::Expr::local(repeat, mir::Type::Boolean),
         then_block: entry,
         else_block: exit,

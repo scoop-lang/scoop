@@ -212,6 +212,7 @@ impl<'a> FunctionLowerer<'a> {
                 self.seal(lir::Terminator::Br(self.block_map[target]));
             }
             mir::Terminator::Branch {
+                weights,
                 cond,
                 then_block,
                 else_block,
@@ -221,6 +222,7 @@ impl<'a> FunctionLowerer<'a> {
                     None => self.lower_expr(cond)?,
                 };
                 self.seal(lir::Terminator::CondBr {
+                    weights: *weights,
                     cond,
                     then_block: self.block_map[then_block],
                     else_block: self.block_map[else_block],

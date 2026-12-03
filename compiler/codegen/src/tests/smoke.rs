@@ -167,6 +167,22 @@ fn machine_equality_rejects_cross_domain_operands() {
 }
 
 #[test]
+fn conditional_branch_emits_profile_weights_in_successor_order() {
+    let mut module = values_module();
+    let function = &mut module.functions[0];
+    let Terminator::CondBr { weights, .. } = &mut function.blocks[function.entry].terminator else {
+        panic!("expected a conditional entry");
+    };
+    *weights = Some([900, 100]);
+    let ir = ir_of(&module);
+    assert!(
+        ir.lines()
+            .any(|line| line.contains("br i1") && line.contains("!prof"))
+    );
+    assert!(ir.contains(r#"!{!"branch_weights", i32 900, i32 100}"#));
+}
+
+#[test]
 fn conditional_branch_rejects_machine_scalar_constant() {
     let mut module = values_module();
     let function = &mut module.functions[0];

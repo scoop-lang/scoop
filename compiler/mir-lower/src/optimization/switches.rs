@@ -34,6 +34,7 @@ fn decision(terminator: &mir::Terminator, enums: &Arena<mir::EnumDef>) -> Option
         cond,
         then_block,
         else_block,
+        ..
     } = terminator
     else {
         return None;

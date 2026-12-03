@@ -412,6 +412,7 @@ pub(super) fn single_catch_body(
             state,
         }))],
         mir::Terminator::Branch {
+            weights: None,
             cond: expr(
                 mir::Type::Boolean,
                 mir::ExprKind::IsInstance {

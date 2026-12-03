@@ -41,6 +41,7 @@ fn merge_foreign(body: &mut mir::Body, in_callee: bool) {
         unwind: None,
     });
     body.blocks[body.entry].terminator = mir::Terminator::Branch {
+        weights: None,
         cond: value(body, "flag"),
         then_block: change,
         else_block: join,

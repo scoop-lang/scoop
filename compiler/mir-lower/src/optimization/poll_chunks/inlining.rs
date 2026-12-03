@@ -94,6 +94,7 @@ fn specialize(
                 cond,
                 then_block,
                 else_block,
+                ..
             } => {
                 let Value::Boolean(value) = state.expression(cond) else {
                     return None;
