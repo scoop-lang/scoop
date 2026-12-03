@@ -195,7 +195,7 @@ do/while 与 while 共用有明确 LoopKind 的结构化循环记录；condition
 
 parser 中仅有存在性与位置的修饰符使用可选 span；带取值的修饰符同时保存取值和 span，不独立维护 bool 与可缺失位置。AST literal pattern 使用封闭的字面量数据，保留原数字拼写、允许的数值符号和准确 span，不接受任意表达式作为字面量模式。
 
-语言规范 8.4 的五个兼容修饰符在合法语法位置消费后丢弃。parser 可以保留诊断所需位置；HIR、MIR、LIR、共享签名与 ABI 不保存对应语义标志，codegen 不生成内联或尾调用属性。源码位置与哈希仍反映真实文本，不要求去掉标记前后的产物逐字节相同。
+语言规范 8.4 的 `inline` 在 AST 的函数、property 或 accessor 声明上保存一处可选源码位置。HIR 将建议归到具体 callable 实现，property 标记分配给其实际访问器，同一实现只保存一份建议。MIR 按 2.19 消费它。其余四个兼容修饰符 `crossinline`、`noinline`、`reified` 和 `tailrec` 在合法位置消费后丢弃。源码位置与哈希反映真实文本。
 
 when 的 AST 明确区分无 subject、表达式 subject 与 val subject 声明；声明保存完整 binding pattern、可选完整类型及初始化表达式。arm 区分普通条件序列、case 模式与后备条件，保留 guard 和各条件位置。return/throw 可处于表达式位置；调用保留尾随实参来源及分组边界；annotation 数组保留每个元素的位置。
 
@@ -249,7 +249,7 @@ Export HIR lowering 的结构类型与完整函数签名通过结构键查询已
 
 `SemanticHir` 保存已检查的声明与正文，对外有两个不同的输出合同：
 
-- **ExportHir**：跨 Cone 的声明与必要正文。区分 public/re-export lookup、protected inheritance/slot、generic hidden support 和 interface dependency；支持声明的存在不扩大可见性。保存签名、默认值、const、alias、注解、类型关系与模板；符合 2.19 选择条件的普通非泛型小函数可附带优化正文，其他普通实现仍由原提供方执行。
+- **ExportHir** 保存跨 Cone 的声明与必要正文。public/re-export lookup、protected inheritance/slot、generic hidden support 和 interface dependency 各按已有可见性处理。导出包含签名、默认值、const、alias、注解、类型关系与模板。泛型模板及符合 2.19 可移植条件的普通优化正文携带所属实现的 `inline` 建议，普通外部入口仍由原提供方定义。
 - **LocalConcreteHir**：本 Cone 实际需要发射的完整实体与正文。全部类型参数已替换，所有调用、构造、字段、variant、slot 与 external target 已确定；不含未完成推断、待实例化请求或上游普通函数正文。
 
 两者使用不同的实体 ID 家族和显式映射。导出声明、完整泛型 application 与本地 concrete 实体不能用同一 arena index 或别名混用。
@@ -482,7 +482,7 @@ release 默认启用 MIR 优化，debug 保留未优化的完整 MIR；两种模
 
 构造期间的普通`this`使用遵守语言规范9.1.1。HIR lowering在基类委派完成后的初始化区域绑定实际constructor receiver，方法、属性、callable reference及闭包捕获复用普通receiver选择与捕获通道；直接字段就绪诊断仍由当前初始化序列承担。嵌套callable不继承外层字段就绪快照，其字段读取按普通正文处理；不新增跨函数初始化效果、运行时字段状态或重复语义检查。具体化与MIR沿已有constructor receiver和普通值／引用传递保留同一对象或struct值，GC及异常边使用原root与relocation规则。外来构造模板保留相同的receiver、局部binding和捕获关系，不依赖消费方重新读取源码。
 
-对实际类型唯一、物理 itable 归依赖所有的 class，消费方按 concrete HIR 已选定的具体 class、精确 interface application 和 slot 取得实现，包括继承实现与默认方法。去虚拟化及内联收益估算使用同一选择。已选外部入口或已物化的泛型实现能够按原调用的实参、结果和 receiver 表示直接调用时，消费方可改写调用。实际类型未知、选择为抽象声明或仍需参数／结果适配时，保留动态分派。物理表及其适配入口仍由提供方定义。
+对实际类型唯一、物理 itable 归依赖所有的 class，消费方按 concrete HIR 已选定的具体 class、精确 interface application 和 slot 取得实现，包括继承实现与默认方法。release 能按原调用的实参、结果和 receiver 表示唯一确定合法入口时，直接调用该入口。去虚拟化及内联收益估算使用同一选择。已选外部入口及已物化的泛型实现遵循同一规则，是否具有可展开正文只影响内联。实际类型未知、选择为抽象声明或仍需无法满足的参数／结果适配时，保留动态分派。物理表及其适配入口仍由提供方定义。
 
 已知装箱值或 final intrinsic class 同样可按已选接口实现取得 primitive intrinsic。选中外部 primitive intrinsic 时保留其操作身份及完整签名，以原 primitive 下降生成优化正文。装箱 receiver 显式解箱，实参和结果必须匹配已选实现的 exact 类型。该正文与本地 intrinsic 一样强制展开，包含除零异常准备，不受普通内联策略影响。
 
@@ -2092,6 +2092,8 @@ FloatBinaryOperator 的算术 wire tags 1～5 不变；旧 IEEE predicates 的 6
 
 release 可按 Cone 显式收集或消费剩余虚方法与接口调用的接收者频率。在 `Cone.toml` 的 `[optimization]` 表选择 `collect-receivers = true`，训练程序通过 `SCOOP_RECEIVER_PROFILE` 指定输出文件。消费时以训练输出的 `receivers` 记录替换收集选项，可以只选择经独立负载验证有收益的调用点。调用点按当前正文持久身份、源码位置和确定的调用次序区分。仅对本次构建中能解析出 exact class、逻辑 slot 与完整调用签名的高频接收者生成 TD 指针相等判断。共享归并点保留原调用结果、异常后继与 GC 契约，未命中走原分派。无记录和未知类型使用原代码。反馈是本 Cone 的编译缓存输入，预编译依赖仍使用其自身产物。
 
+消费反馈生成类型守卫时，MIR 和 LIR 将命中、未命中的相对计数随对应后继传至 codegen。LLVM 条件跳转可使用 `!prof branch_weights` 指导布局。训练中从未出现的后备路径仍可执行。普通条件使用既有的概率估计。
+
 接口引用简化必须保留能够直接投影到目标父接口的已有 Child 视图；不得将其折回 Any 或其他单字来源后重新查表。表复用只保存静态 metadata SSA，不为避免查表延长对象副本的存活范围或新增 managed roots。
 
 debug 使用 Scoop machine O0 与 generated-C O0，release 使用 O2；两者均完成正确代码生成所需的 SSA/GC 转换。runtime build 配置独立，默认 O2。优化模式不改变源码语义、persistent entity identity、shared state 或对外 ABI，兼容的不同优化产物可以共同链接。
@@ -2116,6 +2118,8 @@ codegen 在生成带 SafepointId 的普通调用、显式 statepoint 以及保�
 
 release 的短路条件与合流形成的不可达错误分支，在 GC 根和 safepoint 计划定稿前由普通 LLVM CFG 化简消除；仅做常量传播不足以识别这些关系。Managed 管线的该化简关闭块推测及公共指令提升／下沉，随后沿用 MemorySSA 整理根加载，保留仍可达的错误调用与根恢复。后段加载合并可能新暴露与支配分支矛盾的动态比较，收尾应消费这些路径约束，再折叠常量与删除不可达块。debug 保留原来的 O0 控制流和对应实际调用点。不能等机器发射删除调用后再忽略缺失的 stackmap，也不为已删除的分支登记运行时 safepoint。
 
+release 可按目标为已有整数 `switch` 选择 SimplifyCFG 的算术映射或常量查表。目标选择遵守原默认分支、值表示、常量表重定位以及上述 Managed CFG 限制。具体选项和启用范围由目标机器码与原生测量决定。
+
 Managed release 在全部标量及受限内层优化之后、最终根计划之前，再执行路径约束化简、SCCP 与不可达块清理，折叠后段 GVN／MemorySSA 优化新暴露的常量条件。单独的 unreachableblockelim 不承担常量终结指令折叠；不能让 RS4GC 首次删除这些路径而留下过时的 site／根描述。此收尾只做常量传播和死路径删除，不开放一般 CFG 复制，也不在根定稿之后补做普通优化。
 
 两条 release 管线在上述 BDCE 与 DSE 之间执行 memcpyopt，消除可转发的按值中间副本并合并初始化；SROA 在前、死存储与死代码清理在后。消除的是可替换的复制，不改变值的独立性：源值在复制与消费之间被写入时仍保留快照。含引用副本保留 AS1 provenance、实际需要的 typed logical root restore、2.5 的标量重定位与必要存储／屏障／发布；不能以 NoGc 或 byval 推导整个调用无内存副作用。其普通优化仍先于最终根计划与 RS4GC，不为复制优化移动握手或复制 SafepointId。
@@ -2123,6 +2127,8 @@ Managed release 在全部标量及受限内层优化之后、最终根计划之�
 上述同时满足 typed NoGc 与实际无 safepoint 条件的 release 函数，在 loop-rotate／LICM 后执行 simple-loop-unswitch（trivial 与受 LLVM 自身代码增长限制的 nontrivial 变换），再执行 indvars、loop-load-elim 与小规模完整 loop-unroll，最后执行既有 loop／SLP vectorization 及清理。unroll 仅考虑最多四次的完整展开，关闭 partial、runtime、upper-bound 展开及普通／profile peeling；不提高 LLVM 原有展开成本阈值。Managed 函数及带 site 的定义不进入这些变换。loop-idiom、jump-threading、aggressive-instcombine、vector-combine 仍关闭；不改变严格浮点、GC 合同或 poll 频率。
 
 MIR 内联以 call site 为决策单位。稳定函数模板的摘要只保存正文体积、控制流、调用与可化简操作等事实，包括不依赖实参的化简结果；摘要可在多个调用点及迭代之间复用，不能按 callee 缓存接受／拒绝结论。正文是否存在、完整调用 ABI、递归及控制流是否合法先单独判断。普通候选没有统一的小函数尺寸或执行成本门槛；同一 callee 可以在热调用点展开，在普通或冷调用点保留。LLVM 的现有普通管线只执行函数内优化；此处复用 MIR 化简、去虚拟化、范围及局部分配证明，在生成 LIR roots 前完成内联，不在已有 safepoint 上追加普通 LLVM 内联器。
+
+release 对带 `inline` 的普通同步实现采用更积极的调用点评分。适用前提包括目标已确定、正文可用、实参与返回的 ABI 匹配、异常与 GC 边可组合。递归约束、展开深度以及区域和整个 caller 的累计增长上限继续生效。拒绝时生成已确定目标的直接调用。建议随本 Cone 实现、单态化模板或导入的普通优化正文到达同一选择点，属于实现的优化信息，不参与重载选择、实体身份、虚表槽位或 ABI。debug 可保留普通调用。该建议在 MIR 消费完毕，codegen 不从此修饰符生成 LLVM 的 `alwaysinline`。
 
 MIR 中每个 native 异常捕获状态使用正文内独立、类型化的 ExceptionStateId，LandingPad 显式定义状态，BeginCatch、CaughtException 和 Resume 显式引用状态。状态包含原生异常记录、raw 指针及相应 catch 的 Throwable 存储；嵌套 cleanup 内处理另一异常不能覆盖外层待继续传播的记录。正常控制流转交异常时显式复制记录和 raw 指针到目标状态，然后进入目标 LandingPad 之后的普通正文，沿用其中的 catch 生命周期操作；不能经普通跳转执行 LLVM landingpad，也不能把 Resume 改成重新构造 Throwable 的 throw。状态复制不开始或结束 catch，已有 catch 栈的入栈、退出及 rethrow 次序保持。
 
@@ -2136,11 +2142,13 @@ MIR 中每个 native 异常捕获状态使用正文内独立、类型化的 Exce
 
 内联产生新调用点或改变常量、类型及控制流后，重新评估当前 caller 的相关调用点；稳定模板摘要仍复用。普通 release 默认启用上述低成本分析，不依赖 PGO，不新增试内联或多套策略框架。`--emit optimizations` 的调用点记录包含热度及来源、实参事实、结果用途、预计可消除工作、净增长、复杂度、caller 规模和接受／拒绝理由；增长估价同时记录区域 header、区域剩余与整个 caller 剩余，实际可用量为两者较小值。先判断调用目标、正文可用性与递归约束，再报告额度耗尽，不能用增长理由遮住没有正文或尚未解析的动态调用。未请求时不保存事件，任何诊断代码都不进入程序或库的机器产物。诊断格式可随模型更新，不进入 MIR／LIR 持久格式或 ABI。未来 profile 可以向同一收益模型提供频次事实。
 
-产生接收者的调用可计入后继循环的分派收益。当结果经单一定义和纯局部别名流入更热循环中的动态调用，且从提供方所有可达正常返回能推出同一具体接收者，并能按该调用的签名和槽解析直接目标时，按使用点热度计入一次间接与直接分派的成本差。工厂自身仍使用所在区域的代码增长额度。此规则也适用于普通方法产生的对象。语言的迭代协议仍按语言规范 §11.8 的顺序执行。
+release 对已确定目标的调用可从可用的稳定正文与本调用点实参推出返回值的实际类型。所有可达正常返回均产生同一已证实的具体类型时，将该事实传入调用方的正常后继，经局部复制及一致合流传播。2.3 的 dispatch 解析若能凭该事实、原槽、完整签名和 receiver 适配唯一确定合法实现，就将后续调用改为直接调用。工厂是否内联、调用者规模、被调实现是否有可内联正文及 `inline` 标记均不影响此项去虚化。工厂仍按原顺序求值并可抛出，异常边沿用原状态。不同返回类型、未知来源或失效事实按原静态类型处理。
+
+内联只计入展开后还能额外消除的工作。独立去虚化已经消除的分派成本不再计给工厂。仍需通过展开才可解析的循环调用，沿用既有的接收者使用点估价与增长规则。迭代协议按语言规范 §11.8 的顺序执行。
 
 已知同步闭包可以优先暴露实际执行正文。直接目标须为该 closure class 的 typed invoke，包装形参只能经纯局部别名作为同步调用的 receiver 使用。MIR 可以将包装与这些已解析的回调调用点联合估价并一并展开，按每个实际复制点计入体积，保留所有正常和异常路径。区域估价区分正常入口可达的工作与仅由异常进入的处理块，异常专用块保留体积成本，正常路径上的 finally 同时计入执行成本。调用方累计增长限制计入两层完整正文。联合收益来自消除的调用边界、实参化简以及经局部分配替换能消除的闭包环境分配与捕获读取。联合选择遵守两层的递归、展开深度与调用 ABI 规则，不能合并时仍可独立评估外层。最终闭包环境消除沿用局部分配替换，debug 保留原有调用。
 
-内联选择重新分析当前 caller 时，可以利用先前展开暴露的 exact receiver，复用普通去虚拟化的完整签名与 dispatch 规则直接选择实现正文，不必等待下一轮才使用已知事实。入选调用保存相应的完整实参适配，包含具体 receiver 类型和必要 unbox；展开时使用这份调用，保留原参数求值与值快照。未知 receiver、缺失正文或不满足成本限制的调用保留现有处理。新直接目标同样受递归／展开祖先限制约束，不改变跨 Cone、接口或调用 ABI，也不新增持久分析摘要。
+内联选择重新分析当前 caller 时，可以利用先前展开暴露的 exact receiver，复用普通去虚拟化的完整签名与 dispatch 规则直接选择实现正文，不必等待下一轮才使用已知事实。入选调用保存相应的完整实参适配，包含具体 receiver 类型和必要 unbox。展开时使用这份调用，保留原参数求值与值快照。尚未解析的目标继续动态分派，已解析目标遇到正文缺失、成本拒绝或递归限制时保留直接调用。展开新直接目标同样遵守祖先限制，不改变跨 Cone、接口或调用 ABI，也不新增持久分析摘要。
 
 复制成本按 MIR 类型的已确定表示区分：以 intrinsic struct 身份保留的 Float、Double 和 Char 属于标量，局部赋值与参数不附加 aggregate copy 成本；普通 struct、tuple、enum 仍按值复制计价。此区分共用于普通及同步 suspend 内联，不改变字段访问权重、全局阈值或值的独立存储语义。
 
@@ -2222,6 +2230,8 @@ Managed release 标量优化后，仅对实际 LLVM CFG 为单入口、单 latch
 release 还可对上述常数有界区域中的小型引用读取内层作四倍部分展开。接受最多四个无环块、每条路径均到达同一 latch、迭代次数可被四整除且不超过 64 的内层，正文最多 24 条非 phi／分支指令，至少包含一次从 AS1 对象读取 AS1 引用；其余操作限于普通非 volatile／非 atomic 读取、AS1 地址计算、引用相等／不等判断与标量运算。条件块保留原分支和标量合流，不将空值分支中原本不执行的字段读取变为无条件读取。新读取的引用及其派生地址仅在内层使用；稳定根槽的普通加载复用已有分析，但不因此提升加载。含写入、调用、safepoint、提前退出、内环或引用递推的内层保持原形。附加展开提示前，先分离可能与外层回边共用的内层退出边并保持后继 phi，避免循环简化把提示复制给外层。卡标记合并等前序变换拆分过退出边时，后续变换使用已更新的区域出口。LLVM 只按显式倍数展开选中内层，关闭其他循环的自动完整／部分展开、peeling 与运行期余数生成；严格浮点归约保留原计算次序，不增加引用 SIMD 资格。该变换在 roots 定稿前进行，保留外层 poll、恢复、完整 64 次上限、短尾与全部 GC／ABI 合同，不新增 MIR／LIR 或 `.slib` 字段。
 
 内层选择只授权尝试优化，不要求 LLVM 必须向量化或展开；无法识别 reduction 等普通 missed-optimization remark 不作为编译错误，也不写入结构化 child 协议的 stderr。该局部 pass 运行期间忽略 LLVM remark，错误／警告仍按原诊断路径传递，结束后恢复原 context handler。
+
+已满足上述向量化条件、各次迭代独立的标量数组内层，可按目标选择每轮处理的向量组数（`llvm.loop.interleave.count`）。向量宽度仍由目标决定。交错因子的选择遵守原来的分块上界、poll、根恢复和严格浮点求值顺序。
 
 条件 poll 在 LIR 保存慢路径 site 与完整 live set，仅实际慢路径产生 statepoint／stackmap；合流连接更新引用，NoGC 不新增 poll。内联、去虚拟化及 CFG 改写均先于最终 roots 定稿，后端不靠完整 runtime poll 调用维持普通循环的检查。
 

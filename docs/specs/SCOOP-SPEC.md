@@ -53,7 +53,7 @@ Scoop 不提供类似 Swift / Rust 的并发安全保障，不通过类型系统
 
 - 声明：`class` / `interface` / `object` / `companion object` / `typealias` / 属性（`val` / `var`，含委托属性）/ 函数 / 扩展函数与扩展属性；
 - 类特性：主构造函数与次构造函数、`init` 块、继承（单继承 + 接口实现）、抽象类、可见性修饰符（`public` / `internal` / `private` / `protected`）；
-- 数据与函数：局部函数、lambda、匿名函数、函数类型、callable reference、默认参数、命名参数、可变参数（`vararg`）、中缀函数（`infix`）、运算符重载；`tailrec` 等兼容修饰符仅解析后忽略（8.4）；
+- 数据与函数支持局部函数、lambda、匿名函数、函数类型、callable reference、默认参数、命名参数、可变参数（`vararg`）、中缀函数（`infix`）和运算符重载。`inline` 建议编译器尽量内联，`tailrec` 等兼容修饰符仅作语法解析（8.4）。
 - 泛型：类型参数、完整类型实参、上界约束、`where` 子句与调用点类型推断；Scoop不采用Kotlin的声明点型变、使用点投影或star projection（见3.2）；
 - 控制流：`if` / `when` / `for` / `while` / `do-while`、区间与迭代、`break` / `continue` / `return`（含标签）、异常（`try` / `catch` / `finally` / `throw`）；
 - 空安全运算符：`?.` / `?:` / `!!`（语义见第 7 章）；
@@ -1071,7 +1071,11 @@ public fun <T : ref> contextOrNone(): Option<T>
 
 ### 8.4 `inline` / `crossinline` / `noinline` / `reified` / `tailrec`
 
-这五个上下文修饰符仅出于 Kotlin 语法兼容而接受，解析后完全忽略，不产生内联或尾调用提示、尾递归变换、调用/捕获限制、运行期类型保留或跨 callable 跳转语义。
+`inline` 向编译器建议在优化构建中尽量内联所标记的具体实现。编译器逐调用点决定是否展开，允许保留调用，也可以展开未标记的实现。建议未被采纳时程序仍然合法，无须诊断。
+
+函数上的建议适用于该函数的正文。property 上的建议适用于该声明实际具有的 getter 和 setter，单独标记 accessor 时只作用于该 accessor。重复标记只算一次。覆写方法或访问器使用实际选中实现自己的标记。抽象声明没有可展开的正文，基声明的标记不传给 override。单态化实例沿用其模板的建议，跨 Cone 调用遵循相同规则。
+
+`crossinline`、`noinline`、`reified` 和 `tailrec` 在下列位置仅作 Kotlin 语法兼容处理。其中 `noinline` 修饰值参数时也不禁止优化器内联。
 
 | 修饰符 | 接受位置 |
 | --- | --- |
@@ -1082,7 +1086,7 @@ public fun <T : ref> contextOrNone(): Option<T>
 
 其他位置仍可作为普通标识符，反引号拼写始终是标识符。合法位置的重复标记和组合不增加语义诊断；`reified` 不要求 `inline`，`tailrec` 不要求递归且不保证常量栈空间。普通声明的目标、参数、可见性、body、挂起性与分派规则继续检查。
 
-泛型采用单态化；语义上是否内联由编译器自行决定。lambda 裸 `return`、跨 callable 跳转、interface 方法自身泛型、泛型虚方法和外层词法局部 `var` 捕获均不因这些标记而合法。读取或写入外层局部 `var` 都拒绝，即使没有后续赋值、立即调用或已有 smart cast；嵌套环境也不能把它改成隐藏 `val` 后捕获。需要共享对象状态时可显式捕获普通 class 的不可变引用并访问其可变 property（8.1.3），不要求编译器识别某个 Cell 类型。
+泛型采用单态化。添加或去掉 `inline` 不改变签名、重载选择、可见性、分派、实参求值顺序与次数、返回、异常或捕获语义。lambda 裸 `return`、跨 callable 跳转、interface 方法自身泛型、泛型虚方法和外层词法局部 `var` 捕获均不因这些标记而合法。读取或写入外层局部 `var` 都拒绝，即使没有后续赋值、立即调用或已有 smart cast。嵌套环境也不能把它改成隐藏 `val` 后捕获。需要共享对象状态时可显式捕获普通 class 的不可变引用并访问其可变 property（8.1.3），不要求编译器识别某个 Cell 类型。
 
 ### 8.5 调用实参、默认参数与 `vararg`
 
