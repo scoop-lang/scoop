@@ -8,6 +8,8 @@
 
 `tokens.tertiaryText` 可提供按压标题的第三层文字色，`tokens.colorPickerThumb` 可提供 ColorPicker 采样滑块的 StateColors；默认 None 由控件使用原语义配色，普通 Slider 保留自己的覆盖。两项随 builder／copy 保留，显式 None 清除，减少透明度和高对比度由既有主题偏好解析；颜色恢复不需要重建输入或另设时钟。公共消费覆盖见 [themes](tests-cones/themes/Cone.toml)。
 
+`tokens.documentTabs = Some(DocumentTabsColors(strip, page, header))` 配置文档标签条、选中标签与内容页的实体背景，以及未选中标签的独立 StateColors；选中标签的普通、悬停和按压使用相同 page。None 使用通用语义配色，显式 None 清除；复制和根偏好解析遵守相同规则。减少透明度使用实体色，高对比度使用根背景与强调状态层。
+
 普通 Scoop 库，提供公共主题绘图协议、几何、语义参数，以及可复用的装饰与内容效果。`scoop.ui` 不依赖本库，基础控件和第三方自绘使用同一套公开接入。macOS 验证见[实施记录](../../../docs/ui/PROGRESS.md)，场景协议迁移见[基础交互实施记录](../../../docs/ui/foundations/PROGRESS.md)，Linux GNU 验证见[Linux GUI 记录](../../../docs/linux-gui/PROGRESS.md)。
 
 CheckboxPart 可通过 `mixedAppearance { ... }` 独立配置半选外观，`mixedAppearance = None` 恢复继承普通 appearance；`mixedShape = MixedMarkShape.Square` 绘制方形半选标记，默认 Bar 保持横线。普通／半选外观共用几何、局部覆盖和主题偏好解析，焦点留白取两者最大值。Fluent 2 预设使用透明底色的方形半选及独立 Radio 配色；可在 [组件 Gallery](../scoop.ui.component/examples/shadcn/README.md) 的 Style 下拉框中与其余主题比较。
