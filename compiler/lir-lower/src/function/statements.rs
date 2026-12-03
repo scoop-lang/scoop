@@ -5,6 +5,7 @@ use super::*;
 impl<'a> FunctionLowerer<'a> {
     pub(super) fn lower_statements(
         &mut self,
+        block: mir::BlockId,
         statements: &'a [mir::Statement],
         interface_check: Option<interface_checks::PlannedCheck>,
     ) -> StorageResult<()> {
@@ -18,7 +19,9 @@ impl<'a> FunctionLowerer<'a> {
             });
             let previous =
                 std::mem::replace(&mut self.current_origin, statement.debug_origin.clone());
+            self.argument_slots.site = Some((block, index));
             let lowered = self.lower_statement(statement, check);
+            self.argument_slots.site = None;
             self.current_origin = previous;
             lowered?;
             self.interface_tables.written(statement);

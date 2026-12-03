@@ -382,7 +382,7 @@ pub(super) fn lower_function<'a>(
         );
         lowerer.current_unwind = block.unwind.map(|target| lowerer.block_map[&target]);
         let interface_check = interface_checks.checks.get(&mir_id).copied();
-        lowerer.lower_statements(&block.statements, interface_check)?;
+        lowerer.lower_statements(mir_id, &block.statements, interface_check)?;
         if !lowerer.current_sealed {
             lowerer.current_origin = block.terminator_origin.clone();
             lowerer.lower_terminator(

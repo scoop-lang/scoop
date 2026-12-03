@@ -4,12 +4,13 @@
 use super::*;
 use mir::cfg::{block_edges, cyclic_nodes, index};
 
+mod last_uses;
+type CallSite = (mir::BlockId, usize);
+
 #[derive(Default)]
 struct Binding {
     definitions: usize,
     block: Option<mir::BlockId>,
-    reads: usize,
-    repeated_read: bool,
     copy: Option<mir::LocalId>,
     produced: bool,
 }
@@ -17,7 +18,8 @@ struct Binding {
 #[derive(Default)]
 pub(super) struct ArgumentSlots {
     stable: HashSet<lir::LocalId>,
-    consumed: HashSet<lir::LocalId>,
+    consumed: HashMap<CallSite, HashSet<lir::LocalId>>,
+    pub(super) site: Option<CallSite>,
 }
 
 impl ArgumentSlots {
@@ -28,7 +30,10 @@ impl ArgumentSlots {
     pub(super) fn can_pass(&self, local: lir::LocalId, passing: lir::IndirectPassing) -> bool {
         match passing {
             lir::IndirectPassing::ByValue { .. } => self.stable.contains(&local),
-            lir::IndirectPassing::CallerCopy { .. } => self.consumed.contains(&local),
+            lir::IndirectPassing::CallerCopy { .. } => self
+                .site
+                .and_then(|site| self.consumed.get(&site))
+                .is_some_and(|locals| locals.contains(&local)),
         }
     }
 }
@@ -36,7 +41,7 @@ impl ArgumentSlots {
 pub(super) struct Plan {
     aliases: HashMap<mir::LocalId, mir::LocalId>,
     fresh: HashSet<mir::LocalId>,
-    consumed: HashSet<mir::LocalId>,
+    consumed: HashMap<CallSite, Vec<mir::LocalId>>,
     incoming: HashSet<mir::LocalId>,
     registers: HashSet<mir::LocalId>,
 }
@@ -50,7 +55,7 @@ impl Plan {
         let mut plan = Self {
             aliases: HashMap::new(),
             fresh: HashSet::new(),
-            consumed: HashSet::new(),
+            consumed: HashMap::new(),
             incoming: HashSet::new(),
             registers: HashSet::new(),
         };
@@ -73,14 +78,6 @@ impl Plan {
         let edges = block_edges(&function.body);
         let cyclic = cyclic_nodes(&edges);
         for (block_id, block) in function.body.blocks.iter() {
-            mir::visit_block_exprs(block, &mut |expr| {
-                if let mir::ExprKind::Local(id) = expr.kind
-                    && let Some(binding) = bindings.get_mut(&id)
-                {
-                    binding.reads += 1;
-                    binding.repeated_read |= cyclic[index(block_id)];
-                }
-            });
             for statement in &block.statements {
                 let (id, init) = match &statement.kind {
                     mir::StatementKind::Call(mir::CallEffect::Value { destination, .. }) => {
@@ -135,22 +132,7 @@ impl Plan {
                 plan.aliases.insert(id, root);
             }
         }
-        // Count observations after copy coalescing. Reading another alias or
-        // repeating the call on a backedge prevents handing a writable slot away.
-        let mut observations = HashMap::<mir::LocalId, (usize, bool)>::new();
-        for (&id, b) in &bindings {
-            let total = observations.entry(plan.root(id)).or_default();
-            total.0 += b.reads;
-            total.1 |= b.repeated_read;
-        }
-        for root in plan.aliases.values() {
-            observations.get_mut(root).unwrap().0 -= 1;
-        }
-        for (root, (reads, repeated)) in observations {
-            if reads == 1 && !repeated && plan.fresh.contains(&root) {
-                plan.consumed.insert(root);
-            }
-        }
+        plan.consumed = last_uses::analyze(&plan, &function.body, &edges, &cyclic);
         let indirect = match signature.result() {
             lir::AbiReturn::Indirect(result) if !result.scan().contains_reference() => true,
             lir::AbiReturn::Direct(lir::AbiDirectValue::DirectParts(parts))
@@ -232,8 +214,14 @@ impl Plan {
             let root = self.root(id);
             if !self.incoming.contains(&root) {
                 args.stable.insert(slot);
-                if self.consumed.contains(&root) {
-                    args.consumed.insert(slot);
+            }
+        }
+        for (site, roots) in &self.consumed {
+            for root in roots {
+                if let LocalSlot::Slot(slot) = local_map[root]
+                    && args.stable.contains(&slot)
+                {
+                    args.consumed.entry(*site).or_default().insert(slot);
                 }
             }
         }

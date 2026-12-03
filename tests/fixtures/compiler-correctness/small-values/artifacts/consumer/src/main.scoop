@@ -59,6 +59,12 @@ public fun checkedWide(n: Long): Wide {
     if (r.c != n + 2L) { throw IllegalStateException() }
     return r
 }
+public fun lastReadWide(n: Long, apply: (Wide) -> Long): Long {
+    val r = makeWide(n)
+    val first = apply(r)
+    if (r.c != n + 2L) throw IllegalStateException()
+    return first + apply(r)
+}
 public fun checkedSmall(n: Long): Mixed {
     val r = makeSmall(n)
     if (r.tag != n) { throw IllegalStateException() }
@@ -78,6 +84,7 @@ public fun checkedSmall(n: Long): Mixed {
 fun observedWide(first: Wide, second: Long): Long = first.a + second
 @Unsafe fun main() {
     check(forwardWide(7L).f == 12L && checkedWide(11L).a == 11L && checkedSmall(6L).tag == 6L)
+    check(lastReadWide(7L, { w: Wide -> w.a }) == 14L)
     check(pendingWide(0).a == 10L && pendingWide(1).a == 20L)
     var old = makeWide(42L)
     try { old = pendingWide(2); throw IllegalArgumentException() }
