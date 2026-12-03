@@ -71,6 +71,17 @@ public class SliderStyleBuilder internal constructor(initial: SliderStyle) {
     )
 }
 
+internal fun sliderTrackColor(theme: Theme, visual: InteractionVisual, range: Boolean): Color {
+    val configured = if (range) theme.tokens.sliderRange else theme.tokens.sliderTrack
+    val ordinary = if (range)
+        theme.tokens.palette.primary.background
+    else
+        theme.tokens.palette.muted.background
+    if (theme.preferences.highContrast || theme.preferences.reduceTransparency)
+        return controlStateColor(theme, ordinary, visual.enabled)
+    return configured?.resolve(visual) ?: controlStateColor(theme, ordinary, visual.enabled)
+}
+
 internal fun sliderPartStyle(color: Color, local: StyleOverride): Style = local
     .resolve(
         style {

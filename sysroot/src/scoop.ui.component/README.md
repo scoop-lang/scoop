@@ -218,7 +218,7 @@ Label 的 String 入口接受可选 SpanStyle，只覆盖其中明确的字体�
 
 shadcn 外观取自 [Base Nova registry](https://ui.shadcn.com/r/styles/base-nova/avatar.json)（2026-11-04），相关 MIT 许可保存在 [shadcn 主题](../scoop.ui.style.shadcn/LICENSE.md)；Spinner 的 Lucide 路径许可见 [LICENSE-LUCIDE](LICENSE-LUCIDE)。
 
-`buttonStyle { ... }`、`checkboxStyle { ... }`、`textFieldStyle { ... }` 和 `interactionStyles { ... }` 构造不可变的局部样式；`value.copy { ... }` 基于已有值修改。surface／marker／scrollbar、states 及 text／placeholder／description 是嵌套配置成员，重复块保留此前字段，完整赋值替换该字段。文字覆盖赋为 None 时恢复继承；transition(None) 禁用动画，把 transition 属性赋为 StyleValue.Inherit 则恢复主题过渡。ButtonStyle／CheckboxStyle 使用公共的尺寸 Options 和 StyleOverride。Inherit 保留本轮主题值，Set(None) 明确清除可空属性。InteractionStyles 按 hovered、pressed、focused 顺序组合，禁用时只应用 disabled。`styled(content, style)` 可以给完整控件添加有序 glow、drop shadow 或 blur；空效果与有效果使用同一个持久装饰节点。
+`buttonStyle { ... }`、`checkboxStyle { ... }`、`textFieldStyle { ... }` 和 `interactionStyles { ... }` 构造不可变的局部样式；`value.copy { ... }` 基于已有值修改。surface／marker／scrollbar、states 及 text／placeholder／description 是嵌套配置成员，重复块保留此前字段，完整赋值替换该字段。文字覆盖赋为 None 时恢复继承；transition(None) 禁用动画，把 transition 属性赋为 StyleValue.Inherit 则恢复主题过渡。ButtonStyle／CheckboxStyle 使用公共的尺寸 Options 和 StyleOverride。Inherit 保留本轮主题值，Set(None) 明确清除可空属性。InteractionStyles 按 hovered、pressed、focused、focusVisible、invalid 顺序组合，禁用时只应用 disabled。focused 表示实际活动焦点；focusVisible 表示焦点提示，原来的 focused 提示覆盖更名为 focusVisible。`styled(content, style)` 可以给完整控件添加有序 glow、drop shadow 或 blur；空效果与有效果使用同一个持久装饰节点。
 
 `imageView(image, naturalSize)` 和 `pathView(path, viewBox)` 展示调用方拥有的 Image／Path。配置块提供 Contain／Cover／Fill／None、逻辑对齐和显式 clip；图像还可选择采样及透明度。自然尺寸使用逻辑单位，位图像素和根 DPI 不会重复计入布局。适配器不创建输入、加载器或计时器，替换和卸载不关闭借用资源。它们可以直接作为普通容器或文本行内内容。
 

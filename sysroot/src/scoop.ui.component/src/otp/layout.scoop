@@ -104,6 +104,8 @@ internal fun measureOtp(
             val visual = SurfaceVisual(
                 SurfaceKind.Plain,
                 InteractionVisual(
+                    enabled = input.enabled,
+                    focused = input.enabled && value.interaction.focused && active == index,
                     focusVisible = input.enabled &&
                         value.interaction.focusVisible &&
                         active ==

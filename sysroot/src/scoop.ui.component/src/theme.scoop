@@ -14,18 +14,19 @@ internal class ThemeAccess(private val scope: ComponentScope) {
         }
     }
     fun read(explicit: ThemeSource?): Theme {
-        val source =
-            when (explicit) {
-                case Some(val value) -> value
-                case None -> when (ambient) {
+        val source = when (explicit) {
+            case Some(val value) -> value
+            case None ->
+                when (ambient) {
                     case Some(val value) -> value
+
                     case None -> {
                         val value = currentThemeSource()
                         ambient = Some(value)
                         value
                     }
                 }
-            }
+        }
         return source.read(scope)
     }
 }
@@ -33,10 +34,11 @@ internal class ThemeAccess(private val scope: ComponentScope) {
 internal fun InteractionState.asVisual(
     enabled: Boolean,
     invalid: Boolean = false
-): InteractionVisual = InteractionVisual(enabled, hovered, pressed, focusVisible, invalid = invalid)
+): InteractionVisual = InteractionVisual(
+    enabled, hovered, pressed, focusVisible, invalid = invalid, focused = focused
+)
 
-internal fun sameTheme(previous: Theme?, current: Theme): Boolean =
-    when (previous) {
-        case Some(val value) -> value === current
-        case None -> false
-    }
+internal fun sameTheme(previous: Theme?, current: Theme): Boolean = when (previous) {
+    case Some(val value) -> value === current
+    case None -> false
+}

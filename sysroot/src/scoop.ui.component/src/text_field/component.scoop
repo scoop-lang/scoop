@@ -47,6 +47,7 @@ internal class TextFieldRenderer(private val scope: ComponentScope) {
                 input.options.enabled,
                 interaction.hovered,
                 focusVisible = interaction.focusVisible,
+                focused = interaction.focused,
                 invalid = input.invalid
             ),
             SurfaceRole.Input

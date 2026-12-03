@@ -74,3 +74,7 @@ when = { os = "windows" }
 [[test.sources]]
 path = "tests/ui_foundations.scoop"
 when = { os = "windows" }
+
+[[test.sources]]
+path = "tests/slider_track_states.scoop"
+when = { os = "windows" }

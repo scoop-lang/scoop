@@ -11,30 +11,27 @@ import scoop.ui.style.material.materialTheme
 private class ComponentStyleTest {
     @Test
     fun `control state overrides combine in order without freezing theme defaults`() {
-        val states =
-            interactionStyles {
-                hovered { this.corners(Corners.all(7.0)) }
-                pressed { this.background(Some(Paint(Color.Black))) }
-                focused { this.border(Some(Border.all(3.0, Color.White))) }
-                disabled { this.background(None) }
-            }
-        val style =
-            buttonStyle {
-                surface { this.padding = Some(Insets.all(5.0)) }
-                this.states = states
-            }
+        val states = interactionStyles {
+            hovered { this.corners(Corners.all(7.0)) }
+            pressed { this.background(Some(Paint(Color.Black))) }
+            focusVisible { this.border(Some(Border.all(3.0, Color.White))) }
+            disabled { this.background(None) }
+        }
+        val style = buttonStyle {
+            surface { this.padding = Some(Insets.all(5.0)) }
+            this.states = states
+        }
         val active = InteractionVisual(hovered = true, pressed = true, focusVisible = true)
         for (theme in [macosTheme(), materialTheme()]) {
-            val options =
-                actionOptions(
-                    theme,
-                    ActionShape.Button(ButtonSize.Default),
-                    ButtonVariant.Default,
-                    style,
-                    active
-                )
-            val geometry =
-                theme.surfaceGeometry(
+            val options = actionOptions(
+                theme,
+                ActionShape.Button(ButtonSize.Default),
+                ButtonVariant.Default,
+                style,
+                active
+            )
+            val geometry = theme
+                .surfaceGeometry(
                     Rect(0.0, 0.0, 80.0, 40.0),
                     SurfaceVisual(SurfaceKind.Action, active),
                     options
@@ -47,15 +44,14 @@ private class ComponentStyleTest {
                 theme.surfaceMetrics(SurfaceVisual(SurfaceKind.Action)).suggestedSize,
                 theme.surfaceMetrics(SurfaceVisual(SurfaceKind.Action), options).suggestedSize
             )
-            val disabled =
-                InteractionVisual(
-                    enabled = false,
-                    hovered = true,
-                    pressed = true,
-                    focusVisible = true
-                )
-            val result =
-                theme.surfaceGeometry(
+            val disabled = InteractionVisual(
+                enabled = false,
+                hovered = true,
+                pressed = true,
+                focusVisible = true
+            )
+            val result = theme
+                .surfaceGeometry(
                     Rect(0.0, 0.0, 80.0, 40.0),
                     SurfaceVisual(SurfaceKind.Action, disabled),
                     actionOptions(

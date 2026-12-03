@@ -105,16 +105,13 @@ private class SliderLayout(
     public override fun scene(context: SceneContext, shape: SliderGeometry) {
         val input = props.value
         if (!input.props.enabled) context.saveBackdropLayer(input.theme.tokens.disabledOpacity)
+        val visual = control.visual()
         track
             .scene(
                 context,
                 shape.track,
                 sliderPartStyle(
-                    controlStateColor(
-                        input.theme,
-                        input.theme.tokens.palette.muted.background,
-                        input.props.enabled
-                    ),
+                    sliderTrackColor(input.theme, visual, range = false),
                     input.props.style.track
                 )
             ) { _ -> }
@@ -124,11 +121,7 @@ private class SliderLayout(
                     context,
                     shape.fill,
                     sliderPartStyle(
-                        controlStateColor(
-                            input.theme,
-                            input.theme.tokens.palette.primary.background,
-                            input.props.enabled
-                        ),
+                        sliderTrackColor(input.theme, visual, range = true),
                         input.props.style.range
                     )
                 ) { _ -> }

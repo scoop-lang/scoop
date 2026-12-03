@@ -57,7 +57,7 @@ private class ActionVariantTest {
                 )
                 val custom = buttonStyle {
                     surface { style { this.border(Some(Border.all(2.0, Color.White))) } }
-                    states { focused { this.border(Some(Border.all(3.0, Color.Black))) } }
+                    states { focusVisible { this.border(Some(Border.all(3.0, Color.Black))) } }
                 }
                 val overridden = theme
                     .surfaceGeometry(

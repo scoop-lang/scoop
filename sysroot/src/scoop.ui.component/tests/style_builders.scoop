@@ -14,27 +14,26 @@ private class ControlStyleTest {
         val captured = ArrayList<ButtonStyleBuilder>()
         val nested = ArrayList<SpanStyleBuilder>()
         val calls = ArrayList<Int>()
-        val original =
-            buttonStyle {
-                calls.add(1)
-                captured.add(this)
-                kind = SurfaceKind.Plain
-                surface {
-                    padding = Some(Insets.all(5.0))
-                    style { corners(Corners.all(4.0)) }
-                }
-                surface { style { border(None) } }
-                surface {}
-                text {
-                    nested.add(this)
-                    weight = Some(700)
-                    lineHeight = Some(None)
-                }
-                text { fontSize = Some(18.0) }
-                text {}
+        val original = buttonStyle {
+            calls.add(1)
+            captured.add(this)
+            kind = SurfaceKind.Plain
+            surface {
+                padding = Some(Insets.all(5.0))
+                style { corners(Corners.all(4.0)) }
             }
-        val derived =
-            original.copy {
+            surface { style { border(None) } }
+            surface {}
+            text {
+                nested.add(this)
+                weight = Some(700)
+                lineHeight = Some(None)
+            }
+            text { fontSize = Some(18.0) }
+            text {}
+        }
+        val derived = original
+            .copy {
                 calls.add(2)
                 surface { padding = None }
                 text { color = Some(Color.White) }
@@ -62,16 +61,15 @@ private class ControlStyleTest {
     @Test
     fun `interaction state blocks accumulate while complete assignments replace the selected state`() {
         val captured = ArrayList<InteractionStylesBuilder>()
-        val states =
-            interactionStyles {
-                captured.add(this)
-                hovered { corners(Corners.all(6.0)) }
-                hovered { border(None) }
-                hovered {}
-                focused { clipContent(true) }
-            }
-        val replaced =
-            states.copy {
+        val states = interactionStyles {
+            captured.add(this)
+            hovered { corners(Corners.all(6.0)) }
+            hovered { border(None) }
+            hovered {}
+            focusVisible { clipContent(true) }
+        }
+        val replaced = states
+            .copy {
                 hovered = styleOverride { background(None) }
                 hovered { corners(Corners.all(8.0)) }
             }
@@ -80,13 +78,12 @@ private class ControlStyleTest {
         assertEquals(StyleValue.Set<Border?>(None), states.hovered.border)
         assertEquals(StyleValue.Set(Corners.all(8.0)), replaced.hovered.corners)
         assertEquals(StyleValue.Inherit, replaced.hovered.border)
-        assertEquals(StyleValue.Set(true), replaced.focused.clipContent)
-        val control =
-            buttonStyle {
-                this.states = states
-                states { disabled { corners(Corners.all(2.0)) } }
-                states {}
-            }
+        assertEquals(StyleValue.Set(true), replaced.focusVisible.clipContent)
+        val control = buttonStyle {
+            this.states = states
+            states { disabled { corners(Corners.all(2.0)) } }
+            states {}
+        }
         assertEquals(StyleValue.Set(Corners.all(6.0)), control.states.hovered.corners)
         assertEquals(StyleValue.Set(Corners.all(2.0)), control.states.disabled.corners)
         assertEquals(StyleValue.Inherit, states.disabled.corners)
@@ -96,17 +93,16 @@ private class ControlStyleTest {
 
     @Test
     fun `checkbox marker copies and transition slots preserve inheritance disabling and explicit values`() {
-        val original =
-            checkboxStyle {
-                padding = Some(Insets.all(3.0))
-                marker { size = Some(18.0) }
-                marker { style { corners(Corners.all(2.0)) } }
-                marker {}
-                transition(None)
-                selectionTransition(Some(AnimationSpec.Tween(Duration.milliseconds(125L))))
-            }
-        val derived =
-            original.copy {
+        val original = checkboxStyle {
+            padding = Some(Insets.all(3.0))
+            marker { size = Some(18.0) }
+            marker { style { corners(Corners.all(2.0)) } }
+            marker {}
+            transition(None)
+            selectionTransition(Some(AnimationSpec.Tween(Duration.milliseconds(125L))))
+        }
+        val derived = original
+            .copy {
                 marker { markColor = Some(Color.White) }
                 transition = StyleValue.Inherit
                 selectionTransition(None)
@@ -130,17 +126,19 @@ private class ControlStyleTest {
             }
         )
         when (original.selectionTransition.resolve(fallback)) {
-            case Some(Tween(val duration, _)) -> assertEquals(
-                Duration.milliseconds(125L),
-                duration
-            );
+            case Some(Tween(val duration, _)) ->
+                assertEquals(
+                    Duration.milliseconds(125L),
+                    duration
+                );
             else -> fail(Some("explicit selection transition was lost"))
         }
         when (derived.transition.resolve(fallback)) {
-            case Some(Tween(val duration, _)) -> assertEquals(
-                Duration.milliseconds(250L),
-                duration
-            );
+            case Some(Tween(val duration, _)) ->
+                assertEquals(
+                    Duration.milliseconds(250L),
+                    duration
+                );
             else -> fail(Some("inherited transition was lost"))
         }
         assertTrue(
@@ -156,23 +154,22 @@ private class ControlStyleTest {
     @Test
     fun `text field overrides can be accumulated cleared or replaced without resolving a theme`() {
         val captured = ArrayList<TextFieldStyleBuilder>()
-        val original =
-            textFieldStyle {
-                captured.add(this)
-                text { weight = Some(700) }
-                text { lineHeight = Some(None) }
-                placeholder { color = Some(Color.Black) }
-                placeholder { fontSize = Some(12.0) }
-                description {}
-                caretWidth = Some(2.0)
-                selectionColor = Some(Color.White)
-                scrollbar { thickness = Some(9.0) }
-                scrollbar { buttonLength(None) }
-                scrollbar {}
-            }
+        val original = textFieldStyle {
+            captured.add(this)
+            text { weight = Some(700) }
+            text { lineHeight = Some(None) }
+            placeholder { color = Some(Color.Black) }
+            placeholder { fontSize = Some(12.0) }
+            description {}
+            caretWidth = Some(2.0)
+            selectionColor = Some(Color.White)
+            scrollbar { thickness = Some(9.0) }
+            scrollbar { buttonLength(None) }
+            scrollbar {}
+        }
         val replacement = spanStyle { fontSize = Some(15.0) }
-        val derived =
-            original.copy {
+        val derived = original
+            .copy {
                 text = None
                 placeholder = Some(replacement)
                 placeholder { weight = Some(500) }

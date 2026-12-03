@@ -348,7 +348,7 @@ internal fun selectTriggerStyle(
                         }
                             .then(local.surface.style)
                             .then(local.states.pressed)
-                    focused = styleOverride { border(Some(Border.all(1.0, focusColor))) }
+                    focusVisible = styleOverride { border(Some(Border.all(1.0, focusColor))) }
                         .then(
                             local.states.focused
                         )
