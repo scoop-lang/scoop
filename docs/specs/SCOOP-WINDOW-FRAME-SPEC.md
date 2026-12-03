@@ -26,6 +26,8 @@ Win32 当前的 HWND 宿主不组合 Extended 与非空原生菜单栏：HMENU �
 
 `setShadow(WindowShadow.System | None)` 只请求系统阴影；它不绘制应用阴影。后端不能独立控制时返回 Unsupported。透明背景与阴影互不隐式覆盖；AppKit 同步窗口 opaque 与现有 CAMetalLayer，renderer 不继续使用创建时的旧值。
 
+系统窗后毛玻璃的 capability、可选创建偏好与原生配置见[window 规范 §4.5](SCOOP-WINDOW-SPEC.md#45-系统窗后毛玻璃)。blur 与 transparent 保持独立意图；AppKit／Win32 根据当前已安装效果同步宿主透明状态，关闭恢复原透明设置和当前窗框／全屏所需配置。Win32 的客户区边距由这一组合决定；切换 frame、全屏和 transparent 不能清掉仍安装的系统背景。普通窗口底色承接 renderer 的透明区域，效果不可用时不留下额外透明或窗框变更。
+
 platform.windows 提供 `WindowsFrameCapabilities` 与独立的边框色、标题栏色、文字色、圆角偏好 setter。颜色为 Default／None（仅边框）／Rgb，圆角为 Default／Square／Round／SmallRound；按实际 DWM attribute 探测，不用主题名或 OS 字符串猜测。不支持的 attribute 返回 Unsupported，native 状态转换不能将它变成正数错误码。DWM 边框宽度只查询，不提供任意宽度 setter。透明／region 等组合是否实际使用圆角由系统决定。
 
 ## 3. 自有区域
