@@ -47,7 +47,8 @@ runtime-owned exception ABI:
   slots enumerated by the binding;
 - `src/thread.c` owns thread attachment and registry lifecycle; `src/thread/`
   separates STW collection, managed/native transitions, root frames, and
-  debug queries;
+  debug queries. `src/thread/foreign.c` registers native host threads and
+  detaches POSIX owners on thread exit;
 - `src/eh.c` owns `ScoopExceptionRecord`, per-thread active and caught lists,
   and throw/begin/end/rethrow; the collector visits each active record's
   writable object slot through the existing thread root scan;

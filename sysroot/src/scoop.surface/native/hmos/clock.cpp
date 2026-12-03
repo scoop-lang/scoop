@@ -1,4 +1,5 @@
 #include "renderer.h"
+#include <scoop_rt.h>
 #include <algorithm>
 #include <mutex>
 #include <native_vsync/native_vsync.h>
@@ -43,7 +44,7 @@ void notify(uv_async_t *handle) {
     data = renderer->data;
   }
   if (callback) {
-    scoop_window_hmos_ensure_thread_attachment();
+    scoop_rt_attach_foreign_thread();
     if (!callback(data, 1))
       ssh_clock_demand(renderer, false, false);
   }

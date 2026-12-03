@@ -177,6 +177,7 @@ fn linux_thread_publications_refresh_growing_main_stack_bounds() {
                 "runtime/src/platform/os/linux.c",
                 native_float_environment_source(),
                 "runtime/src/thread.c",
+                "runtime/src/thread/foreign.c",
                 "runtime/src/platform/primitives/posix.c",
                 "runtime/src/gc/mutator.c",
                 "runtime/src/thread/collection.c",

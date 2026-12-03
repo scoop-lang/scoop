@@ -1,4 +1,5 @@
 #include <cerrno>
+#include <scoop_rt.h>
 #include <condition_variable>
 #include <cstdint>
 #include <cstdio>
@@ -38,6 +39,7 @@ struct Created {
 void dispose(uv_handle_t *handle) {
   auto *watch = static_cast<Watch *>(handle->data);
   if (watch->removed) {
+    scoop_rt_attach_foreign_thread();
     watch->removed(watch->removedContext);
     watch->observe(watch->observerContext, 1);
   }
@@ -101,6 +103,7 @@ void dispatch(uv_async_t *handle) {
     uv_close(reinterpret_cast<uv_handle_t *>(&watch->wake), dispose);
     return;
   }
+  scoop_rt_attach_foreign_thread();
   watch->ready(watch->readyContext);
   watch->observe(watch->observerContext, 0);
   {

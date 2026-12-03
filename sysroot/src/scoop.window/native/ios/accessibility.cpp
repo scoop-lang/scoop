@@ -1,6 +1,7 @@
 #include "accessibility.h"
 #include "../accessibility/core.h"
 #include <cerrno>
+#include <scoop_rt.h>
 
 namespace {
 using namespace swax;
@@ -30,7 +31,10 @@ public:
   ~UIKitHost() override { close(); }
   bool onOwner() const override { return swi_ax_on_main(); }
   int32_t dispatch(const std::function<int32_t()> &body) override {
-    return onOwner() ? body() : 6;
+    if (!onOwner())
+      return 6;
+    scoop_rt_attach_foreign_thread();
+    return body();
   }
   bool visible() const override { return swi_ax_query(projection, SWIVisible); }
   bool enabled() const override { return swi_ax_query(projection, SWIEnabled); }

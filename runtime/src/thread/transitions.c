@@ -95,7 +95,6 @@ void scoop_thread_leave_callback(ScoopCallbackThreadEntry *entry) {
     }
 
     scoop_thread_registry_lock();
-    scoop_gc_mutator_invalidate(state->mutator);
     state->callback_depth--;
     state->managed_depth = entry->previous_managed_depth;
     state->managed_stack_boundary = entry->previous_managed_stack_boundary;

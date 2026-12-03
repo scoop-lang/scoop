@@ -139,3 +139,23 @@ M4 的四 Double 往返 C 用时下降 79.0%。SysV 将同样的 32 B 普通结�
 两字段递归调用在 nuc12 GNU、musl 上分别下降 84.2%、84.9%，在 M4 上增加 21.1%。M4 调用者的循环体省去每次 48 B 的整值写入，直接传递两个浮点寄存器，栈帧从 144 B 减到 64 B。递归入口仍需保存和恢复寄存器。
 
 三个环境的冷取址用例在各自变更前后的完整二进制均逐字节相同，计时差异归为运行波动。逃逸闭包在 M4、GNU、musl 上的中位耗时分别下降 21.4%、11.6%、12.4%，其中 musl 基线的四分位距为 18.37 ms。
+
+## 7. foreignCallback 的宿主线程寿命
+
+原生回调进入 Scoop 时，每次调用都会创建独立的 TaskContext。先前的实现还会在回调返回时丢弃线程当前的 TLAB 和预留块。现在同一登记上的后续调用可以继续使用剩余空间。每次调用仍单独执行 GC 握手、恢复 Context、处理异常并归还 token 的活动租约。触发 minor 或 full GC 时，收集器在停稳期间统一退役各线程的分配区。[运行时规范 3.1、3.5、4.3](../specs/SCOOP-RUNTIME-SPEC.md)
+
+宿主通过现有的 `scoop_rt_attach_foreign_thread()` 持有线程登记。iOS 的 UIKit 主循环和 HarmonyOS 的 libuv owner 在交付窗口事件、异步 I/O、帧通知及无障碍动作时复用这项登记。未预先登记的外部线程仍由 trampoline 临时挂接，直到本次回调的 token 收尾结束。POSIX 的显式 detach 和线程退出共用同一条退役路径。pthread key 保存实际登记，在 Darwin 的 C TLS 已被清理时，runtime 仍能处理宿主析构函数交付的最后一次回调。[宿主挂接入口](../../runtime/src/thread/foreign.c) · [移动窗口规范](../specs/SCOOP-WINDOW-SPEC.md)
+
+在 M4 Pro 上将 nursery 上限设为 1 MiB，让每个工作线程完成两个分配对象的回调后保持空闲。1、8、16、32 个空闲线程对应的 nursery 占用分别为 128 KiB、1 MiB、1 MiB、1 MiB。一次 minor GC 后四组均降至 0，随后线程能继续分配并正常退出。仓库回归还覆盖显式 detach 后重新挂接、`pthread_exit`、析构重入和 shutdown 时的登记及累计分配数。[线程寿命回归](../../runtime/tests/foreign_attachment_lifetime_test.c)
+
+iOS 17 模拟器运行了 UIKit 窗口与输入法、Metal Surface、主队列 asyncio，以及 Swift / Objective-C 宿主的 moving-GC 回调。HarmonyOS Native SDK 26.0.1.120 构建了窗口 / Surface 和 asyncio 两个 ARM64 release HAP，本轮的鸿蒙验证止于打包。macOS、iOS 模拟器及 nuc12 上的 glibc、musl 均运行了线程寿命回归。[iOS 宿主用例](../../tests/ios-native-app/README.md) · [鸿蒙窗口用例](../../tests/hmos-native-app/window/README.md) · [鸿蒙 asyncio 用例](../../tests/hmos-native-app/asyncio/README.md)
+
+2026-12-04 使用 release 构建，与 `ced0bbbf0` 的 runtime 对照。同一 C 循环调用可复用的 `foreignCallback`，每个进程预热 512 次、计时 100,000 次并校验返回值。新旧版本交错运行九轮。下表为单次回调耗时中位数（ns，基线 → 本次），nuc12 的两个 libc 均固定在同一逻辑 CPU 原生执行。标量签名为 `(context, Long, Int) -> Int`，聚合签名按值传入并返回含四个 Double 的 struct。
+
+| 平台 | 主线程，标量 | 主线程，四 Double | 预挂接工作线程，标量 | 按次挂接工作线程，标量 |
+| --- | ---: | ---: | ---: | ---: |
+| M4 Pro / macOS arm64 | 213.6 → 54.4 | 216.5 → 54.2 | 214.8 → 55.6 | 274.6 → 271.5 |
+| nuc12 / Linux x86_64 glibc | 455.4 → 202.8 | 468.6 → 215.1 | 502.4 → 236.6 | 777.4 → 778.2 |
+| nuc12 / Linux x86_64 musl | 499.4 → 181.5 | 513.3 → 195.9 | 501.2 → 181.7 | 694.8 → 698.0 |
+
+单独开启 GC 统计后，三个环境每组的累计分配量均为 3,216,512 B。主线程的 minor GC 从 12,563 次降到 3 次，预挂接工作线程从 12,564 次降到 3 次。按次挂接的工作线程前后均为 12,564 次，该路径的耗时中位数变化在 1.2% 以内。

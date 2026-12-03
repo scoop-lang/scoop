@@ -19,6 +19,7 @@ path = "platform/hmos"
 when = { os = "hmos" }
 
 [native]
+include = [{ sysroot = "include", when = { os = "hmos" } }]
 cxx = true
 cxx_flags = ["-Wall", "-Wextra", "-Werror"]
 

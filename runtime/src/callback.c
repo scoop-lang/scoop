@@ -336,7 +336,7 @@ uint32_t scoop_runtime_callback_invoke(void *context, const void *signature_desc
     snapshot_handle = token->snapshot_handle;
     unlock_callbacks();
 
-    bool attached_here = scoop_rt_attach_foreign_thread();
+    ScoopThreadState *owned_attachment = scoop_thread_attach_foreign();
     ScoopCallbackThreadEntry entry = {0};
     /* This C gateway frame is the exclusive upper bound of the callback's
      * managed segment; do not approximate it with a local-variable address. */
@@ -395,8 +395,8 @@ uint32_t scoop_runtime_callback_invoke(void *context, const void *signature_desc
         (void)scoop_rt_release_handle(discarded_failure);
     }
     release_handles(released);
-    if (attached_here) {
-        scoop_rt_detach_foreign_thread();
+    if (owned_attachment != NULL) {
+        scoop_thread_detach_foreign(owned_attachment);
     }
     return status;
 }

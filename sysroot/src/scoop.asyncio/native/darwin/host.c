@@ -1,5 +1,9 @@
 #include "../loop.h"
+#include <TargetConditionals.h>
 #include <dispatch/dispatch.h>
+#if TARGET_OS_IOS
+#include <scoop_rt.h>
+#endif
 #include <errno.h>
 #include <pthread.h>
 
@@ -12,17 +16,23 @@ typedef struct {
     void *ready_context, *removed_context, *observer_context;
 } MainWatch;
 
+static void notify(MainWatch *watch, Notify callback, void *context, int removed) {
+#if TARGET_OS_IOS
+    scoop_rt_attach_foreign_thread();
+#endif
+    callback(context);
+    // The one-shot invocation has returned; its independently retained observer is still alive.
+    watch->observe(watch->observer_context, removed);
+}
+
 static void watch_ready(void *context) {
     MainWatch *watch = context;
-    watch->ready(watch->ready_context);
-    watch->observe(watch->observer_context, 0);
+    notify(watch, watch->ready, watch->ready_context, 0);
 }
 
 static void watch_removed(void *context) {
     MainWatch *watch = context;
-    watch->removed(watch->removed_context);
-    // The one-shot invocation has returned; its independently retained observer is still alive.
-    watch->observe(watch->observer_context, 1);
+    notify(watch, watch->removed, watch->removed_context, 1);
     dispatch_release(watch->source);
     free(watch);
 }

@@ -421,7 +421,7 @@ release 复用 LIR 中已有的完整本地 TD 或 typed array layout，将确�
 
 普通 nursery refill 可在一次 heap lock 内最多取得四个 block，首块成为当前 TLAB，其余至多三个保存在 mutator 私有储备。每个储备块在锁内完成元数据清零、年轻清单登记和 nursery／committed 容量计入；容量不足时只取仍可容纳的块，不越过当前 nursery 上限。首块成功后，额外储备映射失败不使本次分配失败。当前 TLAB 耗尽时，所属线程可无锁切换到已登记的储备，填完对应元数据视图后才使 cursor 可用；其间无 safepoint，逐对象登记和计数保持。旧代压力在取得一批新块时检查；这与 TLAB 中尚有空间一样是触发粒度，不改变真正分配失败后的 full／OOM 路径。
 
-除 3.9 的只标记片外，collection、退出 managed、callback 返回时同时使当前 TLAB 和所有储备失效；未用储备仍在年轻清单并占用已登记容量，由下一轮收集按空块退役，不能从失效的 native 指针重新发布范围。detach 不遗留所属线程可继续消费的块引用。储备使用 mutator 私有对齐空间，使用当前 32-byte generated prefix，计数仍在 mutator 的 offset 128，不为块储备增加字段或另一种 ABI。moving／minor stress 与 full-only 保留逐块取得的触发策略；普通 debug／release 共用同一规则。
+TLAB 和储备块属于已登记的 mutator。callback 返回时保留尚可分配的范围，供同一 attachment 的下次 managed 入口使用。除 3.9 的只标记片外，collection 在停稳后统一使所有已登记 mutator（包括空闲 NativeSafe 线程）的 TLAB 和储备失效。退出顶层 managed 入口和实际 detach 也使本线程的 TLAB 和储备失效。未使用的块仍计入同一 nursery 上限，由收集器回收。储备使用 mutator 私有对齐空间，使用当前 32-byte generated prefix，计数仍在 mutator 的 offset 128。moving／minor stress 与 full-only 保留逐块取得的触发策略；普通 debug／release 共用同一规则。
 
 进入 collection 时，所有线程的分配状态必须停止使用并与 collector 一致。对象不得在仅部分登记时被扫描；分配失败使用明确的失败出口，不能返回无效对象。
 
@@ -546,7 +546,9 @@ NativeSafe 不访问未固定、未受保护的 managed 指针；其冻结栈段
 
 转换可嵌套，按 LIFO 保存与恢复 previous mode、boundary 和精确 anchor。活动与冻结 managed 栈段必须分别可识别；walker 在真实 native boundary 停止，不能跨任意 C frame 反向猜测 managed 栈。
 
-foreign thread 在执行 callback 前 attach；只有 attachment 的拥有者可以在退出全部 managed/native-root frames 后 detach。宿主原生组件可以在线程外层持有 attachment 并供多次 callback 借用；每次 callback 仍按正常规则进入 managed、清理本次根与 Context 并恢复之前的 mode。空闲的已登记 NativeSafe 线程不阻止 GC 停稳。外层拥有者在其生命周期结束或 OS 线程正常退出时 detach，普通 executable 仍须满足第 7 章的 shutdown 条件；bootstrap 与 callback 只解除它们自己新建的临时 attachment。线程栈范围必须与当前实际映射一致；可增长的栈由该线程在同步边界发布有效范围，collector 使用已发布快照。
+foreign thread 在执行 callback 前 attach。宿主调用 `scoop_rt_attach_foreign_thread()`，只有返回 true 时才取得新登记的所有权。返回 false 表示借用现有登记，包含 executable main、bootstrap 和外层 callback。每次 callback 仍独立进入 managed、清理本次根与 Context 并恢复之前的 mode。空闲的 NativeSafe 线程不阻止 GC 停稳。
+
+拥有者在退出全部 managed/native-root frames 后可调用 `scoop_rt_detach_foreign_thread()` 提前解除。在 POSIX 上，runtime 用一个进程寿命的 pthread key 保存该线程拥有的实际 attachment。线程正常返回或调用 `pthread_exit` 时，由 key 析构函数使用传入的状态解除登记，即使 OS 已清理编译器 TLS。其他 pthread 析构函数若在此之前交付 callback 或再次调用宿主挂接接口，复用 key 中尚存的登记并恢复其 TLS 绑定。显式 detach 先清除 key，再退役和释放登记。Windows 宿主须显式 detach。bootstrap 与未预先登记的第三方 callback 各自临时挂接并在本次收尾后解除。普通 executable 在 shutdown 前须按第 7 章结束外部线程登记。线程栈范围必须与当前实际映射一致；可增长的栈由该线程在同步边界发布有效范围，collector 使用已发布快照。
 
 **NativeSafe 发布与返回**
 

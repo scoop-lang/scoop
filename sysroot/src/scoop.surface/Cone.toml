@@ -48,7 +48,7 @@ path = "tests-darwin"
 when = { os = "darwin" }
 
 [native]
-include = [{ path = "../scoop.window/native/hmos", when = { os = "hmos" } }, { sysroot = "include/gtk", when = { os = "linux", env = "gnu" } }]
+include = [{ sysroot = "include", when = { os = ["ios", "hmos"] } }, { path = "../scoop.window/native/hmos", when = { os = "hmos" } }, { sysroot = "include/gtk", when = { os = "linux", env = "gnu" } }]
 cxx = true
 cxx_flags = ["-Wmost", "-Wextra", "-Werror", "-Wno-unused-parameter"]
 objc_flags = ["-Wall", "-Wextra", "-Werror", "-Wno-unused-parameter"]

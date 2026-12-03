@@ -74,6 +74,7 @@ pub(super) const COMMON: &[&str] = &[
     "runtime/src/gc_binding/stackmap.c",
     "runtime/src/gc_binding/stack_roots.c",
     "runtime/src/thread.c",
+    "runtime/src/thread/foreign.c",
     "runtime/src/thread/collection.c",
     "runtime/src/thread/debug.c",
     "runtime/src/thread/roots.c",
