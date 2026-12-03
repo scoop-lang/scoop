@@ -77,6 +77,21 @@ Git/GitHub 可指定 branch、tag 或 rev，最终完整 commit 写入 `Cone.loc
 
 缺少 lock 时，普通 build/run 自动调用配套 PM 解析并生成；`--locked` 要求已有匹配 lock，`--frozen` 还禁止联网。提交项目的 `Cone.lock`；修改声明后运行 `scoop pm resolve`，显式升级用 `scoop pm update`，获取已有锁定来源用 `scoop pm fetch`。`deps --why group:name` 解释选择原因，`add/remove` 编辑声明后不自动更新 lock。语言服务缺少 lock 时可调用 PM 初始化，之后离线读取依赖 metadata；提示缺少输入时按实际诊断 resolve/fetch，不将整个语言服务流程描述为始终离线。源码打包和 publish 流程尚未提供。
 
+### 登记示例和独立测试 Cone
+
+在父 Cone 的 `Cone.toml` 中登记完整子项目。每一项的 `path` 指向带有自己 `Cone.toml` 的目录。选择名默认取目录名，多个入口都叫 `app` 时可用 `name` 区分。
+
+```toml
+[[examples]]
+name = "gallery"
+path = "examples/gallery/app"
+
+[[test-cones]]
+path = "tests-cones/api"
+```
+
+从父目录执行 `scoop run --example gallery` 运行示例，`scoop test --example gallery` 执行示例自己的测试。`scoop check --test-cone api` 检查独立测试项目的测试源码，`scoop test --test-cones` 运行所有适用于当前目标的登记测试项目。`scoop fmt --examples --check` 检查所选项目各平台的源码格式。已有 workspace 可用 `-p group:name` 指定父成员。各子项目在同一份 `Cone.lock` 中拥有独立记录；普通 `scoop test` 运行当前成员的单元测试。
+
 ## 按目的选择命令
 
 | 目的         | 命令示例                                       | 结果与限制                                                                           |

@@ -10,6 +10,9 @@ use dependencies::parse_dependencies;
 struct RawManifest {
     schema: Spanned<i64>,
     cone: Spanned<RawCone>,
+    examples: Option<Vec<crate::package::RawSubproject>>,
+    #[serde(rename = "test-cones")]
+    test_cones: Option<Vec<crate::package::RawSubproject>>,
     #[serde(default)]
     dependencies: BTreeMap<String, Spanned<RawDependency>>,
     sources: Option<Vec<crate::selection::RawConditionalPath>>,
@@ -71,6 +74,13 @@ pub fn parse_cone_manifest(
         ));
     }
 
+    crate::package::parse_subprojects(
+        raw.examples,
+        raw.test_cones,
+        true,
+        catalog,
+        schema_span.clone(),
+    )?;
     let cone_span = raw.cone.span();
     let raw_cone = raw.cone.into_inner();
     let group_span = raw_cone.group.span();

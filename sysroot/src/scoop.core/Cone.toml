@@ -16,3 +16,7 @@ when = { os = ["darwin", "ios", "linux", "hmos"] }
 [[sources]]
 path = "platform/windows"
 when = { os = "windows" }
+
+[[test-cones]]
+name = "consumer"
+path = "consumer-tests"

@@ -10,7 +10,8 @@ pub(super) fn discover(
     let mut manifests = Manifests::new(cache.cloned(), overlays.clone());
     let input = input_manifest(cwd, input, &mut manifests)?;
     let selected = manifests.load(&input)?;
-    let owner = find_owner(&selected, &mut manifests, boundary)?;
+    let mut chain = Vec::new();
+    let owner = find_owner(&selected, &mut manifests, boundary, &mut chain)?;
     let definition = owner.document.workspace.as_ref();
     let mut paths = Vec::new();
     if owner.document.cone.is_some() {
@@ -64,6 +65,7 @@ pub(super) fn discover(
         members.insert(
             key,
             WorkspaceMember {
+                owner: None,
                 input_directory: loaded.input_directory.clone(),
                 relative_path,
                 directory: loaded.directory.clone(),
@@ -111,10 +113,10 @@ pub(super) fn discover(
     } else {
         members.keys().cloned().collect()
     };
-    Ok(Workspace {
+    let mut workspace = Workspace {
         root: owner.directory.clone(),
         manifest: owner.path.clone(),
-        manifest_text: owner.text.clone(),
+        root_manifest: owner.clone(),
         document: owner.document.clone(),
         members,
         defaults,
@@ -122,13 +124,31 @@ pub(super) fn discover(
         inputs: manifests.inputs,
         missing_inputs: manifests.missing_inputs,
         overlays,
-    })
+    };
+    for (parent, entry, child) in chain.into_iter().rev() {
+        let parent = workspace
+            .members
+            .values()
+            .find(|member| member.manifest == parent.path)
+            .expect("registered parent was loaded first")
+            .relative_path
+            .clone();
+        workspace.invoking_member = Some(workspace.insert_subproject(&parent, &entry, &child)?);
+    }
+    Ok(workspace)
 }
+
+type Registration = (
+    Arc<LoadedManifest>,
+    scoop_manifest::package::Subproject,
+    Arc<LoadedManifest>,
+);
 
 fn find_owner(
     selected: &Arc<LoadedManifest>,
     manifests: &mut Manifests,
     boundary: Option<&Path>,
+    chain: &mut Vec<Registration>,
 ) -> PmResult<Arc<LoadedManifest>> {
     if selected.document.workspace.is_some() {
         return Ok(selected.clone());
@@ -142,6 +162,13 @@ fn find_owner(
             continue;
         }
         let parent = manifests.load(&path)?;
+        if let Some(entry) = parent.document.subprojects.iter().find(|entry| {
+            parent.directory.join(entry.path.as_path()) == selected.directory
+                || parent.input_directory.join(entry.path.as_path()) == selected.input_directory
+        }) {
+            chain.push((parent.clone(), entry.clone(), selected.clone()));
+            return find_owner(&parent, manifests, boundary, chain);
+        }
         if let Some(workspace) = &parent.document.workspace {
             for member in &workspace.members {
                 let path = parent

@@ -78,3 +78,261 @@ when = { os = "windows" }
 [[test.sources]]
 path = "tests/slider_track_states.scoop"
 when = { os = "windows" }
+
+[[examples]]
+path = "examples/accessibility"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[examples]]
+path = "examples/download"
+when = { os = ["darwin", "linux"], env = ["none", "gnu"] }
+
+[[examples]]
+path = "examples/glass"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[examples]]
+path = "examples/native-desktop"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[examples]]
+path = "examples/shadcn"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[examples]]
+name = "shadcn-hmos"
+path = "examples/shadcn/hmos"
+when = { os = "hmos" }
+
+[[examples]]
+name = "shadcn-ios"
+path = "examples/shadcn/ios"
+when = { os = "ios" }
+
+[[examples]]
+path = "examples/state"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[examples]]
+path = "examples/themes"
+when = { os = ["darwin", "linux"], env = ["none", "gnu"] }
+
+[[examples]]
+path = "examples/touch-input"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[test-cones]]
+path = "tests-cones/absolute"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/accessibility"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/calendar"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/carousel"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/chart"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/choice-accessibility"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/choice-groups"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/combobox"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/command"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/conversation"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/disclosure"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/drawer"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/dsl"
+when = { os = ["darwin", "linux"], env = ["none", "gnu"] }
+
+[[test-cones]]
+path = "tests-cones/editing"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/field"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/flow"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/focus-items"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/frame-reuse"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[test-cones]]
+path = "tests-cones/glass"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/hover-popup"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/input-group"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/input-reuse"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/interaction"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[test-cones]]
+path = "tests-cones/layout"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[test-cones]]
+path = "tests-cones/menus"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/message-scroller"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/modal-family"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/native-desktop"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[test-cones]]
+path = "tests-cones/navigation"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/navigation-items"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/navigation-menu"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/otp"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/overlays-items"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/paint-cache"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/popover"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/questionnaire"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/resizable"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[test-cones]]
+path = "tests-cones/retention"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/reveal"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/scroll"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/scroll-accessibility"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/select"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/sidebar"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/slider"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/svg"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[test-cones]]
+path = "tests-cones/table"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/tabs"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/toast"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/touch-scroll"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/tree"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/tree-accessibility"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/tree-lines"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/variable"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/virtual"
+when = { os = "darwin" }

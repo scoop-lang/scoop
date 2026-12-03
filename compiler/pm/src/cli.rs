@@ -58,6 +58,8 @@ enum Command {
 
 #[derive(Args)]
 struct MembersArgs {
+    #[command(flatten)]
+    subprojects: scoop_toolchain::SubprojectArgs,
     /// Workspace/Cone directory or Cone.toml; otherwise discover from the current directory.
     input: Option<PathBuf>,
     #[arg(long, conflicts_with = "package")]
@@ -173,7 +175,7 @@ fn members(args: LocalMembersArgs) -> PmResult<()> {
         .map_err(|error| PmError::new(scoop_source::DiagnosticCode::E2201, error.to_string()))?;
     let overlays = metadata::read_overlays(args.overlays_stdin)?;
     let args = args.members;
-    let workspace = Workspace::discover_with_overlays(&cwd, args.input.as_deref(), overlays)?;
+    let mut workspace = Workspace::discover_with_overlays(&cwd, args.input.as_deref(), overlays)?;
     let selection = if args.workspace {
         MemberSelection::All
     } else if args.package.is_empty() {
@@ -181,11 +183,12 @@ fn members(args: LocalMembersArgs) -> PmResult<()> {
     } else {
         MemberSelection::Packages(args.package)
     };
-    let selected: Vec<_> = workspace
-        .select(&selection)?
-        .iter()
-        .map(|member| member.manifest.clone())
-        .collect();
+    let selected = workspace.select_roots(
+        &selection,
+        args.subprojects.selection().as_ref(),
+        None,
+        None,
+    )?;
     if args.json {
         let host_path = |path: &std::path::Path| {
             HostPathCarrier::from_path(path).map_err(|error| {
@@ -202,7 +205,11 @@ fn members(args: LocalMembersArgs) -> PmResult<()> {
                     path: member.relative_path.clone(),
                     directory: host_path(&member.directory)?,
                     manifest: host_path(&member.manifest)?,
-                    selected: selected.contains(&member.manifest),
+                    selected: selected.contains(&DependencyCoordinateKey::from_coordinate(
+                        &member.cone.coordinate,
+                    )),
+                    owner: member.owner.clone(),
+                    subprojects: member.document.subprojects.clone(),
                     sources: member.cone.sources.clone(),
                     test_sources: member.cone.test_sources.clone(),
                     metadata: member.cone.metadata.clone(),
@@ -226,7 +233,9 @@ fn members(args: LocalMembersArgs) -> PmResult<()> {
         for member in workspace.members.values() {
             print_line(format_args!(
                 "{} {} ({})",
-                if selected.contains(&member.manifest) {
+                if selected.contains(&DependencyCoordinateKey::from_coordinate(
+                    &member.cone.coordinate
+                )) {
                     "*"
                 } else {
                     " "

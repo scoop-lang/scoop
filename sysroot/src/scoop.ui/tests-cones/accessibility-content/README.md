@@ -3,7 +3,7 @@
 使用配套工具链和当前 Window／Surface／UI 开发产物运行：
 
 ```sh
-scoop test sysroot/src/scoop.ui/tests-cones/accessibility-content --release
+scoop test sysroot/src/scoop.ui --test-cone accessibility-content --release
 ```
 
 macOS 用例使用一个 Application 和十二个稳定语义节点。先保存真实 NSAccessibility 对象，再在隐藏窗口中更新 State；名称、合并与忽略必须无需 measure／scene 就能发布。临时恢复窗口可见性时读取公开导航关系，并从原生主队列执行实际动作。

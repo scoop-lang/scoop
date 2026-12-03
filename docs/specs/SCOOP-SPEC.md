@@ -3942,7 +3942,7 @@ core 提供普通安全函数 `write(message: String)`、`writeError(message: St
 
 `scoop:scoop.test:0.1.0` 是显式依赖的普通 library Cone，安装于 `sysroot/src/scoop.test/`，按 12.2 的普通 `scoop` group 定位规则加载。标记与断言位于 `scoop.test` package，执行接口位于 `scoop.test.execution`，均没有默认导入，也不加入最小 core 或 single-file 模式的隐式依赖。断言可由普通程序调用，不依赖测试发现、专用入口或运行期反射。
 
-M43 只提供同 Cone 单元测试；独立 Cone 的 integration-test 留待 multi-cone workspace 定型后另行设计。
+同 Cone 单元测试采用 12.2.4 的生产与测试源码角色。父 Cone 也可按[包管理规范 §3.4](SCOOP-PACKAGE-SPEC.md#34-示例与独立测试子项目)登记独立测试 Cone 和完整示例 Cone。每个子项目保留自己的坐标与依赖可见性；独立测试通过被测库的公开接口执行。
 
 ### 16.2 断言与失败数据
 

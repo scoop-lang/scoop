@@ -3,7 +3,7 @@
 使用配套工具链和当前 Window／Surface／UI 产物运行：
 
 ```sh
-scoop test sysroot/src/scoop.ui/tests-cones/accessibility-selectable --release
+scoop test sysroot/src/scoop.ui --test-cone accessibility-selectable --release
 ```
 
 用真实 SelectableTextHost 与同挂载的 Text 节点验证 updateSelectableText。宿主正常 update 与选择通知刷新同一个语义 handle，不增加可写文档；测试辅助只调用公开 NSAccessibility 协议。

@@ -5,7 +5,7 @@
 先准备当前目标的预编译库，再构建：
 
 ```sh
-scoop build sysroot/src/scoop.desktop/examples/notifications --release --sysroot sysroot -o /tmp/notification-demo
+scoop build sysroot/src/scoop.desktop --example notifications --release --sysroot sysroot -o /tmp/notification-demo
 scoop bundle --executable /tmp/notification-demo --target aarch64-apple-darwin --config sysroot/src/scoop.desktop/examples/notifications/Bundle.toml
 ```
 

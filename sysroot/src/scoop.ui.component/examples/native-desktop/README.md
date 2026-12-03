@@ -7,7 +7,7 @@
 先按[仓库脚本说明](../../../../../scripts/README.md)准备当前目标的系统库，再构建：
 
 ```sh
-scoop build sysroot/src/scoop.ui.component/examples/native-desktop --release --sysroot sysroot -o /tmp/scoop-native-desktop
+scoop build sysroot/src/scoop.ui.component --example native-desktop --release --sysroot sysroot -o /tmp/scoop-native-desktop
 /tmp/scoop-native-desktop
 ```
 

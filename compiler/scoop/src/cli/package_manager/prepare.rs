@@ -41,6 +41,15 @@ impl PackageOptions {
         }
     }
 
+    pub fn selects_test_cones(&self) -> bool {
+        self.members
+            .subprojects
+            .selection()
+            .is_some_and(|selection| {
+                selection.role == scoop_manifest::package::SubprojectRole::TestCone
+            })
+    }
+
     pub fn selects_members(&self) -> bool {
         self.members.explicit()
     }
@@ -115,6 +124,7 @@ pub(in crate::cli) fn prepare(input: PrepareInput<'_>) -> BuildResult<Inputs> {
             .map(|value| absolute(input.cwd, value).and_then(|value| path(&value)))
             .transpose()?,
         members: input.options.members.selection(),
+        subprojects: input.options.members.subprojects.selection(),
         purpose: input.purpose,
         target: input.target.into(),
         sysroot: path(input.sysroot)?,

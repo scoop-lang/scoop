@@ -134,3 +134,11 @@ when = { os = "linux", env = "gnu" }
 name = "gio-2.0"
 kind = "dynamic"
 when = { os = "linux", env = "gnu" }
+
+[[examples]]
+path = "examples/notifications"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[test-cones]]
+path = "tests-cones/notifications"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }

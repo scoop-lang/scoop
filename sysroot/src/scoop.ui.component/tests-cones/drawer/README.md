@@ -3,7 +3,7 @@
 使用已准备的开发 sysroot 和当前配套库产物运行：
 
 ```sh
-scoop test sysroot/src/scoop.ui.component/tests-cones/drawer --filter 'contact drawer' --release
+scoop test sysroot/src/scoop.ui.component --test-cone drawer --filter 'contact drawer' --release
 ```
 
 鼠标和触点共用四方向吸附、正文边界、把手 only、焦点、嵌套、关闭拒绝、取消与卸载场景；触点另验证正文有余量时实际滚动、边界向内滚动及向外拖动的竞争；零阈值下的按下和原地 Moved 保留候选，实际位移才决定方向。

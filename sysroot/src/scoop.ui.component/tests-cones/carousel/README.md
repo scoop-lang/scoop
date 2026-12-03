@@ -3,7 +3,7 @@
 使用已准备的开发 sysroot 和当前配套库产物运行：
 
 ```sh
-scoop test sysroot/src/scoop.ui.component/tests-cones/carousel --filter 'contact carousel' --release
+scoop test sysroot/src/scoop.ui.component --test-cone carousel --filter 'contact carousel' --release
 ```
 
 鼠标和触点共用吸附、方向、绑定拒绝／替换、键盘、子项点击、取消与停帧场景。另用真实队列中的两根触点验证关闭 hover／focus 暂停后仍暂停自动播放、最后结束后重新等待完整 interval。

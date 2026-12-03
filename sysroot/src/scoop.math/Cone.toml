@@ -33,3 +33,7 @@ path = "native/hypot.c"
 [[native.libraries]]
 name = "m"
 when = {os = ["darwin", "ios", "linux", "hmos"]}
+
+[[test-cones]]
+name = "consumer"
+path = "consumer-tests"

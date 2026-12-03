@@ -3,6 +3,7 @@
 import json
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 
@@ -178,6 +179,21 @@ def main():
     )
     assert run.returncode == 0 and not run.stderr, run
     assert "fun identity(number: Int): Int" in run.stdout, run.stdout
+    # A parent-folder session opens a test buffer before any production file from the example.
+    example = root / "examples/demo"
+    model_uri = (example / "src/model.scoop").as_uri()
+    for file, line, purposes in [
+        ("checks/first.scoop", 6, {"test"}),
+        ("src/use.scoop", 3, {"production", "test"}),
+    ]:
+        path = example / file
+        column = path.read_text().splitlines()[line - 1].index("demoValue") + 1
+        result = query("definition", str(path), "--line", str(line), "--column", str(column))
+        assert result["result"]["uri"] == model_uri, result
+        records = tomllib.loads((root / "Cone.lock").read_text())["resolutions"]
+        assert {r["purpose"] for r in records if r["root"] == "examples/demo"} == purposes
+        assert all(r["root"] != "unopened/consumer" for r in records)
+    assert not (example / "Cone.lock").exists()
     assert not (root / "target").exists()
     print("language service CLI queries passed")
 
