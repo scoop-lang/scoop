@@ -20,6 +20,9 @@ impl Parser {
             let token = self.peek().clone();
             match &token.kind {
                 TokenKind::Ident(text) if matches!(text.as_str(), "inline" | "tailrec") => {
+                    if text == "inline" {
+                        modifiers.inline_span.get_or_insert(token.span);
+                    }
                     self.bump();
                     modifiers.start = modifiers.start.or(Some(token.span.start));
                 }
@@ -225,6 +228,7 @@ impl Parser {
                 }
             });
         let signature = scoop_ast::FunctionSignature {
+            inline_hint: modifiers.inline_span.is_some(),
             context_parameters: modifiers.context_parameters,
             annotations,
             visibility,

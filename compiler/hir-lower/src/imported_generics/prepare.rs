@@ -154,7 +154,8 @@ impl Lowerer {
                 self.imported_release_callability(&body.effects(), &bindings)?,
                 span,
                 self.imported_context_parameters(body.context_parameters(), &bindings, span)?,
-            ),
+            )
+            .with_inline_hint(body.inline_hint),
             type_parameters: hir::ImportedCallableTypeParameters::Declared(type_parameters),
             no_gc_type_params,
             gc_free_pointee_requirements,

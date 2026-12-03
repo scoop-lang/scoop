@@ -104,6 +104,7 @@ impl BodyLowerer<'_> {
         let name = format!("$Closure$adapter${source_name}${target_name}");
 
         let function = self.functions.alloc(mir::Function {
+            inline_hint: false,
             debug_origin: Default::default(),
             gc_effect: mir::GcEffect::Managed,
             name: format!("$adapter.{source_name}.{target_name}"),

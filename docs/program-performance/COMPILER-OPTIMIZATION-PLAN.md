@@ -2,6 +2,8 @@
 
 2026-12-03。工作分支已交付值布局、循环 poll 分块、逃逸分析、调用点优化及协程 frame 槽复用。`@InteriorMutable` 独立删除。新增的四项 MIR 优化依次完成了副本更新与投影消除、字段级机器根、enum 已知变体传播和数组元素按字段写回。下文保留各项实施前的 release 基线、反例和实测结果。[已采纳清单](ENABLED-OPTIMIZATIONS.md)
 
+下一阶段的调用优化和 LLVM 22.1.8 候选项已有独立设计，包含大调用者中残留的接口分派、`inline` 建议、接收者分支权重、数组向量交错与整数 switch。[去虚化、内联与 LLVM 优化设计](DISPATCH-INLINING-LLVM.md)
+
 ## 基线与交付顺序
 
 源码基线为 `2cd422d89`。以下观测取自在 macOS ARM64 上用 `0bf29074c` 编译的 release 程序，两次提交之间相关优化实现一致。布局样例沿用了标准库声明。候选字节数按该目标的字段大小和对齐推算，吞吐与停顿收益有待比较。[DurationParts](../../sysroot/src/scoop.std/src/time/duration_parts.scoop) · [JsonNode](../../sysroot/src/scoop.json/src/json.scoop) · [JsonValueKind](../../sysroot/src/scoop.json/src/value_kind.scoop)

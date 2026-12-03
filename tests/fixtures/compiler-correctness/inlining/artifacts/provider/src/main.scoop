@@ -4,5 +4,30 @@ public interface Measure { public fun get(): Int }
 public class Item public constructor(val value: Int) : Measure {
     public override fun get(): Int = value
 }
-public fun <T : Measure> generic(value: T): Int = value.get() + 1
+public inline fun <T : Measure> generic(value: T): Int = value.get() + 1
 public fun ordinary(value: Int): Int = value + 2
+
+public fun ordinaryMix(value: Long): Long {
+    var n = value
+    n = (n * 33L) xor (n shr 7)
+    n = (n * 35L) xor (n shr 8)
+    n = (n * 37L) xor (n shr 9)
+    return (n * 39L) xor (n shr 10)
+}
+
+public inline fun hintedMix(value: Long): Long {
+    var n = value
+    n = (n * 33L) xor (n shr 7)
+    n = (n * 35L) xor (n shr 8)
+    n = (n * 37L) xor (n shr 9)
+    return (n * 39L) xor (n shr 10)
+}
+
+public interface Defaults {
+    public inline fun result(): Int = 3
+}
+
+public class DefaultUser public constructor() : Defaults
+public class OverrideUser public constructor() : Defaults {
+    public override fun result(): Int = 5
+}

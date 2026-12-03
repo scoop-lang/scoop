@@ -10,7 +10,7 @@ fn one_large_callee_is_selected_by_heat_and_actual_simplification() {
     let active = locals.alloc(local("active", boolean));
     let value = locals.alloc(local("value", int));
     let mut work = vec![val_decl(value, local_ref(input, int))];
-    for _ in 0..55 {
+    for _ in 0..60 {
         let updated = integer_binary(
             &mut h,
             hir::IntegerKind::SIGNED_32,
@@ -47,6 +47,7 @@ fn one_large_callee_is_selected_by_heat_and_actual_simplification() {
     );
     for (name, depth, constant) in [
         ("ordinary", 0, None),
+        ("single_loop", 1, None),
         ("hot", 2, None),
         ("folded", 0, Some(false)),
     ] {
@@ -94,10 +95,13 @@ fn one_large_callee_is_selected_by_heat_and_actual_simplification() {
     };
     let (large, ordinary, hot, folded) =
         (find("large"), find("ordinary"), find("hot"), find("folded"));
+    let single_loop = find("single_loop");
+    module.functions[large].inline_hint = true;
     let report = crate::optimization::run_observed(&mut module, MirOptimizationOptions::RELEASE);
     assert_mir_foundation_projection(&module);
     for (caller, expected) in [
         (ordinary, InlineOutcome::Profitability),
+        (single_loop, InlineOutcome::Profitability),
         (hot, InlineOutcome::Inlined),
         (folded, InlineOutcome::Inlined),
     ] {
@@ -121,7 +125,13 @@ fn one_large_callee_is_selected_by_heat_and_actual_simplification() {
         };
         assert_eq!(*outcome, expected, "{estimate:?}");
         assert!(estimate.baseline_size > 100);
-        if caller == hot {
+        if caller == single_loop {
+            assert!(estimate.inline_hint);
+            assert!(
+                estimate.ordinary.penalty < 2 * estimate.ordinary.weighted_benefit,
+                "{estimate:?}"
+            );
+        } else if caller == hot {
             assert_eq!(estimate.heat.loop_depth, 2);
             assert!(estimate.ordinary.size > 100);
         } else if caller == folded {

@@ -58,6 +58,7 @@ impl<'a> CfgLowerer<'a> {
                         .next()
                         .expect("each pattern test has one success block");
                     self.seal(mir::Terminator::Branch {
+                        weights: None,
                         cond: test,
                         then_block: pass_block,
                         else_block: failure_block,

@@ -130,6 +130,7 @@ pub(super) fn generate_completion_method(
             ),
         })],
         terminator: mir::Terminator::Branch {
+            weights: None,
             cond: machine_eq(
                 mir::Expr::local(
                     claim,
@@ -145,6 +146,7 @@ pub(super) fn generate_completion_method(
     let waiting = blocks.alloc(claim_block(ADAPTER_WAITING, dispatch, invalid));
     let entry = blocks.alloc(claim_block(ADAPTER_REGISTERING, latched, waiting));
     let function = lowerer.functions.alloc(mir::Function {
+        inline_hint: false,
         debug_origin: Default::default(),
         gc_effect: mir::GcEffect::Managed,
         name: format!(

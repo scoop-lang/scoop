@@ -37,6 +37,7 @@ fn ordinary_module(callable: crate::ExternalCallableUse) -> Module {
     });
     let mut functions = Arena::new();
     functions.alloc(Function {
+        inline_hint: false,
         debug_origin: Default::default(),
         gc_effect: GcEffect::Managed,
         name: "ordinary".to_string(),

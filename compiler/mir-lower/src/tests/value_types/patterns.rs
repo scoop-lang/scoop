@@ -347,6 +347,7 @@ fn final_refutable_arm_keeps_its_test_and_only_the_proven_false_edge_is_unreacha
             cond,
             then_block,
             else_block,
+            ..
         } = &final_test.terminator
         else {
             unreachable!("selected a branch terminator")
@@ -488,6 +489,7 @@ fn single_variant_final_arm_keeps_its_nested_boolean_literal_test() {
         cond,
         then_block: variant_pass,
         else_block: variant_false,
+        ..
     } = &body.blocks[body.entry].terminator
     else {
         panic!("the single-variant pattern must retain its VariantTest")
@@ -528,6 +530,7 @@ fn single_variant_final_arm_keeps_its_nested_boolean_literal_test() {
         cond,
         then_block: literal_pass,
         else_block: literal_false,
+        ..
     } = &variant_pass.terminator
     else {
         panic!("the Boolean equality result must remain a refutable branch")

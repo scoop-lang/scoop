@@ -648,6 +648,7 @@ fn suspend_intrinsic_keeps_machine_kinds_and_generated_loop_header_polls_distinc
     let value = locals.alloc(local("value", result));
     let caller = source.functions.alloc(hir::Function {
         signature: hir::CallableSignature {
+            inline_hint: false,
             context_parameters: Vec::new(),
             release_callability: Default::default(),
             name: "suspendIntrinsicCaller".to_string(),
@@ -791,6 +792,7 @@ fn start_coroutine_captures_context_before_dispatching_its_guarded_work() {
         });
     let launcher = hir_module.functions.alloc(hir::Function {
         signature: hir::CallableSignature {
+            inline_hint: false,
             context_parameters: Vec::new(),
             release_callability: Default::default(),
             name: "launcher".to_string(),

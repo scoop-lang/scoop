@@ -4,10 +4,9 @@ use inkwell::AtomicOrdering;
 use inkwell::builder::Builder;
 use inkwell::values::{IntValue, PointerValue};
 
+use super::super::offsets;
 use super::*;
 use crate::CARD_SHIFT;
-
-mod offsets;
 
 struct Batch<'ctx> {
     mark: InstructionValue<'ctx>,

@@ -146,6 +146,7 @@ pub(in crate::production::default_templates) fn project_with_origin(
         capture_types,
         crate::production::callable_interfaces::context_parameters(&signatures, function, &binders)
             .map_err(Error::ContextParameters)?,
+        function.inline_hint,
     )
     .map(Some)
     .map_err(Error::Record)

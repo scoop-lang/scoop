@@ -176,6 +176,7 @@ fn plan(body: &mir::Body, cfg: &Branches, candidate: &Candidate, fields: usize) 
                 cond,
                 then_block,
                 else_block,
+                ..
             } if then_block != else_block
                 && initialized.iter().all(|&ok| ok)
                 && !mentions(cond, candidate.object) =>

@@ -41,3 +41,17 @@ public fun selectedResult(hidden: Boolean): Base {
 }
 
 public fun <T : Measure> generic(value: T): Int = value.get()
+
+public class FactoryCounter public constructor(public var calls: Int)
+
+// The handler keeps the factory out of the ordinary inliner. Both normal
+// returns produce Hidden, including when the branch condition is unknown.
+public fun countedResult(counter: FactoryCounter, mode: Int): Measure {
+    try {
+        if (mode < 0) throw IllegalStateException()
+        if (mode == 0) return Hidden()
+        return Hidden()
+    } finally {
+        counter.calls += 1
+    }
+}

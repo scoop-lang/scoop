@@ -13,6 +13,7 @@ impl Lowerer {
             let function = this.functions.alloc(
                 Function {
                     signature: hir::CallableSignature {
+                        inline_hint: false,
                         context_parameters: Vec::new(),
                         release_callability: Default::default(),
                         name: format!("$init${display_role}${}", unit.into_raw()),

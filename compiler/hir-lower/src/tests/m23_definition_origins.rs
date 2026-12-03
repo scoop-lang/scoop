@@ -18,6 +18,7 @@ fn type_alias(name: &str, target: TypeRef) -> Decl {
 
 fn runtime_property(name: &str) -> Decl {
     Decl::Global(ast::PropertyDecl {
+        inline_hint: false,
         context_parameters: Vec::new(),
         annotations: Vec::new(),
         visibility: ast::VisibilitySyntax::Omitted,

@@ -59,6 +59,7 @@ fn switched_context_module() -> Module {
         name: "entry".into(),
         instructions: vec![].into(),
         terminator: Terminator::CondBr {
+            weights: None,
             cond: Value::Param(1),
             then_block: active,
             else_block: skip,

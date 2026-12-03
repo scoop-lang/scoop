@@ -35,6 +35,7 @@ fn if_else_becomes_basic_blocks() {
         entry,
         Vec::new(),
         mir::Terminator::Branch {
+            weights: None,
             cond: mir::Expr::bool(true),
             then_block,
             else_block,
@@ -158,6 +159,7 @@ fn while_becomes_basic_blocks() {
         cond,
         Vec::new(),
         mir::Terminator::Branch {
+            weights: None,
             cond: integer_compare_expr(
                 mir::IntegerKind::SIGNED_32,
                 mir::IntegerComparisonOperator::LessThan,
@@ -296,6 +298,7 @@ fn and_short_circuits_through_blocks() {
         entry,
         vec![call_value(lhs, string_eq(s0, s1))],
         mir::Terminator::Branch {
+            weights: None,
             cond: local_expr(lhs, mir::Type::Boolean),
             then_block: rhs_block,
             else_block: short_block,
@@ -431,6 +434,7 @@ fn or_short_circuits_through_blocks() {
             val_decl(y, mir::Expr::bool(false)),
         ],
         mir::Terminator::Branch {
+            weights: None,
             cond: local_expr(x, mir::Type::Boolean),
             then_block: short,
             else_block: rhs,
@@ -562,6 +566,7 @@ fn explicit_loop_header_poll_survives_coroutine_like_multi_entry_cfg_and_pruning
         dispatch,
         Vec::new(),
         mir::Terminator::Branch {
+            weights: None,
             cond: local_expr(choice, mir::Type::Boolean),
             then_block: header,
             else_block: resume,
@@ -594,6 +599,7 @@ fn explicit_loop_header_poll_survives_coroutine_like_multi_entry_cfg_and_pruning
         post,
         Vec::new(),
         mir::Terminator::Branch {
+            weights: None,
             cond: local_expr(choice, mir::Type::Boolean),
             then_block: header,
             else_block: exit,
@@ -668,6 +674,7 @@ fn loop_header_poll_carries_live_managed_root() {
         header,
         Vec::new(),
         mir::Terminator::Branch {
+            weights: None,
             cond: local_expr(keep_looping, mir::Type::Boolean),
             then_block: body,
             else_block: exit,

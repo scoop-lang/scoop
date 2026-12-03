@@ -146,6 +146,7 @@ fn dead_invokes_module() -> Module {
         ]
         .into(),
         terminator: Terminator::CondBr {
+            weights: None,
             cond: Value::Temp(condition),
             then_block: done,
             else_block: function.entry,

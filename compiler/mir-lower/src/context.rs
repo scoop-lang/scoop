@@ -97,6 +97,7 @@ pub(super) fn type_context(
     }
     let mut functions = Arena::new();
     let entry = functions.alloc(mir::Function {
+        inline_hint: false,
         debug_origin: Default::default(),
         gc_effect: mir::GcEffect::Managed,
         name: String::new(),

@@ -217,10 +217,12 @@ pub(super) fn apply(
         block.terminator = match block.terminator {
             mir::Terminator::Goto(id) => mir::Terminator::Goto(target(id)),
             mir::Terminator::Branch {
+                weights,
                 cond,
                 then_block,
                 else_block,
             } => mir::Terminator::Branch {
+                weights,
                 cond,
                 then_block: target(then_block),
                 else_block: target(else_block),

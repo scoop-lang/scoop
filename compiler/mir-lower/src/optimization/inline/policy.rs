@@ -95,7 +95,7 @@ pub(super) use cost::{
     expression_cost, function_cost, statement_cost, tree_cost,
 };
 pub(in crate::optimization) use heat::heats;
-pub(super) use score::{Growth, Site, assess, regional_size, weighted_benefit};
+pub(super) use score::{Growth, Site, advised, assess, regional_size, weighted_benefit};
 
 pub(super) fn copy_cost(structs: &la_arena::Arena<mir::StructDef>, ty: &mir::Type) -> usize {
     match ty {

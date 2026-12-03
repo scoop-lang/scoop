@@ -47,6 +47,7 @@ impl Concretizer<'_> {
             }
         };
         crate::concretize::functions::PendingFunction {
+            inline_hint: false,
             name: format!("{}${role:?}", signature.name),
             is_suspend: false,
             modifiers: signature.modifiers,

@@ -386,15 +386,22 @@ pub fn dump(module: &Module) -> String {
                     out.push_str(&format!("    br @{}\n", block_name(function, *target)))
                 }
                 Terminator::CondBr {
+                    weights,
                     cond,
                     then_block,
                     else_block,
-                } => out.push_str(&format!(
-                    "    cbr {} then @{} else @{}\n",
-                    value_name(*cond),
-                    block_name(function, *then_block),
-                    block_name(function, *else_block)
-                )),
+                } => {
+                    out.push_str(&format!(
+                        "    cbr {} then @{} else @{}",
+                        value_name(*cond),
+                        block_name(function, *then_block),
+                        block_name(function, *else_block)
+                    ));
+                    if let Some([yes, no]) = weights {
+                        out.push_str(&format!(" weights=[{yes},{no}]"));
+                    }
+                    out.push('\n');
+                }
                 Terminator::Switch {
                     value,
                     cases,

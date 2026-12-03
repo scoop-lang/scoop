@@ -127,6 +127,7 @@ fn empty_object(name: &str) -> Decl {
 
 fn property(name: &str, ty: &str) -> Decl {
     Decl::Global(ast::PropertyDecl {
+        inline_hint: false,
         context_parameters: Vec::new(),
         annotations: Vec::new(),
         visibility: ast::VisibilitySyntax::Omitted,
@@ -140,6 +141,7 @@ fn property(name: &str, ty: &str) -> Decl {
         ty: Some(ty_named(ty)),
         body: ast::PropertyBodySyntax::Computed(ast::AccessorSyntax {
             getter: Some(ast::GetterDecl {
+                inline_hint: false,
                 annotations: Vec::new(),
                 body: ast::AccessorBodySyntax::Expr(Box::new(call(ty, Vec::new()))),
                 span: sp(),

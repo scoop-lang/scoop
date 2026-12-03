@@ -7,6 +7,7 @@ pub(super) fn check(block: &mir::BasicBlock, addressed: &HashSet<mir::LocalId>) 
         cond,
         then_block,
         else_block,
+        ..
     } = &block.terminator
     else {
         return None;

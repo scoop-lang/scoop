@@ -45,6 +45,8 @@ fun greeting(name: String?): String =
 
 ## 函数、闭包与协程
 
+`inline fun twice(x: Int): Int = x * 2` 建议 release 编译器尽量在调用处展开正文。属性上的 `inline` 同时作用于已有 getter 和 setter，单个访问器也可以单独标记。override 使用自身声明的建议。递归或代码增长过大时可保留调用，lambda 中的 `return` 仍遵守原有返回边界。
+
 - 表达式体 `fun twice(x: Int): Int = x * 2` 直接给结果；普通块体函数需要显式 `return` 返回非 Unit 结果。参数 binding 不可重新赋值。
 - lambda 的末尾表达式为结果；裸 `return` 非法，局部提前返回用明确标签，例如 `adjust@ { x -> if (x < 0) return@adjust 0; x * 2 }`。
 - 闭包只捕获外层局部 `val`，不能读取或写入捕获的局部 `var`。快照先保存为 `val`；共享可变状态放在由 `val` 引用的显式对象中。跨线程共享仍需要同步，GC 不提供数据竞争保障。

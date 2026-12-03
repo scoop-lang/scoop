@@ -97,6 +97,7 @@ fn property(receiver: Option<&str>, name: &str, marker: i64, setter: SetterMode)
     let setter = match setter {
         SetterMode::None => None,
         SetterMode::Inherited | SetterMode::Private => Some(ast::SetterDecl {
+            inline_hint: false,
             annotations: Vec::new(),
             visibility: if setter == SetterMode::Private {
                 ast::SetterVisibilitySyntax::Explicit {
@@ -112,6 +113,7 @@ fn property(receiver: Option<&str>, name: &str, marker: i64, setter: SetterMode)
         }),
     };
     Decl::Global(ast::PropertyDecl {
+        inline_hint: false,
         context_parameters: Vec::new(),
         annotations: Vec::new(),
         visibility: ast::VisibilitySyntax::Omitted,
@@ -125,6 +127,7 @@ fn property(receiver: Option<&str>, name: &str, marker: i64, setter: SetterMode)
         ty: Some(ty_named("Int")),
         body: ast::PropertyBodySyntax::Computed(ast::AccessorSyntax {
             getter: Some(ast::GetterDecl {
+                inline_hint: false,
                 annotations: Vec::new(),
                 body: ast::AccessorBodySyntax::Expr(Box::new(int_lit(marker))),
                 span: sp(),

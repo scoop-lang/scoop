@@ -27,6 +27,7 @@ fn computed_property(
     let setter = match setter {
         SetterVisibility::None => None,
         SetterVisibility::Public | SetterVisibility::Private => Some(ast::SetterDecl {
+            inline_hint: false,
             annotations: Vec::new(),
             visibility: match setter {
                 SetterVisibility::Public => ast::SetterVisibilitySyntax::Inherited,
@@ -42,6 +43,7 @@ fn computed_property(
         }),
     };
     ast::PropertyDecl {
+        inline_hint: false,
         context_parameters: Vec::new(),
         annotations: Vec::new(),
         visibility: public_visibility(),
@@ -55,6 +57,7 @@ fn computed_property(
         ty: Some(ty_named("Int")),
         body: ast::PropertyBodySyntax::Computed(ast::AccessorSyntax {
             getter: Some(ast::GetterDecl {
+                inline_hint: false,
                 annotations: Vec::new(),
                 body: ast::AccessorBodySyntax::Expr(Box::new(int_lit(7))),
                 span: sp(),
@@ -76,6 +79,7 @@ fn abstract_property(name: &str, ty: TypeRef) -> ast::PropertyDecl {
 
 fn object_const(name: &str) -> Decl {
     let property = ast::PropertyDecl {
+        inline_hint: false,
         context_parameters: Vec::new(),
         annotations: Vec::new(),
         visibility: public_visibility(),

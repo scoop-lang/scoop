@@ -26,6 +26,7 @@ impl Lowerer {
                 owner,
                 materialization: hook.materialization,
                 code: mir::Function {
+                    inline_hint: false,
                     debug_origin: Default::default(),
                     gc_effect: mir::GcEffect::NoGc,
                     name: format!("{}::release", self.classes[owner].name),

@@ -228,6 +228,7 @@ fn source_key(name: &str, type_parameter_count: u32) -> SourceDeclarationKey {
 fn function(name: &str) -> Function {
     Function {
         signature: crate::CallableSignature {
+            inline_hint: false,
             context_parameters: Vec::new(),
             release_callability: Default::default(),
             name: name.to_string(),

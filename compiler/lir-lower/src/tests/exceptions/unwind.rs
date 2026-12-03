@@ -237,6 +237,7 @@ fn nested_trys_unwind_to_their_own_pads() {
             state,
         }))],
         mir::Terminator::Branch {
+            weights: None,
             cond: expr(
                 mir::Type::Boolean,
                 mir::ExprKind::IsInstance {

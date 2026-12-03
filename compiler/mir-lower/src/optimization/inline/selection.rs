@@ -311,10 +311,19 @@ impl Context<'_, '_> {
                             } else {
                                 (None, rejected(ordinary, remaining))
                             };
+                            let (selected, outcome) = if selected.is_none()
+                                && source.inline_hint
+                                && policy::advised(ordinary, site.heat, remaining)
+                            {
+                                (Some(ordinary), InlineOutcome::InlineHint)
+                            } else {
+                                (selected, outcome)
+                            };
                             if self.observer.is_some() {
                                 record(
                                     outcome,
                                     Some(Box::new(InlineEstimate {
+                                        inline_hint: source.inline_hint,
                                         original_execution: facts.original.execution,
                                         original_size: facts.original.size,
                                         baseline_execution: facts.baseline.execution,

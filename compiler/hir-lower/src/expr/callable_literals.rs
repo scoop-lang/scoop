@@ -158,6 +158,7 @@ impl Lowerer {
                 let function = state.functions.alloc(
                     hir::Function {
                         signature: hir::CallableSignature {
+                            inline_hint: false,
                             context_parameters: Vec::new(),
                             release_callability: Default::default(),
                             name: state.current_fn_name.clone(),

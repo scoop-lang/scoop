@@ -251,6 +251,7 @@ impl<'a> CfgLowerer<'a> {
         let else_block = else_body.map(|_| self.new_block("if.else"));
         let merge_block = self.new_block("if.merge");
         self.seal(mir::Terminator::Branch {
+            weights: None,
             cond,
             then_block,
             else_block: else_block.unwrap_or(merge_block),

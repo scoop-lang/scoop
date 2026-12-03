@@ -130,6 +130,7 @@ fn coalescing_requires_bounded_scalar_initialization_and_an_unconditional_header
         let header = cfg_block(&mut blocks, "header");
         let exit = cfg_block(&mut blocks, "exit");
         let branch = || mir::Terminator::Branch {
+            weights: None,
             cond: local_expr(flag, mir::Type::Boolean),
             then_block: header,
             else_block: exit,

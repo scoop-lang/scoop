@@ -153,6 +153,7 @@ fn transform_function(
     );
 
     let driver = lowerer.functions.alloc(mir::Function {
+        inline_hint: false,
         debug_origin: Default::default(),
         gc_effect: mir::GcEffect::Managed,
         name: format!("{source_name}$drive"),

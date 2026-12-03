@@ -53,6 +53,7 @@ pub(super) fn project(
                 cond,
                 then_block,
                 else_block,
+                ..
             } => {
                 if let facts::Value::Boolean(value) = state.expression(cond) {
                     let next = if value { *then_block } else { *else_block };

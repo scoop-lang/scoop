@@ -115,7 +115,8 @@ pub(super) fn normalize_selected(
 ) -> Vec<bool> {
     let mut changed = vec![false; module.functions.len()];
     loop {
-        let dispatched = super::devirtualize(module, selected, &active, Some(required), dispatch);
+        let dispatched =
+            super::devirtualize(module, selected, &active, Some(required), dispatch, None);
         let expanded = expansion.run_required(module, selected, dispatch, &active, registry);
         for (i, active) in active.iter_mut().enumerate() {
             *active = dispatched[i] || expanded[i];

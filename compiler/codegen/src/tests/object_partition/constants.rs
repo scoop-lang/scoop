@@ -2,7 +2,7 @@ use super::*;
 use object::ObjectSection;
 use scoop_lir::OptimizationMode;
 
-pub(super) fn lookup_module() -> Module {
+pub(super) fn lookup_module(exhaustive: bool) -> Module {
     let mut module = values_module();
     module.globals = Arena::new();
     let values = (0..12)
@@ -19,43 +19,43 @@ pub(super) fn lookup_module() -> Module {
         })
         .collect::<Vec<_>>();
     let mut blocks = Arena::new();
-    let mut temps = Arena::new();
-    let mut entry = blocks.alloc(BasicBlock {
+    let otherwise = blocks.alloc(BasicBlock {
         terminator_origin: Default::default(),
         name: "default".into(),
         instructions: Vec::new().into(),
-        terminator: Terminator::Return {
-            value: Some(Value::Global(values[0])),
+        terminator: if exhaustive {
+            Terminator::Unreachable
+        } else {
+            Terminator::Return {
+                value: Some(Value::Global(values[0])),
+            }
         },
     });
-    for index in (0..12).rev() {
-        let result = blocks.alloc(BasicBlock {
-            terminator_origin: Default::default(),
-            name: format!("result-{index}"),
-            instructions: Vec::new().into(),
-            terminator: Terminator::Return {
-                value: Some(Value::Global(values[index])),
-            },
-        });
-        let condition = temps.alloc(Temp { ty: LirType::I1 });
-        entry = blocks.alloc(BasicBlock {
-            terminator_origin: Default::default(),
-            name: format!("test-{index}"),
-            instructions: vec![Instruction::IntegerCompare {
-                out: condition,
-                kind: IntegerKind::SIGNED_64,
-                comparison: IntegerComparison::Equal,
-                lhs: Value::Param(0),
-                rhs: signed64(index as u64),
-            }]
-            .into(),
-            terminator: Terminator::CondBr {
-                cond: Value::Temp(condition),
-                then_block: result,
-                else_block: entry,
-            },
-        });
-    }
+    let cases = values
+        .iter()
+        .enumerate()
+        .map(|(index, &global)| {
+            let result = blocks.alloc(BasicBlock {
+                terminator_origin: Default::default(),
+                name: format!("result-{index}"),
+                instructions: Vec::new().into(),
+                terminator: Terminator::Return {
+                    value: Some(Value::Global(global)),
+                },
+            });
+            (index as u64, result)
+        })
+        .collect();
+    let entry = blocks.alloc(BasicBlock {
+        terminator_origin: Default::default(),
+        name: "switch".into(),
+        instructions: Vec::new().into(),
+        terminator: Terminator::Switch {
+            value: Value::Param(0),
+            cases,
+            otherwise,
+        },
+    });
     module.functions = vec![Function {
         debug_name: Default::default(),
         debug_variables: Vec::new(),
@@ -67,7 +67,7 @@ pub(super) fn lookup_module() -> Module {
         call_targets: CallTargets::default(),
         safepoints: scoop_lir::SafepointIdentities::default(),
         locals: Arena::new(),
-        temps,
+        temps: Arena::new(),
         blocks,
         entry,
     }];
@@ -82,8 +82,12 @@ fn machine_lookup_tables_are_owned_and_absent_tables_are_pruned() {
         scoop_target_data::LINUX_X86_64_GNU_ID,
         scoop_target_data::LINUX_X86_64_MUSL_ID,
     ] {
-        for mode in [OptimizationMode::Debug, OptimizationMode::Release] {
-            let mut module = lookup_module();
+        for (mode, exhaustive) in [
+            (OptimizationMode::Debug, true),
+            (OptimizationMode::Release, false),
+            (OptimizationMode::Release, true),
+        ] {
+            let mut module = lookup_module(exhaustive);
             module.meta = string_metadata_for(scoop_target_data::layout(target).unwrap());
             let input = scoop_lir::ConeLirOutput::try_new(module, Vec::new()).unwrap();
             let profile = ValidatedBackendProfile::for_selection(
@@ -125,7 +129,9 @@ fn machine_lookup_tables_are_owned_and_absent_tables_are_pruned() {
             let file = object::File::parse(bytes.as_slice()).unwrap();
             assert_eq!(
                 boundary.is_some(),
-                mode == OptimizationMode::Release && target == scoop_target_data::DARWIN_AARCH64_ID,
+                mode == OptimizationMode::Release
+                    && (target == scoop_target_data::DARWIN_AARCH64_ID
+                        || (exhaustive && target == scoop_target_data::LINUX_X86_64_GNU_ID)),
                 "{target:?}/{mode:?}: {:?}",
                 file.sections()
                     .map(|section| section.name().unwrap().to_string())
@@ -154,8 +160,10 @@ fn machine_lookup_tables_are_owned_and_absent_tables_are_pruned() {
                     .section_by_index(start.section_index().unwrap())
                     .unwrap();
                 assert_eq!(end.address() - start.address(), section.size());
-                // Case zero equals the default and is folded before table creation.
-                assert_eq!(section.relocations().count(), 11);
+                // A backend can implement one case using the fallthrough.
+                let entries = section.relocations().count();
+                assert!((11..=12).contains(&entries), "{target:?}: {entries}");
+                assert_eq!(section.size(), entries as u64 * 8);
                 if target == scoop_target_data::DARWIN_AARCH64_ID {
                     assert_eq!(section.segment_name().unwrap(), Some("__DATA_CONST"));
                 } else {

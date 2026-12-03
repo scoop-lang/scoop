@@ -90,6 +90,7 @@ impl Lowerer {
             bodies.functions.insert(
                 callable,
                 mir::Function {
+                    inline_hint: false,
                     debug_origin: Default::default(),
                     name: "imported primary value constructor".into(),
                     gc_effect,

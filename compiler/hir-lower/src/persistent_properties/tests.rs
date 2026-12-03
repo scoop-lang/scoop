@@ -22,6 +22,7 @@ fn package(mut source: ast::SourceFile, name: &str) -> ast::SourceFile {
 
 fn property(name: &str, private: bool) -> ast::Decl {
     ast::Decl::Global(ast::PropertyDecl {
+        inline_hint: false,
         context_parameters: Vec::new(),
         annotations: Vec::new(),
         visibility: if private {
@@ -54,6 +55,7 @@ fn computed_property(
     type_parameters: &[&str],
 ) -> ast::PropertyDecl {
     ast::PropertyDecl {
+        inline_hint: false,
         context_parameters: Vec::new(),
         annotations: Vec::new(),
         visibility: ast::VisibilitySyntax::Omitted,
@@ -70,6 +72,7 @@ fn computed_property(
         ty: Some(ty_named("Int")),
         body: ast::PropertyBodySyntax::Computed(ast::AccessorSyntax {
             getter: Some(ast::GetterDecl {
+                inline_hint: false,
                 annotations: Vec::new(),
                 body: ast::AccessorBodySyntax::Expr(Box::new(int_lit(1))),
                 span: sp(),

@@ -50,6 +50,7 @@ fn guarded(negated: bool) -> (mir::Module, mir::FunctionId, mir::BlockId) {
         );
     }
     body.blocks[entry].terminator = mir::Terminator::Branch {
+        weights: None,
         cond,
         then_block: if negated { failure } else { success },
         else_block: if negated { success } else { failure },

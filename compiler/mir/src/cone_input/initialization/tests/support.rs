@@ -79,6 +79,7 @@ pub(super) fn fixture() -> Module {
             })
             .unwrap();
         let function = module.functions.alloc(Function {
+            inline_hint: false,
             debug_origin: Default::default(),
             gc_effect: GcEffect::Managed,
             name: format!("{role:?}"),
@@ -184,6 +185,7 @@ fn base_module() -> Module {
     };
     let mut functions = Arena::new();
     let entry = functions.alloc(Function {
+        inline_hint: false,
         debug_origin: Default::default(),
         gc_effect: GcEffect::NoGc,
         name: "cycle".to_string(),

@@ -36,6 +36,7 @@ pub(super) fn analyze(
         cond,
         then_block,
         else_block,
+        ..
     } = &body.blocks[*chain.last()?].terminator
     else {
         return None;
