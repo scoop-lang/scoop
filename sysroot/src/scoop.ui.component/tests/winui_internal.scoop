@@ -6,6 +6,144 @@ import scoop.test.*
 import scoop.ui.*
 
 @Test
+private class CommandBarTest {
+    private fun action(key: String, priority: Int = 0, always: Boolean = false): CommandBarEntry =
+        CommandBarEntry
+            .Action(
+                CommandAction(
+                    ViewKey.Text(key), key, {},
+                    priority = priority, alwaysOverflow = always
+                )
+            )
+    @Test
+    fun `fit removes lower priorities then the logical end and restores order`() {
+        val primary = [action("important", 10), action("first"), action("last")]
+        val full = planCommandBar(primary, [], [32.0, 32.0, 32.0], 4.0, None)
+        assertEquals(3L, full.visible.size)
+        assertEquals(104.0, full.width)
+        val narrow = planCommandBar(primary, [], [32.0, 32.0, 32.0], 4.0, Some(68.0))
+        assertEquals(2L, narrow.visible.size)
+        assertEquals(0L, narrow.visible[0L])
+        assertEquals(1L, narrow.visible[1L])
+        assertEquals(ViewKey.Text("last"), narrow.overflowKeys[0L])
+        val smallest = planCommandBar(primary, [], [32.0, 32.0, 32.0], 4.0, Some(32.0))
+        assertEquals(1L, smallest.visible.size)
+        assertEquals(0L, smallest.visible[0L])
+        assertEquals(ViewKey.Text("first"), smallest.overflowKeys[0L])
+        assertEquals(ViewKey.Text("last"), smallest.overflowKeys[1L])
+        val restored = planCommandBar(primary, [], [32.0, 32.0, 32.0], 4.0, Some(104.0))
+        assertEquals(3L, restored.visible.size)
+        assertEquals(0L, restored.overflow.size)
+    }
+    @Test
+    fun `forced and secondary actions stay in the menu even at unlimited width`() {
+        val plan = planCommandBar(
+            [action("primary"), action("forced", 99, true)],
+            [action("secondary")], [32.0, 32.0], 4.0, None
+        )
+        assertEquals(1L, plan.visible.size)
+        assertEquals(ViewKey.Text("forced"), plan.overflowKeys[0L])
+        assertEquals(ViewKey.Text("secondary"), plan.overflowKeys[1L])
+        val none = planCommandBar([action("primary")], [], [32.0], 4.0, Some(0.0))
+        assertEquals(0L, none.visible.size)
+        assertEquals(ViewKey.Text("primary"), none.overflowKeys[0L])
+    }
+    @Test
+    fun `both presentations remove empty edge and repeated separators`() {
+        val leading = CommandBarEntry.Separator(ViewKey.Text("leading"))
+        val middle = CommandBarEntry.Separator(ViewKey.Text("middle"))
+        val trailing = CommandBarEntry.Separator(ViewKey.Text("trailing"))
+        val normalized = normalizeCommandEntries(
+            [leading, action("one"), middle, trailing, action("two"), trailing]
+        )
+        assertEquals(3L, normalized.size)
+        assertEquals(ViewKey.Text("one"), commandBarKey(normalized[0L]))
+        assertEquals(ViewKey.Text("middle"), commandBarKey(normalized[1L]))
+        assertEquals(ViewKey.Text("two"), commandBarKey(normalized[2L]))
+        val plan = planCommandBar(
+            [leading, action("one"), middle, action("two"), trailing],
+            [], [1.0, 32.0, 1.0, 32.0, 1.0], 4.0, Some(32.0)
+        )
+        assertEquals(1L, plan.visible.size)
+        assertEquals(1L, plan.visible[0L])
+        assertEquals(1L, plan.overflow.size)
+        assertEquals(ViewKey.Text("two"), plan.overflowKeys[0L])
+    }
+    @Test
+    fun `checked commands notify once after acceptance and avoid unchanged writes`() {
+        val value = state(false)
+        val allow = state(false)
+        val writes = state(0)
+        val invokes = state(0)
+        val key = ViewKey.Text("toggle")
+        val checked = binding(
+            { value.value },
+            { next ->
+                writes.value += 1
+                if (allow.value) value.value = next
+            }
+        )
+        val input = CommandBarProps(
+            [
+                CommandBarEntry
+                    .Action(
+                        CommandAction(
+                            key, "Toggle",
+                            { invokes.value += 1 }, checked = Some(checked)
+                        )
+                    )
+            ]
+        )
+        assertFalse(invokeCommandBar(input, key))
+        assertFalse(value.value)
+        assertEquals(1, writes.value)
+        assertEquals(0, invokes.value)
+        assertTrue(invokeCommandBar(input, key, Some(false)))
+        assertEquals(1, writes.value)
+        allow.value = true
+        assertTrue(invokeCommandBar(input, key))
+        assertTrue(value.value)
+        assertEquals(2, writes.value)
+        assertEquals(1, invokes.value)
+        assertFalse(invokeCommandBar(CommandBarProps(input.primary, enabled = false), key))
+        assertEquals(1, invokes.value)
+    }
+    @Test
+    fun `dispatch looks up current commands and rejects removed or disabled actions`() {
+        val count = state(0)
+        val key = ViewKey.Text("current")
+        val old = CommandAction(key, "Old", { count.value += 1 })
+        val next = CommandAction(key, "Current", { count.value += 10 })
+        assertTrue(invokeCommandBar(CommandBarProps([CommandBarEntry.Action(old)]), key))
+        assertTrue(invokeCommandBar(CommandBarProps([], [CommandBarEntry.Action(next)]), key))
+        assertEquals(11, count.value)
+        assertFalse(invokeCommandBar(CommandBarProps([]), key))
+        assertFalse(
+            invokeCommandBar(
+                CommandBarProps(
+                    [
+                        CommandBarEntry
+                            .Action(
+                                CommandAction(
+                                    key,
+                                    "Disabled",
+                                    { count.value += 100 },
+                                    enabled = false
+                                )
+                            )
+                    ]
+                ),
+                key
+            )
+        )
+        assertFalse(
+            invokeCommandBar(CommandBarProps([CommandBarEntry.Action(next)]), key, Some(true))
+        )
+        assertEquals(11, count.value)
+    }
+}
+
+@Test
 private class WinuiEditorSynchronizationTest {
     @Test
     fun `number box endpoint buttons use the actual accepted range value`() {

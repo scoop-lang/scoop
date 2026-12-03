@@ -1508,7 +1508,7 @@ Hex 使用 #RRGGBB 或启用 alpha 后的 #AARRGGBB，六位形式保留当前 a
 
 `CommandAction(key, label, onInvoke, icon=None, enabled=true, checked=None, priority=0, alwaysOverflow=false)` 描述一个可调用或可切换的命令。`CommandBarEntry.Action(action)` 与 Separator(key) 组成有序 primary／secondary；所有 key 显式、唯一，Position 不能作为命令身份。checked 使用原 Boolean Binding，切换回读实际采纳值后才调用 onInvoke。界面及溢出菜单始终按 key 查找当前动作，不调用已删除或禁用的旧回调。
 
-`commandBar(primary, configure: CommandBarBuilder.() -> Unit = {}): View` 与 ChildrenBuilder 同名成员共用实现。Props／builder 提供 secondary=[]、content=None、open=None、enabled=true、showLabels=false、spacing=4、padding=Insets.all(8)、width=None、overflowWidth=256、fonts／theme、semantics、onOpenChange、onOverflowChange、onCloseRequest、onClosed 和 key。图标存在时默认使用紧凑按钮，showLabels 显示图标旁文字；没有图标时保留文字。content 是独立的逻辑 Start 内容，不随命令重排改变父节点。
+`commandBar(primary, configure: CommandBarBuilder.() -> Unit = {}): View` 与 ChildrenBuilder 同名成员共用实现。Props／builder 提供 secondary=[]、content=None、open=None、enabled=true、showLabels=false、spacing=4、padding=Insets.all(8)、width=None、overflowWidth=256、fonts／theme、style、semantics、onOpenChange、onOverflowChange、onCloseRequest、onClosed 和 key。图标存在时默认使用紧凑按钮，showLabels 显示图标旁文字；没有图标时保留文字。content 是独立的逻辑 Start 内容，不随命令重排改变父节点。width 包含 padding，受父约束限制；onOverflowChange 按菜单中的动作顺序报告 key，不包括分隔符。
 
 宽度不足时按 priority 从低到高、同优先级从逻辑 End 起把 primary 动作放入溢出菜单；保留动作的原顺序，alwaysOverflow 和 secondary 始终进菜单。首尾及连续分隔符不会单独保留。布局先用自然命令尺寸判断是否需要溢出，再为溢出按钮预留宽度；隐藏动作退出该帧的绘制、输入与可访问性，菜单使用同一业务动作而没有第二份状态。只有接受帧才发布 onOverflowChange；测量不执行业务回调或写响应式模型。
 

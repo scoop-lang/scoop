@@ -1,5 +1,7 @@
 # 自绘基础控件
 
+`commandBar(primary) { secondary = ... }` 提供按优先级适配宽度的工具栏和溢出菜单。命令使用显式 key，切换命令共用原 Boolean Binding；独立 content 保留自己的输入，方向键使用现有导航组。公开入口与边界见 [WinUI API](../../../docs/ui/winui/API.md)，交互见 [Gallery CommandBar 页面](examples/shadcn/src/command_bar.scoop)。
+
 `timePicker(TimePickerState(value, options))` 提供 12／24 小时选择和可选文字编辑，弹层确认一次提交，取消保留原民用时间。`colorPicker(ColorPickerState(value, options))` 提供二维色谱、Hue／透明度、RGB／HSV 和 Hex 编辑，使用原 sRGB 绑定；无效输入和拒绝写入保留草稿。两者的 API、状态示例和验证入口见 [WinUI 组件 API](../../../docs/ui/winui/API.md)。
 
 WinUI 组件扩充的范围与实际验证见 [实施记录](../../../docs/ui/winui/PROGRESS.md)。`numberBox(NumberBoxState(value, options)) { ... }` 复用唯一编辑文档，提供有限 Double 的范围、整数模式、解析／格式化、提交错误、键盘和按住步进。`commit()`／`stepBy()` 回读原 Binding，拒绝写入时保留草稿；`reset()` 明确恢复显示。使用说明见 [WinUI API](../../../docs/ui/winui/API.md)，可运行的 Gallery 页面支持禁用、只读、拒绝绑定和空值。

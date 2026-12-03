@@ -16,7 +16,7 @@ import scoop.window.*
 
 internal enum Demo {
     LiquidGlass,
-    Button, NumberBox, TimePicker, ColorPicker, Input, Checkbox, Badge, Spinner, Card, Separator, AspectRatio, Alert, Empty, Avatar, Skeleton, Progress, Typography, Kbd, Label, ButtonGroup, Item, Switch, Toggle, InputOtp, RadioGroup, ToggleGroup, Slider, Textarea, InputGroup, Field, Direction, ScrollArea, Collapsible, Accordion, Tabs, Breadcrumb, Pagination, Popover, Tooltip, HoverCard, Dialog, AlertDialog, Sheet, DropdownMenu, ContextMenu, Menubar, Select, Command, Combobox, NavigationMenu, Resizable, Carousel, Drawer, Sidebar, Toast, Calendar, DatePicker, Table, DataTable, Tree, Chart, MessageScroller, Bubble, Message, Marker, Attachment, Trace, Questionnaire, AppSettings, AppWorkspace, AppData, AppConversation
+    Button, NumberBox, TimePicker, ColorPicker, CommandBar, Input, Checkbox, Badge, Spinner, Card, Separator, AspectRatio, Alert, Empty, Avatar, Skeleton, Progress, Typography, Kbd, Label, ButtonGroup, Item, Switch, Toggle, InputOtp, RadioGroup, ToggleGroup, Slider, Textarea, InputGroup, Field, Direction, ScrollArea, Collapsible, Accordion, Tabs, Breadcrumb, Pagination, Popover, Tooltip, HoverCard, Dialog, AlertDialog, Sheet, DropdownMenu, ContextMenu, Menubar, Select, Command, Combobox, NavigationMenu, Resizable, Carousel, Drawer, Sidebar, Toast, Calendar, DatePicker, Table, DataTable, Tree, Chart, MessageScroller, Bubble, Message, Marker, Attachment, Trace, Questionnaire, AppSettings, AppWorkspace, AppData, AppConversation
 }
 
 internal enum ControlDemo {
@@ -29,6 +29,7 @@ internal fun demoTitle(value: Demo): String = when (value) {
     case NumberBox -> "NumberBox"
     case TimePicker -> "TimePicker"
     case ColorPicker -> "ColorPicker"
+    case CommandBar -> "CommandBar"
     case Input -> "Input"
     case Checkbox -> "Checkbox"
     case Badge -> "Badge"
@@ -129,6 +130,7 @@ internal class GalleryModel(private val systemPalette: ((ThemeMode) -> ThemePale
     val numberBoxes = NumberBoxExamplesModel()
     val timePickers = TimePickerExamplesModel()
     val colorPickers = ColorPickerExamplesModel()
+    val commandBars = CommandBarExamplesModel()
     val items = ItemExamplesModel()
     val selection = SelectionExamplesModel()
     val otp = OtpExamplesModel()
@@ -302,6 +304,7 @@ internal class GalleryModel(private val systemPalette: ((ThemeMode) -> ThemePale
                 Demo.NumberBox,
                 Demo.TimePicker,
                 Demo.ColorPicker,
+                Demo.CommandBar,
                 Demo.Input,
                 Demo.Checkbox,
                 Demo.Badge,

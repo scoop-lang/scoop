@@ -46,6 +46,12 @@ import scoop.ui.component.sidebarInput as appendSidebarInput
 
 /** Collects one ordered child sequence; members append exactly once. */
 public open class ChildrenBuilder internal constructor() {
+    public fun commandBar(
+        primary: Array<CommandBarEntry>,
+        configure: CommandBarBuilder.() -> Unit = {}
+    ) {
+        this.add(makeCommandBar(primary, configure))
+    }
     public fun colorPicker(state: ColorPickerState, configure: ColorPickerBuilder.() -> Unit = {}) {
         this.add(makeColorPicker(state, configure))
     }

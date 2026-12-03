@@ -1,5 +1,26 @@
 # WinUI 组件使用入口
 
+## CommandBar
+
+`commandBar(Array<CommandBarEntry>)` 提供自然宽度的命令栏；`width` 指定包含 padding 的总宽度，最终仍受父视口限制。`CommandAction` 的显式 key 在 primary 与 secondary 间唯一；标签、图标、enabled、priority 和 alwaysOverflow 属于同一个动作，checked 使用应用持有的 Boolean Binding。低优先级先溢出，同优先级从逻辑 End 起；菜单保留原动作顺序并去掉空分隔符。
+
+```scoop
+import scoop.ui.*
+import scoop.ui.component.*
+
+val marked = state(false)
+val saves = state(0)
+fun editingCommands(): View = commandBar([
+    CommandBarEntry.Action(CommandAction(ViewKey.Text("save"), "Save", { saves.value += 1 }, priority = 10)),
+    CommandBarEntry.Action(CommandAction(ViewKey.Text("mark"), "Mark", {}, checked = Some(marked.binding())))
+]) {
+    width = Some(480.0)
+    showLabels = true
+}
+```
+
+checked 写入被拒绝时不会调用 onInvoke；已经相同的值也不重复写入。菜单和栏内按钮都按 key 调用当前动作，删除和禁用立即生效。onOverflowChange 只在接受帧报告菜单中的动作 key，不包括分隔符；不要用它再维护一份命令状态。open、onCloseRequest 与 onClosed 沿用原非模态菜单合同。Toolbar 的方向键、Home／End 和 Tab 跳过不可用动作，content 内的编辑器保留自己的输入。完整可运行例子见 [Gallery CommandBar](../../../sysroot/src/scoop.ui.component/examples/shadcn/src/command_bar.scoop)。
+
 实际交付与验证见 [PROGRESS.md](PROGRESS.md)，行为合同见 [组件规范](../../specs/SCOOP-UI-COMPONENT-SPEC.md)。
 
 ## NumberBox

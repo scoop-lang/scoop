@@ -102,6 +102,8 @@
 
 新增输入 UI 使用 `NumberBoxState(Binding<Double?>, NumberBoxOptions(...))`、`TimePickerState(Binding<LocalTime?>, TimePickerOptions(...))` 和 `ColorPickerState(Binding<Color>, ColorPickerOptions(...))`，分别由 numberBox／timePicker／colorPicker 呈现。应用持有原绑定和唯一编辑模型，明确提交回读实际采纳值，无效与拒绝输入保留草稿；reset 恢复原值显示。数值范围／步进、12／24 小时和 RGB／HSV／Hex／透明度的完整用法与运行页面见 [WinUI 组件 API](../../../docs/ui/winui/API.md) 和组件 Gallery。
 
+`commandBar(primary) { secondary = ... }` 按自然宽度和 priority 分配溢出命令，key 在两组中显式唯一。checked 共用业务 Binding，content 可放原输入控件；Toolbar 导航与 More 菜单沿现有焦点和关闭合同。完整参数、接受帧回调与可运行页面仍见上述 WinUI API，不另维护命令副本。
+
 ## JSON 与 DTO
 
 从 `json/typed` 复制实际的 companion 声明：
