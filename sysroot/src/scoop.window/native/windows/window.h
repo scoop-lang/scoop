@@ -6,6 +6,7 @@
 #define UNICODE
 #include <windows.h>
 
+#include "../backdrop.h"
 #include "../frame.h"
 #include "input/state.h"
 #include <dwmapi.h>
@@ -96,7 +97,7 @@ typedef struct SWWindow {
   WINDOWPLACEMENT fullscreen_placement;
   HMENU fullscreen_menu;
   bool resizable, close_button, minimize_button, maximize_button;
-  bool transparent, bottom, ime_allowed;
+  bool transparent, blur, bottom, ime_allowed;
   int32_t menu_text_commands;
   bool destroying, caret_set;
   bool input_blocked, saved_enabled;
@@ -155,6 +156,8 @@ DWORD sw_style(SWWindow *window);
 int64_t sw_fit_fullscreen(SWWindow *window);
 int64_t sw_restyle(SWWindow *window);
 int64_t sw_frame_margins(SWWindow *window);
+int64_t sw_background_invalidate(SWWindow *window);
+LRESULT sw_background_erase(SWWindow *window, HDC context);
 void sw_frame_invalidate(SWWindow *window);
 void sw_frame_geometry(SWWindow *window, SWSnapshot snapshot);
 void sw_frame_clear_buttons(SWWindow *window);

@@ -1,6 +1,6 @@
 # 系统窗后毛玻璃设计
 
-日期：2026-12-04。状态：按本设计实施中，窗口规范已先行修订。接口与交付状态以[窗口规范](../specs/SCOOP-WINDOW-SPEC.md)及[实施记录](PROGRESS.md)为准。本文确定本批窗口库变更的能力查询、请求语义、平台接入与验收范围。
+日期：2026-12-04。状态：代码已实施，本地 macOS 验证通过，Linux／Windows 验证接续。接口与交付状态以[窗口规范](../specs/SCOOP-WINDOW-SPEC.md)及[实施记录](PROGRESS.md)为准。本文记录本批窗口库变更的能力查询、请求语义、平台接入与验收范围。
 
 ## 1. 目标与范围
 
@@ -14,19 +14,19 @@
 
 ## 2. 现状与接口选择
 
-现有公共入口已经表达了系统窗后模糊：
+设计开始时的公共入口已经表达了系统窗后模糊：
 
 - `WindowAttributes.blur`／`WindowAttributesBuilder.blur`，默认 `false`。
 - `Window.setBlur(value: Boolean): RequestStatus`。
 - `Window.setTransparent(value: Boolean): RequestStatus`，独立控制窗口背景透明意图。
 
-AppKit 当前把视觉效果 view 放在 renderer 宿主 view 后面，使用 `UnderWindowBackground` 材质和 `BehindWindow` 合成。Win32／GTK 当前对 `setBlur(true)` 返回 `Unsupported`；共享创建路径又将这一结果提升为 `WindowException`，所以带 `blur = true` 的创建会失败。
+AppKit 已把视觉效果 view 放在 renderer 宿主 view 后面，使用 `UnderWindowBackground` 材质和 `BehindWindow` 合成。Win32／GTK 原先对 `setBlur(true)` 返回 `Unsupported`；共享创建路径又将这一结果提升为 `WindowException`，所以带 `blur = true` 的创建会失败。
 
 本次保留既有 `blur` 命名和 setter，只增加针对这一功能的 capability，并将创建时的 blur 改为可选外观偏好。一个布尔开关足以表达本次需求，不新增平行的材质配置或通用功能查询框架。
 
 ## 3. 公共 API
 
-以下声明属于拟议 API，新增查询尚不能在当前版本调用：
+本批次的公共 API：
 
 ```scoop
 package scoop.window
@@ -72,7 +72,7 @@ setter 不要求调用方先查 capability；直接调用也必须安全地处�
 
 创建时请求不支持的 blur 不记为稍后重试的待办，不建立后台任务或重试循环。需要运行中改变外观的应用显式调用 setter，并处理其返回值。
 
-拟议用法：
+创建用法：
 
 ```scoop
 val window = application.createWindow(windowAttributes {
@@ -121,7 +121,7 @@ setter 即使在查询后返回 `Unsupported` 也不影响窗口显示。需要�
 
 不以 `DwmIsCompositionEnabled` 的布尔值作为查询前的拦截条件。微软说明其结果会受应用兼容性 manifest 影响；新功能直接查询所需属性，避免普通未声明兼容性 manifest 的应用被误判。[该函数的兼容性说明](https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmiscompositionenabled)
 
-setter 直接提交所需 DWM 属性，不重复先调用完整 capability 查询，也不依赖进程级永久缓存。设置遭遇同类功能缺失结果时，启用返回 `Unsupported`；默认关闭、没有已安装效果时直接成功，不调用新属性。
+setter 读取原 DWM 属性值仅用于中途失败时恢复，再提交所需属性，不另外调用 capability 入口重复探测，也不依赖进程级永久缓存。设置遭遇同类功能缺失结果时，启用返回 `Unsupported`；默认关闭、没有已安装效果时直接成功，不调用新属性。
 
 ### 4.3 窗口配置与失败恢复
 

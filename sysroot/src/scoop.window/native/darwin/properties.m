@@ -1,5 +1,7 @@
+#include "../backdrop.h"
 #import "window.h"
 #import <QuartzCore/QuartzCore.h>
+#include <errno.h>
 #include <float.h>
 
 static void set_style(SWWindow *owner, NSWindowStyleMask style) {
@@ -104,18 +106,25 @@ int64_t scoop_window_transparent(void *pointer, int32_t value) {
   return 0;
 }
 
+SWBackdropCapabilities scoop_window_backdrop_capabilities(void *pointer) {
+  return (SWBackdropCapabilities){0, SW_BACKDROP_BLUR};
+}
+
 int64_t scoop_window_blur(void *pointer, int32_t value) {
   SWWindow *owner = (__bridge SWWindow *)pointer;
   if (value && !owner.effect) {
-    owner.effect = [[NSVisualEffectView alloc]
+    NSVisualEffectView *effect = [[NSVisualEffectView alloc]
         initWithFrame:owner.window.contentView.bounds];
-    owner.effect.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-    owner.effect.material = NSVisualEffectMaterialUnderWindowBackground;
-    owner.effect.blendingMode = NSVisualEffectBlendingModeBehindWindow;
-    owner.effect.state = NSVisualEffectStateFollowsWindowActiveState;
-    [owner.window.contentView addSubview:owner.effect
+    if (!effect)
+      return ENOMEM;
+    effect.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    effect.material = NSVisualEffectMaterialUnderWindowBackground;
+    effect.blendingMode = NSVisualEffectBlendingModeBehindWindow;
+    effect.state = NSVisualEffectStateFollowsWindowActiveState;
+    [owner.window.contentView addSubview:effect
                               positioned:NSWindowBelow
                               relativeTo:owner.view];
+    owner.effect = effect;
   } else if (!value && owner.effect) {
     [owner.effect removeFromSuperview];
     owner.effect = nil;

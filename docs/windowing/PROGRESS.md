@@ -173,3 +173,11 @@ GUI 测试串行执行。曾并行运行三个目标的桌面测试，MinGW UCRT
 验证：Scoop 格式化／check、native clang-format／Wall／Wextra／Werror 通过。window 的 12 项 release 测试通过，其中真实 AppKit 集成覆盖无装饰窗口焦点、interpretKeyEvents 命令键、11 个有序文本批次、组合内替换、emoji 边界、非法范围整批拒绝、重复 unmark／开关、候选窗坐标及 GC 后载荷。更新 27 个 Cone 的开发 sysroot 后，窗口 asyncio 模态／取消测试和 Metal 实际 GPU 首帧复核通过；定时标题示例通过 release 检查和链接。
 
 本阶段提供可用的 macOS 窗口／输入／renderer／asyncio 骨架。Linux、Windows 和其他窗口后端，以及全屏控制、raw device、触摸／高级手势、捕获和文件拖放留待后续。显示器热插拔、混合 DPI、各键盘布局、系统输入法候选交互及真实用户拖动未做人工验收；原生协议调用和实际 modal／menu tracking 测试不替代这些硬件／桌面交互验证。
+
+## 2026-12-04：系统窗后毛玻璃
+
+按[系统背景设计](SYSTEM-BACKDROP.md)新增 `WindowBackdropCapabilities` 与窗口级 `backdropCapabilities()`，保留 `setBlur`，创建 blur 改为可选外观偏好。AppKit 复用系统效果并在构造失败时报告资源错误；Win32 按实际 HWND 查询／设置 DWM Desktop Acrylic，协调独立透明意图、客户区边距与原生底色，功能缺失不使普通窗口创建失败。Linux 报告不可用，不增加效果实现。UIKit／HarmonyOS 的共享入口同样明确返回不可用。
+
+本地验证使用配套的 2026-12-03 开发工具链、macOS ARM64、release；共用系统库资源，只重建受窗口接口变化影响的 window／Surface／window.asyncio。Scoop 格式与类型检查、Objective-C 严格告警、原生 clang-format、无警告 API 文档生成及新类型／函数检索通过。三个定向原生测试通过：新增 backdrop 测试覆盖真实 NSVisualEffectView 配置、十阶段启停／透明／窗框／尺寸／renderer 重建与收尾；AppKit 输入和跨线程 lease 回归、原生窗框／区域／输入回归同时通过。
+
+Linux 与 Windows 的实际验证在后续批次完成。用户本轮提供的 Windows 支持该 DWM 属性，只要求先验证可用状态；低版本 Windows 加载与不可用状态未实跑。当前本机安装未包含配套 iOS／HMOS 系统库，因此没有将移动目标检查记为通过；不为本轮桌面功能重新准备移动端发行资源。

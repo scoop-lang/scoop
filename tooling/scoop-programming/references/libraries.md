@@ -110,6 +110,12 @@
 
 集合项内用于点击选择的展示文字用 label 或 `typography(...) { selectable = false }`；Typography 默认可选择文字，会消费鼠标事件。内嵌按钮、编辑器和有意保留的可选择文字继续处理自己的输入。默认 itemFocus 使用主题颜色和线宽、外扩 0，完整轮廓位于项边界内；鼠标取得真实焦点后可继续键盘导航。
 
+## 系统窗后毛玻璃
+
+`scoop.window` 的 `window.backdropCapabilities().blur` 查询当前窗口的原生能力；`setBlur(true / false)` 启停系统效果。查询和设置都要求 owner 线程。能力缺失时启用返回 `Unsupported`，关闭没有效果的窗口返回 `Applied`；真实原生失败仍报告错误。创建配置中的 `blur = true` 为可选外观偏好，缺少功能时普通窗口继续工作。
+
+macOS 由 NSVisualEffectView 合成，Windows 按真实 HWND 查询 DWM Desktop Acrylic 属性，Linux 本批次不实现效果。blur 与显式 transparent 意图独立，开启无需附带 `transparent = true`，关闭恢复原透明设置。renderer 在需露出材质的区域保留适当 alpha；系统设置和焦点可以使背景变成实色，不据 capability 宣称屏幕效果一定可见。此入口不向 UI／graphics 提供桌面纹理或窗后采样。[窗口库说明](../../../sysroot/src/scoop.window/README.md#系统窗后毛玻璃)
+
 ## JSON 与 DTO
 
 从 `json/typed` 复制实际的 companion 声明：

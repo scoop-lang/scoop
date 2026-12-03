@@ -232,14 +232,19 @@ int64_t scoop_window_transparent(SWWindow *window, int32_t value) {
   bool previous = window->transparent;
   window->transparent = value != 0;
   int64_t status = sw_frame_margins(window);
-  if (status)
+  if (status) {
     window->transparent = previous;
+    return status;
+  }
+  status = sw_background_invalidate(window);
+  if (status) {
+    window->transparent = previous;
+    int64_t restored = sw_frame_margins(window);
+    if (restored)
+      return restored == -1 ? (int64_t)(uint32_t)DWM_E_COMPOSITIONDISABLED
+                            : restored;
+  }
   return status;
-}
-int64_t scoop_window_blur(SWWindow *window, int32_t value) {
-  // DwmEnableBlurBehindWindow no longer produces blur on Windows 8 and later.
-  // Undocumented composition attributes are not a supported capability.
-  return value ? -1 : 0;
 }
 int64_t scoop_window_content_protection(SWWindow *window, int32_t value) {
   HWND hwnd = window->hwnd;

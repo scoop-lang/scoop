@@ -30,14 +30,14 @@ private class Win32ApplicationTest {
         val handler = WindowsHandler()
         val proxy = app.proxy()
         assertTrue(
-            proxy.post {
-                _ ->
-                assertEquals(42, contextValue());
-                handler.posts += 1
-            }
+            proxy
+                .post { _ ->
+                    assertEquals(42, contextValue());
+                    handler.posts += 1
+                }
         )
-        val wrongThread =
-            Thread.start { assertFailsWith<IllegalStateException> { app.run(handler) } }
+        val wrongThread = Thread
+            .start { assertFailsWith<IllegalStateException> { app.run(handler) } }
         wrongThread.join()
         context(WindowContext(42)) {
             app.run(handler)
@@ -65,7 +65,7 @@ private class Win32ApplicationTest {
     }
 }
 
-private class WindowsHandler: ApplicationHandler {
+private class WindowsHandler : ApplicationHandler {
     val visibleStation = hasVisibleWindowStation()
     val thread = currentThreadId()
     var window: Window? = None
@@ -94,6 +94,7 @@ private class WindowsHandler: ApplicationHandler {
             when (event) {
                 case Resumed -> start(application)
                 case NewEvents(StartCause.Deadline) -> fail(Some("Win32 lifecycle timed out"))
+
                 case Window(val identity, WindowEvent.RedrawRequested) -> {
                     if (identity == window!!.id) {
                         assertTrue(window!!.isVisible)
@@ -104,13 +105,12 @@ private class WindowsHandler: ApplicationHandler {
                         }
                     }
                 }
+
                 case Window(_, WindowEvent.Keyboard(val key)) -> {
                     assertEquals(PhysicalKey.Code(KeyCode.KeyA), key.physicalKey)
-                    if (key.state == ElementState.Pressed)
-                        keyDown += 1
-                    else
-                        keyUp += 1
+                    if (key.state == ElementState.Pressed) keyDown += 1 else keyUp += 1
                 }
+
                 case Window(_, WindowEvent.TextInput(TextInputEvent.Edit(val batch))) -> {
                     gcCollect()
                     for (operation in batch.operations)
@@ -119,11 +119,13 @@ private class WindowsHandler: ApplicationHandler {
                             else -> fail(Some("ordinary input produced a preedit"))
                         }
                 }
+
                 case Window(_, WindowEvent.CloseRequested) -> {
                     closeRequests += 1
                     assertEquals(WindowState.Open, window!!.state)
                     application.proxy().post { active -> active.requestExit() }
                 }
+
                 case Window(val identity, WindowEvent.Closing) -> {
                     closing += 1
                     if (identity == window!!.id) {
@@ -134,21 +136,22 @@ private class WindowsHandler: ApplicationHandler {
                             }
                         }
                         val held = lease ?: return
-                        releaser =
-                            Some(
-                                Thread.start {
+                        releaser = Some(
+                            Thread
+                                .start {
                                     held.close();
                                     held.close()
                                 }
-                            )
+                        )
                     }
                 }
+
                 case Window(_, WindowEvent.Destroyed) -> destroyed += 1
                 case Exiting -> exiting += 1
+
                 case AboutToWait -> {
                     val redrawReady = !visibleStation || redraws >= 2
-                    if (
-                        !requestedClose && text == "A😀" && redrawReady && posts == 2 && keyUp == 1
+                    if (!requestedClose && text == "A😀" && redrawReady && posts == 2 && keyUp == 1
                     ) {
                         requestedClose = true
                         @Unsafe
@@ -157,6 +160,7 @@ private class WindowsHandler: ApplicationHandler {
                         }
                     }
                 }
+
                 else -> {}
             }
         } finally {
@@ -165,29 +169,31 @@ private class WindowsHandler: ApplicationHandler {
     }
 
     private fun start(application: ActiveApplication) {
-        val attributes =
-            windowAttributes {
-                this.title = "Scoop Win32 lifecycle"
-                this.size = LogicalSize(320.0, 180.0)
-                this.visible = false
-            }
+        val attributes = windowAttributes {
+            this.title = "Scoop Win32 lifecycle"
+            this.size = LogicalSize(320.0, 180.0)
+            this.visible = false
+        }
         val first = application.createWindow(attributes)
         window = Some(first)
         assertFalse(first.isVisible)
         assertEquals(LogicalSize(320.0, 180.0), first.metrics!!.logicalSize)
         checkMonitorSnapshots(application, first)
-        assertEquals(RequestStatus.Unsupported, first.setBlur(true))
-        assertFailsWith<WindowException> {
-            application.createWindow(
-                windowAttributes {
-                    this.visible = false
-                    this.blur = true
-                }
-            )
-        }
-        first.setSizeConstraints(
-            WindowSizeConstraints(Some(LogicalSize(100.0, 80.0)), Some(LogicalSize(640.0, 480.0)))
+        assertEquals(
+            if (first.backdropCapabilities().blur)
+                RequestStatus.Applied
+            else
+                RequestStatus.Unsupported,
+            first.setBlur(true)
         )
+        assertEquals(RequestStatus.Applied, first.setBlur(false))
+        first
+            .setSizeConstraints(
+                WindowSizeConstraints(
+                    Some(LogicalSize(100.0, 80.0)),
+                    Some(LogicalSize(640.0, 480.0))
+                )
+            )
         assertFailsWith<IllegalArgumentException> { first.requestSize(LogicalSize(700.0, 500.0)) }
         first.setResizeIncrements(Some(LogicalSize(2.0, 2.0)))
         first.setResizable(false);
@@ -276,34 +282,35 @@ private class WindowsHandler: ApplicationHandler {
             }
         }
         val proxy = application.proxy()
-        worker =
-            Some(
-                Thread.start {
+        worker = Some(
+            Thread
+                .start {
                     assertFailsWith<IllegalStateException> { first.setTitle("wrong thread") }
                     context(WindowContext(99)) {
                         assertTrue(
-                            proxy.post {
-                                _ ->
-                                assertEquals(42, contextValue());
-                                posts += 1
-                                first.setVisible(visibleStation)
-                                assertEquals(visibleStation, first.isVisible)
-                                first.requestRedraw()
-                                @Unsafe
-                                {
-                                    sendMessage(hwnd!!, 256u, 65uL, 1966081L)
-                                    sendMessage(hwnd!!, 257u, 65uL, 3223191553L)
-                                    assertTrue(postMessage(hwnd!!, 258u, 65uL, 0L) != 0)
-                                    assertTrue(postMessage(hwnd!!, 258u, 55357uL, 0L) != 0)
-                                    assertTrue(postMessage(hwnd!!, 258u, 56832uL, 0L) != 0)
+                            proxy
+                                .post { _ ->
+                                    assertEquals(42, contextValue());
+                                    posts += 1
+                                    first.setVisible(visibleStation)
+                                    assertEquals(visibleStation, first.isVisible)
+                                    first.requestRedraw()
+                                    @Unsafe
+                                    {
+                                        sendMessage(hwnd!!, 256u, 65uL, 1966081L)
+                                        sendMessage(hwnd!!, 257u, 65uL, 3223191553L)
+                                        assertTrue(postMessage(hwnd!!, 258u, 65uL, 0L) != 0)
+                                        assertTrue(postMessage(hwnd!!, 258u, 55357uL, 0L) != 0)
+                                        assertTrue(postMessage(hwnd!!, 258u, 56832uL, 0L) != 0)
+                                    }
                                 }
-                            }
                         )
                     }
                 }
-            )
-        application.setControlFlow(
-            ControlFlow.WaitUntil(MonotonicTimeSource.now() + Duration.seconds(10L))
         )
+        application
+            .setControlFlow(
+                ControlFlow.WaitUntil(MonotonicTimeSource.now() + Duration.seconds(10L))
+            )
     }
 }

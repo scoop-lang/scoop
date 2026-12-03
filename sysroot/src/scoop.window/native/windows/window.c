@@ -142,7 +142,7 @@ LRESULT CALLBACK sw_window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     return 0;
   }
   case WM_ERASEBKGND:
-    return 1;
+    return sw_background_erase(window, (HDC)wp);
   case WM_GETMINMAXINFO:
     if (!window->fullscreen)
       sw_minmax(window, (MINMAXINFO *)lp);

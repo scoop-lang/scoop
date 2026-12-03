@@ -12,26 +12,29 @@ public struct WindowSizeConstraints(val min: LogicalSize? = None, val max: Logic
             case None -> {}
         }
         when ((min, max)) {
-            case(Some(val low), Some(val high)) -> requireWindow(
-                low.width <= high.width && low.height <= high.height,
-                "inconsistent size constraints"
-            )
+            case(Some(val low), Some(val high)) ->
+                requireWindow(
+                    low.width <= high.width && low.height <= high.height,
+                    "inconsistent size constraints"
+                )
             else -> {}
         }
     }
     internal fun check(size: LogicalSize) {
         when (min) {
-            case Some(val value) -> requireWindow(
-                size.width >= value.width && size.height >= value.height,
-                "size is below its minimum"
-            );
+            case Some(val value) ->
+                requireWindow(
+                    size.width >= value.width && size.height >= value.height,
+                    "size is below its minimum"
+                );
             case None -> {}
         }
         when (max) {
-            case Some(val value) -> requireWindow(
-                size.width <= value.width && size.height <= value.height,
-                "size exceeds its maximum"
-            );
+            case Some(val value) ->
+                requireWindow(
+                    size.width <= value.width && size.height <= value.height,
+                    "size exceeds its maximum"
+                );
             case None -> {}
         }
     }
@@ -59,20 +62,18 @@ public fun Window.setSizeConstraints(constraints: WindowSizeConstraints): Reques
     val maximum = constraints.max ?: LogicalSize(-1.0, -1.0)
     @Unsafe
     {
-        val status =
-            nativeRequestStatus(
-                nativeWindowConstraints(
-                    owner.pointer!!,
-                    minimum.width,
-                    minimum.height,
-                    maximum.width,
-                    maximum.height
-                ),
-                "constraints",
-                RequestStatus.Requested
-            )
-        if (status == RequestStatus.Unsupported)
-            return status
+        val status = nativeRequestStatus(
+            nativeWindowConstraints(
+                owner.pointer!!,
+                minimum.width,
+                minimum.height,
+                maximum.width,
+                maximum.height
+            ),
+            "constraints",
+            RequestStatus.Requested
+        )
+        if (status == RequestStatus.Unsupported) return status
     }
     owner.constraints = constraints
     return RequestStatus.Requested
@@ -106,18 +107,16 @@ public fun Window.setEnabledButtons(buttons: WindowButtons): RequestStatus {
     owner.requireOpen()
     @Unsafe
     {
-        val status =
-            nativeRequestStatus(
-                nativeWindowButtons(
-                    owner.pointer!!,
-                    flag(buttons.close),
-                    flag(buttons.minimize),
-                    flag(buttons.maximize)
-                ),
-                "buttons"
-            )
-        if (status == RequestStatus.Unsupported)
-            return status
+        val status = nativeRequestStatus(
+            nativeWindowButtons(
+                owner.pointer!!,
+                flag(buttons.close),
+                flag(buttons.minimize),
+                flag(buttons.maximize)
+            ),
+            "buttons"
+        )
+        if (status == RequestStatus.Unsupported) return status
     }
     owner.buttons = buttons
     return RequestStatus.Applied
@@ -126,18 +125,16 @@ public fun Window.setEnabledButtons(buttons: WindowButtons): RequestStatus {
 /** Selects a native ordering level without claiming keyboard focus. */
 public fun Window.setWindowLevel(level: WindowLevel): RequestStatus {
     owner.requireOpen()
-    if (
-        level ==
-            WindowLevel.AlwaysOnBottom &&
-            (owner.hasOwner || owner.application.hasOwnedWindow(owner))
+    if (level ==
+        WindowLevel.AlwaysOnBottom &&
+        (owner.hasOwner || owner.application.hasOwnedWindow(owner))
     )
         return RequestStatus.Unsupported
-    val value =
-        when (level) {
-            case Normal -> 0;
-            case AlwaysOnTop -> 1;
-            case AlwaysOnBottom -> -1
-        }
+    val value = when (level) {
+        case Normal -> 0;
+        case AlwaysOnTop -> 1;
+        case AlwaysOnBottom -> -1
+    }
     @Unsafe
     {
         return nativeRequestStatus(nativeWindowLevel(owner.pointer!!, value), "level")
@@ -151,9 +148,11 @@ public fun Window.requestMinimized(value: Boolean): RequestStatus {
         owner.application.cancelOwnedFileDialogs(owner, FileDialogCancelReason.OwnerHidden)
         owner.application.cancelOwnedModals(owner, ModalCancelReason.OwnerHidden)
         when (owner.modalSession) {
-            case Some(val session) -> session.end(
-                ModalResult.Cancelled(ModalCancelReason.WindowHidden)
-            )
+            case Some(val session) ->
+                session
+                    .end(
+                        ModalResult.Cancelled(ModalCancelReason.WindowHidden)
+                    )
             case None -> {}
         }
     }
@@ -200,32 +199,27 @@ public fun Window.requestFullscreen(value: Boolean): RequestStatus {
 public val Window.isFullscreen: Boolean get() = owner.snapshot().fullscreen != 0
 
 /** Observes native miniaturization. */
-public val Window.isMinimized: Boolean? get() {
-    val value = owner.snapshot().minimized
-    return if (value < 0)
-        None
-    else
-        Some(value != 0)
-}
+public val Window.isMinimized: Boolean?
+    get() {
+        val value = owner.snapshot().minimized
+        return if (value < 0) None else Some(value != 0)
+    }
 
 /** Observes native zoom state. */
-public val Window.isMaximized: Boolean? get() {
-    val value = owner.snapshot().maximized
-    return if (value < 0)
-        None
-    else
-        Some(value != 0)
-}
+public val Window.isMaximized: Boolean?
+    get() {
+        val value = owner.snapshot().maximized
+        return if (value < 0) None else Some(value != 0)
+    }
 
 /** Requests a preferred appearance; None follows the application/system. */
 public fun Window.requestTheme(theme: Theme?): RequestStatus {
     owner.requireOpen()
-    val value =
-        when (theme) {
-            case Some(Theme.Light) -> 0;
-            case Some(Theme.Dark) -> 1;
-            case None -> -1
-        }
+    val value = when (theme) {
+        case Some(Theme.Light) -> 0;
+        case Some(Theme.Dark) -> 1;
+        case None -> -1
+    }
     @Unsafe
     {
         return nativeRequestStatus(
@@ -248,7 +242,7 @@ public fun Window.setTransparent(value: Boolean): RequestStatus {
     }
 }
 
-/** Places a native visual-effect background behind the renderer host view. */
+/** Requests a system blur background; missing support returns Unsupported. */
 public fun Window.setBlur(value: Boolean): RequestStatus {
     owner.requireOpen()
     @Unsafe
@@ -274,12 +268,11 @@ public fun Window.setContentProtected(value: Boolean): RequestStatus {
 /** Requests or cancels native user attention independently of activation. */
 public fun Window.requestAttention(kind: AttentionKind): RequestStatus {
     owner.requireOpen()
-    val value =
-        when (kind) {
-            case Informational -> 0;
-            case Critical -> 1;
-            case Cancel -> -1
-        }
+    val value = when (kind) {
+        case Informational -> 0;
+        case Critical -> 1;
+        case Cancel -> -1
+    }
     @Unsafe
     {
         return nativeRequestStatus(
@@ -300,10 +293,11 @@ internal fun validateAttributes(attributes: WindowAttributes) {
     attributes.constraints.validate()
     attributes.constraints.check(attributes.size)
     when (attributes.position) {
-        case Some(val value) -> requireWindow(
-            value.x.isFinite() && value.y.isFinite(),
-            "non-finite desktop position"
-        );
+        case Some(val value) ->
+            requireWindow(
+                value.x.isFinite() && value.y.isFinite(),
+                "non-finite desktop position"
+            );
         case None -> {}
     }
     when (attributes.resizeIncrements) {
@@ -328,7 +322,7 @@ internal fun applyCreationProperties(owner: WindowOwner, attributes: WindowAttri
     requireCreationStatus(window.setEnabledButtons(attributes.buttons), "buttons")
     requireCreationStatus(window.setWindowLevel(attributes.level), "level")
     requireCreationStatus(window.requestTheme(attributes.theme), "theme")
-    requireCreationStatus(window.setBlur(attributes.blur), "blur")
+    window.setBlur(attributes.blur)
     requireCreationStatus(
         window.setContentProtected(attributes.contentProtected),
         "content_protection"
