@@ -113,6 +113,32 @@ internal fun resolveShapePreferences(base: ShapeTheme, preferences: ThemePrefere
                         )
                     case None -> None
                 }
+                this.documentTabs = when (base.tokens.documentTabs) {
+                    case Some(val value) ->
+                        Some(
+                            if (preferences.highContrast)
+                                DocumentTabsColors(
+                                    background,
+                                    background,
+                                    StateColors(
+                                        Color.Transparent, palette.primary.background,
+                                        palette.primary.background, Color.Transparent
+                                    )
+                                )
+                            else
+                                DocumentTabsColors(
+                                    opaqueThemeColor(value.strip, background),
+                                    opaqueThemeColor(value.page, background),
+                                    StateColors(
+                                        opaqueThemeColor(value.header.normal, background),
+                                        opaqueThemeColor(value.header.hovered, background),
+                                        opaqueThemeColor(value.header.pressed, background),
+                                        opaqueThemeColor(value.header.disabled, background)
+                                    )
+                                )
+                        )
+                    case None -> None
+                }
             }
             if (preferences.highContrast) {
                 this.disabledOpacity = 1.0
