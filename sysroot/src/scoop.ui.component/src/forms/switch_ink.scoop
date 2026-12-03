@@ -155,11 +155,16 @@ internal class SwitchInk(private val props: Props<SwitchInkProps>, scope: Compon
             metrics.switchSmallThumbSize
         else
             metrics.switchThumbSize
+        val scale = switchThumbScale(input.theme, visual.interaction)
         val drawing = SwitchDrawing(
             geometry,
             visual,
             switchThumbBounds(
-                geometry.content, Size(thumbSize.width * density, thumbSize.height * density),
+                geometry.content,
+                Size(
+                    upperBound(thumbSize.width * density * scale, geometry.content.width),
+                    upperBound(thumbSize.height * density * scale, geometry.content.height)
+                ),
                 progress, context.layoutDirection
             ),
             switchThumbStyle(input.input, input.theme, progress, visual.interaction),

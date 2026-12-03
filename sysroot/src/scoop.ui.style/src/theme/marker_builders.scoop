@@ -117,10 +117,15 @@ internal fun configureRadioPart(
 public class RadioPartBuilder internal constructor(initial: RadioPart) {
     public var metrics: RadioMetrics = initial.metrics
     public var appearance: MarkerAppearance = initial.appearance
+    public var hoveredDotInset: Double? = initial.hoveredDotInset
+    public var pressedDotInset: Double? = initial.pressedDotInset
 
     public fun appearance(configure: MarkerAppearanceBuilder.() -> Unit): Unit {
         appearance = appearance.copy(configure)
     }
 
-    internal fun snapshot(): RadioPart = RadioPart(metrics = metrics, appearance = appearance)
+    internal fun snapshot(): RadioPart = RadioPart(
+        metrics = metrics, appearance = appearance,
+        hoveredDotInset = hoveredDotInset, pressedDotInset = pressedDotInset
+    )
 }

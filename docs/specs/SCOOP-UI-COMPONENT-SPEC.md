@@ -823,7 +823,9 @@ header 和 footer 独占全宽，中心区域按逻辑方向排列 media、conte
 
 SwitchStyle 的 track: SurfaceOptions、thumb: StyleOverride、states: InteractionStyles、hitInsets: Insets? 默认未覆盖；transition／selectionTransition 为 StyleValue<AnimationSpec?>.Inherit。switchStyle 及 copy 使用 SwitchStyleBuilder，track／thumb／states 有接收者配置，两个 transition 也可显式写 None。hitInsets 未指定时为左右 12、上下 8；必须有限且非负，不参与布局。主题 body 字号／14 作为默认尺寸密度；显式 hitInsets 不再缩放。
 
-默认轨道为 32×18.4，Sm 为 24×14，边框 1，圆角为完整胶囊，thumb 为 16／12。有限父约束优先，零尺寸合法；轨道使用最终布局 bounds。滑块尺寸不超过轨道内框可用尺寸，垂直居中；Unchecked 在逻辑起点，Checked 在逻辑终点，RTL 反向。命中范围在轨道 bounds 外扩 hitInsets，沿正常场景裁剪；实际零宽／零高不增加命中范围。
+默认轨道为 32×18.4，Sm 为 24×14，边框 1，圆角为完整胶囊，thumb 为 16／12。有限父约束优先，零尺寸合法；轨道使用最终布局 bounds。滑块尺寸不超过轨道内框可用尺寸，垂直居中，水平方向保留同样的居中余量（受内框宽度限制）；Unchecked 在逻辑起点，Checked 在逻辑终点，RTL 反向。命中范围在轨道 bounds 外扩 hitInsets，沿正常场景裁剪；实际零宽／零高不增加命中范围。
+
+主题可通过 ThemeTokens.switchAppearance 提供开／关状态颜色及交互滑块缩放，合同见主题规范 §1；与原选择动画使用相同采样。局部 track／thumb 仍最后覆盖；高对比度及减少透明度恢复原语义解析。
 
 未选中背景为 palette.input，Dark 乘 0.8 alpha；选中为 primary.background。Light thumb 为 background.background，Dark 未选中为 background.foreground、选中为 primary.foreground。轨道和 thumb 颜色以及 thumb 位移使用同一个 0…1 选择动画采样；首次挂载直接显示当前值，后续使用主题 selection（shadcn 为 150ms），局部可覆盖或禁用。hover／press 使用已有交互动画；disabled 停止过渡，Reduced 最终关闭所有过渡，普通重建不重启动画。没有独立时钟或定时线程。
 
