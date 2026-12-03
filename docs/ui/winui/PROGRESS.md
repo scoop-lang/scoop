@@ -6,7 +6,7 @@
 | --- | --- |
 | NumberBox | 已实现并加入 Gallery；新工具链 Windows release 下 7 项公开模型测试通过，实际 Gallery 步进与变化计数验证通过；标题／错误移到输入框外 |
 | TimePicker、ColorPicker | 已实现并加入 Gallery；新工具链下 5／6 项公开模型测试通过；时间分段、确认保留秒值和色谱更新通道值的实际交互通过 |
-| CommandBar | 已实现自适应溢出、稳定命令父节点、共享 Toggle／Menu Binding、Toolbar 导航，并加入 Gallery；完整源码及测试检查通过，定向运行测试编译中 |
+| CommandBar | 已实现自适应溢出、稳定命令父节点、共享 Toggle／Menu Binding、Toolbar 导航，并加入 Gallery；完整源码及测试检查通过，5 项内部模型运行测试通过；Gallery 构建与交互核验待后续共享样式更新完成 |
 | DocumentTabs | 待实施 |
 | 可选择列表、虚拟卡片网格 | 待实施 |
 | Fluent | 已确认当前预设参照 Fluent UI Web，正在核对 WinUI 3 资源 |
