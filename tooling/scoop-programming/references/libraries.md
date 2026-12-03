@@ -102,7 +102,7 @@
 
 新增输入 UI 使用 `NumberBoxState(Binding<Double?>, NumberBoxOptions(...))`、`TimePickerState(Binding<LocalTime?>, TimePickerOptions(...))` 和 `ColorPickerState(Binding<Color>, ColorPickerOptions(...))`，分别由 numberBox／timePicker／colorPicker 呈现。应用持有原绑定和唯一编辑模型，明确提交回读实际采纳值，无效与拒绝输入保留草稿；reset 恢复原值显示。TimePicker 打开后把焦点交给当前小时，方向键调整待确认值、Enter 确认，取消保留原时间。横排组合独立 Checkbox 与 FieldLabel 时使用 `row { alignment = CrossAlignment.Center }`，将带留白的方框与紧行高标签垂直居中；标签沿原 FieldTarget 关联。数值范围／步进、12／24 小时和 RGB／HSV／Hex／透明度的完整用法与运行页面见 [WinUI 组件 API](../../../docs/ui/winui/API.md) 和组件 Gallery。
 
-`commandBar(primary) { secondary = ... }` 按自然宽度和 priority 分配溢出命令，key 在两组中显式唯一。checked 共用业务 Binding，content 可放原输入控件；Toolbar 导航与 More 菜单沿现有焦点和关闭合同。完整参数、接受帧回调与可运行页面仍见上述 WinUI API，不另维护命令副本。
+`commandBar(primary) { secondary = ... }` 按自然宽度和 priority 分配溢出命令，key 在两组中显式唯一。checked 共用业务 Binding，content 可放原输入控件；Toolbar 导航与 More 菜单沿现有焦点和关闭合同。栏内按钮、切换命令和 More 入口共享 accent 中性悬停层及按压反馈，显示／隐藏标签不改变状态色，高对比度保留配对前景。完整参数、接受帧回调与可运行页面仍见上述 WinUI API，不另维护命令副本。
 
 `documentTabs(DocumentTabsState(DocumentTabsValue(tabs, selected)))` 将有序文档与选择放入一份 Binding，close／move／insert 原子回读；标题、关闭和添加为独立动作，默认 KeepMounted 保留正文。真实拖放、关闭否决与 Ctrl 快捷键见 WinUI API 和 Gallery DocumentTabs 页面，复用原 DisclosureBody 与 DragSource／DropTarget。
 

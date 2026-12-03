@@ -47,6 +47,8 @@ KeepMounted 默认保留非活动正文并暂停输入、绘制、语义及动�
 
 ## CommandBar
 
+栏内普通命令、切换命令和 More 入口共享主题 accent 悬停层，按压提供更深的反馈；Fluent Light 的中性层为黑 18／255，显示或隐藏标签使用相同状态色。减少透明度先合成到根底色，高对比度保留原配对前景与填充。
+
 `commandBar(Array<CommandBarEntry>)` 提供自然宽度的命令栏；`width` 指定包含 padding 的总宽度，最终仍受父视口限制。`CommandAction` 的显式 key 在 primary 与 secondary 间唯一；标签、图标、enabled、priority 和 alwaysOverflow 属于同一个动作，checked 使用应用持有的 Boolean Binding。低优先级先溢出，同优先级从逻辑 End 起；菜单保留原动作顺序并去掉空分隔符。
 
 ```scoop

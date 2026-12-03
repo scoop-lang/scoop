@@ -409,6 +409,84 @@ private class ColorPickerSliderAppearanceTest {
 }
 
 @Test
+private class CommandBarAppearanceTest {
+    private val shapes = [
+        ActionShape.Button(ButtonSize.Sm),
+        ActionShape.Button(ButtonSize.IconSm),
+        ActionShape.Toggle(ToggleVariant.Default, ToggleSize.Sm, false),
+        ActionShape.Toggle(ToggleVariant.Default, ToggleSize.Sm, true)
+    ]
+    private fun fill(theme: Theme, shape: ActionShape, visual: InteractionVisual): Color {
+        val local = commandBarButtonStyle(theme, 1.0)
+        val geometry = theme
+            .surfaceGeometry(
+                Rect(0.0, 0.0, 96.0, 32.0),
+                SurfaceVisual(actionSurfaceKind(shape, ButtonVariant.Ghost, local.kind), visual),
+                actionOptions(theme, shape, ButtonVariant.Ghost, local, visual)
+            )
+        return geometry.style.background?.color ?: Color.Transparent
+    }
+    private fun feedbackDelta(theme: Theme, fill: Color): Double {
+        val base = theme.tokens.palette.background.background
+        val composed = mixThemeColor(base, fill.withAlpha(1.0), fill.alpha)
+        return if (theme.tokens.mode == ThemeMode.Dark)
+            composed.red - base.red
+        else
+            base.red - composed.red
+    }
+    @Test
+    fun `command buttons toggles and more show visible hover and distinct pressed fills`() {
+        for (mode in [ThemeMode.Light, ThemeMode.Dark]) {
+            val theme = fluentTheme(mode)
+            for (shape in shapes) {
+                val hovered = fill(theme, shape, InteractionVisual(hovered = true))
+                val pressed = fill(theme, shape, InteractionVisual(hovered = true, pressed = true))
+                assertTrue(feedbackDelta(theme, hovered) >= 12.0 / 255.0)
+                assertTrue(feedbackDelta(theme, pressed) > feedbackDelta(theme, hovered))
+                assertEquals(
+                    fill(theme, shape, InteractionVisual(enabled = false)),
+                    fill(
+                        theme,
+                        shape,
+                        InteractionVisual(enabled = false, hovered = true, pressed = true)
+                    )
+                )
+            }
+        }
+    }
+    @Test
+    fun `command hover preserves opaque fallback and high contrast pairs`() {
+        for (mode in [ThemeMode.Light, ThemeMode.Dark]) {
+            val opaque = fluentTheme(mode)
+                .withPreferences(ThemePreferences(reduceTransparency = true))
+            val highContrast = fluentTheme(mode)
+                .withPreferences(ThemePreferences(highContrast = true))
+            for (shape in shapes) {
+                val hovered = InteractionVisual(hovered = true)
+                val opaqueFill = fill(opaque, shape, hovered)
+                assertEquals(1.0, opaqueFill.alpha)
+                assertTrue(feedbackDelta(opaque, opaqueFill) >= 12.0 / 255.0)
+                for (visual in [hovered, InteractionVisual(pressed = true)]) {
+                    assertEquals(
+                        highContrast.tokens.palette.muted.background,
+                        fill(highContrast, shape, visual)
+                    )
+                    assertEquals(
+                        highContrast.tokens.palette.muted.foreground,
+                        actionTextColor(
+                            highContrast,
+                            shape,
+                            ButtonVariant.Ghost,
+                            SurfaceVisual(SurfaceKind.Plain, visual)
+                        )
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Test
 private class CommandBarTest {
     private fun action(key: String, priority: Int = 0, always: Boolean = false): CommandBarEntry =
         CommandBarEntry

@@ -35,3 +35,5 @@ Fluent 已按 WinUI 3 的资源与几何调整：浅／深色 alpha、Segoe 字�
 | [#316](https://github.com/scoop-lang/scoop/pull/316) | DocumentTabs 独立 strip／page／header 状态色 | 4 项颜色状态／复制／根偏好消费通过 |
 
 本地 main 包含 #316 的 19d579b45d2c5339b7ebb84443078957f8981b9a，工作分支已合回该提交。组件改动保留在 codex/winui-components-fluent。
+
+追加修正 CommandBar 悬停反馈：通用 Ghost／Toggle 的 muted 填充接近 Fluent Light 画布，未使用已增强的 accent 层。普通命令、切换命令和 More 现在共享主题 accent 悬停层（Light 黑 18／255、Dark 白 15／255），按压在该层上加深；减少透明度先合成，高对比度保留原配对前景与填充。两项新增外观回归通过真实按钮几何检查悬停差异、按压、禁用、减少透明度和高对比度；连同原五项 CommandBar 回归，本次定向执行 7 项全部通过。格式化及含测试的源码检查通过，安装组件库、源码、示例说明与编程材料已同步。新版实窗确认 Light Add／Copy／More 有清楚的灰色悬停填充，Dark Copy 高亮可辨，两主题 Copy 键盘焦点四边完整；窄栏与隐藏标签保留图标，Mark 移入 More 后保留勾选及切换行为。最终窗口恢复 Fluent Light／LTR／Motion System。

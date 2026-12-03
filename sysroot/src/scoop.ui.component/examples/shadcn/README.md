@@ -4,6 +4,8 @@
 
 顶部 Motion 按钮按 System→On→Off→System 切换。On 打开当前窗口的动画，Off 减少动态，System 跟随系统并显示实际 On／Off；默认 System。各加载、滚动和弹层页面沿同一设置，页面内的完整／减少动态按钮同步当前窗口的显式覆盖。Liquid Glass 的 System preferences 清除包括动态在内的覆盖，恢复系统偏好，不修改操作系统设置。
 
+CommandBar 的普通命令、切换命令及 More 入口共享主题中性悬停层，并提供更深的按压反馈；Fluent Light 使用黑 18／255，避免接近画布的 muted 底色掩盖悬停。窄宽和隐藏标签使用相同外观，高对比度保留配对文字与填充。
+
 WinUI 扩充页面包括 NumberBox、TimePicker、ColorPicker、CommandBar、DocumentTabs、ListView 和 GridView。CommandBar 展示按宽度和优先级的溢出、独立过滤输入、同一绑定的切换命令、禁用及关闭否决。DocumentTabs 展示文档关闭、添加、拖放重排、编辑正文保留／释放、dirty 否决与绑定拒绝。ListView／GridView 分别提供 5000 项的列表和卡片集合，支持四种选择模式、拒绝绑定、重排、窄宽与离屏聚焦；网格展示实际列数及卡片数。页面见 [command_bar.scoop](src/command_bar.scoop)、[document_tabs.scoop](src/document_tabs.scoop) 和 [collections.scoop](src/collections.scoop)，边界及验证见 [WinUI 实施记录](../../../../../docs/ui/winui/PROGRESS.md)。
 
 集合项的键盘焦点框完整位于项边界内。GridView 的标题与说明是纯展示文字，点击文字或留白都能选择卡片，鼠标选中后可接着使用方向键；Local clicks 按钮只改变自己的局部计数。

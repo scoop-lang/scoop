@@ -1526,6 +1526,8 @@ ColorPicker 的色彩滑块使用本组件的中性采样标记：普通／按�
 
 命令栏是一个 Toolbar 导航组，方向键、Home／End 和 Tab 沿现有 KeyNavigation 跳过隐藏及禁用动作；溢出使用原非模态菜单、关闭 veto 和焦点恢复。宽度变化使当前命令隐藏时，接受帧把焦点移到溢出入口。嵌套 content 的输入保留自己的焦点与键盘处理。主题、文字密度、RTL、减少动画和卸载沿既有 Button／Toggle／Menu／Overlay 合同。
 
+栏内普通命令、切换命令与 More 入口共享局部交互外观：悬停采用主题 accent.background，按压在该层上混入 8% background.foreground，覆盖通用 Ghost／Toggle 的 muted 悬停底色。Fluent Light／Dark 的预设中性悬停层分别为黑 18／255 与白 15／255；普通、选中与禁用状态继续沿原 Button／Toggle 合同。减少透明度先合成到根底色，高对比度保留原配对前景与填充。显示或隐藏标签不改变这些状态颜色。
+
 命令组与内容槽内部不按子项的紧凑高度再次裁剪绘制；完整焦点外框可以占用工具栏既有的外侧 padding。显式容器裁剪应用于带 padding 的外框；溢出命令由布局跳过，不能以裁掉其焦点外框代替隐藏。焦点装饰不扩展按钮的输入区域，窄宽度、隐藏标签与 RTL 使用相同边界。
 
 ## 59. DocumentTabs

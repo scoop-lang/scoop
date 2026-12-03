@@ -28,7 +28,14 @@ public class CommandBar public constructor(
             when (entry) {
                 case Action(val action) ->
                     component(
-                        CommandBarButtonProps(action, input, control, handles[index], density),
+                        CommandBarButtonProps(
+                            action,
+                            input,
+                            control,
+                            handles[index],
+                            theme,
+                            density
+                        ),
                         { current, mount -> CommandBarButton(current, scope = mount) }, key
                     )
                 case Separator(_) ->
@@ -60,7 +67,10 @@ public class CommandBar public constructor(
                                     .Label(LabelProps(LabelText.Plain("…", None), input.fonts)),
                                 enabled = input.enabled && hasOverflow, variant = ButtonVariant
                                     .Ghost,
-                                size = ButtonSize.IconSm, style = commandBarButtonStyle(density),
+                                size = ButtonSize.IconSm, style = commandBarButtonStyle(
+                                    theme,
+                                    density
+                                ),
                                 focus = FocusOptions(handle = Some(control.moreFocus)),
                                 fonts = input.fonts,
                                 semantics = ComponentSemantics(
@@ -251,6 +261,7 @@ private class CommandBarButtonProps(
     val input: CommandBarProps,
     val control: CommandBarControl,
     val focus: FocusHandle,
+    val theme: Theme,
     val density: Double
 )
 
@@ -292,7 +303,7 @@ private class CommandBarButton(
             component(
                 ToggleProps(
                     content, value.control.checked(key), enabled = enabled,
-                    size = ToggleSize.Sm, style = commandBarButtonStyle(value.density),
+                    size = ToggleSize.Sm, style = commandBarButtonStyle(value.theme, value.density),
                     theme = value.input.theme, focus = focus, semantics = semantics
                 ),
                 { current, mount -> Toggle(current, scope = mount) }
@@ -301,7 +312,9 @@ private class CommandBarButton(
             component(
                 ButtonProps(
                     content, { props.value.control.invoke(key) }, enabled = enabled,
-                    style = commandBarButtonStyle(value.density), theme = value.input.theme,
+                    style = commandBarButtonStyle(value.theme, value.density), theme = value
+                        .input
+                        .theme,
                     focus = focus, variant = ButtonVariant.Ghost, size = ButtonSize.Sm,
                     semantics = semantics
                 ),
@@ -310,7 +323,31 @@ private class CommandBarButton(
     }
 }
 
-internal fun commandBarButtonStyle(density: Double): ButtonStyle = buttonStyle {
+internal fun commandBarButtonStyle(theme: Theme, density: Double): ButtonStyle = buttonStyle {
+    if (!theme.preferences.highContrast) {
+        val colors = theme.tokens.palette
+        states {
+            hovered {
+                background(Some(Paint(componentBackground(theme, colors.accent.background))))
+            }
+            pressed {
+                background(
+                    Some(
+                        Paint(
+                            componentBackground(
+                                theme,
+                                mixThemeColor(
+                                    colors.accent.background,
+                                    colors.background.foreground,
+                                    0.08
+                                )
+                            )
+                        )
+                    )
+                )
+            }
+        }
+    }
     surface {
         suggestedSize = Some(Size(0.0, 32.0 * density))
         minimumSize = Some(Size(32.0 * density, 32.0 * density))
