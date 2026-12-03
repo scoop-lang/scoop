@@ -1,0 +1,5 @@
+package dev.pm.demo
+
+import dev.pm.common.sharedValue
+
+fun main(): Int = sharedValue() - 40
