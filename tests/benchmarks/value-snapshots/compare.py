@@ -2,12 +2,14 @@
 
 import argparse
 import json
+import os
 import platform
 import re
 import shutil
 import statistics
 import subprocess
 import time
+import tomllib
 from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parent
@@ -19,7 +21,13 @@ def build(args):
     for cone in ("provider", "consumer"):
         shutil.copytree(SOURCE / cone, work / cone, dirs_exist_ok=True)
     (work / "artifacts").mkdir(exist_ok=True)
-    native_flags = ["-mmacosx-version-min=15.0"] if args.target.endswith("apple-darwin") else []
+    native_flags = []
+    if args.target.endswith("apple-darwin"):
+        minimum = os.environ.get("MACOSX_DEPLOYMENT_TARGET")
+        if not minimum:
+            with (SOURCE.parents[2] / "scripts/release.toml").open("rb") as config:
+                minimum = tomllib.load(config)["targets"][args.target]["minimum_os"]
+        native_flags.append(f"-mmacosx-version-min={minimum}")
     subprocess.run(
         [
             args.cc,
