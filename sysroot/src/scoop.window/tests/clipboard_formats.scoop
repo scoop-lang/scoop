@@ -5,16 +5,40 @@ import scoop.tests.window.*
 import scoop.text.repeat
 
 internal class ClipboardFormatsChecks(private val clipboard: Clipboard) {
+    fun pngClipboardCopiesNativeBytesAndConvertsMacScreenshots() {
+        clipboard.writeText("text")
+        val missing = clipboard.readPng()
+        when (missing) {
+            case Some(_) -> fail(Some("unexpected clipboard image"));
+            case None -> Unit
+        }
+        @Unsafe {
+            assertEquals(0, setNativeClipboardTiff())
+        }
+        val png = clipboard.readPng()!!
+        assertTrue(png.size > 24L)
+        assertEquals(137.toByte(), png[0L])
+        assertEquals(80.toByte(), png[1L])
+        assertEquals(78.toByte(), png[2L])
+        assertEquals(71.toByte(), png[3L])
+        assertEquals(0, setNativeClipboardData("public.png", png))
+        val second = clipboard.readPng()!!
+        assertEquals(png.size, second.size)
+        for (index in 0L..<png.size)
+            assertEquals(png[index], second[index])
+    }
+
     fun oneSystemItemProvidesPlainMarkdownAndHtmlRepresentations() {
         val markdown = "**中文😀**\r\nnext"
         val html = "<strong>中文😀</strong>\r\nnext"
-        clipboard.writeTexts(
-            [
-                ClipboardText("TEXT/PLAIN", "中文😀\r\nnext"),
-                ClipboardText("text/markdown", markdown),
-                ClipboardText("text/html", html)
-            ]
-        )
+        clipboard
+            .writeTexts(
+                [
+                    ClipboardText("TEXT/PLAIN", "中文😀\r\nnext"),
+                    ClipboardText("text/markdown", markdown),
+                    ClipboardText("text/html", html)
+                ]
+            )
         assertEquals(Some("中文😀\nnext"), clipboard.readText())
         assertEquals(Some(markdown), clipboard.readText("Text/Markdown"))
         assertEquals(Some(html), clipboard.readText("text/html"))
@@ -34,9 +58,10 @@ internal class ClipboardFormatsChecks(private val clipboard: Clipboard) {
     }
 
     fun invalidRepresentationsLeaveEveryExistingFormatUntouched() {
-        clipboard.writeTexts(
-            [ClipboardText("text/plain", "keep"), ClipboardText("text/markdown", "**keep**")]
-        )
+        clipboard
+            .writeTexts(
+                [ClipboardText("text/plain", "keep"), ClipboardText("text/markdown", "**keep**")]
+            )
         for (
             mediaType in [
                 "",
@@ -50,24 +75,30 @@ internal class ClipboardFormatsChecks(private val clipboard: Clipboard) {
         ) {
             assertFailsWith<IllegalArgumentException> { clipboard.readText(mediaType) }
             assertFailsWith<IllegalArgumentException> {
-                clipboard.writeTexts(
-                    [ClipboardText("text/plain", "replace"), ClipboardText(mediaType, "bad")]
-                )
+                clipboard
+                    .writeTexts(
+                        [ClipboardText("text/plain", "replace"), ClipboardText(mediaType, "bad")]
+                    )
             }
         }
         assertFailsWith<IllegalArgumentException> { clipboard.writeTexts([]) }
         assertFailsWith<IllegalArgumentException> {
-            clipboard.writeTexts(
-                [ClipboardText("TEXT/MARKDOWN", "first"), ClipboardText("text/markdown", "second")]
-            )
+            clipboard
+                .writeTexts(
+                    [
+                        ClipboardText("TEXT/MARKDOWN", "first"),
+                        ClipboardText("text/markdown", "second")
+                    ]
+                )
         }
         assertFailsWith<IllegalArgumentException> {
-            clipboard.writeTexts(
-                [
-                    ClipboardText("text/plain", "replace"),
-                    ClipboardText("text/markdown", "bad\u{0}text")
-                ]
-            )
+            clipboard
+                .writeTexts(
+                    [
+                        ClipboardText("text/plain", "replace"),
+                        ClipboardText("text/markdown", "bad\u{0}text")
+                    ]
+                )
         }
         assertEquals(Some("keep"), clipboard.readText())
         assertEquals(Some("**keep**"), clipboard.readText("text/markdown"))
@@ -104,20 +135,23 @@ internal class ClipboardFormatsChecks(private val clipboard: Clipboard) {
         assertEquals(
             WindowErrorKind.NativeFailure,
             assertFailsWith<WindowException> {
-                clipboard.writeTexts(
-                    [
-                        ClipboardText("text/plain", "failed"),
-                        ClipboardText("text/markdown", "**failed**")
-                    ]
-                )
-            }.kind
+                clipboard
+                    .writeTexts(
+                        [
+                            ClipboardText("text/plain", "failed"),
+                            ClipboardText("text/markdown", "**failed**")
+                        ]
+                    )
+            }
+                .kind
         )
-        clipboard.writeTexts(
-            [
-                ClipboardText("text/plain", "recovered"),
-                ClipboardText("text/markdown", "**recovered**")
-            ]
-        )
+        clipboard
+            .writeTexts(
+                [
+                    ClipboardText("text/plain", "recovered"),
+                    ClipboardText("text/markdown", "**recovered**")
+                ]
+            )
         assertEquals(Some("recovered"), clipboard.readText())
         assertEquals(Some("**recovered**"), clipboard.readText("text/markdown"))
     }
@@ -126,9 +160,10 @@ internal class ClipboardFormatsChecks(private val clipboard: Clipboard) {
         val markdown = "**中文😀**\r\n".repeat(80000L)
         val plain = "中文😀\n".repeat(80000L)
         assertTrue(markdown.byteLength > 1048576L)
-        clipboard.writeTexts(
-            [ClipboardText("text/markdown", markdown), ClipboardText("text/plain", plain)]
-        )
+        clipboard
+            .writeTexts(
+                [ClipboardText("text/markdown", markdown), ClipboardText("text/plain", plain)]
+            )
         assertEquals(Some(markdown), clipboard.readText("text/markdown"))
         assertEquals(Some(plain), clipboard.readText())
     }

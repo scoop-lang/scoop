@@ -22,6 +22,8 @@ typedef struct {
 } SWClipboardResult;
 
 static NSString *clipboard_type(NSString *mime) {
+  if ([mime isEqualToString:@"image/png"])
+    return UTTypePNG.identifier;
   if ([mime isEqualToString:@"text/plain"])
     return UTTypeUTF8PlainText.identifier;
   return [UTType typeWithMIMEType:mime conformingToType:UTTypeText].identifier;
@@ -40,10 +42,25 @@ SWClipboardText scoop_window_clipboard_read(const uint8_t *type_bytes,
 #if TARGET_OS_IOS
       UIPasteboard *pasteboard = UIPasteboard.generalPasteboard;
       NSData *data = [pasteboard dataForPasteboardType:type];
+      if (!data && [mime isEqualToString:@"image/png"]) {
+        UIImage *image = pasteboard.image;
+        if (image)
+          data = UIImagePNGRepresentation(image);
+      }
       if (!data && [mime isEqualToString:@"text/plain"])
         data = [pasteboard.string dataUsingEncoding:NSUTF8StringEncoding];
 #else
-      NSData *data = [NSPasteboard.generalPasteboard dataForType:type];
+      NSPasteboard *pasteboard = NSPasteboard.generalPasteboard;
+      NSData *data = [pasteboard dataForType:type];
+      if (!data && [mime isEqualToString:@"image/png"]) {
+        NSData *tiff = [pasteboard dataForType:NSPasteboardTypeTIFF];
+        if (tiff) {
+          NSBitmapImageRep *bitmap = [NSBitmapImageRep imageRepWithData:tiff];
+          data = [bitmap representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+          if (!data)
+            return (SWClipboardText){.error = 3};
+        }
+      }
 #endif
       if (!data)
         return (SWClipboardText){0};

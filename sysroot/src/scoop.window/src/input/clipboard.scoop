@@ -20,6 +20,12 @@ public class Clipboard internal constructor(private val owner: ApplicationOwner)
         }
     }
 
+    /** Reads an owned PNG representation of the system clipboard image, if present. */
+    public fun readPng(): Array<Byte>? {
+        checkActive("read clipboard image")
+        return platformReadClipboardPng()
+    }
+
     public fun writeText(text: String) {
         writeTexts([ClipboardText("text/plain", text)])
     }
@@ -35,9 +41,13 @@ public class Clipboard internal constructor(private val owner: ApplicationOwner)
             val type = clipboardMediaType(representation.mediaType)
             if (!types.add(type))
                 throw IllegalArgumentException(Some("duplicate clipboard text media type"))
-            values.add(
-                ClipboardText(type, clipboardText(representation.text, true, type == "text/plain"))
-            )
+            values
+                .add(
+                    ClipboardText(
+                        type,
+                        clipboardText(representation.text, true, type == "text/plain")
+                    )
+                )
         }
         platformWriteClipboard(owner.native!!, values)
     }
@@ -49,18 +59,20 @@ public class Clipboard internal constructor(private val owner: ApplicationOwner)
 }
 
 /** Obtains a clipboard facade that remains valid while this application runs. */
-public val ActiveApplication.clipboard: Clipboard get() {
-    val value = Clipboard(owner)
-    value.checkActive("get clipboard")
-    return value
-}
+public val ActiveApplication.clipboard: Clipboard
+    get() {
+        val value = Clipboard(owner)
+        value.checkActive("get clipboard")
+        return value
+    }
 
 /** Uses the application clipboard without extending the lifetime of this window. */
-public val Window.clipboard: Clipboard get() {
-    val value = Clipboard(owner.application)
-    value.checkActive("get clipboard")
-    return value
-}
+public val Window.clipboard: Clipboard
+    get() {
+        val value = Clipboard(owner.application)
+        value.checkActive("get clipboard")
+        return value
+    }
 
 private fun clipboardMediaType(mediaType: String): String {
     val value = mediaType.lowercaseAscii()
@@ -85,23 +97,18 @@ internal fun clipboardText(text: String, writing: Boolean, normalizeLines: Boole
     var hasCarriageReturn = false
     for (character in text) {
         if (character.code == 0) {
-            if (writing)
-                throw IllegalArgumentException(Some("clipboard text contains NUL"))
+            if (writing) throw IllegalArgumentException(Some("clipboard text contains NUL"))
             throw WindowException("read clipboard", WindowErrorKind.Unsupported)
         }
-        if (character.code == 13)
-            hasCarriageReturn = true
+        if (character.code == 13) hasCarriageReturn = true
     }
-    if (!normalizeLines || !hasCarriageReturn)
-        return text
+    if (!normalizeLines || !hasCarriageReturn) return text
     val result = StringBuilder(text.byteLength)
     var carriage = false
     for (character in text) {
         if (character.code == 13)
             result.append("\n")
-        else
-            if (character.code != 10 || !carriage)
-                result.append(character.toString())
+        else if (character.code != 10 || !carriage) result.append(character.toString())
         carriage = character.code == 13
     }
     return result.toString()

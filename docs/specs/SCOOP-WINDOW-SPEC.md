@@ -50,6 +50,8 @@ mediaType 是无参数的具体 `text/<subtype>` MIME 名称，按 ASCII 小写�
 
 公共声明、owner 检查、文本归一化和 NUL 合同位于共享源码；后端只转换及读写原生格式，不向上层暴露借用。读取结果独立复制，成功与异常路径均释放临时存储。macOS 通过 NSPasteboard 接入，纯文本使用标准字符串类型，其他 MIME 经 UniformTypeIdentifiers 映射为有效 UTI；Linux 使用 GdkClipboard 的 MIME 格式；Windows 纯文本使用 CF_UNICODETEXT，其他文本使用 MIME 名称注册的 UTF-8 文本格式。多个表示先在 native 临时对象中准备，再替换系统剪贴板；不存在进程私有的内容回退。剪切的上层编辑必须先成功写出，再修改文档；参数或写前转换失败不改变剪贴板，实际原生写入失败不承诺 OS 无法提供的回滚。
 
+桌面 Clipboard.readPng() 在显式粘贴时读取系统图片，返回独立的 PNG 字节数组；没有图像表示时返回 None。macOS 也接受系统 TIFF，Windows 也接受系统位图，GTK 使用系统提供的 PNG 转换。调用与普通剪贴板读取遵守相同的应用生命周期和线程约束。iOS 接受 UIPasteboard 的 PNG 或图像；HarmonyOS 当前系统适配仅提供纯文本，读取 PNG 报告 Unsupported。
+
 Windows 写入使用应用已有的隐藏宿主窗口取得 clipboard owner，不使用空 HWND 执行 EmptyClipboard／SetClipboardData；因此该入口无需依赖仍存活的业务窗口。
 
 iOS 在显式读写时访问 `UIPasteboard.generalPasteboard`。写入把所有文本表示放入同一个系统条目，纯文本以 UTF-8 提供，其他表示通过 UniformTypeIdentifiers 映射其 MIME 类型。读取纯文本也接受 UIKit 能转换成字符串的系统表示。窗口建立、焦点变化与查询编辑命令可用性均不预读剪贴板。iOS 的 PRIMARY 选区报告不可用。

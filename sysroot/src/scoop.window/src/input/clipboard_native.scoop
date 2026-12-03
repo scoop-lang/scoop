@@ -3,15 +3,37 @@ package scoop.window
 internal fun platformReadClipboard(mediaType: String): String? {
     @Unsafe
     {
-        val result =
-            mediaType.withUtf8Bytes {
-                bytes,
-                length -> @Unsafe
+        val result = mediaType
+            .withUtf8Bytes { bytes, length ->
+                @Unsafe
                 {
                     return@withUtf8Bytes nativeClipboardRead(bytes, length)
                 }
             }
         return decodeClipboardText(result, "read clipboard")
+    }
+}
+
+internal fun platformReadClipboardPng(): Array<Byte>? {
+    @Unsafe {
+        val result = "image/png"
+            .withUtf8Bytes { bytes, length ->
+                @Unsafe {
+                    return@withUtf8Bytes nativeClipboardRead(bytes, length)
+                }
+            }
+        try {
+            checkNativeStatus(result.error, "read clipboard image")
+            val bytes = result.bytes ?: return None
+            val copied = Array<Byte>(result.length) { index ->
+                @Unsafe {
+                    return@Array bytes.load(index).toByte()
+                }
+            }
+            return Some(copied)
+        } finally {
+            nativeClipboardRelease(result.bytes)
+        }
     }
 }
 
@@ -28,6 +50,7 @@ internal fun decodeClipboardText(result: NativeClipboardText, operation: String)
                         throw WindowException(operation, WindowErrorKind.NativeFailure)
                     }
                 }
+
                 case None -> None
             }
         } finally {
@@ -42,28 +65,30 @@ internal fun platformWriteClipboard(application: Ptr<Unit>, representations: Lis
         val writer = created(nativeClipboardCreate(), "prepare clipboard")
         try {
             for (representation in representations) {
-                representation.mediaType.withUtf8Bytes {
-                    typeBytes,
-                    typeLength -> @Unsafe
-                    {
-                        representation.text.withUtf8Bytes {
-                            bytes,
-                            length -> @Unsafe
-                            {
-                                checkNativeStatus(
-                                    nativeClipboardAdd(
-                                        writer,
-                                        typeBytes,
-                                        typeLength,
-                                        bytes,
-                                        length
-                                    ),
-                                    "prepare clipboard"
-                                )
-                            }
+                representation
+                    .mediaType
+                    .withUtf8Bytes { typeBytes, typeLength ->
+                        @Unsafe
+                        {
+                            representation
+                                .text
+                                .withUtf8Bytes { bytes, length ->
+                                    @Unsafe
+                                    {
+                                        checkNativeStatus(
+                                            nativeClipboardAdd(
+                                                writer,
+                                                typeBytes,
+                                                typeLength,
+                                                bytes,
+                                                length
+                                            ),
+                                            "prepare clipboard"
+                                        )
+                                    }
+                                }
                         }
                     }
-                }
             }
             checkNativeStatus(nativeClipboardWrite(writer, application), "write clipboard")
         } finally {

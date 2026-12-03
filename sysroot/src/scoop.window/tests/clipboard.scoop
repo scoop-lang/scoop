@@ -15,7 +15,8 @@ private class ClipboardTest {
                 val handler = ClipboardHandler()
                 Application(
                     applicationOptions { this.lastWindowPolicy = LastWindowPolicy.KeepRunning }
-                ).run(handler)
+                )
+                    .run(handler)
                 assertTrue(handler.destroyed)
                 assertEquals(
                     WindowErrorKind.InvalidState,
@@ -31,7 +32,8 @@ private class ClipboardTest {
                     WindowErrorKind.InvalidState,
                     assertFailsWith<WindowException> {
                         handler.clipboard!!.writeTexts([ClipboardText("text/markdown", "late")])
-                    }.kind
+                    }
+                        .kind
                 )
             } finally {
                 assertEquals(0, restoreNativeClipboard(saved))
@@ -40,7 +42,7 @@ private class ClipboardTest {
     }
 }
 
-private class ClipboardHandler: ApplicationHandler {
+private class ClipboardHandler : ApplicationHandler {
     var clipboard: Clipboard? = None
     var application: ActiveApplication? = None
     var window: Window? = None
@@ -82,12 +84,13 @@ private class ClipboardHandler: ApplicationHandler {
                 value.writeText("after failure")
                 assertEquals(Some("after failure"), value.readText())
                 val formats = ClipboardFormatsChecks(value)
+                formats.pngClipboardCopiesNativeBytesAndConvertsMacScreenshots()
                 formats.oneSystemItemProvidesPlainMarkdownAndHtmlRepresentations()
                 formats.invalidRepresentationsLeaveEveryExistingFormatUntouched()
                 formats.nativeTypesInvalidUtf8AndWriteFailureUseTheRealClipboard()
                 formats.largeUnicodeMarkdownAndPlainTextRemainIndependent()
-                val worker =
-                    Thread.start {
+                val worker = Thread
+                    .start {
                         assertFailsWith<IllegalStateException> { value.readText() }
                         assertFailsWith<IllegalStateException> { value.writeText("wrong thread") }
                         assertFailsWith<IllegalStateException> { value.readText("text/markdown") }
@@ -104,12 +107,14 @@ private class ClipboardHandler: ApplicationHandler {
                 assertEquals(Some("window facade"), value.readText())
                 created.requestDestroy()
             }
+
             case Window(_, WindowEvent.Destroyed) -> {
                 destroyed = true
                 clipboard!!.writeText("closed window")
                 assertEquals(Some("closed window"), window!!.clipboard.readText())
                 application.requestExit()
             }
+
             else -> {}
         }
     }
