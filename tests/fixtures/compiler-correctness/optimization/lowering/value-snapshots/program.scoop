@@ -1,0 +1,17 @@
+class Cell(var number: Long)
+struct Keep(val ignored: Cell, val pad: Long)
+struct Packet(val observed: Cell, val keep: Keep, val a: Long, val b: Long, val c: Long)
+fun capture(p: Packet): () -> Long = { p.observed.number + p.a }
+struct Quad<T>(val first: T, val a: Long, val b: Long, val c: Long)
+fun <T> captureFirst(value: Quad<T>): () -> T = { value.first }
+@Unsafe fun main() {
+    val c = Cell(4L)
+    val fn = capture(Packet(c, Keep(Cell(77L), 19L), 3L, 11L, 22L))
+    val generic = captureFirst(Quad(c, 1L, 2L, 3L))
+    gcCollect()
+    if (fn() != 7L || generic() !== c) throw IllegalStateException()
+    c.number = 14L
+    gcCollect()
+    if (fn() != 17L || generic().number != 14L) throw IllegalStateException()
+    println("capture snapshots")
+}

@@ -57,6 +57,36 @@ impl SourceExactTypeRegistry {
             .map(|&index| &self.entries[index])
     }
 
+    pub(crate) fn capture_tuple(&mut self, fields: Vec<mir::Type>) -> mir::Type {
+        let ty = mir::Type::Tuple(fields);
+        if self.get(&ty).is_none() {
+            let mir::Type::Tuple(fields) = &ty else {
+                unreachable!()
+            };
+            let mut exact = fields.iter().map(|t| {
+                self.get(t)
+                    .expect("concrete capture field has an exact type")
+                    .identity_record()
+                    .id()
+            });
+            let key = ExactTypeKey::Tuple(scoop_identity::NonEmptyVec::from_first(
+                exact.next().unwrap(),
+                exact,
+            ));
+            let record = mir::SourceExactTypeRecord::from_key(key)
+                .expect("structural capture tuple is encodable");
+            self.entries.push(
+                mir::SourceExactTypeIdentity::checked(
+                    ty.clone(),
+                    record,
+                    SourceExactTypeOrigin::Structural,
+                )
+                .expect("a tuple has structural identity"),
+            );
+        }
+        ty
+    }
+
     pub(crate) fn finish(self) -> mir::SourceExactTypeIdentities {
         // The complete relation checks uniqueness once, after all registrations.
         mir::SourceExactTypeIdentities::checked(self.entries)

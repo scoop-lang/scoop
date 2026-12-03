@@ -4,6 +4,7 @@ mod anonymous;
 mod intrinsics;
 mod lambdas;
 pub(crate) mod primitive;
+mod projections;
 mod references;
 mod reuse;
 mod targets;
