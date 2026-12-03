@@ -2,7 +2,7 @@
 
 `InteractionVisual.focused` 描述实际活动焦点，`focusVisible` 单独描述是否显示焦点提示；对应 `interactionStyles { focused { ... }; focusVisible { ... } }`，旧的提示覆盖直接迁移为 `focusVisible`。输入框、输入组和 OTP 传入实际编辑焦点，按钮等通过已有 InteractionState 保留它。`tokens.sliderTrack`／`sliderRange` 可提供独立 StateColors，None 继续使用普通语义配色；高对比度、减少透明度和局部覆盖遵守同一优先级。
 
-现有 Switch 可通过 `tokens.switchAppearance = Some(SwitchAppearance(...))` 配置开／关的轨道、边线、滑块 StateColors 及悬停／按压缩放；解析方法使用同一选择进度，显式状态色不再额外混合通用 hover／press 染色。`switchThumbBounds` 按实际尺寸保留平衡的帽端余量并处理 RTL。`radio { hoveredDotInset = ...; pressedDotInset = ... }` 配置单选内圆的交互大小，局部 RadioOptions.dotInset 优先。纯值消费测试见 [control-states](tests-cones/control-states/README.md)，完整合同见 [主题规范](../../../docs/specs/SCOOP-UI-THEME-SPEC.md)。
+现有 Switch 可通过 `tokens.switchAppearance = Some(SwitchAppearance(...))` 配置开／关的轨道、边线、滑块 StateColors 及悬停／按压的 Size 缩放；两轴可分别增长。thumbAlignment = Centered 保持滑块端点中心，Balanced 保留原帽端与垂直留白平衡；解析方法使用同一选择进度，显式状态色不再额外混合通用 hover／press 染色。`switchThumbBounds` 按所选定位和实际尺寸处理帽端余量与 RTL。`radio { hoveredDotInset = ...; pressedDotInset = ... }` 配置单选内圆的交互大小，局部 RadioOptions.dotInset 优先。纯值消费测试见 [control-states](tests-cones/control-states/README.md)，完整合同见 [主题规范](../../../docs/specs/SCOOP-UI-THEME-SPEC.md)。
 
 五套风格工厂均支持独立的 `palette: ThemePalette?` 输入：None 使用风格预设，提供语义配色则同时生成对应的文字和各控件状态颜色，并保留该风格的几何与动效。系统配色与风格选择可以分别存储，再通过同一 ThemeSource 发布组合结果。
 

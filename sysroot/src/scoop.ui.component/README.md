@@ -1,6 +1,6 @@
 # 自绘基础控件
 
-Switch 消费 `ThemeTokens.switchAppearance` 的开启／关闭状态色与滑块缩放，保留共享及局部样式的优先级；高对比度和减少透明度恢复原语义填充。滑块几何使用 `scoop.ui.style.switchThumbBounds` 的平衡帽端余量，RTL 沿同一布局反向。单选标记消费 RadioPart 的 hoveredDotInset／pressedDotInset，显式 RadioOptions.dotInset 最后覆盖；见 [主题规范](../../../docs/specs/SCOOP-UI-THEME-SPEC.md)。
+Switch 消费 `ThemeTokens.switchAppearance` 的开启／关闭状态色与两轴 Size 缩放，保留共享及局部样式的优先级；高对比度和减少透明度恢复原语义填充。`scoop.ui.style.switchThumbBounds` 沿 thumbAlignment 保留平衡帽端或稳定端点中心，RTL 沿同一布局反向。单选标记消费 RadioPart 的 hoveredDotInset／pressedDotInset，显式 RadioOptions.dotInset 最后覆盖；见 [主题规范](../../../docs/specs/SCOOP-UI-THEME-SPEC.md)。
 
 `tree(model) { ... }` 与 `directoryTree(model) { ... }` 使用同一套树模型、惰性行和多列布局。`TreeData<T>`、`TreeState<T>` 提供显式唯一 `ViewKey`、已知／待加载子项、展开投影、单／多选、级联／独立勾选及 Unicode 查询。`TreeColumns<T>(columns, treeColumn)` 把同一节点分成多列，树列可位于任意位置；`TreeColumnState<T>` 将定义、隐藏列、宽度覆盖和同级排序作为一次原子更新。各能力的验收进度见[Tree 实施记录](../../../docs/ui/tree/PROGRESS.md)。
 
