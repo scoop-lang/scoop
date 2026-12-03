@@ -2,8 +2,92 @@ package scoop.ui.component
 
 import scoop.graphics.*
 import scoop.test.*
+import scoop.ui.*
 import scoop.ui.style.*
 import scoop.ui.style.macos.macosTheme
+
+@Test
+private class UiSwitchAppearanceTest {
+    private fun appearance(): SwitchAppearance = SwitchAppearance(
+        StateColors.solid(Color.White), StateColors.solid(Color.Black),
+        StateColors.solid(Color.Black), StateColors.solid(Color.White),
+        StateColors(Color.Black, Color.White, Color.Black, Color.White),
+        StateColors(Color.White, Color.Black, Color.White, Color.Black),
+        hoveredThumbScale = 7.0 / 6.0, pressedThumbScale = 17.0 / 12.0
+    )
+    @Test
+    fun `switch consumes exact theme state colors without a second hover shade`() {
+        val part = appearance()
+        val theme = macosTheme().copy { tokens { switchAppearance = Some(part) } }
+        val input = SwitchProps(state(false).binding())
+        val hover = InteractionVisual(hovered = true)
+        val press = InteractionVisual(hovered = true, pressed = true)
+        assertEquals(Color.White, switchThumbStyle(input, theme, 0.0, hover).background!!.color)
+        assertEquals(Color.Black, switchThumbStyle(input, theme, 0.0, press).background!!.color)
+        assertEquals(Color.Black, switchThumbStyle(input, theme, 1.0, hover).background!!.color)
+        assertEquals(
+            Color.White,
+            switchOptions(input, theme, hover, 0.0).style.resolve(style()).background!!.color
+        )
+        assertEquals(
+            Color.Black,
+            switchOptions(input, theme, hover, 1.0).style.resolve(style()).background!!.color
+        )
+        assertEquals(7.0 / 6.0, switchThumbScale(theme, hover))
+        assertEquals(17.0 / 12.0, switchThumbScale(theme, press))
+        val disabled = InteractionVisual(enabled = false, hovered = true, pressed = true)
+        assertEquals(Color.White, switchThumbStyle(input, theme, 0.0, disabled).background!!.color)
+        assertEquals(1.0, switchThumbScale(theme, disabled))
+    }
+    @Test
+    fun `switch keeps global and local thumb overrides after resolved state colors`() {
+        val part = appearance()
+        val theme = macosTheme()
+            .copy {
+                tokens {
+                    switchAppearance = Some(part)
+                    controlThumb = styleOverride { background(Some(Paint(Color.Black))) }
+                }
+            }
+        val hover = InteractionVisual(hovered = true)
+        val input = SwitchProps(state(false).binding())
+        assertEquals(Color.Black, switchThumbStyle(input, theme, 0.0, hover).background!!.color)
+        val local = SwitchProps(
+            input.checked,
+            style = switchStyle {
+                thumb { background(Some(Paint(Color.White))) }
+                track { style { background(Some(Paint(Color.Black))) } }
+            }
+        )
+        assertEquals(Color.White, switchThumbStyle(local, theme, 0.0, hover).background!!.color)
+        assertEquals(
+            Color.Black,
+            switchOptions(local, theme, hover, 0.0).style.resolve(style()).background!!.color
+        )
+    }
+    @Test
+    fun `switch accessibility preferences restore the ordinary semantic fill and size`() {
+        val original = macosTheme()
+        val part = appearance()
+        val themed = original.copy { tokens { switchAppearance = Some(part) } }
+        val input = SwitchProps(state(false).binding())
+        val hover = InteractionVisual(hovered = true)
+        for (
+            preferences in [
+                ThemePreferences(highContrast = true),
+                ThemePreferences(reduceTransparency = true)
+            ]
+        ) {
+            val base = original.withPreferences(preferences)
+            val resolved = themed.withPreferences(preferences)
+            assertEquals(
+                switchThumbStyle(input, base, 0.0, hover).background!!.color,
+                switchThumbStyle(input, resolved, 0.0, hover).background!!.color
+            )
+            assertEquals(1.0, switchThumbScale(resolved, hover))
+        }
+    }
+}
 
 @Test
 private class UiFoundationTest {

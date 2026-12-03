@@ -1,0 +1,68 @@
+package scoop.ui.style
+
+import scoop.graphics.*
+import scoop.ui.LayoutDirection
+
+/** State colors and thumb growth used by the existing switch control. */
+public class SwitchAppearance public constructor(
+    public val offTrack: StateColors,
+    public val onTrack: StateColors,
+    public val offBorder: StateColors,
+    public val onBorder: StateColors,
+    public val offThumb: StateColors,
+    public val onThumb: StateColors,
+    public val hoveredThumbScale: Double = 1.0,
+    public val pressedThumbScale: Double = 1.0
+) {
+    init {
+        themeLength(hoveredThumbScale)
+        themeLength(pressedThumbScale)
+    }
+    public fun trackColor(visual: InteractionVisual, progress: Double): Color = mixThemeColor(
+        offTrack.resolve(visual),
+        onTrack.resolve(visual),
+        progress
+    )
+    public fun borderColor(visual: InteractionVisual, progress: Double): Color = mixThemeColor(
+        offBorder.resolve(visual),
+        onBorder.resolve(visual),
+        progress
+    )
+    public fun thumbColor(visual: InteractionVisual, progress: Double): Color = mixThemeColor(
+        offThumb.resolve(visual),
+        onThumb.resolve(visual),
+        progress
+    )
+    public fun thumbScale(visual: InteractionVisual): Double {
+        if (!visual.enabled) return 1.0
+        val hovered = 1.0 +
+            (hoveredThumbScale - 1.0) *
+            themeProgress(visual.hoverProgress, visual.hovered)
+        return hovered +
+            (pressedThumbScale - hovered) *
+            themeProgress(visual.pressProgress, visual.pressed)
+    }
+}
+
+/** Centered cap margins follow the actual thumb size and the logical reading direction. */
+public fun switchThumbBounds(
+    inner: Rect,
+    preferred: Size,
+    progress: Double,
+    direction: LayoutDirection
+): Rect {
+    themeBounds(inner)
+    themeSize(preferred)
+    val amount = themeUnit(progress)
+    val width = themeMin(preferred.width, inner.width)
+    val height = themeMin(preferred.height, inner.height)
+    val inset = themeMin(
+        themeMax((inner.height - height) / 2.0, 0.0),
+        themeMax((inner.width - width) / 2.0, 0.0)
+    )
+    val position = if (direction == LayoutDirection.Rtl) 1.0 - amount else amount
+    return Rect(
+        inner.x + inset + (inner.width - width - inset * 2.0) * position,
+        inner.y + (inner.height - height) / 2.0, width, height
+    )
+}

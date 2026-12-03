@@ -8,10 +8,12 @@ internal fun controlThumbOverride(
     theme: Theme,
     fallback: Color,
     visual: InteractionVisual,
-    extra: StyleOverride = styleOverride()
+    extra: StyleOverride = styleOverride(),
+    shade: Boolean = true
 ): StyleOverride {
     val base = accessibleThumbOverride(theme, theme.tokens.controlThumb)
-    return shadeThumbOverride(theme, base, fallback, visual)
+    val resolved = if (shade) shadeThumbOverride(theme, base, fallback, visual) else base
+    return resolved
         .then(accessibleThumbOverride(theme, extra))
 }
 

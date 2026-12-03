@@ -2,7 +2,6 @@ package scoop.ui.component
 
 import scoop.graphics.*
 import scoop.surface.AnimationSpec
-import scoop.ui.LayoutDirection
 import scoop.ui.style.*
 
 public class SwitchStyle internal constructor(
@@ -66,22 +65,33 @@ internal fun switchOptions(
 ): SurfaceOptions {
     val colors = theme.tokens.palette
     val density = theme.tokens.typography.body.fontSize / 14.0
-    val off = if (theme.tokens.mode == ThemeMode.Dark)
-        componentTint(theme, colors.input, 0.8)
-    else
-        componentBackground(theme, colors.input)
-    val normal = mixThemeColor(off, colors.primary.background, progress)
-    val fill = if (theme.preferences.highContrast)
-        normal
-    else
-        StateColors(
-            normal,
-            mixThemeColor(normal, colors.background.foreground, 0.03),
-            mixThemeColor(normal, colors.background.foreground, 0.08),
-            controlStateColor(theme, normal, false)
-        )
-            .resolve(visual)
-    val border = controlBorder(theme, input.style.track, visual, Color.Transparent)
+    val appearance = switchThemeAppearance(theme)
+    val fill = when (appearance) {
+        case Some(val part) -> part.trackColor(visual, progress)
+
+        case None -> {
+            val off = if (theme.tokens.mode == ThemeMode.Dark)
+                componentTint(theme, colors.input, 0.8)
+            else
+                componentBackground(theme, colors.input)
+            val normal = mixThemeColor(off, colors.primary.background, progress)
+            if (theme.preferences.highContrast)
+                normal
+            else
+                StateColors(
+                    normal,
+                    mixThemeColor(normal, colors.background.foreground, 0.03),
+                    mixThemeColor(normal, colors.background.foreground, 0.08),
+                    controlStateColor(theme, normal, false)
+                )
+                    .resolve(visual)
+        }
+    }
+    val baseBorder = when (appearance) {
+        case Some(val part) -> part.borderColor(visual, progress)
+        case None -> Color.Transparent
+    }
+    val border = controlBorder(theme, input.style.track, visual, baseBorder)
     val local = styleOverride {
         this.background(Some(Paint(fill)))
         this.border(Some(Border.all(density, border)))
@@ -122,8 +132,12 @@ internal fun switchThumbStyle(
         colors.primary.foreground
     else
         colors.background.background
-    val fill = mixThemeColor(off, on, progress)
-    return controlThumbOverride(theme, fill, visual)
+    val appearance = switchThemeAppearance(theme)
+    val fill = when (appearance) {
+        case Some(val part) -> part.thumbColor(visual, progress)
+        case None -> mixThemeColor(off, on, progress)
+    }
+    return controlThumbOverride(theme, fill, visual, shade = !panelPresent(appearance))
         .then(input.style.thumb)
         .resolve(
             style {
@@ -133,21 +147,19 @@ internal fun switchThumbStyle(
         )
 }
 
-internal fun switchThumbBounds(
-    inner: Rect,
-    preferred: Size,
-    progress: Double,
-    direction: LayoutDirection
-): Rect {
-    val width = upperBound(preferred.width, inner.width)
-    val height = upperBound(preferred.height, inner.height)
-    val position = if (direction == LayoutDirection.Rtl) 1.0 - progress else progress
-    return Rect(
-        inner.x + (inner.width - width) * position,
-        inner.y + (inner.height - height) / 2.0,
-        width,
-        height
-    )
+private fun switchThemeAppearance(theme: Theme): SwitchAppearance? = if (theme
+    .preferences
+    .highContrast ||
+    theme.preferences.reduceTransparency
+)
+    None
+else
+    theme.tokens.switchAppearance
+
+internal fun switchThumbScale(theme: Theme, visual: InteractionVisual): Double {
+    if (!visual.enabled) return 1.0
+    val part = switchThemeAppearance(theme) ?: return 1.0
+    return part.thumbScale(visual)
 }
 
 internal fun switchHitBounds(bounds: Rect, insets: Insets): Rect = if (bounds.width ==

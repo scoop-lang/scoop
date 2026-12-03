@@ -228,7 +228,8 @@ public class ThemeTokens internal constructor(
     public val controlMetrics: ThemeControlMetrics = ThemeControlMetrics(),
     public val controlThumb: StyleOverride = styleOverride(),
     public val sliderThumb: StyleOverride = styleOverride(),
-    public val sliderThumbStates: InteractionStyles = interactionStyles()
+    public val sliderThumbStates: InteractionStyles = interactionStyles(),
+    public val switchAppearance: SwitchAppearance? = None
 ) {
     public fun copy(configure: ThemeTokensBuilder.() -> Unit = {}): ThemeTokens =
         configureThemeTokens(this, configure)
