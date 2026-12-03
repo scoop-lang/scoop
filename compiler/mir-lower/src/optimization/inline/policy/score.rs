@@ -104,12 +104,30 @@ pub(in crate::optimization::inline) fn weighted_benefit(
     benefit: InlineBenefit,
     heat: InlineHeat,
 ) -> usize {
+    base_benefit(benefit) * heat.numerator / heat.denominator
+}
+
+fn base_benefit(benefit: InlineBenefit) -> usize {
     (benefit.call
         + benefit.loop_dispatch
         + benefit.abi
         + benefit.simplification
         + benefit.projection)
         * 4
-        * heat.numerator
-        / heat.denominator
+}
+
+/// A hot site has already received its loop multiplier in the ordinary score.
+pub(in crate::optimization::inline) fn advised(
+    cost: InlineCost,
+    heat: InlineHeat,
+    remaining: usize,
+) -> bool {
+    let body = Cost {
+        size: cost.size,
+        execution: cost.execution,
+    };
+    heat.numerator >= heat.denominator
+        && cost.growth <= remaining
+        && cost.weighted_benefit + base_benefit(cost.benefit)
+            >= regional_size(body) + 2 * cost.complexity
 }
