@@ -377,7 +377,7 @@ LSP 在 workspace 根打开时发现全部成员，显式成员目录只选择�
 
 同一次加载发现 lock 缺失时，共用该 lock 的各成员和配置都执行初始化。`auto` 此时初始化 production 图。实际记录无法加载时报告该记录的问题。缺少适用记录及可用源码依赖输入的成员同样报告诊断。本地源码、语法诊断和 workspace 符号仍可使用，其他成员的图独立加载。首次 lock 只依据磁盘清单生成，未保存文本仅作为随后 members/metadata 的覆盖输入。已安装系统库的源码导航也使用 members 提供的源码选择。`Cone.lock` 与清单、源码和产物共同参与文件监听。已有 lock 的依赖准备仍由显式 resolve/fetch/build 触发。LSP 的 `packageManager` 默认取实际 scoop-lsp 同目录的 scoop-pm，`packageCacheDir` 与 `lockfile` 可显式配置，均沿配置根解析相对路径。
 
-`members --json` 的格式 12 同样由 `scoop-protocol` 定义：返回 workspace root、所有成员的 coordinate/kind/相对路径/本地目录/清单路径、selected 标记、生产/测试 SourceSelection 及第 2 节的成员 metadata 和具名工具表；本地路径使用无损 host path 载体。formatter 消费所选成员的源码集合，clean 使用 workspace root 定位统一 target；两者不调用 prepare，不创建或读取 lock。JSON 失败默认使用与 prepare 相同的结构化诊断记录，也可显式选择文本诊断。`fmt` 支持 `--workspace` 和可重复 `-p`，成员选择只接受一个 workspace 输入；多个显式文件仍可合并格式化。显式 `.scoop` 文件模式独立于 PM。
+`members --json` 的格式 13 同样由 `scoop-protocol` 定义：返回 workspace root、所有成员的 coordinate/kind/相对路径/本地目录/清单路径、selected 标记、生产/测试 SourceSelection 及第 2 节的成员 metadata 和具名工具表；本地路径使用无损 host path 载体。formatter 消费所选成员的源码集合，clean 使用 workspace root 定位统一 target；两者不调用 prepare，不创建或读取 lock。JSON 失败默认使用与 prepare 相同的结构化诊断记录，也可显式选择文本诊断。`fmt` 支持 `--workspace` 和可重复 `-p`，成员选择只接受一个 workspace 输入；多个显式文件仍可合并格式化。显式 `.scoop` 文件模式独立于 PM。
 
 ### 7.3 Swift 生产的 driver 交接
 

@@ -60,6 +60,7 @@ pub(super) fn execute(args: MetadataArgs) -> PmResult<()> {
         cwd: host(cwd.clone())?,
         input: args.members.input.map(host).transpose()?,
         members,
+        subprojects: args.members.subprojects.selection(),
         purpose: match args.purpose {
             scoop_pm::lockfile::Purpose::Production => CompilationPurpose::Production,
             scoop_pm::lockfile::Purpose::Test => CompilationPurpose::Test,

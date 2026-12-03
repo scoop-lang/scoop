@@ -91,8 +91,8 @@ pub fn prepare(args: &Args) -> Result<Input> {
     let members: Value =
         serde_json::from_slice(&result.stdout).context("invalid PM members JSON")?;
     ensure!(
-        members["format"] == 12,
-        "scoop-bundle requires PM members protocol 12; update the paired Scoop tools"
+        members["format"] == 13,
+        "scoop-bundle requires PM members protocol 13; update the paired Scoop tools"
     );
     let selected: Vec<_> = members["members"]
         .as_array()

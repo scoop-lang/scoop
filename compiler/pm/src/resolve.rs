@@ -21,6 +21,7 @@ pub struct ResolveRequest {
     pub cwd: PathBuf,
     pub input: Option<PathBuf>,
     pub members: MemberSelection,
+    pub subprojects: Option<scoop_protocol::package::SubprojectSelection>,
     pub purpose: Purpose,
     pub target: String,
     pub sysroot: PathBuf,
@@ -89,7 +90,7 @@ pub(crate) fn resolve_with_overlays(
         .map_err(|error| PmError::new(error.code(), error.to_string()))?;
     let target_name = target.target().contract().canonical_triple();
     let cache = PackageCache::resolve(&request.cwd, request.package_cache.as_deref())?;
-    let workspace = Workspace::discover_cached(
+    let mut workspace = Workspace::discover_cached(
         &request.cwd,
         request.input.as_deref(),
         &cache,
@@ -103,7 +104,14 @@ pub(crate) fn resolve_with_overlays(
         .unwrap_or_else(|| workspace.root.join("Cone.lock"));
     let transaction = LockTransaction::open(&lockfile, &cache)?;
     let lockfile = transaction.path().to_owned();
-    let selected = workspace.select(&request.members)?;
+    let source_target = scoop_toolchain::source_target(target.target().id())
+        .map_err(|error| PmError::new(error.code(), error.to_string()))?;
+    let selected = workspace.select_roots(
+        &request.members,
+        request.subprojects.as_ref(),
+        Some(&source_target),
+        Some(&cache),
+    )?;
     if selected.is_empty() {
         return Err(PmError::new(
             scoop_source::DiagnosticCode::E2018,
@@ -138,7 +146,8 @@ pub(crate) fn resolve_with_overlays(
     };
     let mut roots = Vec::new();
     let mut catalog = Catalog::new(&cache, &workspace, &ResolvePolicy::default(), options);
-    for member in selected {
+    for key in selected {
+        let member = &workspace.members[&key];
         let previous =
             transaction
                 .current()
@@ -242,11 +251,7 @@ pub(crate) fn resolve_with_overlays(
         ) != Some(&root.resolution)
     });
     if !request.locked {
-        let members: BTreeSet<_> = workspace
-            .members
-            .values()
-            .map(|member| member.relative_path.clone())
-            .collect();
+        let members = workspace.lock_roots(transaction.current());
         transaction.publish(
             roots.iter().map(|root| root.resolution.clone()).collect(),
             &members,
