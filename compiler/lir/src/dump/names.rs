@@ -71,7 +71,7 @@ pub(super) fn abi_argument_name(argument: &AbiArgument) -> String {
     match argument {
         AbiArgument::ElidedZst(value) => format!("elided-zst<{}>", abi_zst_name(value)),
         AbiArgument::Direct(value) => abi_direct_name(value),
-        AbiArgument::Indirect(value) => format!("indirect<{}>", abi_value_name(value)),
+        AbiArgument::Indirect(value, _) => format!("indirect<{}>", abi_value_name(value)),
     }
 }
 

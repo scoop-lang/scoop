@@ -1104,10 +1104,6 @@ path = "native/hmos/application.cpp"
 when = { os = "hmos" }
 
 [[native.sources]]
-path = "native/hmos/thread_attachment.c"
-when = { os = "hmos" }
-
-[[native.sources]]
 path = "native/hmos/input.cpp"
 when = { os = "hmos" }
 

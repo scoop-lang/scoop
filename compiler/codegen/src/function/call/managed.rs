@@ -178,7 +178,6 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
         // A native handshake may relocate the published roots. Materialize
         // arguments afterwards, and coerce each GC-free aggregate only once.
         let call_args = self.physical_call_arguments(
-            destination,
             call.args(),
             &signature,
             &result,

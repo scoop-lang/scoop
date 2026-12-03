@@ -1,7 +1,7 @@
 schema = 1
 name = "imported-member-standalone"
-inputs = ["../../imported-classes/support/stage3_test.scoop", "../../imported-members/provider.scoop", "member-provider", "../../imported-members/standalone.scoop", "members-standalone", "../../imported-members/downstream.scoop", "downstream-standalone", "../../imported-members/runtime.ll", "../support/member-main.scoop", "value-runtime-member-standalone"]
-tools = ["scoop", "scoopc", "llc", "ar"]
+inputs = ["../../imported-classes/support/stage3_test.scoop", "../../imported-members/provider.scoop", "member-provider", "../../imported-members/standalone.scoop", "members-standalone", "../../imported-members/downstream.scoop", "downstream-standalone", "../../imported-members/runtime.c", "../support/member-main.scoop", "value-runtime-member-standalone"]
+tools = ["scoop", "scoopc", "cc", "ar"]
 when = { os = ["darwin", "linux"] }
 tags = ["imported-values", "member", "language"]
 
@@ -82,47 +82,23 @@ diagnostics = []
 checks = []
 
 [[steps]]
-name = "prepare_native"
-files = [
-  {"copy" = {"from" = "${fixture}/../../imported-members/runtime.ll", "to" = "${work}/native/abi.ll"}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "declare void @f7(", "new" = "declare void @\"${symbol_f7}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "call void @f7(", "new" = "call void @\"${symbol_f7}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "declare void @f8(", "new" = "declare void @\"${symbol_f8}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "call void @f8(", "new" = "call void @\"${symbol_f8}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "declare i64 @f9(", "new" = "declare i64 @\"${symbol_f9}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "call i64 @f9(", "new" = "call i64 @\"${symbol_f9}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "declare i64 @f10(", "new" = "declare i64 @\"${symbol_f10}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "call i64 @f10(", "new" = "call i64 @\"${symbol_f10}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "declare void @f11(", "new" = "declare void @\"${symbol_f11}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "call void @f11(", "new" = "call void @\"${symbol_f11}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "declare i64 @f12(", "new" = "declare i64 @\"${symbol_f12}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "call i64 @f12(", "new" = "call i64 @\"${symbol_f12}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "declare i64 @f13(", "new" = "declare i64 @\"${symbol_f13}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "call i64 @f13(", "new" = "call i64 @\"${symbol_f13}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "declare i64 @f14(", "new" = "declare i64 @\"${symbol_f14}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "call i64 @f14(", "new" = "call i64 @\"${symbol_f14}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "declare i64 @f15(", "new" = "declare i64 @\"${symbol_f15}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "call i64 @f15(", "new" = "call i64 @\"${symbol_f15}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "declare i64 @f16(", "new" = "declare i64 @\"${symbol_f16}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "call i64 @f16(", "new" = "call i64 @\"${symbol_f16}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "declare i64 @f17(", "new" = "declare i64 @\"${symbol_f17}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "call i64 @f17(", "new" = "call i64 @\"${symbol_f17}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "declare void @f18(", "new" = "declare void @\"${symbol_f18}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "call void @f18(", "new" = "call void @\"${symbol_f18}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "declare i64 @f19(", "new" = "declare i64 @\"${symbol_f19}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "call i64 @f19(", "new" = "call i64 @\"${symbol_f19}\"("}},
-]
-
-[[steps]]
 name = "compile_native"
-argv = ["${llc}", "-mtriple=${llvm_target}", "-filetype=obj", "-relocation-model=pic", "${work}/native/abi.ll", "-o", "${work}/native/abi.o"]
+argv = [
+    "${cc}", {each = "${cc_args}"}, "-std=c11", "-O2", "-fPIC",
+    "-Dkeep_token=${symbol_f7}", "-Dkeep_wide=${symbol_f8}", "-Dtotal=${symbol_f9}",
+    "-Dfirst_field=${symbol_f10}", "-Dmarker=${symbol_f11}", "-Dnested_first=${symbol_f12}",
+    "-Dfield_sum=${symbol_f13}", "-Dcomputed_total=${symbol_f14}", "-Dfrom_field=${symbol_f15}",
+    "-Dfrom_member=${symbol_f16}", "-Dfrom_property=${symbol_f17}", "-Dfrom_marker=${symbol_f18}",
+    "-Drepublished=${symbol_f19}",
+    "-c", "${fixture}/../../imported-members/runtime.c", "-o", "${work}/abi.o",
+]
 exit = 0
 stdout = ""
 stderr = ""
 
 [[steps]]
 name = "archive_native"
-argv = ["${ar}", "qcS", "${work}/native/libm23_member_abi.a", "${work}/native/abi.o"]
+argv = ["${ar}", "qcS", "${work}/libm23_member_abi.a", "${work}/abi.o"]
 exit = 0
 stdout = ""
 stderr = ""
@@ -137,7 +113,7 @@ files = [
 
 [[steps]]
 name = "program"
-argv = ["${scoop}", "build", "--release", {"each" = "${link_args}"}, "${work}/sources/value-runtime-member-standalone", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "--target-dir", "${work}/target-program", "--cone-path", "${work}/artifacts", "--message-format", "json", "-o", "${work}/program", "--runtime-root", "${runtime}", "--library-path", "${work}/native"]
+argv = ["${scoop}", "build", "--release", {"each" = "${link_args}"}, "${work}/sources/value-runtime-member-standalone", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "--target-dir", "${work}/target-program", "--cone-path", "${work}/artifacts", "--message-format", "json", "-o", "${work}/program", "--runtime-root", "${runtime}", "--library-path", "${work}"]
 exit = 0
 stdout = ""
 stderr = ""

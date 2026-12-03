@@ -5,6 +5,7 @@ use super::*;
 impl<'a> FunctionLowerer<'a> {
     pub(super) fn lower_statements(
         &mut self,
+        block: mir::BlockId,
         statements: &'a [mir::Statement],
         interface_check: Option<interface_checks::PlannedCheck>,
     ) -> StorageResult<()> {
@@ -18,7 +19,9 @@ impl<'a> FunctionLowerer<'a> {
             });
             let previous =
                 std::mem::replace(&mut self.current_origin, statement.debug_origin.clone());
+            self.argument_slots.site = Some((block, index));
             let lowered = self.lower_statement(statement, check);
+            self.argument_slots.site = None;
             self.current_origin = previous;
             lowered?;
             self.interface_tables.written(statement);
@@ -41,15 +44,18 @@ impl<'a> FunctionLowerer<'a> {
             }
             mir::StatementKind::Call(effect) => match effect {
                 mir::CallEffect::Unit(call) => {
-                    let _ = self.lower_call(call, &mir::Type::Unit)?;
+                    let _ = self.lower_call(call, &mir::Type::Unit, None)?;
                 }
                 mir::CallEffect::Value { destination, call } => {
                     let ty = self.mir_locals[*destination].ty.clone();
-                    let value = self.lower_call(call, &ty)?;
-                    self.push(lir::Instruction::Store {
-                        local: self.local_slot(*destination),
-                        value,
-                    });
+                    let result_slot = match self.local_map[destination] {
+                        LocalSlot::Slot(local) if self.fresh_results.contains(&local) => {
+                            Some(local)
+                        }
+                        _ => None,
+                    };
+                    let value = self.lower_call(call, &ty, result_slot)?;
+                    self.store_value(*destination, value);
                 }
             },
             // Initialization and assignment are both stores into the
@@ -60,10 +66,7 @@ impl<'a> FunctionLowerer<'a> {
                     Some(slot) => self.checked_condition(value, slot)?,
                     None => self.lower_expr(value)?,
                 };
-                self.push(lir::Instruction::Store {
-                    local: self.local_slot(*local),
-                    value,
-                });
+                self.store_value(*local, value);
             }
             mir::StatementKind::GlobalAssign { global, value } => {
                 self.lower_global_assign(*global, value)?;

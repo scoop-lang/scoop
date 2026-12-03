@@ -185,22 +185,22 @@ impl ValidatedRuntimeBuildProfile {
         ) {
             (
                 ProcedureAbi::DarwinAarch64,
-                ScoopAbiClassifier::ScalarInterfaceAndSmallValueParts,
+                ScoopAbiClassifier::TargetAggregateParts,
                 ObjectTargetProfileV1::MachOAarch64,
             ) => sources::DARWIN_AARCH64_MACHO_ABI_SHIM,
             (
                 ProcedureAbi::Aapcs64,
-                ScoopAbiClassifier::ScalarInterfaceAndSmallValueParts,
+                ScoopAbiClassifier::TargetAggregateParts,
                 ObjectTargetProfileV1::ElfAarch64,
             ) => sources::AAPCS64_ELF_ABI_SHIM,
             (
                 ProcedureAbi::SysvAmd64,
-                ScoopAbiClassifier::ScalarInterfaceAndSmallValueParts,
+                ScoopAbiClassifier::TargetAggregateParts,
                 ObjectTargetProfileV1::MachOX86_64 | ObjectTargetProfileV1::ElfX86_64,
             )
             | (
                 ProcedureAbi::Win64,
-                ScoopAbiClassifier::Win64CallerCopyAndIndirectInterfaceResult,
+                ScoopAbiClassifier::Win64AggregatePartsAndIndirectInterfaceResult,
                 ObjectTargetProfileV1::CoffAmd64,
             ) => sources::X86_64_TAGGED_FLOATING_ABI_SHIM,
             _ => {

@@ -1,6 +1,7 @@
 #import <TargetConditionals.h>
 #if TARGET_OS_IOS
 #import <UIKit/UIKit.h>
+#include <scoop_rt.h>
 #import <objc/runtime.h>
 typedef UIView SSUView;
 static const char rendererKey;
@@ -69,6 +70,13 @@ typedef struct {
 @implementation SSUFrame
 @end
 
+static int32_t notifyOwner(SSUSurface *owner, int32_t event) {
+#if TARGET_OS_IOS
+  scoop_rt_attach_foreign_thread();
+#endif
+  return owner.callback(owner.context, event);
+}
+
 @implementation SSUSurface
 - (void)updateDemand {
   self.link.paused =
@@ -89,7 +97,7 @@ typedef struct {
   self.pending = update.drawable;
   if (!self.notified) {
     self.notified = YES;
-    if (!self.callback(self.context, 1))
+    if (!notifyOwner(self, 1))
       link.paused = YES;
   }
 }
@@ -362,7 +370,7 @@ int32_t scoop_surface_metal_frame_present(void *pointer) {
             SSUSurface *owner = weakSurface;
             if (owner && !owner.closed) {
               owner.failed = YES;
-              owner.callback(owner.context, 2);
+              notifyOwner(owner, 2);
             }
           });
           CFRunLoopWakeUp(CFRunLoopGetMain());

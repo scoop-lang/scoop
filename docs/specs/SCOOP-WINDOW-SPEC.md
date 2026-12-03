@@ -394,6 +394,8 @@ Window 的标准格式、操作协商、接收资源与同步边界见[数据拖
 
 在 `aarch64-apple-ios` 和 `aarch64-apple-ios-sim` 上，UIKit 管理应用主循环。Scoop 的 `native-app` 在进程初始化时创建一个 `scoop.window.ios.UIKitApplication(handler)`。场景代理在主线程将本次连接的 `UIWindowScene` 交给其 Unsafe `connect(scene)`，并在断开时调用 `disconnect(scene)`。每次连接分配一个新的 `WindowId`，其 `UIWindow` 和内容 `UIView` 由这一连接持有。`ApplicationEvent.SceneConnected(window)` 在视图安装后交付，宿主可在此事件中挂载内容。失活和再次激活沿用同一窗口与内容。系统断开场景时先交付 `Closing`，既有 native 租约归还后交付 `Destroyed`。
 
+UIKit 主循环上的窗口事件、定时器、编辑菜单、无障碍动作、Metal 帧通知和异步 I/O 交付共用运行时规范 3.5 的宿主线程登记。第一次独立交付创建的登记可供其他组件复用。场景断开只关闭场景资源。Metal 完成线程将需要的通知排回主循环。
+
 需要结构化异步任务的场景用 `scoop.window.asyncio.attachUIKitScene(scene, handler, onClosed)` 连接。在主队列的 `EventLoopSession` 根作用域内创建窗口及其原生回调，因此场景事件、绘制和输入沿用附着时的 Context 与 `currentApplicationScope()`。返回的 Closeable 随场景断开关闭；普通前后台切换保留任务。会话退出时先退休窗口，子任务取消与清理完成后在主线程报告结果。
 
 `ApplicationProxy.post` 从其他线程唤醒主队列。一次性 `WindowDeadline` 使用单调时钟，和桌面共享排序、取消及关闭语义。窗口的逻辑尺寸取自内容视图的 bounds，像素尺寸由视图显示比例换算并向上取整。`WindowMetrics.safeAreaInsets` 以视图逻辑点记录上、左、下、右边距，桌面窗口默认四边为零。iPadOS 26 及以上使用系统按垂直方向避让窗口控件的安全区域，系统关闭、最小化和缩放按钮获得的顶部空间也计入快照。旋转、显示比例或安全区变化均触发几何更新。桥接到渲染器时，通过 `NativeWindowLease.handle.UIKit` 在有效租期内读取 `UIWindow`、`UIView`。应用退出、桌面窗体装饰与桌面菜单由桌面目标提供。iOS 的结构化任务使用主队列场景附着入口。
@@ -436,7 +438,7 @@ HMOS accessibility provider 的递归预取结果按广度优先排列，使同�
 
 owner mailbox 使用宿主 libuv 的 `uv_async` 合并唤醒并排空队列；WindowDeadline 使用单次 `uv_timer`。关闭先清除托管回调，再关闭 native handle；native 状态保留到 `uv_close` 完成，不让已释放的 ForeignCallback 被再次调用。XComponent / VSync 回调不得跨 C ABI 抛出异常。目标的输入法、剪贴板、无障碍和系统偏好遵守前述公共模型，按[鸿蒙 UI 实施记录](../harmonyos/UI-IMPLEMENTATION.md)区分已验证范围。
 
-窗口事件与 Surface 的 owner 原生回调在进入托管代码前取得或借用当前线程的 runtime attachment。首次取得的外层 attachment 由窗口后端按 OS 线程保存，后续回调复用同一登记；每次托管回调返回仍恢复之前的 mode（顶层空闲线程为 NativeSafe）、退出本次根与 Context，并退役本次分配区。OS 线程正常退出时通过 pthread TLS 析构解除后端拥有的 attachment。已经由外层登记的线程只被借用，后端不接管或解除其 attachment。关闭 Window、Surface 或 HarmonyApplication 只退休相应 UI 资源，不结束仍存活的 owner 线程；native-app 进程终止沿运行时规范 2.8.1 的进程生命周期处理，不依赖进程退出析构。
+窗口事件、编辑菜单、无障碍动作、Surface 与异步 I/O 在 owner 线程上交付托管回调时，共用运行时规范 3.5 的宿主线程登记。回调返回后恢复原 mode，退出本次根与 Context；同一 attachment 可复用仍有效的 TLAB。原生 VSync 与 I/O 等待线程只唤醒 owner。POSIX 线程退出时由 runtime 解除其持有的登记。关闭 Window、Surface 或 HarmonyApplication 只退休相应 UI 资源，不结束仍存活的 owner 线程；native-app 进程终止沿运行时规范 2.8.1 的进程生命周期处理，不依赖进程退出析构。
 
 HMOS 的剪贴板通过 Pasteboard / UDMF 提供 `text/plain`，其他文本 MIME 返回 Unsupported；读取保留系统授权错误，空剪贴板与已有空字符串仍有区别。需要读取剪贴板的 HAP 声明 `ohos.permission.READ_PASTEBOARD`，并由宿主通过系统权限流程取得授权。平台没有独立 PRIMARY selection，因此该能力报告不可用。触觉使用 `VIBRATOR_USAGE_TOUCH` 提交短振动，声明 `ohos.permission.VIBRATE` 的宿主可使用该服务；Requested 只表示系统接受请求。SDK 报告 PERMISSION_DENIED 或 DEVICE_OPERATION_FAILED 时返回 Unavailable，不能据此推断设备不存在；参数错误和其他原生错误按正常失败返回。
 

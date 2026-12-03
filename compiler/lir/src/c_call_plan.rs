@@ -1,10 +1,8 @@
 //! Physical outbound C calls, independent of the caller's GC protocol.
 
-use std::num::NonZeroU64;
-
 use crate::{
     AbiArgument, AbiDirectParts, AbiDirectValue, AbiReturn, AbiValue, CallingConvention,
-    GeneratedBridgeEntryIdentity, ScoopAbiSignature,
+    GeneratedBridgeEntryIdentity, IndirectPassing, ScoopAbiSignature,
 };
 
 #[derive(Debug)]
@@ -25,20 +23,11 @@ pub struct DirectCSignature {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DirectCArgument {
     Scalar(DirectCValue),
-    DirectParts {
-        parts: AbiDirectParts,
-        stack_alignment: Option<NonZeroU64>,
-    },
+    DirectParts(AbiDirectParts),
     Indirect {
         value: AbiValue,
-        passing: CIndirectPassing,
+        passing: IndirectPassing,
     },
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CIndirectPassing {
-    ByValue { alignment: NonZeroU64 },
-    CallerCopy,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -66,17 +55,17 @@ impl DirectCArgument {
     pub fn abi_argument(&self) -> AbiArgument {
         match self {
             Self::Scalar(value) => AbiArgument::Direct(value.storage.clone().into()),
-            Self::DirectParts { parts, .. } => {
+            Self::DirectParts(parts) => {
                 AbiArgument::Direct(AbiDirectValue::DirectParts(parts.clone()))
             }
-            Self::Indirect { value, .. } => AbiArgument::Indirect(value.clone()),
+            Self::Indirect { value, passing } => AbiArgument::Indirect(value.clone(), *passing),
         }
     }
 
     pub fn value(&self) -> &AbiValue {
         match self {
             Self::Scalar(value) => &value.storage,
-            Self::DirectParts { parts, .. } => parts.value(),
+            Self::DirectParts(parts) => parts.value(),
             Self::Indirect { value, .. } => value,
         }
     }
@@ -96,8 +85,7 @@ impl DirectCReturn {
 }
 
 impl DirectCSignature {
-    /// Reuse the typed call storage and carrier model. C attributes remain in
-    /// this plan, since indirect C parameters are not uniformly Scoop byval.
+    /// Bind the same aggregate plan to typed call storage. Scalar extensions remain C-specific.
     pub fn abi_signature(&self) -> ScoopAbiSignature {
         ScoopAbiSignature::new(
             self.params
@@ -115,22 +103,19 @@ impl DirectCSignature {
             .iter()
             .map(|argument| match argument {
                 DirectCArgument::Scalar(value) => scalar_name(value),
-                DirectCArgument::DirectParts {
-                    parts,
-                    stack_alignment,
-                } => {
+                DirectCArgument::DirectParts(parts) => {
                     let name = parts_name(parts);
-                    match stack_alignment {
+                    match parts.coercion().stack_alignment() {
                         Some(alignment) => format!("{name} alignstack/{alignment}"),
                         None => name,
                     }
                 }
                 DirectCArgument::Indirect { value, passing } => {
                     let kind = match passing {
-                        CIndirectPassing::ByValue { alignment } => {
+                        IndirectPassing::ByValue { alignment } => {
                             format!("byval/{}", alignment.get())
                         }
-                        CIndirectPassing::CallerCopy => "copy-ptr".to_owned(),
+                        IndirectPassing::CallerCopy { .. } => "copy-ptr".to_owned(),
                     };
                     format!("{kind}<{}>", value.storage_type().dump())
                 }

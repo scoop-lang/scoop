@@ -4,9 +4,18 @@ use super::*;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AbiPhysicalParameterOrigin {
     IndirectReturn,
-    DirectArgument { logical_index: usize },
-    DirectArgumentPart { logical_index: usize, part: AbiPart },
-    IndirectArgument { logical_index: usize },
+    DirectArgument {
+        logical_index: usize,
+    },
+    DirectArgumentPart {
+        logical_index: usize,
+        part: AbiPart,
+        stack_alignment: Option<NonZeroU64>,
+    },
+    IndirectArgument {
+        logical_index: usize,
+        passing: crate::IndirectPassing,
+    },
 }
 
 impl AbiPhysicalParameterOrigin {
@@ -15,7 +24,7 @@ impl AbiPhysicalParameterOrigin {
             Self::IndirectReturn => None,
             Self::DirectArgument { logical_index }
             | Self::DirectArgumentPart { logical_index, .. }
-            | Self::IndirectArgument { logical_index } => Some(logical_index),
+            | Self::IndirectArgument { logical_index, .. } => Some(logical_index),
         }
     }
 }
@@ -137,11 +146,15 @@ impl ScoopAbiSignature {
                             AbiPhysicalParameterOrigin::DirectArgumentPart {
                                 logical_index,
                                 part: parts.parts()[part_index],
+                                stack_alignment: parts.coercion().stack_alignment(),
                             },
                             parts.value(),
                         ),
-                        AbiArgument::Indirect(value) => (
-                            AbiPhysicalParameterOrigin::IndirectArgument { logical_index },
+                        AbiArgument::Indirect(value, passing) => (
+                            AbiPhysicalParameterOrigin::IndirectArgument {
+                                logical_index,
+                                passing: *passing,
+                            },
                             value,
                         ),
                     })

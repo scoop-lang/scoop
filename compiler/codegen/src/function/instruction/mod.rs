@@ -61,7 +61,8 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
             | Instruction::IntegerCompareTo { .. }
             | Instruction::IntegerShift { .. }
             | Instruction::IntegerConvert { .. } => self.emit_operator_instruction(instruction),
-            Instruction::MakeAggregate { .. }
+            Instruction::CopyValue { .. }
+            | Instruction::MakeAggregate { .. }
             | Instruction::MakeZstValue { .. }
             | Instruction::ExtractValue { .. } => self.emit_aggregate_instruction(instruction),
             Instruction::HeapLoad { .. }

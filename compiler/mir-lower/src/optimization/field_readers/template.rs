@@ -23,7 +23,11 @@ pub(super) fn prepare(
                     continue;
                 };
                 let [object] = &call.args[..] else { continue };
-                if !is_local(object, function.params.first()?.local) {
+                if !function
+                    .params
+                    .iter()
+                    .any(|param| is_local(object, param.local))
+                {
                     continue;
                 }
                 let Some(getter) = inliner.reader_template(module, target) else {

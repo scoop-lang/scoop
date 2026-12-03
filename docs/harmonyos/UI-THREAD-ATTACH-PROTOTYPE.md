@@ -6,7 +6,9 @@
 
 ## 实现与生命周期
 
-[线程登记辅助函数](../../sysroot/src/scoop.window/native/hmos/thread_attachment.c)使用进程寿命的 `pthread_key` 保存当前线程是否拥有后端创建的 attachment。首次 attach 成功后设置线程值，OS 线程正常返回或调用 `pthread_exit` 时，由 key 析构函数 detach。`pthread_once` 只初始化这一枚 key。
+以下记录描述原型时的行为。现行 iOS 与鸿蒙后端直接使用 [runtime 宿主线程登记](../../runtime/src/thread/foreign.c)，TLAB 的当前寿命见[运行时规范 3.1、3.5](../specs/SCOOP-RUNTIME-SPEC.md)。
+
+原型中的线程登记辅助函数使用进程寿命的 `pthread_key` 保存当前线程是否拥有后端创建的 attachment。首次 attach 成功后设置线程值，OS 线程正常返回或调用 `pthread_exit` 时，由 key 析构函数 detach。`pthread_once` 只初始化这一枚 key。
 
 已经由 bootstrap、其他 managed gateway 或 executable main 登记的线程只被借用，后端不保存它们的所有权。创建 key 或保存线程值失败时报告原生错误并终止；保存失败会先解除本次新建的 attachment。
 
@@ -80,7 +82,7 @@ Gallery 使用仓库外的桌面验证调用复用现有脚本的方法，安装
 
 独立探针在 worker 中写入 C TLS 值 42，再由 pthread key 析构读取。鸿蒙模拟器读到 42；macOS 读到 0。macOS 的 C TLS 在该 pthread key 析构前已被退休，不能直接使用同样的清理方法。
 
-这项实现只登记在 HMOS 的 native sources 中。永久 C 测试由 Linux 宿主的 Rust 测试入口调用；本次 macOS 宿主将同一 C 测试交叉编译到鸿蒙模拟器执行，并另跑原有宿主握手回归。其他平台的清理方式应依据各自 TLS 生命周期选择。
+当时原型只登记在 HMOS 的 native sources 中。原型验收由 Linux 宿主调用 C 测试，macOS 宿主将同一测试交叉编译到鸿蒙模拟器。后续 runtime 将实际 attachment 存入 key，Darwin 与 Linux 均直接运行该回归测试。
 
 ## 产物与真机复采
 

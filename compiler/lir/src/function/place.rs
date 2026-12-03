@@ -60,6 +60,8 @@ pub enum LocalStorage {
     LogicalZst(LogicalZstValue),
     AddressableZst(AddressableZstPlace),
     NonZero(AbiValue),
+    /// A typed binding to the caller-provided sret address. It owns no frame storage.
+    IncomingResult(AbiValue),
 }
 
 impl LocalStorage {
@@ -67,7 +69,14 @@ impl LocalStorage {
         match self {
             Self::LogicalZst(value) => value.representation().storage_type(),
             Self::AddressableZst(place) => place.value().representation().storage_type(),
-            Self::NonZero(value) => value.storage_type(),
+            Self::NonZero(value) | Self::IncomingResult(value) => value.storage_type(),
+        }
+    }
+
+    pub const fn value(&self) -> Option<&AbiValue> {
+        match self {
+            Self::NonZero(value) | Self::IncomingResult(value) => Some(value),
+            Self::LogicalZst(_) | Self::AddressableZst(_) => None,
         }
     }
 

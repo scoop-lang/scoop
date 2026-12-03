@@ -1,4 +1,5 @@
 #import "edit_actions.h"
+#include <scoop_rt.h>
 
 @interface SWIEditMenu : NSObject <UIEditMenuInteractionDelegate>
 @property(nonatomic, weak) SWIView *view;
@@ -48,6 +49,7 @@ static void systemTitles(NSArray<UIMenuElement *> *elements,
                                 !(menu.flags & (1 << (code - 4))))
                               return;
                             menu.selected = YES;
+                            scoop_rt_attach_foreign_thread();
                             menu.callback(menu.context, code);
                           }];
     [actions addObject:action];

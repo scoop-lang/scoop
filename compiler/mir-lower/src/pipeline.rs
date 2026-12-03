@@ -309,6 +309,8 @@ impl Lowerer {
             );
         }
 
+        self.project_closure_snapshots(&mut imported_bodies);
+
         if self.coroutine_elision {
             optimization::inline_suspend_calls(&mut self);
         }

@@ -135,6 +135,8 @@ scan fingerprint 为 `SHA-256(ByteSpan("scoop-scan-v1") || canonical_scan_bytes)
 
 ### 2.3 值类型与装箱
 
+值 receiver 的副本允许按字段保存在寄存器中。其地址一旦可观察，就使用覆盖该观察期的独立方法局部存储。
+
 struct、enum、tuple、数值、Ptr、FunPtr、GCLeafFunPtr 依其静态类型按值存储。提升到 Any 或 interface 时，值存入带原 exact TypeDescriptor 的 managed box；值类型 receiver 使用独立的方法局部副本，不能取得调用方 place 或 box payload 的别名。
 
 runtime 动态拆箱后备对源对象的检查在同一 heap lock 区间内只定位一次：exact size 查询同时确认对象起点，随后复用所得尺寸检查实际 TD 和动态 shape。读取对象头前必须完成对象边界检查；定位结果不得跨 safepoint 保留，类型匹配、整数枚举父类型关系及动态 length／实际分配尺寸检查不变。
@@ -196,6 +198,8 @@ ArrayList、StringBuilder 等普通库类型使用其声明的 class/value 表�
 语言规范 11.19 的编译期 `env` 直接产生普通 Option<String> 常量；None 为零引用，Some 为已有静态 String 引用，包括非 null 的空 String。没有独立 Option 对象、运行期环境查询或初始化分配；该能力已实现，不改变 niche 或 GC ABI。
 
 ### 2.6 Closure 与函数类型
+
+私有环境按实际保留的捕获字段建立 TD、偏移与精确扫描。只读字段的压缩保留捕获快照中的强引用，包括正文未读取的嵌套引用，直到环境不可达。
 
 closure 是普通 managed 对象，捕获值在创建点按语言规定取得并存入不可变字段；含引用的捕获参与精确扫描。它的 TD 保存实际函数类型关系。
 
@@ -417,7 +421,7 @@ release 复用 LIR 中已有的完整本地 TD 或 typed array layout，将确�
 
 普通 nursery refill 可在一次 heap lock 内最多取得四个 block，首块成为当前 TLAB，其余至多三个保存在 mutator 私有储备。每个储备块在锁内完成元数据清零、年轻清单登记和 nursery／committed 容量计入；容量不足时只取仍可容纳的块，不越过当前 nursery 上限。首块成功后，额外储备映射失败不使本次分配失败。当前 TLAB 耗尽时，所属线程可无锁切换到已登记的储备，填完对应元数据视图后才使 cursor 可用；其间无 safepoint，逐对象登记和计数保持。旧代压力在取得一批新块时检查；这与 TLAB 中尚有空间一样是触发粒度，不改变真正分配失败后的 full／OOM 路径。
 
-除 3.9 的只标记片外，collection、退出 managed、callback 返回时同时使当前 TLAB 和所有储备失效；未用储备仍在年轻清单并占用已登记容量，由下一轮收集按空块退役，不能从失效的 native 指针重新发布范围。detach 不遗留所属线程可继续消费的块引用。储备使用 mutator 私有对齐空间，使用当前 32-byte generated prefix，计数仍在 mutator 的 offset 128，不为块储备增加字段或另一种 ABI。moving／minor stress 与 full-only 保留逐块取得的触发策略；普通 debug／release 共用同一规则。
+TLAB 和储备块属于已登记的 mutator。callback 返回时保留尚可分配的范围，供同一 attachment 的下次 managed 入口使用。除 3.9 的只标记片外，collection 在停稳后统一使所有已登记 mutator（包括空闲 NativeSafe 线程）的 TLAB 和储备失效。退出顶层 managed 入口和实际 detach 也使本线程的 TLAB 和储备失效。未使用的块仍计入同一 nursery 上限，由收集器回收。储备使用 mutator 私有对齐空间，使用当前 32-byte generated prefix，计数仍在 mutator 的 offset 128。moving／minor stress 与 full-only 保留逐块取得的触发策略；普通 debug／release 共用同一规则。
 
 进入 collection 时，所有线程的分配状态必须停止使用并与 collector 一致。对象不得在仅部分登记时被扫描；分配失败使用明确的失败出口，不能返回无效对象。
 
@@ -442,6 +446,8 @@ nursery 容量和 collection threshold 是收集触发条件，不是堆空间�
 外部 native 容量可通过 `void scoop_rt_gc_adjust_pressure(int64_t delta)` 提示 GC。适配层直接调用 GC 操作 `scoop_gc_adjust_pressure`，不经过 managed entry、线程 attachment 或收集协议。入口始终 GC-free、无异常、无 managed 分配、无 safepoint、无 TLS／root／handle／pin 访问、不等待 mutator，并发及未 attach 调用合法。首版操作有意为无状态 no-op；不要求维护精确计数、收集阈值、配额或分配失败重试。后续策略只能在原有合法收集决策位置消费提示，不能从通知栈内发起收集。正负 delta 是调用者已提交资源变化的贡献，零无变化；接口不接管资源所有权。
 
 ### 3.2 Safepoint 与机器根
+
+调用槽转发沿用已有 safepoint 协议。由实际持有可扫描槽的帧覆盖其中的引用叶。跨 safepoint 保持部分构造的值时，引用位置须含 null 或有效引用并能恢复搬迁结果。
 
 机器根按 2.8 的紧凑 GC 表发布，LLVM v3 仅在对象生产边界消费。运行时的 frame 访问直接读取已发布 PC 索引与定长根位置；以下 stackmap roots 均指这种实际机器根，静态记录不在每次扫描时重新解码建表。
 
@@ -495,6 +501,8 @@ Windows/amd64 同样保留 RBP frame pointer、禁用 red zone 与破坏遍历�
 
 ### 3.3 精确根集合
 
+复用实参或结果槽时，按其实际 RefScan 发布、恢复调用期间存活的叶，包含异常后继和 NativeBorrowed 返回握手。在外层结果地址无法覆盖这些叶时，先在本帧结果槽完成发布，再交给调用者。
+
 按值快照中只有部分字段跨某个 safepoint 存活时，编译器可独立保活这些引用，后续读取使用搬迁后的字段。整值跨调用传递时覆盖实际实参的所有引用，invoke 的异常后继使用的字段也须可恢复。
 
 Scoop GC 适配层解释已登记的 image／stackmap、线程发布的 managed segment、各类 root frame、活跃异常记录、Context 与 handle，并向 collector 访问器交付真实可更新的槽位。collector 不解析这些根的语言表示或遍历线程根链；适配层复用当前 collection 的冻结 registry，不另行复制根目录。显式 pin／handle 的保活及 pin 计数仍由 GC 管理，线程 pin frame 的枚举由适配层完成。
@@ -538,7 +546,9 @@ NativeSafe 不访问未固定、未受保护的 managed 指针；其冻结栈段
 
 转换可嵌套，按 LIFO 保存与恢复 previous mode、boundary 和精确 anchor。活动与冻结 managed 栈段必须分别可识别；walker 在真实 native boundary 停止，不能跨任意 C frame 反向猜测 managed 栈。
 
-foreign thread 在执行 callback 前 attach；只有 attachment 的拥有者可以在退出全部 managed/native-root frames 后 detach。宿主原生组件可以在线程外层持有 attachment 并供多次 callback 借用；每次 callback 仍按正常规则进入 managed、清理本次根与 Context 并恢复之前的 mode。空闲的已登记 NativeSafe 线程不阻止 GC 停稳。外层拥有者在其生命周期结束或 OS 线程正常退出时 detach，普通 executable 仍须满足第 7 章的 shutdown 条件；bootstrap 与 callback 只解除它们自己新建的临时 attachment。线程栈范围必须与当前实际映射一致；可增长的栈由该线程在同步边界发布有效范围，collector 使用已发布快照。
+foreign thread 在执行 callback 前 attach。宿主调用 `scoop_rt_attach_foreign_thread()`，只有返回 true 时才取得新登记的所有权。返回 false 表示借用现有登记，包含 executable main、bootstrap 和外层 callback。每次 callback 仍独立进入 managed、清理本次根与 Context 并恢复之前的 mode。空闲的 NativeSafe 线程不阻止 GC 停稳。
+
+拥有者在退出全部 managed/native-root frames 后可调用 `scoop_rt_detach_foreign_thread()` 提前解除。在 POSIX 上，runtime 用一个进程寿命的 pthread key 保存该线程拥有的实际 attachment。线程正常返回或调用 `pthread_exit` 时，由 key 析构函数使用传入的状态解除登记，即使 OS 已清理编译器 TLS。其他 pthread 析构函数若在此之前交付 callback 或再次调用宿主挂接接口，复用 key 中尚存的登记并恢复其 TLS 绑定。显式 detach 先清除 key，再退役和释放登记。Windows 宿主须显式 detach。bootstrap 与未预先登记的第三方 callback 各自临时挂接并在本次收尾后解除。普通 executable 在 shutdown 前须按第 7 章结束外部线程登记。线程栈范围必须与当前实际映射一致；可增长的栈由该线程在同步边界发布有效范围，collector 使用已发布快照。
 
 **NativeSafe 发布与返回**
 

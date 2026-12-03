@@ -23,16 +23,16 @@ impl WireEncode for ByteOrder {
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum ScoopAbiClassifier {
-    ScalarInterfaceAndSmallValueParts,
-    Win64CallerCopyAndIndirectInterfaceResult,
+    TargetAggregateParts,
+    Win64AggregatePartsAndIndirectInterfaceResult,
 }
 
 impl WireEncode for ScoopAbiClassifier {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        // Versions 14/15 pack mutually exclusive coroutine values into frame slots.
+        // Versions 16/17 encode target aggregate passing, spill and caller-copy alignment.
         encoder.unsigned(match self {
-            Self::ScalarInterfaceAndSmallValueParts => 14,
-            Self::Win64CallerCopyAndIndirectInterfaceResult => 15,
+            Self::TargetAggregateParts => 16,
+            Self::Win64AggregatePartsAndIndirectInterfaceResult => 17,
         })
     }
 }

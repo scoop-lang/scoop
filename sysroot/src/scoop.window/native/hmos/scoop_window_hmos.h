@@ -22,11 +22,6 @@ void *scoop_window_hmos_event_loop(void *connection);
 int32_t scoop_window_hmos_claim_renderer(void *connection, void *renderer);
 void scoop_window_hmos_release_renderer(void *connection, void *renderer);
 
-/* Keep this native host thread registered across callbacks. A new attachment
- * belongs to the backend until pthread exit; an existing attachment is
- * borrowed. */
-void scoop_window_hmos_ensure_thread_attachment(void);
-
 #ifdef __cplusplus
 }
 #endif

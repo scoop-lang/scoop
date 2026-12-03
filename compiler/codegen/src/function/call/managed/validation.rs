@@ -44,7 +44,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                     scoop_lir::AbiArgument::Direct(_)
                 ) | (
                     scoop_lir::AbiCallArgument::Indirect(_),
-                    scoop_lir::AbiArgument::Indirect(_)
+                    scoop_lir::AbiArgument::Indirect(..)
                 )
             );
             let argument_ty = self

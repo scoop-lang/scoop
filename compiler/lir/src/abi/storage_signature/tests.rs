@@ -54,7 +54,13 @@ fn provider_sysv_sret_and_register_exhaustion_keep_the_recorded_indirect_argumen
     // The mixed aggregate spills as a whole; the following Double stays direct.
     let mut arguments = vec![Argument::direct(integer).unwrap(); 5];
     arguments.extend([
-        Argument::indirect(mixed).unwrap(),
+        Argument::indirect(
+            mixed,
+            crate::IndirectPassing::ByValue {
+                alignment: std::num::NonZeroU64::new(8).unwrap(),
+            },
+        )
+        .unwrap(),
         Argument::direct(float).unwrap(),
     ]);
     let provider = canonical(arguments, Return::indirect(large).unwrap());
@@ -67,7 +73,7 @@ fn provider_sysv_sret_and_register_exhaustion_keep_the_recorded_indirect_argumen
     let bound = AbiStorageSignature { arguments, result }
         .bind(&provider, CallingConvention::Cdecl)
         .unwrap();
-    assert!(matches!(bound.arguments()[5], AbiArgument::Indirect(_)));
+    assert!(matches!(bound.arguments()[5], AbiArgument::Indirect(..)));
     assert!(matches!(
         bound.arguments()[6],
         AbiArgument::Direct(AbiDirectValue::Scalar(_))

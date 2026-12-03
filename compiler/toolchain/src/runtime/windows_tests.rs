@@ -21,6 +21,7 @@ fn windows_runtime_primitives_support_real_parallel_workers() {
         "tests/platform_primitives_test.c",
         &[
             "src/thread.c",
+            "src/thread/foreign.c",
             "src/gc/mutator.c",
             "src/gc/mark_pool.c",
             "src/gc/mark_queue.c",

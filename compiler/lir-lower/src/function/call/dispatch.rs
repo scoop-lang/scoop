@@ -17,6 +17,7 @@ impl FunctionLowerer<'_> {
         callee: mir::DispatchCallee,
         receiver: &mir::Expr,
         arguments: &[mir::Expr],
+        result_slot: Option<lir::LocalId>,
     ) -> StorageResult<lir::Value> {
         let (mut signature, effect) = match callee {
             mir::DispatchCallee::User(id) => (
@@ -89,7 +90,7 @@ impl FunctionLowerer<'_> {
         };
         let destination = self.dispatch_destination(table, kind, slot, effect);
         let args = std::iter::once(receiver).chain(arguments).collect();
-        self.finish_indirect(destination, args, &signature)
+        self.emit_non_native_call_with_signature(destination, &signature, args, result_slot)
     }
 
     fn interface_call_receiver<'e>(
@@ -120,6 +121,7 @@ impl FunctionLowerer<'_> {
         receiver: &mir::Expr,
         arguments: &[mir::Expr],
         result_ty: &mir::Type,
+        result_slot: Option<lir::LocalId>,
     ) -> StorageResult<lir::Value> {
         let key = abi::plans::FunctionExecution::new(
             self.module,
@@ -163,6 +165,6 @@ impl FunctionLowerer<'_> {
             }
         };
         let args = std::iter::once(receiver).chain(arguments).collect();
-        self.finish_indirect(destination, args, &signature)
+        self.emit_non_native_call_with_signature(destination, &signature, args, result_slot)
     }
 }

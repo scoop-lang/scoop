@@ -135,7 +135,7 @@ impl AbiCallArgument {
 pub enum AbiArgument {
     ElidedZst(AbiZst),
     Direct(AbiDirectValue),
-    Indirect(AbiValue),
+    Indirect(AbiValue, crate::IndirectPassing),
 }
 
 impl AbiArgument {
@@ -143,7 +143,7 @@ impl AbiArgument {
         match self {
             Self::ElidedZst(value) => value.storage_type(),
             Self::Direct(value) => value.storage_type(),
-            Self::Indirect(value) => value.storage_type(),
+            Self::Indirect(value, _) => value.storage_type(),
         }
     }
 
@@ -151,7 +151,7 @@ impl AbiArgument {
         match self {
             Self::ElidedZst(value) => value.scan(),
             Self::Direct(value) => value.scan(),
-            Self::Indirect(value) => value.scan(),
+            Self::Indirect(value, _) => value.scan(),
         }
     }
 
@@ -159,7 +159,7 @@ impl AbiArgument {
         match self {
             Self::ElidedZst(_) => None,
             Self::Direct(value) => Some(value.value()),
-            Self::Indirect(value) => Some(value),
+            Self::Indirect(value, _) => Some(value),
         }
     }
 
@@ -167,7 +167,7 @@ impl AbiArgument {
         match self {
             Self::ElidedZst(_) => 0,
             Self::Direct(value) => value.parameter_count(),
-            Self::Indirect(_) => 1,
+            Self::Indirect(..) => 1,
         }
     }
 
@@ -176,7 +176,7 @@ impl AbiArgument {
     }
 
     pub const fn is_indirect(&self) -> bool {
-        matches!(self, Self::Indirect(_))
+        matches!(self, Self::Indirect(..))
     }
 }
 

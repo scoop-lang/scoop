@@ -22,7 +22,7 @@ const DARWIN: TargetLayoutDescription = TargetLayoutDescription {
     object_target: ObjectTargetProfileV1::MachOAarch64,
     architecture: TargetArchitecture::Aarch64,
     procedure_abi: ProcedureAbi::DarwinAarch64,
-    scoop_abi_classifier: ScoopAbiClassifier::ScalarInterfaceAndSmallValueParts,
+    scoop_abi_classifier: ScoopAbiClassifier::TargetAggregateParts,
     exception_model: TargetExceptionModelV1::ItaniumDwarf,
     byte_order: ByteOrder::Little,
     scalar_layouts: SCALARS,

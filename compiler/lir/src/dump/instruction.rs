@@ -310,6 +310,11 @@ pub(super) fn dump_instruction(
             value.representation().layout().alignment(),
             value.representation().storage_type().dump()
         )),
+        Instruction::CopyValue { out, value } => buf.push_str(&format!(
+            "    t{} = copy {}\n",
+            out.into_raw(),
+            value_name(*value)
+        )),
         Instruction::MakeAggregate { out, elements } => {
             let elements: Vec<String> = elements.iter().map(|e| value_name(*e)).collect();
             buf.push_str(&format!(

@@ -1,0 +1,41 @@
+schema = 1
+name = "value-captures"
+root = "program.scoop"
+inputs = ["program.scoop", "inspect.py"]
+tools = ["scoop", "python"]
+when = { os = ["darwin", "linux", "windows"] }
+tags = ["optimization", "values", "gc", "compiler-correctness"]
+
+variants = [{ name = "debug", vars = {profile = "debug"} }, { name = "release", vars = {profile = "release"} }]
+
+[[steps]]
+name = "build"
+argv = ["${scoop}", "--enable-gc-stress", "build", {each = "${link_args}"}, "${root}", "--profile", "${profile}", "--sysroot", "${sysroot}", "--cache-dir", "${cache}", "--target-dir", "${work}/target", "--emit", "all", "--dump-dir", "${work}/dump", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "inspect"
+argv = ["${python}", "${fixture}/inspect.py", "${work}/dump/${build.result.root.identity}/mir.txt", "${profile}"]
+exit = 0
+stdout = ""
+stderr = ""
+
+[[steps]]
+name = "moving"
+argv = ["${build.result.output}"]
+env = {SCOOP_GC_STRESS_MOVE = "1"}
+exit = 0
+stdout = "capture snapshots\n"
+stderr = ""
+
+[[steps]]
+name = "minor"
+argv = ["${build.result.output}"]
+env = {SCOOP_GC_STRESS_MINOR = "1"}
+exit = 0
+stdout = "capture snapshots\n"
+stderr = ""

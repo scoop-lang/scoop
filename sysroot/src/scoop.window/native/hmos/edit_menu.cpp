@@ -1,4 +1,5 @@
 #include "overlay.h"
+#include <scoop_rt.h>
 #include <algorithm>
 #include <cerrno>
 
@@ -21,6 +22,7 @@ public:
     if (menu && menu->callback && menu->window && menu->shown &&
         !menu->activated && (menu->flags & (1 << (role - 4)))) {
       menu->activated = true;
+      scoop_rt_attach_foreign_thread();
       menu->callback(menu->context, role);
     }
   }

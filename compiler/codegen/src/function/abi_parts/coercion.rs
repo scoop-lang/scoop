@@ -92,6 +92,9 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
         let scoop_lir::AbiDirectValue::DirectParts(parts) = plan else {
             return Ok(value);
         };
+        if let Some(raw) = self.direct_results.get(&(value, parts.coercion())) {
+            return Ok(*raw);
+        }
         let values = self.outgoing_parts(parts, value)?;
         if values.len() == 1 {
             return Ok(values[0]);
@@ -115,24 +118,32 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
     }
 
     pub(in crate::function) fn decode_direct_result(
-        &self,
+        &mut self,
         plan: &scoop_lir::AbiDirectValue,
         value: BasicValueEnum<'ctx>,
     ) -> Result<BasicValueEnum<'ctx>, CodegenError> {
         let scoop_lir::AbiDirectValue::DirectParts(parts) = plan else {
             return Ok(value);
         };
-        if parts.parts().len() == 1 {
-            return self.value_from_parts(parts, &[value]);
+        let values = if parts.parts().len() == 1 {
+            vec![value]
+        } else {
+            (0..parts.parts().len())
+                .map(|i| {
+                    self.builder
+                        .build_extract_value(value.into_struct_value(), i as u32, "return_part")
+                        .map_err(|e| {
+                            CodegenError::backend(format!("extract return carrier: {e}"), e)
+                        })
+                })
+                .collect::<Result<Vec<_>, _>>()?
+        };
+        let logical = self.value_from_parts(parts, &values)?;
+        if !parts.value().scan().contains_reference() {
+            self.direct_results
+                .insert((logical, parts.coercion()), value);
         }
-        let values = (0..parts.parts().len())
-            .map(|i| {
-                self.builder
-                    .build_extract_value(value.into_struct_value(), i as u32, "return_part")
-                    .map_err(|e| CodegenError::backend(format!("extract return carrier: {e}"), e))
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-        self.value_from_parts(parts, &values)
+        Ok(logical)
     }
 
     fn zero_coercion_storage(

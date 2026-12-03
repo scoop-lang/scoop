@@ -6,7 +6,12 @@ pub(super) fn assign_safepoint_identities(
     function: &mut lir::Function,
     pending: &PendingSafepointSites,
 ) {
-    let block_order = canonical_reverse_postorder(function);
+    let block_order = function.reverse_postorder();
+    assert_eq!(
+        block_order.len(),
+        function.blocks.len(),
+        "unreachable LIR blocks must be pruned before safepoint identity assignment"
+    );
     let owner = function.callable_body.id();
     let mut ordinals = BTreeMap::<lir::SafepointSiteRole, usize>::new();
     let mut consumed = HashSet::new();
@@ -38,41 +43,6 @@ pub(super) fn assign_safepoint_identities(
 
     function.safepoints = lir::SafepointIdentities::checked(identities)
         .expect("canonical safepoint sites and runtime ids are unique within one function");
-}
-
-fn canonical_reverse_postorder(function: &lir::Function) -> Vec<lir::BlockId> {
-    let mut visited = vec![false; function.blocks.len()];
-    let mut postorder = Vec::with_capacity(function.blocks.len());
-    let mut stack = vec![(function.entry, false)];
-    while let Some((block, expanded)) = stack.pop() {
-        let index = arena_index(block);
-        if expanded {
-            postorder.push(block);
-            continue;
-        }
-        if visited[index] {
-            continue;
-        }
-        visited[index] = true;
-        stack.push((block, true));
-        let successors = semantic_successors(&function.blocks[block]);
-        stack.extend(
-            successors
-                .into_iter()
-                .rev()
-                .map(|successor| (successor, false)),
-        );
-    }
-    assert!(
-        visited.into_iter().all(|reachable| reachable),
-        "unreachable LIR blocks must be pruned before safepoint identity assignment"
-    );
-    postorder.reverse();
-    postorder
-}
-
-fn semantic_successors(block: &lir::BasicBlock) -> Vec<lir::BlockId> {
-    block.terminator.successors().collect()
 }
 
 #[cfg(test)]

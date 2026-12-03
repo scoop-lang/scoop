@@ -133,12 +133,10 @@ const ScoopItableEntryV1 *scoop_rt_itable_find(
 const void *const *scoop_rt_itable_lookup(const ScoopTypeDescriptor *obj_td,
                                           const ScoopTypeDescriptor *iface_td);
 
-/* Foreign thread registration (runtime spec 3.5 / 7). A foreign
- * thread must attach before any later managed callback entry. The return
- * value is true only when this call created the attachment; nested users
- * must detach only when they own that true result. A newly attached foreign
- * thread starts in native-safe mode and cannot execute managed code until a
- * callback gateway performs the managed transition. */
+/* Register a native host thread across callbacks (runtime spec 3.5 / 7).
+ * True creates an owned, native-safe attachment. False borrows an existing
+ * one. Only its owner may detach, after all managed entries have returned.
+ * POSIX also detaches an owned attachment on normal thread exit. */
 bool scoop_rt_attach_foreign_thread(void);
 void scoop_rt_detach_foreign_thread(void);
 

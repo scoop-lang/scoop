@@ -229,7 +229,7 @@ fn windows_environments_keep_distinct_identity_and_seh_frame_recovery() {
         );
         assert_eq!(
             profile.contract().scoop_abi_classifier(),
-            scoop_lir::ScoopAbiClassifier::Win64CallerCopyAndIndirectInterfaceResult
+            scoop_lir::ScoopAbiClassifier::Win64AggregatePartsAndIndirectInterfaceResult
         );
         assert_eq!(
             profile.object_target().unwind_image(),

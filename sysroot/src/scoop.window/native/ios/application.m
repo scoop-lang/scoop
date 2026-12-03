@@ -1,5 +1,6 @@
 #import "window.h"
 #include <math.h>
+#include <scoop_rt.h>
 #include <time.h>
 
 SWEventHeader swi_input_header(SWIScene *scene, int32_t kind) {
@@ -39,18 +40,18 @@ static void wake(SWIApplication *application) {
 }
 @end
 
-static void deliver(void *info) {
+static void deliverStage(void *info, int32_t stage) {
   SWIApplication *app = (__bridge SWIApplication *)info;
-  if (app.callback && !app.callback(app.context, 0))
-    [NSException raise:NSInternalInconsistencyException
-                format:@"Scoop window event handler failed"];
+  if (app.callback) {
+    scoop_rt_attach_foreign_thread();
+    if (!app.callback(app.context, stage))
+      [NSException raise:NSInternalInconsistencyException
+                  format:@"Scoop window %@ handler failed", stage ? @"deadline" : @"event"];
+  }
 }
-static void deadline(CFRunLoopTimerRef timer, void *info) {
-  SWIApplication *app = (__bridge SWIApplication *)info;
-  if (app.callback && !app.callback(app.context, 1))
-    [NSException raise:NSInternalInconsistencyException
-                format:@"Scoop window deadline handler failed"];
-}
+
+static void deliver(void *info) { deliverStage(info, 0); }
+static void deadline(CFRunLoopTimerRef timer, void *info) { deliverStage(info, 1); }
 
 int32_t scoop_window_is_main_thread(void) { return NSThread.isMainThread; }
 

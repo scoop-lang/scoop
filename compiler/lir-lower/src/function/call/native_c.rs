@@ -7,6 +7,7 @@ impl FunctionLowerer<'_> {
         receiver: &mir::Expr,
         call_mode: scoop_identity::CAbiCallMode,
         arguments: &[mir::Expr],
+        result_slot: Option<lir::LocalId>,
     ) -> StorageResult<lir::Value> {
         let callee = self.lower_expr(receiver)?;
         let native_type = &self.module.function_types[function_type];
@@ -31,7 +32,8 @@ impl FunctionLowerer<'_> {
             },
             call_mode,
         );
-        let result = self.emit_native_call_with_signature(destination, &signature, args)?;
+        let result =
+            self.emit_native_call_with_signature(destination, &signature, args, result_slot)?;
         Ok(self.restore_c_value(&native_type.return_type, result))
     }
 
@@ -41,6 +43,7 @@ impl FunctionLowerer<'_> {
         parameter_types: &[mir::Type],
         result: &scoop_identity::ExternResult<mir::Type>,
         args: Vec<lir::Value>,
+        result_slot: Option<lir::LocalId>,
     ) -> StorageResult<lir::Value> {
         let result_ty = result.native_type();
         let args = args
@@ -61,15 +64,32 @@ impl FunctionLowerer<'_> {
         match call_plan {
             lir::CAbiCallPlan::Direct(signature) => {
                 let signature = signature.abi_signature();
-                let result = self.emit_native_call_with_signature(destination, &signature, args)?;
+                let result = self.emit_native_call_with_signature(
+                    destination,
+                    &signature,
+                    args,
+                    result_slot,
+                )?;
                 Ok(self.restore_c_value(result_ty, result))
             }
             lir::CAbiCallPlan::StorageBridge { .. } => {
                 let mut bridge_args = Vec::with_capacity(args.len());
                 for (value, ty) in args.into_iter().zip(parameter_types) {
                     let ty = self.c_storage_type(ty);
-                    let local = self.new_hidden_local(ty)?;
-                    self.push(lir::Instruction::Store { local, value });
+                    // The generated bridge copies from const storage before calling C.
+                    let local = match value {
+                        lir::Value::Local(local)
+                            if self.locals[local].ty() == &ty
+                                && self.argument_slots.stable(local) =>
+                        {
+                            local
+                        }
+                        _ => {
+                            let local = self.new_hidden_local(ty)?;
+                            self.push(lir::Instruction::Store { local, value });
+                            local
+                        }
+                    };
                     bridge_args.push(lir::Value::CArgumentStorage(
                         lir::CArgumentStorage::address_of(local),
                     ));
@@ -101,7 +121,7 @@ impl FunctionLowerer<'_> {
             );
             Some(storage)
         };
-        let errno = self.emit_native_call_with_signature(destination, signature, args)?;
+        let errno = self.emit_native_call_with_signature(destination, signature, args, None)?;
         let value = match storage {
             Some(storage) => self.restore_c_value(native, lir::Value::Local(storage)),
             None => self.unit_value(),

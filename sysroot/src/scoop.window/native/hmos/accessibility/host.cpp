@@ -1,4 +1,5 @@
 #include "host.h"
+#include <scoop_rt.h>
 #include <atomic>
 #include <cerrno>
 #include <climits>
@@ -137,6 +138,7 @@ int32_t Host::dispatchFor(const std::string &name,
       if (closed || name.empty() || instance != name)
         return 4;
     }
+    scoop_rt_attach_foreign_thread();
     return body();
   }
   auto request = std::make_shared<Request>();

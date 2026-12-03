@@ -106,6 +106,9 @@ fn odr_callable_abi_retains_nominal_identity_and_reference_scan() {
                     scan,
                 )
                 .unwrap(),
+                crate::IndirectPassing::ByValue {
+                    alignment: std::num::NonZeroU64::new(8).unwrap(),
+                },
             ));
             module.functions[0].signature = ScoopAbiSignature::new(
                 arguments,

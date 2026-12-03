@@ -218,6 +218,8 @@ alias只建立名称、declared visibility、source origin与导出实体，不�
 
 ### 3.3 参数传递、receiver 与 `this`
 
+实参按 §8.5.3 在各自的求值点形成快照。若后续实参经指针修改先前实参的来源，callee 仍收到先前的值。对同一个值传两次，各自可观察的形参存储独立。
+
 Scoop 的源码函数/方法调用一律是 **pass-by-value**：每个实参表达式求值一次，再以所得值初始化 callee 中不可重新绑定的形参 binding。这条规则不按 value type / reference type 分叉：
 
 - 实参为 value type 时，被复制的是完整值；callee 不获得调用方 binding/place 的别名。
@@ -363,6 +365,8 @@ val s1 = (42,)                              // 1 元 tuple，类型 (Int,)
 
 ### 4.4 值类型通用规则
 
+按值复制规定各存储字段的可观察值。实现可以复用已求得的字段、寄存器或私有槽。引用字段指向原对象，后续访问该对象的可变状态、计算 getter 或原子操作时，在其各自求值点执行。
+
 以下规则适用于 struct、enum、tuple 三者。
 
 #### 4.4.1 不可变性
@@ -412,6 +416,8 @@ struct Point(val x: Int, val y: Int) : Describable {
 - 值类型在类型系统上也是 `Nothing` 的父类型；向 `Nothing` 的检查与转换遵守 3.1，不会成功产生一个底类型值。
 
 ### 4.5 副本更新表达式
+
+构造新值时可以复用旧快照中未更新的字段。可能抛出的更新表达式在正常完成后才发布赋值，异常后继仍能观察旧 binding。
 
 副本更新表达式基于一个既有struct值创建“修改了部分字段”的新值：
 
@@ -898,7 +904,7 @@ lambda 参与重载决议时，每个候选独立提供自己的期望函数类�
 - closure、匿名函数与局部函数只允许捕获外层 `val`、参数、接收者 `this` 及其他**不可重新绑定**的 binding；对外层 `var` 的读取或写入都是编译错误。Scoop 已有显式 `val`，因此本规则不额外引入 Java 式“effectively final”流分析：需要捕获时应先显式绑定为 `val`。
 - `this` 是 3.3 定义的隐含不可变参数，与显式参数使用同一条按值捕获规则：value-type `this` 复制完整值，ref-type `this` 复制 ref value。两者都不保留调用方 receiver binding/place；复制 ref value 不会复制其指向的对象。8.1.2 限制跨 receiver function 边界的隐式名称绑定，允许显式外层 receiver 捕获，不能按最终捕获列表一律拒绝外层 `this`。
 - 上述“外层 `var`”特指 callable body 中作为自由变量引用的外层**词法局部 binding**。顶层/object 属性按其 global/singleton storage 访问；class 可变属性则通过被捕获的 `this` 或其他显式引用对象访问，二者都不会把局部 `var` 隐式提升成 cell。
-- capture 一律按值发生在函数值创建时：引用类型复制引用，值类型复制完整值并直接内联保存于 closure environment，不为 captured value type 隐式生成 identity-bearing box、shared cell 或 `Any` 装箱。
+- 函数值创建时按值捕获当时的快照。私有环境可保存正文需要的存储字段，并保持快照中所有嵌套 managed 引用在闭包可达期间的强可达性。getter、原子访问与引用对象状态的读取仍在调用正文时执行。按值捕获使用普通值存储。
 - captured `val` 本身不能重新绑定；若其值是带可变状态的引用对象，仍可按该对象公开的普通成员规则修改 referent。需要多个 closure 共享可变状态时，程序必须显式捕获这样的引用对象；编译器不把局部 `var` 隐式提升成引用对象。
 - capture 会把复制进 environment 的引用和值延长到 closure 不再可达；其中嵌套的 managed 引用由 GC 按字段类型递归扫描。
 局部命名函数与普通函数使用相同的声明语法，并按上述规则捕获外层不可变 binding。局部函数名在其自身 body 及声明之后的词法作用域可见，因此允许直接递归；声明之前不可见，互相递归不能依赖后声明函数的前向可见性。局部函数可以直接调用，也可以通过 `::name` 取得函数值。
@@ -1125,6 +1131,8 @@ public fun <T : ref> contextOrNone(): Option<T>
 `{ ... }` 与显式 `suspend { ... }` 都可以占据尾随位置，后者可写为 `f(...) suspend { ... }` 或 `f suspend { ... }`。未显式指定效果的 lambda 按 8.1.2 采用期望类型的挂起性。既有非 lambda 的 infix 调用、copy-update 块、控制结构块与 lambda body 的边界均须保留。
 
 #### 8.5.3 求值顺序与调用处实例化
+
+在 `f(x, changeX())` 中，后一个实参对 `x` 的可写别名所作的修改可随后观察，第一个实参则采用修改前的快照。后续实参抛出时，调用不会进入目标函数。
 
 一次已经选定目标的调用严格执行：
 
@@ -3549,6 +3557,8 @@ fun closeErrorCode(fd: Int): Int {
 
 ### 13.5 `@CLayout`
 
+具体化后的嵌套和泛型 struct 使用其实际字段布局。无托管引用且具有相同 C 内存表示的聚合，在等价物理签名位置按目标 C ABI 传递，见 §13.8、§14.2。
+
 ```
 annotation class CLayout(val aligned: Long = 0L, val packed: Long = 0L)
 ```
@@ -3571,11 +3581,15 @@ annotation class ThreadLocal
 
 ### 13.7 值副本与可寻址存储
 
+同一 binding 的地址在可观察期内稳定。只在部分控制流取址时，可在该路径上首次需要地址时物化快照。对值类型 `this` 取址也须提供与调用方独立的可写方法局部存储。
+
 struct、enum 和 tuple 按值复制。对两个已经复制的值分别取址时，每个副本都有独立的存储。将其中一个副本的地址传给可写 FFI 后，对这个副本的读取应当反映实际写入，另一个副本保留复制时的值。取址、指针生命周期和 FFI 操作遵守 §13.3、§13.10 和 §13.11 的规则。
 
 值字段含有 class 引用时，复制该字段会得到指向同一对象的引用。例如 `val` 字段保存 `AtomicInt` 时，各个副本都访问同一原子对象。每次 load、store 和读改写操作遵守该次调用指定的内存序。
 
 ### 13.8 FFI ABI
+
+C 调用先按声明作合法的 C 值投影，再按完整签名分类。影响传法的前序参数包含隐藏结果指针。普通 Scoop 聚合复用目标分类算法时仍按自身布局存储，FFI 可用类型遵循本节规则。
 
 Swift `@c` 导出采用本节既有 C ABI，见 12.2.5；Swift native calling convention、mangled symbol 和 `.swiftmodule` 不是新的 FFI ABI。Swift 自身的 ARC、类型 metadata 或错误表示不成为 Scoop runtime 对象或 GC 扫描数据。
 
@@ -3836,7 +3850,7 @@ Scoop ABI extern 调用是同步借用边界：
 - 调用点不要求 unsafe context，除非声明显式带 `@Unsafe`；
 - native callee 不得把 Scoop 异常展开回 managed caller；违反时终止进程。源码可见失败由 managed wrapper 在 native 返回后抛出。
 
-Scoop ABI extern 的参数与返回值使用普通 Scoop typed ABI，不经过 C ABI storage bridge。普通引用仍为单个 managed pointer；interface 及其 niche enum 按 object、itab 两个分量传参和返回，只有 object 是 managed root。size 不超过 16 bytes、alignment 不超过 8 的 GC-free struct／tuple／tagged enum 按实现规范 2.4 的目标分类使用 DirectParts；其余非空 aggregate 与异常记录继续使用 caller-owned exact storage。间接返回 storage 位于源码参数之前；Unit 返回 machine void，其他 ZST 只保留求值和 typed identity，不传 payload。native shim 必须按实际 carrier 和 physical signature 实现，不能假定同形 C struct 自动兼容。
+Scoop ABI extern 使用普通 Scoop typed ABI。普通引用用单个 managed pointer。interface 及其 niche 以 object、itab 传参，Win64 以间接存储返回这两个分量，其他已支持目标直接返回，只有 object 是 managed root。非零且无托管引用的 struct／tuple／tagged enum 按其实际存储布局和完整签名采用目标聚合分类。ARM64 优先识别一至四个同精度浮点成员的 HFA，大普通聚合传私有副本地址。SysV AMD64 的 MEMORY 参数由调用栈按值承载。Win64 的普通聚合仅在 1、2、4、8 字节时用整数传递，其余传至少 16 字节对齐的副本地址。间接结果使用调用者提供的结果地址。Unit 返回 machine void，其他 ZST 保留求值和类型身份。完整参数及结果规则见实现规范 §2.4。
 
 这里的 Scoop ABI 仍是普通、单次进入并在返回前完成的 FFI 调用约定，不是 8.2 所述挂起函数的 hidden continuation ABI。`abi = "scoop"` 不放宽 `@Extern` 与 `suspend` 的互斥规则，也不提供自动 continuation / callback wrapper。
 

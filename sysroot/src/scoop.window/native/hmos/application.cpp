@@ -1,4 +1,5 @@
 #include "window.h"
+#include <scoop_rt.h>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -39,7 +40,7 @@ void swh_emit(SWHWindow *window, int32_t kind) {
 }
 static void deliver(SWHApplication *app, int stage) {
   if (app->callback) {
-    scoop_window_hmos_ensure_thread_attachment();
+    scoop_rt_attach_foreign_thread();
     if (!app->callback(app->context, stage))
       swh_failure("unhandled application callback failure");
   }

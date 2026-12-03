@@ -45,7 +45,7 @@ diagnostics = []
 
 [[steps]]
 name = "consumer-abi"
-argv = ["${python}", "${fixture}/../inspect_abi.py", "consumer", "${work}/dump/${consumer.result.root.identity}", "${work}/consumer.abi.txt"]
+argv = ["${python}", "${fixture}/../inspect_abi.py", "consumer", "${work}/dump/${consumer.result.root.identity}", "${work}/consumer.abi.txt", "${target_facts.arch}"]
 exit = 0
 stdout = ""
 stderr = ""

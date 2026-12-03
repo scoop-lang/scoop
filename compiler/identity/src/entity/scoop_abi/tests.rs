@@ -20,7 +20,12 @@ fn passing_constructors_reject_wrong_size_and_shape() {
         Err(ScoopAbiError::ExpectedNonZeroSize)
     );
     assert_eq!(
-        ScoopAbiArgument::indirect(scalar),
+        ScoopAbiArgument::indirect(
+            scalar,
+            crate::IndirectPassing::ByValue {
+                alignment: std::num::NonZeroU64::new(8).unwrap()
+            }
+        ),
         Err(ScoopAbiError::PassingShapeMismatch)
     );
     assert_eq!(
@@ -38,7 +43,12 @@ fn interface_results_admit_indirect_storage_without_changing_argument_shape() {
         Ok(ScoopAbiReturn::Indirect(interface))
     );
     assert_eq!(
-        ScoopAbiArgument::indirect(interface),
+        ScoopAbiArgument::indirect(
+            interface,
+            crate::IndirectPassing::ByValue {
+                alignment: std::num::NonZeroU64::new(8).unwrap()
+            }
+        ),
         Err(ScoopAbiError::PassingShapeMismatch)
     );
     for size in [0, 8, 24] {

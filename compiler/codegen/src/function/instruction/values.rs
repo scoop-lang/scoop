@@ -88,7 +88,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                                 })?
                         }
                         (
-                            scoop_lir::AbiArgument::Indirect(value),
+                            scoop_lir::AbiArgument::Indirect(value, _),
                             scoop_lir::AbiArgumentLocation::Parameter(physical_index),
                         ) => {
                             let physical_index = u32::try_from(physical_index).map_err(|cause| {

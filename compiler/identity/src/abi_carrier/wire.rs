@@ -89,6 +89,8 @@ impl WireDecode for AbiPart {
 }
 impl WireEncode for AbiCoercion {
     fn encode(&self, e: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
+        e.array(2)?;
+        e.unsigned(self.stack_alignment().map_or(0, NonZeroU64::get))?;
         e.array(self.parts().len() as u64)?;
         for part in self.parts() {
             part.encode(e)?;
@@ -96,11 +98,56 @@ impl WireEncode for AbiCoercion {
         Ok(())
     }
 }
+
 impl WireDecode for AbiCoercion {
     fn decode(d: &mut Decoder<'_>) -> Result<Self, WireError> {
-        match d.array()? {
-            1 => Ok(Self::One(AbiPart::decode(d)?)),
-            2 => Ok(Self::Two([AbiPart::decode(d)?, AbiPart::decode(d)?])),
+        expect_array(d, 2)?;
+        let alignment = d.unsigned()?;
+        match (alignment, d.array()?) {
+            (0, 1) => Ok(Self::One(AbiPart::decode(d)?)),
+            (0, 2) => Ok(Self::Two([AbiPart::decode(d)?, AbiPart::decode(d)?])),
+            (8 | 16, 1) => {
+                let part = AbiPart::decode(d)?;
+                if !matches!(
+                    part.carrier(),
+                    AbiCarrier::Array {
+                        element: AbiArrayElement::F32 | AbiArrayElement::F64,
+                        ..
+                    }
+                ) {
+                    return Err(invalid(d));
+                }
+                Ok(Self::StackAligned {
+                    part,
+                    alignment: NonZeroU64::new(alignment).unwrap(),
+                })
+            }
+            _ => Err(invalid(d)),
+        }
+    }
+}
+
+impl WireEncode for IndirectPassing {
+    fn encode(&self, e: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
+        e.array(2)?;
+        e.unsigned(match self {
+            Self::ByValue { .. } => 1,
+            Self::CallerCopy { .. } => 2,
+        })?;
+        e.unsigned(self.alignment().get())
+    }
+}
+
+impl WireDecode for IndirectPassing {
+    fn decode(d: &mut Decoder<'_>) -> Result<Self, WireError> {
+        expect_array(d, 2)?;
+        let tag = d.unsigned()?;
+        let alignment = NonZeroU64::new(d.unsigned()?)
+            .filter(|a| a.is_power_of_two())
+            .ok_or_else(|| invalid(d))?;
+        match tag {
+            1 => Ok(Self::ByValue { alignment }),
+            2 => Ok(Self::CallerCopy { alignment }),
             _ => Err(invalid(d)),
         }
     }

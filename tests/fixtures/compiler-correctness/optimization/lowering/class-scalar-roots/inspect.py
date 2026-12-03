@@ -45,21 +45,17 @@ exceptional = [
     line for line in references.splitlines() if f"local{field}:refs[0, 8, 16, 24]:unwind" in line
 ]
 assert len(exceptional) == 2
-# The other Payload snapshot is scalarized into Node, (Node, String), and Read.
-snapshots = {}
-for slot, owner, field in re.findall(
-    r"^    local %(\d+) \$value\.(\d+)\.field\.(\d+):", references, re.M
-):
-    snapshots.setdefault(owner, {})[int(field)] = slot
+# Check the actual reconstruction operands. The nested tuple may share the
+# original argument slot while Node and Read have dedicated field slots.
+parts = re.findall(r"= aggregate \(local(\d+), local(\d+), local(\d+)\) : struct\d+", references)
 assert any(
-    set(slots) == {0, 1, 2}
-    and all(
-        f"local{slots[0]}:unwind" in line
-        and f"local{slots[1]}:refs[0, 8]:unwind" in line
-        and f"local{slots[2]}:unwind" in line
+    all(
+        f"local{node}:unwind" in line
+        and f"local{nested}:refs[0, 8]:unwind" in line
+        and f"local{view}:unwind" in line
         for line in exceptional
     )
-    for slots in snapshots.values()
+    for node, nested, view in parts
 )
 
 returned = body("exceptionReturn")

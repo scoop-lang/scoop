@@ -69,7 +69,7 @@ fn bind_argument(expected: Argument, actual: AbiStorage) -> Option<AbiArgument> 
         {
             Some(match expected {
                 Argument::Direct(_) => AbiArgument::Direct(value.into()),
-                Argument::Indirect(_) => AbiArgument::Indirect(value),
+                Argument::Indirect(_, passing) => AbiArgument::Indirect(value, passing),
                 Argument::DirectParts(_, coercion) => AbiArgument::Direct(
                     AbiDirectValue::DirectParts(AbiDirectParts::new(value, coercion).ok()?),
                 ),
@@ -89,8 +89,11 @@ fn bind_result(expected: Return, actual: AbiStorageReturn) -> Option<AbiReturn> 
         (Return::Direct(storage), AbiStorageReturn::Value(value)) => {
             bind_argument(Argument::Direct(storage), value)?
         }
-        (Return::Indirect(storage), AbiStorageReturn::Value(value)) => {
-            bind_argument(Argument::Indirect(storage), value)?
+        (Return::Indirect(storage), AbiStorageReturn::Value(AbiStorage::NonZero(value)))
+            if storage.byte_size() == value.layout().size().get()
+                && storage.alignment() == value.layout().alignment() =>
+        {
+            return Some(AbiReturn::Indirect(value));
         }
         (Return::DirectParts(storage, coercion), AbiStorageReturn::Value(value)) => {
             bind_argument(Argument::DirectParts(storage, coercion), value)?
@@ -100,7 +103,7 @@ fn bind_result(expected: Return, actual: AbiStorageReturn) -> Option<AbiReturn> 
     Some(match argument {
         AbiArgument::ElidedZst(value) => AbiReturn::ElidedZst(value),
         AbiArgument::Direct(value) => AbiReturn::Direct(value),
-        AbiArgument::Indirect(value) => AbiReturn::Indirect(value),
+        AbiArgument::Indirect(..) => unreachable!("indirect returns bind their own result storage"),
     })
 }
 

@@ -120,6 +120,7 @@ pub(super) fn compile_and_run_configuration(
         "runtime/src/gc_binding/stackmap.c",
         "runtime/src/gc_binding/stack_roots.c",
         "runtime/src/thread.c",
+        "runtime/src/thread/foreign.c",
         "runtime/src/platform/primitives/posix.c",
         native_float_environment_source(),
         "runtime/src/thread/collection.c",

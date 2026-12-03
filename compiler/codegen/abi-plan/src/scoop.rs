@@ -16,25 +16,30 @@ fn value(
                 (ProcedureAbi::Win64, lir::AbiValuePosition::Result)
             ) =>
         {
-            A::Indirect(value.clone())
+            A::Indirect(value.clone(), super::indirect_passing(abi, value))
         }
         V::Interface(value) => A::Direct(AbiDirectValue::DirectParts(AbiDirectParts::interface(
             value.clone(),
         )?)),
         V::Aggregate { value, .. } | V::IntegerStorage(value) => {
-            if value.layout().size().get() <= 16
-                && value.layout().alignment().get() <= 8
-                && let Some(coercion) = layout::coercion(input, id, position, abi)
-            {
+            if let Some(coercion) = layout::coercion(input, id, position, abi) {
                 A::Direct(AbiDirectValue::DirectParts(AbiDirectParts::new(
                     value.clone(),
                     coercion,
                 )?))
             } else {
-                A::Indirect(value.clone())
+                A::Indirect(value.clone(), super::indirect_passing(abi, value))
             }
         }
-        V::ScannedAggregate(value) => A::Indirect(value.clone()),
+        V::ScannedAggregate(value) => {
+            let passing = match abi {
+                ProcedureAbi::Win64 => super::indirect_passing(abi, value),
+                _ => lir::IndirectPassing::ByValue {
+                    alignment: value.layout().alignment(),
+                },
+            };
+            A::Indirect(value.clone(), passing)
+        }
     })
 }
 
@@ -49,7 +54,7 @@ pub(super) fn classify(
             match value(input, id, lir::AbiValuePosition::Result, abi)? {
                 lir::AbiArgument::ElidedZst(value) => lir::AbiReturn::ElidedZst(value),
                 lir::AbiArgument::Direct(value) => lir::AbiReturn::Direct(value),
-                lir::AbiArgument::Indirect(value) => lir::AbiReturn::Indirect(value),
+                lir::AbiArgument::Indirect(value, _) => lir::AbiReturn::Indirect(value),
             }
         }
     };
@@ -74,10 +79,13 @@ pub(super) fn classify(
                             registers.scalar(part.carrier());
                         }
                     } else if !registers.aggregate(parts.coercion()) {
-                        *argument = lir::AbiArgument::Indirect(parts.value().clone());
+                        *argument = lir::AbiArgument::Indirect(
+                            parts.value().clone(),
+                            super::indirect_passing(abi, parts.value()),
+                        );
                     }
                 }
-                lir::AbiArgument::ElidedZst(_) | lir::AbiArgument::Indirect(_) => {}
+                lir::AbiArgument::ElidedZst(_) | lir::AbiArgument::Indirect(..) => {}
             }
         }
     }

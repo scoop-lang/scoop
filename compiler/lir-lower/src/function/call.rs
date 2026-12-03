@@ -16,22 +16,35 @@ impl<'a> FunctionLowerer<'a> {
         &mut self,
         call: &mir::Call,
         result_ty: &mir::Type,
+        result_slot: Option<lir::LocalId>,
     ) -> StorageResult<lir::Value> {
         match &call.target {
             mir::CallTarget::NativePointer {
                 function_type,
                 receiver,
                 call_mode,
-            } => self.lower_native_pointer_call(*function_type, receiver, *call_mode, &call.args),
+            } => self.lower_native_pointer_call(
+                *function_type,
+                receiver,
+                *call_mode,
+                &call.args,
+                result_slot,
+            ),
             mir::CallTarget::Direct(callee) => match *callee {
-                mir::Callee::User(id) => self.lower_local_call(id, &call.args),
-                mir::Callee::Monomorphized(id) => {
-                    self.lower_local_call(self.module.meta.instances[id].function, &call.args)
+                mir::Callee::User(id) => self.lower_local_call(id, &call.args, result_slot),
+                mir::Callee::Monomorphized(id) => self.lower_local_call(
+                    self.module.meta.instances[id].function,
+                    &call.args,
+                    result_slot,
+                ),
+                mir::Callee::External(id) => self.lower_external_call(
+                    self.external_callable_map[&id],
+                    &call.args,
+                    result_slot,
+                ),
+                mir::Callee::Extern(id) => {
+                    self.lower_native_declaration_call(id, &call.args, result_slot)
                 }
-                mir::Callee::External(id) => {
-                    self.lower_external_call(self.external_callable_map[&id], &call.args)
-                }
-                mir::Callee::Extern(id) => self.lower_native_declaration_call(id, &call.args),
                 mir::Callee::Runtime(function) => {
                     self.lower_runtime_call(function, &call.args, result_ty)
                 }
@@ -45,6 +58,7 @@ impl<'a> FunctionLowerer<'a> {
                 *callee,
                 receiver,
                 &call.args,
+                result_slot,
             ),
             mir::CallTarget::Interface {
                 callee,
@@ -56,6 +70,7 @@ impl<'a> FunctionLowerer<'a> {
                 *callee,
                 receiver,
                 &call.args,
+                result_slot,
             ),
             mir::CallTarget::Closure {
                 function_type,
@@ -66,6 +81,7 @@ impl<'a> FunctionLowerer<'a> {
                 receiver,
                 &call.args,
                 result_ty,
+                result_slot,
             ),
             mir::CallTarget::FunctionBridge {
                 function_type,
@@ -76,6 +92,7 @@ impl<'a> FunctionLowerer<'a> {
                 receiver,
                 &call.args,
                 result_ty,
+                result_slot,
             ),
         }
     }
@@ -84,6 +101,7 @@ impl<'a> FunctionLowerer<'a> {
         &mut self,
         id: mir::FunctionId,
         arguments: &[mir::Expr],
+        result_slot: Option<lir::LocalId>,
     ) -> StorageResult<lir::Value> {
         let signature = self.function_signatures[&id].clone();
         assert_eq!(
@@ -95,10 +113,11 @@ impl<'a> FunctionLowerer<'a> {
             .iter()
             .map(|arg| self.lower_expr(arg))
             .collect::<StorageResult<Vec<_>>>()?;
-        self.finish_call(
+        self.emit_non_native_call_with_signature(
             LoweredCallDestination::local(self.local_function_map[&id]),
-            args,
             &signature,
+            args,
+            result_slot,
         )
     }
 
@@ -106,6 +125,7 @@ impl<'a> FunctionLowerer<'a> {
         &mut self,
         id: lir::ExternalCallableId,
         arguments: &[mir::Expr],
+        result_slot: Option<lir::LocalId>,
     ) -> StorageResult<lir::Value> {
         let callable = &self.external_callables[id];
         assert_eq!(
@@ -123,6 +143,7 @@ impl<'a> FunctionLowerer<'a> {
             LoweredCallDestination::external(id, effect),
             &signature,
             args,
+            result_slot,
         )
     }
 
@@ -185,32 +206,5 @@ impl<'a> FunctionLowerer<'a> {
                 value,
             }),
         }
-    }
-
-    /// A direct call: Unit-returning callees are void at the LLVM
-    /// level; their Unit value is a fresh empty aggregate. Inside a
-    /// try body the call may throw, so it is invoked to the innermost
-    /// landing pad (M8): the `Invoke` ends the block (the terminator
-    /// convention in the module docs) and the result is available in
-    /// the normal successor.
-    pub(super) fn finish_call(
-        &mut self,
-        destination: LoweredCallDestination,
-        args: Vec<lir::Value>,
-        signature: &lir::ScoopAbiSignature,
-    ) -> StorageResult<lir::Value> {
-        self.emit_non_native_call_with_signature(destination, signature, args)
-    }
-
-    /// An indirect call through a function table (vtable / itable
-    /// dispatch, impl spec 2.9). Inside a try body it is invoked to
-    /// the innermost landing pad, like `finish_call`.
-    pub(super) fn finish_indirect(
-        &mut self,
-        destination: LoweredCallDestination,
-        args: Vec<lir::Value>,
-        signature: &lir::ScoopAbiSignature,
-    ) -> StorageResult<lir::Value> {
-        self.finish_call(destination, args, signature)
     }
 }
