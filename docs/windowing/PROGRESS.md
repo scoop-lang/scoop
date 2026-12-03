@@ -180,4 +180,6 @@ GUI 测试串行执行。曾并行运行三个目标的桌面测试，MinGW UCRT
 
 本地验证使用配套的 2026-12-03 开发工具链、macOS ARM64、release；共用系统库资源，只重建受窗口接口变化影响的 window／Surface／window.asyncio。Scoop 格式与类型检查、Objective-C 严格告警、原生 clang-format、无警告 API 文档生成及新类型／函数检索通过。三个定向原生测试通过：新增 backdrop 测试覆盖真实 NSVisualEffectView 配置、十阶段启停／透明／窗框／尺寸／renderer 重建与收尾；AppKit 输入和跨线程 lease 回归、原生窗框／区域／输入回归同时通过。
 
-Linux 与 Windows 的实际验证在后续批次完成。用户本轮提供的 Windows 支持该 DWM 属性，只要求先验证可用状态；低版本 Windows 加载与不可用状态未实跑。当前本机安装未包含配套 iOS／HMOS 系统库，因此没有将移动目标检查记为通过；不为本轮桌面功能重新准备移动端发行资源。
+远端验证同样只准备一个共用开发 sysroot，并重建三个受影响的库。Windows 11 Pro build 26300、x86_64 MSVC UCRT 的严格原生编译通过，登录用户的交互会话运行新增测试成功，capability 为 true；真实 HWND 的 DWM 属性、启停后的 GDI 底色、透明意图、窗框切换、renderer 重建和完整收尾均通过。Linux x86_64、GTK 4.22.4／libadwaita 1.9.1 的严格原生编译与类型检查通过；新增测试在 Xvfb 的 X11 和 Weston 14.0.2 headless GL 的 Wayland 上各通过一次，capability 为 false，覆盖可选创建回退、Unsupported 启用、无效果关闭及相同的窗口／Surface 组合。GNOME 会话锁屏造成的真实帧暂停通过使用临时测试显示服务闭合，测试显示服务在运行结束后关闭；GLib 头文件告警仅在引用系统头的范围内屏蔽，测试代码仍执行严格告警检查。
+
+本轮验证实际原生配置与提交帧，未做手工移动窗口、系统透明设置切换及跨桌面视觉验收。按用户本轮提供的环境，只验收 Windows DWM 可用状态；低版本 Windows 加载与不可用状态未实跑，其他 Windows target 未单独构建。当前本机安装未包含配套 iOS／HMOS 系统库，因此没有将移动目标检查记为通过；不为本轮桌面功能重新准备移动端发行资源。

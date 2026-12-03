@@ -1,6 +1,6 @@
 # 系统窗后毛玻璃设计
 
-日期：2026-12-04。状态：代码已实施，本地 macOS 验证通过，Linux／Windows 验证接续。接口与交付状态以[窗口规范](../specs/SCOOP-WINDOW-SPEC.md)及[实施记录](PROGRESS.md)为准。本文记录本批窗口库变更的能力查询、请求语义、平台接入与验收范围。
+日期：2026-12-04。状态：已实施，AppKit、Windows 11 DWM 可用状态与 Linux GTK 不可用回退的定向验证通过；低版本 Windows 未实跑。接口与交付状态以[窗口规范](../specs/SCOOP-WINDOW-SPEC.md)及[实施记录](PROGRESS.md)为准。本文记录本批窗口库变更的能力查询、请求语义、平台接入与验收范围。
 
 ## 1. 目标与范围
 
