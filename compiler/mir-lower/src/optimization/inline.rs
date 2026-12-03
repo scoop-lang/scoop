@@ -56,7 +56,7 @@ struct Selected {
     callbacks: Vec<Choice>,
 }
 
-pub(super) struct Session {
+pub(super) struct Session<'b> {
     templates: Arena<mir::Function>,
     protocol: Vec<bool>,
     executable: Vec<bool>,
@@ -67,7 +67,7 @@ pub(super) struct Session {
     required: super::intrinsics::Entries,
     ordinary: bool,
     allocation_elision: bool,
-    imported: crate::imported_bodies::ImportedBodies,
+    imported: &'b crate::imported_bodies::ImportedBodies,
 }
 
 struct CallerState {
@@ -75,13 +75,13 @@ struct CallerState {
     ancestry: Vec<Vec<Target>>,
 }
 
-impl Session {
+impl<'b> Session<'b> {
     pub(super) fn new(
         module: &mir::Module,
         required: super::intrinsics::Entries,
         ordinary: bool,
         allocation_elision: bool,
-        imported: crate::imported_bodies::ImportedBodies,
+        imported: &'b crate::imported_bodies::ImportedBodies,
     ) -> Self {
         // Stable templates avoid counting an already expanded body as one level.
         let templates = module.functions.clone();
@@ -129,6 +129,10 @@ impl Session {
             allocation_elision,
             imported,
         }
+    }
+
+    pub(super) fn templates(&self) -> &Arena<mir::Function> {
+        &self.templates
     }
 
     pub(super) fn reader_template<'a>(
@@ -236,7 +240,7 @@ impl Session {
                 required: &self.required,
                 ordinary: self.ordinary,
                 allocation_elision: self.allocation_elision,
-                imported: &self.imported,
+                imported: self.imported,
                 observer,
             };
             let (body, rewritten) =

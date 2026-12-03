@@ -5,6 +5,8 @@ use super::{
     mir,
 };
 
+mod returns;
+pub(super) use returns::ReturnBodies;
 pub(super) mod stability;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -64,8 +66,9 @@ pub(super) struct Analysis<'a> {
     addressed: HashSet<mir::LocalId>,
     stable: Vec<bool>,
     current_copies: bool,
+    returns: Option<returns::ReceiverReturns<'a>>,
     initial: State,
-    string_class: ActualType,
+    types: ModuleTypes,
 }
 
 impl<'a> Analysis<'a> {
@@ -104,9 +107,10 @@ impl<'a> Analysis<'a> {
                 stability::locals(function, &addressed)
             },
             current_copies,
+            returns: None,
             addressed,
             initial: Vec::new(),
-            string_class: types.string_class,
+            types,
         };
         let mut initial = vec![ValueFacts::UNKNOWN; function.body.locals.len()];
         for parameter in &function.params {
@@ -118,6 +122,10 @@ impl<'a> Analysis<'a> {
         }
         analysis.initial = initial;
         analysis
+    }
+
+    pub fn track_receiver_returns(&mut self, bodies: ReturnBodies<'a>) {
+        self.returns = Some(returns::ReceiverReturns::new(self.function, bodies));
     }
 
     pub fn with_arguments(mut self, arguments: &[ValueFacts]) -> Self {
@@ -239,6 +247,12 @@ impl<'a> Analysis<'a> {
             }
             mir::StatementKind::Call(mir::CallEffect::Value { destination, call }) => {
                 let mut facts = self.static_facts(&self.function.body.locals[*destination].ty);
+                if facts.actual == ActualType::Unknown
+                    && let Some(returns) = &self.returns
+                    && let Some(actual) = returns.actual(self, *destination, call, state)
+                {
+                    facts.actual = actual;
+                }
                 facts.constant = self.call_constant(call, state);
                 self.assign(*destination, facts, state);
             }
@@ -286,7 +300,7 @@ impl<'a> Analysis<'a> {
 
     fn static_type(&self, ty: &mir::Type) -> ActualType {
         match ty {
-            mir::Type::String => self.string_class,
+            mir::Type::String => self.types.string_class,
             mir::Type::Class(class)
                 if self.module.classes[*class].modifier == mir::ClassModifier::Final =>
             {

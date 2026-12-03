@@ -130,7 +130,7 @@ fn run_with_intrinsics(
             required.clone(),
             options.inline,
             options.allocation_elision,
-            imported,
+            &imported,
         )
     });
     if has_intrinsics {
@@ -162,7 +162,13 @@ fn run_with_intrinsics(
             observer.round(round + 1);
         }
         let mut changed = if options.devirtualize {
-            devirtualize(module, selected, &active, None, &dispatch)
+            let bodies = flow::ReturnBodies {
+                templates: inliner.as_ref().map(inline::Session::templates),
+                imported: &imported,
+                selected,
+                dispatch: &dispatch,
+            };
+            devirtualize(module, selected, &active, None, &dispatch, Some(bodies))
         } else {
             vec![false; active.len()]
         };
@@ -323,6 +329,7 @@ fn devirtualize(
     active: &[bool],
     required: Option<&intrinsics::Entries>,
     dispatch: &crate::imported_bodies::InterfaceTargets,
+    returns: Option<flow::ReturnBodies<'_>>,
 ) -> Vec<bool> {
     let types = flow::ModuleTypes::new(module);
     let mut rewrites = Vec::new();
@@ -337,7 +344,10 @@ fn devirtualize(
         {
             continue;
         }
-        let analysis = flow::Analysis::new(module, function, types);
+        let mut analysis = flow::Analysis::new(module, function, types);
+        if let Some(bodies) = returns {
+            analysis.track_receiver_returns(bodies);
+        }
         let incoming = analysis.solve();
         for (block_id, block) in function.body.blocks.iter() {
             let Some(mut state) = incoming[block_id.into_raw().into_u32() as usize].clone() else {
