@@ -156,6 +156,24 @@ default-members 必须是成员子集；省略时，有根 Cone 则选根 Cone�
 
 例如 server → json 1.x，cli → json 2.x 可以同时存在；若 server 同时依赖两个分别要求 json 1.x 和 2.x 的库，则解析失败。生产和测试根分别锁定，测试闭包必须整体满足生产与测试约束，不强制复用另一个生产闭包的版本。profile 不改变求解结果。target 决定 sysroot/prebuilt 选择，也是 2.2 中每层条件依赖的求值目标。`Cone.lock` 只记录对该解析单位生效的精确边。
 
+### 3.4 示例与独立测试子项目
+
+普通 Cone 通过 `[[examples]]` 和 `[[test-cones]]` 登记自带 Cone.toml 的子项目。每项必需 `path`，按声明目录解析为 Cone 内的子目录；可选 `name` 是命令选择名，默认取归一化路径末段，可选 `when` 使用 §2.2 的目标条件。选择名为非空的单个路径段。同一父 Cone 中每个目录只能登记一次，同一角色内名称唯一。可以登记深层入口，例如 `examples/metal/app`；辅助 library 由入口的普通依赖带入。virtual workspace 的成员可以各自登记子项目。
+
+```toml
+[[examples]]
+name = "metal"
+path = "examples/metal/app"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/input"
+```
+
+子项目以自身清单定义坐标、kind、生产与测试输入。登记只提供归属与选择；依赖父库源码时照常声明 path，消费预编译库时照常声明版本。子项目与父 Cone 使用同一 workspace 根、根覆盖、锁文件和 target 目录；解析记录以完整 workspace 相对目录、purpose 和 target 区分。父库可以是普通 workspace 成员，直接以子目录为输入仍选该子项目。默认成员与 `--workspace` 的普通生产根保持 §3.1 的语义。父项目的正常构建与依赖消费只解析选中的根，不打开未选择子项目的清单或获取其依赖。
+
+`--example <name>`、`--test-cone <name>` 选择单项，`--examples`、`--test-cones` 分别选择一类。这四种选择互斥，基于默认父成员、`-p` 或 `--workspace` 展开。具名选择要求唯一匹配，批量构建按目标筛选，显式选择无匹配时报告选择错误。相同 workspace 内实际加载的成员沿用原有坐标唯一性规则。项目列表可在无 lock 时读取父成员的子项目角色、路径、名称及条件；普通构建请求复用成员选择和精确图协议。
+
 ## 4. 依赖来源
 
 ### 4.1 来源选择
