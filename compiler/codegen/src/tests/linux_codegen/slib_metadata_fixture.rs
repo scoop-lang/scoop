@@ -85,7 +85,6 @@ fn module_empty_struct(module: &mut Module) -> scoop_lir::StructDefId {
             "EmptyStatic".to_owned(),
             0,
             1,
-            false,
             Vec::new(),
         )
         .definition()
