@@ -515,8 +515,14 @@ mod tests {
             assert_eq!(number.len(), 4);
             assert!(number.bytes().all(|c| c.is_ascii_digit()));
         }
-        assert_eq!(counts, [348, 16, 14, 30, 13]);
-        for retired in ["SCOOPC_HIR_ERROR", "SLIB_WIRE_WRONG_TYPE", "E0000", "e0501"] {
+        assert_eq!(counts, [347, 16, 14, 30, 13]);
+        for retired in [
+            "SCOOPC_HIR_ERROR",
+            "SLIB_WIRE_WRONG_TYPE",
+            "E0000",
+            "E1108",
+            "e0501",
+        ] {
             assert_eq!(DiagnosticCode::parse(retired), None);
         }
     }
