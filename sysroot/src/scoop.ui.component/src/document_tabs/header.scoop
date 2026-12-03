@@ -230,15 +230,26 @@ internal class DocumentHeaderLayout(
         val top = upperBound(8.0 * value.density, size.height)
         val height = lowerBound(size.height - top, 0.0)
         val margin = upperBound(4.0 * value.density, size.width)
-        val close = context
-            .measureChild(
-                1L,
-                Constraints(
-                    maxWidth = Some(lowerBound(size.width - margin, 0.0)),
-                    maxHeight = Some(height)
+        val close = if (value.tab.closable)
+            context
+                .measureChild(
+                    1L,
+                    Constraints
+                        .tight(
+                            Size(
+                                upperBound(
+                                    24.0 * value.density,
+                                    lowerBound(size.width - margin, 0.0)
+                                ),
+                                upperBound(24.0 * value.density, height)
+                            )
+                        )
                 )
-            )
-            .size
+                .size
+        else {
+            context.skipChild(1L)
+            Size(0.0, 0.0)
+        }
         val width = lowerBound(size.width - close.width - margin, 0.0)
         val title = context.measureChild(0L, Constraints.tight(Size(width, height))).size
         val rtl = context.layoutDirection == LayoutDirection.Rtl

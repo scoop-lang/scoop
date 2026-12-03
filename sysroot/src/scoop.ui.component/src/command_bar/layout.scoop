@@ -4,7 +4,11 @@ import scoop.graphics.*
 import scoop.surface.FrameSubmission
 import scoop.ui.*
 
-internal class CommandBarRootProps(val input: CommandBarProps, val density: Double)
+internal class CommandBarRootProps(
+    val input: CommandBarProps,
+    val density: Double,
+    val measurement: CommandBarStripMeasurement
+)
 
 /** Content and commands retain their own parents as width and direction change. */
 internal class CommandBarRoot(
@@ -28,7 +32,23 @@ internal class CommandBarRoot(
             Some(constraints.constrain(Size(width!!, 0.0)).width)
         else
             constraints.maxWidth
-        val content = context.measureChild(0L, Constraints(maxWidth = maximum))
+        val trial = context.measureChild(1L, Constraints())
+        val reserved = if (trial.size.width > 0.0) props.value.measurement.moreWidth else 0.0
+        val contentMaximum: Double? = when (maximum) {
+            case Some(val value) ->
+                Some(
+                    lowerBound(
+                        value -
+                            reserved -
+                            if (reserved > 0.0) input.spacing * props.value.density else 0.0,
+                        0.0
+                    )
+                )
+            case None -> None
+        }
+        var content = context.measureChild(0L, Constraints())
+        if (content.size.width > (contentMaximum ?: content.size.width))
+            content = context.measureChild(0L, Constraints(maxWidth = contentMaximum))
         val gap = if (content.size.width > 0.0) input.spacing * props.value.density else 0.0
         val available: Double? = when (maximum) {
             case Some(val value) -> Some(lowerBound(value - content.size.width - gap, 0.0))
@@ -71,6 +91,7 @@ internal class CommandBarRoot(
 /** Carries the strip's natural fit result through its parent's two-pass measurement. */
 internal class CommandBarStripMeasurement {
     var plan = CommandBarPlan([], [], 0.0)
+    var moreWidth = 0.0
 }
 
 internal class CommandBarStripProps(
@@ -163,6 +184,7 @@ internal class CommandBarGroup(
     ): LayoutResult<CommandBarGroupLayout> {
         val input = props.value
         var more = context.measureChild(1L, Constraints()).size
+        input.measurement.moreWidth = more.width
         var strip = context.measureChild(0L, Constraints(maxWidth = constraints.maxWidth)).size
         val showMore = input.measurement.plan.overflow.size > 0L
         if (showMore) {

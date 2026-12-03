@@ -1512,7 +1512,7 @@ Hex 使用 #RRGGBB 或启用 alpha 后的 #AARRGGBB，六位形式保留当前 a
 
 `commandBar(primary, configure: CommandBarBuilder.() -> Unit = {}): View` 与 ChildrenBuilder 同名成员共用实现。Props／builder 提供 secondary=[]、content=None、open=None、enabled=true、showLabels=false、spacing=4、padding=Insets.all(8)、width=None、overflowWidth=256、fonts／theme、style、semantics、onOpenChange、onOverflowChange、onCloseRequest、onClosed 和 key。图标存在时默认使用紧凑按钮，showLabels 显示图标旁文字；没有图标时保留文字。content 是独立的逻辑 Start 内容，不随命令重排改变父节点。width 包含 padding，受父约束限制；onOverflowChange 按菜单中的动作顺序报告 key，不包括分隔符。
 
-宽度不足时按 priority 从低到高、同优先级从逻辑 End 起把 primary 动作放入溢出菜单；保留动作的原顺序，alwaysOverflow 和 secondary 始终进菜单。首尾及连续分隔符不会单独保留。布局先用自然命令尺寸判断是否需要溢出，再为溢出按钮预留宽度；隐藏动作退出该帧的绘制、输入与可访问性，菜单使用同一业务动作而没有第二份状态。只有接受帧才发布 onOverflowChange；测量不执行业务回调或写响应式模型。
+宽度不足时按 priority 从低到高、同优先级从逻辑 End 起把 primary 动作放入溢出菜单；保留动作的原顺序，alwaysOverflow 和 secondary 始终进菜单。首尾及连续分隔符不会单独保留。布局先测量内容及命令的自然尺寸；独立 content 只占自己的自然宽度，空间不足时先为 More 预留可用宽度再限制 content。随后按剩余空间分配命令及溢出按钮，输入框不能独占整栏并遮住命令入口。隐藏动作退出该帧的绘制、输入与可访问性，菜单使用同一业务动作而没有第二份状态。只有接受帧才发布 onOverflowChange；测量不执行业务回调或写响应式模型。
 
 命令栏是一个 Toolbar 导航组，方向键、Home／End 和 Tab 沿现有 KeyNavigation 跳过隐藏及禁用动作；溢出使用原非模态菜单、关闭 veto 和焦点恢复。宽度变化使当前命令隐藏时，接受帧把焦点移到溢出入口。嵌套 content 的输入保留自己的焦点与键盘处理。主题、文字密度、RTL、减少动画和卸载沿既有 Button／Toggle／Menu／Overlay 合同。
 
@@ -1520,7 +1520,7 @@ Hex 使用 #RRGGBB 或启用 alpha 后的 #AARRGGBB，六位形式保留当前 a
 
 `DocumentTab(key, title, content, icon=None, enabled=true, closable=true, dirty=false)` 是一个带持久正文的文档。`DocumentTabsValue(tabs, selected=None)` 是有序文档和选中 key 的一次快照；key 显式唯一，selected 为 None 或当前文档 key，tab(key)／indexOf(key) 复用构造时的索引。`DocumentTabsState(initial, binding=None)` 提供 value: Binding<DocumentTabsValue>、select(key)、close(key)、move(key, before: ViewKey?)、insert(tab, before=None, select=true) 与 replace(value)，返回是否发生被采纳的变化。所有操作构造一次完整值并回读原绑定；拒绝不会只删除正文或单独改选中值。close 选中项时优先选择其后的可用文档，再选择其前的可用文档，最后为 None。move 的 None 表示移至末尾；insert 仅自动选择可用的新文档。
 
-`documentTabs(state, configure: DocumentTabsBuilder.() -> Unit = {}): View` 与 ChildrenBuilder 同名成员共用实现。Props／builder 提供 enabled=true、reorderable=true、tabWidth=160、headerHeight=40、retention=KeepMounted、fonts／theme、style、semantics、onAdd: (() -> Unit)?=None、onCloseRequest: (DocumentTab) -> Boolean={true}、onClosed: (ViewKey) -> Unit、onReordered: (ViewKey, Long) -> Unit、onValueChange: (DocumentTabsValue) -> Unit 和 key。默认标题高度含 WinUI 3 的 8 高顶部余量和至少 32 高标题，关闭／添加按钮为 24 高。没有 onAdd 时不显示加号或提供添加动作。dirty 只呈现未保存标记，是否允许关闭由 onCloseRequest 决定；业务可在回调中呈现自己的确认流程。
+`documentTabs(state, configure: DocumentTabsBuilder.() -> Unit = {}): View` 与 ChildrenBuilder 同名成员共用实现。Props／builder 提供 enabled=true、reorderable=true、tabWidth=160、headerHeight=40、retention=KeepMounted、fonts／theme、style、semantics、onAdd: (() -> Unit)?=None、onCloseRequest: (DocumentTab) -> Boolean={true}、onClosed: (ViewKey) -> Unit、onReordered: (ViewKey, Long) -> Unit、onValueChange: (DocumentTabsValue) -> Unit 和 key。默认标题高度含 WinUI 3 的 8 高顶部余量和至少 32 高标题，关闭／添加按钮为 24×24，极小边界按实际空间限制；不让关闭按钮扩展占用标题。标题条在有限宽度下填满视口并按逻辑起始边排列，超出可用宽度时横向滚动；LTR／RTL 沿同一布局。没有 onAdd 时不显示加号或提供添加动作。dirty 只呈现未保存标记，是否允许关闭由 onCloseRequest 决定；业务可在回调中呈现自己的确认流程。
 
 标题、关闭及加号是独立的真实输入动作；关闭按钮不会先选择该文档。点击标题和自动方向键导航选择文档，Ctrl+Tab／Ctrl+Shift+Tab 切换，Ctrl+F4／Ctrl+W 请求关闭，Ctrl+T 请求添加；已消费事件及系统修饰键不越过正文输入。标题列使用横向滚动，关闭及添加后把实际选中项带入视口。只有绑定实际采纳后才通知变化及关闭；外部变化使用当前快照。
 

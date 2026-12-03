@@ -51,7 +51,9 @@ public class DocumentTabs public constructor(
         val height = input.headerHeight * density
         val scroll = component(
             ScrollAreaProps(
-                list, Some(control.scroll), ScrollAxes.Horizontal,
+                element(
+                    Unit, { _, mount -> DocumentHeaderContent(scope = mount) }, [list]
+                ), Some(control.scroll), ScrollAxes.Horizontal,
                 height = Some(height), scrollbars = ScrollbarVisibility.Hidden,
                 enabled = input.enabled, theme = input.theme,
                 focus = FocusOptions(tabStop = false)

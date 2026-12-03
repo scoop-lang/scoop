@@ -84,7 +84,7 @@ public class CommandBar public constructor(
         return semanticContent(
             panelFrame(
                 element(
-                    CommandBarRootProps(input, density),
+                    CommandBarRootProps(input, density, measurement),
                     { current, mount -> CommandBarRoot(current, scope = mount) },
                     [input.content ?: row {}, group]
                 ), input.padding, visual

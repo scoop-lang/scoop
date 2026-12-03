@@ -89,10 +89,38 @@ internal class DocumentRoot(private val props: Props<DocumentRootProps>, scope: 
 
 internal class DocumentHeaderBarProps(val height: Double, val add: Boolean, val top: Double)
 
+private class DocumentHeaderViewport(val width: Double?)
+
+/** Fills a finite viewport without restricting the header's scrollable natural width. */
+internal class DocumentHeaderContent(scope: ComponentScope) : Element<Unit>(scope) {
+    public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
+        Unit
+    > {
+        val viewport = context.input<DocumentHeaderViewport>()
+        val child = context
+            .measureChild(
+                0L,
+                Constraints(
+                    minWidth = lowerBound(constraints.minWidth, viewport.width ?: 0.0),
+                    maxWidth = constraints.maxWidth,
+                    minHeight = constraints.minHeight,
+                    maxHeight = constraints.maxHeight
+                )
+            )
+        context.placeChild(0L, Point(0.0, 0.0))
+        return LayoutResult(child, Unit)
+    }
+    public override fun scene(context: SceneContext, measured: Unit) {
+        context.children()
+    }
+}
+
 internal class DocumentHeaderBar(
     private val props: Props<DocumentHeaderBarProps>,
     scope: ComponentScope
 ) : Element<Unit>(scope) {
+    private var lastWidth: Double? = None
+    private var viewport = LayoutInput(DocumentHeaderViewport(None))
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
         Unit
     > {
@@ -103,8 +131,14 @@ internal class DocumentHeaderBar(
             case Some(val width) -> Some(lowerBound(width - add.width - gap, 0.0))
             case None -> None
         }
+        if (lastWidth != available) {
+            lastWidth = available
+            viewport = LayoutInput(DocumentHeaderViewport(available))
+        }
         val header = context
-            .measureChild(0L, Constraints(maxWidth = available, maxHeight = Some(input.height)))
+            .measureChild(
+                0L, Constraints(maxWidth = available, maxHeight = Some(input.height)), viewport
+            )
             .size
         val size = constraints.constrain(Size(header.width + gap + add.width, input.height))
         val rtl = context.layoutDirection == LayoutDirection.Rtl
