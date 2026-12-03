@@ -90,9 +90,10 @@ else:
         )
 
     repeated = local_site("repeated", "Readings.acquire")
-    assert repeated["outcome"] == "inlined"
+    assert repeated["outcome"] == "not-profitable"
     assert repeated["estimate"]["heat"]["loop_depth"] == 0
-    assert repeated["estimate"]["ordinary"]["benefit"]["loop_dispatch"] > 0
+    # The receiver is already concrete when the retained factory is priced.
+    assert repeated["estimate"]["ordinary"]["benefit"]["loop_dispatch"] == 0
     assert (
         local_site("single", "Readings.acquire")["estimate"]["ordinary"]["benefit"]["loop_dispatch"]
         == 0
