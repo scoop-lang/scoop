@@ -75,7 +75,8 @@ public struct InteractionVisual(
     val focusVisible: Boolean = false,
     val hoverProgress: Double? = None,
     val pressProgress: Double? = None,
-    val invalid: Boolean = false
+    val invalid: Boolean = false,
+    val focused: Boolean = false
 )
 
 public struct SurfaceVisual(
@@ -229,7 +230,9 @@ public class ThemeTokens internal constructor(
     public val controlThumb: StyleOverride = styleOverride(),
     public val sliderThumb: StyleOverride = styleOverride(),
     public val sliderThumbStates: InteractionStyles = interactionStyles(),
-    public val switchAppearance: SwitchAppearance? = None
+    public val switchAppearance: SwitchAppearance? = None,
+    public val sliderTrack: StateColors? = None,
+    public val sliderRange: StateColors? = None
 ) {
     public fun copy(configure: ThemeTokensBuilder.() -> Unit = {}): ThemeTokens =
         configureThemeTokens(this, configure)
