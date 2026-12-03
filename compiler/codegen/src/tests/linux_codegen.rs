@@ -74,7 +74,6 @@ fn emit(module: &Module, optimization: OptimizationLevel, separate_sections: boo
         }
     }
     let expected = statepoint::expectations(module).unwrap();
-    crate::metadata_sections::place_immutable_metadata(&llvm, profile);
     llvm.verify().expect("valid LLVM IR");
     statepoint::rewrite(&llvm, &machine, &expected, profile).expect("RS4GC");
     llvm.verify().expect("valid rewritten IR");
