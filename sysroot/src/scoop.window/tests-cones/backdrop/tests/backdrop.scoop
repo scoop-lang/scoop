@@ -84,6 +84,8 @@ private class BackdropProbe : ApplicationHandler {
                     .join()
                 surface = Some(host!!.attach(target, BackdropContent(this)))
                 target.setVisible(true)
+                // Keep the test presented so compositors deliver frame callbacks.
+                target.requestFocus()
                 deadline = Some(target.createDeadline { tick() })
                 schedule()
                 println(f"System backdrop capability: ${available}")
