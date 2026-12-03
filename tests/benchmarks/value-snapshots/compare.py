@@ -2,13 +2,13 @@
 
 import argparse
 import json
-from pathlib import Path
 import platform
 import re
 import shutil
 import statistics
 import subprocess
 import time
+from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parent
 
@@ -78,7 +78,7 @@ def timed(binary, case):
     start = time.perf_counter_ns()
     output = subprocess.check_output([binary, case], text=True)
     elapsed = (time.perf_counter_ns() - start) / 1e6
-    n = 2000002
+    n = 80_000_002
     count = n // 8
     expected = {
         "abi": n + 3,
