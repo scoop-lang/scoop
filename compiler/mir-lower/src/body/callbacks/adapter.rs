@@ -109,6 +109,7 @@ pub(super) fn build(
         unwind: None,
     });
     mir::Function {
+        inline_hint: false,
         debug_origin: Default::default(),
         gc_effect: mir::GcEffect::Managed,
         name: format!("foreign callback adapter {index}"),

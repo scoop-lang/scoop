@@ -189,6 +189,7 @@ fn core_non_value_bindings_block_contextual_variant_fallback() {
         receiver_ty: Some(ty_named("Int")),
         body: ast::PropertyBodySyntax::Computed(ast::AccessorSyntax {
             getter: Some(ast::GetterDecl {
+                inline_hint: false,
                 annotations: Vec::new(),
                 body: ast::AccessorBodySyntax::Expr(Box::new(int_lit(3))),
                 span: sp(),

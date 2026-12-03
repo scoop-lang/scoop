@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 pub(super) fn inline(outcome: InlineOutcome) -> &'static str {
     match outcome {
         InlineOutcome::Inlined => "inlined",
+        InlineOutcome::InlineHint => "inlined-by-hint",
         InlineOutcome::ClassFields => "inlined-with-class-fields",
         InlineOutcome::KnownClosure => "inlined-known-closure",
         InlineOutcome::ClosurePair => "inlined-callback-pair",
@@ -27,6 +28,7 @@ pub(super) fn estimate(estimate: &InlineEstimate) -> Value {
         "original": {"execution": estimate.original_execution, "size": estimate.original_size},
         "baseline": {"execution": estimate.baseline_execution, "size": estimate.baseline_size},
         "ordinary": cost(estimate.ordinary),
+        "inline_hint": estimate.inline_hint,
         "class_projection": match estimate.projection {
             InlineProjection::NotAttempted => json!({"status": "not-attempted"}),
             InlineProjection::Unproven => json!({"status": "unproven"}),

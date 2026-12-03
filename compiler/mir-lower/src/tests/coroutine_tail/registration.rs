@@ -31,6 +31,7 @@ fn program(unit: bool, count: usize) -> hir::ExportHirOutput {
     statements.push(stmt(hir::StatementKind::Return { value: call() }));
     let caller = source.functions.alloc(hir::Function {
         signature: hir::CallableSignature {
+            inline_hint: false,
             context_parameters: Vec::new(),
             release_callability: Default::default(),
             name: "registered".into(),

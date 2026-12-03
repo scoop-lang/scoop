@@ -7,6 +7,7 @@ mod intrinsics;
 use definition::DefinitionReceiver;
 
 pub(super) struct PendingFunction {
+    pub(super) inline_hint: bool,
     pub(super) name: String,
     pub(super) is_suspend: bool,
     pub(super) modifiers: export::CallableModifiers,
@@ -25,6 +26,7 @@ impl PendingFunction {
         materialization: concrete::CallableMaterialization,
     ) -> concrete::Function {
         concrete::Function {
+            inline_hint: self.inline_hint,
             name: self.name,
             materialization,
             is_suspend: self.is_suspend,
@@ -203,6 +205,7 @@ impl Concretizer<'_> {
             })
             .collect();
         PendingFunction {
+            inline_hint: signature.inline_hint,
             name: signature.name.to_owned(),
             is_suspend: signature.is_suspend,
             modifiers: signature.modifiers,

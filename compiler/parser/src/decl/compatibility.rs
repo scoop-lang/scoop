@@ -1,4 +1,4 @@
-//! Syntax-only Kotlin compatibility modifiers. None reaches semantic IR.
+//! Contextual declaration and parameter modifiers.
 
 use super::*;
 
@@ -68,13 +68,15 @@ impl Parser {
 
     pub(super) fn parse_accessor_prefix(
         &mut self,
-    ) -> Result<(Vec<Annotation>, VisibilitySyntax), Diagnostic> {
+    ) -> Result<(Vec<Annotation>, VisibilitySyntax, bool), Diagnostic> {
         let mut annotations = Vec::new();
         let mut visibility = VisibilitySyntax::Omitted;
+        let mut inline_hint = false;
         loop {
             match &self.peek().kind {
                 TokenKind::At => annotations.extend(self.parse_annotations()?),
                 TokenKind::Ident(text) if text == "inline" => {
+                    inline_hint = true;
                     self.bump();
                 }
                 kind if visibility_token(kind).is_some() => {
@@ -90,6 +92,6 @@ impl Parser {
                 _ => break,
             }
         }
-        Ok((annotations, visibility))
+        Ok((annotations, visibility, inline_hint))
     }
 }

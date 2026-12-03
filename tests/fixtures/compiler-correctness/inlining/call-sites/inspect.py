@@ -63,6 +63,7 @@ else:
         )
         assert event["outcome"] == expected, event
         estimate = event["estimate"]
+        assert estimate["inline_hint"], event
         cost = estimate["ordinary"]
         assert (cost["penalty"] > cost["weighted_benefit"]) == retained, event
         if name == "hotSite":

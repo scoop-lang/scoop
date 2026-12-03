@@ -11,8 +11,8 @@ use super::{
 use crate::optimization::allocation::InlineReceivers;
 use crate::optimization::poll_chunks::CallRanges;
 use mir::optimization_report::{
-    InlineCost, InlineEstimate, InlineOutcome, InlineProjection, OptimizationDecision,
-    OptimizationSite,
+    InlineCost, InlineEstimate, InlineHeatSource, InlineOutcome, InlineProjection,
+    OptimizationDecision, OptimizationSite,
 };
 
 impl Context<'_, '_> {
@@ -311,10 +311,25 @@ impl Context<'_, '_> {
                             } else {
                                 (None, rejected(ordinary, remaining))
                             };
+                            let (selected, outcome) = if selected.is_none()
+                                && source.inline_hint
+                                && !matches!(site.heat.source, InlineHeatSource::ColdExit)
+                                && ordinary.growth <= remaining
+                                && ordinary.weighted_benefit * 2
+                                    >= policy::regional_size(policy::Cost {
+                                        size: ordinary.size,
+                                        execution: ordinary.execution,
+                                    }) + 2 * ordinary.complexity
+                            {
+                                (Some(ordinary), InlineOutcome::InlineHint)
+                            } else {
+                                (selected, outcome)
+                            };
                             if self.observer.is_some() {
                                 record(
                                     outcome,
                                     Some(Box::new(InlineEstimate {
+                                        inline_hint: source.inline_hint,
                                         original_execution: facts.original.execution,
                                         original_size: facts.original.size,
                                         baseline_execution: facts.baseline.execution,

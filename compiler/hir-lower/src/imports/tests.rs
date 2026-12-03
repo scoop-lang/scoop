@@ -252,6 +252,7 @@ fn lower_sources_with_core(
 
 fn constant(name: &str) -> ast::PropertyDecl {
     ast::PropertyDecl {
+        inline_hint: false,
         context_parameters: Vec::new(),
         annotations: Vec::new(),
         visibility: ast::VisibilitySyntax::Omitted,

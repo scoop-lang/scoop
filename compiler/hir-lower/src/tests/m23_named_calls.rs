@@ -270,6 +270,7 @@ fn property(name: &str, ty: TypeRef) -> Decl {
 
 fn property_value(name: &str, ty: TypeRef, expression: Expr) -> Decl {
     Decl::Global(ast::PropertyDecl {
+        inline_hint: false,
         context_parameters: Vec::new(),
         annotations: Vec::new(),
         visibility: ast::VisibilitySyntax::Omitted,
@@ -283,6 +284,7 @@ fn property_value(name: &str, ty: TypeRef, expression: Expr) -> Decl {
         ty: Some(ty),
         body: ast::PropertyBodySyntax::Computed(ast::AccessorSyntax {
             getter: Some(ast::GetterDecl {
+                inline_hint: false,
                 annotations: Vec::new(),
                 body: ast::AccessorBodySyntax::Expr(Box::new(expression)),
                 span: sp(),
@@ -581,6 +583,7 @@ fn implicit_this_real_member_precedes_exact_import() {
 #[test]
 fn initializing_receiver_callable_property_remains_a_real_member() {
     let thunk = ast::PropertyDecl {
+        inline_hint: false,
         context_parameters: Vec::new(),
         annotations: Vec::new(),
         visibility: ast::VisibilitySyntax::Omitted,

@@ -3,6 +3,7 @@ use super::*;
 fn getter(expression: Expr) -> ast::AccessorSyntax {
     ast::AccessorSyntax {
         getter: Some(ast::GetterDecl {
+            inline_hint: false,
             annotations: Vec::new(),
             body: ast::AccessorBodySyntax::Expr(Box::new(expression)),
             span: sp(),
@@ -20,6 +21,7 @@ fn property(
     body: ast::PropertyBodySyntax,
 ) -> ast::PropertyDecl {
     ast::PropertyDecl {
+        inline_hint: false,
         context_parameters: Vec::new(),
         annotations: Vec::new(),
         visibility: ast::VisibilitySyntax::Omitted,

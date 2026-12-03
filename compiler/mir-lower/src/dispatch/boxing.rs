@@ -356,6 +356,7 @@ impl Lowerer {
             &self.classes,
         );
         let id = self.functions.alloc(mir::Function {
+            inline_hint: false,
             debug_origin: Default::default(),
             gc_effect: mir::GcEffect::Managed,
             name,

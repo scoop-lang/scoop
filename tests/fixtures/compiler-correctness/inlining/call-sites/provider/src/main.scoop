@@ -1,6 +1,6 @@
 package dev.performance.callsite.provider
 
-public fun mix(value: Long, extended: Boolean): Long {
+public inline fun mix(value: Long, extended: Boolean): Long {
     if (!extended) return value + 1L
     var mixed = value
     mixed = (mixed * 33L) xor (mixed shr 7)
@@ -30,4 +30,4 @@ public fun mix(value: Long, extended: Boolean): Long {
     return mixed
 }
 
-public fun tiny(value: Long): Long = (value * 3L) + 1L + value
+public inline fun tiny(value: Long): Long = (value * 3L) + 1L + value

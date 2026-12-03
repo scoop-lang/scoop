@@ -10,6 +10,7 @@ pub use visit_mut::*;
 
 #[derive(Debug, Clone)]
 pub struct Function {
+    pub inline_hint: bool,
     pub debug_origin: DebugOrigin,
     /// Whether this body participates in managed GC instrumentation.
     pub gc_effect: GcEffect,

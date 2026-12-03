@@ -164,6 +164,7 @@ pub(super) fn generate_work_method(
         unwind: None,
     });
     let function = lowerer.functions.alloc(mir::Function {
+        inline_hint: false,
         debug_origin: Default::default(),
         gc_effect: mir::GcEffect::Managed,
         name: format!("CoroutineAdapter.run${state}"),

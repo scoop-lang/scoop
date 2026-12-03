@@ -108,6 +108,7 @@ impl Harness {
         };
         let function = self.functions.alloc(hir::Function {
             signature: hir::CallableSignature {
+                inline_hint: false,
                 context_parameters: Vec::new(),
                 release_callability: Default::default(),
                 name: name.to_string(),
