@@ -127,6 +127,9 @@ public struct StateColors(
     }
 }
 
+/** Document surfaces and the independent states of unselected headers. */
+public struct DocumentTabsColors(val strip: Color, val page: Color, val header: StateColors)
+
 public struct ColorPair(val background: Color, val foreground: Color)
 
 public struct ChartPalette(
@@ -234,7 +237,8 @@ public class ThemeTokens internal constructor(
     public val sliderTrack: StateColors? = None,
     public val sliderRange: StateColors? = None,
     public val tertiaryText: Color? = None,
-    public val colorPickerThumb: StateColors? = None
+    public val colorPickerThumb: StateColors? = None,
+    public val documentTabs: DocumentTabsColors? = None
 ) {
     public fun copy(configure: ThemeTokensBuilder.() -> Unit = {}): ThemeTokens =
         configureThemeTokens(this, configure)

@@ -42,6 +42,10 @@ Theme 是不可变的主题描述／协议实现，提供语义参数和各部�
 
 根只缩放文字或减少动态时保留这两项颜色。减少透明度把所提供颜色合成为实体色；高对比度把第三层文字映射到当前次要文字色，把采样滑块映射为正文前景／强调悬停／正文前景／禁用文字色。取消这些偏好恢复基础描述，不叠加解析结果。
 
+`ThemeTokens.documentTabs: DocumentTabsColors? = None` 提供文档标签的独立背景描述：strip 为标签条底色，page 为选中标签及相连内容页底色，header 为未选中标签的普通／悬停／按压／禁用 StateColors。选中标签的各指针状态使用同一个 page，不复用未选中标签的状态层。该纯颜色值解决 WinUI 3 文档标签不能由通用 accent 色及 hover 的固定比例表达的问题；None 保留通用语义配色，builder／copy 保留未修改值，显式 None 清除。
+
+文字缩放和减少动态保留 documentTabs；减少透明度把各颜色合成为实体色；高对比度使用当前根背景作为 strip／page，未选中标签的普通与禁用背景透明，悬停与按压使用当前强调背景。取消偏好恢复基础颜色。描述不持有输入、布局或动画资源。
+
 SwitchAppearance.trackColor／borderColor／thumbColor(visual, progress) 和 thumbScale(visual): Size 是组件实际使用的无副作用解析入口。开关滑块计算集中到 scoop.ui.style.switchThumbBounds(inner, preferred, progress, direction, alignment: SwitchThumbAlignment = Balanced)：有限内框与首选尺寸被约束后，按所选帽端规则居中并沿逻辑方向移动；有限 progress 沿既有主题规则限制在 0…1，不保留组件命名空间的重复实现。尺寸改变及 RTL 沿同一个矩形处理。
 
 五套预设共同使用 `ShapeTheme` 的圆角表面、勾选线段、圆环／圆点和滚动条几何算法，各库显式构造自己的参数。Theme 协议仍允许普通第三方实现独立的几何与 ThemePainter；控件不依赖 ShapeTheme。复用只覆盖这四类已有部件，不引入主题插件、节点注册或自动控件生成。
