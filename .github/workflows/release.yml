@@ -25,7 +25,6 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       revision: ${{ steps.version.outputs.revision }}
       prerelease: ${{ steps.version.outputs.prerelease }}
-      rust-windows: ${{ steps.version.outputs.rust-windows }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -37,19 +36,16 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           python3 - <<'PY'
-          import os, re, subprocess, tomllib
-          from pathlib import Path
+          import os, re, subprocess
           tag = os.environ['RELEASE_TAG']
           if not re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?', tag):
               raise SystemExit('Release tags must use vMAJOR.MINOR.PATCH[-PRERELEASE][+BUILD]')
-          release = tomllib.loads(Path('scripts/release.toml').read_text())
           version = tag[1:]
           values = {
               'tag': tag,
               'version': version,
               'revision': subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(),
               'prerelease': str('-' in version.split('+')[0]).lower(),
-              'rust-windows': release['rust_windows'],
           }
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               for name, value in values.items():
@@ -134,7 +130,7 @@ jobs:
           python-version: '3.13'
       - uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: ${{ runner.os == 'Windows' && needs.version.outputs.rust-windows || 'stable' }}
+          toolchain: stable
           targets: ${{ matrix.rust-targets }}
       - uses: Swatinem/rust-cache@v2
         with:

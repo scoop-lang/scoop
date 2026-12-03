@@ -112,7 +112,7 @@ MinGW 环境使用 GNU triple、compiler-rt、LLVM libunwind 和 `-stdlib=libc++
 
 先从现有宿主打通 Windows 交叉编译，在真实 Windows 执行验证；再提供 Windows 原生 Scoop 包。交叉编译不执行目标 `.exe` 作为必经配置步骤，第三方库用上游的 cross-build 配置。运行测试显式交给 Windows runner；Wine 可作开发辅助，不能替代 SEH、GC、线程和 I/O 的 Windows 验收。
 
-Windows 版 Scoop 自身可沿用 UCRT 的 Rust `x86_64-pc-windows-gnullvm` 与相容的宿主 LLVM；这是宿主程序的构建选择，不改变它能生成的三个 Scoop target，也不改变 Windows 默认选择 MSVC＋UCRT。[Rust 官方平台说明](https://doc.rust-lang.org/rustc/platform-support/windows-gnullvm.html)明确 gnullvm 使用 UCRT／LLVM，并支持 native 与 cross 构建；发行脚本固定实际采用的 Rust 版本。
+Windows 版 Scoop 自身可沿用 UCRT 的 Rust `x86_64-pc-windows-gnullvm` 与相容的宿主 LLVM；这是宿主程序的构建选择，不改变它能生成的三个 Scoop target，也不改变 Windows 默认选择 MSVC＋UCRT。[Rust 官方平台说明](https://doc.rust-lang.org/rustc/platform-support/windows-gnullvm.html)明确 gnullvm 使用 UCRT／LLVM，并支持 native 与 cross 构建。发行 CI 使用 stable 工具链。
 
 当前 `build_llvm.py` 只构建宿主 LLVM library，需要扩展为安装所需 Clang／LLD 工具；Windows 构建保留 MinGW 的 LLVM DLL 路径，不能把当前 Darwin rpath／Linux `.so` 规则照搬。LLVM 22.1.8 的 [llvm-shlib 构建文件](https://github.com/llvm/llvm-project/blob/llvmorg-22.1.8/llvm/tools/llvm-shlib/CMakeLists.txt)已有 MinGW DLL 分支。Windows 启动时必需的宿主 DLL 放到实际引用它的 executable 相邻目录；不能等程序启动后再修补尚未满足的加载依赖。
 
@@ -262,7 +262,7 @@ stdout／stderr 继续遵守既有字节输出合同：Windows startup 将有效
 
 MSVC＋UCRT 从 Rust `x86_64-pc-windows-msvc` 构建，匹配默认动态 CRT 配置；LLVM-MinGW＋UCRT 从 `x86_64-pc-windows-gnullvm` 构建；LLVM-MinGW＋MSVCRT 从 `x86_64-pc-windows-gnu` 的匹配 MSVCRT 路线开始资格验证。最后一项不是已确认兼容 LLVM-MinGW 的承诺：Rust GNU target 默认 native 依赖包含 GCC 相关库，不能只更换 `CC` 就把这些默认项视为已解决。
 
-准备阶段以实际 `staticlib` 的 native 依赖和最终程序为依据，验证 std、compiler builtins、import libraries 与本 target 运行库的组合。若固定 Rust 版本的预编译 GNU std 带入不可兼容的 GCC runtime，则从同版 Rust 源码构建匹配配置的 std／后端；这个依赖闭合必须在发布 MSVCRT 全部系统库之前完成，不临时混入另一 target 的文本库或重复 `_Unwind_*` 实现。是否需要这一维护构建，在 W0 用真实文本后端小程序确定并补充准确命令。
+准备阶段以实际 `staticlib` 的 native 依赖和最终程序为依据，验证 std、compiler builtins、import libraries 与本 target 运行库的组合。若所选 Rust 工具链的预编译 GNU std 带入不可兼容的 GCC runtime，则从同版 Rust 源码构建匹配配置的 std／后端；这个依赖闭合必须在发布 MSVCRT 全部系统库之前完成，不临时混入另一 target 的文本库或重复 `_Unwind_*` 实现。是否需要这一维护构建，在 W0 用真实文本后端小程序确定并补充准确命令。
 
 W0 已验证 Rust `1.99.1`、LLVM-MinGW `20260616`／LLVM `22.1.8`：三种 Rust target 的实际文本 staticlib 均可与对应 native 环境和 Scoop SEH 链接运行；GNU／MSVCRT 组合不需要重建 std，文本 archive 不定义第二套 `_Unwind_*`，最终程序未导入 libgcc DLL。复现命令见 [W0 Rust 文本实验](../../spikes/windows-targets/README.md#rust-text-dependency-closure)。此结果只适用于该固定组合，升级 Rust 或 native 配套时按正常维护验证重新确认。
 

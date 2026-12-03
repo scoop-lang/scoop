@@ -1,9 +1,7 @@
-"""Check the portable SDK resource selection and failed preparation publication."""
+"""Check HarmonyOS target resources and packaged licenses."""
 
-import json
 import sys
 import tempfile
-import tomllib
 import unittest
 from pathlib import Path
 
@@ -11,14 +9,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import package_licenses
 import prepare_hmos
-from build_support import RELEASE_CONFIG
 
 
 class HmosSdkTests(unittest.TestCase):
     def sdk(self, root):
         root.mkdir()
-        version = tomllib.loads(RELEASE_CONFIG.read_text())["targets"][prepare_hmos.TARGET]["sdk"]
-        (root / "oh-uni-package.json").write_text(json.dumps({"version": version}))
+        (root / "oh-uni-package.json").write_text('{"name": "native"}\n')
         for name in [
             "NOTICE.txt",
             "llvm/NOTICE",
@@ -66,17 +62,6 @@ class HmosSdkTests(unittest.TestCase):
             (sdk / "sysroot/usr/include/stdio.h").write_text("updated stdio")
             prepare_hmos.stage_native_sdk(sdk, destination)
             self.assertEqual((selected / "usr/include/stdio.h").read_text(), "updated stdio")
-
-    def test_rejects_wrong_sdk_version_before_replacing_existing_resources(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            sdk = self.sdk(root / "SDK")
-            destination = root / "installed"
-            prepare_hmos.stage_native_sdk(sdk, destination)
-            (sdk / "oh-uni-package.json").write_text(json.dumps({"version": "1.0.0"}))
-            with self.assertRaisesRegex(ValueError, "require SDK"):
-                prepare_hmos.stage_native_sdk(sdk, destination)
-            self.assertEqual((destination / "NOTICE.txt").read_text(), "NOTICE.txt")
 
     def test_base_notices_include_runtime_and_prepared_dependency_upstreams(self):
         with tempfile.TemporaryDirectory() as directory:

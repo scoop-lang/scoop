@@ -106,9 +106,7 @@ def assemble_bin(root, targets, args, release, orders, python_version, native):
         f"host_libraries = {json.dumps(sorted(path.name for path in native))}",
     ]
     if host_system == "Windows":
-        manifest += [
-            f"{name} = {json.dumps(release[name])}" for name in ("rust_windows", "llvm_mingw")
-        ]
+        manifest.append(f"llvm_mingw = {json.dumps(release['llvm_mingw'])}")
     if any(target in SKIA_TARGETS for target in targets):
         manifest.append(f"skia = {json.dumps(release['skia'])}")
     manifest += [

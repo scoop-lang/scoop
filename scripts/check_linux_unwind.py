@@ -6,6 +6,7 @@ import os
 import subprocess
 from pathlib import Path
 
+from build_llvm import VERSION
 from target_catalog import TARGETS, current_host, linux_compiler_builtins, native_configuration
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -21,8 +22,9 @@ def main():
     parser.add_argument("--target", choices=linux_targets, help="run a single native Linux target")
     parser.add_argument("--work-dir", type=Path, default=ROOT / "tmp/unwind-tests")
     args = parser.parse_args()
+    series = VERSION.rsplit(".", 1)[0]
     if args.llvm_prefix is None:
-        parser.error("set LLVM_SYS_221_PREFIX or --llvm-prefix to LLVM 22.1")
+        parser.error(f"set LLVM_SYS_221_PREFIX or --llvm-prefix to LLVM {series}")
     host = current_host()
     if host is None or host["os"] != "linux":
         parser.error("run the unwind probes on a supported Linux host")
@@ -33,8 +35,8 @@ def main():
         targets = [args.target]
     llc = args.llvm_prefix.resolve() / "bin/llc"
     version = subprocess.check_output([llc, "--version"], text=True)
-    if "LLVM version 22.1." not in version:
-        parser.error(f"{llc} must be LLVM 22.1")
+    if f"LLVM version {series}." not in version:
+        parser.error(f"{llc} must be LLVM {series}")
     for target_name in targets:
         target = native_configuration(target_name)
         musl = target["native_environment"] == "LinuxMusl"

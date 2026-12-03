@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare the fixed Rust text backend for one Scoop target."""
+"""Prepare the Rust text backend for one Scoop target."""
 
 import argparse
 import os

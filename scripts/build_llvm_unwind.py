@@ -6,9 +6,9 @@ import os
 import shlex
 import shutil
 import subprocess
-import tomllib
 from pathlib import Path
 
+from build_llvm import DEFAULT_SOURCE, PATCH_DIR, RELEASE
 from build_support import (
     RELEASE_CONFIG,
     ROOT,
@@ -23,7 +23,7 @@ from target_catalog import TARGETS as CATALOG
 from target_catalog import linux_compiler_builtins, native_configuration
 
 TARGETS = tuple(name for name, target in CATALOG.items() if target["os"] == "linux")
-PATCH = ROOT / "sysroot/vendor/llvm-project/22.1.8/patches/llvm-libunwind-eh-index-miss.patch"
+PATCH = PATCH_DIR / "llvm-libunwind-eh-index-miss.patch"
 
 
 def prepare_sources(source: Path, build: Path, environment: dict) -> Path:
@@ -68,11 +68,7 @@ def build_and_install(configure, objects, install_target, jobs, environment):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target", choices=TARGETS, required=True)
-    parser.add_argument(
-        "--source",
-        type=Path,
-        default=ROOT / "sysroot/vendor/llvm-project/22.1.8/llvm-project-22.1.8.src",
-    )
+    parser.add_argument("--source", type=Path, default=DEFAULT_SOURCE)
     parser.add_argument("--build-dir", type=Path)
     parser.add_argument("--prefix", type=Path)
     parser.add_argument("--cc", default="clang", help="Clang C/assembly compiler")
@@ -131,8 +127,7 @@ def main():
     if reusable(record, inputs, outputs):
         print(f"Reusing {args.target} LLVM libunwind: {prefix}")
         return
-    release = tomllib.loads(RELEASE_CONFIG.read_text())
-    cpu = cpu_flag(target["arch"], release["targets"][args.target]["cpu"])
+    cpu = cpu_flag(target["arch"], RELEASE["targets"][args.target]["cpu"])
     temporary = build / "scratch"
     temporary.mkdir(parents=True, exist_ok=True)
     environment = dict(os.environ, TMPDIR=str(temporary))
