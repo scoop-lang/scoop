@@ -8,6 +8,7 @@ import scoop.icons.lucide.clock as scheduleCommandIcon
 import scoop.ui.*
 import scoop.ui.component.*
 import scoop.ui.style.*
+import scoop.ui.text.TextEditorState
 import scoop.ui.component.input as commandFilter
 
 internal class CommandBarExamplesModel {
@@ -146,7 +147,7 @@ internal fun commandBarExamples(model: CommandBarExamplesModel, source: ThemeSou
                     commandFilter(model.filter) {
                         this.placeholder = "Filter"
                         this.theme = Some(source)
-                        this.style = inputStyle {
+                        this.style = textFieldStyle {
                             surface { suggestedSize = Some(Size(112.0, 32.0)) }
                         }
                     }

@@ -117,7 +117,7 @@ internal class CommandBarStrip(
         return LayoutResult(LayoutMetrics(size), plan)
     }
     public override fun scene(context: SceneContext, plan: CommandBarPlan) {
-        context.children(plan.visible)
+        context.children()
     }
 }
 
@@ -209,7 +209,7 @@ internal class CommandBarGroup(
     public override fun scene(context: SceneContext, measured: CommandBarGroupLayout) {
         val input = props.value
         context.clipRect(Rect(0.0, 0.0, context.size.width, context.size.height))
-        context.children(if (measured.showMore) [0L, 1L] else [0L])
+        context.children()
         context
             .onFrameComplete { result ->
                 if (result.submission == FrameSubmission.Accepted && props.value === input)
