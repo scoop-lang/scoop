@@ -392,6 +392,8 @@ return/throw 与 Elvis 复用正常值和终止路径的封闭表示；只有正
 
 ### 2.3 MIR
 
+按值传递与捕获按源顺序取得快照。已知直调可采用只读存储字段的私有入口。首次取址的路径将 binding 的快照物化到独立位置，后续读写与异常后继使用实际存储。闭包的创建、invoke 与扫描共享具体化正文确定的捕获投影。
+
 MIR 只接收 LocalConcreteHir 和实际选用的依赖 MIR metadata，不接受 ExportHir 模板或执行泛型推断。每个 expression 具有本层 exact type；GC-free、ZST、字段和 variant 身份完整保留，synthetic 类型在产生时也完整定义。foundation 从已生成的 Module 提取实际身份记录，不先完整重放类型、CFG、ABI、coroutine、callback、release、constant image 或 GC 语义检查；IR/meta crate 不保留独立的语言验证器及其测试专用入口。具体转换的查询与格式／引用边界继续在实际使用处处理。MIR 输入组装直接复用同次生产的 foundation、entry bridge 与 Module；初始化物化从实际 unit 及 callable 索引取得 initializer／ensure，不再重建 generated ID、ODR key、物理／逻辑签名或比较两份 callable surface。
 
 调用与短路控制流从表达式提取为 CFG 时，必须先完成并保存此前操作数的取值，再执行后续操作数的调用或分支。没有显式调用的表达式仍可能读取可变字段、全局、指针或原子存储，或执行分配；不能因此延后其求值。聚合元素、调用实参和其他多操作数节点共享这一顺序规则，提前终止的操作数保留此前副作用并阻止后续求值。
@@ -570,8 +572,8 @@ Scoop ABI 保留完整逻辑参数序列及 exact identity，物理分类为：
 | Unit / ZST | ElidedZst，仍求值 | Unit 为 UnitVoid；其他为 ElidedZst。 |
 | scalar、单字 managed/raw/code pointer 及其 niche enum | Direct | Direct |
 | interface 及其 niche enum | DirectParts：object、itab | Darwin／SysV：DirectParts；Win64：Indirect |
-| size ≤ 16、alignment ≤ 8 的 GC-free struct／tuple／tagged enum | 按目标分类的 DirectParts 或所需间接形式 | 同一分类的直接或间接结果 |
-| 其余非 ZST aggregate | Indirect | Indirect |
+| 非零 GC-free struct／tuple／tagged enum | 按实际布局和完整签名选择 DirectParts、栈上传值或调用者副本地址 | 按该目标的结果分类直接或间接返回 |
+| 含托管引用的非空普通聚合 | 既有间接传法，保活实际引用叶 | 带原 scan 的间接存储 |
 
 DirectParts 明确保存每个 carrier 的类型、来源 offset／extent、alignment 与 provenance，以及完整返回约定。接口为 AS1 object 和 AS0 metadata，不能落入单 scalar 分支；slot 的隐藏 receiver 独立采用单字 object projection。所有 caller／callee、typed invoke、adapter、Scoop ABI extern 和跨 Cone 签名消费同一计划。
 
@@ -579,7 +581,7 @@ Boolean 标量的物理类型为 LLVM `i1`，直接参数与直接结果使用 `
 
 LLVM 22.1 不保证 RS4GC 改写 aggregate 内部的 managed leaf。接口及含接口 niche 的实际返回、存储、后续传参必须使用当前 object，与原 AS0 metadata 重组；仅存在 gc.relocate 或恢复标记不能证明实际使用已更新。按 2.5 在普通优化全部完成后拆分含 managed leaf 的 aggregate 数据流，再交给 RS4GC 改写实际标量使用，防止 InstCombine 将拆分与重组折回 safepoint 前的旧 aggregate。外部双字表示、niche 的 null／metadata 规则和既有 ABI 保持。
 
-GC-free 小值按 exact layout 和 scalar leaves 复用下述目标 aggregate classifier，保留整数／浮点／混合寄存器类别；tagged enum 的固定 tag 和共享 payload 字节区域不随 variant 改变分类。每个 aggregate 作为整体分配寄存器或回退；coercion 不越过 exact storage，padding 确定，浮点按 bits 搬运。callee 按需要建立独立 place，不能把 caller storage 当成按值别名。MaybeUninit 依自身值表示分类，不继承 T 的 nonnull、tag、niche 或专门接口 ABI。
+GC-free 聚合按 exact layout 和 scalar leaves 复用下述目标 aggregate classifier，保留整数／浮点／混合寄存器类别；tagged enum 的固定 tag 和共享 payload 字节区域不随 variant 改变分类。每个 aggregate 作为整体分配寄存器或回退；coercion 不越过 exact storage，padding 确定，浮点按 bits 搬运。callee 按需要建立独立 place，不能把 caller storage 当成按值别名。MaybeUninit 依自身值表示分类，不继承 T 的 nonnull、tag、niche 或专门接口 ABI。
 
 编译器检查源码 FFI 声明的类型与 ABI，并按实际声明生成调用；codegen／LLVM 对自身产生的复制、清零、比较、浮点及 TLS 等辅助调用负责。普通 libc／工具链辅助引用按实际 native 未定义符号和 relocation 保存，不要求逐项进入手写登记表。无 GC 的辅助调用不新增 Managed site，也不能满足或替代周围的 Managed invoke 记录；Scoop runtime ABI 与目标 EH 的专用类型合同继续检查。
 
@@ -589,9 +591,11 @@ carrier 记录实际读取的 extent，允许其机器类型宽于 extent；读�
 
 Win64 的 GC-free aggregate 仅在 exact size 为 1、2、4、8 bytes 时使用对应位宽的单个整数 carrier，其余使用间接形式；单成员 float／double struct 也遵守该整数 carrier 规则，不沿用 SysV SSE／Darwin HFA 分类。普通 scalar 与 interface 参数仍按顺序传递；interface 展开为 AS1 object 与 AS0 metadata 两个物理参数，interface／其 niche 的结果使用保留 `RefScan` 的 exact 间接 storage，不能先产生再提取 LLVM 隐式 sret aggregate。该结果计划沿现有 canonical ABI 的 Indirect 分支保存，consumer 复用其表示，不增加第二种签名格式。
 
-每个 indirect 实参使用调用方新建的 exact storage，callee 按值接收。物理参数为 indirect result storage（若有），随后按逻辑顺序省略 ZST 并传递其余参数。Darwin／SysV 的 Scoop indirect 参数使用对应 exact type/alignment 的 byval；Win64 使用已经创建的 caller copy 地址，临时副本至少 16-byte 对齐而不改变值本身的 exact layout，不能添加改变机器传参方式的 byval。各目标间接结果使用 sret。Darwin sret 使用 x8，SysV amd64 使用 RDI，Win64 使用 RCX；两种 amd64 ABI 均在 RAX 返回同一地址。Win64 的前四个物理参数按位置使用整数／浮点参数寄存器，其后使用栈，shadow space、栈对齐和探测交给 LLVM；不使用 SysV 的两组独立寄存器计数。Win64 C ABI 的小整数不添加 signext／zeroext，Boolean 仍使用 zeroext；Scoop Boolean 规则保持上述约定。
+间接实参的物理计划保存传法及所需对齐。对 GC-free 值，SysV 使用至少 8 字节对齐的栈上传值 `byval`，Darwin ARM64 和 AAPCS64 对普通大聚合传私有副本地址，Win64 副本至少 16 字节对齐。AAPCS64 的 HFA 参数保存目标给出的栈对齐。扫描聚合沿用既有带根的间接传法。间接结果用 `sret`，ARM64 使用独立的 x8，SysV AMD64 使用 RDI，Win64 使用 RCX，两种 AMD64 ABI 均在 RAX 返回同一地址。Win64 保留按参数位置分配的统一寄存器序列、shadow space 与目标栈约定。
 
 ZST 的求值、调用、构造、类型及对象身份不能因零 payload 消失。被观察地址的独立 place 有满足 alignment 的存储 token；同时存活的不同 place 不共享地址。Ptr<ZST> 的元素位移为零，仍遵守 operand 求值和 unsafe 有效性条件。
+
+间接结果目的地显式区分类型化本帧局部槽与当前函数的隐藏结果位置。同一表示且目的地私有、对齐和生命周期足够时，生产者可直接写入最终槽或下一个消费者的参数槽。已取址或仍会被其他参数、异常清理或回调观察的旧值在正常返回后才提交覆盖。栈上按值实参可消费稳定来源。副本指针要求私有可写槽，或由当前可见正文和实际别名证明可借用的只读来源。经过 safepoint 的引用槽归本帧根协议管理，NativeBorrowed 按实际结果槽发布。
 
 call target 同时确定 destination、calling convention、全部参数与 return convention；void/direct/indirect-result 以及 Managed/NoGc/NativeSafe/NativeGcLeaf/NativeBorrowed 使用完整互斥分支。Managed call/poll 带 site ID 与逻辑 live set，invoke 带正常／异常 root set；NativeSafe/NativeBorrowed 带 site ID、caller roots 与按返回形式确定的 result publication。NoGc 与 NativeGcLeaf 不携带虚构 safepoint 或 root plan；NativeGcLeaf 保留完整 C ABI 调用计划，不能伪装成普通 Scoop NoGc ABI 调用。C extern 的物理调用计划为 DirectC 或 StorageBridge，与 NativeSafe/GcLeaf 协议独立。
 
@@ -638,6 +642,8 @@ LIR metadata 保存完整 value/instance/element layout、Scoop/C ABI、scan、T
 整型枚举的 MIR/LIR 保留 exact enum 身份并直接使用底层整数标量布局；variant 构造产生其已检查常量，匹配按该表示区分 variant。参数、结果、字段、数组及 C ABI 使用同一整数的 size、alignment、signedness 与目标分类，不添加 tag、payload 区域或值域检查。boxed enum 的父 TD 指向 boxed integer，父整数解箱与函数值适配遵守运行时规范 2.3。Option 的现有 niche 范围不变，源码 enum 身份不能因机器签名相同而合并。
 
 ### 2.5 Codegen 与对象合同
+
+定义、声明、call、invoke 与跨产物入口应用 §2.4 的同一参数计划。LLVM 的 byval、sret、align 与必要的 alignstack 来自该计划。调用者副本槽满足实际对齐，载入 carrier 时保留来源 offset、extent 和有效位。
 
 普通 struct 的 LLVM 字段类型、常量、构造和投影消费 2.4 的物理映射，零尺寸字段可放在载体起始处。ABI scalar leaves、调试字段与 GC 引用使用实际字节偏移。构造实参仍按语言规定在生成聚合前求值。
 
@@ -804,6 +810,8 @@ Mach-O／ELF 对象按实际目标格式读取 section、符号及 relocation，
 
 
 ### 2.6 `.slib` 格式与指纹
+
+公开 callable 的 canonical 签名记录聚合 carrier、参数栈对齐以及间接传法和所需对齐。其编码参与已有目标及 callable ABI 指纹。变更分类时重建系统库、runtime 与依赖 Cone。局部值槽选择仅属于正文。
 
 普通 struct 字段重排计入目标 profile 的 Scoop ABI classifier 编码。库和消费者须采用同一布局规则，旧 profile 的产物按既有目标指纹规则重建。
 
@@ -1897,6 +1905,8 @@ HIR 将 Nothing 参与的子类型、结果合并和调用完成性质在源码�
 
 ### 2.13 跨 Cone 模板与 ODR
 
+同一具体化闭包环境在各消费方使用相同字段投影、布局与扫描。投影取自具体化正文，独立于调用者热度和 debug／release。函数值和公开调用入口保留完整签名。
+
 普通泛型模板所引用的非泛型 suspend 函数／成员，按实际支持声明生成 provider 的完整 callable 导出，包括非 public 声明。选择过程使用同一共有声明目录；公开 binding 与用于模板消费的支持声明不构成不同的执行资格。消费者复用原声明的协程执行 ABI，不因其访问域遗漏 MIR 导出，也不将原正文重新单态化为另一函数。
 
 非泛型接口的私有普通方法与其他 nominal 的直接成员使用相同的自动物化规则：所属类型及签名进入物化闭包时，provider 生成完整正文和 callable binding，不要求先出现本地调用。方法仍保持私有访问域，不占接口分派槽；带类型参数的方法仍按实际 application 物化。
@@ -2093,6 +2103,8 @@ FloatBinaryOperator 的算术 wire tags 1～5 不变；旧 IEEE predicates 的 6
 浮点 literal 语法不能表示 NaN，有限 literal 集合不能覆盖完整浮点域，剩余域需要 wildcard。JSON 使用显式 codec 和目标精度直接解析，有限／非有限值遵守语言格式规则。
 
 ### 2.19 优化与物理定义选择
+
+在直接调用只读取部分存储字段时，可保留公开入口并由已知调用者进入字段参数的私有实现。值的求值、getter 和可能抛出的操作保持各自的位置。局部值的地址开始可观察时物化，随后经该地址写入的路径从槽取值。逃逸闭包可压缩未使用的无引用字段，环境仍须保活原快照中嵌套的所有托管引用。
 
 release 可按 Cone 显式收集或消费剩余虚方法与接口调用的接收者频率。在 `Cone.toml` 的 `[optimization]` 表选择 `collect-receivers = true`，训练程序通过 `SCOOP_RECEIVER_PROFILE` 指定输出文件。消费时以训练输出的 `receivers` 记录替换收集选项，可以只选择经独立负载验证有收益的调用点。调用点按当前正文持久身份、源码位置和确定的调用次序区分。仅对本次构建中能解析出 exact class、逻辑 slot 与完整调用签名的高频接收者生成 TD 指针相等判断。共享归并点保留原调用结果、异常后继与 GC 契约，未命中走原分派。无记录和未知类型使用原代码。反馈是本 Cone 的编译缓存输入，预编译依赖仍使用其自身产物。
 

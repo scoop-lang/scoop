@@ -135,6 +135,8 @@ scan fingerprint 为 `SHA-256(ByteSpan("scoop-scan-v1") || canonical_scan_bytes)
 
 ### 2.3 值类型与装箱
 
+值 receiver 的副本允许按字段保存在寄存器中。其地址一旦可观察，就使用覆盖该观察期的独立方法局部存储。
+
 struct、enum、tuple、数值、Ptr、FunPtr、GCLeafFunPtr 依其静态类型按值存储。提升到 Any 或 interface 时，值存入带原 exact TypeDescriptor 的 managed box；值类型 receiver 使用独立的方法局部副本，不能取得调用方 place 或 box payload 的别名。
 
 runtime 动态拆箱后备对源对象的检查在同一 heap lock 区间内只定位一次：exact size 查询同时确认对象起点，随后复用所得尺寸检查实际 TD 和动态 shape。读取对象头前必须完成对象边界检查；定位结果不得跨 safepoint 保留，类型匹配、整数枚举父类型关系及动态 length／实际分配尺寸检查不变。
@@ -196,6 +198,8 @@ ArrayList、StringBuilder 等普通库类型使用其声明的 class/value 表�
 语言规范 11.19 的编译期 `env` 直接产生普通 Option<String> 常量；None 为零引用，Some 为已有静态 String 引用，包括非 null 的空 String。没有独立 Option 对象、运行期环境查询或初始化分配；该能力已实现，不改变 niche 或 GC ABI。
 
 ### 2.6 Closure 与函数类型
+
+私有环境按实际保留的捕获字段建立 TD、偏移与精确扫描。只读字段的压缩保留捕获快照中的强引用，包括正文未读取的嵌套引用，直到环境不可达。
 
 closure 是普通 managed 对象，捕获值在创建点按语言规定取得并存入不可变字段；含引用的捕获参与精确扫描。它的 TD 保存实际函数类型关系。
 
@@ -443,6 +447,8 @@ nursery 容量和 collection threshold 是收集触发条件，不是堆空间�
 
 ### 3.2 Safepoint 与机器根
 
+调用槽转发沿用已有 safepoint 协议。由实际持有可扫描槽的帧覆盖其中的引用叶。跨 safepoint 保持部分构造的值时，引用位置须含 null 或有效引用并能恢复搬迁结果。
+
 机器根按 2.8 的紧凑 GC 表发布，LLVM v3 仅在对象生产边界消费。运行时的 frame 访问直接读取已发布 PC 索引与定长根位置；以下 stackmap roots 均指这种实际机器根，静态记录不在每次扫描时重新解码建表。
 
 平台实现按实际职责分开：线程栈／VM／RSS 属于 OS services，ELF／Mach-O／PE 的 segment 与 metadata range 属于 object image parser，当前模块枚举与生命周期属于 OS／loader provider，纯 ISA helper 属于 arch，managed frame decoder／virtual unwind 属于 machine frame recovery，caller anchor／ManagedEntry 与返回值 shim 分别属于 procedure ABI 和对象汇编合同。构建只组合当前 target 已完整实现的组件；red-zone 等参数由实际 ABI／frame component 选择，不由 ISA 名称普遍推导。此职责划分不改变 GC、异常、对象布局或公共 runtime ABI。
@@ -494,6 +500,8 @@ Linux/AArch64 入口在自身 prologue 前记录 LR、SP、FP。含 safepoint �
 Windows/amd64 同样保留 RBP frame pointer、禁用 red zone 与破坏遍历的 tail call，但不使用上述 SysV frame 几何。anchor 在自身 prologue 前取得 managed caller 的 return PC、call-site RSP 与 RBP；Win64 shim 提供 shadow space、栈参数和 `.seh_*` 描述后调用私有 C 实现。当前 profile 的 unwind frame register 只使用 RBP，stackmap 根只允许 DWARF 7／6 的 8-byte indirect location，base 与 derived 为同一槽位；因此扫描上下文只需这三个值。reader 使用实际 RSP／RBP 加 signed displacement 取得根槽，检查其位于该 frame 的 stackmap 分配区间；向外遍历使用 `RtlLookupFunctionEntry`／`RtlVirtualUnwind` 恢复 caller 的这三个值，在已发布 native boundary 停止。其他非易失寄存器不作为根或 frame base，不为扫描另存完整 CPU context；该限制随目标机器 frame 合同维护。
 
 ### 3.3 精确根集合
+
+复用实参或结果槽时，按其实际 RefScan 发布、恢复调用期间存活的叶，包含异常后继和 NativeBorrowed 返回握手。在外层结果地址无法覆盖这些叶时，先在本帧结果槽完成发布，再交给调用者。
 
 按值快照中只有部分字段跨某个 safepoint 存活时，编译器可独立保活这些引用，后续读取使用搬迁后的字段。整值跨调用传递时覆盖实际实参的所有引用，invoke 的异常后继使用的字段也须可恢复。
 
