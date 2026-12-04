@@ -858,6 +858,7 @@ pub enum ExprKind {
         subtract: bool,
     },
     AddressOf {
+        purpose: LocalAddressUse,
         local: LocalId,
         pointee: Box<Type>,
     },
@@ -1077,6 +1078,14 @@ pub enum BinOp {
     RefNe,
     BoolEq,
     BoolNe,
+}
+
+/// Whether native code can observe the place itself or only read its value
+/// through the private direct-call argument for this dynamic call.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LocalAddressUse {
+    Observable,
+    ReadOnlyArgument,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

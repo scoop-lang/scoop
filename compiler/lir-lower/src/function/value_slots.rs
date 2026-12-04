@@ -51,6 +51,7 @@ impl Plan {
         function: &mir::Function,
         signature: &lir::ScoopAbiSignature,
         addressed: &HashSet<mir::LocalId>,
+        needs_place: &HashSet<mir::LocalId>,
     ) -> Self {
         let mut plan = Self {
             aliases: HashMap::new(),
@@ -144,6 +145,8 @@ impl Plan {
         }
         plan.consumed =
             last_uses::analyze(&plan, &function.body, &edges, &cyclic, &iteration_locals);
+        let required_roots: HashSet<_> =
+            needs_place.iter().map(|&local| plan.root(local)).collect();
         let indirect = match signature.result() {
             lir::AbiReturn::Indirect(result) if !result.scan().contains_reference() => true,
             lir::AbiReturn::Direct(lir::AbiDirectValue::DirectParts(parts))
@@ -170,6 +173,7 @@ impl Plan {
         let candidates: HashSet<_> = returns.iter().flatten().flatten().copied().collect();
         for root in candidates {
             if !plan.fresh.contains(&root)
+                || required_roots.contains(&root)
                 || iteration_locals.contains_key(&root)
                 || !bindings[&root].produced
                 || function.body.locals[root].ty != function.return_ty
@@ -260,7 +264,7 @@ fn iteration_locals(
     }
     for (block_id, block) in body.blocks.iter() {
         let mut observe = |expr: &mir::Expr, position| {
-            if let mir::ExprKind::Local(id) = expr.kind
+            if let Some(id) = snapshot_read(expr)
                 && locals
                     .get(&id)
                     .is_some_and(|&(owner, def)| owner != block_id || position <= def)
@@ -276,4 +280,16 @@ fn iteration_locals(
         });
     }
     locals
+}
+
+fn snapshot_read(expr: &mir::Expr) -> Option<mir::LocalId> {
+    match expr.kind {
+        mir::ExprKind::Local(id)
+        | mir::ExprKind::AddressOf {
+            local: id,
+            purpose: mir::LocalAddressUse::ReadOnlyArgument,
+            ..
+        } => Some(id),
+        _ => None,
+    }
 }

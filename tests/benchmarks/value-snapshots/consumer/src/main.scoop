@@ -23,6 +23,17 @@ fun reads(n: Long): Long {
     }
     return sum.toLong()
 }
+fun borrowed(n: Long): Long {
+    var sum = 0.0
+    var i = 0L
+    while (i < n) {
+        val value = stepSix(Six(i.toDouble(), 1.0, 2.0, 3.0, 4.0, 5.0))
+        val salt = i.and(1L)
+        sum += readWhole(value, salt) + readWhole(value, salt + 1L)
+        i += 1L
+    }
+    return sum.toLong()
+}
 fun addresses(n: Long): Long {
     var sum = 0.0
     var i = 0L
@@ -52,6 +63,7 @@ fun main(args: Array<String>) {
     val result = when (args[1L]) {
         "abi" -> abi(n)
         "slots" -> slots(n)
+        "borrow" -> borrowed(n / 8L)
         "fields" -> reads(n)
         "address" -> addresses(n)
         "closure" -> closures(n / 8L)

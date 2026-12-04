@@ -179,6 +179,7 @@ fn rewritten_addressed_and_loop_defined_sources_keep_per_use_queries() {
                 .push(expr_stmt(mir::Expr::new(
                     mir::Type::Ptr(Box::new(mir::Type::Any)),
                     mir::ExprKind::AddressOf {
+                        purpose: mir::LocalAddressUse::Observable,
                         local: source,
                         pointee: Box::new(mir::Type::Any),
                     },

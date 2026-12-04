@@ -1,5 +1,5 @@
 //! Consumer-local Strong entries for direct calls with projected value signatures.
-use super::mir;
+use super::{field_readers, inline, mir};
 use crate::local_values::LocalValueRegistry;
 use scoop_identity::{
     CallableOwner, ExactCallableSignature, GeneratedCallableKey, StructuralDefinitionSiteRole,
@@ -49,4 +49,74 @@ pub(super) fn register(
         }
     }
     module.top_level.push(worker);
+}
+
+pub(super) fn source(
+    module: &mir::Module,
+    callee: mir::Callee,
+) -> Option<scoop_identity::CallableMaterialization> {
+    field_readers::source_function(module, callee).or_else(|| match callee {
+        mir::Callee::User(id)
+            if matches!(
+                module.meta.callable_signature_subject(id),
+                Some(mir::CallableSignatureSubject::Odr(_))
+            ) =>
+        {
+            inline::owner(module, id)
+        }
+        _ => None,
+    })
+}
+
+pub(super) fn create(
+    module: &mut mir::Module,
+    body: mir::Function,
+    original: scoop_identity::CallableMaterialization,
+    inliner: &mut inline::Session,
+    registry: &mut LocalValueRegistry,
+) -> Option<mir::FunctionId> {
+    let exact = |ty: &mir::Type| {
+        module
+            .meta
+            .source_exact_types
+            .get(ty)
+            .map(|e| e.identity_record().id())
+    };
+    let params = body
+        .params
+        .iter()
+        .map(|p| exact(&p.ty))
+        .collect::<Option<Vec<_>>>()?;
+    let signature = ExactCallableSignature::new(
+        scoop_identity::Effect::Ordinary,
+        None,
+        params,
+        exact(&body.return_ty)?,
+    );
+    let key = GeneratedCallableKey::ValueSpecialization {
+        cone: module.cone,
+        function: original,
+        signature: signature.clone(),
+    };
+    let worker = module.functions.alloc(body);
+    register(module, worker, key, signature, registry);
+    inliner.register_reader(module, worker);
+    Some(worker)
+}
+
+pub(super) fn intern_structural(
+    exact: &mut mir::SourceExactTypeIdentities,
+    ty: mir::Type,
+    key: scoop_identity::ExactTypeKey,
+) -> scoop_identity::PersistentExactTypeId {
+    let record = mir::SourceExactTypeRecord::from_key(key)
+        .expect("a concrete structural value type is encodable");
+    let id = record.id();
+    let entry =
+        mir::SourceExactTypeIdentity::checked(ty, record, mir::SourceExactTypeOrigin::Structural)
+            .expect("a synthesized pointer or tuple is structural");
+    exact
+        .insert_synthesized(entry)
+        .expect("a new structural value type has a unique exact identity");
+    id
 }

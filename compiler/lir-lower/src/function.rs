@@ -136,8 +136,9 @@ pub(super) fn lower_function<'a>(
 ) -> StorageResult<LoweredFunction> {
     // Parameters stay SSA values unless `addressOf` requires stable storage.
     // Address-taken parameters are copied once into a method-local slot.
-    let address_taken = locals::address_taken(function);
-    let storage_plan = value_slots::Plan::new(function, signature, &address_taken);
+    let (address_taken, observable_addresses) = locals::addresses(function);
+    let storage_plan =
+        value_slots::Plan::new(function, signature, &observable_addresses, &address_taken);
     let mut local_map = HashMap::new();
     assert_eq!(
         function.params.len() + usize::from(callable_body.release_owner().is_some()),

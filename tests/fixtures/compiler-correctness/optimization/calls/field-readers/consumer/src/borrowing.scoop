@@ -1,0 +1,35 @@
+package dev.optimization.consumer
+
+@CLayout struct Words(val a: Long, val b: Long, val c: Long, val d: Long, val e: Long, val f: Long)
+
+fun readWords(v: Words, depth: Int): Long {
+    if (depth < 0) return readWords(v, depth + 1)
+    if (depth == 7) throw IllegalStateException()
+    gcCollect()
+    return v.a + v.b + v.c + v.d + v.e + v.f
+}
+
+fun useTwice(v: Words, depth: Int): Long {
+    val first = readWords(v, depth)
+    try { return first + readWords(v, depth + 1) }
+    catch (_: IllegalStateException) { return first + v.f }
+}
+
+@Unsafe fun changedPlace(v: Words): Long {
+    val ptr = addressOf(v)
+    val first = readWords(v, 0)
+    ptr.store(Words(9L, 8L, 7L, 6L, 5L, 4L))
+    return first + readWords(v, 0)
+}
+
+@Unsafe fun writesOwn(v: Words, depth: Int): Long {
+    if (depth < 0) return writesOwn(v, depth + 1)
+    addressOf(v).store(Words(8L, 0L, 0L, 0L, 0L, 0L))
+    return v.a
+}
+
+@Unsafe fun borrowingChecks(): Boolean {
+    val words = Words(1L, 2L, 3L, 4L, 5L, 6L)
+    return useTwice(words, -1) == 42L && useTwice(words, 6) == 27L &&
+        changedPlace(words) == 60L && writesOwn(words, 0) == 8L && words.a == 1L
+}

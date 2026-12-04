@@ -7,7 +7,7 @@ use scoop_identity::{
     Effect, ExactCallableSignature, StrongCallableDefinitionOwner,
 };
 
-use super::{allocation, graph::index, inline, mir};
+use super::{allocation, graph::index, inline, mir, statement_call_mut};
 use crate::local_values::LocalValueRegistry;
 
 mod materialize;
@@ -213,15 +213,6 @@ fn forwards_parameter(
         .any(|(i, (param, projection))| {
             projection.is_some() && forwards_object(call, target, i, param.local)
         })
-}
-
-fn statement_call_mut(statement: &mut mir::Statement) -> Option<&mut mir::Call> {
-    match &mut statement.kind {
-        mir::StatementKind::Call(
-            mir::CallEffect::Unit(call) | mir::CallEffect::Value { call, .. },
-        ) => Some(call),
-        _ => None,
-    }
 }
 
 pub(super) fn source_function(

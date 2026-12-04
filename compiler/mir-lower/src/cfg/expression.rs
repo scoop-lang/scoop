@@ -293,6 +293,7 @@ impl<'a> CfgLowerer<'a> {
                 }
             }
             smir::ExprKind::AddressOf { local, pointee } => mir::ExprKind::AddressOf {
+                purpose: mir::LocalAddressUse::Observable,
                 local: *local,
                 pointee: pointee.clone(),
             },

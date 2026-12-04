@@ -1,11 +1,8 @@
 //! Project retained direct-call results whose consumers never observe the whole value.
-use scoop_identity::{
-    CallableMaterialization, Effect, ExactCallableSignature, GeneratedCallableKey,
-    StructuralDefinitionSiteRole, SyntheticLocalRole,
-};
+use scoop_identity::{CallableMaterialization, StructuralDefinitionSiteRole, SyntheticLocalRole};
 use std::collections::{BTreeMap, HashMap};
 
-use super::{allocation, field_readers, inline, mir, private_calls, snapshots};
+use super::{allocation, inline, mir, private_calls, snapshots};
 use crate::local_values::LocalValueRegistry;
 
 mod projections;
@@ -56,17 +53,7 @@ fn sites(
             if !Projection::candidate(module, &function.body.locals[local].ty) {
                 continue;
             }
-            let source = field_readers::source_function(module, callee).or_else(|| match callee {
-                mir::Callee::User(id)
-                    if matches!(
-                        module.meta.callable_signature_subject(id),
-                        Some(mir::CallableSignatureSubject::Odr(_))
-                    ) =>
-                {
-                    inline::owner(module, id)
-                }
-                _ => None,
-            });
+            let source = private_calls::source(module, callee);
             if let Some(source) = source {
                 uses.entry(local).or_default();
                 candidates.push((block, statement, local, callee, source));
@@ -161,28 +148,16 @@ pub(super) fn run(
         if !projection.rewrite_returns(&mut body) {
             continue;
         }
-        let exact = &mut module.meta.source_exact_types;
-        let Some(result) = projection.exact_result(exact) else {
+        if projection
+            .exact_result(&mut module.meta.source_exact_types)
+            .is_none()
+        {
             continue;
-        };
-        let Some(params) = body
-            .params
-            .iter()
-            .map(|p| exact.get(&p.ty).map(|e| e.identity_record().id()))
-            .collect::<Option<Vec<_>>>()
-        else {
-            continue;
-        };
-        let signature = ExactCallableSignature::new(Effect::Ordinary, None, params, result);
-        let key = GeneratedCallableKey::ValueSpecialization {
-            cone: module.cone,
-            function: source,
-            signature: signature.clone(),
-        };
+        }
         body.name = format!("{}.$result", body.name);
-        let worker = module.functions.alloc(body);
-        private_calls::register(module, worker, key, signature, registry);
-        inliner.register_reader(module, worker);
+        let Some(worker) = private_calls::create(module, body, source, inliner, registry) else {
+            continue;
+        };
         for site in sites
             .into_iter()
             .filter(|s| projection.covers(&s.projection))

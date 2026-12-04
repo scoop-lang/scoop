@@ -91,6 +91,7 @@ def timed(binary, case):
     expected = {
         "abi": n + 3,
         "slots": n + 5,
+        "borrow": count * (count - 1) + 39 * count + 2 * (count // 2),
         "fields": n * (n - 1) // 2 + 15 * n,
         "address": n * (n - 1) // 2 + 5 * ((n + 4095) // 4096),
         "closure": count * (count - 1) // 2 + 5 * count,
@@ -144,7 +145,7 @@ if __name__ == "__main__":
     timing.add_argument("--before", type=Path, required=True)
     timing.add_argument("--after", type=Path, required=True)
     timing.add_argument(
-        "--case", choices=["abi", "slots", "fields", "address", "closure"], required=True
+        "--case", choices=["abi", "slots", "borrow", "fields", "address", "closure"], required=True
     )
     timing.add_argument("--runs", type=int, default=11)
     args = parser.parse_args()

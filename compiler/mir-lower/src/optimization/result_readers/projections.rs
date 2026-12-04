@@ -118,19 +118,7 @@ impl Projection {
         let member = exact.get(ty)?.identity_record().id();
         let tag = exact.get(&mir::Type::Boolean)?.identity_record().id();
         let key = ExactTypeKey::Tuple(NonEmptyVec::from_first(member, [tag]));
-        let record = mir::SourceExactTypeRecord::from_key(key)
-            .expect("a projected result tuple is encodable");
-        let id = record.id();
-        let entry = mir::SourceExactTypeIdentity::checked(
-            result,
-            record,
-            mir::SourceExactTypeOrigin::Structural,
-        )
-        .expect("a tuple is structural");
-        exact
-            .insert_synthesized(entry)
-            .expect("a new result tuple has a unique exact type");
-        Some(id)
+        Some(super::private_calls::intern_structural(exact, result, key))
     }
 
     pub(super) fn read(&self, local: mir::LocalId, part: Part) -> mir::Expr {

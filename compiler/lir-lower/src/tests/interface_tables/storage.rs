@@ -47,6 +47,7 @@ fn addressed_sources_do_not_reuse_metadata() {
         expr_stmt(mir::Expr::new(
             mir::Type::Ptr(Box::new(ty.clone())),
             mir::ExprKind::AddressOf {
+                purpose: mir::LocalAddressUse::Observable,
                 local: source,
                 pointee: Box::new(ty),
             },

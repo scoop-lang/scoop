@@ -127,6 +127,7 @@ fn a_mutated_or_addressed_source_does_not_replace_its_snapshot() {
             mir::StatementKind::Expr(mir::Expr::new(
                 mir::Type::Ptr(Box::new(ty.clone())),
                 mir::ExprKind::AddressOf {
+                    purpose: mir::LocalAddressUse::Observable,
                     local: value,
                     pointee: Box::new(ty.clone()),
                 },
