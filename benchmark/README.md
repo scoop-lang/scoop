@@ -8,6 +8,7 @@
 - [第二轮，2026-11-07](results/2026-11-07/REPORT.md)
 - [第三轮，2026-11-21](results/2026-11-21/REPORT.md)
 - [第四轮，2026-12-04](results/2026-12-04/REPORT.md)
+- [第五轮，2026-12-05](results/2026-12-05/REPORT.md)
 - [Scoop / Go 稳态复测与编译优化调研，2026-12-04](../docs/program-performance/GO-COMPARISON-2026-12-04.md)
 
 ## 工具与复跑
@@ -56,7 +57,7 @@ Java 构建使用 `javac -Xlint:all -Werror`；C helper 使用 C11，只有读�
 
 - Scoop：release（LLVM 22.1、O2）、普通 runtime；Go：默认优化；Java：本机
   GraalVM JIT，以及 `native-image --no-fallback -O2 --parallelism=6`。前三轮使用
-  GraalVM 21，第四轮使用 25，各轮报告记录实际版本。
+  GraalVM 21，第四、五轮使用 25，各轮报告记录实际版本。
   Native Image 使用默认 Serial GC，未提供训练 profile；构建器自己的 ML-inferred
   profile 保持默认。Java 两种模式都设置 `-Xms64m -Xmx1g`；Scoop、Go 使用默认 GC，
   因此这不是等堆大小实验。
@@ -84,7 +85,7 @@ Java 构建使用 `javac -Xlint:all -Werror`；C helper 使用 C11，只有读�
 数据分支、随机访存、同算法排序、值／引用记录、逃逸对象、递归对象图、动态分派、
 动态数组、哈希表、十进制格式化／解析、字符串构建、Unicode 标量扫描和多核扩展。
 
-`value-records` 在 Scoop／Go 中是连续值数组，在 Java 21 中是 `record[]` 引用数组；
+`value-records` 在 Scoop／Go 中是连续值数组，在 Java 21／25 中是 `record[]` 引用数组；
 `reference-records` 则三者都使用引用数组。`list-grow` 与 `hash-map` 中 Java 的
 `Long` 会装箱，Scoop 泛型单态化、Go 原生值容器保留直接数值表示。这些项测常见
 语言表示和标准库的组合，不作为同一机器布局的编译器后端对照。Unicode 项统一
