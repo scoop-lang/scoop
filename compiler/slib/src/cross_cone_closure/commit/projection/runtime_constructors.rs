@@ -151,6 +151,7 @@ impl ValidatedCrossConeSemanticClosure {
         if !matches!(
             definition.lowering_role(),
             MirCallableLoweringRoleV1::ClassInitializer { .. }
+                | MirCallableLoweringRoleV1::FieldwiseClassInitializer { .. }
         ) || definition.semantic_signature().exact().parameters().len()
             != constructor.signature().parameters().len()
         {

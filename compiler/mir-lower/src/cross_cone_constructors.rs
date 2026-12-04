@@ -11,6 +11,67 @@ use scoop_wire::{WireError, WirePath};
 mod binding;
 use binding::Producer;
 
+/// Recognize the actual stores; secondary constructors and init blocks with
+/// additional work keep their provider entry.
+fn fieldwise_initializer(
+    module: &hir::concrete::Module,
+    ctor: &hir::concrete::ClassConstructor,
+) -> bool {
+    use hir::concrete as h;
+    let h::ClassRepresentation::Declared(class) = &module.classes[ctor.class].representation else {
+        return false;
+    };
+    let h::ClassConstructorKind::Terminal { body } = &ctor.kind else {
+        return false;
+    };
+    if !matches!(
+        ctor.materialization.template(),
+        CallableTemplateOwner::Constructor(_)
+    ) || class.base_class.is_some()
+        || ctor.parameters.len() > class.fields.len()
+    {
+        return false;
+    }
+    let mut position = 0;
+    for statement in &body.statements {
+        match &statement.kind {
+            // A field initializer may bind its receiver to an unused local.
+            h::StatementKind::ValDecl {
+                pattern: h::Pattern::Binding { .. },
+                init,
+            } if matches!(init.kind, h::ExprKind::ConstructorReceiver) => {
+                continue;
+            }
+            h::StatementKind::Assign {
+                target:
+                    h::AssignTarget::Field {
+                        receiver,
+                        field: h::FieldRef::ClassField { class_id, index },
+                    },
+                value,
+            } if *class_id == ctor.class
+                && *index as usize == position
+                && matches!(receiver.kind, h::ExprKind::ConstructorReceiver) =>
+            {
+                let matches_field = match ctor.parameters.get(position) {
+                    Some(param) => {
+                        matches!(value.kind, h::ExprKind::ConstructorParam(id) if id == param.id)
+                    }
+                    None => {
+                        matches!(value.kind, h::ExprKind::IntegerLiteral(integer) if integer.raw_bits() == 0)
+                    }
+                };
+                if !matches_field {
+                    return false;
+                }
+                position += 1;
+            }
+            _ => return false,
+        }
+    }
+    position == class.fields.len()
+}
+
 /// Produces the constructor bindings required by the shared type declarations.
 /// Imported types stay borrowed through the shared lookup.
 pub fn lower_constructor_bindings(
@@ -39,7 +100,11 @@ pub fn lower_constructor_bindings(
             origin,
             semantic,
             lowered,
-            mir::MirCallableLoweringRoleV1::ClassInitializer { owner },
+            if fieldwise_initializer(local, constructor) {
+                mir::MirCallableLoweringRoleV1::FieldwiseClassInitializer { owner }
+            } else {
+                mir::MirCallableLoweringRoleV1::ClassInitializer { owner }
+            },
         )?;
     }
     for (id, constructor) in local.struct_constructors.iter() {

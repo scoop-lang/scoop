@@ -118,6 +118,7 @@ impl MirCallableBridgeAuthority<'_> {
         if matches!(
             binding.role,
             MirCallableLoweringRoleV1::ClassInitializer { .. }
+                | MirCallableLoweringRoleV1::FieldwiseClassInitializer { .. }
                 | MirCallableLoweringRoleV1::ValueConstructor { .. }
                 | MirCallableLoweringRoleV1::PrimaryValueConstructor { .. }
                 | MirCallableLoweringRoleV1::Accessor
@@ -188,7 +189,8 @@ impl MirCallableBridgeAuthority<'_> {
             }
             (
                 MirCallableOriginV1::Constructor(constructor),
-                MirCallableLoweringRoleV1::ClassInitializer { owner },
+                MirCallableLoweringRoleV1::ClassInitializer { owner }
+                | MirCallableLoweringRoleV1::FieldwiseClassInitializer { owner },
             ) => self.class_initializer(binding, *constructor, owner),
             (
                 MirCallableOriginV1::Constructor(constructor),

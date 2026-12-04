@@ -10,6 +10,10 @@ fun main(): Int {
     if (exception() != 17) return 6
     if (factorial(5) != 120) return 7
     if (half(84) != 42) return 8
+    if (localCursor("雪", 7L) != 10L || observedStarts() != 1L) return 9
+    val escaped = escapedCursor("雪")
+    gcCollect()
+    if (escaped.offset != 0L || escaped.source != "雪") return 10
     println("cross-cone inline")
     return 0
 }
