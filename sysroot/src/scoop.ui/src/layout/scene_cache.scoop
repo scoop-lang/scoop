@@ -10,10 +10,12 @@ internal class SceneEpoch
 
 /** Only value geometry and owned drawing records may outlive a scene callback. */
 internal enum SceneCommand {
-    Concat(Transform), Clip(Rect), Save, SaveLayer(Double, BlendMode),
+    Concat(Transform), Clip(Rect), PathClip(Path), Save, SaveLayer(Double, BlendMode),
     SaveBackdropLayer(Double, Rect?), Restore,
     Place(InputArea, Rect), Anchor(LayoutAnchor, Rect), Semantics(SemanticsHandle, Rect),
-    Children(Array<Long>?, Array<SceneEpoch>), Drawing(CachedPaintLayer), Scope(Array<SceneCommand>)
+    Children(Array<Long>?, Array<SceneEpoch>), Drawing(CachedPaintLayer), RetainedDrawing(
+        Drawing
+    ), Scope(Array<SceneCommand>)
 }
 
 /** Replays local operations into this frame; it never stores submitted input geometry. */
@@ -22,6 +24,8 @@ internal class CachedScene(
     private val epochs: Array<SceneEpoch>,
     private val commands: Array<SceneCommand>,
     private val layers: Array<CachedPaintLayer>,
+    private val paths: Array<Path>,
+    private val retained: CachedSceneDrawings?,
     private val paintKeys: ArrayList<PaintKey>,
     private val presentedChildren: Boolean
 ) {
@@ -36,6 +40,12 @@ internal class CachedScene(
             if (epochs[index] !== current[index]) return false
         for (layer in layers)
             if (!layer.compatible(canvas) || !layer.current(Some(time))) return false
+        for (path in paths)
+            if (path.isClosed) return false
+        when (retained) {
+            case Some(val drawings) -> if (!drawings.matches(canvas)) return false
+            case None -> {}
+        }
         return true
     }
     fun replay(
@@ -70,6 +80,7 @@ private fun replayCommands(
         when (command) {
             case Concat(val value) -> canvas.concat(value)
             case Clip(val value) -> canvas.clipRect(value)
+            case PathClip(val value) -> canvas.clipPath(value)
             case Save -> canvas.save()
             case SaveLayer(val opacity, val blend) -> canvas.saveLayer(opacity, blendMode = blend)
             case SaveBackdropLayer(val opacity, val bounds) ->
@@ -85,13 +96,15 @@ private fun replayCommands(
                 handle.capture(node, node.root.overlays.frame, canvas, rect)
 
             case Semantics(val handle, val rect) -> {
-                checkSemanticOwner(node, handle)
+                // The recorded mount and handle owners are immutable; retain the live-resource check.
+                handle.checkOpen()
                 handle.controller.capture(handle, canvas, rect, scrollPath)
             }
 
             case Children(val order, val childEpochs) ->
                 layout.presentChildren(frame, overlay, scrollPath, paintCache, childEpochs, order)
             case Drawing(val layer) -> layer.paint(canvas, paintCache)
+            case RetainedDrawing(val drawing) -> paintSceneDrawing(canvas, drawing)
             case Scope(val nested) ->
                 frame
                     .withState<Unit> { child ->

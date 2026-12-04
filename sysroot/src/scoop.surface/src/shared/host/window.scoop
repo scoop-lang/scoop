@@ -21,6 +21,7 @@ public class SurfaceWindow internal constructor(
     private var failure: Throwable? = None
     private var depth = 0
     private var configured: WindowMetrics? = None
+    private var drawable = false
     private val scheduler = FrameScheduler()
     private var animationDeadline: WindowDeadline? = None
     private var scheduledAnimationTime: MonotonicInstant? = None
@@ -89,6 +90,7 @@ public class SurfaceWindow internal constructor(
         host.checkThread()
         if (phase != SurfaceWindowState.Open)
             throw IllegalStateException(Some("Surface window is closing"))
+        if (scheduler.dirty) return
         scheduler.request()
         refresh()
     }
@@ -109,7 +111,7 @@ public class SurfaceWindow internal constructor(
             close();
             return
         }
-        var drawable = false
+        drawable = false
         when (nativeWindow.metrics) {
             case Some(val metrics) -> {
                 if (configured != Some(metrics)) {
@@ -120,9 +122,8 @@ public class SurfaceWindow internal constructor(
                     inputs.geometryChanged()
                 }
                 if (phase != SurfaceWindowState.Open) return
-                drawable = metrics.physicalSize.isDrawable &&
-                    nativeWindow.isVisible &&
-                    !nativeWindow.isOccluded
+                val activity = nativeWindow.activity
+                drawable = metrics.physicalSize.isDrawable && activity.visible && !activity.occluded
                 renderer.setFrameDemand((scheduler.dirty || animations.hasFrameWork) && drawable)
             }
 
@@ -184,8 +185,7 @@ public class SurfaceWindow internal constructor(
         refresh()
         if (phase != SurfaceWindowState.Open) return
         val metrics = configured ?: return
-        if (!metrics.physicalSize.isDrawable || !nativeWindow.isVisible || nativeWindow.isOccluded)
-            return
+        if (!drawable) return
         when (renderer.acquire()) {
             case Deferred -> {
                 scheduler.request();
@@ -233,8 +233,7 @@ public class SurfaceWindow internal constructor(
                                     SurfaceWindowState.Open &&
                                     nativeWindow.state ==
                                     WindowState.Open &&
-                                    nativeWindow.isVisible &&
-                                    !nativeWindow.isOccluded &&
+                                    drawable &&
                                     current.submit()
                                 if (submitted) {
                                     placements.decorations?.publish()

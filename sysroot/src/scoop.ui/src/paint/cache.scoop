@@ -4,7 +4,7 @@ import scoop.graphics.*
 import scoop.platform.time.MonotonicInstant
 
 /** One element's small set of independently versioned drawing layers. */
-internal class PaintLayers: Closeable {
+internal class PaintLayers : Closeable {
     val entries = ArrayList<CachedPaintLayer>()
 
     fun draw(
@@ -19,13 +19,12 @@ internal class PaintLayers: Closeable {
         input.check()
         var found: CachedPaintLayer? = None
         for (entry in entries) {
-            if (
-                entry.key ===
-                    key &&
-                    entry.input ==
-                    input &&
-                    entry.compatible(canvas) &&
-                    entry.current(time)
+            if (entry.key ===
+                key &&
+                entry.input ==
+                input &&
+                entry.compatible(canvas) &&
+                entry.current(time)
             ) {
                 found = Some(entry)
                 break
@@ -40,7 +39,7 @@ internal class PaintLayers: Closeable {
         }
         val layer = found ?: create(canvas, key, input, reads, block)
         try {
-            layer.paint(canvas, policy)
+            layer.paintVisible(canvas, policy)
             return Some(layer)
         } catch (error: Throwable) {
             throwUi(cleanupUi(Some(error)) { remove(key) })
@@ -71,8 +70,7 @@ internal class PaintLayers: Closeable {
             val entry = entries[index]
             var found = false
             for (key in keys)
-                if (entry.key === key)
-                    found = true
+                if (entry.key === key) found = true
             if (!found) {
                 entries.removeAt(index)
                 entry.close()
@@ -100,9 +98,10 @@ internal class PaintLayers: Closeable {
     }
 }
 
-private fun paintLayerVisible(canvas: Canvas, bounds: Rect): Boolean =
-    when (canvas.localClipBounds) {
-        case Some(val clip) -> bounds.width >
+internal fun paintLayerVisible(canvas: Canvas, bounds: Rect): Boolean = when (canvas.localClipBounds
+) {
+    case Some(val clip) ->
+        bounds.width >
             0.0 &&
             bounds.height >
             0.0 &&
@@ -122,5 +121,5 @@ private fun paintLayerVisible(canvas: Canvas, bounds: Rect): Boolean =
             clip.y <
             bounds.y +
             bounds.height
-        case None -> false
-    }
+    case None -> false
+}

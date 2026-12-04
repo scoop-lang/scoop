@@ -49,6 +49,7 @@ internal class SceneCacheProbe {
     val records = MutableArray<Int>(2L) { _ -> 0 }
     var root: ComponentScope? = None
     var group: ComponentScope? = None
+    var sampledScope: ComponentScope? = None
     var animation: Animatable<Double>? = None
     var window: Window? = None
     var groupScenes = 0
@@ -59,7 +60,7 @@ internal class SceneCacheProbe {
     var dynamicRecords = 0
     var mounts = 0
     var unmounts = 0
-    var phase = 0
+    var phase = -1
     var offset = 0.0
     var clipWidth = 200.0
     var hidden = false
@@ -112,11 +113,18 @@ internal class SceneCacheProbe {
 
     fun accepted(active: ActiveApplication) {
         when (phase) {
+            case - 1 -> {
+                assertEquals(1, sampledScenes)
+                assertEquals(1.0, sampledAlpha)
+                next()
+            }
+
             case 0 -> {
                 assertEquals(1, sampledScenes)
                 assertEquals(1.0, sampledAlpha)
                 readAnimation = false
                 readClock = true
+                sampledScope!!.requestFrame()
                 for (index in 0L..<2L) {
                     assertEquals(1, measures[index])
                     assertEquals(1, scenes[index])
@@ -259,6 +267,26 @@ internal class SceneCacheProbe {
                 assertPixel(0x008080L)
                 assertEquals(backdropScenes + 2, groupScenes)
                 assertEquals(3, scenes[0L])
+                clipWidth = 0.0
+                next()
+            }
+
+            case 15 -> {
+                assertPixel(0x00ff00L)
+                for (area in areas)
+                    assertEquals(None, area!!.visibleBounds)
+                assertEquals(3, scenes[0L])
+                assertEquals(restoredRecords, records[0L])
+                clipWidth = 55.0
+                next()
+            }
+
+            case 16 -> {
+                assertPixel(0x008080L)
+                for (area in areas)
+                    assertTrue(area!!.visibleBounds != None)
+                assertEquals(3, scenes[0L])
+                assertEquals(restoredRecords, records[0L])
                 finished = true
                 phase += 1
                 active.requestExit()

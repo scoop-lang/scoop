@@ -7,13 +7,12 @@ internal class WindowActivityObserver(
     private val owner: WindowOwner,
     private var previous: WindowActivity,
     callback: (WindowActivity) -> Unit
-): Closeable {
+) : Closeable {
     private var handler: ((WindowActivity) -> Unit)? = Some(callback)
 
     fun deliver(value: WindowActivity) {
         val callback = handler ?: return
-        if (value == previous)
-            return
+        if (value == previous) return
         previous = value
         callback(value)
     }
@@ -25,7 +24,7 @@ internal class WindowActivityObserver(
             case Some(_) -> {}
         }
         handler = None
-        for (index in 0L ..< owner.activityObservers.size)
+        for (index in 0L..<owner.activityObservers.size)
             if (owner.activityObservers[index] === this) {
                 owner.activityObservers.removeAt(index)
                 return
@@ -33,17 +32,17 @@ internal class WindowActivityObserver(
     }
 }
 
-internal fun WindowOwner.activitySnapshot(): WindowActivity {
-    val value = snapshot()
+internal fun WindowOwner.activitySnapshot(): WindowActivity = platformWindowActivity(this)
+
+internal fun snapshotWindowActivity(owner: WindowOwner): WindowActivity {
+    val value = owner.snapshot()
     return WindowActivity(value.focused != 0, value.visible != 0, value.occluded != 0)
 }
 
 internal fun WindowOwner.notifyActivity() {
-    if (phase != WindowState.Open || activityObservers.size == 0L)
-        return
+    if (phase != WindowState.Open || activityObservers.size == 0L) return
     for (observer in activityObservers.toArray()) {
-        if (phase != WindowState.Open)
-            return
+        if (phase != WindowState.Open) return
         observer.deliver(activitySnapshot())
     }
 }

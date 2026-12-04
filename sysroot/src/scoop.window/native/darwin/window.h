@@ -15,6 +15,10 @@ typedef struct {
 } SWSnapshot;
 
 typedef struct {
+  int32_t focused, visible, occluded;
+} SWActivity;
+
+typedef struct {
   void *pointer;
   int64_t error;
 } SWResult;

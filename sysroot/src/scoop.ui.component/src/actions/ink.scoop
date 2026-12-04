@@ -274,19 +274,13 @@ internal class ActionInk(private val props: Props<ActionInkProps>, scope: Compon
             case None -> {}
         }
         if (geometry.opacity < 1.0) context.saveBackdropLayer(geometry.opacity)
-        context
-            .draw { paint ->
-                painter.drawSurface(paint.canvas, geometry, visual, SurfaceLayer.Background)
-            }
+        drawThemedSurface(context, painter, geometry, visual, SurfaceLayer.Background)
         when (value.behavior) {
             case Press(val owner, _, _) -> context.place(owner.area, geometry.bounds)
             case Passive -> {}
         }
         content!!.scene(context, geometry.bounds, surface.contentStyle)
-        context
-            .draw { paint ->
-                painter.drawSurface(paint.canvas, geometry, visual, SurfaceLayer.Foreground)
-            }
+        drawThemedSurface(context, painter, geometry, visual, SurfaceLayer.Foreground)
         if (geometry.opacity < 1.0) context.restore()
     }
 }

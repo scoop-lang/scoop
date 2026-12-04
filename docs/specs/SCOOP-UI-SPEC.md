@@ -429,7 +429,7 @@ Element<L>.scene 接收 SceneContext 与最终选中的布局数据 L；context 
 
 drawLayer 的回调始终在独立局部记录 Canvas 中执行，不继承目标变换、clip 或 DPI；同一内容在缓存开关两种状态下使用同一坐标语义。调用方为影响输出的输入提供 revision；相同 key、revision、size、bounds 和 samplingOutset 表示可复用相同内容。State、时间、动画采样和绘图资源改变须反映在 revision 中，框架不猜测任意可变闭包的依赖。不能提供可靠版本或有限范围，以及需要直接作用于背景的绘图，继续使用 draw。
 
-`PaintCachePolicy.None` 不保留像素图像，未变化的有限 Drawing 仍可复用，每帧独立合成重放。隔离层使用记录的完整 bounds 作为 graphics 的源范围提示，避免小内容按整窗或整个滚动视口分配离屏目标；记录原有裁剪与 Clear／Src 合成隔离保持。`Tiles(tileSize = 256, overscan = 1)` 在同一绘制记录上把可见区域附近的有限像素块光栅化为兼容 Image；命中时复用实际图像，不仅重放 Drawing。tileSize 是正整数设备像素，overscan 是非负块数，与 VirtualList 的逻辑长度 overscan 无关。像素块使用对齐到局部原点设备像素的网格，不从任意字形边界起算；边缘块中 bounds 外的部分保持透明。只有当前 clip 与图层 bounds 相交的范围及相邻块参与，不为整个内容分配 bitmap。
+`PaintCachePolicy.None` 不保留像素图像，未变化的有限 Drawing 仍可复用，每帧独立合成重放。有限图层与当前 clip 完全不相交时不重放 Drawing；场景缓存命中也遵守同一规则，保留有效记录并释放不再可见的像素块，滚回后可继续使用。此绘制裁剪不跳过场景的输入、焦点或语义登记。隔离层使用记录的完整 bounds 作为 graphics 的源范围提示，避免小内容按整窗或整个滚动视口分配离屏目标；记录原有裁剪与 Clear／Src 合成隔离保持。`Tiles(tileSize = 256, overscan = 1)` 在同一绘制记录上把可见区域附近的有限像素块光栅化为兼容 Image；命中时复用实际图像，不仅重放 Drawing。tileSize 是正整数设备像素，overscan 是非负块数，与 VirtualList 的逻辑长度 overscan 无关。像素块使用对齐到局部原点设备像素的网格，不从任意字形边界起算；边缘块中 bounds 外的部分保持透明。只有当前 clip 与图层 bounds 相交的范围及相邻块参与，不为整个内容分配 bitmap。
 
 samplingOutset 是有限非负逻辑长度，描述插值及已声明命令需要的采样边缘；每轴至少保留一个设备像素。bounds 必须包含完整输出，不能直接用布局盒子截断字形、阴影或光晕。缓存块先绘制扩展范围，再用 drawImageRegion 合成核心区。无法给出可靠范围时使用 draw；扩大边缘不能把底层不可独立裁剪的效果变成可分块记录。正的轴对齐缩放按实际像素变换选择分辨率；旋转、错切、反射、不可表示的块坐标或尺寸使用不保留像素的图层重放。
 
@@ -441,13 +441,17 @@ revision、size、bounds 或 samplingOutset 改变时重建对应记录和图像
 
 ScrollViewport.paintCache 在逻辑阶段整体更新，默认 None，改变后请求必要帧。其 present 内容回调把策略传给所呈现的子场景；嵌套视口采用自身策略，Portal 在独立呈现场景中处理。像素缓存本身不跳过 scene；场景缓存边界按下节处理。输入／anchor 登记、子项呈现与当前帧完成通知保持正确，不影响逻辑更新、焦点、IME 或实例生命周期，也不产生持续帧需求。Discarded 的图像只作为对应内容版本的内部缓存，不能发布该帧输入几何或布局状态。
 
+`SceneContext.drawRetained(provider: (PaintContext) -> Drawing?): Boolean` 接入由元素或绘图宿主持有的完整、不可变 Drawing。provider 在普通同步 PaintContext 借用中取得或生成记录，不直接绘制目标；返回 Some 时由框架在当前变换和 clip 下重放，返回 true，None 返回 false，由调用方选择普通 draw。框架借用记录而不取得 close 责任；所有者在像素输入改变时更新记录，并通过 Props、State、requestFrame 或边界 revision 使使用它的场景失效。记录不依赖取得它时的祖先平移或 clip，不保存 provider、PaintContext 或 Canvas。此路径不增加公开 drawLayer 的隔离合成，适用于已经具有正确完整命令语义的 Drawing。
+
 ### 7.2.2 显式场景缓存边界
 
 `cachedScene(content: View, revision: Long = 0L, key: ViewKey = ViewKey.Position): View` 通过普通 Element 包装一个子项，原样转交约束、尺寸与基线，不增加 ViewBody 形状。边界内仍使用相同的 Element／LazyElement 协议；当前布局、场景输入版本和边界 revision 未变化时，可以复用已记录的稳定局部场景操作，跳过相应节点的 scene 回调。Props、children、State 引起的更新及显式 requestFrame／requestLayout 仍按原合同失效。未通过这些通路表达的外部数据由调用方改变边界 revision；不猜测任意可变闭包的依赖。外层 revision 变化也使嵌套边界下的场景记录失效；有限 drawLayer 的内容版本仍由其自身 revision 声明，边界版本不替代绘图版本。
 
-缓存保存值类型的变换、矩形裁剪、矩形输入放置、锚点、子项顺序、隔离作用域和已拥有的有限 Drawing 引用；不保存 SceneContext、FrameContext 或借用 Canvas，也不复制整棵布局树。每帧将局部操作装配到当前祖先变换、clip、图层顺序及当前输入收集器，子项仍按最终选中的结果呈现。输入、焦点、编辑与锚点不能复用上一帧的已提交几何作为本帧候选；Accepted／Discarded 的发布边界不变。禁用资格取当前区域状态，隐藏或卸载移除相应记录。
+缓存保存值类型的变换、矩形及自有 Path 裁剪、矩形输入放置、锚点、子项顺序、隔离作用域和已拥有的有限 Drawing 引用；不保存 SceneContext、FrameContext 或借用 Canvas，也不复制整棵布局树。每帧将局部操作装配到当前祖先变换、clip、图层顺序及当前输入收集器，子项仍按最终选中的结果呈现。记录时已确认且不可变的节点归属关系不在重放时重复遍历祖先；资源的活动状态及本帧重复登记仍按当前状态检查。输入、焦点、编辑与锚点不能复用上一帧的已提交几何作为本帧候选；Accepted／Discarded 的发布边界不变。禁用资格取当前区域状态，隐藏或卸载移除相应记录。
 
-需要同步借用 Path／ImageFilter、执行任意 draw、读取 overlayLayout、时间或动画、呈现滚动视口、通过 item 逐项呈现，或登记 onFrameComplete 的节点继续执行 scene；其稳定子项仍可独立复用。raw draw 的目标变换、clip、像素混合和资源使用不变；框架不把任意绘图闭包保存到后续帧。一次性帧完成回调从不进入场景缓存，滚动、caret、输入显露与动画帧参与仍登记当前帧所需工作。有限 drawLayer 的记录、像素命中和 scene 回调跳过分别验收。
+不可变 Path 的裁剪可以保留其自有资源引用，关闭或替换资源后重新执行 scene；不保存借用句柄。drawRetained 的记录也按活动状态和后端相容性判断复用；涉及该记录的场景还登记初始绘图线性变换，缩放或旋转改变时重新执行，单纯祖先平移继续复用。节点内部改变坐标后取得的记录保守地继续执行 scene。
+
+需要同步借用 ImageFilter、执行任意 draw、读取 overlayLayout 或当前时间、呈现滚动视口、通过 item 逐项呈现，或登记 onFrameComplete 的节点继续执行 scene；其稳定子项仍可独立复用。动画读取保留原有版本依赖，版本未改变时可以复用场景；活动动画的值或状态更新仍在帧开始使相应场景失效。raw draw 的目标变换、clip、像素混合和资源使用不变；框架不把任意绘图闭包保存到后续帧。一次性帧完成回调从不进入场景缓存，滚动、caret、输入显露与动画帧参与仍登记当前帧所需工作。有限 drawLayer 的记录、像素命中和 scene 回调跳过分别验收。
 
 ### 7.3 输入与焦点接入
 
