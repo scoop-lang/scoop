@@ -78,15 +78,7 @@ fn guard(guard: &WhenGuard) -> bool {
 fn pattern(value: &Pattern) -> bool {
     match value {
         Pattern::Binding { .. } | Pattern::Wildcard => true,
-        Pattern::Literal {
-            value, equality, ..
-        } => {
-            expression(value)
-                && match equality {
-                    LiteralPatternEquality::Ordinary { equals } => ordinary_target(*equals),
-                    _ => true,
-                }
-        }
+        Pattern::Literal { value, .. } => expression(value),
         Pattern::Variant { fields, .. } | Pattern::Struct { fields, .. } => {
             fields.iter().all(|(_, field)| pattern(field))
         }
@@ -158,7 +150,7 @@ fn expression(value: &Expr) -> bool {
         E::PtrOffset {
             pointer, offset, ..
         } => expression(pointer) && expression(offset),
-        E::Call { callee, args, .. } => ordinary_target(*callee) && args.iter().all(expression),
+        E::Call { args, .. } => args.iter().all(expression),
         E::CallableCall { callee, args, .. } => expression(callee) && args.iter().all(expression),
         E::MethodCall {
             receiver,
@@ -170,20 +162,10 @@ fn expression(value: &Expr) -> bool {
             args,
             callee,
         } => {
-            matches!(callee, MethodCallee::Callable(target) if ordinary_target(*target))
+            matches!(callee, MethodCallee::Callable(_))
                 && expression(receiver)
                 && args.iter().all(expression)
         }
         _ => false,
     }
-}
-
-fn ordinary_target(target: CallableTarget) -> bool {
-    matches!(
-        target,
-        CallableTarget::Local(Callable::Function(_))
-            | CallableTarget::Local(Callable::Method(_))
-            | CallableTarget::Dependency(_)
-            | CallableTarget::Application(_)
-    )
 }
