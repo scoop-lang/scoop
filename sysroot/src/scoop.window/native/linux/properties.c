@@ -1,3 +1,4 @@
+#include "../backdrop.h"
 #include "window.h"
 #include <gdk/x11/gdkx.h>
 
@@ -153,6 +154,10 @@ int64_t scoop_window_transparent(SWWindow *window, int32_t value) {
   window->transparent = value != 0;
   return sw_transparency(window, window->transparent);
 }
+SWBackdropCapabilities scoop_window_backdrop_capabilities(SWWindow *window) {
+  return (SWBackdropCapabilities){-1, 0};
+}
+
 int64_t scoop_window_blur(SWWindow *window, int32_t value) {
   return value ? -1 : 0;
 }

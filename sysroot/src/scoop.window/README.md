@@ -83,6 +83,23 @@ Windows 从 WM_POINTER 和对应查询复制触点，整条消息路径一致交
 
 独占全屏／显示模式切换、全局 raw device、更多应用手势识别、光标捕获／自定义光标和复杂平台窗口交互属于后续范围。数据拖放已提供 AppKit／OLE／GDK 来源与目标、UI source／target 及文本事务；各平台的实际验证范围见交互实施记录。完整映射见 [WINIT-MAPPING.md](../../../docs/windowing/WINIT-MAPPING.md)。
 
+## 系统窗后毛玻璃
+
+`window.backdropCapabilities().blur` 查询当前窗口是否提供系统毛玻璃请求入口。查询与 `window.setBlur(true / false)` 都在窗口 owner 线程上调用。支持时 setter 返回 `Applied`，缺少功能时启用返回 `Unsupported`；关闭没有效果的窗口仍返回 `Applied`。能力与原生配置不保证系统当前一定显示透明模糊，系统设置和焦点可能使材质呈现为实色。
+
+创建时可使用可选偏好，缺少能力会保留普通窗口背景：
+
+```scoop
+val window = application.createWindow(windowAttributes {
+    title = "Scoop"
+    blur = true
+})
+```
+
+需要先判断能力时，在隐藏窗口上查询、设置，再调用 `setVisible(true)`。blur 自己协调所需的宿主透明配置，不要求附带 `transparent = true`；关闭 blur 后恢复独立的透明意图。renderer 在需要露出材质的位置保留透明或半透明像素，普通宿主背景承接不支持效果时的透明区域。
+
+AppKit 使用现有 NSVisualEffectView 的窗后合成。Win32 使用 DWM Desktop Acrylic，按实际 HWND 的 `DWMWA_SYSTEMBACKDROP_TYPE` 动态查询与设置；不支持该属性的 Windows 继续正常运行。Linux Wayland／X11 本批次不实现效果，查询为 false，创建偏好回退。系统完成窗后取样与模糊，Scoop 不提供桌面纹理或持续采样循环。[窗口合同](../../../docs/specs/SCOOP-WINDOW-SPEC.md#45-系统窗后毛玻璃) · [独立测试 Cone](tests-cones/backdrop/README.md)
+
 ## 全屏
 
 从 `scoop.window` 导入 `requestFullscreen` 和 `isFullscreen`。在窗口 owner 线程，对已显示的独立普通窗口调用 `window.requestFullscreen(true)`，退出时传 `false`。请求返回后，通过 `window.isFullscreen` 读取系统确认的状态。应用可以在收到 `WindowEvent.FrameChanged` 时重新读取它，随后更新按钮和布局。全屏使用窗口所在的显示器，退出后恢复窗口布局。AppKit 完成过渡前，正在进行的同向请求可重复提交，反向请求会抛出 `WindowException`（`ResourceBusy`）。
@@ -277,7 +294,7 @@ macOS 桌面测试须串行执行。AppKitApplicationTest 等待真实窗口焦�
 
 支持 Microsoft UCRT、LLVM-MinGW UCRT 和 LLVM-MinGW MSVCRT 三个 x86_64 target，要求 Windows 10 1703+ 的 Per-Monitor V2。应用可通过标准 RC manifest 声明 DPI awareness；未配置时窗口库在创建 HWND 前设置。启动环境已经使用 Per-Monitor V1 时仅把创建线程升级到 V2，既有窗口保留原 awareness；System Aware 等虚拟化模式仍明确抛出 WindowException。
 
-Win32 桌面坐标采用物理虚拟桌面单位；内容区按窗口 DPI 转换。遮挡快照报告最小化／DWM cloaked，不判断其他窗口的完全覆盖。主题与激活遵守系统限制；Windows 8+ 的 DwmEnableBlurBehindWindow 已无 blur 效果，因此 `setBlur(true)` 返回 Unsupported，创建时要求 blur 则失败。内容保护是系统显示提示。缺少桌面合成时可按默认属性创建窗口；若系统无法启用保护，`setContentProtected(true)` 返回 `Unsupported`，创建时显式要求保护则失败。
+Win32 桌面坐标采用物理虚拟桌面单位；内容区按窗口 DPI 转换。遮挡快照报告最小化／DWM cloaked，不判断其他窗口的完全覆盖。主题与激活遵守系统限制；系统毛玻璃使用 `DWMWA_SYSTEMBACKDROP_TYPE` 的 Desktop Acrylic。查询和设置按实际 HWND 判断，不依赖版本字符串；属性缺失时 `setBlur(true)` 返回 Unsupported，创建的 blur 偏好回退到普通背景，窗口基线仍为 Windows 10 1703。内容保护是系统显示提示。缺少桌面合成时可按默认属性创建窗口；若系统无法启用保护，`setContentProtected(true)` 返回 `Unsupported`，创建时显式要求保护则失败。
 
 在这个会话中仍可切换普通系统边框和不透明的自绘边框。需要 DWM 延伸标题栏或透明背景的请求会返回 `Unsupported`，创建时可据此处理 `WindowException`。
 

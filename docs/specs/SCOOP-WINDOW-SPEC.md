@@ -4,6 +4,8 @@
 
 2026-11-01 补充第 4.1～4.3 节的多窗口、模态和窗框能力边界；本次是文档更新，没有新增窗口 API 或运行验收结论。
 
+2026-12-04 按[系统窗后毛玻璃设计](../windowing/SYSTEM-BACKDROP.md)先行修订第 4.5／10 节，规定窗口 capability、Windows DWM 属性动态查询及 blur 创建偏好回退。对应实现和平台验收按该批次记录。
+
 后续公共键位、编辑命令、剪贴板与 IME 合同的演进见 [控件基础平台设计](../ui/component-foundations/PLATFORM.md)，当前仅完成设计；本文件中的现行合同在对应实施批次开始时先行修订。
 
 ## 1. 分层与目标
@@ -102,7 +104,7 @@ NewEvents 原因区分 Init、Poll、Wake 与 Deadline；平台没有信息时�
 
 ## 4. 窗口与显示器
 
-WindowAttributes、Window 的能力与方法分组见映射表，当前阶段只提供其中标为本期的已实施接口。请求返回 Applied／Requested／Unsupported；Requested 不保证系统采纳，实际状态由通知／快照决定。查询无法知道时返回 None；不把 desired state 写成 observed state。创建所需属性不支持时明确失败，不悄悄改变含义。
+WindowAttributes、Window 的能力与方法分组见映射表，当前阶段只提供其中标为本期的已实施接口。请求返回 Applied／Requested／Unsupported；Requested 不保证系统采纳，实际状态由通知／快照决定。查询无法知道时返回 None；不把 desired state 写成 observed state。创建所需属性不支持时明确失败，不悄悄改变含义；第 4.5 节的 blur 明确为可选外观偏好，功能缺失时使用普通窗口背景。
 
 WindowException 保留 WindowErrorKind、operation、backend 和可选 native code；类别包含 Unsupported、Unavailable、PermissionDenied、InvalidState、ResourceBusy、Disconnected、NativeFailure。参数错误使用现有参数异常；backend 随实际后端提供，按实际显示系统为 AppKit／Win32／X11／Wayland，不假定原生 code 都是 errno；Win32 保留 DWORD／HRESULT 的 32-bit 数值。能力提示不替代实际操作错误。
 
@@ -139,6 +141,7 @@ createWindow 默认创建非模态的独立顶层窗口，也可通过 WindowRel
 | 关闭／最小化／最大化按钮可用性 | buttons | setEnabledButtons |
 | 普通／置顶／置底层级 | level | setWindowLevel |
 | 透明背景 | transparent | setTransparent |
+| 系统窗后毛玻璃 | blur | setBlur |
 | 系统阴影 | shadow | setShadow |
 | 显示／隐藏 | visible | setVisible |
 
@@ -165,6 +168,20 @@ showModal 从隐藏的既有窗口创建 ModalSession，区分 Owner／Applicati
 `Window.isFullscreen: Boolean` 在 owner 上读取实际状态。返回 Requested 后，以此属性确认结果。AppKit 过渡期间保留上一次完成的状态，重复请求正在过渡的目标不会再次触发切换，逆向请求报告 ResourceBusy。退出全屏后恢复普通窗口布局。应用可在 `WindowEvent.FrameChanged` 后重新读取状态与窗框度量，几何变化继续由 `WindowEvent.GeometryChanged` 报告。窗口关闭按第 7 节收尾。
 
 AppKit 使用系统全屏空间及窗口委托，也观察用户通过系统按钮发起的切换。GTK 在 Wayland／X11 上提交全屏请求，以 GDK 的实际 toplevel 状态为准。全屏期间收起宿主标题栏和菜单栏，并去除客户区边框。Win32 使用覆盖显示器边界的无边框窗口，保存并恢复窗口位置、尺寸和最大化状态。全屏期间隐藏原生菜单栏，退出时恢复仍绑定的菜单。Win32 全屏期间的普通定位、内容尺寸和最大化请求返回 Unsupported。选择其他显示器、独占全屏和改变视频模式另行定义。
+
+### 4.5 系统窗后毛玻璃
+
+`Window.backdropCapabilities(): WindowBackdropCapabilities` 在 owner 线程查询当前原生窗口，返回不可变快照 `WindowBackdropCapabilities(blur: Boolean)`。它只描述当前后端／窗口是否提供系统背景请求入口，不表示屏幕上正在显示透明模糊。查询不创建其他窗口、不临时启用效果，也不加入应用级 DesktopCapabilities；关闭后查询和跨线程直接查询沿普通窗口状态规则拒绝。
+
+`Window.setBlur(value: Boolean): RequestStatus` 启停整个内容背景的系统毛玻璃。原生配置成功返回 Applied；功能缺失时，启用返回 Unsupported 并保留原配置，关闭没有效果的窗口返回 Applied。调用方无需先查询 capability；setter 以实际原生结果为准。真实原生失败仍抛 WindowException，并保留原生错误码，不把所有失败吞成 Unsupported。
+
+创建属性 `blur` 默认 false，true 为在首次显示前尝试启用系统效果的可选偏好。Unsupported 不提升为创建异常，窗口继续按其余属性创建；默认 transparent=false 时使用普通不透明背景。实际资源或原生错误仍清理并报告。未成功启用的偏好不登记为后台重试任务。需要运行中修改时，应用显式调用 setter。
+
+blur 与 transparent 的用户请求独立。成功安装 blur 时由窗口宿主协调效果所需透明配置；关闭后恢复 transparent、frame 和全屏状态所决定的宿主背景。功能缺失不留下额外透明或窗框变更。普通背景必须承接 renderer 的透明区域；显式 transparent=true 继续使用独立透明合同。
+
+AppKit 复用 NSVisualEffectView 的 UnderWindowBackground 材质、BehindWindow 合成与 FollowsWindowActiveState。Win32 按第 10 节接入 DWM Desktop Acrylic。Linux Wayland／X11、UIKit 与 HarmonyOS 本批次报告 blur=false，启用 Unsupported，关闭 Applied，创建偏好回退；不增加这些平台的原生效果实现。
+
+系统负责窗后取样、模糊、材质、焦点及系统偏好的呈现策略，不向 Scoop 提供背景像素或纹理。不增加 UI／graphics 的窗后采样、时钟或持续帧请求。capability 与原生配置值不能替代最终视觉状态；系统采用实色背景时不伪造另一种采样效果。窗口关闭与 native lease／renderer 顺序仍遵守第 6～7 节。
 
 ## 5. 输入与文本
 
@@ -299,7 +316,13 @@ Windows 窗口使用 Unicode HWND，创建前确认 owner 线程使用 Per-Monit
 
 通知的启动入口也会在 Application 之前创建 COM／消息窗口，因此与应用创建共用原生 DPI 准备函数，先确定 owner 使用 Per-Monitor V2 再创建该入口的 HWND。后续应用创建读取同一个线程／进程模式，不以已有隐藏窗口为理由改变 DPI 合同；见[系统通知规范](SCOOP-DESKTOP-NOTIFICATION-SPEC.md)。
 
-窗口属性通过正常 Win32／DWM API 实施，原生返回值在边界保留并转换为 WindowException。native 薄层的创建结果同时返回资源和状态码；setter 以状态码报告失败，不使用另一个错误缓存。Windows 8 起 DwmEnableBlurBehindWindow 不产生模糊效果，setBlur(true) 返回 Unsupported 且无副作用；要求 blur 的创建失败。主题建议使用 DWM 支持的暗色标题栏属性；缺少该属性时返回 Unsupported。透明背景供实际 renderer 使用，不承诺所有渲染设备都有 alpha 支持。
+窗口属性通过正常 Win32／DWM API 实施，原生返回值在边界保留并转换为 WindowException。native 薄层的创建结果同时返回资源和状态码；setter 以状态码报告失败，不使用另一个错误缓存。主题建议使用 DWM 支持的暗色标题栏属性；缺少该属性时返回 Unsupported。透明背景供实际 renderer 使用，不承诺所有渲染设备都有 alpha 支持。
+
+系统毛玻璃通过 DWMWA_SYSTEMBACKDROP_TYPE（38）设置 DWMSBT_TRANSIENTWINDOW（3），关闭使用 DWMSBT_NONE（1）。不使用从 Windows 8 起已无模糊效果的 DwmEnableBlurBehindWindow 或未文档化的 composition attribute。DwmGetWindowAttribute／DwmSetWindowAttribute 已存在于 Windows 10 基线；新增属性不增加 Windows 11 专用函数导入，也不提高窗口库部署基线。
+
+backdropCapabilities 在实际 HWND 上以正确的 32-bit 载荷查询属性 38。成功表示入口可用；固定属性和正确载荷下的 E_INVALIDARG、E_NOTIMPL、HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED) 及 DWM_E_COMPOSITIONDISABLED 归类为功能不可用。setter 对同类拒绝返回 Unsupported；其他 HRESULT 保留为真实错误。查询不依赖 Windows 版本字符串、SDK 版本或 DwmIsCompositionEnabled 的兼容性 manifest 返回值。默认关闭且没有已安装效果时不调用新属性，因此旧 Windows 能继续创建普通窗口。
+
+blur 配置与独立 transparent 意图分开。原生属性成功后协调客户区边距与宿主背景；失败恢复旧属性和边距，恢复失败仍报告原生错误。无 blur、非显式透明的 HWND 提供系统窗口底色，安装系统背景或显式透明时不以实色覆盖；启停只使宿主背景失效一次。系统透明效果关闭、高对比度或失焦可能采用实色背景，不改变接口能力的含义，不建立应用采样循环。
 
 内容保护使用 Win32 的 `WDA_MONITOR` 显示提示，提交成功返回 `Requested`。会话缺少桌面合成且系统拒绝启用提示时，`setContentProtected(true)` 返回 `Unsupported`，创建时显式要求保护会失败。在同一会话中，如果系统确认窗口已经是 `WDA_NONE`，关闭保护返回 `Requested`，因此也可以使用默认属性创建普通窗口。其他设置错误保留 Win32 错误码。
 

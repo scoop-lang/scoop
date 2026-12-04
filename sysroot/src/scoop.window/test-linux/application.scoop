@@ -44,7 +44,7 @@ private class LinuxApplicationTest {
     }
 }
 
-private class LinuxHandler: ApplicationHandler {
+private class LinuxHandler : ApplicationHandler {
     val thread = currentThreadId()
     var window: Window? = None
     var lease: NativeWindowLease? = None
@@ -72,9 +72,11 @@ private class LinuxHandler: ApplicationHandler {
         try {
             when (event) {
                 case Resumed -> start(application)
-                case NewEvents(StartCause.Deadline) -> fail(
-                    Some("Linux window lifecycle timed out")
-                )
+                case NewEvents(StartCause.Deadline) ->
+                    fail(
+                        Some("Linux window lifecycle timed out")
+                    )
+
                 case Window(val identity, WindowEvent.RedrawRequested) -> {
                     if (identity == window!!.id) {
                         val value = window!!
@@ -92,10 +94,11 @@ private class LinuxHandler: ApplicationHandler {
                                 @Unsafe
                                 {
                                     when (lease!!.handle) {
-                                        case Gtk(val native, val view) -> assertEquals(
-                                            1,
-                                            sendGtkInput(native, view)
-                                        )
+                                        case Gtk(val native, val view) ->
+                                            assertEquals(
+                                                1,
+                                                sendGtkInput(native, view)
+                                            )
                                     }
                                 }
                             stage = 1
@@ -104,54 +107,53 @@ private class LinuxHandler: ApplicationHandler {
                                 value.requestSize(LogicalSize(360.0, 200.0))
                             )
                             value.requestRedraw()
-                        } else
-                            if (
-                                stage ==
-                                    1 &&
-                                    value.metrics!!.logicalSize ==
-                                    LogicalSize(360.0, 200.0)
-                            ) {
-                                stage = 2
-                                verifyTransparency(value)
-                                value.setVisible(false)
-                                value.setVisible(true)
-                                value.requestRedraw()
-                            } else
-                                if (stage == 2) {
-                                    stage = 3
-                                    val timer =
-                                        value.createDeadline {
-                                            deadlines += 1
-                                            application.requestExit()
-                                        }
-                                    timer.schedule(
-                                        MonotonicTimeSource.now() + Duration.milliseconds(50L)
-                                    )
+                        } else if (stage ==
+                            1 &&
+                            value.metrics!!.logicalSize ==
+                            LogicalSize(360.0, 200.0)
+                        ) {
+                            stage = 2
+                            verifyTransparency(value)
+                            value.setVisible(false)
+                            value.setVisible(true)
+                            value.requestRedraw()
+                        } else if (stage == 2) {
+                            stage = 3
+                            val timer = value
+                                .createDeadline {
+                                    deadlines += 1
+                                    application.requestExit()
                                 }
+                            timer
+                                .schedule(
+                                    MonotonicTimeSource.now() + Duration.milliseconds(50L)
+                                )
+                        }
                     }
                 }
+
                 case Window(val identity, WindowEvent.Closing) -> {
                     closing += 1
                     if (identity == window!!.id) {
                         val held = lease!!
-                        releaser =
-                            Some(
-                                Thread.start {
+                        releaser = Some(
+                            Thread
+                                .start {
                                     held.close();
                                     held.close()
                                 }
-                            )
+                        )
                     }
                 }
+
                 case Window(_, WindowEvent.Destroyed) -> destroyed += 1
+
                 case Window(_, WindowEvent.Keyboard(val key)) -> {
                     assertEquals(PhysicalKey.Code(KeyCode.KeyA), key.physicalKey)
                     assertEquals(LogicalKey.Character("a"), key.logicalKey)
-                    if (key.state == ElementState.Pressed)
-                        keyDown += 1
-                    else
-                        keyUp += 1
+                    if (key.state == ElementState.Pressed) keyDown += 1 else keyUp += 1
                 }
+
                 case Window(_, WindowEvent.TextInput(TextInputEvent.Edit(val batch))) -> {
                     for (operation in batch.operations)
                         when (operation) {
@@ -159,22 +161,24 @@ private class LinuxHandler: ApplicationHandler {
                             else -> fail(Some("ordinary XKB key produced a composition"))
                         }
                 }
+
                 case Window(_, WindowEvent.Pointer(val event)) -> {
                     when (event) {
                         case Button(val pointer, val button, val phase, val clicks) -> {
                             @Unsafe
                             {
                                 when (lease!!.handle) {
-                                    case Gtk(_, val view) -> assertTrue(
-                                        matchesGtkContactPosition(
-                                            view,
-                                            pointer.logicalPosition.x,
-                                            pointer.logicalPosition.y
-                                        ),
-                                        Some(
-                                            "raw contact conversion must match the same GTK pointer event"
+                                    case Gtk(_, val view) ->
+                                        assertTrue(
+                                            matchesGtkContactPosition(
+                                                view,
+                                                pointer.logicalPosition.x,
+                                                pointer.logicalPosition.y
+                                            ),
+                                            Some(
+                                                "raw contact conversion must match the same GTK pointer event"
+                                            )
                                         )
-                                    )
                                 }
                             }
                             assertEquals(MouseButton.Left, button)
@@ -188,10 +192,12 @@ private class LinuxHandler: ApplicationHandler {
                             assertEquals(buttons / 2 + 1, clicks)
                             buttons += 1
                         }
+
                         case Wheel(_, val delta, _, _) -> wheels.add(delta)
                         else -> {}
                     }
                 }
+
                 case Exiting -> exiting += 1
                 else -> {}
             }
@@ -211,9 +217,7 @@ private class LinuxHandler: ApplicationHandler {
                     case Text(val value) -> println(f"actual: ${value}")
                     else -> {}
                 }
-            } else
-                if (error is Exception)
-                    println(error.message ?: "window failure")
+            } else if (error is Exception) println(error.message ?: "window failure")
             throw error
         } finally {
             inside = false
@@ -221,8 +225,8 @@ private class LinuxHandler: ApplicationHandler {
     }
 
     private fun start(application: ActiveApplication) {
-        val value =
-            application.createWindow(
+        val value = application
+            .createWindow(
                 windowAttributes {
                     title = "Scoop Linux lifecycle"
                     size = LogicalSize(320.0, 180.0)
@@ -234,22 +238,17 @@ private class LinuxHandler: ApplicationHandler {
         assertFalse(value.isVisible)
         assertEquals(RequestStatus.Unsupported, value.setBlur(true))
         assertEquals(RequestStatus.Unsupported, value.setContentProtected(true))
-        assertFailsWith<WindowException> {
-            application.createWindow(
-                windowAttributes {
-                    blur = true;
-                    visible = false
-                }
-            )
-        }
+        assertFalse(value.backdropCapabilities().blur)
+        assertEquals(RequestStatus.Applied, value.setBlur(false))
         assertEquals(
             RequestStatus.Unsupported,
-            value.setSizeConstraints(
-                WindowSizeConstraints(
-                    Some(LogicalSize(100.0, 80.0)),
-                    Some(LogicalSize(640.0, 480.0))
+            value
+                .setSizeConstraints(
+                    WindowSizeConstraints(
+                        Some(LogicalSize(100.0, 80.0)),
+                        Some(LogicalSize(640.0, 480.0))
+                    )
                 )
-            )
         )
         assertEquals(
             RequestStatus.Requested,
@@ -295,8 +294,9 @@ private class LinuxHandler: ApplicationHandler {
                         }
                         assertEquals(Some("中文 / 👩‍💻\nline\nend"), application.clipboard.readText())
                         assertTrue(writeNulClipboard(native))
-                        val invalidText =
-                            assertFailsWith<WindowException> { application.clipboard.readText() }
+                        val invalidText = assertFailsWith<WindowException> {
+                            application.clipboard.readText()
+                        }
                         assertEquals(WindowErrorKind.Unsupported, invalidText.kind)
                         application.clipboard.writeText("")
                         assertEquals(Some(""), application.clipboard.readText())
@@ -304,8 +304,8 @@ private class LinuxHandler: ApplicationHandler {
                 }
             }
         }
-        val second =
-            application.createWindow(
+        val second = application
+            .createWindow(
                 windowAttributes {
                     visible = false;
                     requestActivation = false
@@ -315,23 +315,24 @@ private class LinuxHandler: ApplicationHandler {
         second.requestDestroy();
         second.requestDestroy()
         val proxy = application.proxy()
-        worker =
-            Some(
-                Thread.start {
+        worker = Some(
+            Thread
+                .start {
                     assertFailsWith<IllegalStateException> { value.setTitle("wrong thread") }
                     assertTrue(
-                        proxy.post {
-                            _ ->
-                            posts += 1
-                            value.setVisible(true)
-                            value.requestRedraw()
-                        }
+                        proxy
+                            .post { _ ->
+                                posts += 1
+                                value.setVisible(true)
+                                value.requestRedraw()
+                            }
                     )
                 }
-            )
-        application.setControlFlow(
-            ControlFlow.WaitUntil(MonotonicTimeSource.now() + Duration.seconds(10L))
         )
+        application
+            .setControlFlow(
+                ControlFlow.WaitUntil(MonotonicTimeSource.now() + Duration.seconds(10L))
+            )
     }
 
     private fun verifyTransparency(value: Window) {
@@ -339,11 +340,10 @@ private class LinuxHandler: ApplicationHandler {
         {
             when (lease!!.handle) {
                 case Gtk(val native, _) -> {
-                    val expected =
-                        if (x11 && !isComposited(native))
-                            RequestStatus.Unsupported
-                        else
-                            RequestStatus.Applied
+                    val expected = if (x11 && !isComposited(native))
+                        RequestStatus.Unsupported
+                    else
+                        RequestStatus.Applied
                     assertEquals(expected, value.setTransparent(true))
                     assertEquals(RequestStatus.Applied, value.setTransparent(false))
                 }
@@ -352,33 +352,34 @@ private class LinuxHandler: ApplicationHandler {
     }
 
     private fun verifyShortcutLabels(value: Window) {
-        val chord =
-            ShortcutChord(
-                ShortcutKey.Logical(LogicalKey.Character("é")),
-                ShortcutModifiers(primary = true, control = true, shift = true)
-            )
+        val chord = ShortcutChord(
+            ShortcutKey.Logical(LogicalKey.Character("é")),
+            ShortcutModifiers(primary = true, control = true, shift = true)
+        )
         val label = value.shortcutLabel(chord)
         assertEquals(3, label.parts.size)
         assertEquals("Ctrl", label.parts[0])
         assertEquals("Shift", label.parts[1])
         assertEquals("é", label.parts[2])
         assertEquals("+", label.separator)
-        val enter =
-            value.shortcutLabel(
+        val enter = value
+            .shortcutLabel(
                 ShortcutChord(ShortcutKey.Physical(PhysicalKey.Code(KeyCode.Enter)))
             )
         assertEquals(1, enter.parts.size)
         assertEquals("Enter", enter.parts[0])
-        val letter =
-            value.shortcutLabel(ShortcutChord(ShortcutKey.Physical(PhysicalKey.Code(KeyCode.KeyA))))
+        val letter = value
+            .shortcutLabel(ShortcutChord(ShortcutKey.Physical(PhysicalKey.Code(KeyCode.KeyA))))
         assertEquals(1, letter.parts.size)
         assertEquals("a", letter.parts[0])
-        Thread.start {
-            assertFailsWith<IllegalStateException> { value.shortcutLabel(chord) }
-            assertEquals(3, label.parts.size)
-            assertEquals("Ctrl", label.parts[0])
-            assertEquals("Shift", label.parts[1])
-            assertEquals("é", label.parts[2])
-        }.use { thread -> thread.join() }
+        Thread
+            .start {
+                assertFailsWith<IllegalStateException> { value.shortcutLabel(chord) }
+                assertEquals(3, label.parts.size)
+                assertEquals("Ctrl", label.parts[0])
+                assertEquals("Shift", label.parts[1])
+                assertEquals("é", label.parts[2])
+            }
+            .use { thread -> thread.join() }
     }
 }

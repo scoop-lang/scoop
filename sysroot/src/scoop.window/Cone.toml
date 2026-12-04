@@ -39,6 +39,10 @@ path = "src/preferences.scoop"
 when = { os = ["ios", "hmos"] }
 
 [[sources]]
+path = "src/backdrop.scoop"
+when = { os = ["ios", "hmos"] }
+
+[[sources]]
 path = "src/native/preferences.scoop"
 when = { os = ["ios", "hmos"] }
 
@@ -484,6 +488,10 @@ when = { os = "windows" }
 
 [[native.sources]]
 path = "native/windows/properties.c"
+when = { os = "windows" }
+
+[[native.sources]]
+path = "native/windows/backdrop.c"
 when = { os = "windows" }
 
 [[native.sources]]
@@ -1250,6 +1258,10 @@ when = { os = "darwin" }
 [[test-cones]]
 path = "tests-cones/accessibility"
 when = { env = ["none", "simulator", "ohos", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[test-cones]]
+path = "tests-cones/backdrop"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
 
 [[test-cones]]
 path = "tests-cones/clicks"

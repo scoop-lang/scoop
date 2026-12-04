@@ -166,6 +166,10 @@ decorations／resizable／buttons／level 等已有创建及运行中设置入�
 
 多窗口、自绘窗框和模态分别交付、分别验收。多窗口 UI 可以使用现有窗口基础；模态对话框和自绘窗框系统操作在对应窗口 API 真实实现后接入，不成为先交付普通自绘组件的前置门槛。
 
+### 5.2 系统窗后毛玻璃
+
+系统窗后毛玻璃的 capability、可选创建偏好及 Windows DWM 动态查询见[系统背景设计](SYSTEM-BACKDROP.md)。该批次于 2026-12-04 进入实施：沿用窗口库的 `setBlur`，由 AppKit／DWM 完成背景合成，功能缺失时普通窗口继续工作。Linux 本批次不实现效果；窗口规范已先行修订，实际交付与平台验证以实施记录为准。
+
 ## 6. 输入与 IME
 
 键盘事件分别表达 PhysicalKey、LogicalKey、KeyLocation、Pressed／Released、repeat、modifiers 与 synthetic 标志。LogicalKey 区分 Named／Character(String)／Dead／Unidentified；物理键使用既有标准键位集合及 Unidentified(NativeKeyCode) 退路。NativeKeyCode 保留实际平台编码来源，Windows 后端加入时表达 Win32 编码，不能把平台 scan code 当 Unicode。modifier 包含 Shift／Control／Alt／Super、锁定状态和可取得的左右侧信息。[winit KeyEvent 参照](https://docs.rs/winit/0.30.13/winit/event/struct.KeyEvent.html)。

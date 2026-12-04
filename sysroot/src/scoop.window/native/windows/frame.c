@@ -36,7 +36,7 @@ void sw_frame_geometry(SWWindow *window, SWSnapshot snapshot) {
 
 int64_t sw_frame_margins(SWWindow *window) {
   MARGINS margins = {0};
-  if (window->transparent)
+  if (window->transparent || window->blur)
     margins = (MARGINS){-1, -1, -1, -1};
   else if (window->frame_mode == 1 && !window->fullscreen) {
     UINT dpi = GetDpiForWindow(window->hwnd);
