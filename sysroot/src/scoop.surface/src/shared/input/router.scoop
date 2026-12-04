@@ -16,11 +16,12 @@ internal class InputRouter(
     internal val imeAllowed: (Boolean) -> Unit,
     internal val imeCursor: (ImeCaret) -> Boolean,
     internal val publishTextCommands: (TextCommandAvailability?) -> Unit = { _ -> }
-): Closeable {
+) : Closeable {
     private val thread = currentThreadId()
     internal var closed = false
     internal var windowRegions: WindowDecorations? = None
-    internal var scene = AreaScene([])
+    internal var scene = AreaScene([], AreaIndex([]))
+    internal var placementStamp = 0L
     private var tracksHits = false
     private var hitRevision = 0UL
     fun observeHitRevision(): ULong {
@@ -73,8 +74,13 @@ internal class InputRouter(
         handler: (RoutedEventContext, InputEvent) -> Unit
     ): InputArea {
         checkOpen()
-        val result =
-            InputArea(this, focusable || textInput, textInput, acceptParent(parent), handler)
+        val result = InputArea(
+            this,
+            focusable || textInput,
+            textInput,
+            acceptParent(parent),
+            handler
+        )
         owned.add(result.scope)
         return result
     }
@@ -96,9 +102,10 @@ internal class InputRouter(
     fun reparent(scope: InputScope, parent: InputScope?) {
         if (scope === rootScope) {
             when (parent) {
-                case Some(_) -> throw IllegalArgumentException(
-                    Some("window input root cannot be reparented")
-                )
+                case Some(_) ->
+                    throw IllegalArgumentException(
+                        Some("window input root cannot be reparented")
+                    )
                 case None -> {}
             }
             return
@@ -116,8 +123,11 @@ internal class InputRouter(
         }
     }
     fun beginFrame(): InputFrame {
-        checkOpen();
-        return InputFrame(this)
+        checkOpen()
+        val stamp = placementStamp + 1L
+        val frame = InputFrame(this, stamp)
+        placementStamp = stamp
+        return frame
     }
     fun publish(frame: InputFrame) {
         checkOpen()
@@ -127,8 +137,7 @@ internal class InputRouter(
             val hitsChanged = tracksHits && !scene.sameHits(next)
             retired.add(scene)
             if (hitsChanged) hitRevision += 1UL
-        }
-        catch (error: Throwable) {
+        } catch (error: Throwable) {
             throwFailure(cleanupFailure(Some(error)) { next.close() });
             throw error
         }
@@ -140,8 +149,7 @@ internal class InputRouter(
     }
     fun changed(hitRouting: Boolean = false) {
         checkThread()
-        if (closed)
-            return
+        if (closed) return
         if (hitRouting) hitRevision += 1UL
         windowRegions?.refreshEligibility()
         pending = true
@@ -154,10 +162,9 @@ internal class InputRouter(
     }
     fun detached(scope: InputScope) {
         when (textContinuation) {
-            case Some(val value) -> if (
-                value.source.scope === scope || value.target.scope === scope
-            )
-                textContinuation = None
+            case Some(val value) ->
+                if (value.source.scope === scope || value.target.scope === scope)
+                    textContinuation = None
             case None -> {}
         }
         retiredScopes.add(scope)
@@ -233,13 +240,11 @@ internal class InputRouter(
             failure = Some(error)
         }
         depth -= 1
-        if (depth == 0)
-            failure = cleanupFailure(failure) { drain() }
+        if (depth == 0) failure = cleanupFailure(failure) { drain() }
         throwFailure(failure)
     }
     private fun drain() {
-        if (depth != 0 || draining)
-            return
+        if (depth != 0 || draining) return
         draining = true
         var failure: Throwable? = None
         try {
@@ -253,20 +258,15 @@ internal class InputRouter(
                     val boundaryChange = pendingBoundaryChange
                     pendingBoundaryChange = false
                     reconcilePress(boundaryChange)
-                    if (closed)
-                        continue
+                    if (closed) continue
                     reconcileScroll()
-                    if (closed)
-                        continue
+                    if (closed) continue
                     reconcileGestures()
-                    if (closed)
-                        continue
+                    if (closed) continue
                     reconcileContacts()
-                    if (closed)
-                        continue
+                    if (closed) continue
                     reconcileFocus()
-                    if (closed)
-                        continue
+                    if (closed) continue
                     refreshHover(inputObservation())
                 }
                 if (!pending) {
@@ -297,8 +297,8 @@ internal class InputRouter(
         activeFocusVisible = false
         failure = cleanupFailure(failure) { changeTextCommands(None) }
         when (previous) {
-            case Some(val area) -> failure =
-                cleanupFailure(failure) {
+            case Some(val area) ->
+                failure = cleanupFailure(failure) {
                     notify(area.scope, InputEvent.FocusChanged(false), terminal = true)
                 };
             case None -> {}
@@ -313,19 +313,18 @@ internal class InputRouter(
             case Off -> {};
             else -> failure = cleanupFailure(failure) { imeAllowed(false) }
         }
-        failure =
-            cleanupFailure(failure) {
-                deliverPointerObservation(
-                    pointerObservers.toArray(),
-                    PointerObservation.Closed,
-                    terminal = true
-                )
-            }
+        failure = cleanupFailure(failure) {
+            deliverPointerObservation(
+                pointerObservers.toArray(),
+                PointerObservation.Closed,
+                terminal = true
+            )
+        }
         for (observer in pointerObservers)
             observer.closed = true
         pointerObservers.clear()
         failure = cleanupFailure(failure) { scene.close() }
-        scene = AreaScene([])
+        scene = AreaScene([], AreaIndex([]))
         for (scope in owned)
             scope.retireEventHandlers()
         owned.clear()
@@ -337,13 +336,11 @@ internal class InputRouter(
     }
     internal fun checkOpen() {
         checkThread()
-        if (closed)
-            throw IllegalStateException(Some("input router is closed"))
+        if (closed) throw IllegalStateException(Some("input router is closed"))
     }
     public override fun close() {
         checkThread()
-        if (closed)
-            return
+        if (closed) return
         dispatch {
             closed = true
             hitRevision += 1UL

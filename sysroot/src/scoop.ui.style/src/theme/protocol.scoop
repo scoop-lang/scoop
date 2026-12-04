@@ -52,6 +52,13 @@ public interface Theme {
 /** A reusable owner-thread resource. Each call synchronously borrows the ordinary Canvas. */
 public interface ThemePainter : Closeable {
     public val isClosed: Boolean
+    /** Returns a borrowed complete record when available, without painting the target. */
+    public fun surfaceDrawing(
+        canvas: Canvas,
+        geometry: SurfaceGeometry,
+        visual: SurfaceVisual,
+        layer: SurfaceLayer = SurfaceLayer.All
+    ): Drawing? = None
     public fun drawSurface(
         canvas: Canvas,
         geometry: SurfaceGeometry,

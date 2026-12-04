@@ -30,7 +30,8 @@ static SGRect queryRect(const SkMatrix &matrix, SGRect rect) {
           std::abs(xx) + std::abs(xy), std::abs(yx) + std::abs(yy)};
 }
 
-static int32_t clip(SGCanvas *value, const SkPath &path, bool antiAlias = true) {
+static int32_t clip(SGCanvas *value, const SkPath &path,
+                    bool antiAlias = true) {
   try {
     auto transformed = path.tryMakeTransform(value->logical());
     if (!transformed)
@@ -233,9 +234,10 @@ int32_t scoop_graphics_canvas_concat(SGCanvas *value, SGTransform transform) {
   return 1;
 }
 int32_t scoop_graphics_canvas_clip_rect(SGCanvas *value, SGRect rect,
-                                      bool antiAlias) {
+                                        bool antiAlias) {
   try {
-    return clip(value, SkPathBuilder().addRect(sg_rect(rect)).detach(), antiAlias);
+    return clip(value, SkPathBuilder().addRect(sg_rect(rect)).detach(),
+                antiAlias);
   } catch (...) {
     return 0;
   }
@@ -312,9 +314,18 @@ SGBounds scoop_graphics_geometry_visible(SGGeometry *value) {
     if (!path)
       return {-1, {}};
     SkRect bounds;
-    if (path->isRect(&bounds) &&
-        (!value->clips ||
-         (!value->clips->previous && value->clips->path.isRect(nullptr)))) {
+    if (!path->isInverseFillType()) {
+      const auto conservative = path->getBounds();
+      if (conservative.isFinite() &&
+          (!SkRect::Intersects(conservative, value->viewport) ||
+           (value->clips &&
+            !SkRect::Intersects(conservative, value->clips->bounds)))) {
+        value->visibilityKnown = true;
+        return {};
+      }
+    }
+    if (!path->isInverseFillType() && path->isRect(&bounds) &&
+        (!value->clips || value->clips->rectangular)) {
       if (!bounds.intersect(value->viewport) ||
           (value->clips && !bounds.intersect(value->clips->bounds)))
         bounds.setEmpty();
@@ -324,6 +335,13 @@ SGBounds scoop_graphics_geometry_visible(SGGeometry *value) {
       return value->visible;
     }
     for (auto clip = value->clips.get(); clip; clip = clip->previous.get()) {
+      if (clip->rectangular) {
+        path = Op(*path, SkPathBuilder().addRect(clip->bounds).detach(),
+                  kIntersect_SkPathOp);
+        if (!path)
+          return {-1, {}};
+        break;
+      }
       path = Op(*path, clip->path, kIntersect_SkPathOp);
       if (!path)
         return {-1, {}};

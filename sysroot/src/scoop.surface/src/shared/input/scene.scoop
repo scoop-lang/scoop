@@ -2,6 +2,7 @@ package scoop.surface
 
 import scoop.graphics.*
 import scoop.graphics.native.*
+import scoop.collections.HashMap
 
 internal class AreaPlacement(
     val area: InputArea,
@@ -11,8 +12,32 @@ internal class AreaPlacement(
     val visibleCaret: Rect?
 )
 
+/** Shares only immutable identities and slots, never a previous frame's geometry. */
+internal class AreaIndex(placements: Array<AreaPlacement>) {
+    private val ids = Array<InputAreaId>(placements.size) { index -> placements[index].area.id }
+    private val slots = HashMap<InputAreaId, Long>()
+    init {
+        for (index in 0L..<ids.size)
+            slots[ids[index]] = index
+    }
+    fun find(area: InputArea): Long? = slots[area.id]
+    fun matches(placements: Array<AreaPlacement>): Boolean {
+        if (ids.size != placements.size) return false
+        for (index in 0L..<ids.size)
+            if (ids[index] != placements[index].area.id) return false
+        return true
+    }
+}
+
 /** Owns one published set of independent native geometry snapshots. */
-internal class AreaScene(val placements: Array<AreaPlacement>): Closeable {
+internal class AreaScene(
+    val placements: Array<AreaPlacement>,
+    private val indexed: AreaIndex
+) : Closeable {
+    fun indexFor(next: Array<AreaPlacement>): AreaIndex = if (indexed.matches(next))
+        indexed
+    else
+        AreaIndex(next)
     fun sameHits(other: AreaScene): Boolean {
         if (placements.size != other.placements.size) return false
         var index = 0L
@@ -26,10 +51,8 @@ internal class AreaScene(val placements: Array<AreaPlacement>): Closeable {
         return true
     }
     fun find(area: InputArea): AreaPlacement? {
-        for (placement in placements)
-            if (placement.area === area)
-                return Some(placement)
-        return None
+        val index = indexed.find(area) ?: return None
+        return Some(placements[index])
     }
     public override fun close() {
         var failure: Throwable? = None
@@ -40,7 +63,7 @@ internal class AreaScene(val placements: Array<AreaPlacement>): Closeable {
 }
 
 /** A frame transaction owns snapshots until they are transferred at successful submission. */
-internal class InputFrame(val owner: InputRouter) : Closeable {
+internal class InputFrame(val owner: InputRouter, private val stamp: Long) : Closeable {
     private val placements = ArrayList<AreaPlacement>()
     var decorations: DecorationFrame? = None
     private var ended = false
@@ -61,14 +84,14 @@ internal class InputFrame(val owner: InputRouter) : Closeable {
     fun checkOpen() {
         owner.checkOpen()
         if (ended) throw IllegalStateException(Some("input frame has ended"))
+        if (owner.placementStamp != stamp)
+            throw IllegalStateException(Some("input frame has been superseded"))
     }
     private fun check(area: InputArea) {
         checkOpen()
         requireInput(area.owner === owner, "input area belongs to another window")
         area.checkOpen()
-        for (placement in placements) {
-            requireInput(placement.area !== area, "area placed twice in one frame")
-        }
+        requireInput(area.placementStamp != stamp, "area placed twice in one frame")
     }
     private fun append(
         canvas: Canvas,
@@ -91,7 +114,9 @@ internal class InputFrame(val owner: InputRouter) : Closeable {
                         }
                 case None -> None
             }
-            placements.add(AreaPlacement(area, geometry, local, area.caretRevision, visible))
+            val placement = AreaPlacement(area, geometry, local, area.caretRevision, visible)
+            placements.add(placement)
+            area.placementStamp = stamp
         } catch (error: Throwable) {
             throwFailure(cleanupFailure(Some(error)) { geometry.close() });
             throw error
@@ -99,7 +124,8 @@ internal class InputFrame(val owner: InputRouter) : Closeable {
     }
     fun take(): AreaScene {
         checkOpen()
-        val result = AreaScene(placements.toArray())
+        val current = placements.toArray()
+        val result = AreaScene(current, owner.scene.indexFor(current))
         ended = true
         placements.clear()
         return result
@@ -125,26 +151,19 @@ internal fun InputRouter.path(scope: InputScope, boundary: InputScope = inputRoo
     var reached = false
     var next: InputScope? = Some(scope)
     while (true) {
-        val current =
-            next ?:
-                return if (reached)
-                    result.toArray()
-                else
-                    []
-        if (current.closed || !current.accepts)
-            return []
+        val current = next ?: return if (reached) result.toArray() else []
+        if (current.closed || !current.accepts) return []
         if (!reached) {
             when (current.area) {
                 case Some(val area) -> {
                     val placement = scene.find(area) ?: return []
-                    if (placement.geometry.toLocal(Point(0.0, 0.0)) == None)
-                        return []
+                    if (placement.geometry.toLocal(Point(0.0, 0.0)) == None) return []
                 }
+
                 case None -> {}
             }
             result.add(current)
-            if (current === boundary)
-                reached = true
+            if (current === boundary) reached = true
         }
         next = current.ancestor
     }
@@ -155,14 +174,12 @@ internal fun InputRouter.hit(point: Point): Array<InputScope> {
     while (index > 0L) {
         index -= 1L
         val placement = scene.placements[index]
-        if (
-            !placement.area.closed &&
-                !placement.area.ignoreSelf &&
-                placement.geometry.hitTest(point)
+        if (!placement.area.closed &&
+            !placement.area.ignoreSelf &&
+            placement.geometry.hitTest(point)
         ) {
             val result = path(placement.area.scope)
-            if (result.size > 0L)
-                return result
+            if (result.size > 0L) return result
         }
     }
     return []

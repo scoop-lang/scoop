@@ -107,6 +107,10 @@ when = { os = ["linux", "windows"] }
 path = "tests/glass_readability.scoop"
 when = { os = ["linux", "windows"] }
 
+[[test.sources]]
+path = "tests/surface_drawings.scoop"
+when = { os = ["linux", "windows"] }
+
 [[test-cones]]
 path = "tests-cones/control-states"
 when = { env = ["none", "simulator", "ohos", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }

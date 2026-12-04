@@ -37,6 +37,18 @@ internal class ScrollControlProps(
     )
 }
 
+private class ScrollSurface(
+    val theme: Theme,
+    val style: StyleOverride,
+    val focusOutline: OutlineStyle?,
+    val bounds: Rect,
+    val visual: SurfaceVisual,
+    val direction: LayoutDirection,
+    val geometry: SurfaceGeometry
+) {
+    val contentStyle = geometry.contentStyle
+}
+
 /** Shared input, range publication and themed bars for eager and lazy viewports. */
 internal class ScrollControl(
     private val scope: ComponentScope,
@@ -52,6 +64,7 @@ internal class ScrollControl(
         .scrollPan(area, viewport, props().axes, props().chain, props().touchScroll)
     private val bars = ViewportScrollbars(scope, viewport, area, semantics) { props().bars }
     private var direction = scope.layoutDirection
+    private var surface: ScrollSurface? = None
     val gutter: Size get() = bars.gutter
 
     init {
@@ -108,12 +121,13 @@ internal class ScrollControl(
         val size = context.size
         val presentedDirection = context.layoutDirection
         val body = contentViewport(size, presentedDirection)
-        context
-            .onFrameComplete { frame ->
-                if (frame.submission == FrameSubmission.Accepted && scope.isMounted) {
-                    direction = presentedDirection
+        if (direction != presentedDirection)
+            context
+                .onFrameComplete { frame ->
+                    if (frame.submission == FrameSubmission.Accepted && scope.isMounted) {
+                        direction = presentedDirection
+                    }
                 }
-            }
         val bounds = Rect(0.0, 0.0, size.width, size.height)
         when (semantics) {
             case Some(val handle) -> context.semantics(handle, bounds)
@@ -123,21 +137,12 @@ internal class ScrollControl(
             SurfaceKind.Plain,
             InteractionVisual(enabled = value.enabled, focusVisible = area.isFocusVisible)
         )
-        val geometry = value
-            .theme
-            .surfaceGeometry(
-                bounds,
-                visual,
-                scrollSurfaceOptions(value.style, value.focusOutline),
-                presentedDirection
-            )
+        val prepared = prepareSurface(value, bounds, visual, presentedDirection)
+        val geometry = prepared.geometry
         val painter = bars.painter()
-        context
-            .draw { paint ->
-                painter.drawSurface(paint.canvas, geometry, visual, SurfaceLayer.Background)
-            }
+        drawThemedSurface(context, painter, geometry, visual, SurfaceLayer.Background)
         decoration
-            .scene(context, bounds, geometry.contentStyle) { local ->
+            .scene(context, bounds, prepared.contentStyle) { local ->
                 local.place(area, bounds)
                 local.save()
                 try {
@@ -154,10 +159,46 @@ internal class ScrollControl(
                 }
                 bars.scene(local, layout)
             }
-        context
-            .draw { paint ->
-                painter.drawSurface(paint.canvas, geometry, visual, SurfaceLayer.Foreground)
-            }
+        drawThemedSurface(context, painter, geometry, visual, SurfaceLayer.Foreground)
+    }
+
+    private fun prepareSurface(
+        value: ScrollControlProps,
+        bounds: Rect,
+        visual: SurfaceVisual,
+        direction: LayoutDirection
+    ): ScrollSurface {
+        when (surface) {
+            case Some(val previous) ->
+                if (previous.theme ===
+                    value.theme &&
+                    previous.style ===
+                    value.style &&
+                    previous.focusOutline ==
+                    value.focusOutline &&
+                    previous.bounds ==
+                    bounds &&
+                    previous.visual ==
+                    visual &&
+                    previous.direction ==
+                    direction
+                )
+                    return previous
+            case None -> {}
+        }
+        val geometry = value
+            .theme
+            .surfaceGeometry(
+                bounds,
+                visual,
+                scrollSurfaceOptions(value.style, value.focusOutline),
+                direction
+            )
+        val prepared = ScrollSurface(
+            value.theme, value.style, value.focusOutline, bounds, visual, direction, geometry
+        )
+        surface = Some(prepared)
+        return prepared
     }
 
     private fun handle(context: RoutedEventContext, event: InputEvent) {

@@ -126,6 +126,18 @@ painters.get(theme).drawCheckbox(context.canvas, geometry, visual)
 
 metrics 可查询建议／最小尺寸、padding、边框内缩及焦点外扩；geometry 使用调用者最终 bounds，返回实际外框、内容区、圆形、标记线段或滑块行程等类型化描述。Options 中显式给出的尺寸与样式在计算前解析。SurfaceGeometry.style 保存本次外观，contentStyle 只保留内容效果和 clip；在 drawSurface 的 Background 和 Foreground 阶段之间，用自己的 StylePainter 应用到实际内容。Radio 始终保持圆形，局部参数可覆盖尺寸、环宽、圆点内缩及颜色；完整 Radio 分组与滚动行为由控件／模型负责。
 
+有限且稳定的表面层可通过 `ThemePainter.surfaceDrawing` 借用完整 Drawing，并交给 UI 场景缓存；记录仍由 painter 更新与关闭，调用方不关闭借用结果。缺少可复用记录时继续直接绘制，背景采样与阴影保持原路径。例如在 Element.scene 中绘制背景：
+
+```scoop
+val retained = context.drawRetained { paint ->
+    painter.surfaceDrawing(paint.canvas, geometry, visual, SurfaceLayer.Background)
+}
+if (!retained)
+    context.draw { paint ->
+        painter.drawSurface(paint.canvas, geometry, visual, SurfaceLayer.Background)
+    }
+```
+
 部件选项通过 surfaceOptions／checkboxOptions／radioOptions／scrollbarOptions 配置，copy 基于已有值修改。Surface 和 Checkbox 的 style 成员块会保留之前设置的覆盖，空块不会重置；直接赋入完整 style 则替换：
 
 ```scoop

@@ -80,7 +80,7 @@ Window.requestHapticFeedback(pattern=Generic) 返回 HapticFeedbackRequest（Req
 
 ### 2.3 窗口活动状态观察
 
-`Window.activity` 返回自有 `WindowActivity(focused, visible, occluded)` 快照；`observeActivity(callback)` 返回 Closeable 登记，创建时记录当前快照，不内联调用 callback。窗口 owner 线程在原生 Focused／Occluded／GeometryChanged 事件派发前、setVisible 实际操作后比较当前快照，仅值变化时同步通知。回调可以读取状态、取消自身登记或关闭窗口；取消后不再接收当前批次余下通知，后注册的观察者不加入正在派发的批次。回调异常遵守所在普通业务调用的失败处理。
+`Window.activity` 返回自有 `WindowActivity(focused, visible, occluded)` 快照；活动状态的读取独立于窗口几何、最大化和主题解析，原生平台可以只查询这三个实际状态。重绘交付同样只需判断可见性、遮挡和实际非零视口。`observeActivity(callback)` 返回 Closeable 登记，创建时记录当前快照，不内联调用 callback。窗口 owner 线程在原生 Focused／Occluded／GeometryChanged 事件派发前、setVisible 实际操作后比较当前快照，仅值变化时同步通知。回调可以读取状态、取消自身登记或关闭窗口；取消后不再接收当前批次余下通知，后注册的观察者不加入正在派发的批次。回调异常遵守所在普通业务调用的失败处理。
 
 观察不增加窗口 lease、线程、定时器或 redraw。close 幂等；窗口进入 Closing 时撤销全部登记并释放回调，不再读取已销毁窗口。此入口服务需要准确暂停剩余时间的 UI 通知，不能用焦点控件或绘制是否发生来推测窗口活动状态。
 

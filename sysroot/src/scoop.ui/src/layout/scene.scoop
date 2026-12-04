@@ -15,6 +15,9 @@ internal class ScenePass {
     val paintKeys = ArrayList<PaintKey>()
     val scrolls = ArrayList<ScrollViewport>()
     val layers = ArrayList<CachedPaintLayer>()
+    var paths: ArrayList<Path>? = None
+    var retained: SceneDrawingRecords? = None
+    var concatenated = false
 }
 
 /** Geometry, input and child presentation share one frame state, separate from pixel blocks. */
@@ -137,6 +140,49 @@ public class SceneContext internal constructor(
                         context.end()
                     }
                 }
+        } finally {
+            borrowed = false
+        }
+    }
+    /** Borrows a complete owned record from a provider, then replays it in this scene. */
+    public fun drawRetained(provider: (PaintContext) -> Drawing?): Boolean {
+        checkActive()
+        borrowed = true
+        try {
+            val drawing = frame
+                .canvas
+                .withState { canvas ->
+                    val context = PaintContext(node.root, canvas, extent, frame.time)
+                    try {
+                        provider(context)
+                    } finally {
+                        context.end()
+                    }
+                }
+            when (drawing) {
+                case None -> return false
+
+                case Some(val value) -> {
+                    requireUi(
+                        frame.canvas.isCompatible(value),
+                        "retained drawing has an incompatible graphics context"
+                    )
+                    if (pass.concatenated) pass.cacheable = false
+                    when (recorder) {
+                        case Some(val commands) -> {
+                            val records = pass.retained ?:
+                                SceneDrawingRecords(frame.canvas.pixelTransform)
+                            records.entries.add(value)
+                            pass.retained = Some(records)
+                            commands.add(SceneCommand.RetainedDrawing(value))
+                        }
+
+                        case None -> {}
+                    }
+                    paintSceneDrawing(frame.canvas, value)
+                    return true
+                }
+            }
         } finally {
             borrowed = false
         }
@@ -309,6 +355,7 @@ public class SceneContext internal constructor(
     }
     public fun concat(transform: Transform) {
         checkActive()
+        pass.concatenated = true
         frame.canvas.concat(transform)
         recorder?.add(SceneCommand.Concat(transform))
     }
@@ -328,8 +375,17 @@ public class SceneContext internal constructor(
     }
     public fun clipPath(path: Path) {
         checkActive()
-        pass.cacheable = false
         frame.canvas.clipPath(path)
+        when (recorder) {
+            case Some(val commands) -> {
+                val paths = pass.paths ?: ArrayList<Path>()
+                paths.add(path)
+                pass.paths = Some(paths)
+                commands.add(SceneCommand.PathClip(path))
+            }
+
+            case None -> {}
+        }
     }
     public fun save() {
         checkActive()

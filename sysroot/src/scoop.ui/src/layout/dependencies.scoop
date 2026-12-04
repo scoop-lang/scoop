@@ -22,14 +22,12 @@ internal class FrameInputs(
     val defaults: Array<DefaultFontRead> = [],
     val preferences: Array<PreferenceRead> = []
 ) {
-    val dynamic: Boolean get() =
-        animations.size > 0L || time != None || defaults.size > 0L || preferences.size > 0L
+    val dynamic: Boolean
+        get() = animations.size > 0L || time != None || defaults.size > 0L || preferences.size > 0L
     fun changed(mark: MonotonicInstant): Boolean {
-        if (frameChanged(mark))
-            return true
+        if (frameChanged(mark)) return true
         for (read in fonts)
-            if (read.watch.revision != read.revision)
-                return true
+            if (read.watch.revision != read.revision) return true
         return false
     }
     fun frameChanged(mark: MonotonicInstant): Boolean {
@@ -56,8 +54,7 @@ internal class FrameInputs(
     }
     fun uses(watch: FontWatch): Boolean {
         for (font in fonts)
-            if (font.watch === watch)
-                return true
+            if (font.watch === watch) return true
         return false
     }
 }
@@ -75,14 +72,14 @@ internal class FrameReads(
     private val node: MountedNode,
     private val mark: MonotonicInstant,
     private val scene: ScenePass? = None
-): AnimationReadObserver {
+) : AnimationReadObserver {
     private var animations: ArrayList<AnimationRead>? = None
     private var fonts: ArrayList<FontRead>? = None
     private var scrolls: ArrayList<ScrollViewport>? = None
     private var defaults: ArrayList<DefaultFontRead>? = None
     private var preferences: ArrayList<PreferenceRead>? = None
     private var time = false
-    // A scene that reads time or animation state cannot replay its recorded commands.
+    // Time is frame-specific; animation revisions are checked before scene replay.
     private fun markPerFrame() {
         when (scene) {
             case Some(val pass) -> pass.cacheable = false
@@ -90,7 +87,6 @@ internal class FrameReads(
         }
     }
     public override fun read(source: AnimationSource) {
-        markPerFrame()
         when (animations) {
             case Some(val list) ->
                 for (previous in list)
@@ -157,13 +153,11 @@ internal class FrameReads(
                         if (previous.watch === read.watch) found = true
                 case None -> {}
             }
-            if (!found)
-                fonts = Some(appendFrameRead(fonts, read))
+            if (!found) fonts = Some(appendFrameRead(fonts, read))
         }
         for (scroll in value.scrolls)
             readScroll(scroll)
-        if (value.time != None)
-            readTime()
+        if (value.time != None) readTime()
     }
     fun finish(): FrameInputs {
         when ((time, animations, fonts, scrolls, defaults, preferences)) {
@@ -173,10 +167,7 @@ internal class FrameReads(
         return FrameInputs(
             animations?.toArray() ?: emptyFrameInputs.animations,
             fonts?.toArray() ?: emptyFrameInputs.fonts,
-            if (time)
-                Some(mark)
-            else
-                None,
+            if (time) Some(mark) else None,
             scrolls?.toArray() ?: emptyFrameInputs.scrolls,
             defaults?.toArray() ?: emptyFrameInputs.defaults,
             preferences?.toArray() ?: emptyFrameInputs.preferences
@@ -184,7 +175,7 @@ internal class FrameReads(
     }
 }
 
-internal object IgnoreAnimationReads: AnimationReadObserver {
+internal object IgnoreAnimationReads : AnimationReadObserver {
     public override fun read(source: AnimationSource) {}
 }
 
@@ -207,16 +198,14 @@ internal fun observeScroll(viewport: ScrollViewport) {
 internal class FontBinding(val owner: NodeFrameInputs, val watch: FontWatch, var layout: Boolean) {
     var index = -1L
     fun close() {
-        if (index < 0L)
-            return
+        if (index < 0L) return
         val last = watch.readers.removeAt(watch.readers.size - 1L)
         if (last !== this) {
             watch.readers[index] = last
             last.index = index
         }
         index = -1L
-        if (watch.readers.size == 0L)
-            watch.close()
+        if (watch.readers.size == 0L) watch.close()
     }
 }
 
@@ -225,8 +214,7 @@ internal class FontWatch(val fonts: FontCollection) {
     val readers = ArrayList<FontBinding>()
     private var subscription: Closeable? = None
     fun bind(owner: NodeFrameInputs, layout: Boolean): FontBinding {
-        if (readers.size == 0L)
-            subscription = Some(fonts.observeChanges { _ -> changed() })
+        if (readers.size == 0L) subscription = Some(fonts.observeChanges { _ -> changed() })
         val value = FontBinding(owner, this, layout)
         value.index = readers.size
         readers.add(value)
@@ -234,12 +222,12 @@ internal class FontWatch(val fonts: FontCollection) {
     }
     private fun changed() {
         for (reader in readers) {
-            reader.owner.node.request(
-                if (reader.layout)
-                    UiInvalidation.Layout
-                else
-                    UiInvalidation.Scene
-            )
+            reader
+                .owner
+                .node
+                .request(
+                    if (reader.layout) UiInvalidation.Layout else UiInvalidation.Scene
+                )
         }
     }
     fun close() {
@@ -263,8 +251,7 @@ internal class NodeFrameInputs(val node: MountedNode) {
     }
     fun usesLayout(viewport: ScrollViewport): Boolean {
         for (scroll in layout.scrolls)
-            if (scroll === viewport)
-                return true
+            if (scroll === viewport) return true
         return false
     }
     private fun refresh() {
@@ -288,18 +275,14 @@ internal class NodeFrameInputs(val node: MountedNode) {
     }
     private fun bind(watch: FontWatch, affectsLayout: Boolean) {
         for (binding in fonts)
-            if (binding.watch === watch)
-                return
+            if (binding.watch === watch) return
         fonts.add(watch.bind(this, affectsLayout))
     }
     fun check(time: MonotonicInstant, batch: FrameInvalidationBatch) {
-        if (!node.active)
-            return
+        if (!node.active) return
         if (layout.frameChanged(time))
             node.invalidateLayout(Some(batch))
-        else
-            if (scene.frameChanged(time))
-                node.invalidateScene(Some(batch))
+        else if (scene.frameChanged(time)) node.invalidateScene(Some(batch))
     }
     fun close() {
         node.root.frameDependencies.dynamic(this, false)
@@ -317,8 +300,7 @@ internal class FrameDependencies {
     private var collections = ArrayList<FontWatch>()
     fun fonts(value: FontCollection): FontWatch {
         for (watch in collections)
-            if (watch.fonts === value)
-                return watch
+            if (watch.fonts === value) return watch
         val watch = FontWatch(value)
         collections.add(watch)
         return watch
@@ -329,15 +311,14 @@ internal class FrameDependencies {
                 value.dynamicIndex = animated.size
                 animated.add(value)
             }
-        } else
-            if (value.dynamicIndex >= 0L) {
-                val last = animated.removeAt(animated.size - 1L)
-                if (last !== value) {
-                    animated[value.dynamicIndex] = last
-                    last.dynamicIndex = value.dynamicIndex
-                }
-                value.dynamicIndex = -1L
+        } else if (value.dynamicIndex >= 0L) {
+            val last = animated.removeAt(animated.size - 1L)
+            if (last !== value) {
+                animated[value.dynamicIndex] = last
+                last.dynamicIndex = value.dynamicIndex
             }
+            value.dynamicIndex = -1L
+        }
     }
     fun check(time: MonotonicInstant) {
         val retained = ArrayList<FontWatch>()

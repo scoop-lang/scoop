@@ -27,9 +27,11 @@ internal fun ApplicationOwner.pump(stage: Int) {
                 val pointer = nativeNextEvent(native!!) ?: break
                 try {
                     when (copyNativeEvent(pointer)) {
-                        case Some(val event) -> events.add(
-                            NativeDelivery(event, copyNativeInput(pointer))
-                        )
+                        case Some(val event) ->
+                            events
+                                .add(
+                                    NativeDelivery(event, copyNativeInput(pointer))
+                                )
                         case None -> {}
                     }
                 } finally {
@@ -37,27 +39,15 @@ internal fun ApplicationOwner.pump(stage: Int) {
                 }
                 count += 1
             }
-            if (count == 64)
-                mailbox.wake()
+            if (count == 64) mailbox.wake()
         }
         val business = mailbox.takeBusiness()
         val redraw = ArrayList<WindowOwner>()
         for (window in windows) {
-            if (window.phase == WindowState.Open && window.dirty) {
-                val value = window.snapshot()
-                if (
-                    value.visible !=
-                        0 &&
-                        value.occluded ==
-                        0 &&
-                        value.pixelWidth >
-                        0.0 &&
-                        value.pixelHeight >
-                        0.0
-                ) {
-                    window.dirty = false
-                    redraw.add(window)
-                }
+            if (window.phase == WindowState.Open && window.dirty && platformWindowDrawable(window)
+            ) {
+                window.dirty = false
+                redraw.add(window)
             }
         }
         val initial = !initialized
@@ -72,38 +62,30 @@ internal fun ApplicationOwner.pump(stage: Int) {
                     timed = takeDeadlines(now)
                 }
             }
+
             case None -> {}
         }
-        if (flowDeadline || timed.size > 0L || stage == 1)
-            refreshDeadline(stage == 1)
-        val hasBatch =
-            initial ||
-                flowDeadline ||
-                timed.size >
-                0L ||
-                events.size >
-                0L ||
-                business.size >
-                0L ||
-                redraw.size >
-                0L ||
-                flow ==
-                ControlFlow.Poll
+        if (flowDeadline || timed.size > 0L || stage == 1) refreshDeadline(stage == 1)
+        val hasBatch = initial ||
+            flowDeadline ||
+            timed.size >
+            0L ||
+            events.size >
+            0L ||
+            business.size >
+            0L ||
+            redraw.size >
+            0L ||
+            flow ==
+            ControlFlow.Poll
         if (!exiting && hasBatch) {
-            val cause =
-                if (initial)
-                    StartCause.Init
-                else
-                    if (flowDeadline)
-                        StartCause.Deadline
-                    else
-                        if (flow == ControlFlow.Poll)
-                            StartCause.Poll
-                        else
-                            StartCause.Wake
+            val cause = if (initial)
+                StartCause.Init
+            else if (flowDeadline)
+                StartCause.Deadline
+            else if (flow == ControlFlow.Poll) StartCause.Poll else StartCause.Wake
             deliver(ApplicationEvent.NewEvents(cause))
-            if (initial)
-                deliver(ApplicationEvent.Resumed)
+            if (initial) deliver(ApplicationEvent.Resumed)
             for (event in events)
                 dispatchNative(event.event, event.input)
             for (block in business)
@@ -115,37 +97,30 @@ internal fun ApplicationOwner.pump(stage: Int) {
             deliver(ApplicationEvent.AboutToWait)
         }
         drainShutdown()
-        if (!exiting && flow == ControlFlow.Poll)
-            mailbox.wake()
+        if (!exiting && flow == ControlFlow.Poll) mailbox.wake()
     } finally {
         pumping = false
     }
 }
 
 internal fun ApplicationOwner.deliverBusiness(block: () -> Unit) {
-    if (exiting)
-        return
-    val invocation: () -> Unit =
-        {
-            if (!exiting) {
-                dispatchDepth += 1
-                try {
-                    block()
-                }
-                catch (error: Throwable) {
-                    recordFailure(error);
-                    beginExit()
-                }
-                finally {
-                    dispatchDepth -= 1;
-                    if (exiting)
-                        mailbox.wake()
-                }
+    if (exiting) return
+    val invocation: () -> Unit = {
+        if (!exiting) {
+            dispatchDepth += 1
+            try {
+                block()
+            } catch (error: Throwable) {
+                recordFailure(error);
+                beginExit()
+            } finally {
+                dispatchDepth -= 1;
+                if (exiting) mailbox.wake()
             }
         }
+    }
     when (attachment) {
-        case Some(val value) -> if (!value.post(invocation))
-            beginExit()
+        case Some(val value) -> if (!value.post(invocation)) beginExit()
         case None -> invocation()
     }
 }
@@ -169,22 +144,15 @@ internal fun ApplicationOwner.deliverWindow(
                         window.phase = WindowState.Open
                         window.notifyActivity()
                     }
+
                     case Focused(_) -> window.notifyActivity()
                     case Occluded(_) -> window.notifyActivity()
+
                     case RedrawRequested -> {
-                        val value = window.snapshot()
-                        ready =
-                            value.visible !=
-                                0 &&
-                                value.occluded ==
-                                0 &&
-                                value.pixelWidth >
-                                0.0 &&
-                                value.pixelHeight >
-                                0.0
-                        if (!ready)
-                            window.dirty = true
+                        ready = platformWindowDrawable(window)
+                        if (!ready) window.dirty = true
                     }
+
                     else -> {}
                 }
                 if (ready && window.phase == WindowState.Open) {
@@ -195,19 +163,24 @@ internal fun ApplicationOwner.deliverWindow(
                         case Some(val time) -> {
                             window.pendingSystemCancellation = None
                             if (window.phase == WindowState.Open && !exiting)
-                                handler!!.onEvent(
-                                    active,
-                                    ApplicationEvent.Window(
-                                        window.id,
-                                        WindowEvent.Pointer(
-                                            PointerEvent.Cancelled(
-                                                PointerCancelReason.SystemOperation,
-                                                time
+                                handler!!
+                                    .onEvent(
+                                        active,
+                                        ApplicationEvent
+                                            .Window(
+                                                window.id,
+                                                WindowEvent
+                                                    .Pointer(
+                                                        PointerEvent
+                                                            .Cancelled(
+                                                                PointerCancelReason.SystemOperation,
+                                                                time
+                                                            )
+                                                    )
                                             )
-                                        )
                                     )
-                                )
                         }
+
                         case None -> {}
                     }
                 }
@@ -226,20 +199,24 @@ internal fun ApplicationOwner.dispatchNative(event: ApplicationEvent, input: Nat
     when (event) {
         case Menu(val activation) -> deliverMenu(activation)
         case InteractionPreferencesChanged(val value) -> deliverPreferences(value)
+
         case Window(val identity, val notification) -> {
             val window = findWindow(identity.value)
             when (window) {
                 case Some(val value) -> deliverWindow(value, notification, input)
-                case None -> when (input) {
-                    case Some(val value) -> value.close();
-                    case None -> {}
-                }
+                case None ->
+                    when (input) {
+                        case Some(val value) -> value.close();
+                        case None -> {}
+                    }
             }
         }
+
         case MonitorsChanged -> {
             refreshMonitors();
             deliver(event)
         }
+
         else -> deliver(event)
     }
 }

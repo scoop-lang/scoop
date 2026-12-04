@@ -135,8 +135,10 @@ private class TestGroup(private val probe: SceneCacheProbe, scope: ComponentScop
     Element<Unit>(
         scope
     ) {
+    private var clip: Path? = None
     public override fun onMount() {
         probe.group = Some(scope)
+        clip = Some(scope.resource { path { addRect(Rect(-10.0, -10.0, 100.0, 100.0)) } })
     }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
         Unit
@@ -151,6 +153,7 @@ private class TestGroup(private val probe: SceneCacheProbe, scope: ComponentScop
         probe.groupScenes += 1
         context
             .withState { child ->
+                child.clipPath(clip!!)
                 if (probe.backdrop) {
                     val filter = if (probe.backdropFilter)
                         Some(ImageFilter.blur(0.0, 0.0))
@@ -180,6 +183,7 @@ private class TestLeaf(
 ) : Element<Unit>(scope) {
     private val key = PaintKey()
     private val area = scope.createArea(focusable = true)
+    private var retained: Drawing? = None
     public override fun onMount() {
         probe.mounts += 1
         probe.areas[index] = Some(area)
@@ -187,6 +191,7 @@ private class TestLeaf(
     }
     public override fun onUnmount() {
         probe.unmounts += 1
+        retained?.close()
     }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
         Unit
@@ -199,6 +204,27 @@ private class TestLeaf(
         val bounds = Rect(0.0, 0.0, context.size.width, context.size.height)
         context.place(area, bounds)
         if (index == 0L) context.anchor(probe.anchor, Rect(0.0, 30.0, 10.0, 5.0))
+        if (index == 1L) {
+            context
+                .drawRetained { paint ->
+                    when (retained) {
+                        case Some(val drawing) ->
+                            if (paint.canvas.isCompatible(drawing))
+                                return@drawRetained Some(drawing)
+                        case None -> {}
+                    }
+                    retained?.close()
+                    val drawing = paint
+                        .canvas
+                        .recordDrawing(bounds) { canvas ->
+                            probe.records[index] += 1
+                            canvas.drawRect(bounds, Paint(Color(0.0, 1.0, 0.0)))
+                        }
+                    retained = Some(drawing)
+                    Some(drawing)
+                }
+            return
+        }
         context
             .drawLayer(key, bounds, 0L) { paint ->
                 probe.records[index] += 1
@@ -246,6 +272,9 @@ private class TestDynamic(private val probe: SceneCacheProbe, scope: ComponentSc
 
 private class SampledScene(private val probe: SceneCacheProbe, scope: ComponentScope) :
     Element<Unit>(scope) {
+    public override fun onMount() {
+        probe.sampledScope = Some(scope)
+    }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
         Unit
     > = LayoutResult(LayoutMetrics(constraints.constrain(Size(1.0, 1.0))), Unit)

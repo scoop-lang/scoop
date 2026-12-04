@@ -95,7 +95,7 @@
 | 数学、大整数和十进制数 | `scoop.math` 的 README／示例 |
 | 日志与控制台 provider | `scoop.log`、`scoop.log.console` 的 README／示例 |
 | 终端、异步终端与交互行编辑 | `terminal/output`；`scoop.terminal`、`scoop.terminal.asyncio`、`scoop.readline` 的示例 |
-| UI、组件及桌面应用 | `ui/state`；`scoop.ui` 及实际使用的组件/桌面 Cone 的 README 与 examples；独立控件修改借用模型前可调用 `State.checkMutation()`，`SceneContext.drawTextLayout` 在既有文字缓存路径绘制自有排版；使用当前目标可用的库。桌面回调可读取 `ActiveApplication.isExiting` 判断应用是否已开始退出。 |
+| UI、组件及桌面应用 | `ui/state`；`scoop.ui` 及实际使用的组件/桌面 Cone 的 README 与 examples；独立控件修改借用模型前可调用 `State.checkMutation()`，`SceneContext.drawTextLayout` 在既有文字缓存路径绘制自有排版；完整不可变 Drawing 可通过 `SceneContext.drawRetained` 接入场景缓存，所有者保留关闭责任；主题表面的记录来源见 `scoop.ui.style` README；使用当前目标可用的库。桌面回调可读取 `ActiveApplication.isExiting` 判断应用是否已开始退出。 |
 | 延迟排版的固定字体来源 | `scoop.graphics.text.FontCollection.copy()` 独立保留当前字面、别名与 fallback；源集合的后续登记或关闭不影响副本。副本可变、revision 从 0 开始，不共享观察者；需要固定输入时保持副本不变，并在 owner 线程关闭。见 text README 与 `examples/font_copy.scoop` |
 | 相邻图像块的裁剪 | `Canvas.clipRect(rect, antiAlias = false)` 按设备像素硬裁剪，避免分数边界重复覆盖率混合；默认仍抗锯齿。线性采样的相邻源像素另由图像块保留，见 graphics README 和 `tests/clipping.scoop` |
 | 鸿蒙图形与系统字体 | HMOS 使用 `scoop.graphics.native.hmos.GLESContext.create()`，可创建离屏目标或借用宿主 EGLSurface。`FontCollection()` 读取系统字体配置，支持 generic family、别名、字重与 locale 回退；自定义字体仍优先。图形、文字、SVG 和 Lucide 从目标 GUI 组件消费，见对应 README |
