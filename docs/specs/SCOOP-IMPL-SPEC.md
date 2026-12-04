@@ -1963,6 +1963,8 @@ String 的普通 getCharAt(idx) 方法和 charLength 属性按 Unicode scalar，
 
 String 相等的同引用、长度不等及空串判断使用普通 core 正文；剩余比较沿真实 string_compare_to intrinsic。短 hash 使用有界普通正文，较长文本共享普通 core FNV-1a 循环，位宽、字节顺序与回绕结果保持。调用点常量事实保存实际 StringConstId，复用普通内联与控制流简化；只有真实 typed String 字节长度、合法定点字节读取和比较可按已知内容折叠，普通 extern 不参与。常量身份与 provider 归属保持，不能因文本相等推导对象身份相同，也不能因常量 id 不同推导身份不同。
 
+String 的标量迭代器沿有效 UTF-8 的起始字节前进。读取首字节确定一至四字节宽度，在同一分支内解码恰好一个标量并更新偏移；到达字节长度即返回 None。输入有效性由 String 构造保证，迭代器保存托管 String 引用与整数偏移，各次读取均从该引用取得当前存储。
+
 有界 hash 按实际 byte length 选择普通 core 正文，当前至多展开 32 字节，并在有效字节处理完毕时直接返回，避免短输入经过剩余的空判断。长度界限是库算法的代码体积取舍，不是新的 intrinsic、调用协议或内联特判。同一正文适用于直接调用、接口分派和跨 Cone 消费，常量点仍由既有调用点评分决定是否展开。扩大范围时须同时比较界限两侧的动态输入、长输入和调用者代码增长；超出范围时沿共享循环完整计算一次，不先扫描前缀再重新计算。各 profile 保持相同 hash 算法与结果，managed 循环遵守普通 poll 和输入重定位合同。
 
 release 可对已知不超过八字节的常量比较生成有长度保护的定宽读取；只读取实际存在的字节，并按无符号 UTF-8 字节的字典序产生原比较结果。其他输入保留共享比较。StringCharacterAtByte 继续使用已有 NoGC leaf；单独 ASCII 展开须按代表性 ASCII／Unicode 调用点的实际收益选择，不能省略边界检查或改变原诊断。以上读取不增加 safepoint、roots 或跨 safepoint 内部指针；没有新增 intrinsic 身份、runtime 符号或产物格式。展开后的普通正文仍由已有调用点评分选择，不按 core 函数名强制内联。

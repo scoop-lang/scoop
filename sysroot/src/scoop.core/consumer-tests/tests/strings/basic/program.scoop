@@ -37,8 +37,35 @@ private fun exercise() {
     if (caught != 10 || text == "A雪🚀\u0000é") { fail(Some("bounds-normalization")) }
 }
 
+private fun afterFirst(text: String): Iterator<Char> {
+    val cursor = text.iterator()
+    cursor.next()
+    return cursor
+}
+
 @Test
 private class ApiTests {
+    @Test
+    fun iteratorWidthsAndEarlyExit() {
+        val text = "\u0000\u007F\u0080\u07FF\u0800\uFFFF\u{10000}\u{10FFFF}"
+        val expected: Array<Int> = [0, 127, 128, 2047, 2048, 65535, 65536, 1114111]
+        var index = 0L
+        for (character in text) {
+            assertEquals(expected[index], character.code)
+            index += 1L
+            if (index == 4L) break
+        }
+        assertEquals(4L, index)
+        val cursor = afterFirst(text)
+        gcCollect()
+        index = 1L
+        while (index < expected.size) {
+            assertEquals(Some(text.getCharAt(index)), cursor.next())
+            index += 1L
+        }
+        assertTrue(cursor.next() == None)
+    }
+
     @Test
     fun behavior() { exercise() }
 
