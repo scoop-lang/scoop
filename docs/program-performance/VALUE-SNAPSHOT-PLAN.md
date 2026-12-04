@@ -10,11 +10,15 @@
 
 别名分析集中在可写存储上。`e.node` 的引用指向同一对象，但读取 `e.node.count` 须考虑对象写入。重新读取数组元素、可写地址或调用计算 getter 时，按原求值点处理。可触发 GC 的调用、分配或 poll 按该站点的活跃引用叶提供根，后继仍使用的引用取得重定位结果。整数、tag 等非引用字段可以继续沿用原值。
 
+例如 `val saved = packet` 之后对 `packet` 重新赋值，若随后只读 `saved.entry.count`，可直接保留旧版本的这个字段，省去整值栈拷贝。若读的是引用字段 `saved.entry.node`，两次可能搬迁的安全点之间可重复使用同一引用。跨过安全点则从更新后的根取得它。取出引用后访问 `node` 的可变字段仍是一次对象读取。
+
 ## 复用同一快照的装箱
 
 先在 MIR 处理重复出现的装箱。若已有装箱支配本次转换，且来源版本与被装箱的精确类型一致，直接使用已有 object。转成不同接口时分别选取目标接口的 itab。这个判定也适用于箱子被存入数组或传给未知函数的情形。只需类型测试、精确拆箱或已知方法调用的局部用例，优先沿用现有分配消除。[装箱消除](../../compiler/mir-lower/src/optimization/allocation/uses.rs) · [接口视图用例](../../tests/fixtures/compiler-correctness/interfaces/artifacts/consumer/src/projections.scoop)
 
 若同一快照在互斥前驱各自已有箱子，汇合后可选取实际前驱传来的引用。循环不变量在首次实际需要箱子的路径上装箱，后续迭代复用。零次迭代、绕过装箱的分支及操作数抛出时，保留原求值行为。复用的箱子跨安全点按普通托管引用保活，后续使用重定位结果。`Unit` 和同一精确类型的其他 ZST 可按类型复用箱子，各次产生 ZST 的表达式照常执行。一般值以快照来源判断，用户定义的 `==` 不参与。特别检查整型 enum 与底层整数的不同 TD、可区分的浮点位型、含引用的嵌套值，以及跨 moving GC 后的解箱。
+
+装箱结果用作 `AtomicRef.compareAndSet` 的参数时也适用同一规则。从原子槽读出的引用继续标识原对象。把同一值独立装箱用作 expected 时，CAS 对实现选定的实际引用执行。优化只复用装箱结果，CAS 本身的成功标志和同步效果仍按原子契约产生。[语言规范 §11.14](../specs/SCOOP-SPEC.md#1114-原子类型与内存序)
 
 实施时更新现有测试中“独立装箱一定不同”的断言。语言行为测试检查两个结果各自的精确类型、内容、引用副本和接口视图的身份，并允许独立装箱得到两种身份关系。优化专测在确定命中的 release 调用点检查实际分配次数，覆盖同一 payload 两次写入 `Any` 数组，以及循环中变化的 payload。[大值与 ZST](../../tests/fixtures/compiler-correctness/optimization/lowering/boxing-roots/program.scoop) · [引用别名与副作用](../../tests/fixtures/compiler-correctness/optimization/lowering/boxing/program.scoop) · [跨 Cone 装箱](../../tests/fixtures/compiler-correctness/codegen/unbox/program.scoop) · [装箱基准](../../tests/benchmarks/scalars/boxing.scoop)
 
