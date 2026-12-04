@@ -2214,7 +2214,7 @@ release 在普通 MIR 优化迭代结束后、LIR poll／roots 生成前，可�
 
 String 的字符扫描、字符边界定位及共享长 hash 由普通 core 正文完成，不在 codegen 重写算法。既有分块操作集合接受真实 typed StringByteLength／StringByteAt 和已建立范围的 StringByte load／store：每次只进行有界访问且不分配、停顿或抛出可捕获异常，保留受检读取失败 leaf 的原位置与行为。普通 extern 不具备该资格，StringCompare 等完整扫描也不因此取得有界资格。继续使用原 64 次上限、外层 poll、短尾、提前退出与精确根恢复；这些访问可参与已有无 safepoint 内层优化，不添加函数名规则或新的循环框架。字符计数由普通 core 在每个至多 64 字节的小块内使用窄计数器，再累加为 Long；该上限保证计数不溢出，release 沿既有分块优化形成有界内层，完整扫描仍定期 poll，源码 NoGC 的 GC-free 类型限制不变。
 
-上述数组值范围还包括单字引用 class／Any／String／数组／函数引用、双字 interface，以及复用这些或标量 payload 表示的 MaybeUninit。恰有两个 variant、一支为空、另一支仅含一个引用字段的可选值也可参与复制、构造和已有 typed variant 测试／投影；使用实际 enum 身份和字段，不按 Option 名称猜测表示，不把一般 struct／enum 加入有界内层。普通 class 字段读取可返回这些值，引用身份比较只观察 object 分量。引用转换仅在表示转换不需要目录查询时参与：单字引用重定型、取 interface object、空接口视图、final class 的静态接口表和已知子接口的父表投影；关系从当前 exact 类型及父接口记录取得，不重建布局。动态类型检查、装箱、未知分派及其他实际调用仍保留原循环。
+上述数组值范围还包括单字引用 class／Any／String／数组／函数引用、双字 interface，以及复用这些或标量 payload 表示的 MaybeUninit。恰有两个 variant、一支为空、另一支仅含一个引用字段的可选值也可参与复制、构造和已有 typed variant 测试／投影；使用实际 enum 身份和字段，不按 Option 名称猜测表示，含托管引用的一般 struct／enum 继续沿原循环。无托管引用的普通 struct 可按值装配、复制、读字段及进行数组访存；每个字段表达式仍须满足同一无调用、无异常的操作条件，构造器中的实际调用按普通规则处理。普通 class 字段读取可返回这些值，引用身份比较只观察 object 分量。引用转换仅在表示转换不需要目录查询时参与：单字引用重定型、取 interface object、空接口视图、final class 的静态接口表和已知子接口的父表投影；关系从当前 exact 类型及父接口记录取得，不重建布局。动态类型检查、装箱、未知分派及其他实际调用仍保留原循环。
 
 引用数组与 wrapper 的初始化、读写和条件分支保持原求值、别名、variant 与部分初始化合同。分块仅减少 poll 执行频率，不删除或延迟原 ArraySet 的完整写屏障；代码生成仍在实际写入后完成必要的单槽／范围标记。数组、元素引用、循环携带值和出口快照均由最终 LIR 的实际使用产生 roots，外层 poll 后从更新的引用重取，不增加备用 root、缓存裸元素地址或跨 safepoint 保存页表／card metadata。MaybeUninit 零化保留合法 wrapper 的空引用，不能作为合法 payload 读取。LLVM 的显式向量化选择继续排除 managed 引用访存和写屏障，不把引用复制转换为未经相应 GC 合同处理的 SIMD 或内存批量操作。
 

@@ -9,6 +9,27 @@ fun generatedInt(count: Long): Array<Int> =
 fun generatedBoolean(count: Long): Array<Boolean> =
     Array<Boolean>(count) { index -> index.and(3L) == 1L }
 
+struct Record(val x: Long, val y: Long, val z: Long)
+struct LinkedRecord(val node: Node, val x: Long)
+
+fun generatedRecords(count: Long): MutableArray<Record> =
+    MutableArray<Record>(count) { i -> Record(i, i + 1L, i * 2L) }
+
+fun generatedLinks(count: Long, node: Node): MutableArray<LinkedRecord> =
+    MutableArray<LinkedRecord>(count) { i -> LinkedRecord(node, i) }
+
+fun rotateRecords(records: MutableArray<Record>): Long {
+    var i = 0L
+    var sum = 0L
+    while (i < records.size) {
+        val old = records[i]
+        records[i] = Record(old.z, old.x, old.y)
+        sum += old.y
+        i += 1L
+    }
+    return sum
+}
+
 fun shortArray(): Array<Long> = Array<Long>(3L) { index -> index + 1L }
 
 fun writePrefix(values: MutableArray<Long>, count: Long) {
@@ -30,6 +51,13 @@ fun referenceArray(count: Long): Array<Node> = Array<Node>(count) { index -> Nod
 fun main() {
     val sizes = [0L, 1L, 63L, 64L, 65L, 127L, 128L, 129L, 1025L]
     for (size in sizes) {
+        val records = generatedRecords(size)
+        check(rotateRecords(records) == size * (size + 1L) / 2L)
+        if (size > 0L) {
+            val last = records[size - 1L]
+            check(last.x == 2L * (size - 1L) && last.y == size - 1L && last.z == size)
+            check(generatedLinks(size, Node(7L))[size - 1L].node.value == 7L)
+        }
         val longs = generatedLong(size, 9223372036854775800L)
         val ints = generatedInt(size)
         val booleans = generatedBoolean(size)
