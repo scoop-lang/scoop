@@ -21,6 +21,7 @@ pub(super) struct ValueFacts {
     pub actual: ActualType,
     pub constant: Option<Constant>,
     pub alias: Option<mir::LocalId>,
+    array_length: Option<u64>,
 }
 
 impl ValueFacts {
@@ -28,6 +29,7 @@ impl ValueFacts {
         actual: ActualType::Unknown,
         constant: None,
         alias: None,
+        array_length: None,
     };
 }
 
@@ -294,8 +296,7 @@ impl<'a> Analysis<'a> {
     fn static_facts(&self, ty: &mir::Type) -> ValueFacts {
         ValueFacts {
             actual: self.static_type(ty),
-            constant: None,
-            alias: None,
+            ..ValueFacts::UNKNOWN
         }
     }
 
@@ -312,6 +313,7 @@ impl<'a> Analysis<'a> {
     }
 
     pub fn expression(&self, expression: &mir::Expr, state: &State) -> ValueFacts {
+        let mut array_length = None;
         let actual = match &expression.kind {
             mir::ExprKind::Local(local) => {
                 return if self.addressed.contains(local) {
@@ -326,12 +328,39 @@ impl<'a> Analysis<'a> {
             }
             mir::ExprKind::ClassAlloc { class_id } => ActualType::Class(*class_id),
             mir::ExprKind::ClosureAlloc { class, .. } => ActualType::Closure(*class),
-            mir::ExprKind::ArrayAllocate { array_type, .. }
-            | mir::ExprKind::ArrayLiteral { array_type, .. }
-            | mir::ExprKind::ArrayAssembly { array_type, .. } => ActualType::Class(*array_type),
+            mir::ExprKind::ArrayAllocate { array_type, count } => {
+                if let Some(Constant::Integer(mir::MirIntegerConstant::Signed64(bits))) =
+                    self.expression(count, state).constant
+                    && bits <= i64::MAX as u64
+                {
+                    array_length = Some(bits);
+                }
+                ActualType::Class(*array_type)
+            }
+            mir::ExprKind::ArrayLiteral {
+                array_type,
+                elements,
+            } => {
+                array_length = Some(elements.len() as u64);
+                ActualType::Class(*array_type)
+            }
+            mir::ExprKind::ArrayLen { operand, .. }
+                if matches!(operand.kind, mir::ExprKind::Local(_)) =>
+            {
+                // Only drop a read of an evaluated reference, never its producing expression.
+                let length = self.expression(operand, state).array_length;
+                return ValueFacts {
+                    constant: length
+                        .map(|n| Constant::Integer(mir::MirIntegerConstant::Signed64(n))),
+                    ..ValueFacts::UNKNOWN
+                };
+            }
+            mir::ExprKind::ArrayAssembly { array_type, .. } => ActualType::Class(*array_type),
             mir::ExprKind::ArrayClone { target_type, .. } => ActualType::Class(*target_type),
             mir::ExprKind::Retype { operand, .. } => {
-                let actual = self.expression(operand, state).actual;
+                let source = self.expression(operand, state);
+                array_length = source.array_length;
+                let actual = source.actual;
                 if actual == ActualType::Unknown {
                     self.static_type(&expression.ty)
                 } else {
@@ -351,6 +380,7 @@ impl<'a> Analysis<'a> {
         };
         ValueFacts {
             actual,
+            array_length,
             alias: None,
             constant: constants::evaluate(expression, |operand| {
                 self.expression(operand, state).constant
@@ -372,6 +402,10 @@ fn merge(target: &mut State, source: &State) -> bool {
         }
         if target.constant != source.constant && target.constant.is_some() {
             target.constant = None;
+            changed = true;
+        }
+        if target.array_length != source.array_length && target.array_length.is_some() {
+            target.array_length = None;
             changed = true;
         }
         if target.alias != source.alias && target.alias.is_some() {
