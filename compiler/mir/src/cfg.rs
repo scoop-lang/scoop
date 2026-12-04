@@ -79,6 +79,17 @@ pub fn index<T>(id: la_arena::Idx<T>) -> usize {
     id.into_raw().into_u32() as usize
 }
 
+pub fn defined_local(statement: &mir::Statement) -> Option<mir::LocalId> {
+    match statement.kind {
+        mir::StatementKind::ValDecl { local, .. }
+        | mir::StatementKind::Assign { local, .. }
+        | mir::StatementKind::Call(mir::CallEffect::Value {
+            destination: local, ..
+        }) => Some(local),
+        _ => None,
+    }
+}
+
 /// Locals naming a single dynamic definition throughout one function activation.
 pub fn single_definition_locals(
     function: &mir::Function,
@@ -93,13 +104,8 @@ pub fn single_definition_locals(
     }
     for (id, block) in body.blocks.iter() {
         for statement in &block.statements {
-            let local = match statement.kind {
-                mir::StatementKind::ValDecl { local, .. }
-                | mir::StatementKind::Assign { local, .. }
-                | mir::StatementKind::Call(mir::CallEffect::Value {
-                    destination: local, ..
-                }) => local,
-                _ => continue,
+            let Some(local) = defined_local(statement) else {
+                continue;
             };
             writes[index(local)] = writes[index(local)].saturating_add(1);
             stable[index(local)] &= !cyclic[index(id)];

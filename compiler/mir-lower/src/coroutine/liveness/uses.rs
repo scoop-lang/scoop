@@ -1,6 +1,9 @@
 use super::*;
 
-pub(super) fn pending_uses(pending: &crate::cfg::CleanupContext, uses: &mut HashSet<mir::LocalId>) {
+pub(in crate::coroutine) fn pending_uses(
+    pending: &crate::cfg::CleanupContext,
+    uses: &mut HashSet<mir::LocalId>,
+) {
     use crate::cfg::CleanupTransfer;
     for transfer in &pending.0 {
         match transfer {

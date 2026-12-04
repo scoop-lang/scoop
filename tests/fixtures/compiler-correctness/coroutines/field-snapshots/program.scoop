@@ -1,0 +1,60 @@
+struct Message(val id: Int, val payload: String)
+class Gate : SuspendRegistration<Int> {
+    var waiter: Continuation<Int>? = None
+    public override fun register(continuation: Continuation<Int>) { waiter = Some(continuation) }
+}
+class Done : Continuation<Int> {
+    var value = 0
+    public override fun resume(value: Int) { this.value = value }
+    public override fun resumeWithException(exception: Throwable) { throw exception }
+}
+suspend fun idAfter(m: Message, gate: Gate): Int { val n = suspendCoroutine(gate); return m.id + n }
+suspend fun caught(m: Message, gate: Gate): Int {
+    try { val n = suspendCoroutine(gate); return m.id + n }
+    catch (_: IllegalStateException) { return m.payload.byteLength.toInt() }
+}
+suspend fun localAfter(gate: Gate, id: Int): Int {
+    val msg = Message(id, f"m-{id}")
+    val n = suspendCoroutine(gate)
+    return msg.id + n
+}
+var recorded = 0
+suspend fun clean(m: Message, gate: Gate): Int {
+    try { return suspendCoroutine(gate) }
+    finally { recorded = m.id }
+}
+suspend fun consumeBefore(m: Message, gate: Gate): Int {
+    check(m.payload.byteLength == 4L)
+    val n = suspendCoroutine(gate)
+    return m.id + n
+}
+fun check(v: Boolean) { if (!v) throw IllegalStateException() }
+fun main() {
+    val gate = Gate()
+    val done = Done()
+    startCoroutine(suspend { idAfter(Message(41,"dead"), gate) }, done)
+    gcCollect()
+    gate.waiter!!.resume(1)
+    check(done.value == 42)
+    startCoroutine(suspend { caught(Message(7,"live"),gate) },done)
+    gcCollect()
+    gate.waiter!!.resumeWithException(IllegalStateException())
+    check(done.value == 4)
+    startCoroutine(suspend { localAfter(gate,9) },done)
+    gcCollect()
+    gate.waiter!!.resume(3)
+    check(done.value == 12)
+    startCoroutine(suspend { consumeBefore(Message(17, "once"), gate) }, done)
+    gcCollect()
+    gate.waiter!!.resume(5)
+    check(done.value == 22)
+    startCoroutine(suspend { clean(Message(21, "unused"), gate) }, done)
+    gcCollect()
+    gate.waiter!!.resume(3)
+    check(done.value == 3 && recorded == 21)
+    startCoroutine(suspend { clean(Message(23, "unused"), gate) }, done)
+    try { gate.waiter!!.resumeWithException(IllegalStateException()) }
+    catch (_: IllegalStateException) { check(recorded == 23) }
+    check(recorded == 23)
+    println("field frames")
+}

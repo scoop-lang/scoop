@@ -448,6 +448,8 @@ release 在 suspend ABI 转换前，对本 Cone 已物化、直接可见的 susp
 
 源级挂起调用合并只改写 Strong caller。ODR caller 的 frame、driver 和各挂起点的 adapter 可由不同 Cone 分别提供，必须按同一份合并前的 CFG 确定保存字段、状态编号与恢复入口。ODR 正文仍可作为 callee 展开到 Strong caller 中。整函数尾挂起转交可以省去完整状态机。
 
+release 的 Strong 协程可在分配帧槽前投影跨挂起的值。恢复后只观察 struct 或 tuple 的部分存储字段时，按字段保存快照。正常、失败及清理路径一起决定活跃字段；取址、尚需整值或作为待处理控制转移 payload 的值保留完整表示。入口也只需若干字段的形参直接以这些字段构造帧；若初次运行需要完整形参，驱动取出后可清空其初始引用槽。字段局部沿普通的成功赋值更新，挂起、取消及恢复仍使用既有帧协议。
+
 生成 frame 时，入口参数构成一个同时存活集合。每个挂起点将正常及异常后继所需的值、pending cleanup 与该点的结果目的地归入同一集合。按持久 local 身份排序，同一 exact `CoroutineSlot<T>` 的值若从未出现在同一集合中，依次复用第一个可容纳的物理字段。各逻辑 saved value 保留自身身份，物理字段以首个占用者的身份命名。state、completion、task、failure 和有单独恢复清理的 Context 槽独立分配。所有 profile 使用相同的分配规则，frame、driver、adapter 和 GC scan 共用相同映射。此布局变更计入既有 target fingerprint，Scoop ABI classifier 编码更新为 14／15。
 
 克隆复用普通内联的参数求值、local／异常状态身份和 CFG 重映射，同时移动私有 call-site 的块、语句位置、语义顺序、注册 receiver／destination 和 pending cleanup。callee 的异常出口组合到 caller 的实际 handler；原生 landing-pad entry 与普通转交入口分开，并同步更新其内部 call-site 位置。克隆挂起点先保留 caller 的 pending 链，再接上重映射的 callee 链；callee 的 return cleanup 改为到调用后续块的 fallthrough，返回 payload 按真实 CFG 的局部使用保活；break／continue／throw 的实际目标和异常引用随克隆更新。共享插入位置的待生成注册仍保持源语义顺序，yield 仍强制退出驱动并重新排队。
