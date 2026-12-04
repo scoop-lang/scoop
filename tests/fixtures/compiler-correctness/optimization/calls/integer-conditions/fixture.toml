@@ -3,7 +3,6 @@ name = "integer-conditions"
 root = "program.scoop"
 inputs = ["program.scoop", "inspect.py"]
 tools = ["scoop", "python"]
-when = { os = ["darwin", "linux"] }
 tags = ["optimization", "constant-branches", "compiler-correctness"]
 variants = [
   {name = "debug", vars = {profile = "debug"}},
