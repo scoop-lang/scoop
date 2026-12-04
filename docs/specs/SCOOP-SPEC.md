@@ -409,8 +409,10 @@ struct Point(val x: Int, val y: Int) : Describable {
 
 #### 4.4.4 装箱与引用类型
 
-- 值类型向上转型为**任何引用类型**（`Any`、它实现的 interface 等）时，自动**装箱**为堆上的引用对象（类似 Java 的 `int` → `Integer`）。
+- 值类型向上转型为**任何引用类型**（`Any`、它实现的 interface 等）时，自动**装箱**，得到指向承载该值快照的托管堆对象的引用。
 - 装箱后的对象具有 identity（可用 `===` 比较）且 immutable。`==` 按装箱后表达式的**静态引用类型**查找可用的成员 `operator fun equals`；`Any` 没有该成员，`Equals<T>` 视图提供以 T 为参数的 operator equals。装箱的接口集合来自值类型实际声明或继承的 conformance，结构比较不增加接口表项。经 `as` / 模式匹配取回原 value 后，按原 value 的静态类型决议。
+- 对同一精确类型的同一值快照（包括它的按值副本）多次独立装箱时，实现可以复用已有装箱对象，也可以分别创建对象。各操作数按源码顺序各求值一次。解箱须保留原值的可观察内容，包括嵌套字段、引用字段所指的对象和可观察的位表示。
+- 复制已经装箱的引用，或将该引用转换为同一对象的 `Any` 或接口视图，必须保留其对象身份。例如，对值 `p` 分别执行 `val a: Any = p` 和 `val b: Any = p`，`a === b` 可以为真或假。随后执行 `val c: Any = a`，则 `c === a` 必须为真。对已经取得的引用，`===` 和 `!==` 始终按 4.4.2 比较实际对象身份。
 - **auto-boxing 只发生在 O(1) 场景**：单个值的转换（赋值/初始化、函数实参、返回值等单点转换）允许自动装箱；数组字面量的元素位置等批量场景不做自动装箱，需要显式 `as`（见 10.3）。
 - `is` / `as` / `as?` 可用于判断与取回装箱前的值类型；`as?` 失败时返回 `None`（见第 7 章）。
 - 值类型在类型系统上也是 `Nothing` 的父类型；向 `Nothing` 的检查与转换遵守 3.1，不会成功产生一个底类型值。
@@ -513,7 +515,7 @@ val S { f1: x, f2: y, .. } = s
 - ZST必须是GC-free且递归scan为空；反向不成立。它没有可区分值的存储bit，但构造器、initializer、getter、函数调用、array literal元素、赋值RHS及用户方法的求值和副作用一律保留。复制ZST不复制字节，不得借此删除产生该值的求值；
 - ZST值仍遵守4.4.2的“无identity”。需要`addressOf`的独立source place必须在其有效期内物化满足alignment的非null 1-byte **address token**；同时存活且语义上不同的address-taken place不得共址，生命周期不重叠时可复用。token只提供place地址，不把语言值的size改成1，也不允许读写该token作为payload。字段和array元素仍不在13.10现有`addressOf` lvalue集合内；
 - Scoop ABI 不传递 ZST payload，但保留完整参数和结果类型身份。参数表达式仍按顺序求值；地址被观察时，callee 具有自己的 place token。`Unit` 的 void result 与其他 ZST result 不因此成为同一类型、重载或 callable。
-- 装箱ZST仍分配带对象头的普通managed object，每次装箱产生普通ref identity；未装箱payload size为0、scan为空，但TypeDescriptor以运行时规范 2.2的`BoxedValue { ZeroSized }`保存对齐后的payload offset与非零minimum object allocation。不同exact ZST继续使用不同TypeDescriptor，即使最终对象大小相同。
+- `Unit` 和其他 ZST 遵守 4.4.4 的装箱身份规则，同一精确类型的 ZST 可复用装箱对象。未装箱的 payload 大小为 0，scan 为空。物化的箱子具有普通对象头，其 TypeDescriptor 按运行时规范 2.2 的 `BoxedValue { ZeroSized }` 保存对齐后的 payload offset 与非零 minimum object allocation。不同精确类型的 ZST 各有自己的 TypeDescriptor。
 
 ---
 

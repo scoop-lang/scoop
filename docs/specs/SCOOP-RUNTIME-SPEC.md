@@ -135,9 +135,9 @@ scan fingerprint 为 `SHA-256(ByteSpan("scoop-scan-v1") || canonical_scan_bytes)
 
 ### 2.3 值类型与装箱
 
-值 receiver 的副本允许按字段保存在寄存器中。其地址一旦可观察，就使用覆盖该观察期的独立方法局部存储。
+值 receiver 的副本允许按字段保存在寄存器中。其地址一旦可观察，就使用覆盖该观察期的独立方法局部存储，与调用方 place 和 box payload 各自独立，见语言规范 3.3 和 13.7。
 
-struct、enum、tuple、数值、Ptr、FunPtr、GCLeafFunPtr 依其静态类型按值存储。提升到 Any 或 interface 时，值存入带原 exact TypeDescriptor 的 managed box；值类型 receiver 使用独立的方法局部副本，不能取得调用方 place 或 box payload 的别名。
+struct、enum、tuple、数值、Ptr、FunPtr、GCLeafFunPtr 依其静态类型按值存储。提升到 Any 或 interface 时，装箱对象持有原 exact TypeDescriptor 和值快照。依语言规范 4.4.4，同一精确类型的同一值快照可复用已有箱子，也可分别物化。复制已装箱的引用或转换其接口视图必须保留同一 object，接口视图按目标接口选取 itab。GC 搬迁时按 3.2 更新引用，对象身份保持稳定。
 
 runtime 动态拆箱后备对源对象的检查在同一 heap lock 区间内只定位一次：exact size 查询同时确认对象起点，随后复用所得尺寸检查实际 TD 和动态 shape。读取对象头前必须完成对象边界检查；定位结果不得跨 safepoint 保留，类型匹配、整数枚举父类型关系及动态 length／实际分配尺寸检查不变。
 
@@ -149,7 +149,9 @@ runtime 动态拆箱后备对源对象的检查在同一 heap lock 区间内只�
 
 语言规范 11.11 的显式 `Equals<T>.equals` 实现使用普通 interface TD、itable 与 callable。表项只来自实际声明或继承的 conformance；结构 operator equals 不增加接口。NoGc 值方法实现 Managed interface slot 时，itable 使用符合 slot ABI 的 Managed value/interface adapter，具体值的直接 operator 比较仍调用原实现；runtime 不按类型名、对象地址或内存字节另行判断相等。
 
-`Unit` 和其他 ZST 的 payload size 可以为 0，类型身份与 box 对象身份仍存在，每次实际装箱产生新对象。所有 profile 的 typed BoxValue 消费已选 box 的完整实例布局，通过既有分配路径分配，并复制 payload（包含 padding）；大小不再决定是否进入专用 box C 后备。release 按原 TLAB 尺寸与布局条件完成快路径，debug 和大对象遵守分配器既有的 TLAB 完成／慢路径策略；不在 runtime 重推已知 payload shape。较大 payload 可复用共享 NoGC 字节复制，避免为每个调用点展开完整复制；调用仅消费分配后有效的源和目的地址，不增加 native transition 或 safepoint。
+`Unit` 和其他 ZST 的装箱沿用同一复用规则。物化的 ZST 箱子具有对象头及其精确类型的 TD，payload 大小为 0。
+
+创建新箱子时，各 profile 的 typed BoxValue 直接使用已选 box 的完整实例布局，按普通托管分配路径分配并复制 payload（包含 padding）。release 按 TLAB 尺寸与布局条件选择快路径，debug 和大对象沿用分配器的 TLAB 完成／慢路径策略。较大 payload 可通过共享的 NoGC 字节复制避免在每个调用点展开复制。复制使用分配后有效的源和目的地址，在当前线程状态内完成，期间无 safepoint。
 
 含引用的源 place 由既有 LIR statepoint live set 保活并移动回写，分配后重新取得源数据；不建立仅供旧 box C 入口检查的 RecursiveRegion frame。复制后按完整值扫描布局执行必要写屏障；只有实际 TLAB 成功且复制前没有 safepoint 时可按 3.6 省略，慢路径结果不能假定年轻。对象头、对齐、清零、失败、TD 和 interface 语义保持，ZST 不构造 payload 存储。`scoop_rt_box_zst`／`scoop_rt_box_value` 及其 anchor／实现退役。拆箱生成 exact TD 比较和复制，真实动态父整数关系与错误路径仍使用 `scoop_rt_unbox_zst`／`scoop_rt_unbox_value`，后者要求目的地满足完整 payload 的大小与对齐。
 
