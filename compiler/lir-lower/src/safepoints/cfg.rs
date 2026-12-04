@@ -1,5 +1,7 @@
 use super::*;
 
+const ENTRY_WORK_LIMIT: usize = 64;
+
 /// Canonicalize the final LIR CFG before assigning any safepoint identity.
 /// MIR lowering can leave detached EH and coroutine continuation blocks after
 /// control-flow simplification. LLVM is allowed to delete those blocks, so
@@ -130,14 +132,29 @@ pub(super) fn insert_polls(
             ),
             signature,
         });
+    let entry_prefix = if entry_kind == Some(lir::ManagedPollKind::Full)
+        && poll_blocks[arena_index(function.entry)].is_some()
+        && !loop_header_polls
+            .iter()
+            .any(|target| target.block() == function.entry)
+    {
+        entry_projection_prefix(function)
+    } else {
+        0
+    };
     for (block_id, block) in function.blocks.iter_mut() {
         let Some(kind) = poll_blocks[arena_index(block_id)] else {
             continue;
         };
-        let insertion = usize::from(matches!(
+        let after_pad = usize::from(matches!(
             block.instructions.first(),
             Some(lir::Instruction::LandingPad { .. } | lir::Instruction::CleanupPad { .. })
         ));
+        let insertion = if block_id == function.entry {
+            after_pad.max(entry_prefix)
+        } else {
+            after_pad
+        };
         block.instructions.insert(
             insertion,
             lir::Instruction::ManagedPoll {
@@ -152,6 +169,69 @@ pub(super) fn insert_polls(
     }
 }
 
+/// Keep only the extracted fields live at the handshake. Stores here write
+/// ordinary function-local slots. No user memory, calls, or control flow
+/// may intervene between parameter reception and the poll.
+fn entry_projection_prefix(function: &lir::Function) -> usize {
+    let entry = &function.blocks[function.entry];
+    let mut params = HashSet::new();
+    let mut projected = HashSet::new();
+    let mut prefix = 0;
+    for instruction in entry.instructions.iter().take(ENTRY_WORK_LIMIT) {
+        match instruction {
+            lir::Instruction::ExtractValue {
+                aggregate: lir::Value::Param(id),
+                out,
+                ..
+            } if matches!(
+                function.signature.arguments()[*id as usize].logical_storage_type(),
+                lir::LirType::Struct(_) | lir::LirType::Aggregate(_) | lir::LirType::Enum(_)
+            ) && function.signature.arguments()[*id as usize]
+                .scan()
+                .contains_reference() =>
+            {
+                params.insert(*id);
+                projected.insert(*out);
+            }
+            lir::Instruction::ExtractValue {
+                aggregate: lir::Value::Temp(id),
+                out,
+                ..
+            } if projected.contains(id) => {
+                projected.insert(*out);
+            }
+            lir::Instruction::Store {
+                value: lir::Value::Temp(id),
+                local,
+            } if projected.contains(id)
+                && matches!(
+                    function.locals[*local].storage(),
+                    lir::LocalStorage::NonZero(_)
+                ) => {}
+            _ => break,
+        }
+        prefix += 1;
+    }
+    if prefix == 0 {
+        return 0;
+    }
+    for (id, block) in function.blocks.iter() {
+        let mut whole = false;
+        let mut observe = |value| {
+            whole |= matches!(value, lir::Value::Param(id) if params.contains(&id));
+        };
+        let start = if id == function.entry { prefix } else { 0 };
+        for inst in block.instructions.iter().skip(start) {
+            visit_instruction_uses(inst, &function.call_targets, &mut observe);
+        }
+        visit_terminator_uses(&block.terminator, &function.call_targets, &mut observe);
+        if whole {
+            return 0;
+        }
+    }
+    prefix
+}
+
 /// The marked header polls before testing its condition, including on zero trips.
 fn reaches_header_after_scalar_stores(
     function: &lir::Function,
@@ -159,7 +239,7 @@ fn reaches_header_after_scalar_stores(
 ) -> bool {
     use lir::LirType as T;
     let mut current = function.entry;
-    let mut remaining = 64usize;
+    let mut remaining = ENTRY_WORK_LIMIT;
     while polls[arena_index(current)].is_none() {
         let block = &function.blocks[current];
         let lir::Terminator::Br(next) = block.terminator else {
