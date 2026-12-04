@@ -3,20 +3,24 @@
 use super::*;
 
 impl Boxes {
-    pub(super) fn collect(module: &mir::Module, function: &mir::Function) -> Self {
+    pub(super) fn collect(
+        function: &mir::Function,
+        versions: &mut versions::Versions<'_>,
+        incoming: &[Option<versions::State>],
+    ) -> Self {
         let mut result = Self::default();
-        let mut versions = versions::Versions::new(&module.structs, &function.body);
-        let incoming = versions.solve(function);
         let mut keys = BTreeMap::new();
         for ((id, block), state) in function.body.blocks.iter().zip(incoming) {
-            let Some(mut state) = state else { continue };
+            let Some(mut state) = state.clone() else {
+                continue;
+            };
             for (i, stmt) in block.statements.iter().enumerate() {
                 let site = Site::statement(id, i);
                 let outer =
                     assignment(stmt).is_some_and(|e| matches!(e.kind, mir::ExprKind::Box(_)));
                 let mut uses = Uses::default();
                 mir::visit_statement_exprs(stmt, &mut |e| {
-                    result.operand(e, &mut uses, outer, &mut versions, &state, &mut keys);
+                    result.operand(e, &mut uses, outer, versions, &state, &mut keys);
                 });
                 if outer {
                     uses.producer = uses.operands[0];
@@ -28,7 +32,7 @@ impl Boxes {
             }
             let mut uses = Uses::default();
             mir::visit_terminator_exprs(&block.terminator, &mut |e| {
-                result.operand(e, &mut uses, false, &mut versions, &state, &mut keys);
+                result.operand(e, &mut uses, false, versions, &state, &mut keys);
             });
             if !uses.operands.is_empty() {
                 result.sites.insert(Site::end(id), uses);

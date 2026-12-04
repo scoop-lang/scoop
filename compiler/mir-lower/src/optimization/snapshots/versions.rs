@@ -4,7 +4,7 @@ use std::collections::{HashMap, VecDeque};
 
 use la_arena::{Arena, Idx};
 
-use super::{Site, index, mir};
+use super::{Site, fields::Projection, index, mir};
 use crate::optimization::{allocation, graph};
 
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
@@ -12,9 +12,7 @@ enum Key {
     Parameter(mir::LocalId),
     Write(Site),
     Join(mir::BlockId, mir::LocalId),
-    Field(Id, u32),
-    Payload(Id, u32, u32),
-    Tag(Id),
+    Project(Id, Projection),
     Zero,
     Integer(mir::MirIntegerConstant),
     Float(scoop_identity::FloatConstant),
@@ -26,6 +24,7 @@ enum Key {
 pub(super) struct Version {
     // Where a fresh dynamic instance replaces an earlier one in a loop.
     pub reset: Option<Site>,
+    pub projection: bool,
 }
 
 pub(super) type Id = Idx<Version>;
@@ -67,13 +66,12 @@ impl<'a> Versions<'a> {
             let reset = match key {
                 Key::Write(site) => Some(site),
                 Key::Join(block, _) => Some(Site::entry(block)),
-                Key::Field(base, _) | Key::Payload(base, ..) | Key::Tag(base) => {
-                    self.values[base].reset
-                }
+                Key::Project(base, _) => self.values[base].reset,
                 _ => None,
             };
             self.values.alloc(Version {
                 reset: reset.filter(|site| self.cyclic[index(site.block)]),
+                projection: matches!(key, Key::Project(..)),
             })
         })
     }
@@ -111,27 +109,14 @@ impl<'a> Versions<'a> {
         }
         let key = match &expr.kind {
             mir::ExprKind::Local(id) => return state[index(*id)],
-            mir::ExprKind::FieldAccess { receiver, index }
-                if matches!(receiver.ty, mir::Type::Struct(_) | mir::Type::Tuple(_)) =>
-            {
-                Key::Field(self.read(receiver, state)?, *index)
-            }
-            mir::ExprKind::VariantPayloadProject { operand, field } => Key::Payload(
-                self.read(operand, state)?,
-                field.variant().variant_index(),
-                field.field_index(),
-            ),
-            mir::ExprKind::EnumField {
-                operand,
-                variant,
-                index,
-            } => Key::Payload(self.read(operand, state)?, *variant, *index),
-            mir::ExprKind::EnumTag(operand) => Key::Tag(self.read(operand, state)?),
             mir::ExprKind::IntegerLiteral(value) => Key::Integer(*value),
             mir::ExprKind::FloatLiteral(value) => Key::Float(*value),
             mir::ExprKind::BoolLiteral(value) => Key::Boolean(*value),
             mir::ExprKind::CharLiteral(value) => Key::Char(*value),
-            _ => return None,
+            _ => {
+                let (projection, base) = Projection::of(expr)?;
+                Key::Project(self.read(base, state)?, projection)
+            }
         };
         Some(self.intern(key))
     }

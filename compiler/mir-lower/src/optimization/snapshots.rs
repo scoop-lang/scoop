@@ -1,4 +1,4 @@
-//! Available boxes of an exact type and an evaluated immutable value.
+//! Reuse evaluated storage fields and boxes of an exact immutable snapshot.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 
@@ -8,6 +8,7 @@ use super::{flow, graph::index, inline, mir, simplify};
 use crate::local_values::LocalValueRegistry;
 
 mod availability;
+mod fields;
 mod versions;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -110,22 +111,21 @@ pub(super) fn run(module: &mut mir::Module, registry: &mut LocalValueRegistry) {
     let ids: Vec<_> = module.functions.iter().map(|(id, _)| id).collect();
     for id in ids {
         let function = &module.functions[id];
-        let mut count = 0;
-        for (_, block) in function.body.blocks.iter() {
-            mir::visit_block_exprs(block, &mut |e| {
-                count += usize::from(matches!(e.kind, mir::ExprKind::Box(_)))
-            });
-            if count >= 2 {
-                break;
-            }
-        }
-        if count < 2 {
+        let (fields, boxes) = fields::candidates(&function.body);
+        if !fields && !boxes {
             continue;
         }
         let Some(owner) = inline::owner(module, id) else {
             continue;
         };
-        let boxes = Boxes::collect(module, function);
+        let mut versions = versions::Versions::new(&module.structs, &function.body);
+        let incoming = versions.solve(function);
+        let boxes = boxes.then(|| Boxes::collect(function, &mut versions, &incoming));
+        if fields {
+            fields::reuse(&mut module.functions[id].body, &mut versions, incoming);
+        }
+        let Some(boxes) = boxes else { continue };
+        let function = &module.functions[id];
         let (used, hits) = boxes.replacements(&function.body);
         if used.is_empty() {
             continue;
