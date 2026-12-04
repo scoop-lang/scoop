@@ -4,6 +4,7 @@ use std::process::Command;
 fn main() {
     println!("cargo:rerun-if-env-changed=LLVM_SYS_221_PREFIX");
     println!("cargo:rerun-if-changed=src/debug/records.cpp");
+    println!("cargo:rerun-if-changed=src/statepoint/call_roots.cpp");
     println!("cargo:rerun-if-changed=src/emission/metadata_object.cpp");
     let config = std::env::var_os("LLVM_SYS_221_PREFIX")
         .map(|prefix| PathBuf::from(prefix).join("bin/llvm-config"))
@@ -28,6 +29,7 @@ fn main() {
         .flag("-isystem")
         .flag(include.trim())
         .file("src/debug/records.cpp")
+        .file("src/statepoint/call_roots.cpp")
         .file("src/emission/metadata_object.cpp")
         .compile("scoop_llvm_bindings");
 }

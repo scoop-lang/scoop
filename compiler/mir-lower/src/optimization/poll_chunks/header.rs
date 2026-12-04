@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
     linear, mir, operations,
-    values::{Invariants, definition, integer, resolve},
+    values::{Invariants, defined_local, definition, integer, resolve},
 };
 use crate::optimization::graph::index;
 
@@ -85,7 +85,8 @@ pub(super) fn analyze(
     let mir::Type::Integer(kind) = lhs.ty else {
         return None;
     };
-    if ![mir::IntegerKind::SIGNED_32, mir::IntegerKind::SIGNED_64].contains(&kind)
+    if locals.contains(&iv)
+        || ![mir::IntegerKind::SIGNED_32, mir::IntegerKind::SIGNED_64].contains(&kind)
         || rhs.ty != lhs.ty
     {
         return None;
@@ -99,11 +100,11 @@ pub(super) fn analyze(
     if entries.next().is_some() {
         return None;
     }
-    let (_, initial) = body.blocks[preheader]
+    let initializer = body.blocks[preheader]
         .statements
         .iter()
-        .filter_map(definition)
-        .find(|(local, _)| *local == iv)?;
+        .rfind(|statement| defined_local(statement) == Some(iv))?;
+    let (_, initial) = definition(initializer)?;
     let initial = invariants.resolve(initial);
     let start = integer(initial);
     let start_nonnegative = start.is_some_and(|n| n >= 0) || invariants.length(initial).is_some();

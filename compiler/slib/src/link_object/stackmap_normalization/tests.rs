@@ -11,6 +11,22 @@ use super::*;
 mod compact_gc;
 
 #[test]
+fn call_only_slots_use_the_same_compact_gc_locations_as_relocated_roots() {
+    let expected = semantic_plan_for(SafepointSiteRole::ManagedCall, 3);
+    let header = [constant(8, 0), constant(8, 0), constant(8, 0)];
+    let normalize = |roots: &[ProvisionalLlvmStackmapLocationV3]| {
+        let record = provisional(expected, [header.as_slice(), roots].concat(), Vec::new());
+        normalize_without_constants(expected, record)
+    };
+    let slot = |offset| ProvisionalLlvmStackmapLocationV3::new(LOCATION_DIRECT, 8, 31, offset);
+    let mixed = normalize(&[root(8), root(8), slot(16), slot(24)]).unwrap();
+    let pairs = normalize(&[root(8), root(8), root(16), root(16), root(24), root(24)]).unwrap();
+    assert_eq!(mixed, pairs);
+    assert!(normalize(&[root(8), root(8), slot(16), slot(3)]).is_err());
+    assert!(normalize(&[slot(16), root(8), root(8), slot(24)]).is_err());
+}
+
+#[test]
 fn invoke_region_table_preserves_direct_location_and_compact_kind() {
     let expected = semantic_plan_for(SafepointSiteRole::ManagedInvoke, 0);
     let table = ProvisionalLlvmStackmapLocationV3::new(LOCATION_DIRECT, 8, 7, 24);

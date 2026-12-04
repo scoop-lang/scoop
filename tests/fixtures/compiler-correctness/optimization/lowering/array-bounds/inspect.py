@@ -35,6 +35,12 @@ for name, guards in [("copy", 2)] if roots else [("prefix", 1), ("copy", 2)]:
         assert "      throw" not in full.group(), name
 
 if not roots:
+    if release:
+        assert "ArrayLen" not in body("masked")
+        assert "ArrayLen" in body("chosenSize")
+        assert "ArrayLen" not in body("literalSize")
+    assert body("reuseIndex").count(" poll.full.") == (2 if release else 0)
+    assert "poll.full." not in body("extraUpdate")
     repeated = body("repeatSum")
     # Both the initializer and the inlined reduction must have a bounded inner.
     assert repeated.count(" poll.full.") == (2 if release else 0)

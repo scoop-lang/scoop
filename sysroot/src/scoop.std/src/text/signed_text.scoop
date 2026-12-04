@@ -46,7 +46,7 @@ public fun String.toInt(radix: Int = 10): Int = requireParsedNumber<Int>(toIntOr
  * invalid radix throws IllegalArgumentException.
  */
 public fun String.toLongOrNone(radix: Int = 10): Long? =
-    parseSignedInteger(this, radix, Long.MAX_VALUE.toULong()).map<Long, Long> { value -> value.toLong() }
+    parseSignedInteger(this, radix, Long.MAX_VALUE.toULong())
 
 /**
  * Parses a Long in radix 2..36; invalid or out-of-range text throws NumberFormatException and an

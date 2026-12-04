@@ -44,7 +44,7 @@ fn folded_logical_null_keeps_the_physical_root_needed_by_shared_successors() {
                 profile,
             )
             .unwrap();
-            let plan = crate::statepoint::lower(&llvm, &machine).unwrap();
+            let plan = crate::statepoint::lower(&llvm, &machine, profile).unwrap();
             assert_eq!(plan.root_count(7), Some(1));
             llvm.verify().unwrap();
             let output = directory

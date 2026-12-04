@@ -42,7 +42,7 @@ fun main() {
     }
     var caught = false
     try { throwDeep(600, root) }
-    catch (error: IllegalStateException) { caught = true }
+    catch (_: IllegalStateException) { caught = true }
     if (!caught || unwound != 600 || root.text != "retained") { throw IllegalStateException() }
     println("deep frames passed")
 }

@@ -16,6 +16,31 @@ fun repeatSum(count: Long, rounds: Long): Long {
     return result
 }
 
+fun reuseIndex(values: MutableArray<Long>): Long {
+    var i = 0L
+    while (i < values.size) { values[i] = i; i += 1L }
+    var result = i
+    i = 0L
+    while (i < values.size) { result += values[i]; i += 1L }
+    return result + i
+}
+
+fun resetIndex(values: MutableArray<Long>, start: Long) {
+    var i = 0L
+    i += start
+    while (i < values.size) { values[i] = i; i += 1L }
+}
+
+fun extraUpdate(values: MutableArray<Long>, skip: Boolean): Long {
+    var i = 0L
+    while (i < values.size) {
+        if (skip) i += 1L
+        values[i] = i
+        i += 1L
+    }
+    return i
+}
+
 fun transform(values: MutableArray<Int>, seed: Int) {
     var i = 0L
     while (i < values.size) { values[i] = values[i] * 3 + seed; i += 1L }
@@ -68,7 +93,29 @@ fun forwardFrom(values: MutableArray<Int>, start: Long) {
     while (i < values.size) { values[i] = 7; i += 1L }
 }
 
+fun masked(index: Long): Long {
+    val table = MutableArray<Long>(64L) { i -> i }
+    return table[index.and(63L)]
+}
+
+fun literalSize(counter: Counter): Long {
+    val table: Array<Long> = [counter.value, counter.value + 1L]
+    counter.value = table[1L]
+    return table.size
+}
+
+fun chosenSize(short: Boolean): Long {
+    var table = MutableArray<Long>(4L) { i -> i }
+    val original = table
+    if (short) table = MutableArray<Long>(0L) { i -> i }
+    return original.size + table.size
+}
+
 fun main() {
+    val observed = Counter(11L)
+    check(literalSize(observed) == 2L && observed.value == 12L)
+    check(masked(-1L) == 63L && masked(64L) == 0L)
+    check(chosenSize(true) == 4L && chosenSize(false) == 8L)
     check(repeatSum(129L, 3L) == 24768L)
     for (size in [0L, 1L, 63L, 64L, 65L, 127L, 128L, 129L, 1025L]) {
         check(sum(Array<Long>(size) { i -> i }) == size * (size - 1L) / 2L)
@@ -86,6 +133,13 @@ fun main() {
         i = 0L
         while (i < size) { check(target[i] == 7); i += 2L }
         val longs = MutableArray<Long>(size) { _ -> -1L }
+        check(reuseIndex(longs) == size * (size - 1L) / 2L + size * 2L)
+        check(extraUpdate(longs, false) == size)
+        resetIndex(longs, 0L)
+        var resetFailed = false
+        try { resetIndex(longs, -1L) } catch (_: IndexOutOfBoundsException) { resetFailed = true }
+        check(resetFailed)
+        if (size > 0L) longs[0L] = -1L
         prefix(longs, -1L)
         prefix(longs, 0L)
         if (size > 0L) check(longs[0L] == -1L)

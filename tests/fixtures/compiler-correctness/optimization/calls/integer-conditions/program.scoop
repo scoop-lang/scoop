@@ -8,7 +8,15 @@ fun choose(): Long {
     return copied + 1L
 }
 
+fun quotientAndRemainder(value: Long, divisor: Long): Long = value / divisor + value % divisor
+fun byTen(value: Long): Long = quotientAndRemainder(value, 10L)
+fun byRuntime(value: Long, divisor: Long): Long = quotientAndRemainder(value, divisor)
+
 fun main() {
+    if (byTen(-37L) != -10L || byRuntime(37L, 7L) != 7L) throw IllegalStateException()
+    var caught = false
+    try { byRuntime(1L, 0L) } catch (_: ArithmeticException) { caught = true }
+    if (!caught) throw IllegalStateException()
     val values = MutableArray<Long>(3L) { i -> i + choose() }
     gcCollect()
     println(values[2L])

@@ -150,6 +150,30 @@ impl<'b> Session<'b> {
         }
     }
 
+    /// A mixed receiver profile earns a guard only for a straight-line leaf
+    /// whose inlined body fits within the cost of the indirect call boundary.
+    pub(super) fn guarded_leaf_cost(
+        &self,
+        module: &mir::Module,
+        target: mir::DispatchCallee,
+    ) -> Option<usize> {
+        let function = self.reader_template(module, target.into())?;
+        let block = &function.body.blocks[function.body.entry];
+        if block.unwind.is_some()
+            || !matches!(block.terminator, mir::Terminator::Return { .. })
+            || block.statements.iter().any(|s| {
+                !matches!(
+                    s.kind,
+                    mir::StatementKind::ValDecl { .. } | mir::StatementKind::Assign { .. }
+                )
+            })
+        {
+            return None;
+        }
+        let cost = policy::block_cost(&module.structs, block);
+        (cost <= policy::INDIRECT_CALL).then_some(cost)
+    }
+
     pub(super) fn inherit_block_ancestry(
         &mut self,
         function: mir::FunctionId,

@@ -176,6 +176,7 @@ pub(super) fn finish_managed_optimization(
 pub(crate) fn lower(
     module: &LlvmModule<'_>,
     machine: &TargetMachine,
+    profile: ValidatedBackendProfile,
 ) -> Result<LoweredSafepoints, CodegenError> {
     module
         .run_passes(
@@ -192,7 +193,10 @@ pub(crate) fn lower(
     // registration counts. Returning calls retain their call-duration roots.
     lowered::discard_terminal_relocations(module);
     crate::debug::finalize_values(module);
-    lowered::finalize(module)
+    Ok(lowered::finalize(
+        module,
+        profile.tuning().explicit_call_root_slots,
+    ))
 }
 
 #[cfg(test)]
@@ -203,5 +207,5 @@ pub(crate) fn rewrite(
     profile: ValidatedBackendProfile,
 ) -> Result<LoweredSafepoints, CodegenError> {
     optimize(module, machine, expected, profile)?;
-    lower(module, machine)
+    lower(module, machine, profile)
 }

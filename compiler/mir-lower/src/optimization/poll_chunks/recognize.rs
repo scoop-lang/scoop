@@ -60,15 +60,14 @@ pub(super) fn shape(
             return None;
         }
     }
-    let mut writes = Vec::new();
+    let mut update = None;
     for (id, candidate) in body.blocks.iter() {
         for (position, statement) in candidate.statements.iter().enumerate() {
             if let Some(local) = defined_local(statement) {
                 if !members.contains(&id) {
                     temporaries.remove(&local);
-                }
-                if local == head.index {
-                    writes.push((id, position));
+                } else if local == head.index && update.replace((id, position)).is_some() {
+                    return None;
                 }
                 if !head.chain.contains(&id) && head.locals.contains(&local) {
                     return None;
@@ -95,11 +94,11 @@ pub(super) fn shape(
             }
         });
     }
-    if !valid || writes.len() != 2 {
+    if !valid {
         return None;
     }
     temporaries.retain(|local| !live_out.contains(local));
-    let update = *writes.iter().find(|(id, _)| members.contains(id))?;
+    let update = update?;
     if !head.invariants.dominates(update.0, region.latch) {
         return None;
     }

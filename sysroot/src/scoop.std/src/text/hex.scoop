@@ -26,7 +26,7 @@ private fun parseHex(text: String): HexResult {
     var first = -1
     var index = 0L
     for (character in text) {
-        val digit = textDigit(character)
+        val digit = textDigit(character.code)
         if (digit < 0 || digit >= 16) return HexResult.Invalid(index)
         if (first < 0) first = digit
         else { output.append((first * 16 + digit).toByte()); first = -1 }

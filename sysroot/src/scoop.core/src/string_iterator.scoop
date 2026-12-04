@@ -2,15 +2,28 @@ internal class StringIterator(private val text: String) : Iterator<Char> {
     private var byteCursor: Long = 0L
 
     public override fun next(): Char? {
-        if (byteCursor == text.byteLength) { return None }
-        val value = coreStringCharacterAtByte(text, byteCursor)
-        val code = value.code
-        val width = if (code <= 127) { 1L } else {
-            if (code <= 2047) { 2L } else {
-                if (code <= 65535) { 3L } else { 4L }
+        val offset = byteCursor
+        if (offset == text.byteLength) { return None }
+        // String is valid UTF-8 and offset always starts a scalar.
+        @Unsafe {
+            val first = coreStringByteAtUnchecked(text, offset).toUByte().toInt()
+            if (first < 128) {
+                byteCursor = offset + 1L
+                return Some(first.characterUnchecked())
             }
+            val second = coreStringByteAtUnchecked(text, offset + 1L).toUByte().toInt().and(63)
+            if (first < 224) {
+                byteCursor = offset + 2L
+                return Some((first.and(31).shl(6) + second).characterUnchecked())
+            }
+            val third = coreStringByteAtUnchecked(text, offset + 2L).toUByte().toInt().and(63)
+            if (first < 240) {
+                byteCursor = offset + 3L
+                return Some((first.and(15).shl(12) + second.shl(6) + third).characterUnchecked())
+            }
+            val fourth = coreStringByteAtUnchecked(text, offset + 3L).toUByte().toInt().and(63)
+            byteCursor = offset + 4L
+            return Some((first.and(7).shl(18) + second.shl(12) + third.shl(6) + fourth).characterUnchecked())
         }
-        byteCursor = byteCursor + width
-        return Some(value)
     }
 }

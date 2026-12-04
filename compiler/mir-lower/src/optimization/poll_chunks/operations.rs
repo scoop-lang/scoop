@@ -29,6 +29,8 @@ pub(super) fn supported(module: &mir::Module, block: &mir::BasicBlock, arrays: b
         let operation = match &expr.kind {
             mir::ExprKind::StringByte(_) => true,
             mir::ExprKind::ArrayGet { .. }
+            | mir::ExprKind::StructInit { .. }
+            | mir::ExprKind::StructConstruct { .. }
             | mir::ExprKind::FieldAccess { .. }
             | mir::ExprKind::ClosureCapture { .. }
             | mir::ExprKind::MaybeUninit { .. }
@@ -74,6 +76,7 @@ fn value_type(module: &mir::Module, ty: &mir::Type) -> bool {
     match ty {
         mir::Type::Integer(_) | mir::Type::Boolean => true,
         mir::Type::Struct(id) => match &module.structs[*id].representation {
+            mir::StructRepresentation::Declared(_) => module.structs[*id].gc_free,
             mir::StructRepresentation::Intrinsic(mir::IntrinsicStructRepresentation::Float(_)) => {
                 true
             }

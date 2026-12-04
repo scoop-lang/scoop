@@ -28,7 +28,7 @@ stderr = ""
 name = "run"
 argv = ["${scoop}", "--enable-gc-stress", "run", {"each" = "${link_args}"}, "${root}", "--sysroot", "${sysroot}", "--cache-dir", "${cache}", "--library-path", "${work}", "--profile", "${profile}", "--message-format", "json"]
 exit = 0
-stdout = "moving roots, pinned aggregate slots and GC-free payloads preserved\n"
+stdout = "call arguments retained through collection and released after return\nmoving roots, pinned aggregate slots and GC-free payloads preserved\n"
 stderr = ""
 env = {SCOOP_GC_STRESS_MOVE = "1"}
 json = "stderr"

@@ -2,13 +2,27 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#ifdef _WIN32
+#include <windows.h>
+#else
 #include <time.h>
+#endif
 
 int64_t bench_now(void) {
+#ifdef _WIN32
+  LARGE_INTEGER counter, frequency;
+  if (!QueryPerformanceFrequency(&frequency) || !QueryPerformanceCounter(&counter))
+    abort();
+  uint64_t ticks = (uint64_t)counter.QuadPart;
+  uint64_t hz = (uint64_t)frequency.QuadPart;
+  return (int64_t)((ticks / hz) * UINT64_C(1000000000) +
+                   (ticks % hz) * UINT64_C(1000000000) / hz);
+#else
   struct timespec value;
   if (clock_gettime(CLOCK_MONOTONIC, &value) != 0)
     abort();
   return (int64_t)value.tv_sec * 1000000000LL + value.tv_nsec;
+#endif
 }
 
 int64_t bench_config(int32_t key) {
