@@ -14,6 +14,7 @@ internal class ShapeThemePainter(
     private val foreground = StylePainter()
     private val marker = StylePainter()
     private val focusPainter = StylePainter()
+    private val surfaceDrawings = SurfaceDrawings()
     public override val isClosed: Boolean get() = closed
 
     private fun checkThread() {
@@ -38,21 +39,42 @@ internal class ShapeThemePainter(
         layer: SurfaceLayer
     ) {
         draw(canvas) { local ->
-            val style = geometry.style
-            if (layer == SurfaceLayer.All && geometry.opacity < 1.0) {
-                when (style.glass) {
-                    case Some(_) -> local.saveBackdropLayer(geometry.opacity)
-                    case None -> local.saveLayer(geometry.opacity)
-                }
-            }
-            if (layer != SurfaceLayer.Foreground)
-                background.paintSurfaceLayer(local, geometry, foreground = false)
-            if (layer != SurfaceLayer.Background) {
-                foreground.paintSurfaceLayer(local, geometry, foreground = true)
-                drawFocus(local, geometry.ring, focusPainter)
-            }
-            if (layer == SurfaceLayer.All && geometry.opacity < 1.0) local.restore()
+            surfaceDrawings
+                .draw(local, geometry, layer) { target -> paintSurface(target, geometry, layer) }
         }
+    }
+    public override fun surfaceDrawing(
+        canvas: Canvas,
+        geometry: SurfaceGeometry,
+        visual: SurfaceVisual,
+        layer: SurfaceLayer
+    ): Drawing? {
+        checkThread()
+        if (closed || painting)
+            throw IllegalStateException(Some("theme painter is closed or has an active draw"))
+        painting = true
+        try {
+            return surfaceDrawings
+                .record(canvas, geometry, layer) { target -> paintSurface(target, geometry, layer) }
+        } finally {
+            painting = false
+        }
+    }
+    private fun paintSurface(local: Canvas, geometry: SurfaceGeometry, layer: SurfaceLayer) {
+        val style = geometry.style
+        if (layer == SurfaceLayer.All && geometry.opacity < 1.0) {
+            when (style.glass) {
+                case Some(_) -> local.saveBackdropLayer(geometry.opacity)
+                case None -> local.saveLayer(geometry.opacity)
+            }
+        }
+        if (layer != SurfaceLayer.Foreground)
+            background.paintSurfaceLayer(local, geometry, foreground = false)
+        if (layer != SurfaceLayer.Background) {
+            foreground.paintSurfaceLayer(local, geometry, foreground = true)
+            drawFocus(local, geometry.ring, focusPainter)
+        }
+        if (layer == SurfaceLayer.All && geometry.opacity < 1.0) local.restore()
     }
     public override fun drawCheckbox(
         canvas: Canvas,
@@ -153,7 +175,8 @@ internal class ShapeThemePainter(
         if (painting) throw IllegalStateException(Some("theme painter has an active draw"))
         if (closed) return
         closed = true
-        var failure = cleanupStyle(None) { focusPainter.close() }
+        var failure = cleanupStyle(None) { surfaceDrawings.close() }
+        failure = cleanupStyle(failure) { focusPainter.close() }
         failure = cleanupStyle(failure) { marker.close() }
         failure = cleanupStyle(failure) { foreground.close() }
         failure = cleanupStyle(failure) { background.close() }

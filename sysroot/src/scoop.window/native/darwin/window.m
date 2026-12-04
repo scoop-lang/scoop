@@ -285,6 +285,20 @@ SWSnapshot scoop_window_snapshot(void *pointer) {
   return sw_snapshot((__bridge SWWindow *)pointer);
 }
 
+SWActivity scoop_window_activity(void *pointer) {
+  NSWindow *window = ((__bridge SWWindow *)pointer).window;
+  return (SWActivity){window.keyWindow, window.visible,
+                      !(window.occlusionState & NSWindowOcclusionStateVisible)};
+}
+
+int32_t scoop_window_drawable(void *pointer) {
+  SWWindow *owner = (__bridge SWWindow *)pointer;
+  const NSSize size = owner.view.bounds.size;
+  return owner.window.visible &&
+         (owner.window.occlusionState & NSWindowOcclusionStateVisible) &&
+         size.width > 0 && size.height > 0;
+}
+
 int64_t scoop_window_fullscreen(void *pointer, int32_t value) {
   SWWindow *owner = (__bridge SWWindow *)pointer;
   NSWindow *window = owner.window;

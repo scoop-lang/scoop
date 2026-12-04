@@ -302,9 +302,11 @@ Component 的挂载工厂在该入口构造实例，因此可以在构造阶段�
 
 保留 [Style 规范第 3～4 节](SCOOP-UI-STYLE-SPEC.md#3-绘制布局与输入)的完整合同：外框阴影与内容 alpha 效果不同，有序 blur／drop shadow／glow、显式 clip、扩展输出和一次 DPI；背景滤镜通过 StylePainter 的 backdrop 参数借用。主题使用同一 graphics／Style 能力，不能复制滤镜实现或要求先完成 SkSL。
 
-ThemePainter 缓存考虑本轮主题参数、几何、效果和本帧采样值，正确替换并关闭旧资源。首批不缓存子树像素，文字／图像变化与子项动画不会因主题对象未变而失效。Painter 不建立任何任务或时钟；动画参数由控件交给 Surface Animatable，完成、暂停、取消、隐藏或卸载后恢复等待。
+ThemePainter 缓存考虑本轮主题参数、几何、效果和本帧采样值，正确替换并关闭旧资源。ShapeTheme 的表面装饰在几何稳定、绘制范围有限时可以复用自有 Drawing，完全离屏的装饰无需进入实际绘图。仅保留背景、前景及合并层各自的当前记录；变化中的几何继续直接绘制。记录范围包含轮廓、焦点环和抗锯齿边缘，当前变换及 clip 在重放时应用。背景采样、外框阴影或无法保证边缘范围的变换继续使用原绘图路径。首批不缓存子树像素，文字／图像变化与子项动画不会因主题对象未变而失效。Painter 不建立任何任务或时钟；动画参数由控件交给 Surface Animatable，完成、暂停、取消、隐藏或卸载后恢复等待。
 
 静止验收同时观察 Component.render、Element.update／measure／paint，以及底层帧需求和提交；不能用截图不变代替停止工作。主题切换及真实参数变化可以唤醒一次必要更新，之后停止。原生窗口关闭和异常退出沿 ComponentScope／SurfaceContent 的既有所有权路径清理所有 painter、Path 和滤镜。
+
+`ThemePainter.surfaceDrawing(canvas, geometry, visual, layer = All): Drawing?` 可提供该表面层的完整不可变记录，默认 None；该调用不绘制目标，不转移记录的 close 责任。ShapeTheme 对已确认且稳定的有限几何复用现有记录；其余情况仍通过 drawSurface 绘制。UI 组件通过 SceneContext.drawRetained 接入该记录，保留 scene 的输入、焦点、动画版本与子项顺序，仅复用稳定绘图命令；直接 Canvas 使用者继续调用 drawSurface。
 
 ## 8. 实施与验收
 

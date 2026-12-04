@@ -143,9 +143,12 @@ struct SGClip {
   SkPath path;
   std::shared_ptr<const SGClip> previous;
   SkRect bounds;
+  const bool rectangular;
   SGClip(SkPath value, std::shared_ptr<const SGClip> parent)
       : path(std::move(value)), previous(std::move(parent)),
-        bounds(path.getBounds()) {
+        bounds(path.getBounds()),
+        rectangular(!path.isInverseFillType() && path.isRect(nullptr) &&
+                    (!previous || previous->rectangular)) {
     if (previous && !bounds.intersect(previous->bounds))
       bounds.setEmpty();
   }

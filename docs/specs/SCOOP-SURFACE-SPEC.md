@@ -126,7 +126,7 @@ SurfaceHost.attach 成功返回 SurfaceWindow，未发布的附着失败完成�
 
 主题绘图只消费 Canvas、几何和视觉数据，不创建 State／输入／任务；系统明暗跟随复用 window 的现有主题通知。公共 style、主题和滤镜没有独立时钟；参数动画复用 Surface Animatable，静态阴影／光晕／模糊不增加周期任务或帧需求。显式背景采样在当前合成层的绘制顺序中执行。
 
-每个 SurfaceWindow 合并重绘请求。只有 dirty 或活动动画需要新帧时才向平台请求帧机会；普通空闲保持 Wait。requestRedraw、WaitUntil 与 prePresentNotify 均不代表 vsync。
+每个 SurfaceWindow 合并重绘请求。已有待开始的 dirty 帧时，后续 requestFrame 只保留这次需求，不重复查询原生窗口状态或重新准备目标；逻辑内容及布局的失效仍由内容宿主完整记录。帧开始、窗口状态事件及用户绘制回调返回后仍按实际窗口状态更新配置与可绘制性；同一次更新取得的可见性和遮挡结果供紧接着的 acquire／submit 判断复用。只有 dirty 或活动动画需要新帧时才向平台请求帧机会；普通空闲保持 Wait。requestRedraw、WaitUntil 与 prePresentNotify 均不代表 vsync。
 
 平台适配接收窗口配置与帧需求，通知下一次可尝试绘制的机会，并返回 Ready(Frame) 或 Deferred。Deferred 是正常暂不可绘制状态；保留 dirty，等待后续原生机会或窗口状态改变，不忙重试。隐藏、遮挡、零尺寸、待配置及关闭状态不得申请或提交无效帧。
 
@@ -192,7 +192,7 @@ InputArea 是 SurfaceWindow 内的稳定命中对象，保存焦点／文本能�
 
 InputArea.focusable 是可更新资格；设置 false 时按普通输入失效规则清理该区域的焦点，设置 true 不自动聚焦。textInput=true 必须保持 focusable=true，不能在文本输入仍启用时清除焦点能力。该入口供 Portal 模式切换复用原路由代理，不替换区域或其子树。
 
-parent 是稳定的逻辑关系，不由 FrameContext.place 决定。设置 parent 时检查同窗口、活动父节点和无祖先环；窗口根不能重新挂到其他节点。None 表示普通节点重新连接窗口根。更新立即影响后续事件和资格收尾，不等待下一帧。每帧 place 只提供区域及 shape，记录 Canvas 当前变换、有效 clip 及放置顺序；同一区域一帧至多放置一次，逻辑父区域不必先绘制。placement 随成功提交整体发布。
+parent 是稳定的逻辑关系，不由 FrameContext.place 决定。设置 parent 时检查同窗口、活动父节点和无祖先环；窗口根不能重新挂到其他节点。None 表示普通节点重新连接窗口根。更新立即影响后续事件和资格收尾，不等待下一帧。每帧 place 只提供区域及 shape，记录 Canvas 当前变换、有效 clip 及放置顺序；同一区域一帧至多放置一次，逻辑父区域不必先绘制。placement 随成功提交整体发布。重复登记使用当前候选帧的标记判定；同一窗口开始新候选帧后，旧候选帧只能清理。区域查找按稳定身份建立到放置位置的不可变索引，不为每次登记、坐标查询或父路径解析重扫全部区域。区域顺序未变化的帧共享该索引，各自仍保存本帧的新几何；顺序变化才重建。索引与当前放置数组在同一次提交中转交，未提交帧和旧场景的清理不改变已接受场景的查找结果。
 
 enabled = false 使节点及其后代退出交互；ignoreSelf 只忽略区域自身命中，仍允许子区域。命中按可接收区域的逆放置顺序选择唯一目标；不可逆变换不命中。路径中的区域须有有效已发布几何，独立 scope 不需要几何。父关系不隐式裁剪，shape 可以独立于可见颜色或 alpha，不做像素颜色拾取。
 
@@ -230,7 +230,7 @@ InputActivity 另含 hasBoundary，表示子树内仍持有至少一个 InputBou
 
 `InputScope.observeActivity(handler: () -> Unit): Closeable` 订阅实际归属改变，在当前输入派发及路由收尾后通知，可在回调中读取新 activity。同一子树内起点 A 移到 B 也通知，即使活动标记没有改变；没有归属改变的移动和重绘不通知。登记时不回调，不为每个 InputScope 自动建立观察者。关闭登记或所属 scope 后停止通知，调用方可以在回调中关闭登记、变更焦点或禁用节点；后续变化仍经同一收尾通路处理，不递归交付未稳定的路由状态。UI 按需子项用它维护交互固定，不复制一套焦点／指针／IME 状态。
 
-graphics.native.CanvasGeometry.bounds／visibleBounds 提供上述查询所需的几何值；形状与任意 path clip 的相交复用 Skia PathOps，不以若干采样点或矩形重叠猜测。快照内部按需复用一次可见交集计算，新的帧使用新的快照。bounds 保留裁剪前的位置，便于后续滚动显露；此查询不更改画布或绘制内容。
+graphics.native.CanvasGeometry.bounds／visibleBounds 提供上述查询所需的几何值；形状与任意 path clip 的相交复用 Skia PathOps，不以若干采样点或矩形重叠猜测。不可变矩形裁剪前缀在裁剪节点构造时缓存变换后的精确矩形交集，供引用它的区域共享；矩形区域直接与该交集求交，一般形状与该矩形前缀只求交一次。变换后形状的保守范围与 clip 或 viewport 完全不相交时，可以直接确认可见交集为空；其余情况执行原来的精确计算。快照内部按需复用一次可见交集计算，新的帧使用新的快照。bounds 保留裁剪前的位置，便于后续滚动显露；此查询不更改画布或绘制内容。
 
 SurfaceWindow.focusRevision 是每窗口焦点请求序号。合法区域的显式 requestFocus（包括不能兑现和重复请求同一区域）及 clearFocus 都推进序号；OS 激活变化、自动清理失效目标不构成新的用户焦点请求。reserveFocusRequest() 推进并返回同一个窗口序号，但不改变当前焦点，供上层登记尚未有可用几何的请求或记录被当前域拒绝的显式请求；不能为这些请求另设一套不可比较的版本。上层待处理请求记录序号，后续请求到来后取消旧意图，不用反复比较 focusedArea 猜测用户是否选择了同一控件。
 
