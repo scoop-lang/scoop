@@ -2097,6 +2097,7 @@ String 是 immutable 引用类型，持有合法 UTF-8 编码的 Unicode 标量�
 | `toCharArray(): Array<Char>` | 独立、只读的字符数组快照 |
 | `toMutableCharArray(): MutableArray<Char>` | 独立、可写的字符数组快照 |
 | `String.fromChars(chars: List<Char>): String` | 普通 companion 方法；将字符序列编码为独立 String |
+| `getUtf8ByteAt(index: Long): Byte` | 按 UTF-8 字节偏移在 O(1) 时间内读取原始八位值，允许读取多字节标量的中间字节；偏移小于零或大于等于 byteLength 时抛 IndexOutOfBoundsException |
 | `toByteArray(): Array<Byte>` | safe 的只读 UTF-8 字节快照，Byte 按原始八位 bit pattern 保存 |
 | `toMutableByteArray(): MutableArray<Byte>` | safe 的可写 UTF-8 字节快照 |
 | `String.fromUtf8Unchecked(bytes: List<Byte>): String` | 标注 `@Unsafe` 的 companion 方法；复制调用方保证合法的 UTF-8 字节序列 |

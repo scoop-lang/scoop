@@ -44,6 +44,15 @@ public class String : Compare<String>, Add<String, String>, Equals<String>, ToSt
     public override fun hash(): Long = coreStringHash(this)
 
     /**
+     * Reads one UTF-8 byte at a zero-based byte offset in constant time.
+     * An offset outside [0, byteLength) throws [IndexOutOfBoundsException].
+     */
+    public inline fun getUtf8ByteAt(index: Long): Byte {
+        if (index < 0L || index >= byteLength) throw IndexOutOfBoundsException()
+        @Unsafe { return coreStringByteAtUnchecked(this, index) }
+    }
+
+    /**
      * Returns the Unicode scalar at a zero-based scalar index by scanning from the beginning,
      * taking O(byteLength) time in the worst case. An invalid index throws
      * [IndexOutOfBoundsException]. Use iteration for a complete sequential traversal.
