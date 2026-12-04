@@ -1,10 +1,12 @@
 package dev.optimization
 
 interface Select {
+    fun tag(i: Int): Int
     fun choose(value: String, i: Int): String
 }
 
 class First(val head: String): Select {
+    override fun tag(i: Int): Int = 1
     override fun choose(value: String, i: Int): String {
         if (i == 0) gcCollect()
         if (i == 61) throw ArithmeticException()
@@ -13,6 +15,10 @@ class First(val head: String): Select {
 }
 
 class Second: Select {
+    override fun tag(i: Int): Int {
+        if (i < 0) throw ArithmeticException()
+        return 2
+    }
     override fun choose(value: String, i: Int): String {
         if (i == 0) gcCollect()
         if (i == 61) throw ArithmeticException()
@@ -35,8 +41,12 @@ fun main(args: Array<String>): Int {
     val first = f"first-${args.size}"
     val second = f"second-${args.size}"
     val item: Select = if (hit) First(first) else Second()
+    val left = First(first)
+    val right = Second()
     var i = 0
     while (i < 64) {
+        val pick: Select = if (i.and(1) == 0) left else right
+        if (pick.tag(i) != 1 + i.and(1)) return 5
         order = 0
         try {
             val got = receiver(item).choose(argument(second, i), i)

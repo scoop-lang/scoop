@@ -221,7 +221,7 @@ scoop build . --release -o ./train --emit mir --dump-dir observations
 SCOOP_RECEIVER_PROFILE=counts.toml ./train
 ```
 
-`counts.toml` 包含可直接替换收集配置的 `[optimization]` 表。MIR 中的 `RecordReceiver` 显示源码调用点对应的十六进制编号。可以只保留选中调用点的全部类型记录，再以普通 `scoop build . --release` 构建。至少观察到 32 次且占该点调用数的 90% 时，编译器才尝试解析快边；实测时另选独立输入与不同接收者分布。对预编译库内部的调用，训练和消费都应在生产该库时进行。每个训练进程使用自己的输出路径。
+`counts.toml` 包含可直接替换收集配置的 `[optimization]` 表。MIR 中的 `RecordReceiver` 显示源码调用点对应的十六进制编号。可以只保留选中调用点的全部类型记录，再以普通 `scoop build . --release` 构建。单个类型至少命中 32 次且占比达到 90% 时可选择直接调用；已有短直线叶子正文的目标在占比达到 25% 时也可选择。每个调用点最多使用一个精确守卫；实测时另选独立输入与不同接收者分布。对预编译库内部的调用，训练和消费都应在生产该库时进行。每个训练进程使用自己的输出路径。
 
 查看 CLI、codec 或其他 generator 生成的源码，使用 `scoop build . --release --emit generated --dump-dir observations`，结果位于 `observations/<ConeIdentity>/generated.scoop`。文件按虚拟源码路径分段保留 generator 返回的方法体原文；它不含声明签名，供阅读，不是独立可编译的源码。`--emit all` 将该文件与 ast.txt、hir.txt、mir.txt 等观察放在同一目录；`--dump-scope sources` 同时导出源码依赖 Cone，预编译依赖不会重新生成。缓存中已有观察时直接复制，缺少时只补充所需编译阶段。生成或检查失败仍以诊断展示片段，不发布成功导出。直接使用 `scoopc build main.scoop --out-slib main.slib --emit generated --dump-dir observations` 时，文件位于 `observations/generated.scoop`；省略 `--dump-dir` 则输出到 stdout。
 

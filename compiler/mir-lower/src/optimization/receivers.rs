@@ -1,6 +1,6 @@
 //! Profile only dynamic method calls that survived the ordinary optimization rounds.
 
-use std::collections::BTreeMap;
+use std::{cmp::Reverse, collections::BTreeMap};
 
 use super::{call, dispatch, flow::ActualType, graph::index, inline, mir};
 use crate::{imported_bodies::InterfaceTargets, local_values::LocalValueRegistry};
@@ -19,10 +19,23 @@ pub enum ReceiverFeedback<'a> {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct Prediction {
     receiver: u64,
-    weights: [u32; 2],
+    hits: u128,
+    total: u128,
 }
 
-fn predictions(rows: &[(u64, u64, u64)]) -> BTreeMap<u64, Prediction> {
+impl Prediction {
+    fn dominant(self) -> bool {
+        self.hits >= self.total - self.total / 10
+    }
+
+    fn weights(self) -> [u32; 2] {
+        let misses = self.total - self.hits;
+        let scale = self.hits.max(misses).div_ceil(u128::from(u32::MAX));
+        [self.hits, misses].map(|count| count.div_ceil(scale).max(1) as u32)
+    }
+}
+
+fn predictions(rows: &[(u64, u64, u64)]) -> BTreeMap<u64, Vec<Prediction>> {
     let mut counts = BTreeMap::<u64, BTreeMap<u64, u128>>::new();
     for &(site, ty, count) in rows {
         *counts.entry(site).or_default().entry(ty).or_default() += u128::from(count);
@@ -31,14 +44,16 @@ fn predictions(rows: &[(u64, u64, u64)]) -> BTreeMap<u64, Prediction> {
         .into_iter()
         .filter_map(|(site, types)| {
             let total: u128 = types.values().sum();
-            let (receiver, hits) = types.into_iter().max_by_key(|(_, count)| *count)?;
-            if hits < 32 || hits < total - total / 10 {
-                return None;
-            }
-            // One scale preserves proportions and keeps an unobserved fallback live.
-            let scale = hits.div_ceil(u128::from(u32::MAX));
-            let weights = [hits, total - hits].map(|count| count.div_ceil(scale).max(1) as u32);
-            Some((site, Prediction { receiver, weights }))
+            let candidates: Vec<_> = types
+                .into_iter()
+                .filter(|&(_, hits)| hits >= 32 && hits >= total.div_ceil(4))
+                .map(|(receiver, hits)| Prediction {
+                    receiver,
+                    hits,
+                    total,
+                })
+                .collect();
+            (!candidates.is_empty()).then_some((site, candidates))
         })
         .collect()
 }
@@ -124,10 +139,7 @@ pub(super) fn run(
                 let action = if feedback == ReceiverFeedback::Collect {
                     Action::Count(site)
                 } else {
-                    let Some(prediction) = predictions.get(&site) else {
-                        continue;
-                    };
-                    let Some(&class) = classes.get(&prediction.receiver) else {
+                    let Some(candidates) = predictions.get(&site) else {
                         continue;
                     };
                     let result = match effect {
@@ -136,24 +148,38 @@ pub(super) fn run(
                             &function.body.locals[*destination].ty
                         }
                     };
-                    let Some((target, receiver_ty, unbox)) = dispatch::resolve(
-                        module,
-                        selected,
-                        dispatch_targets,
-                        call,
-                        result,
-                        ActualType::Class(class),
-                    ) else {
-                        continue;
-                    };
+                    let choice = candidates
+                        .iter()
+                        .filter_map(|&prediction| {
+                            let class = *classes.get(&prediction.receiver)?;
+                            let (target, receiver_ty, unbox) = dispatch::resolve(
+                                module,
+                                selected,
+                                dispatch_targets,
+                                call,
+                                result,
+                                ActualType::Class(class),
+                            )?;
+                            let cost = inliner.guarded_leaf_cost(module, target);
+                            if !prediction.dominant() && cost.is_none() {
+                                return None;
+                            }
+                            let rank = (Reverse(prediction.hits), cost.unwrap_or(usize::MAX));
+                            Some((
+                                rank,
+                                Action::Promote {
+                                    weights: prediction.weights(),
+                                    class,
+                                    target,
+                                    receiver_ty,
+                                    unbox,
+                                },
+                            ))
+                        })
+                        .min_by_key(|(rank, _)| *rank);
+                    let Some((_, action)) = choice else { continue };
                     promoted[index(id)] = true;
-                    Action::Promote {
-                        weights: prediction.weights,
-                        class,
-                        target,
-                        receiver_ty,
-                        unbox,
-                    }
+                    action
                 };
                 rewrites.push(Rewrite {
                     function: id,
@@ -299,7 +325,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn combines_runs_and_skips_cold_or_polymorphic_sites() {
+    fn combines_runs_and_requires_a_cheap_target_for_mixed_sites() {
         let result = predictions(&[
             (1, 9, 11),
             (1, 9, 25),
@@ -307,25 +333,37 @@ mod tests {
             (2, 9, 31),
             (3, 9, 100),
             (3, 7, 100),
+            (3, 1, 32),
         ]);
+        assert_eq!(result[&1].len(), 1);
+        assert!(result[&1][0].dominant());
+        assert_eq!(result[&1][0].weights(), [36, 4]);
+        assert!(!result.contains_key(&2));
         assert_eq!(
-            result,
-            BTreeMap::from([(
-                1,
-                Prediction {
-                    receiver: 9,
-                    weights: [36, 4]
-                }
-            )])
+            result[&3].iter().map(|p| p.receiver).collect::<Vec<_>>(),
+            [7, 9]
         );
+        assert!(result[&3].iter().all(|p| !p.dominant()));
     }
 
     #[test]
     fn scales_wide_counts_together_and_keeps_unseen_fallbacks() {
         let max = u64::MAX;
-        let result = predictions(&[(1, 1, max), (1, 1, max), (1, 2, max / 8), (2, 1, 32)]);
-        let [hit, miss] = result[&1].weights;
+        let result = predictions(&[
+            (1, 1, max),
+            (1, 1, max),
+            (1, 2, max / 8),
+            (2, 1, 32),
+            (3, 1, max),
+            (3, 2, max),
+            (3, 3, max),
+            (3, 4, max),
+        ]);
+        let [hit, miss] = result[&3][0].weights();
+        assert_eq!(miss, u32::MAX);
+        assert!(hit.abs_diff(miss / 3) <= 1);
+        let [hit, miss] = result[&1][0].weights();
         assert!(hit > u32::MAX / 2 && hit.abs_diff(miss.saturating_mul(16)) < 32);
-        assert_eq!(result[&2].weights, [32, 1]);
+        assert_eq!(result[&2][0].weights(), [32, 1]);
     }
 }
