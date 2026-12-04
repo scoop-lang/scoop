@@ -1,5 +1,8 @@
 use super::*;
 
+mod loops;
+pub(super) use loops::LoopBoxes;
+
 impl FunctionLowerer<'_> {
     pub(super) fn lower_box(
         &mut self,
@@ -8,6 +11,55 @@ impl FunctionLowerer<'_> {
     ) -> StorageResult<lir::Value> {
         let value = self.lower_expr(operand)?;
         let descriptor = self.type_descriptors.for_boxed_type(&operand.ty);
+        let object = if let Some(slot) = self.loop_boxes.get(operand, &descriptor) {
+            let missing = self.new_temp(lir::LirType::I1);
+            self.push(lir::Instruction::BinOp {
+                out: missing,
+                op: lir::BinOp::Eq,
+                lhs: lir::Value::Local(slot),
+                rhs: lir::Value::NullPointer(lir::PointerKind::Managed),
+            });
+            let allocate = self.new_block("box.allocate");
+            let ready = self.new_block("box.ready");
+            self.seal(lir::Terminator::CondBr {
+                weights: None,
+                cond: lir::Value::Temp(missing),
+                then_block: allocate,
+                else_block: ready,
+            });
+            self.enter(allocate);
+            let object = self.allocate_box(descriptor, value)?;
+            self.push(lir::Instruction::Store {
+                local: slot,
+                value: object,
+            });
+            self.seal(lir::Terminator::Br(ready));
+            self.enter(ready);
+            lir::Value::Local(slot)
+        } else {
+            self.allocate_box(descriptor, value)?
+        };
+        if let mir::Type::Interface(interface) = result_type {
+            let class = self
+                .module
+                .meta
+                .boxed_types
+                .iter()
+                .find(|boxed| boxed.payload() == &operand.ty)
+                .expect("a boxed expression has its materialized class")
+                .class();
+            let table = self.interface_table(object, *interface, Some(class))?;
+            Ok(self.make_aggregate(result_type, vec![object, table]))
+        } else {
+            Ok(object)
+        }
+    }
+
+    fn allocate_box(
+        &mut self,
+        descriptor: lir::BoxedValueDescriptor,
+        value: lir::Value,
+    ) -> StorageResult<lir::Value> {
         let payload = match descriptor {
             lir::BoxedValueDescriptor::ZeroSized(descriptor) => {
                 lir::BoxPayload::ZeroSized(descriptor)
@@ -26,21 +78,7 @@ impl FunctionLowerer<'_> {
             safepoint,
             live: lir::StatepointLiveSet::default(),
         });
-        let object = lir::Value::Temp(out);
-        if let mir::Type::Interface(interface) = result_type {
-            let class = self
-                .module
-                .meta
-                .boxed_types
-                .iter()
-                .find(|boxed| boxed.payload() == &operand.ty)
-                .expect("a boxed expression has its materialized class")
-                .class();
-            let table = self.interface_table(object, *interface, Some(class))?;
-            Ok(self.make_aggregate(result_type, vec![object, table]))
-        } else {
-            Ok(object)
-        }
+        Ok(lir::Value::Temp(out))
     }
 
     pub(super) fn lower_unbox(

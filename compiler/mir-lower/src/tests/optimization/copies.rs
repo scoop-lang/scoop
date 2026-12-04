@@ -72,24 +72,29 @@ fn a_mutated_or_addressed_source_does_not_replace_its_snapshot() {
     for addressed in [false, true] {
         let mut h = Harness::new();
         let int = h.int;
+        let boolean = h.boolean;
         let mut locals = Arena::new();
         let value = locals.alloc(local("value", int));
         let replacement = locals.alloc(local("replacement", int));
+        let change = locals.alloc(local("change", boolean));
         let snapshot = locals.alloc(local("snapshot", int));
+        let second = locals.alloc(local("second", int));
         h.user_fn_full(
             "scope",
             Vec::new(),
             vec![
                 param("value", int, value),
                 param("replacement", int, replacement),
+                param("change", boolean, change),
             ],
             int,
             hir::Body {
                 locals,
                 statements: vec![
                     val_decl(snapshot, local_ref(value, int)),
+                    val_decl(second, local_ref(value, int)),
                     stmt(hir::StatementKind::Return {
-                        value: local_ref(snapshot, int),
+                        value: local_ref(second, int),
                     }),
                 ],
             },
@@ -106,18 +111,23 @@ fn a_mutated_or_addressed_source_does_not_replace_its_snapshot() {
         let function = &mut module.functions[scope];
         let value = function.params[0].local;
         let replacement = function.params[1].local;
-        let snapshot = function
-            .body
-            .locals
-            .iter()
-            .find(|(_, local)| local.name == "snapshot")
-            .unwrap()
-            .0;
+        let named = |name| {
+            function
+                .body
+                .locals
+                .iter()
+                .find(|(_, l)| l.name == name)
+                .unwrap()
+                .0
+        };
+        let snapshot = named("snapshot");
+        let second = named("second");
         let ty = function.params[0].ty.clone();
         let kind = if addressed {
             mir::StatementKind::Expr(mir::Expr::new(
                 mir::Type::Ptr(Box::new(ty.clone())),
                 mir::ExprKind::AddressOf {
+                    purpose: mir::LocalAddressUse::Observable,
                     local: value,
                     pointee: Box::new(ty.clone()),
                 },
@@ -125,16 +135,36 @@ fn a_mutated_or_addressed_source_does_not_replace_its_snapshot() {
         } else {
             mir::StatementKind::Assign {
                 local: value,
-                value: mir::Expr::local(replacement, ty),
+                value: mir::Expr::local(replacement, ty.clone()),
             }
         };
-        function.body.blocks[function.body.entry]
-            .statements
-            .push(mir::Statement {
-                debug_origin: Default::default(),
-                kind,
-                span: crate::source_span(SPAN),
-            });
+        let entry = function.body.entry;
+        let mut exit = function.body.blocks[entry].clone();
+        exit.statements.clear();
+        let mir::Type::Integer(int) = ty else {
+            panic!("integer parameter")
+        };
+        exit.terminator = mir::Terminator::Return {
+            value: mir::Expr::integer_binary(
+                mir::IntegerBinaryOperation::new(int, mir::IntegerBinaryOperator::Add),
+                mir::Expr::local(snapshot, ty.clone()),
+                mir::Expr::local(second, ty),
+            ),
+        };
+        let join = function.body.blocks.alloc(exit.clone());
+        exit.terminator = mir::Terminator::Goto(join);
+        exit.statements.push(mir::Statement {
+            debug_origin: Default::default(),
+            kind,
+            span: crate::source_span(SPAN),
+        });
+        let write = function.body.blocks.alloc(exit);
+        function.body.blocks[entry].terminator = mir::Terminator::Branch {
+            cond: mir::Expr::local(function.params[2].local, mir::Type::Boolean),
+            then_block: write,
+            else_block: join,
+            weights: None,
+        };
         let selected = mir::SelectedExternalMirSet::empty(module.cone);
         crate::optimization::run(
             &mut module,
@@ -145,8 +175,15 @@ fn a_mutated_or_addressed_source_does_not_replace_its_snapshot() {
             },
         );
         let body = &module.functions[scope].body;
-        assert!(matches!(body.blocks[body.entry].terminator,
-            mir::Terminator::Return { value: mir::Expr { kind: mir::ExprKind::Local(local), .. } } if local == snapshot));
+        let mir::Terminator::Return { value } = &body.blocks[join].terminator else {
+            panic!("join returns")
+        };
+        let mir::ExprKind::IntegerBinary { lhs, rhs, .. } = &value.kind else {
+            panic!("sum of both copies")
+        };
+        assert!(matches!(lhs.kind, mir::ExprKind::Local(id) if id == snapshot));
+        let expected = if addressed { second } else { snapshot };
+        assert!(matches!(rhs.kind, mir::ExprKind::Local(id) if id == expected));
         assert!(body.blocks[body.entry].statements.iter().any(|statement| matches!(statement.kind, mir::StatementKind::ValDecl { local, .. } if local == snapshot)));
     }
 }

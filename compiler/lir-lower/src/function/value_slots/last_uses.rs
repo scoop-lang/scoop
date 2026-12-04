@@ -7,6 +7,7 @@ pub(super) fn analyze(
     body: &mir::Body,
     edges: &[Vec<usize>],
     cyclic: &[bool],
+    iteration_locals: &HashMap<mir::LocalId, CallSite>,
 ) -> HashMap<CallSite, Vec<mir::LocalId>> {
     // Keep only the last read in each block. A repeated argument, or a read
     // in an indirect target or another operand, still observes the same slot.
@@ -24,7 +25,7 @@ pub(super) fn analyze(
             }
             let mut reads = HashMap::<mir::LocalId, usize>::new();
             mir::visit_statement_exprs(statement, &mut |expr| {
-                if let mir::ExprKind::Local(id) = expr.kind {
+                if let Some(id) = snapshot_read(expr) {
                     let root = plan.root(id);
                     if plan.fresh.contains(&root) {
                         *reads.entry(root).or_default() += 1;
@@ -51,7 +52,7 @@ pub(super) fn analyze(
             }
         }
         mir::visit_terminator_exprs(&block.terminator, &mut |expr| {
-            if let mir::ExprKind::Local(id) = expr.kind {
+            if let Some(id) = snapshot_read(expr) {
                 let root = plan.root(id);
                 if plan.fresh.contains(&root) {
                     observations.entry(root).or_default().insert(block_id, None);
@@ -84,7 +85,7 @@ pub(super) fn analyze(
         }
         for (block, last) in reads {
             if let Some(position) = last
-                && !cyclic[index(block)]
+                && (!cyclic[index(block)] || iteration_locals.contains_key(&root))
                 && !used_later.contains(&index(block))
             {
                 result.entry((block, position)).or_default().push(root);

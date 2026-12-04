@@ -135,9 +135,9 @@ scan fingerprint 为 `SHA-256(ByteSpan("scoop-scan-v1") || canonical_scan_bytes)
 
 ### 2.3 值类型与装箱
 
-值 receiver 的副本允许按字段保存在寄存器中。其地址一旦可观察，就使用覆盖该观察期的独立方法局部存储。
+值 receiver 的副本允许按字段保存在寄存器中。其地址一旦可观察，就使用覆盖该观察期的独立方法局部存储，与调用方 place 和 box payload 各自独立，见语言规范 3.3 和 13.7。
 
-struct、enum、tuple、数值、Ptr、FunPtr、GCLeafFunPtr 依其静态类型按值存储。提升到 Any 或 interface 时，值存入带原 exact TypeDescriptor 的 managed box；值类型 receiver 使用独立的方法局部副本，不能取得调用方 place 或 box payload 的别名。
+struct、enum、tuple、数值、Ptr、FunPtr、GCLeafFunPtr 依其静态类型按值存储。提升到 Any 或 interface 时，装箱对象持有原 exact TypeDescriptor 和值快照。依语言规范 4.4.4，同一精确类型的同一值快照可复用已有箱子，也可分别物化。复制已装箱的引用或转换其接口视图必须保留同一 object，接口视图按目标接口选取 itab。GC 搬迁时按 3.2 更新引用，对象身份保持稳定。
 
 runtime 动态拆箱后备对源对象的检查在同一 heap lock 区间内只定位一次：exact size 查询同时确认对象起点，随后复用所得尺寸检查实际 TD 和动态 shape。读取对象头前必须完成对象边界检查；定位结果不得跨 safepoint 保留，类型匹配、整数枚举父类型关系及动态 length／实际分配尺寸检查不变。
 
@@ -145,11 +145,15 @@ runtime 动态拆箱后备对源对象的检查在同一 heap lock 区间内只�
 
 `MaybeUninit<T>` 是与 T 等 size／alignment 的独立值类型，复用 T 的 inline scan。全零存储是合法 wrapper，managed 槽始终为 null 或有效引用；这不表示已经构造合法 T。零构造包括 padding，不使用 undef/poison，不清零对象头或 TD；包装、复制和重置使用普通值存储及写屏障。wrapper 不继承 T 的非空或 tag 不变量。
 
+装箱复用以一次取得的完整值表示为依据。对 `MaybeUninit<T>`，装箱保存 wrapper 自身的 TD、完整存储及引用扫描布局。对语言规范 13.10 已暴露地址的存储，其字节可在两个 safepoint 之间被指针别名改写。再次装箱须取得当时的内容，包括源码字段以外可观察的 padding。
+
 语言规范 9.3.6 的 Add 等普通运算符接口复用实际 conformance 的 TD/itable 和现有接口调用适配；扩展运算符不增加接口表项。具体值的已选 intrinsic 或直接调用不因另有接口实现而强制装箱，不增加运算符专用 runtime ABI。
 
 语言规范 11.11 的显式 `Equals<T>.equals` 实现使用普通 interface TD、itable 与 callable。表项只来自实际声明或继承的 conformance；结构 operator equals 不增加接口。NoGc 值方法实现 Managed interface slot 时，itable 使用符合 slot ABI 的 Managed value/interface adapter，具体值的直接 operator 比较仍调用原实现；runtime 不按类型名、对象地址或内存字节另行判断相等。
 
-`Unit` 和其他 ZST 的 payload size 可以为 0，类型身份与 box 对象身份仍存在，每次实际装箱产生新对象。所有 profile 的 typed BoxValue 消费已选 box 的完整实例布局，通过既有分配路径分配，并复制 payload（包含 padding）；大小不再决定是否进入专用 box C 后备。release 按原 TLAB 尺寸与布局条件完成快路径，debug 和大对象遵守分配器既有的 TLAB 完成／慢路径策略；不在 runtime 重推已知 payload shape。较大 payload 可复用共享 NoGC 字节复制，避免为每个调用点展开完整复制；调用仅消费分配后有效的源和目的地址，不增加 native transition 或 safepoint。
+`Unit` 和其他 ZST 的装箱沿用同一复用规则。物化的 ZST 箱子具有对象头及其精确类型的 TD，payload 大小为 0。
+
+创建新箱子时，各 profile 的 typed BoxValue 直接使用已选 box 的完整实例布局，按普通托管分配路径分配并复制 payload（包含 padding）。release 按 TLAB 尺寸与布局条件选择快路径，debug 和大对象沿用分配器的 TLAB 完成／慢路径策略。较大 payload 可通过共享的 NoGC 字节复制避免在每个调用点展开复制。复制使用分配后有效的源和目的地址，在当前线程状态内完成，期间无 safepoint。
 
 含引用的源 place 由既有 LIR statepoint live set 保活并移动回写，分配后重新取得源数据；不建立仅供旧 box C 入口检查的 RecursiveRegion frame。复制后按完整值扫描布局执行必要写屏障；只有实际 TLAB 成功且复制前没有 safepoint 时可按 3.6 省略，慢路径结果不能假定年轻。对象头、对齐、清零、失败、TD 和 interface 语义保持，ZST 不构造 payload 存储。`scoop_rt_box_zst`／`scoop_rt_box_value` 及其 anchor／实现退役。拆箱生成 exact TD 比较和复制，真实动态父整数关系与错误路径仍使用 `scoop_rt_unbox_zst`／`scoop_rt_unbox_value`，后者要求目的地满足完整 payload 的大小与对齐。
 
@@ -462,6 +466,8 @@ GC 私有 helper 的目标相关内联选择由完整 target 已绑定的 runtim
 managed 函数入口（下述有界叶函数除外）和循环回边，包括 continue 回边，提供 safepoint。编译器可将继续迭代区域内无调用、分配或异常的简单计数循环分块：正文包含局部整数／Boolean／严格浮点计算，或索引合法性已在 MIR 保证的固定表示数组值读写、普通字段读取、身份比较和长度读取（实现规范 2.19）。这些值包括单字引用、interface、相应 MaybeUninit 和单引用 payload 的可选值；写入保留 3.6 的完整屏障，初始化保留 2.4 的部分初始化扫描规则。正文可以含条件分支，但去除唯一回边后必须无环，所有继续迭代的路径到达同一 latch，不能绕过归纳变量与内层倒计数的更新。提前退出沿原 return、break 或检查失败出口执行；只在退出路径上的调用、分配、异常与清理保留原 safepoint／roots，不进入复制区域。原循环 header 保留 poll，生成的内层由实际 CFG 中的常数上限倒计数约束，最多执行 64 次后返回外层 poll。正序与倒序各自沿原比较方向推进，常量步长的末次更新回绕后也先返回外层重新判断。数组的 managed 基址在外层 poll 后取得，内层不新增握手或跨 safepoint 的裸地址；已有引用写屏障在原写入处完成，不能因为分块或“刚分配”而省略。该选择不承诺墙钟暂停上界，不改变任意其他循环或 continue 的 poll 责任。managed references 在 LLVM ABI 中使用 address space 1；跨 safepoint 存活的引用必须由 stackmap 的引用槽或 root region table 描述。
 
 普通 Managed body 从已激活的 MANAGED 状态进入。root／initialization startup gateway 是仅有的 MANAGED_PENDING 入口，必须先完成自身入口的有锁激活；callback 在 runtime 进入协议中先激活，native 返回完成原握手后才恢复 managed 执行。普通调用、动态分派与跨 Cone 调用沿用这个状态保证，不按函数名称或调用点是否可内联区分。
+
+已激活的普通 Managed 入口可在 Full poll 前读取按值参数的不可变存储字段，并将其保存到私有局部。后继仅需这些字段时，入口按字段保活并恢复其中的引用。入口握手之前只允许这段有界的纯投影，Gateway 仍先激活线程。
 
 已激活的普通 Managed 入口若只沿一条有界直线路径初始化标量局部，然后必定到达带 Full poll 的循环头，首次握手由该循环头承担。循环条件第一次即为假时也执行此检查。所有再次进入循环头的路径仍执行同一检查。
 

@@ -28,10 +28,48 @@ struct PairWide(val a: Long, val b: Long, val c: Long, val d: Long, val e: Long,
     while (i < count) { p.store(PairWide(v.a + 1L, v.b, v.c, v.d, v.e, v.f)); i += 1L }
     return v.a
 }
+fun iterationSlots(n: Long, make: (Long) -> PairWide, use: (PairWide) -> Long): Long {
+    var saved = make(19L)
+    var sum = 0L
+    var i = 0L
+    while (i < n) {
+        sum += use(make(i))
+        val next = make(i + 1L)
+        sum += use(next) + saved.a
+        saved = next
+        i += 1L
+    }
+    return sum + saved.a
+}
+fun readWhole(v: PairWide, depth: Long): Long {
+    if (depth < 0L) return readWhole(v, depth + 1L)
+    return v.a + v.b + v.c + v.d + v.e + v.f
+}
+fun borrowedIteration(n: Long, make: (Long) -> PairWide): Long {
+    var sum = 0L
+    var i = 0L
+    while (i < n) {
+        val v = make(i)
+        val depth = i.and(1L)
+        sum += readWhole(v, depth)
+        if (depth == 0L) sum += readWhole(v, depth + 1L)
+        i += 1L
+    }
+    return sum
+}
+fun consume(v: PairWide): Long {
+    val old = v.a
+    @Unsafe { addressOf(v).store(PairWide(99L, 0L, 0L, 0L, 0L, 0L)) }
+    return old
+}
 @Unsafe fun main() {
     val v = PairWide(1L, 2L, 3L, 4L, 5L, 6L)
     if (coldAddress(v, false) != 1L || coldAddress(v, true) != 10L || v.a != 1L) throw IllegalStateException()
     if (catchAddress(v, false) != 1L || catchAddress(v, true) != 12L) throw IllegalStateException()
     if (joined(v, false) != 1L || joined(v, true) != 24L || carried(v, 3L) != 4L) throw IllegalStateException()
+    val make: (Long) -> PairWide = { n -> PairWide(n, 2L, 3L, 4L, 5L, 6L) }
+    if (borrowedIteration(4L, make) != 128L) throw IllegalStateException()
+    if (iterationSlots(0L, make, { p -> consume(p) }) != 19L ||
+        iterationSlots(4L, make, { p -> consume(p) }) != 45L) throw IllegalStateException()
     println("address snapshots")
 }

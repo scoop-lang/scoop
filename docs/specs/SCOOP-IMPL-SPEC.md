@@ -448,6 +448,8 @@ release 在 suspend ABI 转换前，对本 Cone 已物化、直接可见的 susp
 
 源级挂起调用合并只改写 Strong caller。ODR caller 的 frame、driver 和各挂起点的 adapter 可由不同 Cone 分别提供，必须按同一份合并前的 CFG 确定保存字段、状态编号与恢复入口。ODR 正文仍可作为 callee 展开到 Strong caller 中。整函数尾挂起转交可以省去完整状态机。
 
+release 的 Strong 协程可在分配帧槽前投影跨挂起的值。恢复后只观察 struct 或 tuple 的部分存储字段时，按字段保存快照。正常、失败及清理路径一起决定活跃字段；取址、尚需整值或作为待处理控制转移 payload 的值保留完整表示。入口也只需若干字段的形参直接以这些字段构造帧；若初次运行需要完整形参，驱动取出后可清空其初始引用槽。字段局部沿普通的成功赋值更新，挂起、取消及恢复仍使用既有帧协议。
+
 生成 frame 时，入口参数构成一个同时存活集合。每个挂起点将正常及异常后继所需的值、pending cleanup 与该点的结果目的地归入同一集合。按持久 local 身份排序，同一 exact `CoroutineSlot<T>` 的值若从未出现在同一集合中，依次复用第一个可容纳的物理字段。各逻辑 saved value 保留自身身份，物理字段以首个占用者的身份命名。state、completion、task、failure 和有单独恢复清理的 Context 槽独立分配。所有 profile 使用相同的分配规则，frame、driver、adapter 和 GC scan 共用相同映射。此布局变更计入既有 target fingerprint，Scoop ABI classifier 编码更新为 14／15。
 
 克隆复用普通内联的参数求值、local／异常状态身份和 CFG 重映射，同时移动私有 call-site 的块、语句位置、语义顺序、注册 receiver／destination 和 pending cleanup。callee 的异常出口组合到 caller 的实际 handler；原生 landing-pad entry 与普通转交入口分开，并同步更新其内部 call-site 位置。克隆挂起点先保留 caller 的 pending 链，再接上重映射的 callee 链；callee 的 return cleanup 改为到调用后续块的 fallthrough，返回 payload 按真实 CFG 的局部使用保活；break／continue／throw 的实际目标和异常引用随克隆更新。共享插入位置的待生成注册仍保持源语义顺序，yield 仍强制退出驱动并重新排队。
@@ -531,6 +533,8 @@ ARM64 release 的 TLAB context 地址在每次函数调用内按首次使用取�
 
 `ManagedPoll` 表示运行时规范 3.2 的条件 poll，携带唯一慢路径 site 与完整 live set。codegen 发射 acquire 检查和快／慢分支，只在慢分支物化该站点的 managed leaves、调用协调入口并回写 relocation；后续使用通过普通 canonical storage／SSA 合流取得快路径原值或慢路径新值。Full 模式用于已激活的普通 managed 执行，只读取 world phase；Gateway 模式保留入口 pending 的 mode／epoch 检查，不能仅按 world phase 删除首次激活。TLS 与全局数据引用使用闭合 runtime ABI 目录中的普通数据合同。
 
+LIR 可将普通入口 Full poll 放在按值聚合参数的初始字段投影及其局部保存之后。只跨越有界、无调用的存储字段提取和私有槽写入，后续含整值使用时保留原入口位置。正常与异常边沿同一活跃性分析产生精确根，Gateway 握手及循环头的 poll 保持各自的入口规则。
+
 普通 Managed call 的 LIR 根计划分别记录调用期间所需的来源与返回后是否需要恢复。直接 ABI 的 managed pointer／接口 object 实参由 LLVM 的实际 AS1 call operand 保持为调用期间的 root；返回后已死的来源不生成恢复 `llvm.fake.use` 或 leaf 写回。正常后继仍活跃的来源保留恢复；Indirect／byval 实参的内部 leaves 沿显式 leaf 暴露与恢复路径保留，不能把 AS0 storage 地址当作 managed root。codegen 展开分配、装箱、数组与 String 复制时，分配后仍使用的输入同样必须恢复，即使源码层操作之后不再读取它们。poll 的活跃值全部需要恢复。invoke 按 normal／unwind 两份使用条件从 canonical storage 恢复引用；其 root region table 按运行时规范 2.8／3.2 放入 statepoint 的单个 deopt operand，并由真实机器 Direct frame location 发布；native transition 保持原发布、borrow 与返回握手协议。最终逻辑根身份只要求实际恢复的 leaves，物理 root 数继续消费 RS4GC 的实际结果，包含只有调用期间用途的 direct AS1 实参。普通 call／poll 的恢复信息不改变源码调用 ABI；invoke 的 root region table 随运行时规范 2.8 的 contract 35／metadata 12 配套演进，全部 profile 遵守相同规则。
 
 debug 在原读取位置将含 managed 引用的普通聚合 load 分解为实际字段读取，保留目标布局、对齐与源码位置；volatile 读取保持原有访问。随后执行 SROA／mem2reg／SCCP／EarlyCSE／InstSimplify，合并无中间写入的重复读取，避免调用实参与后继根的等值读取直到机器下降才合并。debug 不运行会移动或重组用户计算的 InstCombine，保证仍有实际计算的语句能在原求值顺序中设置断点。两种模式都在晚期聚合分解和 RS4GC 前完成读取规范化；release 复用原有 InstCombine 等优化步骤，不增加独立根等价分析。该 profile 规则与调试信息级别正交，不为调试新增读取或保活。
@@ -598,6 +602,8 @@ Win64 的 GC-free aggregate 仅在 exact size 为 1、2、4、8 bytes 时使用�
 ZST 的求值、调用、构造、类型及对象身份不能因零 payload 消失。被观察地址的独立 place 有满足 alignment 的存储 token；同时存活的不同 place 不共享地址。Ptr<ZST> 的元素位移为零，仍遵守 operand 求值和 unsafe 有效性条件。
 
 间接结果目的地显式区分类型化本帧局部槽与当前函数的隐藏结果位置。同一表示且目的地私有、对齐和生命周期足够时，生产者可直接写入最终槽或下一个消费者的参数槽。已取址或仍会被其他参数、异常清理或回调观察的旧值在正常返回后才提交覆盖。栈上按值实参可消费稳定来源。副本指针要求私有可写槽，或由当前可见正文和实际别名证明可借用的只读来源。经过 safepoint 的引用槽归本帧根协议管理，NativeBorrowed 按实际结果槽发布。
+
+消费 Cone 内的私有直接调用可把稳定、对齐的 GC-free 大结构或元组槽作为只读参数传入。此入口的签名使用精确的 `Ptr<T>`，只在原值读取处解引用，返回或异常退出即结束借用。MIR 标明仅用于这次只读实参的取址，LIR 把它计为对值的读取并提供对齐槽；单次定义的生产者可直接写入该槽。在循环中，若结果只向只读实参暴露，产生结果的调用不读取该槽且没有函数内异常后继，直接写入也适用于后续读取位于不同基本块的情况。源码 `addressOf` 的可观察地址仍按语言规范 13.10 处理。调用者不得向其他可写路径暴露来源地址，被调函数须有可见正文且不观察或重绑原形参的存储。需要地址的独立副本继续完整物化，C ABI、间接调用和含托管引用的实参沿用其原有传法。
 
 call target 同时确定 destination、calling convention、全部参数与 return convention；void/direct/indirect-result 以及 Managed/NoGc/NativeSafe/NativeGcLeaf/NativeBorrowed 使用完整互斥分支。Managed call/poll 带 site ID 与逻辑 live set，invoke 带正常／异常 root set；NativeSafe/NativeBorrowed 带 site ID、caller roots 与按返回形式确定的 result publication。NoGc 与 NativeGcLeaf 不携带虚构 safepoint 或 root plan；NativeGcLeaf 保留完整 C ABI 调用计划，不能伪装成普通 Scoop NoGc ABI 调用。C extern 的物理调用计划为 DirectC 或 StorageBridge，与 NativeSafe/GcLeaf 协议独立。
 
@@ -679,7 +685,7 @@ ELF callable module 在普通优化、statepoint lowering 与实际 safepoint �
 
 codegen 保留 LIR 已分类的数据关系：direct callee 携带实际 LLVM function，dispatch 携带对应分派数据；native transition 的准备分支一并取得 safepoint 与 roots，发射入口握手后保留退出所需的 roots、frame 与结果存储，不拆成需要彼此同步的可选参数，也不额外保存已消费且后续不再使用的状态。LLVM builder、对象及目标发射的实际失败继续走后端错误路径。
 
-release 在内联与有界循环选择完成后、最终 LIR 根计划之前，复用 MIR 数据流传播未取址局部的当前复制事实。扩展的复制事实只服务该末尾清理，不改变既有调用点内联与循环选择策略。每次局部定义后建立同类型别名；重赋撤销以该源为代表的别名，保留副本自身的值、常量与具体类型事实。合流只保留各已到达路径共同成立的事实，循环按既有固定点计算，不因定义位于循环中就统一排除。调用不能隐式改写未取址局部；有取址的源和目标不作为可替换代表。消除不再读取的纯局部复制时保持可变源的旧快照、异常路径及实际定义／使用关系，不按生成变量名识别，也不令两个可变局部共享槽。
+release 在内联与有界循环选择完成后、最终 LIR 根计划之前，复用 MIR 数据流传播未取址局部的当前复制事实。扩展的复制事实只服务该末尾清理，不改变既有调用点内联与循环选择策略。未取址局部的同类型复制共享一个值版本。重赋只让目标绑定到新版本，其他仍持有旧版本的局部继续互为副本。合流保留各前驱均属于同一版本的局部关系，即使各前驱用不同局部代表该版本。合流只保留各已到达路径共同成立的事实，循环按既有固定点计算，不因定义位于循环中就统一排除。调用不能隐式改写未取址局部；有取址的源和目标不作为可替换代表。消除不再读取的纯局部复制时保持可变源的旧快照、异常路径及实际定义／使用关系，不按生成变量名识别，也不令两个可变局部共享槽。
 
 release 在普通 LLVM 优化之前，将未逃逸入口栈存储上的编译器 GC 专用 load／restore store 转为普通访存，交给现有 SROA／mem2reg、复制传播与死存储消除。按实际地址使用确认不逃逸：局部 GEP／bitcast、load／store 和 LLVM 内存／生命周期 intrinsic 可保留；取址传给普通调用、发布为 compiler root、存出地址、间接 ABI 或未知使用保留必要存储与 volatile 重读／回写。用户原子、volatile 操作和 TLAB context 的位置约束不参与该消除。接口不因自身类型被强制保留中间槽；按值快照、局部重赋和真实内存别名仍由原数据流表达。debug 可继续保留存储，GC 正确性不依赖优化是否开启。
 
@@ -897,8 +903,8 @@ bridge unit 是与 producer 无关的 recipe identity；实际 atom 使用 produ
 | --- | --- |
 | Manifest / `org.scoop-lang.manifest` | 无必需 section；按需保存 `test-directory/1` |
 | HIR / `org.scoop-lang.hir` | `identity-foundation/11`、`core-bootstrap-interface/23`、`cross-cone-interface/95`、`cross-cone-type-semantics/32` |
-| MIR / `org.scoop-lang.mir` | `identity-foundation/10`、`core-bootstrap-bridge/4`、`cross-cone-param-free-bridge/2`、`cross-cone-type-bridge/22` |
-| LIR / `org.scoop-lang.lir` | `identity-foundation/15`、`cross-cone-param-free-bridge/3`、`cross-cone-layout-abi/21`、`cone-production/18`、`link-identity-closure/22`、`link-support/1` |
+| MIR / `org.scoop-lang.mir` | `identity-foundation/12`、`core-bootstrap-bridge/4`、`cross-cone-param-free-bridge/2`、`cross-cone-type-bridge/22` |
+| LIR / `org.scoop-lang.lir` | `identity-foundation/17`、`cross-cone-param-free-bridge/3`、`cross-cone-layout-abi/21`、`cone-production/18`、`link-identity-closure/22`、`link-support/1` |
 
 struct 的 HIR 源形状、MIR 类型表示和 LIR 精确布局分别由 cross-cone-interface/95、cross-cone-type-bridge/22 和 cross-cone-layout-abi/21 编码。三处均记录字段和布局约定。固定形状的物理摘要据此计算。旧 section 由现有 capability 版本检查识别，系统库与依赖它们的消费者一同重建。
 
@@ -1741,6 +1747,8 @@ HIR 在普通调用解析和 unsafe 检查后把三个操作归一化为有类�
 
 LIR 的 MaybeUninit 操作写入完整类型的独立 local place；零大小结果仍保留逻辑 place。包装与取值在该 place 中完成全部字节的复制，普通 aggregate local 间的复制也保留 padding，不能经只含源码字段的 SSA 聚合丢失存储字节。临时 place 由既有局部存储及 roots 规则管理，LLVM 可在不改变这些可观察结果时消除它。
 
+MIR 拆分从形参、已取址变量、外部读取或调用结果复制的聚合时，须沿复制链保留来源中可能独立写入的 padding。后继只读字段时可仅保存这些字段；若还会装箱、按整值传递或暴露表示，则须保留对应版本的完整存储。已求值的不可变存储字段可沿相同快照及嵌套字段路径复用。控制流汇合和回边处须确认所读局部值在所有前驱都持有相同动态版本。
+
 LLVM 的 wrapper 存储以不超过 64 位、满足现有对齐的整数单元承载连续非引用字节，余数保留为字节；这样数组读取与 assumeInit 后的标量读取可合并为整字访问，避免字节聚合在向量化时变成逐字节扩宽与重组。完整 size、alignment、padding 和各 managed leaf 的 offset 不变，引用槽仍为 AS1 pointer。整数单元只表达原始 bits，不继承 payload 的 Boolean、浮点、nonnull、tag 或 niche 不变量；所有 profile 采用同一内部表示，跨 Cone 的已有物理 ABI、scan 与 `.slib` 布局编码保持。
 
 该类型的源码 intrinsic 名为 `core_maybe_uninit`；三个操作分别为 `maybe_uninit_zero`、`maybe_uninit_initialized`、`maybe_uninit_assume_init`。前两者属于该泛型类型的 companion，后者是实例方法，均没有独立的 callable 类型参数。它们的源码 GC effect 为 NoGc，assumeInit 另为 Unsafe；普通 NoGC 使用点仍检查实际 wrapper／payload 是否 GC-free。源码名只在 HIR 声明边界解析，后续使用实际 nominal/application 和操作种类。nominal intrinsic wire sum 增加 tag 14，callable intrinsic sum 增加 tag 25（操作 tag 1／2／3 依次对应上述三个操作）；MIR application 与 LIR exact value layout 都保存 payload 的完整 exact identity，wrapper 的 layout constituent 没有 null niche 或 C storage 资格。
@@ -2132,6 +2140,8 @@ release MIR 可在普通 class 的不逃逸返回路径省去分配。若无 rel
 
 对仍保留的普通非泛型直调，若 Strong caller 的新建 class 只有该实参尚未能按字段替换，且可见的 Strong callee 只从首个参数读取声明字段，可在消费 Cone 生成一个接受这些字段的内部 Strong 入口。字段按声明序传入。所有被读取字段须已初始化，release hook、对象身份、存储或返回原引用、来源不唯一及不可见正文继续使用原入口。对同一参数原样转交给自身的递归，内部入口递归传字段；其他调用照常执行。跨 Cone 只利用已随普通产物发布的可移植正文。原函数的参数、符号和外部 ABI 保持原合同。内部入口的 generated callable key 使用 tag 20，由消费 Cone 和原 Strong 函数身份确定。MIR／LIR identity-foundation 版本分别更新为 11／16。
 
+Strong 调用者只读取直接调用结果的部分存储字段时，消费 Cone 可为可见的普通正文生成私有入口。结构或元组可只返回一个字段。对于两个分支的 tagged enum，可返回分支判定和实际读取的同类型字段。保留构造各分量时的求值顺序、异常路径以及完整结果调用点的原 ABI。按值特化入口的 generated callable key 使用 tag 21，包含消费 Cone、原 callable materialization 和特化后的 exact signature；同一 Cone 对同一来源和签名选择一致的投影。MIR／LIR identity-foundation 版本为 12／17。
+
 release 的普通 LLVM 优化按 callable 选择。typed LIR effect 为 NoGc 且该 callable 的实际调用／poll 合同不含任何 safepoint 时，可以运行循环规范化、归纳变量化简、LICM 及 loop／SLP vectorization；不能仅凭优化前没有 LLVM statepoint 指令推断资格。其余定义使用不复制 site／恢复标记、不移动握手位置的标量管线，包括表达式重结合、关闭 PRE 和回边加载拆分的 GVN、位级死代码消除。严格浮点不启用 fast-math；正常 Managed 回边 poll、原子顺序、invoke 出口及逻辑根恢复保持。普通优化后保留实际 site 与逻辑根身份，再执行 RS4GC 并从其 relocation 结果记录物理根数；机器层限制继续适用。
 
 codegen 在生成带 SafepointId 的普通调用、显式 statepoint 以及保留逻辑根身份的 llvm.fake.use 时，统一附加 LLVM noduplicate 调用属性，使 LLVM IR 变换直接遵守调用点与恢复标记不可复制的约束。优化仍可消除已证明不可达的完整调用点及对应恢复；普通 ID 值在编译器数据结构中的复制不代表产生新的调用点。GC 根定稿继续核对实际保留的 site，机器层仍遵守前述 LLVM 22.1 限制。
@@ -2202,6 +2212,8 @@ release 对可能在循环中重复执行的 exact interface 检查，可进一�
 
 同一迭代在内联／化简之后分析函数内分配来源并消除可替换的局部 box，再化简新暴露的分支。来源为本次正文中 typed 创建点的可能集合，普通局部复制与 Retype 传播并集；合并外来值时保留已有候选，取地址、返回、存储、身份观察及未内联调用均保守保留对象。候选和分析结果不持久化，不把 NoEscape 等同于可删除。
 
+release 可按语言规范 4.4.4 复用同一精确类型、同一值版本的装箱。函数内用参数、定义、控制流合流及不可变存储字段路径识别快照。可写对象字段、数组元素、计算 getter 与外部指针读取只在原求值点产生新快照。每次执行循环中的定义都可产生新版本。正常路径和异常前驱均须已有相应箱子，才能直接读取保存的引用。不同接口视图从该对象取得各自的 itab。产生操作数的副作用和抛出时机保持，复用的托管引用参与原有的根与搬迁处理。 对激活期间固定的值或零尺寸值，release 的 LIR 可在循环首次实际执行装箱时物化对象。普通托管引用槽以 null 初始化，命中时从槽取出搬迁后的对象，零次执行不分配。各次操作数仍在原位置求值。
+
 首批替换要求创建点支配全部相关使用，所有引用使用都可改写，且来源唯一、没有外来值，正常与异常路径均满足支配和跨迭代存活限制。循环内创建的候选若有别名跨创建迭代存活则保留；按具体回边判断，不能因创建点位于某个外层循环就拒绝内层的重复使用。回边目标支配其来源，且创建块严格支配该目标时，创建位于该内层循环之前，该回边不代表新动态实例；其他回边继续保守检查别名 liveness。box 的 payload 在原创建点保存为普通 typed local 快照，保持求值顺序和完整值复制，以快照替换 exact payload 类型的拆箱，折叠由现有 boxed type／继承／itable 事实决定的类型检查，然后删除无用引用别名。普通 nominal 的 box 若由其他 Cone 提供，消费方 MIR 的本地 itable 集合不表示其完整接口闭包；不得将本地缺少表项折叠为 false，这类接口检查继续使用实际对象的运行期描述符。整型 enum 的非 exact 父整数拆箱暂保留；错误转换的失败路径不能因同位宽而消失。含引用 payload 继续经最终 LIR 精确 roots 保活与移动回写，身份、pin、地址及未知使用仍保留实际分配；不引入栈对象、重物化或新的 GC ABI。
 
 catch／finally／resume 本身不排除整函数的局部分配消除。支配与跨迭代别名存活分析将带隐式 unwind 的 MIR 块入口和正常完成点分开：隐式异常边保守从入口出发，块内定义只在正常完成点杀死旧别名的存活；显式 Throw／Rethrow 的异常边仍位于语句之后。跨块使用必须由创建块的正常完成点支配，同块使用继续遵守语句顺序。这个分析图不改变实际 MIR 块、异常入口、throw、poll 或调用位置；不得用可能尚未执行的定义遮蔽异常处理读取的上一轮对象。字段在原位置转为局部赋值，异常发生于更新之前时处理器观察旧字段值，更新之后观察新值，先前读取的引用／值快照保持独立。所有实际正常／异常活跃值仍交由现有 LIR invoke 根计划保存和移动回写，不增设对象根或 native 异常槽。
@@ -2227,7 +2239,11 @@ String 的字符扫描、字符边界定位及共享长 hash 由普通 core 正�
 
 对于已经展开为普通 MIR 的数组访问，可以利用上述非负、加一及严格小于上界的事实选择循环内始终成立的分支。数组身份来自实际 typed 引用及按求值次序建立的副本关系，数组长度不随元素写入变化；不得按方法或局部变量名称识别检查。上界就是同一稳定数组的长度时，直接消除已证明不会发生的越界分支，再沿普通分块处理完整块和尾部。在无环区域中按拓扑次序传播当前位置的值，合流只保留所有实际前驱共同成立的事实；不同分支写入的值或索引快照不得相互替代。同一事实用于归纳变量证明与数组内联选择时也遵守该合流规则。已知检查选择相应后继；未知的数据条件继续保留两条路径，其中继续迭代的部分都须满足内层操作合同，离开循环的路径保留原有出口。先尝试检查消除，再选择可分块区域，不能仅因检查失败块已在区域外而跳过原有范围优化。任何未被证明的检查或可能发生的异常仍保留，不改变 receiver、index、RHS 的原求值顺序（语言规范 10.1、10.5）。
 
+若值复制传播把旧下标的读取指向 header 中取得的同一整数快照，分块后的每次内层迭代须重新取得本轮步进前的下标。完整块和重复执行的标量尾部都遵守此规则。
+
 新建数组的长度一经确定即保持不变。release 可沿已求值的局部引用传播常量分配长度或数组字面量的元素数，在控制流合流处只保留各前驱一致的长度。读取这些引用的数组长度可折叠为 Long 常量。产生数组的副作用、可能失败的分配和初始化、别名重赋值以及未证明的索引检查仍按原顺序执行。
+
+分块前，若相邻两个循环都从零逐一遍历同一新建数组的全长，release 可将前一遍写出的整元素直接提供给后一遍同下标的读取。后一遍覆盖该元素时只需写回最终值；只做归约时仍写回前一遍的结果。首批支持字段均为数值或 Boolean 的普通 GC-free struct。要求从分配到循环结束没有可观察数组的别名，两遍之间只有独立的标量初值，各遍除本元素外的局部状态相互独立。所有被消除的检查须由该分配长度静态证明，正文的算术、字段读写须无异常或其他可观察副作用。归约保持原下标次序，退出时保留完整数组和可见局部的最终值。融合后的循环沿用同一分块上限与移动 GC 后的基址恢复规则。
 
 数组索引的上下界按分块方向证明。正序从本组当前索引开始递增，用非负起点和上界与数组长度的关系检查范围。倒序从当前索引递减，用当前索引小于数组长度、循环下界至少为 -1 证明范围。原条件或稳定值足以证明的事实直接复用。需要运行期条件时，仅在完整块入口检查，条件失败及短尾沿原标量路径。每组最后一次步进可能回绕的循环在下一组重新取得范围事实。
 

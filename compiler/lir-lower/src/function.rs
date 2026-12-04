@@ -136,8 +136,9 @@ pub(super) fn lower_function<'a>(
 ) -> StorageResult<LoweredFunction> {
     // Parameters stay SSA values unless `addressOf` requires stable storage.
     // Address-taken parameters are copied once into a method-local slot.
-    let address_taken = locals::address_taken(function);
-    let storage_plan = value_slots::Plan::new(function, signature, &address_taken);
+    let (address_taken, observable_addresses) = locals::addresses(function);
+    let storage_plan =
+        value_slots::Plan::new(function, signature, &observable_addresses, &address_taken);
     let mut local_map = HashMap::new();
     assert_eq!(
         function.params.len() + usize::from(callable_body.release_owner().is_some()),
@@ -306,6 +307,7 @@ pub(super) fn lower_function<'a>(
         known_receiver: known_receiver_class.map(|class| (function.params[0].local, class)),
         interface_tables: interface_tables::TableCache::new(optimization, address_taken.clone()),
         interface_queries: interface_queries::QueryCache::default(),
+        loop_boxes: boxing::LoopBoxes::default(),
         global_map,
         storage_globals,
         globals,
@@ -353,6 +355,7 @@ pub(super) fn lower_function<'a>(
     }
     if optimization == lir::OptimizationMode::Release {
         entry = lowerer.prepare_interface_queries(function, &address_taken, entry)?;
+        entry = lowerer.prepare_loop_boxes(function, &address_taken, entry)?;
     }
     for (index, param) in function.params.iter().enumerate() {
         if address_taken.contains(&param.local) {
@@ -451,6 +454,7 @@ struct FunctionLowerer<'a> {
     known_receiver: Option<(mir::LocalId, mir::ClassId)>,
     interface_tables: interface_tables::TableCache,
     interface_queries: interface_queries::QueryCache,
+    loop_boxes: boxing::LoopBoxes,
     global_map: &'a HashMap<mir::ImmortalConstId, lir::GlobalId>,
     storage_globals: &'a HashMap<mir::GlobalId, StorageGlobal>,
     /// Sink for ordinary globals such as trap-message C strings.

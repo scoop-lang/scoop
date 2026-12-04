@@ -24,8 +24,9 @@ symbol_args = []
 stack_trace = "false"
 shared_roots = "local20:ptr<managed>@0"
 invoke_roots = "local12:normal, local19:normal+unwind, local20:normal+unwind"
-catch_roots = "live=[local6:ptr<managed>@0, local11:ptr<managed>@0, local20:ptr<managed>@0] sig=void7 () runtime @scoop_rt_gc_collect()"
-finally_pair = "local20:ptr<managed>@0"
+# The catch copies local20 into local6. The finally and return use that same relocated copy.
+catch_roots = "live=[local6:ptr<managed>@0, local11:ptr<managed>@0] sig=void7 () runtime @scoop_rt_gc_collect()"
+finally_pair = "local6:ptr<managed>@0"
 
 [[steps]]
 name = "prepare"

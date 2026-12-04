@@ -72,6 +72,7 @@ pub(super) fn wrapper_body(
     saved: &[mir::LocalId],
     frame_slots: &HashMap<mir::LocalId, FrameSlot>,
     params: &HashMap<mir::LocalId, mir::LocalId>,
+    entry_fields: &fields::EntryFields,
     completion: mir::LocalId,
     failure_slot: FrameSlot,
     driver: mir::FunctionId,
@@ -93,7 +94,11 @@ pub(super) fn wrapper_body(
         if index == args.len() {
             args.push(slot_empty(slot));
         }
-        if let Some(local) = params.get(old_local) {
+        if let Some(&(source, field)) = entry_fields.fields.get(old_local) {
+            let param = params[&source];
+            let value = fields::project_field(param, &locals[param].ty, field, &slot.value_ty);
+            args[index] = slot_value(slot, value);
+        } else if let Some(local) = params.get(old_local) {
             args[index] = slot_value(slot, mir::Expr::local(*local, locals[*local].ty.clone()));
         }
     }

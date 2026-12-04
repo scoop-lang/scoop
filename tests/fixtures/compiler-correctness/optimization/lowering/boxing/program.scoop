@@ -62,7 +62,7 @@ fun identities() {
     val alias = first
     val second: Any = Empty()
     gcCollect()
-    check(first === alias && !(first === second))
+    check(first === alias && first is Empty && second is Empty)
 }
 
 fun enums() {

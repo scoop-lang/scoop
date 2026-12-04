@@ -27,7 +27,7 @@ fun greeting(name: String?): String =
 - `enum Lookup { Found(String), Missing }` 是带标签的值类型；构造写 `Lookup.Found("Ada")`，匹配并绑定载荷写 `case Lookup.Found(val name)`，绑定完整值写 `case val whole`。裸模式名只匹配 variant，拼错时为编译错误。它不是 `enum class`。
 - tuple、struct 和 enum 的复制都是值复制；其中的引用字段仍指向同一对象。`val` 禁止重新绑定，不禁止修改引用对象。
 - `==` 的结构比较不自动让自定义值类型实现 `Equals<T>`、`Hash` 或 `ToString`。各入口的名义约束与成员要求不同；例如 `scoop.test.assertEquals` 同时有名义相等和结构相等重载，Option 及具备派生相等能力的 struct/enum/tuple 可以直接使用。字典 key、插值和序列化仍需核对各自声明，不能把一个重载的约束当成所有入口的限制。
-- `===`／`!==` 仅比较引用身份。不要用它们比较值类型。
+- `===`／`!==` 仅比较引用身份。同一个值分别装箱到 `Any` 或接口时，两次得到的对象可以相同，也可以不同。需要保留同一身份时，先装箱一次，再复制该引用或转换它的接口视图。
 
 完整构造、解构、接口化和副本更新见 `language/struct`、`language/interfaces`、`language/overview`。
 

@@ -12,13 +12,16 @@ fun exercise(count: Long) {
     transform(source, target, 0)
     var i = 0L
     var total = 0L
+    var weighted = 0L
     while (i < count) {
         val value = valueAt(i)
         if (value >= 3) total += value.toLong()
+        weighted += value.toLong() * (if (i.and(1L) == 0L) 2L else 1L)
         check(target[i] == (if (value < 0) value * 3 + 1 else value - 7))
         check(generated[i] == (if (i.and(1L) == 0L) 19 else -19))
         i += 1L
     }
+    check(earlyUpdate(longs) == weighted)
     check(sumSelected(longs, 3L) == total)
     check(sumSelected(longs, 2147483648L) == 0L)
     check(sumSelected(longs, -2147483648L) == straightSum(longs))

@@ -18,6 +18,7 @@ pub(super) struct Header {
     pub start: Option<i128>,
     pub start_nonnegative: bool,
     pub locals: BTreeSet<mir::LocalId>,
+    pub index_copies: BTreeSet<mir::LocalId>,
     pub invariants: Invariants,
 }
 
@@ -136,6 +137,12 @@ pub(super) fn analyze(
         start,
         start_nonnegative,
         locals,
+        index_copies: aliases
+            .iter()
+            .filter_map(|(&local, value)| {
+                matches!(value.kind, mir::ExprKind::Local(source) if source == iv).then_some(local)
+            })
+            .collect(),
         invariants,
     })
 }

@@ -15,3 +15,6 @@ loop = functions["loopFields"]
 fields_written = re.findall(r"^      assign \$value\.\d+\.field\.(\d+)$", loop, re.M)
 assert set(fields_written) == {"0"}, fields_written
 assert "field.2" not in loop
+after_collect = functions["savedField"].split("call @scoop_rt_gc_collect direct")[1]
+assert after_collect.count("Local x\n") == 2
+assert after_collect.count("FieldAccess") == 1

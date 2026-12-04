@@ -262,8 +262,16 @@ pub(super) fn dump_expr(
             dump_expr(module, locals, pointer, indent + 1, out);
             dump_expr(module, locals, offset, indent + 1, out);
         }
-        ExprKind::AddressOf { local, pointee } => out.push_str(&format!(
-            "{pad}AddressOf {} : Ptr<{}>\n",
+        ExprKind::AddressOf {
+            local,
+            pointee,
+            purpose,
+        } => out.push_str(&format!(
+            "{pad}{} {} : Ptr<{}>\n",
+            match purpose {
+                LocalAddressUse::Observable => "AddressOf",
+                LocalAddressUse::ReadOnlyArgument => "BorrowArgument",
+            },
             locals[*local].name,
             type_name(module, pointee)
         )),

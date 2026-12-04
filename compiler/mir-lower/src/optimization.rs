@@ -4,6 +4,7 @@ use scoop_mir as mir;
 
 mod allocation;
 mod array_fields;
+mod borrowed_values;
 mod constants;
 mod dispatch;
 mod enum_values;
@@ -15,9 +16,12 @@ mod interface_views;
 mod intrinsics;
 mod observation;
 mod poll_chunks;
+mod private_calls;
 mod receivers;
+mod result_readers;
 pub use receivers::ReceiverFeedback;
 mod simplify;
+mod snapshots;
 mod strings;
 mod switches;
 mod value_fields;
@@ -300,8 +304,15 @@ fn run_with_intrinsics(
             }
         }
         allocation::sink_conditional(module, &mut registry, observer.as_ref(), inliner.as_ref());
+        if let Some(inliner) = &mut inliner {
+            result_readers::run(module, inliner, &mut registry);
+        }
+        snapshots::run(module, &mut registry);
         array_fields::run(module);
         value_fields::run(module, &mut registry);
+        if let Some(inliner) = &mut inliner {
+            borrowed_values::run(module, inliner, &mut registry);
+        }
     }
     if options.poll_chunking {
         poll_chunks::run(module, &mut registry);
@@ -405,6 +416,15 @@ fn devirtualize(
         *call = rewrite.call;
     }
     changed
+}
+
+fn statement_call_mut(statement: &mut mir::Statement) -> Option<&mut mir::Call> {
+    match &mut statement.kind {
+        mir::StatementKind::Call(
+            mir::CallEffect::Unit(call) | mir::CallEffect::Value { call, .. },
+        ) => Some(call),
+        _ => None,
+    }
 }
 
 fn call(effect: &mir::CallEffect) -> &mir::Call {

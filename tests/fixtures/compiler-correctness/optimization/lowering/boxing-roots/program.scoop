@@ -44,10 +44,13 @@ fun wideBoxes() {
                               Payload(node, (Node(31L), "wide")))
     val boxes = MutableArray<Any>(4L) { index -> if (index < 2L) payload else Empty() }
     gcCollect()
-    check(boxes[0L] !== boxes[1L] && boxes[2L] !== boxes[3L])
+    check((boxes[1L] as WidePayload).refs.value === node)
+    check(boxes[2L] is Empty && boxes[3L] is Empty)
     val copy = Array<Any>(boxes)
+    val saved = boxes[0L]
     boxes[0L] = Empty()
     gcCollect()
+    check(saved === copy[0L])
     val result = copy[0L] as WidePayload
     check(result.first._8 == 7L && result.last._8 == 15L)
     check(result.refs.value === node && result.refs.nested._1.value == 31L)

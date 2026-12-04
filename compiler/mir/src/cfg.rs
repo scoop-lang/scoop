@@ -78,3 +78,41 @@ pub fn terminator_edges(terminator: &mir::Terminator) -> impl Iterator<Item = us
 pub fn index<T>(id: la_arena::Idx<T>) -> usize {
     id.into_raw().into_u32() as usize
 }
+
+pub fn defined_local(statement: &mir::Statement) -> Option<mir::LocalId> {
+    match statement.kind {
+        mir::StatementKind::ValDecl { local, .. }
+        | mir::StatementKind::Assign { local, .. }
+        | mir::StatementKind::Call(mir::CallEffect::Value {
+            destination: local, ..
+        }) => Some(local),
+        _ => None,
+    }
+}
+
+/// Locals naming a single dynamic definition throughout one function activation.
+pub fn single_definition_locals(
+    function: &mir::Function,
+    addressed: &std::collections::HashSet<mir::LocalId>,
+    cyclic: &[bool],
+) -> Vec<bool> {
+    let body = &function.body;
+    let mut writes = vec![0_u32; body.locals.len()];
+    let mut stable = vec![true; body.locals.len()];
+    for parameter in &function.params {
+        writes[index(parameter.local)] += 1;
+    }
+    for (id, block) in body.blocks.iter() {
+        for statement in &block.statements {
+            let Some(local) = defined_local(statement) else {
+                continue;
+            };
+            writes[index(local)] = writes[index(local)].saturating_add(1);
+            stable[index(local)] &= !cyclic[index(id)];
+        }
+    }
+    for (local, _) in body.locals.iter() {
+        stable[index(local)] &= writes[index(local)] == 1 && !addressed.contains(&local);
+    }
+    stable
+}

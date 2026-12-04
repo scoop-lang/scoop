@@ -1,9 +1,7 @@
 //! Build one internal entry and replace the eligible calls to its source.
-use std::collections::BTreeSet;
 
 use scoop_identity::{
-    CallableMaterialization, CallableOwner, GeneratedCallableKey, StructuralDefinitionSiteRole,
-    SyntheticLocalRole,
+    CallableMaterialization, GeneratedCallableKey, StructuralDefinitionSiteRole, SyntheticLocalRole,
 };
 
 use super::{LocalValueRegistry, Reader, Site, forwards_parameter, index, mir, statement_call_mut};
@@ -61,46 +59,17 @@ impl Reader {
             mir::Callee::External(id) => format!("external{}.$fields", index(id)),
             _ => format!("{}.$fields", function.name),
         };
-        for (_, local) in function.body.locals.iter_mut() {
-            local.debug_variable = Default::default();
-        }
-        let key = mir::GeneratedCallableRecord::from_key(GeneratedCallableKey::FieldReader {
+        let key = GeneratedCallableKey::FieldReader {
             cone: module.cone,
             function: original,
-        })
-        .expect("generated field reader key is encodable");
-        let subject = mir::CallableSignatureSubject::strong(CallableOwner::Generated(key.id()));
-        module
-            .meta
-            .generated_callables
-            .insert_new(mir::MirGeneratedCallableIdentity::new(
-                worker, &key, subject,
-            ));
-        module
-            .meta
-            .callable_signatures
-            .insert_new(mir::CallableSignatureRecord::new(
-                subject,
-                self.signature.clone(),
-            ));
-        let owner = scoop_identity::CallableMaterialization::new(
-            scoop_identity::CallableTemplateOwner::Generated(key.id()),
-            scoop_identity::CallableMaterializationContext::NoSubstitution,
+        };
+        super::super::private_calls::register(
+            module,
+            worker,
+            key,
+            self.signature.clone(),
+            registry,
         );
-        registry.record_generated_parameters(worker, owner, &function.params, false);
-        let parameters: BTreeSet<_> = function.params.iter().map(|p| p.local).collect();
-        for (local, _) in function.body.locals.iter() {
-            if !parameters.contains(&local) {
-                registry.record_generated_local(
-                    worker,
-                    local,
-                    owner,
-                    StructuralDefinitionSiteRole::SyntheticValue,
-                    SyntheticLocalRole::Temporary,
-                );
-            }
-        }
-        module.top_level.push(worker);
         worker
     }
 

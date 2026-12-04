@@ -180,6 +180,7 @@ impl CanonicalHirFoundation {
             }
             // These machine helpers do not introduce a source lexical scope.
             GeneratedCallableKey::FieldReader { .. }
+            | GeneratedCallableKey::ValueSpecialization { .. }
             | GeneratedCallableKey::DerivedEquality { .. }
             | GeneratedCallableKey::AnnotationDescription { .. }
             | GeneratedCallableKey::FunctionAdapter { .. }

@@ -5,6 +5,7 @@ use std::collections::{BTreeSet, VecDeque};
 use la_arena::{Arena, Idx};
 
 use super::{control::ControlFlow, index, mir};
+pub(in crate::optimization) use mir::cfg::defined_local;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Site {
@@ -175,17 +176,6 @@ pub(in crate::optimization) fn local_alias(mut expr: &mir::Expr) -> Option<mir::
             mir::ExprKind::Retype { operand, .. } => expr = operand,
             _ => return None,
         }
-    }
-}
-
-pub(in crate::optimization) fn defined_local(statement: &mir::Statement) -> Option<mir::LocalId> {
-    match statement.kind {
-        mir::StatementKind::ValDecl { local, .. }
-        | mir::StatementKind::Assign { local, .. }
-        | mir::StatementKind::Call(mir::CallEffect::Value {
-            destination: local, ..
-        }) => Some(local),
-        _ => None,
     }
 }
 

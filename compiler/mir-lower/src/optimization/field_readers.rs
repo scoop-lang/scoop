@@ -7,7 +7,7 @@ use scoop_identity::{
     Effect, ExactCallableSignature, StrongCallableDefinitionOwner,
 };
 
-use super::{allocation, graph::index, inline, mir};
+use super::{allocation, graph::index, inline, mir, statement_call_mut};
 use crate::local_values::LocalValueRegistry;
 
 mod materialize;
@@ -215,16 +215,10 @@ fn forwards_parameter(
         })
 }
 
-fn statement_call_mut(statement: &mut mir::Statement) -> Option<&mut mir::Call> {
-    match &mut statement.kind {
-        mir::StatementKind::Call(
-            mir::CallEffect::Unit(call) | mir::CallEffect::Value { call, .. },
-        ) => Some(call),
-        _ => None,
-    }
-}
-
-fn source_function(module: &mir::Module, callee: mir::Callee) -> Option<CallableMaterialization> {
+pub(super) fn source_function(
+    module: &mir::Module,
+    callee: mir::Callee,
+) -> Option<CallableMaterialization> {
     match callee {
         mir::Callee::User(id) => match module.meta.callable_signature_subject(id)? {
             mir::CallableSignatureSubject::Strong(CallableOwner::Function(_)) => {

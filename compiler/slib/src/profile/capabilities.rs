@@ -10,12 +10,12 @@ pub fn hir_identity_foundation_capability() -> CapabilityId {
 }
 
 pub fn mir_identity_foundation_capability() -> CapabilityId {
-    CapabilityId::new("org.scoop-lang.mir", "identity-foundation", 11)
+    CapabilityId::new("org.scoop-lang.mir", "identity-foundation", 12)
         .expect("built-in capability id is valid")
 }
 
 pub fn lir_identity_foundation_capability() -> CapabilityId {
-    CapabilityId::new("org.scoop-lang.lir", "identity-foundation", 16)
+    CapabilityId::new("org.scoop-lang.lir", "identity-foundation", 17)
         .expect("built-in capability id is valid")
 }
 

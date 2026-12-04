@@ -1,0 +1,51 @@
+package dev.optimization.consumer
+
+enum Lookup { Found(String, Long), Absent(String, Long) }
+struct Position(val first: Long, val found: Boolean, val last: Long)
+var evaluations: Long = 0L
+
+fun discarded(fail: Boolean): Long {
+    evaluations += 1L
+    if (fail) throw IllegalStateException()
+    return evaluations
+}
+
+fun lookup(n: Long, text: String, fail: Boolean): Lookup {
+    if (n < 0L) lookup(n + 1L, text, false)
+    if (n == 0L) return Lookup.Found(text, discarded(fail))
+    return Lookup.Absent(text, discarded(fail))
+}
+
+fun lookupText(n: Long, text: String, fail: Boolean): String? {
+    val value = lookup(n, text, fail)
+    gcCollect()
+    return when (value) {
+        case Lookup.Found(val s, _) -> Some(s)
+        case Lookup.Absent(_, _) -> None
+    }
+}
+
+fun lookupTag(n: Long, text: String): Boolean = when (lookup(n, text, false)) {
+    case Lookup.Found(_, _) -> true
+    case Lookup.Absent(_, _) -> false
+}
+
+fun position(n: Long): Position {
+    if (n < 0L) position(n + 1L)
+    return Position(n, n == 0L, discarded(false))
+}
+
+fun found(n: Long): Boolean = position(n).found
+
+fun resultChecks(s: String): Boolean {
+    val got = lookupText(0L, s, false)
+    if (got!! !== s || when (lookupText(1L, s, false)) { case Some(_) -> true; case None -> false }) return false
+    if (!lookupTag(0L, s) || lookupTag(1L, s)) return false
+    try { lookupText(0L, s, true); return false } catch (_: IllegalStateException) {}
+    if (!found(0L) || found(1L)) return false
+    val full: (Long, String, Boolean) -> Lookup = ::lookup
+    return when (full(0L, s, false)) {
+        case Lookup.Found(val actual, val count) -> actual === s && count == 8L && evaluations == 8L
+        case Lookup.Absent(_, _) -> false
+    }
+}

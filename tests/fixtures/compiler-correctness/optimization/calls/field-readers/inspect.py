@@ -35,3 +35,21 @@ for part in workers:
         assert re.findall(r"FieldAccess (\d+)", part) == ["2"]
     else:
         assert "FieldAccess" not in part
+
+lookup = body("lookup.$result")
+worker = re.search(r"@fn(\d+)\(", lookup)[1]
+assert "-> (String, Boolean)" in lookup.splitlines()[0]
+for name in ("lookupTag", "lookupText"):
+    assert f"= @fn{worker} direct" in body(name)
+assert "VariantConstruct Lookup" in body("lookup")
+assert "-> Boolean" in body("position.$result").splitlines()[0]
+
+borrowed = body("readWords.$borrow0")
+worker = re.search(r"@fn(\d+)\(", borrowed)[1]
+assert "(v: Ptr<Words>" in borrowed.splitlines()[0]
+assert f"= @fn{worker} direct" in borrowed
+assert body("useTwice").count(f"= @fn{worker} direct") == 2
+assert body("useTwice").count("BorrowArgument v") == 2
+assert "AddressOf v" in body("changedPlace")
+assert f"= @fn{worker} direct" not in body("changedPlace")
+assert not any(part.startswith("  fun writesOwn.$borrow") for part in functions)

@@ -9,6 +9,7 @@ use crate::local_values::LocalValueRegistry;
 
 mod checks;
 mod copy;
+mod fusion;
 mod header;
 mod inlining;
 mod linear;
@@ -32,6 +33,7 @@ struct Loop {
     nonnegative: bool,
     header_chain: Vec<mir::BlockId>,
     temporaries: BTreeSet<mir::LocalId>,
+    index_snapshots: BTreeSet<mir::LocalId>,
 }
 
 pub(super) fn run(module: &mut mir::Module, registry: &mut LocalValueRegistry) {
@@ -48,6 +50,8 @@ pub(super) fn run(module: &mut mir::Module, registry: &mut LocalValueRegistry) {
         if function.gc_effect != mir::GcEffect::Managed {
             continue;
         }
+        fusion::run(module, id, owner, registry);
+        let function = &module.functions[id];
         let headers = function.body.loop_header_polls.clone();
         for target in headers {
             let function = &module.functions[id];
@@ -137,6 +141,7 @@ fn expand(
         bound,
         kind,
         step,
+        index_snapshots,
         ..
     } = counted;
     let span = full
@@ -242,6 +247,17 @@ fn expand(
     };
     *then_block = chunk;
     for inner in std::iter::once(full).chain(guards.is_empty().then_some(inner)) {
+        // The back edge skips the outer header. A saved pre-increment index
+        // must name this iteration even after the induction variable changes.
+        let snapshots = index_snapshots.iter().map(|&local| mir::Statement {
+            debug_origin: Default::default(),
+            kind: mir::StatementKind::Assign {
+                local,
+                value: mir::Expr::local(index, mir::Type::Integer(kind)),
+            },
+            span,
+        });
+        body.blocks[inner.entry].statements.splice(0..0, snapshots);
         body.blocks[inner.latch].statements.push(mir::Statement {
             debug_origin: Default::default(),
             kind: mir::StatementKind::Assign {

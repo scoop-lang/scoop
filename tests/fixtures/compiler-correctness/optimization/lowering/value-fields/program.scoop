@@ -1,5 +1,6 @@
 @CLayout struct Pair(val x: Long, val y: Long)
 struct Record(val count: Long, val stable: String, val spare: String)
+struct Packet(val pair: Pair)
 var calls = 0L
 fun nextX(x: Long): Long {
     calls += 1L
@@ -41,8 +42,19 @@ fun tuple(x: Long): Long {
     return right
 }
 fun check(value: Boolean) { if (!value) throw IllegalStateException() }
+fun savedField(first: Packet, next: Packet, replace: Boolean): Long {
+    var source = first
+    val saved = source.pair
+    val x = saved.x
+    if (replace) source = next
+    gcCollect()
+    return x + first.pair.x + source.pair.x
+}
 fun main(args: Array<String>) {
     val source = Pair(2L, 19L)
+    val first = Packet(source)
+    val next = Packet(Pair(7L, 0L))
+    check(savedField(first, next, false) == 6L && savedField(first, next, true) == 11L)
     check(projected(source) == 19L && calls == 1L)
     try { val _ = projected(Pair(-1L, 0L)); throw IllegalArgumentException() }
     catch (_: IllegalStateException) { check(calls == 2L) }

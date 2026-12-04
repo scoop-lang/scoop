@@ -77,6 +77,7 @@ pub(super) fn shape(
     }
     let mut valid = true;
     let mut live_out = BTreeSet::new();
+    let mut index_snapshots = BTreeSet::new();
     for (id, candidate) in body.blocks.iter() {
         mir::visit_block_exprs(candidate, &mut |expr| {
             if let mir::ExprKind::Local(local) = expr.kind
@@ -85,9 +86,17 @@ pub(super) fn shape(
             {
                 live_out.insert(local);
             }
-            if matches!(expr.kind, mir::ExprKind::Local(local)
-                if !head.chain.contains(&id) && head.locals.contains(&local))
-                || matches!(expr.kind, mir::ExprKind::AddressOf { local, .. }
+            if let mir::ExprKind::Local(local) = expr.kind
+                && !head.chain.contains(&id)
+                && head.locals.contains(&local)
+            {
+                if members.contains(&id) && head.index_copies.contains(&local) {
+                    index_snapshots.insert(local);
+                } else {
+                    valid = false;
+                }
+            }
+            if matches!(expr.kind, mir::ExprKind::AddressOf { local, .. }
                     if local == head.index || head.locals.contains(&local) || temporaries.contains(&local))
             {
                 valid = false;
@@ -127,5 +136,6 @@ pub(super) fn shape(
         nonnegative,
         header_chain: head.chain.clone(),
         temporaries,
+        index_snapshots,
     })
 }

@@ -20,3 +20,8 @@ public fun coldRead(value: Six, observe: Boolean): Double {
     return copy.a
 }
 public fun capture(value: Six): () -> Double = { value.a + value.f }
+
+public fun readWhole(value: Six, salt: Long): Double {
+    if (salt < 3L) return readWhole(value, salt + 3L)
+    return value.a + value.b + value.c + value.d + value.e + value.f + salt.toDouble()
+}

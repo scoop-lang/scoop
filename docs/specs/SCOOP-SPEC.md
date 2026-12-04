@@ -409,8 +409,10 @@ struct Point(val x: Int, val y: Int) : Describable {
 
 #### 4.4.4 装箱与引用类型
 
-- 值类型向上转型为**任何引用类型**（`Any`、它实现的 interface 等）时，自动**装箱**为堆上的引用对象（类似 Java 的 `int` → `Integer`）。
+- 值类型向上转型为**任何引用类型**（`Any`、它实现的 interface 等）时，自动**装箱**，得到指向承载该值快照的托管堆对象的引用。
 - 装箱后的对象具有 identity（可用 `===` 比较）且 immutable。`==` 按装箱后表达式的**静态引用类型**查找可用的成员 `operator fun equals`；`Any` 没有该成员，`Equals<T>` 视图提供以 T 为参数的 operator equals。装箱的接口集合来自值类型实际声明或继承的 conformance，结构比较不增加接口表项。经 `as` / 模式匹配取回原 value 后，按原 value 的静态类型决议。
+- 对同一精确类型的同一值快照（包括它的按值副本）多次独立装箱时，实现可以复用已有装箱对象，也可以分别创建对象。各操作数按源码顺序各求值一次。解箱须保留原值的可观察内容，包括嵌套字段、引用字段所指的对象和可观察的位表示。
+- 复制已经装箱的引用，或将该引用转换为同一对象的 `Any` 或接口视图，必须保留其对象身份。例如，对值 `p` 分别执行 `val a: Any = p` 和 `val b: Any = p`，`a === b` 可以为真或假。随后执行 `val c: Any = a`，则 `c === a` 必须为真。对已经取得的引用，`===` 和 `!==` 始终按 4.4.2 比较实际对象身份。
 - **auto-boxing 只发生在 O(1) 场景**：单个值的转换（赋值/初始化、函数实参、返回值等单点转换）允许自动装箱；数组字面量的元素位置等批量场景不做自动装箱，需要显式 `as`（见 10.3）。
 - `is` / `as` / `as?` 可用于判断与取回装箱前的值类型；`as?` 失败时返回 `None`（见第 7 章）。
 - 值类型在类型系统上也是 `Nothing` 的父类型；向 `Nothing` 的检查与转换遵守 3.1，不会成功产生一个底类型值。
@@ -513,7 +515,7 @@ val S { f1: x, f2: y, .. } = s
 - ZST必须是GC-free且递归scan为空；反向不成立。它没有可区分值的存储bit，但构造器、initializer、getter、函数调用、array literal元素、赋值RHS及用户方法的求值和副作用一律保留。复制ZST不复制字节，不得借此删除产生该值的求值；
 - ZST值仍遵守4.4.2的“无identity”。需要`addressOf`的独立source place必须在其有效期内物化满足alignment的非null 1-byte **address token**；同时存活且语义上不同的address-taken place不得共址，生命周期不重叠时可复用。token只提供place地址，不把语言值的size改成1，也不允许读写该token作为payload。字段和array元素仍不在13.10现有`addressOf` lvalue集合内；
 - Scoop ABI 不传递 ZST payload，但保留完整参数和结果类型身份。参数表达式仍按顺序求值；地址被观察时，callee 具有自己的 place token。`Unit` 的 void result 与其他 ZST result 不因此成为同一类型、重载或 callable。
-- 装箱ZST仍分配带对象头的普通managed object，每次装箱产生普通ref identity；未装箱payload size为0、scan为空，但TypeDescriptor以运行时规范 2.2的`BoxedValue { ZeroSized }`保存对齐后的payload offset与非零minimum object allocation。不同exact ZST继续使用不同TypeDescriptor，即使最终对象大小相同。
+- `Unit` 和其他 ZST 遵守 4.4.4 的装箱身份规则，同一精确类型的 ZST 可复用装箱对象。未装箱的 payload 大小为 0，scan 为空。物化的箱子具有普通对象头，其 TypeDescriptor 按运行时规范 2.2 的 `BoxedValue { ZeroSized }` 保存对齐后的 payload offset 与非零 minimum object allocation。不同精确类型的 ZST 各有自己的 TypeDescriptor。
 
 ---
 
@@ -2812,6 +2814,8 @@ public enum MemoryOrder {
 
 AtomicInt/AtomicLong 另提供 `fetchAdd`、`fetchSub`、`fetchAnd`、`fetchOr`、`fetchXor`，AtomicBoolean 另提供 `fetchAnd`、`fetchOr`、`fetchXor`；各方法接收一个 V 和默认 SeqCst 的 order，原子更新后返回旧值。整数加减按对应位宽 wrapping。CAS 为 strong，不允许无竞争时的伪失败；AtomicRef 的 expected 比较使用对象身份，不调用用户 equals。GC 移动对象不改变这一身份。
 
+例如，`AtomicRef<Any>` 中存有一次装箱得到的引用。将 `load()` 的结果或它的引用副本用作 expected，只要 CAS 比较时槽内仍是该对象，CAS 就成功。若将原值再次装箱用作 expected，按 4.4.4，两次装箱可以指向同一对象，也可以指向不同对象。CAS 的返回值、写入与内存序按实际比较结果确定。
+
 内存序必须是编译期常量，非法操作／内存序组合为编译错误，规则与 C11 对应操作一致：
 
 这里的常量是静态解析到的 `MemoryOrder` 无 payload variant，或方法声明中的这类默认值；括号及同一类型的 alias 限定名不改变结果。普通局部变量、属性读取、函数参数和函数调用不属于此类常量。带内存序参数的原子 intrinsic 方法不能取可调用引用；需要间接调用时，可在普通 lambda 中固定内存序再调用该方法。内建原子方法为 `@NoGC`，参数求值仍遵守普通 GC 规则；构造原子对象会分配。
@@ -2848,6 +2852,8 @@ core 提供公开 intrinsic struct `MaybeUninit<T>`，恰有一个 invariant、�
 这三个操作是封闭 typed intrinsic，本身只零化、复制或取值，不分配和回调。实参求值仍可有副作用、异常和 safepoint；NoGC 代码继续要求实际使用的完整表示为 GC-free。assumeInit 违反动态前提属于 unsafe 契约违反，不增加初始化位、运行期检查、异常或 `isInitialized`：合法 T 本身也可能全零。
 
 wrapper 的 managed 槽始终为 null 或有效引用，复用 T 的精确 value scan；GC-free 当且仅当 T GC-free。普通赋值、字段或数组 setter 写入新的 wrapper；写入 uninit 即清除旧引用，不另设 reset/write intrinsic。合法 wrapper 不表示合法 T，不能施加 T 的 nonnull、enum tag 或 niche 假设，也不能使用 LLVM undef/poison 代替零化。布局相同不授予 C-FFI-safe 资格或相同的调用 ABI；物理分类见实现规范 2.4。
+
+一次按值读取取得 wrapper 当时的完整表示，包括 padding。该快照的副本可按 4.4.4 复用装箱，后续对源存储的写入只影响再次读取该存储的结果。复制或装箱本身均不要求 payload 已成为合法的 T。
 
 ### 11.16 文本 writer
 
@@ -3694,6 +3700,7 @@ public fun <T : value> addressOf(v: T): Ptr<T>
 - unsafe context 与编译期常量非零检查对已选 construction entry 生效；不得因这些检查失败而跳过更具体的构造候选，转而调用同名的普通函数。未选候选不产生上述诊断或求值。
 - 源码中的 `pointer + offset` / `pointer - offset` 分别按 `ptr_plus` / `ptr_minus` 的契约处理；`offset: Long` 以**元素个数**计，其数学byte displacement为`offset`与`sizeOf<T>()`数值的乘积，与非ZST C object pointer算术一致。带 `offset` 的 `load` / `store` 使用相同的元素偏移语义。对ZST pointee，任意offset的物理byte displacement恒为0且所得pointer bit值不变；`load`产生该exact ZST值，`store`不写payload byte，但receiver、offset、value仍求值，且unsafe调用者仍必须保证pointer非null、满足alignment/lifetime并指向相应逻辑place。算法不得用ZST pointer值变化表达迭代进度；`Ptr<Unit>`若需要逐byte移动必须先使用语义上正确的`Ptr<UInt8>`，不能把opaque `void *`自动当byte pointer；
 - `addressOf` 是 intrinsic，且带 **lvalue 约束**：实参必须是参数、局部变量、全局变量，或值类型成员方法的 `this`，取的是该 place 实际存储的地址；对临时值、字面量、计算结果等非 lvalue 表达式调用是编译错误。对 `this` 取址时指向 3.3 规定的方法局部副本，不是调用方的 value 或 box payload。
+- 在指针有效期内，合法的指针读写观察同一份完整、对齐的存储。对 `@CLayout`，这包括 13.5 规定的字段位置、嵌套布局和可按字节观察的 padding。经该指针写入后，再次从原变量取值须看到写入；先前已取得的值副本或箱子仍保留写入前的快照，即使两次读取之间没有 safepoint。
 - 泛型正文中的 `addressOf` 保留原 place 与 exact pointee type；尚未具体化的值参数按 `Ptr<T>` 的既有规则传播 GC-free 条件，不要求在泛型定义处得到具体布局。经过普通名称查找和重载选择后才应用这一 intrinsic 规则；命名参数和导入别名不改变取址对象，不得取为普通按值调用准备的临时副本。
 - `Ptr<T>` 自身是值类型，因此满足 `value` 约束，可以出现在要求 `T : value` 的位置（包括 `Ptr<Ptr<T>>`）。
 - **null与可空指针**：裸`Ptr<T>`没有null值，内部data-pointer carrier的全零位模式保留给`Option<Ptr<T>>.None`及inactive/zeroed storage。FFI边界上的可空data pointer必须用`Option<Ptr<T>>`表示；声明返回裸`Ptr<T>`的native函数返回null属于契约违反。布局由niche保证（见7.4）。

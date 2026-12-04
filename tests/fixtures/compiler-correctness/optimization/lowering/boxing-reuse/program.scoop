@@ -1,0 +1,144 @@
+interface Read { fun count(): Long }
+class Node(val n: Long)
+struct Leaf(val node: Node, val n: Long) : Read {
+    override fun count(): Long = n
+}
+struct Packet(val leaf: Leaf)
+struct Empty()
+@CLayout struct Padded(val head: Byte, val count: Int, val tail: Byte)
+var calls = 0L
+fun empty(): Empty { calls += 1L; return Empty() }
+fun check(ok: Boolean) { if (!ok) throw IllegalStateException() }
+
+fun straight(p: Packet, slots: MutableArray<Any>) {
+    val snapshot = p.leaf
+    val a: Any = p.leaf
+    slots[0L] = a
+    gcCollect()
+    val b: Read = snapshot
+    slots[1L] = b
+}
+fun joined(p: Leaf, slots: MutableArray<Any>, left: Boolean) {
+    if (left) {
+        val a: Any = p
+        slots[0L] = a
+    } else {
+        val b: Read = p
+        slots[1L] = b
+    }
+    val result: Any = p
+    slots[2L] = result
+}
+fun rebound(old: Leaf, next: Leaf, slots: MutableArray<Any>) {
+    var source = old
+    val saved = source
+    slots[0L] = source
+    source = next
+    slots[1L] = source
+    slots[2L] = saved
+}
+fun dynamic(slots: MutableArray<Any>, initial: Leaf) {
+    var prev = initial
+    var i = 0L
+    while (i < 3L) {
+        val current = Leaf(Node(i), i)
+        slots[i + i] = prev
+        slots[i + i + 1L] = current
+        prev = current
+        i += 1L
+    }
+}
+fun zero(slots: MutableArray<Any>) {
+    slots[0L] = empty()
+    slots[1L] = empty()
+}
+fun lazy(p: Leaf, slots: MutableArray<Any>, n: Long) {
+    var i = 0L
+    while (i < n) {
+        if (i > 0L) {
+            slots[i] = p
+            if (i == 1L) gcCollect()
+        }
+        i += 1L
+    }
+}
+fun lazyEmpty(slots: MutableArray<Any>, n: Long) {
+    var i = 0L
+    while (i < n) {
+        slots[i] = empty()
+        i += 1L
+    }
+}
+@Unsafe fun rawSnapshots(slots: MutableArray<Any>) {
+    val source = Padded(3.toByte(), 42, 7.toByte())
+    val bytes = addressOf(source).cast<Byte>()
+    bytes.store(1L, 11.toByte())
+    bytes.store(11L, 12.toByte())
+    slots[0L] = source
+    val saved = source
+    val wrapped = MaybeUninit<Padded>.initialized(source)
+    bytes.store(1L, 21.toByte())
+    bytes.store(11L, 22.toByte())
+    slots[1L] = source
+    slots[2L] = saved
+    slots[3L] = wrapped
+    check(saved.head == 3.toByte() && saved.count == 42)
+    val raw = MaybeUninit<Padded>.uninit()
+    val p = addressOf(raw).cast<Byte>()
+    slots[4L] = raw
+    p.store(1L, 43.toByte())
+    slots[5L] = raw
+    gcCollect()
+    var i = 0L
+    while (i < 3L) {
+        val v = slots[i] as Padded
+        val contents = addressOf(v).cast<Byte>()
+        check(contents.load(1L) == (if (i == 1L) 21 else 11).toByte())
+        check(contents.load(11L) == (if (i == 1L) 22 else 12).toByte())
+        i += 1L
+    }
+    val restored = (slots[3L] as MaybeUninit<Padded>).assumeInit()
+    check(addressOf(restored).cast<Byte>().load(1L) == 11.toByte())
+    check(addressOf(restored).cast<Byte>().load(11L) == 12.toByte())
+    val before = slots[4L] as MaybeUninit<Padded>
+    val after = slots[5L] as MaybeUninit<Padded>
+    check(addressOf(before).cast<Byte>().load(1L) == 0.toByte())
+    check(addressOf(after).cast<Byte>().load(1L) == 43.toByte())
+}
+@Unsafe fun main() {
+    val slots = MutableArray<Any>(6L) { _ -> 0 }
+    val node = Node(79L)
+    val leaf = Leaf(node, 15L)
+    straight(Packet(leaf), slots)
+    check((slots[0L] as Leaf).node === node && (slots[1L] as Read).count() == 15L)
+    joined(leaf, slots, true)
+    check((slots[2L] as Leaf).node === node && (slots[0L] as Leaf).n == 15L)
+    joined(leaf, slots, false)
+    check((slots[1L] as Leaf).node === node && (slots[2L] as Read).count() == 15L)
+    rebound(leaf, Leaf(Node(71L), 9L), slots)
+    gcCollect()
+    check((slots[0L] as Leaf).node === node && (slots[2L] as Leaf).node === node)
+    check((slots[1L] as Leaf).n == 9L)
+    dynamic(slots, leaf)
+    gcCollect()
+    check((slots[0L] as Leaf).node === node)
+    var i = 0L
+    while (i < 3L) {
+        val current = slots[i + i + 1L] as Leaf
+        check(current.n == i && current.node.n == i)
+        if (i > 0L) check((slots[i + i] as Leaf).n == i - 1L)
+        i += 1L
+    }
+    zero(slots)
+    check(calls == 2L && slots[0L] is Empty && slots[1L] is Empty)
+    lazy(leaf, slots, 0L)
+    check(slots[1L] is Empty)
+    lazy(leaf, slots, 5L)
+    check((slots[1L] as Leaf).node === node && (slots[4L] as Leaf).node === node)
+    lazyEmpty(slots, 0L)
+    check(calls == 2L)
+    lazyEmpty(slots, 5L)
+    check(calls == 7L && slots[4L] is Empty)
+    rawSnapshots(slots)
+    println("snapshot boxing")
+}
