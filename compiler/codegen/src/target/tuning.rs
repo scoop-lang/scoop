@@ -10,6 +10,7 @@ pub(crate) struct TargetTuning {
     pub optimize_tlab_range: bool,
     pub reuse_thread_addresses: bool,
     pub retain_card_stack_reloads: bool,
+    pub explicit_call_root_slots: bool,
 }
 
 impl TargetTuning {
@@ -28,6 +29,7 @@ impl TargetTuning {
                 optimize_tlab_range: true,
                 reuse_thread_addresses: true,
                 retain_card_stack_reloads: true,
+                explicit_call_root_slots: true,
             },
             scoop_target_data::CodegenTuning::LinuxAarch64 => Self {
                 fold_exhaustive_switches: false,
@@ -38,6 +40,7 @@ impl TargetTuning {
                 optimize_tlab_range: false,
                 reuse_thread_addresses: false,
                 retain_card_stack_reloads: true,
+                explicit_call_root_slots: true,
             },
             scoop_target_data::CodegenTuning::X86_64 => Self {
                 fold_exhaustive_switches: matches!(
@@ -53,6 +56,8 @@ impl TargetTuning {
                 optimize_tlab_range: false,
                 reuse_thread_addresses: false,
                 retain_card_stack_reloads: false,
+                // A dedicated root slot regressed ordinary indirect calls on Intel.
+                explicit_call_root_slots: false,
             },
         }
     }

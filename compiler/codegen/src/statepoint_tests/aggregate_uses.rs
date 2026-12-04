@@ -81,7 +81,7 @@ fn real_aggregate_return_store_and_argument_use_the_relocated_object() {
                 ),
             )));
             crate::statepoint::optimize(&llvm, &machine, &expected, profile).unwrap();
-            let plan = crate::statepoint::lower(&llvm, &machine).unwrap();
+            let plan = crate::statepoint::lower(&llvm, &machine, profile).unwrap();
             llvm.run_passes(
                 "function(verify<safepoint-ir>),verify",
                 &machine,

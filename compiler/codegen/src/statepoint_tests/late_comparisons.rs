@@ -39,7 +39,7 @@ fn final_cleanup_consumes_newly_equal_dynamic_bounds() {
         )
         .unwrap();
         crate::statepoint::finalization::finalize(&llvm, &expected, profile).unwrap();
-        let plan = crate::statepoint::lower(&llvm, &machine).unwrap();
+        let plan = crate::statepoint::lower(&llvm, &machine, profile).unwrap();
         assert_eq!(plan.root_count(7), Some(1));
         assert_eq!(plan.root_count(8), None);
         llvm.verify().unwrap();

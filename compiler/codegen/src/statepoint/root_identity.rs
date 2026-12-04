@@ -1,8 +1,8 @@
-//! Zero-code LLVM uses retain logical leaf identities across SROA and RS4GC.
+//! LLVM use markers retain logical leaf identities across SROA and RS4GC.
 
 use super::*;
 
-pub(super) fn build_fake_use<'ctx>(
+fn build_fake_use<'ctx>(
     module: &LlvmModule<'ctx>,
     builder: &Builder<'ctx>,
     value: BasicValueEnum<'ctx>,

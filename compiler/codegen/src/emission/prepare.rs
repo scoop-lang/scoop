@@ -100,7 +100,7 @@ pub(super) fn prepare_callable_strong_llvm_module<'ctx, D, C, I>(
     )?;
     statepoint::optimize(&llvm, machine, expected, profile)?;
     let has_unwind = prune_unused_personalities(&llvm);
-    let safepoints = statepoint::lower(&llvm, machine)?;
+    let safepoints = statepoint::lower(&llvm, machine, profile)?;
     runtime_metadata_v1::bind_callable_gc_map(context, &llvm, production, body, &safepoints)?;
     if profile.lir_target_profile().native_object_format() == scoop_lir::NativeObjectFormat::Coff64
     {
@@ -148,7 +148,7 @@ fn optimize_and_lower_module(
     expected_safepoints: &statepoint::ExpectedSafepoints,
 ) -> Result<(), CodegenError> {
     statepoint::optimize(llvm, machine, expected_safepoints, profile)?;
-    statepoint::lower(llvm, machine).map(|_| ())
+    statepoint::lower(llvm, machine, profile).map(|_| ())
 }
 
 /// Remove empty personality metadata after ordinary optimization deletes invokes.
