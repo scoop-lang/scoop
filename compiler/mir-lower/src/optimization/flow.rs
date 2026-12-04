@@ -5,6 +5,7 @@ use super::{
     mir,
 };
 
+mod copies;
 mod returns;
 pub(super) use returns::ReturnBodies;
 pub(super) mod stability;
@@ -33,7 +34,11 @@ impl ValueFacts {
     };
 }
 
-pub(super) type State = Vec<ValueFacts>;
+#[derive(Clone, Default)]
+pub(super) struct State {
+    facts: Vec<ValueFacts>,
+    copies: copies::CopyGroups,
+}
 
 /// Type facts shared by the function analyses in one module traversal.
 #[derive(Clone, Copy)]
@@ -111,10 +116,13 @@ impl<'a> Analysis<'a> {
             current_copies,
             returns: None,
             addressed,
-            initial: Vec::new(),
+            initial: State::default(),
             types,
         };
-        let mut initial = vec![ValueFacts::UNKNOWN; function.body.locals.len()];
+        let mut initial = State {
+            facts: vec![ValueFacts::UNKNOWN; function.body.locals.len()],
+            ..Default::default()
+        };
         for parameter in &function.params {
             analysis.assign(
                 parameter.local,
@@ -139,7 +147,7 @@ impl<'a> Analysis<'a> {
                 if facts.actual == ActualType::Unknown {
                     facts.actual = self.static_type(&parameter.ty);
                 }
-                self.initial[parameter.local.into_raw().into_u32() as usize] = facts;
+                self.initial.facts[parameter.local.into_raw().into_u32() as usize] = facts;
             }
         }
         self
@@ -162,12 +170,12 @@ impl<'a> Analysis<'a> {
             for statement in &block.statements {
                 self.statement(statement, &mut state);
                 if let Some((_, exceptional)) = &mut exceptional {
-                    merge(exceptional, &state);
+                    merge(exceptional, &state, self.current_copies);
                 }
             }
             let mut propagate = |target, state: &State| {
                 let changed = match &mut incoming[index(target)] {
-                    Some(previous) => merge(previous, state),
+                    Some(previous) => merge(previous, state, self.current_copies),
                     slot @ None => {
                         *slot = Some(state.clone());
                         true
@@ -276,21 +284,14 @@ impl<'a> Analysis<'a> {
         })
     }
 
-    fn assign(&self, local: mir::LocalId, value: ValueFacts, state: &mut State) {
-        // Copies retain their values, but no longer denote the new contents
-        // of a reassigned source. All aliases point directly at a representative.
-        if self.current_copies {
-            for facts in state.iter_mut() {
-                if facts.alias == Some(local) {
-                    facts.alias = None;
-                }
-            }
+    fn assign(&self, local: mir::LocalId, mut value: ValueFacts, state: &mut State) {
+        if self.addressed.contains(&local) {
+            value = ValueFacts::UNKNOWN;
         }
-        state[local.into_raw().into_u32() as usize] = if self.addressed.contains(&local) {
-            ValueFacts::UNKNOWN
-        } else {
-            value
-        };
+        if self.current_copies {
+            value.alias = state.copies.assign(&mut state.facts, local, value.alias);
+        }
+        state.facts[local.into_raw().into_u32() as usize] = value;
     }
 
     fn static_facts(&self, ty: &mir::Type) -> ValueFacts {
@@ -319,7 +320,7 @@ impl<'a> Analysis<'a> {
                 return if self.addressed.contains(local) {
                     ValueFacts::UNKNOWN
                 } else {
-                    let mut facts = state[local.into_raw().into_u32() as usize];
+                    let mut facts = state.facts[local.into_raw().into_u32() as usize];
                     if facts.alias.is_none() && self.stable[local.into_raw().into_u32() as usize] {
                         facts.alias = Some(*local);
                     }
@@ -393,9 +394,9 @@ fn index(block: mir::BlockId) -> usize {
     block.into_raw().into_u32() as usize
 }
 
-fn merge(target: &mut State, source: &State) -> bool {
-    let mut changed = false;
-    for (target, source) in target.iter_mut().zip(source) {
+fn merge(target: &mut State, source: &State, current_copies: bool) -> bool {
+    let mut changed = current_copies && target.copies.intersect(&mut target.facts, &source.facts);
+    for (target, source) in target.facts.iter_mut().zip(&source.facts) {
         if target.actual != source.actual && target.actual != ActualType::Unknown {
             target.actual = ActualType::Unknown;
             changed = true;
@@ -408,7 +409,7 @@ fn merge(target: &mut State, source: &State) -> bool {
             target.array_length = None;
             changed = true;
         }
-        if target.alias != source.alias && target.alias.is_some() {
+        if !current_copies && target.alias != source.alias && target.alias.is_some() {
             target.alias = None;
             changed = true;
         }
