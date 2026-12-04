@@ -43,6 +43,19 @@ private class ApiTests {
     fun behavior() { exercise() }
 
     @Test
+    fun utf8ByteOffsets() {
+        val text = "A雪\u0000"
+        val expected = [65, 233, 155, 170, 0]
+        for (i in 0L..<text.byteLength) {
+            assertEquals(expected[i], text.getUtf8ByteAt(i).toUByte().toInt())
+        }
+        for (offset in [-9223372036854775808L, -1L, text.byteLength, 9223372036854775807L]) {
+            assertFailsWith<IndexOutOfBoundsException> { val _ = text.getUtf8ByteAt(offset) }
+        }
+        assertFailsWith<IndexOutOfBoundsException> { val _ = "".getUtf8ByteAt(0L) }
+    }
+
+    @Test
     fun unicodeScansAcrossLongInputs() {
         val lengths = [0L, 1L, 63L, 64L, 65L, 127L, 128L, 257L]
         for (length in lengths) {

@@ -2,6 +2,8 @@
 
 先查询 `scoop example --search "关键词"`，读取相关主题，再扩展到当前版本的真实 API。不要仅因教程没有相应主题就认为某个库不存在。
 
+读取 UTF-8 编码的单个字节可用 `text.getUtf8ByteAt(i)`，其中 `0L <= i < text.byteLength`。例如 `"雪".getUtf8ByteAt(1L).toUByte()` 返回 `155u` 的八位值。遍历 Unicode 标量使用 `for (ch in text)`。
+
 ## 查找顺序
 
 1. 用 `scoop api search "Option orElse"` 等命令按名称、库、receiver 与说明查找，再用 `scoop api show orElse --cone scoop.std` 读取全部重载。`--format json` 保留 signature、receiver、属性 getter/setter 可见性、documentation、source 和 imports；从 imports 的 coordinate 声明依赖，从 path 取得实际导入路径。关键字或含空格的名称使用反引号。
