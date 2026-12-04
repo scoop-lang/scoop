@@ -145,6 +145,8 @@ runtime 动态拆箱后备对源对象的检查在同一 heap lock 区间内只�
 
 `MaybeUninit<T>` 是与 T 等 size／alignment 的独立值类型，复用 T 的 inline scan。全零存储是合法 wrapper，managed 槽始终为 null 或有效引用；这不表示已经构造合法 T。零构造包括 padding，不使用 undef/poison，不清零对象头或 TD；包装、复制和重置使用普通值存储及写屏障。wrapper 不继承 T 的非空或 tag 不变量。
 
+装箱复用以一次取得的完整值表示为依据。对 `MaybeUninit<T>`，装箱保存 wrapper 自身的 TD、完整存储及引用扫描布局。对语言规范 13.10 已暴露地址的存储，其字节可在两个 safepoint 之间被指针别名改写。再次装箱须取得当时的内容，包括源码字段以外可观察的 padding。
+
 语言规范 9.3.6 的 Add 等普通运算符接口复用实际 conformance 的 TD/itable 和现有接口调用适配；扩展运算符不增加接口表项。具体值的已选 intrinsic 或直接调用不因另有接口实现而强制装箱，不增加运算符专用 runtime ABI。
 
 语言规范 11.11 的显式 `Equals<T>.equals` 实现使用普通 interface TD、itable 与 callable。表项只来自实际声明或继承的 conformance；结构 operator equals 不增加接口。NoGc 值方法实现 Managed interface slot 时，itable 使用符合 slot ABI 的 Managed value/interface adapter，具体值的直接 operator 比较仍调用原实现；runtime 不按类型名、对象地址或内存字节另行判断相等。

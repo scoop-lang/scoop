@@ -12,6 +12,8 @@
 
 例如 `val saved = packet` 之后对 `packet` 重新赋值，若随后只读 `saved.entry.count`，可直接保留旧版本的这个字段，省去整值栈拷贝。若读的是引用字段 `saved.entry.node`，两次可能搬迁的安全点之间可重复使用同一引用。跨过安全点则从更新后的根取得它。取出引用后访问 `node` 的可变字段仍是一次对象读取。
 
+`MaybeUninit<T>` 整体作为不透明值编号。一次已求值的 wrapper 及其副本可共用版本，重读可写槽或数组元素时取得新快照。零化须覆盖 padding，按 T 的布局扫描托管引用，只有符合 `assumeInit()` 前提的结果才使用 T 的字段和有效值规则。若 `addressOf` 暴露了一个 `@CLayout` 局部，指针存活期间须使用完整且对齐的同一位置；指针写入或传给可能写它的函数后需重读受影响的内容。只在冷分支取址时，可在该分支物化，但必须能恢复快照的全部可观察字节。验收用例只改内部和尾部 padding，检查两次装箱的内容、旧副本和重读结果，同时覆盖含引用 wrapper 的清零与 GC。
+
 ## 复用同一快照的装箱
 
 先在 MIR 处理重复出现的装箱。若已有装箱支配本次转换，且来源版本与被装箱的精确类型一致，直接使用已有 object。转成不同接口时分别选取目标接口的 itab。这个判定也适用于箱子被存入数组或传给未知函数的情形。只需类型测试、精确拆箱或已知方法调用的局部用例，优先沿用现有分配消除。[装箱消除](../../compiler/mir-lower/src/optimization/allocation/uses.rs) · [接口视图用例](../../tests/fixtures/compiler-correctness/interfaces/artifacts/consumer/src/projections.scoop)
