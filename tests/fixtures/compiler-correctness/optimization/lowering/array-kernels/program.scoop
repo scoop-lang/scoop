@@ -40,6 +40,95 @@ fun writePrefix(values: MutableArray<Long>, count: Long) {
 class Counter(var value: Long)
 class Node(val value: Long)
 
+var published: MutableArray<Record>? = None
+
+fun snapshots(count: Long, seed: Long): Long {
+    val records = MutableArray<Record>(count) { i -> Record(i + seed, 2L * i, 3L * i) }
+    var i = 0L
+    while (i < count) {
+        val p = records[i]
+        records[i] = Record(p.y + 1L, p.z + 2L, p.x + 3L)
+        i += 1L
+    }
+    var sum = 0L
+    var j = 0L
+    while (j < count) {
+        val p = records[j]
+        sum += p.x + 2L * p.y + 3L * p.z
+        j += 1L
+    }
+    published = Some(records)
+    return sum + i + j
+}
+
+fun alreadyPublished(count: Long): Long {
+    val records = MutableArray<Record>(count) { i -> Record(i, i, i) }
+    published = Some(records)
+    var i = 0L
+    while (i < count) { records[i] = Record(i + 1L, i, i); i += 1L }
+    var sum = 0L
+    i = 0L
+    while (i < count) { sum += records[i].x; i += 1L }
+    return sum
+}
+
+fun nextElement(count: Long): Long {
+    val records = MutableArray<Record>(count) { i -> Record(i, i, i) }
+    var i = 0L
+    while (i < count - 1L) {
+        records[i] = Record(records[i + 1L].x, i, i)
+        i += 1L
+    }
+    var sum = 0L
+    i = 0L
+    while (i < count) { sum += records[i].x; i += 1L }
+    return sum
+}
+
+fun sharedAccumulator(count: Long): Long {
+    val records = MutableArray<Record>(count) { i -> Record(i, i, i) }
+    var value = 0L
+    var i = 0L
+    while (i < count) {
+        value += records[i].x
+        records[i] = Record(value, i, i)
+        i += 1L
+    }
+    var sum = 0L
+    i = 0L
+    while (i < count) { sum += value + records[i].x; i += 1L }
+    return sum
+}
+
+fun reversedReads(count: Long): Long {
+    val records = MutableArray<Record>(count) { i -> Record(i, i, i) }
+    var i = 0L
+    while (i < count) {
+        records[i] = Record(2L * i + 1L, i, i)
+        i += 1L
+    }
+    var sum = 0L
+    i = 0L
+    while (i < count) { sum += records[count - 1L - i].x; i += 1L }
+    return sum
+}
+
+fun throwingTraversal(count: Long): Long {
+    val records = MutableArray<Record>(count) { i -> Record(i, i, i) }
+    var i = 0L
+    while (i < count) { records[i] = Record(2L * i + 1L, i, i); i += 1L }
+    var sum = 0L
+    i = 0L
+    try {
+        while (i < count) {
+            if (i == 2L) throw IllegalArgumentException()
+            sum += records[i].x
+            i += 1L
+        }
+    } catch (_: IllegalArgumentException) { sum += records[count - 1L].x }
+    return sum
+}
+
 fun exceptional(count: Long, counter: Counter): Array<Long> = Array<Long>(count) { index ->
     counter.value += 1L
     if (index == 2L) throw IllegalArgumentException()
@@ -51,6 +140,25 @@ fun referenceArray(count: Long): Array<Node> = Array<Node>(count) { index -> Nod
 fun main() {
     val sizes = [0L, 1L, 63L, 64L, 65L, 127L, 128L, 129L, 1025L]
     for (size in sizes) {
+        check(snapshots(size, 7L) == 11L * (size * (size - 1L) / 2L) + 37L * size)
+        val saved = when (published) {
+            case Some(val a) -> a
+            case None -> throw IllegalStateException()
+        }
+        gcCollect()
+        check(saved.size == size)
+        var j = 0L
+        while (j < size) {
+            val p = saved[j]
+            check(p.x == 2L * j + 1L && p.y == 3L * j + 2L && p.z == j + 10L)
+            j += 1L
+        }
+        check(alreadyPublished(size) == size * (size + 1L) / 2L)
+        val last = if (size == 0L) 0L else size - 1L
+        check(nextElement(size) == size * (size - 1L) / 2L + last)
+        check(sharedAccumulator(size) == size * (size - 1L) / 2L * size + size * (size - 1L) * (size + 1L) / 6L)
+        check(reversedReads(size) == size * size)
+        check(throwingTraversal(size) == (if (size < 3L) size * size else 2L * size + 3L))
         val records = generatedRecords(size)
         check(rotateRecords(records) == size * (size + 1L) / 2L)
         if (size > 0L) {

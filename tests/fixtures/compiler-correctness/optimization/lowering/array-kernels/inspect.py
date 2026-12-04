@@ -28,3 +28,14 @@ assert ("poll.bounds." in function) == release
 
 for name in ["shortArray", "exceptional", "referenceArray", "generatedLinks"]:
     assert "poll.full." not in body(name), name
+
+fused = body("snapshots")
+assert fused.count("<loop-header-poll>") == (1 if release else 3)
+if release:
+    assert "ArrayGet " not in fused and "poll.bounds." not in fused
+    assert fused.count("      array_set ") == 2
+
+for name in ["alreadyPublished", "nextElement"]:
+    assert body(name).count("<loop-header-poll>") == 3, name
+for name in ["sharedAccumulator", "reversedReads", "throwingTraversal"]:
+    assert body(name).count("<loop-header-poll>") >= 2, name

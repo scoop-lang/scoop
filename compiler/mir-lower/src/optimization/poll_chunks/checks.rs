@@ -99,7 +99,7 @@ pub(super) fn project(
     })
 }
 
-fn prune(body: &mut mir::Body) {
+pub(super) fn prune(body: &mut mir::Body) {
     let edges = block_edges(body);
     let mut reachable = vec![false; edges.len()];
     let mut pending = vec![index(body.entry)];

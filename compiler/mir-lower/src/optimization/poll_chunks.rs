@@ -9,6 +9,7 @@ use crate::local_values::LocalValueRegistry;
 
 mod checks;
 mod copy;
+mod fusion;
 mod header;
 mod inlining;
 mod linear;
@@ -48,6 +49,8 @@ pub(super) fn run(module: &mut mir::Module, registry: &mut LocalValueRegistry) {
         if function.gc_effect != mir::GcEffect::Managed {
             continue;
         }
+        fusion::run(module, id, owner, registry);
+        let function = &module.functions[id];
         let headers = function.body.loop_header_polls.clone();
         for target in headers {
             let function = &module.functions[id];
