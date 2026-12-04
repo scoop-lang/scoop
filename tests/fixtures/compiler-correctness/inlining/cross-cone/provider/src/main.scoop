@@ -14,3 +14,12 @@ public fun recurse(n: Int): Int {
     if (n == 0) return 1
     return n * recurse(n - 1)
 }
+
+public class Cursor public constructor(public val source: String) {
+    public var offset: Long = 0L
+}
+private var starts = 0L
+private fun nextStart(): Long { starts += 1L; return starts }
+public class CountedCursor public constructor() {
+    public val offset: Long = nextStart()
+}
