@@ -1,6 +1,34 @@
 use super::*;
 
 #[test]
+fn ordinary_wrapper_keeps_local_generic_function_and_method_applications() {
+    with_provider_consumer(
+        r#"
+        package dev.example.upstream
+        public struct Scalar(val bits: Int) {
+            public fun <T> pick(value: T): T = value
+        }
+        private fun <T> keep(value: T): T = value
+        public fun wrapped(value: Scalar): Int = keep<Int>(value.pick<Int>(value.bits))
+        "#,
+        r#"
+        package dev.example.consumer
+        import dev.example.upstream.Scalar
+        import dev.example.upstream.wrapped
+        public fun read(value: Scalar): Int = wrapped(value)
+        "#,
+        |output, _, _, _, _| {
+            let local = output.output().local.module();
+            assert_eq!(local.imported_inline_bodies.len(), 1);
+            local
+                .visit_executable_expressions::<()>(|_| Ok(()))
+                .unwrap();
+        },
+    )
+    .unwrap_or_else(|errors| panic!("{errors:?}"));
+}
+
+#[test]
 fn ordinary_inline_bodies_follow_resolved_method_and_getter_applications() {
     with_provider_consumer(
         r#"
