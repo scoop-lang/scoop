@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 import statistics
 from pathlib import Path
 
@@ -18,7 +19,7 @@ def main():
     lines = [
         "## 稳态时间",
         "",
-        "单位：ms / 完整 kernel 调用，越小越好。括号为 3 个独立进程中位数的范围。",
+        f"单位：ms / 完整 kernel 调用，越小越好。括号为 {data['method']['forks']} 个独立进程中位数的范围。",
         "",
         "| 工作负载 | Scoop | Go | Graal JIT | Native Image |",
         "|---|---:|---:|---:|---:|",
@@ -125,11 +126,27 @@ def plot(data, directory):
     ax.set_yticks(y, [r["case"] for r in rows])
     ax.invert_yaxis()
     ax.set_xscale("log", base=2)
-    ax.set_xticks([0.25, 0.5, 1, 2, 4, 8], ["0.25", "0.5", "1", "2", "4", "8"])
-    ax.set_xlim(0.28, 9)
+    upper = max(
+        9,
+        1.15
+        * max(
+            row["languages"][language]["max_fork_ms"] / row["languages"]["go"]["median_ms"]
+            for row in rows
+            for language in colors
+        ),
+    )
+    ticks = [value for value in [0.25, 0.5, 1, 2, 4, 8, 16] if value < upper]
+    ax.set_xticks(ticks, [str(value) for value in ticks])
+    ax.set_xlim(0.28, upper)
     ax.set_xlabel("Time / Go time (lower is faster; Go = 1)", labelpad=12)
+    java_version = re.search(r'version "(\d+)', data["host"]["java"])
+    graal = f"GraalVM {java_version[1]}" if java_version else "GraalVM"
+    cpu = data["host"]["cpu"]
+    method = data["method"]
     ax.set_title(
-        "Scoop / Go / GraalVM 21 — Apple M4 Pro\n3 forks × 5 batches; bars show fork range, not confidence intervals",
+        f"Scoop / Go / {graal} — {cpu}\n"
+        f"{method['forks']} forks × {method['samples_per_fork']} batches; "
+        "bars show fork range, not confidence intervals",
         loc="left",
         pad=18,
     )
