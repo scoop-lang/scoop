@@ -8,6 +8,7 @@
 - [第二轮，2026-11-07](results/2026-11-07/REPORT.md)
 - [第三轮，2026-11-21](results/2026-11-21/REPORT.md)
 - [第四轮，2026-12-04](results/2026-12-04/REPORT.md)
+- [Scoop / Go 稳态复测与编译优化调研，2026-12-04](../docs/program-performance/GO-COMPARISON-2026-12-04.md)
 
 ## 工具与复跑
 
