@@ -158,6 +158,11 @@ pub enum GeneratedCallableKey {
         cone: crate::ConeIdentity,
         function: CallableMaterialization,
     },
+    ValueSpecialization {
+        cone: crate::ConeIdentity,
+        function: CallableMaterialization,
+        signature: ExactCallableSignature,
+    },
     TestEntry {
         cone: crate::ConeIdentity,
     },
@@ -315,6 +320,11 @@ impl GeneratedCallableKey {
 impl WireEncode for GeneratedCallableKey {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
         match self {
+            Self::ValueSpecialization {
+                cone,
+                function,
+                signature,
+            } => decode::encode_three_value_sum(encoder, 21, cone, function, signature),
             Self::FieldReader { cone, function } => {
                 decode::encode_two_value_sum(encoder, 20, cone, function)
             }

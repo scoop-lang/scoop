@@ -236,6 +236,7 @@ impl<'a> OriginRequirements<'a> {
                             return Ok(Some(DefinitionOriginSubject::Constructor(*constructor)));
                         }
                         GeneratedCallableKey::FieldReader { .. }
+                        | GeneratedCallableKey::ValueSpecialization { .. }
                         | GeneratedCallableKey::DerivedEquality { .. }
                         | GeneratedCallableKey::FunctionAdapter { .. }
                         | GeneratedCallableKey::DynamicFunctionAdapter { .. }

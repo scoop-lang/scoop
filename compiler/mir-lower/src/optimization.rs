@@ -15,7 +15,9 @@ mod interface_views;
 mod intrinsics;
 mod observation;
 mod poll_chunks;
+mod private_calls;
 mod receivers;
+mod result_readers;
 pub use receivers::ReceiverFeedback;
 mod simplify;
 mod snapshots;
@@ -301,6 +303,9 @@ fn run_with_intrinsics(
             }
         }
         allocation::sink_conditional(module, &mut registry, observer.as_ref(), inliner.as_ref());
+        if let Some(inliner) = &mut inliner {
+            result_readers::run(module, inliner, &mut registry);
+        }
         snapshots::run(module, &mut registry);
         array_fields::run(module);
         value_fields::run(module, &mut registry);

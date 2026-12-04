@@ -224,7 +224,10 @@ fn statement_call_mut(statement: &mut mir::Statement) -> Option<&mut mir::Call> 
     }
 }
 
-fn source_function(module: &mir::Module, callee: mir::Callee) -> Option<CallableMaterialization> {
+pub(super) fn source_function(
+    module: &mir::Module,
+    callee: mir::Callee,
+) -> Option<CallableMaterialization> {
     match callee {
         mir::Callee::User(id) => match module.meta.callable_signature_subject(id)? {
             mir::CallableSignatureSubject::Strong(CallableOwner::Function(_)) => {

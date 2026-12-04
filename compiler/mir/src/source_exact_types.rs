@@ -103,6 +103,8 @@ impl SourceExactTypeIdentity {
 #[derive(Clone, Debug, Default)]
 pub struct SourceExactTypeIdentities {
     entries: Vec<SourceExactTypeIdentity>,
+    /// Types added after HIR lowering need their exact records in the MIR delta.
+    source_len: usize,
     by_type: Vec<usize>,
     by_identity: Vec<usize>,
 }
@@ -126,6 +128,7 @@ impl SourceExactTypeIdentities {
         let by_type = by_type.into_values().collect();
         let by_identity = by_identity.into_values().collect();
         Ok(Self {
+            source_len: entries.len(),
             entries,
             by_type,
             by_identity,
@@ -137,6 +140,48 @@ impl SourceExactTypeIdentities {
             .binary_search_by(|&index| self.entries[index].ty().cmp(ty))
             .ok()
             .map(|index| &self.entries[self.by_type[index]])
+    }
+
+    pub fn insert_synthesized(
+        &mut self,
+        entry: SourceExactTypeIdentity,
+    ) -> Result<(), SourceExactTypeRelationError> {
+        let index = self.entries.len();
+        let type_position = match self
+            .by_type
+            .binary_search_by(|&i| self.entries[i].ty().cmp(entry.ty()))
+        {
+            Ok(found) => {
+                return Err(SourceExactTypeRelationError::DuplicateType {
+                    first: self.by_type[found],
+                    index,
+                });
+            }
+            Err(position) => position,
+        };
+        let identity = entry.identity_record().id();
+        let id_position = match self
+            .by_identity
+            .binary_search_by_key(&identity, |&i| self.entries[i].identity_record().id())
+        {
+            Ok(found) => {
+                return Err(SourceExactTypeRelationError::DuplicateIdentity {
+                    first: self.by_identity[found],
+                    index,
+                });
+            }
+            Err(position) => position,
+        };
+        self.by_type.insert(type_position, index);
+        self.by_identity.insert(id_position, index);
+        self.entries.push(entry);
+        Ok(())
+    }
+
+    pub fn synthesized_records(&self) -> impl ExactSizeIterator<Item = &SourceExactTypeRecord> {
+        self.entries[self.source_len..]
+            .iter()
+            .map(|entry| entry.identity_record())
     }
 
     pub fn get_by_identity(

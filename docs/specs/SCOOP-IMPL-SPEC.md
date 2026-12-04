@@ -901,8 +901,8 @@ bridge unit 是与 producer 无关的 recipe identity；实际 atom 使用 produ
 | --- | --- |
 | Manifest / `org.scoop-lang.manifest` | 无必需 section；按需保存 `test-directory/1` |
 | HIR / `org.scoop-lang.hir` | `identity-foundation/11`、`core-bootstrap-interface/23`、`cross-cone-interface/95`、`cross-cone-type-semantics/32` |
-| MIR / `org.scoop-lang.mir` | `identity-foundation/10`、`core-bootstrap-bridge/4`、`cross-cone-param-free-bridge/2`、`cross-cone-type-bridge/22` |
-| LIR / `org.scoop-lang.lir` | `identity-foundation/15`、`cross-cone-param-free-bridge/3`、`cross-cone-layout-abi/21`、`cone-production/18`、`link-identity-closure/22`、`link-support/1` |
+| MIR / `org.scoop-lang.mir` | `identity-foundation/12`、`core-bootstrap-bridge/4`、`cross-cone-param-free-bridge/2`、`cross-cone-type-bridge/22` |
+| LIR / `org.scoop-lang.lir` | `identity-foundation/17`、`cross-cone-param-free-bridge/3`、`cross-cone-layout-abi/21`、`cone-production/18`、`link-identity-closure/22`、`link-support/1` |
 
 struct 的 HIR 源形状、MIR 类型表示和 LIR 精确布局分别由 cross-cone-interface/95、cross-cone-type-bridge/22 和 cross-cone-layout-abi/21 编码。三处均记录字段和布局约定。固定形状的物理摘要据此计算。旧 section 由现有 capability 版本检查识别，系统库与依赖它们的消费者一同重建。
 
@@ -2137,6 +2137,8 @@ Linux/amd64 release 的最内层循环采用 LLVM 的 32 字节优先入口对�
 release MIR 可在普通 class 的不逃逸返回路径省去分配。若无 release hook、构造未向外提供对象、到分支前的字段写入均可定位，构造实参与字段右值在原处求值并存入类型化局部。一条分支直接以这些值返回时，另一条分支可在首次需要真实引用前分配一次并按原字段填充。内联后的返回可将投影写入调用方结果局部，再继续其控制流。只有在再次定义该分配局部前已无整对象用途时，才可沿此边跳过物化。发布后执行的别名、同步、调用及字段读写都使用真实对象。若构造已泄漏对象、无法区分循环中的不同实例，或异常后继可在物化前观察对象，保留原始分配。
 
 对仍保留的普通非泛型直调，若 Strong caller 的新建 class 只有该实参尚未能按字段替换，且可见的 Strong callee 只从首个参数读取声明字段，可在消费 Cone 生成一个接受这些字段的内部 Strong 入口。字段按声明序传入。所有被读取字段须已初始化，release hook、对象身份、存储或返回原引用、来源不唯一及不可见正文继续使用原入口。对同一参数原样转交给自身的递归，内部入口递归传字段；其他调用照常执行。跨 Cone 只利用已随普通产物发布的可移植正文。原函数的参数、符号和外部 ABI 保持原合同。内部入口的 generated callable key 使用 tag 20，由消费 Cone 和原 Strong 函数身份确定。MIR／LIR identity-foundation 版本分别更新为 11／16。
+
+Strong 调用者只读取直接调用结果的部分存储字段时，消费 Cone 可为可见的普通正文生成私有入口。结构或元组可只返回一个字段。对于两个分支的 tagged enum，可返回分支判定和实际读取的同类型字段。保留构造各分量时的求值顺序、异常路径以及完整结果调用点的原 ABI。按值特化入口的 generated callable key 使用 tag 21，包含消费 Cone、原 callable materialization 和特化后的 exact signature；同一 Cone 对同一来源和签名选择一致的投影。MIR／LIR identity-foundation 版本为 12／17。
 
 release 的普通 LLVM 优化按 callable 选择。typed LIR effect 为 NoGc 且该 callable 的实际调用／poll 合同不含任何 safepoint 时，可以运行循环规范化、归纳变量化简、LICM 及 loop／SLP vectorization；不能仅凭优化前没有 LLVM statepoint 指令推断资格。其余定义使用不复制 site／恢复标记、不移动握手位置的标量管线，包括表达式重结合、关闭 PRE 和回边加载拆分的 GVN、位级死代码消除。严格浮点不启用 fast-math；正常 Managed 回边 poll、原子顺序、invoke 出口及逻辑根恢复保持。普通优化后保留实际 site 与逻辑根身份，再执行 RS4GC 并从其 relocation 结果记录物理根数；机器层限制继续适用。
 

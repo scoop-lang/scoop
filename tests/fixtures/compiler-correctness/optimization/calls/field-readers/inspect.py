@@ -35,3 +35,11 @@ for part in workers:
         assert re.findall(r"FieldAccess (\d+)", part) == ["2"]
     else:
         assert "FieldAccess" not in part
+
+lookup = body("lookup.$result")
+worker = re.search(r"@fn(\d+)\(", lookup)[1]
+assert "-> (String, Boolean)" in lookup.splitlines()[0]
+for name in ("lookupTag", "lookupText"):
+    assert f"= @fn{worker} direct" in body(name)
+assert "VariantConstruct Lookup" in body("lookup")
+assert "-> Boolean" in body("position.$result").splitlines()[0]

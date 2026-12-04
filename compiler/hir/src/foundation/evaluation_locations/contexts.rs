@@ -64,6 +64,7 @@ pub(super) fn source_subject(
                         root = CallableTemplateOwner::Constructor(*constructor)
                     }
                     GeneratedCallableKey::FieldReader { .. }
+                    | GeneratedCallableKey::ValueSpecialization { .. }
                     | GeneratedCallableKey::DerivedEquality { .. }
                     | GeneratedCallableKey::FunctionAdapter { .. }
                     | GeneratedCallableKey::DynamicFunctionAdapter { .. }

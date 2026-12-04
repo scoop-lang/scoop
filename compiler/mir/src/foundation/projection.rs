@@ -15,6 +15,13 @@ impl CanonicalMirFoundation {
                 .generated_exact_types
                 .iter()
                 .map(|entry| entry.exact_record().clone())
+                .chain(
+                    module
+                        .meta
+                        .source_exact_types
+                        .synthesized_records()
+                        .cloned(),
+                )
                 .collect(),
         )?;
         foundation.set_generated_callables(

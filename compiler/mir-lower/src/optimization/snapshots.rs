@@ -72,7 +72,7 @@ fn assignment(stmt: &mir::Statement) -> Option<&mir::Expr> {
 
 // These reads can disappear together with a redundant allocation. Opaque
 // computations producing a ZST are evaluated explicitly at their original site.
-fn total(expr: &mir::Expr) -> bool {
+pub(super) fn total(expr: &mir::Expr) -> bool {
     match &expr.kind {
         mir::ExprKind::Local(_)
         | mir::ExprKind::UnitLiteral

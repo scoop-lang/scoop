@@ -64,6 +64,7 @@ fun main(args: Array<String>): Int {
     val a = Sample<String>(5L, s, 7L, 0L)
     val b = Sample<String>(3L, s, 9L, 0L)
     if (partial(a, a, b, 2L) != 30L) return 12
+    if (!resultChecks(s)) return 13
     println("field readers")
     return 0
 }
