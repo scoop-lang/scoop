@@ -216,7 +216,7 @@ release MIR 将同一未取址 local 上至少三个不同的整数常量或普�
 
 ### 按 Cone 消费接收者反馈的实施结果
 
-正式编译器在普通 MIR 去虚拟化与内联轮次结束后观察剩余的虚方法和接口方法。每个位置保存正文身份、源码字节范围和调用序号派生的站点编号；源 Cone 在训练模式下记录实际 TD 的 runtime type ID。消费构建从选中站点的完整计数里选择至少命中 32 次、占比至少 90% 的类型。当前 class、slot 与签名必须可解析。接收者只求值一次，两个分支保留原异常后继，命中后直调并沿用现有内联策略。缺少匹配记录照常分派。训练和消费通过 `Cone.toml` 显式启用，修改记录会更新对应 release 节点的编译缓存。[使用步骤](../../tooling/scoop-programming/references/projects-and-tools.md) · [MIR 实现](../../compiler/mir-lower/src/optimization/receivers.rs)
+正式编译器在普通 MIR 去虚拟化与内联轮次结束后观察剩余的虚方法和接口方法。每个位置保存正文身份、源码字节范围和调用序号派生的站点编号；源 Cone 在训练模式下记录实际 TD 的 runtime type ID。首版消费构建从选中站点的完整计数里选择至少命中 32 次、占比至少 90% 的类型。后续也允许占比达到 25% 的短直线叶子目标，详见[混合接收者复测](GO-COMPARISON-2026-12-04.md#实现与复测)。当前 class、slot 与签名必须可解析。接收者只求值一次，两个分支保留原异常后继，命中后直调并沿用现有内联策略。缺少匹配记录照常分派。训练和消费通过 `Cone.toml` 显式启用，修改记录会更新对应 release 节点的编译缓存。[使用步骤](../../tooling/scoop-programming/references/projects-and-tools.md) · [MIR 实现](../../compiler/mir-lower/src/optimization/receivers.rs)
 
 在同一 macOS ARM64 工具链、同一份预编译 `scoop.json` 和同一份应用源码上，通过正式 CLI 分别生成普通、训练和消费产物。两对象解码中的三个 Map 调用各观察到 720000 次，单独查找循环观察到 3000000 次，训练接收者均为 LinkedHashMap。只选这四处后，MIR 生成四个精确类型守卫。最终机器码在命中时执行特化正文，未命中保留接口槽的间接调用。为对照机器码，这组构建使用 `--keep-symbols`，程序 text 从 309004 增至 311868 B。一次含阶段导出的应用构建分别耗时 15.89、15.67、15.83 s。[真实负载](../../tests/benchmarks/dispatch/json-receivers/src/main.scoop)
 
