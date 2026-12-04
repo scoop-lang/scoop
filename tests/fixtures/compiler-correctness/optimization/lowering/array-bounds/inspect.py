@@ -35,6 +35,8 @@ for name, guards in [("copy", 2)] if roots else [("prefix", 1), ("copy", 2)]:
         assert "      throw" not in full.group(), name
 
 if not roots:
+    assert body("reuseIndex").count(" poll.full.") == (2 if release else 0)
+    assert "poll.full." not in body("extraUpdate")
     repeated = body("repeatSum")
     # Both the initializer and the inlined reduction must have a bounded inner.
     assert repeated.count(" poll.full.") == (2 if release else 0)
