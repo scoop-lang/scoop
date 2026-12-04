@@ -1,8 +1,8 @@
 schema = 1
 name = "integer-conditions"
 root = "program.scoop"
-inputs = ["program.scoop"]
-tools = ["scoop"]
+inputs = ["program.scoop", "inspect.py"]
+tools = ["scoop", "python"]
 when = { os = ["darwin", "linux"] }
 tags = ["optimization", "constant-branches", "compiler-correctness"]
 variants = [
@@ -12,13 +12,20 @@ variants = [
 
 [[steps]]
 name = "build"
-argv = ["${scoop}", "build", {"each" = "${link_args}"}, "${root}", "--sysroot", "${sysroot}", "--cache-dir", "${cache}", "--profile", "${profile}", "--target-dir", "${work}/target", "--message-format", "json"]
+argv = ["${scoop}", "build", {"each" = "${link_args}"}, "${root}", "--sysroot", "${sysroot}", "--cache-dir", "${cache}", "--profile", "${profile}", "--target-dir", "${work}/target", "--emit", "optimizations", "--dump-dir", "${work}/dump", "--message-format", "json"]
 exit = 0
 stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
 checks = []
+
+[[steps]]
+name = "inspect"
+argv = ["${python}", "${fixture}/inspect.py", "${work}/dump/${build.result.root.identity}/optimizations.json", "${profile}"]
+exit = 0
+stdout = ""
+stderr = ""
 
 [[steps]]
 name = "run"
