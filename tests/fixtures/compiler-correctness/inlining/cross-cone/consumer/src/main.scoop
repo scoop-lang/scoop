@@ -18,3 +18,17 @@ public fun exception(): Int {
     try { return checked(0) }
     catch (_: ArithmeticException) { return 17 }
 }
+
+public fun localCursor(text: String, step: Long): Long {
+    val cursor = Cursor(text)
+    cursor.offset += step
+    return cursor.source.byteLength + cursor.offset
+}
+
+public fun escapedCursor(text: String): Cursor = Cursor(text)
+
+public fun observedStarts(): Long {
+    val first = CountedCursor()
+    val second = CountedCursor()
+    return second.offset - first.offset
+}

@@ -76,7 +76,8 @@ pub(super) fn actual(
         let lowered = binding.lowered_signature().exact();
         assert!(!semantic.receiver().is_present());
         match *binding.lowering_role() {
-            MirCallableLoweringRoleV1::ClassInitializer { owner } => {
+            MirCallableLoweringRoleV1::ClassInitializer { owner }
+            | MirCallableLoweringRoleV1::FieldwiseClassInitializer { owner } => {
                 assert_eq!(semantic.result(), owner);
                 assert_eq!(lowered.receiver().into_option(), Some(owner));
                 assert_eq!(

@@ -496,6 +496,8 @@ release 默认启用 MIR 优化，debug 保留未优化的完整 MIR；两种模
 
 已选依赖 callable 的 MIR lowering role 为 `PrimaryValueConstructor` 时，按其完整 exact 签名与 owner 的既有 struct 字段顺序生成直接组装值的独立优化正文，复用本 Cone 主构造器的 MIR 语义。依据是语言规范 4.1.1 的主值构造器合同，不从函数名称、参数形状或空字段推测构造行为；默认实参仍由 caller 求值，secondary constructor 的委托／副作用与 class 初始化保持原调用。这类正文使用同一普通内联选择与增长限制，不作为强制 intrinsic 展开，不增加 Strong 定义或 `.slib` 布局。所有 profile 保留一致的角色、签名和外部入口，debug 保留调用；携带既有角色的相容库不要求新增正文记录。
 
+普通 class 初始化器若只按字段声明顺序写入全部字段，前缀逐一取同序形参，其余字段逐一写入整数零，则生产方可以记录 FieldwiseClassInitializer 角色。此角色仅适用于无基类、无委托和无额外初始化行为的完整具体正文。调用方用已有 exact 签名及字段类型构造相同的有序 FieldSet 正文，交给普通内联及标量替换。实例分配、调用方实参求值、release-ready 发布、字段写屏障及调试模式的外部调用仍按既有合同处理。
+
 递归 SCC、无正文的外部 Strong、native／callback／gateway 和无法完整重写的特定 EH／Context／协程控制流保留调用。内联重分配 local、value、block 和临时存储身份，连接 return／异常出口，保留实参各求值一次、独立按值 place、位置、初始化发布和清理。Managed、分配或可能抛异常本身不构成拒绝理由；不复制后端 root/frame plan，站点由后续 LIR 统一形成。导入正文的局部值仅在实际展开时取得 caller 的新身份，候选之间以本地函数或外部 callable 的不同 typed id 区分，防止跨 Cone 调用环反复展开。
 
 含 EH 的普通正文可以按 2.19 的调用点事实先消除已经证明不可达的异常路径。展开剩余路径时，为每次调用分配独立异常状态，按 2.19 组合 callee 的 landing pad、catch、清理与 caller 的异常出口。

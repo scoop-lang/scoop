@@ -9,6 +9,9 @@ pub enum MirCallableLoweringRoleV1 {
     ClassInitializer {
         owner: PersistentExactTypeId,
     },
+    FieldwiseClassInitializer {
+        owner: PersistentExactTypeId,
+    },
     ValueConstructor {
         owner: PersistentExactTypeId,
     },
@@ -41,6 +44,9 @@ pub enum DecodedMirCallableLoweringRoleV1 {
     StaticCallbackStorage,
     CoroutineStart,
     ClassInitializer {
+        owner: DecodedPersistentId<PersistentExactTypeId>,
+    },
+    FieldwiseClassInitializer {
         owner: DecodedPersistentId<PersistentExactTypeId>,
     },
     ValueConstructor {
@@ -81,6 +87,11 @@ impl DecodedMirCallableLoweringRoleV1 {
             Self::ClassInitializer { owner } => MirCallableLoweringRoleV1::ClassInitializer {
                 owner: graph.resolve(owner)?,
             },
+            Self::FieldwiseClassInitializer { owner } => {
+                MirCallableLoweringRoleV1::FieldwiseClassInitializer {
+                    owner: graph.resolve(owner)?,
+                }
+            }
             Self::ValueConstructor { owner } => MirCallableLoweringRoleV1::ValueConstructor {
                 owner: graph.resolve(owner)?,
             },
@@ -120,6 +131,7 @@ macro_rules! encode_role {
                     Self::StaticCallbackStorage => (12, None),
                     Self::CoroutineStart => (13, None),
                     Self::ClassInitializer { owner } => (2, Some(owner)),
+                    Self::FieldwiseClassInitializer { owner } => (14, Some(owner)),
                     Self::ValueConstructor { owner } => (3, Some(owner)),
                     Self::Accessor => (4, None),
                     Self::DispatchAdjust { target } => (5, Some(target)),
@@ -182,6 +194,9 @@ impl WireDecode for DecodedMirCallableLoweringRoleV1 {
                 slot: decoder.field(1, DecodedPersistentId::decode)?,
             },
             10 => Self::DerivedEquality {
+                owner: decoder.field(1, DecodedPersistentId::decode)?,
+            },
+            14 => Self::FieldwiseClassInitializer {
                 owner: decoder.field(1, DecodedPersistentId::decode)?,
             },
             11 => Self::PrimaryValueConstructor {

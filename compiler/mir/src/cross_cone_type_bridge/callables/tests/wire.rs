@@ -8,7 +8,7 @@ fn complete_callable_products_round_trip_without_collapsing_the_two_signatures()
             MirCallableOriginV1::Constructor(fixture.constructors[0].id()),
             sig(None, vec![], fixture.class),
             sig(Some(fixture.class), vec![], fixture.unit),
-            MirCallableLoweringRoleV1::ClassInitializer {
+            MirCallableLoweringRoleV1::FieldwiseClassInitializer {
                 owner: fixture.class,
             },
         )
