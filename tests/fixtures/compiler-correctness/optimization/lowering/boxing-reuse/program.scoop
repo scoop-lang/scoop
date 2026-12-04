@@ -5,6 +5,7 @@ struct Leaf(val node: Node, val n: Long) : Read {
 }
 struct Packet(val leaf: Leaf)
 struct Empty()
+@CLayout struct Padded(val head: Byte, val count: Int, val tail: Byte)
 var calls = 0L
 fun empty(): Empty { calls += 1L; return Empty() }
 fun check(ok: Boolean) { if (!ok) throw IllegalStateException() }
@@ -68,7 +69,43 @@ fun lazyEmpty(slots: MutableArray<Any>, n: Long) {
         i += 1L
     }
 }
-fun main() {
+@Unsafe fun rawSnapshots(slots: MutableArray<Any>) {
+    val source = Padded(3.toByte(), 42, 7.toByte())
+    val bytes = addressOf(source).cast<Byte>()
+    bytes.store(1L, 11.toByte())
+    bytes.store(11L, 12.toByte())
+    slots[0L] = source
+    val saved = source
+    val wrapped = MaybeUninit<Padded>.initialized(source)
+    bytes.store(1L, 21.toByte())
+    bytes.store(11L, 22.toByte())
+    slots[1L] = source
+    slots[2L] = saved
+    slots[3L] = wrapped
+    check(saved.head == 3.toByte() && saved.count == 42)
+    val raw = MaybeUninit<Padded>.uninit()
+    val p = addressOf(raw).cast<Byte>()
+    slots[4L] = raw
+    p.store(1L, 43.toByte())
+    slots[5L] = raw
+    gcCollect()
+    var i = 0L
+    while (i < 3L) {
+        val v = slots[i] as Padded
+        val contents = addressOf(v).cast<Byte>()
+        check(contents.load(1L) == (if (i == 1L) 21 else 11).toByte())
+        check(contents.load(11L) == (if (i == 1L) 22 else 12).toByte())
+        i += 1L
+    }
+    val restored = (slots[3L] as MaybeUninit<Padded>).assumeInit()
+    check(addressOf(restored).cast<Byte>().load(1L) == 11.toByte())
+    check(addressOf(restored).cast<Byte>().load(11L) == 12.toByte())
+    val before = slots[4L] as MaybeUninit<Padded>
+    val after = slots[5L] as MaybeUninit<Padded>
+    check(addressOf(before).cast<Byte>().load(1L) == 0.toByte())
+    check(addressOf(after).cast<Byte>().load(1L) == 43.toByte())
+}
+@Unsafe fun main() {
     val slots = MutableArray<Any>(6L) { _ -> 0 }
     val node = Node(79L)
     val leaf = Leaf(node, 15L)
@@ -102,5 +139,6 @@ fun main() {
     check(calls == 2L)
     lazyEmpty(slots, 5L)
     check(calls == 7L && slots[4L] is Empty)
+    rawSnapshots(slots)
     println("snapshot boxing")
 }

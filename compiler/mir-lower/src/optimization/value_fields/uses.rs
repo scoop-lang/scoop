@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
 use super::{constructor, index, mir, projection};
 
@@ -35,6 +35,7 @@ pub(super) fn collect(function: &mir::Function) -> Vec<Uses> {
     for parameter in &function.params {
         uses[index(parameter.local)].parameter = true;
     }
+    let mut copies: HashMap<mir::LocalId, Vec<mir::LocalId>> = HashMap::new();
     for (_, block) in function.body.blocks.iter() {
         for statement in &block.statements {
             match &statement.kind {
@@ -50,7 +51,9 @@ pub(super) fn collect(function: &mir::Function) -> Vec<Uses> {
                         }
                         continue;
                     }
-                    if !matches!(init.kind, mir::ExprKind::Local(_)) {
+                    if let mir::ExprKind::Local(source) = init.kind {
+                        copies.entry(source).or_default().push(*local);
+                    } else {
                         used.keep_storage = true;
                     }
                 }
@@ -62,6 +65,26 @@ pub(super) fn collect(function: &mir::Function) -> Vec<Uses> {
             mir::visit_statement_exprs(statement, &mut |e| record(&mut uses, e));
         }
         mir::visit_terminator_exprs(&block.terminator, &mut |e| record(&mut uses, e));
+    }
+    // A copy of an opaque or address-observed source may contain padding
+    // written independently of its fields. Preserve those bytes when the
+    // copy is subsequently observed as a whole, including through aliases.
+    let mut pending: Vec<_> = copies
+        .keys()
+        .copied()
+        .filter(|id| {
+            let source = &uses[index(*id)];
+            source.parameter || source.keep_storage
+        })
+        .collect();
+    while let Some(source) = pending.pop() {
+        if let Some(destinations) = copies.remove(&source) {
+            for destination in destinations {
+                let used = &mut uses[index(destination)];
+                used.keep_storage |= used.reads != used.projections;
+                pending.push(destination);
+            }
+        }
     }
     uses
 }
