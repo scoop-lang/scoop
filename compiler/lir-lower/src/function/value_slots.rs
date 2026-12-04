@@ -41,6 +41,7 @@ impl ArgumentSlots {
 pub(super) struct Plan {
     aliases: HashMap<mir::LocalId, mir::LocalId>,
     fresh: HashSet<mir::LocalId>,
+    borrowed_results: HashSet<mir::LocalId>,
     consumed: HashMap<CallSite, Vec<mir::LocalId>>,
     incoming: HashSet<mir::LocalId>,
     registers: HashSet<mir::LocalId>,
@@ -56,6 +57,7 @@ impl Plan {
         let mut plan = Self {
             aliases: HashMap::new(),
             fresh: HashSet::new(),
+            borrowed_results: HashSet::new(),
             consumed: HashMap::new(),
             incoming: HashSet::new(),
             registers: HashSet::new(),
@@ -119,6 +121,36 @@ impl Plan {
                 })
             {
                 plan.fresh.insert(*id);
+            }
+        }
+        // This private slot has no writable aliases and no other definition.
+        // A call can fill it directly even if its readers are in other loop
+        // blocks, provided neither the call nor its unwind path can see the old value.
+        for local in needs_place.difference(addressed) {
+            let Some(binding) = bindings.get(local) else {
+                continue;
+            };
+            let Some((block, position)) = binding.definition else {
+                continue;
+            };
+            let block = &function.body.blocks[block];
+            let statement = &block.statements[position];
+            if binding.definitions != 1
+                || plan.fresh.contains(local)
+                || block.unwind.is_some()
+                || !matches!(
+                    statement.kind,
+                    mir::StatementKind::Call(mir::CallEffect::Value { .. })
+                )
+            {
+                continue;
+            }
+            let mut reads_old = false;
+            mir::visit_statement_exprs(statement, &mut |expr| {
+                reads_old |= snapshot_read(expr) == Some(*local)
+            });
+            if !reads_old {
+                plan.borrowed_results.insert(*local);
             }
         }
         for &id in bindings.keys() {
@@ -222,6 +254,11 @@ impl Plan {
     ) -> (HashSet<lir::LocalId>, ArgumentSlots) {
         let mut results = HashSet::new();
         let mut args = ArgumentSlots::default();
+        for id in &self.borrowed_results {
+            if let LocalSlot::Slot(slot) = local_map[id] {
+                results.insert(slot);
+            }
+        }
         for &id in &self.fresh {
             let LocalSlot::Slot(slot) = local_map[&id] else {
                 continue;

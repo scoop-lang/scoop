@@ -603,7 +603,7 @@ ZST 的求值、调用、构造、类型及对象身份不能因零 payload 消�
 
 间接结果目的地显式区分类型化本帧局部槽与当前函数的隐藏结果位置。同一表示且目的地私有、对齐和生命周期足够时，生产者可直接写入最终槽或下一个消费者的参数槽。已取址或仍会被其他参数、异常清理或回调观察的旧值在正常返回后才提交覆盖。栈上按值实参可消费稳定来源。副本指针要求私有可写槽，或由当前可见正文和实际别名证明可借用的只读来源。经过 safepoint 的引用槽归本帧根协议管理，NativeBorrowed 按实际结果槽发布。
 
-消费 Cone 内的私有直接调用可把稳定、对齐的 GC-free 大结构或元组槽作为只读参数传入。此入口的签名使用精确的 `Ptr<T>`，只在原值读取处解引用，返回或异常退出即结束借用。MIR 标明仅用于这次只读实参的取址，LIR 把它计为对值的读取并提供对齐槽；单次定义的生产者可直接写入该槽。源码 `addressOf` 的可观察地址仍按语言规范 13.10 处理。调用者不得向其他可写路径暴露来源地址，被调函数须有可见正文且不观察或重绑原形参的存储。需要地址的独立副本继续完整物化，C ABI、间接调用和含托管引用的实参沿用其原有传法。
+消费 Cone 内的私有直接调用可把稳定、对齐的 GC-free 大结构或元组槽作为只读参数传入。此入口的签名使用精确的 `Ptr<T>`，只在原值读取处解引用，返回或异常退出即结束借用。MIR 标明仅用于这次只读实参的取址，LIR 把它计为对值的读取并提供对齐槽；单次定义的生产者可直接写入该槽。在循环中，若结果只向只读实参暴露，产生结果的调用不读取该槽且没有函数内异常后继，直接写入也适用于后续读取位于不同基本块的情况。源码 `addressOf` 的可观察地址仍按语言规范 13.10 处理。调用者不得向其他可写路径暴露来源地址，被调函数须有可见正文且不观察或重绑原形参的存储。需要地址的独立副本继续完整物化，C ABI、间接调用和含托管引用的实参沿用其原有传法。
 
 call target 同时确定 destination、calling convention、全部参数与 return convention；void/direct/indirect-result 以及 Managed/NoGc/NativeSafe/NativeGcLeaf/NativeBorrowed 使用完整互斥分支。Managed call/poll 带 site ID 与逻辑 live set，invoke 带正常／异常 root set；NativeSafe/NativeBorrowed 带 site ID、caller roots 与按返回形式确定的 result publication。NoGc 与 NativeGcLeaf 不携带虚构 safepoint 或 root plan；NativeGcLeaf 保留完整 C ABI 调用计划，不能伪装成普通 Scoop NoGc ABI 调用。C extern 的物理调用计划为 DirectC 或 StorageBridge，与 NativeSafe/GcLeaf 协议独立。
 
