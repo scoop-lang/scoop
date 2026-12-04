@@ -1,6 +1,7 @@
 #import <AppKit/AppKit.h>
 #import <objc/runtime.h>
 #include <stdint.h>
+#include <string.h>
 
 static Method write_method;
 static IMP original_write;
@@ -139,5 +140,20 @@ int32_t scoop_window_test_clipboard_matches(const uint8_t *type_bytes,
 int64_t scoop_window_test_clipboard_count(void) {
   @autoreleasepool {
     return (int64_t)NSPasteboard.generalPasteboard.pasteboardItems.count;
+  }
+}
+
+
+int scoop_window_test_clipboard_tiff(void) {
+  @autoreleasepool {
+    NSBitmapImageRep *image = [[NSBitmapImageRep alloc]
+        initWithBitmapDataPlanes:NULL pixelsWide:1 pixelsHigh:1
+        bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO
+        colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:4 bitsPerPixel:32];
+    if (!image) return 1;
+    memset(image.bitmapData, 255, 4);
+    NSPasteboard *pasteboard = NSPasteboard.generalPasteboard;
+    [pasteboard clearContents];
+    return [pasteboard setData:image.TIFFRepresentation forType:NSPasteboardTypeTIFF] ? 0 : 2;
   }
 }

@@ -1,5 +1,7 @@
 # scoop.window
 
+桌面应用在用户粘贴时调用 `window.clipboard.readPng()` 取得 PNG 字节。macOS 系统截图、Windows 位图以及 GTK 提供的 PNG 图像均使用该入口。剪贴板没有图像时返回 None。
+
 iOS 的 `native-app` 在 `appInit` 创建 `scoop.window.ios.UIKitApplication(handler)`。场景代理在主线程转发 `connect(scene)` 和 `disconnect(scene)`。在 `ApplicationEvent.SceneConnected(window)` 中取得窗口，按 `window.metrics` 的逻辑尺寸、显示比例和 `safeAreaInsets` 布局。跨线程操作通过 `application.proxy().post` 投递。[可运行的 UIKit 宿主](../../../tests/ios-native-app/window/main.m)
 
 HMOS 的 `native-app` 使用 `scoop.window.hmos.HarmonyApplication`：在 NAPI 主线程以 Unsafe 构造传入实际 `uv_loop_t`，`connect()` 创建逻辑窗口，`bind(window, component, context, surface, environment)` 绑定 XComponent、ArkUI context、已有的 OHNativeWindow 和同线程的 `napi_env`。需要文字输入时必须提供 environment，并保持它存活到异步输入通知收尾；仅绘图的宿主可省略。`HarmonyViewState` 由宿主发布显示比例、前台 / 焦点、主题、安全区、字体比例、屏幕原点与实际布局视口；可选 `reduceMotion` 来自系统减少动态偏好，None 表示未知。字体比例和减少动态改变时发布现有 InteractionPreferencesChanged。配置回调应使用携带的新 Configuration；locale 与 RTL 分别由应用设置 TextStyle.locale 和 direction，高对比度 / 减少透明度没有可靠系统值时保持 None。`unbind` 只退休 Surface 绑定，重新 bind 可继续使用原窗口和模型；页面真正关闭时使用 `disconnect`，应用注册结束使用 `close`。主循环始终由系统驱动。[HMOS 窗口与 Surface 用例](../../../tests/hmos-native-app/window/README.md)

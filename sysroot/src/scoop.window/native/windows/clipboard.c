@@ -61,8 +61,15 @@ static SWClipboardText clipboard_read_utf8(HANDLE handle) {
   return result;
 }
 
+int64_t sw_clipboard_png(uint8_t **bytes, int64_t *length);
+
 SWClipboardText scoop_window_clipboard_read(const uint8_t *type_bytes,
                                             int64_t type_length) {
+  if (type_length == 9 && memcmp(type_bytes, "image/png", 9) == 0) {
+    SWClipboardText image = {0};
+    image.error = sw_clipboard_png(&image.bytes, &image.length);
+    return image;
+  }
   UINT format = clipboard_format(type_bytes, type_length);
   if (!format)
     return (SWClipboardText){.error = GetLastError()};

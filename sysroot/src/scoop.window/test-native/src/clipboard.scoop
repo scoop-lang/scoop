@@ -4,13 +4,13 @@ package scoop.tests.window
 public fun setNativeClipboardText(text: String): Int {
     @Unsafe
     {
-        return text.withUtf8Bytes {
-            bytes,
-            length -> @Unsafe
-            {
-                return@withUtf8Bytes nativeClipboardText(bytes, length)
+        return text
+            .withUtf8Bytes { bytes, length ->
+                @Unsafe
+                {
+                    return@withUtf8Bytes nativeClipboardText(bytes, length)
+                }
             }
-        }
     }
 }
 
@@ -37,24 +37,24 @@ public fun failNextNativeClipboardWrite(): Int
 public fun setNativeClipboardData(nativeType: String, data: Array<Byte>): Int {
     @Unsafe
     {
-        return nativeType.withUtf8Bytes {
-            typeBytes,
-            typeLength -> @Unsafe
-            {
-                return@withUtf8Bytes data.withDataPointer {
-                    bytes,
-                    length -> @Unsafe
-                    {
-                        return@withDataPointer nativeClipboardData(
-                            typeBytes,
-                            typeLength,
-                            bytes.cast<UInt8>(),
-                            length
-                        )
-                    }
+        return nativeType
+            .withUtf8Bytes { typeBytes, typeLength ->
+                @Unsafe
+                {
+                    return@withUtf8Bytes data
+                        .withDataPointer { bytes, length ->
+                            @Unsafe
+                            {
+                                return@withDataPointer nativeClipboardData(
+                                    typeBytes,
+                                    typeLength,
+                                    bytes.cast<UInt8>(),
+                                    length
+                                )
+                            }
+                        }
                 }
             }
-        }
     }
 }
 
@@ -62,24 +62,24 @@ public fun setNativeClipboardData(nativeType: String, data: Array<Byte>): Int {
 public fun nativeClipboardDataMatches(nativeType: String, text: String): Int {
     @Unsafe
     {
-        return nativeType.withUtf8Bytes {
-            typeBytes,
-            typeLength -> @Unsafe
-            {
-                return@withUtf8Bytes text.withUtf8Bytes {
-                    bytes,
-                    length -> @Unsafe
-                    {
-                        return@withUtf8Bytes nativeClipboardMatches(
-                            typeBytes,
-                            typeLength,
-                            bytes,
-                            length
-                        )
-                    }
+        return nativeType
+            .withUtf8Bytes { typeBytes, typeLength ->
+                @Unsafe
+                {
+                    return@withUtf8Bytes text
+                        .withUtf8Bytes { bytes, length ->
+                            @Unsafe
+                            {
+                                return@withUtf8Bytes nativeClipboardMatches(
+                                    typeBytes,
+                                    typeLength,
+                                    bytes,
+                                    length
+                                )
+                            }
+                        }
                 }
             }
-        }
     }
 }
 
@@ -108,3 +108,7 @@ private fun nativeClipboardMatches(
 
 @Extern(name = "scoop_window_test_clipboard_count")
 private fun nativeClipboardCount(): Long
+
+/** Places a one-pixel native TIFF screenshot on the macOS pasteboard. */
+@Extern(name = "scoop_window_test_clipboard_tiff")
+public fun setNativeClipboardTiff(): Int

@@ -515,6 +515,10 @@ path = "native/windows/shortcuts.c"
 when = { os = "windows" }
 
 [[native.sources]]
+path = "native/windows/clipboard_image.c"
+when = { os = "windows" }
+
+[[native.sources]]
 path = "native/windows/clipboard.c"
 when = { os = "windows" }
 
@@ -552,6 +556,10 @@ when = { os = "windows" }
 
 [[native.libraries]]
 name = "imm32"
+when = { os = "windows" }
+
+[[native.libraries]]
+name = "windowscodecs"
 when = { os = "windows" }
 
 [[native.libraries]]
