@@ -34,7 +34,7 @@ impl Iteration {
             return None;
         }
         let original = recognize::shape(function, header, head, incoming)?;
-        if original.step != 1 {
+        if original.step != 1 || !original.index_snapshots.is_empty() {
             return None;
         }
         let projected = original
