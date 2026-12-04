@@ -18,6 +18,7 @@ mod poll_chunks;
 mod receivers;
 pub use receivers::ReceiverFeedback;
 mod simplify;
+mod snapshots;
 mod strings;
 mod switches;
 mod value_fields;
@@ -300,6 +301,7 @@ fn run_with_intrinsics(
             }
         }
         allocation::sink_conditional(module, &mut registry, observer.as_ref(), inliner.as_ref());
+        snapshots::run(module, &mut registry);
         array_fields::run(module);
         value_fields::run(module, &mut registry);
     }

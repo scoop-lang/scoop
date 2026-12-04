@@ -1,0 +1,81 @@
+interface Read { fun count(): Long }
+class Node(val n: Long)
+struct Leaf(val node: Node, val n: Long) : Read {
+    override fun count(): Long = n
+}
+struct Packet(val leaf: Leaf)
+struct Empty()
+var calls = 0L
+fun empty(): Empty { calls += 1L; return Empty() }
+fun check(ok: Boolean) { if (!ok) throw IllegalStateException() }
+
+fun straight(p: Packet, slots: MutableArray<Any>) {
+    val snapshot = p.leaf
+    val a: Any = p.leaf
+    slots[0L] = a
+    gcCollect()
+    val b: Read = snapshot
+    slots[1L] = b
+}
+fun joined(p: Leaf, slots: MutableArray<Any>, left: Boolean) {
+    if (left) {
+        val a: Any = p
+        slots[0L] = a
+    } else {
+        val b: Read = p
+        slots[1L] = b
+    }
+    val result: Any = p
+    slots[2L] = result
+}
+fun rebound(old: Leaf, next: Leaf, slots: MutableArray<Any>) {
+    var source = old
+    val saved = source
+    slots[0L] = source
+    source = next
+    slots[1L] = source
+    slots[2L] = saved
+}
+fun dynamic(slots: MutableArray<Any>, initial: Leaf) {
+    var prev = initial
+    var i = 0L
+    while (i < 3L) {
+        val current = Leaf(Node(i), i)
+        slots[i + i] = prev
+        slots[i + i + 1L] = current
+        prev = current
+        i += 1L
+    }
+}
+fun zero(slots: MutableArray<Any>) {
+    slots[0L] = empty()
+    slots[1L] = empty()
+}
+fun main() {
+    val slots = MutableArray<Any>(6L) { _ -> 0 }
+    val node = Node(79L)
+    val leaf = Leaf(node, 15L)
+    straight(Packet(leaf), slots)
+    check((slots[0L] as Leaf).node === node && (slots[1L] as Read).count() == 15L)
+    joined(leaf, slots, true)
+    check((slots[2L] as Leaf).node === node && (slots[0L] as Leaf).n == 15L)
+    joined(leaf, slots, false)
+    check((slots[1L] as Leaf).node === node && (slots[2L] as Read).count() == 15L)
+    rebound(leaf, Leaf(Node(71L), 9L), slots)
+    gcCollect()
+    check((slots[0L] as Leaf).node === node && (slots[2L] as Leaf).node === node)
+    check((slots[1L] as Leaf).n == 9L)
+    dynamic(slots, leaf)
+    gcCollect()
+    check((slots[0L] as Leaf).node === node)
+    var i = 0L
+    while (i < 3L) {
+        val current = slots[i + i + 1L] as Leaf
+        check(current.n == i && current.node.n == i)
+        if (i > 0L) check((slots[i + i] as Leaf).n == i - 1L)
+        i += 1L
+    }
+    zero(slots)
+    check(calls == 2L && slots[0L] is Empty && slots[1L] is Empty)
+    println("snapshot boxing")
+}

@@ -22,12 +22,14 @@ enum Code: Long { Answer = 42L }
     values[5L] = foreignBox(foreignValue)
     values[6L] = foreignValue
     val anotherEmpty: Any = Empty()
-    if (values[3L] === anotherEmpty || values[5L] === values[6L]) {
+    val saved = values[5L]
+    if (!(anotherEmpty is Empty) || !(values[3L] is Empty)) {
         throw IllegalStateException()
     }
     var i = 0L
     while (i < 8L) {
         gcCollect()
+        if (values[5L] !== saved) throw IllegalStateException()
         val first = values[0L] as Pair
         val packed = values[1L] as Packed
         val exact = values[2L] as Code
