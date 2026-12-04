@@ -10,7 +10,7 @@ type CallSite = (mir::BlockId, usize);
 #[derive(Default)]
 struct Binding {
     definitions: usize,
-    block: Option<mir::BlockId>,
+    definition: Option<CallSite>,
     copy: Option<mir::LocalId>,
     produced: bool,
 }
@@ -77,8 +77,13 @@ impl Plan {
         }
         let edges = block_edges(&function.body);
         let cyclic = cyclic_nodes(&edges);
+        for param in &function.params {
+            if let Some(binding) = bindings.get_mut(&param.local) {
+                binding.definitions += 1;
+            }
+        }
         for (block_id, block) in function.body.blocks.iter() {
-            for statement in &block.statements {
+            for (position, statement) in block.statements.iter().enumerate() {
                 let (id, init) = match &statement.kind {
                     mir::StatementKind::Call(mir::CallEffect::Value { destination, .. }) => {
                         (*destination, None)
@@ -89,7 +94,7 @@ impl Plan {
                 };
                 if let Some(binding) = bindings.get_mut(&id) {
                     binding.definitions += 1;
-                    binding.block = Some(block_id);
+                    binding.definition = Some((block_id, position));
                     if let Some(mir::ExprKind::Local(source)) = init.map(|e| &e.kind) {
                         binding.copy = Some(*source);
                     }
@@ -105,8 +110,13 @@ impl Plan {
                 }
             }
         }
+        let iteration_locals = iteration_locals(&function.body, &bindings, &cyclic);
         for (id, b) in &bindings {
-            if b.definitions == 1 && !cyclic[index(b.block.unwrap())] {
+            if b.definitions == 1
+                && b.definition.is_some_and(|(block, _)| {
+                    !cyclic[index(block)] || iteration_locals.contains_key(id)
+                })
+            {
                 plan.fresh.insert(*id);
             }
         }
@@ -132,7 +142,8 @@ impl Plan {
                 plan.aliases.insert(id, root);
             }
         }
-        plan.consumed = last_uses::analyze(&plan, &function.body, &edges, &cyclic);
+        plan.consumed =
+            last_uses::analyze(&plan, &function.body, &edges, &cyclic, &iteration_locals);
         let indirect = match signature.result() {
             lir::AbiReturn::Indirect(result) if !result.scan().contains_reference() => true,
             lir::AbiReturn::Direct(lir::AbiDirectValue::DirectParts(parts))
@@ -159,13 +170,14 @@ impl Plan {
         let candidates: HashSet<_> = returns.iter().flatten().flatten().copied().collect();
         for root in candidates {
             if !plan.fresh.contains(&root)
+                || iteration_locals.contains_key(&root)
                 || !bindings[&root].produced
                 || function.body.locals[root].ty != function.return_ty
             {
                 continue;
             }
             let mut seen = HashSet::new();
-            let mut pending = vec![index(bindings[&root].block.unwrap())];
+            let mut pending = vec![index(bindings[&root].definition.unwrap().0)];
             let mut eligible = true;
             while let Some(block) = pending.pop() {
                 if !seen.insert(block) {
@@ -227,4 +239,41 @@ impl Plan {
         }
         (results, args)
     }
+}
+
+/// A loop-local slot can be reused at the next definition if every observation
+/// follows that definition in the same block, including uses on exceptional paths.
+fn iteration_locals(
+    body: &mir::Body,
+    bindings: &HashMap<mir::LocalId, Binding>,
+    cyclic: &[bool],
+) -> HashMap<mir::LocalId, CallSite> {
+    let mut locals: HashMap<_, _> = bindings
+        .iter()
+        .filter_map(|(&id, b)| {
+            let site = b.definition?;
+            (b.definitions == 1 && cyclic[index(site.0)]).then_some((id, site))
+        })
+        .collect();
+    if locals.is_empty() {
+        return locals;
+    }
+    for (block_id, block) in body.blocks.iter() {
+        let mut observe = |expr: &mir::Expr, position| {
+            if let mir::ExprKind::Local(id) = expr.kind
+                && locals
+                    .get(&id)
+                    .is_some_and(|&(owner, def)| owner != block_id || position <= def)
+            {
+                locals.remove(&id);
+            }
+        };
+        for (position, stmt) in block.statements.iter().enumerate() {
+            mir::visit_statement_exprs(stmt, &mut |expr| observe(expr, position));
+        }
+        mir::visit_terminator_exprs(&block.terminator, &mut |expr| {
+            observe(expr, block.statements.len())
+        });
+    }
+    locals
 }

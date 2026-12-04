@@ -7,6 +7,7 @@ pub(super) fn analyze(
     body: &mir::Body,
     edges: &[Vec<usize>],
     cyclic: &[bool],
+    iteration_locals: &HashMap<mir::LocalId, CallSite>,
 ) -> HashMap<CallSite, Vec<mir::LocalId>> {
     // Keep only the last read in each block. A repeated argument, or a read
     // in an indirect target or another operand, still observes the same slot.
@@ -84,7 +85,7 @@ pub(super) fn analyze(
         }
         for (block, last) in reads {
             if let Some(position) = last
-                && !cyclic[index(block)]
+                && (!cyclic[index(block)] || iteration_locals.contains_key(&root))
                 && !used_later.contains(&index(block))
             {
                 result.entry((block, position)).or_default().push(root);
