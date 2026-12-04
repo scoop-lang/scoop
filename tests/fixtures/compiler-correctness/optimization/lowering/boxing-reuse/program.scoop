@@ -51,6 +51,23 @@ fun zero(slots: MutableArray<Any>) {
     slots[0L] = empty()
     slots[1L] = empty()
 }
+fun lazy(p: Leaf, slots: MutableArray<Any>, n: Long) {
+    var i = 0L
+    while (i < n) {
+        if (i > 0L) {
+            slots[i] = p
+            if (i == 1L) gcCollect()
+        }
+        i += 1L
+    }
+}
+fun lazyEmpty(slots: MutableArray<Any>, n: Long) {
+    var i = 0L
+    while (i < n) {
+        slots[i] = empty()
+        i += 1L
+    }
+}
 fun main() {
     val slots = MutableArray<Any>(6L) { _ -> 0 }
     val node = Node(79L)
@@ -77,5 +94,13 @@ fun main() {
     }
     zero(slots)
     check(calls == 2L && slots[0L] is Empty && slots[1L] is Empty)
+    lazy(leaf, slots, 0L)
+    check(slots[1L] is Empty)
+    lazy(leaf, slots, 5L)
+    check((slots[1L] as Leaf).node === node && (slots[4L] as Leaf).node === node)
+    lazyEmpty(slots, 0L)
+    check(calls == 2L)
+    lazyEmpty(slots, 5L)
+    check(calls == 7L && slots[4L] is Empty)
     println("snapshot boxing")
 }
