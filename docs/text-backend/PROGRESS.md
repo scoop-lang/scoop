@@ -76,6 +76,46 @@ Linux 快捷键字符比较改为共享的完整 casefold 后 NFC；状态和字
 
 共享 Unicode 单独消费约 0.82 MiB；字符集消费者当前仍保留该 Cone 的完整静态表，成品约 5 MiB。没有假定迁入 Scoop 自动消除所有未调用表，也没有为此次迁移新增通用 DCE 或 runtime primitive。原始测量、链接记录和构建日志位于仓库外 `scoop-work/text-backend-scoop`，这里只保留范围与结果。
 
+## 与原 Rust 后端的本地对照
+
+2026-12-06 补测。基线采用本地仍保留的 `0.0.0-dev.local.20261204210013161748` 安装资源：encoding_rs 0.8.42、`scoop_text_backend 0.1.0; Apple ICU`，IDNA／分段／列宽报告 Unicode 17.0.0。新版本为当前 Scoop／Unicode 18 实现。两版使用同一 Scoop 编译器、相同 core／std／platform 与同一份 runtime，均为本机 ARM64 release；旧 archive 直接复用，不为比较重新构建 Rust。
+
+每个程序先执行一次相同操作预热，再执行固定批量；五轮交替先后顺序、各自新进程，报告时间中位数。没有在测量时并行构建或并行跑其他基准。Unicode 组合对照改用两版都存在的 `scoop.charset.unicodeCasefold` 与 `normalizeNfc`，因此此项的程序大小包含 charset Cone，与上节单独消费共享 Unicode 的 0.82 MiB 不是相同依赖集合。
+
+原 macOS NFC／大小写及 IDNA 使用系统 ICU／Core Foundation，因此这里比较的是原后端的实际集成路径，不代表其他平台纯 Rust ICU4X 的结果。Unicode 17 → 18 也包含数据和规则演进，不把结果归为单纯语言差异。
+
+| 工作负载 | 每轮输入字节 × 次数 | 原后端 | Scoop 后端 | 新／旧耗时 |
+| --- | ---: | ---: | ---: | ---: |
+| GB18030 → UTF-8 增量流 | 27,648 × 128 | 57.96 ms | 58.70 ms | 1.013 |
+| 完整 casefold 后 NFC | 4,608 × 512 | 54.25 ms | 199.43 ms | 3.676 |
+| 五字典混合文字分词 | 10,944 × 128 | 24.20 ms | 40.70 ms | 1.682 |
+| 完整文本列宽 | 4,864 × 4096 | 62.20 ms | 270.52 ms | 4.349 |
+| IDNA parse，五种域名 | 100 × 8192 | 60.30 ms | 119.65 ms | 1.984 |
+| Punycode 编码／解码，五种标签 | 49 × 8192 | 18.65 ms | 12.23 ms | 0.656 |
+| 完整列宽加 readline viewport | 4,864 × 256 | 4745.22 ms | 85.41 ms | 0.018 |
+
+编码流基本持平，Punycode 耗时下降约 34%；NFC／casefold、词分段、完整列宽和 IDNA 分别为原耗时的约 3.68、1.68、4.35 和 1.98 倍，存在明确回退。完整 readline 负载由 4,745.22 ms 降为 85.41 ms，约快 55.6 倍。
+
+为分开 renderer 与后端的影响，另用同一份当前 readline 源码、保留原 charset／Rust 后端重建一份 `.slib`。其相同负载为 464.90 ms：线性 renderer 扫描本身约改善 10.2 倍；在相同 renderer 下，新文本后端集成路径再改善约 5.44 倍。这仍包含 charset 的 graphemes 包装、标量宽度 FFI 和数据版本变化，不能当作 Rust 分段内核与 Scoop 分段内核的纯计算比较。
+
+额外探针对两版逐项比较完整编码 byte 序列、规范化字符串、字素／词边界位置、IDNA ASCII／Unicode、Punycode 结果、渲染行及光标，共 20 行输出相同；七项计时 checksum 也相同。输入为已有字符与有效名称，该核对不替代 Unicode 18 标准语料测试。
+
+| 工作负载 | GC 分配 MiB，原／新 | 峰值 RSS MiB，原／新 | executable MiB，原／新 |
+| --- | ---: | ---: | ---: |
+| GB18030 → UTF-8 增量流 | 0.20／0.21 | 3.83／4.80 | 0.77／5.07 |
+| 完整 casefold 后 NFC | 16.91／34.84 | 7.44／6.02 | 0.49／4.96 |
+| 五字典混合文字分词 | 24.96／41.69 | 5.92／7.78 | 4.19／4.96 |
+| 完整文本列宽 | 0.00／32.28 | 2.89／4.64 | 0.50／4.91 |
+| IDNA parse，五种域名 | 14.12／120.31 | 4.41／5.78 | 0.42／1.17 |
+| Punycode 编码／解码，五种标签 | 11.75／17.94 | 4.05／4.23 | 0.44／1.01 |
+| 完整列宽加 readline viewport | 89.23／110.17 | 28.59／25.56 | 4.47／5.23 |
+
+GC 分配只记录 Scoop heap，原后端的 Rust／CF／ICU native 分配不在这一计数器内，因此不能把此列当成两版总分配量。峰值 RSS 包含两边进程的全部 resident 内存，取五次最大值。完整宽度 API 在原版本没有 GC 分配，新版本的字符快照产生 32.28 MiB GC 分配；IDNA 新实现也增加了较多 managed 中间结果，后续应结合热点 profile 减少重复扫描、快照、String 和数组构造。
+
+字符集的普通消费者成品体积明显增加；新库目前保留完整静态表。已有值类型与扁平数组优势不能代替热点及静态数据选择的实测。性能回退已如实记录，本次补测没有把额外优化或新 runtime primitive 扩展进来。
+
+原始输入 Cone、预热代码、五轮 JSON／日志与三组程序位于仓库外 `scoop-work/text-backend-comparison`。基准输入沿用上节的 codec、Unicode、words 和 readline；完整宽度使用相同 readline 字符串，IDNA 每轮处理 `bücher.example`、`例え.テスト`、`παράδειγμα.δοκιμή`、`مثال.إختبار`、`www.example.com`，Punycode 每轮对 `bücher`、`例え`、`παράδειγμα`、`mañana`、`日本語` 做编码／解码。
+
 ## 环境和范围
 
 本地验证使用 macOS ARM64、配套安装的 Scoop 工具链和预编译 sysroot。纯 Scoop 迁移只要求本地验证；不执行跨平台矩阵。依赖下载使用用户指定代理，复用 `~/repos/scoop-dep`，固定标准数据和采用的参考源码保留为维护输入，退役 Cargo 归档已清理。
