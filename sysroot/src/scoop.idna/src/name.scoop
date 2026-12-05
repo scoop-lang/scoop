@@ -1,29 +1,6 @@
 package scoop.idna
 
-@CLayout private struct NativeIdnaName(
-    val ascii: Ptr<Byte>?, val unicode: Ptr<Byte>?, val asciiSize: Long, val unicodeSize: Long,
-    val code: Int, val label: Long
-)
-
 internal fun parseIdna(text: String): IdnaName {
-    val bytes = text.toByteArray()
-    @Unsafe {
-        val result = bytes.withDataPointer { data, count -> @Unsafe { return@withDataPointer nativeParse(data, count) } }
-        if (result.code != 0) {
-            throw IdnaException("IDNA parse", failureKind(result.code),
-                None, String.fromCString(nativeMessage(result.code)),
-                if (result.label < 0L) None else Some(result.label))
-        }
-        try {
-            val ascii = Array<Byte>(result.asciiSize) { index -> @Unsafe { return@Array result.ascii!!.load(index) } }
-            val unicode = Array<Byte>(result.unicodeSize) { index -> @Unsafe { return@Array result.unicode!!.load(index) } }
-            return IdnaName(String.fromUtf8(ascii), String.fromUtf8(unicode))
-        } finally {
-            idnaUnicodeFree(result.ascii, result.asciiSize)
-            idnaUnicodeFree(result.unicode, result.unicodeSize)
-        }
-    }
+    val forms = convertIdnaName(text, IdnaInputKind.Domain, "IDNA parse")
+    return IdnaName(forms.ascii, forms.unicode)
 }
-
-@Extern(name = "scoop_idna_parse") private fun nativeParse(data: Ptr<Byte>, count: Long): NativeIdnaName
-@Extern(name = "scoop_idna_message") private fun nativeMessage(code: Int): Ptr<Byte>

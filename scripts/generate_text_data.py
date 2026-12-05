@@ -5,6 +5,7 @@ import argparse
 from pathlib import Path
 
 from text_data.encoding import generate_encoding
+from text_data.idna import generate_idna
 from text_data.segmenter import generate_segmenter
 from text_data.unicode import generate_unicode
 from text_data.width import generate_width
@@ -17,7 +18,9 @@ def main():
     parser.add_argument("--sysroot", type=Path, default=ROOT / "sysroot")
     parser.add_argument("--ucd-dir", type=Path)
     parser.add_argument(
-        "--component", choices=("unicode", "encoding", "segmenter", "width", "all"), default="all"
+        "--component",
+        choices=("unicode", "encoding", "segmenter", "width", "idna", "all"),
+        default="all",
     )
     args = parser.parse_args()
     source = args.ucd_dir or args.sysroot / "vendor/text_backend/unicode"
@@ -36,6 +39,10 @@ def main():
     if args.component in ("width", "all"):
         generate_width(
             args.sysroot / "vendor/text_backend/width", source, args.sysroot / "src/scoop.charset"
+        )
+    if args.component in ("idna", "all"):
+        generate_idna(
+            args.sysroot / "vendor/text_backend/idna", source, args.sysroot / "src/scoop.idna"
         )
 
 

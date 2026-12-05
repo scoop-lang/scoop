@@ -1,0 +1,63 @@
+package scoop.idna
+
+import scoop.text.*
+
+internal enum IdnaInputKind {
+    Domain, Label
+}
+
+internal struct IdnaForms(val ascii: String, val unicode: String)
+
+internal fun convertIdnaName(text: String, kind: IdnaInputKind, operation: String): IdnaForms {
+    if (kind == IdnaInputKind.Domain && (text == "." || text == "。" || text == "．" || text == "｡"))
+        return IdnaForms(".", ".")
+    val mapped = mapIdna(text, operation)
+    val parts = mapped.split('.')
+    if (kind == IdnaInputKind.Label && parts.size != 1L)
+        failIdna(IdnaFailureKind.InvalidLabel, operation, 0L, "label contains a domain separator")
+    val rooted = parts.size > 1L && parts[parts.size - 1L].byteLength == 0L
+    val count = parts.size - (if (rooted) 1L else 0L)
+    if (count == 0L) failIdna(IdnaFailureKind.InvalidLabel, operation, 0L, "empty domain")
+    val labels = ArrayList<IdnaLabel>()
+    var wireLength = 1L
+    var bidi = false
+    var index = 0L
+    while (index < count) {
+        val label = makeIdnaLabel(parts[index], operation, index)
+        labels.add(label)
+        wireLength += 1L + label.ascii.byteLength
+        if (wireLength > 255L)
+            failIdna(
+                IdnaFailureKind.NameTooLong,
+                operation,
+                index,
+                "domain exceeds 255 DNS wire bytes"
+            )
+        if (label.rtl) bidi = true
+        index += 1L
+    }
+    if (bidi) {
+        index = 0L
+        while (index < labels.size) {
+            checkIdnaBidi(labels[index], operation, index);
+            index += 1L
+        }
+    }
+    val ascii = StringBuilder()
+    val unicode = StringBuilder()
+    index = 0L
+    while (index < labels.size) {
+        if (index > 0L) {
+            ascii.append('.');
+            unicode.append('.')
+        }
+        ascii.append(labels[index].ascii)
+        unicode.append(labels[index].unicode)
+        index += 1L
+    }
+    if (rooted) {
+        ascii.append('.');
+        unicode.append('.')
+    }
+    return IdnaForms(ascii.toString(), unicode.toString())
+}

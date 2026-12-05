@@ -10,7 +10,8 @@ Unicode 基线按用户后续要求升级为 18.0.0，配套分段来源 ICU4X 2
 - 原始 Punycode：Scoop RFC 3492 codec 已实现并通过本地验证。
 - 编码：全部 43 个 canonical name 的标准 codec、BOM、增量调度和公开入口已迁入 Scoop。
 - 分段／列宽：Unicode 18 的字素、五份字典词分段和完整上下文列宽已迁入 Scoop。
-- IDNA 域名、窗口 Linux 比较和旧后端退出：尚未完成。
+- IDNA 域名：Unicode 18 的 UTS #46、ContextJ、域名级 Bidi 和 DNS 长度已迁入 Scoop。
+- 窗口 Linux 比较和旧后端退出：尚未完成。
 
 ## 第一项：共享 Unicode
 
@@ -41,6 +42,14 @@ decoder、encoder、BOM 头、重消费字节、单／双标量及待输出字�
 CJ 保留 Char16 trie，其他四份字典保留上游的 ZeroTrieSimpleAscii 和排序字母表，未展开为对象树。候选回退同时恢复字符与字素位置；字典前缀在 EOF 仍返回最后边界。分段表与字典共 3,198,829 字节，列宽表／属性 42,112 字节。生成器只读取固定字面量及原始 UCD，不编译 Rust exporter。
 
 本地静态检查、生成器 10 项单测及 charset 36／36 项 release 测试通过。覆盖 Unicode 18 的 853 条 GraphemeBreakTest、1,944 条 WordBreakTest、ICU4X 99 条字典语料、回退／无匹配／前缀及补充平面、216 条上游列宽向量和 3,963 条完整 emoji。移动加 minor GC 的字典回退与终端前缀测试 1／1 通过。charset 已移除全部文本 native 依赖并构建生产 `.slib`；readline 本地消费这一预编译产物，40 项 release 测试通过（包含真实 PTY 编辑、模式恢复及挂起／恢复），0 失败；6 个由 PTY 父测试启动的子测试在顶层标记 ignored。其静态检查与生产 `.slib` 构建通过。
+
+## 第五项：UTS #46 域名
+
+域名处理已统一为普通 Scoop／Unicode 18。固定映射和标量池共 225,804 字节，4007 个独立映射；使用共享 NFC、CCC、Bidi／Joining 属性。STD3 在 NFC 后验证，允许等号与 overlay 规范组合为 UTS #46 合法符号。A-label 解码、NFC、规范往返、ContextJ 与整个域名的 Bidi 都保留实际错误类别及已知标签索引。
+
+标签与标量记录使用值类型数组；同一验证后的标量属性复用于 ContextJ 与 Bidi，普通 NFC 标签不重复规范化。一次处理生成 ASCII／Unicode 两种表示，IDNA 不再有 native handle、输出分配／释放或文本 archive 声明。
+
+生成器 12 项单测、IDNA 17／17 项 release 测试通过，覆盖 6,394 条 Unicode 18 IdnaTestV2，跳过 2 条 core String 不能表示的未配对 surrogate；根域及尾根点采用既定 DNS wire 长度合同。移动加 minor GC 的标签数组与双结果测试 1／1 通过。生产 `.slib` 已构建，URL 消费新预编译 IDNA 的静态检查和 22／22 项测试通过。
 
 ## 环境和范围
 

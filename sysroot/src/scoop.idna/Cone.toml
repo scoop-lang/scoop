@@ -7,18 +7,7 @@ kind = "library"
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
 "scoop:scoop.std" = "0.1.0"
+"scoop:scoop.text.backend" = "0.1.0"
 [test-dependencies]
 "scoop:scoop.platform" = "0.1.0"
 "scoop:scoop.test" = "0.1.0"
-[native]
-include = [
-    {sysroot = "include"},
-]
-[[native.libraries]]
-name = "scoop_text_backend"
-kind = "static"
-
-[[native.libraries]]
-name = "icucore"
-kind = "dynamic"
-when = { os = "darwin" }

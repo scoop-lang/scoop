@@ -1,0 +1,43 @@
+package scoop.idna
+
+import scoop.text.backend.normalizeNfc
+
+internal fun mapIdna(text: String, operation: String): String {
+    val result = StringBuilder()
+    var label = 0L
+    for (character in text) {
+        when (idnaProperty(character).mapping) {
+            case Ignored -> continue
+            case Disallowed ->
+                failIdna(
+                    IdnaFailureKind.Disallowed,
+                    operation,
+                    label,
+                    "character is disallowed by UTS 46"
+                )
+
+            case Mapped(val offset, val count) -> {
+                var index = 0L
+                while (index < count) {
+                    val mapped = idnaMappingScalar(offset + index)
+                    result.append(mapped)
+                    if (mapped == '.') label += 1L
+                    index += 1L
+                }
+            }
+
+            else -> {
+                result.append(character)
+                if (character == '.') label += 1L
+            }
+        }
+    }
+    return normalizeNfc(result.toString())
+}
+
+internal fun failIdna(
+    kind: IdnaFailureKind,
+    operation: String,
+    label: Long,
+    detail: String
+): Nothing = throw IdnaException(operation, kind, None, detail, Some(label))

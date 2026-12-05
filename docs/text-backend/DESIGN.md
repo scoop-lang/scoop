@@ -212,8 +212,8 @@ UTS #46 处理流程：
 1. 按固定映射表处理 valid／mapped／ignored／deviation／disallowed 状态及 STD3 条件；non-transitional 不折掉 deviation 字符。
 2. 执行 NFC，确定标签分隔和可选末尾根点；处理既有单个根分隔符的独立根域入口。
 3. 对普通标签和解码的 A-label 执行相同有效性检查，包括开头组合标记、连字符、ContextJ 和 NFC 条件。A-label 必须能往返为规范的有效编码，不接受仅解码出 ASCII 的伪 A-label。
-4. 若域名中存在 RTL 标签，按 RFC 5893 检查整个域名各标签；检查末尾规则及 EN／AN 混用，不能只检查当前非 ASCII 标签。
-5. 从通过检查的 U-label 构造小写 A-label，检查每标签 63 字节和 DNS wire 长度 `1 + Σ(1 + labelBytes) <= 255`。尾点不作为额外普通标签计长。
+4. 从通过标签检查的 U-label 构造小写 A-label，检查每标签 63 字节和 DNS wire 长度 `1 + Σ(1 + labelBytes) <= 255`。尾点不作为额外普通标签计长。
+5. 若域名中存在 RTL 标签，按 RFC 5893 检查整个域名各标签；检查末尾规则及 EN／AN 混用，不能只检查当前非 ASCII 标签。
 6. 一次得到拥有独立生命周期的 ascii／unicode。`parse` 和单一表示入口共用这条转换逻辑。
 
 不附加 ContextO、混淆检测或注册政策。非法域名是 `IdnaException`，OrNone 只转换正常格式失败。实际失败类别和已知标签索引用 typed 结果表达，没有 native 后端原码时 `code = None`；不复现 Rust 的内部错误数值或为了保留旧未知位置而丢弃已知位置。

@@ -9,6 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from text_data.encoding import pack_forward, read_index, reverse_index
+from text_data.idna import conformance_records, escaped_column
 from text_data.literals import byte_literals, byte_pages, numeric_tables, rust_string
 from text_data.unicode import (
     apply_enum,
@@ -96,6 +97,35 @@ class UpstreamLiteralTests(unittest.TestCase):
         page = struct.unpack_from("<H", packed, (0x1F600 >> 8) * 2)[0]
         self.assertEqual(7, packed[8704 + page * 256])
         self.assertEqual(0, struct.unpack_from("<H", packed, 2)[0])
+
+
+class IdnaDataTests(unittest.TestCase):
+    def test_escaped_columns_preserve_scalars_and_skip_only_unpaired_surrogates(self):
+        self.assertEqual("A😀\0", escaped_column(r"A\uD83D\uDE00\u0000"))
+        self.assertEqual("😀", escaped_column(r"\x{1F600}"))
+        self.assertEqual("", escaped_column('""'))
+        for source in (r"\uD800", r"\uDC00", r"\uD800a"):
+            self.assertIsNone(escaped_column(source))
+
+    def test_selected_profile_uses_ascii_status_and_explicit_root_exception(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary) / "IdnaTestV2.txt"
+            source.write_text(
+                'X; x; []; x; []\n。; 。; [A4_2]; .; [A4_2]\n""; ""; []; ""; [A4_2]\n\\uD800; ; [P1]; ;\n'
+                "a.b.; ; []; ; [A4_2]\na..b.; ; []; ; [A4_2]\n"
+            )
+            records, skipped = conformance_records(source)
+            self.assertEqual(
+                [
+                    "58;78;78;0",
+                    "3002;2E;2E;0",
+                    ";;;1",
+                    "61 2E 62 2E;61 2E 62 2E;61 2E 62 2E;0",
+                    "61 2E 2E 62 2E;;;1",
+                ],
+                records,
+            )
+            self.assertEqual(1, skipped)
 
 
 if __name__ == "__main__":

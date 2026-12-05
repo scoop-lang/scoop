@@ -3,7 +3,10 @@ sysroot/vendor/text_backend/unicode/SpecialCasing.txt whitespace=-blank-at-eof
 
 # Embedded tables are bytes, including tables that happen to contain no NUL.
 sysroot/src/scoop.charset/src/data/**/*.bin binary
+sysroot/src/scoop.idna/src/data/*.bin binary
 
 # Keep the original whitespace in the official Unicode test headers.
 sysroot/src/scoop.charset/tests/data/GraphemeBreakTest.txt whitespace=-blank-at-eol
 sysroot/src/scoop.charset/tests/data/WordBreakTest.txt whitespace=-blank-at-eol
+sysroot/vendor/text_backend/idna/IdnaMappingTable.txt whitespace=-blank-at-eof
+sysroot/vendor/text_backend/idna/IdnaTestV2.txt whitespace=-blank-at-eol
