@@ -133,7 +133,7 @@ impl Lowerer {
         Some(self.constant_expression(
             value,
             result_type,
-            hir::StringConstantOwner::CurrentDefinition,
+            hir::ConstantObjectOwner::CurrentDefinition,
             span,
             self.expression_origin(span),
         ))
@@ -191,7 +191,7 @@ impl Lowerer {
                 };
                 hir::ExprKind::StringLiteral {
                     value,
-                    owner: hir::StringConstantOwner::CurrentDefinition,
+                    owner: hir::ConstantObjectOwner::CurrentDefinition,
                 }
             }
             _ => unreachable!("only file input intrinsics are normalized here"),

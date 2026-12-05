@@ -370,7 +370,7 @@ impl Harness {
                         vec![expr(
                             hir::ExprKind::StringLiteral {
                                 value: "\n".to_string(),
-                                owner: hir::StringConstantOwner::CurrentDefinition,
+                                owner: hir::ConstantObjectOwner::CurrentDefinition,
                             },
                             string,
                         )],

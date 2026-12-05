@@ -1304,6 +1304,7 @@ base class的全部constructor body与初始化项先于derived自有字段。�
 - tuple／Unit 字面量、无 payload 的 enum variant 值、已有常量引用及 11.19 intrinsic 的结果可形成聚合常量。对常量 struct 的真实字段和 tuple 位置元素读取也是常量表达式，不执行 computed getter。Option 的 `?:` 和 `when` 模式解包可继续求值：复用第 5、7 章的类型、匹配与穷尽性规则，pattern binding 是对应常量，guard 与分支结果必须属于本节表达式集合。分支体不增加普通语句、循环或函数解释执行。各分支照常检查合法性，常量运算只求值选中分支；其中的编译期输入 intrinsic 仍按 11.19 在定义处展开。
 - 类型能够表示常量，不代表任意产生该类型的表达式都能编译期求值。本版不求值普通构造调用，包括 struct 主／次构造和带 payload 的 enum variant 构造；不展开其默认实参，即使全部实参恰好为常量也不例外。`env` 直接产生 Some／None 常量，include 系列直接产生相应静态数据，不通过源码构造器执行得到结果；这不使源码 `Some(...)` 或 `S(...)` 成为常量表达式。本版也不执行任意用户函数。除上述封闭操作外，函数/方法调用（包括 `toString`）、computed getter、普通 class／数组对象分配、`throw` 及挂起调用都不是常量表达式。不能跳过构造器的副作用、校验或异常，仅按字段拼出结果。`const val` 不生成需要在程序启动或单例首次访问时执行的 runtime initializer；位于 `object` / `companion object` 中的 `const val` 引用本身不触发单例初始化。这是当前求值表达式集合的边界，不是对 struct、tuple 或其他结果类型施加永久禁令。本次不新增 struct／enum 字面量语法；现有构造语法见 4.1.1、4.2。
 - 导出的 `const val` 的类型和值属于 `.slib` 接口，下游 Cone 在编译期直接使用；值变化使依赖该值的编译缓存失效。const 没有 getter 或可寻址 storage，`addressOf(const)` 非法；可见性按声明检查，不因常量求值而绕过。
+- `includeBytes` 产生的常量保留精确的不可变 `Array<Byte>` 类型和完整八位数据，包括零与非 UTF-8 byte；本地及跨 Cone 的 const 读取使用静态对象引用，不重新读取文件、分配数组或执行初始化 getter。对象 identity 遵守本节的常量对象规则；其他普通数组构造仍不属于 const 表达式。
 - 值相同的 const object，其运行期 identity 不保证一定相同，也不保证一定不同。不同泛型特化及泛型类 companion 中的常量实体仍各自独立；编译器可以在不改变类型、值及其他规定行为的前提下共享底层存储，是否合并只是内部优化策略，不影响程序是否合法。
 
 #### 9.1.3 `object`、companion、nested declaration与全局初始化

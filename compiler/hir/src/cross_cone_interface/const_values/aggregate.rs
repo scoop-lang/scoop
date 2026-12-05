@@ -12,6 +12,7 @@ pub use decoded::DecodedValueConstantV1;
 pub enum CanonicalValueConstantV1 {
     Scalar(CanonicalConstValueV1),
     Unit,
+    ByteArray(Vec<u8>),
     Tuple(Vec<Self>),
     Struct(Vec<Self>),
     Enum {
@@ -31,6 +32,11 @@ impl WireEncode for CanonicalValueConstantV1 {
         match self {
             Self::Scalar(value) => value.encode(encoder),
             Self::Unit => encode_header(encoder, 6, 1),
+            Self::ByteArray(bytes) => {
+                encode_header(encoder, 10, 2)?;
+                encoder.field(1)?;
+                encoder.bytes(bytes)
+            }
             Self::Tuple(elements) => encode_elements(encoder, 7, elements),
             Self::Struct(fields) => encode_elements(encoder, 8, fields),
             Self::Enum { variant, fields } => encode_variant(encoder, variant, fields),

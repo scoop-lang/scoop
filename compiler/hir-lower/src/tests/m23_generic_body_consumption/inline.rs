@@ -154,7 +154,7 @@ fn ordinary_inline_bodies_keep_construction_field_writes_and_strings() {
                 .unwrap();
             assert_eq!(strings.len(), 1);
             assert_eq!(strings[0].1, "counter");
-            assert_eq!(strings[0].2, hir::StringConstantOwner::CurrentDefinition);
+            assert_eq!(strings[0].2, hir::ConstantObjectOwner::CurrentDefinition);
             assert!(
                 local
                     .imported_inline_bodies

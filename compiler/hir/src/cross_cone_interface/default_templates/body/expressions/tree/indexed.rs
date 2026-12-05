@@ -12,8 +12,8 @@ use crate::{
     DefaultConstructorRefV1, DefaultEnumVariantFieldRefV1, DefaultEnumVariantRefV1,
     DefaultFieldRefV1, DefaultForeignCallbackOperationV1, DefaultIntegerKindV1,
     DefaultIntegerOperationV1, DefaultLexicalCallableIndexError, DefaultMethodCalleeV1,
-    DefaultPlaceIndexError, DefaultPrimitiveBinaryKindV1, DefaultPrimitiveUnaryKindV1,
-    DefaultStringOwnerV1, DefaultUnaryOperatorV1, IndexedDefaultAnonymousFunctionV1,
+    DefaultObjectOwnerV1, DefaultPlaceIndexError, DefaultPrimitiveBinaryKindV1,
+    DefaultPrimitiveUnaryKindV1, DefaultUnaryOperatorV1, IndexedDefaultAnonymousFunctionV1,
     IndexedDefaultLambdaV1, IndexedDefaultPlaceV1, TemplateLocalIndexResolver,
 };
 
@@ -33,10 +33,14 @@ enum IndexedDefaultExpressionKindV1<'a> {
         diagnostic: &'a crate::ContextDiagnostic,
     },
     ByteArrayLiteral(&'a [u8]),
+    ByteArrayConstant {
+        bytes: &'a [u8],
+        owner: &'a DefaultObjectOwnerV1,
+    },
     EmbeddedFileArrayLiteral(&'a [crate::CompileTimeFile]),
     StringLiteral {
         value: &'a str,
-        owner: &'a DefaultStringOwnerV1,
+        owner: &'a DefaultObjectOwnerV1,
     },
     IntegerLiteral(&'a CanonicalIntegerConstantV1),
     BooleanLiteral(CanonicalBooleanV1),
@@ -292,6 +296,9 @@ impl DefaultExpressionV1 {
             },
             DefaultExpressionKindV1::ByteArrayLiteral(value) => {
                 IndexedDefaultExpressionKindV1::ByteArrayLiteral(value)
+            }
+            DefaultExpressionKindV1::ByteArrayConstant { bytes, owner } => {
+                IndexedDefaultExpressionKindV1::ByteArrayConstant { bytes, owner }
             }
             DefaultExpressionKindV1::EmbeddedFileArrayLiteral(value) => {
                 IndexedDefaultExpressionKindV1::EmbeddedFileArrayLiteral(value)

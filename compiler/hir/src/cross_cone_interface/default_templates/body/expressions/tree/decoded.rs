@@ -11,16 +11,16 @@ use crate::{
     DecodedDefaultCallableDeclarationV1, DecodedDefaultCallableRefV1,
     DecodedDefaultConstructorRefV1, DecodedDefaultEnumVariantFieldRefV1,
     DecodedDefaultEnumVariantRefV1, DecodedDefaultFieldRefV1, DecodedDefaultIntegerOperationV1,
-    DecodedDefaultLambdaV1, DecodedDefaultMethodCalleeV1, DecodedDefaultPlaceV1,
-    DecodedDefaultStringOwnerV1, DecodedExportDefinitionSourceV1, DefaultArrayAccessKindV1,
+    DecodedDefaultLambdaV1, DecodedDefaultMethodCalleeV1, DecodedDefaultObjectOwnerV1,
+    DecodedDefaultPlaceV1, DecodedExportDefinitionSourceV1, DefaultArrayAccessKindV1,
     DefaultBinaryOperatorV1, DefaultCallableRefResolutionError,
     DefaultConstructorRefResolutionError, DefaultConstructorReferenceResolver,
     DefaultEnumVariantFieldRefResolutionError, DefaultEnumVariantRefResolutionError,
     DefaultFieldRefResolutionError, DefaultFieldReferenceResolver,
     DefaultForeignCallbackOperationV1, DefaultIntegerKindV1, DefaultLexicalCallableResolutionError,
     DefaultMethodCalleeResolutionError, DefaultNestedCallableReferenceResolver,
-    DefaultPlaceResolutionError, DefaultPrimitiveBinaryKindV1, DefaultPrimitiveUnaryKindV1,
-    DefaultStringOwnerResolutionError, DefaultUnaryOperatorV1,
+    DefaultObjectOwnerResolutionError, DefaultPlaceResolutionError, DefaultPrimitiveBinaryKindV1,
+    DefaultPrimitiveUnaryKindV1, DefaultUnaryOperatorV1,
 };
 
 use super::super::{DecodedDefaultCallableReferenceV1, DefaultCallableReferenceResolutionError};
@@ -45,11 +45,15 @@ enum DecodedDefaultExpressionKindV1 {
     },
     /// Raw bytes embedded by a compiler input intrinsic.
     ByteArrayLiteral(Vec<u8>),
+    ByteArrayConstant {
+        bytes: Vec<u8>,
+        owner: DecodedDefaultObjectOwnerV1,
+    },
     /// A statically embedded Array<EmbeddedFile> with ordinary struct elements.
     EmbeddedFileArrayLiteral(Vec<crate::CompileTimeFile>),
     StringLiteral {
         value: String,
-        owner: DecodedDefaultStringOwnerV1,
+        owner: DecodedDefaultObjectOwnerV1,
     },
     IntegerLiteral(CanonicalIntegerConstantV1),
     BooleanLiteral(CanonicalBooleanV1),
@@ -326,7 +330,7 @@ pub enum DefaultExpressionResolutionError<E, L> {
         field: u32,
         error: E,
     },
-    StringOwner(DefaultStringOwnerResolutionError<E>),
+    ObjectOwner(DefaultObjectOwnerResolutionError<E>),
     Constructor {
         variant_tag: u64,
         error: DefaultConstructorRefResolutionError<E>,

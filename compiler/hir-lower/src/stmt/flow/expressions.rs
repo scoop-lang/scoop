@@ -117,6 +117,7 @@ impl Flow<'_> {
             E::ContextLookup(_)
             | E::StringLiteral { .. }
             | E::ByteArrayLiteral(_)
+            | E::ByteArrayConstant { .. }
             | E::EmbeddedFileArrayLiteral(_)
             | E::IntegerLiteral(_)
             | E::BoolLiteral(_)

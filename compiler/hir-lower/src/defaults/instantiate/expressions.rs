@@ -72,6 +72,10 @@ impl Lowerer {
             hir::ExprKind::ByteArrayLiteral(bytes) => {
                 hir::ExprKind::ByteArrayLiteral(bytes.clone())
             }
+            hir::ExprKind::ByteArrayConstant { bytes, owner } => hir::ExprKind::ByteArrayConstant {
+                bytes: bytes.clone(),
+                owner: *owner,
+            },
             hir::ExprKind::EmbeddedFileArrayLiteral(files) => {
                 hir::ExprKind::EmbeddedFileArrayLiteral(files.clone())
             }

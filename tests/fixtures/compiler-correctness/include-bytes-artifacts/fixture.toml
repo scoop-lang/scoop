@@ -50,7 +50,7 @@ checks = [{actual = "${consumer.result.observations.child_invocations.length}", 
 name = "run"
 argv = ["${consumer.result.output}"]
 exit = 0
-stdout = "true\ntrue\ntrue\ntrue\ntrue\n"
+stdout = "true\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\n"
 stderr = ""
 
 [[steps]]

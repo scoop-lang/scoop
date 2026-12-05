@@ -184,7 +184,7 @@ impl Lowerer {
                 Some(self.constant_expression(
                     value,
                     ty,
-                    hir::StringConstantOwner::Property(property),
+                    hir::ConstantObjectOwner::Property(property),
                     span,
                     self.expression_origin(span),
                 ))

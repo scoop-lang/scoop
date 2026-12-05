@@ -8,8 +8,8 @@ use crate::{
     DefaultCallableDeclarationV1, DefaultCallableReferenceTargetV1, DefaultCallableReferenceV1,
     DefaultClassConstructorIdV1, DefaultConstructorRefV1, DefaultEnumVariantFieldRefV1,
     DefaultEnumVariantRefV1, DefaultFieldRefV1, DefaultForeignCallbackOperationV1,
-    DefaultIntegerKindV1, DefaultLambdaV1, DefaultMethodCalleeV1, DefaultPlaceV1,
-    DefaultPrimitiveBinaryKindV1, DefaultPrimitiveUnaryKindV1, DefaultStringOwnerV1,
+    DefaultIntegerKindV1, DefaultLambdaV1, DefaultMethodCalleeV1, DefaultObjectOwnerV1,
+    DefaultPlaceV1, DefaultPrimitiveBinaryKindV1, DefaultPrimitiveUnaryKindV1,
     DefaultUnaryOperatorV1,
 };
 
@@ -75,7 +75,7 @@ fn every_expression_variant_keeps_its_frozen_wire_tag() {
     let cases = vec![
         DefaultExpressionKindV1::StringLiteral {
             value: "text".to_owned(),
-            owner: DefaultStringOwnerV1::CurrentInstantiation,
+            owner: DefaultObjectOwnerV1::CurrentInstantiation,
         },
         DefaultExpressionKindV1::IntegerLiteral(CanonicalIntegerConstantV1::Signed32(7)),
         DefaultExpressionKindV1::BooleanLiteral(CanonicalBooleanV1::True),
@@ -276,9 +276,13 @@ fn every_expression_variant_keeps_its_frozen_wire_tag() {
             arguments: vec![unit(&fixture)],
             call_mode: crate::CAbiCallMode::GcLeaf,
         },
+        DefaultExpressionKindV1::ByteArrayConstant {
+            bytes: vec![0, 0xff, 0x80],
+            owner: DefaultObjectOwnerV1::CurrentInstantiation,
+        },
     ];
 
-    assert_eq!(cases.len(), 65);
+    assert_eq!(cases.len(), 66);
     for (index, kind) in cases.into_iter().enumerate() {
         let expected_tag = match index {
             43 => 57,
@@ -291,6 +295,7 @@ fn every_expression_variant_keeps_its_frozen_wire_tag() {
             62 => 78,
             63 => 79,
             64 => 80,
+            65 => 81,
             _ => u64::try_from(index + 1).unwrap(),
         };
         let expression = expression(kind, &fixture);

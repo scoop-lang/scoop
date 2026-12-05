@@ -47,6 +47,8 @@ SCOOP_EXAMPLE_VERSION= scoop run --release .
 
 结果在定义它们的 Cone 编译时确定并嵌入产物，运行时不再读取这些文件或编译环境。库的泛型函数和默认参数也保留定义方编译时取得的值。不要把资源更新当成运行期热加载；需要更新嵌入值时重新构建。相同常量对象是否共享 identity 没有保证。
 
+本例的 `bannerBytes` 使用显式 `Array<Byte>` 类型的 top-level `const val`。也可在 object／companion 中保存 `includeBytes` 的结果；读取常量不执行初始化 getter 或数组分配，普通数组构造仍不能用于 const 初始化。
+
 路径相对调用所在源码的实际目录，而非 shell 当前目录。本例从 `src/main.scoop` 用 `../assets` 到达同一 Cone 中的资源。manifest Cone 的边界是 Cone.toml 所在目录；单文件模式的边界是解析入口 symlink 后的实际文件所在目录。目标路径和解析全部 symlink 后的目标都必须在所属 Cone 内。includeDir 会检查遍历到的每一项，包括未匹配或被排除的条目；exclude 不能绕过越界 symlink 检查。
 
 includeDir 的 include 多项取并集，然后应用 exclude；默认选择全部文件，无隐含 `.gitignore` 或隐藏文件排除。匹配针对目录内完整的相对路径，使用 `/`、区分大小写：

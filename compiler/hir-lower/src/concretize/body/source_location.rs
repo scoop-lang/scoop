@@ -75,7 +75,7 @@ impl Concretizer<'_> {
                     literal(
                         concrete::ExprKind::StringLiteral {
                             value: file_name,
-                            owner: export::StringConstantOwner::CurrentDefinition,
+                            owner: export::ConstantObjectOwner::CurrentDefinition,
                         },
                         string_type,
                     ),
@@ -94,14 +94,14 @@ impl Concretizer<'_> {
                     literal(
                         concrete::ExprKind::StringLiteral {
                             value: function_name,
-                            owner: export::StringConstantOwner::CurrentDefinition,
+                            owner: export::ConstantObjectOwner::CurrentDefinition,
                         },
                         string_type,
                     ),
                     literal(
                         concrete::ExprKind::StringLiteral {
                             value: type_name,
-                            owner: export::StringConstantOwner::CurrentDefinition,
+                            owner: export::ConstantObjectOwner::CurrentDefinition,
                         },
                         string_type,
                     ),

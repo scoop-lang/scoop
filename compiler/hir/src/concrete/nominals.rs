@@ -447,6 +447,7 @@ pub enum HirConstantImage {
     Char(char),
     Float(scoop_identity::FloatConstant),
     String(String),
+    ByteArray(Vec<u8>),
     NullPointer(HirPointerNullKind),
     Enum {
         variant: EnumVariantRef,

@@ -172,7 +172,7 @@ fn exact_alias_and_star_imports_inline_literals_with_split_origins() {
             &label.kind,
             scoop_hir::ExprKind::StringLiteral {
                 value,
-                owner: scoop_hir::StringConstantOwner::CurrentDefinition,
+                owner: scoop_hir::ConstantObjectOwner::CurrentDefinition,
             } if value == "forty-two"
         ));
 

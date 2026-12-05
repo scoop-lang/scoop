@@ -147,11 +147,15 @@ pub enum ExprKind {
     },
     /// Raw bytes embedded by a compiler input intrinsic.
     ByteArrayLiteral(Vec<u8>),
+    ByteArrayConstant {
+        bytes: Vec<u8>,
+        owner: ConstantObjectOwner<scoop_identity::PropertyOwner>,
+    },
     /// A statically embedded Array<EmbeddedFile> with ordinary struct elements.
     EmbeddedFileArrayLiteral(Vec<crate::CompileTimeFile>),
     StringLiteral {
         value: String,
-        owner: StringConstantOwner<scoop_identity::PropertyOwner>,
+        owner: ConstantObjectOwner<scoop_identity::PropertyOwner>,
     },
     /// String bytes of this complete type's persistent identity. The common
     /// exact-type table resolves it before MIR emits an ordinary StringConst.

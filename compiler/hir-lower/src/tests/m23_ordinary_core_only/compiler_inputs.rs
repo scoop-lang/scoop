@@ -1,5 +1,6 @@
 use super::*;
 
+mod constant_bytes;
 mod directories;
 use scoop_hir as hir;
 use std::sync::{Arc, Mutex};
