@@ -172,12 +172,42 @@ charset 36 项测试通过，包含全部 99 条 ICU4X 词典、官方字素／�
 
 共享库 7 项测试通过，包含 20,171 条官方 NFC／100,855 个关系、1,606 条 full casefold 及新增零 CCC 组合／阻挡／前导 nonstarter 断言。长组合段和动态 String 的 moving／minor GC 两项专项通过。charset 3 项 NFC 组合、IDNA 17 项、URL 22 项、readline 41 项测试通过，PTY 子进程入口的 6 项既定忽略保持。原始日志与各轮 JSON 留在仓库外。
 
+## 优化后与原后端的最终对照（2026-12-06）
+
+原调用层直接从保留的安装源码重建，继续链接原 `libscoop_text_backend.a`，没有重编 Rust archive。双方使用本轮相同 Scoop 编译器、core／std／platform、LLVM 22.1.8 和运行时，仅文本库及 readline 实现不同；普通 ARM64 release、相同消费者／预热、五轮交替新进程。原后端为 encoding_rs 0.8.42／Apple ICU／Unicode 17，当前为 Scoop／WHATWG／Unicode 18，数据版本与系统 ICU 的区别仍适用。
+
+| 负载 | 原后端 ms | 当前 Scoop ms | 当前／原 |
+| --- | ---: | ---: | ---: |
+| GB18030 编码流 | 58.33 | 58.91 | 1.010 |
+| 完整 casefold 后 NFC | 53.63 | 58.68 | 1.094 |
+| 五文字词典分词 | 24.69 | 26.03 | 1.054 |
+| 完整列宽 | 62.39 | 61.51 | 0.986 |
+| 五种域名 IDNA parse | 59.60 | 42.66 | 0.716 |
+| 五组 Punycode 往返 | 20.48 | 13.26 | 0.647 |
+| 完整 readline 渲染负载 | 4,743.53 | 64.64 | 0.014 |
+
+编码与列宽基本持平；Unicode 和词典分词仍约慢 9%／5%，已经大幅收敛最初约 3.68／1.68 倍的差距。IDNA 约快 28%，Punycode 约快 35%，完整 readline 约快 73 倍。readline 包含渲染算法演进，不能把这一倍数解释为纯语言收益；最初同类线性 Rust renderer 的额外对照仍见前文。
+
+| 负载 | 原／当前 GC 分配 MiB | 原／当前峰值 RSS MiB | 原／当前成品 MiB |
+| --- | ---: | ---: | ---: |
+| 编码流 | 0.20／0.21 | 3.84／4.42 | 0.77／1.59 |
+| casefold 后 NFC | 16.91／8.71 | 7.44／4.41 | 0.49／0.83 |
+| 词典分词 | 24.96／21.46 | 5.89／5.98 | 4.19／3.62 |
+| 完整列宽 | 0／0 | 2.89／2.95 | 0.50／0.53 |
+| IDNA | 14.12／77.69 | 4.42／4.61 | 0.42／1.07 |
+| Punycode | 11.75／17.94 | 4.06／4.00 | 0.44／0.45 |
+| readline | 89.25／108.15 | 28.62／25.22 | 4.48／4.10 |
+
+GC 计数仍仅包含 Scoop heap，原 Rust／CF／ICU 的 native 分配未计入，不能用该列判断总分配；RSS 包含完整进程，取各次最大值。宽度已消除字符快照分配，成品从约 4.90 MiB 降到约 0.53 MiB；字典消费者也小于原后端。编码和 IDNA 的当前成品仍大于原版本，完整编码映射及不同表表示的空间成本如表保留。
+
+完整编码、规范化、边界、IDNA 两种表示、Punycode 和 readline 输出共 20 行逐项一致，七项 checksum 一致。当前七个成品均无旧文本 C 或 Rust runtime 定义；原 archive／源码仍保留，未通过隐藏输入验收。最终版本经过共享 Unicode 7 项、charset 36 项、IDNA 17 项、URL 22 项和 readline 41 项行为测试，以及定向 moving／minor GC；PTY 的 6 个独立子进程入口按既定规则忽略。原始结果在仓库外 `text-backend-optimization/final-round-v2`，这里只保存概要。
+
 ## 环境和范围
 
 规范化容量实验已撤回：完整 QC 同步计数将分配从 26.17 降至 21.67 MiB，但耗时 59.85 → 62.84 ms；恢复提前退出后的容量估算触发列表扩容，分配收益几乎消失，耗时也未改善。生产实现保留已验证的快速检查和原容量策略，不保留未使用的分解数量位。
 
 本地验证使用 macOS ARM64、配套安装的 Scoop 工具链和预编译 sysroot。纯 Scoop 迁移只要求本地验证；不执行跨平台矩阵。依赖下载使用用户指定代理，复用 `~/repos/scoop-dep`，固定标准数据和采用的参考源码保留为维护输入，退役 Cargo 归档已清理。
 
-迁移验收及旧后端基线使用 `0.0.0-dev.local.20261204210013161748`，编译器版本标识 `1b53927a79ddb5c6377382dee2a373ccea674a16+modified`。优化使用仓库外 `text-backend-optimization/compiler-sysroot` 的更新工具链、LLVM 22.1.8 及重建的目标资源；配套代码生成器已安装。编译期 `includeBytes` 常量闭合的编译器修复已通过 [PR #332](https://github.com/scoop-lang/scoop/pull/332) 合入 main，跨 Cone 接口版本为 96。旧安装资源和原基准程序继续保留用于实际比较。
+迁移验收及最初旧后端基线使用 `0.0.0-dev.local.20261204210013161748`，编译器版本标识 `1b53927a79ddb5c6377382dee2a373ccea674a16+modified`。优化使用仓库外 `text-backend-optimization/compiler-sysroot` 的更新工具链、LLVM 22.1.8 及重建的目标资源；配套代码生成器已安装。编译期 `includeBytes` 常量闭合的编译器修复已通过 [PR #332](https://github.com/scoop-lang/scoop/pull/332) 合入 main，跨 Cone 接口版本为 96；核心数组／列表短正文提示已通过 [PR #333](https://github.com/scoop-lang/scoop/pull/333) 合入 main，并更新开发 sysroot。最终原后端调用层采用同一工具链重建，旧安装资源、源码和 archive 继续保留用于实际比较。
 
 本记录只保存完成范围、结果和必要限制。全部设计职责已完成，本次未执行跨平台运行或整包发行验收。
