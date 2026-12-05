@@ -14,6 +14,7 @@
 | --- | --- | --- |
 | [工厂返回类型与去虚化](DISPATCH-INLINING-LLVM.md#已知目标的去虚化) | release 默认 | 可见稳定正文的所有可达正常返回具有相同实际类型时，后继动态调用可以直达已证明的入口。 |
 | [源码 `inline` 建议](DISPATCH-INLINING-LLVM.md#inline-如何影响选择) | 带标记的具体函数或 accessor，release | 在合法、非冷且有增长空间的调用点增加内联倾向。按实际选中的实现跨 Cone 传递。 |
+| [数组与列表短正文提示](INDEX-ACCESS-HINTS.md) | 更新 core 后，release 默认 | Array／MutableArray get／set 与 ArrayList 索引、容量、单元素追加的短正文使用已有提示；保留原有内联规模限制、边界检查、初始化状态与 GC 屏障。 |
 | [连续浮点数组交错](DISPATCH-INLINING-LLVM.md#arm64-的有界-managed-数组循环) | macOS ARM64 release | 合格的有界 Managed 浮点读写内层使用两组向量，严格归约沿用原策略。 |
 | [穷尽整数映射](DISPATCH-INLINING-LLVM.md#x86-64-的整数-switch) | Linux x86-64 GNU release | 函数中已有 switch 且所有默认块均以 `unreachable` 开头时，SimplifyCFG 可以查表或化成算式。 |
 | [连续循环、记录数组、固定长度与跨库特化](GO-COMPARISON-2026-12-04.md#实现与复测) | release 默认 | 按自然循环识别重复使用的归纳变量，对无托管引用的记录数组分块。沿局部引用折叠固定数组长度，结合实际参数消除热路径除法，并让简单逐字段初始化参与跨库标量替换。 |
