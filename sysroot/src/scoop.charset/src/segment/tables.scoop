@@ -15,19 +15,37 @@ internal struct BreakRules(
     val transitions: Array<Byte>
 )
 
-internal val graphemeRules: BreakRules = BreakRules(
-    includeBytes("../data/segmenter/grapheme-properties.bin"),
-    includeBytes("../data/segmenter/grapheme-states.bin"),
-    includeBytes("../data/segmenter/grapheme-transitions.bin")
+private const val graphemeProperties: Array<Byte> = includeBytes(
+    "../data/segmenter/grapheme-properties.bin"
 )
 
-internal val wordRules: BreakRules = BreakRules(
-    includeBytes("../data/segmenter/word-properties.bin"),
-    includeBytes("../data/segmenter/word-states.bin"),
-    includeBytes("../data/segmenter/word-transitions.bin")
+private const val graphemeStates: Array<Byte> = includeBytes(
+    "../data/segmenter/grapheme-states.bin"
 )
 
-internal fun breakSymbol(rules: BreakRules, character: Char): BreakSymbol {
+private const val graphemeTransitions: Array<Byte> = includeBytes(
+    "../data/segmenter/grapheme-transitions.bin"
+)
+
+private const val wordProperties: Array<Byte> = includeBytes(
+    "../data/segmenter/word-properties.bin"
+)
+
+private const val wordStates: Array<Byte> = includeBytes("../data/segmenter/word-states.bin")
+
+private const val wordTransitions: Array<Byte> = includeBytes(
+    "../data/segmenter/word-transitions.bin"
+)
+
+internal fun graphemeRules(): BreakRules = BreakRules(
+    graphemeProperties,
+    graphemeStates,
+    graphemeTransitions
+)
+
+internal fun wordRules(): BreakRules = BreakRules(wordProperties, wordStates, wordTransitions)
+
+internal inline fun breakSymbol(rules: BreakRules, character: Char): BreakSymbol {
     val code = character.code
     val directory = (code shr 8L).toLong() * 2L
     val page = (rules.properties[directory].toInt() and 255) or

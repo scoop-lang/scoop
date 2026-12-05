@@ -4,7 +4,7 @@ package scoop.charset
 
 internal struct Char16Cursor(val position: Long = 0L, val remaining: Int = -1)
 
-private fun char16Word(data: Array<Byte>, position: Long): Int = (
+private inline fun char16Word(data: Array<Byte>, position: Long): Int = (
     data[position * 2L].toInt() and 255
 ) or
     ((data[position * 2L + 1L].toInt() and 255) shl 8L)
@@ -111,13 +111,9 @@ internal fun char16Step(data: Array<Byte>, state: Char16Cursor, character: Char)
     return char16StepUnit(data, high, 0xDC00 + supplementary % 1024)
 }
 
-internal fun char16HasValue(data: Array<Byte>, state: Char16Cursor): Boolean = state.position >=
-    0L &&
-    state.remaining <
-    0 &&
-    char16Word(data, state.position) >=
-    0x40
-
-internal fun char16Empty(data: Array<Byte>, state: Char16Cursor): Boolean = state.position <
-    0L ||
-    (state.remaining < 0 && (char16Word(data, state.position) and 0x8000) != 0)
+internal inline fun char16Status(data: Array<Byte>, state: Char16Cursor): (Boolean, Boolean) {
+    if (state.position < 0L) return (false, true)
+    if (state.remaining >= 0) return (false, false)
+    val node = char16Word(data, state.position)
+    return (node >= 0x40, (node and 0x8000) != 0)
+}

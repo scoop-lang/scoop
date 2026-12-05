@@ -4,7 +4,7 @@ package scoop.charset
 
 internal struct ZeroCursor(val position: Long, val end: Long)
 
-private fun zeroByte(data: Array<Byte>, position: Long): Int = data[position].toInt() and 255
+private inline fun zeroByte(data: Array<Byte>, position: Long): Int = data[position].toInt() and 255
 
 private fun zeroVarint(data: Array<Byte>, lead: Int, initial: Long, metadata: Int): (Long, Long) {
     val latent = if (metadata == 2) 32 else 16

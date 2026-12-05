@@ -2,8 +2,6 @@
 // Copyright Unicode, Inc.; see vendor/text_backend/segmenter/LICENSE.
 package scoop.charset
 
-import scoop.collections.addAll
-
 private enum RuleBoundary {
     Plain(val offset: Long), Complex(val start: Long, val end: Long, val script: DictionaryScript)
 }
@@ -66,7 +64,7 @@ private fun segmentRules(
 
             case Complex(val runStart, val runEnd, val script) -> {
                 if (runStart > position) result.add(runStart)
-                result.addAll(dictionaryBreaks(characters, runStart, runEnd, script))
+                appendDictionaryBreaks(characters, runStart, runEnd, script, result)
                 position = runEnd
             }
         }
@@ -78,7 +76,7 @@ internal fun segmentGraphemes(
     characters: Array<Char>,
     start: Long = 0L,
     end: Long = characters.size
-): Array<Long> = segmentRules(characters, start, end, graphemeRules, false)
+): Array<Long> = segmentRules(characters, start, end, graphemeRules(), false)
 
 internal fun segmentWords(characters: Array<Char>, dictionaries: Boolean = true): Array<Long> =
-    segmentRules(characters, 0L, characters.size, wordRules, dictionaries)
+    segmentRules(characters, 0L, characters.size, wordRules(), dictionaries)

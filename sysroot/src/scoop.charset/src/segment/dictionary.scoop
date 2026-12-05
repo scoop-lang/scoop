@@ -4,32 +4,30 @@ package scoop.charset
 
 import scoop.compiler.includeBytes
 
-private val cjDictionary: Array<Byte> = includeBytes("../data/segmenter/cjdict.bin")
+private const val cjDictionary: Array<Byte> = includeBytes("../data/segmenter/cjdict.bin")
 
-private val myDictionary: Array<Byte> = includeBytes("../data/segmenter/burmesedict.bin")
+private const val myDictionary: Array<Byte> = includeBytes("../data/segmenter/burmesedict.bin")
 
-private val myAlphabet: Array<Byte> = includeBytes("../data/segmenter/burmesedict-alphabet.bin")
+private const val myAlphabet: Array<Byte> = includeBytes(
+    "../data/segmenter/burmesedict-alphabet.bin"
+)
 
-private val kmDictionary: Array<Byte> = includeBytes("../data/segmenter/khmerdict.bin")
+private const val kmDictionary: Array<Byte> = includeBytes("../data/segmenter/khmerdict.bin")
 
-private val kmAlphabet: Array<Byte> = includeBytes("../data/segmenter/khmerdict-alphabet.bin")
+private const val kmAlphabet: Array<Byte> = includeBytes("../data/segmenter/khmerdict-alphabet.bin")
 
-private val loDictionary: Array<Byte> = includeBytes("../data/segmenter/laodict.bin")
+private const val loDictionary: Array<Byte> = includeBytes("../data/segmenter/laodict.bin")
 
-private val loAlphabet: Array<Byte> = includeBytes("../data/segmenter/laodict-alphabet.bin")
+private const val loAlphabet: Array<Byte> = includeBytes("../data/segmenter/laodict-alphabet.bin")
 
-private val thDictionary: Array<Byte> = includeBytes("../data/segmenter/thaidict.bin")
+private const val thDictionary: Array<Byte> = includeBytes("../data/segmenter/thaidict.bin")
 
-private val thAlphabet: Array<Byte> = includeBytes("../data/segmenter/thaidict-alphabet.bin")
-
-private enum CompactScript {
-    Myanmar, Khmer, Lao, Thai
-}
+private const val thAlphabet: Array<Byte> = includeBytes("../data/segmenter/thaidict-alphabet.bin")
 
 private struct CompactData(val bytes: Array<Byte>, val alphabet: Array<Byte>)
 
 private enum DictionaryCursor {
-    Cj(val state: Char16Cursor), Compact(val script: CompactScript, val state: ZeroCursor)
+    Cj(val state: Char16Cursor), Compact(val data: CompactData, val state: ZeroCursor)
 }
 
 private struct DictionaryTurn(
@@ -40,23 +38,23 @@ private struct DictionaryTurn(
 
 private struct DictionaryMatch(val end: Long, val graphemeIndex: Long)
 
-private fun compactData(script: CompactScript): CompactData = when (script) {
-    case Myanmar -> CompactData(myDictionary, myAlphabet)
-    case Khmer -> CompactData(kmDictionary, kmAlphabet)
-    case Lao -> CompactData(loDictionary, loAlphabet)
-    case Thai -> CompactData(thDictionary, thAlphabet)
-}
-
 private fun newDictionaryCursor(script: DictionaryScript): DictionaryCursor = when (script) {
     case Cj -> DictionaryCursor.Cj(Char16Cursor())
     case Myanmar ->
-        DictionaryCursor.Compact(CompactScript.Myanmar, ZeroCursor(0L, myDictionary.size))
-    case Khmer -> DictionaryCursor.Compact(CompactScript.Khmer, ZeroCursor(0L, kmDictionary.size))
-    case Lao -> DictionaryCursor.Compact(CompactScript.Lao, ZeroCursor(0L, loDictionary.size))
-    case Thai -> DictionaryCursor.Compact(CompactScript.Thai, ZeroCursor(0L, thDictionary.size))
+        DictionaryCursor
+            .Compact(CompactData(myDictionary, myAlphabet), ZeroCursor(0L, myDictionary.size))
+    case Khmer ->
+        DictionaryCursor
+            .Compact(CompactData(kmDictionary, kmAlphabet), ZeroCursor(0L, kmDictionary.size))
+    case Lao ->
+        DictionaryCursor
+            .Compact(CompactData(loDictionary, loAlphabet), ZeroCursor(0L, loDictionary.size))
+    case Thai ->
+        DictionaryCursor
+            .Compact(CompactData(thDictionary, thAlphabet), ZeroCursor(0L, thDictionary.size))
 }
 
-private fun alphabetWord(alphabet: Array<Byte>, index: Long): Int {
+private inline fun alphabetWord(alphabet: Array<Byte>, index: Long): Int {
     val offset = index * 4L
     return (alphabet[offset].toInt() and 255) or
         ((alphabet[offset + 1L].toInt() and 255) shl 8L) or
@@ -78,18 +76,18 @@ private fun stepDictionary(cursor: DictionaryCursor, character: Char): Dictionar
 ) {
     case Cj(val state) -> {
         val next = char16Step(cjDictionary, state, character)
+        val(hasValue, empty) = char16Status(cjDictionary, next)
         DictionaryTurn(
             DictionaryCursor.Cj(next),
-            char16HasValue(cjDictionary, next),
-            char16Empty(cjDictionary, next)
+            hasValue,
+            empty
         )
     }
 
-    case Compact(val script, val state) -> {
-        val data = compactData(script)
+    case Compact(val data, val state) -> {
         val stepped = zeroStep(data.bytes, state, alphabetByte(data.alphabet, character.code))
         val(next, value) = zeroTakeValue(data.bytes, stepped)
-        DictionaryTurn(DictionaryCursor.Compact(script, next), value, next.position == next.end)
+        DictionaryTurn(DictionaryCursor.Compact(data, next), value, next.position == next.end)
     }
 }
 
@@ -99,9 +97,9 @@ private fun nextDictionaryBreak(
     end: Long,
     graphemes: Array<Long>,
     initialGrapheme: Long,
-    script: DictionaryScript
+    initial: DictionaryCursor
 ): DictionaryMatch {
-    var cursor = newDictionaryCursor(script)
+    var cursor = initial
     var position = start
     var graphemeIndex = initialGrapheme
     var previous: DictionaryMatch? = None
@@ -121,21 +119,21 @@ private fun nextDictionaryBreak(
     return previous ?: DictionaryMatch(end, graphemes.size - 1L)
 }
 
-internal fun dictionaryBreaks(
+internal fun appendDictionaryBreaks(
     characters: Array<Char>,
     start: Long,
     end: Long,
-    script: DictionaryScript
-): Array<Long> {
+    script: DictionaryScript,
+    result: ArrayList<Long>
+) {
     val graphemes = segmentGraphemes(characters, start, end)
-    val result = ArrayList<Long>()
+    val initial = newDictionaryCursor(script)
     var position = start
     var graphemeIndex = 0L
     while (position < end) {
-        val next = nextDictionaryBreak(characters, position, end, graphemes, graphemeIndex, script)
+        val next = nextDictionaryBreak(characters, position, end, graphemes, graphemeIndex, initial)
         result.add(next.end)
         position = next.end
         graphemeIndex = next.graphemeIndex
     }
-    return result.toArray()
 }

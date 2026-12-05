@@ -2,35 +2,37 @@ package scoop.charset
 
 import scoop.compiler.includeBytes
 
-private val singleDecode: Array<Byte> = includeBytes("../data/encoding/single-decode.bin")
+private const val singleDecode: Array<Byte> = includeBytes("../data/encoding/single-decode.bin")
 
-private val singleEncode: Array<Byte> = includeBytes("../data/encoding/single-encode.bin")
+private const val singleEncode: Array<Byte> = includeBytes("../data/encoding/single-encode.bin")
 
-private val gbDecode: Array<Byte> = includeBytes("../data/encoding/gb18030-decode.bin")
+private const val gbDecode: Array<Byte> = includeBytes("../data/encoding/gb18030-decode.bin")
 
-private val gbEncode: Array<Byte> = includeBytes("../data/encoding/gb18030-encode.bin")
+private const val gbEncode: Array<Byte> = includeBytes("../data/encoding/gb18030-encode.bin")
 
-private val gbRanges: Array<Byte> = includeBytes("../data/encoding/gb18030-ranges.bin")
+private const val gbRanges: Array<Byte> = includeBytes("../data/encoding/gb18030-ranges.bin")
 
-private val big5Decode: Array<Byte> = includeBytes("../data/encoding/big5-decode.bin")
+private const val big5Decode: Array<Byte> = includeBytes("../data/encoding/big5-decode.bin")
 
-private val big5Encode: Array<Byte> = includeBytes("../data/encoding/big5-encode.bin")
+private const val big5Encode: Array<Byte> = includeBytes("../data/encoding/big5-encode.bin")
 
-private val jisDecode: Array<Byte> = includeBytes("../data/encoding/jis0208-decode.bin")
+private const val jisDecode: Array<Byte> = includeBytes("../data/encoding/jis0208-decode.bin")
 
-private val jisEncode: Array<Byte> = includeBytes("../data/encoding/jis0208-encode.bin")
+private const val jisEncode: Array<Byte> = includeBytes("../data/encoding/jis0208-encode.bin")
 
-private val shiftJisEncode: Array<Byte> = includeBytes("../data/encoding/shift-jis-encode.bin")
+private const val shiftJisEncode: Array<Byte> = includeBytes(
+    "../data/encoding/shift-jis-encode.bin"
+)
 
-private val jis0212Decode: Array<Byte> = includeBytes("../data/encoding/jis0212-decode.bin")
+private const val jis0212Decode: Array<Byte> = includeBytes("../data/encoding/jis0212-decode.bin")
 
-private val katakanaDecode: Array<Byte> = includeBytes(
+private const val katakanaDecode: Array<Byte> = includeBytes(
     "../data/encoding/iso-2022-jp-katakana-decode.bin"
 )
 
-private val koreanDecode: Array<Byte> = includeBytes("../data/encoding/euc-kr-decode.bin")
+private const val koreanDecode: Array<Byte> = includeBytes("../data/encoding/euc-kr-decode.bin")
 
-private val koreanEncode: Array<Byte> = includeBytes("../data/encoding/euc-kr-encode.bin")
+private const val koreanEncode: Array<Byte> = includeBytes("../data/encoding/euc-kr-encode.bin")
 
 private fun codecWord(data: Array<Byte>, offset: Long): Int = (data[offset].toInt() and 255) or
     ((data[offset + 1L].toInt() and 255) shl 8L) or
