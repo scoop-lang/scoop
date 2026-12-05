@@ -122,14 +122,27 @@ def generate_width(source: Path, ucd: Path, cone: Path):
     tables = numeric_tables(text)
     destination = cone / "src/data/width"
     destination.mkdir(parents=True, exist_ok=True)
+    blob = bytearray()
+    offsets = []
     for name in ("WIDTH_ROOT", "WIDTH_ROOT_CJK", "WIDTH_MIDDLE", "WIDTH_LEAVES"):
         values = tables[name]
         data = (
             bytes(values) if isinstance(values[0], int) else b"".join(bytes(row) for row in values)
         )
-        (destination / (name.lower().replace("_", "-") + ".bin")).write_bytes(data)
+        offsets.append((name + "_OFFSET", len(blob)))
+        blob.extend(data)
     flags = auxiliary_flags(tables, ucd)
-    (destination / "properties.bin").write_bytes(byte_pages(flags))
+    offsets.append(("WIDTH_PROPERTIES_OFFSET", len(blob)))
+    blob.extend(byte_pages(flags))
+    (destination / "tables.bin").write_bytes(blob)
+    offset_lines = [
+        "// Generated logical byte offsets into the fixed width table.",
+        "package scoop.charset",
+        "",
+    ]
+    for name, offset in offsets:
+        offset_lines.extend([f"internal const val {name}: Long = {offset}L", ""])
+    (cone / "src/width/offsets.scoop").write_text("\n".join(offset_lines))
     constants = re.findall(
         r"const (\w+): Self = Self\((0b[01]+|0)\);", (source / "src/gen/width_info.rs").read_text()
     )

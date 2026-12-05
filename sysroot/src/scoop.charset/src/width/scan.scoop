@@ -13,8 +13,14 @@ private inline fun backwardWidthCode(bytes: Ptr<UInt8>, start: Long, first: Int)
     return ((first and 7) shl 18L) or (second shl 12L) or (third shl 6L) or fourth
 }
 
+@NoGC
 @Unsafe
-private inline fun terminalByteWidth(bytes: Ptr<UInt8>, length: Long, wide: Boolean): Long {
+private inline fun terminalByteWidth(
+    bytes: Ptr<UInt8>,
+    length: Long,
+    data: Ptr<Byte>,
+    wide: Boolean
+): Long {
     var total = 0L
     var info = WidthInfo(WidthInfo.DEFAULT)
     var cursor = length
@@ -33,14 +39,26 @@ private inline fun terminalByteWidth(bytes: Ptr<UInt8>, length: Long, wide: Bool
         }
         val code = backwardWidthCode(bytes, start, first)
         if (terminalControl(code)) return -1L
-        val flags = if (wide || info.bits != WidthInfo.DEFAULT) widthFlags(code) else 0
-        val step = contextualWidth(code, info, wide, flags)
+        val flags = if (wide || info.bits != WidthInfo.DEFAULT) widthFlags(data, code) else 0
+        val step = contextualWidth(data, code, info, wide, flags)
         total += step.columns.toLong()
         if (wide && (flags and 128) != 0) total += 1L
         info = step.info
         cursor = start
     }
     return total
+}
+
+@Unsafe
+private fun borrowedWidth(bytes: Ptr<UInt8>, length: Long, wide: Boolean): Long {
+    return widthData
+        .withDataPointer<Byte, Long>(
+            fun(data: Ptr<Byte>, _size: Long): Long {
+                @Unsafe {
+                    return terminalByteWidth(bytes, length, data, wide)
+                }
+            }
+        )
 }
 
 internal fun textTerminalWidth(text: String, wide: Boolean): Long {
@@ -50,7 +68,7 @@ internal fun textTerminalWidth(text: String, wide: Boolean): Long {
                 .withUtf8Bytes<Long>(
                     fun(bytes: Ptr<UInt8>, length: Long): Long {
                         @Unsafe {
-                            return terminalByteWidth(bytes, length, true)
+                            return borrowedWidth(bytes, length, true)
                         }
                     }
                 )
@@ -59,7 +77,7 @@ internal fun textTerminalWidth(text: String, wide: Boolean): Long {
                 .withUtf8Bytes<Long>(
                     fun(bytes: Ptr<UInt8>, length: Long): Long {
                         @Unsafe {
-                            return terminalByteWidth(bytes, length, false)
+                            return borrowedWidth(bytes, length, false)
                         }
                     }
                 )

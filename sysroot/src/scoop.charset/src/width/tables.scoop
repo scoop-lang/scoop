@@ -3,31 +3,40 @@ package scoop.charset
 
 import scoop.compiler.includeBytes
 
-private const val widthRoot: Array<Byte> = includeBytes("../data/width/width-root.bin")
-
-private const val widthRootWide: Array<Byte> = includeBytes("../data/width/width-root-cjk.bin")
-
-private const val widthMiddle: Array<Byte> = includeBytes("../data/width/width-middle.bin")
-
-private const val widthLeaves: Array<Byte> = includeBytes("../data/width/width-leaves.bin")
-
-private const val widthProperties: Array<Byte> = includeBytes("../data/width/properties.bin")
+internal const val widthData: Array<Byte> = includeBytes("../data/width/tables.bin")
 
 internal struct WidthStep(val columns: Int, val info: WidthInfo = WidthInfo(WidthInfo.DEFAULT))
 
 internal inline fun widthFlags(code: Int): Int {
     val offset = (code shr 8L).toLong() * 2L
-    val page = (widthProperties[offset].toInt() and 255) or
-        ((widthProperties[offset + 1L].toInt() and 255) shl 8L)
-    return widthProperties[8704L + page.toLong() * 256L + (code and 255).toLong()].toInt() and 255
+    val page = (widthData[WIDTH_PROPERTIES_OFFSET + offset].toInt() and 255) or
+        ((widthData[WIDTH_PROPERTIES_OFFSET + offset + 1L].toInt() and 255) shl 8L)
+    return widthData[
+        WIDTH_PROPERTIES_OFFSET + 8704L + page.toLong() * 256L + (code and 255).toLong()
+    ]
+        .toInt() and
+        255
 }
 
 internal inline fun lookupTerminalWidth(code: Int, wide: Boolean): WidthStep {
-    val root = if (wide) widthRootWide else widthRoot
-    val middle = root[(code shr 13L).toLong()].toInt() and 255
-    val leaf = widthMiddle[middle.toLong() * 64L + ((code shr 7L) and 63).toLong()].toInt() and 255
-    val packed = widthLeaves[leaf.toLong() * 32L + ((code shr 2L) and 31).toLong()].toInt() and 255
+    val root = if (wide) WIDTH_ROOT_CJK_OFFSET else WIDTH_ROOT_OFFSET
+    val middle = widthData[root + (code shr 13L).toLong()].toInt() and 255
+    val leaf = widthData[
+        WIDTH_MIDDLE_OFFSET + middle.toLong() * 64L + ((code shr 7L) and 63).toLong()
+    ]
+        .toInt() and
+        255
+    val packed = widthData[
+        WIDTH_LEAVES_OFFSET + leaf.toLong() * 32L + ((code shr 2L) and 31).toLong()
+    ]
+        .toInt() and
+        255
     val width = (packed shr ((code and 3).toLong() * 2L)) and 3
+    return widthResult(code, wide, width)
+}
+
+@NoGC
+private inline fun widthResult(code: Int, wide: Boolean, width: Int): WidthStep {
     if (width < 3) return WidthStep(width)
     return when {
         code == 10 -> WidthStep(1, WidthInfo(WidthInfo.LINE_FEED))
@@ -54,6 +63,36 @@ internal inline fun lookupTerminalWidth(code: Int, wide: Boolean): WidthStep {
     }
 }
 
+@NoGC
+@Unsafe
+internal inline fun widthFlags(data: Ptr<Byte>, code: Int): Int {
+    val offset = WIDTH_PROPERTIES_OFFSET + (code shr 8L).toLong() * 2L
+    val page = (data.load(offset).toInt() and 255) or
+        ((data.load(offset + 1L).toInt() and 255) shl 8L)
+    return data
+        .load(WIDTH_PROPERTIES_OFFSET + 8704L + page.toLong() * 256L + (code and 255).toLong())
+        .toInt() and
+        255
+}
+
+@NoGC
+@Unsafe
+internal inline fun lookupTerminalWidth(data: Ptr<Byte>, code: Int, wide: Boolean): WidthStep {
+    val root = if (wide) WIDTH_ROOT_CJK_OFFSET else WIDTH_ROOT_OFFSET
+    val middle = data.load(root + (code shr 13L).toLong()).toInt() and 255
+    val leaf = data
+        .load(WIDTH_MIDDLE_OFFSET + middle.toLong() * 64L + ((code shr 7L) and 63).toLong())
+        .toInt() and
+        255
+    val packed = data
+        .load(WIDTH_LEAVES_OFFSET + leaf.toLong() * 32L + ((code shr 2L) and 31).toLong())
+        .toInt() and
+        255
+    val width = (packed shr ((code and 3).toLong() * 2L)) and 3
+    return widthResult(code, wide, width)
+}
+
+@NoGC
 internal inline fun terminalControl(code: Int): Boolean = code < 32 || (code >= 0x7F && code < 0xA0)
 
 internal fun scalarTerminalWidth(character: Char, wide: Boolean): Int {
