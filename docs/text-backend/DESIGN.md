@@ -1,6 +1,6 @@
 # Scoop text backend 迁移设计
 
-设计日期：2026-12-05。实施开始：2026-12-06。本文描述目标方案，已完成项及实际验证见[实施记录](PROGRESS.md)；规范随每项迁移先行修订，其余操作继续使用当前实现。
+设计日期：2026-12-05。实施开始：2026-12-06。本文描述实施采用的方案，完成项及实际验证见[实施记录](PROGRESS.md)；规范随每项迁移先行修订。
 
 ## 1. 方案
 
@@ -16,7 +16,7 @@ Unicode 18.0.0 已于 2026-09-16 正式发布，本次实施统一采用该版�
 
 ## 2. 现有职责和实际消费者
 
-| 职责 | 当前实现 | 迁移位置 |
+| 职责 | 迁移前实现 | 迁移位置 |
 | --- | --- | --- |
 | 名称、BOM、增量转换、严格／替换策略 | Rust 包装及 encoding_rs 0.8.42 | `scoop.charset` |
 | 原始 Punycode | idna 1.1.0 的 RFC 3492 模块 | `scoop.idna` |
@@ -26,7 +26,7 @@ Unicode 18.0.0 已于 2026-09-16 正式发布，本次实施统一采用该版�
 | 单标量及完整文本列宽 | unicode-width 0.2.2，加显式模糊宽度规则 | `scoop.charset` |
 | Linux 快捷键字符比较 | window C 调用 casefold 和 NFC 的旧 C ABI | window 的 Linux Scoop 适配，调用共享 Unicode 实现 |
 
-源码入口：[backend](../../sysroot/native/text_backend/README.md)、[C ABI](../../sysroot/native/text_backend/include/scoop_text_backend.h)、[charset](../../sysroot/src/scoop.charset/src/)、[IDNA](../../sysroot/src/scoop.idna/src/)、[Linux 字符比较](../../sysroot/src/scoop.window/native/linux/text.c)、[Scoop 比较入口](../../sysroot/src/scoop.window/src/input/shortcut_compare.scoop)。
+源码入口：[共享 Unicode](../../sysroot/src/scoop.text.backend/)、[charset](../../sysroot/src/scoop.charset/)、[IDNA](../../sysroot/src/scoop.idna/)、[Linux 字符比较](../../sysroot/src/scoop.window/platform/linux/shortcut_compare.scoop)。迁移前的 Rust／C 实现已退出工作树。
 
 生产代码对旧 C ABI 的直接消费集中在上述库。`sysroot/native/text_backend/tests` 是旧 ABI 的专门测试，不构成继续保留该 ABI 的理由。
 
@@ -99,7 +99,7 @@ sysroot/src/scoop.idna/
   src/uts46/             # Mapping, label checks and domain assembly
   src/data/              # UTS #46 mapping tables
 sysroot/vendor/text_backend/
-  encoding/ unicode/ segmenter/ width/ licenses/
+  encoding/ unicode/ punycode/ segmenter/ width/ idna/
 scripts/generate_text_data.py
 ```
 

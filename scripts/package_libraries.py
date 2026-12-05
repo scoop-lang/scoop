@@ -2,8 +2,6 @@
 
 from pathlib import Path
 
-from build_rust_text import HEADER as TEXT_HEADER
-from build_rust_text import LIBRARY as TEXT_LIBRARY
 from build_skia import LIBRARY as SKIA_LIBRARY
 from compression_backends import PACKAGES
 from prepare_gtk import LINK_INPUTS as GTK_LIBRARIES
@@ -30,7 +28,6 @@ def library_files(sysroot, target, group, cones):
             names.extend((variant + "/" + archive, variant + "/index.cbor"))
         names.extend(
             [
-                TEXT_LIBRARY,
                 "liburiparser.a",
                 "libpcre2-8.a",
                 "openssl/lib/libcrypto.a",
@@ -48,7 +45,6 @@ def library_files(sysroot, target, group, cones):
             names += [
                 "include/" + name
                 for name in (
-                    TEXT_HEADER,
                     "pcre2.h",
                     "zstd.h",
                     "zdict.h",

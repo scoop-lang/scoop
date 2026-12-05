@@ -1,0 +1,17 @@
+package scoop.benchmark.text
+
+import scoop.text.backend.fullCasefold
+import scoop.text.backend.normalizeNfc
+
+fun main() {
+    val text = makeText("Straße K É é ΑΣ́ İ 가\n", 128L)
+    val iterations = 512L
+    beginMeasurement()
+    var checksum = 0L
+    var index = 0L
+    while (index < iterations) {
+        checksum += normalizeNfc(fullCasefold(text)).byteLength
+        index += 1L
+    }
+    endMeasurement(iterations, text.byteLength, checksum)
+}

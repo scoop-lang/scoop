@@ -22,7 +22,7 @@ VSIX 每次发行构建一次，供所有宿主安装。每个 target 可以独�
 | `vendor-gui <target>` | 此目标的 Skia 源码与补丁、目标图形后端及 SDK | 产出目标 Skia 库和开发头。Linux GNU 同时准备来自系统开发包的 GTK、libadwaita、tray 等链接输入。该组上游源码可单独打包 |
 | `gui <target>` | 宿主 Scoop 命令、已构建的同目标 base、UI 原生依赖和 UI Cone 源码 | 编译 GUI Cone，和目标所需的 Skia、桌面链接库一起装入 `lib-gui-<target>`。runtime 由同目标 base 提供 |
 
-宿主 SDK 可以在多次 Rust 构建之间复用。`scoop-example`、`scoop-bundle`、`scoop-api`、`scoop-hmos` 以及 macOS 上的 `scoop-ios` 都是宿主可执行程序。Rust 文本后端最终链接进目标应用，因此按 target 编译。Linux／Windows 编译目标 `libunwind` 时复用同一份 LLVM 上游输入。MinGW 和鸿蒙需要的目标 SDK 各准备一次，基础和 UI 配方共用该目标的 SDK。[宿主外部命令](../../scripts/build_external_command.py) · [文本后端](../../scripts/build_rust_text.py) · [Linux unwind](../../scripts/build_llvm_unwind.py) · [鸿蒙 SDK](../../scripts/prepare_hmos.py)
+宿主 SDK 可以在多次 Rust 构建之间复用。`scoop-example`、`scoop-bundle`、`scoop-api`、`scoop-hmos` 以及 macOS 上的 `scoop-ios` 都是宿主可执行程序。文本算法作为普通 Scoop Cone 在 base 阶段按 target 编译，固定数据的生成是显式维护步骤。Linux／Windows 编译目标 `libunwind` 时复用同一份 LLVM 上游输入。MinGW 和鸿蒙需要的目标 SDK 各准备一次，基础和 UI 配方共用该目标的 SDK。[宿主外部命令](../../scripts/build_external_command.py) · [文本库](../text-backend/DESIGN.md) · [Linux unwind](../../scripts/build_llvm_unwind.py) · [鸿蒙 SDK](../../scripts/prepare_hmos.py)
 
 ### 在编译前划分基础库和 UI 库
 

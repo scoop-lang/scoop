@@ -56,7 +56,6 @@ Windows 使用 `build_windows_unwind.py --target <完整目标> --source <LLVM-s
 
 ```sh
 python3 scripts/build_nghttp2.py --target aarch64-apple-darwin
-python3 scripts/build_text_backends.py --target aarch64-apple-darwin --build-dir ../scoop-work/text/aarch64-apple-darwin
 python3 scripts/build_uriparser.py --target aarch64-apple-darwin --build-dir ../scoop-work/uriparser/aarch64-apple-darwin
 python3 scripts/build_skia.py --target aarch64-apple-darwin --build-dir ../scoop-work/skia/aarch64-apple-darwin --gn /path/to/gn
 python3 scripts/build_compression.py --target aarch64-apple-darwin --build-dir ../scoop-work/compression/aarch64-apple-darwin
@@ -93,7 +92,7 @@ python3 scripts/build_skia.py --target "$target" \
 
 `--runtime-only` 只准备公开头文件和四种 runtime 配置，不选择或构建系统 Cone，也不要求 `--scoop`。发行打包现在构建并打包系统 `.slib`，不再使用这个选项；它仅用于只需要 runtime 与头文件的开发场景。
 
-HarmonyOS ARM64 使用独立目标 `aarch64-unknown-linux-ohos`，准备 core / std / test、platform / concurrent / asyncio、cli / json / math / regex、log / log.console、idna / charset / url / crypto、compression / http 和四种 runtime。宿主使用配套 LLVM 22，目标数据来自维护者选择的 OHOS Native SDK。`--native-sysroot` 指向 SDK 的 `native/sysroot`，相邻的 `native/llvm` 提供 C++ 头、CRT、compiler-rt、libc++ 和 unwind。开发命令可通过 `LLVM_SYS_221_PREFIX` 选择 LLVM；无需为 hmos 构建单独的 Linux unwind。先准备 Native SDK，再用下列依赖脚本准备该目标的 OpenSSL、Rust 文本后端、uriparser、PCRE2、nghttp2 和压缩后端，最后准备系统库。
+HarmonyOS ARM64 使用独立目标 `aarch64-unknown-linux-ohos`，准备 core / std / test、platform / concurrent / asyncio、cli / json / math / regex、log / log.console、text.backend / idna / charset / url / crypto、compression / http 和四种 runtime。宿主使用配套 LLVM 22，目标数据来自维护者选择的 OHOS Native SDK。`--native-sysroot` 指向 SDK 的 `native/sysroot`，相邻的 `native/llvm` 提供 C++ 头、CRT、compiler-rt、libc++ 和 unwind。开发命令可通过 `LLVM_SYS_221_PREFIX` 选择 LLVM；无需为 hmos 构建单独的 Linux unwind。先准备 Native SDK，再用下列依赖脚本准备该目标的 OpenSSL、uriparser、PCRE2、nghttp2 和压缩后端，最后准备系统库。
 
 ```sh
 python3 scripts/prepare_sysroot.py \
@@ -108,7 +107,6 @@ python3 scripts/prepare_sysroot.py \
 ```sh
 rustup target add aarch64-unknown-linux-ohos
 python3 scripts/build_openssl.py --target aarch64-unknown-linux-ohos --build-dir ../scoop-work/hmos/openssl
-python3 scripts/build_text_backends.py --target aarch64-unknown-linux-ohos --build-dir ../scoop-work/hmos/text
 python3 scripts/build_uriparser.py --target aarch64-unknown-linux-ohos --build-dir ../scoop-work/hmos/uriparser
 python3 scripts/build_pcre2.py --target aarch64-unknown-linux-ohos --build-dir ../scoop-work/hmos/pcre2
 python3 scripts/build_nghttp2.py --target aarch64-unknown-linux-ohos --build-dir ../scoop-work/hmos/nghttp2
@@ -128,9 +126,7 @@ HMOS 图形库使用固定 Skia、FreeType、HarfBuzz 和内嵌 ICU，以配套 
 
 `build_openssl.py` 使用固定 OpenSSL 3.5.9 的上游构建。Windows 的 Microsoft target 在 x64 SDK／MSVC 开发环境中以 clang-cl／cl、原生 Windows Perl、NASM、NMake 构建 `VC-WIN64A`，使用动态 CRT `/MD`。两个 MinGW target 必须通过 `--cc` 选择各自 CRT prefix 的 Clang，并使用完整的 MSYS Perl、GNU Make 和 Unix shell 构建 `mingw64`；`--perl`、`--make`、`--shell` 可显式指定维护工具。`--jobs` 控制 GNU Make 并发，NMake 串行执行。构建目录可用 `--build-dir E:/scoop-work/openssl-msvc`；目标资源位于 `sysroot/lib/<triple>/openssl`，普通应用无需 Perl／Make／MSYS。输入未变化时在解包和工具调用之前复用；`--rebuild` 可显式重新准备。
 
-`build_text_backends.py` 准备目标文本静态库 `scoop_text_backend`（字符集转换／IDNA／Punycode／NFC／Unicode 编辑基础操作）。Rust 依赖从固定 vendor 归档离线构建，使用 PATH 中的 Cargo。编译器依次取自 `RUSTC`、`CARGO_BUILD_RUSTC`、PATH 中的 `rustc`。macOS 还使用 Apple Clang 和 macOS SDK 编译系统 ICU／Core Foundation 包装。普通应用消费预编译产物。字符集按用户决定缩减为 43 个名称；原 GNU 文本构建链与发行资源已移除。必须显式给出仓库外 `--build-dir`；支持目标 `--cc`、资源目录 `--prefix` 与 `--jobs`。静态库放在 `sysroot/lib/<triple>`，头文件放在其 `include` 子目录，直接使用现有 native 搜索路径。实际 Rust 工具链的 `COPYRIGHT-library.html`、Apache-2.0／MIT 许可保存在目标目录的 `rust-std` 中，发行时收集到 `share/licenses`。这些文档必须随维护构建工具链提供；缓存命中不探测工具链或读取许可内容。固定依赖的源码与许可由 vendor 随工具链分发，不携带构建出的命令行程序。
-
-Windows 文本后端需要为所选目标安装对应的 Rust 标准库。使用 rustup 时可用 `rustup target add x86_64-pc-windows-msvc x86_64-pc-windows-gnu x86_64-pc-windows-gnullvm` 一次安装三种。三个完整 Scoop target 分别选择 MSVC UCRT、GNU MSVCRT、GNU-LLVM UCRT 的 staticlib，统一发布为 `.a`；例如 `python scripts/build_text_backends.py --target x86_64-pc-windows-msvc-ucrt --build-dir E:/scoop-work/text-msvc`。构建只调用 Cargo／Rust，沿用参数 `--cc` 不会触发 C 编译器调用。实际 Windows 系统库由 charset／IDNA Cone 声明，CRT 和 Scoop 展开库仍由完整目标提供。
+文本算法由普通 Scoop Cone `scoop.text.backend`、`scoop.charset` 和 `scoop.idna` 构建，Unicode 数据统一为 18.0.0。维护者用 `python3 scripts/generate_text_data.py` 显式转换已固定的本地标准输入；可通过 `--component unicode|encoding|segmenter|width|idna` 只更新所属数据。生成的静态表随 Cone 源码提交，开发准备通过既有系统库构建发布 `.slib`。普通应用不运行生成器，也无需文本 Cargo 构建或独立文本原生归档。采用的标准、参考源码与许可见 [text vendor](../sysroot/vendor/text_backend/README.md)。
 
 `build_uriparser.py` 以相同布局准备 uriparser 1.0.2，仅启用窄字符静态库，关闭工具、文档、测试及宽字符 API 的构建。需要 CMake 和所选目标 C 编译器；使用仓库外 `--build-dir`，其余目标、编译器与并行选项同上。三个 Windows target 使用 Ninja，Microsoft 在 x64 SDK／MSVC 开发环境中选择 clang-cl／cl 和 `/MD`，两个 MinGW target 显式选择各自 prefix 的 Clang。输入未变化时直接复用，实际更新后在维护工作区重建，再发布库与头文件。
 
@@ -154,7 +150,6 @@ Apple Silicon macOS 上执行 `scoop-install component add ios`，一次安装 i
 
 ```sh
 rustup target add aarch64-apple-ios-sim
-python3 scripts/build_text_backends.py --target aarch64-apple-ios-sim --build-dir tmp/ios-text-sim
 python3 scripts/build_skia.py --target aarch64-apple-ios-sim --build-dir tmp/ios-skia-sim --gn /path/to/gn
 ```
 

@@ -1,0 +1,20 @@
+package scoop.benchmark.text
+
+import scoop.charset.wordBoundaries
+
+fun main() {
+    val text = makeText(
+        "日本語の文章です。中文文本。ภาษาไทยภาษาไทย မြန်မာစာ ខ្មែរភាសា ພາສາລາວ mixed_text\n",
+        64L
+    )
+    val iterations = 128L
+    beginMeasurement()
+    var checksum = 0L
+    var index = 0L
+    while (index < iterations) {
+        val boundaries = wordBoundaries(text)
+        checksum += boundaries.size + boundaries[boundaries.size - 1L]
+        index += 1L
+    }
+    endMeasurement(iterations, text.byteLength, checksum)
+}

@@ -65,10 +65,7 @@ def gui_vendor(target):
 
 def source_files():
     source = ROOT / "sysroot"
-    files = [
-        (source / name, Path(name))
-        for name in ("src", "native/text_backend", "share/scoop/examples")
-    ]
+    files = [(source / name, Path(name)) for name in ("src", "share/scoop/examples")]
     return files + [
         (ROOT / "runtime/include" / name, Path("include") / name)
         for name in ("scoop_app.h", "scoop_rt.h", "scoop_runtime_metadata_v1.h")

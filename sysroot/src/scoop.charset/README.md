@@ -28,7 +28,7 @@ val username = normalizeNfc("Jose\u{0301}") // José
 
 `normalizeNfc(text)` 对完整 String 做 Unicode NFC，处理组合顺序、组合排除与 Hangul，返回拥有独立生命周期的字符串。它保留内嵌 NUL 和 BOM，不做兼容性折叠或大小写转换，也不隐含在 encode／decode 中执行。Basic／Digest 的 UTF-8 凭据可以先调用此函数，再编码与计算摘要。不要对流的任意分块分别调用它，因为组合字符可以跨块关联。
 
-Unicode 18 的固定输入和许可见 [Unicode vendor](../../vendor/text_backend/unicode/README.md)，普通应用通过 `scoop.text.backend.slib` 消费共享算法。charset 的编码、Unicode、分段和列宽入口都使用普通 Scoop 代码，不依赖文本原生归档。IDNA 域名及窗口 Linux 比较仍待迁移，见[设计](../../../docs/text-backend/DESIGN.md)。完整合同见 [字符集规范](../../../docs/specs/SCOOP-CHARSET-SPEC.md)。
+Unicode 18 的固定输入和许可见 [Unicode vendor](../../vendor/text_backend/unicode/README.md)，普通应用通过 `scoop.text.backend.slib` 消费共享算法。charset 的编码、Unicode、分段和列宽入口都使用普通 Scoop 代码，不依赖文本原生归档。IDNA 域名及窗口 Linux 比较也使用同一共享 Unicode 基线，见[设计](../../../docs/text-backend/DESIGN.md)。完整合同见 [字符集规范](../../../docs/specs/SCOOP-CHARSET-SPEC.md)。
 
 HMOS 的 `aarch64-unknown-linux-ohos` base 包提供普通 Scoop 字符集库及同目标 platform 资源；字符集、Unicode 和流 API 沿用上述用法。[基础库接入记录](../../../docs/harmonyos/BASE-LIBRARIES.md)包含设备和普通 HAP 的转换、Unicode 及并发验证。
 

@@ -10,11 +10,22 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import package_component
+import package_libraries
 import package_sources
 from build_llvm import VERSION
 
 
 class SourceComponentTests(unittest.TestCase):
+    def test_text_cones_replace_the_archive_and_header_in_base_resources(self):
+        for target in ("aarch64-apple-darwin", "aarch64-unknown-linux-ohos"):
+            files = package_libraries.library_files(
+                Path("sysroot"), target, "lib-base", ["scoop.text.backend", "scoop.idna"]
+            )
+            names = {str(relative) for _, relative in files}
+            self.assertIn(f"lib/{target}/scoop.text.backend.slib", names)
+            self.assertIn(f"lib/{target}/scoop.idna.slib", names)
+            self.assertFalse(any("scoop_text_backend" in name for name in names))
+
     def test_glue_and_headers_remain_with_cones_and_patches_follow_upstream(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -27,7 +38,8 @@ class SourceComponentTests(unittest.TestCase):
                 "src/scoop.demo/ios/App.xcconfig",
                 "src/scoop.demo/ios/App.xcodeproj/project.pbxproj",
                 "src/scoop.demo/ios/App.xcodeproj/xcshareddata/xcschemes/App.xcscheme",
-                "native/text_backend/src/lib.rs",
+                "src/scoop.text.backend/src/unicode/normalize.scoop",
+                "src/scoop.text.backend/src/data/properties.bin",
                 "include/scoop_app.h",
                 "include/scoop_rt.h",
                 "include/scoop_runtime_metadata_v1.h",

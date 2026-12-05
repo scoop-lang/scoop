@@ -1,0 +1,21 @@
+package scoop.benchmark.text
+
+import scoop.charset.unicodeTextWidth
+import scoop.readline.*
+import scoop.readline.history.MemoryHistory
+
+fun main() {
+    val text = makeText("Scoop 中文 é 👨‍👩‍👧‍👦 🇨🇳 1️⃣ 👩🏽‍💻 ", 64L)
+    val session = EditingSession(history = MemoryHistory(), initial = text)
+    val iterations = 256L
+    beginMeasurement()
+    var checksum = 0L
+    var index = 0L
+    while (index < iterations) {
+        val width = unicodeTextWidth(text)
+        val rendered = renderLine("> ", session, 80L, 24L, final = true)
+        checksum += width + rendered.cursorColumn + rendered.lines.size
+        index += 1L
+    }
+    endMeasurement(iterations, text.byteLength, checksum)
+}

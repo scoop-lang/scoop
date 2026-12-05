@@ -12,7 +12,6 @@ import package_manifest
 import package_sources
 import release_build
 from build_llvm import VERSION
-from build_rust_text import NOTICE_DIRECTORY
 from build_support import RELEASE_CONFIG, ROOT, build_lock
 from build_target import cone_groups
 from package_libraries import library_files
@@ -77,14 +76,14 @@ def license_inputs(sysroot, target, group):
         if target in LINUX_GNU_TARGETS:
             inputs.extend([lib / GTK_NOTICES, lib / TRAY_NOTICES])
         return inputs
-    inputs = [
-        lib / NOTICE_DIRECTORY,
-        source / "vendor/text_backend/licenses",
-        source / "vendor/text_backend/packages.json",
-    ]
+    inputs = []
     for group in package_sources.base_vendor(target):
         for name in package_sources.BASE_GROUPS.get(group, ()):
             directory = source / "vendor" / name
+            if name == "text_backend":
+                for _, paths in package_licenses.text_license_sources(directory):
+                    inputs.extend(paths)
+                continue
             inputs.extend(
                 package_licenses.license_files(
                     directory / "2.15" if name == "liburing" else directory

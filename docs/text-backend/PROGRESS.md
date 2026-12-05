@@ -11,7 +11,7 @@ Unicode 基线按用户后续要求升级为 18.0.0，配套分段来源 ICU4X 2
 - 编码：全部 43 个 canonical name 的标准 codec、BOM、增量调度和公开入口已迁入 Scoop。
 - 分段／列宽：Unicode 18 的字素、五份字典词分段和完整上下文列宽已迁入 Scoop。
 - IDNA 域名：Unicode 18 的 UTS #46、ContextJ、域名级 Bidi 和 DNS 长度已迁入 Scoop。
-- 窗口 Linux 比较和旧后端退出：尚未完成。
+- 窗口 Linux 比较和旧后端退出：已完成；维护、打包、许可、真实消费与本地测量闭合。
 
 ## 第一项：共享 Unicode
 
@@ -51,10 +51,35 @@ CJ 保留 Char16 trie，其他四份字典保留上游的 ZeroTrieSimpleAscii �
 
 生成器 12 项单测、IDNA 17／17 项 release 测试通过，覆盖 6,394 条 Unicode 18 IdnaTestV2，跳过 2 条 core String 不能表示的未配对 surrogate；根域及尾根点采用既定 DNS wire 长度合同。移动加 minor GC 的标签数组与双结果测试 1／1 通过。生产 `.slib` 已构建，URL 消费新预编译 IDNA 的静态检查和 22／22 项测试通过。
 
+## 第六项：窗口比较、退出与最终验证
+
+Linux 快捷键字符比较改为共享的完整 casefold 后 NFC；状态和字符快照继续使用普通值类型数组。原平台 C 比较适配按 source 条件保留于其他平台，Linux 不再调用文本 C ABI。旧 Rust package、C facade／头文件、构建入口和完整 Cargo vendor 闭包均已删除。base 构建、库／源码组件和许可收集只交付普通文本 Cone、生成表及实际采用的来源；编译器本身的 Rust 依赖与通知继续正常交付。
+
+本地窗口完整静态检查通过，现有快捷键测试 1／1 通过。Linux 的真实 Scoop 比较源码与所属测试在临时普通 Cone 中本地编译执行，1／1 通过；此项不需要 GTK 或 Linux 运行环境，也不作为 Linux 窗口后端的跨平台验收。维护和打包脚本共 42 项本地测试中 39 通过、3 项按平台跳过；生成器 12 项通过。采用的九组来源许可均实际存在并进入收集。
+
+测量发现 readline 的 ANSI 样式扫描反复通过标量索引从头读取字符串。现改为一次 `Array<Char>` 快照、顺序索引及 builder 追加，避免逐样式 `String.slice`。既有渲染行为保持，补充平面、组合字符、样式尾部及非法样式的回归与原控制字符／换行测试 2／2 通过；静态检查和生产 `.slib` 构建通过。
+
+四个基准及最后的组合应用均真实消费新的预编译 `.slib`。组合应用覆盖 IDNA／URL、Punycode、GB18030、完整列宽和 readline，运行通过并报告 18.0.0。五个 release executable 的定义符号均无旧文本 C 导出或 Rust runtime 导出；五次捕获的真实 native 链接参数无旧 text archive。开发 sysroot 中原 archive 仍存在，验证没有通过隐藏输入或工具实现。
+
+### 本地性能与体积
+
+[基准源码和运行说明](../../tests/benchmarks/text/README.md)。同一套本地 release 工具链，每项三个独立进程，时间取中位数；分配是计时区间的 GC 字节，RSS 是进程峰值的三次最大值。输入和预先复用的 native buffer 在计时前准备，结果分配与转换器仍计入测量。文件大小为实际链接后的 executable，不是数据表总和。
+
+| 工作负载 | 每次输入字节 × 次数 | 时间中位数 | GC 分配 | 峰值 RSS | executable |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| GB18030 → UTF-8 增量流 | 27,648 × 128 | 58.60 ms | 0.21 MiB | 4.80 MiB | 5.07 MiB |
+| 完整 casefold 后 NFC | 4,608 × 512 | 192.74 ms | 34.84 MiB | 5.53 MiB | 0.82 MiB |
+| 五字典混合文字分词 | 10,944 × 128 | 45.64 ms | 45.81 MiB | 8.27 MiB | 4.96 MiB |
+| 完整列宽加 readline viewport | 4,864 × 256 | 85.04 ms | 110.17 MiB | 25.61 MiB | 5.23 MiB |
+
+编码流输入吞吐约 57.6 MiB/s，整批仅 0.21 MiB GC 分配，转换器没有逐标量对象分配。同一 readline 负载的 256 次渲染由线性扫描改动前的 4,361.19 ms 降至 85.04 ms，约 51 倍；这是消费方扫描改动的本地对照，不是与旧 Rust 后端的总体比较。
+
+共享 Unicode 单独消费约 0.82 MiB；字符集消费者当前仍保留该 Cone 的完整静态表，成品约 5 MiB。没有假定迁入 Scoop 自动消除所有未调用表，也没有为此次迁移新增通用 DCE 或 runtime primitive。原始测量、链接记录和构建日志位于仓库外 `scoop-work/text-backend-scoop`，这里只保留范围与结果。
+
 ## 环境和范围
 
-本地验证使用 macOS ARM64、配套安装的 Scoop 工具链和预编译 sysroot。纯 Scoop 迁移只要求本地验证；不执行跨平台矩阵。依赖下载使用用户指定代理，复用 `~/repos/scoop-dep`，原始数据归档保留为后续大项的维护输入。
+本地验证使用 macOS ARM64、配套安装的 Scoop 工具链和预编译 sysroot。纯 Scoop 迁移只要求本地验证；不执行跨平台矩阵。依赖下载使用用户指定代理，复用 `~/repos/scoop-dep`，固定标准数据和采用的参考源码保留为维护输入，退役 Cargo 归档已清理。
 
 当前工具链：`0.0.0-dev.local.20261204210013161748`，编译器版本标识 `1b53927a79ddb5c6377382dee2a373ccea674a16+modified`。普通库基于这一套工具链及其目标资源验证，日志和构建缓存位于仓库外。
 
-本记录只保存完成范围、结果和必要限制，尚未执行的验证不记为通过。
+本记录只保存完成范围、结果和必要限制。全部设计职责已完成，本次未执行跨平台运行或整包发行验收。

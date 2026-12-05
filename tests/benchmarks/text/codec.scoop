@@ -1,0 +1,49 @@
+package scoop.benchmark.text
+
+import scoop.charset.*
+import scoop.platform.memory.NativeByteBuffer
+
+private fun convert(data: Array<Byte>, input: NativeByteBuffer, output: NativeByteBuffer): Long {
+    return CharsetTranscoder(Charset.Gb18030, Charset.Utf8)
+        .use { engine ->
+            input.clear()
+            var cursor = 0L
+            var produced = 0L
+            while (true) {
+                input.compact()
+                val remaining = data.size - cursor
+                val count = if (remaining < input.writableBytes) remaining else input.writableBytes
+                input.writeBytes(data, cursor, count)
+                cursor += count
+                output.clear()
+                val step = engine.process(input, output, cursor == data.size)
+                produced += step.produced
+                if (step.state == CharsetState.Finished) break
+            }
+            produced
+        }
+}
+
+fun main() {
+    val text = makeText("Scoop 文本 backend € 𠀀\n", 1024L)
+    val data = Charset.Gb18030.encode(text)
+    val iterations = 128L
+    NativeByteBuffer
+        .allocate(4096L)
+        .use { input ->
+            NativeByteBuffer
+                .allocate(4096L)
+                .use { output ->
+                    beginMeasurement()
+                    var checksum = 0L
+                    var index = 0L
+                    while (index < iterations) {
+                        val count = convert(data, input, output)
+                        if (count != text.byteLength) throw IllegalStateException()
+                        checksum += count
+                        index += 1L
+                    }
+                    endMeasurement(iterations, data.size, checksum)
+                }
+        }
+}
