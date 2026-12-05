@@ -9,7 +9,8 @@ Unicode 基线按用户后续要求升级为 18.0.0，配套分段来源 ICU4X 2
 - 共享 Unicode：已完成固定 Unicode 18 数据、NFC、完整 root 大小写／casefold、Alnum、CCC 及 Bidi／Joining typed 属性，并迁移 charset 的对应调用。
 - 原始 Punycode：Scoop RFC 3492 codec 已实现并通过本地验证。
 - 编码：全部 43 个 canonical name 的标准 codec、BOM、增量调度和公开入口已迁入 Scoop。
-- 分段／列宽、IDNA 域名和旧后端退出：尚未完成。
+- 分段／列宽：Unicode 18 的字素、五份字典词分段和完整上下文列宽已迁入 Scoop。
+- IDNA 域名、窗口 Linux 比较和旧后端退出：尚未完成。
 
 ## 第一项：共享 Unicode
 
@@ -32,6 +33,14 @@ UTF、真正的 ASCII／Latin-1、27 种单字节编码及七种多字节配置�
 decoder、encoder、BOM 头、重消费字节、单／双标量及待输出字节均使用值类型；`CharsetTranscoder` 只保留普通 Scoop 状态，不保留 native handle 或跨调用指针。严格错误先推进实际 buffer 位置并归还 borrow，再抛结构化异常；Replace 通过相同 encoder 写出问号，保持 ISO 状态。
 
 本地 release 静态检查、生成器 8 项单测及 charset 29／29 项测试通过。新增覆盖全部单字节表、高位未定义 byte、UTF 标量边界和最大子段恢复、GB 范围／兼容映射、Big5 双标量及第二标量的源偏移、日文反向集合、ISO 转义／重复切换、短块／背压和失败进度。移动加 minor GC 的 pending 输出与跨块状态测试 1／1 通过。生产 `.slib` 已构建并发布到开发 sysroot；URL 预编译消费者随前一项 IDNA 指纹更新，复用本地缓存的同版本 uriparser 头文件。
+
+## 第四项：分段与完整终端列宽
+
+移植 ICU4X 2.4 的 V2 字素／词状态机、五份字典与匹配／回退算法，以及 unicode-width 0.2.3 的完整反向扫描。固定数据全部为 Unicode 18，`unicodeTerminalDataVersion()` 同步报告 18.0.0。规则直接返回标量索引，字典和宽度状态使用值类型；graphemes 取得一次字符快照，避免每段从头扫描原字符串。
+
+CJ 保留 Char16 trie，其他四份字典保留上游的 ZeroTrieSimpleAscii 和排序字母表，未展开为对象树。候选回退同时恢复字符与字素位置；字典前缀在 EOF 仍返回最后边界。分段表与字典共 3,198,829 字节，列宽表／属性 42,112 字节。生成器只读取固定字面量及原始 UCD，不编译 Rust exporter。
+
+本地静态检查、生成器 10 项单测及 charset 36／36 项 release 测试通过。覆盖 Unicode 18 的 853 条 GraphemeBreakTest、1,944 条 WordBreakTest、ICU4X 99 条字典语料、回退／无匹配／前缀及补充平面、216 条上游列宽向量和 3,963 条完整 emoji。移动加 minor GC 的字典回退与终端前缀测试 1／1 通过。charset 已移除全部文本 native 依赖并构建生产 `.slib`；readline 本地消费这一预编译产物，40 项 release 测试通过（包含真实 PTY 编辑、模式恢复及挂起／恢复），0 失败；6 个由 PTY 父测试启动的子测试在顶层标记 ignored。其静态检查与生产 `.slib` 构建通过。
 
 ## 环境和范围
 

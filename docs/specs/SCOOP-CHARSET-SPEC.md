@@ -8,7 +8,7 @@
 
 支持 UTF-8、US-ASCII、ISO-8859-1、Windows-1252、UTF-16LE／BE、UTF-32LE／BE、GB18030、GBK、Big5、Shift_JIS、EUC-JP 和 ISO-2022-JP。GB18030 为 WHATWG 定义的带网页兼容差异的 2022 映射，不提供年份别名。GBK 解码兼容四字节 GB18030，编码限 GBK；Big5 可解码为一对标量；Shift_JIS、EUC-KR 包含标准所选的厂商扩展；EUC-JP 解码支持 JIS X 0212，编码不输出该集合。CP1258 不隐式分解或规范化。严格转换拒绝该标准中的非法输入／不可表示字符，不额外承诺一一映射或旧后端的实现特例。
 
-NFC、完整大小写和字符分类使用普通 Scoop 共享 Unicode 基础库及固定 Unicode 18.0.0 数据，macOS 也不读取系统 Unicode 数据。这些入口的实现及交付合同见[共享 Unicode 基础库规范](SCOOP-TEXT-BACKEND-SPEC.md)。编码、分段和列宽沿下述当前合同，整体迁移见[设计](../text-backend/DESIGN.md)。此库不改变 core String 的 UTF-8 表示，也不把这些依赖加入仅依赖 core 的 `scoop.std`。语言检测、浏览器编码猜测与完整国际化服务不属于本库。
+NFC、完整大小写和字符分类使用普通 Scoop 共享 Unicode 基础库及固定 Unicode 18.0.0 数据，macOS 也不读取系统 Unicode 数据。这些入口的实现及交付合同见[共享 Unicode 基础库规范](SCOOP-TEXT-BACKEND-SPEC.md)。分段和列宽也使用 Scoop 算法及同版本静态数据，整体迁移见[设计](../text-backend/DESIGN.md)。此库不改变 core String 的 UTF-8 表示，也不把这些依赖加入仅依赖 core 的 `scoop.std`。语言检测、浏览器编码猜测与完整国际化服务不属于本库。
 
 ## 2. 公共合同
 
@@ -40,13 +40,13 @@ Scoop 引擎以 struct／enum 保存 decoder、encoder、有限的重消费字�
 
 ### 2.1 Unicode 分段、宽度与大小写
 
-所有目标的扩展字素分段使用 ICU4X `icu_segmenter` 2.3.0，单标量与完整文本列宽使用 unicode-width 0.2.2；两者固定为 Unicode 17.0.0，不随宿主系统升级改变。`unicodeTerminalDataVersion()` 返回这两项操作共用的数据版本字符串。大小写、字符分类和 NFC 使用普通 Scoop 实现及 Unicode 18.0.0 数据；分段与列宽仍按本节当前的 17.0.0 合同，在整体迁移时同步升级。
+所有目标的扩展字素／词分段移植 ICU4X `icu_segmenter` 2.4.0 的 V2 状态机与字典算法，单标量与完整文本列宽移植 unicode-width 0.2.3；均使用普通 Scoop 值类型、数组和固定 Unicode 18.0.0 静态数据，不随宿主系统升级改变。`unicodeTerminalDataVersion()` 返回共用的数据版本 `18.0.0`。大小写、字符分类和 NFC 也使用普通 Scoop 实现及同版本数据。
 `graphemeBoundaries(text)` 返回扩展字素簇边界的 Unicode 标量索引（含 0 和末尾，
 空串返回 [0]），`graphemes(text)` 返回各簇的独立 String 数组；不使用缺少上下文的
-逐字符 break 判断。底层 UTF-8 byte offset 在适配边界转换为标量索引。
-`wordBoundaries(text): Array<Long>` 使用相同的标量索引与空串约定，返回包括词、空白、标点等所有片段的边界，不筛掉非词片段。所有目标采用 ICU4X 2.3.0 的 locale-independent dictionary word segmenter 及固定 Unicode 17.0.0 字典数据，不依赖字体、窗口、排版或进程 locale。调用者可以据这些边界实现选择，再明确合并路径／标识符等自定义词字符；本接口不隐含这些应用规则。`unicodeTerminalDataVersion()` 的分段版本也适用于此接口。
+逐字符 break 判断。算法直接遍历值类型字符数组并产出标量索引，不先构造 UTF-8 字节边界位图。
+`wordBoundaries(text): Array<Long>` 使用相同的标量索引与空串约定，返回包括词、空白、标点等所有片段的边界，不筛掉非词片段。所有目标采用固定 ICU4X 2.4.0 的 `cjdict`、`burmesedict`、`khmerdict`、`laodict`、`thaidict` 数据，不依赖字体、窗口、排版或进程 locale。CJ 保留 Char16 trie，其他四份字典保留字母表和压缩字节 trie，读取器仅服务这些固定数据。候选匹配必须落在字素边界，回退同时恢复输入与字素位置；无匹配按该算法延伸至字素末尾。调用者可以据这些边界实现选择，再明确合并路径／标识符等自定义词字符；本接口不隐含这些应用规则。`unicodeTerminalDataVersion()` 的分段版本也适用于此接口。
 `unicodeScalarWidth(character, ambiguousAsWide = false)` 使用 unicode-width 的单标量宽度；
-`ambiguousAsWide` 显式选择东亚模糊宽度为窄或宽，不读取进程 locale。宽策略也包括希腊字母、重音字母及修饰符号等 East_Asian_Width=Ambiguous 的可显示底字；使用同版本 ICU 属性补齐上游 CJK 模式对 Letter／Modifier_Symbol 的窄宽特例。组合标记保持零宽，完整 emoji／变体序列仍使用上下文宽度。控制字符（包括 NUL）返回 -1，
+`ambiguousAsWide` 显式选择东亚模糊宽度为窄或宽，不读取进程 locale。宽策略也包括希腊字母、重音字母及修饰符号等 East_Asian_Width=Ambiguous 的可显示底字；使用固定 Unicode 18 East_Asian_Width 属性补齐上游 CJK 模式对 Letter／Modifier_Symbol 的窄宽特例。组合标记保持零宽，完整 emoji／变体序列仍使用上下文宽度。控制字符（包括 NUL）返回 -1，
 组合字符通常为 0，东亚宽字符为 2，少数上游定义的宽符号可为 3（例如 U+17D8）；不把返回值限制在 0..2。
 `unicodeTextWidth(text, ambiguousAsWide = false): Long` 对完整文本使用相同宽度数据和策略，处理组合标记、
 VS15/VS16、ZWJ emoji、旗帜和其他上下文宽度规则；不能以逐标量宽度相加替代。空串返回 0，包含 NUL 或
@@ -67,6 +67,6 @@ Content-Type 参数解析属于 HTTP；HTTP client 根据显式 charset、调用
 
 Basic／Digest 在选择 UTF-8 凭据时按 RFC 7617／7616 调用 normalizeNfc，再编码和计算凭据；字段语法、凭据选择和摘要分别保留在 HTTP、client 和 crypto。
 
-编码测试验证全部单字节表、多字节状态和范围边界，以及 BOM、跨块重消费、增量状态、输出背压和分块独立的错误偏移。已经迁入 Scoop 的 Unicode 算法使用同版本官方数据和必要上下文用例验证；仍由上游实现的分段／列宽操作验证适配，readline 验证实际编辑行为。本次迁移仅进行本地 Scoop 消费与链接验证；已有直接消费者结果按变更范围复用，不扩展无关 HTTP client 组合测试。
+编码测试验证全部单字节表、多字节状态和范围边界，以及 BOM、跨块重消费、增量状态、输出背压和分块独立的错误偏移。Unicode 算法使用同版本 NFC、CaseFolding、GraphemeBreakTest、WordBreakTest 及字典匹配／回退用例验证；列宽覆盖实际序列状态、模糊宽度、控制 sentinel 和各文字合字。readline 验证实际编辑行为。本次迁移仅进行本地 Scoop 消费与链接验证；已有直接消费者结果按变更范围复用，不扩展无关 HTTP client 组合测试。
 
 依据：[WHATWG Encoding](https://encoding.spec.whatwg.org/)、[Unicode 18](https://www.unicode.org/versions/Unicode18.0.0/)、[UAX #15](https://www.unicode.org/reports/tr15/)、[RFC 8187](https://www.rfc-editor.org/rfc/rfc8187.html)、[RFC 7616](https://www.rfc-editor.org/rfc/rfc7616.html)、[RFC 7617](https://www.rfc-editor.org/rfc/rfc7617.html)。

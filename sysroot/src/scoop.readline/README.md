@@ -4,9 +4,9 @@ Line editing ported from [rustyline 19.0.0](https://github.com/kkawakam/rustylin
 with Darwin, Linux and Windows console support.
 The MIT license is retained in [LICENSE-rustyline](LICENSE-rustyline).
 Line editing uses the terminal library, platform file locks and Unicode operations
-from scoop.charset. NFC, classification and full case mapping now use the shared
-Scoop implementation with Unicode 18.0.0 data. Segmentation and terminal widths
-retain their current ICU4X/unicode-width data until their migration is complete.
+from scoop.charset. NFC, classification, case mapping, segmentation and terminal widths use ordinary
+Scoop implementations with fixed Unicode 18.0.0 data. Segmentation uses the ICU4X 2.4
+rules and dictionaries; terminal widths use the unicode-width 0.2.3 sequence rules.
 Applications consume the prepared sysroot libraries. SQLite history is outside this port.
 
 Windows filename completion preserves drive and UNC path separators and quotes

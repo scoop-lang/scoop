@@ -1,0 +1,63 @@
+// unicode-width 0.2.3 / Unicode 18 tables; retained MIT and Apache-2.0 notices apply.
+package scoop.charset
+
+import scoop.compiler.includeBytes
+
+private val widthRoot: Array<Byte> = includeBytes("../data/width/width-root.bin")
+
+private val widthRootWide: Array<Byte> = includeBytes("../data/width/width-root-cjk.bin")
+
+private val widthMiddle: Array<Byte> = includeBytes("../data/width/width-middle.bin")
+
+private val widthLeaves: Array<Byte> = includeBytes("../data/width/width-leaves.bin")
+
+private val widthProperties: Array<Byte> = includeBytes("../data/width/properties.bin")
+
+internal struct WidthStep(val columns: Int, val info: WidthInfo = WidthInfo.DEFAULT)
+
+internal fun widthFlags(code: Int): Int {
+    val offset = (code shr 8L).toLong() * 2L
+    val page = (widthProperties[offset].toInt() and 255) or
+        ((widthProperties[offset + 1L].toInt() and 255) shl 8L)
+    return widthProperties[8704L + page.toLong() * 256L + (code and 255).toLong()].toInt() and 255
+}
+
+internal fun lookupTerminalWidth(code: Int, wide: Boolean): WidthStep {
+    val root = if (wide) widthRootWide else widthRoot
+    val middle = root[(code shr 13L).toLong()].toInt() and 255
+    val leaf = widthMiddle[middle.toLong() * 64L + ((code shr 7L) and 63).toLong()].toInt() and 255
+    val packed = widthLeaves[leaf.toLong() * 32L + ((code shr 2L) and 31).toLong()].toInt() and 255
+    val width = (packed shr ((code and 3).toLong() * 2L)) and 3
+    if (width < 3) return WidthStep(width)
+    return when {
+        code == 10 -> WidthStep(1, WidthInfo.LINE_FEED)
+        wide && code == 0x338 -> WidthStep(0, WidthInfo.COMBINING_LONG_SOLIDUS_OVERLAY)
+        code == 0x5DC -> WidthStep(1, WidthInfo.HEBREW_LETTER_LAMED)
+        code >= 0x622 && code <= 0x882 -> WidthStep(1, WidthInfo.JOINING_GROUP_ALEF)
+        code >= 0x1780 && code <= 0x17AF -> WidthStep(1, WidthInfo.KHMER_COENG_ELIGIBLE_LETTER)
+        code == 0x17D8 -> WidthStep(3)
+        code == 0x1A10 -> WidthStep(1, WidthInfo.BUGINESE_LETTER_YA)
+        code >= 0x2D31 && code <= 0x2D6F -> WidthStep(1, WidthInfo.TIFINAGH_CONSONANT)
+        code >= 0xA4FC && code <= 0xA4FD -> WidthStep(1, WidthInfo.LISU_TONE_LETTER_MYA_NA_JEU)
+        (wide && code >= 0xFE00 && code <= 0xFE02) || (!wide && code == 0xFE01) ->
+            WidthStep(0, WidthInfo.VARIATION_SELECTOR_1_2_OR_3)
+        !wide && code == 0xFE0E -> WidthStep(0, WidthInfo.VARIATION_SELECTOR_15)
+        code == 0xFE0F -> WidthStep(0, WidthInfo.VARIATION_SELECTOR_16)
+        code == 0x10C03 -> WidthStep(1, WidthInfo.OLD_TURKIC_LETTER_ORKHON_I)
+        code == 0x16D67 -> WidthStep(1, WidthInfo.KIRAT_RAI_VOWEL_SIGN_E)
+        code == 0x16D68 -> WidthStep(1, WidthInfo.KIRAT_RAI_VOWEL_SIGN_AI)
+        code >= 0x1F1E6 && code <= 0x1F1FF -> WidthStep(1, WidthInfo.REGIONAL_INDICATOR)
+        code >= 0x1F3FB && code <= 0x1F3FF -> WidthStep(2, WidthInfo.EMOJI_MODIFIER)
+        else -> WidthStep(2, WidthInfo.EMOJI_PRESENTATION)
+    }
+}
+
+internal fun terminalControl(code: Int): Boolean = code < 32 || (code >= 0x7F && code < 0xA0)
+
+internal fun scalarTerminalWidth(character: Char, wide: Boolean): Int {
+    val code = character.code
+    if (terminalControl(code)) return -1
+    if (code < 0x7F) return 1
+    val width = lookupTerminalWidth(code, wide).columns
+    return width + (if (wide && (widthFlags(code) and 128) != 0) 1 else 0)
+}

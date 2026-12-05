@@ -12,16 +12,3 @@ kind = "library"
 [test-dependencies]
 "scoop:scoop.url" = "0.1.0"
 "scoop:scoop.test" = "0.1.0"
-[[native.libraries]]
-name = "scoop_text_backend"
-kind = "static"
-
-[[native.libraries]]
-name = "icucore"
-kind = "dynamic"
-when = { os = "darwin" }
-
-[[native.libraries]]
-name = "CoreFoundation"
-kind = "framework"
-when = { os = "darwin" }

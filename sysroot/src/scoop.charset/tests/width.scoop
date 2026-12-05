@@ -1,0 +1,63 @@
+package scoop.charset
+
+import scoop.compiler.includeStr
+import scoop.test.*
+import scoop.text.*
+
+private fun widthSequence(hex: String): String {
+    val characters = ArrayList<Char>()
+    for (token in hex.split(' ')) {
+        if (token.byteLength > 0L) characters.add(token.toInt(16).toChar())
+    }
+    return String.fromChars(characters)
+}
+
+@Test
+private class ScoopWidthTests {
+    @Test
+    fun `contextual widths satisfy all retained literal upstream regression vectors`() {
+        var count = 0L
+        for (line in includeStr("data/width-vectors.txt").lineSequence()) {
+            if (line.byteLength == 0L) continue
+            val fields = line.split(';')
+            val text = widthSequence(fields[2L])
+            assertEquals(fields[0L].toLong(), unicodeTextWidth(text))
+            assertEquals(fields[1L].toLong(), unicodeTextWidth(text, true))
+            count += 1L
+        }
+        assertTrue(count >= 150L)
+    }
+
+    @Test
+    fun `fully qualified Unicode 18 emoji use their contextual widths`() {
+        var count = 0L
+        for (line in includeStr("data/emoji-test.txt").lineSequence()) {
+            val content = line.split('#')[0L].trim()
+            if (content.byteLength == 0L) continue
+            val fields = content.split(';')
+            if (fields[1L].trim() != "fully-qualified") continue
+            val text = widthSequence(fields[0L].trim())
+            assertEquals(2L, unicodeTextWidth(text))
+            assertEquals(2L, unicodeTextWidth(text, true))
+            count += 1L
+        }
+        assertTrue(count > 3000L)
+    }
+
+    @Test
+    fun `wide ambiguous bases and controls preserve the library policy`() {
+        assertEquals(3, unicodeScalarWidth('\u{17D8}'))
+        assertEquals(3L, unicodeTextWidth("\u{17D8}"))
+        for (character in ['Ω', 'é', 'ˇ']) {
+            assertEquals(1, unicodeScalarWidth(character));
+            assertEquals(2, unicodeScalarWidth(character, true))
+        }
+        for (character in ['\u{0000}', '\u{001F}', '\u{007F}', '\u{0080}', '\u{009F}']) {
+            assertEquals(-1, unicodeScalarWidth(character))
+            assertEquals(-1L, unicodeTextWidth(String.fromChars([character])))
+        }
+        gcCollect()
+        assertEquals(2L, unicodeTextWidth("👩‍🔬"))
+        assertEquals(3L, unicodeTextWidth("e\u{0301}·", true))
+    }
+}

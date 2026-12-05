@@ -129,7 +129,7 @@ scripts/generate_text_data.py
 
 大表通过已实现的 `includeBytes` 嵌入不可变 `Array<Byte>`。文件放在所属 Cone 内，符合[语言规范 §11.19](../specs/SCOOP-SPEC.md#1119-编译期输入-intrinsic)；不生成数十万条 Scoop 数组元素表达式，不在首次调用时创建完整可变表。
 
-码点属性采用二级页表，重复默认页在生成时共享。稀疏的一对多映射采用有序键、offset／length 和标量池；组合表按实际二元键查询。Hangul 分解／组合用标准公式。字典保留压缩的 Char16 trie，避免展开成庞大的对象树。表的读取按明确字节序组装整数，不把任意 byte 地址强转成有对齐要求的整数指针。
+码点属性采用二级页表，重复默认页在生成时共享。稀疏的一对多映射采用有序键、offset／length 和标量池；组合表按实际二元键查询。Hangul 分解／组合用标准公式。字典保留上游的压缩表示：ICU4X 2.4 的 `cjdict` 为 Char16 trie，缅甸、柬埔寨、老挝和泰语为字母表加 ZeroTrieSimpleAscii；避免展开成庞大的对象树。表的读取按明确字节序组装整数，不把任意 byte 地址强转成有对齐要求的整数指针。
 
 各操作的数据分别嵌入，不建立持有全部数据的全局 singleton；IDNA 映射、词典和编码表分属各自库。先用真实 release 消费者检查现有成员选择和 image 登记实际保留了哪些静态数据，不承诺换成 Scoop 就自动减小最终文件，也不把新的通用 DCE 机制作为迁移前置条件。
 
@@ -191,9 +191,9 @@ NFC 执行规范分解、按 CCC 稳定重排和受组合阻挡／排除规则�
 
 字素移植 ICU4X 2.4.0 的规则及 Unicode 18 数据，覆盖 CRLF、Hangul、Extend／SpacingMark／Prepend、Indic conjunct、RI 配对和 emoji ZWJ 上下文。直接产出 scalar boundaries，包含 0 和末尾，空串为 `[0]`；不再构造输入字节数大小的边界位图后逐字符转回标量索引。
 
-词分段保留 locale-independent dictionary profile：普通 UAX #29 规则加 `cjdict`、`burmesedict`、`khmerdict`、`laodict`、`thaidict`。移植当前 rule segmenter 和实际字典遍历，包括候选匹配、回退、字素边界检查及两类状态一起回退的处理；不只移植词典数据。
+词分段保留 locale-independent dictionary profile：ICU4X 2.4 的 Unicode 18 UAX #29 状态机加 `cjdict`、`burmesedict`、`khmerdict`、`laodict`、`thaidict`。规则采用该版本的 V2 状态机数据与算法，不保留旧 V1 已知错误。移植实际字典遍历，包括候选匹配、回退、字素边界检查及两类状态一起回退的处理；不只移植词典数据。
 
-Char16 trie reader 仅为这五份固定词典服务，保持私有。补充平面标量转换为两次 trie code-unit 步骤，但公共边界不能落在标量内部。需要回看时保存当前输入位置／规则状态，或一次取得该文本的字符数组；不把 UTF-16 索引泄露到公开 API，不每次回退从文本开头扫描。
+Char16 和 ZeroTrie reader 仅为这五份固定词典服务，保持私有，不移植通用 provider 或字典装载接口。Char16 的补充平面标量转换为两次 code-unit 步骤；字节 trie 使用随字典交付的排序字母表。公共边界不能落在标量内部。需要回看时保存当前输入位置／规则状态，或一次取得该文本的字符数组；不把 UTF-16 索引泄露到公开 API，不每次回退从文本开头扫描。
 
 返回词、空白、标点等全部片段；无词典匹配按所选算法的实际规则处理。readline 的路径／标识符选择策略仍由调用者叠加。
 

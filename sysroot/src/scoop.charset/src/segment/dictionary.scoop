@@ -1,0 +1,141 @@
+// ICU4X greedy dictionary matching with joint input/grapheme rollback.
+// Copyright Unicode, Inc.; see vendor/text_backend/segmenter/LICENSE.
+package scoop.charset
+
+import scoop.compiler.includeBytes
+
+private val cjDictionary: Array<Byte> = includeBytes("../data/segmenter/cjdict.bin")
+
+private val myDictionary: Array<Byte> = includeBytes("../data/segmenter/burmesedict.bin")
+
+private val myAlphabet: Array<Byte> = includeBytes("../data/segmenter/burmesedict-alphabet.bin")
+
+private val kmDictionary: Array<Byte> = includeBytes("../data/segmenter/khmerdict.bin")
+
+private val kmAlphabet: Array<Byte> = includeBytes("../data/segmenter/khmerdict-alphabet.bin")
+
+private val loDictionary: Array<Byte> = includeBytes("../data/segmenter/laodict.bin")
+
+private val loAlphabet: Array<Byte> = includeBytes("../data/segmenter/laodict-alphabet.bin")
+
+private val thDictionary: Array<Byte> = includeBytes("../data/segmenter/thaidict.bin")
+
+private val thAlphabet: Array<Byte> = includeBytes("../data/segmenter/thaidict-alphabet.bin")
+
+private enum CompactScript {
+    Myanmar, Khmer, Lao, Thai
+}
+
+private struct CompactData(val bytes: Array<Byte>, val alphabet: Array<Byte>)
+
+private enum DictionaryCursor {
+    Cj(val state: Char16Cursor), Compact(val script: CompactScript, val state: ZeroCursor)
+}
+
+private struct DictionaryTurn(
+    val cursor: DictionaryCursor,
+    val hasValue: Boolean,
+    val empty: Boolean
+)
+
+private struct DictionaryMatch(val end: Long, val graphemeIndex: Long)
+
+private fun compactData(script: CompactScript): CompactData = when (script) {
+    case Myanmar -> CompactData(myDictionary, myAlphabet)
+    case Khmer -> CompactData(kmDictionary, kmAlphabet)
+    case Lao -> CompactData(loDictionary, loAlphabet)
+    case Thai -> CompactData(thDictionary, thAlphabet)
+}
+
+private fun newDictionaryCursor(script: DictionaryScript): DictionaryCursor = when (script) {
+    case Cj -> DictionaryCursor.Cj(Char16Cursor())
+    case Myanmar ->
+        DictionaryCursor.Compact(CompactScript.Myanmar, ZeroCursor(0L, myDictionary.size))
+    case Khmer -> DictionaryCursor.Compact(CompactScript.Khmer, ZeroCursor(0L, kmDictionary.size))
+    case Lao -> DictionaryCursor.Compact(CompactScript.Lao, ZeroCursor(0L, loDictionary.size))
+    case Thai -> DictionaryCursor.Compact(CompactScript.Thai, ZeroCursor(0L, thDictionary.size))
+}
+
+private fun alphabetWord(alphabet: Array<Byte>, index: Long): Int {
+    val offset = index * 4L
+    return (alphabet[offset].toInt() and 255) or
+        ((alphabet[offset + 1L].toInt() and 255) shl 8L) or
+        ((alphabet[offset + 2L].toInt() and 255) shl 16L) or
+        ((alphabet[offset + 3L].toInt() and 255) shl 24L)
+}
+
+private fun alphabetByte(alphabet: Array<Byte>, code: Int): Int {
+    var low = 0L
+    var high = alphabet.size / 4L
+    while (low < high) {
+        val middle = low + (high - low) / 2L
+        if (alphabetWord(alphabet, middle) < code) low = middle + 1L else high = middle
+    }
+    return if (low < alphabet.size / 4L && alphabetWord(alphabet, low) == code) low.toInt() else 255
+}
+
+private fun stepDictionary(cursor: DictionaryCursor, character: Char): DictionaryTurn = when (cursor
+) {
+    case Cj(val state) -> {
+        val next = char16Step(cjDictionary, state, character)
+        DictionaryTurn(
+            DictionaryCursor.Cj(next),
+            char16HasValue(cjDictionary, next),
+            char16Empty(cjDictionary, next)
+        )
+    }
+
+    case Compact(val script, val state) -> {
+        val data = compactData(script)
+        val stepped = zeroStep(data.bytes, state, alphabetByte(data.alphabet, character.code))
+        val(next, value) = zeroTakeValue(data.bytes, stepped)
+        DictionaryTurn(DictionaryCursor.Compact(script, next), value, next.position == next.end)
+    }
+}
+
+private fun nextDictionaryBreak(
+    characters: Array<Char>,
+    start: Long,
+    end: Long,
+    graphemes: Array<Long>,
+    initialGrapheme: Long,
+    script: DictionaryScript
+): DictionaryMatch {
+    var cursor = newDictionaryCursor(script)
+    var position = start
+    var graphemeIndex = initialGrapheme
+    var previous: DictionaryMatch? = None
+    while (position < end) {
+        val turn = stepDictionary(cursor, characters[position])
+        cursor = turn.cursor
+        position += 1L
+        if (graphemes[graphemeIndex] < position) graphemeIndex += 1L
+        val atBoundary = graphemes[graphemeIndex] == position
+        if (turn.hasValue && turn.empty && atBoundary)
+            return DictionaryMatch(position, graphemeIndex)
+        if (turn.hasValue && !turn.empty && atBoundary)
+            previous = Some(DictionaryMatch(position, graphemeIndex))
+        if (turn.empty) return previous ?: DictionaryMatch(graphemes[graphemeIndex], graphemeIndex)
+    }
+    // A live unmatched prefix reaches the terminal grapheme boundary.
+    return previous ?: DictionaryMatch(end, graphemes.size - 1L)
+}
+
+internal fun dictionaryBreaks(
+    characters: Array<Char>,
+    start: Long,
+    end: Long,
+    script: DictionaryScript
+): Array<Long> {
+    val graphemes = segmentGraphemes(characters, start, end)
+    val result = ArrayList<Long>()
+    var position = start
+    var graphemeIndex = 0L
+    while (position < end) {
+        val next = nextDictionaryBreak(characters, position, end, graphemes, graphemeIndex, script)
+        result.add(next.end)
+        position = next.end
+        graphemeIndex = next.graphemeIndex
+    }
+    return result.toArray()
+}

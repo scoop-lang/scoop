@@ -5,81 +5,37 @@ import scoop.text.backend.rootLowercase
 import scoop.text.backend.rootUppercase
 import scoop.text.backend.unicodeAlphanumeric
 
-/** Returns extended-grapheme boundaries as scalar indices, using the fixed terminal Unicode data. */
-public fun graphemeBoundaries(text: String): Array<Long> = unicodeBoundaries(text, false)
+/** Returns extended-grapheme boundaries as scalar indices, using fixed Unicode 18 rules. */
+public fun graphemeBoundaries(text: String): Array<Long> = segmentGraphemes(text.toCharArray())
 
-/** Returns locale-independent dictionary word boundaries as scalar indices, including whitespace and punctuation segments. */
-public fun wordBoundaries(text: String): Array<Long> = unicodeBoundaries(text, true)
-
-private fun unicodeBoundaries(text: String, words: Boolean): Array<Long> {
-    val input = text.toByteArray()
-    val breaks = MutableArray<Byte>(input.size) { 0.toByte() }
-    @Unsafe {
-        input
-            .withDataPointer { data, size ->
-                @Unsafe {
-                    breaks
-                        .withDataPointer { output, _ ->
-                            @Unsafe {
-                                checkCharset(
-                                    if (words)
-                                        nativeWordBreaks(data, size, output)
-                                    else
-                                        nativeGraphemeBreaks(data, size, output), 0,
-                                    if (words) "segment words" else "segment graphemes", "UTF-8",
-                                    "UTF-8"
-                                )
-                            }
-                        }
-                }
-            }
-    }
-    val result = ArrayList<Long>()
-    var scalar = 0L
-    var offset = 0L
-    for (character in text) {
-        if (breaks[offset] != 0) result.add(scalar)
-        scalar += 1L
-        offset += character.toString().byteLength
-    }
-    result.add(scalar)
-    return result.toArray()
-}
+/** Returns locale-independent dictionary word boundaries as scalar indices, including non-word segments. */
+public fun wordBoundaries(text: String): Array<Long> = segmentWords(text.toCharArray())
 
 /** Splits text into independent extended-grapheme strings. */
 public fun graphemes(text: String): Array<String> {
-    val boundaries = graphemeBoundaries(text)
+    val characters = text.toCharArray()
+    val boundaries = segmentGraphemes(characters)
     return Array<String>(boundaries.size - 1L) { index ->
-        text.slice(boundaries[index], boundaries[index + 1L])
+        val result = StringBuilder()
+        var position = boundaries[index]
+        while (position < boundaries[index + 1L]) {
+            result.append(characters[position])
+            position += 1L
+        }
+        result.toString()
     }
 }
 
 /** Returns terminal scalar width, or -1 for a control including NUL. Ambiguous width is explicit. */
-public fun unicodeScalarWidth(character: Char, ambiguousAsWide: Boolean = false): Int {
-    @Unsafe {
-        return nativeScalarWidth(character.code, ambiguousAsWide)
-    }
-}
+public fun unicodeScalarWidth(character: Char, ambiguousAsWide: Boolean = false): Int =
+    scalarTerminalWidth(character, ambiguousAsWide)
 
-/** Returns contextual terminal width of complete text; controls including NUL return -1, empty text returns 0. */
-public fun unicodeTextWidth(text: String, ambiguousAsWide: Boolean = false): Long {
-    @Unsafe {
-        return text
-            .withUtf8Bytes { data, size ->
-                @Unsafe {
-                    return@withUtf8Bytes nativeTextWidth(data.cast<Byte>(), size, ambiguousAsWide)
-                }
-            }
-    }
-}
+/** Returns contextual width of complete text; controls including NUL return -1, empty text returns 0. */
+public fun unicodeTextWidth(text: String, ambiguousAsWide: Boolean = false): Long =
+    textTerminalWidth(text, ambiguousAsWide)
 
-/** Unicode data version shared by grapheme/word segmentation and terminal widths, independent of the host OS. */
-public fun unicodeTerminalDataVersion(): String {
-    @Unsafe {
-        val packed = nativeTerminalUnicodeVersion()
-        return f"${packed shr 16L}.${(packed shr 8L) and 255}.${packed and 255}"
-    }
-}
+/** Unicode 18 data shared by segmentation, terminal widths, NFC, casing and character properties. */
+public fun unicodeTerminalDataVersion(): String = "18.0.0"
 
 /** Tests Unicode Alphabetic or Decimal_Number without using the process locale. */
 public fun isUnicodeAlphanumeric(character: Char): Boolean = unicodeAlphanumeric(character)
@@ -92,18 +48,3 @@ public fun unicodeUppercase(text: String): String = rootUppercase(text)
 
 /** Applies locale-independent Unicode full case folding for caseless matching. */
 public fun unicodeCasefold(text: String): String = fullCasefold(text)
-
-@Extern(name = "scoop_charset_grapheme_breaks")
-private fun nativeGraphemeBreaks(data: Ptr<Byte>, size: Long, breaks: Ptr<Byte>): Int
-
-@Extern(name = "scoop_charset_word_breaks")
-private fun nativeWordBreaks(data: Ptr<Byte>, size: Long, breaks: Ptr<Byte>): Int
-
-@Extern(name = "scoop_charset_scalar_width")
-private fun nativeScalarWidth(scalar: Int, ambiguousAsWide: Boolean): Int
-
-@Extern(name = "scoop_charset_text_width")
-private fun nativeTextWidth(data: Ptr<Byte>, size: Long, ambiguousAsWide: Boolean): Long
-
-@Extern(name = "scoop_charset_terminal_unicode_version")
-private fun nativeTerminalUnicodeVersion(): Int

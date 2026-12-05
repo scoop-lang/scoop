@@ -9,6 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from text_data.encoding import pack_forward, read_index, reverse_index
+from text_data.literals import byte_literals, byte_pages, numeric_tables, rust_string
 from text_data.unicode import (
     apply_enum,
     composition_pairs,
@@ -77,6 +78,24 @@ class EncodingTableTests(unittest.TestCase):
             {0x41: 6000, 0x2550: 7000},
             reverse_index({100: 0x42, 6000: 0x41, 6001: 0x41, 6002: 0x2550, 7000: 0x2550}, "big5"),
         )
+
+
+class UpstreamLiteralTests(unittest.TestCase):
+    def test_fixed_literal_forms_preserve_bytes_and_unicode_scalars(self):
+        self.assertEqual([b"\0\xff\n"], byte_literals(r'field: b"\0\xFF\n"'))
+        self.assertEqual("A😀\0", rust_string(r'"A\u{1F600}\0"'))
+        self.assertEqual(
+            {"ROOT": [1, 2]}, numeric_tables("static ROOT: Align32<[u8; 2]> = Align32([1, 0x02]);")
+        )
+
+    def test_property_pages_share_defaults_and_keep_supplementary_offsets(self):
+        values = bytearray(0x110000)
+        values[0x1F600] = 7
+        packed = byte_pages(bytes(values))
+        self.assertEqual(8704 + 512, len(packed))
+        page = struct.unpack_from("<H", packed, (0x1F600 >> 8) * 2)[0]
+        self.assertEqual(7, packed[8704 + page * 256])
+        self.assertEqual(0, struct.unpack_from("<H", packed, 2)[0])
 
 
 if __name__ == "__main__":
