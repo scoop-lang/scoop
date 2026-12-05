@@ -7,7 +7,8 @@ Unicode 基线按用户后续要求升级为 18.0.0，配套分段来源 ICU4X 2
 ## 当前进度
 
 - 共享 Unicode：已完成固定 Unicode 18 数据、NFC、完整 root 大小写／casefold、Alnum、CCC 及 Bidi／Joining typed 属性，并迁移 charset 的对应调用。
-- 编码／Punycode、分段／列宽、IDNA 和旧后端退出：尚未完成。
+- 原始 Punycode：Scoop RFC 3492 codec 已实现并通过本地验证。
+- 编码、分段／列宽、IDNA 域名和旧后端退出：尚未完成。
 
 ## 第一项：共享 Unicode
 
@@ -16,6 +17,12 @@ Unicode 基线按用户后续要求升级为 18.0.0，配套分段来源 ICU4X 2
 本地 release 验证：生成器 6 项单测、共享库 5 项测试、charset 21 项原有测试全部通过。共享库包括完整 Unicode 18 NFC 语料的 20,171 条向量／100,855 个关系、1,606 条 C／F 完整折叠映射和必要上下文／属性测试。移动加 minor GC 的长组合段定向测试 1／1 通过。共享库和 charset 的生产 `.slib` 已构建，charset 的静态检查及执行真实消费新预编译共享库。
 
 开发 sysroot 位于仓库外的 `scoop-work/text-backend-scoop/sysroot`，复用当前安装的预编译系统资源，仅发布本次更新的库；没有重复复制或重建完整 sysroot。编码、分段、列宽和 IDNA 此时仍使用旧后端，其数据版本按各自当前入口报告；没有提前声称整体已升级完成。
+
+## 第二项：原始 Punycode
+
+RFC 3492 编码／解码及数字自适应、basic 分隔和溢出检查已迁入 Scoop，公开 Punycode 调用不再进入 native 分配／复制／释放路径。使用 64 位无符号状态，覆盖补充平面和超过旧 32 位 delta 的合法 raw 输入；域名长度规则仍属于 IDNA。上游原算法及许可作为维护参考保存。
+
+IDNA Cone 的本地 release 13／13 测试通过，包括原有域名与消费者回归及新增 raw codec 边界／64 位用例。移动加 minor GC 的 raw codec 定向测试 1／1 通过。生产 `.slib` 已构建；域名转换与其原生后端继续留待后续迁移。
 
 ## 环境和范围
 

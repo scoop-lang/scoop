@@ -6,7 +6,7 @@
 
 macOS 的 `scoop_text_backend` 调用系统 ICU 的 UIDNA UTS #46 接口，启用 STD3、Bidi、ContextJ 及双向 non-transitional 选项。域名显示和传输共用有效性判定。系统 Unicode 数据允许随 macOS 更新，`Idna.unicodeVersion` 报告运行时的 `u_getUnicodeVersion`，`backendVersion` 标明 Apple ICU。其余目标继续使用 `idna` 1.1.0、`idna_adapter` 1.2.2 和 ICU4X 2.3.0，Unicode 数据为 17.0.0。
 
-各平台的原始 Punycode 均使用锁定的 idna 1.1.0 中的 RFC 3492 模块。macOS 直接从随仓库分发的源码包编译此模块及其 smallvec 依赖。Rust 入口使用 `no_std + alloc`。macOS 的域名结果由 C 包装分配，调用方复制成功或抛错都交回相应的释放入口。原始 Punycode 结果由 Rust 分配和释放。
+原始 Punycode 使用普通 Scoop 实现 RFC 3492，输入、输出和临时标量数组均使用 managed 类型。64 位无符号 Bootstring 状态采用显式溢出检查，不为原始 codec 施加 DNS 标签长度或旧 idna 内部输入限制；其算法与 Unicode 字符分配版本无关。域名转换当前仍使用上述 native 后端，macOS 的域名结果由 C 包装分配并归还相应的释放入口。
 
 ## 2. 转换合同
 
@@ -36,9 +36,9 @@ macOS 的 `scoop_text_backend` 调用系统 ICU 的 UIDNA UTS #46 接口，启�
 
 `IdnaException` 保存 operation、kind、可选 code、detail 和可选 labelIndex。无法细分的上游有效性错误为 InvalidLabel，不提供虚构的后端数值或标签索引。包装层直接掌握的结构、ASCII 字符或长度错误可以分别报告 InvalidLabel、Disallowed、NameTooLong 及已知标签索引。原有 InvalidAlabel、Context、Bidi 类别保留，但不承诺新后端逐项区分它们。参数及后端运行故障为 Backend，不被 OrNone 吞掉。`backendVersion` 标明包装层及所用后端，macOS 为 Apple ICU，其他目标列出 idna 与 ICU4X 的版本。`unicodeVersion` 标明实际数据版本。
 
-原始 Punycode 直接复用 `idna::punycode`，不执行 IDNA 校验、映射、大小写折叠、标签拆分或 DNS 长度限制。空串往返，纯 ASCII 编码保留末尾分隔符；内嵌 NUL 和标点属于数据。非法整数序列、溢出和非 Unicode 标量报格式错误。
+原始 Punycode 执行 RFC 3492，不执行 IDNA 校验、映射、大小写折叠、标签拆分或 DNS 长度限制。空串往返，纯 ASCII 编码保留末尾分隔符；内嵌 NUL 和标点属于数据。解码接受 ASCII 大小写的数字符号，basic 前缀保留原始大小写；没有 basic 前缀的开头连字符不被当作可跳过的分隔符。非法整数序列、64 位状态溢出和非 Unicode 标量报 IdnaException.InvalidLabel，code 和 labelIndex 为 None。
 
-输入借用只在同步 FFI 调用内有效。Scoop 在 finally 中归还后端分配的输出。域名转换和 parse 的两个缓冲分别经 `scoop_unicode_free(data, size)` 释放，原始 Punycode 输出经 `scoop_text_free(data, size)` 释放。零长度允许 null。库不保存 managed 指针，不创建线程或执行 I/O；不因 Rust 实现而增加 GCLeaf 标注。
+域名输入借用只在同步 FFI 调用内有效。Scoop 在 finally 中归还域名转换和 parse 后端分配的缓冲，经 `scoop_unicode_free(data, size)` 释放。Punycode 使用普通 Scoop String 和临时数组，不分配或归还 native 输出。库不保存 managed 裸指针，不创建线程或执行 I/O；不因字节或标量运算而增加 NoGC／GCLeaf 标注。
 
 格式失败使用返回状态。能显式返回的参数、长度或后端故障映射为 Backend；上游 Rust 的不可恢复分配失败及内部 panic 按 `panic=abort` 终止进程，不保证转成 Scoop 异常，也不跨 C ABI 展开。此边界不把普通无效域名变成 fatal 错误，不引入通用分配预算或 panic 捕获代理。
 
@@ -60,7 +60,7 @@ HMOS 使用正式 Rust target `aarch64-unknown-linux-ohos`、`generic` CPU 与 P
 
 `idna` 使用 MIT／Apache-2.0，ICU4X 与 Unicode 数据使用 Unicode-3.0。普通应用只消费 `.slib` 和静态归档，不执行 Cargo 或探测 Rust 工具链。共同归档复用现有 native library 闭包去重与目标链接规则，见实现规范 §2.8。
 
-测试验证 Scoop 自有的 profile 参数适配、根点与单标签边界、异常映射及结果所有权。Unicode 算法和数据由对应目标的系统库或锁定的 Rust 依赖提供，不引入官方一致性数据，也不新增针对上游 Unicode 兼容性或完备性的正例、负例。
+测试验证 Scoop 自有的 profile 参数适配、根点与单标签边界、异常映射及结果所有权。已经迁入 Scoop 的 Punycode 算法验证 RFC 向量、basic 分隔、补充平面、64 位状态和格式错误；仍由 native 后端提供的域名算法按当前适配边界验证，随整体迁移更新其测试责任。
 
 各目标运行真实 C ABI 调用及 Scoop 消费，检查长度、状态和释放责任。公开行为在 scoop.test 中验证，不增加 fixture；已有直接消费者结果按实际变更范围复用，不因数据更新扩展到无关消费者。
 

@@ -12,7 +12,8 @@ public class IdnaName internal constructor(
     /**
      * The validated Unicode form suitable for presentation.
      */
-    public val unicode: String)
+    public val unicode: String
+)
 
 /**
  * UTS #46 nontransitional domain-name conversion with STD3, hyphen, ContextJ,
@@ -23,11 +24,21 @@ public object Idna {
     /**
      * The version reported by the linked IDNA backend.
      */
-    public val backendVersion: String get() { @Unsafe { return String.fromCString(idnaVersion()) } }
+    public val backendVersion: String
+        get() {
+            @Unsafe {
+                return String.fromCString(idnaVersion())
+            }
+        }
     /**
      * The Unicode data version used by the supported IDNA profile.
      */
-    public val unicodeVersion: String get() { @Unsafe { return String.fromCString(idnaUnicodeVersion()) } }
+    public val unicodeVersion: String
+        get() {
+            @Unsafe {
+                return String.fromCString(idnaUnicodeVersion())
+            }
+        }
 
     /**
      * Validates a domain name and returns both its ASCII and Unicode representations.
@@ -54,7 +65,11 @@ public object Idna {
      * Validates and converts one label to Unicode; input containing a domain separator is
      * rejected.
      */
-    public fun labelToUnicode(label: String): String = convertIdna(label, 3, "IDNA label to Unicode")
+    public fun labelToUnicode(label: String): String = convertIdna(
+        label,
+        3,
+        "IDNA label to Unicode"
+    )
     /**
      * Returns the ASCII name, or None for an IDNA input-validation failure. Backend failures still
      * throw [IdnaException].
@@ -74,16 +89,17 @@ public object Punycode {
     /**
      * Encodes Unicode text as a Punycode payload without adding the `xn--` label prefix.
      */
-    public fun encode(text: String): String = convertPunycode(text, false, "Punycode encode")
+    public fun encode(text: String): String = encodePunycode(text, "Punycode encode")
     /**
      * Decodes a Punycode payload without a label prefix. Invalid payloads throw [IdnaException].
      */
-    public fun decode(text: String): String = convertPunycode(text, true, "Punycode decode")
+    public fun decode(text: String): String = decodePunycode(text, "Punycode decode")
 }
 
 private fun tryIdna(text: String, mode: Int, operation: String): String? {
-    try { return Some(convertIdna(text, mode, operation)) }
-    catch (error: IdnaException) {
+    try {
+        return Some(convertIdna(text, mode, operation))
+    } catch (error: IdnaException) {
         if (error.kind == IdnaFailureKind.Backend) throw error
         return None
     }

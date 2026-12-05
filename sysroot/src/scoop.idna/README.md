@@ -1,6 +1,6 @@
 # scoop.idna
 
-独立 IDNA／Punycode Cone，依赖 core、std。执行 UTS #46 non-transitional、STD3、连字符、Bidi、ContextJ 与 DNS 长度检查；同步内存计算，没有 DNS、文件、线程或 suspend 入口。macOS 域名转换使用系统 ICU，Unicode 数据随系统版本更新。其他目标使用 idna 1.1.0、ICU4X 2.3.0 和 Unicode 17.0.0 数据。所有目标的原始 Punycode 都使用 idna 1.1.0 的 RFC 3492 实现。
+独立 IDNA／Punycode Cone，依赖 core、std。执行 UTS #46 non-transitional、STD3、连字符、Bidi、ContextJ 与 DNS 长度检查；同步内存计算，没有 DNS、文件、线程或 suspend 入口。原始 Punycode 已使用普通 Scoop 实现 RFC 3492，输入、输出和临时数组沿普通 GC 合同。域名转换目前在 macOS 使用系统 ICU；其他目标使用 idna 1.1.0、ICU4X 2.3.0 和 Unicode 17.0.0 数据，后续按[迁移设计](../../../docs/text-backend/DESIGN.md)进入 Scoop／Unicode 18。
 
 ```scoop
 import scoop.idna.*
@@ -22,4 +22,4 @@ HMOS 使用 `aarch64-unknown-linux-ohos` 的预编译 Rust 文本后端，采用
 
 M61 接受 UTS #46 允许的符号域名（如 `☃.example`）和 ContextO 情形（如 `a·b.cat`），不声明完整严格 IDNA2008 校验。上游不能细分的有效性错误统一为 InvalidLabel，code／labelIndex 没有实际值时为 None。
 
-原始 Punycode 保留空串、ASCII 末尾分隔符、内嵌 NUL 与标点；它不提供域名有效性保证。Rust 内部不可恢复 OOM／panic 会终止进程，不保证转成 Backend 异常；普通格式失败始终通过返回状态处理。
+原始 Punycode 保留空串、ASCII 末尾分隔符、内嵌 NUL 与标点；它不提供域名有效性保证。Bootstring 整数采用 64 位无符号溢出检查，不施加 DNS 标签长度或旧后端的内部限制；非法序列、溢出或代理项等非标量报 IdnaException.InvalidLabel。结果直接为 Scoop String，不复制或释放 native 输出。原算法参考和许可见 [Punycode vendor](../../vendor/text_backend/punycode/README.md)。
