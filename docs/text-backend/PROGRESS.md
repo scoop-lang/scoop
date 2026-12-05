@@ -116,6 +116,14 @@ GC 分配只记录 Scoop heap，原后端的 Rust／CF／ICU native 分配不在
 
 原始输入 Cone、预热代码、五轮 JSON／日志与三组程序位于仓库外 `scoop-work/text-backend-comparison`。基准输入沿用上节的 codec、Unicode、words 和 readline；完整宽度使用相同 readline 字符串，IDNA 每轮处理 `bücher.example`、`例え.テスト`、`παράδειγμα.δοκιμή`、`مثال.إختبار`、`www.example.com`，Punycode 每轮对 `bücher`、`例え`、`παράδειγμα`、`mañana`、`日本語` 做编码／解码。
 
+## 性能优化：完整列宽（2026-12-06）
+
+先独立修复并合并 [PR #332](https://github.com/scoop-lang/scoop/pull/332)，补齐 `const val Array<Byte> = includeBytes(...)`，随后更新 main、文本工作分支、配套编译器、base 系统库与四种 runtime。宽度查表改用常量，命名状态改用整数常量；保持 `WidthInfo`／`WidthStep` 值类型，按位字段判断状态并内联短操作。完整文本通过一次 UTF-8 借用反向扫描，合并控制字符判断并去掉字符数组快照；默认状态的 ASCII 和不需要额外属性的标量有直接路径。
+
+相同输入、预热与五轮交替新进程，完整宽度的 Scoop 优化前／后为 **272.33／76.05 ms**，约快 **3.58 倍**；GC 分配由 **32.28 MiB 降至零**。同轮旧后端为 **61.79 ms**，新版本仍约慢 23%，剩余数组访问开销继续保留为优化对象。当前宽度消费者约 4.90 MiB，静态表选择的体积问题尚未闭合。
+
+原字符集 36 项 release 测试通过；最终扫描核的 5 项宽度测试通过，包括 216 条完整上游回归和 3,963 条 Emoji 18 向量。动态构造 String 的 moving／minor GC 专项通过，验证字节借用、正常返回与控制字符路径；生成器 12 项测试通过。基准工具补齐七个公共 API 消费者，支持两套配套工具链先构建、后交替测量并核对 checksum。原始 profile、输入、测量和日志位于仓库外 `scoop-work/text-backend-optimization`。NFC／casefold、IDNA、分词和静态表体积继续优化。
+
 ## 环境和范围
 
 本地验证使用 macOS ARM64、配套安装的 Scoop 工具链和预编译 sysroot。纯 Scoop 迁移只要求本地验证；不执行跨平台矩阵。依赖下载使用用户指定代理，复用 `~/repos/scoop-dep`，固定标准数据和采用的参考源码保留为维护输入，退役 Cargo 归档已清理。

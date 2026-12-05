@@ -8,6 +8,9 @@ fun main() {
     val text = makeText("Scoop 中文 é 👨‍👩‍👧‍👦 🇨🇳 1️⃣ 👩🏽‍💻 ", 64L)
     val session = EditingSession(history = MemoryHistory(), initial = text)
     val iterations = 256L
+    val reference = renderLine("> ", session, 80L, 24L, final = true)
+    val expected = (unicodeTextWidth(text) + reference.cursorColumn + reference.lines.size) *
+        iterations
     beginMeasurement()
     var checksum = 0L
     var index = 0L
@@ -17,5 +20,6 @@ fun main() {
         checksum += width + rendered.cursorColumn + rendered.lines.size
         index += 1L
     }
+    if (checksum != expected) throw IllegalStateException()
     endMeasurement(iterations, text.byteLength, checksum)
 }

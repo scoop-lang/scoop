@@ -59,5 +59,11 @@ private class ScoopWidthTests {
         gcCollect()
         assertEquals(2L, unicodeTextWidth("👩‍🔬"))
         assertEquals(3L, unicodeTextWidth("e\u{0301}·", true))
+        // A managed String exercises the byte cursor's roots through moving collections.
+        val movedText = String.fromChars(['👩', '\u{200D}', '🔬', '中', 'Ω'])
+        gcCollect()
+        assertEquals(5L, unicodeTextWidth(movedText))
+        gcCollect()
+        assertEquals(6L, unicodeTextWidth(movedText, true))
     }
 }

@@ -1,0 +1,34 @@
+package scoop.benchmark.text
+
+import scoop.idna.Idna
+
+fun main() {
+    val domains = [
+        "bücher.example",
+        "例え.テスト",
+        "παράδειγμα.δοκιμή",
+        "مثال.إختبار",
+        "www.example.com"
+    ]
+    val iterations = 8192L
+    var bytes = 0L
+    var expected = 0L
+    for (domain in domains) {
+        val name = Idna.parse(domain)
+        bytes += domain.byteLength
+        expected += name.ascii.byteLength + name.unicode.byteLength
+    }
+    expected *= iterations
+    beginMeasurement()
+    var checksum = 0L
+    var index = 0L
+    while (index < iterations) {
+        for (domain in domains) {
+            val name = Idna.parse(domain)
+            checksum += name.ascii.byteLength + name.unicode.byteLength
+        }
+        index += 1L
+    }
+    if (checksum != expected) throw IllegalStateException()
+    endMeasurement(iterations, bytes, checksum)
+}

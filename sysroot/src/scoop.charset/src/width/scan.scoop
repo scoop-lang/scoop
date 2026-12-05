@@ -1,0 +1,67 @@
+package scoop.charset
+
+// String guarantees valid UTF-8; its scoped borrow pins bytes for the complete scan.
+@NoGC
+@Unsafe
+private inline fun backwardWidthCode(bytes: Ptr<UInt8>, start: Long, first: Int): Int {
+    if (first < 128) return first
+    val second = bytes.load(start + 1L).toInt() and 63
+    if (first < 224) return ((first and 31) shl 6L) or second
+    val third = bytes.load(start + 2L).toInt() and 63
+    if (first < 240) return ((first and 15) shl 12L) or (second shl 6L) or third
+    val fourth = bytes.load(start + 3L).toInt() and 63
+    return ((first and 7) shl 18L) or (second shl 12L) or (third shl 6L) or fourth
+}
+
+@Unsafe
+private inline fun terminalByteWidth(bytes: Ptr<UInt8>, length: Long, wide: Boolean): Long {
+    var total = 0L
+    var info = WidthInfo(WidthInfo.DEFAULT)
+    var cursor = length
+    while (cursor > 0L) {
+        var start = cursor - 1L
+        var first = bytes.load(start).toInt()
+        if (first < 128 && info.bits == WidthInfo.DEFAULT) {
+            if (terminalControl(first)) return -1L
+            total += 1L
+            cursor = start
+            continue
+        }
+        while ((first and 192) == 128) {
+            start -= 1L
+            first = bytes.load(start).toInt()
+        }
+        val code = backwardWidthCode(bytes, start, first)
+        if (terminalControl(code)) return -1L
+        val flags = if (wide || info.bits != WidthInfo.DEFAULT) widthFlags(code) else 0
+        val step = contextualWidth(code, info, wide, flags)
+        total += step.columns.toLong()
+        if (wide && (flags and 128) != 0) total += 1L
+        info = step.info
+        cursor = start
+    }
+    return total
+}
+
+internal fun textTerminalWidth(text: String, wide: Boolean): Long {
+    @Unsafe {
+        return if (wide)
+            text
+                .withUtf8Bytes<Long>(
+                    fun(bytes: Ptr<UInt8>, length: Long): Long {
+                        @Unsafe {
+                            return terminalByteWidth(bytes, length, true)
+                        }
+                    }
+                )
+        else
+            text
+                .withUtf8Bytes<Long>(
+                    fun(bytes: Ptr<UInt8>, length: Long): Long {
+                        @Unsafe {
+                            return terminalByteWidth(bytes, length, false)
+                        }
+                    }
+                )
+    }
+}

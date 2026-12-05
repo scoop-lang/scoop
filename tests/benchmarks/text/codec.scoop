@@ -34,6 +34,8 @@ fun main() {
             NativeByteBuffer
                 .allocate(4096L)
                 .use { output ->
+                    if (convert(data, input, output) != text.byteLength)
+                        throw IllegalStateException()
                     beginMeasurement()
                     var checksum = 0L
                     var index = 0L

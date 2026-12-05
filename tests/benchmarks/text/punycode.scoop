@@ -1,0 +1,31 @@
+package scoop.benchmark.text
+
+import scoop.idna.Punycode
+
+fun main() {
+    val labels = ["bücher", "例え", "παράδειγμα", "mañana", "日本語"]
+    val iterations = 8192L
+    var bytes = 0L
+    var expected = 0L
+    for (label in labels) {
+        val encoded = Punycode.encode(label)
+        if (Punycode.decode(encoded) != label) throw IllegalStateException()
+        bytes += label.byteLength
+        expected += encoded.byteLength + label.byteLength
+    }
+    expected *= iterations
+    beginMeasurement()
+    var checksum = 0L
+    var index = 0L
+    while (index < iterations) {
+        for (label in labels) {
+            val encoded = Punycode.encode(label)
+            val decoded = Punycode.decode(encoded)
+            if (decoded != label) throw IllegalStateException()
+            checksum += encoded.byteLength + decoded.byteLength
+        }
+        index += 1L
+    }
+    if (checksum != expected) throw IllegalStateException()
+    endMeasurement(iterations, bytes, checksum)
+}

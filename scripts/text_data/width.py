@@ -142,9 +142,7 @@ def generate_width(source: Path, ucd: Path, cone: Path):
         "internal struct WidthInfo(val bits: Int) {",
         "    companion object {",
     ]
-    lines.extend(
-        f"        val {name}: WidthInfo = WidthInfo({int(value, 0)})" for name, value in constants
-    )
+    lines.extend(f"        const val {name}: Int = {int(value, 0)}" for name, value in constants)
     lines.extend(["    }", "}", ""])
     (cone / "src/width/info.scoop").write_text("\n".join(lines))
     width_vectors(source, cone / "tests/data/width-vectors.txt", flags)
