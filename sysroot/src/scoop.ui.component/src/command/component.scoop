@@ -101,7 +101,7 @@ public class Command public constructor(
                 input,
                 focus,
                 theme,
-                list.semanticId,
+                if (source.itemCount > 0L) list.semanticId else None,
                 when (val key = active.value) {
                     case Some(val value) -> if (source.indexOfKey(value) != None)
                         key

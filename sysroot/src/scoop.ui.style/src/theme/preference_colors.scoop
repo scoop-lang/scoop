@@ -62,15 +62,22 @@ internal fun preferencePair(
     contrast: Boolean,
     minimum: Double = 7.0
 ): ColorPair {
-    var background = opaqueThemeColor(pair.background, canvas)
-    if (!contrast) return ColorPair(background, pair.foreground)
+    val background = opaqueThemeColor(pair.background, canvas)
+    return if (contrast)
+        contrastingPair(background, pair.foreground, minimum)
+    else
+        ColorPair(background, pair.foreground)
+}
+
+internal fun contrastingPair(surface: Color, text: Color, minimum: Double): ColorPair {
+    var background = surface
     val black = themeContrast(Color.Black, background)
     val white = themeContrast(Color.White, background)
     if (themeMax(black, white) < minimum) {
         val foreground = if (black >= white) Color.Black else Color.White
         background = contrastThemeColor(background, foreground, minimum)
     }
-    return ColorPair(background, contrastThemeColor(pair.foreground, background, minimum))
+    return ColorPair(background, contrastThemeColor(text, background, minimum))
 }
 
 internal fun preferencePalette(

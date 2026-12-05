@@ -128,7 +128,7 @@ internal class CalendarDayFrameInput(
 internal class CalendarDayFrame(
     private val props: Props<CalendarDayFrameInput>,
     scope: ComponentScope
-): Element<Unit>(scope) {
+) : Element<Rect>(scope) {
     init {
         scope.resource {
             scope.input.observeActivity {
@@ -138,49 +138,42 @@ internal class CalendarDayFrame(
         }
     }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
-        Unit
+        Rect
     > {
         val ring = props.value.appearance.ring
-        val child =
-            context.measureChild(0L, childConstraints(constraints, Size(ring * 2.0, ring * 2.0)))
-        context.placeChild(0L, Point(ring, ring))
-        return LayoutResult(
-            LayoutMetrics(
-                constraints.constrain(
-                    Size(child.size.width + ring * 2.0, child.size.height + ring * 2.0)
-                )
-            ),
-            Unit
+        val limits = childConstraints(constraints, Size(ring * 2.0, ring * 2.0))
+        var child = context.measureChild(0L, Constraints(maxHeight = limits.maxHeight))
+        when (limits.maxWidth) {
+            case Some(val width) ->
+                if (child.size.width > width) child = context.measureChild(0L, limits)
+            case None -> {}
+        }
+        val size = constraints
+            .constrain(Size(child.size.width + 2.0 * ring, child.size.height + 2.0 * ring))
+        val bounds = Rect(
+            (size.width - child.size.width) / 2.0, (size.height - child.size.height) / 2.0,
+            child.size.width, child.size.height
         )
+        context.placeChild(0L, Point(bounds.x, bounds.y))
+        return LayoutResult(LayoutMetrics(size), bounds)
     }
-    public override fun scene(context: SceneContext, measured: Unit) {
+    public override fun scene(context: SceneContext, measured: Rect) {
         val input = props.value
         val day = input.day
         if (day.inRange && !(day.rangeStart && day.rangeEnd)) {
             val width = context.size.width
             val leftHalf = day.rangeEnd != (context.layoutDirection == LayoutDirection.Rtl)
             val end = day.rangeStart || day.rangeEnd
-            val x =
-                if (end && !leftHalf)
-                    width / 2.0
-                else
-                    0.0
-            val shape =
-                Rect(
-                    x,
-                    input.appearance.ring,
-                    if (end)
-                        width / 2.0
-                    else
-                        width,
-                    lowerBound(0.0, context.size.height - input.appearance.ring * 2.0)
-                )
+            val center = measured.x + measured.width / 2.0
+            val x = if (end && !leftHalf) center else 0.0
+            val shape = Rect(
+                x,
+                measured.y,
+                if (end && leftHalf) center else width - x,
+                measured.height
+            )
             val color = input.appearance.theme.tokens.palette.muted.background
-            val fill =
-                if (day.preview)
-                    color.withAlpha(color.alpha * 0.65)
-                else
-                    color
+            val fill = if (day.preview) color.withAlpha(color.alpha * 0.65) else color
             context.draw { target -> target.canvas.drawRect(shape, Paint(fill)) }
         }
         context.children()

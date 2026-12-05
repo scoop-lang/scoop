@@ -141,6 +141,48 @@ private class NativeGeometryTest {
     }
 
     @Test
+    fun `rectangle reuse checks current transform clip viewport and capture kind`() {
+        val rect = Rect(2.0, 3.0, 20.0, 13.0)
+        RasterSurface(40, 40)
+            .use { target ->
+                val previous = target
+                    .draw { c ->
+                        @Unsafe {
+                            return@draw captureGeometry(c, rect)
+                        }
+                    }
+                previous
+                    .use { shape ->
+                        target
+                            .draw { c ->
+                                assertTrue(shape.matchesRectangle(c, rect))
+                                assertFalse(shape.matchesRectangle(c, Rect(2.0, 4.0, 20.0, 13.0)))
+                                c
+                                    .withState { local ->
+                                        local.translate(1.0, 0.0)
+                                        assertFalse(shape.matchesRectangle(local, rect))
+                                    }
+                                path { addRect(rect) }
+                                    .use { path ->
+                                        @Unsafe {
+                                            captureGeometry(c, path)
+                                                .use { p ->
+                                                    assertFalse(p.matchesRectangle(c, rect))
+                                                }
+                                        }
+                                        c.clipPath(path)
+                                        assertFalse(shape.matchesRectangle(c, rect))
+                                    }
+                            }
+                        RasterSurface(41, 40)
+                            .use { other ->
+                                other.draw { c -> assertFalse(shape.matchesRectangle(c, rect)) }
+                            }
+                    }
+            }
+    }
+
+    @Test
     fun `retained native queries preserve transformed holes and viewport after source close`() {
         val geometry =
             RasterSurface(100, 80).use {

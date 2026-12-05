@@ -136,9 +136,11 @@ static SkRect windowHitBounds(const SGGeometry &value) {
   return SkRect::MakeLTRB(l, t, r, b);
 }
 
-static SGCapturedGeometry geometry(SGCanvas *value, SkPath shape) {
+static SGCapturedGeometry geometry(SGCanvas *value, SkPath shape,
+                                   bool rectangle) {
   try {
     auto result = std::make_unique<SGGeometry>();
+    result->rectangle = rectangle;
     result->matrix = value->logical();
     result->invertible = result->matrix.invert(&result->inverse);
     result->clips = value->clips.back();
@@ -164,12 +166,7 @@ SGBounds scoop_graphics_canvas_clip_bounds(SGCanvas *value) {
     return {};
   return {1, sg_rect(result)};
 }
-int32_t scoop_graphics_canvas_save(SGCanvas *value, double opacity, bool layer,
-                                   SGFilter *filter, int32_t blend,
-                                   bool hasBounds, SGRect bounds) {
-  if (filter && !sg_compatible(value, filter->context))
-    return -1;
-  SkBlendMode mode;
+static bool blendMode(int32_t blend, SkBlendMode &mode) {
   switch (blend) {
   case 0:
     mode = SkBlendMode::kSrcOver;
@@ -190,8 +187,28 @@ int32_t scoop_graphics_canvas_save(SGCanvas *value, double opacity, bool layer,
     mode = SkBlendMode::kLighten;
     break;
   default:
-    return -1;
+    return false;
   }
+  return true;
+}
+int32_t scoop_graphics_paint_blend(SGCanvas *canvas, SGPaint *paint,
+                                   int32_t blend) {
+  SkBlendMode mode;
+  if (!blendMode(blend, mode))
+    return -1;
+  paint->paint.setBlendMode(mode);
+  if (canvas->recording && mode != SkBlendMode::kSrcOver)
+    canvas->recording->independentTiles = false;
+  return 1;
+}
+int32_t scoop_graphics_canvas_save(SGCanvas *value, double opacity, bool layer,
+                                   SGFilter *filter, int32_t blend,
+                                   bool hasBounds, SGRect bounds) {
+  if (filter && !sg_compatible(value, filter->context))
+    return -1;
+  SkBlendMode mode;
+  if (!blendMode(blend, mode))
+    return -1;
   const size_t previousDepth = value->clips.size();
   try {
     value->clips.push_back(value->clips.back());
@@ -247,26 +264,36 @@ int32_t scoop_graphics_canvas_clip_path(SGCanvas *value, SGPath *path) {
 }
 SGCapturedGeometry scoop_graphics_geometry_rect(SGCanvas *value, SGRect rect) {
   try {
-    return geometry(value, SkPathBuilder().addRect(sg_rect(rect)).detach());
+    return geometry(value, SkPathBuilder().addRect(sg_rect(rect)).detach(),
+                    true);
   } catch (...) {
     return {};
   }
 }
 SGCapturedGeometry scoop_graphics_geometry_path(SGCanvas *value, SGPath *path) {
-  return geometry(value, path->path);
+  return geometry(value, path->path, false);
 }
-int32_t scoop_graphics_geometry_same(const SGGeometry *a, const SGGeometry *b) {
-  if (a->matrix != b->matrix || a->viewport != b->viewport ||
-      a->shape != b->shape)
-    return 0;
-  auto x = a->clips.get(), y = b->clips.get();
+static bool sameClips(const SGClip *x, const SGClip *y) {
   while (x != y) {
     if (!x || !y || x->path != y->path)
-      return 0;
+      return false;
     x = x->previous.get();
     y = y->previous.get();
   }
-  return 1;
+  return true;
+}
+int32_t scoop_graphics_geometry_same(const SGGeometry *a, const SGGeometry *b) {
+  return a->matrix == b->matrix && a->viewport == b->viewport &&
+         a->shape == b->shape && sameClips(a->clips.get(), b->clips.get());
+}
+int32_t scoop_graphics_geometry_matches_rect(const SGGeometry *geometry,
+                                             SGCanvas *canvas, SGRect rect) {
+  const auto next = sg_rect(rect);
+  return geometry->rectangle && !next.isEmpty() &&
+         geometry->shape.getBounds() == next &&
+         geometry->viewport == canvas->viewport &&
+         geometry->matrix == canvas->logical() &&
+         sameClips(geometry->clips.get(), canvas->clips.back().get());
 }
 int32_t scoop_graphics_geometry_hit(const SGGeometry *value, SGPoint point) {
   if (!value->invertible || !std::isfinite(point.x) || !std::isfinite(point.y))

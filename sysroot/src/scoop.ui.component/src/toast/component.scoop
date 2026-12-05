@@ -45,7 +45,7 @@ internal class ToasterHost(
 ): Element<Unit>(scope) {
     public override fun update(): UiInvalidation {
         props.value.refresh()
-        return UiInvalidation.Layout
+        return UiInvalidation.Scene
     }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
         Unit

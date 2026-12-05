@@ -164,7 +164,7 @@ internal class AttachmentGroupInk(
         }
         previous = Some(input)
         area.scope.enabled = input.props.enabled
-        return UiInvalidation.Layout
+        return UiInvalidation.Scene
     }
     private fun input(context: RoutedEventContext, event: InputEvent) {
         if (!scope.isMounted || !props.value.props.enabled)

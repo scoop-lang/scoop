@@ -8,10 +8,14 @@ internal fun NodeLayout.finishMeasurement() {
     if (sameLayoutRound(selected, round))
         return
     selected = Some(round)
+    val retained = sameNodeLayout(node.currentLayout, this)
+    if (retained && !containsLazy) return
     when ((body, node.body)) {
         case(Lazy(_, val selection), Lazy(_, val items)) -> items.finish(node, selection)
         else -> {}
     }
-    for (child in children)
-        child.result?.finishMeasurement()
+    for (child in children) {
+        val result = child.result ?: continue
+        if (!retained || result.containsLazy) result.finishMeasurement()
+    }
 }

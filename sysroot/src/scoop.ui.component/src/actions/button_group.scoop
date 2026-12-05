@@ -141,7 +141,7 @@ internal class GroupSlotInk(private val props: Props<GroupSlot>, scope: Componen
     }
     public override fun update(): UiInvalidation {
         props.value.input = input
-        return UiInvalidation.Layout
+        return UiInvalidation.Scene
     }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
         Unit

@@ -32,7 +32,27 @@ public class ShapeTheme internal constructor(
         direction: LayoutDirection
     ): Style {
         val part = surfaces.get(visual.kind, visual.role)
-        val appearance = part.states.apply(part.style, visual.interaction).then(options.style)
+        val interaction = visual.interaction
+        val localOutline = if (interaction.invalid)
+            options.validation
+        else if (interaction.enabled && interaction.focusVisible) options.focus else None
+        val themed = when (localOutline) {
+            case Some(_) ->
+                withSurfaceOutline(
+                    part.states.apply(part.style, interaction), localOutline, direction
+                )
+            case None ->
+                part
+                    .states
+                    .apply(
+                        withSurfaceOutline(
+                            part.style, stateOutline(interaction, part.focus, tokens.validation),
+                            direction
+                        ),
+                        interaction
+                    )
+        }
+        val appearance = themed.then(options.style)
         val glass = appearance.glass.resolve(tokens.glassSurfaces.get(visual.role))
         val background = when (appearance.background) {
             case Set(val value) -> value
@@ -399,6 +419,19 @@ public class ShapeTheme internal constructor(
         scrollbar,
         controlOpacity(false)
     )
+}
+
+private fun withSurfaceOutline(
+    style: StyleOverride,
+    outline: OutlineStyle?,
+    direction: LayoutDirection
+): StyleOverride {
+    val color = (outline ?: return style).borderColor ?: return style
+    return when (style.border) {
+        case Set(Some(val edge)) ->
+            style.copy { border(Some(themeBorder(edge.resolve(direction).insets, color))) }
+        else -> style
+    }
 }
 
 private fun markerStyle(

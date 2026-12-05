@@ -84,8 +84,9 @@ private class SelectionControlTest {
                     LayoutDirection.Ltr
                 )
                 assertEquals(side, off.width)
-                assertEquals(1.0, off.x)
-                assertEquals(width - 1.0 - side, on.x)
+                val inset = (height - side) / 2.0
+                assertTrue(abs(off.x - inset) < 0.00001)
+                assertTrue(abs(on.x - (width - inset - side)) < 0.00001)
                 assertTrue(abs(off.y - (height - side) / 2.0) < 0.00001)
                 assertEquals(
                     on,

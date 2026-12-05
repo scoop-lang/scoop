@@ -25,7 +25,7 @@ private class SidebarRail(
     public override fun onMount() {
         area =
             Some(
-                scope.createArea(focusable = true) {
+                scope.createArea() {
                     context,
                     _ -> if (context.phase == RoutedPhase.Notification && scope.isMounted) {
                         refreshCursor();
@@ -33,7 +33,6 @@ private class SidebarRail(
                     }
                 }
             )
-        semantics?.bindFocus(Some(scope.focusTarget(area!!, FocusOptions(tabStop = false))))
         press =
             Some(
                 scope.press(area!!, PressOptions(props.value.props.enabled)) {

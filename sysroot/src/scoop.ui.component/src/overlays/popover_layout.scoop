@@ -47,7 +47,7 @@ internal class PopupMotion(
     }
     public override fun update(): UiInvalidation {
         area!!.scope.enabled = props.value.enabled
-        return UiInvalidation.Layout
+        return UiInvalidation.Scene
     }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
         Unit
@@ -68,7 +68,7 @@ internal class PopupMotion(
             case Left -> Point(size.width, size.height / 2.0)
             else -> Point(0.0, size.height / 2.0)
         }
-        context.saveBackdropLayer(progress)
+        if (progress < 1.0) context.saveBackdropLayer(progress) else context.save()
         when (side) {
             case Top -> context.translate(0.0, offset)
             case Bottom -> context.translate(0.0, -offset)

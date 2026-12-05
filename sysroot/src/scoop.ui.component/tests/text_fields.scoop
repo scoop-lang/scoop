@@ -69,6 +69,34 @@ private class TextFieldStyleTest {
     }
 
     @Test
+    fun `an explicit validation color preserves the Fluent input underline widths`() {
+        val theme = fluentTheme()
+        val bounds = Rect(0.0, 0.0, 140.0, 32.0)
+        val visual = SurfaceVisual(
+            SurfaceKind.Plain,
+            InteractionVisual(invalid = true),
+            SurfaceRole.Input
+        )
+        val edges = theme
+            .surfaceGeometry(bounds, visual, surfaceOptions())
+            .style
+            .border!!
+            .resolve(LayoutDirection.Ltr)
+        assertEquals(theme.tokens.palette.input, edges.left.color)
+        assertEquals(theme.tokens.palette.destructive.background, edges.bottom.color)
+        assertEquals(2.0, edges.bottom.width)
+        val options = surfaceOptions {
+            validation = Some(OutlineStyle(Color.White, 2.0, 2.0, Some(Color.Black)))
+        }
+        val local = theme.surfaceGeometry(bounds, visual, options)
+        val changed = local.style.border!!.resolve(LayoutDirection.Ltr)
+        assertEquals(edges.insets, changed.insets)
+        assertEquals(Color.Black, changed.left.color)
+        assertEquals(Color.Black, changed.bottom.color)
+        assertEquals(Color.White, local.ring!!.border.color)
+    }
+
+    @Test
     fun `row sizing uses actual font metrics and rejects invalid row counts`() {
         val model = TextEditorState()
         assertEquals(4L, TextareaProps(model).rows)

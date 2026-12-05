@@ -164,23 +164,7 @@ private fun controlDemo(model: GalleryModel, value: ControlDemo): View = makeCol
                 Unit
             }
         ) { this.variant = ButtonVariant.Outline }
-    this
-        .add(
-            galleryText(
-                model,
-                when (value) {
-                    case Button -> f"Action count: ${model.clicks.value}"
-                    case Input -> f"Current value: ${model.name.text}"
-                    case Checkbox ->
-                        if (model.checked.value)
-                            "Current value: checked"
-                        else
-                            "Current value: unchecked"
-                },
-                14.0,
-                500
-            )
-        )
+    this.add(component(value, { current, mount -> ControlReadout(model, current, mount) }))
     this
         .add(
             galleryText(
@@ -197,6 +181,24 @@ private fun controlDemo(model: GalleryModel, value: ControlDemo): View = makeCol
     this.spacing = 24.0
     this.padding = Insets(6.0, 6.0, 12.0, 12.0)
     this.alignment = CrossAlignment.Stretch
+}
+
+private class ControlReadout(
+    private val model: GalleryModel,
+    private val control: Props<ControlDemo>,
+    scope: ComponentScope
+) : Component(scope) {
+    public override fun render(): View = galleryText(
+        model,
+        when (control.value) {
+            case Button -> f"Action count: ${model.clicks.value}"
+            case Input -> f"Current value: ${model.name.text}"
+            case Checkbox ->
+                if (model.checked.value) "Current value: checked" else "Current value: unchecked"
+        },
+        14.0,
+        500
+    )
 }
 
 private fun galleryPreview(model: GalleryModel, value: ControlDemo, state: PreviewState): View {

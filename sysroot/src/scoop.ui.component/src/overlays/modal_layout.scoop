@@ -100,13 +100,17 @@ internal class ModalSurface(
         val input = props.value.input
         val progress = context.overlayLayout!!.presence.progress
         val viewport = Rect(0.0, 0.0, context.size.width, context.size.height)
-        context.saveLayer(progress)
         when (input.options.backdrop) {
-            case Some(val value) -> context.draw { paint -> paint.canvas.drawRect(viewport, value) }
+            case Some(val value) -> {
+                val isolate = progress < 1.0 || value.blendMode != BlendMode.SrcOver
+                if (isolate) context.saveLayer(progress)
+                context.draw { paint -> paint.canvas.drawRect(viewport, value) }
+                if (isolate) context.restore()
+            }
+
             case None -> {}
         }
-        context.restore()
-        context.saveBackdropLayer(progress)
+        if (progress < 1.0) context.saveBackdropLayer(progress) else context.save()
         val side = modalPhysicalSide(input.kind, context.layoutDirection)
         val distance = 40.0 * props.value.density * (1.0 - progress)
         when (side) {

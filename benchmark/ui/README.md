@@ -1,5 +1,9 @@
 # UI 原生算法测量
 
+77 个 Gallery 页面的重绘基线、四种交互的 CPU 与 GPU 采样、段落缓存实验，以及 Chrome 同机对照见[内置组件性能调研（2026-12-05）](GALLERY-COMPONENT-CPU-2026-12-05.md)。
+
+公共帧路径、Tree 滚动和组件失效范围的改动，以及同机三轮配对的 77 页和 Chrome 结果见[内置组件优化复测](GALLERY-COMPONENT-OPTIMIZATIONS-2026-12-05.md)。
+
 桌面 Gallery 的九个场景使用相同的系统输入脚本，记录进程 CPU、函数调用栈、托管分配和动画帧率。[最初采样](GALLERY-CPU-2026-12-01.md) · [优化前后对照](GALLERY-BASELINE-COMPARISON-2026-12-01.md)
 
 合并后的通用绘制和布局分配、滑块拖动引发的目录重建及本机对照见[每帧托管分配调研](GALLERY-FRAME-ALLOCATIONS-2026-12-01.md)。

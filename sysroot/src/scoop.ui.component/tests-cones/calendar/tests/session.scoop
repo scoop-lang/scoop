@@ -141,8 +141,8 @@ internal class DateProbe {
     fun text(text: String, marked: Boolean = false) {
         assertEquals(0, dateNativeText(native!!, text, marked))
     }
-    fun click(bounds: Rect) {
-        val x = bounds.x + bounds.width / 2.0
+    fun click(bounds: Rect, offsetX: Double = 0.0) {
+        val x = bounds.x + bounds.width / 2.0 + offsetX
         val y = bounds.y + bounds.height / 2.0
         assertTrue(moveSurfacePointer(native!!, x, y))
         assertTrue(view!!.button(x, y, true));
@@ -225,7 +225,7 @@ internal class DateProbe {
                         }
                     )
                 native = Some(window);
-                view = Some(observeWindow(window));
+                view = Some(observeWindow(window, scriptedPointer = true));
                 frames = Some(observeFrames(window))
                 window.setWindowLevel(WindowLevel.AlwaysOnTop)
                 host.attach(window, { scope -> DateScene(this, scope) }, fonts = Some(fonts))

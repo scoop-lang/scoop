@@ -29,6 +29,7 @@ internal class CachedScene(
     private val paintKeys: ArrayList<PaintKey>,
     private val presentedChildren: Boolean
 ) {
+    val preservesCanvas = preservesSceneCanvas(commands)
     fun matches(
         node: MountedNode,
         current: Array<SceneEpoch>,
@@ -63,6 +64,22 @@ internal class CachedScene(
             node.paintLayers.retain(paintKeys)
         }
     }
+}
+
+/** Local transforms and clips need a separate borrow; child and nested scopes isolate themselves. */
+private fun preservesSceneCanvas(commands: Array<SceneCommand>): Boolean {
+    for (command in commands)
+        when (command) {
+            case Children(_, _) -> {}
+            case Scope(_) -> {}
+            case Place(_, _) -> {}
+            case Anchor(_, _) -> {}
+            case Semantics(_, _) -> {}
+            case Drawing(_) -> {}
+            case RetainedDrawing(_) -> {}
+            else -> return false
+        }
+    return true
 }
 
 /** The recorder has already validated the child order and the balanced borrowing scopes. */

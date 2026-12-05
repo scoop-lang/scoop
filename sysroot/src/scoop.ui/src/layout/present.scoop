@@ -119,9 +119,22 @@ private fun NodeLayout.sceneElement(
     epochs: Array<SceneEpoch>,
     value: ElementLayout
 ) {
+    val translated = origin.x != 0.0 || origin.y != 0.0
+    if (!translated && epochs.size > 0L) {
+        when (sceneCache) {
+            case Some(val previous) ->
+                if (previous.preservesCanvas &&
+                    previous.matches(node, epochs, frame.canvas, frame.time)
+                ) {
+                    previous.replay(this, frame, overlay, scrollPath, paintCache)
+                    return
+                }
+            case None -> {}
+        }
+    }
     frame
         .withState<Unit> { childFrame ->
-            childFrame.canvas.translate(origin.x, origin.y)
+            if (translated) childFrame.canvas.translate(origin.x, origin.y)
             when (sceneCache) {
                 case Some(val previous) ->
                     if (epochs.size >

@@ -242,7 +242,7 @@ internal class CarouselItemLayout(
         }
         owner = Some(props.value)
         props.value.scope = Some(scope)
-        return UiInvalidation.Layout
+        return UiInvalidation.Scene
     }
     public override fun onUnmount() {
         when (owner) {

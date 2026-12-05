@@ -49,7 +49,9 @@ public class Paint public constructor(
     public val join: StrokeJoin = StrokeJoin.Miter,
     public val miterLimit: Double = 4.0,
     public val gradient: Gradient? = None,
-    public val antiAlias: Boolean = true
+    public val antiAlias: Boolean = true,
+    /** Composites this primitive over its covered pixels. */
+    public val blendMode: BlendMode = BlendMode.SrcOver
 ) {
     internal fun <T> withNative(canvas: Ptr<Unit>, shader: Shader?, block: (Ptr<Unit>) -> T): T {
         checkColor(color);
@@ -79,6 +81,11 @@ public class Paint public constructor(
             ) ?:
                 throw GraphicsException("create paint")
             try {
+                if (blendMode != BlendMode.SrcOver)
+                    graphicsResult(
+                        paintBlend(canvas, pointer, blendMode.nativeCode()),
+                        "set paint blend mode"
+                    )
                 when ((gradient, shader)) {
                     case(Some(_), Some(_)) ->
                         throw IllegalArgumentException(Some("choose one paint shader or gradient"))
@@ -163,3 +170,6 @@ private fun paintGradient(
 
 @Extern(name = "scoop_graphics_paint_shader")
 private fun paintShader(canvas: Ptr<Unit>, paint: Ptr<Unit>, shader: Ptr<Unit>): Int
+
+@Extern(name = "scoop_graphics_paint_blend")
+private fun paintBlend(canvas: Ptr<Unit>, paint: Ptr<Unit>, mode: Int): Int

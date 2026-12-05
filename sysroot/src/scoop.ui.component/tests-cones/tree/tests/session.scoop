@@ -93,6 +93,7 @@ internal class TreeProbe {
     private var titleMeasures = 0
     private var titleScenes = 0
     private var titleY = 0.0
+    private var titleContentX = 0.0
     private var beforeScroll: TreeReadingSnapshot? = None
 
     private fun makeData(): TreeData<Long> {
@@ -464,14 +465,23 @@ internal class TreeProbe {
             }
 
             case 22 -> {
-                titleMeasures = records[3L]!!.measures
+                val title = records[3L]!!
+                retainedTitle = Some(title)
+                titleMeasures = title.measures
+                titleContentX = title.titleArea!!.toWindow(Rect(0.0, 0.0, 1.0, 1.0))!!.x +
+                    horizontal.offset.x
                 next { assertTrue(sendSurfaceScroll(window!!, 150.0, 75.0, -3, 0)) }
             }
 
             case 23 -> {
                 assertTrue(horizontal.offset.x > 0.0)
                 assertEquals(0.0, vertical.offset.y)
-                assertTrue(records[3L]!!.measures > titleMeasures)
+                val title = records[3L]!!
+                assertSame(retainedTitle!!, title)
+                assertEquals(titleMeasures, title.measures)
+                val moved = title.titleArea!!.toWindow(Rect(0.0, 0.0, 1.0, 1.0))!!.x
+                val expected = titleContentX - horizontal.offset.x
+                assertTrue(moved > expected - 0.001 && moved < expected + 0.001)
                 next { horizontal.scrollTo(Point(0.0, 0.0)) }
             }
 

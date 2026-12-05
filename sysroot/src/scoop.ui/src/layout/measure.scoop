@@ -141,17 +141,13 @@ internal fun MountedNode.measure(constraints: Constraints, time: MonotonicInstan
     constraints.check()
     val store = root.layouts
     val environment = currentLayoutEnvironment()
-    if (!sameLayoutRound(layoutRound, store.round)) store.touch(this)
+    when (currentLayout) {
+        case Some(val previous) ->
+            if (previous.matches(this, constraints, environment)) return previous
+        case None -> {}
+    }
     for (previous in layoutRequests)
-        if (previous.version ==
-            layoutVersion &&
-            previous.direction ==
-            layoutDirection &&
-            previous.constraints ==
-            constraints &&
-            previous.matchesEnvironment(environment)
-        )
-            return previous
+        if (previous.matches(this, constraints, environment)) return previous
     val result = when (body) {
         case Empty ->
             layoutResult(
@@ -176,12 +172,24 @@ internal fun MountedNode.measure(constraints: Constraints, time: MonotonicInstan
     return result
 }
 
+private fun NodeLayout.matches(
+    mount: MountedNode,
+    request: Constraints,
+    input: LayoutEnvironment?
+): Boolean = version ==
+    mount.layoutVersion &&
+    direction ==
+    mount.layoutDirection &&
+    constraints ==
+    request &&
+    matchesEnvironment(input)
+
 private fun MountedNode.layoutResult(
     constraints: Constraints,
     metrics: LayoutMetrics,
     children: Array<ChildLayout>,
     body: LayoutBody,
-    inputs: FrameInputs = FrameInputs(),
+    inputs: FrameInputs = emptyFrameInputs,
     usesLayoutInput: Boolean = false
 ): NodeLayout = NodeLayout(
     this,
@@ -189,7 +197,6 @@ private fun MountedNode.layoutResult(
     layoutVersion,
     layoutDirection,
     currentLayoutEnvironment(),
-    root.layouts.round,
     metrics,
     children,
     body,

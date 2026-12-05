@@ -21,6 +21,15 @@ internal class AvatarInk(private val props: Props<AvatarInkProps>, scope: Compon
     public override fun onMount() {
         painter = Some(scope.resource { StylePainter() })
     }
+    private var side = props.value.side
+    private var ready = props.value.ready
+    public override fun update(): UiInvalidation {
+        val input = props.value
+        val changed = side != input.side || ready != input.ready
+        side = input.side
+        ready = input.ready
+        return if (changed) UiInvalidation.Layout else UiInvalidation.Scene
+    }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
         Unit
     > {
@@ -68,24 +77,22 @@ internal class AvatarInk(private val props: Props<AvatarInkProps>, scope: Compon
                     Rect(0.0, 0.0, size.width, size.height),
                     visual.corners.resolve(direction)
                 ).inset(0.5, 0.5, 0.5, 0.5)
-            context.draw {
-                paint -> paint.canvas.withState {
-                    canvas ->
-                    canvas.saveLayer(
-                        blendMode =
-                            if (input.mode == ThemeMode.Dark)
-                                BlendMode.Lighten
-                            else
-                                BlendMode.Darken
-                    )
-                    canvas.drawRoundRect(
-                        outline.bounds,
-                        outline.radii,
-                        Paint(input.border, PaintingStyle.Stroke, 1.0)
-                    )
-                    canvas.restore()
+            context
+                .draw { paint ->
+                    paint
+                        .canvas
+                        .drawRoundRect(
+                            outline.bounds,
+                            outline.radii,
+                            Paint(
+                                input.border, PaintingStyle.Stroke, 1.0,
+                                blendMode = if (input.mode == ThemeMode.Dark)
+                                    BlendMode.Lighten
+                                else
+                                    BlendMode.Darken
+                            )
+                        )
                 }
-            }
         }
     }
 }

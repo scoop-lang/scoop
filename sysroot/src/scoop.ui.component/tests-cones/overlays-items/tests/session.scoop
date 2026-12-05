@@ -178,7 +178,7 @@ internal class InteractionProbe {
                 }
                 assertTrue(text.byteLength > 0L)
                 shortcutText = text
-                view = Some(observeWindow(native))
+                view = Some(observeWindow(native, scriptedPointer = true))
                 timer = Some(native.createDeadline { waiting = false })
                 native.setWindowLevel(WindowLevel.AlwaysOnTop)
                 native.requestFocus()

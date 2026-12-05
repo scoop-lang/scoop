@@ -1,6 +1,7 @@
 package scoop.ui.component
 
 import scoop.datetime.*
+import scoop.ui.ViewKey
 
 public enum CalendarWeekNumbers {
     None, Iso, Locale
@@ -61,8 +62,23 @@ public class CalendarWeek public constructor(
     public val days: Array<CalendarDayData?>,
     public val number: String? = None
 ) {
+    private val dates: ViewKey? = dateKey()
+    internal fun rowKey(index: Long): ViewKey = dates ?: ViewKey.Number(index + 1L)
     init {
         requireComponent(days.size == 7L, "calendar weeks need exactly seven cells")
+    }
+    private fun dateKey(): ViewKey? {
+        var first: LocalDate? = None
+        var last: LocalDate? = None
+        for (cell in days) {
+            val date = cell?.date ?: continue
+            if (first == None) first = Some(date)
+            last = Some(date)
+        }
+        return when (first) {
+            case Some(val date) -> Some(ViewKey.Text(date.toString() + ":" + last!!.toString()))
+            case None -> None
+        }
     }
 }
 

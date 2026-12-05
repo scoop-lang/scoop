@@ -10,7 +10,17 @@ internal class AreaPlacement(
     val localCaret: Rect?,
     val caretRevision: Long?,
     val visibleCaret: Rect?
-)
+) {
+    // The accepted scene and a candidate frame may own the same immutable placement.
+    private var owners = 1
+    fun retain() {
+        owners += 1
+    }
+    fun release() {
+        owners -= 1
+        if (owners == 0) geometry.close()
+    }
+}
 
 /** Shares only immutable identities and slots, never a previous frame's geometry. */
 internal class AreaIndex(placements: Array<AreaPlacement>) {
@@ -34,6 +44,7 @@ internal class AreaScene(
     val placements: Array<AreaPlacement>,
     private val indexed: AreaIndex
 ) : Closeable {
+    private var closed = false
     fun indexFor(next: Array<AreaPlacement>): AreaIndex = if (indexed.matches(next))
         indexed
     else
@@ -44,7 +55,10 @@ internal class AreaScene(
         while (index < placements.size) {
             val before = placements[index]
             val after = other.placements[index]
-            if (before.area !== after.area || !before.geometry.hasSameHitGeometry(after.geometry))
+            if (before !==
+                after &&
+                (before.area !== after.area || !before.geometry.hasSameHitGeometry(after.geometry))
+            )
                 return false
             index += 1L
         }
@@ -55,9 +69,11 @@ internal class AreaScene(
         return Some(placements[index])
     }
     public override fun close() {
+        if (closed) return
+        closed = true
         var failure: Throwable? = None
         for (placement in placements)
-            failure = cleanupFailure(failure) { placement.geometry.close() }
+            failure = cleanupFailure(failure) { placement.release() }
         throwFailure(failure)
     }
 }
@@ -69,6 +85,24 @@ internal class InputFrame(val owner: InputRouter, private val stamp: Long) : Clo
     private var ended = false
     fun place(canvas: Canvas, area: InputArea, shape: Rect) {
         check(area)
+        val accepted = owner.scene.placements
+        val index = placements.size
+        if (index < accepted.size) {
+            val previous = accepted[index]
+            if (previous.area ===
+                area &&
+                previous.localCaret ==
+                area.caret &&
+                previous.caretRevision ==
+                area.caretRevision &&
+                previous.geometry.matchesRectangle(canvas, shape)
+            ) {
+                placements.add(previous)
+                previous.retain()
+                area.placementStamp = stamp
+                return
+            }
+        }
         @Unsafe
         {
             append(canvas, area, captureGeometry(canvas, shape)) { child -> child.clipRect(shape) }
@@ -138,7 +172,7 @@ internal class InputFrame(val owner: InputRouter, private val stamp: Long) : Clo
         ended = true
         var failure: Throwable? = None
         for (placement in placements)
-            failure = cleanupFailure(failure) { placement.geometry.close() }
+            failure = cleanupFailure(failure) { placement.release() }
         placements.clear()
         throwFailure(failure)
     }

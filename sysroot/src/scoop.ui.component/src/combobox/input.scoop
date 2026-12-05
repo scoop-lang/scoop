@@ -69,7 +69,7 @@ internal fun <T: Equals<T>> comboEditor(
                 field.protectedText,
                 candidateInputSemantics(
                     field.semantics,
-                    control.list.semanticId,
+                    control.visibleListId(),
                     when (val key = control.active.value) {
                         case Some(val value) -> if (control.results().indexOfKey(value) != None)
                             key
@@ -301,7 +301,7 @@ internal fun <T: Equals<T>> comboTrigger(control: ComboboxControl<T>, theme: The
             labelTarget = input.input.labelTarget,
             semantics =
                 input.triggerSemantics.copy {
-                    relations = semanticControls(relations, control.list.semanticId)
+                    relations = semanticControls(relations, control.visibleListId())
                     if (name == None && relations.labelledBy.size == 0L)
                         name = Some(text)
                 }

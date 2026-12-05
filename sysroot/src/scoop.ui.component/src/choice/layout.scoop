@@ -96,7 +96,7 @@ private class ChoiceNavigation(
                     },
                 relations = value.semanticOptions.relations
             )
-        return UiInvalidation.Layout
+        return UiInvalidation.Scene
     }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
         Unit

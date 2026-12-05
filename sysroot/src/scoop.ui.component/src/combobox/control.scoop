@@ -6,6 +6,7 @@ import scoop.ui.style.*
 import scoop.ui.style.Theme
 import scoop.ui.text.TextEditorState
 import scoop.window.accessibility.SemanticActionResult
+import scoop.window.accessibility.SemanticNodeId
 
 internal class ComboChip<T: Equals<T>>(val value: T, val key: ViewKey, val focus: FocusHandle)
 
@@ -94,6 +95,15 @@ internal class ComboboxControl<T: Equals<T>>(
         if (open.value != previous)
             props.value.onOpenChange(open.value)
     }
+    fun visibleListId(): SemanticNodeId? = if (props.value.mutable &&
+        open.value &&
+        results().choiceCount >
+        0L
+    )
+        list.semanticId
+    else
+        None
+
     fun semanticOpen(value: Boolean): SemanticActionResult {
         if (!owner.isMounted)
             return SemanticActionResult.Unavailable

@@ -134,7 +134,7 @@ internal class ToastProbe {
                         }
                     )
                 native = Some(window);
-                view = Some(observeWindow(window));
+                view = Some(observeWindow(window, scriptedPointer = true));
                 frames = Some(observeFrames(window))
                 observer = Some(window.observeActivity { value -> activities.add(value) })
                 window.setWindowLevel(WindowLevel.AlwaysOnTop)

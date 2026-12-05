@@ -65,7 +65,7 @@ private fun shadeThumbOverride(
                     Paint(
                         mixThemeColor(paint.color, if (light) Color.Black else Color.White, amount),
                         paint.style, paint.strokeWidth, paint.cap, paint.join, paint.miterLimit,
-                        paint.gradient, paint.antiAlias
+                        paint.gradient, paint.antiAlias, paint.blendMode
                     )
                 )
             )

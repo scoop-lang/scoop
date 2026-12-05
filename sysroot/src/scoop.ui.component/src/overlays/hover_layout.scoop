@@ -110,7 +110,7 @@ internal class HoverPopupLayout(
     }
     public override fun update(): UiInvalidation {
         hover!!.update(props.value.open, Some(props.value.hover))
-        return UiInvalidation.Layout
+        return UiInvalidation.Scene
     }
     public override fun onUnmount() {
         props.value.link.unbind(hover!!)
