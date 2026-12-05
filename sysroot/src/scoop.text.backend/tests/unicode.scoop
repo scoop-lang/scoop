@@ -62,6 +62,35 @@ private class UnicodeTextTests {
     }
 
     @Test
+    fun `IDNA property records preserve ASCII classes and Unicode defaults`() {
+        for (code in 0..<128) {
+            val character = code.toChar()
+            val properties = unicodeIdnaProperties(character)
+            assertTrue(properties.bidi == unicodeBidiClass(character))
+            assertTrue(properties.joining == unicodeJoiningType(character))
+            assertEquals(unicodeCombiningClass(character), properties.ccc)
+        }
+        for (
+            character in [
+                '\u{0590}',
+                'ا',
+                'ب',
+                '\u{0301}',
+                '\u{094D}',
+                '\u{0640}',
+                '\u{200C}',
+                '\u{200D}',
+                '𐩠'
+            ]
+        ) {
+            val properties = unicodeIdnaProperties(character)
+            assertTrue(properties.bidi == unicodeBidiClass(character))
+            assertTrue(properties.joining == unicodeJoiningType(character))
+            assertEquals(unicodeCombiningClass(character), properties.ccc)
+        }
+    }
+
+    @Test
     fun `borrowed Unicode scans preserve managed strings through collections`() {
         val input = String
             .fromChars(['Σ', ' ', 'A', 'ß', ' ', 'e', '\u{0301}', ' ', '👩', '\u{200D}', '🔬'])

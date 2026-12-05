@@ -132,10 +132,18 @@ GC 分配只记录 Scoop heap，原后端的 Rust／CF／ICU native 分配不在
 
 Unicode 18 官方 NFC 全部 20,171 条、100,855 个关系及 1,606 条 C／F 映射通过；原 5 项共享库测试与新增动态 String moving／minor GC 专项通过。生成器 13 项测试、charset 3 项规范化组合和 IDNA 17 项测试通过，包含 6,394 条 IdnaTestV2、ContextJ／Bidi 及规范 A-label 检查。属性表增加 3,072 字节，公共 API 与 Unicode 18 基线保持。日志、语料计量和各轮 JSON 留在仓库外 `text-backend-optimization`；继续处理 IDNA、分词、数组访问和静态表选择。
 
+## 性能优化：IDNA 标签与映射（2026-12-06）
+
+标签直接构造缓存 Char／Bidi／Joining／CCC 的扁平值数组，使用共享 `UnicodeIdnaProperties` 一次查询三个属性，去掉字符快照、标量列表和最终数组复制。ASCII LDH／点按固定 UTS #46 表走直接映射，已映射的小写 ASCII String 复用原值；其他输入继续完整映射和 NFC，保留 STD3、ContextJ、整个域名的 Bidi、规范 A-label 和 DNS 长度检查。三个 IDNA 数据表改用 `includeBytes` 常量，容器按输入预留容量。
+
+同一五域名消费者、预热及五轮交替新进程，Scoop 优化前／后为 **120.01／48.63 ms**，约快 **2.47 倍**；同轮旧后端为 **60.44 ms**，新实现约快 20%。GC 分配由 **120.31／77.69 MiB**，减少约 35%；旧后端的 native 分配仍不包含在 GC 计数内。标签优化前、仅更新 NFC 的版本为 73.01 ms。当前 IDNA 消费者 1,105,632 字节。
+
+共享属性记录的 ASCII／默认值测试、IDNA 17 项 release 测试和 moving／minor GC 标签专项全部通过；包含 6,394 条 Unicode 18 IdnaTestV2。URL 22 项测试通过，charset、URL 和 readline 生产 `.slib` 随共享属性接口更新完成。原始测量、日志留在仓库外；继续处理分词、数组访问和静态表选择。
+
 ## 环境和范围
 
 本地验证使用 macOS ARM64、配套安装的 Scoop 工具链和预编译 sysroot。纯 Scoop 迁移只要求本地验证；不执行跨平台矩阵。依赖下载使用用户指定代理，复用 `~/repos/scoop-dep`，固定标准数据和采用的参考源码保留为维护输入，退役 Cargo 归档已清理。
 
-当前工具链：`0.0.0-dev.local.20261204210013161748`，编译器版本标识 `1b53927a79ddb5c6377382dee2a373ccea674a16+modified`。普通库基于这一套工具链及其目标资源验证，日志和构建缓存位于仓库外。
+迁移验收及旧后端基线使用 `0.0.0-dev.local.20261204210013161748`，编译器版本标识 `1b53927a79ddb5c6377382dee2a373ccea674a16+modified`。优化使用仓库外 `text-backend-optimization/compiler-sysroot` 的更新工具链、LLVM 22.1.8 及重建的目标资源；配套代码生成器已安装。编译期 `includeBytes` 常量闭合的编译器修复已通过 [PR #332](https://github.com/scoop-lang/scoop/pull/332) 合入 main，跨 Cone 接口版本为 96。旧安装资源和原基准程序继续保留用于实际比较。
 
 本记录只保存完成范围、结果和必要限制。全部设计职责已完成，本次未执行跨平台运行或整包发行验收。

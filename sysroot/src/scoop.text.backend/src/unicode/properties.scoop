@@ -102,3 +102,37 @@ private val joiningTypes: Array<UnicodeJoiningType> = [
 public fun unicodeJoiningType(character: Char): UnicodeJoiningType = joiningTypes[
     unicodeScalarProperties(character).shr(24L).and(255).toLong()
 ]
+
+/** The scalar properties reused by IDNA label, ContextJ and bidi checks. */
+@DocHidden
+public struct UnicodeIdnaProperties(
+    val bidi: UnicodeBidiClass,
+    val joining: UnicodeJoiningType,
+    val ccc: Int
+)
+
+/** Reads IDNA's three Unicode properties from one immutable page entry. */
+@DocHidden
+public fun unicodeIdnaProperties(character: Char): UnicodeIdnaProperties {
+    val code = character.code
+    if ((code >= 65 && code <= 90) || (code >= 97 && code <= 122))
+        return UnicodeIdnaProperties(UnicodeBidiClass.LeftToRight, UnicodeJoiningType.NonJoining, 0)
+    if (code >= 48 && code <= 57)
+        return UnicodeIdnaProperties(
+            UnicodeBidiClass.EuropeanNumber,
+            UnicodeJoiningType.NonJoining,
+            0
+        )
+    if (code == 45)
+        return UnicodeIdnaProperties(
+            UnicodeBidiClass.EuropeanSeparator,
+            UnicodeJoiningType.NonJoining,
+            0
+        )
+    val word = unicodeScalarProperties(character)
+    return UnicodeIdnaProperties(
+        bidiClasses[word.shr(16L).and(255).toLong()],
+        joiningTypes[word.shr(24L).and(255).toLong()],
+        word.and(255)
+    )
+}

@@ -18,7 +18,7 @@ internal fun convertIdnaName(text: String, kind: IdnaInputKind, operation: Strin
     val rooted = parts.size > 1L && parts[parts.size - 1L].byteLength == 0L
     val count = parts.size - (if (rooted) 1L else 0L)
     if (count == 0L) failIdna(IdnaFailureKind.InvalidLabel, operation, 0L, "empty domain")
-    val labels = ArrayList<IdnaLabel>()
+    val labels = ArrayList<IdnaLabel>(count)
     var wireLength = 1L
     var bidi = false
     var index = 0L
@@ -43,8 +43,8 @@ internal fun convertIdnaName(text: String, kind: IdnaInputKind, operation: Strin
             index += 1L
         }
     }
-    val ascii = StringBuilder()
-    val unicode = StringBuilder()
+    val ascii = StringBuilder(mapped.byteLength)
+    val unicode = StringBuilder(mapped.byteLength)
     index = 0L
     while (index < labels.size) {
         if (index > 0L) {

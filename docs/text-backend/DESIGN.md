@@ -107,6 +107,8 @@ scripts/generate_text_data.py
 
 跨 Cone 的必要函数和属性类型采用 `@DocHidden public`，位于 `scoop.text.backend` package。`internal` 不能用于跨 Cone 调用。共享入口限定为 NFC、root 大小写、full casefold、Alnum，以及 IDNA／分段实际需要的 typed 属性查询；不发布完整 UCD 查询系统或可配置 provider。实现细节和转换状态保持私有。
 
+IDNA 同时需要 Bidi、Joining 和 CCC，使用 `UnicodeIdnaProperties` 值记录及一次属性页查询返回这三个字段。标签直接构造缓存字符与这些属性的扁平值数组，后续有效性、ContextJ 和 Bidi 检查复用该数组，不另建字符快照或复制列表。
+
 ## 5. 数据来源、生成和表示
 
 ### 5.1 维护输入
@@ -219,6 +221,8 @@ UTS #46 处理流程：
 4. 从通过标签检查的 U-label 构造小写 A-label，检查每标签 63 字节和 DNS wire 长度 `1 + Σ(1 + labelBytes) <= 255`。尾点不作为额外普通标签计长。
 5. 若域名中存在 RTL 标签，按 RFC 5893 检查整个域名各标签；检查末尾规则及 EN／AN 混用，不能只检查当前非 ASCII 标签。
 6. 一次得到拥有独立生命周期的 ascii／unicode。`parse` 和单一表示入口共用这条转换逻辑。
+
+映射对 ASCII 字母、数字、连字符和点使用与固定表一致的直接分支；全部为小写 LDH／点的输入已经完成映射和 NFC，可复用原 String，再进入同一标签检查。其他 ASCII 和 Unicode 仍走完整状态表，保留映射阶段的错误顺序与 NFC 后的 STD3 检查。结果和标签容器按已有输入长度预留容量，不改变标签及 DNS 长度规则。
 
 不附加 ContextO、混淆检测或注册政策。非法域名是 `IdnaException`，OrNone 只转换正常格式失败。实际失败类别和已知标签索引用 typed 结果表达，没有 native 后端原码时 `code = None`；不复现 Rust 的内部错误数值或为了保留旧未知位置而丢弃已知位置。
 

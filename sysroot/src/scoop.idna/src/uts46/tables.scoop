@@ -2,11 +2,11 @@ package scoop.idna
 
 import scoop.compiler.includeBytes
 
-private val idnaProperties: Array<Byte> = includeBytes("../data/uts46-properties.bin")
+private const val idnaProperties: Array<Byte> = includeBytes("../data/uts46-properties.bin")
 
-private val idnaMappings: Array<Byte> = includeBytes("../data/uts46-mappings.bin")
+private const val idnaMappings: Array<Byte> = includeBytes("../data/uts46-mappings.bin")
 
-private val idnaScalars: Array<Byte> = includeBytes("../data/uts46-scalars.bin")
+private const val idnaScalars: Array<Byte> = includeBytes("../data/uts46-scalars.bin")
 
 internal enum IdnaMapping {
     Valid, Ignored, Deviation, Disallowed, Mapped(val offset: Long, val count: Long)
@@ -14,13 +14,17 @@ internal enum IdnaMapping {
 
 internal struct IdnaProperty(val mapping: IdnaMapping, val mark: Boolean)
 
-private fun idnaWord(data: Array<Byte>, offset: Long): Int = (data[offset].toInt() and 255) or
+private inline fun idnaWord(data: Array<Byte>, offset: Long): Int = (
+    data[offset].toInt() and 255
+) or
     ((data[offset + 1L].toInt() and 255) shl 8L) or
     ((data[offset + 2L].toInt() and 255) shl 16L) or
     ((data[offset + 3L].toInt() and 255) shl 24L)
 
-internal fun idnaProperty(character: Char): IdnaProperty {
+internal inline fun idnaProperty(character: Char): IdnaProperty {
     val code = character.code
+    if ((code >= 97 && code <= 122) || (code >= 48 && code <= 57) || code == 45 || code == 46)
+        return IdnaProperty(IdnaMapping.Valid, false)
     val directory = (code shr 8L).toLong() * 2L
     val page = (idnaProperties[directory].toInt() and 255) or
         ((idnaProperties[directory + 1L].toInt() and 255) shl 8L)
@@ -50,12 +54,12 @@ internal fun idnaProperty(character: Char): IdnaProperty {
 
 internal fun idnaMappingScalar(index: Long): Char = idnaWord(idnaScalars, index * 4L).toChar()
 
-internal fun idnaAscii(character: Char): Boolean {
+internal inline fun idnaAscii(character: Char): Boolean {
     val code = character.code
     return code >= 128 || (code >= 97 && code <= 122) || (code >= 48 && code <= 57) || code == 45
 }
 
-internal fun idnaValid(mapping: IdnaMapping): Boolean = when (mapping) {
+internal inline fun idnaValid(mapping: IdnaMapping): Boolean = when (mapping) {
     case Valid -> true
     case Deviation -> true
     else -> false

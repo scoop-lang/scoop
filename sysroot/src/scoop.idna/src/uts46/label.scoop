@@ -49,29 +49,36 @@ internal fun makeIdnaLabel(source: String, operation: String, label: Long): Idna
     // Ordinary labels are already NFC from the whole-name mapping step.
     if (alabel && normalizeNfc(unicode) != unicode)
         failIdna(IdnaFailureKind.InvalidAlabel, operation, label, "A-label is not NFC")
-    val characters = unicode.toCharArray()
-    if (characters.size == 0L)
+    val characters = unicode.iterator()
+    val scalars = Array<IdnaScalar>(unicode.charLength) { _ ->
+        val character = characters.next()!!
+        val properties = unicodeIdnaProperties(character)
+        IdnaScalar(character, properties.bidi, properties.joining, properties.ccc)
+    }
+    if (scalars.size == 0L)
         failIdna(
             if (alabel) IdnaFailureKind.InvalidAlabel else IdnaFailureKind.InvalidLabel,
             operation,
             label,
             "empty label"
         )
-    if (characters[0L] ==
+    if (scalars[0L].character ==
         '-' ||
-        characters[characters.size - 1L] ==
+        scalars[scalars.size - 1L].character ==
         '-' ||
-        (characters.size >= 4L && characters[2L] == '-' && characters[3L] == '-')
+        (scalars.size >= 4L && scalars[2L].character == '-' && scalars[3L].character == '-')
     )
         failIdna(IdnaFailureKind.InvalidLabel, operation, label, "invalid label hyphen position")
     var rtl = false
     var nonAscii = false
-    val scalarBuffer = ArrayList<IdnaScalar>(characters.size)
-    for (character in characters) {
+    var index = 0L
+    while (index < scalars.size) {
+        val scalar = scalars[index]
+        val character = scalar.character
         val property = idnaProperty(character)
         if (!idnaValid(property.mapping) || !idnaAscii(character))
             failIdna(IdnaFailureKind.Disallowed, operation, label, "invalid U-label character")
-        if (scalarBuffer.size == 0L && property.mark)
+        if (index == 0L && property.mark)
             failIdna(
                 IdnaFailureKind.InvalidLabel,
                 operation,
@@ -79,7 +86,7 @@ internal fun makeIdnaLabel(source: String, operation: String, label: Long): Idna
                 "label begins with a combining mark"
             )
         if (character.code >= 128) nonAscii = true
-        val direction = unicodeBidiClass(character)
+        val direction = scalar.bidi
         if (direction ==
             UnicodeBidiClass.RightToLeft ||
             direction ==
@@ -88,18 +95,9 @@ internal fun makeIdnaLabel(source: String, operation: String, label: Long): Idna
             UnicodeBidiClass.ArabicNumber
         )
             rtl = true
-        scalarBuffer
-            .add(
-                IdnaScalar(
-                    character,
-                    direction,
-                    unicodeJoiningType(character),
-                    unicodeCombiningClass(character)
-                )
-            )
+        index += 1L
     }
-    val scalars = scalarBuffer.toArray()
-    var index = 0L
+    index = 0L
     while (index < scalars.size) {
         val code = scalars[index].character.code
         if ((code == 0x200C || code == 0x200D) && !contextJoiner(scalars, index))

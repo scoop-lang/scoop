@@ -2,10 +2,49 @@ package scoop.idna
 
 import scoop.text.backend.normalizeNfc
 
+@NoGC
+@Unsafe
+private fun alreadyMappedAscii(bytes: Ptr<UInt8>, length: Long): Boolean {
+    var offset = 0L
+    while (offset < length) {
+        val code = bytes.load(offset).toInt()
+        if (!((code >= 97 && code <= 122) || (code >= 48 && code <= 57) || code == 45 || code == 46)
+        )
+            return false
+        offset += 1L
+    }
+    return true
+}
+
 internal fun mapIdna(text: String, operation: String): String {
-    val result = StringBuilder()
+    @Unsafe {
+        val ascii = text
+            .withUtf8Bytes<Boolean>(
+                fun(bytes: Ptr<UInt8>, length: Long): Boolean {
+                    @Unsafe {
+                        return alreadyMappedAscii(bytes, length)
+                    }
+                }
+            )
+        if (ascii) return text
+    }
+    val result = StringBuilder(text.byteLength)
     var label = 0L
     for (character in text) {
+        val code = character.code
+        if ((code >= 97 && code <= 122) || (code >= 48 && code <= 57) || code == 45) {
+            result.append(character)
+            continue
+        }
+        if (code >= 65 && code <= 90) {
+            result.append((code + 32).toChar())
+            continue
+        }
+        if (code == 46) {
+            result.append(character)
+            label += 1L
+            continue
+        }
         when (idnaProperty(character).mapping) {
             case Ignored -> continue
             case Disallowed ->
