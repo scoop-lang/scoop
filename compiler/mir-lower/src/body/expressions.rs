@@ -50,17 +50,46 @@ impl BodyLowerer<'_> {
                     },
                 ))
             }
+            hir::ExprKind::ByteArrayConstant { bytes, owner } => {
+                let mir::Type::Class(array_type) = ty else {
+                    unreachable!("constant bytes have an Array<Byte> type")
+                };
+                let value = mir::ImmortalConstValue::ByteArray {
+                    array_type,
+                    bytes: bytes.clone(),
+                };
+                let id = match *owner {
+                    hir::ConstantObjectOwner::CurrentDefinition => {
+                        self.intern_current_immortal(value)
+                    }
+                    hir::ConstantObjectOwner::Property(property) => self.immortals.intern_value(
+                        mir::ImmortalObjectOwner::Property(property),
+                        0,
+                        value,
+                        mir::ImmortalConstSource::CurrentCone,
+                    ),
+                    hir::ConstantObjectOwner::PropertyElement { property, ordinal } => {
+                        self.immortals.intern_value(
+                            mir::ImmortalObjectOwner::Property(property),
+                            ordinal,
+                            value,
+                            mir::ImmortalConstSource::CurrentCone,
+                        )
+                    }
+                };
+                smir::ExprKind::ArrayConst(id)
+            }
             hir::ExprKind::StringLiteral { value, owner } => {
                 let id = match *owner {
-                    hir::StringConstantOwner::CurrentDefinition => {
+                    hir::ConstantObjectOwner::CurrentDefinition => {
                         self.intern_current_string(value.clone())
                     }
-                    hir::StringConstantOwner::Property(property) => self.immortals.intern(
+                    hir::ConstantObjectOwner::Property(property) => self.immortals.intern(
                         mir::ImmortalObjectOwner::Property(property),
                         0,
                         value.clone(),
                     ),
-                    hir::StringConstantOwner::PropertyElement { property, ordinal } => {
+                    hir::ConstantObjectOwner::PropertyElement { property, ordinal } => {
                         self.immortals.intern(
                             mir::ImmortalObjectOwner::Property(property),
                             ordinal,

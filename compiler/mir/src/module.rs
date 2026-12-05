@@ -657,6 +657,7 @@ pub enum MirConstantImage {
     Char(char),
     Float(scoop_identity::FloatConstant),
     String(ImmortalConstId),
+    Array(ImmortalConstId),
     PointerNull(MirPointerNull),
     Enum {
         variant: MirVariantRef,

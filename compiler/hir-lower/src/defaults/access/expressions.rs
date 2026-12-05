@@ -123,6 +123,7 @@ impl ReferenceCollector<'_> {
             hir::ExprKind::ContextLookup(_)
             | hir::ExprKind::StringLiteral { .. }
             | hir::ExprKind::ByteArrayLiteral(_)
+            | hir::ExprKind::ByteArrayConstant { .. }
             | hir::ExprKind::EmbeddedFileArrayLiteral(_)
             | hir::ExprKind::IntegerLiteral(_)
             | hir::ExprKind::CharLiteral(_)

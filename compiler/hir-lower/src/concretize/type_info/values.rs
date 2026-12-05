@@ -41,7 +41,7 @@ impl Concretizer<'_> {
         value(
             concrete::ExprKind::StringLiteral {
                 value: text,
-                owner: export::StringConstantOwner::CurrentDefinition,
+                owner: export::ConstantObjectOwner::CurrentDefinition,
             },
             ty,
             origin,

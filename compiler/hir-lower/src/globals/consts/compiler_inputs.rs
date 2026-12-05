@@ -64,7 +64,11 @@ impl Lowerer {
         let expression = expression?;
         if !matches!(
             context.intrinsic,
-            Some(hir::IntrinsicFunctionKind::CompileEnv | hir::IntrinsicFunctionKind::IncludeStr)
+            Some(
+                hir::IntrinsicFunctionKind::CompileEnv
+                    | hir::IntrinsicFunctionKind::IncludeStr
+                    | hir::IntrinsicFunctionKind::IncludeBytes
+            )
         ) || !statements.is_empty()
         {
             self.error(scoop_source::DiagnosticCode::E1518, call.span, "const initializer calls must select a compiler input intrinsic; ordinary functions and constructors are not constant expressions".into());

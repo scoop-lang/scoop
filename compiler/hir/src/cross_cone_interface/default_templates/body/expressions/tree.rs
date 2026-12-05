@@ -5,7 +5,7 @@ use scoop_identity::{
     PersistentObjectValueId, PersistentPropertyId, SignatureTypeKey,
 };
 
-use super::{DefaultCallableReferenceV1, DefaultStringOwnerV1};
+use super::{DefaultCallableReferenceV1, DefaultObjectOwnerV1};
 use crate::{
     CanonicalBooleanV1, CanonicalIntegerConstantV1, DefaultAnonymousFunctionV1,
     DefaultArrayAccessKindV1, DefaultBinaryOperatorV1, DefaultCallableDeclarationV1,
@@ -95,11 +95,15 @@ pub enum DefaultExpressionKindV1 {
     },
     /// Raw bytes embedded by a compiler input intrinsic.
     ByteArrayLiteral(Vec<u8>),
+    ByteArrayConstant {
+        bytes: Vec<u8>,
+        owner: DefaultObjectOwnerV1,
+    },
     /// A statically embedded Array<EmbeddedFile> with ordinary struct elements.
     EmbeddedFileArrayLiteral(Vec<crate::CompileTimeFile>),
     StringLiteral {
         value: String,
-        owner: DefaultStringOwnerV1,
+        owner: DefaultObjectOwnerV1,
     },
     IntegerLiteral(CanonicalIntegerConstantV1),
     BooleanLiteral(CanonicalBooleanV1),
@@ -491,6 +495,7 @@ fn validate_kind(kind: &DefaultExpressionKindV1) -> Result<(), DefaultExpression
         DefaultExpressionKindV1::ContextLookup { .. }
         | DefaultExpressionKindV1::StringLiteral { .. }
         | DefaultExpressionKindV1::ByteArrayLiteral(_)
+        | DefaultExpressionKindV1::ByteArrayConstant { .. }
         | DefaultExpressionKindV1::EmbeddedFileArrayLiteral(_)
         | DefaultExpressionKindV1::IntegerLiteral(_)
         | DefaultExpressionKindV1::CharLiteral(_)

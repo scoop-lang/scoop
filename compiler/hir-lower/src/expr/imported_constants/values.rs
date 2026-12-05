@@ -24,6 +24,17 @@ impl Lowerer {
                 H::Float(value)
             }
             (V::Unit, T::Unit) => H::Unit,
+            (V::ByteArray(bytes), _)
+                if self.array_type_info(ty).is_some_and(|array| {
+                    array.kind == crate::types::ArrayKind::Immutable
+                        && matches!(
+                            self.types[array.element],
+                            T::Integer(hir::IntegerKind::SIGNED_8)
+                        )
+                }) =>
+            {
+                H::ByteArray(bytes)
+            }
             (V::Tuple(elements), T::Tuple(types)) => {
                 H::Tuple(self.imported_constant_fields(elements, types)?)
             }

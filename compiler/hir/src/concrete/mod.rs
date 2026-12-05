@@ -22,14 +22,15 @@ pub use scoop_identity::{
 
 pub use super::{
     ArrayAccessKind, BinOp, CallableModifiers, CallingConvention, ClassModifier,
-    ConcreteExpressionOrigin, DataBorrowIntrinsic, DefinitionOrigin, EnumRepresentation,
-    EvaluationOrigin, ExternAbi, FunctionAttributes, GcEffect, HirCLayoutContract, HirCLayoutValue,
-    HirIntegerConstant, IntegerBinaryOperator, IntegerConversion, IntegerDivRem, IntegerExpression,
-    IntegerKind, IntegerOperation, IntegerOperationArity, IntegerOperator, IntegerSignedness,
-    IntegerTypeCore, IntegerUnaryOperator, IntegerWidth, IntrinsicFunctionKind,
-    IntrinsicProviderId, IntrinsicTypeKind, LocalValueDefinitionSite, MaybeUninitIntrinsic,
-    MethodModifier, NoGcIntegerOperation, OperatorKind, PrimitiveBinaryKind, PrimitiveUnaryKind,
-    Safety, StringConstantOwner, StringIntrinsic, StructAttributes, UnOp,
+    ConcreteExpressionOrigin, ConstantObjectOwner, DataBorrowIntrinsic, DefinitionOrigin,
+    EnumRepresentation, EvaluationOrigin, ExternAbi, FunctionAttributes, GcEffect,
+    HirCLayoutContract, HirCLayoutValue, HirIntegerConstant, IntegerBinaryOperator,
+    IntegerConversion, IntegerDivRem, IntegerExpression, IntegerKind, IntegerOperation,
+    IntegerOperationArity, IntegerOperator, IntegerSignedness, IntegerTypeCore,
+    IntegerUnaryOperator, IntegerWidth, IntrinsicFunctionKind, IntrinsicProviderId,
+    IntrinsicTypeKind, LocalValueDefinitionSite, MaybeUninitIntrinsic, MethodModifier,
+    NoGcIntegerOperation, OperatorKind, PrimitiveBinaryKind, PrimitiveUnaryKind, Safety,
+    StringIntrinsic, StructAttributes, UnOp,
 };
 
 mod types;

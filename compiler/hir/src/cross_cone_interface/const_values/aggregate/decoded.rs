@@ -10,6 +10,7 @@ use super::{
 pub enum DecodedValueConstantV1 {
     Scalar(CanonicalConstValueV1),
     Unit,
+    ByteArray(Vec<u8>),
     Tuple(Vec<Self>),
     Struct(Vec<Self>),
     Enum {
@@ -27,6 +28,7 @@ impl DecodedValueConstantV1 {
         Ok(match self {
             Self::Scalar(value) => C::Scalar(value),
             Self::Unit => C::Unit,
+            Self::ByteArray(bytes) => C::ByteArray(bytes),
             Self::Tuple(elements) => C::Tuple(resolve_elements(elements, resolver)?),
             Self::Struct(fields) => C::Struct(resolve_elements(fields, resolver)?),
             Self::Enum { variant, fields } => C::Enum {
@@ -55,6 +57,11 @@ impl WireEncode for DecodedValueConstantV1 {
         match self {
             Self::Scalar(value) => value.encode(encoder),
             Self::Unit => encode_header(encoder, 6, 1),
+            Self::ByteArray(bytes) => {
+                encode_header(encoder, 10, 2)?;
+                encoder.field(1)?;
+                encoder.bytes(bytes)
+            }
             Self::Tuple(elements) => encode_elements(encoder, 7, elements),
             Self::Struct(fields) => encode_elements(encoder, 8, fields),
             Self::Enum { variant, fields } => encode_variant(encoder, variant, fields),
@@ -78,6 +85,9 @@ impl WireDecode for DecodedValueConstantV1 {
         match tag {
             1..=5 => CanonicalConstValueV1::decode_payload(tag, decoder).map(Self::Scalar),
             6 => Ok(Self::Unit),
+            10 => decoder
+                .field(1, |decoder| decoder.bytes().map(Vec::from))
+                .map(Self::ByteArray),
             7 => decoder.field(1, decode_elements).map(Self::Tuple),
             8 => decoder.field(1, decode_elements).map(Self::Struct),
             9 => Ok(Self::Enum {

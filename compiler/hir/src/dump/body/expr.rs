@@ -16,6 +16,9 @@ pub(super) fn dump_expr(
         ExprKind::ByteArrayLiteral(bytes) => {
             out.push_str(&format!("{pad}ByteArrayLiteral {bytes:?} : {ty}\n"))
         }
+        ExprKind::ByteArrayConstant { bytes, owner } => out.push_str(&format!(
+            "{pad}ByteArrayConstant {bytes:?} ({owner:?}) : {ty}\n"
+        )),
         ExprKind::AnnotationKey(annotation) => {
             out.push_str(&format!("{pad}AnnotationKey {annotation} : {ty}\n"))
         }

@@ -71,6 +71,14 @@ impl DecodedDefaultExpressionKindV1 {
                 diagnostic,
             },
             Self::ByteArrayLiteral(value) => DefaultExpressionKindV1::ByteArrayLiteral(value),
+            Self::ByteArrayConstant { bytes, owner } => {
+                DefaultExpressionKindV1::ByteArrayConstant {
+                    bytes,
+                    owner: owner
+                        .resolve(resolver)
+                        .map_err(DefaultExpressionResolutionError::ObjectOwner)?,
+                }
+            }
             Self::EmbeddedFileArrayLiteral(value) => {
                 DefaultExpressionKindV1::EmbeddedFileArrayLiteral(value)
             }
@@ -78,7 +86,7 @@ impl DecodedDefaultExpressionKindV1 {
                 value,
                 owner: owner
                     .resolve(resolver)
-                    .map_err(DefaultExpressionResolutionError::StringOwner)?,
+                    .map_err(DefaultExpressionResolutionError::ObjectOwner)?,
             },
             Self::IntegerLiteral(value) => DefaultExpressionKindV1::IntegerLiteral(value),
             Self::BooleanLiteral(value) => DefaultExpressionKindV1::BooleanLiteral(value),
@@ -730,7 +738,7 @@ impl<E: fmt::Display, L: fmt::Display> fmt::Display for DefaultExpressionResolut
                 formatter,
                 "invalid default expression tag {variant_tag} field {field} type: {error}"
             ),
-            Self::StringOwner(error) => {
+            Self::ObjectOwner(error) => {
                 write!(formatter, "invalid default string literal: {error}")
             }
             Self::Constructor { variant_tag, error } => {

@@ -91,27 +91,20 @@ impl Concretizer<'_> {
             export::ExprKind::ByteArrayLiteral(value) => {
                 concrete::ExprKind::ByteArrayLiteral(value.clone())
             }
+            export::ExprKind::ByteArrayConstant { bytes, owner } => {
+                concrete::ExprKind::ByteArrayConstant {
+                    bytes: bytes.clone(),
+                    owner: owner
+                        .map(|property| self.source.property_identities[property].property_owner()),
+                }
+            }
             export::ExprKind::EmbeddedFileArrayLiteral(value) => {
                 concrete::ExprKind::EmbeddedFileArrayLiteral(value.clone())
             }
             export::ExprKind::StringLiteral { value, owner } => concrete::ExprKind::StringLiteral {
                 value: value.clone(),
-                owner: match *owner {
-                    export::StringConstantOwner::CurrentDefinition => {
-                        export::StringConstantOwner::CurrentDefinition
-                    }
-                    export::StringConstantOwner::Property(property) => {
-                        export::StringConstantOwner::Property(
-                            self.source.property_identities[property].property_owner(),
-                        )
-                    }
-                    export::StringConstantOwner::PropertyElement { property, ordinal } => {
-                        export::StringConstantOwner::PropertyElement {
-                            property: self.source.property_identities[property].property_owner(),
-                            ordinal,
-                        }
-                    }
-                },
+                owner: owner
+                    .map(|property| self.source.property_identities[property].property_owner()),
             },
             export::ExprKind::IntegerLiteral(value) => concrete::ExprKind::IntegerLiteral(*value),
             export::ExprKind::FloatLiteral(value) => concrete::ExprKind::FloatLiteral(*value),

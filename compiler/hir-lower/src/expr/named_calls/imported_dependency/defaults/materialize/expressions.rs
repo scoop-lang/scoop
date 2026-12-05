@@ -290,12 +290,16 @@ impl Lowerer {
                 }
             }
             Kind::ByteArrayLiteral(value) => hir::ExprKind::ByteArrayLiteral(value.clone()),
+            Kind::ByteArrayConstant { bytes, .. } => hir::ExprKind::ByteArrayConstant {
+                bytes: bytes.clone(),
+                owner: hir::ConstantObjectOwner::CurrentDefinition,
+            },
             Kind::EmbeddedFileArrayLiteral(value) => {
                 hir::ExprKind::EmbeddedFileArrayLiteral(value.clone())
             }
             Kind::StringLiteral { value, .. } => hir::ExprKind::StringLiteral {
                 value: value.clone(),
-                owner: hir::StringConstantOwner::CurrentDefinition,
+                owner: hir::ConstantObjectOwner::CurrentDefinition,
             },
             Kind::IntegerLiteral(value) => hir::ExprKind::IntegerLiteral((*value).into()),
             Kind::FloatLiteral(value) => hir::ExprKind::FloatLiteral(*value),

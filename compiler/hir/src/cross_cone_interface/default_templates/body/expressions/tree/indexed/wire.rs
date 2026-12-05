@@ -52,6 +52,14 @@ impl WireEncode for IndexedDefaultExpressionKindV1<'_> {
                 encoder.field(1)?;
                 encoder.bytes(value)
             }
+            Self::ByteArrayConstant { bytes, owner } => {
+                encoder.map(3)?;
+                encode_tag(encoder, 81)?;
+                encoder.field(1)?;
+                encoder.bytes(bytes)?;
+                encoder.field(2)?;
+                owner.encode(encoder)
+            }
             Self::StringLiteral { value, owner } => {
                 encoder.map(3)?;
                 encode_tag(encoder, 1)?;

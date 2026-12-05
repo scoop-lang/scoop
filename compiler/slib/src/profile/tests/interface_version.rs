@@ -1,10 +1,10 @@
 use super::*;
 
 #[test]
-fn source_interface_v95_encodes_struct_fields_and_layout_policy() {
+fn source_interface_v96_encodes_byte_array_constants() {
     assert_retired_version(
         hir_cross_cone_interface_capability(),
-        95,
+        96,
         MemberPurposeSet::COMPILE,
         &[ArtifactCapabilityProfile::CROSS_CONE_GENERIC],
     );

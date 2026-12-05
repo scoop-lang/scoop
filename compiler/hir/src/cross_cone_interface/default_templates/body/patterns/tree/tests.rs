@@ -81,7 +81,7 @@ fn ordinary_literal_equality_round_trips() {
         literal_expression(
             DefaultExpressionKindV1::StringLiteral {
                 value: "value".to_owned(),
-                owner: crate::DefaultStringOwnerV1::CurrentInstantiation,
+                owner: crate::DefaultObjectOwnerV1::CurrentInstantiation,
             },
             &fixture,
         ),

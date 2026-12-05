@@ -200,6 +200,9 @@ impl Concretizer<'_> {
             export::HirConstantImage::String(value) => {
                 concrete::HirConstantImage::String(value.clone())
             }
+            export::HirConstantImage::ByteArray(bytes) => {
+                concrete::HirConstantImage::ByteArray(bytes.clone())
+            }
             export::HirConstantImage::NullPointer(kind) => {
                 concrete::HirConstantImage::NullPointer(match kind {
                     export::HirPointerNullKind::Raw => concrete::HirPointerNullKind::Raw,

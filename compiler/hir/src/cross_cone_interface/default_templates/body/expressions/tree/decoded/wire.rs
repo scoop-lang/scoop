@@ -12,8 +12,8 @@ use crate::{
     DecodedDefaultCallableDeclarationV1, DecodedDefaultCallableRefV1,
     DecodedDefaultConstructorRefV1, DecodedDefaultEnumVariantFieldRefV1,
     DecodedDefaultEnumVariantRefV1, DecodedDefaultFieldRefV1, DecodedDefaultIntegerOperationV1,
-    DecodedDefaultLambdaV1, DecodedDefaultMethodCalleeV1, DecodedDefaultPlaceV1,
-    DecodedDefaultStringOwnerV1, DecodedExportDefinitionSourceV1, DefaultArrayAccessKindV1,
+    DecodedDefaultLambdaV1, DecodedDefaultMethodCalleeV1, DecodedDefaultObjectOwnerV1,
+    DecodedDefaultPlaceV1, DecodedExportDefinitionSourceV1, DefaultArrayAccessKindV1,
     DefaultBinaryOperatorV1, DefaultForeignCallbackOperationV1, DefaultIntegerKindV1,
     DefaultPrimitiveBinaryKindV1, DefaultPrimitiveUnaryKindV1, DefaultUnaryOperatorV1,
 };
@@ -69,6 +69,14 @@ impl WireEncode for DecodedDefaultExpressionKindV1 {
                 encode_tag(encoder, 77)?;
                 encoder.field(1)?;
                 encoder.bytes(value)
+            }
+            Self::ByteArrayConstant { bytes, owner } => {
+                encoder.map(3)?;
+                encode_tag(encoder, 81)?;
+                encoder.field(1)?;
+                encoder.bytes(bytes)?;
+                encoder.field(2)?;
+                owner.encode(encoder)
             }
             Self::StringLiteral { value, owner } => {
                 encoder.map(3)?;
@@ -333,7 +341,7 @@ impl WireDecode for DecodedDefaultExpressionKindV1 {
                 expect_sum_length(decoder, fields, 3)?;
                 Ok(Self::StringLiteral {
                     value: decoder.field(1, Decoder::owned_text)?,
-                    owner: decoder.field(2, DecodedDefaultStringOwnerV1::decode)?,
+                    owner: decoder.field(2, DecodedDefaultObjectOwnerV1::decode)?,
                 })
             }
             78 => decode_one(decoder, fields, |decoder| {
@@ -349,6 +357,13 @@ impl WireDecode for DecodedDefaultExpressionKindV1 {
             .map(Self::EmbeddedFileArrayLiteral),
             77 => decode_one(decoder, fields, |decoder| decoder.owned_bytes())
                 .map(Self::ByteArrayLiteral),
+            81 => {
+                expect_sum_length(decoder, fields, 3)?;
+                Ok(Self::ByteArrayConstant {
+                    bytes: decoder.field(1, Decoder::owned_bytes)?,
+                    owner: decoder.field(2, DecodedDefaultObjectOwnerV1::decode)?,
+                })
+            }
             2 => decode_one(decoder, fields, CanonicalIntegerConstantV1::decode)
                 .map(Self::IntegerLiteral),
             3 => decode_one(decoder, fields, CanonicalBooleanV1::decode).map(Self::BooleanLiteral),

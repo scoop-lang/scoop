@@ -105,6 +105,22 @@ pub(super) fn lower_global_constant(
             );
             mir::MirConstantImage::String(id)
         }
+        (hir::HirConstantImage::ByteArray(bytes), mir::Type::Class(array_type)) => {
+            let ordinal = *next_immortal_ordinal;
+            *next_immortal_ordinal = next_immortal_ordinal
+                .checked_add(1)
+                .expect("constant object ordinal fits u32");
+            let id = immortals.intern_value(
+                mir::ImmortalObjectOwner::Property(owner),
+                ordinal,
+                mir::ImmortalConstValue::ByteArray {
+                    array_type: *array_type,
+                    bytes: bytes.clone(),
+                },
+                mir::ImmortalConstSource::CurrentCone,
+            );
+            mir::MirConstantImage::Array(id)
+        }
         (hir::HirConstantImage::NullPointer(hir::HirPointerNullKind::Raw), mir::Type::Ptr(_)) => {
             mir::MirConstantImage::PointerNull(mir::MirPointerNull::Data)
         }

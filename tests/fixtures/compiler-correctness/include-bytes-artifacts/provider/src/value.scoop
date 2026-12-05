@@ -1,6 +1,17 @@
 package scoop.tests.compilerinput
+
 import scoop.compiler.includeBytes
+
 public val embedded: Array<Byte> = includeBytes("data.bin")
+
+public const val constant: Array<Byte> = includeBytes("data.bin")
+
+public fun constantRead(): Array<Byte> = constant
+
+public fun <T> constantGeneric(value: T): Array<Byte> = constant
+
 public fun <T> generic(v: T): Array<Byte> = includeBytes("data.bin")
+
 public fun defaulted(v: Array<Byte> = includeBytes("data.bin")): Array<Byte> = v
+
 public fun direct(): Array<Byte> = includeBytes("data.bin")

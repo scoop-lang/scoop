@@ -95,7 +95,7 @@ fn expression(value: &Expr) -> bool {
         | E::BoolLiteral(_)
         | E::CharLiteral(_)
         | E::StringLiteral {
-            owner: StringConstantOwner::CurrentDefinition,
+            owner: ConstantObjectOwner::CurrentDefinition,
             ..
         }
         | E::NoneLiteral

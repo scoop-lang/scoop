@@ -363,7 +363,7 @@ impl Lowerer {
             ast::Expr::StringLiteral { value, span } => Some(hir::Expr {
                 kind: ExprKind::StringLiteral {
                     value: value.clone(),
-                    owner: hir::StringConstantOwner::CurrentDefinition,
+                    owner: hir::ConstantObjectOwner::CurrentDefinition,
                 },
                 ty: self.string,
                 span: *span,

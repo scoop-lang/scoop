@@ -194,12 +194,14 @@ impl Lowerer {
                 expr.span,
                 "embedded file arrays are not allowed in `@NoGC` code",
             )),
-            ExprKind::ByteArrayLiteral(_) => out.push(scoop_ast::Diagnostic::at_file(
-                scoop_source::DiagnosticCode::E1105,
-                self.current_text_file(),
-                expr.span,
-                "embedded byte arrays are not allowed in `@NoGC` code",
-            )),
+            ExprKind::ByteArrayLiteral(_) | ExprKind::ByteArrayConstant { .. } => {
+                out.push(scoop_ast::Diagnostic::at_file(
+                    scoop_source::DiagnosticCode::E1105,
+                    self.current_text_file(),
+                    expr.span,
+                    "embedded byte arrays are not allowed in `@NoGC` code",
+                ))
+            }
             ExprKind::StringLiteral { .. } => out.push(scoop_ast::Diagnostic::at_file(
                 scoop_source::DiagnosticCode::E1105,
                 self.current_text_file(),
