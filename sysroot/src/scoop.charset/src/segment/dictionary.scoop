@@ -24,10 +24,12 @@ private const val thDictionary: Array<Byte> = includeBytes("../data/segmenter/th
 
 private const val thAlphabet: Array<Byte> = includeBytes("../data/segmenter/thaidict-alphabet.bin")
 
-private struct CompactData(val bytes: Array<Byte>, val alphabet: Array<Byte>)
-
 private enum DictionaryCursor {
-    Cj(val state: Char16Cursor), Compact(val data: CompactData, val state: ZeroCursor)
+    Cj(val state: Char16Cursor), Compact(
+        val bytes: Array<Byte>,
+        val symbols: MutableArray<UByte>,
+        val state: ZeroCursor
+    )
 }
 
 private struct DictionaryTurn(
@@ -38,20 +40,35 @@ private struct DictionaryTurn(
 
 private struct DictionaryMatch(val end: Long, val graphemeIndex: Long)
 
-private fun newDictionaryCursor(script: DictionaryScript): DictionaryCursor = when (script) {
+private fun compactCursor(
+    bytes: Array<Byte>,
+    alphabet: Array<Byte>,
+    characters: Array<Char>,
+    start: Long,
+    end: Long,
+    symbols: MutableArray<UByte>
+): DictionaryCursor {
+    var position = start
+    while (position < end) {
+        val symbol = alphabetByte(alphabet, characters[position].code)
+        symbols[position] = if (symbol < 128) symbol.toUByte() else 255u
+        position += 1L
+    }
+    return DictionaryCursor.Compact(bytes, symbols, ZeroCursor(0L, bytes.size))
+}
+
+private fun newDictionaryCursor(
+    script: DictionaryScript,
+    characters: Array<Char>,
+    start: Long,
+    end: Long,
+    symbols: MutableArray<UByte>?
+): DictionaryCursor = when (script) {
     case Cj -> DictionaryCursor.Cj(Char16Cursor())
-    case Myanmar ->
-        DictionaryCursor
-            .Compact(CompactData(myDictionary, myAlphabet), ZeroCursor(0L, myDictionary.size))
-    case Khmer ->
-        DictionaryCursor
-            .Compact(CompactData(kmDictionary, kmAlphabet), ZeroCursor(0L, kmDictionary.size))
-    case Lao ->
-        DictionaryCursor
-            .Compact(CompactData(loDictionary, loAlphabet), ZeroCursor(0L, loDictionary.size))
-    case Thai ->
-        DictionaryCursor
-            .Compact(CompactData(thDictionary, thAlphabet), ZeroCursor(0L, thDictionary.size))
+    case Myanmar -> compactCursor(myDictionary, myAlphabet, characters, start, end, symbols!!)
+    case Khmer -> compactCursor(kmDictionary, kmAlphabet, characters, start, end, symbols!!)
+    case Lao -> compactCursor(loDictionary, loAlphabet, characters, start, end, symbols!!)
+    case Thai -> compactCursor(thDictionary, thAlphabet, characters, start, end, symbols!!)
 }
 
 private inline fun alphabetWord(alphabet: Array<Byte>, index: Long): Int {
@@ -72,8 +89,11 @@ private fun alphabetByte(alphabet: Array<Byte>, code: Int): Int {
     return if (low < alphabet.size / 4L && alphabetWord(alphabet, low) == code) low.toInt() else 255
 }
 
-private fun stepDictionary(cursor: DictionaryCursor, character: Char): DictionaryTurn = when (cursor
-) {
+private fun stepDictionary(
+    cursor: DictionaryCursor,
+    character: Char,
+    position: Long
+): DictionaryTurn = when (cursor) {
     case Cj(val state) -> {
         val next = char16Step(cjDictionary, state, character)
         val(hasValue, empty) = char16Status(cjDictionary, next)
@@ -84,10 +104,14 @@ private fun stepDictionary(cursor: DictionaryCursor, character: Char): Dictionar
         )
     }
 
-    case Compact(val data, val state) -> {
-        val stepped = zeroStep(data.bytes, state, alphabetByte(data.alphabet, character.code))
-        val(next, value) = zeroTakeValue(data.bytes, stepped)
-        DictionaryTurn(DictionaryCursor.Compact(data, next), value, next.position == next.end)
+    case Compact(val bytes, val symbols, val state) -> {
+        val stepped = zeroStep(bytes, state, symbols[position].toInt())
+        val(next, value) = zeroTakeValue(bytes, stepped)
+        DictionaryTurn(
+            DictionaryCursor.Compact(bytes, symbols, next),
+            value,
+            next.position == next.end
+        )
     }
 }
 
@@ -104,7 +128,7 @@ private fun nextDictionaryBreak(
     var graphemeIndex = initialGrapheme
     var previous: DictionaryMatch? = None
     while (position < end) {
-        val turn = stepDictionary(cursor, characters[position])
+        val turn = stepDictionary(cursor, characters[position], position)
         cursor = turn.cursor
         position += 1L
         if (graphemes[graphemeIndex] < position) graphemeIndex += 1L
@@ -124,10 +148,11 @@ internal fun appendDictionaryBreaks(
     start: Long,
     end: Long,
     script: DictionaryScript,
-    result: ArrayList<Long>
+    result: ArrayList<Long>,
+    symbols: MutableArray<UByte>?
 ) {
     val graphemes = segmentGraphemes(characters, start, end)
-    val initial = newDictionaryCursor(script)
+    val initial = newDictionaryCursor(script, characters, start, end, symbols)
     var position = start
     var graphemeIndex = 0L
     while (position < end) {

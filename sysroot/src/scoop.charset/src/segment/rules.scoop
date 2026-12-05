@@ -54,6 +54,7 @@ private fun segmentRules(
 ): Array<Long> {
     val result = ArrayList<Long>()
     result.add(start)
+    var symbols: MutableArray<UByte>? = None
     var position = start
     while (position < end) {
         when (nextRuleBoundary(characters, position, end, rules, dictionary)) {
@@ -64,7 +65,9 @@ private fun segmentRules(
 
             case Complex(val runStart, val runEnd, val script) -> {
                 if (runStart > position) result.add(runStart)
-                appendDictionaryBreaks(characters, runStart, runEnd, script, result)
+                if (script != DictionaryScript.Cj)
+                    symbols = Some(symbols ?: MutableArray<UByte>(characters.size) { _ -> 0u })
+                appendDictionaryBreaks(characters, runStart, runEnd, script, result, symbols)
                 position = runEnd
             }
         }
