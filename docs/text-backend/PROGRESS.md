@@ -8,7 +8,8 @@ Unicode 基线按用户后续要求升级为 18.0.0，配套分段来源 ICU4X 2
 
 - 共享 Unicode：已完成固定 Unicode 18 数据、NFC、完整 root 大小写／casefold、Alnum、CCC 及 Bidi／Joining typed 属性，并迁移 charset 的对应调用。
 - 原始 Punycode：Scoop RFC 3492 codec 已实现并通过本地验证。
-- 编码、分段／列宽、IDNA 域名和旧后端退出：尚未完成。
+- 编码：全部 43 个 canonical name 的标准 codec、BOM、增量调度和公开入口已迁入 Scoop。
+- 分段／列宽、IDNA 域名和旧后端退出：尚未完成。
 
 ## 第一项：共享 Unicode
 
@@ -23,6 +24,14 @@ Unicode 基线按用户后续要求升级为 18.0.0，配套分段来源 ICU4X 2
 RFC 3492 编码／解码及数字自适应、basic 分隔和溢出检查已迁入 Scoop，公开 Punycode 调用不再进入 native 分配／复制／释放路径。使用 64 位无符号状态，覆盖补充平面和超过旧 32 位 delta 的合法 raw 输入；域名长度规则仍属于 IDNA。上游原算法及许可作为维护参考保存。
 
 IDNA Cone 的本地 release 13／13 测试通过，包括原有域名与消费者回归及新增 raw codec 边界／64 位用例。移动加 minor GC 的 raw codec 定向测试 1／1 通过。生产 `.slib` 已构建；域名转换与其原生后端继续留待后续迁移。
+
+## 第三项：全部编码与增量转换
+
+UTF、真正的 ASCII／Latin-1、27 种单字节编码及七种多字节配置已统一迁入 Scoop。遗留编码固定使用 WHATWG Encoding 提交 `7d2e3e08e11f57ba1b080390b490d53648c6f69c` 的索引和算法，名称采用明确的 ASCII 别名表，不维持 encoding_rs 的历史标签行为。静态编码表合计 956,132 字节，普通构建不运行生成器或 Rust 工具。
+
+decoder、encoder、BOM 头、重消费字节、单／双标量及待输出字节均使用值类型；`CharsetTranscoder` 只保留普通 Scoop 状态，不保留 native handle 或跨调用指针。严格错误先推进实际 buffer 位置并归还 borrow，再抛结构化异常；Replace 通过相同 encoder 写出问号，保持 ISO 状态。
+
+本地 release 静态检查、生成器 8 项单测及 charset 29／29 项测试通过。新增覆盖全部单字节表、高位未定义 byte、UTF 标量边界和最大子段恢复、GB 范围／兼容映射、Big5 双标量及第二标量的源偏移、日文反向集合、ISO 转义／重复切换、短块／背压和失败进度。移动加 minor GC 的 pending 输出与跨块状态测试 1／1 通过。生产 `.slib` 已构建并发布到开发 sysroot；URL 预编译消费者随前一项 IDNA 指纹更新，复用本地缓存的同版本 uriparser 头文件。
 
 ## 环境和范围
 

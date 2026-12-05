@@ -4,9 +4,9 @@
 
 ## 1. 后端与范围
 
-内部共享 Rust 静态库 `scoop_text_backend` 使用 encoding_rs 0.8.42 负责遗留编码和 UTF-8／16 解码，Rust core 的 Unicode 标量与端序转换负责 UTF 编码、UTF-32、真正的 ASCII／Latin-1。包装及依赖使用 no_std + alloc，保留现有转换功能；分配和 panic 合同遵守 [IDNA 规范 §3](SCOOP-IDNA-SPEC.md#3-公共-api)。Darwin、Linux GNU／musl、HMOS 和三个 Windows 目标使用同一固定实现与 43 个 canonical name；各目标的 Rust target、静态归档和原生系统依赖遵守 [IDNA 规范 §5](SCOOP-IDNA-SPEC.md#5-构建与验收)。实际全集及别名、65 个退役名称和映射差异见 [ENCODINGS.md](../../sysroot/src/scoop.charset/ENCODINGS.md)。没有系统 iconv、进程 locale、CJK／ISO-2022 自实现或 GNU fallback。
+编码识别、BOM 和全部 43 种编码的增量转换由普通 Scoop 代码实现。遗留编码固定采用 WHATWG Encoding 提交 `7d2e3e08e11f57ba1b080390b490d53648c6f69c` 的索引及 codec 算法；UTF-8／16／32、真正的 ASCII／Latin-1 按 Unicode 与相应编码标准实现。各目标消费相同的普通 `.slib`，不调用系统 iconv、进程 locale 或 Rust 编码库。实际全集、显式别名及非对称映射见 [ENCODINGS.md](../../sysroot/src/scoop.charset/ENCODINGS.md)。标准输入和许可随源码保留，维护用 Python 生成静态字节表，普通构建不执行生成器。
 
-支持 UTF-8、US-ASCII、ISO-8859-1、Windows-1252、UTF-16LE／BE、UTF-32LE／BE、GB18030、GBK、Big5、Shift_JIS、EUC-JP 和 ISO-2022-JP。遗留编码采用 encoding_rs 的 WHATWG 映射；GB18030 为带网页兼容差异的 2022 变体，不保留 2005／2022 年份别名。GBK 解码兼容四字节 GB18030，但编码限 GBK；Big5 可解码为多个标量；Shift_JIS、EUC-KR 包含厂商扩展；Windows 未定义字节、EUC-JP 反向集合与 CP1258 组合行为均以映射文档为准。严格转换拒绝当前映射中的非法输入／不可表示字符，不额外承诺一一映射或旧 GNU 行为。
+支持 UTF-8、US-ASCII、ISO-8859-1、Windows-1252、UTF-16LE／BE、UTF-32LE／BE、GB18030、GBK、Big5、Shift_JIS、EUC-JP 和 ISO-2022-JP。GB18030 为 WHATWG 定义的带网页兼容差异的 2022 映射，不提供年份别名。GBK 解码兼容四字节 GB18030，编码限 GBK；Big5 可解码为一对标量；Shift_JIS、EUC-KR 包含标准所选的厂商扩展；EUC-JP 解码支持 JIS X 0212，编码不输出该集合。CP1258 不隐式分解或规范化。严格转换拒绝该标准中的非法输入／不可表示字符，不额外承诺一一映射或旧后端的实现特例。
 
 NFC、完整大小写和字符分类使用普通 Scoop 共享 Unicode 基础库及固定 Unicode 18.0.0 数据，macOS 也不读取系统 Unicode 数据。这些入口的实现及交付合同见[共享 Unicode 基础库规范](SCOOP-TEXT-BACKEND-SPEC.md)。编码、分段和列宽沿下述当前合同，整体迁移见[设计](../text-backend/DESIGN.md)。此库不改变 core String 的 UTF-8 表示，也不把这些依赖加入仅依赖 core 的 `scoop.std`。语言检测、浏览器编码猜测与完整国际化服务不属于本库。
 
@@ -14,7 +14,7 @@ NFC、完整大小写和字符分类使用普通 Scoop 共享 Unicode 基础库�
 
 `Charset` 为不可变配置，提供常见编码的具名实例和 `forName`／`forNameOrNone`。普通未知名称抛 UnsupportedCharsetException，OrNone 仅转换这一正常查找失败。`decode(data: List<Byte>): String` 与 `encode(text: String): Array<Byte>` 返回独立快照，默认严格处理非法序列或不能表示的字符。
 
-名称解析接受固定后端的 locale-independent 名称，拒绝空名、`CHAR`／`WCHAR_T`、宿主内部／交换字节序名称及 `//TRANSLIT`／`//IGNORE` 等转换后缀。`availableNames` 列出可用名称；`backendVersion` 记录固定版本。别名解析后以 canonical name 比较和 hash，不通过当前 locale 补全名称。
+名称解析采用 ASCII 大小写无关的显式名称表，拒绝空名、前后空白、`CHAR`／`WCHAR_T`、宿主内部／交换字节序名称及转换后缀。`availableNames` 列出 canonical name 和明确接受的别名；`backendVersion` 标明 Scoop 实现及所选 WHATWG 提交。别名解析后以 canonical name 比较和 hash，不通过 locale 补全名称，不采用浏览器把 ASCII／Latin-1 标签映射为 Windows-1252 的规则。
 
 除后端名称外，显式补充不带连字符的 UTF8、UTF16、UTF16LE、UTF16BE、UTF32、UTF32LE、UTF32BE，分别映射到对应 UTF 标准名称；这些别名也包含在 availableNames 中。大小写规则相同，不进行任意删标点或模糊匹配。
 
@@ -30,7 +30,7 @@ NFC、完整大小写和字符分类使用普通 Scoop 共享 Unicode 基础库�
 
 `CharsetTranscodeOptions` 分别保存上述 decode／encode 选项，以及 malformedInput／unmappableOutput 的 Strict 或 Replace 策略。增量 `process(input, output, endInput = false)` 推进两个 buffer 的实际位置；endInput 只在本次提供的输入全部接收后生效，未消费完时后续调用继续携带 true。Finished 后允许空输入查询完成状态，不能继续追加数据。转换错误后只允许 close；close 幂等，资源最终释放不冒充成功 finish。
 
-native 引擎保留成熟库的 decoder／encoder 与有限的跨块字节，逐编码单元传递 Unicode 标量；Big5 等解码出的多个标量关联到同一源单元。源错误采用上游无替换接口报告的长度与已消费字节定位，Replace 输出 U+FFFD；不可表示输出在同一个编码器中编码 U+003F，不使用 HTML 字符引用。明确 EOF 的残缺尾部为 IncompleteInput，其余非法编码单元为 MalformedInput。不可表示字符的偏移指向对应源单元起点，包括该单元之前尚未产生字符的状态转义；偏移不因分块变化。
+Scoop 引擎以 struct／enum 保存 decoder、encoder、有限的重消费字节和待输出单元，不保留 native handle 或跨调用指针。Big5 的一对标量关联到同一源单元。源错误按标准恢复 decoder 状态及重消费队列，Replace 输出 U+FFFD；不可表示输出在同一个编码器中编码 U+003F，不使用 HTML 字符引用。明确 EOF 的残缺尾部为 IncompleteInput，其余非法编码单元为 MalformedInput。不可表示字符的偏移指向对应源单元起点，包括该单元之前尚未产生字符的状态转义；重消费保留原始偏移，偏移不因分块变化。数据错误先提交实际 consumed／produced 并归还 borrow，再抛异常；Scoop 算法的失败不伪造 native backendCode。
 
 处理空输入与暂时无输入不等于 EOF，输出空间不足不等于格式错误。数据错误保存原始输入流中的字节偏移，不把每块起点当成零。`CharsetException` 保存操作、源／目标编码、kind、offset 和后端原因。输入有错误时可能已有输出，增量入口不提供回滚；一次性转换只在完整成功后交付结果。
 
@@ -67,6 +67,6 @@ Content-Type 参数解析属于 HTTP；HTTP client 根据显式 charset、调用
 
 Basic／Digest 在选择 UTF-8 凭据时按 RFC 7617／7616 调用 normalizeNfc，再编码和计算凭据；字段语法、凭据选择和摘要分别保留在 HTTP、client 和 crypto。
 
-测试围绕 Scoop 自有的名称与选项适配、BOM 与字节序、增量状态、输入消费量、输出背压、错误偏移和资源释放。已经迁入 Scoop 的 Unicode 算法使用同版本官方数据和必要上下文用例验证；仍由上游实现的操作只验证适配，readline 验证实际编辑行为。本次迁移仅进行本地 Scoop 消费与链接验证；已有直接消费者结果按变更范围复用，不扩展无关 HTTP client 组合测试。
+编码测试验证全部单字节表、多字节状态和范围边界，以及 BOM、跨块重消费、增量状态、输出背压和分块独立的错误偏移。已经迁入 Scoop 的 Unicode 算法使用同版本官方数据和必要上下文用例验证；仍由上游实现的分段／列宽操作验证适配，readline 验证实际编辑行为。本次迁移仅进行本地 Scoop 消费与链接验证；已有直接消费者结果按变更范围复用，不扩展无关 HTTP client 组合测试。
 
-依据：[encoding_rs](https://docs.rs/encoding_rs/0.8.42/encoding_rs/)、[WHATWG Encoding](https://encoding.spec.whatwg.org/)、[UAX #15](https://www.unicode.org/reports/tr15/)、[RFC 8187](https://www.rfc-editor.org/rfc/rfc8187.html)、[RFC 7616](https://www.rfc-editor.org/rfc/rfc7616.html)、[RFC 7617](https://www.rfc-editor.org/rfc/rfc7617.html)。
+依据：[WHATWG Encoding](https://encoding.spec.whatwg.org/)、[Unicode 18](https://www.unicode.org/versions/Unicode18.0.0/)、[UAX #15](https://www.unicode.org/reports/tr15/)、[RFC 8187](https://www.rfc-editor.org/rfc/rfc8187.html)、[RFC 7616](https://www.rfc-editor.org/rfc/rfc7616.html)、[RFC 7617](https://www.rfc-editor.org/rfc/rfc7617.html)。

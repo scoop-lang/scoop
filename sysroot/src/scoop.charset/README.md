@@ -2,7 +2,7 @@
 
 `wordBoundaries(text)` 提供不依赖字体排版的 Unicode 词片段边界。返回 Unicode 标量索引，包含 0 和末尾，空串为 `[0]`；空白和标点片段也保留。所有目标使用固定 Unicode 17.0.0 的 ICU4X dictionary segmenter，不读取进程 locale。可直接以相邻索引调用 `String.slice`，用法见 [Unicode 示例](examples/unicode.scoop)。路径／标识符额外词字符由选择组件明确合并。
 
-独立字符集转换库，依赖 core、std、platform 和普通 Scoop 共享 Unicode 库。NFC、字符属性和完整大小写使用 Scoop 实现及固定 Unicode 18.0.0 数据，macOS 也使用相同数据。字符集转换目前使用固定 Rust encoding_rs 0.8.42；字素／词分段仍使用 ICU4X segmenter 2.3.0，终端列宽使用 unicode-width 0.2.2，分段和列宽的当前数据版本为 17.0.0，后续随[迁移设计](../../../docs/text-backend/DESIGN.md)同步升级。提供内存 codec、NFC 与增量引擎，不依赖 HTTP 或系统 locale。
+独立字符集转换库，依赖 core、std、platform 和普通 Scoop 共享 Unicode 库。NFC、字符属性和完整大小写使用 Scoop 实现及固定 Unicode 18.0.0 数据，macOS 也使用相同数据。全部 43 种字符集转换使用 Scoop 状态机及固定 WHATWG Encoding 映射；字素／词分段仍使用 ICU4X segmenter 2.3.0，终端列宽使用 unicode-width 0.2.2，分段和列宽的当前数据版本为 17.0.0，后续随[迁移设计](../../../docs/text-backend/DESIGN.md)同步升级。提供内存 codec、NFC 与增量引擎，不依赖 HTTP 或系统 locale。
 
 ```scoop
 import scoop.charset.*
@@ -16,7 +16,7 @@ val username = normalizeNfc("Jose\u{0301}") // José
 
 `encode`／`decode` 严格报告非法输入、残缺尾部和不可表示字符；有损转换显式使用 `encodeLossy`／`decodeLossy`。解码替换为 U+FFFD，编码通过同一目标编码器写出 `?`，保留 ISO-2022-JP 等编码的切换状态。没有隐式 transliteration 或静默丢弃。
 
-常用编码有具名实例，其余通过 `forName` 查找。名称大小写无关，按后端 canonical name 比较；另支持 UTF8／UTF16／UTF32 及带 LE／BE 的无连字符别名。可用名称见 [编码列表](ENCODINGS.md)，也可读取 `Charset.availableNames`。未知名称不会退回系统编码，`forNameOrNone` 只处理这一正常查找失败。
+常用编码有具名实例，其余通过 `forName` 查找。名称按 ASCII 大小写无关的显式表解析，以 canonical name 比较；另支持 UTF8／UTF16／UTF32 及带 LE／BE 的无连字符别名。可用名称见 [编码列表](ENCODINGS.md)，也可读取 `Charset.availableNames`。未知名称不会退回系统编码，`forNameOrNone` 只处理这一正常查找失败。
 
 `CharsetDecodeOptions` 控制 BOM 的 Consume／Preserve／Require，以及无明确字节序时的默认值。默认消费匹配的开头签名，保留流中间的 U+FEFF；显式字节序与反向签名冲突时报错。UTF-16／UTF-32 的无字节序名称必须有输入 BOM 或明确的默认值。`CharsetEncodeOptions` 控制输出 BOM 与无字节序名称的编码选择；String 中已有的 U+FEFF 始终作为数据处理。
 
@@ -30,8 +30,8 @@ val username = normalizeNfc("Jose\u{0301}") // José
 
 Unicode 18 的固定输入和许可见 [Unicode vendor](../../vendor/text_backend/unicode/README.md)，普通应用通过 `scoop.text.backend.slib` 消费共享算法。剩余 Rust 操作与 IDNA 共享当前 `build_text_backends.py` 准备入口；迁移完成后退出该原生后端。完整合同见 [字符集规范](../../../docs/specs/SCOOP-CHARSET-SPEC.md)。
 
-HMOS 的 `aarch64-unknown-linux-ohos` base 包提供同目标 Rust 文本后端及 platform 资源；字符集、Unicode 和流 API 沿用上述用法。[基础库接入记录](../../../docs/harmonyos/BASE-LIBRARIES.md)包含设备和普通 HAP 的转换、Unicode 及并发验证。
+HMOS 的 `aarch64-unknown-linux-ohos` base 包提供普通 Scoop 字符集库及同目标 platform 资源；字符集、Unicode 和流 API 沿用上述用法。[基础库接入记录](../../../docs/harmonyos/BASE-LIBRARIES.md)包含设备和普通 HAP 的转换、Unicode 及并发验证。
 
-当前共有 43 个 canonical name，GB18030、CJK 扩展和 Windows 单字节映射说明见编码列表；不保证严格转换可逐标量往返。名称的 native 输出仍复制后归还后端，NFC／大小写输出使用普通 Scoop String；不可恢复分配失败沿 runtime 合同。新编码实现会按选定标准调整名称和映射，不维持历史兼容 profile，见[迁移进度](../../../docs/text-backend/PROGRESS.md)。
+当前共有 43 个 canonical name，GB18030、CJK 扩展和 Windows 单字节映射说明见编码列表；不保证严格转换可逐标量往返。名称、编码状态与 Unicode 输出均使用普通 Scoop 类型；不可恢复分配失败沿 runtime 合同。编码按选定标准及显式名称表实现，不维持历史兼容 profile，见[迁移进度](../../../docs/text-backend/PROGRESS.md)。
 
 `graphemeBoundaries`／`graphemes` 使用扩展字素簇，公开索引仍按 Unicode 标量计数。大小写映射使用完整字符串上下文及与用户 locale 无关的根语言规则；默认完整折叠不采用 Turkic 特例。`isUnicodeAlphanumeric` 对应 Alphabetic 或 Decimal_Number，包括字母性组合符号。`unicodeScalarWidth(character, ambiguousAsWide = false)` 与 `unicodeTextWidth(text, ambiguousAsWide = false)` 显式选择模糊宽度策略，NUL／控制字符为 -1，少数符号可为 3 列；完整文本宽度处理 VS15/VS16、ZWJ、组合字符及旗帜，不应逐标量相加。空串宽度为 0；调用者负责 tab、换行、裁切及终端序列。`unicodeTerminalDataVersion()` 返回分段与宽度的数据版本；NFC、大小写和 Alnum 当前为 Unicode 18.0.0。

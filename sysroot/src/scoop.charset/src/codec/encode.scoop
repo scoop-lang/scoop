@@ -1,0 +1,124 @@
+package scoop.charset
+
+import scoop.bytes.ByteOrder
+
+internal enum IsoEncoderState {
+    Ascii, Roman, Jis
+}
+
+internal enum Encoder {
+    Ascii, Latin1, SingleByte(val table: Int), Utf8, Utf16(val order: ByteOrder), Utf32(
+        val order: ByteOrder
+    ),
+    Gb18030(val gbk: Boolean), Big5, ShiftJis, EucJp, Iso2022Jp(val state: IsoEncoderState), EucKr
+}
+
+internal fun newEncoder(encoding: Encoding, order: ByteOrder): Encoder = when (encoding) {
+    case Ascii -> Encoder.Ascii
+    case Latin1 -> Encoder.Latin1
+    case SingleByte(val table) -> Encoder.SingleByte(table)
+    case Utf8 -> Encoder.Utf8
+    case Utf16(val fixed) -> Encoder.Utf16(fixed ?: order)
+    case Utf32(val fixed) -> Encoder.Utf32(fixed ?: order)
+    case Gb18030(val gbk) -> Encoder.Gb18030(gbk)
+    case Big5 -> Encoder.Big5
+    case ShiftJis -> Encoder.ShiftJis
+    case EucJp -> Encoder.EucJp
+    case Iso2022Jp -> Encoder.Iso2022Jp(IsoEncoderState.Ascii)
+    case EucKr -> Encoder.EucKr
+}
+
+internal fun encodeScalar(encoder: Encoder, character: Char): EncodeTurn {
+    val code = character.code
+    when (encoder) {
+        case Iso2022Jp(val state) -> return encodeIso2022Jp(state, code)
+        case Utf8 -> return EncodeTurn.Output(encoder, encodeUtf8(code))
+
+        case Utf16(val order) -> {
+            val bytes = if (code < 0x10000)
+                encodeCodeUnit(code, order)
+            else {
+                val supplementary = code - 0x10000
+                encodeCodeUnit(0xD800 + supplementary / 1024, order)
+                    .followedBy(encodeCodeUnit(0xDC00 + supplementary % 1024, order))
+            }
+            return EncodeTurn.Output(encoder, bytes)
+        }
+
+        case Utf32(val order) -> {
+            val bytes = if (order == ByteOrder.LittleEndian)
+                codecBytes(
+                    code and 255,
+                    (code shr 8L) and 255,
+                    (code shr 16L) and 255,
+                    code shr 24L
+                )
+            else
+                codecBytes(
+                    code shr 24L,
+                    (code shr 16L) and 255,
+                    (code shr 8L) and 255,
+                    code and 255
+                )
+            return EncodeTurn.Output(encoder, bytes)
+        }
+
+        case Latin1 ->
+            return if (code < 256)
+                EncodeTurn.Output(encoder, CodecBytes().append(code))
+            else
+                EncodeTurn.Unmappable(encoder)
+
+        else -> {
+            if (code < 128) return EncodeTurn.Output(encoder, CodecBytes().append(code))
+            return when (encoder) {
+                case Ascii -> EncodeTurn.Unmappable(encoder)
+
+                case SingleByte(val table) -> {
+                    val byte = encodeSingleByte(table, code)
+                    if (byte < 0)
+                        EncodeTurn.Unmappable(encoder)
+                    else
+                        EncodeTurn.Output(encoder, CodecBytes().append(byte))
+                }
+
+                case Gb18030(val gbk) -> encodeGb(encoder, code, gbk)
+                case Big5 -> encodeBig5(encoder, code)
+                case ShiftJis -> encodeShiftJis(encoder, code)
+                case EucJp -> encodeEucJp(encoder, code)
+                case EucKr -> encodeEucKr(encoder, code)
+                else -> throw IllegalStateException(Some("invalid scalar encoder dispatch"))
+            }
+        }
+    }
+}
+
+private fun encodeUtf8(code: Int): CodecBytes = when {
+    code < 0x80 -> CodecBytes().append(code)
+    code < 0x800 -> codecBytes(0xC0 or (code shr 6L), 0x80 or (code and 63))
+    code < 0x10000 ->
+        codecBytes(0xE0 or (code shr 12L), 0x80 or ((code shr 6L) and 63), 0x80 or (code and 63))
+    else ->
+        codecBytes(
+            0xF0 or (code shr 18L),
+            0x80 or ((code shr 12L) and 63),
+            0x80 or ((code shr 6L) and 63),
+            0x80 or (code and 63)
+        )
+}
+
+private fun encodeCodeUnit(code: Int, order: ByteOrder): CodecBytes = if (order ==
+    ByteOrder.LittleEndian
+)
+    codecBytes(code and 255, code shr 8L)
+else
+    codecBytes(code shr 8L, code and 255)
+
+internal fun finishEncoder(encoder: Encoder): (Encoder, CodecBytes) = when (encoder) {
+    case Iso2022Jp(val state) ->
+        (
+            Encoder.Iso2022Jp(IsoEncoderState.Ascii),
+            if (state == IsoEncoderState.Ascii) CodecBytes() else codecBytes(0x1B, 0x28, 0x42)
+        )
+    else -> (encoder, CodecBytes())
+}

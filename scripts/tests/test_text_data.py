@@ -8,6 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from text_data.encoding import pack_forward, read_index, reverse_index
 from text_data.unicode import (
     apply_enum,
     composition_pairs,
@@ -56,6 +57,26 @@ class UnicodeTableTests(unittest.TestCase):
         for invalid in ("D800", "110000", "0041 DFFF"):
             with self.assertRaises(ValueError):
                 scalars(invalid)
+
+
+class EncodingTableTests(unittest.TestCase):
+    def test_index_control_description_is_not_a_new_record(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary) / "index.txt"
+            source.write_text("# Header\n0\t0x0085\t\u0085 (<control>)\n2\t0x20AC\t€\n")
+            records = read_index(source)
+            self.assertEqual({0: 0x85, 2: 0x20AC}, records)
+            self.assertEqual(
+                struct.pack("<III", 0x85, 0xFFFFFFFF, 0x20AC), pack_forward(records, 3)
+            )
+
+    def test_standard_reverse_index_exclusions_and_duplicates(self):
+        self.assertEqual({0x41: 0}, reverse_index({0: 0x41, 1: 0x41}))
+        self.assertEqual({0x41: 9000}, reverse_index({8272: 0x41, 9000: 0x41}, "shift-jis"))
+        self.assertEqual(
+            {0x41: 6000, 0x2550: 7000},
+            reverse_index({100: 0x42, 6000: 0x41, 6001: 0x41, 6002: 0x2550, 7000: 0x2550}, "big5"),
+        )
 
 
 if __name__ == "__main__":

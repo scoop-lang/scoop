@@ -11,10 +11,25 @@ private class CharsetVectorTests {
         assertEquals(Charset.Utf8, Charset.forName("uTf8"))
         assertEquals(Charset.Ascii, Charset.forName("ANSI_X3.4-1968"))
         assertEquals(Charset.Windows1252, Charset.forName("cp1252"))
-        for (name in ["", "CHAR", "WCHAR_T", "UTF-8//IGNORE", "utf-8//translit", "UCS-2-INTERNAL", "UCS-4-SWAPPED", "no-such-charset", "UTF-8\u{0000}bad"]) {
+        for (
+            name in [
+                "",
+                "CHAR",
+                "WCHAR_T",
+                "UTF-8//IGNORE",
+                "utf-8//translit",
+                "UCS-2-INTERNAL",
+                "UCS-4-SWAPPED",
+                "no-such-charset",
+                "UTF-8\u{0000}bad"
+            ]
+        ) {
             assertTrue(Charset.forNameOrNone(name) == None)
         }
-        assertEquals("encoding_rs 0.8.42", Charset.backendVersion)
+        assertEquals(
+            "Scoop / WHATWG Encoding 7d2e3e08e11f57ba1b080390b490d53648c6f69c",
+            Charset.backendVersion
+        )
         assertTrue(Charset.availableNames.contains("UTF-8"))
         assertTrue(Charset.availableNames.contains("GB18030"))
     }
@@ -40,10 +55,14 @@ private class CharsetVectorTests {
 
     @Test
     fun `strict errors identify the original input byte offset`() {
-        val invalid = assertFailsWith<CharsetException> { Charset.Utf8.decode("61e228a1".hexToByteArray()) }
+        val invalid = assertFailsWith<CharsetException> {
+            Charset.Utf8.decode("61e228a1".hexToByteArray())
+        }
         assertTrue(invalid.kind == CharsetFailureKind.MalformedInput)
         assertEquals(1L, invalid.offset!!)
-        val incomplete = assertFailsWith<CharsetException> { Charset.Utf16LE.decode("610000d8".hexToByteArray()) }
+        val incomplete = assertFailsWith<CharsetException> {
+            Charset.Utf16LE.decode("610000d8".hexToByteArray())
+        }
         assertTrue(incomplete.kind == CharsetFailureKind.IncompleteInput)
         assertEquals(2L, incomplete.offset!!)
         val unmappable = assertFailsWith<CharsetException> { Charset.Ascii.encode("abé") }

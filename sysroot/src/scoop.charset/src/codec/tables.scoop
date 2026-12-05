@@ -1,0 +1,125 @@
+package scoop.charset
+
+import scoop.compiler.includeBytes
+
+private val singleDecode: Array<Byte> = includeBytes("../data/encoding/single-decode.bin")
+
+private val singleEncode: Array<Byte> = includeBytes("../data/encoding/single-encode.bin")
+
+private val gbDecode: Array<Byte> = includeBytes("../data/encoding/gb18030-decode.bin")
+
+private val gbEncode: Array<Byte> = includeBytes("../data/encoding/gb18030-encode.bin")
+
+private val gbRanges: Array<Byte> = includeBytes("../data/encoding/gb18030-ranges.bin")
+
+private val big5Decode: Array<Byte> = includeBytes("../data/encoding/big5-decode.bin")
+
+private val big5Encode: Array<Byte> = includeBytes("../data/encoding/big5-encode.bin")
+
+private val jisDecode: Array<Byte> = includeBytes("../data/encoding/jis0208-decode.bin")
+
+private val jisEncode: Array<Byte> = includeBytes("../data/encoding/jis0208-encode.bin")
+
+private val shiftJisEncode: Array<Byte> = includeBytes("../data/encoding/shift-jis-encode.bin")
+
+private val jis0212Decode: Array<Byte> = includeBytes("../data/encoding/jis0212-decode.bin")
+
+private val katakanaDecode: Array<Byte> = includeBytes(
+    "../data/encoding/iso-2022-jp-katakana-decode.bin"
+)
+
+private val koreanDecode: Array<Byte> = includeBytes("../data/encoding/euc-kr-decode.bin")
+
+private val koreanEncode: Array<Byte> = includeBytes("../data/encoding/euc-kr-encode.bin")
+
+private fun codecWord(data: Array<Byte>, offset: Long): Int = (data[offset].toInt() and 255) or
+    ((data[offset + 1L].toInt() and 255) shl 8L) or
+    ((data[offset + 2L].toInt() and 255) shl 16L) or
+    ((data[offset + 3L].toInt() and 255) shl 24L)
+
+private fun decodeIndex(data: Array<Byte>, pointer: Int): Int = if (pointer <
+    0 ||
+    pointer.toLong() >=
+    data.size /
+    4L
+)
+    -1
+else
+    codecWord(data, pointer.toLong() * 4L)
+
+private fun encodeIndex(
+    data: Array<Byte>,
+    code: Int,
+    offset: Long = 0L,
+    count: Long = data.size / 8L
+): Int {
+    var low = 0L
+    var high = count
+    while (low < high) {
+        val middle = low + (high - low) / 2L
+        val key = codecWord(data, offset + middle * 8L)
+        if (key < code) low = middle + 1L else high = middle
+    }
+    if (low < count && codecWord(data, offset + low * 8L) == code)
+        return codecWord(data, offset + low * 8L + 4L)
+    return -1
+}
+
+internal fun decodeSingleByte(table: Int, byte: Int): Int = codecWord(
+    singleDecode,
+    (table.toLong() * 128L + byte.toLong() - 128L) * 4L
+)
+
+internal fun encodeSingleByte(table: Int, code: Int): Int {
+    val offset = codecWord(singleEncode, table.toLong() * 8L).toLong() + 27L * 8L
+    val count = codecWord(singleEncode, table.toLong() * 8L + 4L).toLong()
+    val pointer = encodeIndex(singleEncode, code, offset, count)
+    return if (pointer < 0) -1 else pointer + 128
+}
+
+internal fun decodeGbPointer(pointer: Int): Int = decodeIndex(gbDecode, pointer)
+
+internal fun encodeGbPointer(code: Int): Int = encodeIndex(gbEncode, code)
+
+internal fun decodeBig5Pointer(pointer: Int): Int = decodeIndex(big5Decode, pointer)
+
+internal fun encodeBig5Pointer(code: Int): Int = encodeIndex(big5Encode, code)
+
+internal fun decodeJisPointer(pointer: Int, jis0212: Boolean = false): Int = decodeIndex(
+    if (jis0212) jis0212Decode else jisDecode,
+    pointer
+)
+
+internal fun encodeJisPointer(code: Int, shiftJis: Boolean = false): Int = encodeIndex(
+    if (shiftJis) shiftJisEncode else jisEncode,
+    code
+)
+
+internal fun isoKatakana(code: Int): Int = decodeIndex(katakanaDecode, code - 0xFF61)
+
+internal fun decodeKoreanPointer(pointer: Int): Int = decodeIndex(koreanDecode, pointer)
+
+internal fun encodeKoreanPointer(code: Int): Int = encodeIndex(koreanEncode, code)
+
+private fun gbRange(value: Int, field: Long): Long {
+    var low = 0L
+    var high = gbRanges.size / 8L
+    while (low < high) {
+        val middle = low + (high - low) / 2L
+        if (codecWord(gbRanges, middle * 8L + field) <= value) low = middle + 1L else high = middle
+    }
+    return (low - 1L) * 8L
+}
+
+internal fun decodeGbRange(pointer: Int): Int {
+    if ((pointer > 39419 && pointer < 189000) || pointer > 1237575) return -1
+    if (pointer == 7457) return 0xE7C7
+    val offset = gbRange(pointer, 0L)
+    return codecWord(gbRanges, offset + 4L) + pointer - codecWord(gbRanges, offset)
+}
+
+internal fun encodeGbRange(code: Int): Int {
+    if (code == 0xE7C7) return 7457
+    val offset = gbRange(code, 4L)
+    return codecWord(gbRanges, offset) + code - codecWord(gbRanges, offset + 4L)
+}
