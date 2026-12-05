@@ -40,9 +40,17 @@ public class Stack public constructor(
 
 public fun stack(configure: StackBuilder.() -> Unit = {}): View = makeStack(configure)
 
-private class StackInk(private val props: Props<StackProps>, scope: ComponentScope): Element<Unit>(
-    scope
-) {
+private class StackInk(private val props: Props<StackProps>, scope: ComponentScope) :
+    Element<Unit>(
+        scope
+    ) {
+    private var alignment = props.value.alignment
+    public override fun update(): UiInvalidation {
+        val next = props.value.alignment
+        if (alignment == next) return UiInvalidation.None
+        alignment = next
+        return UiInvalidation.Layout
+    }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
         Unit
     > {

@@ -103,6 +103,7 @@ internal fun invokeCommandBar(
 }
 
 internal fun commandKeysEqual(first: Array<ViewKey>, second: Array<ViewKey>): Boolean {
+    if (first === second) return true
     if (first.size != second.size) return false
     for (index in 0L..<first.size)
         if (first[index] != second[index]) return false

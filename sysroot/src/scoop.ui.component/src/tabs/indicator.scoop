@@ -24,7 +24,7 @@ internal class TabIndicator(
         val motion = input.theme.tokens.motion
         val transition = motion.resolve(motion.selection)
         presence!!.update(input.selected, Some(PresenceOptions(transition, transition)))
-        return UiInvalidation.Layout
+        return UiInvalidation.Scene
     }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
         Unit

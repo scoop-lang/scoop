@@ -497,6 +497,26 @@ private class CommandBarTest {
                 )
             )
     @Test
+    fun `strip reuses fitted widths while current command entries and child widths match`() {
+        val input = CommandBarProps([action("first"), action("middle"), action("last")])
+        val sizes = [Size(32.0, 16.0), Size(32.0, 16.0), Size(32.0, 16.0)]
+        val fits = CommandBarFits(input.primary, input.secondary, 4.0, sizes)
+        val natural = fits.plan(None)
+        val two = fits.plan(Some(68.0))
+        val one = fits.plan(Some(32.0))
+        assertTrue(fits.plan(Some(200.0)) === natural)
+        assertTrue(fits.plan(Some(68.0)) === two)
+        assertTrue(fits.plan(Some(32.0)) === one)
+        assertEquals(ViewKey.Text("middle"), two.visibleKeys[1L])
+        assertEquals(ViewKey.Text("last"), two.actionKeys[0L])
+        assertEquals(2L, one.actionKeys.size)
+        assertTrue(fits.matches(input, 4.0, [Size(32.0, 24.0), sizes[1L], sizes[2L]]))
+        assertFalse(fits.matches(input, 4.0, [Size(48.0, 16.0), sizes[1L], sizes[2L]]))
+        assertFalse(fits.matches(input, 8.0, sizes))
+        assertFalse(fits.matches(CommandBarProps([action("new")]), 4.0, sizes))
+    }
+
+    @Test
     fun `fit removes lower priorities then the logical end and restores order`() {
         val primary = [action("important", 10), action("first"), action("last")]
         val full = planCommandBar(primary, [], [32.0, 32.0, 32.0], 4.0, None)

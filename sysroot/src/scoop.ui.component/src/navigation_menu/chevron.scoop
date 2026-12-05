@@ -41,6 +41,7 @@ internal class NavChevron(
                 }
             )
     }
+    private var measuredSize = props.value.size
     public override fun update(): UiInvalidation {
         changeProgress(
             progress!!,
@@ -53,6 +54,9 @@ internal class NavChevron(
             else
                 None
         )
+        val size = props.value.size
+        if (measuredSize == size) return UiInvalidation.Scene
+        measuredSize = size
         return UiInvalidation.Layout
     }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<

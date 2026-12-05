@@ -120,7 +120,7 @@ private class RadioInk(private val props: Props<RadioInkProps>, scope: Component
         control.focus.options = input.focus
         field!!.update(input.labelTarget, input.enabled, input.activate)
         updateSemantics()
-        return UiInvalidation.Layout
+        return UiInvalidation.Scene
     }
     private fun updateSemantics() {
         val value = props.value

@@ -19,7 +19,8 @@ public fun contrastThemeColors(pair: ColorPair, canvas: Color, minimum: Double =
         "theme contrast colors must be finite"
     )
     requireStyle(canvas.alpha == 1.0, "theme contrast canvas must be opaque")
-    return preferencePair(pair, opaqueThemeColor(canvas, Color.White), true, minimum)
+    val background = opaqueThemeColor(pair.background, opaqueThemeColor(canvas, Color.White))
+    return contrastingPair(background, pair.foreground, minimum)
 }
 
 internal fun finiteContrastColor(value: Color): Boolean = value.red.isFinite() &&

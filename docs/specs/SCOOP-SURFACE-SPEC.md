@@ -68,6 +68,8 @@ Canvas 是一次绘制作用域内的借用对象，不得跨帧保存或在其�
 
 捕获几何时一起取得窗口逻辑坐标中的保守命中范围，范围外可以跳过原生查询。范围内继续按原路径、变换、裁剪和 viewport 精确命中。`CanvasGeometry.hasSameHitGeometry(other: CanvasGeometry): Boolean` 在两个打开的快照上比较决定命中和局部坐标的几何状态，包括路径填充、变换、裁剪链和 viewport。相同边界矩形本身不足以复用命中。
 
+`CanvasGeometry.matchesRectangle(canvas, rect)` 在有效画布上比较先前捕获的矩形与本次放置。矩形、窗口逻辑变换、视口及完整裁剪链都匹配时，输入和无障碍系统可复用独立快照。路径快照继续按实际路径比较。候选帧独立持有几何，只有 Accepted 才发布当前顺序、插入点和显露路径。
+
 原生 accessibility 等需要在绘制之外查询几何的消费者使用 `@Unsafe fun <T> CanvasGeometry.withNativeGeometry(block: (NativeGeometry) -> T): T`。它在几何资源的 owner 线程创建独立、只读的 native 快照，并在 block 中借出一个 GC-free、CLayout 的值：context 为 opaque Ptr<Unit>，retain／release 为 FunPtr<(Ptr<Unit>) -> Unit>，contains 为 FunPtr<(Ptr<Unit>, Double, Double) -> Int>，另有 toLocal 与 mapRect。成套函数直接操作 native 几何与引用计数，不进入 Scoop 回调、runtime、UI 状态或布局。
 
 正常返回和异常退出均释放本次借用引用。需要继续保存或交给其他线程的 native 消费者在借用结束前 retain(context)，每个拥有的引用最后 release(context) 一次；函数指针与 context 必须始终成套使用，普通 struct 复制不自动增加引用。保留的快照不借用原 Canvas、CanvasGeometry、绘制目标或 GPU；它们关闭后仍可并发只读查询，最后一个拥有者可在其线程释放。所有查询期间必须持有有效引用；框架不为这一 Unsafe 边界增加动态逃逸或线程登记。

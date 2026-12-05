@@ -60,7 +60,7 @@ internal class FrameInputs(
 }
 
 // Completed snapshots are immutable; readers with no dependencies can share this value.
-private val emptyFrameInputs = FrameInputs()
+internal val emptyFrameInputs = FrameInputs()
 
 private fun <T> appendFrameRead(list: ArrayList<T>?, entry: T): ArrayList<T> {
     val result = list ?: ArrayList<T>()
@@ -238,14 +238,16 @@ internal class FontWatch(val fonts: FontCollection) {
 
 internal class NodeFrameInputs(val node: MountedNode) {
     var dynamicIndex = -1L
-    private var layout = FrameInputs()
-    private var scene = FrameInputs()
+    private var layout = emptyFrameInputs
+    private var scene = emptyFrameInputs
     private val fonts = ArrayList<FontBinding>()
     fun setLayout(value: FrameInputs) {
+        if (layout === value) return
         layout = value
         refresh()
     }
     fun setScene(value: FrameInputs) {
+        if (scene === value) return
         scene = value
         refresh()
     }
@@ -289,15 +291,15 @@ internal class NodeFrameInputs(val node: MountedNode) {
         for (binding in fonts)
             binding.close()
         fonts.clear()
-        layout = FrameInputs()
-        scene = FrameInputs()
+        layout = emptyFrameInputs
+        scene = emptyFrameInputs
     }
 }
 
 /** Fonts notify their readers; only time-based inputs are checked at requested frames. */
 internal class FrameDependencies {
     private val animated = ArrayList<NodeFrameInputs>()
-    private var collections = ArrayList<FontWatch>()
+    private val collections = ArrayList<FontWatch>()
     fun fonts(value: FontCollection): FontWatch {
         for (watch in collections)
             if (watch.fonts === value) return watch
@@ -321,13 +323,11 @@ internal class FrameDependencies {
         }
     }
     fun check(time: MonotonicInstant) {
-        val retained = ArrayList<FontWatch>()
-        for (watch in collections) {
-            if (watch.readers.size > 0L) {
-                retained.add(watch)
-            }
+        var index = collections.size
+        while (index > 0L) {
+            index -= 1L
+            if (collections[index].readers.size == 0L) collections.removeAt(index)
         }
-        collections = retained
         if (animated.size > 0L) {
             val batch = FrameInvalidationBatch()
             for (value in animated)

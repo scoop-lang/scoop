@@ -325,7 +325,7 @@ private class SidebarKeys(
     }
     public override fun update(): UiInvalidation {
         sidebarKeyBindings(keys!!, props.value.props, props.value.toggle)
-        return UiInvalidation.Layout
+        return UiInvalidation.Scene
     }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
         Unit

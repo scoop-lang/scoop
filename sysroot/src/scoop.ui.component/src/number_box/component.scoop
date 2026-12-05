@@ -189,7 +189,7 @@ private class NumberBoxRoot(private val props: Props<NumberBoxRootProps>, scope:
     public override fun update(): UiInvalidation {
         val control = props.value.control
         control.props.value.state.synchronize(control.focus.hasFocus)
-        return UiInvalidation.Layout
+        return UiInvalidation.Scene
     }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
         Unit
@@ -256,7 +256,7 @@ private class NumberSpinBoundary(
 ) : Element<Unit>(scope) {
     public override fun update(): UiInvalidation {
         repeat.update(props.value)
-        return UiInvalidation.Layout
+        return UiInvalidation.Scene
     }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
         Unit

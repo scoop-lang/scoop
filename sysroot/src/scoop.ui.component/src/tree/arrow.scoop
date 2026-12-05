@@ -46,12 +46,16 @@ private class TreeArrow(private val props: Props<TreeArrowInput>, scope: Compone
                 lineTo(Point(9.0, 18.0))
             }
         }
+    private var measuredSize = props.value.size
     public override fun update(): UiInvalidation {
         val input = props.value
         changeProgress(
             progress, if (input.expanded) 1.0 else 0.0,
             if (input.enabled) input.transition else None
         )
+        val size = props.value.size
+        if (measuredSize == size) return UiInvalidation.Scene
+        measuredSize = size
         return UiInvalidation.Layout
     }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<

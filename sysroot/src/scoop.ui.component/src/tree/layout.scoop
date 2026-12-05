@@ -132,28 +132,31 @@ internal class TreeLayout<T>(
                 case None -> {}
             }
         }
-        var changed = true
-        while (changed) {
-            changed = false
+        var layout = snapshot()
+        var pinning = pins(layout.snapshot.offset.y)
+        var visibleRange = range(layout.snapshot.offset.y)
+        while (true) {
+            val before = measured.size
             for (at in context.pinnedItems)
-                if (ensure(at)) changed = true
-            val layout = snapshot()
-            val pinning = pins(layout.snapshot.offset.y)
+                ensure(at)
             for (row in pinning.rows)
-                if (ensure(row.index)) changed = true
-            val range = range(layout.snapshot.offset.y)
-            for (at in range.start..<range.end)
-                if (ensure(at)) changed = true
+                ensure(row.index)
+            for (at in visibleRange.start..<visibleRange.end)
+                ensure(at)
+            if (measured.size == before) break
+            // Fixed rows cannot change the viewport or move a sticky boundary during measurement.
+            if (extents.variable || state.requestRevision != revision) {
+                layout = snapshot()
+                pinning = pins(layout.snapshot.offset.y)
+                visibleRange = range(layout.snapshot.offset.y)
+            }
         }
-        val layout = snapshot()
         val offset = layout.snapshot.offset.y
-        val pinning = pins(offset)
         // Rebase near the viewport so the shared scroll transform stays small.
         val regularOrigin = extents.prefix(extents.indexAt(offset))
         val pinned = HashSet<Long>()
         for (row in pinning.rows)
             pinned.add(row.index)
-        val range = range(offset)
         val regular = ArrayList<Long>()
         val active = HashSet<Long>()
         for (at in context.pinnedItems)
@@ -171,7 +174,7 @@ internal class TreeLayout<T>(
                 .placeItem(at, Point(-viewport.horizontalOffset - layout.snapshot.padding.left, y))
             if (!pinned.contains(at) &&
                 !active.contains(at) &&
-                (at < range.start || at >= range.end)
+                (at < visibleRange.start || at >= visibleRange.end)
             )
                 recheck = true
         }
@@ -186,11 +189,10 @@ internal class TreeLayout<T>(
             )
         else
             None
+        val pinnedRows = pinning.rows
         val reading = TreeReadingSnapshot(
             VirtualRange(start, if (end < start) start else end), nextAnchor,
-            Array<ViewKey>(pinning.rows.size) { index ->
-                projection.keyAt(pinning.rows[index].index)
-            },
+            Array<ViewKey>(pinnedRows.size) { index -> projection.keyAt(pinnedRows[index].index) },
             lowerBound(size.height - pinning.height, 0.0), offset, offset >=
                 layout.snapshot.maximum.y
         )
@@ -220,8 +222,8 @@ internal class TreeLayout<T>(
             extents
         )
     }
-    private fun ensure(at: Long): Boolean {
-        if (measured.contains(at)) return false
+    private fun ensure(at: Long) {
+        if (measured.contains(at)) return
         val extent = when (plan.extent) {
             case Fixed(val value) -> Some(value);
             case Variable(_) -> None
@@ -238,7 +240,6 @@ internal class TreeLayout<T>(
             )
         measured.add(at)
         measurements.record(at, child.size.height)
-        return true
     }
     private fun pins(offset: Double): TreePinning = treePinning(
         projection,

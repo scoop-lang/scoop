@@ -73,7 +73,7 @@ internal class DocumentRoot(private val props: Props<DocumentRootProps>, scope: 
         val input = props.value
         scope.input.enabled = input.control.props.value.enabled
         input.control.synchronize(input.width, input.height, scope.layoutDirection)
-        return UiInvalidation.Layout
+        return UiInvalidation.Scene
     }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
         Unit

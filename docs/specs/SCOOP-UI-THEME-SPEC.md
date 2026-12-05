@@ -159,7 +159,7 @@ MarkerAppearance.stateLayer 使用 `MarkerStateLayer(size: Double, empty: StateC
 
 `OutlineStyle(color, width, outset, borderColor: Color? = None)` 描述一个环及可选的外框颜色替换；None 表示保留部件自身边框，width=0 可省略环。它替代仅限焦点命名的旧描述，普通焦点仍通过部件及 Options 的 focus 配置。ThemeTokens.validation 是完整必需的 OutlineStyle，Surface／Checkbox／Radio Options 的 validation 可局部覆盖。五套主题显式提供验证外观；不根据具体主题名称分支。
 
-invalid 与 focusVisible 独立，前者是应用传入的展示状态，不改变焦点、输入资格或业务值。invalid 时选择 validation；否则只有 enabled 且 focusVisible 才选择 focus。禁用不显示普通焦点环；invalid 边框与环和控件一起合成，不单独再次降低 alpha。状态边框只替换颜色，保留同一份边宽，随后应用显式局部 Style 覆盖。SurfaceGeometry／CheckboxGeometry／RadioGeometry 的 ring: OutlineRing? 保存最终唯一的环，painter 直接绘制这个结果，不再自行重判焦点；invalid 与焦点不叠画两层环。metrics.focusOutset 取配置中最终焦点轮廓、验证环及标记状态层所需外扩的最大值，状态切换不改变内容布局。
+invalid 与 focusVisible 独立，前者是应用传入的展示状态，不改变焦点、输入资格或业务值。invalid 时选择 validation；否则只有 enabled 且 focusVisible 才选择 focus。禁用不显示普通焦点环；invalid 边框与环和控件一起合成，不单独再次降低 alpha。状态边框只替换颜色，保留同一份边宽，包括部件基础样式中的非对称边宽。随后按交互状态的既定顺序应用部件显式声明的边框，例如 Fluent 输入框的验证底线。调用方显式的 validation／focus 边色以及最终的局部 Style 边框依次优先。SurfaceGeometry／CheckboxGeometry／RadioGeometry 的 ring: OutlineRing? 保存最终唯一的环，painter 直接绘制这个结果，不再自行重判焦点；invalid 与焦点不叠画两层环。metrics.focusOutset 取配置中最终焦点轮廓、验证环及标记状态层所需外扩的最大值，状态切换不改变内容布局。
 
 shadcn 的焦点环替换边框为 ring token；验证边框为 destructive，Dark 使用 0.5 alpha。验证环宽及外扩为 3，Light／Dark 的 destructive alpha 分别为 0.2／0.4；其他三个主题保留原输入错误颜色和 2 宽、2 外扩、0.72 alpha 的基线。
 

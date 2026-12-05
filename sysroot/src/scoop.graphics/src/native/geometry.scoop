@@ -62,6 +62,13 @@ public class CanvasGeometry internal constructor(
             return geometrySame(resource.get(), other.resource.get()) != 0
         }
     }
+    /** Matches an open, nonempty rectangle snapshot against the current transform, viewport and clip. */
+    public fun matchesRectangle(canvas: Canvas, rect: Rect): Boolean {
+        checkRect(rect)
+        @Unsafe {
+            return geometryMatchesRect(resource.get(), canvas.resource.get(), rect) != 0
+        }
+    }
     /** Borrows native hit, coordinate and visible-rectangle queries independent of this resource. */
     @Unsafe
     public fun <T> withNativeGeometry(block: (NativeGeometry) -> T): T = withGeometry(
@@ -136,6 +143,9 @@ private fun geometryPath(canvas: Ptr<Unit>, path: Ptr<Unit>): CapturedGeometry
 
 @Extern(name = "scoop_graphics_geometry_same")
 private fun geometrySame(first: Ptr<Unit>, second: Ptr<Unit>): Int
+
+@Extern(name = "scoop_graphics_geometry_matches_rect")
+private fun geometryMatchesRect(snapshot: Ptr<Unit>, canvas: Ptr<Unit>, rect: Rect): Int
 
 @Extern(name = "scoop_graphics_geometry_hit")
 private fun geometryHit(geometry: Ptr<Unit>, point: Point): Int

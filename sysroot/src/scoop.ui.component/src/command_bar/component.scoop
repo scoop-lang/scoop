@@ -180,9 +180,7 @@ internal class CommandBarControl(
     )
     fun accept(input: CommandBarProps, plan: CommandBarPlan, handles: Array<FocusHandle>) {
         if (!scope.isMounted || props.value !== input) return
-        val keys = Array<ViewKey>(plan.visible.size) { index ->
-            commandBarKey(input.primary[plan.visible[index]])
-        }
+        val keys = plan.visibleKeys
         for (index in 0L..<handles.size) {
             var remains = false
             for (key in keys)
@@ -201,13 +199,7 @@ internal class CommandBarControl(
                     overflow.value = Some(plan.overflowKeys)
             case None -> overflow.value = Some(plan.overflowKeys)
         }
-        val actions = ArrayList<ViewKey>()
-        for (entry in plan.overflow)
-            when (entry) {
-                case Action(val action) -> actions.add(action.key)
-                case Separator(_) -> {}
-            }
-        val changed = actions.toArray()
+        val changed = plan.actionKeys
         if (!commandKeysEqual(notified, changed)) {
             notified = changed
             props.value.onOverflowChange(changed)

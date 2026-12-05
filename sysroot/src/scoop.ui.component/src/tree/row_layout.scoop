@@ -25,6 +25,7 @@ internal class TreeRowInk<T>(private val props: Props<TreeRowDrawing<T>>, scope:
     private val reveal = scope.animation(1.0)
     private var previous = props.value.input.plan.projection
     private var previousIndex = props.value.input.index
+    private var layoutPlan = props.value.input.plan
     public override fun onMount() {
         props.value.owner.cellGroup = Some(group)
         when (props.value.input.plan.controller.presented) {
@@ -55,7 +56,9 @@ internal class TreeRowInk<T>(private val props: Props<TreeRowDrawing<T>>, scope:
         previous = input.plan.projection
         previousIndex = input.index
         changeProgress(reveal, 1.0, if (enabled) motion.resolve(motion.selection) else None)
-        return UiInvalidation.Layout
+        val sameLayout = layoutPlan === input.plan
+        layoutPlan = input.plan
+        return if (sameLayout) UiInvalidation.Scene else UiInvalidation.Layout
     }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
         Rect
@@ -151,10 +154,10 @@ internal class TreeRowInk<T>(private val props: Props<TreeRowDrawing<T>>, scope:
             context.place(drawing.owner.area, bounds)
         context.save()
         context.clipRect(bounds)
-        context.saveBackdropLayer(reveal.value)
+        val opacity = reveal.value
+        if (opacity < 1.0) context.saveBackdropLayer(opacity)
         context.children()
-        // Restore the reveal layer and row clip before drawing drag feedback.
-        context.restore()
+        if (opacity < 1.0) context.restore()
         context.restore()
         drawing.owner.drag?.scene(context, bounds)
     }
@@ -201,13 +204,14 @@ private class TreeCellView<T>(private val props: Props<TreeCellInput<T>>, scope:
 private class TreeCellInk<T>(private val props: Props<TreeCellInput<T>>, scope: ComponentScope) :
     Element<Rect>(scope) {
     private val semantics = createComponentSemantics(scope, SemanticRole.Cell)
+    private var density = props.value.row.plan.appearance.density
+    private var alignment = props.value.alignment
     init {
         scope.routeSemanticsChildren(semantics)
     }
     public override fun update(): UiInvalidation {
         val input = props.value
         val plan = input.row.plan
-        input.row.row
         semantics
             ?.update(
                 SemanticProperties(
@@ -230,7 +234,10 @@ private class TreeCellInk<T>(private val props: Props<TreeCellInput<T>>, scope: 
                         []
                 )
             )
-        return UiInvalidation.Layout
+        val changed = density != plan.appearance.density || alignment != input.alignment
+        density = plan.appearance.density
+        alignment = input.alignment
+        return if (changed) UiInvalidation.Layout else UiInvalidation.Scene
     }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
         Rect

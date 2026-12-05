@@ -159,11 +159,10 @@ internal class DrawerSwipeHandle(
     public override fun update(): UiInvalidation {
         val input = props.value
         area!!.scope.enabled = input.props.options.enabled && input.props.swipeHandle.visible
-        if (!scope.isMounted)
-            return UiInvalidation.Layout
+        if (!scope.isMounted) return UiInvalidation.Scene
         focus!!.options = input.props.swipeHandle.focus
         painter!!.get(input.theme)
-        return UiInvalidation.Layout
+        return UiInvalidation.Scene
     }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
         Unit

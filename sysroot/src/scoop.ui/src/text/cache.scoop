@@ -32,14 +32,9 @@ internal class ParagraphCache: Closeable {
                 if (previous.matches(fonts, content, settings)) {
                     if (previous.width == width && equalMetrics(previous.metrics, metrics))
                         return previous.layout
-                    val next = ParagraphLayout(createLayout(previous.paragraph, width, metrics))
-                    val old = previous.retained
-                    previous.retained = next
-                    previous.width = width
-                    previous.metrics = metrics
+                    val result = previous.selectWidth(width, metrics)
                     serial += 1L
-                    old.release()
-                    return next.layout
+                    return result
                 }
             }
             case None -> {}
@@ -75,6 +70,8 @@ internal class ParagraphCache: Closeable {
     }
 }
 
+private class AlternateWidth(var width: Double?, var retained: ParagraphLayout)
+
 private class CachedParagraph(
     val fonts: FontCollection,
     val revision: Long,
@@ -84,7 +81,43 @@ private class CachedParagraph(
     var retained: ParagraphLayout,
     var width: Double?,
     var metrics: Array<InlineMetrics>
-): Closeable {
+) : Closeable {
+    private var alternate: AlternateWidth? = None
+    // Plain text commonly alternates between natural and final widths in a parent layout.
+    fun selectWidth(nextWidth: Double?, nextMetrics: Array<InlineMetrics>): TextLayout {
+        val old = retained
+        val other = alternate
+        if (metrics.size == 0L && nextMetrics.size == 0L && nextWidth != width) {
+            when (other) {
+                case Some(val slot) -> {
+                    val next = if (slot.width == nextWidth)
+                        slot.retained
+                    else {
+                        val created = ParagraphLayout(
+                            createLayout(paragraph, nextWidth, nextMetrics)
+                        )
+                        slot.retained.release()
+                        created
+                    }
+                    slot.width = width
+                    slot.retained = old
+                    retained = next
+                }
+
+                case None -> {
+                    val next = ParagraphLayout(createLayout(paragraph, nextWidth, nextMetrics))
+                    alternate = Some(AlternateWidth(width, old))
+                    retained = next
+                }
+            }
+        } else {
+            retained = ParagraphLayout(createLayout(paragraph, nextWidth, nextMetrics))
+            old.release()
+        }
+        width = nextWidth
+        metrics = nextMetrics
+        return retained.layout
+    }
     val layout: TextLayout get() = retained.layout
     fun matches(source: FontCollection, text: StyledText, style: ParagraphStyle): Boolean =
         fonts ===
@@ -105,6 +138,7 @@ private class CachedParagraph(
     public override fun close() {
         var failure: Throwable? = None
         failure = cleanupUi(failure) { retained.release() }
+        failure = cleanupUi(failure) { alternate?.retained?.release() }
         failure = cleanupUi(failure) { paragraph.close() }
         throwUi(failure)
     }

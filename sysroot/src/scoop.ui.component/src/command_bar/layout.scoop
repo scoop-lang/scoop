@@ -103,6 +103,7 @@ internal class CommandBarStrip(
     private val props: Props<CommandBarStripProps>,
     scope: ComponentScope
 ) : Element<CommandBarPlan>(scope) {
+    private var fits: CommandBarFits? = None
     public override fun measure(
         context: MeasureContext,
         constraints: Constraints
@@ -111,11 +112,15 @@ internal class CommandBarStrip(
         val sizes = Array<Size>(context.childCount) { index ->
             context.measureChild(index, Constraints()).size
         }
-        val plan = planCommandBar(
-            input.input.primary, input.input.secondary,
-            Array<Double>(sizes.size) { index -> sizes[index].width },
-            input.input.spacing * input.density, constraints.maxWidth
-        )
+        val spacing = input.input.spacing * input.density
+        var cached = fits
+        if (!(cached?.matches(input.input, spacing, sizes) ?: false)) {
+            cached = Some(
+                CommandBarFits(input.input.primary, input.input.secondary, spacing, sizes)
+            )
+            fits = cached
+        }
+        val plan = cached!!.plan(constraints.maxWidth)
         var height = 0.0
         for (index in plan.visible)
             height = lowerBound(height, sizes[index].height)

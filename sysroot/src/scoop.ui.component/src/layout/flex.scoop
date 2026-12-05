@@ -18,6 +18,16 @@ internal fun flexElement(input: FlexProps): View = element(
 
 private class LinearInk(private val props: Props<FlexProps>, scope: ComponentScope) :
     Element<Unit>(scope) {
+    private var previous = props.value
+    public override fun update(): UiInvalidation {
+        val old = previous
+        previous = props.value
+        if (!sameFlexMeasurement(old, previous)) return UiInvalidation.Layout
+        return if (old.layout.clip != previous.layout.clip)
+            UiInvalidation.Scene
+        else
+            UiInvalidation.None
+    }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
         Unit
     > {
@@ -35,6 +45,55 @@ private class LinearInk(private val props: Props<FlexProps>, scope: ComponentSco
     public override fun scene(context: SceneContext, measured: Unit) {
         containerScene(context, props.value.layout.clip)
     }
+}
+
+// Responsive callbacks can consult their caller's inputs again on update.
+private fun sameFlexMeasurement(a: FlexProps, b: FlexProps): Boolean {
+    if (panelPresent(a.layoutFor) ||
+        panelPresent(b.layoutFor) ||
+        a.itemRules.size !=
+        0L ||
+        b.itemRules.size !=
+        0L
+    )
+        return false
+    val old = a.layout
+    val next = b.layout
+    if (a.axis !=
+        b.axis ||
+        old.spacing !=
+        next.spacing ||
+        old.padding !=
+        next.padding ||
+        old.logicalPadding !=
+        next.logicalPadding ||
+        old.alignment !=
+        next.alignment ||
+        old.justify !=
+        next.justify ||
+        old.items.size !=
+        next.items.size
+    )
+        return false
+    for (index in 0L..<old.items.size) {
+        val x = old.items[index].options
+        val y = next.items[index].options
+        if (x.basis !=
+            y.basis ||
+            x.grow !=
+            y.grow ||
+            x.shrink !=
+            y.shrink ||
+            x.min !=
+            y.min ||
+            x.max !=
+            y.max ||
+            x.align !=
+            y.align
+        )
+            return false
+    }
+    return true
 }
 
 internal fun measureFlex(

@@ -355,6 +355,7 @@ public class SceneContext internal constructor(
     }
     public fun concat(transform: Transform) {
         checkActive()
+        if (transform == Transform()) return
         pass.concatenated = true
         frame.canvas.concat(transform)
         recorder?.add(SceneCommand.Concat(transform))

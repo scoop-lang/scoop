@@ -33,13 +33,15 @@ private class NavigationIcon(
     public override fun onMount() {
         owned = Some(scope.resource { IconDocument() })
     }
+    private var measuredSize = props.value.size
     public override fun update(): UiInvalidation {
-        owned!!.update(
-            if (props.value.glyph == NavigationGlyph.More)
-                ellipsis
-            else
-                chevronRight
-        )
+        owned!!
+            .update(
+                if (props.value.glyph == NavigationGlyph.More) ellipsis else chevronRight
+            )
+        val size = props.value.size
+        if (measuredSize == size) return UiInvalidation.Scene
+        measuredSize = size
         return UiInvalidation.Layout
     }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<

@@ -60,7 +60,7 @@ ComponentSemantics 另提供 busy=false 与 live=Off，供应用描述真实忙�
 
 Progress 提供 ProgressBar 及实际 minimum／maximum／value，未知进度不提供 range。Props／builder 可用 ComponentSemantics 命名或显式启用 live；默认不随动画采样公告。名称优先显式语义，其次明确文字 label；自定义 label 不为取名而构造。Typography 的 H1～H4 提供对应 Heading 级别，普通可选正文保留原文本选择和行内操作，纯静态正文可合并，读出名称包含 alternateText。
 
-ComponentSemantics.reference 可借用当前真实控件的 SemanticsReference，不改变其身份或焦点。VirtualListHandle.semanticId 单独引用集合节点；Command／Combobox 的输入使用 controls 与按稳定 key 的 activeDescendant 关联当前结果，活动高亮不冒充 selected。Tabs 提供 TabGroup／Tab、实际 selected、当前面板的 controls／labelledBy；未选中的保留面板退出阅读树。Tab 的 Invoke／SetSelected(true) 调用原选择模型，重复选择保持状态，拒绝取消单个已选 Tab；受控拒绝返回 Rejected，不抢键盘焦点。
+ComponentSemantics.reference 可借用当前真实控件的 SemanticsReference，不改变其身份或焦点。VirtualListHandle.semanticId 单独引用集合节点；Command／Combobox 的输入使用 controls 与按稳定 key 的 activeDescendant 关联当前结果。结果切为空态或关闭弹出列表时撤下对旧集合的引用，重新出现时绑定新挂载的集合。活动高亮不冒充 selected。Tabs 提供 TabGroup／Tab、实际 selected、当前面板的 controls／labelledBy；未选中的保留面板退出阅读树。Tab 的 Invoke／SetSelected(true) 调用原选择模型，重复选择保持状态，拒绝取消单个已选 Tab；受控拒绝返回 Rejected，不抢键盘焦点。
 
 自绘 Menu 的实际行使用 MenuItem，发布同一 checked／expanded 与名称，普通激活、复选／单选和子菜单展开沿原入口确认实际结果；菜单容器提供关闭动作。Disclosure 的真实按钮发布 expanded，SetExpanded 复用原受控开关并确认采纳，折叠但保留的正文隐藏。Dialog／Sheet／Drawer 提供 Dialog、标题／说明、真实 modal 与可执行的关闭动作；关闭仍遵守原 veto 和受控 Binding，不以隐藏绘图冒充关闭。上述语义继续绑定原 PressControl／FocusTarget，不建立第二个输入目标。
 
@@ -1192,7 +1192,7 @@ Auto 按父级本次可用宽度与 breakpoint 判断窄布局，无界宽度采
 
 桌面折叠保留内容实例；Offcanvas 关闭立即停止内容输入／IME／Tab 和子树帧请求，退出画面仍可绘制，完全隐藏不测量或放置正文。Icon 模式保留真实菜单按钮及图标，隐藏标签、分组标题／动作、badge、菜单动作和子菜单；这些内容保留普通逻辑更新。恢复输入等待 Accepted 非零几何。切换窄宿主时导航依正常挂载规则卸载／重建，编辑模型、选择和业务开关由调用方提升；不进行任意子树迁移。窄布局使用同一 open 的模态 Drawer、mobileWidth、逻辑侧及原焦点／关闭合同，正文滚动与拖动由 Drawer 仲裁，头尾固定。
 
-SidebarBuilder 提供 header／footer／inset 成员和 content 重载；sidebarTrigger(open) 是 Ghost／IconSm 普通按钮，使用 Lucide panel-left 并随 RTL 翻转，可替换内容／焦点／样式。rail 是 16 宽、非 Tab stop 的侧边点击区域，悬浮显示 2 宽 sidebar border 和横向 resize cursor；点击切换开关，不承担拖动改变宽度。快捷键通过已有 ShortcutScope，在本 Sidebar 及 inset 的逻辑输入域工作；窄布局内容也注册同一动作。尊重 IME、内层消费、禁用、重复键和上层焦点域，不安装全局事件总线。按钮、rail、快捷键只通知 Binding 实际采纳的变化；窄层的快捷键及 Drawer 关闭请求先经 onCloseRequest。独立 sidebarTrigger 与外部直接写 open 一样，按调用方 Binding 的 setter 决定是否采纳，遵循 Portal 的普通规则。调用方可用 shortcut=None 禁用默认组合。
+SidebarBuilder 提供 header／footer／inset 成员和 content 重载；sidebarTrigger(open) 是 Ghost／IconSm 普通按钮，使用 Lucide panel-left 并随 RTL 翻转，可替换内容／焦点／样式。rail 是 16 宽、非 Tab stop 的侧边点击区域，悬浮显示 2 宽 sidebar border 和横向 resize cursor；点击切换开关并保留已有键盘焦点，不承担拖动改变宽度。快捷键通过已有 ShortcutScope，在本 Sidebar 及 inset 的逻辑输入域工作；窄布局内容也注册同一动作。尊重 IME、内层消费、禁用、重复键和上层焦点域，不安装全局事件总线。按钮、rail、快捷键只通知 Binding 实际采纳的变化；窄层的快捷键及 Drawer 关闭请求先经 onCloseRequest。独立 sidebarTrigger 与外部直接写 open 一样，按调用方 Binding 的 setter 决定是否采纳，遵循 Portal 的普通规则。调用方可用 shortcut=None 禁用默认组合。
 
 `sidebarGroup(content) { label(...); action(...); collapsed=false }` 用 8 padding，标题高 32、12／500、sidebar 前景 70%，动作是单独真实 View；分组内容保留原样组合。`sidebarMenu { item(key, label, onClick) { ... } }` 提供 SidebarMenuProps／SidebarMenuItemProps；同级显式 key 唯一，稳定重排保留按钮／正文实例。menu 配置 collapsed=false、enabled=true、fonts／theme、style；item 支持 icon=None、content=None、active=false、enabled=true、variant=Default／Outline、size=Default／Sm／Lg、badge=None、action=None、actionOnHover=false、submenu=None、submenuOpen=None、focus、style。submenuOpen 存在时用现有 Collapsible KeepMounted，展开值由应用负责；没有绑定时显示提供的子菜单。普通导航保留 Tab，不加菜单角色或 roving 焦点，动作由当前 onClick 完成。按钮高 32／28／48，字号 14／12／14，水平 8 padding、8 图文间距、16 图标、主题 small 圆角；Icon 折叠按钮 32 方形。icon／badge 接受普通 View 或 ActionContentStyle 内容回调，回调获得当前文字前景色、密度尺寸和交互状态；badge 在按钮内容内布局，action 保持独立。标签单行省略并继承布局方向，action／badge 的实测宽度为正文让位且动作不会触发主按钮。active 使用 sidebar accent 与 500 字重；禁用项保留主题已解析的禁用文字色，Outline 增加背景和边框。悬浮显示的 action 在行悬浮或行内焦点时可见；折叠时退出输入。折叠菜单的 Tooltip 使用原标签，普通按钮保持唯一 Press 和焦点。
 
@@ -1233,7 +1233,7 @@ CalendarPageSource.page(CalendarPageRequest) 返回不可变 CalendarPage：规�
 
 同一份页快照驱动 Grid、选择与键盘。日期按钮通过 KeyNavigation 提供单一 roving Tab 停靠；左右键按 LTR／RTL 前后一天，上下七天，Home／End 到当前周首尾，PageUp／Down 到来源的前后页，Shift+Page 到来源的前后年。目标禁用时只在本次可显示页内寻找同方向可用日期，整页不可用则退到可用翻页入口；不跨年无限搜索。CalendarHandle 可显式 showDate、focusDate、focusFirst、cancelRange；focusFirst 请求当前可用日期，没有可用日期时退到翻页入口，卸载后请求返回 false。跨页聚焦只在对应 Accepted 场景后尝试一次，不用预估矩形。
 
-月份使用有限七列 Grid，窄宽时多月自动纵向排列，所有月份和日期保留稳定 key。cellSize 是日期按钮的最小表面尺寸，轨道额外保留主题实际 focusOutset；字体、密度、样式和可用宽度变化参与测量，完整焦点环不可被月页边缘裁切。范围底色连接相邻格，起点／终点随逻辑方向解析，文字不镜像。CalendarProps／builder 提供 enabled、fonts／theme／style、dayStyle、handle、onValueChange、onPageChange 和 header／monthGrid／day／weekNumber／footer 内容入口；自定义 day 位于原日期按钮内部，保留原激活和导航。
+月份使用有限七列 Grid，窄宽时多月自动纵向排列，所有月份和日期保留稳定 key。cellSize 是日期按钮的最小表面尺寸，轨道额外保留主题实际 focusOutset；字体、密度、样式和可用宽度变化参与测量，完整焦点环不可被月页边缘裁切。日期按钮在格中居中，短日期内容按自然宽度居中，过宽的自定义内容接受格内约束。范围底色与按钮共用垂直边界，在起点及终点的按钮中心与相邻格相连，随逻辑方向解析。CalendarProps／builder 提供 enabled、fonts／theme／style、dayStyle、handle、onValueChange、onPageChange 和 header／monthGrid／day／weekNumber／footer 内容入口；自定义 day 位于原日期按钮内部，保留原激活和导航。
 
 ## 44. DatePicker
 

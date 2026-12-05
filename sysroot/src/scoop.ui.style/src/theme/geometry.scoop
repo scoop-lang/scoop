@@ -93,7 +93,7 @@ internal fun squareTheme(bounds: Rect): Rect {
     )
 }
 
-private fun stateOutline(
+internal fun stateOutline(
     visual: InteractionVisual,
     focus: OutlineStyle,
     validation: OutlineStyle

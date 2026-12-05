@@ -138,7 +138,7 @@ internal class NavProbe {
                         }
                     )
                 native = Some(window);
-                view = Some(observeWindow(window));
+                view = Some(observeWindow(window, scriptedPointer = true));
                 frames = Some(observeFrames(window))
                 window.setWindowLevel(WindowLevel.AlwaysOnTop)
                 host.attach(window, { mount -> NavScene(this, scope = mount) });

@@ -42,7 +42,7 @@ internal class MessageViewport(
             intent = Some(next.scroll.observeIntent { event -> observeIntent(event) })
         }
         area.scope.enabled = input.props.enabled && input.presentation.ready && presented
-        return UiInvalidation.Layout
+        return UiInvalidation.Scene
     }
     fun cancelPosition() {
         if (!active)

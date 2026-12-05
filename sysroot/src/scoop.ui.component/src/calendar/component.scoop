@@ -131,8 +131,7 @@ public class Calendar public constructor(
             else
                 0L
         val entries = ArrayList<GridItem>()
-        while (headers.weeks.size < page.weeks.size)
-            headers.weeks.add(SemanticsReference())
+        val weekHeaders = if (numbered) headers.forWeeks(page) else []
         val start = input.options.request(page.anchor).weekStart.isoDayNumber
         for (column in 0L ..< 7L) {
             val weekday = (start.toLong() - 1L + column) % 7L
@@ -175,7 +174,7 @@ public class Calendar public constructor(
                                 name = Some(text),
                                 cell = Some(SemanticTableCell(row + 1L, 0L))
                             ),
-                            reference = Some(headers.weeks[row])
+                            reference = Some(weekHeaders[row])
                         ),
                         0L,
                         row + 1L,
@@ -238,7 +237,7 @@ public class Calendar public constructor(
                                                         rowHeaders =
                                                             mergeSemanticIds(
                                                                 rowHeaders,
-                                                                semanticIds(headers.weeks[row].id)
+                                                                semanticIds(weekHeaders[row].id)
                                                             )
                                                 }
                                         }
@@ -310,7 +309,10 @@ public class Calendar public constructor(
                             SemanticRole.Row,
                             SemanticProperties(enabled = input.enabled),
                             mergeLabels = false,
-                            key = ViewKey.Number(row)
+                            key = if (row == 0L)
+                                ViewKey.Number(0L)
+                            else
+                                page.weeks[row - 1L].rowKey(row - 1L)
                         )
                     )
                 }

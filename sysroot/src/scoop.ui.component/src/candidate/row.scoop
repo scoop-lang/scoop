@@ -55,7 +55,7 @@ internal class CandidateRowInk(
         press!!
             .update(PressOptions(props.value.enabled)) { props.value.select(props.value.key, true) }
         updateSemantics()
-        return UiInvalidation.Layout
+        return UiInvalidation.Scene
     }
     private fun updateSemantics() {
         val input = props.value

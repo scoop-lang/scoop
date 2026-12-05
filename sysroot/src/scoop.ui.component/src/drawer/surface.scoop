@@ -92,7 +92,10 @@ internal class DrawerSurface(private val props: Props<DrawerInput>, scope: Compo
         val anchor = current.anchor(shape)
         val dragOpacity = if (anchor > 0.0) min(1.0, max(0.0, visible / anchor)) else 1.0
         if (input.props.mode == OverlayMode.Modal) {
-            context.saveBackdropLayer(progress * dragOpacity)
+            if (progress * dragOpacity < 1.0)
+                context.saveBackdropLayer(progress * dragOpacity)
+            else
+                context.save()
             when (input.props.options.backdrop) {
                 case Some(val paint) ->
                     context

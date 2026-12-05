@@ -2,7 +2,6 @@ package scoop.ui
 
 import scoop.window.accessibility.*
 import scoop.collections.HashMap
-import scoop.graphics.native.CanvasGeometry
 
 /** One scope-owned semantic identity, independent of drawing and input areas. */
 public class SemanticsHandle internal constructor(
@@ -17,7 +16,7 @@ public class SemanticsHandle internal constructor(
     internal var properties = SemanticProperties()
     internal var actions = SemanticActions()
     private var declaredRelations = SemanticRelations()
-    internal var acceptedShape: CanvasGeometry? = None
+    internal var acceptedShape: SemanticHitGeometry? = None
     internal var acceptedOrder = 0L
     internal var activationDirty = true
     internal fun invalidateActivation() {
@@ -26,7 +25,7 @@ public class SemanticsHandle internal constructor(
     }
     internal fun clearAcceptedGeometry() {
         resource.geometry = None
-        acceptedShape?.close()
+        acceptedShape?.release()
         acceptedShape = None
     }
     internal var focus: FocusTarget? = None
@@ -245,7 +244,7 @@ public class SemanticsHandle internal constructor(
     internal fun finishClose() {
         if (closed) return
         closed = true
-        acceptedShape?.close()
+        acceptedShape?.release()
         acceptedShape = None
         for (reference in references)
             reference.detach(this)

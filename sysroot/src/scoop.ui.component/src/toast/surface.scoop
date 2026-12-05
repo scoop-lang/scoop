@@ -97,7 +97,10 @@ internal class ToastSurface(
         val y = origin.y +
             (if (shape.vertical) shift else 0.0) +
             (if (exitVertical) travel else 0.0)
-        context.saveBackdropLayer(presence.progress)
+        if (presence.progress < 1.0)
+            context.saveBackdropLayer(presence.progress)
+        else
+            context.save()
         context.translate(x, y)
         val pivot = Point(
             shape.bounds.width / 2.0,

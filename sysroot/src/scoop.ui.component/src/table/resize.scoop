@@ -291,7 +291,7 @@ internal class TableResizeHeader(
         focus.options = props.value.focus
         updateSemantics()
         updateCursor()
-        return UiInvalidation.Layout
+        return UiInvalidation.Scene
     }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
         Unit

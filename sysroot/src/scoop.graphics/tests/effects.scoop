@@ -21,6 +21,84 @@ internal fun effectPixels(filter: ImageFilter, draw: (Canvas) -> Unit): Array<By
 @Test
 private class ImageFilterTest {
     @Test
+    fun `one primitive blends directly against its target`() {
+        for (mode in [BlendMode.Darken, BlendMode.Lighten]) {
+            RasterSurface(12, 12)
+                .use { surface ->
+                    surface
+                        .draw { c ->
+                            c.clear(Color(0.25, 0.75, 0.5))
+                            val ink = Color(0.5, 0.5, 0.25)
+                            c.drawRect(Rect(1.0, 1.0, 4.0, 8.0), Paint(ink, blendMode = mode))
+                            c.saveLayer(blendMode = mode)
+                            c.drawRect(Rect(6.0, 1.0, 4.0, 8.0), Paint(ink))
+                            c.restore()
+                        }
+                    val pixels = surface.readPixels()
+                    for (component in 0..<4)
+                        assertEquals(
+                            channel(pixels, 12, 2, 3, component),
+                            channel(pixels, 12, 7, 3, component)
+                        )
+                    val expected = if (mode == BlendMode.Darken) 64 else 128
+                    assertEquals(expected, channel(pixels, 12, 2, 3, 0))
+                }
+        }
+    }
+
+    @Test
+    fun `recorded translucent avatar strokes match an isolated blend at rounded edges`() {
+        for (mode in [BlendMode.Darken, BlendMode.Lighten]) {
+            RasterSurface(24, 12)
+                .use { surface ->
+                    surface
+                        .draw { canvas ->
+                            canvas.clear(Color(0.25, 0.75, 0.5))
+                            val ink = Color(0.6, 0.3, 0.8, 0.55)
+                            val rect = Rect(1.5, 1.5, 9.0, 9.0)
+                            canvas
+                                .recordDrawing(Rect(0.0, 0.0, 12.0, 12.0)) { record ->
+                                    record
+                                        .drawRoundRect(
+                                            rect, 4.0, 4.0, Paint(
+                                                ink,
+                                                PaintingStyle.Stroke,
+                                                1.0,
+                                                blendMode = mode
+                                            )
+                                        )
+                                }
+                                .use { drawing ->
+                                    assertFalse(drawing.canRasterizeTiles)
+                                    canvas.drawDrawing(drawing)
+                                }
+                            canvas.translate(12.0, 0.0)
+                            canvas.saveLayer(blendMode = mode)
+                            canvas
+                                .drawRoundRect(
+                                    rect,
+                                    4.0,
+                                    4.0,
+                                    Paint(ink, PaintingStyle.Stroke, 1.0)
+                                )
+                            canvas.restore()
+                        }
+                    val pixels = surface.readPixels()
+                    for (y in 0..<12)
+                        for (x in 0..<12)
+                            for (c in 0..<4)
+                                assertTrue(
+                                    abs(
+                                        channel(pixels, 24, x, y, c) -
+                                            channel(pixels, 24, x + 12, y, c)
+                                    ) <=
+                                        1
+                                )
+                }
+        }
+    }
+
+    @Test
     fun `shadows use actual alpha including transparent holes and preserve source color`() {
         val bytes =
             Array<Byte>(8L * 8L * 4L) {

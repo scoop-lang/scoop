@@ -1,6 +1,7 @@
 package scoop.tests.ui.calendar
 
 import scoop.datetime.*
+import scoop.math.abs
 import scoop.surface.FocusOrigin
 import scoop.test.*
 import scoop.ui.component.*
@@ -12,7 +13,10 @@ internal fun advanceCalendar(p: DateProbe) {
     val leap = LocalDate(2024, 2, 29)
     val before = LocalDate(2024, 2, 27)
     when (p.phase) {
-        case 0 -> assertTrue(p.calendar.focusDate(p.base))
+        case 0 -> {
+            checkDayCenters(p)
+            assertTrue(p.calendar.focusDate(p.base))
+        }
         case 1 -> {
             p.focused(p.base);
             p.key(124)
@@ -53,7 +57,7 @@ internal fun advanceCalendar(p: DateProbe) {
         case 11 -> {
             assertEquals(1L, p.multiple.value.size);
             assertEquals(p.base, p.multiple.value[0L]);
-            p.click(p.cell(before).bounds)
+            p.click(p.cell(before).bounds, -11.0)
         }
         case 12 -> {
             assertEquals(2L, p.multiple.value.size);
@@ -61,7 +65,7 @@ internal fun advanceCalendar(p: DateProbe) {
         }
         case 13 -> {
             assertEquals(2L, p.multiple.value.size);
-            p.click(p.cell(p.base).bounds)
+            p.click(p.cell(p.base).bounds, 11.0)
         }
         case 14 -> {
             assertEquals(1L, p.multiple.value.size);
@@ -105,6 +109,7 @@ internal fun advanceCalendar(p: DateProbe) {
             p.changed()
         }
         case 22 -> {
+            checkDayCenters(p)
             assertTrue(p.cell(before).bounds.x > p.cell(p.base).bounds.x)
             p.savedCell = Some(p.cell(LocalDate(2024, 2, 1)))
             p.largeRing = true;
@@ -151,4 +156,14 @@ internal fun advanceCalendar(p: DateProbe) {
         }
         else -> fail(Some("unknown calendar test phase"))
     }
+}
+
+private fun checkDayCenters(p: DateProbe) {
+    val one = p.cell(LocalDate(2024, 2, 3)).bounds
+    val two = p.cell(LocalDate(2024, 2, 10)).bounds
+    assertTrue(one.width < two.width, Some("day labels use their natural widths"))
+    assertTrue(
+        abs((one.x + one.width / 2.0) - (two.x + two.width / 2.0)) <= 0.5,
+        Some("one- and two-digit dates share the column center")
+    )
 }

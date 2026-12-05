@@ -156,7 +156,10 @@ private fun advanceInput(probe: FieldProbe) {
         case 22 -> {
             val geometry = probe.primaryDrawing!!.geometry
             val error = probe.source.current.value.tokens.palette.destructive.background
-            assertEquals(error, geometry.style.border!!.resolve(LayoutDirection.Ltr).left.color)
+            val edges = geometry.style.border!!.resolve(LayoutDirection.Ltr)
+            assertEquals(probe.source.current.value.tokens.palette.input, edges.left.color)
+            assertEquals(error, edges.bottom.color)
+            assertEquals(2.0, edges.bottom.width)
             assertEquals(error.withAlpha(0.72), geometry.ring!!.border.color)
             assertTrue(probe.primaryMetrics!!.size.height > geometry.bounds.height)
             probe.next {

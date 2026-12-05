@@ -211,6 +211,7 @@ inline bool sg_compatible(const SGCanvas *canvas,
 struct SGGeometry : SGObject {
   SkMatrix matrix, inverse;
   bool invertible;
+  bool rectangle;
   std::shared_ptr<const SGClip> clips;
   SkPath shape;
   SkRect viewport;

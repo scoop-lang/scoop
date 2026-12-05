@@ -31,7 +31,7 @@ internal class CalendarEvents(
                 NavigationLayout.Grid,
                 preferredTab = input.snapshot.preferred
             )
-        return UiInvalidation.Layout
+        return UiInvalidation.Scene
     }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
         Unit

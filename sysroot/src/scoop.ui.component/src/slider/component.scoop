@@ -70,9 +70,22 @@ private class SliderLayout(
 ) : Element<SliderGeometry>(scope) {
     private val track = scope.resource { StylePainter() }
     private val fill = scope.resource { StylePainter() }
+    private var previous = props.value
+    private var sceneInput = props.value
+    private var sceneShape: SliderGeometry? = None
     public override fun update(): UiInvalidation {
+        val input = props.value
+        val sameTrack = input.props ===
+            previous.props &&
+            input.theme ===
+            previous.theme &&
+            input.values.size ==
+            1L &&
+            previous.values.size ==
+            1L
+        previous = input
         control.update()
-        return UiInvalidation.Layout
+        return if (sameTrack) UiInvalidation.Scene else UiInvalidation.Layout
     }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
         SliderGeometry
@@ -98,12 +111,39 @@ private class SliderLayout(
         for (index in 0L..<context.childCount) {
             val rect = shape.thumbs[index]
             context.measureChild(index, Constraints.tight(Size(rect.width, rect.height)))
-            context.placeChild(index, Point(rect.x, rect.y))
+            context
+                .placeChild(
+                    index,
+                    if (input.values.size == 1L) Point(0.0, 0.0) else Point(rect.x, rect.y)
+                )
         }
         return LayoutResult(LayoutMetrics(size), shape)
     }
-    public override fun scene(context: SceneContext, shape: SliderGeometry) {
+    public override fun scene(context: SceneContext, measured: SliderGeometry) {
         val input = props.value
+        val single = input.values.size == 1L
+        // Keep a single thumb's origin in the scene. Layout still owns its size.
+        val last = sceneShape
+        val shape = if (!single)
+            measured
+        else if (sceneInput ===
+            input &&
+            last?.size ==
+            Some(context.size) &&
+            last?.direction ==
+            Some(context.layoutDirection)
+        )
+            last!!
+        else
+            sliderGeometry(
+                input.props,
+                input.values,
+                input.theme,
+                context.size,
+                context.layoutDirection
+            )
+        sceneInput = input
+        sceneShape = Some(shape)
         if (!input.props.enabled) context.saveBackdropLayer(input.theme.tokens.disabledOpacity)
         val visual = control.visual()
         track
@@ -125,23 +165,32 @@ private class SliderLayout(
                         input.props.style.range
                     )
                 ) { _ -> }
-        val order = ArrayList<Long>()
-        var top: Long? = None
-        for (index in 0L..<input.slots.size) {
-            if (input.slots[index].area?.hasFocus ?: false) top = Some(index)
-        }
-        when (input.active.value) {
-            case Some(val index) -> top = Some(index);
-            case None -> {}
-        }
-        for (index in 0L..<input.slots.size)
-            if (top != Some(index)) order.add(index)
-        when (top) {
-            case Some(val index) -> order.add(index);
-            case None -> {}
-        }
         control.place(context, shape)
-        context.children(order.toArray())
+        if (single) {
+            val thumb = shape.thumbs[0L]
+            context
+                .withState { local ->
+                    local.translate(thumb.x, thumb.y)
+                    local.children()
+                }
+        } else {
+            val order = ArrayList<Long>()
+            var top: Long? = None
+            for (index in 0L..<input.slots.size) {
+                if (input.slots[index].area?.hasFocus ?: false) top = Some(index)
+            }
+            when (input.active.value) {
+                case Some(val index) -> top = Some(index);
+                case None -> {}
+            }
+            for (index in 0L..<input.slots.size)
+                if (top != Some(index)) order.add(index)
+            when (top) {
+                case Some(val index) -> order.add(index);
+                case None -> {}
+            }
+            context.children(order.toArray())
+        }
         if (!input.props.enabled) context.restore()
         context
             .onFrameComplete { result ->
