@@ -1,5 +1,7 @@
 # 程序性能优化实施记录
 
+- [数组与列表短正文提示](INDEX-ACCESS-HINTS.md)使用现有 `inline` 标记改善文本查表与标量缓冲访问，保留规模限制、边界和 GC 契约。macOS ARM64 同源码、同运行时的五轮对照中，宽度／casefold 后 NFC／分词／IDNA 分别降低约 6.4%／9.9%／13.3%／5.5%；后两者成品增加约 16 KiB，GC 分配保持。数组／列表 7 项、共享 Unicode 7 项、charset 36 项及值记录引用扩容的 moving／minor GC 专项通过；只验证本机，未改编译器评分、runtime 或产物格式。
+
 本轮从 `de5f4609b` 开始，工作分支为 `codex/program-performance`。范围与取舍以[调研报告](INVESTIGATION.md)为依据：测量能力提前独立交付，持续改进编译器、runtime 与库；PGO 后续按实际消费者和收益安排。
 
 各项已采纳方案的开启方式与适用条件统一见[简略清单](ENABLED-OPTIMIZATIONS.md)，后续交付与默认策略调整时同步更新。

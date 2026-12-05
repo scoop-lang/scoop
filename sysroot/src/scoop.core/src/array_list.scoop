@@ -2,9 +2,10 @@
  * A growable indexed list. Appending grows storage geometrically; insertion and removal shift
  * later elements. Clearing releases references in occupied slots.
  */
-public class ArrayList<T> public constructor(initialCapacity: Long = 0L): MutableList<T> {
-    private var storage: MutableArray<MaybeUninit<T>> =
-        MutableArray<MaybeUninit<T>>(initialCapacity) { _ -> MaybeUninit<T>.uninit() }
+public class ArrayList<T> public constructor(initialCapacity: Long = 0L) : MutableList<T> {
+    private var storage: MutableArray<MaybeUninit<T>> = MutableArray<MaybeUninit<T>>(
+        initialCapacity
+    ) { _ -> MaybeUninit<T>.uninit() }
     private var elementCount: Long = 0L
 
     /**
@@ -12,13 +13,13 @@ public class ArrayList<T> public constructor(initialCapacity: Long = 0L): Mutabl
      */
     public override val size: Long get() = elementCount
 
-    private fun checkIndex(index: Long) {
+    private inline fun checkIndex(index: Long) {
         if (index < 0L || index >= elementCount) {
             throw IndexOutOfBoundsException()
         }
     }
 
-    private fun ensureRoom() {
+    private inline fun ensureRoom() {
         if (elementCount == storage.size) {
             grow()
         }
@@ -30,20 +31,20 @@ public class ArrayList<T> public constructor(initialCapacity: Long = 0L): Mutabl
         }
         val required = elementCount + 1L
         val capacity = storage.size
-        val nextCapacity =
-            if (capacity == 0L) {
-                8L
+        val nextCapacity = if (capacity == 0L) {
+            8L
+        } else {
+            if (capacity > 4611686018427387903L) {
+                required
             } else {
-                if (capacity > 4611686018427387903L) {
-                    required
-                } else {
-                    capacity * 2L
-                }
+                capacity * 2L
             }
+        }
         val old = storage
         val count = elementCount
-        val replacement =
-            MutableArray<MaybeUninit<T>>(nextCapacity) { _ -> MaybeUninit<T>.uninit() }
+        val replacement = MutableArray<MaybeUninit<T>>(nextCapacity) { _ ->
+            MaybeUninit<T>.uninit()
+        }
         var index = 0L
         while (index < count) {
             replacement[index] = old[index]
@@ -56,7 +57,7 @@ public class ArrayList<T> public constructor(initialCapacity: Long = 0L): Mutabl
      * Reads the element at a zero-based index; out-of-range indices throw
      * [IndexOutOfBoundsException].
      */
-    public override operator fun get(index: Long): T {
+    public override inline operator fun get(index: Long): T {
         checkIndex(index)
         @Unsafe
         {
@@ -67,7 +68,7 @@ public class ArrayList<T> public constructor(initialCapacity: Long = 0L): Mutabl
     /**
      * Replaces an existing element; out-of-range indices throw [IndexOutOfBoundsException].
      */
-    public override operator fun set(index: Long, value: T) {
+    public override inline operator fun set(index: Long, value: T) {
         checkIndex(index)
         storage[index] = MaybeUninit<T>.initialized(value)
     }
@@ -76,7 +77,7 @@ public class ArrayList<T> public constructor(initialCapacity: Long = 0L): Mutabl
      * Appends an element or inserts it at the supplied index. Indexed insertion shifts later
      * elements.
      */
-    public override fun add(value: T) {
+    public override inline fun add(value: T) {
         val count = elementCount
         ensureRoom()
         storage[count] = MaybeUninit<T>.initialized(value)
@@ -187,25 +188,32 @@ public class ArrayList<T> public constructor(initialCapacity: Long = 0L): Mutabl
         /**
          * Builds a sequence encoder using the supplied element encoder.
          */
-        public fun encoder(element: ValueEncoder<T>): ValueEncoder<ArrayList<T>> =
-            ArrayListEncoder<T>(element)
+        public fun encoder(element: ValueEncoder<T>): ValueEncoder<ArrayList<T>> = ArrayListEncoder<
+            T
+        >(element)
 
         /**
          * Builds a sequence decoder using the supplied element decoder.
          */
-        public fun decoder(element: ValueDecoder<T>): ValueDecoder<ArrayList<T>> =
-            ArrayListDecoder<T>(element)
+        public fun decoder(element: ValueDecoder<T>): ValueDecoder<ArrayList<T>> = ArrayListDecoder<
+            T
+        >(element)
 
-        override interface ValueEncoder<ArrayList<T>> where T.Companion: ValueEncoder<T> {
+        override interface ValueEncoder<ArrayList<T>> where T.Companion : ValueEncoder<T> {
             /** Encodes logical elements using the element companion. */
-            public override fun encode(value: ArrayList<T>, encoder: Encoder): Unit =
-                encodeList(value, T.Companion, encoder)
+            public override fun encode(value: ArrayList<T>, encoder: Encoder): Unit = encodeList(
+                value,
+                T.Companion,
+                encoder
+            )
         }
 
-        override interface ValueDecoder<ArrayList<T>> where T.Companion: ValueDecoder<T> {
+        override interface ValueDecoder<ArrayList<T>> where T.Companion : ValueDecoder<T> {
             /** Decodes a new list using the element companion. */
-            public override fun decode(decoder: Decoder): ArrayList<T> =
-                decodeSequence(decoder, T.Companion)
+            public override fun decode(decoder: Decoder): ArrayList<T> = decodeSequence(
+                decoder,
+                T.Companion
+            )
         }
     }
 }
