@@ -191,6 +191,8 @@ NFC 执行规范分解、按 CCC 稳定重排和受组合阻挡／排除规则�
 
 完整大小写使用 UnicodeData／SpecialCasing 的 root 规则，支持多标量展开及 Final_Sigma 上下文。casefold 使用默认非 Turkic 的 full folding，不用 lowercase 代替。Alnum 为 Alphabetic 或 Decimal_Number，与现有公开定义一致。
 
+规范化只保留当前尚需排序／组合的规范段，复用同一个 Char／CCC 值缓冲，把确定的前缀写入 StringBuilder。新 CCC=0 标量到来时先完成当前段的稳定重排与组合；若剩余单个 starter 还能与新标量组合，则继续保留，包括 Hangul 和 UCD 的零 CCC 组合，否则才输出前段。连续 starter 的普通路径直接输出或覆写单个值槽。段按真实规范边界关闭，不按字节块或任意长度截断；完整输入的 NFC 行为保持。
+
 标量结果使用 `String.fromChars`／StringBuilder 构造；已由 codec 保证合法的 UTF-8 可在局部 unsafe 边界使用既有 `String.fromUtf8Unchecked`，不再重复完整 UTF-8 校验。公共 String 输入已有合法 UTF-8 保证。内嵌 NUL 和 U+FEFF 仍是普通内容。
 
 ### 7.2 字素和词

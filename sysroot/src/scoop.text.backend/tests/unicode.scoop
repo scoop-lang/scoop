@@ -24,6 +24,9 @@ private class UnicodeTextTests {
     @Test
     fun `NFC handles Hangul exclusions stable long combining runs and independent values`() {
         assertEquals("각", normalizeNfc("\u{1100}\u{1161}\u{11A8}"))
+        assertEquals("\u{09CB}", normalizeNfc("\u{09C7}\u{09BE}"))
+        assertEquals("\u{09C7}\u{0301}\u{09BE}", normalizeNfc("\u{09C7}\u{0301}\u{09BE}"))
+        assertEquals("\u{0308}\u{0301}a", normalizeNfc("\u{0344}a"))
         assertEquals("\u{0308}\u{0301}", normalizeNfc("\u{0344}"))
         assertEquals("\u{1D157}\u{1D165}", normalizeNfc("\u{1D15E}"))
         val source = StringBuilder().append('a')
