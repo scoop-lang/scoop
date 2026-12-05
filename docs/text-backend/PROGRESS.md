@@ -1,0 +1,26 @@
+# Scoop text backend 实施记录
+
+开始日期：2026-12-06。工作分支：`codex/text-backend-scoop`。目标方案见[设计](DESIGN.md)。实现按大项完整后进行格式化、静态检查和必要本地验证；每项完成提交并推送，再合入 `origin/main`。编译器或底层库缺口单独分支、PR 和合并后更新工具链。
+
+Unicode 基线按用户后续要求升级为 18.0.0，配套分段来源 ICU4X 2.4.0、列宽来源 unicode-width 0.2.3；不会把版本字符串升级而继续使用旧数据。
+
+## 当前进度
+
+- 共享 Unicode：已完成固定 Unicode 18 数据、NFC、完整 root 大小写／casefold、Alnum、CCC 及 Bidi／Joining typed 属性，并迁移 charset 的对应调用。
+- 编码／Punycode、分段／列宽、IDNA 和旧后端退出：尚未完成。
+
+## 第一项：共享 Unicode
+
+普通 `scoop.text.backend` Cone 无文本 native 依赖，静态表合计 302,016 字节。生成器读取固定 UCD 本地文件，采用规范分解展开、组合排除、root SpecialCasing／full folding 和 UCD 默认属性；原始数据与许可一并保存。NFC 复用 std 稳定排序，只重排需要排序的 nonstarter 段。
+
+本地 release 验证：生成器 6 项单测、共享库 5 项测试、charset 21 项原有测试全部通过。共享库包括完整 Unicode 18 NFC 语料的 20,171 条向量／100,855 个关系、1,606 条 C／F 完整折叠映射和必要上下文／属性测试。移动加 minor GC 的长组合段定向测试 1／1 通过。共享库和 charset 的生产 `.slib` 已构建，charset 的静态检查及执行真实消费新预编译共享库。
+
+开发 sysroot 位于仓库外的 `scoop-work/text-backend-scoop/sysroot`，复用当前安装的预编译系统资源，仅发布本次更新的库；没有重复复制或重建完整 sysroot。编码、分段、列宽和 IDNA 此时仍使用旧后端，其数据版本按各自当前入口报告；没有提前声称整体已升级完成。
+
+## 环境和范围
+
+本地验证使用 macOS ARM64、配套安装的 Scoop 工具链和预编译 sysroot。纯 Scoop 迁移只要求本地验证；不执行跨平台矩阵。依赖下载使用用户指定代理，复用 `~/repos/scoop-dep`，原始数据归档保留为后续大项的维护输入。
+
+当前工具链：`0.0.0-dev.local.20261204210013161748`，编译器版本标识 `1b53927a79ddb5c6377382dee2a373ccea674a16+modified`。普通库基于这一套工具链及其目标资源验证，日志和构建缓存位于仓库外。
+
+本记录只保存完成范围、结果和必要限制，尚未执行的验证不记为通过。

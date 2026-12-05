@@ -1,6 +1,6 @@
 # Scoop 字符集库规范
 
-普通 Cone `scoop.charset` 提供字符集识别、内存转换、增量转换和 NFC 规范化。HTTP 文本、字段参数和认证凭据使用这些能力。公共依赖为 core、std 和 platform。
+普通 Cone `scoop.charset` 提供字符集识别、内存转换、增量转换和 NFC 规范化。HTTP 文本、字段参数和认证凭据使用这些能力。公共依赖为 core、std、platform 和共享 Unicode 基础库 `scoop.text.backend`。
 
 ## 1. 后端与范围
 
@@ -8,7 +8,7 @@
 
 支持 UTF-8、US-ASCII、ISO-8859-1、Windows-1252、UTF-16LE／BE、UTF-32LE／BE、GB18030、GBK、Big5、Shift_JIS、EUC-JP 和 ISO-2022-JP。遗留编码采用 encoding_rs 的 WHATWG 映射；GB18030 为带网页兼容差异的 2022 变体，不保留 2005／2022 年份别名。GBK 解码兼容四字节 GB18030，但编码限 GBK；Big5 可解码为多个标量；Shift_JIS、EUC-KR 包含厂商扩展；Windows 未定义字节、EUC-JP 反向集合与 CP1258 组合行为均以映射文档为准。严格转换拒绝当前映射中的非法输入／不可表示字符，不额外承诺一一映射或旧 GNU 行为。
 
-macOS 的 NFC 使用 Core Foundation，大小写和字符分类使用系统 ICU；其余目标的 NFC 使用 ICU4X `icu_normalizer` 2.3.0 与 Unicode 17.0.0 数据。Readline Unicode 操作见 §2.1，均由目标的文本静态库提供。此库不改变 core String 的 UTF-8 表示，也不把 native 依赖加入仅依赖 core 的 `scoop.std`。语言检测、浏览器编码猜测与完整国际化服务不属于本库。
+NFC、完整大小写和字符分类使用普通 Scoop 共享 Unicode 基础库及固定 Unicode 18.0.0 数据，macOS 也不读取系统 Unicode 数据。这些入口的实现及交付合同见[共享 Unicode 基础库规范](SCOOP-TEXT-BACKEND-SPEC.md)。编码、分段和列宽沿下述当前合同，整体迁移见[设计](../text-backend/DESIGN.md)。此库不改变 core String 的 UTF-8 表示，也不把这些依赖加入仅依赖 core 的 `scoop.std`。语言检测、浏览器编码猜测与完整国际化服务不属于本库。
 
 ## 2. 公共合同
 
@@ -36,11 +36,11 @@ native 引擎保留成熟库的 decoder／encoder 与有限的跨块字节，逐
 
 引擎串行使用，不执行 I/O。HTTP 等流适配逐块调用它即可保持同步／异步流的相同编码语义，不得在上层另写 GBK、UTF-16 等 decoder。只需要现有 UTF-8 能力的库继续使用 core 的公开入口，无须重复引入转换实现。
 
-`normalizeNfc(text: String): String` 对完整 String 执行 Unicode NFC，返回拥有独立生命周期的 String。规范分解、组合顺序、组合排除和 Hangul 组合由目标 NFC 后端处理；不做兼容性折叠、大小写映射、空白删除或 BOM 消费。空字符串、内嵌 NUL 与 U+FEFF 都是普通文本。各次调用没有共享可变状态；Scoop 复制结果后在 finally 中经 `scoop_unicode_free(data, size)` 释放。显式返回的参数、长度及后端故障为 CharsetException.Backend，无后端原码时为 None；上游不可恢复分配失败或内部 panic 按 `panic=abort` 终止进程，不保证转成可捕获异常，也不跨 C ABI 展开。它不对任意流分块分别规范化，因为组合字符可以跨块关联；调用者明确提供完整文本。
+`normalizeNfc(text: String): String` 对完整 String 执行 Unicode NFC，返回不借用 native 存储的不可变 String，内容未变时允许复用输入。规范分解、组合顺序、组合排除和 Hangul 组合由共享 Scoop 实现处理；不做兼容性折叠、大小写映射、空白删除或 BOM 消费。空字符串、内嵌 NUL 与 U+FEFF 都是普通文本。各次调用没有共享可变状态，不分配或释放后端原生输出；不可恢复分配失败沿现有 runtime 合同。它不对任意流分块分别规范化，因为组合字符可以跨块关联；调用者明确提供完整文本。
 
 ### 2.1 Unicode 分段、宽度与大小写
 
-所有目标的扩展字素分段使用 ICU4X `icu_segmenter` 2.3.0，单标量与完整文本列宽使用 unicode-width 0.2.2；两者固定为 Unicode 17.0.0，不随宿主系统升级改变。`unicodeTerminalDataVersion()` 返回这两项操作共用的数据版本字符串。macOS 的大小写和字符分类仍使用系统 ICU，其余目标使用 ICU4X 的 casemap 和 properties；此版本入口不代表大小写或 NFC 的系统数据版本。
+所有目标的扩展字素分段使用 ICU4X `icu_segmenter` 2.3.0，单标量与完整文本列宽使用 unicode-width 0.2.2；两者固定为 Unicode 17.0.0，不随宿主系统升级改变。`unicodeTerminalDataVersion()` 返回这两项操作共用的数据版本字符串。大小写、字符分类和 NFC 使用普通 Scoop 实现及 Unicode 18.0.0 数据；分段与列宽仍按本节当前的 17.0.0 合同，在整体迁移时同步升级。
 `graphemeBoundaries(text)` 返回扩展字素簇边界的 Unicode 标量索引（含 0 和末尾，
 空串返回 [0]），`graphemes(text)` 返回各簇的独立 String 数组；不使用缺少上下文的
 逐字符 break 判断。底层 UTF-8 byte offset 在适配边界转换为标量索引。
@@ -52,13 +52,13 @@ native 引擎保留成熟库的 decoder／encoder 与有限的跨块字节，逐
 VS15/VS16、ZWJ emoji、旗帜和其他上下文宽度规则；不能以逐标量宽度相加替代。空串返回 0，包含 NUL 或
 控制字符返回 -1，不解释终端控制序列、tab stop 或换行；窗口宽度、裁切、换行及无底字组合标记仍由调用者处理。
 各次操作没有共享可变状态，不保留跨调用的输入指针。
-`isUnicodeAlphanumeric` 明确定义为 ICU 的 Alnum（Alphabetic 或 Decimal_Number），
+`isUnicodeAlphanumeric` 明确定义为 UCD Alphabetic 或 Decimal_Number，
 包括具有 Alphabetic 属性的组合符号；这取代原 GNU ISO C 分类，非十进制且非 Alphabetic
 的数字符号（例如 ²、½）不属于该集合。
 `unicodeLowercase/unicodeUppercase` 使用完整字符串上下文及与用户 locale 无关的根语言规则，允许一个标量
 展开为多个标量，保留希腊词尾 sigma 等上下文规则；`unicodeCasefold` 使用默认的非 Turkic
-完整折叠。空串和内嵌 NUL 是普通数据，大小写映射结果经 `scoop_unicode_free(data, size)` 释放，
-显式错误及不可恢复 panic／OOM 遵守 NFC 的边界。终端序列与字素簇显示策略属于 readline，
+完整折叠。空串和内嵌 NUL 是普通数据，大小写映射结果使用普通 Scoop String，
+不可恢复 OOM 遵守 NFC 的边界。终端序列与字素簇显示策略属于 readline，
 不改变 core String 的标量索引语义。
 
 ## 3. HTTP 使用与验收
@@ -67,6 +67,6 @@ Content-Type 参数解析属于 HTTP；HTTP client 根据显式 charset、调用
 
 Basic／Digest 在选择 UTF-8 凭据时按 RFC 7617／7616 调用 normalizeNfc，再编码和计算凭据；字段语法、凭据选择和摘要分别保留在 HTTP、client 和 crypto。
 
-测试围绕 Scoop 自有的名称与选项适配、BOM 与字节序、增量状态、输入消费量、输出背压、错误偏移和资源释放。Unicode 入口验证 C ABI 与字节／标量索引转换，readline 验证实际编辑行为；不新增 Rust 库 Unicode 兼容性或完备性的正例、负例，不维护官方一致性测试数据。各目标执行相关 Scoop 消费与链接验证；已有直接消费者结果按变更范围复用，不扩展 HTTP client 组合测试。
+测试围绕 Scoop 自有的名称与选项适配、BOM 与字节序、增量状态、输入消费量、输出背压、错误偏移和资源释放。已经迁入 Scoop 的 Unicode 算法使用同版本官方数据和必要上下文用例验证；仍由上游实现的操作只验证适配，readline 验证实际编辑行为。本次迁移仅进行本地 Scoop 消费与链接验证；已有直接消费者结果按变更范围复用，不扩展无关 HTTP client 组合测试。
 
 依据：[encoding_rs](https://docs.rs/encoding_rs/0.8.42/encoding_rs/)、[WHATWG Encoding](https://encoding.spec.whatwg.org/)、[UAX #15](https://www.unicode.org/reports/tr15/)、[RFC 8187](https://www.rfc-editor.org/rfc/rfc8187.html)、[RFC 7616](https://www.rfc-editor.org/rfc/rfc7616.html)、[RFC 7617](https://www.rfc-editor.org/rfc/rfc7617.html)。

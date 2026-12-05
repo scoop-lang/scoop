@@ -1,0 +1,102 @@
+package scoop.text.backend
+
+import scoop.compiler.includeBytes
+
+private val lowerRecords: Array<Byte> = includeBytes("../data/lowercase.records.bin")
+
+private val lowerValues: Array<Byte> = includeBytes("../data/lowercase.values.bin")
+
+private val upperRecords: Array<Byte> = includeBytes("../data/uppercase.records.bin")
+
+private val upperValues: Array<Byte> = includeBytes("../data/uppercase.values.bin")
+
+private val foldRecords: Array<Byte> = includeBytes("../data/casefold.records.bin")
+
+private val foldValues: Array<Byte> = includeBytes("../data/casefold.values.bin")
+
+private fun appendCaseMapping(
+    output: StringBuilder,
+    character: Char,
+    records: Array<Byte>,
+    values: Array<Byte>
+) {
+    when (unicodeMappingRecord(records, character.code)) {
+        case None -> output.append(character)
+
+        case Some(val record) -> {
+            val start = unicodeTableWord(records, record + 4L).toLong()
+            val count = unicodeTableWord(records, record + 8L).toLong()
+            var cursor = 0L
+            while (cursor < count) {
+                output.append(unicodeTableWord(values, (start + cursor) * 4L).toChar())
+                cursor += 1L
+            }
+        }
+    }
+}
+
+private fun casedAfter(characters: Array<Char>, start: Long): Boolean {
+    var cursor = start
+    while (cursor < characters.size) {
+        val character = characters[cursor]
+        if (!unicodeCaseIgnorable(character)) return unicodeCased(character)
+        cursor += 1L
+    }
+    return false
+}
+
+/** Applies full root-locale lowercase, including Final_Sigma context. */
+@DocHidden
+public fun rootLowercase(text: String): String {
+    val characters = text.toCharArray()
+    val output = StringBuilder(text.byteLength)
+    var precededByCased = false
+    var cursor = 0L
+    while (cursor < characters.size) {
+        val character = characters[cursor]
+        val code = character.code
+        if (code == 931 && precededByCased && !casedAfter(characters, cursor + 1L))
+            output.append('\u{03C2}')
+        else if (code >= 65 && code <= 90)
+            output.append((code + 32).toChar())
+        else if (code < 128)
+            output.append(character)
+        else
+            appendCaseMapping(output, character, lowerRecords, lowerValues)
+        if (!unicodeCaseIgnorable(character)) precededByCased = unicodeCased(character)
+        cursor += 1L
+    }
+    return output.toString()
+}
+
+/** Applies full root-locale uppercase, including multi-scalar expansions. */
+@DocHidden
+public fun rootUppercase(text: String): String {
+    val output = StringBuilder(text.byteLength)
+    for (character in text) {
+        val code = character.code
+        if (code >= 97 && code <= 122)
+            output.append((code - 32).toChar())
+        else if (code < 128)
+            output.append(character)
+        else
+            appendCaseMapping(output, character, upperRecords, upperValues)
+    }
+    return output.toString()
+}
+
+/** Applies default non-Turkic full case folding. */
+@DocHidden
+public fun fullCasefold(text: String): String {
+    val output = StringBuilder(text.byteLength)
+    for (character in text) {
+        val code = character.code
+        if (code >= 65 && code <= 90)
+            output.append((code + 32).toChar())
+        else if (code < 128)
+            output.append(character)
+        else
+            appendCaseMapping(output, character, foldRecords, foldValues)
+    }
+    return output.toString()
+}

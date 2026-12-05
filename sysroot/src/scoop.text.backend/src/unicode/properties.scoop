@@ -1,0 +1,100 @@
+package scoop.text.backend
+
+import scoop.compiler.includeBytes
+
+private val unicodeProperties: Array<Byte> = includeBytes("../data/properties.bin")
+
+// Each scalar selects a 256-entry page using a uint16 page index.
+private inline fun unicodeProperty(character: Char): Int {
+    val code = character.code
+    val offset = code.shr(8L).toLong() * 2L
+    val page = unicodeProperties[offset]
+        .toUByte()
+        .toInt()
+        .or(unicodeProperties[offset + 1L].toUByte().toInt().shl(8L))
+    return unicodeTableWord(
+        unicodeProperties,
+        8704L + (page.toLong() * 256L + code.and(255).toLong()) * 4L
+    )
+}
+
+/** The Unicode version shared by this library's immutable data. */
+@DocHidden
+public fun unicodeDataVersion(): String = "18.0.0"
+
+/** Returns the canonical combining class of one Unicode scalar. */
+@DocHidden
+public fun unicodeCombiningClass(character: Char): Int = unicodeProperty(character).and(255)
+
+/** Tests the Unicode Alphabetic or Decimal_Number property. */
+@DocHidden
+public fun unicodeAlphanumeric(character: Char): Boolean = unicodeProperty(character).and(768) != 0
+
+internal fun unicodeCased(character: Char): Boolean = unicodeProperty(character).and(1024) != 0
+
+internal fun unicodeCaseIgnorable(character: Char): Boolean = unicodeProperty(character)
+    .and(2048) !=
+    0
+
+/** Unicode bidirectional classes used by IDNA label validation. */
+@DocHidden
+public enum UnicodeBidiClass {
+    LeftToRight, RightToLeft, ArabicLetter, EuropeanNumber, EuropeanSeparator,
+    EuropeanTerminator, ArabicNumber, CommonSeparator, NonspacingMark, BoundaryNeutral,
+    ParagraphSeparator, SegmentSeparator, WhiteSpace, OtherNeutral, LeftToRightEmbedding,
+    LeftToRightOverride, RightToLeftEmbedding, RightToLeftOverride, PopDirectionalFormat,
+    LeftToRightIsolate, RightToLeftIsolate, FirstStrongIsolate, PopDirectionalIsolate
+}
+
+private val bidiClasses: Array<UnicodeBidiClass> = [
+    UnicodeBidiClass.LeftToRight,
+    UnicodeBidiClass.RightToLeft,
+    UnicodeBidiClass.ArabicLetter,
+    UnicodeBidiClass.EuropeanNumber,
+    UnicodeBidiClass.EuropeanSeparator,
+    UnicodeBidiClass.EuropeanTerminator,
+    UnicodeBidiClass.ArabicNumber,
+    UnicodeBidiClass.CommonSeparator,
+    UnicodeBidiClass.NonspacingMark,
+    UnicodeBidiClass.BoundaryNeutral,
+    UnicodeBidiClass.ParagraphSeparator,
+    UnicodeBidiClass.SegmentSeparator,
+    UnicodeBidiClass.WhiteSpace,
+    UnicodeBidiClass.OtherNeutral,
+    UnicodeBidiClass.LeftToRightEmbedding,
+    UnicodeBidiClass.LeftToRightOverride,
+    UnicodeBidiClass.RightToLeftEmbedding,
+    UnicodeBidiClass.RightToLeftOverride,
+    UnicodeBidiClass.PopDirectionalFormat,
+    UnicodeBidiClass.LeftToRightIsolate,
+    UnicodeBidiClass.RightToLeftIsolate,
+    UnicodeBidiClass.FirstStrongIsolate,
+    UnicodeBidiClass.PopDirectionalIsolate
+]
+
+/** Returns a scalar's UCD bidi class, including defaults for unassigned scalars. */
+@DocHidden
+public fun unicodeBidiClass(character: Char): UnicodeBidiClass = bidiClasses[
+    unicodeProperty(character).shr(16L).and(255).toLong()
+]
+
+/** Unicode joining types used by ContextJ validation. */
+@DocHidden
+public enum UnicodeJoiningType {
+    NonJoining, JoinCausing, DualJoining, LeftJoining, RightJoining, Transparent
+}
+
+private val joiningTypes: Array<UnicodeJoiningType> = [
+    UnicodeJoiningType.NonJoining,
+    UnicodeJoiningType.JoinCausing,
+    UnicodeJoiningType.DualJoining,
+    UnicodeJoiningType.LeftJoining,
+    UnicodeJoiningType.RightJoining,
+    UnicodeJoiningType.Transparent
+]
+
+/** Returns a scalar's Unicode joining type. */
+@DocHidden
+public fun unicodeJoiningType(character: Char): UnicodeJoiningType = joiningTypes[
+    unicodeProperty(character).shr(24L).and(255).toLong()
+]

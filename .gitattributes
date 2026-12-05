@@ -1,0 +1,2 @@
+# Preserve the trailing blank line in the unmodified upstream Unicode data.
+sysroot/vendor/text_backend/unicode/SpecialCasing.txt whitespace=-blank-at-eof

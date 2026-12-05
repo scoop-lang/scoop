@@ -1,0 +1,155 @@
+package scoop.text.backend
+
+import scoop.compiler.includeBytes
+import scoop.collections.sortWith
+import scoop.comparisons.comparatorOf
+
+private val canonicalRecords: Array<Byte> = includeBytes("../data/decomposition.records.bin")
+
+private val canonicalValues: Array<Byte> = includeBytes("../data/decomposition.values.bin")
+
+private val canonicalCompositions: Array<Byte> = includeBytes("../data/composition.bin")
+
+private fun appendCanonical(output: ArrayList<Char>, character: Char) {
+    val index = character.code - 44032
+    if (index >= 0 && index < 11172) {
+        output.add((4352 + index / 588).toChar())
+        output.add((4449 + (index % 588) / 28).toChar())
+        val trailing = index % 28
+        if (trailing != 0) output.add((4519 + trailing).toChar())
+        return
+    }
+    when (unicodeMappingRecord(canonicalRecords, character.code)) {
+        case None -> output.add(character)
+
+        case Some(val record) -> {
+            val start = unicodeTableWord(canonicalRecords, record + 4L).toLong()
+            val count = unicodeTableWord(canonicalRecords, record + 8L).toLong()
+            var cursor = 0L
+            while (cursor < count) {
+                output.add(unicodeTableWord(canonicalValues, (start + cursor) * 4L).toChar())
+                cursor += 1L
+            }
+        }
+    }
+}
+
+private struct CanonicalMark(val character: Char, val order: Int)
+
+// Sort only disordered nonstarter runs, caching each combining class once.
+private fun canonicalOrder(values: ArrayList<Char>) {
+    var start = 0L
+    while (start < values.size) {
+        if (unicodeCombiningClass(values[start]) == 0) start += 1L
+        var end = start
+        var previous = 0
+        var disordered = false
+        while (end < values.size) {
+            val order = unicodeCombiningClass(values[end])
+            if (order == 0) break
+            if (order < previous) disordered = true
+            previous = order
+            end += 1L
+        }
+        if (disordered) {
+            val marks = ArrayList<CanonicalMark>(end - start)
+            var cursor = start
+            while (cursor < end) {
+                val character = values[cursor]
+                marks.add(CanonicalMark(character, unicodeCombiningClass(character)))
+                cursor += 1L
+            }
+            marks
+                .sortWith(
+                    comparatorOf<CanonicalMark> { left, right ->
+                        left.order.toLong() - right.order.toLong()
+                    }
+                )
+            cursor = 0L
+            while (cursor < marks.size) {
+                values[start + cursor] = marks[cursor].character
+                cursor += 1L
+            }
+        }
+        start = end
+    }
+}
+
+private fun composeCanonical(starter: Char, following: Char): Char? {
+    val first = starter.code
+    val second = following.code
+    val leading = first - 4352
+    val vowel = second - 4449
+    if (leading >= 0 && leading < 19 && vowel >= 0 && vowel < 21)
+        return Some((44032 + leading * 588 + vowel * 28).toChar())
+    val syllable = first - 44032
+    val trailing = second - 4519
+    if (syllable >= 0 && syllable < 11172 && syllable % 28 == 0 && trailing > 0 && trailing < 28)
+        return Some((first + trailing).toChar())
+    var low = 0L
+    var high = canonicalCompositions.size / 12L
+    while (low < high) {
+        val middle = low + (high - low) / 2L
+        val offset = middle * 12L
+        val left = unicodeTableWord(canonicalCompositions, offset)
+        val right = unicodeTableWord(canonicalCompositions, offset + 4L)
+        if (left < first || (left == first && right < second))
+            low = middle + 1L
+        else if (left > first || (left == first && right > second))
+            high = middle
+        else
+            return Some(unicodeTableWord(canonicalCompositions, offset + 8L).toChar())
+    }
+    return None
+}
+
+private fun canonicalCompose(values: ArrayList<Char>): ArrayList<Char> {
+    val output = ArrayList<Char>(values.size)
+    var starterPosition = -1L
+    var starter = '\u{0000}'
+    var previousOrder = 0
+    var cursor = 0L
+    while (cursor < values.size) {
+        val character = values[cursor]
+        val order = unicodeCombiningClass(character)
+        val combined = if (starterPosition >= 0L && (previousOrder == 0 || previousOrder < order))
+            composeCanonical(starter, character)
+        else
+            None
+        when (combined) {
+            case Some(val value) -> {
+                starter = value
+                output[starterPosition] = value
+            }
+
+            case None -> {
+                if (order == 0) {
+                    starter = character
+                    starterPosition = output.size
+                }
+                output.add(character)
+                previousOrder = order
+            }
+        }
+        cursor += 1L
+    }
+    return output
+}
+
+/** Applies complete Unicode NFC without compatibility or case folding. */
+@DocHidden
+public fun normalizeNfc(text: String): String {
+    var ascii = true
+    for (character in text) {
+        if (character.code >= 128) {
+            ascii = false;
+            break
+        }
+    }
+    if (ascii) return text
+    val decomposed = ArrayList<Char>()
+    for (character in text)
+        appendCanonical(decomposed, character)
+    canonicalOrder(decomposed)
+    return String.fromChars(canonicalCompose(decomposed))
+}

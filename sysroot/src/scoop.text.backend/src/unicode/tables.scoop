@@ -1,0 +1,23 @@
+package scoop.text.backend
+
+// All offsets refer to generated, immutable little-endian tables.
+internal inline fun unicodeTableWord(data: Array<Byte>, offset: Long): Int = data[offset]
+    .toUByte()
+    .toInt()
+    .or(data[offset + 1L].toUByte().toInt().shl(8L))
+    .or(data[offset + 2L].toUByte().toInt().shl(16L))
+    .or(data[offset + 3L].toUByte().toInt().shl(24L))
+
+internal fun unicodeMappingRecord(records: Array<Byte>, code: Int): Long? {
+    var low = 0L
+    var high = records.size / 12L
+    while (low < high) {
+        val middle = low + (high - low) / 2L
+        val offset = middle * 12L
+        val key = unicodeTableWord(records, offset)
+        if (key < code)
+            low = middle + 1L
+        else if (key > code) high = middle else return Some(offset)
+    }
+    return None
+}

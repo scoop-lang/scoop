@@ -2,7 +2,7 @@
 
 `wordBoundaries(text)` 提供不依赖字体排版的 Unicode 词片段边界。返回 Unicode 标量索引，包含 0 和末尾，空串为 `[0]`；空白和标点片段也保留。所有目标使用固定 Unicode 17.0.0 的 ICU4X dictionary segmenter，不读取进程 locale。可直接以相邻索引调用 `String.slice`，用法见 [Unicode 示例](examples/unicode.scoop)。路径／标识符额外词字符由选择组件明确合并。
 
-独立字符集转换库，依赖 core、std 和 platform，字符集转换使用固定 Rust encoding_rs 0.8.42，macOS 的 NFC 使用 Core Foundation，字符属性和完整大小写使用系统 ICU；其他目标使用 ICU4X 2.3.0。所有目标的字素分段使用 ICU4X segmenter 2.3.0，终端列宽使用 unicode-width 0.2.2，两者采用相同的 Unicode 17.0.0 数据。提供内存 codec、NFC 与增量引擎，不依赖 HTTP 或系统 locale。
+独立字符集转换库，依赖 core、std、platform 和普通 Scoop 共享 Unicode 库。NFC、字符属性和完整大小写使用 Scoop 实现及固定 Unicode 18.0.0 数据，macOS 也使用相同数据。字符集转换目前使用固定 Rust encoding_rs 0.8.42；字素／词分段仍使用 ICU4X segmenter 2.3.0，终端列宽使用 unicode-width 0.2.2，分段和列宽的当前数据版本为 17.0.0，后续随[迁移设计](../../../docs/text-backend/DESIGN.md)同步升级。提供内存 codec、NFC 与增量引擎，不依赖 HTTP 或系统 locale。
 
 ```scoop
 import scoop.charset.*
@@ -28,10 +28,10 @@ val username = normalizeNfc("Jose\u{0301}") // José
 
 `normalizeNfc(text)` 对完整 String 做 Unicode NFC，处理组合顺序、组合排除与 Hangul，返回拥有独立生命周期的字符串。它保留内嵌 NUL 和 BOM，不做兼容性折叠或大小写转换，也不隐含在 encode／decode 中执行。Basic／Digest 的 UTF-8 凭据可以先调用此函数，再编码与计算摘要。不要对流的任意分块分别调用它，因为组合字符可以跨块关联。
 
-固定后端和许可在 [Rust vendor](../../vendor/text_backend/README.md) 维护。准备过程与 IDNA 共享 `build_text_backends.py`，普通应用消费预编译 `.slib` 和目标静态库。完整合同见 [字符集规范](../../../docs/specs/SCOOP-CHARSET-SPEC.md)。
+Unicode 18 的固定输入和许可见 [Unicode vendor](../../vendor/text_backend/unicode/README.md)，普通应用通过 `scoop.text.backend.slib` 消费共享算法。剩余 Rust 操作与 IDNA 共享当前 `build_text_backends.py` 准备入口；迁移完成后退出该原生后端。完整合同见 [字符集规范](../../../docs/specs/SCOOP-CHARSET-SPEC.md)。
 
 HMOS 的 `aarch64-unknown-linux-ohos` base 包提供同目标 Rust 文本后端及 platform 资源；字符集、Unicode 和流 API 沿用上述用法。[基础库接入记录](../../../docs/harmonyos/BASE-LIBRARIES.md)包含设备和普通 HAP 的转换、Unicode 及并发验证。
 
-M61 按用户确认缩减到 43 个 canonical name，65 个旧名称及其别名退役。GB18030 年份、CJK 扩展和 Windows 单字节映射差异见编码列表；不保证严格转换可逐标量往返。名称与 NFC 输出在复制后分别交回对应后端释放；上游不可恢复 OOM／panic 终止进程，不保证转为 Scoop 异常。详见 [迁移进度](https://github.com/scoop-lang/scoop/blob/aa937c52e02120837e78c9a0c8b9572fd318e3a1/docs/milestone61/PROGRESS.md)。
+当前共有 43 个 canonical name，GB18030、CJK 扩展和 Windows 单字节映射说明见编码列表；不保证严格转换可逐标量往返。名称的 native 输出仍复制后归还后端，NFC／大小写输出使用普通 Scoop String；不可恢复分配失败沿 runtime 合同。新编码实现会按选定标准调整名称和映射，不维持历史兼容 profile，见[迁移进度](../../../docs/text-backend/PROGRESS.md)。
 
-`graphemeBoundaries`／`graphemes` 使用扩展字素簇，公开索引仍按 Unicode 标量计数。大小写映射使用完整字符串上下文及与用户 locale 无关的根语言规则；默认完整折叠不采用 Turkic 特例。`isUnicodeAlphanumeric` 对应 Alphabetic 或 Decimal_Number，包括字母性组合符号。`unicodeScalarWidth(character, ambiguousAsWide = false)` 与 `unicodeTextWidth(text, ambiguousAsWide = false)` 显式选择模糊宽度策略，NUL／控制字符为 -1，少数符号可为 3 列；完整文本宽度处理 VS15/VS16、ZWJ、组合字符及旗帜，不应逐标量相加。空串宽度为 0；调用者负责 tab、换行、裁切及终端序列。`unicodeTerminalDataVersion()` 返回分段与宽度的固定数据版本，不代表系统大小写或 NFC 的数据版本。GNU 文本后端已全部移除。
+`graphemeBoundaries`／`graphemes` 使用扩展字素簇，公开索引仍按 Unicode 标量计数。大小写映射使用完整字符串上下文及与用户 locale 无关的根语言规则；默认完整折叠不采用 Turkic 特例。`isUnicodeAlphanumeric` 对应 Alphabetic 或 Decimal_Number，包括字母性组合符号。`unicodeScalarWidth(character, ambiguousAsWide = false)` 与 `unicodeTextWidth(text, ambiguousAsWide = false)` 显式选择模糊宽度策略，NUL／控制字符为 -1，少数符号可为 3 列；完整文本宽度处理 VS15/VS16、ZWJ、组合字符及旗帜，不应逐标量相加。空串宽度为 0；调用者负责 tab、换行、裁切及终端序列。`unicodeTerminalDataVersion()` 返回分段与宽度的数据版本；NFC、大小写和 Alnum 当前为 Unicode 18.0.0。
