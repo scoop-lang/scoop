@@ -145,7 +145,7 @@ fn repeated_literals_get_separate_constants_deterministically() {
                 args: vec![hir::Expr {
                     kind: hir::ExprKind::StringLiteral {
                         value: "hello, world".to_string(),
-                        owner: hir::StringConstantOwner::CurrentDefinition,
+                        owner: hir::ConstantObjectOwner::CurrentDefinition,
                     },
                     ty: string,
                     span: SPAN,

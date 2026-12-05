@@ -176,6 +176,12 @@ Darwin 完整 CLI 选择覆盖 4310 项，按每项最后一次明确验证汇�
 
 Darwin／Linux 均通过格式检查与 workspace lint，各通过 138 项定向 Rust 测试（86 项接口／缓存／ABI／分配／写屏障检查、5 项 linker、47 项协议）。Linux 的 linker 组合以 ELF 动态库更新用例替代 Darwin 专有符号用例。两平台额外通过 env 与 includeDir 跨 Cone fixture，共各 3 个变体、12 个进程步骤，包含 debug moving GC。使用仓库外单独准备的 core／std 与 runtime，原始日志和报告不入库。本轮没有重跑完整测试套件，之前完整 CLI 的其他失败状态不变；收尾在 Cargo 构建锁内清理约 4.46 GiB 本地增量缓存。
 
+## includeBytes 常量补齐（2026-12-06）
+
+`const val data: Array<Byte> = includeBytes("data.bin")` 已接通本地与跨 Cone 常量值通路，保留完整八位数据、实际数组类型与既有常量对象 owner；泛型／默认模板携带静态字节，不重新读取定义处资源。MIR／LIR 复用既有 immortal 数组，无运行期初始化 getter 或数组分配；普通数组构造的 const 边界保持。HIR `cross-cone-interface` 升至 96，runtime ABI 不变，配套系统库重新准备。同步编程参考与 compiler-inputs 示例。
+
+本机 macOS ARM64、LLVM 22.1.8：workspace lint 通过；HIR、HIR lowering、MIR lowering、LIR lowering、slib 共 3,705 项 Rust 测试通过。定义处跨 Cone fixture 的 release／debug moving GC 两个变体、8 个进程步骤通过，覆盖 const、ordinary val、泛型、默认参数、完整字节与发布后输入变化。实际 compiler-inputs 示例运行通过。原始日志保存在仓库外，未运行其他平台或完整 CLI fixture 套件。
+
 ## 范围调整
 
 2026-10-29：按用户要求停止继续扩展常量及常量表达式，撤回尚未提交的常量 Elvis／when 接线与实现方案。已提交的聚合值通路和 env 实现保留；新的常量控制表达式、通用常量能力及合并优化改由后续专项处理，不再作为本轮交付门槛。include 系列继续要求在编译期完成读取并将静态数据嵌入产物，输入参数复用已实现的常量表达式集合。

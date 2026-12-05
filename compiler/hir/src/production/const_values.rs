@@ -100,6 +100,7 @@ fn canonical_value(value: crate::HirConstantImage) -> Option<crate::CanonicalVal
     use crate::{CanonicalValueConstantV1 as C, HirConstantImage as H};
     Some(match value {
         H::Unit => C::Unit,
+        H::ByteArray(bytes) => C::ByteArray(bytes),
         H::Tuple(elements) => C::Tuple(
             elements
                 .into_iter()

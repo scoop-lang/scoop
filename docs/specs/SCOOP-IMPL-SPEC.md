@@ -902,11 +902,11 @@ bridge unit 是与 producer 无关的 recipe identity；实际 atom 使用 produ
 | 位置 / namespace | section 与 major |
 | --- | --- |
 | Manifest / `org.scoop-lang.manifest` | 无必需 section；按需保存 `test-directory/1` |
-| HIR / `org.scoop-lang.hir` | `identity-foundation/11`、`core-bootstrap-interface/23`、`cross-cone-interface/95`、`cross-cone-type-semantics/32` |
+| HIR / `org.scoop-lang.hir` | `identity-foundation/11`、`core-bootstrap-interface/23`、`cross-cone-interface/96`、`cross-cone-type-semantics/32` |
 | MIR / `org.scoop-lang.mir` | `identity-foundation/12`、`core-bootstrap-bridge/4`、`cross-cone-param-free-bridge/2`、`cross-cone-type-bridge/22` |
 | LIR / `org.scoop-lang.lir` | `identity-foundation/17`、`cross-cone-param-free-bridge/3`、`cross-cone-layout-abi/21`、`cone-production/18`、`link-identity-closure/22`、`link-support/1` |
 
-struct 的 HIR 源形状、MIR 类型表示和 LIR 精确布局分别由 cross-cone-interface/95、cross-cone-type-bridge/22 和 cross-cone-layout-abi/21 编码。三处均记录字段和布局约定。固定形状的物理摘要据此计算。旧 section 由现有 capability 版本检查识别，系统库与依赖它们的消费者一同重建。
+struct 的 HIR 源形状、MIR 类型表示和 LIR 精确布局分别由 cross-cone-interface/96、cross-cone-type-bridge/22 和 cross-cone-layout-abi/21 编码。三处均记录字段和布局约定。固定形状的物理摘要据此计算。旧 section 由现有 capability 版本检查识别，系统库与依赖它们的消费者一同重建。
 
 本次原生函数指针调用演进采用上述 profile：HIR foundation 保存带模式的 exact/signature type key，core bootstrap 保存两个实际 intrinsic family 及转换，cross-cone interface/type-semantics 保存调用、转换与 TypeInfo；MIR 保存动态 native callee；LIR foundation/layout 保存 pointer destination 和完整 C ABI plan。旧 profile 按通常版本规则拒绝并重建，不从缺省字段把旧 `FunPtr` 猜成 NativeSafe，也不协商或混用两套类型身份。callable intrinsic tag 30 保留 main 的 `ThrowablePrintStackTrace`；`CompileEnv` 使用 tag 34，`IncludeStr`／`IncludeBytes`／`IncludeDir` 保持 31／32／33。
 
@@ -1770,6 +1770,8 @@ Unit 与 tuple 的静态初值沿同一数据通路保存。完整存储类型�
 const property 的本地值与静态初值共用 HirConstantImage，完整 property／表达式类型提供递归元素类型。读取常量只物化普通 literal、StructConstruct 或 VariantConstruct，不经过 StructInit 或任何源码 constructor。跨 Cone 的聚合常量使用独立于注解标量的 canonical 值结构；标量沿用原表示，聚合项按完整 property signature 的字段类型解释，enum 另保留实际 typed variant identity。共享接口仅保存该常量事实，消费方不重放其 initializer。类型／字段匹配在实际物化边界检查，保留格式、typed 引用和 property 接口闭包检查；不在 meta crate 中保留仅供测试调用的语义重放 authority。常量中的多个 String 使用 property identity 与元素序号区分，避免将不同字段错误合并。
 
 聚合 const 值将 `cross-cone-interface` 升至 82：canonical const value 的标量 tag 1～5 不变，Unit／tuple／struct／enum 分别使用 tag 6／7／8／9；默认模板的 String owner 增加 tag 3，保存 property identity 与元素序号。其他 section 和 runtime ABI 保持不变；旧 HIR section 及依赖它的产物需要重建，不提供兼容 reader。
+
+`includeBytes` 的 const property 沿同一常量值通路保存完整 byte string，canonical const value 使用 tag 10；读取时保留常量对象 owner，默认／泛型表达式使用 tag 81 保存字节与 owner。String 与字节数组共用已有 property identity／元素序号规则，MIR、LIR 复用既有 immortal 字节数组表示。该补齐将 `cross-cone-interface` 升至 96；配套编译器和系统库按常规依赖更新重建，runtime ABI 不变。
 
 `env` 的 `compile_env` intrinsic 使用 callable intrinsic sum 的 tag 34，无额外 payload；完整签名仍由普通 callable declaration 保存。此编码对应 `cross-cone-interface/87`，不改变固定 core bootstrap protocol 或 runtime ABI。
 

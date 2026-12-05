@@ -102,7 +102,7 @@ impl Lowerer {
         hir::Expr {
             kind: ExprKind::StringLiteral {
                 value: value.into(),
-                owner: hir::StringConstantOwner::CurrentDefinition,
+                owner: hir::ConstantObjectOwner::CurrentDefinition,
             },
             ty: self.string,
             span,

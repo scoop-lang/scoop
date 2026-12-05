@@ -326,10 +326,12 @@ pub(super) fn lower_constant_image(
             lir::LirConstantImage::Integer(lir::LirIntegerConstant::Signed32(*value as u32))
         }
         mir::MirConstantImage::Boolean(value) => lir::LirConstantImage::Bool(*value),
-        mir::MirConstantImage::String(string) => lir::LirConstantImage::GlobalPointer {
-            global: string_globals[string],
-            kind: lir::PointerKind::Managed,
-        },
+        mir::MirConstantImage::String(string) | mir::MirConstantImage::Array(string) => {
+            lir::LirConstantImage::GlobalPointer {
+                global: string_globals[string],
+                kind: lir::PointerKind::Managed,
+            }
+        }
         mir::MirConstantImage::PointerNull(kind) => {
             lir::LirConstantImage::NullPointer(match kind {
                 mir::MirPointerNull::Data => lir::PointerKind::Raw,

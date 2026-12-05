@@ -39,6 +39,9 @@ impl Serialize for BodyJson<'_, hir::DefaultExpressionKindV1> {
             ByteArrayLiteral(bytes) => {
                 object!(serializer, {"kind": "byteArrayLiteral", "bytes": bytes})
             }
+            ByteArrayConstant { bytes, owner } => {
+                object!(serializer, {"kind": "byteArrayConstant", "bytes": bytes, "owner": QueryJson(owner)})
+            }
             StringLiteral { value, owner } => {
                 object!(serializer, {"kind": "stringLiteral", "value": value, "owner": QueryJson(owner)})
             }
@@ -373,16 +376,16 @@ impl Serialize for QueryJson<'_, hir::ContextDiagnostic> {
     }
 }
 
-impl Serialize for QueryJson<'_, hir::DefaultStringOwnerV1> {
+impl Serialize for QueryJson<'_, hir::DefaultObjectOwnerV1> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self.0 {
-            hir::DefaultStringOwnerV1::CurrentInstantiation => {
+            hir::DefaultObjectOwnerV1::CurrentInstantiation => {
                 object!(serializer, {"kind": "currentInstantiation"})
             }
-            hir::DefaultStringOwnerV1::Property(property) => {
+            hir::DefaultObjectOwnerV1::Property(property) => {
                 object!(serializer, {"kind": "property", "property": Reference::from(*property)})
             }
-            hir::DefaultStringOwnerV1::PropertyElement { property, ordinal } => {
+            hir::DefaultObjectOwnerV1::PropertyElement { property, ordinal } => {
                 object!(serializer, {"kind": "propertyElement", "property": Reference::from(*property), "ordinal": ordinal})
             }
         }

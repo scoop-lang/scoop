@@ -72,6 +72,7 @@ fun greeting(name: String?): String =
 
 先查 `language/compiler-inputs`，按显示路径保存项目及资源。core 的 `scoop.compiler` 不进入默认 prelude，需显式导入 includeStr、includeBytes、includeDir 或 env。
 - includeStr 返回严格 UTF-8 的 String；includeBytes 返回不可变 `Array<Byte>`；includeDir 返回 EmbeddedDir，files 中每项含 path 和 bytes，按相对路径排序，下标查询返回 `Array<Byte>?`。
+- 固定字节资源可声明为 top-level／object／companion 中的 `const val data: Array<Byte> = includeBytes("data.bin")`；引用和跨 Cone 消费直接使用静态数据，普通数组构造仍不是 const 表达式。
 - 路径相对调用所在源码目录，目标和全部 symlink 解析后的目标都须留在定义 Cone 内。includeDir 对每一项执行检查，include／exclude 不绕过边界检查；glob 使用 `/` 和区分大小写的完整相对路径，`**/*.txt` 包括根目录文件。
 - env 返回 `Option<String>`，仅接受以区分大小写的 `SCOOP_` 开头的名称。缺失为 None、空值为 `Some("")`；读取定义 Cone 编译时的宿主环境，运行期改变环境不改变嵌入值。
 - 输入必须编译期可确定；普通局部 val、函数形参或运行期数组不合法。include／exclude 使用常量 String 数组字面量。`val version = env("SCOOP_VERSION") ?: "dev"` 合法；不把尚未实现的常量 Elvis／when 当作路径计算或 const 初始化能力。

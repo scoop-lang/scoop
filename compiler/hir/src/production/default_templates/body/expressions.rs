@@ -4,8 +4,8 @@ mod calls;
 mod support;
 
 use crate::{
-    CanonicalBooleanV1, DefaultExpressionKindV1, DefaultExpressionV1, DefaultStringOwnerV1, Expr,
-    ExprKind, StringConstantOwner,
+    CanonicalBooleanV1, ConstantObjectOwner, DefaultExpressionKindV1, DefaultExpressionV1,
+    DefaultObjectOwnerV1, Expr, ExprKind,
 };
 
 use super::BodyProjection;
@@ -61,20 +61,39 @@ impl BodyProjection<'_, '_> {
             ExprKind::ByteArrayLiteral(value) => {
                 DefaultExpressionKindV1::ByteArrayLiteral(value.clone())
             }
+            ExprKind::ByteArrayConstant { bytes, owner } => {
+                DefaultExpressionKindV1::ByteArrayConstant {
+                    bytes: bytes.clone(),
+                    owner: match owner {
+                        ConstantObjectOwner::CurrentDefinition => {
+                            DefaultObjectOwnerV1::CurrentInstantiation
+                        }
+                        ConstantObjectOwner::Property(property) => {
+                            DefaultObjectOwnerV1::Property(self.entities.property_id(*property)?)
+                        }
+                        ConstantObjectOwner::PropertyElement { property, ordinal } => {
+                            DefaultObjectOwnerV1::PropertyElement {
+                                property: self.entities.property_id(*property)?,
+                                ordinal: *ordinal,
+                            }
+                        }
+                    },
+                }
+            }
             ExprKind::EmbeddedFileArrayLiteral(value) => {
                 DefaultExpressionKindV1::EmbeddedFileArrayLiteral(value.clone())
             }
             ExprKind::StringLiteral { value, owner } => DefaultExpressionKindV1::StringLiteral {
                 value: value.clone(),
                 owner: match owner {
-                    StringConstantOwner::CurrentDefinition => {
-                        DefaultStringOwnerV1::CurrentInstantiation
+                    ConstantObjectOwner::CurrentDefinition => {
+                        DefaultObjectOwnerV1::CurrentInstantiation
                     }
-                    StringConstantOwner::Property(property) => {
-                        DefaultStringOwnerV1::Property(self.entities.property_id(*property)?)
+                    ConstantObjectOwner::Property(property) => {
+                        DefaultObjectOwnerV1::Property(self.entities.property_id(*property)?)
                     }
-                    StringConstantOwner::PropertyElement { property, ordinal } => {
-                        DefaultStringOwnerV1::PropertyElement {
+                    ConstantObjectOwner::PropertyElement { property, ordinal } => {
+                        DefaultObjectOwnerV1::PropertyElement {
                             property: self.entities.property_id(*property)?,
                             ordinal: *ordinal,
                         }

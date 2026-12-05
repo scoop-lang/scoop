@@ -82,6 +82,7 @@ impl Serialize for QueryJson<'_, scoop_hir::CanonicalValueConstantV1> {
         use scoop_hir::CanonicalValueConstantV1 as C;
         match self.0 {
             C::Scalar(value) => QueryJson(value).serialize(serializer),
+            C::ByteArray(bytes) => object!(serializer, {"kind": "byteArray", "bytes": bytes}),
             C::Unit => object!(serializer, { "kind": "unit" }),
             C::Tuple(elements) => {
                 object!(serializer, { "kind": "tuple", "elements": elements.iter().map(QueryJson).collect::<Vec<_>>() })
