@@ -225,6 +225,21 @@ def composition_pairs(decompositions, exclusions):
     return result
 
 
+def apply_normalization_properties(properties, path):
+    values = {"Y": 0, "N": 1, "M": 2}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        content = line.split("#", 1)[0].strip()
+        if not content:
+            continue
+        fields = [field.strip() for field in content.split(";")]
+        if fields[1] != "NFC_QC":
+            continue
+        value = values[fields[2]] << 12
+        start, end = code_range(fields[0])
+        for code in range(start, end):
+            properties[code] = (properties[code] & ~0x3000) | value
+
+
 def generate_unicode(source: Path, output: Path):
     if VERSION not in (source / "ReadMe.txt").read_text(encoding="utf-8"):
         raise ValueError(f"expected Unicode {VERSION} UCD")
@@ -259,6 +274,12 @@ def generate_unicode(source: Path, output: Path):
         if name == "Full_Composition_Exclusion":
             exclusions.update(range(start, end))
     pairs = composition_pairs(decompositions, exclusions)
+    apply_normalization_properties(properties, source / "DerivedNormalizationProps.txt")
+    for code in decompositions:
+        properties[code] |= 0x4000
+    for code, sequence in folding.items():
+        if sequence != (code,):
+            properties[code] |= 0x8000
     output.mkdir(parents=True, exist_ok=True)
     (output / "properties.bin").write_bytes(pack_properties(properties))
     for name, mapping in (

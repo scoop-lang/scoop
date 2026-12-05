@@ -124,6 +124,14 @@ GC 分配只记录 Scoop heap，原后端的 Rust／CF／ICU native 分配不在
 
 原字符集 36 项 release 测试通过；最终扫描核的 5 项宽度测试通过，包括 216 条完整上游回归和 3,963 条 Emoji 18 向量。动态构造 String 的 moving／minor GC 专项通过，验证字节借用、正常返回与控制字符路径；生成器 12 项测试通过。基准工具补齐七个公共 API 消费者，支持两套配套工具链先构建、后交替测量并核对 checksum。原始 profile、输入、测量和日志位于仓库外 `scoop-work/text-backend-optimization`。NFC／casefold、IDNA、分词和静态表体积继续优化。
 
+## 性能优化：NFC 与完整大小写（2026-12-06）
+
+共享属性页加入 UCD NFC_QC、规范分解和非恒等 full casefold 映射存在位。已 NFC 且 CCC 有序的 String 直接复用；其他输入保留完整分解、稳定重排与组合规则。内部规范化数组改为 Char／CCC 值记录，CCC 只查一次，组合直接覆盖已消费前缀并写入 StringBuilder。大小写与规范化在字符串借用内共用私有 UTF-8 标量解码，去掉迭代器和额外字符快照；映射表用 `includeBytes` 常量。
+
+相同消费者、预热和五轮交替新进程，casefold 后 NFC 的 Scoop 优化前／后为 **199.24／67.81 ms**，约快 **2.94 倍**；GC 分配为 **34.84／26.17 MiB**，减少约 25%。同轮旧后端为 **54.67 ms**，仍有约 24% 的耗时差距。共享 NFC 更新使同一 IDNA 负载降至 **73.01 ms**；此时尚未改标签扫描和属性查询，旧后端为 60.28 ms。
+
+Unicode 18 官方 NFC 全部 20,171 条、100,855 个关系及 1,606 条 C／F 映射通过；原 5 项共享库测试与新增动态 String moving／minor GC 专项通过。生成器 13 项测试、charset 3 项规范化组合和 IDNA 17 项测试通过，包含 6,394 条 IdnaTestV2、ContextJ／Bidi 及规范 A-label 检查。属性表增加 3,072 字节，公共 API 与 Unicode 18 基线保持。日志、语料计量和各轮 JSON 留在仓库外 `text-backend-optimization`；继续处理 IDNA、分词、数组访问和静态表选择。
+
 ## 环境和范围
 
 本地验证使用 macOS ARM64、配套安装的 Scoop 工具链和预编译 sysroot。纯 Scoop 迁移只要求本地验证；不执行跨平台矩阵。依赖下载使用用户指定代理，复用 `~/repos/scoop-dep`，固定标准数据和采用的参考源码保留为维护输入，退役 Cargo 归档已清理。

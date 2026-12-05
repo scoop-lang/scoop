@@ -183,6 +183,8 @@ source origin 记录失败单元的起点，包含产生该标量前的状态转
 
 NFC 执行规范分解、按 CCC 稳定重排和受组合阻挡／排除规则约束的组合，覆盖 Hangul。处理完整 String，组合段可跨输入位置延长；不能把任意流块分别规范化，也不能给组合段加任意长度截断。ASCII 和已确定无变化的段可以直接复制，但不修改已发布的 String。
 
+性能路径使用 UCD `NFC_QC` 与 CCC 顺序判断已经规范化的完整 String，确认后直接复用；No／Maybe 或失序进入同一规范化算法。规范分解与 full casefold 的实际映射存在位随现有属性页生成，避免对无映射标量做二分查表。规范化缓冲使用缓存 Char／CCC 的扁平值数组，稳定重排后在原缓冲前缀组合并直接写入 StringBuilder。大小写与规范化扫描复用私有 UTF-8 标量解码，在既有字符串借用的作用域内读取，不发布额外的 UCD provider 或游标 API。
+
 完整大小写使用 UnicodeData／SpecialCasing 的 root 规则，支持多标量展开及 Final_Sigma 上下文。casefold 使用默认非 Turkic 的 full folding，不用 lowercase 代替。Alnum 为 Alphabetic 或 Decimal_Number，与现有公开定义一致。
 
 标量结果使用 `String.fromChars`／StringBuilder 构造；已由 codec 保证合法的 UTF-8 可在局部 unsafe 边界使用既有 `String.fromUtf8Unchecked`，不再重复完整 UTF-8 校验。公共 String 输入已有合法 UTF-8 保证。内嵌 NUL 和 U+FEFF 仍是普通内容。

@@ -2,10 +2,10 @@ package scoop.text.backend
 
 import scoop.compiler.includeBytes
 
-private val unicodeProperties: Array<Byte> = includeBytes("../data/properties.bin")
+private const val unicodeProperties: Array<Byte> = includeBytes("../data/properties.bin")
 
 // Each scalar selects a 256-entry page using a uint16 page index.
-private inline fun unicodeProperty(character: Char): Int {
+internal inline fun unicodeScalarProperties(character: Char): Int {
     val code = character.code
     val offset = code.shr(8L).toLong() * 2L
     val page = unicodeProperties[offset]
@@ -24,15 +24,19 @@ public fun unicodeDataVersion(): String = "18.0.0"
 
 /** Returns the canonical combining class of one Unicode scalar. */
 @DocHidden
-public fun unicodeCombiningClass(character: Char): Int = unicodeProperty(character).and(255)
+public fun unicodeCombiningClass(character: Char): Int = unicodeScalarProperties(character).and(255)
 
 /** Tests the Unicode Alphabetic or Decimal_Number property. */
 @DocHidden
-public fun unicodeAlphanumeric(character: Char): Boolean = unicodeProperty(character).and(768) != 0
+public fun unicodeAlphanumeric(character: Char): Boolean = unicodeScalarProperties(character)
+    .and(768) !=
+    0
 
-internal fun unicodeCased(character: Char): Boolean = unicodeProperty(character).and(1024) != 0
+internal fun unicodeCased(character: Char): Boolean = unicodeScalarProperties(character)
+    .and(1024) !=
+    0
 
-internal fun unicodeCaseIgnorable(character: Char): Boolean = unicodeProperty(character)
+internal fun unicodeCaseIgnorable(character: Char): Boolean = unicodeScalarProperties(character)
     .and(2048) !=
     0
 
@@ -75,7 +79,7 @@ private val bidiClasses: Array<UnicodeBidiClass> = [
 /** Returns a scalar's UCD bidi class, including defaults for unassigned scalars. */
 @DocHidden
 public fun unicodeBidiClass(character: Char): UnicodeBidiClass = bidiClasses[
-    unicodeProperty(character).shr(16L).and(255).toLong()
+    unicodeScalarProperties(character).shr(16L).and(255).toLong()
 ]
 
 /** Unicode joining types used by ContextJ validation. */
@@ -96,5 +100,5 @@ private val joiningTypes: Array<UnicodeJoiningType> = [
 /** Returns a scalar's Unicode joining type. */
 @DocHidden
 public fun unicodeJoiningType(character: Char): UnicodeJoiningType = joiningTypes[
-    unicodeProperty(character).shr(24L).and(255).toLong()
+    unicodeScalarProperties(character).shr(24L).and(255).toLong()
 ]

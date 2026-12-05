@@ -2,17 +2,21 @@ package scoop.text.backend
 
 import scoop.compiler.includeBytes
 
-private val lowerRecords: Array<Byte> = includeBytes("../data/lowercase.records.bin")
+private const val lowerRecords: Array<Byte> = includeBytes("../data/lowercase.records.bin")
 
-private val lowerValues: Array<Byte> = includeBytes("../data/lowercase.values.bin")
+private const val lowerValues: Array<Byte> = includeBytes("../data/lowercase.values.bin")
 
-private val upperRecords: Array<Byte> = includeBytes("../data/uppercase.records.bin")
+private const val upperRecords: Array<Byte> = includeBytes("../data/uppercase.records.bin")
 
-private val upperValues: Array<Byte> = includeBytes("../data/uppercase.values.bin")
+private const val upperValues: Array<Byte> = includeBytes("../data/uppercase.values.bin")
 
-private val foldRecords: Array<Byte> = includeBytes("../data/casefold.records.bin")
+private const val foldRecords: Array<Byte> = includeBytes("../data/casefold.records.bin")
 
-private val foldValues: Array<Byte> = includeBytes("../data/casefold.values.bin")
+private const val foldValues: Array<Byte> = includeBytes("../data/casefold.values.bin")
+
+private enum RootCaseMode {
+    Lower, Upper, Fold
+}
 
 private fun appendCaseMapping(
     output: StringBuilder,
@@ -35,68 +39,105 @@ private fun appendCaseMapping(
     }
 }
 
-private fun casedAfter(characters: Array<Char>, start: Long): Boolean {
+@Unsafe
+private fun casedAfter(bytes: Ptr<UInt8>, length: Long, start: Long): Boolean {
     var cursor = start
-    while (cursor < characters.size) {
-        val character = characters[cursor]
-        if (!unicodeCaseIgnorable(character)) return unicodeCased(character)
-        cursor += 1L
+    while (cursor < length) {
+        val(code, next) = unicodeScalarAt(bytes, cursor)
+        val properties = unicodeScalarProperties(code.toChar())
+        if ((properties and 2048) == 0) return (properties and 1024) != 0
+        cursor = next
     }
     return false
+}
+
+@Unsafe
+private fun mapCaseBytes(bytes: Ptr<UInt8>, length: Long, mode: RootCaseMode): String {
+    val records = when (mode) {
+        case RootCaseMode.Lower -> lowerRecords
+        case RootCaseMode.Upper -> upperRecords
+        case RootCaseMode.Fold -> foldRecords
+    }
+    val values = when (mode) {
+        case RootCaseMode.Lower -> lowerValues
+        case RootCaseMode.Upper -> upperValues
+        case RootCaseMode.Fold -> foldValues
+    }
+    val firstAscii = if (mode == RootCaseMode.Upper) 97 else 65
+    val lastAscii = firstAscii + 25
+    val asciiDelta = if (mode == RootCaseMode.Upper) -32 else 32
+    val output = StringBuilder(length)
+    var precededByCased = false
+    var cursor = 0L
+    while (cursor < length) {
+        val(code, next) = unicodeScalarAt(bytes, cursor)
+        val character = code.toChar()
+        val properties = if (mode == RootCaseMode.Lower || code >= 128)
+            unicodeScalarProperties(character)
+        else
+            0
+        if (mode ==
+            RootCaseMode.Lower &&
+            code ==
+            931 &&
+            precededByCased &&
+            !casedAfter(bytes, length, next)
+        )
+            output.append('\u{03C2}')
+        else if (code >= firstAscii && code <= lastAscii)
+            output.append((code + asciiDelta).toChar())
+        else if (code < 128 || (mode == RootCaseMode.Fold && (properties and 0x8000) == 0))
+            output.append(character)
+        else
+            appendCaseMapping(output, character, records, values)
+        if (mode == RootCaseMode.Lower && (properties and 2048) == 0)
+            precededByCased = (properties and 1024) != 0
+        cursor = next
+    }
+    return output.toString()
 }
 
 /** Applies full root-locale lowercase, including Final_Sigma context. */
 @DocHidden
 public fun rootLowercase(text: String): String {
-    val characters = text.toCharArray()
-    val output = StringBuilder(text.byteLength)
-    var precededByCased = false
-    var cursor = 0L
-    while (cursor < characters.size) {
-        val character = characters[cursor]
-        val code = character.code
-        if (code == 931 && precededByCased && !casedAfter(characters, cursor + 1L))
-            output.append('\u{03C2}')
-        else if (code >= 65 && code <= 90)
-            output.append((code + 32).toChar())
-        else if (code < 128)
-            output.append(character)
-        else
-            appendCaseMapping(output, character, lowerRecords, lowerValues)
-        if (!unicodeCaseIgnorable(character)) precededByCased = unicodeCased(character)
-        cursor += 1L
+    @Unsafe {
+        return text
+            .withUtf8Bytes<String>(
+                fun(bytes: Ptr<UInt8>, length: Long): String {
+                    @Unsafe {
+                        return mapCaseBytes(bytes, length, RootCaseMode.Lower)
+                    }
+                }
+            )
     }
-    return output.toString()
 }
 
 /** Applies full root-locale uppercase, including multi-scalar expansions. */
 @DocHidden
 public fun rootUppercase(text: String): String {
-    val output = StringBuilder(text.byteLength)
-    for (character in text) {
-        val code = character.code
-        if (code >= 97 && code <= 122)
-            output.append((code - 32).toChar())
-        else if (code < 128)
-            output.append(character)
-        else
-            appendCaseMapping(output, character, upperRecords, upperValues)
+    @Unsafe {
+        return text
+            .withUtf8Bytes<String>(
+                fun(bytes: Ptr<UInt8>, length: Long): String {
+                    @Unsafe {
+                        return mapCaseBytes(bytes, length, RootCaseMode.Upper)
+                    }
+                }
+            )
     }
-    return output.toString()
 }
 
 /** Applies default non-Turkic full case folding. */
 @DocHidden
 public fun fullCasefold(text: String): String {
-    val output = StringBuilder(text.byteLength)
-    for (character in text) {
-        val code = character.code
-        if (code >= 65 && code <= 90)
-            output.append((code + 32).toChar())
-        else if (code < 128)
-            output.append(character)
-        else
-            appendCaseMapping(output, character, foldRecords, foldValues)
+    @Unsafe {
+        return text
+            .withUtf8Bytes<String>(
+                fun(bytes: Ptr<UInt8>, length: Long): String {
+                    @Unsafe {
+                        return mapCaseBytes(bytes, length, RootCaseMode.Fold)
+                    }
+                }
+            )
     }
-    return output.toString()
 }

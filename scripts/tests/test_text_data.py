@@ -13,6 +13,7 @@ from text_data.idna import conformance_records, escaped_column
 from text_data.literals import byte_literals, byte_pages, numeric_tables, rust_string
 from text_data.unicode import (
     apply_enum,
+    apply_normalization_properties,
     composition_pairs,
     flatten_decompositions,
     pack_mapping,
@@ -21,6 +22,17 @@ from text_data.unicode import (
 
 
 class UnicodeTableTests(unittest.TestCase):
+    def test_nfc_quick_check_preserves_other_fields_and_uses_default_yes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary) / "DerivedNormalizationProps.txt"
+            source.write_text(
+                "# @missing: 0000..0003; NFC_QC; Y\n"
+                "0000..0001; NFC_QC; N\n0002; NFC_QC; M\n0003; NFD_QC; N\n"
+            )
+            properties = [0x10101, 0x20202, 0x30303, 0x40404]
+            apply_normalization_properties(properties, source)
+            self.assertEqual([0x11101, 0x21202, 0x32303, 0x40404], properties)
+
     def test_decomposition_flattens_recursion_and_hangul(self):
         self.assertEqual(
             {0xC5: (0x41, 0x30A), 0x212B: (0x41, 0x30A), 0x1234: (0x1100, 0x1161, 0x11A8)},

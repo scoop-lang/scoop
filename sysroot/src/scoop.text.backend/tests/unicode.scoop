@@ -60,4 +60,17 @@ private class UnicodeTextTests {
         assertTrue(unicodeJoiningType('\u{0301}') == UnicodeJoiningType.Transparent)
         assertTrue(unicodeJoiningType('\u{0640}') == UnicodeJoiningType.JoinCausing)
     }
+
+    @Test
+    fun `borrowed Unicode scans preserve managed strings through collections`() {
+        val input = String
+            .fromChars(['Σ', ' ', 'A', 'ß', ' ', 'e', '\u{0301}', ' ', '👩', '\u{200D}', '🔬'])
+        gcCollect()
+        val folded = fullCasefold(input)
+        val normalized = normalizeNfc(folded)
+        gcCollect()
+        assertEquals("σ ass e\u{0301} 👩‍🔬", folded)
+        assertEquals("σ ass é 👩‍🔬", normalized)
+        assertEquals("Σ Aß e\u{0301} 👩‍🔬", input)
+    }
 }
