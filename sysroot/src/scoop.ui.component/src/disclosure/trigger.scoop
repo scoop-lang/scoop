@@ -95,37 +95,55 @@ private class DisclosureArrowProps(
 private class DisclosureArrow(
     private val props: Props<DisclosureArrowProps>,
     scope: ComponentScope
-): Element<Unit>(scope) {
+) : Element<Unit>(scope) {
+    private val pixels = StaticIcon()
     private var outline: SvgDocument? = None
     public override fun onMount() {
         outline = Some(scope.resource { SvgDocument.parse(chevronDown.source) })
     }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
         Unit
-    > =
-        LayoutResult(
-            LayoutMetrics(constraints.constrain(Size(props.value.size, props.value.size))),
-            Unit
-        )
+    > = LayoutResult(
+        LayoutMetrics(constraints.constrain(Size(props.value.size, props.value.size))),
+        Unit
+    )
     public override fun scene(context: SceneContext, measured: Unit) {
         val input = props.value
         val size = context.size
         val side = min(size.width, size.height)
         val angle = disclosureProgress(input.presence, input.open) * PI
-        context.draw {
-            paint -> paint.canvas.withState {
-                canvas ->
-                canvas.translate(size.width / 2.0, size.height / 2.0)
-                canvas.rotate(angle)
-                canvas.scale(side / 24.0, side / 24.0)
-                canvas.translate(-12.0, -12.0)
-                canvas.drawSvg(
-                    outline!!,
-                    Rect(0.0, 0.0, 24.0, 24.0),
-                    SvgDrawOptions(currentColor = Some(input.color))
-                )
-            }
+        if (angle == 0.0 || angle == PI) {
+            val bounds = Rect((size.width - side) / 2.0, (size.height - side) / 2.0, side, side)
+            context
+                .draw { paint ->
+                    pixels
+                        .draw(
+                            paint, chevronDown, outline!!, bounds, input.color,
+                            orientation = if (angle == 0.0)
+                                IconOrientation.Forward
+                            else
+                                IconOrientation.Reverse
+                        )
+                }
+            return
         }
+        context
+            .draw { paint ->
+                paint
+                    .canvas
+                    .withState { canvas ->
+                        canvas.translate(size.width / 2.0, size.height / 2.0)
+                        canvas.rotate(angle)
+                        canvas.scale(side / 24.0, side / 24.0)
+                        canvas.translate(-12.0, -12.0)
+                        canvas
+                            .drawSvg(
+                                outline!!,
+                                Rect(0.0, 0.0, 24.0, 24.0),
+                                SvgDrawOptions(currentColor = Some(input.color))
+                            )
+                    }
+            }
     }
 }
 

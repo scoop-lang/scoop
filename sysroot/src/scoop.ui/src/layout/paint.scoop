@@ -1,6 +1,8 @@
 package scoop.ui
 
 import scoop.graphics.Canvas
+import scoop.graphics.Rect
+import scoop.graphics.native.RasterPlacement
 import scoop.graphics.Size
 import scoop.platform.time.MonotonicInstant
 
@@ -25,6 +27,26 @@ public class PaintContext internal constructor(
         checkActive()
         observeFrameTime()
         return sample
+    }
+    /** Draws a shared stable appearance when the final target can reproduce its pixels. */
+    public fun tryDrawSharedImage(
+        key: SharedImageKey,
+        bounds: Rect,
+        index: Long,
+        count: Long,
+        canCreate: (RasterPlacement) -> Boolean = { _ -> true },
+        drawVariant: (Canvas, Long) -> Unit
+    ): Boolean {
+        checkActive()
+        borrowed = true
+        try {
+            return root
+                .host
+                .sharedImages()
+                .draw(target, key, bounds, index, count, canCreate, drawVariant)
+        } finally {
+            borrowed = false
+        }
     }
     private fun checkActive() {
         root.checkThread()

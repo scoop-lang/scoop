@@ -1,6 +1,8 @@
 #include "graphics.h"
 #include "include/codec/SkCodec.h"
+#include "include/codec/SkJpegDecoder.h"
 #include "include/codec/SkPixmapUtils.h"
+#include "include/codec/SkPngDecoder.h"
 #include "include/core/SkBitmap.h"
 #include "include/core/SkPixmap.h"
 #include "include/effects/SkGradient.h"
@@ -140,16 +142,19 @@ SGImage *scoop_graphics_image_rgba(int32_t width, int32_t height,
 }
 SGImage *scoop_graphics_image_decode(const uint8_t *bytes, int64_t count) {
   try {
+    const SkCodecs::Decoder decoders[] = {SkPngDecoder::Decoder(),
+                                          SkJpegDecoder::Decoder()};
     auto codec = SkCodec::MakeFromData(
-        SkData::MakeWithCopy(bytes, (size_t)count));
+        SkData::MakeWithCopy(bytes, (size_t)count), decoders);
     if (!codec)
       return nullptr;
     auto info = codec->getInfo();
     if (info.alphaType() == kUnpremul_SkAlphaType)
       info = info.makeAlphaType(kPremul_SkAlphaType);
     SkBitmap pixels;
-    // The lazy image generator also accepts incomplete/error-in-input results. An owned
-    // decoded Image must instead finish all pixels successfully before publishing them.
+    // The lazy image generator also accepts incomplete/error-in-input results.
+    // An owned decoded Image must instead finish all pixels successfully before
+    // publishing them.
     if (!pixels.tryAllocPixels(info) ||
         codec->getPixels(pixels.pixmap()) != SkCodec::kSuccess)
       return nullptr;
@@ -267,7 +272,8 @@ int32_t scoop_graphics_canvas_image(SGCanvas *value, SGImage *image,
 }
 int32_t scoop_graphics_canvas_image_region(SGCanvas *value, SGImage *image,
                                            SGRect source, SGRect destination,
-                                           int32_t sampling, double opacity) {
+                                           int32_t sampling, double opacity,
+                                           bool strict) {
   try {
     if (!sg_compatible(value, image->context))
       return -1;
@@ -277,7 +283,9 @@ int32_t scoop_graphics_canvas_image_region(SGCanvas *value, SGImage *image,
         image->image, sg_rect(source), sg_rect(destination),
         SkSamplingOptions(sampling ? SkFilterMode::kLinear
                                    : SkFilterMode::kNearest),
-        &paint, SkCanvas::kFast_SrcRectConstraint);
+        &paint,
+        strict ? SkCanvas::kStrict_SrcRectConstraint
+               : SkCanvas::kFast_SrcRectConstraint);
     return 1;
   } catch (...) {
     return 0;

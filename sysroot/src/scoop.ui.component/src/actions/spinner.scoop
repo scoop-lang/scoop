@@ -31,7 +31,7 @@ public class SpinnerProps public constructor(
 public class Spinner public constructor(
     private val props: Props<SpinnerProps>,
     scope: ComponentScope
-): Component(scope) {
+) : Component(scope) {
     private val themes = ThemeAccess(scope)
     public override fun onMount() {
         themes.mount(props.value.theme)
@@ -41,25 +41,27 @@ public class Spinner public constructor(
         val theme = themes.read(input.theme)
         val size = input.size ?: theme.tokens.typography.action.fontSize * 16.0 / 14.0
         val motion = theme.tokens.motion.resolve(Some(AnimationSpec.Tween(input.period)))
-        val content =
-            element(
-                SpinnerInkProps(
-                    size,
-                    input.color ?: theme.tokens.typography.action.color,
-                    input.running && size > 0.0,
-                    input.period,
-                    motion
-                ),
-                { current, mount -> SpinnerInk(current, scope = mount) }
-            )
+        val content = element(
+            SpinnerInkProps(
+                size,
+                input.color ?: theme.tokens.typography.action.color,
+                input.running && size > 0.0,
+                input.period,
+                motion
+            ),
+            { current, mount -> SpinnerInk(current, scope = mount) }
+        )
         return when (input.semantics) {
-            case Some(val options) -> semanticContent(
-                content,
-                SemanticRole.ProgressBar,
-                options.properties(readOnly = true).copy { busy = input.running || options.busy },
-                relations = options.relations,
-                reference = options.reference
-            )
+            case Some(val options) ->
+                semanticContent(
+                    content,
+                    SemanticRole.ProgressBar,
+                    options
+                        .properties(readOnly = true)
+                        .copy { busy = input.running || options.busy },
+                    relations = options.relations,
+                    reference = options.reference
+                )
             case None -> content
         }
     }
@@ -75,11 +77,11 @@ private class SpinnerInkProps(
     val motion: AnimationSpec?
 )
 
-private class SpinnerInk(private val props: Props<SpinnerInkProps>, scope: ComponentScope): Element<
-    Unit
->(scope) {
+private class SpinnerInk(private val props: Props<SpinnerInkProps>, scope: ComponentScope) :
+    Element<Unit>(scope) {
     private var previousSize: Double? = None
     private var motion: LoadingMotion? = None
+    private val pixels = StaticIcon()
     private var outline: SvgDocument? = None
     private var visible = false
     public override fun onMount() {
@@ -88,47 +90,48 @@ private class SpinnerInk(private val props: Props<SpinnerInkProps>, scope: Compo
     }
     public override fun update(): UiInvalidation {
         val value = props.value
-        motion!!.update(
-            value.running && value.color.alpha > 0.0 && panelPresent(value.motion),
-            value.period
-        )
+        motion!!
+            .update(
+                value.running && value.color.alpha > 0.0 && panelPresent(value.motion),
+                value.period
+            )
         val changed = previousSize != Some(value.size)
         previousSize = Some(value.size)
-        return if (changed)
-            UiInvalidation.Layout
-        else
-            UiInvalidation.Scene
+        return if (changed) UiInvalidation.Layout else UiInvalidation.Scene
     }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
         Unit
-    > =
-        LayoutResult(
-            LayoutMetrics(constraints.constrain(Size(props.value.size, props.value.size))),
-            Unit
-        )
+    > = LayoutResult(
+        LayoutMetrics(constraints.constrain(Size(props.value.size, props.value.size))),
+        Unit
+    )
     public override fun scene(context: SceneContext, measured: Unit) {
         val size = context.size
         val side = min(size.width, size.height)
         val angle = motion!!.phase.value * PI * 2.0
         val value = props.value
         val bounds = Rect((size.width - side) / 2.0, (size.height - side) / 2.0, side, side)
-        context.draw {
-            paint ->
-            visible = loadingVisible(paint.canvas, bounds, value.color.alpha)
-            if (visible)
-                paint.canvas.withState {
-                    canvas ->
-                    canvas.translate(size.width / 2.0, size.height / 2.0)
-                    canvas.rotate(angle)
-                    canvas.scale(side / 24.0, side / 24.0)
-                    canvas.translate(-12.0, -12.0)
-                    canvas.drawSvg(
-                        outline!!,
-                        Rect(0.0, 0.0, 24.0, 24.0),
-                        SvgDrawOptions(currentColor = Some(value.color))
-                    )
-                }
-        }
+        context
+            .draw { paint ->
+                visible = loadingVisible(paint.canvas, bounds, value.color.alpha)
+                if (visible && (!value.running || !panelPresent(value.motion)))
+                    pixels.draw(paint, loaderCircle, outline!!, bounds, value.color)
+                else if (visible)
+                    paint
+                        .canvas
+                        .withState { canvas ->
+                            canvas.translate(size.width / 2.0, size.height / 2.0)
+                            canvas.rotate(angle)
+                            canvas.scale(side / 24.0, side / 24.0)
+                            canvas.translate(-12.0, -12.0)
+                            canvas
+                                .drawSvg(
+                                    outline!!,
+                                    Rect(0.0, 0.0, 24.0, 24.0),
+                                    SvgDrawOptions(currentColor = Some(value.color))
+                                )
+                        }
+            }
         loadingParticipation(context, motion!!.phase, visible)
     }
 }

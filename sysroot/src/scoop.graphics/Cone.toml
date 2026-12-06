@@ -55,6 +55,10 @@ path = "tests/gpu_gles.scoop"
 when = { os = "linux", env = "gnu" }
 
 [[test.sources]]
+path = "tests/frames.scoop"
+[[test.sources]]
+path = "tests/atlas.scoop"
+[[test.sources]]
 path = "tests/drawing.scoop"
 [[test.sources]]
 path = "tests/image_decoding.scoop"
@@ -137,6 +141,10 @@ when = { os = "hmos" }
 
 [[native.sources]]
 path = "native/shared/path.cpp"
+[[native.sources]]
+path = "native/shared/gif.cpp"
+[[native.sources]]
+path = "native/shared/atlas.cpp"
 [[native.sources]]
 path = "native/shared/drawing.cpp"
 [[native.sources]]

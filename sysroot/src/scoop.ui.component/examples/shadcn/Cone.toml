@@ -85,3 +85,7 @@ when = { os = "windows" }
 [[test.sources]]
 path = "tests/glass_model.scoop"
 when = { os = "windows" }
+
+[[test.sources]]
+path = "tests/gif_sprite.scoop"
+when = { os = ["windows", "linux"] }

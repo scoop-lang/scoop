@@ -1,6 +1,7 @@
 package scoop.surface
 
 import scoop.platform.time.MonotonicInstant
+import scoop.graphics.FrameSequence
 import scoop.graphics.Color
 import scoop.graphics.Point
 import scoop.graphics.Size
@@ -12,7 +13,7 @@ internal class AnimationEntry(
     val owner: Closeable,
     val sample: (MonotonicInstant) -> Unit,
     val frameEnabled: () -> Boolean,
-    val deadline: () -> MonotonicInstant?
+    val deadline: (Boolean) -> MonotonicInstant?
 )
 
 private class AnimationCompletion(
@@ -24,40 +25,49 @@ private class AnimationCompletion(
 /** Shared owner-thread animation clock, driven by Surface frames or explicit offline sampling. */
 public class AnimationTimeline public constructor(
     private val invalidate: () -> Unit = {}
-): Closeable {
+) : Closeable {
     private val thread = currentThreadId()
     private var closed = false
     private var frame: MonotonicInstant? = None
     private var previous: MonotonicInstant? = None
+    private var sampledPlayerChange = false
     private val owned = ArrayList<AnimationEntry>()
     private val active = ArrayList<AnimationEntry>()
     private val groups = ArrayList<AnimationGroup>()
     private val completions = ArrayList<AnimationCompletion>()
     internal var scheduleChanged: () -> Unit = {}
     public val isClosed: Boolean get() = closed
-    public val hasWork: Boolean get() {
-        checkThread();
-        return active.size > 0L || completions.size > 0L
-    }
-    public val hasFrameWork: Boolean get() {
-        checkThread()
-        for (entry in active)
-            if (entry.frameEnabled())
-                return true
-        for (entry in completions)
-            if (entry.frameEnabled())
-                return true
-        return false
-    }
+    public val hasWork: Boolean
+        get() {
+            checkThread();
+            return active.size > 0L || completions.size > 0L
+        }
+    public val hasFrameWork: Boolean
+        get() {
+            checkThread()
+            for (entry in active)
+                if (entry.frameEnabled()) return true
+            for (entry in completions)
+                if (entry.frameEnabled()) return true
+            return false
+        }
 
-    public fun value(initial: Double): Animatable<Double> =
-        value(initial, AnimationConverters.DoubleValue)
-    public fun value(initial: Point): Animatable<Point> =
-        value(initial, AnimationConverters.PointValue)
-    public fun value(initial: Size): Animatable<Size> =
-        value(initial, AnimationConverters.SizeValue)
-    public fun value(initial: Color): Animatable<Color> =
-        value(initial, AnimationConverters.ColorValue)
+    public fun value(initial: Double): Animatable<Double> = value(
+        initial,
+        AnimationConverters.DoubleValue
+    )
+    public fun value(initial: Point): Animatable<Point> = value(
+        initial,
+        AnimationConverters.PointValue
+    )
+    public fun value(initial: Size): Animatable<Size> = value(
+        initial,
+        AnimationConverters.SizeValue
+    )
+    public fun value(initial: Color): Animatable<Color> = value(
+        initial,
+        AnimationConverters.ColorValue
+    )
     public fun <T> value(initial: T, converter: AnimationConverter<T>): Animatable<T> {
         return createValue(initial, converter, None)
     }
@@ -67,6 +77,21 @@ public class AnimationTimeline public constructor(
         groups.add(result)
         return result
     }
+    public fun framePlayer(sequence: FrameSequence): FramePlayer = createPlayer(sequence, None)
+    internal fun createPlayer(sequence: FrameSequence, group: AnimationGroup?): FramePlayer {
+        checkOpen()
+        val player = FramePlayer(this, sequence, group)
+        val entry = AnimationEntry(
+            player, { time -> player.sample(time) }, { false },
+            { drawable -> player.deadline(drawable) }
+        )
+        owned.add(entry)
+        group?.add(entry)
+        return player
+    }
+    internal fun playerChanged() {
+        if (frame != None) sampledPlayerChange = true else if (!closed) invalidate()
+    }
     internal fun <T> createValue(
         initial: T,
         converter: AnimationConverter<T>,
@@ -74,13 +99,12 @@ public class AnimationTimeline public constructor(
     ): Animatable<T> {
         checkOpen()
         val result = Animatable(this, initial, converter, group)
-        val entry =
-            AnimationEntry(
-                result,
-                { time -> result.sample(time) },
-                { result.requestsFrames },
-                { result.deadline }
-            )
+        val entry = AnimationEntry(
+            result,
+            { time -> result.sample(time) },
+            { result.requestsFrames },
+            { _ -> result.deadline }
+        )
         owned.add(entry)
         group?.add(entry)
         return result
@@ -89,46 +113,40 @@ public class AnimationTimeline public constructor(
     public fun advanceTo(time: MonotonicInstant, block: () -> Unit = {}) {
         val repaint = hasFrameWork
         withFrame(time, block)
-        if (!closed && repaint)
-            invalidate()
+        if (!closed && (repaint || sampledPlayerChange)) invalidate()
     }
     internal fun <T> withFrame(time: MonotonicInstant, block: () -> T): T {
         checkOpen()
-        if (frame != None)
-            throw IllegalStateException(Some("animation sampling is not reentrant"))
+        if (frame != None) throw IllegalStateException(Some("animation sampling is not reentrant"))
         val instant = checkTime(time)
+        sampledPlayerChange = false
         frame = Some(instant)
         try {
             for (animation in active.toArray()) {
-                if (closed)
-                    break
+                if (closed) break
                 animation.sample(instant)
             }
             val callbacks = completions.toArray()
             completions.clear()
             for (completion in callbacks) {
-                if (closed)
-                    break
+                if (closed) break
                 completion.callback()
             }
             return block()
         } finally {
             frame = None
-            if (!closed)
-                scheduleChanged()
+            if (!closed) scheduleChanged()
         }
     }
     internal fun nextDeadline(includeFrameWork: Boolean): MonotonicInstant? {
         checkThread()
         var next: MonotonicInstant? = None
         for (completion in completions)
-            if (next == None || completion.time < next!!)
-                next = Some(completion.time)
+            if (next == None || completion.time < next!!) next = Some(completion.time)
         for (entry in active) {
             if (includeFrameWork || !entry.frameEnabled()) {
-                when (entry.deadline()) {
-                    case Some(val time) -> if (next == None || time < next!!)
-                        next = Some(time)
+                when (entry.deadline(!includeFrameWork)) {
+                    case Some(val time) -> if (next == None || time < next!!) next = Some(time)
                     case None -> {}
                 }
             }
@@ -146,10 +164,11 @@ public class AnimationTimeline public constructor(
     private fun checkTime(time: MonotonicInstant): MonotonicInstant {
         val instant = time.normalized()
         when (previous) {
-            case Some(val value) -> requireAnimation(
-                instant >= value,
-                "animation time moved backwards"
-            );
+            case Some(val value) ->
+                requireAnimation(
+                    instant >= value,
+                    "animation time moved backwards"
+                );
             case None -> {}
         }
         previous = Some(instant)
@@ -157,16 +176,14 @@ public class AnimationTimeline public constructor(
     }
     internal fun changed(frameEnabled: Boolean) {
         if (!closed) {
-            if (frameEnabled)
-                invalidate()
+            if (frameEnabled) invalidate()
             scheduleChanged()
         }
     }
     internal fun schedule(animation: Closeable) {
         checkOpen()
         for (existing in active)
-            if (existing.owner === animation)
-                return
+            if (existing.owner === animation) return
         for (entry in owned) {
             if (entry.owner === animation) {
                 active.add(entry)
@@ -183,7 +200,7 @@ public class AnimationTimeline public constructor(
         removeAnimationEntry(owned, animation)
     }
     internal fun detachedGroup(group: AnimationGroup) {
-        for (index in 0L ..< groups.size) {
+        for (index in 0L..<groups.size) {
             if (groups[index] === group) {
                 groups.removeAt(index)
                 return
@@ -195,8 +212,7 @@ public class AnimationTimeline public constructor(
         frameEnabled: () -> Boolean,
         callback: () -> Unit
     ) {
-        if (!closed)
-            completions.add(AnimationCompletion(time, frameEnabled, callback))
+        if (!closed) completions.add(AnimationCompletion(time, frameEnabled, callback))
     }
     internal fun checkThread() {
         if (thread != currentThreadId())
@@ -204,13 +220,11 @@ public class AnimationTimeline public constructor(
     }
     internal fun checkOpen() {
         checkThread()
-        if (closed)
-            throw IllegalStateException(Some("animation timeline is closed"))
+        if (closed) throw IllegalStateException(Some("animation timeline is closed"))
     }
     public override fun close() {
         checkThread()
-        if (closed)
-            return
+        if (closed) return
         closed = true
         scheduleChanged = {}
         completions.clear()

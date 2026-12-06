@@ -151,6 +151,7 @@ private class CollectionRowInk(
     private val props: Props<CollectionRowDrawing>,
     scope: ComponentScope
 ) : Element<Unit>(scope) {
+    private val ink = MarkerPaint()
     private val painters = scope.resource { ThemePainterCache() }
     public override fun update(): UiInvalidation = UiInvalidation.Layout
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
@@ -246,16 +247,21 @@ private class CollectionRowInk(
                 if (value.selected) CheckMark.On else CheckMark.Off,
                 value.visual
             )
-            val geometry = theme
-                .checkboxGeometry(
-                    rect,
-                    checkbox,
-                    checkboxOptions {
+            ink
+                .scene(context, value, value.theme, rect, MarkerVisual.Check(checkbox)) { _ ->
+                    val options = checkboxOptions {
                         focus = Some(OutlineStyle(Color.Transparent, 0.0, 0.0))
                         if (value.grid) style { corners(Corners.all(3.0 * value.density)) }
                     }
-                )
-            context.draw { drawing -> painter.drawCheckbox(drawing.canvas, geometry, checkbox) }
+                    painter
+                        .checkboxDrawing(
+                            theme,
+                            rect,
+                            checkbox,
+                            { _ -> options },
+                            LayoutDirection.Ltr
+                        )
+                }
         } else if (value.selected && value.indicator && !value.grid) {
             val width = 3.0 * value.density
             val height = upperBound(16.0 * value.density, size.height)

@@ -202,6 +202,7 @@ private class CheckboxInk(
     private val props: Props<CheckboxInkProps>,
     scope: ComponentScope
 ) : Element<Rect>(scope) {
+    private val ink = MarkerPaint()
     private var previousMetrics: CheckboxMetrics? = None
     private var previousPadding: Insets? = None
     private var previousTheme: Theme? = None
@@ -316,12 +317,25 @@ private class CheckboxInk(
             motion!!.sample(value.visual),
             Some(selection!!.value)
         )
-        val geometry = value
-            .theme
-            .checkboxGeometry(bounds, visual, value.options, context.layoutDirection)
-        context
-            .draw { paint ->
-                painters!!.get(props.value.theme).drawCheckbox(paint.canvas, geometry, visual)
+        ink
+            .scene(context, value, value.theme, bounds, MarkerVisual.Check(visual)) { direction ->
+                painters!!
+                    .get(value.theme)
+                    .checkboxDrawing(
+                        value.theme,
+                        bounds,
+                        visual,
+                        { mark ->
+                            if ((mark != CheckMark.Off) == (visual.mark != CheckMark.Off))
+                                value.options
+                            else
+                                value
+                                    .input
+                                    .style
+                                    .options(value.theme, value.visual, mark != CheckMark.Off)
+                        },
+                        direction
+                    )
             }
         context
             .place(

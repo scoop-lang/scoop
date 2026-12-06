@@ -23,7 +23,7 @@ private class LiquidGlassPagesTest {
             }
                 .use { host -> Application().runWithAsyncio(host) }
         }
-        assertEquals(140, probe.completed)
+        assertEquals(probe.pageVisits, probe.completed)
         assertFalse(probe.frames!!.snapshot().attached)
     }
 }
@@ -32,6 +32,8 @@ private class LiquidPagesProbe {
     val model = GalleryModel()
     val step = state(0)
     val entries = model.entries()
+    private val pageCount = entries.size.toInt()
+    val pageVisits = pageCount * 2
     var completed = 0
     var frames: FrameProbe? = None
     private var window: Window? = None
@@ -88,17 +90,17 @@ private class LiquidPagesProbe {
         timer!!.schedule(MonotonicTimeSource.now() + Duration.milliseconds(180L))
     }
     private fun advance() {
-        if (step.value < 140) {
+        if (step.value < pageVisits) {
             completed += 1
             step.value += 1
             waiting = true
-            if (step.value == 140) return
-            if (step.value == 70) {
+            if (step.value == pageVisits) return
+            if (step.value == pageCount) {
                 model.toggleTheme()
                 model.toggleDirection()
                 window!!.requestSize(LogicalSize(600.0, 860.0))
             }
-            model.selected.value = entries[(step.value % 70).toLong()]
+            model.selected.value = entries[(step.value % pageCount).toLong()]
             return
         }
         val current = frames!!.snapshot()
@@ -126,7 +128,7 @@ private class LiquidPagesScene(private val probe: LiquidPagesProbe, scope: Compo
         return element(
             value, { current, mount -> LiquidPagesObserver(probe, current, mount) },
             [
-                if (value < 140)
+                if (value < probe.pageVisits)
                     direction(
                         scrollArea(
                             frame(galleryDemo(probe.model, probe.model.selected.value)) {

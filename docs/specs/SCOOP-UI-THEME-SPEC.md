@@ -308,6 +308,8 @@ ThemePainter 缓存考虑本轮主题参数、几何、效果和本帧采样值�
 
 `ThemePainter.surfaceDrawing(canvas, geometry, visual, layer = All): Drawing?` 可提供该表面层的完整不可变记录，默认 None；该调用不绘制目标，不转移记录的 close 责任。ShapeTheme 对已确认且稳定的有限几何复用现有记录；其余情况仍通过 drawSurface 绘制。UI 组件通过 SceneContext.drawRetained 接入该记录，保留 scene 的输入、焦点、动画版本与子项顺序，仅复用稳定绘图命令；直接 Canvas 使用者继续调用 drawSurface。
 
+Checkbox、Radio 和 Switch 的稳定部件及重复图标可在兼容画布上共享像素。键按最终外观和实际像素位置区分。连续过渡、背板效果、软裁剪边缘或分数像素平移使用原 painter，标签和语义留在实例。内置 Spinner 连续旋转按原角度绘制，停止与 Reduced 的静图可共享。[部件与边界](../graphics/atlas/DESIGN.md#5-全程序共用哪些控件像素)
+
 ## 8. 实施与验收
 
 实施顺序为 graphics 基础滤镜及通用嵌套 PaintContext → 公共 Style／装饰 → 主题协议与几何／绘图基础 → 三套主题及离屏展示 → 基础控件消费主题 → 完整展示示例和真实 UI 组合。上述基础批次及原有布局、生命周期、异步进度目标均已完成其 macOS 验收。本轮第 6.1 节新增偏好的实施与验证范围见 [UI 交互打磨记录](../ui/interaction-polish/PROGRESS.md)，不沿用历史批次的完成状态。每批格式、检查与定向测试通过后提交、推送、merge origin/main，正常缓存保留。

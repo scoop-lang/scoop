@@ -364,3 +364,5 @@ TextEditHost 默认接收纯文本／URL 的 Copy 和完整 Move；`TextEditOpti
 UiHost 每次实际绘制先清空窗口内容，移动或移除元素不会保留旧像素。独立 `tests-cones/frames` Cone 用真实窗口的连续帧读回验证这一行为，可在 macOS 或 Linux 上运行；Linux 验收覆盖 X11、Wayland 和 Wayland 2 倍缩放。
 
 固定表头与虚拟正文可以共用父 Element 的 ScrollViewport。正文的 `scope.lazyFocus(viewport)` 和 `semantics.updateCollection(source, items, viewport)` 接受当前挂载或活动祖先拥有的视口，拒绝兄弟／其他根的视口；父布局通过 LayoutInput 传入本次滚动计划，并在 viewport.present 的内容路径中呈现正文。焦点、集合显露与用户滚动共享原请求版本和取消规则。
+
+`PaintContext.tryDrawSharedImage` 让同一宿主的兼容窗口按外观值共享图片。键描述不可变的绘制输入，回调使用控件的局部坐标。命中时直接绘图，返回 false 时由调用者直接绘制。可选 `canCreate` 只在缺少兼容图片时检查本次是否值得建图。[图集与控件外观](../../../docs/graphics/atlas/DESIGN.md#5-全程序共用哪些控件像素)

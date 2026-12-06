@@ -113,6 +113,10 @@
 
 集合项内用于点击选择的展示文字用 label 或 `typography(...) { selectable = false }`；Typography 默认可选择文字，会消费鼠标事件。内嵌按钮、编辑器和有意保留的可选择文字继续处理自己的输入。默认 itemFocus 使用主题颜色和线宽、外扩 0，完整轮廓位于项边界内；鼠标取得真实焦点后可继续键盘导航。
 
+精灵表用 `Image.region(PixelRect(...))` 按整数像素裁取。程序自绘图块可用 `Canvas.buildImageAtlas`，按索引传给 `drawImage` 或 `drawSprites`。区域借用来源，关闭图集会使直接借出的区域失效。[图集与动画](../../../docs/graphics/atlas/DESIGN.md)
+
+短 GIF 使用 `FrameSequence.decodeGif(bytes)`，自绘帧用 `FrameSequence.of(frames)`。窗口动画可用 `animations.framePlayer(sequence)`，UI 中用 `animatedImageView(sequence, naturalSize)`。播放器和视图各自计时，离开所有使用者后由资源所有者关闭序列。[播放与资源寿命](../../../docs/graphics/atlas/DESIGN.md#4-播放器与-ui-展示)
+
 ## 系统窗后毛玻璃
 
 `scoop.window` 的 `window.backdropCapabilities().blur` 查询当前窗口的原生能力；`setBlur(true / false)` 启停系统效果。查询和设置都要求 owner 线程。能力缺失时启用返回 `Unsupported`，关闭没有效果的窗口返回 `Applied`；真实原生失败仍报告错误。创建配置中的 `blur = true` 为可选外观偏好，缺少功能时普通窗口继续工作。

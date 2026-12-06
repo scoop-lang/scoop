@@ -7,6 +7,23 @@ import scoop.test.*
 @Test
 private class LucideAssetTest {
     @Test
+    fun commonTreeAndLoadingIconsFitTheirRasterViewports() {
+        for (asset in [file, folder, loaderCircle, check, chevronDown])
+            SvgDocument
+                .parse(asset.source)
+                .use { doc ->
+                    for (scale in [1.0, 1.25, 2.0])
+                        assertTrue(
+                            doc
+                                .fitsRasterViewport(
+                                    Size(16.0, 16.0), scale,
+                                    SvgDrawOptions(Some(Color.Black), Some(2.0))
+                                ),
+                            Some(asset.source)
+                        )
+                }
+    }
+    @Test
     fun `every selected original asset parses and produces themed pixels`() {
         val assets = [
             check,

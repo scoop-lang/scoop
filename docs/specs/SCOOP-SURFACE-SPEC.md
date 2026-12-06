@@ -102,6 +102,12 @@ OffscreenSurface.snapshot 返回不可变合成 Image；GPU 路径保留 GPU 图
 
 以上资源使用实际 Skia 记录器、兼容 surface 和图像快照，沿既有 owner 线程与 close／use 规则释放。本期在 macOS 实施；新增 x86_64 验证在全部 UI 基础交互功能完成后统一进行，Windows 验收留待后续。
 
+### 2.2 图集、精灵与帧序列
+
+`Image.region` 借用整幅图片或整数源矩形。用 `ImageAtlas.fromImage` 从精灵表导入区域，或用 `Canvas.buildImageAtlas` 把区域、自绘内容打包到兼容的不可变页面。区域的线性采样隔离相邻内容。图集保活源页，关闭后使其借出的区域失效。批量 `drawSprites` 保留输入次序和每项的仿射变换、透明度，详见[图集设计 §1～2](../graphics/atlas/DESIGN.md)。
+
+`FrameSequence.of` 独立保活各帧页面。每帧时长为正，有限播放次数包括首轮，缺省播放一次，None 无限循环。`sample` 以精确 Duration 和左闭右开区间确定当前帧与下一边界，播完保留末帧。短 GIF 由 `FrameSequence.decodeGif` 生成完整显示帧，大图可通过 `GifDecoder` 按需解码。GIF 缺省或零延时取 100 毫秒，所有正延时原样保留，局部更新和处置按逻辑画布合成。静图 Image.decode 的 PNG／JPEG 合同保持独立。资源寿命和失败语义见[图集设计 §3](../graphics/atlas/DESIGN.md#3-帧序列和-gif)。
+
 ## 3. 字体与文本布局
 
 字体、Paragraph／TextLayout、多样式 run、位置查询和绘制的合同统一见 [文本排版规范](SCOOP-GRAPHICS-TEXT-SPEC.md)。公共类型及 Canvas.drawText 扩展位于 scoop.graphics.text；graphics 本身不引用 TextLayout，也不负责其原生释放。
@@ -185,6 +191,8 @@ SurfaceWindow 用 WindowDeadline 安排不参与帧驱动的有限动画最近�
 这只表达已有动画的读取用途，不提供通用可观察属性系统。UI 在 measure／scene 的同步调用边界安装 observer，依赖原 Surface 时间轴推进和请求帧。
 
 `AnimationTimeline.group(frameEnabled = true)` 创建同一时间轴拥有的 AnimationGroup。group.value 与 timeline.value 支持相同值类型；组拥有这些值，close 关闭其剩余动画，时间轴关闭同时关闭组。组的 isFrameEnabled 与每个值的 isFrameEnabled 相与，不覆盖值的显式设置；恢复组时按同一个当前时间采样，完成回调仍排队。组没有独立时钟或嵌套调度器，供 UI 将一个挂载作用域的动画与平滑滚动一起退出离屏帧需求。创建、读写与关闭均使用时间轴 owner 线程。
+
+时间轴和动画组可创建借用 FrameSequence 的 FramePlayer。每个播放器独立开始、暂停、取消或重播，按当前单调时间直接取帧。离散播放向所属窗口登记下一次换帧或完成期限，合并到现有一次性 deadline。不可见实例撤销换帧需求，恢复时按经过时间取帧。有限播放最多保留结束期限，单帧无限播放无需唤醒。[播放状态与停帧](../graphics/atlas/DESIGN.md#4-播放器与-ui-展示)
 
 ## 6. 区域、输入与焦点
 

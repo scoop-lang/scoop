@@ -453,6 +453,8 @@ ScrollViewport.paintCache 在逻辑阶段整体更新，默认 None，改变后�
 
 需要同步借用 ImageFilter、执行任意 draw、读取 overlayLayout 或当前时间、呈现滚动视口、通过 item 逐项呈现，或登记 onFrameComplete 的节点继续执行 scene；其稳定子项仍可独立复用。动画读取保留原有版本依赖，版本未改变时可以复用场景；活动动画的值或状态更新仍在帧开始使相应场景失效。raw draw 的目标变换、clip、像素混合和资源使用不变；框架不把任意绘图闭包保存到后续帧。一次性帧完成回调从不进入场景缓存，滚动、caret、输入显露与动画帧参与仍登记当前帧所需工作。有限 drawLayer 的记录、像素命中和 scene 回调跳过分别验收。
 
+同一 UiHost 的兼容窗口可通过 PaintContext.tryDrawSharedImage 复用小部件的稳定像素。宿主按实际图形 context、栅格条件与最终外观匹配，按图片占用回收，实例继续拥有自己的布局、读取登记、输入及语义。资格判断、建图回调和回退见[图集设计 §5](../graphics/atlas/DESIGN.md#5-全程序共用哪些控件像素)。
+
 ### 7.3 输入与焦点接入
 
 Darwin 的 scope.dragSource 和 scope.dropTarget 借用本节同一挂载的 InputArea。DragSource 在窗口逻辑阈值后准备数据并接管原按下路径，未开始时保留普通点击；准备的数据持有本次完成处理器，更新后续准备函数不替换旧会话的来源。区域登记、逻辑父链接收、反馈、同步完成与资源收尾见[UI 数据拖放规范](SCOOP-UI-DRAG-DROP-SPEC.md)，系统会话独立于普通鼠标 capture 与失焦收尾。

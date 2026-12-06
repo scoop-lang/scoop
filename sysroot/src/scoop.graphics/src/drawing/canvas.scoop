@@ -64,6 +64,52 @@ public class Canvas internal constructor(private val handle: GraphicsResource) {
             return imageCompatible(resource.get(), image.resource.get())
         }
     }
+    public fun isCompatible(region: ImageRegion): Boolean = isCompatible(region.page)
+
+    /** Builds immutable pages using this canvas' backend. */
+    public fun buildImageAtlas(configure: ImageAtlasBuilder.() -> Unit): ImageAtlas = withState {
+        child
+        ->
+        buildAtlas(child, configure)
+    }
+
+    /** Draws one isolated sprite, including at a filtered or transformed edge. */
+    public fun drawImage(
+        region: ImageRegion,
+        destination: Rect,
+        sampling: ImageSampling = ImageSampling.Linear,
+        opacity: Double = 1.0
+    ) {
+        if (region.whole) {
+            drawImage(region.page, destination, sampling, opacity)
+            return
+        }
+        checkRect(destination)
+        checkOpacity(opacity)
+        @Unsafe {
+            graphicsResult(
+                canvasImageRegion(
+                    resource.get(), region.page.resource.get(),
+                    region.source.rect(), destination, if (sampling == ImageSampling.Nearest)
+                        0
+                    else
+                        1,
+                    opacity, !region.padded
+                ),
+                "draw image region"
+            )
+        }
+    }
+
+    /** Draws in input order, combining eligible consecutive sprites on the same page. */
+    public fun drawSprites(
+        sprites: Array<SpriteDraw>,
+        sampling: ImageSampling = ImageSampling.Linear,
+        opacity: Double = 1.0
+    ) {
+        drawAtlasSprites(this, sprites, sampling, opacity)
+    }
+
     /** Creates an independent surface on the same backend without reading pixels. */
     public fun createSurface(
         pixelWidth: Int,
@@ -369,7 +415,7 @@ public class Canvas internal constructor(private val handle: GraphicsResource) {
                     source,
                     destination,
                     if (sampling == ImageSampling.Nearest) 0 else 1,
-                    opacity
+                    opacity, false
                 ),
                 "draw image region"
             )
@@ -417,7 +463,8 @@ private fun canvasImageRegion(
     source: Rect,
     destination: Rect,
     sampling: Int,
-    opacity: Double
+    opacity: Double,
+    strict: Boolean
 ): Int
 
 @Extern(name = "scoop_graphics_canvas_clear")

@@ -3,7 +3,7 @@ package scoop.ui.component
 import scoop.graphics.*
 import scoop.ui.*
 
-public class ImageViewBuilder internal constructor() {
+public open class ImageViewBuilder internal constructor() {
     public var fit: ContentFit = ContentFit.Contain
     public var alignment: Alignment = Alignment()
     public var clip: Boolean = true
@@ -40,6 +40,42 @@ internal fun makeImageView(
         { props, mount -> ImageView(props, scope = mount) },
         key = builder.key
     )
+}
+
+public class AnimatedImageViewBuilder internal constructor() : ImageViewBuilder() {
+    public var playing: Boolean = true
+}
+
+public fun imageView(
+    region: ImageRegion,
+    naturalSize: Size,
+    configure: ImageViewBuilder.() -> Unit = {}
+): View = makeRegionView(region, naturalSize, configure)
+
+public fun animatedImageView(
+    sequence: FrameSequence,
+    naturalSize: Size,
+    configure: AnimatedImageViewBuilder.() -> Unit = {}
+): View = makeAnimatedImageView(sequence, naturalSize, configure)
+
+internal fun makeRegionView(
+    region: ImageRegion,
+    naturalSize: Size,
+    configure: ImageViewBuilder.() -> Unit
+): View {
+    val builder = ImageViewBuilder()
+    builder.configure()
+    return regionView(RegionContent.Still(region), naturalSize, builder)
+}
+
+internal fun makeAnimatedImageView(
+    sequence: FrameSequence,
+    naturalSize: Size,
+    configure: AnimatedImageViewBuilder.() -> Unit
+): View {
+    val builder = AnimatedImageViewBuilder()
+    builder.configure()
+    return regionView(RegionContent.Animated(sequence, builder.playing), naturalSize, builder)
 }
 
 public class PathViewBuilder internal constructor() {
