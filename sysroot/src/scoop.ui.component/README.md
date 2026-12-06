@@ -240,6 +240,8 @@ shadcn 外观取自 [Base Nova registry](https://ui.shadcn.com/r/styles/base-nov
 
 `imageView(region, naturalSize)` 直接展示图集区域。`animatedImageView(sequence, naturalSize) { playing = true }` 展示 GIF 或自绘帧序列，使用同样的适配、采样和裁剪。自然尺寸由调用方指定，各个挂载实例独立播放，共用序列由调用方持有到最后一个视图卸载。
 
+`icon(asset)` 会按实际素材、尺寸、颜色和有效描边共享稳定图标，兼容窗口可直接复用。静止或减少动态时的 Spinner 使用相同的 Lucide 静图路径，运行时按连续角度绘制。颜色选择器共享透明度棋盘，当前颜色单独合成。[适用条件与实测](../../../docs/graphics/atlas/DESIGN.md#5-全程序共用哪些控件像素)
+
 内置控件经 `ThemeSource.read(scope)` 消费根的减少动画、高对比度、减少透明度和文字缩放。应用通过 `uiPreferences { ... }`／`UiWindow.preferences` 覆盖系统值，None 恢复跟随；主题来源的基础值保持不变。字号变化重新度量文字与控件，保留编辑模型、挂载及焦点；减少动画生效后，加载动效和过渡停止持续请求帧。局部显式字号、颜色和效果保持应用的选择。
 
 Button／Badge、Toggle 和 Tabs 的默认状态配色在高对比度下保留主题的前景／背景配对；Switch 的 thumb 与轨道也保持可辨识。Slider／Sidebar 的默认焦点环不再衰减已解析的高对比颜色，字号缩小时宽度仍至少为 2 个逻辑单位。减少透明度时，控件派生的半透明底色合成到已知主题表面，原本没有填充的状态仍不填充。显式 surface／thumb／states 配色最后应用，可保留应用指定的透明度。

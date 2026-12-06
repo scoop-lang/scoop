@@ -23,11 +23,10 @@ public class IconProps public constructor(
 public class Icon public constructor(
     private val props: Props<IconProps>,
     scope: ComponentScope
-): Component(scope) {
+) : Component(scope) {
     private val themes = ThemeAccess(scope)
     public override fun onMount() {
-        if (props.value.color == None)
-            themes.mount(props.value.theme)
+        if (props.value.color == None) themes.mount(props.value.theme)
     }
     public override fun render(): View {
         val input = props.value
@@ -52,9 +51,11 @@ private class IconInkProps(
     val absoluteStrokeWidth: Boolean
 )
 
-private class IconInk(private val props: Props<IconInkProps>, scope: ComponentScope): Element<Unit>(
-    scope
-) {
+private class IconInk(private val props: Props<IconInkProps>, scope: ComponentScope) :
+    Element<Unit>(
+        scope
+    ) {
+    private val pixels = StaticIcon()
     private var owned: IconDocument? = None
     private var previousSize: Double? = None
     public override fun onMount() {
@@ -64,41 +65,41 @@ private class IconInk(private val props: Props<IconInkProps>, scope: ComponentSc
         val input = props.value
         val document = owned!!.update(input.asset)
         svgNaturalSize(document)
-        if (input.absoluteStrokeWidth)
-            iconStrokeCoordinates(document)
+        if (input.absoluteStrokeWidth) iconStrokeCoordinates(document)
         val resized = previousSize != Some(input.size)
         previousSize = Some(input.size)
-        return if (resized)
-            UiInvalidation.Layout
-        else
-            UiInvalidation.Scene
+        return if (resized) UiInvalidation.Layout else UiInvalidation.Scene
     }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
         Unit
-    > =
-        LayoutResult(
-            LayoutMetrics(constraints.constrain(Size(props.value.size, props.value.size))),
-            Unit
-        )
+    > = LayoutResult(
+        LayoutMetrics(constraints.constrain(Size(props.value.size, props.value.size))),
+        Unit
+    )
 
     public override fun scene(context: SceneContext, measured: Unit) {
         val input = props.value
         val document = owned!!.document
-        val destination =
-            fitContent(
-                svgNaturalSize(document),
-                Rect(0.0, 0.0, context.size.width, context.size.height)
-            )
+        val destination = fitContent(
+            svgNaturalSize(document),
+            Rect(0.0, 0.0, context.size.width, context.size.height)
+        )
         if (destination.width > 0.0 && destination.height > 0.0) {
-            context.draw {
-                paint -> paint.canvas.drawIcon(
-                    document,
-                    destination,
-                    input.color,
-                    input.strokeWidth,
-                    input.absoluteStrokeWidth
-                )
-            }
+            context
+                .draw { paint ->
+                    pixels
+                        .draw(
+                            paint, input.asset, document, destination, input.color,
+                            Some(
+                                iconStroke(
+                                    document,
+                                    destination,
+                                    input.strokeWidth,
+                                    input.absoluteStrokeWidth
+                                )
+                            )
+                        )
+                }
         }
     }
 }
@@ -110,27 +111,36 @@ internal fun Canvas.drawIcon(
     strokeWidth: Double,
     absoluteStrokeWidth: Boolean
 ) {
-    if (destination.width <= 0.0 || destination.height <= 0.0)
-        return
-    val stroke =
-        if (absoluteStrokeWidth)
-            strokeWidth * iconStrokeCoordinates(document).width / destination.width
-        else
-            strokeWidth
-    drawSvg(document, destination, SvgDrawOptions(Some(color), Some(stroke)))
+    if (destination.width <= 0.0 || destination.height <= 0.0) return
+    drawSvg(
+        document,
+        destination,
+        SvgDrawOptions(
+            Some(color),
+            Some(iconStroke(document, destination, strokeWidth, absoluteStrokeWidth))
+        )
+    )
 }
 
+private fun iconStroke(
+    document: SvgDocument,
+    destination: Rect,
+    strokeWidth: Double,
+    absoluteStrokeWidth: Boolean
+): Double = if (absoluteStrokeWidth)
+    strokeWidth * iconStrokeCoordinates(document).width / destination.width
+else
+    strokeWidth
+
 internal fun iconStrokeCoordinates(document: SvgDocument): Size {
-    val natural =
-        document.intrinsicSize ?:
-            throw IllegalArgumentException(
-                Some("absolute icon stroke requires fixed root dimensions")
-            )
-    val coordinates =
-        when (document.viewBox) {
-            case Some(val box) -> box.size
-            case None -> natural
-        }
+    val natural = document.intrinsicSize ?:
+        throw IllegalArgumentException(
+            Some("absolute icon stroke requires fixed root dimensions")
+        )
+    val coordinates = when (document.viewBox) {
+        case Some(val box) -> box.size
+        case None -> natural
+    }
     requireComponent(
         natural.width * coordinates.height == natural.height * coordinates.width,
         "absolute icon stroke requires matching viewport and viewBox aspect ratios"

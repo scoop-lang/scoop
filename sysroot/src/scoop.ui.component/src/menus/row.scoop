@@ -453,6 +453,7 @@ internal class MenuCheckProps(val checked: Boolean, val size: Double, val color:
 
 internal class MenuCheck(private val props: Props<MenuCheckProps>, scope: ComponentScope) :
     Element<Unit>(scope) {
+    private val pixels = StaticIcon()
     private var glyph: SvgDocument? = None
     public override fun onMount() {
         glyph = Some(scope.resource { SvgDocument.parse(checkIcon.source) })
@@ -469,17 +470,14 @@ internal class MenuCheck(private val props: Props<MenuCheckProps>, scope: Compon
         if (input.checked)
             context
                 .draw { paint ->
-                    paint
-                        .canvas
-                        .withState { canvas ->
-                            canvas.scale(size.width / 24.0, size.height / 24.0)
-                            canvas
-                                .drawSvg(
-                                    glyph!!,
-                                    Rect(0.0, 0.0, 24.0, 24.0),
-                                    SvgDrawOptions(currentColor = Some(input.color))
-                                )
-                        }
+                    pixels
+                        .draw(
+                            paint,
+                            checkIcon,
+                            glyph!!,
+                            Rect(0.0, 0.0, size.width, size.height),
+                            input.color
+                        )
                 }
     }
 }

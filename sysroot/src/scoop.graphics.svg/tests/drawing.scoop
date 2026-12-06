@@ -178,3 +178,35 @@ private class SvgDrawingTest {
         assertTrue(svgChannel(blurred, 40, 20, 20, 3) > 240)
     }
 }
+
+@Test
+private class SvgRasterBoundsTest {
+    @Test
+    fun rasterViewportIncludesResolvedStrokesAndRejectsOverhangs() {
+        val source =
+            "<svg width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-linecap='round'><path d='M4 12 L20 12'/></svg>"
+        SvgDocument
+            .parse(source)
+            .use { svg ->
+                for (scale in [1.0, 1.25, 2.0]) {
+                    assertTrue(
+                        svg
+                            .fitsRasterViewport(
+                                Size(24.0, 24.0), scale,
+                                SvgDrawOptions(Some(Color.Black), Some(2.0))
+                            )
+                    )
+                    assertFalse(
+                        svg
+                            .fitsRasterViewport(
+                                Size(24.0, 24.0), scale,
+                                SvgDrawOptions(Some(Color.Black), Some(14.0))
+                            )
+                    )
+                }
+            }
+        SvgDocument
+            .parse("<svg width='24' height='24'><rect x='-5' y='2' width='9' height='9'/></svg>")
+            .use { svg -> assertFalse(svg.fitsRasterViewport(Size(24.0, 24.0), 1.0)) }
+    }
+}

@@ -16,6 +16,56 @@ public fun Canvas.drawSvg(
     viewport: Rect,
     options: SvgDrawOptions = SvgDrawOptions()
 ) {
+    checkSvgDraw(viewport, options)
+    val color = options.currentColor ?: Color.Black
+    val stroke = options.rootStrokeWidth ?: 0.0
+    val pointer = document.nativePointer()
+    @Unsafe
+    {
+        withSkiaCanvas { canvas ->
+            @Unsafe
+            {
+                val result = svgDraw(
+                    pointer,
+                    canvas,
+                    viewport,
+                    color,
+                    options.currentColor != None,
+                    stroke,
+                    options.rootStrokeWidth != None,
+                    options.opacity
+                )
+                if (result < 0) throw IllegalArgumentException(Some("SVG viewport scale overflow"))
+                if (result == 0) throw GraphicsException("draw SVG document")
+            }
+        }
+    }
+}
+
+/** Conservative bounds for caching a static SVG without clipping overhanging strokes. */
+public fun SvgDocument.fitsRasterViewport(
+    viewport: Size,
+    scale: Double,
+    options: SvgDrawOptions = SvgDrawOptions()
+): Boolean {
+    val box = Rect(0.0, 0.0, viewport.width, viewport.height)
+    checkSvgDraw(box, options)
+    requireSvgScalar(scale)
+    if (scale <= 0.0) throw IllegalArgumentException(Some("positive SVG raster scale required"))
+    val pointer = nativePointer()
+    @Unsafe {
+        val status = svgFits(
+            pointer, box, scale, options.currentColor ?: Color.Black,
+            options.currentColor != None, options.rootStrokeWidth ?: 0.0,
+            options.rootStrokeWidth != None, options.opacity
+        )
+        if (status < 0) throw IllegalArgumentException(Some("SVG viewport scale overflow"))
+        if (status == 0) throw GraphicsException("measure SVG ink")
+        return status == 1
+    }
+}
+
+private fun checkSvgDraw(viewport: Rect, options: SvgDrawOptions) {
     for (
         value in [
             viewport.x,
@@ -35,32 +85,7 @@ public fun Canvas.drawSvg(
         requireSvgUnit(value)
     val stroke = options.rootStrokeWidth ?: 0.0
     requireSvgScalar(stroke)
-    if (stroke < 0.0)
-        throw IllegalArgumentException(Some("negative SVG stroke width"))
-    val pointer = document.nativePointer()
-    @Unsafe
-    {
-        withSkiaCanvas {
-            canvas -> @Unsafe
-            {
-                val result =
-                    svgDraw(
-                        pointer,
-                        canvas,
-                        viewport,
-                        color,
-                        options.currentColor != None,
-                        stroke,
-                        options.rootStrokeWidth != None,
-                        options.opacity
-                    )
-                if (result < 0)
-                    throw IllegalArgumentException(Some("SVG viewport scale overflow"))
-                if (result == 0)
-                    throw GraphicsException("draw SVG document")
-            }
-        }
-    }
+    if (stroke < 0.0) throw IllegalArgumentException(Some("negative SVG stroke width"))
 }
 
 private fun requireSvgScalar(value: Double) {
@@ -78,6 +103,18 @@ private fun svgDraw(
     document: Ptr<Unit>,
     canvas: Ptr<Unit>,
     viewport: Rect,
+    color: Color,
+    hasColor: Boolean,
+    stroke: Double,
+    hasStroke: Boolean,
+    opacity: Double
+): Int
+
+@Extern(name = "scoop_graphics_svg_fits")
+private fun svgFits(
+    document: Ptr<Unit>,
+    viewport: Rect,
+    scale: Double,
     color: Color,
     hasColor: Boolean,
     stroke: Double,

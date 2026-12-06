@@ -1,6 +1,12 @@
+#include "include/core/SkBBHFactory.h"
 #include "include/core/SkCanvas.h"
 #include "include/core/SkColor.h"
+#include "include/core/SkPaint.h"
+#include "include/core/SkPath.h"
+#include "include/core/SkPicture.h"
+#include "include/core/SkPictureRecorder.h"
 #include "include/core/SkStream.h"
+#include "include/utils/SkPaintFilterCanvas.h"
 #include "modules/svg/include/SkSVGDOM.h"
 #include "modules/svg/include/SkSVGRenderContext.h"
 
@@ -73,6 +79,33 @@ struct SSRootState {
   }
 };
 
+// A curve's control points can lie outside its actual ink (notably the Lucide
+// loader). Tighten ordinary path geometry before Skia expands it for stroke
+// width and joins.
+class SSInkCanvas final : public SkPaintFilterCanvas {
+public:
+  explicit SSInkCanvas(SkCanvas *canvas) : SkPaintFilterCanvas(canvas) {}
+
+protected:
+  bool onFilter(SkPaint &) const override { return true; }
+  void onDrawPath(const SkPath &path, const SkPaint &paint) override {
+    if (path.isInverseFillType() || !paint.canComputeFastBounds() ||
+        paint.getPathEffect() || paint.getImageFilter() ||
+        paint.getMaskFilter() ||
+        (paint.getStyle() != SkPaint::kFill_Style &&
+         paint.getStrokeWidth() == 0)) {
+      SkPaintFilterCanvas::onDrawPath(path, paint);
+      return;
+    }
+    const auto geometry = path.computeTightBounds();
+    SkRect storage;
+    SkPaint fill;
+    fill.setAntiAlias(paint.isAntiAlias());
+    SkPaintFilterCanvas::onDrawRect(paint.computeFastBounds(geometry, &storage),
+                                    fill);
+  }
+};
+
 extern "C" {
 void *scoop_graphics_svg_decode(const void *bytes, int64_t length) {
   try {
@@ -134,6 +167,38 @@ int32_t scoop_graphics_svg_draw(void *pointer, void *canvas_pointer,
     canvas->scale(scale_x, scale_y);
     document.dom->render(canvas);
     return 1;
+  } catch (...) {
+    return 0;
+  }
+}
+
+int32_t scoop_graphics_svg_fits(void *document, SSRect viewport, double scale,
+                                SSColor color, bool has_color, double stroke,
+                                bool has_stroke, double opacity) {
+  try {
+    SkRTreeFactory factory;
+    SkPictureRecorder recorder;
+    // Record beyond the viewport: the normal SVG entry point permits
+    // overflowing ink.
+    const SkRect recording =
+        SkRect::MakeLTRB(-536870912.f, -536870912.f, 536870912.f, 536870912.f);
+    auto *canvas = recorder.beginRecording(recording, &factory);
+    {
+      SSInkCanvas ink(canvas);
+      ink.scale(scale, scale);
+      const auto status =
+          scoop_graphics_svg_draw(document, &ink, viewport, color, has_color,
+                                  stroke, has_stroke, opacity);
+      if (status <= 0)
+        return status;
+    }
+    const auto picture = recorder.finishRecordingAsPicture();
+    const auto box =
+        SkRect::MakeWH(viewport.width * scale, viewport.height * scale);
+    return picture && (picture->cullRect().isEmpty() ||
+                       box.contains(picture->cullRect()))
+               ? 1
+               : 2;
   } catch (...) {
     return 0;
   }
