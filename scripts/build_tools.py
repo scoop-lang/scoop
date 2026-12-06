@@ -29,6 +29,7 @@ def build(args):
             inputs.append(args.vscode_extension.resolve(strict=True))
         else:
             inputs += [
+                tooling / ".npmrc",
                 tooling / "package.json",
                 tooling / "package-lock.json",
                 tooling / "tree-sitter-scoop",
