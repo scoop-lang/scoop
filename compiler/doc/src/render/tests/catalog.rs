@@ -1,6 +1,100 @@
 use super::*;
 
 #[test]
+fn cone_lists_sort_names_on_index_sidebar_and_api_index() {
+    let mut last = cone("a", vec![item("last", "Last", ApiKind::Class, None)]);
+    last.name = "test:zeta:1.0.0".into();
+    let mut first = cone("z", vec![item("first", "First", ApiKind::Class, None)]);
+    first.name = "test:alpha:1.0.0".into();
+    let inputs = [last, first];
+    let catalog = SiteCatalog::new(&inputs, SiteOptions::default()).unwrap();
+    let files = render(&catalog);
+    for (path, html) in &files {
+        if !path.ends_with(".html") {
+            continue;
+        }
+        for list in html.split("<h2>Cones</h2>").skip(1) {
+            let list = list.split_once("</ul>").unwrap().0;
+            assert!(
+                list.find(">test:alpha:1.0.0</a>").unwrap()
+                    < list.find(">test:zeta:1.0.0</a>").unwrap(),
+                "{path}"
+            );
+        }
+    }
+    let index: scoop_api::Index = serde_json::from_slice(
+        &SiteRenderer::new(&catalog)
+            .unwrap()
+            .api_index("aarch64-apple-darwin")
+            .unwrap()
+            .contents,
+    )
+    .unwrap();
+    assert_eq!(index.cones[0].coordinate, "test:alpha:1.0.0");
+    assert_eq!(index.cones[1].coordinate, "test:zeta:1.0.0");
+}
+
+#[test]
+fn package_lists_sort_full_names_on_overview_and_api_pages() {
+    let packages = [
+        vec!["sample", "z"],
+        vec!["sample", "a", "nested"],
+        vec!["sample.part"],
+        vec![],
+        vec!["sample", "a-b"],
+    ];
+    let items = packages
+        .into_iter()
+        .enumerate()
+        .map(|(index, package)| {
+            let mut declaration = item(&format!("item-{index}"), "Example", ApiKind::Class, None);
+            declaration.package = package.into_iter().map(str::to_owned).collect();
+            declaration
+        })
+        .collect();
+    let mut input = cone("a", items);
+    input.bindings.push(ExportBinding {
+        package: vec!["sample".into(), "a-a".into()],
+        name: "Alias".into(),
+        target: SymbolKey("item-0".into()),
+        reexport: true,
+    });
+    let inputs = [input];
+    let catalog = SiteCatalog::new(&inputs, SiteOptions::default()).unwrap();
+    let files = render(&catalog);
+    let expected = [
+        "(root package)",
+        "`sample.part`",
+        "sample.a-a",
+        "sample.a-b",
+        "sample.a.nested",
+        "sample.z",
+    ];
+    for (path, html) in &files {
+        if !path.ends_with(".html") || !path.starts_with("c/a/") {
+            continue;
+        }
+        let sidebar = html.split_once("<h2>Packages</h2>").unwrap().1;
+        let sidebar = sidebar.split_once("</section>").unwrap().0;
+        let lists = if path == &routes::cone(&inputs[0].key) {
+            vec![sidebar, html.rsplit_once("<h2>Packages</h2>").unwrap().1]
+        } else {
+            vec![sidebar]
+        };
+        for list in lists {
+            let positions = expected.map(|name| list.find(&format!(">{name}</a>")).unwrap());
+            assert!(positions.windows(2).all(|pair| pair[0] < pair[1]), "{path}");
+        }
+    }
+    let mut reversed = inputs.clone();
+    reversed[0].items.reverse();
+    assert_eq!(
+        render(&SiteCatalog::new(&reversed, SiteOptions::default()).unwrap()),
+        files
+    );
+}
+
+#[test]
 fn catalog_groups_overloads_and_keeps_cone_package_and_declaration_identity() {
     let mut first = item("f-first", "parse", ApiKind::Function, None);
     first.comment = Some(comment("First overload."));

@@ -1,33 +1,48 @@
 # scoop.window.asyncio
 
-将窗口业务回调与 `scoop.asyncio` 的结构化任务接在同一个 owner 线程上。
-业务回调中用 `currentApplicationScope()` 启动任务；真正挂起后的恢复回到所属 executor，
-后台线程仍不能直接操作 Window、Surface 或 UI 状态。
-普通线程通过 ApplicationProxy.post 进入窗口业务回调，再启动需要 EventLoop Context 的任务；
-仅捕获 scope 不会自动补充调用线程缺少的动态 Context。
+窗口与异步 I/O 的桥接库，将应用事件回调和结构化协程接在同一个 owner 线程上。适合窗口内的网络、定时、文件任务和移动端场景生命周期。
 
-桌面应用使用 `Application.runWithAsyncio(handler)`。iOS 宿主在主线程调用
-`attachUIKitScene(scene, handler, onClosed)`，在场景断开时关闭返回的 Closeable。
+## 主要 API
 
-## HarmonyOS
+| 需求 | 入口 |
+| --- | --- |
+| 桌面主循环 | `Application.runWithAsyncio` |
+| 应用任务 | `currentApplicationScope` |
+| iOS 场景 | `attachUIKitScene` |
+| HMOS 宿主 | `attachHarmonyWindow`、`HarmonyEventLoopHost` |
 
-在 NAPI 主线程取得 `uv_loop_t` 后，调用 Unsafe
-`attachHarmonyWindow(loop, handler, onConnected, onClosed)`。它异步创建
-`scoop.window.hmos.HarmonyApplication` 与一个 Window，在同一个异步根作用域内调用
-`onConnected(application, window)`。宿主在该回调中 bind 实际的 XComponent、ArkUI context
-及已经取得的 Surface；这些原生对象必须保留到回调发生。
+## 依赖与入门
 
-`SceneConnected`、输入、绘制和窗口 deadline 中可以使用 `currentApplicationScope()`。
-普通前后台切换或 XComponent 重建只更新 / 重新绑定原有 Window，保留任务和业务状态。
-页面真正断开时，在 owner 上 close 返回的连接。根任务取消也会请求关闭窗口。
-`onClosed` 等待 Window.Destroyed、子任务清理、I/O 资源与宿主 watch 注销，调用一次；
-宿主必须在此前继续运行事件循环。业务异常和清理失败通过其 Throwable 参数交付。
-窗口 handler、proxy 和 deadline 的失败都进入相同的关闭流程。
+在应用的 `Cone.toml` 中声明直接使用的库：
 
-需要自己组织窗口生命周期时，可以用 Unsafe
-`scoop.window.asyncio.hmos.HarmonyEventLoopHost(loop)` 接入
-`eventLoop().attach(host, onClosed)`。它观察 HMOS 后端的 epoll descriptor，通过系统 libuv 交付就绪回调，
-仅借用通知资源，不读取 eventfd 或关闭 epoll；不在主线程运行阻塞的 `run`。原生等待线程以阻塞 `poll` 观察就绪，再通过 `uv_async` 回到主线程；这也适用于系统拒绝继续嵌套 epoll 的真机。移除等待线程退休和异步 handle 关闭；首次工作及注销不依赖 ArkTS 定时器或 UI 轮询。
+```toml
+[dependencies]
+"scoop:scoop.window" = "0.1.0"
+"scoop:scoop.window.asyncio" = "0.1.0"
+```
 
-真实 HAP 的 TCP、timer、工作线程唤醒、窗口 lease 与异步关闭用例见
-[宿主验证](../../../tests/hmos-native-app/asyncio/README.md)。
+以下片段使用公开 API：
+
+```scoop
+import scoop.window.*
+import scoop.window.asyncio.runWithAsyncio
+
+fun runApplication(handler: ApplicationHandler) {
+    Application().runWithAsyncio(handler)
+}
+```
+
+## 使用约定
+
+业务回调中通过 currentApplicationScope 启动任务，真正挂起后的恢复回到所属 executor。后台线程仍通过 ApplicationProxy.post 进入 owner，仅捕获 scope 不会补充调用线程缺少的 Context。
+
+iOS 主线程使用 attachUIKitScene，并在场景断开时关闭连接。HMOS 使用 NAPI 主线程的 uv_loop_t，异步接入窗口及 XComponent 生命周期；宿主在完成回调前保留实际原生对象并继续运行事件循环。
+
+前后台或 Surface 重建保留业务窗口与任务状态，真正断开才取消和收尾。关闭完成等待 Window.Destroyed、子任务、I/O 与宿主 watch 的实际结束。
+
+## 示例与参考
+
+- [窗口标题与应用任务示例](examples/README.md)
+- [异步 I/O 规范](../../../docs/specs/SCOOP-ASYNCIO-SPEC.md)
+- [HMOS 宿主用例](../../../tests/hmos-native-app/asyncio/README.md)
+- [窗口库](../scoop.window/README.md)
