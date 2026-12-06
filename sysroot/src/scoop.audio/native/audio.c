@@ -9,6 +9,8 @@
 #define MINIAUDIO_IMPLEMENTATION
 #include "miniaudio.h"
 
+#include <errno.h>
+#include <os/os_sync_wait_on_address.h>
 #include <stdatomic.h>
 #include <stdbool.h>
 
@@ -24,6 +26,8 @@ typedef struct {
   ma_device device;
   bool has_device;
   _Atomic int status;
+  _Atomic uint32_t progress;
+  _Atomic uint32_t waiters;
 } Output;
 
 typedef struct {
@@ -47,6 +51,8 @@ AudioResult scoop_audio_create(void) {
   if (!out)
     return (AudioResult){NULL, MA_OUT_OF_MEMORY};
   atomic_init(&out->status, MA_SUCCESS);
+  atomic_init(&out->progress, 0);
+  atomic_init(&out->waiters, 0);
   ma_engine_config config = ma_engine_config_init();
   config.noDevice = MA_TRUE;
   config.channels = CHANNELS;
@@ -59,10 +65,24 @@ AudioResult scoop_audio_create(void) {
   return (AudioResult){out, MA_SUCCESS};
 }
 
+// One sequence for the device clock. Waiters recheck their own ring predicate.
+static void wake_producers(Output *out) {
+  if (atomic_load(&out->waiters) != 0) {
+    atomic_fetch_add(&out->progress, 1);
+    os_sync_wake_by_address_all(&out->progress, sizeof(out->progress),
+                                OS_SYNC_WAKE_BY_ADDRESS_NONE);
+  }
+}
+
 int32_t scoop_audio_mix(Output *out, float *samples, uint32_t frames) {
   // An idle graph or a final partial buffer is valid. The graph silences the
   // remaining frames, including the first device buffers before play().
-  return ma_engine_read_pcm_frames(&out->engine, samples, frames, NULL);
+  ma_result result =
+      ma_engine_read_pcm_frames(&out->engine, samples, frames, NULL);
+  if (result != MA_SUCCESS)
+    atomic_store(&out->status, result);
+  wake_producers(out);
+  return result;
 }
 
 static void render(ma_device *device, void *buffer, const void *input,
@@ -70,10 +90,8 @@ static void render(ma_device *device, void *buffer, const void *input,
   (void)input;
   Output *out = device->pUserData;
   ma_result result = scoop_audio_mix(out, buffer, frames);
-  if (result != MA_SUCCESS) {
+  if (result != MA_SUCCESS)
     memset(buffer, 0, (size_t)frames * CHANNELS * sizeof(float));
-    atomic_store(&out->status, result);
-  }
 }
 
 static void notify(const ma_device_notification *event) {
@@ -82,6 +100,7 @@ static void notify(const ma_device_notification *event) {
     atomic_store(&out->status, MA_DEVICE_NOT_STARTED);
   else if (event->type == ma_device_notification_type_started)
     atomic_store(&out->status, MA_SUCCESS);
+  wake_producers(out);
 }
 
 int32_t scoop_audio_start(Output *out) {
@@ -174,8 +193,7 @@ void scoop_audio_release_clip(Clip *clip) {
   }
 }
 
-AudioResult scoop_audio_play(Output *out, Clip *clip, bool loop,
-                             double volume) {
+AudioResult scoop_audio_play(Output *out, Clip *clip, double volume) {
   Playback *play = calloc(1, sizeof(*play));
   if (!play)
     return (AudioResult){NULL, MA_OUT_OF_MEMORY};
@@ -190,7 +208,6 @@ AudioResult scoop_audio_play(Output *out, Clip *clip, bool loop,
                                           NULL, &play->sound);
   if (result == MA_SUCCESS) {
     ma_sound_set_volume(&play->sound, (float)volume);
-    ma_sound_set_looping(&play->sound, loop);
     result = ma_sound_start(&play->sound);
     if (result == MA_SUCCESS) {
       play->clip = clip;
@@ -219,4 +236,126 @@ void scoop_audio_release_playback(Playback *play) {
   ma_audio_buffer_ref_uninit(&play->source);
   scoop_audio_release_clip(play->clip);
   free(play);
+}
+
+typedef struct {
+  Output *output;
+  ma_pcm_rb ring;
+  ma_data_source_node node;
+  int64_t submitted; // Serialized with control-side progress queries.
+  _Atomic bool closing;
+} PcmStream;
+
+AudioResult scoop_audio_stream_open(Output *out, int32_t capacity) {
+  // miniaudio computes the byte size in a uint32_t and uses one bit for wrap.
+  if (capacity <= 0 ||
+      (uint64_t)capacity * CHANNELS * sizeof(float) > INT32_MAX)
+    return (AudioResult){NULL, MA_OUT_OF_RANGE};
+  PcmStream *stream = calloc(1, sizeof(*stream));
+  if (!stream)
+    return (AudioResult){NULL, MA_OUT_OF_MEMORY};
+  atomic_init(&stream->closing, false);
+  stream->output = out;
+  ma_result result = ma_pcm_rb_init(
+      ma_format_f32, CHANNELS, (ma_uint32)capacity, NULL, NULL, &stream->ring);
+  if (result == MA_SUCCESS) {
+    // The ring's built-in data source pads underruns without declaring EOF.
+    ma_pcm_rb_set_sample_rate(&stream->ring, SAMPLE_RATE);
+    // A direct graph node reads exactly the frames requested by this mix.
+    ma_data_source_node_config config =
+        ma_data_source_node_config_init(&stream->ring);
+    result = ma_data_source_node_init(ma_engine_get_node_graph(&out->engine),
+                                      &config, NULL, &stream->node);
+    if (result == MA_SUCCESS) {
+      result = ma_node_attach_output_bus(
+          &stream->node, 0, ma_engine_get_endpoint(&out->engine), 0);
+      if (result == MA_SUCCESS)
+        return (AudioResult){stream, MA_SUCCESS};
+      ma_data_source_node_uninit(&stream->node, NULL);
+    }
+    ma_pcm_rb_uninit(&stream->ring);
+  }
+  free(stream);
+  return (AudioResult){NULL, result};
+}
+
+int32_t scoop_audio_stream_write(PcmStream *stream, const float *samples,
+                                 int64_t offset, uint32_t count) {
+  int32_t status = scoop_audio_status(stream->output);
+  if (status != MA_SUCCESS)
+    return status;
+  uint32_t room = ma_pcm_rb_available_write(&stream->ring);
+  uint32_t limit = count < room ? count : room;
+  if (INT64_MAX - stream->submitted < limit)
+    return MA_OUT_OF_RANGE;
+  uint32_t written = 0;
+  while (written < limit) {
+    uint32_t frames = limit - written;
+    void *dst;
+    ma_result result = ma_pcm_rb_acquire_write(&stream->ring, &frames, &dst);
+    if (result != MA_SUCCESS)
+      return result;
+    memcpy(dst, samples + (offset + written) * CHANNELS,
+           frames * CHANNELS * sizeof(float));
+    result = ma_pcm_rb_commit_write(&stream->ring, frames);
+    if (result != MA_SUCCESS)
+      return result;
+    stream->submitted += frames;
+    written += frames;
+  }
+  return (int32_t)written;
+}
+
+int32_t scoop_audio_stream_writable(PcmStream *stream) {
+  int32_t status = scoop_audio_status(stream->output);
+  if (status != MA_SUCCESS)
+    return status;
+  return (int32_t)ma_pcm_rb_available_write(&stream->ring);
+}
+
+int64_t scoop_audio_stream_consumed(PcmStream *stream) {
+  int32_t status = scoop_audio_status(stream->output);
+  if (status != MA_SUCCESS)
+    return status;
+  return stream->submitted - ma_pcm_rb_available_read(&stream->ring);
+}
+
+int32_t scoop_audio_stream_wait(PcmStream *stream, bool drain) {
+  Output *out = stream->output;
+  int32_t status = MA_SUCCESS;
+  atomic_fetch_add(&out->waiters, 1);
+  for (;;) {
+    // Snapshot before checking the predicate, so progress before parking is
+    // visible.
+    uint32_t observed = atomic_load(&out->progress);
+    if (atomic_load(&stream->closing))
+      break;
+    status = scoop_audio_status(out);
+    if (status != MA_SUCCESS ||
+        (drain ? ma_pcm_rb_available_read(&stream->ring) == 0
+               : ma_pcm_rb_available_write(&stream->ring) != 0))
+      break;
+    // Also notice a failed device switch if the backend stops without a
+    // callback.
+    int result = os_sync_wait_on_address_with_timeout(
+        &out->progress, observed, sizeof(out->progress),
+        OS_SYNC_WAIT_ON_ADDRESS_NONE, OS_CLOCK_MACH_ABSOLUTE_TIME, 250000000);
+    if (result < 0 && errno != EINTR && errno != ETIMEDOUT) {
+      status = ma_result_from_errno(errno);
+      break;
+    }
+  }
+  atomic_fetch_sub(&out->waiters, 1);
+  return status;
+}
+
+void scoop_audio_stream_cancel(PcmStream *stream) {
+  atomic_store(&stream->closing, true);
+  wake_producers(stream->output);
+}
+
+void scoop_audio_stream_destroy(PcmStream *stream) {
+  ma_data_source_node_uninit(&stream->node, NULL);
+  ma_pcm_rb_uninit(&stream->ring);
+  free(stream);
 }

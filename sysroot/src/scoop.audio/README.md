@@ -1,30 +1,36 @@
 # scoop.audio
 
-macOS 的默认设备音频播放库，支持 Apple Silicon 和 x86_64。关卡可以预载 WAV，每个事件单独发起一次播放。miniaudio 0.11.26 使用 Core Audio 供样，与窗口和游戏刷新率无关。[正式规范](../../../docs/specs/SCOOP-AUDIO-SPEC.md)
+macOS 的默认设备播放库，支持 Apple Silicon 和 x86_64。短音效可以预载 WAV，持续音频可以分块提交 PCM。两者由 miniaudio 0.11.26 在同一 Core Audio 设备上混音。[正式规范](../../../docs/specs/SCOOP-AUDIO-SPEC.md)
 
 ```toml
 [dependencies]
 "scoop:scoop.audio" = "0.1.0"
 ```
 
+在控制线程用 `AudioOutput.open().use { output -> … }` 包住整局。用 `val shot = output.loadWav(bytes)` 预载一次，每次开火调用 `shot.play(volume = 0.15)`，两个事件就有两个独立的播放游标。保留返回的 `AudioPlayback` 可单独暂停、恢复或停止这一次播放。
+
+## 从生产者提交 PCM
+
+用 `output.openStream(capacityFrames = 4096)` 创建固定容量的流。生产者可在独立线程解码或合成，每块按左、右声道交错排列，格式为 48 kHz float32。一帧有两个 Float。以下函数可以在解码出一块后调用，返回时可复用这块内存。
+
 ```scoop
-import scoop.audio.*
+import scoop.audio.AudioStream
 
-class RoundSounds(output: AudioOutput, musicWav: List<Byte>, shotWav: List<Byte>, blastWav: List<Byte>) {
-    private val shot = output.loadWav(shotWav)
-    private val blast = output.loadWav(blastWav)
-    val music = output.loadWav(musicWav).play(loop = true, volume = 0.20)
-
-    fun fired() { shot.play(volume = 0.15) }
-    fun exploded() { blast.play(volume = 0.20) }
+fun submitBlock(stream: AudioStream, samples: MutableArray<Float>, frames: Long) {
+    var offset = 0L
+    while (offset < frames) {
+        offset += stream.write(samples, offset, frames - offset)
+    }
 }
 ```
 
-用 `AudioOutput.open().use { output -> … }` 包住整局，每次开火或爆炸都调用一次对应的方法。忽略短音效的返回值即可让它自然播完，音乐句柄可独立 `pause()`、`resume()` 和 `stop()`。关闭素材会释放它对样本的引用，已经开始的实例可继续使用样本。关闭输出结束全部播放。所有公开操作都在创建输出的线程上执行。
+缓冲满时 `write` 让生产者睡眠，恢复后可能只接收块的一部分。游戏线程需要立即返回时用 `tryWrite`，返回 0 就保留余下的块供下次提交。设备临时缺帧时只为这一声部补静音，下一块可继续播放。
+
+想无缝重播或切歌，解码到末尾就把下一段接在队尾。将本曲末尾累计提交的帧数记作边界，`stream.consumedFrames` 到达它时，本曲已被混音器取完。想等本曲播完再做决定，可调用 `stream.drain()`，返回后继续使用同一个流。设备缓冲仍可能引入出声延迟。需要提前中止时在创建输出的线程上关闭流，阻塞的写入或 drain 会被唤醒并抛出 `IllegalStateException`。
 
 ## 双人坦克示例与测试
 
-从仓库根目录使用配套工具链执行以下命令。示例自带三种原创合成音色，在默认设备上循环音乐、重叠两声开火和两声爆炸，再暂停、恢复音乐并结束对局。[游戏事件](examples/battle-city/src/main.scoop) · [音色与 WAV 生成](examples/battle-city/src/sounds.scoop)
+从仓库根目录使用配套工具链执行以下命令。
 
 ```sh
 scoop run sysroot/src/scoop.audio --example battle-city --release
@@ -32,4 +38,6 @@ scoop test sysroot/src/scoop.audio --release
 scoop test sysroot/src/scoop.audio --release --ignored --filter CoreAudioTest
 ```
 
-常规测试直接从生产混音器读取已知帧，两个声道分别核对。最后一条命令需要可用的默认设备，验证主线程休眠时真实回调仍能播放到样本末尾，并在循环尚未结束时关闭输出。安装含本库的工具链后可运行 `scoop example audio/battle-city` 获取完整独立项目。
+示例中的音乐生产者反复填充同一个 256 帧的数组，重复主题三遍，等待消费完成后短暂停顿，再切到另一段旋律。此时游戏线程独立触发双方开火及爆炸。末尾的消费计数为 122,880 帧。[游戏事件](examples/battle-city/src/main.scoop) · [PCM 生产者](examples/battle-city/src/music.scoop)
+
+常规测试从生产混音器取确定数量的帧，逐样本验证声部叠加、背压解除、缓冲回绕和曲目边界。最后一条命令用 macOS 默认设备验证阻塞写入与最终排空。安装含本库的工具链后可用 `scoop example audio/battle-city` 获取独立项目。

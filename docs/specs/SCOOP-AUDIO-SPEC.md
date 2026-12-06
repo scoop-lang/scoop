@@ -1,33 +1,37 @@
 # Scoop 音频播放库规范
 
-`scoop.audio` 是显式依赖的普通系统库。本期交付 macOS arm64 和 x86_64 的默认设备播放，使用 miniaudio 0.11.26 和 Core Audio。命令行与窗口程序共用接口，声音按设备时钟推进。其他平台的候选后端见[播放库设计](../audio/DESIGN.md)。
+`scoop.audio` 是显式依赖的普通系统库。本期交付 macOS arm64 和 x86_64 的默认设备播放，使用 miniaudio 0.11.26 和 Core Audio。命令行与窗口程序共用接口，所有声部按设备时钟混音。[平台后端调研](../audio/DESIGN.md)
 
-## 1. 输出与素材
+## 1. 输出与短音效
 
-`AudioOutput.open(): AudioOutput` 打开并启动默认播放设备。没有可用输出或启动失败时抛 `AudioException`。输出、素材和播放实例的 Scoop 操作均在创建输出的线程上进行。跨线程操作抛 `IllegalStateException`。设备回调只访问原生样本和混音器。
+`AudioOutput.open(): AudioOutput` 打开并启动默认播放设备。没有可用输出或启动失败时抛 `AudioException`。输出、短素材和短音效实例均由创建输出的线程操作，PCM 流也在该线程关闭。跨线程调用这些操作抛 `IllegalStateException`。PCM 流的生产者可以在独立线程写入和等待。设备回调只访问原生样本和混音器。
 
-`AudioOutput.loadWav(bytes: List<Byte>): AudioClip` 同步解码内存中的 RIFF/WAVE，至少支持 PCM16 单声道和立体声的 44.1 kHz 和 48 kHz 素材。库在返回前完成声道转换和重采样，设备混音使用 48 kHz 双声道 float32。返回后可立即释放或修改输入。无法解码、截断的 PCM 数据及零帧音频抛 `AudioException`。素材由输出持有。
+`AudioOutput.loadWav(bytes: List<Byte>): AudioClip` 同步解码内存中的 RIFF/WAVE，至少支持 PCM16 单声道和立体声的 44.1 kHz 和 48 kHz 素材。库在返回前完成声道转换和重采样，设备混音使用 48 kHz 双声道 float32。返回后可释放或修改输入。无法解码、截断的 PCM 数据及零帧音频抛 `AudioException`。
 
-## 2. 播放与控制
+`AudioClip.play(volume: Double = 1.0): AudioPlayback` 从第一帧播到末尾。每次调用获得独立游标，所有实例共享不可变样本。音量为 0～1 的有限线性增益，非法值抛 `IllegalArgumentException`。忽略返回值后声音继续播放。同时提交的音效各自保留尾音，按增益与其他活动声部相加。应用为叠加保留幅度余量。
 
-`AudioClip.play(loop: Boolean = false, volume: Double = 1.0): AudioPlayback` 每次从第一帧开始，取得独立的游标和起始线性增益，所有实例共享不可变样本。有限且在闭区间 0～1 内的音量有效，其余抛 `IllegalArgumentException`。忽略返回值后声音继续播放。所有活动实例按各自的增益相加，素材与游戏负责保留足够的幅度余量。
+`AudioPlayback.pause()` 冻结这一实例的游标，`resume()` 从暂停处继续，`stop()` 永久结束它。三个操作均可重复调用，对自然结束、已停止或输出已关闭的实例保持结束状态。旧句柄只控制原来的播放。已交给设备缓冲的样本可正常播完。系统暂停供样期间，各声部保留已消费位置。不可恢复的设备停止由下一次需要设备的操作报告。
 
-默认播完一次。循环实例在最后一个采样帧后接回第一个采样帧，跨设备缓冲也保持连续。提交两次相同素材会同时保留两个实例，调用顺序可跨设备缓冲边界。设备回调持续取得样本，绘制、窗口停帧和 Scoop 主循环的运行频率均不推进播放游标。
+## 2. 流式提交 PCM
 
-| `AudioPlayback` 方法 | 行为 |
+`AudioOutput.openStream(capacityFrames: Int): AudioStream` 建立一个开始供样的有界环形缓冲。容量为正的**立体声帧数**。采样率固定为 48 kHz，每帧依次存放左、右两个 Float 样本，常规幅度范围为 −1～1。非正容量抛 `IllegalArgumentException`，原生格式无法表示容量或分配失败抛 `AudioException`。各流与短音效共同混音。
+
+| AudioStream 入口 | 语义 |
 | --- | --- |
-| `pause()` | 冻结该实例后续混音的位置，保持其他声音运行 |
-| `resume()` | 从暂停的位置继续，正在播放时调用保持进度 |
-| `stop()` | 结束该实例，释放其素材引用，已经提交到设备缓冲的样本可正常播完 |
+| `tryWrite(samples: List<Float>, frameOffset: Long = 0L, frameCount: Long = samples.size / 2L - frameOffset): Long` | 立即复制当前能容纳的前缀，返回实际接受的帧数。缓冲满返回 0 |
+| `write(samples: List<Float>, frameOffset: Long = 0L, frameCount: Long = samples.size / 2L - frameOffset): Long` | 对非空输入等待至少一帧空间，然后提交当前能容纳的前缀并返回正的帧数。调用者按返回数推进，继续提交余下部分 |
+| `val consumedFrames: Long` | 从创建起已经取入混音器的实际 PCM 帧数。设备缓冲和扬声器输出还可能有延迟 |
+| `drain()` | 等待此前成功提交的 PCM 都已取入混音器，空队列立即返回，同一流可继续写 |
+| `close()` | 丢弃未消费的帧，解除生产者的等待并释放流，可重复调用 |
 
-暂停、恢复和停止均可重复调用。自然结束、已停止或输出关闭后的实例接受这三个调用并保持结束状态。旧句柄只指向原来的播放。系统暂时中断输出时，供样暂停，恢复后保留播放位置及应用的暂停状态。不可恢复的设备停止由下一次需要设备的操作抛 `AudioException`，应用仍可关闭输出。
+两种写入都以完整立体声帧为单位。输入的 Float 数量必须为偶数，否则抛 `IllegalArgumentException`。越界的帧区间抛 `IndexOutOfBoundsException`。合法的零帧写入立即返回 0。返回后可复用输入块。单个流一次允许一个写入或 drain 操作，并发进入这些生产者操作抛 `IllegalStateException`。消费进度可以从游戏或解码线程查询。
 
-## 3. 所有权与错误
+设备每次只取已提交的数据。临时缺帧时该流补静音，其他声部继续播放，静音不计入 `consumedFrames`，后续写入自动出声。生产者在缓冲满时等待消费进展，设备回调始终可以独立运行。关闭流或所属输出会唤醒等待者，已关闭流上的写入、等待和进度查询抛 `IllegalStateException`。设备失效使等待者或下一次操作抛 `AudioException`。
 
-`AudioClip` 和 `AudioOutput` 均为 `Closeable`，`close()` 幂等。关闭素材后不能再发起播放，已开始或暂停的实例保有样本。输出关闭时先停止设备回调，结束全部播放，再释放素材和混音器。已关闭输出上的加载、已关闭素材或输出上的新播放抛 `IllegalStateException`。
+应用读到曲目末尾后可直接提交下一曲或从头生成下一段，队列中的两个片段会逐帧相接。记录截至曲末累计成功提交的帧数，即可在 `consumedFrames` 到达该位置时获知上一曲播完。应用也可在末块后调用 `drain()` 再决定播什么。素材解码、重播、切歌和曲目边界均由生产者决定。
 
-`AudioException : Exception` 的消息包含失败操作和可用的后端原因。初始化失败释放已取得的设备和原生资源。自然结束的节点可在下次播放、控制或关闭时回收，应用无需保存一次性音效句柄或轮询结束状态。
+## 3. 资源与验收
 
-## 4. 验收
+`AudioClip`、`AudioStream` 和 `AudioOutput` 均为 `Closeable`，三者的 `close()` 均幂等。关闭素材后不能再次播放，已开始或暂停的实例保有样本。输出持有其素材、实例和流，关闭时结束供样并协调生产者与设备回调后释放原生资源。已关闭输出上的加载、建流和已关闭素材上的新播放抛 `IllegalStateException`。`AudioException` 包含失败操作和可用的后端原因。初始化失败释放已取得的原生资源，设备失效后仍可关闭输出。自然结束的音效可在后续播放、控制或关闭时回收，游戏无需保留一次性音效句柄。
 
-使用同一混音入口逐样本验证循环音乐、两个开火实例、两个爆炸实例的叠加，单独停止其中一个，暂停并恢复音乐。覆盖循环跨缓冲、单声道重采样、忽略返回值、关闭素材后继续、终态句柄、错误输入及关闭中的设备回调。真实默认设备上的示例从三个预载 WAV 播放完整的双人事件序列。[双人坦克的预期样本](../audio/DESIGN.md#5-已验证的范围与实施验收)
+用同一混音入口逐样本核对双声道、环绕后的顺序、部分写入、欠载后恢复、消费位置、应用切歌及五路叠加。覆盖缓冲满时写者等待、消费后唤醒、末块 drain、关闭中断等待，以及短音效播放控制。真实默认设备上的双人坦克示例由生产者线程分块合成背景音乐，游戏线程独立触发两次开火和两次爆炸。

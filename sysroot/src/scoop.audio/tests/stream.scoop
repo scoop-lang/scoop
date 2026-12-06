@@ -1,0 +1,241 @@
+package scoop.audio
+
+import scoop.platform.concurrent.Thread
+import scoop.platform.time.MonotonicTimeSource
+import scoop.platform.time.elapsedNow
+import scoop.platform.time.sleep
+import scoop.test.*
+import scoop.time.Duration
+
+internal fun stereoPcm(values: List<Int>): Array<Float> = Array<Float>(values.size * 2L) { i ->
+    values[i / 2L].toFloat() / 32768.0f
+}
+
+private fun awaitFlag(flag: AtomicBoolean) {
+    val start = MonotonicTimeSource.markNow()
+    while (!flag.load() && start.elapsedNow() < Duration.seconds(2L))
+        sleep(Duration.milliseconds(1L))
+    assertTrue(flag.load())
+}
+
+private class ObservedSamples(
+    private val values: List<Float>,
+    private val onSize: () -> Unit = {},
+    private val onRead: () -> Unit = {}
+) : List<Float> {
+    public override val size: Long
+        get() {
+            onSize()
+            return values.size
+        }
+    public override operator fun iterator(): Iterator<Float> = values.iterator()
+    public override operator fun get(index: Long): Float {
+        onRead()
+        return values[index]
+    }
+}
+
+@Test
+private class PcmStreamTest {
+    @Test
+    fun `backpressure reads only accepted samples and application callbacks can close the stream`() {
+        AudioOutput()
+            .use { output ->
+                val stream = output.openStream(2)
+                val reads = AtomicInt(0)
+                val source = ObservedSamples(
+                    stereoPcm([20, 30, 40]),
+                    onRead = {
+                        reads.fetchAdd(1);
+                        Unit
+                    }
+                )
+                stream.write(stereoPcm([10]))
+                assertEquals(1L, stream.tryWrite(source))
+                assertEquals(2, reads.load())
+                assertEquals(0L, stream.tryWrite(source))
+                assertEquals(2, reads.load())
+                expectMix(output, [10, 20])
+                val closing = ObservedSamples(stereoPcm([5]), onRead = { stream.close() })
+                assertFailsWith<IllegalStateException> { stream.write(closing) }
+            }
+    }
+
+    @Test
+    fun `concurrent producers are rejected while consumed position remains observable`() {
+        AudioOutput()
+            .use { output ->
+                val stream = output.openStream(1)
+                val entered = AtomicBoolean(false)
+                val block = ObservedSamples(stereoPcm([30]), onSize = { entered.store(true) })
+                stream.write(stereoPcm([10]))
+                val worker = Thread
+                    .start {
+                        // Explicit count leaves the first size access inside the producer operation.
+                        assertEquals(1L, stream.write(block, 0L, 1L))
+                    }
+                try {
+                    awaitFlag(entered)
+                    assertEquals(0L, stream.consumedFrames)
+                    assertFailsWith<IllegalStateException> { stream.tryWrite(stereoPcm([20])) }
+                    assertFailsWith<IllegalStateException> { stream.drain() }
+                    expectMix(output, [10])
+                    worker.join()
+                    expectMix(output, [30])
+                } finally {
+                    stream.close();
+                    worker.dispose()
+                }
+            }
+    }
+
+    @Test
+    fun `wraparound partial writes preserve channel order and input can be reused`() {
+        AudioOutput()
+            .use { output ->
+                val stream = output.openStream(3)
+                val block = [0.25f, -0.5f, 0.5f, -0.25f, 0.125f, -0.125f, 0.75f, -0.75f]
+                    .toMutableArray()
+                assertEquals(3L, stream.tryWrite(block))
+                assertEquals(0L, stream.tryWrite(block, 3L))
+                block[0L] = 1.0f
+                val first = mixed(output, 2)
+                assertEquals(0.25f, first[0L])
+                assertEquals(-0.5f, first[1L])
+                assertEquals(0.5f, first[2L])
+                assertEquals(-0.25f, first[3L])
+                assertEquals(2L, stream.consumedFrames)
+                assertEquals(1L, stream.tryWrite(block, 3L, 1L))
+                assertEquals(1L, stream.tryWrite(block, 0L, 1L))
+                val rest = mixed(output, 5)
+                val expected = [0.125f, -0.125f, 0.75f, -0.75f, 1.0f, -0.5f, 0.0f, 0.0f, 0.0f, 0.0f]
+                for (i in 0L..<expected.size)
+                    assertEquals(expected[i], rest[i])
+                assertEquals(5L, stream.consumedFrames)
+                stream.drain()
+            }
+    }
+
+    @Test
+    fun `a full writer wakes on space then drain waits for the final frame`() {
+        AudioOutput()
+            .use { output ->
+                val stream = output.openStream(2)
+                assertEquals(2L, stream.write(stereoPcm([10, 20])))
+                val writing = AtomicBoolean(false)
+                val draining = AtomicBoolean(false)
+                val done = AtomicBoolean(false)
+                val thread = Thread
+                    .start {
+                        writing.store(true)
+                        assertEquals(1L, stream.write(stereoPcm([30, 40])))
+                        draining.store(true)
+                        stream.drain()
+                        assertEquals(3L, stream.consumedFrames)
+                        done.store(true)
+                    }
+                try {
+                    awaitFlag(writing)
+                    assertFalse(draining.load())
+                    expectMix(output, [10])
+                    awaitFlag(draining)
+                    expectMix(output, [20])
+                    assertFalse(done.load())
+                    expectMix(output, [30])
+                    awaitFlag(done)
+                    thread.join()
+                } finally {
+                    stream.close()
+                    thread.dispose()
+                }
+            }
+    }
+
+    @Test
+    fun `temporary underrun is silent and track boundaries survive prequeueing another track`() {
+        AudioOutput()
+            .use { output ->
+                val stream = output.openStream(4)
+                stream.drain()
+                expectMix(output, [0, 0])
+                assertEquals(0L, stream.consumedFrames)
+                val boundary = stream.write(stereoPcm([10, 20]))
+                assertEquals(2L, stream.write(stereoPcm([30, 40])))
+                expectMix(output, [10, 20])
+                assertEquals(boundary, stream.consumedFrames)
+                expectMix(output, [30, 40, 0])
+                assertEquals(4L, stream.consumedFrames)
+                stream.drain()
+                assertEquals(1L, stream.write(stereoPcm([10])))
+                expectMix(output, [10, 0])
+                assertEquals(5L, stream.consumedFrames)
+            }
+    }
+
+    @Test
+    fun `closing a full stream or its output releases the producer`() {
+        for (closeOutput in [false, true]) {
+            AudioOutput()
+                .use { output ->
+                    val stream = output.openStream(1)
+                    val block = stereoPcm([1])
+                    stream.write(block)
+                    val entered = AtomicBoolean(false)
+                    val worker = Thread
+                        .start {
+                            entered.store(true)
+                            assertFailsWith<IllegalStateException> {
+                                if (closeOutput)
+                                    stream.drain()
+                                else {
+                                    stream.write(block);
+                                    Unit
+                                }
+                            }
+                        }
+                    try {
+                        awaitFlag(entered)
+                        if (closeOutput) output.close() else stream.close()
+                        worker.join()
+                        assertFailsWith<IllegalStateException> { stream.write(block) }
+                        assertFailsWith<IllegalStateException> { stream.tryWrite(block) }
+                        assertFailsWith<IllegalStateException> { stream.drain() }
+                        assertFailsWith<IllegalStateException> { stream.consumedFrames }
+                        stream.close()
+                    } finally {
+                        stream.close();
+                        worker.dispose()
+                    }
+                }
+        }
+    }
+
+    @Test
+    fun `frame boundaries empty writes and independent streams`() {
+        AudioOutput()
+            .use { output ->
+                assertFailsWith<IllegalArgumentException> { output.openStream(0) }
+                assertFailsWith<AudioException> { output.openStream(Int.MAX_VALUE) }
+                val a = output.openStream(2)
+                val b = output.openStream(3)
+                val values = ArrayList<Float>()
+                for (v in stereoPcm([5, 10, 15]))
+                    values.add(v)
+                assertFailsWith<IllegalArgumentException> { a.tryWrite([1.0f]) }
+                assertFailsWith<IndexOutOfBoundsException> { a.write(values, -1L, 1L) }
+                assertFailsWith<IndexOutOfBoundsException> { a.write(values, 2L, 2L) }
+                assertEquals(2L, a.tryWrite(values, 1L))
+                assertEquals(0L, a.write(values, 3L, 0L))
+                assertEquals(3L, b.write(values))
+                expectMix(output, [15])
+                a.close()
+                expectMix(output, [10, 15, 0])
+                assertEquals(3L, b.consumedFrames)
+                Thread
+                    .start { assertFailsWith<IllegalStateException> { b.close() } }
+                    .use { thread -> thread.join() }
+                output.close()
+                assertFailsWith<IllegalStateException> { output.openStream(2) }
+            }
+    }
+}

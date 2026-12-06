@@ -13,7 +13,7 @@ Scoop 尚未发布首个版本。语言、库和工具随主线一起演进。�
 | 目标与发行 | 编译器登记了 macOS、iOS、Linux、Windows 和鸿蒙 ARM64 目标。Linux 支持 x86_64 和 ARM64。ARM64 的 GNU 宿主可构建 GNU 与 musl 程序，GNU 目标另有桌面库。鸿蒙交付范围与实际宿主验证见[执行方案](harmonyos/EXECUTION-PLAN.md)。[Linux ARM64 验收](linux-arm64/VALIDATION.md) · [目标合同](specs/SCOOP-IMPL-SPEC.md) · [发行配置](../scripts/release.toml) · [构建与验证](../scripts/README.md) |
 
 - 图集支持从精灵表裁图、兼容目标打包和有序精灵批绘。自绘帧与 GIF 共用帧序列，每个视图独立计时。同一 UI 宿主可跨窗口共用控件端态、静态图标和透明度棋盘。[图集设计与实测](graphics/atlas/DESIGN.md)
-- macOS 的 `scoop.audio` 可预载 WAV，由默认设备混合多次独立播放。双人坦克示例叠加开火、爆炸和循环音乐。[播放库规范](specs/SCOOP-AUDIO-SPEC.md) · [可运行示例](../sysroot/src/scoop.audio/README.md)
+- macOS 的 `scoop.audio` 可预载 WAV 音效并混入带背压的 PCM 流。双人坦克示例分块合成背景音乐，由程序按消费进度重播或换曲。[播放库规范](specs/SCOOP-AUDIO-SPEC.md) · [可运行示例](../sysroot/src/scoop.audio/README.md)
 
 ## 后续工作
 

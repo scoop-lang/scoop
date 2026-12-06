@@ -1,6 +1,7 @@
 package scoop.examples.audio
 
 import scoop.audio.*
+import scoop.platform.concurrent.Thread
 import scoop.platform.time.sleep
 import scoop.time.Duration
 
@@ -8,26 +9,26 @@ fun main() {
     AudioOutput
         .open()
         .use { output ->
-            val theme = output.loadWav(themeWav())
             val shot = output.loadWav(shotWav())
             val blast = output.loadWav(blastWav())
-            val music = theme.play(loop = true, volume = 0.20)
-            sleep(Duration.milliseconds(720L))
-
-            // Two independent fire events in the same game update.
-            shot.play(volume = 0.15)
-            shot.play(volume = 0.15)
-            sleep(Duration.milliseconds(55L))
-            blast.play(volume = 0.20)
-            blast.play(volume = 0.20)
-
-            // The device keeps mixing while the game thread is idle.
-            sleep(Duration.milliseconds(1200L))
-            music.pause()
-            sleep(Duration.milliseconds(180L))
-            music.resume()
-            sleep(Duration.milliseconds(720L))
-            music.stop()
+            val music = output.openStream(4096)
+            val producer = Thread.start { playMusic(music) }
+            try {
+                sleep(Duration.milliseconds(720L))
+                shot.play(volume = 0.15)
+                shot.play(volume = 0.15)
+                sleep(Duration.milliseconds(55L))
+                blast.play(volume = 0.20)
+                blast.play(volume = 0.20)
+                producer.join()
+                println(
+                    f"Battle City: two shots, two blasts, ${
+                        music.consumedFrames
+                    } music frames consumed."
+                )
+            } finally {
+                music.close()
+                producer.dispose()
+            }
         }
-    println("Battle City: two shots, two blasts, loop paused and resumed.")
 }

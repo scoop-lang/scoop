@@ -6,12 +6,12 @@ public class AudioClip internal constructor(private val output: AudioOutput, poi
     private var handle: Ptr<Unit>? = Some(pointer)
 
     /** Starts at frame zero with an independent cursor and a linear gain from zero to one. */
-    public fun play(loop: Boolean = false, volume: Double = 1.0): AudioPlayback {
+    public fun play(volume: Double = 1.0): AudioPlayback {
         output.checkThread()
         val clip = handle ?: throw IllegalStateException(Some("audio clip is closed"))
         if (!volume.isFinite() || volume < 0.0 || volume > 1.0)
             throw IllegalArgumentException(Some("audio volume must be between zero and one"))
-        return output.play(clip, loop, volume)
+        return output.play(clip, volume)
     }
 
     /** Releases this clip's reference. Existing playbacks keep their samples. */

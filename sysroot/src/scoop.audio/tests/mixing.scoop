@@ -53,12 +53,14 @@ private class MixingTest {
     }
 
     @Test
-    fun `both shots and both blasts overlap a looping theme`() {
+    fun `both shots and both blasts overlap music repeated by the producer`() {
         AudioOutput()
             .use { output ->
                 val shot = output.loadWav(shotWav)
                 val blast = output.loadWav(blastWav)
-                val music = output.loadWav(musicWav).play(loop = true, volume = 0.5)
+                val music = output.openStream(5)
+                val phrase = stereoPcm([100, 200, 300, 400, 500])
+                assertEquals(5L, music.tryWrite(phrase))
                 expectMix(output, [100, 200])
                 val firstShot = shot.play(volume = 0.25)
                 shot.play(volume = 0.25)
@@ -67,10 +69,12 @@ private class MixingTest {
                 blast.play(volume = 0.125)
                 expectMix(output, [1200])
                 firstShot.stop()
+                assertEquals(2L, music.tryWrite(phrase, 0L, 2L))
                 expectMix(output, [800, 450, 200])
-                music.pause()
+                music.drain()
                 expectMix(output, [0, 0])
-                music.resume()
+                assertEquals(3L, music.tryWrite(phrase, 2L))
+                assertEquals(1L, music.tryWrite(phrase, 0L, 1L))
                 expectMix(output, [300, 400, 500, 100])
             }
     }
@@ -98,7 +102,7 @@ private class MixingTest {
                 val clip = output.loadWav(bytes)
                 for (i in 0L..<bytes.size)
                     bytes[i] = 0.toByte()
-                clip.play(loop = true, volume = 0.0)
+                clip.play(volume = 0.0)
                 clip.play()
                 expectMix(output, [200, 400, 600, 800, 1000, 0, 0])
             }

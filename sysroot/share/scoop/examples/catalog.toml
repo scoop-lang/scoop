@@ -95,7 +95,7 @@ recommended = ["ui/state", "ui/atlas"]
 [[groups]]
 id = "audio"
 title = "音频播放"
-summary = "加载 WAV，让音效与循环音乐同时播放。"
+summary = "预载 WAV 音效，用有界 PCM 流播放持续音频。"
 aliases = ["音频", "声音"]
 recommended = ["audio/battle-city"]
 
@@ -554,9 +554,9 @@ files = [
 [[topics]]
 id = "audio/battle-city"
 title = "播放双人坦克的音效与循环音乐"
-summary = "用三个预载素材混合两声开火、两声爆炸与背景音乐，单独暂停和恢复音乐。"
+summary = "程序分块提交 PCM，重复主题、等待播完再切歌，游戏同时叠加开火与爆炸。"
 aliases = ["坦克大战", "battle-city"]
-keywords = ["scoop.audio", "AudioOutput", "AudioClip", "AudioPlayback", "WAV", "混音", "音效", "背景音乐"]
+keywords = ["scoop.audio", "AudioOutput", "AudioClip", "AudioPlayback", "AudioStream", "PCM", "ring buffer", "背压", "WAV", "混音", "音效", "背景音乐"]
 document = "topics/audio/battle-city.md"
 requirements = ["macOS，需要可用的默认音频输出和含 scoop.audio 的配套工具链。"]
 related = ["ui/atlas"]
@@ -564,6 +564,7 @@ files = [
   { path = "Cone.toml", source = "src/scoop.audio/examples/battle-city/Cone.toml", language = "toml" },
   { path = "src/main.scoop", source = "src/scoop.audio/examples/battle-city/src/main.scoop", language = "scoop" },
   { path = "src/sounds.scoop", source = "src/scoop.audio/examples/battle-city/src/sounds.scoop", language = "scoop" },
+  { path = "src/music.scoop", source = "src/scoop.audio/examples/battle-city/src/music.scoop", language = "scoop" },
 ]
 
 [[topics]]

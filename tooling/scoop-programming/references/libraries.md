@@ -125,7 +125,7 @@ macOS 由 NSVisualEffectView 合成，Windows 按真实 HWND 查询 DWM Desktop 
 
 ## 游戏音效与音乐
 
-在 macOS 上显式依赖 `"scoop:scoop.audio" = "0.1.0"` 并导入 `scoop.audio.*`。用 `AudioOutput.open().use { output -> … }` 管理整场播放，关卡开始时通过 `output.loadWav(bytes)` 预载素材。每次游戏事件调用一次 `clip.play(volume = 0.15)`，连续触发同一素材会重叠。背景音乐用 `play(loop = true, volume = 0.20)`，保留返回的句柄即可独立暂停、恢复和停止。素材和句柄的操作在打开输出的线程上执行。查看 `scoop example audio/battle-city`。[音频播放库规范](../../../docs/specs/SCOOP-AUDIO-SPEC.md)
+在 macOS 上显式依赖 `"scoop:scoop.audio" = "0.1.0"` 并导入 `scoop.audio.*`。用 `AudioOutput.open().use { output -> … }` 管理整场播放，关卡开始时通过 `output.loadWav(bytes)` 预载素材。每次游戏事件调用一次 `clip.play(volume = 0.15)`，连续触发同一素材会重叠。持续音频用 `output.openStream(capacityFrames = 4096)`。生产者分块提交 48 kHz、双声道交错的 Float 样本，`write` 等有空位并返回实际接受的帧数，`tryWrite` 满时返回 0。每次推进帧偏移量，保留未写的余部。无缝换曲可立即接写下一曲，`consumedFrames` 给出消费进度。需要等尾帧时用 `drain()`，再写仍用同一流。生产者可运行在独立线程，关闭操作回到输出的创建线程。查看 `scoop example audio/battle-city`。[音频播放库规范](../../../docs/specs/SCOOP-AUDIO-SPEC.md)
 
 ## JSON 与 DTO
 

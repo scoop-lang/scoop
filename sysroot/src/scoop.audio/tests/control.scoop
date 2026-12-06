@@ -29,7 +29,7 @@ private class PlaybackControlTest {
         AudioOutput()
             .use { output ->
                 val clip = output.loadWav(shotWav)
-                val playing = clip.play(loop = true)
+                val playing = clip.play()
                 expectMix(output, [800])
                 val paused = clip.play()
                 paused.pause()
@@ -68,12 +68,12 @@ private class PlaybackControlTest {
     }
 
     @Test
-    fun `closing the output retires all handles including paused loops`() {
+    fun `closing the output retires all handles including paused sounds`() {
         val output = AudioOutput()
         val clip = output.loadWav(shotWav)
-        val paused = clip.play(loop = true)
+        val paused = clip.play()
         paused.pause()
-        val active = clip.play(loop = true)
+        val active = clip.play()
         output.close()
         output.close()
         active.resume()

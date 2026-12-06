@@ -59,7 +59,6 @@ internal fun releaseClip(clip: Ptr<Unit>)
 internal fun startPlayback(
     output: Ptr<Unit>,
     clip: Ptr<Unit>,
-    loop: Boolean,
     volume: Double
 ): AudioResult
 

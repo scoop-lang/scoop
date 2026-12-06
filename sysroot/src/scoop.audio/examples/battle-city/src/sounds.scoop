@@ -4,7 +4,7 @@ import scoop.bytes.ByteArrayBuilder
 import scoop.bytes.ByteOrder
 import scoop.random.Random
 
-// Make three original, short PCM16 WAVs once at level load.
+// Make the two short PCM16 effects once at level load.
 private val rate = 48000
 
 private fun monoWav(frames: Int, sample: (Int) -> Int): Array<Byte> {
@@ -25,17 +25,6 @@ private fun monoWav(frames: Int, sample: (Int) -> Int): Array<Byte> {
     for (frame in 0..<frames)
         wav.writeInt16(sample(frame).toShort(), le)
     return wav.toByteArray()
-}
-
-internal fun themeWav(): Array<Byte> {
-    val notes = [262, 330, 392, 294]
-    val beat = rate * 160 / 1000
-    return monoWav(beat * notes.size.toInt()) { frame ->
-        val position = frame % beat
-        val period = rate / notes[(frame / beat).toLong()]
-        val level = 8000 * (beat - position) / beat
-        if (position % period < period / 2) level else -level
-    }
 }
 
 internal fun shotWav(): Array<Byte> {

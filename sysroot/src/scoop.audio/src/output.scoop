@@ -6,6 +6,7 @@ import scoop.platform.concurrent.currentThreadId
 public class AudioOutput internal constructor() : Closeable {
     private val owner = currentThreadId()
     private val clips = ArrayList<AudioClip>()
+    private val streams = ArrayList<AudioStream>()
     private val playing = ArrayList<AudioPlayback>()
     private var handle: Ptr<Unit>? = None
     init {
@@ -65,6 +66,30 @@ public class AudioOutput internal constructor() : Closeable {
         }
     }
 
+    /** Opens a bounded stream of interleaved 48 kHz stereo Float samples. */
+    public fun openStream(capacityFrames: Int): AudioStream {
+        val output = mixer()
+        if (capacityFrames <= 0)
+            throw IllegalArgumentException(Some("audio stream capacity must be positive"))
+        val stream = AudioStream(this, output, capacityFrames)
+        try {
+            streams.add(stream)
+            return stream
+        } catch (error: Throwable) {
+            stream.release()
+            throw error
+        }
+    }
+
+    internal fun forget(stream: AudioStream) {
+        for (index in 0L..<streams.size) {
+            if (streams[index] === stream) {
+                streams.removeAt(index)
+                return
+            }
+        }
+    }
+
     internal fun forget(clip: AudioClip) {
         for (index in 0L..<clips.size) {
             if (clips[index] === clip) {
@@ -74,13 +99,13 @@ public class AudioOutput internal constructor() : Closeable {
         }
     }
 
-    internal fun play(clip: Ptr<Unit>, loop: Boolean, volume: Double): AudioPlayback {
+    internal fun play(clip: Ptr<Unit>, volume: Double): AudioPlayback {
         val output = mixer()
         collectFinished()
         @Unsafe {
             val playback = AudioPlayback(
                 this,
-                startPlayback(output, clip, loop, volume).get("play audio clip")
+                startPlayback(output, clip, volume).get("play audio clip")
             )
             try {
                 playing.add(playback)
@@ -105,6 +130,9 @@ public class AudioOutput internal constructor() : Closeable {
         checkThread()
         val output = handle ?: return
         handle = None
+        for (stream in streams)
+            stream.release()
+        streams.clear()
         @Unsafe {
             disconnectDevice(output)
         }
