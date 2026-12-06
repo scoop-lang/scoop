@@ -14,8 +14,12 @@ public class ComponentScope internal constructor(private val node: MountedNode) 
     private val resources = ScopeResources()
     internal val managed = resources.managed
     private val cleanup = resources.cleanup
-    internal val events =
-        ScopedNativeEvents(root.host, resources, { checkMounted() }, { action -> dispatch(action) })
+    internal val events = ScopedNativeEvents(
+        root.host,
+        resources,
+        { checkMounted() },
+        { action -> dispatch(action) }
+    )
     private var route: InputScope? = None
     private var childRoute: InputScope? = None
     private var layoutRoute: InputScope? = None
@@ -44,15 +48,15 @@ public class ComponentScope internal constructor(private val node: MountedNode) 
         checkMounted()
         checkDropMutation()
         requireBehaviorArea(area)
-        val controller =
-            when (root.drops) {
-                case Some(val value) -> value
-                case None -> {
-                    val value = RootDrops(root, createTarget)
-                    root.drops = Some(value)
-                    value
-                }
+        val controller = when (root.drops) {
+            case Some(val value) -> value
+
+            case None -> {
+                val value = RootDrops(root, createTarget)
+                root.drops = Some(value)
+                value
             }
+        }
         val value = controller.create(this, area, handlers, enabled)
         managed.add(value)
         return value
@@ -66,20 +70,20 @@ public class ComponentScope internal constructor(private val node: MountedNode) 
         checkMounted()
         checkSemanticsMutation()
         checkSemanticParent(node, parent)
-        val controller =
-            when (root.semantics) {
-                case Some(val value) -> value
-                case None -> {
-                    val provider = createProvider()
-                    try {
-                        val value = RootSemantics(root, provider)
-                        root.semantics = Some(value)
-                        value
-                    } catch (error: Throwable) {
-                        throw cleanupUi(Some(error)) { provider.close() }!!
-                    }
+        val controller = when (root.semantics) {
+            case Some(val value) -> value
+
+            case None -> {
+                val provider = createProvider()
+                try {
+                    val value = RootSemantics(root, provider)
+                    root.semantics = Some(value)
+                    value
+                } catch (error: Throwable) {
+                    throw cleanupUi(Some(error)) { provider.close() }!!
                 }
             }
+        }
         val handle = controller.create(node, role, parent)
         managed.add(handle)
         return handle
@@ -98,102 +102,101 @@ public class ComponentScope internal constructor(private val node: MountedNode) 
                 handle.checkOpen()
                 requireUi(handle.owner === node, "semantic child route belongs to another mount")
             }
+
             case None -> {}
         }
-        if (sameSemantics(node.semanticRoute, parent))
-            return
+        if (sameSemantics(node.semanticRoute, parent)) return
         node.semanticRoute = parent
         root.semantics?.structureChanged()
     }
 
     /** The root owns its fallback collection; explicit application collections remain borrowed. */
-    public val defaultFonts: FontCollection get() {
-        checkMounted()
-        displayReads?.read(root.fonts.signal)
-        when (currentEvaluation()) {
-            case Some(val evaluation) -> {
-                evaluation.collector?.read(root.fonts.signal)
-                evaluation.frameReads?.readDefaults(root.fonts)
+    public val defaultFonts: FontCollection
+        get() {
+            checkMounted()
+            displayReads?.read(root.fonts.signal)
+            when (currentEvaluation()) {
+                case Some(val evaluation) -> {
+                    evaluation.collector?.read(root.fonts.signal)
+                    evaluation.frameReads?.readDefaults(root.fonts)
+                }
+
+                case None -> {}
             }
-            case None -> {}
+            return root.fonts.value
         }
-        return root.fonts.value
-    }
 
     /** Effective root preferences, tracked by render, update and cached frame readers. */
-    public val interactionPreferences: InteractionPreferences get() {
-        checkMounted()
-        displayReads?.read(root.preferences.signal)
-        when (currentEvaluation()) {
-            case Some(val evaluation) -> {
-                evaluation.collector?.read(root.preferences.signal)
-                evaluation.frameReads?.readPreferences(root.preferences)
+    public val interactionPreferences: InteractionPreferences
+        get() {
+            checkMounted()
+            displayReads?.read(root.preferences.signal)
+            when (currentEvaluation()) {
+                case Some(val evaluation) -> {
+                    evaluation.collector?.read(root.preferences.signal)
+                    evaluation.frameReads?.readPreferences(root.preferences)
+                }
+
+                case None -> {}
             }
-            case None -> {}
+            return root.preferences.value
         }
-        return root.preferences.value
-    }
 
     /** Observes later effective changes and retires the registration with this mount. */
     public fun observeInteractionPreferences(action: (InteractionPreferences) -> Unit): Closeable {
         checkMounted()
-        val observer =
-            root.preferences.observe {
-                value -> if (isMounted)
-                    action(value)
-            }
+        val observer = root.preferences.observe { value -> if (isMounted) action(value) }
         managed.add(observer)
         return observer
     }
 
     /** The borrowed native owner; the mount does not acquire or transfer its lifetime. */
-    public val layoutDirection: LayoutDirection get() {
-        checkMounted();
-        return node.layoutDirection
-    }
-
-    public val nativeWindow: Window get() {
-        checkMounted()
-        return root.window
-    }
-
-    public val application: ActiveApplication get() {
-        checkMounted();
-        return root.host.activeApplication
-    }
-    public val uiHost: UiHost get() {
-        checkMounted();
-        return root.host
-    }
-    public fun dispatch(action: () -> Unit): Boolean {
-        if (!isMounted)
-            return false
-        return root.host.dispatchRoot(root) {
-            if (isMounted)
-                action()
-        } &&
-            isMounted
-    }
-    public fun observeWindow(window: Window, action: (WindowEvent) -> Unit): Closeable =
-        events.window(window, action)
-    public val input: InputScope get() {
-        checkMounted()
-        when (route) {
-            case Some(val value) -> return value
-            case None -> {}
+    public val layoutDirection: LayoutDirection
+        get() {
+            checkMounted();
+            return node.layoutDirection
         }
-        val value =
-            when (node.parent) {
+
+    public val nativeWindow: Window
+        get() {
+            checkMounted()
+            return root.window
+        }
+
+    public val application: ActiveApplication
+        get() {
+            checkMounted();
+            return root.host.activeApplication
+        }
+    public val uiHost: UiHost
+        get() {
+            checkMounted();
+            return root.host
+        }
+    public fun dispatch(action: () -> Unit): Boolean {
+        if (!isMounted) return false
+        return root.host.dispatchRoot(root) { if (isMounted) action() } && isMounted
+    }
+    public fun observeWindow(window: Window, action: (WindowEvent) -> Unit): Closeable = events
+        .window(window, action)
+    public val input: InputScope
+        get() {
+            checkMounted()
+            when (route) {
+                case Some(val value) -> return value
+                case None -> {}
+            }
+            val value = when (node.parent) {
                 case Some(val parent) -> root.surface.createScope(Some(parent.scope.forChildren()))
                 case None -> root.surface.input
             }
-        route = Some(value)
-        managed.add(value)
-        return value
-    }
+            route = Some(value)
+            managed.add(value)
+            return value
+        }
     internal fun forChildren(): InputScope = childRoute ?: input
-    internal val hasInputActivity: Boolean get() =
-        when (route) {
+    internal val hasInputActivity: Boolean
+        get() = when (route) {
             case Some(val value) -> !value.activity.isEmpty
             case None -> false
         }
@@ -227,10 +230,11 @@ public class ComponentScope internal constructor(private val node: MountedNode) 
         if (!top.isClosed) top.parent = Some(parent)
     }
 
-    public val isMounted: Boolean get() {
-        root.checkThread()
-        return active && root.isOpen && root.surface.state == SurfaceWindowState.Open
-    }
+    public val isMounted: Boolean
+        get() {
+            root.checkThread()
+            return active && root.isOpen && root.surface.state == SurfaceWindowState.Open
+        }
     /** Continues ordinary Tab navigation through parent groups from the current focus within this owner. */
     public fun moveFocus(reverse: Boolean = false): Boolean {
         checkMounted()
@@ -238,10 +242,9 @@ public class ComponentScope internal constructor(private val node: MountedNode) 
         return root.focus.moveFrom(node, reverse)
     }
     internal fun checkMounted() {
-        if (!isMounted)
-            throw IllegalStateException(Some("component is no longer mounted"))
+        if (!isMounted) throw IllegalStateException(Some("component is no longer mounted"))
     }
-    public fun <R: Closeable> resource(create: () -> R): R {
+    public fun <R : Closeable> resource(create: () -> R): R {
         checkMounted()
         val value = create()
         cleanup.add { value.close() }
@@ -254,36 +257,32 @@ public class ComponentScope internal constructor(private val node: MountedNode) 
     /** Uses the native deadline while keeping callbacks inside this root's failure boundary. */
     public fun createDeadline(action: () -> Unit): WindowDeadline {
         checkMounted()
-        val value =
-            root.window.createDeadline {
-                if (isMounted)
-                    root.surface.dispatch(action)
-            }
+        val value = root.window.createDeadline { if (isMounted) root.surface.dispatch(action) }
         managed.add(value)
         return value
     }
     /** Observes the native window while preserving this root's callback ownership. */
     public fun observeWindowActivity(action: (WindowActivity) -> Unit): Closeable {
         checkMounted()
-        val value =
-            root.window.observeActivity {
-                activity -> if (isMounted)
-                    root.surface.dispatch { action(activity) }
+        val value = root
+            .window
+            .observeActivity { activity ->
+                if (isMounted) root.surface.dispatch { action(activity) }
             }
         managed.add(value)
         return value
     }
     /** Local frame-request eligibility; ancestor and submitted placement gates still apply. */
     public var isFrameEnabled: Boolean
-    get() {
-        checkMounted()
-        return node.localFrameEnabled
-    }
-    set(value) {
-        checkMounted()
-        checkOverlayMutation()
-        node.setFrameEnabled(value)
-    }
+        get() {
+            checkMounted()
+            return node.localFrameEnabled
+        }
+        set(value) {
+            checkMounted()
+            checkOverlayMutation()
+            node.setFrameEnabled(value)
+        }
     public fun requestFrame() {
         checkMounted()
         node.request(UiInvalidation.Scene)
@@ -299,14 +298,14 @@ public class ComponentScope internal constructor(private val node: MountedNode) 
         handler: (RoutedEventContext, InputEvent) -> Unit = { _, _ -> Unit }
     ): InputArea {
         checkMounted()
-        val route =
-            when (parent) {
-                case Some(val value) -> {
-                    requireBehaviorArea(value);
-                    value.scope
-                }
-                case None -> input
+        val route = when (parent) {
+            case Some(val value) -> {
+                requireBehaviorArea(value);
+                value.scope
             }
+
+            case None -> input
+        }
         val area = root.surface.createArea(focusable, textInput, Some(route), handler)
         managed.add(area)
         return area
@@ -357,13 +356,12 @@ public class ComponentScope internal constructor(private val node: MountedNode) 
     public fun scrollViewport(state: ScrollState): ScrollViewport {
         checkMounted()
         state.checkBinding()
-        val value =
-            ScrollViewport(
-                node,
-                state,
-                animations().value(Point(0.0, 0.0)),
-                animations().value(Point(0.0, 0.0))
-            )
+        val value = ScrollViewport(
+            node,
+            state,
+            animations().value(Point(0.0, 0.0)),
+            animations().value(Point(0.0, 0.0))
+        )
         scrollViewports.add(value)
         managed.add(value)
         return value
@@ -394,9 +392,8 @@ public class ComponentScope internal constructor(private val node: MountedNode) 
             case Some(_) -> throw IllegalStateException(Some("mount already has item focus"))
             case None -> {}
         }
-        val items =
-            node.lazyItems ?:
-                throw IllegalArgumentException(Some("item focus requires a lazy element"))
+        val items = node.lazyItems ?:
+            throw IllegalArgumentException(Some("item focus requires a lazy element"))
         val value = LazyFocus(node, viewport, items, options)
         node.lazyFocus = Some(value)
         managed.add(value)
@@ -408,14 +405,27 @@ public class ComponentScope internal constructor(private val node: MountedNode) 
         checkSemanticsMutation()
         managed.add(SemanticGridColumns(table, row, node))
     }
-    public fun animation(initial: Double): Animatable<Double> =
-        animation(initial, AnimationConverters.DoubleValue)
-    public fun animation(initial: Point): Animatable<Point> =
-        animation(initial, AnimationConverters.PointValue)
-    public fun animation(initial: Size): Animatable<Size> =
-        animation(initial, AnimationConverters.SizeValue)
-    public fun animation(initial: Color): Animatable<Color> =
-        animation(initial, AnimationConverters.ColorValue)
+    /** Owns the player in this mount's animation group. The caller owns the frames. */
+    public fun framePlayer(sequence: scoop.graphics.FrameSequence): FramePlayer {
+        checkMounted()
+        return animations().framePlayer(sequence)
+    }
+    public fun animation(initial: Double): Animatable<Double> = animation(
+        initial,
+        AnimationConverters.DoubleValue
+    )
+    public fun animation(initial: Point): Animatable<Point> = animation(
+        initial,
+        AnimationConverters.PointValue
+    )
+    public fun animation(initial: Size): Animatable<Size> = animation(
+        initial,
+        AnimationConverters.SizeValue
+    )
+    public fun animation(initial: Color): Animatable<Color> = animation(
+        initial,
+        AnimationConverters.ColorValue
+    )
     public fun <T> animation(initial: T, converter: AnimationConverter<T>): Animatable<T> {
         checkMounted()
         return animations().value(initial, converter)
@@ -434,19 +444,16 @@ public class ComponentScope internal constructor(private val node: MountedNode) 
     internal fun updateFrameParticipation() {
         if (!node.frameEnabled)
             for (viewport in scrollViewports)
-                if (!viewport.isClosed)
-                    viewport.cancelAnimation()
+                if (!viewport.isClosed) viewport.cancelAnimation()
         when (animationGroup) {
-            case Some(val value) -> if (!value.isClosed)
-                value.isFrameEnabled = node.frameEnabled
+            case Some(val value) -> if (!value.isClosed) value.isFrameEnabled = node.frameEnabled
             case None -> {}
         }
     }
     internal fun deactivate() {
         active = false
         when (route) {
-            case Some(val value) -> if (!value.isClosed)
-                value.enabled = false
+            case Some(val value) -> if (!value.isClosed) value.enabled = false
             case None -> {}
         }
         for (handle in node.semanticHandles.toArray())
