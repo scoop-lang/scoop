@@ -29,6 +29,8 @@ Unix 文件与各操作系统专有能力由按目标发布的 `scoop.os.*` Cone
 
 交互行编辑由普通库提供，见 [Readline 库规范](SCOOP-READLINE-SPEC.md)。
 
+内存 WAV 的加载、默认设备的混音播放以及每次播放的控制由独立的 `scoop.audio` 提供。见[音频播放库规范](SCOOP-AUDIO-SPEC.md)。
+
 日志 facade 与同步 stdout／stderr provider 由普通库提供，见[日志库规范](SCOOP-LOG-SPEC.md)。消息构造异常转为日志记录，provider 失败执行 best-effort stderr fallback，不改变语言异常或 runtime ABI。
 
 独立数学库见 [math 规范](SCOOP-MATH-SPEC.md)，已提供标量数学、不可变 BigInteger/BigDecimal 及显式舍入配置；不扩展核心数值类型或默认导入。
