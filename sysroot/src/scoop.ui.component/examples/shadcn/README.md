@@ -2,6 +2,8 @@
 
 真实原生窗口，使用同一套 `scoop.ui.component`，右上角 Style 下拉框可选择 shadcn、macOS、Material、Fluent、Liquid Glass 五套完整主题。示例目录保留 `shadcn` 名称。导航分为 Applications 和 Components，包含组件与材质的独立页面，以及四个可操作的应用组合。
 
+在 Components 中搜索 GIF 或 Sprite，可打开 **GIF / Sprite**。内嵌 GIF 和从同一张精灵表裁出的四帧飞船可以独立暂停。宽屏并排播放，窄屏上下排列。下方可逐帧查看飞船和每帧时长，关闭 Motion 后仍可手动翻帧。
+
 顶部 Motion 按钮按 System→On→Off→System 切换。On 打开当前窗口的动画，Off 减少动态，System 跟随系统并显示实际 On／Off；默认 System。各加载、滚动和弹层页面沿同一设置，页面内的完整／减少动态按钮同步当前窗口的显式覆盖。Liquid Glass 的 System preferences 清除包括动态在内的覆盖，恢复系统偏好，不修改操作系统设置。
 
 CommandBar 的普通命令、切换命令及 More 入口共享主题中性悬停层，并提供更深的按压反馈；Fluent Light 使用黑 18／255，避免接近画布的 muted 底色掩盖悬停。窄宽和隐藏标签使用相同外观，高对比度保留配对文字与填充。
