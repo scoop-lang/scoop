@@ -45,15 +45,41 @@ impl CurrentUnitImports {
         }
     }
 
+    #[cfg(test)]
     pub(super) fn resolve_file_with_world(
         &mut self,
         lowerer: &mut Lowerer,
         source: &ast::SourceHeaderRef<'_>,
         world: Option<&hir::ImportedSemanticWorld<'_>>,
     ) -> FrozenFileImports {
-        let mut imports = self.resolve_imports(lowerer, source.imports, &[], world);
+        self.complete_file_imports(lowerer, source, Default::default(), world)
+    }
+
+    pub(super) fn complete_file_imports(
+        &mut self,
+        lowerer: &mut Lowerer,
+        source: &ast::SourceHeaderRef<'_>,
+        public: super::packages::PublicImportSelections,
+        world: Option<&hir::ImportedSemanticWorld<'_>>,
+    ) -> FrozenFileImports {
+        let mut imports =
+            self.resolve_imports(lowerer, source.imports, &[], world, public.into_iter());
         imports.current_package_dependencies =
             Self::current_package_dependency_snapshot(lowerer, world);
+        if let crate::namespace::TopLevelLookupLayer::CurrentPackage(package) = lowerer
+            .top_level_namespaces
+            .source_namespace(lowerer.current_file)
+            && let Some(names) = self.public_imports.get(&package)
+        {
+            for name in names.keys() {
+                let bindings = self.visible_public_imports(lowerer, Some(package), name);
+                imports
+                    .current_package_dependencies
+                    .entry(name.clone())
+                    .or_default()
+                    .extend(bindings.map(|import| import.binding.clone()));
+            }
+        }
         imports
     }
 
@@ -63,6 +89,7 @@ impl CurrentUnitImports {
         declarations: &[ast::ImportSyntax],
         previous_exact: &[ResolvedExactImport],
         world: Option<&hir::ImportedSemanticWorld<'_>>,
+        mut public: impl Iterator<Item = Result<SelectorResult, super::selector::SelectorError>>,
     ) -> FrozenFileImports {
         let diagnostics_before = lowerer.diagnostics.len();
         let mut frozen = FrozenFileImports::default();
@@ -85,6 +112,11 @@ impl CurrentUnitImports {
         debug_assert!(lowerer.source_is_current_cone(lowerer.current_file));
         let source_identity = lowerer.visibility_file(lowerer.current_file);
         for import in declarations {
+            let selected = if import.is_public() {
+                public.next()
+            } else {
+                None
+            };
             let errors_before_item = lowerer.diagnostics.len();
             'item: {
                 match import {
@@ -95,7 +127,9 @@ impl CurrentUnitImports {
                         span,
                         ..
                     } => {
-                        let targets = match self.selector(lowerer, world, selector, false) {
+                        let targets = match selected
+                            .unwrap_or_else(|| self.selector(lowerer, world, selector, false))
+                        {
                             Ok(SelectorResult::Targets(targets)) => targets,
                             Ok(SelectorResult::Namespace { .. }) => {
                                 unreachable!("exact selectors end in bindings")
@@ -204,23 +238,24 @@ impl CurrentUnitImports {
                         ..
                     } => {
                         let selector_span = ast::Span::new(namespace.span.start, star_span.end);
-                        let (selected, snapshot) =
-                            match self.selector(lowerer, world, namespace, true) {
-                                Ok(SelectorResult::Namespace { identity, snapshot }) => {
-                                    (identity, snapshot)
-                                }
-                                Ok(SelectorResult::Targets(_)) => {
-                                    unreachable!("star selectors end in namespaces")
-                                }
-                                Err(error) => {
-                                    lowerer.error(
-                                        error.code(),
-                                        selector_span,
-                                        error.message().to_string(),
-                                    );
-                                    break 'item;
-                                }
-                            };
+                        let (selected, snapshot) = match selected
+                            .unwrap_or_else(|| self.selector(lowerer, world, namespace, true))
+                        {
+                            Ok(SelectorResult::Namespace { identity, snapshot }) => {
+                                (identity, snapshot)
+                            }
+                            Ok(SelectorResult::Targets(_)) => {
+                                unreachable!("star selectors end in namespaces")
+                            }
+                            Err(error) => {
+                                lowerer.error(
+                                    error.code(),
+                                    selector_span,
+                                    error.message().to_string(),
+                                );
+                                break 'item;
+                            }
+                        };
                         let allow_empty_direct_namespace =
                             !matches!(selected, ResolvedImportNamespace::Current(_));
                         let Some(exposure) = Self::resolve_exposure(

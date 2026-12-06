@@ -273,52 +273,66 @@ impl Lowerer {
                     if layer.kind == ImportLookupLayer::CorePrelude {
                         core()
                     } else {
-                        let unavailable = self.unavailable_import_bindings(&layer.bindings, None);
-                        let mut candidates = layer
-                            .bindings
-                            .into_iter()
-                            .filter(|&id| self.unavailable_binding_kind(id).is_none())
-                            .map(|id| NamedCallBinding {
-                                target: self.current_named_call_target(id),
-                                origin: NamedCallOrigin::CurrentUnit(id),
-                            })
-                            .collect::<Vec<_>>();
-                        candidates.extend(layer.dependency_bindings.into_iter().map(|binding| {
-                            NamedCallBinding {
-                                target: NamedCallTarget::ImportedDependency(binding.target()),
-                                origin: NamedCallOrigin::Dependency(binding),
-                            }
-                        }));
-                        LookupLayer {
-                            unavailable,
-                            kind: layer.kind,
-                            suppressed_callables: layer.suppressed_callables,
-                            candidates,
-                        }
+                        self.imported_named_call_layer(layer)
                     }
                 })
                 .collect(),
         };
         layers
             .into_iter()
-            .map(|layer| {
-                let mut candidates = Vec::new();
-                for binding in layer.candidates {
-                    if self.named_call_binding_accessible(&binding)
-                        && !candidates
-                            .iter()
-                            .any(|other: &NamedCallBinding| other.target == binding.target)
-                    {
-                        candidates.push(binding);
-                    }
-                }
-                LookupLayer {
-                    unavailable: layer.unavailable,
-                    kind: layer.kind,
-                    candidates,
-                    suppressed_callables: layer.suppressed_callables,
-                }
-            })
+            .map(|layer| self.accessible_named_call_layer(layer))
             .collect()
+    }
+    pub(crate) fn imported_named_call_layer(
+        &self,
+        layer: ImportCandidateLayer,
+    ) -> LookupLayer<NamedCallBinding> {
+        let unavailable = self.unavailable_import_bindings(&layer.bindings, None);
+        let mut candidates = layer
+            .bindings
+            .into_iter()
+            .filter(|&id| self.unavailable_binding_kind(id).is_none())
+            .map(|id| NamedCallBinding {
+                target: self.current_named_call_target(id),
+                origin: NamedCallOrigin::CurrentUnit(id),
+            })
+            .collect::<Vec<_>>();
+        candidates.extend(
+            layer
+                .dependency_bindings
+                .into_iter()
+                .map(|binding| NamedCallBinding {
+                    target: NamedCallTarget::ImportedDependency(binding.target()),
+                    origin: NamedCallOrigin::Dependency(binding),
+                }),
+        );
+        LookupLayer {
+            unavailable,
+            kind: layer.kind,
+            suppressed_callables: layer.suppressed_callables,
+            candidates,
+        }
+    }
+
+    pub(crate) fn accessible_named_call_layer(
+        &self,
+        layer: LookupLayer<NamedCallBinding>,
+    ) -> LookupLayer<NamedCallBinding> {
+        let mut candidates = Vec::new();
+        for binding in layer.candidates {
+            if self.named_call_binding_accessible(&binding)
+                && !candidates
+                    .iter()
+                    .any(|other: &NamedCallBinding| other.target == binding.target)
+            {
+                candidates.push(binding);
+            }
+        }
+        LookupLayer {
+            unavailable: layer.unavailable,
+            kind: layer.kind,
+            candidates,
+            suppressed_callables: layer.suppressed_callables,
+        }
     }
 }

@@ -136,6 +136,13 @@ pub enum ImportSyntax {
     },
 }
 
+impl ImportSyntax {
+    pub fn is_public(&self) -> bool {
+        let (Self::Exact { exposure, .. } | Self::Star { exposure, .. }) = self;
+        matches!(exposure, ImportExposureSyntax::PublicReexport { .. })
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImportExposureSyntax {
     Local,

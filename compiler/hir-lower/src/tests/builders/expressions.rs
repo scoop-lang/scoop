@@ -216,7 +216,7 @@ pub(crate) fn safe_field(receiver: Expr, name: &str) -> Expr {
 pub(crate) fn index(receiver: Expr, n: u32) -> Expr {
     Expr::FieldAccess(FieldAccess {
         receiver: Box::new(receiver),
-        selector: FieldSelector::Index(n, sp()),
+        selector: FieldSelector::Index(n, ident(&format!("_{n}"))),
         navigation: ast::Navigation::Direct,
         span: sp(),
     })

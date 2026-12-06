@@ -36,7 +36,7 @@ SCOOP_EXAMPLE_VERSION= scoop run --release .
 
 ## 关键说明
 
-这四个 compiler intrinsics 由 core Cone 的 `scoop.compiler` package 提供，需要显式导入。可使用 exact import、`import scoop.compiler.env as compileEnv` 或 `import scoop.compiler.*`；也可以在块内导入，见 `language/imports`。
+这四个 compiler intrinsics 由 core Cone 的 `scoop.compiler` package 提供，可直接写 `scoop.compiler.env("SCOOP_BUILD_TAG")`。可使用 exact import、`import scoop.compiler.env as compileEnv` 或 `import scoop.compiler.*`；也可以在块内导入，见 `language/imports`。
 
 | 调用 | 结果与用途 |
 | --- | --- |
@@ -68,7 +68,7 @@ env 的名称必须以区分大小写的 `SCOOP_` 开头，且不含 `=` 或 NUL
 
 ## 常见误用
 
-- 使用函数前写 exact、alias 或 star import。`import scoop.compiler` 不能导入 package 本身，`scoop.compiler.env(...)` 也不是可省略 import 的包限定调用写法。
+- 用短名调用时先导入函数。exact import 的终点必须是声明，批量导入函数使用 `import scoop.compiler.*`。
 - path、name 使用编译期可确定的 String；include／exclude 使用由常量 String 组成的数组字面量。普通局部 val、函数形参、运行期数组或用户函数调用不能充当输入。`includeStr(env("SCOOP_FILE") ?: "default.txt")` 所需的常量 Elvis 本版尚不支持；本例对 env 结果使用普通 val 和 Elvis 是合法的。
 - `env("HOME")` 会报错，不会返回 None。需要运行期读取配置时使用相应平台 API；改变已构建程序的环境不会改变已嵌入的值。
 - `::env`、`::includeStr` 等不能取得函数引用：这些 intrinsic 在编译期求值，没有运行期 callable 入口。别名也遵守此规则。`getCurrentSourceLocation` 同样不允许取函数引用，以保留调用点语义。

@@ -58,7 +58,7 @@ fun greeting(name: String?): String =
 
 ## 可见性与泛型
 
-文件级 import 位于 package 之后、顶层声明之前。现有语句块也允许 exact、alias 和 star import：从声明之后生效，嵌套块继承，离块恢复；块内不能 public import。导入解析当前 Cone 和直接依赖提供的可见名称，不自动增加 Cone 依赖。不能把 package 本身作为 exact import 的终点，也不支持用 `a.b.f(...)` 或 `::a.b.f` 代替顶层函数的 import；先导入，再使用短名或 alias。完整项目见 `language/imports`。
+文件级 import 位于 package 之后、顶层声明之前。现有语句块也允许 exact、alias 和 star import：从声明之后生效，嵌套块继承，离块恢复；块内不能 public import。导入解析当前 Cone 和直接依赖提供的可见名称，不自动增加 Cone 依赖。跨包顶层函数和值可直接写 `a.b.f(...)`、`a.b.value` 或 `a.b.counter += 1`。点号链先绑定作用域中的首段，绑定后在该接收者上解析；首段未绑定时选择最长可见包前缀。首段被遮蔽时使用 import alias。声明引用先导入，再写 `::name` 或 `::alias`。完整项目见 `language/imports`。
 
 声明默认 `internal`，边界是 Cone。公开类型、构造器、成员及 companion 按各自规则显式公开；`public class` 不会自动公开其构造器，`public interface` 也不会自动公开全部成员。接口实现显式声明 conformance，并按合同写 `public override`；同名方法不等于实现接口。
 
@@ -70,7 +70,7 @@ fun greeting(name: String?): String =
 
 ## 编译期文件与环境
 
-先查 `language/compiler-inputs`，按显示路径保存项目及资源。core 的 `scoop.compiler` 不进入默认 prelude，需显式导入 includeStr、includeBytes、includeDir 或 env。
+先查 `language/compiler-inputs`，按显示路径保存项目及资源。core 的 `scoop.compiler` 不进入默认 prelude。可以写 `scoop.compiler.includeStr(...)`，也可显式导入 includeStr、includeBytes、includeDir 或 env 后使用短名。
 - includeStr 返回严格 UTF-8 的 String；includeBytes 返回不可变 `Array<Byte>`；includeDir 返回 EmbeddedDir，files 中每项含 path 和 bytes，按相对路径排序，下标查询返回 `Array<Byte>?`。
 - 固定字节资源可声明为 top-level／object／companion 中的 `const val data: Array<Byte> = includeBytes("data.bin")`；引用和跨 Cone 消费直接使用静态数据，普通数组构造仍不是 const 表达式。
 - 路径相对调用所在源码目录，目标和全部 symlink 解析后的目标都须留在定义 Cone 内。includeDir 对每一项执行检查，include／exclude 不绕过边界检查；glob 使用 `/` 和区分大小写的完整相对路径，`**/*.txt` 包括根目录文件。

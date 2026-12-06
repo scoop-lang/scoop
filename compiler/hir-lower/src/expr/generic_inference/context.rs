@@ -55,6 +55,12 @@ impl Lowerer {
                 args,
                 ..
             } => {
+                if matches!(
+                    self.expression_package_prefix(receiver, name),
+                    Some(ExpressionPackage::Member(_))
+                ) {
+                    return ExpressionContextRequirement::Unresolved;
+                }
                 if type_args.is_empty() {
                     self.qualified_variant_context_requirement(receiver, name, args)
                 } else {

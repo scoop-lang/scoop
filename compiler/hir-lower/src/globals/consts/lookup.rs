@@ -6,6 +6,19 @@ pub(super) struct SelectedConst {
 }
 
 impl Lowerer {
+    pub(super) fn pending_const_binding(
+        &self,
+        declarations: &[PendingConst<'_>],
+        binding: crate::imports::CurrentUnitBindingId,
+    ) -> Option<usize> {
+        let crate::imports::CurrentUnitTarget::SourceProperty(source) =
+            self.imports.binding(binding).target
+        else {
+            return None;
+        };
+        declarations.iter().position(|candidate| matches!(candidate.import_source, crate::imports::PropertyImportSource::CurrentUnit(id) if id == source))
+    }
+
     pub(super) fn find_qualified_const_definition(
         &self,
         declarations: &[PendingConst<'_>],
@@ -50,12 +63,7 @@ impl Lowerer {
                     crate::imports::lookup::LookupResult::Unique(
                         crate::imports::lookup::values::ValueOrigin::CurrentUnit(binding),
                     ) => {
-                        let crate::imports::CurrentUnitTarget::SourceProperty(source) =
-                            self.imports.binding(binding).target
-                        else {
-                            return None;
-                        };
-                        let definition = declarations.iter().position(|candidate| matches!(candidate.import_source, crate::imports::PropertyImportSource::CurrentUnit(id) if id == source))?;
+                        let definition = self.pending_const_binding(declarations, binding)?;
                         return Some(SelectedConst { definition, layer });
                     }
                     crate::imports::lookup::LookupResult::Missing

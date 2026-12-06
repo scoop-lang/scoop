@@ -7,6 +7,14 @@ impl Lowerer {
         sink: &mut Vec<hir::Statement>,
         expected: Option<TypeId>,
     ) -> Option<hir::Expr> {
+        let name = access.selector.identifier();
+        if let Some(package) = self
+            .expression_package_member(&access.receiver, name)
+            .ok()?
+        {
+            let value = self.resolve_package_value(&package, name)?;
+            return self.lower_resolved_value_target(name, value, expected);
+        }
         if let ast::FieldSelector::Name(name) = &access.selector
             && name.text == "Companion"
             && matches!(&*access.receiver, ast::Expr::Var(_))
@@ -406,7 +414,7 @@ impl Lowerer {
                     }
                     (name.text.clone(), name.span)
                 }
-                ast::FieldSelector::Index(index, span) => (format!("_{index}"), *span),
+                ast::FieldSelector::Index(_, name) => (name.text.clone(), name.span),
             };
             self.error(
                 scoop_source::DiagnosticCode::E0402,
@@ -434,10 +442,10 @@ impl Lowerer {
                         );
                         None
                     }
-                    ast::FieldSelector::Index(index, span) => {
+                    ast::FieldSelector::Index(index, name) => {
                         self.error(
                             scoop_source::DiagnosticCode::E0402,
-                            *span,
+                            name.span,
                             format!("class `{class_name}` has no field `_{index}`"),
                         );
                         None
@@ -446,7 +454,7 @@ impl Lowerer {
             }
 
             Type::Tuple(elements) => match selector {
-                ast::FieldSelector::Index(index, span) => {
+                ast::FieldSelector::Index(index, name) => {
                     // Tuple indices are 1-based (`._1` is the first
                     // element); anything outside `1..=len` is an error.
                     let ty = (1..=elements.len() as u32)
@@ -458,7 +466,7 @@ impl Lowerer {
                             let found = self.type_name(receiver_ty);
                             self.error(
                                 scoop_source::DiagnosticCode::E0402,
-                                *span,
+                                name.span,
                                 format!("tuple type `{found}` has no element `_{index}`"),
                             );
                             None
@@ -479,7 +487,7 @@ impl Lowerer {
                 let found = self.type_name(receiver_ty);
                 let span = match selector {
                     ast::FieldSelector::Name(field) => field.span,
-                    ast::FieldSelector::Index(_, span) => *span,
+                    ast::FieldSelector::Index(_, name) => name.span,
                 };
                 self.error(
                     scoop_source::DiagnosticCode::E0402,

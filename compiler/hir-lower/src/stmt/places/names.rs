@@ -165,47 +165,48 @@ impl Lowerer {
             None => self.resolve_value_name(name).ok()?,
         };
         if let Some(value) = selected_value {
-            if let crate::imports::lookup::values::ResolvedValueTarget::Materialized(
-                crate::imports::lookup::values::ValueTarget::Property(property),
-            ) = value
-            {
-                let ty = self.infer_property_type(property)?;
-                let (owner, receiver) = self.named_property_receiver(property, name.span)?.parts();
-                return Some(ResolvedPlacePlan {
-                    read: self.lower_property_read(
-                        property,
-                        owner,
-                        receiver.clone(),
-                        ty,
-                        name.span,
-                    )?,
-                    write: if self.properties[property].capability.setter().is_some() {
-                        WriteCapability::Property {
-                            property,
-                            owner,
-                            receiver,
-                        }
-                    } else {
-                        WriteCapability::ReadOnly
-                    },
-                    ty,
-                });
-            }
-            let read = match value {
-                crate::imports::lookup::values::ResolvedValueTarget::Materialized(value) => {
-                    self.lower_named_value_target(name, value, None)?
-                }
-                crate::imports::lookup::values::ResolvedValueTarget::Dependency(binding) => {
-                    return self.resolve_imported_property_place(binding, name, sink);
-                }
-            };
-            return Some(ResolvedPlacePlan {
-                ty: read.ty,
-                read,
-                write: WriteCapability::ReadOnly,
-            });
+            return self.resolved_value_place(value, name, sink);
         }
         let read = self.lower_var(name, sink, None)?;
+        Some(ResolvedPlacePlan {
+            ty: read.ty,
+            read,
+            write: WriteCapability::ReadOnly,
+        })
+    }
+
+    pub(super) fn resolved_value_place(
+        &mut self,
+        value: crate::imports::lookup::values::ResolvedValueTarget,
+        name: &ast::Ident,
+        sink: &mut Vec<hir::Statement>,
+    ) -> Option<ResolvedPlacePlan> {
+        if let crate::imports::lookup::values::ResolvedValueTarget::Materialized(
+            crate::imports::lookup::values::ValueTarget::Property(property),
+        ) = value
+        {
+            let ty = self.infer_property_type(property)?;
+            let (owner, receiver) = self.named_property_receiver(property, name.span)?.parts();
+            return Some(ResolvedPlacePlan {
+                read: self.lower_property_read(property, owner, receiver.clone(), ty, name.span)?,
+                write: if self.properties[property].capability.setter().is_some() {
+                    WriteCapability::Property {
+                        property,
+                        owner,
+                        receiver,
+                    }
+                } else {
+                    WriteCapability::ReadOnly
+                },
+                ty,
+            });
+        }
+        if let crate::imports::lookup::values::ResolvedValueTarget::Dependency(binding) = &value
+            && matches!(binding.target(), hir::ImportedTarget::Property(_))
+        {
+            return self.resolve_imported_property_place(binding.clone(), name, sink);
+        }
+        let read = self.lower_resolved_value_target(name, value, None)?;
         Some(ResolvedPlacePlan {
             ty: read.ty,
             read,

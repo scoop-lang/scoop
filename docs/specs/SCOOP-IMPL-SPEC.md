@@ -384,9 +384,9 @@ return/throw 与 Elvis 复用正常值和终止路径的封闭表示；只有正
 
 #### 2.2.1 表达式名称解析范围
 
-语言规范 12.4.5 保持普通 import 与既有限定类型查询的边界。普通表达式不新增 package 起始的名称查找分支，parser／AST 保留 `::name` 与 `receiver::member`，不增加前置点分声明选择器。跨包函数、值与声明引用由 import／alias 定位，再消费普通 typed 候选；既有类型、注解与模式路径不受影响。
+语言规范 12.4.5 的点号调用、读取和写入使用普通 selector AST。位置选择器也保存原标识符，使包内的 `_1` 和 `_01` 能按不同名称查找。HIR 在首段没有普通作用域绑定时复用最长可见 package 前缀查询，将选定 package 的本地与依赖 binding 送入普通调用、值或 place 的 typed 决议。成员查找和选定 package 内的查找失败均在各自路径诊断。声明引用保持 `::name` 与 `receiver::member` 的语义。
 
-语言规范 11.19 的编译期入口由普通导入定位，沿本规范 2.10.1 求值；它们及 current_source_location 的声明引用沿 2.10 报告明确的 intrinsic 语义错误，短名／alias／re-export 保留具体拒绝原因。此能力不要求扩展普通包限定表达式或新增 runtime ABI。
+语言规范 11.19 的编译期入口经普通导入或包限定调用定位，沿本规范 2.10.1 求值。它们及 current_source_location 的声明引用沿 2.10 报告明确的 intrinsic 语义错误，短名／alias／re-export 保留具体拒绝原因。
 
 语言规范 12.4.6 的块级 import 由 AST 保存原 selector、alias 与 span；parser／formatter 保持语句顺序，不把它移动到文件头。HIR lowering 在 import 语句处复用普通 namespace selector，向当前词法 scope 加入已解析 binding，退出 scope 时恢复；import 不产生运行期 HIR statement。闭包、局部函数、局部类型及默认值沿既有定义处 scope 快照继承导入。查询、operator／extension 分层与语言服务消费相同的作用域和 typed origin，不另建 intrinsic 专用导入入口。此能力不改变 MIR／LIR、runtime ABI 或已有 `.slib` 编码。
 

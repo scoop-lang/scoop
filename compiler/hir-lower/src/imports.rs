@@ -13,6 +13,7 @@ pub(crate) mod lookup;
 mod names;
 mod packages;
 pub(crate) use exports::ExportLookupTarget;
+pub(crate) use packages::QualifiedPackagePrefix;
 mod reexports;
 mod resolve;
 mod selector;
@@ -126,6 +127,7 @@ pub(crate) struct CurrentUnitImports {
     namespaces: HashMap<ResolvedNamespace, BTreeMap<String, Vec<CurrentUnitBindingId>>>,
     static_targets: HashMap<CurrentUnitBindingId, StaticNamespace>,
     direct_packages: std::sync::Arc<packages::DirectPackageIndex>,
+    public_imports: HashMap<PackageId, packages::PackagePublicImports>,
     source_property_count: usize,
     source_extension_properties: std::collections::HashSet<SourcePropertyId>,
     global_property_sources: Vec<PropertyImportSource>,

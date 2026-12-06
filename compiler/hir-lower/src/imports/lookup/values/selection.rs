@@ -220,27 +220,54 @@ impl Lowerer {
                     if layer.kind == ImportLookupLayer::CorePrelude {
                         core()
                     } else {
-                        LookupLayer {
-                            unavailable: self.unavailable_import_bindings(&layer.bindings, None),
-                            kind: layer.kind,
-                            suppressed_callables: layer.suppressed_callables,
-                            candidates: layer
-                                .bindings
-                                .into_iter()
-                                .filter(|&binding| self.unavailable_binding_kind(binding).is_none())
-                                .map(|binding| self.value_binding_origin(binding))
-                                .chain(
-                                    layer
-                                        .dependency_bindings
-                                        .into_iter()
-                                        .map(ValueOrigin::Dependency),
-                                )
-                                .collect(),
-                        }
+                        self.value_lookup_layer(layer)
                     }
                 })
                 .collect(),
         };
+        self.select_value_layers(layers, excluded_property)
+    }
+
+    fn value_lookup_layer(
+        &self,
+        layer: crate::imports::ImportCandidateLayer,
+    ) -> LookupLayer<ValueOrigin> {
+        LookupLayer {
+            unavailable: self.unavailable_import_bindings(&layer.bindings, None),
+            kind: layer.kind,
+            suppressed_callables: layer.suppressed_callables,
+            candidates: layer
+                .bindings
+                .into_iter()
+                .filter(|&binding| self.unavailable_binding_kind(binding).is_none())
+                .map(|binding| self.value_binding_origin(binding))
+                .chain(
+                    layer
+                        .dependency_bindings
+                        .into_iter()
+                        .map(ValueOrigin::Dependency),
+                )
+                .collect(),
+        }
+    }
+
+    pub(crate) fn lookup_package_value_origin(
+        &self,
+        package: &crate::imports::QualifiedPackagePrefix,
+        name: &str,
+    ) -> LookupResult<ValueOrigin> {
+        let mut layer =
+            self.package_import_layer(package, name, scoop_identity::BindingNamespace::Value);
+        self.filter_rejected_callables(&mut layer);
+        self.select_value_layers([self.value_lookup_layer(layer)], None)
+            .1
+    }
+
+    fn select_value_layers(
+        &self,
+        layers: impl IntoIterator<Item = LookupLayer<ValueOrigin>>,
+        excluded_property: Option<hir::PropertyId>,
+    ) -> (Option<ImportLookupLayer>, LookupResult<ValueOrigin>) {
         let mut inaccessible = Vec::new();
         for layer in layers {
             let mut visible = Vec::new();

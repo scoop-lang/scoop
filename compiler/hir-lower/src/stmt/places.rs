@@ -155,6 +155,18 @@ impl Lowerer {
                 name,
                 span,
             } => {
+                if let Some(package) = self.expression_package_member(receiver, name).ok()? {
+                    let value = self.resolve_package_value(&package, name)?;
+                    return self.resolved_value_place(value, name, sink);
+                }
+                if name.tuple_index().is_some() {
+                    self.error(
+                        scoop_source::DiagnosticCode::E1506,
+                        *span,
+                        "tuple elements are not assignable".into(),
+                    );
+                    return None;
+                }
                 if let ast::Expr::This { label, .. } = &**receiver
                     && self.is_initializing_this_label(label.as_ref())
                 {

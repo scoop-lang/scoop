@@ -1,0 +1,36 @@
+package scoped
+
+private class Shorter {
+    fun fallback(): Int = 3
+}
+private val api: Shorter = Shorter()
+
+fun noShorterPackage(): Int = scoped.api.fallback()
+
+fun noReceiverFallback(scoped: Int): Int = scoped.api.answer()
+
+fun noShortNameFallback(): Int {
+    fun answer(value: Int): Int = value
+    return scoped.api.answer(1)
+}
+
+fun privateFunction(): Int = scoped.api.hidden()
+
+fun immutableValue() {
+    scoped.api.first = 5
+}
+
+fun namespaceAsValue(): Int = scoped.api
+
+private const val invalidCall: Int = scoped.api.callback()
+private const val invalidRead: Int = scoped.api.runtimeValue
+
+fun tupleElement(pair: (Int, Int)) {
+    pair._1 = 5
+}
+
+fun ambiguousFirstSegment(): Int {
+    import scoped.api.first as scoped
+    import scoped.api.second as scoped
+    return scoped.api.answer()
+}

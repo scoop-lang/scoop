@@ -107,6 +107,19 @@ impl Lowerer {
                 ty: self.string,
             }),
             ast::Expr::FieldAccess(access) => {
+                let name = access.selector.identifier();
+                if access.navigation == ast::Navigation::Direct
+                    && let Some(package) = self
+                        .expression_package_member(&access.receiver, name)
+                        .ok()?
+                {
+                    let target = self.resolve_package_value(&package, name)?;
+                    let expression = self.lower_resolved_value_target(name, target, expected)?;
+                    return Some(StaticValue {
+                        value: self.expression_constant(&expression)?,
+                        ty: expression.ty,
+                    });
+                }
                 let (value, ty) = self
                     .lower_imported_const_reference(access, expected)
                     .ok()??;

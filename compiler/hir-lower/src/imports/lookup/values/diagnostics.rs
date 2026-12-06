@@ -71,20 +71,55 @@ impl Lowerer {
         name: &ast::Ident,
     ) -> Result<Option<(ResolvedValueTarget, ImportLookupLayer)>, ()> {
         let (layer, lookup) = self.lookup_value_origin_with_layer(&name.text);
-        self.resolve_value_lookup(name, lookup).map(|origin| {
-            origin.map(|origin| {
-                let target = match origin {
-                    ValueOrigin::Dependency(binding) => ResolvedValueTarget::Dependency(binding),
-                    origin => ResolvedValueTarget::Materialized(
-                        self.materialized_value_target(&origin)
-                            .expect("body lookup follows complete declaration materialization"),
+        let Some(origin) = self.resolve_value_lookup(name, lookup)? else {
+            return Ok(None);
+        };
+        let layer = layer.expect("a resolved value belongs to a lookup layer");
+        self.observe_import_lookup(name, layer);
+        Ok(Some((self.resolved_value_target(origin), layer)))
+    }
+
+    fn resolved_value_target(&self, origin: ValueOrigin) -> ResolvedValueTarget {
+        match origin {
+            ValueOrigin::Dependency(binding) => ResolvedValueTarget::Dependency(binding),
+            origin => ResolvedValueTarget::Materialized(
+                self.materialized_value_target(&origin)
+                    .expect("body lookup follows complete declaration materialization"),
+            ),
+        }
+    }
+
+    pub(crate) fn resolve_package_value(
+        &mut self,
+        package: &crate::imports::QualifiedPackagePrefix,
+        name: &ast::Ident,
+    ) -> Option<ResolvedValueTarget> {
+        let origin = self.resolve_package_value_origin(package, name)?;
+        Some(self.resolved_value_target(origin))
+    }
+
+    pub(crate) fn resolve_package_value_origin(
+        &mut self,
+        package: &crate::imports::QualifiedPackagePrefix,
+        name: &ast::Ident,
+    ) -> Option<ValueOrigin> {
+        let lookup = self.lookup_package_value_origin(package, &name.text);
+        match self.resolve_value_lookup(name, lookup) {
+            Ok(Some(origin)) => Some(origin),
+            Ok(None) => {
+                self.error(
+                    scoop_source::DiagnosticCode::E0401,
+                    name.span,
+                    format!(
+                        "package `{}` has no visible value `{}`",
+                        package.name(),
+                        name.text
                     ),
-                };
-                let layer = layer.expect("a resolved value belongs to a lookup layer");
-                self.observe_import_lookup(name, layer);
-                (target, layer)
-            })
-        })
+                );
+                None
+            }
+            Err(()) => None,
+        }
     }
 
     pub(crate) fn resolve_value_origin(

@@ -2942,7 +2942,7 @@ use 以 receiver 调用 block 恰好一次，正文正常返回或抛出后调�
 
 ### 11.19 编译期输入 intrinsic
 
-本节与[编译期 intrinsic 设计](../compile-time-intrinsics/DESIGN.md)规定首批文件／环境输入能力及必要的静态表示。env／includeStr／includeBytes／includeDir 及编辑器资源通知链已实现；本轮不追加 9.1.2 中尚未实现的常量控制表达式。声明位于 reserved core Cone `scoop:scoop.core:0.1.0` 的普通 package `scoop.compiler`；该 package 的声明不进入默认 prelude，也不在根 package 转导出。使用方可显式 `import scoop.compiler.includeStr`、`import scoop.compiler.env as compileEnv` 或 `import scoop.compiler.*`，导入后调用短名或 alias，不增加无 import 的包限定调用。各导入形式使用同一 typed intrinsic 语义；package 本身仍不是 exact import 的合法终点。后续编译期 intrinsic 同样在此 package 组织；package 本身不赋予编译器能力，识别仍遵守 13.1 的 typed registry。
+本节与[编译期 intrinsic 设计](../compile-time-intrinsics/DESIGN.md)规定首批文件／环境输入能力及必要的静态表示。env／includeStr／includeBytes／includeDir 及编辑器资源通知链已实现；本轮不追加 9.1.2 中尚未实现的常量控制表达式。声明位于 reserved core Cone `scoop:scoop.core:0.1.0` 的普通 package `scoop.compiler`；该 package 的声明不进入默认 prelude，也不在根 package 转导出。使用方可直接调用 `scoop.compiler.env("SCOOP_BUILD_TAG")`，也可通过 exact／star import 或 alias 调用。各写法使用同一 typed intrinsic 语义。后续编译期 intrinsic 同样在此 package 组织，识别遵守 13.1 的 typed registry。
 
 ```scoop
 package scoop.compiler
@@ -3227,7 +3227,7 @@ ImportSelector = QualifiedName | QualifiedName . *
 - `package`至多一次且必须先于所有import/declaration；文件级import位于文件头，局部块另按12.4.6允许import。exact import可写`as`，alias只改变所在导入作用域的短binding名；star import不能写alias；
 - 文件级普通import只影响当前source file。`public import`同时建立当前文件的普通exact/star import，并在**当前文件package**下为当前Cone建立re-export binding；其destination name是`as` alias或target短名；
 - `public`在这里是上下文关键字，只修饰import；不存在`internal import`或`private import`；
-- import selector与qualified type path都先解析最长的可见package binding前缀，再沿static nested nominal、object或companion的typed owner edge查找；最长package前缀一旦选定便不回退到较短前缀重猜。exact import的终点必须是importable binding，star import的终点必须是importable namespace；不能把点连接的字符串直接当作FQN扫描全部artifact。top-level value/function表达式通过import后的短名或普通receiver语法访问；包名与表达式的边界见12.4.5。不新增dependency-coordinate-qualified源码名称。
+- import selector与qualified type path都先解析最长的可见package binding前缀，再沿static nested nominal、object或companion的typed owner edge查找；最长package前缀一旦选定便不回退到较短前缀重猜。exact import的终点必须是importable binding，star import的终点必须是importable namespace；不能把点连接的字符串直接当作FQN扫描全部artifact。表达式中顶层函数和值的点号访问见12.4.5。不新增dependency-coordinate-qualified源码名称。
 - 限定类型路径的 package 前缀同时考虑当前 Cone 与 direct dependency 的公开包（含 re-export）。同一最长包中的当前与外来类型在同层合并，按 typed origin 去重并诊断不同实体的同名冲突；仅含 value binding 的公开包仍是可见包，不能因其中缺少目标类型而回退。仅供模板、布局或链接使用的 support dependency 不增加可见包。路径末端的普通类型、泛型 application 和 typealias 使用与短名查找相同的类型实参、可见性及展开规则。
 
 #### 12.4.2 import可到达性与re-export
@@ -3303,11 +3303,13 @@ import 指向原声明；经不同依赖路径或 re-export 到达同一声明�
 
 #### 12.4.5 表达式中的包名与 import
 
-跨 package 的顶层函数和值通过 exact／star import 或 import alias 引入，再按普通短名规则使用。不增加 `scoop.compiler.env(...)` 这样的包限定函数调用、值或 place 表达式；11.19 的入口使用 `import scoop.compiler.env` 后调用 `env("SCOOP_BUILD_TAG")`。package 本身不是运行期值，也不是 exact import 的合法终点。
+跨 package 的顶层函数和值可直接通过点号访问，例如 `a.b.f(x)`、`a.b.value` 和 `a.b.counter += 1`。连续的普通点号名称链首先按现有表达式作用域查找首段，包含词法绑定、隐式接收者、导入、当前 package、prelude 及可用作限定符的类型。首段已有绑定时，后续全部按该绑定解析；成员缺失、不可访问、重载不适用或首段查找本身歧义时，在原处诊断。要显式选择被遮蔽的包函数或值，可使用 `import a.b.f as packageF`。
+
+仅当首段没有绑定时，按 12.4.1～12.4.2 从当前 Cone 和直接可见依赖中选择最长的可见 package 前缀，再在该 package 中查找紧随其后的声明，包括通过 `public import` 在该包公开的函数和值。选定 package 后不回退到较短前缀，也不混入同名短名候选。路径按标识符分段；在包中，`a.b._1` 查找名为 `_1` 的声明，取得元组值之后的 `._1` 按 4.3 的位置访问规则处理。函数沿用普通调用的实参、重载和泛型决议，值沿用相同声明的读取、调用及可写性规则。取得值或调用结果之后的成员、下标和安全导航按普通表达式处理。package 本身不能作为运行期值或安全导航的接收者。可见性、re-export、split package 及生产／测试源码范围遵守既有规则。
 
 前置 `::` 后仍只读取一个声明名称，不将 `::a.b.f` 解释为包限定声明引用。跨包函数、构造器、扩展函数和 native callback 先 import 后写 `::name` 或 alias。后置 `receiver::member` 保持原语法及类型／值 receiver 规则；不增加包作为 receiver 的形式。
 
-既有限定类型、注解和模式路径继续按原规则解析，不扩展普通表达式的名称查找。导入后的 `::env`、`::includeStr` 等引用沿 13.1 报告实际 intrinsic 的明确语义原因；这一诊断不依赖包限定表达式。
+限定类型、注解和模式路径遵守各自的规则。导入后的 `::env`、`::includeStr` 等引用沿 13.1 报告实际 intrinsic 的明确语义原因。
 
 #### 12.4.6 块级 import
 

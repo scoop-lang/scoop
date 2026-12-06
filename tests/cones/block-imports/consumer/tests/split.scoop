@@ -1,0 +1,6 @@
+package scoped.first
+
+public import scoped.first.number as reported
+public import scoped.first.Choice.Ready as available
+
+fun choose(text: String): String = text
