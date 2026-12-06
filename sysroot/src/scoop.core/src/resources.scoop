@@ -20,7 +20,9 @@ public interface Closeable : Disposable {
     /**
      * Delegates disposal to close.
      */
-    public override fun dispose() { close() }
+    public override fun dispose() {
+        close()
+    }
 }
 
 /**
@@ -38,8 +40,12 @@ public class ResourceUseException public constructor(
 ) : Exception(Some("resource body and cleanup both failed"))
 
 /**
- * Runs the block and always disposes the receiver on exit, including exceptional exit. If both
- * body and cleanup fail, throws ResourceUseException containing both failures.
+ * Runs block and disposes the receiver on every exit. If both fail, the resulting ResourceUseException
+ * retains both failures.
+ *
+ * @param block Work performed while the resource is available.
+ * @throws ResourceUseException If both block and disposal throw.
+ * @throws Throwable If block or disposal throws; a sole failure is propagated unchanged.
  */
 public fun <T : Disposable, R> T.use(block: (T) -> R): R {
     val result = try {
@@ -57,8 +63,12 @@ public fun <T : Disposable, R> T.use(block: (T) -> R): R {
 }
 
 /**
- * Runs the block and always disposes the receiver on exit, including exceptional exit. If both
- * body and cleanup fail, throws ResourceUseException containing both failures.
+ * Runs block and disposes the receiver on every exit. If both fail, the resulting ResourceUseException
+ * retains both failures.
+ *
+ * @param block Work performed while the resource is available.
+ * @throws ResourceUseException If both block and disposal throw.
+ * @throws Throwable If block or disposal throws; a sole failure is propagated unchanged.
  */
 public suspend fun <T : Disposable, R> T.use(block: suspend (T) -> R): R {
     val result = try {

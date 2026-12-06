@@ -2,10 +2,15 @@
  * The caller's source file, one-based line and column, and enclosing function and type names.
  */
 public struct SourceLocation(
+    /** Source file recorded for this location. */
     val file: String,
+    /** One-based source line number. */
     val line: Long,
+    /** One-based source column number. */
     val column: Long,
+    /** Name of the enclosing function, or an empty string outside a function. */
     val functionName: String,
+    /** Name of the enclosing type, or an empty string outside a type. */
     val typeName: String
 )
 

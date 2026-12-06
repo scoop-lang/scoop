@@ -7,7 +7,7 @@ import scoop.window.*
 private class NativeMenuBarProjection(
     application: ActiveApplication,
     private val read: () -> NativeMenuSnapshot
-): UiMenuBarContent {
+) : UiMenuBarContent {
     private val tree = NativeMenuTree(application, read())
     public override val menu: Menu get() = tree.menu
     public override fun update() {
@@ -21,31 +21,38 @@ private class NativeMenuBarProjection(
     }
 }
 
+/** Input values for the native application menu bar component. */
 public class NativeApplicationMenuBarProps public constructor(
+    /** Current immutable snapshot of the component's state. */
     public val snapshot: NativeMenuSnapshot
 )
 
+/** Component that declares the application's platform menu bar. */
 public class NativeApplicationMenuBar public constructor(
     private val props: Props<NativeApplicationMenuBarProps>,
     scope: ApplicationScope
-): ApplicationElement(scope) {
+) : ApplicationElement(scope) {
     private var declaration: UiMenuBarDeclaration? = None
+    /** Starts the component's work when it is mounted. */
     public override fun onMount() {
-        declaration =
-            Some(
-                scope.declareMenuBar {
+        declaration = Some(
+            scope
+                .declareMenuBar {
                     NativeMenuBarProjection(scope.application, { props.value.snapshot })
                 }
-            )
+        )
     }
+    /** Replaces the current input values used by this component or model. */
     public override fun update() {
         declaration!!.update()
     }
+    /** Releases the component's registrations when it is unmounted. */
     public override fun onUnmount() {
         declaration?.close()
     }
 }
 
+/** Declares an application menu bar with a stable application item key. */
 public fun nativeApplicationMenuBar(menu: NativeMenuContent, key: ViewKey): ApplicationItem =
     applicationElement(
         NativeApplicationMenuBarProps(menu.snapshot()),
@@ -53,33 +60,36 @@ public fun nativeApplicationMenuBar(menu: NativeMenuContent, key: ViewKey): Appl
         key
     )
 
+/** Input values for the native window menu bar component. */
 public class NativeWindowMenuBarProps public constructor(
+    /** Content displayed inside this element. */
     public val content: View,
+    /** Menu associated with this component. */
     public val menu: NativeMenuContent
 )
 
+/** Component that attaches a platform menu bar to a window. */
 public class NativeWindowMenuBar public constructor(
     private val props: Props<NativeWindowMenuBarProps>,
     scope: ComponentScope
-): Component(scope) {
-    public override fun render(): View =
-        element(
-            props.value.menu.snapshot(),
-            { current, mount -> NativeWindowMenuBarLayout(current, scope = mount) },
-            [props.value.content]
-        )
+) : Component(scope) {
+    /** Describes the component's current view. */
+    public override fun render(): View = element(
+        props.value.menu.snapshot(),
+        { current, mount -> NativeWindowMenuBarLayout(current, scope = mount) },
+        [props.value.content]
+    )
 }
 
 private class NativeWindowMenuBarLayout(
     private val props: Props<NativeMenuSnapshot>,
     scope: ComponentScope
-): Element<Unit>(scope) {
+) : Element<Unit>(scope) {
     private var declaration: UiMenuBarDeclaration? = None
     public override fun onMount() {
-        declaration =
-            Some(
-                scope.declareMenuBar { NativeMenuBarProjection(scope.application, { props.value }) }
-            )
+        declaration = Some(
+            scope.declareMenuBar { NativeMenuBarProjection(scope.application, { props.value }) }
+        )
     }
     public override fun update(): UiInvalidation {
         declaration!!.update()
@@ -100,10 +110,18 @@ private class NativeWindowMenuBarLayout(
     }
 }
 
+/** Mutable options used by [nativeWindowMenuBar]'s configuration block. */
 public class NativeWindowMenuBarBuilder internal constructor() {
+    /** Identity used to preserve this item's state when the view tree is rebuilt. */
     public var key: ViewKey = ViewKey.Position
 }
 
+/**
+ * Creates a native window menu bar view with caller-supplied content.
+ *
+ * @param configure Changes applied to the builder before the result is created.
+ * @throws Throwable If configure throws.
+ */
 public fun nativeWindowMenuBar(
     content: View,
     menu: NativeMenuContent,

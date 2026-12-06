@@ -3,7 +3,16 @@ package scoop.graphics
 import scoop.platform.concurrent.currentThreadId
 
 /** Half-open source bounds in integer image pixels. */
-public struct PixelRect(val x: Int, val y: Int, val width: Int, val height: Int) {
+public struct PixelRect(
+    /** Horizontal coordinate in physical pixels. */
+    val x: Int,
+    /** Vertical coordinate in physical pixels. */
+    val y: Int,
+    /** Width in physical pixels. */
+    val width: Int,
+    /** Height in physical pixels. */
+    val height: Int
+) {
     internal fun rect(): Rect = Rect(
         x.toDouble(),
         y.toDouble(),
@@ -19,11 +28,13 @@ public class ImageRegion internal constructor(
     internal val whole: Boolean,
     internal val padded: Boolean
 ) {
+    /** Width of the backing image or surface in physical pixels. */
     public val pixelWidth: Int
         get() {
             page.resource.getForClose();
             return source.width
         }
+    /** Height of the backing image or surface in physical pixels. */
     public val pixelHeight: Int
         get() {
             page.resource.getForClose();
@@ -39,13 +50,25 @@ public class ImageAtlas internal constructor(
 ) : Closeable {
     private val thread = currentThreadId()
     private var closed = false
+    /** Whether this graphics resource has been released. */
     public val isClosed: Boolean get() = closed
+    /**
+     * Number of image regions in the atlas.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public val size: Long
         get() {
             checkOpen();
             return regions.size
         }
-    /** Total pixels in the distinct backing pages, including packing gutters. */
+    /**
+     * Total pixels in the distinct backing pages, including packing gutters.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public val pagePixelCount: Long
         get() {
             checkOpen()
@@ -54,6 +77,12 @@ public class ImageAtlas internal constructor(
                 pixels += page.width.toLong() * page.height.toLong()
             return pixels
         }
+    /**
+     * Returns the image region or frame at the specified zero-based index.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public operator fun get(index: Long): ImageRegion {
         checkOpen();
         return regions[index]
@@ -62,6 +91,11 @@ public class ImageAtlas internal constructor(
         if (thread != currentThreadId() || closed)
             throw IllegalStateException(Some("image atlas is not available"))
     }
+    /**
+     * Releases this graphics resource; existing independent owners keep their own resources.
+     *
+     * @throws IllegalStateException If the caller is not the image atlas's creating thread.
+     */
     public override fun close() {
         if (thread != currentThreadId())
             throw IllegalStateException(Some("image atlas requires its owner thread"))
@@ -73,6 +107,7 @@ public class ImageAtlas internal constructor(
             regions.clear()
         }
     }
+    /** Factories for creating image atlas values. */
     public companion object {
         /** Takes an independent reference to the source image. */
         public fun fromImage(image: Image, sources: Array<PixelRect>): ImageAtlas {
@@ -96,7 +131,12 @@ public class ImageAtlas internal constructor(
 }
 
 /** One sprite placed by an affine transform from its local source-pixel coordinates. */
-public struct SpriteDraw(val region: ImageRegion, val transform: Transform = Transform())
+public struct SpriteDraw(
+    /** Image pixels referenced by this sprite or frame. */
+    val region: ImageRegion,
+    /** Transform applied to this sprite before drawing. */
+    val transform: Transform = Transform()
+)
 
 @CLayout
 private struct NativeSprite(val source: Rect, val transform: Transform)

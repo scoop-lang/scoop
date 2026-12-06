@@ -11,11 +11,14 @@ public class ApplicationWatch internal constructor(
 ) {
     internal var removing: Boolean = false
     private var onRemoved: (() -> Unit)? = None
-    /** Cancels once; completion follows every queued or active ready callback. */
+    /**
+     * Cancels once; completion follows every queued or active ready callback.
+     *
+     * @throws IllegalStateException If the caller is not the resource's owning thread.
+     */
     public fun remove(onRemoved: () -> Unit) {
         owner.checkThread()
-        if (removing)
-            return
+        if (removing) return
         removing = true
         this.onRemoved = Some(onRemoved)
         @Unsafe
@@ -24,8 +27,7 @@ public class ApplicationWatch internal constructor(
         }
     }
     internal fun notifyReady() {
-        if (!removing)
-            ready()
+        if (!removing) ready()
     }
     internal fun notifyRemoved() {
         onRemoved!!();
@@ -48,18 +50,17 @@ internal fun ApplicationOwner.registerWatch(
     val result = create(identity)
     val pointer = result.pointer
     val error = result.error
-    val watch =
-        ApplicationWatch(
-            this,
-            identity,
-            pointer ?:
-                throw WindowException(
-                    "install notification",
-                    WindowErrorKind.NativeFailure,
-                    nativeCode = Some(error)
-                ),
-            ready
-        )
+    val watch = ApplicationWatch(
+        this,
+        identity,
+        pointer ?:
+            throw WindowException(
+                "install notification",
+                WindowErrorKind.NativeFailure,
+                nativeCode = Some(error)
+            ),
+        ready
+    )
     watches.add(watch)
     return watch
 }
@@ -71,16 +72,15 @@ internal fun ApplicationOwner.dispatchWatch(identity: Long, stage: Int) {
         if (watch.identity == identity) {
             if (stage == 2)
                 watch.notifyReady()
-            else
-                if (stage == 3) {
-                    watches.removeAt(index)
-                    watch.notifyRemoved()
-                    mailbox.wake()
-                } else
-                    throw WindowException(
-                        "unknown notification stage",
-                        WindowErrorKind.NativeFailure
-                    )
+            else if (stage == 3) {
+                watches.removeAt(index)
+                watch.notifyRemoved()
+                mailbox.wake()
+            } else
+                throw WindowException(
+                    "unknown notification stage",
+                    WindowErrorKind.NativeFailure
+                )
             return
         }
         index += 1L

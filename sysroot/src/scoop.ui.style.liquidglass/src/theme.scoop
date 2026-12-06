@@ -7,7 +7,16 @@ import scoop.surface.Easing
 import scoop.time.Duration
 import scoop.ui.style.*
 
-/** A complete glass theme; color input and root accessibility preferences stay independent. */
+/**
+ * A complete glass theme; color input and root accessibility preferences stay independent.
+ *
+ * ```scoop
+ * import scoop.ui.style.ThemeMode
+ * import scoop.ui.style.liquidglass.liquidGlassTheme
+ *
+ * val theme = liquidGlassTheme(ThemeMode.Dark)
+ * ```
+ */
 public fun liquidGlassTheme(
     mode: ThemeMode = ThemeMode.Light,
     palette: ThemePalette? = None,

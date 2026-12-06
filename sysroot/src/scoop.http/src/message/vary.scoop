@@ -14,9 +14,10 @@ public class HttpVary private constructor(
     /**
      * The original field-value byte sequences, preserving field order.
      */
-    public val originalValues: Array<Array<Byte>>) {
+    public val originalValues: Array<Array<Byte>>
+) {
     public constructor(names: List<String>)
-        : this(Array<String>(names.size) { index -> httpNormalizedToken(names[index]) }, []) {}
+    : this(Array<String>(names.size) { index -> httpNormalizedToken(names[index]) }, []) {}
 
     /**
      * Whether Vary contains the wildcard.
@@ -27,7 +28,8 @@ public class HttpVary private constructor(
      */
     public fun contains(name: String): Boolean {
         val normalized = httpNormalizedToken(name)
-        for (value in names) if (value == normalized) return true
+        for (value in names)
+            if (value == normalized) return true
         return false
     }
     /**
@@ -54,6 +56,9 @@ public class HttpVary private constructor(
     public companion object {
         /**
          * Parses the complete field value, throwing HttpFieldParseException for malformed syntax.
+         *
+         * @throws scoop.http.HttpFieldParseException If the value does not match this HTTP field's
+         *   syntax.
          */
         public fun parse(value: List<Byte>): HttpVary {
             val reader = HttpFieldReader("Vary", value)
@@ -61,6 +66,9 @@ public class HttpVary private constructor(
         }
         /**
          * Parses the complete field value, throwing HttpFieldParseException for malformed syntax.
+         *
+         * @throws scoop.http.HttpFieldParseException If the value does not match this HTTP field's
+         *   syntax.
          */
         public fun parse(value: String): HttpVary = parse(value.toByteArray())
         /**
@@ -68,8 +76,11 @@ public class HttpVary private constructor(
          * unrelated failures.
          */
         public fun parseOrNone(value: List<Byte>): HttpVary? {
-            try { return Some(parse(value)) }
-            catch (_: HttpFieldParseException) { return None }
+            try {
+                return Some(parse(value))
+            } catch (_: HttpFieldParseException) {
+                return None
+            }
         }
         /**
          * Parses the complete value, returning None for HttpFieldParseException while propagating
@@ -85,7 +96,8 @@ public class HttpVary private constructor(
             val originals = ArrayList<Array<Byte>>()
             for (field in fields.findAll("vary".toByteArray())) {
                 val parsed = parse(field.value)
-                for (name in parsed.names) names.add(name)
+                for (name in parsed.names)
+                    names.add(name)
                 originals.add(parsed.originalValues[0L])
             }
             return HttpVary(names.toArray(), originals.toArray())

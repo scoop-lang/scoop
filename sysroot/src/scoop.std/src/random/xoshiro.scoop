@@ -11,11 +11,16 @@ private fun splitMix(value: ULong): ULong {
 private fun xoshiroSeed(seed: Long): (ULong, ULong, ULong, ULong) {
     val step = 0x9e3779b97f4a7c15uL
     val first = seed.toULong() + step
-    return (splitMix(first), splitMix(first + step), splitMix(first + step * 2uL), splitMix(first + step * 3uL))
+    return (
+        splitMix(first),
+        splitMix(first + step),
+        splitMix(first + step * 2uL),
+        splitMix(first + step * 3uL)
+    )
 }
 
-private fun rotateLeft(value: ULong, bits: Long): ULong =
-    (value shl bits) or (value shr (64L - bits))
+private fun rotateLeft(value: ULong, bits: Long): ULong = (value shl bits) or
+    (value shr (64L - bits))
 
 /**
  * A deterministic xoshiro256** generator initialized from a Long seed. It is intended for
@@ -32,9 +37,12 @@ public class Xoshiro256StarStar private constructor(state: (ULong, ULong, ULong,
     /**
      * Returns 0..32 high bits of the next generator output in the result's low bits. A zero count
      * returns zero without advancing the generator; counts outside this range throw.
+     *
+     * @throws IllegalArgumentException If bitCount is not in 0..32.
      */
     public override fun nextBits(bitCount: Int): Int {
-        if (bitCount < 0 || bitCount > 32) throw IllegalArgumentException(Some("bitCount must be in 0..32"))
+        if (bitCount < 0 || bitCount > 32)
+            throw IllegalArgumentException(Some("bitCount must be in 0..32"))
         if (bitCount == 0) return 0
         val result = rotateLeft(second * 5uL, 7L) * 9uL
         val shifted = second shl 17L

@@ -4,11 +4,23 @@ package scoop.datetime
  * Calendar years, months, and days. Components are retained separately; applying a period combines
  * years/months before days and may clamp an end-of-month date.
  */
-public struct DatePeriod(val years: Int = 0, val months: Int = 0, val days: Long = 0L) : Equals<DatePeriod>, Hash {
+public struct DatePeriod(
+    /** Calendar years in the period. */
+    val years: Int = 0,
+    /** Calendar months in the period, applied after years. */
+    val months: Int = 0,
+    /** Calendar days in the period, applied after years and months. */
+    val days: Long = 0L
+) : Equals<DatePeriod>, Hash {
     /**
      * Compares the stored value components for equality.
      */
-    public override operator fun equals(other: DatePeriod): Boolean = years == other.years && months == other.months && days == other.days
+    public override operator fun equals(other: DatePeriod): Boolean = years ==
+        other.years &&
+        months ==
+        other.months &&
+        days ==
+        other.days
     /**
      * Computes a hash consistent with component equality.
      */

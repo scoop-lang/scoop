@@ -14,14 +14,17 @@ internal class FieldLayoutProps(
     val parts: Array<FieldPart>
 )
 
+/** Label, control, supporting text, and validation content for a form field. */
 public class Field public constructor(
     private val props: Props<FieldProps>,
     scope: ComponentScope
-): Component(scope) {
+) : Component(scope) {
     private val themes = ThemeAccess(scope)
+    /** Starts the component's work when it is mounted. */
     public override fun onMount() {
         themes.mount(props.value.theme)
     }
+    /** Describes the component's current view. */
     public override fun render(): View {
         val input = props.value
         val theme = themes.read(input.theme)
@@ -31,51 +34,55 @@ public class Field public constructor(
         children.add(panelSlot(input.control, 0L))
         parts.add(FieldPart.Control)
         if (panelPresent(input.heading) || input.required) {
-            children.add(
-                panelSlot(
-                    fieldHeading(input, theme, target, target?.hasSemantics(scope) ?: false),
-                    1L
+            children
+                .add(
+                    panelSlot(
+                        fieldHeading(input, theme, target, target?.hasSemantics(scope) ?: false),
+                        1L
+                    )
                 )
-            )
             parts.add(FieldPart.Heading)
         }
         when (input.description) {
             case Some(val value) -> {
-                children.add(
-                    panelSlot(
-                        fieldAnnotated(
-                            panelCaption(
-                                value,
-                                fieldTextStyle(FieldTextRole.Description, theme),
-                                input.fonts
+                children
+                    .add(
+                        panelSlot(
+                            fieldAnnotated(
+                                panelCaption(
+                                    value,
+                                    fieldTextStyle(FieldTextRole.Description, theme),
+                                    input.fonts
+                                ),
+                                target,
+                                FieldAnnotationKind.Description
                             ),
-                            target,
-                            FieldAnnotationKind.Description
-                        ),
-                        2L
+                            2L
+                        )
                     )
-                )
                 parts.add(FieldPart.Description)
             }
+
             case None -> {}
         }
         val errors = fieldErrors(input.errors)
         if (panelPresent(input.error) || errors.size > 0L) {
-            children.add(
-                panelSlot(
-                    component(
-                        FieldErrorProps(
-                            errors,
-                            input.error,
-                            input.fonts,
-                            input.theme,
-                            target = target
+            children
+                .add(
+                    panelSlot(
+                        component(
+                            FieldErrorProps(
+                                errors,
+                                input.error,
+                                input.fonts,
+                                input.theme,
+                                target = target
+                            ),
+                            { current, mount -> FieldError(current, scope = mount) }
                         ),
-                        { current, mount -> FieldError(current, scope = mount) }
-                    ),
-                    3L
+                        3L
+                    )
                 )
-            )
             parts.add(FieldPart.Error)
         }
         return panelFrame(
@@ -94,14 +101,15 @@ public class Field public constructor(
     }
 }
 
-internal fun fieldSemanticTarget(input: FieldProps): FieldTarget? =
-    when (val target = input.target) {
-        case Some(_) -> target
-        case None -> when (input.heading) {
+internal fun fieldSemanticTarget(input: FieldProps): FieldTarget? = when (val target = input.target
+) {
+    case Some(_) -> target
+    case None ->
+        when (input.heading) {
             case Some(FieldHeading.Label(_, val target)) -> Some(target)
             else -> None
         }
-    }
+}
 
 private fun fieldHeading(
     input: FieldProps,
@@ -109,22 +117,20 @@ private fun fieldHeading(
     target: FieldTarget?,
     requiredSemantics: Boolean
 ): View {
-    val base =
-        fieldTextStyle(FieldTextRole.Title, theme).copy {
-            if (input.invalid)
-                this.color = theme.tokens.palette.destructive.background
-        }
+    val base = fieldTextStyle(FieldTextRole.Title, theme)
+        .copy { if (input.invalid) this.color = theme.tokens.palette.destructive.background }
     return makeRow {
         when (input.heading) {
             case Some(val heading) -> {
-                val view =
-                    when (heading) {
-                        case Title(val content) -> fieldAnnotated(
+                val view = when (heading) {
+                    case Title(val content) ->
+                        fieldAnnotated(
                             panelCaption(content, base, input.fonts),
                             target,
                             FieldAnnotationKind.Label
                         )
-                        case Label(val content, val target) -> component(
+                    case Label(val content, val target) ->
+                        component(
                             FieldLabelProps(
                                 content,
                                 target,
@@ -139,28 +145,31 @@ private fun fieldHeading(
                             ),
                             { current, mount -> FieldLabel(current, scope = mount) }
                         )
-                    }
+                }
                 this.add(panelSlot(view, 0L))
             }
+
             case None -> {}
         }
         if (input.required)
-            this.add(
-                panelSlot(
-                    panelCaption(
-                        fieldPlain(
-                            input.requiredText,
-                            ComponentSemantics(ignored = requiredSemantics)
+            this
+                .add(
+                    panelSlot(
+                        panelCaption(
+                            fieldPlain(
+                                input.requiredText,
+                                ComponentSemantics(ignored = requiredSemantics)
+                            ),
+                            fieldTextStyle(FieldTextRole.Description, theme)
+                                .copy {
+                                    if (input.invalid)
+                                        this.color = theme.tokens.palette.destructive.background
+                                },
+                            input.fonts
                         ),
-                        fieldTextStyle(FieldTextRole.Description, theme).copy {
-                            if (input.invalid)
-                                this.color = theme.tokens.palette.destructive.background
-                        },
-                        input.fonts
-                    ),
-                    1L
+                        1L
+                    )
                 )
-            )
         this.alignment = CrossAlignment.Baseline
         this.spacing = 8.0 * theme.tokens.typography.body.fontSize / 14.0
     }

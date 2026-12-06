@@ -4,7 +4,10 @@ import scoop.platform.system.*
 
 /** Windows registry roots, read through the process's native registry view. */
 public enum RegistryHive {
-    CurrentUser, LocalMachine
+    /** Registry settings for the current user. */
+    CurrentUser,
+    /** Machine-wide registry settings. */
+    LocalMachine
 
     private val root: Int
         get() = when (this) {
@@ -12,7 +15,14 @@ public enum RegistryHive {
             case LocalMachine -> 1
         }
 
-    /** Reads REG_DWORD, preserving all 32 bits. A missing key or value returns None. */
+    /**
+     * Reads REG_DWORD, preserving all 32 bits. A missing key or value returns None.
+     *
+     * @throws IllegalArgumentException If subkey or name contains a NUL character.
+     * @throws ArithmeticException If adding a UTF-16 terminator would exceed the supported size.
+     * @throws scoop.platform.system.PlatformException If the registry read fails or the stored value
+     *   has the wrong type.
+     */
     public fun readDwordOrNone(subkey: OsString, name: OsString): UInt? {
         @Unsafe {
             val result = withNames(subkey, name) { key, value ->
@@ -25,7 +35,14 @@ public enum RegistryHive {
         }
     }
 
-    /** Reads REG_SZ as UTF-16. An empty name selects the default value. */
+    /**
+     * Reads REG_SZ as UTF-16. An empty name selects the default value.
+     *
+     * @throws IllegalArgumentException If subkey or name contains a NUL character.
+     * @throws ArithmeticException If adding a UTF-16 terminator would exceed the supported size.
+     * @throws scoop.platform.system.PlatformException If the registry read fails or the stored value
+     *   has the wrong type.
+     */
     public fun readStringOrNone(subkey: OsString, name: OsString): OsString? {
         @Unsafe {
             val result = withNames(subkey, name) { key, value ->
@@ -43,12 +60,14 @@ public enum RegistryHive {
                 }
                 return Some(OsString.fromUtf16(units))
             } finally {
+                // The returned native string is owned by this read, including when copying its units fails.
                 nativeFree(data)
             }
         }
     }
 }
 
+/** Treats missing keys and values as absence; all other registry statuses retain their native error information. */
 private fun foundValue(status: Int, subkey: OsString): Boolean {
     if (status == 0) return true
     if (status == 2 || status == 3) return false
@@ -71,6 +90,7 @@ private fun <T> withNames(
         }
 }
 
+/** Adds a UTF-16 terminator after rejecting embedded NUL. Both the code-unit array and borrowed pointer remain alive for block. */
 @Unsafe
 internal fun <T> OsString.withRegistryName(block: (Ptr<UShort>) -> T): T {
     val units = toUtf16()

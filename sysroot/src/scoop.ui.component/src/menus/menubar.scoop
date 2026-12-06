@@ -5,17 +5,31 @@ import scoop.surface.FocusOrigin
 import scoop.ui.*
 import scoop.ui.style.*
 
+/** One menu in a menu bar. */
 public class MenubarEntry public constructor(
+    /** Identity used to preserve this item's state when the view tree is rebuilt. */
     public val key: ViewKey,
+    /** View that opens or activates the associated content. */
     public val trigger: PopupTriggerSpec,
+    /** Content displayed inside this element. */
     public val content: MenuContent
 )
 
+/**
+ * Input values for the menubar component.
+ *
+ * @throws IllegalArgumentException If an entry uses a positional key or entry keys repeat.
+ */
 public class MenubarProps public constructor(
+    /** Binding to the open state; None lets the component keep its own open state. */
     public val open: Binding<ViewKey?>,
+    /** Items in their display order. */
     public val entries: Array<MenubarEntry>,
+    /** Behavior and appearance settings for this component. */
     public val options: MenuOptions = MenuOptions(),
+    /** Painting and geometry options for this component. */
     public val style: StyleOverride = styleOverride(),
+    /** Called when the component's open state changes. */
     public val onOpenChange: (ViewKey?) -> Unit = {}
 ) {
     init {
@@ -33,6 +47,7 @@ public class MenubarProps public constructor(
     }
 }
 
+/** Row of menus navigable with the pointer and keyboard. */
 public class Menubar public constructor(
     private val props: Props<MenubarProps>,
     scope: ComponentScope
@@ -40,6 +55,7 @@ public class Menubar public constructor(
     private val themes = ThemeAccess(scope)
     private val storage = ChoiceHandles()
     private var handles: Array<FocusHandle> = []
+    /** Starts the component's work when it is mounted. */
     public override fun onMount() {
         themes.mount(props.value.options.theme)
     }
@@ -89,6 +105,7 @@ public class Menubar public constructor(
             visited += 1L
         }
     }
+    /** Describes the component's current view. */
     public override fun render(): View {
         val input = props.value
         val theme = themes.read(input.options.theme)
@@ -218,13 +235,23 @@ private class MenubarMenu(
     public override fun render(): View = root.render()
 }
 
+/** Mutable options used by [menubar]'s configuration block. */
 public class MenubarBuilder internal constructor() : MenuOptionsBuilder() {
     private val entries = ArrayList<MenubarEntry>()
+    /** Painting and geometry options for the bar. */
     public var barStyle: StyleOverride = styleOverride()
+    /** Called when the component's open state changes. */
     public var onOpenChange: (ViewKey?) -> Unit = {}
+    /** Appends an item after the existing items. */
     public fun add(entry: MenubarEntry) {
         entries.add(entry)
     }
+    /**
+     * Updates the menu using a configuration block.
+     *
+     * @param configure Changes applied to the builder before the result is created.
+     * @throws Throwable If configure throws.
+     */
     public fun menu(
         key: ViewKey,
         text: String,
@@ -241,6 +268,12 @@ public class MenubarBuilder internal constructor() : MenuOptionsBuilder() {
             )
         )
     }
+    /**
+     * Updates the menu using a configuration block.
+     *
+     * @param configure Changes applied to the builder before the result is created.
+     * @throws Throwable If configure throws.
+     */
     public fun menu(
         key: ViewKey,
         trigger: View,
@@ -260,6 +293,14 @@ public class MenubarBuilder internal constructor() : MenuOptionsBuilder() {
     )
 }
 
+/**
+ * Creates a menubar view.
+ *
+ * @param configure Changes applied to the builder before the result is created.
+ * @throws Throwable If configure throws.
+ * @throws IllegalArgumentException If the resulting values do not meet the construction requirements
+ *   of [scoop.ui.component.MenubarProps].
+ */
 public fun menubar(open: Binding<ViewKey?>, configure: MenubarBuilder.() -> Unit = {}): View =
     makeMenubar(open, configure)
 

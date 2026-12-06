@@ -2,6 +2,9 @@
  * A 8-bit unsigned integer. Arithmetic wraps modulo 2^8; division by zero throws
  * [ArithmeticException]. Conversions are explicit and preserve the language's fixed-width rules on
  * every target.
+ *
+ * @throws ArithmeticException Arithmetic wraps modulo 2^8; division by zero throws
+ *   [ArithmeticException].
  */
 @Intrinsic("core_uint8")
 public struct UInt8 :
@@ -17,7 +20,9 @@ public struct UInt8 :
     Compare<UInt8>,
     RangeTo<UInt8, UIntRange>,
     RangeUntil<UInt8, UIntRange>,
-    Equals<UInt8>, ToString, Hash {
+    Equals<UInt8>,
+    ToString,
+    Hash {
     /**
      * Rounds the integer directly to IEEE binary32 using round-to-nearest, ties-to-even.
      */
@@ -36,7 +41,6 @@ public struct UInt8 :
     @NoGC
     @Intrinsic("uint8_equals")
     public override operator fun equals(other: UInt8): Boolean
-
 
     /**
      * Returns the unchanged integer value.
@@ -89,6 +93,8 @@ public struct UInt8 :
 
     /**
      * Returns the quotient truncated toward zero. A zero divisor throws [ArithmeticException].
+     *
+     * @throws ArithmeticException If other is zero.
      */
     @Intrinsic("uint8_div")
     public override operator fun div(other: UInt8): UInt8
@@ -96,6 +102,8 @@ public struct UInt8 :
     /**
      * Returns the remainder associated with division truncated toward zero. A zero divisor throws
      * [ArithmeticException].
+     *
+     * @throws ArithmeticException If other is zero.
      */
     @Intrinsic("uint8_rem")
     public override operator fun rem(other: UInt8): UInt8
@@ -216,26 +224,46 @@ public struct UInt8 :
     /**
      * Creates an ascending range including both this value and the endpoint.
      */
-    public override operator fun rangeTo(endpoint: UInt8): UIntRange =
-        UIntRange(this.toUInt(), endpoint.toUInt(), 1u, false, true)
+    public override operator fun rangeTo(endpoint: UInt8): UIntRange = UIntRange(
+        this.toUInt(),
+        endpoint.toUInt(),
+        1u,
+        false,
+        true
+    )
 
     /**
      * Creates an ascending range including this value and excluding the endpoint.
      */
-    public override operator fun rangeUntil(endpoint: UInt8): UIntRange =
-        UIntRange(this.toUInt(), endpoint.toUInt(), 1u, false, false)
+    public override operator fun rangeUntil(endpoint: UInt8): UIntRange = UIntRange(
+        this.toUInt(),
+        endpoint.toUInt(),
+        1u,
+        false,
+        false
+    )
 
     /**
      * Creates an ascending range with an exclusive endpoint.
      */
-    public infix fun until(endpoint: UInt8): UIntRange =
-        UIntRange(this.toUInt(), endpoint.toUInt(), 1u, false, false)
+    public infix fun until(endpoint: UInt8): UIntRange = UIntRange(
+        this.toUInt(),
+        endpoint.toUInt(),
+        1u,
+        false,
+        false
+    )
 
     /**
      * Creates a descending range including both endpoints.
      */
-    public infix fun downTo(endpoint: UInt8): UIntRange =
-        UIntRange(this.toUInt(), endpoint.toUInt(), 1u, true, true)
+    public infix fun downTo(endpoint: UInt8): UIntRange = UIntRange(
+        this.toUInt(),
+        endpoint.toUInt(),
+        1u,
+        true,
+        true
+    )
 
     /**
      * Returns the locale-independent decimal representation of this integer.
@@ -246,7 +274,9 @@ public struct UInt8 :
      * Returns a hash consistent with same-type integer equality.
      */
     public override fun hash(): Long {
-        @Unsafe { return coreULongHash(this.toULong()) }
+        @Unsafe {
+            return coreULongHash(this.toULong())
+        }
     }
 
     /**
@@ -256,8 +286,11 @@ public struct UInt8 :
         /**
          * Exposes the integer as a scalar value observation without reference identity.
          */
-        public override fun inspect(value: UInt8): ValueView =
-            ValueObservation(typeInfo<UInt8>().type, None, { ValueShape.Scalar(ScalarValue.Unsigned(value.toULong())) })
+        public override fun inspect(value: UInt8): ValueView = ValueObservation(
+            typeInfo<UInt8>().type,
+            None,
+            { ValueShape.Scalar(ScalarValue.Unsigned(value.toULong())) }
+        )
 
         /**
          * The smallest representable 8-bit unsigned integer.
@@ -271,14 +304,15 @@ public struct UInt8 :
         /**
          * Writes the integer through the encoder's single-value container.
          */
-        public override fun encode(value: UInt8, encoder: Encoder): Unit =
-            encoder.singleValue().writeULong(value.toULong())
+        public override fun encode(value: UInt8, encoder: Encoder): Unit = encoder
+            .singleValue()
+            .writeULong(value.toULong())
 
         /**
          * Decodes an integer and rejects values outside the 8-bit unsigned range with
          * [DecodingException].
          */
-        public override fun decode(decoder: Decoder): UInt8 =
-            decodeUnsigned(decoder, 255UL).toUByte()
+        public override fun decode(decoder: Decoder): UInt8 = decodeUnsigned(decoder, 255UL)
+            .toUByte()
     }
 }

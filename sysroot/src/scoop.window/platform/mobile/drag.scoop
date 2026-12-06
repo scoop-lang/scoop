@@ -30,21 +30,43 @@ public class DragSession internal constructor(
         case Files(_) -> DragFormat.Files
     }
     private val available: Boolean get() = started && !closed && owner.phase == WindowState.Open
+    /**
+     * Whether the local mobile drag has started.
+     *
+     * @throws IllegalStateException If the caller is not the native application's owning thread.
+     */
     public val isStarted: Boolean
         get() {
             owner.application.checkThread();
             return started
         }
+    /**
+     * Whether this drag session or drop target has closed.
+     *
+     * @throws IllegalStateException If the caller is not the native application's owning thread.
+     */
     public val isClosed: Boolean
         get() {
             owner.application.checkThread();
             return closed
         }
+    /**
+     * Completed drag outcome, or None while the drag is active.
+     *
+     * @throws IllegalStateException If the caller is not the native application's owning thread.
+     */
     public val result: DragResult?
         get() {
             owner.application.checkThread();
             return outcome
         }
+    /**
+     * Currently allowed copy, move, and link effects; updates may only remove effects offered at
+     * creation.
+     *
+     * @throws IllegalStateException If the caller is not the native application's owning thread.
+     * @throws IllegalArgumentException If an update adds an effect not offered at drag creation.
+     */
     public var effects: DragEffects
         get() {
             owner.application.checkThread();
@@ -144,6 +166,11 @@ public class DragSession internal constructor(
     internal fun cancel() {
         finish(DragResult.NotDropped)
     }
+    /**
+     * Cancels a drag that has not started. Returns false once it has started or closed.
+     *
+     * @throws IllegalStateException If the caller is not the native application's owning thread.
+     */
     public fun cancelPending(): Boolean {
         owner.application.checkThread()
         if (started || closed || done()) return false
@@ -184,6 +211,11 @@ public class DragSession internal constructor(
             case None -> {}
         }
     }
+    /**
+     * Releases this attachment or native resource once; repeated calls have no effect.
+     *
+     * @throws IllegalStateException If the caller is not the native application's owning thread.
+     */
     public override fun close() {
         owner.application.checkThread()
         if (closed) return
@@ -192,6 +224,15 @@ public class DragSession internal constructor(
     }
 }
 
+/**
+ * Starts a local drag from the currently dispatched scene contact. onCompleted receives the final
+ * result during later application event delivery.
+ *
+ * @throws IllegalStateException If the caller is not the native application's owning thread or another
+ *   target or drag is already active.
+ * @throws scoop.window.WindowException If the window is no longer open.
+ * @throws IllegalArgumentException If content or the requested effects are invalid.
+ */
 public fun Window.beginDrag(
     content: DragContent,
     effects: DragEffects = DragEffects(true, false, false),

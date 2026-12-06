@@ -4,12 +4,19 @@ import scoop.platform.concurrent.currentThreadId
 import scoop.ui.*
 import scoop.window.accessibility.SemanticNodeId
 
+/** Visible tree keys and the retained reading anchor. */
 public class TreeReadingSnapshot internal constructor(
+    /** Whether this item is visible. */
     public val visible: VirtualRange,
+    /** Anchor used to position or retain the visible content. */
     public val anchor: VirtualReadingAnchor?,
+    /** Keys of items kept visible at a viewport edge. */
     public val stickyKeys: Array<ViewKey>,
+    /** Height of the body area in logical units. */
     public val bodyHeight: Double,
+    /** Offset from the reference position, in logical units. */
     public val offset: Double,
+    /** Whether the viewport has reached the end of its content. */
     public val atEnd: Boolean
 )
 
@@ -26,26 +33,51 @@ public class TreeHandle public constructor() {
     private var target: TreeTarget? = None
     private val snapshot = state<TreeReadingSnapshot?>(None)
     internal val semanticTarget = SemanticsReference()
+    /**
+     * Identity of the mounted accessible node, or None while unattached.
+     *
+     * @throws IllegalArgumentException If the caller is not the handle's creating thread.
+     */
     public val semanticId: SemanticNodeId?
         get() {
             checkThread();
             return semanticTarget.id
         }
+    /**
+     * Whether the handle is attached to a mounted component.
+     *
+     * @throws IllegalArgumentException If the caller is not the handle's creating thread.
+     */
     public val isAttached: Boolean
         get() {
             checkThread();
             return target?.active ?: false
         }
+    /**
+     * Whether an asynchronous request is still in progress.
+     *
+     * @throws IllegalArgumentException If the caller is not the handle's creating thread.
+     */
     public val isPending: Boolean
         get() {
             checkThread();
             return target?.pending ?: false
         }
+    /**
+     * Snapshot of the currently visible items and reading anchor.
+     *
+     * @throws IllegalArgumentException If the caller is not the handle's creating thread.
+     */
     public val reading: TreeReadingSnapshot?
         get() {
             checkThread();
             return snapshot.value
         }
+    /**
+     * Requests scrolling until the named item is visible.
+     *
+     * @throws IllegalArgumentException If key is positional.
+     */
     public fun scrollToItem(
         key: ViewKey,
         alignment: ScrollAlignment = ScrollAlignment.Nearest,
@@ -55,6 +87,11 @@ public class TreeHandle public constructor() {
         requireComponent(key != ViewKey.Position, "tree positioning requires an explicit key")
         return target?.scroll(key, None, alignment, expandAncestors) ?: false
     }
+    /**
+     * Requests scrolling until the named cell is visible.
+     *
+     * @throws IllegalArgumentException If key is positional or column is empty.
+     */
     public fun scrollToCell(
         key: ViewKey,
         column: String,
@@ -68,11 +105,21 @@ public class TreeHandle public constructor() {
         )
         return target?.scroll(key, Some(column), alignment, expandAncestors) ?: false
     }
+    /**
+     * Requests keyboard focus for the named item.
+     *
+     * @throws IllegalArgumentException If key is positional.
+     */
     public fun focusItem(key: ViewKey, expandAncestors: Boolean = false): Boolean {
         snapshot.checkMutation()
         requireComponent(key != ViewKey.Position, "tree positioning requires an explicit key")
         return target?.focus(key, None, expandAncestors) ?: false
     }
+    /**
+     * Requests keyboard focus for the named cell.
+     *
+     * @throws IllegalArgumentException If key is positional or column is empty.
+     */
     public fun focusCell(key: ViewKey, column: String, expandAncestors: Boolean = false): Boolean {
         snapshot.checkMutation()
         requireComponent(

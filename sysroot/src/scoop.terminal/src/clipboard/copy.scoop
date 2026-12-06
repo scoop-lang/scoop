@@ -8,7 +8,9 @@ import scoop.terminal.Command
  * The terminal decides whether clipboard access is supported.
  */
 public struct CopyToClipboard(
+    /** Text or byte content emitted by this terminal command. */
     val content: Array<Byte>,
+    /** Clipboard destination selected for this transfer. */
     val destination: ClipboardSelection = ClipboardSelection.clipboard
 ) : Command {
     /**
@@ -28,8 +30,9 @@ public struct CopyToClipboard(
         /**
          * Encodes text as UTF-8 for an OSC 52 clipboard-copy command.
          */
-        public fun fromText(text: String,
-            destination: ClipboardSelection = ClipboardSelection.clipboard): CopyToClipboard =
-            CopyToClipboard(text.toByteArray(), destination)
+        public fun fromText(
+            text: String,
+            destination: ClipboardSelection = ClipboardSelection.clipboard
+        ): CopyToClipboard = CopyToClipboard(text.toByteArray(), destination)
     }
 }

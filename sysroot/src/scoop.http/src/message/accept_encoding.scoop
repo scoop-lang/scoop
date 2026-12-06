@@ -18,10 +18,18 @@ public class HttpAcceptEncoding internal constructor(
     /** Whether a field was present, including a field whose value was empty. */
     public val isPresent: Boolean get() = originalValues.size != 0L
 
-    /** Returns the acceptable quality of an actual coding token; wildcard is not an actual coding. */
+    /**
+     * Returns the acceptable quality of an actual coding token; wildcard is not an actual coding.
+     *
+     * @throws IllegalArgumentException If coding is not a valid content-coding token.
+     */
     public fun quality(coding: String): Int = qualityOf(checkedContentCoding(coding))
 
-    /** Selects from ordered actual codings, using implicit identity only as a fallback. */
+    /**
+     * Selects from ordered actual codings, using implicit identity only as a fallback.
+     *
+     * @throws IllegalArgumentException If a candidate is not a valid content-coding token.
+     */
     public fun select(candidates: List<String>): String? {
         var best: String? = None
         var bestQuality = 0
@@ -34,14 +42,18 @@ public class HttpAcceptEncoding internal constructor(
                 identity = Some(name)
                 if (implicitIdentity) continue
             }
-            if (quality > bestQuality) { best = Some(name); bestQuality = quality }
+            if (quality > bestQuality) {
+                best = Some(name);
+                bestQuality = quality
+            }
         }
         if (!isPresent && identity != None) return identity
         return if (best != None) best else identity
     }
 
     private fun explicitQuality(name: String): Int? {
-        for (preference in preferences) if (preference.coding == name) return Some(preference.quality)
+        for (preference in preferences)
+            if (preference.coding == name) return Some(preference.quality)
         return None
     }
 
@@ -57,19 +69,27 @@ public class HttpAcceptEncoding internal constructor(
     /** Parsing of received Accept-Encoding fields. */
     public companion object {
         /** Parses a complete byte field value, retaining the original bytes. */
-        public fun parse(value: List<Byte>): HttpAcceptEncoding =
-            parseFields([HttpField("Accept-Encoding".toByteArray(), value)])
+        public fun parse(value: List<Byte>): HttpAcceptEncoding = parseFields(
+            [HttpField("Accept-Encoding".toByteArray(), value)]
+        )
         /** Parses a complete String field value as UTF-8 bytes. */
         public fun parse(value: String): HttpAcceptEncoding = parse(value.toByteArray())
         /** Returns None only for malformed field syntax. */
         public fun parseOrNone(value: List<Byte>): HttpAcceptEncoding? {
-            try { return Some(parse(value)) }
-            catch (_: HttpFieldParseException) { return None }
+            try {
+                return Some(parse(value))
+            } catch (_: HttpFieldParseException) {
+                return None
+            }
         }
         /** Returns None only for malformed field syntax. */
-        public fun parseOrNone(value: String): HttpAcceptEncoding? = parseOrNone(value.toByteArray())
+        public fun parseOrNone(value: String): HttpAcceptEncoding? = parseOrNone(
+            value.toByteArray()
+        )
         /** Combines all matching fields and distinguishes no field from an empty field. */
-        public fun parseFields(fields: List<HttpField>): HttpAcceptEncoding = readAcceptEncoding(fields)
+        public fun parseFields(fields: List<HttpField>): HttpAcceptEncoding = readAcceptEncoding(
+            fields
+        )
     }
 }
 

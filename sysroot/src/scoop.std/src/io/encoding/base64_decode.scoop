@@ -13,6 +13,7 @@ private fun base64Digit(character: Char, urlSafe: Boolean): UInt? {
     return None
 }
 
+/** Checks the selected alphabet, padding count, and unused low bits before accepting the final group. */
 internal fun decodeBase64(source: String, urlSafe: Boolean, padding: PaddingOption): Array<Byte>? {
     val output = ByteArrayBuilder()
     var buffer = 0u

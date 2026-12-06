@@ -45,12 +45,19 @@ public enum FileKind {
  * times, and optional creation time.
  */
 public struct FileMetadata(
+    /** Kind of file or directory entry. */
     val kind: FileKind,
+    /** File size in bytes. */
     val size: Long,
+    /** Permission bits returned by the operating system. */
     val permissions: Int,
+    /** Time of the most recent file access. */
     val accessedAt: Instant,
+    /** Time of the most recent file content modification. */
     val modifiedAt: Instant,
+    /** Time of the most recent metadata change. */
     val changedAt: Instant,
+    /** File creation time, or None when the platform does not provide it. */
     val createdAt: Instant?
 )
 

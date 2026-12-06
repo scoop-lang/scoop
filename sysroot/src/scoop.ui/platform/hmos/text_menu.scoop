@@ -64,6 +64,7 @@ internal class TextContextMenu(
         options = None
         current?.close()
     }
+    /** Releases this attachment or native resource once; repeated calls have no effect. */
     public override fun close() {
         closed = true
         cancel()

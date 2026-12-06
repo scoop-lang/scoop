@@ -64,6 +64,7 @@ internal class TextContextMenu(
         options = None
         current?.close()
     }
+    /** Releases this attachment or native resource once; repeated calls have no effect. */
     public override fun close() {
         closed = true
         cancel()
@@ -83,4 +84,6 @@ internal fun openSelectableTextMenu(
 ): Boolean = host.contextMenu.open(template, placement)
 
 /** Autocorrection and replacement are already delivered in the UIKit text transaction. */
-internal fun editorNativeReplacements(host: TextEditHost, raw: EditorPreparedInput): Array<TextEditReplacement> = []
+internal fun editorNativeReplacements(host: TextEditHost, raw: EditorPreparedInput): Array<
+    TextEditReplacement
+> = []

@@ -18,6 +18,7 @@ internal class SliderInput(
     val active: State<Long?>
 )
 
+/** Value control with one or more draggable thumbs. */
 public class Slider public constructor(
     private val props: Props<SliderProps>,
     scope: ComponentScope
@@ -30,12 +31,15 @@ public class Slider public constructor(
         val input = props.value
         return SliderInput(input, input.values.value, themes.read(input.theme), slots, active)
     }
+    /** Releases the component's registrations when it is unmounted. */
     public override fun onUnmount() {
         control.retire()
     }
+    /** Starts the component's work when it is mounted. */
     public override fun onMount() {
         themes.mount(props.value.theme)
     }
+    /** Describes the component's current view. */
     public override fun render(): View {
         val input = props.value
         val values = input.values.value

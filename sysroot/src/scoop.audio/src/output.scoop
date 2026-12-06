@@ -15,8 +15,14 @@ public class AudioOutput internal constructor() : Closeable {
         }
     }
 
+    /** Factories for opening the default audio output. */
     public companion object {
-        /** Starts the default playback device. Throws AudioException if it cannot be opened. */
+        /**
+         * Opens the default playback device on the calling thread. Close the output when playback is
+         * no longer needed.
+         *
+         * @throws AudioException If the mixer or playback device cannot be opened or started.
+         */
         public fun open(): AudioOutput {
             val output = AudioOutput()
             try {
@@ -45,7 +51,13 @@ public class AudioOutput internal constructor() : Closeable {
         return pointer
     }
 
-    /** Decodes the complete WAV into owned PCM. The input may then be released. */
+    /**
+     * Decodes the complete WAV into owned PCM. The input may then be released.
+     *
+     * @throws IllegalStateException If the output is closed or the caller is not its creating thread.
+     * @throws AudioException If the WAV data cannot be decoded or the playback device has failed.
+     * @throws Throwable If a caller-supplied list throws while its elements are copied.
+     */
     public fun loadWav(bytes: List<Byte>): AudioClip {
         mixer()
         val data = if (bytes is Array<Byte>)
@@ -66,7 +78,14 @@ public class AudioOutput internal constructor() : Closeable {
         }
     }
 
-    /** Opens a bounded stream of interleaved 48 kHz stereo Float samples. */
+    /**
+     * Opens a bounded stream of interleaved 48 kHz stereo Float samples.
+     *
+     * @param capacityFrames Maximum number of stereo frames buffered by the stream.
+     * @throws IllegalArgumentException If capacityFrames is not positive.
+     * @throws IllegalStateException If the output is closed or the caller is not its creating thread.
+     * @throws AudioException If the stream cannot be created or the playback device has failed.
+     */
     public fun openStream(capacityFrames: Int): AudioStream {
         val output = mixer()
         if (capacityFrames <= 0)
@@ -125,7 +144,11 @@ public class AudioOutput internal constructor() : Closeable {
         }
     }
 
-    /** Stops all playbacks and releases their samples after the device callback has retired. */
+    /**
+     * Stops all playbacks and releases their samples after the device callback has retired.
+     *
+     * @throws IllegalStateException If the caller is not the output's creating thread.
+     */
     public override fun close() {
         checkThread()
         val output = handle ?: return

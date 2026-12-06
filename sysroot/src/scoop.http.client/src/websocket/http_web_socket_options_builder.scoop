@@ -16,6 +16,11 @@ public fun httpWebSocketOptions(
     return builder.snapshot()
 }
 
+/**
+ * Copies these values, applies configure, and returns the result.
+ *
+ * @throws Throwable If configure throws.
+ */
 public fun HttpWebSocketOptions.copy(
     configure: HttpWebSocketOptionsBuilder.() -> Unit = {}
 ): HttpWebSocketOptions {
@@ -27,15 +32,25 @@ public fun HttpWebSocketOptions.copy(
     return builder.snapshot()
 }
 
+/** Mutable settings used to create or copy [HttpWebSocketOptions]. */
 public class HttpWebSocketOptionsBuilder internal constructor() {
+    /** Subprotocol tokens offered in order. */
     public var protocols: List<String> = emptyList<String>()
+    /** Explicit permessage-deflate offers. */
     public var deflateOffers: List<WebSocketDeflateOffer> = emptyList<WebSocketDeflateOffer>()
+    /** Post-upgrade streaming, limits, and close policy. */
     public var session: WebSocketSessionOptions = webSocketSessionOptions()
 
+    /**
+     * Updates the session settings using configure.
+     *
+     * @throws Throwable If configure throws.
+     */
     public fun session(configure: WebSocketSessionOptionsBuilder.() -> Unit): Unit {
         session = session.copy(configure)
     }
 
+    /** Adds an offered WebSocket subprotocol. */
     public fun protocol(value: String): Unit {
         val next = ArrayList<String>()
         for (item in protocols)
@@ -44,6 +59,7 @@ public class HttpWebSocketOptionsBuilder internal constructor() {
         protocols = next.toArray()
     }
 
+    /** Adds a WebSocket compression offer. */
     public fun deflateOffer(value: WebSocketDeflateOffer): Unit {
         val next = ArrayList<WebSocketDeflateOffer>()
         for (item in deflateOffers)
@@ -51,6 +67,9 @@ public class HttpWebSocketOptionsBuilder internal constructor() {
         next.add(value)
         deflateOffers = next.toArray()
     }
-    internal fun snapshot(): HttpWebSocketOptions =
-        HttpWebSocketOptions(protocols, deflateOffers, session)
+    internal fun snapshot(): HttpWebSocketOptions = HttpWebSocketOptions(
+        protocols,
+        deflateOffers,
+        session
+    )
 }

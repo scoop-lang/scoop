@@ -6,10 +6,12 @@ import scoop.ui.*
 import scoop.ui.style.*
 import scoop.ui.component.column as sidebarColumn
 
+/** Ordered navigation items inside a sidebar. */
 public class SidebarMenu public constructor(
     private val props: Props<SidebarMenuProps>,
     scope: ComponentScope
 ) : Component(scope) {
+    /** Describes the component's current view. */
     public override fun render(): View {
         val input = props.value
         return panelFrame(

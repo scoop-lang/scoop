@@ -1,7 +1,14 @@
 package scoop.window
 
 /** Observed native state used to pause work owned by this window. */
-public struct WindowActivity(val focused: Boolean, val visible: Boolean, val occluded: Boolean)
+public struct WindowActivity(
+    /** Whether the native window currently has keyboard focus. */
+    val focused: Boolean,
+    /** Whether this item is visible. */
+    val visible: Boolean,
+    /** Whether the native backend reports the window as occluded. */
+    val occluded: Boolean
+)
 
 internal class WindowActivityObserver(
     private val owner: WindowOwner,

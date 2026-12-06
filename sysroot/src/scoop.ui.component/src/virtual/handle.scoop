@@ -10,28 +10,57 @@ public class VirtualListHandle public constructor() {
     private var target: VirtualListInk? = None
     private val snapshot = state<VirtualReadingSnapshot?>(None)
     internal val semanticTarget = SemanticsReference()
-    /** The actual mounted collection, independent of its scroll area and row instances. */
-    public val semanticId: SemanticNodeId? get() {
-        checkThread()
-        return semanticTarget.id
-    }
+    /**
+     * The actual mounted collection, independent of its scroll area and row instances.
+     *
+     * @throws IllegalStateException If the caller is not the resource's owning thread.
+     */
+    public val semanticId: SemanticNodeId?
+        get() {
+            checkThread()
+            return semanticTarget.id
+        }
 
     private fun checkThread() {
         if (currentThreadId() != thread)
             throw IllegalStateException(Some("virtual list handle used from another thread"))
     }
-    public val isAttached: Boolean get() {
-        checkThread()
-        return target?.active ?: false
-    }
-    public val isPending: Boolean get() {
-        checkThread()
-        return (target?.scrollPending ?: false) || (target?.focusPending ?: false)
-    }
-    public val reading: VirtualReadingSnapshot? get() {
-        checkThread()
-        return snapshot.value
-    }
+    /**
+     * Whether the handle is attached to a mounted component.
+     *
+     * @throws IllegalStateException If the caller is not the resource's owning thread.
+     */
+    public val isAttached: Boolean
+        get() {
+            checkThread()
+            return target?.active ?: false
+        }
+    /**
+     * Whether an asynchronous request is still in progress.
+     *
+     * @throws IllegalStateException If the caller is not the resource's owning thread.
+     */
+    public val isPending: Boolean
+        get() {
+            checkThread()
+            return (target?.scrollPending ?: false) || (target?.focusPending ?: false)
+        }
+    /**
+     * Snapshot of the currently visible items and reading anchor.
+     *
+     * @throws IllegalStateException If the caller is not the resource's owning thread.
+     */
+    public val reading: VirtualReadingSnapshot?
+        get() {
+            checkThread()
+            return snapshot.value
+        }
+    /**
+     * Restores a previously saved state snapshot.
+     *
+     * @throws IllegalArgumentException If reading offset is invalid.
+     * @throws IllegalStateException If the caller is not the resource's owning thread.
+     */
     public fun restore(anchor: VirtualReadingAnchor): Boolean {
         checkThread()
         requireComponent(
@@ -41,6 +70,13 @@ public class VirtualListHandle public constructor() {
         nonnegative(anchor.offset, "invalid reading offset")
         return target?.restore(anchor) ?: false
     }
+    /**
+     * Requests scrolling until the named item is visible.
+     *
+     * @throws IllegalArgumentException If virtual positioning margin is invalid. If virtual previous
+     *   item peek is invalid.
+     * @throws IllegalStateException If the caller is not the resource's owning thread.
+     */
     public fun scrollToItem(
         key: ViewKey,
         alignment: ScrollAlignment = ScrollAlignment.Nearest,
@@ -56,12 +92,21 @@ public class VirtualListHandle public constructor() {
         nonnegative(previousItemPeek, "invalid virtual previous item peek")
         return target?.requestItem(key, alignment, margin, previousItemPeek) ?: false
     }
+    /**
+     * Requests keyboard focus for the named item.
+     *
+     * @throws IllegalArgumentException If key is positional.
+     */
     public fun focusItem(key: ViewKey, edge: ItemFocusEdge = ItemFocusEdge.First): Boolean {
         snapshot.checkMutation()
         requireComponent(key != ViewKey.Position, "virtual item focus requires an explicit key")
         return target?.focusItem(key, edge) ?: false
     }
-    /** Reads an actual row descendant after its accepted layout; None ends the request. */
+    /**
+     * Reads an actual row descendant after its accepted layout; None ends the request.
+     *
+     * @throws IllegalArgumentException If key is positional.
+     */
     public fun focusItem(key: ViewKey, target: () -> FocusHandle?): Boolean {
         snapshot.checkMutation()
         requireComponent(key != ViewKey.Position, "virtual item focus requires an explicit key")
@@ -70,10 +115,11 @@ public class VirtualListHandle public constructor() {
     internal fun bind(value: VirtualListInk) {
         checkThread()
         when (target) {
-            case Some(val current) -> requireComponent(
-                current === value || !current.active,
-                "virtual list handle already has a target"
-            )
+            case Some(val current) ->
+                requireComponent(
+                    current === value || !current.active,
+                    "virtual list handle already has a target"
+                )
             case None -> {}
         }
         target = Some(value)
@@ -82,24 +128,24 @@ public class VirtualListHandle public constructor() {
     internal fun unbind(value: VirtualListInk) {
         checkThread()
         when (target) {
-            case Some(val current) -> if (current === value) {
-                target = None
-                replaceSnapshot(None)
-            }
+            case Some(val current) ->
+                if (current === value) {
+                    target = None
+                    replaceSnapshot(None)
+                }
             case None -> {}
         }
     }
     internal fun publish(owner: VirtualListInk, value: VirtualReadingSnapshot) {
         checkThread()
         when (target) {
-            case Some(val current) -> if (current === owner && current.active)
-                replaceSnapshot(Some(value))
+            case Some(val current) ->
+                if (current === owner && current.active) replaceSnapshot(Some(value))
             case None -> {}
         }
     }
     private fun replaceSnapshot(value: VirtualReadingSnapshot?) {
-        if (snapshot.value != value)
-            snapshot.value = value
+        if (snapshot.value != value) snapshot.value = value
     }
 }
 

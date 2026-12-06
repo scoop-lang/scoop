@@ -2,7 +2,10 @@ package scoop.asyncio.host
 
 /** A borrowed platform notification. The event loop owns its state and lifetime. */
 public enum EventLoopNotification {
-    ReadableDescriptor(Int), WindowsEvent(Ptr<Unit>)
+    /** Native descriptor that wakes the host when readable. */
+    ReadableDescriptor(/** Port number or native descriptor stored by this variant. */ Int),
+    /** Native Windows event that wakes the host when signaled. */
+    WindowsEvent(/** Native Windows event handle watched for readiness. */ Ptr<Unit>)
 }
 
 /** Owner-thread, serial notifications from an external main loop. */

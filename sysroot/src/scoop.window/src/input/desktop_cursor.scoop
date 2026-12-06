@@ -2,10 +2,34 @@ package scoop.window
 
 /** System cursors available without owning a custom image or capture session. */
 public enum CursorIcon {
-    Default, Text, Crosshair, Pointer, Grab, Grabbing, NotAllowed, ResizeHorizontal, ResizeVertical
+    /** Native default pointer cursor. */
+    Default,
+    /** Native text pointer cursor. */
+    Text,
+    /** Native crosshair pointer cursor. */
+    Crosshair,
+    /** Native pointer pointer cursor. */
+    Pointer,
+    /** Native grab pointer cursor. */
+    Grab,
+    /** Native grabbing pointer cursor. */
+    Grabbing,
+    /** Native not allowed pointer cursor. */
+    NotAllowed,
+    /** Native resize horizontal pointer cursor. */
+    ResizeHorizontal,
+    /** Native resize vertical pointer cursor. */
+    ResizeVertical
 }
 
-/** Selects the native cursor for this window's content area. */
+/**
+ * Selects the native cursor for this window's content area.
+ *
+ * @throws IllegalStateException If the resource is closed or its current state does not permit this
+ *   operation.
+ * @throws scoop.window.WindowException If the native operation fails or the window, menu, or session
+ *   is unavailable.
+ */
 public fun Window.setCursorIcon(icon: CursorIcon) {
     owner.requireOpen()
     val value = when (icon) {
@@ -25,7 +49,14 @@ public fun Window.setCursorIcon(icon: CursorIcon) {
     }
 }
 
-/** Hides only while the pointer belongs to this window; leaving restores it. */
+/**
+ * Hides only while the pointer belongs to this window; leaving restores it.
+ *
+ * @throws IllegalStateException If the resource is closed or its current state does not permit this
+ *   operation.
+ * @throws scoop.window.WindowException If the native operation fails or the window, menu, or session
+ *   is unavailable.
+ */
 public fun Window.setCursorVisible(visible: Boolean) {
     owner.requireOpen()
     @Unsafe

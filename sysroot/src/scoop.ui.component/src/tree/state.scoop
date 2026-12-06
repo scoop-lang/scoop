@@ -2,11 +2,18 @@ package scoop.ui.component
 
 import scoop.ui.*
 
-/** Application-owned tree state; bindings remain the only truth for controlled values. */
+/**
+ * Application-owned tree state; bindings remain the only truth for controlled values.
+ *
+ * @throws IllegalArgumentException If an initial expansion or selection key is positional, or a single
+ *   selection contains more than one distinct key.
+ */
 public class TreeState<T> public constructor(
     data: TreeData<T>,
     columns: TreeColumns<T>? = None,
+    /** Current selection or the policy used to select items. */
     public val selection: TreeSelectionMode = TreeSelectionMode.Single,
+    /** Rules for propagating checked state through the tree. */
     public val checking: TreeChecking = TreeChecking.Off,
     initialExpandedKeys: Array<ViewKey> = [],
     initialSelectedKeys: Array<ViewKey> = [],
@@ -60,34 +67,55 @@ public class TreeState<T> public constructor(
         treeSelectionKeys(choice.value, selection)
     }
 
+    /** Data displayed by this component. */
     public val data: TreeData<T> get() = dataStore.value
+    /** Keys of the currently expanded tree items. */
     public val expandedKeys: Array<ViewKey> get() = expandedSnapshot().unique
+    /** Keys of the currently selected items. */
     public val selectedKeys: Array<ViewKey> get() = selectedSnapshot().unique
+    /** Current search or filter query. */
     public val query: TreeQuery<T> get() = queryInput.value
+    /** Shared column visibility and width state. */
     public val columnState: TreeColumnState<T> get() = columnModel.value
+    /** Columns in their display order. */
     public val columns: TreeColumns<T>? get() = columnState.columns
+    /** Columns currently included in the table. */
     public val visibleColumns: Array<TreeColumn<T>> get() = columnState.visibleColumns
+    /** Current table sort order. */
     public val sort: TableSort? get() = columnState.sorting
+    /** Keys of the currently checked items. */
     public val checkedKeys: Array<ViewKey> get() = checks.value.checkedKeys
+    /** Keys of partially checked tree items. */
     public val halfCheckedKeys: Array<ViewKey> get() = checks.value.halfCheckedKeys
+    /** Checked value associated with this tree item. */
     public val checkValue: TreeCheckValue get() = checks.value
+    /** Callback that loads an item's children. */
     public val loader: TreeLoader<T>? get() = loading.loader
+    /** Keys of tree items whose children are being loaded. */
     public val loadingKeys: Array<ViewKey> get() = loading.loadingKeys
+    /** Keys of tree items whose children have been loaded. */
     public val loadedKeys: Array<ViewKey> get() = data.loadedKeys
+    /** Reports the current child loading status for a tree item. */
     public fun loadStatus(key: ViewKey): TreeLoadStatus = loading.status(key)
+    /** Replaces the tree's child loader. */
     public fun setLoader(value: TreeLoader<T>?) {
         loading.setLoader(value)
         synchronizeLoading()
     }
+    /** Requests loading the children of the specified tree item. */
     public fun loadChildren(key: ViewKey): Boolean = loading.start(key, false)
+    /** Retries loading the children of a tree item after a failed load. */
     public fun retryLoad(key: ViewKey): Boolean = loading.start(key, true)
+    /** Cancels the pending child load for the specified tree item. */
     public fun cancelLoad(key: ViewKey): Boolean = loading.cancel(key)
+    /** Releases this resource. Repeated calls after release have no effect. */
     public override fun close() {
         loading.close()
     }
     internal fun synchronizeLoading(interactive: Boolean = false) {
         loading.synchronize(expandedKeys, interactive)
     }
+    /** Resolves a permitted tree drop destination, or None if the drop is not allowed. */
     public fun dropTarget(
         source: ViewKey,
         target: ViewKey,
@@ -102,10 +130,15 @@ public class TreeState<T> public constructor(
             dataStore.value = value
         }
     }
+    /** Returns the path from a tree root to the named item. */
     public fun pathTo(key: ViewKey): Array<ViewKey>? = data.pathTo(key)
+    /** Reports whether the specified tree item is expanded. */
     public fun isExpanded(key: ViewKey): Boolean = expandedSnapshot().lookup.contains(key)
+    /** Reports whether the specified item is selected. */
     public fun isSelected(key: ViewKey): Boolean = selectedSnapshot().lookup.contains(key)
+    /** Reports whether a tree item is checked, unchecked, or partially checked. */
     public fun checkState(key: ViewKey): CheckState = checks.state(key)
+    /** Replaces the current search or table query. */
     public fun setQuery(value: TreeQuery<T>): Boolean {
         dataStore.checkMutation()
         if (queryInput.value !== value) queryInput.value = value
@@ -136,6 +169,7 @@ public class TreeState<T> public constructor(
         writeExpansion(next, Some(key), origin)
         return isExpanded(key) == expanded
     }
+    /** Changes whether the specified item is selected. */
     public fun setSelected(
         keys: Array<ViewKey>,
         origin: TreeChangeOrigin = TreeChangeOrigin.Programmatic
@@ -175,6 +209,7 @@ public class TreeState<T> public constructor(
         if (accepted) range.accept(plan, selectedKeys)
         return accepted
     }
+    /** Changes the checked state of the specified tree item. */
     public fun setChecked(
         key: ViewKey,
         value: Boolean,
@@ -196,6 +231,7 @@ public class TreeState<T> public constructor(
         columns: TreeColumns<T>?,
         origin: TreeChangeOrigin = TreeChangeOrigin.Programmatic
     ): Boolean = columnModel.replace(columns, origin)
+    /** Changes whether the named column is displayed. */
     public fun setColumnVisible(
         id: String,
         visible: Boolean,
@@ -207,14 +243,17 @@ public class TreeState<T> public constructor(
         width: Double,
         origin: TreeChangeOrigin = TreeChangeOrigin.Programmatic
     ): Boolean = columnModel.resize(id, Some(width), origin)
+    /** Removes the width override for the named column. */
     public fun resetColumnWidth(
         id: String,
         origin: TreeChangeOrigin = TreeChangeOrigin.Programmatic
     ): Boolean = columnModel.resize(id, None, origin)
+    /** Replaces the table's current sort keys. */
     public fun setSort(
         value: TableSort?,
         origin: TreeChangeOrigin = TreeChangeOrigin.Programmatic
     ): Boolean = columnModel.sort(value, origin)
+    /** Advances the named column to its next sort direction. */
     public fun toggleSort(
         id: String,
         origin: TreeChangeOrigin = TreeChangeOrigin.Programmatic

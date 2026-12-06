@@ -27,7 +27,10 @@ public enum Stdio {
     /**
      * Redirect through the supplied open file handle.
      */
-    Redirect(val file: File)
+    Redirect(
+        /** Open file used for the redirected child stream. */
+        val file: File
+    )
 }
 
 /**

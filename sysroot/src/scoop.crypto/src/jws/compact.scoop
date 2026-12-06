@@ -28,7 +28,9 @@ public enum JwsAlgorithm {
     /**
      * Ed25519 signing for compact JWS.
      */
-    EdDSA }
+    EdDSA
+}
+
 /**
  * Selects symmetric MAC or asymmetric private-key signing without transferring key ownership.
  */
@@ -36,11 +38,13 @@ public enum JwsSigningKey {
     /**
      * A borrowed symmetric key for HS256.
      */
-    Mac(SecretKey),
+    Mac(/** Secret key used to authenticate or verify this message. */ SecretKey),
     /**
      * A borrowed private key matching the selected asymmetric scheme.
      */
-    Signature(PrivateKey) }
+    Signature(/** Private key used to sign this message. */ PrivateKey)
+}
+
 /**
  * Selects symmetric MAC or asymmetric public-key verification without transferring ownership.
  */
@@ -48,16 +52,25 @@ public enum JwsVerificationKey {
     /**
      * A borrowed symmetric key for HS256 verification.
      */
-    Mac(SecretKey),
+    Mac(/** Secret key used to authenticate or verify this message. */ SecretKey),
     /**
      * A borrowed public key matching the selected asymmetric scheme.
      */
-    Signature(PublicKey) }
+    Signature(/** Public key used to verify this signature. */ PublicKey)
+}
+
 /**
  * The protected header, payload bytes, and optional key identifier after cryptographic
  * verification. Payload claims such as expiry or audience are not interpreted.
  */
-public struct VerifiedJws(val protectedHeader: String, val payload: Array<Byte>, val keyId: String?)
+public struct VerifiedJws(
+    /** Verified JWS protected header encoded as JSON text. */
+    val protectedHeader: String,
+    /** Verified payload bytes. */
+    val payload: Array<Byte>,
+    /** Key identifier from the verified header, or None when absent. */
+    val keyId: String?
+)
 
 internal fun algorithmName(algorithm: JwsAlgorithm): String = when (algorithm) {
     case HS256 -> "HS256"
@@ -76,23 +89,36 @@ private fun signatureAlgorithm(algorithm: JwsAlgorithm): SignatureAlgorithm = wh
 }
 
 private fun requireMac(algorithm: JwsAlgorithm, key: SecretKey) {
-    if (algorithm != JwsAlgorithm.HS256) throw IllegalArgumentException(Some("signature algorithm requires an asymmetric key"))
-    if (key.size < 32L) throw IllegalArgumentException(Some("HS256 key must contain at least 32 bytes"))
+    if (algorithm != JwsAlgorithm.HS256)
+        throw IllegalArgumentException(Some("signature algorithm requires an asymmetric key"))
+    if (key.size < 32L)
+        throw IllegalArgumentException(Some("HS256 key must contain at least 32 bytes"))
 }
 
 /**
  * Validates the protected header and produces the three base64url compact-JWS segments. HS256
  * needs at least 32 key bytes; ES256 uses the JWS fixed-width signature encoding.
+ *
+ * @throws IllegalArgumentException If the selected signature algorithm does not match the supplied
+ *   key.
  */
-public fun signCompact(protectedHeader: String, payload: List<Byte>, algorithm: JwsAlgorithm, key: JwsSigningKey): String {
+public fun signCompact(
+    protectedHeader: String,
+    payload: List<Byte>,
+    algorithm: JwsAlgorithm,
+    key: JwsSigningKey
+): String {
     parseHeader(protectedHeader, algorithm)
-    val input = urlEncoding.encode(protectedHeader.toByteArray()) + "." + urlEncoding.encode(payload)
+    val input = urlEncoding.encode(protectedHeader.toByteArray()) +
+        "." +
+        urlEncoding.encode(payload)
     val bytes = input.toByteArray()
     val signature = when (key) {
         case Mac(val secret) -> {
             requireMac(algorithm, secret)
             hmac(DigestAlgorithm.Sha256, secret, bytes)
         }
+
         case Signature(val privateKey) -> {
             val der = sign(signatureAlgorithm(algorithm), privateKey, bytes)
             if (algorithm == JwsAlgorithm.ES256) convertEcdsa(der, true) else der
@@ -106,8 +132,16 @@ public fun signCompact(protectedHeader: String, payload: List<Byte>, algorithm: 
  * Validates compact syntax and the explicitly selected algorithm, then verifies the signature. A
  * signature mismatch returns None; malformed headers or encodings throw JwsException. Application
  * payload claims remain the caller's responsibility.
+ *
+ * @throws scoop.crypto.jws.JwsException If compact JWS does not contain three segments.
+ * @throws IllegalArgumentException If the selected signature algorithm does not match the supplied
+ *   key.
  */
-public fun verifyCompactOrNone(token: String, algorithm: JwsAlgorithm, key: JwsVerificationKey): VerifiedJws? {
+public fun verifyCompactOrNone(
+    token: String,
+    algorithm: JwsAlgorithm,
+    key: JwsVerificationKey
+): VerifiedJws? {
     val parts = token.split('.')
     if (parts.size != 3L) throw JwsException("compact JWS must contain three segments")
     val header = headerText(decodePart(parts[0L]))
@@ -120,18 +154,31 @@ public fun verifyCompactOrNone(token: String, algorithm: JwsAlgorithm, key: JwsV
             requireMac(algorithm, secret)
             verifyHmac(DigestAlgorithm.Sha256, secret, input, signature)
         }
+
         case Signature(val publicKey) -> {
             val selected = signatureAlgorithm(algorithm)
-            val der = if (algorithm == JwsAlgorithm.ES256) convertEcdsa(signature, false) else signature
+            val der = if (algorithm == JwsAlgorithm.ES256)
+                convertEcdsa(signature, false)
+            else
+                signature
             verify(selected, publicKey, input, der)
         }
     }
     return if (valid) Some(VerifiedJws(header, payload, parsed.keyId)) else None
 }
 
+/** Converts between the backend's encoded signature and the fixed 64-byte pair used by compact ES256 signatures. */
 private fun convertEcdsa(signature: Array<Byte>, toRaw: Boolean): Array<Byte> {
     if (!toRaw && signature.size != 64L) throw JwsException("ES256 signature must contain 64 bytes")
-    @Unsafe { return signature.withDataPointer { data, count ->
-        @Unsafe { return@withDataPointer cryptoBytes(ecdsaConvert(data, count, if (toRaw) 1 else 0), "convert ES256 signature") }
-    } }
+    @Unsafe {
+        return signature
+            .withDataPointer { data, count ->
+                @Unsafe {
+                    return@withDataPointer cryptoBytes(
+                        ecdsaConvert(data, count, if (toRaw) 1 else 0),
+                        "convert ES256 signature"
+                    )
+                }
+            }
+    }
 }

@@ -1,6 +1,13 @@
 package scoop.window
 
-/** Begins native data dragging from the currently dispatched mouse or direct-contact input. */
+/**
+ * Begins native data dragging from the currently dispatched mouse or direct-contact input.
+ *
+ * @throws scoop.window.WindowException If the native window or desktop operation is unsupported,
+ *   unavailable, or fails.
+ * @throws IllegalArgumentException If drag content cannot be represented by the platform. If drag
+ *   effects is empty. If drag file list is empty.
+ */
 public fun Window.beginDrag(
     content: DragContent,
     effects: DragEffects = DragEffects(true, false, false),
@@ -9,10 +16,10 @@ public fun Window.beginDrag(
     onCompleted: (DragResult) -> Unit = {}
 ): DragSession {
     owner.requireInteractive()
-    val input =
-        owner.currentInput ?: throw WindowException("begin data drag", WindowErrorKind.InvalidState)
-    val pointer =
-        input.pointer ?: throw WindowException("begin data drag", WindowErrorKind.InvalidState)
+    val input = owner.currentInput ?:
+        throw WindowException("begin data drag", WindowErrorKind.InvalidState)
+    val pointer = input.pointer ?:
+        throw WindowException("begin data drag", WindowErrorKind.InvalidState)
     if (owner.systemOperationPending)
         throw WindowException("begin data drag", WindowErrorKind.ResourceBusy)
     when (owner.application.dragSource) {
@@ -36,70 +43,51 @@ private fun prepareDragSource(
 ): NativeDragSource {
     @Unsafe
     {
-        val callback =
-            foreignCallback<(Ptr<Unit>, Int, Int) -> Int>(
-                { phase: Int, effect: Int -> session.nativeEvent(phase, effect) },
-                0,
-                ForeignCallbackMode.Reusable
-            )
+        val callback = foreignCallback<(Ptr<Unit>, Int, Int) -> Int>(
+            { phase: Int, effect: Int -> session.nativeEvent(phase, effect) },
+            0,
+            ForeignCallbackMode.Reusable
+        )
         var allocated: Ptr<Unit>? = None
         try {
-            val mask =
-                (
-                    if (effects.copy)
-                        1
-                    else
-                        0
-                ) +
-                    (
-                        if (effects.move)
-                            2
-                        else
-                            0
-                    ) +
-                    (
-                        if (effects.link)
-                            4
-                        else
-                            0
-                    )
-            val pointer =
-                created(
-                    nativeDragCreate(
-                        owner.pointer!!,
-                        input,
-                        mask,
-                        callback.function,
-                        callback.context
-                    ),
-                    "prepare data drag"
-                )
+            val mask = (if (effects.copy) 1 else 0) +
+                (if (effects.move) 2 else 0) +
+                (if (effects.link) 4 else 0)
+            val pointer = created(
+                nativeDragCreate(
+                    owner.pointer!!,
+                    input,
+                    mask,
+                    callback.function,
+                    callback.context
+                ),
+                "prepare data drag"
+            )
             allocated = Some(pointer)
             when (content) {
                 case Text(val value) -> addDragText(pointer, 1, value)
                 case Url(val value) -> addDragText(pointer, 2, value)
-                case Files(val paths) -> for (path in paths) {
-                    val status =
-                        withDialogString(path.toOsString()) {
-                            bytes,
-                            count -> @Unsafe
+                case Files(val paths) ->
+                    for (path in paths) {
+                        val status = withDialogString(path.toOsString()) { bytes, count ->
+                            @Unsafe
                             {
                                 return@withDialogString nativeDragAddPath(pointer, bytes, count)
                             }
                         }
-                    checkDragContent(status)
-                }
+                        checkDragContent(status)
+                    }
             }
             when (preview) {
                 case Some(val value) -> {
-                    val metrics =
-                        platformObservedMetrics(owner) ?:
-                            throw WindowException(
-                                "data drag preview metrics",
-                                WindowErrorKind.InvalidState
-                            )
+                    val metrics = platformObservedMetrics(owner) ?:
+                        throw WindowException(
+                            "data drag preview metrics",
+                            WindowErrorKind.InvalidState
+                        )
                     prepareDragPreview(pointer, value, metrics.scaleFactor)
                 }
+
                 case None -> {}
             }
             checkNativeStatus(nativeDragReady(pointer), "prepare data drag")
@@ -118,10 +106,9 @@ private fun prepareDragSource(
 private fun addDragText(pointer: Ptr<Unit>, format: Int, text: String) {
     @Unsafe
     {
-        val status =
-            text.withUtf8Bytes {
-                bytes,
-                count -> @Unsafe
+        val status = text
+            .withUtf8Bytes { bytes, count ->
+                @Unsafe
                 {
                     return@withUtf8Bytes nativeDragAdd(pointer, format, bytes, count)
                 }
@@ -140,27 +127,11 @@ private class PlatformDragSource(
     private val application: ApplicationOwner,
     private val pointer: Ptr<Unit>,
     private val callback: ForeignCallback<(Ptr<Unit>, Int, Int) -> Int>
-): NativeDragSource {
+) : NativeDragSource {
     public override fun setEffects(value: DragEffects) {
-        val mask =
-            (
-                if (value.copy)
-                    1
-                else
-                    0
-            ) +
-                (
-                    if (value.move)
-                        2
-                    else
-                        0
-                ) +
-                (
-                    if (value.link)
-                        4
-                    else
-                        0
-                )
+        val mask = (if (value.copy) 1 else 0) +
+            (if (value.move) 2 else 0) +
+            (if (value.link) 4 else 0)
         @Unsafe
         {
             checkNativeStatus(nativeDragEffects(pointer, mask), "update drag effects")
@@ -178,12 +149,14 @@ private class PlatformDragSource(
             nativeDragClose(pointer)
         }
         val owned = callback
-        application.mailbox.postControl {
-            @Unsafe
-            {
-                releaseForeignCallback(owned)
+        application
+            .mailbox
+            .postControl {
+                @Unsafe
+                {
+                    releaseForeignCallback(owned)
+                }
             }
-        }
     }
 }
 

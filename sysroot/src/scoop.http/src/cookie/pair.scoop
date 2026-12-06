@@ -4,6 +4,8 @@ import scoop.bytes.ByteArrayBuilder
 
 /**
  * A copied cookie name/value byte pair with cookie syntax validation.
+ *
+ * @throws IllegalArgumentException If the combined name and value exceed 4096 bytes.
  */
 public class HttpCookiePair private constructor(
     /**
@@ -13,10 +15,17 @@ public class HttpCookiePair private constructor(
     /**
      * The copied cookie value or optional attribute-value bytes.
      */
-    public val value: Array<Byte>) {
-    public constructor(name: List<Byte>, value: List<Byte>) : this(checkedCookieBytes(name, true), checkedCookieBytes(value, false)) {}
+    public val value: Array<Byte>
+) {
+    public constructor(name: List<Byte>, value: List<Byte>) : this(
+        checkedCookieBytes(name, true),
+        checkedCookieBytes(value, false)
+    ) {}
     public constructor(name: String, value: String)
-        : this(checkedCookieBytes(name.toByteArray(), true), checkedCookieBytes(value.toByteArray(), false)) {}
+    : this(
+        checkedCookieBytes(name.toByteArray(), true),
+        checkedCookieBytes(value.toByteArray(), false)
+    ) {}
 
     init {
         if (name.size > 4096L || value.size > 4096L - name.size)
@@ -28,7 +37,10 @@ public class HttpCookiePair private constructor(
      */
     public fun toByteArray(): Array<Byte> {
         val output = ByteArrayBuilder()
-        if (name.size > 0L) { output.append(name); output.append(61.toByte()) }
+        if (name.size > 0L) {
+            output.append(name);
+            output.append(61.toByte())
+        }
         output.append(value)
         return output.toByteArray()
     }
@@ -42,8 +54,11 @@ public class HttpCookiePair private constructor(
             val part = readCookiePart(reader)
             val name = if (part._3) part._1 else Array<Byte>(0L) { _ -> 0.toByte() }
             val value = if (part._3) part._2 else part._1
-            try { return HttpCookiePair(name, value) }
-            catch (_: IllegalArgumentException) { reader.failAt(offset, "Cookie name and value exceed 4096 bytes") }
+            try {
+                return HttpCookiePair(name, value)
+            } catch (_: IllegalArgumentException) {
+                reader.failAt(offset, "Cookie name and value exceed 4096 bytes")
+            }
         }
     }
 }
@@ -59,13 +74,17 @@ public class HttpCookieAttribute private constructor(
     /**
      * The copied cookie value or optional attribute-value bytes.
      */
-    public val value: Array<Byte>?) {
+    public val value: Array<Byte>?
+) {
     public constructor(name: List<Byte>, value: List<Byte>? = None)
-        : this(checkedCookieBytes(name, true), checkedCookieOptional(value)) {}
+    : this(checkedCookieBytes(name, true), checkedCookieOptional(value)) {}
     public constructor(name: String, value: List<Byte>? = None)
-        : this(checkedCookieBytes(name.toByteArray(), true), checkedCookieOptional(value)) {}
+    : this(checkedCookieBytes(name.toByteArray(), true), checkedCookieOptional(value)) {}
     public constructor(name: String, value: String)
-        : this(checkedCookieBytes(name.toByteArray(), true), Some<Array<Byte>>(checkedCookieBytes(value.toByteArray(), false))) {}
+    : this(
+        checkedCookieBytes(name.toByteArray(), true),
+        Some<Array<Byte>>(checkedCookieBytes(value.toByteArray(), false))
+    ) {}
 
     /**
      * Compares the attribute name using ASCII case folding.
@@ -79,7 +98,11 @@ public class HttpCookieAttribute private constructor(
         output.append(name)
         when (value) {
             case None -> {}
-            case Some(val bytes) -> { output.append(61.toByte()); output.append(bytes) }
+
+            case Some(val bytes) -> {
+                output.append(61.toByte());
+                output.append(bytes)
+            }
         }
         return output.toByteArray()
     }

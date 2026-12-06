@@ -4,6 +4,9 @@ import scoop.bytes.ByteArrayBuilder
 
 /**
  * Encodes each byte as two hexadecimal digits, using the selected letter case.
+ *
+ * @throws ArithmeticException If the calculated value or required size is outside the supported
+ *   numeric range.
  */
 public fun List<Byte>.toHexString(uppercase: Boolean = false): String {
     val length = size
@@ -19,7 +22,9 @@ public fun List<Byte>.toHexString(uppercase: Boolean = false): String {
     return String.fromChars(chars)
 }
 
-private enum HexResult { Bytes(val value: Array<Byte>), Invalid(val index: Long) }
+private enum HexResult {
+    Bytes(val value: Array<Byte>), Invalid(val index: Long)
+}
 
 private fun parseHex(text: String): HexResult {
     val output = ByteArrayBuilder()
@@ -28,8 +33,12 @@ private fun parseHex(text: String): HexResult {
     for (character in text) {
         val digit = textDigit(character.code)
         if (digit < 0 || digit >= 16) return HexResult.Invalid(index)
-        if (first < 0) first = digit
-        else { output.append((first * 16 + digit).toByte()); first = -1 }
+        if (first < 0)
+            first = digit
+        else {
+            output.append((first * 16 + digit).toByte());
+            first = -1
+        }
         index += 1L
     }
     if (first >= 0) return HexResult.Invalid(index)
@@ -38,10 +47,14 @@ private fun parseHex(text: String): HexResult {
 
 /**
  * Decodes an even-length hexadecimal string; malformed input throws IllegalArgumentException.
+ *
+ * @throws IllegalArgumentException Decodes an even-length hexadecimal string; malformed input throws
+ *   IllegalArgumentException.
  */
 public fun String.hexToByteArray(): Array<Byte> = when (parseHex(this)) {
     case HexResult.Bytes(val value) -> value
-    case HexResult.Invalid(val index) -> throw IllegalArgumentException(Some("invalid hex at index " + index.toString()))
+    case HexResult.Invalid(val index) ->
+        throw IllegalArgumentException(Some("invalid hex at index " + index.toString()))
 }
 
 /**

@@ -6,7 +6,16 @@ import scoop.surface.AnimationSpec
 import scoop.time.Duration
 import scoop.ui.style.*
 
-/** Base Nova / Neutral, using the shared geometry and painter. */
+/**
+ * Base Nova / Neutral, using the shared geometry and painter.
+ *
+ * ```scoop
+ * import scoop.ui.style.ThemeMode
+ * import scoop.ui.style.shadcn.shadcnTheme
+ *
+ * val theme = shadcnTheme(ThemeMode.Dark)
+ * ```
+ */
 public fun shadcnTheme(
     mode: ThemeMode = ThemeMode.Light,
     palette: ThemePalette? = None,

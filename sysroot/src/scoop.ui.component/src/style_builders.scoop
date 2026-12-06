@@ -19,24 +19,48 @@ internal fun configureButtonStyle(
 
 /** Mutable configuration; later edits do not change published descriptions. */
 public class ButtonStyleBuilder internal constructor(initial: ButtonStyle) {
+    /** Kind of item, content, or visual treatment. */
     public var kind: SurfaceKind = initial.kind
+    /** Surface appearance used for this component. */
     public var surface: SurfaceOptions = initial.surface
+    /** Text displayed by this element. */
     public var text: SpanStyle? = initial.text
+    /** Appearance overrides for interaction states. */
     public var states: InteractionStyles = initial.states
+    /** Animation used when the component changes state. */
     public var transition: StyleValue<AnimationSpec?> = initial.transition
 
+    /**
+     * Updates the surface using a configuration block.
+     *
+     * @param configure Changes applied to the builder before the result is created.
+     * @throws Throwable If configure throws.
+     */
     public fun surface(configure: SurfaceOptionsBuilder.() -> Unit): Unit {
         surface = surface.copy(configure)
     }
 
+    /**
+     * Adds a text to the builder's ordered content.
+     *
+     * @param configure Changes applied to the builder before the result is created.
+     * @throws Throwable If configure throws.
+     */
     public fun text(configure: SpanStyleBuilder.() -> Unit): Unit {
         text = Some(configureOptionalSpanStyle(text, configure))
     }
 
+    /**
+     * Updates the states using a configuration block.
+     *
+     * @param configure Changes applied to the builder before the result is created.
+     * @throws Throwable If configure throws.
+     */
     public fun states(configure: InteractionStylesBuilder.() -> Unit): Unit {
         states = states.copy(configure)
     }
 
+    /** Sets the animation used when the component changes state. */
     public fun transition(value: AnimationSpec?): Unit {
         this.transition = StyleValue.Set(value)
     }
@@ -65,24 +89,43 @@ internal fun configureCheckboxStyle(
 
 /** Mutable configuration; later edits do not change published descriptions. */
 public class CheckboxStyleBuilder internal constructor(initial: CheckboxStyle) {
+    /** Marker displayed beside the content. */
     public var marker: CheckboxOptions = initial.marker
+    /** Space between the outer bounds and the content, in logical units. */
     public var padding: Insets? = initial.padding
+    /** Appearance overrides for interaction states. */
     public var states: InteractionStyles = initial.states
+    /** Animation used when the component changes state. */
     public var transition: StyleValue<AnimationSpec?> = initial.transition
+    /** Animation used when the selection changes. */
     public var selectionTransition: StyleValue<AnimationSpec?> = initial.selectionTransition
 
+    /**
+     * Updates the marker using a configuration block.
+     *
+     * @param configure Changes applied to the builder before the result is created.
+     * @throws Throwable If configure throws.
+     */
     public fun marker(configure: CheckboxOptionsBuilder.() -> Unit): Unit {
         marker = marker.copy(configure)
     }
 
+    /**
+     * Updates the states using a configuration block.
+     *
+     * @param configure Changes applied to the builder before the result is created.
+     * @throws Throwable If configure throws.
+     */
     public fun states(configure: InteractionStylesBuilder.() -> Unit): Unit {
         states = states.copy(configure)
     }
 
+    /** Sets the animation used when the component changes state. */
     public fun transition(value: AnimationSpec?): Unit {
         this.transition = StyleValue.Set(value)
     }
 
+    /** Sets the animation used when the selected state changes. */
     public fun selectionTransition(value: AnimationSpec?): Unit {
         this.selectionTransition = StyleValue.Set(value)
     }

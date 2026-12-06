@@ -32,5 +32,8 @@ public fun String.toBooleanStrictOrNone(): Boolean? {
 
 /**
  * Accepts exactly lowercase true or false; other text throws NumberFormatException.
+ *
+ * @throws scoop.text.NumberFormatException Accepts exactly lowercase true or false; other text throws
+ *   NumberFormatException.
  */
 public fun String.toBooleanStrict(): Boolean = requireParsedNumber<Boolean>(toBooleanStrictOrNone())

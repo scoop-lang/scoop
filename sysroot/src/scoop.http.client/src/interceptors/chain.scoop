@@ -36,6 +36,10 @@ public class HttpCallChain internal constructor(
     /**
      * Invokes the remainder of the chain once while active, optionally replacing URL, method,
      * fields, and body. WebSocket chains require a replayable empty GET.
+     *
+     * @throws IllegalStateException If the operation is requested in a state that does not permit it.
+     * @throws IllegalArgumentException If the replacement request is invalid or a WebSocket request
+     *   does not use GET with a replayable empty body and no trailers.
      */
     public suspend fun proceed(
         url: Url = request.url,
@@ -43,39 +47,39 @@ public class HttpCallChain internal constructor(
         fields: List<HttpField> = suppliedFields,
         body: RequestBody = request.body
     ): HttpCallResult {
-        invocation.client.lock.withLock {
-            if (!active || proceeded)
-                throw IllegalStateException(
-                    Some("HTTP interceptor chain can proceed only once while active")
-                )
-            proceeded = true
-        }
-        invocation.requireActive()
-        val selected =
-            httpRequest(url) {
-                this.method = method
-                this.fields = fields
-                this.body = body
-                this.options = this @HttpCallChain.request.options
+        invocation
+            .client
+            .lock
+            .withLock {
+                if (!active || proceeded)
+                    throw IllegalStateException(
+                        Some("HTTP interceptor chain can proceed only once while active")
+                    )
+                proceeded = true
             }
+        invocation.requireActive()
+        val selected = httpRequest(url) {
+            this.method = method
+            this.fields = fields
+            this.body = body
+            this.options = this @HttpCallChain.request.options
+        }
         if (clientPresent(webSocketOptions)) {
-            if (
-                method !=
-                    "GET" ||
-                    body.contentLength !=
-                    Some(0L) ||
-                    !body.isReplayable ||
-                    body.trailerNames.size !=
-                    0L
+            if (method !=
+                "GET" ||
+                body.contentLength !=
+                Some(0L) ||
+                !body.isReplayable ||
+                body.trailerNames.size !=
+                0L
             )
                 throw IllegalArgumentException(
                     Some("WebSocket interceptor requires GET with a replayable empty body")
                 )
-            val websocket =
-                httpWebSocketRequest(clientWebSocketUrl(url)) {
-                    this.fields = fields
-                    this.options = this @HttpCallChain.request.options
-                }
+            val websocket = httpWebSocketRequest(clientWebSocketUrl(url)) {
+                this.fields = fields
+                this.options = this @HttpCallChain.request.options
+            }
             validateClientWebSocket(websocket, webSocketOptions!!)
         }
         return invokeClientInterceptor(invocation, next, selected)

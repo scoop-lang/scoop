@@ -4,17 +4,31 @@ import scoop.collections.HashMap
 import scoop.collections.HashSet
 import scoop.ui.*
 
-/** Header text names the column even when headerView supplies its visual content. */
+/**
+ * Header text names the column even when headerView supplies its visual content.
+ *
+ * @throws IllegalArgumentException If id is empty.
+ */
 public class TreeColumn<T> public constructor(
+    /** Nonempty identity used to retain column settings across data changes. */
     public val id: String,
+    /** Label displayed in this column's header. */
     public val header: String,
+    /** Callback that describes one table or tree cell. */
     public val cell: (TreeNode<T>) -> View,
+    /** Width limits and measurement rules for this column. */
     public val size: TableColumnSize = TableColumnSize(),
+    /** Placement of content within the available space. */
     public val alignment: AxisAlignment = AxisAlignment.Start,
+    /** Whether the user can hide this column. */
     public val hideable: Boolean = true,
+    /** Whether the user can resize this column or panel. */
     public val resizable: Boolean = true,
+    /** Comparator used to sort the column's values; None disables sorting by this column. */
     public val compare: ((T, T) -> Int)? = None,
+    /** Text exposed to assistive technology for this content. */
     public val semanticText: ((TreeNode<T>) -> String)? = None,
+    /** Custom view displayed in the header. */
     public val headerView: View? = None,
     /** Declares an offscreen cell's focus capability; focus still requires a real mounted target. */
     public val focusable: Boolean = false
@@ -22,6 +36,7 @@ public class TreeColumn<T> public constructor(
     init {
         requireComponent(id != "", "tree column id must not be empty")
     }
+    /** Whether the user can sort by this column. */
     public val sortable: Boolean
         get() = when (compare) {
             case Some(_) -> true
@@ -29,9 +44,16 @@ public class TreeColumn<T> public constructor(
         }
 }
 
-/** A nonempty ordered column definition; the identified tree column cannot be hidden. */
+/**
+ * A nonempty ordered column definition; the identified tree column cannot be hidden.
+ *
+ * @throws IllegalArgumentException If columns is empty, column identifiers repeat, or treeColumn does
+ *   not name a defined column.
+ */
 public class TreeColumns<T> public constructor(
+    /** Columns in their display order. */
     public val columns: Array<TreeColumn<T>>,
+    /** Whether this column displays the tree hierarchy. */
     public val treeColumn: String
 ) {
     private val keyed = HashMap<String, TreeColumn<T>>()
@@ -44,20 +66,31 @@ public class TreeColumns<T> public constructor(
         }
         requireComponent(seen.contains(treeColumn), "tree column must name a defined column")
     }
+    /** Finds the matching item in this collection. */
     public fun find(id: String): TreeColumn<T>? = keyed[id]
+    /**
+     * Returns the column with the specified identity.
+     *
+     * @throws IllegalArgumentException If id does not name a defined tree column.
+     */
     public fun column(id: String): TreeColumn<T> = keyed[id] ?:
         throw IllegalArgumentException(Some(f"unknown tree column: ${id}"))
 }
 
 /** Definition and presentation state form one value so controlled replacement is atomic. */
 public class TreeColumnState<T> public constructor(
+    /** Columns in their display order. */
     public val columns: TreeColumns<T>? = None,
+    /** Keys of columns excluded from the table. */
     public val hiddenColumns: Array<String> = [],
+    /** Current widths of the table's columns. */
     public val widths: Array<TableColumnWidth> = [],
+    /** Sorting configuration for the displayed records. */
     public val sorting: TableSort? = None
 ) {
     private val hidden = HashSet<String>()
     private val overrides = HashMap<String, Double>()
+    /** Columns currently included in the table. */
     public val visibleColumns: Array<TreeColumn<T>> = prepare()
     private fun prepare(): Array<TreeColumn<T>> {
         val visible = ArrayList<TreeColumn<T>>()
@@ -100,6 +133,11 @@ public class TreeColumnState<T> public constructor(
         }
         return visible.toArray()
     }
+    /**
+     * Reports whether the specified item is currently visible.
+     *
+     * @throws IllegalArgumentException If tree has no explicit columns.
+     */
     public fun isVisible(id: String): Boolean {
         when (columns) {
             case Some(val value) -> value.column(id)
@@ -107,6 +145,11 @@ public class TreeColumnState<T> public constructor(
         }
         return !hidden.contains(id)
     }
+    /**
+     * Returns the named column's width override, or None if no override is stored.
+     *
+     * @throws IllegalArgumentException If tree has no explicit columns.
+     */
     public fun width(id: String): Double? {
         when (columns) {
             case Some(val value) -> value.column(id)
@@ -116,14 +159,27 @@ public class TreeColumnState<T> public constructor(
     }
 }
 
+/** Kinds of tree column change content. */
 public enum TreeColumnChangeKind {
-    Definition, Visibility, Width, Sort
+    /** A column definition changed. */
+    Definition,
+    /** Column visibility changed. */
+    Visibility,
+    /** Column width changed. */
+    Width,
+    /** Column sort settings changed. */
+    Sort
 }
 
+/** Column settings changed by a tree interaction. */
 public class TreeColumnChange<T> internal constructor(
+    /** Column associated with this item or cell. */
     public val column: String?,
+    /** Kind of item, content, or visual treatment. */
     public val kind: TreeColumnChangeKind,
+    /** Current value displayed or edited by the control. */
     public val value: TreeColumnState<T>,
+    /** Origin of the coordinates or change described by this value. */
     public val origin: TreeChangeOrigin
 )
 

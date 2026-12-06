@@ -5,9 +5,17 @@ import scoop.math.min
 import scoop.math.max
 import scoop.ui.*
 
+/**
+ * Shape and placement of the arrow between a popup and its anchor.
+ *
+ * @throws IllegalArgumentException If width or height is negative or not finite.
+ */
 public class PopupArrow public constructor(
+    /** Requested width in logical units. */
     public val width: Double = 10.0,
+    /** Requested height in logical units. */
     public val height: Double = 5.0,
+    /** Paint used to draw this element. */
     public val paint: Paint? = None
 ) {
     init {
@@ -34,14 +42,13 @@ internal fun popupArrowInk(
 }
 
 /** Rounded tip on a unit triangle; the same geometry is used on every physical side. */
-internal fun popupArrowPath(): Path =
-    path {
-        moveTo(Point(-0.5, -0.1))
-        lineTo(Point(-0.12, 0.76))
-        quadraticTo(Point(0.0, 1.0), Point(0.12, 0.76))
-        lineTo(Point(0.5, -0.1))
-        closeContour()
-    }
+internal fun popupArrowPath(): Path = path {
+    moveTo(Point(-0.5, -0.1))
+    lineTo(Point(-0.12, 0.76))
+    quadraticTo(Point(0.0, 1.0), Point(0.12, 0.76))
+    lineTo(Point(0.5, -0.1))
+    closeContour()
+}
 
 internal fun drawPopupArrow(context: SceneContext, shape: Path, ink: PopupArrowInk) {
     val layout = context.overlayLayout ?: return
@@ -49,41 +56,41 @@ internal fun drawPopupArrow(context: SceneContext, shape: Path, ink: PopupArrowI
     val side = layout.side ?: return
     val size = context.size
     val vertical = side == OverlaySide.Top || side == OverlaySide.Bottom
-    val edge =
-        if (vertical)
-            size.width
-        else
-            size.height
+    val edge = if (vertical) size.width else size.height
     val width = min(ink.width, max(0.0, edge - ink.inset * 2.0))
-    if (width == 0.0 || ink.height == 0.0)
-        return
-    val wanted =
-        if (vertical)
-            anchor.x + anchor.width / 2.0 - layout.bounds.x
-        else
-            anchor.y + anchor.height / 2.0 - layout.bounds.y
+    if (width == 0.0 || ink.height == 0.0) return
+    val wanted = if (vertical)
+        anchor.x + anchor.width / 2.0 - layout.bounds.x
+    else
+        anchor.y + anchor.height / 2.0 - layout.bounds.y
     val center = max(width / 2.0 + ink.inset, min(wanted, edge - width / 2.0 - ink.inset))
-    context.draw {
-        paint -> paint.canvas.withState {
-            canvas ->
-            when (side) {
-                case Top -> canvas.translate(center, size.height)
-                case Bottom -> {
-                    canvas.translate(center, 0.0);
-                    canvas.scale(1.0, -1.0)
+    context
+        .draw { paint ->
+            paint
+                .canvas
+                .withState { canvas ->
+                    when (side) {
+                        case Top -> canvas.translate(center, size.height)
+
+                        case Bottom -> {
+                            canvas.translate(center, 0.0);
+                            canvas.scale(1.0, -1.0)
+                        }
+
+                        case Left -> {
+                            canvas.translate(size.width, center);
+                            canvas.rotate(-1.5707963267948966)
+                        }
+
+                        case Right -> {
+                            canvas.translate(0.0, center);
+                            canvas.rotate(1.5707963267948966)
+                        }
+
+                        else -> return@withState
+                    }
+                    canvas.scale(width, ink.height)
+                    canvas.drawPath(shape, ink.paint)
                 }
-                case Left -> {
-                    canvas.translate(size.width, center);
-                    canvas.rotate(-1.5707963267948966)
-                }
-                case Right -> {
-                    canvas.translate(0.0, center);
-                    canvas.rotate(1.5707963267948966)
-                }
-                else -> return@withState
-            }
-            canvas.scale(width, ink.height)
-            canvas.drawPath(shape, ink.paint)
         }
-    }
 }

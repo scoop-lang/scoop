@@ -8,7 +8,7 @@ import scoop.window.*
 internal class NativeTrayAttachment(
     private val scope: ApplicationScope,
     private val read: () -> NativeTrayIconProps
-): Closeable {
+) : Closeable {
     private var tray: TrayIcon? = None
     private var events: Closeable? = None
     private var tree: NativeMenuTree? = None
@@ -21,37 +21,34 @@ internal class NativeTrayAttachment(
     private val available = state(TrayAvailability.Unavailable)
     private val pending = state(false)
     private var closed = false
-    val icon: TrayIcon get() {
-        scope.isMounted;
-        return tray!!
-    }
-    val availability: TrayAvailability get() {
-        scope.isMounted;
-        return available.value
-    }
-    val isMenuPending: Boolean get() {
-        scope.isMounted;
-        return pending.value
-    }
+    val icon: TrayIcon
+        get() {
+            scope.isMounted;
+            return tray!!
+        }
+    val availability: TrayAvailability
+        get() {
+            scope.isMounted;
+            return available.value
+        }
+    val isMenuPending: Boolean
+        get() {
+            scope.isMounted;
+            return pending.value
+        }
 
     init {
         try {
             val input = read()
-            val created =
-                TrayIcon.create(scope.application, TrayOptions(input.image, input.tooltip))
+            val created = TrayIcon
+                .create(scope.application, TrayOptions(input.image, input.tooltip))
             tray = Some(created)
             image = Some(input.image)
             tooltip = input.tooltip
             available.value = created.availability
-            events =
-                Some(
-                    created.subscribe {
-                        event -> scope.dispatch {
-                            if (!closed)
-                                receive(event)
-                        }
-                    }
-                )
+            events = Some(
+                created.subscribe { event -> scope.dispatch { if (!closed) receive(event) } }
+            )
             update()
         } catch (error: Throwable) {
             try {
@@ -64,14 +61,12 @@ internal class NativeTrayAttachment(
     }
 
     fun update() {
-        if (closed)
-            return
+        if (closed) return
         val input = read()
-        val sameImage =
-            when (image) {
-                case Some(val previous) -> previous === input.image;
-                case None -> false
-            }
+        val sameImage = when (image) {
+            case Some(val previous) -> previous === input.image;
+            case None -> false
+        }
         if (!sameImage) {
             icon.setImage(input.image);
             image = Some(input.image)
@@ -80,12 +75,11 @@ internal class NativeTrayAttachment(
             icon.setTooltip(input.tooltip);
             tooltip = input.tooltip
         }
-        val sameHandle =
-            when ((handle, input.handle)) {
-                case(Some(val previous), Some(val next)) -> previous === next
-                case(None, None) -> true
-                else -> false
-            }
+        val sameHandle = when ((handle, input.handle)) {
+            case(Some(val previous), Some(val next)) -> previous === next
+            case(None, None) -> true
+            else -> false
+        }
         if (!sameHandle) {
             input.handle?.bind(this)
             handle?.unbind(this)
@@ -95,6 +89,10 @@ internal class NativeTrayAttachment(
         reconcileMenu()
     }
 
+    /**
+     * Waits for a closing native menu-use session before replacing its tree; stale activations cannot
+     * execute commands in a new binding.
+     */
     private fun reconcileMenu() {
         when (tree) {
             case Some(val current) -> {
@@ -104,34 +102,36 @@ internal class NativeTrayAttachment(
                             current.update(snapshot);
                             return
                         }
+
                         case None -> current.close()
                     }
-                if (icon.menuUseId != None)
-                    return
+                if (icon.menuUseId != None) return
                 menuEvents?.close()
                 menuEvents = None
                 tree = None
             }
+
             case None -> {}
         }
         when (desired) {
             case Some(val snapshot) -> {
                 val created = NativeMenuTree(scope.application, snapshot)
                 tree = Some(created)
-                menuEvents =
-                    Some(
-                        scope.observeMenu(created.menu) {
-                            activation -> when (activation.source) {
+                menuEvents = Some(
+                    scope
+                        .observeMenu(created.menu) { activation ->
+                            when (activation.source) {
                                 case Native(val id) -> {
-                                    if (icon.menuUseId == Some(id))
-                                        created.activate(activation)
+                                    if (icon.menuUseId == Some(id)) created.activate(activation)
                                 }
+
                                 else -> {}
                             }
                         }
-                    )
+                )
                 icon.setMenu(Some(created.menu))
             }
+
             case None -> {}
         }
     }
@@ -139,46 +139,47 @@ internal class NativeTrayAttachment(
     private fun receive(event: TrayEvent) {
         when (event) {
             case Activated(val value) -> read().onActivated(value)
+
             case AvailabilityChanged(val value) -> {
                 available.value = value
                 read().onAvailabilityChanged(value)
             }
+
             case MenuBindingChanged(_) -> reconcileMenu()
-            case MenuCompleted(val id, val result) -> when (session) {
-                case Some(val current) -> if (current.id == id) {
-                    session = None
-                    pending.value = false
-                    read().onMenuClosed(result)
+            case MenuCompleted(val id, val result) ->
+                when (session) {
+                    case Some(val current) ->
+                        if (current.id == id) {
+                            session = None
+                            pending.value = false
+                            read().onMenuClosed(result)
+                        }
+                    case None -> {}
                 }
-                case None -> {}
-            }
         }
     }
 
     fun requestMenu(): Boolean {
-        if (closed || !scope.isMounted || pending.value)
-            return false
+        if (closed || !scope.isMounted || pending.value) return false
         when (tree) {
-            case Some(val value) -> if (value.isClosed)
-                return false;
+            case Some(val value) -> if (value.isClosed) return false;
             case None -> return false
         }
-        return scope.dispatch {
-            session = Some(icon.showMenu())
-            pending.value = true
-        } &&
+        return scope
+            .dispatch {
+                session = Some(icon.showMenu())
+                pending.value = true
+            } &&
             pending.value
     }
 
     fun cancelMenu() {
-        if (!closed)
-            scope.dispatch { session?.close() }
+        if (!closed) scope.dispatch { session?.close() }
     }
 
     public override fun close() {
         scope.isMounted
-        if (closed)
-            return
+        if (closed) return
         closed = true
         handle?.unbind(this)
         handle = None
@@ -200,12 +201,11 @@ internal class NativeTrayAttachment(
     }
 }
 
-private fun <R: Closeable> closeTrayResource(previous: Throwable?, resource: R?): Throwable? =
+private fun <R : Closeable> closeTrayResource(previous: Throwable?, resource: R?): Throwable? =
     try {
         resource?.close();
         previous
-    }
-    catch (error: Throwable) {
+    } catch (error: Throwable) {
         when (previous) {
             case Some(val first) -> Some(ResourceUseException(first, error));
             case None -> Some(error)

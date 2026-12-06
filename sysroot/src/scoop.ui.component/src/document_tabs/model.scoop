@@ -7,7 +7,14 @@ public class DocumentTabsState public constructor(
     initial: DocumentTabsValue,
     binding: Binding<DocumentTabsValue>? = None
 ) {
+    /** Binding to the control's value; edits update the bound state. */
     public val value: Binding<DocumentTabsValue> = binding ?: state(initial).binding()
+    /**
+     * Applies a collection selection action with the supplied modifier keys.
+     *
+     * @throws IllegalArgumentException If the resulting values do not meet the construction
+     *   requirements of [scoop.ui.component.DocumentTabsValue].
+     */
     public fun select(key: ViewKey): Boolean {
         val before = value.value
         val tab = before.tab(key) ?: return false
@@ -15,6 +22,12 @@ public class DocumentTabsState public constructor(
         value.value = DocumentTabsValue(before.tabs, Some(key))
         return value.value.selected == Some(key)
     }
+    /**
+     * Releases this resource. Repeated calls after release have no effect.
+     *
+     * @throws IllegalArgumentException If the resulting values do not meet the construction
+     *   requirements of [scoop.ui.component.DocumentTabsValue].
+     */
     public fun close(key: ViewKey): Boolean {
         val before = value.value
         val index = before.indexOf(key) ?: return false
@@ -44,6 +57,12 @@ public class DocumentTabsState public constructor(
         value.value = DocumentTabsValue(remaining, selected)
         return value.value.indexOf(key) == None
     }
+    /**
+     * Moves the named item before another item; None places it at the end.
+     *
+     * @throws IllegalArgumentException If the resulting values do not meet the construction
+     *   requirements of [scoop.ui.component.DocumentTabsValue].
+     */
     public fun move(key: ViewKey, before: ViewKey?): Boolean {
         val previous = value.value
         val tab = previous.tab(key) ?: return false
@@ -64,6 +83,12 @@ public class DocumentTabsState public constructor(
         value.value = next
         return !documentValuesEqual(previous, value.value)
     }
+    /**
+     * Inserts an item at the specified position.
+     *
+     * @throws IllegalArgumentException If the resulting values do not meet the construction
+     *   requirements of [scoop.ui.component.DocumentTabsValue].
+     */
     public fun insert(tab: DocumentTab, before: ViewKey? = None, select: Boolean = true): Boolean {
         val previous = value.value
         if (previous.indexOf(tab.key) != None) return false
@@ -83,6 +108,7 @@ public class DocumentTabsState public constructor(
         )
         return value.value.indexOf(tab.key) != None
     }
+    /** Replaces the specified item or current content. */
     public fun replace(next: DocumentTabsValue): Boolean {
         val before = value.value
         if (documentValuesEqual(before, next)) return false

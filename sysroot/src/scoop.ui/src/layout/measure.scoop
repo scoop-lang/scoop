@@ -20,6 +20,12 @@ public class MeasureContext internal constructor(
     private val mark: MonotonicInstant
 ) {
     private val root = node.root
+    /**
+     * Current direction used to resolve logical start and end edges.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public val layoutDirection: LayoutDirection
         get() {
             checkActive();
@@ -30,12 +36,24 @@ public class MeasureContext internal constructor(
     private val entries = Array<ChildMeasure>(children.size) { index ->
         ChildMeasure(children[index])
     }
+    /**
+     * Monotonic time associated with this sample or layout pass.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public val time: MonotonicInstant
         get() {
             checkActive();
             observeFrameTime()
             return mark
         }
+    /**
+     * Number of child items.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public val childCount: Long
         get() {
             checkActive();
@@ -45,11 +63,23 @@ public class MeasureContext internal constructor(
         root.checkThread()
         if (!active) throw IllegalStateException(Some("measure context has ended"))
     }
+    /**
+     * Registers an input handler or updates this scope's input options.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun <T> input(): T {
         checkActive()
         usesLayoutInput = true
         return readLayoutInput<T>(node)
     }
+    /**
+     * Measures the selected child under the supplied constraints.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun <T> measureChild(
         index: Long,
         constraints: Constraints,
@@ -59,6 +89,11 @@ public class MeasureContext internal constructor(
         checkLayoutInputAccess(node)
         return withLayoutInput<T, LayoutMetrics>(input) { measureChild(index, constraints) }
     }
+    /**
+     * Measures the selected child under the supplied constraints.
+     *
+     * @throws IllegalStateException If child measurement is reentrant.
+     */
     public fun measureChild(index: Long, constraints: Constraints): LayoutMetrics {
         checkActive()
         val entry = entries[index]
@@ -92,6 +127,12 @@ public class MeasureContext internal constructor(
             entry.measuring = false
         }
     }
+    /**
+     * Places the selected child at the supplied logical position.
+     *
+     * @throws IllegalStateException If child is not measured before placement.
+     * @throws IllegalArgumentException If child origin is not finite.
+     */
     public fun placeChild(index: Long, origin: Point) {
         checkActive()
         requireUi(origin.x.isFinite() && origin.y.isFinite(), "non-finite child origin")
@@ -106,7 +147,12 @@ public class MeasureContext internal constructor(
         if (entry.origin != None) throw IllegalStateException(Some("child was already placed"))
         entry.origin = Some(origin)
     }
-    /** Skips measurement and placement. Hidden subtrees also leave input and accessibility on submission. */
+    /**
+     * Skips measurement and placement. Hidden subtrees also leave input and accessibility on
+     * submission.
+     *
+     * @throws IllegalStateException If the operation is requested in a state that does not permit it.
+     */
     public fun skipChild(index: Long, hidden: Boolean = false) {
         checkActive()
         val entry = entries[index]
@@ -136,6 +182,10 @@ public class MeasureContext internal constructor(
     }
 }
 
+/**
+ * Reuses a layout only when the node, constraints, and layout environment match. Newly measured
+ * results are retained for the current layout pass.
+ */
 internal fun MountedNode.measure(constraints: Constraints, time: MonotonicInstant): NodeLayout {
     if (!root.isOpen) throw UiLayoutEnded()
     constraints.check()

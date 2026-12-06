@@ -6,14 +6,25 @@ import scoop.ui.*
 import scoop.ui.style.*
 import scoop.ui.style.Theme
 
-/** Themed scrollbar presentation for a custom viewport. */
+/**
+ * Themed scrollbar presentation for a custom viewport.
+ *
+ * @throws IllegalArgumentException If lineStep is not a finite positive value.
+ */
 public class ViewportScrollbarOptions public constructor(
+    /** Theme source for this component; None inherits the surrounding theme. */
     public val theme: Theme,
+    /** Axis definitions used by the chart. */
     public val axes: ScrollAxes = ScrollAxes.Both,
+    /** Rules that determine when this element is visible. */
     public val visibility: ScrollbarVisibility = ScrollbarVisibility.Auto,
+    /** Scrollbar painting and geometry settings. */
     public val scrollbar: ScrollbarOptions = scrollbarOptions(),
+    /** Scrollbar reveal, fade, and pointer behavior. */
     public val scrollbarBehavior: ScrollbarBehavior = scrollbarBehavior(),
+    /** Scroll distance for one line action, in logical units. */
     public val lineStep: Double = 40.0,
+    /** Whether the control accepts user input. */
     public val enabled: Boolean = true
 ) {
     init {
@@ -38,6 +49,7 @@ public class ViewportScrollbars public constructor(
     private val vertical = bar(parent, parentSemantics, Orientation.Vertical)
     private var direction = scope.layoutDirection
     private var reserved = Size(0.0, 0.0)
+    /** Space reserved between neighboring panels or tracks. */
     public val gutter: Size get() = reserved
 
     private fun bar(
@@ -89,12 +101,14 @@ public class ViewportScrollbars public constructor(
         return changed
     }
 
+    /** Returns the content rectangle after reserved scrollbar space is removed. */
     public fun contentViewport(outer: Size, direction: LayoutDirection): Rect = scrollbarViewport(
         outer,
         gutter,
         direction
     )
 
+    /** Computes content and scrollbar geometry for the viewport. */
     public fun layout(
         viewportSize: Size,
         contentSize: Size,
@@ -113,6 +127,7 @@ public class ViewportScrollbars public constructor(
         return viewport.layout(viewportSize, contentSize, adjustment, padding)
     }
 
+    /** Adds this element's current drawing and input areas to the scene. */
     public fun scene(context: SceneContext, layout: ScrollLayout) {
         val size = context.size
         val presentedDirection = context.layoutDirection

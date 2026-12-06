@@ -36,13 +36,21 @@ public class MatchGroups internal constructor(
     /** The number of slots, including group zero. */
     public val size: Long get() = values.size
 
-    /** Returns a slot; out-of-range indices throw IndexOutOfBoundsException. */
+    /**
+     * Returns a slot; out-of-range indices throw IndexOutOfBoundsException.
+     *
+     * @throws IndexOutOfBoundsException If index is outside 0..<size.
+     */
     public operator fun get(index: Long): MatchGroup? {
         if (index < 0L || index >= size) throw IndexOutOfBoundsException()
         return values[index]
     }
 
-    /** Returns the first participating group with this name, or None; unknown names throw. */
+    /**
+     * Returns the first participating group with this name, or None; unknown names throw.
+     *
+     * @throws IllegalArgumentException If name is not a declared capture name.
+     */
     public operator fun get(name: String): MatchGroup? {
         var known = false
         for (entry in names) {
@@ -56,10 +64,16 @@ public class MatchGroups internal constructor(
         return None
     }
 
-    /** Returns all slots with the name in group-number order, preserving unparticipating slots. */
+    /**
+     * Returns all slots with the name in group-number order, preserving unparticipating slots.
+     *
+     * @throws IllegalArgumentException If name is not a declared capture name.
+     */
     public fun getAll(name: String): List<MatchGroup?> {
         val result = ArrayList<MatchGroup?>()
-        for (entry in names) { if (entry.name == name) result.add(values[entry.group]) }
+        for (entry in names) {
+            if (entry.name == name) result.add(values[entry.group])
+        }
         if (result.size == 0L) throw IllegalArgumentException(Some("unknown capture name: " + name))
         return result.toList()
     }
@@ -76,21 +90,35 @@ internal fun copyRegexNames(handle: ULong): Array<RegexName> {
             }
         }
     } catch (error: Throwable) {
-        @Unsafe { regexFree(handle) }
+        @Unsafe {
+            regexFree(handle)
+        }
         throw error
     }
 }
 
 @Unsafe
-internal fun copyRegexMatch(data: ULong, input: RegexInput, bytes: Ptr<UInt8>, count: Long,
-    names: Array<RegexName>): MatchResult {
+internal fun copyRegexMatch(
+    data: ULong,
+    input: RegexInput,
+    bytes: Ptr<UInt8>,
+    count: Long,
+    names: Array<RegexName>
+): MatchResult {
     val groups = Array<MatchGroup?>(regexGroupCount(data)) { index ->
         @Unsafe {
             val range = regexGroup(data, index)
             if (range.start < 0L) return@Array None
             val value = String.fromUtf8(bytes + range.start, range.end - range.start)
-            return@Array Some(MatchGroup(value, MatchRange(
-                input.scalarOffset(range.start, bytes, count), input.scalarOffset(range.end, bytes, count))))
+            return@Array Some(
+                MatchGroup(
+                    value,
+                    MatchRange(
+                        input.scalarOffset(range.start, bytes, count), input
+                            .scalarOffset(range.end, bytes, count)
+                    )
+                )
+            )
         }
     }
     val whole = regexGroup(data, 0L)

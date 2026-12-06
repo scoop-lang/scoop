@@ -11,11 +11,13 @@ public enum SubjectAlternativeName {
     /**
      * A certificate DNS alternative name.
      */
-    Dns(String),
+    Dns(/** DNS name expected in the peer certificate. */ String),
     /**
      * A certificate IP alternative name represented by address bytes.
      */
-    Ip(Array<Byte>) }
+    Ip(/** Address bytes in network order. */ Array<Byte>)
+}
+
 /**
  * The expected peer name or address used during certificate validation.
  */
@@ -23,11 +25,12 @@ public enum PeerIdentity {
     /**
      * The expected DNS peer name.
      */
-    Dns(String),
+    Dns(/** DNS name expected in the peer certificate. */ String),
     /**
      * The expected four- or sixteen-byte IP address.
      */
-    Ip(Array<Byte>) }
+    Ip(/** Address bytes in network order. */ Array<Byte>)
+}
 
 /**
  * An owned parsed X.509 certificate. Reading or exporting it does not establish trust; use
@@ -72,9 +75,19 @@ public class Certificate internal constructor(private var handle: ULong) : Close
 
         private fun importCertificate(input: List<Byte>, pem: Boolean): Certificate {
             val bytes = input.toArray()
-            @Unsafe { return bytes.withDataPointer { pointer, count ->
-                @Unsafe { return@withDataPointer Certificate(cryptoValue(certificateImport(if (pem) 1 else 0, pointer, count), "parse certificate")) }
-            } }
+            @Unsafe {
+                return bytes
+                    .withDataPointer { pointer, count ->
+                        @Unsafe {
+                            return@withDataPointer Certificate(
+                                cryptoValue(
+                                    certificateImport(if (pem) 1 else 0, pointer, count),
+                                    "parse certificate"
+                                )
+                            )
+                        }
+                    }
+            }
         }
     }
 
@@ -84,32 +97,63 @@ public class Certificate internal constructor(private var handle: ULong) : Close
     }
 
     private fun textField(field: Int): String {
-        @Unsafe { return String.fromUtf8Unchecked(cryptoBytes(certificateText(nativeHandle(), field), "certificate field")) }
+        @Unsafe {
+            return String
+                .fromUtf8Unchecked(
+                    cryptoBytes(certificateText(nativeHandle(), field), "certificate field")
+                )
+        }
     }
 
     private fun timeField(field: Int): Instant {
-        @Unsafe { return Instant.fromEpochSeconds(cryptoValue(certificateTime(nativeHandle(), field), "certificate time").toLong()) }
+        @Unsafe {
+            return Instant
+                .fromEpochSeconds(
+                    cryptoValue(certificateTime(nativeHandle(), field), "certificate time").toLong()
+                )
+        }
     }
 
     /**
      * Exports the live Certificate as DER data in an independent managed value.
      */
-    public fun toDer(): Array<Byte> { @Unsafe { return cryptoBytes(certificateExport(nativeHandle(), 0), "export certificate") } }
+    public fun toDer(): Array<Byte> {
+        @Unsafe {
+            return cryptoBytes(certificateExport(nativeHandle(), 0), "export certificate")
+        }
+    }
     /**
      * Exports the live Certificate as PEM data in an independent managed value.
      */
-    public fun toPem(): String { @Unsafe { return String.fromUtf8Unchecked(cryptoBytes(certificateExport(nativeHandle(), 1), "export certificate")) } }
+    public fun toPem(): String {
+        @Unsafe {
+            return String
+                .fromUtf8Unchecked(
+                    cryptoBytes(certificateExport(nativeHandle(), 1), "export certificate")
+                )
+        }
+    }
     /**
      * Returns an independently owned public key extracted from this certificate.
      */
-    public fun publicKey(): PublicKey { @Unsafe { return PublicKey(cryptoValue(certificateKey(nativeHandle()), "certificate public key")) } }
+    public fun publicKey(): PublicKey {
+        @Unsafe {
+            return PublicKey(cryptoValue(certificateKey(nativeHandle()), "certificate public key"))
+        }
+    }
 
     /**
      * Checks only this certificate's signature against the supplied issuer key. It does not
      * validate a trust chain, validity time, purpose, or peer identity.
      */
     public fun verifySignature(issuer: PublicKey): Boolean {
-        @Unsafe { return cryptoValue(certificateSignature(nativeHandle(), publicKeyHandle(issuer)), "certificate signature") == 1UL }
+        @Unsafe {
+            return cryptoValue(
+                certificateSignature(nativeHandle(), publicKeyHandle(issuer)),
+                "certificate signature"
+            ) ==
+                1UL
+        }
     }
 
     /**
@@ -128,13 +172,30 @@ public class Certificate internal constructor(private var handle: ULong) : Close
                             val bytes = cryptoBytes(nameBytes(names, index), "DNS alternative name")
                             output.add(SubjectAlternativeName.Dns(String.fromUtf8(bytes)))
                         }
-                        case 1 -> output.add(SubjectAlternativeName.Ip(cryptoBytes(nameBytes(names, index), "IP alternative name")))
-                        else -> { index += 1; continue }
+
+                        case 1 ->
+                            output
+                                .add(
+                                    SubjectAlternativeName
+                                        .Ip(
+                                            cryptoBytes(
+                                                nameBytes(names, index),
+                                                "IP alternative name"
+                                            )
+                                        )
+                                )
+
+                        else -> {
+                            index += 1;
+                            continue
+                        }
                     }
                     index += 1
                 }
                 return output.toArray()
-            } finally { namesFree(names) }
+            } finally {
+                namesFree(names)
+            }
         }
     }
 
@@ -145,6 +206,9 @@ public class Certificate internal constructor(private var handle: ULong) : Close
     public override fun close() {
         val owned = handle
         handle = 0UL
-        if (owned != 0UL) @Unsafe { certificateFree(owned) }
+        if (owned != 0UL)
+            @Unsafe {
+                certificateFree(owned)
+            }
     }
 }

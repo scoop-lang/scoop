@@ -8,35 +8,62 @@ public class OverlayHandle public constructor() {
     private var session: PortalInstance? = None
     private var lastReason: OverlayCloseReason? = None
 
-    public val isAttached: Boolean get() {
-        checkUiThread(thread)
-        return session?.active ?: false
-    }
-    public val isOpen: Boolean get() {
-        checkUiThread(thread)
-        return session?.isOpen ?: false
-    }
-    public val lastCloseReason: OverlayCloseReason? get() {
-        checkUiThread(thread)
-        return when (session) {
-            case Some(val value) -> value.closeReason
-            case None -> lastReason
+    /**
+     * Whether the handle is attached to a mounted component.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
+    public val isAttached: Boolean
+        get() {
+            checkUiThread(thread)
+            return session?.active ?: false
         }
-    }
+    /**
+     * Whether the component is currently open.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
+    public val isOpen: Boolean
+        get() {
+            checkUiThread(thread)
+            return session?.isOpen ?: false
+        }
+    /**
+     * Reason for the most recent overlay closure, or None before the first closure.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
+    public val lastCloseReason: OverlayCloseReason?
+        get() {
+            checkUiThread(thread)
+            return when (session) {
+                case Some(val value) -> value.closeReason
+                case None -> lastReason
+            }
+        }
+    /**
+     * Requests closing the component.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun requestClose() {
         checkUiThread(thread)
         checkOverlayMutation()
         val value = session ?: return
-        if (value.active)
-            value.requestClose(OverlayCloseReason.Explicit)
+        if (value.active) value.requestClose(OverlayCloseReason.Explicit)
     }
     internal fun checkBinding(value: PortalInstance) {
         checkUiThread(thread)
         when (session) {
-            case Some(val current) -> requireUi(
-                current === value || !current.active,
-                "overlay handle already has a session"
-            )
+            case Some(val current) ->
+                requireUi(
+                    current === value || !current.active,
+                    "overlay handle already has a session"
+                )
             case None -> {}
         }
     }
@@ -46,10 +73,11 @@ public class OverlayHandle public constructor() {
     }
     internal fun unbind(value: PortalInstance) {
         when (session) {
-            case Some(val current) -> if (current === value) {
-                lastReason = current.closeReason
-                session = None
-            }
+            case Some(val current) ->
+                if (current === value) {
+                    lastReason = current.closeReason
+                    session = None
+                }
             case None -> {}
         }
     }

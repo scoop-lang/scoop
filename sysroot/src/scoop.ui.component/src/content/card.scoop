@@ -6,24 +6,41 @@ import scoop.ui.*
 import scoop.ui.component.column as panelColumn
 import scoop.ui.style.*
 
+/** Size presets for the card. */
 public enum CardSize {
-    Default, Sm
+    /** Default visual treatment or size for this component. */
+    Default,
+    /** Small size. */
+    Sm
 }
 
+/** Input values for the card component. */
 public class CardProps public constructor(
+    /** Content displayed inside this element. */
     public val content: View,
+    /** Title displayed for this item or panel. */
     public val title: PanelContent? = None,
+    /** Supporting text that explains the item or control. */
     public val description: PanelContent? = None,
+    /** Content displayed before the main body. */
     public val header: View? = None,
+    /** Action associated with this item. */
     public val action: View? = None,
+    /** Content displayed after the main body. */
     public val footer: View? = None,
+    /** Size preset used to lay out this component. */
     public val size: CardSize = CardSize.Default,
+    /** Whether a separator is drawn after the header. */
     public val headerSeparator: Boolean = false,
+    /** Font collection used for text; None uses the collection supplied by the UI host. */
     public val fonts: FontCollection? = None,
+    /** Theme source for this component; None inherits the surrounding theme. */
     public val theme: ThemeSource? = None,
+    /** Painting and geometry options for this component. */
     public val style: StyleOverride = styleOverride()
 )
 
+/** Panel that groups header, body, and footer content. */
 public class Card public constructor(
     private val props: Props<CardProps>,
     scope: ComponentScope
@@ -31,9 +48,11 @@ public class Card public constructor(
     private val themes = ThemeAccess(scope)
     private val titles = ActionTextStyle()
     private val descriptions = ActionTextStyle()
+    /** Starts the component's work when it is mounted. */
     public override fun onMount() {
         themes.mount(props.value.theme)
     }
+    /** Describes the component's current view. */
     public override fun render(): View {
         val input = props.value
         val theme = themes.read(input.theme)
@@ -191,23 +210,38 @@ public class Card public constructor(
     }
 }
 
+/** Mutable options used by [card]'s configuration block. */
 public class CardBuilder internal constructor() : PanelBuilder() {
+    /** Content displayed before the main body. */
     public var header: View? = None
+    /** Action associated with this item. */
     public var action: View? = None
+    /** Content displayed after the main body. */
     public var footer: View? = None
+    /** Size preset used to lay out this component. */
     public var size: CardSize = CardSize.Default
+    /** Whether a separator is drawn after the header. */
     public var headerSeparator: Boolean = false
+    /** Adds a header to the builder's ordered content. */
     public fun header(content: View): Unit {
         header = Some(content)
     }
+    /** Sets the action content displayed by this component. */
     public fun action(content: View): Unit {
         action = Some(content)
     }
+    /** Adds a footer to the builder's ordered content. */
     public fun footer(content: View): Unit {
         footer = Some(content)
     }
 }
 
+/**
+ * Creates a card view with caller-supplied content.
+ *
+ * @param configure Changes applied to the builder before the result is created.
+ * @throws Throwable If configure throws.
+ */
 public fun card(content: View, configure: CardBuilder.() -> Unit = {}): View = makeCard(
     content,
     configure

@@ -17,6 +17,11 @@ public fun httpResumeOptions(
     return builder.snapshot(partialFile, metadataFile)
 }
 
+/**
+ * Copies these values, applies configure, and returns the result.
+ *
+ * @throws Throwable If configure throws.
+ */
 public fun HttpResumeOptions.copy(
     configure: HttpResumeOptionsBuilder.() -> Unit = {}
 ): HttpResumeOptions {
@@ -27,8 +32,11 @@ public fun HttpResumeOptions.copy(
     return builder.snapshot(this.partialFile, this.metadataFile)
 }
 
+/** Mutable settings used to create or copy [HttpResumeOptions]. */
 public class HttpResumeOptionsBuilder internal constructor() {
+    /** Whether unusable resume state causes restart or failure. */
     public var mismatch: HttpResumeMismatch = HttpResumeMismatch.Restart
+    /** The positive limit on resume metadata input bytes. */
     public var maxMetadataBytes: Long = 65536L
     internal fun snapshot(partialFile: Path, metadataFile: Path): HttpResumeOptions =
         HttpResumeOptions(partialFile, metadataFile, mismatch, maxMetadataBytes)

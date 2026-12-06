@@ -2,9 +2,13 @@ package scoop.window
 
 /** Borrows a native window until the native presentation and its callbacks retire. */
 public class ModalSession internal constructor(
+    /** Identity of this window, menu, or session within its application. */
     public val id: ModalSessionId,
+    /** Native window associated with this session or target. */
     public val window: Window,
+    /** Native session options requested by the caller. */
     public val options: ModalOptions,
+    /** Native presentation selected for this modal session. */
     public val presentation: ModalPresentation,
     internal var pointer: Ptr<Unit>?
 ) {
@@ -13,27 +17,48 @@ public class ModalSession internal constructor(
     internal var completion: ModalResult? = None
     internal var requestedEnd: ModalResult? = None
     internal var commandPending: Boolean = true
-    public val state: ModalState get() {
-        application.checkThread();
-        return phase
-    }
-    public val result: ModalResult? get() {
-        application.checkThread();
-        return completion
-    }
+    /**
+     * Current lifecycle state reported by this resource.
+     *
+     * @throws IllegalStateException If the caller is not the resource's owning thread.
+     */
+    public val state: ModalState
+        get() {
+            application.checkThread();
+            return phase
+        }
+    /**
+     * Completed session result, or None while the session is active.
+     *
+     * @throws IllegalStateException If the caller is not the resource's owning thread.
+     */
+    public val result: ModalResult?
+        get() {
+            application.checkThread();
+            return completion
+        }
 
+    /**
+     * Requests completing the current modal session.
+     *
+     * @throws IllegalStateException If the caller is not the resource's owning thread.
+     */
     public fun dismiss() {
         application.checkThread();
         end(ModalResult.Completed)
     }
+    /**
+     * Cancels the active deadline or native session.
+     *
+     * @throws IllegalStateException If the caller is not the resource's owning thread.
+     */
     public fun cancel() {
         application.checkThread();
         end(ModalResult.Cancelled(ModalCancelReason.Cancelled))
     }
 
     internal fun end(result: ModalResult) {
-        if (phase == ModalState.Ending || phase == ModalState.Completed)
-            return
+        if (phase == ModalState.Ending || phase == ModalState.Completed) return
         requestedEnd = Some(result)
         phase = ModalState.Ending
         application.cancelOwnedFileDialogs(window.owner, FileDialogCancelReason.OwnerHidden)
@@ -47,8 +72,7 @@ public class ModalSession internal constructor(
 
     internal fun start() {
         try {
-            if (phase == ModalState.Ending || phase == ModalState.Completed)
-                return
+            if (phase == ModalState.Ending || phase == ModalState.Completed) return
             val owner = window.owner
             if (application.exiting) {
                 end(ModalResult.Cancelled(ModalCancelReason.ApplicationExit));
@@ -73,12 +97,18 @@ public class ModalSession internal constructor(
     }
 }
 
+/**
+ * Starts a modal session with the supplied scope and presentation.
+ *
+ * @throws scoop.window.WindowException If modal owner is busy. If application file dialog is active.
+ * @throws IllegalStateException If the resource is closed or its current state does not permit this
+ *   operation.
+ */
 public fun Window.showModal(options: ModalOptions = ModalOptions()): ModalSession {
     owner.requireOpen()
     val application = owner.application
     application.requireRunning("show modal")
-    if (owner.hasModal)
-        throw WindowException("show modal", WindowErrorKind.ResourceBusy)
+    if (owner.hasModal) throw WindowException("show modal", WindowErrorKind.ResourceBusy)
     if (owner.requestedVisible || isVisible)
         throw WindowException("show hidden modal window", WindowErrorKind.InvalidState)
     val parent = owner.owningWindow
@@ -87,10 +117,9 @@ public fun Window.showModal(options: ModalOptions = ModalOptions()): ModalSessio
     for (session in application.modals) {
         if (owner.hasOwner && session.window.owner.isOwnedBy(parent!!))
             throw WindowException("modal owner is busy", WindowErrorKind.ResourceBusy)
-        if (
-            session.options.scope ==
-                ModalScope.Application &&
-                (!owner.hasOwner || !application.modalBranch(parent!!, session.window.owner))
+        if (session.options.scope ==
+            ModalScope.Application &&
+            (!owner.hasOwner || !application.modalBranch(parent!!, session.window.owner))
         )
             throw WindowException("application modal branch", WindowErrorKind.ResourceBusy)
     }
@@ -104,27 +133,26 @@ public fun Window.showModal(options: ModalOptions = ModalOptions()): ModalSessio
             if (snapshot.visible == 0 || snapshot.minimized != 0)
                 throw WindowException("modal owner visibility", WindowErrorKind.InvalidState)
         }
+
         case None -> {}
     }
     val capabilities = managementCapabilities().modal
     if (!capabilities.supports(options.scope, options.presentation))
         throw WindowException("modal presentation", WindowErrorKind.Unsupported)
-    val presentation =
-        if (options.presentation == ModalPresentation.Automatic)
-            if (options.scope == ModalScope.Owner && capabilities.ownerSheet)
-                ModalPresentation.Sheet
-            else
-                ModalPresentation.SeparateWindow
+    val presentation = if (options.presentation == ModalPresentation.Automatic)
+        if (options.scope == ModalScope.Owner && capabilities.ownerSheet)
+            ModalPresentation.Sheet
         else
-            options.presentation
-    if (
-        presentation ==
-            ModalPresentation.Sheet &&
-            owner.hasOwner &&
-            parent!!.hasModal &&
-            parent!!.modalSession!!.presentation ==
-            ModalPresentation.Sheet &&
-            !capabilities.nestedSheet
+            ModalPresentation.SeparateWindow
+    else
+        options.presentation
+    if (presentation ==
+        ModalPresentation.Sheet &&
+        owner.hasOwner &&
+        parent!!.hasModal &&
+        parent!!.modalSession!!.presentation ==
+        ModalPresentation.Sheet &&
+        !capabilities.nestedSheet
     )
         throw WindowException("nested sheet", WindowErrorKind.Unsupported)
     if (application.nextModal == 9223372036854775807L)
@@ -133,21 +161,14 @@ public fun Window.showModal(options: ModalOptions = ModalOptions()): ModalSessio
     application.nextModal += 1L
     @Unsafe
     {
-        val native =
-            created(
-                nativeModalCreate(
-                    owner.pointer!!,
-                    if (options.scope == ModalScope.Owner)
-                        0
-                    else
-                        1,
-                    if (presentation == ModalPresentation.Sheet)
-                        1
-                    else
-                        0
-                ),
-                "prepare modal"
-            )
+        val native = created(
+            nativeModalCreate(
+                owner.pointer!!,
+                if (options.scope == ModalScope.Owner) 0 else 1,
+                if (presentation == ModalPresentation.Sheet) 1 else 0
+            ),
+            "prepare modal"
+        )
         val session = ModalSession(id, this, options, presentation, Some(native))
         owner.leases += 1L
         when (parent) {

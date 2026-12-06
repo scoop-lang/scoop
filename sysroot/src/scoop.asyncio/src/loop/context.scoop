@@ -2,20 +2,22 @@ package scoop.asyncio
 
 /**
  * Returns the EventLoop supplied by the current context binding.
+ *
+ * @throws MissingContextException If the required context value is not bound when the function is
+ *   called.
  */
 context(loop: EventLoop)
 public fun currentEventLoop(): EventLoop = loop
 
-internal fun hasEventLoop(): Boolean =
-    when (contextOrNone<EventLoop>()) {
-        case Some(_) -> true
-        case None -> false
-    }
+internal fun hasEventLoop(): Boolean = when (contextOrNone<EventLoop>()) {
+    case Some(_) -> true
+    case None -> false
+}
 
 /**
  * Reports an operation attempted on a closed I/O resource.
  */
-public class IoClosedException public constructor(): Exception(Some("I/O resource is closed"))
+public class IoClosedException public constructor() : Exception(Some("I/O resource is closed"))
 
 internal class IoLock {
     private val held: AtomicBoolean = AtomicBoolean(false)
@@ -23,8 +25,7 @@ internal class IoLock {
         while (!held.compareAndSet(false, true, MemoryOrder.Acquire, MemoryOrder.Relaxed)) {}
         try {
             return block()
-        }
-        finally {
+        } finally {
             held.store(false, MemoryOrder.Release)
         }
     }

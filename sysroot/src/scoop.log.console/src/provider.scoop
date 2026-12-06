@@ -45,6 +45,16 @@ private fun severity(level: LogLevel): Int = when (level) {
 /**
  * Synchronously writes complete UTF-8 records to a borrowed standard stream. Instances writing
  * the same stream share a lock. The clock and formatter run outside the lock and may run concurrently.
+ *
+ * ```scoop
+ * import scoop.log.Log
+ * import scoop.log.Logger
+ * import scoop.log.console.ConsoleLogProvider
+ *
+ * Log.setProvider(ConsoleLogProvider())
+ * Logger("application").info("ready")
+ * Log.flush()
+ * ```
  */
 public class ConsoleLogProvider public constructor(
     private val stream: ConsoleStream = ConsoleStream.Stderr,
@@ -53,7 +63,8 @@ public class ConsoleLogProvider public constructor(
     private val format: (LogRecord, Instant) -> String = ::defaultConsoleLogFormat
 ) : LogProvider {
     /** Enables all targets at or above the configured minimum severity. */
-    public override fun isEnabled(level: LogLevel, target: String): Boolean = severity(level) >= severity(minLevel)
+    public override fun isEnabled(level: LogLevel, target: String): Boolean = severity(level) >=
+        severity(minLevel)
 
     /** Formats an already enabled event, appends one LF, and completes the write before returning. */
     public override fun emit(record: LogRecord) {
@@ -63,5 +74,7 @@ public class ConsoleLogProvider public constructor(
     }
 
     /** Flushes the borrowed stream under the same lock as writes; standard streams are unbuffered. */
-    public override fun flush() { ConsoleOutput.flush(stream) }
+    public override fun flush() {
+        ConsoleOutput.flush(stream)
+    }
 }

@@ -5,12 +5,20 @@ import scoop.graphics.native.withSkiaCanvas
 
 /** Per-draw root overrides. Explicit child properties retain SVG inheritance semantics. */
 public struct SvgDrawOptions(
+    /** Override for SVG currentColor, or None to keep the document's value. */
     val currentColor: Color? = None,
+    /** Optional stroke width override on the SVG root. */
     val rootStrokeWidth: Double? = None,
+    /** Opacity applied when drawing the SVG, from 0.0 to 1.0. */
     val opacity: Double = 1.0
 )
 
-/** Maps a document's natural viewport to a logical rectangle without adding a clip. */
+/**
+ * Maps a document's natural viewport to a logical rectangle without adding a clip.
+ *
+ * @throws IllegalArgumentException If SVG viewport scale exceeds the supported numeric range.
+ * @throws scoop.graphics.GraphicsException If the graphics backend cannot complete the operation.
+ */
 public fun Canvas.drawSvg(
     document: SvgDocument,
     viewport: Rect,
@@ -42,7 +50,12 @@ public fun Canvas.drawSvg(
     }
 }
 
-/** Conservative bounds for caching a static SVG without clipping overhanging strokes. */
+/**
+ * Conservative bounds for caching a static SVG without clipping overhanging strokes.
+ *
+ * @throws IllegalArgumentException If SVG viewport scale exceeds the supported numeric range.
+ * @throws scoop.graphics.GraphicsException If the graphics backend cannot complete the operation.
+ */
 public fun SvgDocument.fitsRasterViewport(
     viewport: Size,
     scale: Double,

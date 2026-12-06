@@ -10,7 +10,8 @@ public class PriorityQueue<T> public constructor(
     /**
      * The comparator used for ordering and, for ordered maps/sets, equivalence.
      */
-    public val comparator: Comparator<T>) : Collection<T> {
+    public val comparator: Comparator<T>
+) : Collection<T> {
     private var storage: ElementBuffer<T> = ElementBuffer<T>(8L)
     private var elementCount: Long = 0L
     private val structure: ModificationCounter = ModificationCounter()
@@ -31,7 +32,10 @@ public class PriorityQueue<T> public constructor(
         if (elementCount < storage.capacity) return
         val replacement = ElementBuffer<T>(expandedCollectionCapacity(storage.capacity))
         var index = 0L
-        while (index < elementCount) { replacement.write(index, storage.read(index)); index += 1L }
+        while (index < elementCount) {
+            replacement.write(index, storage.read(index));
+            index += 1L
+        }
         storage = replacement
     }
 
@@ -60,6 +64,9 @@ public class PriorityQueue<T> public constructor(
 
     /**
      * Returns the smallest element without removal; an empty queue throws NoSuchElementException.
+     *
+     * @throws scoop.collections.NoSuchElementException Returns the smallest element without removal;
+     *   an empty queue throws NoSuchElementException.
      */
     public fun peek(): T {
         if (elementCount == 0L) throw NoSuchElementException("empty priority queue")
@@ -77,6 +84,9 @@ public class PriorityQueue<T> public constructor(
 
     /**
      * Removes the smallest element; an empty queue throws NoSuchElementException.
+     *
+     * @throws scoop.collections.NoSuchElementException Removes the smallest element; an empty queue
+     *   throws NoSuchElementException.
      */
     public fun removeFirst(): T {
         if (elementCount == 0L) throw NoSuchElementException("empty priority queue")
@@ -89,7 +99,13 @@ public class PriorityQueue<T> public constructor(
             var mask = 1L
             while (destination < remaining / 2L) {
                 var child = destination * 2L + 1L
-                if (child + 1L < remaining && compare(storage.read(child + 1L), storage.read(child), stamp) < 0L) child += 1L
+                if (child +
+                    1L <
+                    remaining &&
+                    compare(storage.read(child + 1L), storage.read(child), stamp) <
+                    0L
+                )
+                    child += 1L
                 if (compare(last, storage.read(child), stamp) <= 0L) break
                 destination = child
                 mask *= 2L
@@ -117,7 +133,10 @@ public class PriorityQueue<T> public constructor(
     public fun clear() {
         if (elementCount == 0L) return
         var index = 0L
-        while (index < elementCount) { storage.erase(index); index += 1L }
+        while (index < elementCount) {
+            storage.erase(index);
+            index += 1L
+        }
         elementCount = 0L
         structure.advance()
     }
@@ -136,12 +155,16 @@ public class PriorityQueue<T> public constructor(
          * Encodes entries or elements in iteration order using the supplied component codecs.
          */
         public fun encoder(element: ValueEncoder<T>): ValueEncoder<PriorityQueue<T>> =
-            ValueEncoderFunction<PriorityQueue<T>> { values, encoder -> encodeElements(values, element, encoder) }
+            ValueEncoderFunction<PriorityQueue<T>> { values, encoder ->
+                encodeElements(values, element, encoder)
+            }
         /**
          * Decodes entries or elements into a new collection using the supplied component codecs
          * and comparator where required.
          */
-        public fun decoder(element: ValueDecoder<T>, comparator: Comparator<T>): ValueDecoder<PriorityQueue<T>> = ValueDecoderFunction<PriorityQueue<T>> { decoder ->
+        public fun decoder(element: ValueDecoder<T>, comparator: Comparator<T>): ValueDecoder<
+            PriorityQueue<T>
+        > = ValueDecoderFunction<PriorityQueue<T>> { decoder ->
             val result = PriorityQueue<T>(comparator)
             decodeElements(decoder, element) { value -> result.add(value) }
             result

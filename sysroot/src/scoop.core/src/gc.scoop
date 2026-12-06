@@ -5,13 +5,19 @@
  * An outstanding explicit pin that keeps a managed object at a stable address until unpinned.
  * Copying the token does not acquire another pin.
  */
-public struct PinnedPtr<T : ref>(val raw: ULong)
+public struct PinnedPtr<T : ref>(
+    /** Raw runtime representation of this acquired pin or handle. */
+    val raw: ULong
+)
 
 /**
  * An outstanding native handle keeping a managed reference alive without promising a stable object
  * address. Copying the token does not retain it.
  */
-public struct GcHandle<T : ref>(val raw: ULong)
+public struct GcHandle<T : ref>(
+    /** Raw runtime representation of this acquired pin or handle. */
+    val raw: ULong
+)
 
 @Unsafe
 @Intrinsic("gc_pin_raw")

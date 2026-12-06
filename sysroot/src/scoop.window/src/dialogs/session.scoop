@@ -8,28 +8,33 @@ public class FileDialogSession<T> internal constructor(
     private val decode: (Array<Path>) -> T
 ) {
     private var cached: FileDialogResult<T>? = None
+    /** Identity of this window, menu, or session within its application. */
     public val id: FileDialogSessionId get() = owner.id
-    public val state: FileDialogState get() {
-        owner.application.checkThread()
-        return owner.phase
-    }
-    public val result: FileDialogResult<T>? get() {
-        owner.application.checkThread()
-        when (cached) {
-            case Some(_) -> return cached
-            case None -> {}
+    /** Current lifecycle state reported by this resource. */
+    public val state: FileDialogState
+        get() {
+            owner.application.checkThread()
+            return owner.phase
         }
-        val value = owner.completion ?: return None
-        cached =
-            Some(
+    /** Completed session result, or None while the session is active. */
+    public val result: FileDialogResult<T>?
+        get() {
+            owner.application.checkThread()
+            when (cached) {
+                case Some(_) -> return cached
+                case None -> {}
+            }
+            val value = owner.completion ?: return None
+            cached = Some(
                 when (value) {
                     case Accepted(val paths) -> FileDialogResult.Accepted<T>(decode(paths))
                     case Cancelled(val reason) -> FileDialogResult.Cancelled<T>(reason)
                     case Failed(val error) -> FileDialogResult.Failed<T>(error)
                 }
             )
-        return cached
-    }
+            return cached
+        }
+    /** Cancels the active deadline or native session. */
     public fun cancel() {
         owner.application.checkThread()
         owner.cancel(FileDialogCancelReason.Cancelled)
@@ -49,23 +54,19 @@ internal class FileDialogOwner(
     var cancellation: FileDialogCancelReason? = None
     var completion: FileDialogResult<Array<Path>>? = None
 
-    fun blocks(target: WindowOwner): Boolean =
-        when (window) {
-            case Some(val value) -> value === target
-            case None -> true
-        }
-    fun owns(target: WindowOwner): Boolean =
-        when (window) {
-            case Some(val value) -> value === target || value.isDescendantOf(target)
-            case None -> false
-        }
+    fun blocks(target: WindowOwner): Boolean = when (window) {
+        case Some(val value) -> value === target
+        case None -> true
+    }
+    fun owns(target: WindowOwner): Boolean = when (window) {
+        case Some(val value) -> value === target || value.isDescendantOf(target)
+        case None -> false
+    }
     fun cancel(reason: FileDialogCancelReason) {
-        if (phase == FileDialogState.Ending || phase == FileDialogState.Completed)
-            return
+        if (phase == FileDialogState.Ending || phase == FileDialogState.Completed) return
         @Unsafe
         {
-            if (nativeFileCancel(pointer!!) == 0)
-                return
+            if (nativeFileCancel(pointer!!) == 0) return
             cancellation = Some(reason)
             phase = FileDialogState.Ending
         }
@@ -73,8 +74,7 @@ internal class FileDialogOwner(
     }
     fun start() {
         try {
-            if (phase == FileDialogState.Ending)
-                return
+            if (phase == FileDialogState.Ending) return
             if (application.exiting) {
                 cancel(FileDialogCancelReason.ApplicationExit)
                 return

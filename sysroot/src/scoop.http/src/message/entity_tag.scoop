@@ -13,13 +13,19 @@ public class HttpEntityTag private constructor(
     /**
      * Whether the tag carries the weak W/ marker.
      */
-    public val isWeak: Boolean) {
-    public constructor(opaque: List<Byte>, isWeak: Boolean = false) : this(checkedEntityTag(opaque), isWeak) {}
+    public val isWeak: Boolean
+) {
+    public constructor(opaque: List<Byte>, isWeak: Boolean = false) : this(
+        checkedEntityTag(opaque),
+        isWeak
+    ) {}
 
     /**
      * Requires equal opaque bytes and two nonweak tags.
      */
-    public fun stronglyMatches(other: HttpEntityTag): Boolean = !isWeak && !other.isWeak && weaklyMatches(other)
+    public fun stronglyMatches(other: HttpEntityTag): Boolean = !isWeak &&
+        !other.isWeak &&
+        weaklyMatches(other)
     /**
      * Compares opaque bytes while ignoring weak markers.
      */
@@ -45,6 +51,9 @@ public class HttpEntityTag private constructor(
     public companion object {
         /**
          * Parses the complete field value, throwing HttpFieldParseException for malformed syntax.
+         *
+         * @throws scoop.http.HttpFieldParseException If the value does not match this HTTP field's
+         *   syntax.
          */
         public fun parse(value: List<Byte>): HttpEntityTag {
             val reader = HttpFieldReader("ETag", value)
@@ -56,6 +65,9 @@ public class HttpEntityTag private constructor(
         }
         /**
          * Parses the complete field value, throwing HttpFieldParseException for malformed syntax.
+         *
+         * @throws scoop.http.HttpFieldParseException If the value does not match this HTTP field's
+         *   syntax.
          */
         public fun parse(value: String): HttpEntityTag = parse(value.toByteArray())
         /**
@@ -63,8 +75,11 @@ public class HttpEntityTag private constructor(
          * unrelated failures.
          */
         public fun parseOrNone(value: List<Byte>): HttpEntityTag? {
-            try { return Some(parse(value)) }
-            catch (_: HttpFieldParseException) { return None }
+            try {
+                return Some(parse(value))
+            } catch (_: HttpFieldParseException) {
+                return None
+            }
         }
         /**
          * Parses the complete value, returning None for HttpFieldParseException while propagating
@@ -74,7 +89,10 @@ public class HttpEntityTag private constructor(
 
         internal fun read(reader: HttpFieldReader): HttpEntityTag {
             val weak = reader.peek() == 87
-            if (weak) { reader.position += 1L; reader.expect(47) }
+            if (weak) {
+                reader.position += 1L;
+                reader.expect(47)
+            }
             reader.expect(34)
             val start = reader.position
             while (reader.peek() != 34) {
@@ -89,11 +107,14 @@ public class HttpEntityTag private constructor(
     }
 }
 
-private fun entityTagByte(value: Int): Boolean = value == 33 || (value >= 35 && value != 127 && value <= 255)
+private fun entityTagByte(value: Int): Boolean = value ==
+    33 ||
+    (value >= 35 && value != 127 && value <= 255)
 
 private fun checkedEntityTag(value: List<Byte>): Array<Byte> {
     val bytes = value.toArray()
-    for (byte in bytes) if (!entityTagByte(byte.toUByte().toInt()))
-        throw IllegalArgumentException(Some("invalid entity tag byte"))
+    for (byte in bytes)
+        if (!entityTagByte(byte.toUByte().toInt()))
+            throw IllegalArgumentException(Some("invalid entity tag byte"))
     return bytes
 }

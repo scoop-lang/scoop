@@ -12,8 +12,8 @@ public interface ValueInspector<T> {
 /**
  * Adapts a function returning ValueView to the inspection protocol.
  */
-public class ValueInspectorFunction<T> public constructor(private val body: (T) -> ValueView)
-    : ValueInspector<T> {
+public class ValueInspectorFunction<T> public constructor(private val body: (T) -> ValueView) :
+    ValueInspector<T> {
     /**
      * Invokes the wrapped inspection function.
      */
@@ -67,31 +67,31 @@ public enum ValueShape {
     /**
      * One scalar value.
      */
-    Scalar(ScalarValue),
+    Scalar(/** Metadata describing the stored scalar value. */ ScalarValue),
     /**
      * Named record members and an optional base view.
      */
-    Record(RecordView),
+    Record(/** Inspection view of the record value. */ RecordView),
     /**
      * The active payload-enum variant.
      */
-    Variant(VariantView),
+    Variant(/** Inspection view of the variant value. */ VariantView),
     /**
      * An integer-backed enum value.
      */
-    IntegerEnum(IntegerEnumView),
+    IntegerEnum(/** Inspection view of the integer enum value. */ IntegerEnumView),
     /**
      * Ordered tuple elements.
      */
-    Tuple(TupleView),
+    Tuple(/** Inspection view of the tuple value. */ TupleView),
     /**
      * An indexed sequence of values.
      */
-    Sequence(SequenceView),
+    Sequence(/** Inspection view of the sequence value. */ SequenceView),
     /**
      * A descriptive value with no exposed internal structure.
      */
-    Opaque(OpaqueValue)
+    Opaque(/** Metadata describing a value whose internal fields are not exposed. */ OpaqueValue)
 }
 
 /**
@@ -101,31 +101,31 @@ public enum ScalarValue {
     /**
      * A logical true or false value.
      */
-    Boolean(Boolean),
+    Boolean(/** Boolean value stored in this variant. */ Boolean),
     /**
      * A signed integer observed as Long.
      */
-    Signed(Long),
+    Signed(/** Signed scalar value. */ Long),
     /**
      * An unsigned integer observed as ULong.
      */
-    Unsigned(ULong),
+    Unsigned(/** Stored u long scalar value. */ ULong),
     /**
      * A binary32 floating-point value.
      */
-    Float(Float),
+    Float(/** Stored float scalar value. */ Float),
     /**
      * A binary64 floating-point value.
      */
-    Double(Double),
+    Double(/** Stored double scalar value. */ Double),
     /**
      * One Unicode scalar.
      */
-    Char(Char),
+    Char(/** Stored char scalar value. */ Char),
     /**
      * An immutable Unicode string.
      */
-    String(String),
+    String(/** Text stored in this variant. */ String),
     /**
      * The zero-sized Unit value.
      */
@@ -139,17 +139,22 @@ public enum ObservedMember {
     /**
      * A stored field observation with field metadata.
      */
-    Field(FieldInfo),
+    Field(/** Metadata describing the field. */ FieldInfo),
     /**
      * A property observation with its accessor and declaration metadata.
      */
-    Property(PropertyInfo)
+    Property(/** Metadata describing the property. */ PropertyInfo)
 }
 
 /**
  * Pairs member metadata with a deferred read. Reading may execute a property getter and may fail.
  */
-public struct MemberView(val info: ObservedMember, val readBody: () -> ValueView) {
+public struct MemberView(
+    /** Metadata describing the observed member or variant. */
+    val info: ObservedMember,
+    /** Callback that reads the member's current value for inspection. */
+    val readBody: () -> ValueView
+) {
     /**
      * Evaluates the member's read function and returns its current observation.
      */
@@ -159,22 +164,40 @@ public struct MemberView(val info: ObservedMember, val readBody: () -> ValueView
 /**
  * The members of a record plus an optional view of its base subobject.
  */
-public struct RecordView(val members: Array<MemberView>, val base: Option<ValueView> = None)
+public struct RecordView(
+    /** Member views in declaration order. */
+    val members: Array<MemberView>,
+    /** View or type of the direct class base, or None when there is no base. */
+    val base: Option<ValueView> = None
+)
 
 /**
  * The active payload variant and its observable members.
  */
-public struct VariantView(val info: VariantInfo, val members: Array<MemberView>)
+public struct VariantView(
+    /** Metadata describing the observed member or variant. */
+    val info: VariantInfo,
+    /** Member views in declaration order. */
+    val members: Array<MemberView>
+)
 
 /**
  * The active integer-backed enum value with its declared variant metadata.
  */
-public struct IntegerEnumView(val info: IntegerEnumVariantInfo)
+public struct IntegerEnumView(
+    /** Metadata describing the observed member or variant. */
+    val info: IntegerEnumVariantInfo
+)
 
 /**
  * An indexed lazy tuple observation with a fixed reported size.
  */
-public struct TupleView(val size: Long, val elementBody: (Long) -> ValueView) {
+public struct TupleView(
+    /** Number of elements available through this inspection view. */
+    val size: Long,
+    /** Callback that reads the element at a zero-based index. */
+    val elementBody: (Long) -> ValueView
+) {
     /**
      * Reads the requested zero-based tuple element through the supplied callback.
      */
@@ -185,7 +208,12 @@ public struct TupleView(val size: Long, val elementBody: (Long) -> ValueView) {
  * An indexed lazy sequence observation. Its size and reads follow the underlying inspector's
  * mutation contract.
  */
-public struct SequenceView(val size: Long, val elementBody: (Long) -> ValueView) {
+public struct SequenceView(
+    /** Number of elements available through this inspection view. */
+    val size: Long,
+    /** Callback that reads the element at a zero-based index. */
+    val elementBody: (Long) -> ValueView
+) {
     /**
      * Reads the requested zero-based sequence element through the supplied callback.
      */
@@ -195,18 +223,24 @@ public struct SequenceView(val size: Long, val elementBody: (Long) -> ValueView)
 /**
  * A descriptive placeholder for a value whose internals are intentionally not exposed.
  */
-public struct OpaqueValue(val description: String)
+public struct OpaqueValue(
+    /** Description supplied for an opaque value. */
+    val description: String
+)
 
 /**
  * Observes any T as opaque text without exposing fields or reference identity.
  */
-public class OpaqueInspector<T> public constructor(private val description: String)
-    : ValueInspector<T> {
+public class OpaqueInspector<T> public constructor(private val description: String) :
+    ValueInspector<T> {
     /**
      * Creates an opaque observation using the configured description.
      */
-    public override fun inspect(value: T): ValueView =
-        ValueObservation(typeInfo<T>().type, None, { ValueShape.Opaque(OpaqueValue(description)) })
+    public override fun inspect(value: T): ValueView = ValueObservation(
+        typeInfo<T>().type,
+        None,
+        { ValueShape.Opaque(OpaqueValue(description)) }
+    )
 }
 
 /**
@@ -216,6 +250,9 @@ public object UnitInspector : ValueInspector<Unit> {
     /**
      * Returns the Unit scalar observation.
      */
-    public override fun inspect(value: Unit): ValueView =
-        ValueObservation(typeInfo<Unit>().type, None, { ValueShape.Scalar(ScalarValue.Unit) })
+    public override fun inspect(value: Unit): ValueView = ValueObservation(
+        typeInfo<Unit>().type,
+        None,
+        { ValueShape.Scalar(ScalarValue.Unit) }
+    )
 }

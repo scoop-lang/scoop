@@ -4,13 +4,21 @@ import scoop.window.accessibility.*
 
 /** Data descriptions for exactly the ItemSource snapshot used by a lazy container. */
 public class ItemSemantics public constructor(
+    /** Source from which this component reads its items. */
     public val source: ItemSource,
+    /** Callback that supplies accessible properties for an item index. */
     public val describe: (Long) -> SemanticItemProperties?,
+    /** Search callbacks used by the accessible collection. */
     public val search: SemanticItemSearch = SemanticItemSearch(),
+    /** Current selection or the policy used to select items. */
     public val selection: SemanticCollectionSelection? = None,
+    /** Callback that applies an accessible item-selection action. */
     public val setSelected: ((ViewKey, Boolean) -> SemanticActionResult)? = None,
+    /** Grid layout or grid appearance settings. */
     public val grid: SemanticGrid? = None,
+    /** Callback that changes expanded state and returns the accessibility action result. */
     public val setExpanded: ((ViewKey, Boolean) -> SemanticActionResult)? = None,
+    /** Callback that applies an accessible checked-state action. */
     public val setChecked: ((ViewKey, Boolean) -> SemanticActionResult)? = None
 )
 
@@ -42,7 +50,14 @@ private class LazySemanticSource(
     }
 }
 
-/** Data-only semantics for an existing drawing, such as a chart, without a lazy view tree. */
+/**
+ * Data-only semantics for an existing drawing, such as a chart, without a lazy view tree.
+ *
+ * @throws IllegalArgumentException If the handle belongs to a lazy element; use updateCollection for
+ *   lazy sources.
+ * @throws IllegalStateException If the resource is closed or its current state does not permit this
+ *   operation.
+ */
 public fun SemanticsHandle.updateDataCollection(
     snapshot: SemanticCollectionSnapshot,
     actions: SemanticCollectionActions = SemanticCollectionActions()
@@ -94,7 +109,15 @@ public fun SemanticsHandle.updateDataCollection(
     controller.changed()
 }
 
-/** Binds one lazy mount's data-level list without constructing any of its rows. */
+/**
+ * Binds one lazy mount's data-level list without constructing any of its rows.
+ *
+ * @throws IllegalArgumentException If the handle has no collection role or lazy element, source
+ *   differs from the mounted source, items describes another source, or viewport does not contain this
+ *   mount.
+ * @throws IllegalStateException If the resource is closed or its current state does not permit this
+ *   operation.
+ */
 public fun SemanticsHandle.updateCollection(
     source: ItemSource,
     items: ItemSemantics? = None,

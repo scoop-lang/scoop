@@ -2,13 +2,33 @@ package scoop.ui
 
 import scoop.surface.*
 
+/** Whether content is absent, entering, present, or exiting. */
 public enum PresencePhase {
-    Absent, Entering, Present, Exiting
+    /** Content is not present in the mounted tree. */
+    Absent,
+    /** Content is running its entrance transition. */
+    Entering,
+    /** Content is fully present. */
+    Present,
+    /** Content is running its exit transition before removal. */
+    Exiting
 }
 
-public struct PresenceOptions(val enter: AnimationSpec? = None, val exit: AnimationSpec? = None)
+/** Behavior and appearance settings for the presence. */
+public struct PresenceOptions(
+    /** Animation used when the content becomes present. */
+    val enter: AnimationSpec? = None,
+    /** Animation used before the content becomes absent. */
+    val exit: AnimationSpec? = None
+)
 
-public struct PresenceSnapshot(val phase: PresencePhase, val progress: Double)
+/** Immutable snapshot of the presence's current state. */
+public struct PresenceSnapshot(
+    /** Current lifecycle phase of the presence transition. */
+    val phase: PresencePhase,
+    /** Current progress value. */
+    val progress: Double
+)
 
 /** A finite presentation transition on the mount's existing animation timeline. */
 public class Presence internal constructor(
@@ -16,7 +36,7 @@ public class Presence internal constructor(
     initial: Boolean,
     private var options: PresenceOptions,
     private val changed: () -> Unit = {}
-): Closeable {
+) : Closeable {
     private val phaseState = state(PresencePhase.Absent)
     private val motion = scope.animation(0.0)
     private var desired = false
@@ -26,56 +46,46 @@ public class Presence internal constructor(
         update(initial, Some(options))
     }
 
-    public val isClosed: Boolean get() {
-        val mounted = scope.isMounted;
-        return closed || !mounted
-    }
+    /** Whether this resource has been closed. */
+    public val isClosed: Boolean
+        get() {
+            val mounted = scope.isMounted;
+            return closed || !mounted
+        }
+    /** Current lifecycle phase of the presence transition. */
     public val phase: PresencePhase get() = phaseState.value
+    /** Whether the content is present, including its entering and exiting transitions. */
     public val isPresent: Boolean get() = phase != PresencePhase.Absent
-    public val snapshot: PresenceSnapshot get() {
-        val current = phase
-        if (closed)
-            return PresenceSnapshot(PresencePhase.Absent, 0.0)
-        val value = motion.value
-        return PresenceSnapshot(
-            current,
-            if (value < 0.0)
-                0.0
-            else
-                if (value > 1.0)
-                    1.0
-                else
-                    value
-        )
-    }
+    /** Current immutable snapshot of the component's state. */
+    public val snapshot: PresenceSnapshot
+        get() {
+            val current = phase
+            if (closed) return PresenceSnapshot(PresencePhase.Absent, 0.0)
+            val value = motion.value
+            return PresenceSnapshot(
+                current,
+                if (value < 0.0) 0.0 else if (value > 1.0) 1.0 else value
+            )
+        }
+    /**
+     * Replaces the current input values used by this component or model.
+     *
+     * @throws IllegalStateException If presence is no longer mounted.
+     */
     public fun update(open: Boolean, options: PresenceOptions? = None) {
         checkOverlayMutation()
-        if (isClosed)
-            throw IllegalStateException(Some("presence is no longer mounted"))
+        if (isClosed) throw IllegalStateException(Some("presence is no longer mounted"))
         this.options = options ?: this.options
-        val end =
-            if (open)
-                PresencePhase.Present
-            else
-                PresencePhase.Absent
-        val value =
-            if (open)
-                1.0
-            else
-                0.0
-        val transition =
-            if (open)
-                this.options.enter
-            else
-                this.options.exit
+        val end = if (open) PresencePhase.Present else PresencePhase.Absent
+        val value = if (open) 1.0 else 0.0
+        val transition = if (open) this.options.enter else this.options.exit
         if (desired == open) {
             when (transition) {
-                case None -> if (
-                    phase == PresencePhase.Entering || phase == PresencePhase.Exiting
-                ) {
-                    motion.snapTo(value)
-                    setPhase(end)
-                }
+                case None ->
+                    if (phase == PresencePhase.Entering || phase == PresencePhase.Exiting) {
+                        motion.snapTo(value)
+                        setPhase(end)
+                    }
                 case Some(_) -> {}
             }
             return
@@ -84,23 +94,18 @@ public class Presence internal constructor(
         when (transition) {
             case Some(val spec) -> {
                 setPhase(
-                    if (open)
-                        PresencePhase.Entering
-                    else
-                        PresencePhase.Exiting
+                    if (open) PresencePhase.Entering else PresencePhase.Exiting
                 )
-                motion.animateTo(
-                    value,
-                    spec,
-                    onFinished =
-                        Some(
-                            {
-                                _ -> if (!closed)
-                                    setPhase(end)
-                            }
+                motion
+                    .animateTo(
+                        value,
+                        spec,
+                        onFinished = Some(
+                            { _ -> if (!closed) setPhase(end) }
                         )
-                )
+                    )
             }
+
             case None -> {
                 motion.snapTo(value)
                 setPhase(end)
@@ -108,30 +113,33 @@ public class Presence internal constructor(
         }
     }
     private fun setPhase(value: PresencePhase) {
-        if (phaseState.value == value)
-            return
+        if (phaseState.value == value) return
         phaseState.value = value
         changed()
     }
     internal fun finishImmediately() {
-        if (closed || phase == PresencePhase.Absent)
-            return
+        if (closed || phase == PresencePhase.Absent) return
         desired = false
-        if (motion.state != AnimationState.Closed)
-            motion.snapTo(0.0)
+        if (motion.state != AnimationState.Closed) motion.snapTo(0.0)
         prepareUi { setPhase(PresencePhase.Absent) }
     }
+    /**
+     * Releases this resource. Repeated calls after release have no effect.
+     *
+     * @throws IllegalStateException If the caller is not the resource's owning thread or cleanup
+     *   attempts a forbidden UI mutation.
+     */
     public override fun close() {
         scope.isMounted
         checkOverlayMutation()
-        if (closed)
-            return
+        if (closed) return
         closed = true
         phaseState.value = PresencePhase.Absent
         motion.close()
     }
 }
 
+/** Creates presence state that coordinates entering and exiting animations. */
 public fun ComponentScope.presence(
     open: Boolean = false,
     options: PresenceOptions = PresenceOptions()

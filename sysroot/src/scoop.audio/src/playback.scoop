@@ -5,7 +5,15 @@ public class AudioClip internal constructor(private val output: AudioOutput, poi
     Closeable {
     private var handle: Ptr<Unit>? = Some(pointer)
 
-    /** Starts at frame zero with an independent cursor and a linear gain from zero to one. */
+    /**
+     * Starts at frame zero with an independent cursor and a linear gain from zero to one.
+     *
+     * @param volume Linear gain from 0.0 to 1.0; 0.0 is silent.
+     * @throws IllegalArgumentException If volume is non-finite or outside 0.0..1.0.
+     * @throws IllegalStateException If the clip or output is closed, or the caller is not the output's
+     *   creating thread.
+     * @throws AudioException If playback cannot start or the device has failed.
+     */
     public fun play(volume: Double = 1.0): AudioPlayback {
         output.checkThread()
         val clip = handle ?: throw IllegalStateException(Some("audio clip is closed"))
@@ -14,7 +22,11 @@ public class AudioClip internal constructor(private val output: AudioOutput, poi
         return output.play(clip, volume)
     }
 
-    /** Releases this clip's reference. Existing playbacks keep their samples. */
+    /**
+     * Releases this clip's reference. Existing playbacks keep their samples.
+     *
+     * @throws IllegalStateException If the caller is not the output's creating thread.
+     */
     public override fun close() {
         output.checkThread()
         if (handle != None) {
@@ -39,17 +51,33 @@ public class AudioPlayback internal constructor(
 ) {
     private var handle: Ptr<Unit>? = Some(pointer)
 
-    /** Freezes this instance at its current position. */
+    /**
+     * Freezes this instance at its current position.
+     *
+     * @throws IllegalStateException If the caller is not the output's creating thread or an active
+     *   playback's output is closed.
+     * @throws AudioException If the playback device has failed.
+     */
     public fun pause() {
         setPaused(true)
     }
 
-    /** Continues a paused instance. An ended instance stays ended. */
+    /**
+     * Continues a paused instance. An ended instance stays ended.
+     *
+     * @throws IllegalStateException If the caller is not the output's creating thread or an active
+     *   playback's output is closed.
+     * @throws AudioException If the playback device has failed.
+     */
     public fun resume() {
         setPaused(false)
     }
 
-    /** Permanently ends this instance. May be called repeatedly. */
+    /**
+     * Permanently ends this instance. May be called repeatedly.
+     *
+     * @throws IllegalStateException If the caller is not the output's creating thread.
+     */
     public fun stop() {
         output.checkThread()
         release()

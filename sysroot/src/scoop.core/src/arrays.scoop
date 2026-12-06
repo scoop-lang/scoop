@@ -18,6 +18,9 @@ public class Array<T> : List<T> {
     /**
      * Reads the element at a zero-based index; out-of-range indices throw
      * [IndexOutOfBoundsException].
+     *
+     * @throws IndexOutOfBoundsException Reads the element at a zero-based index; out-of-range indices
+     *   throw [IndexOutOfBoundsException].
      */
     public override inline operator fun get(index: Long): T = arrayRead(index)
 
@@ -97,6 +100,9 @@ public class MutableArray<T> : List<T>, IndexSet<Long, T> {
     /**
      * Reads the element at a zero-based index; out-of-range indices throw
      * [IndexOutOfBoundsException].
+     *
+     * @throws IndexOutOfBoundsException Reads the element at a zero-based index; out-of-range indices
+     *   throw [IndexOutOfBoundsException].
      */
     public override inline operator fun get(index: Long): T = arrayRead(index)
 
@@ -105,6 +111,9 @@ public class MutableArray<T> : List<T>, IndexSet<Long, T> {
 
     /**
      * Replaces an existing element; out-of-range indices throw [IndexOutOfBoundsException].
+     *
+     * @throws IndexOutOfBoundsException Replaces an existing element; out-of-range indices throw
+     *   [IndexOutOfBoundsException].
      */
     public override inline operator fun set(index: Long, value: T): Unit = arrayWrite(index, value)
 

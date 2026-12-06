@@ -7,6 +7,11 @@ public fun multipartLimits(configure: MultipartLimitsBuilder.() -> Unit = {}): M
     return builder.snapshot()
 }
 
+/**
+ * Copies these values, applies configure, and returns the result.
+ *
+ * @throws Throwable If configure throws.
+ */
 public fun MultipartLimits.copy(
     configure: MultipartLimitsBuilder.() -> Unit = {}
 ): MultipartLimits {
@@ -20,18 +25,23 @@ public fun MultipartLimits.copy(
     return builder.snapshot()
 }
 
+/** Mutable settings used to create or copy [MultipartLimits]. */
 public class MultipartLimitsBuilder internal constructor() {
+    /** Maximum bytes in a part's header block. */
     public var maxHeaderBytes: Long = 65536L
+    /** Maximum fields in one part. */
     public var maxFields: Long = 100L
+    /** Maximum parts in the message. */
     public var maxParts: Long = 1024L
+    /** Maximum permitted padding bytes on a boundary line. */
     public var maxBoundaryPaddingBytes: Long = 1024L
+    /** Maximum size of an emitted body-data chunk; must be positive. */
     public var dataChunkBytes: Long = 8192L
-    internal fun snapshot(): MultipartLimits =
-        MultipartLimits(
-            maxHeaderBytes,
-            maxFields,
-            maxParts,
-            maxBoundaryPaddingBytes,
-            dataChunkBytes
-        )
+    internal fun snapshot(): MultipartLimits = MultipartLimits(
+        maxHeaderBytes,
+        maxFields,
+        maxParts,
+        maxBoundaryPaddingBytes,
+        dataChunkBytes
+    )
 }

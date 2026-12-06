@@ -10,6 +10,11 @@ public class DropTarget internal constructor(
     private var accepts = true
     private var periodic = false
     private var entered = false
+    /**
+     * Whether this drag session or drop target has closed.
+     *
+     * @throws IllegalStateException If the caller is not the native application's owning thread.
+     */
     public val isClosed: Boolean
         get() {
             owner.application.checkThread();
@@ -17,6 +22,12 @@ public class DropTarget internal constructor(
         }
     internal val available: Boolean get() = !closed && accepts && owner.phase == WindowState.Open
     internal val wantsUpdates: Boolean get() = available && periodic
+    /**
+     * Callbacks that accept offers, receive payloads, and observe leaving this scene's drop target.
+     *
+     * @throws IllegalStateException If the caller is not the native application's owning thread.
+     * @throws scoop.window.WindowException If the window is no longer open.
+     */
     public var handlers: DropHandlers
         get() {
             checkOpen();
@@ -26,6 +37,12 @@ public class DropTarget internal constructor(
             checkOpen();
             callbacks = value
         }
+    /**
+     * Whether this target accepts offers from active contacts in the scene.
+     *
+     * @throws IllegalStateException If the caller is not the native application's owning thread.
+     * @throws scoop.window.WindowException If the window is no longer open.
+     */
     public var enabled: Boolean
         get() {
             checkOpen();
@@ -37,6 +54,12 @@ public class DropTarget internal constructor(
             if (!value) leave()
             owner.dragSession?.schedule()
         }
+    /**
+     * Whether the target requests repeated offers while the drag remains inside it.
+     *
+     * @throws IllegalStateException If the caller is not the native application's owning thread.
+     * @throws scoop.window.WindowException If the window is no longer open.
+     */
     public var periodicUpdates: Boolean
         get() {
             checkOpen();
@@ -61,6 +84,11 @@ public class DropTarget internal constructor(
         entered = false
         callbacks.leave()
     }
+    /**
+     * Releases this attachment or native resource once; repeated calls have no effect.
+     *
+     * @throws IllegalStateException If the caller is not the native application's owning thread.
+     */
     public override fun close() {
         owner.application.checkThread()
         if (closed) return
@@ -71,6 +99,13 @@ public class DropTarget internal constructor(
     }
 }
 
+/**
+ * Registers the scene's local drop target; only one target can be active for a window.
+ *
+ * @throws IllegalStateException If the caller is not the native application's owning thread or another
+ *   target or drag is already active.
+ * @throws scoop.window.WindowException If the window is no longer open.
+ */
 public fun Window.registerDropTarget(handlers: DropHandlers): DropTarget {
     owner.requireOpen()
     when (owner.dropTarget) {

@@ -7,7 +7,16 @@ import scoop.surface.Easing
 import scoop.time.Duration
 import scoop.ui.style.*
 
-/** WinUI 3 resource colors, control geometry and interaction states. */
+/**
+ * WinUI 3 resource colors, control geometry and interaction states.
+ *
+ * ```scoop
+ * import scoop.ui.style.ThemeMode
+ * import scoop.ui.style.fluent.fluentTheme
+ *
+ * val theme = fluentTheme(ThemeMode.Dark)
+ * ```
+ */
 public fun fluentTheme(
     mode: ThemeMode = ThemeMode.Light,
     palette: ThemePalette? = None,
@@ -321,6 +330,7 @@ private fun fluentTween(milliseconds: Long): AnimationSpec? = Some(
         )
 )
 
+/** Keeps the three quiet edges uniform while allowing the bottom interaction indicator to use a separate color and thickness. */
 private fun fluentBottomBorder(edge: Color, bottom: Color, width: Double = 1.0): Border = Border
     .Physical(
         BorderEdges(

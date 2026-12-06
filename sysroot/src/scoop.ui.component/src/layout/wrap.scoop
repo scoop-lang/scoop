@@ -3,9 +3,17 @@ package scoop.ui.component
 import scoop.graphics.*
 import scoop.ui.*
 
+/**
+ * Input values for the wrap component.
+ *
+ * @throws IllegalArgumentException If lineSpacing is negative or not finite.
+ */
 public class WrapProps public constructor(
+    /** Axis used for layout or scrolling. */
     public val axis: FlexAxis,
+    /** Layout settings or the most recent layout result. */
     public val layout: LinearProps,
+    /** Extra space between lines, in logical units. */
     public val lineSpacing: Double = 0.0
 ) {
     init {
@@ -13,11 +21,22 @@ public class WrapProps public constructor(
     }
 }
 
+/** Mutable options used by [wrap]'s configuration block. */
 public class WrapBuilder internal constructor() : LinearBuilder() {
+    /** Axis used for layout or scrolling. */
     public var axis: FlexAxis = FlexAxis.Horizontal
+    /** Extra space between lines, in logical units. */
     public var lineSpacing: Double = 0.0
 }
 
+/**
+ * Creates a wrap view.
+ *
+ * @param configure Changes applied to the builder before the result is created.
+ * @throws Throwable If configure throws.
+ * @throws IllegalArgumentException If the resulting values do not meet the construction requirements
+ *   of [scoop.ui.component.WrapProps].
+ */
 public fun wrap(configure: WrapBuilder.() -> Unit = {}): View = makeWrap(configure)
 
 internal fun makeWrap(configure: WrapBuilder.() -> Unit): View {
@@ -30,10 +49,12 @@ internal fun makeWrap(configure: WrapBuilder.() -> Unit): View {
     )
 }
 
+/** Container that moves overflowing children onto additional lines. */
 public class Wrap public constructor(
     private val props: Props<WrapProps>,
     scope: ComponentScope
 ) : Component(scope) {
+    /** Describes the component's current view. */
     public override fun render(): View = element(
         props.value,
         { input, mount -> WrapInk(input, scope = mount) },

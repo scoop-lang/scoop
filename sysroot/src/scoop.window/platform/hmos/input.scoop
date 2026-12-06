@@ -4,15 +4,25 @@ import scoop.window.*
 
 /** The actual ArkTS KeyEvent after the input method has had a chance to consume it. */
 public struct HarmonyKeyInput(
+    /** Native key code; dispatchKey accepts values no greater than Int.MAX_VALUE. */
     val keyCode: UInt,
+    /** Whether the native key event is a press rather than a release. */
     val pressed: Boolean,
+    /** Reported Unicode scalar, or zero when no character is supplied. */
     val unicode: UInt = 0u,
+    /** Whether Shift is active. */
     val shift: Boolean = false,
+    /** Whether Control is active. */
     val control: Boolean = false,
+    /** Whether Alt is active. */
     val alt: Boolean = false,
+    /** Whether the platform's system modifier is active. */
     val superKey: Boolean = false,
+    /** Whether Caps Lock is active. */
     val capsLock: Boolean = false,
+    /** Whether Num Lock is active. */
     val numLock: Boolean = false,
+    /** Whether Scroll Lock is active. */
     val scrollLock: Boolean = false
 )
 

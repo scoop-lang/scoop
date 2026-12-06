@@ -5,10 +5,17 @@ import scoop.surface.InputArea
 import scoop.time.Duration
 import scoop.window.ContactState
 
-/** Direct contact holds leave ordinary taps available until recognition succeeds. */
+/**
+ * Direct contact holds leave ordinary taps available until recognition succeeds.
+ *
+ * @throws IllegalArgumentException If delay is negative or threshold is negative or not finite.
+ */
 public class LongPressOptions public constructor(
+    /** Whether the control accepts user input. */
     public val enabled: Boolean = true,
+    /** Duration a contact must remain pressed before a long press begins. */
     public val delay: Duration = Duration.milliseconds(500L),
+    /** Movement threshold used by this recognizer, in logical units. */
     public val threshold: Double = 8.0
 ) {
     init {
@@ -21,55 +28,73 @@ public class LongPressOptions public constructor(
 }
 
 /** The latest real contact is paired with its current Accepted local position. */
-public struct LongPressSample(val contact: ContactState, val position: Point)
+public struct LongPressSample(
+    /** Contact whose held press is being recognized. */
+    val contact: ContactState,
+    /** Preferred placement of this element. */
+    val position: Point
+)
 
+/** Recognizer that turns a held contact into a long-press action. */
 public class LongPress internal constructor(
     scope: ComponentScope,
     private val area: InputArea,
     initial: LongPressOptions,
     onLongPress: (LongPressSample) -> Unit
-): Closeable {
+) : Closeable {
     private var receive = onLongPress
     private var closed = false
-    private val press =
-        ContactPress(
-            scope,
-            area,
-            initial.enabled,
-            initial.threshold,
-            Some(initial.delay),
-            false,
-            None,
-            { true },
-            None,
-            { value -> receive(LongPressSample(value.contact, value.position)) }
-        )
+    private val press = ContactPress(
+        scope,
+        area,
+        initial.enabled,
+        initial.threshold,
+        Some(initial.delay),
+        false,
+        None,
+        { true },
+        None,
+        { value -> receive(LongPressSample(value.contact, value.position)) }
+    )
 
-    public val isClosed: Boolean get() {
-        area.isClosed
-        return closed
-    }
+    /** Whether this resource has been closed. */
+    public val isClosed: Boolean
+        get() {
+            area.isClosed
+            return closed
+        }
 
+    /**
+     * Replaces the current input values used by this component or model.
+     *
+     * @throws IllegalArgumentException If long press behavior is closed.
+     */
     public fun update(value: LongPressOptions, onLongPress: (LongPressSample) -> Unit) {
         requireUi(!closed && !area.isClosed, "long press behavior is closed")
         receive = onLongPress
         press.update(value.enabled, value.threshold, Some(value.delay), false, None)
     }
 
+    /** Cancels the current pending request, edit, or drag. */
     public fun cancel() {
         area.isClosed
         press.cancel()
     }
 
+    /** Releases this resource. Repeated calls after release have no effect. */
     public override fun close() {
         area.isClosed
-        if (closed)
-            return
+        if (closed) return
         closed = true
         press.close()
     }
 }
 
+/**
+ * Registers a long-press recognizer owned by this component scope.
+ *
+ * @throws IllegalArgumentException If the interaction area is closed or does not belong to this mount.
+ */
 public fun ComponentScope.longPress(
     area: InputArea,
     options: LongPressOptions = LongPressOptions(),

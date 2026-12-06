@@ -7,7 +7,16 @@ import scoop.surface.Easing
 import scoop.time.Duration
 import scoop.ui.style.*
 
-/** Material Design 3 colors, pill buttons and independent circular marker state layers. */
+/**
+ * Material Design 3 colors, pill buttons and independent circular marker state layers.
+ *
+ * ```scoop
+ * import scoop.ui.style.ThemeMode
+ * import scoop.ui.style.material.materialTheme
+ *
+ * val theme = materialTheme(ThemeMode.Dark)
+ * ```
+ */
 public fun materialTheme(
     mode: ThemeMode = ThemeMode.Light,
     palette: ThemePalette? = None,

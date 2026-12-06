@@ -11,11 +11,11 @@ public enum AssertionValue {
     /**
      * The operand's successfully rendered text.
      */
-    Text(String),
+    Text(/** Text stored in this variant. */ String),
     /**
      * Rendering itself threw an exception, retained here without replacing the assertion failure.
      */
-    RenderingFailed(Throwable)
+    RenderingFailed(/** Original throwable raised during formatting or execution. */ Throwable)
 }
 
 /**
@@ -75,6 +75,8 @@ internal fun comparisonFailure(
 
 /**
  * Always throws [AssertionFailure] with the optional message and caller location.
+ *
+ * @throws scoop.test.AssertionFailure If the assertion does not hold.
  */
 public fun fail(
     message: String? = None,

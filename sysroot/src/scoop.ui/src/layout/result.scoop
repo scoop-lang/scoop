@@ -4,7 +4,9 @@ import scoop.graphics.Point
 
 /** Immutable layout data; returning it transfers its disposal to the mounted layout. */
 public class LayoutResult<L> public constructor(
+    /** Measured size, baselines, and optional overlay anchor of the element. */
     public val metrics: LayoutMetrics,
+    /** Data displayed by this component. */
     public val data: L,
     dispose: () -> Unit = {}
 ) {

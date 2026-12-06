@@ -12,50 +12,44 @@ import scoop.time.Duration
 public class AsyncHttp1Writer internal constructor(
     private val state: H1State,
     private val body: H1Output
-)
-: AsyncByteSink, AsyncCloseable {
+) : AsyncByteSink, AsyncCloseable {
     /**
      * Whether the output message was finished successfully.
      */
     public val isComplete: Boolean get() = state.lock.withLock { body.life.completed }
 
     private fun requireActive() {
-        if (body.life.disposed)
-            throw IoClosedException()
+        if (body.life.disposed) throw IoClosedException()
         if (body.life.completed || !present(state.outgoing) || state.outgoing!! !== body)
             throw IllegalStateException(Some("this is not the active HTTP/1 output body"))
     }
 
     /**
      * Writes body bytes according to the selected framing, allowing short progress.
+     *
+     * @throws Throwable If the job has been cancelled; its saved cancellation reason is rethrown.
      */
     public override suspend fun writeFrom(buffer: NativeByteBuffer, count: Long): Long {
-        val operation =
-            beginH1Operation<Http1BodyChunk>(
-                state,
-                false,
+        val operation = beginH1Operation<Http1BodyChunk>(
+            state,
+            false,
+            {
+                requireActive()
+                httpCount(count, buffer.readableBytes)
+                @Unsafe
                 {
-                    requireActive()
-                    httpCount(count, buffer.readableBytes)
-                    @Unsafe
-                    {
-                        val chunk =
-                            if (count == 0L)
-                                state.encoder.prepareBody(count)
-                            else
-                                buffer.withReadableBytes {
-                                    _,
-                                    _ -> state.encoder.prepareBody(count)
-                                }
-                        return@beginH1Operation chunk
-                    }
-                },
-                body.writeIdle
-            )
+                    val chunk = if (count == 0L)
+                        state.encoder.prepareBody(count)
+                    else
+                        buffer.withReadableBytes { _, _ -> state.encoder.prepareBody(count) }
+                    return@beginH1Operation chunk
+                }
+            },
+            body.writeIdle
+        )
         try {
             operation.job.ensureActive()
-            if (count != 0L)
-                writeH1Body(state, operation.prepared, buffer, count)
+            if (count != 0L) writeH1Body(state, operation.prepared, buffer, count)
         } catch (error: Throwable) {
             failH1Operation(operation, error)
         }
@@ -65,18 +59,16 @@ public class AsyncHttp1Writer internal constructor(
 
     /**
      * Drains accepted output and flushes the transport without ending the body.
+     *
+     * @throws Throwable If the job has been cancelled; its saved cancellation reason is rethrown.
      */
     public override suspend fun flush() {
-        val operation =
-            beginH1Operation<Unit>(
-                state,
-                false,
-                {
-                    if (!body.life.completed)
-                        requireActive()
-                },
-                body.writeIdle
-            )
+        val operation = beginH1Operation<Unit>(
+            state,
+            false,
+            { if (!body.life.completed) requireActive() },
+            body.writeIdle
+        )
         try {
             operation.job.ensureActive()
             flushH1Transport(state)
@@ -88,18 +80,19 @@ public class AsyncHttp1Writer internal constructor(
 
     /**
      * Finishes the selected body framing and sends allowed trailers, then completes this writer.
+     *
+     * @throws Throwable If the job has been cancelled; its saved cancellation reason is rethrown.
      */
     public suspend fun finish(trailers: List<HttpField> = ArrayList<HttpField>()) {
-        val operation =
-            beginH1Operation<Array<Byte>>(
-                state,
-                false,
-                {
-                    requireActive()
-                    state.encoder.finish(trailers)
-                },
-                body.writeIdle
-            )
+        val operation = beginH1Operation<Array<Byte>>(
+            state,
+            false,
+            {
+                requireActive()
+                state.encoder.finish(trailers)
+            },
+            body.writeIdle
+        )
         try {
             operation.job.ensureActive()
             writeH1Wire(state, operation.prepared)
@@ -117,8 +110,9 @@ public class AsyncHttp1Writer internal constructor(
      */
     public override suspend fun close() {
         httpJob(state.loop, false)
-        val incomplete =
-            state.lock.withLock {
+        val incomplete = state
+            .lock
+            .withLock {
                 if (body.life.disposed)
                     false
                 else {
@@ -126,14 +120,14 @@ public class AsyncHttp1Writer internal constructor(
                     !body.life.completed
                 }
             }
-        if (incomplete)
-            closeH1(state)
+        if (incomplete) closeH1(state)
     }
 }
 
 internal fun completeH1Output(state: H1State, body: H1Output) {
-    val listener =
-        state.lock.withLock {
+    val listener = state
+        .lock
+        .withLock {
             body.life.completed = true
             state.outgoing = None
             if (body.finalResponse) {
@@ -143,13 +137,13 @@ internal fun completeH1Output(state: H1State, body: H1Output) {
             }
             completeH1BodyLocked(body.life)
         }
-    if (present(listener))
-        listener!!.dispose()
+    if (present(listener)) listener!!.dispose()
 }
 
 internal suspend fun closeAfterH1Output(state: H1State, body: H1Output) {
-    val closing =
-        state.lock.withLock {
+    val closing = state
+        .lock
+        .withLock {
             state.closeAfterOutput ||
                 (
                     state.encoder.role ==
@@ -163,15 +157,12 @@ internal suspend fun closeAfterH1Output(state: H1State, body: H1Output) {
                         closeAfterH1InputLocked(state, body.request!!.body)
                 )
         }
-    if (closing)
-        closeH1(state)
+    if (closing) closeH1(state)
 }
 
 internal fun requireH1Output(state: H1State, role: HttpRole) {
-    if (state.closeAfterOutput)
-        throw IoClosedException()
-    if (state.encoder.role != role)
-        throw IllegalStateException(Some("wrong HTTP/1 send role"))
+    if (state.closeAfterOutput) throw IoClosedException()
+    if (state.encoder.role != role) throw IllegalStateException(Some("wrong HTTP/1 send role"))
     if (present(state.outgoing))
         throw IllegalStateException(Some("previous HTTP/1 output body is not complete"))
 }
@@ -182,31 +173,29 @@ internal suspend fun sendH1Request(
     framing: Http1BodyFraming,
     writeIdle: Duration?
 ): AsyncHttp1Writer {
-    val operation =
-        beginH1Operation<(H1Output, Array<Byte>)>(
-            state,
-            false,
-            {
-                requireH1Output(state, HttpRole.Client)
-                val bytes = state.encoder.beginRequest(head, framing)
-                state.decoder.expectResponse(head.method)
-                state.clientPending += 1L
-                val body = H1Output(false, writeIdle = writeIdle)
-                state.outgoing = Some(body)
-                (body, bytes)
-            },
-            writeIdle
-        )
-    val writer =
-        try {
-            operation.job.ensureActive()
-            val(body, bytes) = operation.prepared
-            writeH1Wire(state, bytes)
-            listenH1Body(state, body.life, httpJob(state.loop, true))
-            AsyncHttp1Writer(state, body)
-        } catch (error: Throwable) {
-            failH1Operation(operation, error)
-        }
+    val operation = beginH1Operation<(H1Output, Array<Byte>)>(
+        state,
+        false,
+        {
+            requireH1Output(state, HttpRole.Client)
+            val bytes = state.encoder.beginRequest(head, framing)
+            state.decoder.expectResponse(head.method)
+            state.clientPending += 1L
+            val body = H1Output(false, writeIdle = writeIdle)
+            state.outgoing = Some(body)
+            (body, bytes)
+        },
+        writeIdle
+    )
+    val writer = try {
+        operation.job.ensureActive()
+        val(body, bytes) = operation.prepared
+        writeH1Wire(state, bytes)
+        listenH1Body(state, body.life, httpJob(state.loop, true))
+        AsyncHttp1Writer(state, body)
+    } catch (error: Throwable) {
+        failH1Operation(operation, error)
+    }
     endH1Operation(operation)
     return writer
 }
@@ -217,33 +206,33 @@ internal suspend fun sendH1Response(
     framing: Http1BodyFraming,
     writeIdle: Duration?
 ): AsyncHttp1Writer {
-    val operation =
-        beginH1Operation<(H1Output, Array<Byte>)>(
-            state,
-            false,
-            {
-                requireH1Output(state, HttpRole.Server)
-                val request =
-                    state.requests.firstOrNone() ?:
-                        throw IllegalStateException(Some("no HTTP/1 request to answer"))
-                val bytes = state.encoder.beginResponse(head, request.method, framing)
-                val body =
-                    H1Output(head.status >= 200U || head.status == 101U, Some(request), writeIdle)
-                state.outgoing = Some(body)
-                (body, bytes)
-            },
-            writeIdle
-        )
-    val writer =
-        try {
-            operation.job.ensureActive()
-            val(body, bytes) = operation.prepared
-            writeH1Wire(state, bytes)
-            listenH1Body(state, body.life, httpJob(state.loop, true))
-            AsyncHttp1Writer(state, body)
-        } catch (error: Throwable) {
-            failH1Operation(operation, error)
-        }
+    val operation = beginH1Operation<(H1Output, Array<Byte>)>(
+        state,
+        false,
+        {
+            requireH1Output(state, HttpRole.Server)
+            val request = state.requests.firstOrNone() ?:
+                throw IllegalStateException(Some("no HTTP/1 request to answer"))
+            val bytes = state.encoder.beginResponse(head, request.method, framing)
+            val body = H1Output(
+                head.status >= 200U || head.status == 101U,
+                Some(request),
+                writeIdle
+            )
+            state.outgoing = Some(body)
+            (body, bytes)
+        },
+        writeIdle
+    )
+    val writer = try {
+        operation.job.ensureActive()
+        val(body, bytes) = operation.prepared
+        writeH1Wire(state, bytes)
+        listenH1Body(state, body.life, httpJob(state.loop, true))
+        AsyncHttp1Writer(state, body)
+    } catch (error: Throwable) {
+        failH1Operation(operation, error)
+    }
     endH1Operation(operation)
     return writer
 }

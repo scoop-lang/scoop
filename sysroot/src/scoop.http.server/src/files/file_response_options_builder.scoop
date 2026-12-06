@@ -13,6 +13,11 @@ public fun fileResponseOptions(
     return builder.snapshot()
 }
 
+/**
+ * Copies these values, applies configure, and returns the result.
+ *
+ * @throws Throwable If configure throws.
+ */
 public fun FileResponseOptions.copy(
     configure: FileResponseOptionsBuilder.() -> Unit = {}
 ): FileResponseOptions {
@@ -26,18 +31,23 @@ public fun FileResponseOptions.copy(
     return builder.snapshot()
 }
 
+/** Mutable settings used to create or copy [FileResponseOptions]. */
 public class FileResponseOptionsBuilder internal constructor() {
+    /** Explicit media type; None uses the resolved file's extension. */
     public var contentType: String? = None
+    /** An application-maintained tag for these exact representation bytes. */
     public var entityTag: HttpEntityTag? = None
+    /** Actual content coding of a pre-encoded file; None means identity. */
     public var contentEncoding: String? = None
+    /** Whether the application guarantees Last-Modified is a strong validator. */
     public var lastModifiedIsStrong: Boolean = false
+    /** Maximum bytes read and copied per iteration. */
     public var bufferSize: Long = 8192L
-    internal fun snapshot(): FileResponseOptions =
-        FileResponseOptions(
-            contentType,
-            entityTag,
-            contentEncoding,
-            lastModifiedIsStrong,
-            bufferSize
-        )
+    internal fun snapshot(): FileResponseOptions = FileResponseOptions(
+        contentType,
+        entityTag,
+        contentEncoding,
+        lastModifiedIsStrong,
+        bufferSize
+    )
 }

@@ -38,6 +38,7 @@ static void barrier(void *unused) { (void)unused; }
 
 static void release_stream(DirectoryWatch *watch) {
     FSEventStreamInvalidate(watch->stream);
+    // Wait for queued callbacks before releasing the stream that owns their context.
     dispatch_sync_f(watch->queue, NULL, barrier);
     FSEventStreamRelease(watch->stream);
     watch->stream = NULL;

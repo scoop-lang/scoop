@@ -7,9 +7,13 @@ import scoop.time.Duration
  * Terminal dimensions in character cells and optional platform-reported pixel dimensions.
  */
 public struct TtySize(
+    /** Terminal width in character cells. */
     val columns: Long,
+    /** Terminal height in character cells. */
     val rows: Long,
+    /** Terminal width in pixels, when reported by the host. */
     val widthPixels: Long,
+    /** Terminal height in pixels, when reported by the host. */
     val heightPixels: Long
 )
 
@@ -20,11 +24,19 @@ public enum TtyRead {
     /**
      * The returned count of bytes appended to the input buffer.
      */
-    Bytes(val count: Long),
+    Bytes(
+        /** Number of application bytes transferred by this TLS step. */
+        val count: Long
+    ),
     /**
      * A new terminal size in columns and rows.
      */
-    Resize(val columns: Long, val rows: Long),
+    Resize(
+        /** Terminal width in character cells. */
+        val columns: Long,
+        /** Terminal height in character cells. */
+        val rows: Long
+    ),
     /**
      * Terminal input has ended.
      */

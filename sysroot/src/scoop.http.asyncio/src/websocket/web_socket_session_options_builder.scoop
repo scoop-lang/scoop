@@ -12,6 +12,11 @@ public fun webSocketSessionOptions(
     return builder.snapshot()
 }
 
+/**
+ * Copies these values, applies configure, and returns the result.
+ *
+ * @throws Throwable If configure throws.
+ */
 public fun WebSocketSessionOptions.copy(
     configure: WebSocketSessionOptionsBuilder.() -> Unit = {}
 ): WebSocketSessionOptions {
@@ -25,27 +30,40 @@ public fun WebSocketSessionOptions.copy(
     return builder.snapshot()
 }
 
+/** Mutable settings used to create or copy [WebSocketSessionOptions]. */
 public class WebSocketSessionOptionsBuilder internal constructor() {
+    /** Limits applied to incoming wire frames and messages. */
     public var incomingLimits: WebSocketFrameLimits = WebSocketFrameLimits()
+    /** The positive transport input buffer capacity. */
     public var inputBufferBytes: Long = 8192L
+    /** The positive maximum payload chunk used for streamed output frames. */
     public var outgoingFrameBytes: Long = 8192L
+    /** The deadline used by graceful close negotiation. */
     public var closeTimeout: Duration = Duration.seconds(5L)
     private var configuredMaxDecompressedMessageBytes: Long? = None
+    /**
+     * The separate limit on decoded message size; by default it follows the incoming wire-message
+     * limit.
+     */
     public var maxDecompressedMessageBytes: Long
-    get() = configuredMaxDecompressedMessageBytes ?: incomingLimits.maxMessageBytes
-    set(value) {
-        configuredMaxDecompressedMessageBytes = Some(value)
-    }
+        get() = configuredMaxDecompressedMessageBytes ?: incomingLimits.maxMessageBytes
+        set(value) {
+            configuredMaxDecompressedMessageBytes = Some(value)
+        }
 
+    /**
+     * Updates the incoming limits settings using configure.
+     *
+     * @throws Throwable If configure throws.
+     */
     public fun incomingLimits(configure: WebSocketFrameLimitsBuilder.() -> Unit): Unit {
         incomingLimits = incomingLimits.copy(configure)
     }
-    internal fun snapshot(): WebSocketSessionOptions =
-        WebSocketSessionOptions(
-            incomingLimits,
-            inputBufferBytes,
-            outgoingFrameBytes,
-            closeTimeout,
-            maxDecompressedMessageBytes
-        )
+    internal fun snapshot(): WebSocketSessionOptions = WebSocketSessionOptions(
+        incomingLimits,
+        inputBufferBytes,
+        outgoingFrameBytes,
+        closeTimeout,
+        maxDecompressedMessageBytes
+    )
 }

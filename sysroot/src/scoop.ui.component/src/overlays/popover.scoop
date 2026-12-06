@@ -9,6 +9,7 @@ import scoop.ui.style.*
 import scoop.window.accessibility.*
 import scoop.ui.component.column as popupColumn
 
+/** Anchored overlay opened by its trigger. */
 public class Popover public constructor(
     private val props: Props<PopoverProps>,
     scope: ComponentScope
@@ -19,6 +20,7 @@ public class Popover public constructor(
     private val themes = ThemeAccess(scope)
     private val titles = ActionTextStyle()
     private val descriptions = ActionTextStyle()
+    /** Starts the component's work when it is mounted. */
     public override fun onMount() {
         themes.mount(props.value.theme)
     }
@@ -43,6 +45,7 @@ public class Popover public constructor(
         else
             SemanticActionResult.Rejected
     }
+    /** Describes the component's current view. */
     public override fun render(): View {
         val inputs = props
         val input = inputs.value
@@ -199,6 +202,14 @@ public class Popover public constructor(
     }
 }
 
+/**
+ * Creates a popover view with caller-supplied content.
+ *
+ * @param configure Changes applied to the builder before the result is created.
+ * @throws Throwable If configure throws.
+ * @throws IllegalArgumentException If the resulting values do not meet the construction requirements
+ *   of [scoop.ui.component.PopoverProps].
+ */
 public fun popover(
     open: Binding<Boolean>,
     content: View,

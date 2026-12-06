@@ -4,7 +4,7 @@ package scoop.platform.system
  * An immutable snapshot of operating-system bytes. It can represent names that are not valid
  * UTF-8; decoding policy is explicit.
  */
-public class OsString private constructor(private val bytes: Array<Byte>): Equals<OsString>, Hash {
+public class OsString private constructor(private val bytes: Array<Byte>) : Equals<OsString>, Hash {
     /**
      * Returns an independent copy of the stored native bytes.
      */
@@ -13,6 +13,9 @@ public class OsString private constructor(private val bytes: Array<Byte>): Equal
     /**
      * Copies the UTF-16 code units represented by these UTF-8 or WTF-8 bytes, preserving unpaired
      * surrogates. Malformed or noncanonical encoding throws CharacterCodingException.
+     *
+     * @throws CharacterCodingException Malformed or noncanonical encoding throws
+     *   CharacterCodingException.
      */
     public fun toUtf16(): Array<UShort> = decodeOsUtf16(bytes)
 
@@ -34,8 +37,10 @@ public class OsString private constructor(private val bytes: Array<Byte>): Equal
     /**
      * Compares the exact stored byte sequences.
      */
-    public override operator fun equals(other: OsString): Boolean =
-        byteContentsEqual(bytes, other.bytes)
+    public override operator fun equals(other: OsString): Boolean = byteContentsEqual(
+        bytes,
+        other.bytes
+    )
     /**
      * Hashes the stored bytes consistently with equality.
      */
@@ -57,18 +62,17 @@ public class OsString private constructor(private val bytes: Array<Byte>): Equal
         /**
          * Copies arbitrary native bytes without requiring UTF-8.
          */
-        public fun fromByteArray(value: List<Byte>): OsString =
-            OsString(Array<Byte>(value.size) { index -> value[index] })
+        public fun fromByteArray(value: List<Byte>): OsString = OsString(
+            Array<Byte>(value.size) { index -> value[index] }
+        )
     }
 }
 
 internal fun byteContentsEqual(left: Array<Byte>, right: Array<Byte>): Boolean {
-    if (left.size != right.size)
-        return false
+    if (left.size != right.size) return false
     var index = 0L
     while (index < left.size) {
-        if (left[index] != right[index])
-            return false
+        if (left[index] != right[index]) return false
         index += 1L
     }
     return true

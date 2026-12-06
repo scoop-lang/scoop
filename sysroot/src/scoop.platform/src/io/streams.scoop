@@ -33,7 +33,9 @@ public interface ByteSink {
 /**
  * An exact-size read reached EOF before the requested byte count.
  */
-public class UnexpectedEofException public constructor() : Exception(Some("unexpected end of input"))
+public class UnexpectedEofException public constructor() :
+    Exception(Some("unexpected end of input"))
+
 /**
  * An exact-size write could not make progress.
  */
@@ -43,15 +45,29 @@ public class WriteZeroException public constructor() : Exception(Some("output ma
  * Reads into the selected writable buffer or array region, returning the actual byte count and
  * allowing short reads.
  */
-public fun ByteSource.readInto(buffer: NativeByteBuffer): Long = readInto(buffer, buffer.writableBytes)
+public fun ByteSource.readInto(buffer: NativeByteBuffer): Long = readInto(
+    buffer,
+    buffer.writableBytes
+)
+
 /**
  * Writes the selected readable buffer or array region, returning the accepted byte count and
  * allowing short writes.
  */
-public fun ByteSink.writeFrom(buffer: NativeByteBuffer): Long = writeFrom(buffer, buffer.readableBytes)
+public fun ByteSink.writeFrom(buffer: NativeByteBuffer): Long = writeFrom(
+    buffer,
+    buffer.readableBytes
+)
 
 /**
  * Reads exactly the requested count or throws UnexpectedEofException on premature EOF.
+ *
+ * @throws scoop.platform.io.UnexpectedEofException If input ends before the requested bytes have been
+ *   read.
+ * @throws IllegalArgumentException If count is negative.
+ * @throws IllegalStateException If the resource is closed or its current state does not permit this
+ *   operation.
+ * @throws IndexOutOfBoundsException If the requested index or range is outside the input.
  */
 public fun ByteSource.readFully(buffer: NativeByteBuffer, count: Long = buffer.writableBytes) {
     requireTransfer(count, buffer.writableBytes)
@@ -66,6 +82,13 @@ public fun ByteSource.readFully(buffer: NativeByteBuffer, count: Long = buffer.w
 
 /**
  * Writes exactly the requested count or throws WriteZeroException when the sink makes no progress.
+ *
+ * @throws scoop.platform.io.WriteZeroException If the output reports no progress while bytes remain to
+ *   be written.
+ * @throws IllegalArgumentException If count is negative.
+ * @throws IllegalStateException If the resource is closed or its current state does not permit this
+ *   operation.
+ * @throws IndexOutOfBoundsException If the requested index or range is outside the input.
  */
 public fun ByteSink.writeFully(buffer: NativeByteBuffer, count: Long = buffer.readableBytes) {
     requireTransfer(count, buffer.readableBytes)
@@ -81,70 +104,105 @@ public fun ByteSink.writeFully(buffer: NativeByteBuffer, count: Long = buffer.re
 /**
  * Copies input to a destination and returns actual bytes transferred. Byte-source copies borrow
  * both endpoints; path copies own their temporary handles and honor replaceExisting.
+ *
+ * @throws ArithmeticException If the calculated value or required size is outside the supported
+ *   numeric range.
+ * @throws IllegalStateException If the resource is closed or its current state does not permit this
+ *   operation.
  */
 public fun ByteSource.copyTo(destination: ByteSink, bufferSize: Long = 8192L): Long {
-    return newIoBuffer(bufferSize).use { buffer ->
-        var total = 0L
-        while (true) {
-            buffer.clear()
-            val count = readInto(buffer)
-            requireProgress(count, buffer.capacity)
-            if (count == 0L) break
-            if (count > Long.MAX_VALUE - total) throw ArithmeticException()
-            destination.writeFully(buffer, count)
-            total += count
+    return newIoBuffer(bufferSize)
+        .use { buffer ->
+            var total = 0L
+            while (true) {
+                buffer.clear()
+                val count = readInto(buffer)
+                requireProgress(count, buffer.capacity)
+                if (count == 0L) break
+                if (count > Long.MAX_VALUE - total) throw ArithmeticException()
+                destination.writeFully(buffer, count)
+                total += count
+            }
+            total
         }
-        total
-    }
 }
 
 /**
  * Collects all remaining input into an independent byte array. Path overloads open and close their
  * own file handle.
+ *
+ * @throws IllegalStateException If the resource is closed or its current state does not permit this
+ *   operation.
  */
 public fun ByteSource.readAllBytes(): Array<Byte> {
     val result = ByteArrayBuilder()
-    NativeByteBuffer.allocate(8192L).use { buffer ->
-        while (true) {
-            buffer.clear()
-            val count = readInto(buffer)
-            requireProgress(count, buffer.capacity)
-            if (count == 0L) break
-            result.append(buffer.readBytes(count))
+    NativeByteBuffer
+        .allocate(8192L)
+        .use { buffer ->
+            while (true) {
+                buffer.clear()
+                val count = readInto(buffer)
+                requireProgress(count, buffer.capacity)
+                if (count == 0L) break
+                result.append(buffer.readBytes(count))
+            }
         }
-    }
     return result.toByteArray()
 }
 
 /**
  * Reads into the selected writable buffer or array region, returning the actual byte count and
  * allowing short reads.
+ *
+ * @throws IllegalArgumentException If the requested count, offset, or capacity is negative.
+ * @throws IllegalStateException If the resource is closed or its current state does not permit this
+ *   operation.
+ * @throws IndexOutOfBoundsException If the requested index or range is outside the input.
  */
-public fun ByteSource.readInto(array: MutableArray<Byte>, offset: Long = 0L, count: Long = array.size - offset): Long {
+public fun ByteSource.readInto(
+    array: MutableArray<Byte>,
+    offset: Long = 0L,
+    count: Long = array.size - offset
+): Long {
     requireArrayTransfer(array.size, offset, count)
     if (count == 0L) return 0L
-    return NativeByteBuffer.allocate(count).use { buffer ->
-        val read = readInto(buffer, count)
-        requireProgress(read, count)
-        buffer.readInto(array, offset, read)
-        read
-    }
+    return NativeByteBuffer
+        .allocate(count)
+        .use { buffer ->
+            val read = readInto(buffer, count)
+            requireProgress(read, count)
+            buffer.readInto(array, offset, read)
+            read
+        }
 }
 
 /**
  * Writes the selected readable buffer or array region, returning the accepted byte count and
  * allowing short writes.
+ *
+ * @throws scoop.platform.io.WriteZeroException If the output reports no progress while bytes remain to
+ *   be written.
+ * @throws IllegalArgumentException If the requested count, offset, or capacity is negative.
+ * @throws IllegalStateException If the resource is closed or its current state does not permit this
+ *   operation.
+ * @throws IndexOutOfBoundsException If the requested index or range is outside the input.
  */
-public fun ByteSink.writeFrom(array: List<Byte>, offset: Long = 0L, count: Long = array.size - offset): Long {
+public fun ByteSink.writeFrom(
+    array: List<Byte>,
+    offset: Long = 0L,
+    count: Long = array.size - offset
+): Long {
     requireArrayTransfer(array.size, offset, count)
     if (count == 0L) return 0L
-    return NativeByteBuffer.allocate(count).use { buffer ->
-        buffer.writeBytes(array, offset, count)
-        val written = writeFrom(buffer, count)
-        requireProgress(written, count)
-        if (written == 0L) throw WriteZeroException()
-        written
-    }
+    return NativeByteBuffer
+        .allocate(count)
+        .use { buffer ->
+            buffer.writeBytes(array, offset, count)
+            val written = writeFrom(buffer, count)
+            requireProgress(written, count)
+            if (written == 0L) throw WriteZeroException()
+            written
+        }
 }
 
 /**
@@ -152,7 +210,12 @@ public fun ByteSink.writeFrom(array: List<Byte>, offset: Long = 0L, count: Long 
  * explicit append selection.
  */
 public fun ByteSink.writeAllBytes(bytes: List<Byte>) {
-    NativeByteBuffer.allocate(bytes.size).use { buffer -> buffer.writeBytes(bytes); writeFully(buffer) }
+    NativeByteBuffer
+        .allocate(bytes.size)
+        .use { buffer ->
+            buffer.writeBytes(bytes);
+            writeFully(buffer)
+        }
 }
 
 internal fun requireTransfer(count: Long, available: Long) {
@@ -177,12 +240,18 @@ internal fun newIoBuffer(capacity: Long): NativeByteBuffer {
 internal fun transferBytes(source: NativeByteBuffer, destination: NativeByteBuffer, count: Long) {
     if (count == 0L) return
     @Unsafe {
-        destination.withWritableBytes { output, _ ->
-            @Unsafe {
-                source.withReadableBytes { input, _ -> @Unsafe { nativeMemoryMove(output!!, input!!, count) } }
+        destination
+            .withWritableBytes { output, _ ->
+                @Unsafe {
+                    source
+                        .withReadableBytes { input, _ ->
+                            @Unsafe {
+                                nativeMemoryMove(output!!, input!!, count)
+                            }
+                        }
+                }
+                count
             }
-            count
-        }
     }
     source.skip(count)
 }

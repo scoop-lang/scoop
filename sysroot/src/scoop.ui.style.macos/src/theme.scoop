@@ -7,7 +7,16 @@ import scoop.surface.Easing
 import scoop.time.Duration
 import scoop.ui.style.*
 
-/** Sequoia Aqua controls; palette changes never opt into Liquid Glass or native chrome. */
+/**
+ * Sequoia Aqua controls; palette changes never opt into Liquid Glass or native chrome.
+ *
+ * ```scoop
+ * import scoop.ui.style.ThemeMode
+ * import scoop.ui.style.macos.macosTheme
+ *
+ * val theme = macosTheme(ThemeMode.Dark)
+ * ```
+ */
 public fun macosTheme(
     mode: ThemeMode = ThemeMode.Light,
     palette: ThemePalette? = None,

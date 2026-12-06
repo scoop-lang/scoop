@@ -5,40 +5,61 @@ import scoop.ui.LayoutDirection
 
 /** Positions either balanced caps or stable endpoint centers during thumb growth. */
 public enum SwitchThumbAlignment {
-    Balanced, Centered
+    /** Aligns content using balanced placement. */
+    Balanced,
+    /** Aligns content using centered placement. */
+    Centered
 }
 
-/** State colors and thumb growth used by the existing switch control. */
+/**
+ * State colors and thumb growth used by the existing switch control.
+ *
+ * @throws IllegalArgumentException If a hovered or pressed thumb scale component is negative or not
+ *   finite.
+ */
 public class SwitchAppearance public constructor(
+    /** Colors for the off track in normal, hovered, pressed, and disabled states. */
     public val offTrack: StateColors,
+    /** Colors for the on track in normal, hovered, pressed, and disabled states. */
     public val onTrack: StateColors,
+    /** Colors for the off border in normal, hovered, pressed, and disabled states. */
     public val offBorder: StateColors,
+    /** Colors for the on border in normal, hovered, pressed, and disabled states. */
     public val onBorder: StateColors,
+    /** Colors for the off thumb in normal, hovered, pressed, and disabled states. */
     public val offThumb: StateColors,
+    /** Colors for the on thumb in normal, hovered, pressed, and disabled states. */
     public val onThumb: StateColors,
+    /** Horizontal and vertical thumb scale while hovered. */
     public val hoveredThumbScale: Size = Size(1.0, 1.0),
+    /** Horizontal and vertical thumb scale while pressed. */
     public val pressedThumbScale: Size = Size(1.0, 1.0),
+    /** Placement of the switch thumb between its off and on positions. */
     public val thumbAlignment: SwitchThumbAlignment = SwitchThumbAlignment.Balanced
 ) {
     init {
         themeSize(hoveredThumbScale)
         themeSize(pressedThumbScale)
     }
+    /** Resolves the switch track color between its off and on states. */
     public fun trackColor(visual: InteractionVisual, progress: Double): Color = mixThemeColor(
         offTrack.resolve(visual),
         onTrack.resolve(visual),
         progress
     )
+    /** Resolves the switch border color between its off and on states. */
     public fun borderColor(visual: InteractionVisual, progress: Double): Color = mixThemeColor(
         offBorder.resolve(visual),
         onBorder.resolve(visual),
         progress
     )
+    /** Resolves the switch thumb color between its off and on states. */
     public fun thumbColor(visual: InteractionVisual, progress: Double): Color = mixThemeColor(
         offThumb.resolve(visual),
         onThumb.resolve(visual),
         progress
     )
+    /** Resolves the thumb scale from hover and press progress. */
     public fun thumbScale(visual: InteractionVisual): Size {
         if (!visual.enabled) return Size(1.0, 1.0)
         val hover = themeProgress(visual.hoverProgress, visual.hovered)

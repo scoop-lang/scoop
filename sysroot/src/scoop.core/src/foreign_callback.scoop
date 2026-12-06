@@ -41,7 +41,9 @@ public enum ForeignCallbackState {
  * context argument position.
  */
 public struct ForeignCallback<F>(
+    /** Native entry function of this callback. */
     val function: FunPtr<F>,
+    /** Native context passed to the callback's entry function. */
     val context: Ptr<Unit>
 )
 

@@ -20,6 +20,10 @@ internal struct Utf16Decoder(val order: ByteOrder, val phase: Utf16Phase)
 
 internal struct Utf32Decoder(val order: ByteOrder, val bytes: CodecBytes = CodecBytes())
 
+/**
+ * Carries an incomplete scalar between input chunks. An invalid continuation byte is replayed after
+ * the current decoding error is handled.
+ */
 internal fun decodeUtf8(state: Utf8Decoder, input: CodecInput): DecodeTurn {
     val byte = input.byte
     val ready = Decoder.Utf8(Utf8Decoder())

@@ -1,12 +1,16 @@
 package scoop.cli
 
 internal class CliTokens(
-    private val entries: Array<CliEntry>, private val positions: Array<Long>,
-    private val arguments: Array<String>, start: Long
+    private val entries: Array<CliEntry>,
+    private val positions: Array<Long>,
+    private val arguments: Array<String>,
+    start: Long
 ) {
     private var cursor: Long = start
     private var positional: Long = 0L
-    private val values: Array<ArrayList<CliOccurrence>> = Array<ArrayList<CliOccurrence>>(entries.size) { _ -> ArrayList<CliOccurrence>() }
+    private val values: Array<ArrayList<CliOccurrence>> = Array<ArrayList<CliOccurrence>>(
+        entries.size
+    ) { _ -> ArrayList<CliOccurrence>() }
 
     internal fun parse(): CliInputResult {
         var options = true
@@ -14,15 +18,28 @@ internal class CliTokens(
             val source = CliSource(cursor, arguments[cursor])
             val text = source.spelling
             cursor = cursor + 1L
-            if (options && text == "--") { options = false; continue }
+            if (options && text == "--") {
+                options = false;
+                continue
+            }
             if (options && optionToken(text)) {
-                val help = if (text.getCharAt(1L) == '-') { longOption(text, source) } else { shortOptions(text, source) }
-                if (help) { return CliInputResult.Help }
+                val help = if (text.getCharAt(1L) == '-') {
+                    longOption(text, source)
+                } else {
+                    shortOptions(text, source)
+                }
+                if (help) {
+                    return CliInputResult.Help
+                }
             } else {
-                if (positional == positions.size) { inputError("", Some(source), "extra positional argument") }
+                if (positional == positions.size) {
+                    inputError("", Some(source), "extra positional argument")
+                }
                 val index = positions[positional]
                 add(index, textInput(entries[index], text, source), source)
-                if (!isRepeated(entries[index].valueShape)) { positional = positional + 1L }
+                if (!isRepeated(entries[index].valueShape)) {
+                    positional = positional + 1L
+                }
             }
         }
         val fields = ArrayList<CliNamedField>()
@@ -30,7 +47,8 @@ internal class CliTokens(
             val items = values[index]
             if (items.size != 0L) {
                 val name = entries[index].sourceName
-                fields.add(CliNamedField(name, CliFieldValues(childPath("", name), items.toArray())))
+                fields
+                    .add(CliNamedField(name, CliFieldValues(childPath("", name), items.toArray())))
             }
         }
         return CliInputResult.Value(CliValues(fields.toArray()))
@@ -43,18 +61,29 @@ internal class CliTokens(
 
     private fun add(index: Long, value: CliOccurrence, source: CliSource) {
         if (!isRepeated(entries[index].valueShape) && values[index].size != 0L) {
-            inputError(childPath("", entries[index].sourceName), Some(source), "duplicate argument " + entries[index].sourceName)
+            inputError(
+                childPath("", entries[index].sourceName),
+                Some(source),
+                "duplicate argument " + entries[index].sourceName
+            )
         }
         values[index].add(value)
     }
 
     private fun takeValue(index: Long, attached: Option<String>, source: CliSource): CliOccurrence {
         when (attached) {
-            case Some(val text) -> { return textInput(entries[index], text, source) }
+            case Some(val text) -> {
+                return textInput(entries[index], text, source)
+            }
+
             case None -> {}
         }
         if (cursor == arguments.size || optionToken(arguments[cursor])) {
-            inputError(childPath("", entries[index].sourceName), Some(source), "missing option value")
+            inputError(
+                childPath("", entries[index].sourceName),
+                Some(source),
+                "missing option value"
+            )
         }
         val next = CliSource(cursor, arguments[cursor])
         cursor = cursor + 1L
@@ -63,42 +92,82 @@ internal class CliTokens(
 
     private fun longOption(text: String, source: CliSource): Boolean {
         var split = text.charLength
-        for (index in 2L until text.charLength) { if (text.getCharAt(index) == '=') { split = index; break } }
+        for (index in 2L until text.charLength) {
+            if (text.getCharAt(index) == '=') {
+                split = index;
+                break
+            }
+        }
         val name = text.slice(0L, split)
-        val attached = if (split == text.charLength) { None } else { Some(text.slice(split + 1L, text.charLength)) }
+        val attached = if (split == text.charLength) {
+            None
+        } else {
+            Some(text.slice(split + 1L, text.charLength))
+        }
         if (name == "--help") {
-            if (split != text.charLength) { inputError("", Some(source), "help does not accept a value") }
+            if (split != text.charLength) {
+                inputError("", Some(source), "help does not accept a value")
+            }
             return true
         }
         val selected = alias(name, source)
         when (entries[selected.index].role) {
             case CliRole.Flag -> {
-                if (split != text.charLength) { inputError(childPath("", entries[selected.index].sourceName), Some(source), "flag does not accept a value") }
-                add(selected.index, CliOccurrence(CliToken.Flag(!selected.negative), source), source)
+                if (split != text.charLength) {
+                    inputError(
+                        childPath("", entries[selected.index].sourceName),
+                        Some(source),
+                        "flag does not accept a value"
+                    )
+                }
+                add(
+                    selected.index,
+                    CliOccurrence(CliToken.Flag(!selected.negative), source),
+                    source
+                )
             }
+
             else -> add(selected.index, takeValue(selected.index, attached, source), source)
         }
         return false
     }
 
+    /** Walks grouped short flags until an option needs a value; the remaining token then belongs to that value. */
     private fun shortOptions(text: String, source: CliSource): Boolean {
         var index = 1L
         while (index < text.charLength) {
             val name = "-" + text.getCharAt(index).toString()
             index = index + 1L
             if (name == "-h") {
-                if (index < text.charLength && text.getCharAt(index) == '=') { inputError("", Some(source), "help does not accept a value") }
+                if (index < text.charLength && text.getCharAt(index) == '=') {
+                    inputError("", Some(source), "help does not accept a value")
+                }
                 return true
             }
             val selected = alias(name, source)
             when (entries[selected.index].role) {
                 case CliRole.Flag -> {
-                    if (index < text.charLength && text.getCharAt(index) == '=') { inputError(childPath("", entries[selected.index].sourceName), Some(source), "flag does not accept a value") }
-                    add(selected.index, CliOccurrence(CliToken.Flag(!selected.negative), source), source)
+                    if (index < text.charLength && text.getCharAt(index) == '=') {
+                        inputError(
+                            childPath("", entries[selected.index].sourceName),
+                            Some(source),
+                            "flag does not accept a value"
+                        )
+                    }
+                    add(
+                        selected.index,
+                        CliOccurrence(CliToken.Flag(!selected.negative), source),
+                        source
+                    )
                 }
+
                 else -> {
-                    val attached = if (index == text.charLength) { None } else {
-                        if (text.getCharAt(index) == '=') { index = index + 1L }
+                    val attached = if (index == text.charLength) {
+                        None
+                    } else {
+                        if (text.getCharAt(index) == '=') {
+                            index = index + 1L
+                        }
                         Some(text.slice(index, text.charLength))
                     }
                     add(selected.index, takeValue(selected.index, attached, source), source)

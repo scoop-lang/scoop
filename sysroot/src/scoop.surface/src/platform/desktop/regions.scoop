@@ -4,23 +4,40 @@ import scoop.graphics.*
 import scoop.graphics.native.*
 import scoop.window.*
 
+/** Kinds of window region content. */
 public enum WindowRegionKind {
-    Shape, Input, Hit(WindowHitRole)
+    /** Region used to define the native window's visible shape. */
+    Shape,
+    /** Built-in single-line text input. */
+    Input,
+    /** Region assigned a native window hit-test role. */
+    Hit(/** Native hit-test role assigned to the region. */ WindowHitRole)
 }
 
 /** Geometry comes from Accepted frames; eligibility can change independently. */
 public class WindowRegionHandle internal constructor(
     internal val owner: WindowRegionStore,
+    /** Kind of item, content, or visual treatment. */
     public val kind: WindowRegionKind,
     private val route: InputScope?
 ) : Closeable {
     internal var closed = false
     private var accepts = true
+    /**
+     * Whether this resource has been closed.
+     *
+     * @throws IllegalStateException If the caller is not the timeline or window's owning thread.
+     */
     public val isClosed: Boolean
         get() {
             owner.checkThread();
             return closed
         }
+    /**
+     * Whether the control accepts user input.
+     *
+     * @throws IllegalStateException If the caller is not the timeline or window's owning thread.
+     */
     public var enabled: Boolean
         get() {
             owner.checkThread();
@@ -38,6 +55,11 @@ public class WindowRegionHandle internal constructor(
         owner.checkOpen()
         if (closed) throw IllegalStateException(Some("window region is closed"))
     }
+    /**
+     * Releases this resource. Repeated calls after release have no effect.
+     *
+     * @throws IllegalStateException If the caller is not the timeline or window's owning thread.
+     */
     public override fun close() {
         owner.checkThread()
         if (closed) return

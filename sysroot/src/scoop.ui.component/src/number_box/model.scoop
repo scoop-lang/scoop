@@ -5,15 +5,28 @@ import scoop.text.*
 import scoop.ui.*
 import scoop.ui.text.TextEditorState
 
-/** Double numeric rules; integral mode does not add a wider integer representation. */
+/**
+ * Double numeric rules; integral mode does not add a wider integer representation.
+ *
+ * @throws IllegalArgumentException If a bound is not finite or bounds are reversed, a step is not a
+ *   finite positive value, or a bound or step is fractional in integers mode.
+ */
 public class NumberBoxOptions public constructor(
+    /** Lower bound of the allowed value range. */
     public val minimum: Double? = None,
+    /** Upper bound of the allowed value range. */
     public val maximum: Double? = None,
+    /** Distance between adjacent allowed values. */
     public val step: Double = 1.0,
+    /** Value increment for a large keyboard step. */
     public val largeStep: Double = 10.0,
+    /** Whether the user must supply a value. */
     public val required: Boolean = false,
+    /** Whether the edited number is restricted to integers. */
     public val integers: Boolean = false,
+    /** Callback that converts edited text into a value; None denotes invalid text. */
     public val parse: (String) -> Double? = { text -> text.toDoubleOrNone() },
+    /** Format used to turn the value into display text. */
     public val format: (Double) -> String = { value -> numberBoxText(value) }
 ) {
     init {
@@ -55,12 +68,16 @@ else
 
 /** The application owns the binding and the sole editing document. */
 public class NumberBoxState public constructor(
+    /** Binding to the control's value; edits update the bound state. */
     public val value: Binding<Double?>,
+    /** Behavior and appearance settings for this component. */
     public val options: NumberBoxOptions = NumberBoxOptions()
 ) {
+    /** Text editor state used by this component. */
     public val editor: TextEditorState = TextEditorState(text())
     private val problem = state<String?>(None)
     private var previous: Double? = value.value
+    /** Error text or content associated with this value. */
     public val error: String? get() = problem.value
 
     private fun text(): String = when (value.value) {
@@ -80,6 +97,7 @@ public class NumberBoxState public constructor(
     internal fun clearError() {
         if (problem.value != None) problem.value = None
     }
+    /** Restores this model to its initial state. */
     public fun reset(): Boolean {
         if (editor.isComposing) return false
         editor.replaceAll(text())
@@ -102,6 +120,7 @@ public class NumberBoxState public constructor(
         if (value.value != candidate) return fail("The value was not accepted.")
         return reset()
     }
+    /** Commits the current pending value. */
     public fun commit(): Boolean {
         if (editor.isComposing) return false
         val draft = editor.committedText.trim()
@@ -109,6 +128,11 @@ public class NumberBoxState public constructor(
         val candidate = options.parse(draft) ?: return fail("Enter a valid number.")
         return accept(Some(candidate))
     }
+    /**
+     * Changes the value by the requested number of steps.
+     *
+     * @throws IllegalArgumentException If direction is neither -1 nor 1.
+     */
     public fun stepBy(direction: Int, large: Boolean = false): Boolean {
         requireComponent(
             direction == -1 || direction == 1,

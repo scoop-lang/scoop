@@ -16,42 +16,70 @@ import scoop.window.InteractionPreferences
 private struct SceneCompletion(val node: MountedNode, val action: (FrameCompletion) -> Unit)
 
 /** Owns one root; closing it leaves the caller's native window intact. */
-public class UiWindow internal constructor(internal val root: UiRoot): Closeable {
+public class UiWindow internal constructor(internal val root: UiRoot) : Closeable {
+    /** Native window to which this UI is attached. */
     public val nativeWindow: Window get() = root.window
+    /**
+     * UI preference overrides; omitted values follow the platform.
+     *
+     * @throws IllegalArgumentException If semantic node was already placed this frame. If text scale
+     *   factor is invalid. If caret blink interval is negative.
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public var preferences: UiPreferences
-    get() {
-        checkOpen()
-        return root.preferences.options
-    }
-    set(value) {
-        checkOpen()
-        checkFocusMutation()
-        value.check()
-        root.surface.dispatch { root.preferences.replace(value) }
-    }
-    public val interactionPreferences: InteractionPreferences get() {
-        checkOpen()
-        return root.preferences.value
-    }
+        get() {
+            checkOpen()
+            return root.preferences.options
+        }
+        set(value) {
+            checkOpen()
+            checkFocusMutation()
+            value.check()
+            root.surface.dispatch { root.preferences.replace(value) }
+        }
+    /**
+     * Resolved platform settings used for input behavior.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
+    public val interactionPreferences: InteractionPreferences
+        get() {
+            checkOpen()
+            return root.preferences.value
+        }
+    /**
+     * Font collection used when a view does not supply its own collection.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public var defaultFonts: FontCollection
-    get() {
-        checkOpen();
-        return root.fonts.value
-    }
-    set(value) {
-        checkOpen()
-        root.fonts.replace(value)
-        root.requestFrame()
-    }
+        get() {
+            checkOpen();
+            return root.fonts.value
+        }
+        set(value) {
+            checkOpen()
+            root.fonts.replace(value)
+            root.requestFrame()
+        }
     private fun checkOpen() {
         root.checkThread()
-        if (!root.isOpen)
-            throw IllegalStateException(Some("UI root is closed"))
+        if (!root.isOpen) throw IllegalStateException(Some("UI root is closed"))
     }
-    public val isClosed: Boolean get() {
-        root.checkThread();
-        return root.closed
-    }
+    /**
+     * Whether this resource has been closed.
+     *
+     * @throws IllegalStateException If the caller is not the resource's owning thread.
+     */
+    public val isClosed: Boolean
+        get() {
+            root.checkThread();
+            return root.closed
+        }
+    /** Releases this resource. Repeated calls after release have no effect. */
     public override fun close() {
         root.requestClose()
     }
@@ -63,7 +91,7 @@ internal class UiRoot(
     private val initial: View,
     defaultFonts: FontCollection? = None,
     initialPreferences: UiPreferences = uiPreferences()
-): SurfaceContent, UiUpdateRoot {
+) : SurfaceContent, UiUpdateRoot {
     private var attached: SurfaceWindow? = None
     internal var node: MountedNode? = None
     val layouts = LayoutStore()
@@ -83,8 +111,8 @@ internal class UiRoot(
     override var pendingEnqueued = false
     override var isOpen = true
     var closed = false
-    val surface: SurfaceWindow get() =
-        attached ?: throw IllegalStateException(Some("UI root is not attached"))
+    val surface: SurfaceWindow
+        get() = attached ?: throw IllegalStateException(Some("UI root is not attached"))
 
     val preferences = RootPreferences(this, initialPreferences)
     val fonts = RootFonts(defaultFonts)
@@ -93,20 +121,19 @@ internal class UiRoot(
         host.checkThread()
     }
     fun requestFrame() {
-        if (isOpen && surface.state == SurfaceWindowState.Open)
-            surface.requestFrame()
+        if (isOpen && surface.state == SurfaceWindowState.Open) surface.requestFrame()
     }
     fun mount(value: SurfaceWindow) {
         attached = Some(value)
-        scrollCompletion =
-            Some(
-                value.input.addEventFinished {
-                    _ ->
+        scrollCompletion = Some(
+            value
+                .input
+                .addEventFinished { _ ->
                     val pending = scrollInput
                     scrollInput = None
                     pending?.cancel()
                 }
-            )
+        )
         val current = createNode(this, None, initial)
         node = Some(current)
         preferences.start()
@@ -116,8 +143,8 @@ internal class UiRoot(
         current.mountPending()
         semantics?.publish()
     }
-    private val acceptsUpdates: Boolean get() =
-        isOpen &&
+    private val acceptsUpdates: Boolean
+        get() = isOpen &&
             surface.state ==
             SurfaceWindowState.Open &&
             window.state !=
@@ -125,18 +152,15 @@ internal class UiRoot(
             window.state !=
             WindowState.Destroyed
     fun enqueue(value: MountedNode) {
-        if (!acceptsUpdates)
-            return
+        if (!acceptsUpdates) return
         pending.add(value)
         host.enqueue(this)
     }
     fun scheduleUpdate() {
-        if (acceptsUpdates)
-            host.enqueue(this)
+        if (acceptsUpdates) host.enqueue(this)
     }
     fun flush() {
-        if (!acceptsUpdates)
-            return
+        if (!acceptsUpdates) return
         val turn = UpdateTurn()
         val work = pending.toArray().sortedBy<MountedNode, Long> { value -> value.depth }
         pending.clear()
@@ -158,8 +182,7 @@ internal class UiRoot(
         surface.dispatch { flush() }
     }
     public override fun paint(frame: FrameContext) {
-        if (!isOpen)
-            return
+        if (!isOpen) return
         for (motion in scrollInertias.toArray())
             motion.advance()
         val current = node ?: throw IllegalStateException(Some("UI root has not mounted"))
@@ -175,21 +198,23 @@ internal class UiRoot(
             val insets = frame.safeAreaInsets
             val x = min(frame.size.width, insets.left)
             val y = min(frame.size.height, insets.top)
-            val extent = Size(max(0.0, frame.size.width - x - insets.right),
-                max(0.0, frame.size.height - y - insets.bottom))
+            val extent = Size(
+                max(0.0, frame.size.width - x - insets.right),
+                max(0.0, frame.size.height - y - insets.bottom)
+            )
             val bounds = Rect(x, y, extent.width, extent.height)
             val result = current.measure(Constraints.tight(extent), frame.time)
             layouts.select(result)
             semantics?.publish()
-            frame.withState { content ->
-                content.canvas.clipRect(bounds)
-                result.scene(content, Point(x, y))
-                overlays.paint(content, bounds)
-            }
+            frame
+                .withState { content ->
+                    content.canvas.clipRect(bounds)
+                    result.scene(content, Point(x, y))
+                    overlays.paint(content, bounds)
+                }
             success = true
         } catch (error: Throwable) {
-            if (!(error is UiLayoutEnded) || isOpen)
-                failure = Some(error)
+            if (!(error is UiLayoutEnded) || isOpen) failure = Some(error)
         }
         val completed = success
         failure = cleanupUi(failure) { layouts.finish(completed) }
@@ -201,24 +226,18 @@ internal class UiRoot(
         completions.add(SceneCompletion(node, action))
     }
     public override fun onFrameComplete(frame: FrameCompletion) {
-        if (isOpen)
-            focus.publishScene(frame)
-        if (isOpen)
-            overlays.complete(frame)
-        if (isOpen)
-            focus.complete(frame)
-        if (isOpen)
-            semantics?.complete(frame)
+        if (isOpen) focus.publishScene(frame)
+        if (isOpen) overlays.complete(frame)
+        if (isOpen) focus.complete(frame)
+        if (isOpen) semantics?.complete(frame)
         val work = completions.toArray()
         completions.clear()
         for (completion in work) {
-            if (isOpen && completion.node.active)
-                completion.action(frame)
+            if (isOpen && completion.node.active) completion.action(frame)
         }
     }
     fun stop() {
-        if (!isOpen)
-            return
+        if (!isOpen) return
         isOpen = false
         pending.clear()
         completions.clear()
@@ -243,12 +262,12 @@ internal class UiRoot(
     }
     fun requestClose() {
         checkThread()
-        if (!isOpen)
-            return
-        surface.dispatch {
-            stop()
-            host.retire(this)
-        }
+        if (!isOpen) return
+        surface
+            .dispatch {
+                stop()
+                host.retire(this)
+            }
     }
     fun closeSurface() {
         when (attached) {
@@ -258,8 +277,7 @@ internal class UiRoot(
     }
     public override fun close() {
         checkThread()
-        if (closed)
-            return
+        if (closed) return
         var failure = cleanupUi(None) { stop() }
         closed = true
         val current = node

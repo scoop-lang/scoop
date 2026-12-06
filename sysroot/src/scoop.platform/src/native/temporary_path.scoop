@@ -6,6 +6,8 @@ import scoop.platform.system.operatingSystem
 
 /**
  * Builds a temporary-file template from a parent path and validated prefix.
+ *
+ * @throws IllegalArgumentException If temporary path prefix is invalid.
  */
 public fun temporaryPathPattern(parent: Path, prefix: String): Path {
     requireTemporaryPrefix(prefix)
@@ -14,12 +16,11 @@ public fun temporaryPathPattern(parent: Path, prefix: String): Path {
 
 internal fun requireTemporaryPrefix(prefix: String) {
     for (byte in prefix.toByteArray()) {
-        if (
+        if (byte ==
+            0 ||
             byte ==
-                0 ||
-                byte ==
-                47 ||
-                (operatingSystem == OperatingSystem.Windows && (byte == 92 || byte == 58))
+            47 ||
+            (operatingSystem == OperatingSystem.Windows && (byte == 92 || byte == 58))
         )
             throw IllegalArgumentException(Some("invalid temporary path prefix"))
     }

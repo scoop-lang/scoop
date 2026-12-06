@@ -13,13 +13,21 @@ import scoop.ui.component.row as makeRow
 
 /** Non-interactive content for the owning disclosure's single activation target. */
 public class TriggerSpec public constructor(
+    /** Content displayed inside this element. */
     public val content: ButtonContent,
+    /** Whether the control accepts user input. */
     public val enabled: Boolean = true,
+    /** Indicator displayed for the current value or selection. */
     public val indicator: Boolean = true,
+    /** Visual treatment chosen for this component. */
     public val variant: ButtonVariant = ButtonVariant.Ghost,
+    /** Painting and geometry options for this component. */
     public val style: ButtonStyle? = None,
+    /** Keyboard focus and focus indicator options. */
     public val focus: FocusOptions = FocusOptions(),
+    /** Font collection used for text; None uses the collection supplied by the UI host. */
     public val fonts: FontCollection? = None,
+    /** Accessible naming and relationships; actual control behavior still determines its state. */
     public val semantics: ComponentSemantics = ComponentSemantics()
 )
 
@@ -33,57 +41,61 @@ internal fun disclosureTrigger(
     currentOpen: () -> Boolean,
     setOpen: (Boolean) -> SemanticActionResult,
     semantics: ComponentSemantics
-): View =
-    semanticButton(
-        ButtonProps(
-            ButtonContent.Resolved {
-                appearance ->
-                val content =
-                    when (input.content) {
-                        case Label(val label) -> ButtonContent.Label(
-                            LabelProps(
-                                label.text,
-                                disclosureFonts(label.fonts, disclosureFonts(input.fonts, fonts)),
-                                label.settings,
-                                label.inlines,
-                                label.theme,
-                                label.baseStyle,
-                                label.underline,
-                                label.semantics
+): View = semanticButton(
+    ButtonProps(
+        ButtonContent
+            .Resolved { appearance ->
+                val content = when (input.content) {
+                    case Label(val label) ->
+                        ButtonContent
+                            .Label(
+                                LabelProps(
+                                    label.text,
+                                    disclosureFonts(
+                                        label.fonts,
+                                        disclosureFonts(input.fonts, fonts)
+                                    ),
+                                    label.settings,
+                                    label.inlines,
+                                    label.theme,
+                                    label.baseStyle,
+                                    label.underline,
+                                    label.semantics
+                                )
                             )
-                        )
-                        else -> input.content
-                    }
+                    else -> input.content
+                }
                 makeRow {
                     this.item(actionContent(content, appearance)) { this.grow = 1.0 }
                     if (input.indicator)
-                        this.add(
-                            element(
-                                DisclosureArrowProps(
-                                    presence,
-                                    open,
-                                    appearance.iconSize,
-                                    appearance.text.color
-                                ),
-                                { current, mount -> DisclosureArrow(current, scope = mount) }
+                        this
+                            .add(
+                                element(
+                                    DisclosureArrowProps(
+                                        presence,
+                                        open,
+                                        appearance.iconSize,
+                                        appearance.text.color
+                                    ),
+                                    { current, mount -> DisclosureArrow(current, scope = mount) }
+                                )
                             )
-                        )
                     this.spacing = appearance.spacing
                     this.alignment = CrossAlignment.Center
                 }
             },
-            { setOpen(!currentOpen()) },
-            enabled && input.enabled,
-            input.style ?: buttonStyle { this.kind = SurfaceKind.Plain },
-            theme,
-            input.focus,
-            variant = input.variant,
-            semantics = semantics
-        ),
-        SemanticRole.Disclosure,
-        semantics.properties(enabled = enabled && input.enabled, expanded = Some(open)),
-        SemanticActions(invoke = Some { setOpen(!currentOpen()) }, setExpanded = Some(setOpen))
-    )
+        { setOpen(!currentOpen()) },
+        enabled && input.enabled,
+        input.style ?: buttonStyle { this.kind = SurfaceKind.Plain },
+        theme,
+        input.focus,
+        variant = input.variant,
+        semantics = semantics
+    ),
+    SemanticRole.Disclosure,
+    semantics.properties(enabled = enabled && input.enabled, expanded = Some(open)),
+    SemanticActions(invoke = Some { setOpen(!currentOpen()) }, setExpanded = Some(setOpen))
+)
 
 private class DisclosureArrowProps(
     val presence: Presence?,

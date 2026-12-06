@@ -4,7 +4,13 @@ import scoop.window.*
 import scoop.window.accessibility.native.NativeSemanticHitTest
 import scoop.window.accessibility.native.NativeSemanticTextGeometry
 
-/** Attaches before or after window configuration; closes before native destruction. */
+/**
+ * Attaches before or after window configuration; closes before native destruction.
+ *
+ * @throws IllegalStateException If window already has an accessibility provider.
+ * @throws scoop.window.WindowException If the native operation fails or the window, menu, or session
+ *   is unavailable.
+ */
 public fun Window.createAccessibilityProvider(): AccessibilityProvider {
     owner.requireOpen()
     when (owner.accessibility) {

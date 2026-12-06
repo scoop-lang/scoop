@@ -6,6 +6,9 @@ import scoop.graphics.Color
  * Composite a color pair onto an opaque sRGB canvas and reach the requested contrast.
  * Preserve a sufficient background; adjust it only when no foreground could meet the ratio.
  * Channels must be finite and the minimum must be between 1 and 21, inclusive.
+ *
+ * @throws IllegalArgumentException If minimum is not finite or is less than one, or a supplied color
+ *   is invalid.
  */
 public fun contrastThemeColors(pair: ColorPair, canvas: Color, minimum: Double = 7.0): ColorPair {
     requireStyle(

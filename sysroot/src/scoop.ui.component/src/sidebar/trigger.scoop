@@ -6,14 +6,21 @@ import scoop.icons.lucide.panelLeft
 import scoop.ui.*
 import scoop.ui.style.*
 
+/** Input values for the sidebar trigger component. */
 public class SidebarTriggerProps public constructor(
+    /** Binding to the open state; None lets the component keep its own open state. */
     public val open: Binding<Boolean>,
+    /** Button content and behavior used by this component. */
     public val button: ButtonProps,
+    /** Called when the component's open state changes. */
     public val onOpenChange: (Boolean) -> Unit = {}
 )
 
+/** Mutable options used by [sidebarTrigger]'s configuration block. */
 public class SidebarTriggerBuilder internal constructor() : ContentButtonBuilder() {
+    /** Content displayed inside this element. */
     public var content: View? = None
+    /** Called when the component's open state changes. */
     public var onOpenChange: (Boolean) -> Unit = {}
     init {
         variant = ButtonVariant.Ghost;
@@ -21,6 +28,12 @@ public class SidebarTriggerBuilder internal constructor() : ContentButtonBuilder
     }
 }
 
+/**
+ * Creates a sidebar trigger view.
+ *
+ * @param configure Changes applied to the builder before the result is created.
+ * @throws Throwable If configure throws.
+ */
 public fun sidebarTrigger(
     open: Binding<Boolean>,
     configure: SidebarTriggerBuilder.() -> Unit = {}
@@ -59,10 +72,12 @@ public fun sidebarTrigger(
     )
 }
 
+/** Button that expands or collapses a sidebar. */
 public class SidebarTrigger public constructor(
     private val props: Props<SidebarTriggerProps>,
     scope: ComponentScope
 ) : Component(scope) {
+    /** Describes the component's current view. */
     public override fun render(): View {
         val input = props.value;
         val b = input.button
@@ -90,6 +105,12 @@ public class SidebarTrigger public constructor(
     }
 }
 
+/**
+ * Creates a sidebar menu action view with caller-supplied content.
+ *
+ * @param configure Changes applied to the builder before the result is created.
+ * @throws Throwable If configure throws.
+ */
 public fun sidebarMenuAction(
     content: View,
     onClick: () -> Unit,
@@ -119,14 +140,17 @@ public fun sidebarMenuAction(
     )
 }
 
+/** Action displayed beside a sidebar menu item. */
 public class SidebarMenuAction public constructor(
     private val props: Props<ButtonProps>,
     scope: ComponentScope
 ) : Component(scope) {
     private val themes = ThemeAccess(scope)
+    /** Starts the component's work when it is mounted. */
     public override fun onMount() {
         themes.mount(props.value.theme)
     }
+    /** Describes the component's current view. */
     public override fun render(): View {
         val b = props.value;
         val theme = themes.read(b.theme)

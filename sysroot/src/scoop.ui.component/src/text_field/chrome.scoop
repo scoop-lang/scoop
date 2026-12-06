@@ -3,8 +3,12 @@ package scoop.ui.component
 import scoop.graphics.*
 import scoop.ui.style.*
 
+/** Framed or bare presentation of a text input. */
 public enum TextFieldChrome {
-    Framed, Bare
+    /** Text input with a surrounding frame. */
+    Framed,
+    /** Text input without its own surrounding frame. */
+    Bare
 }
 
 internal fun textFieldOptions(

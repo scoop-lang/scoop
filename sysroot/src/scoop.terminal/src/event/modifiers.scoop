@@ -8,37 +8,45 @@ public enum KeyModifier {
      * The Shift modifier was active for this event.
      */
     Shift,
-        /**
+    /**
          * The Alt modifier was active for this event.
          */
-        Alt,
-        /**
+    Alt,
+    /**
          * The Control modifier was active for this event.
          */
-        Control,
-        /**
+    Control,
+    /**
          * The Super modifier was active for this event.
          */
-        Super,
-        /**
+    Super,
+    /**
          * The Hyper modifier was active for this event.
          */
-        Hyper,
-        /**
+    Hyper,
+    /**
          * The Meta modifier was active for this event.
          */
-        Meta
+    Meta
 
-    internal val mask: UInt get() = when (this) {
-        case Shift -> 1u; case Alt -> 2u; case Control -> 4u
-        case Super -> 8u; case Hyper -> 16u; case Meta -> 32u
-    }
+    internal val mask: UInt
+        get() = when (this) {
+            case Shift -> 1u;
+            case Alt -> 2u;
+            case Control -> 4u
+            case Super -> 8u;
+            case Hyper -> 16u;
+            case Meta -> 32u
+        }
 }
 
 /**
  * An immutable bit set of active key modifiers.
  */
-public struct KeyModifiers(val bits: UInt = 0u) {
+public struct KeyModifiers(
+    /** Raw bit mask of the flags represented by this value. */
+    val bits: UInt = 0u
+) {
     /**
      * Whether no bits are set.
      */
@@ -54,7 +62,9 @@ public struct KeyModifiers(val bits: UInt = 0u) {
     /**
      * Returns a copy with the selected flag removed.
      */
-    public fun without(modifier: KeyModifier): KeyModifiers = KeyModifiers(bits and modifier.mask.inv())
+    public fun without(modifier: KeyModifier): KeyModifiers = KeyModifiers(
+        bits and modifier.mask.inv()
+    )
 }
 
 /**
@@ -65,24 +75,30 @@ public enum KeyState {
      * The key came from the numeric keypad.
      */
     Keypad,
-        /**
+    /**
          * Caps Lock was active.
          */
-        CapsLock,
-        /**
+    CapsLock,
+    /**
          * Num Lock was active.
          */
-        NumLock
+    NumLock
 
-    internal val mask: UInt get() = when (this) {
-        case Keypad -> 1u; case CapsLock -> 2u; case NumLock -> 4u
-    }
+    internal val mask: UInt
+        get() = when (this) {
+            case Keypad -> 1u;
+            case CapsLock -> 2u;
+            case NumLock -> 4u
+        }
 }
 
 /**
  * An immutable bit set of additional lock/keypad state.
  */
-public struct KeyEventState(val bits: UInt = 0u) {
+public struct KeyEventState(
+    /** Raw bit mask of the flags represented by this value. */
+    val bits: UInt = 0u
+) {
     /**
      * Whether no bits are set.
      */

@@ -7,44 +7,61 @@ import scoop.time.Duration
  * Clock reads use a fraction in 0..999999999. Arithmetic and comparison normalize other
  * adjustments and throw ArithmeticException if the resulting seconds are outside Long range.
  */
-public struct MonotonicInstant(val seconds: Long, val nanosecondAdjustment: Int)
-: Equals<MonotonicInstant>, Compare<MonotonicInstant>, Hash,
-Add<Duration, MonotonicInstant>, Sub<Duration, MonotonicInstant> {
+public struct MonotonicInstant(
+    /** Whole seconds of this monotonic clock reading. */
+    val seconds: Long,
+    /** Nanoseconds within the current second, from 0 through 999999999. */
+    val nanosecondAdjustment: Int
+) : Equals<MonotonicInstant>,
+    Compare<MonotonicInstant>,
+    Hash,
+    Add<Duration, MonotonicInstant>,
+    Sub<Duration, MonotonicInstant> {
     /** Creates a timestamp from a normalized reading in the system monotonic clock domain. */
-    public constructor(reading: Duration): this(
+    public constructor(reading: Duration) : this(
         reading.floorSeconds,
         reading.nanosecondsOfSecond
     ) {}
 
+    /** Compares the seconds and nanoseconds of the two monotonic readings. */
     public override operator fun equals(other: MonotonicInstant): Boolean = compareTo(other) == 0L
 
+    /** Orders monotonic readings by seconds, then nanoseconds. */
     public override operator fun compareTo(other: MonotonicInstant): Long {
         val left = normalized()
         val right = other.normalized()
-        if (left.seconds != right.seconds)
-            return left.seconds.compareTo(right.seconds)
+        if (left.seconds != right.seconds) return left.seconds.compareTo(right.seconds)
         return left.nanosecondAdjustment.compareTo(right.nanosecondAdjustment)
     }
 
+    /** Computes a hash consistent with monotonic reading equality. */
     public override fun hash(): Long {
         val value = normalized()
         return value.seconds.hash() * 31L + value.nanosecondAdjustment.hash()
     }
 
-    public override operator fun plus(other: Duration): MonotonicInstant =
-        MonotonicInstant(reading() + other)
+    /** Returns the monotonic reading after adding the duration. */
+    public override operator fun plus(other: Duration): MonotonicInstant = MonotonicInstant(
+        reading() + other
+    )
 
-    public override operator fun minus(other: Duration): MonotonicInstant =
-        MonotonicInstant(reading() - other)
+    /** Subtracts the duration or returns the elapsed duration between two readings. */
+    public override operator fun minus(other: Duration): MonotonicInstant = MonotonicInstant(
+        reading() - other
+    )
 
+    /** Subtracts the duration or returns the elapsed duration between two readings. */
     public operator fun minus(other: MonotonicInstant): Duration = reading() - other.reading()
 
     internal fun reading(): Duration = Duration.seconds(seconds, nanosecondAdjustment.toLong())
 
     /** Returns the same instant with a fractional adjustment in 0..999999999. */
-    public fun normalized(): MonotonicInstant =
-        if (nanosecondAdjustment >= 0 && nanosecondAdjustment < 1000000000)
-            this
-        else
-            MonotonicInstant(reading())
+    public fun normalized(): MonotonicInstant = if (nanosecondAdjustment >=
+        0 &&
+        nanosecondAdjustment <
+        1000000000
+    )
+        this
+    else
+        MonotonicInstant(reading())
 }

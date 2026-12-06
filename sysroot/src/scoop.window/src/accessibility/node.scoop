@@ -8,7 +8,9 @@ import scoop.window.accessibility.native.NativeSemanticTextGeometry
 /** A semantic resource whose role and identity last until it is explicitly retired. */
 public class AccessibilityNode internal constructor(
     internal val provider: AccessibilityProvider,
+    /** Identity of this window, menu, or session within its application. */
     public val id: SemanticNodeId,
+    /** Role used by the platform to expose or present this object. */
     public val role: SemanticRole,
     internal var parentNode: AccessibilityNode?
 ) : Closeable {
@@ -19,6 +21,13 @@ public class AccessibilityNode internal constructor(
     internal var relationValues = SemanticRelations()
     internal var content: Array<SemanticNodeId> = []
     internal var textChildValues: Array<SemanticTextChild> = []
+    /**
+     * Accessible nodes associated with ranges of this node's text.
+     *
+     * @throws IllegalArgumentException If text child repeats.
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public var textChildren: Array<SemanticTextChild>
         get() {
             checkOpen();
@@ -56,6 +65,14 @@ public class AccessibilityNode internal constructor(
     internal var documentValue: SemanticTextDocument? = None
     internal var documentEpoch = 1UL
     internal var documentRevision = 0UL
+    /**
+     * Document used for accessible text range and revision queries.
+     *
+     * @throws IllegalArgumentException If the assigned document is closed, the node is protected or
+     *   has no text role, or its document identity counter is exhausted.
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public var textDocument: SemanticTextDocument?
         get() {
             checkOpen();
@@ -101,7 +118,13 @@ public class AccessibilityNode internal constructor(
             case None -> resolvedName
         }
 
-    /** Operations on logical items; ordinary queries never invoke these callbacks. */
+    /**
+     * Operations on logical items; ordinary queries never invoke these callbacks.
+     *
+     * @throws IllegalArgumentException If the node is not a list, table, or tree.
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public var collectionActions: SemanticCollectionActions
         get() {
             checkOpen()
@@ -122,7 +145,12 @@ public class AccessibilityNode internal constructor(
             provider.changed(this)
         }
 
-    /** Publishes a data source independently of the currently mounted row controls. */
+    /**
+     * Publishes a data source independently of the currently mounted row controls.
+     *
+     * @throws IllegalStateException If the operation is requested in a state that does not permit it.
+     * @throws IllegalArgumentException If collection and static selection modes cannot be combined.
+     */
     public var collection: SemanticCollectionSnapshot?
         get() {
             checkOpen()
@@ -175,7 +203,14 @@ public class AccessibilityNode internal constructor(
             provider.changed(this)
         }
 
-    /** Associates a mounted row group with its logical item, without owning that item. */
+    /**
+     * Associates a mounted row group with its logical item, without owning that item.
+     *
+     * @throws IllegalArgumentException If the node is not a group directly inside a list, table, or
+     *   tree.
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public var collectionItem: SemanticItemKey?
         get() {
             checkOpen()
@@ -201,33 +236,55 @@ public class AccessibilityNode internal constructor(
             provider.changed(this)
         }
 
+    /** Whether this resource has closed. */
     public val isClosed: Boolean
         get() {
             provider.checkThread()
             return !active
         }
 
-    /** Coalesces explicit announcements until the next ordinary publication. */
+    /**
+     * Coalesces explicit announcements until the next ordinary publication.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun announce(text: String, priority: SemanticLive = SemanticLive.Polite) {
         checkOpen()
         provider.announce(this, text, priority)
     }
 
-    /** Changes when content or a label dependency invalidates captured layout geometry. */
+    /**
+     * Changes when content or a label dependency invalidates captured layout geometry.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public val contentRevision: ULong
         get() {
             checkOpen()
             return revision
         }
 
-    /** Current references, with retired targets removed by the provider. */
+    /**
+     * Current references, with retired targets removed by the provider.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public val relations: SemanticRelations
         get() {
             checkOpen()
             return relationValues
         }
 
-    /** Fallback content names; callers separately decide which labels should be ignored. */
+    /**
+     * Fallback content names; callers separately decide which labels should be ignored.
+     *
+     * @throws IllegalArgumentException If semantic relation target repeats.
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public var contentLabels: Array<SemanticNodeId>
         get() {
             checkOpen()
@@ -244,7 +301,12 @@ public class AccessibilityNode internal constructor(
             provider.changed(this)
         }
 
-    /** Stages matching, already accepted layout geometry; None invalidates an old layout. */
+    /**
+     * Stages matching, already accepted layout geometry; None invalidates an old layout.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public var geometry: SemanticGeometry?
         get() {
             checkOpen()
@@ -263,7 +325,12 @@ public class AccessibilityNode internal constructor(
             provider.geometryChanged(this)
         }
 
-    /** Reads the matching native shape only; it does not run input handlers. */
+    /**
+     * Reads the matching native shape only; it does not run input handlers.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun containsPoint(point: LogicalPosition): Boolean {
         checkOpen()
         if (!point.x.isFinite() || !point.y.isFinite()) return false
@@ -274,7 +341,14 @@ public class AccessibilityNode internal constructor(
         }
     }
 
-    /** A point verified against the renderer's current input routing, not a bounds estimate. */
+    /**
+     * A point verified against the renderer's current input routing, not a bounds estimate.
+     *
+     * @throws IllegalArgumentException If the assigned point is not finite, has no visible hit
+     *   geometry, or falls outside the accepted visible shape.
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public var activationPoint: LogicalPosition?
         get() {
             checkOpen();
@@ -320,7 +394,14 @@ public class AccessibilityNode internal constructor(
             provider.geometryChanged(this)
         }
 
-    /** Retains matching accepted geometry and its native hit test in actual scene order. */
+    /**
+     * Retains matching accepted geometry and its native hit test in actual scene order.
+     *
+     * @throws IllegalArgumentException If semantic grid span is invalid. If semantic grid span cannot
+     *   be represented. If semantic table size is negative.
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     @Unsafe
     public fun setGeometry(
         geometry: SemanticGeometry,
@@ -337,7 +418,14 @@ public class AccessibilityNode internal constructor(
         provider.geometryChanged(this)
     }
 
-    /** Retains native text queries matching this node's known text and accepted geometry. */
+    /**
+     * Retains native text queries matching this node's known text and accepted geometry.
+     *
+     * @throws IllegalArgumentException If the node has no accepted geometry, known text value, or text
+     *   role, or its text is protected.
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     @Unsafe
     public fun setTextGeometry(geometry: NativeSemanticTextGeometry?) {
         checkOpen()
@@ -368,7 +456,13 @@ public class AccessibilityNode internal constructor(
         provider.geometryChanged(this)
     }
 
-    /** Replaces current facts and callbacks without changing the native role or identity. */
+    /**
+     * Replaces current facts and callbacks without changing the native role or identity.
+     *
+     * @throws IllegalArgumentException If collection and static selection modes cannot be combined.
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun update(
         properties: SemanticProperties,
         actions: SemanticActions = SemanticActions(),
@@ -542,7 +636,14 @@ public class AccessibilityNode internal constructor(
         sceneOrder = 0L
     }
 
-    /** Changes reading order; geometry and creation identity do not determine parenthood. */
+    /**
+     * Changes reading order; geometry and creation identity do not determine parenthood.
+     *
+     * @throws IllegalArgumentException If parent is inactive, belongs to another provider, or would
+     *   create a parent cycle.
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun reparent(parent: AccessibilityNode?, order: Long = 0L) {
         checkOpen()
         provider.checkParent(parent)
@@ -631,7 +732,11 @@ public class AccessibilityNode internal constructor(
         }
     }
 
-    /** Retires this node and its descendants. Retired native references cannot be reused. */
+    /**
+     * Retires this node and its descendants. Retired native references cannot be reused.
+     *
+     * @throws IllegalStateException If the caller is not the resource's owning thread.
+     */
     public override fun close() {
         provider.checkThread()
         if (active) {

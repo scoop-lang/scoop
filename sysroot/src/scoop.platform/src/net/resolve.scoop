@@ -12,29 +12,27 @@ public fun resolve(host: String, port: Int, family: AddressFamily? = None): Arra
 /**
  * Performs a blocking host/service lookup, optionally restricting address family, and returns
  * candidate socket addresses.
+ *
+ * @throws scoop.platform.system.PlatformException If the operating system operation fails.
+ * @throws IllegalArgumentException If port is outside 0..65535.
  */
 public fun resolve(host: OsString, port: Int, family: AddressFamily? = None): Array<SocketAddress> {
     requirePort(port)
-    val selector =
-        when (family) {
-            case Some(AddressFamily.Ipv4) -> 4
-            case Some(AddressFamily.Ipv6) -> 6
-            case None -> 0
-        }
+    val selector = when (family) {
+        case Some(AddressFamily.Ipv4) -> 4
+        case Some(AddressFamily.Ipv6) -> 6
+        case None -> 0
+    }
     val addresses = ArrayList<SocketAddress>()
     @Unsafe
     {
         val result = platformResolve(host, port, selector)
         if (result.code != 0) {
-            val error =
-                NativeError(
-                    NativeErrorDomain.AddressResolution,
-                    result.code,
-                    if (result.hasSystemCode)
-                        Some(result.systemCode)
-                    else
-                        None
-                )
+            val error = NativeError(
+                NativeErrorDomain.AddressResolution,
+                result.code,
+                if (result.hasSystemCode) Some(result.systemCode) else None
+            )
             throw PlatformException("resolve", error.kind, Some(error), Some(host))
         }
         var current = result.head

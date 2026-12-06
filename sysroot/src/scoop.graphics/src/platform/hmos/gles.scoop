@@ -3,18 +3,42 @@ package scoop.graphics.native.hmos
 import scoop.graphics.*
 import scoop.graphics.native.RenderTarget
 
-/** Ganesh GLES state, shared by targets on one EGL display and owner thread. */
+/** OpenGL ES rendering context shared by targets on one EGL display and creating thread. */
 public class GLESContext private constructor(private val resource: GraphicsResource) : Closeable {
     private var abandoned = false
-    /** Borrows EGL handles while this context is open; the caller owns window surfaces. */
+    /**
+     * Borrows EGL handles while this context is open; the caller owns window surfaces.
+     *
+     * @throws IllegalStateException If the context is closed or the caller is not its creating thread.
+     */
     public val display: Ptr<Unit>
+        /**
+         * Borrowed EGL configuration used by this graphics context.
+         *
+         * @throws IllegalStateException If the context is closed or the caller is not its creating
+         *   thread.
+         */
         @Unsafe get() = glesDisplay(resource.get())
     public val configuration: Ptr<Unit>
+        /**
+         * Borrowed EGL context handle; use it on this context's owning thread.
+         *
+         * @throws IllegalStateException If the context is closed or the caller is not its creating
+         *   thread.
+         */
         @Unsafe get() = glesConfig(resource.get())
     public val nativeContext: Ptr<Unit>
         @Unsafe get() = glesNative(resource.get())
 
-    /** Wraps framebuffer zero of a live EGLSurface belonging to this context's display. */
+    /**
+     * Wraps framebuffer zero of a live EGLSurface belonging to this context's display.
+     *
+     * @throws IllegalStateException If the context is closed or the caller is not its creating thread.
+     * @throws IllegalArgumentException If a dimension is not positive, the byte count cannot be
+     *   represented, or scale is not finite and positive.
+     * @throws scoop.graphics.GraphicsException If the native graphics context or target cannot be
+     *   created or used.
+     */
     @Unsafe
     public fun target(surface: Ptr<Unit>, width: Int, height: Int, scale: Double): RenderTarget {
         validateTarget(width, height, scale)
@@ -28,7 +52,15 @@ public class GLESContext private constructor(private val resource: GraphicsResou
             scale
         )
     }
-    /** Creates a GPU target without a native window. */
+    /**
+     * Creates a GPU target without a native window.
+     *
+     * @throws IllegalStateException If the context is closed or the caller is not its creating thread.
+     * @throws IllegalArgumentException If a dimension is not positive, the byte count cannot be
+     *   represented, or scale is not finite and positive.
+     * @throws scoop.graphics.GraphicsException If the native graphics context or target cannot be
+     *   created or used.
+     */
     public fun offscreen(width: Int, height: Int, scale: Double = 1.0): RenderTarget {
         validateTarget(width, height, scale)
         @Unsafe
@@ -44,13 +76,25 @@ public class GLESContext private constructor(private val resource: GraphicsResou
             )
         }
     }
+    /**
+     * Waits for submitted graphics work to complete.
+     *
+     * @throws IllegalStateException If the context is closed or the caller is not its creating thread.
+     * @throws scoop.graphics.GraphicsException If the graphics backend cannot complete submitted work.
+     */
     public fun drain() {
         @Unsafe
         {
             graphicsResult(glesDrain(resource.get()), "drain GLES context")
         }
     }
-    /** Releases native GPU resources before the borrowed display is disconnected. */
+    /**
+     * Releases native GPU resources before the borrowed display is disconnected.
+     *
+     * @throws IllegalStateException If the context is closed or the caller is not its creating thread.
+     * @throws scoop.graphics.GraphicsException If the native graphics context or target cannot be
+     *   created or used.
+     */
     public fun abandon() {
         val pointer = resource.getForClose()
         if (abandoned) return
@@ -70,8 +114,14 @@ public class GLESContext private constructor(private val resource: GraphicsResou
             resource.close()
         }
     }
+    /** Factories for creating this native graphics context. */
     public companion object {
-        /** Creates an owned GLES 3 context on the system EGL display. */
+        /**
+         * Creates an owned GLES 3 context on the system EGL display.
+         *
+         * @throws scoop.graphics.GraphicsException If the native graphics context or target cannot be
+         *   created or used.
+         */
         public fun create(): GLESContext {
             @Unsafe
             {

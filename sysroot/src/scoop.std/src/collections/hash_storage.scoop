@@ -16,6 +16,7 @@ internal fun hashControlMatches(word: ULong, control: ULong): ULong {
     return (compared - 0x0101010101010101uL) and compared.inv() and 0x8080808080808080uL
 }
 
+/** Finds the lowest matching control byte in a nonzero byte mask. The result is a byte index, not a bit index. */
 internal fun hashLowestMatch(mask: ULong): Long {
     var value = mask
     var bits = 0L
@@ -39,8 +40,7 @@ internal fun hashFirstControl(word: ULong, expected: ULong): Long {
     var candidates = hashControlMatches(word, expected)
     while (candidates != 0uL) {
         val offset = hashLowestMatch(candidates)
-        if (hashControlAt(word, offset) == expected)
-            return offset
+        if (hashControlAt(word, offset) == expected) return offset
         candidates = candidates and (candidates - 1uL)
     }
     return -1L
@@ -48,12 +48,12 @@ internal fun hashFirstControl(word: ULong, expected: ULong): Long {
 
 // Each control word describes eight entries. Full controls are H2 values in 0..127.
 internal class HashStorage<K, V> internal constructor(capacity: Long) {
-    private val controls: MutableArray<ULong> =
-        MutableArray<ULong>(capacity / 8L) { _ -> 0x8080808080808080uL }
-    private val elements: MutableArray<MaybeUninit<HashEntry<K, V>>> =
-        MutableArray<MaybeUninit<HashEntry<K, V>>>(capacity) {
-            _ -> MaybeUninit<HashEntry<K, V>>.uninit()
-        }
+    private val controls: MutableArray<ULong> = MutableArray<ULong>(capacity / 8L) { _ ->
+        0x8080808080808080uL
+    }
+    private val elements: MutableArray<MaybeUninit<HashEntry<K, V>>> = MutableArray<
+        MaybeUninit<HashEntry<K, V>>
+    >(capacity) { _ -> MaybeUninit<HashEntry<K, V>>.uninit() }
 
     internal val groupCount: Long get() = controls.size
     internal val capacity: Long get() = elements.size
@@ -70,15 +70,17 @@ internal class HashStorage<K, V> internal constructor(capacity: Long) {
 
     internal fun control(group: Long, offset: Long): ULong = hashControlAt(word(group), offset)
 
-    internal fun matches(group: Long, control: ULong): ULong =
-        hashControlMatches(controls[group], control)
+    internal fun matches(group: Long, control: ULong): ULong = hashControlMatches(
+        controls[group],
+        control
+    )
 
     internal fun first(group: Long, expected: ULong): Long = hashFirstControl(word(group), expected)
 
     internal fun index(group: Long, offset: Long): Long = group * 8L + offset
 
-    internal fun startGroup(mixedHash: ULong): Long =
-        ((mixedHash shr 7L) and groupMask.toULong()).toLong()
+    internal fun startGroup(mixedHash: ULong): Long = ((mixedHash shr 7L) and groupMask.toULong())
+        .toLong()
 
     internal fun isFull(index: Long): Boolean = control(index / 8L, index % 8L) < 0x80uL
 
@@ -108,11 +110,7 @@ internal class HashStorage<K, V> internal constructor(capacity: Long) {
         elements[index] = MaybeUninit<HashEntry<K, V>>.uninit()
         val shift = (index % 8L) * 8L
         val mask = 0xffuL shl shift
-        val value =
-            if (canBeEmpty)
-                0x80uL
-            else
-                0xfeuL
+        val value = if (canBeEmpty) 0x80uL else 0xfeuL
         this.controls[group] = (controls and mask.inv()) or (value shl shift)
         return canBeEmpty
     }
@@ -123,8 +121,7 @@ internal class HashStorage<K, V> internal constructor(capacity: Long) {
         var visited = 0L
         while (visited < groupCount) {
             val empty = hashControlMatches(word(group), 0x80uL)
-            if (empty != 0uL)
-                return index(group, hashLowestMatch(empty))
+            if (empty != 0uL) return index(group, hashLowestMatch(empty))
             step += 1L
             group = (group + step) and groupMask
             visited += 1L

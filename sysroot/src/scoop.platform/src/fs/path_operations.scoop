@@ -10,20 +10,23 @@ import scoop.platform.system.*
 public fun Path.moveTo(destination: Path, replaceExisting: Boolean = false) {
     @Unsafe
     {
-        this.withPlatformPath {
-            from -> @Unsafe
-            {
-                destination.withPlatformPath {
-                    to -> @Unsafe
-                    {
-                        nativePathMove(from, to, replaceExisting).checked(
-                            "move",
-                            Some(destination.toOsString())
-                        )
-                    }
+        this
+            .withPlatformPath { from ->
+                @Unsafe
+                {
+                    destination
+                        .withPlatformPath { to ->
+                            @Unsafe
+                            {
+                                nativePathMove(from, to, replaceExisting)
+                                    .checked(
+                                        "move",
+                                        Some(destination.toOsString())
+                                    )
+                            }
+                        }
                 }
             }
-        }
     }
 }
 
@@ -33,17 +36,18 @@ public fun Path.moveTo(destination: Path, replaceExisting: Boolean = false) {
 public fun Path.metadata(followLinks: Boolean = true): FileMetadata {
     @Unsafe
     {
-        return this.withPlatformPath {
-            pointer -> @Unsafe
-            {
-                val result = nativePathMetadata(pointer, followLinks)
-                return@withPlatformPath decodeFileMetadata(
-                    result.data,
-                    result.error,
-                    Some(this.toOsString())
-                )
+        return this
+            .withPlatformPath { pointer ->
+                @Unsafe
+                {
+                    val result = nativePathMetadata(pointer, followLinks)
+                    return@withPlatformPath decodeFileMetadata(
+                        result.data,
+                        result.error,
+                        Some(this.toOsString())
+                    )
+                }
             }
-        }
     }
 }
 
@@ -55,10 +59,8 @@ public fun Path.exists(followLinks: Boolean = true): Boolean {
     try {
         this.metadata(followLinks);
         return true
-    }
-    catch (error: PlatformException) {
-        if (
-            error.kind == PlatformErrorKind.NotFound || error.kind == PlatformErrorKind.NotDirectory
+    } catch (error: PlatformException) {
+        if (error.kind == PlatformErrorKind.NotFound || error.kind == PlatformErrorKind.NotDirectory
         )
             return false
         throw error
@@ -67,17 +69,21 @@ public fun Path.exists(followLinks: Boolean = true): Boolean {
 
 /**
  * Creates one directory with requested permissions, subject to umask.
+ *
+ * @throws IllegalArgumentException If POSIX mode is invalid.
  */
 public fun Path.createDirectory(mode: Int = 0x1ff) {
     requireFileMode(mode)
     @Unsafe
     {
-        this.withPlatformPath {
-            pointer -> @Unsafe
-            {
-                nativePathMkdir(pointer, mode).checked("create directory", Some(this.toOsString()))
+        this
+            .withPlatformPath { pointer ->
+                @Unsafe
+                {
+                    nativePathMkdir(pointer, mode)
+                        .checked("create directory", Some(this.toOsString()))
+                }
             }
-        }
     }
 }
 
@@ -87,12 +93,13 @@ public fun Path.createDirectory(mode: Int = 0x1ff) {
 public fun Path.delete() {
     @Unsafe
     {
-        this.withPlatformPath {
-            pointer -> @Unsafe
-            {
-                nativePathDelete(pointer).checked("delete", Some(this.toOsString()))
+        this
+            .withPlatformPath { pointer ->
+                @Unsafe
+                {
+                    nativePathDelete(pointer).checked("delete", Some(this.toOsString()))
+                }
             }
-        }
     }
 }
 

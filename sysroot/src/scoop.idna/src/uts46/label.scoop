@@ -36,6 +36,7 @@ private fun contextJoiner(scalars: Array<IdnaScalar>, index: Long): Boolean {
     return after == UnicodeJoiningType.RightJoining || after == UnicodeJoiningType.DualJoining
 }
 
+/** Validates one mapped Unicode label or decodes an xn-- label before applying the same character and context rules. */
 internal fun makeIdnaLabel(source: String, operation: String, label: Long): IdnaLabel {
     val alabel = source.startsWith("xn--")
     val unicode = if (alabel) {

@@ -13,6 +13,7 @@ UnixMetadata scoop_os_nix_stat(const char *path, bool follow) {
     if ((follow ? stat(path, &data) : lstat(path, &data)) < 0)
         return (UnixMetadata){.basic = {.kind = -1}};
 #ifdef __APPLE__
+    // Darwin's signed device field carries an unsigned 32-bit identifier.
     uint64_t device = (uint32_t)data.st_dev;
 #else
     uint64_t device = data.st_dev;

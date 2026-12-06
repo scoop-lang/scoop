@@ -82,6 +82,8 @@ public struct Char : Compare<Char>,
         /**
          * Reads the scalar through the corresponding decoding operation. A character requires
          * exactly one Unicode scalar.
+         *
+         * @throws DecodingException If the input cannot be decoded as the requested value type.
          */
         public override fun decode(decoder: Decoder): Char {
             val text = decoder.singleValue().readString()
@@ -96,6 +98,9 @@ public struct Char : Compare<Char>,
 /**
  * Converts an Int Unicode scalar number to Char. Negative values, surrogate numbers, and values
  * above U+10FFFF throw [IllegalArgumentException].
+ *
+ * @throws IllegalArgumentException Negative values, surrogate numbers, and values above U+10FFFF throw
+ *   [IllegalArgumentException].
  */
 public fun Int.toChar(): Char {
     if (this < 0 || this > 1114111 || (this >= 55296 && this <= 57343)) {

@@ -7,8 +7,13 @@ import scoop.tls.*
 
 /**
  * Creates a TLS client context for the current event loop and job. System trust loading runs as
- * managed blocking work; the CA-file overload reads the file asynchronously. The returned context must be
+ * managed blocking work; the CA-file overload reads the file asynchronously. The returned context must
+ * be
  * closed after use.
+ *
+ * @throws IllegalStateException If the resource is closed or its current state does not permit this
+ *   operation.
+ * @throws Throwable If the job has been cancelled; its saved cancellation reason is rethrown.
  */
 public suspend fun openTlsClientContext(
     trust: TlsTrustSource = TlsTrustSource.System,
@@ -19,17 +24,18 @@ public suspend fun openTlsClientContext(
     val job = requireJob(loop, true)
     when (trust) {
         case Store(val store) -> return TlsClientContext(store, options, identity)
+
         case System -> {
-            return SystemTrustWork(options, identity).use {
-                work ->
-                val result = loop.executor.blocking { work.load() }
-                try {
-                    job.ensureActive()
-                    result
-                } catch (error: Throwable) {
-                    result.use { _ -> throw error }
+            return SystemTrustWork(options, identity)
+                .use { work ->
+                    val result = loop.executor.blocking { work.load() }
+                    try {
+                        job.ensureActive()
+                        result
+                    } catch (error: Throwable) {
+                        result.use { _ -> throw error }
+                    }
                 }
-            }
         }
     }
 }
@@ -45,7 +51,7 @@ public suspend fun openTlsClientContext(
     identity: TlsIdentity? = None
 ): TlsClientContext {
     val bytes = currentEventLoop().openFile(caFile).useAsync suspend { file -> file.readAllBytes() }
-    return TrustStore.fromPem(String.fromUtf8(bytes)).use {
-        store -> TlsClientContext(store, options, identity)
-    }
+    return TrustStore
+        .fromPem(String.fromUtf8(bytes))
+        .use { store -> TlsClientContext(store, options, identity) }
 }

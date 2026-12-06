@@ -6,33 +6,68 @@ import scoop.surface.InputScope
 import scoop.ui.*
 import scoop.ui.style.*
 
+/** Content forms accepted by the button group. */
 public enum ButtonGroupContent {
-    Button(ButtonProps), Input(InputProps), Text(PanelContent, FontCollection?, StyleOverride),
-    Separator(Color?), Custom((GroupPosition) -> View), Plain(View), Nested(View)
+    /** Button content displayed by this entry. */
+    Button(/** Input values for the grouped button. */ ButtonProps),
+    /** Built-in single-line text input. */
+    Input(/** Input values for the embedded single-line editor. */ InputProps),
+    /** Text content displayed by this entry. */
+    Text(
+        /** Text or custom content displayed by this entry. */ PanelContent, /** Font collection used to shape this entry's text. */ FontCollection?, /** Visual overrides applied to this entry's text. */ StyleOverride
+    ),
+    /** Non-interactive divider between adjacent items. */
+    Separator(/** Optional color used by this content. */ Color?),
+    /** Uses the supplied callback to resolve button group content. */
+    Custom(
+        /** Builds content for this item's position in a joined group. */ (GroupPosition) -> View
+    ),
+    /** Plain text content or a minimal visual treatment. */
+    Plain(/** Child view displayed by this entry. */ View),
+    /** Displays nested content supplied by the caller. */
+    Nested(/** Child view displayed by this entry. */ View)
 }
 
+/** One button or custom item in a visually joined group. */
 public class ButtonGroupEntry public constructor(
+    /** Content displayed inside this element. */
     public val content: ButtonGroupContent,
+    /** Identity used to preserve this item's state when the view tree is rebuilt. */
     public val key: ViewKey = ViewKey.Position,
+    /** Layout settings or the most recent layout result. */
     public val layout: FlexItemOptions = FlexItemOptions()
 )
 
+/** Input values for the button group component. */
 public class ButtonGroupProps public constructor(
+    /** Items in their display order. */
     public val entries: Array<ButtonGroupEntry>,
+    /** Axis used for layout or scrolling. */
     public val axis: FlexAxis = FlexAxis.Horizontal,
+    /** Font collection used for text; None uses the collection supplied by the UI host. */
     public val fonts: FontCollection? = None,
+    /** Theme source for this component; None inherits the surrounding theme. */
     public val theme: ThemeSource? = None,
+    /** Painting and geometry options for this component. */
     public val style: StyleOverride = styleOverride()
 )
 
+/** Joined group of buttons, inputs, and other action content. */
 public class ButtonGroup public constructor(
     private val props: Props<ButtonGroupProps>,
     scope: ComponentScope
 ) : Component(scope) {
     private val themes = ThemeAccess(scope)
+    /** Starts the component's work when it is mounted. */
     public override fun onMount() {
         themes.mount(props.value.theme)
     }
+    /**
+     * Describes the component's current view.
+     *
+     * @throws IllegalArgumentException If the resulting values do not meet the construction
+     *   requirements of [scoop.ui.component.LinearProps].
+     */
     public override fun render(): View {
         val value = props.value
         val theme = themes.read(value.theme)

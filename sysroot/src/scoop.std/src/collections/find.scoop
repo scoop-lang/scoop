@@ -10,9 +10,13 @@ internal fun <T> requireCollectionElement(value: T?): T = when (value) {
  * None.
  */
 public fun <T> Iterable<T>.firstOrNone(): T? = iterator().next()
+
 /**
  * Returns the first eligible element in iteration order, applying the predicate when supplied;
  * absence throws NoSuchElementException.
+ *
+ * @throws scoop.collections.NoSuchElementException Returns the first eligible element in iteration
+ *   order, applying the predicate when supplied; absence throws NoSuchElementException.
  */
 public fun <T> Iterable<T>.first(): T = requireCollectionElement<T>(firstOrNone<T>())
 
@@ -21,16 +25,22 @@ public fun <T> Iterable<T>.first(): T = requireCollectionElement<T>(firstOrNone<
  * None.
  */
 public fun <T> Iterable<T>.firstOrNone(predicate: (T) -> Boolean): T? {
-    for (element in this) { if (predicate(element)) return Some(element) }
+    for (element in this) {
+        if (predicate(element)) return Some(element)
+    }
     return None
 }
 
 /**
  * Returns the first eligible element in iteration order, applying the predicate when supplied;
  * absence throws NoSuchElementException.
+ *
+ * @throws scoop.collections.NoSuchElementException Returns the first eligible element in iteration
+ *   order, applying the predicate when supplied; absence throws NoSuchElementException.
  */
-public fun <T> Iterable<T>.first(predicate: (T) -> Boolean): T =
-    requireCollectionElement<T>(firstOrNone<T>(predicate))
+public fun <T> Iterable<T>.first(predicate: (T) -> Boolean): T = requireCollectionElement<T>(
+    firstOrNone<T>(predicate)
+)
 
 /**
  * Returns the first element satisfying the predicate, or None.
@@ -43,7 +53,9 @@ public fun <T> Iterable<T>.find(predicate: (T) -> Boolean): T? = firstOrNone<T>(
  */
 public fun <T> Iterable<T>.lastOrNone(predicate: (T) -> Boolean): T? {
     var result: T? = None
-    for (element in this) { if (predicate(element)) result = Some(element) }
+    for (element in this) {
+        if (predicate(element)) result = Some(element)
+    }
     return result
 }
 
@@ -52,17 +64,26 @@ public fun <T> Iterable<T>.lastOrNone(predicate: (T) -> Boolean): T? {
  * None.
  */
 public fun <T> Iterable<T>.lastOrNone(): T? = lastOrNone<T> { _ -> true }
+
 /**
  * Returns the last eligible element after traversal, applying the predicate when supplied; absence
  * throws NoSuchElementException.
+ *
+ * @throws scoop.collections.NoSuchElementException Returns the last eligible element after traversal,
+ *   applying the predicate when supplied; absence throws NoSuchElementException.
  */
 public fun <T> Iterable<T>.last(): T = requireCollectionElement<T>(lastOrNone<T>())
+
 /**
  * Returns the last eligible element after traversal, applying the predicate when supplied; absence
  * throws NoSuchElementException.
+ *
+ * @throws scoop.collections.NoSuchElementException Returns the last eligible element after traversal,
+ *   applying the predicate when supplied; absence throws NoSuchElementException.
  */
-public fun <T> Iterable<T>.last(predicate: (T) -> Boolean): T =
-    requireCollectionElement<T>(lastOrNone<T>(predicate))
+public fun <T> Iterable<T>.last(predicate: (T) -> Boolean): T = requireCollectionElement<T>(
+    lastOrNone<T>(predicate)
+)
 
 private fun <T> Iterable<T>.singleResult(predicate: (T) -> Boolean, rejectMany: Boolean): T? {
     var result: T? = None
@@ -83,20 +104,37 @@ private fun <T> Iterable<T>.singleResult(predicate: (T) -> Boolean, rejectMany: 
 /**
  * Returns the sole eligible element, or None for zero or multiple matches.
  */
-public fun <T> Iterable<T>.singleOrNone(predicate: (T) -> Boolean): T? = singleResult<T>(predicate, false)
+public fun <T> Iterable<T>.singleOrNone(predicate: (T) -> Boolean): T? = singleResult<T>(
+    predicate,
+    false
+)
+
 /**
  * Returns the sole eligible element, or None for zero or multiple matches.
  */
 public fun <T> Iterable<T>.singleOrNone(): T? = singleOrNone<T> { _ -> true }
+
 /**
  * Requires exactly one eligible element. No match throws NoSuchElementException; multiple matches
  * throw IllegalArgumentException.
+ *
+ * @throws scoop.collections.NoSuchElementException No match throws NoSuchElementException; multiple
+ *   matches throw IllegalArgumentException.
+ * @throws IllegalArgumentException No match throws NoSuchElementException; multiple matches throw
+ *   IllegalArgumentException.
  */
-public fun <T> Iterable<T>.single(predicate: (T) -> Boolean): T =
-    requireCollectionElement<T>(singleResult<T>(predicate, true))
+public fun <T> Iterable<T>.single(predicate: (T) -> Boolean): T = requireCollectionElement<T>(
+    singleResult<T>(predicate, true)
+)
+
 /**
  * Requires exactly one eligible element. No match throws NoSuchElementException; multiple matches
  * throw IllegalArgumentException.
+ *
+ * @throws scoop.collections.NoSuchElementException No match throws NoSuchElementException; multiple
+ *   matches throw IllegalArgumentException.
+ * @throws IllegalArgumentException No match throws NoSuchElementException; multiple matches throw
+ *   IllegalArgumentException.
  */
 public fun <T> Iterable<T>.single(): T = single<T> { _ -> true }
 
@@ -117,6 +155,9 @@ public fun <T> Iterable<T>.elementAtOrNone(index: Long): T? {
 /**
  * Returns the element at a zero-based iteration index; an out-of-range index throws
  * IndexOutOfBoundsException.
+ *
+ * @throws IndexOutOfBoundsException Returns the element at a zero-based iteration index; an out-of-
+ *   range index throws IndexOutOfBoundsException.
  */
 public fun <T> Iterable<T>.elementAt(index: Long): T = when (elementAtOrNone<T>(index)) {
     case Some(val element) -> element
@@ -139,6 +180,8 @@ public fun <T : Equals<T>> Iterable<T>.indexOf(element: T): Long {
  * Stops at the first equal element and reports whether one exists.
  */
 public operator fun <T : Equals<T>> Iterable<T>.contains(element: T): Boolean {
-    for (value in this) { if (value == element) return true }
+    for (value in this) {
+        if (value == element) return true
+    }
     return false
 }

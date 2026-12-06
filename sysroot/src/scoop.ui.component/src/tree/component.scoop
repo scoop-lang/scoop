@@ -91,9 +91,11 @@ public class Tree<T> public constructor(
     private val horizontal = ScrollState()
     private val controller = TreeViewController<T>()
     private var plan: TreePlan<T>? = None
+    /** Starts the component's work when it is mounted. */
     public override fun onMount() {
         themes.mount(props.value.theme)
     }
+    /** Describes the component's current view. */
     public override fun render(): View {
         val input = props.value
         nonnegative(input.indent, "invalid tree indent")

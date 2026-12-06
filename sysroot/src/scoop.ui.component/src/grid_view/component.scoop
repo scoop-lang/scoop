@@ -6,28 +6,56 @@ import scoop.math.floor
 import scoop.ui.*
 import scoop.ui.style.*
 
+/**
+ * Input values for the grid view component.
+ *
+ * @throws IllegalArgumentException If an item dimension is not a finite positive value, a viewport
+ *   dimension, gap, or overscan is negative or not finite, or padding is invalid.
+ */
 public class GridViewProps<T> public constructor(
+    /** Shared state used to observe or control this component across renders. */
     public val state: CollectionState<T>,
+    /** Whether the control accepts user input. */
     public val enabled: Boolean = true,
+    /** Requested width in logical units. None uses the size determined by layout. */
     public val width: Double? = None,
+    /** Requested height in logical units. None uses the size determined by layout. */
     public val height: Double? = Some(320.0),
+    /** Size setting for each item. */
     public val itemSize: Size = Size(160.0, 128.0),
+    /** Space between adjacent children, in logical units. */
     public val spacing: Double = 8.0,
+    /** Extra content realized beyond the viewport, in logical units. */
     public val overscan: Double = 80.0,
+    /** Shared scroll state for this viewport. */
     public val scroll: ScrollState? = None,
+    /** Optional control handle for observing or changing the mounted component. */
     public val handle: GridViewHandle? = None,
+    /** Callback that describes the content of an item. */
     public val itemContent: ((CollectionItem<T>, Boolean) -> View)? = None,
+    /** Whether clicking an item invokes its selection action. */
     public val itemClickEnabled: Boolean = false,
+    /** Font collection used for text; None uses the collection supplied by the UI host. */
     public val fonts: FontCollection? = None,
+    /** Theme source for this component; None inherits the surrounding theme. */
     public val theme: ThemeSource? = None,
+    /** Visual overrides applied to individual items. */
     public val itemStyle: StyleOverride = styleOverride(),
+    /** Visual overrides for the selected item. */
     public val selectedStyle: StyleOverride = styleOverride(),
+    /** Appearance overrides for interaction states. */
     public val states: InteractionStyles = interactionStyles(),
+    /** Whether collection items show their selection indicators. */
     public val selectionIndicators: Boolean = true,
+    /** Space between the outer bounds and the content, in logical units. */
     public val padding: Insets = Insets.all(8.0),
+    /** Accessible naming and relationships; actual control behavior still determines its state. */
     public val semantics: ComponentSemantics = ComponentSemantics(),
+    /** Called when the selection changes. */
     public val onSelectionChange: (Array<ViewKey>) -> Unit = {},
+    /** Called when a collection item is activated. */
     public val onItemInvoked: (CollectionItem<T>) -> Unit = {},
+    /** Keyboard focus settings for individual items. */
     public val itemFocus: OutlineStyle? = None
 ) {
     init {
@@ -54,6 +82,7 @@ private fun <T> gridInput(value: GridViewProps<T>): CollectionViewInput<T> = Col
     true, value.onSelectionChange, value.onItemInvoked, value.itemFocus
 )
 
+/** Scrollable grid of keyed items. */
 public class GridView<T> public constructor(
     private val props: Props<GridViewProps<T>>,
     scope: ComponentScope
@@ -79,9 +108,11 @@ public class GridView<T> public constructor(
             else if (amount > 1.0) amount.toLong() else 1L
         }
     )
+    /** Starts the component's work when it is mounted. */
     public override fun onMount() {
         themes.mount(props.value.theme)
     }
+    /** Describes the component's current view. */
     public override fun render(): View {
         val input = props.value
         val theme = themes.read(input.theme)
@@ -107,6 +138,14 @@ public class GridView<T> public constructor(
     }
 }
 
+/**
+ * Creates a grid view view.
+ *
+ * @param configure Changes applied to the builder before the result is created.
+ * @throws Throwable If configure throws.
+ * @throws IllegalArgumentException If the resulting values do not meet the construction requirements
+ *   of [scoop.ui.component.GridViewProps].
+ */
 public fun <T> gridView(
     state: CollectionState<T>,
     configure: GridViewBuilder<T>.() -> Unit = {}

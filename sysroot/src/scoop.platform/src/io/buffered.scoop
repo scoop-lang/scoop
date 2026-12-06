@@ -19,7 +19,11 @@ public class BufferedSource private constructor(
      */
     public val isClosed: Boolean get() = closed
 
-    public constructor(source: ByteSource, capacity: Long = 8192L) : this(source, newIoBuffer(capacity), None) {}
+    public constructor(source: ByteSource, capacity: Long = 8192L) : this(
+        source,
+        newIoBuffer(capacity),
+        None
+    ) {}
 
     /**
      * Factories with explicit underlying-endpoint ownership transfer.
@@ -29,12 +33,18 @@ public class BufferedSource private constructor(
          * Creates a buffer that assumes close responsibility for the underlying source.
          */
         public fun <T> takeOwnership(source: T, capacity: Long = 8192L): BufferedSource
-            where T : ByteSource, T : Closeable = BufferedSource(source, newIoBuffer(capacity), Some(source))
+            where T : ByteSource,
+                  T : Closeable = BufferedSource(source, newIoBuffer(capacity), Some(source))
     }
 
     /**
      * Reads into the selected writable region, returning actual bytes and permitting short reads.
      * Zero for a positive request denotes EOF.
+     *
+     * @throws IllegalArgumentException If the requested count, offset, or capacity is negative.
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     * @throws IndexOutOfBoundsException If the requested index or range is outside the input.
      */
     public override fun readInto(buffer: NativeByteBuffer, count: Long): Long {
         requireIdle(closed, active)
@@ -52,11 +62,16 @@ public class BufferedSource private constructor(
             val copied = if (count < available) count else available
             transferBytes(internalBuffer, buffer, copied)
             return copied
-        } finally { active = false }
+        } finally {
+            active = false
+        }
     }
 
     /**
      * Closes internal buffering and the source only when ownership was transferred.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
      */
     public override fun close() {
         if (closed) return
@@ -64,7 +79,6 @@ public class BufferedSource private constructor(
         closed = true
         closeBufferAndOwner(internalBuffer, owner, None)
     }
-
 }
 
 /**
@@ -84,7 +98,11 @@ public class BufferedSink private constructor(
      */
     public val isClosed: Boolean get() = closed
 
-    public constructor(sink: ByteSink, capacity: Long = 8192L) : this(sink, newIoBuffer(capacity), None) {}
+    public constructor(sink: ByteSink, capacity: Long = 8192L) : this(
+        sink,
+        newIoBuffer(capacity),
+        None
+    ) {}
 
     /**
      * Factories with explicit underlying-endpoint ownership transfer.
@@ -94,12 +112,18 @@ public class BufferedSink private constructor(
          * Creates a buffer that assumes close responsibility for the underlying sink.
          */
         public fun <T> takeOwnership(sink: T, capacity: Long = 8192L): BufferedSink
-            where T : ByteSink, T : Closeable = BufferedSink(sink, newIoBuffer(capacity), Some(sink))
+            where T : ByteSink,
+                  T : Closeable = BufferedSink(sink, newIoBuffer(capacity), Some(sink))
     }
 
     /**
      * Consumes the selected readable region, returning the actual accepted byte count and
      * permitting short writes.
+     *
+     * @throws IllegalArgumentException If the requested count, offset, or capacity is negative.
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     * @throws IndexOutOfBoundsException If the requested index or range is outside the input.
      */
     public override fun writeFrom(buffer: NativeByteBuffer, count: Long): Long {
         requireIdle(closed, active)
@@ -112,22 +136,34 @@ public class BufferedSink private constructor(
             val copied = if (count < available) count else available
             transferBytes(buffer, internalBuffer, copied)
             return copied
-        } finally { active = false }
+        } finally {
+            active = false
+        }
     }
 
     private fun drain() {
-        try { sink.writeFully(internalBuffer) }
-        finally { internalBuffer.compact() }
+        try {
+            sink.writeFully(internalBuffer)
+        } finally {
+            internalBuffer.compact()
+        }
     }
 
     /**
      * Writes all pending buffered bytes and flushes the underlying sink.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
      */
     public override fun flush() {
         requireIdle(closed, active)
         active = true
-        try { drain(); sink.flush() }
-        finally { active = false }
+        try {
+            drain();
+            sink.flush()
+        } finally {
+            active = false
+        }
     }
 
     // Flushes pending output, then closes owned resources even when flushing fails.
@@ -139,11 +175,14 @@ public class BufferedSink private constructor(
         requireIdle(closed, active)
         closed = true
         var failure: Throwable? = None
-        try { drain(); sink.flush() }
-        catch (error: Throwable) { failure = Some(error) }
+        try {
+            drain();
+            sink.flush()
+        } catch (error: Throwable) {
+            failure = Some(error)
+        }
         closeBufferAndOwner(internalBuffer, owner, failure)
     }
-
 }
 
 private fun requireIdle(closed: Boolean, active: Boolean) {
@@ -151,15 +190,26 @@ private fun requireIdle(closed: Boolean, active: Boolean) {
     if (active) throw IllegalStateException(Some("stream operation is active"))
 }
 
-private fun closeBufferAndOwner(internalBuffer: NativeByteBuffer, owner: Closeable?, initial: Throwable?) {
+private fun closeBufferAndOwner(
+    internalBuffer: NativeByteBuffer,
+    owner: Closeable?,
+    initial: Throwable?
+) {
     var failure = initial
-    try { internalBuffer.close() }
-    catch (error: Throwable) { failure = Some(appendCleanupFailure(failure, error)) }
+    try {
+        internalBuffer.close()
+    } catch (error: Throwable) {
+        failure = Some(appendCleanupFailure(failure, error))
+    }
     when (owner) {
         case Some(val value) -> {
-            try { value.close() }
-            catch (error: Throwable) { failure = Some(appendCleanupFailure(failure, error)) }
+            try {
+                value.close()
+            } catch (error: Throwable) {
+                failure = Some(appendCleanupFailure(failure, error))
+            }
         }
+
         case None -> {}
     }
     when (failure) {
@@ -168,7 +218,8 @@ private fun closeBufferAndOwner(internalBuffer: NativeByteBuffer, owner: Closeab
     }
 }
 
-private fun appendCleanupFailure(previous: Throwable?, next: Throwable): Throwable = when (previous) {
+private fun appendCleanupFailure(previous: Throwable?, next: Throwable): Throwable = when (previous
+) {
     case Some(val error) -> ResourceUseException(error, next)
     case None -> next
 }

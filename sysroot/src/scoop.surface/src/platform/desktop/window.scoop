@@ -4,6 +4,11 @@ import scoop.graphics.Path
 import scoop.graphics.Rect
 import scoop.window.*
 
+/**
+ * Creates a window shape or hit-test region owned by this surface window.
+ *
+ * @throws IllegalStateException If Surface window regions are closed.
+ */
 public fun SurfaceWindow.createWindowRegion(
     kind: WindowRegionKind,
     parent: InputScope? = None
@@ -36,10 +41,12 @@ private fun FrameContext.regionFrame(handle: WindowRegionHandle): WindowRegionFr
     }
 }
 
+/** Places the node at the supplied logical position. */
 public fun FrameContext.place(region: WindowRegionHandle, shape: Rect) {
     regionFrame(region).place(canvas, region, shape)
 }
 
+/** Places the node at the supplied logical position. */
 public fun FrameContext.place(region: WindowRegionHandle, shape: Path) {
     regionFrame(region).place(canvas, region, shape)
 }

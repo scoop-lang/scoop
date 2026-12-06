@@ -3,12 +3,21 @@ package scoop.io.encoding
 /**
  * A strict Base64 codec with standard or URL-safe alphabet and an explicit padding policy.
  * Decoding rejects invalid alphabet, padding, and nonzero unused tail bits.
+ *
+ * ```scoop
+ * import scoop.io.encoding.Base64
+ *
+ * val encoded = Base64.Default.encode("Scoop".toByteArray())
+ * println(String.fromUtf8(Base64.Default.decode(encoded)))
+ * ```
  */
-public class Base64 private constructor(private val urlSafe: Boolean,
+public class Base64 private constructor(
+    private val urlSafe: Boolean,
     /**
      * The padding rule used for encoding and decoding.
      */
-    public val paddingOption: Base64.PaddingOption) {
+    public val paddingOption: Base64.PaddingOption
+) {
     /**
      * Controls whether trailing equals signs are emitted and accepted.
      */
@@ -24,7 +33,8 @@ public class Base64 private constructor(private val urlSafe: Boolean,
         /**
          * Emit padding, while accepting valid input with or without padding.
          */
-        Optional }
+        Optional
+    }
 
     /**
      * Preconfigured standard and URL-safe codecs.
@@ -52,9 +62,16 @@ public class Base64 private constructor(private val urlSafe: Boolean,
      * Decodes valid text or returns None when alphabet, length, padding, or unused bits are
      * invalid.
      */
-    public fun decodeOrNone(source: String): Array<Byte>? = decodeBase64(source, urlSafe, paddingOption)
+    public fun decodeOrNone(source: String): Array<Byte>? = decodeBase64(
+        source,
+        urlSafe,
+        paddingOption
+    )
     /**
      * Decodes text or throws IllegalArgumentException for invalid Base64.
+     *
+     * @throws IllegalArgumentException Decodes text or throws IllegalArgumentException for invalid
+     *   Base64.
      */
     public fun decode(source: String): Array<Byte> = when (decodeOrNone(source)) {
         case Some(val value) -> value

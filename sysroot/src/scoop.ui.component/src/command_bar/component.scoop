@@ -7,15 +7,23 @@ import scoop.ui.*
 import scoop.ui.style.*
 import scoop.window.accessibility.*
 
+/** Ordered action bar with optional overflow content. */
 public class CommandBar public constructor(
     private val props: Props<CommandBarProps>,
     scope: ComponentScope
 ) : Component(scope) {
     private val themes = ThemeAccess(scope)
     private val control = CommandBarControl(props, scope)
+    /** Starts the component's work when it is mounted. */
     public override fun onMount() {
         themes.mount(props.value.theme)
     }
+    /**
+     * Describes the component's current view.
+     *
+     * @throws IllegalArgumentException If the resulting values do not meet the construction
+     *   requirements of [scoop.ui.component.DropdownMenuProps], [scoop.ui.component.MenuOptions].
+     */
     public override fun render(): View {
         val input = props.value
         val theme = themes.read(input.theme)

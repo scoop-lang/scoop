@@ -17,6 +17,11 @@ public fun httpWebSocketRequest(
     return builder.snapshot(url)
 }
 
+/**
+ * Copies these values, applies configure, and returns the result.
+ *
+ * @throws Throwable If configure throws.
+ */
 public fun HttpWebSocketRequest.copy(
     configure: HttpWebSocketRequestBuilder.() -> Unit = {}
 ): HttpWebSocketRequest {
@@ -27,17 +32,33 @@ public fun HttpWebSocketRequest.copy(
     return builder.snapshot(this.url)
 }
 
+/** Mutable settings used to create or copy [HttpWebSocketRequest]. */
 public class HttpWebSocketRequestBuilder internal constructor() {
+    /** Copied caller fields for the upgrade request. */
     public var fields: List<HttpField> = emptyList<HttpField>()
+    /** HTTP call policy used during the handshake. */
     public var options: HttpCallOptions = httpCallOptions()
 
+    /**
+     * Updates the options settings using configure.
+     *
+     * @throws Throwable If configure throws.
+     */
     public fun options(configure: HttpCallOptionsBuilder.() -> Unit): Unit {
         options = options.copy(configure)
     }
 
+    /**
+     * Updates the fields settings using configure.
+     *
+     * @throws Throwable If configure throws.
+     */
     public fun fields(configure: HttpFieldsBuilder.() -> Unit): Unit {
         fields = fields.copyFields(configure)
     }
-    internal fun snapshot(url: Url): HttpWebSocketRequest =
-        HttpWebSocketRequest(url, fields, options)
+    internal fun snapshot(url: Url): HttpWebSocketRequest = HttpWebSocketRequest(
+        url,
+        fields,
+        options
+    )
 }

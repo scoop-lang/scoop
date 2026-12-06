@@ -157,6 +157,7 @@ private fun sameOutlines(a: Array<RoundedOutline>, b: Array<RoundedOutline>): Bo
     return true
 }
 
+/** Packs each outline's bounds and corner radii in the order expected by the glass shader's array inputs. */
 private fun ShaderBindings.glassOutlines(outlines: Array<RoundedOutline>, radius: Double) {
     val boxes = ArrayList<Float>()
     val top = ArrayList<Float>()

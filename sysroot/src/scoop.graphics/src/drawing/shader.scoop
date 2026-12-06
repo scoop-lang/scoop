@@ -2,13 +2,21 @@ package scoop.graphics
 
 /** A reusable, owner-thread SkSL shader program. */
 public class ShaderProgram private constructor(private val resource: GraphicsResource) : Closeable {
+    /** Whether this graphics resource has been released. */
     public val isClosed: Boolean get() = resource.isClosed
+    /** Releases this graphics resource; existing independent owners keep their own resources. */
     public override fun close() {
         resource.close()
     }
 
+    /** Factories for creating shader program values. */
     public companion object {
-        /** Compiles SkSL and reports the compiler's diagnostic on failure. */
+        /**
+         * Compiles SkSL and reports the compiler's diagnostic on failure.
+         *
+         * @throws scoop.graphics.GraphicsException If the graphics backend cannot complete the
+         *   operation.
+         */
         public fun compile(source: String): ShaderProgram {
             @Unsafe {
                 val handle = source
@@ -34,7 +42,11 @@ public class ShaderProgram private constructor(private val resource: GraphicsRes
         }
     }
 
-    /** Freezes this configuration as a shader for shape fills or another program's input. */
+    /**
+     * Freezes this configuration as a shader for shape fills or another program's input.
+     *
+     * @throws scoop.graphics.GraphicsException If the graphics backend cannot complete the operation.
+     */
     public fun makeShader(configure: ShaderBindings.() -> Unit = {}): Shader = bind(-1, configure) {
         handle
         ->
@@ -99,7 +111,9 @@ public class ShaderProgram private constructor(private val resource: GraphicsRes
 
 /** Immutable shader retaining its bound inputs. */
 public class Shader internal constructor(internal val resource: GraphicsResource) : Closeable {
+    /** Whether this graphics resource has been released. */
     public val isClosed: Boolean get() = resource.isClosed
+    /** Releases this graphics resource; existing independent owners keep their own resources. */
     public override fun close() {
         resource.close()
     }

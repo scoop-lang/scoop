@@ -1,7 +1,11 @@
 package scoop.graphics
 
+/** Filtering used when an image is scaled. */
 public enum ImageSampling {
-    Nearest, Linear
+    /** Samples the nearest source pixel. */
+    Nearest,
+    /** Interpolates between neighboring source pixels. */
+    Linear
 }
 
 /** Immutable pixels with a color space; GPU images retain their compatible context. */
@@ -14,7 +18,11 @@ public class Image internal constructor(internal val resource: GraphicsResource)
         false
     )
 
-    /** Borrows an integer source rectangle, isolated from adjacent pixels when filtered. */
+    /**
+     * Borrows an integer source rectangle, isolated from adjacent pixels when filtered.
+     *
+     * @throws IllegalArgumentException If source is empty or outside the image's pixel bounds.
+     */
     public fun region(source: PixelRect): ImageRegion {
         val w = width
         val h = height
@@ -43,7 +51,11 @@ public class Image internal constructor(internal val resource: GraphicsResource)
             return Image(ownedGraphics(retainImage(resource.get()), "retain image"))
         }
     }
-    /** Samples this image in pixel coordinates, clamping at its edges. */
+    /**
+     * Samples this image in pixel coordinates, clamping at its edges.
+     *
+     * @throws scoop.graphics.GraphicsException If the graphics backend cannot complete the operation.
+     */
     public fun toShader(sampling: ImageSampling = ImageSampling.Linear): Shader {
         @Unsafe {
             return Shader(
@@ -54,6 +66,7 @@ public class Image internal constructor(internal val resource: GraphicsResource)
             )
         }
     }
+    /** Width in physical pixels. */
     public val width: Int
         get() {
             @Unsafe
@@ -61,6 +74,7 @@ public class Image internal constructor(internal val resource: GraphicsResource)
                 return imageDimension(resource.get(), false)
             }
         }
+    /** Height in physical pixels. */
     public val height: Int
         get() {
             @Unsafe
@@ -68,12 +82,22 @@ public class Image internal constructor(internal val resource: GraphicsResource)
                 return imageDimension(resource.get(), true)
             }
         }
+    /** Whether this graphics resource has been released. */
     public val isClosed: Boolean get() = resource.isClosed
+    /** Releases this graphics resource; existing independent owners keep their own resources. */
     public override fun close() {
         resource.close()
     }
+    /** Factories for creating image values. */
     public companion object {
-        /** Copies tightly packed, straight-alpha RGBA8 input. */
+        /**
+         * Copies tightly packed, straight-alpha RGBA8 input.
+         *
+         * @throws scoop.graphics.GraphicsException If the graphics backend cannot complete the
+         *   operation.
+         * @throws IllegalArgumentException If dimensions are not positive, the byte count cannot be
+         *   represented, or pixels does not contain width * height * 4 bytes.
+         */
         public fun fromRgba(width: Int, height: Int, pixels: Array<Byte>): Image {
             requireGraphics(
                 pixels.size == pixelBytes(width, height),
@@ -96,6 +120,9 @@ public class Image internal constructor(internal val resource: GraphicsResource)
          * Decodes complete PNG or JPEG pixels and applies the encoded orientation.
          * A codec error or incomplete pixel data reports GraphicsException; partial images are
          * never returned. The result owns its decoded CPU pixels independently of encoded.
+         *
+         * @throws scoop.graphics.GraphicsException If the graphics backend cannot complete the
+         *   operation.
          */
         public fun decode(encoded: Array<Byte>): Image {
             @Unsafe

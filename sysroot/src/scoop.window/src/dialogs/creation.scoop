@@ -3,12 +3,13 @@ package scoop.window
 import scoop.platform.fs.Path
 import scoop.platform.system.OsString
 
+/** Presents a native dialog for choosing one existing file. */
 public fun ActiveApplication.openFile(
     target: DialogTarget,
     options: OpenFileOptions = OpenFileOptions()
-): FileDialogSession<Path> =
-    FileDialogSession(
-        owner.createFileDialog(
+): FileDialogSession<Path> = FileDialogSession(
+    owner
+        .createFileDialog(
             target,
             0,
             options.title,
@@ -16,14 +17,15 @@ public fun ActiveApplication.openFile(
             None,
             options.types
         )
-    ) { paths -> paths[0L] }
+) { paths -> paths[0L] }
 
+/** Presents a native dialog for choosing several existing files. */
 public fun ActiveApplication.openFiles(
     target: DialogTarget,
     options: OpenFileOptions = OpenFileOptions()
-): FileDialogSession<Array<Path>> =
-    FileDialogSession(
-        owner.createFileDialog(
+): FileDialogSession<Array<Path>> = FileDialogSession(
+    owner
+        .createFileDialog(
             target,
             1,
             options.title,
@@ -31,14 +33,15 @@ public fun ActiveApplication.openFiles(
             None,
             options.types
         )
-    ) { paths -> paths }
+) { paths -> paths }
 
+/** Presents a native dialog for choosing a save destination. */
 public fun ActiveApplication.saveFile(
     target: DialogTarget,
     options: SaveFileOptions = SaveFileOptions()
-): FileDialogSession<Path> =
-    FileDialogSession(
-        owner.createFileDialog(
+): FileDialogSession<Path> = FileDialogSession(
+    owner
+        .createFileDialog(
             target,
             2,
             options.title,
@@ -46,14 +49,15 @@ public fun ActiveApplication.saveFile(
             options.suggestedName,
             options.types
         )
-    ) { paths -> paths[0L] }
+) { paths -> paths[0L] }
 
+/** Presents a native dialog for choosing a directory. */
 public fun ActiveApplication.selectDirectory(
     target: DialogTarget,
     options: DirectoryDialogOptions = DirectoryDialogOptions()
-): FileDialogSession<Path> =
-    FileDialogSession(
-        owner.createFileDialog(
+): FileDialogSession<Path> = FileDialogSession(
+    owner
+        .createFileDialog(
             target,
             3,
             options.title,
@@ -61,7 +65,7 @@ public fun ActiveApplication.selectDirectory(
             None,
             FileTypes.Any
         )
-    ) { paths -> paths[0L] }
+) { paths -> paths[0L] }
 
 private fun ApplicationOwner.createFileDialog(
     target: DialogTarget,
@@ -72,17 +76,17 @@ private fun ApplicationOwner.createFileDialog(
     types: FileTypes
 ): FileDialogOwner {
     requireRunning("file dialog")
-    val parent =
-        when (target) {
-            case Owner(val value) -> {
-                if (!(value.owner.application === this))
-                    throw IllegalArgumentException(
-                        Some("dialog owner belongs to another application")
-                    )
-                Some(value.owner)
-            }
-            case Application -> None
+    val parent = when (target) {
+        case Owner(val value) -> {
+            if (!(value.owner.application === this))
+                throw IllegalArgumentException(
+                    Some("dialog owner belongs to another application")
+                )
+            Some(value.owner)
         }
+
+        case Application -> None
+    }
     when (parent) {
         case Some(val value) -> {
             requireDialogOwnerAvailable(value)
@@ -94,64 +98,70 @@ private fun ApplicationOwner.createFileDialog(
             if (snapshot.visible == 0 || snapshot.minimized != 0)
                 throw WindowException("dialog owner visibility", WindowErrorKind.InvalidState)
         }
-        case None -> if (fileDialogs.size != 0L)
-            throw WindowException("application file dialog is busy", WindowErrorKind.ResourceBusy)
+
+        case None ->
+            if (fileDialogs.size != 0L)
+                throw WindowException(
+                    "application file dialog is busy",
+                    WindowErrorKind.ResourceBusy
+                )
     }
     when (title) {
-        case Some(val value) -> for (character in value)
-            requireWindow(character.code != 0, "dialog title contains NUL")
+        case Some(val value) ->
+            for (character in value)
+                requireWindow(character.code != 0, "dialog title contains NUL")
         case None -> {}
     }
     when (name) {
-        case Some(val value) -> requireWindow(
-            Path.fromOsString(value).fileName == Some(value),
-            "suggested name must be a nonempty file name"
-        )
+        case Some(val value) ->
+            requireWindow(
+                Path.fromOsString(value).fileName == Some(value),
+                "suggested name must be a nonempty file name"
+            )
         case None -> {}
     }
-    val extensions =
-        when (types) {
-            case Any -> Array<String>(0L) { _ -> "" }
-            case Extensions(val values) -> {
-                requireWindow(values.size > 0L, "file extensions cannot be empty")
-                for (value in values) {
+    val extensions = when (types) {
+        case Any -> Array<String>(0L) { _ -> "" }
+
+        case Extensions(val values) -> {
+            requireWindow(values.size > 0L, "file extensions cannot be empty")
+            for (value in values) {
+                requireWindow(
+                    value.charLength > 0L && value.getCharAt(0L) != '.',
+                    "invalid file extension"
+                )
+                for (character in value)
                     requireWindow(
-                        value.charLength > 0L && value.getCharAt(0L) != '.',
+                        character.code !=
+                            0 &&
+                            character !=
+                            '/' &&
+                            character !=
+                            '\\' &&
+                            character !=
+                            '*' &&
+                            character !=
+                            '?' &&
+                            character !=
+                            ';' &&
+                            character !=
+                            '[' &&
+                            character !=
+                            ']',
                         "invalid file extension"
                     )
-                    for (character in value)
-                        requireWindow(
-                            character.code !=
-                                0 &&
-                                character !=
-                                '/' &&
-                                character !=
-                                '\\' &&
-                                character !=
-                                '*' &&
-                                character !=
-                                '?' &&
-                                character !=
-                                ';' &&
-                                character !=
-                                '[' &&
-                                character !=
-                                ']',
-                            "invalid file extension"
-                        )
-                }
-                Array<String>(values.size) { index -> values[index] }
             }
+            Array<String>(values.size) { index -> values[index] }
         }
+    }
     if (nextFileDialog == Long.MAX_VALUE)
         throw WindowException("file dialog identity", WindowErrorKind.NativeFailure)
     @Unsafe
     {
-        val native =
-            created(
-                nativeFileCreate(this.native!!, parent?.pointer ?: None, kind),
-                "prepare file dialog"
-            )
+        val native = created(
+            nativeFileCreate(this.native!!, parent?.pointer ?: None, kind),
+            "prepare file dialog"
+        )
         try {
             when (title) {
                 case Some(val value) -> setFileText(native, 0, value)
@@ -171,8 +181,13 @@ private fun ApplicationOwner.createFileDialog(
             nativeFileRelease(native)
             throw error
         }
-        val session =
-            FileDialogOwner(this, FileDialogSessionId(nextFileDialog), parent, kind, native)
+        val session = FileDialogOwner(
+            this,
+            FileDialogSessionId(nextFileDialog),
+            parent,
+            kind,
+            native
+        )
         nextFileDialog += 1L
         when (parent) {
             case Some(val value) -> value.leases += 1L
@@ -188,30 +203,29 @@ private fun ApplicationOwner.createFileDialog(
 private fun setFileText(native: Ptr<Unit>, field: Int, value: String) {
     @Unsafe
     {
-        value.toByteArray().withDataPointer {
-            data,
-            count -> @Unsafe
-            {
-                checkNativeStatus(
-                    nativeFileOption(native, field, data, count),
-                    "file dialog option"
-                )
+        value
+            .toByteArray()
+            .withDataPointer { data, count ->
+                @Unsafe
+                {
+                    checkNativeStatus(
+                        nativeFileOption(native, field, data, count),
+                        "file dialog option"
+                    )
+                }
             }
-        }
     }
 }
 
 private fun setFilePathOption(native: Ptr<Unit>, field: Int, value: OsString) {
     @Unsafe
     {
-        val status =
-            withDialogString(value) {
-                data,
-                count -> @Unsafe
-                {
-                    return@withDialogString nativeFileOption(native, field, data, count)
-                }
+        val status = withDialogString(value) { data, count ->
+            @Unsafe
+            {
+                return@withDialogString nativeFileOption(native, field, data, count)
             }
+        }
         checkNativeStatus(status, "file dialog path option")
     }
 }

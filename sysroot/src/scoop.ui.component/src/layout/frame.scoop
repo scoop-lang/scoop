@@ -4,18 +4,36 @@ import scoop.graphics.*
 import scoop.ui.*
 import scoop.ui.style.*
 
+/**
+ * Input values for the frame component.
+ *
+ * @throws IllegalArgumentException If a supplied dimension or maximum is negative or not finite, or
+ *   padding is invalid.
+ */
 public class FrameProps public constructor(
+    /** Content displayed inside this element. */
     public val content: View,
+    /** Requested width in logical units. None uses the size determined by layout. */
     public val width: Double? = None,
+    /** Requested height in logical units. None uses the size determined by layout. */
     public val height: Double? = None,
+    /** Space between the outer bounds and the content, in logical units. */
     public val padding: Insets? = None,
+    /** Placement of content within the available space. */
     public val alignment: Alignment = Alignment(),
+    /** Painting and geometry options for this component. */
     public val style: StyleOverride = styleOverride(),
+    /** Surface appearance used for this component. */
     public val surface: SurfaceKind? = None,
+    /** Theme source for this component; None inherits the surrounding theme. */
     public val theme: ThemeSource? = None,
+    /** Padding expressed as start and end edges, following layout direction. */
     public val logicalPadding: LogicalInsets? = None,
+    /** Maximum width in logical units. */
     public val maxWidth: Double? = None,
+    /** Maximum height in logical units. */
     public val maxHeight: Double? = None,
+    /** Surface role used to resolve the component's appearance. */
     public val surfaceRole: SurfaceRole = SurfaceRole.Content
 ) {
     init {
@@ -34,17 +52,20 @@ public class FrameProps public constructor(
     }
 }
 
+/** Decorated container with background, border, corners, and content effects. */
 public class Frame public constructor(
     private val props: Props<FrameProps>,
     scope: ComponentScope
 ) : Component(scope) {
     private val themes = ThemeAccess(scope)
+    /** Starts the component's work when it is mounted. */
     public override fun onMount() {
         when (props.value.surface) {
             case Some(_) -> themes.mount(props.value.theme);
             case None -> {}
         }
     }
+    /** Describes the component's current view. */
     public override fun render(): View {
         val value = props.value
         val theme = when (value.surface) {
@@ -59,6 +80,14 @@ public class Frame public constructor(
     }
 }
 
+/**
+ * Creates a frame view with caller-supplied content.
+ *
+ * @param configure Changes applied to the builder before the result is created.
+ * @throws Throwable If configure throws.
+ * @throws IllegalArgumentException If the resulting values do not meet the construction requirements
+ *   of [scoop.ui.component.FrameProps].
+ */
 public fun frame(content: View, configure: FrameBuilder.() -> Unit = {}): View = makeFrame(
     content,
     configure

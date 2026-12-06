@@ -2,6 +2,7 @@ package scoop.test.execution
 
 import scoop.test.AssertionFailure
 
+/** Records assertion failures at the assertion's location; other exceptions are attributed to the test action's declaration. */
 private fun execute(action: TestAction, phase: TestPhase): TestFailure? {
     try {
         action.call()
@@ -40,9 +41,10 @@ public fun runTestCase(
     }
     return when (failure) {
         case Some(val error) -> TestResult.Failed(error, cleanup)
-        case None -> when (cleanup) {
-            case Some(val error) -> TestResult.Failed(error, None)
-            case None -> TestResult.Passed
-        }
+        case None ->
+            when (cleanup) {
+                case Some(val error) -> TestResult.Failed(error, None)
+                case None -> TestResult.Passed
+            }
     }
 }

@@ -5,7 +5,9 @@ import scoop.platform.io.WriteZeroException
 import scoop.platform.memory.NativeByteBuffer
 
 internal class SyncCompressionSink(
-    private val sink: ByteSink, resources: CompressionIoResources, owner: Closeable?
+    private val sink: ByteSink,
+    resources: CompressionIoResources,
+    owner: Closeable?
 ) : ByteSink, Closeable {
     private val state: CompressionWriteState = CompressionWriteState(resources)
     private val guard: SyncCompressionOwner = SyncCompressionOwner(resources, owner)
@@ -25,17 +27,26 @@ internal class SyncCompressionSink(
                     drain()
                     if (step.consumed > 0L) return step.consumed
                 }
-            } catch (error: Throwable) { guard.failure = Some(error); throw error }
-        } finally { guard.leave() }
+            } catch (error: Throwable) {
+                guard.failure = Some(error);
+                throw error
+            }
+        } finally {
+            guard.leave()
+        }
     }
 
+    /** Records bytes consumed even when the sink throws. Buffered output is cleared only after it has all been written. */
     private fun drain() {
         val output = state.buffer
         while (output.readableBytes > 0L) {
             val requested = output.readableBytes
             val before = output.readPosition
-            val count = try { sink.writeFrom(output, requested) }
-            finally { state.recordOutput(output.readPosition - before) }
+            val count = try {
+                sink.writeFrom(output, requested)
+            } finally {
+                state.recordOutput(output.readPosition - before)
+            }
             requireCompressionProgress(count, requested, output.readPosition - before)
             if (count == 0L) throw WriteZeroException()
         }
@@ -52,18 +63,31 @@ internal class SyncCompressionSink(
                 if (step.state != CompressionState.NeedOutput) break
             }
             sink.flush()
-        } catch (error: Throwable) { guard.failure = Some(error); throw error }
-        finally { guard.leave() }
+        } catch (error: Throwable) {
+            guard.failure = Some(error);
+            throw error
+        } finally {
+            guard.leave()
+        }
     }
 
     fun finish() {
         guard.enter()
         try {
             drain()
-            while (!state.finished) { state.finishStep(); drain() }
-        } catch (error: Throwable) { guard.failure = Some(error); throw error }
-        finally { guard.leave() }
+            while (!state.finished) {
+                state.finishStep();
+                drain()
+            }
+        } catch (error: Throwable) {
+            guard.failure = Some(error);
+            throw error
+        } finally {
+            guard.leave()
+        }
     }
 
-    public override fun close() { guard.close() }
+    public override fun close() {
+        guard.close()
+    }
 }

@@ -13,19 +13,28 @@ public enum ExitStatus {
     /**
      * The process exited with this status code.
      */
-    Exited(val code: Int),
+    Exited(
+        /** Original native error or process exit code. */
+        val code: Int
+    ),
     /**
      * The process terminated because of this native signal.
      */
-    Signaled(val signal: Int)
+    Signaled(
+        /** Native signal that terminated the child process. */
+        val signal: Int
+    )
 }
 
 /**
  * Collected stdout, stderr, and final status from process communication.
  */
 public struct ProcessOutput(
+    /** Captured bytes from the child's standard output. */
     val stdout: Array<Byte>,
+    /** Captured bytes from the child's standard error. */
     val stderr: Array<Byte>,
+    /** Child process exit status. */
     val status: ExitStatus
 )
 
@@ -37,28 +46,16 @@ public class ChildProcess internal constructor(
     inputPipe: Boolean,
     outputPipe: Boolean,
     errorPipe: Boolean
-): Closeable {
+) : Closeable {
     private var process: NativeProcessHandle = NativeProcessHandle(ULong.MAX_VALUE)
     private var result: ExitStatus? = None
     private var waitFailure: Throwable? = None
     private var closed: Boolean = false
     private val active: AtomicLong = AtomicLong(0L)
     private val configured: Array<Boolean> = [inputPipe, outputPipe, errorPipe]
-    private var input: PipeSink? =
-        if (inputPipe)
-            Some(PipeSink(File.newOwner()))
-        else
-            None
-    private var output: PipeSource? =
-        if (outputPipe)
-            Some(PipeSource(File.newOwner()))
-        else
-            None
-    private var error: PipeSource? =
-        if (errorPipe)
-            Some(PipeSource(File.newOwner()))
-        else
-            None
+    private var input: PipeSink? = if (inputPipe) Some(PipeSink(File.newOwner())) else None
+    private var output: PipeSource? = if (outputPipe) Some(PipeSource(File.newOwner())) else None
+    private var error: PipeSource? = if (errorPipe) Some(PipeSource(File.newOwner())) else None
     /**
      * A borrowed view of the child's input pipe, or None when it is not available.
      */
@@ -124,8 +121,7 @@ public class ChildProcess internal constructor(
         active.fetchAdd(1L, MemoryOrder.Relaxed)
         try {
             return block(process)
-        }
-        finally {
+        } finally {
             active.fetchSub(1L, MemoryOrder.Relaxed)
         }
     }
@@ -141,16 +137,14 @@ public class ChildProcess internal constructor(
         }
         @Unsafe
         {
-            val observed =
-                withProcess {
-                    pid -> @Unsafe
-                    {
-                        return@withProcess nativeWait(pid, noHang)
-                    }
+            val observed = withProcess { pid ->
+                @Unsafe
+                {
+                    return@withProcess nativeWait(pid, noHang)
                 }
+            }
             val status = observed.status
-            if (status == -2L)
-                return None
+            if (status == -2L) return None
             if (status < 0L) {
                 val error = processError(observed.error)
                 val failure = PlatformException("wait", error.kind, Some(error))
@@ -161,13 +155,12 @@ public class ChildProcess internal constructor(
                 throw failure
             }
             process = NativeProcessHandle(ULong.MAX_VALUE)
-            result =
-                Some(
-                    if (operatingSystem == OperatingSystem.Windows || status < 256L)
-                        ExitStatus.Exited(status.toInt())
-                    else
-                        ExitStatus.Signaled((status - 256L).toInt())
-                )
+            result = Some(
+                if (operatingSystem == OperatingSystem.Windows || status < 256L)
+                    ExitStatus.Exited(status.toInt())
+                else
+                    ExitStatus.Signaled((status - 256L).toInt())
+            )
         }
         return result
     }
@@ -185,23 +178,18 @@ public class ChildProcess internal constructor(
         signal(true)
     }
     private fun signal(force: Boolean) {
-        if (process.value == ULong.MAX_VALUE)
-            return
+        if (process.value == ULong.MAX_VALUE) return
         @Unsafe
         {
-            val code =
-                withProcess {
-                    pid -> @Unsafe
-                    {
-                        return@withProcess nativeSignal(pid, force)
-                    }
+            val code = withProcess { pid ->
+                @Unsafe
+                {
+                    return@withProcess nativeSignal(pid, force)
                 }
+            }
             if (code != 0)
                 failOperatingSystem(
-                    if (force)
-                        "kill"
-                    else
-                        "terminate",
+                    if (force) "kill" else "terminate",
                     code
                 )
         }
@@ -218,6 +206,10 @@ public class ChildProcess internal constructor(
      * leave the pipes untouched. On timeout, closes the pipes, kills and reaps the owned child,
      * and throws ProcessTimeoutException with the bytes collected so far. Descendant processes
      * are not managed. Cleanup and OS scheduling can delay return beyond the timeout.
+     *
+     * @throws IllegalArgumentException If process communication timeout is negative.
+     * @throws scoop.platform.process.ProcessTimeoutException On timeout, closes the pipes, kills and
+     *   reaps the owned child, and throws ProcessTimeoutException with the bytes collected so far.
      */
     public fun communicate(timeout: Duration, input: List<Byte>? = None): ProcessOutput {
         if (timeout.floorSeconds < 0L)
@@ -226,41 +218,37 @@ public class ChildProcess internal constructor(
     }
 
     private fun communicateWith(input: List<Byte>?, timeout: Duration?): ProcessOutput {
-        if (closed)
-            throw IllegalStateException(Some("process is closed"))
+        if (closed) throw IllegalStateException(Some("process is closed"))
         when (input) {
-            case Some(_) -> if (!configured[0L])
-                throw IllegalArgumentException(Some("input requires stdin pipe"))
+            case Some(_) ->
+                if (!configured[0L])
+                    throw IllegalArgumentException(Some("input requires stdin pipe"))
             case None -> {}
         }
-        if (
-            (configured[0L] && (this.input?.isClosed ?: true)) ||
-                (configured[1L] && (output?.isClosed ?: true)) ||
-                (configured[2L] && (error?.isClosed ?: true))
+        if ((configured[0L] && (this.input?.isClosed ?: true)) ||
+            (configured[1L] && (output?.isClosed ?: true)) ||
+            (configured[2L] && (error?.isClosed ?: true))
         ) {
             throw IllegalStateException(Some("process pipe was already taken or closed"))
         }
-        val snapshot: Array<Byte>? =
-            when (input) {
-                case Some(val bytes) -> Some(bytes.toArray())
-                case None -> None
-            }
+        val snapshot: Array<Byte>? = when (input) {
+            case Some(val bytes) -> Some(bytes.toArray())
+            case None -> None
+        }
         val deadline = timeout.map { ProcessDeadline(it) }
         val sink = takeStdin()
         val source = takeStdout()
         val errors = takeStderr()
         val terminationRequested = AtomicBoolean(false)
-        val abort: () -> Unit =
-            {
-                if (terminationRequested.compareAndSet(false, true)) {
-                    kill()
-                }
+        val abort: () -> Unit = {
+            if (terminationRequested.compareAndSet(false, true)) {
+                kill()
             }
+        }
         try {
             val(stdout, stderr) = transferPipes(sink, source, errors, snapshot, deadline, abort)
             val status = waitForCommunication(deadline)
-            if (status == None)
-                throw ProcessTimeoutException(stdout, stderr)
+            if (status == None) throw ProcessTimeoutException(stdout, stderr)
             return ProcessOutput(stdout, stderr, status!!)
         } catch (failure: Throwable) {
             var reported = failure
@@ -281,10 +269,11 @@ public class ChildProcess internal constructor(
     /**
      * Closes retained pipe endpoints and waits for the child, preserving cleanup failures. Taken
      * endpoints remain the caller's responsibility.
+     *
+     * @throws IllegalStateException If process operation is active.
      */
     public override fun close() {
-        if (closed)
-            return
+        if (closed) return
         if (active.load(MemoryOrder.Relaxed) != 0L)
             throw IllegalStateException(Some("process operation is active"))
         var failure: Throwable? = None
@@ -292,16 +281,14 @@ public class ChildProcess internal constructor(
         for (endpoint in endpoints) {
             try {
                 endpoint?.close()
-            }
-            catch (error: Throwable) {
+            } catch (error: Throwable) {
                 failure = Some(combineProcessFailure(failure, error))
             }
         }
         try {
             wait();
             closed = true
-        }
-        catch (error: Throwable) {
+        } catch (error: Throwable) {
             failure = Some(combineProcessFailure(failure, error))
         }
         when (failure) {

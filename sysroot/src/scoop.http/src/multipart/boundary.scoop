@@ -10,8 +10,9 @@ public class MultipartBoundary private constructor(
     /**
      * The validated ASCII boundary text without delimiter prefixes.
      */
-    public val value: String, internal val bytes: Array<Byte>)
-    : Equals<MultipartBoundary>, Hash, ToString {
+    public val value: String,
+    internal val bytes: Array<Byte>
+) : Equals<MultipartBoundary>, Hash, ToString {
     public constructor(value: String) : this(value, checkedBoundary(value.toByteArray())) {}
     /**
      * Compares boundary text exactly.
@@ -28,8 +29,11 @@ public class MultipartBoundary private constructor(
     /**
      * Builds a multipart media type with this boundary and the selected subtype.
      */
-    public fun toMediaType(subtype: String = "form-data"): HttpMediaType =
-        HttpMediaType("multipart", subtype, [HttpParameter("boundary", bytes)])
+    public fun toMediaType(subtype: String = "form-data"): HttpMediaType = HttpMediaType(
+        "multipart",
+        subtype,
+        [HttpParameter("boundary", bytes)]
+    )
 
     /**
      * Boundary generation and extraction from Content-Type.
@@ -38,13 +42,20 @@ public class MultipartBoundary private constructor(
         /**
          * Creates a boundary from 24 cryptographically random bytes with a scoop- prefix.
          */
-        public fun generate(): MultipartBoundary = MultipartBoundary("scoop-" + secureRandomBytes(24L).toHexString())
+        public fun generate(): MultipartBoundary = MultipartBoundary(
+            "scoop-" + secureRandomBytes(24L).toHexString()
+        )
         /**
          * Extracts and validates the boundary parameter from a multipart media type.
+         *
+         * @throws IllegalArgumentException If mediaType is not multipart, has no boundary, or its
+         *   boundary is invalid.
          */
         public fun fromMediaType(mediaType: HttpMediaType): MultipartBoundary {
-            if (mediaType.type != "multipart") throw IllegalArgumentException(Some("expected a multipart media type"))
-            val parameter = mediaType.parameter("boundary") ?: throw IllegalArgumentException(Some("missing multipart boundary"))
+            if (mediaType.type != "multipart")
+                throw IllegalArgumentException(Some("expected a multipart media type"))
+            val parameter = mediaType.parameter("boundary") ?:
+                throw IllegalArgumentException(Some("missing multipart boundary"))
             val bytes = checkedBoundary(parameter.value)
             return MultipartBoundary(String.fromUtf8(bytes), bytes)
         }
@@ -53,13 +64,42 @@ public class MultipartBoundary private constructor(
 
 private fun checkedBoundary(value: List<Byte>): Array<Byte> {
     if (value.size < 1L || value.size > 70L || value[value.size - 1L] == 32.toByte())
-        throw IllegalArgumentException(Some("multipart boundary must contain 1 to 70 ASCII characters without trailing space"))
+        throw IllegalArgumentException(
+            Some("multipart boundary must contain 1 to 70 ASCII characters without trailing space")
+        )
     for (byte in value) {
         val c = byte.toUByte().toInt()
         val alpha = (c >= 65 && c <= 90) || (c >= 97 && c <= 122)
         val digit = c >= 48 && c <= 57
-        if (!alpha && !digit && c != 39 && c != 40 && c != 41 && c != 43 && c != 95 && c != 44 &&
-            c != 45 && c != 46 && c != 47 && c != 58 && c != 61 && c != 63 && c != 32)
+        if (!alpha &&
+            !digit &&
+            c !=
+            39 &&
+            c !=
+            40 &&
+            c !=
+            41 &&
+            c !=
+            43 &&
+            c !=
+            95 &&
+            c !=
+            44 &&
+            c !=
+            45 &&
+            c !=
+            46 &&
+            c !=
+            47 &&
+            c !=
+            58 &&
+            c !=
+            61 &&
+            c !=
+            63 &&
+            c !=
+            32
+        )
             throw IllegalArgumentException(Some("invalid multipart boundary character"))
     }
     return value.toArray()

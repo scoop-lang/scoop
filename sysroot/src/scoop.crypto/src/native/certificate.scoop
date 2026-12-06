@@ -9,6 +9,7 @@ import scoop.crypto.x509.PeerIdentity
  * throughout native use and must not free the borrowed handle.
  */
 @Unsafe public fun certificateHandle(value: Certificate): ULong = value.nativeHandle()
+
 /**
  * Borrows the native handle of a live TrustStore. The unsafe caller must keep the owner open
  * throughout native use and must not free the borrowed handle.
@@ -17,20 +18,27 @@ import scoop.crypto.x509.PeerIdentity
 
 /**
  * Encodes an expected DNS or IP identity into the native certificate-verification representation.
+ *
+ * @throws IllegalArgumentException If DNS identity is empty. If DNS identity is not ASCII without NUL.
+ *   If IP identity does not contain 4 or 16 bytes.
  */
 public fun peerIdentityData(identity: PeerIdentity): (Int, Array<Byte>) {
     when (identity) {
         case PeerIdentity.Dns(val name) -> {
             val bytes = name.toByteArray().toArray()
-            if (bytes.size == 0L) throw IllegalArgumentException(Some("DNS identity must not be empty"))
+            if (bytes.size == 0L)
+                throw IllegalArgumentException(Some("DNS identity must not be empty"))
             for (byte in bytes) {
                 val code = byte.toUByte().toInt()
-                if (code == 0 || code > 127) throw IllegalArgumentException(Some("DNS identity must be ASCII without NUL"))
+                if (code == 0 || code > 127)
+                    throw IllegalArgumentException(Some("DNS identity must be ASCII without NUL"))
             }
             return (0, bytes)
         }
+
         case PeerIdentity.Ip(val bytes) -> {
-            if (bytes.size != 4L && bytes.size != 16L) throw IllegalArgumentException(Some("IP identity must contain 4 or 16 bytes"))
+            if (bytes.size != 4L && bytes.size != 16L)
+                throw IllegalArgumentException(Some("IP identity must contain 4 or 16 bytes"))
             return (1, bytes)
         }
     }
@@ -38,26 +46,75 @@ public fun peerIdentityData(identity: PeerIdentity): (Int, Array<Byte>) {
 
 @CLayout internal struct CertificateCheck(val code: Long, val depth: Int, val error: ULong)
 
-@Extern(name = "scoop_crypto_certificate_import") internal fun certificateImport(pem: Int, data: Ptr<Byte>, count: Long): CryptoResult
-@Extern(name = "scoop_crypto_certificate_export") internal fun certificateExport(handle: ULong, pem: Int): CryptoResult
-@Extern(name = "scoop_crypto_certificate_text") internal fun certificateText(handle: ULong, field: Int): CryptoResult
-@Extern(name = "scoop_crypto_certificate_time") internal fun certificateTime(handle: ULong, after: Int): CryptoResult
-@Extern(name = "scoop_crypto_certificate_key") internal fun certificateKey(handle: ULong): CryptoResult
-@Extern(name = "scoop_crypto_certificate_signature") internal fun certificateSignature(handle: ULong, key: ULong): CryptoResult
-@Extern(name = "scoop_crypto_certificate_free") internal fun certificateFree(handle: ULong)
-@Extern(name = "scoop_crypto_certificate_bundle_parse") internal fun certificateBundleParse(data: Ptr<Byte>, count: Long): CryptoResult
-@Extern(name = "scoop_crypto_certificate_bundle_count") internal fun certificateBundleCount(handle: ULong): Int
-@Extern(name = "scoop_crypto_certificate_bundle_get") internal fun certificateBundleGet(handle: ULong, index: Int): CryptoResult
-@Extern(name = "scoop_crypto_certificate_bundle_free") internal fun certificateBundleFree(handle: ULong)
-@Extern(name = "scoop_crypto_certificate_names") internal fun certificateNames(handle: ULong): CryptoResult
-@Extern(name = "scoop_crypto_names_count") internal fun namesCount(handle: ULong): Int
-@Extern(name = "scoop_crypto_name_kind") internal fun nameKind(handle: ULong, index: Int): Int
-@Extern(name = "scoop_crypto_name_bytes") internal fun nameBytes(handle: ULong, index: Int): CryptoResult
-@Extern(name = "scoop_crypto_names_free") internal fun namesFree(handle: ULong)
-@Extern(name = "scoop_crypto_store_new") internal fun storeNew(): CryptoResult
-@Extern(name = "scoop_crypto_store_add") internal fun storeAdd(handle: ULong, certificate: ULong): CryptoResult
-@Extern(name = "scoop_crypto_store_free") internal fun storeFree(handle: ULong)
-@Extern(name = "scoop_crypto_certificate_verify") internal fun certificateVerify(leaf: ULong, store: ULong,
-    intermediates: Ptr<ULong>, count: Long, time: Long, purpose: Int, nameKind: Int,
-    name: Ptr<Byte>?, nameSize: Long): CertificateCheck
-@Extern(name = "scoop_crypto_verify_message") internal fun verifyMessage(code: Long): Ptr<Byte>
+@Extern(name = "scoop_crypto_certificate_import")
+internal fun certificateImport(pem: Int, data: Ptr<Byte>, count: Long): CryptoResult
+
+@Extern(name = "scoop_crypto_certificate_export")
+internal fun certificateExport(handle: ULong, pem: Int): CryptoResult
+
+@Extern(name = "scoop_crypto_certificate_text")
+internal fun certificateText(handle: ULong, field: Int): CryptoResult
+
+@Extern(name = "scoop_crypto_certificate_time")
+internal fun certificateTime(handle: ULong, after: Int): CryptoResult
+
+@Extern(name = "scoop_crypto_certificate_key")
+internal fun certificateKey(handle: ULong): CryptoResult
+
+@Extern(name = "scoop_crypto_certificate_signature")
+internal fun certificateSignature(handle: ULong, key: ULong): CryptoResult
+
+@Extern(name = "scoop_crypto_certificate_free")
+internal fun certificateFree(handle: ULong)
+
+@Extern(name = "scoop_crypto_certificate_bundle_parse")
+internal fun certificateBundleParse(data: Ptr<Byte>, count: Long): CryptoResult
+
+@Extern(name = "scoop_crypto_certificate_bundle_count")
+internal fun certificateBundleCount(handle: ULong): Int
+
+@Extern(name = "scoop_crypto_certificate_bundle_get")
+internal fun certificateBundleGet(handle: ULong, index: Int): CryptoResult
+
+@Extern(name = "scoop_crypto_certificate_bundle_free")
+internal fun certificateBundleFree(handle: ULong)
+
+@Extern(name = "scoop_crypto_certificate_names")
+internal fun certificateNames(handle: ULong): CryptoResult
+
+@Extern(name = "scoop_crypto_names_count")
+internal fun namesCount(handle: ULong): Int
+
+@Extern(name = "scoop_crypto_name_kind")
+internal fun nameKind(handle: ULong, index: Int): Int
+
+@Extern(name = "scoop_crypto_name_bytes")
+internal fun nameBytes(handle: ULong, index: Int): CryptoResult
+
+@Extern(name = "scoop_crypto_names_free")
+internal fun namesFree(handle: ULong)
+
+@Extern(name = "scoop_crypto_store_new")
+internal fun storeNew(): CryptoResult
+
+@Extern(name = "scoop_crypto_store_add")
+internal fun storeAdd(handle: ULong, certificate: ULong): CryptoResult
+
+@Extern(name = "scoop_crypto_store_free")
+internal fun storeFree(handle: ULong)
+
+@Extern(name = "scoop_crypto_certificate_verify")
+internal fun certificateVerify(
+    leaf: ULong,
+    store: ULong,
+    intermediates: Ptr<ULong>,
+    count: Long,
+    time: Long,
+    purpose: Int,
+    nameKind: Int,
+    name: Ptr<Byte>?,
+    nameSize: Long
+): CertificateCheck
+
+@Extern(name = "scoop_crypto_verify_message")
+internal fun verifyMessage(code: Long): Ptr<Byte>

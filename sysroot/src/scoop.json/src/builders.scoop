@@ -10,7 +10,16 @@ public fun jsonArray(configure: JsonArrayBuilder.() -> Unit = {}): JsonValue {
     return builder.snapshot()
 }
 
-/** Runs configure once and publishes an object snapshot in insertion order. */
+/**
+ * Runs configure once and publishes an object snapshot in insertion order.
+ *
+ * ```scoop
+ * import scoop.json.*
+ *
+ * val value = jsonObject { add("name", JsonValue.fromString("Scoop")) }
+ * println(Json.stringify(value))
+ * ```
+ */
 public fun jsonObject(configure: JsonObjectBuilder.() -> Unit = {}): JsonValue {
     val builder = JsonObjectBuilder()
     builder.configure()
@@ -40,7 +49,12 @@ public class JsonArrayBuilder internal constructor() {
 public class JsonObjectBuilder internal constructor() {
     private val members: LinkedHashMap<String, JsonNode> = LinkedHashMap<String, JsonNode>()
 
-    /** Adds one member; duplicate names throw EncodingException and preserve existing members. */
+    /**
+     * Adds one member; duplicate names throw EncodingException and preserve existing members.
+     *
+     * @throws EncodingException Adds one member; duplicate names throw EncodingException and preserve
+     *   existing members.
+     */
     public fun add(name: String, value: JsonValue): Unit {
         addJsonMember(members, name, value)
     }
@@ -49,7 +63,11 @@ public class JsonObjectBuilder internal constructor() {
     internal fun snapshot(): JsonValue = JsonValue(JsonNode.Record(members.toMap()))
 }
 
-internal fun addJsonMember(members: LinkedHashMap<String, JsonNode>, name: String, value: JsonValue) {
+internal fun addJsonMember(
+    members: LinkedHashMap<String, JsonNode>,
+    name: String,
+    value: JsonValue
+) {
     if (members.containsKey(name)) {
         throw EncodingException(childPath("", name), "duplicate object key")
     }

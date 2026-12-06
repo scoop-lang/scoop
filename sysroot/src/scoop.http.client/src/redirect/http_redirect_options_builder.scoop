@@ -15,6 +15,11 @@ public fun httpRedirectOptions(
     return builder.snapshot()
 }
 
+/**
+ * Copies these values, applies configure, and returns the result.
+ *
+ * @throws Throwable If configure throws.
+ */
 public fun HttpRedirectOptions.copy(
     configure: HttpRedirectOptionsBuilder.() -> Unit = {}
 ): HttpRedirectOptions {
@@ -26,10 +31,17 @@ public fun HttpRedirectOptions.copy(
     return builder.snapshot()
 }
 
+/** Mutable settings used to create or copy [HttpRedirectOptions]. */
 public class HttpRedirectOptionsBuilder internal constructor() {
+    /** Whether eligible redirect responses are followed. */
     public var enabled: Boolean = true
+    /** The maximum number of redirect hops; must be nonnegative. */
     public var maxRedirects: Long = 10L
+    /** Whether a secure request may follow a redirect to unencrypted HTTP. */
     public var allowHttpsToHttp: Boolean = false
-    internal fun snapshot(): HttpRedirectOptions =
-        HttpRedirectOptions(enabled, maxRedirects, allowHttpsToHttp)
+    internal fun snapshot(): HttpRedirectOptions = HttpRedirectOptions(
+        enabled,
+        maxRedirects,
+        allowHttpsToHttp
+    )
 }

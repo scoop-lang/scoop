@@ -2,7 +2,13 @@ package scoop.window
 
 import scoop.platform.fs.Path
 
-/** Registers before or after window configuration. Payloads are read only during drop. */
+/**
+ * Registers before or after window configuration. Payloads are read only during drop.
+ *
+ * @throws IllegalStateException If window already has a drop target.
+ * @throws scoop.window.WindowException If the native operation fails or the window, menu, or session
+ *   is unavailable.
+ */
 public fun Window.registerDropTarget(handlers: DropHandlers): DropTarget {
     owner.requireOpen()
     when (owner.dropTarget) {
@@ -12,68 +18,66 @@ public fun Window.registerDropTarget(handlers: DropHandlers): DropTarget {
     val target = DropTarget(owner, handlers)
     @Unsafe
     {
-        val callback =
-            foreignCallback<
-                (Ptr<Unit>, Int, Int, Int, Int, Double, Double, Long, Int, Ptr<Unit>?) -> Int
-            >(
-                {
-                    phase: Int,
-                    formats: Int,
-                    effects: Int,
-                    local: Int,
-                    x: Double,
-                    y: Double,
-                    modifiers: Long,
-                    choice: Int,
-                    payload: Ptr<Unit>? -> target.perform(
+        val callback = foreignCallback<
+            (Ptr<Unit>, Int, Int, Int, Int, Double, Double, Long, Int, Ptr<Unit>?) -> Int
+        >(
+            {
+                phase: Int,
+                formats: Int,
+                effects: Int,
+                local: Int,
+                x: Double,
+                y: Double,
+                modifiers: Long,
+                choice: Int,
+                payload: Ptr<Unit>?
+                ->
+                target
+                    .perform(
                         {
-                            if (phase == 2)
-                                return@perform target.leave()
-                            val offer =
-                                DropOffer(
-                                    DragFormats(bit(formats, 1), bit(formats, 2), bit(formats, 4)),
-                                    DragEffects(bit(effects, 1), bit(effects, 2), bit(effects, 4)),
-                                    LogicalPosition(x, y),
-                                    platformModifiers(modifiers),
-                                    local != 0,
-                                    if (bit(local, 2))
-                                        when (owner.application.dragSource) {
-                                            case Some(val session) -> session.localData
-                                            case None -> None
-                                        }
-                                    else
-                                        None
-                                )
-                            if (phase == 0)
-                                return@perform target.offer(offer)
-                            if (phase != 1 || payload == None)
-                                return@perform 0
-                            val effect =
-                                when (choice % 256) {
-                                    case 1 -> DragEffect.Copy
-                                    case 2 -> DragEffect.Move
-                                    case 4 -> DragEffect.Link
-                                    case _ -> return@perform 0
-                                }
+                            if (phase == 2) return@perform target.leave()
+                            val offer = DropOffer(
+                                DragFormats(bit(formats, 1), bit(formats, 2), bit(formats, 4)),
+                                DragEffects(bit(effects, 1), bit(effects, 2), bit(effects, 4)),
+                                LogicalPosition(x, y),
+                                platformModifiers(modifiers),
+                                local != 0,
+                                if (bit(local, 2))
+                                    when (owner.application.dragSource) {
+                                        case Some(val session) -> session.localData
+                                        case None -> None
+                                    }
+                                else
+                                    None
+                            )
+                            if (phase == 0) return@perform target.offer(offer)
+                            if (phase != 1 || payload == None) return@perform 0
+                            val effect = when (choice % 256) {
+                                case 1 -> DragEffect.Copy
+                                case 2 -> DragEffect.Move
+                                case 4 -> DragEffect.Link
+                                case _ -> return@perform 0
+                            }
                             when (dropContent(payload!!, choice / 256)) {
-                                case Some(val value) -> target.drop(
-                                    DropRequest(offer, effect, value)
-                                )
+                                case Some(val value) ->
+                                    target
+                                        .drop(
+                                            DropRequest(offer, effect, value)
+                                        )
                                 case None -> 0
                             }
                         },
                         leaving = phase == 2
                     )
-                },
-                0,
-                ForeignCallbackMode.Reusable
-            )
+            },
+            0,
+            ForeignCallbackMode.Reusable
+        )
         try {
-            val pointer =
-                created(
-                    nativeDropCreate(owner.pointer!!, callback.function, callback.context),
-                    "register drop target"
-                )
+            val pointer = created(
+                nativeDropCreate(owner.pointer!!, callback.function, callback.context),
+                "register drop target"
+            )
             target.bind(PlatformDropTarget(owner.application, pointer, callback))
             owner.dropTarget = Some(target)
             return target
@@ -92,16 +96,13 @@ private class PlatformDropTarget(
     private val callback: ForeignCallback<
         (Ptr<Unit>, Int, Int, Int, Int, Double, Double, Long, Int, Ptr<Unit>?) -> Int
     >
-): NativeDropTarget {
+) : NativeDropTarget {
     public override fun setPeriodicUpdates(value: Boolean) {
         @Unsafe
         {
             nativeDropPeriodic(
                 pointer,
-                if (value)
-                    1
-                else
-                    0
+                if (value) 1 else 0
             )
         }
     }
@@ -110,10 +111,7 @@ private class PlatformDropTarget(
         {
             nativeDropUpdate(
                 pointer,
-                if (enabled)
-                    1
-                else
-                    0
+                if (enabled) 1 else 0
             )
         }
     }
@@ -129,12 +127,14 @@ private class PlatformDropTarget(
             nativeDropClose(pointer)
         }
         val owned = callback
-        application.mailbox.postControl {
-            @Unsafe
-            {
-                releaseForeignCallback(owned)
+        application
+            .mailbox
+            .postControl {
+                @Unsafe
+                {
+                    releaseForeignCallback(owned)
+                }
             }
-        }
     }
 }
 
@@ -143,25 +143,20 @@ private fun dropContent(pointer: Ptr<Unit>, format: Int): DragContent? {
     {
         val count = nativeDropItemCount(pointer)
         if (format == 1 || format == 2) {
-            if (count != 1L)
-                return None
+            if (count != 1L) return None
             when (dropText(nativeDropText(pointer, 0L))) {
-                case Some(val value) -> return Some(
-                    if (format == 1)
-                        DragContent.Text(value)
-                    else
-                        DragContent.Url(value)
-                )
+                case Some(val value) ->
+                    return Some(
+                        if (format == 1) DragContent.Text(value) else DragContent.Url(value)
+                    )
                 case None -> return None
             }
         }
-        if (format != 3 || count <= 0L)
-            return None
+        if (format != 3 || count <= 0L) return None
         val paths = ArrayList<Path>()
-        for (index in 0L ..< count) {
+        for (index in 0L..<count) {
             val value = nativeDropPath(pointer, index)
-            if (value.data == None || value.length <= 0L)
-                return None
+            if (value.data == None || value.length <= 0L) return None
             paths.add(Path.fromOsString(copyDialogString(value)))
         }
         return Some(DragContent.Files(paths.toArray()))
@@ -170,10 +165,8 @@ private fun dropContent(pointer: Ptr<Unit>, format: Int): DragContent? {
 
 @Unsafe
 private fun dropText(value: NativeDropText): String? {
-    if (value.length < 0L)
-        return None
-    if (value.length == 0L)
-        return Some("")
+    if (value.length < 0L) return None
+    if (value.length == 0L) return Some("")
     when (value.data) {
         case Some(val bytes) -> {
             try {
@@ -182,6 +175,7 @@ private fun dropText(value: NativeDropText): String? {
                 return None
             }
         }
+
         case None -> return None
     }
 }

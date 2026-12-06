@@ -17,6 +17,11 @@ public fun httpClientTlsConfig(
     return builder.snapshot()
 }
 
+/**
+ * Copies these values, applies configure, and returns the result.
+ *
+ * @throws Throwable If configure throws.
+ */
 public fun HttpClientTlsConfig.copy(
     configure: HttpClientTlsConfigBuilder.() -> Unit = {}
 ): HttpClientTlsConfig {
@@ -29,11 +34,20 @@ public fun HttpClientTlsConfig.copy(
     return builder.snapshot()
 }
 
+/** Mutable settings used to create or copy [HttpClientTlsConfig]. */
 public class HttpClientTlsConfigBuilder internal constructor() {
+    /** System or explicit trust anchors used for certificate verification. */
     public var trust: TlsTrustSource = TlsTrustSource.System
+    /** The lowest permitted TLS version. */
     public var minimum: TlsVersion = TlsVersion.Tls12
+    /** The highest permitted TLS version. */
     public var maximum: TlsVersion = TlsVersion.Tls13
+    /** The optional client certificate and private-key identity. */
     public var identity: TlsIdentity? = None
-    internal fun snapshot(): HttpClientTlsConfig =
-        HttpClientTlsConfig(trust, minimum, maximum, identity)
+    internal fun snapshot(): HttpClientTlsConfig = HttpClientTlsConfig(
+        trust,
+        minimum,
+        maximum,
+        identity
+    )
 }

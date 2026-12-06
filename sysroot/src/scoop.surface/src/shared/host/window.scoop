@@ -6,13 +6,20 @@ import scoop.platform.time.MonotonicTimeSource
 import scoop.platform.time.MonotonicInstant
 import scoop.window.*
 
+/** Current lifecycle state of a surface window. */
 public enum SurfaceWindowState {
-    Open, Closing, Closed
+    /** The component is open. */
+    Open,
+    /** Window has begun closing and is retiring its owned resources. */
+    Closing,
+    /** The component or resource has closed. */
+    Closed
 }
 
 /** Shared owner of painting, frame demand and the renderer's explicit window lease. */
 public class SurfaceWindow internal constructor(
     private val host: SurfaceHost,
+    /** Native window owned by this surface window. */
     public val nativeWindow: Window,
     private val content: SurfaceContent,
     private val renderer: WindowRenderer
@@ -25,28 +32,48 @@ public class SurfaceWindow internal constructor(
     private val scheduler = FrameScheduler()
     private var animationDeadline: WindowDeadline? = None
     private var scheduledAnimationTime: MonotonicInstant? = None
+    /** Timeline that owns this window's animations. */
     public val animations: AnimationTimeline = windowAnimations(nativeWindow)
     internal val inputs = windowInputs(nativeWindow)
     init {
         host.bindShortcuts(inputs.rootScope)
         animations.scheduleChanged = { refresh() }
     }
+    /**
+     * Input field content or its behavior settings.
+     *
+     * @throws IllegalStateException If the caller is not the timeline or window's owning thread.
+     */
     public val input: InputScope
         get() {
             host.checkThread()
             return inputs.rootScope
         }
-    /** Revision of accepted hit geometry, order and logical pointer eligibility. */
+    /**
+     * Revision of accepted hit geometry, order and logical pointer eligibility.
+     *
+     * @throws IllegalStateException If the caller is not the timeline or window's owning thread.
+     */
     public val inputHitRevision: ULong
         get() {
             host.checkThread()
             return inputs.observeHitRevision()
         }
+    /**
+     * Input area that currently has focus, or None.
+     *
+     * @throws IllegalStateException If the caller is not the timeline or window's owning thread.
+     */
     public val focusedArea: InputArea?
         get() {
             host.checkThread();
             return inputs.logicalFocus
         }
+    /**
+     * Change counter for the window's focus state.
+     *
+     * @throws IllegalStateException If the caller is not the timeline or window's owning thread.
+     */
     public val focusRevision: ULong
         get() {
             host.checkThread()
@@ -54,38 +81,61 @@ public class SurfaceWindow internal constructor(
         }
     /** Records a deferred or rejected focus intent without changing the current target. */
     public fun reserveFocusRequest(): ULong = inputs.reserveFocusRequest()
+    /**
+     * Boundary currently restricting focus, or None when unrestricted.
+     *
+     * @throws IllegalStateException If the caller is not the timeline or window's owning thread.
+     */
     public val focusBoundary: InputBoundary?
         get() {
             host.checkThread()
             return inputs.currentFocusBoundary
         }
+    /**
+     * Boundary currently restricting input, or None when unrestricted.
+     *
+     * @throws IllegalStateException If the caller is not the timeline or window's owning thread.
+     */
     public val inputBoundary: InputBoundary?
         get() {
             host.checkThread()
             return inputs.currentBoundary
         }
+    /**
+     * Shared state used to observe or control this component across renders.
+     *
+     * @throws IllegalStateException If the caller is not the timeline or window's owning thread.
+     */
     public val state: SurfaceWindowState
         get() {
             host.checkThread();
             return phase
         }
 
+    /** Creates a focusable or text-input area and its associated input scope. */
     public fun createArea(
         focusable: Boolean = false,
         textInput: Boolean = false,
         parent: InputScope? = None,
         handler: (RoutedEventContext, InputEvent) -> Unit = { _, _ -> Unit }
     ): InputArea = inputs.createArea(focusable, textInput, parent, handler)
+    /** Creates a child input scope with the supplied event handler. */
     public fun createScope(
         parent: InputScope? = None,
         handler: (RoutedEventContext, InputEvent) -> Unit = { _, _ -> Unit }
     ): InputScope = inputs.createScope(parent, handler)
     /** Queries the accepted foreground route without changing input or focus state. */
     public fun hitInput(windowPoint: Point): Array<InputHit> = inputs.hitInput(windowPoint)
+    /** Clears keyboard focus from this scope. */
     public fun clearFocus() {
         inputs.clearFocus()
     }
 
+    /**
+     * Requests a future frame from the associated host.
+     *
+     * @throws IllegalStateException If the caller is not the timeline or window's owning thread.
+     */
     public fun requestFrame() {
         host.checkThread()
         if (phase != SurfaceWindowState.Open)
@@ -273,7 +323,11 @@ public class SurfaceWindow internal constructor(
             case None -> finishClosing()
         }
     }
-    /** Runs synchronous logical work under this window's callback and retirement boundary. */
+    /**
+     * Runs synchronous logical work under this window's callback and retirement boundary.
+     *
+     * @throws IllegalStateException If the caller is not the timeline or window's owning thread.
+     */
     public fun dispatch(block: () -> Unit): Boolean {
         host.checkThread()
         if (phase != SurfaceWindowState.Open) return false
@@ -285,6 +339,11 @@ public class SurfaceWindow internal constructor(
         stop()
         finishClosing()
     }
+    /**
+     * Releases this resource. Repeated calls after release have no effect.
+     *
+     * @throws IllegalStateException If the caller is not the timeline or window's owning thread.
+     */
     public override fun close() {
         host.checkThread()
         stop()

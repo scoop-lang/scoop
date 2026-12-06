@@ -22,6 +22,7 @@ def declaration(name):
         "package scoop.icons.lucide\n\n"
         "import scoop.compiler.includeStr\n"
         "import scoop.graphics.svg.SvgAsset\n\n"
+        f"/** Lucide {name.replace('-', ' ')} icon on a 24 by 24 grid. */\n"
         f"public val {identifier(name)}: SvgAsset\n"
         "    get() {\n"
         f'        return SvgAsset(includeStr("../../assets/{name}.svg"))\n'

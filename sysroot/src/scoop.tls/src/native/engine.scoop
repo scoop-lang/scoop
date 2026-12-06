@@ -27,7 +27,9 @@ public enum TlsStepKind {
     /**
      * Run and complete the pending certificate-verification work before retrying.
      */
-    WantVerification }
+    WantVerification
+}
+
 /**
  * The result of one engine step.
  *
@@ -50,7 +52,9 @@ public class TlsEngine private constructor(private var handle: ULong) : Closeabl
          * Creates a client engine configured to verify the supplied DNS name or IP address. The
          * caller must drive the handshake.
          */
-        public fun client(context: TlsClientContext, peer: TlsPeerName): TlsEngine = TlsEngine(context.newSession(peer))
+        public fun client(context: TlsClientContext, peer: TlsPeerName): TlsEngine = TlsEngine(
+            context.newSession(peer)
+        )
         /**
          * Creates a server engine from a server context. The caller must drive the handshake.
          */
@@ -65,45 +69,76 @@ public class TlsEngine private constructor(private var handle: ULong) : Closeabl
     /**
      * The number of additional ciphertext bytes the engine can currently accept.
      */
-    public val inputCapacity: Long get() { @Unsafe { return inputCapacity(nativeHandle()) } }
+    public val inputCapacity: Long
+        get() {
+            @Unsafe {
+                return inputCapacity(nativeHandle())
+            }
+        }
     /**
      * The ciphertext byte count available for draining to the transport.
      */
-    public val pendingOutput: Long get() { @Unsafe { return pendingOutput(nativeHandle()) } }
+    public val pendingOutput: Long
+        get() {
+            @Unsafe {
+                return pendingOutput(nativeHandle())
+            }
+        }
     /**
      * The negotiated version and ALPN after handshake completion; querying too early throws
      * [IllegalStateException].
+     *
+     * @throws IllegalStateException If TLS handshake is incomplete.
      */
-    public val connectionInfo: TlsConnectionInfo get() {
-        @Unsafe {
-            val owned = nativeHandle()
-            val version = when (sessionVersion(owned)) {
-                case 0x0303 -> TlsVersion.Tls12
-                case 0x0304 -> TlsVersion.Tls13
-                else -> throw IllegalStateException(Some("TLS handshake is incomplete"))
+    public val connectionInfo: TlsConnectionInfo
+        get() {
+            @Unsafe {
+                val owned = nativeHandle()
+                val version = when (sessionVersion(owned)) {
+                    case 0x0303 -> TlsVersion.Tls12
+                    case 0x0304 -> TlsVersion.Tls13
+                    else -> throw IllegalStateException(Some("TLS handshake is incomplete"))
+                }
+                val alpn = cryptoBytes(sessionAlpn(owned), "read TLS ALPN")
+                return TlsConnectionInfo(version, if (alpn.size == 0L) None else Some(alpn))
             }
-            val alpn = cryptoBytes(sessionAlpn(owned), "read TLS ALPN")
-            return TlsConnectionInfo(version, if (alpn.size == 0L) None else Some(alpn))
         }
-    }
 
     /**
      * Advances the handshake once and reports whether to feed input, drain output, or perform
      * certificate verification.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     * @throws scoop.tls.TlsException If handshake, certificate verification, or the TLS backend fails.
      */
-    public fun handshake(): TlsStep { @Unsafe { return checkedStep(sessionStep(nativeHandle(), 0, None, 0L), "TLS handshake") } }
+    public fun handshake(): TlsStep {
+        @Unsafe {
+            return checkedStep(sessionStep(nativeHandle(), 0, None, 0L), "TLS handshake")
+        }
+    }
     /**
      * Advances the TLS close handshake once. The caller continues driving the indicated transport
      * or verification work.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     * @throws scoop.tls.TlsException If the TLS backend cannot complete the shutdown exchange.
      */
-    public fun shutdown(): TlsStep { @Unsafe { return checkedStep(sessionStep(nativeHandle(), 3, None, 0L), "TLS shutdown") } }
+    public fun shutdown(): TlsStep {
+        @Unsafe {
+            return checkedStep(sessionStep(nativeHandle(), 3, None, 0L), "TLS shutdown")
+        }
+    }
 
     /**
      * Takes the pending native verification work. Run it, complete it on this engine, and release
      * it exactly once; keep the pointer valid throughout those operations.
      */
-    @Unsafe public fun takeVerification(): Ptr<Unit> =
-        workPointer(takeVerification(nativeHandle()), "take TLS verification")
+    @Unsafe public fun takeVerification(): Ptr<Unit> = workPointer(
+        takeVerification(nativeHandle()),
+        "take TLS verification"
+    )
 
     /**
      * Applies the result of completed verification work to this engine. The caller still owns and
@@ -120,26 +155,45 @@ public class TlsEngine private constructor(private var handle: ULong) : Closeabl
     public fun verify() {
         @Unsafe {
             val work = takeVerification()
-            try { runVerification(work); completeVerification(work) }
-            finally { freeVerification(work) }
+            try {
+                runVerification(work);
+                completeVerification(work)
+            } finally {
+                freeVerification(work)
+            }
         }
     }
 
     /**
      * Attempts to decrypt into a nonempty writable native borrow. The caller keeps the borrow
      * alive and completes it with the actual transferred count.
+     *
+     * @throws IllegalArgumentException If borrow is empty.
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     * @throws scoop.tls.TlsException If borrow is empty.
      */
     @Unsafe public fun read(borrow: NativeByteBorrow): TlsStep {
-        if (borrow.length == 0L) throw IllegalArgumentException(Some("TLS engine read requires a nonempty buffer"))
-        return checkedStep(sessionStep(nativeHandle(), 1, borrow.pointer(), borrow.length), "TLS read")
+        if (borrow.length == 0L)
+            throw IllegalArgumentException(Some("TLS engine read requires a nonempty buffer"))
+        return checkedStep(
+            sessionStep(nativeHandle(), 1, borrow.pointer(), borrow.length),
+            "TLS read"
+        )
     }
 
     /**
      * Attempts to encrypt a nonempty readable native borrow, accepting at most 16,384 bytes. The
      * caller keeps the borrow alive and accounts for the returned count.
+     *
+     * @throws IllegalArgumentException If borrow is empty.
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     * @throws scoop.tls.TlsException If borrow is empty.
      */
     @Unsafe public fun write(borrow: NativeByteBorrow): TlsStep {
-        if (borrow.length == 0L) throw IllegalArgumentException(Some("TLS engine write requires a nonempty buffer"))
+        if (borrow.length == 0L)
+            throw IllegalArgumentException(Some("TLS engine write requires a nonempty buffer"))
         val count = if (borrow.length > 16384L) 16384L else borrow.length
         return checkedStep(sessionStep(nativeHandle(), 2, borrow.pointer(), count), "TLS write")
     }
@@ -147,16 +201,29 @@ public class TlsEngine private constructor(private var handle: ULong) : Closeabl
     /**
      * Consumes up to the requested readable ciphertext bytes, limited by engine capacity, and
      * advances the input buffer by the accepted count.
+     *
+     * @throws IllegalArgumentException If TLS ciphertext count is invalid.
      */
-    public fun receiveCiphertext(buffer: NativeByteBuffer, requested: Long = buffer.readableBytes): Long {
-        if (requested < 0L || requested > buffer.readableBytes) throw IllegalArgumentException(Some("invalid TLS ciphertext count"))
+    public fun receiveCiphertext(
+        buffer: NativeByteBuffer,
+        requested: Long = buffer.readableBytes
+    ): Long {
+        if (requested < 0L || requested > buffer.readableBytes)
+            throw IllegalArgumentException(Some("invalid TLS ciphertext count"))
         val capacity = inputCapacity
         val count = if (requested < capacity) requested else capacity
         if (count == 0L) return 0L
         @Unsafe {
-            val received = buffer.withReadableBytes { pointer, _ ->
-                @Unsafe { return@withReadableBytes tlsValue(ciphertext(nativeHandle(), 1, pointer!!, count), "feed TLS ciphertext").toLong() }
-            }
+            val received = buffer
+                .withReadableBytes { pointer, _ ->
+                    @Unsafe {
+                        return@withReadableBytes tlsValue(
+                            ciphertext(nativeHandle(), 1, pointer!!, count),
+                            "feed TLS ciphertext"
+                        )
+                            .toLong()
+                    }
+                }
             buffer.skip(received)
             return received
         }
@@ -165,28 +232,50 @@ public class TlsEngine private constructor(private var handle: ULong) : Closeabl
     /**
      * Appends up to the requested pending ciphertext bytes to writable buffer space and returns
      * the amount drained.
+     *
+     * @throws IllegalArgumentException If TLS ciphertext count is invalid.
      */
-    public fun takeCiphertext(buffer: NativeByteBuffer, requested: Long = buffer.writableBytes): Long {
-        if (requested < 0L || requested > buffer.writableBytes) throw IllegalArgumentException(Some("invalid TLS ciphertext count"))
+    public fun takeCiphertext(
+        buffer: NativeByteBuffer,
+        requested: Long = buffer.writableBytes
+    ): Long {
+        if (requested < 0L || requested > buffer.writableBytes)
+            throw IllegalArgumentException(Some("invalid TLS ciphertext count"))
         val pending = pendingOutput
         val count = if (requested < pending) requested else pending
         if (count == 0L) return 0L
-        @Unsafe { return buffer.withWritableBytes { pointer, _ ->
-            @Unsafe { return@withWritableBytes tlsValue(ciphertext(nativeHandle(), 0, pointer!!, count), "drain TLS ciphertext").toLong() }
-        } }
+        @Unsafe {
+            return buffer
+                .withWritableBytes { pointer, _ ->
+                    @Unsafe {
+                        return@withWritableBytes tlsValue(
+                            ciphertext(nativeHandle(), 0, pointer!!, count),
+                            "drain TLS ciphertext"
+                        )
+                            .toLong()
+                    }
+                }
+        }
     }
 
     /**
      * Marks the ciphertext transport as ended so subsequent steps can distinguish an orderly TLS
      * close from truncation.
      */
-    public fun endInput() { @Unsafe { endInput(nativeHandle()) } }
+    public fun endInput() {
+        @Unsafe {
+            endInput(nativeHandle())
+        }
+    }
     /**
      * Releases the native session without driving a network shutdown. Repeated closes are allowed.
      */
     public override fun close() {
         val owned = handle
         handle = 0UL
-        if (owned != 0UL) @Unsafe { sessionFree(owned) }
+        if (owned != 0UL)
+            @Unsafe {
+                sessionFree(owned)
+            }
     }
 }

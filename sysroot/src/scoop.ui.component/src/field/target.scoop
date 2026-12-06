@@ -10,17 +10,22 @@ public class FieldTarget public constructor() {
     private val annotations = ArrayList<FieldAnnotation>()
     private val requirements = ArrayList<FieldRequirement>()
     internal val connection: FieldLink? get() = current.value
+    /** Whether the handle is attached to a mounted component. */
     public val isAttached: Boolean get() = current.value?.isAttached ?: false
+    /** Whether this operation or control is enabled. */
     public val isEnabled: Boolean get() = current.value?.isEnabled ?: false
-    internal fun hasSemantics(source: ComponentScope): Boolean =
-        current.value?.hasSemantics(source) ?: false
+    internal fun hasSemantics(source: ComponentScope): Boolean = current
+        .value
+        ?.hasSemantics(source) ?:
+        false
 
     internal fun checkBinding(link: FieldLink) {
         when (current.value) {
-            case Some(val previous) -> requireComponent(
-                previous === link || !previous.isAttached,
-                "field target already has a control"
-            )
+            case Some(val previous) ->
+                requireComponent(
+                    previous === link || !previous.isAttached,
+                    "field target already has a control"
+                )
             case None -> {}
         }
     }
@@ -29,8 +34,7 @@ public class FieldTarget public constructor() {
     }
     internal fun unbind(link: FieldLink) {
         when (current.value) {
-            case Some(val previous) -> if (previous === link)
-                current.value = None
+            case Some(val previous) -> if (previous === link) current.value = None
             case None -> {}
         }
     }
@@ -39,7 +43,7 @@ public class FieldTarget public constructor() {
         current.value?.semanticsChanged()
     }
     internal fun removeAnnotation(annotation: FieldAnnotation) {
-        for (index in 0L ..< annotations.size)
+        for (index in 0L..<annotations.size)
             if (annotations[index] === annotation) {
                 annotations.removeAt(index)
                 current.value?.semanticsChanged()
@@ -54,7 +58,7 @@ public class FieldTarget public constructor() {
         semanticsChanged()
     }
     internal fun removeRequirement(requirement: FieldRequirement) {
-        for (index in 0L ..< requirements.size)
+        for (index in 0L..<requirements.size)
             if (requirements[index] === requirement) {
                 requirements.removeAt(index)
                 semanticsChanged()
@@ -63,8 +67,7 @@ public class FieldTarget public constructor() {
     }
     internal fun isRequired(source: SemanticsHandle): Boolean {
         for (requirement in requirements)
-            if (requirement.appliesTo(source))
-                return true
+            if (requirement.appliesTo(source)) return true
         return false
     }
     internal fun relations(
@@ -83,18 +86,9 @@ public class FieldTarget public constructor() {
             }
         }
         return SemanticRelations(
-            if (declared.labelledBy.size > 0L)
-                declared.labelledBy
-            else
-                labels.toArray(),
-            if (declared.describedBy.size > 0L)
-                declared.describedBy
-            else
-                descriptions.toArray(),
-            if (declared.errorMessages.size > 0L)
-                declared.errorMessages
-            else
-                errors.toArray(),
+            if (declared.labelledBy.size > 0L) declared.labelledBy else labels.toArray(),
+            if (declared.describedBy.size > 0L) declared.describedBy else descriptions.toArray(),
+            if (declared.errorMessages.size > 0L) declared.errorMessages else errors.toArray(),
             declared.controls,
             declared.activeDescendant,
             declared.rowHeaders,
@@ -109,20 +103,21 @@ internal class FieldLink(
     private val focus: FocusTarget,
     private val semantics: SemanticsHandle? = None,
     private val refreshSemantics: () -> Unit = {}
-): Closeable {
+) : Closeable {
     private val enabled = state(false)
     private var target: FieldTarget? = None
     private var action: () -> Unit = {}
     private var closed = false
     val isAttached: Boolean get() = !closed && scope.isMounted
     val isEnabled: Boolean get() = isAttached && enabled.value
-    fun hasSemantics(source: ComponentScope): Boolean =
-        isAttached && source.nativeWindow === scope.nativeWindow && !(semantics?.isClosed ?: true)
+    fun hasSemantics(source: ComponentScope): Boolean = isAttached &&
+        source.nativeWindow ===
+        scope.nativeWindow &&
+        !(semantics?.isClosed ?: true)
     fun isRequired(source: SemanticsHandle): Boolean = target?.isRequired(source) ?: false
 
     fun semanticsChanged() {
-        if (isAttached)
-            refreshSemantics()
+        if (isAttached) refreshSemantics()
     }
     fun relations(source: SemanticsHandle, declared: SemanticRelations): SemanticRelations =
         when (target) {
@@ -137,27 +132,22 @@ internal class FieldLink(
             target = value
             value?.bind(this)
         }
-        if (enabled.value != accepts)
-            enabled.value = accepts
+        if (enabled.value != accepts) enabled.value = accepts
         action = activate
     }
     fun activate(source: ComponentScope, expected: FieldTarget) {
-        if (!isEnabled || !source.isMounted || !sameFieldTarget(target, Some(expected)))
-            return
-        if (
-            source.nativeWindow !==
-                scope.nativeWindow ||
-                !source.input.isInputAllowed ||
-                !area.scope.isInputAllowed ||
-                !area.canFocus
+        if (!isEnabled || !source.isMounted || !sameFieldTarget(target, Some(expected))) return
+        if (source.nativeWindow !==
+            scope.nativeWindow ||
+            !source.input.isInputAllowed ||
+            !area.scope.isInputAllowed ||
+            !area.canFocus
         )
             return
-        if (focus.handle.requestFocus(FocusOrigin.Pointer))
-            action()
+        if (focus.handle.requestFocus(FocusOrigin.Pointer)) action()
     }
     public override fun close() {
-        if (closed)
-            return
+        if (closed) return
         closed = true
         target?.unbind(this)
         target = None
@@ -165,14 +155,15 @@ internal class FieldLink(
     }
 }
 
-internal fun sameFieldTarget(left: FieldTarget?, right: FieldTarget?): Boolean =
-    when (left) {
-        case Some(val a) -> when (right) {
+internal fun sameFieldTarget(left: FieldTarget?, right: FieldTarget?): Boolean = when (left) {
+    case Some(val a) ->
+        when (right) {
             case Some(val b) -> a === b
             case None -> false
         }
-        case None -> when (right) {
+    case None ->
+        when (right) {
             case Some(_) -> false
             case None -> true
         }
-    }
+}

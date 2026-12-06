@@ -5,32 +5,59 @@ import scoop.ui.ViewKey
 
 /** Known([]) is an empty loaded branch; Deferred is the only unknown child state. */
 public enum TreeChildren<T> {
-    Leaf, Known(Array<TreeNode<T>>), Deferred
+    /** Node has no children. */
+    Leaf,
+    /** Children already supplied by the source data. */
+    Known(/** Children already supplied by this tree node. */ Array<TreeNode<T>>),
+    /** Children will be supplied by the node's loader. */
+    Deferred
 }
 
-/** Immutable node metadata. The label names the node independently of custom cell views. */
+/**
+ * Immutable node metadata. The label names the node independently of custom cell views.
+ *
+ * @throws IllegalArgumentException If key is positional.
+ */
 public class TreeNode<T> public constructor(
+    /** Identity used to preserve this item's state when the view tree is rebuilt. */
     public val key: ViewKey,
+    /** Current value displayed or edited by the control. */
     public val value: T,
+    /** Label displayed for this item or control. */
     public val label: String,
+    /** Child items in their source order. */
     public val children: TreeChildren<T> = TreeChildren.Leaf,
+    /** Whether the control accepts user input. */
     public val enabled: Boolean = true,
+    /** Whether this item can be selected. */
     public val selectable: Boolean = true,
+    /** Whether this tree item can be checked. */
     public val checkable: Boolean = true,
+    /** Whether the item's checkbox accepts input. */
     public val checkboxEnabled: Boolean = true,
+    /** Whether this item can be dragged. */
     public val draggable: Boolean = true
 ) {
     init {
         requireComponent(key != ViewKey.Position, "tree node requires an explicit key")
     }
+    /** Whether this item can display child items. */
     public val expandable: Boolean
         get() = when (children) {
             case Leaf -> false
             case Known(val nodes) -> nodes.size > 0L
             case Deferred -> true
         }
+    /** Whether this item permits a checked-state change. */
     public val canCheck: Boolean get() = enabled && checkable && checkboxEnabled
+    /** Whether this item permits selection. */
     public val canSelect: Boolean get() = enabled && selectable
+    /**
+     * Returns a node with the supplied children.
+     *
+     * @throws IllegalArgumentException If the resulting values do not meet the construction
+     *   requirements of [scoop.ui.component.TreeNode].
+     */
     public fun withChildren(value: TreeChildren<T>): TreeNode<T> = TreeNode(
         key, this.value, label, value, enabled, selectable, checkable, checkboxEnabled, draggable
     )
@@ -46,16 +73,28 @@ internal class TreeRecord<T>(
     val end: Long
 )
 
-/** Indexes a loaded snapshot once, without allocating views or recursive traversal frames. */
-public class TreeData<T> public constructor(public val roots: Array<TreeNode<T>>) {
+/**
+ * Indexes a loaded snapshot once, without allocating views or recursive traversal frames.
+ *
+ * @throws IllegalArgumentException If a key or subtree is repeated in roots.
+ */
+public class TreeData<T> public constructor(
+    /** Root tree items in their display order. */ public val roots: Array<TreeNode<T>>
+) {
     private val keyed = HashMap<ViewKey, Long>()
     private val indexed = index()
     internal val records: Array<TreeRecord<T>> get() = indexed.records
     internal val rootIndices: Array<Long> get() = indexed.roots
+    /** Number of items in this collection. */
     public val count: Long get() = records.size
+    /** Keys of tree items whose children have been loaded. */
     public val loadedKeys: Array<ViewKey> get() = indexed.loaded
     internal val deferredKeys: Array<ViewKey> get() = indexed.deferred
 
+    /**
+     * Builds a depth-first index with an explicit stack. Each record stores the exclusive end of its
+     * subtree for later range operations.
+     */
     private fun index(): TreeIndex<T> {
         val rows = ArrayList<TreeRecordBuilder<T>>()
         val rootIds = ArrayList<Long>()
@@ -122,7 +161,9 @@ public class TreeData<T> public constructor(public val roots: Array<TreeNode<T>>
         return TreeIndex(records, rootIds.toArray(), loaded.toArray(), deferred.toArray())
     }
 
+    /** Finds the item with the specified stable key. Returns None if no item matches. */
     public fun indexOfKey(key: ViewKey): Long? = keyed[key]
+    /** Finds the tree node with the specified key, or None if it is absent. */
     public fun node(key: ViewKey): TreeNode<T>? = when (keyed[key]) {
         case Some(val index) -> Some(records[index].node)
         case None -> None
@@ -141,7 +182,11 @@ public class TreeData<T> public constructor(public val roots: Array<TreeNode<T>>
         }
         return Some(Array<ViewKey>(reversed.size) { index -> reversed[reversed.size - index - 1L] })
     }
-    /** Replaces one branch and its ancestor path while retaining all unaffected node references. */
+    /**
+     * Replaces one branch and its ancestor path while retaining all unaffected node references.
+     *
+     * @throws IllegalArgumentException If tree parent key is unknown.
+     */
     public fun withChildren(key: ViewKey, children: TreeChildren<T>): TreeData<T> {
         var at = keyed[key] ?: throw IllegalArgumentException(Some("unknown tree parent key"))
         var replacement = records[at].node.withChildren(children)

@@ -4,7 +4,11 @@ import scoop.asyncio.useAsync
 import scoop.http.asyncio.SseSink
 import scoop.time.Duration
 
-/** SSE endpoint behavior; application replay and subscription state remain external. */
+/**
+ * SSE endpoint behavior; application replay and subscription state remain external.
+ *
+ * @throws IllegalArgumentException If a supplied heartbeatInterval is not positive.
+ */
 public class SseOptions public constructor(
     /** Idle interval for flushed comment heartbeats; None disables them. */
     public val heartbeatInterval: Duration? = None,
@@ -21,54 +25,51 @@ public class SseOptions public constructor(
 public fun sse(
     options: SseOptions = SseOptions(),
     produce: suspend (SseWriter) -> Unit
-): HttpResult =
-    httpResult {
-        this.status = 200U
-        this.fields =
-            [
-                field("Content-Type", "text/event-stream; charset=utf-8"),
-                field("Cache-Control", "no-cache")
-            ]
-        this.body =
-            HttpBody.Stream(HttpStreamBody(suspend { body -> produceSse(body, options, produce) }))
-        this.allowCompression = options.allowCompression
-    }
+): HttpResult = httpResult {
+    this.status = 200U
+    this.fields = [
+        field("Content-Type", "text/event-stream; charset=utf-8"),
+        field("Cache-Control", "no-cache")
+    ]
+    this.body = HttpBody
+        .Stream(HttpStreamBody(suspend { body -> produceSse(body, options, produce) }))
+    this.allowCompression = options.allowCompression
+}
 
 private suspend fun produceSse(
     body: HttpBodyWriter,
     options: SseOptions,
     produce: suspend (SseWriter) -> Unit
 ) {
-    SseSink(body).useAsync suspend {
-        sink ->
-        val writer = SseWriter(sink)
-        try {
-            writer.flush()
-            coroutineScope<Unit> {
-                val scope = this
+    SseSink(body)
+        .useAsync suspend { sink ->
+            val writer = SseWriter(sink)
+            try {
+                writer.flush()
+                coroutineScope<Unit> {
+                    val scope = this
 
-                val heartbeat: Job? =
-                    when (options.heartbeatInterval) {
+                    val heartbeat: Job? = when (options.heartbeatInterval) {
                         case None -> None
-                        case Some(val interval) -> Some(
-                            scope.launch suspend { runSseHeartbeat(writer, interval) }
-                        )
+                        case Some(val interval) ->
+                            Some(
+                                scope.launch suspend { runSseHeartbeat(writer, interval) }
+                            )
                     }
-                var completed = false
-                try {
-                    coroutineScope<Unit> { produce(writer) }
-                    completed = true
-                } finally {
-                    writer.invalidate()
-                    if (present(heartbeat)) {
-                        if (!completed)
-                            heartbeat!!.cancel()
-                        nonCancellableScope<Unit> { heartbeat!!.join() }
+                    var completed = false
+                    try {
+                        coroutineScope<Unit> { produce(writer) }
+                        completed = true
+                    } finally {
+                        writer.invalidate()
+                        if (present(heartbeat)) {
+                            if (!completed) heartbeat!!.cancel()
+                            nonCancellableScope<Unit> { heartbeat!!.join() }
+                        }
                     }
                 }
+            } finally {
+                writer.invalidate()
             }
-        } finally {
-            writer.invalidate()
         }
-    }
 }

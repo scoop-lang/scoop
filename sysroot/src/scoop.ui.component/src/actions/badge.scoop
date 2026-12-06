@@ -5,22 +5,34 @@ import scoop.ui.*
 import scoop.ui.style.*
 import scoop.window.accessibility.*
 
+/** Input values for the badge component. */
 public class BadgeProps public constructor(
+    /** Content displayed inside this element. */
     public val content: ButtonContent,
+    /** Called when the control is activated. */
     public val onClick: (() -> Unit)? = None,
+    /** Visual treatment chosen for this component. */
     public val variant: ButtonVariant = ButtonVariant.Default,
+    /** Whether the control accepts user input. */
     public val enabled: Boolean = true,
+    /** Whether to display the control as having an invalid value. */
     public val invalid: Boolean = false,
+    /** Painting and geometry options for this component. */
     public val style: ButtonStyle = buttonStyle(),
+    /** Theme source for this component; None inherits the surrounding theme. */
     public val theme: ThemeSource? = None,
+    /** Keyboard focus and focus indicator options. */
     public val focus: FocusOptions = FocusOptions(),
+    /** Accessible naming and relationships; actual control behavior still determines its state. */
     public val semantics: ComponentSemantics = ComponentSemantics()
 )
 
+/** Compact label for a status or category. */
 public class Badge public constructor(
     private val props: Props<BadgeProps>,
     scope: ComponentScope
 ) : Component(scope) {
+    /** Describes the component's current view. */
     public override fun render(): View {
         val input = props.value
         return when (input.onClick) {
@@ -38,17 +50,41 @@ public class Badge public constructor(
     }
 }
 
+/**
+ * Creates a badge view with a plain text label.
+ *
+ * @param configure Changes applied to the builder before the result is created.
+ * @throws Throwable If configure throws.
+ */
 public fun badge(text: String, configure: BadgeBuilder.() -> Unit = {}): View = makeTextBadge(
     text,
     configure
 )
 
+/**
+ * Creates a badge view with styled text content.
+ *
+ * @param configure Changes applied to the builder before the result is created.
+ * @throws Throwable If configure throws.
+ */
 public fun badge(text: StyledText, configure: StyledBadgeBuilder.() -> Unit = {}): View =
     makeStyledBadge(text, configure)
 
+/**
+ * Creates a badge view with caller-supplied content.
+ *
+ * @param configure Changes applied to the builder before the result is created.
+ * @throws Throwable If configure throws.
+ */
 public fun badge(content: View, configure: ContentBadgeBuilder.() -> Unit = {}): View =
     makeContentBadge(content, configure)
 
+/**
+ * Creates a badge view whose content uses the resolved action style.
+ *
+ * @param configure Changes applied to the builder before the result is created.
+ * @throws Throwable If configure throws.
+ */
 public fun badge(
     content: (ActionContentStyle) -> View,
     configure: ContentBadgeBuilder.() -> Unit = {}

@@ -1,6 +1,14 @@
 package scoop.window
 
-/** Publishes applied text independently of drawing or candidate geometry. */
+/**
+ * Publishes applied text independently of drawing or candidate geometry.
+ *
+ * @throws IllegalArgumentException If text revision is negative.
+ * @throws IllegalStateException If the resource is closed or its current state does not permit this
+ *   operation.
+ * @throws scoop.window.WindowException If the native operation fails or the window, menu, or session
+ *   is unavailable.
+ */
 public fun Window.publishTextInputState(
     connection: TextInputConnection,
     state: TextInputState,
@@ -8,21 +16,29 @@ public fun Window.publishTextInputState(
 ): Boolean {
     checkTextConnection(connection)
     state.validate()
-    val sequence =
-        when (after) {
-            case Some(val origin) -> {
-                requireWindow(
-                    origin.connection == connection && origin.sequence > 0L,
-                    "text batch belongs to another connection"
-                )
-                origin.sequence
-            }
-            case None -> 0L
+    val sequence = when (after) {
+        case Some(val origin) -> {
+            requireWindow(
+                origin.connection == connection && origin.sequence > 0L,
+                "text batch belongs to another connection"
+            )
+            origin.sequence
         }
+
+        case None -> 0L
+    }
     return snapshotResult(platformPublishText(this, connection, state, sequence))
 }
 
-/** Publishes geometry only for the current, fully applied document revision. */
+/**
+ * Publishes geometry only for the current, fully applied document revision.
+ *
+ * @throws IllegalArgumentException If text revision is negative.
+ * @throws IllegalStateException If the resource is closed or its current state does not permit this
+ *   operation.
+ * @throws scoop.window.WindowException If the native operation fails or the window, menu, or session
+ *   is unavailable.
+ */
 public fun Window.publishTextInputCaret(
     connection: TextInputConnection,
     revision: Long,
@@ -37,7 +53,14 @@ public fun Window.publishTextInputCaret(
     return snapshotResult(platformPublishTextCaret(this, connection, revision, area))
 }
 
-/** Makes the basic candidate rectangle unavailable until supplied again. */
+/**
+ * Makes the basic candidate rectangle unavailable until supplied again.
+ *
+ * @throws IllegalStateException If the resource is closed or its current state does not permit this
+ *   operation.
+ * @throws scoop.window.WindowException If the native operation fails or the window, menu, or session
+ *   is unavailable.
+ */
 public fun Window.clearImeCursorArea() {
     owner.requireOpen()
     checkNativeStatus(platformClearImeCaret(this), "clear IME caret")
@@ -52,8 +75,7 @@ internal fun Window.checkTextConnection(connection: TextInputConnection) {
 }
 
 private fun snapshotResult(code: Long): Boolean {
-    if (code == 1L)
-        return false
+    if (code == 1L) return false
     requireWindow(code != 2L, "invalid text snapshot revision or native batch sequence")
     checkNativeStatus(code, "publish text input snapshot")
     return true
