@@ -1,0 +1,34 @@
+package scoop.audio
+
+import scoop.platform.time.MonotonicTimeSource
+import scoop.platform.time.elapsedNow
+import scoop.platform.time.sleep
+import scoop.test.*
+import scoop.time.Duration
+
+@Test
+private class CoreAudioTest {
+    @Test
+    @Ignore("Requires a working macOS default output device")
+    fun `the default device consumes sounds while the game thread sleeps`() {
+        val output = AudioOutput.open()
+        output
+            .use {
+                val theme = output.loadWav(musicWav).play(loop = true, volume = 0.0)
+                val clip = output.loadWav(shotWav)
+                val marker = clip.play(volume = 0.0)
+                clip.close()
+                val start = MonotonicTimeSource.markNow()
+                var finished = false
+                while (!finished && start.elapsedNow() < Duration.seconds(2L)) {
+                    sleep(Duration.milliseconds(10L))
+                    finished = marker.retireIfFinished()
+                }
+                assertTrue(finished)
+                assertFalse(theme.retireIfFinished())
+                theme.pause()
+                theme.resume()
+            }
+        output.close()
+    }
+}

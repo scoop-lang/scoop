@@ -1,0 +1,58 @@
+package scoop.examples.audio
+
+import scoop.bytes.ByteArrayBuilder
+import scoop.bytes.ByteOrder
+import scoop.random.Random
+
+// Make three original, short PCM16 WAVs once at level load.
+private val rate = 48000
+
+private fun monoWav(frames: Int, sample: (Int) -> Int): Array<Byte> {
+    val wav = ByteArrayBuilder()
+    val le = ByteOrder.LittleEndian
+    wav.append("RIFF".toByteArray())
+    wav.writeInt32(36 + frames * 2, le)
+    wav.append("WAVEfmt ".toByteArray())
+    wav.writeInt32(16, le)
+    wav.writeInt16(1, le)
+    wav.writeInt16(1, le)
+    wav.writeInt32(rate, le)
+    wav.writeInt32(rate * 2, le)
+    wav.writeInt16(2, le)
+    wav.writeInt16(16, le)
+    wav.append("data".toByteArray())
+    wav.writeInt32(frames * 2, le)
+    for (frame in 0..<frames)
+        wav.writeInt16(sample(frame).toShort(), le)
+    return wav.toByteArray()
+}
+
+internal fun themeWav(): Array<Byte> {
+    val notes = [262, 330, 392, 294]
+    val beat = rate * 160 / 1000
+    return monoWav(beat * notes.size.toInt()) { frame ->
+        val position = frame % beat
+        val period = rate / notes[(frame / beat).toLong()]
+        val level = 8000 * (beat - position) / beat
+        if (position % period < period / 2) level else -level
+    }
+}
+
+internal fun shotWav(): Array<Byte> {
+    val frames = rate * 220 / 1000
+    return monoWav(frames) { frame ->
+        val left = frames - frame
+        // Integrate a linear sweep from 1470 Hz down to 170 Hz.
+        val t = frame.toLong()
+        val phase = (1470L * t - 650L * t * t / frames.toLong()) % rate.toLong()
+        val level = 18000 * left / frames
+        if (phase < (rate / 3).toLong()) level else -level / 2
+    }
+}
+
+internal fun blastWav(): Array<Byte> {
+    val frames = rate * 380 / 1000
+    val random = Random.seeded(42L)
+    val noise = Array<Int>((frames / 8).toLong()) { _ -> random.nextInt(-16000, 16000) }
+    return monoWav(frames) { frame -> noise[(frame / 8).toLong()] * (frames - frame) / frames }
+}

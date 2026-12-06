@@ -10,3 +10,6 @@ sysroot/src/scoop.charset/tests/data/GraphemeBreakTest.txt whitespace=-blank-at-
 sysroot/src/scoop.charset/tests/data/WordBreakTest.txt whitespace=-blank-at-eol
 sysroot/vendor/text_backend/idna/IdnaMappingTable.txt whitespace=-blank-at-eof
 sysroot/vendor/text_backend/idna/IdnaTestV2.txt whitespace=-blank-at-eol
+
+# Preserve the original miniaudio distribution.
+sysroot/vendor/miniaudio/miniaudio.h whitespace=-blank-at-eol

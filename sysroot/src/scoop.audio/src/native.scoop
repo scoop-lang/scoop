@@ -1,0 +1,73 @@
+package scoop.audio
+
+internal fun decodedSamples(data: Array<Byte>): Ptr<Unit> {
+    @Unsafe {
+        return data
+            .withDataPointer { input, count ->
+                @Unsafe {
+                    return@withDataPointer decodeWav(input, count).get("load WAV")
+                }
+            }
+    }
+}
+
+/** A WAV decoding, mixing or output device operation failed. */
+public class AudioException public constructor(message: String) : Exception(Some(message))
+
+@CLayout
+internal struct AudioResult(val pointer: Ptr<Unit>?, val status: Int) {
+    fun get(operation: String): Ptr<Unit> {
+        checkAudio(status, operation)
+        return pointer!!
+    }
+}
+
+internal fun checkAudio(status: Int, operation: String) {
+    if (status != 0) {
+        @Unsafe {
+            val detail = String.fromCString(errorText(status))
+            throw AudioException(f"${operation}: ${detail}")
+        }
+    }
+}
+
+@Extern(name = "scoop_audio_error")
+private fun errorText(status: Int): Ptr<Byte>
+
+@Extern(name = "scoop_audio_create")
+internal fun createMixer(): AudioResult
+
+@Extern(name = "scoop_audio_start")
+internal fun startDevice(output: Ptr<Unit>): Int
+
+@Extern(name = "scoop_audio_status")
+internal fun deviceStatus(output: Ptr<Unit>): Int
+
+@Extern(name = "scoop_audio_disconnect")
+internal fun disconnectDevice(output: Ptr<Unit>)
+
+@Extern(name = "scoop_audio_destroy")
+internal fun destroyMixer(output: Ptr<Unit>)
+
+@Extern(name = "scoop_audio_load")
+internal fun decodeWav(bytes: Ptr<Byte>, size: Long): AudioResult
+
+@Extern(name = "scoop_audio_release_clip")
+internal fun releaseClip(clip: Ptr<Unit>)
+
+@Extern(name = "scoop_audio_play")
+internal fun startPlayback(
+    output: Ptr<Unit>,
+    clip: Ptr<Unit>,
+    loop: Boolean,
+    volume: Double
+): AudioResult
+
+@Extern(name = "scoop_audio_set_paused")
+internal fun setPlaybackPaused(play: Ptr<Unit>, paused: Boolean)
+
+@Extern(name = "scoop_audio_ended")
+internal fun playbackEnded(play: Ptr<Unit>): Boolean
+
+@Extern(name = "scoop_audio_release_playback")
+internal fun releasePlayback(play: Ptr<Unit>)

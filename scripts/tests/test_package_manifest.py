@@ -76,6 +76,9 @@ class ManifestTests(unittest.TestCase):
             self.assertEqual("gui" in row, "musl" not in target)
             self.assertEqual("vendor-gui" in row, "gui" in row)
             self.assertIn("vendor-base-common", row["vendor-base"])
+            self.assertEqual(
+                "vendor-miniaudio" in row["vendor-base"], target.endswith("-apple-darwin")
+            )
         self.assertEqual(manifest["tools"], "tools")
 
     def test_local_base_gui_and_vendor_can_be_assembled_independently(self):
@@ -94,11 +97,13 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(row["vendor-gui"], ["vendor-gui-common"])
         self.assertNotIn("gui", row)
         self.assertNotIn("vendor-base-common", archives)
-        components.extend(["vendor-backtrace", "lib-gui-" + target])
+        components.extend(["vendor-backtrace", "vendor-miniaudio", "lib-gui-" + target])
         row, archives = selected()
         self.assertEqual(archives, set(components))
         self.assertEqual(row["gui"], "lib-gui-" + target)
-        self.assertEqual(row["vendor-base"], ["vendor-base-common", "vendor-backtrace"])
+        self.assertEqual(
+            row["vendor-base"], ["vendor-base-common", "vendor-backtrace", "vendor-miniaudio"]
+        )
 
     def test_complete_and_local_merges_detect_missing_planned_artifacts(self):
         missing = "lib-base-" + HMOS_TARGET

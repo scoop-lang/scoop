@@ -1,0 +1,136 @@
+package scoop.audio
+
+import scoop.platform.concurrent.Thread
+import scoop.test.*
+import scoop.text.startsWith
+
+private class ClosingWav(private val output: AudioOutput) : List<Byte> {
+    public override val size: Long get() = shotWav.size
+    public override operator fun iterator(): Iterator<Byte> = shotWav.iterator()
+    public override operator fun get(index: Long): Byte {
+        if (index == 0L) output.close()
+        return shotWav[index]
+    }
+}
+
+@Test
+private class PlaybackControlTest {
+    @Test
+    fun `a custom WAV list can close the output while being read`() {
+        AudioOutput()
+            .use { output ->
+                assertFailsWith<IllegalStateException> { output.loadWav(ClosingWav(output)) }
+                assertFailsWith<IllegalStateException> { output.loadWav(musicWav) }
+            }
+    }
+
+    @Test
+    fun `closing a clip preserves live and paused cursors until they stop`() {
+        AudioOutput()
+            .use { output ->
+                val clip = output.loadWav(shotWav)
+                val playing = clip.play(loop = true)
+                expectMix(output, [800])
+                val paused = clip.play()
+                paused.pause()
+                paused.pause()
+                clip.close()
+                clip.close()
+                assertFailsWith<IllegalStateException> { clip.play() }
+                playing.resume()
+                expectMix(output, [1000, 400])
+                playing.stop()
+                playing.stop()
+                playing.resume()
+                expectMix(output, [0])
+                paused.resume()
+                expectMix(output, [800, 1000])
+                paused.resume()
+                expectMix(output, [400, 600, 0])
+            }
+    }
+
+    @Test
+    fun `ended handles cannot restart or control another instance`() {
+        AudioOutput()
+            .use { output ->
+                val clip = output.loadWav(blastWav)
+                val old = clip.play()
+                expectMix(output, [1200, 800, 800, 0])
+                val next = clip.play()
+                old.resume()
+                old.pause()
+                old.stop()
+                expectMix(output, [1200, 800])
+                next.stop()
+                expectMix(output, [0, 0])
+            }
+    }
+
+    @Test
+    fun `closing the output retires all handles including paused loops`() {
+        val output = AudioOutput()
+        val clip = output.loadWav(shotWav)
+        val paused = clip.play(loop = true)
+        paused.pause()
+        val active = clip.play(loop = true)
+        output.close()
+        output.close()
+        active.resume()
+        active.stop()
+        paused.pause()
+        paused.resume()
+        paused.stop()
+        clip.close()
+        assertFailsWith<IllegalStateException> { output.loadWav(shotWav) }
+        assertFailsWith<IllegalStateException> { clip.play() }
+    }
+
+    @Test
+    fun `invalid WAV and gain errors leave the mixer usable`() {
+        AudioOutput()
+            .use { output ->
+                val empty: Array<Byte> = []
+                val error = assertFailsWith<AudioException> { output.loadWav(empty) }
+                assertTrue((error.message ?: "").startsWith("load WAV: "))
+                val wrong = shotWav.toMutableArray()
+                wrong[0L] = 0.toByte()
+                assertFailsWith<AudioException> { output.loadWav(wrong) }
+                val truncated = Array<Byte>(shotWav.size - 1L) { i -> shotWav[i] }
+                assertFailsWith<AudioException> { output.loadWav(truncated) }
+                val zero = shotWav.toMutableArray()
+                zero[40L] = 0.toByte()
+                assertFailsWith<AudioException> { output.loadWav(zero) }
+                val partialFrame = shotWav.toMutableArray()
+                partialFrame[40L] = 15.toByte()
+                assertFailsWith<AudioException> { output.loadWav(partialFrame) }
+                val clip = output.loadWav(blastWav)
+                for (gain in [-0.1, 1.1, Double.NaN, Double.POSITIVE_INFINITY]) {
+                    assertFailsWith<IllegalArgumentException> { clip.play(volume = gain) }
+                }
+                clip.play()
+                expectMix(output, [1200])
+            }
+    }
+
+    @Test
+    fun `control and close are confined to the opening thread`() {
+        AudioOutput()
+            .use { output ->
+                val clip = output.loadWav(shotWav)
+                val playback = clip.play()
+                Thread
+                    .start {
+                        assertFailsWith<IllegalStateException> { output.loadWav(shotWav) }
+                        assertFailsWith<IllegalStateException> { clip.play() }
+                        assertFailsWith<IllegalStateException> { playback.pause() }
+                        assertFailsWith<IllegalStateException> { playback.resume() }
+                        assertFailsWith<IllegalStateException> { playback.stop() }
+                        assertFailsWith<IllegalStateException> { clip.close() }
+                        assertFailsWith<IllegalStateException> { output.close() }
+                    }
+                    .use { thread -> thread.join() }
+                expectMix(output, [800, 1000])
+            }
+    }
+}

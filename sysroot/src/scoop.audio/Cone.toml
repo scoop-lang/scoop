@@ -1,0 +1,50 @@
+schema = 1
+
+[cone]
+group = "scoop"
+name = "scoop.audio"
+version = "0.1.0"
+kind = "library"
+
+[[sources]]
+path = "src"
+when = { os = "darwin" }
+
+[dependencies]
+"scoop:scoop.core" = "0.1.0"
+"scoop:scoop.platform" = "0.1.0"
+
+[overrides]
+"scoop:scoop.audio" = { path = "." }
+
+[native]
+include = ["../../vendor/miniaudio"]
+
+[[native.sources]]
+path = "native/audio.c"
+when = { os = "darwin" }
+
+[[native.libraries]]
+name = "CoreAudio"
+kind = "framework"
+when = { os = "darwin" }
+[[native.libraries]]
+name = "AudioToolbox"
+kind = "framework"
+when = { os = "darwin" }
+[[native.libraries]]
+name = "CoreFoundation"
+kind = "framework"
+when = { os = "darwin" }
+
+[test-dependencies]
+"scoop:scoop.test" = "0.1.0"
+"scoop:scoop.std" = "0.1.0"
+
+[[test.sources]]
+path = "tests"
+when = { os = "darwin" }
+
+[[examples]]
+path = "examples/battle-city"
+when = { os = "darwin" }

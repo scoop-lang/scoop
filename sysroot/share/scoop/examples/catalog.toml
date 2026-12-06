@@ -92,6 +92,13 @@ summary = "维护界面状态、组件身份与资源生命周期。"
 aliases = ["界面"]
 recommended = ["ui/state", "ui/atlas"]
 
+[[groups]]
+id = "audio"
+title = "音频播放"
+summary = "加载 WAV，让音效与循环音乐同时播放。"
+aliases = ["音频", "声音"]
+recommended = ["audio/battle-city"]
+
 [[topics]]
 id = "start/hello"
 title = "运行第一个程序"
@@ -542,6 +549,21 @@ requirements = ["使用带图形系统库的配套工具链。示例在 RasterSu
 related = ["ui/state"]
 files = [
   { path = "main.scoop", source = "share/scoop/examples/programs/ui/atlas/main.scoop", language = "scoop" },
+]
+
+[[topics]]
+id = "audio/battle-city"
+title = "播放双人坦克的音效与循环音乐"
+summary = "用三个预载素材混合两声开火、两声爆炸与背景音乐，单独暂停和恢复音乐。"
+aliases = ["坦克大战", "battle-city"]
+keywords = ["scoop.audio", "AudioOutput", "AudioClip", "AudioPlayback", "WAV", "混音", "音效", "背景音乐"]
+document = "topics/audio/battle-city.md"
+requirements = ["macOS，需要可用的默认音频输出和含 scoop.audio 的配套工具链。"]
+related = ["ui/atlas"]
+files = [
+  { path = "Cone.toml", source = "src/scoop.audio/examples/battle-city/Cone.toml", language = "toml" },
+  { path = "src/main.scoop", source = "src/scoop.audio/examples/battle-city/src/main.scoop", language = "scoop" },
+  { path = "src/sounds.scoop", source = "src/scoop.audio/examples/battle-city/src/sounds.scoop", language = "scoop" },
 ]
 
 [[topics]]
