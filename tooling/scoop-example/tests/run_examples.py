@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import platform
 import subprocess
 import sys
 from pathlib import Path
@@ -226,8 +227,11 @@ def main():
             print(f"SKIP {id}: requires macOS and Swift", flush=True)
             skipped += 1
             continue
-        if id == "audio/battle-city" and sys.platform != "darwin":
-            print(f"SKIP {id}: requires macOS audio output", flush=True)
+        if id == "audio/battle-city" and not (
+            sys.platform in {"darwin", "win32"}
+            or (sys.platform == "linux" and platform.libc_ver()[0] == "glibc")
+        ):
+            print(f"SKIP {id}: requires macOS, GNU/Linux or Windows audio output", flush=True)
             skipped += 1
             continue
         try:

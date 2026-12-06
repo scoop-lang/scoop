@@ -77,7 +77,8 @@ class ManifestTests(unittest.TestCase):
             self.assertEqual("vendor-gui" in row, "gui" in row)
             self.assertIn("vendor-base-common", row["vendor-base"])
             self.assertEqual(
-                "vendor-miniaudio" in row["vendor-base"], target.endswith("-apple-darwin")
+                "vendor-miniaudio" in row["vendor-base"],
+                target.endswith(("-apple-darwin", "-linux-gnu")) or "windows" in target,
             )
         self.assertEqual(manifest["tools"], "tools")
 
