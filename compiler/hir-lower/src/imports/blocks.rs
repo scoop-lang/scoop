@@ -27,8 +27,13 @@ impl Lowerer {
             .expect("block import scope")
             .clone();
         let mut surface = (*self.imports).clone();
-        let resolved =
-            surface.resolve_imports(self, std::slice::from_ref(import), &previous.exact, None);
+        let resolved = surface.resolve_imports(
+            self,
+            std::slice::from_ref(import),
+            &previous.exact,
+            None,
+            std::iter::empty(),
+        );
         if self.editing_types.is_some() || self.editing_body.is_some() {
             surface
                 .block_declarations

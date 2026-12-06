@@ -128,11 +128,13 @@ impl Parser {
         match expr {
             Expr::Var(name) => Ok(PlaceExpr::Name(name)),
             Expr::FieldAccess(access) => match (access.navigation, access.selector) {
-                (Navigation::Direct, FieldSelector::Name(name)) => Ok(PlaceExpr::Field {
-                    receiver: access.receiver,
-                    name,
-                    span: access.span,
-                }),
+                (Navigation::Direct, FieldSelector::Name(name) | FieldSelector::Index(_, name)) => {
+                    Ok(PlaceExpr::Field {
+                        receiver: access.receiver,
+                        name,
+                        span: access.span,
+                    })
+                }
                 (Navigation::Safe, _) if context == "assignment target" => Err(Diagnostic::at(
                     scoop_source::DiagnosticCode::E1506,
                     span,

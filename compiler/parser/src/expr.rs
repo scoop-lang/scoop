@@ -72,16 +72,6 @@ fn binary_op(kind: &TokenKind) -> Option<(BinOp, u8)> {
     Some((op, precedence))
 }
 
-/// `._<n>` tuple selectors lex as identifiers (`_1`, `_2`, ...). Returns
-/// `Some(n)` when `text` is `_` followed by digits only.
-fn tuple_index(text: &str) -> Option<u32> {
-    let digits = text.strip_prefix('_')?;
-    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-    digits.parse().ok()
-}
-
 impl Parser {
     pub(crate) fn parse_expr(&mut self) -> Result<Expr, Diagnostic> {
         self.with_node(scoop_syntax::SyntaxKind::Expression, |parser| {

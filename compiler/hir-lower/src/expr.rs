@@ -73,12 +73,14 @@ mod iteration;
 mod maybe_uninit;
 mod named_calls;
 mod ordering;
+mod package;
 pub(crate) use imported_properties::{
     ImportedDependencyExtensionPropertyProbe, ImportedExtensionPropertyTarget,
     ResolvedImportedMemberProperty,
 };
 pub(crate) use members::ImportedDerivedEqualityProbe;
 pub(crate) use named_calls::imported_dependency::ImportedDependencyCallProbe;
+pub(crate) use package::ExpressionPackage;
 
 mod aggregates;
 mod analysis;

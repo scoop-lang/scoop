@@ -19,7 +19,7 @@ impl Lowerer {
         let mut imports =
             layer.map_or_else(Vec::new, |layer| self.editing_import_sources(name, layer));
         if let TypeLookupTarget::Dependency(binding) = binding {
-            imports.push(Self::editing_dependency_import(binding));
+            imports.push(Self::editing_dependency_import(binding, None));
         }
         self.observe_type_use(self.current_file, name.span, target, false, imports);
     }

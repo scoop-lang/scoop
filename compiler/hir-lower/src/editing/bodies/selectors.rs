@@ -82,13 +82,11 @@ impl Lowerer {
                 navigation,
                 ..
             } => (receiver.span(), name.span, *navigation),
-            ast::Expr::FieldAccess(access) => {
-                let selector = match &access.selector {
-                    ast::FieldSelector::Name(name) => name.span,
-                    ast::FieldSelector::Index(_, span) => *span,
-                };
-                (access.receiver.span(), selector, access.navigation)
-            }
+            ast::Expr::FieldAccess(access) => (
+                access.receiver.span(),
+                access.selector.identifier().span,
+                access.navigation,
+            ),
             _ => return,
         };
         let body = self.editing_body.as_mut().expect("active body query");

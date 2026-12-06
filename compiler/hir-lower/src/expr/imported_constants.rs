@@ -52,6 +52,17 @@ impl Lowerer {
             .constant_candidate(binding)
         {
             Ok(candidate) => candidate,
+            Err(
+                hir::ImportedDependencyCandidateError::MissingConstant(_)
+                | hir::ImportedDependencyCandidateError::NotConstant(_),
+            ) => {
+                self.error(
+                    scoop_source::DiagnosticCode::E1518,
+                    usage_span,
+                    "const initializer may only reference const properties".into(),
+                );
+                return None;
+            }
             Err(error) => {
                 self.error(
                     scoop_source::DiagnosticCode::ICE0501,

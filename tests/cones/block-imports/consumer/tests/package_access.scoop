@@ -1,0 +1,73 @@
+package scoped.consumer.tests
+
+import scoop.test.*
+import scoped.first.choose as chooseFirst
+import scoped.first.counter as firstCounter
+import scoped.first.reported as copiedNumber
+
+private class First {
+    fun choose(): Int = 40
+}
+private class Services(val first: First)
+private class Host(val scoped: Services) {
+    fun throughMember(): Int = scoped.first.choose()
+}
+
+private const val bonus: Int = scoped.first.number + scoped.consumer.tests.base
+private const val base: Int = 2
+private const val status: scoped.first.Choice = scoped.first.available
+private var total: Int = 0
+
+@Test
+private class PackageAccess {
+    @Test
+    fun `qualified functions use their own overloads and caller arguments`() {
+        fun choose(): Int = 9
+        assertEquals(1, scoped.first.choose())
+        assertEquals(10, scoped.first.choose(value = choose()))
+        assertEquals("ok", scoped.first.echo<String>("ok"))
+        assertEquals("split package", scoped.first.choose("split package"))
+        assertEquals("generic body", scoped.shared.packageEcho("generic body"))
+        assertEquals(scoop.compiler.env("SCOOP_PACKAGE_TEST"), scoped.shared.setting("SCOOP_PACKAGE_TEST"))
+        assertEquals(1, scoped.consumer.localChoice())
+        assertEquals(scoop.compiler.env("SCOOP_PACKAGE_TEST"), scoped.first.ownSetting())
+        assertEquals(scoped.first.ownSetting(), scoped.first.aliasedSetting())
+        assertEquals(copiedNumber, scoped.first.reported)
+        assertEquals(scoped.first.available, status)
+    }
+
+    @Test
+    fun `values retain their getter setter and invoke behavior`() {
+        scoped.first.counter = bonus
+        assertEquals(9, firstCounter)
+        scoped.first.counter += 2
+        assertEquals(11, scoped.first.counter++)
+        assertEquals(12, firstCounter)
+        scoped.consumer.tests.total = scoped.first.callback(1)
+        assertEquals(5, ++scoped.consumer.tests.total)
+        assertEquals(5, total)
+        assertEquals(6, scoped.first.runner.base)
+        assertEquals(6, scoped.first.maybeRunner?.base ?: 0)
+        import scoped.first.invoke
+        assertEquals(8, scoped.first.runner(2))
+    }
+
+    @Test
+    fun `qualified names keep their spelling and tuple values keep positional access`() {
+        scoped.first._01 = scoped.first._1()
+        assertEquals(13, scoped.first._01++)
+        assertEquals(14, scoped.first.`_01`)
+        assertEquals(17, scoped.first.`two.names`())
+        val callbacks = (scoped.first.callback, 7)
+        assertEquals(5, callbacks._1(2))
+        assertEquals(7, callbacks._2)
+    }
+
+    @Test
+    fun `a lexical receiver owns the chain and an import alias still selects the package`() {
+        val scoped = Services(First())
+        assertEquals(40, scoped.first.choose())
+        assertEquals(40, Host(scoped).throughMember())
+        assertEquals(1, chooseFirst())
+    }
+}

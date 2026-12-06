@@ -158,6 +158,19 @@ impl Lowerer {
         sink: &mut Vec<hir::Statement>,
         expected: Option<TypeId>,
     ) -> Option<hir::Expr> {
+        if let Some(package) = self.expression_package_member(receiver, name).ok()? {
+            return self.lower_package_call(&package, name, call, sink, expected);
+        }
+        if let Some(index) = name.tuple_index() {
+            let access = ast::FieldAccess {
+                receiver: Box::new(receiver.clone()),
+                selector: ast::FieldSelector::Index(index, name.clone()),
+                navigation: ast::Navigation::Direct,
+                span: Span::new(receiver.span().start, name.span.end),
+            };
+            let value = self.lower_field_access(&access, sink, None)?;
+            return self.lower_value_invoke(value, call, sink, expected, false);
+        }
         if let Some(parameter) = self.companion_parameter_qualifier(receiver) {
             let receiver = self.lower_parameter_companion(parameter, receiver.span())?;
             return self.lower_explicit_named_call(

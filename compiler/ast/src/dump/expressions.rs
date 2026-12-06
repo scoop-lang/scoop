@@ -142,10 +142,7 @@ pub(super) fn dump_expr(expr: &Expr, indent: usize, out: &mut String) {
             }
         }
         Expr::FieldAccess(access) => {
-            let selector = match &access.selector {
-                FieldSelector::Name(name) => name.text.clone(),
-                FieldSelector::Index(index, _) => format!("_{index}"),
-            };
+            let selector = &access.selector.identifier().text;
             let marker = if access.navigation == Navigation::Safe {
                 "?"
             } else {

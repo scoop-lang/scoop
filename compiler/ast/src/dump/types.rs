@@ -184,10 +184,7 @@ fn dump_constant_reference(reference: &Expr) -> String {
         Expr::Var(name) => name.text.clone(),
         Expr::TypeQualifier(ty) => dump_type_ref(ty),
         Expr::FieldAccess(access) => {
-            let selector = match &access.selector {
-                FieldSelector::Name(name) => name.text.clone(),
-                FieldSelector::Index(index, _) => format!("_{index}"),
-            };
+            let selector = &access.selector.identifier().text;
             format!("{}.{}", dump_constant_reference(&access.receiver), selector)
         }
         _ => {

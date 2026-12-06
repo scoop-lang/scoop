@@ -1,5 +1,7 @@
 package scoped.shared
 
+public import scoop.compiler.env as setting
+
 public fun<T> importedEcho(value: T): T {
     import scoped.first.echo
     return echo(value)
@@ -9,3 +11,5 @@ public fun defaultCallback(callback: (Int) -> Int = { value ->
     import scoped.first.adjust
     adjust(value)
 }): (Int) -> Int = callback
+
+public fun<T> packageEcho(value: T): T = scoped.first.echo<T>(value)

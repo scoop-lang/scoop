@@ -44,7 +44,7 @@ impl Lowerer {
                 .filter(|binding| {
                     matches(&ImportedTargetBinding::DirectDependency((*binding).clone()))
                 })
-                .map(Self::editing_dependency_import)
+                .map(|binding| Self::editing_dependency_import(binding, None))
                 .collect(),
             ImportLookupLayer::QualifiedPackage | ImportLookupLayer::CorePrelude => Vec::new(),
         }

@@ -24,8 +24,9 @@ pub(crate) fn callable_layer_name(lowerer: &Lowerer, views: &[CallableView]) -> 
         CallableSource::Local { .. } => "lexical local candidate",
         CallableSource::Method(_) => "member candidate",
         CallableSource::Free(function) => {
-            if lowerer
-                .sources_are_on_same_side(lowerer.current_file, lowerer.function_files[&function])
+            let file = lowerer.function_files[&function];
+            if lowerer.source_is_current_cone(file)
+                || lowerer.sources_are_on_same_side(lowerer.current_file, file)
             {
                 "current-unit top-level candidate"
             } else {

@@ -1,5 +1,31 @@
 [
   {
+    "code": "E1518",
+    "message": "const initializer cannot invoke a runtime value",
+    "notes": [],
+    "origin": {
+      "cone": "d8c93b6aa24442657262de95519311c5994bdd9a13c30501b14fa359e490acff",
+      "end": 532,
+      "kind": "source",
+      "path": "src/qualified.scoop",
+      "start": 524
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1518",
+    "message": "`runtimeValue` is not a const property",
+    "notes": [],
+    "origin": {
+      "cone": "d8c93b6aa24442657262de95519311c5994bdd9a13c30501b14fa359e490acff",
+      "end": 595,
+      "kind": "source",
+      "path": "src/qualified.scoop",
+      "start": 583
+    },
+    "severity": "error"
+  },
+  {
     "code": "E0401",
     "message": "unknown function `selected`",
     "notes": [],
@@ -115,6 +141,165 @@
       "kind": "source",
       "path": "src/consumer.scoop",
       "start": 574
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E0401",
+    "message": "package `scoped.api` has no visible function `fallback`",
+    "notes": [],
+    "origin": {
+      "cone": "d8c93b6aa24442657262de95519311c5994bdd9a13c30501b14fa359e490acff",
+      "end": 157,
+      "kind": "source",
+      "path": "src/qualified.scoop",
+      "start": 149
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E0402",
+    "message": "type `Int` has no fields",
+    "notes": [],
+    "origin": {
+      "cone": "d8c93b6aa24442657262de95519311c5994bdd9a13c30501b14fa359e490acff",
+      "end": 214,
+      "kind": "source",
+      "path": "src/qualified.scoop",
+      "start": 211
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E0711",
+    "message": "no applicable candidate for `answer` in current-unit top-level candidate layer",
+    "notes": [
+      {
+        "code": "N0002",
+        "kind": "note",
+        "message": "fun answer(): Int",
+        "notes": [
+          {
+            "code": "E0701",
+            "kind": "cause",
+            "message": "expects 0 argument(s), but 1 were supplied",
+            "notes": [],
+            "origin": {
+              "cone": "d8c93b6aa24442657262de95519311c5994bdd9a13c30501b14fa359e490acff",
+              "end": 329,
+              "kind": "source",
+              "path": "src/qualified.scoop",
+              "start": 309
+            }
+          }
+        ],
+        "origin": {
+          "cone": "d8c93b6aa24442657262de95519311c5994bdd9a13c30501b14fa359e490acff",
+          "end": 48,
+          "kind": "source",
+          "path": "src/api.scoop",
+          "start": 20
+        }
+      }
+    ],
+    "origin": {
+      "cone": "d8c93b6aa24442657262de95519311c5994bdd9a13c30501b14fa359e490acff",
+      "end": 329,
+      "kind": "source",
+      "path": "src/qualified.scoop",
+      "start": 309
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E0403",
+    "message": "function `hidden` is not accessible here",
+    "notes": [],
+    "origin": {
+      "cone": "d8c93b6aa24442657262de95519311c5994bdd9a13c30501b14fa359e490acff",
+      "end": 379,
+      "kind": "source",
+      "path": "src/qualified.scoop",
+      "start": 373
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1501",
+    "message": "cannot assign to immutable property `first`",
+    "notes": [],
+    "origin": {
+      "cone": "d8c93b6aa24442657262de95519311c5994bdd9a13c30501b14fa359e490acff",
+      "end": 426,
+      "kind": "source",
+      "path": "src/qualified.scoop",
+      "start": 421
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E0405",
+    "message": "`scoped.api` names a package, not a value",
+    "notes": [],
+    "origin": {
+      "cone": "d8c93b6aa24442657262de95519311c5994bdd9a13c30501b14fa359e490acff",
+      "end": 474,
+      "kind": "source",
+      "path": "src/qualified.scoop",
+      "start": 471
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1506",
+    "message": "tuple elements are not assignable",
+    "notes": [],
+    "origin": {
+      "cone": "d8c93b6aa24442657262de95519311c5994bdd9a13c30501b14fa359e490acff",
+      "end": 645,
+      "kind": "source",
+      "path": "src/qualified.scoop",
+      "start": 638
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E0404",
+    "message": "value `scoped` is ambiguous in the block exact import layer",
+    "notes": [
+      {
+        "code": "N0002",
+        "kind": "note",
+        "message": "candidate declared here",
+        "notes": [],
+        "origin": {
+          "cone": "d8c93b6aa24442657262de95519311c5994bdd9a13c30501b14fa359e490acff",
+          "end": 101,
+          "kind": "source",
+          "path": "src/api.scoop",
+          "start": 96
+        }
+      },
+      {
+        "code": "N0002",
+        "kind": "note",
+        "message": "candidate declared here",
+        "notes": [],
+        "origin": {
+          "cone": "d8c93b6aa24442657262de95519311c5994bdd9a13c30501b14fa359e490acff",
+          "end": 134,
+          "kind": "source",
+          "path": "src/api.scoop",
+          "start": 128
+        }
+      }
+    ],
+    "origin": {
+      "cone": "d8c93b6aa24442657262de95519311c5994bdd9a13c30501b14fa359e490acff",
+      "end": 782,
+      "kind": "source",
+      "path": "src/qualified.scoop",
+      "start": 776
     },
     "severity": "error"
   }

@@ -36,5 +36,5 @@ import 在编译期解析名称，没有运行期装载动作。它可以指向�
 - 文件级 import 写在 package 后、顶层声明前；块级 import 写在使用它的语句之前，不能让前面的语句提前看到它。
 - 块内不允许 public import；re-export 是文件级声明。star import 不能加 alias。
 - exact import 的终点必须是可导入的声明；导入一组名称用 `.*`，不写 `import examples.imports.formal`。
-- 包限定顶层函数调用 `examples.imports.formal.greeting(...)` 和引用 `::examples.imports.formal.greeting` 不受支持。先导入，再使用短名或 alias。
+- 顶层函数可直接写 `examples.imports.friendly.greeting("Ada")`。如果当前作用域已有名为 `examples` 的值，后续点号沿该值解析；用 `formalGreeting` 别名仍可调用包函数。取函数值使用 `::formalGreeting`。
 - 运行整个示例传 Cone 目录；`scoop run src/main.scoop` 是单文件模式，不会加载另外两个源文件。

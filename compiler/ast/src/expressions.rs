@@ -389,7 +389,15 @@ pub enum FieldSelector {
     /// `.<name>` on a struct.
     Name(Ident),
     /// `._<n>` on a tuple (1-based).
-    Index(u32, Span),
+    Index(u32, Ident),
+}
+
+impl FieldSelector {
+    pub fn identifier(&self) -> &Ident {
+        match self {
+            Self::Name(name) | Self::Index(_, name) => name,
+        }
+    }
 }
 
 /// M1: the callee is always a bare identifier (direct top-level call).
