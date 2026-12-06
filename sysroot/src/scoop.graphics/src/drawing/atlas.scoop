@@ -45,6 +45,15 @@ public class ImageAtlas internal constructor(
             checkOpen();
             return regions.size
         }
+    /** Total pixels in the distinct backing pages, including packing gutters. */
+    public val pagePixelCount: Long
+        get() {
+            checkOpen()
+            var pixels = 0L
+            for (page in pages)
+                pixels += page.width.toLong() * page.height.toLong()
+            return pixels
+        }
     public operator fun get(index: Long): ImageRegion {
         checkOpen();
         return regions[index]

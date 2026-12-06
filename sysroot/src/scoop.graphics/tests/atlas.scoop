@@ -1,9 +1,42 @@
 package scoop.graphics
 
 import scoop.test.*
+import scoop.graphics.native.rasterPlacement
 
 @Test
 private class ImageAtlasTests {
+    @Test
+    fun rasterPlacementRequiresAlignedPixelsAcrossTheWholeClip() {
+        RasterSurface(40, 40)
+            .use { target ->
+                target
+                    .draw { c ->
+                        c.scale(1.25, 1.25)
+                        val bounds = Rect(4.0, 4.0, 8.0, 8.0)
+                        val placement = c.rasterPlacement(bounds)!!
+                        assertEquals(10, placement.pixelWidth)
+                        assertFalse(placement.isGpu)
+                        c
+                            .withState { local ->
+                                local.translate(0.4, 0.0);
+                                assertEquals(None, local.rasterPlacement(bounds))
+                            }
+                        c
+                            .withState { local ->
+                                local.clipRect(Rect(4.2, 0.0, 30.0, 30.0));
+                                assertEquals(None, local.rasterPlacement(bounds))
+                            }
+                        c
+                            .recordDrawing(bounds) { local ->
+                                assertEquals(None, local.rasterPlacement(bounds))
+                            }
+                            .close()
+                    }
+            }
+        withGpuTestTarget { target ->
+            target.draw { c -> assertTrue(c.rasterPlacement(Rect(0.0, 0.0, 8.0, 8.0))!!.isGpu) }
+        }
+    }
     @Test
     fun borrowingAndImportingSpriteBounds() {
         val pixels = Array<Byte>(8L) { i ->

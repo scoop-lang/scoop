@@ -15,6 +15,7 @@ internal class RadioIndicator(
     private val props: Props<RadioIndicatorProps>,
     scope: ComponentScope
 ) : Element<Rect>(scope) {
+    private val ink = MarkerPaint()
     private var previousMetrics: RadioMetrics? = None
     private var previousTheme: Theme? = None
     private var motion: InteractionMotion? = None
@@ -68,24 +69,11 @@ internal class RadioIndicator(
             motion!!.sample(input.visual.interaction),
             Some(selection!!.value)
         )
-        val resolved = input.theme.radioGeometry(bounds, visual, input.options)
-        // The item applies disabled opacity once to its indicator and arbitrary content together.
-        val geometry = RadioGeometry(
-            resolved.bounds,
-            resolved.outer,
-            resolved.interior,
-            resolved.dot,
-            resolved.ring,
-            resolved.style,
-            resolved.dotColor,
-            resolved.selection,
-            1.0,
-            resolved.stateLayer
-        )
-
-        context
-            .draw { paint ->
-                painters!!.get(props.value.theme).drawRadio(paint.canvas, geometry, visual)
+        ink
+            .scene(context, input, input.theme, bounds, MarkerVisual.Radio(visual)) { _ ->
+                painters!!
+                    .get(input.theme)
+                    .radioDrawing(input.theme, bounds, visual, input.options, groupedOpacity = true)
             }
     }
 }

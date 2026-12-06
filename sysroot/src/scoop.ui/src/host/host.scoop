@@ -21,6 +21,21 @@ public class UiHost public constructor(
     private val handler: (UiHost, ActiveApplication, ApplicationEvent) -> Unit = { _, _, _ -> }
 ): ApplicationHandler, Closeable {
     private val thread = currentThreadId()
+    private var images: SharedImages? = None
+    internal fun sharedImages(): SharedImages {
+        val existing = images
+        when (existing) {
+            case Some(val cache) -> return cache
+            case None -> {}
+        }
+        val cache = SharedImages()
+        images = Some(cache)
+        return cache
+    }
+    private fun releaseImages() {
+        images?.close()
+        images = None
+    }
     private val roots = ArrayList<UiRoot>()
     private val pending = ArrayList<UiUpdateRoot>()
     private var applicationRoot: UiApplicationRoot? = None
@@ -308,6 +323,7 @@ public class UiHost public constructor(
         removeRoot(roots, root)
         removePending(root)
         integration?.detached(root.window)
+        if (roots.size == 0L) releaseImages()
     }
     private fun removePending(root: UiUpdateRoot) {
         for (index in 0L ..< pending.size)
@@ -322,7 +338,8 @@ public class UiHost public constructor(
         if (closing)
             return
         closing = true
-        var failure = cleanupUi(None) { integration?.close() }
+        var failure = cleanupUi(None) { releaseImages() }
+        failure = cleanupUi(failure) { integration?.close() }
         failure = cleanupUi(failure) { windowEvents.close() }
         failure = cleanupUi(failure) { frameEvents.close() }
         failure = cleanupUi(failure) { applicationRoot?.close() }

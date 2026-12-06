@@ -84,3 +84,50 @@ int32_t scoop_graphics_pack_region(SGCanvas *canvas, SGImage *image,
   }
 }
 }
+
+struct SGRasterPlacement {
+  double scale;
+  int32_t width, height, bgra, gpu;
+};
+
+extern "C" SGRasterPlacement scoop_graphics_raster_placement(SGCanvas *value,
+                                                             SGRect bounds) {
+  if (value->recording || !value->surface ||
+      value->canvas != value->surface->getCanvas())
+    return {};
+  const auto info = value->surface->imageInfo();
+  if ((info.colorType() != kRGBA_8888_SkColorType &&
+       info.colorType() != kBGRA_8888_SkColorType) ||
+      info.alphaType() != kPremul_SkAlphaType || !info.colorSpace() ||
+      !info.colorSpace()->isSRGB())
+    return {};
+  const auto m = value->canvas->getLocalToDeviceAs3x3();
+  const double scale = m.getScaleX();
+  if (m.hasPerspective() || scale <= 0 || scale != m.getScaleY() ||
+      m.getSkewX() || m.getSkewY())
+    return {};
+  const auto local = sg_rect(bounds);
+  const auto device = m.mapRect(local);
+  if (device.isEmpty() || !device.isFinite() || !device.isSorted() ||
+      device.left() != std::floor(device.left()) ||
+      device.top() != std::floor(device.top()) ||
+      device.right() != std::floor(device.right()) ||
+      device.bottom() != std::floor(device.bottom()) ||
+      device.width() != bounds.width * scale ||
+      device.height() != bounds.height * scale ||
+      !SkRect::Make(value->canvas->getDeviceClipBounds()).contains(device))
+    return {};
+  // Device clip bounds round outwards. Check the actual logical clip prefix
+  // as well so an antialiased edge never gets baked into a shared image.
+  const auto root = value->logical().mapRect(local);
+  for (auto clip = value->clips.back(); clip; clip = clip->previous) {
+    if (!clip->path.conservativelyContainsRect(root))
+      return {};
+  }
+  if (!value->canvas->isClipRect() && !value->clips.back())
+    return {};
+  return {scale, static_cast<int32_t>(device.width()),
+          static_cast<int32_t>(device.height()),
+          info.colorType() == kBGRA_8888_SkColorType,
+          value->context != nullptr};
+}
