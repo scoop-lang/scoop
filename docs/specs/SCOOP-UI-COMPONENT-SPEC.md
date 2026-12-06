@@ -614,6 +614,8 @@ Image 的 naturalSize 是明确的正有限逻辑尺寸，像素密度由像素�
 Path 按 viewBox 原点和平移／缩放映射到目标矩形，stroke 与路径一起变换。Image 使用现有 graphics 绘图与采样合同。两者借用输入资源，更新或卸载不关闭调用方的 Image／Path；持有者必须在使用期间保持它们打开，关闭资源的错误沿普通绘图失败路径处理。替换内容通过 Props，绘制读取本轮输入，不跨更新保留旧资源缓存。展示本身不创建 InputArea、焦点、计时器或加载状态；加载／失败／重试属于应用或后续控件组合。
 
 
+imageView 接受借用的 ImageRegion。animatedImageView 接受借用的 FrameSequence 和显式 naturalSize，复用图片的 fit、alignment、sampling、opacity、clip、key 和语义，playing 默认 true。每次挂载拥有独立播放器，换帧只失效绘制，换序列从头播放。ComponentScope.framePlayer 支持自绘消费者。[帧视图](../graphics/atlas/DESIGN.md#4-播放器与-ui-展示)
+
 ### 10.1 SVG 与 Icon
 
 `svgView(document, configure)` 提供 SvgViewProps／SvgView，借用 `scoop.graphics.svg.SvgDocument`。SvgViewBuilder 包含 naturalSize=None、fit=Contain、alignment=Center／Center、clip=true、options=SvgDrawOptions() 和 key。自然尺寸依次取显式 naturalSize、文档 intrinsicSize、有效 viewBox.size；均不存在时报告参数错误。布局和外部 fit 使用本节的公共几何；绘制直接调用 Canvas.drawSvg，不再次平移／缩放 viewBox。卸载或替换 View 不关闭借用文档。
