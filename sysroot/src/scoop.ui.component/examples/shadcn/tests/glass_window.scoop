@@ -8,6 +8,7 @@ import scoop.tests.surface.*
 import scoop.tests.ui.accessibility.native.*
 import scoop.time.Duration
 import scoop.ui.*
+import scoop.ui.component.scrollbarBehavior
 import scoop.ui.style.*
 import scoop.window.*
 import scoop.window.native.*
@@ -283,8 +284,9 @@ internal class GalleryGlassProbe : Closeable {
             }
 
             case 30 -> {
-                idle = None;
-                next()
+                // Revealing the button can wake the overlay scrollbar before its delayed fade.
+                val scrollbar = scrollbarBehavior()
+                next(scrollbar.idleDelay + scrollbar.fadeOut)
             }
 
             case 31 -> checkIdle(false)
@@ -350,10 +352,10 @@ internal class GalleryGlassProbe : Closeable {
         next()
     }
 
-    private fun next() {
+    private fun next(delay: Duration = Duration.milliseconds(360L)) {
         phase += 1
         serial.value += 1
-        ready = MonotonicTimeSource.now() + Duration.milliseconds(360L)
+        ready = MonotonicTimeSource.now() + delay
         timer!!.schedule(ready)
     }
 
