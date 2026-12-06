@@ -79,6 +79,8 @@ DPI 缩放由目标根部施加一次，geometry 快照仍使用逻辑坐标。�
 
 用 `image.region(PixelRect(x, y, width, height))` 裁出单个精灵。线性过滤隔离相邻图块。用 `ImageAtlas.fromImage` 导入一组区域，或在 `canvas.buildImageAtlas { add(width, height) { tile -> … } }` 中绘制自己的图块。按索引取区域后可直接 `canvas.drawImage(region, destination)`，也可通过 `drawSprites` 按输入顺序批绘。区域借用来源，图集独立保活自己的页面，使用结束时关闭图集。[接口与示例](../../../docs/graphics/atlas/DESIGN.md)
 
+逐帧动画用 `FrameSequence.of` 或 `FrameSequence.decodeGif` 构造。按 `seq.sample(elapsed).index` 取当前帧，把 `seq[index].region` 交给画布。序列持有自己的页面引用，可以先关闭输入图集。需按需展开大 GIF 时，用 `GifDecoder.open` 读取时长与指定显示帧，调用方关闭各张结果图片。
+
 准备 [native 资源](../../../scripts/README.md)后运行 `scoop test sysroot/src/scoop.graphics --release --sysroot sysroot`。测试通过真实 Skia 像素、几何和跨 Cone 借用验证行为；文本与字体测试归 graphics.text。整体进展见 [Surface 实施记录](../../../docs/surface/PROGRESS.md)及 [UI 实施记录](../../../docs/ui/PROGRESS.md)。
 
 `Path.rasterizeRegion(clip, scale)` 和 `graphics.native.CanvasGeometry.rasterizeRegion(scale)` 使用 Skia 的非抗锯齿区域栅格化，返回逻辑坐标中的自有矩形集合。后者包含捕获时的真实变换、路径 clip 与 viewport，可供 Accepted 帧发布原生输入／窗框区域；graphics 保持不依赖 window。

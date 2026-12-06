@@ -100,7 +100,7 @@ fun drawAnimation(canvas: Canvas, clip: FrameSequence, elapsed: Duration, bounds
 
 解码输出为 GIF 逻辑画布上的完整显示帧。让 SkCodec 处理局部矩形偏移、透明索引、前帧依赖和 disposal。按 Skia 的透明画布语义，RestoreBackground 清除相应区域，RestorePrevious 恢复绘制该帧之前的内容。只以 SkCodec 允许的依赖帧填充工作像素并传递 `fPriorFrame`。遇到 RestorePrevious 时，下一帧从被保留的先前画面继续。逐帧成功取得完整像素后写入页并保留元数据，图片格式错误、codec 报告截断或某一帧解码失败时释放本次结果，抛出 `GraphicsException`。[GIF89a 图像与控制扩展](https://giflib.sourceforge.net/gifstandard/GIF89a.html) · [SkCodec 帧依赖与时长](https://github.com/google/skia/blob/f326a1e25fc736704063922b9ce76b527b1c5efe/include/codec/SkCodec.h) · [Skia 透明画布处置规则](https://github.com/google/skia/blob/f326a1e25fc736704063922b9ce76b527b1c5efe/include/codec/SkCodecAnimation.h)
 
-保留 GIF 中所有正的帧延时，包括 10 毫秒。缺省或零延时采用 **100 毫秒**，这是 Scoop 的定时播放默认值。SkCodec 的有限重复数加一后得到 playCount，未声明循环播放一次，显式无限循环映射为 None。单帧 GIF 也产生合法序列。[Skia GIF 循环次数转换](https://github.com/google/skia/blob/f326a1e25fc736704063922b9ce76b527b1c5efe/src/codec/SkWuffsCodec.cpp)
+保留 GIF 中所有正的帧延时，包括 10 毫秒。缺省或零延时采用 **100 毫秒**，这是 Scoop 的定时播放默认值。GIF 循环扩展的有限重复数加一后得到 playCount，未声明循环播放一次，显式无限循环映射为 None。固定版 Wuffs 将无扩展的单帧也报告为无限，解码器按 GIF 块边界读取循环扩展并确认尾标记，压缩像素仍全部交给 SkCodec。单帧 GIF 也产生合法序列。[Skia GIF 循环次数转换](https://github.com/google/skia/blob/f326a1e25fc736704063922b9ce76b527b1c5efe/src/codec/SkWuffsCodec.cpp)
 
 展开 512×512 的 100 帧约需 100 MiB RGBA 像素。需要按需消费时，使用同一后端的 `GifDecoder.open(encoded: Array<Byte>): GifDecoder`。这个 Closeable 持有编码字节、帧元数据和当前解码所需的工作像素，公开 `frameCount: Long`、`playCount: Long?`、`isClosed: Boolean`、`frameDuration(index: Long): Duration` 和 `decodeFrame(index: Long): Image`。后者返回调用方独立拥有的完整 CPU Image，跳转可从所需前帧重新解码。短动画的便利入口逐帧消费同一解码逻辑，已写入不可变页的中间帧可立即释放。
 

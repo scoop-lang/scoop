@@ -46,6 +46,7 @@ PACKAGES = (
         "harfbuzz-9cb1fee51069b206effb4736e443b038d230789d",
         "third_party/externals/harfbuzz",
     ),
+    ("wuffs-e3f919ccfe3ef542cfc983a82146070258fb57f8", "", "third_party/externals/wuffs"),
     ("icu-d578f2e8b7bd5938e21cfb6bf15c079e0aa5b738", "", "third_party/externals/icu"),
     (
         "expat-6154446fccefbf3ca644894f598969113b0c7bcd",
@@ -131,7 +132,7 @@ OPTIONS = {
     "skia_use_system_expat": False,
     "skia_use_piex": False,
     "skia_use_dng_sdk": False,
-    "skia_use_wuffs": False,
+    "skia_use_wuffs": True,
     "skia_use_fontconfig": False,
     "skia_use_freetype": False,
     "skia_use_harfbuzz": True,

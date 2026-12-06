@@ -1,6 +1,8 @@
 #include "graphics.h"
 #include "include/codec/SkCodec.h"
+#include "include/codec/SkJpegDecoder.h"
 #include "include/codec/SkPixmapUtils.h"
+#include "include/codec/SkPngDecoder.h"
 #include "include/core/SkBitmap.h"
 #include "include/core/SkPixmap.h"
 #include "include/effects/SkGradient.h"
@@ -140,8 +142,10 @@ SGImage *scoop_graphics_image_rgba(int32_t width, int32_t height,
 }
 SGImage *scoop_graphics_image_decode(const uint8_t *bytes, int64_t count) {
   try {
-    auto codec =
-        SkCodec::MakeFromData(SkData::MakeWithCopy(bytes, (size_t)count));
+    const SkCodecs::Decoder decoders[] = {SkPngDecoder::Decoder(),
+                                          SkJpegDecoder::Decoder()};
+    auto codec = SkCodec::MakeFromData(
+        SkData::MakeWithCopy(bytes, (size_t)count), decoders);
     if (!codec)
       return nullptr;
     auto info = codec->getInfo();
