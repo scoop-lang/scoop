@@ -1,0 +1,39 @@
+package scoop.asyncio
+
+import scoop.test.*
+
+@Test
+private class DarwinTcpCreationTest {
+    @Test
+    fun `accepted addresses survive reset before managed construction`() {
+        @Unsafe {
+            for (ipv6 in [false, true])
+                assertEquals(0, nativeResetAddresses(ipv6))
+        }
+    }
+
+    @Test
+    fun `queued resets preserve healthy accepts cancellation and cleanup`() {
+        @Unsafe {
+            for (ipv6 in [false, true])
+                assertEquals(0, nativeQueuedResets(ipv6))
+        }
+    }
+
+    @Test
+    fun `connected addresses survive reset before managed construction`() {
+        @Unsafe {
+            for (ipv6 in [false, true])
+                assertEquals(0, nativeConnectedAddresses(ipv6))
+        }
+    }
+}
+
+@Extern(name = "scoop_test_darwin_tcp_reset_addresses")
+private fun nativeResetAddresses(ipv6: Boolean): Int
+
+@Extern(name = "scoop_test_darwin_tcp_queued_resets")
+private fun nativeQueuedResets(ipv6: Boolean): Int
+
+@Extern(name = "scoop_test_darwin_tcp_connected_addresses")
+private fun nativeConnectedAddresses(ipv6: Boolean): Int

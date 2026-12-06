@@ -83,6 +83,10 @@ when = { os = "darwin" }
 path = "native/darwin_notifications.c"
 when = { os = "darwin" }
 
+[[native.sources]]
+path = "native/darwin_tcp_creation.c"
+when = { os = "darwin" }
+
 [[native.libraries]]
 name = "CoreFoundation"
 kind = "framework"

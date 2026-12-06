@@ -386,6 +386,8 @@ TcpListener.bind(address, backlog: Int = 128, reuseAddress: Boolean = false) 返
 
 所有 socket 为 close-on-exec。创建、配置、bind/listen/connect 或 accept 后配置失败都会关闭未移交的 fd；显式关闭复用第 6.1 节的单次消费语义，hook 仅 raw close。活动 accept/read/write/地址查询／配置保活 owner，操作与 close／配置改变的竞争由调用方同步。stream 支持 OS 允许的并发读写，但不保证复合操作原子。
 
+Darwin 创建 socket 时设置 SO_NOSIGPIPE；accept 返回的 socket 继承 listener 的该选项，接受后只准备 close-on-exec，不重复设置已经因对端 reset 而关闭的 socket 选项。同步地址查询仍按本节合同读取实际 OS 状态。
+
 socket 使用独立的 native handle 值和 managed owner，不借 File 保存端点。Windows 保存完整 UINT_PTR 宽度的 SOCKET，INVALID_SOCKET 表示无所有权，释放使用 closesocket；不转为 CRT fd 或交给 CloseHandle。Windows 进程内首次网络使用完成一次 WSAStartup(2.2)，该引用覆盖库的进程存活期；实际初始化失败按原 Winsock 错误报告。WSASocketW 使用 WSA_FLAG_OVERLAPPED／WSA_FLAG_NO_HANDLE_INHERIT，accept 继承 listener 的不可继承属性；POSIX 仍使用原 close-on-exec fd 和关闭规则。
 
 Windows socket 操作在失败后立即保存 WSAGetLastError，和返回值一起通过普通 C-layout 记录传回 managed 层；POSIX 同次保存 errno。bind 的 reuseAddress 仍精确映射 SO_REUSEADDR，不以 Windows 的 SO_EXCLUSIVEADDRUSE 替代；实际端口共享与冲突规则由目标 OS 决定。

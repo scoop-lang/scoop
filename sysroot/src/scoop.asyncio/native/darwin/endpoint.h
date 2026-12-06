@@ -15,8 +15,9 @@ typedef struct ScoopIoEndpoint {
     ScoopIoCompletion completion;
     ScoopIoLoop *loop;
     int fd, read_error;
+    struct ScoopSocketAddress tcp_local, tcp_peer;
     unsigned active;
-    bool closing, eof;
+    bool closing, eof, tcp_addresses;
     ScoopIoWait *input, *output;
     ScoopIoTcpSource tcp_sources[2];
     scoop_terminal *terminal;

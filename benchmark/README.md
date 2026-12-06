@@ -9,6 +9,7 @@
 - [第三轮，2026-11-21](results/2026-11-21/REPORT.md)
 - [第四轮，2026-12-04](results/2026-12-04/REPORT.md)
 - [第五轮，2026-12-05](results/2026-12-05/REPORT.md)
+- [HTTP 服务端：Scoop / Go net/http / Gin / Axum，2026-12-06](http/README.md)
 - [Scoop / Go 稳态复测与编译优化调研，2026-12-04](../docs/program-performance/GO-COMPARISON-2026-12-04.md)
 
 ## 工具与复跑
@@ -92,8 +93,8 @@ Java 构建使用 `javac -Xlint:all -Werror`；C helper 使用 C11，只有读�
 计算 Unicode 标量之和，Java 正确跳过 UTF-16 surrogate pair，Scoop／Go 遍历 UTF-8。
 字符串构建项都显式先生成十进制文本，未使用各自特殊的数字直写优化。
 
-没有联网、数据库、真实 HTTP 服务、异步 I/O、磁盘持久化、异常抛出或尾延迟负载；
-这里的结论只覆盖这些确定性程序。桌面背景任务和 macOS 对性能核／能效核的调度
+上述语言内核基准没有联网、数据库、真实 HTTP 服务、异步 I/O、磁盘持久化、异常抛出或尾延迟负载；
+HTTP 服务端另见[HTTP 对照](http/README.md)。语言内核结果只覆盖这些确定性程序。桌面背景任务和 macOS 对性能核／能效核的调度
 未被隔离，不以小幅差异宣称统计显著性，也不使用一个总分给语言排名。
 
 ## 第一轮的 Scoop 工具链
