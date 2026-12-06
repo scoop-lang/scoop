@@ -56,6 +56,8 @@ EXPECTED = {
     "terminal/output": "Scoop text report\nbytes=18, scalars=7, graphemes=4\n",
     "apps/file-report": "lines=2, scalars=4, utf8Bytes=6\n",
     "ui/state": None,
+    "ui/atlas": "0 ms -> 0\n80 ms -> 1\n200 ms -> 1\n240 ms -> 2\n320 ms -> 0\n",
+    "audio/battle-city": "Battle City: two shots, two blasts, 122880 music frames consumed.\n",
 }
 
 
@@ -222,6 +224,10 @@ def main():
             continue
         if id == "language/swift-bridge" and sys.platform != "darwin":
             print(f"SKIP {id}: requires macOS and Swift", flush=True)
+            skipped += 1
+            continue
+        if id == "audio/battle-city" and sys.platform != "darwin":
+            print(f"SKIP {id}: requires macOS audio output", flush=True)
             skipped += 1
             continue
         try:

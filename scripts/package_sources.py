@@ -30,6 +30,7 @@ BASE_GROUPS = {
     "vendor-backtrace": ("libbacktrace",),
     "vendor-uring": ("liburing",),
     "vendor-gdtoa": ("gdtoa",),
+    "vendor-miniaudio": ("miniaudio",),
 }
 WINDOWS_SKIA = {f"{name}.tar.xz" for name, _, _ in build_skia_windows.PACKAGES} | {
     "D3D12MemoryAllocator-LICENSE.txt",
@@ -48,6 +49,8 @@ GROUPS = (*BASE_GROUPS, *GUI_GROUPS, "vendor-llvm")
 def base_vendor(target):
     system = TARGETS[target]["os"]
     groups = ["vendor-base-common", "vendor-gdtoa" if system == "windows" else "vendor-backtrace"]
+    if system == "darwin":
+        groups.append("vendor-miniaudio")
     if system == "linux":
         groups.append("vendor-uring")
     if system in ("linux", "windows"):

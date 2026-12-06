@@ -1,0 +1,34 @@
+package scoop.examples.audio
+
+import scoop.audio.*
+import scoop.platform.concurrent.Thread
+import scoop.platform.time.sleep
+import scoop.time.Duration
+
+fun main() {
+    AudioOutput
+        .open()
+        .use { output ->
+            val shot = output.loadWav(shotWav())
+            val blast = output.loadWav(blastWav())
+            val music = output.openStream(4096)
+            val producer = Thread.start { playMusic(music) }
+            try {
+                sleep(Duration.milliseconds(720L))
+                shot.play(volume = 0.15)
+                shot.play(volume = 0.15)
+                sleep(Duration.milliseconds(55L))
+                blast.play(volume = 0.20)
+                blast.play(volume = 0.20)
+                producer.join()
+                println(
+                    f"Battle City: two shots, two blasts, ${
+                        music.consumedFrames
+                    } music frames consumed."
+                )
+            } finally {
+                music.close()
+                producer.dispose()
+            }
+        }
+}
