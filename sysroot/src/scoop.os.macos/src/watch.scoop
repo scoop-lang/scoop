@@ -4,14 +4,26 @@ import scoop.platform.fs.*
 import scoop.platform.system.*
 
 /** An FSEvents item with its native event ID and unmodified flag bits. */
-public struct DirectoryEvent(val path: Path, val id: ULong, val flags: UInt)
+public struct DirectoryEvent(
+    /** Path whose directory entry changed. */
+    val path: Path,
+    /** Native directory event identifier. */
+    val id: ULong,
+    /** Native flags describing this directory change event. */
+    val flags: UInt
+)
 
 /** A directory tree subscription. Close from any thread to wake the pending reader. */
 public class DirectoryWatch private constructor(private val root: Path) : Closeable {
     private var state: Ptr<Unit>? = None
 
+    /** Factories for watching native directory changes. */
     public companion object {
-        /** Subscribes to events from now on. The system may coalesce nearby changes. */
+        /**
+         * Subscribes to events from now on. The system may coalesce nearby changes.
+         *
+         * @throws scoop.platform.system.PlatformException If the operating system operation fails.
+         */
         public fun open(root: Path): DirectoryWatch {
             val watch = DirectoryWatch(root)
             @Unsafe {
@@ -49,7 +61,12 @@ public class DirectoryWatch private constructor(private val root: Path) : Closea
             }
         }
 
-    /** Waits for the next batch. A competing reader throws; a closed subscription returns None. */
+    /**
+     * Waits for the next batch. A competing reader throws; a closed subscription returns None.
+     *
+     * @throws IllegalStateException If an FSEvents reader is active.
+     * @throws scoop.platform.system.PlatformException If the operating system operation fails.
+     */
     public fun nextBatch(): Array<DirectoryEvent>? {
         return withState { watch ->
             @Unsafe {
@@ -97,6 +114,10 @@ public class DirectoryWatch private constructor(private val root: Path) : Closea
     }
 }
 
+/**
+ * Preserves the watched root in the error. A zero native code means stream setup failed without a
+ * specific operating system error.
+ */
 private fun failWatch(operation: String, code: Int, root: Path): Nothing {
     val context = Some(root.toOsString())
     if (code == 0) throw PlatformException(operation, PlatformErrorKind.Other, None, context)

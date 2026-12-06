@@ -2,7 +2,14 @@ package scoop.window.ios
 
 import scoop.window.*
 
-/** A system edit menu bound to one text target and one scene. */
+/**
+ * A system edit menu bound to one text target and one scene.
+ *
+ * @throws IllegalStateException If the caller is not the native application's owning thread.
+ * @throws scoop.window.WindowException If the window has closed or the native edit menu cannot be
+ *   presented.
+ * @throws IllegalArgumentException If template contains an unsupported edit-menu command.
+ */
 public class UIKitEditMenu public constructor(
     private val window: Window,
     placement: PopupPlacement,
@@ -88,6 +95,11 @@ public class UIKitEditMenu public constructor(
             }
         }
     }
+    /**
+     * Whether the native edit menu is still presented.
+     *
+     * @throws IllegalStateException If the caller is not the native application's owning thread.
+     */
     public val isPresented: Boolean
         get() {
             window.owner.application.checkThread()
@@ -96,6 +108,11 @@ public class UIKitEditMenu public constructor(
                 return pending(handle) != 0
             }
         }
+    /**
+     * Updates command availability for the current native edit menu.
+     *
+     * @throws IllegalStateException If the caller is not the native application's owning thread.
+     */
     public fun update(value: TextCommandAvailability) {
         window.owner.application.checkThread()
         when (native) {
@@ -106,6 +123,7 @@ public class UIKitEditMenu public constructor(
             case None -> {}
         }
     }
+    /** Releases this attachment or native resource once; repeated calls have no effect. */
     public override fun close() {
         val owner = window.owner
         owner.application.checkThread()

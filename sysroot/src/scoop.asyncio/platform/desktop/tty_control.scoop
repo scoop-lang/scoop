@@ -93,6 +93,7 @@ private fun changeMode(pointer: Ptr<Unit>, enabled: Boolean, change: TtyModeChan
     }
 }
 
+/** Restores terminal mode after setup fails, retaining both the setup and restoration errors when necessary. */
 private fun restoreFailedMode(pointer: Ptr<Unit>, primary: Throwable): Throwable {
     @Unsafe
     {

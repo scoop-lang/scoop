@@ -4,12 +4,21 @@ import scoop.graphics.*
 import scoop.ui.Constraints
 import scoop.ui.LayoutDirection
 
+/** Placement of content along the axis axis. */
 public enum AxisAlignment {
-    Start, Center, End
+    /** Start edge in the current layout direction. */
+    Start,
+    /** Centered within the available space. */
+    Center,
+    /** End edge in the current layout direction. */
+    End
 }
 
+/** Horizontal and vertical placement within the available space. */
 public struct Alignment(
+    /** Settings for horizontal layout or scrolling. */
     val horizontal: AxisAlignment = AxisAlignment.Center,
+    /** Settings for vertical layout or scrolling. */
     val vertical: AxisAlignment = AxisAlignment.Center
 )
 
@@ -27,17 +36,16 @@ internal fun alignedOrigin(
     child: Size,
     alignment: Alignment,
     direction: LayoutDirection = LayoutDirection.Ltr
-): Point =
-    Point(
-        bounds.x +
-            logicalX(
-                alignmentOffset(alignment.horizontal, bounds.width, child.width),
-                child.width,
-                bounds.width,
-                direction
-            ),
-        bounds.y + alignmentOffset(alignment.vertical, bounds.height, child.height)
-    )
+): Point = Point(
+    bounds.x +
+        logicalX(
+            alignmentOffset(alignment.horizontal, bounds.width, child.width),
+            child.width,
+            bounds.width,
+            direction
+        ),
+    bounds.y + alignmentOffset(alignment.vertical, bounds.height, child.height)
+)
 
 internal fun arrangeStack(
     children: Array<Size>,
@@ -55,8 +63,8 @@ internal fun arrangeStack(
     val bounds = Rect(0.0, 0.0, size.width, size.height)
     return LayoutPlan(
         size,
-        Array<Point>(children.size) {
-            index -> alignedOrigin(bounds, children[index], alignment, direction)
+        Array<Point>(children.size) { index ->
+            alignedOrigin(bounds, children[index], alignment, direction)
         }
     )
 }

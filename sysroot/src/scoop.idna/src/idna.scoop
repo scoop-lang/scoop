@@ -19,6 +19,14 @@ public class IdnaName internal constructor(
  * UTS #46 nontransitional domain-name conversion with STD3, hyphen, ContextJ,
  * bidirectional, and DNS length checks. Symbols and ContextO follow UTS #46;
  * strict IDNA2008 exclusions are not added. Label operations accept one label.
+ *
+ * ```scoop
+ * import scoop.idna.Idna
+ *
+ * val name = Idna.parse("bücher.example")
+ * println(name.ascii)
+ * println(name.unicode)
+ * ```
  */
 public object Idna {
     /**
@@ -38,6 +46,8 @@ public object Idna {
     /**
      * Validates and converts a complete domain name to its ASCII representation. Invalid input
      * throws [IdnaException].
+     *
+     * @throws scoop.idna.IdnaException Invalid input throws [IdnaException].
      */
     public fun toAscii(domain: String): String = convertIdnaName(
         domain,
@@ -48,6 +58,8 @@ public object Idna {
     /**
      * Validates and converts a complete domain name to its Unicode representation. Invalid input
      * throws [IdnaException].
+     *
+     * @throws scoop.idna.IdnaException Invalid input throws [IdnaException].
      */
     public fun toUnicode(domain: String): String = convertIdnaName(
         domain,
@@ -77,11 +89,15 @@ public object Idna {
     /**
      * Returns the ASCII name, or None for an IDNA input-validation failure. Backend failures still
      * throw [IdnaException].
+     *
+     * @throws scoop.idna.IdnaException Backend failures still throw [IdnaException].
      */
     public fun toAsciiOrNone(domain: String): String? = tryIdna(domain, false, "IDNA to ASCII")
     /**
      * Returns the Unicode name, or None for an IDNA input-validation failure. Backend failures
      * still throw [IdnaException].
+     *
+     * @throws scoop.idna.IdnaException Backend failures still throw [IdnaException].
      */
     public fun toUnicodeOrNone(domain: String): String? = tryIdna(domain, true, "IDNA to Unicode")
 }
@@ -96,6 +112,8 @@ public object Punycode {
     public fun encode(text: String): String = encodePunycode(text, "Punycode encode")
     /**
      * Decodes a Punycode payload without a label prefix. Invalid payloads throw [IdnaException].
+     *
+     * @throws scoop.idna.IdnaException Invalid payloads throw [IdnaException].
      */
     public fun decode(text: String): String = decodePunycode(text, "Punycode decode")
 }

@@ -35,13 +35,21 @@ public class AccessibilityProvider internal constructor(
         projection = Some(value)
     }
 
+    /** Whether this resource has closed. */
     public val isClosed: Boolean
         get() {
             checkThread()
             return closed
         }
 
-    /** The actual keyboard focus. Setting it does not request focus or run a handler. */
+    /**
+     * The actual keyboard focus. Setting it does not request focus or run a handler.
+     *
+     * @throws IllegalArgumentException If the assigned node is inactive or belongs to another
+     *   accessibility provider.
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public var focused: AccessibilityNode?
         get() {
             checkOpen()
@@ -66,6 +74,13 @@ public class AccessibilityProvider internal constructor(
             focusChanged = true
         }
 
+    /**
+     * Creates an accessible node with the supplied role and optional parent.
+     *
+     * @throws IllegalStateException If the operation is requested in a state that does not permit it.
+     * @throws IllegalArgumentException If parent is inactive or belongs to another accessibility
+     *   provider.
+     */
     public fun createNode(
         role: SemanticRole,
         parent: AccessibilityNode? = None
@@ -170,7 +185,12 @@ public class AccessibilityProvider internal constructor(
         }
     }
 
-    /** Publishes only staged changes. A native getter never observes a partial publication. */
+    /**
+     * Publishes only staged changes. A native getter never observes a partial publication.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun publish() {
         checkOpen()
         if (pending.size ==
@@ -431,6 +451,7 @@ public class AccessibilityProvider internal constructor(
         return result
     }
 
+    /** Releases this resource and its native registrations. */
     public override fun close() {
         checkThread()
         if (closed) return

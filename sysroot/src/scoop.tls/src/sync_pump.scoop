@@ -21,27 +21,46 @@ internal class SyncPump(
             val sent = drain()
             when (step.kind) {
                 case Done -> return progress
+
                 case Closed -> {
                     if (operation == 1) return 0L
-                    throw TlsException("TLS protocol", TlsFailureKind.Protocol, 0UL, 0L, 0, "unexpected close_notify")
+                    throw TlsException(
+                        "TLS protocol",
+                        TlsFailureKind.Protocol,
+                        0UL,
+                        0L,
+                        0,
+                        "unexpected close_notify"
+                    )
                 }
+
                 case WantRead -> receive()
                 case WantVerification -> engine.verify()
-                case WantWrite -> if (sent == 0L) throw IllegalStateException(Some("TLS output retry has no pending ciphertext"))
+                case WantWrite ->
+                    if (sent == 0L)
+                        throw IllegalStateException(
+                            Some("TLS output retry has no pending ciphertext")
+                        )
             }
         }
     }
 
     private fun nextStep(operation: Int, borrow: NativeByteBorrow?): TlsStep {
-        @Unsafe { return when (operation) {
-            case 0 -> engine.handshake()
-            case 1 -> engine.read(borrow!!)
-            case 2 -> engine.write(borrow!!)
-            case 3 -> engine.shutdown()
-            else -> throw IllegalArgumentException(Some("invalid TLS operation"))
-        } }
+        @Unsafe {
+            return when (operation) {
+                case 0 -> engine.handshake()
+                case 1 -> engine.read(borrow!!)
+                case 2 -> engine.write(borrow!!)
+                case 3 -> engine.shutdown()
+                else -> throw IllegalArgumentException(Some("invalid TLS operation"))
+            }
+        }
     }
 
+    /**
+     * Sends all buffered and newly produced ciphertext before advancing the TLS operation; a zero-byte
+     * write is a transport failure.
+     */
     fun drain(): Long {
         var total = 0L
         while (output.readableBytes > 0L || engine.pendingOutput > 0L) {
@@ -51,20 +70,25 @@ internal class SyncPump(
             }
             val requested = output.readableBytes
             val sent = sink.writeFrom(output, requested)
-            if (sent < 0L || sent > requested) throw IllegalStateException(Some("invalid TLS transport write progress"))
+            if (sent < 0L || sent > requested)
+                throw IllegalStateException(Some("invalid TLS transport write progress"))
             if (sent == 0L) throw WriteZeroException()
             total += sent
         }
         return total
     }
 
+    /**
+     * Reads only the capacity the TLS engine can accept. Transport end is passed to the engine rather
+     * than treated as a successful empty record.
+     */
     private fun receive() {
         input.clear()
         val available = engine.inputCapacity
         if (available == 0L) throw IllegalStateException(Some("TLS input retry has no BIO space"))
         val count = source.readInto(input, available)
-        if (count < 0L || count > available) throw IllegalStateException(Some("invalid TLS transport read progress"))
-        if (count == 0L) engine.endInput()
-        else engine.receiveCiphertext(input)
+        if (count < 0L || count > available)
+            throw IllegalStateException(Some("invalid TLS transport read progress"))
+        if (count == 0L) engine.endInput() else engine.receiveCiphertext(input)
     }
 }

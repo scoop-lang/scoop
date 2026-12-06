@@ -2,8 +2,11 @@
  * The identity of an annotation declaration, distinct from its display spelling.
  */
 public struct AnnotationKey(
+    /** Stable identity used to distinguish this declaration from other declarations. */
     val identity: String,
+    /** Human-readable declaration name; it is not the declaration's identity. */
     val displayName: String,
+    /** Callback that constructs the annotation declaration's metadata. */
     val describeBody: () -> AnnotationDeclarationInfo
 ) : Equals<AnnotationKey> {
     /**
@@ -22,9 +25,13 @@ public struct AnnotationKey(
  * annotations.
  */
 public struct AnnotationDeclarationInfo(
+    /** Identity of the annotation declaration. */
     val key: AnnotationKey,
+    /** Visibility written on this declaration. */
     val visibility: DeclarationVisibility,
+    /** Parameters in their source declaration order. */
     val parameters: Array<AnnotationParameterInfo>,
+    /** Annotations applied directly at this declaration or type use. */
     val annotations: Array<AnnotationInfo>
 )
 
@@ -32,25 +39,38 @@ public struct AnnotationDeclarationInfo(
  * A declared annotation parameter with its accepted constant type and optional default.
  */
 public struct AnnotationParameterInfo(
+    /** Typed identity of this declaration. */
     val id: ParameterRef,
+    /** Source name of this declaration or member. */
     val name: String,
+    /** Type described by this value. */
     val type: AnnotationParameterType,
+    /** Declared default annotation value, or None when no default is present. */
     val defaultValue: Option<AnnotationValue>
 )
 
 /**
  * One applied annotation with resolved argument values bound to the declaring parameters.
  */
-public struct AnnotationInfo(val key: AnnotationKey, val arguments: Array<AnnotationArgument>)
+public struct AnnotationInfo(
+    /** Identity of the annotation declaration. */
+    val key: AnnotationKey,
+    /** Annotation arguments after defaults have been filled in. */
+    val arguments: Array<AnnotationArgument>
+)
 
 /**
  * An evaluated annotation argument retaining both its parameter identity and declared constant
  * type.
  */
 public struct AnnotationArgument(
+    /** Identity of the annotation parameter receiving this argument. */
     val parameter: ParameterRef,
+    /** Source name of this declaration or member. */
     val name: String,
+    /** Type described by this value. */
     val type: AnnotationParameterType,
+    /** Value stored in this metadata entry. */
     val value: AnnotationValue
 )
 
@@ -62,19 +82,19 @@ public enum AnnotationParameterType {
     /**
      * A supported scalar constant with its concrete type.
      */
-    Scalar(TypeRef),
+    Scalar(/** Reference to the type described by this variant. */ TypeRef),
     /**
      * A constant from the identified integer-backed enum.
      */
-    IntegerEnum(TypeRef),
+    IntegerEnum(/** Reference to the type described by this variant. */ TypeRef),
     /**
      * A nested instance of the identified annotation declaration.
      */
-    Annotation(AnnotationKey),
+    Annotation(/** Identity of the annotation declaration. */ AnnotationKey),
     /**
      * A homogeneous array of constants in the specified atom category.
      */
-    Array(AnnotationAtomType)
+    Array(/** Accepted element type of the annotation array. */ AnnotationAtomType)
 }
 
 /**
@@ -84,15 +104,15 @@ public enum AnnotationAtomType {
     /**
      * A supported scalar constant with its concrete type.
      */
-    Scalar(TypeRef),
+    Scalar(/** Reference to the type described by this variant. */ TypeRef),
     /**
      * A constant from the identified integer-backed enum.
      */
-    IntegerEnum(TypeRef),
+    IntegerEnum(/** Reference to the type described by this variant. */ TypeRef),
     /**
      * A nested instance of the identified annotation declaration.
      */
-    Annotation(AnnotationKey)
+    Annotation(/** Identity of the annotation declaration. */ AnnotationKey)
 }
 
 /**
@@ -102,35 +122,35 @@ public enum IntegerValue {
     /**
      * An integer constant with the width and signedness of Int8.
      */
-    Int8(Int8),
+    Int8(/** Stored int8 scalar value. */ Int8),
     /**
      * An integer constant with the width and signedness of Int16.
      */
-    Int16(Int16),
+    Int16(/** Stored int16 scalar value. */ Int16),
     /**
      * An integer constant with the width and signedness of Int.
      */
-    Int(Int),
+    Int(/** Port number or native descriptor stored by this variant. */ Int),
     /**
      * An integer constant with the width and signedness of Long.
      */
-    Long(Long),
+    Long(/** Stored 64-bit signed integer value. */ Long),
     /**
      * An integer constant with the width and signedness of UInt8.
      */
-    UInt8(UInt8),
+    UInt8(/** Stored u int8 scalar value. */ UInt8),
     /**
      * An integer constant with the width and signedness of UInt16.
      */
-    UInt16(UInt16),
+    UInt16(/** Stored u int16 scalar value. */ UInt16),
     /**
      * An integer constant with the width and signedness of UInt.
      */
-    UInt(UInt),
+    UInt(/** Stored u int scalar value. */ UInt),
     /**
      * An integer constant with the width and signedness of ULong.
      */
-    ULong(ULong)
+    ULong(/** Stored u long scalar value. */ ULong)
 }
 
 /**
@@ -141,46 +161,54 @@ public enum AnnotationValue {
     /**
      * A Boolean constant.
      */
-    Boolean(Boolean),
+    Boolean(/** Boolean value stored in this variant. */ Boolean),
     /**
      * An immutable text constant.
      */
-    String(String),
+    String(/** Text stored in this variant. */ String),
     /**
      * A Unicode scalar constant.
      */
-    Char(Char),
+    Char(/** Stored char scalar value. */ Char),
     /**
      * An integer retaining its width and signedness.
      */
-    Integer(IntegerValue),
+    Integer(/** Stored integer value with its declared width and signedness. */ IntegerValue),
     /**
      * Raw binary32 bits, preserving NaN payload and signed zero.
      */
-    FloatBits(UInt),
+    FloatBits(/** Raw floating-point bit pattern, preserved without numeric conversion. */ UInt),
     /**
      * Raw binary64 bits, preserving NaN payload and signed zero.
      */
-    DoubleBits(ULong),
+    DoubleBits(/** Raw floating-point bit pattern, preserved without numeric conversion. */ ULong),
     /**
      * An integer-enum type, declared variant identity, and underlying integer value.
      */
-    IntegerEnum(TypeRef, VariantRef, IntegerValue),
+    IntegerEnum(
+        /** Reference to the type described by this variant. */ TypeRef, /** Identity of the enum variant. */ VariantRef, /** Stored integer value with its declared width and signedness. */ IntegerValue
+    ),
     /**
      * A nested annotation instance.
      */
-    Annotation(AnnotationInfo),
+    Annotation(/** Stored annotation value and its arguments. */ AnnotationInfo),
     /**
      * A homogeneous array retaining its declared element category.
      */
-    Array(AnnotationAtomType, Array<AnnotationValue>)
+    Array(
+        /** Accepted element type of the annotation array. */ AnnotationAtomType, /** Annotation array values in their declared order. */ Array<
+            AnnotationValue
+        >
+    )
 }
 
 /**
  * Returns every application with the requested annotation identity, preserving repeated
  * annotations and input order.
  */
-public fun findAnnotations(items: Array<AnnotationInfo>, key: AnnotationKey): Array<AnnotationInfo> {
+public fun findAnnotations(items: Array<AnnotationInfo>, key: AnnotationKey): Array<
+    AnnotationInfo
+> {
     val result = ArrayList<AnnotationInfo>()
     for (item in items) {
         if (item.key == key) {

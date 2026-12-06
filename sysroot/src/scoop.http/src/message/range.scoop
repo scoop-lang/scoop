@@ -12,36 +12,56 @@ public class HttpRange private constructor(
      * Requested byte intervals in their original order.
      */
     public val ranges: Array<HttpByteRange>,
-        /**
+    /**
          * The original parsed field-value bytes, or None for a programmatically constructed value.
          */
-        public val originalValue: Array<Byte>?
+    public val originalValue: Array<Byte>?
 ) : ToString {
     public constructor(ranges: List<HttpByteRange>) : this(checkedHttpRanges(ranges), None) {}
 
     /**
      * Resolves requested ranges against a nonnegative representation length, retaining satisfiable
      * intervals.
+     *
+     * @throws IllegalArgumentException If representation length is negative.
      */
     public fun resolve(completeLength: Long): HttpRangeResolution {
-        if (completeLength < 0L) throw IllegalArgumentException(Some("negative representation length"))
+        if (completeLength < 0L)
+            throw IllegalArgumentException(Some("negative representation length"))
         val result = ArrayList<HttpResolvedRange>()
         var satisfiable = false
         for (range in ranges) {
             when (range) {
-                case FromTo(val first, val last) -> if (first < completeLength) {
-                    satisfiable = true
-                    result.add(HttpResolvedRange(first, if (last < completeLength) last else completeLength - 1L))
-                }
-                case From(val first) -> if (first < completeLength) {
-                    satisfiable = true
-                    result.add(HttpResolvedRange(first, completeLength - 1L))
-                }
-                case Suffix(val length) -> if (length > 0L) {
-                    satisfiable = true
-                    if (completeLength > 0L) result.add(HttpResolvedRange(
-                        if (length >= completeLength) 0L else completeLength - length, completeLength - 1L))
-                }
+                case FromTo(val first, val last) ->
+                    if (first < completeLength) {
+                        satisfiable = true
+                        result
+                            .add(
+                                HttpResolvedRange(
+                                    first,
+                                    if (last < completeLength) last else completeLength - 1L
+                                )
+                            )
+                    }
+                case From(val first) ->
+                    if (first < completeLength) {
+                        satisfiable = true
+                        result.add(HttpResolvedRange(first, completeLength - 1L))
+                    }
+                case Suffix(val length) ->
+                    if (length > 0L) {
+                        satisfiable = true
+                        if (completeLength > 0L)
+                            result
+                                .add(
+                                    HttpResolvedRange(
+                                        if (length >= completeLength)
+                                            0L
+                                        else
+                                            completeLength - length, completeLength - 1L
+                                    )
+                                )
+                    }
             }
         }
         return HttpRangeResolution(result.toArray(), satisfiable)
@@ -76,6 +96,9 @@ public class HttpRange private constructor(
     public companion object {
         /**
          * Parses the complete field value, throwing HttpFieldParseException for malformed syntax.
+         *
+         * @throws scoop.http.HttpFieldParseException If the value does not match this HTTP field's
+         *   syntax.
          */
         public fun parse(value: List<Byte>): HttpRange {
             val reader = HttpFieldReader("Range", value)
@@ -85,16 +108,26 @@ public class HttpRange private constructor(
             val ranges = ArrayList<HttpByteRange>()
             reader.skipOws()
             while (!reader.ended) {
-                if (reader.peek() == 44) { reader.position += 1L; reader.skipOws(); continue }
+                if (reader.peek() == 44) {
+                    reader.position += 1L;
+                    reader.skipOws();
+                    continue
+                }
                 ranges.add(readByteRange(reader))
                 reader.skipOws()
-                if (!reader.ended) { reader.expect(44); reader.skipOws() }
+                if (!reader.ended) {
+                    reader.expect(44);
+                    reader.skipOws()
+                }
             }
             if (ranges.size == 0L) reader.failAt(start, "empty byte range set")
             return HttpRange(ranges.toArray(), Some(reader.bytes))
         }
         /**
          * Parses the complete field value, throwing HttpFieldParseException for malformed syntax.
+         *
+         * @throws scoop.http.HttpFieldParseException If the value does not match this HTTP field's
+         *   syntax.
          */
         public fun parse(value: String): HttpRange = parse(value.toByteArray())
         /**
@@ -102,8 +135,11 @@ public class HttpRange private constructor(
          * unrelated failures.
          */
         public fun parseOrNone(value: List<Byte>): HttpRange? {
-            try { return Some(parse(value)) }
-            catch (_: HttpFieldParseException) { return None }
+            try {
+                return Some(parse(value))
+            } catch (_: HttpFieldParseException) {
+                return None
+            }
         }
         /**
          * Parses the complete value, returning None for HttpFieldParseException while propagating
@@ -116,7 +152,8 @@ public class HttpRange private constructor(
 internal fun readBytesUnit(reader: HttpFieldReader) {
     reader.skipOws()
     val start = reader.position
-    if (reader.token().lowercaseAscii() != "bytes") reader.failAt(start, "expected bytes range unit")
+    if (reader.token().lowercaseAscii() != "bytes")
+        reader.failAt(start, "expected bytes range unit")
 }
 
 private fun readByteRange(reader: HttpFieldReader): HttpByteRange {

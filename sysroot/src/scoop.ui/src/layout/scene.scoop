@@ -34,6 +34,12 @@ public class SceneContext internal constructor(
 ) {
     private val recorder: ArrayList<SceneCommand>? get() = if (pass.cacheable) commands else None
     private val extent = layout.metrics.size
+    /**
+     * Current direction used to resolve logical start and end edges.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public val layoutDirection: LayoutDirection
         get() {
             checkActive();
@@ -41,17 +47,35 @@ public class SceneContext internal constructor(
         }
     private var active = true
     private var borrowed = false
+    /**
+     * Size preset used to lay out this component.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public val size: Size
         get() {
             checkActive()
             return extent
         }
+    /**
+     * Monotonic time associated with this sample or layout pass.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public val time: MonotonicInstant
         get() {
             checkActive()
             observeFrameTime()
             return frame.time
         }
+    /**
+     * Resolved placement of the current overlay, when available.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public val overlayLayout: OverlayLayout?
         get() {
             checkActive()
@@ -79,20 +103,38 @@ public class SceneContext internal constructor(
             }
         }
     }
-    /** Captures current transform and clip without creating an input target. */
+    /**
+     * Captures current transform and clip without creating an input target.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun anchor(handle: LayoutAnchor, rect: Rect) {
         checkActive()
         handle.capture(node, node.root.overlays.frame, frame.canvas, rect)
         recorder?.add(SceneCommand.Anchor(handle, rect))
     }
-    /** Captures semantic geometry in the same transformed and clipped scene. */
+    /**
+     * Captures semantic geometry in the same transformed and clipped scene.
+     *
+     * @throws IllegalArgumentException If handle belongs to another mounted node or bounds contains
+     *   invalid geometry.
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun semantics(handle: SemanticsHandle, bounds: Rect) {
         checkActive()
         checkSemanticOwner(node, handle)
         handle.controller.capture(handle, frame.canvas, bounds, scrollPath)
         recorder?.add(SceneCommand.Semantics(handle, bounds))
     }
-    /** Captures a precise path; like path input placement, this scene is not cached. */
+    /**
+     * Captures a precise path; like path input placement, this scene is not cached.
+     *
+     * @throws IllegalArgumentException If handle belongs to another mounted node.
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun semantics(handle: SemanticsHandle, shape: Path) {
         checkActive()
         checkSemanticOwner(node, handle)
@@ -109,7 +151,12 @@ public class SceneContext internal constructor(
         pass.cacheable = false
         binding.handle.controller.captureText(binding, frame.canvas, bounds, source, scrollPath)
     }
-    /** Runs after this frame ends, while this node remains mounted and its root remains open. */
+    /**
+     * Runs after this frame ends, while this node remains mounted and its root remains open.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun onFrameComplete(action: (FrameCompletion) -> Unit) {
         checkActive()
         pass.cacheable = false
@@ -124,7 +171,12 @@ public class SceneContext internal constructor(
         if (!active) throw IllegalStateException(Some("scene context has ended"))
         if (borrowed) throw IllegalStateException(Some("scene context has an active child scope"))
     }
-    /** Runs a pixel-only block with an independent Canvas lifetime and save stack. */
+    /**
+     * Runs a pixel-only block with an independent Canvas lifetime and save stack.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun draw(block: (PaintContext) -> Unit) {
         checkActive()
         pass.cacheable = false
@@ -144,7 +196,13 @@ public class SceneContext internal constructor(
             borrowed = false
         }
     }
-    /** Borrows a complete owned record from a provider, then replays it in this scene. */
+    /**
+     * Borrows a complete owned record from a provider, then replays it in this scene.
+     *
+     * @throws IllegalArgumentException If retained drawing has an incompatible graphics context.
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun drawRetained(provider: (PaintContext) -> Drawing?): Boolean {
         checkActive()
         borrowed = true
@@ -248,12 +306,24 @@ public class SceneContext internal constructor(
             requireUi(previous !== key, "paint key was already used in this scene")
         pass.paintKeys.add(key)
     }
-    /** Shares the one child presentation pass while isolating scene state. */
+    /**
+     * Shares the one child presentation pass while isolating scene state.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun <T> withState(block: (SceneContext) -> T): T {
         checkActive()
         return withPath(scrollPath, paintCache, block)
     }
-    /** Narrows an existing viewport's reveal region for this actual content subtree. */
+    /**
+     * Narrows an existing viewport's reveal region for this actual content subtree.
+     *
+     * @throws IllegalArgumentException If a rectangle has a negative size or a coordinate, size, or
+     *   endpoint is not finite.
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun <T> withScrollReveal(
         viewport: ScrollViewport,
         region: Rect,
@@ -353,6 +423,12 @@ public class SceneContext internal constructor(
             borrowed = false
         }
     }
+    /**
+     * Concatenates the supplied formatted text fragments in order.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun concat(transform: Transform) {
         checkActive()
         if (transform == Transform()) return
@@ -360,20 +436,35 @@ public class SceneContext internal constructor(
         frame.canvas.concat(transform)
         recorder?.add(SceneCommand.Concat(transform))
     }
+    /** Adds a translation transform while the returned paint scope is active. */
     public fun translate(x: Double, y: Double) {
         concat(Transform.translation(x, y))
     }
+    /** Adds a scale transform while the returned paint scope is active. */
     public fun scale(x: Double, y: Double) {
         concat(Transform.scale(x, y))
     }
+    /** Adds a rotation transform while the returned paint scope is active. */
     public fun rotate(radians: Double) {
         concat(Transform.rotation(radians))
     }
+    /**
+     * Adds a rectangle clip while the returned paint scope is active.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun clipRect(rect: Rect) {
         checkActive()
         frame.canvas.clipRect(rect)
         recorder?.add(SceneCommand.Clip(rect))
     }
+    /**
+     * Adds a path clip while the returned paint scope is active.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun clipPath(path: Path) {
         checkActive()
         frame.canvas.clipPath(path)
@@ -388,11 +479,23 @@ public class SceneContext internal constructor(
             case None -> {}
         }
     }
+    /**
+     * Returns a snapshot that can be used to restore this state.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun save() {
         checkActive()
         frame.canvas.save()
         recorder?.add(SceneCommand.Save)
     }
+    /**
+     * Creates a temporary paint layer while the returned scope is active.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun saveLayer(
         opacity: Double = 1.0,
         filter: ImageFilter? = None,
@@ -409,6 +512,9 @@ public class SceneContext internal constructor(
      * Groups this scene and its children with the current backdrop, including during opacity fades.
      * The optional filter processes the backdrop on entry, leaving subsequent foreground sharp.
      * This reads the current layer only; an outer saveLayer still isolates its contents.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
      */
     public fun saveBackdropLayer(
         opacity: Double = 1.0,
@@ -422,17 +528,35 @@ public class SceneContext internal constructor(
             case None -> recorder?.add(SceneCommand.SaveBackdropLayer(opacity, bounds))
         }
     }
+    /**
+     * Restores a previously saved state snapshot.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun restore() {
         checkActive()
         frame.canvas.restore()
         recorder?.add(SceneCommand.Restore)
     }
+    /**
+     * Places the node at the supplied logical position.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun place(area: InputArea, shape: Rect) {
         checkActive()
         frame.place(area, shape)
         node.root.focus.place(area, scrollPath)
         recorder?.add(SceneCommand.Place(area, shape))
     }
+    /**
+     * Places the node at the supplied logical position.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun place(area: InputArea, shape: Path) {
         checkActive()
         pass.cacheable = false
@@ -444,6 +568,7 @@ public class SceneContext internal constructor(
         pass.cacheable = false
         return frame
     }
+    /** Returns this element's child views. */
     public fun children() {
         presentChildren(None, None)
     }
@@ -451,9 +576,12 @@ public class SceneContext internal constructor(
     public fun children(order: Array<Long>) {
         presentChildren(Some(order), None)
     }
-    /** Presents one placed LazyElement item under this scope's transform and clip.
+    /**
+     * Presents one placed LazyElement item under this scope's transform and clip.
      * Every placed item must be presented once; cannot be mixed with children().
      * Looks up only the selected layout, without building or measuring any item.
+     *
+     * @throws IllegalStateException If the operation is requested in a state that does not permit it.
      */
     public fun item(key: ViewKey) {
         checkActive()

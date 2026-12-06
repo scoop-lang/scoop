@@ -3,27 +3,53 @@ package scoop.readline.history
 import scoop.platform.fs.Path
 
 /** Direction of an inclusive history search. */
-public enum SearchDirection { Forward, Reverse }
+public enum SearchDirection {
+    /** Searches toward newer history entries. */
+    Forward,
+    /** Searches toward older history entries. */
+    Reverse
+}
+
 /** A stable entry and its history index and Unicode-scalar match position. */
-public struct SearchResult(val entry: String, val index: Long, val position: Long)
+public struct SearchResult(
+    /** Complete matching history entry. */
+    val entry: String,
+    /** Zero-based history entry index. */
+    val index: Long,
+    /** Unicode code point position of the match in the history entry. */
+    val position: Long
+)
 
 /** Pluggable history storage and navigation used by the editor. */
 public interface History {
+    /** Number of stored history entries. */
     public val size: Long
+    /** Whether history contains no entries. */
     public val isEmpty: Boolean get() = size == 0L
+    /** Returns a history entry for the requested index and search direction, or None. */
     public fun get(index: Long, direction: SearchDirection = SearchDirection.Forward): SearchResult?
+    /** Adds an entry if the history policies permit it; reports whether it was stored. */
     public fun add(line: String): Boolean
+    /** Removes all stored history entries. */
     public fun clear()
+    /** Sets the maximum history length and removes excess oldest entries. */
     public fun setMaxLength(length: Long)
+    /** Changes whether consecutive duplicate entries are ignored. */
     public fun setIgnoreDuplicates(ignore: Boolean)
+    /** Changes whether lines beginning with whitespace are ignored. */
     public fun setIgnoreSpace(ignore: Boolean)
+    /** Finds a containing history match from the inclusive start index in the supplied direction. */
     public fun search(term: String, start: Long, direction: SearchDirection): SearchResult?
+    /** Finds a history entry beginning with term in the supplied direction. */
     public fun startsWith(term: String, start: Long, direction: SearchDirection): SearchResult?
 }
 
 /** Optional persistence capability; memory-only backends need not implement it. */
 public interface PersistentHistory : History {
+    /** Loads history entries from the file using this backend's history format. */
     public fun load(path: Path)
+    /** Writes the current history to the file. */
     public fun save(path: Path)
+    /** Appends pending history entries using the backend's persistent format. */
     public fun append(path: Path)
 }

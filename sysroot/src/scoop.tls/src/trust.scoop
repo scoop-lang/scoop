@@ -16,5 +16,5 @@ public enum TlsTrustSource {
     /**
      * Uses the supplied certificate trust store.
      */
-    Store(TrustStore)
+    Store(/** Explicit certificate trust store used for verification. */ TrustStore)
 }

@@ -11,13 +11,17 @@ public enum Http2InvalidRegularField {
     /**
      * Rejects the stream carrying the invalid regular field.
      */
-    RejectStream }
+    RejectStream
+}
+
 /**
  * Receive-only compatibility for field-edge whitespace and invalid regular fields; outgoing fields
  * remain strictly validated.
  */
 public struct Http2ReceiveOptions(
+    /** Whether leading and trailing field-value whitespace is accepted. */
     val allowFieldValueEdgeWhitespace: Boolean = false,
+    /** Policy for an invalid ordinary HTTP/2 header field. */
     val invalidRegularField: Http2InvalidRegularField = Http2InvalidRegularField.Ignore
 )
 
@@ -26,9 +30,13 @@ public struct Http2ReceiveOptions(
  * distinct from advertised HTTP/2 SETTINGS.
  */
 public struct Http2Limits(
+    /** Header field count and byte limits used by this parser. */
     val headers: HttpHeaderLimits = HttpHeaderLimits(),
+    /** Maximum continuation frames accepted for one header block. */
     val maxContinuations: Long = 8L,
+    /** Maximum bytes produced for one outgoing compressed header block. */
     val maxSendHeaderBlockBytes: Long = 65536L,
+    /** Maximum incoming body bytes retained while awaiting consumption. */
     val maxPendingBodyBytes: Long = 65536L
 )
 
@@ -37,41 +45,76 @@ public struct Http2Limits(
  * and header-list size. Clients disable server push.
  */
 public struct Http2Settings(
+    /** Dynamic header compression table size advertised to the peer. */
     val headerTableSize: UInt = 4096U,
+    /** Maximum concurrent peer-initiated streams advertised by HTTP/2 settings. */
     val maxConcurrentStreams: UInt = 100U,
+    /** Initial per-stream receive window advertised to the HTTP/2 peer. */
     val initialWindowSize: UInt = 65535U,
+    /** Maximum HTTP/2 frame payload size advertised to the peer. */
     val maxFrameSize: UInt = 16384U,
+    /** Maximum decoded header list size advertised to the HTTP/2 peer. */
     val maxHeaderListSize: UInt = 65536U
 )
 
 /**
  * One numeric HTTP/2 setting identifier and unsigned value.
  */
-public struct Http2Setting(val id: UShort, val value: UInt)
+public struct Http2Setting(
+    /** HTTP/2 setting identifier. */
+    val id: UShort,
+    /** Header or setting value stored by this entry. */
+    val value: UInt
+)
 
 @CLayout internal struct NativeHttp2Config(
-    val headerBytes: Long, val fieldBytes: Long, val fields: Long,
-    val continuations: Long, val sendHeaderBytes: Long, val pendingBodyBytes: Long,
-    val edgeWhitespace: Int, val rejectInvalid: Int
+    val headerBytes: Long,
+    val fieldBytes: Long,
+    val fields: Long,
+    val continuations: Long,
+    val sendHeaderBytes: Long,
+    val pendingBodyBytes: Long,
+    val edgeWhitespace: Int,
+    val rejectInvalid: Int
 )
+
 @CLayout internal struct NativeHttp2Settings(
-    val tableSize: UInt, val concurrentStreams: UInt, val initialWindow: UInt,
-    val frameSize: UInt, val headerSize: UInt
+    val tableSize: UInt,
+    val concurrentStreams: UInt,
+    val initialWindow: UInt,
+    val frameSize: UInt,
+    val headerSize: UInt
 )
 
 internal fun http2Config(options: Http2ReceiveOptions, limits: Http2Limits): NativeHttp2Config {
     requireHttpHeaderLimits(limits.headers)
-    if (limits.maxContinuations <= 0L || limits.maxSendHeaderBlockBytes <= 0L || limits.maxPendingBodyBytes <= 0L)
+    if (limits.maxContinuations <=
+        0L ||
+        limits.maxSendHeaderBlockBytes <=
+        0L ||
+        limits.maxPendingBodyBytes <=
+        0L
+    )
         throw IllegalArgumentException(Some("HTTP/2 local limits must be positive"))
-    return NativeHttp2Config(limits.headers.maxBytes, limits.headers.maxFieldBytes, limits.headers.maxFields,
+    return NativeHttp2Config(
+        limits.headers.maxBytes, limits.headers.maxFieldBytes, limits.headers.maxFields,
         limits.maxContinuations, limits.maxSendHeaderBlockBytes, limits.maxPendingBodyBytes,
         if (options.allowFieldValueEdgeWhitespace) 1 else 0,
-        if (options.invalidRegularField == Http2InvalidRegularField.RejectStream) 1 else 0)
+        if (options.invalidRegularField == Http2InvalidRegularField.RejectStream) 1 else 0
+    )
 }
 
 internal fun http2Settings(settings: Http2Settings): NativeHttp2Settings {
-    if (settings.initialWindowSize > 2147483647U || settings.maxFrameSize < 16384U || settings.maxFrameSize > 16777215U)
+    if (settings.initialWindowSize >
+        2147483647U ||
+        settings.maxFrameSize <
+        16384U ||
+        settings.maxFrameSize >
+        16777215U
+    )
         throw IllegalArgumentException(Some("invalid HTTP/2 SETTINGS value"))
-    return NativeHttp2Settings(settings.headerTableSize, settings.maxConcurrentStreams, settings.initialWindowSize,
-        settings.maxFrameSize, settings.maxHeaderListSize)
+    return NativeHttp2Settings(
+        settings.headerTableSize, settings.maxConcurrentStreams, settings.initialWindowSize,
+        settings.maxFrameSize, settings.maxHeaderListSize
+    )
 }

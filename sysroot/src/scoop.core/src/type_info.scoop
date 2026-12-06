@@ -6,9 +6,13 @@ public fun <T> typeInfo(): TypeInfo<T> = TypeInfo<T>(__scoopTypeReference<T>())
 
 internal fun <T> __scoopTypeReference(): TypeRef {
     val data = coreTypeReference<T>()
-    return TypeRef(data.identity, data.displayName, data.nominal, data.arguments, {
-        coreTypeDescription<T>()
-    })
+    return TypeRef(
+        data.identity,
+        data.displayName,
+        data.nominal,
+        data.arguments,
+        { coreTypeDescription<T>() }
+    )
 }
 
 internal struct TypeReferenceData(
@@ -27,7 +31,10 @@ internal fun <T> coreTypeDescription(): TypeDescription
 /**
  * A typed entry point into concrete type metadata.
  */
-public struct TypeInfo<T>(val type: TypeRef) {
+public struct TypeInfo<T>(
+    /** Type described by this value. */
+    val type: TypeRef
+) {
     /**
      * Returns the declaration and shape metadata of the represented type.
      */
@@ -69,7 +76,10 @@ public class TypeRef public constructor(
  * Combines a concrete type identity, its declaration annotations, and its structural shape.
  */
 public struct TypeDescription(
+    /** Type described by this value. */
     val type: TypeRef,
+    /** Annotations applied directly at this declaration or type use. */
     val annotations: Array<AnnotationInfo>,
+    /** Structural description of the type at its current declaration layer. */
     val shape: TypeShape
 )

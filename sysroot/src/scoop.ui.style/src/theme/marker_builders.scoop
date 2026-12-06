@@ -34,13 +34,21 @@ internal fun configureMarkerAppearance(
 
 /** Mutable configuration initialized from a complete immutable value. */
 public class MarkerAppearanceBuilder internal constructor(initial: MarkerAppearance) {
+    /** Colors for the empty in normal, hovered, pressed, and disabled states. */
     public var empty: StateColors = initial.empty
+    /** Colors for the selected in normal, hovered, pressed, and disabled states. */
     public var selected: StateColors = initial.selected
+    /** Colors for the border in normal, hovered, pressed, and disabled states. */
     public var border: StateColors = initial.border
+    /** Colors for the selected border in normal, hovered, pressed, and disabled states. */
     public var selectedBorder: StateColors = initial.selectedBorder
+    /** Colors for the mark in normal, hovered, pressed, and disabled states. */
     public var mark: StateColors = initial.mark
+    /** Keyboard focus and focus indicator options. */
     public var focus: OutlineStyle = initial.focus
+    /** Shadows painted around shadows surfaces. */
     public var shadows: Array<BoxShadow> = initial.shadows
+    /** Optional circular color layer drawn for marker hover and press states. */
     public var stateLayer: MarkerStateLayer? = initial.stateLayer
 
     internal fun snapshot(): MarkerAppearance = MarkerAppearance(
@@ -76,15 +84,31 @@ internal fun configureCheckboxPart(
 
 /** Mutable configuration initialized from a complete immutable value. */
 public class CheckboxPartBuilder internal constructor(initial: CheckboxPart) {
+    /** Resolved sizes and insets used for layout. */
     public var metrics: CheckboxMetrics = initial.metrics
+    /** Colors, border, and focus appearance of the selection marker. */
     public var appearance: MarkerAppearance = initial.appearance
+    /** Optional appearance override for the partially checked state. */
     public var mixedAppearance: MarkerAppearance? = initial.mixedAppearance
+    /** Shape used to draw a partially checked checkbox. */
     public var mixedShape: MixedMarkShape = initial.mixedShape
 
+    /**
+     * Sets the appearance override explicitly.
+     *
+     * @param configure Changes applied to the builder before the result is created.
+     * @throws Throwable If configure throws.
+     */
     public fun appearance(configure: MarkerAppearanceBuilder.() -> Unit): Unit {
         appearance = appearance.copy(configure)
     }
 
+    /**
+     * Sets the mixed appearance override explicitly.
+     *
+     * @param configure Changes applied to the builder before the result is created.
+     * @throws Throwable If configure throws.
+     */
     public fun mixedAppearance(configure: MarkerAppearanceBuilder.() -> Unit): Unit {
         mixedAppearance = Some((mixedAppearance ?: appearance).copy(configure))
     }
@@ -115,11 +139,21 @@ internal fun configureRadioPart(
 
 /** Mutable configuration initialized from a complete immutable value. */
 public class RadioPartBuilder internal constructor(initial: RadioPart) {
+    /** Resolved sizes and insets used for layout. */
     public var metrics: RadioMetrics = initial.metrics
+    /** Colors, border, and focus appearance of the selection marker. */
     public var appearance: MarkerAppearance = initial.appearance
+    /** Inset from the hovered dot edge, in logical units. */
     public var hoveredDotInset: Double? = initial.hoveredDotInset
+    /** Inset from the pressed dot edge, in logical units. */
     public var pressedDotInset: Double? = initial.pressedDotInset
 
+    /**
+     * Sets the appearance override explicitly.
+     *
+     * @param configure Changes applied to the builder before the result is created.
+     * @throws Throwable If configure throws.
+     */
     public fun appearance(configure: MarkerAppearanceBuilder.() -> Unit): Unit {
         appearance = appearance.copy(configure)
     }

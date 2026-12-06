@@ -11,8 +11,10 @@ import scoop.tls.native.TlsEngine
  * [close] releases local resources; [shutdownGracefully] exchanges TLS close notifications before
  * closing the transport. A failed I/O operation closes owned resources.
  */
-public class TlsStream internal constructor(private val pump: SyncPump, private val owner: Closeable)
-    : ByteSource, ByteSink, Closeable {
+public class TlsStream internal constructor(
+    private val pump: SyncPump,
+    private val owner: Closeable
+) : ByteSource, ByteSink, Closeable {
     /**
      * Factories that complete a TLS handshake over an existing duplex transport.
      */
@@ -23,8 +25,14 @@ public class TlsStream internal constructor(private val pump: SyncPump, private 
          * identity. Transport ownership transfers after session creation and before buffer
          * allocation; later failure closes the transport.
          */
-        public fun <T> takeOwnershipAsClient(transport: T, context: TlsClientContext, peer: TlsPeerName): TlsStream
-            where T : ByteSource, T : ByteSink, T : Closeable = adoptSync(TlsEngine.client(context, peer), transport)
+        public fun <T> takeOwnershipAsClient(
+            transport: T,
+            context: TlsClientContext,
+            peer: TlsPeerName
+        ): TlsStream
+            where T : ByteSource,
+                  T : ByteSink,
+                  T : Closeable = adoptSync(TlsEngine.client(context, peer), transport)
 
         // Completes the handshake; ownership transfers after session creation, before buffer allocation.
         /**
@@ -32,7 +40,9 @@ public class TlsStream internal constructor(private val pump: SyncPump, private 
          * after session creation and before buffer allocation; later failure closes the transport.
          */
         public fun <T> takeOwnershipAsServer(transport: T, context: TlsServerContext): TlsStream
-            where T : ByteSource, T : ByteSink, T : Closeable = adoptSync(TlsEngine.server(context), transport)
+            where T : ByteSource,
+                  T : ByteSink,
+                  T : Closeable = adoptSync(TlsEngine.server(context), transport)
     }
 
     private var closed: Boolean = false
@@ -43,8 +53,15 @@ public class TlsStream internal constructor(private val pump: SyncPump, private 
     public val isClosed: Boolean get() = closed
     /**
      * The negotiated version and ALPN. Reading this property requires an open, idle stream.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
      */
-    public val connectionInfo: TlsConnectionInfo get() { requireIdle(); return pump.engine.connectionInfo }
+    public val connectionInfo: TlsConnectionInfo
+        get() {
+            requireIdle();
+            return pump.engine.connectionInfo
+        }
 
     private fun requireIdle() {
         if (closed) throw IllegalStateException(Some("TLS stream is closed"))
@@ -54,21 +71,33 @@ public class TlsStream internal constructor(private val pump: SyncPump, private 
     internal fun handshake() {
         requireIdle()
         active = true
-        try { pump.drive(0, None) }
-        catch (error: Throwable) { abort(error) }
-        finally { active = false }
+        try {
+            pump.drive(0, None)
+        } catch (error: Throwable) {
+            abort(error)
+        } finally {
+            active = false
+        }
     }
 
     /**
      * Reads decrypted bytes into writable buffer space and advances the buffer by the returned
      * count. A zero count request performs no transfer.
      */
-    public override fun readInto(buffer: NativeByteBuffer, count: Long): Long = transfer(buffer, count, true)
+    public override fun readInto(buffer: NativeByteBuffer, count: Long): Long = transfer(
+        buffer,
+        count,
+        true
+    )
     /**
      * Writes readable plaintext and advances the buffer by the accepted count. A call may accept
      * only a prefix, at most 16,384 bytes.
      */
-    public override fun writeFrom(buffer: NativeByteBuffer, count: Long): Long = transfer(buffer, count, false)
+    public override fun writeFrom(buffer: NativeByteBuffer, count: Long): Long = transfer(
+        buffer,
+        count,
+        false
+    )
 
     private fun transfer(buffer: NativeByteBuffer, count: Long, read: Boolean): Long {
         requireIdle()
@@ -80,9 +109,14 @@ public class TlsStream internal constructor(private val pump: SyncPump, private 
         @Unsafe {
             val borrow = if (read) buffer.borrowWritable(prefix) else buffer.borrowReadable(prefix)
             active = true
-            try { return pump.drive(if (read) 1 else 2, Some(borrow)) }
-            catch (error: Throwable) { abort(error) }
-            finally { active = false; borrow.complete(pump.progress) }
+            try {
+                return pump.drive(if (read) 1 else 2, Some(borrow))
+            } catch (error: Throwable) {
+                abort(error)
+            } finally {
+                active = false;
+                borrow.complete(pump.progress)
+            }
         }
     }
 
@@ -92,9 +126,14 @@ public class TlsStream internal constructor(private val pump: SyncPump, private 
     public override fun flush() {
         requireIdle()
         active = true
-        try { pump.drain(); pump.sink.flush() }
-        catch (error: Throwable) { abort(error) }
-        finally { active = false }
+        try {
+            pump.drain();
+            pump.sink.flush()
+        } catch (error: Throwable) {
+            abort(error)
+        } finally {
+            active = false
+        }
     }
 
     /**
@@ -104,16 +143,23 @@ public class TlsStream internal constructor(private val pump: SyncPump, private 
     public fun shutdownGracefully() {
         requireIdle()
         active = true
-        try { pump.drive(3, None) }
-        catch (error: Throwable) { abort(error) }
-        finally { active = false }
+        try {
+            pump.drive(3, None)
+        } catch (error: Throwable) {
+            abort(error)
+        } finally {
+            active = false
+        }
         closeOwned()
     }
 
     private fun abort(error: Throwable): Nothing {
         active = false
-        try { closeOwned() }
-        catch (cleanup: Throwable) { throw ResourceUseException(error, cleanup) }
+        try {
+            closeOwned()
+        } catch (cleanup: Throwable) {
+            throw ResourceUseException(error, cleanup)
+        }
         throw error
     }
 
@@ -131,6 +177,8 @@ public class TlsStream internal constructor(private val pump: SyncPump, private 
     /**
      * Closes the owned transport and releases local state without performing a TLS close
      * handshake. It rejects an overlapping stream operation.
+     *
+     * @throws IllegalStateException If TLS stream operation is active.
      */
     public override fun close() {
         if (active) throw IllegalStateException(Some("TLS stream operation is active"))
@@ -141,12 +189,15 @@ public class TlsStream internal constructor(private val pump: SyncPump, private 
 internal fun closeAll(resources: Array<Closeable>): Throwable? {
     var failure: Throwable? = None
     for (resource in resources) {
-        try { resource.close() }
-        catch (error: Throwable) {
-            failure = Some(when (failure) {
-                case None -> error
-                case Some(val primary) -> ResourceUseException(primary, error)
-            })
+        try {
+            resource.close()
+        } catch (error: Throwable) {
+            failure = Some(
+                when (failure) {
+                    case None -> error
+                    case Some(val primary) -> ResourceUseException(primary, error)
+                }
+            )
         }
     }
     return failure

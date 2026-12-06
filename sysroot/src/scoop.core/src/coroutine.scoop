@@ -42,7 +42,10 @@ public interface SuspendRegistration<T> {
 /**
  * Adapts a suspending function value to the object-based coroutine task protocol.
  */
-public struct FunctionSuspendTask<T>(val task: suspend () -> T): SuspendTask<T> {
+public struct FunctionSuspendTask<T>(
+    /** Suspended computation run by this task adapter. */
+    val task: suspend () -> T
+) : SuspendTask<T> {
     /**
      * Invokes the wrapped suspending function.
      */
@@ -53,8 +56,9 @@ public struct FunctionSuspendTask<T>(val task: suspend () -> T): SuspendTask<T> 
  * Adapts a continuation-registration function to the object-based suspension protocol.
  */
 public struct FunctionSuspendRegistration<T>(
+    /** Callback that receives the continuation to resume. */
     val registration: (Continuation<T>) -> Unit
-): SuspendRegistration<T> {
+) : SuspendRegistration<T> {
     /**
      * Passes the continuation to the wrapped registration function.
      */

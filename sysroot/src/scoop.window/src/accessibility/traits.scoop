@@ -4,9 +4,13 @@ import scoop.window.requireWindow
 
 /** A control's actual numeric range; indeterminate progress has no range. */
 public struct SemanticValueRange(
+    /** Lower bound of the allowed value range. */
     val minimum: Double,
+    /** Upper bound of the allowed value range. */
     val maximum: Double,
+    /** Stored identifier or accessible display value. */
     val value: Double,
+    /** Distance between adjacent allowed values. */
     val step: Double = 0.0
 ) {
     internal fun check() {
@@ -26,8 +30,14 @@ public struct SemanticValueRange(
     }
 }
 
+/** Policy for announcing changes to accessible content. */
 public enum SemanticLive {
-    Off, Polite, Assertive
+    /** Announcements or checked state are off. */
+    Off,
+    /** Announces changes when the platform is ready. */
+    Polite,
+    /** Requests an immediate accessible announcement. */
+    Assertive
 }
 
 internal struct SemanticAnnouncement(val text: String, val priority: SemanticLive)

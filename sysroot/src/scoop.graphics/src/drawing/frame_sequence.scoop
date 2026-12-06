@@ -5,38 +5,76 @@ import scoop.platform.concurrent.currentThreadId
 import scoop.time.Duration
 
 /** One complete display image and its positive duration. */
-public struct ImageFrame(val region: ImageRegion, val duration: Duration)
+public struct ImageFrame(
+    /** Image pixels referenced by this sprite or frame. */
+    val region: ImageRegion,
+    /** Duration for which this frame remains visible. */
+    val duration: Duration
+)
 
 /** Remaining time is relative to the sampling instant, including a finite end boundary. */
-public struct FrameSample(val index: Long, val nextBoundaryIn: Duration?, val finished: Boolean)
+public struct FrameSample(
+    /** Zero-based index of the selected frame. */
+    val index: Long,
+    /** Time until the next frame boundary, or None when no further boundary is scheduled. */
+    val nextBoundaryIn: Duration?,
+    /** Whether playback has reached its final frame. */
+    val finished: Boolean
+)
 
 /** Immutable durations and independently retained image pages shared between players. */
 public class FrameSequence private constructor(
     private val frames: Array<ImageFrame>,
     private val ends: Array<Duration>,
     private val pages: HashMap<UInt, Image>,
+    /** Number of complete playback cycles, or None for repeating playback. */
     public val playCount: Long?,
     internal val totalDuration: Duration?
 ) : Closeable {
     private val thread = currentThreadId()
     private var closed = false
+    /** Whether this graphics resource has been released. */
     public val isClosed: Boolean get() = closed
+    /**
+     * Number of frames available for playback or decoding.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public val frameCount: Long
         get() {
             checkOpen();
             return frames.size
         }
+    /**
+     * Sum of the frame durations in one complete playback cycle.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public val cycleDuration: Duration
         get() {
             checkOpen();
             return ends[ends.size - 1L]
         }
+    /**
+     * Returns the image region or frame at the specified zero-based index.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public operator fun get(index: Long): ImageFrame {
         checkOpen();
         return frames[index]
     }
 
-    /** Direct time sampling, with half-open frame intervals and a held last frame. */
+    /**
+     * Direct time sampling, with half-open frame intervals and a held last frame.
+     *
+     * @throws IllegalArgumentException If elapsed is negative.
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun sample(elapsed: Duration): FrameSample {
         checkOpen()
         requireGraphics(elapsed >= Duration.ZERO, "negative frame sequence time")
@@ -65,6 +103,11 @@ public class FrameSequence private constructor(
         if (closed || thread != currentThreadId())
             throw IllegalStateException(Some("frame sequence is not available"))
     }
+    /**
+     * Releases this graphics resource; existing independent owners keep their own resources.
+     *
+     * @throws IllegalStateException If the caller is not the frame sequence's creating thread.
+     */
     public override fun close() {
         if (thread != currentThreadId())
             throw IllegalStateException(Some("frame sequence requires its owner thread"))
@@ -75,7 +118,14 @@ public class FrameSequence private constructor(
             pages.clear()
         }
     }
+    /** Factories for creating frame sequence values. */
     public companion object {
+        /**
+         * Creates a frame sequence from the ordered frames and requested playback count.
+         *
+         * @throws IllegalArgumentException If frames is empty, a frame duration is not positive, frame
+         *   resources are incompatible, or a supplied playCount is not positive.
+         */
         public fun of(frames: Array<ImageFrame>, playCount: Long? = Some(1L)): FrameSequence {
             requireGraphics(
                 frames.size > 0L && (playCount == None || playCount!! > 0L),

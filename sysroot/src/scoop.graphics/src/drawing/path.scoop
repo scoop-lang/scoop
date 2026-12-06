@@ -2,20 +2,37 @@ package scoop.graphics
 
 /** The winding rule used consistently by drawing, clipping and contains. */
 public enum FillRule {
-    NonZero, EvenOdd
+    /** Fills where clockwise and counterclockwise contour crossings do not cancel. */
+    NonZero,
+    /** A point is inside when a ray from it crosses the outline an odd number of times. */
+    EvenOdd
 }
 
 /** An immutable native path. Builder changes and builder closure do not change it. */
-public class Path internal constructor(internal val resource: GraphicsResource): Closeable {
+public class Path internal constructor(internal val resource: GraphicsResource) : Closeable {
+    /** Whether this graphics resource has been released. */
     public val isClosed: Boolean get() = resource.isClosed
-    public val bounds: Rect get() {
-        @Unsafe
-        {
-            val result = pathBounds(resource.get());
-            checkRect(result);
-            return result
+    /**
+     * Outer rectangle in logical coordinates.
+     *
+     * @throws IllegalArgumentException If the backend reports a nonfinite transform or invalid
+     *   geometry.
+     */
+    public val bounds: Rect
+        get() {
+            @Unsafe
+            {
+                val result = pathBounds(resource.get());
+                checkRect(result);
+                return result
+            }
         }
-    }
+    /**
+     * Tests whether the point is inside the path according to its fill rule.
+     *
+     * @throws IllegalArgumentException If a coordinate is not finite or the rectangle has a negative
+     *   size.
+     */
     public fun contains(point: Point): Boolean {
         checkPoint(point)
         @Unsafe
@@ -23,12 +40,18 @@ public class Path internal constructor(internal val resource: GraphicsResource):
             return pathContains(resource.get(), point) != 0
         }
     }
+    /**
+     * Creates a path measure for position and tangent queries.
+     *
+     * @throws scoop.graphics.GraphicsException If the graphics backend cannot complete the operation.
+     */
     public fun measure(): PathMeasure {
         @Unsafe
         {
             return PathMeasure(ownedGraphics(pathMeasure(resource.get()), "measure path"))
         }
     }
+    /** Releases this graphics resource; existing independent owners keep their own resources. */
     public override fun close() {
         resource.close()
     }
@@ -41,22 +64,37 @@ public class Path internal constructor(internal val resource: GraphicsResource):
 public fun path(
     fillRule: FillRule = FillRule.NonZero,
     configure: PathBuilder.() -> Unit = {}
-): Path =
-    PathBuilder(fillRule).use {
-        builder ->
+): Path = PathBuilder(fillRule)
+    .use { builder ->
         builder.configure()
         builder.build()
     }
 
 /** Incremental native path construction. build returns a snapshot and preserves the builder. */
-public class PathBuilder public constructor(fillRule: FillRule = FillRule.NonZero): Closeable {
+public class PathBuilder public constructor(fillRule: FillRule = FillRule.NonZero) : Closeable {
     private val resource: GraphicsResource = createPathBuilder(fillRule)
+    /** Starts a new contour at the supplied point. */
     public fun moveTo(point: Point): Unit = command(0, point)
+    /** Adds a straight segment from the current point to the supplied point. */
     public fun lineTo(point: Point): Unit = command(1, point)
+    /** Adds a quadratic curve with one control point and an endpoint. */
     public fun quadraticTo(control: Point, end: Point): Unit = command(2, control, end)
-    public fun cubicTo(control1: Point, control2: Point, end: Point): Unit =
-        command(3, control1, control2, end)
+    /** Adds a cubic curve with two control points and an endpoint. */
+    public fun cubicTo(control1: Point, control2: Point, end: Point): Unit = command(
+        3,
+        control1,
+        control2,
+        end
+    )
+    /** Joins the current contour's endpoint to its starting point. */
     public fun closeContour(): Unit = command(4)
+    /**
+     * Appends a rectangular contour.
+     *
+     * @throws scoop.graphics.GraphicsException If the graphics backend cannot complete the operation.
+     * @throws IllegalArgumentException If geometry contains a negative size or radius or a nonfinite
+     *   coordinate.
+     */
     public fun addRect(rect: Rect) {
         checkRect(rect)
         @Unsafe
@@ -64,6 +102,13 @@ public class PathBuilder public constructor(fillRule: FillRule = FillRule.NonZer
             graphicsResult(pathAddRect(resource.get(), rect, 0), "add rectangle")
         }
     }
+    /**
+     * Appends an oval contour inside the rectangle.
+     *
+     * @throws scoop.graphics.GraphicsException If the graphics backend cannot complete the operation.
+     * @throws IllegalArgumentException If geometry contains a negative size or radius or a nonfinite
+     *   coordinate.
+     */
     public fun addOval(rect: Rect) {
         checkRect(rect)
         @Unsafe
@@ -72,8 +117,17 @@ public class PathBuilder public constructor(fillRule: FillRule = FillRule.NonZer
         }
     }
     /** Adds the same rounded outline used by drawing, clipping and hit geometry. */
-    public fun addRoundRect(rect: Rect, radiusX: Double, radiusY: Double): Unit =
-        addRoundRect(rect, CornerRadii.all(Size(radiusX, radiusY)))
+    public fun addRoundRect(rect: Rect, radiusX: Double, radiusY: Double): Unit = addRoundRect(
+        rect,
+        CornerRadii.all(Size(radiusX, radiusY))
+    )
+    /**
+     * Appends a rectangular contour with the supplied corner radii.
+     *
+     * @throws scoop.graphics.GraphicsException If the graphics backend cannot complete the operation.
+     * @throws IllegalArgumentException If geometry contains a negative size or radius or a nonfinite
+     *   coordinate.
+     */
     public fun addRoundRect(rect: Rect, radii: CornerRadii) {
         val outline = RoundedOutline(rect, radii).normalized()
         val corners = outline.radii
@@ -92,7 +146,13 @@ public class PathBuilder public constructor(fillRule: FillRule = FillRule.NonZer
             )
         }
     }
-    /** Adds a clockwise arc in radians, optionally starting a new contour. */
+    /**
+     * Adds a clockwise arc in radians, optionally starting a new contour.
+     *
+     * @throws scoop.graphics.GraphicsException If the graphics backend cannot complete the operation.
+     * @throws IllegalArgumentException If the oval has a negative size or a coordinate or angle is not
+     *   finite.
+     */
     public fun arcTo(oval: Rect, start: Double, sweep: Double, moveToStart: Boolean = false) {
         checkRect(oval);
         checkScalar(start);
@@ -102,7 +162,11 @@ public class PathBuilder public constructor(fillRule: FillRule = FillRule.NonZer
             graphicsResult(pathArc(resource.get(), oval, start, sweep, moveToStart), "add arc")
         }
     }
-    /** Returns an independent snapshot without clearing the accumulated geometry. */
+    /**
+     * Returns an independent snapshot without clearing the accumulated geometry.
+     *
+     * @throws scoop.graphics.GraphicsException If the graphics backend cannot complete the operation.
+     */
     public fun build(): Path {
         @Unsafe
         {
@@ -125,22 +189,36 @@ public class PathBuilder public constructor(fillRule: FillRule = FillRule.NonZer
             graphicsResult(pathCommand(resource.get(), kind, first, second, third), "path command")
         }
     }
+    /** Releases this graphics resource; existing independent owners keep their own resources. */
     public override fun close() {
         resource.close()
     }
 }
 
 /** Position and unit tangent at a distance along the path's contours. */
-public struct PathSample(val position: Point, val tangent: Point)
+public struct PathSample(
+    /** Point on the path or result of the geometry query. */
+    val position: Point,
+    /** Direction vector along the path at the sampled point. */
+    val tangent: Point
+)
 
 /** A measurement snapshot that remains valid after closing the original path. */
-public class PathMeasure internal constructor(private val resource: GraphicsResource): Closeable {
-    public val length: Double get() {
-        @Unsafe
-        {
-            return measureLength(resource.get())
+public class PathMeasure internal constructor(private val resource: GraphicsResource) : Closeable {
+    /** Total measured path length in logical units. */
+    public val length: Double
+        get() {
+            @Unsafe
+            {
+                return measureLength(resource.get())
+            }
         }
-    }
+    /**
+     * Returns position and tangent at the requested path distance, or None when no sample is
+     * available.
+     *
+     * @throws IllegalArgumentException If distance is not finite or outside 0..length.
+     */
     public fun sample(distance: Double): PathSample? {
         requireGraphics(
             distance.isFinite() && distance >= 0.0 && distance <= length,
@@ -149,12 +227,10 @@ public class PathMeasure internal constructor(private val resource: GraphicsReso
         @Unsafe
         {
             val value = measureSample(resource.get(), distance)
-            return if (value.found == 0)
-                None
-            else
-                Some(PathSample(value.position, value.tangent))
+            return if (value.found == 0) None else Some(PathSample(value.position, value.tangent))
         }
     }
+    /** Releases this graphics resource; existing independent owners keep their own resources. */
     public override fun close() {
         resource.close()
     }
@@ -165,10 +241,7 @@ private fun createPathBuilder(rule: FillRule): GraphicsResource {
     {
         return ownedGraphics(
             pathBuilder(
-                if (rule == FillRule.EvenOdd)
-                    1
-                else
-                    0
+                if (rule == FillRule.EvenOdd) 1 else 0
             ),
             "create path builder"
         )

@@ -1,6 +1,14 @@
 package scoop.os.ios.app
 
-/** Returns the current protected-data state of the running UIKit application. */
+/**
+ * Returns whether UIKit currently makes the application's protected data available.
+ *
+ * ```scoop
+ * import scoop.os.ios.app.isProtectedDataAvailable
+ *
+ * val available = isProtectedDataAvailable()
+ * ```
+ */
 public fun isProtectedDataAvailable(): Boolean {
     @Unsafe {
         return nativeProtectedDataAvailable()

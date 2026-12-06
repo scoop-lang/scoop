@@ -27,17 +27,16 @@ public class MultipartLimits internal constructor(
     public val dataChunkBytes: Long = 8192L
 ) {
     init {
-        if (
-            maxHeaderBytes <
-                0L ||
-                maxFields <
-                0L ||
-                maxParts <
-                0L ||
-                maxBoundaryPaddingBytes <
-                0L ||
-                dataChunkBytes <=
-                0L
+        if (maxHeaderBytes <
+            0L ||
+            maxFields <
+            0L ||
+            maxParts <
+            0L ||
+            maxBoundaryPaddingBytes <
+            0L ||
+            dataChunkBytes <=
+            0L
         )
             throw IllegalArgumentException(Some("invalid multipart limits"))
     }
@@ -77,8 +76,7 @@ public class MultipartLimitException public constructor(
      * The configured maximum for that category.
      */
     public val limit: Long
-)
-: Exception(Some("multipart input exceeds its configured limit of " + limit.toString()))
+) : Exception(Some("multipart input exceeds its configured limit of " + limit.toString()))
 
 /**
  * Malformed multipart syntax at a zero-based stream byte offset.
@@ -92,8 +90,7 @@ public class MultipartParseException public constructor(
      * The protocol failure explanation.
      */
     public val detail: String
-)
-: Exception(Some("multipart at byte " + byteOffset.toString() + ": " + detail))
+) : Exception(Some("multipart at byte " + byteOffset.toString() + ": " + detail))
 
 /**
  * Ordered multipart part, data, and completion events.
@@ -102,11 +99,13 @@ public enum MultipartEvent {
     /**
      * A complete part header begins the next part.
      */
-    PartStarted(MultipartPartHead),
+    PartStarted(
+        /** Header fields and metadata of the newly started multipart part. */ MultipartPartHead
+    ),
     /**
      * Owned body bytes from the current part, excluding boundary syntax.
      */
-    Data(Array<Byte>),
+    Data(/** Bytes carried by this header, result, or response body. */ Array<Byte>),
     /**
      * The current part body has ended.
      */
@@ -131,7 +130,6 @@ internal class MultipartGuard {
 }
 
 internal fun multipartAdd(left: Long, right: Long): Long {
-    if (right > Long.MAX_VALUE - left)
-        throw ArithmeticException()
+    if (right > Long.MAX_VALUE - left) throw ArithmeticException()
     return left + right
 }

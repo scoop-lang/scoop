@@ -10,36 +10,45 @@ import scoop.ui.style.*
 import scoop.window.accessibility.*
 import scoop.ui.component.column as modalColumn
 
+/** Modal popup for a focused interaction. */
 public class Dialog public constructor(
     private val props: Props<DialogProps>,
     scope: ComponentScope
 ) : Component(scope) {
     private val modal = ModalContent({ props.value.input }, scope)
+    /** Starts the component's work when it is mounted. */
     public override fun onMount() {
         modal.mount()
     }
+    /** Describes the component's current view. */
     public override fun render(): View = modal.render()
 }
 
+/** Modal confirmation popup with action and cancellation content. */
 public class AlertDialog public constructor(
     private val props: Props<AlertDialogProps>,
     scope: ComponentScope
 ) : Component(scope) {
     private val modal = ModalContent({ props.value.input }, scope)
+    /** Starts the component's work when it is mounted. */
     public override fun onMount() {
         modal.mount()
     }
+    /** Describes the component's current view. */
     public override fun render(): View = modal.render()
 }
 
+/** Overlay panel placed along a viewport edge. */
 public class Sheet public constructor(
     private val props: Props<SheetProps>,
     scope: ComponentScope
 ) : Component(scope) {
     private val modal = ModalContent({ props.value.input }, scope)
+    /** Starts the component's work when it is mounted. */
     public override fun onMount() {
         modal.mount()
     }
+    /** Describes the component's current view. */
     public override fun render(): View = modal.render()
 }
 

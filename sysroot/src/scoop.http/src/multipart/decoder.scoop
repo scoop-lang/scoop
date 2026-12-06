@@ -12,7 +12,7 @@ public class MultipartDecoder public constructor(
      */
     public val boundary: MultipartBoundary,
     limits: MultipartLimits = multipartLimits()
-): Closeable {
+) : Closeable {
     private val guard: MultipartGuard = MultipartGuard()
     private val state: MultipartState = MultipartState(boundary, limits)
     private var closed: Boolean = false
@@ -38,18 +38,18 @@ public class MultipartDecoder public constructor(
     /**
      * Consumes a prefix of the readable buffer and advances by the returned count. A pending event
      * can stop progress; drain events before supplying more bytes.
+     *
+     * @throws IllegalStateException If multipart input has ended.
+     * @throws IllegalArgumentException If multipart input count is negative.
+     * @throws IndexOutOfBoundsException If the requested index or range is outside the input.
      */
-    public fun receive(buffer: NativeByteBuffer, count: Long = buffer.readableBytes): Long =
-        guard.withUse {
+    public fun receive(buffer: NativeByteBuffer, count: Long = buffer.readableBytes): Long = guard
+        .withUse {
             requireOpen()
-            if (state.ended)
-                throw IllegalStateException(Some("multipart input has ended"))
-            if (count < 0L)
-                throw IllegalArgumentException(Some("negative multipart input count"))
-            if (count > buffer.readableBytes)
-                throw IndexOutOfBoundsException()
-            if (count == 0L || state.hasPending)
-                return@withUse 0L
+            if (state.ended) throw IllegalStateException(Some("multipart input has ended"))
+            if (count < 0L) throw IllegalArgumentException(Some("negative multipart input count"))
+            if (count > buffer.readableBytes) throw IndexOutOfBoundsException()
+            if (count == 0L || state.hasPending) return@withUse 0L
             @Unsafe
             {
                 val borrow = buffer.borrowReadable(count)
@@ -74,51 +74,56 @@ public class MultipartDecoder public constructor(
 
     /**
      * Removes the next parsed event, or returns None when no event is ready.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
      */
-    public fun nextEvent(): MultipartEvent? =
-        guard.withUse {
+    public fun nextEvent(): MultipartEvent? = guard
+        .withUse {
             requireOpen()
             try {
                 state.take()
-            }
-            catch (error: Throwable) {
+            } catch (error: Throwable) {
                 failed(error);
                 throw error
             }
         }
     /**
      * Reports EOF, validates completion, and rejects a truncated multipart message.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
      */
     public fun endInput() {
-        guard.withUse {
-            requireOpen()
-            try {
-                state.endInput()
+        guard
+            .withUse {
+                requireOpen()
+                try {
+                    state.endInput()
+                } catch (error: Throwable) {
+                    failed(error);
+                    throw error
+                }
             }
-            catch (error: Throwable) {
-                failed(error);
-                throw error
-            }
-        }
     }
 
     /**
      * Releases local state without emitting bytes or finishing an incomplete message.
      */
     public override fun close() {
-        guard.withUse {
-            closed = true;
-            state.discard();
-            Unit
-        }
+        guard
+            .withUse {
+                closed = true;
+                state.discard();
+                Unit
+            }
     }
     private fun failed(error: Throwable) {
         parseFailure = Some(error);
         state.discard()
     }
     private fun requireOpen() {
-        if (closed)
-            throw IllegalStateException(Some("multipart decoder is closed"))
+        if (closed) throw IllegalStateException(Some("multipart decoder is closed"))
         when (parseFailure) {
             case Some(_) -> throw IllegalStateException(Some("multipart decoder has failed"));
             case None -> {}

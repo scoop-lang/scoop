@@ -9,7 +9,11 @@ public class AsyncRuntimeBuilder public constructor() {
     public var workers: Int = defaultRuntimeWorkers()
     private var blockingThreads: Int = 4
 
-    /** Replaces the configuration of the pool shared by coroutine and I/O work. */
+    /**
+     * Replaces the configuration of the pool shared by coroutine and I/O work.
+     *
+     * @throws Throwable If configure throws.
+     */
     public fun blocking(configure: BlockingPoolBuilder.() -> Unit) {
         val builder = BlockingPoolBuilder()
         configure(builder)

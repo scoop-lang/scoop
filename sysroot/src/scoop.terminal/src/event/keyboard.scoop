@@ -10,29 +10,35 @@ public enum KeyboardEnhancement {
      * Requests unambiguous escape-encoded key reporting.
      */
     DisambiguateEscapeCodes,
-        /**
+    /**
          * Requests press, repeat, and release event distinctions.
          */
-        ReportEventTypes,
-        /**
+    ReportEventTypes,
+    /**
          * Requests alternate-key information in enhanced reports.
          */
-        ReportAlternateKeys,
-        /**
+    ReportAlternateKeys,
+    /**
          * Requests escape-code reporting for all keys.
          */
-        ReportAllKeysAsEscapeCodes
+    ReportAllKeysAsEscapeCodes
 
-    internal val mask: UInt get() = when (this) {
-        case DisambiguateEscapeCodes -> 1u; case ReportEventTypes -> 2u
-        case ReportAlternateKeys -> 4u; case ReportAllKeysAsEscapeCodes -> 8u
-    }
+    internal val mask: UInt
+        get() = when (this) {
+            case DisambiguateEscapeCodes -> 1u;
+            case ReportEventTypes -> 2u
+            case ReportAlternateKeys -> 4u;
+            case ReportAllKeysAsEscapeCodes -> 8u
+        }
 }
 
 /**
  * An immutable bit set of requested or reported keyboard enhancements.
  */
-public struct KeyboardEnhancementFlags(val bits: UInt = 0u) {
+public struct KeyboardEnhancementFlags(
+    /** Raw bit mask of the flags represented by this value. */
+    val bits: UInt = 0u
+) {
     /**
      * Whether no bits are set.
      */
@@ -44,7 +50,9 @@ public struct KeyboardEnhancementFlags(val bits: UInt = 0u) {
     /**
      * Returns a copy with the selected flag included.
      */
-    public fun with(flag: KeyboardEnhancement): KeyboardEnhancementFlags = KeyboardEnhancementFlags(bits or flag.mask)
+    public fun with(flag: KeyboardEnhancement): KeyboardEnhancementFlags = KeyboardEnhancementFlags(
+        bits or flag.mask
+    )
     /**
      * Returns a copy with the selected flag removed.
      */
@@ -55,13 +63,19 @@ public struct KeyboardEnhancementFlags(val bits: UInt = 0u) {
 /**
  * Pushes the selected enhanced-keyboard flags onto the terminal's protocol stack.
  */
-public struct PushKeyboardEnhancementFlags(val flags: KeyboardEnhancementFlags) : Command {
+public struct PushKeyboardEnhancementFlags(
+    /** Keyboard enhancement flags enabled by this command or response. */
+    val flags: KeyboardEnhancementFlags
+) : Command {
     /**
      * Writes this command's ANSI representation to the supplied writer without flushing it.
      * Parameter validation happens before or during serialization.
+     *
+     * @throws IllegalArgumentException If keyboard enhancement flag is unknown.
      */
     public override fun writeAnsi(writer: TextWriter) {
-        if ((flags.bits and 15u.inv()) != 0u) throw IllegalArgumentException(Some("unknown keyboard enhancement flag"))
+        if ((flags.bits and 15u.inv()) != 0u)
+            throw IllegalArgumentException(Some("unknown keyboard enhancement flag"))
         writer.write("\u001b[>" + flags.bits.toString() + "u")
     }
 }
@@ -74,5 +88,7 @@ public object PopKeyboardEnhancementFlags : Command {
      * Writes this command's ANSI representation to the supplied writer without flushing it.
      * Parameter validation happens before or during serialization.
      */
-    public override fun writeAnsi(writer: TextWriter) { writer.write("\u001b[<1u") }
+    public override fun writeAnsi(writer: TextWriter) {
+        writer.write("\u001b[<1u")
+    }
 }

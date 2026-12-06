@@ -6,19 +6,38 @@ import scoop.text.*
 import scoop.ui.*
 import scoop.ui.text.TextEditorState
 
+/** Whether time is presented in a 12-hour or 24-hour clock. */
 public enum TimePickerClock {
-    Hour24, Hour12
+    /** Twenty-four-hour clock. */
+    Hour24,
+    /** Twelve-hour clock with morning and afternoon labels. */
+    Hour12
 }
 
+/**
+ * Behavior and appearance settings for the time picker.
+ *
+ * @throws IllegalArgumentException If an increment is outside 1..59, or the trimmed am and pm labels
+ *   are empty or equal when compared without case.
+ */
 public class TimePickerOptions public constructor(
+    /** Whether the time picker uses a 12-hour or 24-hour clock. */
     public val clock: TimePickerClock = TimePickerClock.Hour24,
+    /** Increment used when stepping through minutes. */
     public val minuteIncrement: Int = 1,
+    /** Increment used when stepping through seconds. */
     public val secondIncrement: Int = 1,
+    /** Whether the time picker displays seconds. */
     public val showSeconds: Boolean = false,
+    /** Whether the user must supply a value. */
     public val required: Boolean = false,
+    /** Label for morning times in a 12-hour clock. */
     public val am: String = "AM",
+    /** Label for afternoon times in a 12-hour clock. */
     public val pm: String = "PM",
+    /** Callback that converts edited text into a value; None denotes invalid text. */
     public val parse: ((String) -> LocalTime?)? = None,
+    /** Format used to turn the value into display text. */
     public val format: ((LocalTime) -> String)? = None
 ) {
     init {
@@ -108,14 +127,19 @@ internal fun timePickerParse(text: String, options: TimePickerOptions): LocalTim
 
 /** The accepted civil time and its editing document have separate lifetimes. */
 public class TimePickerState public constructor(
+    /** Binding to the control's value; edits update the bound state. */
     public val value: Binding<LocalTime?>,
+    /** Behavior and appearance settings for this component. */
     public val options: TimePickerOptions = TimePickerOptions()
 ) {
+    /** Text editor state used by this component. */
     public val editor: TextEditorState = TextEditorState(text())
     private val display = state(editor.text)
     private val problem = state<String?>(None)
     private var previous: LocalTime? = value.value
+    /** Error text or content associated with this value. */
     public val error: String? get() = problem.value
+    /** Text displayed for the current value. */
     public val displayText: String get() = display.value
     private fun text(): String = when (value.value) {
         case Some(val time) -> timePickerText(time, options)
@@ -133,6 +157,7 @@ public class TimePickerState public constructor(
         problem.value = Some(message);
         return false
     }
+    /** Restores this model to its initial state. */
     public fun reset(): Boolean {
         if (editor.isComposing) return false
         val formatted = text()
@@ -149,6 +174,7 @@ public class TimePickerState public constructor(
         if (value.value != next) return fail("The time was not accepted.")
         return reset()
     }
+    /** Commits the current pending value. */
     public fun commit(): Boolean {
         if (editor.isComposing) return false
         if (editor.committedText == displayText && value.value != None) return reset()

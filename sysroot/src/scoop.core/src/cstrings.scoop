@@ -2,6 +2,8 @@
 /**
  * Copies the string into scoped NUL-terminated UTF-8 storage. Embedded NUL is rejected; the
  * pointer must not escape the callback.
+ *
+ * @throws IllegalArgumentException If the string contains NUL before its added terminator.
  */
 @Unsafe
 public fun <R> String.withCString(block: (Ptr<Int8>) -> R): R {
@@ -9,15 +11,26 @@ public fun <R> String.withCString(block: (Ptr<Int8>) -> R): R {
     val length = byteLength
     var index = 0L
     while (index < length) {
-        if (coreStringByteAt(source, index) == 0) { throw IllegalArgumentException() }
+        if (coreStringByteAt(source, index) == 0) {
+            throw IllegalArgumentException()
+        }
         index = index + 1L
     }
     val bytes = MutableArray<UInt8>(length + 1L) { index ->
-        if (index == length) { 0u } else { coreStringByteAt(source, index).toUByte() }
+        if (index == length) {
+            0u
+        } else {
+            coreStringByteAt(source, index).toUByte()
+        }
     }
-    return bytes.withDataPointer<UInt8, R>(fun(pointer: Ptr<UInt8>, count: Long): R {
-        @Unsafe { return block(pointer.cast<Int8>()) }
-    })
+    return bytes
+        .withDataPointer<UInt8, R>(
+            fun(pointer: Ptr<UInt8>, count: Long): R {
+                @Unsafe {
+                    return block(pointer.cast<Int8>())
+                }
+            }
+        )
 }
 
 @GCLeaf

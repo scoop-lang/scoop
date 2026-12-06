@@ -7,7 +7,14 @@ import scoop.platform.system.*
 /**
  * A received datagram's sender, delivered byte count, and whether its payload was truncated.
  */
-public struct Datagram(val source: SocketAddress, val count: Long, val truncated: Boolean)
+public struct Datagram(
+    /** Remote socket address that sent this datagram. */
+    val source: SocketAddress,
+    /** Number of bytes copied into the receive buffer. */
+    val count: Long,
+    /** Whether the datagram was larger than the receive buffer. */
+    val truncated: Boolean
+)
 
 private class ReceiveResult {
     var value: NativeDatagram? = None
@@ -16,7 +23,7 @@ private class ReceiveResult {
 /**
  * An owned blocking datagram socket preserving message boundaries.
  */
-public class UdpSocket private constructor(private val owner: SocketOwner): Closeable {
+public class UdpSocket private constructor(private val owner: SocketOwner) : Closeable {
     /**
      * Queries the actual bound UDP endpoint.
      */
@@ -38,10 +45,11 @@ public class UdpSocket private constructor(private val owner: SocketOwner): Clos
             val socket = UdpSocket(owner)
             @Unsafe
             {
-                owner.adopt(
-                    nativeSocketBind(nativeAddress(address), true, reuseAddress, 0),
-                    "UDP bind"
-                )
+                owner
+                    .adopt(
+                        nativeSocketBind(nativeAddress(address), true, reuseAddress, 0),
+                        "UDP bind"
+                    )
             }
             return socket
         }
@@ -49,28 +57,31 @@ public class UdpSocket private constructor(private val owner: SocketOwner): Clos
 
     /**
      * Sends one datagram from count readable bytes and advances the buffer by the sent count.
+     *
+     * @throws scoop.platform.system.PlatformException If the operating system operation fails.
+     * @throws IllegalArgumentException If the requested count, offset, or capacity is negative.
+     * @throws IndexOutOfBoundsException If the requested index or range is outside the input.
      */
     public fun sendTo(
         buffer: NativeByteBuffer,
         destination: SocketAddress,
         count: Long = buffer.readableBytes
-    ): Long =
-        owner.withHandle {
-            descriptor ->
+    ): Long = owner
+        .withHandle { descriptor ->
             requireTransfer(count, buffer.readableBytes)
             @Unsafe
             {
-                val sent =
-                    buffer.withReadableBytes {
-                        pointer,
-                        _ -> @Unsafe
+                val sent = buffer
+                    .withReadableBytes { pointer, _ ->
+                        @Unsafe
                         {
                             return@withReadableBytes nativeSend(
                                 descriptor,
                                 pointer,
                                 count,
                                 nativeAddress(destination)
-                            ).checked("UDP send")
+                            )
+                                .checked("UDP send")
                         }
                     }
                 buffer.skip(sent)
@@ -83,30 +94,34 @@ public class UdpSocket private constructor(private val owner: SocketOwner): Clos
     /**
      * Receives one datagram into the writable region, returning sender, byte count, and truncation
      * status.
+     *
+     * @throws IllegalArgumentException If count is not positive.
+     * @throws IndexOutOfBoundsException If the requested index or range is outside the input.
+     * @throws scoop.platform.system.PlatformException If the operating system operation fails.
      */
     public fun receiveFrom(buffer: NativeByteBuffer, count: Long = buffer.writableBytes): Datagram =
-        owner.withHandle {
-            descriptor ->
-            requireTransfer(count, buffer.writableBytes)
-            if (count == 0L)
-                throw IllegalArgumentException(Some("UDP receive requires positive capacity"))
-            val received = ReceiveResult()
-            @Unsafe
-            {
-                buffer.withWritableBytes {
-                    pointer,
-                    _ -> @Unsafe
-                    {
-                        val result = nativeReceive(descriptor, pointer!!, count)
-                        checkSocketError("UDP receive", result.error)
-                        received.value = Some(result.packet)
-                        return@withWritableBytes result.packet.count
-                    }
+        owner
+            .withHandle { descriptor ->
+                requireTransfer(count, buffer.writableBytes)
+                if (count == 0L)
+                    throw IllegalArgumentException(Some("UDP receive requires positive capacity"))
+                val received = ReceiveResult()
+                @Unsafe
+                {
+                    buffer
+                        .withWritableBytes { pointer, _ ->
+                            @Unsafe
+                            {
+                                val result = nativeReceive(descriptor, pointer!!, count)
+                                checkSocketError("UDP receive", result.error)
+                                received.value = Some(result.packet)
+                                return@withWritableBytes result.packet.count
+                            }
+                        }
                 }
+                val packet = received.value!!
+                Datagram(socketAddress(packet.source, 0), packet.count, packet.truncated)
             }
-            val packet = received.value!!
-            Datagram(socketAddress(packet.source, 0), packet.count, packet.truncated)
-        }
 
     /**
      * Closes the owned native descriptor; subsequent I/O through this owner is invalid.

@@ -6,13 +6,16 @@ import scoop.time.Duration
 /**
  * A native condition variable associated with one mutex. Wait while holding that mutex and recheck
  * the application predicate after waking.
+ *
+ * @throws scoop.platform.system.PlatformException If the native condition variable cannot be created.
+ * @throws IllegalStateException If mutex has closed.
  */
 public class ConditionVariable public constructor(
     /**
      * The mutex released during waiting and reacquired before return.
      */
     public val mutex: Mutex
-): Disposable {
+) : Disposable {
     private var native: Ptr<Unit>? = None
     private val active: AtomicLong = AtomicLong(0L)
     /**
@@ -21,26 +24,23 @@ public class ConditionVariable public constructor(
     public val isDisposed: Boolean get() = native == None
 
     init {
-        native =
-            mutex.withNative {
-                _ -> @Unsafe
+        native = mutex
+            .withNative { _ ->
+                @Unsafe
                 {
                     val(created, error) = nativeConditionCreate()
-                    if (created == None)
-                        failNative("create condition variable", error)
+                    if (created == None) failNative("create condition variable", error)
                     return@withNative created
                 }
             }
     }
 
     private fun <R> withNative(block: (Ptr<Unit>) -> R): R {
-        if (native == None)
-            throw IllegalStateException(Some("condition variable is disposed"))
+        if (native == None) throw IllegalStateException(Some("condition variable is disposed"))
         active.fetchAdd(1L, MemoryOrder.Relaxed)
         try {
             return block(native!!)
-        }
-        finally {
+        } finally {
             active.fetchSub(1L, MemoryOrder.Relaxed)
         }
     }
@@ -55,6 +55,8 @@ public class ConditionVariable public constructor(
     /**
      * Atomically releases the held mutex while waiting, then reacquires it. The timed overload
      * returns false on timeout; a wake does not prove the application predicate.
+     *
+     * @throws IllegalArgumentException If condition timeout is negative.
      */
     public fun await(timeout: Duration): Boolean {
         if (timeout.floorSeconds < 0L)
@@ -62,23 +64,22 @@ public class ConditionVariable public constructor(
         return wait(Some(timeout))
     }
 
-    private fun wait(timeout: Duration?): Boolean =
-        withNative {
-            condition -> mutex.withNative lockScope@{
-                lock -> @Unsafe
+    private fun wait(timeout: Duration?): Boolean = withNative { condition ->
+        mutex
+            .withNative lockScope@{ lock ->
+                @Unsafe
                 {
-                    val result =
-                        nativeConditionWait(
-                            condition,
-                            lock,
-                            timeout != None,
-                            timeout?.floorSeconds ?: 0L,
-                            timeout?.nanosecondsOfSecond ?: 0
-                        )
+                    val result = nativeConditionWait(
+                        condition,
+                        lock,
+                        timeout != None,
+                        timeout?.floorSeconds ?: 0L,
+                        timeout?.nanosecondsOfSecond ?: 0
+                    )
                     return@lockScope result.check("condition wait") == 0
                 }
             }
-        }
+    }
 
     /**
      * Wakes one eligible waiter; callers must still protect the shared predicate with the
@@ -94,8 +95,8 @@ public class ConditionVariable public constructor(
         notify(true)
     }
     private fun notify(all: Boolean) {
-        withNative {
-            pointer -> @Unsafe
+        withNative { pointer ->
+            @Unsafe
             {
                 nativeConditionSignal(pointer, all).check("condition notification")
             }
@@ -104,10 +105,11 @@ public class ConditionVariable public constructor(
 
     /**
      * Destroys the condition variable; disposal with an active wait is rejected.
+     *
+     * @throws IllegalStateException If condition wait is active.
      */
     public override fun dispose() {
-        if (native == None)
-            return
+        if (native == None) return
         if (active.load(MemoryOrder.Relaxed) != 0L)
             throw IllegalStateException(Some("condition wait is active"))
         @Unsafe
@@ -119,10 +121,11 @@ public class ConditionVariable public constructor(
 
     release {
         when (native) {
-            case Some(val pointer) -> @Unsafe
-            {
-                nativeConditionDestroy(pointer)
-            }
+            case Some(val pointer) ->
+                @Unsafe
+                {
+                    nativeConditionDestroy(pointer)
+                }
             case None -> {}
         }
     }

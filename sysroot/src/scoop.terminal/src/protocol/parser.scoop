@@ -8,8 +8,12 @@ import scoop.time.Duration
 /**
  * A pure incremental terminal byte parser. Feed monotonically nondecreasing times so Escape
  * ambiguity can expire deterministically; parser methods perform no terminal I/O.
+ *
+ * @throws IllegalArgumentException If escapeDelay is negative.
  */
-public class InputParser public constructor(internal val escapeDelay: Duration = Duration.milliseconds(50L)) {
+public class InputParser public constructor(
+    internal val escapeDelay: Duration = Duration.milliseconds(50L)
+) {
     internal var mode: InputMode = InputMode.Ground
     internal val pending: ArrayList<Byte> = ArrayList<Byte>()
     internal val output: ArrayDeque<InputItem> = ArrayDeque<InputItem>()
@@ -21,7 +25,8 @@ public class InputParser public constructor(internal val escapeDelay: Duration =
     private var ended: Boolean = false
 
     init {
-        if (escapeDelay < Duration.ZERO) throw IllegalArgumentException(Some("negative Escape delay"))
+        if (escapeDelay < Duration.ZERO)
+            throw IllegalArgumentException(Some("negative Escape delay"))
     }
 
     /**
@@ -35,39 +40,54 @@ public class InputParser public constructor(internal val escapeDelay: Duration =
     public fun feed(bytes: List<Byte>, now: Duration, rawMode: Boolean = true) {
         observeTime(now, false)
         raw = rawMode
-        for (byte in bytes) acceptByte(byte.toInt() and 255, now)
+        for (byte in bytes)
+            acceptByte(byte.toInt() and 255, now)
     }
 
     /**
      * Advances parser time without new bytes and expires pending Escape ambiguity when due.
      */
-    public fun advance(now: Duration) { observeTime(now, true) }
+    public fun advance(now: Duration) {
+        observeTime(now, true)
+    }
 
     /**
      * Queues a resize event with nonnegative terminal dimensions.
+     *
+     * @throws IllegalStateException If input parser has ended.
+     * @throws IllegalArgumentException If terminal size is negative.
      */
     public fun feedResize(columns: Long, rows: Long) {
         if (ended) throw IllegalStateException(Some("input parser has ended"))
-        if (columns < 0L || rows < 0L) throw IllegalArgumentException(Some("negative terminal size"))
+        if (columns < 0L || rows < 0L)
+            throw IllegalArgumentException(Some("negative terminal size"))
         output.addLast(InputItem.User(Event.Resize(columns, rows)))
     }
 
     private fun observeTime(now: Duration, allowImmediate: Boolean) {
         if (ended) throw IllegalStateException(Some("input parser has ended"))
-        if (now < lastTime) throw IllegalArgumentException(Some("terminal input time moved backwards"))
+        if (now < lastTime)
+            throw IllegalArgumentException(Some("terminal input time moved backwards"))
         lastTime = now
-        if (escapeStarted != None && (allowImmediate || escapeDelay != Duration.ZERO)
-            && now - escapeStarted!! >= escapeDelay) expireEscape()
+        if (escapeStarted !=
+            None &&
+            (allowImmediate || escapeDelay != Duration.ZERO) &&
+            now -
+            escapeStarted!! >=
+            escapeDelay
+        )
+            expireEscape()
     }
 
     /**
      * The remaining Escape ambiguity delay, or None when no Escape sequence is pending.
      */
-    public val escapeRemaining: Duration? get() {
-        if (escapeStarted == None) return None
-        val elapsed = lastTime - escapeStarted!!
-        return Some(if (elapsed >= escapeDelay) Duration.ZERO else escapeDelay - elapsed)
-    }
+    public val escapeRemaining: Duration?
+        get() {
+            if (escapeStarted == None) return None
+            val elapsed = lastTime - escapeStarted!!
+            return Some(if (elapsed >= escapeDelay) Duration.ZERO else escapeDelay - elapsed)
+        }
 
     /**
      * Removes the next queued item, or None when the queue is empty.
@@ -80,8 +100,10 @@ public class InputParser public constructor(internal val escapeDelay: Duration =
      */
     public fun finish() {
         if (ended) return
-        if (mode == InputMode.Escape) output.addLast(userKey(KeyCode.Esc))
-        else if (mode != InputMode.Ground) output.addLast(InputItem.Invalid("incomplete terminal input at EOF"))
+        if (mode == InputMode.Escape)
+            output.addLast(userKey(KeyCode.Esc))
+        else if (mode != InputMode.Ground)
+            output.addLast(InputItem.Invalid("incomplete terminal input at EOF"))
         reset()
         ended = true
     }
@@ -102,9 +124,11 @@ public class InputParser public constructor(internal val escapeDelay: Duration =
     private fun expireEscape() {
         val item = when (mode) {
             case InputMode.Escape -> userKey(KeyCode.Esc)
-            case InputMode.Csi -> if (pending.size == 0L)
-                userKey(KeyCode.Char('['), KeyModifiers().with(KeyModifier.Alt))
-                else InputItem.Invalid("incomplete terminal escape sequence")
+            case InputMode.Csi ->
+                if (pending.size == 0L)
+                    userKey(KeyCode.Char('['), KeyModifiers().with(KeyModifier.Alt))
+                else
+                    InputItem.Invalid("incomplete terminal escape sequence")
             case InputMode.Ss3 -> userKey(KeyCode.Char('O'), KeyModifiers().with(KeyModifier.Alt))
             case _ -> InputItem.Invalid("incomplete terminal escape sequence")
         }

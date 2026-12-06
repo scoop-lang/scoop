@@ -5,6 +5,7 @@ import scoop.surface.FocusOrigin
 import scoop.ui.*
 import scoop.window.*
 
+/** Requests a change to the platform software keyboard's visibility. */
 public fun TextEditHost.requestSoftwareKeyboard(visible: Boolean = true): SoftwareKeyboardRequest {
     checkOpen()
     return keyboard.request(visible)
@@ -16,34 +17,31 @@ public fun TextEditHost.requestFocus(
     softwareKeyboard: Boolean = false
 ): Boolean {
     checkOpen()
-    if (!options.enabled || !focus.handle.requestFocus(origin))
-        return false
-    if (softwareKeyboard)
-        keyboard.touch()
+    if (!options.enabled || !focus.handle.requestFocus(origin)) return false
+    if (softwareKeyboard) keyboard.touch()
     return true
 }
 
 /** One request per explicit contact action, with no retry when the OS declines. */
-internal class EditorKeyboard(private val host: TextEditHost): Closeable {
+internal class EditorKeyboard(private val host: TextEditHost) : Closeable {
     private var connection: TextInputConnection? = None
     private var purpose = TextInputPurpose.Normal
     private var pending = false
-    private val activity =
-        host.scope.observeWindowActivity {
-            value -> if (!value.focused || !value.visible || value.occluded)
-                deactivate()
+    private val activity = host
+        .scope
+        .observeWindowActivity { value ->
+            if (!value.focused || !value.visible || value.occluded) deactivate()
         }
 
-    private val available: Boolean get() =
-        !host.closed &&
+    private val available: Boolean
+        get() = !host.closed &&
             host.options.enabled &&
             !host.options.readOnly &&
             host.area.isFocusActive &&
             host.area.scope.isInputAllowed
 
     fun publish() {
-        if (!available)
-            return
+        if (!available) return
         val current = host.connection ?: return
         val desired = editorInputPurpose(host.options)
         if (connection != Some(current) || purpose != desired) {
@@ -57,8 +55,7 @@ internal class EditorKeyboard(private val host: TextEditHost): Closeable {
         }
     }
     fun touch() {
-        if (!available || !host.options.softwareKeyboard)
-            return
+        if (!available || !host.options.softwareKeyboard) return
         pending = true
         host.publishNative()
     }
@@ -76,38 +73,37 @@ internal class EditorKeyboard(private val host: TextEditHost): Closeable {
         connection = None
     }
     fun update(rebound: Boolean) {
-        if (
-            rebound ||
-                !host.options.enabled ||
-                host.options.readOnly ||
-                !host.options.softwareKeyboard
+        if (rebound ||
+            !host.options.enabled ||
+            host.options.readOnly ||
+            !host.options.softwareKeyboard
         )
             deactivate()
     }
     fun changed(state: SoftwareKeyboardState) {
         host.focus.node.root.focus.clearKeyboard(Some(host.focus))
-        if (!available || !host.options.softwareKeyboard)
-            return
+        if (!available || !host.options.softwareKeyboard) return
         when (state) {
             case Shown(Some(_)) -> {
                 host.revealNeeded = true
                 host.revealRevision = host.focus.node.root.surface.focusRevision
                 host.scope.requestFrame()
             }
+
             else -> {}
         }
     }
     fun reveal(caret: Rect) {
-        val overlap =
-            if (host.options.softwareKeyboard)
-                when (host.window.softwareKeyboard) {
-                    case Shown(Some(val value)) -> Some(
+        val overlap = if (host.options.softwareKeyboard)
+            when (host.window.softwareKeyboard) {
+                case Shown(Some(val value)) ->
+                    Some(
                         Rect(value.origin.x, value.origin.y, value.size.width, value.size.height)
                     )
-                    else -> None
-                }
-            else
-                None
+                else -> None
+            }
+        else
+            None
         host.focus.node.root.focus.reveal(host.focus, caret, overlap)
     }
     fun deactivate() {
@@ -121,8 +117,9 @@ internal class EditorKeyboard(private val host: TextEditHost): Closeable {
     }
 }
 
-internal fun editorInputPurpose(options: TextEditOptions): TextInputPurpose =
-    if (options.protectedText)
-        TextInputPurpose.Password
-    else
-        options.inputPurpose
+internal fun editorInputPurpose(options: TextEditOptions): TextInputPurpose = if (options
+    .protectedText
+)
+    TextInputPurpose.Password
+else
+    options.inputPurpose

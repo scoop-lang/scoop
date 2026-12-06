@@ -8,14 +8,17 @@ public enum ClipboardType {
      * The conventional clipboard selector.
      */
     Clipboard,
-        /**
+    /**
          * The primary selection selector.
          */
-        Primary,
-        /**
+    Primary,
+    /**
          * Another explicitly supplied OSC 52 selector.
          */
-        Other(val selector: Char)
+    Other(
+        /** Native clipboard selection identifier. */
+        val selector: Char
+    )
 
     /**
      * Returns this destination's protocol selector character.
@@ -30,15 +33,21 @@ public enum ClipboardType {
 /**
  * An ordered set of OSC 52 destination selectors.
  */
-public struct ClipboardSelection(val destinations: Array<ClipboardType>) : ToString {
+public struct ClipboardSelection(
+    /** Clipboard selections offered by the response. */
+    val destinations: Array<ClipboardType>
+) : ToString {
     /**
      * Serializes the selected protocol characters.
+     *
+     * @throws IllegalArgumentException If clipboard selector is invalid.
      */
     public override fun toString(): String {
         val writer = StringWriter()
         for (destination in destinations) {
             val selector = destination.selector()
-            if (!validClipboardSelector(selector)) throw IllegalArgumentException(Some("invalid clipboard selector"))
+            if (!validClipboardSelector(selector))
+                throw IllegalArgumentException(Some("invalid clipboard selector"))
             writer.write(selector.toString())
         }
         return writer.toString()
@@ -64,22 +73,33 @@ public struct ClipboardSelection(val destinations: Array<ClipboardType>) : ToStr
             val values = ArrayList<ClipboardType>()
             for (selector in text) {
                 if (!validClipboardSelector(selector)) return None
-                values.add(when (selector) {
-                    case 'c' -> ClipboardType.Clipboard
-                    case 'p' -> ClipboardType.Primary
-                    else -> ClipboardType.Other(selector)
-                })
+                values
+                    .add(
+                        when (selector) {
+                            case 'c' -> ClipboardType.Clipboard
+                            case 'p' -> ClipboardType.Primary
+                            else -> ClipboardType.Other(selector)
+                        }
+                    )
             }
-            return Some(ClipboardSelection(Array<ClipboardType>(values.size) { index -> values[index] }))
+            return Some(
+                ClipboardSelection(Array<ClipboardType>(values.size) { index -> values[index] })
+            )
         }
 
         /**
          * Parses selector characters or throws for invalid input.
+         *
+         * @throws IllegalArgumentException If clipboard selection is invalid.
          */
-        public fun parse(text: String): ClipboardSelection = parseOrNone(text)
-            ?: throw IllegalArgumentException(Some("invalid clipboard selection"))
+        public fun parse(text: String): ClipboardSelection = parseOrNone(text) ?:
+            throw IllegalArgumentException(Some("invalid clipboard selection"))
     }
 }
 
-private fun validClipboardSelector(selector: Char): Boolean =
-    selector >= ' ' && selector <= '~' && selector != ';'
+private fun validClipboardSelector(selector: Char): Boolean = selector >=
+    ' ' &&
+    selector <=
+    '~' &&
+    selector !=
+    ';'

@@ -11,13 +11,13 @@ private fun copyPinnedByteRange(
 ) {
     @Unsafe
     {
-        source.withDataPointer {
-            pointer,
-            _ -> @Unsafe
-            {
-                nativeMemoryMove(destination, pointer + offset, count)
+        source
+            .withDataPointer { pointer, _ ->
+                @Unsafe
+                {
+                    nativeMemoryMove(destination, pointer + offset, count)
+                }
             }
-        }
     }
 }
 
@@ -25,7 +25,7 @@ private fun copyPinnedByteRange(
  * Owned growable native byte storage with separate read and write positions. Outstanding native
  * borrows restrict mutation and closure; explicitly close the buffer after use.
  */
-public class NativeByteBuffer private constructor(): Closeable {
+public class NativeByteBuffer private constructor() : Closeable {
     private var memory: Ptr<Byte>? = None
     private var storageCapacity: Long = 0L
     private var reader: Long = 0L
@@ -36,41 +36,56 @@ public class NativeByteBuffer private constructor(): Closeable {
 
     /**
      * The allocated byte capacity.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
      */
-    public val capacity: Long get() =
-        withState {
+    public val capacity: Long
+        get() = withState {
             requireOpen();
             storageCapacity
         }
     /**
      * The absolute offset of the next readable byte.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
      */
-    public val readPosition: Long get() =
-        withState {
+    public val readPosition: Long
+        get() = withState {
             requireOpen();
             reader
         }
     /**
      * The absolute offset immediately after initialized written bytes.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
      */
-    public val writePosition: Long get() =
-        withState {
+    public val writePosition: Long
+        get() = withState {
             requireOpen();
             writer
         }
     /**
      * The byte count between read and write positions.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
      */
-    public val readableBytes: Long get() =
-        withState {
+    public val readableBytes: Long
+        get() = withState {
             requireOpen();
             writer - reader
         }
     /**
      * The remaining capacity after the write position.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
      */
-    public val writableBytes: Long get() =
-        withState {
+    public val writableBytes: Long
+        get() = withState {
             requireOpen();
             storageCapacity - writer
         }
@@ -85,12 +100,17 @@ public class NativeByteBuffer private constructor(): Closeable {
     public companion object {
         /**
          * Allocates the requested nonnegative capacity with both positions initially zero.
+         *
+         * @throws ArithmeticException If the calculated value or required size is outside the
+         *   supported numeric range.
+         * @throws IllegalArgumentException If capacity is negative.
+         * @throws IllegalStateException If the resource is closed or its current state does not permit
+         *   this operation.
          */
         public fun allocate(capacity: Long = 0L): NativeByteBuffer {
             requireCount(capacity)
             val result = NativeByteBuffer()
-            if (capacity > 0L)
-                result.ensureWritable(capacity)
+            if (capacity > 0L) result.ensureWritable(capacity)
             return result
         }
     }
@@ -107,41 +127,35 @@ public class NativeByteBuffer private constructor(): Closeable {
         acquireState()
         try {
             return block()
-        }
-        finally {
+        } finally {
             releaseState()
         }
     }
 
     private fun requireOpen() {
-        if (closed)
-            throw IllegalStateException(Some("buffer is closed"))
+        if (closed) throw IllegalStateException(Some("buffer is closed"))
     }
 
     private fun requireMutable() {
         requireOpen()
-        if (borrowed)
-            throw IllegalStateException(Some("buffer is borrowed"))
+        if (borrowed) throw IllegalStateException(Some("buffer is borrowed"))
     }
 
     private fun requireReadable(count: Long) {
         requireMutable()
         requireCount(count)
-        if (count > writer - reader)
-            throw IndexOutOfBoundsException()
+        if (count > writer - reader) throw IndexOutOfBoundsException()
     }
 
     private fun requireWritable(count: Long) {
         requireMutable()
         requireCount(count)
-        if (count > storageCapacity - writer)
-            throw IndexOutOfBoundsException()
+        if (count > storageCapacity - writer) throw IndexOutOfBoundsException()
     }
 
     private fun requireIndex(index: Long) {
         requireOpen()
-        if (index < 0L || index >= writer)
-            throw IndexOutOfBoundsException()
+        if (index < 0L || index >= writer) throw IndexOutOfBoundsException()
     }
 
     private fun resize(capacity: Long) {
@@ -165,32 +179,35 @@ public class NativeByteBuffer private constructor(): Closeable {
     /**
      * Grows storage when needed to provide at least count additional writable bytes, preserving
      * positions and initialized content.
+     *
+     * @throws ArithmeticException If the calculated value or required size is outside the supported
+     *   numeric range.
+     * @throws IllegalArgumentException If the requested count, offset, or capacity is negative.
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
      */
     public fun ensureWritable(count: Long) {
         withState {
             requireMutable()
             requireCount(count)
-            if (count <= storageCapacity - writer)
-                return@withState
-            if (count > Long.MAX_VALUE - writer)
-                throw ArithmeticException()
+            if (count <= storageCapacity - writer) return@withState
+            if (count > Long.MAX_VALUE - writer) throw ArithmeticException()
             val needed = writer + count
-            val grown =
-                if (storageCapacity <= Long.MAX_VALUE / 2L)
-                    storageCapacity * 2L
-                else
-                    Long.MAX_VALUE
+            val grown = if (storageCapacity <= Long.MAX_VALUE / 2L)
+                storageCapacity * 2L
+            else
+                Long.MAX_VALUE
             resize(
-                if (grown > needed)
-                    grown
-                else
-                    needed
+                if (grown > needed) grown else needed
             )
         }
     }
 
     /**
      * Resets both positions to zero without promising to erase stored memory.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
      */
     public fun clear() {
         withState {
@@ -202,6 +219,9 @@ public class NativeByteBuffer private constructor(): Closeable {
 
     /**
      * Moves unread bytes to offset zero and resets positions around that content.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
      */
     public fun compact() {
         withState {
@@ -220,6 +240,11 @@ public class NativeByteBuffer private constructor(): Closeable {
 
     /**
      * Advances the read position by count available bytes.
+     *
+     * @throws IllegalArgumentException If the requested count, offset, or capacity is negative.
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     * @throws IndexOutOfBoundsException If the requested index or range is outside the input.
      */
     public fun skip(count: Long) {
         withState {
@@ -230,6 +255,10 @@ public class NativeByteBuffer private constructor(): Closeable {
 
     /**
      * Reads an initialized byte at an absolute index without moving either position.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     * @throws IndexOutOfBoundsException If the requested index or range is outside the input.
      */
     public fun getByte(index: Long): Byte {
         return withState {
@@ -243,6 +272,11 @@ public class NativeByteBuffer private constructor(): Closeable {
 
     /**
      * Copies an initialized absolute byte range without moving either position.
+     *
+     * @throws IndexOutOfBoundsException If the requested index or range is outside the input.
+     * @throws IllegalArgumentException If the requested count, offset, or capacity is negative.
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
      */
     public fun getBytes(index: Long, count: Long): Array<Byte> {
         return withState {
@@ -250,8 +284,8 @@ public class NativeByteBuffer private constructor(): Closeable {
             requireCount(count)
             if (index < 0L || index > writer || count > writer - index)
                 throw IndexOutOfBoundsException()
-            return@withState Array<Byte>(count) {
-                offset -> @Unsafe
+            return@withState Array<Byte>(count) { offset ->
+                @Unsafe
                 {
                     return@Array memory!!.load(index + offset)
                 }
@@ -261,6 +295,10 @@ public class NativeByteBuffer private constructor(): Closeable {
 
     /**
      * Replaces an initialized byte at an absolute index without moving either position.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     * @throws IndexOutOfBoundsException If the requested index or range is outside the input.
      */
     public fun setByte(index: Long, value: Byte) {
         withState {
@@ -286,18 +324,22 @@ public class NativeByteBuffer private constructor(): Closeable {
 
     /**
      * Copies count readable bytes into an independent array and advances the read position.
+     *
+     * @throws IllegalArgumentException If the requested count, offset, or capacity is negative.
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     * @throws IndexOutOfBoundsException If the requested index or range is outside the input.
      */
     public fun readBytes(count: Long): Array<Byte> {
         return withState {
             requireReadable(count)
             val start = reader
-            val result =
-                Array<Byte>(count) {
-                    index -> @Unsafe
-                    {
-                        return@Array memory!!.load(start + index)
-                    }
+            val result = Array<Byte>(count) { index ->
+                @Unsafe
+                {
+                    return@Array memory!!.load(start + index)
                 }
+            }
             reader += count
             return@withState result
         }
@@ -306,6 +348,11 @@ public class NativeByteBuffer private constructor(): Closeable {
     /**
      * Copies exactly count readable bytes into the selected array region and advances the read
      * position.
+     *
+     * @throws IllegalArgumentException If the requested count, offset, or capacity is negative.
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     * @throws IndexOutOfBoundsException If the requested index or range is outside the input.
      */
     public fun readInto(
         array: MutableArray<Byte>,
@@ -318,13 +365,13 @@ public class NativeByteBuffer private constructor(): Closeable {
             if (count > 0L) {
                 @Unsafe
                 {
-                    array.withDataPointer {
-                        pointer,
-                        _ -> @Unsafe
-                        {
-                            nativeMemoryMove(pointer + offset, memory!! + reader, count)
+                    array
+                        .withDataPointer { pointer, _ ->
+                            @Unsafe
+                            {
+                                nativeMemoryMove(pointer + offset, memory!! + reader, count)
+                            }
                         }
-                    }
                 }
             }
             reader += count
@@ -333,13 +380,14 @@ public class NativeByteBuffer private constructor(): Closeable {
 
     /**
      * Appends the selected array region and advances the write position.
+     *
+     * @throws IndexOutOfBoundsException If the requested index or range is outside the input.
      */
     public fun writeBytes(array: List<Byte>, offset: Long = 0L, count: Long = array.size - offset) {
         requireArrayRange(array.size, offset, count)
         val(destination, available) = beginScopedBorrow(true)
         try {
-            if (count > available)
-                throw IndexOutOfBoundsException()
+            if (count > available) throw IndexOutOfBoundsException()
             if (count > 0L) {
                 if (array is Array<Byte>) {
                     copyPinnedByteRange(destination!!, array as Array<Byte>, offset, count)
@@ -363,11 +411,7 @@ public class NativeByteBuffer private constructor(): Closeable {
             @Unsafe
             {
                 while (index < width) {
-                    val offset =
-                        if (order == ByteOrder.BigEndian)
-                            index
-                        else
-                            width - index - 1L
+                    val offset = if (order == ByteOrder.BigEndian) index else width - index - 1L
                     value = (value shl 8L) or memory!!.load(reader + offset).toUByte().toULong()
                     index += 1L
                 }
@@ -384,14 +428,8 @@ public class NativeByteBuffer private constructor(): Closeable {
             @Unsafe
             {
                 while (index < width) {
-                    val shift =
-                        (
-                            if (order == ByteOrder.BigEndian)
-                                width - index - 1L
-                            else
-                                index
-                        ) *
-                            8L
+                    val shift = (if (order == ByteOrder.BigEndian) width - index - 1L else index) *
+                        8L
                     memory!!.store(writer + index, (value shr shift).toByte())
                     index += 1L
                 }
@@ -519,8 +557,7 @@ public class NativeByteBuffer private constructor(): Closeable {
         val(pointer, length) = beginScopedBorrow(false)
         try {
             return block(pointer, length)
-        }
-        finally {
+        } finally {
             finishBorrow(0L, length, false)
         }
     }
@@ -532,14 +569,12 @@ public class NativeByteBuffer private constructor(): Closeable {
     @Unsafe
     public fun withWritableBytes(block: (Ptr<Byte>?, Long) -> Long): Long {
         val(pointer, length) = beginScopedBorrow(true)
-        val count =
-            try {
-                block(pointer, length)
-            }
-            catch (error: Throwable) {
-                finishBorrow(0L, length, true);
-                throw error
-            }
+        val count = try {
+            block(pointer, length)
+        } catch (error: Throwable) {
+            finishBorrow(0L, length, true);
+            throw error
+        }
         finishBorrow(count, length, true)
         return count
     }
@@ -561,27 +596,14 @@ public class NativeByteBuffer private constructor(): Closeable {
     // The caller holds stateLock; both borrow forms validate the same range.
     private fun borrowRange(count: Long?, writable: Boolean): (Ptr<Byte>?, Long) {
         requireMutable()
-        val available =
-            if (writable)
-                storageCapacity - writer
-            else
-                writer - reader
+        val available = if (writable) storageCapacity - writer else writer - reader
         val length = count ?: available
         requireCount(length)
-        if (length > available)
-            throw IndexOutOfBoundsException()
-        val offset =
-            if (writable)
-                writer
-            else
-                reader
+        if (length > available) throw IndexOutOfBoundsException()
+        val offset = if (writable) writer else reader
         @Unsafe
         {
-            val pointer: Ptr<Byte>? =
-                if (length == 0L)
-                    None
-                else
-                    Some(memory!! + offset)
+            val pointer: Ptr<Byte>? = if (length == 0L) None else Some(memory!! + offset)
             return (pointer, length)
         }
     }
@@ -592,8 +614,7 @@ public class NativeByteBuffer private constructor(): Closeable {
             val range = borrowRange(None, writable)
             borrowed = true
             return range
-        }
-        finally {
+        } finally {
             releaseState()
         }
     }
@@ -605,8 +626,7 @@ public class NativeByteBuffer private constructor(): Closeable {
             val borrow = NativeByteBorrow(this, pointer, length, writable)
             borrowed = true
             return borrow
-        }
-        finally {
+        } finally {
             releaseState()
         }
     }
@@ -617,23 +637,21 @@ public class NativeByteBuffer private constructor(): Closeable {
             borrowed = false
             if (count < 0L || count > length)
                 throw IllegalArgumentException(Some("invalid borrowed byte count"))
-            if (writable)
-                writer += count
-            else
-                reader += count
-        }
-        finally {
+            if (writable) writer += count else reader += count
+        } finally {
             releaseState()
         }
     }
 
     /**
      * Releases native storage; an outstanding borrow prevents closure.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
      */
     public override fun close() {
         withState {
-            if (closed)
-                return@withState
+            if (closed) return@withState
             requireMutable()
             val owned = memory
             val capacity = storageCapacity
@@ -643,11 +661,12 @@ public class NativeByteBuffer private constructor(): Closeable {
             writer = 0L
             closed = true
             when (owned) {
-                case Some(val pointer) -> @Unsafe
-                {
-                    nativeMemoryFree(pointer);
-                    gcAdjustPressure(-capacity)
-                }
+                case Some(val pointer) ->
+                    @Unsafe
+                    {
+                        nativeMemoryFree(pointer);
+                        gcAdjustPressure(-capacity)
+                    }
                 case None -> {}
             }
         }
@@ -655,22 +674,21 @@ public class NativeByteBuffer private constructor(): Closeable {
 
     release {
         when (memory) {
-            case Some(val pointer) -> @Unsafe
-            {
-                nativeMemoryFree(pointer);
-                gcAdjustPressure(-storageCapacity)
-            }
+            case Some(val pointer) ->
+                @Unsafe
+                {
+                    nativeMemoryFree(pointer);
+                    gcAdjustPressure(-storageCapacity)
+                }
             case None -> {}
         }
     }
 }
 
 private fun requireCount(count: Long) {
-    if (count < 0L)
-        throw IllegalArgumentException(Some("negative byte count"))
+    if (count < 0L) throw IllegalArgumentException(Some("negative byte count"))
 }
 
 private fun requireArrayRange(size: Long, offset: Long, count: Long) {
-    if (offset < 0L || offset > size || count > size - offset)
-        throw IndexOutOfBoundsException()
+    if (offset < 0L || offset > size || count > size - offset) throw IndexOutOfBoundsException()
 }

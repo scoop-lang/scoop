@@ -9,8 +9,8 @@ import scoop.collections.LinkedHashMap
  */
 public class JsonValue internal constructor(internal val node: JsonNode) {
     /** The JSON kind of this value. */
-    public val kind: JsonValueKind get() =
-        when (node) {
+    public val kind: JsonValueKind
+        get() = when (node) {
             case JsonNode.Null -> JsonValueKind.Null
             case JsonNode.BooleanValue(_) -> JsonValueKind.Boolean
             case JsonNode.Number(_) -> JsonValueKind.Number
@@ -19,9 +19,13 @@ public class JsonValue internal constructor(internal val node: JsonNode) {
             case JsonNode.Sequence(_) -> JsonValueKind.Array
         }
 
-    /** Object member or array element count; other kinds throw DecodingException. */
-    public val size: Long get() =
-        when (node) {
+    /**
+     * Object member or array element count; other kinds throw DecodingException.
+     *
+     * @throws DecodingException If the input cannot be decoded as the requested value type.
+     */
+    public val size: Long
+        get() = when (node) {
             case JsonNode.Record(val members) -> members.size
             case JsonNode.Sequence(val elements) -> elements.size
             else -> throw DecodingException("", "expected an object or array")
@@ -41,36 +45,45 @@ public class JsonValue internal constructor(internal val node: JsonNode) {
     public fun asFloat(): Float = JsonDecoder(node, "").readFloat()
     /** Rounds a JSON number directly to Double, rejecting overflow. */
     public fun asDouble(): Double = JsonDecoder(node, "").readDouble()
-    /** Returns the original number token without imposing a machine-number range. */
-    public fun asNumberToken(): String =
-        when (node) {
-            case JsonNode.Number(val text) -> text
-            else -> throw DecodingException("", "expected a number")
-        }
+    /**
+     * Returns the original number token without imposing a machine-number range.
+     *
+     * @throws DecodingException If the input cannot be decoded as the requested value type.
+     */
+    public fun asNumberToken(): String = when (node) {
+        case JsonNode.Number(val text) -> text
+        else -> throw DecodingException("", "expected a number")
+    }
 
-    private fun objectMembers(): Map<String, JsonNode> =
-        when (node) {
-            case JsonNode.Record(val members) -> members
-            else -> throw DecodingException("", "expected an object")
-        }
+    private fun objectMembers(): Map<String, JsonNode> = when (node) {
+        case JsonNode.Record(val members) -> members
+        else -> throw DecodingException("", "expected an object")
+    }
 
-    private fun arrayElements(): ArrayList<JsonNode> =
-        when (node) {
-            case JsonNode.Sequence(val elements) -> elements
-            else -> throw DecodingException("", "expected an array")
-        }
+    private fun arrayElements(): ArrayList<JsonNode> = when (node) {
+        case JsonNode.Sequence(val elements) -> elements
+        else -> throw DecodingException("", "expected an array")
+    }
 
     /** Looks up a field by name. A present JSON null is returned as Some(JsonValue). */
-    public operator fun get(name: String): JsonValue? =
-        when (objectMembers()[name]) {
-            case Some(val value) -> Some(JsonValue(value))
-            case None -> None
-        }
+    public operator fun get(name: String): JsonValue? = when (objectMembers()[name]) {
+        case Some(val value) -> Some(JsonValue(value))
+        case None -> None
+    }
 
-    /** Tests object membership by name. Other kinds throw DecodingException. */
+    /**
+     * Tests object membership by name. Other kinds throw DecodingException.
+     *
+     * @throws DecodingException Other kinds throw DecodingException.
+     */
     public fun containsKey(name: String): Boolean = objectMembers().containsKey(name)
 
-    /** Reads an array element in constant time; invalid indices throw IndexOutOfBoundsException. */
+    /**
+     * Reads an array element in constant time; invalid indices throw IndexOutOfBoundsException.
+     *
+     * @throws IndexOutOfBoundsException Reads an array element in constant time; invalid indices throw
+     *   IndexOutOfBoundsException.
+     */
     public operator fun get(index: Long): JsonValue = JsonValue(arrayElements()[index])
 
     /** Returns an independent array of object keys in stored order, in linear time. */
@@ -103,7 +116,7 @@ public class JsonValue internal constructor(internal val node: JsonNode) {
     /**
      * The codec for embedding an opaque [JsonValue] in a JSON document.
      */
-    public companion object: ValueEncoder<JsonValue>, ValueDecoder<JsonValue> {
+    public companion object : ValueEncoder<JsonValue>, ValueDecoder<JsonValue> {
         /** Creates the JSON null value. */
         public fun nullValue(): JsonValue = JsonValue(JsonNode.Null)
         /** Creates a JSON Boolean. */
@@ -138,7 +151,12 @@ public class JsonValue internal constructor(internal val node: JsonNode) {
             return JsonValue(JsonNode.Sequence(nodes))
         }
 
-        /** Copies members in input order; duplicate names throw EncodingException. */
+        /**
+         * Copies members in input order; duplicate names throw EncodingException.
+         *
+         * @throws EncodingException Copies members in input order; duplicate names throw
+         *   EncodingException.
+         */
         public fun fromObject(members: List<(String, JsonValue)>): JsonValue {
             val objectMembers = LinkedHashMap<String, JsonNode>()
             for ((name, value) in members) {
@@ -150,6 +168,8 @@ public class JsonValue internal constructor(internal val node: JsonNode) {
         /**
          * Copies the stored JSON tree into a JSON encoder. Other encoder implementations produce
          * [EncodingException].
+         *
+         * @throws EncodingException If the value cannot be represented in the encoder's format.
          */
         public override fun encode(value: JsonValue, encoder: Encoder) {
             if (encoder !is JsonEncoder) {
@@ -161,6 +181,8 @@ public class JsonValue internal constructor(internal val node: JsonNode) {
         /**
          * Retains the current subtree of a JSON decoder. Other decoder implementations produce
          * [DecodingException].
+         *
+         * @throws DecodingException If the input cannot be decoded as the requested value type.
          */
         public override fun decode(decoder: Decoder): JsonValue {
             if (decoder !is JsonDecoder) {
@@ -176,10 +198,12 @@ internal fun encodeJsonNode(node: JsonNode, encoder: JsonEncoder) {
         case JsonNode.Null -> encoder.singleValue().writeNull()
         case JsonNode.BooleanValue(val value) -> encoder.singleValue().writeBoolean(value)
         case JsonNode.Text(val text) -> encoder.singleValue().writeString(text)
+
         case JsonNode.Number(val text) -> {
             encoder.singleValue()
             encoder.writeNumberToken(text)
         }
+
         case JsonNode.Record(val members) -> {
             val fields = encoder.keyed()
             for (member in members) {
@@ -187,6 +211,7 @@ internal fun encodeJsonNode(node: JsonNode, encoder: JsonEncoder) {
             }
             fields.end()
         }
+
         case JsonNode.Sequence(val elements) -> {
             val sequence = encoder.unkeyed()
             for (element in elements) {

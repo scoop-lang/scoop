@@ -6,6 +6,9 @@ import scoop.graphics.Color
  * A semantic fill to draw after glass, covering any sRGB backdrop without reading its pixels.
  * Preserve the original foreground and at least its original contrast, capped by minimum.
  * The canvas must be opaque. Explicit application colors remain the caller's responsibility.
+ *
+ * @throws IllegalArgumentException If minimum is not finite or is less than one, or a supplied color
+ *   is invalid.
  */
 public fun glassSurfaceFill(pair: ColorPair, canvas: Color, minimum: Double = 4.5): Color {
     requireStyle(

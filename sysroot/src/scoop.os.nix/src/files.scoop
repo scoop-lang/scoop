@@ -10,15 +10,26 @@ import scoop.platform.system.*
 
 /** File metadata, ownership and identity from a single Unix stat or lstat call. */
 public struct UnixFileMetadata(
+    /** Platform-independent metadata for this file. */
     val basic: FileMetadata,
+    /** Unix user identifier owning the file. */
     val userId: UInt,
+    /** Unix group identifier owning the file. */
     val groupId: UInt,
+    /** Identifier of the device containing the file. */
     val deviceId: ULong,
+    /** File identifier within its filesystem. */
     val inode: ULong,
+    /** Number of hard links naming this file. */
     val linkCount: Long
 )
 
-/** Queries the path, optionally observing the final symbolic link itself. */
+/**
+ * Queries the path, optionally observing the final symbolic link itself.
+ *
+ * @throws ArithmeticException If the calculated value or required size is outside the supported
+ *   numeric range.
+ */
 public fun Path.unixMetadata(followLinks: Boolean = true): UnixFileMetadata {
     @Unsafe {
         return this
@@ -37,7 +48,11 @@ public fun Path.unixMetadata(followLinks: Boolean = true): UnixFileMetadata {
     }
 }
 
-/** Creates a named pipe with the given permission bits, subject to the process umask. */
+/**
+ * Creates a named pipe with the given permission bits, subject to the process umask.
+ *
+ * @throws scoop.platform.system.PlatformException If the operating system operation fails.
+ */
 public fun Path.createFifo(mode: Int) {
     requireFileMode(mode)
     @Unsafe {

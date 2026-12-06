@@ -15,31 +15,40 @@ public class Duration private constructor(
      * The nonnegative fractional component in 0..999999999.
      */
     public val nanosecondsOfSecond: Int
-)
-: Equals<Duration>, Compare<Duration>, Hash, ToString, Add<Duration, Duration>, Sub<
-    Duration,
-    Duration
->,
-Mul<Long, Duration>, Div<Long, Duration>, UnaryMinus<Duration> {
+) : Equals<Duration>,
+    Compare<Duration>,
+    Hash,
+    ToString,
+    Add<Duration, Duration>,
+    Sub<Duration, Duration>,
+    Mul<Long, Duration>,
+    Div<Long, Duration>,
+    UnaryMinus<Duration> {
     /**
      * Compares the stored value components for equality.
      */
-    public override operator fun equals(other: Duration): Boolean =
-        floorSeconds == other.floorSeconds && nanosecondsOfSecond == other.nanosecondsOfSecond
+    public override operator fun equals(other: Duration): Boolean = floorSeconds ==
+        other.floorSeconds &&
+        nanosecondsOfSecond ==
+        other.nanosecondsOfSecond
     /**
      * Orders values by their chronological or numeric value; only the result sign is significant.
      */
-    public override operator fun compareTo(other: Duration): Long =
-        if (floorSeconds != other.floorSeconds)
-            floorSeconds.compareTo(other.floorSeconds)
-        else
-            nanosecondsOfSecond.compareTo(other.nanosecondsOfSecond)
+    public override operator fun compareTo(other: Duration): Long = if (floorSeconds !=
+        other.floorSeconds
+    )
+        floorSeconds.compareTo(other.floorSeconds)
+    else
+        nanosecondsOfSecond.compareTo(other.nanosecondsOfSecond)
     /**
      * Computes a hash consistent with component equality.
      */
     public override fun hash(): Long = floorSeconds.hash() * 31L + nanosecondsOfSecond.hash()
     /**
      * Adds another duration with checked representational overflow.
+     *
+     * @throws ArithmeticException If the calculated value or required size is outside the supported
+     *   numeric range.
      */
     public override operator fun plus(other: Duration): Duration {
         var seconds = floorSeconds + other.floorSeconds
@@ -55,6 +64,9 @@ Mul<Long, Duration>, Div<Long, Duration>, UnaryMinus<Duration> {
     }
     /**
      * Subtracts another duration with checked representational overflow.
+     *
+     * @throws ArithmeticException If the calculated value or required size is outside the supported
+     *   numeric range.
      */
     public override operator fun minus(other: Duration): Duration {
         var seconds = floorSeconds - other.floorSeconds
@@ -71,78 +83,94 @@ Mul<Long, Duration>, Div<Long, Duration>, UnaryMinus<Duration> {
     /**
      * Negates the duration, throwing if the result cannot be represented.
      */
-    public override operator fun unaryMinus(): Duration =
-        Duration.fromParts(durationParts(this).negated())
+    public override operator fun unaryMinus(): Duration = Duration
+        .fromParts(durationParts(this).negated())
     /**
      * Multiplies by a signed integer with checked overflow.
      */
-    public override operator fun times(other: Long): Duration =
-        Duration.fromParts(multiplyDurationParts(durationParts(this), other))
+    public override operator fun times(other: Long): Duration = Duration
+        .fromParts(multiplyDurationParts(durationParts(this), other))
     /**
      * Divides by a signed integer, truncating subnanosecond remainder toward zero; zero divisor or
      * overflow throws.
      */
-    public override operator fun div(other: Long): Duration =
-        Duration.fromParts(divideDurationParts(durationParts(this), other))
+    public override operator fun div(other: Long): Duration = Duration
+        .fromParts(divideDurationParts(durationParts(this), other))
     /**
      * Returns the nonnegative magnitude, throwing if it cannot be represented.
      */
-    public val absoluteValue: Duration get() =
-        if (floorSeconds < 0L)
-            -this
-        else
-            this
+    public val absoluteValue: Duration get() = if (floorSeconds < 0L) -this else this
     /**
      * Returns whole seconds truncated toward zero; a result outside Long range throws
      * ArithmeticException.
+     *
+     * @throws ArithmeticException Returns whole seconds truncated toward zero; a result outside Long
+     *   range throws ArithmeticException.
      */
-    public val inWholeSeconds: Long get() =
-        if (floorSeconds < 0L && nanosecondsOfSecond != 0)
+    public val inWholeSeconds: Long
+        get() = if (floorSeconds < 0L && nanosecondsOfSecond != 0)
             floorSeconds + 1L
         else
             floorSeconds
     /**
      * Returns whole minutes truncated toward zero; a result outside Long range throws
      * ArithmeticException.
+     *
+     * @throws ArithmeticException Returns whole minutes truncated toward zero; a result outside Long
+     *   range throws ArithmeticException.
      */
     public val inWholeMinutes: Long get() = inWholeSeconds / 60L
     /**
      * Returns whole hours truncated toward zero; a result outside Long range throws
      * ArithmeticException.
+     *
+     * @throws ArithmeticException Returns whole hours truncated toward zero; a result outside Long
+     *   range throws ArithmeticException.
      */
     public val inWholeHours: Long get() = inWholeSeconds / 3600L
     /**
      * Returns whole days truncated toward zero; a result outside Long range throws
      * ArithmeticException.
+     *
+     * @throws ArithmeticException Returns whole days truncated toward zero; a result outside Long
+     *   range throws ArithmeticException.
      */
     public val inWholeDays: Long get() = inWholeSeconds / 86400L
     /**
      * Returns whole milliseconds truncated toward zero; a result outside Long range throws
      * ArithmeticException.
+     *
+     * @throws ArithmeticException Returns whole milliseconds truncated toward zero; a result outside
+     *   Long range throws ArithmeticException.
      */
     public val inWholeMilliseconds: Long get() = durationWholeUnits(durationParts(this), 1000uL)
     /**
      * Returns whole microseconds truncated toward zero; a result outside Long range throws
      * ArithmeticException.
+     *
+     * @throws ArithmeticException Returns whole microseconds truncated toward zero; a result outside
+     *   Long range throws ArithmeticException.
      */
     public val inWholeMicroseconds: Long get() = durationWholeUnits(durationParts(this), 1000000uL)
     /**
      * Returns whole nanoseconds truncated toward zero; a result outside Long range throws
      * ArithmeticException.
+     *
+     * @throws ArithmeticException Returns whole nanoseconds truncated toward zero; a result outside
+     *   Long range throws ArithmeticException.
      */
-    public val inWholeNanoseconds: Long get() =
-        durationWholeUnits(durationParts(this), 1000000000uL)
+    public val inWholeNanoseconds: Long
+        get() = durationWholeUnits(durationParts(this), 1000000000uL)
     /**
      * Returns whole seconds truncated toward zero and a signed nanosecond remainder.
      */
-    public fun toComponents(): (Long, Int) =
-        (
-            inWholeSeconds,
-            if (floorSeconds < 0L && nanosecondsOfSecond != 0)
-                nanosecondsOfSecond - 1000000000
-            else
-                nanosecondsOfSecond
-        )
+    public fun toComponents(): (Long, Int) = (
+        inWholeSeconds,
+        if (floorSeconds < 0L && nanosecondsOfSecond != 0)
+            nanosecondsOfSecond - 1000000000
+        else
+            nanosecondsOfSecond
+    )
     /**
      * Formats the signed duration in ISO duration notation.
      */
@@ -155,7 +183,7 @@ Mul<Long, Duration>, Div<Long, Duration>, UnaryMinus<Duration> {
     /**
      * Value construction and serialization helpers.
      */
-    public companion object: ValueEncoder<Duration>, ValueDecoder<Duration> {
+    public companion object : ValueEncoder<Duration>, ValueDecoder<Duration> {
         /**
          * Encodes the value as its canonical text representation.
          */
@@ -165,8 +193,11 @@ Mul<Long, Duration>, Div<Long, Duration>, UnaryMinus<Duration> {
         /**
          * Reads a string value and validates it using this type's parser.
          */
-        public override fun decode(decoder: Decoder): Duration =
-            decodeTextValue<Duration>(decoder, { text -> parseOrNone(text) }, "duration")
+        public override fun decode(decoder: Decoder): Duration = decodeTextValue<Duration>(
+            decoder,
+            { text -> parseOrNone(text) },
+            "duration"
+        )
 
         /**
          * A zero-length duration.
@@ -183,13 +214,17 @@ Mul<Long, Duration>, Div<Long, Duration>, UnaryMinus<Duration> {
         /**
          * Constructs a duration from signed milliseconds with checked overflow.
          */
-        public fun milliseconds(value: Long): Duration =
-            seconds(value / 1000L, (value % 1000L) * 1000000L)
+        public fun milliseconds(value: Long): Duration = seconds(
+            value / 1000L,
+            (value % 1000L) * 1000000L
+        )
         /**
          * Constructs a duration from signed microseconds with checked overflow.
          */
-        public fun microseconds(value: Long): Duration =
-            seconds(value / 1000000L, (value % 1000000L) * 1000L)
+        public fun microseconds(value: Long): Duration = seconds(
+            value / 1000000L,
+            (value % 1000000L) * 1000L
+        )
         /**
          * Constructs a duration from signed nanoseconds with checked overflow.
          */
@@ -212,26 +247,21 @@ Mul<Long, Duration>, Div<Long, Duration>, UnaryMinus<Duration> {
         public fun parseOrNone(text: String): Duration? = parseDuration(text)
         /**
          * Parses ISO duration or throws IllegalArgumentException for invalid input.
+         *
+         * @throws IllegalArgumentException Parses ISO duration or throws IllegalArgumentException for
+         *   invalid input.
          */
-        public fun parse(text: String): Duration =
-            when (parseOrNone(text)) {
-                case Some(val value) -> value
-                case None -> throw IllegalArgumentException(Some("invalid duration"))
-            }
+        public fun parse(text: String): Duration = when (parseOrNone(text)) {
+            case Some(val value) -> value
+            case None -> throw IllegalArgumentException(Some("invalid duration"))
+        }
         internal fun fromParts(parts: DurationParts): Duration {
-            val limit =
-                if (parts.negative)
-                    0x8000000000000000uL
-                else
-                    0x7fffffffffffffffuL
-            if (
-                parts.seconds > limit || (parts.seconds == 0x8000000000000000uL && parts.nanos != 0)
+            val limit = if (parts.negative) 0x8000000000000000uL else 0x7fffffffffffffffuL
+            if (parts.seconds > limit || (parts.seconds == 0x8000000000000000uL && parts.nanos != 0)
             )
                 throw ArithmeticException()
-            if (!parts.negative)
-                return Duration(parts.seconds.toLong(), parts.nanos)
-            if (parts.nanos == 0)
-                return Duration((-parts.seconds).toLong(), 0)
+            if (!parts.negative) return Duration(parts.seconds.toLong(), parts.nanos)
+            if (parts.nanos == 0) return Duration((-parts.seconds).toLong(), 0)
             return Duration((-parts.seconds - 1uL).toLong(), 1000000000 - parts.nanos)
         }
     }

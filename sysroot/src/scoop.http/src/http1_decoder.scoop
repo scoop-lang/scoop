@@ -10,23 +10,23 @@ public enum Http1Event {
     /**
      * A complete incoming request head.
      */
-    Request(HttpRequestHead),
+    Request(/** Request method, target, version, and ordered header fields. */ HttpRequestHead),
     /**
          * An incoming response head, including informational responses.
          */
-    Response(HttpResponseHead),
+    Response(/** Response version, status, and ordered header fields. */ HttpResponseHead),
     /**
          * An owned body-byte chunk.
          */
-    Data(Array<Byte>),
+    Data(/** Bytes carried by this header, result, or response body. */ Array<Byte>),
     /**
      * Ordered trailer fields after the body.
      */
-    Trailers(Array<HttpField>),
+    Trailers(/** Ordered trailer fields received after the body. */ Array<HttpField>),
     /**
          * The current message ended; the Boolean indicates that the connection must close.
          */
-    End(Boolean),
+    End(/** Boolean header value. */ Boolean),
     /**
          * The decoder reached a protocol-switch boundary and leaves the unread suffix in the input
          * buffer.
@@ -38,7 +38,12 @@ public enum Http1Event {
  * Input bytes consumed and messages started in this call, including partial start lines and
  * informational responses; zero input yields two zero counts.
  */
-public struct Http1ReceiveResult(val count: Long, val startedMessages: Long)
+public struct Http1ReceiveResult(
+    /** Number of bytes consumed or produced by this protocol step. */
+    val count: Long,
+    /** Number of messages whose start line was received during this step. */
+    val startedMessages: Long
+)
 
 /**
  * An incremental in-memory HTTP/1 decoder. Register client request methods in order, feed bytes,
@@ -50,7 +55,7 @@ public class Http1Decoder private constructor(
      * The fixed client/server role of this codec.
      */
     public val role: HttpRole
-): Closeable {
+) : Closeable {
     private var batch: ULong = 0UL
     private var pending: ULong = 0UL
     /**
@@ -81,14 +86,10 @@ public class Http1Decoder private constructor(
             val config = http1Config(options, limits)
             @Unsafe
             {
-                val native =
-                    http1New(
-                        if (role == HttpRole.Server)
-                            1
-                        else
-                            0,
-                        config
-                    )
+                val native = http1New(
+                    if (role == HttpRole.Server) 1 else 0,
+                    config
+                )
                 if (native == 0UL)
                     throw HttpException(
                         "create HTTP/1 decoder",
@@ -111,16 +112,16 @@ public class Http1Decoder private constructor(
     /**
      * Whether parsing stopped at a protocol-switch boundary.
      */
-    public val isSwitched: Boolean get() {
-        @Unsafe
-        {
-            return http1Switched(nativeHandle()) != 0
+    public val isSwitched: Boolean
+        get() {
+            @Unsafe
+            {
+                return http1Switched(nativeHandle()) != 0
+            }
         }
-    }
 
     private fun nativeHandle(): ULong {
-        if (handle == 0UL)
-            throw IllegalStateException(Some("HTTP/1 decoder is closed"))
+        if (handle == 0UL) throw IllegalStateException(Some("HTTP/1 decoder is closed"))
         return handle
     }
 
@@ -146,6 +147,10 @@ public class Http1Decoder private constructor(
     /**
      * Queues the exact request method before client response parsing, enabling HEAD and CONNECT
      * response semantics.
+     *
+     * @throws scoop.http.HttpException If the decoder's state cannot accept another expected response.
+     * @throws IllegalArgumentException If method is empty or contains a byte outside HTTP token
+     *   syntax.
      */
     public fun expectResponse(method: List<Byte>) {
         val owned = nativeHandle()
@@ -153,10 +158,9 @@ public class Http1Decoder private constructor(
         requireHttp1Method(bytes)
         @Unsafe
         {
-            val code =
-                bytes.withDataPointer {
-                    pointer,
-                    count -> @Unsafe
+            val code = bytes
+                .withDataPointer { pointer, count ->
+                    @Unsafe
                     {
                         return@withDataPointer http1Expect(owned, pointer, count)
                     }
@@ -168,19 +172,20 @@ public class Http1Decoder private constructor(
     /**
      * Consumes up to count readable input bytes, advancing the buffer by the returned count. Drain
      * queued events after feeding input.
+     *
+     * @throws IllegalArgumentException If HTTP input count is invalid.
+     * @throws scoop.http.HttpException If count is outside 0..buffer.readableBytes.
      */
     public fun receive(buffer: NativeByteBuffer, count: Long = buffer.readableBytes): Long {
         val owned = nativeHandle()
         if (count < 0L || count > buffer.readableBytes)
             throw IllegalArgumentException(Some("invalid HTTP input count"))
-        if (count == 0L)
-            return 0L
+        if (count == 0L) return 0L
         @Unsafe
         {
-            val step =
-                buffer.withReadableBytes {
-                    pointer,
-                    _ -> @Unsafe
+            val step = buffer
+                .withReadableBytes { pointer, _ ->
+                    @Unsafe
                     {
                         return@withReadableBytes http1Receive(owned, pointer!!, count)
                     }
@@ -193,6 +198,8 @@ public class Http1Decoder private constructor(
 
     /**
      * Reports transport EOF and validates whether the protocol input ended cleanly.
+     *
+     * @throws scoop.http.HttpException If input ends in an incomplete or invalid HTTP/1 message.
      */
     public fun endInput() {
         @Unsafe
@@ -209,8 +216,7 @@ public class Http1Decoder private constructor(
         count: Long = buffer.readableBytes
     ): Http1ReceiveResult {
         val consumed = receive(buffer, count)
-        if (count == 0L)
-            return Http1ReceiveResult(0L, 0L)
+        if (count == 0L) return Http1ReceiveResult(0L, 0L)
         @Unsafe
         {
             return Http1ReceiveResult(consumed, http1StartedMessages(nativeHandle()))
@@ -219,6 +225,9 @@ public class Http1Decoder private constructor(
 
     /**
      * Resumes HTTP/1 parsing after the server declines a candidate upgrade.
+     *
+     * @throws scoop.http.HttpException If the decoder is not paused at an upgrade decision or cannot
+     *   resume HTTP/1 parsing.
      */
     public fun resumeHttp1() {
         @Unsafe
@@ -229,6 +238,8 @@ public class Http1Decoder private constructor(
 
     /**
      * Removes the next queued event, or returns None when none is ready.
+     *
+     * @throws IllegalStateException If native HTTP/1 event is invalid.
      */
     public fun nextEvent(): Http1Event? {
         @Unsafe
@@ -238,30 +249,33 @@ public class Http1Decoder private constructor(
                 batch = http1TakeEvents(owned)
                 pending = batch
             }
-            if (pending == 0UL)
-                return None
+            if (pending == 0UL) return None
             val event = httpEventView(pending)
             pending = event.next
             try {
                 val info = event.info
                 return Some(
                     when (info.kind) {
-                        case 1 -> Http1Event.Request(
-                            HttpRequestHead(
-                                httpEventVersion(info),
-                                httpBytes(event.first),
-                                HttpRequestTarget.Http1(httpBytes(event.second)),
-                                httpEventFields(event)
-                            )
-                        )
-                        case 2 -> Http1Event.Response(
-                            HttpResponseHead(
-                                httpEventVersion(info),
-                                info.status.toUInt(),
-                                Some(httpBytes(event.first)),
-                                httpEventFields(event)
-                            )
-                        )
+                        case 1 ->
+                            Http1Event
+                                .Request(
+                                    HttpRequestHead(
+                                        httpEventVersion(info),
+                                        httpBytes(event.first),
+                                        HttpRequestTarget.Http1(httpBytes(event.second)),
+                                        httpEventFields(event)
+                                    )
+                                )
+                        case 2 ->
+                            Http1Event
+                                .Response(
+                                    HttpResponseHead(
+                                        httpEventVersion(info),
+                                        info.status.toUInt(),
+                                        Some(httpBytes(event.first)),
+                                        httpEventFields(event)
+                                    )
+                                )
                         case 3 -> Http1Event.Data(httpBytes(event.first))
                         case 4 -> Http1Event.Trailers(httpEventFields(event))
                         case 5 -> Http1Event.End(info.flags != 0U)
@@ -291,8 +305,7 @@ public class Http1Decoder private constructor(
                 val remaining = batch
                 batch = 0UL
                 pending = 0UL
-                if (remaining != 0UL)
-                    httpEventBatchFree(remaining)
+                if (remaining != 0UL) httpEventBatchFree(remaining)
                 http1Free(owned)
             }
     }

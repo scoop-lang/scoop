@@ -12,12 +12,20 @@ public class IntRange internal constructor(
     /**
      * Creates a fresh cursor over this progression.
      */
-    public override operator fun iterator(): Iterator<Int> =
-        IntRangeIterator(first, endpoint, stride, descending, inclusive, false)
+    public override operator fun iterator(): Iterator<Int> = IntRangeIterator(
+        first,
+        endpoint,
+        stride,
+        descending,
+        inclusive,
+        false
+    )
 
     /**
      * Returns a progression with the requested positive step magnitude, preserving direction and
      * endpoint policy. Zero or negative signed steps are invalid.
+     *
+     * @throws IllegalArgumentException If value is not positive.
      */
     public infix fun step(value: Int): IntRange {
         if (value <= 0) {
@@ -149,12 +157,20 @@ public class LongRange internal constructor(
     /**
      * Creates a fresh cursor over this progression.
      */
-    public override operator fun iterator(): Iterator<Long> =
-        LongRangeIterator(first, endpoint, stride, descending, inclusive, false)
+    public override operator fun iterator(): Iterator<Long> = LongRangeIterator(
+        first,
+        endpoint,
+        stride,
+        descending,
+        inclusive,
+        false
+    )
 
     /**
      * Returns a progression with the requested positive step magnitude, preserving direction and
      * endpoint policy. Zero or negative signed steps are invalid.
+     *
+     * @throws IllegalArgumentException If value is not positive.
      */
     public infix fun step(value: Long): LongRange {
         if (value <= 0L) {
@@ -286,12 +302,20 @@ public class UIntRange internal constructor(
     /**
      * Creates a fresh cursor over this progression.
      */
-    public override operator fun iterator(): Iterator<UInt> =
-        UIntRangeIterator(first, endpoint, stride, descending, inclusive, false)
+    public override operator fun iterator(): Iterator<UInt> = UIntRangeIterator(
+        first,
+        endpoint,
+        stride,
+        descending,
+        inclusive,
+        false
+    )
 
     /**
      * Returns a progression with the requested positive step magnitude, preserving direction and
      * endpoint policy. Zero or negative signed steps are invalid.
+     *
+     * @throws IllegalArgumentException If value is zero.
      */
     public infix fun step(value: UInt): UIntRange {
         if (value == 0u) {
@@ -422,12 +446,20 @@ public class ULongRange internal constructor(
     /**
      * Creates a fresh cursor over this progression.
      */
-    public override operator fun iterator(): Iterator<ULong> =
-        ULongRangeIterator(first, endpoint, stride, descending, inclusive, false)
+    public override operator fun iterator(): Iterator<ULong> = ULongRangeIterator(
+        first,
+        endpoint,
+        stride,
+        descending,
+        inclusive,
+        false
+    )
 
     /**
      * Returns a progression with the requested positive step magnitude, preserving direction and
      * endpoint policy. Zero or negative signed steps are invalid.
+     *
+     * @throws IllegalArgumentException If value is zero.
      */
     public infix fun step(value: ULong): ULongRange {
         if (value == 0uL) {

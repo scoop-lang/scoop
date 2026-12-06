@@ -3,7 +3,13 @@ package scoop.window.accessibility
 import scoop.collections.HashSet
 import scoop.window.*
 
-public struct SemanticTextChild(val node: SemanticNodeId, val range: Utf8Range)
+/** Accessible child node associated with a UTF-8 text range. */
+public struct SemanticTextChild(
+    /** Node associated with this item. */
+    val node: SemanticNodeId,
+    /** Half-open UTF-8 byte range. */
+    val range: Utf8Range
+)
 
 internal fun sameSemanticTextChildren(
     a: Array<SemanticTextChild>,
@@ -22,8 +28,7 @@ internal fun checkSemanticTextChildren(
     source: AccessibilityNode,
     children: Array<SemanticTextChild>
 ) {
-    if (children.size == 0L)
-        return
+    if (children.size == 0L) return
     requireWindow(
         !source.properties.protectedText &&
             source.properties.value !=
@@ -57,7 +62,6 @@ internal fun withoutSemanticTextChild(
 ): Array<SemanticTextChild> {
     val result = ArrayList<SemanticTextChild>()
     for (child in children)
-        if (child.node != id)
-            result.add(child)
+        if (child.node != id) result.add(child)
     return result.toArray()
 }

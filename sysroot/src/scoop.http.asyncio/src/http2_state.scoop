@@ -12,33 +12,47 @@ import scoop.time.TimeMark
  */
 public enum Http2Notice {
     /** A server recognized the start of an initial request head, before complete decoding. */
-    RequestHeadStarted(Int),
+    RequestHeadStarted(/** Signed thirty-two-bit header value. */ Int),
     /** A complete request head entered the server's bounded accept queue. */
-    RequestHeadReceived(Int),
+    RequestHeadReceived(/** Signed thirty-two-bit header value. */ Int),
     /**
      * Received or acknowledged peer SETTINGS entries.
      */
-    Settings(Array<Http2Setting>, Boolean),
-        /**
+    Settings(
+        /** HTTP/2 setting identifiers and values received from the peer. */ Array<
+            Http2Setting
+        >, /** Boolean header value. */ Boolean
+    ),
+    /**
          * A stream reached its final protocol state with an error code.
          */
-        StreamClosed(Int, UInt),
-        /**
+    StreamClosed(
+        /** Signed thirty-two-bit header value. */ Int, /** HTTP/2 error code reported for this stream or connection. */ UInt
+    ),
+    /**
          * A particular stream encountered an exception.
          */
-        StreamFailure(Int, Throwable),
+    StreamFailure(
+        /** Signed thirty-two-bit header value. */ Int, /** Original failure reported by the asynchronous source. */ Throwable
+    ),
     /**
      * A GOAWAY boundary with last stream, code, debug bytes, and direction information.
      */
-    GoAway(Int, UInt, Array<Byte>, Boolean),
-        /**
+    GoAway(
+        /** Signed thirty-two-bit header value. */ Int, /** HTTP/2 error code reported for this stream or connection. */ UInt, /** Bytes carried by this header, result, or response body. */ Array<
+            Byte
+        >, /** Boolean header value. */ Boolean
+    ),
+    /**
          * The backend ignored a field for the specified stream.
          */
-        IgnoredField(Int, HttpField),
-        /**
+    IgnoredField(
+        /** Signed thirty-two-bit header value. */ Int, /** Header field ignored according to the configured receive policy. */ HttpField
+    ),
+    /**
          * The HTTP/2 protocol session failed.
          */
-        Failure(HttpException)
+    Failure(/** Protocol failure reported by this operation. */ HttpException)
 }
 
 internal class H2Stream(val id: Int, val ioTimeouts: HttpIoTimeoutOptions) {
@@ -65,14 +79,27 @@ internal class H2Stream(val id: Int, val ioTimeouts: HttpIoTimeoutOptions) {
     val idleCloseWaiters: ArrayList<Continuation<Unit>> = ArrayList<Continuation<Unit>>()
 }
 
-internal enum H2BodyKind { Read, Write, Flush }
-internal class H2BodyOperation(val kind: H2BodyKind, val wait: H2Wait<Long>,
-    var buffer: NativeByteBuffer?, val count: Long)
+internal enum H2BodyKind {
+    Read, Write, Flush
+}
+
+internal class H2BodyOperation(
+    val kind: H2BodyKind,
+    val wait: H2Wait<Long>,
+    var buffer: NativeByteBuffer?,
+    val count: Long
+)
 
 internal class H2State(
-    val session: Http2Session, val transport: AsyncByteStream, val owner: AsyncCloseable,
-    val loop: EventLoop, val input: NativeByteBuffer, val output: NativeByteBuffer,
-    val requestCapacity: Long, val ioTimeouts: HttpIoTimeoutOptions, val onEvent: (Http2Notice) -> Unit,
+    val session: Http2Session,
+    val transport: AsyncByteStream,
+    val owner: AsyncCloseable,
+    val loop: EventLoop,
+    val input: NativeByteBuffer,
+    val output: NativeByteBuffer,
+    val requestCapacity: Long,
+    val ioTimeouts: HttpIoTimeoutOptions,
+    val onEvent: (Http2Notice) -> Unit,
     val captureTimings: Boolean
 ) {
     val lock: HttpLock = HttpLock()
@@ -117,5 +144,12 @@ internal fun h2StreamOpen(state: H2State, stream: H2Stream) {
     if (stream.disposed) throw IoClosedException()
 }
 
-internal fun h2StreamFailure(id: Int, code: UInt, detail: String): HttpException =
-    HttpException("HTTP/2 stream", HttpProtocol.Http2, HttpFailureScope.Stream, id, "nghttp2 1.70.0", code.toInt(), detail)
+internal fun h2StreamFailure(id: Int, code: UInt, detail: String): HttpException = HttpException(
+    "HTTP/2 stream",
+    HttpProtocol.Http2,
+    HttpFailureScope.Stream,
+    id,
+    "nghttp2 1.70.0",
+    code.toInt(),
+    detail
+)

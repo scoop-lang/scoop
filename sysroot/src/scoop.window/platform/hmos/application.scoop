@@ -5,27 +5,82 @@ import scoop.platform.time.MonotonicInstant
 
 /** Native lifecycle and window events on the Harmony main thread. */
 public enum ApplicationEvent {
-    NewEvents(StartCause), SceneConnected(Window), Resumed, Suspended, MemoryWarning,
-    Window(WindowId, WindowEvent), InteractionPreferencesChanged(InteractionPreferences),
-    AboutToWait, Exiting
+    /** Begins a batch of native events and reports its wake reason. */
+    NewEvents(/** The reason this batch of native events began. */ StartCause),
+    /** A native scene has connected and received its Scoop window. */
+    SceneConnected(/** The window installed into the newly connected native scene. */ Window),
+    /** The application resumed foreground interaction. */
+    Resumed,
+    /** The application suspended foreground interaction. */
+    Suspended,
+    /** The platform requested release of unused memory. */
+    MemoryWarning,
+    /** Delivers an event to the identified window. */
+    Window(
+        /** The window receiving this event. */ WindowId, /** The event delivered to that window. */ WindowEvent
+    ),
+    /** Platform interaction preferences changed. */
+    InteractionPreferencesChanged(
+        /** The newly reported platform interaction preferences. */ InteractionPreferences
+    ),
+    /** Pending event work has finished and the loop is about to wait. */
+    AboutToWait,
+    /** The native application is exiting. */
+    Exiting
 }
 
+/** Native input, geometry, redraw, and lifecycle events for this mobile scene. */
 public enum WindowEvent {
-    Keyboard(KeyEvent), ModifiersChanged(Modifiers),
-    Contact(ContactEvent), TextInput(TextInputEvent), TextCommand(
+    /** A physical and logical key event was delivered. */
+    Keyboard(/** The physical and logical key event. */ KeyEvent),
+    /** The keyboard modifier state changed. */
+    ModifiersChanged(/** The newly reported keyboard modifier state. */ Modifiers),
+    /** A touch or pen contact began, moved, ended, or was cancelled. */
+    Contact(/** The touch or pen contact change delivered to this window. */ ContactEvent),
+    /** The input method supplied text editing operations. */
+    TextInput(/** The input method's text editing event. */ TextInputEvent),
+    /** The platform supplied a text editing command. */
+    TextCommand(
+        /** The editing command supplied by the platform keyboard input. */
         TextEditCommand
-    ), SoftwareKeyboardChanged(
+    ),
+    /** The software keyboard's visible state or geometry changed. */
+    SoftwareKeyboardChanged(
+        /** The newly observed software keyboard state. */
         SoftwareKeyboardState
     ),
-    Closing, Destroyed, RedrawRequested, GeometryChanged(WindowMetrics), Focused(Boolean),
-    Occluded(Boolean), ThemeChanged(Theme?)
+    /** The window began closing. */
+    Closing,
+    /** The native window was destroyed. */
+    Destroyed,
+    /** The window is ready for a redraw. */
+    RedrawRequested,
+    /** Content dimensions, backing scale, or safe-area metrics changed. */
+    GeometryChanged(
+        /** The complete new content size, backing scale, and safe-area metrics. */ WindowMetrics
+    ),
+    /** The window's focus state changed. */
+    Focused(/** Whether the window now has keyboard focus. */ Boolean),
+    /** The window's occlusion state changed. */
+    Occluded(/** Whether the window is now occluded. */ Boolean),
+    /** The native view's light or dark appearance changed. */
+    ThemeChanged(
+        /** The newly reported window theme, or None when the backend cannot determine it. */ Theme?
+    )
 }
 
+/** Access to the application while its native event loop is active. */
 public class ActiveApplication internal constructor(internal val owner: ApplicationOwner) {
+    /** Creates a thread-safe proxy for posting work to this application's event thread. */
     public fun proxy(): ApplicationProxy = ApplicationProxy(owner)
 }
 
+/** Thread-safe mailbox access to the application's event thread. */
 public class ApplicationProxy internal constructor(private val owner: ApplicationOwner) {
+    /**
+     * Queues block for application event delivery. Returns false when the mailbox no longer accepts
+     * work; callback failures occur during delivery.
+     */
     public fun post(block: (ActiveApplication) -> Unit): Boolean = owner
         .mailbox
         .post { block(owner.active) }

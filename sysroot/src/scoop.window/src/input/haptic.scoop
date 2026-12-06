@@ -1,16 +1,33 @@
 package scoop.window
 
+/** Feedback pattern requested from the platform. */
 public enum HapticFeedbackPattern {
-    Generic, Alignment, LevelChange
+    /** General-purpose haptic feedback. */
+    Generic,
+    /** Haptic feedback for reaching an alignment point. */
+    Alignment,
+    /** Haptic feedback for crossing a value level. */
+    LevelChange
 }
 
+/** Accepted, unsupported, or failed haptic feedback request. */
 public enum HapticFeedbackRequest {
-    Requested, Unavailable, Unsupported
+    /** The native backend accepted the request; its observed state may update later. */
+    Requested,
+    /** Required native content or geometry is unavailable. */
+    Unavailable,
+    /** The backend does not support this operation. */
+    Unsupported
 }
 
 /**
  * Requested confirms native submission, not the presence of a haptic device.
  * HMOS returns Unavailable when vibration permission or device operation is unavailable.
+ *
+ * @throws IllegalStateException If the resource is closed or its current state does not permit this
+ *   operation.
+ * @throws scoop.window.WindowException If the native operation fails or the window, menu, or session
+ *   is unavailable.
  */
 public fun Window.requestHapticFeedback(
     pattern: HapticFeedbackPattern = HapticFeedbackPattern.Generic

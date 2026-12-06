@@ -7,27 +7,41 @@ public enum Event {
     /**
      * A decoded key event with modifiers, event kind, and additional state.
      */
-    Key(val event: KeyEvent),
-        /**
+    Key(
+        /** Parsed keyboard, mouse, or user input event. */
+        val event: KeyEvent
+    ),
+    /**
          * A decoded mouse event with position and modifiers.
          */
-        Mouse(val event: MouseEvent),
+    Mouse(
+        /** Parsed keyboard, mouse, or user input event. */
+        val event: MouseEvent
+    ),
     /**
      * The terminal reported gaining focus.
      */
     FocusGained,
-        /**
+    /**
          * The terminal reported losing focus.
          */
-        FocusLost,
-        /**
+    FocusLost,
+    /**
          * Text received between bracketed-paste boundaries.
          */
-        Paste(val text: String),
-        /**
+    Paste(
+        /** Text received from a bracketed paste sequence. */
+        val text: String
+    ),
+    /**
          * New terminal dimensions in character columns and rows.
          */
-        Resize(val columns: Long, val rows: Long)
+    Resize(
+        /** Terminal width in display cells. */
+        val columns: Long,
+        /** Terminal height in display cells. */
+        val rows: Long
+    )
 }
 
 /**
@@ -45,7 +59,8 @@ public enum MouseButton {
     /**
      * The middle mouse button.
      */
-    Middle }
+    Middle
+}
 
 /**
  * Button transitions, drag/motion, and wheel directions reported by the terminal mouse protocol.
@@ -54,42 +69,57 @@ public enum MouseEventKind {
     /**
      * A button was pressed.
      */
-    Down(val button: MouseButton),
-        /**
+    Down(
+        /** Mouse button pressed, released, or dragged. */
+        val button: MouseButton
+    ),
+    /**
          * A button was released.
          */
-        Up(val button: MouseButton),
-        /**
+    Up(
+        /** Mouse button pressed, released, or dragged. */
+        val button: MouseButton
+    ),
+    /**
          * The pointer moved while the specified button was held.
          */
-        Drag(val button: MouseButton),
+    Drag(
+        /** Mouse button pressed, released, or dragged. */
+        val button: MouseButton
+    ),
     /**
      * The pointer moved with no reported drag.
      */
     Moved,
-        /**
+    /**
          * The wheel scrolled upward.
          */
-        ScrollUp,
-        /**
+    ScrollUp,
+    /**
          * The wheel scrolled downward.
          */
-        ScrollDown,
-        /**
+    ScrollDown,
+    /**
          * The wheel scrolled left.
          */
-        ScrollLeft,
-        /**
+    ScrollLeft,
+    /**
          * The wheel scrolled right.
          */
-        ScrollRight
+    ScrollRight
 }
 
 /**
  * A mouse event with zero-based cell coordinates and active key modifiers.
  */
 public struct MouseEvent(
-    val kind: MouseEventKind, val column: Long, val row: Long,
+    /** Kind of key or mouse input event. */
+    val kind: MouseEventKind,
+    /** Zero-based terminal column in display cells. */
+    val column: Long,
+    /** Zero-based terminal row in display cells. */
+    val row: Long,
+    /** Modifier keys active for this input event. */
     val modifiers: KeyModifiers = KeyModifiers()
 )
 
@@ -100,4 +130,5 @@ public class TerminalInputException public constructor(
     /**
      * The malformed-input explanation.
      */
-    public val detail: String) : Exception(Some(detail))
+    public val detail: String
+) : Exception(Some(detail))

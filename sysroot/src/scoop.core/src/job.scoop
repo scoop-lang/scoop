@@ -1,7 +1,7 @@
 /**
  * The terminal exception used for cooperative job cancellation.
  */
-public class CancellationException public constructor(): Exception(Some("task was cancelled"))
+public class CancellationException public constructor() : Exception(Some("task was cancelled"))
 
 private const val JOB_CANCELLED: Int = 1
 
@@ -31,20 +31,21 @@ public open class Job internal constructor(
     /**
      * Whether the job and its children have reached a terminal state.
      */
-    public val isCompleted: Boolean get() =
-        (status.load(MemoryOrder.Acquire) and JOB_COMPLETED) != 0
+    public val isCompleted: Boolean
+        get() = (status.load(MemoryOrder.Acquire) and JOB_COMPLETED) != 0
     /**
      * Whether cancellation has been requested for this job.
      */
-    public val isCancelled: Boolean get() =
-        (status.load(MemoryOrder.Acquire) and JOB_CANCELLED) != 0
+    public val isCancelled: Boolean
+        get() = (status.load(MemoryOrder.Acquire) and JOB_CANCELLED) != 0
 
     /**
      * Throws the job's cancellation exception when cancellation has been requested.
+     *
+     * @throws Throwable If the job has been cancelled; its saved cancellation reason is rethrown.
      */
     public fun ensureActive() {
-        if ((status.load(MemoryOrder.Acquire) and JOB_CANCELLED) != 0)
-            throw cancellation!!
+        if ((status.load(MemoryOrder.Acquire) and JOB_CANCELLED) != 0) throw cancellation!!
     }
 
     /**
@@ -64,10 +65,8 @@ public open class Job internal constructor(
         if (callNow) {
             try {
                 listener.fire()
-            }
-            catch (error: Throwable) {
-                if (!tracked)
-                    throw error
+            } catch (error: Throwable) {
+                if (!tracked) throw error
                 requestCancellation(Some(error))
             } finally {
                 if (tracked) {
@@ -85,8 +84,7 @@ public open class Job internal constructor(
         Boolean
     ) {
         if (!coroutineAbsent(cancellation)) {
-            if (!completed)
-                cancelling += 1
+            if (!completed) cancelling += 1
             return (
                 CoroutineRegistration(cancellationListeners, { handler(cancellationReason()) }),
                 true,
@@ -94,8 +92,10 @@ public open class Job internal constructor(
             )
         }
         if (completed) {
-            val entry =
-                CoroutineRegistration(cancellationListeners, { handler(cancellationReason()) })
+            val entry = CoroutineRegistration(
+                cancellationListeners,
+                { handler(cancellationReason()) }
+            )
             entry.takeActionLocked()
             return (entry, false, false)
         }
@@ -106,24 +106,22 @@ public open class Job internal constructor(
     private fun cancellationReason(): CancellationException = lock.withLock { cancellation!! }
 
     internal fun attach(child: Job) {
-        val cancelChild =
-            lock.withLock {
-                if (bodyEnded)
-                    throw IllegalStateException(Some("coroutine scope is closed"))
-                if (coroutineAbsent(children))
-                    children = Some(ArrayList<Job>())
+        val cancelChild = lock
+            .withLock {
+                if (bodyEnded) throw IllegalStateException(Some("coroutine scope is closed"))
+                if (coroutineAbsent(children)) children = Some(ArrayList<Job>())
                 children!!.add(child)
                 !coroutineAbsent(cancellation)
             }
-        if (cancelChild)
-            child.cancel()
+        if (cancelChild) child.cancel()
     }
 
     private fun removeChild(child: Job) {
-        val done =
-            lock.withLock {
+        val done = lock
+            .withLock {
                 when (children) {
                     case None -> {}
+
                     case Some(val values) -> {
                         var index = 0L
                         while (index < values.size) {
@@ -142,18 +140,19 @@ public open class Job internal constructor(
 
     internal fun finishBody(error: Throwable?) {
         if (coroutineAbsent(error)) {
-            val done =
-                lock.withLock {
+            val done = lock
+                .withLock {
                     bodyEnded = true
                     completeLocked()
                 }
             publishCompletion(done)
             return
         }
-        lock.withLock {
-            bodyEnded = true;
-            cancelling += 1
-        }
+        lock
+            .withLock {
+                bodyEnded = true;
+                cancelling += 1
+            }
         try {
             when (error) {
                 case Some(val reason) -> requestCancellation(Some(reason))
@@ -166,10 +165,9 @@ public open class Job internal constructor(
     }
 
     private fun requestCancellation(error: Throwable?) {
-        val dispatch: CoroutineCancellation? =
-            lock.withLock {
-                if (completed)
-                    return@withLock None
+        val dispatch: CoroutineCancellation? = lock
+            .withLock {
+                if (completed) return@withLock None
                 var propagate: Throwable? = None
                 when (error) {
                     case Some(val reason) -> {
@@ -178,6 +176,7 @@ public open class Job internal constructor(
                             propagate = Some(reason)
                         }
                     }
+
                     case None -> {}
                 }
                 if (coroutineAbsent(cancellation)) {
@@ -199,16 +198,18 @@ public open class Job internal constructor(
             }
         when (dispatch) {
             case None -> return
+
             case Some(val batch) -> {
                 try {
                     when (batch.failure) {
                         case Some(val reason) -> {
                             when (batch.parent) {
-                                case Some(val owner) -> if (propagatesFailure)
-                                    owner.requestCancellation(Some(reason))
+                                case Some(val owner) ->
+                                    if (propagatesFailure) owner.requestCancellation(Some(reason))
                                 case None -> {}
                             }
                         }
+
                         case None -> {}
                     }
                     for (child in batch.children)
@@ -217,8 +218,7 @@ public open class Job internal constructor(
                         for (listener in batch.listeners!!) {
                             try {
                                 listener.fire()
-                            }
-                            catch (reason: Throwable) {
+                            } catch (reason: Throwable) {
                                 requestCancellation(Some(reason))
                             }
                         }
@@ -235,10 +235,8 @@ public open class Job internal constructor(
     }
 
     private fun completeLocked(): CoroutineCompletion? {
-        if (completed || !bodyEnded || cancelling != 0)
-            return None
-        if (!coroutineAbsent(children) && children!!.size != 0L)
-            return None
+        if (completed || !bodyEnded || cancelling != 0) return None
+        if (!coroutineAbsent(children) && children!!.size != 0L) return None
         val owner = parent
         parent = None
         cancellationListeners.clearLocked()
@@ -250,6 +248,7 @@ public open class Job internal constructor(
     private fun publishCompletion(batch: CoroutineCompletion?) {
         when (batch) {
             case None -> {}
+
             case Some(val done) -> {
                 try {
                     when (done.parent) {
@@ -264,24 +263,21 @@ public open class Job internal constructor(
     }
 
     internal fun onCompletion(action: () -> Unit): Disposable {
-        val(listener, ready) =
-            lock.withLock {
+        val(listener, ready) = lock
+            .withLock {
                 if (completed)
                     (CoroutineRegistration(completionListeners, action), true)
                 else
                     (completionListeners.addLocked(action), false)
             }
-        if (ready)
-            listener.fire()
+        if (ready) listener.fire()
         return listener
     }
 
-    internal fun finalFailure(): Throwable? =
-        lock.withLock {
-            if (!completed)
-                throw IllegalStateException(Some("task has not completed"))
-            if (!coroutineAbsent(failure))
-                return@withLock failure
+    internal fun finalFailure(): Throwable? = lock
+        .withLock {
+            if (!completed) throw IllegalStateException(Some("task has not completed"))
+            if (!coroutineAbsent(failure)) return@withLock failure
             when (cancellation) {
                 case Some(val reason) -> Some(reason)
                 case None -> None
@@ -289,18 +285,19 @@ public open class Job internal constructor(
         }
 
     internal suspend fun joinUncancelled() {
-        if (isCompleted)
-            return
+        if (isCompleted) return
         suspendCoroutine<Unit> { continuation -> onCompletion { continuation.resume(Unit) } }
     }
 
     /**
      * Suspends until this job completes, including its children. Joining does not retrieve a
      * deferred result.
+     *
+     * @throws Throwable If the joining job has been cancelled; the target job's own failure is not
+     *   rethrown by join.
      */
     public suspend fun join() {
-        suspendCancellableCoroutine<Unit> {
-            continuation ->
+        suspendCancellableCoroutine<Unit> { continuation ->
             val listener = onCompletion { continuation.tryResume(Unit) }
             continuation.invokeOnCancellation { _ -> listener.dispose() }
         }

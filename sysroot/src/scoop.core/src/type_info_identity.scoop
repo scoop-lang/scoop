@@ -2,7 +2,10 @@
  * The identity of one nominal declaration. The stored identity is opaque; display names are not
  * substitutes for it.
  */
-public struct NominalRef(val identity: String) : Equals<NominalRef> {
+public struct NominalRef(
+    /** Stable identity used to distinguish this declaration from other declarations. */
+    val identity: String
+) : Equals<NominalRef> {
     /**
      * Compares the represented declaration identities.
      */
@@ -13,7 +16,10 @@ public struct NominalRef(val identity: String) : Equals<NominalRef> {
  * The identity of one field declaration. The stored identity is opaque; display names are not
  * substitutes for it.
  */
-public struct FieldRef(val identity: String) : Equals<FieldRef> {
+public struct FieldRef(
+    /** Stable identity used to distinguish this declaration from other declarations. */
+    val identity: String
+) : Equals<FieldRef> {
     /**
      * Compares the represented declaration identities.
      */
@@ -24,7 +30,10 @@ public struct FieldRef(val identity: String) : Equals<FieldRef> {
  * The identity of one property declaration. The stored identity is opaque; display names are not
  * substitutes for it.
  */
-public struct PropertyRef(val identity: String) : Equals<PropertyRef> {
+public struct PropertyRef(
+    /** Stable identity used to distinguish this declaration from other declarations. */
+    val identity: String
+) : Equals<PropertyRef> {
     /**
      * Compares the represented declaration identities.
      */
@@ -35,7 +44,10 @@ public struct PropertyRef(val identity: String) : Equals<PropertyRef> {
  * The identity of one accessor declaration. The stored identity is opaque; display names are not
  * substitutes for it.
  */
-public struct AccessorRef(val identity: String) : Equals<AccessorRef> {
+public struct AccessorRef(
+    /** Stable identity used to distinguish this declaration from other declarations. */
+    val identity: String
+) : Equals<AccessorRef> {
     /**
      * Compares the represented declaration identities.
      */
@@ -46,7 +58,10 @@ public struct AccessorRef(val identity: String) : Equals<AccessorRef> {
  * The identity of one variant declaration. The stored identity is opaque; display names are not
  * substitutes for it.
  */
-public struct VariantRef(val identity: String) : Equals<VariantRef> {
+public struct VariantRef(
+    /** Stable identity used to distinguish this declaration from other declarations. */
+    val identity: String
+) : Equals<VariantRef> {
     /**
      * Compares the represented declaration identities.
      */
@@ -57,7 +72,10 @@ public struct VariantRef(val identity: String) : Equals<VariantRef> {
  * The identity of one constructor declaration. The stored identity is opaque; display names are
  * not substitutes for it.
  */
-public struct ConstructorRef(val identity: String) : Equals<ConstructorRef> {
+public struct ConstructorRef(
+    /** Stable identity used to distinguish this declaration from other declarations. */
+    val identity: String
+) : Equals<ConstructorRef> {
     /**
      * Compares the represented declaration identities.
      */
@@ -68,7 +86,10 @@ public struct ConstructorRef(val identity: String) : Equals<ConstructorRef> {
  * The identity of one parameter declaration. The stored identity is opaque; display names are not
  * substitutes for it.
  */
-public struct ParameterRef(val identity: String) : Equals<ParameterRef> {
+public struct ParameterRef(
+    /** Stable identity used to distinguish this declaration from other declarations. */
+    val identity: String
+) : Equals<ParameterRef> {
     /**
      * Compares the represented declaration identities.
      */

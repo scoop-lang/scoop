@@ -99,6 +99,7 @@ private fun canonicalOrder(values: ArrayList<CanonicalScalar>) {
     }
 }
 
+/** Composes Hangul syllables directly, then searches the generated canonical composition pairs for other scalars. */
 private fun composeCanonical(starter: Char, following: Char): Char? {
     val first = starter.code
     val second = following.code

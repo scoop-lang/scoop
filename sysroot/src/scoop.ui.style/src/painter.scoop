@@ -30,6 +30,7 @@ public class StylePainter public constructor() : Closeable {
     private val geometry = DecorationGeometry()
     private val glassFilters = GlassFilterCache()
     private var surfaceLayer: PreparedSurfaceLayer? = None
+    /** Whether this resource has been closed. */
     public val isClosed: Boolean get() = closed
 
     private fun checkOpen() {
@@ -42,6 +43,7 @@ public class StylePainter public constructor() : Closeable {
             throw IllegalStateException(Some("style painter requires its owner thread"))
     }
 
+    /** Adds this element's current drawing and input areas to the scene. */
     public fun scene(context: SceneContext, style: Style, content: (SceneContext) -> Unit) {
         scene(context, style, None, content)
     }
@@ -54,6 +56,7 @@ public class StylePainter public constructor() : Closeable {
     ) {
         scene(context, sceneBounds(context), style, backdrop, content)
     }
+    /** Adds this element's current drawing and input areas to the scene. */
     public fun scene(
         context: SceneContext,
         bounds: Rect,
@@ -62,6 +65,7 @@ public class StylePainter public constructor() : Closeable {
     ) {
         scene(context, bounds, style, None, content)
     }
+    /** Adds this element's current drawing and input areas to the scene. */
     public fun scene(
         context: SceneContext,
         bounds: Rect,
@@ -148,6 +152,7 @@ public class StylePainter public constructor() : Closeable {
                     }
         }
     }
+    /** Paints this component using the current theme and resolved style. */
     public fun paint(
         canvas: Canvas,
         bounds: Rect,
@@ -157,6 +162,12 @@ public class StylePainter public constructor() : Closeable {
     ) {
         paint(canvas, bounds, style, None, direction, content)
     }
+    /**
+     * Paints this component using the current theme and resolved style.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun paint(
         canvas: Canvas,
         bounds: Rect,
@@ -355,6 +366,11 @@ public class StylePainter public constructor() : Closeable {
             }
     }
 
+    /**
+     * Releases this resource. Repeated calls after release have no effect.
+     *
+     * @throws IllegalStateException If style painter has an active draw.
+     */
     public override fun close() {
         checkThread()
         if (painting) throw IllegalStateException(Some("style painter has an active draw"))

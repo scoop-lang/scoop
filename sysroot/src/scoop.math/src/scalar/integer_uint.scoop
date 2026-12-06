@@ -6,27 +6,44 @@ public fun min(a: UInt, b: UInt): UInt = if (a <= b) a else b
 /** Returns the larger value. */
 public fun max(a: UInt, b: UInt): UInt = if (a >= b) a else b
 
-/** Clamps to inclusive bounds; reversed bounds throw IllegalArgumentException. */
+/**
+ * Clamps to inclusive bounds; reversed bounds throw IllegalArgumentException.
+ *
+ * @throws IllegalArgumentException Clamps to inclusive bounds; reversed bounds throw
+ *   IllegalArgumentException.
+ */
 public fun clamp(value: UInt, min: UInt, max: UInt): UInt {
     if (min > max) throw IllegalArgumentException(Some("reversed math bounds"))
     return if (value < min) min else if (value > max) max else value
 }
 
-/** Computes the exact result, throwing ArithmeticException on overflow. */
+/**
+ * Computes the exact result, throwing ArithmeticException on overflow.
+ *
+ * @throws ArithmeticException Computes the exact result, throwing ArithmeticException on overflow.
+ */
 public fun addExact(a: UInt, b: UInt): UInt {
     val result = a + b
     if (result < a) mathOverflow()
     return result
 }
 
-/** Computes the exact result, throwing ArithmeticException on overflow. */
+/**
+ * Computes the exact result, throwing ArithmeticException on overflow.
+ *
+ * @throws ArithmeticException Computes the exact result, throwing ArithmeticException on overflow.
+ */
 public fun subtractExact(a: UInt, b: UInt): UInt {
     val result = a - b
     if (a < b) mathOverflow()
     return result
 }
 
-/** Multiplies exactly, throwing ArithmeticException on overflow. */
+/**
+ * Multiplies exactly, throwing ArithmeticException on overflow.
+ *
+ * @throws ArithmeticException Multiplies exactly, throwing ArithmeticException on overflow.
+ */
 public fun multiplyExact(a: UInt, b: UInt): UInt {
     if (b == 0u) return 0u
     if (a > UInt.MAX_VALUE / b) mathOverflow()
@@ -40,7 +57,12 @@ public fun incrementExact(value: UInt): UInt = addExact(value, 1u)
 /** Subtracts one with overflow checking. */
 public fun decrementExact(value: UInt): UInt = subtractExact(value, 1u)
 
-/** Raises to a nonnegative power with overflow checking; zero to zero is one. */
+/**
+ * Raises to a nonnegative power with overflow checking; zero to zero is one.
+ *
+ * @throws ArithmeticException If the calculated value or required size is outside the supported
+ *   numeric range.
+ */
 public fun powExact(value: UInt, exponent: Long): UInt {
     if (exponent < 0L) throw ArithmeticException()
     var result: UInt = 1u

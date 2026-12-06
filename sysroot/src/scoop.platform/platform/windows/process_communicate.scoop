@@ -19,35 +19,36 @@ internal class ProcessPipeState internal constructor(
     internal val stopping = AtomicBoolean(false)
     private var completed = 0L
     private var failure: Throwable? = None
-    private val failed: Boolean get() =
-        when (failure) {
+    private val failed: Boolean
+        get() = when (failure) {
             case Some(_) -> true
             case None -> false
         }
 
     internal fun complete(error: Throwable?) {
-        mutex.withLock {
-            when (error) {
-                case Some(val value) -> failure = Some(combineProcessFailure(failure, value))
-                case None -> {}
+        mutex
+            .withLock {
+                when (error) {
+                    case Some(val value) -> failure = Some(combineProcessFailure(failure, value))
+                    case None -> {}
+                }
+                completed += 1L
+                changed.signal()
             }
-            completed += 1L
-            changed.signal()
-        }
     }
 
     internal fun failures(): Throwable? = mutex.withLock { failure }
     internal fun hasFailure(): Boolean = mutex.withLock { failed }
 
-    internal fun await(count: Long, deadline: ProcessDeadline?): ProcessPipeCompletion =
-        mutex.withLock {
+    internal fun await(count: Long, deadline: ProcessDeadline?): ProcessPipeCompletion = mutex
+        .withLock {
             while (completed < count && !failed) {
                 when (deadline) {
                     case None -> changed.await()
+
                     case Some(val limit) -> {
                         val milliseconds = limit.milliseconds()
-                        if (milliseconds == 0)
-                            return@withLock ProcessPipeCompletion.TimedOut
+                        if (milliseconds == 0) return@withLock ProcessPipeCompletion.TimedOut
                         changed.await(Duration.milliseconds(milliseconds.toLong()))
                     }
                 }
@@ -59,33 +60,34 @@ internal class ProcessPipeState internal constructor(
         }
 }
 
-private class ProcessPipes(input: PipeSink?, output: PipeSource?, error: PipeSource?): Closeable {
+private class ProcessPipes(input: PipeSink?, output: PipeSource?, error: PipeSource?) : Closeable {
     private val files: Array<File?> = [input?.file, output?.file, error?.file]
 
     fun transfer(bytes: Array<Byte>?, deadline: ProcessDeadline?, abort: () -> Unit): (
         Array<Byte>,
         Array<Byte>
-    ) =
-        use {
-            Mutex().use {
-                mutex -> ConditionVariable(mutex).use conditionScope@{
-                    changed ->
-                    val state = ProcessPipeState(mutex, changed)
-                    val input = files[0L].map { ProcessPipeWorker(it, Some(bytes ?: []), state) }
-                    val output = files[1L].map { ProcessPipeWorker(it, None, state) }
-                    val error = files[2L].map { ProcessPipeWorker(it, None, state) }
-                    val workers = ArrayList<ProcessPipeWorker>()
-                    for (worker in [input, output, error]) {
-                        when (worker) {
-                            case Some(val value) -> workers.add(value)
-                            case None -> {}
+    ) = use {
+        Mutex()
+            .use { mutex ->
+                ConditionVariable(mutex)
+                    .use conditionScope@{ changed ->
+                        val state = ProcessPipeState(mutex, changed)
+                        val input = files[0L]
+                            .map { ProcessPipeWorker(it, Some(bytes ?: []), state) }
+                        val output = files[1L].map { ProcessPipeWorker(it, None, state) }
+                        val error = files[2L].map { ProcessPipeWorker(it, None, state) }
+                        val workers = ArrayList<ProcessPipeWorker>()
+                        for (worker in [input, output, error]) {
+                            when (worker) {
+                                case Some(val value) -> workers.add(value)
+                                case None -> {}
+                            }
                         }
+                        run(workers, output, error, state, deadline, abort)
+                        return@conditionScope (output?.bytes() ?: [], error?.bytes() ?: [])
                     }
-                    run(workers, output, error, state, deadline, abort)
-                    return@conditionScope (output?.bytes() ?: [], error?.bytes() ?: [])
-                }
             }
-        }
+    }
 
     private fun run(
         workers: List<ProcessPipeWorker>,
@@ -156,6 +158,7 @@ private class ProcessPipes(input: PipeSink?, output: PipeSource?, error: PipeSou
         }
     }
 
+    /** Releases this attachment or native resource once; repeated calls have no effect. */
     public override fun close() {
         var failure: Throwable? = None
         for (file in files) {

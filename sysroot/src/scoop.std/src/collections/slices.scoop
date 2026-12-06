@@ -6,6 +6,8 @@ internal fun requireCollectionCount(count: Long) {
 
 /**
  * Copies at most the first nonnegative count of elements into a list.
+ *
+ * @throws IllegalArgumentException If count is negative.
  */
 public fun <T> Iterable<T>.take(count: Long): List<T> {
     requireCollectionCount(count)
@@ -25,6 +27,8 @@ public fun <T> Iterable<T>.take(count: Long): List<T> {
 
 /**
  * Skips the first nonnegative count and copies the remainder into a list.
+ *
+ * @throws IllegalArgumentException If count is negative.
  */
 public fun <T> Iterable<T>.drop(count: Long): List<T> {
     requireCollectionCount(count)

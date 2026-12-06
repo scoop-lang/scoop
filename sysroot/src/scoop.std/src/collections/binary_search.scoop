@@ -6,12 +6,19 @@ import scoop.comparisons.naturalOrder
 /**
  * Searches a range sorted by the same ordering. The range is fromIndex inclusive to toIndex
  * exclusive; absence returns -(insertionIndex + 1).
+ *
+ * @throws IllegalArgumentException If fromIndex is greater than toIndex.
+ * @throws IndexOutOfBoundsException If the requested index or range is outside the input.
  */
 public fun <T> List<T>.binarySearch(
-    element: T, comparator: Comparator<T>, fromIndex: Long = 0L, toIndex: Long = this.size
+    element: T,
+    comparator: Comparator<T>,
+    fromIndex: Long = 0L,
+    toIndex: Long = this.size
 ): Long {
     if (fromIndex > toIndex) throw IllegalArgumentException(Some("reversed search range"))
-    if (fromIndex < 0L || toIndex > size || fromIndex > size || toIndex < 0L) throw IndexOutOfBoundsException()
+    if (fromIndex < 0L || toIndex > size || fromIndex > size || toIndex < 0L)
+        throw IndexOutOfBoundsException()
     var low = fromIndex
     var high = toIndex
     while (low < high) {
@@ -28,5 +35,7 @@ public fun <T> List<T>.binarySearch(
  * exclusive; absence returns -(insertionIndex + 1).
  */
 public fun <T : Compare<T>> List<T>.binarySearch(
-    element: T, fromIndex: Long = 0L, toIndex: Long = this.size
+    element: T,
+    fromIndex: Long = 0L,
+    toIndex: Long = this.size
 ): Long = binarySearch<T>(element, naturalOrder<T>(), fromIndex, toIndex)

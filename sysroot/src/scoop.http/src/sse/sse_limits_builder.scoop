@@ -1,5 +1,10 @@
 package scoop.http
 
+/**
+ * Copies these values, applies configure, and returns the result.
+ *
+ * @throws Throwable If configure throws.
+ */
 public fun SseLimits.copy(configure: SseLimitsBuilder.() -> Unit = {}): SseLimits {
     val builder = SseLimitsBuilder()
     builder.maxLineBytes = this.maxLineBytes
@@ -8,8 +13,11 @@ public fun SseLimits.copy(configure: SseLimitsBuilder.() -> Unit = {}): SseLimit
     return builder.snapshot()
 }
 
+/** Mutable settings used to create or copy [SseLimits]. */
 public class SseLimitsBuilder internal constructor() {
+    /** The maximum byte length of a single event-stream line. */
     public var maxLineBytes: Long = 65536L
+    /** The maximum accumulated event-data byte count. */
     public var maxEventBytes: Long = 1048576L
     internal fun snapshot(): SseLimits = SseLimits(maxLineBytes, maxEventBytes)
 }

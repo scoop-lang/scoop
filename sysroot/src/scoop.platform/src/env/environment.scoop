@@ -10,32 +10,36 @@ import scoop.platform.system.OsString
  * Returns an independent value snapshot, distinguishing absence from an empty string.
  * Names and values retain the operating system's native encoding.
  */
-public fun environmentVariable(name: String): OsString? =
-    environmentVariable(OsString.fromString(name))
+public fun environmentVariable(name: String): OsString? = environmentVariable(
+    OsString.fromString(name)
+)
 
 /**
  * Returns an independent value snapshot, distinguishing absence from an empty string.
  * Windows name lookup follows the system's case-insensitive rules.
+ *
+ * @throws IllegalArgumentException If environment name is invalid.
  */
 public fun environmentVariable(name: OsString): OsString? {
     val bytes = name.toByteArray()
-    if (bytes.size == 0L)
-        throw IllegalArgumentException(Some("empty environment name"))
+    if (bytes.size == 0L) throw IllegalArgumentException(Some("empty environment name"))
     for (byte in bytes) {
         if (byte == 0 || byte == 61)
             throw IllegalArgumentException(Some("invalid environment name"))
     }
     @Unsafe
     {
-        return name.withPlatformString {
-            pointer -> @Unsafe
-            {
-                return@withPlatformString nativeEnvironmentValue(pointer).takeOptionalString(
-                    "environment variable",
-                    Some(name)
-                )
+        return name
+            .withPlatformString { pointer ->
+                @Unsafe
+                {
+                    return@withPlatformString nativeEnvironmentValue(pointer)
+                        .takeOptionalString(
+                            "environment variable",
+                            Some(name)
+                        )
+                }
             }
-        }
     }
 }
 
@@ -60,10 +64,9 @@ public fun environment(): Map<OsString, OsString> {
                 val first = start
                 val split = separator
                 val name = OsString.fromByteArray(Array<Byte>(split - first) { bytes[first + it] })
-                val value =
-                    OsString.fromByteArray(Array<Byte>(end - split - 1L) { bytes[split + 1L + it] })
-                if (!result.containsKey(name))
-                    result.put(name, value)
+                val value = OsString
+                    .fromByteArray(Array<Byte>(end - split - 1L) { bytes[split + 1L + it] })
+                if (!result.containsKey(name)) result.put(name, value)
             }
             start = end + 1L
         }

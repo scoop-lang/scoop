@@ -10,11 +10,15 @@ public enum Socks5Address {
     /**
      * An already resolved IP endpoint.
      */
-    Ip(SocketAddress),
+    Ip(/** IP address and port used for this endpoint. */ SocketAddress),
     /**
      * A domain name and network port, available for proxy-side resolution.
      */
-    Domain(String, Int) }
+    Domain(
+        /** Domain name sent to the SOCKS proxy. */ String, /** Port number or native descriptor stored by this variant. */ Int
+    )
+}
+
 /**
  * Chooses which side resolves a SOCKS5 domain destination.
  */
@@ -26,7 +30,9 @@ public enum Socks5Resolution {
     /**
      * Send the domain to the proxy for resolution.
      */
-    Proxy }
+    Proxy
+}
+
 /**
  * The SOCKS5 negotiation phase responsible for a failure.
  */
@@ -42,7 +48,8 @@ public enum Socks5Phase {
     /**
      * The CONNECT request and proxy reply.
      */
-    Connect }
+    Connect
+}
 
 /**
  * Copied username and password bytes for SOCKS5 username/password authentication.

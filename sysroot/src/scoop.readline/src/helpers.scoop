@@ -3,64 +3,115 @@ package scoop.readline
 import scoop.readline.history.*
 
 /** History view passed to extension callbacks. */
-public struct Context(val history: History, val historyIndex: Long)
+public struct Context(
+    /** History backend used by the editor and its callbacks. */
+    val history: History,
+    /** History position; history.size identifies the current unsaved input. */
+    val historyIndex: Long
+)
+
 /** Completion display text and the exact text inserted into the buffer. */
-public struct Candidate(val display: String, val replacement: String)
+public struct Candidate(
+    /** Text displayed for this completion candidate or hint. */
+    val display: String,
+    /** Exact text inserted when this candidate is accepted. */
+    val replacement: String
+)
+
 /** Replaces [start, cursor) with a selected candidate. Positions are scalar indices. */
-public struct Completions(val start: Long, val candidates: Array<Candidate>)
+public struct Completions(
+    /** Inclusive Unicode code point index replaced by the selected completion. */
+    val start: Long,
+    /** Completion candidates in display order. */
+    val candidates: Array<Candidate>
+)
 
 /** Supplies completion candidates for the current input. */
 public interface Completer {
+    /** Returns replacement candidates for the current line and Unicode code point cursor position. */
     public fun complete(line: String, cursor: Long, context: Context): Completions
 }
 
 /** A visible suggestion with an optional independently accepted suffix. */
-public struct Hint(val display: String, val completion: String?)
+public struct Hint(
+    /** Text displayed for this completion candidate or hint. */
+    val display: String,
+    /** Optional suffix inserted when the hint is accepted. */
+    val completion: String?
+)
+
 /** Supplies suggestions without changing the input. */
 public interface Hinter {
+    /** Returns a visible suggestion for the current input, or None. */
     public fun hint(line: String, cursor: Long, context: Context): Hint?
 }
 
 /** ANSI styling must preserve the original visible text and width. */
 public interface Highlighter {
+    /** Returns styled input while preserving its visible text and width. */
     public fun highlight(line: String, cursor: Long): String = line
+    /** Returns styled prompt text while preserving its visible text and width. */
     public fun highlightPrompt(prompt: String): String = prompt
+    /** Returns styled hint text while preserving its visible text and width. */
     public fun highlightHint(hint: String): String = hint
+    /** Returns styled completion display text while preserving its visible text and width. */
     public fun highlightCandidate(candidate: String): String = candidate
 }
 
 /** Determines whether Enter accepts, rejects, or continues a multiline input. */
 public enum ValidationResult {
-    Valid(val message: String? = None),
-    Invalid(val message: String? = None),
+    /** Input may be accepted, with an optional validation message. */
+    Valid(
+        /** Optional message displayed by validation or editing feedback. */
+        val message: String? = None
+    ),
+    /** Input may not be accepted, with an optional validation message. */
+    Invalid(
+        /** Optional message displayed by validation or editing feedback. */
+        val message: String? = None
+    ),
+    /** Input requires more text before it can be accepted. */
     Incomplete
 }
 
 /** Input validation invoked on acceptance. */
 public interface Validator {
+    /** Returns whether the input is valid, invalid, or incomplete. */
     public fun validate(input: String): ValidationResult
 }
 
 /** Default completion provider with no candidates. */
 public object NoCompleter : Completer {
-    public override fun complete(line: String, cursor: Long, context: Context): Completions = Completions(cursor, [])
+    /** Returns replacement candidates for the current line and Unicode code point cursor position. */
+    public override fun complete(line: String, cursor: Long, context: Context): Completions =
+        Completions(cursor, [])
 }
+
 /** Default hint provider. */
 public object NoHinter : Hinter {
+    /** Returns a visible suggestion for the current input, or None. */
     public override fun hint(line: String, cursor: Long, context: Context): Hint? = None
 }
+
 /** Default identity highlighter. */
 public object PlainHighlighter : Highlighter
+
 /** Default validator accepting any input. */
 public object AcceptAll : Validator {
+    /** Returns whether the input is valid, invalid, or incomplete. */
     public override fun validate(input: String): ValidationResult = ValidationResult.Valid()
 }
 
 /** Suggests the newest matching history suffix when the cursor is at the end. */
 public class HistoryHinter public constructor() : Hinter {
+    /** Returns a visible suggestion for the current input, or None. */
     public override fun hint(line: String, cursor: Long, context: Context): Hint? {
-        if (line.byteLength == 0L || cursor != line.charLength || context.history.isEmpty) return None
-        val start = if (context.historyIndex == context.history.size) context.historyIndex - 1L else context.historyIndex
+        if (line.byteLength == 0L || cursor != line.charLength || context.history.isEmpty)
+            return None
+        val start = if (context.historyIndex == context.history.size)
+            context.historyIndex - 1L
+        else
+            context.historyIndex
         val found = context.history.startsWith(line, start, SearchDirection.Reverse)
         if (found == None) return None
         val entry = found!!.entry

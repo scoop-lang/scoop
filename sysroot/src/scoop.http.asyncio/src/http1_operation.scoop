@@ -11,6 +11,7 @@ internal struct H1Operation<P>(
     val cancellation: Disposable
 )
 
+/** Claims one I/O direction while holding the state lock, then registers cancellation against the job that owns the operation. */
 internal fun <P> beginH1Operation(
     state: H1State,
     reading: Boolean,
@@ -19,42 +20,27 @@ internal fun <P> beginH1Operation(
 ): H1Operation<P> {
     val job = httpJob(state.loop, true)
     httpIdleLimit(idle)
-    val prepared =
-        state.lock.withLock {
+    val prepared = state
+        .lock
+        .withLock {
             h1Open(state)
-            if (
-                if (reading)
-                    state.readBusy
-                else
-                    state.writeBusy
-            )
+            if (if (reading) state.readBusy else state.writeBusy)
                 throw IllegalStateException(Some("HTTP/1 direction is busy"))
             val value = prepare()
             if (present(idle)) {
-                val previous =
-                    if (reading)
-                        state.readIdle
-                    else
-                        state.writeIdle
+                val previous = if (reading) state.readIdle else state.writeIdle
                 if (present(previous))
                     previous!!.limit = idle
                 else {
                     val clock = Some(H1Idle(reading, idle!!))
-                    if (reading)
-                        state.readIdle = clock
-                    else
-                        state.writeIdle = clock
+                    if (reading) state.readIdle = clock else state.writeIdle = clock
                 }
             }
-            if (reading)
-                state.readBusy = true
-            else
-                state.writeBusy = true
+            if (reading) state.readBusy = true else state.writeBusy = true
             value
         }
-    val listener =
-        job.invokeOnCancellation {
-            error ->
+    val listener = job
+        .invokeOnCancellation { error ->
             state.lock.withLock { terminateH1(state, error) }
             driveH1Close(state)
         }
@@ -62,8 +48,7 @@ internal fun <P> beginH1Operation(
 }
 
 private fun h1ClosedFailure(error: Throwable, selected: Throwable): Throwable {
-    if (error is IoClosedException)
-        return selected
+    if (error is IoClosedException) return selected
     if (error is ResourceUseException) {
         val primary = h1ClosedFailure(error.primaryFailure, selected)
         if (primary !== error.primaryFailure)
@@ -77,8 +62,7 @@ internal fun <P> endH1Operation(operation: H1Operation<P>) {
     val state = operation.state
     val reading = operation.reading
     val closing = state.lock.withLock { finishH1OperationLocked(state, reading) }
-    if (closing)
-        driveH1Close(state)
+    if (closing) driveH1Close(state)
 }
 
 private fun finishH1OperationLocked(state: H1State, reading: Boolean): Boolean {
@@ -95,24 +79,18 @@ private fun finishH1OperationLocked(state: H1State, reading: Boolean): Boolean {
 internal suspend fun <P> failH1Operation(operation: H1Operation<P>, error: Throwable): Nothing {
     val state = operation.state
     val selected = state.lock.withLock { state.primary }
-    val failure =
-        if (present(selected))
-            h1ClosedFailure(error, selected!!)
-        else
-            error
+    val failure = if (present(selected)) h1ClosedFailure(error, selected!!) else error
     endH1Operation(operation)
     failH1Operation(state, failure)
 }
 
 internal suspend fun failH1Operation(state: H1State, primary: Throwable): Nothing {
-    val cleanup =
-        try {
-            closeH1(state);
-            state.lock.withLock { state.closeFailure }
-        }
-        catch (error: Throwable) {
-            Some(error)
-        }
+    val cleanup = try {
+        closeH1(state);
+        state.lock.withLock { state.closeFailure }
+    } catch (error: Throwable) {
+        Some(error)
+    }
     when (cleanup) {
         case Some(val error) -> throw ResourceUseException(primary, error)
         case None -> throw primary

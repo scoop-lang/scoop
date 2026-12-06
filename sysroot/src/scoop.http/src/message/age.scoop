@@ -11,7 +11,8 @@ public class HttpAge private constructor(
     /**
      * The original parsed field-value bytes, or None for a programmatically constructed value.
      */
-    public val originalValue: Array<Byte>?) : ToString {
+    public val originalValue: Array<Byte>?
+) : ToString {
     public constructor(seconds: Long) : this(seconds, None) {
         if (seconds < 0L) throw IllegalArgumentException(Some("negative HTTP Age"))
     }
@@ -36,6 +37,10 @@ public class HttpAge private constructor(
         /**
          * Parses the first Age value, tolerating a following comma-separated suffix and saturating
          * decimal overflow; malformed leading syntax throws HttpFieldParseException.
+         *
+         * @throws scoop.http.HttpFieldParseException Parses the first Age value, tolerating a
+         *   following comma-separated suffix and saturating decimal overflow; malformed leading syntax
+         *   throws HttpFieldParseException.
          */
         public fun parse(value: List<Byte>): HttpAge {
             val reader = HttpFieldReader("Age", value)
@@ -48,6 +53,10 @@ public class HttpAge private constructor(
         /**
          * Parses the first Age value, tolerating a following comma-separated suffix and saturating
          * decimal overflow; malformed leading syntax throws HttpFieldParseException.
+         *
+         * @throws scoop.http.HttpFieldParseException Parses the first Age value, tolerating a
+         *   following comma-separated suffix and saturating decimal overflow; malformed leading syntax
+         *   throws HttpFieldParseException.
          */
         public fun parse(value: String): HttpAge = parse(value.toByteArray())
         /**
@@ -55,8 +64,11 @@ public class HttpAge private constructor(
          * unrelated failures.
          */
         public fun parseOrNone(value: List<Byte>): HttpAge? {
-            try { return Some(parse(value)) }
-            catch (_: HttpFieldParseException) { return None }
+            try {
+                return Some(parse(value))
+            } catch (_: HttpFieldParseException) {
+                return None
+            }
         }
         /**
          * Parses the complete value, returning None for HttpFieldParseException while propagating
@@ -75,8 +87,11 @@ public class HttpAge private constructor(
          * Returns a parsed Age when present and valid, or None for absent/invalid input.
          */
         public fun parseFieldsOrNone(fields: List<HttpField>): HttpAge? {
-            try { return parseFields(fields) }
-            catch (_: HttpFieldParseException) { return None }
+            try {
+                return parseFields(fields)
+            } catch (_: HttpFieldParseException) {
+                return None
+            }
         }
     }
 }

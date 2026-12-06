@@ -23,7 +23,9 @@ public enum CompressionFormat {
     /**
      * The Zstandard frame format.
      */
-    Zstd }
+    Zstd
+}
+
 /**
  * The next action required by an incremental codec after consuming and producing the reported byte
  * counts.
@@ -40,7 +42,9 @@ public enum CompressionState {
     /**
      * The selected stream or message has reached its terminal boundary.
      */
-    Finished }
+    Finished
+}
+
 /**
  * The DEFLATE backend's match and entropy-coding strategy.
  */
@@ -64,7 +68,9 @@ public enum DeflateStrategy {
     /**
      * Fixed Huffman codes.
      */
-    Fixed }
+    Fixed
+}
+
 /**
  * The content model used by the Brotli encoder.
  */
@@ -80,7 +86,9 @@ public enum BrotliMode {
     /**
      * Font-oriented modeling.
      */
-    Font }
+    Font
+}
+
 /**
  * Controls frame/member boundaries within the selected format; Automatic does not detect the
  * format.
@@ -94,7 +102,8 @@ public enum DecompressionMode {
     /**
      * Stops at one frame or member boundary for incremental consumers.
      */
-    Single }
+    Single
+}
 
 /**
  * DEFLATE compression level, window bits, and strategy for zlib or raw DEFLATE. Invalid
@@ -105,10 +114,10 @@ public class DeflateOptions public constructor(
      * The DEFLATE compression level passed to the backend.
      */
     public val level: Int = 6,
-        /**
+    /**
          * The base-two logarithm of the DEFLATE history window size.
          */
-        public val windowBits: Int = 15,
+    public val windowBits: Int = 15,
     /**
      * The match and entropy-coding strategy used by DEFLATE.
      */
@@ -120,24 +129,31 @@ public class DeflateOptions public constructor(
  * change the uncompressed payload.
  */
 public class GzipMetadata public constructor(
-    filename: List<Byte>? = None, comment: List<Byte>? = None,
+    filename: List<Byte>? = None,
+    comment: List<Byte>? = None,
     /**
      * The header modification timestamp in unsigned Unix seconds.
      */
     public val modifiedUnixSeconds: UInt = 0U,
-        /**
+    /**
          * Whether the encoder includes a gzip header CRC.
          */
-        public val headerCrc: Boolean = false
+    public val headerCrc: Boolean = false
 ) {
     /**
      * An optional copied gzip original-filename field.
      */
-    public val filename: Array<Byte>? = when (filename) { case Some(val bytes) -> Some(bytes.toArray()); case None -> None }
+    public val filename: Array<Byte>? = when (filename) {
+        case Some(val bytes) -> Some(bytes.toArray());
+        case None -> None
+    }
     /**
      * An optional copied gzip comment field.
      */
-    public val comment: Array<Byte>? = when (comment) { case Some(val bytes) -> Some(bytes.toArray()); case None -> None }
+    public val comment: Array<Byte>? = when (comment) {
+        case Some(val bytes) -> Some(bytes.toArray());
+        case None -> None
+    }
 }
 
 /**
@@ -148,10 +164,10 @@ public class GzipOptions public constructor(
      * The DEFLATE compression level passed to the backend.
      */
     public val level: Int = 6,
-        /**
+    /**
          * The base-two logarithm of the DEFLATE history window size.
          */
-        public val windowBits: Int = 15,
+    public val windowBits: Int = 15,
     /**
      * The match and entropy-coding strategy used by DEFLATE.
      */
@@ -170,10 +186,10 @@ public class BrotliOptions public constructor(
      * The encoder's quality level, trading work for compressed size.
      */
     public val quality: Int = 5,
-        /**
+    /**
          * The base-two logarithm of the Brotli history window size.
          */
-        public val windowBits: Int = 22,
+    public val windowBits: Int = 22,
     /**
      * The content model selected for the Brotli encoder.
      */
@@ -189,10 +205,10 @@ public class ZstdOptions public constructor(
      * The zstd compression level passed to the backend.
      */
     public val level: Int = 3,
-        /**
+    /**
          * Whether the encoder emits a frame content checksum.
          */
-        public val checksum: Boolean = true,
+    public val checksum: Boolean = true,
     /**
      * An optional zstd dictionary used when constructing the encoder.
      */
@@ -207,35 +223,51 @@ public enum CompressionOptions {
      * DEFLATE inside gzip headers, trailer, and checksum. The payload supplies this format's
      * encoder settings.
      */
-    Gzip(val value: GzipOptions),
-        /**
+    Gzip(
+        /** Value stored by this result or codec option. */
+        val value: GzipOptions
+    ),
+    /**
          * DEFLATE inside a zlib wrapper. The payload supplies this format's encoder settings.
          */
-        Zlib(val value: DeflateOptions),
-        /**
+    Zlib(
+        /** Value stored by this result or codec option. */
+        val value: DeflateOptions
+    ),
+    /**
          * Raw DEFLATE without gzip or zlib framing. The payload supplies this format's encoder
          * settings.
          */
-        RawDeflate(val value: DeflateOptions),
+    RawDeflate(
+        /** Value stored by this result or codec option. */
+        val value: DeflateOptions
+    ),
     /**
      * The Brotli compressed stream format. The payload supplies this format's encoder settings.
      */
-    Brotli(val value: BrotliOptions),
-        /**
+    Brotli(
+        /** Value stored by this result or codec option. */
+        val value: BrotliOptions
+    ),
+    /**
          * The Zstandard frame format. The payload supplies this format's encoder settings.
          */
-        Zstd(val value: ZstdOptions)
+    Zstd(
+        /** Value stored by this result or codec option. */
+        val value: ZstdOptions
+    )
 
     /**
      * The wire format selected by this options variant.
      */
-    public val format: CompressionFormat get() = when (this) {
-        case Gzip(_) -> CompressionFormat.Gzip
-        case Zlib(_) -> CompressionFormat.Zlib
-        case RawDeflate(_) -> CompressionFormat.RawDeflate
-        case Brotli(_) -> CompressionFormat.Brotli
-        case Zstd(_) -> CompressionFormat.Zstd
-    }
+    public val format: CompressionFormat
+        get() = when (this) {
+            case Gzip(_) -> CompressionFormat.Gzip
+            case Zlib(_) -> CompressionFormat.Zlib
+            case RawDeflate(_) -> CompressionFormat.RawDeflate
+            case Brotli(_) -> CompressionFormat.Brotli
+            case Zstd(_) -> CompressionFormat.Zstd
+        }
 }
 
 /**
@@ -269,16 +301,37 @@ public class DecompressionOptions public constructor(
  * Actual input bytes consumed, output bytes produced, and the next required codec action for one
  * call.
  */
-public struct CompressionStep(val consumed: Long, val produced: Long, val state: CompressionState)
+public struct CompressionStep(
+    /** Number of input bytes consumed by this compression step. */
+    val consumed: Long,
+    /** Number of output bytes written by this compression step. */
+    val produced: Long,
+    /** Whether the codec needs more input, output space, or has finished. */
+    val state: CompressionState
+)
+
 /**
  * Cumulative actual input and output byte counts, not buffer capacities or requested counts.
  */
-public struct CompressionTotals(val inputBytes: Long, val outputBytes: Long)
+public struct CompressionTotals(
+    /** Total number of input bytes consumed. */
+    val inputBytes: Long,
+    /** Total number of output bytes produced. */
+    val outputBytes: Long
+)
 
 internal fun compressionFormatCode(format: CompressionFormat): Int = when (format) {
-    case Gzip -> 0; case Zlib -> 1; case RawDeflate -> 2; case Brotli -> 3; case Zstd -> 4
+    case Gzip -> 0;
+    case Zlib -> 1;
+    case RawDeflate -> 2;
+    case Brotli -> 3;
+    case Zstd -> 4
 }
 
 internal fun deflateStrategyCode(strategy: DeflateStrategy): Int = when (strategy) {
-    case Default -> 0; case Filtered -> 1; case HuffmanOnly -> 2; case Rle -> 3; case Fixed -> 4
+    case Default -> 0;
+    case Filtered -> 1;
+    case HuffmanOnly -> 2;
+    case Rle -> 3;
+    case Fixed -> 4
 }

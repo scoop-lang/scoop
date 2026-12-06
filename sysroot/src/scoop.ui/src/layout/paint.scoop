@@ -15,20 +15,46 @@ public class PaintContext internal constructor(
 ) {
     private var active = true
     private var borrowed = false
-    public val canvas: Canvas get() {
-        checkActive()
-        return target
-    }
-    public val size: Size get() {
-        checkActive()
-        return extent
-    }
-    public val time: MonotonicInstant get() {
-        checkActive()
-        observeFrameTime()
-        return sample
-    }
-    /** Draws a shared stable appearance when the final target can reproduce its pixels. */
+    /**
+     * Canvas borrowed for this paint callback; do not retain it after the callback returns.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
+    public val canvas: Canvas
+        get() {
+            checkActive()
+            return target
+        }
+    /**
+     * Size preset used to lay out this component.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
+    public val size: Size
+        get() {
+            checkActive()
+            return extent
+        }
+    /**
+     * Monotonic time associated with this sample or layout pass.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
+    public val time: MonotonicInstant
+        get() {
+            checkActive()
+            observeFrameTime()
+            return sample
+        }
+    /**
+     * Draws a shared stable appearance when the final target can reproduce its pixels.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun tryDrawSharedImage(
         key: SharedImageKey,
         bounds: Rect,
@@ -50,25 +76,28 @@ public class PaintContext internal constructor(
     }
     private fun checkActive() {
         root.checkThread()
-        if (!active)
-            throw IllegalStateException(Some("paint context has ended"))
-        if (borrowed)
-            throw IllegalStateException(Some("paint context has an active child scope"))
+        if (!active) throw IllegalStateException(Some("paint context has ended"))
+        if (borrowed) throw IllegalStateException(Some("paint context has an active child scope"))
     }
-    /** Isolates pixel operations without changing the surrounding scene geometry. */
+    /**
+     * Isolates pixel operations without changing the surrounding scene geometry.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun <T> withState(block: (PaintContext) -> T): T {
         checkActive()
         borrowed = true
         try {
-            return target.withState {
-                canvas ->
-                val child = PaintContext(root, canvas, extent, sample)
-                try {
-                    block(child)
-                } finally {
-                    child.end()
+            return target
+                .withState { canvas ->
+                    val child = PaintContext(root, canvas, extent, sample)
+                    try {
+                        block(child)
+                    } finally {
+                        child.end()
+                    }
                 }
-            }
         } finally {
             borrowed = false
         }

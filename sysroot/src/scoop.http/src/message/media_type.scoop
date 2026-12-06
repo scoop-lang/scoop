@@ -11,21 +11,30 @@ public class HttpMediaType private constructor(
      * The normalized top-level media type token.
      */
     public val type: String,
-        /**
+    /**
          * The normalized media subtype token.
          */
-        public val subtype: String,
-        /**
+    public val subtype: String,
+    /**
          * The parsed named parameters in their stored order.
          */
-        public val parameters: Array<HttpParameter>,
+    public val parameters: Array<HttpParameter>,
     /**
      * The original parsed field-value bytes, or None for a programmatically constructed value.
      */
     public val originalValue: Array<Byte>?
 ) {
-    public constructor(type: String, subtype: String, parameters: List<HttpParameter> = emptyList<HttpParameter>())
-        : this(httpNormalizedToken(type), httpNormalizedToken(subtype), uniqueHttpParameters(parameters), None) {}
+    public constructor(
+        type: String,
+        subtype: String,
+        parameters: List<HttpParameter> = emptyList<HttpParameter>()
+    )
+    : this(
+        httpNormalizedToken(type),
+        httpNormalizedToken(subtype),
+        uniqueHttpParameters(parameters),
+        None
+    ) {}
 
     /**
      * Looks up a named parameter using ASCII case val folding, returning None when absent.
@@ -46,16 +55,23 @@ public class HttpMediaType private constructor(
     public companion object {
         /**
          * Reads the Content-Type field, returning None when absent and rejecting duplicates.
+         *
+         * @throws scoop.http.HttpFieldParseException If the field value does not match the requested
+         *   HTTP field syntax.
          */
         public fun parseFields(fields: List<HttpField>): HttpMediaType? {
             val values = fields.findAll("Content-Type".toByteArray())
             if (values.size == 0L) return None
-            if (values.size > 1L) throw HttpFieldParseException("Content-Type", 0L, "Content-Type must occur once")
+            if (values.size > 1L)
+                throw HttpFieldParseException("Content-Type", 0L, "Content-Type must occur once")
             return Some(parse(values[0L].value))
         }
 
         /**
          * Parses the complete field value, throwing HttpFieldParseException for malformed syntax.
+         *
+         * @throws scoop.http.HttpFieldParseException If the value does not match this HTTP field's
+         *   syntax.
          */
         public fun parse(value: List<Byte>): HttpMediaType {
             val reader = HttpFieldReader("Content-Type", value)
@@ -68,6 +84,9 @@ public class HttpMediaType private constructor(
         }
         /**
          * Parses the complete field value, throwing HttpFieldParseException for malformed syntax.
+         *
+         * @throws scoop.http.HttpFieldParseException If the value does not match this HTTP field's
+         *   syntax.
          */
         public fun parse(value: String): HttpMediaType = parse(value.toByteArray())
         /**
@@ -75,8 +94,11 @@ public class HttpMediaType private constructor(
          * unrelated failures.
          */
         public fun parseOrNone(value: List<Byte>): HttpMediaType? {
-            try { return Some(parse(value)) }
-            catch (_: HttpFieldParseException) { return None }
+            try {
+                return Some(parse(value))
+            } catch (_: HttpFieldParseException) {
+                return None
+            }
         }
         /**
          * Parses the complete value, returning None for HttpFieldParseException while propagating

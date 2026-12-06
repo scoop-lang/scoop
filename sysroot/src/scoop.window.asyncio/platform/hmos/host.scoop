@@ -10,12 +10,21 @@ import scoop.window.WindowErrorKind
 public class HarmonyEventLoopHost @Unsafe public constructor(
     private val loop: Ptr<Unit>
 ) : EventLoopHost {
+    /** Whether the caller is on the native application's owning thread. */
     public override fun isCurrentThread(): Boolean {
         @Unsafe {
             return nativeMainThread()
         }
     }
 
+    /**
+     * Registers native readiness and retains the callback until the watch is removed.
+     *
+     * @throws IllegalStateException If the caller is not the native application's owning thread.
+     * @throws IllegalArgumentException If notification is a Windows event instead of a readable
+     *   descriptor.
+     * @throws scoop.window.WindowException If the native readiness watch cannot be installed.
+     */
     @Unsafe
     public override fun watch(
         notification: EventLoopNotification,
@@ -76,6 +85,7 @@ private class HarmonyWatch(private val ready: () -> Unit) : EventLoopWatch {
         pointer = result.pointer
     }
 
+    /** Stops native readiness delivery and calls onRemoved after the watch is detached. */
     public override fun remove(onRemoved: () -> Unit) {
         if (removing) return
         removing = true

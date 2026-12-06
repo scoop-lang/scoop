@@ -11,6 +11,7 @@ private class TabRelations(val key: ViewKey) {
     val panel = SemanticsReference()
 }
 
+/** Keyed tabs with associated content panels. */
 public class Tabs<T : Equals<T>> public constructor(
     private val props: Props<TabsProps<T>>,
     scope: ComponentScope
@@ -18,6 +19,7 @@ public class Tabs<T : Equals<T>> public constructor(
     private val handles = ChoiceHandles()
     private val themes = ThemeAccess(scope)
     private var links: Array<TabRelations> = []
+    /** Starts the component's work when it is mounted. */
     public override fun onMount() {
         themes.mount(props.value.theme)
     }
@@ -38,6 +40,7 @@ public class Tabs<T : Equals<T>> public constructor(
         }
         return SemanticActionResult.Unavailable
     }
+    /** Describes the component's current view. */
     public override fun render(): View {
         val input = props.value
         val theme = themes.read(input.theme)

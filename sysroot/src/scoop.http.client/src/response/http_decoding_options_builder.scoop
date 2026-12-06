@@ -14,6 +14,11 @@ public fun httpDecodingOptions(
     return builder.snapshot()
 }
 
+/**
+ * Copies these values, applies configure, and returns the result.
+ *
+ * @throws Throwable If configure throws.
+ */
 public fun HttpDecodingOptions.copy(
     configure: HttpDecodingOptionsBuilder.() -> Unit = {}
 ): HttpDecodingOptions {
@@ -25,10 +30,17 @@ public fun HttpDecodingOptions.copy(
     return builder.snapshot()
 }
 
+/** Mutable settings used to create or copy [HttpDecodingOptions]. */
 public class HttpDecodingOptionsBuilder internal constructor() {
+    /** Automatic decoding or raw encoded bytes. */
     public var mode: HttpContentDecoding = HttpContentDecoding.Automatic
+    /** The positive transfer-buffer size for decoding. */
     public var bufferSize: Long = 8192L
+    /** The maximum compression window accepted by the decoder. */
     public var maxWindowBytes: Long? = None
-    internal fun snapshot(): HttpDecodingOptions =
-        HttpDecodingOptions(mode, bufferSize, maxWindowBytes)
+    internal fun snapshot(): HttpDecodingOptions = HttpDecodingOptions(
+        mode,
+        bufferSize,
+        maxWindowBytes
+    )
 }

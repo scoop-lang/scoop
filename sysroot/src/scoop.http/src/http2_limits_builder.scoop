@@ -1,5 +1,10 @@
 package scoop.http
 
+/**
+ * Copies these values, applies configure, and returns the result.
+ *
+ * @throws Throwable If configure throws.
+ */
 public fun Http2Limits.copy(configure: Http2LimitsBuilder.() -> Unit = {}): Http2Limits {
     val builder = Http2LimitsBuilder()
     builder.headers = this.headers
@@ -10,15 +15,29 @@ public fun Http2Limits.copy(configure: Http2LimitsBuilder.() -> Unit = {}): Http
     return builder.snapshot()
 }
 
+/** Mutable settings used to create or copy [Http2Limits]. */
 public class Http2LimitsBuilder internal constructor() {
+    /** Header field count and byte limits used by this parser. */
     public var headers: HttpHeaderLimits = HttpHeaderLimits()
+    /** Maximum continuation frames accepted for one header block. */
     public var maxContinuations: Long = 8L
+    /** Maximum bytes produced for one outgoing compressed header block. */
     public var maxSendHeaderBlockBytes: Long = 65536L
+    /** Maximum incoming body bytes retained while awaiting consumption. */
     public var maxPendingBodyBytes: Long = 65536L
 
+    /**
+     * Updates the headers settings using configure.
+     *
+     * @throws Throwable If configure throws.
+     */
     public fun headers(configure: HttpHeaderLimitsBuilder.() -> Unit): Unit {
         headers = headers.copy(configure)
     }
-    internal fun snapshot(): Http2Limits =
-        Http2Limits(headers, maxContinuations, maxSendHeaderBlockBytes, maxPendingBodyBytes)
+    internal fun snapshot(): Http2Limits = Http2Limits(
+        headers,
+        maxContinuations,
+        maxSendHeaderBlockBytes,
+        maxPendingBodyBytes
+    )
 }

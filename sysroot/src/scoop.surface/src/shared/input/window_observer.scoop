@@ -4,21 +4,25 @@ import scoop.window.*
 
 /** Observation of this window, independent of hit testing and event consumption. */
 public enum PointerObservation {
-    Pointer(PointerEvent), FocusLost, Closed
+    /** Change requested through pointer input. */
+    Pointer(/** Native pointer event observed by this scope. */ PointerEvent),
+    /** Native window lost keyboard focus. */
+    FocusLost,
+    /** The component or resource has closed. */
+    Closed
 }
 
 internal class WindowPointerObserver(
     val scope: InputScope,
     val handler: (PointerObservation) -> Unit
-): Closeable {
+) : Closeable {
     var closed = false
     public override fun close() {
         val owner = scope.owner
         owner.checkThread()
-        if (closed)
-            return
+        if (closed) return
         closed = true
-        for (index in 0L ..< owner.pointerObservers.size)
+        for (index in 0L..<owner.pointerObservers.size)
             if (owner.pointerObservers[index] === this) {
                 owner.pointerObservers.removeAt(index)
                 return
@@ -48,6 +52,5 @@ internal fun deliverPointerObservation(
 
 internal fun InputRouter.retirePointerObservers(scope: InputScope) {
     for (observer in pointerObservers.toArray())
-        if (observer.scope === scope)
-            observer.close()
+        if (observer.scope === scope) observer.close()
 }

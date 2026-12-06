@@ -6,9 +6,13 @@ import scoop.ui.ComponentScope
 
 /** Effective display inputs, independent of an OS query, window or painter lifetime. */
 public struct ThemePreferences(
+    /** Whether the platform requests reduced animation. */
     val reduceMotion: Boolean = false,
+    /** Whether the platform requests a high-contrast appearance. */
     val highContrast: Boolean = false,
+    /** Whether the platform requests less transparent surfaces. */
     val reduceTransparency: Boolean = false,
+    /** Multiplier applied to the theme's text sizes. */
     val textScaleFactor: Double = 1.0
 ) {
     internal fun check() {

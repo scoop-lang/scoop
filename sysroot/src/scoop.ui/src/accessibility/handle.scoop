@@ -41,9 +41,16 @@ public class SemanticsHandle internal constructor(
     internal val gridColumns = HashMap<ViewKey, SemanticGridColumns>()
     internal val generation: ULong get() = resource.contentRevision
 
+    /** Identity used to refer to this item. */
     public val id: SemanticNodeId get() = resource.id
+    /** Semantic or presentation role assigned to this content. */
     public val role: SemanticRole get() = resource.role
-    /** Merges plain text leaves in this semantic container, retaining interactive children. */
+    /**
+     * Merges plain text leaves in this semantic container, retaining interactive children.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public var mergeLabels: Boolean
         get() {
             checkOpen()
@@ -73,12 +80,18 @@ public class SemanticsHandle internal constructor(
                 case Some(_) -> false
             }
         }
-    /** Current same-root references, with retired targets removed. */
+    /**
+     * Current same-root references, with retired targets removed.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public val relations: SemanticRelations
         get() {
             checkOpen()
             return resource.relations
         }
+    /** Whether this resource has been closed. */
     public val isClosed: Boolean
         get() {
             owner.root.checkThread()
@@ -87,13 +100,24 @@ public class SemanticsHandle internal constructor(
     internal val active: Boolean
         get() = !closed && owner.active && owner.root.isOpen && !resource.isClosed
 
-    /** The last accepted geometry matching the current semantic content. */
+    /**
+     * The last accepted geometry matching the current semantic content.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public val geometry: SemanticGeometry?
         get() {
             checkOpen()
             return resource.geometry
         }
 
+    /**
+     * Sends an accessibility announcement through the window host.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun announce(text: String, priority: SemanticLive = SemanticLive.Polite) {
         checkOpen()
         checkSemanticsMutation()
@@ -112,7 +136,14 @@ public class SemanticsHandle internal constructor(
         )
     }
 
-    /** Allows a component's public reference and its internal relationships to share one node. */
+    /**
+     * Allows a component's public reference and its internal relationships to share one node.
+     *
+     * @throws IllegalArgumentException If a reference cannot be attached to this target or belongs to
+     *   an incompatible UI root.
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun bindReferences(next: Array<SemanticsReference>) {
         checkOpen()
         checkSemanticsMutation()
@@ -194,7 +225,14 @@ public class SemanticsHandle internal constructor(
             controller.changed()
     }
 
-    /** Borrows the real focus target; binding never requests keyboard focus. */
+    /**
+     * Borrows the real focus target; binding never requests keyboard focus.
+     *
+     * @throws IllegalArgumentException If the target is inactive, belongs to another mounted node, or
+     *   conflicts with another semantic focus binding.
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun bindFocus(target: FocusTarget?) {
         checkOpen()
         checkSemanticsMutation()
@@ -284,7 +322,11 @@ public class SemanticsHandle internal constructor(
         owner.scope.forgetSemantics(this)
     }
 
-    /** Retires this identity while preserving independently owned semantic children. */
+    /**
+     * Retires this identity while preserving independently owned semantic children.
+     *
+     * @throws IllegalStateException If the caller is not the resource's owning thread.
+     */
     public override fun close() {
         owner.root.checkThread()
         checkSemanticsMutation()

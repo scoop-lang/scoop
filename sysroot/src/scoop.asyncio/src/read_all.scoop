@@ -10,18 +10,26 @@ public class ReadLimitException public constructor(
     /**
      * The caller-supplied maximum number of collected bytes.
      */
-    public val maxBytes: Long) :
+    public val maxBytes: Long
+) :
     Exception(Some("input exceeds its explicit byte limit")) {}
 
 /**
  * Collects the remaining input until EOF. The limited overload throws ReadLimitException if input
  * exceeds maxBytes; the unlimited overload has no explicit byte limit.
+ *
+ * @throws scoop.asyncio.ReadLimitException The limited overload throws ReadLimitException if input
+ *   exceeds maxBytes; the unlimited overload has no explicit byte limit.
  */
 public suspend fun AsyncByteSource.readAllBytes(): Array<Byte> = collectBytes(this, None)
 
 /**
  * Collects the remaining input until EOF. The limited overload throws ReadLimitException if input
  * exceeds maxBytes; the unlimited overload has no explicit byte limit.
+ *
+ * @throws IllegalArgumentException If input byte limit is negative.
+ * @throws scoop.asyncio.ReadLimitException The limited overload throws ReadLimitException if input
+ *   exceeds maxBytes; the unlimited overload has no explicit byte limit.
  */
 public suspend fun AsyncByteSource.readAllBytes(maxBytes: Long): Array<Byte> {
     if (maxBytes < 0L) throw IllegalArgumentException(Some("negative input byte limit"))
@@ -44,8 +52,11 @@ private suspend fun collectBytes(source: AsyncByteSource, maxBytes: Long?): Arra
             requireProgress(count, requested)
             ensureActive()
             if (count == 0L) return bytes.toByteArray()
-            if (maxBytes != None && count > maxBytes!! - bytes.size) throw ReadLimitException(maxBytes!!)
+            if (maxBytes != None && count > maxBytes!! - bytes.size)
+                throw ReadLimitException(maxBytes!!)
             bytes.append(buffer.readBytes(count))
         }
-    } finally { buffer.close() }
+    } finally {
+        buffer.close()
+    }
 }

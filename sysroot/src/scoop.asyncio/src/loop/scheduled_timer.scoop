@@ -3,14 +3,14 @@ package scoop.asyncio
 import scoop.platform.time.MonotonicTimeSource
 import scoop.time.Duration
 
+/** Registers the timer with the caller's loop job so cancellation and timer completion share one lifecycle. */
 internal fun scheduleOnLoop(
     loop: LoopOwner,
     duration: Duration,
     completion: (Throwable?) -> Unit
 ): Disposable {
     val job = loop.requireJob()
-    if (duration < Duration.ZERO)
-        throw IllegalArgumentException(Some("negative timer duration"))
+    if (duration < Duration.ZERO) throw IllegalArgumentException(Some("negative timer duration"))
     val timer = LoopTimer(loop, duration, false, completion)
     timer.start(job)
     return timer
@@ -26,7 +26,7 @@ internal class LoopTimer(
     duration: Duration,
     private val notifyCancellation: Boolean,
     completion: (Throwable?) -> Unit
-): Disposable {
+) : Disposable {
     val deadline = LoopDeadline(MonotonicTimeSource.markNow(), duration)
     var heapIndex = -1L
     private val lock = IoLock()
@@ -34,46 +34,40 @@ internal class LoopTimer(
     private var callback: ((Throwable?) -> Unit)? = Some(completion)
     private var subscription: Disposable? = None
 
-    private fun pending(): Boolean =
-        when (choice) {
-            case Pending -> true
-            else -> false
-        }
+    private fun pending(): Boolean = when (choice) {
+        case Pending -> true
+        else -> false
+    }
 
     val isPending: Boolean get() = lock.withLock { pending() }
 
     fun start(job: Job) {
-        val listener =
-            job.invokeOnCancellation {
-                val error: Throwable? =
-                    if (notifyCancellation)
-                        Some(CancellationException())
-                    else
-                        None
-                if (selectStop(error))
-                    loop.cancelTimer(this)
+        val listener = job
+            .invokeOnCancellation {
+                val error: Throwable? = if (notifyCancellation)
+                    Some(CancellationException())
+                else
+                    None
+                if (selectStop(error)) loop.cancelTimer(this)
             }
-        val stopped =
-            lock.withLock {
+        val stopped = lock
+            .withLock {
                 if (pending()) {
                     subscription = Some(listener)
                     false
                 } else
                     true
             }
-        if (stopped)
-            listener.dispose()
+        if (stopped) listener.dispose()
         loop.scheduleTimer(this)
     }
 
     private fun selectStop(error: Throwable?): Boolean {
-        val result: (Boolean, Disposable?) =
-            lock.withLock {
-                if (!pending())
-                    return@withLock (false, None)
+        val result: (Boolean, Disposable?) = lock
+            .withLock {
+                if (!pending()) return@withLock (false, None)
                 choice = TimerChoice.Stopped(error)
-                if (!notifyCancellation)
-                    callback = None
+                if (!notifyCancellation) callback = None
                 val saved = subscription
                 subscription = None;
                 (true, saved)
@@ -84,29 +78,24 @@ internal class LoopTimer(
     }
 
     public override fun dispose() {
-        if (selectStop(None))
-            loop.cancelTimer(this)
+        if (selectStop(None)) loop.cancelTimer(this)
     }
 
     fun closeFromLoop() {
         selectStop(
-            if (notifyCancellation)
-                Some(IoClosedException())
-            else
-                None
+            if (notifyCancellation) Some(IoClosedException()) else None
         )
     }
 
     // Selection happens before queuing the callback, so a later cancellation cannot replace it.
     fun notification(error: Throwable?): (() -> Unit)? {
-        val result: (((Throwable?) -> Unit)?, Disposable?, Throwable?) =
-            lock.withLock {
-                val selected =
-                    when (choice) {
-                        case Completed -> return@withLock (None, None, error)
-                        case Stopped(val stopped) -> stopped
-                        case Pending -> error
-                    }
+        val result: (((Throwable?) -> Unit)?, Disposable?, Throwable?) = lock
+            .withLock {
+                val selected = when (choice) {
+                    case Completed -> return@withLock (None, None, error)
+                    case Stopped(val stopped) -> stopped
+                    case Pending -> error
+                }
                 choice = TimerChoice.Completed
                 val saved = (callback, subscription, selected)
                 callback = None
@@ -116,17 +105,17 @@ internal class LoopTimer(
         val(handler, listener, failure) = result
         listener?.dispose()
         return when (handler) {
-            case Some(val notify) -> Some(
-                {
-                    try {
-                        notify(failure)
+            case Some(val notify) ->
+                Some(
+                    {
+                        try {
+                            notify(failure)
+                        } catch (error: Throwable) {
+                            loop.cleanupFailed(error)
+                            loop.cancelRoot()
+                        }
                     }
-                    catch (error: Throwable) {
-                        loop.cleanupFailed(error)
-                        loop.cancelRoot()
-                    }
-                }
-            )
+                )
             case None -> None
         }
     }

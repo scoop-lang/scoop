@@ -55,6 +55,7 @@ internal fun materialPalette(mode: ThemeMode): ThemePalette {
     )
 }
 
+/** Extracts the three eight-bit components of a packed palette color; alpha keeps the default opaque value. */
 private fun materialColor(value: Int): Color = Color(
     (value / 65536).toDouble() / 255.0,
     ((value / 256) % 256).toDouble() / 255.0,

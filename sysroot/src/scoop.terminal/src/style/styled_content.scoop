@@ -6,12 +6,17 @@ import scoop.terminal.toAnsiString
 /**
  * Applies the selected style without printing content or automatically restoring it.
  */
-public struct SetStyle(val style: ContentStyle) : Command {
+public struct SetStyle(
+    /** Text colors and attributes applied to the content. */
+    val style: ContentStyle
+) : Command {
     /**
      * Writes this command's ANSI representation to the supplied writer without flushing it.
      * Parameter validation happens before or during serialization.
      */
-    public override fun writeAnsi(writer: TextWriter) { writer.write(styleSequence(style, isColorOutputEnabled())) }
+    public override fun writeAnsi(writer: TextWriter) {
+        writer.write(styleSequence(style, isColorOutputEnabled()))
+    }
 }
 
 internal fun styleSequence(style: ContentStyle, colors: Boolean): String {
@@ -41,7 +46,12 @@ internal fun styleSequence(style: ContentStyle, colors: Boolean): String {
  * Serializes style, content, and the corresponding reset commands. It restores terminal defaults
  * for changed channels rather than saving and restoring an arbitrary prior style.
  */
-public struct StyledContent<T : ToString>(val style: ContentStyle, val content: T) : Command, ToString {
+public struct StyledContent<T : ToString>(
+    /** Text colors and attributes applied to the content. */
+    val style: ContentStyle,
+    /** Text or byte content emitted by this terminal command. */
+    val content: T
+) : Command, ToString {
     /**
      * Writes this command's ANSI representation to the supplied writer without flushing it.
      * Parameter validation happens before or during serialization.

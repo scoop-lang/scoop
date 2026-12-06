@@ -1,26 +1,25 @@
 package scoop.text
 
 private fun requireTextIndex(index: Long, length: Long) {
-    if (index < 0L || index > length)
-        throw IndexOutOfBoundsException()
+    if (index < 0L || index > length) throw IndexOutOfBoundsException()
 }
 
 /**
  * Returns the first matching Unicode-scalar index at or after startIndex, or -1. The starting
  * index must be in 0..charLength.
+ *
+ * @throws IndexOutOfBoundsException If the requested index or range is outside the input.
  */
 public fun String.indexOf(value: String, startIndex: Long = 0L): Long {
     requireTextIndex(startIndex, charLength)
     val pattern = TextPattern(value)
-    if (pattern.size == 0L)
-        return startIndex
+    if (pattern.size == 0L) return startIndex
     var index = 0L
     var matched = 0L
     for (character in this) {
         if (index >= startIndex) {
             matched = pattern.advance(matched, character)
-            if (matched == pattern.size)
-                return index - pattern.size + 1L
+            if (matched == pattern.size) return index - pattern.size + 1L
         }
         index += 1L
     }
@@ -30,27 +29,22 @@ public fun String.indexOf(value: String, startIndex: Long = 0L): Long {
 /**
  * Returns the last matching Unicode-scalar start index no greater than startIndex, or -1. The
  * starting index must be in 0..charLength.
+ *
+ * @throws IndexOutOfBoundsException If the requested index or range is outside the input.
  */
 public fun String.lastIndexOf(value: String, startIndex: Long = this.charLength): Long {
     val length = this.charLength
     requireTextIndex(startIndex, length)
     val pattern = TextPattern(value)
-    if (pattern.size == 0L)
-        return startIndex
-    val limit =
-        if (pattern.size > length - startIndex)
-            length
-        else
-            startIndex + pattern.size
+    if (pattern.size == 0L) return startIndex
+    val limit = if (pattern.size > length - startIndex) length else startIndex + pattern.size
     var result = -1L
     var index = 0L
     var matched = 0L
     for (character in this) {
-        if (index == limit)
-            break
+        if (index == limit) break
         matched = pattern.advance(matched, character)
-        if (matched == pattern.size)
-            result = index - pattern.size + 1L
+        if (matched == pattern.size) result = index - pattern.size + 1L
         index += 1L
     }
     return result
@@ -59,14 +53,14 @@ public fun String.lastIndexOf(value: String, startIndex: Long = this.charLength)
 /**
  * Returns the first matching Unicode-scalar index at or after startIndex, or -1. The starting
  * index must be in 0..charLength.
+ *
+ * @throws IndexOutOfBoundsException If the requested index or range is outside the input.
  */
 public fun String.indexOf(value: Char, startIndex: Long = 0L): Long {
-    if (startIndex < 0L)
-        throw IndexOutOfBoundsException()
+    if (startIndex < 0L) throw IndexOutOfBoundsException()
     var index = 0L
     for (character in this) {
-        if (index >= startIndex && character == value)
-            return index
+        if (index >= startIndex && character == value) return index
         index += 1L
     }
     requireTextIndex(startIndex, index)
@@ -76,17 +70,16 @@ public fun String.indexOf(value: Char, startIndex: Long = 0L): Long {
 /**
  * Returns the last matching Unicode-scalar start index no greater than startIndex, or -1. The
  * starting index must be in 0..charLength.
+ *
+ * @throws IndexOutOfBoundsException If the requested index or range is outside the input.
  */
 public fun String.lastIndexOf(value: Char, startIndex: Long = this.charLength): Long {
-    if (startIndex < 0L)
-        throw IndexOutOfBoundsException()
+    if (startIndex < 0L) throw IndexOutOfBoundsException()
     var index = 0L
     var result = -1L
     for (character in this) {
-        if (index > startIndex)
-            return result
-        if (character == value)
-            result = index
+        if (index > startIndex) return result
+        if (character == value) result = index
         index += 1L
     }
     requireTextIndex(startIndex, index)
@@ -111,8 +104,7 @@ private fun String.matchesAt(value: String, start: Long): Boolean {
         skip -= 1L
     }
     for (character in value) {
-        if (source.next() != Some(character))
-            return false
+        if (source.next() != Some(character)) return false
     }
     return true
 }

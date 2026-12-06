@@ -4,14 +4,26 @@ import scoop.graphics.*
 import scoop.ui.*
 import scoop.ui.style.*
 
-/** An eager grid of equal-width columns and content-height rows in declaration order. */
+/**
+ * An eager grid of equal-width columns and content-height rows in declaration order.
+ *
+ * @throws IllegalArgumentException If minColumnWidth is not a finite positive value, a gap is negative
+ *   or not finite, or padding is invalid.
+ */
 public class FlexGridProps public constructor(
+    /** Width of the min column, in logical units. */
     public val minColumnWidth: Double,
+    /** Child items in their source order. */
     public val children: Array<View>,
+    /** Space between columns, in logical units. */
     public val columnGap: Double = 0.0,
+    /** Space between rows, in logical units. */
     public val rowGap: Double = 0.0,
+    /** Space between the outer bounds and the content, in logical units. */
     public val padding: Insets = Insets(),
+    /** Padding expressed as start and end edges, following layout direction. */
     public val logicalPadding: LogicalInsets? = None,
+    /** Whether content is clipped to this element's bounds. */
     public val clip: Boolean = false
 ) {
     init {
@@ -26,11 +38,17 @@ public class FlexGridProps public constructor(
     }
 }
 
+/** Mutable options used by [flexGrid]'s configuration block. */
 public class FlexGridBuilder internal constructor() : ChildrenBuilder() {
+    /** Space between columns, in logical units. */
     public var columnGap: Double = 0.0
+    /** Space between rows, in logical units. */
     public var rowGap: Double = 0.0
+    /** Space between the outer bounds and the content, in logical units. */
     public var padding: Insets = Insets()
+    /** Padding expressed as start and end edges, following layout direction. */
     public var logicalPadding: LogicalInsets? = None
+    /** Whether content is clipped to this element's bounds. */
     public var clip: Boolean = false
 
     internal fun snapshot(minimum: Double): FlexGridProps = FlexGridProps(
@@ -44,6 +62,14 @@ public class FlexGridBuilder internal constructor() : ChildrenBuilder() {
     )
 }
 
+/**
+ * Creates a flex grid view.
+ *
+ * @param configure Changes applied to the builder before the result is created.
+ * @throws Throwable If configure throws.
+ * @throws IllegalArgumentException If the resulting values do not meet the construction requirements
+ *   of [scoop.ui.component.FlexGridProps].
+ */
 public fun flexGrid(minColumnWidth: Double, configure: FlexGridBuilder.() -> Unit = {}): View =
     makeFlexGrid(minColumnWidth, configure)
 
@@ -57,10 +83,12 @@ internal fun makeFlexGrid(minimum: Double, configure: FlexGridBuilder.() -> Unit
     )
 }
 
+/** Grid whose columns adapt to the available width. */
 public class FlexGrid public constructor(
     private val props: Props<FlexGridProps>,
     scope: ComponentScope
 ) : Component(scope) {
+    /** Describes the component's current view. */
     public override fun render(): View = element(
         props.value,
         { input, mount -> FlexGridInk(input, scope = mount) },

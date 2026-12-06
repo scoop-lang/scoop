@@ -14,8 +14,14 @@ public fun String.toFloatOrNone(): Float? {
     }
     var scale = 1f
     var exponent = rounded.exponent
-    while (exponent < 0L) { scale /= 2f; exponent += 1L }
-    while (exponent > 0L) { scale *= 2f; exponent -= 1L }
+    while (exponent < 0L) {
+        scale /= 2f;
+        exponent += 1L
+    }
+    while (exponent > 0L) {
+        scale *= 2f;
+        exponent -= 1L
+    }
     val value = rounded.significand.toFloat() * scale
     if (!value.isFinite()) return None
     return Some(if (rounded.negative) -value else value)
@@ -35,8 +41,14 @@ public fun String.toDoubleOrNone(): Double? {
     }
     var scale = 1.0
     var exponent = rounded.exponent
-    while (exponent < 0L) { scale /= 2.0; exponent += 1L }
-    while (exponent > 0L) { scale *= 2.0; exponent -= 1L }
+    while (exponent < 0L) {
+        scale /= 2.0;
+        exponent += 1L
+    }
+    while (exponent > 0L) {
+        scale *= 2.0;
+        exponent -= 1L
+    }
     val value = rounded.significand.toDouble() * scale
     if (!value.isFinite()) return None
     return Some(if (rounded.negative) -value else value)
@@ -45,10 +57,17 @@ public fun String.toDoubleOrNone(): Double? {
 /**
  * Parses a decimal Float or the exact NaN/Infinity spellings; invalid input throws
  * NumberFormatException.
+ *
+ * @throws scoop.text.NumberFormatException Parses a decimal Float or the exact NaN/Infinity spellings;
+ *   invalid input throws NumberFormatException.
  */
 public fun String.toFloat(): Float = requireParsedNumber<Float>(toFloatOrNone())
+
 /**
  * Parses a decimal Double or the exact NaN/Infinity spellings; invalid input throws
  * NumberFormatException.
+ *
+ * @throws scoop.text.NumberFormatException Parses a decimal Double or the exact NaN/Infinity
+ *   spellings; invalid input throws NumberFormatException.
  */
 public fun String.toDouble(): Double = requireParsedNumber<Double>(toDoubleOrNone())

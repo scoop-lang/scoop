@@ -22,6 +22,8 @@ public class CharRange private constructor(private val indices: IntRange) :
     /**
      * Replaces the step in scalar positions, preserving the start, direction, and endpoint policy.
      * Zero or negative steps throw [IllegalArgumentException].
+     *
+     * @throws IllegalArgumentException Zero or negative steps throw [IllegalArgumentException].
      */
     public infix fun step(value: Int): CharRange = CharRange(indices step value)
 

@@ -8,12 +8,21 @@ public class PaintKey public constructor()
 
 /** Pixel retention is independent of child instance retention. */
 public enum PaintCachePolicy {
-    None, Tiles(val tileSize: Int = 256, val overscan: Int = 1)
+    /** Draws without retaining paint tiles. */
+    None,
+    /** Reuses recorded drawing in fixed-size tiles around the viewport. */
+    Tiles(
+        /** Dimensions or size preset for the tile. */
+        val tileSize: Int = 256,
+        /** Extra content realized beyond the viewport, in logical units. */
+        val overscan: Int = 1
+    )
 }
 
 internal fun checkPaintCachePolicy(value: PaintCachePolicy) {
     when (value) {
         case None -> {}
+
         case Tiles(val size, val overscan) -> {
             requireUi(size > 0, "paint tile size must be positive")
             requireUi(overscan >= 0, "paint tile overscan must be nonnegative")

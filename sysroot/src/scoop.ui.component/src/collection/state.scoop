@@ -9,6 +9,7 @@ public class CollectionState<T> public constructor(
     initial: CollectionValue<T>,
     binding: Binding<CollectionValue<T>>? = None
 ) {
+    /** Binding to the control's value; edits update the bound state. */
     public val value: Binding<CollectionValue<T>> = binding ?: state(initial).binding()
     private var anchor: ViewKey? = None
     private var rangeBaseline: Array<ViewKey>? = None
@@ -24,6 +25,12 @@ public class CollectionState<T> public constructor(
         rangeBaseline = None
         rangeValue = None
     }
+    /**
+     * Applies a collection selection action with the supplied modifier keys.
+     *
+     * @throws IllegalArgumentException If the resulting values do not meet the construction
+     *   requirements of [scoop.ui.component.CollectionValue].
+     */
     public fun select(key: ViewKey, control: Boolean = false, shift: Boolean = false): Boolean {
         val before = value.value
         val target = before.data.indexOf(key) ?: return false
@@ -80,6 +87,12 @@ public class CollectionState<T> public constructor(
             if (if (item.key == key) selected else before.isSelected(item.key)) next.add(item.key)
         return next.toArray()
     }
+    /**
+     * Changes whether the specified item is selected.
+     *
+     * @throws IllegalArgumentException If the resulting values do not meet the construction
+     *   requirements of [scoop.ui.component.CollectionValue].
+     */
     public fun setSelected(key: ViewKey, selected: Boolean): Boolean {
         val before = value.value
         val item = before.data.item(key) ?: return false
@@ -99,6 +112,12 @@ public class CollectionState<T> public constructor(
         resetRange()
         return true
     }
+    /**
+     * Removes the current items or selection.
+     *
+     * @throws IllegalArgumentException If the resulting values do not meet the construction
+     *   requirements of [scoop.ui.component.CollectionValue].
+     */
     public fun clear(): Boolean {
         val before = value.value
         if (!commit(CollectionValue(before.data, [], before.mode))) return false
@@ -106,6 +125,12 @@ public class CollectionState<T> public constructor(
         resetRange()
         return true
     }
+    /**
+     * Selects every available item permitted by the current selection rules.
+     *
+     * @throws IllegalArgumentException If the resulting values do not meet the construction
+     *   requirements of [scoop.ui.component.CollectionValue].
+     */
     public fun selectAll(): Boolean {
         val before = value.value
         if (before.mode !=
@@ -121,6 +146,12 @@ public class CollectionState<T> public constructor(
         resetRange()
         return true
     }
+    /**
+     * Changes the collection's selection mode.
+     *
+     * @throws IllegalArgumentException If the resulting values do not meet the construction
+     *   requirements of [scoop.ui.component.CollectionValue].
+     */
     public fun configure(mode: CollectionSelectionMode): Boolean {
         val before = value.value
         if (before.mode == mode) return false
@@ -134,6 +165,12 @@ public class CollectionState<T> public constructor(
         resetRange()
         return true
     }
+    /**
+     * Replaces the source data used by this model.
+     *
+     * @throws IllegalArgumentException If the resulting values do not meet the construction
+     *   requirements of [scoop.ui.component.CollectionValue].
+     */
     public fun replaceData(data: CollectionData<T>): Boolean {
         val before = value.value
         if (before.data === data) return false
@@ -148,6 +185,7 @@ public class CollectionState<T> public constructor(
         resetRange()
         return true
     }
+    /** Replaces the specified item or current content. */
     public fun replace(next: CollectionValue<T>): Boolean {
         if (!commit(next)) return false
         when (anchor) {

@@ -1,7 +1,13 @@
 /** Immutable UTF-8 text. */
 @DocAlias("text")
 @Intrinsic("core_string")
-public class String : Compare<String>, Add<String, String>, Equals<String>, ToString, Hash, Iterable<Char> {
+public class String :
+    Compare<String>,
+    Add<String, String>,
+    Equals<String>,
+    ToString,
+    Hash,
+    Iterable<Char> {
     /**
      * The UTF-8 byte count, available in constant time.
      */
@@ -16,9 +22,13 @@ public class String : Compare<String>, Add<String, String>, Equals<String>, ToSt
      * Compares text exactly, without Unicode normalization or case folding.
      */
     public override operator fun equals(other: String): Boolean {
-        if (this === other) { return true }
+        if (this === other) {
+            return true
+        }
         val length = byteLength
-        if (length != other.byteLength) { return false }
+        if (length != other.byteLength) {
+            return false
+        }
         return length == 0L || compareTo(other) == 0L
     }
 
@@ -46,30 +56,44 @@ public class String : Compare<String>, Add<String, String>, Equals<String>, ToSt
     /**
      * Reads one UTF-8 byte at a zero-based byte offset in constant time.
      * An offset outside [0, byteLength) throws [IndexOutOfBoundsException].
+     *
+     * @throws IndexOutOfBoundsException An offset outside [0, byteLength) throws
+     *   [IndexOutOfBoundsException].
      */
     public inline fun getUtf8ByteAt(index: Long): Byte {
         if (index < 0L || index >= byteLength) throw IndexOutOfBoundsException()
-        @Unsafe { return coreStringByteAtUnchecked(this, index) }
+        @Unsafe {
+            return coreStringByteAtUnchecked(this, index)
+        }
     }
 
     /**
      * Returns the Unicode scalar at a zero-based scalar index by scanning from the beginning,
      * taking O(byteLength) time in the worst case. An invalid index throws
      * [IndexOutOfBoundsException]. Use iteration for a complete sequential traversal.
+     *
+     * @throws IndexOutOfBoundsException An invalid index throws [IndexOutOfBoundsException].
      */
     public fun getCharAt(idx: Long): Char {
         val value = coreStringGet(this, idx)
-        if (value == None) { throw IndexOutOfBoundsException() }
+        if (value == None) {
+            throw IndexOutOfBoundsException()
+        }
         return value!!
     }
 
     /**
      * Returns the scalar-indexed half-open range from `start` to `endExclusive`. Invalid bounds
      * throw [IndexOutOfBoundsException]; an empty range is allowed.
+     *
+     * @throws IndexOutOfBoundsException Invalid bounds throw [IndexOutOfBoundsException]; an empty
+     *   range is allowed.
      */
     public fun slice(start: Long, endExclusive: Long): String {
         val result = coreStringSliceBounds(this, start, endExclusive)
-        if (result == None) { throw IndexOutOfBoundsException() }
+        if (result == None) {
+            throw IndexOutOfBoundsException()
+        }
         val bounds = result!!
         return coreStringSliceBytes(this, bounds._1, bounds._2)
     }
@@ -112,20 +136,23 @@ public class String : Compare<String>, Add<String, String>, Equals<String>, ToSt
         /**
          * Observes the complete string as a text scalar.
          */
-        public override fun inspect(value: String): ValueView =
-            ValueObservation(typeInfo<String>().type, Some(value), { ValueShape.Scalar(ScalarValue.String(value)) })
+        public override fun inspect(value: String): ValueView = ValueObservation(
+            typeInfo<String>().type,
+            Some(value),
+            { ValueShape.Scalar(ScalarValue.String(value)) }
+        )
 
         /**
          * Writes the string through the backend's text scalar operation.
          */
-        public override fun encode(value: String, encoder: Encoder): Unit =
-            encoder.singleValue().writeString(value)
+        public override fun encode(value: String, encoder: Encoder): Unit = encoder
+            .singleValue()
+            .writeString(value)
 
         /**
          * Reads a string through the backend's text scalar operation.
          */
-        public override fun decode(decoder: Decoder): String =
-            decoder.singleValue().readString()
+        public override fun decode(decoder: Decoder): String = decoder.singleValue().readString()
 
         /**
          * Encodes the supplied Unicode scalars as a new UTF-8 string.
@@ -136,15 +163,18 @@ public class String : Compare<String>, Add<String, String>, Equals<String>, ToSt
          * Copies bytes that the unsafe caller guarantees are valid UTF-8.
          */
         @Unsafe
-        public fun fromUtf8Unchecked(bytes: List<Byte>): String =
-            coreStringFromBytes(bytes.toArray())
+        public fun fromUtf8Unchecked(bytes: List<Byte>): String = coreStringFromBytes(
+            bytes.toArray()
+        )
 
         /**
          * Validates and copies UTF-8 bytes. Invalid encoding throws [CharacterCodingException];
          * raw-pointer callers must provide readable, stable memory for the specified length.
+         *
+         * @throws CharacterCodingException Invalid encoding throws [CharacterCodingException]; raw-
+         *   pointer callers must provide readable, stable memory for the specified length.
          */
-        public fun fromUtf8(bytes: List<Byte>): String =
-            requireValidUtf8(decodeUtf8(bytes))
+        public fun fromUtf8(bytes: List<Byte>): String = requireValidUtf8(decodeUtf8(bytes))
 
         /**
          * Returns decoded UTF-8 text, or None for invalid encoding.
@@ -159,10 +189,16 @@ public class String : Compare<String>, Add<String, String>, Equals<String>, ToSt
         /**
          * Validates and copies UTF-8 bytes. Invalid encoding throws [CharacterCodingException];
          * raw-pointer callers must provide readable, stable memory for the specified length.
+         *
+         * @throws CharacterCodingException Invalid encoding throws [CharacterCodingException]; raw-
+         *   pointer callers must provide readable, stable memory for the specified length.
+         * @throws IllegalArgumentException If length is negative.
          */
         @Unsafe
         public fun fromUtf8(pointer: Ptr<UInt8>, length: Long): String {
-            if (length < 0L) { throw IllegalArgumentException() }
+            if (length < 0L) {
+                throw IllegalArgumentException()
+            }
             return requireValidUtf8(coreStringDecodeUtf8(pointer, length))
         }
 
@@ -171,18 +207,22 @@ public class String : Compare<String>, Add<String, String>, Equals<String>, ToSt
          * keep the entire terminated region readable and stable.
          */
         @Unsafe
-        public fun fromCString(pointer: Ptr<Int8>): String =
-            fromUtf8(pointer.cast<UInt8>(), coreCStringLength(pointer).toLong())
+        public fun fromCString(pointer: Ptr<Int8>): String = fromUtf8(
+            pointer.cast<UInt8>(),
+            coreCStringLength(pointer).toLong()
+        )
     }
 }
 
+/** Hashes UTF-8 bytes with unsigned wrapping arithmetic so equal strings share the same hash independently of scalar indexing. */
 private fun coreStringHashLong(value: String): Long {
     @Unsafe {
         val length = coreStringByteLength(value)
         var hash = 1469598103934665603uL
         var index = 0L
         while (index < length) {
-            hash = (hash.xor(coreStringByteAtUnchecked(value, index).toUByte().toULong())) * 1099511628211uL
+            hash = (hash.xor(coreStringByteAtUnchecked(value, index).toUByte().toULong())) *
+                1099511628211uL
             index += 1L
         }
         return hash.toLong()
@@ -191,71 +231,137 @@ private fun coreStringHashLong(value: String): Long {
 
 internal fun coreStringHash(value: String): Long {
     val length = coreStringByteLength(value)
-    if (length > 32L) { return coreStringHashLong(value) }
+    if (length > 32L) {
+        return coreStringHashLong(value)
+    }
     var hash = 1469598103934665603uL
-    if (length <= 0L) { return hash.toLong() }
+    if (length <= 0L) {
+        return hash.toLong()
+    }
     hash = hash.xor(coreStringByteAt(value, 0L).toUByte().toULong()) * 1099511628211uL
-    if (length <= 1L) { return hash.toLong() }
+    if (length <= 1L) {
+        return hash.toLong()
+    }
     hash = hash.xor(coreStringByteAt(value, 1L).toUByte().toULong()) * 1099511628211uL
-    if (length <= 2L) { return hash.toLong() }
+    if (length <= 2L) {
+        return hash.toLong()
+    }
     hash = hash.xor(coreStringByteAt(value, 2L).toUByte().toULong()) * 1099511628211uL
-    if (length <= 3L) { return hash.toLong() }
+    if (length <= 3L) {
+        return hash.toLong()
+    }
     hash = hash.xor(coreStringByteAt(value, 3L).toUByte().toULong()) * 1099511628211uL
-    if (length <= 4L) { return hash.toLong() }
+    if (length <= 4L) {
+        return hash.toLong()
+    }
     hash = hash.xor(coreStringByteAt(value, 4L).toUByte().toULong()) * 1099511628211uL
-    if (length <= 5L) { return hash.toLong() }
+    if (length <= 5L) {
+        return hash.toLong()
+    }
     hash = hash.xor(coreStringByteAt(value, 5L).toUByte().toULong()) * 1099511628211uL
-    if (length <= 6L) { return hash.toLong() }
+    if (length <= 6L) {
+        return hash.toLong()
+    }
     hash = hash.xor(coreStringByteAt(value, 6L).toUByte().toULong()) * 1099511628211uL
-    if (length <= 7L) { return hash.toLong() }
+    if (length <= 7L) {
+        return hash.toLong()
+    }
     hash = hash.xor(coreStringByteAt(value, 7L).toUByte().toULong()) * 1099511628211uL
-    if (length <= 8L) { return hash.toLong() }
+    if (length <= 8L) {
+        return hash.toLong()
+    }
     hash = hash.xor(coreStringByteAt(value, 8L).toUByte().toULong()) * 1099511628211uL
-    if (length <= 9L) { return hash.toLong() }
+    if (length <= 9L) {
+        return hash.toLong()
+    }
     hash = hash.xor(coreStringByteAt(value, 9L).toUByte().toULong()) * 1099511628211uL
-    if (length <= 10L) { return hash.toLong() }
+    if (length <= 10L) {
+        return hash.toLong()
+    }
     hash = hash.xor(coreStringByteAt(value, 10L).toUByte().toULong()) * 1099511628211uL
-    if (length <= 11L) { return hash.toLong() }
+    if (length <= 11L) {
+        return hash.toLong()
+    }
     hash = hash.xor(coreStringByteAt(value, 11L).toUByte().toULong()) * 1099511628211uL
-    if (length <= 12L) { return hash.toLong() }
+    if (length <= 12L) {
+        return hash.toLong()
+    }
     hash = hash.xor(coreStringByteAt(value, 12L).toUByte().toULong()) * 1099511628211uL
-    if (length <= 13L) { return hash.toLong() }
+    if (length <= 13L) {
+        return hash.toLong()
+    }
     hash = hash.xor(coreStringByteAt(value, 13L).toUByte().toULong()) * 1099511628211uL
-    if (length <= 14L) { return hash.toLong() }
+    if (length <= 14L) {
+        return hash.toLong()
+    }
     hash = hash.xor(coreStringByteAt(value, 14L).toUByte().toULong()) * 1099511628211uL
-    if (length <= 15L) { return hash.toLong() }
+    if (length <= 15L) {
+        return hash.toLong()
+    }
     hash = hash.xor(coreStringByteAt(value, 15L).toUByte().toULong()) * 1099511628211uL
-    if (length <= 16L) { return hash.toLong() }
+    if (length <= 16L) {
+        return hash.toLong()
+    }
     hash = hash.xor(coreStringByteAt(value, 16L).toUByte().toULong()) * 1099511628211uL
-    if (length <= 17L) { return hash.toLong() }
+    if (length <= 17L) {
+        return hash.toLong()
+    }
     hash = hash.xor(coreStringByteAt(value, 17L).toUByte().toULong()) * 1099511628211uL
-    if (length <= 18L) { return hash.toLong() }
+    if (length <= 18L) {
+        return hash.toLong()
+    }
     hash = hash.xor(coreStringByteAt(value, 18L).toUByte().toULong()) * 1099511628211uL
-    if (length <= 19L) { return hash.toLong() }
+    if (length <= 19L) {
+        return hash.toLong()
+    }
     hash = hash.xor(coreStringByteAt(value, 19L).toUByte().toULong()) * 1099511628211uL
-    if (length <= 20L) { return hash.toLong() }
+    if (length <= 20L) {
+        return hash.toLong()
+    }
     hash = hash.xor(coreStringByteAt(value, 20L).toUByte().toULong()) * 1099511628211uL
-    if (length <= 21L) { return hash.toLong() }
+    if (length <= 21L) {
+        return hash.toLong()
+    }
     hash = hash.xor(coreStringByteAt(value, 21L).toUByte().toULong()) * 1099511628211uL
-    if (length <= 22L) { return hash.toLong() }
+    if (length <= 22L) {
+        return hash.toLong()
+    }
     hash = hash.xor(coreStringByteAt(value, 22L).toUByte().toULong()) * 1099511628211uL
-    if (length <= 23L) { return hash.toLong() }
+    if (length <= 23L) {
+        return hash.toLong()
+    }
     hash = hash.xor(coreStringByteAt(value, 23L).toUByte().toULong()) * 1099511628211uL
-    if (length <= 24L) { return hash.toLong() }
+    if (length <= 24L) {
+        return hash.toLong()
+    }
     hash = hash.xor(coreStringByteAt(value, 24L).toUByte().toULong()) * 1099511628211uL
-    if (length <= 25L) { return hash.toLong() }
+    if (length <= 25L) {
+        return hash.toLong()
+    }
     hash = hash.xor(coreStringByteAt(value, 25L).toUByte().toULong()) * 1099511628211uL
-    if (length <= 26L) { return hash.toLong() }
+    if (length <= 26L) {
+        return hash.toLong()
+    }
     hash = hash.xor(coreStringByteAt(value, 26L).toUByte().toULong()) * 1099511628211uL
-    if (length <= 27L) { return hash.toLong() }
+    if (length <= 27L) {
+        return hash.toLong()
+    }
     hash = hash.xor(coreStringByteAt(value, 27L).toUByte().toULong()) * 1099511628211uL
-    if (length <= 28L) { return hash.toLong() }
+    if (length <= 28L) {
+        return hash.toLong()
+    }
     hash = hash.xor(coreStringByteAt(value, 28L).toUByte().toULong()) * 1099511628211uL
-    if (length <= 29L) { return hash.toLong() }
+    if (length <= 29L) {
+        return hash.toLong()
+    }
     hash = hash.xor(coreStringByteAt(value, 29L).toUByte().toULong()) * 1099511628211uL
-    if (length <= 30L) { return hash.toLong() }
+    if (length <= 30L) {
+        return hash.toLong()
+    }
     hash = hash.xor(coreStringByteAt(value, 30L).toUByte().toULong()) * 1099511628211uL
-    if (length <= 31L) { return hash.toLong() }
+    if (length <= 31L) {
+        return hash.toLong()
+    }
     hash = hash.xor(coreStringByteAt(value, 31L).toUByte().toULong()) * 1099511628211uL
     return hash.toLong()
 }

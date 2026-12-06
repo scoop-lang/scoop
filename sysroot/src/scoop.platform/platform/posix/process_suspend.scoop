@@ -2,7 +2,11 @@ package scoop.platform.process
 
 import scoop.platform.io.checkNativeStatus
 
-/** Requests Unix job-control suspension; returns after continuation or an ignored signal. */
+/**
+ * Requests Unix job-control suspension; returns after continuation or an ignored signal.
+ *
+ * @throws scoop.platform.system.PlatformException If the operating system operation fails.
+ */
 public fun suspendCurrentProcess() {
     @Unsafe
     {

@@ -6,15 +6,17 @@ import scoop.time.Duration
 import scoop.ui.*
 import scoop.ui.style.*
 
+/** Host that places and updates active toasts. */
 public class Toaster public constructor(
     private val props: Props<ToasterProps>,
     scope: ComponentScope
-): Component(scope) {
+) : Component(scope) {
     private val themes = ThemeAccess(scope)
     private val control = ToasterControl(scope, { props.value })
     init {
         themes.mount(props.value.theme)
     }
+    /** Describes the component's current view. */
     public override fun render(): View {
         val input = props.value
         input.state.entries.value
@@ -22,18 +24,20 @@ public class Toaster public constructor(
         val owner = control
         owner.interacting.value
         val views = ArrayList<View>()
-        for (at in 0L ..< toastPositions.size)
+        for (at in 0L..<toastPositions.size)
             views.add(toastRegion(owner, toastPositions[at], -1L - at))
         for (entry in owner.visible.value)
-            views.add(
-                component(
-                    ToastItemInput(owner, entry, input, theme),
-                    { value, mount -> ToastItem(value, mount) },
-                    ViewKey.Number(entry.sequence)
+            views
+                .add(
+                    component(
+                        ToastItemInput(owner, entry, input, theme),
+                        { value, mount -> ToastItem(value, mount) },
+                        ViewKey.Number(entry.sequence)
+                    )
                 )
-            )
         return element(owner, { value, mount -> ToasterHost(value, mount) }, views.toArray())
     }
+    /** Releases the component's registrations when it is unmounted. */
     public override fun onUnmount() {
         control.retire()
     }
@@ -42,7 +46,7 @@ public class Toaster public constructor(
 internal class ToasterHost(
     private val props: Props<ToasterControl>,
     scope: ComponentScope
-): Element<Unit>(scope) {
+) : Element<Unit>(scope) {
     public override fun update(): UiInvalidation {
         props.value.refresh()
         return UiInvalidation.Scene
@@ -50,7 +54,7 @@ internal class ToasterHost(
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
         Unit
     > {
-        for (at in 0L ..< context.childCount) {
+        for (at in 0L..<context.childCount) {
             context.measureChild(at, Constraints());
             context.placeChild(at, Point(0.0, 0.0))
         }
@@ -70,15 +74,17 @@ internal class ToastItemInput(
     val density: Double get() = theme.tokens.typography.body.fontSize / 14.0
     val position: ToastPosition get() = entry.data.value.position ?: props.position
     val expanded: Boolean get() = host.expanded(position)
-    val front: Boolean get() {
-        val group = host.group(position)
-        return group.size > 0L && group[0L] === entry
-    }
+    val front: Boolean
+        get() {
+            val group = host.group(position)
+            return group.size > 0L && group[0L] === entry
+        }
 }
 
-private class ToastItem(private val props: Props<ToastItemInput>, scope: ComponentScope): Component(
-    scope
-) {
+private class ToastItem(private val props: Props<ToastItemInput>, scope: ComponentScope) :
+    Component(
+        scope
+    ) {
     public override fun render(): View {
         val input = props.value
         val entry = input.entry
@@ -86,10 +92,7 @@ private class ToastItem(private val props: Props<ToastItemInput>, scope: Compone
         return portal(
             binding(
                 { entry.closing.value == None && entry.admitted.value },
-                {
-                    value -> if (!value)
-                        entry.model.beginClose(entry, ToastCloseReason.Explicit)
-                }
+                { value -> if (!value) entry.model.beginClose(entry, ToastCloseReason.Explicit) }
             ),
             element(input, { value, mount -> ToastSurface(value, mount) }, [toastContents(input)])
         ) {
@@ -104,14 +107,21 @@ private class ToastItem(private val props: Props<ToastItemInput>, scope: Compone
     }
 }
 
-internal fun toastTransition(input: ToastItemInput): AnimationSpec? =
-    input.theme.tokens.motion.resolve(
-        input.props.transition.resolve(
-            Some(
-                AnimationSpec.Tween(
-                    Duration.milliseconds(500L),
-                    Easing.cubicBezier(0.22, 1.0, 0.36, 1.0)
+internal fun toastTransition(input: ToastItemInput): AnimationSpec? = input
+    .theme
+    .tokens
+    .motion
+    .resolve(
+        input
+            .props
+            .transition
+            .resolve(
+                Some(
+                    AnimationSpec
+                        .Tween(
+                            Duration.milliseconds(500L),
+                            Easing.cubicBezier(0.22, 1.0, 0.36, 1.0)
+                        )
                 )
             )
-        )
     )

@@ -8,8 +8,7 @@ import scoop.window.native.*
 public fun Application.runWithAsyncio(handler: ApplicationHandler) {
     @Unsafe
     {
-        runAttached(handler) {
-            host ->
+        runAttached(handler) { host ->
             val attachment = WindowAttachment(host)
             attachment.install()
             attachment
@@ -17,27 +16,29 @@ public fun Application.runWithAsyncio(handler: ApplicationHandler) {
     }
 }
 
-private class WindowAttachment(private val host: ApplicationHost): ApplicationAttachment {
+private class WindowAttachment(private val host: ApplicationHost) : ApplicationAttachment {
     private var session: EventLoopSession? = None
     private var cancellation: Disposable? = None
 
     fun install() {
         val value = eventLoop().attach(WindowLoopHost(host)) { error -> closed(error) }
         session = Some(value)
-        value.post {
-            val scope = this;
-            val attachment = this @WindowAttachment
-            attachment.cancellation =
-                Some(
-                    scope.job.invokeOnCancellation {
-                        attachment.host.postControl { attachment.host.requestExit() }
-                    }
+        value
+            .post {
+                val scope = this;
+                val attachment = this @WindowAttachment
+                attachment.cancellation = Some(
+                    scope
+                        .job
+                        .invokeOnCancellation {
+                            attachment.host.postControl { attachment.host.requestExit() }
+                        }
                 )
-        }
+            }
     }
 
-    public override fun post(block: () -> Unit): Boolean =
-        session!!.post {
+    public override fun post(block: () -> Unit): Boolean = session!!
+        .post {
             val scope = this;
             context(ScopeBinding(scope)) {
                 block()
@@ -48,6 +49,10 @@ private class WindowAttachment(private val host: ApplicationHost): ApplicationAt
         session!!.requestClose()
     }
 
+    /**
+     * Disposes the cancellation listener before completing the host, combining a listener cleanup
+     * failure with the original close error.
+     */
     private fun closed(error: Throwable?) {
         var result = error
         try {
@@ -56,13 +61,12 @@ private class WindowAttachment(private val host: ApplicationHost): ApplicationAt
                 case None -> {}
             }
         } catch (cleanup: Throwable) {
-            result =
-                Some(
-                    when (error) {
-                        case Some(val primary) -> ResourceUseException(primary, cleanup);
-                        case None -> cleanup
-                    }
-                )
+            result = Some(
+                when (error) {
+                    case Some(val primary) -> ResourceUseException(primary, cleanup);
+                    case None -> cleanup
+                }
+            )
         } finally {
             cancellation = None
         }

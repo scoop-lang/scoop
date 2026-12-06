@@ -8,11 +8,20 @@ import scoop.math.min
 import scoop.ui.*
 import scoop.window.Utf8Range
 
-/** Logical cell order and spacing; component-specific borders stay with the caller. */
+/**
+ * Logical cell order and spacing; component-specific borders stay with the caller.
+ *
+ * @throws IllegalArgumentException If count or a cell dimension is not positive, a dimension or gap is
+ *   not finite, a gap is negative, or gaps is neither empty nor count - 1 elements long.
+ */
 public class TextEditCells public constructor(
+    /** Number of items in this collection. */
     public val count: Long,
+    /** Cell width and height in logical units. */
     public val cellSize: Size,
+    /** Extra spacing between adjacent text-edit cells, in logical units. */
     public val gaps: Array<Double> = [],
+    /** Direction of layout, movement, or scrolling. */
     public val direction: LayoutDirection = LayoutDirection.Ltr
 ) {
     init {
@@ -48,19 +57,18 @@ internal class EditorCells(
     private val textTop = (size.height - lineHeight) / 2.0
     val alphabeticBaseline = textTop + paragraph.alphabeticBaseline
     val ideographicBaseline = textTop + paragraph.ideographicBaseline
-    val lines =
-        [
-            TextLine(
-                TextRange(0L, paragraph.text.byteLength),
-                TextRange(0L, paragraph.text.byteLength),
-                TextRange(0L, paragraph.text.byteLength),
-                Rect(0.0, 0.0, size.width, size.height),
-                alphabeticBaseline,
-                paragraph.lines[0L].ascent,
-                paragraph.lines[0L].descent,
-                false
-            )
-        ]
+    val lines = [
+        TextLine(
+            TextRange(0L, paragraph.text.byteLength),
+            TextRange(0L, paragraph.text.byteLength),
+            TextRange(0L, paragraph.text.byteLength),
+            Rect(0.0, 0.0, size.width, size.height),
+            alphabeticBaseline,
+            paragraph.lines[0L].ascent,
+            paragraph.lines[0L].descent,
+            false
+        )
+    ]
     private fun width(): Double {
         var result = plan.cellSize.width * count.toDouble()
         for (gap in plan.gaps)
@@ -71,16 +79,11 @@ internal class EditorCells(
     private fun rectangles(): Array<Rect> {
         val result = ArrayList<Rect>()
         var offset = 0.0
-        for (index in 0L ..< count) {
-            val x =
-                if (rtl)
-                    size.width - offset - plan.cellSize.width
-                else
-                    offset
+        for (index in 0L..<count) {
+            val x = if (rtl) size.width - offset - plan.cellSize.width else offset
             result.add(Rect(x, 0.0, plan.cellSize.width, plan.cellSize.height))
             offset += plan.cellSize.width
-            if (index < plan.gaps.size)
-                offset += plan.gaps[index]
+            if (index < plan.gaps.size) offset += plan.gaps[index]
         }
         return result.toArray()
     }
@@ -113,29 +116,9 @@ internal class EditorCells(
         val cell = rects[index]
         val end = position.byteOffset == paragraph.text.byteLength
         val empty = end && glyphs.size < count
-        val width =
-            if (empty)
-                0.0
-            else
-                min(cell.width, glyphs[index].size.width)
-        val edge =
-            if (end && !empty)
-                1.0
-            else
-                -1.0
-        val x =
-            cell.x +
-                cell.width /
-                2.0 +
-                width /
-                2.0 *
-                edge *
-                (
-                    if (rtl)
-                        -1.0
-                    else
-                        1.0
-                )
+        val width = if (empty) 0.0 else min(cell.width, glyphs[index].size.width)
+        val edge = if (end && !empty) 1.0 else -1.0
+        val x = cell.x + cell.width / 2.0 + width / 2.0 * edge * (if (rtl) -1.0 else 1.0)
         val height = min(cell.height, lineHeight)
         val stroke = min(thickness, cell.width)
         return Rect(
@@ -162,17 +145,15 @@ internal class EditorCells(
     fun selection(range: TextRange): Array<TextBox> {
         checkEditorRange(bytes, Utf8Range(range.start, range.end))
         val result = ArrayList<TextBox>()
-        for (index in 0L ..< glyphs.size) {
+        for (index in 0L..<glyphs.size) {
             if (boundaries[index] < range.end && boundaries[index + 1L] > range.start)
-                result.add(
-                    TextBox(
-                        rects[index],
-                        if (rtl)
-                            TextDirection.Rtl
-                        else
-                            TextDirection.Ltr
+                result
+                    .add(
+                        TextBox(
+                            rects[index],
+                            if (rtl) TextDirection.Rtl else TextDirection.Ltr
+                        )
                     )
-                )
         }
         return result.toArray()
     }
@@ -184,27 +165,20 @@ internal class EditorCells(
     ): CaretMove {
         checkPosition(position)
         val current = editorBoundaryPosition(boundaries, position)
-        val next =
-            when (movement) {
-                case Left -> source.moveGrapheme(current.byteOffset, rtl)
-                case Right -> source.moveGrapheme(current.byteOffset, !rtl)
-                case WordLeft -> source.moveWord(current.byteOffset, rtl)
-                case WordRight -> source.moveWord(current.byteOffset, !rtl)
-                case LineStart -> 0L
-                case LineEnd -> source.text.byteLength
-                case DocumentStart -> 0L
-                case DocumentEnd -> source.text.byteLength
-                case LineLeft -> if (rtl)
-                    source.text.byteLength
-                else
-                    0L
-                case LineRight -> if (rtl)
-                    0L
-                else
-                    source.text.byteLength
-                case Up -> current.byteOffset
-                case Down -> current.byteOffset
-            }
+        val next = when (movement) {
+            case Left -> source.moveGrapheme(current.byteOffset, rtl)
+            case Right -> source.moveGrapheme(current.byteOffset, !rtl)
+            case WordLeft -> source.moveWord(current.byteOffset, rtl)
+            case WordRight -> source.moveWord(current.byteOffset, !rtl)
+            case LineStart -> 0L
+            case LineEnd -> source.text.byteLength
+            case DocumentStart -> 0L
+            case DocumentEnd -> source.text.byteLength
+            case LineLeft -> if (rtl) source.text.byteLength else 0L
+            case LineRight -> if (rtl) 0L else source.text.byteLength
+            case Up -> current.byteOffset
+            case Down -> current.byteOffset
+        }
         val target = TextPosition(next)
         return CaretMove(target, preferredX ?: caret(target, 0.0).x)
     }
@@ -212,15 +186,17 @@ internal class EditorCells(
 
 internal fun sameEditorCells(left: TextEditCells?, right: TextEditCells?): Boolean {
     return when (left) {
-        case None -> when (right) {
-            case None -> true;
-            case Some(_) -> false
-        }
-        case Some(val a) -> when (right) {
-            case None -> false
-            case Some(val b) -> {
-                if (
-                    a.count !=
+        case None ->
+            when (right) {
+                case None -> true;
+                case Some(_) -> false
+            }
+        case Some(val a) ->
+            when (right) {
+                case None -> false
+
+                case Some(val b) -> {
+                    if (a.count !=
                         b.count ||
                         a.cellSize !=
                         b.cellSize ||
@@ -228,13 +204,12 @@ internal fun sameEditorCells(left: TextEditCells?, right: TextEditCells?): Boole
                         b.direction ||
                         a.gaps.size !=
                         b.gaps.size
-                )
-                    return false
-                for (index in 0L ..< a.gaps.size)
-                    if (a.gaps[index] != b.gaps[index])
+                    )
                         return false
-                true
+                    for (index in 0L..<a.gaps.size)
+                        if (a.gaps[index] != b.gaps[index]) return false
+                    true
+                }
             }
-        }
     }
 }

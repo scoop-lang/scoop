@@ -17,6 +17,11 @@ public fun httpAuthenticationOptions(
     return builder.snapshot()
 }
 
+/**
+ * Copies these values, applies configure, and returns the result.
+ *
+ * @throws Throwable If configure throws.
+ */
 public fun HttpAuthenticationOptions.copy(
     configure: HttpAuthenticationOptionsBuilder.() -> Unit = {}
 ): HttpAuthenticationOptions {
@@ -27,10 +32,14 @@ public fun HttpAuthenticationOptions.copy(
     return builder.snapshot()
 }
 
+/** Mutable settings used to create or copy [HttpAuthenticationOptions]. */
 public class HttpAuthenticationOptionsBuilder internal constructor() {
+    /** Providers considered in configured order. */
     public var providers: List<HttpAuthenticator> = emptyList<HttpAuthenticator>()
+    /** Maximum authentication retries; zero disables retries. */
     public var maxAttempts: Long = 3L
 
+    /** Adds an authentication provider to the ordered provider list. */
     public fun provider(value: HttpAuthenticator): Unit {
         val next = ArrayList<HttpAuthenticator>()
         for (item in providers)
@@ -38,6 +47,8 @@ public class HttpAuthenticationOptionsBuilder internal constructor() {
         next.add(value)
         providers = next.toArray()
     }
-    internal fun snapshot(): HttpAuthenticationOptions =
-        HttpAuthenticationOptions(providers, maxAttempts)
+    internal fun snapshot(): HttpAuthenticationOptions = HttpAuthenticationOptions(
+        providers,
+        maxAttempts
+    )
 }

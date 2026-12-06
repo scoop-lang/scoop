@@ -15,6 +15,7 @@ public class NumberBox public constructor(
     scope: ComponentScope
 ) : Component(scope) {
     private val control = NumberBoxControl(props, scope)
+    /** Describes the component's current view. */
     public override fun render(): View {
         val control = this.control
         val input = props.value

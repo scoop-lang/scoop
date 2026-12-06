@@ -2,15 +2,30 @@ package scoop.window
 
 /** Availability of standard menu edits, independent of an IME connection. */
 public struct TextCommandAvailability(
+    /** Whether the cut text command is currently available. */
     val cut: Boolean = false,
+    /** Whether the copy text command is currently available. */
     val copy: Boolean = false,
+    /** Whether the paste text command is currently available. */
     val paste: Boolean = false,
+    /** Whether the select all text command is currently available. */
     val selectAll: Boolean = false,
+    /** Whether the undo text command is currently available. */
     val undo: Boolean = false,
+    /** Whether the redo text command is currently available. */
     val redo: Boolean = false,
+    /** Whether the delete selection text command is currently available. */
     val deleteSelection: Boolean = false
 )
 
+/**
+ * Text editing commands currently available for the focused input.
+ *
+ * @throws IllegalStateException If the resource is closed or its current state does not permit this
+ *   operation.
+ * @throws scoop.window.WindowException If the native operation fails or the window, menu, or session
+ *   is unavailable.
+ */
 public var Window.textCommandAvailability: TextCommandAvailability?
     get() {
         owner.requireOpen()
@@ -30,9 +45,20 @@ public var Window.textCommandAvailability: TextCommandAvailability?
         owner.textCommands = value
     }
 
-internal val TextCommandAvailability.menuFlags: Int get() =
-    flag(cut) + flag(copy) * 2 + flag(paste) * 4 + flag(selectAll) * 8 +
-        flag(undo) * 16 + flag(redo) * 32 + flag(deleteSelection) * 64
+internal val TextCommandAvailability.menuFlags: Int
+    get() = flag(cut) +
+        flag(copy) *
+        2 +
+        flag(paste) *
+        4 +
+        flag(selectAll) *
+        8 +
+        flag(undo) *
+        16 +
+        flag(redo) *
+        32 +
+        flag(deleteSelection) *
+        64
 
 @Extern(name = "scoop_window_text_commands")
 @Unsafe

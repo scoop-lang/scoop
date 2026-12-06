@@ -17,11 +17,18 @@ internal fun magnitudeDivideWord(a: Array<UInt>, b: UInt): (Array<UInt>, UInt) {
 internal fun wordLeadingZeros(word: UInt): Long {
     var value = word
     var count = 0L
-    while (count < 32L && (value and 0x80000000u) == 0u) { value = value shl 1L; count += 1L }
+    while (count < 32L && (value and 0x80000000u) == 0u) {
+        value = value shl 1L;
+        count += 1L
+    }
     return count
 }
 
 // Knuth Algorithm D in radix 2^32. ULong holds the exact two-word intermediates.
+/**
+ * Normalizes the divisor, estimates each quotient word, and corrects an overestimate before restoring
+ * the remainder's original scale.
+ */
 internal fun magnitudeDivide(a: Array<UInt>, b: Array<UInt>): (Array<UInt>, Array<UInt>) {
     val order = magnitudeCompare(a, b)
     if (order < 0L) return (Array<UInt>(0L) { _ -> 0u }, a)
@@ -66,7 +73,14 @@ internal fun magnitudeDivide(a: Array<UInt>, b: Array<UInt>): (Array<UInt>, Arra
             estimate = pair / top
             remainder = pair % top
         }
-        while (remainder < base && estimate * second > (remainder shl 32L) + dividend[j + n - 2L].toULong()) {
+        while (
+            remainder <
+                base &&
+                estimate *
+                second >
+                (remainder shl 32L) +
+                dividend[j + n - 2L].toULong()
+        ) {
             estimate -= 1uL
             remainder += top
         }
@@ -99,8 +113,10 @@ internal fun magnitudeDivide(a: Array<UInt>, b: Array<UInt>): (Array<UInt>, Arra
     val remainderWords = MutableArray<UInt>(n) { _ -> 0u }
     index = 0L
     while (index < n) {
-        remainderWords[index] = if (shift == 0L) dividend[index]
-            else (dividend[index] shr shift) or (dividend[index + 1L] shl (32L - shift))
+        remainderWords[index] = if (shift == 0L)
+            dividend[index]
+        else
+            (dividend[index] shr shift) or (dividend[index + 1L] shl (32L - shift))
         index += 1L
     }
     return (magnitudeSnapshot(quotient), magnitudeSnapshot(remainderWords))
@@ -108,16 +124,28 @@ internal fun magnitudeDivide(a: Array<UInt>, b: Array<UInt>): (Array<UInt>, Arra
 
 internal fun integerDivide(a: IntegerStorage, b: IntegerStorage): (IntegerStorage, IntegerStorage) {
     if (integerSign(b) == 0) mathOverflow()
-    when (a) { case Small(val x) -> when (b) {
-        case Small(val y) -> {
-            if (x == Long.MIN_VALUE && y == -1L) return (integerUnsigned(0x8000000000000000uL), IntegerStorage.Small(0L))
-            return (IntegerStorage.Small(x / y), IntegerStorage.Small(x % y))
-        }
+    when (a) {
+        case Small(val x) ->
+            when (b) {
+                case Small(val y) -> {
+                    if (x == Long.MIN_VALUE && y == -1L)
+                        return (integerUnsigned(0x8000000000000000uL), IntegerStorage.Small(0L))
+                    return (IntegerStorage.Small(x / y), IntegerStorage.Small(x % y))
+                }
+
+                case Large(_, _) -> return integerDivideMagnitude(a, b)
+            };
         case Large(_, _) -> return integerDivideMagnitude(a, b)
-    }; case Large(_, _) -> return integerDivideMagnitude(a, b) }
+    }
 }
 
-private fun integerDivideMagnitude(a: IntegerStorage, b: IntegerStorage): (IntegerStorage, IntegerStorage) {
+private fun integerDivideMagnitude(a: IntegerStorage, b: IntegerStorage): (
+    IntegerStorage,
+    IntegerStorage
+) {
     val result = magnitudeDivide(integerMagnitude(a), integerMagnitude(b))
-    return (integerFromMagnitude(integerSign(a) != integerSign(b), result._1), integerFromMagnitude(integerSign(a) < 0, result._2))
+    return (
+        integerFromMagnitude(integerSign(a) != integerSign(b), result._1),
+        integerFromMagnitude(integerSign(a) < 0, result._2)
+    )
 }

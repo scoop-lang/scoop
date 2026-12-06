@@ -8,25 +8,31 @@ import scoop.ui.*
 import scoop.ui.style.*
 import scoop.window.accessibility.*
 
+/** Brief explanation opened by pointer hover or keyboard focus. */
 public class Tooltip public constructor(
     private val props: Props<TooltipProps>,
     scope: ComponentScope
 ) : Component(scope) {
     private val popup = HoverPopup({ props.value.input }, scope)
+    /** Starts the component's work when it is mounted. */
     public override fun onMount() {
         popup.mount()
     }
+    /** Describes the component's current view. */
     public override fun render(): View = popup.render()
 }
 
+/** Anchored content opened by pointer hover or keyboard focus. */
 public class HoverCard public constructor(
     private val props: Props<HoverCardProps>,
     scope: ComponentScope
 ) : Component(scope) {
     private val popup = HoverPopup({ props.value.input }, scope)
+    /** Starts the component's work when it is mounted. */
     public override fun onMount() {
         popup.mount()
     }
+    /** Describes the component's current view. */
     public override fun render(): View = popup.render()
 }
 

@@ -2,15 +2,23 @@
  * A concrete type at one signature position, retaining annotations and nested type-use children.
  */
 public struct TypeUseInfo(
+    /** Type described by this value. */
     val type: TypeRef,
+    /** Annotations applied directly at this declaration or type use. */
     val annotations: Array<AnnotationInfo>,
+    /** Nested type uses in their structural order. */
     val children: Array<TypeUseChild>
 )
 
 /**
  * One nested type use and the role it occupies within its parent.
  */
-public struct TypeUseChild(val role: TypeUseRole, val value: TypeUseInfo)
+public struct TypeUseChild(
+    /** Position of this child within the enclosing type use. */
+    val role: TypeUseRole,
+    /** Value stored in this metadata entry. */
+    val value: TypeUseInfo
+)
 
 /**
  * The position of a nested type inside a generic, tuple, function, or pointer type use.
@@ -19,11 +27,11 @@ public enum TypeUseRole {
     /**
      * A zero-based generic argument position.
      */
-    Argument(Long),
+    Argument(/** Zero-based position of the argument or field. */ Long),
     /**
      * A zero-based tuple element position.
      */
-    TupleElement(Long),
+    TupleElement(/** Zero-based position of the argument or field. */ Long),
     /**
      * The function receiver type.
      */
@@ -31,7 +39,7 @@ public enum TypeUseRole {
     /**
      * A zero-based function parameter position.
      */
-    Parameter(Long),
+    Parameter(/** Zero-based position of the argument or field. */ Long),
     /**
      * The function result type.
      */

@@ -1,10 +1,11 @@
 /**
  * A structured child job carrying one eventual result or failure.
  */
-public class Deferred<T> internal constructor(parent: Job?, propagatesFailure: Boolean = true): Job(
-    parent,
-    propagatesFailure
-) {
+public class Deferred<T> internal constructor(parent: Job?, propagatesFailure: Boolean = true) :
+    Job(
+        parent,
+        propagatesFailure
+    ) {
     private var result: MaybeUninit<T> = MaybeUninit<T>.uninit()
 
     internal fun succeed(value: T) {
@@ -15,15 +16,18 @@ public class Deferred<T> internal constructor(parent: Job?, propagatesFailure: B
     internal fun getCompleted(): T {
         when (finalFailure()) {
             case Some(val error) -> throw error
-            case None -> @Unsafe
-            {
-                return result.assumeInit()
-            }
+            case None ->
+                @Unsafe
+                {
+                    return result.assumeInit()
+                }
         }
     }
 
     /**
      * Waits for completion and returns the result, or rethrows its failure.
+     *
+     * @throws Throwable If the task failed or the awaiting job has been cancelled.
      */
     public suspend fun await(): T {
         join()
@@ -56,13 +60,14 @@ public class CoroutineScope internal constructor(
         lock.withLock { state = CoroutineScopeState.Closed }
     }
 
-    private fun parentRegistration(): ExecutorTask? =
-        lock.withLock {
+    private fun parentRegistration(): ExecutorTask? = lock
+        .withLock {
             when (state) {
                 case CoroutineScopeState.Open(val parent) -> parent
-                case CoroutineScopeState.Closed -> throw IllegalStateException(
-                    Some("coroutine scope is closed")
-                )
+                case CoroutineScopeState.Closed ->
+                    throw IllegalStateException(
+                        Some("coroutine scope is closed")
+                    )
             }
         }
 
@@ -78,22 +83,27 @@ public class CoroutineScope internal constructor(
     /**
      * Starts a child that produces a result and returns a deferred handle.
      */
-    public fun <T> async(block: suspend CoroutineScope.() -> T): Deferred<T> =
-        startStructuredTask(
-            Some(job),
-            executor,
-            parentRegistration(),
-            !coroutineAbsent(executor),
-            true,
-            block
-        )
+    public fun <T> async(block: suspend CoroutineScope.() -> T): Deferred<T> = startStructuredTask(
+        Some(job),
+        executor,
+        parentRegistration(),
+        !coroutineAbsent(executor),
+        true,
+        block
+    )
 
     /** Starts a child returning a result on the selected executor. */
     public fun <T> async(
         executor: CoroutineExecutor,
         block: suspend CoroutineScope.() -> T
-    ): Deferred<T> =
-        startStructuredTask(Some(job), Some(executor), parentRegistration(), true, true, block)
+    ): Deferred<T> = startStructuredTask(
+        Some(job),
+        Some(executor),
+        parentRegistration(),
+        true,
+        true,
+        block
+    )
 }
 
 /**
@@ -103,6 +113,8 @@ public fun currentJobOrNone(): Job? = contextOrNone<Job>()
 
 /**
  * Checks cancellation of the current job. With no current job, this operation does nothing.
+ *
+ * @throws Throwable If the job has been cancelled; its saved cancellation reason is rethrown.
  */
 public fun ensureActive() {
     when (currentJobOrNone()) {
@@ -126,14 +138,13 @@ private fun <T> startStructuredTask(
     }
     val job: Job = task
     val scope = CoroutineScope(job, executor)
-    val execution =
-        try {
-            prepareCoroutineExecution(executor, preferredRegistration)
-        } catch (error: Throwable) {
-            scope.close()
-            task.finishBody(Some(error))
-            throw error
-        }
+    val execution = try {
+        prepareCoroutineExecution(executor, preferredRegistration)
+    } catch (error: Throwable) {
+        scope.close()
+        task.finishBody(Some(error))
+        throw error
+    }
     context(job) {
         startCoroutineTask(
             execution,
@@ -158,7 +169,7 @@ private suspend fun <T> runScopeBody(
     }
 }
 
-private class StructuredCompletion<T>(val task: Deferred<T>): Continuation<T> {
+private class StructuredCompletion<T>(val task: Deferred<T>) : Continuation<T> {
     public override fun resume(value: T) {
         task.succeed(value)
     }
@@ -170,8 +181,10 @@ private class StructuredCompletion<T>(val task: Deferred<T>): Continuation<T> {
 /**
  * Runs a block in a child scope and waits for its children before returning the block's result.
  */
-public suspend fun <T> coroutineScope(block: suspend CoroutineScope.() -> T): T =
-    runCoroutineScope(currentJobOrNone(), block)
+public suspend fun <T> coroutineScope(block: suspend CoroutineScope.() -> T): T = runCoroutineScope(
+    currentJobOrNone(),
+    block
+)
 
 /**
  * Runs a structured scope detached from parent cancellation. The scope still owns a job whose own
@@ -185,15 +198,14 @@ public suspend fun <T> withExecutor(
     executor: CoroutineExecutor,
     block: suspend CoroutineScope.() -> T
 ): T {
-    val task =
-        startStructuredTask(
-            currentJobOrNone(),
-            Some(executor),
-            currentExecutorTask(),
-            true,
-            false,
-            block
-        )
+    val task = startStructuredTask(
+        currentJobOrNone(),
+        Some(executor),
+        currentExecutorTask(),
+        true,
+        false,
+        block
+    )
     task.joinUncancelled()
     return task.getCompleted()
 }
@@ -204,14 +216,12 @@ private suspend fun <T> runCoroutineScope(parent: Job?, block: suspend Coroutine
     val job: Job = task
     val scope = CoroutineScope(job, currentCoroutineExecutorOrNone())
     context(job) {
-        val result =
-            try {
-                Some(runScopeBody(scope, block))
-            }
-            catch (error: Throwable) {
-                task.finishBody(Some(error))
-                None
-            }
+        val result = try {
+            Some(runScopeBody(scope, block))
+        } catch (error: Throwable) {
+            task.finishBody(Some(error))
+            None
+        }
         // A failed completion notification must not complete the body a second time.
         when (result) {
             case Some(val value) -> task.succeed(value)

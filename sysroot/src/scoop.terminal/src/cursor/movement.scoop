@@ -8,10 +8,18 @@ import scoop.terminal.writeCsiParameter
  * Moves to a zero-based column and row. Both coordinates must be in 0..65535; ANSI output converts
  * them to one-based positions.
  */
-public struct MoveTo(val column: Long, val row: Long) : Command {
+public struct MoveTo(
+    /** Zero-based terminal column in display cells. */
+    val column: Long,
+    /** Zero-based terminal row in display cells. */
+    val row: Long
+) : Command {
     /**
      * Writes this command's ANSI representation to the supplied writer without flushing it.
      * Parameter validation happens before or during serialization.
+     *
+     * @throws IllegalArgumentException If the requested values cannot be represented by this
+     *   operation.
      */
     public override fun writeAnsi(writer: TextWriter) {
         requireTerminalParameter(column)
@@ -23,10 +31,16 @@ public struct MoveTo(val column: Long, val row: Long) : Command {
 /**
  * Moves to a zero-based column in 0..65535 while retaining the row.
  */
-public struct MoveToColumn(val column: Long) : Command {
+public struct MoveToColumn(
+    /** Zero-based terminal column in display cells. */
+    val column: Long
+) : Command {
     /**
      * Writes this command's ANSI representation to the supplied writer without flushing it.
      * Parameter validation happens before or during serialization.
+     *
+     * @throws IllegalArgumentException If the requested values cannot be represented by this
+     *   operation.
      */
     public override fun writeAnsi(writer: TextWriter) {
         requireTerminalParameter(column)
@@ -37,10 +51,16 @@ public struct MoveToColumn(val column: Long) : Command {
 /**
  * Moves to a zero-based row in 0..65535 while retaining the column.
  */
-public struct MoveToRow(val row: Long) : Command {
+public struct MoveToRow(
+    /** Zero-based terminal row in display cells. */
+    val row: Long
+) : Command {
     /**
      * Writes this command's ANSI representation to the supplied writer without flushing it.
      * Parameter validation happens before or during serialization.
+     *
+     * @throws IllegalArgumentException If the requested values cannot be represented by this
+     *   operation.
      */
     public override fun writeAnsi(writer: TextWriter) {
         requireTerminalParameter(row)
@@ -52,70 +72,100 @@ public struct MoveToRow(val row: Long) : Command {
  * Moves the cursor up by the supplied count. The ANSI parameter must be in 0..65535; the terminal
  * interprets zero according to its command rules.
  */
-public struct MoveUp(val count: Long) : Command {
+public struct MoveUp(
+    /** Number of display cells or lines by which the command moves or scrolls. */
+    val count: Long
+) : Command {
     /**
      * Writes this command's ANSI representation to the supplied writer without flushing it.
      * Parameter validation happens before or during serialization.
      */
-    public override fun writeAnsi(writer: TextWriter) { writeCsiParameter(writer, count, "A") }
+    public override fun writeAnsi(writer: TextWriter) {
+        writeCsiParameter(writer, count, "A")
+    }
 }
 
 /**
  * Moves the cursor down by the supplied count. The ANSI parameter must be in 0..65535; the
  * terminal interprets zero according to its command rules.
  */
-public struct MoveDown(val count: Long) : Command {
+public struct MoveDown(
+    /** Number of display cells or lines by which the command moves or scrolls. */
+    val count: Long
+) : Command {
     /**
      * Writes this command's ANSI representation to the supplied writer without flushing it.
      * Parameter validation happens before or during serialization.
      */
-    public override fun writeAnsi(writer: TextWriter) { writeCsiParameter(writer, count, "B") }
+    public override fun writeAnsi(writer: TextWriter) {
+        writeCsiParameter(writer, count, "B")
+    }
 }
 
 /**
  * Moves the cursor right by the supplied count. The ANSI parameter must be in 0..65535; the
  * terminal interprets zero according to its command rules.
  */
-public struct MoveRight(val count: Long) : Command {
+public struct MoveRight(
+    /** Number of display cells or lines by which the command moves or scrolls. */
+    val count: Long
+) : Command {
     /**
      * Writes this command's ANSI representation to the supplied writer without flushing it.
      * Parameter validation happens before or during serialization.
      */
-    public override fun writeAnsi(writer: TextWriter) { writeCsiParameter(writer, count, "C") }
+    public override fun writeAnsi(writer: TextWriter) {
+        writeCsiParameter(writer, count, "C")
+    }
 }
 
 /**
  * Moves the cursor left by the supplied count. The ANSI parameter must be in 0..65535; the
  * terminal interprets zero according to its command rules.
  */
-public struct MoveLeft(val count: Long) : Command {
+public struct MoveLeft(
+    /** Number of display cells or lines by which the command moves or scrolls. */
+    val count: Long
+) : Command {
     /**
      * Writes this command's ANSI representation to the supplied writer without flushing it.
      * Parameter validation happens before or during serialization.
      */
-    public override fun writeAnsi(writer: TextWriter) { writeCsiParameter(writer, count, "D") }
+    public override fun writeAnsi(writer: TextWriter) {
+        writeCsiParameter(writer, count, "D")
+    }
 }
 
 /**
  * Moves the cursor to the start of following lines by the supplied count. The ANSI parameter must
  * be in 0..65535; the terminal interprets zero according to its command rules.
  */
-public struct MoveToNextLine(val count: Long) : Command {
+public struct MoveToNextLine(
+    /** Number of display cells or lines by which the command moves or scrolls. */
+    val count: Long
+) : Command {
     /**
      * Writes this command's ANSI representation to the supplied writer without flushing it.
      * Parameter validation happens before or during serialization.
      */
-    public override fun writeAnsi(writer: TextWriter) { writeCsiParameter(writer, count, "E") }
+    public override fun writeAnsi(writer: TextWriter) {
+        writeCsiParameter(writer, count, "E")
+    }
 }
 
 /**
  * Moves the cursor to the start of preceding lines by the supplied count. The ANSI parameter must
  * be in 0..65535; the terminal interprets zero according to its command rules.
  */
-public struct MoveToPreviousLine(val count: Long) : Command {
+public struct MoveToPreviousLine(
+    /** Number of display cells or lines by which the command moves or scrolls. */
+    val count: Long
+) : Command {
     /**
      * Writes this command's ANSI representation to the supplied writer without flushing it.
      * Parameter validation happens before or during serialization.
      */
-    public override fun writeAnsi(writer: TextWriter) { writeCsiParameter(writer, count, "F") }
+    public override fun writeAnsi(writer: TextWriter) {
+        writeCsiParameter(writer, count, "F")
+    }
 }

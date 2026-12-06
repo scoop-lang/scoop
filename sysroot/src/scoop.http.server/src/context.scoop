@@ -36,7 +36,12 @@ public class HttpContext internal constructor(
     /** Captured parameters for the selected endpoint or fallback group. */
     public val pathParams: PathParameters get() = parameters
 
-    /** Overrides the total time since pipeline entry, before commit; None disables this deadline. */
+    /**
+     * Overrides the total time since pipeline entry, before commit; None disables this deadline.
+     *
+     * @throws IllegalStateException If the operation is requested in a state that does not permit it.
+     * @throws Throwable If the job has been cancelled; its saved cancellation reason is rethrown.
+     */
     public fun setDeadline(duration: Duration?) {
         requestJob.ensureActive()
         if (requestJob.isCompleted || response.isCommitted || response.isAborted)
@@ -46,7 +51,12 @@ public class HttpContext internal constructor(
         deadline.set(duration)
     }
 
-    /** Executes a final response, waiting for its producer and protocol completion. */
+    /**
+     * Executes a final response, waiting for its producer and protocol completion.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public suspend fun respond(result: HttpResult) {
         sendResult(result, false)
     }
@@ -58,12 +68,14 @@ public class HttpContext internal constructor(
             requestJob.ensureActive()
             when (result.body) {
                 case HttpBody.File(val value) -> executeFileResponse(this, result, value, minimal)
-                case HttpBody.WebSocket(val value) -> executeWebSocketResponse(
-                    this,
-                    result,
-                    value,
-                    minimal
-                )
+                case HttpBody.WebSocket(val value) ->
+                    executeWebSocketResponse(
+                        this,
+                        result,
+                        value,
+                        minimal
+                    )
+
                 else -> {
                     executeResponse(this, prepareRequestResponse(this, result, minimal))
                 }
@@ -78,8 +90,7 @@ public class HttpContext internal constructor(
 
     internal suspend fun abort() {
         if (aborting.compareAndSet(false, true)) {
-            if (!response.isFinished)
-                response.abort()
+            if (!response.isFinished) response.abort()
             output.abort()
         }
     }

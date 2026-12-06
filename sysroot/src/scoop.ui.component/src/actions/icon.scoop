@@ -5,12 +5,23 @@ import scoop.graphics.svg.*
 import scoop.ui.*
 import scoop.ui.style.*
 
+/**
+ * Input values for the icon component.
+ *
+ * @throws IllegalArgumentException If size or strokeWidth is negative or not finite.
+ */
 public class IconProps public constructor(
+    /** Vector asset displayed by this element. */
     public val asset: SvgAsset,
+    /** Size preset used to lay out this component. */
     public val size: Double = 24.0,
+    /** Color used to paint this element. */
     public val color: Color? = None,
+    /** Stroke width in logical units. */
     public val strokeWidth: Double = 2.0,
+    /** Whether the vector stroke width stays constant when the view is scaled. */
     public val absoluteStrokeWidth: Boolean = false,
+    /** Theme source for this component; None inherits the surrounding theme. */
     public val theme: ThemeSource? = None
 ) {
     init {
@@ -25,9 +36,11 @@ public class Icon public constructor(
     scope: ComponentScope
 ) : Component(scope) {
     private val themes = ThemeAccess(scope)
+    /** Starts the component's work when it is mounted. */
     public override fun onMount() {
         if (props.value.color == None) themes.mount(props.value.theme)
     }
+    /** Describes the component's current view. */
     public override fun render(): View {
         val input = props.value
         return element(

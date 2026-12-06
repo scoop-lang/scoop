@@ -5,15 +5,18 @@ import scoop.surface.*
 import scoop.ui.*
 import scoop.window.*
 
+/** Custom window frame and title bar around the window's content. */
 public class WindowChrome public constructor(
     private val props: Props<WindowChromeProps>,
     scope: ComponentScope
-): Component(scope) {
+) : Component(scope) {
     private val metrics = state<WindowFrameMetrics?>(None)
+    /** Starts the component's work when it is mounted. */
     public override fun onMount() {
         scope.claimWindowFrame()
         scope.observeFrameMetrics { value -> metrics.value = value }
     }
+    /** Describes the component's current view. */
     public override fun render(): View {
         val input = props.value
         return element(
@@ -36,7 +39,7 @@ private struct ChromeConfiguration(
 internal class WindowChromeLayout(
     private val props: Props<WindowChromeInput>,
     scope: ComponentScope
-): Element<Unit>(scope) {
+) : Element<Unit>(scope) {
     private var previous: ChromeConfiguration? = None
     private var shape: WindowRegionHandle? = None
     private var input: WindowRegionHandle? = None
@@ -49,51 +52,55 @@ internal class WindowChromeLayout(
     }
     private fun configure() {
         val value = props.value.value
-        val desired =
-            ChromeConfiguration(value.frame, value.fallbackFrame, value.transparent, value.shadow)
+        val desired = ChromeConfiguration(
+            value.frame,
+            value.fallbackFrame,
+            value.transparent,
+            value.shadow
+        )
         val window = scope.nativeWindow
-        val frameChanged =
-            when (previous) {
-                case Some(val old) -> old.frame != value.frame || old.fallback != value.fallbackFrame
-                case None -> true
-            }
+        val frameChanged = when (previous) {
+            case Some(val old) -> old.frame != value.frame || old.fallback != value.fallbackFrame
+            case None -> true
+        }
         if (frameChanged) {
             val result = window.setFrame(value.frame)
             if (result == RequestStatus.Unsupported) {
                 when (value.fallbackFrame) {
-                    case Some(val fallback) -> requireChromeRequest(
-                        window.setFrame(fallback),
-                        "fallback window frame"
-                    )
+                    case Some(val fallback) ->
+                        requireChromeRequest(
+                            window.setFrame(fallback),
+                            "fallback window frame"
+                        )
                     case None -> requireChromeRequest(result, "window frame")
                 }
             }
         }
-        val transparentChanged =
-            when (previous) {
-                case Some(val old) -> old.transparent != value.transparent
-                case None -> true
-            }
+        val transparentChanged = when (previous) {
+            case Some(val old) -> old.transparent != value.transparent
+            case None -> true
+        }
         if (transparentChanged) {
             when (value.transparent) {
-                case Some(val transparent) -> requireChromeRequest(
-                    window.setTransparent(transparent),
-                    "transparent window"
-                );
+                case Some(val transparent) ->
+                    requireChromeRequest(
+                        window.setTransparent(transparent),
+                        "transparent window"
+                    );
                 case None -> {}
             }
         }
-        val shadowChanged =
-            when (previous) {
-                case Some(val old) -> old.shadow != value.shadow
-                case None -> true
-            }
+        val shadowChanged = when (previous) {
+            case Some(val old) -> old.shadow != value.shadow
+            case None -> true
+        }
         if (shadowChanged) {
             when (value.shadow) {
-                case Some(val shadow) -> requireChromeRequest(
-                    window.setShadow(shadow),
-                    "window shadow"
-                );
+                case Some(val shadow) ->
+                    requireChromeRequest(
+                        window.setShadow(shadow),
+                        "window shadow"
+                    );
                 case None -> {}
             }
         }
@@ -105,17 +112,18 @@ internal class WindowChromeLayout(
         previous: WindowRegionHandle?,
         geometry: WindowChromeShape?,
         kind: WindowRegionKind
-    ): WindowRegionHandle? =
-        when (geometry) {
-            case None -> {
-                previous?.close();
-                None
-            }
-            case Some(_) -> when (previous) {
+    ): WindowRegionHandle? = when (geometry) {
+        case None -> {
+            previous?.close();
+            None
+        }
+
+        case Some(_) ->
+            when (previous) {
                 case Some(_) -> previous
                 case None -> Some(scope.createWindowRegion(kind))
             }
-        }
+    }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
         Unit
     > = measureWindowChrome(context, constraints, props.value)
@@ -127,15 +135,13 @@ internal class WindowChromeLayout(
             case None -> {}
         }
         when (value.windowShape) {
-            case Some(val geometry) -> withChromePath(geometry, bounds) {
-                path -> context.place(shape!!, path)
-            };
+            case Some(val geometry) ->
+                withChromePath(geometry, bounds) { path -> context.place(shape!!, path) };
             case None -> {}
         }
         when (value.inputShape) {
-            case Some(val geometry) -> withChromePath(geometry, bounds) {
-                path -> context.place(input!!, path)
-            };
+            case Some(val geometry) ->
+                withChromePath(geometry, bounds) { path -> context.place(input!!, path) };
             case None -> {}
         }
         context.children()

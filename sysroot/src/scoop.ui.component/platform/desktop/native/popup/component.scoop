@@ -6,21 +6,30 @@ import scoop.ui.style.ThemeSource
 import scoop.window.PopupResult
 import scoop.window.accessibility.*
 
+/** Input values for the native menu button component. */
 public class NativeMenuButtonProps public constructor(
+    /** View that opens or activates the associated content. */
     public val trigger: PopupTriggerSpec,
+    /** Menu associated with this component. */
     public val menu: NativeMenuContent,
+    /** Theme source for this component; None inherits the surrounding theme. */
     public val theme: ThemeSource? = None,
+    /** Position within an adjacent group, used for joined borders and corners. */
     public val group: GroupPosition? = None,
+    /** Optional control handle for observing or changing the mounted component. */
     public val handle: NativePopupHandle? = None,
+    /** Called after the overlay has closed, with the reason for closing. */
     public val onClosed: (PopupResult) -> Unit = {}
 )
 
+/** Button that opens a platform menu. */
 public class NativeMenuButton public constructor(
     private val props: Props<NativeMenuButtonProps>,
     scope: ComponentScope
-): Component(scope) {
+) : Component(scope) {
     private val local = NativePopupHandle()
     private val click: () -> Unit = { (props.value.handle ?: local).requestOpen() }
+    /** Describes the component's current view. */
     public override fun render(): View {
         val input = props.value
         val trigger = input.trigger
@@ -55,20 +64,29 @@ public class NativeMenuButton public constructor(
     }
 }
 
+/** Input values for the native context menu component. */
 public class NativeContextMenuProps public constructor(
+    /** Content displayed inside this element. */
     public val content: View,
+    /** Menu associated with this component. */
     public val menu: NativeMenuContent,
+    /** Whether the control accepts user input. */
     public val enabled: Boolean = true,
+    /** Optional control handle for observing or changing the mounted component. */
     public val handle: NativePopupHandle? = None,
+    /** Called after the overlay has closed, with the reason for closing. */
     public val onClosed: (PopupResult) -> Unit = {},
+    /** Settings for recognizing a held press. */
     public val longPress: LongPressOptions = LongPressOptions()
 )
 
+/** Component that presents a platform context menu for its child content. */
 public class NativeContextMenu public constructor(
     private val props: Props<NativeContextMenuProps>,
     scope: ComponentScope
-): Component(scope) {
+) : Component(scope) {
     private val local = NativePopupHandle()
+    /** Describes the component's current view. */
     public override fun render(): View {
         val input = props.value
         val handle = input.handle ?: local

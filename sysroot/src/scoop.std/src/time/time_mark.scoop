@@ -14,14 +14,23 @@ public interface TimeSource {
  * A relative reading tied to a specific TimeSource instance. Ordering and subtraction between
  * marks from different sources throw.
  */
-public struct TimeMark(val source: TimeSource, val reading: Duration)
-    : Equals<TimeMark>, Compare<TimeMark>, Add<Duration, TimeMark>, Sub<Duration, TimeMark> {
+public struct TimeMark(
+    /** Time source from which this mark was sampled. */
+    val source: TimeSource,
+    /** Time source reading captured by this mark. */
+    val reading: Duration
+) : Equals<TimeMark>, Compare<TimeMark>, Add<Duration, TimeMark>, Sub<Duration, TimeMark> {
     /**
      * Compares both source identity and relative reading.
      */
-    public override operator fun equals(other: TimeMark): Boolean = source === other.source && reading == other.reading
+    public override operator fun equals(other: TimeMark): Boolean = source ===
+        other.source &&
+        reading ==
+        other.reading
     /**
      * Orders readings from the same source; different source instances throw.
+     *
+     * @throws IllegalArgumentException If the marks belong to different time sources.
      */
     public override operator fun compareTo(other: TimeMark): Long {
         checkSource(other)
@@ -35,16 +44,22 @@ public struct TimeMark(val source: TimeSource, val reading: Duration)
      * Shifts by a duration, or subtracts a mark from the same source to obtain an elapsed
      * duration.
      */
-    public override operator fun minus(other: Duration): TimeMark = TimeMark(source, reading - other)
+    public override operator fun minus(other: Duration): TimeMark = TimeMark(
+        source,
+        reading - other
+    )
     /**
      * Shifts by a duration, or subtracts a mark from the same source to obtain an elapsed
      * duration.
+     *
+     * @throws IllegalArgumentException If the marks belong to different time sources.
      */
     public operator fun minus(other: TimeMark): Duration {
         checkSource(other)
         return reading - other.reading
     }
     private fun checkSource(other: TimeMark) {
-        if (source !== other.source) throw IllegalArgumentException(Some("different monotonic time sources"))
+        if (source !== other.source)
+            throw IllegalArgumentException(Some("different monotonic time sources"))
     }
 }

@@ -5,31 +5,31 @@ public enum TypeShape {
     /**
      * Describes the Struct category of concrete type metadata.
      */
-    Struct(StructInfo),
+    Struct(/** Metadata describing the struct. */ StructInfo),
     /**
      * Describes the Enum category of concrete type metadata.
      */
-    Enum(EnumInfo),
+    Enum(/** Metadata describing the enum. */ EnumInfo),
     /**
      * Describes the IntegerEnum category of concrete type metadata.
      */
-    IntegerEnum(IntegerEnumInfo),
+    IntegerEnum(/** Metadata describing the integer enum. */ IntegerEnumInfo),
     /**
      * Describes the Class category of concrete type metadata.
      */
-    Class(ClassInfo),
+    Class(/** Metadata describing the class. */ ClassInfo),
     /**
      * Describes the Object category of concrete type metadata.
      */
-    Object(ObjectInfo),
+    Object(/** Metadata describing the object. */ ObjectInfo),
     /**
      * Describes the Interface category of concrete type metadata.
      */
-    Interface(InterfaceInfo),
+    Interface(/** Metadata describing the interface. */ InterfaceInfo),
     /**
      * Describes the Tuple category of concrete type metadata.
      */
-    Tuple(TupleInfo),
+    Tuple(/** Metadata describing the tuple. */ TupleInfo),
     /**
      * Describes the Unit category of concrete type metadata.
      */
@@ -37,37 +37,50 @@ public enum TypeShape {
     /**
      * Describes the Intrinsic category of concrete type metadata.
      */
-    Intrinsic(IntrinsicInfo),
+    Intrinsic(/** Metadata describing the intrinsic. */ IntrinsicInfo),
     /**
      * Describes the Function category of concrete type metadata.
      */
-    Function(FunctionTypeInfo),
+    Function(
+        /** Complete parameter and result types of the native function pointer. */ FunctionTypeInfo
+    ),
     /**
      * Describes the Pointer category of concrete type metadata.
      */
-    Pointer(PointerTypeInfo)
+    Pointer(/** Metadata describing the pointer type. */ PointerTypeInfo)
 }
 
 /**
  * Stored value fields, constructors, and implemented interface type uses of a struct.
  */
 public struct StructInfo(
+    /** Fields declared directly by the struct, in source order. */
     val fields: Array<FieldInfo>,
+    /** Constructors declared directly by this type. */
     val constructors: Array<ConstructorInfo>,
+    /** Interfaces implemented directly by this type, including their type-use annotations. */
     val interfaces: Array<TypeUseInfo>
 )
 
 /**
  * Payload variants and implemented interface type uses of an enum.
  */
-public struct EnumInfo(val variants: Array<VariantInfo>, val interfaces: Array<TypeUseInfo>)
+public struct EnumInfo(
+    /** Enum variants in source declaration order. */
+    val variants: Array<VariantInfo>,
+    /** Interfaces implemented directly by this type, including their type-use annotations. */
+    val interfaces: Array<TypeUseInfo>
+)
 
 /**
  * The underlying integer type, declared values, and interfaces of an integer-backed enum.
  */
 public struct IntegerEnumInfo(
+    /** Integer type used to store this integer enum. */
     val underlyingType: TypeRef,
+    /** Enum variants in source declaration order. */
     val variants: Array<IntegerEnumVariantInfo>,
+    /** Interfaces implemented directly by this type, including their type-use annotations. */
     val interfaces: Array<TypeUseInfo>
 )
 
@@ -76,11 +89,17 @@ public struct IntegerEnumInfo(
  * value.
  */
 public struct IntegerEnumVariantInfo(
+    /** Typed identity of this declaration. */
     val id: VariantRef,
+    /** Type that directly declares this member. */
     val owner: TypeRef,
+    /** Source name of this declaration or member. */
     val name: String,
+    /** Annotations applied directly at this declaration or type use. */
     val annotations: Array<AnnotationInfo>,
+    /** Zero-based position in the source declaration order. */
     val index: Long,
+    /** Value stored in this metadata entry. */
     val value: IntegerValue
 )
 
@@ -89,11 +108,17 @@ public struct IntegerEnumVariantInfo(
  * finality.
  */
 public struct ClassInfo(
+    /** View or type of the direct class base, or None when there is no base. */
     val base: Option<TypeUseInfo>,
+    /** Interfaces implemented directly by this type, including their type-use annotations. */
     val interfaces: Array<TypeUseInfo>,
+    /** Properties declared directly by this type. */
     val properties: Array<PropertyInfo>,
+    /** Fields or storage relationship declared directly by this type or property. */
     val storage: Array<FieldInfo>,
+    /** Constructors declared directly by this type. */
     val constructors: Array<ConstructorInfo>,
+    /** Whether this class prevents further subclassing. */
     val isFinal: Boolean
 )
 
@@ -101,22 +126,35 @@ public struct ClassInfo(
  * A singleton's base, interfaces, properties, storage, and optional companion host identity.
  */
 public struct ObjectInfo(
+    /** View or type of the direct class base, or None when there is no base. */
     val base: Option<TypeUseInfo>,
+    /** Interfaces implemented directly by this type, including their type-use annotations. */
     val interfaces: Array<TypeUseInfo>,
+    /** Properties declared directly by this type. */
     val properties: Array<PropertyInfo>,
+    /** Fields or storage relationship declared directly by this type or property. */
     val storage: Array<FieldInfo>,
+    /** Type whose companion this object is, or None for an ordinary object. */
     val companionHost: Option<NominalRef>
 )
 
 /**
  * An interface's parent interfaces and declared properties.
  */
-public struct InterfaceInfo(val parents: Array<TypeUseInfo>, val properties: Array<PropertyInfo>)
+public struct InterfaceInfo(
+    /** Direct parent interfaces in source declaration order. */
+    val parents: Array<TypeUseInfo>,
+    /** Properties declared directly by this type. */
+    val properties: Array<PropertyInfo>
+)
 
 /**
  * The ordered, annotated element types of a tuple.
  */
-public struct TupleInfo(val elements: Array<TupleElementInfo>)
+public struct TupleInfo(
+    /** Tuple elements in positional order. */
+    val elements: Array<TupleElementInfo>
+)
 
 /**
  * The compiler-defined representation category of an intrinsic type.
@@ -129,7 +167,9 @@ public enum IntrinsicKind {
     /**
      * A fixed-width integer, with signedness and bit width.
      */
-    Integer(Boolean, Long),
+    Integer(
+        /** Boolean value stored in this variant. */ Boolean, /** Stored 64-bit signed integer value. */ Long
+    ),
     /**
      * IEEE binary32.
      */
@@ -173,7 +213,7 @@ public enum IntrinsicKind {
     /**
      * One of the fixed atomic representation categories.
      */
-    Atomic(AtomicTypeKind)
+    Atomic(/** The atomic storage category of this intrinsic type. */ AtomicTypeKind)
 }
 
 /**
@@ -201,16 +241,23 @@ public enum AtomicTypeKind {
 /**
  * The representation category of a compiler-defined type.
  */
-public struct IntrinsicInfo(val kind: IntrinsicKind)
+public struct IntrinsicInfo(
+    /** Kind of declaration, accessor, or intrinsic described by this entry. */
+    val kind: IntrinsicKind
+)
 
 /**
  * A concrete function type, including suspend effect, optional receiver, ordered parameters, and
  * result type use.
  */
 public struct FunctionTypeInfo(
+    /** Whether this function type may suspend. */
     val isSuspend: Boolean,
+    /** Extension receiver type, or None for a function without a receiver. */
     val receiver: Option<TypeUseInfo>,
+    /** Parameters in their source declaration order. */
     val parameters: Array<TypeUseInfo>,
+    /** Function result type and its type-use annotations. */
     val result: TypeUseInfo
 )
 
@@ -221,13 +268,17 @@ public enum PointerTypeInfo {
     /**
      * A native data pointer with its annotated pointee type.
      */
-    Ptr(TypeUseInfo),
+    Ptr(/** Pointed-to type, including its nested type-use annotations. */ TypeUseInfo),
     /**
      * A native function pointer with its complete function signature.
      */
-    FunPtr(FunctionTypeInfo),
+    FunPtr(
+        /** Complete parameter and result types of the native function pointer. */ FunctionTypeInfo
+    ),
     /**
      * A native function pointer with its complete function signature and GC-leaf call mode.
      */
-    GCLeafFunPtr(FunctionTypeInfo)
+    GCLeafFunPtr(
+        /** Complete parameter and result types of the native function pointer. */ FunctionTypeInfo
+    )
 }

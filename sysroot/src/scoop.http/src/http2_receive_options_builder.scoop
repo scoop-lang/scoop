@@ -1,5 +1,10 @@
 package scoop.http
 
+/**
+ * Copies these values, applies configure, and returns the result.
+ *
+ * @throws Throwable If configure throws.
+ */
 public fun Http2ReceiveOptions.copy(
     configure: Http2ReceiveOptionsBuilder.() -> Unit = {}
 ): Http2ReceiveOptions {
@@ -10,9 +15,14 @@ public fun Http2ReceiveOptions.copy(
     return builder.snapshot()
 }
 
+/** Mutable settings used to create or copy [Http2ReceiveOptions]. */
 public class Http2ReceiveOptionsBuilder internal constructor() {
+    /** Whether leading and trailing field-value whitespace is accepted. */
     public var allowFieldValueEdgeWhitespace: Boolean = false
+    /** Policy for an invalid ordinary HTTP/2 header field. */
     public var invalidRegularField: Http2InvalidRegularField = Http2InvalidRegularField.Ignore
-    internal fun snapshot(): Http2ReceiveOptions =
-        Http2ReceiveOptions(allowFieldValueEdgeWhitespace, invalidRegularField)
+    internal fun snapshot(): Http2ReceiveOptions = Http2ReceiveOptions(
+        allowFieldValueEdgeWhitespace,
+        invalidRegularField
+    )
 }

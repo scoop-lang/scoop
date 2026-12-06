@@ -3,16 +3,20 @@ package scoop.graphics
 /** Immutable native drawing commands; replay is not a pixel cache. */
 public class Drawing internal constructor(
     internal val resource: GraphicsResource,
+    /** Outer rectangle in logical coordinates. */
     public val bounds: Rect
-): Closeable {
+) : Closeable {
+    /** Whether this graphics resource has been released. */
     public val isClosed: Boolean get() = resource.isClosed
     /** False for effects whose result can depend on the complete input's clipping. */
-    public val canRasterizeTiles: Boolean get() {
-        @Unsafe
-        {
-            return independentTiles(resource.get())
+    public val canRasterizeTiles: Boolean
+        get() {
+            @Unsafe
+            {
+                return independentTiles(resource.get())
+            }
         }
-    }
+    /** Releases this graphics resource; existing independent owners keep their own resources. */
     public override fun close() {
         resource.close()
     }
@@ -23,8 +27,9 @@ internal fun recordGraphics(source: Ptr<Unit>, bounds: Rect, block: (Canvas) -> 
     {
         val recording = ownedGraphics(recordingCreate(source, bounds), "create drawing recorder")
         try {
-            val canvas =
-                Canvas(ownedGraphics(recordingCanvas(recording.get()), "borrow recording canvas"))
+            val canvas = Canvas(
+                ownedGraphics(recordingCanvas(recording.get()), "borrow recording canvas")
+            )
             try {
                 block(canvas)
             } finally {

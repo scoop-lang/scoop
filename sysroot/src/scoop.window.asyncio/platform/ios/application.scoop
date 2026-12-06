@@ -71,6 +71,7 @@ private class UIKitSceneOwner(
             app.close()
         }
     }
+    /** Releases this attachment or native resource once; repeated calls have no effect. */
     public override fun close() {
         if (closing) return
         closing = true

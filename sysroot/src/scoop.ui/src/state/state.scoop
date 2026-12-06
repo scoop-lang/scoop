@@ -8,27 +8,38 @@ public class State<T> internal constructor(initial: T) {
     private var current = initial
     private val signal = StateSignal()
 
+    /**
+     * Current value displayed or edited by the control.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public var value: T
-    get() {
-        checkUiThread(thread)
-        when (currentEvaluation()) {
-            case Some(val evaluation) -> evaluation.collector?.read(signal)
-            case None -> {}
+        get() {
+            checkUiThread(thread)
+            when (currentEvaluation()) {
+                case Some(val evaluation) -> evaluation.collector?.read(signal)
+                case None -> {}
+            }
+            return current
         }
-        return current
-    }
-    set(value) {
-        checkMutation()
-        publish(value)
-    }
+        set(value) {
+            checkMutation()
+            publish(value)
+        }
 
-    /** Checks the owner and evaluation phase before mutating an external model; has no state effects. */
+    /**
+     * Checks the owner and evaluation phase before mutating an external model; has no state effects.
+     *
+     * @throws IllegalStateException If State cannot change during render, measure, scene or draw.
+     */
     public fun checkMutation() {
         checkUiThread(thread)
         when (currentEvaluation()) {
-            case Some(_) -> throw IllegalStateException(
-                Some("State cannot change during render, measure, scene or draw")
-            )
+            case Some(_) ->
+                throw IllegalStateException(
+                    Some("State cannot change during render, measure, scene or draw")
+                )
             case None -> {}
         }
     }
@@ -39,13 +50,27 @@ public class State<T> internal constructor(initial: T) {
         signal.changed()
     }
 
+    /** Reads the bound value. */
     public operator fun getValue(thisRef: Any): T = value
+    /** Replaces the bound value. */
     public operator fun setValue(thisRef: Any, value: T) {
         this.value = value
     }
+    /** Creates a writable binding using the supplied getter and setter. */
     public fun binding(): Binding<T> = binding(get = { value }, set = { next -> value = next })
 }
 
+/**
+ * Creates observable state initialized with the supplied value.
+ *
+ * ```scoop
+ * import scoop.ui.state
+ *
+ * val count = state(0)
+ * count.value += 1
+ * println(count.value)
+ * ```
+ */
 public fun <T> state(initial: T): State<T> = State(initial)
 
 /** Explicit access to a current value; it does not create a second copy of that value. */
@@ -53,13 +78,15 @@ public class Binding<T> internal constructor(
     private val read: () -> T,
     private val write: (T) -> Unit
 ) {
+    /** Current value displayed or edited by the control. */
     public var value: T
-    get() = read()
-    set(value) {
-        write(value)
-    }
+        get() = read()
+        set(value) {
+            write(value)
+        }
 }
 
+/** Creates a writable binding using the supplied getter and setter. */
 public fun <T> binding(get: () -> T, set: (T) -> Unit): Binding<T> = Binding(get, set)
 
 /** An explicit, stable rule for comparing inputs consumed by render or update. */
@@ -70,10 +97,17 @@ public class Props<P> internal constructor(initial: P, comparison: InputComparis
     private val thread = currentThreadId()
     private var current = initial
     private var comparison = comparison
-    public val value: P get() {
-        checkUiThread(thread)
-        return current
-    }
+    /**
+     * Current value displayed or edited by the control.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
+    public val value: P
+        get() {
+            checkUiThread(thread)
+            return current
+        }
     internal fun replace(next: P, rule: InputComparison<P>? = None): Boolean {
         checkUiThread(thread)
         val previous = current
@@ -81,9 +115,8 @@ public class Props<P> internal constructor(initial: P, comparison: InputComparis
         current = next
         comparison = rule
         return when ((previousRule, rule)) {
-            case(Some(val before), Some(val after)) -> before ===
-                after &&
-                evaluateUi<Boolean>(None) { after.equivalent(previous, next) }
+            case(Some(val before), Some(val after)) ->
+                before === after && evaluateUi<Boolean>(None) { after.equivalent(previous, next) }
             else -> false
         }
     }

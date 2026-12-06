@@ -4,6 +4,8 @@ package scoop.test
  * Runs the block and returns the thrown exception if it has the requested type. Normal return or
  * another exception type produces [AssertionFailure]; a mismatched exception is retained as its
  * cause.
+ *
+ * @throws scoop.test.AssertionFailure If the assertion does not hold.
  */
 public fun <E : Throwable> assertFailsWith(
     message: String? = None,
@@ -21,6 +23,7 @@ public fun <E : Throwable> assertFailsWith(
             if (error is E) return error
             throw AssertionFailure("assertFailsWith", message, location, cause = Some(error))
         }
+
         case None -> throw AssertionFailure("assertFailsWith", message, location)
     }
 }

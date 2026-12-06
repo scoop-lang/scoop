@@ -5,15 +5,18 @@ import scoop.ui.*
 import scoop.ui.style.*
 import scoop.window.accessibility.*
 
+/** Color editor with configurable channels and value controls. */
 public class ColorPicker public constructor(
     private val props: Props<ColorPickerProps>,
     scope: ComponentScope
 ) : Component(scope) {
     private val themes = ThemeAccess(scope)
     private val control = ColorPickerControl(props, scope)
+    /** Starts the component's work when it is mounted. */
     public override fun onMount() {
         themes.mount(props.value.theme)
     }
+    /** Describes the component's current view. */
     public override fun render(): View {
         val input = props.value
         val model = input.state

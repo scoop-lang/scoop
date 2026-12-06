@@ -4,14 +4,24 @@ import scoop.graphics.*
 
 /** Exact device-pixel placement for independent 8-bit sRGB pixels. */
 public struct RasterPlacement(
+    /** Physical pixels per logical coordinate unit. */
     val scale: Double,
+    /** Width of the backing image or surface in physical pixels. */
     val pixelWidth: Int,
+    /** Height of the backing image or surface in physical pixels. */
     val pixelHeight: Int,
+    /** Pixel channel layout of the backing image or surface. */
     val layout: GpuPixelLayout,
+    /** Whether the placement uses a GPU-backed surface. */
     val isGpu: Boolean
 )
 
-/** Returns None for fractional edges, unknown final scale or a clip crossing the bounds. */
+/**
+ * Returns None for fractional edges, unknown final scale or a clip crossing the bounds.
+ *
+ * @throws IllegalArgumentException If the graphics backend rejects the current device, canvas, or
+ *   render-target state.
+ */
 public fun Canvas.rasterPlacement(bounds: Rect): RasterPlacement? {
     checkRect(bounds)
     @Unsafe {

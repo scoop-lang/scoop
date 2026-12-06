@@ -9,94 +9,104 @@ public enum Color {
      * The terminal's default color for the selected channel.
      */
     Reset,
-        /**
+    /**
          * The Black entry in the terminal's configurable base palette; its exact RGB appearance
          * belongs to the terminal theme.
          */
-        Black,
-        /**
+    Black,
+    /**
          * The DarkGrey entry in the terminal's configurable base palette; its exact RGB appearance
          * belongs to the terminal theme.
          */
-        DarkGrey,
-        /**
+    DarkGrey,
+    /**
          * The Red entry in the terminal's configurable base palette; its exact RGB appearance
          * belongs to the terminal theme.
          */
-        Red,
-        /**
+    Red,
+    /**
          * The DarkRed entry in the terminal's configurable base palette; its exact RGB appearance
          * belongs to the terminal theme.
          */
-        DarkRed,
-        /**
+    DarkRed,
+    /**
          * The Green entry in the terminal's configurable base palette; its exact RGB appearance
          * belongs to the terminal theme.
          */
-        Green,
-        /**
+    Green,
+    /**
          * The DarkGreen entry in the terminal's configurable base palette; its exact RGB
          * appearance belongs to the terminal theme.
          */
-        DarkGreen,
-        /**
+    DarkGreen,
+    /**
          * The Yellow entry in the terminal's configurable base palette; its exact RGB appearance
          * belongs to the terminal theme.
          */
-        Yellow,
-        /**
+    Yellow,
+    /**
          * The DarkYellow entry in the terminal's configurable base palette; its exact RGB
          * appearance belongs to the terminal theme.
          */
-        DarkYellow,
+    DarkYellow,
     /**
      * The Blue entry in the terminal's configurable base palette; its exact RGB appearance belongs
      * to the terminal theme.
      */
     Blue,
-        /**
+    /**
          * The DarkBlue entry in the terminal's configurable base palette; its exact RGB appearance
          * belongs to the terminal theme.
          */
-        DarkBlue,
-        /**
+    DarkBlue,
+    /**
          * The Magenta entry in the terminal's configurable base palette; its exact RGB appearance
          * belongs to the terminal theme.
          */
-        Magenta,
-        /**
+    Magenta,
+    /**
          * The DarkMagenta entry in the terminal's configurable base palette; its exact RGB
          * appearance belongs to the terminal theme.
          */
-        DarkMagenta,
-        /**
+    DarkMagenta,
+    /**
          * The Cyan entry in the terminal's configurable base palette; its exact RGB appearance
          * belongs to the terminal theme.
          */
-        Cyan,
-        /**
+    Cyan,
+    /**
          * The DarkCyan entry in the terminal's configurable base palette; its exact RGB appearance
          * belongs to the terminal theme.
          */
-        DarkCyan,
-        /**
+    DarkCyan,
+    /**
          * The White entry in the terminal's configurable base palette; its exact RGB appearance
          * belongs to the terminal theme.
          */
-        White,
-        /**
+    White,
+    /**
          * The Grey entry in the terminal's configurable base palette; its exact RGB appearance
          * belongs to the terminal theme.
          */
-        Grey,
+    Grey,
     /**
      * An indexed ANSI palette color in 0..255.
      */
-    AnsiValue(val value: Int),
-        /**
+    AnsiValue(
+        /** Palette color index from 0 through 255. */
+        val value: Int
+    ),
+    /**
          * A true-color triple whose components must each be in 0..255.
          */
-        Rgb(val red: Int, val green: Int, val blue: Int)
+    Rgb(
+        /** Red color component from 0 through 255. */
+        val red: Int,
+        /** Green color component from 0 through 255. */
+        val green: Int,
+        /** Blue color component from 0 through 255. */
+        val blue: Int
+    )
 
     /**
      * Named-color and ANSI color-parameter parsing.
@@ -108,6 +118,8 @@ public enum Color {
         public fun parseOrNone(text: String): Color? = parseColorName(text)
         /**
          * Parses a supported named color or throws for unrecognized input.
+         *
+         * @throws IllegalArgumentException If terminal color is unknown.
          */
         public fun parse(text: String): Color = when (parseOrNone(text)) {
             case Some(val color) -> color
@@ -128,15 +140,24 @@ public enum Colored {
     /**
      * A foreground-channel color.
      */
-    ForegroundColor(val color: Color),
-        /**
+    ForegroundColor(
+        /** Color applied or reported by this command. */
+        val color: Color
+    ),
+    /**
          * A background-channel color.
          */
-        BackgroundColor(val color: Color),
-        /**
+    BackgroundColor(
+        /** Color applied or reported by this command. */
+        val color: Color
+    ),
+    /**
          * An underline-channel color.
          */
-        UnderlineColor(val color: Color)
+    UnderlineColor(
+        /** Color applied or reported by this command. */
+        val color: Color
+    )
 
     /**
      * Returns the SGR color parameter text for the selected channel, without the surrounding CSI
@@ -162,29 +183,47 @@ public enum Colored {
 /**
  * Optional foreground and background selections; absent channels are left unchanged.
  */
-public struct Colors(val foreground: Color? = None, val background: Color? = None)
+public struct Colors(
+    /** Foreground text color, when specified. */
+    val foreground: Color? = None,
+    /** Background text color, when specified. */
+    val background: Color? = None
+)
 
 internal fun requireColorByte(value: Int) {
-    if (value < 0 || value > 255) throw IllegalArgumentException(Some("color component outside 0..255"))
+    if (value < 0 || value > 255)
+        throw IllegalArgumentException(Some("color component outside 0..255"))
 }
 
 internal fun colorParameters(color: Color, channel: Int): String {
     val value = when (color) {
         case Color.Reset -> return (channel + 1).toString()
-        case Color.Black -> "5;0"; case Color.DarkRed -> "5;1"
-        case Color.DarkGreen -> "5;2"; case Color.DarkYellow -> "5;3"
-        case Color.DarkBlue -> "5;4"; case Color.DarkMagenta -> "5;5"
-        case Color.DarkCyan -> "5;6"; case Color.Grey -> "5;7"
-        case Color.DarkGrey -> "5;8"; case Color.Red -> "5;9"
-        case Color.Green -> "5;10"; case Color.Yellow -> "5;11"
-        case Color.Blue -> "5;12"; case Color.Magenta -> "5;13"
-        case Color.Cyan -> "5;14"; case Color.White -> "5;15"
+        case Color.Black -> "5;0";
+        case Color.DarkRed -> "5;1"
+        case Color.DarkGreen -> "5;2";
+        case Color.DarkYellow -> "5;3"
+        case Color.DarkBlue -> "5;4";
+        case Color.DarkMagenta -> "5;5"
+        case Color.DarkCyan -> "5;6";
+        case Color.Grey -> "5;7"
+        case Color.DarkGrey -> "5;8";
+        case Color.Red -> "5;9"
+        case Color.Green -> "5;10";
+        case Color.Yellow -> "5;11"
+        case Color.Blue -> "5;12";
+        case Color.Magenta -> "5;13"
+        case Color.Cyan -> "5;14";
+        case Color.White -> "5;15"
+
         case Color.AnsiValue(val index) -> {
             requireColorByte(index)
             "5;" + index.toString()
         }
+
         case Color.Rgb(val red, val green, val blue) -> {
-            requireColorByte(red); requireColorByte(green); requireColorByte(blue)
+            requireColorByte(red);
+            requireColorByte(green);
+            requireColorByte(blue)
             "2;" + red.toString() + ";" + green.toString() + ";" + blue.toString()
         }
     }

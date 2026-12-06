@@ -19,7 +19,12 @@ public class AudioStream internal constructor(
         }
     }
 
-    /** Actual PCM frames taken by the mixer. Underrun silence does not advance this count. */
+    /**
+     * Actual PCM frames taken by the mixer. Underrun silence does not advance this count.
+     *
+     * @throws IllegalStateException If the stream is closed.
+     * @throws AudioException If the stream or device reports a failure.
+     */
     public val consumedFrames: Long
         get() = state
             .withLock {
@@ -30,20 +35,46 @@ public class AudioStream internal constructor(
                 }
             }
 
-    /** Copies the prefix that fits and returns its length in stereo frames, or zero when full. */
+    /**
+     * Copies the prefix that fits and returns its length in stereo frames, or zero when full.
+     *
+     * @param samples Interleaved left and right samples; two samples form one frame.
+     * @param frameOffset First stereo frame to copy.
+     * @param frameCount Maximum number of stereo frames to copy.
+     * @throws IllegalArgumentException If the sample list does not contain complete stereo pairs.
+     * @throws IndexOutOfBoundsException If the requested frame range is outside samples.
+     * @throws IllegalStateException If the stream is closed or another producer operation is active.
+     * @throws AudioException If the stream or device reports a failure.
+     * @throws Throwable If a caller-supplied list throws while its elements are read.
+     */
     public fun tryWrite(
         samples: List<Float>,
         frameOffset: Long = 0L,
         frameCount: Long = samples.size / 2L - frameOffset
     ): Long = transfer(samples, frameOffset, frameCount, false)
 
-    /** Waits for room for at least one frame of nonempty input, then returns the count copied. */
+    /**
+     * Waits for room for at least one frame of nonempty input, then returns the count copied.
+     *
+     * @param samples Interleaved left and right samples; two samples form one frame.
+     * @param frameOffset First stereo frame to copy.
+     * @param frameCount Maximum number of stereo frames to copy.
+     * @throws IllegalArgumentException If the sample list does not contain complete stereo pairs.
+     * @throws IndexOutOfBoundsException If the requested frame range is outside samples.
+     * @throws IllegalStateException If the stream is closed or another producer operation is active.
+     * @throws AudioException If the stream or device reports a failure.
+     * @throws Throwable If a caller-supplied list throws while its elements are read.
+     */
     public fun write(
         samples: List<Float>,
         frameOffset: Long = 0L,
         frameCount: Long = samples.size / 2L - frameOffset
     ): Long = transfer(samples, frameOffset, frameCount, true)
 
+    /**
+     * Reserves one producer operation and counts stereo frames rather than individual samples. Non-
+     * array lists are copied only after checking available ring space.
+     */
     private fun transfer(samples: List<Float>, offset: Long, count: Long, wait: Boolean): Long =
         withProducer {
             val size = samples.size
@@ -80,7 +111,12 @@ public class AudioStream internal constructor(
             written.toLong()
         }
 
-    /** Waits for submitted frames to reach the mixer. Further writes can use this stream. */
+    /**
+     * Waits for submitted frames to reach the mixer. Further writes can use this stream.
+     *
+     * @throws IllegalStateException If the stream is closed or another producer operation is active.
+     * @throws AudioException If the stream or device reports a failure.
+     */
     public fun drain() {
         withProducer {
             waitForProgress(true)
@@ -102,6 +138,10 @@ public class AudioStream internal constructor(
     private fun requireOpen(): Ptr<Unit> = handle ?:
         throw IllegalStateException(Some("audio stream is closed"))
 
+    /**
+     * Rejects overlapping producers without holding the close lock during application callbacks; the
+     * producer claim is released on every exit.
+     */
     private fun <T> withProducer(block: () -> T): T {
         if (!producing.compareAndSet(false, true))
             throw IllegalStateException(
@@ -115,7 +155,11 @@ public class AudioStream internal constructor(
         }
     }
 
-    /** Discards queued PCM and wakes a blocked producer. Called on the output's creating thread. */
+    /**
+     * Discards queued PCM and wakes a blocked producer. Called on the output's creating thread.
+     *
+     * @throws IllegalStateException If the caller is not the output's creating thread.
+     */
     public override fun close() {
         output.checkThread()
         if (release()) output.forget(this)

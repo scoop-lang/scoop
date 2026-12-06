@@ -10,7 +10,7 @@ import scoop.http.*
  */
 public class AsyncWebSocketSession internal constructor(
     private val state: WsState
-): AsyncCloseable {
+) : AsyncCloseable {
     /**
      * Starts a session while transferring an established transport into a supplied coroutine
      * scope.
@@ -28,8 +28,8 @@ public class AsyncWebSocketSession internal constructor(
             options: WebSocketSessionOptions = webSocketSessionOptions(),
             deflate: WebSocketDeflateNegotiation? = None
         ): AsyncWebSocketSession
-        where T: AsyncByteStream, T: AsyncCloseable =
-            adoptWs(transport, transport, scope, role, options, deflate)
+            where T : AsyncByteStream,
+                  T : AsyncCloseable = adoptWs(transport, transport, scope, role, options, deflate)
     }
 
     /**
@@ -39,8 +39,8 @@ public class AsyncWebSocketSession internal constructor(
     /**
      * The actual permessage-deflate negotiation, if compression was negotiated.
      */
-    public val deflate: WebSocketDeflateNegotiation? get() =
-        when (state.deflate) {
+    public val deflate: WebSocketDeflateNegotiation?
+        get() = when (state.deflate) {
             case Some(val value) -> Some(value.negotiated)
             case None -> None
         }
@@ -64,23 +64,23 @@ public class AsyncWebSocketSession internal constructor(
     /**
      * Begins one streamed outgoing message. Compression can be disabled for this message even when
      * negotiated; finish the returned writer before another message.
+     *
+     * @throws Throwable If the job has been cancelled; its saved cancellation reason is rethrown.
      */
     public suspend fun beginMessage(
         type: WebSocketMessageType,
         compress: Boolean = true
-    ): WebSocketMessageWriter =
-        wsOperation<WsOutgoing, WebSocketMessageWriter>(
-            state,
-            false,
-            { beginWsMessage(state, type, compress) },
-            suspend {
-                message ->
-                val job = httpJob(state.loop, true)
-                listenWsLife(state, message.life, job)
-                job.ensureActive()
-                WebSocketMessageWriter(state, message)
-            }
-        )
+    ): WebSocketMessageWriter = wsOperation<WsOutgoing, WebSocketMessageWriter>(
+        state,
+        false,
+        { beginWsMessage(state, type, compress) },
+        suspend { message ->
+            val job = httpJob(state.loop, true)
+            listenWsLife(state, message.life, job)
+            job.ensureActive()
+            WebSocketMessageWriter(state, message)
+        }
+    )
 
     /**
      * Waits for the next message or returns None at normal session end. Complete the current

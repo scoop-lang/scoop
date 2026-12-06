@@ -80,6 +80,7 @@ private class HarmonyWindowOwner(
             }
     }
 
+    /** Forwards native application events into the asynchronous window host. */
     public override fun onEvent(active: ActiveApplication, event: ApplicationEvent) {
         when (event) {
             case SceneConnected(val value) -> {
@@ -138,6 +139,7 @@ private class HarmonyWindowOwner(
         }
     }
 
+    /** Releases this attachment or native resource once; repeated calls have no effect. */
     public override fun close() {
         if (!host.isCurrentThread())
             throw IllegalStateException(Some("Harmony window close requires the NAPI main thread"))

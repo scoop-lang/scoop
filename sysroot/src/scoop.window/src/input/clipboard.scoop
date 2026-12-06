@@ -6,11 +6,23 @@ import scoop.text.contains
 import scoop.collections.HashSet
 
 /** One Unicode representation of a clipboard item, identified by a text MIME type. */
-public struct ClipboardText(val mediaType: String, val text: String)
+public struct ClipboardText(
+    /** Media type identifying this clipboard text representation. */
+    val mediaType: String,
+    /** Text displayed by this element. */
+    val text: String
+)
 
 /** System clipboard text with shared ownership and standard media type mapping. */
 public class Clipboard internal constructor(private val owner: ApplicationOwner) {
-    /** Reads a text representation; absence and an existing empty string are distinct. */
+    /**
+     * Reads a text representation; absence and an existing empty string are distinct.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     * @throws scoop.window.WindowException If the native operation fails or the window, menu, or
+     *   session is unavailable.
+     */
     public fun readText(mediaType: String = "text/plain"): String? {
         checkActive("read clipboard")
         val type = clipboardMediaType(mediaType)
@@ -20,17 +32,33 @@ public class Clipboard internal constructor(private val owner: ApplicationOwner)
         }
     }
 
-    /** Reads an owned PNG representation of the system clipboard image, if present. */
+    /**
+     * Reads an owned PNG representation of the system clipboard image, if present.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     * @throws scoop.window.WindowException If the native operation fails or the window, menu, or
+     *   session is unavailable.
+     */
     public fun readPng(): Array<Byte>? {
         checkActive("read clipboard image")
         return platformReadClipboardPng()
     }
 
+    /** Replaces the clipboard's text contents. */
     public fun writeText(text: String) {
         writeTexts([ClipboardText("text/plain", text)])
     }
 
-    /** Publishes all representations of one item after validating the complete input. */
+    /**
+     * Publishes all representations of one item after validating the complete input.
+     *
+     * @throws IllegalArgumentException If clipboard representations is empty.
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     * @throws scoop.window.WindowException If the native operation fails or the window, menu, or
+     *   session is unavailable.
+     */
     public fun writeTexts(representations: List<ClipboardText>) {
         checkActive("write clipboard")
         if (representations.size == 0L)
@@ -58,7 +86,14 @@ public class Clipboard internal constructor(private val owner: ApplicationOwner)
     }
 }
 
-/** Obtains a clipboard facade that remains valid while this application runs. */
+/**
+ * Obtains a clipboard facade that remains valid while this application runs.
+ *
+ * @throws IllegalStateException If the resource is closed or its current state does not permit this
+ *   operation.
+ * @throws scoop.window.WindowException If the native operation fails or the window, menu, or session
+ *   is unavailable.
+ */
 public val ActiveApplication.clipboard: Clipboard
     get() {
         val value = Clipboard(owner)
@@ -66,7 +101,14 @@ public val ActiveApplication.clipboard: Clipboard
         return value
     }
 
-/** Uses the application clipboard without extending the lifetime of this window. */
+/**
+ * Uses the application clipboard without extending the lifetime of this window.
+ *
+ * @throws IllegalStateException If the resource is closed or its current state does not permit this
+ *   operation.
+ * @throws scoop.window.WindowException If the native operation fails or the window, menu, or session
+ *   is unavailable.
+ */
 public val Window.clipboard: Clipboard
     get() {
         val value = Clipboard(owner.application)

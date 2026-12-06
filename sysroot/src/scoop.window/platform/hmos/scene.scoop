@@ -4,14 +4,23 @@ import scoop.window.*
 
 /** State supplied by the owning UIAbility/UIContext, in logical content coordinates. */
 public struct HarmonyViewState(
+    /** Physical pixels per logical content unit; update requires a finite positive value. */
     val scaleFactor: Double,
+    /** Whether the owning ability is in the foreground. */
     val foreground: Boolean = true,
+    /** Whether the owning UI context has keyboard focus. */
     val focused: Boolean = true,
+    /** Light or dark appearance supplied by the owning UI context. */
     val theme: Theme = Theme.Light,
+    /** Reserved content edges in logical units; each edge must be finite and nonnegative. */
     val safeAreaInsets: WindowInsets = WindowInsets(0.0, 0.0, 0.0, 0.0),
+    /** Platform text-size multiplier; update requires a finite positive value. */
     val textScaleFactor: Double = 1.0,
+    /** Physical screen position supplied by the owning UI context. */
     val screenOrigin: PhysicalPosition = PhysicalPosition(0.0, 0.0),
+    /** Explicit backing dimensions in physical pixels, or None to use the native surface dimensions. */
     val viewport: PhysicalSize? = None,
+    /** Platform motion preference, or None when no preference is supplied. */
     val reduceMotion: Boolean? = None
 )
 
@@ -60,6 +69,15 @@ public class HarmonyApplication @Unsafe public constructor(
         }
     }
 
+    /**
+     * Copies the native view's latest geometry and activity state into its connected Scoop window.
+     *
+     * @throws IllegalArgumentException If a scale is not a finite positive value, an inset is negative
+     *   or not finite, or the viewport or screen origin is invalid.
+     * @throws IllegalStateException If the caller is not the application's owning thread.
+     * @throws scoop.window.WindowException If window belongs to another application, has closed, or
+     *   the native update fails.
+     */
     public fun update(window: Window, state: HarmonyViewState) {
         owner.checkWindow(window)
         window.owner.requireOpen()
@@ -101,11 +119,20 @@ public class HarmonyApplication @Unsafe public constructor(
         }
     }
 
+    /** Disconnects the native scene from its Scoop window and retires its pending work. */
     public fun disconnect(window: Window) {
         owner.disconnect(window)
     }
 
-    /** Delivers one unconsumed ArkTS key event without synthesizing text input. */
+    /**
+     * Delivers one unconsumed ArkTS key event without synthesizing text input.
+     *
+     * @throws IllegalArgumentException If the key code exceeds Int.MAX_VALUE or unicode is not a valid
+     *   Unicode scalar.
+     * @throws IllegalStateException If the caller is not the application's owning thread.
+     * @throws scoop.window.WindowException If window belongs to another application, has closed, or
+     *   native key delivery fails.
+     */
     public fun dispatchKey(window: Window, input: HarmonyKeyInput) {
         owner.checkWindow(window)
         window.owner.requireOpen()
@@ -155,6 +182,7 @@ public class HarmonyApplication @Unsafe public constructor(
         }
     }
 
+    /** Releases this attachment or native resource once; repeated calls have no effect. */
     public override fun close() {
         owner.close()
     }

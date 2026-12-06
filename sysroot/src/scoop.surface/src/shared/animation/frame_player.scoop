@@ -25,17 +25,32 @@ public class FramePlayer internal constructor(
     init {
         sequence.frameCount
     }
+    /**
+     * Change counter used to detect a new animation value.
+     *
+     * @throws IllegalStateException If the caller is not the timeline or window's owning thread.
+     */
     public override val revision: Long
         get() {
             timeline.checkThread();
             return serial
         }
+    /**
+     * Zero-based index of the frame currently selected for playback.
+     *
+     * @throws IllegalStateException If the caller is not the timeline or window's owning thread.
+     */
     public val frameIndex: Long
         get() {
             timeline.checkThread();
             observeAnimation(this);
             return index
         }
+    /**
+     * Shared state used to observe or control this component across renders.
+     *
+     * @throws IllegalStateException If the caller is not the timeline or window's owning thread.
+     */
     public val state: AnimationState
         get() {
             timeline.checkThread();
@@ -43,6 +58,12 @@ public class FramePlayer internal constructor(
             return playback
         }
     private val visible: Boolean get() = enabled && (group?.isFrameEnabled ?: true)
+    /**
+     * Whether this animation requests frames while active.
+     *
+     * @throws IllegalStateException If the animation or timeline is closed, or the caller is not its
+     *   owning thread.
+     */
     public var isFrameEnabled: Boolean
         get() {
             timeline.checkThread();
@@ -56,6 +77,12 @@ public class FramePlayer internal constructor(
             timeline.changed(false)
         }
 
+    /**
+     * Starts or resumes frame-sequence playback.
+     *
+     * @throws IllegalStateException If the animation or timeline is closed, or the caller is not its
+     *   owning thread.
+     */
     public fun play() {
         checkOpen()
         if (playback == AnimationState.Running) return
@@ -76,6 +103,12 @@ public class FramePlayer internal constructor(
         changed()
         timeline.changed(false)
     }
+    /**
+     * Pauses playback at its current value or frame.
+     *
+     * @throws IllegalStateException If the animation or timeline is closed, or the caller is not its
+     *   owning thread.
+     */
     public fun pause() {
         checkOpen()
         if (playback != AnimationState.Running) return
@@ -86,6 +119,11 @@ public class FramePlayer internal constructor(
             stop(AnimationState.Paused)
         }
     }
+    /**
+     * Cancels the current pending request, edit, or drag.
+     *
+     * @throws IllegalStateException If the caller is not the timeline or window's owning thread.
+     */
     public fun cancel() {
         timeline.checkThread()
         if (playback == AnimationState.Closed || playback == AnimationState.Cancelled) return
@@ -129,6 +167,11 @@ public class FramePlayer internal constructor(
         if (playback == AnimationState.Closed)
             throw IllegalStateException(Some("frame player is closed"))
     }
+    /**
+     * Releases this resource. Repeated calls after release have no effect.
+     *
+     * @throws IllegalStateException If the caller is not the timeline or window's owning thread.
+     */
     public override fun close() {
         timeline.checkThread()
         if (playback == AnimationState.Closed) return

@@ -1,27 +1,68 @@
 package scoop.cli
 
 /** Original argv item and its zero-based index in the supplied array. */
-public struct CliSource(val index: Long, val spelling: String)
-public enum CliToken { Text(String), Flag(Boolean) }
-public struct CliOccurrence(val token: CliToken, val source: CliSource)
+public struct CliSource(
+    /** Zero-based position of the item in the supplied argument array. */
+    val index: Long,
+    /** Original argument text before token interpretation. */
+    val spelling: String
+)
+
+/** Text or boolean value collected from a command-line token. */
+public enum CliToken {
+    /** Unrestricted text occurrence. */
+    Text(/** Text stored in this variant. */ String),
+    /** Boolean flag that does not require a value. */
+    Flag(/** Boolean value stored in this variant. */ Boolean)
+}
+
+/** Parsed token together with its original argument source. */
+public struct CliOccurrence(
+    /** Text or boolean value collected from this argument occurrence. */
+    val token: CliToken,
+    /** Original argument text and its position, when available. */
+    val source: CliSource
+)
 
 /** A command-line error with its source field path and original token, when present. */
 public class CliParseException public constructor(
-    public val path: String, public val reason: String, public val source: Option<CliSource> = None
-) : Exception(Some(when (source) {
-    case Some(val item) -> reason + " at token " + item.index.toString() + " (" + item.spelling + ")"
-    case None -> reason
-}))
+    /** Field path included in command-line diagnostics. */
+    public val path: String, /** Explanation of why the command-line value was rejected. */ public val reason: String, /** Original argument text and its position, when available. */ public val source: Option<
+        CliSource
+    > = None
+) :
+    Exception(
+        Some(
+            when (source) {
+                case Some(val item) ->
+                    reason + " at token " + item.index.toString() + " (" + item.spelling + ")"
+                case None -> reason
+            }
+        )
+    )
 
 internal struct CliNamedField(val name: String, val values: CliFieldValues)
-internal enum CliInputResult { Help, Value(CliValues) }
+
+internal enum CliInputResult {
+    Help, Value(CliValues)
+}
 
 /** Immutable collected fields, looked up by their source names. */
 public class CliValues internal constructor(private val fields: Array<CliNamedField>) {
+    /** Looks up a supplied field by source name, returning None when it is absent. */
     public fun optional(name: String): Option<CliFieldValues> {
-        for (field in fields) { if (field.name == name) { return Some(field.values) } }
+        for (field in fields) {
+            if (field.name == name) {
+                return Some(field.values)
+            }
+        }
         return None
     }
+    /**
+     * Looks up a required field by its source name.
+     *
+     * @throws CliParseException If the collected fields cannot be bound or converted.
+     */
     public fun required(name: String): CliFieldValues = when (optional(name)) {
         case Some(val field) -> field
         case None -> inputError(childPath("", name), None, "missing required field")
@@ -34,9 +75,17 @@ internal fun childPath(path: String, name: String): String {
     val result = StringBuilder().append(path).append("/")
     for (character in name) {
         when (character) {
-            case '~' -> { result.append("~0") }
-            case '/' -> { result.append("~1") }
-            else -> { result.append(character) }
+            case '~' -> {
+                result.append("~0")
+            }
+
+            case '/' -> {
+                result.append("~1")
+            }
+
+            else -> {
+                result.append(character)
+            }
         }
     }
     return result.toString()
@@ -46,13 +95,24 @@ internal fun inputError(path: String, source: Option<CliSource>, message: String
     throw CliParseException(path, message, source)
 }
 
-internal fun optionToken(text: String): Boolean = text.charLength >= 2L && text.getCharAt(0L) == '-' &&
+internal fun optionToken(text: String): Boolean = text.charLength >=
+    2L &&
+    text.getCharAt(0L) ==
+    '-' &&
     (text.getCharAt(1L) == '-' || asciiLetter(text.getCharAt(1L)))
 
 internal fun findAlias(entries: Array<CliEntry>, name: String): Option<CliAlias> {
     for (index in 0L until entries.size) {
-        for (alias in entries[index].names) { if (alias == name) { return Some(CliAlias(index, false)) } }
-        for (alias in entries[index].negativeNames) { if (alias == name) { return Some(CliAlias(index, true)) } }
+        for (alias in entries[index].names) {
+            if (alias == name) {
+                return Some(CliAlias(index, false))
+            }
+        }
+        for (alias in entries[index].negativeNames) {
+            if (alias == name) {
+                return Some(CliAlias(index, true))
+            }
+        }
     }
     return None
 }
@@ -61,14 +121,24 @@ internal fun textInput(entry: CliEntry, text: String, source: CliSource): CliOcc
     val choices = when (entry.valueShape) {
         case CliValueShape.Choice(val names) -> Some(names)
         case CliValueShape.Repeated(CliElementShape.Choice(val names)) -> Some(names)
-        case CliValueShape.Flag -> inputError(childPath("", entry.sourceName), Some(source), "flag does not accept a value")
+        case CliValueShape.Flag ->
+            inputError(
+                childPath("", entry.sourceName),
+                Some(source),
+                "flag does not accept a value"
+            )
         else -> None
     }
     when (choices) {
         case Some(val names) -> {
-            for (name in names) { if (name == text) { return CliOccurrence(CliToken.Text(text), source) } }
+            for (name in names) {
+                if (name == text) {
+                    return CliOccurrence(CliToken.Text(text), source)
+                }
+            }
             inputError(childPath("", entry.sourceName), Some(source), "unknown choice " + text)
         }
+
         case None -> {}
     }
     return CliOccurrence(CliToken.Text(text), source)

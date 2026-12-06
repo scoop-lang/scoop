@@ -18,7 +18,9 @@ private fun coreStringCountBlock(value: String, start: Long, size: Long): Long {
         var index = 0L
         var count = 0.toUByte()
         while (index < size) {
-            if (coreStringByteAtUnchecked(value, start + index).toUByte().and(192u) != 128u) { count += 1u }
+            if (coreStringByteAtUnchecked(value, start + index).toUByte().and(192u) != 128u) {
+                count += 1u
+            }
             index += 1L
         }
         return count.toLong()
@@ -27,13 +29,17 @@ private fun coreStringCountBlock(value: String, start: Long, size: Long): Long {
 
 internal fun coreStringGet(value: String, index: Long): Char? {
     @Unsafe {
-        if (index < 0L) { return None }
+        if (index < 0L) {
+            return None
+        }
         val length = coreStringByteLength(value)
         var cursor = 0L
         var scalar = 0L
         while (cursor < length) {
             if (coreStringByteAtUnchecked(value, cursor).toUByte().and(192u) != 128u) {
-                if (scalar == index) { return Some(coreStringCharacterAtByte(value, cursor)) }
+                if (scalar == index) {
+                    return Some(coreStringCharacterAtByte(value, cursor))
+                }
                 scalar += 1L
             }
             cursor += 1L
@@ -42,22 +48,31 @@ internal fun coreStringGet(value: String, index: Long): Char? {
     }
 }
 
+/** Converts scalar endpoints to byte offsets by counting UTF-8 leading bytes. The empty slice at the string end remains valid. */
 internal fun coreStringSliceBounds(value: String, start: Long, endExclusive: Long): (Long, Long)? {
     @Unsafe {
-        if (start < 0L || endExclusive < start) { return None }
+        if (start < 0L || endExclusive < start) {
+            return None
+        }
         val length = coreStringByteLength(value)
         var cursor = 0L
         var scalar = 0L
         var startByte = 0L
         while (cursor < length) {
             if (coreStringByteAtUnchecked(value, cursor).toUByte().and(192u) != 128u) {
-                if (scalar == start) { startByte = cursor }
-                if (scalar == endExclusive) { return Some((startByte, cursor)) }
+                if (scalar == start) {
+                    startByte = cursor
+                }
+                if (scalar == endExclusive) {
+                    return Some((startByte, cursor))
+                }
                 scalar += 1L
             }
             cursor += 1L
         }
-        if (scalar != endExclusive) { return None }
+        if (scalar != endExclusive) {
+            return None
+        }
         return Some((if (start == endExclusive) length else startByte, length))
     }
 }

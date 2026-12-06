@@ -8,6 +8,7 @@ import scoop.ui.*
 import scoop.ui.style.*
 import scoop.ui.component.drawer as sidebarDrawer
 
+/** Navigation area that adapts its layout and collapse behavior to available space. */
 public class Sidebar public constructor(
     private val props: Props<SidebarProps>,
     scope: ComponentScope
@@ -16,6 +17,7 @@ public class Sidebar public constructor(
     private val mobile = state(false)
     private val scroll = ScrollState()
     private val layer = OverlayHandle()
+    /** Starts the component's work when it is mounted. */
     public override fun onMount() {
         themes.mount(props.value.theme)
     }
@@ -27,6 +29,7 @@ public class Sidebar public constructor(
         else
             sidebarWrite(input.open, !input.open.value, { next -> props.value.onOpenChange(next) })
     }
+    /** Describes the component's current view. */
     public override fun render(): View {
         val input = props.value
         val theme = themes.read(input.theme)

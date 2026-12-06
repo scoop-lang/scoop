@@ -19,6 +19,8 @@ public class NativeByteBorrow internal constructor(
     /**
      * Returns the borrowed native address, or None for an empty region. Access after completion is
      * invalid.
+     *
+     * @throws IllegalStateException If buffer borrow has ended.
      */
     @Unsafe
     public fun pointer(): Ptr<Byte>? {
@@ -29,10 +31,13 @@ public class NativeByteBorrow internal constructor(
     /**
      * Ends the borrow and advances the appropriate owner cursor by a valid consumed/produced
      * count. Repeated completion is rejected.
+     *
+     * @throws IllegalStateException If buffer borrow has ended.
      */
     @Unsafe
     public fun complete(count: Long) {
-        if (!active.compareAndSet(true, false)) throw IllegalStateException(Some("buffer borrow has ended"))
+        if (!active.compareAndSet(true, false))
+            throw IllegalStateException(Some("buffer borrow has ended"))
         val buffer = owner!!
         owner = None
         buffer.finishBorrow(count, length, writable)

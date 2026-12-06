@@ -27,6 +27,8 @@ public class ByteArrayReader public constructor(input: List<Byte>) {
 
     /**
      * Moves to an absolute byte position between zero and the input size, inclusive.
+     *
+     * @throws IndexOutOfBoundsException If the requested index or range is outside the input.
      */
     public fun seek(position: Long) {
         if (position < 0L || position > bytes.size) throw IndexOutOfBoundsException()
@@ -35,6 +37,9 @@ public class ByteArrayReader public constructor(input: List<Byte>) {
 
     /**
      * Advances by a nonnegative count within the remaining input.
+     *
+     * @throws IllegalArgumentException If count is negative.
+     * @throws IndexOutOfBoundsException If the requested index or range is outside the input.
      */
     public fun skip(count: Long) {
         requireAvailable(count)
@@ -44,6 +49,9 @@ public class ByteArrayReader public constructor(input: List<Byte>) {
     /**
      * Copies the requested nonnegative number of bytes and advances the cursor; insufficient input
      * throws.
+     *
+     * @throws IllegalArgumentException If count is negative.
+     * @throws IndexOutOfBoundsException If the requested index or range is outside the input.
      */
     public fun readBytes(count: Long): Array<Byte> {
         requireAvailable(count)

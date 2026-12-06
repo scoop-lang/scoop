@@ -7,6 +7,11 @@ public fun readlineConfig(configure: ConfigBuilder.() -> Unit = {}): Config {
     return builder.snapshot()
 }
 
+/**
+ * Copies the line editor settings, applies configure, and returns the result.
+ *
+ * @throws Throwable If configure throws.
+ */
 public fun Config.copy(configure: ConfigBuilder.() -> Unit = {}): Config {
     val builder = ConfigBuilder()
     builder.editMode = this.editMode
@@ -28,38 +33,53 @@ public fun Config.copy(configure: ConfigBuilder.() -> Unit = {}): Config {
     return builder.snapshot()
 }
 
+/** Mutable line editor settings used by the configuration block. */
 public class ConfigBuilder internal constructor() {
+    /** Emacs or Vi key bindings used by the editor. */
     public var editMode: EditMode = EditMode.Emacs
+    /** Maximum stored history entries; oldest entries are removed when exceeded. */
     public var maxHistorySize: Long = 100L
+    /** Whether consecutive duplicate history entries are ignored. */
     public var historyIgnoreDuplicates: Boolean = true
+    /** Whether history ignores lines beginning with whitespace. */
     public var historyIgnoreSpace: Boolean = false
+    /** Whether history matching distinguishes letter case. */
     public var historyCaseSensitive: Boolean = true
+    /** Whether an accepted line is automatically added to history. */
     public var autoAddHistory: Boolean = false
+    /** How multiple completion candidates are selected and displayed. */
     public var completionType: CompletionType = CompletionType.Circular
+    /** Candidate count above which listing requires a prompt. */
     public var completionPromptLimit: Long = 100L
+    /** Whether ambiguous completion immediately displays all candidates. */
     public var completionShowAllIfAmbiguous: Boolean = false
+    /** Audible, visible, or disabled feedback for an unavailable editing action. */
     public var bellStyle: BellStyle = BellStyle.Audible
+    /** Whether styled terminal output is enabled or forced. */
     public var colorMode: ColorMode = ColorMode.Enabled
+    /** Distance between display tab stops, in terminal columns. */
     public var tabStop: Long = 8L
+    /** Number of spaces inserted by one indentation step. */
     public var indentSize: Long = 2L
+    /** Whether the editor requests bracketed-paste sequences from the terminal. */
     public var bracketedPaste: Boolean = true
+    /** Time to wait for the remaining bytes of a key sequence, in milliseconds. */
     public var keySequenceTimeoutMilliseconds: Long = 500L
-    internal fun snapshot(): Config =
-        Config(
-            editMode,
-            maxHistorySize,
-            historyIgnoreDuplicates,
-            historyIgnoreSpace,
-            historyCaseSensitive,
-            autoAddHistory,
-            completionType,
-            completionPromptLimit,
-            completionShowAllIfAmbiguous,
-            bellStyle,
-            colorMode,
-            tabStop,
-            indentSize,
-            bracketedPaste,
-            keySequenceTimeoutMilliseconds
-        )
+    internal fun snapshot(): Config = Config(
+        editMode,
+        maxHistorySize,
+        historyIgnoreDuplicates,
+        historyIgnoreSpace,
+        historyCaseSensitive,
+        autoAddHistory,
+        completionType,
+        completionPromptLimit,
+        completionShowAllIfAmbiguous,
+        bellStyle,
+        colorMode,
+        tabStop,
+        indentSize,
+        bracketedPaste,
+        keySequenceTimeoutMilliseconds
+    )
 }

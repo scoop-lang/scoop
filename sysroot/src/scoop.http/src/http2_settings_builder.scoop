@@ -1,5 +1,10 @@
 package scoop.http
 
+/**
+ * Copies these values, applies configure, and returns the result.
+ *
+ * @throws Throwable If configure throws.
+ */
 public fun Http2Settings.copy(configure: Http2SettingsBuilder.() -> Unit = {}): Http2Settings {
     val builder = Http2SettingsBuilder()
     builder.headerTableSize = this.headerTableSize
@@ -11,18 +16,23 @@ public fun Http2Settings.copy(configure: Http2SettingsBuilder.() -> Unit = {}): 
     return builder.snapshot()
 }
 
+/** Mutable settings used to create or copy [Http2Settings]. */
 public class Http2SettingsBuilder internal constructor() {
+    /** Dynamic header compression table size advertised to the peer. */
     public var headerTableSize: UInt = 4096U
+    /** Maximum concurrent peer-initiated streams advertised by HTTP/2 settings. */
     public var maxConcurrentStreams: UInt = 100U
+    /** Initial per-stream receive window advertised to the HTTP/2 peer. */
     public var initialWindowSize: UInt = 65535U
+    /** Maximum HTTP/2 frame payload size advertised to the peer. */
     public var maxFrameSize: UInt = 16384U
+    /** Maximum decoded header list size advertised to the HTTP/2 peer. */
     public var maxHeaderListSize: UInt = 65536U
-    internal fun snapshot(): Http2Settings =
-        Http2Settings(
-            headerTableSize,
-            maxConcurrentStreams,
-            initialWindowSize,
-            maxFrameSize,
-            maxHeaderListSize
-        )
+    internal fun snapshot(): Http2Settings = Http2Settings(
+        headerTableSize,
+        maxConcurrentStreams,
+        initialWindowSize,
+        maxFrameSize,
+        maxHeaderListSize
+    )
 }

@@ -10,8 +10,14 @@ public class EventFd private constructor() : Closeable {
     /** True after the native descriptor has been released. */
     public val isClosed: Boolean get() = descriptor < 0
 
+    /** Factories for opening Linux event counters. */
     public companion object {
-        /** Opens an empty counter with close-on-exec set. */
+        /**
+         * Opens an empty counter with close-on-exec set.
+         *
+         * @throws scoop.platform.system.PlatformException If the kernel event counter cannot be
+         *   opened.
+         */
         public fun open(): EventFd {
             val owner = EventFd()
             @Unsafe {
@@ -23,7 +29,13 @@ public class EventFd private constructor() : Closeable {
         }
     }
 
-    /** Adds a value, returning false only when it would exceed the kernel counter's capacity. */
+    /**
+     * Adds a value, returning false only when it would exceed the kernel counter's capacity.
+     *
+     * @throws IllegalArgumentException If value is ULong.MAX_VALUE.
+     * @throws IllegalStateException If the counter has closed.
+     * @throws scoop.platform.system.PlatformException If the native write fails.
+     */
     public fun tryAdd(value: ULong): Boolean {
         @Unsafe {
             return withFileDescriptor { fd ->
@@ -38,7 +50,12 @@ public class EventFd private constructor() : Closeable {
         }
     }
 
-    /** Reads and clears the accumulated value, or returns None when the counter is empty. */
+    /**
+     * Reads and clears the accumulated value, or returns None when the counter is empty.
+     *
+     * @throws IllegalStateException If the counter has closed.
+     * @throws scoop.platform.system.PlatformException If the native read fails.
+     */
     public fun tryTake(): ULong? {
         @Unsafe {
             return withFileDescriptor { fd ->
@@ -51,7 +68,13 @@ public class EventFd private constructor() : Closeable {
         }
     }
 
-    /** Borrows the fd for the callback. Remove any native watches before returning. */
+    /**
+     * Borrows the native file descriptor while block runs. Remove native watches before returning;
+     * closing is rejected while a borrow is active.
+     *
+     * @throws IllegalStateException If the counter has closed.
+     * @throws Throwable If block throws; the borrow is still released.
+     */
     @Unsafe
     public fun <R> withFileDescriptor(block: (Int) -> R): R {
         if (isClosed) throw IllegalStateException(Some("eventfd is closed"))
@@ -65,12 +88,19 @@ public class EventFd private constructor() : Closeable {
         }
     }
 
-    /** Closes once. Closing during an active borrow throws IllegalStateException. */
+    /**
+     * Closes once. Closing during an active borrow throws IllegalStateException.
+     *
+     * @throws IllegalStateException If a file descriptor borrow is still active.
+     * @throws scoop.platform.system.PlatformException If native close fails; the counter remains
+     *   logically closed.
+     */
     public override fun close() {
         if (isClosed) return
         if (borrows.load(MemoryOrder.Relaxed) != 0L)
             throw IllegalStateException(Some("eventfd is borrowed"))
         val owned = descriptor
+        // Mark the owner closed before the native call; a close error must not cause a second close.
         descriptor = -1
         @Unsafe {
             val(status, error) = nativeClose(owned)

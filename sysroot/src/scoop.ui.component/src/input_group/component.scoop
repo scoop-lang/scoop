@@ -15,15 +15,18 @@ internal class InputGroupInput(
     val invalid: Boolean
 )
 
+/** A input group component that describes its view from the current props. */
 public class InputGroup public constructor(
     private val props: Props<InputGroupProps>,
     scope: ComponentScope
 ) : Component(scope) {
     private val themes = ThemeAccess(scope)
     private val ownFocus = FocusHandle()
+    /** Starts the component's work when it is mounted. */
     public override fun onMount() {
         themes.mount(props.value.theme)
     }
+    /** Describes the component's current view. */
     public override fun render(): View {
         val value = props.value
         val theme = themes.read(value.theme)

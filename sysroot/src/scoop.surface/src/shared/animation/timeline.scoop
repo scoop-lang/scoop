@@ -36,12 +36,23 @@ public class AnimationTimeline public constructor(
     private val groups = ArrayList<AnimationGroup>()
     private val completions = ArrayList<AnimationCompletion>()
     internal var scheduleChanged: () -> Unit = {}
+    /** Whether this resource has been closed. */
     public val isClosed: Boolean get() = closed
+    /**
+     * Whether the timeline still has active animations or queued completion callbacks.
+     *
+     * @throws IllegalStateException If the caller is not the timeline or window's owning thread.
+     */
     public val hasWork: Boolean
         get() {
             checkThread();
             return active.size > 0L || completions.size > 0L
         }
+    /**
+     * Whether active timeline work currently requires another frame.
+     *
+     * @throws IllegalStateException If the caller is not the timeline or window's owning thread.
+     */
     public val hasFrameWork: Boolean
         get() {
             checkThread()
@@ -52,31 +63,43 @@ public class AnimationTimeline public constructor(
             return false
         }
 
+    /** Creates persistent animated value state owned by this timeline or animation group. */
     public fun value(initial: Double): Animatable<Double> = value(
         initial,
         AnimationConverters.DoubleValue
     )
+    /** Creates persistent animated value state owned by this timeline or animation group. */
     public fun value(initial: Point): Animatable<Point> = value(
         initial,
         AnimationConverters.PointValue
     )
+    /** Creates persistent animated value state owned by this timeline or animation group. */
     public fun value(initial: Size): Animatable<Size> = value(
         initial,
         AnimationConverters.SizeValue
     )
+    /** Creates persistent animated value state owned by this timeline or animation group. */
     public fun value(initial: Color): Animatable<Color> = value(
         initial,
         AnimationConverters.ColorValue
     )
+    /** Creates persistent animated value state owned by this timeline or animation group. */
     public fun <T> value(initial: T, converter: AnimationConverter<T>): Animatable<T> {
         return createValue(initial, converter, None)
     }
+    /**
+     * Creates a group that controls frame requests for its member animations.
+     *
+     * @throws IllegalStateException If the animation or timeline is closed, or the caller is not its
+     *   owning thread.
+     */
     public fun group(frameEnabled: Boolean = true): AnimationGroup {
         checkOpen()
         val result = AnimationGroup(this, frameEnabled)
         groups.add(result)
         return result
     }
+    /** Creates a frame player owned by this timeline or animation group. */
     public fun framePlayer(sequence: FrameSequence): FramePlayer = createPlayer(sequence, None)
     internal fun createPlayer(sequence: FrameSequence, group: AnimationGroup?): FramePlayer {
         checkOpen()
@@ -222,6 +245,11 @@ public class AnimationTimeline public constructor(
         checkThread()
         if (closed) throw IllegalStateException(Some("animation timeline is closed"))
     }
+    /**
+     * Releases this resource. Repeated calls after release have no effect.
+     *
+     * @throws IllegalStateException If the caller is not the timeline or window's owning thread.
+     */
     public override fun close() {
         checkThread()
         if (closed) return

@@ -4,17 +4,30 @@ import scoop.graphics.*
 import scoop.surface.AnimationSpec
 import scoop.ui.style.*
 
+/** Painting and geometry settings for the switch. */
 public class SwitchStyle internal constructor(
+    /** Appearance and geometry of the control's track. */
     public val track: SurfaceOptions = surfaceOptions(),
+    /** Appearance and geometry of the draggable thumb. */
     public val thumb: StyleOverride = styleOverride(),
+    /** Appearance overrides for interaction states. */
     public val states: InteractionStyles = interactionStyles(),
+    /** Extra space included in the input hit area. */
     public val hitInsets: Insets? = None,
+    /** Animation used when the component changes state. */
     public val transition: StyleValue<AnimationSpec?> = StyleValue.Inherit,
+    /** Animation used when the selection changes. */
     public val selectionTransition: StyleValue<AnimationSpec?> = StyleValue.Inherit
 ) {
     init {
         hitInsets?.totals()
     }
+    /**
+     * Copies these options, applies configure, and returns the result.
+     *
+     * @param configure Changes applied to the copied options.
+     * @throws Throwable If configure throws.
+     */
     public fun copy(configure: SwitchStyleBuilder.() -> Unit = {}): SwitchStyle {
         val builder = SwitchStyleBuilder(this)
         builder.configure()
@@ -22,28 +35,61 @@ public class SwitchStyle internal constructor(
     }
 }
 
+/**
+ * Creates switch style using the supplied configuration.
+ *
+ * @param configure Changes applied to the builder before the result is created.
+ * @throws Throwable If configure throws.
+ */
 public fun switchStyle(configure: SwitchStyleBuilder.() -> Unit = {}): SwitchStyle = SwitchStyle()
     .copy(configure)
 
+/** Mutable options used by [switchStyle]'s configuration block. */
 public class SwitchStyleBuilder internal constructor(initial: SwitchStyle) {
+    /** Appearance and geometry of the control's track. */
     public var track: SurfaceOptions = initial.track
+    /** Appearance and geometry of the draggable thumb. */
     public var thumb: StyleOverride = initial.thumb
+    /** Appearance overrides for interaction states. */
     public var states: InteractionStyles = initial.states
+    /** Extra space included in the input hit area. */
     public var hitInsets: Insets? = initial.hitInsets
+    /** Animation used when the component changes state. */
     public var transition: StyleValue<AnimationSpec?> = initial.transition
+    /** Animation used when the selection changes. */
     public var selectionTransition: StyleValue<AnimationSpec?> = initial.selectionTransition
+    /**
+     * Updates the track using a configuration block.
+     *
+     * @param configure Changes applied to the builder before the result is created.
+     * @throws Throwable If configure throws.
+     */
     public fun track(configure: SurfaceOptionsBuilder.() -> Unit): Unit {
         track = track.copy(configure)
     }
+    /**
+     * Updates the thumb using a configuration block.
+     *
+     * @param configure Changes applied to the builder before the result is created.
+     * @throws Throwable If configure throws.
+     */
     public fun thumb(configure: StyleOverrideBuilder.() -> Unit): Unit {
         thumb = thumb.copy(configure)
     }
+    /**
+     * Updates the states using a configuration block.
+     *
+     * @param configure Changes applied to the builder before the result is created.
+     * @throws Throwable If configure throws.
+     */
     public fun states(configure: InteractionStylesBuilder.() -> Unit): Unit {
         states = states.copy(configure)
     }
+    /** Sets the animation used when the component changes state. */
     public fun transition(value: AnimationSpec?): Unit {
         transition = StyleValue.Set(value)
     }
+    /** Sets the animation used when the selected state changes. */
     public fun selectionTransition(value: AnimationSpec?): Unit {
         selectionTransition = StyleValue.Set(value)
     }

@@ -21,7 +21,12 @@ public class ImageAtlasBuilder internal constructor(
             throw IllegalStateException(Some("atlas builder has an active drawing callback"))
     }
 
-    /** Copies the region to a packed page, retaining the source until the copy is complete. */
+    /**
+     * Copies the region to a packed page, retaining the source until the copy is complete.
+     *
+     * @throws IllegalArgumentException If drawing values or resources are incompatible with this
+     *   canvas or graphics backend.
+     */
     public fun add(region: ImageRegion) {
         available()
         requireGraphics(canvas.isCompatible(region), "incompatible atlas source")
@@ -49,6 +54,10 @@ public class ImageAtlasBuilder internal constructor(
         append(image.region())
     }
 
+    /**
+     * Packs images with a one-pixel border when they fit. Oversized images receive a separate page;
+     * failed insertion releases the input page.
+     */
     private fun append(region: ImageRegion) {
         val w = region.source.width
         val h = region.source.height

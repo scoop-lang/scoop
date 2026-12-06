@@ -66,7 +66,12 @@ internal fun <T> treeDrop(
     )
 }
 
-/** Moves one loaded subtree. Unknown destination children require application-specific IO. */
+/**
+ * Moves one loaded subtree. Unknown destination children require application-specific IO.
+ *
+ * @throws IllegalArgumentException If the resulting values do not meet the construction requirements
+ *   of [scoop.ui.component.TreeData].
+ */
 public fun <T> TreeData<T>.moved(
     source: ViewKey,
     target: ViewKey,

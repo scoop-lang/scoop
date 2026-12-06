@@ -13,6 +13,9 @@ public fun <T> List<T>.randomOrNone(random: Random): T? {
 
 /**
  * Selects one element using the supplied random source, or returns None for empty input.
+ *
+ * @throws ArithmeticException If the calculated value or required size is outside the supported
+ *   numeric range.
  */
 public fun <T> Iterable<T>.randomOrNone(random: Random): T? {
     var selected: T? = None
@@ -27,6 +30,9 @@ public fun <T> Iterable<T>.randomOrNone(random: Random): T? {
 
 /**
  * Selects one element using the supplied random source; empty input throws NoSuchElementException.
+ *
+ * @throws scoop.collections.NoSuchElementException Selects one element using the supplied random
+ *   source; empty input throws NoSuchElementException.
  */
 public fun <T> List<T>.random(random: Random): T = when (randomOrNone<T>(random)) {
     case Some(val value) -> value
@@ -35,6 +41,9 @@ public fun <T> List<T>.random(random: Random): T = when (randomOrNone<T>(random)
 
 /**
  * Selects one element using the supplied random source; empty input throws NoSuchElementException.
+ *
+ * @throws scoop.collections.NoSuchElementException Selects one element using the supplied random
+ *   source; empty input throws NoSuchElementException.
  */
 public fun <T> Iterable<T>.random(random: Random): T = when (randomOrNone<T>(random)) {
     case Some(val value) -> value

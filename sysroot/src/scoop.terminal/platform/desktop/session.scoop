@@ -30,12 +30,11 @@ public enum StandardStream {
  * Tests whether the selected standard endpoint refers to a terminal.
  */
 public fun isTerminal(stream: StandardStream): Boolean {
-    val number =
-        when (stream) {
-            case Input -> 0;
-            case Output -> 1;
-            case Error -> 2
-        }
+    val number = when (stream) {
+        case Input -> 0;
+        case Output -> 1;
+        case Error -> 2
+    }
     @Unsafe
     {
         return nativeIsTerminal(number)
@@ -46,9 +45,13 @@ public fun isTerminal(stream: StandardStream): Boolean {
  * Terminal dimensions in character cells and platform-reported pixels.
  */
 public struct TerminalSize(
+    /** Terminal width in display cells. */
     val columns: Long,
+    /** Terminal height in display cells. */
     val rows: Long,
+    /** Terminal width in physical pixels, when reported. */
     val widthPixels: Long,
+    /** Terminal height in physical pixels, when reported. */
     val heightPixels: Long
 )
 
@@ -56,7 +59,7 @@ public struct TerminalSize(
  * An owned synchronous terminal session with input parsing, queries, byte output, and raw-mode
  * restoration. Operations on one session must not overlap.
  */
-public class TerminalSession private constructor(escapeDelay: Duration): ByteSink, Closeable {
+public class TerminalSession private constructor(escapeDelay: Duration) : ByteSink, Closeable {
     private val terminal: TerminalHandle = TerminalHandle()
     private val input: SessionInput = SessionInput(escapeDelay)
     private val active: AtomicBoolean = AtomicBoolean(false)
@@ -76,18 +79,18 @@ public class TerminalSession private constructor(escapeDelay: Duration): ByteSin
         /**
          * Opens the terminal and initializes input parsing with a nonnegative Escape ambiguity
          * delay.
+         *
+         * @throws ResourceUseException If both the operation and its cleanup fail.
          */
         public fun open(escapeDelay: Duration = Duration.milliseconds(50L)): TerminalSession {
             val session = TerminalSession(escapeDelay)
             session.terminal.open()
             try {
                 session.input.initialize(session.terminal)
-            }
-            catch (primary: Throwable) {
+            } catch (primary: Throwable) {
                 try {
                     session.close()
-                }
-                catch (cleanup: Throwable) {
+                } catch (cleanup: Throwable) {
                     throw ResourceUseException(primary, cleanup)
                 }
                 throw primary
@@ -101,18 +104,15 @@ public class TerminalSession private constructor(escapeDelay: Duration): ByteSin
             throw IllegalStateException(Some("terminal operation is active"))
         try {
             return block()
-        }
-        finally {
+        } finally {
             active.store(false)
         }
     }
 
-    internal fun <R> withTerminal(block: (TerminalHandle) -> R): R =
-        withState {
-            if (terminal.isClosed)
-                throw IllegalStateException(Some("terminal is closed"))
-            block(terminal)
-        }
+    internal fun <R> withTerminal(block: (TerminalHandle) -> R): R = withState {
+        if (terminal.isClosed) throw IllegalStateException(Some("terminal is closed"))
+        block(terminal)
+    }
 
     /**
      * Queries current character-cell and pixel dimensions.
@@ -136,6 +136,8 @@ public class TerminalSession private constructor(escapeDelay: Duration): ByteSin
     public fun read(): Event = withTerminal { input.read(it) }
     /**
      * Waits up to a nonnegative duration and reports whether a user event is ready.
+     *
+     * @throws IllegalArgumentException If terminal poll timeout is negative.
      */
     public fun poll(timeout: Duration): Boolean {
         if (timeout < Duration.ZERO)
@@ -146,16 +148,17 @@ public class TerminalSession private constructor(escapeDelay: Duration): ByteSin
     internal fun query(kind: QueryKind, timeout: Duration): InputItem {
         if (timeout < Duration.ZERO)
             throw IllegalArgumentException(Some("negative terminal query timeout"))
-        return withTerminal {
-            handle -> QueryRawScope(handle).use { input.query(handle, kind, timeout) }
+        return withTerminal { handle ->
+            QueryRawScope(handle).use { input.query(handle, kind, timeout) }
         }
     }
 
     /**
      * Writes up to count readable bytes to the terminal and advances the input buffer.
      */
-    public override fun writeFrom(buffer: NativeByteBuffer, count: Long): Long =
-        withTerminal { it.write(buffer, count) }
+    public override fun writeFrom(buffer: NativeByteBuffer, count: Long): Long = withTerminal {
+        it.write(buffer, count)
+    }
     /**
      * Checks the unbuffered terminal session state; queued library commands are written
      * immediately.
@@ -170,8 +173,7 @@ public class TerminalSession private constructor(escapeDelay: Duration): ByteSin
      */
     public override fun close() {
         withState {
-            if (!terminal.isClosed)
-                terminal.close()
+            if (!terminal.isClosed) terminal.close()
             Unit
         }
     }

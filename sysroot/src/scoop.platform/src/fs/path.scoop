@@ -8,8 +8,15 @@ import scoop.platform.system.byteContentsHash
 /**
  * An immutable native byte path with no embedded NUL. Lexical operations do not access the
  * filesystem or resolve symbolic links; equality compares stored bytes.
+ *
+ * ```scoop
+ * import scoop.platform.fs.Path
+ *
+ * val file = Path.fromString("data").resolve(Path.fromString("notes.txt"))
+ * println(file.display())
+ * ```
  */
-public class Path private constructor(private val bytes: Array<Byte>): Equals<Path>, Hash {
+public class Path private constructor(private val bytes: Array<Byte>) : Equals<Path>, Hash {
     private val syntax: PathSyntax = pathSyntax(bytes)
     /**
      * Whether the path is fully qualified under the compilation target's rules.
@@ -19,35 +26,33 @@ public class Path private constructor(private val bytes: Array<Byte>): Equals<Pa
     /**
      * The last non-separator component, or None for a root, empty path, dot, or dot-dot component.
      */
-    public val fileName: OsString? get() {
-        val end = endWithoutSeparators()
-        if (end == syntax.rootEnd)
-            return None
-        val start = componentStart(end)
-        val name =
-            OsString.fromByteArray(Array<Byte>(end - start) { index -> bytes[start + index] })
-        if (name == OsString.fromString(".") || name == OsString.fromString(".."))
-            return None
-        return Some(name)
-    }
+    public val fileName: OsString?
+        get() {
+            val end = endWithoutSeparators()
+            if (end == syntax.rootEnd) return None
+            val start = componentStart(end)
+            val name = OsString
+                .fromByteArray(Array<Byte>(end - start) { index -> bytes[start + index] })
+            if (name == OsString.fromString(".") || name == OsString.fromString("..")) return None
+            return Some(name)
+        }
 
     /**
      * The lexical parent when one exists; this does not query the filesystem.
      */
-    public val parent: Path? get() {
-        val end = endWithoutSeparators()
-        if (end == syntax.rootEnd)
-            return None
-        var start = componentStart(end)
-        while (start > syntax.rootEnd && syntax.isSeparator(bytes[start - 1L]))
-            start -= 1L
-        val count =
-            if (start == syntax.rootEnd && syntax.rootEnd > syntax.prefixLength)
+    public val parent: Path?
+        get() {
+            val end = endWithoutSeparators()
+            if (end == syntax.rootEnd) return None
+            var start = componentStart(end)
+            while (start > syntax.rootEnd && syntax.isSeparator(bytes[start - 1L]))
+                start -= 1L
+            val count = if (start == syntax.rootEnd && syntax.rootEnd > syntax.prefixLength)
                 syntax.prefixLength + 1L
             else
                 start
-        return Some(Path(Array<Byte>(count) { index -> bytes[index] }))
-    }
+            return Some(Path(Array<Byte>(count) { index -> bytes[index] }))
+        }
 
     private fun endWithoutSeparators(): Long {
         var end = bytes.size
@@ -77,11 +82,13 @@ public class Path private constructor(private val bytes: Array<Byte>): Equals<Pa
             val start = cursor
             while (cursor < bytes.size && !syntax.isSeparator(bytes[cursor]))
                 cursor += 1L
-            parts.add(
-                OsString.fromByteArray(
-                    Array<Byte>(cursor - start) { index -> bytes[start + index] }
+            parts
+                .add(
+                    OsString
+                        .fromByteArray(
+                            Array<Byte>(cursor - start) { index -> bytes[start + index] }
+                        )
                 )
-            )
         }
         return parts.toArray()
     }
@@ -91,10 +98,8 @@ public class Path private constructor(private val bytes: Array<Byte>): Equals<Pa
      * Windows rooted child retains the base's prefix.
      */
     public fun resolve(child: Path): Path {
-        if (child.isAbsolute || child.syntax.prefixLength > 0L || bytes.size == 0L)
-            return child
-        if (child.bytes.size == 0L)
-            return this
+        if (child.isAbsolute || child.syntax.prefixLength > 0L || bytes.size == 0L) return child
+        if (child.bytes.size == 0L) return this
         val result = ByteArrayBuilder()
         if (child.syntax.hasRoot) {
             result.append(Array<Byte>(syntax.prefixLength) { index -> bytes[index] })
@@ -102,9 +107,8 @@ public class Path private constructor(private val bytes: Array<Byte>): Equals<Pa
             return Path(result.toByteArray())
         }
         result.append(bytes)
-        if (
-            !syntax.isSeparator(bytes[bytes.size - 1L]) &&
-                !(syntax.prefixLength == bytes.size && !syntax.hasRoot)
+        if (!syntax.isSeparator(bytes[bytes.size - 1L]) &&
+            !(syntax.prefixLength == bytes.size && !syntax.hasRoot)
         )
             result.append(syntax.separator)
         appendChild(result, child)
@@ -113,16 +117,13 @@ public class Path private constructor(private val bytes: Array<Byte>): Equals<Pa
 
     private fun appendChild(result: ByteArrayBuilder, child: Path) {
         if (syntax.verbatim && !child.syntax.verbatim) {
-            result.append(
-                Array<Byte>(child.bytes.size) {
-                    index ->
-                    val byte = child.bytes[index]
-                    if (child.syntax.isSeparator(byte))
-                        syntax.separator
-                    else
-                        byte
-                }
-            )
+            result
+                .append(
+                    Array<Byte>(child.bytes.size) { index ->
+                        val byte = child.bytes[index]
+                        if (child.syntax.isSeparator(byte)) syntax.separator else byte
+                    }
+                )
         } else
             result.append(child.bytes)
     }
@@ -132,42 +133,33 @@ public class Path private constructor(private val bytes: Array<Byte>): Equals<Pa
      * follow links or guarantee equivalence through symbolic links.
      */
     public fun normalizeLexically(): Path {
-        if (syntax.verbatim)
-            return this
+        if (syntax.verbatim) return this
         val dot = OsString.fromString(".")
         val up = OsString.fromString("..")
         val parts = ArrayList<OsString>()
         for (part in components()) {
-            if (part == dot)
-                continue
+            if (part == dot) continue
             if (part == up) {
                 if (parts.size > 0L && parts[parts.size - 1L] != up)
                     parts.removeAt(parts.size - 1L)
-                else
-                    if (!syntax.hasRoot)
-                        parts.add(part)
+                else if (!syntax.hasRoot) parts.add(part)
             } else
                 parts.add(part)
         }
         val result = ByteArrayBuilder()
         for (byte in Array<Byte>(syntax.prefixLength) { index -> bytes[index] }) {
-            result.append(
-                if (syntax.isSeparator(byte))
-                    syntax.separator
-                else
-                    byte
-            )
+            result
+                .append(
+                    if (syntax.isSeparator(byte)) syntax.separator else byte
+                )
         }
-        if (syntax.hasRoot)
-            result.append(syntax.separator)
+        if (syntax.hasRoot) result.append(syntax.separator)
         val prefix = result.size
         for (part in parts) {
-            if (result.size > prefix)
-                result.append(syntax.separator)
+            if (result.size > prefix) result.append(syntax.separator)
             result.append(part.toByteArray())
         }
-        if (result.size == 0L)
-            result.append(46.toByte())
+        if (result.size == 0L) result.append(46.toByte())
         return Path(result.toByteArray())
     }
 
@@ -190,8 +182,10 @@ public class Path private constructor(private val bytes: Array<Byte>): Equals<Pa
     /**
      * Compares the exact stored byte sequences.
      */
-    public override operator fun equals(other: Path): Boolean =
-        byteContentsEqual(bytes, other.bytes)
+    public override operator fun equals(other: Path): Boolean = byteContentsEqual(
+        bytes,
+        other.bytes
+    )
     /**
      * Hashes the stored bytes consistently with equality.
      */
@@ -207,12 +201,13 @@ public class Path private constructor(private val bytes: Array<Byte>): Equals<Pa
         public fun fromString(value: String): Path = fromOsString(OsString.fromString(value))
         /**
          * Copies a native path after rejecting embedded NUL bytes.
+         *
+         * @throws IllegalArgumentException If path contains NUL.
          */
         public fun fromOsString(value: OsString): Path {
             val bytes = value.toByteArray()
             for (byte in bytes) {
-                if (byte == 0)
-                    throw IllegalArgumentException(Some("path contains NUL"))
+                if (byte == 0) throw IllegalArgumentException(Some("path contains NUL"))
             }
             return Path(bytes)
         }

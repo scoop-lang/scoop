@@ -8,11 +8,13 @@ import scoop.url.Url
  * Final response headers plus a single-consumer body. Non-2xx responses are ordinary values until
  * requireSuccess is called; the caller must close the response.
  */
-public class HttpResponse internal constructor(internal val call: ClientCall,
+public class HttpResponse internal constructor(
+    internal val call: ClientCall,
     /**
      * The final response or accepted handshake head.
      */
-    public val head: HttpResponseHead) : AsyncCloseable {
+    public val head: HttpResponseHead
+) : AsyncCloseable {
     /**
      * The final response protocol version.
      */
@@ -57,7 +59,11 @@ public class HttpResponse internal constructor(internal val call: ClientCall,
      * Content-Length from the wire headers, which is not necessarily the decoded body length.
      */
     public val wireContentLength: Long? = parseHttpContentLength(head.fields)
-    internal val input: ClientResponseInput = ClientResponseInput(call, clientResponseDecoding(call, head, wireContentLength), head)
+    internal val input: ClientResponseInput = ClientResponseInput(
+        call,
+        clientResponseDecoding(call, head, wireContentLength),
+        head
+    )
     /**
      * The single forward-only response-body cursor.
      */
@@ -65,10 +71,14 @@ public class HttpResponse internal constructor(internal val call: ClientCall,
     /**
      * Complete trailers after successful body completion, or None while incomplete.
      */
-    public val trailers: Array<HttpField>? get() = if (body.isComplete) call.responseStream!!.trailers else None
+    public val trailers: Array<HttpField>?
+        get() = if (body.isComplete) call.responseStream!!.trailers else None
     /**
      * Returns this response for status 200..299; otherwise throws HttpStatusException without
      * replacing the caller's close responsibility.
+     *
+     * @throws scoop.http.client.HttpStatusException If the response status is outside the accepted
+     *   range.
      */
     public fun requireSuccess(): HttpResponse {
         if (status < 200U || status >= 300U) throw HttpStatusException(head, url)
@@ -78,7 +88,9 @@ public class HttpResponse internal constructor(internal val call: ClientCall,
      * Closes the body and awaits call cleanup, releasing or retiring the underlying
      * connection/stream.
      */
-    public override suspend fun close() { body.close() }
+    public override suspend fun close() {
+        body.close()
+    }
 }
 
 /**
@@ -93,5 +105,5 @@ public class HttpStatusException public constructor(
     /**
      * The URL that produced the status.
      */
-    public val url: Url)
-    : Exception(Some("HTTP status " + head.status.toString()))
+    public val url: Url
+) : Exception(Some("HTTP status " + head.status.toString()))

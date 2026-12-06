@@ -5,25 +5,43 @@ import scoop.ui.LayoutDirection
 
 /** Shared algorithms for the four public parts; concrete themes supply all appearance choices. */
 public class ShapeTheme internal constructor(
+    /** Palette, typography, geometry, and motion values used by the theme. */
     public override val tokens: ThemeTokens,
+    /** Theme definition for surfaces surfaces. */
     public val surfaces: SurfaceParts,
+    /** Theme colors and geometry for the checkbox. */
     public val checkbox: CheckboxPart,
+    /** Theme colors and geometry for the radio. */
     public val radio: RadioPart,
+    /** Theme colors and geometry for the scrollbar. */
     public val scrollbar: ScrollbarPart,
     internal val preferenceBase: ShapeTheme? = None,
+    /** Platform appearance preferences used when resolving the theme. */
     public override val preferences: ThemePreferences = ThemePreferences()
 ) : Theme {
+    /**
+     * Copies these options, applies configure, and returns the result.
+     *
+     * @param configure Changes applied to the copied options.
+     * @throws Throwable If configure throws.
+     */
     public fun copy(configure: ShapeThemeBuilder.() -> Unit = {}): ShapeTheme = configureShapeTheme(
         this,
         configure
     )
 
+    /**
+     * Returns a theme using the supplied platform appearance preferences.
+     *
+     * @throws IllegalArgumentException If theme text scale is not a finite positive value.
+     */
     public override fun withPreferences(preferences: ThemePreferences): Theme {
         preferences.check()
         if (preferences == this.preferences) return this
         return resolveShapePreferences(preferenceBase ?: this, preferences)
     }
 
+    /** Resolves the focus outline for the requested surface. */
     public override fun surfaceFocus(kind: SurfaceKind): OutlineStyle = surfaces.get(kind).focus
 
     private fun surfaceStyle(
@@ -103,10 +121,12 @@ public class ShapeTheme internal constructor(
             direction
         )
     }
+    /** Resolves the foreground text color for the surface's role and interaction state. */
     public override fun surfaceTextColor(visual: SurfaceVisual): Color = surfaces
         .get(visual.kind, visual.role)
         .foreground
         .resolve(visual.interaction)
+    /** Resolves the surface dimensions and insets from the theme and options. */
     public override fun surfaceMetrics(
         visual: SurfaceVisual,
         options: SurfaceOptions,
@@ -140,6 +160,7 @@ public class ShapeTheme internal constructor(
         themeLength(focus.width)
         return result
     }
+    /** Computes the surface outlines and content bounds for the supplied rectangle. */
     public override fun surfaceGeometry(
         bounds: Rect,
         visual: SurfaceVisual,
@@ -165,6 +186,7 @@ public class ShapeTheme internal constructor(
             controlOpacity(visual.interaction.enabled)
         )
     }
+    /** Resolves the checkbox dimensions and insets from the theme and options. */
     public override fun checkboxMetrics(
         options: CheckboxOptions,
         direction: LayoutDirection
@@ -211,6 +233,7 @@ public class ShapeTheme internal constructor(
         corners.normalized(result.suggestedSize)
         return result
     }
+    /** Computes the checkbox outlines and content bounds for the supplied rectangle. */
     public override fun checkboxGeometry(
         bounds: Rect,
         visual: CheckboxVisual,
@@ -281,6 +304,7 @@ public class ShapeTheme internal constructor(
             )
         )
     }
+    /** Resolves the radio dimensions and insets from the theme and options. */
     public override fun radioMetrics(options: RadioOptions): RadioMetrics {
         val base = radio.metrics
         val size = options.size ?: base.suggestedSize.width
@@ -307,6 +331,7 @@ public class ShapeTheme internal constructor(
             themeLength(value)
         return result
     }
+    /** Computes the radio outlines and content bounds for the supplied rectangle. */
     public override fun radioGeometry(
         bounds: Rect,
         visual: RadioVisual,
@@ -376,6 +401,7 @@ public class ShapeTheme internal constructor(
             )
         )
     }
+    /** Resolves the scrollbar dimensions and insets from the theme and options. */
     public override fun scrollbarMetrics(options: ScrollbarOptions): ScrollbarMetrics {
         val base = scrollbar.metrics
         val result = ScrollbarMetrics(
@@ -400,6 +426,7 @@ public class ShapeTheme internal constructor(
             themeLength(value)
         return result
     }
+    /** Computes the scrollbar outlines and content bounds for the supplied rectangle. */
     public override fun scrollbarGeometry(
         bounds: Rect,
         visual: ScrollbarVisual,
@@ -415,6 +442,7 @@ public class ShapeTheme internal constructor(
     else
         themeUnit(tokens.disabledOpacity)
 
+    /** Creates a painter using this theme's control definitions. */
     public override fun createPainter(): ThemePainter = ShapeThemePainter(
         scrollbar,
         controlOpacity(false)

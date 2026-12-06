@@ -14,6 +14,11 @@ public fun httpServerOptions(
     return builder.snapshot()
 }
 
+/**
+ * Copies these values, applies configure, and returns the result.
+ *
+ * @throws Throwable If configure throws.
+ */
 public fun HttpServerOptions.copy(
     configure: HttpServerOptionsBuilder.() -> Unit = {}
 ): HttpServerOptions {
@@ -44,82 +49,135 @@ public fun HttpServerOptions.copy(
     return builder.snapshot()
 }
 
+/** Mutable settings used to create or copy [HttpServerOptions]. */
 public class HttpServerOptionsBuilder internal constructor() {
+    /** Shared TLS configuration, retained by the caller; None selects cleartext. */
     public var tls: TlsServerContext? = None
+    /** Whether TLS without negotiated ALPN may use HTTP/1. */
     public var allowHttp1Fallback: Boolean = true
+    /** Whether cleartext connections may select HTTP/2 prior knowledge by their preface. */
     public var allowCleartextHttp2: Boolean = false
+    /** Whether TLS connections may select h2 through ALPN. */
     public var allowTlsHttp2: Boolean = true
+    /** Maximum owned TCP connections, including handshakes and idle keep-alive connections. */
     public var maxConnections: Long = 1024L
+    /** Maximum concurrent application requests, including response execution and cleanup. */
     public var maxActiveRequests: Long = 256L
     private var configuredMaxWebSocketSessions: Long? = None
+    /** Maximum reserved or active upgraded sessions, held until their cleanup ends. */
     public var maxWebSocketSessions: Long
-    get() = configuredMaxWebSocketSessions ?: maxConnections
-    set(value) {
-        configuredMaxWebSocketSessions = Some(value)
-    }
+        get() = configuredMaxWebSocketSessions ?: maxConnections
+        set(value) {
+            configuredMaxWebSocketSessions = Some(value)
+        }
+    /** Shared application-request limits, lifetime and completion observation. */
     public var request: HttpRequestOptions = httpRequestOptions()
+    /** Total TLS handshake time, or None to disable this deadline. */
     public var tlsHandshakeTimeout: Duration? = Some(Duration.seconds(10))
+    /** Total time to receive the first complete request head, including cleartext probing. */
     public var firstRequestHeadTimeout: Duration? = Some(Duration.seconds(10))
+    /** Total time for each recognized initial HTTP/2 HEADERS block, including CONTINUATION. */
     public var http2HeadTimeout: Duration? = Some(Duration.seconds(10))
+    /** Idle connection limit; HTTP/1 includes the next head, HTTP/2 excludes active requests. */
     public var keepAliveIdleTimeout: Duration? = Some(Duration.seconds(60))
+    /** Read stagnation limit applied by the HTTP transport to request input. */
     public var bodyReadIdle: Duration? = Some(Duration.seconds(30))
+    /** Write stagnation limit applied by the HTTP transport to response output. */
     public var responseWriteIdle: Duration? = Some(Duration.seconds(30))
+    /** Default natural-drain period before forced cancellation and cleanup. */
     public var gracefulShutdownTimeout: Duration = Duration.seconds(30)
+    /** HTTP/1 receive behavior; strict defaults are preserved. */
     public var http1Receive: Http1ReceiveOptions = Http1ReceiveOptions()
+    /** Existing HTTP/1 start-line, field and buffering limits. */
     public var http1Limits: Http1Limits = Http1Limits()
-    public var http2Receive: Http2ReceiveOptions =
-        Http2ReceiveOptions(invalidRegularField = Http2InvalidRegularField.RejectStream)
+    /** HTTP/2 receive behavior, rejecting invalid regular fields by default. */
+    public var http2Receive: Http2ReceiveOptions = Http2ReceiveOptions(
+        invalidRegularField = Http2InvalidRegularField.RejectStream
+    )
+    /** Existing HTTP/2 header and pending output limits. */
     public var http2Limits: Http2Limits = Http2Limits()
+    /** Local HTTP/2 settings, including the bounded incoming request queue. */
     public var http2Settings: Http2Settings = Http2Settings()
+    /** Observes an upgraded session only after business work and transport cleanup have ended. */
     public var onWebSocketCompleted: ((HttpWebSocketCompletion) -> Unit)? = None
+    /** Observes isolated connection failures without controlling another connection. */
     public var onConnectionError: ((HttpConnectionInfo, Throwable) -> Unit)? = None
 
+    /**
+     * Updates the request settings using configure.
+     *
+     * @throws Throwable If configure throws.
+     */
     public fun request(configure: HttpRequestOptionsBuilder.() -> Unit): Unit {
         request = request.copy(configure)
     }
 
+    /**
+     * Updates the http1 receive settings using configure.
+     *
+     * @throws Throwable If configure throws.
+     */
     public fun http1Receive(configure: Http1ReceiveOptionsBuilder.() -> Unit): Unit {
         http1Receive = http1Receive.copy(configure)
     }
 
+    /**
+     * Updates the http1 limits settings using configure.
+     *
+     * @throws Throwable If configure throws.
+     */
     public fun http1Limits(configure: Http1LimitsBuilder.() -> Unit): Unit {
         http1Limits = http1Limits.copy(configure)
     }
 
+    /**
+     * Updates the http2 receive settings using configure.
+     *
+     * @throws Throwable If configure throws.
+     */
     public fun http2Receive(configure: Http2ReceiveOptionsBuilder.() -> Unit): Unit {
         http2Receive = http2Receive.copy(configure)
     }
 
+    /**
+     * Updates the http2 limits settings using configure.
+     *
+     * @throws Throwable If configure throws.
+     */
     public fun http2Limits(configure: Http2LimitsBuilder.() -> Unit): Unit {
         http2Limits = http2Limits.copy(configure)
     }
 
+    /**
+     * Updates the http2 settings settings using configure.
+     *
+     * @throws Throwable If configure throws.
+     */
     public fun http2Settings(configure: Http2SettingsBuilder.() -> Unit): Unit {
         http2Settings = http2Settings.copy(configure)
     }
-    internal fun snapshot(): HttpServerOptions =
-        HttpServerOptions(
-            tls,
-            allowHttp1Fallback,
-            allowCleartextHttp2,
-            allowTlsHttp2,
-            maxConnections,
-            maxActiveRequests,
-            maxWebSocketSessions,
-            request,
-            tlsHandshakeTimeout,
-            firstRequestHeadTimeout,
-            http2HeadTimeout,
-            keepAliveIdleTimeout,
-            bodyReadIdle,
-            responseWriteIdle,
-            gracefulShutdownTimeout,
-            http1Receive,
-            http1Limits,
-            http2Receive,
-            http2Limits,
-            http2Settings,
-            onWebSocketCompleted,
-            onConnectionError
-        )
+    internal fun snapshot(): HttpServerOptions = HttpServerOptions(
+        tls,
+        allowHttp1Fallback,
+        allowCleartextHttp2,
+        allowTlsHttp2,
+        maxConnections,
+        maxActiveRequests,
+        maxWebSocketSessions,
+        request,
+        tlsHandshakeTimeout,
+        firstRequestHeadTimeout,
+        http2HeadTimeout,
+        keepAliveIdleTimeout,
+        bodyReadIdle,
+        responseWriteIdle,
+        gracefulShutdownTimeout,
+        http1Receive,
+        http1Limits,
+        http2Receive,
+        http2Limits,
+        http2Settings,
+        onWebSocketCompleted,
+        onConnectionError
+    )
 }

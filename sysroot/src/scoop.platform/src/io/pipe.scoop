@@ -7,7 +7,7 @@ import scoop.platform.memory.NativeByteBuffer
 /**
  * The owned read side of a native pipe.
  */
-public class PipeSource internal constructor(internal val file: File): ByteSource, Closeable {
+public class PipeSource internal constructor(internal val file: File) : ByteSource, Closeable {
     /**
      * Whether this owned resource has been closed.
      */
@@ -16,8 +16,8 @@ public class PipeSource internal constructor(internal val file: File): ByteSourc
      * Reads into the selected writable region, returning actual bytes and permitting short reads.
      * Zero for a positive request denotes EOF.
      */
-    public override fun readInto(buffer: NativeByteBuffer, count: Long): Long =
-        file.readInto(buffer, count)
+    public override fun readInto(buffer: NativeByteBuffer, count: Long): Long = file
+        .readInto(buffer, count)
     /**
      * Closes the owned native descriptor; subsequent I/O through this owner is invalid.
      */
@@ -30,7 +30,7 @@ public class PipeSource internal constructor(internal val file: File): ByteSourc
 /**
  * The owned write side of a native pipe.
  */
-public class PipeSink internal constructor(internal val file: File): ByteSink, Closeable {
+public class PipeSink internal constructor(internal val file: File) : ByteSink, Closeable {
     /**
      * Whether this owned resource has been closed.
      */
@@ -39,8 +39,8 @@ public class PipeSink internal constructor(internal val file: File): ByteSink, C
      * Consumes the selected readable region, returning the actual accepted byte count and
      * permitting short writes.
      */
-    public override fun writeFrom(buffer: NativeByteBuffer, count: Long): Long =
-        file.writeFrom(buffer, count)
+    public override fun writeFrom(buffer: NativeByteBuffer, count: Long): Long = file
+        .writeFrom(buffer, count)
     /**
      * Checks the unbuffered pipe endpoint state; it does not wait for the reader to consume bytes.
      */
@@ -56,14 +56,14 @@ public class PipeSink internal constructor(internal val file: File): ByteSink, C
     internal fun borrowed(): ByteSink = BorrowedSink(file)
 }
 
-private class BorrowedSource(private val file: File): ByteSource {
-    public override fun readInto(buffer: NativeByteBuffer, count: Long): Long =
-        file.readInto(buffer, count)
+private class BorrowedSource(private val file: File) : ByteSource {
+    public override fun readInto(buffer: NativeByteBuffer, count: Long): Long = file
+        .readInto(buffer, count)
 }
 
-private class BorrowedSink(private val file: File): ByteSink {
-    public override fun writeFrom(buffer: NativeByteBuffer, count: Long): Long =
-        file.writeFrom(buffer, count)
+private class BorrowedSink(private val file: File) : ByteSink {
+    public override fun writeFrom(buffer: NativeByteBuffer, count: Long): Long = file
+        .writeFrom(buffer, count)
     public override fun flush() {
         file.flush()
     }
@@ -88,14 +88,15 @@ public class Pipe private constructor(
     public companion object {
         /**
          * Creates a pipe and returns both owned endpoints.
+         *
+         * @throws scoop.platform.system.PlatformException If the operating system operation fails.
          */
         public fun open(): Pipe {
             val pipe = Pipe(PipeSource(File.newOwner()), PipeSink(File.newOwner()))
             @Unsafe
             {
                 val opened = nativePipe()
-                if (opened.error != 0)
-                    failOperatingSystem("create pipe", opened.error)
+                if (opened.error != 0) failOperatingSystem("create pipe", opened.error)
                 pipe.source.file.adoptHandle(opened.source)
                 pipe.sink.file.adoptHandle(opened.sink)
             }

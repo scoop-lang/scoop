@@ -1,8 +1,14 @@
 package scoop.window
 
-/** A native drag image and its pointer offset from the logical top-left corner. */
+/**
+ * A native drag image and its pointer offset from the logical top-left corner.
+ *
+ * @throws IllegalArgumentException If a hotSpot coordinate is not finite.
+ */
 public class DragPreview public constructor(
+    /** Image content displayed by this element. */
     public val image: DesktopImage,
+    /** Cursor hotspot in image pixel coordinates. */
     public val hotSpot: LogicalPosition
 ) {
     init {
@@ -17,10 +23,9 @@ public class DragPreview public constructor(
             val dx = candidate.size.width.toLong() - target.width.toLong()
             val dy = candidate.size.height.toLong() - target.height.toLong()
             val difference = dx * dx + dy * dy
-            if (
-                difference <
-                    distance ||
-                    (difference == distance && candidate.size.width > best.size.width)
+            if (difference <
+                distance ||
+                (difference == distance && candidate.size.width > best.size.width)
             ) {
                 best = candidate
                 distance = difference
@@ -35,10 +40,10 @@ internal fun prepareDragPreview(source: Ptr<Unit>, preview: DragPreview, scale: 
     val rep = preview.representation(scale)
     @Unsafe
     {
-        val status =
-            rep.pixels.withDataPointer {
-                bytes,
-                _ -> @Unsafe
+        val status = rep
+            .pixels
+            .withDataPointer { bytes, _ ->
+                @Unsafe
                 {
                     return@withDataPointer nativeDragPreview(
                         source,

@@ -5,6 +5,12 @@ import scoop.ui.*
 import scoop.ui.style.*
 import scoop.ui.text.TextEditorState
 
+/**
+ * Creates a sidebar input view.
+ *
+ * @param configure Changes applied to the builder before the result is created.
+ * @throws Throwable If configure throws.
+ */
 public fun sidebarInput(state: TextEditorState, configure: InputBuilder.() -> Unit = {}): View {
     val builder = InputBuilder();
     builder.configure()
@@ -15,14 +21,17 @@ public fun sidebarInput(state: TextEditorState, configure: InputBuilder.() -> Un
     )
 }
 
+/** Text input styled for a sidebar. */
 public class SidebarInput public constructor(
     private val props: Props<InputProps>,
     scope: ComponentScope
 ) : Component(scope) {
     private val themes = ThemeAccess(scope)
+    /** Starts the component's work when it is mounted. */
     public override fun onMount() {
         themes.mount(props.value.theme)
     }
+    /** Describes the component's current view. */
     public override fun render(): View {
         val input = props.value
         val theme = themes.read(input.theme)

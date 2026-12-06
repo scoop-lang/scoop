@@ -6,15 +6,26 @@ import scoop.window.*
 public class NativeApplicationLease internal constructor(
     internal val owner: ApplicationOwner,
     private var closing: (() -> Unit)?
-): Closeable {
+) : Closeable {
     private var closed = false
     private var closeRequested = false
 
-    public val isClosing: Boolean get() {
-        checkThread()
-        return closed || closeRequested
-    }
+    /**
+     * Whether the application or resource has started closing.
+     *
+     * @throws IllegalStateException If the caller is not the resource's owning thread.
+     */
+    public val isClosing: Boolean
+        get() {
+            checkThread()
+            return closed || closeRequested
+        }
 
+    /**
+     * Rejects calls made outside the native lease's owning thread.
+     *
+     * @throws IllegalStateException If the caller is not the resource's owning thread.
+     */
     public fun checkThread() {
         owner.checkThread()
     }
@@ -22,37 +33,36 @@ public class NativeApplicationLease internal constructor(
     /** Delivers ordinary callbacks through the same application and asyncio queues. */
     public fun post(block: () -> Unit): Boolean {
         checkThread()
-        if (closed || closeRequested)
-            return false
-        return owner.mailbox.post {
-            if (!closed && !closeRequested)
-                block()
-        }
+        if (closed || closeRequested) return false
+        return owner.mailbox.post { if (!closed && !closeRequested) block() }
     }
 
     /** Cleanup remains available after the application stops accepting business work. */
     public fun postControl(block: () -> Unit): Boolean {
         checkThread()
-        if (closed)
-            return false
-        return owner.mailbox.postControl {
-            if (!closed)
-                block()
-        }
+        if (closed) return false
+        return owner.mailbox.postControl { if (!closed) block() }
     }
 
-    /** Starts native tracking only after the current callback and I/O watch return. */
+    /**
+     * Starts native tracking only after the current callback and I/O watch return.
+     *
+     * @throws IllegalStateException If the caller is not the resource's owning thread.
+     */
     public fun postNative(block: () -> Unit): Boolean {
         checkThread()
-        if (closed)
-            return false
-        owner.deferNativeOperation {
-            if (!closed)
-                block()
-        }
+        if (closed) return false
+        owner.deferNativeOperation { if (!closed) block() }
         return true
     }
 
+    /**
+     * Acquires a native lifetime lease for the supplied window.
+     *
+     * @throws IllegalArgumentException If window belongs to another application.
+     * @throws scoop.window.WindowException If the native operation fails or the window, menu, or
+     *   session is unavailable.
+     */
     @Unsafe
     public fun acquireWindow(
         window: Window,
@@ -68,6 +78,13 @@ public class NativeApplicationLease internal constructor(
         return lease
     }
 
+    /**
+     * Acquires a native lifetime lease for the supplied menu.
+     *
+     * @throws IllegalArgumentException If menu belongs to another application.
+     * @throws scoop.window.WindowException If the native operation fails or the window, menu, or
+     *   session is unavailable.
+     */
     @Unsafe
     public fun acquireMenu(menu: Menu, requestClose: () -> Unit): NativeMenuLease {
         requireOpen()
@@ -75,14 +92,17 @@ public class NativeApplicationLease internal constructor(
         return menu.acquireNativeMenu(requestClose)
     }
 
-    /** The caller must first unregister and destroy its own native resource. */
+    /**
+     * The caller must first unregister and destroy its own native resource.
+     *
+     * @throws IllegalStateException If the caller is not the resource's owning thread.
+     */
     public override fun close() {
         checkThread()
-        if (closed)
-            return
+        if (closed) return
         closed = true
         closing = None
-        for (index in 0L ..< owner.nativeResources.size)
+        for (index in 0L..<owner.nativeResources.size)
             if (owner.nativeResources[index] === this) {
                 owner.nativeResources.removeAt(index)
                 break
@@ -91,15 +111,11 @@ public class NativeApplicationLease internal constructor(
     }
 
     internal fun requestClose() {
-        if (closed || closeRequested)
-            return
+        if (closed || closeRequested) return
         closeRequested = true
         val callback = closing
         closing = None
-        owner.mailbox.postControl {
-            if (!closed)
-                callback!!()
-        }
+        owner.mailbox.postControl { if (!closed) callback!!() }
     }
 
     private fun requireOpen() {
@@ -109,7 +125,12 @@ public class NativeApplicationLease internal constructor(
     }
 }
 
-/** Registers the real resource's shutdown callback without creating another event loop. */
+/**
+ * Registers the real resource's shutdown callback without creating another event loop.
+ *
+ * @throws scoop.window.WindowException If the native operation fails or the window, menu, or session
+ *   is unavailable.
+ */
 @Unsafe
 public fun ActiveApplication.registerNativeResource(
     requestClose: () -> Unit

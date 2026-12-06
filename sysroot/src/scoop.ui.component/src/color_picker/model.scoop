@@ -5,9 +5,13 @@ import scoop.math.round
 import scoop.ui.*
 import scoop.ui.text.TextEditorState
 
+/** Behavior and appearance settings for the color picker. */
 public class ColorPickerOptions public constructor(
+    /** Whether the alpha channel can be edited. */
     public val alphaEnabled: Boolean = false,
+    /** Whether the hex is displayed. */
     public val showHex: Boolean = true,
+    /** Whether the channels is displayed. */
     public val showChannels: Boolean = true
 )
 
@@ -15,12 +19,23 @@ internal enum PickerChannel {
     Red, Green, Blue, Hue, Saturation, Brightness, Alpha
 }
 
+/** Color channel model exposed by the picker. */
 public enum ColorPickerChannels {
-    Rgb, Hsv
+    /** Red, green, and blue color channels. */
+    Rgb,
+    /** Hue, saturation, and brightness channels. */
+    Hsv
 }
 
+/**
+ * Shared color value and channel editing state.
+ *
+ * @throws IllegalArgumentException If an initial color component is not finite or outside 0..1.
+ */
 public class ColorPickerState public constructor(
+    /** Binding to the control's value; edits update the bound state. */
     public val value: Binding<Color>,
+    /** Behavior and appearance settings for this component. */
     public val options: ColorPickerOptions = ColorPickerOptions()
 ) {
     init {
@@ -34,19 +49,33 @@ public class ColorPickerState public constructor(
     private val problem = state<String?>(None)
     private var previous = value.value
     private var hexPending = false
+    /** Editor for the hexadecimal color text. */
     public val hexEditor = TextEditorState(pickerHex(value.value, options.alphaEnabled))
+    /** Color channels made available for editing. */
     public val channels = state(ColorPickerChannels.Rgb)
+    /** Red color channel. */
     public val red = channel(PickerChannel.Red)
+    /** Green color channel. */
     public val green = channel(PickerChannel.Green)
+    /** Blue color channel. */
     public val blue = channel(PickerChannel.Blue)
+    /** Editor for the hue channel. */
     public val hueEditor = channel(PickerChannel.Hue)
+    /** Editor for the saturation channel. */
     public val saturationEditor = channel(PickerChannel.Saturation)
+    /** Editor for the brightness channel. */
     public val brightnessEditor = channel(PickerChannel.Brightness)
+    /** Editor for the alpha channel. */
     public val alphaEditor = channel(PickerChannel.Alpha)
+    /** Hue used by the color picker. */
     public val hue: Double get() = hsv.value.hue
+    /** Saturation used by the color picker. */
     public val saturation: Double get() = hsv.value.saturation
+    /** Brightness used by the color picker. */
     public val brightness: Double get() = hsv.value.brightness
+    /** Opacity multiplier from 0.0 to 1.0. */
     public val opacity: Double get() = opacityValue.value
+    /** Error text or content associated with this value. */
     public val error: String? get() = problem.value
     private fun fail(message: String): Boolean {
         problem.value = Some(message);
@@ -67,6 +96,7 @@ public class ColorPickerState public constructor(
         clearError()
         return true
     }
+    /** Updates the color from hue, saturation, and brightness values. */
     public fun setHsv(hue: Double, saturation: Double, brightness: Double): Boolean {
         if (!hue.isFinite() ||
             hue <
@@ -90,6 +120,7 @@ public class ColorPickerState public constructor(
         hsv.value = next
         return true
     }
+    /** Updates the color from red, green, and blue channel values. */
     public fun setRgb(red: Int, green: Int, blue: Int): Boolean {
         if (red < 0 || red > 255 || green < 0 || green > 255 || blue < 0 || blue > 255)
             return fail("RGB components must be in 0..255.")
@@ -102,6 +133,7 @@ public class ColorPickerState public constructor(
             )
         )
     }
+    /** Updates the color's alpha channel. */
     public fun setAlpha(opacity: Double): Boolean {
         if (!options.alphaEnabled) return false
         if (!opacity.isFinite() || opacity < 0.0 || opacity > 100.0)
@@ -110,12 +142,18 @@ public class ColorPickerState public constructor(
         opacityValue.value = opacity
         return true
     }
+    /** Parses and commits the color editor's hexadecimal text. */
     public fun commitHex(): Boolean {
         if (hexEditor.isComposing) return false
         val next = pickerParseHex(hexEditor.committedText, options.alphaEnabled, value.value) ?:
             return fail("Enter #RRGGBB" + (if (options.alphaEnabled) " or #AARRGGBB." else "."))
         return accept(next)
     }
+    /**
+     * Restores this model to its initial state.
+     *
+     * @throws IllegalArgumentException If a color component is not finite or outside 0..1.
+     */
     public fun reset(): Boolean {
         if (hexEditor.isComposing) return false
         requireComponent(

@@ -3,17 +3,24 @@ package scoop.collections
 /**
  * Copies the comparator-bounded range into an independent read-only ordered collection. Bounds
  * default to lower-inclusive and upper-exclusive; reversed bounds throw.
+ *
+ * @throws IllegalArgumentException If fromKey follows toKey under the map's comparator.
  */
 public fun <K, V> SortedMap<K, V>.copyOfRange(
-    fromKey: K, toKey: K, fromInclusive: Boolean = true, toInclusive: Boolean = false
+    fromKey: K,
+    toKey: K,
+    fromInclusive: Boolean = true,
+    toInclusive: Boolean = false
 ): SortedMap<K, V> {
     val order = comparator
-    if (order.compare(fromKey, toKey) > 0L) throw IllegalArgumentException(Some("reversed map bounds"))
+    if (order.compare(fromKey, toKey) > 0L)
+        throw IllegalArgumentException(Some("reversed map bounds"))
     val result = TreeMap<K, V>(order)
     for ((key, value) in this) {
         val from = order.compare(key, fromKey)
         val to = order.compare(key, toKey)
-        if ((from > 0L || (fromInclusive && from == 0L)) && (to < 0L || (toInclusive && to == 0L))) {
+        if ((from > 0L || (fromInclusive && from == 0L)) && (to < 0L || (toInclusive && to == 0L))
+        ) {
             result.put(key, value)
         }
     }
@@ -23,17 +30,24 @@ public fun <K, V> SortedMap<K, V>.copyOfRange(
 /**
  * Copies the comparator-bounded range into an independent read-only ordered collection. Bounds
  * default to lower-inclusive and upper-exclusive; reversed bounds throw.
+ *
+ * @throws IllegalArgumentException If fromElement follows toElement under the set's comparator.
  */
 public fun <T> SortedSet<T>.copyOfRange(
-    fromElement: T, toElement: T, fromInclusive: Boolean = true, toInclusive: Boolean = false
+    fromElement: T,
+    toElement: T,
+    fromInclusive: Boolean = true,
+    toInclusive: Boolean = false
 ): SortedSet<T> {
     val order = comparator
-    if (order.compare(fromElement, toElement) > 0L) throw IllegalArgumentException(Some("reversed set bounds"))
+    if (order.compare(fromElement, toElement) > 0L)
+        throw IllegalArgumentException(Some("reversed set bounds"))
     val result = TreeSet<T>(order)
     for (element in this) {
         val from = order.compare(element, fromElement)
         val to = order.compare(element, toElement)
-        if ((from > 0L || (fromInclusive && from == 0L)) && (to < 0L || (toInclusive && to == 0L))) {
+        if ((from > 0L || (fromInclusive && from == 0L)) && (to < 0L || (toInclusive && to == 0L))
+        ) {
             result.add(element)
         }
     }

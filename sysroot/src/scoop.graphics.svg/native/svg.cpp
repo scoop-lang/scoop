@@ -43,6 +43,7 @@ struct SSDocument {
 
   explicit SSDocument(sk_sp<SkSVGDOM> value) : dom(std::move(value)) {
     const auto *root = dom->getRoot();
+    // Relative root lengths depend on a viewport and cannot define an intrinsic document size.
     if (absolute_length(root->getWidth()) &&
         absolute_length(root->getHeight())) {
       const auto size =

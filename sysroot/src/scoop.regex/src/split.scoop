@@ -5,21 +5,44 @@ import scoop.sequences.*
 /**
  * Splits on matches, retaining empty segments and omitting delimiter captures. Zero limit means
  * unlimited; a positive limit leaves the remaining text in the final segment. Negative limits throw.
+ *
+ * @throws IllegalArgumentException If limit is negative.
+ * @throws IllegalStateException If the Regex is closed when matching is required.
+ * @throws RegexMatchException If the regex engine fails; lazy splitting reports this during traversal.
  */
-public fun Regex.split(input: String, limit: Long = 0L): List<String> = splitToSequence(input, limit).toList()
+public fun Regex.split(input: String, limit: Long = 0L): List<String> = splitToSequence(
+    input,
+    limit
+)
+    .toList()
 
-/** Produces the same segments as split lazily. Each iterator has independent progress. */
+/**
+ * Produces the same segments as split lazily. Each iterator has independent progress.
+ *
+ * @throws IllegalArgumentException If limit is negative.
+ * @throws IllegalStateException If the Regex is closed when matching is required.
+ * @throws RegexMatchException If the regex engine fails; lazy splitting reports this during traversal.
+ */
 public fun Regex.splitToSequence(input: String, limit: Long = 0L): Sequence<String> {
     checkedHandle()
     if (limit < 0L) throw IllegalArgumentException(Some("split limit must be nonnegative"))
     return RegexSplits(this, input, limit)
 }
 
-private class RegexSplits(private val regex: Regex, private val input: String, private val limit: Long) : Sequence<String> {
-    public override operator fun iterator(): Iterator<String> = RegexSplitIterator(regex, input, limit)
+private class RegexSplits(
+    private val regex: Regex,
+    private val input: String,
+    private val limit: Long
+) : Sequence<String> {
+    public override operator fun iterator(): Iterator<String> = RegexSplitIterator(
+        regex,
+        input,
+        limit
+    )
 }
 
-private class RegexSplitIterator(regex: Regex, private val input: String, private val limit: Long) : Iterator<String> {
+private class RegexSplitIterator(regex: Regex, private val input: String, private val limit: Long) :
+    Iterator<String> {
     private val matches: Iterator<MatchResult> = RegexIterator(regex, input, 0L)
     private var position: Long = 0L
     private var emitted: Long = 0L
@@ -30,6 +53,7 @@ private class RegexSplitIterator(regex: Regex, private val input: String, privat
         if (input.byteLength == 0L || (limit > 0L && emitted == limit - 1L)) return tail()
         when (matches.next()) {
             case None -> return tail()
+
             case Some(val value) -> {
                 val result = regexSlice(input, position, value.byteStart)
                 position = value.byteEnd

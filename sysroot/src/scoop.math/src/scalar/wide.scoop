@@ -2,7 +2,11 @@ package scoop.math
 
 internal fun mathOverflow(): Nothing = throw ArithmeticException()
 
-/** Narrows a Long exactly, throwing ArithmeticException outside Int range. */
+/**
+ * Narrows a Long exactly, throwing ArithmeticException outside Int range.
+ *
+ * @throws ArithmeticException Narrows a Long exactly, throwing ArithmeticException outside Int range.
+ */
 public fun toIntExact(value: Long): Int {
     if (value < Int.MIN_VALUE.toLong() || value > Int.MAX_VALUE.toLong()) mathOverflow()
     return value.toInt()

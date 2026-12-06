@@ -27,6 +27,13 @@ public class LazyMeasureContext internal constructor(
     private val items: LazyChildren,
     private val mark: MonotonicInstant
 ) {
+    /**
+     * Current direction used to resolve logical start and end edges.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     * @throws scoop.ui.UiLayoutEnded If the layout pass has ended before this context is used.
+     */
     public val layoutDirection: LayoutDirection
         get() {
             checkActive();
@@ -36,17 +43,38 @@ public class LazyMeasureContext internal constructor(
     internal var usesLayoutInput = false
     private var borrowed = false
     private val measured = HashMap<Long, LazyItemMeasure>()
+    /**
+     * Monotonic time associated with this sample or layout pass.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     * @throws scoop.ui.UiLayoutEnded If the layout pass has ended before this context is used.
+     */
     public val time: MonotonicInstant
         get() {
             checkActive()
             observeFrameTime()
             return mark
         }
+    /**
+     * Total number of items.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     * @throws scoop.ui.UiLayoutEnded If the layout pass has ended before this context is used.
+     */
     public val itemCount: Long
         get() {
             checkActive()
             return items.count
         }
+    /**
+     * Item indices that must remain realized while lazy content is measured.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     * @throws scoop.ui.UiLayoutEnded If the layout pass has ended before this context is used.
+     */
     public val pinnedItems: Array<Long>
         get() {
             checkActive()
@@ -61,11 +89,25 @@ public class LazyMeasureContext internal constructor(
             )
         if (!node.root.isOpen) throw UiLayoutEnded()
     }
+    /**
+     * Registers an input handler or updates this scope's input options.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     * @throws scoop.ui.UiLayoutEnded If the layout pass has ended before this context is used.
+     */
     public fun <T> input(): T {
         checkActive()
         usesLayoutInput = true
         return readLayoutInput<T>(node)
     }
+    /**
+     * Measures the selected collection item under the supplied constraints.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     * @throws scoop.ui.UiLayoutEnded If the layout pass has ended before this context is used.
+     */
     public fun <T> measureItem(
         index: Long,
         constraints: Constraints,
@@ -75,6 +117,14 @@ public class LazyMeasureContext internal constructor(
         checkLayoutInputAccess(node)
         return withLayoutInput<T, LayoutMetrics>(input) { measureItem(index, constraints) }
     }
+    /**
+     * Measures the selected collection item under the supplied constraints.
+     *
+     * @throws IllegalStateException If the operation is requested in a state that does not permit it.
+     * @throws IllegalArgumentException If a layout dimension is negative or not finite, or constraints
+     *   contain inconsistent bounds.
+     * @throws scoop.ui.UiLayoutEnded If the layout pass has ended before this context is used.
+     */
     public fun measureItem(index: Long, constraints: Constraints): LayoutMetrics {
         checkActive()
         requireUi(index >= 0L && index < items.count, "item index is out of range")
@@ -111,6 +161,13 @@ public class LazyMeasureContext internal constructor(
             borrowed = false
         }
     }
+    /**
+     * Places the selected collection item at the supplied logical position.
+     *
+     * @throws IllegalStateException If item is not measured before placement.
+     * @throws IllegalArgumentException If item origin is not finite.
+     * @throws scoop.ui.UiLayoutEnded If the layout pass has ended before this context is used.
+     */
     public fun placeItem(index: Long, origin: Point) {
         checkActive()
         requireUi(origin.x.isFinite() && origin.y.isFinite(), "non-finite item origin")

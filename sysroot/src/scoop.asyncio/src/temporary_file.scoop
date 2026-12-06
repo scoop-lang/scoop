@@ -9,7 +9,12 @@ import scoop.platform.system.PlatformException
  * A newly created temporary path paired with its open asynchronous file. Closing the handle does
  * not delete the path.
  */
-public struct TemporaryFile(val path: Path, val file: AsyncFile): AsyncCloseable {
+public struct TemporaryFile(
+    /** Path of the temporary file. */
+    val path: Path,
+    /** Open asynchronous file handle owned by the temporary file result. */
+    val file: AsyncFile
+) : AsyncCloseable {
     /**
      * Closes the file handle while leaving the temporary path in the filesystem.
      */
@@ -26,76 +31,79 @@ internal suspend fun createTemporaryFileOnLoop(
     val job = loop.requireJob()
     val base = parent ?: temporaryDirectory()
     val pattern = temporaryPathPattern(base, prefix)
-    return suspendCoroutine<TemporaryFile> {
-        continuation ->
-        val operation =
-            CallbackOperation(
-                loop,
-                loop.nextOperation(),
+    return suspendCoroutine<TemporaryFile> { continuation ->
+        val operation = CallbackOperation(
+            loop,
+            loop.nextOperation(),
+            { native, id ->
+                @Unsafe
                 {
-                    native,
-                    id -> @Unsafe
-                    {
-                        return@CallbackOperation nativeStatus(
-                            id,
-                            startTemporaryFile(native, id, base, pattern)
-                        )
-                    }
-                },
+                    return@CallbackOperation nativeStatus(
+                        id,
+                        startTemporaryFile(native, id, base, pattern)
+                    )
+                }
+            },
+            { native, id ->
+                @Unsafe
                 {
-                    native,
-                    id -> @Unsafe
-                    {
-                        nativeWorkCancel(native, id)
-                    }
-                },
-                {
-                    event,
-                    selected -> when (event.result) {
-                        case Temporary(val value) -> {
-                            val owner = OwnedFile(loop, value.file, value.path.toOsString())
-                            loop.retain(owner)
-                            val failure: Throwable? =
-                                when (selected) {
-                                    case Some(val error) -> Some(error)
-                                    case None -> if (value.status.code == 0)
-                                        None
-                                    else {
-                                        val error = nativeStatusError(value.status)
-                                        Some(
-                                            PlatformException(
-                                                "create temporary file",
-                                                error.kind,
-                                                Some(error),
-                                                Some(base.toOsString())
-                                            )
+                    nativeWorkCancel(native, id)
+                }
+            },
+            { event, selected ->
+                when (event.result) {
+                    case Temporary(val value) -> {
+                        val owner = OwnedFile(loop, value.file, value.path.toOsString())
+                        loop.retain(owner)
+                        val failure: Throwable? = when (selected) {
+                            case Some(val error) -> Some(error)
+                            case None ->
+                                if (value.status.code == 0)
+                                    None
+                                else {
+                                    val error = nativeStatusError(value.status)
+                                    Some(
+                                        PlatformException(
+                                            "create temporary file",
+                                            error.kind,
+                                            Some(error),
+                                            Some(base.toOsString())
                                         )
-                                    }
+                                    )
                                 }
-                            when (failure) {
-                                case None -> continuation.resume(
-                                    TemporaryFile(value.path, WorkerFile(owner))
-                                )
-                                case Some(val error) -> discardTemporaryFile(
+                        }
+                        when (failure) {
+                            case None ->
+                                continuation
+                                    .resume(
+                                        TemporaryFile(value.path, WorkerFile(owner))
+                                    )
+                            case Some(val error) ->
+                                discardTemporaryFile(
                                     owner,
                                     value.path,
                                     error,
                                     continuation
                                 )
-                            }
                         }
-                        case _ -> continuation.resumeWithException(
-                            completionFailure(
-                                "create temporary file",
-                                event.result,
-                                selected,
-                                Some(base.toOsString())
-                            ) ?:
-                                IllegalStateException(Some("temporary creation returned no file"))
-                        )
                     }
+
+                    case _ ->
+                        continuation
+                            .resumeWithException(
+                                completionFailure(
+                                    "create temporary file",
+                                    event.result,
+                                    selected,
+                                    Some(base.toOsString())
+                                ) ?:
+                                    IllegalStateException(
+                                        Some("temporary creation returned no file")
+                                    )
+                            )
                 }
-            )
+            }
+        )
         operation.subscribe(job)
         loop.submit(operation)
     }
@@ -107,25 +115,26 @@ private fun discardTemporaryFile(
     primary: Throwable,
     continuation: Continuation<TemporaryFile>
 ) {
-    owner.closeOnLoop {
-        closeFailure -> deleteFileForCleanup(owner.loop, path) {
-            deleteFailure ->
-            val cleanup =
-                when (closeFailure) {
+    owner
+        .closeOnLoop { closeFailure ->
+            deleteFileForCleanup(owner.loop, path) { deleteFailure ->
+                val cleanup = when (closeFailure) {
                     case None -> deleteFailure
-                    case Some(val error) -> Some(
-                        when (deleteFailure) {
-                            case None -> error
-                            case Some(val other) -> ResourceUseException(error, other)
+                    case Some(val error) ->
+                        Some(
+                            when (deleteFailure) {
+                                case None -> error
+                                case Some(val other) -> ResourceUseException(error, other)
+                            }
+                        )
+                }
+                continuation
+                    .resumeWithException(
+                        when (cleanup) {
+                            case None -> primary
+                            case Some(val error) -> ResourceUseException(primary, error)
                         }
                     )
-                }
-            continuation.resumeWithException(
-                when (cleanup) {
-                    case None -> primary
-                    case Some(val error) -> ResourceUseException(primary, error)
-                }
-            )
+            }
         }
-    }
 }

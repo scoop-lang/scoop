@@ -7,18 +7,28 @@ import scoop.crypto.CryptoException
  * helper.
  */
 @CLayout
-public struct CryptoResult(val value: ULong, val error: ULong)
+public struct CryptoResult(
+    /** Value stored by this result or codec option. */
+    val value: ULong,
+    /** Native error code or decoding failure stored in this result. */
+    val error: ULong
+)
 
 /**
  * Converts a native result to its value or raises CryptoException after consuming the backend
  * error.
+ *
+ * @throws scoop.crypto.CryptoException If the cryptography backend cannot complete the operation.
  */
 @Unsafe
 public fun cryptoValue(result: CryptoResult, operation: String): ULong {
     if (result.error != 0UL) {
         val code = errorCode(result.error)
-        val detail = try { String.fromCString(errorText(result.error)) }
-            finally { errorFree(result.error) }
+        val detail = try {
+            String.fromCString(errorText(result.error))
+        } finally {
+            errorFree(result.error)
+        }
         throw CryptoException(operation, code, detail)
     }
     return result.value
@@ -40,13 +50,30 @@ public fun consumeCryptoBytes(handle: ULong): Array<Byte> {
     try {
         val count = bytesSize(handle)
         val data = bytesData(handle)
-        return Array<Byte>(count) { index -> @Unsafe { return@Array data.load(index) } }
-    } finally { bytesFree(handle) }
+        return Array<Byte>(count) { index ->
+            @Unsafe {
+                return@Array data.load(index)
+            }
+        }
+    } finally {
+        bytesFree(handle)
+    }
 }
 
-@Extern(name = "scoop_crypto_error_code") private fun errorCode(handle: ULong): ULong
-@Extern(name = "scoop_crypto_error_text") private fun errorText(handle: ULong): Ptr<Byte>
-@Extern(name = "scoop_crypto_error_free") private fun errorFree(handle: ULong)
-@Extern(name = "scoop_crypto_bytes_size") internal fun bytesSize(handle: ULong): Long
-@Extern(name = "scoop_crypto_bytes_data") private fun bytesData(handle: ULong): Ptr<Byte>
-@Extern(name = "scoop_crypto_bytes_free") internal fun bytesFree(handle: ULong)
+@Extern(name = "scoop_crypto_error_code")
+private fun errorCode(handle: ULong): ULong
+
+@Extern(name = "scoop_crypto_error_text")
+private fun errorText(handle: ULong): Ptr<Byte>
+
+@Extern(name = "scoop_crypto_error_free")
+private fun errorFree(handle: ULong)
+
+@Extern(name = "scoop_crypto_bytes_size")
+internal fun bytesSize(handle: ULong): Long
+
+@Extern(name = "scoop_crypto_bytes_data")
+private fun bytesData(handle: ULong): Ptr<Byte>
+
+@Extern(name = "scoop_crypto_bytes_free")
+internal fun bytesFree(handle: ULong)

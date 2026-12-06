@@ -37,33 +37,50 @@ public fun Path.writeText(text: String, append: Boolean = false) {
 /**
  * Copies input to a destination and returns actual bytes transferred. Byte-source copies borrow
  * both endpoints; path copies own their temporary handles and honor replaceExisting.
+ *
+ * @throws IllegalArgumentException If source and destination identify the same file.
  */
 public fun Path.copyTo(destination: Path, replaceExisting: Boolean = false): Long {
-    return File.open(this).use {
-        input ->
-        val options =
-            OpenOptions(read = false, write = true, create = true, createNew = !replaceExisting)
-        File.open(destination, options).use {
-            output ->
-            input.withHandle {
-                sourceFd -> output.withHandle {
-                    destinationFd -> @Unsafe
-                    {
-                        val same =
-                            nativeSameFile(sourceFd, destinationFd).checked(
-                                "compare files",
-                                Some(destination.toOsString())
-                            )
-                        if (same != 0L)
-                            throw IllegalArgumentException(Some("cannot copy a file onto itself"))
-                    }
+    return File
+        .open(this)
+        .use { input ->
+            val options = OpenOptions(
+                read = false,
+                write = true,
+                create = true,
+                createNew = !replaceExisting
+            )
+            File
+                .open(destination, options)
+                .use { output ->
+                    input
+                        .withHandle { sourceFd ->
+                            output
+                                .withHandle { destinationFd ->
+                                    @Unsafe
+                                    {
+                                        val same = nativeSameFile(sourceFd, destinationFd)
+                                            .checked(
+                                                "compare files",
+                                                Some(destination.toOsString())
+                                            )
+                                        if (same != 0L)
+                                            throw IllegalArgumentException(
+                                                Some("cannot copy a file onto itself")
+                                            )
+                                    }
+                                }
+                        }
+                    output.truncate(0L)
+                    input.copyTo(output)
                 }
-            }
-            output.truncate(0L)
-            input.copyTo(output)
         }
-    }
 }
 
-private fun outputOptions(append: Boolean): OpenOptions =
-    OpenOptions(read = false, write = true, create = true, append = append, truncate = !append)
+private fun outputOptions(append: Boolean): OpenOptions = OpenOptions(
+    read = false,
+    write = true,
+    create = true,
+    append = append,
+    truncate = !append
+)

@@ -6,7 +6,10 @@ import scoop.platform.io.failNative
 /**
  * A native thread identity suitable for equality and hashing within this process.
  */
-public struct ThreadId(val value: ULong): Equals<ThreadId>, Hash {
+public struct ThreadId(
+    /** Native thread identity value. */
+    val value: ULong
+) : Equals<ThreadId>, Hash {
     /**
      * Compares native thread identity values.
      */
@@ -29,6 +32,8 @@ public fun currentThreadId(): ThreadId {
 
 /**
  * Offers the current thread's execution opportunity to the operating-system scheduler.
+ *
+ * @throws scoop.platform.system.PlatformException If the operating system operation fails.
  */
 public fun yield() {
     @Unsafe
@@ -44,11 +49,9 @@ private class ThreadCompletion {
     fun run(block: () -> Unit): Int {
         try {
             block()
-        }
-        catch (error: Throwable) {
+        } catch (error: Throwable) {
             failure = Some(error)
-        }
-        finally {
+        } finally {
             finished.store(true, MemoryOrder.Release)
         }
         return 0
@@ -59,7 +62,7 @@ private class ThreadCompletion {
  * An owned native thread running a managed non-suspending function. Join or dispose to observe
  * completion and any captured exception.
  */
-public class Thread private constructor(private val completion: ThreadCompletion): Disposable {
+public class Thread private constructor(private val completion: ThreadCompletion) : Disposable {
     private var native: Ptr<Unit>? = None
     /**
      * Whether the function has completed, including exceptional completion.
@@ -72,18 +75,19 @@ public class Thread private constructor(private val completion: ThreadCompletion
     public companion object {
         /**
          * Starts the function on a GC-attached native thread and returns an owned join handle.
+         *
+         * @throws scoop.platform.system.PlatformException If the operating system operation fails.
          */
         public fun start(block: () -> Unit): Thread {
             val completion = ThreadCompletion()
             val thread = Thread(completion)
             @Unsafe
             {
-                val callback =
-                    foreignCallback<(Ptr<Unit>) -> Int>(
-                        { completion.run(block) },
-                        0,
-                        ForeignCallbackMode.OneShot
-                    )
+                val callback = foreignCallback<(Ptr<Unit>) -> Int>(
+                    { completion.run(block) },
+                    0,
+                    ForeignCallbackMode.OneShot
+                )
                 val(pointer, error) = nativeThreadStart(callback.function, callback.context)
                 if (pointer == None) {
                     releaseForeignCallback(callback)
@@ -101,11 +105,12 @@ public class Thread private constructor(private val completion: ThreadCompletion
      */
     public fun join() {
         when (native) {
-            case Some(val pointer) -> @Unsafe
-            {
-                nativeThreadJoin(pointer).check("thread join")
-                native = None
-            }
+            case Some(val pointer) ->
+                @Unsafe
+                {
+                    nativeThreadJoin(pointer).check("thread join")
+                    native = None
+                }
             case None -> {}
         }
         when (completion.failure) {
@@ -118,16 +123,16 @@ public class Thread private constructor(private val completion: ThreadCompletion
      * Joins an outstanding thread and releases its native join handle.
      */
     public override fun dispose() {
-        if (native != None)
-            join()
+        if (native != None) join()
     }
 
     release {
         when (native) {
-            case Some(val pointer) -> @Unsafe
-            {
-                nativeThreadAbandon(pointer)
-            }
+            case Some(val pointer) ->
+                @Unsafe
+                {
+                    nativeThreadAbandon(pointer)
+                }
             case None -> {}
         }
     }

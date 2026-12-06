@@ -11,6 +11,7 @@ internal fun createRendererHost(): RendererHost = HarmonyRendererHost()
 private class HarmonyRendererHost : RendererHost {
     private var closed = false
     private var context: GLESContext? = None
+    /** Creates a renderer bound to the window's native surface and lease. */
     public override fun create(window: Window, proxy: ApplicationProxy): WindowRenderer {
         if (closed) throw IllegalStateException(Some("renderer host is closed"))
         @Unsafe
@@ -31,6 +32,7 @@ private class HarmonyRendererHost : RendererHost {
             }
         }
     }
+    /** Releases this attachment or native resource once; repeated calls have no effect. */
     public override fun close() {
         if (closed) return
         closed = true
@@ -98,6 +100,7 @@ private class HarmonyWindowRenderer(
         checkCallback()
         return native ?: throw IllegalStateException(Some("window renderer is closed"))
     }
+    /** Updates the renderer's backing dimensions and scale from the complete window metrics. */
     public override fun configure(value: WindowMetrics) {
         when (metrics) {
             case Some(val previous) ->
@@ -118,6 +121,7 @@ private class HarmonyWindowRenderer(
         }
         metrics = Some(value)
     }
+    /** Starts or stops native frame notifications according to required. */
     public override fun setFrameDemand(required: Boolean) {
         wanted = required
         when (native) {
@@ -140,6 +144,7 @@ private class HarmonyWindowRenderer(
         }
         if (required) checkCallback()
     }
+    /** Acquires a drawable frame, or reports that no native frame is ready. */
     public override fun acquire(): FrameAcquisition {
         val configuration = metrics ?: return FrameAcquisition.Deferred
         @Unsafe
@@ -164,6 +169,7 @@ private class HarmonyWindowRenderer(
             }
         }
     }
+    /** Releases this attachment or native resource once; repeated calls have no effect. */
     public override fun close() {
         val previous = native
         native = None
@@ -215,10 +221,16 @@ private class HarmonyFrame(
     private fun checkOpen() {
         if (closed || submitted) throw IllegalStateException(Some("frame has ended"))
     }
+    /**
+     * Runs block with the canvas for this acquired frame.
+     *
+     * @throws Throwable If block throws.
+     */
     public override fun draw(block: (Canvas) -> Unit) {
         checkOpen();
         target.draw(block)
     }
+    /** Submits the acquired frame to the native presentation surface. */
     public override fun submit(): Boolean {
         checkOpen()
         if (window.state != WindowState.Open || window.metrics != Some(configuration)) return false
@@ -238,6 +250,7 @@ private class HarmonyFrame(
             return result == 1
         }
     }
+    /** Releases this attachment or native resource once; repeated calls have no effect. */
     public override fun close() {
         if (closed) return
         closed = true

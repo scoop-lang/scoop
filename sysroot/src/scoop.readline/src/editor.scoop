@@ -7,12 +7,18 @@ import scoop.terminal.event.KeyEvent
 
 /** A reusable line editor with pluggable history and independent extension callbacks. */
 public class Editor public constructor(
+    /** Current line editing configuration. */
     public val config: Config = readlineConfig(),
+    /** History backend used by the editor and its callbacks. */
     public val history: History = FileHistory(config)
 ) {
+    /** Callback provider used to obtain completion candidates. */
     public var completer: Completer = NoCompleter
+    /** Callback provider used to obtain visible input suggestions. */
     public var hinter: Hinter = NoHinter
+    /** Callback provider used to add terminal styling without changing visible text. */
     public var highlighter: Highlighter = PlainHighlighter
+    /** Callback provider used when deciding whether to accept the input. */
     public var validator: Validator = AcceptAll
     private val bindings: ArrayList<KeyBinding> = ArrayList<KeyBinding>()
     private val killRing: KillRing = KillRing()
@@ -55,7 +61,11 @@ public class Editor public constructor(
     public fun bind(key: KeyEvent, command: Command) {
         bindSequence([key]) { _, _ -> command }
     }
-    /** Binds a literal key sequence to a context-dependent command. */
+    /**
+     * Binds a literal key sequence to a context-dependent command.
+     *
+     * @throws IllegalArgumentException If keys is empty.
+     */
     public fun bindSequence(keys: Array<KeyEvent>, handler: (LineBuffer, Context) -> Command) {
         if (keys.size == 0L) throw IllegalArgumentException(Some("empty key sequence"))
         removeBinding(bindings, keys)
@@ -65,7 +75,11 @@ public class Editor public constructor(
     /** Removes an exact custom key sequence from subsequent editing sessions. */
     public fun unbindSequence(keys: Array<KeyEvent>): Boolean = removeBinding(bindings, keys)
 
-    /** Reads a line, selecting terminal editing when available or reading from standard input. */
+    /**
+     * Reads a line, selecting terminal editing when available or reading from standard input.
+     *
+     * @throws IllegalStateException If editor is already reading.
+     */
     public fun readLine(
         prompt: String = "",
         initial: String = "",
@@ -80,7 +94,12 @@ public class Editor public constructor(
         }
     }
 
-    /** Reads UTF-8 lines from borrowed streams, applying validation and optional automatic history. */
+    /**
+     * Reads UTF-8 lines from borrowed streams, applying validation and optional automatic history.
+     *
+     * @throws scoop.readline.ReadlineEofException If the editor reports end of input before accepting
+     *   a line.
+     */
     public fun readLineFrom(source: ByteSource, output: ByteSink, prompt: String = ""): String {
         if (prompt.byteLength > 0L) {
             output.writeText(prompt);

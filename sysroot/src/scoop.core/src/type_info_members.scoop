@@ -5,11 +5,11 @@ public enum MemberName {
     /**
      * A member with an explicit source-level name.
      */
-    Named(String),
+    Named(/** Source field name. */ String),
     /**
      * A member identified by its zero-based payload position.
      */
-    Positional(Long)
+    Positional(/** Zero-based position of the argument or field. */ Long)
 }
 
 /**
@@ -24,11 +24,11 @@ public enum StorageOrigin {
     /**
      * Storage backing the identified property.
      */
-    Backing(PropertyRef),
+    Backing(/** Identity of the associated property. */ PropertyRef),
     /**
      * Storage holding the delegate of the identified property.
      */
-    Delegate(PropertyRef),
+    Delegate(/** Identity of the associated property. */ PropertyRef),
     /**
      * Storage of an enclosing instance reference.
      */
@@ -48,15 +48,25 @@ public enum StorageOrigin {
  * origin, and optional constructor-parameter association.
  */
 public struct FieldInfo(
+    /** Typed identity of this declaration. */
     val id: FieldRef,
+    /** Type that directly declares this member. */
     val owner: TypeRef,
+    /** Source name of this declaration or member. */
     val name: MemberName,
+    /** Declared type together with annotations on its nested type uses. */
     val typeUse: TypeUseInfo,
+    /** Whether the source type was Option before type parameters were filled in. */
     val isOptionAtDeclaration: Boolean,
+    /** Zero-based position in the source declaration order. */
     val index: Long,
+    /** Annotations applied directly at this declaration or type use. */
     val annotations: Array<AnnotationInfo>,
+    /** Visibility written on this declaration. */
     val visibility: DeclarationVisibility,
+    /** Whether storage comes from a field, property, or delegate. */
     val origin: StorageOrigin,
+    /** Constructor parameter associated with this member, or None. */
     val constructorParameter: Option<ParameterRef>
 ) {
     /**
@@ -72,7 +82,7 @@ public enum PropertyStorage {
     /**
      * The property is backed by the identified field.
      */
-    Stored(FieldRef),
+    Stored(/** Identity of the associated field. */ FieldRef),
     /**
      * The property has no backing field.
      */
@@ -80,7 +90,7 @@ public enum PropertyStorage {
     /**
      * The identified field stores the property delegate.
      */
-    Delegated(FieldRef)
+    Delegated(/** Identity of the associated field. */ FieldRef)
 }
 
 /**
@@ -88,19 +98,33 @@ public enum PropertyStorage {
  * identities, and constructor association.
  */
 public struct PropertyInfo(
+    /** Typed identity of this declaration. */
     val id: PropertyRef,
+    /** Type that directly declares this member. */
     val owner: TypeRef,
+    /** Source name of this declaration or member. */
     val name: String,
+    /** Declared type together with annotations on its nested type uses. */
     val typeUse: TypeUseInfo,
+    /** Whether the source type was Option before type parameters were filled in. */
     val isOptionAtDeclaration: Boolean,
+    /** Zero-based position in the source declaration order. */
     val index: Long,
+    /** Whether this property permits assignment through its setter. */
     val isMutable: Boolean,
+    /** Visibility written on this declaration. */
     val visibility: DeclarationVisibility,
+    /** Annotations applied directly at this declaration or type use. */
     val annotations: Array<AnnotationInfo>,
+    /** Metadata for the property's getter. */
     val getter: AccessorInfo,
+    /** Metadata for the property's setter, or None for a read-only property. */
     val setter: Option<AccessorInfo>,
+    /** Fields or storage relationship declared directly by this type or property. */
     val storage: PropertyStorage,
+    /** Identities of properties directly overridden by this property. */
     val overrides: Array<PropertyRef>,
+    /** Constructor parameter associated with this member, or None. */
     val constructorParameter: Option<ParameterRef>
 ) {
     /**
@@ -135,16 +159,27 @@ public enum AccessorKind {
  * A property accessor's own identity, visibility, annotations, and implementation category.
  */
 public struct AccessorInfo(
+    /** Typed identity of this declaration. */
     val id: AccessorRef,
+    /** Visibility written on this declaration. */
     val visibility: DeclarationVisibility,
+    /** Annotations applied directly at this declaration or type use. */
     val annotations: Array<AnnotationInfo>,
+    /** Kind of declaration, accessor, or intrinsic described by this entry. */
     val kind: AccessorKind
 )
 
 /**
  * A tuple element's zero-based position, label, and annotated type use.
  */
-public struct TupleElementInfo(val index: Long, val name: String, val typeUse: TypeUseInfo) {
+public struct TupleElementInfo(
+    /** Zero-based position in the source declaration order. */
+    val index: Long,
+    /** Source name of this declaration or member. */
+    val name: String,
+    /** Declared type together with annotations on its nested type uses. */
+    val typeUse: TypeUseInfo
+) {
     /**
      * The concrete element type without its type-use annotations.
      */
@@ -162,23 +197,30 @@ public enum VariantPayload {
     /**
      * The variant has named payload fields.
      */
-    Named(Array<FieldInfo>),
+    Named(/** Named payload fields in declaration order. */ Array<FieldInfo>),
     /**
      * The variant has positionally indexed payload fields.
      */
-    Positional(Array<FieldInfo>)
+    Positional(/** Positional payload fields in declaration order. */ Array<FieldInfo>)
 }
 
 /**
  * Describes a payload enum variant, its declaration order, fields, annotations, and constructor.
  */
 public struct VariantInfo(
+    /** Typed identity of this declaration. */
     val id: VariantRef,
+    /** Type that directly declares this member. */
     val owner: TypeRef,
+    /** Source name of this declaration or member. */
     val name: String,
+    /** Annotations applied directly at this declaration or type use. */
     val annotations: Array<AnnotationInfo>,
+    /** Zero-based position in the source declaration order. */
     val index: Long,
+    /** Fields carried by this enum variant. */
     val payload: VariantPayload,
+    /** Metadata for constructing this enum variant. */
     val constructor: ConstructorInfo
 )
 
@@ -197,18 +239,24 @@ public enum ConstructorKind {
     /**
      * The constructor of the identified enum variant.
      */
-    Variant(VariantRef)
+    Variant(/** Identity of the enum variant. */ VariantRef)
 }
 
 /**
  * Describes a constructor and its parameters; metadata does not itself invoke the constructor.
  */
 public struct ConstructorInfo(
+    /** Typed identity of this declaration. */
     val id: ConstructorRef,
+    /** Type that directly declares this member. */
     val owner: TypeRef,
+    /** Kind of declaration, accessor, or intrinsic described by this entry. */
     val kind: ConstructorKind,
+    /** Visibility written on this declaration. */
     val visibility: DeclarationVisibility,
+    /** Annotations applied directly at this declaration or type use. */
     val annotations: Array<AnnotationInfo>,
+    /** Parameters in their source declaration order. */
     val parameters: Array<ParameterInfo>
 )
 
@@ -223,11 +271,11 @@ public enum ParameterMember {
     /**
      * The parameter declares the identified field.
      */
-    Field(FieldRef),
+    Field(/** Identity of the associated field. */ FieldRef),
     /**
      * The parameter declares the identified property.
      */
-    Property(PropertyRef)
+    Property(/** Identity of the associated property. */ PropertyRef)
 }
 
 /**
@@ -235,12 +283,20 @@ public enum ParameterMember {
  * vararg status, and declared member association.
  */
 public struct ParameterInfo(
+    /** Typed identity of this declaration. */
     val id: ParameterRef,
+    /** Source name of this declaration or member. */
     val name: String,
+    /** Declared type together with annotations on its nested type uses. */
     val typeUse: TypeUseInfo,
+    /** Zero-based position in the source declaration order. */
     val index: Long,
+    /** Annotations applied directly at this declaration or type use. */
     val annotations: Array<AnnotationInfo>,
+    /** Whether the source parameter declares a default value. */
     val hasDefault: Boolean,
+    /** Whether the source parameter collects variable arguments. */
     val isVararg: Boolean,
+    /** Field or property associated with this constructor parameter. */
     val member: ParameterMember
 )

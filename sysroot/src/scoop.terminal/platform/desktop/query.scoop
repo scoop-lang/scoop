@@ -8,7 +8,13 @@ import scoop.time.Duration
 /**
  * A zero-based cursor cell coordinate.
  */
-public struct CursorPosition(val column: Long, val row: Long)
+public struct CursorPosition(
+    /** Zero-based terminal column in display cells. */
+    val column: Long,
+    /** Zero-based terminal row in display cells. */
+    val row: Long
+)
+
 /**
  * Selects primary capability attributes or secondary identification attributes.
  */
@@ -20,27 +26,40 @@ public enum DeviceAttributeKind {
     /**
      * Secondary terminal identification attributes.
      */
-    Secondary }
+    Secondary
+}
+
 /**
  * A terminal query did not obtain its matching reply before the requested deadline.
  */
-public class TerminalQueryTimeoutException public constructor() : Exception(Some("terminal query timed out"))
+public class TerminalQueryTimeoutException public constructor() :
+    Exception(Some("terminal query timed out"))
 
 /**
  * Queries the terminal's zero-based cursor position within a bounded wait.
+ *
+ * @throws IllegalStateException If the operation is requested in a state that does not permit it.
  */
-public fun TerminalSession.cursorPosition(timeout: Duration = Duration.seconds(1L)): CursorPosition =
-    when (query(QueryKind.Cursor, timeout)) {
-        case InputItem.CursorPosition(val column, val row) -> CursorPosition(column, row)
-        case _ -> throw IllegalStateException(Some("unexpected cursor query result"))
-    }
+public fun TerminalSession.cursorPosition(
+    timeout: Duration = Duration.seconds(1L)
+): CursorPosition = when (query(QueryKind.Cursor, timeout)) {
+    case InputItem.CursorPosition(val column, val row) -> CursorPosition(column, row)
+    case _ -> throw IllegalStateException(Some("unexpected cursor query result"))
+}
 
 /**
  * Queries the selected device-attribute family and returns its numeric parameters.
+ *
+ * @throws IllegalStateException If the operation is requested in a state that does not permit it.
  */
-public fun TerminalSession.deviceAttributes(kind: DeviceAttributeKind = DeviceAttributeKind.Primary,
-    timeout: Duration = Duration.seconds(1L)): Array<Long> {
-    val request = if (kind == DeviceAttributeKind.Primary) QueryKind.Primary else QueryKind.Secondary
+public fun TerminalSession.deviceAttributes(
+    kind: DeviceAttributeKind = DeviceAttributeKind.Primary,
+    timeout: Duration = Duration.seconds(1L)
+): Array<Long> {
+    val request = if (kind == DeviceAttributeKind.Primary)
+        QueryKind.Primary
+    else
+        QueryKind.Secondary
     return when (query(request, timeout)) {
         case InputItem.DeviceAttributes(_, val parameters) -> parameters
         case _ -> throw IllegalStateException(Some("unexpected device attributes result"))
@@ -50,9 +69,12 @@ public fun TerminalSession.deviceAttributes(kind: DeviceAttributeKind = DeviceAt
 /**
  * Queries enhanced-keyboard support; None means the terminal completed the capability probe
  * without reporting flags.
+ *
+ * @throws IllegalStateException If the operation is requested in a state that does not permit it.
  */
 public fun TerminalSession.keyboardEnhancementFlags(
-    timeout: Duration = Duration.seconds(1L)): KeyboardEnhancementFlags? = when (query(QueryKind.Keyboard, timeout)) {
+    timeout: Duration = Duration.seconds(1L)
+): KeyboardEnhancementFlags? = when (query(QueryKind.Keyboard, timeout)) {
     case InputItem.KeyboardFlags(val flags) -> Some(flags)
     case InputItem.DeviceAttributes(false, _) -> None
     case _ -> throw IllegalStateException(Some("unexpected keyboard query result"))
@@ -61,5 +83,6 @@ public fun TerminalSession.keyboardEnhancementFlags(
 /**
  * Returns whether the terminal reports enhanced-keyboard flags during the bounded query.
  */
-public fun TerminalSession.supportsKeyboardEnhancement(timeout: Duration = Duration.seconds(1L)): Boolean =
-    keyboardEnhancementFlags(timeout) != None
+public fun TerminalSession.supportsKeyboardEnhancement(
+    timeout: Duration = Duration.seconds(1L)
+): Boolean = keyboardEnhancementFlags(timeout) != None
