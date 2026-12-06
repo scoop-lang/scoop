@@ -61,6 +61,10 @@ VS Code 的 offset 和 Tree-sitter Web binding 都使用 UTF-16 code unit。文�
 使用 WASI SDK 和 Binaryen，首次构建会自动下载配套版本；也可以用
 `TREE_SITTER_WASI_SDK_PATH`、`TREE_SITTER_BINARYEN_PATH` 选择本机安装的工具链。
 Tree-sitter CLI、Web runtime 和其他 npm 工具由 lockfile 固定。
+安装脚本由本目录的 `.npmrc` 按具体版本允许，用于安装 Tree-sitter CLI、esbuild
+和 vsce 的原生工具。更新这些依赖时同步调整对应版本，并用
+`npm install-scripts ls` 核对。语言客户端和 vsce 仍依赖 minimatch 10.x，
+根 `package.json` 通过 `overrides` 统一使用修复已知漏洞的 11.0.10。
 生成的 C parser、节点描述、WASM 和 VSIX 均为构建产物，不纳入版本控制。
 
 ```sh
