@@ -6,6 +6,43 @@ public enum ImageSampling {
 
 /** Immutable pixels with a color space; GPU images retain their compatible context. */
 public class Image internal constructor(internal val resource: GraphicsResource) : Closeable {
+    /** Borrows the entire image as a sprite. */
+    public fun region(): ImageRegion = ImageRegion(
+        this,
+        PixelRect(0, 0, width, height),
+        true,
+        false
+    )
+
+    /** Borrows an integer source rectangle, isolated from adjacent pixels when filtered. */
+    public fun region(source: PixelRect): ImageRegion {
+        val w = width
+        val h = height
+        requireGraphics(
+            source.x >=
+                0 &&
+                source.y >=
+                0 &&
+                source.width >
+                0 &&
+                source.height >
+                0 &&
+                source.x.toLong() +
+                source.width.toLong() <=
+                w.toLong() &&
+                source.y.toLong() +
+                source.height.toLong() <=
+                h.toLong(),
+            "image region is out of bounds"
+        )
+        return ImageRegion(this, source, source.width == w && source.height == h, false)
+    }
+
+    internal fun retained(): Image {
+        @Unsafe {
+            return Image(ownedGraphics(retainImage(resource.get()), "retain image"))
+        }
+    }
     /** Samples this image in pixel coordinates, clamping at its edges. */
     public fun toShader(sampling: ImageSampling = ImageSampling.Linear): Shader {
         @Unsafe {
@@ -95,3 +132,6 @@ private fun imageDecode(bytes: Ptr<Byte>, count: Long): Ptr<Unit>?
 
 @Extern(name = "scoop_graphics_image_shader")
 private fun imageShader(image: Ptr<Unit>, linear: Boolean): Ptr<Unit>?
+
+@Extern(name = "scoop_graphics_image_retain")
+private fun retainImage(image: Ptr<Unit>): Ptr<Unit>?
