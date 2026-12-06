@@ -1,0 +1,112 @@
+# Scoop / Go net/http / Gin / Axum HTTP 服务端基准
+
+使用真实 TCP 回环连接比较四个普通服务器程序。Scoop 直接使用指定安装的
+`scoop.http.server`、`AsyncRuntime`、JSON codec 和预编译 runtime，不重建系统库。
+Go 使用 `net/http.ServeMux` 或 `gin.New()`；Axum 使用 Router 与 Tokio。
+四者均关闭访问日志，不启用 GC stress、race、profiler 或训练 profile。
+
+五个接口使用相同的状态码、Content-Type、Content-Length 与固定 Date 字段。
+固定 Date 排除动态时间格式化差异，没有额外认证、压缩或业务 middleware。
+
+| 接口 | 工作负载 |
+| --- | --- |
+| GET /plaintext | 13 bytes，Hello, World!；每请求创建响应 |
+| GET /small | 1 KiB 的 x；复用不可变正文，Scoop 复用完整 HttpResult |
+| GET /large | 64 KiB 的 x；复用不可变正文，Scoop 复用完整 HttpResult |
+| GET /json | 每请求编码 message、id、ok 三字段 DTO，45 bytes |
+| POST /echo | 读取完整 1 KiB 请求体并原样返回，聚合上限统一为 2 MiB |
+
+缓存字节响应和动态 JSON 分别代表不同的应用写法；缓存响应的结果不能推广到
+每次重建 HttpResult 的服务。HTTP/1.1 keep-alive，每连接一个在途请求；默认不使用
+pipeline、TLS 或 HTTP/2。传输使用各实现默认的 TCP 选项。
+
+## 构建与核验
+
+需要 Go、Rust、wrk 4.2.0、oha 1.17.0 和 Python psutil 7.2.2。
+macOS 可用 `brew install wrk oha` 准备负载生成器。Gin 与 Axum 版本固定在
+go.mod 和 Cargo.toml，go.sum / Cargo.lock 保存本次完整依赖选择。
+
+```sh
+bench_work="$PWD/../scoop-work/http-new-run"
+mkdir -p "$bench_work"
+uv run --with psutil==7.2.2 python benchmark/http/build.py --work "$bench_work"
+uv run --with psutil==7.2.2 python benchmark/http/verify.py \
+  --work "$bench_work" --output "$bench_work/verification" --clients 256 --requests 10
+```
+
+`--scoop` 可以指定另一份安装，默认 `~/.scoop/bin/scoop`。构建、cache、二进制、
+原始 JSON 和日志都放在仓库外。先完成全部构建和核验，再开始计时。
+`verify.py` 在 1／4 worker 下逐字节检查 GET、HEAD、POST、空正文和并发长连接；
+JSON 检查值及编码长度。正式样本前后另检查全部接口和连接复用。
+
+## 测量与复跑
+
+```sh
+# 1／4 worker，64 连接，五个负载，三次独立进程。
+caffeinate -i uv run --with psutil==7.2.2 python benchmark/http/measure.py \
+  --work "$bench_work" --output "$bench_work/primary"
+
+# 更高并发的容量对照。
+caffeinate -i uv run --with psutil==7.2.2 python benchmark/http/measure.py \
+  --work "$bench_work" --output "$bench_work/capacity" --workers 4 --connections 256
+
+# 与上面的 c64、c256 合并观察并发敏感性。
+for connections in 1 16; do
+  caffeinate -i uv run --with psutil==7.2.2 python benchmark/http/measure.py \
+    --work "$bench_work" --output "$bench_work/concurrency-c$connections" \
+    --workers 4 --connections "$connections" --case small
+done
+
+# 相同请求速率下的延迟；速率应低于本机最慢实现的容量。
+caffeinate -i uv run --with psutil==7.2.2 python benchmark/http/measure.py \
+  --work "$bench_work" --output "$bench_work/fixed-rate" --workers 4 \
+  --case small --case json --rate 20000
+```
+
+默认预热 2 秒、测量 8 秒、客户端 8 线程。每轮连接结束后统一等待 0.5 秒再
+建立下一轮连接，这段等待不计入吞吐和 CPU 窗口。`--phase-settle 0` 可复现
+立即重连场景；本轮原 SDK 在 256 连接时出现过端点创建 EINVAL，后续源码已修复
+Darwin TCP 创建与地址快照竞态。修复及仍存在的突发连接损失见
+[本轮报告](results/2026-12-06/REPORT.md)。
+可用 `--seconds`、`--warmup`、
+`--repeats`、`--client-threads`、`--variant`、`--case` 选择配置。固定随机顺序
+交错运行四种实现，每个样本使用新服务器进程。成功样本在中断续跑时直接复用；
+改变参数使用新的输出目录。失败样本保留错误和服务进程退出信息，其余配置继续
+测量；汇总明确记录失败数。wrk 4.2 的 timeout 是已完成响应超出延迟直方图
+范围的计数，本轮范围为 5 秒；这些响应仍计入吞吐，越界数单独保留。延迟分位
+只覆盖直方图范围内的观测。wrk 使用 gettimeofday 墙钟，越界的实际根因需要另行定位。
+连接、读写或 HTTP 状态错误仍使样本失败。预热和计时使用不同的客户端连接，预热进程内的
+代码、响应准备及 GC 状态，连接重建进入计时口径。
+
+主矩阵用 wrk 闭环负载。饱和时的 P99 包含排队，不能当作相同请求速率下的
+服务延迟。`--rate` 使用 oha 的统一 QPS 限制、latency correction 和截止后排空。
+oha 的延迟从预定发起时间计算，包含未及时发起造成的延迟。
+
+每请求 CPU 为测量窗口前后的整个服务进程 user＋system CPU 增量除以完成请求数，
+100% CPU 表示一个核。RSS 为该窗口每 100 ms 采样的最大值，不是存活堆或分配量。
+客户端 CPU 单独记录。汇总取三次独立进程的中位数，并保存最小／最大值；
+分位数的中位数不是把三次请求合并得到的总体分位数。
+
+macOS 没有这里使用的硬绑核。worker 只限制应用执行器并行度，GC、GCD 与
+Go runtime 辅助线程仍由系统调度；所有辅助线程 CPU 均纳入结果，线程数单独记录。
+P／E 核调度和桌面背景活动保持实际状态，短测不能推断长期尾延迟或统计显著性。
+
+## 格式与静态检查
+
+```sh
+~/.scoop/bin/scoop fmt --check benchmark/http/scoop/server.scoop
+~/.scoop/bin/scoop check benchmark/http/scoop/server.scoop --release
+gofmt -l benchmark/http/go
+(cd benchmark/http/go && go vet ./...)
+cargo fmt --manifest-path benchmark/http/axum/Cargo.toml -- --check
+cargo clippy --manifest-path benchmark/http/axum/Cargo.toml --release --all-targets -- -D warnings
+uv tool run --from ruff==0.16.10 ruff format benchmark/http
+uv tool run --from ruff==0.16.10 ruff check benchmark/http
+```
+
+全部测量退出后，用 `python3 benchmark/http/summarize.py --work "$bench_work" --figures /path/to/figures`
+生成仓库外的 `combined-summary.json`、`tables.txt` 和两张图；需要 Matplotlib 3.11.0。
+汇总包含全部完成响应。两个初版被直方图越界断言中止的窗口只恢复已有吞吐与
+延迟计数，缺失的 CPU 不推算；本轮另有配对补充样本。各配置的实际样本数写入汇总。
+
+各轮只提交精简报告与图表，原始测量不提交。[2026-12-06 结果](results/2026-12-06/REPORT.md)。

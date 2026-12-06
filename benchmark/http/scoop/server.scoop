@@ -1,0 +1,82 @@
+//! dep: scoop:scoop.asyncio:0.1.0
+//! dep: scoop:scoop.http.server:0.1.0
+//! dep: scoop:scoop.http:0.1.0
+//! dep: scoop:scoop.json:0.1.0
+//! dep: scoop:scoop.std:0.1.0
+
+import scoop.asyncio.*
+import scoop.http.server.*
+import scoop.http.HttpField
+import scoop.json.Json
+import scoop.text.*
+
+private struct Message(val message: String, val id: Int, val ok: Boolean) {
+    @GenerateWith("scoop.codec", ["ValueEncoder<Message>"])
+    public companion object : ValueEncoder<Message>
+}
+
+private val binaryType = HttpField(
+    "Content-Type".toByteArray(),
+    "application/octet-stream".toByteArray()
+)
+
+private val textType = HttpField(
+    "Content-Type".toByteArray(),
+    "text/plain; charset=utf-8".toByteArray()
+)
+
+private val jsonType = HttpField("Content-Type".toByteArray(), "application/json".toByteArray())
+
+private val date = HttpField("Date".toByteArray(), "Thu, 01 Jan 2026 00:00:00 GMT".toByteArray())
+
+private fun reply(body: Array<Byte>, contentType: HttpField): HttpResult = httpResult {
+    fields = [contentType, date]
+    this.body = HttpBody.Bytes(body)
+}
+
+fun main(args: Array<String>) {
+    val workers = args[1L].toInt()
+    val port = args[2L].toInt()
+    val small = reply(Array<Byte>(1024L) { 120.toByte() }, binaryType)
+    val large = reply(Array<Byte>(65536L) { 120.toByte() }, binaryType)
+    val application = routing {
+        get(
+            "/plaintext",
+            suspend { _ -> reply("Hello, World!".toByteArray(), textType) }
+        )
+        get("/small", suspend { _ -> small })
+        get("/large", suspend { _ -> large })
+        get(
+            "/json",
+            suspend { _ ->
+                val value = Message("Hello, World!", 42, true)
+                reply(Json.encodeToString(value, Message.Companion).toByteArray(), jsonType)
+            }
+        )
+        post(
+            "/echo",
+            suspend { ctx -> reply(ctx.request.body.bytes(2097152L), binaryType) }
+        )
+    }
+    asyncRuntime {
+        this.workers = workers
+        blocking { threads = 1 }
+    }
+        .run {
+            HttpServer
+                .listen(
+                    application,
+                    this,
+                    port = port,
+                    options = httpServerOptions {
+                        maxConnections = 4096L
+                        maxActiveRequests = 4096L
+                    }
+                )
+                .useAsync suspend { server ->
+                    println("READY")
+                    flushOutput()
+                    server.awaitTermination()
+                }
+        }
+}
