@@ -35,6 +35,26 @@ pub(super) struct Listing {
 }
 
 impl SiteRenderer<'_, '_> {
+    pub(super) fn cones_by_name(&self) -> Vec<&ConeInput> {
+        let mut cones = self.catalog.cones.values().copied().collect::<Vec<_>>();
+        cones.sort_by(|left, right| left.name.cmp(&right.name));
+        cones
+    }
+
+    pub(super) fn package_links(&self, cone: &ConeKey, page: &str) -> Vec<LinkView> {
+        let mut packages = self
+            .catalog
+            .packages
+            .iter()
+            .filter(|((key, _), _)| key == cone)
+            .map(|((_, package), path)| {
+                LinkView::new(routes::package_name(package), page, Some(path.clone()))
+            })
+            .collect::<Vec<_>>();
+        packages.sort_by(|left, right| left.text.cmp(&right.text));
+        packages
+    }
+
     pub(super) fn item_link(&self, item: &ApiItem, page: &str) -> LinkView {
         LinkView {
             text: item.name.clone(),
@@ -59,20 +79,13 @@ impl SiteRenderer<'_, '_> {
         content: String,
     ) -> Result<RenderedFile> {
         let cones = self
-            .catalog
-            .cones
-            .values()
+            .cones_by_name()
+            .into_iter()
             .map(|cone| LinkView::new(&cone.name, page, Some(routes::cone(&cone.key))))
             .collect::<Vec<_>>();
-        let packages = self
-            .catalog
-            .packages
-            .iter()
-            .filter(|((key, _), _)| cone.is_some_and(|cone| cone.key == *key))
-            .map(|((_, package), path)| {
-                LinkView::new(routes::package_name(package), page, Some(path.clone()))
-            })
-            .collect::<Vec<_>>();
+        let packages = cone
+            .map(|cone| self.package_links(&cone.key, page))
+            .unwrap_or_default();
         let html = self.template(
             "frame",
             minijinja::context! {

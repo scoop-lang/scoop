@@ -1,20 +1,47 @@
-# UI 桌面适配
+# scoop.ui.component.desktop
 
-`scoop.ui.component.desktop` 把 `scoop.desktop` 接入既有应用挂载与组件 scope。普通组件库不反向依赖这个 Cone；原生菜单、窗口和绘制继续使用各自的 owner。
+声明式桌面适配库，把 `scoop.desktop` 接到 UiHost 的应用挂载与组件 scope。应用图标、Dock／Taskbar 状态与系统通知沿已有 State、key、错误边界和卸载流程更新。
 
-```scoop
-val controller = scope.desktopController(Some(notificationLaunch))
-val notifications = scope.notificationController(controller.notifications!!)
+## 主要 API
+
+| 需求 | 入口 |
+| --- | --- |
+| 应用控制器 | `ApplicationScope.desktopController` |
+| 应用和窗口状态 | `nativeDesktop`、`nativeDesktopWindow` |
+| 通知控制器 | `notificationController`、settings／post／observe |
+| SVG 图标转换 | `SvgAsset.toDesktopImage`、`SvgDocument.toDesktopImage` |
+
+## 依赖与入门
+
+在应用的 `Cone.toml` 中声明直接使用的库：
+
+```toml
+[dependencies]
+"scoop:scoop.ui" = "0.1.0"
+"scoop:scoop.ui.component.desktop" = "0.1.0"
 ```
 
-`notificationLaunch` 来自 main 中、Application 创建前调用的 `prepareNotifications(applicationId)`；`desktopController()` 也可仅创建 Taskbar／Dock 控制器。控制器由 ApplicationScope 关闭，其公开的 `application` 与 `notifications` 为借用对象。
+以下片段使用公开 API：
 
-在 ApplicationComponent 的 render 中返回 `nativeDesktop(controller, key) { ... }`，可描述应用图标、文字角标、Dock 原生菜单及 Windows Jump List tasks。每个 controller 同时只有一个应用状态条目。`nativeDesktopWindow(controller, window, key) { ... }` 显式绑定业务 Window，描述窗口图标、overlay、进度和平台专用 caption；卸载只清理桌面绑定，业务窗口保持打开。能力查询由底层 `capabilities()` 提供；缺失功能遵循原生 Unsupported 结果。
+```scoop
+import scoop.ui.ApplicationScope
+import scoop.ui.component.desktop.*
 
-菜单沿用 NativeMenuSnapshot 和 NativeMenuTree，动作在应用事件路径执行。撤下 tracking 中的菜单时先取消并等待实际解绑，再应用最新描述。没有用轮询或额外渲染帧等待原生菜单退休。相同描述不会重复发布 Jump List；`None` 不发布，空数组显式清空。卸载不会删掉已经发布的持久任务。
+fun installDesktop(scope: ApplicationScope) {
+    val controller = scope.desktopController()
+}
+```
 
-`ApplicationScope.notificationController(center)` 与 `ComponentScope.notificationController(center)` 借用通知中心。settings、requestPermission、post、withdraw 及 observe 都返回可关闭的本地操作／订阅；scope 卸载会关闭未完成项，回调异常进入该 scope 的错误边界。发送只放在显式动作中，不能放进 render。控制器关闭不撤回系统通知，也不关闭借用的通知中心。
+## 使用约定
 
-`SvgAsset.toDesktopImage` 和 `SvgDocument.toDesktopImage` 接受逻辑尺寸、明确的像素尺寸数组、SvgDrawOptions 与 template 标志。调用时用 Skia RasterSurface 生成独立的 RGBA 图像表示，之后复用结果，不在每帧转码。Asset 入口自行关闭解析文档，Document 入口借用调用者文档。
+控制器由 ApplicationScope 关闭，公开 application 和 notifications 是借用对象。声明式条目在 ApplicationComponent.render 中返回，原生资源按挂载和更新处理，业务窗口由原 owner 负责。
 
-完整示例见 [native-desktop](../scoop.ui.component/examples/native-desktop/README.md)，详细合同见 [UI 桌面适配规范](../../../docs/specs/SCOOP-UI-DESKTOP-INTEGRATION-SPEC.md)。
+通知启动信息来自创建 Application 前的 prepareNotifications。发送、授权和撤回在显式动作中执行，不能放进 render；scope 卸载关闭本地操作和订阅，不擅自撤回系统通知。
+
+菜单沿 NativeMenuSnapshot／NativeMenuTree 更新，tracking 退休后再应用新描述。SVG 转换生成独立 CPU RGBA 表示，应创建后复用，不逐帧转码。平台缺失能力继续返回底层状态。
+
+## 示例与参考
+
+- [原生桌面综合示例](../scoop.ui.component/examples/native-desktop/README.md)
+- [桌面适配规范](../../../docs/specs/SCOOP-UI-DESKTOP-INTEGRATION-SPEC.md)
+- [原生桌面库](../scoop.desktop/README.md)

@@ -9,9 +9,8 @@ impl SiteRenderer<'_, '_> {
             schema: api::SCHEMA,
             target: target.to_owned(),
             cones: self
-                .catalog
-                .cones
-                .values()
+                .cones_by_name()
+                .into_iter()
                 .map(|cone| api::ConeReference {
                     key: cone.key.0.clone(),
                     coordinate: cone.name.clone(),
