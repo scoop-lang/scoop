@@ -558,7 +558,7 @@ summary = "程序分块提交 PCM，重复主题、等待播完再切歌，游�
 aliases = ["坦克大战", "battle-city"]
 keywords = ["scoop.audio", "AudioOutput", "AudioClip", "AudioPlayback", "AudioStream", "PCM", "ring buffer", "背压", "WAV", "混音", "音效", "背景音乐"]
 document = "topics/audio/battle-city.md"
-requirements = ["macOS，需要可用的默认音频输出和含 scoop.audio 的配套工具链。"]
+requirements = ["macOS、Linux GNU 或 Windows，需要可用的默认音频输出和含 scoop.audio 的配套工具链。"]
 related = ["ui/atlas"]
 files = [
   { path = "Cone.toml", source = "src/scoop.audio/examples/battle-city/Cone.toml", language = "toml" },

@@ -1,6 +1,6 @@
 # scoop.audio
 
-macOS 的默认设备播放库，支持 Apple Silicon 和 x86_64。短音效可以预载 WAV，持续音频可以分块提交 PCM。两者由 miniaudio 0.11.26 在同一 Core Audio 设备上混音。[正式规范](../../../docs/specs/SCOOP-AUDIO-SPEC.md)
+桌面默认设备播放库。短音效可以预载 WAV，持续音频可以分块提交 PCM。两者由 miniaudio 0.11.26 共同混音，macOS 使用 Core Audio，Linux GNU 使用 PulseAudio 或 ALSA，Windows 使用 WASAPI。[正式规范](../../../docs/specs/SCOOP-AUDIO-SPEC.md)
 
 ```toml
 [dependencies]
@@ -35,9 +35,9 @@ fun submitBlock(stream: AudioStream, samples: MutableArray<Float>, frames: Long)
 ```sh
 scoop run sysroot/src/scoop.audio --example battle-city --release
 scoop test sysroot/src/scoop.audio --release
-scoop test sysroot/src/scoop.audio --release --ignored --filter CoreAudioTest
+scoop test sysroot/src/scoop.audio --release --ignored --filter AudioDeviceTest
 ```
 
 示例中的音乐生产者反复填充同一个 256 帧的数组，重复主题三遍，等待消费完成后短暂停顿，再切到另一段旋律。此时游戏线程独立触发双方开火及爆炸。末尾的消费计数为 122,880 帧。[游戏事件](examples/battle-city/src/main.scoop) · [PCM 生产者](examples/battle-city/src/music.scoop)
 
-常规测试从生产混音器取确定数量的帧，逐样本验证声部叠加、背压解除、缓冲回绕和曲目边界。最后一条命令用 macOS 默认设备验证阻塞写入与最终排空。安装含本库的工具链后可用 `scoop example audio/battle-city` 获取独立项目。
+常规测试从生产混音器取确定数量的帧，逐样本验证声部叠加、背压解除、缓冲回绕和曲目边界。最后一条命令用系统默认输出设备验证阻塞写入与最终排空。安装含本库的工具链后可用 `scoop example audio/battle-city` 获取独立项目。

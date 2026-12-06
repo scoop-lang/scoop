@@ -1,7 +1,20 @@
+#if defined(__linux__) && !defined(_GNU_SOURCE)
+#define _GNU_SOURCE
+#endif
+#if defined(_WIN32) && !defined(_WIN32_WINNT)
+#define _WIN32_WINNT 0x0602
+#endif
 #define MA_API static __attribute__((unused))
 #define MA_ENABLE_ONLY_SPECIFIC_BACKENDS
+#if defined(__APPLE__)
 #define MA_ENABLE_COREAUDIO
 #define MA_NO_RUNTIME_LINKING
+#elif defined(__linux__)
+#define MA_ENABLE_PULSEAUDIO
+#define MA_ENABLE_ALSA
+#elif defined(_WIN32)
+#define MA_ENABLE_WASAPI
+#endif
 #define MA_NO_RESOURCE_MANAGER
 #define MA_NO_ENCODING
 #define MA_NO_MP3
@@ -9,10 +22,21 @@
 #define MINIAUDIO_IMPLEMENTATION
 #include "miniaudio.h"
 
-#include <errno.h>
-#include <os/os_sync_wait_on_address.h>
 #include <stdatomic.h>
 #include <stdbool.h>
+#if defined(__APPLE__)
+#include <errno.h>
+#include <os/os_sync_wait_on_address.h>
+#elif defined(__linux__)
+#include <errno.h>
+#include <limits.h>
+#include <linux/futex.h>
+#include <sys/syscall.h>
+#include <time.h>
+#include <unistd.h>
+#elif defined(_WIN32)
+#include <windows.h>
+#endif
 
 enum { CHANNELS = 2, SAMPLE_RATE = 48000 };
 
@@ -69,9 +93,40 @@ AudioResult scoop_audio_create(void) {
 static void wake_producers(Output *out) {
   if (atomic_load(&out->waiters) != 0) {
     atomic_fetch_add(&out->progress, 1);
+#if defined(__APPLE__)
     os_sync_wake_by_address_all(&out->progress, sizeof(out->progress),
                                 OS_SYNC_WAKE_BY_ADDRESS_NONE);
+#elif defined(__linux__)
+    syscall(SYS_futex, &out->progress, FUTEX_WAKE_PRIVATE, INT_MAX, NULL, NULL,
+            0);
+#elif defined(_WIN32)
+    WakeByAddressAll(&out->progress);
+#endif
   }
+}
+
+// A timeout lets a producer notice a stopped device even without a callback.
+static ma_result wait_for_progress(Output *out, uint32_t observed) {
+#if defined(__APPLE__)
+  int result = os_sync_wait_on_address_with_timeout(
+      &out->progress, observed, sizeof(out->progress),
+      OS_SYNC_WAIT_ON_ADDRESS_NONE, OS_CLOCK_MACH_ABSOLUTE_TIME, 250000000);
+  if (result < 0 && errno != EINTR && errno != ETIMEDOUT)
+    return ma_result_from_errno(errno);
+#elif defined(__linux__)
+  const struct timespec timeout = {.tv_nsec = 250000000};
+  long result = syscall(SYS_futex, &out->progress, FUTEX_WAIT_PRIVATE, observed,
+                        &timeout, NULL, 0);
+  if (result < 0 && errno != EAGAIN && errno != EINTR && errno != ETIMEDOUT)
+    return ma_result_from_errno(errno);
+#elif defined(_WIN32)
+  if (!WaitOnAddress(&out->progress, &observed, sizeof(observed), 250)) {
+    DWORD error = GetLastError();
+    if (error != ERROR_TIMEOUT)
+      return ma_result_from_GetLastError(error);
+  }
+#endif
+  return MA_SUCCESS;
 }
 
 int32_t scoop_audio_mix(Output *out, float *samples, uint32_t frames) {
@@ -120,7 +175,7 @@ int32_t scoop_audio_start(Output *out) {
 }
 
 int32_t scoop_audio_status(Output *out) {
-  // Core Audio can also enter the stopped state during a failed device switch.
+  // A failed device switch can also leave the backend stopped.
   if (out->has_device &&
       ma_device_get_state(&out->device) == ma_device_state_stopped)
     return MA_DEVICE_NOT_STARTED;
@@ -335,15 +390,9 @@ int32_t scoop_audio_stream_wait(PcmStream *stream, bool drain) {
         (drain ? ma_pcm_rb_available_read(&stream->ring) == 0
                : ma_pcm_rb_available_write(&stream->ring) != 0))
       break;
-    // Also notice a failed device switch if the backend stops without a
-    // callback.
-    int result = os_sync_wait_on_address_with_timeout(
-        &out->progress, observed, sizeof(out->progress),
-        OS_SYNC_WAIT_ON_ADDRESS_NONE, OS_CLOCK_MACH_ABSOLUTE_TIME, 250000000);
-    if (result < 0 && errno != EINTR && errno != ETIMEDOUT) {
-      status = ma_result_from_errno(errno);
+    status = wait_for_progress(out, observed);
+    if (status != MA_SUCCESS)
       break;
-    }
   }
   atomic_fetch_sub(&out->waiters, 1);
   return status;

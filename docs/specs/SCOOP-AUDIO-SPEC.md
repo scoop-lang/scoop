@@ -1,6 +1,6 @@
 # Scoop 音频播放库规范
 
-`scoop.audio` 是显式依赖的普通系统库。本期交付 macOS arm64 和 x86_64 的默认设备播放，使用 miniaudio 0.11.26 和 Core Audio。命令行与窗口程序共用接口，所有声部按设备时钟混音。[平台后端调研](../audio/DESIGN.md)
+`scoop.audio` 是显式依赖的普通系统库，使用 miniaudio 0.11.26。macOS 通过 Core Audio、Linux GNU 通过 PulseAudio（含 PipeWire 的 PulseAudio 兼容服务）或 ALSA、Windows 通过共享模式 WASAPI 打开默认输出。Linux 优先尝试 PulseAudio。没有可用设备时报告打开失败。命令行与窗口程序共用接口，所有声部按设备时钟混音。[平台后端调研](../audio/DESIGN.md)
 
 ## 1. 输出与短音效
 

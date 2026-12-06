@@ -49,7 +49,7 @@ GROUPS = (*BASE_GROUPS, *GUI_GROUPS, "vendor-llvm")
 def base_vendor(target):
     system = TARGETS[target]["os"]
     groups = ["vendor-base-common", "vendor-gdtoa" if system == "windows" else "vendor-backtrace"]
-    if system == "darwin":
+    if system in ("darwin", "windows") or (system == "linux" and TARGETS[target]["env"] == "gnu"):
         groups.append("vendor-miniaudio")
     if system == "linux":
         groups.append("vendor-uring")

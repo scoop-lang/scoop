@@ -7,9 +7,9 @@ import scoop.test.*
 import scoop.time.Duration
 
 @Test
-private class CoreAudioTest {
+private class AudioDeviceTest {
     @Test
-    @Ignore("Requires a working macOS default output device")
+    @Ignore("Requires a working default audio output device")
     fun `the default device drains streamed PCM and consumes short sounds`() {
         val output = AudioOutput.open()
         output
