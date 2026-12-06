@@ -1,6 +1,6 @@
 # 图集、逐帧动画与控件外观共享
 
-状态为设计提案。目标用例是游戏从精灵表取图、应用用几张自绘小图或一个 GIF 播放动画，以及同一应用的多个控件和窗口复用外观。三者共用的最小单位是 `ImageRegion`，即一张不可变图片上的矩形像素区域。
+已在图形库、窗口时间轴和 UI 库实现。目标用例是游戏从精灵表取图、应用用几张自绘小图或一个 GIF 播放动画，以及同一应用的多个控件和窗口复用外观。三者共用的最小单位是 `ImageRegion`，即一张不可变图片上的矩形像素区域。
 
 | 所属 Cone | 职责 | 典型调用者 |
 | --- | --- | --- |
@@ -20,7 +20,7 @@ fun drawHero(canvas: Canvas, sheet: Image, bounds: Rect) {
 }
 ```
 
-| 拟议的 `scoop.graphics` 接口 | 合同 |
+| `scoop.graphics` 接口 | 合同 |
 | --- | --- |
 | `PixelRect(x: Int, y: Int, width: Int, height: Int)` | 左上原点，右、下边不包含在内 |
 | `Image.region(): ImageRegion`、`Image.region(source: PixelRect): ImageRegion` | 返回整图或子区的只读视图，公开 `pixelWidth: Int`、`pixelHeight: Int`。借用此次调用的 Image |
@@ -75,7 +75,7 @@ fun makePulse(canvas: Canvas): FrameSequence {
 
 ## 3. 帧序列和 GIF
 
-| 拟议接口 | 合同 |
+| 接口 | 合同 |
 | --- | --- |
 | `ImageFrame(region: ImageRegion, duration: Duration)` | 一个显示帧，同一区域可以在多个位置出现并停留不同时间 |
 | `FrameSequence.of(frames: Array<ImageFrame>, playCount: Long? = Some(1L)): FrameSequence` | 获取时长与区域的快照，每个源页只保活一次。至少一帧，每帧时长严格为正，有限播放次数至少为一，None 表示无限循环 |
@@ -159,9 +159,9 @@ CPU 按首次用到的端态保存独立 Image，命中走整图绘制。GPU 对
 
 ### Lucide 图标与 Spinner
 
-**首批接入静态小图标。** 文件树的文件／文件夹、菜单勾号、NumberBox 上下箭头、Toast 状态图标都在不同实例中重复出现。现有 `icon(asset)` 在挂载时解析 SVG，改颜色或重新绘制时复用这个实例的文档，但每次绘制仍会遍历 SVG。同一宿主的图标绘制入口可用 `tryDrawSharedImage` 请求已栅格化的图像，现有文档继续负责自然尺寸与矢量回退。先接入文件树使用的公共 `icon`，再接入菜单勾号等自行绘制相同素材的入口。[文件树默认图标](../../../sysroot/src/scoop.ui.component/src/tree/row.scoop) · [Icon 绘制入口](../../../sysroot/src/scoop.ui.component/src/actions/icon.scoop) · [菜单勾号](../../../sysroot/src/scoop.ui.component/src/menus/row.scoop)
+**静态小图标。** 文件树的文件／文件夹、菜单勾号、NumberBox 上下箭头、Toast 状态图标都在不同实例中重复出现。现有 `icon(asset)` 在挂载时解析 SVG，改颜色或重新绘制时复用这个实例的文档，但每次绘制仍会遍历 SVG。同一宿主的图标绘制入口用 `tryDrawSharedImage` 查找已栅格化的图像。缺页时才查询同一描边下的 SVG 墨迹范围，墨迹超出视口时，整个图标继续由原文档在目标画布上绘制。文件树使用的公共 `icon`、菜单勾号、导航箭头和侧栏图标已接入同一缓存。[文件树默认图标](../../../sysroot/src/scoop.ui.component/src/tree/row.scoop) · [Icon 绘制入口](../../../sysroot/src/scoop.ui.component/src/actions/icon.scoop) · [菜单勾号](../../../sysroot/src/scoop.ui.component/src/menus/row.scoop)
 
-按实际使用的 `SvgAsset.source`、最终视口与栅格尺寸、解析后的 RGBA 和有效描边宽度匹配。`absoluteStrokeWidth` 按实际显示宽度换算后参与匹配。相同素材在工具栏和树行中可以共用，只有实际引用的 SVG 进入程序。应用自带且边界明确的静态 `SvgAsset` 可以走同一入口。首版直接缓存带颜色的结果，颜色插值、分数像素位置和连续缩放沿用矢量绘制。若以后对单色图标采用覆盖率遮罩并在绘制时着色，须验证半透明描边交叠处的合成与原 SVG 一致。[图标资产与链接裁剪](../../../sysroot/src/scoop.icons.lucide/README.md) · [Lucide 颜色语义](https://lucide.dev/guide/react/basics/color)
+按实际使用的 `SvgAsset.source`、最终视口与栅格尺寸、解析后的 RGBA 和有效描边宽度匹配。`absoluteStrokeWidth` 按实际显示宽度换算后参与匹配。相同素材在工具栏和树行中可以共用，只有实际引用的 SVG 进入程序。应用自带且边界明确的静态 `SvgAsset` 可以走同一入口。缓存按解析后的颜色保存，颜色插值、分数像素位置和连续缩放沿用矢量绘制。若以后对单色图标采用覆盖率遮罩并在绘制时着色，须验证半透明描边交叠处的合成与原 SVG 一致。[图标资产与链接裁剪](../../../sysroot/src/scoop.icons.lucide/README.md) · [Lucide 颜色语义](https://lucide.dev/guide/react/basics/color)
 
 **Spinner 依外观选择绘法。** 内置 Spinner 用 Lucide `loader-circle` 连续旋转。默认动画继续按当前角度绘制 SVG，停止或开启“减少动态”时可共用零度静图。对于设计为离散步进的加载动画，可在实际像素尺寸下把每个角度或亮点状态分别绘成一帧，用第 3 节的帧序列共享这些像素。各实例保留自己的起点、周期、可见性和 `running`。周期改变时仍可复用同一页。每圈 24 帧意味着一秒周期每 41.7 毫秒才换一次图，适合明确选择这种节奏的外观。[Spinner 绘制](../../../sysroot/src/scoop.ui.component/src/actions/spinner.scoop) · [Spinner 动画合同](../../specs/SCOOP-UI-COMPONENT-SPEC.md#112-spinner)
 
@@ -203,6 +203,17 @@ Separator 的主体只需一个矩形，Skeleton 的脉动只改圆角矩形的�
 
 静态文件和文件夹在整数位置绘制，Metal 与直接画 SVG 逐像素一致，Raster 单通道最大差为 1/255。这项收益用两张独立小图即可取得，是否合页可用真实列表的批量绘制另测。把零度 Spinner 位图旋转 15° 时，Metal 有 84 个像素与直接画 SVG 的亮度差超过 8/255，最大差为 131/255。按角度单独生成的图块在对照的 0°、15°、45° 均与两个后端各自的直绘一致，两个已存角度之间的连续运动仍需矢量绘制。棋盘的两种缓存画法在 1× 对齐、叠加相同选色后都与逐格绘制一致。整图在这个尺寸占 40 KiB RGBA8，四格图块占 1 KiB，可跨不同尺寸的预览复用。
 
+### 实际 UiHost 的冷帧与热帧
+
+在同一台 M4 Pro 的原生 Metal 窗口绘制 16×16 个 shadcn Checkbox，三态交错，直接绘制与宿主共享两条路径都提前准备几何。每帧清屏、绘制全部标记，再读一个像素等待 GPU。三个独立进程各运行九轮，首轮单列，其余八轮交错两条路径的先后顺序。
+
+| 每帧耗时（毫秒） | 主题直接绘制 | UiHost 共享外观 |
+| --- | ---: | ---: |
+| 各进程首轮的中位数 | 2.600 | 10.984 |
+| 各进程热帧中位数的中位数 | 1.408 | 0.499 |
+
+首次共享绘制包含离屏栅格化、建页快照和该窗口第一次 GPU 绘制。这个对照包含外观查找和真实绘图目标上的放置检查。两个窗口的独立测试以绘制回调计数确认同一对图块总共只生成两次，关闭一个使用者后由宿主管理剩余资源。
+
 ### 实施与验收
 
 | 实施顺序 | 交付及验证 |
@@ -213,4 +224,6 @@ Separator 的主体只需一个矩形，Skeleton 的脉动只改圆角矩形的�
 | 4. 控件外观共享 | 测试同窗及同 context 双窗首次生成次数、后续命中、主题与局部覆盖、1×／1.25×／2×、半像素与玻璃回退。密集列表验证选中一个控件只改变该实例的行为和语义。Radio 的组透明度与 Switch 的 RTL、滑块中间位置按直绘对照。测冷建图、热帧耗时、页占用及静止帧数 |
 | 5. 扩展到图标和重复底纹 | 文件树滚动时分开测新行挂载和热帧绘制，验证颜色、绝对描边和 DPI 改变后的像素。颜色选择器拖动时只更新前景。内置 Spinner 验证连续旋转、Reduced 及离屏停帧。另以步进加载动画验证同一图集页在不同周期、不同实例起点下共用 |
 
-实现前把对应合同写入 Surface 规范 §2、§5，UI 规范 §7，主题规范 §7 和控件规范 §5、§10、§11、§18、§20。各步在所属 Cone 的 release 测试中验证。本次在本机 Raster 和 Metal 验证，GIF 验证使用本机目标实际构建的 Skia 归档。API 可用时同步库声明、使用示例及编程材料。[编程材料更新工作流](../../scoop-programming/UPDATE-WORKFLOW.md)
+Surface 规范 §2、§5，UI 规范 §7，以及主题和控件规范给出相应合同。本次验证在本机 Raster 和 Metal 上运行，GIF 使用本机目标实际构建的 Skia 归档。`scoop example ui/atlas` 提供可直接运行的三帧动画示例。[编程材料更新工作流](../../scoop-programming/UPDATE-WORKFLOW.md)
+
+本机 release 验证通过 graphics 的 103 项测试、SVG 的 15 项测试及 Lucide 资产测试。窗口用例覆盖双窗只建一次图、逐帧呈现与空闲、单选组和切换控件的独立语义、减少动态时停帧，以及选色改变后棋盘和前景的实际合成。[双窗口像素对照](../../../sysroot/src/scoop.ui.component/tests-cones/layout/tests/shared_markers.scoop) · [颜色预览](../../../sysroot/src/scoop.ui.component/tests-cones/layout/tests/checker_preview.scoop) · [帧动画窗口](../../../sysroot/src/scoop.ui.component/tests-cones/layout/tests/animated_images.scoop)

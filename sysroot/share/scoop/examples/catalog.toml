@@ -90,7 +90,7 @@ id = "ui"
 title = "图形界面"
 summary = "维护界面状态、组件身份与资源生命周期。"
 aliases = ["界面"]
-recommended = ["ui/state"]
+recommended = ["ui/state", "ui/atlas"]
 
 [[topics]]
 id = "start/hello"
@@ -529,6 +529,19 @@ files = [
   { path = "src/report.scoop", source = "share/scoop/examples/programs/apps/file-report/src/report.scoop", language = "scoop" },
   { path = "tests/report.scoop", source = "share/scoop/examples/programs/apps/file-report/tests/report.scoop", language = "scoop" },
   { path = "sample.txt", source = "share/scoop/examples/programs/apps/file-report/sample.txt", language = "text" },
+]
+
+[[topics]]
+id = "ui/atlas"
+title = "用图集制作逐帧动画"
+summary = "用三个自绘图块创建有独立帧时长的动画，并按经过时间取帧。"
+aliases = ["atlas", "图集", "帧动画"]
+keywords = ["scoop.graphics", "sprite", "ImageAtlas", "FrameSequence", "GIF", "动画"]
+document = "topics/ui/atlas.md"
+requirements = ["使用带图形系统库的配套工具链。示例在 RasterSurface 上运行。"]
+related = ["ui/state"]
+files = [
+  { path = "main.scoop", source = "share/scoop/examples/programs/ui/atlas/main.scoop", language = "scoop" },
 ]
 
 [[topics]]
