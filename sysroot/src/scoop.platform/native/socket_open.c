@@ -97,6 +97,15 @@ int scoop_socket_failed(int descriptor) {
     return -1;
 }
 
+int scoop_socket_prepare_accepted(int descriptor) {
+#ifdef __APPLE__
+    // Accepted sockets inherit SO_NOSIGPIPE from the prepared listener.
+    if (fcntl(descriptor, F_SETFD, FD_CLOEXEC) < 0)
+        return scoop_socket_failed(descriptor);
+#endif
+    return descriptor;
+}
+
 int scoop_socket_prepare(int descriptor) {
 #ifdef __APPLE__
     int enabled = 1;
@@ -154,7 +163,7 @@ static int accept_socket(int listener) {
         descriptor = accept4(listener, NULL, NULL, SOCK_CLOEXEC);
 #endif
     } while (descriptor < 0 && errno == EINTR);
-    return descriptor < 0 ? -1 : scoop_socket_prepare(descriptor);
+    return descriptor < 0 ? -1 : scoop_socket_prepare_accepted(descriptor);
 }
 
 static int socket_option(int descriptor, bool no_delay, bool set, bool value) {

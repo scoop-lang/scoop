@@ -183,13 +183,15 @@ public interface AsyncUdpSocket : AsyncCloseable {
 
 TCP EOF 不关闭输出。shutdownOutput 属于输出方向，提交后禁止新 write；成功后输入仍可读。真实读错误成为该方向终态，不重启失效的读订阅。listener 同时一个 accept，无等待者时保留后端待 accept 状态，不建立 managed 预接收队列。关闭 listener 不关闭已交付 stream。地址属性是创建时取得的值，不跨线程访问 native handle；这与 platform 同步 socket 每次调用 localAddress()／peerAddress() 查询 OS 状态的合同不同。
 
+Darwin 在连接成功回调或接受连接时取得本地和对端地址快照，先于原生完成通知与目标事件循环的 stream 构造；构造不重新查询可能已经 reset 的 socket。连接可写通知与 SO_ERROR 为零之后，仍以实际对端地址确认连接已经完成；尚未连接时继续等待，连接错误关闭本次 fd 并报告，不自动重连。accept 的 ECONNABORTED／ECONNRESET、新连接 SO_ERROR 中的连接失败，以及新接受连接已断开造成的地址缺失或地址查询 EINVAL／ENOTCONN／ECONNABORTED／ECONNRESET，只终止该未交付连接：关闭其 fd，继续接受或等待下一条连接。真实 listener、资源配置、SO_ERROR 查询失败及其他地址错误仍正常报告。地址已成功取得后发生的 reset 由该 stream 的实际 I/O 报告，不终止 listener。
+
 listenTcp 的 backlog 必须为正。监听使用 platform 的 socket_bind helper 按 reuseAddress 配置和绑定新的 owned fd，再 listen。失败时关闭尚未交付的 fd；错误保留 PosixErrno，不接管用户已有 socket。
 
 UDP 每方向一个在途操作，发送保持完整 datagram，不拆包；空发送是真实空包。receive 要求正容量，有源地址的零字节是空包，无地址的零通知继续等待。Datagram 保留来源、实际交付长度及截断标志。超大报文保留实际错误。
 
 bindUdp 同样先由 platform socket_bind 配置 reuseAddress 并绑定新的 fd，再交由后端持有；后端不隐式开启 SO_REUSEADDR。移交前后失败的关闭责任与 TCP 相同。sendTo 使用单次 sendmsg／SENDMSG 发送完整报文，成功完成表示报文已交给 OS；取消仍等待真实结果并提交实际发送长度，不能把取消当作撤回报文。
 
-后端错误保留 NativeErrorDomain.PosixErrno 与实际 errno；TCP read 的零结果按 EOF 解释，库主动取消／关闭不伪造 OS 错误。Linux 网络输出使用 MSG_NOSIGNAL，Darwin 输出前设置 SO_NOSIGPIPE。不改进程 signal handler。
+后端错误保留 NativeErrorDomain.PosixErrno 与实际 errno；TCP read 的零结果按 EOF 解释，库主动取消／关闭不伪造 OS 错误。Linux 网络输出使用 MSG_NOSIGNAL，Darwin 创建 socket 时设置 SO_NOSIGPIPE，接受的 socket 继承 listener 的该选项，不重复设置已关闭连接的选项。不改进程 signal handler。
 
 Windows 网络使用不可继承的 overlapped SOCKET，沿 platform 的地址与 reuseAddress 规则绑定，并关联本 loop 的 IOCP。ConnectEx 先绑定同族本地通配地址；AcceptEx 不预读业务数据，完成后分别更新 connect／accept context，并为 TCP stream 设置 FIONBIO，再交付可查询地址的独立 stream。TCP 读取在第 2 节的 owner 直接尝试未就绪后使用 overlapped WSARecv；写入按第 2 节等待可写后再次尝试 send。UDP 使用 WSARecvFrom／WSASendTo；overlapped 同步成功仍消费实际 completion packet。包完成后用非阻塞 WSAGetOverlappedResult 取得实际 Winsock 结果和 flags，保留已知传输长度；UDP 的 WSAEMSGSIZE receive 交付已填满的前缀及 truncated，不把它当 TCP 式后缀重读。
 

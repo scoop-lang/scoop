@@ -82,6 +82,9 @@ int scoop_io_tty_close(ScoopIoEndpoint *endpoint, int64_t id) {
 }
 
 ScoopIoSocketName scoop_io_tcp_address(ScoopIoEndpoint *endpoint, bool peer) {
+    if (endpoint->tcp_addresses)
+        return (ScoopIoSocketName){.address = peer ? endpoint->tcp_peer : endpoint->tcp_local,
+                                   .status = scoop_io_errno(0)};
     struct sockaddr_storage address;
     socklen_t length = sizeof(address);
     int status = peer ? getpeername(endpoint->fd, (struct sockaddr *)&address, &length)

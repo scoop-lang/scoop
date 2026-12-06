@@ -228,7 +228,9 @@ Mac 同机测量显示四 worker 的内核态 CPU 和通知／等待交接成本
 
 通知使用 loop mutex 保护的一个未消费标记。生产者先发布实际工作，仅在标记为 false 时向 nonblocking pipe 写入一个提示；owner 在同一锁内读取该提示并清除标记，随后检查真实工作。没有提示时跳过原来的 FIONREAD／read 调用。控制动作结束仅在 actions 降到零时通知排空进度，避免每次把请求挂上就绪监听后都产生一次空唤醒；真正完成的通知保持。外线程不能插入到清除提示与标记之间，返回宿主或等待前仍按真实剩余完成／managed 工作 rearm。正常排空、取消、源退休及阻塞池完成使用同一通知规则，保留原 close-on-exec、EINTR、I/O 失败及无忙轮询合同。
 
-TCP／UDP／TTY 使用 nonblocking fd、READ／WRITE source 与实际 syscall：先尝试操作，遇到 EAGAIN 再等待就绪；只在有等待操作时启用相应兴趣，避免可写 socket 造成空转。连接就绪后检查 `SO_ERROR`；listen／accept、地址复用与 SIGPIPE 处理沿 platform 的既有 POSIX helper。source suspend／resume 必须平衡，取消 suspended source 时也须使 cancel handler 能到达。
+TCP／UDP／TTY 使用 nonblocking fd、READ／WRITE source 与实际 syscall：先尝试操作，遇到 EAGAIN 再等待就绪；只在有等待操作时启用相应兴趣，避免可写 socket 造成空转。连接就绪后检查 `SO_ERROR`；listen、地址复用与 SIGPIPE 处理沿 platform 的既有 POSIX helper。Darwin accept 使用 platform 的接受端准备，只设置 close-on-exec，保留从 listener 继承的 SO_NOSIGPIPE；对端地址直接保存 accept 返回的值，本地地址在原生接受完成前取得。已断开的未交付连接按 asyncio 规范第 6 节关闭并继续接受，stream 构造读取快照。source suspend／resume 必须平衡，取消 suspended source 时也须使 cancel handler 能到达。
+
+Darwin connect 的可写回调在 SO_ERROR 为零后仍检查对端地址，处理连接尚未完成的通知；成功时同时保存本地和对端地址，再发布创建结果。快照查询期间发生的实际连接错误用于本次创建失败，不把已 reset 的连接交给稍后的 managed 构造再次查询。
 
 TCP 的 source 在端点的读／写方向上懒创建并复用，避免每次 EAGAIN 都重新向 kqueue 注册、随后注销。source context 只指向端点内的方向记录，handler 查找当前 input／output，不捕获前次请求或借用地址。完成和取消在串行 queue 中暂停该方向 source、清除等待请求，再发布完成；后续请求需要等待时重新启用 source。空闲 source 不交付事件，但仍计入 loop 存活工作。close 先结束两个方向，再取消其 source 并平衡暂停，所有 cancel handler 退休后才关闭 fd。owner 直接路径不读取或修改这些 queue 专属字段。
 

@@ -142,6 +142,8 @@ struct User(val name: String, val note: String? = None) {
 
 ## 异步与网络
 
+`AsyncTcpListener.accept()` 返回的 stream 保存创建时的本地与对端地址快照；单个排队连接断开不关闭 listener。交付后发生的连接错误由该 stream 的实际 I/O 报告，调用方仍需按各资源的关闭合同完成收尾。
+
 `async/tasks` 展示普通 main 调用 `eventLoop()` 并通过 `loop.run { ... }` 进入挂起上下文；回调中的 `this` 是 CoroutineScope，不是额外的 lambda 参数。`async` 的回调类型是 `suspend CoroutineScope.() -> T`，有 receiver 的函数类型与 `suspend () -> T` 不同。需要返回值用 `async`／`await`，无业务结果用 `launch`／`join`。不要发明 `runBlocking` 或全局后台任务入口。
 
 `http/get` 同时提供本机服务端与客户端。保持 `withHttpClient`、`withResponse` 等生命周期作用域，等服务开始监听后再运行客户端。读取正文遵守一次消费和读取上限的实际 API；例如示例的 `body.text(1_048_576L)`。这种 I/O 上限不代表所有业务请求都应使用同一数值。
