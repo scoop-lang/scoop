@@ -1,0 +1,133 @@
+package scoop.charset
+
+import scoop.compiler.includeStr
+import scoop.collections.joinToString
+import scoop.test.*
+import scoop.text.*
+
+private fun verifyBreaks(expected: List<Long>, actual: List<Long>) {
+    assertEquals(expected.size, actual.size)
+    var index = 0L
+    while (index < expected.size) {
+        assertEquals(expected[index], actual[index]);
+        index += 1L
+    }
+}
+
+private fun checkBreakCorpus(data: String, words: Boolean): Long {
+    var count = 0L
+    for (line in data.lineSequence()) {
+        val content = line.split('#')[0L].trim()
+        if (content.byteLength == 0L) continue
+        val characters = ArrayList<Char>()
+        val expected = ArrayList<Long>()
+        for (token in content.split(' ')) {
+            if (token.byteLength == 0L || token == "×") continue
+            if (token == "÷")
+                expected.add(characters.size)
+            else
+                characters.add(token.toInt(16).toChar())
+        }
+        val input = characters.toArray()
+        verifyBreaks(expected, if (words) segmentWords(input, false) else segmentGraphemes(input))
+        count += 1L
+    }
+    return count
+}
+
+private fun dictionaryEscape(text: String): String {
+    val input = text.toCharArray()
+    val result = StringBuilder()
+    var index = 0L
+    while (index < input.size) {
+        if (input[index] ==
+            '\\' &&
+            index +
+            2L <
+            input.size &&
+            input[index + 1L] ==
+            'u' &&
+            input[index + 2L] ==
+            '{'
+        ) {
+            index += 3L
+            val hex = StringBuilder()
+            while (input[index] != '}') {
+                hex.append(input[index]);
+                index += 1L
+            }
+            result.append(hex.toString().toInt(16).toChar())
+        } else
+            result.append(input[index])
+        index += 1L
+    }
+    return result.toString()
+}
+
+@Test
+private class ScoopSegmentationTests {
+    @Test
+    fun `Unicode 18 grapheme rules satisfy the official conformance corpus`() {
+        assertTrue(checkBreakCorpus(includeStr("data/GraphemeBreakTest.txt"), false) > 700L)
+    }
+
+    @Test
+    fun `Unicode 18 word rules satisfy the official untailored corpus`() {
+        assertTrue(checkBreakCorpus(includeStr("data/WordBreakTest.txt"), true) > 1500L)
+    }
+
+    @Test
+    fun `all five dictionaries satisfy the ICU4X 2 point 4 regression corpus`() {
+        var count = 0L
+        for (line in includeStr("data/WordBreakDictionary.txt").lineSequence()) {
+            val content = line.split('#')[0L].trim()
+            if (content.byteLength == 0L) continue
+            val expected = ArrayList<Long>()
+            val text = StringBuilder()
+            expected.add(0L)
+            var length = 0L
+            for (part in content.split('|')) {
+                val segment = dictionaryEscape(part)
+                text.append(segment)
+                length += segment.charLength
+                expected.add(length)
+            }
+            verifyBreaks(expected, wordBoundaries(text.toString()))
+            count += 1L
+        }
+        assertEquals(99L, count)
+    }
+
+    @Test
+    fun `dictionary rollback and terminal prefixes retain grapheme positions`() {
+        verifyBreaks([0L, 5L, 10L], wordBoundaries("エディターエディター"))
+        verifyBreaks([0L, 3L, 6L], wordBoundaries("龟山岛龟山岛"))
+        for (
+            text in [
+                "မြန်မာနိုင်ငံသည်အရှေ့တောင်အာရှတွင်တည်ရှိသည်",
+                "ປະເທດລາວມີພົນລະເມືອງປະມານເຈັດລ້ານຄົນ",
+                "ព្រះរាជាណាចក្រកម្ពុជាជាប្រទេសមួយនៅអាស៊ីអាគ្នេយ៍",
+                "ผู้ใช้สามารถติดตั้งโปรแกรมคอมพิวเตอร์ได้ด้วยตนเอง",
+                "コンピューターソフトウェアエンジニアリング"
+            ]
+        ) {
+            val characters = ArrayList<Char>()
+            for (character in text) {
+                characters.add(character)
+                val breaks = wordBoundaries(String.fromChars(characters))
+                assertEquals(characters.size, breaks[breaks.size - 1L])
+                var index = 1L
+                while (index < breaks.size) {
+                    assertTrue(breaks[index] > breaks[index - 1L]);
+                    index += 1L
+                }
+            }
+        }
+        val text = "A\u{30000}😀\u{0301}中\u{0000}B"
+        val boundaries = wordBoundaries(text)
+        assertEquals(text.charLength, boundaries[boundaries.size - 1L])
+        assertEquals(text, graphemes(text).joinToString(""))
+        gcCollect()
+        verifyBreaks([0L, 5L, 10L], wordBoundaries("エディターエディター"))
+    }
+}

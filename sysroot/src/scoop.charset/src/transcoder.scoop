@@ -3,7 +3,7 @@ package scoop.charset
 import scoop.platform.memory.NativeByteBuffer
 
 /**
- * A stateful native converter between two encodings. Close it after use, including after a
+ * A stateful Scoop converter between two encodings. Close it after use, including after a
  * conversion failure.
  *
  * Calls must not overlap. Once final input is accepted, no further nonempty input may be supplied;
@@ -14,16 +14,14 @@ public class CharsetTranscoder public constructor(
      * The encoding of bytes read from the input buffer.
      */
     public val source: Charset,
-        /**
+    /**
          * The encoding of bytes appended to the output buffer.
          */
-        public val destination: Charset,
+    public val destination: Charset,
     options: CharsetTranscodeOptions = CharsetTranscodeOptions()
 ) : Closeable {
-    private var handle: ULong = createCharset(source, destination, options)
+    private val engine: ConversionEngine = createEngine(source, destination, options)
     private var ending: Boolean = false
-    private var finished: Boolean = false
-    private var failed: Boolean = false
     private val busy: AtomicBoolean = AtomicBoolean(false)
 
     /**
@@ -35,46 +33,54 @@ public class CharsetTranscoder public constructor(
      * input after completion.
      * @throws CharsetException Conversion violates the selected text or BOM policy.
      */
-    public fun process(input: NativeByteBuffer, output: NativeByteBuffer, endInput: Boolean = false): CharsetStep {
+    public fun process(
+        input: NativeByteBuffer,
+        output: NativeByteBuffer,
+        endInput: Boolean = false
+    ): CharsetStep {
         enter()
         try {
-            if (handle == 0UL || failed) throw IllegalStateException(Some("transcoder is closed or failed"))
+            engine.requireOpen()
             val count = input.readableBytes
             if (ending && count > 0L) throw IllegalStateException(Some("charset input has ended"))
-            if (finished) return CharsetStep(0L, 0L, CharsetState.Finished)
-            val step = processCharset(handle, input, output, endInput || ending)
-            if (endInput && step.consumed == count) ending = true
-            if (step.code != 0) {
-                failed = true
-                checkCharset(step.code, step.backend, "transcode", source.name, destination.name, Some(step.offset))
+            return when (processCharset(engine, input, output, endInput || ending)) {
+                case Advanced(val step) -> {
+                    if (endInput && step.consumed == count) ending = true
+                    step
+                }
+
+                case Failed(_, _, val kind, val offset) ->
+                    throwCharsetFailure(kind, "transcode", source, destination, Some(offset))
             }
-            val state = when (step.status) {
-                case 0 -> CharsetState.NeedInput
-                case 1 -> CharsetState.NeedOutput
-                case 2 -> CharsetState.Finished
-                else -> throw IllegalStateException(Some("invalid charset progress"))
-            }
-            finished = state == CharsetState.Finished
-            return CharsetStep(step.consumed, step.produced, state)
-        } finally { busy.store(false) }
+        } finally {
+            busy.store(false)
+        }
     }
 
     private fun enter() {
-        if (!busy.compareAndSet(false, true)) throw IllegalStateException(Some("transcoder is already in use"))
+        if (!busy.compareAndSet(false, true))
+            throw IllegalStateException(Some("transcoder is already in use"))
     }
 
     /**
-     * Releases the native conversion state. Repeated closes are allowed, but a close must not
+     * Releases conversion state. Repeated closes are allowed, but a close must not
      * overlap a conversion call.
      */
     public override fun close() {
         enter()
         try {
-            val owned = handle
-            handle = 0UL
-            if (owned != 0UL) @Unsafe { charsetFree(owned) }
-        } finally { busy.store(false) }
+            engine.close()
+        } finally {
+            busy.store(false)
+        }
     }
+}
 
-    release { if (handle != 0UL) @Unsafe { charsetFree(handle) } }
+private fun createEngine(
+    source: Charset,
+    destination: Charset,
+    options: CharsetTranscodeOptions
+): ConversionEngine {
+    validateCharsetOptions(source, destination, options)
+    return ConversionEngine(source, destination, options)
 }

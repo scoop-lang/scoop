@@ -111,7 +111,7 @@ def assemble_bin(root, targets, args, release, orders, python_version, native):
         manifest.append(f"skia = {json.dumps(release['skia'])}")
     manifest += [
         f"{name} = {json.dumps(release[name])}"
-        for name in ("text_backend", "encoding_rs", "idna", "icu4x", "unicode", "unicode-width")
+        for name in ("encoding_standard", "punycode_source", "icu4x", "unicode", "unicode-width")
     ]
     manifest += [
         f"{package['name']} = {json.dumps(release[package['name']])}"

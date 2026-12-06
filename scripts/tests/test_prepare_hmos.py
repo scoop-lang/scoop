@@ -85,10 +85,10 @@ class HmosSdkTests(unittest.TestCase):
                 source.mkdir(parents=True)
                 (source / "LICENSE").write_text(name)
             text = root / "sysroot/vendor/text_backend"
-            (text / "packages.json").write_text("[]")
-            rust = root / "sysroot/lib" / prepare_hmos.TARGET / "rust-std"
-            rust.mkdir(parents=True)
-            (rust / "MIT.txt").write_text("Rust MIT notice")
+            for _, directory in package_licenses.TEXT_COMPONENTS:
+                source = text / directory
+                source.mkdir(parents=True, exist_ok=True)
+                (source / "LICENSE").write_text(directory)
             package_licenses.collect_base_libraries(
                 root / "package", root / "sysroot", prepare_hmos.TARGET
             )
@@ -97,9 +97,10 @@ class HmosSdkTests(unittest.TestCase):
             self.assertEqual((notices / "pcre2/LICENSE").read_text(), "pcre2")
             self.assertEqual((notices / "openssl/LICENSE").read_text(), "openssl")
             self.assertEqual(
-                (notices / ("Rust-std-" + prepare_hmos.TARGET) / "MIT.txt").read_text(),
-                "Rust MIT notice",
+                (notices / "Unicode-18.0.0/LICENSE").read_text(),
+                "unicode",
             )
+            self.assertNotIn("Rust-std", (notices / "README.md").read_text())
 
 
 if __name__ == "__main__":

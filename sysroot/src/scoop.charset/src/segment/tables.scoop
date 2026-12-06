@@ -1,0 +1,64 @@
+// Fixed ICU4X 2.4 / Unicode 18 V2 symbols and state machines.
+package scoop.charset
+
+import scoop.compiler.includeBytes
+
+internal enum DictionaryScript {
+    Myanmar, Cj, Khmer, Lao, Thai
+}
+
+internal struct BreakSymbol(val symbol: Int, val script: DictionaryScript?)
+
+internal struct BreakRules(
+    val properties: Array<Byte>,
+    val states: Array<Byte>,
+    val transitions: Array<Byte>
+)
+
+private const val graphemeProperties: Array<Byte> = includeBytes(
+    "../data/segmenter/grapheme-properties.bin"
+)
+
+private const val graphemeStates: Array<Byte> = includeBytes(
+    "../data/segmenter/grapheme-states.bin"
+)
+
+private const val graphemeTransitions: Array<Byte> = includeBytes(
+    "../data/segmenter/grapheme-transitions.bin"
+)
+
+private const val wordProperties: Array<Byte> = includeBytes(
+    "../data/segmenter/word-properties.bin"
+)
+
+private const val wordStates: Array<Byte> = includeBytes("../data/segmenter/word-states.bin")
+
+private const val wordTransitions: Array<Byte> = includeBytes(
+    "../data/segmenter/word-transitions.bin"
+)
+
+internal fun graphemeRules(): BreakRules = BreakRules(
+    graphemeProperties,
+    graphemeStates,
+    graphemeTransitions
+)
+
+internal fun wordRules(): BreakRules = BreakRules(wordProperties, wordStates, wordTransitions)
+
+internal inline fun breakSymbol(rules: BreakRules, character: Char): BreakSymbol {
+    val code = character.code
+    val directory = (code shr 8L).toLong() * 2L
+    val page = (rules.properties[directory].toInt() and 255) or
+        ((rules.properties[directory + 1L].toInt() and 255) shl 8L)
+    val offset = 8704L + page.toLong() * 512L + (code and 255).toLong() * 2L
+    val script = when (rules.properties[offset + 1L].toInt() and 255) {
+        case 0 -> None
+        case 1 -> Some(DictionaryScript.Myanmar)
+        case 2 -> Some(DictionaryScript.Cj)
+        case 3 -> Some(DictionaryScript.Khmer)
+        case 4 -> Some(DictionaryScript.Lao)
+        case 5 -> Some(DictionaryScript.Thai)
+        else -> throw IllegalStateException(Some("invalid dictionary script symbol"))
+    }
+    return BreakSymbol(rules.properties[offset].toInt() and 255, script)
+}

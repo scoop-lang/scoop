@@ -2,7 +2,6 @@ package scoop.idna
 
 import scoop.test.*
 import scoop.text.contains
-import scoop.platform.system.*
 
 @Test
 private class IdnaDomainTests {
@@ -17,16 +16,12 @@ private class IdnaDomainTests {
         checkName("XN--BCHER-KVA.example", "xn--bcher-kva.example", "bücher.example")
         assertEquals("xn--fa-hia", Idna.labelToAscii("faß"))
         assertEquals("faß", Idna.labelToUnicode("xn--fa-hia"))
-        if (operatingSystem == OperatingSystem.Darwin) {
-            assertTrue(Idna.backendVersion.contains("Apple ICU"))
-            assertTrue(Idna.unicodeVersion.charLength > 0L)
-        } else {
-            assertEquals("17.0.0", Idna.unicodeVersion)
-        }
+        assertTrue(Idna.backendVersion.contains("Scoop"))
+        assertEquals("18.0.0", Idna.unicodeVersion)
     }
 
     @Test
-    fun `validated names retain both representations after native cleanup`() {
+    fun `validated names retain both Scoop representations through GC`() {
         val name = Idna.parse("BÜCHER。example.")
         gcCollect()
         assertEquals("xn--bcher-kva.example.", name.ascii)
@@ -40,7 +35,22 @@ private class IdnaDomainTests {
 
     @Test
     fun `STD3-disallowed characters are rejected instead of deleted`() {
-        for (input in ["a_b", "a/b", "a＠b", "a＿b", "a b", "a@b", "a:b", "a\u{0000}b", "a\tb", "a\u{007f}b"]) {
+        for (
+            input in [
+                "a_b",
+                "a/b",
+                "=",
+                "a=b",
+                "a＠b",
+                "a＿b",
+                "a b",
+                "a@b",
+                "a:b",
+                "a\u{0000}b",
+                "a\tb",
+                "a\u{007f}b"
+            ]
+        ) {
             assertFailsWith<IdnaException> { Idna.toAscii(input) }
             assertTrue(Idna.toAsciiOrNone(input) == None)
             assertTrue(Idna.toUnicodeOrNone(input) == None)
@@ -60,13 +70,13 @@ private class IdnaDomainTests {
         }
         for (input in ["a\u{200d}b.test"]) {
             val error = assertFailsWith<IdnaException> { Idna.toAscii(input) }
-            assertTrue(error.kind == IdnaFailureKind.InvalidLabel)
+            assertTrue(error.kind == IdnaFailureKind.Context)
             assertTrue(error.code == None)
-            assertTrue(error.labelIndex == None)
+            assertEquals(0L, error.labelIndex!!)
             assertTrue(Idna.toUnicodeOrNone(input) == None)
         }
         val bidi = assertFailsWith<IdnaException> { Idna.toAscii("אa.test") }
-        assertTrue(bidi.kind == IdnaFailureKind.InvalidLabel)
+        assertTrue(bidi.kind == IdnaFailureKind.Bidi)
         assertEquals("क्\u{200d}ष.test", Idna.toUnicode(Idna.toAscii("क्\u{200d}ष.test")))
         assertEquals("カ・ナ.test", Idna.toUnicode(Idna.toAscii("カ・ナ.test")))
     }
@@ -75,7 +85,21 @@ private class IdnaDomainTests {
     fun `root empty labels bad A-labels and single-label separators`() {
         assertEquals(".", Idna.toAscii("。"))
         assertEquals(".", Idna.toUnicode("."))
-        for (input in ["", "..", ".a", "a..b", "a.b..", "-a", "a-", "ab--cd", "xn--", "xn--a", "xn--abc-"]) {
+        for (
+            input in [
+                "",
+                "..",
+                ".a",
+                "a..b",
+                "a.b..",
+                "-a",
+                "a-",
+                "ab--cd",
+                "xn--",
+                "xn--a",
+                "xn--abc-"
+            ]
+        ) {
             assertTrue(Idna.toAsciiOrNone(input) == None)
             assertTrue(Idna.toUnicodeOrNone(input) == None)
         }
@@ -91,7 +115,9 @@ private class IdnaDomainTests {
         assertEquals(label, Idna.labelToAscii(label))
         assertFailsWith<IdnaException> { Idna.labelToAscii(letters(64L)) }
         var accented = ""
-        for (_ in 0..<57) { accented += "é" }
+        for (_ in 0..<57) {
+            accented += "é"
+        }
         assertEquals("xn--9ca" + letters(56L), Idna.labelToAscii(accented))
         val tooLongLabel = accented + "é"
         val labelError = assertFailsWith<IdnaException> { Idna.labelToAscii(tooLongLabel) }
@@ -108,9 +134,21 @@ private class IdnaDomainTests {
     @Test
     fun `Bidi constraints apply across labels including decoded A-labels`() {
         assertEquals("123.example", Idna.toAscii("123.example"))
-        for (input in ["0a.א", "123.xn--4db", "àˇ.א", "xn--0ca88g.xn--4db", "א0٠א", "א7٧ת", "א-\u{0300}.test", "ا١۱.test"]) {
+        for (
+            input in [
+                "0a.א",
+                "123.xn--4db",
+                "àˇ.א",
+                "xn--0ca88g.xn--4db",
+                "א0٠א",
+                "א7٧ת",
+                "א-\u{0300}.test",
+                "ا١۱.test"
+            ]
+        ) {
             val error = assertFailsWith<IdnaException> { Idna.toAscii(input) }
-            assertTrue(error.kind == IdnaFailureKind.InvalidLabel)
+            assertTrue(error.kind == IdnaFailureKind.Bidi)
+            assertTrue(error.labelIndex != None)
             assertTrue(Idna.toUnicodeOrNone(input) == None)
         }
         checkName("א0א.example", "xn--0-zhcb.example", "א0א.example")

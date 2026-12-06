@@ -1,0 +1,19 @@
+package scoop.benchmark.text
+
+import scoop.charset.unicodeCasefold
+import scoop.charset.normalizeNfc
+
+fun main() {
+    val text = makeText("Straße K É é ΑΣ́ İ 가\n", 128L)
+    val iterations = 512L
+    val expected = normalizeNfc(unicodeCasefold(text)).byteLength * iterations
+    beginMeasurement()
+    var checksum = 0L
+    var index = 0L
+    while (index < iterations) {
+        checksum += normalizeNfc(unicodeCasefold(text)).byteLength
+        index += 1L
+    }
+    if (checksum != expected) throw IllegalStateException()
+    endMeasurement(iterations, text.byteLength, checksum)
+}

@@ -1,0 +1,12 @@
+// Generated logical byte offsets into the fixed width table.
+package scoop.charset
+
+internal const val WIDTH_ROOT_OFFSET: Long = 0L
+
+internal const val WIDTH_ROOT_CJK_OFFSET: Long = 256L
+
+internal const val WIDTH_MIDDLE_OFFSET: Long = 512L
+
+internal const val WIDTH_LEAVES_OFFSET: Long = 1792L
+
+internal const val WIDTH_PROPERTIES_OFFSET: Long = 7808L

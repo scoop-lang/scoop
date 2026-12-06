@@ -33,7 +33,7 @@ Scoop 仓库继续负责依赖维护、编译、目标资源、发行组件和 m
 具体归属：
 
 - `src/<Cone>/` 整体保留自有代码和资源，含 Cone 内的 native 胶水；不会只按 `.scoop` 扩展名筛选。
-- `native/text_backend/` 的 Scoop Rust 适配代码和自有头放入 sources；其 encoding_rs、ICU4X 等依赖源码放入 vendor。
+- 文本算法的普通 Scoop Cone 和生成静态表随 `src/` 放入 sources；采用的 Unicode／WHATWG 数据及 ICU4X／Punycode／列宽参考源码放入 `vendor/text_backend`。旧 Rust 包装和 C 头已退出，见[迁移设计](../text-backend/DESIGN.md)。
 - LLVM、Skia、OpenSSL 等上游源码及对上游应用的补丁归 vendor。现有 `llvm-sources` 合入 vendor；包括从 `scripts/patches/` 组装的 LLDB 补丁。
 - 第一阶段公开 Scoop FFI 头仍随默认 sources 安装。未来允许省略 sources 时，先将应用编译必需的公开头移入必装组件。
 - 二进制库所需随附许可归对应 bin／base／GUI／iOS／native 组件；vendor 另带其上游源码许可，普通安装不靠下载 vendor 获得二进制发行的必要通知。

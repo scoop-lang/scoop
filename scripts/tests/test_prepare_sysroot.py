@@ -31,6 +31,7 @@ class SysrootSelectionTests(unittest.TestCase):
                 "scoop.core",
                 "scoop.std",
                 "scoop.test",
+                "scoop.text.backend",
                 "scoop.platform",
                 "scoop.concurrent",
                 "scoop.asyncio",

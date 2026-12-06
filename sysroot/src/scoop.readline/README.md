@@ -4,9 +4,10 @@ Line editing ported from [rustyline 19.0.0](https://github.com/kkawakam/rustylin
 with Darwin, Linux and Windows console support.
 The MIT license is retained in [LICENSE-rustyline](LICENSE-rustyline).
 Line editing uses the terminal library, platform file locks and Unicode operations
-from scoop.charset. On macOS, Core Foundation and the system ICU provide those
-operations. Other targets use ICU4X. All targets use unicode-width for scalar
-widths. Applications consume the text archive prepared with the sysroot. SQLite history is outside this port.
+from scoop.charset. NFC, classification, case mapping, segmentation and terminal widths use ordinary
+Scoop implementations with fixed Unicode 18.0.0 data. Segmentation uses the ICU4X 2.4
+rules and dictionaries; terminal widths use the unicode-width 0.2.3 sequence rules.
+Applications consume the prepared sysroot libraries. SQLite history is outside this port.
 
 Windows filename completion preserves drive and UNC path separators and quotes
 names containing spaces. Interactive tests use real ConPTY sessions and check
@@ -83,7 +84,9 @@ all six PTY child cases. The child cases are marked ignored in the ordinary test
 list and launched by their parents. The musl PTY helper initializes termios before
 comparing restored state; its four affected cases pass after that fix.
 
-Unicode operations now use the shared Rust text backend through `scoop.charset`.
+Unicode operations use `scoop.charset`, whose NFC, classification and case mapping
+are implemented in Scoop; its remaining backend migration is tracked in the text
+backend implementation notes.
 API documentation checks pass. No fixtures, dedicated lower-layer gap tests or
 upstream Unicode compatibility/completeness tests are added. Raw logs remain
 outside the repository.

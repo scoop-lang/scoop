@@ -1,0 +1,18 @@
+package scoop.benchmark.text
+
+import scoop.charset.unicodeTextWidth
+
+fun main() {
+    val text = makeText("Scoop 中文 é 👨‍👩‍👧‍👦 🇨🇳 1️⃣ 👩🏽‍💻 ", 64L)
+    val iterations = 4096L
+    val expected = unicodeTextWidth(text) * iterations
+    beginMeasurement()
+    var checksum = 0L
+    var index = 0L
+    while (index < iterations) {
+        checksum += unicodeTextWidth(text)
+        index += 1L
+    }
+    if (checksum != expected) throw IllegalStateException()
+    endMeasurement(iterations, text.byteLength, checksum)
+}

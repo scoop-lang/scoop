@@ -1,0 +1,257 @@
+package scoop.charset
+
+import scoop.bytes.ByteOrder
+
+private enum ConversionPhase {
+    Header(val bytes: CodecBytes), Streaming(val decoder: Decoder, val ending: Boolean),
+    Flushing, Finished, Failed, Closed
+}
+
+private enum PendingUnit {
+    Empty, One(val character: Char, val origin: Long), Pair(
+        val first: Char,
+        val second: Char,
+        val origin: Long
+    )
+}
+
+internal class ConversionEngine internal constructor(
+    private val source: Charset,
+    destination: Charset,
+    private val options: CharsetTranscodeOptions
+) {
+    private var phase: ConversionPhase = ConversionPhase.Header(CodecBytes())
+    private var encoder: Encoder = newEncoder(
+        destination.encoding,
+        options.encode.byteOrder ?: ByteOrder.BigEndian
+    )
+    private var pendingBytes: CodecBytes = if (options.encode.emitBom)
+        encoderBom(destination.encoding, options.encode.byteOrder ?: ByteOrder.BigEndian)
+    else
+        CodecBytes()
+    private var pendingUnit: PendingUnit = PendingUnit.Empty
+    private var replay: ReplayBytes = ReplayBytes()
+    private var totalRead: Long = 0L
+    private var origin: Long = 0L
+
+    internal fun requireOpen() {
+        when (phase) {
+            case Closed -> throw IllegalStateException(Some("transcoder is closed or failed"))
+            case Failed -> throw IllegalStateException(Some("transcoder is closed or failed"))
+            else -> return
+        }
+    }
+
+    private fun replaceDecoder(decoder: Decoder) {
+        phase = when (phase) {
+            case Streaming(_, val ending) -> ConversionPhase.Streaming(decoder, ending)
+            else -> ConversionPhase.Streaming(decoder, false)
+        }
+    }
+
+    private fun takeScalar(): (Char, Long)? = when (pendingUnit) {
+        case Empty -> None
+
+        case One(val character, val at) -> {
+            pendingUnit = PendingUnit.Empty
+            Some((character, at))
+        }
+
+        case Pair(val first, val second, val at) -> {
+            pendingUnit = PendingUnit.One(second, at)
+            Some((first, at))
+        }
+    }
+
+    private fun fail(
+        consumed: Long,
+        produced: Long,
+        kind: CharsetFailureKind,
+        at: Long
+    ): ConversionStep {
+        phase = ConversionPhase.Failed
+        pendingUnit = PendingUnit.Empty
+        pendingBytes = CodecBytes()
+        replay = ReplayBytes()
+        return ConversionStep.Failed(consumed, produced, kind, at)
+    }
+
+    @Unsafe
+    internal fun process(
+        input: Ptr<Byte>?,
+        inputSize: Long,
+        output: Ptr<Byte>?,
+        outputSize: Long,
+        endInput: Boolean
+    ): ConversionStep {
+        requireOpen()
+        if (phase == ConversionPhase.Finished)
+            return ConversionStep.Advanced(CharsetStep(0L, 0L, CharsetState.Finished))
+        var consumed = 0L
+        var produced = 0L
+        while (true) {
+            while (pendingBytes.size > 0 && produced < outputSize) {
+                output!!.store(produced, pendingBytes.first())
+                produced += 1L
+                pendingBytes = pendingBytes.dropFirst()
+            }
+            if (produced == outputSize)
+                return ConversionStep
+                    .Advanced(CharsetStep(consumed, produced, CharsetState.NeedOutput))
+            when (takeScalar()) {
+                case Some(val item) -> {
+                    val(character, at) = item
+                    when (encodeScalar(encoder, character)) {
+                        case Output(val next, val bytes) -> {
+                            encoder = next;
+                            pendingBytes = bytes
+                        }
+
+                        case Unmappable(val next, val prefix) -> {
+                            encoder = next
+                            if (options.unmappableOutput == CharsetErrorAction.Strict)
+                                return fail(
+                                    consumed,
+                                    produced,
+                                    CharsetFailureKind.UnmappableCharacter,
+                                    at
+                                )
+                            when (encodeScalar(encoder, '?')) {
+                                case Output(val replacement, val bytes) -> {
+                                    encoder = replacement;
+                                    pendingBytes = prefix.followedBy(bytes)
+                                }
+
+                                case Unmappable(_, _) ->
+                                    throw IllegalStateException(
+                                        Some("charset cannot encode its replacement character")
+                                    )
+                            }
+                        }
+                    }
+                }
+
+                case None ->
+                    when (phase) {
+                        case Header(val bytes) -> {
+                            when (resolveHeader(
+                                source.encoding,
+                                options.decode,
+                                bytes,
+                                endInput && consumed == inputSize
+                            )
+                            ) {
+                                case NeedByte -> {
+                                    if (consumed == inputSize)
+                                        return ConversionStep
+                                            .Advanced(
+                                                CharsetStep(
+                                                    consumed,
+                                                    produced,
+                                                    CharsetState.NeedInput
+                                                )
+                                            )
+                                    phase = ConversionPhase
+                                        .Header(
+                                            bytes.append(input!!.load(consumed).toInt() and 255)
+                                        )
+                                    consumed += 1L
+                                    totalRead += 1L
+                                }
+
+                                case Ready(val decoder, val buffered, val at) -> {
+                                    phase = ConversionPhase.Streaming(decoder, false);
+                                    replay = buffered;
+                                    origin = at
+                                }
+
+                                case Error(val kind) -> return fail(consumed, produced, kind, 0L)
+                            }
+                        }
+
+                        case Streaming(val decoder, _) -> {
+                            val byte = if (replay.bytes.size > 0) {
+                                val current = CodecInput(
+                                    replay.bytes.first().toInt() and 255,
+                                    replay.offset
+                                )
+                                replay = ReplayBytes(replay.bytes.dropFirst(), replay.offset + 1L)
+                                current
+                            } else if (consumed < inputSize) {
+                                val current = CodecInput(
+                                    input!!.load(consumed).toInt() and 255,
+                                    totalRead
+                                )
+                                consumed += 1L
+                                totalRead += 1L
+                                current
+                            } else {
+                                if (!endInput)
+                                    return ConversionStep
+                                        .Advanced(
+                                            CharsetStep(consumed, produced, CharsetState.NeedInput)
+                                        )
+                                phase = ConversionPhase.Streaming(decoder, true)
+                                CodecInput(-1, totalRead)
+                            }
+                            when (decodeByte(decoder, byte)) {
+                                case More(val next) -> replaceDecoder(next)
+
+                                case Output(val next, val unit, val nextOrigin) -> {
+                                    replaceDecoder(next)
+                                    pendingUnit = when (unit) {
+                                        case Scalar(val character) ->
+                                            PendingUnit.One(character, origin)
+                                        case Pair(val first, val second) ->
+                                            PendingUnit.Pair(first, second, origin)
+                                    }
+                                    origin = nextOrigin
+                                }
+
+                                case Error(val next, val kind, val restored, val nextOrigin) -> {
+                                    if (options.malformedInput == CharsetErrorAction.Strict)
+                                        return fail(consumed, produced, kind, origin)
+                                    replaceDecoder(next)
+                                    if (restored.bytes.size > 0)
+                                        replay = ReplayBytes(
+                                            restored.bytes.followedBy(replay.bytes),
+                                            restored.offset
+                                        )
+                                    pendingUnit = PendingUnit.One('\u{FFFD}', origin)
+                                    origin = nextOrigin
+                                }
+
+                                case End -> {
+                                    val(next, bytes) = finishEncoder(encoder)
+                                    encoder = next
+                                    pendingBytes = bytes
+                                    phase = ConversionPhase.Flushing
+                                }
+                            }
+                        }
+
+                        case Flushing -> {
+                            phase = ConversionPhase.Finished;
+                            return ConversionStep
+                                .Advanced(CharsetStep(consumed, produced, CharsetState.Finished))
+                        }
+
+                        case Finished ->
+                            return ConversionStep
+                                .Advanced(CharsetStep(consumed, produced, CharsetState.Finished))
+                        case Closed ->
+                            throw IllegalStateException(Some("transcoder is closed or failed"))
+                        case Failed ->
+                            throw IllegalStateException(Some("transcoder is closed or failed"))
+                    }
+            }
+        }
+    }
+
+    internal fun close() {
+        phase = ConversionPhase.Closed
+        pendingUnit = PendingUnit.Empty
+        pendingBytes = CodecBytes()
+        replay = ReplayBytes()
+    }
+}

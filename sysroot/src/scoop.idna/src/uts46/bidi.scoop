@@ -1,0 +1,65 @@
+package scoop.idna
+
+import scoop.text.backend.UnicodeBidiClass
+
+private fun allowedBidi(direction: UnicodeBidiClass, rtl: Boolean): Boolean {
+    val common = direction ==
+        UnicodeBidiClass.EuropeanNumber ||
+        direction ==
+        UnicodeBidiClass.EuropeanSeparator ||
+        direction ==
+        UnicodeBidiClass.CommonSeparator ||
+        direction ==
+        UnicodeBidiClass.EuropeanTerminator ||
+        direction ==
+        UnicodeBidiClass.OtherNeutral ||
+        direction ==
+        UnicodeBidiClass.BoundaryNeutral ||
+        direction ==
+        UnicodeBidiClass.NonspacingMark
+    return common ||
+        (
+            if (rtl)
+                direction ==
+                    UnicodeBidiClass.RightToLeft ||
+                    direction ==
+                    UnicodeBidiClass.ArabicLetter ||
+                    direction ==
+                    UnicodeBidiClass.ArabicNumber
+            else
+                direction == UnicodeBidiClass.LeftToRight
+        )
+}
+
+internal fun checkIdnaBidi(label: IdnaLabel, operation: String, index: Long) {
+    val first = label.scalars[0L].bidi
+    val rtl = first == UnicodeBidiClass.RightToLeft || first == UnicodeBidiClass.ArabicLetter
+    if (!rtl && first != UnicodeBidiClass.LeftToRight)
+        failIdna(IdnaFailureKind.Bidi, operation, index, "invalid Bidi initial direction")
+    var european = false
+    var arabic = false
+    for (scalar in label.scalars) {
+        if (!allowedBidi(scalar.bidi, rtl))
+            failIdna(IdnaFailureKind.Bidi, operation, index, "invalid Bidi class in label")
+        if (scalar.bidi == UnicodeBidiClass.EuropeanNumber) european = true
+        if (scalar.bidi == UnicodeBidiClass.ArabicNumber) arabic = true
+    }
+    if (rtl && european && arabic)
+        failIdna(IdnaFailureKind.Bidi, operation, index, "Bidi label mixes EN and AN")
+    var last = label.scalars.size - 1L
+    while (last > 0L && label.scalars[last].bidi == UnicodeBidiClass.NonspacingMark)
+        last -= 1L
+    val ending = label.scalars[last].bidi
+    val valid = if (rtl)
+        ending ==
+            UnicodeBidiClass.RightToLeft ||
+            ending ==
+            UnicodeBidiClass.ArabicLetter ||
+            ending ==
+            UnicodeBidiClass.EuropeanNumber ||
+            ending ==
+            UnicodeBidiClass.ArabicNumber
+    else
+        ending == UnicodeBidiClass.LeftToRight || ending == UnicodeBidiClass.EuropeanNumber
+    if (!valid) failIdna(IdnaFailureKind.Bidi, operation, index, "invalid Bidi final direction")
+}

@@ -1,0 +1,52 @@
+package scoop.text.backend
+
+import scoop.compiler.includeStr
+import scoop.test.*
+import scoop.text.*
+
+private fun unicodeHexSequence(text: String): String {
+    val characters = ArrayList<Char>()
+    for (word in text.trim().split(' ')) {
+        if (word.byteLength != 0L) characters.add(word.toInt(16).toChar())
+    }
+    return String.fromChars(characters)
+}
+
+@Test
+private class UnicodeConformanceTests {
+    @Test
+    fun `Unicode 18 NFC satisfies the official normalization relations`() {
+        var count = 0L
+        for (line in includeStr("data/NormalizationTest.txt").lineSequence()) {
+            val content = line.split('#')[0L].trim()
+            if (content.byteLength == 0L || content.getCharAt(0L) == '@') continue
+            val fields = content.split(';')
+            val values = Array<String>(5L) { index -> unicodeHexSequence(fields[index]) }
+            assertEquals(values[1L], normalizeNfc(values[0L]))
+            assertEquals(values[1L], normalizeNfc(values[1L]))
+            assertEquals(values[1L], normalizeNfc(values[2L]))
+            assertEquals(values[3L], normalizeNfc(values[3L]))
+            assertEquals(values[3L], normalizeNfc(values[4L]))
+            count += 1L
+        }
+        assertTrue(count > 10000L)
+    }
+
+    @Test
+    fun `Unicode 18 full folding matches all common and full mapping records`() {
+        var count = 0L
+        for (line in includeStr("data/CaseFolding.txt").lineSequence()) {
+            val content = line.split('#')[0L].trim()
+            if (content.byteLength == 0L) continue
+            val fields = content.split(';')
+            val status = fields[1L].trim()
+            if (status != "C" && status != "F") continue
+            val input = unicodeHexSequence(fields[0L])
+            val expected = unicodeHexSequence(fields[2L])
+            assertEquals(expected, fullCasefold(input))
+            assertEquals(expected, fullCasefold(expected))
+            count += 1L
+        }
+        assertTrue(count > 1000L)
+    }
+}

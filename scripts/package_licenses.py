@@ -5,7 +5,6 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from build_rust_text import NOTICE_DIRECTORY
 from build_skia import DISTRIBUTION_TARGETS as SKIA_TARGETS
 from package_sources import BASE_GROUPS, HMOS_SKIA, WINDOWS_SKIA, base_vendor
 from prepare_gtk import NOTICE_DIRECTORY as GTK_NOTICE_DIRECTORY
@@ -168,14 +167,21 @@ def collect_llvm(root, source, host, native, python_license=None):
     collector.finish()
 
 
-def collect_text_packages(collector, vendor):
-    for package in json.loads((vendor / "packages.json").read_text()):
-        name = package["name"] + "-" + package["version"]
-        collector.add(
-            "text-" + name,
-            package["license"],
-            license_files(vendor / "licenses" / name),
-        )
+TEXT_COMPONENTS = (
+    ("Unicode-18.0.0", "unicode"),
+    ("WHATWG-Encoding", "encoding"),
+    ("Punycode-idna-1.1.0", "punycode"),
+    ("ICU4X-Segmenter-2.4.0", "segmenter"),
+    ("ICU4X-Segmenter-Data-2.4.0", "segmenter/data"),
+    ("ICU4X-Collections-2.4.0", "segmenter/collections"),
+    ("ZeroTrie-0.2.5", "segmenter/zerotrie"),
+    ("unicode-width-0.2.3", "width"),
+    ("UTS46-18.0.0", "idna"),
+)
+
+
+def text_license_sources(vendor):
+    return [(name, license_files(vendor / directory)) for name, directory in TEXT_COMPONENTS]
 
 
 def collect_base_libraries(root, sysroot, target, *, source=None):
@@ -187,11 +193,11 @@ def collect_base_libraries(root, sysroot, target, *, source=None):
             directory = source / "vendor" / name
             if name == "liburing":
                 directory /= "2.15"
-            collector.add(name, "See included documents", license_files(directory))
             if name == "text_backend":
-                collect_text_packages(collector, directory)
-    notices = sysroot / "lib" / target / NOTICE_DIRECTORY
-    collector.add("Rust-std-" + target, "See included documents", sorted(notices.iterdir()))
+                for component, paths in text_license_sources(directory):
+                    collector.add(component, "See included documents", paths)
+            else:
+                collector.add(name, "See included documents", license_files(directory))
     if TARGETS[target]["os"] in ("linux", "windows"):
         collector.add(
             "libunwind",

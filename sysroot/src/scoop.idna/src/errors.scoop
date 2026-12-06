@@ -5,8 +5,7 @@ package scoop.idna
  */
 public enum IdnaFailureKind {
     /**
-     * The input fails label structure or UTS #46 validity checks. The backend may
-     * not distinguish A-label, contextual, or bidirectional failures.
+     * The input fails label structure or UTS #46 validity checks.
      */
     InvalidLabel,
     /**
@@ -32,7 +31,8 @@ public enum IdnaFailureKind {
     /**
      * The native backend could not complete the conversion.
      */
-    Backend }
+    Backend
+}
 
 /**
  * A domain conversion failure with an operation name and structured failure kind. Optional backend
@@ -60,10 +60,3 @@ public class IdnaException public constructor(
      */
     public val labelIndex: Long? = None
 ) : Exception(Some(operation + ": " + detail))
-
-internal fun failureKind(code: Int): IdnaFailureKind = when (code) {
-    -1004 -> IdnaFailureKind.NameTooLong
-    -1003 -> IdnaFailureKind.Disallowed
-    -1000, -1001, -1005, -1006 -> IdnaFailureKind.InvalidLabel
-    else -> IdnaFailureKind.Backend
-}

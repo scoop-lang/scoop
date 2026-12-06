@@ -1,5 +1,4 @@
 #include "window.h"
-#include <scoop_text_backend.h>
 
 bool sw_utf8_boundary(const uint8_t *text, size_t length, size_t offset) {
   return offset <= length &&
@@ -243,24 +242,4 @@ int64_t scoop_window_publish_text_caret(SWWindow *window, int64_t connection,
   if (available)
     return scoop_window_ime_caret(window, x, y, width, height);
   return scoop_window_clear_ime_caret(window);
-}
-
-int32_t scoop_window_shortcut_equal(const uint8_t *left, int64_t left_size,
-                                    const uint8_t *right, int64_t right_size) {
-  scoop_text_result a = scoop_charset_case(left, left_size, 2);
-  scoop_text_result b = scoop_charset_case(right, right_size, 2);
-  scoop_text_result na = {0}, nb = {0};
-  int result = -1;
-  if (!a.code && !b.code) {
-    na = scoop_charset_normalize_nfc(a.data, a.size);
-    nb = scoop_charset_normalize_nfc(b.data, b.size);
-    if (!na.code && !nb.code)
-      result = na.size == nb.size &&
-               (!na.size || !memcmp(na.data, nb.data, na.size));
-  }
-  scoop_unicode_free(a.data, a.size);
-  scoop_unicode_free(b.data, b.size);
-  scoop_unicode_free(na.data, na.size);
-  scoop_unicode_free(nb.data, nb.size);
-  return result;
 }

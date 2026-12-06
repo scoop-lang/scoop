@@ -1,0 +1,29 @@
+package scoop.benchmark.text
+
+internal fun makeText(unit: String, repetitions: Long): String {
+    val result = StringBuilder()
+    var index = 0L
+    while (index < repetitions) {
+        result.append(unit)
+        index += 1L
+    }
+    return result.toString()
+}
+
+internal fun beginMeasurement() {
+    @Unsafe {
+        nativeBegin()
+    }
+}
+
+internal fun endMeasurement(iterations: Long, inputBytes: Long, checksum: Long) {
+    @Unsafe {
+        nativeEnd(iterations, inputBytes, checksum)
+    }
+}
+
+@Extern(name = "scoop_text_bench_begin")
+private fun nativeBegin()
+
+@Extern(name = "scoop_text_bench_end")
+private fun nativeEnd(iterations: Long, inputBytes: Long, checksum: Long)

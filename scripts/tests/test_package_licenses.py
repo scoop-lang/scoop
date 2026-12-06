@@ -14,6 +14,25 @@ from package_sources import BASE_GROUPS, base_vendor
 
 
 class ComponentLicenseTests(unittest.TestCase):
+    def stage_text_licenses(self, sysroot):
+        text = sysroot / "vendor/text_backend"
+        for directory in (
+            "unicode",
+            "encoding",
+            "punycode",
+            "segmenter",
+            "segmenter/data",
+            "segmenter/collections",
+            "segmenter/zerotrie",
+            "width",
+            "idna",
+        ):
+            source = text / directory
+            source.mkdir(parents=True, exist_ok=True)
+            (source / "LICENSE").write_text(f"{directory} license")
+        (text / "punycode/LICENSE-MIT").write_text("Punycode MIT license")
+        (text / "width/COPYRIGHT").write_text("Unicode width notice")
+
     def test_bin_licenses_keep_shared_feature_dependencies_without_dev_crates(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -131,13 +150,7 @@ class ComponentLicenseTests(unittest.TestCase):
             uring = sysroot / "vendor/liburing/2.15"
             uring.mkdir(parents=True)
             (uring / "COPYING").write_text("liburing license")
-            backend = sysroot / "vendor/text_backend"
-            (backend / "licenses/encoding_rs-1.0.0").mkdir(parents=True)
-            (backend / "licenses/encoding_rs-1.0.0/COPYRIGHT").write_text("encoding_rs license")
-            (backend / "LICENSE").write_text("text backend license")
-            (backend / "packages.json").write_text(
-                json.dumps([{"name": "encoding_rs", "version": "1.0.0", "license": "MIT"}])
-            )
+            self.stage_text_licenses(sysroot)
             installation = root / "installation"
             target = "x86_64-unknown-linux-gnu"
             for group in base_vendor(target):
@@ -146,14 +159,14 @@ class ComponentLicenseTests(unittest.TestCase):
             unwind = sysroot / "lib" / target / "unwind/share/libunwind/LICENSE.TXT"
             unwind.parent.mkdir(parents=True)
             unwind.touch()
-            notices = sysroot / "lib" / target / "rust-std"
-            notices.mkdir(parents=True)
-            (notices / "COPYRIGHT-library.txt").write_text("Rust license")
             package_licenses.collect_base_libraries(installation, sysroot, target)
             base = installation / f"share/licenses/lib-base-{target}"
             self.assertEqual((base / "liburing/COPYING").read_text(), "liburing license")
+            self.assertEqual((base / "WHATWG-Encoding/LICENSE").read_text(), "encoding license")
+            self.assertEqual((base / "Unicode-18.0.0/LICENSE").read_text(), "unicode license")
             self.assertEqual(
-                (base / "text-encoding_rs-1.0.0/COPYRIGHT").read_text(), "encoding_rs license"
+                (base / "ICU4X-Segmenter-Data-2.4.0/LICENSE").read_text(),
+                "segmenter/data license",
             )
 
     def test_llvm_licenses_include_python_and_collected_gcc_runtime(self):
@@ -179,7 +192,7 @@ class ComponentLicenseTests(unittest.TestCase):
             self.assertIn("| LLVM | Apache-2.0 WITH LLVM-exception |", table)
             self.assertIn("| GCC-runtime | GPL with GCC Runtime Library Exception |", table)
 
-    def test_library_licenses_cover_rust_standard_library(self):
+    def test_text_licenses_cover_adopted_sources_without_target_rust_standard_library(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             target = "aarch64-apple-darwin"
@@ -189,15 +202,20 @@ class ComponentLicenseTests(unittest.TestCase):
             for group in base_vendor(target):
                 for name in BASE_GROUPS.get(group, ()):
                     (root / "sysroot/vendor" / name).mkdir(parents=True)
-            (root / "sysroot/vendor/text_backend/packages.json").write_text("[]")
+            self.stage_text_licenses(root / "sysroot")
             installation = root / "installation"
             package_licenses.collect_base_libraries(installation, root / "sysroot", target)
             licenses = installation / f"share/licenses/lib-base-{target}"
             self.assertEqual(
-                (licenses / f"Rust-std-{target}/COPYRIGHT-library.txt").read_text(),
-                "Rust license",
+                (licenses / "Punycode-idna-1.1.0/LICENSE-MIT").read_text(),
+                "Punycode MIT license",
             )
-            self.assertIn(f"| Rust-std-{target} |", (licenses / "README.md").read_text())
+            self.assertEqual(
+                (licenses / "unicode-width-0.2.3/COPYRIGHT").read_text(),
+                "Unicode width notice",
+            )
+            self.assertFalse((licenses / f"Rust-std-{target}").exists())
+            self.assertNotIn("Rust-std", (licenses / "README.md").read_text())
 
     def test_linux_gui_licenses_follow_the_gui_package(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -212,7 +230,6 @@ class ComponentLicenseTests(unittest.TestCase):
             (icons / "LICENSE").write_text("Lucide ISC and MIT license")
             library = root / "sysroot/lib" / target
             for relative, content in (
-                ("rust-std/COPYRIGHT-library.txt", "Rust license"),
                 ("unwind/share/libunwind/LICENSE.TXT", "LLVM license"),
                 ("gtk-licenses/gtk4/COPYING", "GTK license"),
                 ("tray-licenses/libdbusmenu/COPYING", "dbusmenu license"),
@@ -225,7 +242,7 @@ class ComponentLicenseTests(unittest.TestCase):
                     if name == "liburing":
                         directory /= "2.15"
                     directory.mkdir(parents=True)
-            (root / "sysroot/vendor/text_backend/packages.json").write_text("[]")
+            self.stage_text_licenses(root / "sysroot")
             installation = root / "installation"
             package_licenses.collect_base_libraries(installation, root / "sysroot", target)
             package_licenses.collect_gui_libraries(installation, root / "sysroot", target)
