@@ -16,6 +16,22 @@ from build_llvm import VERSION
 
 
 class SourceComponentTests(unittest.TestCase):
+    def test_packaged_readme_relocates_repository_tooling_links(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            readme = root / "src/scoop.os.ios/README.md"
+            readme.parent.mkdir(parents=True)
+            guide = "tooling/scoop-ios/README.md"
+            readme.write_text(f"[iOS guide](../../../{guide})\n[App source](src/app.scoop)\n")
+
+            package_sources.relocate_markdown_links(root, "abc123+modified")
+
+            self.assertEqual(
+                readme.read_text(),
+                f"[iOS guide](https://github.com/scoop-lang/scoop/blob/abc123/{guide})\n"
+                "[App source](src/app.scoop)\n",
+            )
+
     def test_scoop_backends_replace_native_archives_in_base_resources(self):
         for target in ("aarch64-apple-darwin", "aarch64-unknown-linux-ohos"):
             files = package_libraries.library_files(
