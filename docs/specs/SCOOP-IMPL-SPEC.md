@@ -657,9 +657,11 @@ LIR metadata 保存完整 value/instance/element layout、Scoop/C ABI、scan、T
 
 Tagged enum 的 LLVM 存储使用目标布局规定的无符号 tag 类型。含字段变体保留 i64 tag；非空、全无字段的代数 enum 按最大声明序号选择 i8、i16、i32 或 i64，256 个变体仍用 i8，257 个变体用 i16。取逻辑 tag 时零扩展，比较、静态初值、调试信息、数组步长和调用 ABI 均使用真实存储宽度。托管引用独立存入 AS1 槽。按实际对齐用整数单元表示连续非引用空间，与 MaybeUninit 共用原始存储表示。静态初值按同一布局编码整数和引用重定位，未激活的槽与 padding 保持零。
 
-**Profiling 的 LLVM 边界。** 运行计数沿 [Profiling / PGO 设计](../profiling/DESIGN.md)分批实现；具体可用范围以[实施记录](../profiling/PROGRESS.md)为准。Codegen 将已确定的逻辑位置发射为 `llvm.instrprof.increment`，每个实际发射的 callable 持有自己的物理记录及计数布局。使用 LLVM 22.1 的 `InstrProfilingLoweringPass`，显式打开 `InstrProfOptions::Atomic`，不使用测试用全局命令行开关，不启用采样或 counter promotion。计数是 64 位原子更新，不创建托管根或 safepoint；记录与正文服从相同的 Strong/ODR 选择及死代码裁剪。布局 hash 只解释对应记录的 counter index，不替代 Scoop 的逻辑位置与正文匹配。反馈读取通过配套 LLVM 的 indexed InstrProf reader 取得 name、hash 和完整计数向量，保留零值；格式错误是输入错误，不解析 `llvm-profdata show` 的人类输出，也不把 Scoop 布局交给 LLVM 的 IR-PGO use pass。LLVM 读取适配仅由已依赖 LLVM 的编译器边界调用，HIR/MIR/LIR 数据 crate 不依赖该 reader。
+**Profiling 的 LLVM 边界。** 运行计数沿 [Profiling / PGO 设计](../profiling/DESIGN.md)分批实现；具体可用范围以[实施记录](../profiling/PROGRESS.md)为准。Codegen 将需要直接更新的计数位置发射为 `llvm.instrprof.increment`，每个实际发射的 callable 持有自己的物理记录及计数布局。使用 LLVM 22.1 的 `InstrProfilingLoweringPass`，显式打开 `InstrProfOptions::Atomic`，不使用测试用全局命令行开关，不启用采样或 counter promotion。计数是 64 位原子更新，不创建托管根或 safepoint；记录与正文服从相同的 Strong/ODR 选择及死代码裁剪。布局 hash 只解释对应记录的 counter index，不替代 Scoop 的逻辑位置与正文匹配。反馈读取通过配套 LLVM 的 indexed InstrProf reader 取得 name、hash 和完整计数向量，保留零值；格式错误是输入错误，不解析 `llvm-profdata show` 的人类输出，也不把 Scoop 布局交给 LLVM 的 IR-PGO use pass。LLVM 读取适配仅由已依赖 LLVM 的编译器边界调用，HIR/MIR/LIR 数据 crate 不依赖该 reader。
 
-**Profiling 的位置通道。** `scoop-profile` 保存各阶段共享的采集配置、逻辑位置、物理计数映射和已解码频次，不依赖 stage 实现或 LLVM。逻辑 callable 使用既有 `CallableBodyKey` 派生的正文身份；正文 fingerprint 覆盖优化前规范化 CFG、操作数、常量和 typed 引用，排除 arena 分配顺序、显示名称及源码坐标。位置按 entry、block、call 分类并在同一正文内编号。MIR 以显式无 GC 的计数标记携带位置，内联复制标记并记录来源；它们不计入语言操作成本。首次可选 suspend 内联之前保存并标记原正文，语义变换中新形成的 callable 在进入普通 MIR 优化前补齐自己的计划；编译期临时编号不得直接写入持久映射。未发射或无法维护的位置与已训练零计数分开，不能作为动态零值使用。LIR 接收完整的 typed 位置，Codegen 只决定同一实际机器正文中的物理 counter index，不重建上游逻辑身份。
+**Profiling 的位置通道。** `scoop-profile` 保存各阶段共享的采集配置、逻辑位置、物理计数映射和已解码频次，不依赖 stage 实现或 LLVM。逻辑 callable 使用既有 `CallableBodyKey` 派生的正文身份；正文 fingerprint 覆盖优化前规范化 CFG、操作数、常量和 typed 引用，排除 arena 分配顺序、显示名称及源码坐标。位置按 entry、block、call 和条件分支的真、假后继分类，在同一正文内编号。MIR 以显式无 GC 的计数标记携带位置，内联复制标记并记录来源；它们不计入语言操作成本。首次可选 suspend 内联之前保存并标记原正文，语义变换中新形成的 callable 在进入普通 MIR 优化前补齐自己的计划；编译期临时编号不得直接写入持久映射。未发射或无法维护的位置与已训练零计数分开，不能作为动态零值使用。LIR 接收完整的 typed 位置，Codegen 只决定同一实际机器正文中的物理 counter index，不重建上游逻辑身份。
+
+下一阶段的计数布局允许多个执行次数必然相同的逻辑位置共用一次物理更新，也允许用同一条件的到达次数减去一个后继次数还原另一后继。Generate 保存这些关系所需的物理槽和位置映射。reader 在同一实际记录与内联副本内还原逻辑计数，再进行汇总。保留的物理槽沿用 64 位原子更新。[训练插桩设计 §6.5](../profiling/DESIGN.md#65-减少训练热路径的计数更新)
 
 GC 代码生成模块集中实现分配、完整托管写操作、发布与 poll 的快／慢路径。字段与数组 store、含引用聚合复制、数组构造／拼接、clone 及原子引用写入必须把实际写入和对应屏障放在同一操作中；通用发射器交付实际地址、值、类型／scan、内存序和必要的 safepoint 数据，不单独拼接写后屏障。后续 LLVM 优化可按 2.19 合并完整有界内层中的等价 card store，仍须在下一次可能 GC 或发布前完成。批量构造／复制保留整段范围屏障，失败 CAS 不标脏，GC-free 写入不增加屏障。runtime 执行的 clone／boxing 等完整操作沿既有入口调用，内部写入遵守运行时规范 3.6。
 
@@ -2160,7 +2162,9 @@ release 可按 Cone 显式收集或消费剩余虚方法与接口调用的接收
 
 在热调用点，按已知实参特化可移植正文后，如果仍执行的除法或取余获得常量非零除数，内联选择可计入省去一次整数硬件除法的收益。商和余数共用该收益，代码增长仍按实际展开计算。动态调用和除零异常沿原语义执行。
 
-消费反馈生成类型守卫时，MIR 和 LIR 将命中、未命中的相对计数随对应后继传至 codegen。LLVM 条件跳转可使用 `!prof branch_weights` 指导布局。训练中从未出现的后备路径仍可执行。普通条件使用既有的概率估计。
+消费反馈生成类型守卫时，MIR 和 LIR 将命中、未命中的相对计数随对应后继传至 codegen。LLVM 条件跳转可使用 `!prof branch_weights` 指导布局。训练中从未出现的后备路径仍可执行。当前原型的普通条件使用既有的概率估计。
+
+下一阶段的 Release/Use 将逻辑位置作为非执行 MIR 数据随原调用、块和分支传递。内联热度只使用逻辑位置与完整展开栈均匹配且分子分母可配对的计数。普通条件可使用同一上下文的真、假边计数填入已有分支权重，后继变换须保持两条边的对应关系。通过 `scoop pgo` 训练时，已选择收集接收者的 Cone 使用每个训练进程的类型计数，合并后交给本节已有的带检查直接调用。按源码 Cone 记录实际使用反馈的位置。[控制流与内联 §7.3](../profiling/DESIGN.md#73-反馈构建的控制流与内联上下文) · [分支权重 §7.4](../profiling/DESIGN.md#74-普通条件分支的实测权重) · [接收者训练 §9.7](../profiling/DESIGN.md#97-接收者类型的训练与消费)
 
 接口引用简化必须保留能够直接投影到目标父接口的已有 Child 视图；不得将其折回 Any 或其他单字来源后重新查表。表复用只保存静态 metadata SSA，不为避免查表延长对象副本的存活范围或新增 managed roots。
 

@@ -1,10 +1,15 @@
 # Profiling、PGO 与 IR template 导出设计
 
-状态：首版实现完成，实施记录见 [PROGRESS.md](PROGRESS.md)，原生验证及性能边界见 [VALIDATION.md](VALIDATION.md)。设计日期：2026-11-13；验收日期：2026-11-14。
+首版设计于 2026-11-13，2026-11-14 完成原生验收。2026-12-08 在同步主线的原型上修订下一阶段设计。[实施记录](PROGRESS.md) · [验收与性能复测](VALIDATION.md)
 
 本文规定运行信息采集、反馈优化、系统库组件和命令入口。`profiling`、`--export-ir`、`--profile-use`、`scoop pgo` 和安装器的 profiling 组件选项已在实现分支交付。首版反馈会改变现有 cost 决策，实际性能仍需对照验证；验收记录保留已观察到的回归及后续改进方向。
 
-第 7 节的“保留默认内联、PGO 只追加”已实现。2026-12-08 同步主线后，条件分支权重通道和接收者类型反馈均可复用。下一阶段优先恢复反馈构建的循环分块，再接通普通分支的实测权重与接收者采集。[下一阶段规划](NEXT-STEPS.md) · [缺省 release 分析](RELEASE-ANALYSIS.md)
+原型已实现默认内联后按反馈追加内联。以下四项是待实施的设计，交付顺序与验收条件见 [§11.5](#115-下一阶段验收)。[调研依据](NEXT-STEPS.md) · [缺省 release 对照](RELEASE-ANALYSIS.md)
+
+1. 恢复反馈构建的循环分块，按实际内联副本决定调用点热度。[§7.3](#73-反馈构建的控制流与内联上下文)
+2. 将普通条件的真、假边计数传给 LLVM 分支权重。[§7.4](#74-普通条件分支的实测权重)
+3. 通过 `scoop pgo` 合并与消费已有的接收者类型反馈。[§9.7](#97-接收者类型的训练与消费)
+4. 减少热路径上重复的原子更新，保留逻辑计数的精度。[§6.5](#65-减少训练热路径的计数更新)
 
 依据：[语言规范](../specs/SCOOP-SPEC.md)、[运行时规范](../specs/SCOOP-RUNTIME-SPEC.md)、[实现规范](../specs/SCOOP-IMPL-SPEC.md)、[路线图](../ROADMAP.md)。已有基础见[调用点内联评分](../program-performance/CALL-SITE-INLINING.md)、[CPU 采样归因](../program-performance/CPU-PROFILING.md)与[调试信息实现](../debugging/IMPLEMENTATION.md)。实施各阶段前，先同步对应权威规范；本文不把尚未实现的行为记为现有能力。
 
@@ -57,7 +62,7 @@ PGO 数据只影响优化收益判断。类型、可见性、ABI、异常、GC�
 
 反馈构建采用 `release + Use`，不增加第四个名为 pgo 的 build profile。`Generate` 与 `Use` 互斥；首版 `--profile-use` 要求 release，debug 或 profiling 与它组合时报参数错误。普通 `scoop build` 的默认 profile 保持 debug。
 
-以下为拟定的低层使用方式：
+低层命令可直接指定训练或反馈配置。
 
 ```sh
 scoop build . --profile profiling -o target/training/app
@@ -92,7 +97,7 @@ flowchart LR
     Facts --> Opt
 ```
 
-图中的反馈来自前一次训练。反馈编译先在同一 MIR 边界匹配数据，再执行优化；不在最终 program-link 中隐藏重新编译，也不让 IR/meta crate 依赖上游 stage 的实现。
+图中的反馈来自前一次训练。mir-lower 在两次构建的同一 MIR 边界确定逻辑位置，driver 将解码后的反馈交给它。在下一阶段，Generate 在训练路径上产生物理更新，Use 沿原 CFG 的非执行元数据匹配频次和类型。LIR 与 codegen 消费已选的计数布局或已匹配的分支权重。
 
 ## 4. `.slib` 的 IR template 导出策略
 
@@ -152,13 +157,13 @@ off 关闭的是**通过普通导出正文进行的跨 Cone 优化**，不是禁
 
 首版采用 64 位计数，在 InstrProf lowering 中明确选择原子更新，保证正常多线程训练不会因竞争丢计数；不沿用 LLVM 的非原子默认更新。原子代价单独测量；有具体热点证据后再考虑局部合并或线程本地方案。溢出、无法恢复的流量关系等沿 LLVM/读取边界的实际诊断处理，不把错误数值当作精确事实。
 
-### 5.2 后续观测
+### 5.2 GC 时间线与类型观测
 
-GC 事件时间线作为采集能力的下一批：记录单调时间、GC cycle、STW slice、phase 与相关计数，区分 rendezvous 等待、实际暂停和 worker CPU。一个增量周期可以包含多次暂停，不能用整个周期墙钟代替单次 STW 延迟。
+已实现的 GC 时间线记录单调时间、GC cycle、STW slice、phase 与相关计数，区分 rendezvous 等待、实际暂停和 worker CPU。一个增量周期可以包含多次暂停，不能用整个周期墙钟代替单次 STW 延迟。
 
 事件时刻取自实际 world phase 发布和既有 collector 阶段。phase 同时关联 cycle 与 slice；重启可能在一个 slice 内跨越两个周期，plan/copy 和 reclaim/vm-return 按嵌套区间解释。收集期间只复制既有标量到固定 8,192 条 native 缓冲，退出时写出已发布前缀并报告 dropped；不在暂停中写文件、扫描堆或产生托管分配。总指标继续覆盖完整运行，时间线截断单独表达。具体时间边界见运行时规范 §7。
 
-分配站点、实际分配类型/字节数，以及间接调用目标分布在有对应优化消费者时加入。分配采集必须覆盖 codegen 的 inline nursery fast path；只拦截 C runtime 分配入口会漏记。被优化消除的分配不算实际分配。
+虚方法和接口调用的接收者类型已有按 Cone 的采集入口，下一阶段按 §9.7 接入训练。其他间接调用目标、分配站点及实际分配类型／字节数在有对应优化消费者时加入。分配采集必须覆盖 codegen 的 inline nursery fast path；只拦截 C runtime 分配入口会漏记。被优化消除的分配不算实际分配。
 
 首版不在每个函数入口/出口计时，不对每次分配采完整栈。native/runtime 耗时和物理调用栈继续由平台采样解释。runtime 事件不保存托管对象地址、不增加 GC roots，也不改变对象头布局。
 
@@ -189,7 +194,7 @@ arena 中的 FunctionId/BlockId、显示 FQN、源码行号和机器 PC 都不�
 - 原位置已被纯计算替代但其逻辑执行仍需要计数时，保留相应采集标记，不要求保留原调用或原计算。
 - 无法可靠映射的局部位置标为 unavailable，相关消费者回退并报告覆盖缺口，不猜测次数。所支持变换的映射正确性是插桩实施的必要验收项。
 
-首版聚合相同逻辑位置在不同内联副本中的次数，同时保留物理记录到内联来源的映射。它不宣称提供完整上下文敏感 PGO；不能给每个内联副本重复套用整个 callee 的总次数。未来若需要按调用链区分，另增加实际需要的上下文维度。
+首版的物理映射已经保存各副本的 `inlined_at`。当前 reader 在副本内配对后按逻辑位置汇总，优化器读到的是汇总热度。下一阶段汇总继续供覆盖报告使用，调用点评分采用 §7.3 的精确上下文。
 
 探针尽量在 MIR 优化之后、LLVM 代码生成时物化。LLVM 仍需要遵守计数操作的实际执行语义；“不计入 cost”不意味着可以假定插桩完全不扰动后端优化或运行性能。
 
@@ -207,13 +212,27 @@ LLVM 的 record name 使用稳定的机器正文身份编码，record hash 描�
 
 代码生成使用 LLVM 22.1 的 `llvm.instrprof.increment` 等必要 intrinsic，并在配套 pipeline 中执行 InstrProf lowering。链接目标对应的 compiler-rt profile runtime，生成 `.profraw`；使用同一套工具链中的 `llvm-profdata merge` 生成 `.profdata`。
 
-保留 LLVM 的原始和 indexed 格式，仅增加 Scoop 必需的位置映射与数据索引。不能把自定义 MIR counter 布局直接交给 LLVM 的 IR-PGO use pass 并假定它能够理解；首批反馈由 Scoop MIR 消费，后续按需要将已匹配的分支概率转换为合法 LLVM `!prof` 信息。
+保留 LLVM 的原始和 indexed 格式，仅增加 Scoop 必需的位置映射与数据索引。不能把自定义 MIR counter 布局直接交给 LLVM 的 IR-PGO use pass 并假定它能够理解；首批反馈由 Scoop MIR 消费，普通分支的边计数按 §7.4 接入已有 LLVM `!prof` 通道。
 
 indexed profile 的解码放在已经依赖 LLVM 的 `scoopc` 适配边界，通过最小 C++/C FFI 使用 LLVM InstrProfReader。`scoop-toolchain` 只负责路径与资源选择；`scoop-pgo` 调用配套工具，不直接链接 LLVM。给 mir-lower 的是纯 typed 频次事实；MIR/meta crate 不依赖 LLVM reader 或重建语言语义，优化循环也不反复读取 profile 文件。
 
-LLVM 22.1.8 的 `llvm-profdata show --show-format=json/yaml` 对 instrumentation profile 明确报不支持，不能将它作为现成的 JSON 读取接口，也不解析默认的人类输出。便利命令需要的逻辑统计由同一份 `scoopc` reader 通过拟定的 `scoopc profile-summary <profile.json> --message-format json` 提供；该入口只读数据索引和计数，不编译源码。首版 merge 不启用删除零记录的 sparse 模式，保留“已覆盖但计为零”与缺失记录的区别。
+LLVM 22.1.8 的 `llvm-profdata show --show-format=json/yaml` 对 instrumentation profile 明确报不支持，不能将它作为现成的 JSON 读取接口，也不解析默认的人类输出。便利命令需要的逻辑统计由同一份 `scoopc` reader 通过 `scoopc profile-summary <profile.json> --message-format json` 提供；该入口只读数据索引和计数，不编译源码。首版 merge 不启用删除零记录的 sparse 模式，保留“已覆盖但计为零”与缺失记录的区别。
 
 格式/schema 不支持、文件损坏与 I/O 失败是输入错误；正常的正文变化或某个函数没有记录是可回退情况。原始格式不承诺跨 LLVM 版本兼容；工具升级后不增加历史格式兼容层，需要时重新训练。
+
+### 6.5 减少训练热路径的计数更新
+
+下一阶段先处理操作便宜、计数频繁的标量循环。同机实测 Long hash 和 Boolean hash 的训练内核耗时分别为 Release/full 的 27.91 和 85.20 倍。先统计这些循环每次迭代实际执行的原子更新，保留当前逐点计数作为开发对照。优化对象是 Generate 的物理更新次数，entry、block、call、then、else 的逻辑含义沿用 §5.1。[本轮开销](VALIDATION.md#2026-12-08-主线同步与标量复测)
+
+在训练 MIR 完成内联和控制流改写后，mir-lower 只在同一物理 callable、同一展开副本内选择下列关系。LIR 将保留的更新位置和对应关系传给 codegen。只为确实需要单独计数的后继保留采集跳转块。
+
+| 可证明的关系 | 发射与还原 |
+| --- | --- |
+| 两个位置总是一一经过 | 发射一次 increment，两个逻辑位置读同一槽。例如一次函数进入与只能从该入口到达的首块。若首块还有回边，两处分别计数。 |
+| 条件到达次数 `T` 已有可靠计数，两条正常后继互斥且穷尽该条件 | 保留一侧计数 `E`，另一侧还原为 `T − E`。循环优先直接计退出边。例如条件到达 101 次、退出 1 次，还原出 100 次进入循环体。 |
+| 从块入口到候选位置可能抛出、不返回、提前退出或挂起，或有其它入口 | 保留无法推导的位置的直接计数。在可能抛出的调用之前与之后分别考虑实际可达性。 |
+
+位置映射记录直接物理槽、共享的同一槽，或同一记录内两个直接槽的差。布局 hash 涵盖槽位及这些关系。reader 对每个 LLVM 物理记录先还原逻辑计数，再按 §7.3 汇总相同上下文。有效记录未覆盖所需的计数、检测到溢出或出现 `E > T` 时，将受影响的位置记为缺测。映射引用的槽号越界仍按 §6.4 报格式错误。物理槽继续使用 64 位原子更新。位置映射变更随其 schema 演进，训练仍使用 compiler-rt 和现有 indexed profile 格式。[LLVM 22.1.8 的边计数推导](https://github.com/llvm/llvm-project/blob/llvmorg-22.1.8/llvm/lib/Transforms/Instrumentation/PGOInstrumentation.cpp)
 
 ## 7. 数据如何进入现有 cost 模型
 
@@ -221,7 +240,7 @@ LLVM 22.1.8 的 `llvm-profdata show --show-format=json/yaml` 对 instrumentation
 
 保留现有静态收益、代码增长、复杂度、caller 规模和合法性判断。反馈构建先执行普通 release 的默认内联、去虚拟化和配套化简，再对剩余调用及新暴露的机会使用反馈追加内联。冷计数或嵌套 callee 的低相对频率不能否决默认阶段已经完成的展开，新增热点也不能提前占用默认候选的增长额度。比较基准须使用相同源码、目标、语义选项及模板集合。
 
-两阶段各沿用最多三轮，复用同一会话的稳定模板、分析、内联 ancestry 和累计 caller／region 增长记录，进入反馈阶段时不重置已经消耗的增长量。普通 release 和采集构建只执行默认阶段。反馈阶段只替换尚待选择位置的热度来源，并复用现有排序与增长规则；最后的字符串优化仍使用相同来源的块频次。本次不调整普通 release 的全局阈值，也不实现内联上下文的精确计数传播。
+两阶段各沿用最多三轮，复用同一会话的稳定模板、分析、内联 ancestry 和累计 caller／region 增长记录，进入反馈阶段时不重置已经消耗的增长量。普通 release 和采集构建只执行默认阶段。反馈阶段只替换尚待选择位置的热度来源，并复用现有排序与增长规则；最后的字符串优化仍使用相同来源的块频次。当前追加阶段按逻辑位置查询热度。§7.3 将查询细化到展开副本，继续使用同一组普通 release 成本与增长规则。
 
 当 caller entry 次数大于零，且分子/分母覆盖相同的执行范围时：
 
@@ -250,9 +269,31 @@ F = clamp(relative_frequency, 1/8, 32)
 
 默认阶段的选择继续报告静态热度，`heat.profile` 为 null，不计为反馈消费者；反馈阶段报告实测或回退原因。两阶段轮次连续编号，只有所有实际执行阶段都观察到无改写轮次时才报告 `converged`。匹配记录数、实际消费及最终性能分别判断，保留默认内联不等于冻结其他 IR 变换或承诺所有负载加速。
 
-构建成功摘要报告：参与反馈的源码 Cone、预编译依赖覆盖、匹配函数/位置数、过期或缺失数，以及实际消费反馈的优化种类。记录数只是覆盖指标，不宣称等于程序耗时覆盖率。
+构建成功摘要报告参与反馈的源码 Cone、预编译依赖覆盖、匹配函数／位置数、过期或缺失数，以及实际消费反馈的优化种类。下一阶段只在索引中的边计数已附着为保留分支的权重，或索引中的类型分布已生成守卫时，分别计入 `UseSummary` 的分支或接收者消费者。单纯匹配到位置、静态回退或使用手工清单中的记录，均不计作对本次索引的消费。
 
 显式低层 `--profile-use` 可在缺数据时完成静态回退。便利命令给正常 build 附加 `--profile-use-required`。构建链路在最终链接或发布之前检查至少一项源码优化实际消费了反馈；没有消费者时保留原输出并提示重新训练。
+
+### 7.3 反馈构建的控制流与内联上下文
+
+本轮标量负载中，普通 release 的最终 LIR 有四处 `poll.chunk`，Use 为零，未训练的 Boolean hash 慢 18.13%。第一步用普通 release、现有 Use、仅改变 Use 位置表示的构建作三组对照，区分计数标记与额外跳转块的影响和内联决策的影响。[标量复测](VALIDATION.md#2026-12-08-主线同步与标量复测)
+
+Generate 与 Use 在 §6.1 的同一边界编号。Generate 继续在实际经过的位置计数。Use 把逻辑来源作为非执行 MIR 数据附在原块、调用和条件后继上，既不插入 `ProfileCounter` 语句，也不为入口或条件边拆块。移动操作时保留同一来源，内联时随副本复制并追加调用位置。已有内联、接收者和字符串优化在各自阶段读取所需数据。循环分块分析看到的是程序本来的后继、回边和异常出口，沿用既有 GC poll 上限。[位置插入](../../compiler/mir-lower/src/profiling/insert.rs) · [循环分块](../../compiler/mir-lower/src/optimization/poll_chunks.rs)
+
+评分使用 `(Location, inlined_at)` 查询。`Location` 包含带正文指纹的 `BodyKey` 和位置序号。展开栈由最外层到最内层的逻辑调用位置组成，空栈表示独立正文。reader 在同一物理记录及副本内配对调用点或块次数与本副本的逻辑入口次数，再分别累加相同完整键的分子、分母。LLVM 已合并的同一记录只解释一次。举例说，同一 helper 的内层调用在两个副本分别测得 `800/100` 和 `0/20`，追加阶段分别按热度 8 和下限 1/8 评分，增长仍记在原 caller 和循环区域上。[现有映射](../../compiler/profile/src/mapping.rs) · [内联热度](../../compiler/mir-lower/src/optimization/inline/policy/heat.rs)
+
+入口为零、祖先正文变化、展开栈中有仅对训练记录有效的 `Generated(u32)` 层，以及训练后才展开且没有对应记录的副本，均沿用该位置的静态热度。部分覆盖只使用分子、分母成对出现的记录，并在优化报告中标明。覆盖摘要可按逻辑正文汇总。决策报告另列本次查询的展开栈、参与配对的次数和回退原因。
+
+### 7.4 普通条件分支的实测权重
+
+待实施的第一版仅处理 `if` 和循环条件。编号时将一个条件的 `ThenEdge`、`ElseEdge` 与原真、假后继配对。MIR 改写一直携带该对应关系。在循环等 CFG 改写结束、交给 LIR 之前，对仍对应原条件和同一展开上下文的两条边查询次数。两侧覆盖相同且完整、至少一侧执行过时，填入已有的 `Branch.weights`。接收者守卫继续使用该守卫自己的命中／回退计数。[条件边编号](../../compiler/mir-lower/src/profiling/insert.rs) · [现有 LLVM 发射](../../compiler/codegen/src/function.rs)
+
+| 控制流变化 | 权重处理 |
+| --- | --- |
+| 条件取反、交换真／假后继 | 按实际逻辑边重新排列次数。仅改变块的物理排列时保持原对应关系。 |
+| 原边拆成连续跳转 | 权重留在作选择的条件终结指令上。 |
+| 条件折叠、合并多个来源、复制或生成新的循环条件 | 已消失的条件丢弃权重。新条件只有在来源和本副本覆盖能够唯一对应时才取数，其余沿用静态估计。 |
+
+按 `[true, false]` 顺序将原始次数投影为两个 `u32`。对有效计数 `t, f`，令 `s = ceil(max(t, f) / u32::MAX)`，各侧权重取 `max(1, ceil(count / s))`。报告保留原始 64 位次数，包括实测零。两侧皆零、缺边或对应关系不完整时不设置权重。LLVM 的 `!prof branch_weights` 只引导概率和布局，训练中零次的边保留完整程序语义。`switch` 需要独立的 default／case 逐后继计数，再按实际负载扩展。[LLVM 22.1.8 分支权重格式](https://github.com/llvm/llvm-project/blob/llvmorg-22.1.8/llvm/docs/BranchWeightMetadata.rst)
 
 ## 8. runtime、退出与发布产物
 
@@ -359,6 +400,8 @@ target/pgo/
   optimization.json
 ```
 
+§9.7 实施后，启用接收者采集的进程还会在 `counts.profraw` 旁写出 `receivers.toml`，合并目录增加可选的 `receivers.json`。
+
 实际可执行文件扩展名按 target 处理。build-id 复用正常构建结果的 link fingerprint 以区分位置映射，run-id 只用于文件不覆盖；两者不成为新的实体身份或产物真实性凭据。
 
 `build.json` 保存版本、原构建 cwd、已选择 root/member、target、配套工具/sysroot、语义相关 build 设置和当前训练输出位置。路径按现有平台路径编码保存；相对 build 路径在首次构建时按原 cwd 解析，不能因 optimize 换了工作目录而改变含义。每次训练另外记录其运行 cwd、argv、进程状态和数据路径，不持久化整份环境或 stdin。
@@ -384,8 +427,8 @@ target/pgo/
 ### 9.5 optimize
 
 1. 读取选定目录的构建设置和训练文件；必要时重新合并，包括 no-run 后产生的外部训练数据。输入文件缺失/损坏或合并失败时停止，不静默使用先前的旧 merged 结果。
-2. 按保存的 root、target 和构建设置调用正常 Release/Use 构建，传入 `merged/profile.json` 并要求至少一项匹配。当前源码和依赖照常判断更新，匹配不上的局部数据交给静态回退。
-3. 构建链路先完成匹配要求及编译/链接检查，再发布成功结果；便利命令据此报告匹配范围和实际反馈消费者。没有任何匹配事实、编译失败或链接失败均遵守正常失败不覆盖规则。
+2. 按保存的 root、target 和构建设置调用正常 Release/Use 构建，传入 `merged/profile.json` 并要求至少一项源码优化实际消费反馈。当前源码和依赖照常判断更新，匹配不上的局部数据交给静态回退。
+3. 构建链路在发布前检查实际消费者及编译、链接结果。没有实际消费者或构建失败时保留原输出。
 4. 成功后输出新的 binary 路径及 `optimization.json`。默认路径与训练程序、普通 release 输出分开；不自动运行业务负载或替用户判断性能是否提升。
 
 同一数据目录的修改用普通文件锁串行协调，不建立后台任务服务。合并及索引通过临时文件在全部成功后发布；不对旧缓存进行内容审计。工具摘要写 stderr，机器可读结果保存在上述 JSON 文件，程序标准流保持原样。
@@ -399,6 +442,15 @@ instrument 使用组件中的 Profiling/full 系统库，optimize 自动切换�
 首批反馈优化本次重新编译的源码及在其中展开的系统库正文。仍保留为外部调用的系统函数使用配套 Release/full 预编译机器码；该机器码没有探针，也没有依据当前应用的 profile 重新优化。对 provider 独立机器正文做 PGO，需要从其源码经正常 Cone 构建产生新的库，属于后续明确的库反馈构建能力，不能靠复制外来 Strong 或读取 full 模板在链接时补做。
 
 训练与反馈应保持同一目标、语言/ABI 配置和模板导出策略。机器模式从 Generate 切到 Use 属于必要差异，不要求二者产物 fingerprint 相同；是否可用由实际逻辑正文和计数布局匹配决定。
+
+### 9.7 接收者类型的训练与消费
+
+下一阶段沿用每个 Cone 的 `[optimization].collect-receivers = true` 作为选择。对这样的源码 Cone，`scoop pgo instrument` 在静态去虚拟化、普通内联后仍存在的虚方法和接口调用上采集类型。随后对同一数据目录执行 `scoop pgo optimize`，该选项在 Use 阶段选择已采类型分布，输出无探针程序。两个阶段之间无需改写清单。未选择接收者的 Cone 沿用既有的频次采集。外来模板的副本归实际发射它的 Cone，预编译 provider 的独立正文按其训练产物的实际覆盖报告。手工 release 的 `SCOOP_RECEIVER_PROFILE` 和 `[optimization].receivers` 入口继续可用。Cone 若已显式给出要消费的 `receivers`，以该选择为准，避免同一站点叠加两份样本或两次守卫。[现有分派选择](../../compiler/mir-lower/src/optimization/receivers.rs)
+
+1. **训练。** 保留现有 NoGC 记录入口的 64 位站点参数和运行时类型 ID。训练位置映射将该次构建的数字站点关联到发射 Cone、原调用 `Location` 和 §7.3 的展开栈。每个进程将类型计数写入 `runs/<run-id>/<process-run-id>/receivers.toml`，复用现有三列记录及进程目录。普通返回和显式退出使用同一次 flush，自动采集模式优先使用进程目录。`--no-run` 的外部运行使用相同目录结构。[现有记录入口](../../runtime/src/receiver_profile.c)
+2. **合并。** `scoop-pgo` 用每个 run 自己的训练映射解释站点，再按 Cone、逻辑调用、展开栈、类型累计各进程的整数次数。相同输入只参与一次合并。源码字节位置和优化后调用序号只供当前采集使用。无映射、有歧义或无法跨构建匹配的副本报告缺测。启用后写出的空表表示本进程没有观测到接收者。频次数据完整但没有类型覆盖时，频次仍可使用。
+3. **编译。** 在 `merged/profile.json` 中以可选相对路径引用 `merged/receivers.json`。reader 将已匹配的本站点类型分布交给已有 MIR 消费者。沿用现有选择规则，候选至少命中 32 次且占本站点的四分之一。占比达到 90% 的类型可直接参选，其他候选须有可内联的短直线叶子正文。仅在 exact class、slot 和完整签名均可解析时选择一个目标，生成一次类型检查。命中沿直接调用继续内联，未命中或训练外类型执行原分派。接收者只求值一次，两路保留原返回值、异常后继与 GC 行为。
+4. **更新与报告。** 计数文件和映射加入现有合并输入，合并后的类型分布加入反馈编译输入。输入的路径、长度、修改时间及所需输出存在性沿现有更新规则判断。输入变化时再读取并重新合并，所选输入缺失或格式损坏按正常输入错误报告，失败保留已发布结果。报告按 §7.2 区分匹配到的站点与真正生成守卫的站点。
 
 ## 10. 构建、缓存与工具链配套
 
@@ -530,6 +582,19 @@ PGO 收益至少包括一个同函数不同调用点热度使现有评分改变�
 能力交付时，按[编程材料更新工作流](../scoop-programming/UPDATE-WORKFLOW.md)同步 CLI 帮助、编程 skill 的命令/性能指导、必要可运行示例、scripts/tooling 与发行说明。上述材料已随首版实现同步。
 
 验证记录仅保存范围、结果、失败闭合与限制；原始 profile、训练 binary、报告和计时日志放在仓库外，不提交进设计目录。
+
+### 11.5 下一阶段验收
+
+按下表分批提交。表中数字来自 2026-12-08 的基线，验收时在相同目标和工具链上重建配对程序，分别报告训练与留出输入。[基线与测量方法](VALIDATION.md#2026-12-08-主线同步与标量复测)
+
+| 顺序 | 正确性与结构检查 | 负载与采纳依据 |
+| --- | --- | --- |
+| 1. 反馈控制流与内联副本 | 同一 helper 在两个展开栈的热度可分别为热、冷。新增副本回退静态。默认内联及累计增长保持。比较同一循环的 LIR 分块、尾段、异常出口和 GC poll 上限。 | 用标量 Long hash 训练、Boolean hash 留出，并用双调用点负载核对新增内联。以 §7.3 三组对照重测 +18.13% 的回退。同一循环恢复分块、输出一致、留出耗时回到同期基线的重复测量范围后，记为该回归闭合。 |
+| 2. 条件分支 | 用 99∶1 训练并以反向输入执行两条路径。检查 LLVM 真／假顺序、取反、拆边、全零、单边为零、缺测和大于 32 位的计数。 | 对有偏条件的循环或解析器核对热路布局，同时测训练分布与反向分布的内核耗时。 |
+| 3. 接收者 | 两个独立训练进程的次数恰好相加，重复 optimize 仍是同一总数。99∶1 训练，1∶99 留出，再加入第三种类型。检查每站点至多一个守卫、异常及移动 GC 下的命中与回退。 | 在 JSON 查找与完整解码上分别测全命中、混合、全未命中，记录 text 大小和耗时。 |
+| 4. 训练开销 | 将逐点计数与 §6.5 布局逐逻辑位置、逐副本核对，包含抛出、提前退出、挂起、零次边和多线程。检查留在热循环中的原子更新数。 | 在 27.91 倍与 85.20 倍的两项标量基线及一个 JSON 负载上，用相同输入配对测量训练墙钟／CPU、计数槽数、原始 profile 和 text 字节数。采纳能减少真实热路开销且保持计数精度的规则。 |
+
+每组校验相同输入的输出，预热后交错运行。反馈收益比较同配置的 Release/full 与 PGO/full，训练开销另与 Release/full 配对。记录反馈消费者、编译时间、代码体积及留出回退。IR 和 LLVM 断言保留在编译器正确性专测，独立进程和命令组合用正式 CLI fixture。[标量循环](../../tests/benchmarks/scalars/operations.scoop) · [双调用点](../../tests/benchmarks/profiling/call-sites.scoop) · [JSON 接收者](../../tests/benchmarks/dispatch/json-receivers)
 
 ## 12. LLVM 参考
 

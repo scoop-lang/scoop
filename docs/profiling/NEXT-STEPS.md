@@ -1,6 +1,6 @@
 # PGO 下一阶段规划
 
-2026-12-08，基于合入主线 `2bacd89354` 的原型。第一项工作应恢复反馈构建丢失的循环分块。随后可以直接利用已有的边计数和主线接收者反馈。当前原生复测中，两项标量负载都未显示加速，未参与训练的 Boolean hash 稳定出现回退。[本轮验证](VALIDATION.md#2026-12-08-主线同步与标量复测)
+2026-12-08，基于合入主线 `2bacd89354` 的原型。第一项工作应恢复反馈构建丢失的循环分块。随后可以直接利用已有的边计数和主线接收者反馈。当前原生复测中，两项标量负载都未显示加速，未参与训练的 Boolean hash 稳定出现回退。四项调研均已纳入设计并列出分批验收条件。[PGO 设计 §11.5](DESIGN.md#115-下一阶段验收) · [本轮验证](VALIDATION.md#2026-12-08-主线同步与标量复测)
 
 ## 当前能做什么
 
@@ -12,7 +12,7 @@
 
 本轮仅用 Long hash 训练。相同 Release/full 条件下，Long hash 的内核墙钟中位数增加 0.90%，留出的 Boolean hash 增加 18.13%。普通构建的标量程序有四个 `poll.chunk` 块，反馈构建为零。反馈模式也会为位置插入 MIR 标记和独立边块，标量循环识别对区域结构和语句种类有约束。先在同一组参数下分别比较普通 release、现有反馈构建、仅清理反馈标记与冗余边块的构建，量化结构差异对耗时的贡献。[位置插入](../../compiler/mir-lower/src/profiling/insert.rs) · [循环分块](../../compiler/mir-lower/src/optimization/poll_chunks.rs) · [标量负载](../../tests/benchmarks/scalars/operations.scoop)
 
-反馈消费可将位置附在原调用或终结指令上，也可在最后一个消费者之后删除标记并合并仅供计数使用的跳转块。选择能在循环识别前恢复原控制流、同时保留所需位置的最小改动。训练模式仍须在真正经过的边上准确计数。用已训练及留出输入检查结果、LIR 分块和墙钟，并验证既有的最长轮询间隔、异常出口及 GC 行为。[循环专测](../../compiler/mir-lower/src/tests/optimization/poll_chunks.rs)
+设计选定在 Use 模式将逻辑来源附在原 MIR 块、调用和分支上，保留程序原有控制流。隔离标记和多余边块的对照用于量化这项改动的影响。训练模式仍须在真正经过的边上准确计数。用已训练及留出输入检查结果、LIR 分块和墙钟，并验证既有的最长轮询间隔、异常出口及 GC 行为。[控制流与内联上下文](DESIGN.md#73-反馈构建的控制流与内联上下文) · [循环专测](../../compiler/mir-lower/src/tests/optimization/poll_chunks.rs)
 
 训练映射已有 `inlined_at`。reader 先按正文和展开栈配对分子、分母，再把结果累加到逻辑正文位置。内联评分只按 `marker.site` 查询。同一 helper 在热、冷两个 caller 中各有一份展开时，两份数据会被合并。下一步让评分以逻辑位置和展开栈查询，明确区分实测零、缺测与部分覆盖。反馈阶段才产生的新副本沿用静态热度，直至有对应的观测。验收用同一 helper 两份热度相反的副本，检查追加决策、已消耗的增长额度和留出输入。[反馈读取](../../compiler/profile/src/feedback.rs) · [内联评分](../../compiler/mir-lower/src/optimization/inline/policy/heat.rs) · [Clang 的内联后上下文采集](https://releases.llvm.org/22.1.0/tools/clang/docs/UsersManual.html#profiling-with-instrumentation)
 
