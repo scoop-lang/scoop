@@ -126,6 +126,10 @@ profiling 默认需要所选目标的专用系统库，目录为 `<sysroot>/lib/
 
 训练时可重复使用 `--rebuild-cone group:name`，让选定依赖的库函数也消费应用反馈。`optimize` 从训练目录恢复同一选择，库源码须与应用已解析版本匹配。 训练输出显示 run 名称，`scoop pgo optimize --run-weight run-ABC123=3` 会把该 run 中的执行次数和类型次数乘以 3，再与其他 run 相加。 用 `scoop pgo compare a/merged/profile.json b/merged/profile.json` 读取训练与留出样本的分布重合度和覆盖情况。
 
+需要降低精确训练开销时可用 `scoop pgo instrument --profile-counter-layout tree`，默认布局为 `local`。要单独测量某个策略，可对同一个数据目录运行两次 optimize，第二次增加 `--profile-switch-weights`、`--profile-loop-unroll`、`--profile-callable-targets` 或 `--profile-copy-lengths` 中的一项。托管回调的目标分布需要在训练 Cone 的 `[optimization]` 中开启 `collect-receivers`。Darwin 上可用 `--profile-function-layout` 对照热调用布局。
+
+Linux x86_64 GNU 也可用 `scoop pgo sample-build . --data-dir target/cpu -o target/app` 生成带行表的普通 Release 程序。在支持用户态分支栈的机器上用 `perf record -e cycles:u -j any,u --buildid-all -o target/cpu/perf.data -- target/app` 运行训练负载。随后执行 `scoop pgo optimize --sample-build target/cpu/sample-build.json --perf-data target/cpu/perf.data -o target/app-pgo`。样本给出指导追加内联的相对热度。可用 `--emit optimizations --dump-dir target/decisions` 查看实际采用的决策。
+
 已有 Scoop 反馈索引时，底层入口为 `scoop build . --release --profile-use path/to/profile.json --profile-use-required`。它消费执行频次来调整 MIR 内联和字符串融合，默认选择组件中 `profiling/release` 的无探针 full 库，生成程序不再采集。`--profile-use-required` 要求本次源码构建图至少有一个优化决策实际使用反馈，在发布最终输出前检查；缺失或正文变化的局部计数仍按静态规则优化。索引、计数和映射更新会触发正常重编译，命中缓存则复用已有反馈摘要。`--profile-use` 仅能与 release 一起使用；该选项接收 Scoop 索引，不直接接收 `.profraw` 或 `.profdata`。便利命令内部固定启用该要求，不需要手工传入这些参数。
 
 构建库时可以用 `--export-ir off|default|full` 选择跨 Cone 优化正文的导出范围，例如 `scoop build library --release --export-ir full`。默认 `default` 保留当前可移植的普通正文及 helper 闭包；`full` 保留所有有 Scoop 正文的函数、方法、构造器和访问器及其支持声明，最终是否内联仍由 consumer 决定。`off` 关闭额外普通优化正文，泛型、默认实参等语义必需模板仍会导出。这一选项不改变公开可见性，也不能恢复预编译依赖已剪掉的正文；只影响本次实际构建的源码 Cone。
