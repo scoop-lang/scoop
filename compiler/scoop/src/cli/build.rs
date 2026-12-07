@@ -103,6 +103,14 @@ pub(super) fn requests(
     final_link.emit_debug_file |= debug_info != scoop_lir::DebugInfoLevel::None;
     let target = GraphTarget::requested(super::native::target_request(triple, &c_toolchain)?)
         .map_err(config)?;
+    if args.profile_function_layout
+        && (profile_use.is_none()
+            || target.lir_target().native_object_format() != scoop_lir::NativeObjectFormat::MachO64)
+    {
+        return Err(config(
+            "--profile-function-layout requires a Darwin feedback build",
+        ));
+    }
     let runtime = match (args.runtime_objects, args.runtime_root) {
         (Some(index), _) => RuntimeInput::ObjectIndex(absolute(&cwd, index)?),
         (_, Some(root)) => RuntimeInput::SourceRoot(absolute(&cwd, root)?),
@@ -209,6 +217,7 @@ pub(super) fn requests(
                 dumps: None,
                 require_executable,
                 profile_use_required: args.profile_use_required,
+                profile_function_layout: args.profile_function_layout,
             })
         })
         .collect::<BuildResult<_>>()

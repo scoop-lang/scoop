@@ -48,6 +48,15 @@ impl DirectCalls {
 }
 
 impl Feedback {
+    pub fn direct_call_count(
+        &self,
+        caller: BodyKey,
+        site: &Counter,
+        target: BodyId,
+    ) -> Option<u64> {
+        self.direct_calls.exact(caller, site, target)
+    }
+
     /// Match current body fingerprints before subtracting calls removed after
     /// the baseline inliner. A cloned or ambiguous site cannot be apportioned.
     pub fn entry_counts(

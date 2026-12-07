@@ -577,3 +577,27 @@ fn sparse_counts_reconstruct_each_record_before_combining_inline_copies() {
     invalid.records[0].sources[2] = CounterSource::Difference { total: 0, edge: 2 };
     assert!(Feedback::from_records(TARGET, &[invalid], &[]).is_err());
 }
+
+#[test]
+fn hot_call_order_keeps_strongest_neighbors_in_chains_and_cycles() {
+    let edge = |caller: &str, callee: &str, count| HotCall {
+        caller: caller.into(),
+        callee: callee.into(),
+        count,
+    };
+    let calls = [
+        edge("a", "b", 100),
+        edge("a", "x", 80),
+        edge("b", "c", 90),
+        edge("c", "a", 10),
+        edge("a", "x", 80),
+        edge("x", "y", 8),
+        edge("z", "z", 100),
+        edge("n", "m", 0),
+    ];
+    let order = function_order(&calls);
+    assert!(order.windows(3).any(|seq| seq == ["a", "b", "c"]));
+    assert!(order.windows(2).any(|seq| seq == ["x", "y"]));
+    assert_eq!(order.len(), 5);
+    assert_eq!(order, function_order(calls.iter().rev()));
+}

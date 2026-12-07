@@ -24,6 +24,7 @@ pub struct UseSummary {
     pub missing_positions: usize,
     pub changed_positions: usize,
     pub consumers: BTreeMap<FeedbackConsumer, usize>,
+    pub hot_calls: Vec<crate::HotCall>,
 }
 
 impl UseSummary {
@@ -53,7 +54,7 @@ impl UseSummary {
 
 impl WireEncode for UseSummary {
     fn encode(&self, e: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        e.array(7)?;
+        e.array(8)?;
         for value in [
             self.matched_functions,
             self.matched_positions,
@@ -74,13 +75,20 @@ impl WireEncode for UseSummary {
             })?;
             e.unsigned(*count as u64)?;
         }
+        e.array(self.hot_calls.len() as u64)?;
+        for call in &self.hot_calls {
+            e.array(3)?;
+            e.text(&call.caller)?;
+            e.text(&call.callee)?;
+            e.unsigned(call.count)?;
+        }
         Ok(())
     }
 }
 
 impl WireDecode for UseSummary {
     fn decode(d: &mut Decoder<'_>) -> Result<Self, WireError> {
-        if d.array()? != 7 {
+        if d.array()? != 8 {
             return Err(invalid(d));
         }
         let mut value = Self {
@@ -91,6 +99,7 @@ impl WireDecode for UseSummary {
             changed_positions: count(d)?,
             matched_receiver_sites: count(d)?,
             consumers: BTreeMap::new(),
+            hot_calls: Vec::new(),
         };
         for _ in 0..d.map()? {
             let kind = match d.unsigned()? {
@@ -103,6 +112,16 @@ impl WireDecode for UseSummary {
             if value.consumers.insert(kind, count(d)?).is_some() {
                 return Err(invalid(d));
             }
+        }
+        for _ in 0..d.array()? {
+            if d.array()? != 3 {
+                return Err(invalid(d));
+            }
+            value.hot_calls.push(crate::HotCall {
+                caller: d.text()?.into(),
+                callee: d.text()?.into(),
+                count: d.unsigned()?,
+            });
         }
         Ok(value)
     }

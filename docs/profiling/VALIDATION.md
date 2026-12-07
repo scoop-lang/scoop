@@ -76,6 +76,12 @@ Long hash 的回归已经对应到具体决策：`Long.hash → coreLongHash →
 
 core/std 构建 CPU 分别约为 27.573／29.854 s 与 27.898／32.062 s；consumer CPU 为 7.757／8.663 s。完整 profiling 组件额外包含所有系统 Cone 的两套机器码与模板，实际下载和磁盘成本应使用前面的组件数字。
 
+## 全程序热度与 Darwin 布局
+
+2026-12-08 在 Darwin AArch64 使用仓库 LLVM 22.1.8 验证。两处局部频率均为 1 的调用点分别执行 10 和 1,000 万次，交换训练分布后只对热侧追加内联。另一个用例实测 10 次独立调用和 90 次内联执行，LLVM 入口为 10，源码入口合计 100。追加内联可唯一配对的 7 次调用后独立入口为 3，未训练的新展开栈省略入口元数据。正式训练、合并与反馈构建通过。[热度用例](../../compiler/mir-lower/src/tests/profiling/feedback/global.rs) · [LLVM 元数据用例](../../compiler/codegen/src/tests/profiling.rs)
+
+布局用例用相同的编译缓存条目分别链接两次。两个函数互相各调用 4,096 次，链接 map 中的入口距离从 296 字节降至 72 字节，两者相邻。两份发布产物均裁剪了未引用函数并输出 `12549`。这是函数排列的验证，端到端耗时另用 JSON 和 HTTP 负载测量。[布局用例](../../tests/fixtures/compiler-correctness/profiling/layout/fixture.toml)
+
 ## 保留默认内联、PGO 只追加
 
 2026-11-14 在相同 Darwin AArch64／LLVM 22.1.8 环境重新构建三个代表程序。普通与反馈构建均使用相同 Release/full 系统库、full 根产物和现有 native 计时 helper；反馈直接复用首版训练数据。先执行默认最多三轮，再追加最多三轮反馈选择，两阶段共用模板、内联 ancestry 及累计增长。没有改变普通 release 阈值，也没有重训、修改输入或引入新的命令参数。

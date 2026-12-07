@@ -1,0 +1,13 @@
+schema = 1
+name = "profiling-darwin-function-layout"
+inputs = ["program.scoop", "probe.py"]
+tools = ["scoop", "scoop-pgo", "python", "llvm-profdata"]
+when = { os = ["darwin"] }
+tags = ["profiling", "link", "compiler-correctness"]
+
+[[steps]]
+name = "hot-calls"
+argv = ["${python}", "${fixture}/probe.py", "${scoop}", "${scoop-pgo}", "${llvm-profdata}", "${fixture}/program.scoop", "${work}", "${sysroot}", {each = "${link_args}"}]
+exit = 0
+stdout = ""
+stderr = ""

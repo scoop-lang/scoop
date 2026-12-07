@@ -96,6 +96,7 @@ impl BuildOptions {
         args.value("--export-ir", self.export_ir.as_str());
         args.optional("--profile-use", self.profile_use.as_deref());
         args.flag("--profile-use-required", self.profile_use_required);
+        args.flag("--profile-function-layout", self.profile_function_layout);
         args.optional("--target-dir", self.target_dir.as_deref());
         args.optional("--scoopc", self.scoopc.as_deref());
         args.optional("--cache-dir", self.cache_dir.as_deref());

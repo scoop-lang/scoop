@@ -41,6 +41,7 @@ impl std::fmt::Display for ResolvedLinkPlanFingerprint {
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct ProgramLinkOptions<'a> {
+    pub function_order: &'a [String],
     pub native_outputs: &'a [scoop_toolchain::NativeLibraryOutput],
     pub keep_symbols: bool,
     pub emit_debug_file: bool,
@@ -157,15 +158,26 @@ fn link_inputs(
         .as_ref()
         .map_or(directory.path(), |scratch| scratch.path());
     let mut link_input_paths = Vec::new();
+    let function_order: Vec<_> = options
+        .function_order
+        .iter()
+        .map(|symbol| inputs.symbol(symbol))
+        .filter(|sym| {
+            matches!(
+                inputs.definitions.get(sym),
+                Some(crate::program::DefinitionOwner::Scoop(_))
+            )
+        })
+        .collect();
     match profile {
         ValidatedFinalLinkProfile::Darwin(_) => darwin::link(
             profile,
             inputs,
-            directory.path(),
             &archives,
             &candidate,
             retain_symbols,
             dead_strip,
+            &function_order,
         )?,
         ValidatedFinalLinkProfile::Linux(linux) => {
             let mut command = linux
@@ -224,6 +236,7 @@ fn link_inputs(
                 inputs,
                 startup: &startup,
                 profile: profile_fingerprint,
+                function_order: &function_order,
                 keep_symbols: options.keep_symbols,
                 dead_strip,
                 debug_basename: (options.emit_debug_file
@@ -305,6 +318,7 @@ fn write_new(path: &Path, bytes: &[u8]) -> Result<(), LinkError> {
 }
 
 struct Plan<'a> {
+    function_order: &'a [String],
     closure: &'a ProgramLinkClosure,
     runtime: &'a RuntimeObjectSet,
     inputs: &'a ProgramInputs<'a>,
@@ -316,7 +330,7 @@ struct Plan<'a> {
 }
 impl WireEncode for Plan<'_> {
     fn encode(&self, e: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        e.map(13)?;
+        e.map(13 + u64::from(!self.function_order.is_empty()))?;
         e.field(1)?;
         self.closure.root().encode(e)?;
         e.field(2)?;
@@ -360,6 +374,13 @@ impl WireEncode for Plan<'_> {
         self.inputs.windows_subsystem.encode(e)?;
         e.field(13)?;
         e.unsigned(u64::from(self.dead_strip))?;
+        if !self.function_order.is_empty() {
+            e.field(14)?;
+            e.array(self.function_order.len() as u64)?;
+            for symbol in self.function_order {
+                e.text(symbol)?;
+            }
+        }
         Ok(())
     }
 }

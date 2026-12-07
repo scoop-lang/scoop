@@ -56,6 +56,10 @@ pub struct BuildOptions {
     /// Fail before publication unless an optimization consumes matching feedback.
     #[arg(long, requires = "profile_use")]
     pub profile_use_required: bool,
+    /// Order retained hot direct callers and callees in a Darwin feedback link.
+    #[arg(long)]
+    #[serde(default)]
+    pub profile_function_layout: bool,
     #[arg(long)]
     #[serde(with = "paths::optional")]
     pub target_dir: Option<PathBuf>,

@@ -8,7 +8,7 @@ pub enum GcEffect {
 
 #[derive(Debug, Default)]
 pub struct CallTargets {
-    /// Training-only origins of directly emitted Scoop calls and invokes.
+    /// Profile origins of directly emitted Scoop calls and invokes.
     pub profile_calls:
         std::collections::BTreeMap<scoop_profile::Counter, Option<scoop_profile::BodyId>>,
     pub void_signatures: Arena<VoidCallSignature>,

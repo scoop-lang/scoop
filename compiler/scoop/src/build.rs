@@ -151,6 +151,17 @@ fn prepare(
             let native_outputs =
                 scoop_toolchain::swift::SwiftProduct::outputs(graph.swift_products())
                     .map_err(output_error)?;
+            let function_order = if request.profile_function_layout {
+                scoop_profile::function_order(
+                    graph
+                        .artifacts()
+                        .iter()
+                        .filter_map(|n| n.profile_use())
+                        .flat_map(|summary| &summary.hot_calls),
+                )
+            } else {
+                Vec::new()
+            };
             let linked = executable::get(executable::Request {
                 graph: &graph,
                 runtime: &request.runtime,
@@ -164,6 +175,7 @@ fn prepare(
                 enable_startup_stats: request.enable_startup_stats,
                 output: output.path(),
                 native_outputs: &native_outputs,
+                function_order: &function_order,
             })?;
             if let Some(file) = &linked.debug_file {
                 OutputLocation::new(&file.kind.output_path(output.path()))

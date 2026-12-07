@@ -53,6 +53,55 @@ impl Module {
             .chain(self.release_hooks.values().map(|hook| &hook.code))
     }
 
+    /// Resolve typed, retained direct edges to the link names declared by this Cone.
+    pub fn hot_calls(&self, feedback: &scoop_profile::Feedback) -> Vec<scoop_profile::HotCall> {
+        use scoop_profile::{BodyId, HeatClass, HotCall, InlineOrigin};
+        use std::collections::BTreeMap;
+        let symbols: BTreeMap<_, _> = self
+            .callable_bodies()
+            .map(|f| (BodyId::from(f.callable_body.id()), f.symbol().to_owned()))
+            .chain(self.meta.external_callables.iter().map(|(_, f)| {
+                (
+                    BodyId::from(f.body()),
+                    f.expected_symbol().symbol().as_str().to_owned(),
+                )
+            }))
+            .collect();
+        let mut edges = Vec::new();
+        for function in self.callable_bodies() {
+            let caller_id = BodyId::from(function.callable_body.id());
+            let mut totals = BTreeMap::<BodyId, u128>::new();
+            for (site, target) in &function.call_targets.profile_calls {
+                let Some(target) = *target else { continue };
+                let outer = match site.inlined_at.first() {
+                    None => site.location,
+                    Some(InlineOrigin::Call(site)) => *site,
+                    Some(InlineOrigin::Generated(_)) => continue,
+                };
+                if outer.body.body == caller_id
+                    && target != caller_id
+                    && let Some(count) = feedback.direct_call_count(outer.body, site, target)
+                {
+                    *totals.entry(target).or_default() += u128::from(count);
+                }
+            }
+            for (target, total) in totals {
+                if let Ok(count) = u64::try_from(total)
+                    && count != 0
+                    && feedback.program.classify(count) == Some(HeatClass::Hot)
+                    && let Some(callee) = symbols.get(&target)
+                {
+                    edges.push(HotCall {
+                        caller: function.symbol().to_owned(),
+                        callee: callee.clone(),
+                        count,
+                    });
+                }
+            }
+        }
+        edges
+    }
+
     pub const fn executable_entry(&self) -> Option<LocalFunctionRef> {
         match self.output {
             LirOutput::Library | LirOutput::NativeApp { .. } => None,

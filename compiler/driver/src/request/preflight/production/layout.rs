@@ -92,7 +92,7 @@ pub(super) fn assemble(
             profiling,
         )
         .map_err(CurrentConeProductionFailure::Mir)?;
-    let profile_use = mir.strong.module().meta.profiling.use_summary();
+    let mut profile_use = mir.strong.module().meta.profiling.use_summary();
     if request.profile_use_required()
         && !profile_use
             .as_ref()
@@ -245,6 +245,12 @@ pub(super) fn assemble(
     drop(selected);
     drop(diagnostics);
     let mut pending = scoop_identity::PendingIdentityValidation::from_graph(identities);
+    if let (Some(profile), Some(summary)) = (&profile, &mut profile_use)
+        && lir.module().meta.target_profile.native_object_format()
+            == lir::NativeObjectFormat::MachO64
+    {
+        summary.hot_calls = lir.module().hot_calls(&profile.feedback);
+    }
     lir.foundation()
         .as_canonical()
         .register_identities(&mut pending)

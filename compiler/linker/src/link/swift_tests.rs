@@ -92,6 +92,7 @@ fn exact_archive_and_framework_follow_only_selected_member_autolinks() {
             &fixture.runtime,
             &fixture.profile,
             ProgramLinkOptions {
+                function_order: &[],
                 native_outputs: if framework {
                     &[]
                 } else {

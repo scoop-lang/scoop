@@ -7,6 +7,11 @@ mod documentation;
 #[test]
 fn feedback_summary_and_build_file_observations_round_trip() {
     let summary = scoop_profile::UseSummary {
+        hot_calls: vec![scoop_profile::HotCall {
+            caller: "caller".into(),
+            callee: "target".into(),
+            count: 9,
+        }],
         matched_functions: 2,
         matched_receiver_sites: 3,
         matched_positions: 9,

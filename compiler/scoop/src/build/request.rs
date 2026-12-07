@@ -68,4 +68,5 @@ pub struct BuildRequest {
     pub dumps: Option<BuildDumpRequest>,
     pub require_executable: bool,
     pub profile_use_required: bool,
+    pub profile_function_layout: bool,
 }

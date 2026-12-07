@@ -8,6 +8,7 @@ mod calls;
 mod digest;
 mod feedback;
 mod instrumentation;
+mod layout;
 mod mapping;
 mod physical;
 mod receivers;
@@ -17,6 +18,7 @@ mod usage;
 pub use calls::InlinedCall;
 pub use digest::{BodyId, Fingerprint, ProfileConeId};
 pub use feedback::{Count, Feedback, Frequency, MissingCount};
+pub use layout::{HotCall, function_order};
 pub use mapping::{
     BodyKey, BodyLayout, Counter, IndexedRecord, InlineOrigin, Location, Position, PositionKind,
     ProfileIndex, ProfileMap, Record, SCHEMA,
