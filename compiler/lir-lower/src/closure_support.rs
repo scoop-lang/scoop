@@ -115,7 +115,12 @@ impl ClosureSupport {
             }
             mir::visit_block_exprs(block, &mut |expression| match expression.kind {
                 mir::ExprKind::ClosureAlloc { class, .. }
-                | mir::ExprKind::ClosureCapture { class, .. } => {
+                | mir::ExprKind::ClosureCapture { class, .. }
+                | mir::ExprKind::ReceiverClass {
+                    operation:
+                        mir::ReceiverClassOperation::Equals(mir::GuardedClass::Closure(class)),
+                    ..
+                } => {
                     self.closure(module, class, pending);
                 }
                 _ => {}

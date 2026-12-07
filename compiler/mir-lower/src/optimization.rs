@@ -255,6 +255,7 @@ fn run_with_intrinsics(
             selected,
             &dispatch,
             options.receivers,
+            options.profile_optimizations.callable_targets,
             &mut registry,
             inliner,
         );

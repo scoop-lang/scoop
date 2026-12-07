@@ -84,7 +84,12 @@ pub(super) fn render(
         "functions": functions, "external_callables": externals,
         "native_callables": native, "events": events,
     });
-    if module.meta.profiling.feedback.is_some() {
+    if let Some(feedback) = &module.meta.profiling.feedback {
+        value["callable_targets"] = json!(feedback.callable_targets.iter()
+            .filter(|(site, _)| site.cone == module.cone.into())
+            .map(|(site, counts)| json!({"site": site.call, "targets": counts.bodies,
+                "unmapped": counts.unmapped, "promoted": module.meta.profiling.guarded_callables.get(site)}))
+            .collect::<Vec<_>>());
         value["loop_trips"] = json!(report.loop_trips.iter().map(|row| json!({
             "function": row.function, "header": row.header.into_raw().into_u32(),
             "entries": row.entries, "backedges": row.backedges, "heat": row.heat,

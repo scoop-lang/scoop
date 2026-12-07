@@ -39,6 +39,7 @@ pub struct Feedback {
     pub(crate) direct_calls: crate::calls::DirectCalls,
     pub receiver_coverage: Option<crate::ReceiverCoverage>,
     receiver_types: BTreeMap<crate::ReceiverLocation, BTreeMap<u64, u64>>,
+    pub callable_targets: BTreeMap<crate::ReceiverLocation, crate::TargetCounts>,
     bodies: BTreeMap<BodyKey, BodyFacts>,
     body_ids: BTreeSet<BodyId>,
 }
@@ -191,6 +192,7 @@ impl Feedback {
             direct_calls: Default::default(),
             receiver_coverage: None,
             receiver_types: BTreeMap::new(),
+            callable_targets: BTreeMap::new(),
             body_ids: layouts.keys().map(|key| key.body).collect(),
             bodies: layouts
                 .keys()
@@ -330,9 +332,29 @@ impl Feedback {
     pub fn with_receivers(mut self, data: crate::ReceiverData) -> Result<Self, String> {
         self.receiver_coverage = Some(crate::ReceiverCoverage {
             observed_sites: data.sites.len(),
+            observed_callable_sites: data.callables.len(),
+            unmapped_callable_observations: data
+                .callables
+                .iter()
+                .map(|site| u128::from(site.counts.unmapped))
+                .sum(),
             missing_observations: data.missing_observations,
             ambiguous_observations: data.ambiguous_observations,
         });
+        for site in data.callables {
+            if site.counts.bodies.values().any(|n| *n == 0)
+                || (site.counts.bodies.is_empty() && site.counts.unmapped == 0)
+            {
+                return Err("invalid callable target counts".into());
+            }
+            if self
+                .callable_targets
+                .insert(site.location, site.counts)
+                .is_some()
+            {
+                return Err("duplicate callable target distribution".into());
+            }
+        }
         for site in data.sites {
             if site.types.is_empty() || site.types.iter().any(|(&id, &count)| id == 0 || count == 0)
             {

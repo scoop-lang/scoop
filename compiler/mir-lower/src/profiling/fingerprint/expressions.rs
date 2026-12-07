@@ -343,7 +343,11 @@ impl Writer<'_> {
                         self.tag("record-receiver");
                         self.number(*site);
                     }
-                    mir::ReceiverClassOperation::Equals(class) => {
+                    mir::ReceiverClassOperation::Equals(mir::GuardedClass::Closure(class)) => {
+                        self.tag("closure-equals");
+                        self.closure(*class);
+                    }
+                    mir::ReceiverClassOperation::Equals(mir::GuardedClass::Class(class)) => {
                         self.tag("receiver-equals");
                         self.ty(&mir::Type::Class(*class));
                     }

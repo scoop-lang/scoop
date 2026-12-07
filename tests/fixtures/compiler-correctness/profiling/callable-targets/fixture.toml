@@ -1,0 +1,13 @@
+schema = 1
+name = "profiling-callable-targets"
+inputs = ["program", "probe.py"]
+tools = ["scoop", "scoop-pgo", "llvm-profdata", "python"]
+tags = ["profiling", "compiler-correctness"]
+
+[[steps]]
+name = "guarded-callbacks"
+argv = ["${python}", "${fixture}/probe.py", "${scoop}", "${scoop-pgo}", "${llvm-profdata}", "${fixture}/program", "${work}", "${cache}", "${sysroot}", {each = "${link_args}"}]
+timeout = 300
+exit = 0
+stdout = ""
+stderr = ""

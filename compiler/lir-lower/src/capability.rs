@@ -254,10 +254,11 @@ fn expression_requirement(
             unavailable_descriptor(module, roots, dependencies, &expression.ty)
         }
         mir::ExprKind::ReceiverClass { operation, .. } => match *operation {
-            mir::ReceiverClassOperation::Equals(class) => {
+            mir::ReceiverClassOperation::Equals(mir::GuardedClass::Class(class)) => {
                 unavailable_descriptor(module, roots, dependencies, &mir::Type::Class(class))
             }
-            mir::ReceiverClassOperation::Record(_) => None,
+            mir::ReceiverClassOperation::Record(_)
+            | mir::ReceiverClassOperation::Equals(mir::GuardedClass::Closure(_)) => None,
         },
         mir::ExprKind::IsInstance { check_ty, .. } => {
             unavailable_descriptor(module, roots, dependencies, check_ty)

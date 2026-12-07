@@ -64,6 +64,10 @@ pub struct BuildOptions {
     #[arg(long)]
     #[serde(default)]
     pub profile_loop_unroll: bool,
+    /// Promote a dominant managed callback using its observed callable body.
+    #[arg(long)]
+    #[serde(default)]
+    pub profile_callable_targets: bool,
     /// Order retained hot direct callers and callees in a Darwin feedback link.
     #[arg(long)]
     #[serde(default)]

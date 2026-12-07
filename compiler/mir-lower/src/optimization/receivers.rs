@@ -1,5 +1,7 @@
 //! Profile only dynamic method calls that survived the ordinary optimization rounds.
 
+mod callables;
+
 use std::{cmp::Reverse, collections::BTreeMap};
 
 use super::{call, dispatch, flow::ActualType, graph::index, inline, mir};
@@ -74,7 +76,7 @@ enum Action {
     Count(u64),
     Promote {
         weights: [u32; 2],
-        class: mir::ClassId,
+        class: mir::GuardedClass,
         target: mir::DispatchCallee,
         receiver_ty: mir::Type,
         unbox: bool,
@@ -94,6 +96,7 @@ pub(super) fn run(
     selected: &mir::SelectedExternalMirSet,
     dispatch_targets: &InterfaceTargets,
     feedback: ReceiverFeedback<'_>,
+    use_callables: bool,
     registry: &mut LocalValueRegistry,
     inliner: &mut inline::Session,
 ) -> Vec<bool> {
@@ -102,11 +105,20 @@ pub(super) fn run(
     let cone = module.cone.into();
     let collecting = feedback == ReceiverFeedback::Collect;
     let indexed = feedback == ReceiverFeedback::Indexed;
+    let has_callable_feedback = indexed && use_callables;
+    let collect_callables = collecting
+        && module.meta.profiling.instrumentation == scoop_profile::Instrumentation::Generate;
+    let mut callables =
+        (collect_callables || has_callable_feedback).then(|| callables::Targets::collect(module));
     let mut receiver_map = (collecting
         && module.meta.profiling.instrumentation == scoop_profile::Instrumentation::Generate)
         .then(|| scoop_profile::ReceiverMap {
             cone,
             sites: Vec::new(),
+            callable_targets: callables
+                .as_mut()
+                .map(|targets| std::mem::take(&mut targets.map))
+                .unwrap_or_default(),
         });
     if feedback == ReceiverFeedback::Off {
         return promoted;
@@ -131,11 +143,12 @@ pub(super) fn run(
                 for statement in &block.statements {
                     if let mir::StatementKind::Call(effect) = &statement.kind {
                         let call = effect.call();
-                        if matches!(
+                        let is_profiled = matches!(
                             call.target,
                             mir::CallTarget::Virtual { .. } | mir::CallTarget::Interface { .. }
-                        ) && let Some(marker) = &call.profile
-                        {
+                        ) || (has_callable_feedback
+                            && callables::view(call).is_some());
+                        if is_profiled && let Some(marker) = &call.profile {
                             unique_calls
                                 .entry(marker.resolve(&module.meta.profiling))
                                 .and_modify(|unique| *unique = false)
@@ -148,6 +161,7 @@ pub(super) fn run(
     }
     let mut matched = Vec::new();
     let mut used = Vec::new();
+    let mut guarded_callables = Vec::new();
     let mut rewrites = Vec::new();
     for (id, function) in module.functions.iter() {
         let Some(owner) = inline::owner(module, id) else {
@@ -155,6 +169,9 @@ pub(super) fn run(
         };
         let mut key = module.cone.as_array().to_vec();
         key.extend(scoop_wire::encode(&owner).expect("callable materialization encoding"));
+        let mut callback_key = key.clone();
+        callback_key.extend_from_slice(b"managed-callback");
+        let mut callback_ordinal = 0;
         let mut ordinal = 0;
         for (block, body) in function.body.blocks.iter() {
             for (position, statement) in body.statements.iter().enumerate() {
@@ -162,14 +179,27 @@ pub(super) fn run(
                     continue;
                 };
                 let call = call(effect);
-                if !matches!(
+                let view = callables::view(call);
+                let (site, signature) = if let Some(view) = view {
+                    if !collect_callables && !has_callable_feedback {
+                        continue;
+                    }
+                    let Some(signature) = callables::signature(module, view) else {
+                        continue;
+                    };
+                    let site = site_key(&callback_key, statement.span, callback_ordinal);
+                    callback_ordinal += 1;
+                    (site, Some(signature))
+                } else if matches!(
                     call.target,
                     mir::CallTarget::Virtual { .. } | mir::CallTarget::Interface { .. }
                 ) {
+                    let site = site_key(&key, statement.span, ordinal);
+                    ordinal += 1;
+                    (site, None)
+                } else {
                     continue;
-                }
-                let site = site_key(&key, statement.span, ordinal);
-                ordinal += 1;
+                };
                 let origin = || {
                     call.profile
                         .as_deref()
@@ -180,9 +210,47 @@ pub(super) fn run(
                         map.sites.push(scoop_profile::ReceiverSite {
                             probe: site,
                             call: origin(),
+                            callable_signature: signature,
                         });
                     }
                     Action::Count(site)
+                } else if view.is_some() {
+                    let Some(counter) = origin() else { continue };
+                    if unique_calls.get(&counter) != Some(&true) {
+                        continue;
+                    }
+                    let location = scoop_profile::ReceiverLocation {
+                        cone,
+                        call: counter,
+                    };
+                    let result = match effect {
+                        mir::CallEffect::Unit(_) => &mir::Type::Unit,
+                        mir::CallEffect::Value { destination, .. } => {
+                            &function.body.locals[*destination].ty
+                        }
+                    };
+                    let Some((action, body)) = module
+                        .meta
+                        .profiling
+                        .feedback
+                        .as_ref()
+                        .and_then(|profile| profile.callable_targets.get(&location))
+                        .and_then(|counts| {
+                            callables.as_ref()?.promotion(
+                                counts,
+                                module,
+                                selected,
+                                dispatch_targets,
+                                call,
+                                result,
+                            )
+                        })
+                    else {
+                        continue;
+                    };
+                    guarded_callables.push((location, body));
+                    promoted[index(id)] = true;
+                    action
                 } else {
                     let indexed_candidates;
                     let mut location = None;
@@ -239,7 +307,7 @@ pub(super) fn run(
                                 rank,
                                 Action::Promote {
                                     weights: prediction.weights(),
-                                    class,
+                                    class: mir::GuardedClass::Class(class),
                                     target,
                                     receiver_ty,
                                     unbox,
@@ -265,6 +333,11 @@ pub(super) fn run(
         }
     }
     module.meta.profiling.receiver_map = receiver_map;
+    module
+        .meta
+        .profiling
+        .guarded_callables
+        .extend(guarded_callables);
     module.meta.profiling.matched_receivers.extend(matched);
     module.meta.profiling.guarded_receivers.extend(used);
     for rewrite in rewrites.into_iter().rev() {

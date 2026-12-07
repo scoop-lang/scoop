@@ -775,7 +775,13 @@ impl StringConcatPart {
 #[derive(Debug, Clone, Copy)]
 pub enum ReceiverClassOperation {
     Record(u64),
-    Equals(ClassId),
+    Equals(GuardedClass),
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum GuardedClass {
+    Class(ClassId),
+    Closure(ClosureClassId),
 }
 
 #[derive(Debug, Clone)]

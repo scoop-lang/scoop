@@ -1,0 +1,9 @@
+schema = 1
+[cone]
+group = "dev.profiling"
+name = "callbacks"
+version = "0.1.0"
+kind = "executable"
+
+[optimization]
+collect-receivers = true

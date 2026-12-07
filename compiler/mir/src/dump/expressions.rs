@@ -364,10 +364,15 @@ pub(super) fn dump_expr(
                 ReceiverClassOperation::Record(site) => {
                     out.push_str(&format!("{pad}RecordReceiver {site:016x}\n"))
                 }
-                ReceiverClassOperation::Equals(class) => out.push_str(&format!(
-                    "{pad}ExactReceiver {}\n",
-                    module.classes[*class].name
-                )),
+                ReceiverClassOperation::Equals(GuardedClass::Closure(class)) => {
+                    out.push_str(&format!(
+                        "{pad}ExactClosure {}\n",
+                        module.closure_classes[*class].name
+                    ))
+                }
+                ReceiverClassOperation::Equals(GuardedClass::Class(class)) => out.push_str(
+                    &format!("{pad}ExactReceiver {}\n", module.classes[*class].name),
+                ),
             }
             dump_expr(module, locals, operand, indent + 1, out);
         }

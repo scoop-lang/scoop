@@ -6,7 +6,8 @@ use std::{
 };
 
 use scoop_profile::{
-    InlineOrigin, ReceiverData, ReceiverDistribution, ReceiverLocation, ReceiverMap,
+    BodyId, CallableDistribution, InlineOrigin, ReceiverData, ReceiverDistribution,
+    ReceiverLocation, ReceiverMap, TargetCounts,
 };
 use serde::Deserialize;
 
@@ -34,12 +35,32 @@ enum Probe {
     Missing,
     Ambiguous,
     Mapped(ReceiverLocation),
+    Callable(ReceiverLocation, u64),
 }
 
-fn probes(maps: impl Iterator<Item = ReceiverMap>) -> BTreeMap<u64, Probe> {
+#[derive(Default)]
+struct BuildMap {
+    probes: BTreeMap<u64, Probe>,
+    // None marks conflicting physical definitions in this set of inputs.
+    targets: BTreeMap<(u64, u64), Option<BodyId>>,
+}
+
+fn probes(maps: impl Iterator<Item = ReceiverMap>) -> BuildMap {
+    let mut targets = BTreeMap::new();
     let mut by_probe = BTreeMap::<u64, Probe>::new();
     let mut by_call = BTreeMap::<ReceiverLocation, BTreeSet<u64>>::new();
     for map in maps {
+        for target in map.callable_targets {
+            let value = Some(target.body);
+            targets
+                .entry((target.signature, target.closure))
+                .and_modify(|old| {
+                    if *old != value {
+                        *old = None;
+                    }
+                })
+                .or_insert(value);
+        }
         for site in map.sites {
             let binding = match site.call {
                 Some(call)
@@ -56,7 +77,10 @@ fn probes(maps: impl Iterator<Item = ReceiverMap>) -> BTreeMap<u64, Probe> {
                         .entry(location.clone())
                         .or_default()
                         .insert(site.probe);
-                    Probe::Mapped(location)
+                    match site.callable_signature {
+                        Some(signature) => Probe::Callable(location, signature),
+                        None => Probe::Mapped(location),
+                    }
                 }
                 _ => Probe::Missing,
             };
@@ -75,7 +99,10 @@ fn probes(maps: impl Iterator<Item = ReceiverMap>) -> BTreeMap<u64, Probe> {
             by_probe.insert(*id, Probe::Ambiguous);
         }
     }
-    by_probe
+    BuildMap {
+        probes: by_probe,
+        targets,
+    }
 }
 
 #[derive(Deserialize)]
@@ -92,13 +119,14 @@ struct Observations {
 
 pub fn merge(inputs: &Inputs) -> Result<ReceiverData> {
     let mut counts = BTreeMap::<_, BTreeMap<u64, u64>>::new();
+    let mut callables = BTreeMap::<_, TargetCounts>::new();
     let mut result = ReceiverData::default();
     for (maps, files) in inputs {
         let sections = maps
             .iter()
             .map(|map| data::read_json::<MapSection<ReceiverMap>>(map))
             .collect::<Result<Vec<_>>>()?;
-        let probes = probes(sections.into_iter().filter_map(|map| map.receivers));
+        let mapping = probes(sections.into_iter().filter_map(|map| map.receivers));
         for (path, &weight) in files {
             let content =
                 fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -110,7 +138,14 @@ pub fn merge(inputs: &Inputs) -> Result<ReceiverData> {
                 let hits = hits
                     .checked_mul(weight)
                     .ok_or("receiver observation count overflow")?;
-                let total = match probes.get(&id) {
+                let total = match mapping.probes.get(&id) {
+                    Some(Probe::Callable(site, signature)) => {
+                        let counts = callables.entry(site.clone()).or_default();
+                        match mapping.targets.get(&(*signature, ty)).copied().flatten() {
+                            Some(body) => counts.bodies.entry(body).or_default(),
+                            None => &mut counts.unmapped,
+                        }
+                    }
                     Some(Probe::Mapped(key)) => counts
                         .entry(key.clone())
                         .or_default()
@@ -125,6 +160,10 @@ pub fn merge(inputs: &Inputs) -> Result<ReceiverData> {
             }
         }
     }
+    result.callables = callables
+        .into_iter()
+        .map(|(location, counts)| CallableDistribution { location, counts })
+        .collect();
     result.sites = counts
         .into_iter()
         .map(|(location, types)| ReceiverDistribution { location, types })
@@ -192,5 +231,37 @@ mod tests {
         );
         assert_eq!(data.sites[1].location.call.location.position, 6);
         assert_eq!(data.sites[1].types[&0xff], 17);
+    }
+
+    #[test]
+    fn callable_bodies_merge_across_build_maps_and_keep_unknown_targets() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut inputs = Inputs::new();
+        let key = "ab".repeat(32);
+        for (name, closure, weight) in [("a", 31_u64, 3), ("b", 74, 1)] {
+            let map = directory.path().join(format!("{name}.json"));
+            let call = json!({"location": {"body": {"body": key, "fingerprint": key}, "position": 2}, "inlined_at": []});
+            data::write_json(
+                &map,
+                &json!({"receivers": {"cone": key,
+                    "sites":[{"probe": 1, "call": call, "callable_signature": 9}],
+                    "callable_targets":[{"signature":9, "closure":closure, "body":key}]
+                }}),
+            )
+            .unwrap();
+            let file = directory.path().join(name);
+            fs::write(
+                &file,
+                format!("[optimization]\nreceivers = [\"1 {closure:x} 99\", \"1 ff 1\"]\n"),
+            )
+            .unwrap();
+            inputs.insert(vec![map], BTreeMap::from([(file, weight)]));
+        }
+        let data = merge(&inputs).unwrap();
+        assert!(data.sites.is_empty());
+        assert_eq!(data.callables.len(), 1);
+        let counts = &data.callables[0].counts;
+        assert_eq!(counts.bodies.values().copied().collect::<Vec<_>>(), [396]);
+        assert_eq!(counts.unmapped, 4);
     }
 }

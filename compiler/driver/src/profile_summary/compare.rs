@@ -22,6 +22,7 @@ enum Outcome {
     Default,
     Case(u64),
     Receiver(u64),
+    Callable(BodyId),
 }
 
 impl Outcome {
@@ -32,6 +33,7 @@ impl Outcome {
             Self::Else => json!("else"),
             Self::Default => json!("default"),
             Self::Case(bits) => json!({"case":bits}),
+            Self::Callable(body) => json!({"body": body}),
             Self::Receiver(ty) => json!({"type": ty}),
         }
     }
@@ -52,6 +54,7 @@ struct Distribution<'a> {
     entries: Group,
     branches: Group,
     receivers: Group,
+    callables: Group,
 }
 
 impl<'a> Distribution<'a> {
@@ -122,16 +125,33 @@ impl<'a> Distribution<'a> {
             }
         }
         for map in profile.maps.iter().filter_map(|map| map.receivers.as_ref()) {
-            for point in map.sites.iter().filter_map(|site| site.call.as_ref()) {
+            for probe in &map.sites {
+                let Some(point) = &probe.call else { continue };
                 let site = Site {
                     point: point.clone(),
                     cone: Some(map.cone),
                 };
-                let bins = result.receivers.sites.entry(site).or_default();
-                if let Some(types) = profile.feedback.receiver_types(&ReceiverLocation {
+                let location = ReceiverLocation {
                     cone: map.cone,
                     call: point.clone(),
-                }) {
+                };
+                if probe.callable_signature.is_some() {
+                    let bins = result.callables.sites.entry(site).or_default();
+                    if let Some(counts) = profile.feedback.callable_targets.get(&location) {
+                        bins.extend(counts.bodies.iter().map(|(&body, &value)| {
+                            (
+                                Outcome::Callable(body),
+                                Count::Observed {
+                                    value,
+                                    partial: false,
+                                },
+                            )
+                        }));
+                    }
+                    continue;
+                }
+                let bins = result.receivers.sites.entry(site).or_default();
+                if let Some(types) = profile.feedback.receiver_types(&location) {
                     for (&ty, &value) in types {
                         bins.insert(
                             Outcome::Receiver(ty),
@@ -145,6 +165,7 @@ impl<'a> Distribution<'a> {
             }
         }
         if let Some(coverage) = &profile.feedback.receiver_coverage {
+            result.callables.unmapped = coverage.unmapped_callable_observations;
             result.receivers.unmapped = u128::from(coverage.missing_observations)
                 + u128::from(coverage.ambiguous_observations);
         }
@@ -392,6 +413,7 @@ pub(super) fn report(baseline: &LoadedProfile, candidate: &LoadedProfile) -> Val
         "target": target,
         "entries": compare(&baseline.entries, &candidate.entries, layouts, false),
         "branches": compare(&baseline.branches, &candidate.branches, layouts, true),
+        "callable_targets": compare(&baseline.callables, &candidate.callables, layouts, true),
         "receivers": compare(&baseline.receivers, &candidate.receivers, layouts, true),
     })
 }
