@@ -60,6 +60,10 @@ pub struct BuildOptions {
     #[arg(long)]
     #[serde(default)]
     pub profile_switch_weights: bool,
+    /// Use measured loop entries and backedges for bounded reference unrolling.
+    #[arg(long)]
+    #[serde(default)]
+    pub profile_loop_unroll: bool,
     /// Order retained hot direct callers and callees in a Darwin feedback link.
     #[arg(long)]
     #[serde(default)]

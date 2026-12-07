@@ -724,6 +724,8 @@ pub enum Terminator {
     Br(BlockId),
     CondBr {
         cond: Value,
+        /// Applied only after the backend proves this is a bounded reference-read latch.
+        loop_unroll: Option<scoop_profile::LoopUnroll>,
         /// Observed weights in true-edge, false-edge order.
         weights: Option<[u32; 2]>,
         then_block: BlockId,

@@ -335,7 +335,12 @@ fn run_with_intrinsics(
         }
     }
     if options.poll_chunking {
-        poll_chunks::run(module, &mut registry);
+        poll_chunks::run(
+            module,
+            &mut registry,
+            options.profile_optimizations.loop_unroll,
+            observer.as_ref(),
+        );
     }
     if options.inline {
         switches::run(module);

@@ -4,6 +4,10 @@
 
 原型分支为 `codex/profiling-pgo`，五阶段实现使用 `codex/pgo-production`。每个完整变更在本地完成针对性验证后提交、推送，再合并最新 `origin/main`；跨平台验证按完整大项安排，不逐文件重复全量测试。原始日志和临时训练产物保存在仓库外，完成一轮后清理不再使用的文件。
 
+## 2026-12-08 循环行程反馈
+
+同一训练索引对两个独立的托管引用读循环各测得 24 次进入，回边分别为 6,216 和 48 次。用 `--profile-loop-unroll` 后，Darwin ARM64 最终可执行文件中，完整分块的循环每轮分别读取 8 个和 1 个元素，对照各读 4 个。每个外层分块仍最多 64 次迭代，余数走原有尾段。两组训练形状输出均为 801912，交换数组后均为 1603752。五个后端循环用例覆盖 safepoint、合法性及受限展开。[正式用例](../../tests/fixtures/compiler-correctness/profiling/loop-trips/fixture.toml)
+
 ## 2026-12-08 多路分支反馈
 
 MIR 把 switch 的计数按 default 和 case 值保存。由比较链合成的 switch 继承对应的原始边。两轮反向训练在同一函数上得到 default 的 3 次、两个 case 各 90 和 7 次，以及第三个 case 的实测零。完整程序在两种输入上分别输出 758 和 1090。原生 LLVM 测试交换两个共用后继的 case，验证元数据权重顺序为 3、7、90。缺测、部分计数和全零不会附加权重。[正式用例](../../tests/fixtures/compiler-correctness/profiling/multiway/fixture.toml)

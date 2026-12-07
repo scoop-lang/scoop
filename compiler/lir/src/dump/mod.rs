@@ -387,6 +387,7 @@ pub fn dump(module: &Module) -> String {
                     out.push_str(&format!("    br @{}\n", block_name(function, *target)))
                 }
                 Terminator::CondBr {
+                    loop_unroll,
                     weights,
                     cond,
                     then_block,
@@ -400,6 +401,9 @@ pub fn dump(module: &Module) -> String {
                     ));
                     if let Some([yes, no]) = weights {
                         out.push_str(&format!(" weights=[{yes},{no}]"));
+                    }
+                    if let Some(hint) = loop_unroll {
+                        out.push_str(&format!(" reference-unroll-hint {}", hint.factor()));
                     }
                     out.push('\n');
                 }

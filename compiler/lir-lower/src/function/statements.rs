@@ -220,6 +220,7 @@ impl<'a> FunctionLowerer<'a> {
     pub(super) fn lower_terminator(
         &mut self,
         terminator: &mir::Terminator,
+        loop_unroll: Option<scoop_profile::LoopUnroll>,
         interface_check: Option<lir::LocalId>,
     ) -> StorageResult<()> {
         match terminator {
@@ -252,6 +253,7 @@ impl<'a> FunctionLowerer<'a> {
                     _ => self.lower_expr(cond)?,
                 };
                 self.seal(lir::Terminator::CondBr {
+                    loop_unroll,
                     weights,
                     cond,
                     then_block: targets[0],

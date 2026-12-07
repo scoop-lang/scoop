@@ -228,13 +228,14 @@ pub(super) fn lower_graph(
     let initialization_units =
         lower_initialization_units(module, &storage_globals, &local_function_map);
     let debug_declarations = debug::declarations(module);
-    let mut lower_body = |body_identity, body, signature, known_receiver| {
+    let mut lower_body = |body_identity, body, signature, known_receiver, loop_latches| {
         lower_function(
             &context,
             optimization,
             module.cone,
             module,
             &debug_declarations,
+            loop_latches,
             body_identity,
             body,
             signature,
@@ -273,6 +274,7 @@ pub(super) fn lower_graph(
                     .iter()
                     .find(|adjust| adjust.function() == *id)
                     .map(|adjust| adjust.class()),
+                module.meta.profiling.loop_latches.get(id),
             )
         })
         .collect::<StorageResult<Vec<_>>>()?;
@@ -288,7 +290,7 @@ pub(super) fn lower_graph(
             &identity_roots.for_type(&owner_type),
         )
         .expect("an exact release owner derives its machine body identity");
-        let body = lower_body(identity, &hook.code, release_signature, None)?;
+        let body = lower_body(identity, &hook.code, release_signature, None, None)?;
         let code = safepoints::complete_function(
             &context,
             body,

@@ -22,6 +22,7 @@ impl FunctionLowerer<'_> {
             let allocate = self.new_block("box.allocate");
             let ready = self.new_block("box.ready");
             self.seal(lir::Terminator::CondBr {
+                loop_unroll: None,
                 weights: None,
                 cond: lir::Value::Temp(missing),
                 then_block: allocate,

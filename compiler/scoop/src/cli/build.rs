@@ -49,6 +49,9 @@ pub(super) fn requests(
             "--rebuild-cone requires profiling or a release build with --profile-use",
         ));
     }
+    if args.profile_loop_unroll && args.profile_use.is_none() {
+        return Err(config("--profile-loop-unroll requires a feedback build"));
+    }
     if args.profile_switch_weights && args.profile_use.is_none() {
         return Err(config("--profile-switch-weights requires a feedback build"));
     }
@@ -172,6 +175,7 @@ pub(super) fn requests(
         instrumentation: profile.instrumentation(),
         profile_optimizations: scoop_profile::ProfileOptimizations {
             switch_weights: args.profile_switch_weights,
+            loop_unroll: args.profile_loop_unroll,
         },
         profile_libraries,
         profile_use,

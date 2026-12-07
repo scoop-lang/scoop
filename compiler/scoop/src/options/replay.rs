@@ -99,6 +99,7 @@ impl BuildOptions {
         args.optional("--profile-use", self.profile_use.as_deref());
         args.flag("--profile-use-required", self.profile_use_required);
         args.flag("--profile-switch-weights", self.profile_switch_weights);
+        args.flag("--profile-loop-unroll", self.profile_loop_unroll);
         args.flag("--profile-function-layout", self.profile_function_layout);
         for coordinate in &self.rebuild_cones {
             args.value("--rebuild-cone", coordinate.to_string());

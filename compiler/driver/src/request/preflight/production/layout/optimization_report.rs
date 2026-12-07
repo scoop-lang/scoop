@@ -85,6 +85,11 @@ pub(super) fn render(
         "native_callables": native, "events": events,
     });
     if module.meta.profiling.feedback.is_some() {
+        value["loop_trips"] = json!(report.loop_trips.iter().map(|row| json!({
+            "function": row.function, "header": row.header.into_raw().into_u32(),
+            "entries": row.entries, "backedges": row.backedges, "heat": row.heat,
+            "requested_unroll_factor": row.preference.map(scoop_profile::LoopUnroll::factor),
+        })).collect::<Vec<_>>());
         value["switches"] = json!(report.switches.iter().map(|switch| json!({
             "function": switch.function, "block":switch.block.into_raw().into_u32(),
             "edges":switch.edges.iter().map(|(case,counter,count)|json!({"case":case,"counter":counter,"count":decisions::count(*count)})).collect::<Vec<_>>(),

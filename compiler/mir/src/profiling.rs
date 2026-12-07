@@ -85,6 +85,9 @@ pub struct MirProfiling {
     pub feedback: Option<Arc<Feedback>>,
     pub plans: Vec<BodyLayout>,
     pub inlined_calls: Vec<scoop_profile::InlinedCall>,
+    /// Preferences belong only to the full chunk's generated backedge.
+    pub loop_latches:
+        BTreeMap<crate::FunctionId, BTreeMap<crate::BlockId, scoop_profile::LoopUnroll>>,
     pub used: BTreeMap<FeedbackConsumer, BTreeSet<Location>>,
 }
 

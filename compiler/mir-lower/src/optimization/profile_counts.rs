@@ -211,7 +211,7 @@ impl Layout {
     }
 }
 
-fn completes(expr: &mir::Expr) -> bool {
+pub(super) fn completes(expr: &mir::Expr) -> bool {
     use mir::ExprKind as E;
     match &expr.kind {
         E::Binary { lhs, rhs, .. }

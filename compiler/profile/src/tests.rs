@@ -601,3 +601,17 @@ fn hot_call_order_keeps_strongest_neighbors_in_chains_and_cycles() {
     assert_eq!(order.len(), 5);
     assert_eq!(order, function_order(calls.iter().rev()));
 }
+
+#[test]
+fn bounded_loop_profitability_uses_global_heat_and_measured_trip_count() {
+    use crate::{HeatClass::*, LoopUnroll};
+    assert_eq!(LoopUnroll::choose(10, 640, Hot), Some(LoopUnroll::Eight));
+    assert_eq!(LoopUnroll::choose(10, 639, Hot), None);
+    assert_eq!(LoopUnroll::choose(10, 640, Cold), Some(LoopUnroll::Compact));
+    assert_eq!(LoopUnroll::choose(10, 39, Hot), Some(LoopUnroll::Compact));
+    assert_eq!(LoopUnroll::choose(10, 40, Normal), None);
+    assert_eq!(
+        LoopUnroll::choose(u64::MAX, u64::MAX, Hot),
+        Some(LoopUnroll::Compact)
+    );
+}

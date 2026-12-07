@@ -135,6 +135,7 @@ mod tests {
             }]
             .into(),
             terminator: lir::Terminator::CondBr {
+                loop_unroll: None,
                 weights: None,
                 cond: lir::Value::BoolConst(true),
                 then_block,

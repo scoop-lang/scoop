@@ -114,6 +114,22 @@ pub fn profile_map(module: &scoop_lir::Module, target: &str) -> scoop_profile::P
     }
 }
 
+pub(crate) fn set_reference_unroll(
+    branch: inkwell::values::InstructionValue<'_>,
+    hint: scoop_profile::LoopUnroll,
+) {
+    // SAFETY: the freshly emitted instruction is the conditional backedge.
+    unsafe { scoop_set_reference_unroll(branch.as_value_ref(), hint.factor()) };
+}
+
+pub(crate) fn reference_unroll(branch: inkwell::values::InstructionValue<'_>) -> Option<u64> {
+    // SAFETY: the region recognizer has checked that the latch ends in a branch.
+    match unsafe { scoop_get_reference_unroll(branch.as_value_ref()) } {
+        factor @ (1 | 8) => Some(factor.into()),
+        _ => None,
+    }
+}
+
 pub(crate) fn set_entry_count(function: FunctionValue<'_>, count: u64) {
     unsafe { scoop_set_entry_count(function.as_value_ref(), count) };
 }
@@ -148,6 +164,8 @@ pub(crate) fn set_program_summary(module: &Module<'_>, summary: &scoop_profile::
 
 unsafe extern "C" {
     fn scoop_set_entry_count(function: LLVMValueRef, count: u64);
+    fn scoop_set_reference_unroll(branch: LLVMValueRef, factor: u32);
+    fn scoop_get_reference_unroll(branch: LLVMValueRef) -> u32;
     fn scoop_set_profile_summary(
         module: LLVMModuleRef,
         total: u64,

@@ -33,6 +33,31 @@ fn conditional() -> String {
     source
 }
 
+fn with_preference(source: &str, factor: u32) -> String {
+    let source = source.replace(
+        "label %inner, label %outer\n",
+        "label %inner, label %outer, !llvm.loop !2\n",
+    );
+    format!(
+        "{source}\n!2 = distinct !{{!2, !3}}\n!3 = !{{!\"scoop.loop.reference_unroll\", i32 {factor}}}\n"
+    )
+}
+
+#[test]
+fn feedback_changes_only_legal_reference_read_lanes() {
+    for (iterations, factor, copies) in [(64, 8, 8), (64, 1, 1), (4, 8, 4)] {
+        let source = kernel().replace("[64, %chunk]", &format!("[{iterations}, %chunk]"));
+        validate(&with_preference(&source, factor), |ir| {
+            // One additional read consumes the relocated root after the loop.
+            assert_eq!(
+                ir.matches("load i32, ptr addrspace(1)").count(),
+                copies + 1,
+                "{ir}"
+            );
+        });
+    }
+}
+
 #[test]
 fn conditional_reference_reads_keep_null_checks_and_outer_root_sites() {
     validate(&conditional(), |ir| {

@@ -293,6 +293,7 @@ fn compatible(previous: &BuildInvocation, current: &BuildInvocation) -> Result<(
             "profile_use",
             "profile_use_required",
             "profile_switch_weights",
+            "profile_loop_unroll",
             "profile_function_layout",
             "debug_info",
             "target_dir",

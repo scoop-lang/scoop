@@ -11,6 +11,17 @@ pub struct OptimizationReport {
     pub events: Vec<OptimizationEvent>,
     pub branches: Vec<BranchFeedback>,
     pub switches: Vec<SwitchFeedback>,
+    pub loop_trips: Vec<LoopTripFeedback>,
+}
+
+#[derive(Debug)]
+pub struct LoopTripFeedback {
+    pub function: String,
+    pub header: BlockId,
+    pub entries: u64,
+    pub backedges: u64,
+    pub heat: scoop_profile::HeatClass,
+    pub preference: Option<scoop_profile::LoopUnroll>,
 }
 
 #[derive(Debug)]

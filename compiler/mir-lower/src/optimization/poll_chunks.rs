@@ -9,6 +9,7 @@ use crate::local_values::LocalValueRegistry;
 
 mod checks;
 mod copy;
+mod feedback;
 mod fusion;
 mod header;
 mod inlining;
@@ -36,7 +37,12 @@ struct Loop {
     index_snapshots: BTreeSet<mir::LocalId>,
 }
 
-pub(super) fn run(module: &mut mir::Module, registry: &mut LocalValueRegistry) {
+pub(super) fn run(
+    module: &mut mir::Module,
+    registry: &mut LocalValueRegistry,
+    use_trips: bool,
+    observer: Option<&super::observation::Observer<'_>>,
+) {
     let functions = module
         .functions
         .iter()
@@ -53,6 +59,8 @@ pub(super) fn run(module: &mut mir::Module, registry: &mut LocalValueRegistry) {
         fusion::run(module, id, owner, registry);
         let function = &module.functions[id];
         let headers = function.body.loop_header_polls.clone();
+        let trips = (use_trips && !headers.is_empty() && module.meta.profiling.feedback.is_some())
+            .then(|| feedback::Sources::new(&function.body, &module.meta.profiling));
         for target in headers {
             let function = &module.functions[id];
             let incoming = linear::predecessors(&function.body);
@@ -63,6 +71,9 @@ pub(super) fn run(module: &mut mir::Module, registry: &mut LocalValueRegistry) {
             else {
                 continue;
             };
+            let trip = trips.as_ref().and_then(|sources| {
+                sources.trip(function, &module.meta.profiling, &head, &original)
+            });
             // A checked failure is now an ordinary side exit. Fold proven
             // checks before accepting that region, so it can still vectorize.
             let (mut counted, mut projected, guards) = if let Some(projection) =
@@ -120,6 +131,20 @@ pub(super) fn run(module: &mut mir::Module, registry: &mut LocalValueRegistry) {
                 owner,
                 id,
             );
+            if let Some(trip) = trip {
+                if let Some(preference) = trip.preference {
+                    module
+                        .meta
+                        .profiling
+                        .loop_latches
+                        .entry(id)
+                        .or_default()
+                        .insert(full.latch, preference);
+                }
+                if let Some(observer) = observer {
+                    observer.loop_trip(trip);
+                }
+            }
             expand(&mut function.body, counted, counter, full, &guards);
         }
     }

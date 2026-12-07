@@ -49,6 +49,34 @@ pub enum HeatClass {
     Hot,
 }
 
+/// Preference for an already legal, fixed-extent reference read kernel.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+pub enum LoopUnroll {
+    Compact,
+    Eight,
+}
+
+impl LoopUnroll {
+    pub const fn factor(self) -> u32 {
+        match self {
+            Self::Compact => 1,
+            Self::Eight => 8,
+        }
+    }
+
+    pub fn choose(entries: u64, backedges: u64, heat: HeatClass) -> Option<Self> {
+        let entries = u128::from(entries);
+        let backedges = u128::from(backedges);
+        if heat == HeatClass::Cold || backedges < 4 * entries {
+            Some(Self::Compact)
+        } else if heat == HeatClass::Hot && entries > 0 && backedges >= 64 * entries {
+            Some(Self::Eight)
+        } else {
+            None
+        }
+    }
+}
+
 impl ProgramSummary {
     pub fn classify(&self, count: u64) -> Option<HeatClass> {
         Some(if count >= self.hot_threshold? {

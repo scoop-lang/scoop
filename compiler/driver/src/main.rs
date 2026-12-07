@@ -76,6 +76,9 @@ struct BuildArgs {
     /// Attach measured default and case weights to native switches in a feedback build.
     #[arg(long, requires = "profile_use")]
     profile_switch_weights: bool,
+    /// Use measured loop trips for bounded reference unrolling.
+    #[arg(long, requires = "profile_use")]
+    profile_loop_unroll: bool,
     /// Require at least one optimization to consume matching feedback.
     #[arg(long, requires = "profile_use")]
     profile_use_required: bool,
@@ -228,6 +231,7 @@ fn build(args: BuildArgs, stderr: &mut impl Write) -> io::Result<ExitCode> {
         export_ir,
         profile_use,
         profile_switch_weights,
+        profile_loop_unroll,
         profile_use_required,
         jobs,
     } = args;
@@ -237,6 +241,7 @@ fn build(args: BuildArgs, stderr: &mut impl Write) -> io::Result<ExitCode> {
         profile_use,
         profile_optimizations: scoop_profile::ProfileOptimizations {
             switch_weights: profile_switch_weights,
+            loop_unroll: profile_loop_unroll,
         },
         profile_use_required,
         instrumentation: match profile {

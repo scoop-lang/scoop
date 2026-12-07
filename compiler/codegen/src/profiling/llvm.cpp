@@ -1,5 +1,8 @@
 #include "llvm-c/Core.h"
 #include "llvm-c/TargetMachine.h"
+#include "llvm/Analysis/LoopInfo.h"
+#include "llvm/IR/Constants.h"
+#include "llvm/IR/Instructions.h"
 #include "llvm/IR/Module.h"
 #include "llvm/IR/ProfileSummary.h"
 #include "llvm/Passes/PassBuilder.h"
@@ -37,6 +40,37 @@ extern "C" void scoop_lower_profile_counters(LLVMModuleRef module,
 
 extern "C" void scoop_set_entry_count(LLVMValueRef function, uint64_t count) {
   llvm::unwrap<llvm::Function>(function)->setEntryCount(count);
+}
+
+// LLVM carries loop IDs through CFG simplification. The private option is only
+// a profitability preference for Scoop's bounded reference-read analysis.
+static constexpr llvm::StringLiteral ReferenceUnroll =
+    "scoop.loop.reference_unroll";
+
+extern "C" void scoop_set_reference_unroll(LLVMValueRef value,
+                                           uint32_t factor) {
+  auto *branch = llvm::unwrap<llvm::BranchInst>(value);
+  auto &ctx = branch->getContext();
+  auto *number = llvm::ConstantInt::get(llvm::Type::getInt32Ty(ctx), factor);
+  auto *option =
+      llvm::MDNode::get(ctx, {llvm::MDString::get(ctx, ReferenceUnroll),
+                              llvm::ConstantAsMetadata::get(number)});
+  auto *id = llvm::MDNode::getDistinct(ctx, {nullptr, option});
+  id->replaceOperandWith(0, id);
+  branch->setMetadata(llvm::LLVMContext::MD_loop, id);
+}
+
+extern "C" uint32_t scoop_get_reference_unroll(LLVMValueRef value) {
+  auto *branch = llvm::unwrap<llvm::BranchInst>(value);
+  auto *id = branch->getMetadata(llvm::LLVMContext::MD_loop);
+  if (!id)
+    return 0;
+  auto *option = llvm::findOptionMDForLoopID(id, ReferenceUnroll);
+  if (!option || option->getNumOperands() != 2)
+    return 0;
+  auto *number = llvm::mdconst::dyn_extract_or_null<llvm::ConstantInt>(
+      option->getOperand(1));
+  return number && number->getBitWidth() == 32 ? number->getZExtValue() : 0;
 }
 
 struct ScoopBlockPercentile {

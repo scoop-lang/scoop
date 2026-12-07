@@ -268,6 +268,7 @@ fn initialization_does_not_assume_conditional_writes_execute() {
         terminator: Terminator::Return { value: None },
     });
     function.blocks[function.entry].terminator = Terminator::CondBr {
+        loop_unroll: None,
         weights: None,
         cond: Value::Param(0),
         then_block: written,

@@ -479,6 +479,7 @@ pub(super) fn emit_function<'ctx>(
                 }
             }
             Terminator::CondBr {
+                loop_unroll,
                 weights,
                 cond,
                 then_block,
@@ -502,6 +503,9 @@ pub(super) fn emit_function<'ctx>(
                         blocks[arena_index(*else_block)],
                     )
                     .map_err(|e| CodegenError::backend(format!("cbr @{}: {e}", block.name), e))?;
+                if let Some(hint) = loop_unroll {
+                    crate::profiling::set_reference_unroll(branch, *hint);
+                }
                 if let Some(weights) = weights {
                     set_branch_weights(context, branch, weights.iter().copied(), &block.name)?;
                 }

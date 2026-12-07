@@ -52,6 +52,8 @@ optimize 自动选择 Release/full 系统库，要求至少一个正常优化决
 
 使用 `scoop pgo optimize --profile-switch-weights` 可把训练得到的 default 和各 case 次数送入 LLVM。省略该选项与显式开启的两次构建使用同一训练索引。优化报告的 `switches` 列出 case 值、原始次数和最终权重。
 
+`scoop pgo optimize --profile-loop-unroll` 对已有固定分块的引用读取循环使用已测入口、回边和全程序热度。优化报告的 `loop_trips` 列出次数和建议因子，后端按现有循环合法性选择实际展开。省略选项可用同一训练索引构建静态展开对照。
+
 在 Darwin 上给 `scoop pgo optimize` 增加 `--profile-function-layout` 可按仍保留的高频直接调用排布函数。使用相同数据目录分别运行带选项与省略选项的 optimize，可复用同一批编译对象，单独对比布局。每个源码 Cone 的反馈摘要在 `hot_calls` 中列出达到热阈值的调用及其次数。
 
 `runtime.jsonl` 同时保存 GC 总指标与事件时间线：`gc-cycle-begin/end` 描述完整或重启的收集周期，`gc-slice` 分开记录停稳等待、暂停和 worker CPU，`gc-phase` 关联周期与暂停片段。增量周期可以跨多次暂停；plan 包含 copy，reclaim 包含 vm-return，嵌套区间不要重复相加。时间以 runtime 初始化为原点，单位为纳秒。时间线最多保留 8,192 条事件，`gc-trace.dropped` 明确报告截断；总指标仍覆盖完整运行。

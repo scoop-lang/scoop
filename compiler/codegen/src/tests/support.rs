@@ -1136,6 +1136,7 @@ pub(super) fn values_module() -> Module {
         ]
         .into(),
         terminator: Terminator::CondBr {
+            loop_unroll: None,
             weights: None,
             cond: Value::Temp(t3),
             then_block,

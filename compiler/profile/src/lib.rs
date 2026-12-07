@@ -28,27 +28,30 @@ pub use receivers::{
     ReceiverCoverage, ReceiverData, ReceiverDistribution, ReceiverLocation, ReceiverMap,
     ReceiverSite,
 };
-pub use summary::{BlockPercentile, HeatClass, ProgramSummary};
+pub use summary::{BlockPercentile, HeatClass, LoopUnroll, ProgramSummary};
 pub use usage::{FeedbackConsumer, UseSummary};
 
 /// Explicit feedback transformations selected for this compilation.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct ProfileOptimizations {
     pub switch_weights: bool,
+    pub loop_unroll: bool,
 }
 
 impl ProfileOptimizations {
     pub const NONE: Self = Self {
         switch_weights: false,
+        loop_unroll: false,
     };
 
     pub const fn bits(self) -> u64 {
-        self.switch_weights as u64
+        self.switch_weights as u64 | (self.loop_unroll as u64) << 1
     }
 
     pub fn from_bits(bits: u64) -> Option<Self> {
-        (bits <= 1).then_some(Self {
+        (bits <= 3).then_some(Self {
             switch_weights: bits & 1 != 0,
+            loop_unroll: bits & 2 != 0,
         })
     }
 }
