@@ -7,10 +7,24 @@ pub(super) fn dump_instruction(
     buf: &mut String,
 ) {
     match instruction {
-        Instruction::ProfileCounter(counter) => buf.push_str(&format!(
-            "    profile {}:{}\n",
-            counter.location.body.body, counter.location.position,
-        )),
+        Instruction::ProfileCounter(observation) => {
+            use scoop_profile::Relation;
+            let counter = &observation.counter;
+            let source = match observation.relation.as_deref() {
+                None => String::new(),
+                Some(Relation::Alias(slot)) => format!(" = {}", slot.location.position),
+                Some(Relation::Difference { total, edge }) => {
+                    format!(
+                        " = {} - {}",
+                        total.location.position, edge.location.position
+                    )
+                }
+            };
+            buf.push_str(&format!(
+                "    profile {}:{}{source}\n",
+                counter.location.body.body, counter.location.position
+            ));
+        }
         Instruction::TaskContextLoad { out } => {
             buf.push_str(&format!("    t{} = task_context_load\n", out.into_raw()))
         }

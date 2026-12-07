@@ -90,6 +90,7 @@ fn missing(reason: scoop_profile::MissingCount) -> &'static str {
         MissingRecord => "missing-record",
         ZeroEntry => "zero-entry",
         InconsistentFlow => "inconsistent-flow",
+        InvalidDifference => "invalid-difference",
         Overflow => "overflow",
     }
 }

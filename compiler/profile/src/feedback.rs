@@ -15,6 +15,7 @@ pub enum MissingCount {
     MissingRecord,
     ZeroEntry,
     InconsistentFlow,
+    InvalidDifference,
     Overflow,
 }
 
@@ -143,7 +144,7 @@ impl Feedback {
                     return Err("empty physical profile record".into());
                 }
                 if let Some(previous) = physical.insert((&record.name, record.hash), record)
-                    && previous.counters != record.counters
+                    && previous != record
                 {
                     return Err("conflicting physical profile layouts".into());
                 }
@@ -202,7 +203,8 @@ impl Feedback {
         };
         for ((name, hash), record) in physical {
             let counts = indexed.get(&(name.as_bytes(), hash)).copied();
-            if counts.is_some_and(|counts| counts.len() != record.counters.len()) {
+            let slot_count = record.validate_slots()?;
+            if counts.is_some_and(|counts| counts.len() != slot_count) {
                 return Err("indexed counter count does not match the physical layout".into());
             }
             // Pair entries and calls inside the same actual inline copy in
@@ -218,10 +220,7 @@ impl Feedback {
                     }
                 }
                 let count = counts.map_or(Count::Missing(MissingCount::MissingRecord), |counts| {
-                    Count::Observed {
-                        value: counts[index],
-                        partial: false,
-                    }
+                    record.sources[index].read(counts)
                 });
                 let scope = scopes
                     .entry((counter.location.body, &counter.inlined_at))

@@ -4,7 +4,7 @@
 
 本文规定运行信息采集、反馈优化、系统库组件和命令入口。`profiling`、`--export-ir`、`--profile-use`、`scoop pgo` 和安装器的 profiling 组件选项已在实现分支交付。首版反馈会改变现有 cost 决策，实际性能仍需对照验证；验收记录保留已观察到的回归及后续改进方向。
 
-原型已实现默认内联后按反馈追加内联。以下四项按顺序实施，验收条件见 [§11.5](#115-下一阶段验收)。[调研依据](NEXT-STEPS.md) · [缺省 release 对照](RELEASE-ANALYSIS.md)
+原型在默认内联之后依据反馈追加内联。本分支已依次实现以下四项，验收条件见 [§11.5](#115-下一阶段验收)。[调研依据](NEXT-STEPS.md) · [缺省 release 对照](RELEASE-ANALYSIS.md)
 
 1. 恢复反馈构建的循环分块，按实际内联副本决定调用点热度。[§7.3](#73-反馈构建的控制流与内联上下文)
 2. 将普通条件的真、假边计数传给 LLVM 分支权重。[§7.4](#74-普通条件分支的实测权重)
@@ -232,7 +232,7 @@ LLVM 22.1.8 的 `llvm-profdata show --show-format=json/yaml` 对 instrumentation
 | 条件到达次数 `T` 已有可靠计数，两条正常后继互斥且穷尽该条件 | 保留一侧计数 `E`，另一侧还原为 `T − E`。循环优先直接计退出边。例如条件到达 101 次、退出 1 次，还原出 100 次进入循环体。 |
 | 从块入口到候选位置可能抛出、不返回、提前退出或挂起，或有其它入口 | 保留无法推导的位置的直接计数。在可能抛出的调用之前与之后分别考虑实际可达性。 |
 
-位置映射记录直接物理槽、共享的同一槽，或同一记录内两个直接槽的差。布局 hash 涵盖槽位及这些关系。reader 对每个 LLVM 物理记录先还原逻辑计数，再按 §7.3 汇总相同上下文。有效记录未覆盖所需的计数、检测到溢出或出现 `E > T` 时，将受影响的位置记为缺测。例如两个记录分别给出 `T/E = 4/5` 与 `10/3`，第一个记录的差缺测，第二个记录还原出 7。汇总时保留这份有效观测并标出部分覆盖。映射引用的槽号越界仍按 §6.4 报格式错误。物理槽继续使用 64 位原子更新。位置映射变更随其 schema 演进，训练仍使用 compiler-rt 和现有 indexed profile 格式。[LLVM 22.1.8 的边计数推导](https://github.com/llvm/llvm-project/blob/llvmorg-22.1.8/llvm/lib/Transforms/Instrumentation/PGOInstrumentation.cpp)
+schema 2 的位置映射记录直接物理槽、共享的同一槽，或同一记录内两个直接槽的差。布局 hash 涵盖槽位及这些关系。reader 对每个 LLVM 物理记录先还原逻辑计数，再按 §7.3 汇总相同上下文。有效记录未覆盖所需的计数、检测到溢出或出现 `E > T` 时，将受影响的位置记为缺测。例如两个记录分别给出 `T/E = 4/5` 与 `10/3`，第一个记录的差缺测，第二个记录还原出 7。汇总时保留这份有效观测并标出部分覆盖。映射引用的槽号越界仍按 §6.4 报格式错误。物理槽继续使用 64 位原子更新。位置映射变更随其 schema 演进，训练仍使用 compiler-rt 和现有 indexed profile 格式。[LLVM 22.1.8 的边计数推导](https://github.com/llvm/llvm-project/blob/llvmorg-22.1.8/llvm/lib/Transforms/Instrumentation/PGOInstrumentation.cpp)
 
 ## 7. 数据如何进入现有 cost 模型
 
@@ -400,7 +400,7 @@ target/pgo/
   optimization.json
 ```
 
-§9.7 实施后，启用接收者采集的进程还会在 `counts.profraw` 旁写出 `receivers.toml`，合并目录增加可选的 `receivers.json`。
+启用 §9.7 接收者采集的进程还会在 `counts.profraw` 旁写出 `receivers.toml`，合并目录增加可选的 `receivers.json`。
 
 实际可执行文件扩展名按 target 处理。build-id 复用正常构建结果的 link fingerprint 以区分位置映射，run-id 只用于文件不覆盖；两者不成为新的实体身份或产物真实性凭据。
 
@@ -445,7 +445,7 @@ instrument 使用组件中的 Profiling/full 系统库，optimize 自动切换�
 
 ### 9.7 接收者类型的训练与消费
 
-下一阶段沿用每个 Cone 的 `[optimization].collect-receivers = true` 作为选择。对这样的源码 Cone，`scoop pgo instrument` 在静态去虚拟化、普通内联后仍存在的虚方法和接口调用上采集类型。随后对同一数据目录执行 `scoop pgo optimize`，该选项在 Use 阶段选择已采类型分布，输出无探针程序。两个阶段之间无需改写清单。未选择接收者的 Cone 沿用既有的频次采集。外来模板的副本归实际发射它的 Cone，预编译 provider 的独立正文按其训练产物的实际覆盖报告。手工 release 的 `SCOOP_RECEIVER_PROFILE` 和 `[optimization].receivers` 入口继续可用。Cone 若已显式给出要消费的 `receivers`，以该选择为准，避免同一站点叠加两份样本或两次守卫。[现有分派选择](../../compiler/mir-lower/src/optimization/receivers.rs)
+每个 Cone 用 `[optimization].collect-receivers = true` 选择自动采集和消费。对这样的源码 Cone，`scoop pgo instrument` 在静态去虚拟化、普通内联后仍存在的虚方法和接口调用上采集类型。随后对同一数据目录执行 `scoop pgo optimize`，该选项在 Use 阶段选择已采类型分布，输出无探针程序。两个阶段之间无需改写清单。未选择接收者的 Cone 沿用既有的频次采集。外来模板的副本归实际发射它的 Cone，预编译 provider 的独立正文按其训练产物的实际覆盖报告。手工 release 的 `SCOOP_RECEIVER_PROFILE` 和 `[optimization].receivers` 入口继续可用。Cone 若已显式给出要消费的 `receivers`，以该选择为准，避免同一站点叠加两份样本或两次守卫。[现有分派选择](../../compiler/mir-lower/src/optimization/receivers.rs)
 
 1. **训练。** 保留现有 NoGC 记录入口的 64 位站点参数和运行时类型 ID。训练位置映射将该次构建的数字站点关联到发射 Cone、原调用 `Location` 和 §7.3 的展开栈。每个进程将类型计数写入 `runs/<run-id>/<process-run-id>/receivers.toml`，复用现有三列记录及进程目录。普通返回和显式退出使用同一次 flush，自动采集模式优先使用进程目录。`--no-run` 输出外部运行所用的 `SCOOP_PROFILE_DIR`；启用类型采集时一并输出 `SCOOP_PGO_RECEIVERS=1`。没有执行动态调用的进程写出空表。[现有记录入口](../../runtime/src/receiver_profile.c)
 2. **合并。** `scoop-pgo` 用每个 run 自己的训练映射解释站点，再按 Cone、逻辑调用、展开栈、类型累计各进程的整数次数。同一进程文件只参与一次合并。验收时让两次训练构建使用相同的数字站点、各自映射到不同的逻辑调用，再分别核对两个站点的类型计数。源码字节位置和优化后调用序号只供当前采集使用。无映射、有歧义或无法跨构建匹配的副本报告缺测。启用后写出的空表表示本进程没有观测到接收者。频次数据完整但没有类型覆盖时，频次仍可使用。

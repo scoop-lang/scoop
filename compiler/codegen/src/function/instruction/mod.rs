@@ -35,9 +35,14 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                     .expect("a counter belongs to its callable record");
                 let index = record
                     .counters
-                    .binary_search(counter)
+                    .binary_search(&counter.counter)
                     .expect("every emitted counter has its assigned slot");
-                llvm_record.increment(self.builder, index as u32)
+                match record.sources[index] {
+                    scoop_profile::CounterSource::Increment(slot) => {
+                        llvm_record.increment(self.builder, slot)
+                    }
+                    _ => Ok(()),
+                }
             }
             Instruction::StringConcat { .. } => self.emit_string_concat(instruction),
             Instruction::StringCopy { .. } => self.emit_string_copy(instruction),

@@ -56,7 +56,7 @@ before = set((data / "runs").iterdir())
 info = run([*cli, "instrument", "--no-run", "--data-dir", data, "-o", train, "--", "train"])
 assert b"SCOOP_PGO_RECEIVERS=1" in info, info
 (pending,) = set((data / "runs").iterdir()) - before
-env = dict(SCOOP_PROFILE_DIR=str(pending), SCOOP_PGO_RECEIVERS="1")
+env = {"SCOOP_PROFILE_DIR": str(pending), "SCOOP_PGO_RECEIVERS": "1"}
 run([train, "train"], b"ok\n", **env)
 run([train, "empty"], **env)
 files = list(pending.rglob("receivers.toml"))

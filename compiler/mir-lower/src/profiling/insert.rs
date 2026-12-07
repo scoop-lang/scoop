@@ -14,6 +14,7 @@ pub(super) fn positions(
         let position = u32::try_from(positions.len()).expect("logical positions fit u32");
         positions.push(Position { kind });
         mir::ProfileMarker {
+            relation: None,
             site: mir::ProfileSite { plan, position },
             kind,
             inlined_at: Vec::new(),

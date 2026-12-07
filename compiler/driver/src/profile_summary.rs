@@ -29,6 +29,7 @@ fn missing(reason: MissingCount) -> &'static str {
         MissingCount::MissingRecord => "missing-record",
         MissingCount::ZeroEntry => "zero-entry",
         MissingCount::InconsistentFlow => "inconsistent-flow",
+        MissingCount::InvalidDifference => "invalid-difference",
         MissingCount::Overflow => "overflow",
     }
 }

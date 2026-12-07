@@ -47,6 +47,7 @@ fn inline_map() -> ProfileMap {
         records: vec![Record {
             name: "physical".into(),
             hash: 99,
+            sources: (0..5).map(CounterSource::Increment).collect(),
             counters: vec![
                 counter(root, 0, vec![]),
                 counter(callee, 0, vec![at(root, 1)]),
@@ -97,6 +98,9 @@ fn optimization_frequency_matches_only_the_observed_inline_stack() {
         counter.inlined_at = vec![InlineOrigin::Generated(0)];
     }
     map.records[0].counters.extend(generated);
+    map.records[0]
+        .sources
+        .extend((5..7).map(CounterSource::Increment));
     let feedback =
         Feedback::from_records(TARGET, &[map], &[counts(&[1, 100, 800, 20, 0, 1, 30])]).unwrap();
     let frequency = |path: Vec<Location>| feedback.scoped_frequency(&counter(key(2), 1, path));
@@ -143,6 +147,7 @@ fn optimization_frequency_matches_only_the_observed_inline_stack() {
 fn missing_inline_counter_does_not_borrow_an_unrelated_denominator() {
     let mut map = inline_map();
     map.records[0].counters.pop();
+    map.records[0].sources.pop();
     let feedback = Feedback::from_records(TARGET, &[map], &[counts(&[1, 10, 30, 20])]).unwrap();
     assert_eq!(
         feedback.frequency(at(key(2), 1)),
@@ -312,4 +317,91 @@ fn malformed_maps_fail_at_the_input_boundary() {
     invalid.records[0].counters[0].location.position = 100;
     assert!(Feedback::from_records(TARGET, &[invalid], &[]).is_err());
     assert!(serde_json::from_str::<BodyId>("\"你好\"").is_err());
+}
+
+#[test]
+fn sparse_counts_reconstruct_each_record_before_combining_inline_copies() {
+    let k = key(4);
+    let observations = || {
+        let c = |i| counter(k, i, vec![]);
+        [
+            (c(0), None),
+            (c(1), Some(Relation::Alias(c(0)))),
+            (
+                c(2),
+                Some(Relation::Difference {
+                    total: c(0),
+                    edge: c(3),
+                }),
+            ),
+            (c(3), None),
+        ]
+        .map(|(counter, relation)| Observation {
+            counter,
+            relation: relation.map(Box::new),
+        })
+    };
+    let one = Record::from_observations("one".into(), observations());
+    let two = Record::from_observations("two".into(), observations());
+    assert_eq!(one.physical_count(), 2);
+    assert_ne!(
+        one.hash,
+        Record::new("one".into(), one.counters.clone()).hash
+    );
+    let map = ProfileMap {
+        receivers: None,
+        schema: SCHEMA,
+        target: TARGET.into(),
+        bodies: vec![body(
+            k,
+            &[
+                PositionKind::Entry,
+                PositionKind::Block,
+                PositionKind::ThenEdge,
+                PositionKind::ElseEdge,
+            ],
+        )],
+        records: vec![one.clone(), two.clone()],
+    };
+    let record = |r: &Record, counts| IndexedRecord {
+        name: r.name.as_bytes().into(),
+        hash: r.hash,
+        counts,
+    };
+    let feedback = Feedback::from_records(
+        TARGET,
+        std::slice::from_ref(&map),
+        &[record(&one, vec![4, 5]), record(&two, vec![10, 3])],
+    )
+    .unwrap();
+    assert_eq!(
+        feedback.count(at(k, 1)),
+        Count::Observed {
+            value: 14,
+            partial: false
+        }
+    );
+    assert_eq!(
+        feedback.count(at(k, 2)),
+        Count::Observed {
+            value: 7,
+            partial: true
+        }
+    );
+    let feedback = Feedback::from_records(
+        TARGET,
+        std::slice::from_ref(&map),
+        &[record(&one, vec![0, 0]), record(&two, vec![0, 0])],
+    )
+    .unwrap();
+    assert_eq!(
+        feedback.count(at(k, 2)),
+        Count::Observed {
+            value: 0,
+            partial: false
+        }
+    );
+    let mut invalid = map;
+    invalid.records[0].sources[2] = CounterSource::Difference { total: 0, edge: 2 };
+    assert!(Feedback::from_records(TARGET, &[invalid], &[]).is_err());
 }

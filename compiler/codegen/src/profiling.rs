@@ -25,7 +25,8 @@ pub fn record(function: &scoop_lir::Function) -> Option<scoop_profile::Record> {
             _ => None,
         })
         .collect::<Vec<_>>();
-    (!counters.is_empty()).then(|| scoop_profile::Record::new(function.symbol().into(), counters))
+    (!counters.is_empty())
+        .then(|| scoop_profile::Record::from_observations(function.symbol().into(), counters))
 }
 
 /// Save the same physical layouts used by instruction emission. This is an

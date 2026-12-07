@@ -21,6 +21,8 @@ pub struct ProfileSite {
 
 #[derive(Clone, Debug)]
 pub struct ProfileMarker {
+    /// Chosen after the last MIR rewrite, only for materialized training probes.
+    pub relation: Option<Box<scoop_profile::Relation>>,
     pub site: ProfileSite,
     pub kind: PositionKind,
     /// Outermost call first; independent of debug-info availability.

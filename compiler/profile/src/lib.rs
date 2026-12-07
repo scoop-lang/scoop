@@ -8,6 +8,7 @@ mod digest;
 mod feedback;
 mod instrumentation;
 mod mapping;
+mod physical;
 mod receivers;
 mod usage;
 
@@ -17,6 +18,7 @@ pub use mapping::{
     BodyKey, BodyLayout, Counter, IndexedRecord, InlineOrigin, Location, Position, PositionKind,
     ProfileIndex, ProfileMap, Record, SCHEMA,
 };
+pub use physical::{CounterSource, Observation, Relation};
 pub use receivers::{
     ReceiverCoverage, ReceiverData, ReceiverDistribution, ReceiverLocation, ReceiverMap,
     ReceiverSite,

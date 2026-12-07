@@ -18,6 +18,7 @@ mod intrinsics;
 mod observation;
 mod poll_chunks;
 mod private_calls;
+mod profile_counts;
 mod receivers;
 mod result_readers;
 pub use receivers::ReceiverFeedback;
@@ -338,6 +339,7 @@ fn run_with_intrinsics(
         switches::run(module);
     }
     branch_weights::apply(module, observer.as_ref());
+    profile_counts::apply(module);
     module.meta.local_values = registry.finish();
     if let Some(observer) = &observer {
         observer.finish(outcome);

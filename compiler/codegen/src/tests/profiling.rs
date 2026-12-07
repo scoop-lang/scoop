@@ -36,12 +36,15 @@ fn profiling_counters_survive_production_object_emission() {
             });
             function.blocks[function.entry].instructions.insert(
                 0,
-                Instruction::ProfileCounter(Counter {
-                    location: Location {
-                        body: key,
-                        position: 0,
+                Instruction::ProfileCounter(scoop_profile::Observation {
+                    relation: None,
+                    counter: Counter {
+                        location: Location {
+                            body: key,
+                            position: 0,
+                        },
+                        inlined_at: Vec::new(),
                     },
-                    inlined_at: Vec::new(),
                 }),
             );
         }

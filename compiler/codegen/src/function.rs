@@ -236,7 +236,7 @@ pub(super) fn emit_function<'ctx>(
         .then(|| crate::profiling::record(function))
         .flatten()
         .map(|record| {
-            let counters = u32::try_from(record.counters.len())
+            let counters = u32::try_from(record.physical_count())
                 .map_err(|_| CodegenError::internal("too many physical profile counters".into()))?;
             let llvm_record = crate::profiling::LlvmProfileRecord::new(
                 llvm,

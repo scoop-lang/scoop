@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{BodyId, Fingerprint};
 
-pub const SCHEMA: u32 = 1;
+pub const SCHEMA: u32 = 2;
 
 /// A logical body and the exact pre-optimization body/layout being measured.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
@@ -70,6 +70,7 @@ pub struct Record {
     pub name: String,
     pub hash: u64,
     pub counters: Vec<Counter>,
+    pub sources: Vec<crate::CounterSource>,
 }
 
 impl Record {
@@ -78,10 +79,24 @@ impl Record {
     pub fn new(name: String, mut counters: Vec<Counter>) -> Self {
         counters.sort();
         counters.dedup();
+        let sources = (0..counters.len())
+            .map(|i| {
+                crate::CounterSource::Increment(u32::try_from(i).expect("profile slots fit u32"))
+            })
+            .collect();
+        Self::with_layout(name, counters, sources)
+    }
+
+    pub(crate) fn with_layout(
+        name: String,
+        counters: Vec<Counter>,
+        sources: Vec<crate::CounterSource>,
+    ) -> Self {
         let mut hash = scoop_wire::CanonicalHashStream::new();
-        hash.update_raw(b"scoop-physical-profile-v1");
+        hash.update_raw(b"scoop-physical-profile-v2");
         hash.update_raw(&(counters.len() as u64).to_le_bytes());
-        for counter in &counters {
+        for (counter, source) in counters.iter().zip(&sources) {
+            source.hash(&mut hash);
             hash_location(&mut hash, counter.location);
             hash.update_raw(&(counter.inlined_at.len() as u64).to_le_bytes());
             for origin in &counter.inlined_at {
@@ -107,6 +122,7 @@ impl Record {
             name,
             hash,
             counters,
+            sources,
         }
     }
 }

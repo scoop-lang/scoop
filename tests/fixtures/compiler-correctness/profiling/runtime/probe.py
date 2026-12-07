@@ -41,7 +41,22 @@ assert sorted(finishes) == [("exit", 7), ("return", 0)], finishes
 counts = work / "counts.profdata"
 subprocess.run([merger, "merge", "-o", str(counts), *map(str, raw)], check=True)
 index = work / "profile.json"
-index.write_text(json.dumps({"schema": 1, "target": target, "counts": counts.name, "maps": maps}))
+index.write_text(
+    json.dumps(
+        {
+            "schema": json.loads(Path(maps[0]).read_bytes())["schema"],
+            "target": target,
+            "counts": counts.name,
+            "maps": maps,
+        }
+    )
+)
+layouts = (json.loads(Path(path).read_bytes()) for path in maps)
+root_map = next(
+    layout for layout in layouts if any(body["name"] == "worker" for body in layout["bodies"])
+)
+sources = {kind for r in root_map["records"] for source in r["sources"] for kind in source}
+assert sources == {"increment", "alias", "difference"}, sources
 result = subprocess.run(
     [compiler, "profile-summary", str(index), "--message-format", "json"],
     capture_output=True,
