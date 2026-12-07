@@ -75,13 +75,19 @@ pub(super) fn prepare(parsed: &Parsed, common: &Common, cwd: &Path) -> Result<()
     let dataset = Dataset::open(cwd.join(&common.data_dir))?;
     let output = Output::prepare(common, &dataset, "release", TARGET, cwd)?;
     let mut dump = common.clone();
-    dump.emit = Some(Emit::Symbols);
-    dump.dump_scope = Some(DumpScope::Sources);
+    if !matches!(common.emit, None | Some(Emit::Symbols | Emit::All)) {
+        return Err(
+            "sample-build needs symbol observations; use --emit symbols or --emit all".into(),
+        );
+    }
+    dump.emit.get_or_insert(Emit::Symbols);
+    dump.dump_scope.get_or_insert(DumpScope::Sources);
+    let scratch = tempfile::tempdir_in(&dataset.root)?;
     let reports = common
         .dump_dir
         .as_ref()
         .map(|p| cwd.join(p))
-        .unwrap_or_else(|| dataset.root.join("sample-symbols"));
+        .unwrap_or_else(|| scratch.path().to_owned());
     dump.dump_dir = Some(reports.clone());
     let result = build::run(
         &tools,
@@ -100,9 +106,11 @@ pub(super) fn prepare(parsed: &Parsed, common: &Common, cwd: &Path) -> Result<()
     let nodes = result.record["observations"]["nodes"]
         .as_array()
         .ok_or("build omitted source observations")?;
-    let maps = nodes
-        .iter()
-        .filter(|n| n["origin"] != "prebuilt")
+    let sources = nodes.iter().filter(|n| n["origin"] != "prebuilt");
+    if matches!(dump.dump_scope, Some(DumpScope::Root)) && sources.clone().count() > 1 {
+        return Err("sample-build with source dependencies requires --dump-scope sources".into());
+    }
+    let maps = sources
         .map(|n| {
             let cone = n["identity"]
                 .as_str()
@@ -117,6 +125,11 @@ pub(super) fn prepare(parsed: &Parsed, common: &Common, cwd: &Path) -> Result<()
     if maps.is_empty() {
         return Err("Release build produced no source symbol reports".into());
     }
+    let maps = dataset
+        .save_maps(data::BuildMaps::Symbols, &result.build_id, &maps)?
+        .into_iter()
+        .map(|path| dataset.root.join(path))
+        .collect();
     let binary = output.publish()?;
     let record = Record {
         schema: 1,

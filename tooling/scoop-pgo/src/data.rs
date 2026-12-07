@@ -17,6 +17,11 @@ pub struct Dataset {
     _lock: File,
 }
 
+pub enum BuildMaps {
+    Counters,
+    Symbols,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SavedBuild {
     pub schema: u32,
@@ -99,22 +104,31 @@ impl Dataset {
             .keep())
     }
 
-    pub fn save_maps(&self, id: &str, sources: &[PathBuf]) -> Result<Vec<PathBuf>> {
+    pub fn save_maps(
+        &self,
+        kind: BuildMaps,
+        id: &str,
+        sources: &[PathBuf],
+    ) -> Result<Vec<PathBuf>> {
         if id.is_empty() || !id.bytes().all(|byte| byte.is_ascii_hexdigit()) {
             return Err("build result has an invalid link fingerprint".into());
         }
-        let relative = PathBuf::from("builds").join(id);
+        let (directory, suffix) = match kind {
+            BuildMaps::Counters => ("builds", "profile.json"),
+            BuildMaps::Symbols => ("sample-builds", "symbols.json"),
+        };
+        let relative = PathBuf::from(directory).join(id);
         let destination = self.root.join(&relative);
         let maps = (0..sources.len())
-            .map(|index| relative.join(format!("{index}.profile.json")))
+            .map(|index| relative.join(format!("{index}.{suffix}")))
             .collect::<Vec<_>>();
         if destination.try_exists()? {
             return Ok(maps);
         }
-        fs::create_dir_all(self.root.join("builds"))?;
-        let stage = tempfile::tempdir_in(self.root.join("builds"))?;
+        fs::create_dir_all(self.root.join(directory))?;
+        let stage = tempfile::tempdir_in(self.root.join(directory))?;
         for (index, source) in sources.iter().enumerate() {
-            fs::copy(source, stage.path().join(format!("{index}.profile.json")))?;
+            fs::copy(source, stage.path().join(format!("{index}.{suffix}")))?;
         }
         fs::rename(stage.path(), destination)?;
         Ok(maps)
@@ -197,4 +211,27 @@ pub fn publish_directory(stage: tempfile::TempDir, destination: &Path) -> Result
         return Err(error.into());
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn succeeding_builds_keep_their_own_sample_coordinates() {
+        let temp = tempfile::tempdir().unwrap();
+        let data = Dataset::open(temp.path().join("training")).unwrap();
+        let report = temp.path().join("symbols.json");
+        fs::write(&report, b"first build").unwrap();
+        let first = data
+            .save_maps(BuildMaps::Symbols, "a1", std::slice::from_ref(&report))
+            .unwrap();
+        fs::write(&report, b"second build").unwrap();
+        let second = data.save_maps(BuildMaps::Symbols, "a2", &[report]).unwrap();
+        assert_eq!(fs::read(data.root.join(&first[0])).unwrap(), b"first build");
+        assert_eq!(
+            fs::read(data.root.join(&second[0])).unwrap(),
+            b"second build"
+        );
+    }
 }

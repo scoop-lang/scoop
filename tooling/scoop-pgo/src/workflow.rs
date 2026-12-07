@@ -195,7 +195,7 @@ pub fn execute(parsed: Parsed) -> Result<Option<ExitStatus>> {
     if result.maps.is_empty() {
         return Err("training build did not produce any profile maps".into());
     }
-    let maps = dataset.save_maps(&result.build_id, &result.maps)?;
+    let maps = dataset.save_maps(data::BuildMaps::Counters, &result.build_id, &result.maps)?;
     let collect_receivers =
         if let Some(previous) = saved.as_ref().filter(|s| s.build_id == result.build_id) {
             previous.collect_receivers
