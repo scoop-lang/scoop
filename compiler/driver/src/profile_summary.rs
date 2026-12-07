@@ -68,7 +68,8 @@ fn summary(args: SummaryArgs) -> Result<(), Box<dyn std::error::Error>> {
             }).collect::<Vec<_>>();
             serde_json::to_writer(
                 &mut output,
-                &json!({"schema": 1, "kind": "profile-summary", "target": loaded.target, "bodies": records, "receivers": loaded.feedback.receiver_coverage}),
+                &json!({"schema": 1, "kind": "profile-summary", "target": loaded.target,
+                    "program": loaded.feedback.program, "bodies": records, "receivers": loaded.feedback.receiver_coverage}),
             )?;
             writeln!(output)?;
         }
@@ -78,6 +79,12 @@ fn summary(args: SummaryArgs) -> Result<(), Box<dyn std::error::Error>> {
                 "Scoop profile for {} ({} logical bodies)",
                 loaded.target,
                 bodies.len()
+            )?;
+            let program = &loaded.feedback.program;
+            writeln!(
+                output,
+                "{} measured blocks ({} zero), {} unavailable",
+                program.measured_blocks, program.zero_blocks, program.missing_blocks
             )?;
             for body in bodies.values() {
                 match loaded.feedback.count(Location {

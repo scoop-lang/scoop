@@ -34,6 +34,7 @@ pub struct Frequency {
 
 #[derive(Debug, Default)]
 pub struct Feedback {
+    pub program: crate::ProgramSummary,
     pub receiver_coverage: Option<crate::ReceiverCoverage>,
     receiver_types: BTreeMap<crate::ReceiverLocation, BTreeMap<u64, u64>>,
     bodies: BTreeMap<BodyKey, BodyFacts>,
@@ -184,7 +185,9 @@ impl Feedback {
                 return Err("duplicate indexed profile record".into());
             }
         }
+        let mut blocks = crate::summary::BlockHistogram::default();
         let mut result = Self {
+            program: Default::default(),
             receiver_coverage: None,
             receiver_types: BTreeMap::new(),
             body_ids: layouts.keys().map(|key| key.body).collect(),
@@ -206,6 +209,16 @@ impl Feedback {
             let slot_count = record.validate_slots()?;
             if counts.is_some_and(|counts| counts.len() != slot_count) {
                 return Err("indexed counter count does not match the physical layout".into());
+            }
+            if let Some(counts) = counts {
+                for index in &record.block_counters {
+                    blocks.add(
+                        index.and_then(|i| match record.sources[i as usize].read(counts) {
+                            Count::Observed { value, .. } => Some(value),
+                            Count::Missing(_) => None,
+                        }),
+                    );
+                }
             }
             // Pair entries and calls inside the same actual inline copy in
             // this physical record before adding any counts across records.
@@ -262,6 +275,7 @@ impl Feedback {
                 }
             }
         }
+        result.program = blocks.finish();
         Ok(result)
     }
 

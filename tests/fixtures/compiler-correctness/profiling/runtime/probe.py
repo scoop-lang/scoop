@@ -66,6 +66,9 @@ result = subprocess.run(
 assert result.stderr == b"", result.stderr
 summary = json.loads(result.stdout)
 assert summary["kind"] == "profile-summary" and summary["target"] == target
+program = summary["program"]
+assert program["measured_blocks"] > program["zero_blocks"] > 0, program
+assert 0 < program["cold_threshold"] <= program["hot_threshold"] <= program["max_count"], program
 bodies = {body["name"]: body for body in summary["bodies"]}
 for name, count in {"main": 2, "choose": 6, "leaf": 8004, "worker": 8, "notObserved": 0}.items():
     assert bodies[name]["positions"][0]["count"] == count, bodies[name]

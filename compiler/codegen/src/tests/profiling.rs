@@ -30,26 +30,39 @@ fn profiling_counters_survive_production_object_emission() {
             module.meta.profile_bodies.push(BodyLayout {
                 key,
                 name: function.debug_name.clone(),
-                positions: vec![Position {
-                    kind: PositionKind::Entry,
-                }],
+                positions: [PositionKind::Entry, PositionKind::Block]
+                    .map(|kind| Position { kind })
+                    .to_vec(),
             });
-            function.blocks[function.entry].instructions.insert(
-                0,
-                Instruction::ProfileCounter(scoop_profile::Observation {
-                    relation: None,
-                    counter: Counter {
-                        location: Location {
-                            body: key,
-                            position: 0,
+            for position in 0..2 {
+                function.blocks[function.entry].instructions.insert(
+                    position,
+                    Instruction::ProfileCounter(scoop_profile::Observation {
+                        relation: None,
+                        counter: Counter {
+                            location: Location {
+                                body: key,
+                                position: position as u32,
+                            },
+                            inlined_at: Vec::new(),
                         },
-                        inlined_at: Vec::new(),
-                    },
-                }),
-            );
+                    }),
+                );
+            }
         }
         let map = crate::profiling::profile_map(&module, "test-target");
         assert_eq!(map.records.len(), module.functions.len());
+        for record in &map.records {
+            assert_eq!(
+                record
+                    .block_counters
+                    .iter()
+                    .flatten()
+                    .copied()
+                    .collect::<Vec<_>>(),
+                [0]
+            );
+        }
         let input = scoop_lir::ConeLirOutput::try_new(module, Vec::new()).unwrap();
         let profile =
             ValidatedBackendProfile::for_selection(scoop_target_data::selection(target).unwrap())

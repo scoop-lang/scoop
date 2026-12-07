@@ -1,5 +1,6 @@
 //! LLVM instrumentation mechanics; logical MIR positions belong to the producer.
 
+use std::collections::BTreeSet;
 use std::ffi::{CStr, c_char, c_void};
 
 use inkwell::builder::Builder;
@@ -16,17 +17,62 @@ pub use scoop_profile::IndexedRecord;
 
 /// One physical record for one emitted LIR callable.
 pub fn record(function: &scoop_lir::Function) -> Option<scoop_profile::Record> {
-    let counters = function
+    use scoop_lir::{Instruction, Terminator};
+    let observations: Vec<_> = function
         .blocks
         .iter()
         .flat_map(|(_, block)| block.instructions.iter())
         .filter_map(|instruction| match instruction {
-            scoop_lir::Instruction::ProfileCounter(counter) => Some(counter.clone()),
+            Instruction::ProfileCounter(counter) => Some(counter),
             _ => None,
         })
-        .collect::<Vec<_>>();
-    (!counters.is_empty())
-        .then(|| scoop_profile::Record::from_observations(function.symbol().into(), counters))
+        .collect();
+    if observations.is_empty() {
+        return None;
+    }
+    let mut seen = BTreeSet::new();
+    let mut repeated = BTreeSet::new();
+    for observation in &observations {
+        if !seen.insert(&observation.counter) {
+            repeated.insert(&observation.counter);
+        }
+    }
+    let blocks = function.reverse_postorder().into_iter().filter_map(|id| {
+        let block = &function.blocks[id];
+        if matches!(block.terminator, Terminator::Br(_))
+            && block
+                .instructions
+                .iter()
+                .all(|i| matches!(i, Instruction::ProfileCounter(_)))
+        {
+            return None;
+        }
+        // A marker after a potentially exiting instruction cannot describe
+        // entry to this block. Cloned markers count all their executions.
+        let mut representative = None;
+        for instruction in block.instructions.iter() {
+            match instruction {
+                Instruction::ProfileCounter(observation) => {
+                    if !repeated.contains(&observation.counter) {
+                        representative = Some(&observation.counter);
+                        break;
+                    }
+                }
+                Instruction::CopyValue { .. }
+                | Instruction::Store { .. }
+                | Instruction::LocalAddress { .. }
+                | Instruction::LandingPad { .. }
+                | Instruction::CleanupPad { .. } => {}
+                _ => break,
+            }
+        }
+        Some(representative)
+    });
+    Some(scoop_profile::Record::from_observations(
+        function.symbol().into(),
+        observations.iter().copied().cloned(),
+        blocks,
+    ))
 }
 
 /// Save the same physical layouts used by instruction emission. This is an

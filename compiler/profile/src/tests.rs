@@ -46,6 +46,7 @@ fn inline_map() -> ProfileMap {
         ],
         records: vec![Record {
             name: "physical".into(),
+            block_counters: Vec::new(),
             hash: 99,
             sources: (0..5).map(CounterSource::Increment).collect(),
             counters: vec![
@@ -88,6 +89,37 @@ fn inline_copies_pair_entries_and_calls_before_aggregation() {
             partial: false
         }
     );
+}
+
+#[test]
+fn program_distribution_uses_only_measured_blocks_of_linked_records() {
+    let mut map = inline_map();
+    map.records[0].block_counters = vec![Some(1), Some(2), Some(4), None];
+    let mut absent = map.records[0].clone();
+    absent.name = "unlinked".into();
+    map.records.push(absent);
+    let read = |values: &[u64]| {
+        Feedback::from_records(TARGET, &[map.clone(), map.clone()], &[counts(values)])
+            .unwrap()
+            .program
+    };
+    let program = read(&[40, 10, 10_000_000, 90, 0]);
+    assert_eq!(program.measured_blocks, 3);
+    assert_eq!(program.missing_blocks, 1);
+    assert_eq!(program.zero_blocks, 1);
+    assert_eq!(program.total_count, Some(10_000_010));
+    assert_eq!(program.hot_threshold, Some(10_000_000));
+    assert_eq!(program.cold_threshold, Some(10_000_000));
+    let zero = read(&[99, 0, 0, 90, 0]);
+    assert_eq!((zero.zero_blocks, zero.hot_threshold), (3, None));
+    let wide = read(&[0, u64::MAX, u64::MAX, 0, 1]);
+    assert_eq!(wide.total_count, None);
+    assert_eq!(wide.hot_threshold, Some(u64::MAX));
+
+    map.records[0].block_counters = vec![Some(1), Some(1)];
+    assert!(Feedback::from_records(TARGET, &[map.clone()], &[]).is_err());
+    map.records[0].block_counters = vec![Some(5)];
+    assert!(Feedback::from_records(TARGET, &[map], &[]).is_err());
 }
 
 #[test]
@@ -341,8 +373,8 @@ fn sparse_counts_reconstruct_each_record_before_combining_inline_copies() {
             relation: relation.map(Box::new),
         })
     };
-    let one = Record::from_observations("one".into(), observations());
-    let two = Record::from_observations("two".into(), observations());
+    let one = Record::from_observations("one".into(), observations(), []);
+    let two = Record::from_observations("two".into(), observations(), []);
     assert_eq!(one.physical_count(), 2);
     assert_ne!(
         one.hash,

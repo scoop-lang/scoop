@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{BodyId, Fingerprint};
 
-pub const SCHEMA: u32 = 2;
+pub const SCHEMA: u32 = 3;
 
 /// A logical body and the exact pre-optimization body/layout being measured.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
@@ -71,6 +71,9 @@ pub struct Record {
     pub hash: u64,
     pub counters: Vec<Counter>,
     pub sources: Vec<crate::CounterSource>,
+    /// One representative logical-counter index per reachable, non-forwarding
+    /// machine block. None means no existing observation proves its count.
+    pub block_counters: Vec<Option<u32>>,
 }
 
 impl Record {
@@ -84,16 +87,17 @@ impl Record {
                 crate::CounterSource::Increment(u32::try_from(i).expect("profile slots fit u32"))
             })
             .collect();
-        Self::with_layout(name, counters, sources)
+        Self::with_layout(name, counters, sources, Vec::new())
     }
 
     pub(crate) fn with_layout(
         name: String,
         counters: Vec<Counter>,
         sources: Vec<crate::CounterSource>,
+        block_counters: Vec<Option<u32>>,
     ) -> Self {
         let mut hash = scoop_wire::CanonicalHashStream::new();
-        hash.update_raw(b"scoop-physical-profile-v2");
+        hash.update_raw(b"scoop-physical-profile-v3");
         hash.update_raw(&(counters.len() as u64).to_le_bytes());
         for (counter, source) in counters.iter().zip(&sources) {
             source.hash(&mut hash);
@@ -112,6 +116,10 @@ impl Record {
                 }
             }
         }
+        hash.update_raw(&(block_counters.len() as u64).to_le_bytes());
+        for index in &block_counters {
+            hash.update_raw(&index.map_or(0, |i| u64::from(i) + 1).to_le_bytes());
+        }
         let hash = hash.finalize();
         let hash = u64::from_le_bytes(
             hash.as_array()[..8]
@@ -123,6 +131,7 @@ impl Record {
             hash,
             counters,
             sources,
+            block_counters,
         }
     }
 }

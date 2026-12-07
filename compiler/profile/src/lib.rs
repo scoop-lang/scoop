@@ -10,6 +10,7 @@ mod instrumentation;
 mod mapping;
 mod physical;
 mod receivers;
+mod summary;
 mod usage;
 
 pub use digest::{BodyId, Fingerprint, ProfileConeId};
@@ -23,6 +24,7 @@ pub use receivers::{
     ReceiverCoverage, ReceiverData, ReceiverDistribution, ReceiverLocation, ReceiverMap,
     ReceiverSite,
 };
+pub use summary::ProgramSummary;
 pub use usage::{FeedbackConsumer, UseSummary};
 
 /// Whether the produced machine code contains runtime counters.

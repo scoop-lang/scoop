@@ -54,9 +54,10 @@ impl CounterSource {
 }
 
 impl Record {
-    pub fn from_observations(
+    pub fn from_observations<'a>(
         name: String,
         observations: impl IntoIterator<Item = Observation>,
+        blocks: impl IntoIterator<Item = Option<&'a Counter>>,
     ) -> Self {
         let mut relations = BTreeMap::new();
         for Observation { counter, relation } in observations {
@@ -99,7 +100,19 @@ impl Record {
                 }
             })
             .collect();
-        Self::with_layout(name, relations.into_keys().collect(), sources)
+        let counters: Vec<_> = relations.into_keys().collect();
+        let block_counters = blocks
+            .into_iter()
+            .map(|counter| {
+                counter.map(|c| {
+                    let index = counters
+                        .binary_search(c)
+                        .expect("a block observation is in its record");
+                    u32::try_from(index).expect("profile position indices fit u32")
+                })
+            })
+            .collect();
+        Self::with_layout(name, counters, sources, block_counters)
     }
 
     pub fn physical_count(&self) -> usize {
@@ -114,6 +127,15 @@ impl Record {
             return Err("physical profile record needs a source for every logical counter".into());
         }
         let count = self.physical_count();
+        let mut block_positions = vec![false; self.counters.len()];
+        for &index in self.block_counters.iter().flatten() {
+            let seen = block_positions
+                .get_mut(index as usize)
+                .ok_or("block counter outside physical profile record")?;
+            if std::mem::replace(seen, true) {
+                return Err("one profile position represents multiple physical blocks".into());
+            }
+        }
         let mut owners = vec![None; count];
         for (counter, source) in self.counters.iter().zip(&self.sources) {
             if let CounterSource::Increment(i) = *source {
