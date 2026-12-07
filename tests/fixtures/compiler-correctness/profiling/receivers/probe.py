@@ -114,4 +114,4 @@ try:
     assert (data / "merged/receivers.json").read_bytes() == saved_profile
 finally:
     process_file.write_bytes(original)
-print("receiver training passed")
+sys.stdout.buffer.write(b"receiver training passed\n")
