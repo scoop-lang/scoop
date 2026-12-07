@@ -6,6 +6,7 @@ use scoop_profile::{
 
 mod additive;
 mod contexts;
+mod global;
 
 fn feedback(
     module: &mir::Module,
@@ -24,15 +25,23 @@ fn feedback(
             })
         })
         .collect();
-    let record = Record::new("test".into(), counters);
+    let mut record = Record::new("test".into(), counters);
+    let layouts: std::collections::BTreeMap<_, _> = plans.iter().map(|p| (p.key, p)).collect();
+    record.block_counters = record
+        .counters
+        .iter()
+        .enumerate()
+        .filter_map(|(i, c)| {
+            (layouts[&c.location.body].positions[c.location.position as usize].kind
+                == PositionKind::Block)
+                .then_some(Some(i as u32))
+        })
+        .collect();
     let counts = record
         .counters
         .iter()
         .map(|counter| {
-            let plan = plans
-                .iter()
-                .find(|plan| plan.key == counter.location.body)
-                .unwrap();
+            let plan = layouts[&counter.location.body];
             count(plan, counter.location.position)
         })
         .collect();
@@ -55,13 +64,13 @@ fn feedback(
     .into()
 }
 
-fn large_function(h: &mut Harness) -> hir::FunctionId {
+fn arithmetic_helper(h: &mut Harness, operations: usize) -> hir::FunctionId {
     let int = h.int;
     let mut locals = Arena::new();
     let input = locals.alloc(local("input", int));
     let value = locals.alloc(local("value", int));
     let mut statements = vec![val_decl(value, local_ref(input, int))];
-    for _ in 0..55 {
+    for _ in 0..operations {
         let updated = integer_binary(
             h,
             hir::IntegerKind::SIGNED_32,
@@ -89,7 +98,7 @@ fn large_function(h: &mut Harness) -> hir::FunctionId {
 fn cost_program(addend: i32) -> hir::ExportHirOutput {
     let mut h = Harness::new();
     let (int, boolean, unit) = (h.int, h.boolean, h.unit);
-    let large = large_function(&mut h);
+    let large = arithmetic_helper(&mut h, 55);
     let mut locals = Arena::new();
     let input = locals.alloc(local("input", int));
     let active = locals.alloc(local("active", boolean));

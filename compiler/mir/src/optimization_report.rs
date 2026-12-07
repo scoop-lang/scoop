@@ -123,6 +123,8 @@ pub struct InlineHeat {
 #[derive(Clone, Copy, Debug)]
 pub struct ProfileHeat {
     pub location: Option<scoop_profile::Location>,
+    pub count: scoop_profile::Count,
+    pub global: Option<scoop_profile::HeatClass>,
     pub frequency: Result<scoop_profile::Frequency, scoop_profile::MissingCount>,
 }
 

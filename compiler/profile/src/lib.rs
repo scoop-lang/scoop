@@ -24,7 +24,7 @@ pub use receivers::{
     ReceiverCoverage, ReceiverData, ReceiverDistribution, ReceiverLocation, ReceiverMap,
     ReceiverSite,
 };
-pub use summary::ProgramSummary;
+pub use summary::{HeatClass, ProgramSummary};
 pub use usage::{FeedbackConsumer, UseSummary};
 
 /// Whether the produced machine code contains runtime counters.

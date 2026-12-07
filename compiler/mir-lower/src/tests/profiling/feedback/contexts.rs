@@ -4,7 +4,7 @@ use super::*;
 fn hot_cold_and_unobserved_inline_copies_make_separate_decisions() {
     let mut h = Harness::new();
     let (int, boolean, unit) = (h.int, h.boolean, h.unit);
-    let large = large_function(&mut h);
+    let large = arithmetic_helper(&mut h, 55);
     let mut locals = Arena::new();
     let input = locals.alloc(local("value", int));
     let active = locals.alloc(local("active", boolean));

@@ -327,6 +327,13 @@ impl Feedback {
         self.scoped_position(counter)?.frequency()
     }
 
+    pub fn scoped_activity(&self, counter: &Counter) -> (Count, Result<Frequency, MissingCount>) {
+        match self.scoped_position(counter) {
+            Ok(position) => (position.count, position.frequency()),
+            Err(reason) => (Count::Missing(reason), Err(reason)),
+        }
+    }
+
     pub fn scoped_count(&self, counter: &Counter) -> Count {
         self.scoped_position(counter)
             .map_or_else(Count::Missing, |position| position.count)

@@ -98,6 +98,7 @@ pub(super) use cost::{
     ALLOCATION, Cost, adjusted_blocks_cost, assignment_cost, block_cost, blocks_cost, cold_blocks,
     expression_cost, function_cost, statement_cost, tree_cost,
 };
+pub(super) use heat::for_inline;
 pub(in crate::optimization) use heat::{compare as compare_heat, heats, with_profile};
 pub(super) use score::{Growth, Site, advised, assess, regional_size, weighted_benefit};
 

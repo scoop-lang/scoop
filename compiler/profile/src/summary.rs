@@ -22,6 +22,26 @@ pub struct ProgramSummary {
     pub cold_threshold: Option<u64>,
 }
 
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum HeatClass {
+    Cold,
+    Normal,
+    Hot,
+}
+
+impl ProgramSummary {
+    pub fn classify(&self, count: u64) -> Option<HeatClass> {
+        Some(if count >= self.hot_threshold? {
+            HeatClass::Hot
+        } else if count <= self.cold_threshold? {
+            HeatClass::Cold
+        } else {
+            HeatClass::Normal
+        })
+    }
+}
+
 impl BlockHistogram {
     pub fn add(&mut self, count: Option<u64>) {
         match count {

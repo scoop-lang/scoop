@@ -58,14 +58,24 @@ def build(profile=index, *, required=True, expected=0, destination=output, mode=
 def frequencies(result):
     report = json.loads((dump / result["root"]["identity"] / "optimizations.json").read_text())
     assert report["profile_use"]["consumers"], report
-    return sorted(
-        (
-            event["heat"]["profile"]["frequency"]["calls"],
-            event["heat"]["profile"]["frequency"]["entries"],
-        )
-        for event in report["events"]
-        if event.get("heat", {}).get("source") == "profile"
-    )
+    pairs = []
+    classes = set()
+    for event in report["events"]:
+        heat = event.get("heat", {})
+        if heat.get("source") != "profile":
+            continue
+        profile = heat["profile"]
+        frequency = profile["frequency"]
+        if "calls" in frequency:
+            pairs.append((frequency["calls"], frequency["entries"]))
+            if not frequency["partial"]:
+                assert profile["absolute"]["count"] == frequency["calls"], profile
+        else:
+            assert frequency["unavailable"] == "zero-entry" and profile["absolute"]["count"] == 0
+        if profile["global_heat"] is not None:
+            classes.add(profile["global_heat"])
+    assert classes and classes <= {"hot", "normal", "cold"}
+    return sorted(pairs)
 
 
 first = build()

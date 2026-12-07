@@ -61,6 +61,8 @@ pub(super) fn heat(heat: InlineHeat, inlined_at: &[scoop_profile::InlineOrigin])
         "profile": heat.profile.map(|profile| json!({
             "location": profile.location,
             "inlined_at": inlined_at,
+            "absolute": count(profile.count),
+            "global_heat": profile.global,
             "frequency": match profile.frequency {
                 Ok(value) => json!({"calls": value.calls, "entries": value.entries,
                     "partial": value.partial}),

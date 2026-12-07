@@ -444,7 +444,7 @@ impl Context<'_, '_> {
 
     fn heat(&self, heat: InlineHeat, marker: Option<&mir::ProfileMarker>) -> InlineHeat {
         if self.feedback {
-            policy::with_profile(heat, marker, &self.module.meta.profiling)
+            policy::for_inline(heat, marker, &self.module.meta.profiling)
         } else {
             heat
         }

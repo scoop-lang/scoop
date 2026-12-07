@@ -3,7 +3,7 @@
 use super::{cold_blocks, graph, mir};
 use crate::optimization::allocation::ControlFlow;
 use mir::optimization_report::{InlineHeat, InlineHeatSource, ProfileHeat};
-use scoop_profile::MissingCount;
+use scoop_profile::{Count, HeatClass, MissingCount};
 
 pub(in crate::optimization) fn heats(body: &mir::Body) -> Vec<InlineHeat> {
     let cyclic = graph::cyclic_nodes(&graph::block_edges(body));
@@ -47,11 +47,25 @@ pub(in crate::optimization) fn with_profile(
     let Some(feedback) = &profiling.feedback else {
         return heat;
     };
-    let frequency = marker
-        .map(|marker| feedback.scoped_frequency(&marker.resolve(profiling)))
-        .unwrap_or(Err(MissingCount::NotEmitted));
+    let (count, frequency) = marker
+        .map(|marker| feedback.scoped_activity(&marker.resolve(profiling)))
+        .unwrap_or((
+            Count::Missing(MissingCount::NotEmitted),
+            Err(MissingCount::NotEmitted),
+        ));
+    let global = match count {
+        Count::Observed {
+            value,
+            partial: false,
+        } if frequency.is_ok_and(|f| !f.partial) || frequency == Err(MissingCount::ZeroEntry) => {
+            feedback.program.classify(value)
+        }
+        _ => None,
+    };
     heat.profile = Some(ProfileHeat {
         location: marker.map(|marker| profiling.location(marker.site)),
+        count,
+        global,
         frequency,
     });
     if let Ok(frequency) = frequency {
@@ -70,7 +84,41 @@ pub(in crate::optimization) fn with_profile(
     heat
 }
 
+pub(in crate::optimization::inline) fn for_inline(
+    baseline: InlineHeat,
+    marker: Option<&mir::ProfileMarker>,
+    profiling: &mir::MirProfiling,
+) -> InlineHeat {
+    let mut heat = with_profile(baseline, marker, profiling);
+    let score = match heat.profile.and_then(|p| p.global) {
+        Some(HeatClass::Cold) => (1, 8),
+        Some(HeatClass::Hot) if u128::from(heat.numerator) < 4 * u128::from(heat.denominator) => {
+            (4, 1)
+        }
+        _ => return heat,
+    };
+    heat.source = InlineHeatSource::Profile;
+    (heat.numerator, heat.denominator) = score;
+    heat
+}
+
 pub(in crate::optimization) fn compare(left: InlineHeat, right: InlineHeat) -> std::cmp::Ordering {
-    (left.numerator as u128 * right.denominator as u128)
-        .cmp(&(right.numerator as u128 * left.denominator as u128))
+    let priority = |heat: InlineHeat| match heat.profile {
+        Some(ProfileHeat {
+            global: Some(class),
+            count: Count::Observed { value, .. },
+            ..
+        }) => (class, value),
+        _ => (HeatClass::Normal, 0),
+    };
+    let ratio = |heat: InlineHeat| {
+        heat.profile
+            .and_then(|p| p.global.and(p.frequency.ok()))
+            .map_or((heat.numerator, heat.denominator), |f| (f.calls, f.entries))
+    };
+    priority(left).cmp(&priority(right)).then_with(|| {
+        let (ln, ld) = ratio(left);
+        let (rn, rd) = ratio(right);
+        (u128::from(ln) * u128::from(rd)).cmp(&(u128::from(rn) * u128::from(ld)))
+    })
 }
