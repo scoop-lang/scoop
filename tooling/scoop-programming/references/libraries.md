@@ -8,6 +8,8 @@
 
 已有字节数组可用 `src.copyInto(dst, sourceOffset, destinationOffset, count)` 写入受检区间，可写数组的重叠搬迁保留原字节顺序。`dst.copyOfPrefix(count)` 导出独立的不可变前缀。计算单调时钟上的有限超时可用 `MonotonicTimeSource.now().deadlineAfter(limit)`，随后直接比较截止时间。
 
+服务可用 core 的 `gcSetNurseryRange(4L, 32L)` 在负载阶段切换时调节进程级 nursery。用 `gcNurseryState()` 读取实际目标字节数和有效下限，并以两个快照的 `minorCollections`、`minorPauseNanos`、`nurseryAllocatedBytes` 差值观察这一阶段。需要恢复先前配置时，传回原快照的 `minMiB` 和 `maxMiB`。[语言规范 §14.1.1](../../../docs/specs/SCOOP-SPEC.md#1411-程序调节-nursery)
+
 ## 查找顺序
 
 1. 用 `scoop api search "Option orElse"` 等命令按名称、库、receiver 与说明查找，再用 `scoop api show orElse --cone scoop.std` 读取全部重载。`--format json` 保留 signature、receiver、属性 getter/setter 可见性、documentation、source 和 imports；从 imports 的 coordinate 声明依赖，从 path 取得实际导入路径。关键字或含空格的名称使用反引号。

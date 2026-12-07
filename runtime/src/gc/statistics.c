@@ -17,6 +17,24 @@ uint64_t scoop_rt_gc_stats(void) {
     return count;
 }
 
+ScoopGcNurseryState scoop_rt_gc_nursery_state(void) {
+    scoop_gc_lock_mutators();
+    lock_heap();
+    const ScoopGcHeapState *heap = &scoop_gc_heap_state;
+    ScoopGcNurseryState state = {
+        .min_mib = (int64_t)(heap->nursery_minimum / GC_MIB),
+        .max_mib = (int64_t)(heap->nursery_limit / GC_MIB),
+        .target_bytes = heap->nursery_capacity,
+        .effective_floor_bytes = heap->nursery_floor,
+        .nursery_allocated_bytes = scoop_gc_allocation_totals_locked().nursery_bytes,
+        .minor_collections = heap->metrics.minor_collections,
+        .minor_pause_nanos = heap->minor_pause_ns,
+    };
+    unlock_heap();
+    scoop_gc_unlock_mutators();
+    return state;
+}
+
 uint64_t scoop_rt_gc_debug_last_moved_count(void) {
     return atomic_load_explicit(&last_moved_objects, memory_order_acquire);
 }

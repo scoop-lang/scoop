@@ -239,6 +239,20 @@ uint64_t scoop_runtime_callback_debug_active_count(void *context);
  * as a managed anchor. */
 void scoop_runtime_gc_collect(void);
 
+/* NativeSafe core calls. A range update never initiates a collection. */
+typedef struct ScoopGcNurseryState {
+  int64_t min_mib;
+  int64_t max_mib;
+  uint64_t target_bytes;
+  uint64_t effective_floor_bytes;
+  uint64_t nursery_allocated_bytes;
+  uint64_t minor_collections;
+  uint64_t minor_pause_nanos;
+} ScoopGcNurseryState;
+
+bool scoop_rt_gc_set_nursery_range(int64_t min_mib, int64_t max_mib);
+ScoopGcNurseryState scoop_rt_gc_nursery_state(void);
+
 /* Count allocated GC objects, including unreachable objects awaiting
  * reclamation. Used by tests and diagnostics. */
 uint64_t scoop_rt_gc_stats(void);

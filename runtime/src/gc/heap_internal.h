@@ -28,7 +28,8 @@
 #define GC_OLD_SLOT_MAX ((size_t)256)
 #define GC_OLD_SLOT_CLASSES (GC_OLD_SLOT_MAX / sizeof(uint64_t) - 1)
 #define GC_INITIAL_THRESHOLD ((size_t)16 << 20)
-#define GC_NURSERY_MIN_CAPACITY ((size_t)1 << 20)
+#define GC_MIB ((size_t)1 << 20)
+#define GC_NURSERY_MIN_CAPACITY GC_MIB
 #define GC_NURSERY_DEFAULT_MAX_CAPACITY ((size_t)32 << 20)
 #define GC_REGION_SIZE ((size_t)16 << 20)
 #define GC_REGION_BLOCKS (GC_REGION_SIZE / GC_BLOCK_SIZE)
@@ -236,7 +237,9 @@ typedef struct ScoopGcHeapState {
     ScoopGcBlockMeta *incremental_young_head;
     size_t nursery_bytes;
     size_t nursery_capacity;
+    size_t nursery_minimum;
     size_t nursery_limit;
+    size_t nursery_full_basis;
     size_t nursery_floor;
     unsigned nursery_low_survival_collections;
     uint64_t survivor_objects;

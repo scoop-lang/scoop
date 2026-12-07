@@ -125,6 +125,16 @@ static void changed_edges(void **roots) {
     assert(scoop_gc_heap_state.incremental_active && collection_active);
     assert(mutator->allocation.cursor == cursor && mutator->reserved_count == reserves);
     assert(nursery_metrics().full_collections == before.full_collections);
+    ScoopGcNurseryState initial_range = scoop_rt_gc_nursery_state();
+    assert(scoop_rt_gc_set_nursery_range(64, 64));
+    ScoopGcNurseryState first_request = scoop_rt_gc_nursery_state();
+    assert(first_request.min_mib == 64 && first_request.max_mib == 64);
+    assert(first_request.target_bytes == initial_range.target_bytes);
+    assert(scoop_rt_gc_set_nursery_range(8, 8));
+    ScoopGcNurseryState pending = scoop_rt_gc_nursery_state();
+    assert(pending.min_mib == 8 && pending.max_mib == 8);
+    assert(pending.target_bytes == initial_range.target_bytes);
+    assert(pending.effective_floor_bytes == initial_range.effective_floor_bytes);
     assert(marked(roots[1]) && marked(roots[4]));
     assert((((NurseryNode *)roots[4])->header.gc_word & GC_PIN_BIT) == 0);
     scoop_rt_pop_pin_frame(&temporary);
@@ -179,6 +189,9 @@ static void changed_edges(void **roots) {
         assert(++slices < 1024);
     }
     assert(!collection_active && scoop_gc_mutator_is_retired(mutator));
+    ScoopGcNurseryState applied = scoop_rt_gc_nursery_state();
+    assert(applied.target_bytes == 8 * GC_MIB && applied.effective_floor_bytes == 8 * GC_MIB);
+    assert(scoop_rt_gc_set_nursery_range(initial_range.min_mib, initial_range.max_mib));
     assert(nursery_metrics().full_collections == before.full_collections + 1);
     check_chain(roots);
     owner = roots[1];
