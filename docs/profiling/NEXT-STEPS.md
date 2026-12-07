@@ -1,12 +1,12 @@
 # PGO 下一阶段规划
 
-2026-12-08，基于合入主线 `2bacd89354` 的原型。第一项工作应恢复反馈构建丢失的循环分块。随后可以直接利用已有的边计数和主线接收者反馈。当前原生复测中，两项标量负载都未显示加速，未参与训练的 Boolean hash 稳定出现回退。四项调研均已纳入设计并列出分批验收条件。[PGO 设计 §11.5](DESIGN.md#115-下一阶段验收) · [本轮验证](VALIDATION.md#2026-12-08-主线同步与标量复测)
+2026-12-08 合入主线 `2bacd89354` 时，两个标量负载都未显示加速，留出的 Boolean hash 回退了 18.13%。这份调研记录了当时选定四项改进的原因。实现分支已完成四项改动，下面的原型数据保留作对照。[原型基线](VALIDATION.md#2026-12-08-主线同步与标量复测) · [四项设计与验收条件](DESIGN.md#115-下一阶段验收) · [改动后的实测](VALIDATION.md#2026-12-08-反馈构建的循环分块与调用上下文)
 
-## 当前能做什么
+## 调研时的原型
 
 `scoop pgo instrument` 用 release 优化和默认行表生成训练程序。Scoop 在 MIR 标记正文入口、基本块、调用点和条件分支两条边。内联后的物理计数器通过映射关联到逻辑位置。compiler-rt 写出 `.profraw`，`llvm-profdata merge` 生成 indexed profile。`scoop pgo optimize` 用配套 Release/full 系统库构建无探针程序。默认内联先完成，反馈只在追加阶段竞争剩余的代码增长空间。调用点热度和字符串优化可消费反馈。`--profile-use-required` 检查源码构建是否有优化实际消费反馈，速度需要另行测量。[编译器合同](../specs/SCOOP-IMPL-SPEC.md) · [原型设计](DESIGN.md)
 
-主线已有两项可复用的能力。MIR 和 LIR 的条件分支均可携带两个权重，LLVM 后端会按真、假后继的顺序发射 `!prof branch_weights`。接口及虚调用也已有精确类型采集、带检查的直接调用和原分派回退。今天前者的权重来自类型检查，后者由 Cone 配置驱动。原型的普通条件边计数和这套接收者采集均尚未通过 `scoop pgo` 一起消费。[LLVM 发射](../../compiler/codegen/src/function.rs) · [接收者优化](../../compiler/mir-lower/src/optimization/receivers.rs) · [接收者 CLI 用例](../../tests/fixtures/compiler-correctness/optimization/calls/receiver-feedback/fixture.toml)
+主线已有两项可复用的能力。MIR 和 LIR 的条件分支均可携带两个权重，LLVM 后端会按真、假后继的顺序发射 `!prof branch_weights`。接口及虚调用也已有精确类型采集、带检查的直接调用和原分派回退。调研时，权重来自类型检查，接收者反馈由 Cone 配置驱动。这两条路径后来分别接入了普通条件边计数与 `scoop pgo` 的接收者训练数据。[LLVM 发射](../../compiler/codegen/src/function.rs) · [接收者优化](../../compiler/mir-lower/src/optimization/receivers.rs) · [接收者 CLI 用例](../../tests/fixtures/compiler-correctness/profiling/receivers/fixture.toml)
 
 ## 1. 恢复循环分块，区分内联副本的热度
 

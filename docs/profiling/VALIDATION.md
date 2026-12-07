@@ -1,6 +1,6 @@
 # Profiling / PGO 验收与性能边界
 
-首版验收于 2026-11-14。2026-12-08 主线同步的原生验证与性能结果见[本轮复测](#2026-12-08-主线同步与标量复测)。原始进程日志、计数、逐次测量 JSON 和发行归档均保存在仓库外。[设计](DESIGN.md) · [实施记录](PROGRESS.md)
+首版验收于 2026-11-14。2026-12-08 先复测同步主线后的基线，再对四项改进分别做性能对照，并在七个目标上执行正式 CLI 用例。[主线同步基线](#2026-12-08-主线同步与标量复测) · [跨平台复验](#2026-12-08-跨平台复验) · [设计](DESIGN.md) · [实施记录](PROGRESS.md)
 
 基于这些数据对普通默认 release 的补充对照、具体优化机会及建议顺序见 [RELEASE-ANALYSIS.md](RELEASE-ANALYSIS.md)。
 
@@ -188,3 +188,17 @@ JSON 程序在独立的频次训练与接收者训练中均使用 10,000 次 par
 | 完整 JSON 解码，6,000 轮 | 16.984／15.547 | 261.371／259.683 | 139.015／137.676 | 15,071 → 7,787 |
 
 相对同期 Release，标量训练内核仍有明显开销。Long 的墙钟倍率从 29.65 降至 9.82，Boolean 从 82.60 降至 42.51。较早实测的 27.91 与 85.20 倍保留为历史基线。
+
+在同一台机器上用预编译 core/std 构建标量程序，每次使用空的应用缓存和输出目录。轮换顺序测量三轮，普通 Release/full、插桩训练、使用反馈的 Release/full 从编译到链接的墙钟中位数分别为 7.550、8.184、7.999 秒。训练构建保留默认行表，两个 Release 使用相同的无调试信息设置。三组产物在相同输入上返回相同结果。
+
+## 2026-12-08 跨平台复验
+
+Scoop 后端和 `llvm-profdata` 均使用 LLVM 22.1.8。每个目标都用对应的 runtime 和预编译 core/std 构建训练程序，收集数据，合并并执行反馈产物。三组正式 CLI 用例分别覆盖多线程计数与 PGO 命令、多进程接收者类型与守卫回退、GC 时间线。合计 21 个目标与用例组合通过，每个目标执行 14 个 fixture 步骤，步骤内的子命令另计。[runtime 与 PGO](../../tests/fixtures/compiler-correctness/profiling/runtime/fixture.toml) · [接收者](../../tests/fixtures/compiler-correctness/profiling/receivers/fixture.toml) · [GC 时间线](../../tests/fixtures/compiler-correctness/profiling/gc/fixture.toml)
+
+| 运行环境 | 执行的目标 | 通过组合 |
+| --- | --- | ---: |
+| macOS | ARM64 原生、x86_64 经 Rosetta | 6/6 |
+| Linux x86_64 | GNU、musl | 6/6 |
+| Windows x86_64 | MSVC-UCRT、LLVM-MinGW-UCRT、LLVM-MinGW-MSVCRT | 9/9 |
+
+macOS ARM64 的 Rust 工作区测试通过 6,606 项、忽略 3 项。fixture runner 的 86 项 Python 测试中，82 项通过、4 项跳过。上文的性能数字均来自 macOS ARM64。
