@@ -33,7 +33,14 @@ impl SingleConeBuildRequest {
                 "--profile-use requires the release profile without instrumentation".into(),
             ));
         }
-        if profile_optimizations.bits() != 0 && profile_use.is_none() {
+        if profile_optimizations.counter_layout != scoop_profile::CounterLayout::Local
+            && instrumentation != scoop_profile::Instrumentation::Generate
+        {
+            return Err(SingleConePreflightError::Profile(
+                "--profile-counter-layout requires a profiling build".into(),
+            ));
+        }
+        if profile_optimizations.feedback_bits() != 0 && profile_use.is_none() {
             return Err(SingleConePreflightError::Profile(
                 "profile optimizations require --profile-use".into(),
             ));

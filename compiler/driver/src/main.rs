@@ -82,6 +82,9 @@ struct BuildArgs {
     /// Promote an observed dominant managed callback.
     #[arg(long, requires = "profile_use")]
     profile_callable_targets: bool,
+    /// Select physical training increments (direct, local, or tree).
+    #[arg(long)]
+    profile_counter_layout: Option<scoop_profile::CounterLayout>,
     /// Specialize dynamic byte copies using measured lengths.
     #[arg(long, requires = "profile_use")]
     profile_copy_lengths: bool,
@@ -240,6 +243,7 @@ fn build(args: BuildArgs, stderr: &mut impl Write) -> io::Result<ExitCode> {
         profile_loop_unroll,
         profile_callable_targets,
         profile_copy_lengths,
+        profile_counter_layout,
         profile_use_required,
         jobs,
     } = args;
@@ -248,6 +252,7 @@ fn build(args: BuildArgs, stderr: &mut impl Write) -> io::Result<ExitCode> {
         export_ir,
         profile_use,
         profile_optimizations: scoop_profile::ProfileOptimizations {
+            counter_layout: profile_counter_layout.unwrap_or_default(),
             switch_weights: profile_switch_weights,
             loop_unroll: profile_loop_unroll,
             callable_targets: profile_callable_targets,

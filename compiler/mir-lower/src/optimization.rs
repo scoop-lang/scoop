@@ -351,7 +351,7 @@ fn run_with_intrinsics(
     if options.profile_optimizations.copy_lengths {
         copy_lengths::apply(module);
     }
-    profile_counts::apply(module);
+    profile_counts::apply(module, options.profile_optimizations.counter_layout);
     module.meta.local_values = registry.finish();
     if let Some(observer) = &observer {
         observer.finish(outcome);

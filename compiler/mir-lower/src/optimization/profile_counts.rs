@@ -1,9 +1,11 @@
 //! Choose physical updates after all MIR cloning and control-flow transforms.
 use std::collections::{BTreeMap, BTreeSet};
 
-use scoop_profile::{BodyKey, Counter, InlineOrigin, Instrumentation, Relation};
+use scoop_profile::{BodyKey, Counter, CounterLayout, InlineOrigin, Instrumentation, Relation};
 
 use super::{graph, mir, snapshots};
+
+mod tree;
 
 type Scope = (BodyKey, Vec<InlineOrigin>);
 
@@ -11,9 +13,9 @@ fn scope(counter: &Counter) -> Scope {
     (counter.location.body, counter.inlined_at.clone())
 }
 
-pub(super) fn apply(module: &mut mir::Module) {
+pub(super) fn apply(module: &mut mir::Module, mode: CounterLayout) {
     let profiling = &module.meta.profiling;
-    if profiling.instrumentation != Instrumentation::Generate {
+    if profiling.instrumentation != Instrumentation::Generate || mode == CounterLayout::Direct {
         return;
     }
     for function in module
@@ -24,7 +26,11 @@ pub(super) fn apply(module: &mut mir::Module) {
     {
         let body = &mut function.body;
         let layout = Layout::new(body, profiling);
-        let relations = layout.relations(body, profiling);
+        let relations = if mode == CounterLayout::Tree {
+            tree::relations(&layout, body)
+        } else {
+            layout.relations(body, profiling)
+        };
         for (_, block) in body.blocks.iter_mut() {
             for statement in &mut block.statements {
                 if let mir::StatementKind::ProfileCounter(marker) = &mut statement.kind {

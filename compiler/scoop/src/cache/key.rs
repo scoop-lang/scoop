@@ -376,6 +376,9 @@ impl WireEncode for ConeCompileCacheInputV1 {
             if bits != 0 {
                 encoder.unsigned(bits)?;
             }
+        } else if bits != 0 {
+            encoder.array(1)?;
+            encoder.unsigned(bits)?;
         } else {
             encoder.array(0)?;
         }

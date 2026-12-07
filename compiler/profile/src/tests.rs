@@ -622,3 +622,26 @@ fn bounded_loop_profitability_uses_global_heat_and_measured_trip_count() {
         Some(LoopUnroll::Compact)
     );
 }
+
+#[test]
+fn flow_terms_use_wide_arithmetic_and_report_inconsistent_observations() {
+    let source = CounterSource::Flow {
+        add: vec![0, 1],
+        subtract: vec![2],
+    };
+    assert_eq!(
+        source.read(&[u64::MAX, 1, 1]),
+        Count::Observed {
+            value: u64::MAX,
+            partial: false
+        }
+    );
+    assert_eq!(
+        source.read(&[u64::MAX, 1, 0]),
+        Count::Missing(MissingCount::Overflow)
+    );
+    assert_eq!(
+        source.read(&[1, 2, 4]),
+        Count::Missing(MissingCount::InconsistentFlow)
+    );
+}

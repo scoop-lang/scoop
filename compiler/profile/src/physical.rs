@@ -14,7 +14,14 @@ pub enum BlockObservation<'a> {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Relation {
     Alias(Counter),
-    Difference { total: Counter, edge: Counter },
+    Difference {
+        total: Counter,
+        edge: Counter,
+    },
+    Flow {
+        add: Vec<Counter>,
+        subtract: Vec<Counter>,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -23,20 +30,39 @@ pub struct Observation {
     pub relation: Option<Box<Relation>>,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
 pub enum CounterSource {
     Increment(u32),
     Alias(u32),
     Difference { total: u32, edge: u32 },
+    Flow { add: Vec<u32>, subtract: Vec<u32> },
 }
 
 impl CounterSource {
-    pub(crate) fn read(self, slots: &[u64]) -> Count {
-        let value = match self {
+    pub(crate) fn read(&self, slots: &[u64]) -> Count {
+        let value = match *self {
             Self::Increment(i) | Self::Alias(i) => Some(slots[i as usize]),
             Self::Difference { total, edge } => {
                 slots[total as usize].checked_sub(slots[edge as usize])
+            }
+            Self::Flow {
+                ref add,
+                ref subtract,
+            } => {
+                let sum = |indices: &[u32]| {
+                    indices
+                        .iter()
+                        .map(|&i| u128::from(slots[i as usize]))
+                        .sum::<u128>()
+                };
+                let Some(difference) = sum(add).checked_sub(sum(subtract)) else {
+                    return Count::Missing(MissingCount::InconsistentFlow);
+                };
+                let Ok(count) = u64::try_from(difference) else {
+                    return Count::Missing(MissingCount::Overflow);
+                };
+                Some(count)
             }
         };
         value.map_or(Count::Missing(MissingCount::InvalidDifference), |value| {
@@ -47,11 +73,24 @@ impl CounterSource {
         })
     }
 
-    pub(crate) fn hash(self, hash: &mut scoop_wire::CanonicalHashStream) {
-        let (tag, a, b) = match self {
+    pub(crate) fn hash(&self, hash: &mut scoop_wire::CanonicalHashStream) {
+        let (tag, a, b) = match *self {
             Self::Increment(a) => (0, a, 0),
             Self::Alias(a) => (1, a, 0),
             Self::Difference { total, edge } => (2, total, edge),
+            Self::Flow {
+                ref add,
+                ref subtract,
+            } => {
+                hash.update_raw(&[3]);
+                for terms in [add, subtract] {
+                    hash.update_raw(&(terms.len() as u64).to_le_bytes());
+                    for slot in terms {
+                        hash.update_raw(&slot.to_le_bytes());
+                    }
+                }
+                return;
+            }
         };
         hash.update_raw(&[tag]);
         hash.update_raw(&a.to_le_bytes());
@@ -85,6 +124,7 @@ impl Record {
         let available = |relation: &Option<Box<Relation>>| match relation.as_deref() {
             Some(Relation::Alias(c)) => direct(c),
             Some(Relation::Difference { total, edge }) => direct(total) && direct(edge),
+            Some(Relation::Flow { add, subtract }) => add.iter().chain(subtract).all(direct),
             None => false,
         };
         let slots: BTreeMap<_, _> = relations
@@ -104,6 +144,10 @@ impl Record {
                         Relation::Difference { total, edge } => CounterSource::Difference {
                             total: slots[total],
                             edge: slots[edge],
+                        },
+                        Relation::Flow { add, subtract } => CounterSource::Flow {
+                            add: add.iter().map(|c| slots[c]).collect(),
+                            subtract: subtract.iter().map(|c| slots[c]).collect(),
                         },
                     }
                 }
@@ -243,6 +287,17 @@ impl Record {
                 CounterSource::Difference { total, edge } => {
                     check(total)?;
                     check(edge)?;
+                }
+                CounterSource::Flow {
+                    ref add,
+                    ref subtract,
+                } => {
+                    if add.is_empty() {
+                        return Err("empty positive flow terms".into());
+                    }
+                    for &i in add.iter().chain(subtract) {
+                        check(i)?;
+                    }
                 }
             }
         }

@@ -50,6 +50,8 @@ optimize 自动选择 Release/full 系统库，要求至少一个正常优化决
 
 在 `merged/summary.json` 的 `program` 中，`measured_blocks` 与 `missing_blocks` 给出有记录的物理函数中可以还原和缺测的块数，`zero_blocks` 是实测为零的子集。`hot_threshold`、`cold_threshold` 是按全程序执行量计算的块次数阈值。只有零计数或没有观测时，两者均为空。同一报告的 `functions[].entry` 给出实际机器函数的独立入口次数。`bodies` 中位置零的次数还包含内联执行。反馈编译把同一分布写入 LLVM。发生额外内联时，只有能按原调用位置和目标扣除实测次数的定义才携带调整后的入口计数。
 
+用 `scoop pgo instrument --profile-counter-layout tree` 比较生成树插桩。`direct` 在每个逻辑观察位置计数，缺省的 `local` 共享线性区域并使用条件分支差值。`tree` 从非树边还原同一物理函数和内联副本中的普通控制流。三种布局各用一个数据目录，均可直接用于后续 `optimize`。
+
 使用 `scoop pgo optimize --profile-switch-weights` 可把训练得到的 default 和各 case 次数送入 LLVM。省略该选项与显式开启的两次构建使用同一训练索引。优化报告的 `switches` 列出 case 值、原始次数和最终权重。
 
 `scoop pgo optimize --profile-loop-unroll` 对已有固定分块的引用读取循环使用已测入口、回边和全程序热度。优化报告的 `loop_trips` 列出次数和建议因子，后端按现有循环合法性选择实际展开。省略选项可用同一训练索引构建静态展开对照。

@@ -68,6 +68,10 @@ pub struct BuildOptions {
     #[arg(long)]
     #[serde(default)]
     pub profile_callable_targets: bool,
+    /// Choose the physical counter layout of a training build (direct, local, or tree).
+    #[arg(long)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile_counter_layout: Option<scoop_profile::CounterLayout>,
     /// Specialize dynamic byte copies using measured lengths.
     #[arg(long)]
     #[serde(default)]

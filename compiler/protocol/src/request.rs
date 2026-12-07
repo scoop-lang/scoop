@@ -363,15 +363,19 @@ fn encode_profile_use<P: WireEncode>(
     options: scoop_profile::ProfileOptimizations,
     encoder: &mut Encoder,
 ) -> Result<(), scoop_wire::cbor::EncodeError> {
-    if let Some(path) = path {
-        let bits = options.bits();
-        encoder.array(1 + u64::from(bits != 0))?;
-        path.encode(encoder)?;
-        if bits != 0 {
-            encoder.unsigned(bits)?;
+    let bits = options.bits();
+    if bits == 0 {
+        encoder.array(u64::from(path.is_some()))?;
+        if let Some(path) = path {
+            path.encode(encoder)?;
         }
     } else {
-        encoder.array(0)?;
+        encoder.array(2)?;
+        encoder.array(u64::from(path.is_some()))?;
+        if let Some(path) = path {
+            path.encode(encoder)?;
+        }
+        encoder.unsigned(bits)?;
     }
     Ok(())
 }

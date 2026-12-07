@@ -140,7 +140,10 @@ pub(super) struct DecodedScoopcBuildRequestV1 {
     debug_info: DebugInfoLevel,
     export_ir: IrTemplateExport,
     instrumentation: scoop_profile::Instrumentation,
-    profile_use: Option<(DecodedHostPathCarrier, scoop_profile::ProfileOptimizations)>,
+    profile_use: (
+        Option<DecodedHostPathCarrier>,
+        scoop_profile::ProfileOptimizations,
+    ),
     purpose: crate::CompilationPurpose,
     native_build: Option<NativeBuildPathsV1>,
     generators: Vec<crate::GeneratorRegistrationV1>,
@@ -172,15 +175,11 @@ impl DecodedScoopcBuildRequestV1 {
                 .with_debug_info(self.debug_info)
                 .with_export_ir(self.export_ir)
                 .with_instrumentation(self.instrumentation)
-                .with_profile_optimizations(
-                    self.profile_use
-                        .as_ref()
-                        .map(|(_, options)| *options)
-                        .unwrap_or_default(),
-                )
+                .with_profile_optimizations(self.profile_use.1)
                 .with_profile_use(
                     self.profile_use
-                        .map(|(path, _)| path.validate())
+                        .0
+                        .map(|p| p.validate())
                         .transpose()
                         .map_err(ProtocolValidationError::HostPath)?,
                 )
@@ -228,14 +227,7 @@ impl WireEncode for DecodedScoopcBuildRequestV1 {
         encoder.field(15)?;
         self.instrumentation.encode(encoder)?;
         encoder.field(16)?;
-        encode_profile_use(
-            self.profile_use.as_ref().map(|(path, _)| path),
-            self.profile_use
-                .as_ref()
-                .map(|(_, options)| *options)
-                .unwrap_or_default(),
-            encoder,
-        )?;
+        encode_profile_use(self.profile_use.0.as_ref(), self.profile_use.1, encoder)?;
         Ok(())
     }
 }
@@ -276,13 +268,18 @@ impl WireDecode for DecodedScoopcBuildRequestV1 {
             export_ir: decoder.field(14, IrTemplateExport::decode)?,
             instrumentation: decoder.field(15, scoop_profile::Instrumentation::decode)?,
             profile_use: decoder.field(16, |d| match d.array()? {
-                0 => Ok(None),
-                size @ (1 | 2) => {
-                    let path = DecodedHostPathCarrier::decode(d)?;
-                    let bits = if size == 2 { d.unsigned()? } else { 0 };
+                0 => Ok((None, Default::default())),
+                1 => Ok((Some(DecodedHostPathCarrier::decode(d)?), Default::default())),
+                2 => {
+                    let path = match d.array()? {
+                        0 => None,
+                        1 => Some(DecodedHostPathCarrier::decode(d)?),
+                        tag => return Err(crate::framing::unknown_tag(d, tag)),
+                    };
+                    let bits = d.unsigned()?;
                     let options = scoop_profile::ProfileOptimizations::from_bits(bits)
                         .ok_or_else(|| crate::framing::unknown_tag(d, bits))?;
-                    Ok(Some((path, options)))
+                    Ok((path, options))
                 }
                 tag => Err(crate::framing::unknown_tag(d, tag)),
             })?,

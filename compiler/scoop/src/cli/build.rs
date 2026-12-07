@@ -49,6 +49,11 @@ pub(super) fn requests(
             "--rebuild-cone requires profiling or a release build with --profile-use",
         ));
     }
+    if args.profile_counter_layout.is_some() && profile != BuildProfile::Profiling {
+        return Err(config(
+            "--profile-counter-layout requires a profiling build",
+        ));
+    }
     if args.profile_copy_lengths && args.profile_use.is_none() {
         return Err(config("--profile-copy-lengths requires a feedback build"));
     }
@@ -182,6 +187,7 @@ pub(super) fn requests(
         export_ir: args.export_ir,
         instrumentation: profile.instrumentation(),
         profile_optimizations: scoop_profile::ProfileOptimizations {
+            counter_layout: args.profile_counter_layout.unwrap_or_default(),
             switch_weights: args.profile_switch_weights,
             loop_unroll: args.profile_loop_unroll,
             callable_targets: args.profile_callable_targets,

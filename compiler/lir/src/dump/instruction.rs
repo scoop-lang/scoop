@@ -13,6 +13,19 @@ pub(super) fn dump_instruction(
             let source = match observation.relation.as_deref() {
                 None => String::new(),
                 Some(Relation::Alias(slot)) => format!(" = {}", slot.location.position),
+                Some(Relation::Flow { add, subtract }) => {
+                    let positions = |terms: &[scoop_profile::Counter]| {
+                        terms
+                            .iter()
+                            .map(|c| c.location.position.to_string())
+                            .collect::<Vec<_>>()
+                    };
+                    let mut text = format!(" = {}", positions(add).join(" + "));
+                    for negative in positions(subtract) {
+                        text.push_str(&format!(" - {negative}"));
+                    }
+                    text
+                }
                 Some(Relation::Difference { total, edge }) => {
                     format!(
                         " = {} - {}",

@@ -70,6 +70,26 @@ pub fn execute(parsed: Parsed) -> Result<Option<ExitStatus>> {
     {
         return Err("the selected --rebuild-cone libraries differ from the saved training build; use a separate data directory".into());
     }
+    if instrumenting {
+        if let Some(saved) = &saved
+            && saved
+                .invocation
+                .options
+                .profile_counter_layout
+                .unwrap_or_default()
+                != options.profile_counter_layout.unwrap_or_default()
+        {
+            return Err(
+                "counter layout differs from the saved training build; use a separate --data-dir"
+                    .into(),
+            );
+        }
+    } else {
+        if parsed.provided.contains("profile_counter_layout") {
+            return Err("--profile-counter-layout applies to instrument".into());
+        }
+        options.profile_counter_layout = None;
+    }
     if options.packages.selects_members() && !parsed.provided.contains("root_input") {
         // An explicit member selection must use normal workspace discovery from this cwd.
         options.root_input = None;
@@ -296,6 +316,7 @@ fn compatible(previous: &BuildInvocation, current: &BuildInvocation) -> Result<(
             "profile_loop_unroll",
             "profile_callable_targets",
             "profile_copy_lengths",
+            "profile_counter_layout",
             "profile_function_layout",
             "debug_info",
             "target_dir",

@@ -20,6 +20,7 @@ pub use calls::InlinedCall;
 pub use copy_lengths::CopyLengths;
 pub use digest::{BodyId, Fingerprint, ProfileConeId};
 pub use feedback::{Count, Feedback, Frequency, MissingCount};
+pub use instrumentation::CounterLayout;
 pub use layout::{HotCall, function_order};
 pub use mapping::{
     BodyKey, BodyLayout, Counter, IndexedRecord, InlineOrigin, Location, Position, PositionKind,
@@ -33,9 +34,10 @@ pub use receivers::{
 pub use summary::{BlockPercentile, HeatClass, LoopUnroll, ProgramSummary};
 pub use usage::{FeedbackConsumer, UseSummary};
 
-/// Explicit feedback transformations selected for this compilation.
+/// Physical training layout and explicit feedback transformations.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct ProfileOptimizations {
+    pub counter_layout: CounterLayout,
     pub switch_weights: bool,
     pub loop_unroll: bool,
     pub callable_targets: bool,
@@ -44,21 +46,33 @@ pub struct ProfileOptimizations {
 
 impl ProfileOptimizations {
     pub const NONE: Self = Self {
+        counter_layout: CounterLayout::Local,
         switch_weights: false,
         loop_unroll: false,
         callable_targets: false,
         copy_lengths: false,
     };
 
-    pub const fn bits(self) -> u64 {
+    pub const fn feedback_bits(self) -> u64 {
         self.switch_weights as u64
             | (self.loop_unroll as u64) << 1
             | (self.callable_targets as u64) << 2
             | (self.copy_lengths as u64) << 3
     }
 
+    pub const fn bits(self) -> u64 {
+        self.feedback_bits() | (self.counter_layout as u64) << 4
+    }
+
     pub fn from_bits(bits: u64) -> Option<Self> {
-        (bits <= 15).then_some(Self {
+        let counter_layout = match bits >> 4 {
+            0 => CounterLayout::Local,
+            1 => CounterLayout::Direct,
+            2 => CounterLayout::Tree,
+            _ => return None,
+        };
+        Some(Self {
+            counter_layout,
             switch_weights: bits & 1 != 0,
             loop_unroll: bits & 2 != 0,
             callable_targets: bits & 4 != 0,
