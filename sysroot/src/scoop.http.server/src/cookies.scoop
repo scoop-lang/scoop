@@ -4,8 +4,10 @@ import scoop.http.*
 import scoop.text.startsWith
 
 /** Lazily parsed cookies retaining all duplicate values in arrival order. */
-public class RequestCookies internal constructor(private val fields: Array<HttpField>) {
-    private val lock: ServerLock = ServerLock()
+public class RequestCookies internal constructor(
+    private val fields: Array<HttpField>,
+    private val lock: ServerLock
+) {
     private var parsed: HttpCookieHeader? = None
 
     private fun values(): HttpCookieHeader = lock

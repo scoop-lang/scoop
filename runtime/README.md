@@ -138,9 +138,10 @@ The capacity check stops at the threshold without scanning objects or slots; it
 does not change card registration or retirement. Single-worker and explicit
 worker configurations skip this additional traversal. Larger collections use up
 to eight workers including the coordinator, bounded by the initializing thread's
-available CPU count. Linux uses its CPU affinity mask, falling back to online CPU
-count if that query fails; other platforms retain their processor-count query.
-The pool does not dynamically follow later affinity changes.
+available physical cores. Linux counts sibling groups within CPU affinity, Darwin
+uses the available physical core count, and Windows intersects processor cores
+with affinity and selected CPU sets. Missing topology falls back to available
+logical processors. The pool samples this at initialization.
 `SCOOP_GC_WORKERS=1..16` overrides that policy for comparisons. Internal workers
 are created lazily, remain outside the mutator registry, and are joined at
 shutdown. Thread creation failure joins workers already created and selects the

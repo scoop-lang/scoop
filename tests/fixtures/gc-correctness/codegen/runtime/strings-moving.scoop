@@ -16,6 +16,19 @@ fun main() {
         }
         index += 1L
     }
-    if (sum != 167277L || iterator.next() != None) { throw IllegalStateException() }
+    if (sum != 167277L || iterator.next() != None) {
+        throw IllegalStateException()
+    }
+    val prefix = source.toMutableByteArray().copyOfPrefix(4L)
+    val copied = prefix
+        .withDataPointer(
+            fun(pointer: Ptr<Byte>, length: Long): Array<Byte> {
+                @Unsafe {
+                    return copyBytesFromPointer(pointer, length)
+                }
+            }
+        )
+    gcCollect()
+    if (String.fromUtf8(copied) != "A雪") throw IllegalStateException()
     println("String iteration and moving GC preserved")
 }

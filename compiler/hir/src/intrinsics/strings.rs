@@ -16,10 +16,14 @@ pub enum StringIntrinsic {
     CopyToBytesUnchecked,
     CopyBytePrefixUnchecked,
     CopyRawBytesUnchecked,
+    CopyByteRange,
+    MoveByteRange,
+    ByteArrayFromPrefix,
+    ByteArrayFromRaw,
 }
 
 impl StringIntrinsic {
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 19] = [
         Self::ByteLength,
         Self::ByteAt,
         Self::CharacterAtByte,
@@ -35,6 +39,10 @@ impl StringIntrinsic {
         Self::CopyToBytesUnchecked,
         Self::CopyBytePrefixUnchecked,
         Self::CopyRawBytesUnchecked,
+        Self::CopyByteRange,
+        Self::MoveByteRange,
+        Self::ByteArrayFromPrefix,
+        Self::ByteArrayFromRaw,
     ];
 
     pub const fn name(self) -> &'static str {
@@ -54,6 +62,10 @@ impl StringIntrinsic {
             Self::CopyToBytesUnchecked => "string_copy_to_bytes_unchecked",
             Self::CopyBytePrefixUnchecked => "bytes_copy_prefix_unchecked",
             Self::CopyRawBytesUnchecked => "bytes_copy_raw_unchecked",
+            Self::CopyByteRange => "byte_array_copy_range_unchecked",
+            Self::MoveByteRange => "mutable_byte_array_move_range_unchecked",
+            Self::ByteArrayFromPrefix => "byte_array_from_prefix_unchecked",
+            Self::ByteArrayFromRaw => "byte_array_from_raw_unchecked",
         }
     }
 
@@ -74,6 +86,10 @@ impl StringIntrinsic {
             Self::CopyToBytesUnchecked => 13,
             Self::CopyBytePrefixUnchecked => 14,
             Self::CopyRawBytesUnchecked => 15,
+            Self::CopyByteRange => 16,
+            Self::MoveByteRange => 17,
+            Self::ByteArrayFromPrefix => 18,
+            Self::ByteArrayFromRaw => 19,
         }
     }
 }

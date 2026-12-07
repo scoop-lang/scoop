@@ -49,7 +49,8 @@ public fun parseHttpTokenFields(fields: List<HttpField>, name: String): Array<St
  */
 public fun parseHttpContentLength(fields: List<HttpField>): Long? {
     var length: Long? = None
-    for (field in fields.findAll("Content-Length".toByteArray())) {
+    for (field in fields) {
+        if (!field.hasName(httpContentLengthName)) continue
         val reader = HttpFieldReader("Content-Length", field.value)
         reader.skipOws()
         while (true) {

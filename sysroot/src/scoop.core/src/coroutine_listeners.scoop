@@ -14,45 +14,58 @@ internal class CoroutineLock {
         acquire()
         try {
             return block()
-        }
-        finally {
+        } finally {
             unlock()
         }
     }
 }
 
 internal class CoroutineListeners(private val lock: CoroutineLock = CoroutineLock()) {
+    private var single: CoroutineRegistration? = None
     private var entries: ArrayList<CoroutineRegistration>? = None
 
-    internal fun add(action: () -> Unit): CoroutineRegistration =
-        lock.withLock { addLocked(action) }
+    internal fun add(action: () -> Unit): CoroutineRegistration = lock
+        .withLock { addLocked(action) }
 
     // The owning Job can update its state and listeners in one critical section.
     internal fun addLocked(action: () -> Unit): CoroutineRegistration {
         val entry = CoroutineRegistration(this, action)
-        if (coroutineAbsent(entries))
-            entries = Some(ArrayList<CoroutineRegistration>())
-        entries!!.add(entry)
+        if (!coroutineAbsent(entries)) {
+            entries!!.add(entry)
+        } else if (coroutineAbsent(single)) {
+            single = Some(entry)
+        } else {
+            val list = ArrayList<CoroutineRegistration>(2L)
+            list.add(single!!)
+            list.add(entry)
+            single = None
+            entries = Some(list)
+        }
         return entry
     }
 
-    internal fun select(entry: CoroutineRegistration): (() -> Unit)? =
-        lock.withLock { selectLocked(entry) }
+    internal fun select(entry: CoroutineRegistration): (() -> Unit)? = lock
+        .withLock { selectLocked(entry) }
 
     private fun selectLocked(entry: CoroutineRegistration): (() -> Unit)? {
         val callback = entry.takeActionLocked()
+        if (!coroutineAbsent(single) && single!! === entry) {
+            single = None
+            return callback
+        }
         when (entries) {
             case None -> {}
-            case Some(val values) -> if (!coroutineAbsent(callback)) {
-                var index = 0L
-                while (index < values.size) {
-                    if (values[index] === entry) {
-                        values.removeAt(index)
-                        break
+            case Some(val values) ->
+                if (!coroutineAbsent(callback)) {
+                    var index = 0L
+                    while (index < values.size) {
+                        if (values[index] === entry) {
+                            values.removeAt(index)
+                            break
+                        }
+                        index += 1L
                     }
-                    index += 1L
                 }
-            }
         }
         return callback
     }
@@ -60,6 +73,16 @@ internal class CoroutineListeners(private val lock: CoroutineLock = CoroutineLoc
     internal fun take(): ArrayList<CoroutineRegistration>? = lock.withLock { takeLocked() }
 
     internal fun takeLocked(): ArrayList<CoroutineRegistration>? {
+        when (single) {
+            case Some(val entry) -> {
+                val list = ArrayList<CoroutineRegistration>(1L)
+                list.add(entry)
+                single = None
+                return Some(list)
+            }
+
+            case None -> {}
+        }
         val result = entries
         entries = None
         return result
@@ -70,9 +93,15 @@ internal class CoroutineListeners(private val lock: CoroutineLock = CoroutineLoc
     }
 
     internal fun clearLocked() {
+        if (!coroutineAbsent(single)) {
+            single!!.takeActionLocked()
+            single = None
+            return
+        }
         when (takeLocked()) {
-            case Some(val values) -> for (entry in values)
-                entry.takeActionLocked()
+            case Some(val values) ->
+                for (entry in values)
+                    entry.takeActionLocked()
             case None -> {}
         }
     }
@@ -81,7 +110,7 @@ internal class CoroutineListeners(private val lock: CoroutineLock = CoroutineLoc
 internal class CoroutineRegistration(
     private val owner: CoroutineListeners,
     action: () -> Unit
-): Disposable {
+) : Disposable {
     private var action: (() -> Unit)? = Some(action)
 
     internal fun takeActionLocked(): (() -> Unit)? {
@@ -103,16 +132,13 @@ internal class CoroutineRegistration(
 }
 
 internal fun notifyCoroutineListeners(entries: ArrayList<CoroutineRegistration>?) {
-    if (coroutineAbsent(entries))
-        return
+    if (coroutineAbsent(entries)) return
     var failure: Throwable? = None
     for (entry in entries!!) {
         try {
             entry.fire()
-        }
-        catch (error: Throwable) {
-            if (coroutineAbsent(failure))
-                failure = Some(error)
+        } catch (error: Throwable) {
+            if (coroutineAbsent(failure)) failure = Some(error)
         }
     }
     when (failure) {
@@ -121,8 +147,7 @@ internal fun notifyCoroutineListeners(entries: ArrayList<CoroutineRegistration>?
     }
 }
 
-internal fun <T> coroutineAbsent(value: T?): Boolean =
-    when (value) {
-        case None -> true
-        case Some(_) -> false
-    }
+internal fun <T> coroutineAbsent(value: T?): Boolean = when (value) {
+    case None -> true
+    case Some(_) -> false
+}

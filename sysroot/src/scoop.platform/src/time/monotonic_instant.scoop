@@ -45,6 +45,24 @@ public struct MonotonicInstant(
         reading() + other
     )
 
+    /**
+     * Returns the deadline after a nonnegative wait, saturating at the last representable instant.
+     * @throws IllegalArgumentException If the wait is negative.
+     * @throws ArithmeticException If this instant cannot be normalized.
+     */
+    public fun deadlineAfter(limit: Duration): MonotonicInstant {
+        if (limit.floorSeconds < 0L) throw IllegalArgumentException(Some("negative time limit"))
+        val start = normalized()
+        val nanos = start.nanosecondAdjustment + limit.nanosecondsOfSecond
+        val carry = if (nanos >= 1000000000) 1L else 0L
+        if (start.seconds > Long.MAX_VALUE - limit.floorSeconds)
+            return MonotonicInstant(Long.MAX_VALUE, 999999999)
+        val seconds = start.seconds + limit.floorSeconds
+        if (carry != 0L && seconds == Long.MAX_VALUE)
+            return MonotonicInstant(Long.MAX_VALUE, 999999999)
+        return MonotonicInstant(seconds + carry, nanos % 1000000000)
+    }
+
     /** Subtracts the duration or returns the elapsed duration between two readings. */
     public override operator fun minus(other: Duration): MonotonicInstant = MonotonicInstant(
         reading() - other

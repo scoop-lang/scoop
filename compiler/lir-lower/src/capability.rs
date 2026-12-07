@@ -218,7 +218,8 @@ fn expression_requirement(
                 mir::Type::Class(class) => unavailable_array(roots, class),
                 _ => unreachable!("a byte copy consumes an exact array"),
             },
-            mir::StringCopyOperation::BytePrefixIntoBytes { source, target, .. } => {
+            mir::StringCopyOperation::BytePrefixIntoBytes { source, target, .. }
+            | mir::StringCopyOperation::ByteRangeIntoBytes { source, target, .. } => {
                 let (mir::Type::Class(source), mir::Type::Class(target)) = (&source.ty, &target.ty)
                 else {
                     unreachable!("byte copies consume exact arrays");

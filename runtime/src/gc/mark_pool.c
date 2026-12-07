@@ -146,10 +146,7 @@ static void stop_threads(void) {
 }
 
 static void initialize(void) {
-    size_t count = scoop_platform_bundle()->thread_vm->processor_count();
-    if (count > GC_MARK_DEFAULT_MAX_WORKERS) {
-        count = GC_MARK_DEFAULT_MAX_WORKERS;
-    }
+    size_t count;
     const char *setting = getenv("SCOOP_GC_WORKERS");
     if (setting != NULL) {
         char *end = NULL;
@@ -159,6 +156,9 @@ static void initialize(void) {
         }
         count = (size_t)requested;
         scoop_gc_marker.forced = true;
+    } else {
+        count = scoop_platform_bundle()->thread_vm->physical_processor_count(
+            GC_MARK_DEFAULT_MAX_WORKERS);
     }
     for (size_t index = 0; index < GC_MARK_MAX_WORKERS; index++) {
         ScoopGcMarkWorker *worker = &scoop_gc_marker.workers[index];

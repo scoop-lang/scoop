@@ -32,7 +32,7 @@ public class HttpResultBuilder internal constructor() {
     /** The final response status, 200 through 599 or 101 for an explicit WebSocket upgrade. */
     public var status: UInt = 200U
     /** Ordered response fields, including independently preserved Set-Cookie entries. */
-    public var fields: List<HttpField> = ArrayList<HttpField>()
+    public var fields: List<HttpField> = []
     /** The response content, executed within the request scope. */
     public var body: HttpBody = HttpBody.Empty
     /** Whether an installed compression policy may dynamically transform this representation. */

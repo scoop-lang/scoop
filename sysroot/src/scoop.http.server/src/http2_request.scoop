@@ -10,30 +10,28 @@ internal suspend fun executeHttp2Request(
     incoming: Http2IncomingRequest,
     requestId: String
 ) {
-    val started =
-        if (present(state.options.request.onCompleted))
-            Some(MonotonicTimeSource.markNow())
-        else
-            None
+    val started = if (present(state.options.request.onCompleted))
+        Some(MonotonicTimeSource.markNow())
+    else
+        None
     val result = RequestExecution()
     try {
         val output = Http2ResponseOutput(incoming.stream, incoming.head.method)
-        val expectations = RequestExpectations(incoming.head.fields)
-        val source = Http2RequestInput(incoming.stream, output, expectations)
-        val body =
-            HttpRequestBody(
-                source,
-                state.options.request.bodyLimit,
-                incoming.head.fields,
-                state.options.request.bufferedBodyLimit
-            )
-        val request = HttpRequest(incoming.head, body, expectations)
+        val fieldState = RequestFieldState(incoming.head.fields)
+        val source = Http2RequestInput(incoming.stream, output, fieldState)
+        val body = HttpRequestBody(
+            source,
+            state.options.request.bodyLimit,
+            incoming.head.fields,
+            state.options.request.bufferedBodyLimit,
+            fieldState.lock
+        )
+        val request = HttpRequest(incoming.head, body, fieldState)
         coroutineScope<Unit> {
             val requestScope = this
 
             activity.register(incoming.stream.id, requestScope.job)
-            if (present(incoming.stream.failure))
-                requestScope.job.cancel()
+            if (present(incoming.stream.failure)) requestScope.job.cancel()
             executeRequestPipeline(
                 state.application,
                 request,
@@ -46,31 +44,27 @@ internal suspend fun executeHttp2Request(
         }
     } catch (error: Throwable) {
         result.failure = Some(error)
-    }
-    finally {
+    } finally {
         val views = takeRequestViews(result)
-        if (present(views))
-            closeRequestViews(result, views!!)
+        if (present(views)) closeRequestViews(result, views!!)
         try {
             if (!incoming.stream.isReadComplete || !incoming.stream.isWriteComplete)
                 incoming.stream.close()
         } catch (cleanup: Throwable) {
-            result.failure =
-                Some(
-                    if (present(result.failure))
-                        ResourceUseException(result.failure!!, cleanup)
-                    else
-                        cleanup
-                )
+            result.failure = Some(
+                if (present(result.failure))
+                    ResourceUseException(result.failure!!, cleanup)
+                else
+                    cleanup
+            )
         }
         if (present(started)) {
-            val cancelledByStream =
-                present(result.context) &&
-                    result.context!!.requestJob.isCancelled &&
-                    present(result.failure) &&
-                    present(incoming.stream.failure) &&
-                    result.failure!! ===
-                    incoming.stream.failure!!
+            val cancelledByStream = present(result.context) &&
+                result.context!!.requestJob.isCancelled &&
+                present(result.failure) &&
+                present(incoming.stream.failure) &&
+                result.failure!! ===
+                incoming.stream.failure!!
             completeRequest(
                 state.options.request.onCompleted!!,
                 result,

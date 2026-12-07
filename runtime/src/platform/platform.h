@@ -76,7 +76,8 @@ typedef struct ScoopThreadVmOps {
     bool (*reserve_read_write)(size_t size, size_t alignment, void **mapping,
                                ScoopPlatformError *error);
     size_t (*page_size)(void);
-    size_t (*processor_count)(void);
+    /* Count available physical cores up to the positive limit. */
+    size_t (*physical_processor_count)(size_t limit);
     bool (*protect_none)(void *base, size_t size, ScoopPlatformError *error);
     bool (*release_mapping)(void *base, size_t size, ScoopPlatformError *error);
     bool (*discard_pages)(void *base, size_t size, ScoopPlatformError *error);

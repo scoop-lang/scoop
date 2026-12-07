@@ -74,6 +74,35 @@ impl FunctionLowerer<'_> {
                 });
                 return Ok(self.unit_value());
             }
+            Copy::ByteRangeIntoBytes {
+                source,
+                source_offset,
+                target,
+                target_offset,
+                length,
+                overlapping,
+            } => {
+                let source_type = self.byte_copy_array_type(source);
+                let array_type = self.byte_copy_array_type(target);
+                let array = self.lower_expr(source)?;
+                let source_offset = self.lower_expr(source_offset)?;
+                let target = self.lower_expr(target)?;
+                let start = self.lower_expr(target_offset)?;
+                let length = self.lower_expr(length)?;
+                self.push(lir::Instruction::ByteCopy {
+                    source: lir::ByteCopySource::Range {
+                        array,
+                        array_type: source_type,
+                        start: source_offset,
+                        length,
+                        overlapping: *overlapping,
+                    },
+                    target,
+                    start,
+                    array_type,
+                });
+                return Ok(self.unit_value());
+            }
             Copy::RawIntoBytes {
                 pointer,
                 length,

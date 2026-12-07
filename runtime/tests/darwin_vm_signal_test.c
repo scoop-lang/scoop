@@ -8,6 +8,7 @@
 #include <string.h>
 #include <sys/event.h>
 #include <sys/ioctl.h>
+#include <sys/sysctl.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -94,6 +95,11 @@ static void discard_while_resizing(int ready) {
 }
 
 int main(void) {
+    int cores;
+    size_t size = sizeof cores;
+    assert(sysctlbyname("hw.physicalcpu", &cores, &size, NULL, 0) == 0 && cores > 0);
+    assert(vm->physical_processor_count(8) == (cores < 8 ? (size_t)cores : 8));
+
     alarm(25);
     int ready[2], master;
     assert(pipe(ready) == 0);

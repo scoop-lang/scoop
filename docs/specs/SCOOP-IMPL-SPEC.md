@@ -1993,6 +1993,8 @@ MIR 的 StringCopy 保存完整操作与按序求值的输入，LIR 携带实际
 
 StringBuilder 使用四项内部 unsafe 表示复制（String intrinsic tags 12～15，原 tags 不变）：`string_from_byte_prefix_unchecked(MutableArray<UInt8>, Long): String`、`string_copy_to_bytes_unchecked(String, MutableArray<UInt8>, Long): Unit`、`bytes_copy_prefix_unchecked(MutableArray<UInt8>, MutableArray<UInt8>, Long): Unit`、`bytes_copy_raw_unchecked(Ptr<Byte>, Long, MutableArray<UInt8>, Long): Unit`。数组前缀长度和目标起始位置由普通 core 保证有效；写入源／目标范围不重叠。String 来源复制全部字节，数组来源复制指定前缀，原生来源复制指定长度。MIR StringCopy 保存完整源、目标与按序求值的操作数；分配结果使用原 LIR StringCopy 与根计划，写已有数组使用无 safepoint 的 typed ByteCopy。目标写入是不可删除、不可视作纯读取的副作用。托管输入以实际数组布局定位，分配后从重定位引用取地址，原生源要求跨分配稳定；不引入每次追加的 pin／callback 或通用容器 runtime。
 
+core 的已检查 Byte 复制复用此表示族。tags 16～19 分别对应 `byte_array_copy_range_unchecked`、`mutable_byte_array_move_range_unchecked`、`byte_array_from_prefix_unchecked`、`byte_array_from_raw_unchecked`。前两者按区间写入已有数组，可写源支持重叠，取址与复制之间不插入 safepoint。后两者生成独立不可变数组，复用带根的分配与复制路径，分配完成后重新取得托管源的地址，按数组布局复制到未发布的结果。raw 源必须在整个分配与复制期间保持有效。
+
 Char 的单标量 UTF-8 编码使用普通 core 正文与四字节 GC-free 局部缓冲，复用上述复制；零字节不是终止符。整数十进制编码复用同一稳定缓冲复制。调用点内联与常量传播决定编码正文是否展开，LLVM 按已知长度降低 memcpy；动态长复制保留共享 memcpy，不复制扫描算法。debug 使用普通分配后备，release 复用已有 TLAB／慢路径。fromChars、严格／lossy UTF-8 解码与字符索引定位共享普通 core helper，不再调用旧 C 算法。
 
 普通正文对已解析的普通方法 application 与直接函数引用使用同一可移植调用合同；不能因为属性 getter 或方法以本地 method application 表示，就丢弃包含该调用的完整正文。沿既有引用记录保留 exact owner、receiver、参数和访问器身份，泛型替换仍由原具体化流程处理；正文可用性不代替 consumer 的调用点评分。

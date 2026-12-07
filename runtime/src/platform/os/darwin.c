@@ -11,6 +11,7 @@
 #endif
 #include <sys/mman.h>
 #include <sys/resource.h>
+#include <sys/sysctl.h>
 #include <unistd.h>
 
 #include "../platform.h"
@@ -43,9 +44,14 @@ static size_t darwin_page_size(void) {
     return size > 0 ? (size_t)size : 0;
 }
 
-static size_t darwin_processor_count(void) {
-    long count = sysconf(_SC_NPROCESSORS_ONLN);
-    return count > 0 ? (size_t)count : 1;
+static size_t darwin_physical_processor_count(size_t limit) {
+    int cores = 0;
+    size_t size = sizeof cores;
+    long count = sysctlbyname("hw.physicalcpu", &cores, &size, NULL, 0) == 0 && cores > 0
+                     ? cores
+                     : sysconf(_SC_NPROCESSORS_ONLN);
+    size_t available = count > 0 ? (size_t)count : 1;
+    return available < limit ? available : limit;
 }
 
 static bool darwin_reserve_read_write(size_t size, size_t alignment, void **mapping,
@@ -118,7 +124,7 @@ const ScoopThreadVmOps scoop_darwin_thread_vm_ops = {
     .stack_bounds = darwin_stack_bounds,
     .reserve_read_write = darwin_reserve_read_write,
     .page_size = darwin_page_size,
-    .processor_count = darwin_processor_count,
+    .physical_processor_count = darwin_physical_processor_count,
     .protect_none = darwin_protect_none,
     .release_mapping = darwin_release_mapping,
     .discard_pages = darwin_discard_pages,

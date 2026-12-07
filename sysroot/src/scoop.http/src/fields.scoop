@@ -64,11 +64,17 @@ internal fun httpHasToken(fields: List<HttpField>, name: String, value: String):
 
 /** Checks each decimal digit before multiplying so invalid input and Long overflow follow the same parsing error path. */
 internal fun httpContentLength(bytes: List<Byte>): Long {
-    val digits = httpTrim(bytes, 0L, bytes.size)
-    if (digits.size == 0L) throw IllegalArgumentException(Some("empty HTTP Content-Length"))
+    var first = 0L
+    var last = bytes.size
+    while (first < last && (bytes[first] == 32.toByte() || bytes[first] == 9.toByte()))
+        first += 1L
+    while (last > first && (bytes[last - 1L] == 32.toByte() || bytes[last - 1L] == 9.toByte()))
+        last -= 1L
+    if (first == last) throw IllegalArgumentException(Some("empty HTTP Content-Length"))
     var value = 0L
-    for (byte in digits) {
-        val digit = byte.toUByte().toLong() - 48L
+    while (first < last) {
+        val digit = bytes[first].toUByte().toLong() - 48L
+        first += 1L
         if (digit < 0L || digit > 9L || value > (Long.MAX_VALUE - digit) / 10L)
             throw IllegalArgumentException(Some("invalid HTTP Content-Length"))
         value = value * 10L + digit

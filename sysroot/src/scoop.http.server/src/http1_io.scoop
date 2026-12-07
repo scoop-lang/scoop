@@ -5,75 +5,40 @@ import scoop.http.*
 import scoop.http.asyncio.*
 import scoop.platform.memory.NativeByteBuffer
 
-internal class RequestExpectations(private val fields: Array<HttpField>) {
-    private val lock: ServerLock = ServerLock()
-    private var parsed: HttpExpectations? = None
-
-    fun requireSupported(): Boolean =
-        lock.withLock {
-            if (!present(parsed)) {
-                try {
-                    parsed = Some(parseHttpExpectations(fields))
-                }
-                catch (_: HttpFieldParseException) {
-                    reject(400U, "invalid Expect field")
-                }
-            }
-            if (parsed!!.hasUnsupported)
-                reject(417U, "unsupported expectation")
-            parsed!!.continueRequested
-        }
-}
-
 internal open class Http1ResponseOutput(
     val connection: AsyncHttp1Connection,
     val incoming: Http1IncomingRequest
-): ResponseOutput {
+) : ResponseOutput {
     val started: AtomicBoolean = AtomicBoolean(false)
     private var writer: AsyncHttp1Writer? = None
 
-    private fun prepareHead(head: HttpResponseHead): HttpResponseHead {
+    internal fun prepareHead(head: HttpResponseHead): HttpResponseHead {
         if (!started.compareAndSet(false, true))
             throw IllegalStateException(Some("HTTP/1 response already started"))
         val closing = shouldCloseAfterResponse()
-        if (!closing)
-            return head
+        if (!closing) return head
         val fields = ArrayList<HttpField>()
         for (value in head.fields)
-            if (!value.hasName("Connection".toByteArray()))
-                fields.add(value)
+            if (!value.hasName("Connection".toByteArray())) fields.add(value)
         fields.add(field("Connection", "close"))
-        val reason: List<Byte>? =
-            when (head.reason) {
-                case None -> None;
-                case Some(val value) -> Some(value)
-            }
+        val reason: List<Byte>? = when (head.reason) {
+            case None -> None;
+            case Some(val value) -> Some(value)
+        }
         return HttpResponseHead(head.version, head.status, reason, fields)
-    }
-
-    internal suspend fun sendBuffered(
-        head: HttpResponseHead,
-        bytes: Array<Byte>,
-        count: Long,
-        progress: Http1ResponseProgress
-    ) {
-        connection.sendResponse(prepareHead(head), bytes, count, progress = Some(progress))
     }
 
     public override suspend fun begin(head: HttpResponseHead, length: Long?): AsyncByteSink {
         val prepared = prepareHead(head)
         val content = httpResponseAllowsContent(head, incoming.head.method)
-        val framing =
-            if (!content)
-                Http1BodyFraming.Empty
-            else
-                if (present(length))
-                    Http1BodyFraming.Length(length!!)
-                else
-                    if (head.version == HttpVersion.Http10)
-                        Http1BodyFraming.Eof
-                    else
-                        Http1BodyFraming.Chunked
+        val framing = if (!content)
+            Http1BodyFraming.Empty
+        else if (present(length))
+            Http1BodyFraming.Length(length!!)
+        else if (head.version == HttpVersion.Http10)
+            Http1BodyFraming.Eof
+        else
+            Http1BodyFraming.Chunked
         val output = connection.sendResponse(prepared, framing)
         writer = Some(output)
         return output
@@ -81,8 +46,7 @@ internal open class Http1ResponseOutput(
 
     public override suspend fun finish(trailers: List<HttpField>) {
         writer!!.finish(trailers)
-        if (!connection.isClosed)
-            writer!!.flush()
+        if (!connection.isClosed) writer!!.flush()
     }
 
     public override suspend fun abort() {
@@ -98,27 +62,26 @@ internal class ServerHttp1ResponseOutput(
     val entry: ServerConnection,
     connection: AsyncHttp1Connection,
     incoming: Http1IncomingRequest
-): Http1ResponseOutput(connection, incoming) {
-    protected override fun shouldCloseAfterResponse(): Boolean =
-        super.shouldCloseAfterResponse() || !state.running()
+) : Http1ResponseOutput(connection, incoming) {
+    protected override fun shouldCloseAfterResponse(): Boolean = super.shouldCloseAfterResponse() ||
+        !state.running()
 }
 
 internal class Http1RequestInput(
     private val connection: AsyncHttp1Connection,
     private val incoming: Http1IncomingRequest,
     private val output: Http1ResponseOutput,
-    private val expectations: RequestExpectations
-): AsyncByteSource {
+    private val fieldState: RequestFieldState
+) : AsyncByteSource {
     private var readStarted: Boolean = false
 
     public override suspend fun readInto(buffer: NativeByteBuffer, count: Long): Long {
         if (count > 0L && !readStarted) {
             readStarted = true
-            if (
-                !incoming.body.isComplete &&
-                    expectations.requireSupported() &&
-                    incoming.head.version ==
-                    HttpVersion.Http11
+            if (!incoming.body.isComplete &&
+                fieldState.requireSupported() &&
+                incoming.head.version ==
+                HttpVersion.Http11
             ) {
                 if (output.started.load())
                     throw IllegalStateException(

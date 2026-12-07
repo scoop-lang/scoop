@@ -147,6 +147,18 @@ fn byte_buffer_copies_write_and_restore_the_managed_prefix() {
                 start: signed64(0),
                 array_type: buffer,
             },
+            Instruction::ByteCopy {
+                source: scoop_lir::ByteCopySource::Range {
+                    array: Value::Param(3),
+                    array_type: buffer,
+                    start: signed64(1),
+                    length: signed64(4),
+                    overlapping: true,
+                },
+                target: Value::Param(3),
+                start: signed64(2),
+                array_type: buffer,
+            },
             Instruction::StringCopy {
                 out: copy,
                 source: StringCopySource::BytePrefix {
@@ -190,6 +202,10 @@ fn byte_buffer_copies_write_and_restore_the_managed_prefix() {
     let ir = ir_of(&module);
     let before_allocation = ir.split("alloc.continue.0:").next().unwrap();
     assert!(before_allocation.contains("@llvm.memcpy.p1.p0.i64"), "{ir}");
+    assert!(
+        before_allocation.contains("@llvm.memmove.p1.p1.i64"),
+        "{ir}"
+    );
     assert!(
         before_allocation.matches("@llvm.memcpy.p1.p1.i64").count() >= 2,
         "{ir}"

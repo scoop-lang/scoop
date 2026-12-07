@@ -52,6 +52,8 @@ handler 和结果准备失败在终端内部映射，使错误结果仍在业务
 
 ## 4. 字段、Cookie 与结构化正文
 
+请求按需发布 headers 和 cookies 视图，分派与首次正文读取共享同一 Expect 解析结果。聚合占用一次消费权，使用所选视图的长度提示，仅按已读取的数据与真实 EOF 确认成功。输出数组可独立保留，超限、截断、解压失败和取消均释放此次聚合的暂存空间。
+
 RequestHeaders 保留 head 的字段顺序与字节。getAllBytes 不合并同名字段，getSingleBytes 拒绝重复值；对应 String 方法严格解码 UTF-8。不同字段的列表／合并规则继续通过 scoop.http 中相应的解析器使用，不提供自动拼接任意 header 的入口。
 
 RequestCookies 延迟复用 HttpCookieHeader.parseFields 的结果；getAllBytes／getAll 保留同名值顺序，getSingleBytes／getSingle 仅在缺失时返回 None，重复项为 400。ResponseCookies.append 追加独立 Set-Cookie；delete 必须明确传入 name、path 和可选 domain，生成该范围的 Max-Age=0、过去 Expires，不能清除其他未知范围的同名 Cookie。响应修改不影响本次请求。

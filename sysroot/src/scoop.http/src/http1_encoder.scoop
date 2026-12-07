@@ -4,6 +4,12 @@ import scoop.bytes.ByteArrayBuilder
 import scoop.platform.memory.NativeByteBuffer
 import scoop.text.*
 
+private val lastChunk = "0\r\n".toByteArray()
+
+private val emptyChunk = Http1BodyChunk(http1EmptyBytes, http1EmptyBytes)
+
+private val http1HeadInitialCapacity: Long = 128L
+
 /**
  * The explicit body-delimiting rule selected before encoding an HTTP/1 message.
  */
@@ -129,13 +135,14 @@ public class Http1Encoder public constructor(
             if (value <= 32 || value == 127)
                 throw IllegalArgumentException(Some("invalid HTTP request target byte"))
         }
-        val output = ByteArrayBuilder()
+        val output = ByteArrayBuilder(initialCapacity = http1HeadInitialCapacity)
         output
             .append(head.method)
             .append(32.toByte())
             .append(target)
             .append(32.toByte())
-            .append((http1VersionText(head.version) + "\r\n").toByteArray())
+            .append(http1VersionBytes(head.version))
+            .append(http1CrLf)
         return begin(output, head.fields, head.version, body, Http1HeadKind.Request)
     }
 
@@ -161,7 +168,7 @@ public class Http1Encoder public constructor(
                     head &&
                     encoded.framing ==
                     body &&
-                    httpBytesEqual(encoded.method, method)
+                    httpArrayEqual(encoded.method, method)
                 ) {
                     beginMessage(body, encoded.closing, encoded.switched)
                     return encoded.bytes
@@ -172,11 +179,10 @@ public class Http1Encoder public constructor(
         }
         requireHttp1Method(method)
         val kind = http1ResponseKind(head, method)
-        val output = ByteArrayBuilder()
-        output
-            .append(
-                (http1VersionText(head.version) + " " + head.status.toString() + " ").toByteArray()
-            )
+        val output = ByteArrayBuilder(initialCapacity = http1HeadInitialCapacity)
+        output.append(http1VersionBytes(head.version)).append(32.toByte())
+        appendHttp1Decimal(output, head.status.toLong())
+        output.append(32.toByte())
         when (head.reason) {
             case Some(val reason) -> {
                 requireHttpValue(reason);
@@ -185,7 +191,7 @@ public class Http1Encoder public constructor(
 
             case None -> {}
         }
-        output.append("\r\n".toByteArray())
+        output.append(http1CrLf)
         val close = appendHttp1Headers(output, head.fields, head.version, body, kind)
         val bytes = output.toByteArray()
         val switch = kind == Http1HeadKind.Switch
@@ -199,7 +205,7 @@ public class Http1Encoder public constructor(
         requireOpen()
         if (!active) throw IllegalStateException(Some("HTTP/1 message has not begun"))
         if (count < 0L) throw IllegalArgumentException(Some("invalid HTTP body count"))
-        if (count == 0L) return Http1BodyChunk("".toByteArray(), "".toByteArray())
+        if (count == 0L) return emptyChunk
         when (framing) {
             case Empty -> throw IllegalStateException(Some("this HTTP message has no body"))
 
@@ -211,8 +217,8 @@ public class Http1Encoder public constructor(
             else -> {}
         }
         if (framing == Http1BodyFraming.Chunked)
-            return Http1BodyChunk((count.toString(16) + "\r\n").toByteArray(), "\r\n".toByteArray())
-        return Http1BodyChunk("".toByteArray(), "".toByteArray())
+            return Http1BodyChunk((count.toString(16) + "\r\n").toByteArray(), http1CrLf)
+        return emptyChunk
     }
 
     private fun acceptBody(count: Long) {
@@ -273,22 +279,24 @@ public class Http1Encoder public constructor(
      * @throws IllegalArgumentException If trailers are supplied without chunked framing or a trailer
      *   field is invalid or forbidden.
      */
-    public fun finish(trailers: List<HttpField> = ArrayList<HttpField>()): Array<Byte> {
+    public fun finish(trailers: List<HttpField> = []): Array<Byte> {
         requireOpen()
         if (!active) throw IllegalStateException(Some("HTTP/1 message has not begun"))
         if (remaining != 0L)
             throw IllegalStateException(Some("HTTP body ended before Content-Length"))
-        val output = ByteArrayBuilder()
-        if (framing == Http1BodyFraming.Chunked) {
-            output.append("0\r\n".toByteArray())
+        val result = if (framing == Http1BodyFraming.Chunked) {
+            val output = ByteArrayBuilder()
+            output.append(lastChunk)
             for (field in trailers) {
                 requireHttpTrailerName(field.name)
                 appendHttp1Field(output, field)
             }
-            output.append("\r\n".toByteArray())
-        } else if (trailers.size != 0L)
-            throw IllegalArgumentException(Some("HTTP/1 trailers require chunked framing"))
-        val result = output.toByteArray()
+            output.append(http1CrLf).toByteArray()
+        } else {
+            if (trailers.size != 0L)
+                throw IllegalArgumentException(Some("HTTP/1 trailers require chunked framing"))
+            http1EmptyBytes
+        }
         active = false
         return result
     }

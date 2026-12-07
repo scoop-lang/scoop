@@ -1944,6 +1944,8 @@ val good: Array<I> = [j, S(10) as I]     // 显式装箱
 - `vararg T`的spread和普通形参`Array<T>`都要求exact `Array<T>`；需要改变element type时，调用方显式逐元素构造/转换目标array。
 - `size: Long` 属性；通过普通 `List<T>` conformance 继承 `Iterable<T>`，可用于 `for` 循环。`Array<T>` 和 `MutableArray<T>` 都实现 `List<T>`，MutableArray<T> 另实现 IndexSet<Long, T>；二者均不实现要求可增删元素的 `MutableList<T>`（11.10）。`MutableArray` 自身仍提供 `set`；定长数组不提供以运行期失败代替实现的 `add` / `removeAt`。
 
+对于字节数组，`Array<Byte>` 和 `MutableArray<Byte>` 均提供 `copyInto(destination: MutableArray<Byte>, sourceOffset: Long, destinationOffset: Long, count: Long)`。源和目标区间必须各自位于数组内，零长度允许偏移等于长度。负 count 抛 IllegalArgumentException，越界偏移或区间抛 IndexOutOfBoundsException。失败发生在写入前，同一可写数组的重叠区间按 memmove 语义处理。`MutableArray<Byte>.copyOfPrefix(count: Long)` 以相同区间规则生成独立的不可变字节数组。unsafe `copyBytesFromPointer(source: Ptr<Byte>, count: Long)` 将调用方在复制期间保持有效且稳定的原始存储复制到独立数组，负长度抛 IllegalArgumentException。以上复制不解码字节。
+
 ### 10.6 按长度初始化
 
 按长度构造返回固定长度的新数组：

@@ -4,6 +4,7 @@
 #include <psapi.h>
 
 #include "../platform.h"
+#include "windows_cpu_topology.h"
 
 #if !defined(_WIN64)
 #error "the Windows OS component requires 64-bit Windows"
@@ -26,11 +27,6 @@ static size_t windows_page_size(void) {
     SYSTEM_INFO info;
     GetSystemInfo(&info);
     return info.dwPageSize;
-}
-
-static size_t windows_processor_count(void) {
-    DWORD count = GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
-    return count != 0 ? count : 1;
 }
 
 static bool windows_reserve_read_write(size_t size, size_t alignment, void **mapping,
@@ -115,7 +111,7 @@ const ScoopThreadVmOps scoop_windows_thread_vm_ops = {
     .stack_bounds = windows_stack_bounds,
     .reserve_read_write = windows_reserve_read_write,
     .page_size = windows_page_size,
-    .processor_count = windows_processor_count,
+    .physical_processor_count = windows_physical_processor_count,
     .protect_none = windows_protect_none,
     .release_mapping = windows_release_mapping,
     .discard_pages = windows_discard_pages,

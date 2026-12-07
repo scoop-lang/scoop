@@ -90,7 +90,47 @@ pub(super) fn string_intrinsic_declarations() -> Vec<Decl> {
             None,
         ),
     ];
+    let byte_array = |kind| ty_generic(kind, vec![ty_named("Int8")]);
     for (name, intrinsic, parameters, result) in [
+        (
+            "coreCopyByteRange",
+            "byte_array_copy_range_unchecked",
+            vec![
+                ("source", byte_array("Array")),
+                ("sourceOffset", ty_named("Long")),
+                ("destination", byte_array("MutableArray")),
+                ("destinationOffset", ty_named("Long")),
+                ("count", ty_named("Long")),
+            ],
+            None,
+        ),
+        (
+            "coreMoveByteRange",
+            "mutable_byte_array_move_range_unchecked",
+            vec![
+                ("source", byte_array("MutableArray")),
+                ("sourceOffset", ty_named("Long")),
+                ("destination", byte_array("MutableArray")),
+                ("destinationOffset", ty_named("Long")),
+                ("count", ty_named("Long")),
+            ],
+            None,
+        ),
+        (
+            "coreByteArrayFromPrefix",
+            "byte_array_from_prefix_unchecked",
+            vec![
+                ("source", byte_array("MutableArray")),
+                ("count", ty_named("Long")),
+            ],
+            Some(byte_array("Array")),
+        ),
+        (
+            "coreByteArrayFromRaw",
+            "byte_array_from_raw_unchecked",
+            vec![("source", byte_array("Ptr")), ("count", ty_named("Long"))],
+            Some(byte_array("Array")),
+        ),
         (
             "coreStringFromBytePrefixUnchecked",
             "string_from_byte_prefix_unchecked",
@@ -152,6 +192,10 @@ pub(super) fn string_intrinsic_declarations() -> Vec<Decl> {
                 "coreStringCopyToBytesUnchecked",
                 "coreBytesCopyPrefixUnchecked",
                 "coreBytesCopyRawUnchecked",
+                "coreCopyByteRange",
+                "coreMoveByteRange",
+                "coreByteArrayFromPrefix",
+                "coreByteArrayFromRaw",
             ]
             .contains(&function.name.text.as_str())
         {
@@ -169,6 +213,11 @@ pub(super) fn string_intrinsic_declarations() -> Vec<Decl> {
 #[test]
 fn string_intrinsics_reject_wrong_signature_at_the_declaration() {
     for (name, intrinsic, invalid) in [
+        (
+            "coreMoveByteRange",
+            "mutable_byte_array_move_range_unchecked",
+            "@Unsafe fun bad(source: Array<Int8>, start: Long, dest: MutableArray<Int8>, offset: Long, count: Long)",
+        ),
         (
             "coreStringFromBytePrefixUnchecked",
             "string_from_byte_prefix_unchecked",

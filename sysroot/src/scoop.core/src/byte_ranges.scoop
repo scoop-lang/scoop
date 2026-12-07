@@ -1,0 +1,91 @@
+// The checked public operations establish the complete ranges before touching storage.
+@Unsafe
+@Intrinsic("byte_array_copy_range_unchecked")
+internal fun coreCopyByteRange(
+    source: Array<Byte>,
+    sourceOffset: Long,
+    destination: MutableArray<Byte>,
+    destinationOffset: Long,
+    count: Long
+)
+
+@Unsafe
+@Intrinsic("mutable_byte_array_move_range_unchecked")
+internal fun coreMoveByteRange(
+    source: MutableArray<Byte>,
+    sourceOffset: Long,
+    destination: MutableArray<Byte>,
+    destinationOffset: Long,
+    count: Long
+)
+
+@Unsafe
+@Intrinsic("byte_array_from_prefix_unchecked")
+internal fun coreByteArrayFromPrefix(source: MutableArray<Byte>, count: Long): Array<Byte>
+
+@Unsafe
+@Intrinsic("byte_array_from_raw_unchecked")
+internal fun coreByteArrayFromRaw(source: Ptr<Byte>, count: Long): Array<Byte>
+
+private fun checkByteRange(size: Long, offset: Long, count: Long) {
+    if (count < 0L) throw IllegalArgumentException()
+    if (offset < 0L || offset > size || count > size - offset) throw IndexOutOfBoundsException()
+}
+
+/**
+ * Copies count bytes beginning at sourceOffset into destination at destinationOffset.
+ * @throws IllegalArgumentException If count is negative.
+ * @throws IndexOutOfBoundsException If either range is outside its array.
+ */
+public fun Array<Byte>.copyInto(
+    destination: MutableArray<Byte>,
+    sourceOffset: Long,
+    destinationOffset: Long,
+    count: Long
+) {
+    checkByteRange(size, sourceOffset, count)
+    checkByteRange(destination.size, destinationOffset, count)
+    @Unsafe {
+        coreCopyByteRange(this, sourceOffset, destination, destinationOffset, count)
+    }
+}
+
+/**
+ * Copies count bytes into destination, preserving the original bytes for overlapping ranges.
+ * @throws IllegalArgumentException If count is negative.
+ * @throws IndexOutOfBoundsException If either range is outside its array.
+ */
+public fun MutableArray<Byte>.copyInto(
+    destination: MutableArray<Byte>,
+    sourceOffset: Long,
+    destinationOffset: Long,
+    count: Long
+) {
+    checkByteRange(size, sourceOffset, count)
+    checkByteRange(destination.size, destinationOffset, count)
+    @Unsafe {
+        coreMoveByteRange(this, sourceOffset, destination, destinationOffset, count)
+    }
+}
+
+/**
+ * Copies the first count bytes into an independent immutable array.
+ * @throws IllegalArgumentException If count is negative.
+ * @throws IndexOutOfBoundsException If count exceeds the array size.
+ */
+public fun MutableArray<Byte>.copyOfPrefix(count: Long): Array<Byte> {
+    checkByteRange(size, 0L, count)
+    @Unsafe {
+        return coreByteArrayFromPrefix(this, count)
+    }
+}
+
+/**
+ * Copies count bytes from storage that the caller keeps readable and stable until this call returns.
+ * @throws IllegalArgumentException If count is negative.
+ */
+@Unsafe
+public fun copyBytesFromPointer(source: Ptr<Byte>, count: Long): Array<Byte> {
+    if (count < 0L) throw IllegalArgumentException()
+    return coreByteArrayFromRaw(source, count)
+}

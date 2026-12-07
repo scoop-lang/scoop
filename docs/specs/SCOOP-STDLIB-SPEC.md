@@ -228,9 +228,11 @@ trim(predicate) 先从左向右检查前缀，再从右向左检查剩余后缀�
 
 `ByteArrayReader` 在构造时取得输入浅快照，持有 position、remaining；提供对应 read 方法、readBytes(count)、skip(count)。position 只能通过受检 seek 改变，范围 0..size。多字节读写显式接收 `ByteOrder.BigEndian/LittleEndian`，不设 native-order 默认值；浮点按 toBits/fromBits 保存位型。短输入和非法区间抛 IndexOutOfBoundsException，负数量抛 IllegalArgumentException；失败的单次读取不移动 position。
 
-builder 输出为独立快照，后续 append/clear 不改变结果；append(List) 先取得本次输入快照，再一次提交，允许同源输入与 getter 抛异常。write 固定位宽操作先保证空间再写入，不对外留下半个数值。容量增长和清零使用普通 core 存储；不提供 direct/off-heap buffer、Ptr、pin、borrow/view、显式 close 或 file/socket stream。
+builder 输出为独立快照，后续 append/clear 不改变结果。append(List) 先取得本次输入快照，再一次提交，允许同源输入与 getter 抛异常。传入不可变 `Array<Byte>` 时可以直接将其作为输入快照。write 固定位宽操作先保证空间再写入，不对外留下半个数值。容量增长和清零使用普通 core 存储；不提供 direct/off-heap buffer、Ptr、pin、borrow/view、显式 close 或 file/socket stream。
 
-builder 使用无参数构造；size: Long，append(value: Byte)／append(value: List<Byte>) 返回同一 ByteArrayBuilder 以支持链式追加；write／clear 返回 Unit，toByteArray 返回 Array<Byte>，toMutableByteArray 返回 MutableArray<Byte>。字节长度相加超出 Long.MAX_VALUE 时抛 ArithmeticException。reader 使用 `ByteArrayReader(input: List<Byte>)` 构造，size、position、remaining 均为只读 Long 属性；seek(position: Long)、skip(count: Long) 返回 Unit，readBytes(count: Long) 返回独立 Array<Byte>。零长度读取和跳过允许位于末尾。整数二进制方法成套使用 read/writeInt8、UInt8、Int16、UInt16、Int32、UInt32、Int64、UInt64，以字段位宽命名。Int8 与 UInt8 无字节序参数，其他定宽方法必须显式传入 order: ByteOrder。
+`ByteArrayBuilder(initialCapacity: Long = 0L)` 的初始 size 为零。正容量预留对应字节数，零容量在首次非空写入时增长，负容量抛 IllegalArgumentException。追加可以超过预留容量，clear 将 size 归零并保留存储以便复用。具体增长步长由实现选择。
+
+size: Long，append(value: Byte)／append(value: List<Byte>) 返回同一 ByteArrayBuilder 以支持链式追加；write／clear 返回 Unit，toByteArray 返回 Array<Byte>，toMutableByteArray 返回 MutableArray<Byte>。字节长度相加超出 Long.MAX_VALUE 时抛 ArithmeticException。reader 使用 `ByteArrayReader(input: List<Byte>)` 构造，size、position、remaining 均为只读 Long 属性；seek(position: Long)、skip(count: Long) 返回 Unit，readBytes(count: Long) 返回独立 Array<Byte>。零长度读取和跳过允许位于末尾。整数二进制方法成套使用 read/writeInt8、UInt8、Int16、UInt16、Int32、UInt32、Int64、UInt64，以字段位宽命名。Int8 与 UInt8 无字节序参数，其他定宽方法必须显式传入 order: ByteOrder。
 
 ### 5.2 Hex 与 Base64
 

@@ -4,6 +4,10 @@
 
 读取 UTF-8 编码的单个字节可用 `text.getUtf8ByteAt(i)`，其中 `0L <= i < text.byteLength`。例如 `"雪".getUtf8ByteAt(1L).toUByte()` 返回 `155u` 的八位值。遍历 Unicode 标量使用 `for (ch in text)`。
 
+拼装已知长度的字节序列时，用 `scoop.bytes.ByteArrayBuilder(initialCapacity = length)` 预留空间。初始 `size` 为零，写满后仍可追加。长度未知时用无参构造，`toByteArray()` 返回独立快照。[字节构建示例](../../../sysroot/src/scoop.std/examples/text_and_bytes.scoop)
+
+已有字节数组可用 `src.copyInto(dst, sourceOffset, destinationOffset, count)` 写入受检区间，可写数组的重叠搬迁保留原字节顺序。`dst.copyOfPrefix(count)` 导出独立的不可变前缀。计算单调时钟上的有限超时可用 `MonotonicTimeSource.now().deadlineAfter(limit)`，随后直接比较截止时间。
+
 ## 查找顺序
 
 1. 用 `scoop api search "Option orElse"` 等命令按名称、库、receiver 与说明查找，再用 `scoop api show orElse --cone scoop.std` 读取全部重载。`--format json` 保留 signature、receiver、属性 getter/setter 可见性、documentation、source 和 imports；从 imports 的 coordinate 声明依赖，从 path 取得实际导入路径。关键字或含空格的名称使用反引号。
