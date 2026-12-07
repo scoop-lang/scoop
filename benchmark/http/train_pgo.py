@@ -27,13 +27,29 @@ def train_connection(port, cycles):
     return cycles
 
 
-def train(binary, cycles, connections, port):
+def train(binary, cycles, connections, port, perf_data=None):
     if port == 0:
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
+    binary = binary.resolve()
+    command = [str(binary), "4", str(port), "nursery"]
+    if perf_data is not None:
+        command = [
+            "perf",
+            "record",
+            "-e",
+            "cycles:u",
+            "-j",
+            "any,u",
+            "--buildid-all",
+            "-o",
+            str(perf_data),
+            "--",
+            *command,
+        ]
     server = subprocess.Popen(
-        [str(binary.resolve()), "4", str(port), "nursery"],
+        command,
         env=environment(),
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
@@ -43,6 +59,12 @@ def train(binary, cycles, connections, port):
         if response(server) != "READY":
             raise RuntimeError("HTTP server did not become ready")
         process = psutil.Process(server.pid)
+        if perf_data is not None:
+            # perf owns the recording; only the HTTP server's CPU belongs in this metric.
+            children = [p for p in process.children() if Path(p.exe()) == binary]
+            if len(children) != 1:
+                raise RuntimeError("cannot identify the HTTP server started by perf")
+            process = children[0]
         with ThreadPoolExecutor(max_workers=connections) as clients:
             start = process.cpu_times()
             before = time.monotonic()
@@ -82,12 +104,13 @@ def main():
         help="port recorded with instrument --no-run (0 selects a free port)",
     )
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--perf-data", type=Path, help="record the Release server with Linux perf")
     args = parser.parse_args()
     if not 1 <= args.connections <= args.cycles:
         parser.error("cycles must be at least the positive connection count")
     if not 0 <= args.port <= 65535:
         parser.error("port must be between 0 and 65535")
-    result = train(args.binary, args.cycles, args.connections, args.port)
+    result = train(args.binary, args.cycles, args.connections, args.port, args.perf_data)
     if args.output:
         save(args.output, result)
     print(json.dumps(result))

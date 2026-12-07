@@ -54,6 +54,8 @@ SCOOP_PROFILE_DIR=/path/to/data/runs/run-ID SCOOP_PGO_RECEIVERS=1 \
   --binary /path/to/server-instrumented --port 18285 --cycles 400 --connections 8
 ```
 
+在支持用户态分支栈的 Linux x86_64 GNU 机器上，给同一训练命令增加 `--perf-data target/cpu/http.perf.data`。服务端使用 `scoop pgo sample-build` 保存的普通 Release 程序。脚本让 perf 启动该程序，READY 后按相同顺序发送请求，以服务端子进程的 CPU 统计训练扰动。优雅停机后 perf 写完记录，随后可用 `scoop pgo optimize --sample-build target/cpu/sample-build.json --perf-data target/cpu/http.perf.data` 构建反馈程序。
+
 反馈完成后用 `compare_servers.py` 测量两种协议、五条路由的普通 Release、仅应用 PGO、应用加热库 PGO 产物。保留 HTTP/1.1 的另外三条路由和全部 HTTP/2 流量用于留出验证。每次运行同时核验响应、连接复用和协议行为。[PGO 验收口径](../../docs/profiling/DESIGN.md#117-最终验收的-http-服务端负载)
 
 ## 构建与核验
