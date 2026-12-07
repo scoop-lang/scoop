@@ -47,5 +47,6 @@ fun main(args: Array<String>): Int {
     }
     if (caught != 1) return 3
     println("ok")
+    if (mode == "exit") exit(7)
     return 0
 }

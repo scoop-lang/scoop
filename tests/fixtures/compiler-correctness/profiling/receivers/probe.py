@@ -14,7 +14,7 @@ optimized = work / ("optimized" + suffix)
 cli = [pgo, "--scoop", scoop, "--sysroot", sysroot, "--llvm-profdata", merger, "--enable-gc-stress"]
 
 
-def run(command, output=b"", **env):
+def run(command, output=b"", expected=0, **env):
     result = subprocess.run(
         list(map(str, command)),
         cwd=work,
@@ -22,7 +22,7 @@ def run(command, output=b"", **env):
         capture_output=True,
         timeout=180,
     )
-    assert result.returncode == 0 and result.stdout == output, result
+    assert result.returncode == expected and result.stdout == output, result
     return result.stderr
 
 
@@ -98,4 +98,20 @@ assert (
     read("merged/receivers.json") == combined
     and (data / "merged/receivers.json").stat().st_mtime_ns == stamp
 )
+run([train, "exit"], b"ok\n", expected=7, **env)
+run([*cli, "optimize", "--data-dir", data, "-o", optimized])
+after_exit = read("merged/receivers.json")
+exit_types = next(s["types"] for s in after_exit["sites"] if s["location"] == sites[0]["location"])
+assert exit_types == {ty: n + (1 if n == 198 else 99) for ty, n in by_location.items()}, exit_types
+# An invalid observation is an input error. The successful merge remains published.
+saved_profile = (data / "merged/receivers.json").read_bytes()
+process_file = files[0]
+original = process_file.read_bytes()
+try:
+    process_file.write_text('[optimization]\nreceivers = ["invalid"]\n')
+    diagnostic = run([*cli, "optimize", "--data-dir", data], expected=1)
+    assert b"receiver observation" in diagnostic and b"receivers.toml" in diagnostic, diagnostic
+    assert (data / "merged/receivers.json").read_bytes() == saved_profile
+finally:
+    process_file.write_bytes(original)
 print("receiver training passed")
