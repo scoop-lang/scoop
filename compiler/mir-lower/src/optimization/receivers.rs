@@ -42,7 +42,10 @@ fn predictions(rows: &[(u64, u64, u64)]) -> BTreeMap<u64, Vec<Prediction>> {
     }
     counts
         .into_iter()
-        .map(|(site, types)| (site, candidates(types.iter().map(|(&ty, &n)| (ty, n)))))
+        .filter_map(|(site, types)| {
+            let choices = candidates(types.iter().map(|(&ty, &n)| (ty, n)));
+            (!choices.is_empty()).then_some((site, choices))
+        })
         .collect()
 }
 
