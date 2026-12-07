@@ -228,10 +228,13 @@ impl Feedback {
                     previous => add_count(previous, incoming),
                 };
                 for index in &record.block_counters {
-                    blocks.add(index.and_then(|i| match record.read_counter(i, counts) {
-                        Count::Observed { value, .. } => Some(value),
-                        Count::Missing(_) => None,
-                    }));
+                    blocks.add(
+                        index.and_then(|i| match record.read_counter(i, counts) {
+                            Count::Observed { value, .. } => Some(value),
+                            Count::Missing(_) => None,
+                        }),
+                        *index == Some(record.entry_counter),
+                    );
                 }
             }
             // Pair entries and calls inside the same actual inline copy in
@@ -289,7 +292,14 @@ impl Feedback {
                 }
             }
         }
-        result.program = blocks.finish();
+        let mut program = blocks.finish();
+        for (_, _, count) in result.physical_functions() {
+            if let Count::Observed { value, .. } = count {
+                program.measured_functions += 1;
+                program.max_function_count = program.max_function_count.max(value);
+            }
+        }
+        result.program = program;
         Ok(result)
     }
 

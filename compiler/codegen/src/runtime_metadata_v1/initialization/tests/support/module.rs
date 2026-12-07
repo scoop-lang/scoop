@@ -207,6 +207,7 @@ fn metadata() -> LirMeta {
     LirMeta {
         receiver_map: None,
         profile_bodies: Vec::new(),
+        profile_summary: None,
         debug_types: Default::default(),
         debug_globals: Default::default(),
         exact_types: Vec::new(),

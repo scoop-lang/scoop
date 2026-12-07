@@ -86,6 +86,9 @@ fn emit_llvm_module_with_surface<'ctx, R>(
 ) -> Result<(LlvmModule<'ctx>, R), CodegenError> {
     let managed_address_space = profile.managed_address_space_contract();
     let llvm = context.create_module("scoop");
+    if let Some(summary) = &module.meta.profile_summary {
+        crate::profiling::set_program_summary(&llvm, summary);
+    }
     let builder = context.create_builder();
     let target_data = machine.get_target_data();
     llvm.set_triple(&machine.get_triple());

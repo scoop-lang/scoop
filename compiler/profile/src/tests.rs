@@ -109,6 +109,19 @@ fn program_distribution_uses_only_measured_blocks_of_linked_records() {
     assert_eq!(program.measured_blocks, 3);
     assert_eq!(program.missing_blocks, 1);
     assert_eq!(program.zero_blocks, 1);
+    assert_eq!(program.max_internal_count, 10_000_000);
+    assert_eq!(program.measured_functions, 1);
+    assert_eq!(program.max_function_count, 40);
+    assert_eq!(program.percentiles.len(), 16);
+    assert!(
+        program
+            .percentiles
+            .iter()
+            .all(|p| (p.min_count, p.blocks) == (10_000_000, 1))
+    );
+    let tied = read(&[8, 4, 4, 12, 1]);
+    assert_eq!(tied.percentiles[0].blocks, 2);
+    assert_eq!(tied.percentiles.last().unwrap().blocks, 3);
     assert_eq!(program.total_count, Some(10_000_010));
     assert_eq!(program.hot_threshold, Some(10_000_000));
     assert_eq!(program.cold_threshold, Some(10_000_000));

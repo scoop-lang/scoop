@@ -1,6 +1,7 @@
 #include "llvm-c/Core.h"
 #include "llvm-c/TargetMachine.h"
 #include "llvm/IR/Module.h"
+#include "llvm/IR/ProfileSummary.h"
 #include "llvm/Passes/PassBuilder.h"
 #include "llvm/ProfileData/InstrProfReader.h"
 #include "llvm/Support/Error.h"
@@ -32,6 +33,28 @@ extern "C" void scoop_lower_profile_counters(LLVMModuleRef module,
   llvm::ModulePassManager passes;
   passes.addPass(llvm::InstrProfilingLoweringPass(options));
   passes.run(*ir, modules);
+}
+
+struct ScoopBlockPercentile {
+  uint32_t cutoff;
+  uint64_t minCount;
+  uint64_t blocks;
+};
+
+extern "C" void scoop_set_profile_summary(
+    LLVMModuleRef module, uint64_t total, uint64_t maxCount,
+    uint64_t maxInternal, uint64_t maxFunction, uint32_t blocks,
+    uint32_t functions, bool partial, const ScoopBlockPercentile *entries,
+    size_t size) {
+  llvm::SummaryEntryVector detailed;
+  detailed.reserve(size);
+  for (const auto &entry : llvm::ArrayRef(entries, size))
+    detailed.emplace_back(entry.cutoff, entry.minCount, entry.blocks);
+  llvm::ProfileSummary summary(llvm::ProfileSummary::PSK_Instr, detailed, total,
+                               maxCount, maxInternal, maxFunction, blocks,
+                               functions, partial);
+  auto *ir = llvm::unwrap(module);
+  ir->setProfileSummary(summary.getMD(ir->getContext()), summary.getKind());
 }
 
 using ScoopProfileRecordSink = void (*)(void *, const char *, size_t, uint64_t,

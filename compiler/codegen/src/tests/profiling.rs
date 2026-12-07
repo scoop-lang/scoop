@@ -142,3 +142,65 @@ fn profiling_counters_survive_production_object_emission() {
         assert_eq!(instrumented, map.records.len());
     }
 }
+
+#[test]
+fn profiling_sets_llvm_module_summary_from_the_linked_distribution() {
+    use scoop_profile::{Feedback, IndexedRecord, ProfileMap, Record};
+
+    let mut module = values_module();
+    let symbol = module.functions[0].symbol().to_owned();
+    let key = BodyKey {
+        body: BodyId::from_key(module.functions[0].callable_body.identity_record().key()),
+        fingerprint: scoop_wire::Digest256::from_array([7; 32]).into(),
+    };
+    let body = BodyLayout {
+        key,
+        name: "helper".into(),
+        positions: [PositionKind::Entry, PositionKind::Block]
+            .map(|kind| Position { kind })
+            .into(),
+    };
+    let mut record = Record::new(
+        symbol.clone(),
+        key,
+        (0..2)
+            .map(|position| Counter {
+                location: Location {
+                    body: key,
+                    position,
+                },
+                inlined_at: vec![],
+            })
+            .collect(),
+    );
+    record.block_counters = vec![Some(0), Some(1), None];
+    let raw = IndexedRecord {
+        name: symbol.into_bytes(),
+        hash: record.hash,
+        counts: vec![10, 90],
+    };
+    let map = ProfileMap {
+        schema: scoop_profile::SCHEMA,
+        target: "test".into(),
+        receivers: None,
+        bodies: vec![body],
+        records: vec![record],
+    };
+    let feedback = Feedback::from_records("test", &[map], &[raw]).unwrap();
+    module.meta.profile_summary = Some(feedback.program);
+    let ir = ir_of(&module);
+    for field in [
+        r#"!"ProfileSummary""#,
+        r#"!"InstrProf""#,
+        r#"!"TotalCount", i64 100"#,
+        r#"!"MaxFunctionCount", i64 10"#,
+        r#"!"MaxInternalCount", i64 90"#,
+        r#"!"NumFunctions", i64 1"#,
+        r#"!"NumCounts", i64 2"#,
+        "!{i32 990000, i64 10, i32 2}",
+    ] {
+        assert!(ir.contains(field), "{field}: {ir}");
+    }
+    module.meta.profile_summary.as_mut().unwrap().total_count = None;
+    assert!(!ir_of(&module).contains(r#"!"ProfileSummary""#));
+}

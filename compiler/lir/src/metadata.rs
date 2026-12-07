@@ -17,6 +17,7 @@ pub struct LirMeta {
     /// positions that no longer have a physical increment.
     pub receiver_map: Option<scoop_profile::ReceiverMap>,
     pub profile_bodies: Vec<scoop_profile::BodyLayout>,
+    pub profile_summary: Option<scoop_profile::ProgramSummary>,
     /// Not serialized into LIR metadata; native objects carry their own DWARF.
     pub debug_types: DebugTypes,
     pub debug_globals: std::collections::BTreeMap<GlobalId, DebugGlobal>,

@@ -231,6 +231,7 @@ fn fixture_module(producer: ConeIdentity) -> Module {
         meta: LirMeta {
             receiver_map: None,
             profile_bodies: Vec::new(),
+            profile_summary: None,
             debug_types: Default::default(),
             debug_globals: Default::default(),
             exact_types,

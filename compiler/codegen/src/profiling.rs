@@ -106,7 +106,47 @@ pub fn profile_map(module: &scoop_lir::Module, target: &str) -> scoop_profile::P
     }
 }
 
+pub(crate) fn set_program_summary(module: &Module<'_>, summary: &scoop_profile::ProgramSummary) {
+    let (Some(total), Ok(blocks), Ok(functions)) = (
+        summary.total_count,
+        u32::try_from(summary.measured_blocks),
+        u32::try_from(summary.measured_functions),
+    ) else {
+        return;
+    };
+    if total == 0 {
+        return;
+    }
+    // LLVM copies these scalar percentiles into the module's own context.
+    unsafe {
+        scoop_set_profile_summary(
+            module.as_mut_ptr(),
+            total,
+            summary.max_count,
+            summary.max_internal_count,
+            summary.max_function_count,
+            blocks,
+            functions,
+            summary.missing_blocks != 0,
+            summary.percentiles.as_ptr(),
+            summary.percentiles.len(),
+        )
+    }
+}
+
 unsafe extern "C" {
+    fn scoop_set_profile_summary(
+        module: LLVMModuleRef,
+        total: u64,
+        max_count: u64,
+        max_internal: u64,
+        max_function: u64,
+        blocks: u32,
+        functions: u32,
+        partial: bool,
+        entries: *const scoop_profile::BlockPercentile,
+        len: usize,
+    );
     fn scoop_lower_profile_counters(module: LLVMModuleRef, target: LLVMTargetMachineRef);
     fn scoop_read_indexed_profile(
         data: *const c_char,
