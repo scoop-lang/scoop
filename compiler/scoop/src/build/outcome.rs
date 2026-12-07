@@ -8,6 +8,7 @@ use crate::{BuildGraphOutcome, BuildProfile, SelectedSource};
 pub struct BuiltArtifacts {
     pub invocation: Option<crate::options::BuildInvocation>,
     pub output: PathBuf,
+    pub native_outputs: Vec<scoop_toolchain::NativeLibraryOutput>,
     pub profile: BuildProfile,
     pub graph: BuildGraphOutcome,
     pub sources: Vec<SelectedSource>,

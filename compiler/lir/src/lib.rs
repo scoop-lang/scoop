@@ -9,7 +9,7 @@ pub use scoop_identity::{
     AtomicCompareExchangeOrder, AtomicCompareExchangeResult, AtomicLoadOrder, AtomicMemoryOrder,
     AtomicRmwOperation, AtomicStoreOrder, AtomicValueKind, CAbiCallMode, CResultAdaptation,
     FloatBinaryOperator, FloatConstant as LirFloatConstant, FloatKind, FloatUnaryOperator,
-    MaybeUninitOperation, ObjectDefinitionAtomId, PointerKind,
+    IndirectPassing, MaybeUninitOperation, ObjectDefinitionAtomId, PointerKind,
 };
 
 use std::num::NonZeroU32;
@@ -187,3 +187,5 @@ extern crate self as scoop_lir;
 mod target_fixtures;
 #[cfg(test)]
 use target_fixtures::*;
+
+pub mod dataflow;

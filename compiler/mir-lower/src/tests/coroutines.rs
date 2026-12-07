@@ -323,7 +323,13 @@ fn suspend_call_generates_a_liveness_based_frame_and_resume_point() {
         mir::Type::MachineScalar(mir::MachineScalarKind::CoroutineFrameState)
     );
     assert_eq!(fields[1].name, "completion");
-    for (index, saved) in frame.identity().saved_fields().iter().enumerate() {
+    for (index, _) in frame.identity().saved_slots().iter().enumerate() {
+        let saved = frame
+            .identity()
+            .saved_fields()
+            .iter()
+            .find(|value| value.slot() as usize == index)
+            .unwrap();
         assert_eq!(
             fields[index + 3].name,
             format!(
@@ -642,6 +648,7 @@ fn suspend_intrinsic_keeps_machine_kinds_and_generated_loop_header_polls_distinc
     let value = locals.alloc(local("value", result));
     let caller = source.functions.alloc(hir::Function {
         signature: hir::CallableSignature {
+            inline_hint: false,
             context_parameters: Vec::new(),
             release_callability: Default::default(),
             name: "suspendIntrinsicCaller".to_string(),
@@ -785,6 +792,7 @@ fn start_coroutine_captures_context_before_dispatching_its_guarded_work() {
         });
     let launcher = hir_module.functions.alloc(hir::Function {
         signature: hir::CallableSignature {
+            inline_hint: false,
             context_parameters: Vec::new(),
             release_callability: Default::default(),
             name: "launcher".to_string(),

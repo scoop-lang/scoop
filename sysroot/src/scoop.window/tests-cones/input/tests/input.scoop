@@ -9,7 +9,7 @@ import scoop.time.Duration
 
 @Test
 private class WindowsInputTest {
-    @Test
+    @Test(useProcess = true)
     fun `native input preserves repeat focus releases wheel units and UTF16 batches`() {
         val handler = InputHandler()
         Application().run(handler)
@@ -102,12 +102,14 @@ private class InputHandler: ApplicationHandler {
             case Button(val state, val button, val phase, val clicks) -> {
                 assertEquals(MouseButton.Left, button)
                 assertEquals(PhysicalPosition(24.0, 36.0), state.physicalPosition)
+                // The earlier focus cancellation starts a new sequence, even for DBLCLK.
+                assertEquals(1, clicks)
                 assertEquals(
-                    if (phase == ElementState.Pressed)
-                        2
+                    if (buttons == 0)
+                        ElementState.Pressed
                     else
-                        1,
-                    clicks
+                        ElementState.Released,
+                    phase
                 )
                 buttons += 1
             }
@@ -184,7 +186,7 @@ private class InputHandler: ApplicationHandler {
             sendMessage(hwnd, 265u, 122uL, 0L)
         }
         application.setControlFlow(
-            ControlFlow.WaitUntil(MonotonicTimeSource.markNow() + Duration.seconds(10L))
+            ControlFlow.WaitUntil(MonotonicTimeSource.now() + Duration.seconds(10L))
         )
     }
 }

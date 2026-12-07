@@ -105,6 +105,14 @@ impl CurrentUnitImports {
         binding_namespace: BindingNamespace,
         name: &str,
     ) {
+        if let Some(ResolvedNamespace::Package(package)) = namespace {
+            group.direct.extend(
+                self.visible_public_imports(lowerer, Some(package), name)
+                    .map(|import| &import.binding)
+                    .filter(|binding| binding.binding_target().namespace() == binding_namespace)
+                    .cloned(),
+            );
+        }
         let bindings = match namespace {
             Some(namespace) => self.namespace_bindings(namespace, name).collect::<Vec<_>>(),
             None => self.unknown_package_bindings(name).collect(),
@@ -227,6 +235,18 @@ impl CurrentUnitImports {
                 .extend(self.materialize_group(lowerer, group.current, Vec::new()));
         }
 
+        if let Some(ResolvedNamespace::Package(package)) = current
+            && let Some(public_names) = self.public_imports.get(&package)
+        {
+            for name in public_names.keys() {
+                names.entry(name.clone()).or_default().extend(
+                    self.visible_public_imports(lowerer, Some(package), name)
+                        .map(|import| &import.binding)
+                        .cloned()
+                        .map(ImportedTargetBinding::DirectDependency),
+                );
+            }
+        }
         let direct = match cursor {
             NamespaceCursor::Stored { groups, .. } => Some(groups.clone()),
             NamespaceCursor::Direct(hir::DirectNamespaceView::Package(package)) => Some(

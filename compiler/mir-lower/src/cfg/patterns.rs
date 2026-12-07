@@ -26,14 +26,20 @@ impl<'a> CfgLowerer<'a> {
         let mut pass_blocks = pass_blocks.into_iter();
 
         for step in &decision.steps {
+            if self.current_sealed {
+                break;
+            }
             match step {
+                smir::PatternDecisionStep::Statements(statements) => {
+                    self.lower_statements(statements)
+                }
                 smir::PatternDecisionStep::Materialize { local, init } => {
                     assert!(
                         !matches!(init.kind, smir::ExprKind::Call(_)),
                         "pattern materialization does not defer a call"
                     );
                     let Some(init) = self.lower_expr(init, span) else {
-                        return;
+                        break;
                     };
                     self.push(
                         mir::StatementKind::ValDecl {
@@ -45,13 +51,14 @@ impl<'a> CfgLowerer<'a> {
                 }
                 smir::PatternDecisionStep::Test(test) => {
                     let Some(test) = self.lower_expr(test, span) else {
-                        return;
+                        break;
                     };
                     assert_eq!(test.ty, mir::Type::Boolean, "pattern tests are Boolean");
                     let pass_block = pass_blocks
                         .next()
                         .expect("each pattern test has one success block");
                     self.seal(mir::Terminator::Branch {
+                        weights: None,
                         cond: test,
                         then_block: pass_block,
                         else_block: failure_block,
@@ -60,11 +67,6 @@ impl<'a> CfgLowerer<'a> {
                 }
             }
         }
-        assert!(
-            pass_blocks.next().is_none(),
-            "all pattern success blocks are consumed"
-        );
-
         self.lower_statements(&decision.then_body);
         if !self.current_sealed {
             self.seal(mir::Terminator::Goto(merge_block));

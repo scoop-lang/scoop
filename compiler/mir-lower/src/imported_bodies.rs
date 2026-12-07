@@ -11,10 +11,10 @@ pub(super) struct ImportedBodies {
     pub call_sites: HashMap<mir::ExternalCallableUseId, Vec<cfg::CallSite>>,
     pub unsupported: HashSet<mir::ExternalCallableUseId>,
     pub required: HashSet<mir::ExternalCallableUseId>,
-    pub dispatch: dispatch::IntrinsicDispatch,
+    pub dispatch: dispatch::InterfaceTargets,
 }
 
-pub(super) use dispatch::IntrinsicDispatch;
+pub(super) use dispatch::InterfaceTargets;
 
 impl Lowerer {
     pub(super) fn lower_imported_bodies(&mut self, module: &hir::Module) -> ImportedBodies {
@@ -95,6 +95,7 @@ impl Lowerer {
             bodies.insert(
                 callable,
                 mir::Function {
+                    inline_hint: source.inline_hint,
                     debug_origin: Default::default(),
                     name: "imported inline body".into(),
                     gc_effect,

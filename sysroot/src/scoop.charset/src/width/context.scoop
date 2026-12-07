@@ -1,0 +1,216 @@
+// Port of unicode-width 0.2.3's complete reverse scan.
+// Copyright 2012-2026 The Rust Project Developers; MIT or Apache-2.0.
+package scoop.charset
+
+@NoGC
+@Unsafe
+internal inline fun contextualWidth(
+    data: Ptr<Byte>,
+    code: Int,
+    following: WidthInfo,
+    wide: Boolean,
+    flags: Int
+): WidthStep {
+    if (following.bits == WidthInfo.DEFAULT && code > 0xA0)
+        return lookupTerminalWidth(data, code, wide)
+    var next = following
+    if (next.isEmoji()) {
+        if ((flags and 1) != 0)
+            return WidthStep(
+                if (next.isZwjEmoji()) 0 else 2,
+                WidthInfo(WidthInfo.EMOJI_PRESENTATION)
+            )
+        next = next.withoutEmoji()
+    }
+    if (wide &&
+        (
+            next.bits ==
+                WidthInfo.COMBINING_LONG_SOLIDUS_OVERLAY ||
+                next.bits ==
+                WidthInfo.SOLIDUS_OVERLAY_ALEF
+        ) &&
+        (code == 60 || code == 61 || code == 62)
+    )
+        return WidthStep(2)
+    if (code <= 0xA0)
+        return if (code == 10)
+            WidthStep(1, WidthInfo(WidthInfo.LINE_FEED))
+        else
+            WidthStep(if (code == 13 && next.bits == WidthInfo.LINE_FEED) 0 else 1)
+    if (next.bits != WidthInfo.DEFAULT) {
+        if (code == 0xFE0F) return WidthStep(0, next.withEmoji())
+        if (wide && (code == 0xFE00 || code == 0xFE02)) return WidthStep(0, next.withVariation())
+        if (!wide) {
+            if (code == 0xFE01) return WidthStep(0, next.withVariation())
+            if (code == 0xFE0E) return WidthStep(0, next.withText())
+            if (next.isText()) {
+                if ((flags and 2) != 0) return WidthStep(1)
+                next = next.withoutText()
+            }
+        }
+        if (next.isVariation()) {
+            if (code == 0x2018 || code == 0x2019 || code == 0x201C || code == 0x201D)
+                return WidthStep(if (wide) 1 else 2)
+            next = next.withoutVariation()
+        }
+        if (next.isLigatureTransparent()) {
+            if (code == 0x200D) return WidthStep(0, next.withZwj())
+            if ((flags and 8) != 0) return WidthStep(0, next)
+        }
+        if (wide && next.bits == WidthInfo.COMBINING_LONG_SOLIDUS_OVERLAY && (flags and 32) != 0)
+            return WidthStep(lookupTerminalWidth(data, code, wide).columns, next)
+        if (wide && next.bits == WidthInfo.JOINING_GROUP_ALEF && code == 0x338)
+            return WidthStep(0, WidthInfo(WidthInfo.SOLIDUS_OVERLAY_ALEF))
+        if ((
+            next.bits ==
+                WidthInfo.JOINING_GROUP_ALEF ||
+                (wide && next.bits == WidthInfo.SOLIDUS_OVERLAY_ALEF)
+        ) &&
+            (flags and 16) !=
+            0
+        )
+            return WidthStep(0)
+        if (next.bits == WidthInfo.JOINING_GROUP_ALEF && (flags and 64) != 0)
+            return WidthStep(0, next)
+        if (next.bits == WidthInfo.ZWJ_HEBREW_LETTER_LAMED && code == 0x5D0) return WidthStep(0)
+        if (next.bits == WidthInfo.KHMER_COENG_ELIGIBLE_LETTER && code == 0x17D2)
+            return WidthStep(-1)
+        if (next.bits == WidthInfo.ZWJ_BUGINESE_LETTER_YA && code == 0x1A17)
+            return WidthStep(0, WidthInfo(WidthInfo.BUGINESE_VOWEL_SIGN_I_ZWJ_LETTER_YA))
+        if (next.bits == WidthInfo.BUGINESE_VOWEL_SIGN_I_ZWJ_LETTER_YA && code == 0x1A15)
+            return WidthStep(0)
+        if ((
+            next.bits ==
+                WidthInfo.TIFINAGH_CONSONANT ||
+                next.bits ==
+                WidthInfo.ZWJ_TIFINAGH_CONSONANT
+        ) &&
+            code ==
+            0x2D7F
+        )
+            return WidthStep(1, WidthInfo(WidthInfo.TIFINAGH_JOINER_CONSONANT))
+        val tifinagh = (code >= 0x2D31 && code <= 0x2D65) || code == 0x2D6F
+        if (tifinagh && next.bits == WidthInfo.ZWJ_TIFINAGH_CONSONANT) return WidthStep(0)
+        if (tifinagh && next.bits == WidthInfo.TIFINAGH_JOINER_CONSONANT) return WidthStep(-1)
+        if (next.bits == WidthInfo.LISU_TONE_LETTER_MYA_NA_JEU && code >= 0xA4F8 && code <= 0xA4FB)
+            return WidthStep(0)
+        if (next.bits == WidthInfo.ZWJ_OLD_TURKIC_LETTER_ORKHON_I && code == 0x10C32)
+            return WidthStep(0)
+        if (next.bits == WidthInfo.EMOJI_MODIFIER && (flags and 4) != 0)
+            return WidthStep(0, WidthInfo(WidthInfo.EMOJI_PRESENTATION))
+        val regional = code >= 0x1F1E6 && code <= 0x1F1FF
+        if (regional &&
+            (
+                next.bits ==
+                    WidthInfo.REGIONAL_INDICATOR ||
+                    next.bits ==
+                    WidthInfo.SEVERAL_REGIONAL_INDICATOR
+            )
+        )
+            return WidthStep(1, WidthInfo(WidthInfo.SEVERAL_REGIONAL_INDICATOR))
+        if (code ==
+            0x200D &&
+            (
+                next.bits ==
+                    WidthInfo.EMOJI_PRESENTATION ||
+                    next.bits ==
+                    WidthInfo.SEVERAL_REGIONAL_INDICATOR ||
+                    next.bits ==
+                    WidthInfo.EVEN_REGIONAL_INDICATOR_ZWJ_PRESENTATION ||
+                    next.bits ==
+                    WidthInfo.ODD_REGIONAL_INDICATOR_ZWJ_PRESENTATION ||
+                    next.bits ==
+                    WidthInfo.EMOJI_MODIFIER
+            )
+        )
+            return WidthStep(0, WidthInfo(WidthInfo.ZWJ_EMOJI_PRESENTATION))
+        if (next.bits == WidthInfo.ZWJ_EMOJI_PRESENTATION && code == 0x20E3)
+            return WidthStep(0, WidthInfo(WidthInfo.KEYCAP_ZWJ_EMOJI_PRESENTATION))
+        if (next.bits == WidthInfo.VS16_ZWJ_EMOJI_PRESENTATION && (flags and 1) != 0)
+            return WidthStep(0, WidthInfo(WidthInfo.EMOJI_PRESENTATION))
+        if (next.bits ==
+            WidthInfo.VS16_KEYCAP_ZWJ_EMOJI_PRESENTATION &&
+            ((code >= 48 && code <= 57) || code == 35 || code == 42)
+        )
+            return WidthStep(0, WidthInfo(WidthInfo.EMOJI_PRESENTATION))
+        if (next.bits == WidthInfo.ZWJ_EMOJI_PRESENTATION && regional)
+            return WidthStep(1, WidthInfo(WidthInfo.REGIONAL_INDICATOR_ZWJ_PRESENTATION))
+        if (regional &&
+            (
+                next.bits ==
+                    WidthInfo.REGIONAL_INDICATOR_ZWJ_PRESENTATION ||
+                    next.bits ==
+                    WidthInfo.ODD_REGIONAL_INDICATOR_ZWJ_PRESENTATION
+            )
+        )
+            return WidthStep(-1, WidthInfo(WidthInfo.EVEN_REGIONAL_INDICATOR_ZWJ_PRESENTATION))
+        if (regional && next.bits == WidthInfo.EVEN_REGIONAL_INDICATOR_ZWJ_PRESENTATION)
+            return WidthStep(3, WidthInfo(WidthInfo.ODD_REGIONAL_INDICATOR_ZWJ_PRESENTATION))
+        if (next.bits == WidthInfo.ZWJ_EMOJI_PRESENTATION && code >= 0x1F3FB && code <= 0x1F3FF)
+            return WidthStep(0, WidthInfo(WidthInfo.EMOJI_MODIFIER))
+        if (next.bits == WidthInfo.ZWJ_EMOJI_PRESENTATION && code == 0xE007F)
+            return WidthStep(0, WidthInfo(WidthInfo.TAG_END_ZWJ_EMOJI_PRESENTATION))
+        val letter = code >= 0xE0061 && code <= 0xE007A
+        if (letter) {
+            if (next.bits == WidthInfo.TAG_END_ZWJ_EMOJI_PRESENTATION)
+                return WidthStep(0, WidthInfo(WidthInfo.TAG_A1_END_ZWJ_EMOJI_PRESENTATION))
+            if (next.bits == WidthInfo.TAG_A1_END_ZWJ_EMOJI_PRESENTATION)
+                return WidthStep(0, WidthInfo(WidthInfo.TAG_A2_END_ZWJ_EMOJI_PRESENTATION))
+            if (next.bits == WidthInfo.TAG_A2_END_ZWJ_EMOJI_PRESENTATION)
+                return WidthStep(0, WidthInfo(WidthInfo.TAG_A3_END_ZWJ_EMOJI_PRESENTATION))
+            if (next.bits == WidthInfo.TAG_A3_END_ZWJ_EMOJI_PRESENTATION)
+                return WidthStep(0, WidthInfo(WidthInfo.TAG_A4_END_ZWJ_EMOJI_PRESENTATION))
+            if (next.bits == WidthInfo.TAG_A4_END_ZWJ_EMOJI_PRESENTATION)
+                return WidthStep(0, WidthInfo(WidthInfo.TAG_A5_END_ZWJ_EMOJI_PRESENTATION))
+            if (next.bits == WidthInfo.TAG_A5_END_ZWJ_EMOJI_PRESENTATION)
+                return WidthStep(0, WidthInfo(WidthInfo.TAG_A6_END_ZWJ_EMOJI_PRESENTATION))
+        }
+        if (code >= 0xE0030 && code <= 0xE0039) {
+            if (next.bits ==
+                WidthInfo.TAG_END_ZWJ_EMOJI_PRESENTATION ||
+                next.bits ==
+                WidthInfo.TAG_A1_END_ZWJ_EMOJI_PRESENTATION ||
+                next.bits ==
+                WidthInfo.TAG_A2_END_ZWJ_EMOJI_PRESENTATION ||
+                next.bits ==
+                WidthInfo.TAG_A3_END_ZWJ_EMOJI_PRESENTATION ||
+                next.bits ==
+                WidthInfo.TAG_A4_END_ZWJ_EMOJI_PRESENTATION
+            )
+                return WidthStep(0, WidthInfo(WidthInfo.TAG_D1_END_ZWJ_EMOJI_PRESENTATION))
+            if (next.bits == WidthInfo.TAG_D1_END_ZWJ_EMOJI_PRESENTATION)
+                return WidthStep(0, WidthInfo(WidthInfo.TAG_D2_END_ZWJ_EMOJI_PRESENTATION))
+            if (next.bits == WidthInfo.TAG_D2_END_ZWJ_EMOJI_PRESENTATION)
+                return WidthStep(0, WidthInfo(WidthInfo.TAG_D3_END_ZWJ_EMOJI_PRESENTATION))
+        }
+        if (code ==
+            0x1F3F4 &&
+            (
+                next.bits ==
+                    WidthInfo.TAG_A3_END_ZWJ_EMOJI_PRESENTATION ||
+                    next.bits ==
+                    WidthInfo.TAG_A4_END_ZWJ_EMOJI_PRESENTATION ||
+                    next.bits ==
+                    WidthInfo.TAG_A5_END_ZWJ_EMOJI_PRESENTATION ||
+                    next.bits ==
+                    WidthInfo.TAG_A6_END_ZWJ_EMOJI_PRESENTATION ||
+                    next.bits ==
+                    WidthInfo.TAG_D3_END_ZWJ_EMOJI_PRESENTATION
+            )
+        )
+            return WidthStep(0, WidthInfo(WidthInfo.EMOJI_PRESENTATION))
+        if (next.bits ==
+            WidthInfo.ZWJ_EMOJI_PRESENTATION &&
+            lookupTerminalWidth(data, code, wide).info.bits ==
+            WidthInfo.EMOJI_PRESENTATION
+        )
+            return WidthStep(0, WidthInfo(WidthInfo.EMOJI_PRESENTATION))
+        if (next.bits == WidthInfo.KIRAT_RAI_VOWEL_SIGN_E) {
+            if (code == 0x16D63 || code == 0x16D69) return WidthStep(0)
+            if (code == 0x16D67) return WidthStep(0, WidthInfo(WidthInfo.KIRAT_RAI_VOWEL_SIGN_AI))
+            if (code == 0x16D68) return WidthStep(1, WidthInfo(WidthInfo.KIRAT_RAI_VOWEL_SIGN_E))
+        }
+        if (next.bits == WidthInfo.KIRAT_RAI_VOWEL_SIGN_AI && code == 0x16D63) return WidthStep(0)
+    }
+    return lookupTerminalWidth(data, code, wide)
+}

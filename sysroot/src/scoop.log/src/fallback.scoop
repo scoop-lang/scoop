@@ -9,8 +9,9 @@ internal fun logExceptionSummary(failure: Throwable): String {
 }
 
 private fun fallback(body: () -> String) {
-    try { standardError.writeText("[log fallback] " + body() + "\n") }
-    catch (ignored: Throwable) {
+    try {
+        standardError.writeText("[log fallback] " + body() + "\n")
+    } catch (_: Throwable) {
         // The final recovery attempt deliberately drops its own failure.
         return
     }
@@ -29,36 +30,54 @@ private fun exceptionDetails(cause: Throwable?, messageFailure: Throwable?): Str
         case Some(val failure) -> " cause=" + logExceptionSummary(failure)
         case None -> ""
     }
-    return original + when (messageFailure) {
-        case Some(val failure) -> " messageFailure=" + logExceptionSummary(failure)
-        case None -> ""
-    }
+    return original +
+        when (messageFailure) {
+            case Some(val failure) -> " messageFailure=" + logExceptionSummary(failure)
+            case None -> ""
+        }
 }
 
 internal fun reportLogQueryFailure(
-    failure: Throwable, level: LogLevel, target: String, location: SourceLocation?
+    failure: Throwable,
+    level: LogLevel,
+    target: String,
+    location: SourceLocation?
 ) {
     fallback {
-        "phase=isEnabled error=" + logExceptionSummary(failure) + " " +
+        "phase=isEnabled error=" +
+            logExceptionSummary(failure) +
+            " " +
             requestDetails(level, target, location)
     }
 }
 
 internal fun reportLogRecordFailure(failure: Throwable, record: LogRecord) {
     fallback {
-        "phase=emit error=" + logExceptionSummary(failure) + " " +
+        "phase=emit error=" +
+            logExceptionSummary(failure) +
+            " " +
             requestDetails(record.level, record.target, Some(record.location)) +
-            " message=" + record.message + exceptionDetails(record.cause, record.messageFailure)
+            " message=" +
+            record.message +
+            exceptionDetails(record.cause, record.messageFailure)
     }
 }
 
+/** Reports a failed message callback through the fallback path without trying to invoke that callback again. */
 internal fun reportLogMessageFailure(
-    failure: Throwable, messageFailure: Throwable, level: LogLevel, target: String,
-    location: SourceLocation, cause: Throwable?
+    failure: Throwable,
+    messageFailure: Throwable,
+    level: LogLevel,
+    target: String,
+    location: SourceLocation,
+    cause: Throwable?
 ) {
     fallback {
-        "phase=message error=" + logExceptionSummary(failure) + " " +
-            requestDetails(level, target, Some(location)) + exceptionDetails(cause, Some(messageFailure))
+        "phase=message error=" +
+            logExceptionSummary(failure) +
+            " " +
+            requestDetails(level, target, Some(location)) +
+            exceptionDetails(cause, Some(messageFailure))
     }
 }
 

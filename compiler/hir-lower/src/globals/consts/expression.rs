@@ -15,6 +15,7 @@ impl Lowerer {
         };
         let Some(value) = value else {
             self.error(
+                scoop_source::DiagnosticCode::E1518,
                 source.span(),
                 "const initializer may only reference const properties or constant fields".into(),
             );
@@ -45,8 +46,8 @@ impl Lowerer {
             return self.evaluate_bound_const_reference(expression, expected);
         }
         match expression {
-            ast::Expr::Call(call) => self.evaluate_const_input_call(
-                call,
+            ast::Expr::Call(_) => self.evaluate_const_input_call(
+                expression,
                 expected,
                 file,
                 declarations,
@@ -160,7 +161,7 @@ impl Lowerer {
                     } else {
                         format!("unknown const property `{}`", name.text)
                     };
-                    self.error(name.span, message);
+                    self.error(scoop_source::DiagnosticCode::E1518, name.span, message);
                     return None;
                 };
                 self.observe_constant_reference(
@@ -179,13 +180,62 @@ impl Lowerer {
                     Some(name.span),
                 )
             }
-            ast::Expr::FieldAccess(access)
-                if access.navigation == ast::Navigation::Direct
-                    && matches!(access.selector, ast::FieldSelector::Name(_)) =>
-            {
-                let ast::FieldSelector::Name(name) = &access.selector else {
-                    unreachable!("the match guard selected a named field")
-                };
+            ast::Expr::FieldAccess(access) if access.navigation == ast::Navigation::Direct => {
+                let name = access.selector.identifier();
+                if let Some(package) = self
+                    .expression_package_member(&access.receiver, name)
+                    .ok()?
+                {
+                    use crate::imports::lookup::values::ValueOrigin;
+                    match self.resolve_package_value_origin(&package, name)? {
+                        ValueOrigin::CurrentUnit(binding) => {
+                            if let Some(definition) =
+                                self.pending_const_binding(declarations, binding)
+                            {
+                                self.observe_constant_reference(
+                                    name.span,
+                                    crate::editing::constants::ConstantTarget::Pending(definition),
+                                );
+                                return self.evaluate_const_definition(
+                                    definition,
+                                    declarations,
+                                    ordinary,
+                                    states,
+                                    stack,
+                                    Some(name.span),
+                                );
+                            }
+                        }
+                        ValueOrigin::Dependency(binding) => {
+                            if matches!(binding.target(), hir::ImportedTarget::EnumVariant(_)) {
+                                return self.evaluate_bound_const_reference(expression, expected);
+                            }
+                            let imported =
+                                self.select_imported_dependency_constant(&binding, name.span)?;
+                            return Some(EvaluatedConst {
+                                value: imported.value,
+                                ty: imported.ty,
+                            });
+                        }
+                        _ => {}
+                    }
+                    self.error(
+                        scoop_source::DiagnosticCode::E1518,
+                        name.span,
+                        format!("`{}` is not a const property", name.text),
+                    );
+                    return None;
+                }
+                if matches!(&access.selector, ast::FieldSelector::Index(..)) {
+                    return self.evaluate_const_field(
+                        access,
+                        file,
+                        declarations,
+                        ordinary,
+                        states,
+                        stack,
+                    );
+                }
                 if let Some((value, ty)) =
                     self.lower_imported_const_reference(access, expected).ok()?
                 {
@@ -214,6 +264,7 @@ impl Lowerer {
                     self.find_qualified_const_definition(declarations, target, &name.text, file)
                 else {
                     self.error(
+                        scoop_source::DiagnosticCode::E0402,
                         name.span,
                         format!(
                             "qualified singleton has no accessible const property `{}`",
@@ -234,9 +285,6 @@ impl Lowerer {
                     stack,
                     Some(name.span),
                 )
-            }
-            ast::Expr::FieldAccess(access) if access.navigation == ast::Navigation::Direct => {
-                self.evaluate_const_field(access, file, declarations, ordinary, states, stack)
             }
             ast::Expr::Unary {
                 op, operand, span, ..
@@ -295,6 +343,26 @@ impl Lowerer {
             ast::Expr::MethodCall {
                 receiver,
                 name,
+                navigation: ast::Navigation::Direct,
+                ..
+            } if self
+                .expression_package_member(receiver, name)
+                .ok()?
+                .is_some() =>
+            {
+                self.evaluate_const_input_call(
+                    expression,
+                    expected,
+                    file,
+                    declarations,
+                    ordinary,
+                    states,
+                    stack,
+                )
+            }
+            ast::Expr::MethodCall {
+                receiver,
+                name,
                 navigation,
                 type_args,
                 args,
@@ -314,7 +382,7 @@ impl Lowerer {
                 *span,
             ),
             _ => {
-                self.error(
+                self.error(scoop_source::DiagnosticCode::E1518,
                     expression.span(),
                     "const initializer must contain only literals, const references, built-in primitive operators, and exact core numeric intrinsic calls"
                         .to_string(),

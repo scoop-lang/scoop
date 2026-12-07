@@ -13,7 +13,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                 if function.temps[*out].ty != LirType::I64
                     || function.value_ty(self.globals_arena, *operand) != scoop_lir::MANAGED_PTR
                 {
-                    return Err(CodegenError(format!(
+                    return Err(CodegenError::internal(format!(
                         "array_len @{} requires ptr<managed> -> i64",
                         function.symbol()
                     )));
@@ -24,10 +24,10 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                 let size = builder
                     .build_load(context.i64_type(), size_ptr, &name)
                     .map_err(|e| {
-                        CodegenError(format!(
-                            "array_len @{symbol}: {e}",
-                            symbol = function.symbol()
-                        ))
+                        CodegenError::backend(
+                            format!("array_len @{symbol}: {e}", symbol = function.symbol()),
+                            e,
+                        )
                     })?;
                 self.temps.insert(*out, size);
             }
@@ -46,7 +46,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                     || array_ty != scoop_lir::MANAGED_PTR
                     || index_ty != LirType::I64
                 {
-                    return Err(CodegenError(format!(
+                    return Err(CodegenError::internal(format!(
                         "array_get @{} requires ptr<managed>[i64] -> {}, got {}[{}] -> {}",
                         function.symbol(),
                         array_metadata.element.dump(),
@@ -76,10 +76,10 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                 let value = builder
                     .build_load(element_ty, element_ptr, &name)
                     .map_err(|e| {
-                        CodegenError(format!(
-                            "array_get @{symbol}: {e}",
-                            symbol = function.symbol()
-                        ))
+                        CodegenError::backend(
+                            format!("array_get @{symbol}: {e}", symbol = function.symbol()),
+                            e,
+                        )
                     })?;
                 self.temps.insert(*out, value);
             }
@@ -88,20 +88,38 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                 index,
                 value,
                 array_type,
+                field,
             } => {
                 let (array_metadata, _) = self.array_type(*array_type);
                 let layout = array_metadata.layout.clone();
+                let (expected, placement) = if let Some(index) = *field {
+                    let LirType::Struct(id) = array_metadata.element else {
+                        return Err(CodegenError::internal(
+                            "array field store requires a struct".into(),
+                        ));
+                    };
+                    let definition = &self.structs[id];
+                    let geometry = definition
+                        .field_storage_type(index as usize)
+                        .zip(definition.field_layout(index as usize))
+                        .ok_or_else(|| {
+                            CodegenError::internal("unknown array element field".into())
+                        })?;
+                    (geometry.0, Some(geometry.1))
+                } else {
+                    (array_metadata.element.clone(), None)
+                };
                 let array_ty = function.value_ty(self.globals_arena, *array);
                 let index_ty = function.value_ty(self.globals_arena, *index);
                 let value_ty = function.value_ty(self.globals_arena, *value);
                 if array_ty != scoop_lir::MANAGED_PTR
                     || index_ty != LirType::I64
-                    || value_ty != array_metadata.element
+                    || value_ty != expected
                 {
-                    return Err(CodegenError(format!(
+                    return Err(CodegenError::internal(format!(
                         "array_set @{} requires ptr<managed>[i64] = {}, got {}[{}] = {}",
                         function.symbol(),
-                        array_metadata.element.dump(),
+                        expected.dump(),
                         array_ty.dump(),
                         index_ty.dump(),
                         value_ty.dump()
@@ -115,6 +133,18 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                     return Ok(());
                 };
                 let element_ptr = self.element_ptr(array, &layout, index, "element_ptr")?;
+                if let Some(field) = placement {
+                    let address = self.byte_gep(element_ptr, field.offset, "element_field")?;
+                    let stored = builder
+                        .build_store(address, self.value(*value)?)
+                        .map_err(|e| CodegenError::backend(format!("array field store: {e}"), e))?;
+                    stored
+                        .set_alignment(field.access_align as u32)
+                        .map_err(|e| {
+                            CodegenError::internal(format!("array field alignment: {e}"))
+                        })?;
+                    return self.heap_value_barrier(address, &expected);
+                }
                 self.heap_array_element_store(
                     array,
                     element_ptr,

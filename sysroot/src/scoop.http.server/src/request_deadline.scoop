@@ -1,12 +1,16 @@
 package scoop.http.server
 
 import scoop.asyncio.*
+import scoop.platform.time.MonotonicInstant
 import scoop.platform.time.MonotonicTimeSource
 import scoop.time.*
 
-internal class RequestDeadline(initial: Duration?, private val operation: String = "request") {
-    private val started: TimeMark = MonotonicTimeSource.markNow()
+internal class RequestDeadline(
+    initial: Duration?,
+    private val operation: String = "request",
+    private val started: MonotonicInstant = MonotonicTimeSource.now(),
     private val loop: EventLoop = currentEventLoop()
+) {
     private val lock = ServerLock()
     private var duration: Duration? = initial
     private var owner: Job? = None
@@ -19,8 +23,8 @@ internal class RequestDeadline(initial: Duration?, private val operation: String
 
     fun start(job: Job) {
         requireServerDuration(duration)
-        val previous =
-            lock.withLock {
+        val previous = lock
+            .withLock {
                 owner = Some(job)
                 replace(duration)
             }
@@ -38,25 +42,22 @@ internal class RequestDeadline(initial: Duration?, private val operation: String
         if (stopped || present(failure))
             throw IllegalStateException(Some("request deadline is no longer active"))
         val job = owner!!
-        val next =
-            if (present(value))
-                Some(RequestAlarm(value!!))
-            else
-                None
-        val registration =
-            when (next) {
-                case Some(val target) -> context(job) {
+        val next = if (present(value)) Some(RequestAlarm(value!!)) else None
+        val registration = when (next) {
+            case Some(val target) ->
+                context(job) {
                     context(loop) {
                         Some(
-                            loop.schedule(
-                                remainingServerTime(value, started)!!,
-                                { error -> expire(target, error) }
-                            )
+                            loop
+                                .schedule(
+                                    remainingDelay(target.limit),
+                                    { error -> expire(target, error) }
+                                )
                         )
                     }
                 }
-                case None -> None
-            }
+            case None -> None
+        }
         val saved = timer
         duration = value
         alarm = next
@@ -64,9 +65,14 @@ internal class RequestDeadline(initial: Duration?, private val operation: String
         return saved
     }
 
+    private fun remainingDelay(limit: Duration): Duration {
+        val remaining = limit - (MonotonicTimeSource.now() - started)
+        return if (remaining > Duration.ZERO) remaining else Duration.ZERO
+    }
+
     private fun expire(target: RequestAlarm, error: Throwable?) {
-        val job =
-            lock.withLock {
+        val job = lock
+            .withLock {
                 if (stopped || !present(alarm) || alarm!! !== target)
                     None
                 else {
@@ -80,8 +86,8 @@ internal class RequestDeadline(initial: Duration?, private val operation: String
     }
 
     fun stop() {
-        val previous =
-            lock.withLock {
+        val previous = lock
+            .withLock {
                 stopped = true
                 alarm = None
                 owner = None
@@ -104,18 +110,21 @@ internal suspend fun executeRequestPipeline(
     duration: Duration?,
     result: RequestExecution
 ) {
-    val deadline = RequestDeadline(duration)
+    val started = MonotonicTimeSource.now()
+    val loop = currentEventLoop()
     try {
         coroutineScope<Unit> {
-            deadline.start(job)
-            val ctx = HttpContext(request, output, requestId, job, info, deadline)
+            val ctx = HttpContext(request, output, requestId, job, info, started, loop)
             result.context = Some(ctx)
+            if (present(duration)) ctx.configureDeadline(duration)
             application.execute(ctx)
         }
     } catch (error: CancellationException) {
-        throw deadline.selectedFailure ?: error
+        val ctx = result.context
+        if (present(ctx)) throw ctx!!.deadlineFailure() ?: error
+        throw error
     } finally {
         // The request's entire structured subtree has finished before disarming the timer.
-        deadline.stop()
+        result.context?.stopDeadline()
     }
 }

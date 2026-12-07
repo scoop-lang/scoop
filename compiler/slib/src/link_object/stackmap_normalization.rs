@@ -92,23 +92,38 @@ fn normalize_record(
             actual: provisional.locations.len(),
         });
     }
-    let locations = provisional
-        .locations
-        .iter()
-        .copied()
-        .enumerate()
-        .map(|(index, location)| normalize_location(index, location, constant_pool))
-        .collect::<Result<Vec<_>, _>>()?;
+    // LLVM appends explicit gc-live allocas after the base/derived pairs.
+    // Each Direct address names one pointer slot which the collector updates.
+    let explicit_slots = if expected.role == SafepointSiteRole::ManagedCall {
+        provisional.locations[3..]
+            .iter()
+            .rev()
+            .take_while(|location| location.kind == LOCATION_DIRECT)
+            .count()
+    } else {
+        0
+    };
+    let slots_start = provisional.locations.len() - explicit_slots;
+    let mut locations = Vec::with_capacity(provisional.locations.len() + explicit_slots);
+    for (index, mut location) in provisional.locations.into_iter().enumerate() {
+        if index >= slots_start {
+            location.kind = LOCATION_INDIRECT;
+            let contents = normalize_location(index, location, constant_pool)?;
+            locations.extend([contents, contents]);
+        } else {
+            locations.push(normalize_location(index, location, constant_pool)?);
+        }
+    }
     let deopt_count = validate_header_locations(&locations, expected)?;
     let expected_location_count = usize::try_from(expected.root_pair_count)
         .ok()
         .and_then(|count| count.checked_mul(2))
         .and_then(|count| count.checked_add(3 + deopt_count))
         .ok_or(StackmapNormalizationError::LocationCountOverflow)?;
-    if provisional.locations.len() != expected_location_count {
+    if locations.len() != expected_location_count {
         return Err(StackmapNormalizationError::LocationCountMismatch {
             expected: expected_location_count,
-            actual: provisional.locations.len(),
+            actual: locations.len(),
         });
     }
     if deopt_count != 0 {

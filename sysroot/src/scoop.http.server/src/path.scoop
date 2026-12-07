@@ -1,6 +1,7 @@
 package scoop.http.server
 
 import scoop.bytes.ByteArrayBuilder
+import scoop.collections.Map
 import scoop.http.HttpRequestTarget
 import scoop.text.*
 import scoop.url.*
@@ -19,49 +20,60 @@ internal class RequestTarget(
     val kind: TargetKind,
     val path: String,
     val segments: Array<PathSegment>,
-    val query: UrlQuery
+    val query: UrlQuery,
+    val literalNode: RouteNode? = None
 )
 
-internal fun requestTarget(target: HttpRequestTarget, method: String): RequestTarget {
-    if (method == "CONNECT")
-        return RequestTarget(TargetKind.Connect, "", [], UrlQuery())
-    val encoded =
-        when (target) {
-            case HttpRequestTarget.Http1(val value) -> inputText(value, "request target")
-            case HttpRequestTarget.Http2(_, _, val value) -> inputText(value, "request path")
-            case HttpRequestTarget.Connect(_) -> return RequestTarget(
+private val emptyQuery = UrlQuery()
+
+internal fun requestTarget(
+    target: HttpRequestTarget,
+    method: String,
+    literals: Map<String, RequestTarget>?
+): RequestTarget {
+    if (method == "CONNECT") return RequestTarget(TargetKind.Connect, "", emptySegments, emptyQuery)
+    val encoded = when (target) {
+        case HttpRequestTarget.Http1(val value) -> inputText(value, "request target")
+        case HttpRequestTarget.Http2(_, _, val value) -> inputText(value, "request path")
+        case HttpRequestTarget.Connect(_) ->
+            return RequestTarget(
                 TargetKind.Connect,
                 "",
-                [],
-                UrlQuery()
+                emptySegments,
+                emptyQuery
             )
-        }
-    if (encoded == "*")
-        return RequestTarget(TargetKind.Star, "*", [], UrlQuery())
+    }
+    if (encoded == "*") return RequestTarget(TargetKind.Star, "*", emptySegments, emptyQuery)
+    if (present(literals)) {
+        val known = literals!![encoded]
+        if (present(known)) return known!!
+    }
     if (!encoded.startsWith('/') || encoded.indexOf('#') >= 0L)
         reject(400U, "expected an origin-form request target")
     val queryAt = encoded.indexOf('?')
-    val path =
-        if (queryAt < 0L)
-            encoded
-        else
-            encoded.slice(0L, queryAt)
+    val path = if (queryAt < 0L) encoded else encoded.slice(0L, queryAt)
     try {
-        val query =
-            if (queryAt < 0L)
-                UrlQuery()
-            else
-                UrlQuery.parse(encoded.slice(queryAt + 1L, encoded.charLength))
+        val query = if (queryAt < 0L)
+            emptyQuery
+        else
+            UrlQuery.parse(encoded.slice(queryAt + 1L, encoded.charLength))
         return RequestTarget(TargetKind.Path, path, decodePath(path), query)
     } catch (_: UrlParseException) {
         reject(400U, "invalid request target encoding")
     }
 }
 
+internal fun literalTarget(path: String, node: RouteNode): RequestTarget = RequestTarget(
+    TargetKind.Path,
+    path,
+    decodePath(path),
+    emptyQuery,
+    Some(node)
+)
+
 internal fun decodePath(path: String): Array<PathSegment> {
     val parts = path.slice(1L, path.charLength).split('/')
-    return Array<PathSegment>(parts.size) {
-        index ->
+    return Array<PathSegment>(parts.size) { index ->
         val part = parts[index]
         PathSegment(part, PercentEncoding.decode(part))
     }
@@ -75,8 +87,7 @@ public class PathParameters internal constructor(
     private fun find(name: String): PathSegment {
         var index = 0L
         while (index < names.size) {
-            if (names[index] == name)
-                return values[index]
+            if (names[index] == name) return values[index]
             index += 1L
         }
         throw IllegalStateException(Some("route has no parameter named " + name))
@@ -89,12 +100,11 @@ public class PathParameters internal constructor(
     /** Decodes one captured parameter as strict UTF-8. */
     public fun text(name: String): String = inputText(bytes(name), "path parameter " + name)
     /** Reads a required signed decimal integer or rejects the request with 400. */
-    public fun long(name: String): Long =
-        text(name).toLongOrNone() ?: reject(400U, "invalid path integer " + name)
+    public fun long(name: String): Long = text(name).toLongOrNone() ?:
+        reject(400U, "invalid path integer " + name)
 
-    internal fun tailSegments(name: String): Array<PathSegment> =
-        find(name).tail ?:
-            throw IllegalStateException(Some("static files require a terminal wildcard parameter"))
+    internal fun tailSegments(name: String): Array<PathSegment> = find(name).tail ?:
+        throw IllegalStateException(Some("static files require a terminal wildcard parameter"))
 }
 
 internal fun pathTail(parts: Array<PathSegment>, start: Long): PathSegment {

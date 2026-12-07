@@ -1,6 +1,6 @@
 use std::fmt;
 
-use scoop_ast::{Diagnostic, DiagnosticSeverity, Span};
+use scoop_ast::{DiagnosticSeverity, SourceDiagnostic as Diagnostic, Span};
 use scoop_identity::SourceIdentity;
 use scoop_protocol::{
     DiagnosticNoteV1, DiagnosticOriginV1, DiagnosticSeverityV1, ProtocolByteSpan,
@@ -28,12 +28,10 @@ fn mapping(error: impl fmt::Display) -> DiagnosticMappingError {
 }
 
 fn source_origin(
-    source: Option<&SourceIdentity>,
+    source: &SourceIdentity,
     span: Span,
     source_text: impl FnOnce(&SourceIdentity) -> Option<String>,
 ) -> Result<DiagnosticOriginV1, DiagnosticMappingError> {
-    let source =
-        source.ok_or_else(|| mapping("internal error: diagnostic source index is unresolved"))?;
     let cone = ProtocolConeIdentity::from_array(*source.cone().as_array());
     let logical_path = source.logical_path().clone();
     let span =
@@ -53,38 +51,22 @@ fn source_origin(
     })
 }
 
-fn convert<'a>(
-    diagnostic: &'a Diagnostic,
-    code: &str,
-    source_at: impl Fn(usize) -> Option<&'a SourceIdentity>,
+fn convert(
+    diagnostic: &Diagnostic,
     source_text: impl Fn(&SourceIdentity) -> Option<String>,
 ) -> Result<StructuredDiagnosticV1, DiagnosticMappingError> {
-    let origin = match diagnostic.span {
-        Some(span) => source_origin(
-            diagnostic
-                .source
-                .as_deref()
-                .or_else(|| source_at(diagnostic.file)),
-            span,
-            &source_text,
-        )?,
-        None => DiagnosticOriginV1::None,
+    let origin = match &diagnostic.location {
+        scoop_source::DiagnosticLocation::Source {
+            source,
+            span: Some(span),
+        } => source_origin(source, *span, &source_text)?,
+        scoop_source::DiagnosticLocation::Source { span: None, .. }
+        | scoop_source::DiagnosticLocation::None => DiagnosticOriginV1::None,
     };
     let notes = diagnostic
         .notes
         .iter()
-        .map(|note| {
-            DiagnosticNoteV1::new(
-                note.message.clone(),
-                source_origin(
-                    note.source.as_deref().or_else(|| source_at(note.file)),
-                    note.span,
-                    &source_text,
-                )?,
-            )
-            .and_then(|result| result.with_import_path(note.import_path.clone()))
-            .map_err(mapping)
-        })
+        .map(|note| convert_note(note, &source_text))
         .collect::<Result<Vec<_>, _>>()?;
     let severity = match diagnostic.severity {
         DiagnosticSeverity::Error => DiagnosticSeverityV1::Error,
@@ -92,12 +74,7 @@ fn convert<'a>(
     };
     StructuredDiagnosticV1::new(
         severity,
-        if severity.is_error() {
-            code
-        } else {
-            "SCOOPC_COMPILER_WARNING"
-        }
-        .to_owned(),
+        diagnostic.code.to_string(),
         diagnostic.message.clone(),
         origin,
         notes,
@@ -105,30 +82,37 @@ fn convert<'a>(
     .map_err(mapping)
 }
 
+fn convert_note(
+    note: &scoop_source::SourceDiagnosticNote,
+    source_text: &impl Fn(&SourceIdentity) -> Option<String>,
+) -> Result<DiagnosticNoteV1, DiagnosticMappingError> {
+    let origin = match note.source().zip(note.span()) {
+        Some((source, span)) => source_origin(source, span, source_text)?,
+        None => DiagnosticOriginV1::None,
+    };
+    let notes = note
+        .notes
+        .iter()
+        .map(|note| convert_note(note, source_text))
+        .collect::<Result<Vec<_>, _>>()?;
+    DiagnosticNoteV1::new(&note.code, note.message.clone(), origin)
+        .and_then(|note_result| note_result.with_import_path(note.import_path.clone()))
+        .map(|note| note.with_notes(notes))
+        .map_err(mapping)
+}
+
 impl CurrentConeDiagnosticSet {
     pub fn structured(&self) -> Result<Vec<StructuredDiagnosticV1>, DiagnosticMappingError> {
-        self.structured_with_code("SCOOPC_HIR_ERROR")
-    }
-
-    fn structured_with_code(
-        &self,
-        code: &str,
-    ) -> Result<Vec<StructuredDiagnosticV1>, DiagnosticMappingError> {
         self.diagnostics
             .iter()
             .map(|diagnostic| {
-                convert(
-                    diagnostic,
-                    code,
-                    |index| self.sources.get(index).map(|source| &source.identity),
-                    |identity| {
-                        self.sources
-                            .iter()
-                            .find(|source| source.in_memory && &source.identity == identity)
-                            .and_then(|source| source.source_text.as_ref())
-                            .map(|text| text.as_str().to_owned())
-                    },
-                )
+                convert(diagnostic, |identity| {
+                    self.sources
+                        .iter()
+                        .find(|source| source.in_memory && &source.identity == identity)
+                        .and_then(|source| source.source_text.as_ref())
+                        .map(|text| text.as_str().to_owned())
+                })
             })
             .collect()
     }
@@ -141,26 +125,19 @@ impl SingleConeProductionError {
         use crate::CurrentConeSourceStageError;
         let mut diagnostics = match self {
             Self::Sources(CurrentConeSourceStageError::Package(diagnostics)) => {
-                diagnostics.structured_with_code("SCOOPC_PACKAGE_ERROR")?
+                diagnostics.structured()?
             }
             Self::Sources(CurrentConeSourceStageError::Parser(error)) => match error.as_ref() {
                 scoop_parser::ParseCurrentConeError::Diagnostics(diagnostics) => diagnostics
                     .iter()
-                    .map(|parsed| {
-                        convert(
-                            parsed.diagnostic(),
-                            "SCOOPC_PARSE_ERROR",
-                            |_| Some(parsed.identity()),
-                            |_| None,
-                        )
-                    })
+                    .map(|parsed| convert(parsed.diagnostic(), |_| None))
                     .collect::<Result<Vec<_>, _>>()?,
                 _ => vec![tool_error(self)?],
             },
             Self::Production(error) => match error.cause() {
                 CurrentConeProductionFailure::Hir(CurrentConeHirStageError::Lowering(
                     diagnostics,
-                )) => diagnostics.structured_with_code("SCOOPC_HIR_ERROR")?,
+                )) => diagnostics.structured()?,
                 _ => vec![tool_error(self)?],
             },
             _ => vec![tool_error(self)?],
@@ -225,10 +202,14 @@ fn tool_error(
     };
     StructuredDiagnosticV1::new(
         DiagnosticSeverityV1::Error,
-        "SCOOPC_BUILD_FAILED".to_owned(),
+        error.code().to_string(),
         error.to_string(),
         origin,
-        Vec::new(),
+        error
+            .notes()
+            .iter()
+            .map(|note| convert_note(note, &|_| None))
+            .collect::<Result<_, _>>()?,
     )
     .map_err(mapping)
 }

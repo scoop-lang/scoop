@@ -57,6 +57,7 @@ ScoopGcAllocationTotals scoop_gc_detached_allocations_locked(void) { return deta
 
 void scoop_gc_mutator_detach(ScoopGcMutator *mutator) {
     scoop_gc_add_mutator_totals(mutator, &detached_allocations);
-    scoop_rt_allocation_context = NULL;
+    if (scoop_rt_allocation_context == &mutator->allocation)
+        scoop_rt_allocation_context = NULL;
     scoop_runtime_platform_aligned_free(mutator);
 }

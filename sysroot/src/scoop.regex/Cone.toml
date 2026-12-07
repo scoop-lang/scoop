@@ -23,3 +23,7 @@ path = "native/compile.c"
 path = "native/match.c"
 [[native.sources]]
 path = "native/replace.c"
+
+[[test-cones]]
+name = "consumer"
+path = "consumer-tests"

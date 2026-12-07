@@ -66,6 +66,7 @@ impl Lowerer {
             ExprKind::ContextLookup(_)
             | ExprKind::StringLiteral { .. }
             | ExprKind::ByteArrayLiteral(_)
+            | ExprKind::ByteArrayConstant { .. }
             | ExprKind::EmbeddedFileArrayLiteral(_)
             | ExprKind::IntegerLiteral(_)
             | ExprKind::CharLiteral(_)

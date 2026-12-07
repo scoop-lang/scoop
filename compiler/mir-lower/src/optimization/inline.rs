@@ -15,12 +15,14 @@ use super::{
 use crate::local_values::LocalValueRegistry;
 use mir::optimization_report::InlineOutcome;
 
+mod callback_pair;
 mod class_fields;
 mod clone;
 mod closures;
 mod exception_edges;
 mod exception_paths;
 mod policy;
+mod receiver_uses;
 mod selection;
 mod summary;
 mod suspend;
@@ -49,7 +51,12 @@ struct Choice {
     blocks: Vec<(mir::BlockId, mir::BasicBlock)>,
 }
 
-pub(super) struct Session {
+struct Selected {
+    outer: Choice,
+    callbacks: Vec<Choice>,
+}
+
+pub(super) struct Session<'b> {
     templates: Arena<mir::Function>,
     protocol: Vec<bool>,
     executable: Vec<bool>,
@@ -61,7 +68,7 @@ pub(super) struct Session {
     ordinary: bool,
     feedback: bool,
     allocation_elision: bool,
-    imported: crate::imported_bodies::ImportedBodies,
+    imported: &'b crate::imported_bodies::ImportedBodies,
 }
 
 struct CallerState {
@@ -69,13 +76,13 @@ struct CallerState {
     ancestry: Vec<Vec<Target>>,
 }
 
-impl Session {
+impl<'b> Session<'b> {
     pub(super) fn new(
         module: &mir::Module,
         required: super::intrinsics::Entries,
         ordinary: bool,
         allocation_elision: bool,
-        imported: crate::imported_bodies::ImportedBodies,
+        imported: &'b crate::imported_bodies::ImportedBodies,
     ) -> Self {
         // Stable templates avoid counting an already expanded body as one level.
         let templates = module.functions.clone();
@@ -130,11 +137,81 @@ impl Session {
         self.feedback = true;
     }
 
+    pub(super) fn templates(&self) -> &Arena<mir::Function> {
+        &self.templates
+    }
+
+    pub(super) fn reader_template<'a>(
+        &'a self,
+        module: &'a mir::Module,
+        callee: mir::Callee,
+    ) -> Option<&'a mir::Function> {
+        match callee {
+            mir::Callee::User(id) if !self.protocol[index(id)] => Some(&module.functions[id]),
+            mir::Callee::Monomorphized(id) => {
+                Some(&module.functions[module.meta.instances[id].function])
+            }
+            mir::Callee::External(id) => self.imported.functions.get(&id),
+            _ => None,
+        }
+    }
+
+    /// A mixed receiver profile earns a guard only for a straight-line leaf
+    /// whose inlined body fits within the cost of the indirect call boundary.
+    pub(super) fn guarded_leaf_cost(
+        &self,
+        module: &mir::Module,
+        target: mir::DispatchCallee,
+    ) -> Option<usize> {
+        let function = self.reader_template(module, target.into())?;
+        let block = &function.body.blocks[function.body.entry];
+        if block.unwind.is_some()
+            || !matches!(block.terminator, mir::Terminator::Return { .. })
+            || block.statements.iter().any(|s| {
+                !matches!(
+                    s.kind,
+                    mir::StatementKind::ValDecl { .. } | mir::StatementKind::Assign { .. }
+                )
+            })
+        {
+            return None;
+        }
+        let cost = policy::block_cost(&module.structs, block);
+        (cost <= policy::INDIRECT_CALL).then_some(cost)
+    }
+
+    pub(super) fn inherit_block_ancestry(
+        &mut self,
+        function: mir::FunctionId,
+        original: mir::BlockId,
+        count: usize,
+    ) {
+        let paths = &mut self.callers[index(function)].ancestry;
+        paths.extend(std::iter::repeat_n(paths[index(original)].clone(), count));
+    }
+
+    pub(super) fn register_reader(&mut self, module: &mir::Module, id: mir::FunctionId) {
+        let function = &module.functions[id];
+        let size = policy::function_cost(&module.structs, function).size;
+        let template = self.templates.alloc(function.clone());
+        assert_eq!(id, template);
+        self.protocol.push(false);
+        self.executable.push(true);
+        if !policy::supported_blocks(function.body.blocks.iter().map(|(_, b)| b)) {
+            self.exceptional.insert(Target::Local(id));
+        }
+        self.summaries.push(OnceCell::new());
+        self.callers.push(CallerState {
+            growth: policy::Growth::new(size, 128),
+            ancestry: vec![vec![Target::Local(id)]; function.body.blocks.len()],
+        });
+    }
+
     pub(super) fn run(
         &mut self,
         module: &mut mir::Module,
         selected: &mir::SelectedExternalMirSet,
-        dispatch: &crate::imported_bodies::IntrinsicDispatch,
+        dispatch: &crate::imported_bodies::InterfaceTargets,
         active: &[bool],
         registry: &mut LocalValueRegistry,
         observer: Option<&Observer<'_>>,
@@ -157,6 +234,7 @@ impl Session {
                 }
             })
             .collect::<Vec<_>>();
+        let types = flow::ModuleTypes::new(module);
         let mut changed = vec![false; module.functions.len()];
         for (id, _) in self.templates.iter() {
             if !active[index(id)] {
@@ -181,6 +259,7 @@ impl Session {
             };
             let context = Context {
                 module,
+                types,
                 selected,
                 dispatch,
                 templates: &self.templates,
@@ -192,7 +271,7 @@ impl Session {
                 ordinary: self.ordinary,
                 feedback: self.feedback,
                 allocation_elision: self.allocation_elision,
-                imported: &self.imported,
+                imported: self.imported,
                 observer,
             };
             let (body, rewritten, used) =
@@ -216,7 +295,7 @@ impl Session {
         &mut self,
         module: &mut mir::Module,
         selected: &mir::SelectedExternalMirSet,
-        dispatch: &crate::imported_bodies::IntrinsicDispatch,
+        dispatch: &crate::imported_bodies::InterfaceTargets,
         active: &[bool],
         registry: &mut LocalValueRegistry,
     ) -> Vec<bool> {
@@ -240,8 +319,9 @@ impl Session {
 
 struct Context<'a, 'report> {
     module: &'a mir::Module,
+    types: flow::ModuleTypes,
     selected: &'a mir::SelectedExternalMirSet,
-    dispatch: &'a crate::imported_bodies::IntrinsicDispatch,
+    dispatch: &'a crate::imported_bodies::InterfaceTargets,
     templates: &'a Arena<mir::Function>,
     exceptional: &'a HashSet<Target>,
     exclusions: &'a [Option<InlineOutcome>],
@@ -296,7 +376,9 @@ impl Context<'_, '_> {
             Target::Local(id) => &self.summaries[index(id)],
             Target::Imported(id) => &self.imported_summaries[&id],
         };
-        summary.get_or_init(|| summary::Summary::new(self.module, self.template(target), effects))
+        summary.get_or_init(|| {
+            summary::Summary::new(self.module, self.template(target), effects, self.types)
+        })
     }
 
     fn optimize(
@@ -320,9 +402,10 @@ impl Context<'_, '_> {
             changed = true;
             // Reverse application preserves every selected source position.
             // Selection and growth accounting above remain in stable order.
-            for choice in choices.into_iter().rev() {
+            for selected in choices.into_iter().rev() {
+                let choice = selected.outer;
                 let callee = self.template(choice.callee);
-                clone::apply(
+                let expansion = clone::apply(
                     &mut function,
                     callee,
                     choice,
@@ -333,12 +416,45 @@ impl Context<'_, '_> {
                     &mut state.ancestry,
                     &[],
                 );
+                if !selected.callbacks.is_empty() {
+                    let moved = exception_edges::separate_entries_in(
+                        &mut function,
+                        &mut state.ancestry,
+                        expansion.blocks.iter().flatten().copied(),
+                    );
+                    for mut child in selected.callbacks.into_iter().rev() {
+                        let block = expansion.blocks[index(child.block)]
+                            .expect("selected callback block was cloned");
+                        child.block = block;
+                        if let Some((_, body)) = moved.iter().find(|(pad, _)| *pad == block) {
+                            child.block = *body;
+                            child.statement -= 1;
+                        }
+                        let mir::StatementKind::Call(effect) =
+                            &function.body.blocks[child.block].statements[child.statement].kind
+                        else {
+                            unreachable!("selected callback invocation was cloned")
+                        };
+                        child.call = super::call(effect).clone();
+                        clone::apply(
+                            &mut function,
+                            self.template(child.callee),
+                            child,
+                            registry,
+                            &mut debug_records,
+                            owner,
+                            id,
+                            &mut state.ancestry,
+                            &[],
+                        );
+                    }
+                }
             }
         }
         if !self.ordinary && !changed {
             return (function.body, false, used);
         }
-        let (body, simplified) = simplify::body(self.module, &function);
+        let (body, simplified) = simplify::body(self.module, &function, self.types);
         (body, changed || simplified, used)
     }
 }

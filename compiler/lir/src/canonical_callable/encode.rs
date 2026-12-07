@@ -46,10 +46,12 @@ impl WireEncode for CallableAbiProjection<'_> {
                 AbiArgument::Direct(value) => {
                     self.direct(value, 2, 4, e)?;
                 }
-                AbiArgument::Indirect(value) => {
-                    tagged(e, 3, 1)?;
+                AbiArgument::Indirect(value, passing) => {
+                    tagged(e, 3, 2)?;
                     e.field(1)?;
                     self.value(value, e)?;
+                    e.field(2)?;
+                    passing.encode(e)?;
                 }
             }
         }

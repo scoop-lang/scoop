@@ -36,6 +36,8 @@ extern _Atomic(uint64_t) scoop_thread_last_gc_native_safe_count;
 extern _Thread_local ScoopThreadState *scoop_thread_tls;
 
 _Noreturn void scoop_thread_fatal(const char *message);
+void scoop_thread_bind(ScoopThreadState *state);
+ScoopThreadState *scoop_thread_register_foreign(void);
 void scoop_thread_registry_lock(void);
 void scoop_thread_registry_unlock(void);
 void scoop_thread_world_wait(void);

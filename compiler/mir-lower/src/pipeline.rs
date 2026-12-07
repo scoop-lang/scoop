@@ -281,7 +281,7 @@ impl Lowerer {
             }
         }
 
-        imported_bodies.dispatch = self.intrinsic_dispatch(module);
+        imported_bodies.dispatch = self.interface_targets(module);
 
         // A logical callable signature is itself a HIR -> MIR type use. This
         // includes hidden class-initializer receivers and source result types
@@ -308,6 +308,8 @@ impl Lowerer {
                 &mut self.shell,
             );
         }
+
+        self.project_closure_snapshots(&mut imported_bodies);
 
         let profiling = self.profiling.then(|| {
             crate::profiling::Planning::prepare(

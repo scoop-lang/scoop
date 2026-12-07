@@ -9,11 +9,38 @@ import scoop.ui.component.*
 import scoop.ui.component.label as makeLabel
 
 internal class MenuScene(private val p: MenuProbe, scope: ComponentScope): Component(scope) {
+    public override fun onMount() {
+        p.touch?.mount(scope)
+    }
     private fun choices(): MenuContent {
         val p = this.p
         val version = p.version
         val menu = MenuBuilderForTest(p, version)
         return menu.content()
+    }
+    private fun contextTrigger(): View {
+        val p = this.p
+        val content =
+            button("Context", { p.contextClicks += 1 }) {
+                fonts = Some(p.fonts)
+                focus = FocusOptions(Some(p.contextFocus))
+            }
+        if (!p.nestedContext)
+            return content
+        return contextMenu(
+            content,
+            menu {
+                item(
+                    ViewKey.Text("inner-context"),
+                    "Inner action",
+                    { p.innerContextActions += 1 }
+                ) { focus = FocusOptions(Some(p.innerContextItem)) }
+            }
+        ) {
+            open = Some(p.innerContextOpen.binding())
+            fonts = Some(p.fonts)
+            enabled = p.innerContextEnabled
+        }
     }
     public override fun render(): View {
         val p = this.p
@@ -61,20 +88,20 @@ internal class MenuScene(private val p: MenuProbe, scope: ComponentScope): Compo
                         fonts = Some(p.fonts);
                         focus = FocusOptions(Some(p.after))
                     },
-                    contextMenu(
-                        button("Context", { p.contextClicks += 1 }) {
-                            fonts = Some(p.fonts);
-                            focus = FocusOptions(Some(p.contextFocus))
-                        },
-                        menu {
-                            item(ViewKey.Text("context"), "Context action", { p.actions += 1 }) {
-                                focus = FocusOptions(Some(p.contextItem))
+                    p.touch?.content(p) ?:
+                        contextMenu(
+                            contextTrigger(),
+                            menu {
+                                item(
+                                    ViewKey.Text("context"),
+                                    "Context action",
+                                    { p.actions += 1 }
+                                ) { focus = FocusOptions(Some(p.contextItem)) }
                             }
-                        }
-                    ) {
-                        open = Some(p.contextOpen.binding());
-                        fonts = Some(p.fonts)
-                    },
+                        ) {
+                            open = Some(p.contextOpen.binding());
+                            fonts = Some(p.fonts)
+                        },
                     menubar(p.barOpen.binding()) {
                         menu(
                             ViewKey.Text("file"),

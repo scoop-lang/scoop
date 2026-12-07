@@ -2,6 +2,8 @@ package scoop.http
 
 /**
  * Nonnegative byte limits for an SSE line and accumulated event data.
+ *
+ * @throws IllegalArgumentException If maxLineBytes or maxEventBytes is negative.
  */
 public class SseLimits public constructor(
     /**
@@ -11,9 +13,11 @@ public class SseLimits public constructor(
     /**
      * The maximum accumulated event-data byte count.
      */
-    public val maxEventBytes: Long = 1048576L) {
+    public val maxEventBytes: Long = 1048576L
+) {
     init {
-        if (maxLineBytes < 0L || maxEventBytes < 0L) throw IllegalArgumentException(Some("negative SSE limit"))
+        if (maxLineBytes < 0L || maxEventBytes < 0L)
+            throw IllegalArgumentException(Some("negative SSE limit"))
     }
 }
 
@@ -28,7 +32,8 @@ public enum SseLimitKind {
     /**
      * Accumulated event data exceeded its byte limit.
      */
-    EventBytes }
+    EventBytes
+}
 
 /**
  * SSE input exceeded the named configured byte limit.
@@ -41,8 +46,17 @@ public class SseLimitException public constructor(
     /**
      * The configured maximum for that category.
      */
-    public val limit: Long)
-    : Exception(Some("SSE " + (if (kind == SseLimitKind.LineBytes) "line" else "event data") + " exceeds " + limit.toString() + " bytes"))
+    public val limit: Long
+) :
+    Exception(
+        Some(
+            "SSE " +
+                (if (kind == SseLimitKind.LineBytes) "line" else "event data") +
+                " exceeds " +
+                limit.toString() +
+                " bytes"
+        )
+    )
 
 /**
  * One dispatched server-sent event, including its type, joined data lines, and event-ID state.
@@ -52,16 +66,16 @@ public class SseEvent internal constructor(
      * The dispatched event type, defaulting to message.
      */
     public val event: String,
-        /**
+    /**
          * Data lines joined with newline separators.
          */
-        public val data: String,
-        /**
+    public val data: String,
+    /**
          * The ID explicitly set in this event, if any.
          */
-        public val id: String?,
-        /**
+    public val id: String?,
+    /**
          * The persistent last-event ID when this event was dispatched.
          */
-        public val lastEventId: String
+    public val lastEventId: String
 )

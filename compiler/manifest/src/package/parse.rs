@@ -7,7 +7,22 @@ pub fn parse_package_manifest(
     text: &str,
     catalog: &[crate::SourceTarget<'_>],
 ) -> Result<PackageDocument, ManifestParseError> {
-    let raw: RawPackage = toml::from_str(text).map_err(|error: toml::de::Error| {
+    let document = crate::toml_document::parse(text)?;
+    let mut tool = BTreeMap::new();
+    for (key, fields) in crate::toml_document::tool_tables(&document)? {
+        let fields = fields
+            .iter()
+            .map(|(name, item)| (name, item.clone()))
+            .collect::<toml_edit::Table>();
+        tool.insert(
+            key.get().to_owned(),
+            ToolMetadata {
+                toml: toml_edit::DocumentMut::from(fields).to_string(),
+                span: key.span().expect("parsed tool name has a source span"),
+            },
+        );
+    }
+    let raw: RawPackage = toml_edit::de::from_document(document).map_err(|error| {
         ManifestParseError::new(
             ManifestParseErrorKind::InvalidToml(error.to_string()),
             error.span(),
@@ -21,6 +36,7 @@ pub fn parse_package_manifest(
     }
     if raw.cone.is_none() && raw.workspace.is_none() {
         return Err(invalid(
+            scoop_source::DiagnosticCode::E2008,
             "manifest requires cone or workspace",
             raw.schema.span(),
         ));
@@ -28,38 +44,42 @@ pub fn parse_package_manifest(
     if raw.cone.is_none()
         && (!raw.dependencies.is_empty()
             || !raw.test_dependencies.is_empty()
+            || raw.optimization.is_some()
             || raw.sources.is_some()
-            || raw.test.sources.is_some())
+            || raw.test.sources.is_some()
+            || raw.test.isolate.is_some())
     {
         return Err(invalid(
+            scoop_source::DiagnosticCode::E2009,
             "a virtual workspace cannot declare Cone dependencies or sources",
             raw.schema.span(),
         ));
     }
-    let dependencies = dependency::declarations(raw.dependencies)?;
-    let test_dependencies = dependency::declarations(raw.test_dependencies)?;
+    let subprojects = subprojects::parse(
+        raw.examples,
+        raw.test_cones,
+        raw.cone.is_some(),
+        catalog,
+        raw.schema.span(),
+    )?;
+    let dependencies = dependency::declarations(raw.dependencies, catalog)?;
+    let test_dependencies = dependency::declarations(raw.test_dependencies, catalog)?;
     for (key, declaration) in &test_dependencies {
         if dependencies.contains_key(key) {
-            let span = match declaration {
-                DependencyDeclaration::Workspace { span } => span,
-                DependencyDeclaration::Request(request) => &request.span,
-            };
+            let span = declaration.span();
             return Err(ManifestParseError::new(
                 ManifestParseErrorKind::DuplicateTestDependency(key.to_string()),
                 Some(span.clone()),
             ));
         }
     }
-    if let (None, Some(bundle)) = (&raw.cone, &raw.bundle) {
+    if let (None, Some((_, entry))) = (&raw.cone, tool.first_key_value()) {
         return Err(invalid(
-            "bundle metadata requires a Cone member",
-            bundle.span(),
+            scoop_source::DiagnosticCode::E2009,
+            "tool configuration requires a Cone member",
+            entry.span.clone(),
         ));
     }
-    let bundle = raw.bundle.map(|value| BundleMetadata {
-        span: value.span(),
-        table: value.into_inner(),
-    });
     let native = raw.native.parse(catalog)?;
     let cone = raw.cone.map(cone).transpose()?;
     let windows = crate::windows::parse(
@@ -71,6 +91,7 @@ pub fn parse_package_manifest(
     if cone.is_none() && (native != NativeConfig::default() || publish != PublishConfig::default())
     {
         return Err(invalid(
+            scoop_source::DiagnosticCode::E2009,
             "a virtual workspace cannot declare native or publish inputs",
             raw.schema.span(),
         ));
@@ -79,14 +100,14 @@ pub fn parse_package_manifest(
         schema_span: raw.schema.span(),
         cone,
         workspace: raw.workspace.map(workspace).transpose()?,
+        subprojects,
         registry: raw
             .registry
             .default
             .map(|value| {
-                value
-                    .get_ref()
-                    .parse()
-                    .map_err(|message| invalid(message, value.span()))
+                value.get_ref().parse().map_err(|message| {
+                    invalid(scoop_source::DiagnosticCode::E2016, message, value.span())
+                })
             })
             .transpose()?,
         dependencies,
@@ -94,10 +115,12 @@ pub fn parse_package_manifest(
         overrides: dependency::requests(raw.overrides, true)?,
         sources: crate::selection::parse_sources(raw.sources, catalog)?,
         test_sources: crate::selection::parse_sources(raw.test.sources, catalog)?,
+        isolate_tests: raw.test.isolate.unwrap_or(false),
         native,
+        receiver_profile: crate::receivers::parse(raw.optimization)?,
         windows,
         publish,
-        bundle,
+        tool,
     })
 }
 
@@ -115,12 +138,17 @@ fn cone(value: Spanned<RawCone>) -> Result<ConeDeclaration, ManifestParseError> 
             ));
         }
     };
-    if let Some(value) = &raw.readme
-        && path(value.get_ref())
-            .map_err(|message| invalid(message, value.span()))?
+    if let Some(value) = &raw.readme {
+        if path(value.get_ref())
+            .map_err(|message| invalid(scoop_source::DiagnosticCode::E2012, message, value.span()))?
             .is_absolute()
-    {
-        return Err(invalid("readme must be a relative path", value.span()));
+        {
+            return Err(invalid(
+                scoop_source::DiagnosticCode::E2012,
+                "readme must be a relative path",
+                value.span(),
+            ));
+        }
     }
     Ok(ConeDeclaration {
         span,
@@ -143,6 +171,7 @@ fn workspace(raw: RawWorkspace) -> Result<WorkspaceDefinition, ManifestParseErro
     for (key, value) in raw.cone {
         if !matches!(key.as_str(), "group" | "version" | "license" | "repository") {
             return Err(invalid(
+                scoop_source::DiagnosticCode::E2008,
                 format!("workspace.cone cannot define {key:?}"),
                 value.span(),
             ));
@@ -174,7 +203,11 @@ fn inheritable(value: Spanned<toml::Value>) -> Result<InheritableValue, Manifest
         {
             Ok(InheritableValue::Workspace { span })
         }
-        _ => Err(invalid("expected a string or { workspace = true }", span)),
+        _ => Err(invalid(
+            scoop_source::DiagnosticCode::E2008,
+            "expected a string or { workspace = true }",
+            span,
+        )),
     }
 }
 
@@ -185,10 +218,13 @@ fn field<T>(value: Spanned<T>) -> ManifestValue<T> {
     }
 }
 
-fn relative(value: Spanned<String>) -> Result<ManifestValue<ConeRelativePath>, ManifestParseError> {
+pub(super) fn relative(
+    value: Spanned<String>,
+) -> Result<ManifestValue<ConeRelativePath>, ManifestParseError> {
     Ok(ManifestValue {
-        value: ConeRelativePath::new(value.get_ref())
-            .map_err(|message| invalid(message, value.span()))?,
+        value: ConeRelativePath::new(value.get_ref()).map_err(|message| {
+            invalid(scoop_source::DiagnosticCode::E2012, message, value.span())
+        })?,
         span: value.span(),
     })
 }
@@ -207,10 +243,16 @@ fn publish(raw: RawPublish) -> Result<PublishConfig, ManifestParseError> {
             .files
             .into_iter()
             .map(|value| {
-                let from = path(value.from.get_ref())
-                    .map_err(|message| invalid(message, value.from.span()))?;
+                let from = path(value.from.get_ref()).map_err(|message| {
+                    invalid(
+                        scoop_source::DiagnosticCode::E2012,
+                        message,
+                        value.from.span(),
+                    )
+                })?;
                 if from.is_absolute() {
                     return Err(invalid(
+                        scoop_source::DiagnosticCode::E2012,
                         "publish.files.from must be a relative path",
                         value.from.span(),
                     ));

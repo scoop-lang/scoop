@@ -144,6 +144,20 @@ pub(super) fn rewrite_suspension_site(
             }
         };
     if let Some((call, returned)) = registration {
+        let consumed: Vec<_> = site
+            .live_after
+            .iter()
+            .filter(|local| Some(**local) != site.destination)
+            .filter_map(|local| frame_slots.get(local))
+            .filter(|slot| slot.clear_after_use)
+            .map(|slot| {
+                field_set(
+                    mir::Expr::local(frame_local, mir::Type::Class(frame_class)),
+                    slot.field,
+                    slot_empty(slot),
+                )
+            })
+            .collect();
         registration::rewrite_registration(
             lowerer,
             module,
@@ -161,6 +175,7 @@ pub(super) fn rewrite_suspension_site(
             unwind,
             call,
             returned,
+            &consumed,
         );
     }
 
@@ -170,7 +185,7 @@ pub(super) fn rewrite_suspension_site(
             continue;
         }
         if let Some(slot) = frame_slots.get(local) {
-            resume_statements.push(restore_statement(
+            resume_statements.extend(restore_statements(
                 mir::Expr::local(frame_local, mir::Type::Class(frame_class)),
                 *local,
                 slot,
@@ -178,7 +193,7 @@ pub(super) fn rewrite_suspension_site(
         }
     }
     if let Some(destination) = site.destination {
-        resume_statements.push(restore_statement(
+        resume_statements.extend(restore_statements(
             mir::Expr::local(frame_local, mir::Type::Class(frame_class)),
             destination,
             &frame_slots[&destination],

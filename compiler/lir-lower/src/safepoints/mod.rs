@@ -16,7 +16,8 @@ use super::{LoweringContext, StorageLoweringError, StorageResult};
 
 mod cfg;
 mod constants;
-mod dataflow;
+mod direct_calls;
+
 mod identity;
 mod layout;
 mod leaf;
@@ -31,9 +32,12 @@ mod tests;
 
 use cfg::*;
 use constants::fold_constant_branches;
-use dataflow::*;
 use identity::*;
 pub(crate) use layout::lir_size_align;
+use lir::dataflow::{
+    ValueSlot as LiveValue, call_def, terminator_def, visit_instruction_defs,
+    visit_instruction_uses, visit_terminator_uses,
+};
 use plans::*;
 use roots::{
     caller_roots, exceptional_root_set, include_managed_operands, live_value_ty,
@@ -59,50 +63,6 @@ impl PendingSafepointSites {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-enum LiveValue {
-    Param(u32),
-    Local(lir::LocalId),
-    Temp(lir::TempId),
-}
-
-impl LiveValue {
-    fn from_value(value: lir::Value) -> Option<Self> {
-        match value {
-            lir::Value::Param(index) => Some(Self::Param(index)),
-            lir::Value::Local(id) => Some(Self::Local(id)),
-            lir::Value::Temp(id) => Some(Self::Temp(id)),
-            lir::Value::CArgumentStorage(storage) => Some(Self::Local(storage.local())),
-            lir::Value::FloatConst(_)
-            | lir::Value::IntegerConst(_)
-            | lir::Value::MachineScalar(_)
-            | lir::Value::BoolConst(_)
-            | lir::Value::NullPointer(_)
-            | lir::Value::TypeDescriptor(_)
-            | lir::Value::RootScan(_)
-            | lir::Value::ContextKeyCell(_)
-            | lir::Value::Global(_)
-            | lir::Value::InitializationUnit(_) => None,
-        }
-    }
-
-    fn source(self) -> lir::CallerRootSource {
-        match self {
-            Self::Param(index) => lir::CallerRootSource::Param(index),
-            Self::Local(id) => lir::CallerRootSource::Local(id),
-            Self::Temp(id) => lir::CallerRootSource::Temp(id),
-        }
-    }
-
-    fn sort_key(self) -> (u8, u32) {
-        match self {
-            Self::Param(index) => (0, index),
-            Self::Local(id) => (1, id.into_raw().into_u32()),
-            Self::Temp(id) => (2, id.into_raw().into_u32()),
-        }
-    }
-}
-
 pub(super) fn complete_function(
     context: &LoweringContext,
     mut lowered: LoweredFunction,
@@ -110,8 +70,46 @@ pub(super) fn complete_function(
     enums: &lir::EnumDefs,
     poll_signature: &lir::ScoopAbiSignature,
 ) -> StorageResult<lir::Function> {
+    normalize(&mut lowered);
+    finish(context, lowered, structs, enums, poll_signature, false)
+}
+
+fn normalize(lowered: &mut LoweredFunction) {
     fold_constant_branches(&mut lowered.function);
-    prune_unreachable_blocks(&mut lowered);
+    prune_unreachable_blocks(lowered);
+}
+
+pub(super) fn complete_functions(
+    context: &LoweringContext,
+    mut functions: Vec<LoweredFunction>,
+    structs: &lir::StructDefs,
+    enums: &lir::EnumDefs,
+    poll_signature: &lir::ScoopAbiSignature,
+    optimization: lir::OptimizationMode,
+) -> StorageResult<Vec<lir::Function>> {
+    for function in &mut functions {
+        normalize(function);
+    }
+    let leaves = if optimization == lir::OptimizationMode::Release {
+        direct_calls::specialize(context, &mut functions, structs, enums)?
+    } else {
+        vec![false; functions.len()]
+    };
+    functions
+        .into_iter()
+        .zip(leaves)
+        .map(|(f, leaf)| finish(context, f, structs, enums, poll_signature, leaf))
+        .collect()
+}
+
+fn finish(
+    context: &LoweringContext,
+    mut lowered: LoweredFunction,
+    structs: &lir::StructDefs,
+    enums: &lir::EnumDefs,
+    poll_signature: &lir::ScoopAbiSignature,
+    known_leaf: bool,
+) -> StorageResult<lir::Function> {
     let entry_kind = if matches!(
         lowered
             .function
@@ -124,7 +122,9 @@ pub(super) fn complete_function(
             | scoop_identity::CallableBodyKeyKind::InitializationStartupGateway(_)
     ) {
         Some(lir::ManagedPollKind::Gateway)
-    } else if leaf::eligible(context, &lowered.function, structs, enums)? {
+    } else if known_leaf
+        || leaf::summary(context, &lowered.function, structs, enums, false)?.is_some()
+    {
         None
     } else {
         Some(lir::ManagedPollKind::Full)

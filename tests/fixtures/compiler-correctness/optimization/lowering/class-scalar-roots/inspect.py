@@ -45,7 +45,18 @@ exceptional = [
     line for line in references.splitlines() if f"local{field}:refs[0, 8, 16, 24]:unwind" in line
 ]
 assert len(exceptional) == 2
-assert all(line.count(":refs[0, 8, 16, 24]:unwind") >= 2 for line in exceptional)
+# Check the actual reconstruction operands. The nested tuple may share the
+# original argument slot while Node and Read have dedicated field slots.
+parts = re.findall(r"= aggregate \(local(\d+), local(\d+), local(\d+)\) : struct\d+", references)
+assert any(
+    all(
+        f"local{node}:unwind" in line
+        and f"local{nested}:refs[0, 8]:unwind" in line
+        and f"local{view}:unwind" in line
+        for line in exceptional
+    )
+    for node, nested, view in parts
+)
 
 returned = body("exceptionReturn")
 snapshot = re.search(r"^    local %(\d+) snapshot: ptr<managed>$", returned, re.M)[1]

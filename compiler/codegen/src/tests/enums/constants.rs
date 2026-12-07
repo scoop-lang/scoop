@@ -25,6 +25,7 @@ fn static_enum_constants_encode_niche_tagged_and_inactive_reference_slots() {
         ),
         name: "Option<Option<String>>".into(),
         repr: EnumRepr::Tagged {
+            tag: scoop_lir::IntegerWidth::W64,
             variants: vec![
                 EnumVariantRepr {
                     fields: Vec::new(),
@@ -86,7 +87,7 @@ fn static_enum_constants_encode_niche_tagged_and_inactive_reference_slots() {
         ],
     );
     assert!(
-        tagged.contains("i64 2") && tagged.contains("@text") && tagged.contains('*'),
+        tagged.contains("i64 2") && tagged.contains("@text") && tagged.contains("i64 42"),
         "{tagged}"
     );
     let pure = render(
@@ -169,6 +170,7 @@ fn static_tuple_constants_emit_nested_padding_and_references_inside_enums() {
         ),
         name: "TuplePayload".into(),
         repr: EnumRepr::Tagged {
+            tag: scoop_lir::IntegerWidth::W64,
             variants: vec![EnumVariantRepr {
                 fields: vec![EnumFieldRepr {
                     ty: tuple_ty.clone(),

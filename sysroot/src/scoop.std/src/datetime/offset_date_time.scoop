@@ -18,8 +18,8 @@ public class OffsetDateTime public constructor(
     /**
      * The fixed offset used to interpret the local component.
      */
-    public val offset: UtcOffset)
-    : Equals<OffsetDateTime>, Hash, ToString {
+    public val offset: UtcOffset
+) : Equals<OffsetDateTime>, Hash, ToString {
     /**
      * Converts the local component and offset into an absolute instant.
      */
@@ -27,15 +27,24 @@ public class OffsetDateTime public constructor(
     /**
      * Changes the offset and adjusts local fields to preserve the absolute instant.
      */
-    public fun withOffsetSameInstant(offset: UtcOffset): OffsetDateTime = OffsetDateTime(toInstant().toLocalDateTime(offset), offset)
+    public fun withOffsetSameInstant(offset: UtcOffset): OffsetDateTime = OffsetDateTime(
+        toInstant().toLocalDateTime(offset),
+        offset
+    )
     /**
      * Changes the offset while retaining local fields, changing the represented instant.
      */
-    public fun withOffsetSameLocal(offset: UtcOffset): OffsetDateTime = OffsetDateTime(dateTime, offset)
+    public fun withOffsetSameLocal(offset: UtcOffset): OffsetDateTime = OffsetDateTime(
+        dateTime,
+        offset
+    )
     /**
      * Compares the stored value components for equality.
      */
-    public override operator fun equals(other: OffsetDateTime): Boolean = dateTime == other.dateTime && offset == other.offset
+    public override operator fun equals(other: OffsetDateTime): Boolean = dateTime ==
+        other.dateTime &&
+        offset ==
+        other.offset
     /**
      * Computes a hash consistent with component equality.
      */
@@ -52,12 +61,15 @@ public class OffsetDateTime public constructor(
         /**
          * Encodes the value as its canonical text representation.
          */
-        public override fun encode(value: OffsetDateTime, encoder: Encoder) { encoder.singleValue().writeString(value.toString()) }
+        public override fun encode(value: OffsetDateTime, encoder: Encoder) {
+            encoder.singleValue().writeString(value.toString())
+        }
         /**
          * Reads a string value and validates it using this type's parser.
          */
-        public override fun decode(decoder: Decoder): OffsetDateTime =
-            decodeTextValue<OffsetDateTime>(decoder, { text -> parseOrNone(text) }, "offset date-time")
+        public override fun decode(decoder: Decoder): OffsetDateTime = decodeTextValue<
+            OffsetDateTime
+        >(decoder, { text -> parseOrNone(text) }, "offset date-time")
 
         /**
          * Parses ISO local date-time followed by a UTC offset, returning None for malformed or
@@ -68,7 +80,17 @@ public class OffsetDateTime public constructor(
             if (split < 0L) return None
             val chars = text.toCharArray()
             var index = split + 1L
-            while (index < chars.size && chars[index] != 'Z' && chars[index] != '+' && chars[index] != '-') index += 1L
+            while (
+                index <
+                    chars.size &&
+                    chars[index] !=
+                    'Z' &&
+                    chars[index] !=
+                    '+' &&
+                    chars[index] !=
+                    '-'
+            )
+                index += 1L
             if (index == chars.size) return None
             val local = LocalDateTime.parseOrNone(text.substring(0L, index))
             val offset = UtcOffset.parseOrNone(text.substring(index))
@@ -78,6 +100,9 @@ public class OffsetDateTime public constructor(
         /**
          * Parses ISO local date-time followed by a UTC offset or throws IllegalArgumentException
          * for invalid input.
+         *
+         * @throws IllegalArgumentException Parses ISO local date-time followed by a UTC offset or
+         *   throws IllegalArgumentException for invalid input.
          */
         public fun parse(text: String): OffsetDateTime = when (parseOrNone(text)) {
             case Some(val value) -> value

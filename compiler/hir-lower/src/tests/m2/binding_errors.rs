@@ -52,7 +52,7 @@ fn assign_to_immutable_variable_is_an_error_with_target_span() {
     let errors = lower_user(file).expect_err("assigning to a val must fail");
     assert_eq!(errors.len(), 1);
     assert_eq!(errors[0].message, "cannot assign to immutable variable `x`");
-    assert_eq!(errors[0].span, Some(target_span));
+    assert_eq!(errors[0].span(), Some(target_span));
 }
 
 #[test]
@@ -89,8 +89,8 @@ fn variable_out_of_scope_is_an_error() {
     let errors = lower_user(file).expect_err("out-of-scope reference must fail");
     assert_eq!(errors.len(), 1);
     assert_eq!(
-        errors[0].message,
-        "unknown variable `y`; bare enum variants without an exact enum expected type must be qualified as `E.V` or given a type annotation"
+        crate::tests::diagnostic_text(&errors[0]),
+        "unknown variable `y`"
     );
 }
 
@@ -106,8 +106,8 @@ fn if_body_does_not_leak_is_an_error() {
     let errors = lower_user(file).expect_err("out-of-scope reference must fail");
     assert_eq!(errors.len(), 1);
     assert_eq!(
-        errors[0].message,
-        "unknown variable `y`; bare enum variants without an exact enum expected type must be qualified as `E.V` or given a type annotation"
+        crate::tests::diagnostic_text(&errors[0]),
+        "unknown variable `y`"
     );
 }
 
@@ -120,7 +120,7 @@ fn unknown_variable_read_is_an_error() {
     let errors = lower_user(file).expect_err("unknown variable must fail");
     assert_eq!(errors.len(), 1);
     assert_eq!(
-        errors[0].message,
-        "unknown variable `y`; bare enum variants without an exact enum expected type must be qualified as `E.V` or given a type annotation"
+        crate::tests::diagnostic_text(&errors[0]),
+        "unknown variable `y`"
     );
 }

@@ -1,10 +1,10 @@
 # Scoop 压缩库规范
 
-版本：M54，实施中。内存、增量引擎、同步／异步流及 RawDeflate 消息接口已实现；HTTP 组合与三目标最终验证继续实施，实际结果见[进度](../milestone54/PROGRESS.md)。范围与实施次序见 [M54 设计](../milestone54/DESIGN.md)。公共命名、字节进度、资源和取消分别遵守[库 API 风格](SCOOP-API-STYLE.md)、[平台库](SCOOP-PLATFORM-SPEC.md)和[异步 I/O](SCOOP-ASYNCIO-SPEC.md)。
+本库提供内存压缩、增量引擎、同步与异步流适配，以及 RawDeflate 消息接口。字节进度、资源所有权和取消规则分别见[库 API 风格](SCOOP-API-STYLE.md)、[平台库](SCOOP-PLATFORM-SPEC.md)和[异步 I/O](SCOOP-ASYNCIO-SPEC.md)。
 
 ## 1. Cone、格式与后端
 
-提供独立的普通 Cone `scoop:scoop.compression:0.1.0`，依赖 core、std、platform、asyncio。内存 API、同步流和异步流在同一个 Cone 中交付；异步声明位于 `scoop.compression.asyncio`，不再拆出第二个压缩 Cone。各入口共享一套 native codec，不依赖 HTTP，也不解释 Content-Encoding。
+提供独立的普通 Cone `scoop:scoop.compression:0.1.0`，依赖 core、std、platform、asyncio。内存 API、同步流和异步流在同一个 Cone 中交付；异步声明位于 `scoop.compression.asyncio`，不再拆出第二个压缩 Cone。iOS 设备与模拟器分别使用为本目标 SDK 构建的三个后端。各入口共享一套 native codec，不依赖 HTTP，也不解释 Content-Encoding。
 
 | 格式 | 固定后端 | 本期用途 |
 | --- | --- | --- |
@@ -13,6 +13,8 @@
 | Zstd | Zstandard 1.5.7 | 通用压缩的默认选择，以及 HTTP zstd |
 
 三个 Windows 目标分别使用所选 CRT 的编译器准备静态后端；Microsoft UCRT 使用动态 CRT（`/MD`），两个 LLVM-MinGW 环境分别使用其 MSVCRT／UCRT prefix。后端以完整 target 隔离，发布固定的 `libzstd.a`、`libz-ng.a` 和 `libbrotli{enc,dec,common}.a` 及头文件；Windows 的 COFF archive 可采用这些统一文件名，不改变 archive 内容。普通 Cone 构建消费预编译资源，不现场构建或下载后端。
+
+HMOS 使用 `aarch64-unknown-linux-ohos` 的独立静态后端。维护脚本采用 OHOS compiler target / sysroot、ARM64 CPU 基线、PIC 和原生 TLS；CMake 配置不执行目标程序或选取宿主头库。Zstd 关闭本库没有公开的上游字典训练器，保留预共享字典的压缩与解压能力。同步与异步压缩在同一 Cone 中提供，异步能力消费 HMOS 的 epoll 后端；公开的格式、字节进度、取消和资源语义保持一致。资源、头文件及许可由共享 HMOS base 组件分发。
 
 `CompressionFormat { Gzip, Zlib, RawDeflate, Brotli, Zstd }` 表达不同格式；默认的通用压缩配置使用 Zstd level 3。各格式均支持压缩和解压，不以仅能解压冒充格式支持。gzip／zlib 包装层不同；HTTP 的 `deflate` 表示 RFC 1950 zlib 包装的 DEFLATE，不能遇错后静默改按 raw DEFLATE 重试。Zstd 不能代替另三种 HTTP 内容编码。
 

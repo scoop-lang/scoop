@@ -13,6 +13,9 @@ mod runtime;
 mod startup;
 
 #[cfg(all(test, unix))]
+#[path = "../../../tests/support/cargo_tools.rs"]
+mod cargo_tools;
+#[cfg(all(test, unix))]
 mod test_support;
 
 pub use artifacts::{ArtifactLinkRequest, read_program_artifacts, resolve_program_link_profile};
@@ -26,14 +29,50 @@ pub use native_object::{
 pub use runtime::*;
 
 #[derive(Debug)]
-pub struct LinkError(pub String);
+pub struct LinkError(
+    pub String,
+    pub scoop_source::DiagnosticCode,
+    pub Vec<scoop_source::DiagnosticNote>,
+);
+impl LinkError {
+    pub fn new(code: scoop_source::DiagnosticCode, message: impl std::fmt::Display) -> Self {
+        Self(message.to_string(), code, Vec::new())
+    }
+    pub fn with_help(
+        mut self,
+        code: scoop_source::DiagnosticCode,
+        message: impl Into<String>,
+    ) -> Self {
+        self.2.push(scoop_source::DiagnosticNote::without_location(
+            code, message,
+        ));
+        self
+    }
+
+    pub fn code(&self) -> scoop_source::DiagnosticCode {
+        self.1
+    }
+}
 impl std::fmt::Display for LinkError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str(&self.0)
+        formatter.write_str(&self.0)?;
+        for note in &self.2 {
+            write!(formatter, "\n  help[{}]: {}", note.code, note.message)?;
+        }
+        Ok(())
     }
 }
 impl std::error::Error for LinkError {}
 
-pub(crate) fn error(value: impl std::fmt::Display) -> LinkError {
-    LinkError(value.to_string())
+pub(crate) fn error(
+    code: scoop_source::DiagnosticCode,
+    value: impl std::fmt::Display,
+) -> LinkError {
+    LinkError::new(code, value)
+}
+
+impl From<scoop_toolchain::ToolchainError> for LinkError {
+    fn from(error: scoop_toolchain::ToolchainError) -> Self {
+        Self(error.0, error.1, error.2)
+    }
 }

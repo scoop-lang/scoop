@@ -120,7 +120,7 @@ fn formal_callable_exports_resolve_local_and_dependency_nominals_in_one_scope() 
                             *argument,
                         ) {
                             (
-                                ScoopAbiClassifier::ScalarInterfaceAndSmallValueParts,
+                                ScoopAbiClassifier::TargetAggregateParts,
                                 Argument::DirectParts(_, coercion),
                             ) => {
                                 assert!(!coercion.has_managed_pointer());
@@ -135,8 +135,8 @@ fn formal_callable_exports_resolve_local_and_dependency_nominals_in_one_scope() 
                                 assert_eq!(abi.result(), Return::DirectParts(payload, coercion));
                             }
                             (
-                                ScoopAbiClassifier::Win64CallerCopyAndIndirectInterfaceResult,
-                                Argument::Indirect(_),
+                                ScoopAbiClassifier::Win64AggregatePartsAndIndirectInterfaceResult,
+                                Argument::Indirect(..),
                             ) => assert_eq!(abi.result(), Return::Indirect(payload)),
                             other => panic!("unexpected aggregate ABI: {other:?}"),
                         }

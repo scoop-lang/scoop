@@ -89,14 +89,34 @@ pub(super) fn normalize(
     module: &mut mir::Module,
     selected: &mir::SelectedExternalMirSet,
     required: &Entries,
-    dispatch: &crate::imported_bodies::IntrinsicDispatch,
+    dispatch: &crate::imported_bodies::InterfaceTargets,
     expansion: &mut inline::Session,
     registry: &mut LocalValueRegistry,
 ) -> Vec<bool> {
-    let mut active = vec![true; module.functions.len()];
+    normalize_selected(
+        module,
+        selected,
+        required,
+        dispatch,
+        expansion,
+        registry,
+        vec![true; module.functions.len()],
+    )
+}
+
+pub(super) fn normalize_selected(
+    module: &mut mir::Module,
+    selected: &mir::SelectedExternalMirSet,
+    required: &Entries,
+    dispatch: &crate::imported_bodies::InterfaceTargets,
+    expansion: &mut inline::Session,
+    registry: &mut LocalValueRegistry,
+    mut active: Vec<bool>,
+) -> Vec<bool> {
     let mut changed = vec![false; module.functions.len()];
     loop {
-        let dispatched = super::devirtualize(module, selected, &active, Some(required), dispatch);
+        let dispatched =
+            super::devirtualize(module, selected, &active, Some(required), dispatch, None);
         let expanded = expansion.run_required(module, selected, dispatch, &active, registry);
         for (i, active) in active.iter_mut().enumerate() {
             *active = dispatched[i] || expanded[i];

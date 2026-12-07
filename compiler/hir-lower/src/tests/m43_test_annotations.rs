@@ -7,18 +7,19 @@ mod imports;
 mod support;
 use support::lower;
 
-fn rejects(source: &str, message: &str) -> Vec<ast::Diagnostic> {
+fn rejects(source: &str, message: &str) -> Vec<ast::SourceDiagnostic> {
     let errors = match lower(&format!("import scoop.test.*\n{source}"), SourceRole::Test) {
         Ok(_) => panic!("accepted invalid test source: {source}"),
         Err(errors) => errors,
     };
     assert!(
-        errors.iter().any(|error| error.message.contains(message)
-            && error
-                .source
-                .as_deref()
-                .is_some_and(|source| source.logical_path().as_str() == "tests/check.scoop")
-            && error.span.is_some()),
+        errors.iter().any(
+            |error| crate::tests::diagnostic_text(error).contains(message)
+                && error
+                    .source()
+                    .is_some_and(|source| source.logical_path().as_str() == "tests/check.scoop")
+                && error.span().is_some()
+        ),
         "expected {message}: {errors:#?}"
     );
     errors
@@ -66,7 +67,7 @@ fn official_markers_are_rejected_in_production_sources() {
         assert!(
             errors
                 .iter()
-                .any(|e| e.message.contains("only allowed in test sources")),
+                .any(|e| crate::tests::diagnostic_text(e).contains("only allowed in test sources")),
             "{errors:#?}"
         );
     }
@@ -118,7 +119,14 @@ fn test_methods_require_a_direct_marked_container_and_a_safe_unit_signature() {
 fn marker_targets_arguments_repetition_and_roles_use_normal_annotation_rules() {
     for (source, message) in [
         ("@Test @Test class Cases", "must not be repeated"),
-        ("@Test(1) class Cases", "too many annotation arguments"),
+        (
+            "@Test(useProcess = \"yes\") class Cases",
+            "annotation argument must be Boolean, found String",
+        ),
+        (
+            "@Test(true, false) class Cases",
+            "too many annotation arguments",
+        ),
         (
             "@Test class Cases { @Test @Ignore fun check() {} }",
             "missing annotation argument `reason`",
@@ -154,9 +162,9 @@ fn ignore_without_test_points_to_the_ignore_annotation() {
         let errors = rejects(&source, "requires `@Test`");
         let diagnostic = errors
             .iter()
-            .find(|error| error.message.contains("requires `@Test`"))
+            .find(|error| crate::tests::diagnostic_text(error).contains("requires `@Test`"))
             .unwrap();
-        let span = diagnostic.span.unwrap();
+        let span = diagnostic.span().unwrap();
         let full_source = format!("import scoop.test.*\n{source}");
         assert_eq!(
             &full_source[span.start as usize..span.end as usize],
@@ -174,10 +182,10 @@ fn duplicate_hooks_report_both_declarations() {
         let errors = rejects(&source, "at most one");
         let diagnostic = errors
             .iter()
-            .find(|e| e.message.contains("at most one"))
+            .find(|e| crate::tests::diagnostic_text(e).contains("at most one"))
             .unwrap();
         assert_eq!(diagnostic.notes.len(), 1);
-        assert_ne!(diagnostic.span, Some(diagnostic.notes[0].span));
+        assert_ne!(diagnostic.span(), Some(diagnostic.notes[0].span().unwrap()));
     }
 }
 

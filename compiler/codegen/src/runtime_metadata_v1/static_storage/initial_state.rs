@@ -133,10 +133,10 @@ pub(super) fn emit_initial_state<'ctx>(
                     }
                 }
                 _ => {
-                    return Err(CodegenError(format!(
+                    return Err(CodegenError::internal(format!(
                         "static storage `{}` initial-state artifact plan disagrees with its relocation set",
                         plan.semantic().symbol().symbol()
-                    )));
+                    )).with_code(scoop_source::DiagnosticCode::ICE2302));
                 }
             };
             Ok(EmittedStaticStorageInitialStateV1::EncodedStaticValue {
@@ -145,10 +145,11 @@ pub(super) fn emit_initial_state<'ctx>(
                 relocations,
             })
         }
-        _ => Err(CodegenError(format!(
+        _ => Err(CodegenError::internal(format!(
             "static storage `{}` initial-state semantics disagree with its artifact plan",
             plan.semantic().symbol().symbol()
-        ))),
+        ))
+        .with_code(scoop_source::DiagnosticCode::ICE2302)),
     }
 }
 

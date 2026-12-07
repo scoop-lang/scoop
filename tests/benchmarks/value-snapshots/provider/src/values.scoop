@@ -1,0 +1,27 @@
+package dev.values.bench.api
+@CLayout public struct Four(val a: Double, val b: Double, val c: Double, val d: Double)
+@CLayout public struct Six(val a: Double, val b: Double, val c: Double, val d: Double, val e: Double, val f: Double)
+@GCLeaf @Extern(lib = "value_bench", name = "advance_four")
+private fun advanceNative(value: Four): Four
+@GCLeaf @Extern(lib = "value_bench", name = "advance_six")
+private fun advanceNativeSix(value: Six): Six
+@GCLeaf @Extern(lib = "value_bench", name = "edit_six")
+private fun editNative(value: Ptr<Six>)
+
+public fun stepFour(value: Four): Four { @Unsafe { return advanceNative(value) } }
+public fun stepSix(value: Six): Six { @Unsafe { return advanceNativeSix(value) } }
+public fun projected(depth: Long, value: Six): Double {
+    if (depth == 0L) return value.a
+    return projected(depth - 1L, value) + value.f
+}
+public fun coldRead(value: Six, observe: Boolean): Double {
+    val copy = Six(value.a, value.b, value.c, value.d, value.e, value.f)
+    if (observe) { @Unsafe { editNative(addressOf(copy)) }; return copy.a }
+    return copy.a
+}
+public fun capture(value: Six): () -> Double = { value.a + value.f }
+
+public fun readWhole(value: Six, salt: Long): Double {
+    if (salt < 3L) return readWhole(value, salt + 3L)
+    return value.a + value.b + value.c + value.d + value.e + value.f + salt.toDouble()
+}

@@ -6,7 +6,7 @@ use std::collections::HashSet;
 
 use super::{
     Choice, Context, Target, class_fields, closures, exception_paths, flow, index, mir, policy,
-    simplify, summary,
+    summary,
 };
 use crate::optimization::allocation::InlineReceivers;
 use crate::optimization::poll_chunks::CallRanges;
@@ -32,8 +32,8 @@ impl Context<'_, '_> {
         ancestry: &[Vec<Target>],
         growth: &mut policy::Growth,
         used: &mut Vec<scoop_profile::Location>,
-    ) -> Vec<Choice> {
-        let analysis = flow::Analysis::new(self.module, function);
+    ) -> Vec<super::Selected> {
+        let analysis = flow::Analysis::new(self.module, function, self.types);
         let incoming = analysis.solve();
         let heats = policy::heats(&function.body);
         let mut caller_size = policy::function_cost(&self.module.structs, function).size;
@@ -49,9 +49,16 @@ impl Context<'_, '_> {
         }
         let mut choices = Vec::new();
         let receivers = OnceCell::new();
+        let receiver_uses = OnceCell::new();
+        let has_loop = heats.iter().any(|heat| heat.loop_depth != 0);
         let ranges = OnceCell::new();
-        let mut exceptions =
-            exception_paths::Effects::new(self.module, self.selected, self.dispatch, self.imported);
+        let mut exceptions = exception_paths::Effects::new(
+            self.module,
+            self.selected,
+            self.dispatch,
+            self.imported,
+            self.types,
+        );
         let mut candidates = Vec::new();
         for (block_id, block) in function.body.blocks.iter() {
             if self.ordinary && ancestry[index(block_id)].len() > 6 {
@@ -179,27 +186,7 @@ impl Context<'_, '_> {
                     let arguments = candidate.arguments;
                     let source = self.template(callee);
                     let facts = self.summary(callee, &exceptions);
-                    let mut blocks = if facts.argument_sensitive(&arguments) {
-                        let blocks = simplify::blocks(self.module, source, &arguments);
-                        if facts.indirect_calls {
-                            exceptions.resolve_calls(source, &arguments, blocks)
-                        } else {
-                            blocks
-                        }
-                    } else {
-                        facts.blocks.clone()
-                    };
-                    if self.exceptional.contains(&callee)
-                        && !policy::supported_blocks(blocks.iter().map(|(_, b)| b))
-                    {
-                        let specialized = self
-                            .ordinary
-                            .then(|| exceptions.specialize(source, &arguments, blocks.clone()))
-                            .flatten();
-                        if let Some(specialized) = specialized {
-                            blocks = specialized;
-                        }
-                    }
+                    let mut blocks = self.specialized_blocks(callee, &arguments, &mut exceptions);
                     let cost = policy::blocks_cost(
                         &self.module.structs,
                         blocks.iter().map(|(id, block)| (*id, block)),
@@ -241,20 +228,62 @@ impl Context<'_, '_> {
                         );
                         blocks = specialized;
                     }
+                    if self.ordinary
+                        && has_loop
+                        && ordinary.growth <= remaining
+                        && ordinary.weighted_benefit < ordinary.penalty
+                        && let mir::CallEffect::Value { destination, .. } = effect
+                        && let Some(savings) = receiver_uses
+                            .get_or_init(|| {
+                                super::receiver_uses::ReceiverUses::new(function, &heats)
+                            })
+                            .savings(self, function, *destination, site.heat, source, &arguments)
+                    {
+                        ordinary.benefit.loop_dispatch = savings;
+                        ordinary.weighted_benefit =
+                            policy::weighted_benefit(ordinary.benefit, site.heat);
+                    }
+                    let known = (!self.required(callee) && self.ordinary)
+                        .then(|| {
+                            closures::known_use(self.module, callee, source, &blocks, &arguments)
+                        })
+                        .flatten();
+                    let pair = known.as_ref().and_then(|known| {
+                        self.callback_pair(
+                            known,
+                            callee,
+                            &blocks,
+                            &arguments,
+                            &ancestry[index(block_id)],
+                            &site,
+                            ordinary,
+                            &mut exceptions,
+                            |parameter, class| {
+                                self.allocation_elision
+                                    && receivers
+                                        .get_or_init(|| InlineReceivers::new(self.module, function))
+                                        .as_ref()
+                                        .is_some_and(|r| {
+                                            r.closure_allocation(&call.args[parameter], class)
+                                        })
+                            },
+                        )
+                    });
+                    let pair_estimate = pair.as_ref().map(|p| p.estimate);
+                    let mut callbacks = Vec::new();
                     let mut projection = InlineProjection::NotAttempted;
                     let (selected, outcome) = if self.required(callee) {
                         (Some(ordinary), InlineOutcome::Required)
+                    } else if let Some(pair) = pair.filter(|p| {
+                        p.estimate.cost.weighted_benefit >= p.estimate.cost.penalty
+                            && p.estimate.cost.growth <= growth.caller_remaining()
+                            && p.estimate.region_growth <= growth.region_remaining(site.heat)
+                    }) {
+                        callbacks = pair.calls;
+                        (Some(pair.estimate.cost), InlineOutcome::ClosurePair)
                     } else if accepted(ordinary, remaining) {
                         (Some(ordinary), InlineOutcome::Inlined)
-                    } else if ordinary.growth <= remaining
-                        && closures::exposes_known_invoke(
-                            self.module,
-                            callee,
-                            source,
-                            &blocks,
-                            &arguments,
-                        )
-                    {
+                    } else if ordinary.growth <= remaining && known.is_some() {
                         (Some(ordinary), InlineOutcome::KnownClosure)
                     } else if self.allocation_elision
                         && source
@@ -292,16 +321,26 @@ impl Context<'_, '_> {
                     } else {
                         (None, rejected(ordinary, remaining))
                     };
+                    let (selected, outcome) = if selected.is_none()
+                        && source.inline_hint
+                        && policy::advised(ordinary, site.heat, remaining)
+                    {
+                        (Some(ordinary), InlineOutcome::InlineHint)
+                    } else {
+                        (selected, outcome)
+                    };
                     if self.observer.is_some() {
                         record(
                             outcome,
                             Some(Box::new(InlineEstimate {
+                                inline_hint: source.inline_hint,
                                 original_execution: facts.original.execution,
                                 original_size: facts.original.size,
                                 baseline_execution: facts.baseline.execution,
                                 baseline_size: facts.baseline.size,
                                 ordinary,
                                 projection,
+                                callback_pair: pair_estimate,
                                 remaining_growth: remaining,
                                 region_remaining_growth: growth.region_remaining(site.heat),
                                 caller_remaining_growth: growth.caller_remaining(),
@@ -322,15 +361,22 @@ impl Context<'_, '_> {
                     }
                     if let Some(cost) = selected {
                         if !self.required(callee) {
-                            growth.charge(cost.growth, site.heat);
+                            if let Some(pair) = pair_estimate.filter(|_| !callbacks.is_empty()) {
+                                growth.charge_region(cost.growth, pair.region_growth, site.heat);
+                            } else {
+                                growth.charge(cost.growth, site.heat);
+                            }
                             caller_size += cost.net_growth;
                         }
-                        choices.push(Choice {
-                            block: block_id,
-                            statement: statement_index,
-                            callee,
-                            call: call.clone(),
-                            blocks,
+                        choices.push(super::Selected {
+                            outer: Choice {
+                                block: block_id,
+                                statement: statement_index,
+                                callee,
+                                call: call.clone(),
+                                blocks,
+                            },
+                            callbacks,
                         });
                     }
                 }
@@ -339,7 +385,9 @@ impl Context<'_, '_> {
             }
         }
         // Applying independent choices still follows their original positions.
-        choices.sort_unstable_by_key(|choice| (index(choice.block), choice.statement));
+        choices.sort_unstable_by_key(|selected| {
+            (index(selected.outer.block), selected.outer.statement)
+        });
         choices
     }
 

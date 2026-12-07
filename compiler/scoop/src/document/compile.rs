@@ -33,7 +33,7 @@ pub(super) fn graph(
             }
         }
     }
-    let mut prepared = graph
+    let prepared = graph
         .prepare_frontend()
         .map_err(BuildFailure::preparation)?;
     let mut completed = BTreeMap::<ConeIdentity, CompletedNode>::new();
@@ -61,9 +61,6 @@ pub(super) fn graph(
             let documentation =
                 (needed.contains(&identity) && !entry.ready()?).then(|| entry.input());
             let (node, invoked, documented) = if artifacts.contains(&identity) {
-                prepared
-                    .prepare_machine_source(identity)
-                    .map_err(BuildFailure::preparation)?;
                 let (node, invoked, result) = prepared
                     .execute_source_output(
                         identity,
@@ -88,13 +85,15 @@ pub(super) fn graph(
                     .map_err(error)?;
                 let result = match runner
                     .invoke(prepared.compiler(), invocation.request(), invocation.io())
-                    .map_err(error)?
+                    .map_err(BuildFailure::classified)?
                 {
                     ScoopcResponseEnvelopeV1::Success { result, .. } => result,
                     ScoopcResponseEnvelopeV1::Failure { diagnostics, .. } => {
-                        let mut failure = error("documentation compilation failed");
-                        failure.diagnostics = diagnostics;
-                        return Err(failure);
+                        return Err(BuildFailure::from_diagnostics(
+                            "documentation compilation failed",
+                            BuildFailurePhase::ChildDiagnostic,
+                            diagnostics,
+                        ));
                     }
                     _ => return Err(error("compiler returned an unexpected observation result")),
                 };

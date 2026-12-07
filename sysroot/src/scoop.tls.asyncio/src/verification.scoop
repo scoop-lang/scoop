@@ -2,12 +2,11 @@ package scoop.tls.asyncio
 
 import scoop.tls.native.*
 
+/** Schedules at most one certificate verification task for the connection and starts it after the state lock is released. */
 internal fun planVerification(state: TlsConnection, actions: ArrayList<() -> Unit>): Boolean {
-    if (state.verificationBusy)
-        return false
+    if (state.verificationBusy) return false
     for (entry in requests(state)) {
-        if (entry.waiting != RetryKind.Verification)
-            continue
+        if (entry.waiting != RetryKind.Verification) continue
         state.verificationBusy = true
         actions.add { startVerification(state, entry) }
         return true
@@ -15,6 +14,7 @@ internal fun planVerification(state: TlsConnection, actions: ArrayList<() -> Uni
     return false
 }
 
+/** Runs certificate verification on the blocking executor, then applies the result only while the connection is still open. */
 private fun startVerification(state: TlsConnection, entry: TlsRequest) {
     val job = entry.job
     val loop = state.loop
@@ -24,10 +24,10 @@ private fun startVerification(state: TlsConnection, entry: TlsRequest) {
                 suspend {
                     @Unsafe
                     {
-                        val work: VerificationWork? =
-                            state.lock.withLock {
-                                if (state.closing)
-                                    return@withLock None
+                        val work: VerificationWork? = state
+                            .lock
+                            .withLock {
+                                if (state.closing) return@withLock None
                                 @Unsafe
                                 {
                                     val pointer = state.engine.takeVerification()
@@ -35,23 +35,29 @@ private fun startVerification(state: TlsConnection, entry: TlsRequest) {
                                 }
                             }
                         if (present(work))
-                            work!!.use suspend {
-                                native ->
-                                loop.executor.blocking { native.run() }
-                                job.ensureActive()
-                                state.lock.withLock {
-                                    if (!state.closing)
-                                        @Unsafe
-                                        {
-                                            state.engine.completeVerification(native.pointer)
-                                            for (waiting in requests(state)) {
-                                                if (waiting.waiting == RetryKind.Verification)
-                                                    waiting.waiting = RetryKind.Ready
-                                            }
+                            work!!
+                                .use suspend { native ->
+                                    loop.executor.blocking { native.run() }
+                                    job.ensureActive()
+                                    state
+                                        .lock
+                                        .withLock {
+                                            if (!state.closing)
+                                                @Unsafe
+                                                {
+                                                    state
+                                                        .engine
+                                                        .completeVerification(native.pointer)
+                                                    for (waiting in requests(state)) {
+                                                        if (waiting.waiting ==
+                                                            RetryKind.Verification
+                                                        )
+                                                            waiting.waiting = RetryKind.Ready
+                                                    }
+                                                }
+                                            Unit
                                         }
-                                    Unit
                                 }
-                            }
                     }
                 },
                 VerificationCompletion(state, entry)
@@ -60,9 +66,8 @@ private fun startVerification(state: TlsConnection, entry: TlsRequest) {
     }
 }
 
-private class VerificationCompletion(val state: TlsConnection, val entry: TlsRequest): Continuation<
-    Unit
-> {
+private class VerificationCompletion(val state: TlsConnection, val entry: TlsRequest) :
+    Continuation<Unit> {
     public override fun resume(value: Unit) {
         finish(None)
     }
@@ -70,12 +75,13 @@ private class VerificationCompletion(val state: TlsConnection, val entry: TlsReq
         finish(Some(exception))
     }
     private fun finish(failure: Throwable?) {
-        state.lock.withLock {
-            state.verificationBusy = false
-            if (!state.closing && present(failure))
-                terminate(state, Some(entry), failure!!)
-            Unit
-        }
+        state
+            .lock
+            .withLock {
+                state.verificationBusy = false
+                if (!state.closing && present(failure)) terminate(state, Some(entry), failure!!)
+                Unit
+            }
         drive(state)
     }
 }

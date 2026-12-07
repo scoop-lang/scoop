@@ -19,61 +19,92 @@ public class UiHost public constructor(
     private val onRootError: (WindowId, Throwable) -> Unit = { _, error -> throw error },
     private val onApplicationError: (Throwable) -> Unit = { error -> throw error },
     private val handler: (UiHost, ActiveApplication, ApplicationEvent) -> Unit = { _, _, _ -> }
-): ApplicationHandler, Closeable {
+) : ApplicationHandler, Closeable {
     private val thread = currentThreadId()
+    private var images: SharedImages? = None
+    internal fun sharedImages(): SharedImages {
+        val existing = images
+        when (existing) {
+            case Some(val cache) -> return cache
+            case None -> {}
+        }
+        val cache = SharedImages()
+        images = Some(cache)
+        return cache
+    }
+    private fun releaseImages() {
+        images?.close()
+        images = None
+    }
     private val roots = ArrayList<UiRoot>()
     private val pending = ArrayList<UiUpdateRoot>()
     private var applicationRoot: UiApplicationRoot? = None
     private var active: ActiveApplication? = None
-    internal val nativeEvents = UiNativeEvents { checkThread() }
-    internal val menuBars = UiMenuBars(this)
+    internal val windowEvents = UiEventTable<WindowId, WindowEvent> { checkThread() }
+    internal val frameEvents = UiEventTable<WindowId, Unit> { checkThread() }
+    internal val integration = platformUiIntegration(this)
     private var proxy: ApplicationProxy? = None
     private var queued = false
     private var processing = false
     private var depth = 0
     private var nativeDepth = 0
+    internal val isDispatching: Boolean get() = depth > 0 || processing
     private var pendingRetirement = false
     private var closing = false
     private var hostShortcuts: HostShortcutScope? = None
-    private val surfaces =
-        SurfaceHost(
-            onWindowError =
-                {
-                    id,
-                    error -> try {
-                        onRootError(id, error)
-                    } catch (reported: Throwable) {
-                        // Surface owns the original failure and combines a failing report with it.
-                        throw cleanupUi(Some(reported)) { close() }!!
-                    }
-                },
-            handler =
-                {
-                    _, application, event ->
-                    nativeEvents.deliver(event)
-                    menuBars.event(event)
-                    handler(this, application, event)
+    private val surfaces = SurfaceHost(
+        onWindowError = { id, error ->
+            try {
+                onRootError(id, error)
+            } catch (reported: Throwable) {
+                // Surface owns the original failure and combines a failing report with it.
+                throw cleanupUi(Some(reported)) { close() }!!
+            }
+        },
+        handler = { _, application, event ->
+            when (event) {
+                case Window(val id, val value) -> {
+                    windowEvents.deliver(id, value)
+                    if (uiFrameChanged(value)) frameEvents.deliver(id, Unit)
                 }
-        )
 
-    public val isClosed: Boolean get() {
-        checkThread()
-        val applicationClosed =
-            when (applicationRoot) {
+                else -> {}
+            }
+            integration?.event(event)
+            handler(this, application, event)
+        }
+    )
+
+    /**
+     * Whether this resource has been closed.
+     *
+     * @throws IllegalStateException If the caller is not the resource's owning thread.
+     */
+    public val isClosed: Boolean
+        get() {
+            checkThread()
+            val applicationClosed = when (applicationRoot) {
                 case None -> true;
                 case Some(_) -> false
             }
-        return closing && roots.size == 0L && applicationClosed && surfaces.isClosed
-    }
+            return closing && roots.size == 0L && applicationClosed && surfaces.isClosed
+        }
     internal fun checkThread() {
         checkUiThread(thread)
     }
-    internal val activeApplication: ActiveApplication get() {
-        checkThread()
-        return active ?: throw IllegalStateException(Some("UI host is not running"))
-    }
+    internal val activeApplication: ActiveApplication
+        get() {
+            checkThread()
+            return active ?: throw IllegalStateException(Some("UI host is not running"))
+        }
 
-    public fun <C: ApplicationComponent> attachApplication(
+    /**
+     * Mounts application-wide UI and returns its lifetime handle.
+     *
+     * @throws IllegalStateException If application does not drive this open UI host. If UI application
+     *   is already attached.
+     */
+    public fun <C : ApplicationComponent> attachApplication(
         application: ActiveApplication,
         create: (ApplicationScope) -> C
     ): UiApplication? {
@@ -87,65 +118,71 @@ public class UiHost public constructor(
         return callback {
             val root = UiApplicationRoot(this, application)
             applicationRoot = Some(root)
-            if (root.dispatch { root.mount(create) })
-                Some(UiApplication(root))
-            else
-                None
+            if (root.dispatch { root.mount(create) }) Some(UiApplication(root)) else None
         }
     }
 
     internal fun reportApplicationError(error: Throwable) {
-        if (closing)
-            throw error
+        if (closing) throw error
         try {
             onApplicationError(error)
         } catch (reported: Throwable) {
-            val failure: Throwable? =
-                if (reported === error)
-                    Some(error)
-                else
-                    Some(ResourceUseException(error, reported))
+            val failure: Throwable? = if (reported === error)
+                Some(error)
+            else
+                Some(ResourceUseException(error, reported))
             throw cleanupUi(failure) { close() }!!
         }
     }
 
     internal fun detachedApplication(root: UiApplicationRoot) {
         when (applicationRoot) {
-            case Some(val current) -> if (current === root)
-                applicationRoot = None
+            case Some(val current) -> if (current === root) applicationRoot = None
             case None -> {}
         }
         removePending(root)
     }
 
+    /**
+     * Registers shortcut bindings owned by this component scope.
+     *
+     * @throws IllegalStateException If UI host is closed.
+     */
     public fun shortcutScope(bindings: Array<ShortcutBinding> = []): HostShortcutScope {
         checkThread()
-        if (closing)
-            throw IllegalStateException(Some("UI host is closed"))
+        if (closing) throw IllegalStateException(Some("UI host is closed"))
         val scope = HostShortcutScope(surfaces, bindings)
         hostShortcuts = Some(scope)
         return scope
     }
 
-    public fun <C: Component> attach(
+    /**
+     * Mounts a component factory in the supplied native window.
+     *
+     * @throws IllegalStateException If UI host is closed.
+     * @throws IllegalArgumentException If semantic node was already placed this frame. If text scale
+     *   factor is invalid. If caret blink interval is negative.
+     */
+    public fun <C : Component> attach(
         window: Window,
         create: (ComponentScope) -> C,
-        fonts: FontCollection? = None
+        fonts: FontCollection? = None,
+        preferences: UiPreferences = uiPreferences()
     ): UiWindow? {
         checkThread()
-        if (closing)
-            throw IllegalStateException(Some("UI host is closed"))
+        if (closing) throw IllegalStateException(Some("UI host is closed"))
         return callback {
             var root: UiRoot? = None
             var surface: SurfaceWindow? = None
             try {
-                val created = UiRoot(this, window, component(create), fonts)
+                preferences.check()
+                val created = UiRoot(this, window, component(create), fonts, preferences)
                 root = Some(created)
                 roots.add(created)
                 val attached = surfaces.attach(window, created)
                 surface = Some(attached)
                 if (attached.dispatch { created.mount(attached) }) {
-                    menuBars.attached(window)
+                    integration?.attached(window)
                     Some(UiWindow(created))
                 } else
                     None
@@ -153,11 +190,11 @@ public class UiHost public constructor(
                 when (surface) {
                     // A published Surface only propagates a failed error handler or host failure.
                     case Some(_) -> throw error
+
                     case None -> {
                         val failedRoot = root
                         val failure = cleanupUi(Some(error)) { failedRoot?.close() }!!
-                        if (surfaces.isClosing)
-                            throw failure
+                        if (surfaces.isClosing) throw failure
                         reportRootError(window.id, failure)
                     }
                 }
@@ -166,25 +203,29 @@ public class UiHost public constructor(
         }
     }
     private fun reportRootError(id: WindowId, error: Throwable) {
-        if (closing)
-            throw error
+        if (closing) throw error
         try {
             onRootError(id, error)
         } catch (reported: Throwable) {
-            val failure: Throwable? =
-                if (reported === error)
-                    Some(error)
-                else
-                    Some(ResourceUseException(error, reported))
+            val failure: Throwable? = if (reported === error)
+                Some(error)
+            else
+                Some(ResourceUseException(error, reported))
             throw cleanupUi(failure) { close() }!!
         }
     }
+    /**
+     * Routes the event through this control's handlers.
+     *
+     * @throws IllegalStateException If the operation is requested in a state that does not permit it.
+     */
     public override fun onEvent(application: ActiveApplication, event: ApplicationEvent) {
         checkThread()
         when (active) {
             case None -> active = Some(application)
-            case Some(val value) -> if (!(value === application))
-                throw IllegalStateException(Some("UI host belongs to another application"))
+            case Some(val value) ->
+                if (!(value === application))
+                    throw IllegalStateException(Some("UI host belongs to another application"))
         }
         when (proxy) {
             case None -> proxy = Some(application.proxy())
@@ -194,7 +235,7 @@ public class UiHost public constructor(
             nativeDepth += 1
             try {
                 when (event) {
-                    case Exiting -> menuBars.close()
+                    case Exiting -> integration?.close()
                     else -> {}
                 }
                 surfaces.onEvent(application, event)
@@ -208,20 +249,17 @@ public class UiHost public constructor(
         }
     }
     internal fun enqueue(root: UiUpdateRoot) {
-        if (closing || !root.isOpen)
-            return
+        if (closing || !root.isOpen) return
         if (!root.pendingEnqueued) {
             root.pendingEnqueued = true
             pending.add(root)
         }
-        if (!processing)
-            schedule()
+        if (!processing) schedule()
     }
     private fun schedule() {
-        if (queued || closing || pending.size == 0L)
-            return
-        val mailbox =
-            proxy ?: throw IllegalStateException(Some("UI updates require a running host"))
+        if (queued || closing || pending.size == 0L) return
+        val mailbox = proxy ?:
+            throw IllegalStateException(Some("UI updates require a running host"))
         queued = true
         if (!mailbox.post { _ -> callback { flush() } }) {
             queued = false
@@ -230,10 +268,12 @@ public class UiHost public constructor(
             }!!
         }
     }
+    internal fun dispatchRoot(root: UiRoot, action: () -> Unit): Boolean = callback {
+        root.surface.dispatch(action)
+    }
     private fun flush() {
         queued = false
-        if (closing)
-            return
+        if (closing) return
         processing = true
         val work = pending.toArray()
         pending.clear()
@@ -241,8 +281,7 @@ public class UiHost public constructor(
             root.pendingEnqueued = false
         try {
             for (root in work)
-                if (root.isOpen)
-                    root.dispatchUpdate()
+                if (root.isOpen) root.dispatchUpdate()
         } finally {
             processing = false
         }
@@ -254,8 +293,7 @@ public class UiHost public constructor(
         var failure: Throwable? = None
         try {
             result = Some(block())
-        }
-        catch (error: Throwable) {
+        } catch (error: Throwable) {
             failure = Some(error)
         }
         depth -= 1
@@ -263,55 +301,56 @@ public class UiHost public constructor(
             case Some(_) -> failure = cleanupUi(failure) { close() }
             case None -> {}
         }
-        if (depth == 0)
-            failure = cleanupUi(failure) { finishRetirement() }
+        if (depth == 0) failure = cleanupUi(failure) { finishRetirement() }
         throwUi(failure)
         return result!!
     }
     internal fun retire(root: UiRoot) {
-        if (nativeDepth > 0 || depth == 0)
-            root.closeSurface()
-        else
-            pendingRetirement = true
+        if (nativeDepth > 0 || depth == 0) root.closeSurface() else pendingRetirement = true
     }
     private fun finishRetirement() {
         if (closing) {
             surfaces.close()
             pendingRetirement = false
-        } else
-            if (pendingRetirement) {
-                pendingRetirement = false
-                var failure: Throwable? = None
-                for (root in roots.toArray())
-                    if (!root.isOpen)
-                        failure = cleanupUi(failure) { root.closeSurface() }
-                when (failure) {
-                    case Some(_) -> failure = cleanupUi(failure) { close() }
-                    case None -> {}
-                }
-                throwUi(failure)
+        } else if (pendingRetirement) {
+            pendingRetirement = false
+            var failure: Throwable? = None
+            for (root in roots.toArray())
+                if (!root.isOpen) failure = cleanupUi(failure) { root.closeSurface() }
+            when (failure) {
+                case Some(_) -> failure = cleanupUi(failure) { close() }
+                case None -> {}
             }
+            throwUi(failure)
+        }
     }
     internal fun detached(root: UiRoot) {
         removeRoot(roots, root)
         removePending(root)
-        menuBars.detached(root.window)
+        integration?.detached(root.window)
+        if (roots.size == 0L) releaseImages()
     }
     private fun removePending(root: UiUpdateRoot) {
-        for (index in 0L ..< pending.size)
+        for (index in 0L..<pending.size)
             if (pending[index] === root) {
                 pending.removeAt(index)
                 break
             }
         root.pendingEnqueued = false
     }
+    /**
+     * Releases this resource. Repeated calls after release have no effect.
+     *
+     * @throws IllegalStateException If the caller is not the resource's owning thread.
+     */
     public override fun close() {
         checkThread()
-        if (closing)
-            return
+        if (closing) return
         closing = true
-        var failure = cleanupUi(None) { menuBars.close() }
-        failure = cleanupUi(failure) { nativeEvents.close() }
+        var failure = cleanupUi(None) { releaseImages() }
+        failure = cleanupUi(failure) { integration?.close() }
+        failure = cleanupUi(failure) { windowEvents.close() }
+        failure = cleanupUi(failure) { frameEvents.close() }
         failure = cleanupUi(failure) { applicationRoot?.close() }
         failure = cleanupUi(failure) { hostShortcuts?.close() }
         hostShortcuts = None
@@ -338,27 +377,4 @@ private fun removeRoot(values: ArrayList<UiRoot>, root: UiRoot) {
         }
         index += 1L
     }
-}
-
-/** A single-window entry point with the same explicit root ownership as UiHost.use. */
-public fun <C: Component> runUiApplication(
-    title: String,
-    create: (ComponentScope) -> C,
-    fonts: FontCollection? = None
-) {
-    val application =
-        Application(applicationOptions { this.lastWindowPolicy = LastWindowPolicy.Exit })
-    UiHost(onRootError = { _, error -> throw error }) {
-        host,
-        active,
-        event -> when (event) {
-            case Resumed -> host.attach(
-                active.createWindow(windowAttributes { this.title = title }),
-                create,
-                fonts
-            )
-            case Window(val id, WindowEvent.CloseRequested) -> active.requestExit()
-            else -> {}
-        }
-    }.use { host -> application.run(host) }
 }

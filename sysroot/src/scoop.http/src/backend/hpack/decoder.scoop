@@ -1,0 +1,140 @@
+package scoop.http
+
+internal struct HpackDecoded(val fields: Array<HttpField>, val exceeded: Boolean)
+
+internal class HpackDecoder(maximum: UInt) : Closeable {
+    internal val table: HpackTable = HpackTable()
+    private var allowed: Long = maximum.toLong()
+    private val text: HttpByteStorage = HttpByteStorage()
+    private var position: Long = 0L
+    private var textLength: Long = 0L
+
+    internal fun setMaximum(value: UInt) {
+        allowed = value.toLong()
+    }
+
+    internal fun decode(
+        input: HttpByteStorage,
+        limits: HttpHeaderLimits = HttpHeaderLimits(),
+        emit: Boolean = true
+    ): HpackDecoded {
+        val output = ArrayList<HttpField>()
+        position = 0L
+        var sawField = false
+        var exceeded = false
+        var total = 0L
+        while (position < input.size) {
+            val first = input[position].toUByte().toInt()
+            if ((first and 224) != 32 && table.maximum > allowed)
+                throw HpackException("missing HPACK table reduction after SETTINGS ACK")
+            if ((first and 128) != 0) {
+                val index = integer(input, 7)
+                val field = indexed(index)
+                if (emit && !exceeded) {
+                    val size = field.name.size + field.value.size
+                    exceeded = size >
+                        limits.maxFieldBytes ||
+                        size >
+                        limits.maxBytes -
+                        total ||
+                        output.size >=
+                        limits.maxFields
+                    if (!exceeded) {
+                        output.add(field);
+                        total += size
+                    }
+                }
+                sawField = true
+            } else if ((first and 224) == 32) {
+                if (sawField) throw HpackException("HPACK table update after a field")
+                val size = integer(input, 5)
+                if (size > allowed) throw HpackException("HPACK table update exceeds SETTINGS")
+                table.resize(size)
+            } else {
+                val incremental = (first and 64) != 0
+                val never = !incremental && (first and 16) != 0
+                val index = integer(input, if (incremental) 6 else 4)
+                val deliver = emit && !exceeded && output.size < limits.maxFields
+                val capture = if (deliver) limits.maxFieldBytes else 0L
+                val tableCapture = if (incremental && table.maximum >= 32L)
+                    table.maximum - 32L
+                else
+                    0L
+                val name = if (index == 0L)
+                    string(input, if (capture > tableCapture) capture else tableCapture)
+                else
+                    indexed(index).name
+                val nameLength = if (index == 0L) textLength else name.size
+                val value = string(input, if (capture > tableCapture) capture else tableCapture)
+                val size = nameLength + textLength
+                val store = incremental && size <= table.maximum - 32L
+                if (emit && !exceeded)
+                    exceeded = !deliver ||
+                        size >
+                        limits.maxFieldBytes ||
+                        size >
+                        limits.maxBytes -
+                        total
+                if (store || (deliver && !exceeded)) {
+                    val field = HttpField(name, value, never)
+                    if (store) table.add(field)
+                    if (deliver && !exceeded) {
+                        output.add(field);
+                        total += size
+                    }
+                } else if (incremental) table.clear()
+                sawField = true
+            }
+        }
+        return HpackDecoded(if (exceeded) [] else output.toArray(), exceeded)
+    }
+
+    private fun indexed(index: Long): HttpField {
+        if (index <= 0L) throw HpackException("invalid zero HPACK index")
+        return if (index <= hpackStaticTable.size)
+            hpackStaticTable[index - 1L]
+        else
+            table.get(index - hpackStaticTable.size)
+    }
+
+    private fun integer(input: HttpByteStorage, prefix: Int): Long {
+        if (position >= input.size) throw HpackException("truncated HPACK integer")
+        val mask = (1 shl prefix.toLong()) - 1
+        var value = (input[position].toUByte().toInt() and mask).toLong()
+        position += 1L
+        if (value < mask.toLong()) return value
+        var shift = 0L
+        while (true) {
+            if (position >= input.size) throw HpackException("truncated HPACK integer")
+            val byte = input[position].toUByte().toLong()
+            val part = byte and 127L
+            if (shift >= 63L || part > ((Long.MAX_VALUE - value) shr shift))
+                throw HpackException("HPACK integer overflow")
+            value += part shl shift;
+            position += 1L
+            if ((byte and 128L) == 0L) return value
+            shift += 7L
+        }
+    }
+
+    private fun string(input: HttpByteStorage, capture: Long): Array<Byte> {
+        if (position >= input.size) throw HpackException("truncated HPACK string")
+        val huffman = (input[position].toUByte().toInt() and 128) != 0
+        val length = integer(input, 7)
+        if (length > input.size - position) throw HpackException("truncated HPACK string")
+        val offset = position;
+        position += length
+        if (!huffman) {
+            textLength = length
+            return if (length <= capture) input.snapshot(offset, length) else []
+        }
+        hpackDecodeHuffman(input, offset, length, text)
+        textLength = text.size
+        return if (text.size <= capture) text.snapshot() else []
+    }
+
+    public override fun close() {
+        table.clear();
+        text.close()
+    }
+}

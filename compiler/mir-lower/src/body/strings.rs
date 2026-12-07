@@ -11,7 +11,7 @@ impl BodyLowerer<'_> {
         use mir::StringCopyOperation as Copy;
         let operation = match (kind, args) {
             (S::AllocateZeroed, [length]) => Copy::Zeroed(self.lower_expr(length)),
-            (S::CopyUtf8Unchecked, [pointer, length]) => Copy::Utf8 {
+            (S::CopyUtf8Unchecked | S::ByteArrayFromRaw, [pointer, length]) => Copy::Utf8 {
                 pointer: self.lower_expr(pointer),
                 length: self.lower_expr(length),
             },
@@ -22,10 +22,12 @@ impl BodyLowerer<'_> {
             },
             (S::FromBytes, [bytes]) => Copy::FromBytes(self.lower_expr(bytes)),
             (S::ToBytes | S::ToMutableBytes, [string]) => Copy::ToBytes(self.lower_expr(string)),
-            (S::FromBytePrefixUnchecked, [array, length]) => Copy::FromBytePrefix {
-                array: self.lower_expr(array),
-                length: self.lower_expr(length),
-            },
+            (S::FromBytePrefixUnchecked | S::ByteArrayFromPrefix, [array, length]) => {
+                Copy::FromBytePrefix {
+                    array: self.lower_expr(array),
+                    length: self.lower_expr(length),
+                }
+            }
             (S::CopyToBytesUnchecked, [string, target, start]) => Copy::StringIntoBytes {
                 string: self.lower_expr(string),
                 target: self.lower_expr(target),
@@ -35,6 +37,17 @@ impl BodyLowerer<'_> {
                 source: self.lower_expr(source),
                 target: self.lower_expr(target),
                 length: self.lower_expr(length),
+            },
+            (
+                S::CopyByteRange | S::MoveByteRange,
+                [source, source_offset, target, target_offset, length],
+            ) => Copy::ByteRangeIntoBytes {
+                source: self.lower_expr(source),
+                source_offset: self.lower_expr(source_offset),
+                target: self.lower_expr(target),
+                target_offset: self.lower_expr(target_offset),
+                length: self.lower_expr(length),
+                overlapping: kind == S::MoveByteRange,
             },
             (S::CopyRawBytesUnchecked, [pointer, length, target, start]) => Copy::RawIntoBytes {
                 pointer: self.lower_expr(pointer),

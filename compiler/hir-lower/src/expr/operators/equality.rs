@@ -27,12 +27,6 @@ impl Lowerer {
         if self.types_equal(lhs.ty, rhs.ty) {
             match self.derived_equality_candidate(lhs.ty, span) {
                 Ok(Some(crate::derived::DerivedEqualityCandidate::Imported(target))) => {
-                    if self.requires_unsafe_use(lhs.ty) {
-                        self.require_unsafe_operation(
-                            span,
-                            "calling an unsafe dependency function",
-                        );
-                    }
                     let call = self.imported_equality_call(target, lhs, rhs, span);
                     return Some(if negate {
                         hir::Expr {
@@ -177,6 +171,7 @@ impl Lowerer {
         if let Some(reason) = derivation_failure {
             let found = self.type_name(lhs.ty);
             self.error(
+                scoop_source::DiagnosticCode::E1316,
                 span,
                 format!("cannot derive `equals` for `{found}`: {reason}"),
             );
@@ -185,6 +180,7 @@ impl Lowerer {
 
         let found = self.type_name(lhs.ty);
         self.error(
+            scoop_source::DiagnosticCode::E0711,
             span,
             format!("type `{found}` has no applicable member operator `equals` for `{symbol}`"),
         );

@@ -23,6 +23,7 @@ pub(super) fn add_length_getter(class: &mut ast::ClassDecl, intrinsic: &str) {
     class
         .members
         .push(ast::ClassMember::StoredProperty(ast::PropertyDecl {
+            inline_hint: false,
             context_parameters: Vec::new(),
             annotations: Vec::new(),
             visibility: ast::VisibilitySyntax::Omitted,
@@ -36,6 +37,7 @@ pub(super) fn add_length_getter(class: &mut ast::ClassDecl, intrinsic: &str) {
             ty: Some(ty_named("Long")),
             body: ast::PropertyBodySyntax::Computed(ast::AccessorSyntax {
                 getter: Some(ast::GetterDecl {
+                    inline_hint: false,
                     annotations: Vec::new(),
                     body: ast::AccessorBodySyntax::Expr(Box::new(method_call(
                         this_expr(),

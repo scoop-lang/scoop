@@ -1,3 +1,4 @@
+use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -11,6 +12,8 @@ use scoop_linker::ArtifactLinkRequest;
     about = "Link Scoop artifacts into an executable or native-app shared library"
 )]
 struct Cli {
+    #[command(flatten)]
+    deployment: scoop_toolchain::AppleDeploymentOptions,
     /// Link a runtime that allows GC stress to be controlled by environment variables.
     #[arg(long)]
     enable_gc_stress: bool,
@@ -32,7 +35,7 @@ struct Cli {
     cc: Option<PathBuf>,
     #[arg(long)]
     cxx: Option<PathBuf>,
-    /// Darwin LLD or Windows linker executable.
+    /// Darwin/HMOS LLD or Windows linker executable.
     #[arg(long)]
     linker: Option<PathBuf>,
     #[arg(long)]
@@ -42,6 +45,9 @@ struct Cli {
     sysroot: Option<PathBuf>,
     #[arg(long)]
     unwind_prefix: Option<PathBuf>,
+    /// Swift toolchain root used for required runtime and compatibility libraries.
+    #[arg(long)]
+    swift_toolchain: Option<PathBuf>,
     #[arg(long, value_enum)]
     link_mode: Option<LinkMode>,
     /// Darwin native-app install name.
@@ -76,16 +82,41 @@ enum LinkMode {
 }
 
 fn main() -> ExitCode {
-    let cli = Cli::parse();
+    let status = run().unwrap_or_else(|error| {
+        let _ = writeln!(
+            io::stderr(),
+            "error[E2204]: cannot write linker output: {error}"
+        );
+        ExitCode::FAILURE
+    });
+    scoop_process::finish_interruption();
+    status
+}
+
+fn run() -> io::Result<ExitCode> {
+    let cli = match Cli::try_parse() {
+        Ok(cli) => cli,
+        Err(error) => {
+            if error.use_stderr() {
+                write!(io::stderr(), "error[E2001]: {error}")?;
+                return Ok(ExitCode::from(2));
+            }
+            write!(io::stdout().lock(), "{error}")?;
+            return Ok(ExitCode::SUCCESS);
+        }
+    };
     if let Err(error) = scoop_process::initialize() {
-        eprintln!("cannot initialize process signal handling: {error}");
-        return ExitCode::FAILURE;
+        writeln!(
+            io::stderr(),
+            "error[E2204]: cannot initialize process signal handling: {error}"
+        )?;
+        return Ok(ExitCode::FAILURE);
     }
     let cache_dir = match scoop_toolchain::configured_cache_root(cli.cache_dir) {
         Ok(path) => path,
         Err(error) => {
-            eprintln!("scoop-link: {error}");
-            return ExitCode::FAILURE;
+            writeln!(io::stderr(), "error[{}]: {error}", error.code())?;
+            return Ok(ExitCode::FAILURE);
         }
     };
     let request = ArtifactLinkRequest {
@@ -99,6 +130,7 @@ fn main() -> ExitCode {
         c_toolchain: scoop_toolchain::CToolchainOptions {
             sysroot: cli.sysroot.clone(),
             compiler: cli.cc,
+            deployment: cli.deployment,
             cxx_compiler: cli.cxx,
             native_sysroot: cli.native_sysroot,
         },
@@ -111,6 +143,7 @@ fn main() -> ExitCode {
             soname: cli.soname,
             enable_stack_trace: cli.enable_stack_trace,
             unwind_prefix: cli.unwind_prefix,
+            swift_toolchain: cli.swift_toolchain,
             mode: cli.link_mode.map(|mode| match mode {
                 LinkMode::Static => scoop_toolchain::LinkMode::Static,
                 LinkMode::Dynamic => scoop_toolchain::LinkMode::Dynamic,
@@ -122,17 +155,17 @@ fn main() -> ExitCode {
     };
     let result = match request.link() {
         Ok(output) => {
+            let mut stdout = io::stdout().lock();
             if cli.dump_plan {
-                print!("{}", output.plan_dump);
+                write!(stdout, "{}", output.plan_dump)?;
             }
-            println!("link-plan {}", output.fingerprint);
+            writeln!(stdout, "link-plan {}", output.fingerprint)?;
             ExitCode::SUCCESS
         }
         Err(error) => {
-            eprintln!("scoop-link: {error}");
+            writeln!(io::stderr(), "error[{}]: {error}", error.code())?;
             ExitCode::FAILURE
         }
     };
-    scoop_process::finish_interruption();
-    result
+    Ok(result)
 }

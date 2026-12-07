@@ -9,24 +9,30 @@ public class HttpContentRange private constructor(
      * The satisfied inclusive byte interval, or None for an unsatisfied range.
      */
     public val range: HttpResolvedRange?,
-        /**
+    /**
          * The complete representation length when known.
          */
-        public val completeLength: Long?,
+    public val completeLength: Long?,
     /**
      * The original parsed field-value bytes, or None for a programmatically constructed value.
      */
     public val originalValue: Array<Byte>?
 ) : ToString {
     public constructor(range: HttpResolvedRange, completeLength: Long? = None)
-        : this(Some(range), checkedContentLength(range, completeLength), None) {}
+    : this(Some(range), checkedContentLength(range, completeLength), None) {}
 
     /**
      * Formats the structured value as HTTP field text.
      */
     public override fun toString(): String {
-        val part = when (range) { case Some(val value) -> value.toString(); case None -> "*" }
-        val length = when (completeLength) { case Some(val value) -> value.toString(); case None -> "*" }
+        val part = when (range) {
+            case Some(val value) -> value.toString();
+            case None -> "*"
+        }
+        val length = when (completeLength) {
+            case Some(val value) -> value.toString();
+            case None -> "*"
+        }
         return "bytes " + part + "/" + length
     }
     /**
@@ -44,14 +50,20 @@ public class HttpContentRange private constructor(
     public companion object {
         /**
          * Constructs an unsatisfied bytes range with the known complete length.
+         *
+         * @throws IllegalArgumentException If representation length is negative.
          */
         public fun unsatisfied(completeLength: Long): HttpContentRange {
-            if (completeLength < 0L) throw IllegalArgumentException(Some("negative representation length"))
+            if (completeLength < 0L)
+                throw IllegalArgumentException(Some("negative representation length"))
             return HttpContentRange(None, Some(completeLength), None)
         }
 
         /**
          * Parses the complete field value, throwing HttpFieldParseException for malformed syntax.
+         *
+         * @throws scoop.http.HttpFieldParseException If the value does not match this HTTP field's
+         *   syntax.
          */
         public fun parse(value: List<Byte>): HttpContentRange {
             val reader = HttpFieldReader("Content-Range", value)
@@ -65,21 +77,34 @@ public class HttpContentRange private constructor(
                 reader.expect(45)
                 val offset = reader.position
                 val last = reader.decimal()
-                try { Some(HttpResolvedRange(first, last)) }
-                catch (_: IllegalArgumentException) { reader.failAt(offset, "invalid or unrepresentable byte interval") }
+                try {
+                    Some(HttpResolvedRange(first, last))
+                } catch (_: IllegalArgumentException) {
+                    reader.failAt(offset, "invalid or unrepresentable byte interval")
+                }
             }
             reader.expect(47)
             val lengthOffset = reader.position
             val length: Long? = if (reader.peek() == 42) {
                 reader.position += 1L
                 None
-            } else Some(reader.decimal())
+            } else
+                Some(reader.decimal())
             when (range) {
-                case None -> if (length == None) reader.failAt(lengthOffset, "unsatisfied range needs a known length")
-                case Some(val value) -> when (length) {
-                    case Some(val total) -> if (total <= value.last) reader.failAt(lengthOffset, "complete length does not exceed range endpoint")
-                    case None -> {}
-                }
+                case None ->
+                    if (length == None)
+                        reader.failAt(lengthOffset, "unsatisfied range needs a known length")
+                case Some(val value) ->
+                    when (length) {
+                        case Some(val total) ->
+                            if (total <= value.last)
+                                reader
+                                    .failAt(
+                                        lengthOffset,
+                                        "complete length does not exceed range endpoint"
+                                    )
+                        case None -> {}
+                    }
             }
             reader.skipOws()
             if (!reader.ended) reader.fail("unexpected text after Content-Range")
@@ -87,6 +112,9 @@ public class HttpContentRange private constructor(
         }
         /**
          * Parses the complete field value, throwing HttpFieldParseException for malformed syntax.
+         *
+         * @throws scoop.http.HttpFieldParseException If the value does not match this HTTP field's
+         *   syntax.
          */
         public fun parse(value: String): HttpContentRange = parse(value.toByteArray())
         /**
@@ -94,8 +122,11 @@ public class HttpContentRange private constructor(
          * unrelated failures.
          */
         public fun parseOrNone(value: List<Byte>): HttpContentRange? {
-            try { return Some(parse(value)) }
-            catch (_: HttpFieldParseException) { return None }
+            try {
+                return Some(parse(value))
+            } catch (_: HttpFieldParseException) {
+                return None
+            }
         }
         /**
          * Parses the complete value, returning None for HttpFieldParseException while propagating
@@ -107,7 +138,11 @@ public class HttpContentRange private constructor(
 
 private fun checkedContentLength(range: HttpResolvedRange, length: Long?): Long? {
     when (length) {
-        case Some(val total) -> if (total <= range.last) throw IllegalArgumentException(Some("complete length does not exceed range endpoint"))
+        case Some(val total) ->
+            if (total <= range.last)
+                throw IllegalArgumentException(
+                    Some("complete length does not exceed range endpoint")
+                )
         case None -> {}
     }
     return length

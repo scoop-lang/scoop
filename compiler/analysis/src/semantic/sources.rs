@@ -34,10 +34,10 @@ pub(super) fn complete(
             .parse()
             .map_err(|error| Error::Declarations(DeclarationAnalysisError::SourceLength(*error)))?;
         let Some(syntax) = parsed.ast() else {
-            diagnostics.extend(parsed.diagnostics().iter().cloned().map(|mut diagnostic| {
-                diagnostic.resolve_sources(std::slice::from_ref(&file.identity));
-                diagnostic
-            }));
+            diagnostics.extend(scoop_source::bind_diagnostics(
+                parsed.diagnostics().iter().cloned(),
+                std::slice::from_ref(&file.identity),
+            ));
             continue;
         };
         sources.push(
@@ -46,7 +46,7 @@ pub(super) fn complete(
         );
         texts.push(ast::CurrentSourceText::new(
             file.identity.clone(),
-            source.text.as_str().to_owned(),
+            source.text.clone(),
         ));
         contexts.push(ast::CurrentSourceDiagnosticContext::new(
             file.identity.clone(),
@@ -63,9 +63,9 @@ pub(super) fn complete(
         });
     }
     if cone.sources.is_empty() {
-        diagnostics.push(ast::Diagnostic::without_span(
+        diagnostics.push(ast::SourceDiagnostic::without_location(
+            scoop_source::DiagnosticCode::E2004,
             ast::DiagnosticSeverity::Error,
-            0,
             "no source files to compile",
         ));
     }

@@ -7,7 +7,7 @@ import scoop.window.*
 
 @Test
 private class UiCompositionTest {
-    @Test
+    @Test(useProcess = true)
     fun `hidden roots reconcile state props bindings and keys without waiting for a frame`() {
         val store = CompositionStore()
         val probe = CompositionProbe(store)
@@ -61,7 +61,7 @@ internal class CompositionProbe(val store: CompositionStore) {
         when (event) {
             case Resumed -> {
                 application.setControlFlow(
-                    ControlFlow.WaitUntil(MonotonicTimeSource.markNow() + Duration.seconds(10L))
+                    ControlFlow.WaitUntil(MonotonicTimeSource.now() + Duration.seconds(10L))
                 )
                 first =
                     host.attach(

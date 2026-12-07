@@ -2,81 +2,61 @@ package scoop.window
 
 import scoop.collections.sortedBy
 import scoop.platform.time.MonotonicTimeSource
-import scoop.time.TimeMark
+import scoop.platform.time.MonotonicInstant
 
 internal class DeadlineDelivery(
     val deadline: WindowDeadline,
     val revision: ULong,
-    val time: TimeMark
+    val time: MonotonicInstant
 ) {
     fun deliver() {
         deadline.deliver(revision)
     }
 }
 
-internal fun checkDeadlineTime(time: TimeMark) {
-    requireWindow(
-        time.source === MonotonicTimeSource,
-        "window deadline requires MonotonicTimeSource"
-    )
-}
-
-internal fun ApplicationOwner.takeDeadlines(now: TimeMark): Array<DeadlineDelivery> {
+internal fun ApplicationOwner.takeDeadlines(now: MonotonicInstant): Array<DeadlineDelivery> {
     val ready = ArrayList<DeadlineDelivery>()
     for (deadline in deadlines) {
         when (deadline.scheduled) {
-            case Some(val time) -> if (time <= now) {
-                ready.add(DeadlineDelivery(deadline, deadline.revision, time))
-                deadline.scheduled = None
-            }
+            case Some(val time) ->
+                if (time <= now) {
+                    ready.add(DeadlineDelivery(deadline, deadline.revision, time))
+                    deadline.scheduled = None
+                }
             case None -> {}
         }
     }
-    return ready.sortedBy<DeadlineDelivery, TimeMark> { item -> item.time }.toArray()
+    return ready.sortedBy<DeadlineDelivery, MonotonicInstant> { item -> item.time }.toArray()
 }
 
-internal fun ApplicationOwner.consumeFlowDeadline(now: TimeMark): Boolean =
-    when (flow) {
-        case WaitUntil(val time) -> if (time <= now) {
-            flow = ControlFlow.Wait
-            true
-        } else
-            false
-        else -> false
-    }
-
-internal fun ApplicationOwner.refreshDeadline(force: Boolean = false) {
+internal fun ApplicationOwner.refreshWindowDeadlines(policy: MonotonicInstant?, force: Boolean) {
     val pointer = native ?: return
-    var next: TimeMark? = None
+    var next: MonotonicInstant? = if (exiting) None else policy
     if (!exiting) {
-        when (flow) {
-            case WaitUntil(val time) -> next = Some(time)
-            else -> {}
-        }
         for (deadline in deadlines) {
             when (deadline.scheduled) {
-                case Some(val time) -> if (next == None || time < next!!)
-                    next = Some(time)
+                case Some(val time) -> if (next == None || time < next!!) next = Some(time)
                 case None -> {}
             }
         }
     }
-    if (!force && next == armedDeadline)
-        return
-    armedDeadline = next
-    val seconds =
-        when (next) {
-            case None -> -1.0
-            case Some(val time) -> {
-                val remaining = time - MonotonicTimeSource.markNow()
-                if (remaining.floorSeconds < 0L)
-                    0.0
-                else
-                    remaining.floorSeconds.toDouble() +
-                        remaining.nanosecondsOfSecond.toDouble() /
-                        1000000000.0
+    if (!force && next == armedDeadline) return
+    val seconds = when (next) {
+        case None -> -1.0
+
+        case Some(val time) -> {
+            val now = MonotonicTimeSource.now()
+            if (time <= now)
+                0.0
+            else {
+                val remaining = time - now
+                remaining.floorSeconds.toDouble() +
+                    remaining.nanosecondsOfSecond.toDouble() /
+                    1000000000.0
             }
         }
+    }
+    armedDeadline = next
     @Unsafe
     {
         nativeApplicationDeadline(pointer, seconds)

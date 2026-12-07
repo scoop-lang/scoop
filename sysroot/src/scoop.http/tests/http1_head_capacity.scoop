@@ -1,0 +1,54 @@
+package scoop.http
+
+import scoop.test.*
+
+@Test
+private class Http1HeadCapacityTests {
+    @Test
+    fun requestAndResponseHeadsKeepEveryByteAcrossTheReservationBoundary() {
+        val method = "GET".toByteArray()
+        for (size in [127L, 128L, 129L, 1024L]) {
+            val requestPrefix = "GET / HTTP/1.1\r\nX: "
+            val responsePrefix = "HTTP/1.1 204 \r\nX: "
+            val end = "\r\n\r\n"
+            val requestValue = Array<Byte>(size - requestPrefix.byteLength - end.byteLength) { _ ->
+                120.toByte()
+            }
+            val responseValue = Array<Byte>(size - responsePrefix.byteLength - end.byteLength) {
+                _
+                ->
+                121.toByte()
+            }
+            val request = HttpRequestHead(
+                HttpVersion.Http11,
+                method,
+                HttpRequestTarget.Http1("/".toByteArray()),
+                [HttpField("X".toByteArray(), requestValue)]
+            )
+            val response = HttpResponseHead(
+                HttpVersion.Http11,
+                204U,
+                fields = [HttpField("X".toByteArray(), responseValue)]
+            )
+            Http1Encoder(HttpRole.Client)
+                .use { encoder ->
+                    assertEquals(
+                        requestPrefix + String.fromUtf8(requestValue) + end,
+                        String.fromUtf8(encoder.beginRequest(request))
+                    )
+                    assertEquals(0L, encoder.finish().size)
+                }
+            Http1Encoder(HttpRole.Server)
+                .use { encoder ->
+                    val wire = encoder.beginResponse(response, method)
+                    assertEquals(
+                        responsePrefix + String.fromUtf8(responseValue) + end,
+                        String.fromUtf8(wire)
+                    )
+                    encoder.finish()
+                    assertSame(wire, encoder.beginResponse(response, method))
+                    encoder.finish()
+                }
+        }
+    }
+}

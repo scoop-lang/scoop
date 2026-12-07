@@ -35,6 +35,7 @@ fn if_else_becomes_basic_blocks() {
         entry,
         Vec::new(),
         mir::Terminator::Branch {
+            weights: None,
             cond: mir::Expr::bool(true),
             then_block,
             else_block,
@@ -99,7 +100,6 @@ fn if_else_becomes_basic_blocks() {
         poll gateway managed-void-target1 sp<managed-poll:0> live=[]
         call managed-direct-target0 sp<managed-call:0> live=[] t3 = sig=direct0 (ptr<metadata>) -> ptr<managed> runtime @scoop_rt_context_ensure_root(td10)
         invoke managed-void-target0 sp<managed-invoke:0> roots=[] sig=void0 () local-fn0() normal @success unwind @failure
-        br @success
       block success
         raw_store param2 integer<Int>(0x00000000) align 4
         ret integer<UInt>(0x00000000)
@@ -118,7 +118,7 @@ fn if_else_becomes_basic_blocks() {
       td td7 UInt @scoop$1$td$cd33e50d4bee20d1122a80e678258fafccbdcf60a258a56f92d698b61932d841 type-id=18175881444594673019 shape=BoxedValue minimum-size=24 align=8 parent=none vtable=[] itables=[]
       td td8 UInt8 @scoop$1$td$e9b2707b5c4d75570191bbd4adbfff0c67aeef329cffb1987b73a4d7e813681e type-id=16653769684987306371 shape=BoxedValue minimum-size=24 align=8 parent=none vtable=[] itables=[]
       td td9 Long @scoop$1$td$ecd8b585ebc7fc3d76d9765f2fe1d8dec433276d11f6de158399c5b02e14f55c type-id=3262026339401001817 shape=BoxedValue minimum-size=24 align=8 parent=none vtable=[] itables=[]
-      td td10 task-context @scoop$1$td$db9fdace23f2040d3622172122120f4e46c6786180d6495caf23e609df021eac type-id=11462109518987149384 shape=FixedObject minimum-size=24 align=8 parent=none vtable=[] itables=[]
+      td td10 task-context @scoop$1$td$db9fdace23f2040d3622172122120f4e46c6786180d6495caf23e609df021eac type-id=11462109518987149384 shape=FixedObject minimum-size=32 align=8 parent=none vtable=[] itables=[]
       layout String size=24 align=8 refs=[]
       layout Int8 size=1 align=1 refs=[]
       layout Int16 size=2 align=2 refs=[]
@@ -130,7 +130,7 @@ fn if_else_becomes_basic_blocks() {
       layout ULong size=8 align=8 refs=[]
       layout Boolean size=1 align=1 refs=[]
       layout task-context value size=8 align=8 refs=[0]
-      layout task-context size=24 align=8 refs=[16]
+      layout task-context size=32 align=8 refs=[16, 24]
       layout String value size=8 align=8 refs=[0]
       output executable @scoop$1$cb$a59ba8328a87a3c09df1111305261ccbca23796630e0ce6dea24e3ae106f48ca
     "#);
@@ -159,6 +159,7 @@ fn while_becomes_basic_blocks() {
         cond,
         Vec::new(),
         mir::Terminator::Branch {
+            weights: None,
             cond: integer_compare_expr(
                 mir::IntegerKind::SIGNED_32,
                 mir::IntegerComparisonOperator::LessThan,
@@ -214,11 +215,10 @@ fn while_becomes_basic_blocks() {
       fun @scoop$1$cb$a59ba8328a87a3c09df1111305261ccbca23796630e0ce6dea24e3ae106f48ca() -> void
         local %0 n: i32
       block entry
-        poll managed-void-target0 sp<managed-poll:0> live=[]
         store integer<Int>(0x00000000) -> local0
         br @while.cond.1
       block while.cond.1
-        poll managed-void-target0 sp<managed-poll:1> live=[]
+        poll managed-void-target0 sp<managed-poll:0> live=[]
         t0 = integer_compare_Less<Int> local0, integer<Int>(0x00000003) : i1
         cbr t0 then @while.body.2 else @while.exit.3
       block while.body.2
@@ -232,7 +232,6 @@ fn while_becomes_basic_blocks() {
         poll gateway managed-void-target1 sp<managed-poll:0> live=[]
         call managed-direct-target0 sp<managed-call:0> live=[] t3 = sig=direct0 (ptr<metadata>) -> ptr<managed> runtime @scoop_rt_context_ensure_root(td10)
         invoke managed-void-target0 sp<managed-invoke:0> roots=[] sig=void0 () local-fn0() normal @success unwind @failure
-        br @success
       block success
         raw_store param2 integer<Int>(0x00000000) align 4
         ret integer<UInt>(0x00000000)
@@ -251,7 +250,7 @@ fn while_becomes_basic_blocks() {
       td td7 UInt @scoop$1$td$cd33e50d4bee20d1122a80e678258fafccbdcf60a258a56f92d698b61932d841 type-id=18175881444594673019 shape=BoxedValue minimum-size=24 align=8 parent=none vtable=[] itables=[]
       td td8 UInt8 @scoop$1$td$e9b2707b5c4d75570191bbd4adbfff0c67aeef329cffb1987b73a4d7e813681e type-id=16653769684987306371 shape=BoxedValue minimum-size=24 align=8 parent=none vtable=[] itables=[]
       td td9 Long @scoop$1$td$ecd8b585ebc7fc3d76d9765f2fe1d8dec433276d11f6de158399c5b02e14f55c type-id=3262026339401001817 shape=BoxedValue minimum-size=24 align=8 parent=none vtable=[] itables=[]
-      td td10 task-context @scoop$1$td$db9fdace23f2040d3622172122120f4e46c6786180d6495caf23e609df021eac type-id=11462109518987149384 shape=FixedObject minimum-size=24 align=8 parent=none vtable=[] itables=[]
+      td td10 task-context @scoop$1$td$db9fdace23f2040d3622172122120f4e46c6786180d6495caf23e609df021eac type-id=11462109518987149384 shape=FixedObject minimum-size=32 align=8 parent=none vtable=[] itables=[]
       layout String size=24 align=8 refs=[]
       layout Int8 size=1 align=1 refs=[]
       layout Int16 size=2 align=2 refs=[]
@@ -263,7 +262,7 @@ fn while_becomes_basic_blocks() {
       layout ULong size=8 align=8 refs=[]
       layout Boolean size=1 align=1 refs=[]
       layout task-context value size=8 align=8 refs=[0]
-      layout task-context size=24 align=8 refs=[16]
+      layout task-context size=32 align=8 refs=[16, 24]
       layout String value size=8 align=8 refs=[0]
       output executable @scoop$1$cb$a59ba8328a87a3c09df1111305261ccbca23796630e0ce6dea24e3ae106f48ca
     "#);
@@ -299,6 +298,7 @@ fn and_short_circuits_through_blocks() {
         entry,
         vec![call_value(lhs, string_eq(s0, s1))],
         mir::Terminator::Branch {
+            weights: None,
             cond: local_expr(lhs, mir::Type::Boolean),
             then_block: rhs_block,
             else_block: short_block,
@@ -377,7 +377,6 @@ fn and_short_circuits_through_blocks() {
         poll gateway managed-void-target1 sp<managed-poll:0> live=[]
         call managed-direct-target0 sp<managed-call:0> live=[] t3 = sig=direct0 (ptr<metadata>) -> ptr<managed> runtime @scoop_rt_context_ensure_root(td10)
         invoke managed-void-target0 sp<managed-invoke:0> roots=[] sig=void0 () local-fn0() normal @success unwind @failure
-        br @success
       block success
         raw_store param2 integer<Int>(0x00000000) align 4
         ret integer<UInt>(0x00000000)
@@ -396,7 +395,7 @@ fn and_short_circuits_through_blocks() {
       td td7 UInt @scoop$1$td$cd33e50d4bee20d1122a80e678258fafccbdcf60a258a56f92d698b61932d841 type-id=18175881444594673019 shape=BoxedValue minimum-size=24 align=8 parent=none vtable=[] itables=[]
       td td8 UInt8 @scoop$1$td$e9b2707b5c4d75570191bbd4adbfff0c67aeef329cffb1987b73a4d7e813681e type-id=16653769684987306371 shape=BoxedValue minimum-size=24 align=8 parent=none vtable=[] itables=[]
       td td9 Long @scoop$1$td$ecd8b585ebc7fc3d76d9765f2fe1d8dec433276d11f6de158399c5b02e14f55c type-id=3262026339401001817 shape=BoxedValue minimum-size=24 align=8 parent=none vtable=[] itables=[]
-      td td10 task-context @scoop$1$td$db9fdace23f2040d3622172122120f4e46c6786180d6495caf23e609df021eac type-id=11462109518987149384 shape=FixedObject minimum-size=24 align=8 parent=none vtable=[] itables=[]
+      td td10 task-context @scoop$1$td$db9fdace23f2040d3622172122120f4e46c6786180d6495caf23e609df021eac type-id=11462109518987149384 shape=FixedObject minimum-size=32 align=8 parent=none vtable=[] itables=[]
       layout String size=24 align=8 refs=[]
       layout Int8 size=1 align=1 refs=[]
       layout Int16 size=2 align=2 refs=[]
@@ -408,7 +407,7 @@ fn and_short_circuits_through_blocks() {
       layout ULong size=8 align=8 refs=[]
       layout Boolean size=1 align=1 refs=[]
       layout task-context value size=8 align=8 refs=[0]
-      layout task-context size=24 align=8 refs=[16]
+      layout task-context size=32 align=8 refs=[16, 24]
       layout String value size=8 align=8 refs=[0]
       output executable @scoop$1$cb$a59ba8328a87a3c09df1111305261ccbca23796630e0ce6dea24e3ae106f48ca
     "#);
@@ -435,6 +434,7 @@ fn or_short_circuits_through_blocks() {
             val_decl(y, mir::Expr::bool(false)),
         ],
         mir::Terminator::Branch {
+            weights: None,
             cond: local_expr(x, mir::Type::Boolean),
             then_block: short,
             else_block: rhs,
@@ -499,7 +499,6 @@ fn or_short_circuits_through_blocks() {
         poll gateway managed-void-target1 sp<managed-poll:0> live=[]
         call managed-direct-target0 sp<managed-call:0> live=[] t3 = sig=direct0 (ptr<metadata>) -> ptr<managed> runtime @scoop_rt_context_ensure_root(td10)
         invoke managed-void-target0 sp<managed-invoke:0> roots=[] sig=void0 () local-fn0() normal @success unwind @failure
-        br @success
       block success
         raw_store param2 integer<Int>(0x00000000) align 4
         ret integer<UInt>(0x00000000)
@@ -518,7 +517,7 @@ fn or_short_circuits_through_blocks() {
       td td7 UInt @scoop$1$td$cd33e50d4bee20d1122a80e678258fafccbdcf60a258a56f92d698b61932d841 type-id=18175881444594673019 shape=BoxedValue minimum-size=24 align=8 parent=none vtable=[] itables=[]
       td td8 UInt8 @scoop$1$td$e9b2707b5c4d75570191bbd4adbfff0c67aeef329cffb1987b73a4d7e813681e type-id=16653769684987306371 shape=BoxedValue minimum-size=24 align=8 parent=none vtable=[] itables=[]
       td td9 Long @scoop$1$td$ecd8b585ebc7fc3d76d9765f2fe1d8dec433276d11f6de158399c5b02e14f55c type-id=3262026339401001817 shape=BoxedValue minimum-size=24 align=8 parent=none vtable=[] itables=[]
-      td td10 task-context @scoop$1$td$db9fdace23f2040d3622172122120f4e46c6786180d6495caf23e609df021eac type-id=11462109518987149384 shape=FixedObject minimum-size=24 align=8 parent=none vtable=[] itables=[]
+      td td10 task-context @scoop$1$td$db9fdace23f2040d3622172122120f4e46c6786180d6495caf23e609df021eac type-id=11462109518987149384 shape=FixedObject minimum-size=32 align=8 parent=none vtable=[] itables=[]
       layout String size=24 align=8 refs=[]
       layout Int8 size=1 align=1 refs=[]
       layout Int16 size=2 align=2 refs=[]
@@ -530,7 +529,7 @@ fn or_short_circuits_through_blocks() {
       layout ULong size=8 align=8 refs=[]
       layout Boolean size=1 align=1 refs=[]
       layout task-context value size=8 align=8 refs=[0]
-      layout task-context size=24 align=8 refs=[16]
+      layout task-context size=32 align=8 refs=[16, 24]
       layout String value size=8 align=8 refs=[0]
       output executable @scoop$1$cb$a59ba8328a87a3c09df1111305261ccbca23796630e0ce6dea24e3ae106f48ca
     "#);
@@ -567,6 +566,7 @@ fn explicit_loop_header_poll_survives_coroutine_like_multi_entry_cfg_and_pruning
         dispatch,
         Vec::new(),
         mir::Terminator::Branch {
+            weights: None,
             cond: local_expr(choice, mir::Type::Boolean),
             then_block: header,
             else_block: resume,
@@ -599,6 +599,7 @@ fn explicit_loop_header_poll_survives_coroutine_like_multi_entry_cfg_and_pruning
         post,
         Vec::new(),
         mir::Terminator::Branch {
+            weights: None,
             cond: local_expr(choice, mir::Type::Boolean),
             then_block: header,
             else_block: exit,
@@ -673,6 +674,7 @@ fn loop_header_poll_carries_live_managed_root() {
         header,
         Vec::new(),
         mir::Terminator::Branch {
+            weights: None,
             cond: local_expr(keep_looping, mir::Type::Boolean),
             then_block: body,
             else_block: exit,
@@ -712,6 +714,7 @@ fn loop_header_poll_carries_live_managed_root() {
     lir::CanonicalLirFoundation::from_module(&module)
         .expect("lowered callable and safepoint identities must project canonically");
     let function = &module.functions[0];
+    assert_eq!(managed_poll_block_names(function), vec!["while.cond"]);
     let header = function
         .blocks
         .values()

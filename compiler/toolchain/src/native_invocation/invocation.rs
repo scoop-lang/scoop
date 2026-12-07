@@ -17,7 +17,6 @@ pub(super) struct InvocationRecord {
 enum PlatformRecord {
     Darwin {
         sdk_root: HostPathCarrier,
-        minimum_os: u32,
         sdk: u32,
         compiler: (u32, u32, u32, String),
         tools: Vec<(u32, u32)>,
@@ -27,6 +26,13 @@ enum PlatformRecord {
         real_gcc: Option<HostPathCarrier>,
         search_path: Option<HostPathCarrier>,
         compiler: LinuxCompilerRecord,
+        configuration: [u8; 32],
+    },
+    Hmos {
+        native_sysroot: HostPathCarrier,
+        search_path: HostPathCarrier,
+        system_root: Option<HostPathCarrier>,
+        version: [u32; 3],
         configuration: [u8; 32],
     },
     Windows {
@@ -52,8 +58,28 @@ impl InvocationRecord {
         c: &ValidatedCBridgeToolchainInvocation,
     ) -> Result<Self, ToolchainError> {
         let platform = match c.profile().contract().platform() {
+            CBridgePlatformContractV1::Hmos { compiler } => {
+                let command = c.driver_command();
+                let environment = |name| {
+                    command
+                        .get_envs()
+                        .find(|(key, _)| *key == name)
+                        .and_then(|(_, value)| value)
+                };
+                PlatformRecord::Hmos {
+                    native_sysroot: path(c.native_sysroot().expect("HMOS sysroot"))?,
+                    search_path: path(Path::new(environment("PATH").expect("HMOS PATH")))?,
+                    system_root: environment("SystemRoot")
+                        .map(|value| path(Path::new(value)))
+                        .transpose()?,
+                    version: compiler.version(),
+                    configuration: *compiler.inputs().as_array(),
+                }
+            }
             CBridgePlatformContractV1::Windows { compiler } => {
-                let environment = c.windows_environment().map_err(error)?;
+                let environment = c
+                    .windows_environment()
+                    .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2201, cause))?;
                 PlatformRecord::Windows {
                     native_sysroot: environment
                         .native_sysroot
@@ -85,8 +111,10 @@ impl InvocationRecord {
                 deployment,
                 compiler,
             } => PlatformRecord::Darwin {
-                sdk_root: path(c.sdk_root().map_err(error)?)?,
-                minimum_os: deployment.minimum_os().packed(),
+                sdk_root: path(
+                    c.sdk_root()
+                        .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2201, cause))?,
+                )?,
                 sdk: deployment.sdk().packed(),
                 compiler: (
                     compiler.version_major(),
@@ -136,9 +164,49 @@ impl InvocationRecord {
     pub(super) fn into_invocation(
         self,
         target: scoop_lir::LirTargetProfile,
+        minimum: Option<DarwinPackedVersionV1>,
     ) -> Result<ValidatedCBridgeToolchainInvocation, ToolchainError> {
-        let driver = self.driver.to_path_buf().map_err(error)?;
+        let driver = self
+            .driver
+            .to_path_buf()
+            .map_err(|cause| error(scoop_source::DiagnosticCode::E2502, cause))?;
+        if matches!(&self.platform, PlatformRecord::Darwin { .. }) != minimum.is_some() {
+            return Err(error(
+                scoop_source::DiagnosticCode::E2502,
+                "minimum OS does not match the native toolchain platform",
+            ));
+        }
         match self.platform {
+            PlatformRecord::Hmos {
+                native_sysroot,
+                search_path,
+                system_root,
+                version,
+                configuration,
+            } => {
+                let decode = |path: HostPathCarrier| {
+                    path.to_path_buf()
+                        .map_err(|cause| error(scoop_source::DiagnosticCode::E2502, cause))
+                };
+                let compiler = scoop_lir::ClangCompilerIdentityV1::new(
+                    version,
+                    Digest256::from_array(configuration),
+                );
+                let profile = scoop_target_data::hmos_c_bridge_profile(target, compiler)
+                    .map_err(|cause| error(scoop_source::DiagnosticCode::E2502, cause))?;
+                ValidatedCBridgeToolchainInvocation::new_hmos(
+                    target,
+                    profile,
+                    driver,
+                    decode(native_sysroot)?,
+                    decode(search_path)?.into_os_string(),
+                    system_root
+                        .map(decode)
+                        .transpose()?
+                        .map(PathBuf::into_os_string),
+                )
+                .map_err(|cause| error(scoop_source::DiagnosticCode::E2502, cause))
+            }
             PlatformRecord::Windows {
                 native_sysroot,
                 includes,
@@ -149,7 +217,10 @@ impl InvocationRecord {
                 version,
                 configuration,
             } => {
-                let decode = |path: HostPathCarrier| path.to_path_buf().map_err(error);
+                let decode = |path: HostPathCarrier| {
+                    path.to_path_buf()
+                        .map_err(|cause| error(scoop_source::DiagnosticCode::E2502, cause))
+                };
                 let environment = crate::windows_c::WindowsCEnvironment {
                     machine: crate::windows_machine::WindowsToolchainMachine::select(target)?,
                     bundled_mingw,
@@ -169,19 +240,18 @@ impl InvocationRecord {
                     version,
                     Digest256::from_array(configuration),
                 );
-                let profile =
-                    scoop_target_data::windows_c_bridge_profile(target, compiler).map_err(error)?;
+                let profile = scoop_target_data::windows_c_bridge_profile(target, compiler)
+                    .map_err(|cause| error(scoop_source::DiagnosticCode::E2502, cause))?;
                 ValidatedCBridgeToolchainInvocation::new_windows(
                     target,
                     profile,
                     driver,
                     environment,
                 )
-                .map_err(error)
+                .map_err(|cause| error(scoop_source::DiagnosticCode::E2502, cause))
             }
             PlatformRecord::Darwin {
                 sdk_root,
-                minimum_os,
                 sdk,
                 compiler: (major, minor, patch, build),
                 tools,
@@ -193,32 +263,42 @@ impl InvocationRecord {
                             1 => DarwinBuildToolIdV1::Clang,
                             3 => DarwinBuildToolIdV1::Ld,
                             4 => DarwinBuildToolIdV1::Lld,
-                            _ => return Err(error("unknown Darwin build tool")),
+                            _ => {
+                                return Err(error(
+                                    scoop_source::DiagnosticCode::E2303,
+                                    "unknown Darwin build tool",
+                                ));
+                            }
                         };
                         Ok(DarwinBuildToolVersionContractV1::new(
                             tool,
-                            DarwinPackedVersionV1::new(version).map_err(error)?,
+                            DarwinPackedVersionV1::new(version).map_err(|cause| {
+                                error(scoop_source::DiagnosticCode::E2502, cause)
+                            })?,
                         ))
                     })
                     .collect::<Result<_, ToolchainError>>()?;
                 let deployment = DarwinCBridgeDeploymentContractV1::new(
-                    DarwinPackedVersionV1::new(minimum_os).map_err(error)?,
-                    DarwinPackedVersionV1::new(sdk).map_err(error)?,
+                    minimum.expect("Darwin toolchain has a selected minimum OS"),
+                    DarwinPackedVersionV1::new(sdk)
+                        .map_err(|cause| error(scoop_source::DiagnosticCode::E2502, cause))?,
                     tools,
                 )
-                .map_err(error)?;
+                .map_err(|cause| error(scoop_source::DiagnosticCode::E2502, cause))?;
                 let compiler = AppleClangCompilerIdentityV1::new(major, minor, patch, &build)
-                    .map_err(error)?;
+                    .map_err(|cause| error(scoop_source::DiagnosticCode::E2502, cause))?;
                 let profile =
                     scoop_target_data::darwin_c_bridge_profile(target, deployment, compiler)
-                        .map_err(error)?;
+                        .map_err(|cause| error(scoop_source::DiagnosticCode::E2502, cause))?;
                 ValidatedCBridgeToolchainInvocation::new(
                     target,
                     profile,
                     driver,
-                    sdk_root.to_path_buf().map_err(error)?,
+                    sdk_root
+                        .to_path_buf()
+                        .map_err(|cause| error(scoop_source::DiagnosticCode::E2502, cause))?,
                 )
-                .map_err(error)
+                .map_err(|cause| error(scoop_source::DiagnosticCode::E2502, cause))
             }
             PlatformRecord::Linux {
                 native_sysroot,
@@ -230,15 +310,20 @@ impl InvocationRecord {
                 let inputs = Digest256::from_array(configuration);
                 let compiler = match compiler {
                     LinuxCompilerRecord::Gcc(version) => LinuxCCompilerIdentityV1::Gcc(
-                        GccCompilerIdentityV1::new(&version, inputs).map_err(error)?,
+                        GccCompilerIdentityV1::new(&version, inputs)
+                            .map_err(|cause| error(scoop_source::DiagnosticCode::E2502, cause))?,
                     ),
                     LinuxCompilerRecord::Clang(version) => LinuxCCompilerIdentityV1::Clang(
                         scoop_lir::ClangCompilerIdentityV1::new(version, inputs),
                     ),
                 };
-                let profile =
-                    scoop_target_data::linux_c_bridge_profile(target, compiler).map_err(error)?;
-                let decode = |value: HostPathCarrier| value.to_path_buf().map_err(error);
+                let profile = scoop_target_data::linux_c_bridge_profile(target, compiler)
+                    .map_err(|cause| error(scoop_source::DiagnosticCode::E2502, cause))?;
+                let decode = |value: HostPathCarrier| {
+                    value
+                        .to_path_buf()
+                        .map_err(|cause| error(scoop_source::DiagnosticCode::E2502, cause))
+                };
                 ValidatedCBridgeToolchainInvocation::new_linux(
                     target,
                     profile,
@@ -251,7 +336,7 @@ impl InvocationRecord {
                         .unwrap_or_default()
                         .into_os_string(),
                 )
-                .map_err(error)
+                .map_err(|cause| error(scoop_source::DiagnosticCode::E2502, cause))
             }
         }
     }

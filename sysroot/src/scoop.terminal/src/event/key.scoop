@@ -9,110 +9,122 @@ public enum KeyCode {
      * The Backspace logical key reported by the terminal.
      */
     Backspace,
-        /**
+    /**
          * The Enter logical key reported by the terminal.
          */
-        Enter,
-        /**
+    Enter,
+    /**
          * The Left logical key reported by the terminal.
          */
-        Left,
-        /**
+    Left,
+    /**
          * The Right logical key reported by the terminal.
          */
-        Right,
-        /**
+    Right,
+    /**
          * The Up logical key reported by the terminal.
          */
-        Up,
-        /**
+    Up,
+    /**
          * The Down logical key reported by the terminal.
          */
-        Down,
-        /**
+    Down,
+    /**
          * The Home logical key reported by the terminal.
          */
-        Home,
-        /**
+    Home,
+    /**
          * The End logical key reported by the terminal.
          */
-        End,
-        /**
+    End,
+    /**
          * The PageUp logical key reported by the terminal.
          */
-        PageUp,
-        /**
+    PageUp,
+    /**
          * The PageDown logical key reported by the terminal.
          */
-        PageDown,
+    PageDown,
     /**
      * The Tab logical key reported by the terminal.
      */
     Tab,
-        /**
+    /**
          * The backward-tab key report.
          */
-        BackTab,
-        /**
+    BackTab,
+    /**
          * The Delete logical key reported by the terminal.
          */
-        Delete,
-        /**
+    Delete,
+    /**
          * The Insert logical key reported by the terminal.
          */
-        Insert,
-        /**
+    Insert,
+    /**
          * A numbered function key.
          */
-        F(val number: Int),
-        /**
+    F(
+        /** Function key number. */
+        val number: Int
+    ),
+    /**
          * One Unicode scalar delivered as a character key.
          */
-        Char(val character: Char),
+    Char(
+        /** Unicode character produced by the key. */
+        val character: Char
+    ),
     /**
      * A NUL key code.
      */
     Null,
-        /**
+    /**
          * The Escape key, after any ambiguity delay.
          */
-        Esc,
-        /**
+    Esc,
+    /**
          * The CapsLock logical key reported by the terminal.
          */
-        CapsLock,
-        /**
+    CapsLock,
+    /**
          * The ScrollLock logical key reported by the terminal.
          */
-        ScrollLock,
-        /**
+    ScrollLock,
+    /**
          * The NumLock logical key reported by the terminal.
          */
-        NumLock,
-        /**
+    NumLock,
+    /**
          * The PrintScreen logical key reported by the terminal.
          */
-        PrintScreen,
-        /**
+    PrintScreen,
+    /**
          * The Pause logical key reported by the terminal.
          */
-        Pause,
-        /**
+    Pause,
+    /**
          * The Menu logical key reported by the terminal.
          */
-        Menu,
-        /**
+    Menu,
+    /**
          * The keypad center/begin key.
          */
-        KeypadBegin,
+    KeypadBegin,
     /**
      * A media-control key.
      */
-    Media(val code: MediaKeyCode),
-        /**
+    Media(
+        /** Logical key or media key reported by the terminal. */
+        val code: MediaKeyCode
+    ),
+    /**
          * An independently reported modifier key.
          */
-        Modifier(val code: ModifierKeyCode)
+    Modifier(
+        /** Logical key or media key reported by the terminal. */
+        val code: ModifierKeyCode
+    )
 }
 
 /**
@@ -130,15 +142,20 @@ public enum KeyEventKind {
     /**
      * The release of a key.
      */
-    Release }
+    Release
+}
 
 /**
  * A logical key together with modifiers, press/repeat/release kind, and lock/keypad state.
  */
 public struct KeyEvent(
+    /** Logical key or media key reported by the terminal. */
     val code: KeyCode,
+    /** Modifier keys active for this input event. */
     val modifiers: KeyModifiers = KeyModifiers(),
+    /** Kind of key or mouse input event. */
     val kind: KeyEventKind = KeyEventKind.Press,
+    /** Additional state flags reported for this keyboard event. */
     val state: KeyEventState = KeyEventState()
 )
 
@@ -150,54 +167,54 @@ public enum MediaKeyCode {
      * The Play media control.
      */
     Play,
-        /**
+    /**
          * The Pause media control.
          */
-        Pause,
-        /**
+    Pause,
+    /**
          * A combined playback-toggle control.
          */
-        PlayPause,
-        /**
+    PlayPause,
+    /**
          * The Reverse media control.
          */
-        Reverse,
-        /**
+    Reverse,
+    /**
          * The Stop media control.
          */
-        Stop,
-        /**
+    Stop,
+    /**
          * The FastForward media control.
          */
-        FastForward,
-        /**
+    FastForward,
+    /**
          * The Rewind media control.
          */
-        Rewind,
+    Rewind,
     /**
      * Advance to the next media track.
      */
     TrackNext,
-        /**
+    /**
          * Return to the previous media track.
          */
-        TrackPrevious,
-        /**
+    TrackPrevious,
+    /**
          * The Record media control.
          */
-        Record,
-        /**
+    Record,
+    /**
          * Decrease media volume.
          */
-        LowerVolume,
-        /**
+    LowerVolume,
+    /**
          * Increase media volume.
          */
-        RaiseVolume,
-        /**
+    RaiseVolume,
+    /**
          * Toggle or request muted media volume.
          */
-        MuteVolume
+    MuteVolume
 }
 
 /**
@@ -209,56 +226,56 @@ public enum ModifierKeyCode {
      * The left Shift key reported independently of other keys.
      */
     LeftShift,
-        /**
+    /**
          * The left Control key reported independently of other keys.
          */
-        LeftControl,
-        /**
+    LeftControl,
+    /**
          * The left Alt key reported independently of other keys.
          */
-        LeftAlt,
-        /**
+    LeftAlt,
+    /**
          * The left Super key reported independently of other keys.
          */
-        LeftSuper,
-        /**
+    LeftSuper,
+    /**
          * The left Hyper key reported independently of other keys.
          */
-        LeftHyper,
-        /**
+    LeftHyper,
+    /**
          * The left Meta key reported independently of other keys.
          */
-        LeftMeta,
+    LeftMeta,
     /**
      * The right Shift key reported independently of other keys.
      */
     RightShift,
-        /**
+    /**
          * The right Control key reported independently of other keys.
          */
-        RightControl,
-        /**
+    RightControl,
+    /**
          * The right Alt key reported independently of other keys.
          */
-        RightAlt,
-        /**
+    RightAlt,
+    /**
          * The right Super key reported independently of other keys.
          */
-        RightSuper,
-        /**
+    RightSuper,
+    /**
          * The right Hyper key reported independently of other keys.
          */
-        RightHyper,
-        /**
+    RightHyper,
+    /**
          * The right Meta key reported independently of other keys.
          */
-        RightMeta,
+    RightMeta,
     /**
      * The ISO level-three shift key.
      */
     IsoLevel3Shift,
-        /**
+    /**
          * The ISO level-five shift key.
          */
-        IsoLevel5Shift
+    IsoLevel5Shift
 }

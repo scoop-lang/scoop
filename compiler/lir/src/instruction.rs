@@ -60,6 +60,11 @@ pub enum Value {
 
 #[derive(Debug)]
 pub enum Instruction {
+    /// Bind a single-definition register result to its source-level value.
+    CopyValue {
+        out: TempId,
+        value: Value,
+    },
     /// Native atomic counter update; no managed allocation or safepoint.
     ProfileCounter(scoop_profile::Counter),
     /// Read the active task context from the current thread's native root slot.
@@ -405,17 +410,6 @@ pub enum Instruction {
     ManagedPoll {
         site: ManagedPollSite,
     },
-    /// Call that may throw (inside a `try`): control transfers to
-    /// `normal` on success and to the `unwind` landing pad on a
-    /// thrown exception (spec 11.7, runtime spec 5). Terminator-like:
-    /// must be the last instruction of its block; the block's
-    /// `Terminator` is the redundant `Br(normal)` — it only restates
-    /// the normal successor for dump readability, and codegen uses
-    /// this instruction as the LLVM terminator without emitting the
-    /// branch.
-    Invoke {
-        site: InvokeSite,
-    },
     /// Catch-all landing pad. It captures the opaque unwind record and
     /// raw exception pointer but does not begin the catch; `BeginCatch`
     /// is explicit in the ordinary dispatch block.
@@ -515,6 +509,8 @@ pub enum Instruction {
     ArraySet {
         array: Value,
         index: Value,
+        /// Logical field index for a partial store into an initialized struct.
+        field: Option<u32>,
         value: Value,
         array_type: ArrayTypeId,
     },
@@ -629,9 +625,6 @@ impl Instruction {
                 | CallSite::ReleaseNativeLeaf(_) => None,
             },
             Self::ManagedPoll { site } => Some((SafepointSiteRole::ManagedPoll, site.safepoint)),
-            Self::Invoke {
-                site: InvokeSite::Managed(site),
-            } => Some((SafepointSiteRole::ManagedInvoke, site.safepoint)),
             Self::ArrayAllocDynamic { safepoint, .. }
             | Self::ArrayAlloc { safepoint, .. }
             | Self::ArrayAssembly { safepoint, .. }
@@ -723,11 +716,23 @@ pub enum IntegerShiftOperation {
 
 #[derive(Debug)]
 pub enum Terminator {
+    /// A throwing call ends the block and transfers to exactly one of its
+    /// normal and unwind successors. Its result exists on the normal edge.
+    Invoke {
+        site: InvokeSite,
+    },
     Br(BlockId),
     CondBr {
         cond: Value,
+        /// Observed weights in true-edge, false-edge order.
+        weights: Option<[u32; 2]>,
         then_block: BlockId,
         else_block: BlockId,
+    },
+    Switch {
+        value: Value,
+        cases: Vec<(u64, BlockId)>,
+        otherwise: BlockId,
     },
     /// `value` is absent exactly for void (Unit-returning) functions.
     Return {
@@ -739,4 +744,44 @@ pub enum Terminator {
     },
     /// After a noreturn call (e.g. the trap function).
     Unreachable,
+}
+
+impl Terminator {
+    pub fn safepoint(&self) -> Option<(SafepointSiteRole, SafepointSiteRef)> {
+        match self {
+            Self::Invoke {
+                site: InvokeSite::Managed(site),
+            } => Some((SafepointSiteRole::ManagedInvoke, site.safepoint)),
+            _ => None,
+        }
+    }
+
+    pub fn successors(&self) -> impl Iterator<Item = BlockId> {
+        let (fixed, cases): (_, &[(u64, BlockId)]) = match self {
+            Self::Br(target) => ([Some(*target), None], &[]),
+            Self::CondBr {
+                then_block,
+                else_block,
+                ..
+            } => ([Some(*then_block), Some(*else_block)], &[]),
+            Self::Switch {
+                cases, otherwise, ..
+            } => ([Some(*otherwise), None], cases),
+            Self::Invoke { site } => ([Some(site.normal()), Some(site.unwind())], &[]),
+            Self::Return { .. } | Self::Resume { .. } | Self::Unreachable => ([None, None], &[]),
+        };
+        cases
+            .iter()
+            .map(|(_, target)| *target)
+            .chain(fixed.into_iter().flatten())
+    }
+}
+
+impl BasicBlock {
+    pub fn safepoints(&self) -> impl Iterator<Item = (SafepointSiteRole, SafepointSiteRef)> {
+        self.instructions
+            .iter()
+            .filter_map(Instruction::safepoint)
+            .chain(self.terminator.safepoint())
+    }
 }

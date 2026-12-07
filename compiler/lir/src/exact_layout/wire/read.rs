@@ -128,14 +128,6 @@ fn length(decoder: &Decoder<'_>, actual: u64, expected: u64) -> Result<(), WireE
     }
 }
 
-fn bool_value(decoder: &mut Decoder<'_>) -> Result<bool, WireError> {
-    match decoder.unsigned()? {
-        0 => Ok(false),
-        1 => Ok(true),
-        tag => Err(unknown(decoder, tag)),
-    }
-}
-
 fn pointer_kind(decoder: &mut Decoder<'_>) -> Result<crate::NullNicheKind, WireError> {
     decoder.expect_map(1)?;
     match decoder.field(0, Decoder::unsigned)? {

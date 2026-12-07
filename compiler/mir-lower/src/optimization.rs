@@ -3,8 +3,12 @@
 use scoop_mir as mir;
 
 mod allocation;
+mod array_fields;
+mod borrowed_values;
 mod constants;
 mod dispatch;
+mod enum_values;
+mod field_readers;
 mod flow;
 mod graph;
 mod inline;
@@ -12,12 +16,20 @@ mod interface_views;
 mod intrinsics;
 mod observation;
 mod poll_chunks;
+mod private_calls;
+mod receivers;
+mod result_readers;
+pub use receivers::ReceiverFeedback;
 mod simplify;
+mod snapshots;
 mod strings;
+mod switches;
+mod value_fields;
 
 /// Producer choices; they do not change entity or ABI identity.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct MirOptimizationOptions {
+pub struct MirOptimizationOptions<'a> {
+    pub receivers: ReceiverFeedback<'a>,
     pub devirtualize: bool,
     pub inline: bool,
     pub allocation_elision: bool,
@@ -26,8 +38,9 @@ pub struct MirOptimizationOptions {
     pub poll_chunking: bool,
 }
 
-impl MirOptimizationOptions {
+impl MirOptimizationOptions<'_> {
     pub const RELEASE: Self = Self {
+        receivers: ReceiverFeedback::Off,
         devirtualize: true,
         inline: true,
         allocation_elision: true,
@@ -121,7 +134,7 @@ fn run_with_intrinsics(
             required.clone(),
             options.inline,
             options.allocation_elision,
-            imported,
+            &imported,
         )
     });
     if has_intrinsics {
@@ -167,7 +180,13 @@ fn run_with_intrinsics(
                 observer.round(outcome.0);
             }
             let mut changed = if options.devirtualize {
-                devirtualize(module, selected, &active, None, &dispatch)
+                let bodies = flow::ReturnBodies {
+                    templates: inliner.as_ref().map(inline::Session::templates),
+                    imported: &imported,
+                    selected,
+                    dispatch: &dispatch,
+                };
+                devirtualize(module, selected, &active, None, &dispatch, Some(bodies))
             } else {
                 vec![false; active.len()]
             };
@@ -224,14 +243,98 @@ fn run_with_intrinsics(
         }
         outcome.1 &= converged;
     }
+    if options.receivers != ReceiverFeedback::Off
+        && let Some(inliner) = &mut inliner
+    {
+        let active = receivers::run(
+            module,
+            selected,
+            &dispatch,
+            options.receivers,
+            &mut registry,
+            inliner,
+        );
+        if active.iter().any(|changed| *changed) {
+            inliner.run(
+                module,
+                selected,
+                &dispatch,
+                &active,
+                &mut registry,
+                observer.as_ref(),
+            );
+            if has_intrinsics {
+                intrinsics::normalize_selected(
+                    module,
+                    selected,
+                    required,
+                    &dispatch,
+                    inliner,
+                    &mut registry,
+                    active,
+                );
+            }
+        }
+    }
     if options.allocation_elision {
         strings::run(module, observer.as_ref());
+    }
+    if options.inline {
+        simplify::copies(module);
+        enum_values::run(module);
+    }
+    if options.allocation_elision {
+        if let Some(inliner) = &mut inliner {
+            let first = module.functions.len();
+            let rewritten = field_readers::run(module, inliner, &mut registry);
+            if module.functions.len() > first {
+                let workers = (0..module.functions.len())
+                    .map(|i| i >= first)
+                    .collect::<Vec<_>>();
+                inliner.run(
+                    module,
+                    selected,
+                    &dispatch,
+                    &workers,
+                    &mut registry,
+                    observer.as_ref(),
+                );
+                if has_intrinsics {
+                    intrinsics::normalize_selected(
+                        module,
+                        selected,
+                        required,
+                        &dispatch,
+                        inliner,
+                        &mut registry,
+                        workers,
+                    );
+                }
+                allocation::run(
+                    module,
+                    &rewritten,
+                    &mut registry,
+                    observer.as_ref(),
+                    Some(inliner),
+                );
+            }
+        }
+        allocation::sink_conditional(module, &mut registry, observer.as_ref(), inliner.as_ref());
+        if let Some(inliner) = &mut inliner {
+            result_readers::run(module, inliner, &mut registry);
+        }
+        snapshots::run(module, &mut registry);
+        array_fields::run(module);
+        value_fields::run(module, &mut registry);
+        if let Some(inliner) = &mut inliner {
+            borrowed_values::run(module, inliner, &mut registry);
+        }
     }
     if options.poll_chunking {
         poll_chunks::run(module, &mut registry);
     }
     if options.inline {
-        simplify::copies(module);
+        switches::run(module);
     }
     module.meta.local_values = registry.finish();
     if let Some(observer) = &observer {
@@ -252,8 +355,10 @@ fn devirtualize(
     selected: &mir::SelectedExternalMirSet,
     active: &[bool],
     required: Option<&intrinsics::Entries>,
-    dispatch: &crate::imported_bodies::IntrinsicDispatch,
+    dispatch: &crate::imported_bodies::InterfaceTargets,
+    returns: Option<flow::ReturnBodies<'_>>,
 ) -> Vec<bool> {
+    let types = flow::ModuleTypes::new(module);
     let mut rewrites = Vec::new();
     for (function_id, function) in module.functions.iter() {
         if !active[graph::index(function_id)]
@@ -266,7 +371,10 @@ fn devirtualize(
         {
             continue;
         }
-        let analysis = flow::Analysis::new(module, function);
+        let mut analysis = flow::Analysis::new(module, function, types);
+        if let Some(bodies) = returns {
+            analysis.track_receiver_returns(bodies);
+        }
         let incoming = analysis.solve();
         for (block_id, block) in function.body.blocks.iter() {
             let Some(mut state) = incoming[block_id.into_raw().into_u32() as usize].clone() else {
@@ -324,6 +432,15 @@ fn devirtualize(
         *call = rewrite.call;
     }
     changed
+}
+
+fn statement_call_mut(statement: &mut mir::Statement) -> Option<&mut mir::Call> {
+    match &mut statement.kind {
+        mir::StatementKind::Call(
+            mir::CallEffect::Unit(call) | mir::CallEffect::Value { call, .. },
+        ) => Some(call),
+        _ => None,
+    }
 }
 
 fn call(effect: &mir::CallEffect) -> &mir::Call {

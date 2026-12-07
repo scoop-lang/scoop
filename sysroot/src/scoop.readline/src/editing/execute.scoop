@@ -119,7 +119,7 @@ internal fun EditingSession.applyCommand(command: Command): EditResult {
 
 private fun EditingSession.acceptLine(insert: Boolean): EditResult {
     if (insert) { buffer.insert("\n"); return EditResult.Continue }
-    when (val result = validator.validate(line)) {
+    when (validator.validate(line)) {
         case Valid(val message) -> {
             messageValue = message
             if (config.autoAddHistory) history.add(line)

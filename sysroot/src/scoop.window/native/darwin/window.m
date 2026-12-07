@@ -43,6 +43,12 @@ double sw_desktop_top(void) {
   return NSMaxY(NSScreen.screens.firstObject.frame);
 }
 
+static BOOL sw_is_fullscreen(SWWindow *owner) {
+  if (owner.fullscreenTransition != 0)
+    return owner.fullscreenTransition < 0;
+  return (owner.window.styleMask & NSWindowStyleMaskFullScreen) != 0;
+}
+
 SWSnapshot sw_snapshot(SWWindow *owner) {
   NSWindow *window = owner.window;
   NSRect logical = owner.view.bounds;
@@ -63,6 +69,7 @@ SWSnapshot sw_snapshot(SWWindow *owner) {
   result.focused = window.keyWindow;
   result.minimized = window.miniaturized;
   result.maximized = window.zoomed;
+  result.fullscreen = sw_is_fullscreen(owner);
   NSAppearanceName appearance =
       [owner.view.effectiveAppearance bestMatchFromAppearancesWithNames:@[
         NSAppearanceNameAqua, NSAppearanceNameDarkAqua
@@ -71,7 +78,7 @@ SWSnapshot sw_snapshot(SWWindow *owner) {
   return result;
 }
 
-void sw_stamp_input(SWEventData *data) {
+void sw_stamp_event(SWEventHeader *data) {
   struct timespec time;
   if (clock_gettime(CLOCK_MONOTONIC, &time) != 0) {
     data->time_seconds = 0;
@@ -84,16 +91,30 @@ void sw_stamp_input(SWEventData *data) {
 
 SWEvent *sw_event(SWWindow *window, int32_t kind) {
   SWEvent *event = [SWEvent new];
-  SWEventData data = {0};
-  data.window = window.identity;
-  data.kind = kind;
-  if (kind == SWKeyboard || kind == SWPointer)
-    sw_stamp_input(&data);
-  event.data = data;
+  SWEventHeader header = {.window = window.identity, .kind = kind};
+  if (kind == SWKeyboard || kind == SWPointer || kind == SWGesture ||
+      kind == SWContact)
+    sw_stamp_event(&header);
+  event.header = header;
   return event;
 }
 
 @implementation SWView
+- (BOOL)isAccessibilityElement {
+  return self.semanticRoot ? NO : [super isAccessibilityElement];
+}
+- (NSArray *)accessibilityChildren {
+  return self.semanticRoot ? @[ self.semanticRoot ]
+                           : [super accessibilityChildren];
+}
+- (id)accessibilityFocusedUIElement {
+  return self.semanticRoot ? sw_accessibility_focused(self)
+                           : [super accessibilityFocusedUIElement];
+}
+- (id)accessibilityHitTest:(NSPoint)point {
+  return self.semanticRoot ? [self.semanticRoot accessibilityHitTest:point]
+                           : [super accessibilityHitTest:point];
+}
 - (BOOL)isFlipped {
   return YES;
 }
@@ -154,22 +175,11 @@ SWEvent *sw_event(SWWindow *window, int32_t kind) {
   [self emit:3];
 }
 - (void)windowDidBecomeKey:(NSNotification *)notification {
-  self.view.functionHeld =
-      (NSEvent.modifierFlags & NSEventModifierFlagFunction) != 0;
-  if (self.view.imeAllowed)
-    [self.view.inputContext activate];
-  NSPoint point =
-      [self.view convertPoint:self.window.mouseLocationOutsideOfEventStream
-                     fromView:nil];
-  self.view.pointerInside =
-      NSMouseInRect(point, self.view.bounds, self.view.flipped);
-  [self.view updateCursor];
+  [self.view activateInput];
   [self emit:4];
 }
 - (void)windowDidResignKey:(NSNotification *)notification {
-  [self.view resetInput];
-  if (self.view.imeAllowed)
-    [self.view.inputContext deactivate];
+  [self.view deactivateInput];
   [self emit:4];
 }
 - (void)windowDidChangeOcclusionState:(NSNotification *)notification {
@@ -181,6 +191,26 @@ SWEvent *sw_event(SWWindow *window, int32_t kind) {
 - (void)windowDidDeminiaturize:(NSNotification *)notification {
   [self emit:5];
   [self emit:2];
+}
+- (void)windowWillEnterFullScreen:(NSNotification *)notification {
+  self.fullscreenTransition = 1;
+}
+- (void)windowWillExitFullScreen:(NSNotification *)notification {
+  self.fullscreenTransition = -1;
+}
+- (void)windowDidEnterFullScreen:(NSNotification *)notification {
+  self.fullscreenTransition = 0;
+  sw_frame_invalidate(self);
+}
+- (void)windowDidExitFullScreen:(NSNotification *)notification {
+  self.fullscreenTransition = 0;
+  sw_frame_invalidate(self);
+}
+- (void)windowDidFailToEnterFullScreen:(NSWindow *)window {
+  self.fullscreenTransition = 0;
+}
+- (void)windowDidFailToExitFullScreen:(NSWindow *)window {
+  self.fullscreenTransition = 0;
 }
 @end
 
@@ -210,12 +240,12 @@ SWResult scoop_window_create(void *application, int64_t identity,
                                            defer:NO];
     if (!owner.window)
       return (SWResult){NULL, 0};
+    if (!role && !parent)
+      owner.window.collectionBehavior |=
+          NSWindowCollectionBehaviorFullScreenPrimary;
     owner.view = [[SWView alloc] initWithFrame:NSMakeRect(0, 0, width, height)];
     owner.view.owner = owner;
-    owner.view.pressedKeys = [NSMutableDictionary new];
-    owner.view.pressedButtons = [NSMutableSet new];
-    owner.view.cursor = NSCursor.arrowCursor;
-    owner.view.cursorVisible = YES;
+    [owner.view installInput];
     owner.window.acceptsMouseMovedEvents = YES;
     owner.view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     NSView *content = [[NSView alloc] initWithFrame:owner.view.frame];
@@ -253,6 +283,38 @@ SWResult scoop_window_create(void *application, int64_t identity,
 
 SWSnapshot scoop_window_snapshot(void *pointer) {
   return sw_snapshot((__bridge SWWindow *)pointer);
+}
+
+SWActivity scoop_window_activity(void *pointer) {
+  NSWindow *window = ((__bridge SWWindow *)pointer).window;
+  return (SWActivity){window.keyWindow, window.visible,
+                      !(window.occlusionState & NSWindowOcclusionStateVisible)};
+}
+
+int32_t scoop_window_drawable(void *pointer) {
+  SWWindow *owner = (__bridge SWWindow *)pointer;
+  const NSSize size = owner.view.bounds.size;
+  return owner.window.visible &&
+         (owner.window.occlusionState & NSWindowOcclusionStateVisible) &&
+         size.width > 0 && size.height > 0;
+}
+
+int64_t scoop_window_fullscreen(void *pointer, int32_t value) {
+  SWWindow *owner = (__bridge SWWindow *)pointer;
+  NSWindow *window = owner.window;
+  int32_t direction = value ? 1 : -1;
+  if (owner.fullscreenTransition != 0)
+    return owner.fullscreenTransition == direction ? 0 : -5;
+  if (sw_is_fullscreen(owner) == (value != 0))
+    return 0;
+  if (!window.visible || window.miniaturized)
+    return -4;
+  if (window.inLiveResize)
+    return -5;
+
+  owner.fullscreenTransition = direction;
+  [window toggleFullScreen:nil];
+  return 0;
 }
 
 void scoop_window_destroy(void *pointer) {

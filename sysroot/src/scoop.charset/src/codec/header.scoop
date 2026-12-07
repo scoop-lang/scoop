@@ -1,0 +1,105 @@
+package scoop.charset
+
+import scoop.bytes.ByteOrder
+
+internal struct BomSignatures(val big: CodecBytes, val little: CodecBytes, val order: ByteOrder?)
+
+internal enum HeaderTurn {
+    NeedByte,
+    Ready(val decoder: Decoder, val replay: ReplayBytes, val origin: Long),
+    Error(val kind: CharsetFailureKind)
+}
+
+internal fun unicodeSignatures(encoding: Encoding): BomSignatures = when (encoding) {
+    case Utf8 -> BomSignatures(codecBytes(0xEF, 0xBB, 0xBF), codecBytes(0xEF, 0xBB, 0xBF), None)
+    case Utf16(val order) -> BomSignatures(codecBytes(0xFE, 0xFF), codecBytes(0xFF, 0xFE), order)
+    case Utf32(val order) ->
+        BomSignatures(codecBytes(0, 0, 0xFE, 0xFF), codecBytes(0xFF, 0xFE, 0, 0), order)
+    else -> BomSignatures(CodecBytes(), CodecBytes(), None)
+}
+
+private fun bomPrefix(signature: CodecBytes, bytes: CodecBytes): Boolean {
+    val mask = if (bytes.size == 0) 0UL else (1UL shl (bytes.size.toLong() * 8L)) - 1UL
+    return (signature.bits and mask) == bytes.bits
+}
+
+internal fun resolveHeader(
+    encoding: Encoding,
+    options: CharsetDecodeOptions,
+    bytes: CodecBytes,
+    end: Boolean
+): HeaderTurn {
+    val signatures = unicodeSignatures(encoding)
+    if (signatures.big.size == 0) return HeaderTurn.Ready(newDecoder(encoding), ReplayBytes(), 0L)
+    val big = bomPrefix(signatures.big, bytes)
+    val little = bomPrefix(signatures.little, bytes)
+    if (bytes.size < signatures.big.size && !end && (big || little)) return HeaderTurn.NeedByte
+    val present = bytes.size == signatures.big.size && (big || little)
+    val found = if (big) ByteOrder.BigEndian else ByteOrder.LittleEndian
+    if (present && signatures.order != None && signatures.order != Some(found))
+        return HeaderTurn.Error(CharsetFailureKind.ConflictingBom)
+    val unspecified = when (encoding) {
+        case Utf16(None) -> true;
+        case Utf32(None) -> true;
+        else -> false
+    }
+    if (!present &&
+        (
+            options.bom ==
+                CharsetBomPolicy.Require ||
+                (unspecified && options.defaultByteOrder == None)
+        )
+    )
+        return HeaderTurn.Error(CharsetFailureKind.MissingBom)
+    val order = if (present) found else options.defaultByteOrder ?: ByteOrder.BigEndian
+    val consume = present && options.bom != CharsetBomPolicy.Preserve
+    return HeaderTurn
+        .Ready(
+            newDecoder(encoding, order),
+            if (consume) ReplayBytes() else ReplayBytes(bytes, 0L), if (consume)
+                bytes.size.toLong()
+            else
+                0L
+        )
+}
+
+internal fun encoderBom(encoding: Encoding, order: ByteOrder): CodecBytes {
+    val signatures = unicodeSignatures(encoding)
+    val chosen = signatures.order ?: order
+    return if (chosen == ByteOrder.BigEndian) signatures.big else signatures.little
+}
+
+internal fun validateCharsetOptions(
+    source: Charset,
+    destination: Charset,
+    options: CharsetTranscodeOptions
+) {
+    val sourceUnspecified = when (source.encoding) {
+        case Utf16(None) -> true;
+        case Utf32(None) -> true;
+        else -> false
+    }
+    val destinationUnspecified = when (destination.encoding) {
+        case Utf16(None) -> true;
+        case Utf32(None) -> true;
+        else -> false
+    }
+    val invalid = (options.decode.defaultByteOrder != None && !sourceUnspecified) ||
+        (options.encode.byteOrder != None && !destinationUnspecified) ||
+        (options.encode.byteOrder == None && destinationUnspecified) ||
+        (
+            options.decode.bom ==
+                CharsetBomPolicy.Require &&
+                unicodeSignatures(source.encoding).big.size ==
+                0
+        ) ||
+        (options.encode.emitBom && unicodeSignatures(destination.encoding).big.size == 0)
+    if (invalid)
+        throwCharsetFailure(
+            CharsetFailureKind.InvalidOptions,
+            "create transcoder",
+            source,
+            destination,
+            None
+        )
+}

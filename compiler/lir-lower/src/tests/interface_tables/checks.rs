@@ -50,6 +50,7 @@ fn guarded(negated: bool) -> (mir::Module, mir::FunctionId, mir::BlockId) {
         );
     }
     body.blocks[entry].terminator = mir::Terminator::Branch {
+        weights: None,
         cond,
         then_block: if negated { failure } else { success },
         else_block: if negated { success } else { failure },
@@ -138,6 +139,7 @@ fn boolean_only_and_addressed_sources_keep_the_original_check() {
                 .push(expr_stmt(mir::Expr::new(
                     mir::Type::Ptr(Box::new(mir::Type::Any)),
                     mir::ExprKind::AddressOf {
+                        purpose: mir::LocalAddressUse::Observable,
                         local: source,
                         pointee: Box::new(mir::Type::Any),
                     },

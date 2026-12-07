@@ -24,7 +24,6 @@ impl RawValue {
             }
             Self::Struct {
                 policy,
-                interior_mutable,
                 fields: raw,
             } => {
                 let aggregate = AggregateStorageLayoutV1 {
@@ -48,10 +47,7 @@ impl RawValue {
                         })
                     }
                 };
-                ValueRepresentation::Struct(StructRepresentationLayoutV1 {
-                    policy,
-                    interior_mutable,
-                })
+                ValueRepresentation::Struct(StructRepresentationLayoutV1 { policy })
             }
             Self::Tuple(raw) => ValueRepresentation::Tuple(TupleStorageLayoutV1 {
                 exact: value.exact(),
@@ -90,10 +86,10 @@ impl RawValue {
                         RawSlot::Shared { size, alignment } => {
                             (EnumVariantSlotV1::SharedPure(pure_region), size, alignment)
                         }
-                        RawSlot::Dedicated(region) => {
+                        RawSlot::RefBearing(region) => {
                             let region = region.read(extent)?;
                             (
-                                EnumVariantSlotV1::Dedicated(region),
+                                EnumVariantSlotV1::RefBearing(region),
                                 region.byte_size(),
                                 region.alignment().get(),
                             )

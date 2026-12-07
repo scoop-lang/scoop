@@ -18,7 +18,7 @@ pub(crate) fn basic_ty<'ctx>(
 ) -> Result<BasicTypeEnum<'ctx>, CodegenError> {
     Ok(match ty {
         LirType::Void => {
-            return Err(CodegenError(
+            return Err(CodegenError::internal(
                 "void is not a value type (locals, temps, call args)".to_string(),
             ));
         }
@@ -77,9 +77,12 @@ pub(crate) fn basic_ty<'ctx>(
                 managed_address_space,
                 &kind.storage_type(),
             )?,
-            EnumRepr::Tagged { size, align, .. } => tagged_ty(
+            EnumRepr::Tagged {
+                tag, size, align, ..
+            } => tagged_ty(
                 context,
                 managed_address_space,
+                *tag,
                 *size,
                 *align,
                 &enums[*id].scan,
@@ -110,12 +113,12 @@ pub(crate) fn llvm_constant<'ctx>(
     Ok(match value {
         LirConstantImage::Aggregate(elements) => {
             let LirType::Aggregate(types) = expected_lir_ty else {
-                return Err(CodegenError(
+                return Err(CodegenError::internal(
                     "tuple constant does not match its storage type".into(),
                 ));
             };
             if elements.len() != types.len() {
-                return Err(CodegenError(
+                return Err(CodegenError::internal(
                     "tuple constant has the wrong element count".into(),
                 ));
             }
@@ -139,7 +142,7 @@ pub(crate) fn llvm_constant<'ctx>(
         }
         LirConstantImage::Integer(value) => {
             if expected_lir_ty != &value.scalar_type() {
-                return Err(CodegenError(format!(
+                return Err(CodegenError::internal(format!(
                     "{} constant does not match storage type {}",
                     value.kind().canonical_name(),
                     expected_lir_ty.dump(),
@@ -152,7 +155,7 @@ pub(crate) fn llvm_constant<'ctx>(
         LirConstantImage::Float(value) => float_constant(context, *value).into(),
         LirConstantImage::Bool(value) => {
             if expected_lir_ty != &LirType::I1 {
-                return Err(CodegenError(format!(
+                return Err(CodegenError::internal(format!(
                     "Boolean constant does not match storage type {}",
                     expected_lir_ty.dump(),
                 )));
@@ -164,7 +167,7 @@ pub(crate) fn llvm_constant<'ctx>(
         }
         LirConstantImage::NullPointer(kind) => {
             if expected_lir_ty != &LirType::Ptr(*kind) {
-                return Err(CodegenError(format!(
+                return Err(CodegenError::internal(format!(
                     "{} null constant does not match storage type {}",
                     kind.dump(),
                     expected_lir_ty.dump(),
@@ -174,7 +177,7 @@ pub(crate) fn llvm_constant<'ctx>(
         }
         LirConstantImage::GlobalPointer { global, kind } => {
             if expected_lir_ty != &LirType::Ptr(*kind) {
-                return Err(CodegenError(format!(
+                return Err(CodegenError::internal(format!(
                     "{} global pointer constant does not match storage type {}",
                     kind.dump(),
                     expected_lir_ty.dump(),
@@ -182,21 +185,21 @@ pub(crate) fn llvm_constant<'ctx>(
             }
             let expected = pointer_ty(context, managed_address_space, *kind);
             if ty.into_pointer_type() != expected {
-                return Err(CodegenError(
+                return Err(CodegenError::internal(
                     "global pointer constant does not match its storage type".to_string(),
                 ));
             }
             let pointer = globals
                 .get(global)
                 .ok_or_else(|| {
-                    CodegenError(format!(
+                    CodegenError::internal(format!(
                         "global constant references unavailable global {}",
                         global.into_raw().into_u32()
                     ))
                 })?
                 .as_pointer_value();
             if pointer.get_type() != expected {
-                return Err(CodegenError(
+                return Err(CodegenError::internal(
                     "referenced global does not have the declared pointer provenance".to_string(),
                 ));
             }
@@ -215,7 +218,7 @@ pub(crate) fn llvm_constant<'ctx>(
         )?,
         LirConstantImage::Struct { struct_id, fields } => {
             if expected_lir_ty != &LirType::Struct(*struct_id) {
-                return Err(CodegenError(format!(
+                return Err(CodegenError::internal(format!(
                     "struct constant for s{} does not match storage type {}",
                     struct_id.into_raw(),
                     expected_lir_ty.dump(),
@@ -223,18 +226,20 @@ pub(crate) fn llvm_constant<'ctx>(
             }
             let definition = &structs[*struct_id];
             if fields.len() != definition.field_count() {
-                return Err(CodegenError(format!(
+                return Err(CodegenError::internal(format!(
                     "global constant for `{}` has the wrong field count",
                     definition.name
                 )));
             }
             let struct_type = ty.into_struct_type();
             match &definition.representation {
-                StructRepresentation::Scoop { fields: field_defs } => {
-                    let values = fields
-                        .iter()
-                        .zip(field_defs)
-                        .map(|(value, field)| {
+                StructRepresentation::Scoop {
+                    fields: field_defs,
+                    order,
+                } => {
+                    let values = order
+                        .physical_fields(field_defs)
+                        .map(|(index, field)| {
                             llvm_constant(
                                 context,
                                 structs,
@@ -243,7 +248,7 @@ pub(crate) fn llvm_constant<'ctx>(
                                 managed_address_space,
                                 target_data,
                                 &field.ty,
-                                value,
+                                &fields[index],
                             )
                         })
                         .collect::<Result<Vec<_>, _>>()?;
@@ -298,7 +303,7 @@ pub(crate) fn llvm_constant<'ctx>(
                         .into()
                 }
                 StructRepresentation::Intrinsic(representation) => {
-                    return Err(CodegenError(format!(
+                    return Err(CodegenError::internal(format!(
                         "compiler intrinsic declaration shell `{}` ({representation:?}) cannot be emitted as an aggregate constant",
                         definition.name
                     )));
@@ -319,7 +324,7 @@ pub(crate) fn alignment_anchor<'ctx>(
         8 => context.i64_type().into(),
         16 => context.i64_type().vec_type(2).into(),
         _ => {
-            return Err(CodegenError(format!(
+            return Err(CodegenError::internal(format!(
                 "unsupported aggregate alignment {align}"
             )));
         }
@@ -334,6 +339,17 @@ pub(crate) fn integer_ty(context: &Context, width: IntegerWidth) -> inkwell::typ
         IntegerWidth::W32 => context.i32_type(),
         IntegerWidth::W64 => context.i64_type(),
     }
+}
+
+/// Tuple/interface indices are positional. C-layout payloads use their own
+/// explicit-padding mapping, handled before this natural aggregate path.
+pub(crate) fn natural_field_index(structs: &StructDefs, ty: &LirType, declared: u32) -> u32 {
+    if let LirType::Struct(id) = ty
+        && let StructRepresentation::Scoop { order, .. } = &structs[*id].representation
+    {
+        return order.physical_index(declared as usize) as u32;
+    }
+    declared
 }
 
 pub(crate) fn struct_ty<'ctx>(
@@ -355,14 +371,16 @@ pub(crate) fn struct_ty<'ctx>(
             definition.align,
             scan,
         ),
-        StructRepresentation::Scoop { fields } => {
-            let fields = fields
-                .iter()
-                .map(|field| basic_ty(context, structs, enums, managed_address_space, &field.ty))
+        StructRepresentation::Scoop { fields, order } => {
+            let fields = order
+                .physical_fields(fields)
+                .map(|(_, field)| {
+                    basic_ty(context, structs, enums, managed_address_space, &field.ty)
+                })
                 .collect::<Result<Vec<_>, _>>()?;
             Ok(context.struct_type(&fields, false))
         }
-        StructRepresentation::Intrinsic(representation) => Err(CodegenError(format!(
+        StructRepresentation::Intrinsic(representation) => Err(CodegenError::internal(format!(
             "compiler intrinsic declaration shell `{}` ({representation:?}) cannot be emitted as an aggregate struct",
             definition.name
         ))),
@@ -388,39 +406,44 @@ pub(crate) fn struct_ty<'ctx>(
 pub(crate) fn tagged_ty<'ctx>(
     context: &'ctx Context,
     managed_address_space: ManagedAddressSpace,
+    tag: IntegerWidth,
     size: u64,
     align: u64,
     scan: &RefScan,
 ) -> Result<inkwell::types::StructType<'ctx>, CodegenError> {
-    if size < 8 || align < 8 || !align.is_power_of_two() || !size.is_multiple_of(align) {
-        return Err(CodegenError(format!(
+    if size < tag.bytes()
+        || align < tag.bytes()
+        || !align.is_power_of_two()
+        || !size.is_multiple_of(align)
+    {
+        return Err(CodegenError::internal(format!(
             "invalid tagged enum size/alignment {size}/{align}"
         )));
     }
     let mut references = Vec::new();
     flatten_ref_scan(scan, &mut references);
     if references.windows(2).any(|pair| pair[0] >= pair[1]) {
-        return Err(CodegenError(
+        return Err(CodegenError::internal(
             "tagged enum reference offsets are not strictly ordered".to_string(),
         ));
     }
 
-    let mut fields: Vec<BasicTypeEnum> = vec![context.i64_type().into()];
-    let mut cursor = 8u64;
+    let mut fields: Vec<BasicTypeEnum> = vec![integer_ty(context, tag).into()];
+    let mut cursor = tag.bytes();
     for offset in references {
         let end = offset.checked_add(8).ok_or_else(|| {
-            CodegenError("tagged enum reference offset overflows u64".to_string())
+            CodegenError::internal("tagged enum reference offset overflows u64".to_string())
         })?;
         if offset < cursor || offset % 8 != 0 || end > size {
-            return Err(CodegenError(format!(
+            return Err(CodegenError::internal(format!(
                 "invalid tagged enum reference slot [{offset}, {end}) for size {size}"
             )));
         }
-        push_byte_padding(context, &mut fields, offset - cursor)?;
+        push_raw_storage(context, &mut fields, offset - cursor, align)?;
         fields.push(managed_ptr_ty(context, managed_address_space).into());
         cursor = end;
     }
-    push_byte_padding(context, &mut fields, size - cursor)?;
+    push_raw_storage(context, &mut fields, size - cursor, align)?;
     if align > 8 {
         fields.push(alignment_anchor(context, align)?);
     }
@@ -442,17 +465,31 @@ pub(crate) fn flatten_ref_scan(scan: &RefScan, offsets: &mut Vec<u64>) {
     }
 }
 
-pub(crate) fn push_byte_padding<'ctx>(
+fn push_raw_storage<'ctx>(
     context: &'ctx Context,
     fields: &mut Vec<BasicTypeEnum<'ctx>>,
     bytes: u64,
+    align: u64,
 ) -> Result<(), CodegenError> {
-    if bytes == 0 {
-        return Ok(());
+    let width = align.min(8);
+    let words = u32::try_from(bytes / width).map_err(|cause| {
+        CodegenError::internal_cause("raw storage exceeds u32::MAX cells".into(), cause)
+    })?;
+    if words != 0 {
+        // Integer cells preserve every bit without payload validity assumptions.
+        // Byte arrays otherwise make SROA expose byte assembly to vectorization.
+        let cell = match width {
+            1 => context.i8_type(),
+            2 => context.i16_type(),
+            4 => context.i32_type(),
+            _ => context.i64_type(),
+        };
+        fields.push(cell.array_type(words).into());
     }
-    let bytes = u32::try_from(bytes)
-        .map_err(|_| CodegenError("tagged enum padding exceeds u32::MAX".to_string()))?;
-    fields.push(context.i8_type().array_type(bytes).into());
+    let tail = (bytes % width) as u32;
+    if tail != 0 {
+        fields.push(context.i8_type().array_type(tail).into());
+    }
     Ok(())
 }
 

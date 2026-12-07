@@ -234,6 +234,7 @@ impl<Destination> Default for ProtocolCallTargets<Destination> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CallDestination {
     Local(LocalFunctionId),
+    LocalLeaf(LocalFunctionId),
     External(ExternalCallableId),
     Runtime(RuntimeFunction),
     Extern(ExternFunctionId),
@@ -358,6 +359,8 @@ impl ManagedCallDestination {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NoGcCallDestination {
     Local(NoGcLocalFunctionRef),
+    /// A Managed strong definition whose selected machine body cannot reach a safepoint.
+    LocalLeaf(ManagedLocalFunctionRef),
     External(ExternalCallableId),
     Runtime(NoGcRuntimeFunction),
     Dispatch {
@@ -386,6 +389,7 @@ impl NoGcCallDestination {
     pub fn view(self) -> CallDestination {
         match self {
             Self::Local(function) => CallDestination::Local(function.declaration()),
+            Self::LocalLeaf(function) => CallDestination::LocalLeaf(function.declaration()),
             Self::External(function) => CallDestination::External(function),
             Self::Runtime(function) => CallDestination::Runtime(RuntimeFunction::NoGc(function)),
             Self::Dispatch { table, slot } => CallDestination::Dispatch {
@@ -522,6 +526,7 @@ pub enum ManagedRuntimeFunction {
 pub enum NoGcRuntimeFunction {
     ContextTryGet,
 
+    RecordReceiver,
     IsInstance,
     ITableLookup,
     ITableFind,
@@ -588,6 +593,7 @@ impl RuntimeFunction {
                 ManagedRuntimeFunction::ThrowablePrintStackTrace => 18,
             },
             Self::NoGc(function) => match function {
+                NoGcRuntimeFunction::RecordReceiver => 27,
                 NoGcRuntimeFunction::IsInstance => 1,
                 NoGcRuntimeFunction::ITableLookup => 2,
                 NoGcRuntimeFunction::ITableFind => 25,
@@ -631,6 +637,7 @@ impl RuntimeFunction {
                 ManagedRuntimeFunction::ThrowablePrintStackTrace,
             )),
 
+            (2, 27) => Some(Self::NoGc(NoGcRuntimeFunction::RecordReceiver)),
             (2, 1) => Some(Self::NoGc(NoGcRuntimeFunction::IsInstance)),
             (2, 2) => Some(Self::NoGc(NoGcRuntimeFunction::ITableLookup)),
             (2, 3) => Some(Self::NoGc(NoGcRuntimeFunction::Pin)),

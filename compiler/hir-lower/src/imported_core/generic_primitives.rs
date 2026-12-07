@@ -59,9 +59,9 @@ impl Lowerer {
                 }
                 hir::Type::Ptr(pointee) => {
                     pending.push(*pointee);
-                    self.retain_imported_box_source(ty)?;
+                    self.pointer_interfaces(*pointee);
                 }
-                _ => self.retain_imported_box_source(ty)?,
+                _ => self.resolve_imported_member_receiver_type(ty)?,
             }
         }
         Ok(())

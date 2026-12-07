@@ -1,0 +1,106 @@
+"""Check HarmonyOS target resources and packaged licenses."""
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import package_licenses
+import prepare_hmos
+
+
+class HmosSdkTests(unittest.TestCase):
+    def sdk(self, root):
+        root.mkdir()
+        (root / "oh-uni-package.json").write_text('{"name": "native"}\n')
+        for name in [
+            "NOTICE.txt",
+            "llvm/NOTICE",
+            "llvm/bin/clang",
+            "build-tools/cmake/bin/cmake",
+            "sysroot/usr/include/stdio.h",
+            "sysroot/usr/include/aarch64-linux-ohos/bits/alltypes.h",
+            "sysroot/usr/include/x86_64-linux-ohos/bits/alltypes.h",
+            "sysroot/usr/lib/aarch64-linux-ohos/libc.so",
+            "sysroot/usr/lib/aarch64-linux-ohos/Scrt1.o",
+            "sysroot/usr/lib/x86_64-linux-ohos/libc.so",
+            "llvm/include/libcxx-ohos/include/c++/v1/string",
+            *(f"llvm/lib/aarch64-linux-ohos/{name}" for name in prepare_hmos.CXX_LIBRARIES),
+            *(
+                f"llvm/lib/clang/15.0.4/lib/aarch64-linux-ohos/{name}"
+                for name in prepare_hmos.COMPILER_RT
+            ),
+        ]:
+            path = root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(name)
+        return root
+
+    def test_stages_only_arm64_and_common_target_resources_with_licenses(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            sdk = self.sdk(root / "SDK")
+            sysroot = root / "scoop"
+            destination = sysroot / "lib" / prepare_hmos.TARGET / "native"
+            selected = prepare_hmos.stage_native_sdk(sdk, destination)
+            self.assertEqual(selected, destination / "sysroot")
+            self.assertTrue((selected / "usr/lib/aarch64-linux-ohos/libc.so").is_file())
+            self.assertTrue((selected / "usr/include/aarch64-linux-ohos/bits/alltypes.h").is_file())
+            self.assertFalse((selected / "usr/include/x86_64-linux-ohos").exists())
+            self.assertFalse((selected / "usr/lib/x86_64-linux-ohos").exists())
+            self.assertFalse((destination / "llvm/bin").exists())
+            self.assertFalse((destination / "build-tools").exists())
+            package = root / "package"
+            package_licenses.collect_hmos_native(package, sysroot)
+            self.assertTrue(
+                (
+                    package / "share/licenses" / ("native-" + prepare_hmos.TARGET) / "LLVM/NOTICE"
+                ).is_file()
+            )
+            (sdk / "sysroot/usr/include/stdio.h").write_text("updated stdio")
+            prepare_hmos.stage_native_sdk(sdk, destination)
+            self.assertEqual((selected / "usr/include/stdio.h").read_text(), "updated stdio")
+
+    def test_base_notices_include_runtime_and_prepared_dependency_upstreams(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in (
+                "num-bigint",
+                "ryu",
+                "libbacktrace",
+                "pcre2",
+                "uriparser",
+                "openssl",
+                "text_backend",
+                "zstd",
+                "zlib-ng",
+                "brotli",
+                "http-tables",
+                "publicsuffix",
+            ):
+                source = root / "sysroot/vendor" / name
+                source.mkdir(parents=True)
+                (source / "LICENSE").write_text(name)
+            text = root / "sysroot/vendor/text_backend"
+            for _, directory in package_licenses.TEXT_COMPONENTS:
+                source = text / directory
+                source.mkdir(parents=True, exist_ok=True)
+                (source / "LICENSE").write_text(directory)
+            package_licenses.collect_base_libraries(
+                root / "package", root / "sysroot", prepare_hmos.TARGET
+            )
+            notices = root / "package/share/licenses" / ("lib-base-" + prepare_hmos.TARGET)
+            self.assertEqual((notices / "ryu/LICENSE").read_text(), "ryu")
+            self.assertEqual((notices / "pcre2/LICENSE").read_text(), "pcre2")
+            self.assertEqual((notices / "openssl/LICENSE").read_text(), "openssl")
+            self.assertEqual(
+                (notices / "Unicode-18.0.0/LICENSE").read_text(),
+                "unicode",
+            )
+            self.assertNotIn("Rust-std", (notices / "README.md").read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

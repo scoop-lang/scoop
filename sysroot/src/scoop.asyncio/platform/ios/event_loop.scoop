@@ -1,0 +1,91 @@
+package scoop.asyncio
+
+import scoop.time.Duration
+import scoop.platform.net.*
+import scoop.platform.system.OsString
+import scoop.platform.fs.*
+
+/**
+ * The suspending filesystem, timer, resolver, TCP, and UDP service installed for a structured
+ * coroutine scope. Resources and operations belong to their creating loop.
+ */
+public interface EventLoop {
+    /** The active owner executor. Access before startup or after its termination is rejected. */
+    public val executor: CoroutineExecutor
+    /**
+     * Suspends for a nonnegative duration and follows current-job cancellation.
+     */
+    public suspend fun sleep(duration: Duration)
+    /**
+     * Schedules one owner-thread notification without creating a coroutine. None means elapsed;
+     * an error reports timer failure. Disposal or current-job cancellation suppresses an unselected
+     * notification. The callback does not inherit Context and must not block the owner.
+     */
+    public fun schedule(duration: Duration, completion: (Throwable?) -> Unit): Disposable
+    /**
+     * Resolves the host and port, optionally restricted to one address family.
+     */
+    public suspend fun resolve(host: OsString, port: Int, family: AddressFamily? = None): Array<
+        SocketAddress
+    >
+    /**
+     * Opens an owned asynchronous file using explicit access, creation, and truncation options.
+     */
+    public suspend fun openFile(path: Path, options: OpenOptions = OpenOptions()): AsyncFile
+    /**
+     * Queries filesystem metadata, optionally following symbolic links.
+     */
+    public suspend fun metadata(path: Path, followLinks: Boolean = true): FileMetadata
+    /**
+     * Moves a filesystem entry, replacing the destination only when requested.
+     */
+    public suspend fun moveFile(source: Path, destination: Path, replaceExisting: Boolean = false)
+    /**
+     * Deletes the selected filesystem entry.
+     */
+    public suspend fun deleteFile(path: Path)
+    /**
+     * Creates missing parent directories with the requested mode, subject to the process umask.
+     */
+    public suspend fun createDirectories(path: Path, mode: Int = 0x1ff)
+    /**
+     * Creates a unique temporary file and returns both its path and open handle.
+     */
+    public suspend fun createTempFile(
+        parent: Path? = None,
+        prefix: String = "scoop-"
+    ): TemporaryFile
+    /**
+     * Opens an owned directory enumeration cursor.
+     */
+    public suspend fun openDirectory(path: Path): AsyncDirectoryEntries
+    /**
+     * Binds an owned UDP socket, optionally enabling address reuse.
+     */
+    public suspend fun bindUdp(
+        address: SocketAddress,
+        reuseAddress: Boolean = false
+    ): AsyncUdpSocket
+    /**
+     * Connects to an IP endpoint, or resolves and races candidates using the supplied host
+     * connection options. The returned stream has independent ownership.
+     */
+    public suspend fun connectTcp(address: SocketAddress): AsyncTcpStream
+    /**
+     * Connects to an IP endpoint, or resolves and races candidates using the supplied host
+     * connection options. The returned stream has independent ownership.
+     */
+    public suspend fun connectTcp(
+        host: OsString,
+        port: Int,
+        options: TcpConnectOptions = tcpConnectOptions()
+    ): AsyncTcpStream
+    /**
+     * Binds and listens for TCP connections with the requested backlog and address-reuse setting.
+     */
+    public suspend fun listenTcp(
+        address: SocketAddress,
+        backlog: Int = 128,
+        reuseAddress: Boolean = false
+    ): AsyncTcpListener
+}

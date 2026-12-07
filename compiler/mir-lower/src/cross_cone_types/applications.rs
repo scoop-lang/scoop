@@ -85,10 +85,7 @@ fn project(
                 .map(|ty| local.exact_type_identities[*ty].id())
                 .collect();
             let mir::StructRepresentation::Declared(mir::DeclaredStruct {
-                fields,
-                c_layout,
-                interior_mutable,
-                ..
+                fields, c_layout, ..
             }) = &module.structs[*id].representation
             else {
                 return Err(mismatch());
@@ -108,7 +105,6 @@ fn project(
                     mir::MirTypeCLayoutPolicyV1::Ordinary,
                     mir::MirTypeCLayoutPolicyV1::CLayout,
                 ),
-                interior_mutable: *interior_mutable,
             }
         }
         (mir::Type::Enum(id, _), source::TypeKind::Enum(source)) => {

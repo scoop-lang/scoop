@@ -33,7 +33,7 @@
       assign $new.1
         Type MyError
         ClassAlloc MyError
-      call @fn20 direct
+      call @fn24 direct
         Type MyError
         Local $new.1
       call $prepared.throwable: MyError = @scoop_rt_prepare_throwable direct

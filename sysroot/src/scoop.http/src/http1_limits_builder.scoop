@@ -1,5 +1,10 @@
 package scoop.http
 
+/**
+ * Copies these values, applies configure, and returns the result.
+ *
+ * @throws Throwable If configure throws.
+ */
 public fun Http1Limits.copy(configure: Http1LimitsBuilder.() -> Unit = {}): Http1Limits {
     val builder = Http1LimitsBuilder()
     builder.headers = this.headers
@@ -8,10 +13,18 @@ public fun Http1Limits.copy(configure: Http1LimitsBuilder.() -> Unit = {}): Http
     return builder.snapshot()
 }
 
+/** Mutable settings used to create or copy [Http1Limits]. */
 public class Http1LimitsBuilder internal constructor() {
+    /** Header field count and byte limits used by this parser. */
     public var headers: HttpHeaderLimits = HttpHeaderLimits()
+    /** Maximum bytes accepted for an HTTP/1 start line. */
     public var maxStartLineBytes: Long = 8192L
 
+    /**
+     * Updates the headers settings using configure.
+     *
+     * @throws Throwable If configure throws.
+     */
     public fun headers(configure: HttpHeaderLimitsBuilder.() -> Unit): Unit {
         headers = headers.copy(configure)
     }

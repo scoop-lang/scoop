@@ -12,9 +12,13 @@ pub mod format;
 mod parse;
 mod raw;
 mod registry;
+mod subprojects;
+pub use subprojects::{Subproject, SubprojectRole};
 
 pub use parse::parse_package_manifest;
+pub(crate) use raw::{RawSubproject, RawTest};
 pub use registry::RegistryUrl;
+pub(crate) use subprojects::parse as parse_subprojects;
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ManifestValue<T> {
@@ -49,9 +53,24 @@ pub struct ConeMetadata {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
-pub enum DependencyDeclaration {
+pub struct DependencyDeclaration {
+    pub when: Option<crate::TargetCondition>,
+    pub value: DependencyValue,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum DependencyValue {
     Workspace { span: Range<usize> },
     Request(DependencyRequest),
+}
+
+impl DependencyDeclaration {
+    pub fn span(&self) -> &Range<usize> {
+        match &self.value {
+            DependencyValue::Workspace { span } => span,
+            DependencyValue::Request(request) => &request.span,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -106,10 +125,10 @@ pub struct PublishFile {
     pub to: ConeRelativePath,
 }
 
-/// Tool-owned metadata, excluded from compiler input and dependency semantics.
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct BundleMetadata {
-    pub table: toml::Table,
+/// Standalone TOML preserves the tool's value types across the JSON member protocol.
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct ToolMetadata {
+    pub toml: String,
     pub span: Range<usize>,
 }
 
@@ -118,22 +137,31 @@ pub struct PackageDocument {
     pub schema_span: Range<usize>,
     pub cone: Option<ConeDeclaration>,
     pub workspace: Option<WorkspaceDefinition>,
+    pub subprojects: Vec<Subproject>,
     pub registry: Option<RegistryUrl>,
     pub dependencies: BTreeMap<DependencyCoordinateKey, DependencyDeclaration>,
     pub test_dependencies: BTreeMap<DependencyCoordinateKey, DependencyDeclaration>,
     pub overrides: BTreeMap<DependencyCoordinateKey, DependencyRequest>,
     pub sources: SourceSelection,
     pub test_sources: SourceSelection,
+    #[serde(default)]
+    pub isolate_tests: bool,
     pub native: NativeConfig,
+    #[serde(default)]
+    pub receiver_profile: crate::ReceiverProfile,
     #[serde(default)]
     pub windows: crate::WindowsConfig,
     pub publish: PublishConfig,
-    pub bundle: Option<BundleMetadata>,
+    pub tool: BTreeMap<String, ToolMetadata>,
 }
 
-fn invalid(message: impl Into<String>, span: Range<usize>) -> ManifestParseError {
+fn invalid(
+    code: scoop_source::DiagnosticCode,
+    message: impl Into<String>,
+    span: Range<usize>,
+) -> ManifestParseError {
     ManifestParseError::new(
-        ManifestParseErrorKind::InvalidPackage(message.into()),
+        ManifestParseErrorKind::InvalidPackage(code, message.into()),
         Some(span),
     )
 }

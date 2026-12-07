@@ -6,6 +6,8 @@
 
 ```sh
 mkdir -p out/pgo-bench
+# Match the deployment target used by Scoop when building on macOS.
+if [ "$(uname -s)" = Darwin ]; then export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-15.0}"; fi
 clang -O2 -std=c11 -c tests/benchmarks/interfaces/phases.c -o out/pgo-bench/phases.o
 ar rcs out/pgo-bench/libscoop_scalar_phases.a out/pgo-bench/phases.o
 

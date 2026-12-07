@@ -18,6 +18,7 @@ fn identity_addressed_aliases_and_unknown_calls_keep_the_object() {
             1 => node(mir::StatementKind::Expr(mir::Expr::new(
                 mir::Type::Ptr(Box::new(object.ty.clone())),
                 mir::ExprKind::AddressOf {
+                    purpose: mir::LocalAddressUse::Observable,
                     local: named(body, "alias"),
                     pointee: Box::new(object.ty),
                 },

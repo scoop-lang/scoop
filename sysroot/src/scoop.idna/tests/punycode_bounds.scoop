@@ -1,0 +1,45 @@
+package scoop.idna
+
+import scoop.test.*
+
+@Test
+private class PunycodeBoundaryTests {
+    @Test
+    fun `basic delimiters and supplementary scalars follow RFC3492`() {
+        for (
+            pair in [
+                ("-", "--"),
+                ("--", "---"),
+                ("a-b", "a-b-"),
+                ("😀", "e28h"),
+                ("a😀b", "ab-no82a"),
+                ("\u{10FFFF}", "dn32g"),
+                ("é中😀", "9ca4760b6y5s")
+            ]
+        ) {
+            val(text, encoded) = pair
+            assertEquals(encoded, Punycode.encode(text))
+            assertEquals(text, Punycode.decode(encoded))
+        }
+        assertEquals("Bücher", Punycode.decode("Bcher-KVA"))
+        for (value in ["-", "-a", "é-", "abc-_", "ib9b", "9999999999999999999999999999999999999"]) {
+            val error = assertFailsWith<IdnaException> { Punycode.decode(value) }
+            assertTrue(error.kind == IdnaFailureKind.InvalidLabel)
+            assertTrue(error.code == None)
+            assertTrue(error.labelIndex == None)
+        }
+    }
+
+    @Test
+    fun `raw codec supports 64 bit deltas without imposing DNS label limits`() {
+        val basic = StringBuilder()
+        for (_ in 0L..<8192L)
+            basic.append('a')
+        val prefix = basic.toString()
+        val text = prefix + '\u{10FFFF}'.toString()
+        val encoded = Punycode.encode(text)
+        assertEquals(prefix + "-l4026165e", encoded)
+        gcCollect()
+        assertEquals(text, Punycode.decode(encoded))
+    }
+}

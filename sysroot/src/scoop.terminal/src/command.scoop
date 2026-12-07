@@ -28,7 +28,8 @@ public fun Command.toAnsiString(): String {
  * Writes the commands in order without flushing the destination.
  */
 public fun TextWriter.queue(vararg commands: Command) {
-    for (command in commands) command.writeAnsi(this)
+    for (command in commands)
+        command.writeAnsi(this)
 }
 
 /**
@@ -36,7 +37,8 @@ public fun TextWriter.queue(vararg commands: Command) {
  */
 public fun ByteSink.queue(vararg commands: Command) {
     val writer = Utf8Writer(this)
-    for (command in commands) command.writeAnsi(writer)
+    for (command in commands)
+        command.writeAnsi(writer)
 }
 
 /**
@@ -50,12 +52,17 @@ public fun ByteSink.execute(vararg commands: Command) {
 /**
  * Writes the content's ToString result as supplied, without escaping terminal control sequences.
  */
-public struct Print<T : ToString>(val content: T) : Command {
+public struct Print<T : ToString>(
+    /** Text or byte content emitted by this terminal command. */
+    val content: T
+) : Command {
     /**
      * Writes this command's ANSI representation to the supplied writer without flushing it.
      * Parameter validation happens before or during serialization.
      */
-    public override fun writeAnsi(writer: TextWriter) { writer.write(content.toString()) }
+    public override fun writeAnsi(writer: TextWriter) {
+        writer.write(content.toString())
+    }
 }
 
 internal fun requireTerminalParameter(value: Long, minimum: Long = 0L) {

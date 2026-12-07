@@ -13,6 +13,11 @@ public fun tcpConnectOptions(
     return builder.snapshot()
 }
 
+/**
+ * Copies these settings, applies configure, and returns the result.
+ *
+ * @throws Throwable If configure throws.
+ */
 public fun TcpConnectOptions.copy(
     configure: TcpConnectOptionsBuilder.() -> Unit = {}
 ): TcpConnectOptions {
@@ -27,20 +32,26 @@ public fun TcpConnectOptions.copy(
     return builder.snapshot()
 }
 
+/** Mutable options used by the configuration block for tcp connect options. */
 public class TcpConnectOptionsBuilder internal constructor() {
+    /** Delay before requesting the next address family during connection resolution. */
     public var resolutionDelay: Duration = Duration.milliseconds(50L)
+    /** Delay between starting consecutive connection attempts. */
     public var attemptDelay: Duration = Duration.milliseconds(250L)
+    /** Maximum number of connection attempts allowed to run at once. */
     public var maxConcurrentAttempts: Long = 2L
+    /** Optional deadline for address resolution. */
     public var resolveTimeout: Duration? = None
+    /** Optional deadline for connecting to a resolved address. */
     public var connectTimeout: Duration? = None
+    /** Optional callback receiving connection trace events. */
     public var onEvent: ((TcpConnectEvent) -> Unit)? = None
-    internal fun snapshot(): TcpConnectOptions =
-        TcpConnectOptions(
-            resolutionDelay,
-            attemptDelay,
-            maxConcurrentAttempts,
-            resolveTimeout,
-            connectTimeout,
-            onEvent
-        )
+    internal fun snapshot(): TcpConnectOptions = TcpConnectOptions(
+        resolutionDelay,
+        attemptDelay,
+        maxConcurrentAttempts,
+        resolveTimeout,
+        connectTimeout,
+        onEvent
+    )
 }

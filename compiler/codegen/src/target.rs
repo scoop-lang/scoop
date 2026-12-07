@@ -169,7 +169,7 @@ impl ValidatedBackendProfile {
             lir_target_selection: selection,
             canonical_triple: definition.canonical(),
             llvm_triple: definition.llvm_triple,
-            tuning: TargetTuning::for_profile(definition.tuning),
+            tuning: TargetTuning::for_target(definition),
             deployment,
             cpu: selection.backend().contract().cpu,
             features: selection.backend().contract().features,
@@ -198,12 +198,12 @@ impl ValidatedBackendProfile {
         let deployment_profile = scoop_target_data::definition(selection.target().id())
             .filter(|definition| definition.selection == selection)
             .ok_or_else(|| {
-                CodegenError(format!(
+                CodegenError::internal(format!(
                     "unsupported target/backend contract for `{}`",
                     selection.target().contract().canonical_triple()
                 ))
             })?
-            .codegen_deployment;
+            .deployment;
         let deployment =
             deployment::ObjectDeployment::from_contract(selection, deployment_profile, native)?;
         Self::select(selection, deployment)
@@ -216,12 +216,12 @@ impl ValidatedBackendProfile {
         let definition = scoop_target_data::definition(selection.target().id())
             .filter(|definition| definition.selection == selection)
             .ok_or_else(|| {
-                CodegenError(format!(
+                CodegenError::internal(format!(
                     "unsupported target/backend contract for `{}`",
                     selection.target().contract().canonical_triple()
                 ))
             })?;
-        let deployment = deployment::ObjectDeployment::for_test(definition.codegen_deployment);
+        let deployment = deployment::ObjectDeployment::for_test(definition.deployment);
         Self::select(selection, deployment)
     }
 
@@ -232,7 +232,7 @@ impl ValidatedBackendProfile {
         let definition = scoop_target_data::definition(selection.target().id())
             .filter(|definition| definition.selection == selection)
             .ok_or_else(|| {
-                CodegenError(format!(
+                CodegenError::internal(format!(
                     "unsupported target/backend contract for `{}`",
                     selection.target().contract().canonical_triple()
                 ))
@@ -296,11 +296,6 @@ impl ValidatedBackendProfile {
 
     pub(crate) const fn tuning(self) -> TargetTuning {
         self.tuning
-    }
-
-    pub(crate) fn indirect_arguments_use_byval(self) -> bool {
-        self.lir_target_profile().contract().scoop_abi_classifier()
-            == scoop_lir::ScoopAbiClassifier::ScalarInterfaceAndSmallValueParts
     }
 
     pub fn managed_address_space(self) -> u32 {
@@ -381,11 +376,12 @@ impl ValidatedBackendProfile {
         if actual == self.lir_target_selection.target() {
             return Ok(());
         }
-        Err(CodegenError(format!(
+        Err(CodegenError::internal(format!(
             "LIR target profile `{}` does not match codegen target profile `{}`",
             actual.id().canonical_name(),
             self.id().canonical_name(),
-        )))
+        ))
+        .with_code(scoop_source::DiagnosticCode::ICE2201))
     }
 
     #[cfg(test)]
@@ -408,13 +404,16 @@ impl ValidatedBackendProfile {
                 .triple(self.llvm_triple(), self.lir_target_profile().architecture()),
         );
         let target = Target::from_triple(&triple).map_err(|error| {
-            CodegenError(format!("no target for {}: {error}", self.canonical_triple))
+            CodegenError::backend(
+                format!("no target for {}: {error}", self.canonical_triple),
+                error,
+            )
         })?;
         let machine = self
             .machine_pipeline
             .create_target_machine(&target, &triple, self, optimization)
             .ok_or_else(|| {
-                CodegenError(format!(
+                CodegenError::internal(format!(
                     "failed to create target machine for {}",
                     self.canonical_triple
                 ))
@@ -447,10 +446,11 @@ fn validate_llvm_version(version: LlvmVersion) -> Result<LlvmVersion, CodegenErr
     if version.major == REQUIRED_LLVM_MAJOR && version.minor == REQUIRED_LLVM_MINOR {
         Ok(version)
     } else {
-        Err(CodegenError(format!(
+        Err(CodegenError::backend_message(format!(
             "unsupported LLVM backend {version}; Scoop requires LLVM \
              {REQUIRED_LLVM_MAJOR}.{REQUIRED_LLVM_MINOR}"
-        )))
+        ))
+        .with_code(scoop_source::DiagnosticCode::E2303))
     }
 }
 

@@ -1,0 +1,402 @@
+package scoop.http
+
+@Unsafe internal fun Http2State.receiveBytes(
+    pointer: Ptr<Byte>,
+    count: Long,
+    progress: ArrayList<Http2InputProgress>?
+): Long {
+    position = 0L
+    checkOpen()
+    while (position < count) {
+        if (terminated) {
+            position = count;
+            break
+        }
+        if (magicPosition < 24L) {
+            if (pointer.load(position) != http2Magic[magicPosition]) {
+                val error = http2Failure(
+                    "receive HTTP/2",
+                    -903,
+                    "invalid HTTP/2 client preface",
+                    0,
+                    HttpFailureScope.Connection
+                )
+                failure = Some(error);
+                throw error
+            }
+            magicPosition += 1L;
+            position += 1L;
+            continue
+        }
+        when (frame) {
+            case None -> {
+                val take = httpMinimum(9L - frameHeader.size, count - position)
+                frameHeader.append(pointer + position, take);
+                position += take
+                if (frameHeader.size < 9L) continue
+                val length = (frameHeader[0L].toUByte().toLong() shl 16L) or
+                    (frameHeader[1L].toUByte().toLong() shl 8L) or
+                    frameHeader[2L].toUByte().toLong()
+                val head = Http2WireHead(
+                    length, frameHeader[3L].toUByte().toInt(), frameHeader[4L].toUByte().toInt(),
+                    (http2ReadUInt(frameHeader, 5L) and 2147483647U).toInt()
+                )
+                frameHeader.clear();
+                frame = Some(head);
+                payloadPosition = 0L;
+                input.clear();
+                attributedStream = 0
+                beginFrame(head)
+                recordProgress(progress, attributedStream, 9L)
+                if (head.length == 0L && !terminated) finishFrame(head)
+            }
+
+            case Some(val head) -> {
+                val take = httpMinimum(head.length - payloadPosition, count - position)
+                if (head.type == 0)
+                    receiveData(pointer, take, head)
+                else if (head.type <= 9) {
+                    input.append(pointer + position, take)
+                    if (head.type == 1) startRequestHead(head)
+                }
+                recordProgress(progress, attributedStream, take)
+                position += take;
+                payloadPosition += take
+                if (payloadPosition == head.length && !terminated) finishFrame(head)
+            }
+        }
+    }
+    return position
+}
+
+private fun recordProgress(progress: ArrayList<Http2InputProgress>?, id: Int, count: Long) {
+    if (id <= 0 || count == 0L) return
+    when (progress) {
+        case None -> {}
+
+        case Some(val output) -> {
+            if (output.size != 0L && output[output.size - 1L].streamId == id) {
+                val previous = output[output.size - 1L]
+                output[output.size - 1L] = Http2InputProgress(id, previous.count + count)
+            } else
+                output.add(Http2InputProgress(id, count))
+        }
+    }
+}
+
+private fun Http2State.beginFrame(head: Http2WireHead) {
+    if (head.length > settings.maxFrameSize.toLong()) {
+        connectionError(6U, "HTTP/2 frame exceeds advertised size");
+        return
+    }
+    if (firstPeerFrame) {
+        firstPeerFrame = false
+        if (head.type != 4 || (head.flags and 1) != 0) {
+            connectionError(1U, "HTTP/2 first frame must be SETTINGS");
+            return
+        }
+    }
+    if (continuationStream != 0 && (head.type != 9 || head.streamId != continuationStream)) {
+        connectionError(1U, "interleaved HTTP/2 header block");
+        return
+    }
+    val streamFrame = head.type ==
+        0 ||
+        head.type ==
+        1 ||
+        head.type ==
+        2 ||
+        head.type ==
+        3 ||
+        head.type ==
+        5 ||
+        head.type ==
+        9
+    val connectionFrame = head.type == 4 || head.type == 6 || head.type == 7
+    if ((streamFrame && head.streamId == 0) || (connectionFrame && head.streamId != 0)) {
+        connectionError(1U, "invalid HTTP/2 frame stream ID");
+        return
+    }
+    if ((head.type == 3 && head.length != 4L) ||
+        (
+            head.type ==
+                4 &&
+                (head.length % 6L != 0L || ((head.flags and 1) != 0 && head.length != 0L))
+        ) ||
+        (head.type == 6 && head.length != 8L) ||
+        (head.type == 7 && head.length < 8L) ||
+        (head.type == 8 && head.length != 4L)
+    ) {
+        connectionError(6U, "invalid HTTP/2 control frame length");
+        return
+    }
+    when (head.type) {
+        case 0 -> prepareData(head)
+        case 1 -> prepareHeaders(head)
+        case 5 -> connectionError(1U, "HTTP/2 server push is disabled")
+
+        case 9 -> {
+            if (continuationStream == 0) {
+                connectionError(1U, "unexpected HTTP/2 CONTINUATION");
+                return
+            }
+            continuations += 1L
+            if (continuations > limits.maxContinuations) {
+                val error = http2Failure(
+                    "receive HTTP/2",
+                    -905,
+                    "HTTP/2 CONTINUATION limit exceeded",
+                    0,
+                    HttpFailureScope.Connection
+                )
+                failure = Some(error);
+                connectionError(11U, error.detail);
+                throw error
+            }
+            attributedStream = when (readingStream) {
+                case Some(val stream) -> if (stream.closed) 0 else stream.id;
+                case None -> 0
+            }
+        }
+
+        else -> {}
+    }
+}
+
+private fun Http2State.prepareHeaders(head: Http2WireHead) {
+    if (continuationStream != 0) {
+        connectionError(1U, "unexpected HTTP/2 HEADERS");
+        return
+    }
+    continuationStream = head.streamId;
+    continuations = 0L;
+    headerBlock.clear();
+    readingEnd = (head.flags and 1) != 0
+    readingStream = streams[head.streamId];
+    requestStartPending = false
+    when (readingStream) {
+        case Some(val stream) -> {
+            if (stream.closed)
+                readingStream = None
+            else if (stream.receiveDone) {
+                streamError(stream, 5U);
+                readingStream = None
+            }
+        }
+
+        case None -> {
+            if (role == HttpRole.Server) {
+                if ((head.streamId and 1) == 0) {
+                    connectionError(1U, "invalid HTTP/2 request stream ID");
+                    return
+                }
+                if (head.streamId > lastPeerStream) {
+                    lastPeerStream = head.streamId
+                    val stream = newStream(head.streamId)
+                    stream.opened = true;
+                    peerActive += 1L
+                    if (localGoAway || peerActive > settings.maxConcurrentStreams.toLong())
+                        streamError(stream, 7U)
+                    else {
+                        readingStream = Some(stream);
+                        requestStartPending = true
+                    }
+                }
+            } else if ((head.streamId and 1) == 0 || head.streamId >= nextStreamId) {
+                connectionError(1U, "HTTP/2 response on an idle stream");
+                return
+            }
+        }
+    }
+    attributedStream = when (readingStream) {
+        case Some(val stream) -> stream.id;
+        case None -> 0
+    }
+    startRequestHead(head)
+}
+
+private fun Http2State.startRequestHead(head: Http2WireHead) {
+    if (!requestStartPending) return
+    val prefix = (if ((head.flags and 8) != 0) 1L else 0L) +
+        (if ((head.flags and 32) != 0) 5L else 0L)
+    if (input.size >= prefix) {
+        requestStartPending = false
+        when (readingStream) {
+            case Some(val stream) -> events.addLast(Http2Event.RequestHeadStarted(stream.id));
+            case None -> {}
+        }
+    }
+}
+
+private fun Http2State.prepareData(head: Http2WireHead) {
+    dataStream = streams[head.streamId];
+    dataIgnored = false;
+    dataPadding = if ((head.flags and 8) != 0) -1L else 0L
+    dataBodyEnd = head.length
+    dataDelivered = 0L
+    if (dataPadding < 0L && head.length == 0L) {
+        connectionError(1U, "missing HTTP/2 DATA padding length");
+        return
+    }
+    if (head.length > receiveWindow.credit) {
+        connectionError(3U, "HTTP/2 connection receive window exceeded");
+        return
+    }
+    receiveWindow = receiveWindow.{credit: receiveWindow.credit - head.length}
+    when (dataStream) {
+        case None -> {
+            val idle = if (role == HttpRole.Server)
+                head.streamId > lastPeerStream
+            else
+                head.streamId >= nextStreamId
+            if (idle) connectionError(1U, "HTTP/2 DATA on an idle stream") else dataIgnored = true
+        }
+
+        case Some(val stream) -> {
+            if (stream.closed || stream.reset)
+                dataIgnored = true
+            else if (stream.receiveDone ||
+                !stream.receivedFinal ||
+                (stream.receiveNoBody && head.length != 0L)
+            ) {
+                streamError(stream, if (stream.receiveDone) 5U else 1U);
+                dataIgnored = true
+            } else if (head.length != 0L && head.length > stream.receiveWindow.credit) {
+                streamError(stream, 3U);
+                dataIgnored = true
+            } else {
+                stream.receiveWindow = stream
+                    .receiveWindow.{credit: stream.receiveWindow.credit - head.length}
+                attributedStream = stream.id
+            }
+        }
+    }
+}
+
+@Unsafe private fun Http2State.receiveData(pointer: Ptr<Byte>, count: Long, head: Http2WireHead) {
+    var offset = 0L
+    if (dataPadding < 0L) {
+        dataPadding = pointer.load(position).toUByte().toLong()
+        if (dataPadding >= head.length) {
+            connectionError(1U, "invalid HTTP/2 DATA padding");
+            return
+        }
+        dataBodyEnd = head.length - dataPadding;
+        offset = 1L
+    }
+    val end = httpMinimum(payloadPosition + count, dataBodyEnd)
+    val start = payloadPosition + offset
+    val bytes = end - start
+    if (bytes <= 0L || dataIgnored) return
+    when (dataStream) {
+        case None -> {}
+
+        case Some(val stream) -> {
+            if (stream.receivedLength >= 0L && bytes > stream.receivedLength - stream.receivedBytes
+            ) {
+                streamError(stream, 1U);
+                dataIgnored = true;
+                return
+            }
+            stream.receivedBytes += bytes;
+            stream.unconsumed += bytes;
+            dataDelivered += bytes
+            events
+                .addLast(
+                    Http2Event
+                        .Data(stream.id, httpCopyBytes(Some(pointer), position + offset, bytes))
+                )
+        }
+    }
+}
+
+private fun Http2State.finishFrame(head: Http2WireHead) {
+    when (head.type) {
+        case 0 -> {
+            reclaimConnection(head.length - dataDelivered)
+            when (dataStream) {
+                case Some(val stream) -> {
+                    if (!dataIgnored && !stream.closed) {
+                        val padding = head.length - dataDelivered
+                        if (padding != 0L) reclaimStreamPadding(stream, padding)
+                        if ((head.flags and 1) != 0) finishPeer(stream)
+                    }
+                }
+
+                case None -> {}
+            }
+            dataStream = None
+        }
+
+        case 1 -> finishHeaderPayload(head)
+
+        case 9 -> {
+            @Unsafe {
+                if (input.size != 0L) headerBlock.append(input.memory!!, input.size)
+            }
+            if ((head.flags and 4) != 0) finishHeaderBlock()
+        }
+
+        else -> receiveControl(head)
+    }
+    frame = None;
+    input.clear();
+    attributedStream = 0
+}
+
+private fun Http2State.finishHeaderPayload(head: Http2WireHead) {
+    val padded = (head.flags and 8) != 0
+    var offset = if (padded) 1L else 0L
+    if (input.size < offset) {
+        connectionError(1U, "missing HTTP/2 HEADERS padding length");
+        return
+    }
+    val padding = if (padded) input[0L].toUByte().toLong() else 0L
+    if ((head.flags and 32) != 0) {
+        if (input.size - offset < 5L) {
+            connectionError(6U, "short HTTP/2 HEADERS priority");
+            return
+        }
+        val dependency = (http2ReadUInt(input, offset) and 2147483647U).toInt()
+        if (dependency == head.streamId)
+            when (readingStream) {
+                case Some(val stream) -> streamError(stream, 1U);
+                case None -> {}
+            }
+        offset += 5L
+    }
+    if (padding > input.size - offset) {
+        connectionError(1U, "invalid HTTP/2 HEADERS padding");
+        return
+    }
+    val count = input.size - offset - padding
+    @Unsafe {
+        if (count != 0L) headerBlock.append(input.memory!! + offset, count)
+    }
+    if ((head.flags and 4) != 0) finishHeaderBlock()
+}
+
+internal fun Http2State.finishPeer(stream: Http2StreamState) {
+    if (stream.receivedLength >= 0L && stream.receivedBytes != stream.receivedLength) {
+        streamError(stream, 1U);
+        return
+    }
+    if (!stream.receivedTrailers) {
+        stream.receivedTrailers = true;
+        events.addLast(Http2Event.Trailers(stream.id, []))
+    }
+    stream.receiveDone = true;
+    events.addLast(Http2Event.End(stream.id));
+    maybeClosed(stream)
+}
+
+private fun Http2State.reclaimStreamPadding(stream: Http2StreamState, count: Long) {
+    val window = stream.receiveWindow
+    val reclaimed = window.reclaimed + count
+    val threshold = if (receiveInitialWindow < 2L) 1L else receiveInitialWindow / 2L
+    if (reclaimed >= threshold || window.credit == 0L) {
+        controls.addLast(Http2Control(8, 0, stream.id, http2UIntBytes(reclaimed.toUInt())))
+        stream.receiveWindow = Http2Window(window.credit + reclaimed)
+    } else
+        stream.receiveWindow = window.{reclaimed: reclaimed}
+}

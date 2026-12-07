@@ -4,7 +4,13 @@ inputs = []
 tools = ["scoop", "scoopc"]
 when = { os = ["darwin", "linux"] }
 tags = ["driver", "single-file", "dependencies", "negative"]
-variants = [{"name" = "colon", "vars" = {"source" = "#!scoop run\n//! dep dev:lib:1.0.0\nfun main() {}\n", "message" = "single-file dep directive requires `dep: group:name:version`", "start" = 12, "end" = 33}}, {"name" = "empty", "vars" = {"source" = "#!scoop run\n//! dep:\nfun main() {}\n", "message" = "single-file dependency must be an exact `group:name:version` coordinate", "start" = 12, "end" = 20}}, {"name" = "parts", "vars" = {"source" = "#!scoop run\n//! dep: scoop:scoop.http:client:0.1.0\nfun main() {}\n", "message" = "single-file dependency must be an exact `group:name:version` coordinate", "start" = 12, "end" = 50}}, {"name" = "version", "vars" = {"source" = "#!scoop run\n//! dep: dev:lib:01.0.0\nfun main() {}\n", "message" = "invalid Cone coordinate semantic version", "start" = 12, "end" = 35}}, {"name" = "duplicate", "vars" = {"source" = "#!scoop run\n//! dep: scoop:scoop.std:0.1.0\n//! dep: scoop:scoop.std:0.1.0\nfun main() {}\n", "message" = "duplicate single-file dependency `scoop:scoop.std:0.1.0`", "start" = 43, "end" = 73}}]
+variants = [
+  {name = "colon", vars = {source = "#!scoop run\n//! dep dev:lib:1.0.0\nfun main() {}\n", message = "single-file dep directive requires `dep: group:name:version`", start = 12, end = 33, line = 2, snippet = "2 | //! dep dev:lib:1.0.0\n  | ^^^^^^^^^^^^^^^^^^^^^"}},
+  {name = "empty", vars = {source = "#!scoop run\n//! dep:\nfun main() {}\n", message = "single-file dependency must be an exact `group:name:version` coordinate", start = 12, end = 20, line = 2, snippet = "2 | //! dep:\n  | ^^^^^^^^"}},
+  {name = "parts", vars = {source = "#!scoop run\n//! dep: scoop:scoop.http:client:0.1.0\nfun main() {}\n", message = "single-file dependency must be an exact `group:name:version` coordinate", start = 12, end = 50, line = 2, snippet = "2 | //! dep: scoop:scoop.http:client:0.1.0\n  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^"}},
+  {name = "version", vars = {source = "#!scoop run\n//! dep: dev:lib:01.0.0\nfun main() {}\n", message = "invalid Cone coordinate semantic version", start = 12, end = 35, line = 2, snippet = "2 | //! dep: dev:lib:01.0.0\n  | ^^^^^^^^^^^^^^^^^^^^^^^"}},
+  {name = "duplicate", vars = {source = "#!scoop run\n//! dep: scoop:scoop.std:0.1.0\n//! dep: scoop:scoop.std:0.1.0\nfun main() {}\n", message = "duplicate single-file dependency `scoop:scoop.std:0.1.0`", start = 43, end = 73, line = 3, snippet = "3 | //! dep: scoop:scoop.std:0.1.0\n  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^"}},
+]
 
 [[steps]]
 name = "prepare"
@@ -17,13 +23,24 @@ exit = 1
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = [{"code" = "SCOOP_BUILD_FAILED", "message" = "invalid single-file input ${work}/main.scoop: ${start}..${end}: ${message}", "notes" = [], "origin" = {"kind" = "host", "path" = "${work}/main.scoop", "start" = "${start}", "end" = "${end}"}, "phase" = "Root", "severity" = "error"}]
-checks = [{"file" = "${work}/previous", "equals" = "previous executable"}]
+diagnostics = [{"code" = "E2014", "message" = "${message}", "notes" = [], "origin" = {"kind" = "host", "path" = "${work}/main.scoop", "start" = "${start}", "end" = "${end}"}, "phase" = "Root", "severity" = "error"}]
+checks = [
+    {file = "${work}/previous", equals = "previous executable"},
+    {actual = "${parent.records.0.display.line}", equals = "${line}"},
+    {actual = "${parent.records.0.display.column}", equals = 1},
+]
+
+[[steps]]
+name = "human"
+argv = ["${scoop}", "check", "--release", "${work}/main.scoop", "--sysroot", "${sysroot}", "--cache-dir", "${cache}"]
+exit = 1
+stdout = ""
+stderr = "error[E2014]: ${message}\n --> ${work}/main.scoop:${line}:1\n  |\n${snippet}\n"
 
 [[steps]]
 name = "direct"
 argv = ["${scoopc}", "build", "${work}/main.scoop", {"each" = "${compile_args}"}, "--profile", "release", "--sysroot", "${sysroot}", "--direct-slib", "${sysroot}/lib/${target}/scoop.std.slib", "--out-slib", "${work}/previous.slib"]
 exit = 1
 stdout = ""
-stderr = "error: invalid single-file input ${work}/main.scoop: ${start}..${end}: ${message}\n"
+stderr = "error[E2014]: ${message}\n --> ${work}/main.scoop:${line}:1\n  |\n${snippet}\n"
 checks = [{"file" = "${work}/previous.slib", "equals" = "previous artifact"}]

@@ -28,7 +28,7 @@ pub(super) fn render_c_layout_assertions(
             return Ok(());
         }
         if !visiting.insert(raw) {
-            return Err(CodegenError(format!(
+            return Err(CodegenError::internal(format!(
                 "recursive by-value C layout `{}`",
                 module.structs[id].name
             )));
@@ -70,7 +70,7 @@ pub(super) fn render_c_layout_assertions(
         let mut padding_index = 0usize;
         for (field_index, field) in fields.iter().enumerate() {
             let padding = field.layout.offset.checked_sub(cursor).ok_or_else(|| {
-                CodegenError(format!(
+                CodegenError::internal(format!(
                     "overlapping fields in C layout `{}`",
                     definition.name
                 ))
@@ -82,16 +82,26 @@ pub(super) fn render_c_layout_assertions(
                 ));
                 padding_index += 1;
             }
-            let field_declaration =
-                renderer.declaration(&field.ty, &format!("_field_{field_index}"))?;
+            let size = c_field_size(&module.structs, &module.enums, &field.ty.storage_type())?;
+            let field_name = format!("_field_{field_index}");
+            let field_declaration = if module.meta.target_profile.procedure_abi()
+                == scoop_lir::ProcedureAbi::Win64
+                && let scoop_lir::CType::Struct(nested) = field.ty
+                && module.structs[nested.definition()].align > field.layout.access_align
+            {
+                // MS record layout can force a nested type's alignment through
+                // pack. Win64 passes a C aggregate by size, and the bridge
+                // copies its storage without accessing individual members.
+                format!("unsigned char {field_name}[{size}]")
+            } else {
+                renderer.declaration(&field.ty, &field_name)?
+            };
             out.push_str(&format!("  {field_declaration};\n"));
-            cursor = field.layout.offset
-                + c_field_size(&module.structs, &module.enums, &field.ty.storage_type())?;
+            cursor = field.layout.offset + size;
         }
-        let tail = definition
-            .size
-            .checked_sub(cursor)
-            .ok_or_else(|| CodegenError(format!("fields exceed C layout `{}`", definition.name)))?;
+        let tail = definition.size.checked_sub(cursor).ok_or_else(|| {
+            CodegenError::internal(format!("fields exceed C layout `{}`", definition.name))
+        })?;
         if tail != 0 {
             out.push_str(&format!(
                 "  unsigned char _pad_{}[{}];\n",
@@ -126,7 +136,7 @@ fn target_profile_assertions(profile: scoop_lir::LirTargetProfile) -> Result<Str
         || data_pointer.carrier() != scoop_lir::InternalPointerCarrier::BitPreservingU64
         || code_pointer.carrier() != scoop_lir::InternalPointerCarrier::BitPreservingU64
     {
-        return Err(CodegenError(format!(
+        return Err(CodegenError::internal(format!(
             "target profile `{}` has no qualified C pointer representation",
             profile.id().canonical_name(),
         )));

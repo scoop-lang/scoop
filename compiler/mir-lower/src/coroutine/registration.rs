@@ -18,6 +18,7 @@ pub(super) fn rewrite_registration(
     unwind: Option<mir::BlockId>,
     call: mir::CallEffect,
     returned: Option<(mir::LocalId, mir::Type)>,
+    consumed: &[mir::Statement],
 ) {
     let throwable = crate::coroutine_registry::throwable_type(module, &lowerer.class_map);
     let outer_suspended = lowerer
@@ -131,6 +132,7 @@ pub(super) fn rewrite_registration(
             ),
         })],
         terminator: mir::Terminator::Branch {
+            weights: None,
             cond: machine_eq(
                 mir::Expr::local(
                     frame_claim,
@@ -156,6 +158,7 @@ pub(super) fn rewrite_registration(
             ),
         })],
         terminator: mir::Terminator::Branch {
+            weights: None,
             cond: machine_eq(
                 mir::Expr::local(
                     frame_claim,
@@ -173,6 +176,7 @@ pub(super) fn rewrite_registration(
         name: format!("coroutine.check_latched_failure.{}", site.state),
         statements: Vec::new(),
         terminator: mir::Terminator::Branch {
+            weights: None,
             cond: machine_eq(
                 atomic_field_load(
                     mir::Expr::local(adapter_local, mir::Type::Class(adapter.class)),
@@ -191,6 +195,7 @@ pub(super) fn rewrite_registration(
         name: format!("coroutine.check_latched_success.{}", site.state),
         statements: Vec::new(),
         terminator: mir::Terminator::Branch {
+            weights: None,
             cond: machine_eq(
                 atomic_field_load(
                     mir::Expr::local(adapter_local, mir::Type::Class(adapter.class)),
@@ -216,6 +221,7 @@ pub(super) fn rewrite_registration(
         name: format!("coroutine.check_completing_failure.{}", site.state),
         statements: Vec::new(),
         terminator: mir::Terminator::Branch {
+            weights: None,
             cond: machine_eq(
                 atomic_field_load(
                     mir::Expr::local(adapter_local, mir::Type::Class(adapter.class)),
@@ -234,6 +240,7 @@ pub(super) fn rewrite_registration(
         name: format!("coroutine.completion_wait.{}", site.state),
         statements: Vec::new(),
         terminator: mir::Terminator::Branch {
+            weights: None,
             cond: machine_eq(
                 atomic_field_load(
                     mir::Expr::local(adapter_local, mir::Type::Class(adapter.class)),
@@ -263,6 +270,7 @@ pub(super) fn rewrite_registration(
             ),
         })],
         terminator: mir::Terminator::Branch {
+            weights: None,
             cond: machine_eq(
                 mir::Expr::local(
                     registration_claim,
@@ -298,6 +306,7 @@ pub(super) fn rewrite_registration(
             ),
         })],
         terminator: mir::Terminator::Branch {
+            weights: None,
             cond: machine_eq(
                 mir::Expr::local(
                     frame_claim,
@@ -334,6 +343,7 @@ pub(super) fn rewrite_registration(
             ),
         })],
         terminator: mir::Terminator::Branch {
+            weights: None,
             cond: machine_eq(
                 mir::Expr::local(
                     frame_claim,
@@ -361,6 +371,7 @@ pub(super) fn rewrite_registration(
         ),
         statements: Vec::new(),
         terminator: mir::Terminator::Branch {
+            weights: None,
             cond: machine_eq(
                 atomic_field_load(
                     mir::Expr::local(adapter_local, mir::Type::Class(adapter.class)),
@@ -379,6 +390,7 @@ pub(super) fn rewrite_registration(
         name: format!("coroutine.registration_wait.{}", site.state),
         statements: Vec::new(),
         terminator: mir::Terminator::Branch {
+            weights: None,
             cond: machine_eq(
                 atomic_field_load(
                     mir::Expr::local(adapter_local, mir::Type::Class(adapter.class)),
@@ -428,6 +440,7 @@ pub(super) fn rewrite_registration(
             }),
         ],
         terminator: mir::Terminator::Branch {
+            weights: None,
             cond: machine_eq(
                 mir::Expr::local(
                     registration_claim,
@@ -487,6 +500,7 @@ pub(super) fn rewrite_registration(
                     ),
                 })],
                 terminator: mir::Terminator::Branch {
+                    weights: None,
                     cond: machine_eq(
                         mir::Expr::local(
                             registration_claim,
@@ -500,11 +514,21 @@ pub(super) fn rewrite_registration(
                 unwind,
             });
             mir::Terminator::Branch {
+                weights: None,
                 cond: is_completed(result, ty, completed),
                 then_block: claim,
                 else_block: register_return,
             }
         }
     };
+    // These exits won the frame claim and keep using their original locals.
+    for target in [
+        success,
+        failure,
+        registration_propagate,
+        registration_protocol,
+    ] {
+        body.blocks[target].statements.extend_from_slice(consumed);
+    }
     body.blocks[register_call].unwind = Some(registration_failure);
 }

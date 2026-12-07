@@ -88,6 +88,7 @@ fn core_with_global(marker: i64) -> ast::SourceFile {
 
 fn raw_global(name: &str, value: i64) -> Decl {
     Decl::Global(ast::PropertyDecl {
+        inline_hint: false,
         context_parameters: Vec::new(),
         annotations: vec![ast::Annotation {
             use_site: None,
@@ -114,6 +115,7 @@ fn raw_global(name: &str, value: i64) -> Decl {
 
 fn ordinary_property(name: &str, value: i64) -> Decl {
     Decl::Global(ast::PropertyDecl {
+        inline_hint: false,
         context_parameters: Vec::new(),
         annotations: Vec::new(),
         visibility: ast::VisibilitySyntax::Omitted,
@@ -127,6 +129,7 @@ fn ordinary_property(name: &str, value: i64) -> Decl {
         ty: Some(ty_named("Int")),
         body: ast::PropertyBodySyntax::Computed(ast::AccessorSyntax {
             getter: Some(ast::GetterDecl {
+                inline_hint: false,
                 annotations: Vec::new(),
                 body: ast::AccessorBodySyntax::Expr(Box::new(int_lit(value))),
                 span: sp(),

@@ -7,12 +7,12 @@ import scoop.platform.system.operatingSystem
 import scoop.terminal.event.*
 import scoop.test.*
 
-private class Words: Completer {
+private class Words : Completer {
     public override fun complete(line: String, cursor: Long, context: Context): Completions =
         Completions(0L, [Candidate("hello", "hello"), Candidate("help", "help")])
 }
 
-private class BrokenHighlighter: Highlighter {
+private class BrokenHighlighter : Highlighter {
     public override fun highlight(line: String, cursor: Long): String = "changed"
 }
 
@@ -29,12 +29,11 @@ private class HelperTest {
         assertEquals("he", session.line)
         press(session, KeyCode.BackTab)
         assertEquals("help", session.line)
-        val list =
-            EditingSession(
-                readlineConfig { this.completionType = CompletionType.List },
-                initial = "he",
-                completer = Words()
-            )
+        val list = EditingSession(
+            readlineConfig { this.completionType = CompletionType.List },
+            initial = "he",
+            completer = Words()
+        )
         press(list, KeyCode.Tab)
         assertEquals("hel", list.line)
         press(list, KeyCode.Tab)
@@ -44,13 +43,12 @@ private class HelperTest {
     fun historyHintAndAutomaticHistory() {
         val history = MemoryHistory()
         history.add("hello world")
-        val session =
-            EditingSession(
-                readlineConfig { this.autoAddHistory = true },
-                history,
-                initial = "hello",
-                hinter = HistoryHinter()
-            )
+        val session = EditingSession(
+            readlineConfig { this.autoAddHistory = true },
+            history,
+            initial = "hello",
+            hinter = HistoryHinter()
+        )
         assertEquals(" world", session.hint!!.display)
         press(session, KeyCode.Right)
         assertEquals("hello world", session.line)
@@ -58,8 +56,11 @@ private class HelperTest {
         assertEquals(1L, history.size)
         val caseless = MemoryHistory(readlineConfig { this.historyCaseSensitive = false })
         caseless.add("straße")
-        val expanding =
-            EditingSession(history = caseless, initial = "STRASS", hinter = HistoryHinter())
+        val expanding = EditingSession(
+            history = caseless,
+            initial = "STRASS",
+            hinter = HistoryHinter()
+        )
         assertEquals("e", expanding.hint!!.display)
         press(expanding, KeyCode.Right)
         assertEquals("STRASSe", expanding.line)
@@ -67,11 +68,10 @@ private class HelperTest {
     }
     @Test
     fun multilineValidationAndBracketHighlight() {
-        val session =
-            EditingSession(
-                validator = MatchingBracketValidator(),
-                highlighter = MatchingBracketHighlighter()
-            )
+        val session = EditingSession(
+            validator = MatchingBracketValidator(),
+            highlighter = MatchingBracketHighlighter()
+        )
         typeText(session, "(")
         assertTrue(press(session, KeyCode.Enter) == EditResult.Continue)
         assertEquals("(\n", session.line)
@@ -88,20 +88,15 @@ private class HelperTest {
             directory.resolve(Path.fromString("a b")).writeText("")
             directory.resolve(Path.fromString("a-dir")).createDirectory()
             val windows = operatingSystem == OperatingSystem.Windows
-            val separator =
-                if (windows)
-                    "\\"
-                else
-                    "/"
+            val separator = if (windows) "\\" else "/"
             val prefix = directory.toOsString().decodeUtf8() + separator + "a"
             val completer = FilenameCompleter()
             val result = completer.completePath(prefix, prefix.charLength)
             assertEquals(2L, result.candidates.size)
-            val expected =
-                if (windows)
-                    "\"" + directory.toOsString().decodeUtf8() + separator + "a b\""
-                else
-                    directory.toOsString().decodeUtf8() + separator + "a\\ b"
+            val expected = if (windows)
+                "\"" + directory.toOsString().decodeUtf8() + separator + "a b\""
+            else
+                directory.toOsString().decodeUtf8() + separator + "a\\ b"
             assertEquals(expected, result.candidates[0L].replacement)
             val quoted = "'" + prefix
             val quotes = completer.completePath(quoted, quoted.charLength)
@@ -142,5 +137,32 @@ private class HelperTest {
                 3L
             )
         }
+    }
+
+    @Test
+    fun terminalDecorationScansSupplementaryTextAndRejectsVisibleChanges() {
+        val plain = StringBuilder()
+        val styled = StringBuilder()
+        var index = 0L
+        while (index < 128L) {
+            plain.append("𐐀é👩‍💻")
+            styled.append("\u001b[38:2:1:2:3m𐐀é👩‍💻\u001b[0m")
+            index += 1L
+        }
+        val text = plain.toString()
+        val decorated = styled.toString()
+        val pieces = styledGraphemes(text, decorated)
+        val visible = StringBuilder()
+        for (piece in pieces)
+            visible.append(piece.plain)
+        assertEquals(text, stripDecoration(decorated))
+        assertEquals(text, visible.toString())
+        assertEquals(385L, pieces.size)
+        assertEquals("\u001b[38:2:1:2:3m", pieces[0L].decoration)
+        assertEquals("", pieces[384L].plain)
+        assertEquals("\u001b[0m", pieces[384L].decoration)
+        val nonStyle = "𐐀é\u001b[?25h"
+        assertEquals(nonStyle, stripDecoration(nonStyle))
+        assertFailsWith<IllegalArgumentException> { styledGraphemes("𐐀é", nonStyle) }
     }
 }

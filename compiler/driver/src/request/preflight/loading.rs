@@ -19,7 +19,8 @@ impl SingleConeBuildRequest {
             profile_use,
             profile_use_required,
             purpose,
-            native_inputs,
+            native_sysroot,
+            native_cache,
             generators,
             jobs,
         } = self;
@@ -92,7 +93,8 @@ impl SingleConeBuildRequest {
             profile_use,
             profile_use_required,
             purpose,
-            native_inputs,
+            native_sysroot,
+            native_cache,
             generators,
             jobs,
         })

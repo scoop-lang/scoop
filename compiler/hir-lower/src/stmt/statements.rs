@@ -34,7 +34,11 @@ impl Lowerer {
             }
             ast::StatementKind::Expr(expr) => {
                 let mut sink = Vec::new();
-                let Some(lowered) = self.lower_expr(expr, &mut sink, None) else {
+                let Some(lowered) = self.lower_expr_with_expectation(
+                    expr,
+                    &mut sink,
+                    Some(crate::expr::ExpressionExpectation::Discarded),
+                ) else {
                     return; // diagnostic already recorded
                 };
                 if matches!(expr, ast::Expr::ContextScope { .. }) {
@@ -43,7 +47,8 @@ impl Lowerer {
                     out.extend(sink);
                     return;
                 }
-                // Calls and updates may discard their result; declarations,
+                // Unit literals explicitly express no action. Calls and updates
+                // may discard their result; declarations,
                 // assignments and control flow have their own statement kinds.
                 // Constructions lower to `StructInit` /
                 // `VariantConstruct`, not `Call`, so they are rejected
@@ -61,7 +66,8 @@ impl Lowerer {
                     )
                     || matches!(
                         lowered.kind,
-                        hir::ExprKind::Call { .. }
+                        hir::ExprKind::UnitLiteral
+                            | hir::ExprKind::Call { .. }
                             | hir::ExprKind::MethodCall { .. }
                             | hir::ExprKind::DirectSuperMethodCall { .. }
                             | hir::ExprKind::CallableCall { .. } | hir::ExprKind::NativePointerCall { .. }
@@ -77,6 +83,7 @@ impl Lowerer {
                     hir::StatementKind::Expr(lowered)
                 } else {
                     self.error(
+                        scoop_source::DiagnosticCode::E0813,
                         statement.span,
                         "statement must be a function call".to_string(),
                     );
@@ -126,6 +133,7 @@ impl Lowerer {
                 let Some(kind) = self.lower_assign(assign, out) else {
                     return;
                 };
+                self.record_assignment_site(&assign.target, &kind, statement.span);
                 kind
             }
             ast::StatementKind::If(if_) => {
@@ -277,7 +285,9 @@ impl Lowerer {
         if !self.is_subtype(init.ty, expected) {
             let expected_name = self.type_name(expected);
             let found = self.type_name(init.ty);
-            let message = self.with_nominal_invariance_detail(
+            self.error_with_invariance(
+                scoop_source::DiagnosticCode::E0501,
+                decl.init.span(),
                 format!(
                     "initializer of `{}` must be of type {expected_name}, found {found}",
                     ast::dump_pattern(&decl.target)
@@ -285,7 +295,6 @@ impl Lowerer {
                 init.ty,
                 expected,
             );
-            self.error(decl.init.span(), message);
             return None;
         }
         Some((self.adapt_to(init, expected), expected))
@@ -321,6 +330,7 @@ impl Lowerer {
         if !self.is_subtype(cond.ty, self.boolean) {
             let found = self.type_name(cond.ty);
             self.error(
+                scoop_source::DiagnosticCode::E0501,
                 cond.span,
                 format!("{keyword} condition must be Boolean, found {found}"),
             );

@@ -152,14 +152,13 @@ static void require_detachable(const ScoopThreadState *state,
         state->pin_frames != NULL || state->initialization_stack_len != 0 ||
         state->initialization_wait != NULL || state->current_transition != NULL ||
         state->active_exceptions != NULL || state->caught_exception_top != NULL ||
-        state->managed_anchor != NULL || !scoop_gc_mutator_is_retired(state->mutator)) {
+        state->managed_anchor != NULL) {
         scoop_thread_fatal("thread detach with active managed frames, callbacks, "
                            "roots, exceptions, or transitions");
     }
 }
 
-static void detach_current(ScoopThreadAttachmentKind expected_kind) {
-    ScoopThreadState *state = scoop_thread_tls;
+static void detach_state(ScoopThreadState *state, ScoopThreadAttachmentKind expected_kind) {
     if (state == NULL) {
         scoop_thread_fatal("attempted to detach an unattached thread");
     }
@@ -169,11 +168,14 @@ static void detach_current(ScoopThreadAttachmentKind expected_kind) {
     require_detachable(state, expected_kind);
     state->current_task_context = NULL;
     atomic_store_explicit(&state->poll.mode, SCOOP_THREAD_DETACHING, memory_order_release);
+    scoop_gc_mutator_invalidate(state->mutator);
     scoop_gc_mutator_detach(state->mutator);
     registry_remove(state);
-    scoop_thread_tls = NULL;
-    scoop_rt_poll_state = NULL;
-    scoop_rt_context_slot = NULL;
+    if (scoop_thread_tls == state) {
+        scoop_thread_tls = NULL;
+        scoop_rt_poll_state = NULL;
+        scoop_rt_context_slot = NULL;
+    }
     scoop_thread_registry_unlock();
     free(state->initialization_stack);
     free(state->initialization_cycle_path);
@@ -195,6 +197,13 @@ void scoop_thread_runtime_init(void) {
     scoop_thread_registry_unlock();
 }
 
+void scoop_thread_bind(ScoopThreadState *state) {
+    scoop_thread_tls = state;
+    scoop_gc_mutator_bind(state->mutator);
+    scoop_rt_poll_state = &state->poll;
+    scoop_rt_context_slot = &state->current_task_context;
+}
+
 void scoop_thread_attach_main(void) {
     if (scoop_thread_tls != NULL) {
         scoop_thread_fatal("main thread is already attached");
@@ -210,17 +219,11 @@ void scoop_thread_attach_main(void) {
         scoop_thread_fatal("main thread must be the first runtime attachment");
     }
     registry_insert(state);
-    scoop_thread_tls = state;
-    scoop_gc_mutator_bind(state->mutator);
-    scoop_rt_poll_state = &state->poll;
-    scoop_rt_context_slot = &state->current_task_context;
+    scoop_thread_bind(state);
     scoop_thread_registry_unlock();
 }
 
-bool scoop_rt_attach_foreign_thread(void) {
-    if (scoop_thread_tls != NULL) {
-        return false;
-    }
+ScoopThreadState *scoop_thread_register_foreign(void) {
     ScoopThreadState *state = new_thread_state(SCOOP_THREAD_FOREIGN, SCOOP_THREAD_NATIVE_SAFE, 0);
 
     scoop_thread_registry_lock();
@@ -231,15 +234,14 @@ bool scoop_rt_attach_foreign_thread(void) {
         scoop_thread_fatal("foreign thread attach after runtime shutdown began");
     }
     registry_insert(state);
-    scoop_thread_tls = state;
-    scoop_gc_mutator_bind(state->mutator);
-    scoop_rt_poll_state = &state->poll;
-    scoop_rt_context_slot = &state->current_task_context;
+    scoop_thread_bind(state);
     scoop_thread_registry_unlock();
-    return true;
+    return state;
 }
 
-void scoop_rt_detach_foreign_thread(void) { detach_current(SCOOP_THREAD_FOREIGN); }
+void scoop_thread_detach_foreign(ScoopThreadState *state) {
+    detach_state(state, SCOOP_THREAD_FOREIGN);
+}
 
 uint64_t scoop_thread_prepare_shutdown(void) {
     ScoopThreadState *state = scoop_thread_current_required();
@@ -266,7 +268,7 @@ uint64_t scoop_thread_prepare_shutdown(void) {
     return attached;
 }
 
-void scoop_thread_detach_main(void) { detach_current(SCOOP_THREAD_MAIN); }
+void scoop_thread_detach_main(void) { detach_state(scoop_thread_tls, SCOOP_THREAD_MAIN); }
 
 void scoop_thread_runtime_finish_shutdown(void) {
     scoop_thread_registry_lock();

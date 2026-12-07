@@ -212,6 +212,10 @@ impl BodyLowerer<'_> {
                 | hir::StringIntrinsic::FromBytePrefixUnchecked
                 | hir::StringIntrinsic::CopyToBytesUnchecked
                 | hir::StringIntrinsic::CopyBytePrefixUnchecked
+                | hir::StringIntrinsic::CopyByteRange
+                | hir::StringIntrinsic::MoveByteRange
+                | hir::StringIntrinsic::ByteArrayFromPrefix
+                | hir::StringIntrinsic::ByteArrayFromRaw
                 | hir::StringIntrinsic::CopyRawBytesUnchecked => {
                     return self.lower_string_copy(kind, args, result_ty);
                 }

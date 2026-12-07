@@ -17,6 +17,7 @@ impl Lowerer {
             let (read, write) = self.contextual_backing_field(name.span)?;
             let Some(target) = write else {
                 self.error(
+                    scoop_source::DiagnosticCode::E1501,
                     name.span,
                     "cannot assign to an immutable backing field".to_string(),
                 );
@@ -26,6 +27,7 @@ impl Lowerer {
             let value = self.lower_expr(&assign.value, &mut sink, Some(read.ty))?;
             if !self.is_subtype(value.ty, read.ty) {
                 self.error(
+                    scoop_source::DiagnosticCode::E0501,
                     assign.value.span(),
                     format!(
                         "cannot assign value of type {} to backing field of type {}",
@@ -45,6 +47,7 @@ impl Lowerer {
         let Some(local) = self.scopes.lookup(&name.text) else {
             if self.constructor_params_in_scope.contains_key(&name.text) {
                 self.error(
+                    scoop_source::DiagnosticCode::E1501,
                     name.span,
                     format!(
                         "cannot assign to immutable constructor parameter `{}`",
@@ -62,6 +65,7 @@ impl Lowerer {
                 if let Some(plan) = self.local_delegate_plans.get(&capture.binding).cloned() {
                     if !plan.mutable {
                         self.error(
+                            scoop_source::DiagnosticCode::E1501,
                             name.span,
                             format!("cannot assign to immutable property `{}`", name.text),
                         );
@@ -78,15 +82,12 @@ impl Lowerer {
                     );
                 }
                 if capture.mutable {
-                    self.error(
+                    self.error_with_note(scoop_source::DiagnosticCode::E1502,
                         name.span,
-                        format!(
-                            "cannot capture mutable local `{}`; bind its current value to a `val` snapshot or capture explicit reference state",
-                            name.text
-                        ),
-                    );
+                        format!("cannot capture mutable local `{__diagnostic_arg0}`" , __diagnostic_arg0 = name.text), scoop_source::DiagnosticNote::without_location(scoop_source::DiagnosticCode::H1501, "bind its current value to a `val` snapshot or capture explicit reference state".to_owned()));
                 } else {
                     self.error(
+                        scoop_source::DiagnosticCode::E1501,
                         name.span,
                         format!("cannot assign to immutable variable `{}`", name.text),
                     );
@@ -129,6 +130,7 @@ impl Lowerer {
                             .is_some() =>
                     {
                         self.error(
+                            scoop_source::DiagnosticCode::E1501,
                             name.span,
                             format!("cannot assign to immutable property `{}`", name.text),
                         );
@@ -145,7 +147,9 @@ impl Lowerer {
                         let expected = property.value_type();
                         let value = self.lower_expr(&assign.value, &mut sink, Some(expected))?;
                         if !self.is_subtype(value.ty, expected) {
-                            let message = self.with_nominal_invariance_detail(
+                            self.error_with_invariance(
+                                scoop_source::DiagnosticCode::E0501,
+                                assign.value.span(),
                                 format!(
                                     "cannot assign value of type {} to property `{}` of type {}",
                                     self.type_name(value.ty),
@@ -155,7 +159,6 @@ impl Lowerer {
                                 value.ty,
                                 expected,
                             );
-                            self.error(assign.value.span(), message);
                             return None;
                         }
                         let value = self.adapt_to(value, expected);
@@ -178,54 +181,13 @@ impl Lowerer {
                 None => self.resolve_value_name(name).ok()?,
             };
             if let Some(target) = target {
-                let target = match target {
-                    crate::imports::lookup::values::ResolvedValueTarget::Dependency(binding) => {
-                        return self.lower_imported_dependency_property_assignment(
-                            &binding,
-                            name,
-                            &assign.value,
-                            out,
-                        );
-                    }
-                    crate::imports::lookup::values::ResolvedValueTarget::Materialized(target) => {
-                        target
-                    }
-                };
-                let crate::imports::lookup::values::ValueTarget::Property(property) = target else {
-                    self.error(
-                        name.span,
-                        format!("cannot assign to immutable value `{}`", name.text),
-                    );
-                    return None;
-                };
-                let (owner, receiver) = self.named_property_receiver(property, name.span)?.parts();
-                let expected = self.infer_property_type(property)?;
-                let mut sink = Vec::new();
-                let receiver = receiver.map(|receiver| {
-                    self.materialize_place_expr(receiver, "property_receiver", name.span, &mut sink)
-                });
-                let value = self.lower_expr(&assign.value, &mut sink, Some(expected))?;
-                if !self.is_subtype(value.ty, expected) {
-                    let message = self.with_nominal_invariance_detail(
-                        format!(
-                            "cannot assign value of type {} to property `{}` of type {}",
-                            self.type_name(value.ty),
-                            name.text,
-                            self.type_name(expected)
-                        ),
-                        value.ty,
-                        expected,
-                    );
-                    self.error(assign.value.span(), message);
-                    return None;
-                }
-                let value = self.adapt_to(value, expected);
-                let write =
-                    self.lower_property_write(property, owner, receiver, value, name.span)?;
-                out.extend(sink);
-                return Some(write);
+                return self.assign_resolved_value(target, name, assign, out);
             }
-            self.error(name.span, format!("unknown variable `{}`", name.text));
+            self.error(
+                scoop_source::DiagnosticCode::E0401,
+                name.span,
+                format!("unknown variable `{}`", name.text),
+            );
             return None;
         };
         let binding = self.locals[local].binding;
@@ -233,6 +195,7 @@ impl Lowerer {
         if let Some(plan) = self.local_delegate_plans.get(&binding).cloned() {
             if !plan.mutable {
                 self.error(
+                    scoop_source::DiagnosticCode::E1501,
                     name.span,
                     format!("cannot assign to immutable property `{}`", name.text),
                 );
@@ -255,6 +218,7 @@ impl Lowerer {
         }
         if !self.locals[local].mutable {
             self.error(
+                scoop_source::DiagnosticCode::E1501,
                 name.span,
                 format!("cannot assign to immutable variable `{}`", name.text),
             );
@@ -266,7 +230,9 @@ impl Lowerer {
         if !self.is_subtype(value.ty, expected) {
             let expected_name = self.type_name(expected);
             let found = self.type_name(value.ty);
-            let message = self.with_nominal_invariance_detail(
+            self.error_with_invariance(
+                scoop_source::DiagnosticCode::E0501,
+                assign.value.span(),
                 format!(
                     "cannot assign value of type {found} to `{}` of type {expected_name}",
                     name.text
@@ -274,7 +240,6 @@ impl Lowerer {
                 value.ty,
                 expected,
             );
-            self.error(assign.value.span(), message);
             return None;
         }
         let value = self.adapt_to(value, expected);
@@ -283,6 +248,63 @@ impl Lowerer {
             target: hir::AssignTarget::Local(local),
             value,
         })
+    }
+
+    pub(super) fn assign_resolved_value(
+        &mut self,
+        target: crate::imports::lookup::values::ResolvedValueTarget,
+        name: &ast::Ident,
+        assign: &ast::Assign,
+        out: &mut Vec<hir::Statement>,
+    ) -> Option<hir::StatementKind> {
+        use crate::imports::lookup::values::{ResolvedValueTarget, ValueTarget};
+        let property = match target {
+            ResolvedValueTarget::Dependency(binding)
+                if matches!(binding.target(), hir::ImportedTarget::Property(_)) =>
+            {
+                return self.lower_imported_dependency_property_assignment(
+                    &binding,
+                    name,
+                    &assign.value,
+                    out,
+                );
+            }
+            ResolvedValueTarget::Materialized(ValueTarget::Property(property)) => property,
+            _ => {
+                self.error(
+                    scoop_source::DiagnosticCode::E1501,
+                    name.span,
+                    format!("cannot assign to immutable value `{}`", name.text),
+                );
+                return None;
+            }
+        };
+        let (owner, receiver) = self.named_property_receiver(property, name.span)?.parts();
+        let expected = self.infer_property_type(property)?;
+        let mut sink = Vec::new();
+        let receiver = receiver.map(|receiver| {
+            self.materialize_place_expr(receiver, "property_receiver", name.span, &mut sink)
+        });
+        let value = self.lower_expr(&assign.value, &mut sink, Some(expected))?;
+        if !self.is_subtype(value.ty, expected) {
+            self.error_with_invariance(
+                scoop_source::DiagnosticCode::E0501,
+                assign.value.span(),
+                format!(
+                    "cannot assign value of type {} to property `{}` of type {}",
+                    self.type_name(value.ty),
+                    name.text,
+                    self.type_name(expected)
+                ),
+                value.ty,
+                expected,
+            );
+            return None;
+        }
+        let value = self.adapt_to(value, expected);
+        let write = self.lower_property_write(property, owner, receiver, value, name.span)?;
+        out.extend(sink);
+        Some(write)
     }
 
     fn lower_local_delegate_assign(
@@ -297,7 +319,9 @@ impl Lowerer {
         let mut sink = Vec::new();
         let value = self.lower_expr(&assign.value, &mut sink, Some(expected))?;
         if !self.is_subtype(value.ty, expected) {
-            let message = self.with_nominal_invariance_detail(
+            self.error_with_invariance(
+                scoop_source::DiagnosticCode::E0501,
+                assign.value.span(),
                 format!(
                     "cannot assign value of type {} to property `{}` of type {}",
                     self.type_name(value.ty),
@@ -307,7 +331,6 @@ impl Lowerer {
                 value.ty,
                 expected,
             );
-            self.error(assign.value.span(), message);
             return None;
         }
         let value = self.adapt_to(value, expected);

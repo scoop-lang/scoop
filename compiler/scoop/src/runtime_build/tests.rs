@@ -1,7 +1,10 @@
 use super::*;
 
 mod index;
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[cfg(all(
+    target_os = "linux",
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
 mod linux;
 mod stress;
 
@@ -143,8 +146,6 @@ fn runtime_cache_tracks_sources_headers_candidates_and_flags() {
     copy_tree(&runtime_root(), &source);
     let vendor = workspace.path().join("vendor");
     copy_tree(&vendor_root().join("ryu"), &vendor.join("ryu"));
-    #[cfg(windows)]
-    copy_tree(&vendor_root().join("gdtoa"), &vendor.join("gdtoa"));
     copy_tree(
         &vendor_root().join("libbacktrace"),
         &vendor.join("libbacktrace"),

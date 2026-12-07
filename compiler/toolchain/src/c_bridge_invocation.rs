@@ -12,6 +12,7 @@ use std::process::Command;
 mod command;
 
 use scoop_lir::{CBridgeEnvironmentProjectionV1, CBridgeToolchainProfileV1, LirTargetProfile};
+use scoop_target_data::ApplePlatform;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ValidatedCBridgeToolchainInvocation {
@@ -27,6 +28,8 @@ enum CBridgeCommandParameters {
     Darwin {
         sdk_root: PathBuf,
         minimum_os: scoop_lir::DarwinPackedVersionV1,
+        platform: ApplePlatform,
+        triple: &'static str,
     },
     Linux {
         native_sysroot: Option<PathBuf>,
@@ -34,6 +37,11 @@ enum CBridgeCommandParameters {
         search_path: OsString,
     },
     Windows(crate::windows_c::WindowsCEnvironment),
+    Hmos {
+        native_sysroot: PathBuf,
+        search_path: OsString,
+        system_root: Option<OsString>,
+    },
 }
 
 impl ValidatedCBridgeToolchainInvocation {
@@ -43,14 +51,17 @@ impl ValidatedCBridgeToolchainInvocation {
         compiler_driver: PathBuf,
         sdk_root: PathBuf,
     ) -> Result<Self, CBridgeToolchainInvocationError> {
-        if !matches!(
-            scoop_target_data::definition(target.id()).map(|definition| definition.os),
-            Some(scoop_target_data::TargetOs::Darwin)
-        ) {
-            return Err(CBridgeToolchainInvocationError::Platform(
+        let definition = scoop_target_data::definition(target.id()).ok_or(
+            CBridgeToolchainInvocationError::Platform(
                 scoop_lir::CBridgePlatformError::ExpectedDarwin,
-            ));
-        }
+            ),
+        )?;
+        let platform =
+            definition
+                .apple_platform()
+                .ok_or(CBridgeToolchainInvocationError::Platform(
+                    scoop_lir::CBridgePlatformError::ExpectedDarwin,
+                ))?;
         if !compiler_driver.is_absolute() {
             return Err(CBridgeToolchainInvocationError::RelativeCompilerDriver);
         }
@@ -70,6 +81,8 @@ impl ValidatedCBridgeToolchainInvocation {
             parameters: CBridgeCommandParameters::Darwin {
                 sdk_root,
                 minimum_os,
+                platform,
+                triple: definition.llvm_triple,
             },
         };
         value.validate_target(target)?;
@@ -112,10 +125,58 @@ impl ValidatedCBridgeToolchainInvocation {
     pub fn sdk_root(&self) -> Result<&Path, scoop_lir::CBridgePlatformError> {
         match &self.parameters {
             CBridgeCommandParameters::Darwin { sdk_root, .. } => Ok(sdk_root),
-            CBridgeCommandParameters::Linux { .. } | CBridgeCommandParameters::Windows(_) => {
+            CBridgeCommandParameters::Linux { .. }
+            | CBridgeCommandParameters::Hmos { .. }
+            | CBridgeCommandParameters::Windows(_) => {
                 Err(scoop_lir::CBridgePlatformError::ExpectedDarwin)
             }
         }
+    }
+
+    pub const fn apple_platform(&self) -> Option<ApplePlatform> {
+        match self.parameters {
+            CBridgeCommandParameters::Darwin { platform, .. } => Some(platform),
+            CBridgeCommandParameters::Linux { .. }
+            | CBridgeCommandParameters::Hmos { .. }
+            | CBridgeCommandParameters::Windows(_) => None,
+        }
+    }
+
+    pub(crate) fn new_hmos(
+        target: LirTargetProfile,
+        profile: CBridgeToolchainProfileV1,
+        compiler_driver: PathBuf,
+        native_sysroot: PathBuf,
+        search_path: OsString,
+        system_root: Option<OsString>,
+    ) -> Result<Self, CBridgeToolchainInvocationError> {
+        if !matches!(
+            profile.contract().platform(),
+            scoop_lir::CBridgePlatformContractV1::Hmos { .. }
+        ) {
+            return Err(CBridgeToolchainInvocationError::Platform(
+                scoop_lir::CBridgePlatformError::ExpectedHmos,
+            ));
+        }
+        if !compiler_driver.is_absolute() {
+            return Err(CBridgeToolchainInvocationError::RelativeCompilerDriver);
+        }
+        if !native_sysroot.is_absolute() {
+            return Err(CBridgeToolchainInvocationError::RelativeNativeSysroot);
+        }
+        let value = Self {
+            target,
+            profile,
+            compiler_driver,
+            optimization: scoop_lir::OptimizationMode::Debug,
+            parameters: CBridgeCommandParameters::Hmos {
+                native_sysroot,
+                search_path,
+                system_root,
+            },
+        };
+        value.validate_target(target)?;
+        Ok(value)
     }
 
     pub fn new_linux(
@@ -169,6 +230,7 @@ impl ValidatedCBridgeToolchainInvocation {
         match &self.parameters {
             CBridgeCommandParameters::Darwin { sdk_root, .. } => Some(sdk_root),
             CBridgeCommandParameters::Linux { native_sysroot, .. } => native_sysroot.as_deref(),
+            CBridgeCommandParameters::Hmos { native_sysroot, .. } => Some(native_sysroot),
             CBridgeCommandParameters::Windows(environment) => environment.native_sysroot.as_deref(),
         }
     }
@@ -187,6 +249,16 @@ impl ValidatedCBridgeToolchainInvocation {
             } => Some([
                 Some(("PATH", search_path.as_os_str())),
                 real_gcc.as_ref().map(|path| ("REALGCC", path.as_os_str())),
+            ]),
+            CBridgeCommandParameters::Hmos {
+                search_path,
+                system_root,
+                ..
+            } => Some([
+                Some(("PATH", search_path.as_os_str())),
+                system_root
+                    .as_ref()
+                    .map(|root| ("SystemRoot", root.as_os_str())),
             ]),
             CBridgeCommandParameters::Windows(environment) => Some([
                 Some(("PATH", environment.search_path.as_os_str())),
@@ -246,12 +318,14 @@ impl ValidatedCBridgeToolchainInvocation {
             CBridgeCommandParameters::Darwin {
                 sdk_root,
                 minimum_os,
+                platform,
+                triple,
             } => {
                 command
-                    .args(["-target", self.profile.contract().canonical_triple()])
+                    .args(["-target", triple])
                     .arg("-isysroot")
                     .arg(sdk_root)
-                    .arg(format!("-mmacosx-version-min={minimum_os}"));
+                    .arg(format!("{}={minimum_os}", platform.minimum_version_flag()));
                 if self.target.architecture() == scoop_lir::TargetArchitecture::X86_64 {
                     command.arg("-march=x86-64");
                 }
@@ -274,6 +348,9 @@ impl ValidatedCBridgeToolchainInvocation {
                 if let Some(root) = native_sysroot {
                     command.arg("--sysroot").arg(root);
                 }
+            }
+            CBridgeCommandParameters::Hmos { native_sysroot, .. } => {
+                crate::hmos::configure_c(&mut command, native_sysroot);
             }
             CBridgeCommandParameters::Windows(_) => {
                 unreachable!("Windows command was handled above")

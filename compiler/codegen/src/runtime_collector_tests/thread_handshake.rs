@@ -1,4 +1,25 @@
-use super::{compile_and_run_with_flags, workspace_root};
+use super::{compile_and_run_configuration, compile_and_run_with_flags, workspace_root};
+
+#[test]
+fn persistent_foreign_attachments_survive_callbacks_gc_and_thread_exit() {
+    let output = compile_and_run_configuration(
+        &workspace_root(),
+        "foreign_attachment_lifetime_test",
+        "runtime/tests/foreign_attachment_lifetime_test.c",
+        true,
+        false,
+        &["-O2"],
+    );
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        output.stdout,
+        b"persistent foreign attachments survive callbacks and GC and detach on thread exit\n"
+    );
+}
 
 #[test]
 fn explicit_full_requests_wait_past_minor_and_incremental_collection() {

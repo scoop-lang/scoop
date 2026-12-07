@@ -100,7 +100,7 @@ impl Lowerer {
     }
 
     pub(crate) fn lower_body(&mut self, id: FunctionId, decl: &ast::FunctionDecl) -> hir::Body {
-        self.with_function_body(id, &decl.name.text, |lowerer| {
+        self.with_function_body(id, &decl.name.text, None, |lowerer| {
             lowerer.lower_body_input(id, &decl.name.text, &decl.body)
         })
     }
@@ -110,22 +110,11 @@ impl Lowerer {
         id: FunctionId,
         generate: impl FnOnce(&mut Self) -> Vec<hir::Statement>,
     ) -> hir::Body {
-        let name = self.source_function_declarations.get(&id).map_or_else(
+        let name = self.functions.source(id).map_or_else(
             || self.functions[id].name.clone(),
             |source| source.name.clone(),
         );
-        let condition = self.functions[id]
-            .method
-            .and_then(|method| {
-                method
-                    .availability
-                    .filter(|guard| guard.owner != method.owner)
-            })
-            .map(|guard| self.conditional_guard_application(guard));
-        self.with_function_body(id, &name, |state| match condition {
-            Some(condition) => state.with_conditional_interface_assumptions(&condition, generate),
-            None => generate(state),
-        })
+        self.with_function_body(id, &name, None, generate)
     }
 
     pub(crate) fn lower_generated_body(
@@ -134,16 +123,20 @@ impl Lowerer {
         block: &ast::Block,
         source_file: usize,
     ) -> hir::Body {
-        let name = self.source_function_declarations[&id].name.clone();
-        self.with_function_body(id, &name, |lowerer| {
-            let previous_source = lowerer.generated_source_file.replace(source_file);
-            let previous_context = lowerer.current_source_context;
-            lowerer.set_source_context(hir::SourceContextSubject::Function(id));
-            let statements = lowerer.lower_function_block(id, &name, block);
-            lowerer.generated_source_file = previous_source;
-            lowerer.current_source_context = previous_context;
-            statements
-        })
+        let name = self
+            .functions
+            .source(id)
+            .expect("source function declaration")
+            .name
+            .clone();
+        let previous_source = self.generated_source_file.replace(source_file);
+        // A body-only fragment introduces the interface parameters at its opening brace.
+        let entry = ast::Span::new(block.span.start, block.span.start + 1);
+        let body = self.with_function_body(id, &name, Some(entry), |lowerer| {
+            lowerer.lower_function_block(id, &name, block)
+        });
+        self.generated_source_file = previous_source;
+        body
     }
 
     fn lower_function_block(
@@ -164,6 +157,7 @@ impl Lowerer {
                 .can_fall_through()
         {
             self.error(
+                scoop_source::DiagnosticCode::E0801,
                 block.span,
                 format!("non-Unit function `{name}` may complete without returning a value"),
             );
@@ -198,12 +192,13 @@ impl Lowerer {
                     if !self.is_subtype(value.ty, return_ty) {
                         let expected = self.type_name(return_ty);
                         let found = self.type_name(value.ty);
-                        let message = self.with_nominal_invariance_detail(
+                        self.error_with_invariance(
+                            scoop_source::DiagnosticCode::E0501,
+                            expr.span(),
                             format!("body of `{name}` must be of type {expected}, found {found}"),
                             value.ty,
                             return_ty,
                         );
-                        self.error(expr.span(), message);
                     } else {
                         let value = self.adapt_to(value, return_ty);
                         statements.extend(sink);

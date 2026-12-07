@@ -187,8 +187,29 @@ pub(crate) enum CallableShapeMismatch {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct MemberRequirementFailure {
+    pub code: scoop_source::DiagnosticIdentifier,
+    pub message: String,
+    pub notes: Vec<scoop_source::DiagnosticNote>,
+}
+impl MemberRequirementFailure {
+    pub fn new(code: scoop_source::DiagnosticCode, message: impl Into<String>) -> Self {
+        Self {
+            code: code.into(),
+            message: message.into(),
+            notes: Vec::new(),
+        }
+    }
+}
+impl std::fmt::Display for MemberRequirementFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ConstraintFailureKind {
-    MemberRequirement(String),
+    MemberRequirement(MemberRequirementFailure),
     Companion {
         variable: InferenceVariableId,
         message: String,
@@ -199,8 +220,6 @@ pub(crate) enum ConstraintFailureKind {
         required: hir::TypeId,
         outcome: crate::types::InterfaceExclusion,
     },
-    ForeignVariable(InferenceVariableId),
-    ForeignTypeParameter(hir::TypeParamId),
     Relation {
         relation: RelationKind,
         left: TypeTerm,
@@ -241,7 +260,6 @@ impl ConstraintFailureKind {
     pub(crate) fn inference_variable(&self) -> Option<InferenceVariableId> {
         match self {
             Self::Companion { variable, .. }
-            | Self::ForeignVariable(variable)
             | Self::ConflictingExactBounds { variable, .. }
             | Self::NoUniqueSolution { variable, .. }
             | Self::Kind { variable, .. }
@@ -256,7 +274,6 @@ impl ConstraintFailureKind {
             }),
             Self::UnresolvedTerm(TypeTerm::Variable(variable)) => Some(*variable),
             Self::MemberRequirement(_)
-            | Self::ForeignTypeParameter(_)
             | Self::CallableShape(_)
             | Self::UnresolvedTerm(TypeTerm::Type(_) | TypeTerm::Rigid(_))
             | Self::NonConcreteApplication(_) => None,
@@ -269,6 +286,44 @@ pub(crate) struct ConstraintFailure {
     pub(crate) origin: ConstraintOrigin,
     pub(crate) kind: ConstraintFailureKind,
 }
+
+/// An unsatisfied source constraint and a broken inference graph have different
+/// consumers. Internal failures must abort candidate selection.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum InferenceFailure {
+    Constraint(ConstraintFailure),
+    Internal(InferenceInvariantError),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct InferenceInvariantError {
+    pub(crate) origin: ConstraintOrigin,
+    pub(crate) kind: InferenceInvariantErrorKind,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum InferenceInvariantErrorKind {
+    ForeignVariable(InferenceVariableId),
+    ForeignTypeParameter(hir::TypeParamId),
+}
+
+impl std::fmt::Display for InferenceInvariantError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.kind {
+            InferenceInvariantErrorKind::ForeignVariable(variable) => write!(
+                f,
+                "inference variable {variable:?} belongs to another session ({:?})",
+                self.origin
+            ),
+            InferenceInvariantErrorKind::ForeignTypeParameter(parameter) => write!(
+                f,
+                "type parameter {parameter:?} is outside the inference declaration ({:?})",
+                self.origin
+            ),
+        }
+    }
+}
+impl std::error::Error for InferenceInvariantError {}
 
 #[derive(Debug, Clone)]
 struct InferenceEnvironment {
@@ -401,5 +456,38 @@ impl InferenceSession {
 impl Default for InferenceSession {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+impl ConstraintFailure {
+    pub(crate) fn code(&self) -> scoop_source::DiagnosticIdentifier {
+        use scoop_source::DiagnosticCode as Code;
+        match &self.kind {
+            ConstraintFailureKind::MemberRequirement(failure) => return failure.code.clone(),
+            ConstraintFailureKind::Companion { .. } => Code::E0617,
+            ConstraintFailureKind::ExcludedInterface { .. } => Code::E0604,
+            ConstraintFailureKind::Relation { .. } => Code::E0501,
+            ConstraintFailureKind::CallableShape(shape) => match shape {
+                CallableShapeMismatch::ExpectedCallable => Code::E0502,
+                CallableShapeMismatch::Suspend => Code::E0504,
+                CallableShapeMismatch::Arity { .. } => Code::E0503,
+            },
+            ConstraintFailureKind::ConflictingExactBounds { .. } => Code::E0605,
+            ConstraintFailureKind::NoUniqueSolution {
+                solution_frontier, ..
+            } => {
+                if solution_frontier.len() > 1 {
+                    Code::E0606
+                } else {
+                    Code::E0607
+                }
+            }
+            ConstraintFailureKind::Kind { .. } => Code::E0602,
+            ConstraintFailureKind::InterfaceBound { .. }
+            | ConstraintFailureKind::ClassBound { .. } => Code::E0603,
+            ConstraintFailureKind::UnresolvedTerm(_)
+            | ConstraintFailureKind::NonConcreteApplication(_) => Code::E0607,
+        }
+        .into()
     }
 }

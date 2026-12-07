@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build and run the macOS shadcn hover workload against a prepared sysroot."""
+"""Measure macOS Gallery redraw, hover or scroll work against a prepared sysroot."""
 
 import argparse
 import json
@@ -11,20 +11,31 @@ import sys
 from pathlib import Path
 
 
-def observation(executable, environment, log):
-    result = subprocess.run(
-        [str(executable)], capture_output=True, text=True, env=environment, check=True
-    )
+def observation(executable, environment, log, workload):
+    command = [str(executable)]
+    if workload != "hover":
+        command.append(workload)
+    result = subprocess.run(command, capture_output=True, text=True, env=environment, timeout=90)
     log.write_text(result.stdout + result.stderr)
+    if result.returncode:
+        raise RuntimeError(f"Gallery exited with {result.returncode}; inspect {log}")
+    if workload != "hover" and f"workload={workload}" not in result.stdout.splitlines():
+        raise RuntimeError(f"probe did not run {workload}; inspect {log}")
     motion = re.search(r"motion_frames=(\d+)", result.stdout)
     idle = re.search(r"idle_frames=(\d+)", result.stdout)
     counters = [json.loads(line) for line in result.stdout.splitlines() if line.startswith("{")]
     if not motion or not idle or len(counters) != 2:
-        raise RuntimeError(f"incomplete hover observation; inspect {log}")
+        raise RuntimeError(f"incomplete Gallery observation; inspect {log}")
     frames = int(motion.group(1))
-    if frames == 0 or counters[0]["completed"] != counters[0]["buffers"]:
+    if (
+        frames == 0
+        or not counters[0]["buffers"]
+        or counters[0]["completed"] != counters[0]["buffers"]
+    ):
         raise RuntimeError(f"motion work has not completed; inspect {log}")
-    return {
+    if workload == "redraw" and frames != 120:
+        raise RuntimeError(f"expected 120 presented frames; inspect {log}")
+    sample = {
         "frames": frames,
         "passes_per_frame": counters[0]["passes"] / frames,
         "target_pixels_per_frame": counters[0]["target_pixels"] / frames,
@@ -32,6 +43,14 @@ def observation(executable, environment, log):
         "idle_frames": int(idle.group(1)),
         "idle_buffers": counters[1]["buffers"],
     }
+    if "allocated_bytes" in counters[0]:
+        sample.update(
+            cpu_ms_per_frame=counters[0]["cpu_ms"] / frames,
+            allocated_bytes_per_frame=counters[0]["allocated_bytes"] / frames,
+            minor_gc=counters[0]["minor_gc"],
+            full_gc=counters[0]["full_gc"],
+        )
+    return sample
 
 
 def summarize(samples):
@@ -39,7 +58,14 @@ def summarize(samples):
         "samples": samples,
         "median": {
             key: statistics.median(sample[key] for sample in samples)
-            for key in ("passes_per_frame", "target_pixels_per_frame", "gpu_ms_per_frame")
+            for key in (
+                "passes_per_frame",
+                "target_pixels_per_frame",
+                "gpu_ms_per_frame",
+                "cpu_ms_per_frame",
+                "allocated_bytes_per_frame",
+            )
+            if key in samples[0]
         },
     }
 
@@ -51,6 +77,7 @@ def main():
     parser.add_argument("--sysroot", type=Path)
     parser.add_argument("--cache-dir", type=Path)
     parser.add_argument("--runs", type=int, default=3)
+    parser.add_argument("--workload", choices=("hover", "scroll", "redraw"), default="hover")
     parser.add_argument("--trace-passes", action="store_true")
     parser.add_argument(
         "--baseline", type=Path, help="alternate runs with a previously built probe"
@@ -86,7 +113,7 @@ def main():
         destination.write_text(manifest)
     executable = work / "hover-profile"
     command = [
-        str((args.scoop or root / "target/release/scoop").resolve()),
+        str((args.scoop or root / "target/release/scoop").absolute()),
         "build",
         str(cone),
         "--release",
@@ -113,17 +140,30 @@ def main():
             if run % 2:
                 programs.reverse()
         for name, program, destination in programs:
-            sample = observation(program, environment, work / f"{name}-{run + 1}.log")
+            sample = observation(
+                program, environment, work / f"{name}-{run + 1}.log", args.workload
+            )
             destination.append(sample)
             print(json.dumps({"stage": name, **sample}), flush=True)
     report = summarize(samples)
+    report["workload"] = args.workload
     if baseline:
         report["baseline"] = summarize(baseline)
         report["ratio_after_before"] = {
             key: value / report["baseline"]["median"][key]
             for key, value in report["median"].items()
-            if report["baseline"]["median"][key] > 0
+            if report["baseline"]["median"].get(key, 0) > 0
         }
+        paired = {}
+        for key in report["median"]:
+            changes = [
+                100 * (samples[index][key] / before[key] - 1)
+                for index, before in enumerate(baseline)
+                if before.get(key, 0) > 0
+            ]
+            if changes:
+                paired[key] = statistics.median(changes)
+        report["median_paired_change_pct"] = paired
     (work / "summary.json").write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps({"median": report["median"]}), flush=True)
 

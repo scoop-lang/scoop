@@ -104,6 +104,17 @@ def share_windows_aliases(root, public_tools):
                     remaining.remove(destination)
 
 
+def source_archive(archive, download_dir=None):
+    filename = f"llvm-project-{VERSION}.src.tar.xz"
+    if archive is not None:
+        return archive.resolve(strict=True)
+    return obtain(
+        download_directory(download_dir) / filename,
+        f"https://github.com/llvm/llvm-project/releases/download/llvmorg-{VERSION}/{filename}",
+        local=ROOT / "sysroot/vendor/llvm-project" / VERSION / filename,
+    ).resolve(strict=True)
+
+
 def prepare(work_dir, source, archive, download_dir=None):
     if source is not None:
         source = source.resolve(strict=True)
@@ -112,16 +123,7 @@ def prepare(work_dir, source, archive, download_dir=None):
     inputs = work_dir / "inputs"
     inputs.mkdir(parents=True, exist_ok=True)
     default_archive = archive is None
-    if default_archive:
-        archive = obtain(
-            download_directory(download_dir),
-            "llvm-project",
-            VERSION,
-            f"{name}.tar.xz",
-            f"https://github.com/llvm/llvm-project/releases/download/llvmorg-{VERSION}/{name}.tar.xz",
-            local=vendor / f"{name}.tar.xz",
-        )
-    archive = archive.resolve(strict=True)
+    archive = source_archive(archive, download_dir)
     if source is None:
         if default_archive and (vendor / name).is_dir():
             return (vendor / name).resolve(), archive

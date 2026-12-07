@@ -9,6 +9,17 @@ pub enum Phase {
     AfterTest,
 }
 
+impl Phase {
+    pub fn label(&self) -> &'static str {
+        match self {
+            Self::Initialization => "initialization",
+            Self::BeforeTest => "before-test",
+            Self::Body => "body",
+            Self::AfterTest => "after-test",
+        }
+    }
+}
+
 #[derive(Debug, Deserialize, Serialize)]
 pub struct Location {
     pub file: String,
@@ -49,13 +60,24 @@ pub struct Failure {
     pub detail: FailureDetail,
 }
 
-#[derive(Debug, Default, PartialEq, Serialize)]
+/// In report order, a failure outranks an interrupted case, which outranks a pass.
+#[derive(Clone, Copy, Debug, Default, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Status {
     Passed,
-    Failed,
     #[default]
     NotRun,
+    Failed,
+}
+
+impl Status {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Passed => "passed",
+            Self::NotRun => "not-run",
+            Self::Failed => "failed",
+        }
+    }
 }
 
 #[derive(Debug, Default)]
@@ -68,6 +90,7 @@ pub struct Output {
 pub struct CaseResult {
     pub status: Status,
     pub duration_ns: Option<u64>,
+    pub process: Option<ProcessStatus>,
     pub failures: Vec<Failure>,
     pub interruption: Option<String>,
     pub output: Option<Output>,
@@ -94,4 +117,10 @@ impl RunResult {
     pub fn failed(&self) -> bool {
         self.target_failure.is_some() || self.cases.iter().any(|case| case.status != Status::Passed)
     }
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct ProcessStatus {
+    pub code: Option<i32>,
+    pub signal: Option<i32>,
 }

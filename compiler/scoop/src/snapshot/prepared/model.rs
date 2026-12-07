@@ -31,13 +31,7 @@ pub struct ManifestSourceInput {
     pub(super) manifest_locator: PathBuf,
     pub(super) input_root: PathBuf,
     pub(super) sources: SelectedManifestSources,
-    pub(super) native: SourceNativeInput,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(super) enum SourceNativeInput {
-    Frontend,
-    Artifact(scoop_toolchain::PreparedNativeObjects),
+    pub(super) native_configuration: scoop_wire::Digest256,
 }
 
 impl ManifestSourceInput {
@@ -126,6 +120,7 @@ pub(super) enum PreparedGraphNode {
 pub(super) struct PreparedManifestSourceNode {
     pub(super) snapshot: ManifestSourceInput,
     pub(super) manifest: Box<scoop_manifest::LoadedConeManifest>,
+    pub(super) dependencies: ResolvedDependencyProjection,
 }
 
 #[derive(Debug)]
@@ -139,6 +134,7 @@ pub(super) struct PreparedPrebuiltArtifactNode {
 pub(super) struct PreparedSingleFileNode {
     pub(super) snapshot: SingleFileSourceInput,
     pub(super) input_path: PathBuf,
+    pub(super) dependencies: ResolvedDependencyProjection,
 }
 
 impl PreparedGraphNode {
@@ -153,11 +149,11 @@ impl PreparedGraphNode {
 
 #[derive(Debug)]
 pub struct PreparedBuildGraph {
+    pub(super) swift: Vec<(ConeIdentity, scoop_toolchain::swift::SwiftBuildRequest)>,
     pub(super) root: ConeIdentity,
     pub(super) nodes: BTreeMap<ConeIdentity, PreparedGraphNode>,
     pub(super) edges: BTreeMap<(ConeIdentity, ConeIdentity), ResolvedDependencyEdge>,
     pub(super) dependency_first: Vec<ConeIdentity>,
-    pub(super) source_inputs: BTreeMap<ConeIdentity, ResolvedDependencyProjection>,
     pub(super) root_kind: RequestedConeKind,
     pub(super) target_selection: ValidatedLirTargetSelection,
     pub(super) context: BuildContext,
@@ -168,6 +164,16 @@ pub struct PreparedBuildGraph {
 }
 
 impl PreparedBuildGraph {
+    pub(crate) fn swift_requests(
+        &self,
+    ) -> &[(ConeIdentity, scoop_toolchain::swift::SwiftBuildRequest)] {
+        &self.swift
+    }
+
+    pub(crate) fn native_target(&self) -> &crate::GraphTarget {
+        &self.context.target
+    }
+
     pub fn compilation_purpose(
         &self,
         identity: ConeIdentity,
@@ -226,7 +232,11 @@ impl PreparedBuildGraph {
         &self,
         identity: ConeIdentity,
     ) -> Option<&ResolvedDependencyProjection> {
-        self.source_inputs.get(&identity)
+        match self.nodes.get(&identity)? {
+            PreparedGraphNode::ManifestSource(node) => Some(&node.dependencies),
+            PreparedGraphNode::SingleFile(node) => Some(&node.dependencies),
+            PreparedGraphNode::PrebuiltArtifact(_) => None,
+        }
     }
 
     pub fn source_input_path(&self, identity: ConeIdentity) -> Option<&Path> {

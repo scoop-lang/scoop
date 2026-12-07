@@ -17,7 +17,9 @@ public enum CharsetBomPolicy {
     /**
      * Requires the input to begin with the appropriate BOM.
      */
-    Require }
+    Require
+}
+
 /**
  * Whether malformed input or an unrepresentable output character aborts conversion or is replaced.
  */
@@ -29,7 +31,9 @@ public enum CharsetErrorAction {
     /**
      * Continues conversion using the backend's replacement representation.
      */
-    Replace }
+    Replace
+}
+
 /**
  * The condition required to continue an incremental conversion.
  */
@@ -45,7 +49,8 @@ public enum CharsetState {
     /**
      * The final input and encoder state have been completely emitted.
      */
-    Finished }
+    Finished
+}
 
 /**
  * BOM handling and fallback byte order for decoding. Explicit-endian encodings retain their own
@@ -107,17 +112,3 @@ public class CharsetTranscodeOptions public constructor(
  * @property state Whether the caller must provide input, provide output space, or finish.
  */
 public struct CharsetStep(val consumed: Long, val produced: Long, val state: CharsetState)
-
-internal fun charsetOptions(options: CharsetTranscodeOptions): NativeCharsetOptions = NativeCharsetOptions(
-    when (options.decode.bom) { case Consume -> 0; case Preserve -> 1; case Require -> 2 },
-    charsetOrder(options.decode.defaultByteOrder), charsetOrder(options.encode.byteOrder),
-    if (options.encode.emitBom) 1 else 0,
-    if (options.malformedInput == CharsetErrorAction.Replace) 1 else 0,
-    if (options.unmappableOutput == CharsetErrorAction.Replace) 1 else 0
-)
-
-private fun charsetOrder(order: ByteOrder?): Int = when (order) {
-    case None -> 0
-    case Some(ByteOrder.BigEndian) -> 1
-    case Some(ByteOrder.LittleEndian) -> 2
-}

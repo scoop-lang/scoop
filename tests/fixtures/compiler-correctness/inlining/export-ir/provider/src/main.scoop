@@ -32,7 +32,7 @@ public fun handled(value: Int): Int {
     try {
         result = 42 / value
     }
-    catch (error: ArithmeticException) {
+    catch (_: ArithmeticException) {
         result = 17
     }
     finally {

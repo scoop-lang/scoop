@@ -37,6 +37,14 @@ impl Lowerer {
                 hir::StringIntrinsic::FromBytePrefixUnchecked => (vec![buffer, long], string),
                 hir::StringIntrinsic::CopyToBytesUnchecked => (vec![string, buffer, long], unit),
                 hir::StringIntrinsic::CopyBytePrefixUnchecked => (vec![buffer, buffer, long], unit),
+                hir::StringIntrinsic::CopyByteRange => {
+                    (vec![bytes, long, mutable_bytes, long, long], unit)
+                }
+                hir::StringIntrinsic::MoveByteRange => {
+                    (vec![mutable_bytes, long, mutable_bytes, long, long], unit)
+                }
+                hir::StringIntrinsic::ByteArrayFromPrefix => (vec![mutable_bytes, long], bytes),
+                hir::StringIntrinsic::ByteArrayFromRaw => (vec![pointer, long], bytes),
                 hir::StringIntrinsic::CopyRawBytesUnchecked => {
                     (vec![pointer, long, buffer, long], unit)
                 }
@@ -52,6 +60,7 @@ impl Lowerer {
             if !valid {
                 self.current_file = self.function_files[&function];
                 self.error(
+                    scoop_source::DiagnosticCode::E1403,
                     self.functions[function].span,
                     format!("malformed core String intrinsic `{}`", kind.name()),
                 );

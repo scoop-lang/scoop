@@ -129,7 +129,7 @@ impl PreparedBuildGraph {
         };
         let (current, direct, support, trusted_core) = match self.nodes.get(&identity) {
             Some(PreparedGraphNode::ManifestSource(node)) => {
-                let projection = self.source_projection(identity)?;
+                let projection = &node.dependencies;
                 let (direct, support) = dependency_paths(identity, projection, &completed)?;
                 let core = if identity == ConeIdentity::CORE {
                     TrustedCoreRequestV1::Bootstrap
@@ -142,12 +142,11 @@ impl PreparedBuildGraph {
                             scoop_protocol::package::ExpandedConeInputV1::from_manifest(
                                 &node.manifest,
                             )
-                            .map_err(|source| {
-                                ChildRequestPlanError::HostPath {
-                                    path: node.manifest.manifest_path().to_owned(),
-                                    source,
-                                }
-                            })?,
+                            .map_err(|source| ChildRequestPlanError::HostPath {
+                                path: node.manifest.manifest_path().to_owned(),
+                                source,
+                            })?
+                            .into_compiler_projection(),
                         ),
                     },
                     direct,
@@ -156,7 +155,7 @@ impl PreparedBuildGraph {
                 )
             }
             Some(PreparedGraphNode::SingleFile(node)) => {
-                let projection = self.source_projection(identity)?;
+                let projection = &node.dependencies;
                 let core = completed_core_input(&completed)?;
                 let (direct, support) = dependency_paths(identity, projection, &completed)?;
                 (
@@ -185,18 +184,14 @@ impl PreparedBuildGraph {
         } else {
             None
         };
-        let native_inputs = match (production.as_ref(), self.nodes.get(&identity)) {
-            (Some(_), Some(PreparedGraphNode::ManifestSource(node))) => {
-                let super::SourceNativeInput::Artifact(native) = &node.snapshot.native else {
-                    return Err(ChildRequestPlanError::NativeNotPrepared);
-                };
-                native
-                    .objects()
-                    .iter()
-                    .map(|path| path_carrier(path))
-                    .collect::<Result<Vec<_>, _>>()?
+        let native_build = match (production.as_ref(), self.nodes.get(&identity)) {
+            (Some(_), Some(PreparedGraphNode::ManifestSource(_))) => {
+                Some(scoop_protocol::NativeBuildPathsV1 {
+                    sysroot: path_carrier(self.context.sysroot.as_path())?,
+                    cache: path_carrier(self.context.cache_root.as_path())?,
+                })
             }
-            _ => Vec::new(),
+            _ => None,
         };
         let mut io = ChildIoPlan::new(self.context.cache_root.as_path().to_path_buf());
         io.report_progress = self.context.diagnostics == crate::DiagnosticsPolicy::Human;
@@ -252,7 +247,7 @@ impl PreparedBuildGraph {
                 .map(path_carrier)
                 .transpose()?,
         )
-        .with_native_inputs(native_inputs)
+        .with_native_build(native_build)
         .with_purpose(self.compilation_purpose(identity))
         .map_err(ChildRequestPlanError::Protocol)?
         .with_generators(
@@ -269,15 +264,6 @@ impl PreparedBuildGraph {
             output_path,
             io,
         })
-    }
-
-    fn source_projection(
-        &self,
-        identity: ConeIdentity,
-    ) -> Result<&crate::ResolvedDependencyProjection, ChildRequestPlanError> {
-        self.source_inputs
-            .get(&identity)
-            .ok_or(ChildRequestPlanError::MissingSourceProjection(identity))
     }
 }
 

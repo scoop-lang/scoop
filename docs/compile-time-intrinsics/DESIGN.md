@@ -18,7 +18,7 @@
 
 `scoop.compiler` 不加入 core 默认 prelude，不在根 package 设 alias 或转导出。调用方使用普通 exact／star import 或 import alias，例如 `import scoop.compiler.env`、`import scoop.compiler.*`；同名用户 API、遮蔽和歧义遵守现有规则。package 不能作为 exact import 的终点。
 
-本次不实现 `scoop.compiler.env("SCOOP_BUILD_TAG")` 这样的包限定调用，也不实现 `::a.b.f`；调用与声明引用均通过普通 import／alias 定位，见语言规范 12.4.5 及[范围决定](../qualified-expressions/DESIGN.md)。测试覆盖 exact／star／alias import，以及“core 已依赖，但未 import 时不能裸用 env／includeStr”。现有 `currentSourceLocation`、`sizeOf` 等 API 的位置与直接调用语义不在本次迁移；`currentSourceLocation` 的不可引用诊断独立完成。
+`scoop.compiler.env("SCOOP_BUILD_TAG")` 与导入后调用使用同一声明。声明引用使用导入后的短名，见语言规范 12.4.5 及[包限定表达式设计](../qualified-expressions/DESIGN.md)。测试覆盖 exact／star／alias import，以及“core 已依赖，但未 import 时不能裸用 env／includeStr”。现有 `currentSourceLocation`、`sizeOf` 等 API 的位置与直接调用语义不在本次迁移；`currentSourceLocation` 的不可引用诊断独立完成。
 
 ```scoop
 package scoop.compiler

@@ -7,18 +7,31 @@ public enum HttpByteRange {
     /**
      * Requests first through last byte offsets, both inclusive.
      */
-    FromTo(Long, Long),
+    FromTo(
+        /** Byte count or position stored by this protocol event. */ Long, /** Byte count or position stored by this protocol event. */ Long
+    ),
     /**
      * Requests the first offset through the representation end.
      */
-    From(Long),
+    From(/** Byte count or position stored by this protocol event. */ Long),
     /**
      * Requests the final count bytes of the representation.
      */
-    Suffix(Long) }
+    Suffix(/** Byte count or position stored by this protocol event. */ Long)
+}
 
 /**
  * A validated nonnegative inclusive byte interval whose length fits Long.
+ *
+ * ```scoop
+ * import scoop.http.HttpResolvedRange
+ *
+ * val range = HttpResolvedRange(10L, 19L)
+ * println(range.length)
+ * ```
+ *
+ * @throws IllegalArgumentException If first is negative, last precedes first, or the inclusive length
+ *   cannot fit in Long.
  */
 public class HttpResolvedRange public constructor(
     /**
@@ -28,7 +41,8 @@ public class HttpResolvedRange public constructor(
     /**
      * The inclusive final byte offset.
      */
-    public val last: Long) : ToString {
+    public val last: Long
+) : ToString {
     init {
         if (first < 0L || last < first || last - first == Long.MAX_VALUE)
             throw IllegalArgumentException(Some("invalid or unrepresentable byte interval"))
@@ -51,10 +65,10 @@ public class HttpRangeResolution internal constructor(
      * The resolved satisfiable intervals.
      */
     public val ranges: Array<HttpResolvedRange>,
-        /**
+    /**
          * Whether at least one requested interval can be served.
          */
-        public val isSatisfiable: Boolean
+    public val isSatisfiable: Boolean
 )
 
 internal fun checkedHttpRanges(ranges: List<HttpByteRange>): Array<HttpByteRange> {

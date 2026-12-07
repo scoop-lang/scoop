@@ -1,0 +1,70 @@
+@CLayout struct Pair(val x: Long, val y: Long)
+struct Record(val count: Long, val stable: String, val spare: String)
+struct Packet(val pair: Pair)
+var calls = 0L
+fun nextX(x: Long): Long {
+    calls += 1L
+    if (x < 0L) throw IllegalStateException()
+    return x + calls
+}
+fun projected(p: Pair): Long {
+    val q = p.{x: nextX(p.x)}
+    return q.y
+}
+fun chained(p: Pair): Long {
+    val q = p.{x: nextX(p.x)}
+    val r = q.{y: nextX(q.x)}
+    return r.x + r.y
+}
+fun loopFields(p: Record, n: Long): Long {
+    var record = p
+    var i = 0L
+    while (i < n) {
+        record = record.{count: record.count + i}
+        i += 1L
+    }
+    return record.count + record.stable.byteLength
+}
+fun swap(p: Pair): Pair {
+    var q = p
+    q = q.{x: q.y, y: q.x}
+    return q
+}
+fun snapshotOnThrow(p: Pair): Pair {
+    var q = p
+    try { q = q.{x: nextX(7L), y: nextX(-1L)} }
+    catch (_: IllegalStateException) { return Pair(q.x, q.y) }
+    return q
+}
+fun tuple(x: Long): Long {
+    val pair = (nextX(x), nextX(x))
+    val (_, right) = pair
+    return right
+}
+fun check(value: Boolean) { if (!value) throw IllegalStateException() }
+fun savedField(first: Packet, next: Packet, replace: Boolean): Long {
+    var source = first
+    val saved = source.pair
+    val x = saved.x
+    if (replace) source = next
+    gcCollect()
+    return x + first.pair.x + source.pair.x
+}
+fun main(args: Array<String>) {
+    val source = Pair(2L, 19L)
+    val first = Packet(source)
+    val next = Packet(Pair(7L, 0L))
+    check(savedField(first, next, false) == 6L && savedField(first, next, true) == 11L)
+    check(projected(source) == 19L && calls == 1L)
+    try { val _ = projected(Pair(-1L, 0L)); throw IllegalArgumentException() }
+    catch (_: IllegalStateException) { check(calls == 2L) }
+    check(chained(source) == 14L && calls == 4L)
+    val text = f"live-${args.size}"
+    check(loopFields(Record(1L, text, f"other-${text}"), 17L) == 137L + text.byteLength)
+    val other = swap(source)
+    check(other.x == 19L && other.y == 2L)
+    val old = snapshotOnThrow(source)
+    check(old.x == 2L && old.y == 19L && calls == 6L)
+    check(tuple(2L) == 10L && calls == 8L)
+    println("field snapshots")
+}

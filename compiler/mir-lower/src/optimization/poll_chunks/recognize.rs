@@ -7,25 +7,35 @@ use super::{
     values::{defined_local, definition, integer},
 };
 
-pub(super) fn counted(
+pub(super) fn eligible(
     module: &mir::Module,
     function: &mir::Function,
-    header: mir::BlockId,
     head: &header::Header,
-    incoming: &[Vec<mir::BlockId>],
-) -> Option<Loop> {
-    let counted = shape(function, header, head, incoming)?;
-    if counted
-        .body
-        .blocks
-        .iter()
-        .any(|id| !operations::supported(module, &function.body.blocks[*id], true))
-        || integer(head.invariants.resolve(&counted.bound))
-            .is_some_and(|end| end - counted.start <= i128::from(CHUNK))
-    {
-        return None;
-    }
-    Some(counted)
+    counted: &Loop,
+) -> bool {
+    let short = head
+        .start
+        .zip(integer(head.invariants.resolve(&counted.bound)))
+        .is_some_and(|(start, end)| {
+            let distance = if head.ascending {
+                end - start
+            } else {
+                start - end
+            };
+            if distance <= 0 {
+                return true;
+            }
+            let trips = 1 + (distance - 1) / counted.step.abs();
+            let signed_limit = 1i128 << (head.kind.width().bits() - 1);
+            let last_update = start + trips * counted.step;
+            trips <= i128::from(CHUNK) && (-signed_limit..signed_limit).contains(&last_update)
+        });
+    !short
+        && counted
+            .body
+            .blocks
+            .iter()
+            .all(|id| operations::supported(module, &function.body.blocks[*id], true))
 }
 
 /// Establish induction independently of whether the body may contain calls.
@@ -50,15 +60,14 @@ pub(super) fn shape(
             return None;
         }
     }
-    let mut writes = Vec::new();
+    let mut update = None;
     for (id, candidate) in body.blocks.iter() {
         for (position, statement) in candidate.statements.iter().enumerate() {
             if let Some(local) = defined_local(statement) {
                 if !members.contains(&id) {
                     temporaries.remove(&local);
-                }
-                if local == head.index {
-                    writes.push((id, position));
+                } else if local == head.index && update.replace((id, position)).is_some() {
+                    return None;
                 }
                 if !head.chain.contains(&id) && head.locals.contains(&local) {
                     return None;
@@ -68,6 +77,7 @@ pub(super) fn shape(
     }
     let mut valid = true;
     let mut live_out = BTreeSet::new();
+    let mut index_snapshots = BTreeSet::new();
     for (id, candidate) in body.blocks.iter() {
         mir::visit_block_exprs(candidate, &mut |expr| {
             if let mir::ExprKind::Local(local) = expr.kind
@@ -76,42 +86,56 @@ pub(super) fn shape(
             {
                 live_out.insert(local);
             }
-            if matches!(expr.kind, mir::ExprKind::Local(local)
-                if !head.chain.contains(&id) && head.locals.contains(&local))
-                || matches!(expr.kind, mir::ExprKind::AddressOf { local, .. }
+            if let mir::ExprKind::Local(local) = expr.kind
+                && !head.chain.contains(&id)
+                && head.locals.contains(&local)
+            {
+                if members.contains(&id) && head.index_copies.contains(&local) {
+                    index_snapshots.insert(local);
+                } else {
+                    valid = false;
+                }
+            }
+            if matches!(expr.kind, mir::ExprKind::AddressOf { local, .. }
                     if local == head.index || head.locals.contains(&local) || temporaries.contains(&local))
             {
                 valid = false;
             }
         });
     }
-    if !valid || writes.len() != 2 {
+    if !valid {
         return None;
     }
     temporaries.retain(|local| !live_out.contains(local));
-    let initial = writes.iter().find(|(id, _)| *id == head.preheader)?;
-    let (_, init) = definition(&body.blocks[initial.0].statements[initial.1])?;
-    let start = integer(init)?;
-    if start < 0 {
-        return None;
-    }
-    let update = *writes.iter().find(|(id, _)| members.contains(id))?;
+    let update = update?;
     if !head.invariants.dominates(update.0, region.latch) {
         return None;
     }
-    let mut state = State::before(function, head, &region.blocks, update)?;
+    let mut state = State::before(function, head, false, &region.blocks, update)?;
     let (_, value) = definition(&body.blocks[update.0].statements[update.1])?;
-    if state.expression(value) != Value::NextIndex {
+    let Value::SteppedIndex(step) = state.expression(value) else {
+        return None;
+    };
+    if step == 0 || (step > 0) != head.ascending {
         return None;
     }
+    let bound = integer(head.invariants.resolve(&head.bound));
+    let max = (1i128 << (head.kind.width().bits() - 1)) - 1;
+    let nonnegative = if head.ascending {
+        head.start_nonnegative && (step == 1 || bound.is_some_and(|n| n <= max - (step - 1)))
+    } else {
+        bound.is_some_and(|n| n >= -1) || head.invariants.length(&head.bound).is_some()
+    };
     Some(Loop {
         header,
         body: region,
         index: head.index,
         bound: head.bound.clone(),
         kind: head.kind,
-        start,
+        step,
+        nonnegative,
         header_chain: head.chain.clone(),
         temporaries,
+        index_snapshots,
     })
 }

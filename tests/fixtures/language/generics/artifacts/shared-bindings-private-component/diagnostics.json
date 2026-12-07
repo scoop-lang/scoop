@@ -1,6 +1,6 @@
 [
   {
-    "code": "SCOOPC_HIR_ERROR",
+    "code": "E0402",
     "message": "type `HiddenComponent<Int>` has no method `component1`",
     "notes": [],
     "origin": {
@@ -13,8 +13,8 @@
     "severity": "error"
   },
   {
-    "code": "SCOOPC_HIR_ERROR",
-    "message": "unknown variable `value`; bare enum variants without an exact enum expected type must be qualified as `E.V` or given a type annotation",
+    "code": "E0401",
+    "message": "unknown variable `value`",
     "notes": [],
     "origin": {
       "cone": "79f9e285d2d8fde1f00002872940eecc7b3cb12258d8a8e6c48351700d772f28",

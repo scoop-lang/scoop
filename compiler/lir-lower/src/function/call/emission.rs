@@ -6,13 +6,13 @@ impl FunctionLowerer<'_> {
         destination: LoweredCallDestination,
         signature: &lir::ScoopAbiSignature,
         args: Vec<lir::Value>,
+        result_slot: Option<lir::LocalId>,
     ) -> StorageResult<lir::Value> {
-        let (call, value) = self.typed_call_with_signature(signature, args)?;
+        let (call, value) = self.typed_call_with_signature(signature, args, result_slot)?;
         if let Some(unwind) = self.current_unwind {
             let normal = self.new_block("invoke.normal");
             let site = self.invoke_site(destination, call, normal, unwind);
-            self.push(lir::Instruction::Invoke { site });
-            self.seal(lir::Terminator::Br(normal));
+            self.seal(lir::Terminator::Invoke { site });
             self.enter(normal);
         } else {
             let site = self.call_site(destination, call);
@@ -46,8 +46,9 @@ impl FunctionLowerer<'_> {
         destination: NativeCallDestination,
         signature: &lir::ScoopAbiSignature,
         args: Vec<lir::Value>,
+        result_slot: Option<lir::LocalId>,
     ) -> StorageResult<lir::Value> {
-        let (call, value) = self.typed_call_with_signature(signature, args)?;
+        let (call, value) = self.typed_call_with_signature(signature, args, result_slot)?;
         let site = self.native_call_site(destination, call)?;
         self.push(lir::Instruction::Call { site });
         Ok(value.unwrap_or_else(|| self.unit_value()))

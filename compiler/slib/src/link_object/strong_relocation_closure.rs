@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
+use std::sync::Arc;
 
 use scoop_identity::{
     ConeIdentity, DefinitionAtomRole, ObjectDefinitionAtomId, ObjectDefinitionPlanId,
@@ -48,11 +49,12 @@ pub struct StrongRelocationBindingV1 {
     containing_atom_role: DefinitionAtomRole,
     section_role: BuiltinObjectSectionRoleV1,
     offset_within_atom: u64,
+    relocation_index: usize,
     width_bytes: u8,
     relocation_form: VerifiedObjectRelocationFormV1,
     encoded_value: u64,
     target_slot: RelocationTargetSlotV1,
-    symbol: Vec<u8>,
+    symbol: Arc<[u8]>,
     resolution: StrongRelocationResolutionV1,
 }
 
@@ -67,7 +69,7 @@ pub struct CanonicalUndefinedRelocationUseV1 {
     relocation_form: VerifiedObjectRelocationFormV1,
     encoded_value: u64,
     target_slot: RelocationTargetSlotV1,
-    symbol: Vec<u8>,
+    symbol: Arc<[u8]>,
 }
 
 impl CanonicalUndefinedRelocationUseV1 {
@@ -179,8 +181,9 @@ impl StrongRelocationBindingV1 {
 pub struct VerifiedCurrentConeStrongRelocationClosureV1 {
     target: LirTargetProfile,
     producer: ConeIdentity,
-    members: Vec<VerifiedMemberObjectRelocationIndexV1>,
-    bindings: Vec<StrongRelocationBindingV1>,
+    // Finalization records retain the same immutable object and relocation data.
+    members: Arc<[VerifiedMemberObjectRelocationIndexV1]>,
+    bindings: Arc<[StrongRelocationBindingV1]>,
 }
 
 impl VerifiedCurrentConeStrongRelocationClosureV1 {
@@ -200,24 +203,23 @@ impl VerifiedCurrentConeStrongRelocationClosureV1 {
         &self.bindings
     }
 
-    pub(in crate::link_object) fn bindings_at(
+    pub(in crate::link_object) fn bindings_for_relocation(
         &self,
-        member: SlibMemberId,
-        atom: ObjectDefinitionAtomId,
-        offset: u64,
+        relocation_index: usize,
+        relocation: &VerifiedRelocationUseV1,
     ) -> &[StrongRelocationBindingV1] {
-        let key = (member, atom, offset);
-        let site = |binding: &StrongRelocationBindingV1| {
-            (
-                binding.source_member,
-                binding.containing_atom,
-                binding.offset_within_atom,
-            )
-        };
+        let key = (
+            relocation.member(),
+            relocation.containing_atom(),
+            relocation.offset_within_atom(),
+            relocation_index,
+        );
         // binding_key orders every target slot of a relocation contiguously.
-        let start = self.bindings.partition_point(|binding| site(binding) < key);
+        let start = self
+            .bindings
+            .partition_point(|binding| binding_relocation_key(binding) < key);
         let rest = &self.bindings[start..];
-        let count = rest.partition_point(|binding| site(binding) == key);
+        let count = rest.partition_point(|binding| binding_relocation_key(binding) == key);
         &rest[..count]
     }
 }
@@ -263,9 +265,9 @@ pub fn verify_current_cone_strong_relocation_closure_v1(
     let (symbols, primaries) = index_strong_definitions(&members)?;
     let mut bindings = Vec::new();
     for member in &members {
-        for relocation in member.relocations() {
+        for (relocation_index, relocation) in member.relocations().iter().enumerate() {
             collect_relocation_bindings(
-                member.member(),
+                relocation_index,
                 relocation,
                 &symbols,
                 &primaries,
@@ -277,8 +279,8 @@ pub fn verify_current_cone_strong_relocation_closure_v1(
     Ok(VerifiedCurrentConeStrongRelocationClosureV1 {
         target,
         producer,
-        members,
-        bindings,
+        members: members.into(),
+        bindings: bindings.into(),
     })
 }
 
@@ -287,10 +289,10 @@ struct IndexedStrongSymbol<'a> {
     member: SlibMemberId,
     role: PlannedStrongObjectSymbolRoleV1,
     definition_owner: ObjectDefinitionPlanOwner,
-    name: &'a [u8],
+    name: &'a Arc<[u8]>,
 }
 
-type StrongSymbolByName<'a> = BTreeMap<Vec<u8>, IndexedStrongSymbol<'a>>;
+type StrongSymbolByName<'a> = BTreeMap<&'a [u8], IndexedStrongSymbol<'a>>;
 type StrongPrimaryByDefinition<'a> =
     BTreeMap<(SlibMemberId, ObjectDefinitionPlanId), IndexedStrongSymbol<'a>>;
 
@@ -308,12 +310,9 @@ fn index_strong_definitions(
                 member: member.member(),
                 role: symbol.role(),
                 definition_owner: symbol.definition_owner(),
-                name: symbol.macho_name(),
+                name: symbol.shared_name(),
             };
-            if symbols
-                .insert(symbol.macho_name().to_vec(), indexed)
-                .is_some()
-            {
+            if symbols.insert(symbol.macho_name(), indexed).is_some() {
                 return Err(
                     StrongRelocationClosureValidationError::DuplicateStrongSymbol {
                         name: symbol.macho_name().to_vec(),
@@ -339,7 +338,7 @@ fn index_strong_definitions(
 }
 
 fn collect_relocation_bindings(
-    source_member: SlibMemberId,
+    relocation_index: usize,
     relocation: &VerifiedRelocationUseV1,
     symbols: &StrongSymbolByName<'_>,
     primaries: &StrongPrimaryByDefinition<'_>,
@@ -349,7 +348,7 @@ fn collect_relocation_bindings(
         VerifiedObjectRelocationShapeV1::Coff { target, .. }
         | VerifiedObjectRelocationShapeV1::ElfRela { target, .. } => {
             collect_target_binding(
-                source_member,
+                relocation_index,
                 relocation,
                 RelocationTargetSlotV1::Single,
                 target,
@@ -371,7 +370,7 @@ fn collect_relocation_bindings(
             | VerifiedMachORelocationShapeV1::TlvpLoadPage21 { target }
             | VerifiedMachORelocationShapeV1::TlvpLoadPageOffset12 { target } => {
                 collect_target_binding(
-                    source_member,
+                    relocation_index,
                     relocation,
                     RelocationTargetSlotV1::Single,
                     target,
@@ -389,7 +388,7 @@ fn collect_relocation_bindings(
                 subtrahend,
             } => {
                 collect_target_binding(
-                    source_member,
+                    relocation_index,
                     relocation,
                     RelocationTargetSlotV1::Minuend,
                     minuend,
@@ -398,7 +397,7 @@ fn collect_relocation_bindings(
                     bindings,
                 )?;
                 collect_target_binding(
-                    source_member,
+                    relocation_index,
                     relocation,
                     RelocationTargetSlotV1::Subtrahend,
                     subtrahend,
@@ -413,7 +412,7 @@ fn collect_relocation_bindings(
 }
 
 fn collect_target_binding(
-    source_member: SlibMemberId,
+    relocation_index: usize,
     relocation: &VerifiedRelocationUseV1,
     target_slot: RelocationTargetSlotV1,
     target: &VerifiedRelocationTargetV1,
@@ -421,6 +420,7 @@ fn collect_target_binding(
     primaries: &StrongPrimaryByDefinition<'_>,
     bindings: &mut Vec<StrongRelocationBindingV1>,
 ) -> Result<(), StrongRelocationClosureValidationError> {
+    let source_member = relocation.member();
     let (symbol, resolution) = match target {
         VerifiedRelocationTargetV1::StrongDefinition { definition } => {
             let indexed = primaries.get(&(source_member, *definition)).ok_or(
@@ -450,7 +450,7 @@ fn collect_target_binding(
                 }
             })?;
             (
-                indexed.name.to_vec(),
+                indexed.name.clone(),
                 StrongRelocationResolutionV1::ObjectLocalStrong {
                     target_member: indexed.member,
                     definition: *definition,
@@ -459,7 +459,7 @@ fn collect_target_binding(
             )
         }
         VerifiedRelocationTargetV1::ExternalUndefined { table_index, name } => {
-            match symbols.get(name) {
+            match symbols.get(name.as_ref()) {
                 Some(indexed) => {
                     match indexed.role {
                         PlannedStrongObjectSymbolRoleV1::PrimaryDefinition {
@@ -530,6 +530,7 @@ fn collect_target_binding(
         containing_atom_role: relocation.containing_atom_role(),
         section_role: relocation.section_role(),
         offset_within_atom: relocation.offset_within_atom(),
+        relocation_index,
         width_bytes: relocation.width_bytes(),
         relocation_form: relocation.shape().form(),
         encoded_value: relocation.encoded_value(),
@@ -540,20 +541,24 @@ fn collect_target_binding(
     Ok(())
 }
 
-fn binding_key(
+fn binding_relocation_key(
     binding: &StrongRelocationBindingV1,
-) -> (
-    SlibMemberId,
-    ObjectDefinitionAtomId,
-    u64,
-    RelocationTargetSlotV1,
-) {
+) -> (SlibMemberId, ObjectDefinitionAtomId, u64, usize) {
     (
         binding.source_member,
         binding.containing_atom,
         binding.offset_within_atom,
-        binding.target_slot,
+        binding.relocation_index,
     )
+}
+
+fn binding_key(
+    binding: &StrongRelocationBindingV1,
+) -> (
+    (SlibMemberId, ObjectDefinitionAtomId, u64, usize),
+    RelocationTargetSlotV1,
+) {
+    (binding_relocation_key(binding), binding.target_slot)
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

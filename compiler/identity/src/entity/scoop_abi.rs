@@ -4,7 +4,7 @@ use std::num::NonZeroU64;
 use scoop_wire::{Encoder, WireEncode};
 
 use super::{ExactCallableSignature, GcEffect};
-use crate::{AbiCoercion, PersistentExactTypeId};
+use crate::{AbiCoercion, IndirectPassing, PersistentExactTypeId};
 
 mod decode;
 
@@ -20,7 +20,7 @@ pub use storage::{CanonicalScoopStorage, ScoopAbiValueShape};
 pub enum ScoopAbiArgument {
     ElidedZst(CanonicalScoopStorage),
     Direct(CanonicalScoopStorage),
-    Indirect(CanonicalScoopStorage),
+    Indirect(CanonicalScoopStorage, IndirectPassing),
     DirectParts(CanonicalScoopStorage, AbiCoercion),
 }
 
@@ -43,16 +43,22 @@ impl ScoopAbiArgument {
         Ok(Self::DirectParts(storage, coercion))
     }
 
-    pub fn indirect(storage: CanonicalScoopStorage) -> Result<Self, ScoopAbiError> {
+    pub fn indirect(
+        storage: CanonicalScoopStorage,
+        passing: IndirectPassing,
+    ) -> Result<Self, ScoopAbiError> {
         require_nonzero_shape(storage, ScoopAbiValueShape::Aggregate)?;
-        Ok(Self::Indirect(storage))
+        if passing.alignment() < storage.alignment() {
+            return Err(ScoopAbiError::PassingShapeMismatch);
+        }
+        Ok(Self::Indirect(storage, passing))
     }
 
     pub const fn storage(self) -> CanonicalScoopStorage {
         match self {
             Self::ElidedZst(storage)
             | Self::Direct(storage)
-            | Self::Indirect(storage)
+            | Self::Indirect(storage, _)
             | Self::DirectParts(storage, _) => storage,
         }
     }
@@ -63,7 +69,7 @@ impl WireEncode for ScoopAbiArgument {
         let (tag, storage) = match self {
             Self::ElidedZst(storage) => (1, storage),
             Self::Direct(storage) => (2, storage),
-            Self::Indirect(storage) => (3, storage),
+            Self::Indirect(storage, passing) => return encode_indirect(encoder, storage, *passing),
             Self::DirectParts(storage, coercion) => {
                 return encode_parts(encoder, 4, storage, coercion);
             }
@@ -100,6 +106,9 @@ impl ScoopAbiReturn {
         storage: CanonicalScoopStorage,
         coercion: AbiCoercion,
     ) -> Result<Self, ScoopAbiError> {
+        if coercion.stack_alignment().is_some() {
+            return Err(ScoopAbiError::PassingShapeMismatch);
+        }
         require_direct_parts(storage, coercion)?;
         Ok(Self::DirectParts(storage, coercion))
     }
@@ -303,11 +312,7 @@ fn require_direct_parts(
                 && storage.alignment().get() == 8
                 && coercion == AbiCoercion::interface()
         }
-        ScoopAbiValueShape::Aggregate => {
-            storage.byte_size() <= 16
-                && storage.alignment().get() <= 8
-                && !coercion.has_managed_pointer()
-        }
+        ScoopAbiValueShape::Aggregate => storage.byte_size() > 0 && !coercion.has_managed_pointer(),
         ScoopAbiValueShape::Scalar => false,
     };
     if valid {
@@ -329,4 +334,17 @@ fn encode_parts(
     storage.encode(e)?;
     e.field(2)?;
     coercion.encode(e)
+}
+
+fn encode_indirect(
+    e: &mut Encoder,
+    storage: &impl WireEncode,
+    passing: IndirectPassing,
+) -> Result<(), scoop_wire::cbor::EncodeError> {
+    e.map(3)?;
+    encode_tag(e, 3)?;
+    e.field(1)?;
+    storage.encode(e)?;
+    e.field(2)?;
+    passing.encode(e)
 }

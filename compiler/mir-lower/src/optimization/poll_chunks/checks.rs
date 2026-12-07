@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{Loop, header, linear, mir, operations, recognize, region, values::Length};
+use super::{Loop, header, linear, mir, operations, recognize, region};
 use crate::optimization::graph::{block_edges, index};
 
 pub(super) mod facts;
@@ -10,7 +10,7 @@ pub(super) mod facts;
 pub(super) struct Projection {
     pub counted: Loop,
     pub body: mir::Body,
-    pub guards: Vec<Length>,
+    pub guards: Vec<facts::Guard>,
 }
 
 pub(super) fn project(
@@ -18,21 +18,21 @@ pub(super) fn project(
     function: &mir::Function,
     target: mir::BlockId,
     head: &header::Header,
-    incoming: &[Vec<mir::BlockId>],
+    original: &Loop,
 ) -> Option<Projection> {
-    let mut state = facts::State::new(head);
+    let mut state = facts::State::new(head, original.nonnegative);
     for &id in &head.chain {
         for statement in &function.body.blocks[id].statements {
             state.statement(statement);
         }
     }
-    let region = region::iteration(&function.body, target, head, incoming)?;
+    let region = &original.body;
     let members = region.blocks.iter().copied().collect::<BTreeSet<_>>();
     let mut states = BTreeMap::from([(head.inner, state)]);
     let mut branches = Vec::new();
     let mut guards = BTreeSet::new();
     let mut array_access = false;
-    for current in region.blocks {
+    for &current in &region.blocks {
         let Some(mut state) = states.remove(&current) else {
             continue;
         };
@@ -53,6 +53,7 @@ pub(super) fn project(
                 cond,
                 then_block,
                 else_block,
+                ..
             } => {
                 if let facts::Value::Boolean(value) = state.expression(cond) {
                     let next = if value { *then_block } else { *else_block };
@@ -73,7 +74,10 @@ pub(super) fn project(
     }
     if !array_access
         || branches.is_empty()
-        || (!guards.is_empty() && head.kind != mir::IntegerKind::SIGNED_64)
+        || (guards
+            .iter()
+            .any(|guard| matches!(guard, facts::Guard::Length(_)))
+            && head.kind != mir::IntegerKind::SIGNED_64)
     {
         return None;
     }
@@ -84,7 +88,10 @@ pub(super) fn project(
     prune(&mut projected.body);
     let incoming = linear::predecessors(&projected.body);
     let projected_head = header::analyze(module, &projected, target, &incoming)?;
-    let counted = recognize::counted(module, &projected, target, &projected_head, &incoming)?;
+    let counted = recognize::shape(&projected, target, &projected_head, &incoming)?;
+    if !recognize::eligible(module, &projected, &projected_head, &counted) {
+        return None;
+    }
     Some(Projection {
         counted,
         body: projected.body,
@@ -92,7 +99,7 @@ pub(super) fn project(
     })
 }
 
-fn prune(body: &mut mir::Body) {
+pub(super) fn prune(body: &mut mir::Body) {
     let edges = block_edges(body);
     let mut reachable = vec![false; edges.len()];
     let mut pending = vec![index(body.entry)];

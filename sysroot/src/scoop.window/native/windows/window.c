@@ -2,6 +2,8 @@
 
 DWORD sw_style(SWWindow *window) {
   DWORD style = WS_CLIPCHILDREN | WS_CLIPSIBLINGS;
+  if (window->fullscreen)
+    return style | WS_POPUP;
   style |= WS_SYSMENU | (window->frame_mode != 2 ? WS_CAPTION : WS_POPUP);
   if (window->resizable)
     style |= WS_THICKFRAME;
@@ -35,6 +37,7 @@ SWSnapshot sw_snapshot(SWWindow *window) {
   result.occluded = result.minimized || cloaked != 0;
   result.focused = GetFocus() == window->hwnd;
   result.maximized = IsZoomed(window->hwnd);
+  result.fullscreen = window->fullscreen;
   result.dark = sw_theme(window);
   return result;
 }
@@ -48,6 +51,8 @@ void sw_emit(SWWindow *window, int32_t kind) {
   SWSnapshot snapshot = sw_snapshot(window);
   if (kind == 2)
     sw_frame_geometry(window, snapshot);
+  if (kind == 2 || kind == 3)
+    sw_keyboard_geometry(window);
   switch (kind) {
   case 2:
     event->data.x = snapshot.width;
@@ -92,10 +97,14 @@ LRESULT CALLBACK sw_window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
   if (window->input_blocked && sw_modal_input_message(msg))
     return 0;
   LRESULT result;
-  if (!window->destroying && (sw_frame_message(window, msg, wp, lp, &result) ||
-                              sw_menu_message(window, msg, wp, lp, &result) ||
-                              sw_text(window, msg, wp, lp, &result) ||
-                              sw_input(window, msg, wp, lp, &result)))
+  if (sw_drop_message(window, msg, wp))
+    return 0;
+  if (!window->destroying &&
+      (sw_accessibility_message(window, msg, wp, lp, &result) ||
+       sw_frame_message(window, msg, wp, lp, &result) ||
+       sw_menu_message(window, msg, wp, lp, &result) ||
+       sw_text(window, msg, wp, lp, &result) ||
+       sw_input(window, msg, wp, lp, &result)))
     return result;
   switch (msg) {
   case WM_CLOSE:
@@ -133,9 +142,10 @@ LRESULT CALLBACK sw_window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     return 0;
   }
   case WM_ERASEBKGND:
-    return 1;
+    return sw_background_erase(window, (HDC)wp);
   case WM_GETMINMAXINFO:
-    sw_minmax(window, (MINMAXINFO *)lp);
+    if (!window->fullscreen)
+      sw_minmax(window, (MINMAXINFO *)lp);
     return 0;
   case WM_SIZING:
     sw_sizing(window, wp, (RECT *)lp);
@@ -144,14 +154,26 @@ LRESULT CALLBACK sw_window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     window->scale = HIWORD(wp) / 96.0;
     sw_menu_dpi(window, HIWORD(wp));
     RECT *rect = (RECT *)lp;
-    if (!SetWindowPos(hwnd, NULL, rect->left, rect->top,
-                      rect->right - rect->left, rect->bottom - rect->top,
-                      SWP_NOZORDER | SWP_NOACTIVATE))
+    if (window->fullscreen) {
+      int64_t status = sw_fit_fullscreen(window);
+      if (status)
+        sw_fail(window->application, (DWORD)status);
+    } else if (!SetWindowPos(hwnd, NULL, rect->left, rect->top,
+                             rect->right - rect->left, rect->bottom - rect->top,
+                             SWP_NOZORDER | SWP_NOACTIVATE)) {
       sw_fail(window->application, GetLastError());
+    }
     sw_text_geometry_changed(window);
     sw_emit(window, 2);
     return 0;
   }
+  case WM_DISPLAYCHANGE:
+    if (window->fullscreen && !IsIconic(hwnd)) {
+      int64_t status = sw_fit_fullscreen(window);
+      if (status)
+        sw_fail(window->application, (DWORD)status);
+    }
+    break;
   case WM_WINDOWPOSCHANGING:
     if (window->bottom) {
       WINDOWPOS *position = (WINDOWPOS *)lp;
@@ -188,14 +210,13 @@ SWResult scoop_window_create(SWApplication *app, int64_t identity,
   window->transparent = (flags & 4) != 0;
   window->close_button = window->minimize_button = window->maximize_button =
       true;
-  window->cursor_visible = true;
-  window->cursor = LoadCursorW(NULL, IDC_ARROW);
+  sw_input_init(window);
   window->max_width = window->max_height = -1;
   window->theme = -1;
   window->increment_width = window->increment_height = 1;
   window->scale = GetDpiForSystem() / 96.0;
   WCHAR *text = sw_wide(title, length);
-  DWORD error = 0;
+  int64_t error = 0;
   if (!text)
     error = GetLastError();
   else {
@@ -209,13 +230,9 @@ SWResult scoop_window_create(SWApplication *app, int64_t identity,
     else {
       window->scale = GetDpiForWindow(window->hwnd) / 96.0;
       ImmAssociateContext(window->hwnd, NULL);
-      error = (DWORD)sw_size(window, width, height);
-      if (!error && window->transparent) {
-        MARGINS margins = {-1, -1, -1, -1};
-        HRESULT hr = DwmExtendFrameIntoClientArea(window->hwnd, &margins);
-        if (FAILED(hr))
-          error = (DWORD)hr;
-      }
+      error = sw_size(window, width, height);
+      if (!error && window->transparent)
+        error = sw_frame_margins(window);
     }
   }
   if (!error)
@@ -223,6 +240,7 @@ SWResult scoop_window_create(SWApplication *app, int64_t identity,
   window->destroying = true;
   if (window->hwnd)
     DestroyWindow(window->hwnd);
+  sw_input_destroy(window);
   free(window);
   return (SWResult){NULL, error};
 }
@@ -232,10 +250,13 @@ SWSnapshot scoop_window_snapshot(SWWindow *window) {
 }
 void scoop_window_destroy(SWWindow *window) {
   window->destroying = true;
+  sw_drag_window_destroy(window);
+  sw_drop_window_destroy(window);
+  sw_keyboard_destroy(window);
+  sw_accessibility_destroy(window);
   sw_text_window_destroy(window);
   DestroyWindow(window->hwnd);
-  for (int n = 0; n < 512; ++n)
-    free((void *)window->pressed[n].text);
+  sw_input_destroy(window);
   free(window->hit_rects);
   free(window);
 }
@@ -255,6 +276,8 @@ int64_t scoop_window_title(SWWindow *window, const uint8_t *title,
   return error;
 }
 int64_t sw_size(SWWindow *window, double width, double height) {
+  if (window->fullscreen)
+    return 0;
   double pw = ceil(width * window->scale), ph = ceil(height * window->scale);
   if (pw > INT_MAX / 2 || ph > INT_MAX / 2)
     return ERROR_INVALID_PARAMETER;
@@ -279,7 +302,7 @@ int64_t sw_size(SWWindow *window, double width, double height) {
   return 0;
 }
 int64_t scoop_window_size(SWWindow *window, double width, double height) {
-  return sw_size(window, width, height);
+  return window->fullscreen ? -1 : sw_size(window, width, height);
 }
 int64_t scoop_window_visible(SWWindow *window, int32_t visible) {
   ShowWindow(window->hwnd, visible ? SW_SHOWNOACTIVATE : SW_HIDE);

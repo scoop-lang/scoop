@@ -1,4 +1,4 @@
-//! Compatibility markers are discarded in their legal grammar positions.
+//! Contextual modifiers retain only source inlining advice.
 
 use scoop_ast::{Decl, MethodModifier, Span};
 
@@ -12,6 +12,7 @@ fn repeated_markers_keep_ordinary_function_semantics() {
     let Decl::Function(function) = &file.declarations[0] else {
         panic!("expected function");
     };
+    assert!(function.inline_hint);
     assert_eq!(function.type_params[0].name.text, "T");
     assert_eq!(function.params[0].name.text, "value");
     assert_eq!(function.modifier, MethodModifier::Final);

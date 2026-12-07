@@ -103,10 +103,7 @@ pub(super) fn project(
             },
         ) => {
             let mir::StructRepresentation::Declared(mir::DeclaredStruct {
-                fields,
-                c_layout,
-                interior_mutable,
-                ..
+                fields, c_layout, ..
             }) = &module.structs[*id].representation
             else {
                 return Err(mismatch());
@@ -133,7 +130,6 @@ pub(super) fn project(
                     mir::MirTypeCLayoutPolicyV1::Ordinary,
                     mir::MirTypeCLayoutPolicyV1::CLayout,
                 ),
-                interior_mutable: *interior_mutable,
             }
         }
         (

@@ -36,6 +36,8 @@ ApplicationScope 提供 application、uiHost、isMounted、resource、onDispose 
 | observeModal(session, action) | ModalResult |
 | observeFileDialog(session, action) | FileDialogResult<T> |
 
+菜单、弹出菜单、模态和文件对话框的观察接口是 `scoop.ui` 包里的桌面扩展。按名导入 `ApplicationScope` 或 `ComponentScope` 的调用方还需导入使用的扩展，例如 `import scoop.ui.observeMenu`。`import scoop.ui.*` 已包含这些扩展。
+
 登记按对应的 MenuId／PopupSessionId／ModalSessionId／FileDialogSessionId 路由，只交付所属资源。session 已完成时，在该次登记的所属同步边界交付既有结果一次；未完成时等真实完成事件，不轮询。回调执行前移除一次性 session 登记，显式关闭或卸载后的迟到事件不执行旧动作。菜单动作保留完整 MenuSource，独立托盘组件通过 NativeMenuUseId 判断自身的原生使用。
 
 ComponentScope 另提供 `observeFrameMetrics(action: (WindowFrameMetrics?) -> Unit)`。登记后立即在所属边界交付当前值，之后只在该窗口 FrameChanged／GeometryChanged 时读取 native 快照；关闭窗口后不再查询。它使实际窗框变化驱动 State，而不是逐帧查询或长期使用创建时的期望值。
@@ -60,7 +62,7 @@ UiHost 增加 `onApplicationError: (Throwable) -> Unit = { error -> throw error 
 
 有 applicationMenuBar 能力时只附着一份全局菜单：选取 UiHost 中当前有资格的焦点窗口覆盖；原生菜单临时取得焦点时保留仍合格的最近窗口，没有覆盖时使用应用默认内容。窗口关闭、隐藏或被模态限制后不能继续提供窗口覆盖。有 windowMenuBar 能力且没有 applicationMenuBar 时，为 UiHost 每个已附着窗口建立各自的覆盖或默认实例。没有窗口也可保留应用声明。窗口不属于当前 UiHost 时不自动修改它的菜单。
 
-切换声明先注销旧动作并请求关闭旧附着，等 MenuBarBinding.isDetached／MenuBarDetached 确认后才建立新附着；等待期间的新声明替代尚未展示的候选。更新同一声明复用实际菜单与条目身份。宿主不使用定时轮询、隐藏窗口或固定等待。UiWindow 退休撤销它的实际附着；UiHost 收到 Exiting 时在 Surface／窗口清理前停止菜单协调并关闭全部投影，避免关闭期间重新附着或请求只允许在运行阶段查询的能力。实际原生使用由 Window 继续有序退休。
+切换声明先注销旧动作并请求关闭旧附着，等 MenuBarBinding.isDetached／MenuBarDetached 确认后才建立新附着；等待期间的新声明替代尚未展示的候选。更新同一声明复用实际菜单与条目身份。宿主不使用定时轮询、隐藏窗口或固定等待。UiWindow 退休撤销它的实际附着。应用开始退出时，宿主立即停止查询桌面能力、更新和新建菜单投影，包括模态结果回调调用 `requestExit()` 后到达的窗口卸载。UiHost 收到 Exiting 时在 Surface／窗口清理前关闭剩余投影。实际原生使用由 Window 继续有序退休。
 
 ## 7. 根窗框配置归属
 

@@ -1,12 +1,14 @@
 use super::*;
-use scoop_slib::MachOArchitecture;
+use scoop_lir::TargetArchitecture;
+use scoop_target_data::ApplePlatform;
 
 #[test]
 fn previous_sdk_exports_follow_platform_and_half_open_deployment_ranges() {
     let text = b"--- !tapi-tbd\ntbd-version: 4\ntargets: [arm64-macos]\ninstall-name: /usr/lib/current.dylib\nexports:\n  - targets: [arm64-macos]\n    symbols: [_ordinary, '$ld$previous$/usr/lib/previous.dylib$3.1$1$12.0$14.0$_OBJC_CLASS_$_Moved$', '$ld$previous$/usr/lib/ios.dylib$1$2$1.0$99.0$_ios$']\n";
     for (major, active) in [(11, false), (12, true), (13, true), (14, false)] {
         let records = read_text_stubs(
-            MachOArchitecture::Aarch64,
+            TargetArchitecture::Aarch64,
+            ApplePlatform::MacOs,
             text,
             DarwinPackedVersionV1::from_components(major, 0, 0).unwrap(),
             true,
@@ -25,30 +27,109 @@ fn previous_sdk_exports_follow_platform_and_half_open_deployment_ranges() {
 }
 
 #[test]
+fn empty_previous_export_range_leaves_current_sdk_symbol_in_place() {
+    let text = br#"--- !tapi-tbd
+tbd-version: 4
+targets: [arm64-ios-simulator]
+install-name: /System/Library/Frameworks/Current.framework/Current
+exports:
+  - targets: [arm64-ios-simulator]
+    symbols: ['_$sMoved', '$ld$previous$@rpath/libPrevious.dylib$$7$14.5$14.5$_$sMoved$']
+"#;
+    let records = read_text_stubs(
+        TargetArchitecture::Aarch64,
+        ApplePlatform::IosSimulator,
+        text,
+        DarwinPackedVersionV1::from_components(14, 5, 0).unwrap(),
+        true,
+    )
+    .unwrap();
+    let interface = &records[0];
+    assert!(interface.exports.contains_key("_$sMoved"));
+    assert!(interface.previous_exports.is_empty());
+}
+
+#[test]
+fn sdk_previous_range_can_start_at_zero() {
+    let text = br#"--- !tapi-tbd
+tbd-version: 4
+targets: [arm64-ios]
+install-name: /usr/lib/current.dylib
+current-version: 3.2
+compatibility-version: 1.1
+exports:
+  - targets: [arm64-ios]
+    symbols: ['$ld$previous$/usr/lib/old.dylib$$2$0.0$100.0$_moved$']
+"#;
+    let records = read_text_stubs(
+        TargetArchitecture::Aarch64,
+        ApplePlatform::Ios,
+        text,
+        DarwinPackedVersionV1::from_components(17, 0, 0).unwrap(),
+        true,
+    )
+    .unwrap();
+    let moved = &records[0].previous_exports["_moved"];
+    assert_eq!(moved.install_name, "/usr/lib/old.dylib");
+    assert_eq!(moved.current_version, (3 << 16) | (2 << 8));
+    assert_eq!(moved.compatibility_version, (1 << 16) | (1 << 8));
+}
+
+#[test]
 fn previous_sdk_library_name_and_version_apply_without_a_symbol() {
     let text = b"--- !tapi-tbd\ntbd-version: 4\ntargets: [arm64-macos]\ninstall-name: /usr/lib/current.dylib\nexports:\n  - targets: [arm64-macos]\n    symbols: [_ordinary, '$ld$previous$/usr/lib/previous.dylib$3$1$12.0$14.0$$']\n";
     let records = read_text_stubs(
-        MachOArchitecture::Aarch64,
+        TargetArchitecture::Aarch64,
+        ApplePlatform::MacOs,
         text,
         DarwinPackedVersionV1::from_components(13, 0, 0).unwrap(),
         true,
     )
     .unwrap();
+    assert_eq!(records[0].declared_install_name, "/usr/lib/current.dylib");
     assert_eq!(records[0].install_name, "/usr/lib/previous.dylib");
     assert_eq!(records[0].compatibility_version, 3 << 16);
     assert!(records[0].previous_exports.is_empty());
-    for version in ["", "0", "0.0"] {
+    for (version, expected) in [("", 1 << 16), ("0", 0), ("0.0", 0)] {
         let text = std::str::from_utf8(text)
             .unwrap()
             .replace("$3$1$", &format!("${version}$1$"));
         let records = read_text_stubs(
-            MachOArchitecture::Aarch64,
+            TargetArchitecture::Aarch64,
+            ApplePlatform::MacOs,
             text.as_bytes(),
             DarwinPackedVersionV1::from_components(13, 0, 0).unwrap(),
             true,
         )
         .unwrap();
-        assert_eq!(records[0].compatibility_version, 0);
+        assert_eq!(records[0].compatibility_version, expected);
+    }
+}
+
+#[test]
+fn distinct_sdk_interfaces_can_redirect_to_one_runtime_library() {
+    let interface = |name: &str| {
+        format!(
+            "--- !tapi-tbd\ntbd-version: 4\ntargets: [arm64-ios]\ninstall-name: /usr/lib/{name}.dylib\nexports:\n  - targets: [arm64-ios]\n    symbols: [_{name}, '$ld$previous$/usr/lib/old.dylib$$2$12.2$18.0$$']\n"
+        )
+    };
+    let text = interface("first") + &interface("second");
+    let records = read_text_stubs(
+        TargetArchitecture::Aarch64,
+        ApplePlatform::Ios,
+        text.as_bytes(),
+        DarwinPackedVersionV1::from_components(17, 0, 0).unwrap(),
+        true,
+    )
+    .unwrap();
+    assert_eq!(records.len(), 2);
+    for (record, name) in records.iter().zip(["first", "second"]) {
+        assert_eq!(
+            record.declared_install_name,
+            format!("/usr/lib/{name}.dylib")
+        );
+        assert_eq!(record.install_name, "/usr/lib/old.dylib");
+        assert!(record.exports.contains_key(&format!("_{name}")));
     }
 }
 
@@ -82,7 +163,8 @@ exports:
     )
     .unwrap();
     let provider = SystemProvider::read(
-        MachOArchitecture::Aarch64,
+        TargetArchitecture::Aarch64,
+        ApplePlatform::MacOs,
         sdk.path(),
         DarwinPackedVersionV1::from_components(14, 0, 0).unwrap(),
     )
@@ -106,17 +188,27 @@ fn missing_reexports_and_wrong_targets_report_the_actual_input() {
     let deployment = DarwinPackedVersionV1::from_components(14, 0, 0).unwrap();
     std::fs::write(&root, template).unwrap();
     assert!(
-        SystemProvider::read(MachOArchitecture::Aarch64, sdk.path(), deployment)
-            .unwrap_err()
-            .to_string()
-            .contains("missing.tbd")
+        SystemProvider::read(
+            TargetArchitecture::Aarch64,
+            ApplePlatform::MacOs,
+            sdk.path(),
+            deployment
+        )
+        .unwrap_err()
+        .to_string()
+        .contains("missing.tbd")
     );
     std::fs::write(root, template.replace("arm64-macos", "x86_64-macos")).unwrap();
     assert!(
-        SystemProvider::read(MachOArchitecture::Aarch64, sdk.path(), deployment)
-            .unwrap_err()
-            .to_string()
-            .contains("no compatible arm64-macos")
+        SystemProvider::read(
+            TargetArchitecture::Aarch64,
+            ApplePlatform::MacOs,
+            sdk.path(),
+            deployment
+        )
+        .unwrap_err()
+        .to_string()
+        .contains("no compatible arm64-macos")
     );
 }
 
@@ -147,26 +239,41 @@ fn native_stubs_preserve_exports_and_reject_conflicting_install_records() {
         ),
     ]);
     let first = tbd::write_link_stub(
-        MachOArchitecture::Aarch64,
+        TargetArchitecture::Aarch64,
+        ApplePlatform::MacOs,
         "@rpath/libtest.dylib",
         2 << 16,
         1 << 16,
         &imports,
     )
     .unwrap();
-    let interface =
-        tbd::read_text_stubs(MachOArchitecture::Aarch64, &first, deployment, false).unwrap();
+    let interface = tbd::read_text_stubs(
+        TargetArchitecture::Aarch64,
+        ApplePlatform::MacOs,
+        &first,
+        deployment,
+        false,
+    )
+    .unwrap();
     assert_eq!(interface[0].exports, imports);
     let mut identical = first.clone();
     identical.extend_from_slice(&first);
     assert_eq!(
-        tbd::read_text_stubs(MachOArchitecture::Aarch64, &identical, deployment, false).unwrap(),
+        tbd::read_text_stubs(
+            TargetArchitecture::Aarch64,
+            ApplePlatform::MacOs,
+            &identical,
+            deployment,
+            false
+        )
+        .unwrap(),
         interface
     );
     let mut conflicting = first;
     conflicting.extend(
         tbd::write_link_stub(
-            MachOArchitecture::Aarch64,
+            TargetArchitecture::Aarch64,
+            ApplePlatform::MacOs,
             "@rpath/libtest.dylib",
             3 << 16,
             1 << 16,
@@ -175,9 +282,15 @@ fn native_stubs_preserve_exports_and_reject_conflicting_install_records() {
         .unwrap(),
     );
     assert!(
-        tbd::read_text_stubs(MachOArchitecture::Aarch64, &conflicting, deployment, false)
-            .unwrap_err()
-            .to_string()
-            .contains("conflicting text stub records")
+        tbd::read_text_stubs(
+            TargetArchitecture::Aarch64,
+            ApplePlatform::MacOs,
+            &conflicting,
+            deployment,
+            false
+        )
+        .unwrap_err()
+        .to_string()
+        .contains("conflicting text stub records")
     );
 }

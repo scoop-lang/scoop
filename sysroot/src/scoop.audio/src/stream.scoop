@@ -1,0 +1,230 @@
+package scoop.audio
+
+import scoop.platform.concurrent.Mutex
+
+/** A bounded single-producer stream mixed by the device at 48 kHz in stereo. */
+public class AudioStream internal constructor(
+    private val output: AudioOutput,
+    mixer: Ptr<Unit>,
+    private val capacity: Int
+) : Closeable {
+    private val producing = AtomicBoolean(false)
+    private val waiter = Mutex()
+    private val state = Mutex()
+    private var handle: Ptr<Unit>? = None
+
+    init {
+        @Unsafe {
+            handle = Some(createStream(mixer, capacity).get("open PCM stream"))
+        }
+    }
+
+    /**
+     * Actual PCM frames taken by the mixer. Underrun silence does not advance this count.
+     *
+     * @throws IllegalStateException If the stream is closed.
+     * @throws AudioException If the stream or device reports a failure.
+     */
+    public val consumedFrames: Long
+        get() = state
+            .withLock {
+                @Unsafe {
+                    val result = streamConsumed(requireOpen())
+                    if (result < 0L) checkAudio(result.toInt(), "read PCM stream position")
+                    return@withLock result
+                }
+            }
+
+    /**
+     * Copies the prefix that fits and returns its length in stereo frames, or zero when full.
+     *
+     * @param samples Interleaved left and right samples; two samples form one frame.
+     * @param frameOffset First stereo frame to copy.
+     * @param frameCount Maximum number of stereo frames to copy.
+     * @throws IllegalArgumentException If the sample list does not contain complete stereo pairs.
+     * @throws IndexOutOfBoundsException If the requested frame range is outside samples.
+     * @throws IllegalStateException If the stream is closed or another producer operation is active.
+     * @throws AudioException If the stream or device reports a failure.
+     * @throws Throwable If a caller-supplied list throws while its elements are read.
+     */
+    public fun tryWrite(
+        samples: List<Float>,
+        frameOffset: Long = 0L,
+        frameCount: Long = samples.size / 2L - frameOffset
+    ): Long = transfer(samples, frameOffset, frameCount, false)
+
+    /**
+     * Waits for room for at least one frame of nonempty input, then returns the count copied.
+     *
+     * @param samples Interleaved left and right samples; two samples form one frame.
+     * @param frameOffset First stereo frame to copy.
+     * @param frameCount Maximum number of stereo frames to copy.
+     * @throws IllegalArgumentException If the sample list does not contain complete stereo pairs.
+     * @throws IndexOutOfBoundsException If the requested frame range is outside samples.
+     * @throws IllegalStateException If the stream is closed or another producer operation is active.
+     * @throws AudioException If the stream or device reports a failure.
+     * @throws Throwable If a caller-supplied list throws while its elements are read.
+     */
+    public fun write(
+        samples: List<Float>,
+        frameOffset: Long = 0L,
+        frameCount: Long = samples.size / 2L - frameOffset
+    ): Long = transfer(samples, frameOffset, frameCount, true)
+
+    /**
+     * Reserves one producer operation and counts stereo frames rather than individual samples. Non-
+     * array lists are copied only after checking available ring space.
+     */
+    private fun transfer(samples: List<Float>, offset: Long, count: Long, wait: Boolean): Long =
+        withProducer {
+            val size = samples.size
+            val frames = size / 2L
+            if (size % 2L != 0L)
+                throw IllegalArgumentException(Some("PCM samples must contain stereo pairs"))
+            if (offset < 0L || offset > frames || count < 0L || count > frames - offset)
+                throw IndexOutOfBoundsException()
+            val chunk = if (count < capacity.toLong()) count.toInt() else capacity
+            if (wait && chunk > 0) waitForProgress(false)
+            if (samples is Array<Float> || samples is MutableArray<Float>)
+                return@withProducer submit(samples, offset, chunk)
+
+            // Only the consumer can make more room while this producer owns the write.
+            // Application List access runs outside the locks used by close().
+            val room = state
+                .withLock {
+                    @Unsafe {
+                        val result = streamWritable(requireOpen())
+                        if (result < 0) checkAudio(result, "check PCM space")
+                        return@withLock result
+                    }
+                }
+            val take = if (chunk < room) chunk else room
+            if (take == 0) return@withProducer 0L
+            val block = Array<Float>(take.toLong() * 2L) { i -> samples[offset * 2L + i] }
+            submit(block, 0L, take)
+        }
+
+    private fun submit(samples: List<Float>, offset: Long, count: Int): Long = state
+        .withLock {
+            val written = copySamples(requireOpen(), samples, offset, count)
+            if (written < 0) checkAudio(written, "write PCM stream")
+            written.toLong()
+        }
+
+    /**
+     * Waits for submitted frames to reach the mixer. Further writes can use this stream.
+     *
+     * @throws IllegalStateException If the stream is closed or another producer operation is active.
+     * @throws AudioException If the stream or device reports a failure.
+     */
+    public fun drain() {
+        withProducer {
+            waitForProgress(true)
+            state.withLock { requireOpen() }
+            Unit
+        }
+    }
+
+    private fun waitForProgress(drain: Boolean) {
+        waiter
+            .withLock {
+                val stream = state.withLock { requireOpen() }
+                @Unsafe {
+                    checkAudio(waitStream(stream, drain), "wait for PCM consumption")
+                }
+            }
+    }
+
+    private fun requireOpen(): Ptr<Unit> = handle ?:
+        throw IllegalStateException(Some("audio stream is closed"))
+
+    /**
+     * Rejects overlapping producers without holding the close lock during application callbacks; the
+     * producer claim is released on every exit.
+     */
+    private fun <T> withProducer(block: () -> T): T {
+        if (!producing.compareAndSet(false, true))
+            throw IllegalStateException(
+                Some("audio stream already has an active producer operation")
+            )
+        try {
+            state.withLock { requireOpen() }
+            return block()
+        } finally {
+            producing.store(false)
+        }
+    }
+
+    /**
+     * Discards queued PCM and wakes a blocked producer. Called on the output's creating thread.
+     *
+     * @throws IllegalStateException If the caller is not the output's creating thread.
+     */
+    public override fun close() {
+        output.checkThread()
+        if (release()) output.forget(this)
+    }
+
+    internal fun release(): Boolean {
+        val stream = state
+            .withLock {
+                val previous = handle
+                if (previous != None) {
+                    handle = None
+                    @Unsafe {
+                        cancelStream(previous!!)
+                    }
+                }
+                previous
+            } ?:
+            return false
+        // The waiter can now leave without holding state. Detach before freeing the ring.
+        waiter
+            .withLock {
+                @Unsafe {
+                    destroyStream(stream)
+                }
+            }
+        return true
+    }
+}
+
+private fun copySamples(stream: Ptr<Unit>, samples: List<Float>, offset: Long, count: Int): Int {
+    @Unsafe {
+        if (samples is Array<Float>) {
+            return samples
+                .withDataPointer { data, _ ->
+                    @Unsafe {
+                        return@withDataPointer writeStream(stream, data, offset, count.toUInt())
+                    }
+                }
+        }
+        return (samples as MutableArray<Float>)
+            .withDataPointer { data, _ ->
+                @Unsafe {
+                    return@withDataPointer writeStream(stream, data, offset, count.toUInt())
+                }
+            }
+    }
+}
+
+@Extern(name = "scoop_audio_stream_open")
+private fun createStream(output: Ptr<Unit>, capacity: Int): AudioResult
+
+@Extern(name = "scoop_audio_stream_write")
+private fun writeStream(stream: Ptr<Unit>, data: Ptr<Float>, offset: Long, count: UInt): Int
+
+@Extern(name = "scoop_audio_stream_writable")
+private fun streamWritable(stream: Ptr<Unit>): Int
+
+@Extern(name = "scoop_audio_stream_consumed")
+private fun streamConsumed(stream: Ptr<Unit>): Long
+
+@Extern(name = "scoop_audio_stream_wait")
+private fun waitStream(stream: Ptr<Unit>, drain: Boolean): Int
+
+@Extern(name = "scoop_audio_stream_cancel")
+private fun cancelStream(stream: Ptr<Unit>)
+
+@Extern(name = "scoop_audio_stream_destroy")
+private fun destroyStream(stream: Ptr<Unit>)

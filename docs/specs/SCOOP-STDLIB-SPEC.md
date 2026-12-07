@@ -2,9 +2,9 @@
 
 公共库命名与使用约定见 [Scoop 库 API 风格](SCOOP-API-STYLE.md)。
 
-状态：M42 已实现，三目标定向覆盖见 [验收记录](../milestone42/ACCEPTANCE.md)。日期：2026-10-13。
+状态：M42 已实现，三目标定向覆盖见 [验收记录](https://github.com/scoop-lang/scoop/blob/aa937c52e02120837e78c9a0c8b9572fd318e3a1/docs/milestone42/ACCEPTANCE.md)。日期：2026-10-13。
 
-本文件规定 `scoop.std` 的公共库行为；语法、类型和 core 规则以 [语言规范](SCOOP-SPEC.md) 为准，产物与运行机制分别遵守 [实现规范](SCOOP-IMPL-SPEC.md) 和 [运行时规范](SCOOP-RUNTIME-SPEC.md)。实施次序与验证见 [M42 设计](../milestone42/DESIGN.md)。
+本文件规定 `scoop.std` 的公共库行为；语法、类型和 core 规则以 [语言规范](SCOOP-SPEC.md) 为准，产物与运行机制分别遵守 [实现规范](SCOOP-IMPL-SPEC.md) 和 [运行时规范](SCOOP-RUNTIME-SPEC.md)。实施次序与验证见 [M42 设计](https://github.com/scoop-lang/scoop/blob/aa937c52e02120837e78c9a0c8b9572fd318e3a1/docs/milestone42/DESIGN.md)。
 
 ## 1. 库边界与公共约定
 
@@ -214,9 +214,9 @@ trim(predicate) 先从左向右检查前缀，再从右向左检查剩余后缀�
 
 整数文本解析使用 toByte/toShort/toInt/toLong、toUByte/toUShort/toUInt/toULong，与普通数值转换的主拼写一致，各有 OrNone。unsigned 拒绝包括 -0 在内的负号输入。只有 sign 而无数字时失败；普通字符在指定 radix 下是否合法决定其数字含义，例如 0x 在 radix=36 中是数字 33，radix=16 中失败，不把 x 当作前缀标记。整数 toString(radix) 必须显式传入 radix，字母数字使用小写，零输出 0，无正号和前导零；无参数 toString 仍使用原 core 方法。
 
-浮点接受 ASCII 十进制 `[+-]?(digits(\.digits?)?|\.digits)([eE][+-]?digits)?`，以及精确拼写 NaN、Infinity、+Infinity、-Infinity。十进制结果直接按目标 Float/Double 精度最近偶数舍入，不通过 Double 再转 Float；有限输入舍入后成为无穷时为解析失败，略大于 MAX_VALUE 但仍舍入到 MAX_VALUE 的输入成功。underflow 可得到 subnormal 或带符号零。禁止 hex float、后缀、空白、尾随内容和 locale 变体；+NaN/-NaN 也不接受。即使数值明显溢出、下溢或全零，仍检查完整语法。NaN 使用 core NaN 常量位型；显式 Infinity 返回相应无穷。
+浮点接受 ASCII 十进制 `[+-]?(digits(\.digits?)?|\.digits)([eE][+-]?digits)?`，以及精确拼写 NaN、Infinity、+Infinity、-Infinity。十进制结果直接按目标 Float/Double 精度最近偶数舍入，不通过 Double 再转 Float；有限输入舍入后成为无穷时为解析失败，略大于 MAX_VALUE 但仍舍入到 MAX_VALUE 的输入成功。underflow 可得到 subnormal 或带符号零。禁止 hex float、后缀、空白、尾随内容和 locale 变体；+NaN/-NaN 也不接受。即使数值明显溢出、下溢或全零，仍检查完整语法。常见有限十进制输入可用精确整数 significand 与缓存十进制幂的上下界计算；只有两端按目标精度得到相同位型时采用结果，边界或长 significand 使用精确整数舍入。结果直接按位构造，不通过逐次浮点缩放或改变舍入环境。NaN 使用 core NaN 常量位型；显式 Infinity 返回相应无穷。
 
-布尔只接受 true/false。失败的非 OrNone 版本抛 NumberFormatException；无效 radix 仍抛 IllegalArgumentException。解析实现全用 Scoop；不能直接绑定既有 JSON 内部的 runtime 浮点转换 helper。必要的精确十进制到二进制运算是 text 的私有算法，不导出通用 BigInteger/Decimal 或 math 包。
+布尔只接受 true/false。失败的非 OrNone 版本抛 NumberFormatException；无效 radix 仍抛 IllegalArgumentException。解析实现全用 Scoop，JSON／CLI 复用这些转换；runtime 不提供浮点解析 helper。必要的精确十进制到二进制运算是 text 的私有算法，不导出通用 BigInteger/Decimal 或 math 包。
 
 ## 5. 内存字节与基础编码
 
@@ -228,9 +228,11 @@ trim(predicate) 先从左向右检查前缀，再从右向左检查剩余后缀�
 
 `ByteArrayReader` 在构造时取得输入浅快照，持有 position、remaining；提供对应 read 方法、readBytes(count)、skip(count)。position 只能通过受检 seek 改变，范围 0..size。多字节读写显式接收 `ByteOrder.BigEndian/LittleEndian`，不设 native-order 默认值；浮点按 toBits/fromBits 保存位型。短输入和非法区间抛 IndexOutOfBoundsException，负数量抛 IllegalArgumentException；失败的单次读取不移动 position。
 
-builder 输出为独立快照，后续 append/clear 不改变结果；append(List) 先取得本次输入快照，再一次提交，允许同源输入与 getter 抛异常。write 固定位宽操作先保证空间再写入，不对外留下半个数值。容量增长和清零使用普通 core 存储；不提供 direct/off-heap buffer、Ptr、pin、borrow/view、显式 close 或 file/socket stream。
+builder 输出为独立快照，后续 append/clear 不改变结果。append(List) 先取得本次输入快照，再一次提交，允许同源输入与 getter 抛异常。传入不可变 `Array<Byte>` 时可以直接将其作为输入快照。write 固定位宽操作先保证空间再写入，不对外留下半个数值。容量增长和清零使用普通 core 存储；不提供 direct/off-heap buffer、Ptr、pin、borrow/view、显式 close 或 file/socket stream。
 
-builder 使用无参数构造；size: Long，append(value: Byte)／append(value: List<Byte>) 返回同一 ByteArrayBuilder 以支持链式追加；write／clear 返回 Unit，toByteArray 返回 Array<Byte>，toMutableByteArray 返回 MutableArray<Byte>。字节长度相加超出 Long.MAX_VALUE 时抛 ArithmeticException。reader 使用 `ByteArrayReader(input: List<Byte>)` 构造，size、position、remaining 均为只读 Long 属性；seek(position: Long)、skip(count: Long) 返回 Unit，readBytes(count: Long) 返回独立 Array<Byte>。零长度读取和跳过允许位于末尾。整数二进制方法成套使用 read/writeInt8、UInt8、Int16、UInt16、Int32、UInt32、Int64、UInt64，以字段位宽命名。Int8 与 UInt8 无字节序参数，其他定宽方法必须显式传入 order: ByteOrder。
+`ByteArrayBuilder(initialCapacity: Long = 0L)` 的初始 size 为零。正容量预留对应字节数，零容量在首次非空写入时增长，负容量抛 IllegalArgumentException。追加可以超过预留容量，clear 将 size 归零并保留存储以便复用。具体增长步长由实现选择。
+
+size: Long，append(value: Byte)／append(value: List<Byte>) 返回同一 ByteArrayBuilder 以支持链式追加；write／clear 返回 Unit，toByteArray 返回 Array<Byte>，toMutableByteArray 返回 MutableArray<Byte>。字节长度相加超出 Long.MAX_VALUE 时抛 ArithmeticException。reader 使用 `ByteArrayReader(input: List<Byte>)` 构造，size、position、remaining 均为只读 Long 属性；seek(position: Long)、skip(count: Long) 返回 Unit，readBytes(count: Long) 返回独立 Array<Byte>。零长度读取和跳过允许位于末尾。整数二进制方法成套使用 read/writeInt8、UInt8、Int16、UInt16、Int32、UInt32、Int64、UInt64，以字段位宽命名。Int8 与 UInt8 无字节序参数，其他定宽方法必须显式传入 order: ByteOrder。
 
 ### 5.2 Hex 与 Base64
 

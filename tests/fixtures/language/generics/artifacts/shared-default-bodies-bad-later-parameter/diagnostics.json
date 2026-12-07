@@ -1,7 +1,7 @@
 [
   {
-    "code": "SCOOPC_HIR_ERROR",
-    "message": "unknown variable `second`; bare enum variants without an exact enum expected type must be qualified as `E.V` or given a type annotation",
+    "code": "E0401",
+    "message": "unknown variable `second`",
     "notes": [],
     "origin": {
       "cone": "332ece2b39f5cd4e37b3e25d284fd884ba1586d94e972dbac98a1851a7104ba9",

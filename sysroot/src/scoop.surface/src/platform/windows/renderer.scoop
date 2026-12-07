@@ -13,11 +13,12 @@ internal fun createRendererHost(): RendererHost {
         try {
             return D3DRendererHost(
                 native,
-                D3DContext.create(
-                    d3dHostObject(native, 0),
-                    d3dHostObject(native, 1),
-                    d3dHostObject(native, 2)
-                )
+                D3DContext
+                    .create(
+                        d3dHostObject(native, 0),
+                        d3dHostObject(native, 1),
+                        d3dHostObject(native, 2)
+                    )
             )
         } catch (error: Throwable) {
             d3dHostClose(native)
@@ -29,19 +30,18 @@ internal fun createRendererHost(): RendererHost {
 private class D3DRendererHost(
     private val native: Ptr<Unit>,
     private val context: D3DContext
-): RendererHost {
+) : RendererHost {
     private var closed = false
+    /** Creates a renderer bound to the window's native surface and lease. */
     public override fun create(window: Window, proxy: ApplicationProxy): WindowRenderer {
-        if (closed)
-            throw IllegalStateException(Some("renderer host is closed"))
+        if (closed) throw IllegalStateException(Some("renderer host is closed"))
         @Unsafe
         {
             val lease = window.acquireNativeWindow()
             try {
-                val hwnd =
-                    when (lease.handle) {
-                        case Win32(val hwnd, _) -> hwnd
-                    }
+                val hwnd = when (lease.handle) {
+                    case Win32(val hwnd, _) -> hwnd
+                }
                 val renderer = D3DWindowRenderer(window, proxy, lease, context)
                 renderer.install(native, hwnd)
                 return renderer
@@ -51,9 +51,9 @@ private class D3DRendererHost(
             }
         }
     }
+    /** Releases this attachment or native resource once; repeated calls have no effect. */
     public override fun close() {
-        if (closed)
-            return
+        if (closed) return
         closed = true
         val failure = cleanupFailure(None) { context.close() }
         @Unsafe
@@ -69,7 +69,7 @@ private class D3DWindowRenderer(
     private val proxy: ApplicationProxy,
     private val lease: NativeWindowLease,
     private val context: D3DContext
-): WindowRenderer {
+) : WindowRenderer {
     private var native: Ptr<Unit>? = None
     private var callback: ForeignCallback<(Ptr<Unit>, Int) -> Int>? = None
     private var metrics: WindowMetrics? = None
@@ -78,20 +78,18 @@ private class D3DWindowRenderer(
 
     @Unsafe
     fun install(host: Ptr<Unit>, hwnd: Ptr<Unit>) {
-        val registration =
-            foreignCallback<(Ptr<Unit>, Int) -> Int>(
-                { _: Int -> notify() },
-                0,
-                ForeignCallbackMode.Reusable
-            )
+        val registration = foreignCallback<(Ptr<Unit>, Int) -> Int>(
+            { _: Int -> notify() },
+            0,
+            ForeignCallbackMode.Reusable
+        )
         try {
-            native =
-                Some(
-                    d3dPointer(
-                        d3dSurfaceCreate(host, hwnd, registration.function, registration.context),
-                        "attach DirectComposition surface"
-                    )
+            native = Some(
+                d3dPointer(
+                    d3dSurfaceCreate(host, hwnd, registration.function, registration.context),
+                    "attach DirectComposition surface"
                 )
+            )
             callback = Some(registration)
         } catch (error: Throwable) {
             releaseForeignCallback(registration)
@@ -99,17 +97,13 @@ private class D3DWindowRenderer(
         }
     }
     private fun notify(): Int {
-        if (native == None)
-            return 0
-        val accepted =
-            proxy.post {
-                _ -> if (native != None && wanted && window.state == WindowState.Open)
+        if (native == None) return 0
+        val accepted = proxy
+            .post { _ ->
+                if (native != None && wanted && window.state == WindowState.Open)
                     window.requestRedraw()
             }
-        return if (accepted)
-            1
-        else
-            0
+        return if (accepted) 1 else 0
     }
     private fun checkCallback() {
         @Unsafe
@@ -124,10 +118,11 @@ private class D3DWindowRenderer(
         checkCallback()
         return native ?: throw IllegalStateException(Some("window renderer is closed"))
     }
+    /** Updates the renderer's backing dimensions and scale from the complete window metrics. */
     public override fun configure(value: WindowMetrics) {
         when (metrics) {
-            case Some(val previous) -> if (previous.physicalSize != value.physicalSize)
-                needsDrain = true
+            case Some(val previous) ->
+                if (previous.physicalSize != value.physicalSize) needsDrain = true
             case None -> {}
         }
         @Unsafe
@@ -144,19 +139,21 @@ private class D3DWindowRenderer(
         }
         metrics = Some(value)
     }
+    /** Starts or stops native frame notifications according to required. */
     public override fun setFrameDemand(required: Boolean) {
         wanted = required
         when (native) {
-            case Some(val value) -> @Unsafe
-            {
-                d3dResult(d3dSurfaceDemand(value, required), "set DXGI frame demand")
-            }
-            case None -> if (required)
-                throw IllegalStateException(Some("window renderer is closed"))
+            case Some(val value) ->
+                @Unsafe
+                {
+                    d3dResult(d3dSurfaceDemand(value, required), "set DXGI frame demand")
+                }
+            case None ->
+                if (required) throw IllegalStateException(Some("window renderer is closed"))
         }
-        if (required)
-            checkCallback()
+        if (required) checkCallback()
     }
+    /** Acquires a drawable frame, or reports that no native frame is ready. */
     public override fun acquire(): FrameAcquisition {
         val configuration = metrics ?: return FrameAcquisition.Deferred
         val surface = pointer()
@@ -171,8 +168,8 @@ private class D3DWindowRenderer(
             d3dResult(result.status, "acquire DXGI backbuffer")
             val frame = result.pointer ?: return FrameAcquisition.Deferred
             try {
-                val target =
-                    context.target(
+                val target = context
+                    .target(
                         d3dFrameTexture(frame),
                         configuration.physicalSize.width,
                         configuration.physicalSize.height,
@@ -185,6 +182,7 @@ private class D3DWindowRenderer(
             }
         }
     }
+    /** Releases this attachment or native resource once; repeated calls have no effect. */
     public override fun close() {
         val previous = native
         native = None
@@ -193,14 +191,14 @@ private class D3DWindowRenderer(
         when (previous) {
             case Some(val value) -> {
                 failure = cleanupFailure(failure) { context.drain() }
-                failure =
-                    cleanupFailure(failure) {
-                        @Unsafe
-                        {
-                            d3dResult(d3dSurfaceClose(value), "close DXGI surface")
-                        }
+                failure = cleanupFailure(failure) {
+                    @Unsafe
+                    {
+                        d3dResult(d3dSurfaceClose(value), "close DXGI surface")
                     }
+                }
             }
+
             case None -> {}
         }
         @Unsafe
@@ -208,15 +206,15 @@ private class D3DWindowRenderer(
             when (callback) {
                 case Some(val value) -> {
                     callback = None
-                    failure =
-                        cleanupFailure(failure) {
-                            @Unsafe
-                            {
-                                throwFailure(foreignCallbackFailure(value))
-                            }
+                    failure = cleanupFailure(failure) {
+                        @Unsafe
+                        {
+                            throwFailure(foreignCallbackFailure(value))
                         }
+                    }
                     releaseForeignCallback(value)
                 }
+
                 case None -> {}
             }
         }
@@ -230,21 +228,25 @@ private class D3DFrame(
     private val native: Ptr<Unit>,
     private val target: RenderTarget,
     private val configuration: WindowMetrics
-): RenderFrame {
+) : RenderFrame {
     private var submitted = false
     private var closed = false
     private fun checkOpen() {
-        if (closed || submitted)
-            throw IllegalStateException(Some("frame has ended"))
+        if (closed || submitted) throw IllegalStateException(Some("frame has ended"))
     }
+    /**
+     * Runs block with the canvas for this acquired frame.
+     *
+     * @throws Throwable If block throws.
+     */
     public override fun draw(block: (Canvas) -> Unit) {
         checkOpen()
         target.draw(block)
     }
+    /** Submits the acquired frame to the native presentation surface. */
     public override fun submit(): Boolean {
         checkOpen()
-        if (window.state != WindowState.Open || window.metrics != Some(configuration))
-            return false
+        if (window.state != WindowState.Open || window.metrics != Some(configuration)) return false
         target.submit()
         window.prePresentNotify()
         @Unsafe
@@ -255,21 +257,19 @@ private class D3DFrame(
             return status == 0
         }
     }
+    /** Releases this attachment or native resource once; repeated calls have no effect. */
     public override fun close() {
-        if (closed)
-            return
+        if (closed) return
         closed = true
         var failure: Throwable? = None
-        if (!submitted)
-            failure = cleanupFailure(failure) { target.abort() }
+        if (!submitted) failure = cleanupFailure(failure) { target.abort() }
         failure = cleanupFailure(failure) { target.close() }
-        failure =
-            cleanupFailure(failure) {
-                @Unsafe
-                {
-                    d3dResult(d3dFrameClose(native), "retire DXGI frame")
-                }
+        failure = cleanupFailure(failure) {
+            @Unsafe
+            {
+                d3dResult(d3dFrameClose(native), "retire DXGI frame")
             }
+        }
         throwFailure(failure)
     }
 }

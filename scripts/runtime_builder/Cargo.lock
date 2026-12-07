@@ -754,6 +754,7 @@ name = "scoop-api"
 version = "0.0.0"
 dependencies = [
  "clap",
+ "scoop-source",
  "scoop-target-data",
  "serde",
  "serde_json",
@@ -778,6 +779,7 @@ dependencies = [
  "scoop-ast",
  "scoop-hir",
  "scoop-identity",
+ "scoop-source",
  "scoop-wire",
  "serde",
  "serde_json",
@@ -826,6 +828,7 @@ dependencies = [
  "scoop-process",
  "scoop-protocol",
  "scoop-slib",
+ "scoop-source",
  "scoop-target-data",
  "scoop-toolchain",
  "scoop-wire",
@@ -850,6 +853,7 @@ version = "0.0.0"
 dependencies = [
  "rustix",
  "scoop-identity",
+ "scoop-source",
  "scoop-wire",
  "semver",
  "serde",
@@ -909,6 +913,7 @@ dependencies = [
  "scoop-manifest",
  "scoop-profile",
  "scoop-slib",
+ "scoop-source",
  "scoop-wire",
  "serde",
  "serde_json",
@@ -934,6 +939,7 @@ dependencies = [
  "scoop-identity",
  "scoop-lir",
  "scoop-mir",
+ "scoop-source",
  "scoop-profile",
  "scoop-target-data",
  "scoop-wire",
@@ -947,6 +953,7 @@ version = "0.0.0"
 dependencies = [
  "annotate-snippets",
  "scoop-identity",
+ "serde",
 ]
 
 [[package]]
@@ -972,6 +979,7 @@ dependencies = [
 name = "scoop-toolchain"
 version = "0.0.0"
 dependencies = [
+ "clap",
  "dunce",
  "find-msvc-tools",
  "fs4",
@@ -984,6 +992,7 @@ dependencies = [
  "scoop-process",
  "scoop-protocol",
  "scoop-slib",
+ "scoop-source",
  "scoop-target-data",
  "scoop-wire",
  "serde",

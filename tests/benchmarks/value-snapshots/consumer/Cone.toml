@@ -1,0 +1,8 @@
+schema = 1
+[cone]
+group = "dev.values.bench"
+name = "consumer"
+version = "0.1.0"
+kind = "executable"
+[dependencies]
+"dev.values.bench:provider" = {version = "=0.1.0", artifact = "../artifacts/provider.slib"}

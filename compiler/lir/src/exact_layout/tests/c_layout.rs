@@ -58,7 +58,6 @@ fn c_layout_record_replays_packing_and_requires_its_canonical_foundation_contrac
     assert!(matches!(
         ExactValueLayoutV1::c_struct(
             bound.identity.clone(),
-            false,
             &inputs,
             &correct,
             &[],
@@ -73,7 +72,6 @@ fn c_layout_record_replays_packing_and_requires_its_canonical_foundation_contrac
         let foundation = ConeLirFoundation::try_new(ConeIdentity::SINGLE_FILE, canonical).unwrap();
         let result = ExactValueLayoutV1::c_struct(
             bound.identity.clone(),
-            false,
             &inputs,
             &contract,
             &[],

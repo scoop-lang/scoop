@@ -10,7 +10,9 @@
 mod basics;
 mod builders;
 mod call_diagnostics;
+mod codec_requirements;
 mod core;
+mod diagnostic_codes;
 mod import_suggestions;
 mod initializer_diagnostics;
 mod interpolation;
@@ -98,8 +100,6 @@ mod m29_annotations;
 mod m29_class_shapes;
 mod m29_companions;
 mod m29_container_encoding;
-mod m29_derived_decoding;
-mod m29_derived_encoding;
 mod m29_static_shapes;
 mod m29_tuple_encoding;
 mod m29_unit_encoding;
@@ -120,7 +120,6 @@ mod m5;
 mod m55_companion;
 mod m55_negative;
 mod m55_requirements;
-mod m57_conditional_codecs;
 mod m57_conditional_interfaces;
 mod m6;
 mod m60_doc_annotations;
@@ -132,6 +131,7 @@ mod mir_dependencies;
 mod receiver_boundaries;
 mod semantic_queries;
 mod source_location_references;
+mod unused_writes;
 
 use super::*;
 use ast::{
@@ -261,6 +261,19 @@ fn lower_with_source(
         &input,
         IntrinsicDeclarationPolicy::CoreOnly,
     )
+}
+
+pub(crate) fn bound_source(source: &ast::LocalDiagnosticSource) -> &scoop_identity::SourceIdentity {
+    match source {
+        ast::LocalDiagnosticSource::Bound(source) => source,
+        ast::LocalDiagnosticSource::Index(index) => {
+            panic!("diagnostic source {index} was not bound before leaving lowering")
+        }
+    }
+}
+
+pub(crate) fn diagnostic_source(diagnostic: &ast::Diagnostic) -> &scoop_identity::SourceIdentity {
+    bound_source(diagnostic.source().expect("expected a source diagnostic"))
 }
 
 pub(crate) fn test_source_identity(path: &str) -> scoop_identity::SourceIdentity {
@@ -440,3 +453,17 @@ fn case_pattern(arm: hir::WhenArmRef<'_>) -> &hir::Pattern {
 mod m43_dependency_roles;
 mod m43_source_roles;
 mod m43_test_annotations;
+
+/// Include candidate causes and repair notes when checking language failure text.
+pub(crate) fn diagnostic_text<S>(diagnostic: &scoop_ast::Diagnostic<S>) -> String {
+    fn append<S>(notes: &[scoop_ast::DiagnosticNote<S>], text: &mut String) {
+        for note in notes {
+            text.push_str("; ");
+            text.push_str(&note.message);
+            append(&note.notes, text);
+        }
+    }
+    let mut text = diagnostic.message.clone();
+    append(&diagnostic.notes, &mut text);
+    text
+}

@@ -10,24 +10,45 @@ public enum UrlHost : Equals<UrlHost>, Hash, ToString {
     /**
      * A DNS name normalized for network-origin comparison.
      */
-    Dns(val name: String),
-        /**
+    Dns(
+        /** DNS name represented by this host. */
+        val name: String
+    ),
+    /**
          * Exactly four network-order address bytes.
          */
-        Ipv4(val bytes: Array<Byte>),
-        /**
+    Ipv4(
+        /** Four address bytes in network order. */
+        val bytes: Array<Byte>
+    ),
+    /**
          * Exactly sixteen network-order address bytes; zone identifiers are outside this URL
          * profile.
          */
-        Ipv6(val bytes: Array<Byte>)
+    Ipv6(
+        /** Sixteen address bytes in network order. */
+        val bytes: Array<Byte>
+    )
 
     /**
      * Compares normalized DNS names or exact same-family address bytes.
      */
     public override operator fun equals(other: UrlHost): Boolean = when (this) {
-        case Dns(val name) -> when (other) { case Dns(val right) -> name == right; else -> false }
-        case Ipv4(val bytes) -> when (other) { case Ipv4(val right) -> urlBytesEqual(bytes, right); else -> false }
-        case Ipv6(val bytes) -> when (other) { case Ipv6(val right) -> urlBytesEqual(bytes, right); else -> false }
+        case Dns(val name) ->
+            when (other) {
+                case Dns(val right) -> name == right;
+                else -> false
+            }
+        case Ipv4(val bytes) ->
+            when (other) {
+                case Ipv4(val right) -> urlBytesEqual(bytes, right);
+                else -> false
+            }
+        case Ipv6(val bytes) ->
+            when (other) {
+                case Ipv6(val right) -> urlBytesEqual(bytes, right);
+                else -> false
+            }
     }
     /**
      * Hashes the same normalized host identity used by equality.
@@ -53,18 +74,23 @@ public enum UrlHost : Equals<UrlHost>, Hash, ToString {
 
 internal fun urlBytesEqual(left: List<Byte>, right: List<Byte>): Boolean {
     if (left.size != right.size) return false
-    for (index in 0L..<left.size) { if (left[index] != right[index]) return false }
+    for (index in 0L..<left.size) {
+        if (left[index] != right[index]) return false
+    }
     return true
 }
 
 private fun hashUrlBytes(bytes: List<Byte>, seed: Long): Long {
     var result = seed
-    for (byte in bytes) { result = result * 31L + byte.toLong() }
+    for (byte in bytes) {
+        result = result * 31L + byte.toLong()
+    }
     return result
 }
 
 private fun formatUrlIp(bytes: List<Byte>, ipv6: Boolean): String {
-    if (bytes.size != (if (ipv6) 16L else 4L)) throw IllegalArgumentException(Some("invalid IP address byte length"))
+    if (bytes.size != (if (ipv6) 16L else 4L))
+        throw IllegalArgumentException(Some("invalid IP address byte length"))
     val text = StringBuilder()
     if (ipv6) {
         val hex = bytes.toHexString()
@@ -86,19 +112,19 @@ internal enum HostResolution {
     Invalid(val detail: String, val cause: Throwable?)
 }
 
-internal fun resolveUrlHost(host: String, kind: Int, address: Array<Byte>): HostResolution {
-    if (kind == 1) return HostResolution.Ipv4(address)
-    if (kind == 2) return HostResolution.Ipv6(address)
-    if (kind == 3) return HostResolution.Invalid("IPvFuture is not an HTTP connection target", None)
+internal fun resolveRegisteredHost(host: String): HostResolution {
     val decoded = String.fromUtf8OrNone(PercentEncoding.decode(host))
     if (decoded == None) return HostResolution.Invalid("network host is not UTF-8", None)
     try {
         val name = Idna.parse(decoded!!)
         val canonical = stripRootDot(name.ascii)
-        if (canonical.charLength == 0L) return HostResolution.Invalid("network host is empty or the DNS root", None)
+        if (canonical.charLength == 0L)
+            return HostResolution.Invalid("network host is empty or the DNS root", None)
         if (numericUrlHost(canonical)) {
-            val bytes = urlNativeIpv4(canonical)
-            if (!hasUrlValue(bytes)) return HostResolution.Invalid("IPv4 requires four decimal octets without leading zeroes", None)
+            val bytes = parseUrlIpv4(canonical)
+            if (!hasUrlValue(bytes))
+                return HostResolution
+                    .Invalid("IPv4 requires four decimal octets without leading zeroes", None)
             return HostResolution.Ipv4(bytes!!)
         }
         return HostResolution.Dns(name)
@@ -108,16 +134,23 @@ internal fun resolveUrlHost(host: String, kind: Int, address: Array<Byte>): Host
     }
 }
 
-internal fun stripRootDot(host: String): String = if (host.endsWith(".")) host.slice(0L, host.charLength - 1L) else host
+internal fun stripRootDot(host: String): String = if (host.endsWith("."))
+    host.slice(0L, host.charLength - 1L)
+else
+    host
 
 private fun numericUrlHost(host: String): Boolean {
     for (label in host.split('.')) {
         if (label.charLength == 0L) return false
         if (label.startsWith("0x")) {
             if (label.charLength == 2L) return false
-            for (index in 2L..<label.charLength) { if (hexDigit(label.getCharAt(index).code) < 0) return false }
+            for (index in 2L..<label.charLength) {
+                if (hexDigit(label.getCharAt(index).code) < 0) return false
+            }
         } else {
-            for (character in label) { if (character < '0' || character > '9') return false }
+            for (character in label) {
+                if (character < '0' || character > '9') return false
+            }
         }
     }
     return true

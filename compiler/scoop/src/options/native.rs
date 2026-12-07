@@ -13,6 +13,7 @@ impl NativeOptions {
         Ok((
             CToolchainOptions {
                 sysroot: Some(sysroot.to_owned()),
+                deployment: self.deployment,
                 compiler: self.cc,
                 cxx_compiler: self.cxx,
                 native_sysroot: self
@@ -21,6 +22,10 @@ impl NativeOptions {
                     .transpose()?,
             },
             FinalLinkOptions {
+                swift_toolchain: self
+                    .swift_toolchain
+                    .map(|path| absolute(cwd, path))
+                    .transpose()?,
                 linker: self.linker,
                 sysroot: Some(sysroot.to_owned()),
                 unwind_prefix: self

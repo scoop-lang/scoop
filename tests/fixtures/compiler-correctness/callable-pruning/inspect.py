@@ -33,6 +33,15 @@ for binary, stress in ((ordinary, None), (instrumented, "MOVE"), (instrumented, 
         [binary], env=environment, capture_output=True, text=True, timeout=30, check=True
     )
     assert output.stdout == "init\n42\n", output
+    alternate = subprocess.run(
+        [binary, "alternate"],
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=True,
+    )
+    assert alternate.stdout == "init\n40\n", alternate
     if stress:
         record = json.loads(output.stderr)
         assert record["scoop_startup"] == 1, record

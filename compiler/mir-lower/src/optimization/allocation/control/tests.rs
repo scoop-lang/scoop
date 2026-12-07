@@ -16,6 +16,7 @@ fn natural_loop_depth_merges_latches_and_accounts_for_unwind_nodes() {
         })
         .collect::<Vec<_>>();
     let branch = |then_block, else_block| mir::Terminator::Branch {
+        weights: None,
         cond: mir::Expr::new(mir::Type::Boolean, mir::ExprKind::BoolLiteral(true)),
         then_block,
         else_block,

@@ -4,7 +4,43 @@ class Leaf(val value: Long)
 class Holder(var child: Leaf?, var next: Holder?)
 struct Pair(val owner: Holder, val leaf: Leaf)
 
+@Extern(lib = "moving_refs", name = "call_root_release") private fun recordRelease(bit: Int)
+@Extern(lib = "moving_refs", name = "call_root_releases") private fun released(): Int
+
+class Ticket(val bit: Int) {
+    release { @Unsafe { recordRelease(bit) } }
+}
+
+interface Consumer { fun take(first: Ticket, second: Ticket): Long }
+
+class Collecting(val ticket: Ticket): Consumer {
+    override fun take(first: Ticket, second: Ticket): Long {
+        gcCollect()
+        gcCollect()
+        @Unsafe {
+            if (released() != 0 || movedCount() == 0L) { throw IllegalStateException() }
+        }
+        return 17L
+    }
+}
+
+class Other: Consumer {
+    override fun take(first: Ticket, second: Ticket): Long = -1L
+}
+
+@Unsafe private fun throughInterface(): Long {
+    val keep = MutableArray<Leaf>(1L) { _ -> Leaf(25L) }
+    val consumer: Consumer = if (released() == 0) Collecting(Ticket(1)) else Other()
+    val result = consumer.take(Ticket(2), Ticket(4))
+    return result + keep[0L].value
+}
+
 @Unsafe fun main() {
+    if (throughInterface() != 42L) { throw IllegalStateException() }
+    gcCollect()
+    gcCollect()
+    if (released() != 7) { throw IllegalStateException() }
+    println("call arguments retained through collection and released after return")
     val leaf = Leaf(77L)
     val owner = Holder(Some(leaf), None)
     owner.next = Some(owner)

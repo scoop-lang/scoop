@@ -12,58 +12,103 @@ use model::{Output, RunResult, Status};
 mod events;
 pub(super) mod model;
 
+pub(super) struct Options {
+    pub isolate: bool,
+    pub nocapture: bool,
+}
+
 pub(super) fn program(
     executable: &Path,
     output: &Path,
-    selected: &SelectedTests,
-    nocapture: bool,
+    selected: &SelectedTests<'_>,
+    options: Options,
     cwd: &Path,
     reporter: &Reporter,
     target: &str,
 ) -> BuildResult<Option<ExitStatus>> {
-    if selected.empty_reason.is_some() {
+    if selected.case_indices.is_empty() {
         let mut result = RunResult::empty(0);
         result.complete = true;
         reporter
             .test_report(target, selected, &result, None)
-            .map_err(failure)?;
+            .map_err(|error| failure(scoop_source::DiagnosticCode::E2201, error))?;
         return Ok(None);
     }
+    let (result, status) = run_cases(executable, output, &selected.case_indices, &options, cwd)?;
+    reporter
+        .test_report(target, selected, &result, Some(status))
+        .map_err(|error| failure(scoop_source::DiagnosticCode::E2201, error))?;
+    if status.success() && result.failed() {
+        return Err(failure(
+            scoop_source::DiagnosticCode::E2508,
+            "test run failed; see the test report",
+        ));
+    }
+    Ok(Some(status))
+}
+
+fn run_cases(
+    executable: &Path,
+    output: &Path,
+    keys: &[usize],
+    options: &Options,
+    cwd: &Path,
+) -> BuildResult<(RunResult, ExitStatus)> {
+    let parent = output.parent().ok_or_else(|| {
+        failure(
+            scoop_source::DiagnosticCode::E2201,
+            format!(
+                "test executable path has no parent directory: {}",
+                output.display()
+            ),
+        )
+    })?;
     let run = tempfile::Builder::new()
         .prefix(".test-run-")
-        .tempdir_in(output.parent().expect("an executable has a parent"))
-        .map_err(failure)?;
+        .tempdir_in(parent)
+        .map_err(|error| failure(scoop_source::DiagnosticCode::E2201, error))?;
+    let keys: Vec<_> = keys.iter().map(usize::to_string).collect();
     let mut command = Command::new(executable);
+    if options.isolate {
+        command.arg("--scoop-test-isolate-all");
+    }
     command
-        .args(&selected.arguments)
+        .arg("--scoop-test-cases")
+        .args(&keys)
         .current_dir(cwd)
         .stdin(Stdio::inherit())
         .env("SCOOP_TEST_RUN_DIR", run.path())
-        .env_remove("SCOOP_TEST_NOCAPTURE");
-    if nocapture {
+        .env_remove("SCOOP_TEST_NOCAPTURE")
+        .env_remove("SCOOP_TEST_CASE_RESULT");
+    if options.nocapture {
         command
             .env("SCOOP_TEST_NOCAPTURE", "1")
             .stdout(Stdio::inherit())
             .stderr(Stdio::inherit());
     } else {
         command
-            .stdout(File::create(run.path().join("target.stdout")).map_err(failure)?)
-            .stderr(File::create(run.path().join("target.stderr")).map_err(failure)?);
+            .stdout(
+                File::create(run.path().join("target.stdout"))
+                    .map_err(|error| failure(scoop_source::DiagnosticCode::E2201, error))?,
+            )
+            .stderr(
+                File::create(run.path().join("target.stderr"))
+                    .map_err(|error| failure(scoop_source::DiagnosticCode::E2201, error))?,
+            );
     }
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
         command.arg0(output);
     }
-    let mut child = command.scoop_spawn().map_err(failure)?;
-    let status = child.wait().map_err(failure)?;
+    let mut child = command
+        .scoop_spawn()
+        .map_err(|error| failure(scoop_source::DiagnosticCode::E2202, error))?;
+    let status = child
+        .wait()
+        .map_err(|error| failure(scoop_source::DiagnosticCode::E2204, error))?;
     drop(child);
-    let expected = selected
-        .arguments
-        .iter()
-        .skip(1)
-        .map(|key| key.to_str().expect("generated case keys are ASCII"))
-        .collect::<Vec<_>>();
+    let expected: Vec<_> = keys.iter().map(String::as_str).collect();
     let mut result = match File::open(run.path().join("events.jsonl")) {
         Ok(file) => events::read(BufReader::new(file), &expected),
         Err(error) => {
@@ -83,21 +128,21 @@ pub(super) fn program(
     if !status.success() && !ordinary_failure && result.target_failure.is_none() {
         result.target_failure = Some(format!("test process failed: {status}"));
     }
-    if !nocapture {
-        result.output = Some(read_output(run.path(), "target").map_err(failure)?);
+    if !options.nocapture {
+        result.output = Some(
+            read_output(run.path(), "target")
+                .map_err(|error| failure(scoop_source::DiagnosticCode::E2201, error))?,
+        );
         for (index, case) in result.cases.iter_mut().enumerate() {
             if case.status == Status::Failed {
-                case.output = Some(read_output(run.path(), &index.to_string()).map_err(failure)?);
+                case.output = Some(
+                    read_output(run.path(), &index.to_string())
+                        .map_err(|error| failure(scoop_source::DiagnosticCode::E2201, error))?,
+                );
             }
         }
     }
-    reporter
-        .test_report(target, selected, &result, Some(status))
-        .map_err(failure)?;
-    if status.success() && result.failed() {
-        return Err(failure("test run failed; see the test report"));
-    }
-    Ok(Some(status))
+    Ok((result, status))
 }
 
 fn read_output(directory: &Path, prefix: &str) -> io::Result<Output> {
@@ -113,6 +158,6 @@ fn read_output(directory: &Path, prefix: &str) -> io::Result<Output> {
     })
 }
 
-fn failure(error: impl std::fmt::Display) -> Box<BuildFailure> {
-    BuildFailure::tool("SCOOP_TEST_RUN", BuildFailurePhase::Run, error)
+fn failure(code: scoop_source::DiagnosticCode, error: impl std::fmt::Display) -> Box<BuildFailure> {
+    BuildFailure::tool(code, BuildFailurePhase::Run, error)
 }

@@ -1,6 +1,6 @@
 [
   {
-    "code": "SCOOPC_HIR_ERROR",
+    "code": "E1106",
     "message": "`@NoGC` constructor `Bad` local `text` has non-GC-free type String",
     "notes": [],
     "origin": {
@@ -13,7 +13,7 @@
     "severity": "error"
   },
   {
-    "code": "SCOOPC_HIR_ERROR",
+    "code": "E1106",
     "message": "value of non-GC-free type String is not allowed in `@NoGC` code",
     "notes": [],
     "origin": {
@@ -26,7 +26,7 @@
     "severity": "error"
   },
   {
-    "code": "SCOOPC_HIR_ERROR",
+    "code": "E1105",
     "message": "string literals are not allowed in `@NoGC` code",
     "notes": [],
     "origin": {
@@ -37,5 +37,18 @@
       "start": 69
     },
     "severity": "error"
+  },
+  {
+    "code": "W0801",
+    "message": "value assigned to `text` is never read",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 66,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 62
+    },
+    "severity": "warning"
   }
 ]

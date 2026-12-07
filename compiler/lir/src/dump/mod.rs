@@ -164,6 +164,7 @@ pub fn dump(module: &Module) -> String {
                 variants,
                 size,
                 align,
+                ..
             } => {
                 let variants: Vec<String> = variants
                     .iter()
@@ -359,6 +360,7 @@ pub fn dump(module: &Module) -> String {
                     place.value().representation().layout().alignment(),
                 ),
                 LocalStorage::NonZero(_) => String::new(),
+                LocalStorage::IncomingResult(_) => " incoming sret".to_owned(),
             };
             out.push_str(&format!(
                 "    local %{} {}: {}{}\n",
@@ -375,19 +377,43 @@ pub fn dump(module: &Module) -> String {
                 dump_instruction(module, function, instruction, &mut out);
             }
             match &block.terminator {
+                Terminator::Invoke { site } => {
+                    out.push_str(&format!(
+                        "    invoke {}\n",
+                        invoke_site_name(function, site)
+                    ));
+                }
                 Terminator::Br(target) => {
                     out.push_str(&format!("    br @{}\n", block_name(function, *target)))
                 }
                 Terminator::CondBr {
+                    weights,
                     cond,
                     then_block,
                     else_block,
-                } => out.push_str(&format!(
-                    "    cbr {} then @{} else @{}\n",
-                    value_name(*cond),
-                    block_name(function, *then_block),
-                    block_name(function, *else_block)
-                )),
+                } => {
+                    out.push_str(&format!(
+                        "    cbr {} then @{} else @{}",
+                        value_name(*cond),
+                        block_name(function, *then_block),
+                        block_name(function, *else_block)
+                    ));
+                    if let Some([yes, no]) = weights {
+                        out.push_str(&format!(" weights=[{yes},{no}]"));
+                    }
+                    out.push('\n');
+                }
+                Terminator::Switch {
+                    value,
+                    cases,
+                    otherwise,
+                } => {
+                    out.push_str(&format!("    switch {}", value_name(*value)));
+                    for (bits, target) in cases {
+                        out.push_str(&format!(" {bits}:@{}", block_name(function, *target)));
+                    }
+                    out.push_str(&format!(" else @{}\n", block_name(function, *otherwise)));
+                }
                 Terminator::Return { value } => match value {
                     Some(value) => out.push_str(&format!("    ret {}\n", value_name(*value))),
                     None => out.push_str("    ret\n"),

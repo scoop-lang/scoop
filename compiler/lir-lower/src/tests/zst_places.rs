@@ -4,6 +4,7 @@ fn address_of(local: mir::LocalId, ty: mir::Type) -> mir::Statement {
     expr_stmt(expr(
         mir::Type::Ptr(Box::new(ty.clone())),
         mir::ExprKind::AddressOf {
+            purpose: mir::LocalAddressUse::Observable,
             local,
             pointee: Box::new(ty),
         },

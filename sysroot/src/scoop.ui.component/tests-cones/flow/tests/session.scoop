@@ -10,7 +10,7 @@ import scoop.window.*
 
 @Test
 private class FlowLayoutUiTest {
-    @Test
+    @Test(useProcess = true)
     fun `wrap and grid use final geometry in both directions without remounting their contents`() {
         val probe = FlowProbe()
         UiHost { host, active, event -> probe.event(host, active, event) }.use {
@@ -70,7 +70,7 @@ internal class FlowProbe {
                 window = Some(native)
                 host.attach(native, { mount -> FlowRoot(this, scope = mount) })
                 active.setControlFlow(
-                    ControlFlow.WaitUntil(MonotonicTimeSource.markNow() + Duration.seconds(30L))
+                    ControlFlow.WaitUntil(MonotonicTimeSource.now() + Duration.seconds(30L))
                 )
                 active.proxy().post {
                     _ ->

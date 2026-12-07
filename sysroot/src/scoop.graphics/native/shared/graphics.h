@@ -103,8 +103,13 @@ struct SGDrawing : SGObject {
   }
 };
 struct SGFilter : SGObject {
+  sk_sp<GrDirectContext> context;
   sk_sp<SkImageFilter> filter;
-  explicit SGFilter(sk_sp<SkImageFilter> f) : filter(std::move(f)) {}
+  explicit SGFilter(sk_sp<SkImageFilter> f, sk_sp<GrDirectContext> c = nullptr,
+                    std::shared_ptr<SGGLState> state = {})
+      : context(std::move(c)), filter(std::move(f)) {
+    gl = std::move(state);
+  }
 };
 // Raw handles are kept alive by the GrDirectContext (and SGGLState for GLES).
 struct SGDeviceInfo {
@@ -138,9 +143,12 @@ struct SGClip {
   SkPath path;
   std::shared_ptr<const SGClip> previous;
   SkRect bounds;
+  const bool rectangular;
   SGClip(SkPath value, std::shared_ptr<const SGClip> parent)
       : path(std::move(value)), previous(std::move(parent)),
-        bounds(path.getBounds()) {
+        bounds(path.getBounds()),
+        rectangular(!path.isInverseFillType() && path.isRect(nullptr) &&
+                    (!previous || previous->rectangular)) {
     if (previous && !bounds.intersect(previous->bounds))
       bounds.setEmpty();
   }
@@ -203,11 +211,19 @@ inline bool sg_compatible(const SGCanvas *canvas,
 struct SGGeometry : SGObject {
   SkMatrix matrix, inverse;
   bool invertible;
+  bool rectangle;
   std::shared_ptr<const SGClip> clips;
   SkPath shape;
   SkRect viewport;
   bool visibilityKnown = false;
   SGBounds visible = {};
+};
+
+struct SGCapturedGeometry {
+  SGGeometry *geometry;
+  struct {
+    float left, top, right, bottom;
+  } hitBounds;
 };
 
 inline SkPoint sg_point(SGPoint p) { return {(float)p.x, (float)p.y}; }
@@ -217,7 +233,8 @@ inline SkRect sg_rect(SGRect r) {
                           (float)(r.y + r.height));
 }
 inline SGRect sg_rect(SkRect r) {
-  return {r.x(), r.y(), r.width(), r.height()};
+  return {r.x(), r.y(), static_cast<double>(r.right()) - r.left(),
+          static_cast<double>(r.bottom()) - r.top()};
 }
 inline SkRRect sg_round_rect(SGRect rect, SGPoint topLeft, SGPoint topRight,
                              SGPoint bottomRight, SGPoint bottomLeft) {

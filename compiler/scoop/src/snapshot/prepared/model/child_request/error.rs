@@ -5,10 +5,8 @@ use std::path::PathBuf;
 
 #[derive(Debug)]
 pub enum ChildRequestPlanError {
-    NativeNotPrepared,
     UnknownNode(ConeIdentity),
     PrebuiltNode(ConeIdentity),
-    MissingSourceProjection(ConeIdentity),
     CurrentAlreadyCompleted(ConeIdentity),
     DuplicateCompletedNode(ConeIdentity),
     MissingTrustedCore,
@@ -30,20 +28,11 @@ impl fmt::Display for ChildRequestPlanError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Staging(source) => source.fmt(formatter),
-            Self::NativeNotPrepared => {
-                formatter.write_str("frontend-only source has no native production inputs")
-            }
             Self::UnknownNode(identity) => write!(formatter, "unknown prepared Cone {identity}"),
             Self::PrebuiltNode(identity) => {
                 write!(
                     formatter,
                     "prebuilt Cone {identity} must not launch a compiler child"
-                )
-            }
-            Self::MissingSourceProjection(identity) => {
-                write!(
-                    formatter,
-                    "prepared source Cone {identity} has no dependency projection"
                 )
             }
             Self::CurrentAlreadyCompleted(identity) => {

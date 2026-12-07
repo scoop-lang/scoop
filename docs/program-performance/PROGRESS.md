@@ -1,8 +1,48 @@
 # 程序性能优化实施记录
 
+- [数组与列表短正文提示](INDEX-ACCESS-HINTS.md)使用现有 `inline` 标记改善文本查表与标量缓冲访问，保留规模限制、边界和 GC 契约。macOS ARM64 同源码、同运行时的五轮对照中，宽度／casefold 后 NFC／分词／IDNA 分别降低约 6.4%／9.9%／13.3%／5.5%；后两者成品增加约 16 KiB，GC 分配保持。数组／列表 7 项、共享 Unicode 7 项、charset 36 项及值记录引用扩容的 moving／minor GC 专项通过；只验证本机，未改编译器评分、runtime 或产物格式。
+
 本轮从 `de5f4609b` 开始，工作分支为 `codex/program-performance`。范围与取舍以[调研报告](INVESTIGATION.md)为依据：测量能力提前独立交付，持续改进编译器、runtime 与库；PGO 后续按实际消费者和收益安排。
 
 各项已采纳方案的开启方式与适用条件统一见[简略清单](ENABLED-OPTIMIZATIONS.md)，后续交付与默认策略调整时同步更新。
+
+值类型布局、GC 安全点、逃逸分析及后续 MIR 优化的实测基线、交付顺序与验收样例见[编译器优化实施计划](COMPILER-OPTIMIZATION-PLAN.md)。`RootPair` 在收集调用处只活跃一个字段，macOS ARM64、Linux 和 Windows x86-64 的机器根表都只保留一个根。[跨平台验收](COMPILER-OPTIMIZATION-PLAN.md#跨平台验收)
+
+- 工厂保留直调时可将一致的正常返回类型传给后继接收者。大调用者内，标准范围与用户实现的逐元素间接分派均已消除。`inline` 在 release 影响选中正文的展开评分，可经预编译 Cone 传递。[去虚化、源码建议与反例计时](DISPATCH-INLINING-LLVM.md#已知目标的去虚化)
+
+- 接收者训练计数决定 LLVM 守卫边的权重。macOS ARM64 有界连续 Double 变换在长数组及尾块对照快 6.36% 和 7.34%。原生 Linux x86-64 GNU 的穷尽枚举映射快 17%～31%，有可达默认分支的整数对照保持相同的 ELF。[LLVM 对照与默认范围](DISPATCH-INLINING-LLVM.md#llvm-的三个候选项)
+
+- release Cone 可使用训练时的实际接收者分布特化选中调用点。默认链接下三百万次 JSON 查找全部命中时 125.87 → 119.91 ms，混合接收者 153.82 → 142.48 ms，全 miss 136.70 → 138.29 ms；默认构建保留原分派。[训练方法与独立复测](COMPILER-OPTIMIZATION-PLAN.md#按-cone-消费接收者反馈的实施结果)
+
+- 只读递归 helper 可用字段承接新对象。一百万轮的实测分配从 32000160 B 降至 160 B，返回或保存原引用的路径保留对象身份。[预编译验证与测量](COMPILER-OPTIMIZATION-PLAN.md#跨函数按字段传参的实施结果)
+
+- 循环外的整数和普通 enum 的互斥判定可合成 MIR／LIR switch。六路 JSON getter 和稀疏整数已由 LLVM 生成高效分派；循环内候选在组合负载上有可复现的回退，保留原 lowering。[机器码、根与对照](COMPILER-OPTIMIZATION-PLAN.md#循环外的-when-多路分派)
+
+- 有 guard 的 when 共用模式及 guard 失败的后继。六个 guard 的 release MIR 从 385 块降到 31 块，机器函数从 256 降到 252 B。[源码顺序及测量](COMPILER-OPTIMIZATION-PLAN.md#when-的-guard-后继共享)
+
+- 条件发布的 class 已可沿实际逃逸分支物化。两百万轮均不发布时少分配 48 MB，每轮都发布的对照保留两百万个真实对象。[实现与两条路径的对照](COMPILER-OPTIMIZATION-PLAN.md#单函数部分逃逸的实施结果)
+
+- 本 Cone 内已知有界叶函数的直接调用省去机器安全点。ARM64 的真实直调少一次写栈和一次读回，3000 万次调用的内核中位数由 52.50 降至 45.61 ms。[直接调用和握手测量](COMPILER-OPTIMIZATION-PLAN.md#已知直调的实施结果)
+
+- 无字段代数 enum 按最大序号使用窄 tag。1000001 个 JSON 种类值的数组少分配 7 MB，32 轮遍历的两次对照耗时均上升约 5%～6%。[边界与取舍](COMPILER-OPTIMIZATION-PLAN.md#无字段-enum-窄-tag-的实施结果)
+
+- enum 的较短变体可复用较大变体的兼容前缀。`JsonNode` 从 40 降至 32 B，5000 轮 JSON 工作负载又少分配 2.2 MB。[布局与实测](COMPILER-OPTIMIZATION-PLAN.md#不同大小的兼容槽实施结果)
+
+- 已初始化的私有数组元素可只写变化字段。ARM64 的整数更新省掉原有的一次卡标记，引用更新在实际 minor 后读回成功。[机器写入和脏卡](COMPILER-OPTIMIZATION-PLAN.md#数组元素字段写回的实施结果)
+
+- 同一 enum 快照在带异常的匹配中复用判别与 payload，ARM64 的三处机器判别减至一处；简单 Option 嵌套原已有一次判空。[正常与异常路径对照](COMPILER-OPTIMIZATION-PLAN.md#已知-enum-变体的实施结果)
+
+- `RootPair` 调用 `gcCollect()` 后只读第一个 String 时，该调用点的机器根从 2 个降至 1 个，入口仍有 2 个。移动 GC、异常后继和整值传参均有本地用例。[机器根表与适用条件](COMPILER-OPTIMIZATION-PLAN.md#调用点字段根的实施结果)
+
+- 按逻辑字段传播值副本后，含引用的状态循环只迭代变化的整数，循环 poll 的机器根从两个减到一个。macOS ARM64 的 6400 万次更新中位数为 27.61 → 23.23 ms。[副本更新与投影](COMPILER-OPTIMIZATION-PLAN.md#副本更新与投影的实施结果)
+
+- enum 含引用变体共用等形槽后，`JsonNode` 从 56 B 降至 40 B。macOS ARM64 的 JSON 解析与遍历基准少分配 4.4 MB，GC 少扫描 3048 个引用槽。[验证与测量](COMPILER-OPTIMIZATION-PLAN.md#等形槽共享的实施结果)
+
+- 普通 struct 在目标总尺寸变小时采用字段重排。ARM64 的 `DurationParts` 从 24 B 降到 16 B，按值传参和返回均可走寄存器。数组耗时的两次对照方向不同，内存尺寸和调用 ABI 的收益稳定。[布局、验证与测量](COMPILER-OPTIMIZATION-PLAN.md#普通-struct-的实施结果)
+
+- [倒序与常量步长分块](ARRAY-BOUNDS.md#倒序动态起点与常量步长)覆盖动态起点、整数回绕和倒序数组边界。macOS ARM64 的倒序求和耗时减少 23.0%，程序 text 增加 68 B。
+
+- [入口与首次循环头共用 Full poll](ACTIVE-POLLS.md#入口直达循环头)已在 macOS ARM64 完成 LIR、机器码与 GC 请求响应对照。正序、倒序求和各少一次 phase 读取，循环头和 Gateway 的握手照常执行。
 
 - [GC 第二十七阶段](GC-EVOLUTION.md)让完整对象的平坦扫描对 marker 可见，消除共享解释器调用、逐边间接 visitor 与无用范围判断；复杂 scan 沿原路径。所有 profile 默认、ABI 25 不变。M3／GNU 树耗时减少 2.1%／2.5%，十六线程减少 3.2%／6.0%；GNU 线程请求 p99 12.562 → 11.738 ms，M3 尾暂停回退保留。两机四项定向 C 回归及三目标六变体通过，下一项评估更高并行上限对实际 STW 的作用。
 
@@ -122,6 +162,9 @@
 - 每项改动只运行一组足以证实其正确性的定向验证；先完成本机验证，涉及平台合同再在 `nuc12:~/repos/scoop` 补相应 Linux 组合，不默认运行完整验收。只有新增失败或合并影响要求时才扩大范围。
 
 ## 当前进展
+
+- 协程 frame 按挂起状态复用同类型的保存槽。macOS ARM64 的双挂起函数由 136 降到 112 B，五万轮少分配 1.2 MB。泛型实例的双向混合 profile、异常清理与搬迁检查通过。[适用范围与实测](COMPILER-OPTIMIZATION-PLAN.md#协程-frame-槽复用的实施结果)
+
 
 - [静态常量与图标资源按需裁剪](IMMORTAL-PRUNING.md)已完成实现与七目标定向验收（2026-11-09）：逐对象 Strong 分组与 ODR 后登记关联复用既有符号遍历，未使用 String／字节数组／目录对象及登记退出成品。六个 GUI 目标的真实 Lucide 零／单／全引用为 0／1／31 份 SVG，扩库后单引用仍为 352 字节；库容器增加约 20 KiB，构建成本已记录。Darwin 双架构（x86_64 经 Rosetta）、Linux GNU／musl 和 Windows 三环境的跨 Cone 内联、重复泛型候选、静态初值、目录子对象与定向 GC 通过，保持全局存储和初始化规则。编译器调用路径及 PE／换行检查问题已闭合，发行打包按用户要求取消。
 

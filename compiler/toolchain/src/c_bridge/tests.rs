@@ -8,7 +8,8 @@ fn system_resolver_qualifies_the_actual_probe_object() {
         scoop_target_data::DARWIN_AARCH64,
         scoop_target_data::DARWIN_X86_64,
     ] {
-        let resolved = probe_system_c_bridge_toolchain(target, None, None).unwrap();
+        let minimum = DarwinPackedVersionV1::from_components(15, 0, 0).unwrap();
+        let resolved = probe_system_c_bridge_toolchain(target, None, None, minimum).unwrap();
         assert!(resolved.compiler_driver().is_file());
         assert!(resolved.sdk_root().expect("Darwin test toolchain").is_dir());
         assert_eq!(
@@ -19,6 +20,7 @@ fn system_resolver_qualifies_the_actual_probe_object() {
             target,
             Some(resolved.compiler_driver()),
             Some(resolved.sdk_root().unwrap()),
+            minimum,
         )
         .unwrap();
         assert_eq!(explicit.profile(), resolved.profile());
@@ -161,7 +163,9 @@ fn version_parser_rejects_open_or_out_of_range_shapes() {
         parse_darwin_version("26.5", "SDK").unwrap().components(),
         (26, 5, 0)
     );
-    for spelling in ["26", "26.5.1.2", "26.x", "26.256"] {
+    for spelling in [
+        "26", "26.5.1.2", "26.x", "26.256", "+26.0", "0.1", "65536.0",
+    ] {
         assert!(parse_darwin_version(spelling, "SDK").is_err(), "{spelling}");
     }
 }
@@ -172,7 +176,7 @@ fn facts() -> CBridgeToolchainFacts {
         compiler_driver: absolute("/toolchain/bin/clang").unwrap(),
         sdk_root: absolute("/toolchain/SDKs/MacOSX.sdk").unwrap(),
         sdk_version: "26.5".to_owned(),
-        deployment_version: "15.6.2".to_owned(),
+        minimum_os: DarwinPackedVersionV1::from_components(15, 6, 2).unwrap(),
         compiler_version:
             "Apple clang version 21.0.0 (clang-2100.1.1.101)\nTarget: arm64-apple-darwin".to_owned(),
         tools: Vec::new(),

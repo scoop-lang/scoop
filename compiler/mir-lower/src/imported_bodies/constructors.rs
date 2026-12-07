@@ -1,4 +1,4 @@
-//! Primary value constructors retain their exact field assembly across Cones.
+//! Import constructor bodies whose lowering role specifies the exact field operations.
 use super::*;
 
 impl Lowerer {
@@ -22,17 +22,20 @@ impl Lowerer {
             else {
                 continue;
             };
-            let mir::MirCallableLoweringRoleV1::PrimaryValueConstructor { owner } = lowering_role
-            else {
-                if has_constructor_template {
-                    bodies.unsupported.insert(callable);
+            let owner = match lowering_role {
+                mir::MirCallableLoweringRoleV1::PrimaryValueConstructor { owner }
+                | mir::MirCallableLoweringRoleV1::FieldwiseClassInitializer { owner } => owner,
+                _ => {
+                    if has_constructor_template {
+                        bodies.unsupported.insert(callable);
+                    }
+                    continue;
                 }
-                continue;
             };
             let scoop_identity::CallableTemplateOrigin::Constructor(constructor) =
                 declaration.reference().declaration()
             else {
-                unreachable!("selected primary value constructors retain their declaration");
+                unreachable!("selected constructor bodies retain their declaration");
             };
             let materialization = scoop_identity::CallableMaterialization::new(
                 scoop_identity::CallableTemplateOwner::Constructor(constructor),
@@ -51,15 +54,14 @@ impl Lowerer {
                 materialization,
                 mir::ImmortalObjectOwner::Callable(materialization),
             );
-            let return_ty = lowerer.lower_type(source_type(owner));
-            let mir::Type::Struct(struct_id) = return_ty else {
-                unreachable!("primary value constructor results have a struct representation");
-            };
+            let owner_ty = lowerer.lower_type(source_type(owner));
             let params = signature
-                .parameters()
-                .iter()
+                .receiver()
+                .into_option()
+                .into_iter()
+                .chain(signature.parameters().iter().copied())
                 .enumerate()
-                .map(|(index, &exact)| {
+                .map(|(index, exact)| {
                     let ty = lowerer.lower_type(source_type(exact));
                     let name = format!("arg{index}");
                     let local = lowerer.locals.alloc(mir::Local {
@@ -71,23 +73,36 @@ impl Lowerer {
                     mir::Param { name, ty, local }
                 })
                 .collect::<Vec<_>>();
-            let args = params
-                .iter()
-                .map(|param| smir::Expr::local(param.local, param.ty.clone()))
-                .collect();
+            let locals = lowerer.locals;
+            let (return_ty, statements) = match owner_ty {
+                mir::Type::Struct(struct_id) => {
+                    let args = params.iter().map(parameter_value).collect();
+                    let value = smir::Expr::new(
+                        owner_ty.clone(),
+                        smir::ExprKind::StructInit { struct_id, args },
+                    );
+                    (
+                        owner_ty,
+                        vec![statement(smir::StatementKind::Return { value })],
+                    )
+                }
+                mir::Type::Class(class) => {
+                    let mir::ClassRepresentation::Declared(fields) =
+                        &self.classes[class].representation
+                    else {
+                        continue;
+                    };
+                    let Some(stores) = initializer_body(&params, &fields.fields) else {
+                        continue;
+                    };
+                    (mir::Type::Unit, stores)
+                }
+                _ => continue,
+            };
             let body = cfg::lower(
                 smir::Body {
-                    locals: lowerer.locals,
-                    statements: vec![smir::Statement {
-                        debug_origin: Default::default(),
-                        kind: smir::StatementKind::Return {
-                            value: smir::Expr::new(
-                                return_ty.clone(),
-                                smir::ExprKind::StructInit { struct_id, args },
-                            ),
-                        },
-                        span: hir::Span::new(0, 0),
-                    }],
+                    locals,
+                    statements,
                     coroutine_eh: None,
                 },
                 return_ty.clone(),
@@ -101,8 +116,9 @@ impl Lowerer {
             bodies.functions.insert(
                 callable,
                 mir::Function {
+                    inline_hint: false,
                     debug_origin: Default::default(),
-                    name: "imported primary value constructor".into(),
+                    name: "imported fieldwise constructor".into(),
                     gc_effect,
                     params,
                     return_ty,
@@ -111,4 +127,47 @@ impl Lowerer {
             );
         }
     }
+}
+
+fn parameter_value(param: &mir::Param) -> smir::Expr {
+    smir::Expr::local(param.local, param.ty.clone())
+}
+
+fn statement(kind: smir::StatementKind) -> smir::Statement {
+    smir::Statement {
+        debug_origin: Default::default(),
+        span: hir::Span::new(0, 0),
+        kind,
+    }
+}
+
+fn initializer_body(params: &[mir::Param], fields: &[mir::Field]) -> Option<Vec<smir::Statement>> {
+    let (receiver, arguments) = params.split_first()?;
+    if arguments.len() > fields.len() {
+        return None;
+    }
+    let mut stores = Vec::with_capacity(fields.len() + 1);
+    for (index, field) in fields.iter().enumerate() {
+        let value = if let Some(param) = arguments.get(index) {
+            if param.ty != field.ty {
+                return None;
+            }
+            parameter_value(param)
+        } else {
+            let mir::Type::Integer(kind) = field.ty else {
+                return None;
+            };
+            let zero = mir::MirIntegerConstant::from_raw_bits(kind, 0)?;
+            smir::Expr::new(field.ty.clone(), smir::ExprKind::IntegerLiteral(zero))
+        };
+        stores.push(statement(smir::StatementKind::FieldSet {
+            object: parameter_value(receiver),
+            index: u32::try_from(index).ok()?,
+            value,
+        }));
+    }
+    stores.push(statement(smir::StatementKind::Return {
+        value: smir::Expr::unit(),
+    }));
+    Some(stores)
 }

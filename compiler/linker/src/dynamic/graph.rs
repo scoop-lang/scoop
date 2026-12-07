@@ -7,27 +7,37 @@ impl DynamicInputs {
         roots: &[PathBuf],
         profile: &ValidatedFinalLinkProfile,
     ) -> Result<Self, LinkError> {
-        let system = profile.system_provider().map_err(error)?;
+        let system = profile
+            .system_provider()
+            .map_err(|cause| error(cause.code(), cause))?;
         let file = system
             .files()
             .iter()
             .find(|file| file.relative_path() == system.root_stub())
-            .ok_or_else(|| error("system provider has no root stub"))?;
+            .ok_or_else(|| {
+                error(
+                    scoop_source::DiagnosticCode::E2305,
+                    "system provider has no root stub",
+                )
+            })?;
         let input = NativeInputId::from_digest(
             file.digest(),
             file.byte_len(),
             NativeFileKind::TextStub,
             profile,
         )?;
-        let id = DynamicProvider::id(input, system.install_name(), profile)?;
+        let id = DynamicProvider::id(input, scoop_toolchain::LIBSYSTEM_INSTALL_NAME, profile)?;
         let (exports, dependencies) = super::stub::entries(
             system.exports().clone(),
             system.previous_exports(),
             Vec::new(),
+            true,
         );
         let provider = Arc::new(DynamicProvider {
             id,
             input,
+            directive_only: false,
+            declared_install_name: scoop_toolchain::LIBSYSTEM_INSTALL_NAME.into(),
             install_name: system.install_name().into(),
             current_version: system.current_version(),
             compatibility_version: system.compatibility_version(),
@@ -37,76 +47,146 @@ impl DynamicInputs {
             locator: profile
                 .startup_toolchain()
                 .sdk_root()
-                .map_err(error)?
+                .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2201, cause))?
                 .join(system.root_stub()),
         });
         let mut result = Self {
+            system: id,
             providers: BTreeMap::from([(id, provider)]),
             roots: BTreeSet::from([id]),
             edges: BTreeMap::new(),
             rpaths: BTreeSet::new(),
             stubs: BTreeMap::new(),
         };
-        let mut names = BTreeMap::from([(system.install_name().to_owned(), id)]);
+        result.extend(native, roots, profile)?;
+        Ok(result)
+    }
+
+    pub fn extend(
+        &mut self,
+        native: &mut NativeInputs,
+        roots: &[PathBuf],
+        profile: &ValidatedFinalLinkProfile,
+    ) -> Result<(), LinkError> {
+        let mut names = self
+            .providers
+            .values()
+            .filter(|p| !p.directive_only)
+            .map(|p| (p.declared_install_name.clone(), p.id))
+            .collect();
         for file in native.ordered_files() {
             if let NativeContent::Dynamic(records) = &file.content {
-                let root = records
-                    .first()
-                    .ok_or_else(|| error("dynamic library has no root record"))?;
+                let root = records.first().ok_or_else(|| {
+                    error(
+                        scoop_source::DiagnosticCode::E2305,
+                        "dynamic library has no root record",
+                    )
+                })?;
                 locate::runpath(root, roots, profile)?;
-                result.roots.insert(root.id);
+                self.roots.insert(root.id);
                 for record in records {
-                    result.insert(record.clone(), &mut names)?;
+                    self.insert(record.clone(), &mut names)?;
                 }
             }
         }
-        let mut pending: BTreeSet<_> = result.providers.keys().copied().collect();
+        let mut pending: BTreeSet<_> = self.providers.keys().copied().collect();
         let mut visited = BTreeSet::new();
         while let Some(id) = pending.pop_first() {
             if !visited.insert(id) {
                 continue;
             }
-            let provider = result.providers[&id].clone();
+            let provider = self.providers[&id].clone();
             for (index, edge) in provider.dependencies.iter().enumerate() {
+                match self.edges.get(&(id, index)) {
+                    Some(LoadTarget::Provider(_)) => continue,
+                    Some(LoadTarget::AbsentWeak) if !names.contains_key(&edge.name) => continue,
+                    _ => {}
+                }
+                if let LoadKind::Previous { current_version } = edge.kind {
+                    let target = self.previous_target(&provider, edge, current_version, profile)?;
+                    self.edges.insert((id, index), LoadTarget::Provider(target));
+                    continue;
+                }
                 let target = if let Some(target) = names.get(&edge.name) {
                     *target
                 } else {
-                    let file = locate::dependency(
+                    let Some(file) = locate::dependency(
                         &provider,
-                        &edge.name,
+                        edge,
                         roots,
                         profile,
                         &mut native.observed_paths,
-                    )?;
+                    )?
+                    else {
+                        self.edges.insert((id, index), LoadTarget::AbsentWeak);
+                        continue;
+                    };
                     let NativeContent::Dynamic(records) = &file.content else {
-                        return Err(error("dynamic dependency resolved to a static input"));
+                        return Err(error(
+                            scoop_source::DiagnosticCode::E2305,
+                            "dynamic dependency resolved to a static input",
+                        ));
                     };
                     let target = records
                         .iter()
-                        .find(|record| record.install_name == edge.name)
+                        .find(|record| record.declared_install_name == edge.name)
                         .or_else(|| edge.name.starts_with("@loader_path/").then(|| &records[0]))
                         .ok_or_else(|| {
-                            error(format!("dynamic file does not contain {}", edge.name))
+                            error(
+                                scoop_source::DiagnosticCode::E2305,
+                                format!("dynamic file does not contain {}", edge.name),
+                            )
                         })?
                         .id;
                     for record in records {
-                        result.insert(record.clone(), &mut names)?;
+                        self.insert(record.clone(), &mut names)?;
                         pending.insert(record.id);
                     }
                     native.files.entry(file.id).or_insert(file);
                     target
                 };
-                let child = &result.providers[&target];
+                let child = &self.providers[&target];
                 if child.current_version < edge.compatibility_version {
-                    return Err(error(format!(
-                        "dynamic dependency {} has incompatible version for {}",
-                        child.install_name, provider.install_name
-                    )));
+                    return Err(error(
+                        scoop_source::DiagnosticCode::E2305,
+                        format!(
+                            "dynamic dependency {} has incompatible version for {}",
+                            child.install_name, provider.install_name
+                        ),
+                    ));
                 }
-                result.edges.insert((id, index), target);
+                self.edges.insert((id, index), LoadTarget::Provider(target));
             }
         }
-        Ok(result)
+        Ok(())
+    }
+
+    // SDK previous-symbol directives can name a system image with no public stub.
+    fn previous_target(
+        &mut self,
+        parent: &DynamicProvider,
+        edge: &LoadDependency,
+        current_version: u32,
+        profile: &ValidatedFinalLinkProfile,
+    ) -> Result<NativeDynamicProviderId, LinkError> {
+        let input = parent.input;
+        let id = DynamicProvider::id(input, &edge.name, profile)?;
+        self.providers.entry(id).or_insert_with(|| {
+            Arc::new(DynamicProvider {
+                id,
+                input,
+                directive_only: true,
+                declared_install_name: edge.name.clone(),
+                install_name: edge.name.clone(),
+                current_version,
+                compatibility_version: edge.compatibility_version,
+                exports: BTreeMap::new(),
+                dependencies: Vec::new(),
+                rpaths: Vec::new(),
+                locator: parent.locator.clone(),
+            })
+        });
+        Ok(id)
     }
 
     fn insert(
@@ -114,17 +194,27 @@ impl DynamicInputs {
         record: Arc<DynamicProvider>,
         names: &mut BTreeMap<String, NativeDynamicProviderId>,
     ) -> Result<(), LinkError> {
-        if let Some(previous) = names.insert(record.install_name.clone(), record.id)
+        if let Some(previous) = names.insert(record.declared_install_name.clone(), record.id)
             && previous != record.id
         {
-            return Err(error(format!(
-                "conflicting native providers for install name {}: {} and {}",
-                record.install_name,
-                self.providers[&previous].locator.display(),
-                record.locator.display()
-            )));
+            return Err(error(
+                scoop_source::DiagnosticCode::E2306,
+                format!(
+                    "conflicting native providers for install name {}: {} and {}",
+                    record.declared_install_name,
+                    self.providers[&previous].locator.display(),
+                    record.locator.display()
+                ),
+            ));
         }
-        self.providers.entry(record.id).or_insert(record);
+        self.providers
+            .entry(record.id)
+            .and_modify(|current| {
+                if current.directive_only {
+                    *current = record.clone();
+                }
+            })
+            .or_insert(record);
         Ok(())
     }
 
@@ -134,21 +224,19 @@ impl DynamicInputs {
         roots: &[PathBuf],
         profile: &ValidatedFinalLinkProfile,
     ) -> Result<(), LinkError> {
+        let mut by_name =
+            BTreeMap::from([(&self.providers[&self.system].install_name, self.system)]);
         let mut imports: BTreeMap<_, BTreeMap<_, _>> = BTreeMap::new();
         for (symbol, binding) in bindings {
+            let name = &self.providers[&binding.owner].install_name;
+            let owner = *by_name.entry(name).or_insert(binding.owner);
             imports
-                .entry(binding.owner)
+                .entry(owner)
                 .or_default()
                 .insert(symbol.clone(), binding.interface);
         }
         // The fixed provider remains an explicit load input even without calls.
-        let system_name = profile.system_provider().map_err(error)?.install_name();
-        let system = self
-            .providers
-            .values()
-            .find(|provider| provider.install_name == system_name)
-            .ok_or_else(|| error("missing fixed system provider"))?;
-        imports.entry(system.id).or_default();
+        imports.entry(self.system).or_default();
         for id in imports.keys() {
             if let Some(path) = locate::runpath(&self.providers[id], roots, profile)? {
                 self.rpaths.insert(path);
@@ -162,7 +250,12 @@ impl DynamicInputs {
             }
             let provider = &self.providers[&id];
             for (index, edge) in provider.dependencies.iter().enumerate() {
-                let child = self.edges[&(id, index)];
+                if matches!(edge.kind, LoadKind::Previous { .. }) {
+                    continue;
+                }
+                let Some(child) = self.edges[&(id, index)].provider() else {
+                    continue;
+                };
                 if edge.name.starts_with("@rpath/")
                     && let Some(path) = locate::runpath(&self.providers[&child], roots, profile)?
                 {
@@ -174,13 +267,14 @@ impl DynamicInputs {
         for (id, symbols) in imports {
             let provider = &self.providers[&id];
             let stub = scoop_toolchain::write_link_stub(
-                scoop_slib::MachOArchitecture::for_target(profile.target().id()).map_err(error)?,
+                profile.target().architecture(),
+                platform(profile)?,
                 &provider.install_name,
                 provider.current_version,
                 provider.compatibility_version,
                 &symbols,
             )
-            .map_err(error)?;
+            .map_err(|cause| error(cause.code(), cause))?;
             self.stubs.insert(id, stub);
         }
         Ok(())

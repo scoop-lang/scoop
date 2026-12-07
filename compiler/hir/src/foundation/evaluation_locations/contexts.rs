@@ -63,7 +63,9 @@ pub(super) fn source_subject(
                     GeneratedCallableKey::ZeroArgumentConstructorAdapter { constructor } => {
                         root = CallableTemplateOwner::Constructor(*constructor)
                     }
-                    GeneratedCallableKey::DerivedEquality { .. }
+                    GeneratedCallableKey::FieldReader { .. }
+                    | GeneratedCallableKey::ValueSpecialization { .. }
+                    | GeneratedCallableKey::DerivedEquality { .. }
                     | GeneratedCallableKey::FunctionAdapter { .. }
                     | GeneratedCallableKey::DynamicFunctionAdapter { .. }
                     | GeneratedCallableKey::ForeignCallbackManagedAdapter { .. }

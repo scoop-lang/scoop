@@ -98,17 +98,12 @@ impl Lowerer {
                                         Some(expected),
                                     )?;
                                     if !this.is_subtype(value.ty, expected) {
-                                        let message = this.with_nominal_invariance_detail(
-                                            format!(
+                                        this.error_with_invariance(scoop_source::DiagnosticCode::E0501, property_initializer.span(), format!(
                                                 "initializer of property `{}` must be of type {}, found {}",
                                                 property.name.text,
                                                 this.type_name(expected),
                                                 this.type_name(value.ty)
-                                            ),
-                                            value.ty,
-                                            expected,
-                                        );
-                                        this.error(property_initializer.span(), message);
+                                            ), value.ty, expected);
                                         return None;
                                     }
                                     Some(this.adapt_to(value, expected))
@@ -166,22 +161,19 @@ impl Lowerer {
                         },
                         "init block",
                         hir::Safety::Safe,
-                        |this, _| {
+                        |this, statements| {
                             if !primary_parameters_visible {
                                 this.constructor_params_in_scope.clear();
                             }
-                            Some(this.lower_block(&init.body))
+                            statements.extend(this.lower_block(&init.body));
+                            Some(())
                         },
                     );
                     if let Some(lowered) = lowered {
                         steps.push(hir::ClassInitializationStep::InitBlock {
                             body: hir::Body {
                                 locals: lowered.locals,
-                                statements: lowered
-                                    .statements
-                                    .into_iter()
-                                    .chain(lowered.value)
-                                    .collect(),
+                                statements: lowered.statements,
                             },
                             span: init.span,
                         });

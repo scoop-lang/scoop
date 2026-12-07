@@ -137,16 +137,20 @@ fn core_manifest_request_round_trips_without_a_default_source_slot() {
         assert_eq!(decoded, exporting);
     }
 
+    let paths = NativeBuildPathsV1 {
+        sysroot: path("sysroot"),
+        cache: path("cache"),
+    };
     let native = request
         .build()
         .clone()
-        .with_native_inputs(vec![path("unit.i")]);
+        .with_native_build(Some(paths.clone()));
     let native = ScoopcRequestEnvelopeV1::new(request.request_id(), native);
     let decoded = decode_canonical::<DecodedScoopcRequestEnvelopeV1>(&encode(&native).unwrap())
         .unwrap()
         .validate()
         .unwrap();
-    assert_eq!(decoded.build().native_inputs(), &[path("unit.i")]);
+    assert_eq!(decoded.build().native_build(), Some(&paths));
     let test = ScoopcRequestEnvelopeV1::new(
         request.request_id(),
         request
@@ -301,12 +305,12 @@ fn target_request_retains_native_tool_paths_and_rejects_the_old_shape() {
     assert!(matches!(
         error.kind(),
         WireErrorKind::InvalidLength {
-            expected: 3,
+            expected: 4,
             actual: 1
         }
     ));
     let multiple_drivers = [
-        0xa3, 0x01, 0x61, b'x', 0x02, 0x84, 0, 0x82, 0, 0, 0x80, 0x80, 0x03, 0x80,
+        0xa4, 0x01, 0x61, b'x', 0x02, 0x84, 0, 0x82, 0, 0, 0x80, 0x80, 0x03, 0x80, 0x04, 0,
     ];
     let error = decode_canonical::<DecodedTargetSelectionRequestV1>(&multiple_drivers).unwrap_err();
     assert!(matches!(
@@ -321,7 +325,10 @@ fn target_request_retains_native_tool_paths_and_rejects_the_old_shape() {
 #[test]
 fn target_request_transports_completed_tool_discovery() {
     let record = b"resolved tool invocation".to_vec();
-    let request = target().with_resolved_toolchain(record.clone());
+    let minimum = scoop_lir::DarwinPackedVersionV1::from_components(15, 2, 1).unwrap();
+    let request = target()
+        .with_apple_minimum_os(Some(minimum))
+        .with_resolved_toolchain(record.clone());
     let decoded = decode_canonical::<DecodedTargetSelectionRequestV1>(&encode(&request).unwrap())
         .unwrap()
         .validate()

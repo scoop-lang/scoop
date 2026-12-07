@@ -9,8 +9,8 @@ fun initialize(): Int {
 
 val initialized = initialize()
 
-fun main() {
-    val child = make()
+fun main(args: Array<String>) {
+    val child = make(args.size > 1L)
     val parent: Parent = child
     gcCollect()
     println(parent.doubled() + initialized)

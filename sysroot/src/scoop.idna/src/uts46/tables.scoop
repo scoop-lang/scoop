@@ -1,0 +1,66 @@
+package scoop.idna
+
+import scoop.compiler.includeBytes
+
+private const val idnaProperties: Array<Byte> = includeBytes("../data/uts46-properties.bin")
+
+private const val idnaMappings: Array<Byte> = includeBytes("../data/uts46-mappings.bin")
+
+private const val idnaScalars: Array<Byte> = includeBytes("../data/uts46-scalars.bin")
+
+internal enum IdnaMapping {
+    Valid, Ignored, Deviation, Disallowed, Mapped(val offset: Long, val count: Long)
+}
+
+internal struct IdnaProperty(val mapping: IdnaMapping, val mark: Boolean)
+
+private inline fun idnaWord(data: Array<Byte>, offset: Long): Int = (
+    data[offset].toInt() and 255
+) or
+    ((data[offset + 1L].toInt() and 255) shl 8L) or
+    ((data[offset + 2L].toInt() and 255) shl 16L) or
+    ((data[offset + 3L].toInt() and 255) shl 24L)
+
+internal inline fun idnaProperty(character: Char): IdnaProperty {
+    val code = character.code
+    if ((code >= 97 && code <= 122) || (code >= 48 && code <= 57) || code == 45 || code == 46)
+        return IdnaProperty(IdnaMapping.Valid, false)
+    val directory = (code shr 8L).toLong() * 2L
+    val page = (idnaProperties[directory].toInt() and 255) or
+        ((idnaProperties[directory + 1L].toInt() and 255) shl 8L)
+    val word = idnaWord(
+        idnaProperties,
+        8704L + page.toLong() * 1024L + (code and 255).toLong() * 4L
+    )
+    val mapping = when (word and 7) {
+        case 0 -> IdnaMapping.Valid
+
+        case 1 -> {
+            val record = ((word shr 4L).toLong() - 1L) * 8L
+            IdnaMapping
+                .Mapped(
+                    idnaWord(idnaMappings, record).toLong(),
+                    idnaWord(idnaMappings, record + 4L).toLong()
+                )
+        }
+
+        case 2 -> IdnaMapping.Ignored
+        case 3 -> IdnaMapping.Deviation
+        case 4 -> IdnaMapping.Disallowed
+        else -> throw IllegalStateException(Some("invalid UTS 46 status"))
+    }
+    return IdnaProperty(mapping, (word and 8) != 0)
+}
+
+internal fun idnaMappingScalar(index: Long): Char = idnaWord(idnaScalars, index * 4L).toChar()
+
+internal inline fun idnaAscii(character: Char): Boolean {
+    val code = character.code
+    return code >= 128 || (code >= 97 && code <= 122) || (code >= 48 && code <= 57) || code == 45
+}
+
+internal inline fun idnaValid(mapping: IdnaMapping): Boolean = when (mapping) {
+    case Valid -> true
+    case Deviation -> true
+    else -> false
+}

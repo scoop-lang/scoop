@@ -90,10 +90,9 @@ fn odr_callable_abi_retains_nominal_identity_and_reference_scan() {
     for name in ["Left", "Right"] {
         let exact =
             crate::tests::test_physical_exact(name, scoop_identity::SourceNominalKind::Struct);
-        let id =
-            module
-                .structs
-                .alloc_scoop(exact, "same name".to_string(), 16, 8, false, Vec::new());
+        let id = module
+            .structs
+            .alloc_scoop(exact, "same name".to_string(), 16, 8, Vec::new());
         for scan in [
             RefScan::None,
             RefScan::References(vec![0]),
@@ -107,6 +106,9 @@ fn odr_callable_abi_retains_nominal_identity_and_reference_scan() {
                     scan,
                 )
                 .unwrap(),
+                crate::IndirectPassing::ByValue {
+                    alignment: std::num::NonZeroU64::new(8).unwrap(),
+                },
             ));
             module.functions[0].signature = ScoopAbiSignature::new(
                 arguments,

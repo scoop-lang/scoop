@@ -55,7 +55,9 @@ impl DependencyPropertyFixture {
     fn inspect<R>(
         &self,
         consumer: scoop_ast::SourceFile,
-        inspect: impl FnOnce(Result<scoop_hir::DependencyHirOutput, Vec<scoop_ast::Diagnostic>>) -> R,
+        inspect: impl FnOnce(
+            Result<scoop_hir::DependencyHirOutput, Vec<scoop_ast::SourceDiagnostic>>,
+        ) -> R,
     ) -> R {
         let ordinary = parsed_ordinary(consumer);
         self.inspect_parsed(&ordinary, inspect)
@@ -64,7 +66,9 @@ impl DependencyPropertyFixture {
     fn inspect_parsed<R>(
         &self,
         ordinary: &scoop_ast::CurrentConeParsedSources,
-        inspect: impl FnOnce(Result<scoop_hir::DependencyHirOutput, Vec<scoop_ast::Diagnostic>>) -> R,
+        inspect: impl FnOnce(
+            Result<scoop_hir::DependencyHirOutput, Vec<scoop_ast::SourceDiagnostic>>,
+        ) -> R,
     ) -> R {
         let world = scoop_hir::ImportedSemanticWorld::from_dependencies(
             ordinary.cone(),
@@ -282,6 +286,7 @@ fn computed_property(
     setter: Option<Vec<Statement>>,
 ) -> Decl {
     Decl::Global(scoop_ast::PropertyDecl {
+        inline_hint: false,
         context_parameters: Vec::new(),
         annotations: Vec::new(),
         visibility: scoop_ast::VisibilitySyntax::Omitted,
@@ -295,11 +300,13 @@ fn computed_property(
         ty: Some(ty),
         body: scoop_ast::PropertyBodySyntax::Computed(scoop_ast::AccessorSyntax {
             getter: Some(scoop_ast::GetterDecl {
+                inline_hint: false,
                 annotations: Vec::new(),
                 body: scoop_ast::AccessorBodySyntax::Expr(Box::new(getter)),
                 span: sp(),
             }),
             setter: setter.map(|statements| scoop_ast::SetterDecl {
+                inline_hint: false,
                 annotations: Vec::new(),
                 visibility: scoop_ast::SetterVisibilitySyntax::Inherited,
                 parameter: scoop_ast::SetterParameterSyntax::Default { span: sp() },

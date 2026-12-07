@@ -171,6 +171,7 @@ impl Lowerer {
             }
             E::StringLiteral { .. }
             | E::ByteArrayLiteral(_)
+            | E::ByteArrayConstant { .. }
             | E::EmbeddedFileArrayLiteral(_)
             | E::ClassInit { .. }
             | E::GenericDelegateStorageRead(_)

@@ -2,9 +2,8 @@ use super::*;
 
 mod uses;
 mod work;
-use uses::{
-    expr_uses, pending_uses, raw, statement_use_def, terminator_successors, terminator_uses,
-};
+pub(super) use uses::pending_uses;
+use uses::{expr_uses, raw, statement_use_def, terminator_successors, terminator_uses};
 use work::WorkingStatement;
 
 pub(super) fn analyze_sites(

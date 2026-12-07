@@ -4,10 +4,9 @@ use inkwell::AtomicOrdering;
 use inkwell::builder::Builder;
 use inkwell::values::{IntValue, PointerValue};
 
+use super::super::offsets;
 use super::*;
 use crate::CARD_SHIFT;
-
-mod offsets;
 
 struct Batch<'ctx> {
     mark: InstructionValue<'ctx>,
@@ -191,7 +190,9 @@ impl<'ctx> Batch<'ctx> {
             .build_store(slot, byte.const_int(1, false))
             .map_err(error)?
             .set_atomic_ordering(AtomicOrdering::Monotonic)
-            .map_err(|error| CodegenError(format!("batched card store: {error}")))?;
+            .map_err(|error| {
+                CodegenError::backend(format!("batched card store: {error}"), error)
+            })?;
         builder
             .build_call(
                 self.record.callee,
@@ -249,5 +250,6 @@ fn sink<'ctx>(
 }
 
 fn error(error: inkwell::builder::BuilderError) -> CodegenError {
-    CodegenError(format!("card batch: {error}"))
+    CodegenError::internal(format!("card batch: {error}"))
+        .with_code(scoop_source::DiagnosticCode::ICE1101)
 }

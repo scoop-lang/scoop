@@ -15,7 +15,7 @@ import scoop.window.*
 
 @Test
 private class MenuWindowTest {
-    @Test
+    @Test(useProcess = true)
     fun `menu families share real keyboard pointer focus and retained popup behavior`() {
         val p = MenuProbe()
         val host = UiHost { owner, active, event -> p.event(owner, active, event) }
@@ -43,13 +43,14 @@ private class MenuWindowTest {
     }
 }
 
-internal class MenuProbe {
+internal class MenuProbe(val touch: MenuTouchScenario? = None) {
     val theme = ThemeSource(shadcnTheme())
     val fonts = FontCollection(false)
     val generation = state(0)
     val open = state(false)
     val alternate = state(false)
     val contextOpen = state(false)
+    val innerContextOpen = state(false)
     val barOpen = state<ViewKey?>(None)
     val checked = state(false)
     val selected = state(1)
@@ -69,6 +70,7 @@ internal class MenuProbe {
     val deep = FocusHandle()
     val zulu = FocusHandle()
     val contextItem = FocusHandle()
+    val innerContextItem = FocusHandle()
     val file = FocusHandle()
     val edit = FocusHandle()
     val fileItem = FocusHandle()
@@ -94,6 +96,9 @@ internal class MenuProbe {
     var mountedBefore = 0
     var checkedCalls = 0
     var contextClicks = 0
+    var nestedContext = false
+    var innerContextEnabled = true
+    var innerContextActions = 0
     var betaBounds = Rect(0.0, 0.0, 0.0, 0.0)
     var popupBounds = Rect(0.0, 0.0, 0.0, 0.0)
     var shareBounds = Rect(0.0, 0.0, 0.0, 0.0)
@@ -106,8 +111,8 @@ internal class MenuProbe {
     var native: Window? = None
     var view: ViewProbe? = None
     var frames: FrameProbe? = None
-    var ready = MonotonicTimeSource.markNow()
-    val deadline = MonotonicTimeSource.markNow() + Duration.seconds(90L)
+    var ready = MonotonicTimeSource.now()
+    val deadline = MonotonicTimeSource.now() + Duration.seconds(90L)
     init {
         for (family in theme.current.value.tokens.typography.body.families)
             fonts.register(testSansBytes, family)
@@ -147,25 +152,29 @@ internal class MenuProbe {
                 wait(active)
             }
             case NewEvents(StartCause.Deadline) -> {
-                assertTrue(MonotonicTimeSource.markNow() < deadline, Some("menu timeout"))
+                assertTrue(MonotonicTimeSource.now() < deadline, Some("menu timeout"))
                 if (
                     native!!.isFocused &&
                         rendered >=
                         generation.value &&
-                        MonotonicTimeSource.markNow() >=
-                        ready
+                        MonotonicTimeSource.now() >=
+                        ready &&
+                        (touch?.ready ?: true)
                 ) {
-                    menuStep(this);
+                    when (touch) {
+                        case Some(val scenario) -> scenario.advance(this)
+                        case None -> menuStep(this)
+                    }
                     phase += 1
-                    ready = MonotonicTimeSource.markNow() + Duration.milliseconds(220L)
+                    ready = MonotonicTimeSource.now() + Duration.milliseconds(220L)
                 } else
                     if (!native!!.isFocused)
                         native!!.requestFocus()
-                if (phase < 72)
+                if (phase < (touch?.steps ?: 80))
                     wait(active)
             }
             case Window(_, WindowEvent.Destroyed) -> {
-                finished = phase == 72;
+                finished = phase == (touch?.steps ?: 80);
                 active.requestExit()
             }
             else -> {}
@@ -173,7 +182,7 @@ internal class MenuProbe {
     }
     private fun wait(active: ActiveApplication) {
         active.setControlFlow(
-            ControlFlow.WaitUntil(MonotonicTimeSource.markNow() + Duration.milliseconds(30L))
+            ControlFlow.WaitUntil(MonotonicTimeSource.now() + Duration.milliseconds(30L))
         )
     }
 }

@@ -1,0 +1,85 @@
+package dev.scoop.harmonyos
+
+import scoop.collections.contains
+import scoop.charset.Charset
+import scoop.charset.graphemeBoundaries
+import scoop.charset.normalizeNfc
+import scoop.graphics.*
+import scoop.graphics.text.*
+
+struct GraphicsChecks(val pixels: Int, val lines: Int)
+
+fun checkGraphics(fonts: FontCollection): GraphicsChecks {
+    val gbk = Charset.forName("GBK")
+    if (gbk.decode(gbk.encode("鸿蒙")) != "鸿蒙" || normalizeNfc("é") != "é")
+        throw IllegalStateException(Some("Rust charset or normalization failed"))
+    val breaks = graphemeBoundaries("é中🙂")
+    if (breaks.size !=
+        4L ||
+        breaks[0L] !=
+        0L ||
+        breaks[1L] !=
+        2L ||
+        breaks[2L] !=
+        3L ||
+        breaks[3L] !=
+        4L
+    )
+        throw IllegalStateException(Some("Rust grapheme segmentation failed"))
+    val paragraph = Paragraph(
+        fonts,
+        "中文🙂中文",
+        textStyle {
+            families = ["ProbeChinese", "ProbeEmoji"]
+            fontSize = 20.0
+        }
+    )
+    try {
+        val layout = paragraph.layout(44.0)
+        try {
+            val expected: Array<Long> = [0L, 3L, 6L, 10L, 13L, 16L]
+            if (layout.unresolvedGlyphCount != 0 || layout.graphemeBoundaries.size != expected.size)
+                throw IllegalStateException(Some("invalid glyphs or grapheme boundaries"))
+            for (index in 0L..<expected.size)
+                if (layout.graphemeBoundaries[index] != expected[index])
+                    throw IllegalStateException(Some("invalid UTF-8 boundary"))
+            for (line in layout.lines)
+                if (!expected.contains(layout.hitTest(Point(10.0, line.baseline)).byteOffset))
+                    throw IllegalStateException(Some("hit test split a grapheme"))
+            val surface = RasterSurface(112, 100)
+            try {
+                surface
+                    .draw { canvas ->
+                        canvas.clear(Color.Transparent)
+                        canvas.drawRect(Rect(0.0, 0.0, 8.0, 8.0), Paint(Color(0.0, 1.0, 0.0)))
+                        canvas.drawText(layout, Point(40.0, 0.0))
+                    }
+                val pixels = surface.readPixels()
+                val offset = ((4 * 112 + 4) * 4).toLong()
+                if (pixels[offset] !=
+                    0.toByte() ||
+                    pixels[offset + 1L].toInt().and(255) !=
+                    255 ||
+                    pixels[offset + 2L] !=
+                    0.toByte() ||
+                    pixels[offset + 3L].toInt().and(255) !=
+                    255
+                )
+                    throw IllegalStateException(Some("incorrect raster RGBA pixel"))
+                var coverage = 0
+                for (y in 0..<100)
+                    for (x in 40..<112)
+                        if (pixels[((y * 112 + x) * 4 + 3).toLong()] != 0.toByte()) coverage += 1
+                if (coverage == 0 || layout.lines.size < 2L)
+                    throw IllegalStateException(Some("empty or unwrapped text"))
+                return GraphicsChecks(coverage, layout.lines.size.toInt())
+            } finally {
+                surface.close()
+            }
+        } finally {
+            layout.close()
+        }
+    } finally {
+        paragraph.close()
+    }
+}

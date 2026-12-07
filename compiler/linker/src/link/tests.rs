@@ -21,6 +21,7 @@ fn relocated_runtime_index_links_the_copied_archive() {
         &runtime,
         &fixture.profile,
         crate::ProgramLinkOptions {
+            native_outputs: &[],
             keep_symbols: true,
             emit_debug_file: false,
             enable_stack_trace: false,
@@ -50,6 +51,7 @@ fn native_alias_link_tracks_real_input_updates_and_missing_input() {
         &fixture.runtime,
         &fixture.profile,
         crate::ProgramLinkOptions {
+            native_outputs: &[],
             keep_symbols: true,
             emit_debug_file: false,
             enable_stack_trace: false,
@@ -76,6 +78,7 @@ fn native_alias_link_tracks_real_input_updates_and_missing_input() {
         &fixture.runtime,
         &fixture.profile,
         crate::ProgramLinkOptions {
+            native_outputs: &[],
             keep_symbols: true,
             emit_debug_file: false,
             enable_stack_trace: false,
@@ -95,6 +98,7 @@ fn native_alias_link_tracks_real_input_updates_and_missing_input() {
         &fixture.runtime,
         &fixture.profile,
         crate::ProgramLinkOptions {
+            native_outputs: &[],
             keep_symbols: true,
             emit_debug_file: false,
             enable_stack_trace: false,
@@ -130,8 +134,10 @@ fn final_link_strips_internal_names_and_keeps_runtime_data() {
         &fixture.runtime,
         &fixture.profile,
         crate::ProgramLinkOptions {
+            native_outputs: &[],
             keep_symbols: false,
-            emit_debug_file: false,
+            // Keep the linked sections identical for this strip-only comparison.
+            emit_debug_file: true,
             enable_stack_trace: false,
         },
         &fixture.library_paths,
@@ -194,7 +200,7 @@ fn final_link_strips_internal_names_and_keeps_runtime_data() {
     assert_eq!(run(&stripped.path), b"42\n");
 }
 
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[cfg(target_os = "linux")]
 #[test]
 fn elf_shared_library_link_tracks_real_symbol_version_updates() {
     let fixture = test_support::native_fixture();
@@ -239,6 +245,7 @@ fn elf_shared_library_link_tracks_real_symbol_version_updates() {
             &fixture.runtime,
             &fixture.profile,
             crate::ProgramLinkOptions {
+                native_outputs: &[],
                 keep_symbols: true,
                 emit_debug_file: false,
                 enable_stack_trace: false,

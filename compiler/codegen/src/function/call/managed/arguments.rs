@@ -3,7 +3,6 @@ use super::*;
 impl<'ctx> FnEmitter<'_, 'ctx> {
     pub(super) fn physical_call_arguments(
         &self,
-        destination: scoop_lir::CallDestination,
         arguments: &[scoop_lir::AbiCallArgument],
         signature: &scoop_lir::ScoopAbiSignature,
         result: &TypedCallResult<'_>,
@@ -15,9 +14,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
         if let TypedCallResult::Indirect { storage, .. } = result {
             values.push(self.local_pointer(*storage)?.into());
         }
-        for (index, (argument, convention)) in
-            arguments.iter().zip(signature.arguments()).enumerate()
-        {
+        for (argument, convention) in arguments.iter().zip(signature.arguments()) {
             match *argument {
                 scoop_lir::AbiCallArgument::ElidedZst(_) => {}
                 scoop_lir::AbiCallArgument::Direct(logical) => {
@@ -39,10 +36,30 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                     }
                 }
                 scoop_lir::AbiCallArgument::Indirect(storage) => {
-                    values.push(
-                        self.c_indirect_argument_pointer(destination, index, storage.local())?
-                            .into(),
-                    );
+                    let scoop_lir::AbiArgument::Indirect(_, passing) = convention else {
+                        return Err(CodegenError::internal(
+                            "indirect argument needs an indirect convention".into(),
+                        ));
+                    };
+                    let pointer = self.local_pointer(storage.local())?;
+                    let allocation = pointer
+                        .as_instruction_value()
+                        .expect("local storage has an alloca");
+                    let required = u32::try_from(passing.alignment().get()).map_err(|error| {
+                        CodegenError::internal_cause(
+                            "indirect argument alignment exceeds LLVM limits".into(),
+                            error,
+                        )
+                    })?;
+                    let current = allocation.get_alignment().map_err(|error| {
+                        CodegenError::backend(format!("read argument alignment: {error}"), error)
+                    })?;
+                    if required > current {
+                        allocation.set_alignment(required).map_err(|error| {
+                            CodegenError::backend(format!("align argument slot: {error}"), error)
+                        })?;
+                    }
+                    values.push(pointer.into());
                 }
             }
         }

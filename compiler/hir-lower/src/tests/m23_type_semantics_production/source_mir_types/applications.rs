@@ -61,13 +61,15 @@ fn actual_generic_type_exports_preserve_payloads_fields_and_original_owners() {
                 })
                 .unwrap();
             let mut conflicting = record.representation().clone();
-            let scoop_mir::MirTypeRepresentationV1::Struct {
-                interior_mutable, ..
-            } = &mut conflicting
+            let scoop_mir::MirTypeRepresentationV1::Struct { c_layout, .. } = &mut conflicting
             else {
                 unreachable!("selected a struct representation")
             };
-            *interior_mutable = !*interior_mutable;
+            assert_eq!(*c_layout, scoop_mir::MirTypeCLayoutPolicyV1::Ordinary);
+            *c_layout = scoop_mir::MirTypeCLayoutPolicyV1::CLayout(scoop_mir::MirCLayoutContract {
+                aligned: scoop_mir::MirCLayoutValue::Natural,
+                packed: scoop_mir::MirCLayoutValue::Natural,
+            });
             let conflicting = CanonicalParamFreeMirTypeExportsV1::try_new(vec![
                 scoop_mir::ParamFreeMirTypeExportV1::try_new(
                     MirTypeBridgeAuthority {

@@ -24,11 +24,13 @@ pub(super) fn check(code: &CodeFingerprintDataV2, expected: &BTreeSet<OdrMemberI
     let decoded: DecodedCanonicalOdrMemberDirectoryV1 = decode_canonical(&bytes).unwrap();
     assert_eq!(encode(&decoded).unwrap(), bytes);
     let projection_bytes = encode(projection).unwrap();
-    assert_eq!(projection_bytes[0], 0xa7);
+    assert_eq!(projection_bytes[0], 0xa8);
     let mut suffix = vec![11];
     suffix.extend_from_slice(&bytes);
     suffix.push(12);
     suffix.extend_from_slice(&encode(&projection.optimization()).unwrap());
+    suffix.push(13);
+    suffix.extend_from_slice(&encode(&scoop_profile::Instrumentation::Off).unwrap());
     assert!(projection_bytes.ends_with(&suffix));
 
     let closure = LinkIdentityClosureSectionV1::from_verified_layout_code(code);

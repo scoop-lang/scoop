@@ -18,7 +18,7 @@ import scoop.window.*
 
 @Test
 private class SidebarWindowTest {
-    @Test
+    @Test(useProcess = true)
     fun `native sidebar preserves workspace state through collapse menus and responsive drawers`() {
         val p = SidebarProbe()
         val host = UiHost { owner, active, event -> p.event(owner, active, event) }
@@ -103,7 +103,7 @@ internal class SidebarProbe {
     var frames: FrameProbe? = None
     var quiet: FrameSnapshot? = None
     var waitAfter = Duration.milliseconds(150L)
-    var next = MonotonicTimeSource.markNow()
+    var next = MonotonicTimeSource.now()
     val deadline = next + Duration.seconds(60L)
     init {
         for (family in theme.current.value.tokens.typography.body.families)
@@ -120,22 +120,22 @@ internal class SidebarProbe {
                         }
                     )
                 native = Some(window);
-                view = Some(observeWindow(window));
+                view = Some(observeWindow(window, scriptedPointer = true));
                 frames = Some(observeFrames(window))
                 window.setWindowLevel(WindowLevel.AlwaysOnTop)
                 host.attach(window, { mount -> SidebarScene(this, scope = mount) });
                 window.requestFocus()
-                next = MonotonicTimeSource.markNow() + waitAfter
+                next = MonotonicTimeSource.now() + waitAfter
                 active.setControlFlow(ControlFlow.WaitUntil(next))
             }
             case NewEvents(StartCause.Deadline) -> {
-                val now = MonotonicTimeSource.markNow()
+                val now = MonotonicTimeSource.now()
                 assertTrue(now < deadline, Some("sidebar timeout"))
                 if (now >= next && settled()) {
                     waitAfter = Duration.milliseconds(150L)
                     advanceSidebar(this);
                     phase += 1
-                    next = MonotonicTimeSource.markNow() + waitAfter
+                    next = MonotonicTimeSource.now() + waitAfter
                 } else
                     if (!native!!.isFocused)
                         native!!.requestFocus()

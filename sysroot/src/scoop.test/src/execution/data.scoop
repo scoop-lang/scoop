@@ -19,14 +19,17 @@ public enum TestPhase {
     /**
      * The cleanup action failed.
      */
-    AfterTest }
+    AfterTest
+}
 
 /**
  * One test action paired with the source location used when an ordinary exception has no assertion
  * location.
  */
 public struct TestAction(
+    /** Test body or hook invoked by the test runner. */
     val call: () -> Unit,
+    /** Source location used when reporting a test failure. */
     val location: SourceLocation = currentSourceLocation()
 )
 
@@ -35,8 +38,11 @@ public struct TestAction(
  * when setup or the body fails.
  */
 public struct TestActions(
+    /** Test action executed between the before and after hooks. */
     val body: TestAction,
+    /** Optional action run before the test body. */
     val before: TestAction? = None,
+    /** Optional action run after the test body. */
     val after: TestAction? = None
 )
 
@@ -44,8 +50,11 @@ public struct TestActions(
  * A captured exception with its test phase and attributed source location.
  */
 public struct TestFailure(
+    /** Test body or hook in which the failure occurred. */
     val phase: TestPhase,
+    /** Original throwable reported by this failure. */
     val cause: Throwable,
+    /** Source location used when reporting a test failure. */
     val location: SourceLocation
 )
 
@@ -60,5 +69,7 @@ public enum TestResult {
     /**
      * The primary failure and, when present, an additional cleanup failure.
      */
-    Failed(TestFailure, TestFailure?)
+    Failed(
+        /** Primary failure reported for this test action. */ TestFailure, /** Additional hook failure, or None when the hook succeeded. */ TestFailure?
+    )
 }

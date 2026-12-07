@@ -25,7 +25,10 @@ public class ArrayDeque<T> public constructor() : Collection<T> {
         if (elementCount < storage.capacity) return
         val replacement = ElementBuffer<T>(expandedCollectionCapacity(storage.capacity))
         var index = 0L
-        while (index < elementCount) { replacement.write(index, elementAt(index)); index += 1L }
+        while (index < elementCount) {
+            replacement.write(index, elementAt(index));
+            index += 1L
+        }
         storage = replacement
         head = 0L
     }
@@ -58,10 +61,16 @@ public class ArrayDeque<T> public constructor() : Collection<T> {
     /**
      * Returns the back element without removing it, or None when empty.
      */
-    public fun lastOrNone(): T? = if (elementCount == 0L) None else Some(elementAt(elementCount - 1L))
+    public fun lastOrNone(): T? = if (elementCount == 0L)
+        None
+    else
+        Some(elementAt(elementCount - 1L))
 
     /**
      * Removes and returns the front element; an empty queue throws NoSuchElementException.
+     *
+     * @throws scoop.collections.NoSuchElementException Removes and returns the front element; an empty
+     *   queue throws NoSuchElementException.
      */
     public fun removeFirst(): T {
         if (elementCount == 0L) throw NoSuchElementException("empty deque")
@@ -76,6 +85,9 @@ public class ArrayDeque<T> public constructor() : Collection<T> {
 
     /**
      * Removes and returns the back element; an empty queue throws NoSuchElementException.
+     *
+     * @throws scoop.collections.NoSuchElementException Removes and returns the back element; an empty
+     *   queue throws NoSuchElementException.
      */
     public fun removeLast(): T {
         if (elementCount == 0L) throw NoSuchElementException("empty deque")
@@ -103,7 +115,10 @@ public class ArrayDeque<T> public constructor() : Collection<T> {
     public fun clear() {
         if (elementCount == 0L) return
         var index = 0L
-        while (index < elementCount) { storage.erase(position(index)); index += 1L }
+        while (index < elementCount) {
+            storage.erase(position(index));
+            index += 1L
+        }
         head = 0L
         elementCount = 0L
         structure.advance()
@@ -122,21 +137,25 @@ public class ArrayDeque<T> public constructor() : Collection<T> {
          * Encodes entries or elements in iteration order using the supplied component codecs.
          */
         public fun encoder(element: ValueEncoder<T>): ValueEncoder<ArrayDeque<T>> =
-            ValueEncoderFunction<ArrayDeque<T>> { values, encoder -> encodeElements(values, element, encoder) }
+            ValueEncoderFunction<ArrayDeque<T>> { values, encoder ->
+                encodeElements(values, element, encoder)
+            }
         /**
          * Decodes entries or elements into a new collection using the supplied component codecs
          * and comparator where required.
          */
-        public fun decoder(element: ValueDecoder<T>): ValueDecoder<ArrayDeque<T>> = ValueDecoderFunction<ArrayDeque<T>> { decoder ->
-            val result = ArrayDeque<T>()
-            decodeElements(decoder, element) { value -> result.addLast(value) }
-            result
-        }
+        public fun decoder(element: ValueDecoder<T>): ValueDecoder<ArrayDeque<T>> =
+            ValueDecoderFunction<ArrayDeque<T>> { decoder ->
+                val result = ArrayDeque<T>()
+                decodeElements(decoder, element) { value -> result.addLast(value) }
+                result
+            }
     }
 }
 
 internal class DequeIterator<T> internal constructor(
-    private val source: ArrayDeque<T>, private val structure: ModificationCounter
+    private val source: ArrayDeque<T>,
+    private val structure: ModificationCounter
 ) : Iterator<T> {
     private val stamp: RevisionStamp = structure.snapshot()
     private var index: Long = 0L
@@ -145,7 +164,10 @@ internal class DequeIterator<T> internal constructor(
     public override fun next(): T? {
         if (exhausted) return None
         structure.check(stamp)
-        if (index == source.size) { exhausted = true; return None }
+        if (index == source.size) {
+            exhausted = true;
+            return None
+        }
         val value = source.elementAt(index)
         index += 1L
         return Some(value)

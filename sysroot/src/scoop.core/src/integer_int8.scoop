@@ -2,6 +2,9 @@
  * A 8-bit signed integer. Arithmetic wraps modulo 2^8; division by zero throws
  * [ArithmeticException]. Conversions are explicit and preserve the language's fixed-width rules on
  * every target.
+ *
+ * @throws ArithmeticException Arithmetic wraps modulo 2^8; division by zero throws
+ *   [ArithmeticException].
  */
 @Intrinsic("core_int8")
 public struct Int8 :
@@ -17,7 +20,9 @@ public struct Int8 :
     Compare<Int8>,
     RangeTo<Int8, IntRange>,
     RangeUntil<Int8, IntRange>,
-    Equals<Int8>, ToString, Hash {
+    Equals<Int8>,
+    ToString,
+    Hash {
     /**
      * Rounds the integer directly to IEEE binary32 using round-to-nearest, ties-to-even.
      */
@@ -36,7 +41,6 @@ public struct Int8 :
     @NoGC
     @Intrinsic("int8_equals")
     public override operator fun equals(other: Int8): Boolean
-
 
     /**
      * Returns the unchanged integer value.
@@ -90,6 +94,8 @@ public struct Int8 :
     /**
      * Returns the quotient truncated toward zero. A zero divisor throws [ArithmeticException]. The
      * minimum value divided by -1 wraps to the minimum value.
+     *
+     * @throws ArithmeticException If other is zero.
      */
     @Intrinsic("int8_div")
     public override operator fun div(other: Int8): Int8
@@ -97,6 +103,8 @@ public struct Int8 :
     /**
      * Returns the remainder associated with division truncated toward zero. A zero divisor throws
      * [ArithmeticException]. A nonzero remainder has the dividend's sign.
+     *
+     * @throws ArithmeticException If other is zero.
      */
     @Intrinsic("int8_rem")
     public override operator fun rem(other: Int8): Int8
@@ -224,26 +232,46 @@ public struct Int8 :
     /**
      * Creates an ascending range including both this value and the endpoint.
      */
-    public override operator fun rangeTo(endpoint: Int8): IntRange =
-        IntRange(this.toInt(), endpoint.toInt(), 1, false, true)
+    public override operator fun rangeTo(endpoint: Int8): IntRange = IntRange(
+        this.toInt(),
+        endpoint.toInt(),
+        1,
+        false,
+        true
+    )
 
     /**
      * Creates an ascending range including this value and excluding the endpoint.
      */
-    public override operator fun rangeUntil(endpoint: Int8): IntRange =
-        IntRange(this.toInt(), endpoint.toInt(), 1, false, false)
+    public override operator fun rangeUntil(endpoint: Int8): IntRange = IntRange(
+        this.toInt(),
+        endpoint.toInt(),
+        1,
+        false,
+        false
+    )
 
     /**
      * Creates an ascending range with an exclusive endpoint.
      */
-    public infix fun until(endpoint: Int8): IntRange =
-        IntRange(this.toInt(), endpoint.toInt(), 1, false, false)
+    public infix fun until(endpoint: Int8): IntRange = IntRange(
+        this.toInt(),
+        endpoint.toInt(),
+        1,
+        false,
+        false
+    )
 
     /**
      * Creates a descending range including both endpoints.
      */
-    public infix fun downTo(endpoint: Int8): IntRange =
-        IntRange(this.toInt(), endpoint.toInt(), 1, true, true)
+    public infix fun downTo(endpoint: Int8): IntRange = IntRange(
+        this.toInt(),
+        endpoint.toInt(),
+        1,
+        true,
+        true
+    )
 
     /**
      * Returns the locale-independent decimal representation of this integer.
@@ -254,7 +282,9 @@ public struct Int8 :
      * Returns a hash consistent with same-type integer equality.
      */
     public override fun hash(): Long {
-        @Unsafe { return coreLongHash(this.toLong()) }
+        @Unsafe {
+            return coreLongHash(this.toLong())
+        }
     }
 
     /**
@@ -264,8 +294,11 @@ public struct Int8 :
         /**
          * Exposes the integer as a scalar value observation without reference identity.
          */
-        public override fun inspect(value: Int8): ValueView =
-            ValueObservation(typeInfo<Int8>().type, None, { ValueShape.Scalar(ScalarValue.Signed(value.toLong())) })
+        public override fun inspect(value: Int8): ValueView = ValueObservation(
+            typeInfo<Int8>().type,
+            None,
+            { ValueShape.Scalar(ScalarValue.Signed(value.toLong())) }
+        )
 
         /**
          * The smallest representable 8-bit signed integer.
@@ -279,14 +312,15 @@ public struct Int8 :
         /**
          * Writes the integer through the encoder's single-value container.
          */
-        public override fun encode(value: Int8, encoder: Encoder): Unit =
-            encoder.singleValue().writeLong(value.toLong())
+        public override fun encode(value: Int8, encoder: Encoder): Unit = encoder
+            .singleValue()
+            .writeLong(value.toLong())
 
         /**
          * Decodes an integer and rejects values outside the 8-bit signed range with
          * [DecodingException].
          */
-        public override fun decode(decoder: Decoder): Int8 =
-            decodeSigned(decoder, -128L, 127L).toByte()
+        public override fun decode(decoder: Decoder): Int8 = decodeSigned(decoder, -128L, 127L)
+            .toByte()
     }
 }

@@ -107,7 +107,8 @@ pub struct LoadedSingleConeBuildRequest {
     profile_use: Option<std::path::PathBuf>,
     profile_use_required: bool,
     purpose: CompilationPurpose,
-    native_inputs: super::NativeInputOrigin,
+    native_sysroot: Option<std::path::PathBuf>,
+    native_cache: Option<std::path::PathBuf>,
     generators: scoop_toolchain::GeneratorPrograms,
     jobs: std::num::NonZeroUsize,
 }
@@ -157,6 +158,14 @@ impl SingleConeBuildRequest {
         let loaded = self
             .load_preflight()
             .map_err(SingleConeProductionError::Preflight)?;
+        let work =
+            production::native::Work::new(&loaded, stop_after.is_none()).map_err(|source| {
+                SingleConeProductionError::Production(Box::new(
+                    CurrentConeProductionError::before_hir(CurrentConeProductionFailure::Native(
+                        source,
+                    )),
+                ))
+            })?;
         let sources = loaded
             .parse_sources()
             .map_err(SingleConeProductionError::Sources)?;
@@ -164,11 +173,11 @@ impl SingleConeBuildRequest {
             .validate()
             .map_err(SingleConeProductionError::Validation)?;
         let parsed = ParsedSingleConeBuildRequest {
-            request: &validated,
+            request: validated,
             sources,
         };
         parsed
-            .compile(temporary_parent.as_deref(), stop_after)
+            .compile(temporary_parent.as_deref(), stop_after, work)
             .map_err(|source| SingleConeProductionError::Production(Box::new(source)))
     }
 
@@ -206,9 +215,9 @@ pub enum SingleConeProductionError {
 impl fmt::Display for SingleConeProductionError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::ArtifactOutputRequired => formatter.write_str(
-                "artifact production requires an artifact output; use compile for documentation",
-            ),
+            Self::ArtifactOutputRequired => {
+                formatter.write_str("artifact production requires an artifact output")
+            }
             Self::DocumentationObservation => {
                 formatter.write_str("documentation cannot be combined with observation-only")
             }
@@ -247,13 +256,9 @@ fn load_current_input(
         CurrentConeInput::SingleFile { source } => {
             let input = load_single_file_source(&source)
                 .map_err(|error| SingleConePreflightError::SingleFile(Box::new(error)))?;
-            let dependencies = scoop_manifest::parse_single_file_dependencies(input.source_text())
-                .map_err(|error| {
-                    SingleConePreflightError::SingleFile(Box::new(SingleFileInputError::header(
-                        source.display_path().to_owned(),
-                        error,
-                    )))
-                })?;
+            let dependencies = input
+                .single_file_dependencies()
+                .map_err(|error| SingleConePreflightError::SingleFile(Box::new(error)))?;
             Ok(LoadedCurrentConeInput::SingleFile {
                 source,
                 input: Box::new(input),
@@ -263,14 +268,14 @@ fn load_current_input(
     }
 }
 
-pub struct ParsedSingleConeBuildRequest<'request, 'artifact> {
-    request: &'request ValidatedSingleConeBuildRequest<'artifact>,
+pub struct ParsedSingleConeBuildRequest<'artifact> {
+    request: ValidatedSingleConeBuildRequest<'artifact>,
     sources: CurrentConeParsedSources,
 }
 
-impl<'request, 'artifact> ParsedSingleConeBuildRequest<'request, 'artifact> {
-    pub const fn request(&self) -> &'request ValidatedSingleConeBuildRequest<'artifact> {
-        self.request
+impl<'artifact> ParsedSingleConeBuildRequest<'artifact> {
+    pub const fn request(&self) -> &ValidatedSingleConeBuildRequest<'artifact> {
+        &self.request
     }
     pub const fn sources(&self) -> &CurrentConeParsedSources {
         &self.sources
@@ -336,7 +341,7 @@ fn parse_single_discovered_source(
 fn parser_source_input(source: &DiscoveredSource) -> CurrentConeSourceInput<'_> {
     CurrentConeSourceInput::new(
         source.identity(),
-        source.source_text(),
+        source.source_text().clone(),
         source.display_locator().as_path(),
     )
     .with_role(source.role())
@@ -412,3 +417,55 @@ impl std::error::Error for SingleConePreflightError {
 
 #[cfg(test)]
 mod tests;
+
+impl SingleConeProductionError {
+    pub fn code(&self) -> scoop_source::DiagnosticIdentifier {
+        use scoop_source::DiagnosticCode as C;
+        match self {
+            Self::ArtifactOutputRequired
+            | Self::DocumentationObservation
+            | Self::ObservationRequiresStages => C::E2001.into(),
+            Self::Preflight(e) => e.code().into(),
+            Self::Validation(e) => e.code().into(),
+            Self::Sources(e) => e.code(),
+            Self::Production(e) => e.cause().code(),
+        }
+    }
+}
+
+impl CurrentConeSourceStageError {
+    pub fn code(&self) -> scoop_source::DiagnosticIdentifier {
+        use scoop_source::DiagnosticCode as C;
+        match self {
+            Self::Discovery(e) => e.code().into(),
+            Self::SingleFile(e) => e.code().into(),
+            Self::Parser(e) => match e.as_ref() {
+                scoop_parser::ParseCurrentConeError::Input(_)
+                | scoop_parser::ParseCurrentConeError::Output(_) => C::ICE0301.into(),
+                scoop_parser::ParseCurrentConeError::Diagnostics(ds) => ds
+                    .first()
+                    .map(|d| d.diagnostic().code.clone())
+                    .unwrap_or(C::ICE2501.into()),
+            },
+            Self::Package(ds) => ds
+                .diagnostics()
+                .first()
+                .map(|d| d.code.clone())
+                .unwrap_or(C::ICE2501.into()),
+        }
+    }
+}
+
+impl SingleConePreflightError {
+    pub fn code(&self) -> scoop_source::DiagnosticCode {
+        use scoop_source::DiagnosticCode as C;
+        match self {
+            Self::Profile(_) => C::E2001,
+            Self::SingleFile(e) => e.code(),
+            Self::ExplicitDependencyLoad(_) => C::E2201,
+            Self::Dependencies(e) => e.code(),
+            Self::DefaultCoreSlot(e) => e.code(),
+            Self::Request(e) => e.code(),
+        }
+    }
+}

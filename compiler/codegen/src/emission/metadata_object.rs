@@ -19,10 +19,11 @@ pub(super) fn emit(machine: &TargetMachine, module: &Module<'_>) -> Result<Vec<u
     // non-callable partition enters here; machine functions use the full pipeline.
     let buffer = unsafe { scoop_emit_metadata_object(machine.as_mut_ptr(), module.as_mut_ptr()) };
     if buffer.is_null() {
-        return Err(CodegenError(format!(
+        return Err(CodegenError::internal(format!(
             "LLVM cannot emit a metadata object for {}",
             machine.get_triple().as_str().to_string_lossy()
-        )));
+        ))
+        .with_code(scoop_source::DiagnosticCode::ICE2302));
     }
     // SAFETY: the shim returns a newly owned LLVM memory buffer on success.
     let buffer = unsafe { MemoryBuffer::new(buffer) };

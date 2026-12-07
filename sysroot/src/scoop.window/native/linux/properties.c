@@ -1,3 +1,4 @@
+#include "../backdrop.h"
 #include "window.h"
 #include <gdk/x11/gdkx.h>
 
@@ -106,6 +107,15 @@ int64_t scoop_window_maximized(SWWindow *window, int32_t value) {
     gtk_window_unmaximize(GTK_WINDOW(window->window));
   return 0;
 }
+int64_t scoop_window_fullscreen(SWWindow *window, int32_t value) {
+  if (!gtk_widget_get_visible(window->window) || window->snapshot.minimized)
+    return value || window->snapshot.fullscreen ? -4 : 0;
+  if (value)
+    gtk_window_fullscreen(GTK_WINDOW(window->window));
+  else
+    gtk_window_unfullscreen(GTK_WINDOW(window->window));
+  return 0;
+}
 int64_t scoop_window_theme(SWWindow *window, int32_t value) {
   return value < 0 ? 0 : -1;
 }
@@ -120,7 +130,8 @@ int64_t sw_transparency(SWWindow *window, bool transparent) {
         ".scoop-window.scoop-transparent toolbarview, "
         ".scoop-window.scoop-transparent scoopcontent "
         "{ background: transparent; }"
-        ".scoop-window.scoop-client, .scoop-window.scoop-client contents "
+        ".scoop-window.scoop-client, .scoop-window.scoop-client contents, "
+        ".scoop-window.fullscreen, .scoop-window.fullscreen contents "
         "{ border-radius: 0; border: 0 solid transparent; padding: 0; "
         "box-shadow: none; }"
         ".scoop-window.scoop-no-shadow { box-shadow: none; }");
@@ -143,6 +154,10 @@ int64_t scoop_window_transparent(SWWindow *window, int32_t value) {
   window->transparent = value != 0;
   return sw_transparency(window, window->transparent);
 }
+SWBackdropCapabilities scoop_window_backdrop_capabilities(SWWindow *window) {
+  return (SWBackdropCapabilities){-1, 0};
+}
+
 int64_t scoop_window_blur(SWWindow *window, int32_t value) {
   return value ? -1 : 0;
 }
@@ -153,23 +168,5 @@ int64_t scoop_window_attention(SWWindow *window, int32_t value) {
   if (window->application->kind != SW_X11)
     return value < 0 ? 0 : -1;
   gdk_x11_surface_set_urgency_hint(sw_surface(window), value >= 0);
-  return 0;
-}
-static void cursor(SWWindow *window) {
-  const char *names[] = {"default",     "text",      "crosshair",
-                         "pointer",     "grab",      "grabbing",
-                         "not-allowed", "ew-resize", "ns-resize"};
-  gtk_widget_set_cursor_from_name(window->view, window->cursor_visible
-                                                    ? names[window->cursor_icon]
-                                                    : "none");
-}
-int64_t scoop_window_cursor_icon(SWWindow *window, int32_t value) {
-  window->cursor_icon = value;
-  cursor(window);
-  return 0;
-}
-int64_t scoop_window_cursor_visible(SWWindow *window, int32_t value) {
-  window->cursor_visible = value != 0;
-  cursor(window);
   return 0;
 }

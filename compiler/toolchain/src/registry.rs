@@ -8,6 +8,7 @@ use crate::{FinalLinkOptions, ToolchainError, ValidatedFinalLinkProfile};
 
 #[derive(Clone, Debug, Default)]
 pub struct CToolchainOptions {
+    pub deployment: crate::AppleDeploymentOptions,
     pub compiler: Option<PathBuf>,
     pub cxx_compiler: Option<PathBuf>,
     pub native_sysroot: Option<PathBuf>,
@@ -84,6 +85,13 @@ impl ResolvedTargetProfile {
         self.lir_target
     }
 
+    pub fn apple_minimum_os(&self) -> Option<scoop_lir::DarwinPackedVersionV1> {
+        self.c_bridge_toolchain
+            .profile()
+            .contract()
+            .apple_minimum_os()
+    }
+
     pub const fn backend(&self) -> BackendProfile {
         self.backend
     }
@@ -134,16 +142,26 @@ pub fn host_target_triple() -> Result<&'static str, ToolchainError> {
     };
     scoop_target_data::host(os, arch, environment)
         .map(|host| host.default_target)
-        .ok_or_else(|| ToolchainError(format!("unsupported host {arch}-{os}-{environment}")))
+        .ok_or_else(|| {
+            ToolchainError::new(
+                scoop_source::DiagnosticCode::E2301,
+                format!("unsupported host {arch}-{os}-{environment}"),
+            )
+        })
 }
 
 pub fn select_target(triple: &str) -> Result<ValidatedLirTargetSelection, ToolchainError> {
     scoop_target_data::named_target(triple)
         .map(|target| target.selection)
         .ok_or_else(|| {
-            ToolchainError(format!(
-                "unsupported target {triple:?}; use a registered complete target"
-            ))
+            ToolchainError::new(
+                scoop_source::DiagnosticCode::E2301,
+                format!("unsupported target {triple:?}"),
+            )
+            .with_help(
+                scoop_source::DiagnosticCode::H2001,
+                "use a registered complete target".to_string(),
+            )
         })
 }
 
@@ -192,6 +210,10 @@ mod tests {
                     "-DSCOOP_PLATFORM_MANAGED_FRAME_OPS=scoop_darwin_aarch64_managed_frame_ops",
                     "-DSCOOP_TARGET_LONG_SIZE=8",
                     "-DSCOOP_PLATFORM_INLINE_GC_FORWARDING=0",
+                    "-DSCOOP_EH_LP_START_ENCODING=0xff",
+                    "-DSCOOP_EH_TTYPE_ENCODING=0x9b",
+                    "-DSCOOP_EH_CALL_SITE_ENCODING=0x01",
+                    "-DSCOOP_EH_OMITTED_TTYPE_ENCODING=0xff",
                 ]
             );
             assert!(profile.final_link().unwrap().linker_driver().is_absolute());
@@ -223,8 +245,8 @@ mod tests {
         for triple in [
             "arm64e-apple-darwin",
             "x86_64h-apple-darwin",
-            "aarch64-unknown-linux-gnu",
-            "aarch64-apple-ios",
+            "aarch64_be-unknown-linux-gnu",
+            "aarch64-apple-ios-macabi",
             "x86_64-pc-windows-msvc",
             "x86_64-w64-windows-gnu",
             "windows-ucrt",

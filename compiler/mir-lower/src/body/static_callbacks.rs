@@ -212,6 +212,7 @@ impl BodyLowerer<'_> {
             unwind: None,
         });
         let bridge_function = self.functions.alloc(mir::Function {
+            inline_hint: false,
             debug_origin: Default::default(),
             gc_effect: mir::GcEffect::NoGc,
             name: format!("callback bridge for {source_name}"),

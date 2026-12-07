@@ -1,6 +1,7 @@
 //! Physical registration counts from the statepoints LLVM actually lowered.
 use super::*;
-use inkwell::llvm_sys::core::{LLVMGetFirstUse, LLVMGetNextUse, LLVMGetUser, LLVMIsACallInst};
+use inkwell::llvm_sys::prelude::LLVMModuleRef;
+use std::ffi::c_void;
 
 #[derive(Debug)]
 pub(crate) struct LoweredSafepoints {
@@ -52,59 +53,32 @@ pub(super) fn discard_terminal_relocations(module: &LlvmModule<'_>) {
     }
 }
 
-pub(super) fn collect(module: &LlvmModule<'_>) -> LoweredSafepoints {
+unsafe extern "C" {
+    fn scoop_finalize_statepoint_roots(
+        module: LLVMModuleRef,
+        explicit_call_slots: bool,
+        output: *mut c_void,
+        record: unsafe extern "C" fn(*mut c_void, u64, usize),
+    );
+}
+
+pub(super) fn finalize(module: &LlvmModule<'_>, explicit_call_slots: bool) -> LoweredSafepoints {
+    unsafe extern "C" fn record(output: *mut c_void, id: u64, count: usize) {
+        // SAFETY: finalize passes its own live map for this synchronous walk.
+        let roots = unsafe { &mut *output.cast::<BTreeMap<u64, usize>>() };
+        roots.insert(id, count);
+    }
+
     let mut roots = BTreeMap::new();
-    for function in module.get_functions() {
-        for block in function.get_basic_blocks() {
-            for instruction in block.get_instructions() {
-                if !matches!(
-                    instruction.get_opcode(),
-                    InstructionOpcode::Call | InstructionOpcode::Invoke
-                ) {
-                    continue;
-                }
-                // SAFETY: this instruction is a CallBase in LLVM's successful output.
-                let call = unsafe { CallSiteValue::new(instruction.as_value_ref()) };
-                if call.get_called_fn_value().is_none_or(|callee| {
-                    !callee
-                        .get_name()
-                        .to_bytes()
-                        .starts_with(b"llvm.experimental.gc.statepoint")
-                }) {
-                    continue;
-                }
-                let id = unsafe {
-                    LLVMConstIntGetZExtValue(LLVMGetOperand(instruction.as_value_ref(), 0))
-                };
-                let live = call
-                    .get_operand_bundles()
-                    .find(|bundle| bundle.get_tag() == Ok("gc-live"))
-                    .map(|bundle| bundle.get_args().collect::<Vec<_>>())
-                    .unwrap_or_default();
-                let mut derived = BTreeSet::new();
-                // Scoop invokes and native transitions use explicit roots and
-                // zero-live statepoints. Ordinary relocating calls use token users.
-                let mut usage = unsafe { LLVMGetFirstUse(instruction.as_value_ref()) };
-                while !usage.is_null() {
-                    let user = unsafe { LLVMGetUser(usage) };
-                    if !unsafe { LLVMIsACallInst(user) }.is_null() {
-                        let relocation = unsafe { CallSiteValue::new(user) };
-                        if relocation.get_called_fn_value().is_some_and(|callee| {
-                            callee
-                                .get_name()
-                                .to_bytes()
-                                .starts_with(b"llvm.experimental.gc.relocate")
-                        }) {
-                            let index = unsafe { LLVMConstIntGetZExtValue(LLVMGetOperand(user, 2)) }
-                                as usize;
-                            derived.insert(live[index].as_value_ref() as usize);
-                        }
-                    }
-                    usage = unsafe { LLVMGetNextUse(usage) };
-                }
-                roots.insert(id, derived.len());
-            }
-        }
+    // SAFETY: RS4GC has finished. The binding updates its ordinary call roots
+    // and reports each retained site without retaining the map or module.
+    unsafe {
+        scoop_finalize_statepoint_roots(
+            module.as_mut_ptr(),
+            explicit_call_slots,
+            (&raw mut roots).cast(),
+            record,
+        );
     }
     LoweredSafepoints { roots }
 }

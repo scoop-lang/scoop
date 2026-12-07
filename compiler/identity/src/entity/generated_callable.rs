@@ -154,6 +154,15 @@ pub enum GeneratedCallableKey {
         annotation: crate::PersistentAnnotationId,
         parent: CallableTemplateOwner,
     },
+    FieldReader {
+        cone: crate::ConeIdentity,
+        function: CallableMaterialization,
+    },
+    ValueSpecialization {
+        cone: crate::ConeIdentity,
+        function: CallableMaterialization,
+        signature: ExactCallableSignature,
+    },
     TestEntry {
         cone: crate::ConeIdentity,
     },
@@ -258,7 +267,7 @@ impl fmt::Display for StaticNoGcCallbackStorageBridgeId {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum StaticNoGcCallbackStorageBridgeIdentityError {
     WrongGeneratedRole,
     Identity(GeneratedCallableIdentityError),
@@ -311,6 +320,14 @@ impl GeneratedCallableKey {
 impl WireEncode for GeneratedCallableKey {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
         match self {
+            Self::ValueSpecialization {
+                cone,
+                function,
+                signature,
+            } => decode::encode_three_value_sum(encoder, 21, cone, function, signature),
+            Self::FieldReader { cone, function } => {
+                decode::encode_two_value_sum(encoder, 20, cone, function)
+            }
             Self::TestEntry { cone } => encode_value_sum(encoder, 17, cone),
             Self::AnnotationDescription { annotation, parent } => {
                 encoder.map(3)?;
@@ -432,7 +449,7 @@ impl WireEncode for GeneratedCallableKey {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum GeneratedCallableIdentityError {
     Hash(HashError),
 }
@@ -453,7 +470,7 @@ impl From<HashError> for GeneratedCallableIdentityError {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum LexicalParentError {
     GeneratedRoleNotLexical,
     Identity(GeneratedCallableIdentityError),

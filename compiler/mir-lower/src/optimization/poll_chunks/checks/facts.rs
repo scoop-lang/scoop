@@ -12,7 +12,7 @@ use super::super::{
 pub(in crate::optimization::poll_chunks) enum Value {
     Unknown,
     Index,
-    NextIndex,
+    SteppedIndex(i128),
     Bound,
     Integer(i128),
     Boolean(bool),
@@ -20,17 +20,25 @@ pub(in crate::optimization::poll_chunks) enum Value {
     Length(Length),
 }
 
+#[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
+pub(in crate::optimization::poll_chunks) enum Guard {
+    Nonnegative,
+    Length(Length),
+}
+
 #[derive(Clone)]
 pub(in crate::optimization::poll_chunks) struct State<'a> {
     head: &'a Header,
+    nonnegative: bool,
     values: BTreeMap<mir::LocalId, Value>,
-    pub guards: BTreeSet<Length>,
+    pub guards: BTreeSet<Guard>,
 }
 
 impl<'a> State<'a> {
-    pub fn new(head: &'a Header) -> Self {
+    pub fn new(head: &'a Header, nonnegative: bool) -> Self {
         Self {
             head,
+            nonnegative,
             values: BTreeMap::from([(head.index, Value::Index)]),
             guards: BTreeSet::new(),
         }
@@ -41,10 +49,11 @@ impl<'a> State<'a> {
     pub fn before(
         function: &mir::Function,
         head: &'a Header,
+        nonnegative: bool,
         blocks: &[mir::BlockId],
         site: (mir::BlockId, usize),
     ) -> Option<Self> {
-        let mut entry = Self::new(head);
+        let mut entry = Self::new(head, nonnegative);
         for &block in &head.chain {
             for statement in &function.body.blocks[block].statements {
                 entry.statement(statement);
@@ -112,6 +121,7 @@ impl<'a> State<'a> {
         }
         Self {
             head: self.head,
+            nonnegative: self.nonnegative,
             values,
             guards: self.guards.clone(),
         }
@@ -143,14 +153,27 @@ impl<'a> State<'a> {
                 operation,
                 lhs,
                 rhs,
-            } if operation.kind() == self.head.kind
-                && operation.operator() == mir::IntegerBinaryOperator::Add =>
+            } if operation.kind() == self.head.kind => {
+                use mir::IntegerBinaryOperator as Op;
+                match (
+                    operation.operator(),
+                    self.expression(lhs),
+                    self.expression(rhs),
+                ) {
+                    (Op::Add, Value::Index, Value::Integer(n))
+                    | (Op::Add, Value::Integer(n), Value::Index) => Value::SteppedIndex(n),
+                    (Op::Subtract, Value::Index, Value::Integer(n)) => Value::SteppedIndex(-n),
+                    _ => Value::Unknown,
+                }
+            }
+            mir::ExprKind::IntegerUnary { operation, operand }
+                if operation.kind() == self.head.kind
+                    && self.expression(operand) == Value::Index =>
             {
-                if self.expression(lhs) == Value::Index && self.expression(rhs) == Value::Integer(1)
-                {
-                    Value::NextIndex
-                } else {
-                    Value::Unknown
+                match operation.operator() {
+                    mir::IntegerUnaryOperator::Increment => Value::SteppedIndex(1),
+                    mir::IntegerUnaryOperator::Decrement => Value::SteppedIndex(-1),
+                    _ => Value::Unknown,
                 }
             }
             mir::ExprKind::ArrayLen { operand, .. } => match self.expression(operand) {
@@ -184,11 +207,16 @@ impl<'a> State<'a> {
         rhs: Value,
     ) -> Value {
         use mir::IntegerComparisonOperator as Op;
+        let direction = if self.head.ascending {
+            std::cmp::Ordering::Less
+        } else {
+            std::cmp::Ordering::Greater
+        };
         let ordering = match (lhs, rhs) {
             (Value::Integer(lhs), Value::Integer(rhs)) => Some(lhs.cmp(&rhs)),
             (Value::Index, Value::Index) => Some(std::cmp::Ordering::Equal),
-            (Value::Index, Value::Bound) => Some(std::cmp::Ordering::Less),
-            (Value::Bound, Value::Index) => Some(std::cmp::Ordering::Greater),
+            (Value::Index, Value::Bound) => Some(direction),
+            (Value::Bound, Value::Index) => Some(direction.reverse()),
             (Value::Index, Value::Length(array)) => {
                 self.guard(array);
                 Some(std::cmp::Ordering::Less)
@@ -197,9 +225,16 @@ impl<'a> State<'a> {
                 self.guard(array);
                 Some(std::cmp::Ordering::Greater)
             }
-            (Value::Index, Value::Integer(value)) if value < 0 => Some(std::cmp::Ordering::Greater),
-            (Value::Integer(value), Value::Index) if value < 0 => Some(std::cmp::Ordering::Less),
+            (Value::Index, Value::Integer(value)) if value < 0 => {
+                self.require_nonnegative();
+                Some(std::cmp::Ordering::Greater)
+            }
+            (Value::Integer(value), Value::Index) if value < 0 => {
+                self.require_nonnegative();
+                Some(std::cmp::Ordering::Less)
+            }
             (Value::Index, Value::Integer(0)) => {
+                self.require_nonnegative();
                 return match operator {
                     Op::LessThan => Value::Boolean(false),
                     Op::GreaterThanOrEqual => Value::Boolean(true),
@@ -207,6 +242,7 @@ impl<'a> State<'a> {
                 };
             }
             (Value::Integer(0), Value::Index) => {
+                self.require_nonnegative();
                 return match operator {
                     Op::GreaterThan => Value::Boolean(false),
                     Op::LessThanOrEqual => Value::Boolean(true),
@@ -229,8 +265,14 @@ impl<'a> State<'a> {
     }
 
     fn guard(&mut self, array: Length) {
-        if self.head.invariants.length(&self.head.bound) != Some(array) {
-            self.guards.insert(array);
+        if !self.head.ascending || self.head.invariants.length(&self.head.bound) != Some(array) {
+            self.guards.insert(Guard::Length(array));
+        }
+    }
+
+    fn require_nonnegative(&mut self) {
+        if !self.nonnegative {
+            self.guards.insert(Guard::Nonnegative);
         }
     }
 }

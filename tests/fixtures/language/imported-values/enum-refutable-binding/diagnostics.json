@@ -1,6 +1,6 @@
 [
   {
-    "code": "SCOOPC_HIR_ERROR",
+    "code": "E0902",
     "message": "refutable patterns are only allowed in `when`",
     "notes": [],
     "origin": {
@@ -13,8 +13,8 @@
     "severity": "error"
   },
   {
-    "code": "SCOOPC_HIR_ERROR",
-    "message": "unknown variable `left`; bare enum variants without an exact enum expected type must be qualified as `E.V` or given a type annotation",
+    "code": "E0401",
+    "message": "unknown variable `left`",
     "notes": [],
     "origin": {
       "cone": "01422f9581141cb306abf79d853eebe8bd24d9b5462826fecd0c9fc973418bf8",

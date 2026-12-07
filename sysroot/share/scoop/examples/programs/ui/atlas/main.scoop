@@ -1,0 +1,39 @@
+//! dep: scoop:scoop.graphics:0.1.0
+
+import scoop.graphics.*
+import scoop.time.Duration
+
+private fun pulse(canvas: Canvas): FrameSequence {
+    val atlas = canvas
+        .buildImageAtlas {
+            for (radius in [2.0, 4.0, 6.0])
+                add(16, 16) { tile -> tile.drawCircle(Point(8.0, 8.0), radius, Paint(Color.White)) }
+        }
+    return atlas
+        .use { images ->
+            val frames = Array<ImageFrame>(3L) { index ->
+                ImageFrame(images[index], Duration.milliseconds(if (index == 1L) 160L else 80L))
+            }
+            FrameSequence.of(frames, playCount = None)
+        }
+}
+
+fun main() {
+    RasterSurface(16, 16)
+        .use { target ->
+            target
+                .draw { canvas -> pulse(canvas) }
+                .use { clip ->
+                    for (ms in [0L, 80L, 200L, 240L, 320L]) {
+                        val frame = clip.sample(Duration.milliseconds(ms))
+                        target
+                            .draw { canvas ->
+                                canvas.clear(Color.Transparent)
+                                canvas
+                                    .drawImage(clip[frame.index].region, Rect(0.0, 0.0, 16.0, 16.0))
+                            }
+                        println(f"${ms} ms -> ${frame.index}")
+                    }
+                }
+        }
+}

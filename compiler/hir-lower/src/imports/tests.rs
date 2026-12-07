@@ -10,8 +10,9 @@ mod resolution;
 mod type_lookup;
 mod value_lookup;
 use crate::tests::{
-    call, core_source_identity, enum_decl, field, file, fun, ident, identified_test_sources, sp,
-    stmt, str_lit, test_source_identity, ty_named, val, var, variant_positional, variant_unit,
+    bound_source, call, core_source_identity, diagnostic_source, enum_decl, field, file, fun,
+    ident, identified_test_sources, sp, stmt, str_lit, test_source_identity, ty_named, val, var,
+    variant_positional, variant_unit,
 };
 use crate::{IntrinsicDeclarationPolicy, Lowerer, SourceKind, SourceProvider};
 
@@ -123,7 +124,7 @@ fn lowerer() -> (Lowerer, PackageId, PackageId) {
             identity: test_source_identity(path),
             name: "same.scoop".to_string(),
 
-            source: String::new(),
+            source: "".into(),
         })
         .collect(),
         IntrinsicDeclarationPolicy::CoreOnly,
@@ -251,6 +252,7 @@ fn lower_sources_with_core(
 
 fn constant(name: &str) -> ast::PropertyDecl {
     ast::PropertyDecl {
+        inline_hint: false,
         context_parameters: Vec::new(),
         annotations: Vec::new(),
         visibility: ast::VisibilitySyntax::Omitted,

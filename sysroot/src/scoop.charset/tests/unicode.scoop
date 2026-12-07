@@ -4,7 +4,12 @@ import scoop.test.*
 
 @Test
 private class UnicodeAdapterTests {
-    @Test fun `UTF8 byte boundaries become Scoop scalar indices`() {
+    @Test fun `dictionary word boundaries use scalar indices without text layout`() {
+        assertItems([0L], wordBoundaries(""))
+        assertItems([0L, 5L, 6L, 8L, 9L, 10L, 11L, 14L], wordBoundaries("can't e\u0301 中 👩‍💻"))
+        assertItems([0L, 5L, 7L], wordBoundaries("こんにちは世界"))
+    }
+    @Test fun `grapheme boundaries use scalar indices for UTF8 text`() {
         assertItems([0L], graphemeBoundaries(""))
         assertItems([0L, 2L, 3L], graphemeBoundaries("e\u0301中"))
         assertItems(["e\u0301", "中"], graphemes("e\u0301中"))
@@ -14,5 +19,36 @@ private class UnicodeAdapterTests {
 private fun <T : Equals<T>> assertItems(expected: List<T>, actual: List<T>) {
     assertEquals(expected.size, actual.size)
     var index = 0L
-    while (index < expected.size) { assertEquals(expected[index], actual[index]); index += 1L }
+    while (index < expected.size) {
+        assertEquals(expected[index], actual[index]);
+        index += 1L
+    }
+}
+
+@Test
+private class TerminalWidthAdapterTests {
+    @Test fun `contextual widths and CJK policy use the Scoop implementation`() {
+        assertEquals("18.0.0", unicodeTerminalDataVersion())
+        assertEquals(1, unicodeScalarWidth('·'))
+        assertEquals(2, unicodeScalarWidth('·', ambiguousAsWide = true))
+        assertEquals(2, unicodeScalarWidth('Ω', ambiguousAsWide = true))
+        assertEquals(2, unicodeScalarWidth('é', ambiguousAsWide = true))
+        assertEquals(2, unicodeScalarWidth('ˇ', ambiguousAsWide = true))
+        assertEquals(7L, unicodeTextWidth("AΩéˇ", ambiguousAsWide = true))
+        assertEquals(5L, unicodeTextWidth("Ae\u0301中·"))
+        assertEquals(6L, unicodeTextWidth("Ae\u0301中·", ambiguousAsWide = true))
+        assertEquals(2L, unicodeTextWidth("👩‍💻"))
+        assertEquals(1L, unicodeTextWidth("⌚\uFE0E"))
+        assertEquals(2L, unicodeTextWidth("♥\uFE0F"))
+        assertItems([0L, 3L, 5L], graphemeBoundaries("👩‍💻🇨🇳"))
+    }
+
+    @Test fun `empty text and controls use the documented width sentinel`() {
+        assertEquals(0L, unicodeTextWidth(""))
+        assertEquals(0L, unicodeTextWidth("\u0301"))
+        assertEquals(-1, unicodeScalarWidth('\u0000', ambiguousAsWide = true))
+        assertEquals(-1L, unicodeTextWidth("a\u0000b"))
+        assertEquals(-1L, unicodeTextWidth("a\tb"))
+        assertEquals(-1L, unicodeTextWidth("a\nb"))
+    }
 }

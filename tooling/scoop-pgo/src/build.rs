@@ -197,7 +197,10 @@ pub fn run(
     let record = records
         .pop()
         .ok_or("paired driver did not return a successful build record")?;
-    if record["schema"] != 1 || record["kind"] != "executable" {
+    if record["schema"] != 2 {
+        return Err("unsupported build result schema from the paired driver".into());
+    }
+    if record["kind"] != "executable" {
         return Err("PGO requires an executable source root; library and native-app roots cannot be trained by this command".into());
     }
     let invocation = serde_json::from_value(record["invocation"].clone())?;

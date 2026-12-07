@@ -42,6 +42,18 @@ impl Lowerer {
         self.check_nominal_interface_implementation(owner, span, &owner.describe(self));
     }
 
+    pub(crate) fn owner_conformances(&self, owner: Owner) -> &[hir::InterfaceImplementation] {
+        match owner {
+            Owner::Class(id) => &self.classes[id].interface_implementations,
+            Owner::Object(id) => {
+                &self.classes[self.objects[id].backing_class].interface_implementations
+            }
+            Owner::Struct(id) => &self.structs[id].interface_implementations,
+            Owner::Enum(id) => &self.enums[id].interface_implementations,
+            Owner::Interface(_) => &[],
+        }
+    }
+
     pub(crate) fn owner_interfaces(&mut self, owner: Owner) -> Vec<TypeId> {
         let roots = match owner {
             Owner::Class(id) => return self.class_interfaces_all(id),
@@ -104,6 +116,7 @@ impl Lowerer {
                 {
                     if reported_mutable.insert((member.owner, property.clone())) {
                         self.error(
+                            scoop_source::DiagnosticCode::E1507,
                             span,
                             format!(
                                 "{host} cannot implement mutable interface property `{property}`"
@@ -279,28 +292,12 @@ impl Lowerer {
                         }
                         InterfaceDefaultSelection::Obligation(_) => {
                             if let Some(function) = self
-                                .derive_missing_encoding(
+                                .derive_missing_inspection(
                                     owner,
                                     &member,
                                     &all_interfaces,
                                     &candidates,
                                 )
-                                .or_else(|| {
-                                    self.derive_missing_decoding(
-                                        owner,
-                                        &member,
-                                        &all_interfaces,
-                                        &candidates,
-                                    )
-                                })
-                                .or_else(|| {
-                                    self.derive_missing_inspection(
-                                        owner,
-                                        &member,
-                                        &all_interfaces,
-                                        &candidates,
-                                    )
-                                })
                                 .or_else(|| {
                                     self.declare_generated_interface_method(
                                         owner,
@@ -347,7 +344,7 @@ impl Lowerer {
                                     })
                                     .collect::<Vec<_>>()
                                     .join(" and ");
-                                self.error(span, format!("{host} inherits conflicting defaults for `{}` from {providers}; declare an explicit override", member.signature.name));
+                                self.error_with_note(scoop_source::DiagnosticCode::E1010, span, format!("{host} inherits conflicting defaults for `{__diagnostic_arg0}` from {providers}" , __diagnostic_arg0 = member.signature.name), scoop_source::DiagnosticNote::without_location(scoop_source::DiagnosticCode::H1001, "declare an explicit override".to_owned()));
                             }
                             None
                         }
@@ -396,7 +393,7 @@ impl Lowerer {
                     sig.name
                 )
             };
-            self.error(span, message);
+            self.error(scoop_source::DiagnosticCode::E1008, span, message);
         }
     }
 

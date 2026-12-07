@@ -19,10 +19,24 @@ public class LocalDateTime public constructor(
     /**
      * The local-time component.
      */
-    public val time: LocalTime)
-    : Equals<LocalDateTime>, Compare<LocalDateTime>, Hash, ToString, Add<Duration, LocalDateTime>, Sub<Duration, LocalDateTime> {
-    public constructor(year: Int, monthNumber: Int, dayOfMonth: Int, hour: Int, minute: Int, second: Int = 0, nanosecond: Int = 0)
-        : this(LocalDate(year, monthNumber, dayOfMonth), LocalTime(hour, minute, second, nanosecond)) {}
+    public val time: LocalTime
+) :
+    Equals<LocalDateTime>,
+    Compare<LocalDateTime>,
+    Hash,
+    ToString,
+    Add<Duration, LocalDateTime>,
+    Sub<Duration, LocalDateTime> {
+    public constructor(
+        year: Int,
+        monthNumber: Int,
+        dayOfMonth: Int,
+        hour: Int,
+        minute: Int,
+        second: Int = 0,
+        nanosecond: Int = 0
+    )
+    : this(LocalDate(year, monthNumber, dayOfMonth), LocalTime(hour, minute, second, nanosecond)) {}
     /**
      * The proleptic Gregorian year, including year zero.
      */
@@ -79,26 +93,33 @@ public class LocalDateTime public constructor(
      * Adds the supplied elapsed or calendar amount. Calendar components are applied before time
      * components; fixed-duration overflow carries into the date.
      */
-    public operator fun plus(other: DateTimePeriod): LocalDateTime = (this + other.date) + other.time
+    public operator fun plus(other: DateTimePeriod): LocalDateTime = (this + other.date) +
+        other.time
     /**
      * Subtracts the supplied elapsed or calendar amount. Calendar components are applied before
      * time components; fixed-duration overflow carries into the date.
      */
-    public operator fun minus(other: DateTimePeriod): LocalDateTime = (this - other.date) - other.time
+    public operator fun minus(other: DateTimePeriod): LocalDateTime = (this - other.date) -
+        other.time
     /**
      * Interprets this local date-time at the explicitly supplied fixed UTC offset.
      */
-    public fun toInstant(offset: UtcOffset): Instant =
-        Instant.fromComponents(localEpochSeconds(this) - offset.totalSeconds.toLong(), nanosecond)
+    public fun toInstant(offset: UtcOffset): Instant = Instant
+        .fromComponents(localEpochSeconds(this) - offset.totalSeconds.toLong(), nanosecond)
     /**
      * Compares the stored value components for equality.
      */
-    public override operator fun equals(other: LocalDateTime): Boolean = date == other.date && time == other.time
+    public override operator fun equals(other: LocalDateTime): Boolean = date ==
+        other.date &&
+        time ==
+        other.time
     /**
      * Orders values by their chronological or numeric value; only the result sign is significant.
      */
-    public override operator fun compareTo(other: LocalDateTime): Long =
-        if (date != other.date) date.compareTo(other.date) else time.compareTo(other.time)
+    public override operator fun compareTo(other: LocalDateTime): Long = if (date != other.date)
+        date.compareTo(other.date)
+    else
+        time.compareTo(other.time)
     /**
      * Computes a hash consistent with component equality.
      */
@@ -115,12 +136,15 @@ public class LocalDateTime public constructor(
         /**
          * Encodes the value as its canonical text representation.
          */
-        public override fun encode(value: LocalDateTime, encoder: Encoder) { encoder.singleValue().writeString(value.toString()) }
+        public override fun encode(value: LocalDateTime, encoder: Encoder) {
+            encoder.singleValue().writeString(value.toString())
+        }
         /**
          * Reads a string value and validates it using this type's parser.
          */
-        public override fun decode(decoder: Decoder): LocalDateTime =
-            decodeTextValue<LocalDateTime>(decoder, { text -> parseOrNone(text) }, "local date-time")
+        public override fun decode(decoder: Decoder): LocalDateTime = decodeTextValue<
+            LocalDateTime
+        >(decoder, { text -> parseOrNone(text) }, "local date-time")
 
         /**
          * Parses ISO local date-time with a T separator, returning None for malformed or
@@ -137,6 +161,9 @@ public class LocalDateTime public constructor(
         /**
          * Parses ISO local date-time with a T separator or throws IllegalArgumentException for
          * invalid input.
+         *
+         * @throws IllegalArgumentException Parses ISO local date-time with a T separator or throws
+         *   IllegalArgumentException for invalid input.
          */
         public fun parse(text: String): LocalDateTime = when (parseOrNone(text)) {
             case Some(val value) -> value
@@ -145,5 +172,7 @@ public class LocalDateTime public constructor(
     }
 }
 
-internal fun localEpochSeconds(value: LocalDateTime): Long =
-    value.date.toEpochDays() * 86400L + value.time.toNanosecondOfDay() / 1000000000L
+internal fun localEpochSeconds(value: LocalDateTime): Long = value.date.toEpochDays() *
+    86400L +
+    value.time.toNanosecondOfDay() /
+    1000000000L

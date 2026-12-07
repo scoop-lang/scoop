@@ -16,6 +16,11 @@ public fun command(executable: Path, configure: CommandBuilder.() -> Unit = {}):
     return builder.snapshot(executable)
 }
 
+/**
+ * Copies these settings, applies configure, and returns the result.
+ *
+ * @throws Throwable If configure throws.
+ */
 public fun Command.copy(configure: CommandBuilder.() -> Unit = {}): Command {
     val builder = CommandBuilder(this.environment, this.workingDirectory)
     builder.arguments = this.arguments
@@ -29,18 +34,27 @@ public fun Command.copy(configure: CommandBuilder.() -> Unit = {}): Command {
     return builder.snapshot(this.executable)
 }
 
+/** Mutable options used by the configuration block for command. */
 public class CommandBuilder internal constructor(
     initialEnvironment: Map<OsString, OsString> = currentEnvironment(),
     initialDirectory: Path = currentDirectory()
 ) {
+    /** Argument values passed after the executable name. */
     public var arguments: Array<OsString> = []
+    /** Environment variables supplied to the child process. */
     public var environment: Map<OsString, OsString> = initialEnvironment
+    /** Child process working directory. */
     public var workingDirectory: Path = initialDirectory
+    /** Source used for the child's standard input. */
     public var stdin: Stdio = Stdio.Inherit
+    /** Captured bytes from the child's standard output. */
     public var stdout: Stdio = Stdio.Inherit
+    /** Captured bytes from the child's standard error. */
     public var stderr: Stdio = Stdio.Inherit
+    /** Whether the child's standard error is redirected to its standard output. */
     public var mergeError: Boolean = false
 
+    /** Appends one argument after the existing command arguments. */
     public fun arg(value: OsString): Unit {
         val next = ArrayList<OsString>()
         for (item in arguments)
@@ -48,6 +62,7 @@ public class CommandBuilder internal constructor(
         next.add(value)
         arguments = next.toArray()
     }
+    /** Appends the supplied arguments in order. */
     public fun args(values: Array<OsString>): Unit {
         val next = ArrayList<OsString>()
         for (item in arguments)
@@ -56,6 +71,7 @@ public class CommandBuilder internal constructor(
             next.add(item)
         arguments = next.toArray()
     }
+    /** Sets one environment variable for the child process. */
     public fun env(name: OsString, value: OsString): Unit {
         val next = HashMap<OsString, OsString>()
         for ((key, item) in environment)
@@ -63,25 +79,25 @@ public class CommandBuilder internal constructor(
         next.put(name, value)
         environment = next
     }
+    /** Removes one environment variable from the child environment. */
     public fun removeEnv(name: OsString): Unit {
         val next = HashMap<OsString, OsString>()
         for ((key, item) in environment)
-            if (key != name)
-                next.put(key, item)
+            if (key != name) next.put(key, item)
         environment = next
     }
+    /** Clears the child environment before explicit variables are added. */
     public fun clearEnv(): Unit {
         environment = HashMap<OsString, OsString>()
     }
-    internal fun snapshot(executable: Path): Command =
-        Command(
-            executable,
-            arguments,
-            environment,
-            workingDirectory,
-            stdin,
-            stdout,
-            stderr,
-            mergeError
-        )
+    internal fun snapshot(executable: Path): Command = Command(
+        executable,
+        arguments,
+        environment,
+        workingDirectory,
+        stdin,
+        stdout,
+        stderr,
+        mergeError
+    )
 }

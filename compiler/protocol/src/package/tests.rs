@@ -43,6 +43,7 @@ fn request_requires_supported_version_absolute_cwd_and_nonempty_selection() {
         cwd: cwd.clone(),
         input: None,
         members: PackageMemberSelectionV1::Default,
+        subprojects: None,
         purpose: CompilationPurpose::Production,
         target: "aarch64-apple-darwin".into(),
         sysroot: cwd,

@@ -55,20 +55,22 @@ pub(super) fn execute(
     reporter: &Reporter,
 ) -> scoop::BuildResult<()> {
     let cwd = std::env::current_dir().map_err(config)?;
-    let selection = scoop_toolchain::select_target(&target(args.target)?).map_err(config)?;
+    let selection = scoop_toolchain::select_target(&target(args.target)?)
+        .map_err(crate::cli::commands::toolchain)?;
     let profile = args.profile.unwrap_or(if args.release {
         BuildProfile::Release
     } else {
         BuildProfile::Debug
     });
-    let purpose = if args.tests {
+    let purpose = if args.tests || args.packages.selects_test_cones() {
         scoop_protocol::CompilationPurpose::Test
     } else {
         scoop_protocol::CompilationPurpose::Production
     };
     let sysroot = absolute(
         &cwd,
-        scoop_toolchain::configured_sysroot_root(sysroot).map_err(config)?,
+        scoop_toolchain::configured_sysroot_root(sysroot)
+            .map_err(crate::cli::commands::toolchain)?,
     )?;
     let search = paths(&cwd, args.cone_path)?;
     let inputs = super::package_manager::prepare(super::package_manager::PrepareInput {
@@ -91,6 +93,7 @@ pub(super) fn execute(
     )?;
     let target = scoop_toolchain::CToolchainOptions {
         sysroot: Some(sysroot.clone()),
+        deployment: Default::default(),
         cxx_compiler: args.cxx,
         compiler: args
             .cc
@@ -108,14 +111,15 @@ pub(super) fn execute(
             .transpose()?,
     }
     .request(selection.target().contract().canonical_triple().into())
-    .map_err(config)?;
+    .map_err(crate::cli::commands::toolchain)?;
     let compiler = match args.scoopc {
         Some(path) => absolute(&cwd, path)?,
-        None => scoop_toolchain::installed_host_tool("scoopc").map_err(config)?,
+        None => scoop_toolchain::installed_host_tool("scoopc")
+            .map_err(crate::cli::commands::toolchain)?,
     };
     let compiler = PairedScoopcLocator::new(compiler).map_err(config)?;
-    let generators =
-        scoop_toolchain::GeneratorPrograms::from_cli(&args.generators, &cwd).map_err(config)?;
+    let generators = scoop_toolchain::GeneratorPrograms::from_cli(&args.generators, &cwd)
+        .map_err(crate::cli::commands::toolchain)?;
     let graphs = inputs.graphs(BuildContext {
         artifact_search_roots: search
             .into_iter()
@@ -138,6 +142,7 @@ pub(super) fn execute(
             std::thread::available_parallelism().unwrap_or(std::num::NonZeroUsize::MIN)
         }),
         generators,
+        swift: Default::default(),
     })?;
     for graph in graphs {
         let outcome = scoop::check(

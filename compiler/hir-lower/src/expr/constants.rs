@@ -10,7 +10,7 @@ impl Lowerer {
         &mut self,
         value: hir::HirConstantImage,
         ty: hir::TypeId,
-        owner: hir::StringConstantOwner<hir::PropertyId>,
+        owner: hir::ConstantObjectOwner<hir::PropertyId>,
         span: Span,
         origin: hir::ExpressionOrigin,
     ) -> hir::Expr {
@@ -22,10 +22,10 @@ impl Lowerer {
         &mut self,
         value: hir::HirConstantImage,
         ty: hir::TypeId,
-        owner: hir::StringConstantOwner<hir::PropertyId>,
+        owner: hir::ConstantObjectOwner<hir::PropertyId>,
         span: Span,
         origin: hir::ExpressionOrigin,
-        next_string: &mut u32,
+        next_object: &mut u32,
     ) -> hir::Expr {
         use hir::{ExprKind as E, HirConstantImage as C};
         let kind = match value {
@@ -35,17 +35,30 @@ impl Lowerer {
             C::Char(value) => E::CharLiteral(value),
             C::Boolean(value) => E::BoolLiteral(value),
             C::String(value) => {
-                let ordinal = *next_string;
-                *next_string = ordinal
+                let ordinal = *next_object;
+                *next_object = ordinal
                     .checked_add(1)
-                    .expect("constant string ordinal fits u32");
+                    .expect("constant object ordinal fits u32");
                 let owner = match owner {
-                    hir::StringConstantOwner::Property(property) if ordinal != 0 => {
-                        hir::StringConstantOwner::PropertyElement { property, ordinal }
+                    hir::ConstantObjectOwner::Property(property) if ordinal != 0 => {
+                        hir::ConstantObjectOwner::PropertyElement { property, ordinal }
                     }
                     owner => owner,
                 };
                 E::StringLiteral { value, owner }
+            }
+            C::ByteArray(bytes) => {
+                let ordinal = *next_object;
+                *next_object = ordinal
+                    .checked_add(1)
+                    .expect("constant object ordinal fits u32");
+                let owner = match owner {
+                    hir::ConstantObjectOwner::Property(property) if ordinal != 0 => {
+                        hir::ConstantObjectOwner::PropertyElement { property, ordinal }
+                    }
+                    owner => owner,
+                };
+                E::ByteArrayConstant { bytes, owner }
             }
             C::Tuple(elements) => {
                 let hir::Type::Tuple(types) = self.types[ty].clone() else {
@@ -63,7 +76,7 @@ impl Lowerer {
                                 owner,
                                 span,
                                 origin,
-                                next_string,
+                                next_object,
                             )
                         })
                         .collect(),
@@ -89,7 +102,7 @@ impl Lowerer {
                                 owner,
                                 span,
                                 origin,
-                                next_string,
+                                next_object,
                             )
                         })
                         .collect(),
@@ -110,7 +123,7 @@ impl Lowerer {
                                 owner,
                                 span,
                                 origin,
-                                next_string,
+                                next_object,
                             )
                         })
                         .collect(),
@@ -138,6 +151,9 @@ impl Lowerer {
             E::CharLiteral(value) => C::Char(*value),
             E::BoolLiteral(value) => C::Boolean(*value),
             E::StringLiteral { value, .. } => C::String(value.clone()),
+            E::ByteArrayLiteral(bytes) | E::ByteArrayConstant { bytes, .. } => {
+                C::ByteArray(bytes.clone())
+            }
             E::PrimitiveBinary {
                 kind: hir::PrimitiveBinaryKind::StringConcat,
                 lhs,

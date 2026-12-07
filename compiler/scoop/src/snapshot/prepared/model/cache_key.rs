@@ -21,7 +21,8 @@ impl PreparedBuildGraph {
         identity: ConeIdentity,
         completed: &[&CompletedNode],
     ) -> Result<ConeCompileCacheInputV1, CompileCacheKeyError> {
-        let (cone, current_semantic, mut sources) = self.current_cache_inputs(identity)?;
+        let (cone, current_semantic, mut sources, projection) =
+            self.current_cache_inputs(identity)?;
         sources.sort_by(|left, right| left.source().cmp(right.source()));
         if let Some(repeated) = sources
             .windows(2)
@@ -33,10 +34,6 @@ impl PreparedBuildGraph {
         }
 
         let completed = completed_map(identity, completed)?;
-        let projection = self
-            .source_inputs
-            .get(&identity)
-            .ok_or(CompileCacheKeyError::MissingSourceProjection(identity))?;
         let mut inputs = projection
             .direct()
             .iter()
@@ -92,6 +89,12 @@ impl PreparedBuildGraph {
             .backend()
             .fingerprint()
             .map_err(CompileCacheKeyError::Hash)?;
+        let profile = match self.nodes.get(&identity) {
+            Some(PreparedGraphNode::ManifestSource(node)) => {
+                node.snapshot.manifest_semantic.receiver_profile()
+            }
+            _ => &scoop_manifest::ReceiverProfile::Off,
+        };
         Ok(ConeCompileCacheInputV1::new(
             cone,
             current_semantic,
@@ -99,8 +102,10 @@ impl PreparedBuildGraph {
             dependencies,
             lir_target,
             backend,
+            self.native_target().apple_minimum_os(),
         )
         .with_optimization(self.context.optimization)
+        .with_receiver_profile(profile)
         .with_debug_info(self.context.debug_info)
         .with_export_ir(self.context.export_ir)
         .with_instrumentation(self.context.instrumentation)
@@ -126,6 +131,7 @@ impl PreparedBuildGraph {
             ConeRecord,
             CurrentConeSemanticProjectionV1,
             Vec<SourceCacheInputV1>,
+            &crate::ResolvedDependencyProjection,
         ),
         CompileCacheKeyError,
     > {
@@ -149,6 +155,7 @@ impl PreparedBuildGraph {
                         }
                     });
                 manifest_cache_inputs(&node.snapshot, node.snapshot.requested_kind, subsystem)
+                    .map(|(cone, semantic, sources)| (cone, semantic, sources, &node.dependencies))
             }
             Some(PreparedGraphNode::SingleFile(node)) => {
                 let cone = ConeRecord::new(
@@ -167,6 +174,7 @@ impl PreparedBuildGraph {
                     cone,
                     CurrentConeSemanticProjectionV1::SingleFile,
                     vec![SourceCacheInputV1::new(&node.snapshot.source)],
+                    &node.dependencies,
                 ))
             }
             Some(PreparedGraphNode::PrebuiltArtifact(_)) => {
@@ -189,9 +197,6 @@ fn manifest_cache_inputs(
     ),
     CompileCacheKeyError,
 > {
-    let super::SourceNativeInput::Artifact(native) = &snapshot.native else {
-        return Err(CompileCacheKeyError::NativeNotPrepared);
-    };
     let cone = ConeRecord::new(
         snapshot.coordinate.clone(),
         match requested_kind {
@@ -226,7 +231,7 @@ fn manifest_cache_inputs(
                 .map(crate::cache::TestCompileConfiguration::new),
             dependencies,
             sources: snapshot.manifest_semantic.sources().clone(),
-            native: Box::new(native.key()),
+            native: Box::new(snapshot.native_configuration),
         },
         source_inputs(snapshot.sources()),
     ))
@@ -256,10 +261,8 @@ fn completed_map<'a>(
 
 #[derive(Debug)]
 pub enum CompileCacheKeyError {
-    NativeNotPrepared,
     UnknownNode(ConeIdentity),
     PrebuiltNode(ConeIdentity),
-    MissingSourceProjection(ConeIdentity),
     DuplicateSource(scoop_identity::SourceIdentity),
     DuplicateCompletedNode(ConeIdentity),
     CurrentNodeAlreadyCompleted(ConeIdentity),
@@ -280,17 +283,10 @@ pub enum CompileCacheKeyError {
 impl fmt::Display for CompileCacheKeyError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NativeNotPrepared => {
-                formatter.write_str("frontend-only source has no native production inputs")
-            }
             Self::UnknownNode(identity) => write!(formatter, "unknown build node {identity}"),
             Self::PrebuiltNode(identity) => write!(
                 formatter,
                 "prebuilt node {identity} does not have a source compile cache key"
-            ),
-            Self::MissingSourceProjection(identity) => write!(
-                formatter,
-                "source Cone {identity} has no resolved dependency projection"
             ),
             Self::DuplicateSource(source) => write!(
                 formatter,

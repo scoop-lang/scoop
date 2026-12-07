@@ -41,7 +41,10 @@ impl ValidatedCxxToolchain {
         selected: Option<&Path>,
     ) -> Result<Discovery, ToolchainError> {
         if c.native_environment() == scoop_target_data::NativeEnvironment::LinuxMusl {
-            return Err(error("native.cxx = true is not supported for Linux musl"));
+            return Err(error(
+                scoop_source::DiagnosticCode::E2301,
+                "native.cxx = true is not supported for Linux musl",
+            ));
         }
         if crate::windows_native::is_windows_target(c) {
             let default = crate::windows_native::paired_driver(
@@ -62,19 +65,23 @@ impl ValidatedCxxToolchain {
             )?,
             None => discovery::paired_driver(c)?,
         };
-        let compiler_macros = run(c
-            .driver_command_for(&driver, NativeCompilerFamily::Gcc)
+        let mut probe = c.driver_command_for(&driver, NativeCompilerFamily::Gcc);
+        crate::hmos::configure_cxx(&mut probe, c);
+        let compiler_macros = run(probe
             .args(["-dM", "-E", "-x", "c++", "-"])
             .stdin(Stdio::null()))?;
         let family = NativeCompilerFamily::from_gnu_macros(
-            std::str::from_utf8(&compiler_macros.stdout).map_err(error)?,
+            std::str::from_utf8(&compiler_macros.stdout)
+                .map_err(|cause| error(scoop_source::DiagnosticCode::E2303, cause))?,
         )?;
-        let macros = run(c
-            .driver_command_for(&driver, family)
+        let mut probe = c.driver_command_for(&driver, family);
+        crate::hmos::configure_cxx(&mut probe, c);
+        let macros = run(probe
             .args(["-dM", "-E", "-x", "c++", "-include", "string", "-"])
             .stdin(Stdio::null()))?;
         Ok(Discovery {
-            driver: scoop_protocol::HostPathCarrier::from_path(&driver).map_err(error)?,
+            driver: scoop_protocol::HostPathCarrier::from_path(&driver)
+                .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2501, cause))?,
             configuration: *sha256(&macros.stdout).as_array(),
             kind: NativeDriverKind::Gnu,
             family,
@@ -90,8 +97,16 @@ impl ValidatedCxxToolchain {
     }
 
     pub fn command(&self, c: &ValidatedCBridgeToolchainInvocation) -> Command {
+        self.command_for_input(c, false)
+    }
+
+    pub(crate) fn command_for_input(
+        &self,
+        c: &ValidatedCBridgeToolchainInvocation,
+        preprocessed: bool,
+    ) -> Command {
         self.native
-            .command(c, scoop_manifest::NativeSourceLanguage::Cxx)
+            .command(c, scoop_manifest::NativeSourceLanguage::Cxx, preprocessed)
     }
 
     pub(crate) fn kind(&self) -> NativeDriverKind {
@@ -100,13 +115,18 @@ impl ValidatedCxxToolchain {
 }
 
 fn run(command: &mut Command) -> Result<std::process::Output, ToolchainError> {
-    let output = command.scoop_output().map_err(error)?;
+    let output = command
+        .scoop_output()
+        .map_err(|cause| error(scoop_source::DiagnosticCode::E2202, cause))?;
     if !output.status.success() {
-        return Err(error(String::from_utf8_lossy(&output.stderr).trim()));
+        return Err(error(
+            scoop_source::DiagnosticCode::E2203,
+            String::from_utf8_lossy(&output.stderr).trim(),
+        ));
     }
     Ok(output)
 }
 
-fn error(value: impl std::fmt::Display) -> ToolchainError {
-    ToolchainError(format!("native C++ toolchain: {value}"))
+fn error(code: scoop_source::DiagnosticCode, value: impl std::fmt::Display) -> ToolchainError {
+    ToolchainError::new(code, format!("native C++ toolchain: {value}"))
 }

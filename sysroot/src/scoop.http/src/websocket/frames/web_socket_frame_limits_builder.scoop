@@ -1,5 +1,10 @@
 package scoop.http
 
+/**
+ * Copies these values, applies configure, and returns the result.
+ *
+ * @throws Throwable If configure throws.
+ */
 public fun WebSocketFrameLimits.copy(
     configure: WebSocketFrameLimitsBuilder.() -> Unit = {}
 ): WebSocketFrameLimits {
@@ -11,10 +16,17 @@ public fun WebSocketFrameLimits.copy(
     return builder.snapshot()
 }
 
+/** Mutable settings used to create or copy [WebSocketFrameLimits]. */
 public class WebSocketFrameLimitsBuilder internal constructor() {
+    /** Maximum accepted frame payload bytes. */
     public var maxFrameBytes: Long = 16777216L
+    /** Maximum accepted message bytes under the frame parser's message accounting. */
     public var maxMessageBytes: Long = 67108864L
+    /** Maximum emitted data-chunk bytes; must be positive. */
     public var dataChunkBytes: Long = 8192L
-    internal fun snapshot(): WebSocketFrameLimits =
-        WebSocketFrameLimits(maxFrameBytes, maxMessageBytes, dataChunkBytes)
+    internal fun snapshot(): WebSocketFrameLimits = WebSocketFrameLimits(
+        maxFrameBytes,
+        maxMessageBytes,
+        dataChunkBytes
+    )
 }

@@ -1,14 +1,54 @@
 [
   {
-    "code": "SCOOPC_HIR_ERROR",
-    "message": "automatic decode has no ValueDecoder<Element> field codec; provide a primary val dependency, a conforming companion, or an explicit decode implementation",
+    "code": "GENERATOR_DIAGNOSTIC",
+    "message": "no field ValueDecoder for Element: provide a primary val dependency, a conforming companion, or an explicit decode implementation",
+    "notes": [
+      {
+        "code": "N0003",
+        "kind": "note",
+        "message": "reported by generator `scoop.codec`",
+        "notes": [],
+        "origin": {
+          "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+          "end": 261,
+          "kind": "source",
+          "path": "main.scoop",
+          "start": 241
+        }
+      },
+      {
+        "code": "N0003",
+        "kind": "note",
+        "message": "implementation requested here",
+        "notes": [],
+        "origin": {
+          "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+          "end": 261,
+          "kind": "source",
+          "path": "main.scoop",
+          "start": 241
+        }
+      }
+    ],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 209,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 191
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1008",
+    "message": "object `Reader` does not implement interface method `ValueDecoder<Item>.decode`",
     "notes": [],
     "origin": {
       "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
-      "end": 252,
+      "end": 305,
       "kind": "source",
       "path": "main.scoop",
-      "start": 211
+      "start": 264
     },
     "severity": "error"
   }

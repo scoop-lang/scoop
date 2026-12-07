@@ -1,0 +1,23 @@
+package scoop.asyncio.host
+
+/** A borrowed platform notification. The event loop owns its state and lifetime. */
+public enum EventLoopNotification {
+    /** Native descriptor that wakes the host when readable. */
+    ReadableDescriptor(/** Port number or native descriptor stored by this variant. */ Int),
+    /** Native Windows event that wakes the host when signaled. */
+    WindowsEvent(/** Native Windows event handle watched for readiness. */ Ptr<Unit>)
+}
+
+/** Owner-thread, serial notifications from an external main loop. */
+public interface EventLoopHost {
+    /** Whether this caller is the host thread that will deliver notifications. */
+    public fun isCurrentThread(): Boolean
+    /** Borrows without consuming or resetting. Never calls ready inline or retains a failed watch. */
+    @Unsafe public fun watch(notification: EventLoopNotification, ready: () -> Unit): EventLoopWatch
+}
+
+/** An installed watch. It never owns or consumes the watched resource. */
+public interface EventLoopWatch {
+    /** Does not throw. Calls onRemoved once, after all ready invocations have returned. */
+    public fun remove(onRemoved: () -> Unit)
+}

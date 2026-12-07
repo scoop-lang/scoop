@@ -17,9 +17,15 @@ fun captured(value: Int): () -> MaybeUninit<Rooted> {
     val nested = MaybeUninit<MaybeUninit<Rooted>>.initialized(rooted)
     val none = MaybeUninit<Payload?>.initialized(None)
     val boxed: Any = rooted
+    val cells = MutableArray<MaybeUninit<Read>>(1L) { _ -> reference }
+    val snapshot: Any = cells[0L]
+    cells[0L] = empty
+    val cleared: Any = cells[0L]
     val closure = captured(64)
     gcCollect()
     check(zeroInterface(empty), 45)
+    check(zeroInterface(cleared as MaybeUninit<Read>), 46)
+    check((snapshot as MaybeUninit<Read>).assumeInit().value() == 31, 47)
     check(reference.assumeInit().value() == 31, 44)
     check(nativeInterface(reference).assumeInit().value() == 31, 43)
     check(nativeCollect(rooted).assumeInit().payload.number == 42, 42)
@@ -27,7 +33,7 @@ fun captured(value: Int): () -> MaybeUninit<Rooted> {
     check(when (none.assumeInit()) { case None -> true; case Some(_) -> false }, 40)
     when (packet.assumeInit()) {
         case Packet.Empty -> { throw IllegalStateException() }
-        case Packet.Number(val value) -> { throw IllegalStateException() }
+        case Packet.Number(_) -> { throw IllegalStateException() }
         case Packet.Data(val value) -> { check(value.payload.number == 53, 39) }
     }
     check((boxed as MaybeUninit<Rooted>).assumeInit().payload.number == 42, 38)

@@ -5,7 +5,7 @@ import scoop.collections.HashMap
 
 private val stateSequence = AtomicLong(0L)
 
-internal struct StateSignalId(val value: Long): Equals<StateSignalId>, Hash {
+internal struct StateSignalId(val value: Long) : Equals<StateSignalId>, Hash {
     public override operator fun equals(other: StateSignalId): Boolean = value == other.value
     public override fun hash(): Long = value.hash()
 }
@@ -40,6 +40,7 @@ internal class StateSignal {
                 case Some(val node) -> {
                     node.stateChanged(invalidation)
                 }
+
                 case None -> {}
             }
         }
@@ -51,7 +52,7 @@ internal class StateSubscription(
     private var source: StateSignal?,
     var node: StateInvalidationTarget?,
     var index: Long
-): Closeable {
+) : Closeable {
     public override fun close() {
         val owner = source ?: return
         owner.remove(this)
@@ -91,23 +92,23 @@ internal fun replaceStateDependencies(
 internal class UiEvaluation(
     val collector: DependencyCollector? = None,
     val preparing: Boolean = false,
-    val frameReads: FrameReads? = None
+    val frameReads: FrameReads? = None,
+    val measurement: MountedNode? = None
 )
 
+/** Returns no evaluation during preparation so setup reads do not become reactive dependencies of an unfinished component. */
 internal fun currentEvaluation(): UiEvaluation? {
     val current = contextOrNone<UiEvaluation>() ?: return None
-    return if (current.preparing)
-        None
-    else
-        Some(current)
+    return if (current.preparing) None else Some(current)
 }
 
 internal fun <T> evaluateUi(
     collector: DependencyCollector?,
     frameReads: FrameReads? = None,
+    measurement: MountedNode? = None,
     block: () -> T
 ): T {
-    val evaluation = UiEvaluation(collector, frameReads = frameReads)
+    val evaluation = UiEvaluation(collector, frameReads = frameReads, measurement = measurement)
     val observer: AnimationReadObserver = frameReads ?: IgnoreAnimationReads
     context(evaluation) {
         context(observer) {

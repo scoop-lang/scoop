@@ -88,6 +88,9 @@ typedef struct ScoopCallbackThreadEntry {
 
 void scoop_thread_runtime_init(void);
 void scoop_thread_attach_main(void);
+/* Returns the new attachment, or NULL when borrowing the current one. */
+ScoopThreadState *scoop_thread_attach_foreign(void);
+void scoop_thread_detach_foreign(ScoopThreadState *state);
 uint64_t scoop_thread_prepare_shutdown(void);
 void scoop_thread_detach_main(void);
 void scoop_thread_runtime_finish_shutdown(void);

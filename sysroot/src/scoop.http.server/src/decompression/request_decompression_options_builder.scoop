@@ -13,6 +13,11 @@ public fun requestDecompressionOptions(
     return builder.snapshot()
 }
 
+/**
+ * Copies these values, applies configure, and returns the result.
+ *
+ * @throws Throwable If configure throws.
+ */
 public fun RequestDecompressionOptions.copy(
     configure: RequestDecompressionOptionsBuilder.() -> Unit = {}
 ): RequestDecompressionOptions {
@@ -26,24 +31,28 @@ public fun RequestDecompressionOptions.copy(
     return builder.snapshot()
 }
 
+/** Mutable settings used to create or copy [RequestDecompressionOptions]. */
 public class RequestDecompressionOptionsBuilder internal constructor() {
-    public var allowedFormats: List<CompressionFormat> =
-        [
-            CompressionFormat.Gzip,
-            CompressionFormat.Zlib,
-            CompressionFormat.Brotli,
-            CompressionFormat.Zstd
-        ]
+    /** A snapshot of the permitted wire formats. */
+    public var allowedFormats: List<CompressionFormat> = [
+        CompressionFormat.Gzip,
+        CompressionFormat.Zlib,
+        CompressionFormat.Brotli,
+        CompressionFormat.Zstd
+    ]
+    /** Maximum number of actual coding layers; identity does not count. */
     public var maxLayers: Long = 2L
+    /** Maximum output of each decoding layer, including the final plaintext view. */
     public var decodedBodyLimit: Long? = Some(8388608L)
+    /** Maximum zstd window; no window option is passed to other formats. */
     public var maxWindowBytes: Long? = Some(8388608L)
+    /** Bounded input buffering for each decoder. */
     public var bufferSize: Long = 8192L
-    internal fun snapshot(): RequestDecompressionOptions =
-        RequestDecompressionOptions(
-            allowedFormats,
-            maxLayers,
-            decodedBodyLimit,
-            maxWindowBytes,
-            bufferSize
-        )
+    internal fun snapshot(): RequestDecompressionOptions = RequestDecompressionOptions(
+        allowedFormats,
+        maxLayers,
+        decodedBodyLimit,
+        maxWindowBytes,
+        bufferSize
+    )
 }

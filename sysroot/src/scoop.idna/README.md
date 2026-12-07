@@ -1,23 +1,48 @@
 # scoop.idna
 
-独立 IDNA／Punycode Cone，依赖 core、std。执行 UTS #46 non-transitional、STD3、连字符、Bidi、ContextJ 与 DNS 长度检查；同步内存计算，没有 DNS、文件、线程或 suspend 入口。使用固定 Rust idna 1.1.0 和 ICU4X 2.3.0 后端，Unicode 数据为 17.0.0；不依赖 ICU4C 或 C++。
+国际化域名与原始 Punycode 编解码库。域名入口采用 UTS #46 non-transitional profile，执行 STD3、Bidi、ContextJ 和 DNS 长度检查；共享 Unicode 数据固定为 18.0.0。所有入口都是同步内存计算。
+
+## 主要 API
+
+| 需求 | 入口 |
+| --- | --- |
+| 域名传输与展示 | `Idna.toAscii`、`Idna.toUnicode` |
+| 复用已验证表示 | `Idna.parse`、`IdnaName` |
+| 单个标签 | `labelToAscii`、`labelToUnicode` |
+| 原始 Bootstring | `Punycode.encode`、`Punycode.decode` |
+| 格式失败与版本 | `IdnaException`、OrNone 入口、`Idna.unicodeVersion` |
+
+## 依赖与入门
+
+在应用的 `Cone.toml` 中声明直接使用的库：
+
+```toml
+[dependencies]
+"scoop:scoop.idna" = "0.1.0"
+```
+
+以下片段使用公开 API：
 
 ```scoop
 import scoop.idna.*
 
-val ascii = Idna.toAscii("bücher.example")
-val display = Idna.toUnicode(ascii)
-val name = Idna.parse("bücher.example")
-val invalid = Idna.toAsciiOrNone("a_b.example")
-val encoded = Punycode.encode("bücher")
+fun main() {
+    val name = Idna.parse("bücher.example")
+    println(name.ascii)
+    println(name.unicode)
+}
 ```
 
-`Idna` 的转换验证整个域名；`labelToAscii`／`labelToUnicode` 拒绝分隔符。`Punycode` 只执行 RFC 3492 原始编码，不代表结果是合法域名。异常区分正常格式失败和后端失败，OrNone 只转换前者。IDNA 数据版本可用 `Idna.unicodeVersion` 查询，后端版本见 `backendVersion`。
+## 使用约定
 
-需要同时保留传输与展示表示时使用 `Idna.parse`，返回的 `IdnaName.ascii`／`unicode` 复用一次验证结果，且不持有需要关闭的 native 状态。
+域名转换校验完整名称；单标签入口拒绝域名分隔符。`IdnaName` 同时保存 ASCII 和 Unicode 表示，适合一次验证后复用。
 
-准备同目标 native 资源后可直接运行本 Cone 的 `scoop test`。完整合同见 [IDNA 规范](../../../docs/specs/SCOOP-IDNA-SPEC.md)，构建及许可见 [vendor 说明](../../vendor/text_backend/README.md)。
+原始 `Punycode` 只实现 RFC 3492 编码，不代表结果是合法域名。它保留空串、ASCII 分隔符和标点等原始输入语义。
 
-M61 接受 UTS #46 允许的符号域名（如 `☃.example`）和 ContextO 情形（如 `a·b.cat`），不声明完整严格 IDNA2008 校验。上游不能细分的有效性错误统一为 InvalidLabel，code／labelIndex 没有实际值时为 None。
+本库接受 UTS #46 允许的符号域名和 ContextO 情形，不声明完整严格 IDNA2008 校验。OrNone 只转换普通格式失败，其他错误仍报告。域名解析不进行 DNS 查询，也没有需要使用者关闭的 parser。
 
-原始 Punycode 保留空串、ASCII 末尾分隔符、内嵌 NUL 与标点；它不提供域名有效性保证。Rust 内部不可恢复 OOM／panic 会终止进程，不保证转成 Backend 异常；普通格式失败始终通过返回状态处理。
+## 示例与参考
+
+- [IDNA 与 Punycode 示例](examples/README.md)
+- [IDNA 规范](../../../docs/specs/SCOOP-IDNA-SPEC.md)
+- [URL 与 IRI](../scoop.url/README.md)

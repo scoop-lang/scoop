@@ -107,16 +107,20 @@ impl Lowerer {
         &self,
         candidate: &ConstructorReferenceCandidate,
         context: ReferenceResolutionContext<'_>,
-    ) -> Result<Option<ApplicableReference>, ReferenceFailure> {
+    ) -> Result<Option<ApplicableReference>, super::resolution::ReferenceProbeError> {
         let mut state = self.clone();
-        let fail = |reason: String| ReferenceFailure {
+        let fail = |code, reason: String| ReferenceFailure {
             signature: format!("constructor `{}`", context.name),
             layer: "constructor candidate",
-            reason: reason.into(),
+            reason: ReferenceFailureReason::candidate(code, reason),
         };
         let declaration =
             ConstructorReferenceDeclaration::resolve(&mut state, candidate.clone(), context.span)
-                .map_err(fail)?;
+                .map_err(|reason| ReferenceFailure {
+                signature: format!("constructor `{}`", context.name),
+                layer: "constructor candidate",
+                reason,
+            })?;
         let own_type_param_count = candidate
             .alias
             .as_ref()
@@ -136,13 +140,16 @@ impl Lowerer {
                 expected_type: context.expected.map(|(ty, _)| *ty),
             })
             .map_err(|failure| {
-                fail(failure.describe(|constraint| {
+                if let crate::call_resolution::applicability::ReferenceApplicabilityFailure::Internal(error) = failure {
+                    return super::resolution::ReferenceProbeError::Internal(scoop_ast::Diagnostic::internal(scoop_source::DiagnosticCode::ICE0601, error));
+                }
+                super::resolution::ReferenceProbeError::Rejected(fail(failure.code(), failure.describe(|constraint| {
                     state.render_imported_constraint_failure(
                         &declaration.signature.owner_parameters,
                         &declaration.signature.callable_parameters,
                         constraint,
                     )
-                }))
+                })))
             })?;
         Ok(Some(ApplicableReference {
             state: Box::new(state),

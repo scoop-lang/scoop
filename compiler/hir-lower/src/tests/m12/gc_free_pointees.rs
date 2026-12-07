@@ -145,6 +145,7 @@ fn type_alias(name: &str, target: TypeRef) -> Decl {
 
 fn omitted_optional_global(name: &str, inner: TypeRef) -> Decl {
     Decl::Global(ast::PropertyDecl {
+        inline_hint: false,
         context_parameters: Vec::new(),
         annotations: Vec::new(),
         visibility: ast::VisibilitySyntax::Omitted,
@@ -488,8 +489,12 @@ fn constructor_regions_and_default_templates_propagate_callable_pointee_requirem
             })
             .collect::<Vec<_>>();
         assert_eq!(application_errors.len(), 1, "{name}: {errors:#?}");
-        assert_eq!(application_errors[0].file, 1, "{name}");
-        assert_eq!(application_errors[0].span, Some(expected_span), "{name}");
+        assert_eq!(
+            diagnostic_source(application_errors[0]),
+            &scoop_identity::SourceIdentity::single_file(),
+            "{name}"
+        );
+        assert_eq!(application_errors[0].span(), Some(expected_span), "{name}");
     }
 }
 
@@ -501,6 +506,7 @@ fn runtime_global_initializer_validates_callable_pointee_requirements() {
     )];
     declarations.extend(pointer_requirement_functions());
     declarations.push(Decl::Global(ast::PropertyDecl {
+        inline_hint: false,
         context_parameters: Vec::new(),
         annotations: Vec::new(),
         visibility: ast::VisibilitySyntax::Omitted,
@@ -847,6 +853,7 @@ fn closed_pointee_applications_are_replayed_in_class_initialization_regions() {
     };
     derived_decl.members = vec![
         ast::ClassMember::StoredProperty(ast::PropertyDecl {
+            inline_hint: false,
             context_parameters: Vec::new(),
             annotations: Vec::new(),
             visibility: ast::VisibilitySyntax::Omitted,

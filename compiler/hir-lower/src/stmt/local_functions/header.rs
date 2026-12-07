@@ -7,12 +7,14 @@ impl Lowerer {
     ) -> Option<hir::LocalFunctionId> {
         if let Some(operator) = decl.operator {
             self.error(
+                scoop_source::DiagnosticCode::E0725,
                 operator.span,
                 "`operator` requires a member or extension receiver".to_string(),
             );
         }
         if let Some(infix) = decl.infix {
             self.error(
+                scoop_source::DiagnosticCode::E0725,
                 infix.span,
                 "`infix` requires a member or extension receiver".to_string(),
             );
@@ -26,6 +28,7 @@ impl Lowerer {
                 .any(|existing| existing.name == param.name.text)
             {
                 self.error(
+                    scoop_source::DiagnosticCode::E0301,
                     param.span,
                     format!("duplicate type parameter `{}`", param.name.text),
                 );
@@ -65,34 +68,35 @@ impl Lowerer {
             .next(scoop_identity::StructuralDefinitionSiteRole::LocalDeclaration);
         let local_number = self.local_function_by_function.len();
         let access = self.local_declaration_access();
-        let function = self.functions.alloc(hir::Function {
-            signature: hir::CallableSignature {
-                context_parameters,
-                release_callability: Default::default(),
-                name: format!("$local.{local_number}.{}", decl.name.text),
-                is_suspend: decl.is_suspend,
-                modifiers: hir::CallableModifiers::default(),
-                params: Vec::new(),
-                return_ty,
-                attributes,
-                span: decl.span,
-            },
+        let function = self.functions.alloc(
+            hir::Function {
+                signature: hir::CallableSignature {
+                    inline_hint: decl.inline_hint,
+                    context_parameters,
+                    release_callability: Default::default(),
+                    name: format!("$local.{local_number}.{}", decl.name.text),
+                    is_suspend: decl.is_suspend,
+                    modifiers: hir::CallableModifiers::default(),
+                    params: Vec::new(),
+                    return_ty,
+                    attributes,
+                    span: decl.span,
+                },
 
-            access,
-            genericity: hir::FunctionGenericity::Plain,
-            kind: hir::FunctionKind::User(hir::Body {
-                locals: la_arena::Arena::new(),
-                statements: Vec::new(),
-            }),
-            method: None,
-        });
-        self.source_function_declarations.insert(
-            function,
-            crate::SourceFunctionDeclaration {
+                access,
+                genericity: hir::FunctionGenericity::Plain,
+                kind: hir::FunctionKind::User(hir::Body {
+                    locals: la_arena::Arena::new(),
+                    statements: Vec::new(),
+                }),
+                method: None,
+            },
+            crate::FunctionOrigin::Source(crate::SourceFunctionDeclaration {
                 name: decl.name.text.clone(),
                 name_span: Some(decl.name.span),
-            },
+            }),
         );
+
         self.record_function_file(function, self.current_file);
         self.signatures.insert(
             function,
@@ -137,6 +141,7 @@ impl Lowerer {
             .any(|candidate| self.same_parameter_signature(function, candidate));
         if duplicate {
             self.error(
+                scoop_source::DiagnosticCode::E0302,
                 decl.name.span,
                 format!(
                     "local function `{}` is already declared with the same signature",

@@ -14,7 +14,9 @@ public struct Int :
     Compare<Int>,
     RangeTo<Int, IntRange>,
     RangeUntil<Int, IntRange>,
-    Equals<Int>, ToString, Hash {
+    Equals<Int>,
+    ToString,
+    Hash {
     /**
      * Rounds the integer directly to IEEE binary32 using round-to-nearest, ties-to-even.
      */
@@ -36,7 +38,6 @@ public struct Int :
     @NoGC
     @Intrinsic("int_equals")
     public override operator fun equals(other: Int): Boolean
-
 
     /**
      * Returns the unchanged integer value.
@@ -90,6 +91,8 @@ public struct Int :
     /**
      * Returns the quotient truncated toward zero. A zero divisor throws [ArithmeticException]. The
      * minimum value divided by -1 wraps to the minimum value.
+     *
+     * @throws ArithmeticException If other is zero.
      */
     @Intrinsic("int_div")
     public override operator fun div(other: Int): Int
@@ -97,6 +100,8 @@ public struct Int :
     /**
      * Returns the remainder associated with division truncated toward zero. A zero divisor throws
      * [ArithmeticException]. A nonzero remainder has the dividend's sign.
+     *
+     * @throws ArithmeticException If other is zero.
      */
     @Intrinsic("int_rem")
     public override operator fun rem(other: Int): Int
@@ -224,26 +229,34 @@ public struct Int :
     /**
      * Creates an ascending range including both this value and the endpoint.
      */
-    public override operator fun rangeTo(endpoint: Int): IntRange =
-        IntRange(this, endpoint, 1, false, true)
+    public override operator fun rangeTo(endpoint: Int): IntRange = IntRange(
+        this,
+        endpoint,
+        1,
+        false,
+        true
+    )
 
     /**
      * Creates an ascending range including this value and excluding the endpoint.
      */
-    public override operator fun rangeUntil(endpoint: Int): IntRange =
-        IntRange(this, endpoint, 1, false, false)
+    public override operator fun rangeUntil(endpoint: Int): IntRange = IntRange(
+        this,
+        endpoint,
+        1,
+        false,
+        false
+    )
 
     /**
      * Creates an ascending range with an exclusive endpoint.
      */
-    public infix fun until(endpoint: Int): IntRange =
-        IntRange(this, endpoint, 1, false, false)
+    public infix fun until(endpoint: Int): IntRange = IntRange(this, endpoint, 1, false, false)
 
     /**
      * Creates a descending range including both endpoints.
      */
-    public infix fun downTo(endpoint: Int): IntRange =
-        IntRange(this, endpoint, 1, true, true)
+    public infix fun downTo(endpoint: Int): IntRange = IntRange(this, endpoint, 1, true, true)
 
     /**
      * Returns the locale-independent decimal representation of this integer.
@@ -254,7 +267,9 @@ public struct Int :
      * Returns a hash consistent with same-type integer equality.
      */
     public override fun hash(): Long {
-        @Unsafe { return coreLongHash(this.toLong()) }
+        @Unsafe {
+            return coreLongHash(this.toLong())
+        }
     }
 
     /**
@@ -264,8 +279,11 @@ public struct Int :
         /**
          * Exposes the integer as a scalar value observation without reference identity.
          */
-        public override fun inspect(value: Int): ValueView =
-            ValueObservation(typeInfo<Int>().type, None, { ValueShape.Scalar(ScalarValue.Signed(value.toLong())) })
+        public override fun inspect(value: Int): ValueView = ValueObservation(
+            typeInfo<Int>().type,
+            None,
+            { ValueShape.Scalar(ScalarValue.Signed(value.toLong())) }
+        )
 
         /**
          * The smallest representable 32-bit signed integer.
@@ -279,14 +297,19 @@ public struct Int :
         /**
          * Writes the integer through the encoder's single-value container.
          */
-        public override fun encode(value: Int, encoder: Encoder): Unit =
-            encoder.singleValue().writeLong(value.toLong())
+        public override fun encode(value: Int, encoder: Encoder): Unit = encoder
+            .singleValue()
+            .writeLong(value.toLong())
 
         /**
          * Decodes an integer and rejects values outside the 32-bit signed range with
          * [DecodingException].
          */
-        public override fun decode(decoder: Decoder): Int =
-            decodeSigned(decoder, -2147483648L, 2147483647L).toInt()
+        public override fun decode(decoder: Decoder): Int = decodeSigned(
+            decoder,
+            -2147483648L,
+            2147483647L
+        )
+            .toInt()
     }
 }

@@ -118,6 +118,15 @@ pub enum DecodedGeneratedCallableKey {
         annotation: DecodedPersistentId<crate::PersistentAnnotationId>,
         parent: crate::DecodedCallableTemplateOwner,
     },
+    FieldReader {
+        cone: DecodedPersistentId<crate::ConeIdentity>,
+        function: DecodedCallableMaterialization,
+    },
+    ValueSpecialization {
+        cone: DecodedPersistentId<crate::ConeIdentity>,
+        function: DecodedCallableMaterialization,
+        signature: DecodedExactCallableSignature,
+    },
     TestEntry {
         cone: DecodedPersistentId<crate::ConeIdentity>,
     },
@@ -215,6 +224,23 @@ impl DecodedGeneratedCallableKey {
                         .map_err(GeneratedCallableResolutionError::Reference)?,
                 }
             }
+            Self::FieldReader { cone, function } => GeneratedCallableKey::FieldReader {
+                cone: resolve_id(resolver, cone)?,
+                function: function
+                    .resolve(resolver)
+                    .map_err(GeneratedCallableResolutionError::Reference)?,
+            },
+            Self::ValueSpecialization {
+                cone,
+                function,
+                signature,
+            } => GeneratedCallableKey::ValueSpecialization {
+                cone: resolve_id(resolver, cone)?,
+                function: function
+                    .resolve(resolver)
+                    .map_err(GeneratedCallableResolutionError::Reference)?,
+                signature: resolve_signature(signature, resolver)?,
+            },
             Self::TestEntry { cone } => GeneratedCallableKey::TestEntry {
                 cone: resolve_id(resolver, cone)?,
             },
@@ -320,6 +346,14 @@ impl DecodedGeneratedCallableKey {
 impl WireEncode for DecodedGeneratedCallableKey {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
         match self {
+            Self::ValueSpecialization {
+                cone,
+                function,
+                signature,
+            } => encode_three_value_sum(encoder, 21, cone, function, signature),
+            Self::FieldReader { cone, function } => {
+                encode_two_value_sum(encoder, 20, cone, function)
+            }
             Self::TestEntry { cone } => encode_value_sum(encoder, 17, cone),
             Self::AnnotationDescription { annotation, parent } => {
                 encode_two_value_sum(encoder, 18, annotation, parent)
@@ -384,6 +418,21 @@ impl WireDecode for DecodedGeneratedCallableKey {
     fn decode(decoder: &mut Decoder<'_>) -> Result<Self, WireError> {
         let (fields, tag) = decode_sum_header(decoder)?;
         match tag {
+            21 => {
+                expect_sum_length(decoder, fields, 4)?;
+                Ok(Self::ValueSpecialization {
+                    cone: decoder.field(1, DecodedPersistentId::decode)?,
+                    function: decoder.field(2, DecodedCallableMaterialization::decode)?,
+                    signature: decoder.field(3, DecodedExactCallableSignature::decode)?,
+                })
+            }
+            20 => {
+                expect_sum_length(decoder, fields, 3)?;
+                Ok(Self::FieldReader {
+                    cone: decoder.field(1, DecodedPersistentId::decode)?,
+                    function: decoder.field(2, DecodedCallableMaterialization::decode)?,
+                })
+            }
             17 => decode_id_variant(decoder, fields, |cone| Self::TestEntry { cone }),
             18 => {
                 expect_sum_length(decoder, fields, 3)?;
@@ -619,7 +668,7 @@ fn encode_value_sum(
     value.encode(encoder)
 }
 
-fn encode_two_value_sum(
+pub(super) fn encode_two_value_sum(
     encoder: &mut Encoder,
     tag: u64,
     first: &impl WireEncode,
@@ -633,7 +682,7 @@ fn encode_two_value_sum(
     second.encode(encoder)
 }
 
-fn encode_three_value_sum(
+pub(super) fn encode_three_value_sum(
     encoder: &mut Encoder,
     tag: u64,
     first: &impl WireEncode,

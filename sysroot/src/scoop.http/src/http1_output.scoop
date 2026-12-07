@@ -2,87 +2,191 @@ package scoop.http
 
 import scoop.bytes.ByteArrayBuilder
 
-internal enum Http1HeadKind { Request, Response, Metadata, Forbidden, Switch }
+internal enum Http1HeadKind {
+    Request, Response, Metadata, Forbidden, Switch
+}
 
-internal fun http1VersionText(version: HttpVersion): String = when (version) {
-    case Http10 -> "HTTP/1.0"
-    case Http11 -> "HTTP/1.1"
+internal val http1CrLf = "\r\n".toByteArray()
+
+internal val http1EmptyBytes: Array<Byte> = []
+
+private val fieldSeparator = ": ".toByteArray()
+
+private val contentLengthPrefix = "Content-Length: ".toByteArray()
+
+private val chunkedHeader = "Transfer-Encoding: chunked\r\n".toByteArray()
+
+private val closeHeader = "Connection: close\r\n".toByteArray()
+
+internal fun appendHttp1Decimal(output: ByteArrayBuilder, value: Long) {
+    var place = 1L
+    while (value / place >= 10L)
+        place *= 10L
+    while (place != 0L) {
+        output.append((48L + value / place % 10L).toByte())
+        place /= 10L
+    }
+}
+
+internal fun http1VersionBytes(version: HttpVersion): Array<Byte> = when (version) {
+    case Http10 -> http10Version
+    case Http11 -> http11Version
     case Http2 -> throw IllegalArgumentException(Some("HTTP/2 cannot use a textual HTTP/1 encoder"))
 }
 
 internal fun requireHttp1Method(method: Array<Byte>) {
-    if (!httpToken(method)) throw IllegalArgumentException(Some("invalid HTTP method token"))
+    if (!httpArrayToken(method)) throw IllegalArgumentException(Some("invalid HTTP method token"))
 }
 
 internal fun appendHttp1Field(output: ByteArrayBuilder, field: HttpField) {
-    if (!httpToken(field.name)) throw IllegalArgumentException(Some("invalid HTTP output field name"))
+    if (!httpArrayToken(field.name))
+        throw IllegalArgumentException(Some("invalid HTTP output field name"))
     requireHttpValue(field.value)
-    output.append(field.name).append(": ".toByteArray()).append(field.value).append("\r\n".toByteArray())
+    output.append(field.name).append(fieldSeparator).append(field.value).append(http1CrLf)
 }
 
 internal fun http1ResponseKind(head: HttpResponseHead, method: Array<Byte>): Http1HeadKind {
-    if (head.status < 100U || head.status > 999U) throw IllegalArgumentException(Some("HTTP status requires three digits"))
-    if (head.status == 101U || (httpBytesEqual(method, "CONNECT".toByteArray()) && head.status >= 200U && head.status < 300U))
+    if (head.status < 100U || head.status > 999U)
+        throw IllegalArgumentException(Some("HTTP status requires three digits"))
+    if (head.status ==
+        101U ||
+        (httpArrayEqual(method, httpConnectMethod) && head.status >= 200U && head.status < 300U)
+    )
         return Http1HeadKind.Switch
     if (head.status < 200U || head.status == 204U) return Http1HeadKind.Forbidden
-    if (head.status == 304U || httpBytesEqual(method, "HEAD".toByteArray())) return Http1HeadKind.Metadata
+    if (head.status == 304U || httpArrayEqual(method, httpHeadMethod)) return Http1HeadKind.Metadata
     return Http1HeadKind.Response
 }
 
 internal fun appendHttp1Headers(
-    output: ByteArrayBuilder, fields: Array<HttpField>, version: HttpVersion,
-    framing: Http1BodyFraming, kind: Http1HeadKind
+    output: ByteArrayBuilder,
+    fields: Array<HttpField>,
+    version: HttpVersion,
+    framing: Http1BodyFraming,
+    kind: Http1HeadKind
 ): Boolean {
-    val lengths = fields.findAll("content-length".toByteArray())
-    val encodings = fields.findAll("transfer-encoding".toByteArray())
-    if (lengths.size > 1L || encodings.size > 1L || (lengths.size != 0L && encodings.size != 0L))
-        throw IllegalArgumentException(Some("conflicting or repeated HTTP body framing fields"))
-    val length: Long? = if (lengths.size == 0L) None else Some(httpContentLength(lengths[0L].value))
-    val bodyless = kind == Http1HeadKind.Metadata || kind == Http1HeadKind.Forbidden || kind == Http1HeadKind.Switch
+    var length = -1L
+    var encoding: Array<Byte> = http1EmptyBytes
+    var hasEncoding = false
+    var close = false
+    var keepAlive = false
+    for (field in fields) {
+        when (httpKnownField(field.name, true)) {
+            case ContentLength -> {
+                if (length >= 0L || hasEncoding)
+                    throw IllegalArgumentException(
+                        Some("conflicting or repeated HTTP body framing fields")
+                    )
+                length = httpContentLength(field.value)
+            }
+
+            case TransferEncoding -> {
+                if (hasEncoding || length >= 0L)
+                    throw IllegalArgumentException(
+                        Some("conflicting or repeated HTTP body framing fields")
+                    )
+                encoding = field.value
+                hasEncoding = true
+            }
+
+            case Connection -> {
+                var start = 0L
+                while (start < field.value.size) {
+                    val(first, last, end) = httpCommaTokenAt(field.value, start)
+                    if (httpArrayAsciiRange(field.value, first, last, httpCloseToken))
+                        close = true
+                    else if (version ==
+                        HttpVersion.Http10 &&
+                        httpArrayAsciiRange(field.value, first, last, httpKeepAliveName)
+                    )
+                        keepAlive = true
+                    start = end + 1L
+                }
+            }
+
+            else -> {}
+        }
+        appendHttp1Field(output, field)
+    }
+    val bodyless = kind ==
+        Http1HeadKind.Metadata ||
+        kind ==
+        Http1HeadKind.Forbidden ||
+        kind ==
+        Http1HeadKind.Switch
     if (bodyless && framing != Http1BodyFraming.Empty)
         throw IllegalArgumentException(Some("this HTTP response cannot carry a body"))
-    if ((kind == Http1HeadKind.Forbidden || kind == Http1HeadKind.Switch) && lengths.size != 0L)
+    if ((kind == Http1HeadKind.Forbidden || kind == Http1HeadKind.Switch) && length >= 0L)
         throw IllegalArgumentException(Some("this HTTP response cannot carry Content-Length"))
 
-    for (field in fields) appendHttp1Field(output, field)
     when (framing) {
         case Empty -> {
-            if (encodings.size != 0L) throw IllegalArgumentException(Some("empty HTTP body cannot use Transfer-Encoding"))
-            if (kind != Http1HeadKind.Metadata && length != None && length!! != 0L)
-                throw IllegalArgumentException(Some("Content-Length disagrees with the empty HTTP body"))
-            if (kind == Http1HeadKind.Response && length == None) output.append("Content-Length: 0\r\n".toByteArray())
+            if (hasEncoding)
+                throw IllegalArgumentException(Some("empty HTTP body cannot use Transfer-Encoding"))
+            if (kind != Http1HeadKind.Metadata && length >= 0L && length != 0L)
+                throw IllegalArgumentException(
+                    Some("Content-Length disagrees with the empty HTTP body")
+                )
+            if (kind == Http1HeadKind.Response && length < 0L)
+                output.append(contentLengthPrefix).append(48.toByte()).append(http1CrLf)
         }
+
         case Length(val count) -> {
-            if (count < 0L || encodings.size != 0L || (length != None && length!! != count))
-                throw IllegalArgumentException(Some("Content-Length disagrees with HTTP body length"))
-            if (length == None) output.append(("Content-Length: " + count.toString() + "\r\n").toByteArray())
+            if (count < 0L || hasEncoding || (length >= 0L && length != count))
+                throw IllegalArgumentException(
+                    Some("Content-Length disagrees with HTTP body length")
+                )
+            if (length < 0L) {
+                output.append(contentLengthPrefix)
+                appendHttp1Decimal(output, count)
+                output.append(http1CrLf)
+            }
         }
+
         case Chunked -> {
-            if (version != HttpVersion.Http11 || length != None)
-                throw IllegalArgumentException(Some("chunked output requires HTTP/1.1 without Content-Length"))
-            if (encodings.size == 0L) output.append("Transfer-Encoding: chunked\r\n".toByteArray())
-            else requireFinalChunked(encodings[0L].value)
+            if (version != HttpVersion.Http11 || length >= 0L)
+                throw IllegalArgumentException(
+                    Some("chunked output requires HTTP/1.1 without Content-Length")
+                )
+            if (!hasEncoding) output.append(chunkedHeader) else requireFinalChunked(encoding)
         }
+
         case Eof -> {
-            if (kind != Http1HeadKind.Response || length != None || httpHasToken(fields, "transfer-encoding", "chunked"))
-                throw IllegalArgumentException(Some("EOF framing requires a response without a length or chunked encoding"))
-            if (!httpHasToken(fields, "connection", "close")) output.append("Connection: close\r\n".toByteArray())
+            if (kind !=
+                Http1HeadKind.Response ||
+                length >=
+                0L ||
+                (hasEncoding && httpArrayHasToken(encoding, httpChunkedToken))
+            )
+                throw IllegalArgumentException(
+                    Some("EOF framing requires a response without a length or chunked encoding")
+                )
+            if (!close) output.append(closeHeader)
         }
     }
-    output.append("\r\n".toByteArray())
-    return kind == Http1HeadKind.Switch || framing == Http1BodyFraming.Eof || httpHasToken(fields, "connection", "close") ||
-        (version == HttpVersion.Http10 && !httpHasToken(fields, "connection", "keep-alive"))
+    output.append(http1CrLf)
+    return kind ==
+        Http1HeadKind.Switch ||
+        framing ==
+        Http1BodyFraming.Eof ||
+        close ||
+        (version == HttpVersion.Http10 && !keepAlive)
 }
 
 private fun requireFinalChunked(value: Array<Byte>) {
-    val parts = httpCommaParts(value)
-    val chunked = "chunked".toByteArray()
-    if (parts.size == 0L || !httpAsciiEqual(parts[parts.size - 1L], chunked))
-        throw IllegalArgumentException(Some("chunked must be the final HTTP transfer coding"))
-    var index = 0L
-    while (index < parts.size - 1L) {
-        if (parts[index].size == 0L || httpAsciiEqual(parts[index], chunked))
+    var start = 0L
+    while (true) {
+        val(first, last, end) = httpCommaTokenAt(value, start)
+        val chunked = httpArrayAsciiRange(value, first, last, httpChunkedToken)
+        if (end == value.size) {
+            if (!chunked)
+                throw IllegalArgumentException(
+                    Some("chunked must be the final HTTP transfer coding")
+                )
+            return
+        }
+        if (first == last || chunked)
             throw IllegalArgumentException(Some("invalid HTTP transfer coding order"))
-        index += 1L
+        start = end + 1L
     }
 }

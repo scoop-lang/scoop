@@ -12,6 +12,11 @@ import scoop.time.Instant
 import scoop.url.Url
 import scoop.http.asyncio.*
 
+/**
+ * Copies these values, applies configure, and returns the result.
+ *
+ * @throws Throwable If configure throws.
+ */
 public fun HttpCacheOptions.copy(
     configure: HttpCacheOptionsBuilder.() -> Unit = {}
 ): HttpCacheOptions {
@@ -22,9 +27,15 @@ public fun HttpCacheOptions.copy(
     return builder.snapshot(this.storage)
 }
 
+/** Mutable settings used to create or copy [HttpCacheOptions]. */
 public class HttpCacheOptionsBuilder internal constructor() {
+    /** An explicit isolation partition; None selects the client's default partition. */
     public var partition: String? = None
+    /** The wall clock used for response age and freshness. */
     public var clock: Clock = SystemClock
-    internal fun snapshot(storage: HttpCache): HttpCacheOptions =
-        HttpCacheOptions(storage, partition, clock)
+    internal fun snapshot(storage: HttpCache): HttpCacheOptions = HttpCacheOptions(
+        storage,
+        partition,
+        clock
+    )
 }

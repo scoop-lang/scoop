@@ -13,24 +13,26 @@ public class HttpParameter internal constructor(
      * The normalized parameter name, including any extended-value asterisk.
      */
     public val name: String,
-        /**
+    /**
          * Parameter bytes after quoted-string unescaping.
          */
-        public val value: Array<Byte>,
-        /**
+    public val value: Array<Byte>,
+    /**
          * Whether the source used quoted-string syntax.
          */
-        public val wasQuoted: Boolean,
-    internal val valueOffset: Long, internal val sourceField: String
+    public val wasQuoted: Boolean,
+    internal val valueOffset: Long,
+    internal val sourceField: String
 ) {
     public constructor(name: String, value: List<Byte>, quoted: Boolean = false)
-        : this(httpNormalizedToken(name), checkedHttpParameter(value), quoted, 0L, "HTTP parameter") {}
+    : this(httpNormalizedToken(name), checkedHttpParameter(value), quoted, 0L, "HTTP parameter") {}
 
     /**
      * Decodes charset/language/percent-encoded extended syntax. UTF-8 is supported; ISO-8859-1
      * requires explicit compatibility.
      */
-    public fun decodeExtended(allowIso88591: Boolean = false): HttpExtendedValue = decodeHttpExtended(this, allowIso88591)
+    public fun decodeExtended(allowIso88591: Boolean = false): HttpExtendedValue =
+        decodeHttpExtended(this, allowIso88591)
 
     /**
      * Factories for encoded extended parameters.
@@ -39,12 +41,18 @@ public class HttpParameter internal constructor(
         /**
          * Encodes Unicode text as a UTF-8 extended parameter, adding the trailing asterisk to the
          * supplied base name.
+         *
+         * @throws IllegalArgumentException If extended parameter name is invalid. If extended
+         *   parameter language is invalid.
          */
         public fun extended(name: String, text: String, language: String = ""): HttpParameter {
-            if (name.charLength == 0L) throw IllegalArgumentException(Some("empty extended parameter name"))
-            for (byte in name.toByteArray()) if (!httpAttributeByte(byte.toUByte().toInt()))
-                throw IllegalArgumentException(Some("invalid extended parameter name"))
-            if (!httpLanguageTag(language)) throw IllegalArgumentException(Some("invalid extended parameter language"))
+            if (name.charLength == 0L)
+                throw IllegalArgumentException(Some("empty extended parameter name"))
+            for (byte in name.toByteArray())
+                if (!httpAttributeByte(byte.toUByte().toInt()))
+                    throw IllegalArgumentException(Some("invalid extended parameter name"))
+            if (!httpLanguageTag(language))
+                throw IllegalArgumentException(Some("invalid extended parameter language"))
             val value = ("UTF-8'" + language + "'" + PercentEncoding.encode(text)).toByteArray()
             return HttpParameter(name.lowercaseAscii() + "*", value, false, 0L, "HTTP parameter")
         }
@@ -53,8 +61,9 @@ public class HttpParameter internal constructor(
 
 internal fun checkedHttpParameter(value: List<Byte>): Array<Byte> {
     val bytes = value.toArray()
-    for (byte in bytes) if (!httpQuotedByte(byte.toUByte().toInt()))
-        throw IllegalArgumentException(Some("invalid HTTP parameter byte"))
+    for (byte in bytes)
+        if (!httpQuotedByte(byte.toUByte().toInt()))
+            throw IllegalArgumentException(Some("invalid HTTP parameter byte"))
     return bytes
 }
 
@@ -62,14 +71,16 @@ internal fun uniqueHttpParameters(parameters: List<HttpParameter>): Array<HttpPa
     val copied = parameters.toArray()
     val names = HashSet<String>()
     for (parameter in copied) {
-        if (!names.add(parameter.name)) throw IllegalArgumentException(Some("duplicate HTTP parameter " + parameter.name))
+        if (!names.add(parameter.name))
+            throw IllegalArgumentException(Some("duplicate HTTP parameter " + parameter.name))
     }
     return copied
 }
 
 internal fun findHttpParameter(parameters: List<HttpParameter>, name: String): HttpParameter? {
     val normalized = name.lowercaseAscii()
-    for (parameter in parameters) if (parameter.name == normalized) return Some(parameter)
+    for (parameter in parameters)
+        if (parameter.name == normalized) return Some(parameter)
     return None
 }
 
@@ -77,14 +88,21 @@ internal fun encodeHttpParameters(primary: String, parameters: List<HttpParamete
     val output = ByteArrayBuilder()
     output.append(primary.toByteArray())
     for (parameter in parameters) {
-        output.append("; ".toByteArray()); output.append(parameter.name.toByteArray()); output.append(61.toByte())
+        output.append("; ".toByteArray());
+        output.append(parameter.name.toByteArray());
+        output.append(61.toByte())
         appendHttpParameterValue(output, parameter.value, parameter.wasQuoted)
     }
     return output.toByteArray()
 }
 
-internal fun appendHttpParameterValue(output: ByteArrayBuilder, value: List<Byte>, quoted: Boolean) {
-    if (!quoted && httpToken(value)) output.append(value)
+internal fun appendHttpParameterValue(
+    output: ByteArrayBuilder,
+    value: List<Byte>,
+    quoted: Boolean
+) {
+    if (!quoted && httpToken(value))
+        output.append(value)
     else {
         output.append(34.toByte())
         for (byte in value) {

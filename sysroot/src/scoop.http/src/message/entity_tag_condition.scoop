@@ -10,14 +10,14 @@ public class HttpEntityTagCondition private constructor(
      * Whether this condition matches any current representation.
      */
     public val isWildcard: Boolean,
-        /**
+    /**
          * The explicitly listed tags when the condition is not a wildcard.
          */
-        public val tags: Array<HttpEntityTag>,
-        /**
+    public val tags: Array<HttpEntityTag>,
+    /**
          * The original parsed field-value bytes, or None for a programmatically constructed value.
          */
-        public val originalValue: Array<Byte>?
+    public val originalValue: Array<Byte>?
 ) {
     public constructor(tags: List<HttpEntityTag>) : this(false, tags.toArray(), None) {}
 
@@ -42,7 +42,10 @@ public class HttpEntityTagCondition private constructor(
     /**
      * Builds an If-None-Match request field.
      */
-    public fun toIfNoneMatchField(): HttpField = HttpField("If-None-Match".toByteArray(), toByteArray())
+    public fun toIfNoneMatchField(): HttpField = HttpField(
+        "If-None-Match".toByteArray(),
+        toByteArray()
+    )
 
     /**
      * Construction and parsing of this structured HTTP field.
@@ -55,8 +58,14 @@ public class HttpEntityTagCondition private constructor(
 
         /**
          * Parses the complete field value, throwing HttpFieldParseException for malformed syntax.
+         *
+         * @throws scoop.http.HttpFieldParseException If the value does not match this HTTP field's
+         *   syntax.
          */
-        public fun parse(value: List<Byte>, fieldName: String = "If-None-Match"): HttpEntityTagCondition {
+        public fun parse(
+            value: List<Byte>,
+            fieldName: String = "If-None-Match"
+        ): HttpEntityTagCondition {
             val reader = HttpFieldReader(fieldName, value)
             reader.skipOws()
             if (reader.peek() == 42) {
@@ -67,31 +76,51 @@ public class HttpEntityTagCondition private constructor(
             }
             val tags = ArrayList<HttpEntityTag>()
             while (!reader.ended) {
-                if (reader.peek() == 44) { reader.position += 1L; reader.skipOws(); continue }
+                if (reader.peek() == 44) {
+                    reader.position += 1L;
+                    reader.skipOws();
+                    continue
+                }
                 tags.add(HttpEntityTag.read(reader))
                 reader.skipOws()
-                if (!reader.ended) { reader.expect(44); reader.skipOws() }
+                if (!reader.ended) {
+                    reader.expect(44);
+                    reader.skipOws()
+                }
             }
             return HttpEntityTagCondition(false, tags.toArray(), Some(reader.bytes))
         }
         /**
          * Parses the complete field value, throwing HttpFieldParseException for malformed syntax.
+         *
+         * @throws scoop.http.HttpFieldParseException If the value does not match this HTTP field's
+         *   syntax.
          */
-        public fun parse(value: String, fieldName: String = "If-None-Match"): HttpEntityTagCondition =
-            parse(value.toByteArray(), fieldName)
+        public fun parse(
+            value: String,
+            fieldName: String = "If-None-Match"
+        ): HttpEntityTagCondition = parse(value.toByteArray(), fieldName)
         /**
          * Parses the complete value, returning None for HttpFieldParseException while propagating
          * unrelated failures.
          */
-        public fun parseOrNone(value: List<Byte>, fieldName: String = "If-None-Match"): HttpEntityTagCondition? {
-            try { return Some(parse(value, fieldName)) }
-            catch (_: HttpFieldParseException) { return None }
+        public fun parseOrNone(
+            value: List<Byte>,
+            fieldName: String = "If-None-Match"
+        ): HttpEntityTagCondition? {
+            try {
+                return Some(parse(value, fieldName))
+            } catch (_: HttpFieldParseException) {
+                return None
+            }
         }
         /**
          * Parses the complete value, returning None for HttpFieldParseException while propagating
          * unrelated failures.
          */
-        public fun parseOrNone(value: String, fieldName: String = "If-None-Match"): HttpEntityTagCondition? =
-            parseOrNone(value.toByteArray(), fieldName)
+        public fun parseOrNone(
+            value: String,
+            fieldName: String = "If-None-Match"
+        ): HttpEntityTagCondition? = parseOrNone(value.toByteArray(), fieldName)
     }
 }

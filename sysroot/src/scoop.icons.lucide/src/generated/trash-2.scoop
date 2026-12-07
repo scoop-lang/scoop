@@ -4,6 +4,8 @@ package scoop.icons.lucide
 import scoop.compiler.includeStr
 import scoop.graphics.svg.SvgAsset
 
-public val trash2: SvgAsset get() {
-    return SvgAsset(includeStr("../../assets/trash-2.svg"))
-}
+/** Lucide trash 2 icon on a 24 by 24 grid. */
+public val trash2: SvgAsset
+    get() {
+        return SvgAsset(includeStr("../../assets/trash-2.svg"))
+    }

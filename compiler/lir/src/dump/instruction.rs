@@ -314,6 +314,11 @@ pub(super) fn dump_instruction(
             value.representation().layout().alignment(),
             value.representation().storage_type().dump()
         )),
+        Instruction::CopyValue { out, value } => buf.push_str(&format!(
+            "    t{} = copy {}\n",
+            out.into_raw(),
+            value_name(*value)
+        )),
         Instruction::MakeAggregate { out, elements } => {
             let elements: Vec<String> = elements.iter().map(|e| value_name(*e)).collect();
             buf.push_str(&format!(
@@ -612,12 +617,6 @@ pub(super) fn dump_instruction(
             safepoint_name(function, site.safepoint),
             live_set_name(&site.live)
         )),
-        Instruction::Invoke { site } => {
-            buf.push_str(&format!(
-                "    invoke {}\n",
-                invoke_site_name(function, site)
-            ));
-        }
         Instruction::LandingPad { record, raw } => buf.push_str(&format!(
             "    (t{}, t{}) = landingpad : ({}, {})\n",
             record.into_raw(),
@@ -734,14 +733,16 @@ pub(super) fn dump_instruction(
         Instruction::ArraySet {
             array,
             index,
+            field,
             value,
             array_type,
         } => buf.push_str(&format!(
-            "    array_set array{} {} {} {}\n",
+            "    array_set array{} {} {} {}{}\n",
             array_type.into_raw(),
             value_name(*array),
             value_name(*index),
-            value_name(*value)
+            value_name(*value),
+            field.map(|i| format!(" field {i}")).unwrap_or_default()
         )),
         Instruction::ArrayClone {
             source_type,

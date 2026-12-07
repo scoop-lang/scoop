@@ -71,7 +71,13 @@ fn all_scoop_argument_and_return_kinds_round_trip_and_recheck_shape() {
     let arguments = [
         ScoopAbiArgument::elided_zst(zero(first_type())).unwrap(),
         ScoopAbiArgument::direct(scalar(first_type())).unwrap(),
-        ScoopAbiArgument::indirect(aggregate(first_type())).unwrap(),
+        ScoopAbiArgument::indirect(
+            aggregate(first_type()),
+            crate::IndirectPassing::ByValue {
+                alignment: std::num::NonZeroU64::new(8).unwrap(),
+            },
+        )
+        .unwrap(),
         ScoopAbiArgument::direct_parts(
             storage(first_type(), 16, ScoopAbiValueShape::Interface),
             crate::AbiCoercion::interface(),
@@ -192,7 +198,13 @@ fn canonical_signature() -> CanonicalScoopAbiFunctionSignature {
         vec![
             ScoopAbiArgument::elided_zst(zero(first_type())).unwrap(),
             ScoopAbiArgument::direct(scalar(first_type())).unwrap(),
-            ScoopAbiArgument::indirect(aggregate(first_type())).unwrap(),
+            ScoopAbiArgument::indirect(
+                aggregate(first_type()),
+                crate::IndirectPassing::ByValue {
+                    alignment: std::num::NonZeroU64::new(8).unwrap(),
+                },
+            )
+            .unwrap(),
         ],
         ScoopAbiReturn::direct(scalar(second_type())).unwrap(),
         GcEffect::NoGc,

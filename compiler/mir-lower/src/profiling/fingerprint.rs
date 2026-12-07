@@ -239,9 +239,11 @@ impl Writer<'_> {
                 array_type,
                 array,
                 index,
+                field,
                 value,
             } => {
                 self.tag("array-set");
+                self.number(field.map_or(0, |index| u64::from(index) + 1));
                 self.ty(&mir::Type::Class(*array_type));
                 self.expr(array);
                 self.expr(index);
@@ -300,6 +302,7 @@ impl Writer<'_> {
             }
             mir::Terminator::Branch {
                 cond,
+                weights: _,
                 then_block,
                 else_block,
             } => {
@@ -307,6 +310,20 @@ impl Writer<'_> {
                 self.expr(cond);
                 self.block(*then_block);
                 self.block(*else_block);
+            }
+            mir::Terminator::Switch {
+                value,
+                cases,
+                otherwise,
+            } => {
+                self.tag("switch");
+                self.expr(value);
+                self.number(cases.len() as u64);
+                for (pattern, block) in cases {
+                    self.number(*pattern);
+                    self.block(*block);
+                }
+                self.block(*otherwise);
             }
             mir::Terminator::Return { value } => {
                 self.tag("return");

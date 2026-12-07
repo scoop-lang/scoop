@@ -1,0 +1,39 @@
+package __PACKAGE__
+
+import scoop.graphics.text.TextAlignment
+import scoop.ui.*
+import scoop.ui.component.*
+import scoop.ui.style.ThemeMode
+import scoop.ui.style.ThemeSource
+import scoop.ui.style.liquidglass.liquidGlassTheme
+
+internal val appTheme = ThemeSource(liquidGlassTheme())
+
+internal fun useDarkAppearance(dark: Boolean) {
+    val mode = if (dark) ThemeMode.Dark else ThemeMode.Light
+    if (appTheme.current.value.tokens.mode != mode) appTheme.current.value = liquidGlassTheme(mode)
+}
+
+internal class Counter(scope: ComponentScope) : Component(scope) {
+    private val count = state(0)
+
+    public override fun render(): View {
+        val count = this.count
+        val controls = column {
+            spacing = 20.0
+            label(count.value.toString()) {
+                settings { alignment = TextAlignment.Center }
+                style {
+                    fontSize = Some(56.0)
+                    weight = Some(600)
+                }
+                semantics = ComponentSemantics(automationId = Some("counter-value"))
+            }
+            button("Increment", { count.value += 1 }) {
+                size = ButtonSize.Lg
+                semantics = ComponentSemantics(automationId = Some("counter-increment"))
+            }
+        }
+        return frame(controls) { maxWidth = Some(156.0) }
+    }
+}

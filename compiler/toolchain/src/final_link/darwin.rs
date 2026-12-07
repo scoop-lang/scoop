@@ -1,5 +1,6 @@
 //! Explicit Darwin final-link toolchain; independent of the Scoop backend.
 use super::{FinalLinkOptions, FinalOutputKind, OutputConfiguration, output::NATIVE_APP_ENTRY};
+use scoop_process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -25,6 +26,7 @@ const PRODUCTION_SYMBOLS: &str = "_scoop$1$bs$*\n";
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DarwinFinalLinkProfile {
     startup: ValidatedCBridgeToolchainInvocation,
+    swift_toolchain: Option<PathBuf>,
     pub(super) data: Discovery,
 }
 
@@ -49,18 +51,26 @@ impl DarwinFinalLinkProfile {
         let output = OutputConfiguration::resolve(startup.target(), options)?;
         let linker = tools::resolve(tools::candidates(options.linker.as_deref())?)?;
         let system = SystemProvider::read(
-            scoop_slib::MachOArchitecture::for_target(startup.profile().contract().target().id())
-                .map_err(error)?,
-            startup.sdk_root().map_err(error)?,
+            startup.target().architecture(),
+            startup.apple_platform().ok_or_else(|| {
+                error(
+                    scoop_source::DiagnosticCode::ICE2201,
+                    "Mach-O final link requires an Apple deployment platform",
+                )
+            })?,
+            startup
+                .sdk_root()
+                .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2201, cause))?,
             startup
                 .profile()
                 .contract()
                 .deployment()
-                .map_err(error)?
+                .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2201, cause))?
                 .minimum_os(),
         )?;
         Ok(Self {
             startup,
+            swift_toolchain: options.swift_toolchain.clone(),
             data: Discovery {
                 output,
                 native_roots,
@@ -84,10 +94,11 @@ impl DarwinFinalLinkProfile {
         &self.data.linker
     }
     pub fn linker_args(&self) -> Vec<&'static str> {
-        let architecture = match self.target().architecture() {
-            scoop_lir::TargetArchitecture::Aarch64 => "arm64",
-            scoop_lir::TargetArchitecture::X86_64 => "x86_64",
-        };
+        // LLD 22.1 can move the destination write of AdrpLdrGot ahead of an
+        // intervening use of the old register value.
+        let architecture = self.target().architecture();
+        let hint_option = (architecture == scoop_lir::TargetArchitecture::Aarch64)
+            .then_some("-ignore_optimization_hints");
         let output_options: &[&str] = match self.data.output.kind() {
             FinalOutputKind::Executable => &[
                 "-execute",
@@ -99,14 +110,25 @@ impl DarwinFinalLinkProfile {
             ],
             FinalOutputKind::SharedLibrary => &["-dylib"],
         };
-        ["-flavor", "darwin", "-arch", architecture]
-            .into_iter()
-            .chain(output_options.iter().copied())
-            .chain(OPTIONS.iter().copied())
-            .collect()
+        [
+            "-flavor",
+            "darwin",
+            "-arch",
+            scoop_target_data::apple_architecture(architecture),
+        ]
+        .into_iter()
+        .chain(hint_option)
+        .chain(output_options.iter().copied())
+        .chain(OPTIONS.iter().copied())
+        .collect()
     }
     pub fn startup_toolchain(&self) -> &ValidatedCBridgeToolchainInvocation {
         &self.startup
+    }
+    pub fn platform(&self) -> scoop_target_data::ApplePlatform {
+        self.startup
+            .apple_platform()
+            .expect("Apple startup toolchain")
     }
     pub fn system_provider(&self) -> &SystemProvider {
         &self.data.system
@@ -114,6 +136,38 @@ impl DarwinFinalLinkProfile {
 
     pub fn cxx(&self) -> bool {
         self.data.cxx.is_some()
+    }
+
+    /// Ask the selected C driver for the compiler runtime for this deployment.
+    pub fn compiler_builtins_archive(&self) -> Result<PathBuf, ToolchainError> {
+        let output = self
+            .startup
+            .driver_command()
+            .arg("-print-libgcc-file-name")
+            .scoop_output()
+            .map_err(|cause| error(scoop_source::DiagnosticCode::E2302, cause))?;
+        if !output.status.success() {
+            return Err(error(
+                scoop_source::DiagnosticCode::E2302,
+                format!(
+                    "cannot locate Darwin compiler builtins: {}",
+                    String::from_utf8_lossy(&output.stderr)
+                ),
+            ));
+        }
+        let path = std::str::from_utf8(&output.stdout)
+            .map_err(|cause| error(scoop_source::DiagnosticCode::E2302, cause))?;
+        Ok(PathBuf::from(path.trim_end()))
+    }
+
+    /// Only queried after an actually required Swift library was absent in the SDK.
+    pub fn swift_library_roots(&self) -> Result<Vec<PathBuf>, ToolchainError> {
+        let root = crate::swift::toolchain_root(self.swift_toolchain.as_deref())?;
+        let platform = self.platform().sdk();
+        Ok(vec![
+            root.join("usr/lib/swift").join(platform),
+            root.join("usr/lib/swift_static").join(platform),
+        ])
     }
 
     pub fn linker_argument(&self, command: &mut Command, argument: impl AsRef<std::ffi::OsStr>) {
@@ -125,7 +179,8 @@ impl DarwinFinalLinkProfile {
     }
 
     pub fn fingerprint(&self) -> Result<Digest256, ToolchainError> {
-        domain_separated_cbor_hash("scoop-final-link-profile-v3", self).map_err(error)
+        domain_separated_cbor_hash("scoop-final-link-profile-v3", self)
+            .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2201, cause))
     }
 
     /// Callers append the ordered objects, aliases and selected system stubs.
@@ -140,7 +195,7 @@ impl DarwinFinalLinkProfile {
             .profile()
             .contract()
             .deployment()
-            .map_err(error)?;
+            .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2201, cause))?;
         // The link plan supplies the selected SDK and C++ stubs explicitly.
         let mut command = Command::new(&self.data.linker);
         command
@@ -154,15 +209,18 @@ impl DarwinFinalLinkProfile {
         // Unwind boundary aliases refer to input records consumed by LLD. Resolve
         // their relocations, but do not emit these production-only aliases into
         // the final symbol table. Real callable and data symbols remain available.
-        std::fs::create_dir_all(scratch).map_err(error)?;
+        std::fs::create_dir_all(scratch)
+            .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
         let production_symbols = scratch.join("production-symbols.txt");
-        std::fs::write(&production_symbols, PRODUCTION_SYMBOLS).map_err(error)?;
+        std::fs::write(&production_symbols, PRODUCTION_SYMBOLS)
+            .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
         command
             .arg("-non_global_symbols_strip_list")
             .arg(production_symbols);
         if self.data.output.kind() == FinalOutputKind::SharedLibrary {
             let exports = scratch.join("native-app.exports");
-            std::fs::write(&exports, format!("_{NATIVE_APP_ENTRY}\n")).map_err(error)?;
+            std::fs::write(&exports, format!("_{NATIVE_APP_ENTRY}\n"))
+                .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
             self.linker_argument(&mut command, "-exported_symbols_list");
             self.linker_argument(&mut command, exports);
             self.linker_argument(&mut command, "-install_name");
@@ -173,7 +231,7 @@ impl DarwinFinalLinkProfile {
         }
         for argument in [
             "-platform_version".into(),
-            "macos".into(),
+            self.platform().linker_name().into(),
             deployment.minimum_os().to_string().into(),
             deployment.sdk().to_string().into(),
             "-syslibroot".into(),
@@ -228,6 +286,6 @@ impl WireEncode for DarwinFinalLinkProfile {
     }
 }
 
-fn error(value: impl std::fmt::Display) -> ToolchainError {
-    ToolchainError(format!("final-link toolchain: {value}"))
+fn error(code: scoop_source::DiagnosticCode, value: impl std::fmt::Display) -> ToolchainError {
+    ToolchainError::new(code, format!("final-link toolchain: {value}"))
 }

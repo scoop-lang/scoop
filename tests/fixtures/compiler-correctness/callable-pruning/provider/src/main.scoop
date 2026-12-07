@@ -14,7 +14,11 @@ public class Payload(public val value: Int) : Child {
     }
 }
 
-public fun make(): Child = Payload(21)
+public class Alternate : Child {
+    public override fun number(): Int = 20
+}
+
+public fun make(alternate: Boolean): Child = if (alternate) Alternate() else Payload(21)
 
 public fun deadLeaf(): Int {
     gcCollect()

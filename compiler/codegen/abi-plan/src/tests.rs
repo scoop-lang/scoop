@@ -30,6 +30,7 @@ fn aggregate(input: &mut AbiPlanningInput, fields: Vec<LirType>) -> AbiPlanningV
             });
             AbiAggregateField {
                 offset: i as u64 * 8,
+                access_alignment: 8,
                 value,
             }
         })
@@ -72,7 +73,10 @@ fn whole_signature_accounts_for_sret_and_keeps_spilled_sse_registers_available()
         ));
         let signature = plans.scoop(sret);
         assert!(matches!(signature.result(), AbiReturn::Indirect(_)));
-        assert!(matches!(signature.arguments()[5], AbiArgument::Indirect(_)));
+        assert!(matches!(
+            signature.arguments()[5],
+            AbiArgument::Indirect(..)
+        ));
         assert!(
             signature.arguments()[6..10]
                 .iter()
@@ -80,7 +84,7 @@ fn whole_signature_accounts_for_sret_and_keeps_spilled_sse_registers_available()
         );
         assert!(matches!(
             signature.arguments()[10],
-            AbiArgument::Indirect(_)
+            AbiArgument::Indirect(..)
         ));
     }
 }
@@ -113,7 +117,10 @@ fn batch_requests_preserve_zst_and_scanned_storage_without_leaf_classification()
         signature.arguments()[0],
         AbiArgument::ElidedZst(_)
     ));
-    assert!(matches!(signature.arguments()[1], AbiArgument::Indirect(_)));
+    assert!(matches!(
+        signature.arguments()[1],
+        AbiArgument::Indirect(..)
+    ));
     assert!(matches!(signature.result(), AbiReturn::ElidedZst(_)));
 }
 
@@ -171,6 +178,22 @@ fn win64_interface_result_is_scanned_sret_and_arguments_remain_two_pointers() {
 }
 
 #[test]
+fn aapcs64_narrow_scalars_have_no_llvm_extension_attribute() {
+    for ty in [
+        CType::Boolean,
+        CType::Integer(IntegerKind::SIGNED_8),
+        CType::Integer(IntegerKind::UNSIGNED_8),
+        CType::Integer(IntegerKind::SIGNED_16),
+        CType::Integer(IntegerKind::UNSIGNED_16),
+    ] {
+        assert_eq!(
+            c_integer_extension(ProcedureAbi::Aapcs64, &ty),
+            CIntegerExtension::None
+        );
+    }
+}
+
+#[test]
 fn win64_c_scalars_and_indirect_values_use_the_native_convention() {
     for kind in [
         IntegerKind::SIGNED_8,
@@ -189,7 +212,74 @@ fn win64_c_scalars_and_indirect_values_use_the_native_convention() {
     );
     let large = storage(LirType::Aggregate(vec![LirType::I64; 3]), 24);
     assert_eq!(
-        c_indirect_passing(ProcedureAbi::Win64, &large),
-        CIndirectPassing::CallerCopy
+        indirect_passing(ProcedureAbi::Win64, &large),
+        IndirectPassing::CallerCopy {
+            alignment: std::num::NonZeroU64::new(16).unwrap()
+        }
     );
+}
+
+#[test]
+fn large_scoop_hfas_follow_the_target_and_copy_addresses_meet_native_alignment() {
+    for target in [
+        scoop_target_data::DARWIN_AARCH64,
+        scoop_target_data::LINUX_AARCH64_GNU,
+        scoop_target_data::LINUX_X86_64_GNU,
+        scoop_target_data::WINDOWS_X86_64_MSVC_UCRT,
+    ] {
+        let mut input = input(target);
+        let hfa = aggregate(&mut input, vec![LirType::F64; 4]);
+        let large = aggregate(&mut input, vec![LirType::F64; 6]);
+        let request = input.scoop.alloc(ScoopAbiRequest {
+            arguments: vec![hfa, large],
+            result: LogicalAbiResult::Value(hfa),
+        });
+        let plans = plan(&input).unwrap();
+        let signature = plans.scoop(request);
+        let AbiArgument::Indirect(_, copy) = signature.arguments()[1] else {
+            panic!("six doubles need memory");
+        };
+        match procedure_abi(target).unwrap() {
+            ProcedureAbi::DarwinAarch64 | ProcedureAbi::Aapcs64 => {
+                let AbiArgument::Direct(AbiDirectValue::DirectParts(arg)) =
+                    &signature.arguments()[0]
+                else {
+                    panic!("HFA is direct");
+                };
+                let AbiReturn::Direct(AbiDirectValue::DirectParts(result)) = signature.result()
+                else {
+                    panic!("HFA returns in FP registers");
+                };
+                assert_eq!(arg.parts(), result.parts());
+                assert_eq!(
+                    arg.parts()[0].carrier(),
+                    AbiCarrier::Array {
+                        element: AbiArrayElement::F64,
+                        count: 4
+                    }
+                );
+                assert_eq!(
+                    arg.coercion()
+                        .stack_alignment()
+                        .map(std::num::NonZeroU64::get),
+                    (procedure_abi(target).unwrap() == ProcedureAbi::Aapcs64).then_some(8)
+                );
+                assert!(matches!(copy, IndirectPassing::CallerCopy { .. }));
+                assert_eq!(copy.alignment().get(), 8);
+            }
+            ProcedureAbi::SysvAmd64 => {
+                assert!(matches!(
+                    signature.arguments()[0],
+                    AbiArgument::Indirect(_, IndirectPassing::ByValue { .. })
+                ));
+                assert!(matches!(copy, IndirectPassing::ByValue { .. }));
+                assert!(signature.result().is_indirect());
+            }
+            ProcedureAbi::Win64 => {
+                assert!(matches!(copy, IndirectPassing::CallerCopy { .. }));
+                assert_eq!(copy.alignment().get(), 16);
+                assert!(signature.result().is_indirect());
+            }
+        }
+    }
 }

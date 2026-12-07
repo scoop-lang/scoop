@@ -3,43 +3,69 @@ package scoop.window
 import scoop.window.native.NativeMenuLease
 
 /** An explicit owner of one native menu tree. */
-public class Menu internal constructor(internal val owner: MenuOwner): Closeable {
+public class Menu internal constructor(internal val owner: MenuOwner) : Closeable {
+    /** Identity of this window, menu, or session within its application. */
     public val id: MenuId get() = owner.id
-    public val state: MenuState get() {
-        owner.application.checkThread()
-        return owner.phase
-    }
+    /** Current lifecycle state reported by this resource. */
+    public val state: MenuState
+        get() {
+            owner.application.checkThread()
+            return owner.phase
+        }
+    /** Inserts a menu item at the requested parent and position and returns its identity. */
     public fun insert(
         description: MenuItemDescription,
         parent: MenuItemId? = None,
         index: Long? = None
     ): MenuItemId = owner.insert(description, parent, index)
 
-    public fun update(item: MenuItemId, description: MenuItemDescription): RequestStatus =
-        owner.update(item, description)
+    /** Replaces the native description of the specified menu item. */
+    public fun update(item: MenuItemId, description: MenuItemDescription): RequestStatus = owner
+        .update(item, description)
 
+    /** Moves the specified menu item to a new sibling index. */
     public fun move(item: MenuItemId, index: Long): RequestStatus = owner.move(item, index)
 
+    /** Removes the specified menu item. */
     public fun remove(item: MenuItemId): RequestStatus = owner.remove(item)
 
+    /**
+     * Returns sibling menu item identities in display order.
+     *
+     * @throws scoop.window.WindowException If the native operation fails or the window, menu, or
+     *   session is unavailable.
+     */
     public fun items(parent: MenuItemId? = None): Array<MenuItemId> {
         owner.requireOpen()
         val children = owner.children(parent)
         return Array<MenuItemId>(children.size) { index -> children[index].id }
     }
 
+    /**
+     * Returns the current description of the specified menu item.
+     *
+     * @throws IllegalArgumentException If item belongs to a different menu.
+     * @throws scoop.window.WindowException If the native operation fails or the window, menu, or
+     *   session is unavailable.
+     */
     public fun description(item: MenuItemId): MenuItemDescription {
         owner.requireOpen()
         return owner.requireItem(item).prepared.description
     }
 
+    /** Releases this resource and its native registrations. */
     public override fun close() {
         owner.application.checkThread()
         owner.close(PopupCancelReason.MenuClosed)
     }
 }
 
-/** Creates a menu without a binding, popup, or native borrow. */
+/**
+ * Creates a menu without a binding, popup, or native borrow.
+ *
+ * @throws scoop.window.WindowException If the native operation fails or the window, menu, or session
+ *   is unavailable.
+ */
 public fun ActiveApplication.createMenu(): Menu {
     owner.requireRunning("create menu")
     val identity = MenuId(owner.takeMenuId())
@@ -57,25 +83,22 @@ internal enum MenuUse {
     Bar(MenuBarBinding), Popup(PopupSession), Native(NativeMenuLease)
 }
 
-internal fun MenuUse.serial(): Long =
-    when (this) {
-        case Bar(val binding) -> binding.serial
-        case Popup(val session) -> session.serial
-        case Native(val lease) -> lease.id.value
-    }
+internal fun MenuUse.serial(): Long = when (this) {
+    case Bar(val binding) -> binding.serial
+    case Popup(val session) -> session.serial
+    case Native(val lease) -> lease.id.value
+}
 
-internal fun MenuUse.acceptsActions(): Boolean =
-    when (this) {
-        case Bar(val binding) -> !binding.closed
-        case Popup(val session) -> session.acceptsActions
-        case Native(val lease) -> !lease.closed && lease.acceptsActions
-    }
+internal fun MenuUse.acceptsActions(): Boolean = when (this) {
+    case Bar(val binding) -> !binding.closed
+    case Popup(val session) -> session.acceptsActions
+    case Native(val lease) -> !lease.closed && lease.acceptsActions
+}
 
 internal class MenuNode(val id: MenuItemId, val parent: MenuNode?, var prepared: PreparedMenuItem) {
     val children = ArrayList<MenuNode>()
     fun enabled(): Boolean {
-        if (!prepared.description.enabled)
-            return false
+        if (!prepared.description.enabled) return false
         return when (parent) {
             case Some(val value) -> value.enabled()
             case None -> true
@@ -89,8 +112,8 @@ internal class MenuOwner(val application: ApplicationOwner, val id: MenuId, nati
     var pointer: Ptr<Unit>? = Some(native)
     var phase = MenuState.Open
     var use: MenuUse? = None
-    val hasUse: Boolean get() =
-        when (use) {
+    val hasUse: Boolean
+        get() = when (use) {
             case Some(_) -> true;
             case None -> false
         }
@@ -111,27 +134,25 @@ internal class MenuOwner(val application: ApplicationOwner, val id: MenuId, nati
 
     fun findItem(identity: MenuItemId): MenuNode? {
         for (node in nodes)
-            if (node.id == identity)
-                return Some(node)
+            if (node.id == identity) return Some(node)
         return None
     }
 
-    fun requireItem(identity: MenuItemId): MenuNode =
-        findItem(identity) ?:
-            throw IllegalArgumentException(Some("item does not belong to this menu"))
+    fun requireItem(identity: MenuItemId): MenuNode = findItem(identity) ?:
+        throw IllegalArgumentException(Some("item does not belong to this menu"))
 
-    fun children(parent: MenuItemId?): ArrayList<MenuNode> =
-        when (parent) {
-            case None -> roots
-            case Some(val identity) -> {
-                val node = requireItem(identity)
-                requireWindow(
-                    node.prepared.description.kind == MenuItemKind.Submenu,
-                    "menu parent must be a submenu"
-                )
-                node.children
-            }
+    fun children(parent: MenuItemId?): ArrayList<MenuNode> = when (parent) {
+        case None -> roots
+
+        case Some(val identity) -> {
+            val node = requireItem(identity)
+            requireWindow(
+                node.prepared.description.kind == MenuItemKind.Submenu,
+                "menu parent must be a submenu"
+            )
+            node.children
         }
+    }
 
     fun busy(): Boolean {
         @Unsafe
@@ -141,8 +162,7 @@ internal class MenuOwner(val application: ApplicationOwner, val id: MenuId, nati
     }
 
     fun close(reason: PopupCancelReason) {
-        if (phase != MenuState.Open)
-            return
+        if (phase != MenuState.Open) return
         phase = MenuState.Closing
         when (use) {
             case Some(MenuUse.Bar(val binding)) -> binding.close()
@@ -159,21 +179,22 @@ internal class MenuOwner(val application: ApplicationOwner, val id: MenuId, nati
         when (use) {
             case Some(MenuUse.Bar(_)) -> {
                 when (parent) {
-                    case None -> requireWindow(
-                        kind == MenuItemKind.Submenu,
-                        "menu bar roots must be submenus"
-                    )
+                    case None ->
+                        requireWindow(
+                            kind == MenuItemKind.Submenu,
+                            "menu bar roots must be submenus"
+                        )
                     case Some(_) -> {}
                 }
             }
+
             else -> {}
         }
     }
 
     fun applyChanges(): RequestStatus {
         dirty = true
-        if (busy())
-            return RequestStatus.Requested
+        if (busy()) return RequestStatus.Requested
         publish()
         return RequestStatus.Applied
     }
@@ -187,8 +208,7 @@ internal fun ApplicationOwner.requireRunning(operation: String) {
 
 internal fun ApplicationOwner.findMenu(identity: Long): MenuOwner? {
     for (menu in menus)
-        if (menu.id.value == identity)
-            return Some(menu)
+        if (menu.id.value == identity) return Some(menu)
     return None
 }
 

@@ -46,6 +46,31 @@ fn paths(diagnostic: &ast::Diagnostic) -> Vec<Vec<&str>> {
 }
 
 #[test]
+fn bare_variant_help_requires_a_visible_enum_owner() {
+    let declarations =
+        ["package model\npublic enum Choice { ready, next(Int) }\nprivate enum Hidden { secret }"];
+    let errors = diagnose(
+        &declarations,
+        "package app\nimport model.Choice as State\nfun check() { val a = ready; next(1); val b = secret; Typo() }",
+    );
+    let messages = errors
+        .iter()
+        .filter(|error| {
+            error
+                .notes
+                .iter()
+                .any(|note| note.code == scoop_source::DiagnosticCode::H0402)
+        })
+        .map(|error| error.message.as_str())
+        .collect::<Vec<_>>();
+    assert_eq!(errors.len(), 4, "{errors:#?}");
+    assert_eq!(
+        messages,
+        ["unknown variable `ready`", "unknown function `next`"]
+    );
+}
+
+#[test]
 fn missing_names_offer_visible_paths_and_preserve_ambiguous_choices() {
     let declarations = [
         "package left\npublic fun pick(): Int = 1",

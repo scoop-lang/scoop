@@ -71,6 +71,7 @@ impl FunctionLowerer<'_> {
         let find = self.new_block("interface.query");
         let ready = self.new_block("interface.ready");
         self.seal(lir::Terminator::CondBr {
+            weights: None,
             cond: lir::Value::Local(query.initialized),
             then_block: ready,
             else_block: find,

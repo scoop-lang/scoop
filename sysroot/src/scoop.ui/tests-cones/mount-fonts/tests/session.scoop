@@ -12,7 +12,7 @@ import scoop.window.*
 
 @Test
 private class MountFontsTest {
-    @Test
+    @Test(useProcess = true)
     fun `construction resources and root font changes preserve mounted identities and borrowed lifetimes`() {
         FontCollection().use {
             external ->
@@ -69,7 +69,7 @@ internal class FontProbe(val external: FontCollection, val replacement: FontColl
         when (event) {
             case Resumed -> {
                 active.setControlFlow(
-                    ControlFlow.WaitUntil(MonotonicTimeSource.markNow() + Duration.seconds(20L))
+                    ControlFlow.WaitUntil(MonotonicTimeSource.now() + Duration.seconds(20L))
                 )
                 val window =
                     active.createWindow(

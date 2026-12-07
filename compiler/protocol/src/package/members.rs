@@ -1,5 +1,18 @@
 use super::*;
 
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PackageLockedPurposesV1 {
+    pub version: u32,
+    pub purposes: BTreeMap<String, Vec<CompilationPurpose>>,
+}
+
+impl PackageLockedPurposesV1 {
+    pub fn validate(&self) -> Result<(), String> {
+        validate::version(self.version)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PackageMembersV1 {
@@ -19,10 +32,13 @@ pub struct PackageMemberV1 {
     pub directory: HostPathCarrier,
     pub manifest: HostPathCarrier,
     pub selected: bool,
+    /// Workspace-relative directory of the registering Cone.
+    pub owner: Option<String>,
+    pub subprojects: Vec<scoop_manifest::package::Subproject>,
     pub sources: scoop_manifest::SourceSelection,
     pub test_sources: scoop_manifest::SourceSelection,
     pub metadata: BTreeMap<String, String>,
-    pub bundle: Option<scoop_manifest::package::BundleMetadata>,
+    pub tool: BTreeMap<String, scoop_manifest::package::ToolMetadata>,
 }
 
 impl PackageMembersV1 {

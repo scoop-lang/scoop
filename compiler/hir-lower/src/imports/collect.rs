@@ -457,22 +457,28 @@ impl Lowerer {
             }
         }
         self.current_owner = None;
+        let mut public = surface.select_public_imports(self, files, world);
         for (file, syntax) in files
             .iter()
             .enumerate()
-            .filter_map(|(file, syntax)| syntax.complete().map(|syntax| (file, syntax)))
+            .filter_map(|(file, source)| source.complete().map(|header| (file, header)))
         {
             self.current_file = file;
             let imports = if self.source_is_current_cone(file) {
-                surface.resolve_file_with_world(self, &syntax, world)
+                surface.complete_file_imports(
+                    self,
+                    &syntax,
+                    public.remove(&file).unwrap_or_default(),
+                    world,
+                )
             } else {
                 FrozenFileImports::default()
             };
             surface.files.insert(file, imports);
         }
         if let Err(error) = surface.freeze_reexports(self) {
-            let mut diagnostic = ast::Diagnostic::at(error.span(), error.to_string());
-            diagnostic.file = error.file();
+            let mut diagnostic = ast::Diagnostic::at(error.code(), error.span(), error.to_string());
+            diagnostic.set_file(error.file());
             self.diagnostics.push(diagnostic);
         }
         self.imports = surface.into();

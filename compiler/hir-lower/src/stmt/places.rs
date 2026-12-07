@@ -50,11 +50,16 @@ impl Lowerer {
         op: ast::UpdateOp,
         notation: ast::UpdateNotation,
         span: Span,
+        result_discarded: bool,
         sink: &mut Vec<hir::Statement>,
     ) -> Option<hir::Expr> {
         let plan = self.resolve_place_plan(place, sink)?;
         if matches!(&plan.write, WriteCapability::ReadOnly) {
-            self.error(span, "update operand is not writable".to_string());
+            self.error(
+                scoop_source::DiagnosticCode::E1506,
+                span,
+                "update operand is not writable".to_string(),
+            );
             return None;
         }
         let old = self.materialize_place_expr(plan.read, "old", span, sink);
@@ -83,7 +88,7 @@ impl Lowerer {
             },
         )?;
         if !self.is_subtype(value.ty, plan.ty) {
-            self.error(
+            self.error(scoop_source::DiagnosticCode::E0501,
                 span,
                 format!(
                     "operator `{name}` returns {}, which cannot be assigned to update operand of type {}",
@@ -97,6 +102,9 @@ impl Lowerer {
         let value = self.adapt_to(value, plan.ty);
         let new = self.materialize_place_expr(value, "new", span, sink);
         let write = self.lower_place_write(plan.write, new.clone(), span, sink)?;
+        if result_discarded || notation == ast::UpdateNotation::Postfix {
+            self.record_assignment_site(place, &write, span);
+        }
         sink.push(hir::Statement { kind: write, span });
         Some(match notation {
             ast::UpdateNotation::Prefix => new,
@@ -147,6 +155,18 @@ impl Lowerer {
                 name,
                 span,
             } => {
+                if let Some(package) = self.expression_package_member(receiver, name).ok()? {
+                    let value = self.resolve_package_value(&package, name)?;
+                    return self.resolved_value_place(value, name, sink);
+                }
+                if name.tuple_index().is_some() {
+                    self.error(
+                        scoop_source::DiagnosticCode::E1506,
+                        *span,
+                        "tuple elements are not assignable".into(),
+                    );
+                    return None;
+                }
                 if let ast::Expr::This { label, .. } = &**receiver
                     && self.is_initializing_this_label(label.as_ref())
                 {
@@ -236,13 +256,18 @@ impl Lowerer {
                     crate::properties::ExtensionPropertyResolution::NoCandidate => {
                         if self.is_value_ty(receiver.ty) {
                             self.error(
+                                scoop_source::DiagnosticCode::E1501,
                                 name.span,
                                 "field assignment is not supported (value types are immutable)"
                                     .to_string(),
                             );
                         } else {
                             let found = self.type_name(receiver.ty);
-                            self.error(name.span, format!("type `{found}` has no fields"));
+                            self.error(
+                                scoop_source::DiagnosticCode::E0402,
+                                name.span,
+                                format!("type `{found}` has no fields"),
+                            );
                         }
                         None
                     }
@@ -303,6 +328,7 @@ impl Lowerer {
         match write {
             WriteCapability::ReadOnly => {
                 self.error(
+                    scoop_source::DiagnosticCode::E1506,
                     span,
                     "compound-assignment fallback is not writable".to_string(),
                 );

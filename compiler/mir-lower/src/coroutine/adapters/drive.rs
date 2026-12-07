@@ -97,6 +97,7 @@ pub(super) fn generate_work_method(
             name: format!("drive_{resume_state:?}"),
             statements,
             terminator: mir::Terminator::Branch {
+                weights: None,
                 cond: is_completed(step, outer_step.clone(), completed),
                 then_block: exits.completed,
                 else_block: exits.suspended,
@@ -116,6 +117,7 @@ pub(super) fn generate_work_method(
                 ),
             })],
             terminator: mir::Terminator::Branch {
+                weights: None,
                 cond: machine_eq(
                     mir::Expr::local(
                         claim,
@@ -146,6 +148,7 @@ pub(super) fn generate_work_method(
         name: "check_failure".into(),
         statements: Vec::new(),
         terminator: mir::Terminator::Branch {
+            weights: None,
             cond: ready_is(ADAPTER_LATCHED_FAILURE),
             then_block: failure,
             else_block: invalid,
@@ -157,6 +160,7 @@ pub(super) fn generate_work_method(
         name: "check_success".into(),
         statements: Vec::new(),
         terminator: mir::Terminator::Branch {
+            weights: None,
             cond: ready_is(ADAPTER_LATCHED_SUCCESS),
             then_block: success,
             else_block: failure_check,
@@ -164,6 +168,7 @@ pub(super) fn generate_work_method(
         unwind: None,
     });
     let function = lowerer.functions.alloc(mir::Function {
+        inline_hint: false,
         debug_origin: Default::default(),
         gc_effect: mir::GcEffect::Managed,
         name: format!("CoroutineAdapter.run${state}"),

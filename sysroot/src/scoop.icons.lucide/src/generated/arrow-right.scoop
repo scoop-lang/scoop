@@ -4,6 +4,8 @@ package scoop.icons.lucide
 import scoop.compiler.includeStr
 import scoop.graphics.svg.SvgAsset
 
-public val arrowRight: SvgAsset get() {
-    return SvgAsset(includeStr("../../assets/arrow-right.svg"))
-}
+/** Lucide arrow right icon on a 24 by 24 grid. */
+public val arrowRight: SvgAsset
+    get() {
+        return SvgAsset(includeStr("../../assets/arrow-right.svg"))
+    }

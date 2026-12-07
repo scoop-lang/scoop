@@ -34,7 +34,6 @@ pub enum BuiltinObjectProductionError {
     InitializationFingerprints(StrongInitializationFingerprintError),
     ConeImage(MissingObjectDefinitionMemberV1),
     EntryProduction(MissingObjectDefinitionMemberV1),
-    RegistrationObjects(RegistrationObjectError),
     Compatibility(scoop_wire::HashError),
     RuntimeImageFingerprint(RuntimeImageFingerprintError),
     MissingFinalMemberPlan(SlibMemberId),
@@ -93,7 +92,6 @@ impl std::error::Error for BuiltinObjectProductionError {
             Self::InitializationFingerprints(source) => Some(source),
             Self::ConeImage(source) => Some(source),
             Self::EntryProduction(source) => Some(source),
-            Self::RegistrationObjects(source) => Some(source),
             Self::Compatibility(source) => Some(source),
             Self::RuntimeImageFingerprint(source) => Some(source),
             Self::FinalMember(source) => Some(source),
@@ -103,6 +101,17 @@ impl std::error::Error for BuiltinObjectProductionError {
             Self::Units { source, .. } => Some(source),
             Self::MemberPlan(source) => Some(source),
             _ => None,
+        }
+    }
+}
+
+impl BuiltinObjectProductionError {
+    pub fn code(&self) -> scoop_source::DiagnosticCode {
+        use scoop_source::DiagnosticCode as C;
+        match self {
+            Self::ReadObject { .. } => C::E2201,
+            Self::Stackmaps(_) | Self::CompactGc(_) | Self::SafepointFingerprints(_) => C::ICE1101,
+            _ => C::ICE2302,
         }
     }
 }

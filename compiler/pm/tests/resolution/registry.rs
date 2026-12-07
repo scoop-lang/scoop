@@ -50,6 +50,46 @@ pub(super) fn index(server: &Server, name: &str, versions: Vec<RegistryVersion>)
 }
 
 #[test]
+fn registry_honors_spaced_no_proxy_entries() {
+    let registry = Server::new();
+    let proxy = Server::new();
+    index(&registry, "a", vec![publish(&registry, "a", "1.0.0", "")]);
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    core(root);
+    app(
+        root,
+        "app",
+        &format!(
+            "'org.example:a'={{version='1.0.0',registry='{}'}}",
+            registry.url
+        ),
+    );
+    let resolve = |var: &str, exclusions: &str| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_scoop-pm"))
+            .current_dir(root.join("app"))
+            .arg("resolve")
+            .arg("--package-cache-dir")
+            .arg(root.join("cache"))
+            .env("ALL_PROXY", &proxy.url)
+            .env_remove("NO_PROXY")
+            .env_remove("no_proxy")
+            .env(var, exclusions)
+            .output()
+            .unwrap()
+    };
+    assert!(!resolve("NO_PROXY", "localhost, 127.0.0.2").status.success());
+    let proxied = proxy.total();
+    assert!(proxied > 0);
+    assert_eq!(registry.total(), 0);
+    success(resolve("no_proxy", "localhost, \t127.0.0.1  , "));
+    assert_eq!(proxy.total(), proxied);
+    assert_eq!(registry.count("/config.json"), 1);
+    assert_eq!(registry.count("/packages/org.example/a.json"), 1);
+    assert_eq!(registry.count("/archives/a-1.0.0.tar.zst"), 1);
+}
+
+#[test]
 fn real_registry_resolution_downloads_only_selected_versions_and_shares_across_projects() {
     let server = Server::new();
     let url = &server.url;
@@ -99,13 +139,18 @@ fn real_registry_resolution_downloads_only_selected_versions_and_shares_across_p
             .iter()
             .find(|node| node.cone.coordinate().name() == "a")
             .unwrap();
-        let scoop_protocol::package::PreparedConeV1::Source { config } = &node.cone else {
+        let scoop_protocol::package::PreparedConeV1::Source {
+            config,
+            shared_source,
+        } = &node.cone
+        else {
             panic!()
         };
+        assert!(shared_source);
         prepared_roots.push(config.root.to_path_buf().unwrap());
     }
     assert_eq!(prepared_roots[0], prepared_roots[1]);
-    assert!(prepared_roots[0].starts_with(root.join("cache/registry-v2")));
+    assert!(prepared_roots[0].starts_with(root.join("cache/registry-v4")));
     assert_eq!(server.total(), requests);
     let new = publish(
         &server,
@@ -175,4 +220,49 @@ fn real_registry_resolution_downloads_only_selected_versions_and_shares_across_p
             .version(),
         "1.4.0"
     );
+}
+
+#[test]
+fn registry_candidate_dependencies_follow_the_consumer_target() {
+    let server = Server::new();
+    let url = &server.url;
+    let dep = publish(&server, "optional-backend", "1.0.0", "");
+    index(&server, "optional-backend", vec![dep]);
+    let parent = publish(
+        &server,
+        "parent",
+        "1.0.0",
+        &format!(
+            "'org.example:optional-backend'={{version='1.0.0',registry='{url}',when={{os='linux',env='gnu'}}}}"
+        ),
+    );
+    index(&server, "parent", vec![parent]);
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    core(root);
+    app(
+        root,
+        "app",
+        &format!("'org.example:parent'={{version='1.0.0', registry='{url}'}}"),
+    );
+    let input = root.join("app");
+    success(pm(
+        root,
+        &input,
+        &["resolve", "--target", "aarch64-apple-darwin"],
+    ));
+    assert_eq!(
+        server.count("/packages/org.example/optional-backend.json"),
+        0
+    );
+    success(pm(
+        root,
+        &input,
+        &["resolve", "--target", "x86_64-unknown-linux-gnu"],
+    ));
+    assert_eq!(
+        server.count("/packages/org.example/optional-backend.json"),
+        1
+    );
+    assert_eq!(server.count("/archives/optional-backend-1.0.0.tar.zst"), 1);
 }

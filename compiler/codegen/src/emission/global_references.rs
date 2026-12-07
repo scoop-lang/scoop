@@ -71,12 +71,14 @@ impl GlobalReferences {
         }
         for (_, block) in function.blocks.iter() {
             for instruction in &block.instructions {
-                for value in dataflow::instruction_uses(instruction, function) {
-                    references.value(value);
-                }
+                dataflow::visit_instruction_uses(instruction, &function.call_targets, |value| {
+                    references.value(value)
+                });
                 references.instruction(instruction);
             }
-            dataflow::terminator_uses(&block.terminator, |value| references.value(value));
+            dataflow::visit_terminator_uses(&block.terminator, &function.call_targets, |value| {
+                references.value(value)
+            });
         }
         for id in references.arrays.clone() {
             references.descriptor(module.meta.arrays[id].type_descriptor);
@@ -133,7 +135,9 @@ impl GlobalReferences {
                 source, array_type, ..
             } => {
                 self.arrays.insert(*array_type);
-                if let scoop_lir::ByteCopySource::Prefix { array_type, .. } = source {
+                if let scoop_lir::ByteCopySource::Prefix { array_type, .. }
+                | scoop_lir::ByteCopySource::Range { array_type, .. } = source
+                {
                     self.arrays.insert(*array_type);
                 }
             }

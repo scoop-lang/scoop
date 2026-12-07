@@ -3,7 +3,6 @@ name = "bounded-array-kernels"
 root = "program.scoop"
 inputs = ["program.scoop", "inspect.py"]
 tools = ["scoop", "python"]
-when = { os = ["darwin", "linux"] }
 tags = ["optimization", "array", "poll", "compiler-correctness"]
 variants = [{name = "debug", vars = {profile = "debug"}}, {name = "release", vars = {profile = "release"}}]
 

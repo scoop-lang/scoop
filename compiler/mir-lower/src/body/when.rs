@@ -70,13 +70,12 @@ impl BodyLowerer<'_> {
                 }],
             };
         };
-        match condition(self, &arm.condition, arm.span) {
-            ArmMatch::Always => {
-                self.lower_matched_arm(arm, rest, fallback, fallback_span, condition)
-            }
-            ArmMatch::Predicate { mut setup, value } => {
-                let then_body =
-                    self.lower_matched_arm(arm, rest, fallback, fallback_span, condition);
+        let mut scope = None;
+        let mut matched = Vec::new();
+        let mut steps = match condition(self, &arm.condition, arm.span) {
+            ArmMatch::Always => Vec::new(),
+            ArmMatch::Predicate { mut setup, value } if arm.guard.is_none() => {
+                let then_body = self.lower_statements(&arm.body);
                 let next = self.lower_arms(rest, fallback, fallback_span, condition);
                 setup.push(smir::Statement {
                     debug_origin: Default::default(),
@@ -87,68 +86,50 @@ impl BodyLowerer<'_> {
                     },
                     span: arm.span,
                 });
-                setup
+                return setup;
             }
-            ArmMatch::Pattern {
-                steps,
-                mut bindings,
-            } => {
-                let parent = self.enter_debug_scope(arm.span);
+            ArmMatch::Predicate { setup, value } => vec![
+                smir::PatternDecisionStep::Statements(setup),
+                smir::PatternDecisionStep::Test(value),
+            ],
+            ArmMatch::Pattern { steps, bindings } => {
+                scope = Some(self.enter_debug_scope(arm.span));
                 for binding in &bindings {
                     if let smir::StatementKind::ValDecl { local, .. } = binding.kind {
                         self.bind_debug_local(local);
                     }
                 }
-                bindings.extend(self.lower_matched_arm(
-                    arm,
-                    rest,
-                    fallback,
-                    fallback_span,
-                    condition,
-                ));
-                self.debug_scope = parent;
-                if steps.is_empty() {
-                    return bindings;
-                }
-                let else_body = self.lower_arms(rest, fallback, fallback_span, condition);
-                vec![smir::Statement {
-                    debug_origin: Default::default(),
-                    kind: smir::StatementKind::PatternDecision(smir::PatternDecision {
-                        steps,
-                        then_body: bindings,
-                        else_body,
-                    }),
-                    span: arm.span,
-                }]
+                matched = bindings;
+                steps
             }
-        }
-    }
-
-    fn lower_matched_arm<C, P>(
-        &mut self,
-        arm: &hir::WhenArm<C>,
-        rest: &[hir::WhenArm<C>],
-        fallback: &hir::WhenFallback<P>,
-        fallback_span: Span,
-        condition: impl Copy + Fn(&mut Self, &C, Span) -> ArmMatch,
-    ) -> Vec<smir::Statement> {
-        let Some(guard) = &arm.guard else {
-            return self.lower_statements(&arm.body);
         };
-        let mut out = self.lower_statements(&guard.setup);
-        let cond = self.lower_expr(&guard.condition);
-        self.drain_prelude(arm.span, &mut out);
-        let then_body = self.lower_statements(&arm.body);
-        let next = self.lower_arms(rest, fallback, fallback_span, condition);
-        out.push(smir::Statement {
+        if let Some(guard) = &arm.guard {
+            matched.extend(self.lower_statements(&guard.setup));
+            let value = self.lower_expr(&guard.condition);
+            self.drain_prelude(arm.span, &mut matched);
+            if !matched.is_empty() {
+                steps.push(smir::PatternDecisionStep::Statements(std::mem::take(
+                    &mut matched,
+                )));
+            }
+            steps.push(smir::PatternDecisionStep::Test(value));
+        }
+        matched.extend(self.lower_statements(&arm.body));
+        if let Some(parent) = scope {
+            self.debug_scope = parent;
+        }
+        if steps.is_empty() {
+            return matched;
+        }
+        let else_body = self.lower_arms(rest, fallback, fallback_span, condition);
+        vec![smir::Statement {
             debug_origin: Default::default(),
-            kind: smir::StatementKind::If {
-                cond,
-                then_body,
-                else_body: non_empty(next),
-            },
+            kind: smir::StatementKind::PatternDecision(smir::PatternDecision {
+                steps,
+                then_body: matched,
+                else_body,
+            }),
             span: arm.span,
-        });
-        out
+        }]
     }
 }

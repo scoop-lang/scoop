@@ -1,0 +1,27 @@
+package dev.optimization.reader
+
+public class Pair<T> public constructor(public var x: Long, public val text: T)
+public fun readAcross(p: Pair<String>, depth: Long): Long {
+    if (depth == 0L) return p.text.byteLength
+    return readAcross(p, depth - 1L) + p.x
+}
+
+public fun returned(p: Pair<String>, depth: Long): Pair<String> {
+    if (depth == 0L) return p
+    return returned(p, depth - 1L)
+}
+
+public var constructions: Long = 0L
+public class Remote public constructor(public val text: String) {
+    init { constructions += 1L }
+}
+public fun readRemote(p: Remote, depth: Long): String {
+    if (depth == 0L) return p.text
+    return readRemote(p, depth - 1L)
+}
+
+public struct Sample<T>(val ignored: Long, val result: T, val more: Long, val tail: Long)
+public fun readPart(depth: Long, value: Sample<String>): String {
+    if (depth == 0L) { gcCollect(); return value.result }
+    return readPart(depth - 1L, value)
+}

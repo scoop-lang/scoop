@@ -16,14 +16,19 @@ pub(super) fn materialize(
     let primary_name = plan.primary_symbol().symbol();
     let primary = output
         .original_symbol(primary_name.as_str())
-        .ok_or_else(|| CodegenError(format!("ELF callable `{primary_name}` is missing")))?;
-    let primary_section = primary
-        .section_index()
-        .ok_or_else(|| CodegenError("ELF callable is undefined".into()))?;
+        .ok_or_else(|| {
+            CodegenError::internal(format!("ELF callable `{primary_name}` is missing"))
+                .with_code(scoop_source::DiagnosticCode::ICE2302)
+        })?;
+    let primary_section = primary.section_index().ok_or_else(|| {
+        CodegenError::internal("ELF callable is undefined".into())
+            .with_code(scoop_source::DiagnosticCode::ICE2302)
+    })?;
     let primary_start = primary.address();
-    let primary_end = primary_start
-        .checked_add(primary.size())
-        .ok_or_else(|| CodegenError("ELF callable extent overflows".into()))?;
+    let primary_end = primary_start.checked_add(primary.size()).ok_or_else(|| {
+        CodegenError::internal("ELF callable extent overflows".into())
+            .with_code(scoop_source::DiagnosticCode::ICE2302)
+    })?;
     let mut associated = vec![primary_section];
     let personality_atom = personality::atom(plan)?;
     let constants_atom =
@@ -74,21 +79,24 @@ pub(super) fn materialize(
                         .filter(|section| section.name().ok().and_then(backend_role) == Some(role))
                         .collect::<Vec<_>>();
                     let [section] = sections.as_slice() else {
-                        return Err(CodegenError(format!(
+                        return Err(CodegenError::internal(format!(
                             "ELF callable requires exactly one {role:?} contribution"
-                        )));
+                        ))
+                        .with_code(scoop_source::DiagnosticCode::ICE2302));
                     };
                     if section.size() == 0 {
-                        return Err(CodegenError("ELF backend atom is empty".into()));
+                        return Err(CodegenError::internal("ELF backend atom is empty".into())
+                            .with_code(scoop_source::DiagnosticCode::ICE2302));
                     }
                     Some((section.index(), 0, section.size()))
                 }
-                DefinitionAtomRole::CompactUnwind
+                role @ (DefinitionAtomRole::CompactUnwind
                 | DefinitionAtomRole::WindowsUnwindTable
-                | DefinitionAtomRole::WindowsUnwindInfo => {
-                    return Err(CodegenError(
-                        "ELF callable plan contains a Mach-O compact-unwind atom".into(),
-                    ));
+                | DefinitionAtomRole::WindowsUnwindInfo) => {
+                    return Err(CodegenError::internal(format!(
+                        "ELF callable plan contains an unexpected {role:?} atom"
+                    ))
+                    .with_code(scoop_source::DiagnosticCode::ICE2302));
                 }
                 DefinitionAtomRole::AddressTakenConstant
                 | DefinitionAtomRole::RuntimeRecord
@@ -132,7 +140,6 @@ fn backend_role(name: &str) -> Option<DefinitionAtomRole> {
         "__llvm_prf_names" => Some(DefinitionAtomRole::ProfileNames),
         ".llvm_stackmaps" => Some(DefinitionAtomRole::Stackmap),
         ".eh_frame" => Some(DefinitionAtomRole::EhFrame),
-        ".data.DW.ref.scoop_eh_personality" => Some(DefinitionAtomRole::AddressTakenConstant),
         name if name == ".gcc_except_table" || name.starts_with(".gcc_except_table.") => {
             Some(DefinitionAtomRole::Lsda)
         }

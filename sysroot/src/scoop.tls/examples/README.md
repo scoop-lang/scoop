@@ -2,6 +2,8 @@
 
 先完成[运行准备](../../../README.md#运行准备)，以下命令在本目录执行。示例使用本机回环 TCP，不需要公网服务。
 
+HMOS 已支持同步与异步 TLS，普通 HAP 的网络访问需要 INTERNET 权限。默认系统信任要求 API 26，并采用应用的网络安全配置；当前系统接口支持 DNS 身份，IP SAN 使用显式 `TlsTrustSource.Store`。下面的命令演示桌面端启动方式，鸿蒙应用通过 `scoop-hmos` 的动态库桥接调用同一接口，详见[支持范围与设备验证](../../../../docs/harmonyos/TLS.md)。
+
 | 文件 | 内容 |
 | --- | --- |
 | [server.scoop](server.scoop) | PEM 证书/私钥、同步 TLS 握手、发送数据和关闭握手 |

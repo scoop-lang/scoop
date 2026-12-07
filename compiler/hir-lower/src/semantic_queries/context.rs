@@ -6,10 +6,11 @@ pub(crate) fn imported_location(
     let span = origin.span();
     let invalid = |_| {
         let mut diagnostic = Diagnostic::at(
+            scoop_source::DiagnosticCode::E2505,
             Span::new(0, 0),
             "queried dependency source range exceeds the supported byte range",
         );
-        diagnostic.source = Some(Box::new(origin.source().clone()));
+        diagnostic.set_source(origin.source().clone());
         diagnostic
     };
     Ok(hir::SemanticSourceLocation {
@@ -50,7 +51,12 @@ impl Lowerer {
             owner,
             parameters,
             self.current_source_context,
-            operation,
+            |state| match context {
+                hir::SemanticContext::Function(function) => {
+                    state.with_inherited_method_condition(function, operation)
+                }
+                hir::SemanticContext::Nominal(_) => operation(state),
+            },
         )
     }
 

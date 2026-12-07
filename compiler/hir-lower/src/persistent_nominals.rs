@@ -36,8 +36,12 @@ impl Lowerer {
                     span: input.span,
                     detail,
                 };
-                let mut diagnostic = scoop_ast::Diagnostic::at(error.span(), error.to_string());
-                diagnostic.file = error.file();
+                let mut diagnostic = scoop_ast::Diagnostic::at(
+                    scoop_source::DiagnosticCode::ICE0401,
+                    error.span(),
+                    error.to_string(),
+                );
+                diagnostic.set_file(error.file());
                 self.diagnostics.push(diagnostic);
                 None
             }
@@ -165,7 +169,7 @@ impl Lowerer {
             span: Span::new(0, 0),
             detail: PersistentNominalIdentityErrorDetail::MisalignedTable(error),
         })?;
-        self.nominal_identities = Some(identities);
+        self.nominal_identities = Some(identities.into());
         Ok(())
     }
 }

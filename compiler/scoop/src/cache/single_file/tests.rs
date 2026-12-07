@@ -3,10 +3,28 @@ use super::*;
 #[test]
 fn warm_headers_and_body_updates_preserve_defaults_and_changed_deps() {
     let temp = tempfile::tempdir().unwrap();
+    check_header_updates(&temp.path().join("cache"));
+}
+
+#[cfg(windows)]
+#[test]
+fn long_single_file_header_cache_publishes_and_reuses_updates() {
+    let temp = tempfile::tempdir().unwrap();
+    let cache = temp
+        .path()
+        .join("input 缓存-".repeat(14))
+        .join("input 缓存-".repeat(14));
+    assert!(cache.to_string_lossy().encode_utf16().count() > 260);
+    assert!(!cache.to_string_lossy().starts_with(r"\\?\"));
+    check_header_updates(&cache);
+}
+
+fn check_header_updates(cache_root: &Path) {
+    let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("script.scoop");
     std::fs::write(&path, "fun main() {}\n").unwrap();
     let locator = SingleFileLocator::from_path(&path).unwrap();
-    let cache = ArtifactCacheRoot::new(temp.path().join("cache")).unwrap();
+    let cache = ArtifactCacheRoot::new(cache_root).unwrap();
     let defaults = cache.load_single_file_header(&locator).unwrap();
     assert_eq!(defaults.len(), 2);
     assert_eq!(cache.load_single_file_header(&locator).unwrap(), defaults);

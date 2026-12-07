@@ -9,7 +9,7 @@ import scoop.platform.memory.NativeByteBuffer
  */
 public class TcpStream internal constructor(
     private val owner: SocketOwner
-): ByteSource, ByteSink, Closeable {
+) : ByteSource, ByteSink, Closeable {
     /**
      * Whether this owned resource has been closed.
      */
@@ -52,52 +52,56 @@ public class TcpStream internal constructor(
     /**
      * Reads into the selected writable region, returning actual bytes and permitting short reads.
      * Zero for a positive request denotes EOF.
+     *
+     * @throws IllegalArgumentException If the requested count, offset, or capacity is negative.
+     * @throws IndexOutOfBoundsException If the requested index or range is outside the input.
      */
-    public override fun readInto(buffer: NativeByteBuffer, count: Long): Long =
-        owner.withHandle {
-            handle ->
+    public override fun readInto(buffer: NativeByteBuffer, count: Long): Long = owner
+        .withHandle { handle ->
             requireTransfer(count, buffer.writableBytes)
-            if (count == 0L)
-                return@withHandle 0L
+            if (count == 0L) return@withHandle 0L
             @Unsafe
             {
-                return@withHandle buffer.withWritableBytes {
-                    pointer,
-                    _ -> @Unsafe
-                    {
-                        return@withWritableBytes nativeRead(handle, pointer!!, count).checked(
-                            "TCP read"
-                        )
+                return@withHandle buffer
+                    .withWritableBytes { pointer, _ ->
+                        @Unsafe
+                        {
+                            return@withWritableBytes nativeRead(handle, pointer!!, count)
+                                .checked(
+                                    "TCP read"
+                                )
+                        }
                     }
-                }
             }
         }
     /**
      * Consumes the selected readable region, returning the actual accepted byte count and
      * permitting short writes.
+     *
+     * @throws scoop.platform.io.WriteZeroException If the output reports no progress while bytes
+     *   remain to be written.
+     * @throws IllegalArgumentException If the requested count, offset, or capacity is negative.
+     * @throws IndexOutOfBoundsException If the requested index or range is outside the input.
      */
-    public override fun writeFrom(buffer: NativeByteBuffer, count: Long): Long =
-        owner.withHandle {
-            descriptor ->
+    public override fun writeFrom(buffer: NativeByteBuffer, count: Long): Long = owner
+        .withHandle { descriptor ->
             requireTransfer(count, buffer.readableBytes)
-            if (count == 0L)
-                return@withHandle 0L
+            if (count == 0L) return@withHandle 0L
             @Unsafe
             {
-                val written =
-                    buffer.withReadableBytes {
-                        pointer,
-                        _ -> @Unsafe
+                val written = buffer
+                    .withReadableBytes { pointer, _ ->
+                        @Unsafe
                         {
                             return@withReadableBytes nativeWrite(
                                 descriptor,
                                 pointer!!,
                                 count
-                            ).checked("TCP write")
+                            )
+                                .checked("TCP write")
                         }
                     }
-                if (written == 0L)
-                    throw WriteZeroException()
+                if (written == 0L) throw WriteZeroException()
                 buffer.skip(written)
                 return@withHandle written
             }
@@ -115,13 +119,14 @@ public class TcpStream internal constructor(
     public fun setKeepAlive(value: Boolean) {
         option(false, true, value)
     }
-    private fun option(noDelay: Boolean, set: Boolean, value: Boolean): Boolean =
-        owner.withHandle {
-            descriptor -> @Unsafe
+    private fun option(noDelay: Boolean, set: Boolean, value: Boolean): Boolean = owner
+        .withHandle { descriptor ->
+            @Unsafe
             {
-                return@withHandle nativeOption(descriptor, noDelay, set, value).checked(
-                    "socket option"
-                ) !=
+                return@withHandle nativeOption(descriptor, noDelay, set, value)
+                    .checked(
+                        "socket option"
+                    ) !=
                     0L
             }
         }
@@ -139,15 +144,19 @@ public class TcpStream internal constructor(
         shutdown(true)
     }
     private fun shutdown(output: Boolean) {
-        owner.withHandle {
-            descriptor -> @Unsafe
-            {
-                nativeShutdown(descriptor, output).checked("TCP shutdown")
+        owner
+            .withHandle { descriptor ->
+                @Unsafe
+                {
+                    nativeShutdown(descriptor, output).checked("TCP shutdown")
+                }
             }
-        }
     }
     /**
      * Checks the unbuffered connection state; it does not wait for peer acknowledgement.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
      */
     public override fun flush() {
         owner.requireOpen()
@@ -163,7 +172,7 @@ public class TcpStream internal constructor(
 /**
  * An owned blocking TCP listener; accepted streams have independent ownership.
  */
-public class TcpListener private constructor(private val owner: SocketOwner): Closeable {
+public class TcpListener private constructor(private val owner: SocketOwner) : Closeable {
     /**
      * Queries the actual bound address, including any ephemeral port.
      */
@@ -179,22 +188,24 @@ public class TcpListener private constructor(private val owner: SocketOwner): Cl
     public companion object {
         /**
          * Binds and listens on the selected address with the requested backlog.
+         *
+         * @throws IllegalArgumentException If backlog is not positive.
          */
         public fun bind(
             address: SocketAddress,
             backlog: Int = 128,
             reuseAddress: Boolean = false
         ): TcpListener {
-            if (backlog <= 0)
-                throw IllegalArgumentException(Some("backlog must be positive"))
+            if (backlog <= 0) throw IllegalArgumentException(Some("backlog must be positive"))
             val owner = SocketOwner()
             val listener = TcpListener(owner)
             @Unsafe
             {
-                owner.adopt(
-                    nativeSocketBind(nativeAddress(address), false, reuseAddress, backlog),
-                    "TCP bind/listen"
-                )
+                owner
+                    .adopt(
+                        nativeSocketBind(nativeAddress(address), false, reuseAddress, backlog),
+                        "TCP bind/listen"
+                    )
             }
             return listener
         }
@@ -203,9 +214,8 @@ public class TcpListener private constructor(private val owner: SocketOwner): Cl
     /**
      * Blocks until a connection is accepted, returning an owned stream.
      */
-    public fun accept(): TcpStream =
-        owner.withHandle {
-            listener ->
+    public fun accept(): TcpStream = owner
+        .withHandle { listener ->
             val accepted = SocketOwner()
             val stream = TcpStream(accepted)
             @Unsafe

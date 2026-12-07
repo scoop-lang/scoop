@@ -1,0 +1,50 @@
+// Generated from unicode-width 0.2.3; see the retained MIT/Apache notices.
+package scoop.charset
+
+internal struct WidthInfo(val bits: Int) {
+    companion object {
+        const val DEFAULT: Int = 0
+        const val LINE_FEED: Int = 1
+        const val EMOJI_MODIFIER: Int = 2
+        const val REGIONAL_INDICATOR: Int = 3
+        const val SEVERAL_REGIONAL_INDICATOR: Int = 4
+        const val EMOJI_PRESENTATION: Int = 5
+        const val ZWJ_EMOJI_PRESENTATION: Int = 4102
+        const val VS16_ZWJ_EMOJI_PRESENTATION: Int = 36870
+        const val KEYCAP_ZWJ_EMOJI_PRESENTATION: Int = 4103
+        const val VS16_KEYCAP_ZWJ_EMOJI_PRESENTATION: Int = 36871
+        const val REGIONAL_INDICATOR_ZWJ_PRESENTATION: Int = 9
+        const val EVEN_REGIONAL_INDICATOR_ZWJ_PRESENTATION: Int = 10
+        const val ODD_REGIONAL_INDICATOR_ZWJ_PRESENTATION: Int = 11
+        const val TAG_END_ZWJ_EMOJI_PRESENTATION: Int = 16
+        const val TAG_D1_END_ZWJ_EMOJI_PRESENTATION: Int = 17
+        const val TAG_D2_END_ZWJ_EMOJI_PRESENTATION: Int = 18
+        const val TAG_D3_END_ZWJ_EMOJI_PRESENTATION: Int = 19
+        const val TAG_A1_END_ZWJ_EMOJI_PRESENTATION: Int = 25
+        const val TAG_A2_END_ZWJ_EMOJI_PRESENTATION: Int = 26
+        const val TAG_A3_END_ZWJ_EMOJI_PRESENTATION: Int = 27
+        const val TAG_A4_END_ZWJ_EMOJI_PRESENTATION: Int = 28
+        const val TAG_A5_END_ZWJ_EMOJI_PRESENTATION: Int = 29
+        const val TAG_A6_END_ZWJ_EMOJI_PRESENTATION: Int = 30
+        const val KIRAT_RAI_VOWEL_SIGN_E: Int = 32
+        const val KIRAT_RAI_VOWEL_SIGN_AI: Int = 33
+        const val VARIATION_SELECTOR_1_2_OR_3: Int = 512
+        const val VARIATION_SELECTOR_15: Int = 16384
+        const val VARIATION_SELECTOR_16: Int = 32768
+        const val JOINING_GROUP_ALEF: Int = 12543
+        const val COMBINING_LONG_SOLIDUS_OVERLAY: Int = 15615
+        const val SOLIDUS_OVERLAY_ALEF: Int = 14591
+        const val HEBREW_LETTER_LAMED: Int = 14336
+        const val ZWJ_HEBREW_LETTER_LAMED: Int = 15360
+        const val BUGINESE_LETTER_YA: Int = 14337
+        const val ZWJ_BUGINESE_LETTER_YA: Int = 15361
+        const val BUGINESE_VOWEL_SIGN_I_ZWJ_LETTER_YA: Int = 15362
+        const val TIFINAGH_CONSONANT: Int = 14339
+        const val ZWJ_TIFINAGH_CONSONANT: Int = 15363
+        const val TIFINAGH_JOINER_CONSONANT: Int = 15364
+        const val LISU_TONE_LETTER_MYA_NA_JEU: Int = 15365
+        const val OLD_TURKIC_LETTER_ORKHON_I: Int = 14342
+        const val ZWJ_OLD_TURKIC_LETTER_ORKHON_I: Int = 15366
+        const val KHMER_COENG_ELIGIBLE_LETTER: Int = 15367
+    }
+}

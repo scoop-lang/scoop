@@ -42,6 +42,8 @@ class 的基类对象布局是派生对象的完整前缀，包括基类尾部 p
 
 ### 2.2 TypeDescriptor 与扫描描述
 
+显式训练构建可调用 NoGC 的 `scoop_rt_record_receiver(site, td)`。它按调用点与静态类型描述符的 `type_id` 计数，在进程正常退出时写入 `SCOOP_RECEIVER_PROFILE` 指定的文件。计数仅使用原生存储，不持有 managed 对象；普通构建与消费反馈的程序不插入此调用。选择与消费见实现规范 §2.19。
+
 最终程序中每个实际保留的 materialized exact type 具有唯一 TypeDescriptor 及完整类型登记；同一 ODR 类型在最终程序中具有同一地址。不可达的类型及其元数据可按实现规范 2.19 一起删除，但保留 TD 的父类型、接口、相关类型、布局和扫描引用仍须闭合。不同声明或不同泛型 application 不因名称、表示或布局相同而共享类型身份。
 
 TypeDescriptor 按以下顺序保存字段：
@@ -86,7 +88,7 @@ target profile 的 `maximum_managed_alignment` 与 `maximum_managed_object_size`
 
 `object_scan` 的 offset 相对对象起点，`inline_scan` 相对 value payload 或数组元素起点。BoxedValue 的 object scan 等于 inline scan 按 payload offset 平移；含引用数组的 scan 使用 length offset 16，first-element offset 与 shape 相同。GC-free 或 ZST payload／元素的这两种 scan 均为 null。Ptr、FunPtr、GCLeafFunPtr 和整数不是 managed root。
 
-tagged enum 的 managed 引用槽由各 variant 独占，inactive variant 的引用槽必须为 null；扫描无需读取 enum tag。scan 只能访问实际表示内对齐的 managed pointer 槽。
+非空且所有变体均无字段的普通代数 enum 按语言规范 §7.4 使用最小宽度的 tag，GC scan 为空。tagged enum 中，含引用变体在重叠的存储范围内具有相同引用偏移时可以共用连续槽。较短变体占用范围以外的引用字在构造时清零。scan 按物理位置列举对齐的 managed pointer，每处一次。活动变体在这些位置存入合法引用或 null，其他扫描位置在构造时清零。minor、移动和回写均使用同一组位置，扫描无需读取 tag。
 
 接口的 value scan 只包含 offset 0；itab 不标记、不搬迁。struct、enum、数组、closure、Context、native region 和 coroutine frame 内的接口同样递归扫描这一 leaf，移动后保留原 itab。
 
@@ -133,7 +135,9 @@ scan fingerprint 为 `SHA-256(ByteSpan("scoop-scan-v1") || canonical_scan_bytes)
 
 ### 2.3 值类型与装箱
 
-struct、enum、tuple、数值、Ptr、FunPtr、GCLeafFunPtr 依其静态类型按值存储。提升到 Any 或 interface 时，值存入带原 exact TypeDescriptor 的 managed box；值类型 receiver 使用独立的方法局部副本，不能取得调用方 place 或 box payload 的别名。
+值 receiver 的副本允许按字段保存在寄存器中。其地址一旦可观察，就使用覆盖该观察期的独立方法局部存储，与调用方 place 和 box payload 各自独立，见语言规范 3.3 和 13.7。
+
+struct、enum、tuple、数值、Ptr、FunPtr、GCLeafFunPtr 依其静态类型按值存储。提升到 Any 或 interface 时，装箱对象持有原 exact TypeDescriptor 和值快照。依语言规范 4.4.4，同一精确类型的同一值快照可复用已有箱子，也可分别物化。复制已装箱的引用或转换其接口视图必须保留同一 object，接口视图按目标接口选取 itab。GC 搬迁时按 3.2 更新引用，对象身份保持稳定。
 
 runtime 动态拆箱后备对源对象的检查在同一 heap lock 区间内只定位一次：exact size 查询同时确认对象起点，随后复用所得尺寸检查实际 TD 和动态 shape。读取对象头前必须完成对象边界检查；定位结果不得跨 safepoint 保留，类型匹配、整数枚举父类型关系及动态 length／实际分配尺寸检查不变。
 
@@ -141,11 +145,15 @@ runtime 动态拆箱后备对源对象的检查在同一 heap lock 区间内只�
 
 `MaybeUninit<T>` 是与 T 等 size／alignment 的独立值类型，复用 T 的 inline scan。全零存储是合法 wrapper，managed 槽始终为 null 或有效引用；这不表示已经构造合法 T。零构造包括 padding，不使用 undef/poison，不清零对象头或 TD；包装、复制和重置使用普通值存储及写屏障。wrapper 不继承 T 的非空或 tag 不变量。
 
+装箱复用以一次取得的完整值表示为依据。对 `MaybeUninit<T>`，装箱保存 wrapper 自身的 TD、完整存储及引用扫描布局。对语言规范 13.10 已暴露地址的存储，其字节可在两个 safepoint 之间被指针别名改写。再次装箱须取得当时的内容，包括源码字段以外可观察的 padding。
+
 语言规范 9.3.6 的 Add 等普通运算符接口复用实际 conformance 的 TD/itable 和现有接口调用适配；扩展运算符不增加接口表项。具体值的已选 intrinsic 或直接调用不因另有接口实现而强制装箱，不增加运算符专用 runtime ABI。
 
 语言规范 11.11 的显式 `Equals<T>.equals` 实现使用普通 interface TD、itable 与 callable。表项只来自实际声明或继承的 conformance；结构 operator equals 不增加接口。NoGc 值方法实现 Managed interface slot 时，itable 使用符合 slot ABI 的 Managed value/interface adapter，具体值的直接 operator 比较仍调用原实现；runtime 不按类型名、对象地址或内存字节另行判断相等。
 
-`Unit` 和其他 ZST 的 payload size 可以为 0，类型身份与 box 对象身份仍存在，每次实际装箱产生新对象。所有 profile 的 typed BoxValue 消费已选 box 的完整实例布局，通过既有分配路径分配，并复制 payload（包含 padding）；大小不再决定是否进入专用 box C 后备。release 按原 TLAB 尺寸与布局条件完成快路径，debug 和大对象遵守分配器既有的 TLAB 完成／慢路径策略；不在 runtime 重推已知 payload shape。较大 payload 可复用共享 NoGC 字节复制，避免为每个调用点展开完整复制；调用仅消费分配后有效的源和目的地址，不增加 native transition 或 safepoint。
+`Unit` 和其他 ZST 的装箱沿用同一复用规则。物化的 ZST 箱子具有对象头及其精确类型的 TD，payload 大小为 0。
+
+创建新箱子时，各 profile 的 typed BoxValue 直接使用已选 box 的完整实例布局，按普通托管分配路径分配并复制 payload（包含 padding）。release 按 TLAB 尺寸与布局条件选择快路径，debug 和大对象沿用分配器的 TLAB 完成／慢路径策略。较大 payload 可通过共享的 NoGC 字节复制避免在每个调用点展开复制。复制使用分配后有效的源和目的地址，在当前线程状态内完成，期间无 safepoint。
 
 含引用的源 place 由既有 LIR statepoint live set 保活并移动回写，分配后重新取得源数据；不建立仅供旧 box C 入口检查的 RecursiveRegion frame。复制后按完整值扫描布局执行必要写屏障；只有实际 TLAB 成功且复制前没有 safepoint 时可按 3.6 省略，慢路径结果不能假定年轻。对象头、对齐、清零、失败、TD 和 interface 语义保持，ZST 不构造 payload 存储。`scoop_rt_box_zst`／`scoop_rt_box_value` 及其 anchor／实现退役。拆箱生成 exact TD 比较和复制，真实动态父整数关系与错误路径仍使用 `scoop_rt_unbox_zst`／`scoop_rt_unbox_value`，后者要求目的地满足完整 payload 的大小与对齐。
 
@@ -161,7 +169,7 @@ String 的长度在构造时写入，发布后不变。普通 core 扫描可在�
 
 fromChars 的长度累计、UTF-8 编码以及严格／lossy 校验使用普通 core 正文。List 输入仍先按语言规范取得一次元素快照；严格校验成功后复制一次，失败返回首个非法子序列的起始偏移。lossy 按 maximal subpart 规则两遍确定精确结果长度并写入，fromChars 同样先计算长度、再编码一次，不分配临时托管输出数组。内部 typed String 零字节分配复用现有分配路径，构造期间的 String 字节 payload 不含引用，GC 只依赖已完成的对象头和长度；跨分配／poll 保活输入与结果，写入本身不需要引用屏障。编码和扫描不在 codegen 重复实现。
 
-语言规范 11.4 的三个有界表示 intrinsic 可在活动 Managed 状态直接读取，或调用内部 NoGC runtime leaf：`scoop_rt_string_byte_length_leaf(String*) -> i64`、`scoop_rt_string_byte_at_leaf(String*, i64) -> i8`、`scoop_rt_string_character_at_byte_leaf(String*, i64) -> u32`。leaf 不分配、park、转入 native、回调或保留传入地址，返回前最多读取一个 UTF-8 标量；调用期间对象不会移动。byte-at 和 cursor 解码保留索引检查；有效 String／标量起点是内部解码前置条件。内部 leaf 直接实现必要的有界读取和错误出口；无生产消费者的旧 native 字节读入口退役。普通显式 extern 声明仍遵守自身调用模式，不得按符号拼写把它改成 intrinsic。完整扫描不因这些有界入口而改变线程协调合同。
+语言规范 11.4 的三个有界表示 intrinsic 可在活动 Managed 状态直接读取，或调用内部 NoGC runtime leaf：`scoop_rt_string_byte_length_leaf(String*) -> i64`、`scoop_rt_string_byte_at_leaf(String*, i64) -> i8`、`scoop_rt_string_character_at_byte_leaf(String*, i64) -> u32`。leaf 不分配、park、转入 native、回调或保留传入地址，返回前最多读取一个 UTF-8 标量；调用期间对象不会移动。byte-at 和 cursor 解码保留索引检查；cursor 落在 UTF-8 续字节上时报告字符边界错误，不能把续字节当作前导字节继续读取。String 内容的合法 UTF-8 不变量由构造过程建立，leaf 不重复校验内容。内部 leaf 直接实现必要的有界读取和错误出口；无生产消费者的旧 native 字节读入口退役。普通显式 extern 声明仍遵守自身调用模式，不得按符号拼写把它改成 intrinsic。完整扫描不因这些有界入口而改变线程协调合同。
 
 短常量比较只在长度保护下读取完整有效范围，保持 UTF-8 无符号字节字典序。String hash 全部使用普通 core 正文：既有短输入分支与共享长输入循环使用相同 FNV-1a 初值、逐字节异或和 64-bit 回绕乘法；不得改变既有 hash 结果。旧 C hash 入口退役。上述操作不分配 String 或保留内部地址。
 
@@ -195,6 +203,8 @@ ArrayList、StringBuilder 等普通库类型使用其声明的 class/value 表�
 
 ### 2.6 Closure 与函数类型
 
+私有环境按实际保留的捕获字段建立 TD、偏移与精确扫描。只读字段的压缩保留捕获快照中的强引用，包括正文未读取的嵌套引用，直到环境不可达。
+
 closure 是普通 managed 对象，捕获值在创建点按语言规定取得并存入不可变字段；含引用的捕获参与精确扫描。它的 TD 保存实际函数类型关系。
 
 每个 closure 的 vtable 第 0 槽为动态 invoke，保持参数个数和挂起性，显式参数与结果以 Any 传递。该 managed 边界按 closure 的源码签名解包、调用 typed invoke 并装箱结果；suspend 使用 `Continuation<Any>` / `CoroutineStep<Any>`。静态调用使用原 typed 签名。
@@ -223,7 +233,7 @@ unit 由 `PersistentInitializationUnitId` 标识；diagnostic path 只用于显�
 
 ### 2.8 多 image 登记与启动 ABI
 
-runtime ABI contract 为 **35**，metadata ABI 为 **12**。contract 35／metadata 12 将 managed invoke 的引用 region 表交由实际返回 PC 的栈映射描述，取消每次 invoke 的线程根链登记与退出清理；compiler、runtime、系统库及机器产物须配套重建。contract 34／metadata 11 将机器根保存为 callable 引用的紧凑 GC 表，取消独立 safepoint registration 和运行时 LLVM stackmap 解析；compiler、runtime、系统库及机器产物须配套重建。contract 33 将 9.2 的 TaskContext 扩为 binding root 与 execution 两个 managed 字段；metadata 记录格式不变，compiler、runtime 与系统库机器正文须配套重建。contract 32／metadata 10 新增 2.8.1 的 native-app descriptor 与可返回启动，compiler、runtime 和机器产物须配套重建。contract 31 增加 6.1 的浮点环境边界 leaf，静态 callback trampoline 与 runtime 必须配套重建；线程及 callback 的私有存储不改变 metadata 布局。contract 30 在 2.8 的程序启动入口增加 `enable_stack_trace` 参数，按 5.6 控制整个进程的栈诊断；对象和 metadata 布局不变。Windows UTF-16 启动入口同步传递该参数；compiler、runtime 与三个 Windows target 的系统库须一起重建。contract 29 增加 5.6 的 Managed 首次抛出准备与打印入口；准备返回经过可能搬迁后的原对象引用。contract 28 加入 5.6 的 intrinsic Throwable 固定前缀，派生类的实例布局与 GC 扫描一起变化，compiler、runtime、core 及派生异常所在库必须配套重建。contract 27 退役无消费者的 String join C 入口，详见第 6 节。contract 26 删除分配视图中的计数器指针，统一使用四指针前缀；生成代码直接从同一稳定线程状态的 offset 128 取得既有计数器。计数、原子发布和线程生命周期保持，所有编译器、runtime 与系统库机器正文须配套重建。contract 25 将分配计数改为 nursery 与直接旧代分配两个互斥域，生成代码每次只更新 nursery 的对象数和字节数；总量在读取时相加，所有机器正文与 runtime 配套重建。contract 24 删除生成分配视图的 occupied-line 指针，统一使用五指针布局；分配只发布精确大小和 starts，collector 独立形成存活 line。编译器、runtime 与所有系统库机器正文须配套重建。contract 23 允许生成代码依赖 3.1 的 mapping owner；支持 GC stress 的 runtime 保留 region 首 block，编译器、runtime 与系统库须配套重建。contract 22 将小对象精确大小放入现有 GC 字、移动 pin 索引字段并将 TLAB 视图减为六指针；生成分配、runtime 和全部机器产物须一起重建。contract 20／21 退役无生产消费者的标量、打印、专用装箱、Array clone 与 Context 生成操作 C 入口；所有 profile 复用相同 typed 布局与根计划。contract 19 增加 9.2 的线程 Context 根槽地址视图；contract 18 的初始化状态原子访问及 release／acquire 发布保持，不能把生成的快速读取与旧 runtime 的普通写入混用。contract 17 的脏卡组登记与 region prefix、contract 15 的接口查询入口保持；contract 16 的七指针 TLAB 视图由本版替换。对象、接口值、TD、初始化 cell、注册记录和扫描布局不变。metadata 9 删除 runtime 不消费的 body、descriptor、layout、scan、stackmap、gateway、source signature 与 image 内容指纹字段；实体 identity、实际地址、类型布局、扫描与 stackmap 合同保持。producer、公共头、runtime 和启动代码一起更新，旧产物与开发 sysroot 必须重建。带 prefix 的 descriptor 以 `{ u64 magic; u32 abi_version; u32 struct_size; }` 开头，`abi_version == 12`，size 与本节布局精确一致，reserved fields 为 0。公共 C 声明见 [scoop_runtime_metadata_v1.h](../../runtime/include/scoop_runtime_metadata_v1.h)。不保留空的兼容槽或以 bitcast 混用旧布局。
+runtime ABI contract 为 **37**，metadata ABI 为 **12**。contract 37 退役 JSON／CLI 的原生浮点解析入口、返回值适配和平台 numeric locale／gdtoa 后备，解析改由 std 普通 Scoop 正文承担；对象、metadata、浮点环境和 Ryu 字符串化合同保持。编译器、runtime 与系统库配套重建。contract 36 增加 §2.2 的接收者计数入口，配套重建 runtime、系统库与机器产物。contract 35／metadata 12 将 managed invoke 的引用 region 表交由实际返回 PC 的栈映射描述，取消每次 invoke 的线程根链登记与退出清理；compiler、runtime、系统库及机器产物须配套重建。contract 34／metadata 11 将机器根保存为 callable 引用的紧凑 GC 表，取消独立 safepoint registration 和运行时 LLVM stackmap 解析；compiler、runtime、系统库及机器产物须配套重建。contract 33 将 9.2 的 TaskContext 扩为 binding root 与 execution 两个 managed 字段；metadata 记录格式不变，compiler、runtime 与系统库机器正文须配套重建。contract 32／metadata 10 新增 2.8.1 的 native-app descriptor 与可返回启动，compiler、runtime 和机器产物须配套重建。contract 31 增加 6.1 的浮点环境边界 leaf，静态 callback trampoline 与 runtime 必须配套重建；线程及 callback 的私有存储不改变 metadata 布局。contract 30 在 2.8 的程序启动入口增加 `enable_stack_trace` 参数，按 5.6 控制整个进程的栈诊断；对象和 metadata 布局不变。Windows UTF-16 启动入口同步传递该参数；compiler、runtime 与三个 Windows target 的系统库须一起重建。contract 29 增加 5.6 的 Managed 首次抛出准备与打印入口；准备返回经过可能搬迁后的原对象引用。contract 28 加入 5.6 的 intrinsic Throwable 固定前缀，派生类的实例布局与 GC 扫描一起变化，compiler、runtime、core 及派生异常所在库必须配套重建。contract 27 退役无消费者的 String join C 入口，详见第 6 节。contract 26 删除分配视图中的计数器指针，统一使用四指针前缀；生成代码直接从同一稳定线程状态的 offset 128 取得既有计数器。计数、原子发布和线程生命周期保持，所有编译器、runtime 与系统库机器正文须配套重建。contract 25 将分配计数改为 nursery 与直接旧代分配两个互斥域，生成代码每次只更新 nursery 的对象数和字节数；总量在读取时相加，所有机器正文与 runtime 配套重建。contract 24 删除生成分配视图的 occupied-line 指针，统一使用五指针布局；分配只发布精确大小和 starts，collector 独立形成存活 line。编译器、runtime 与所有系统库机器正文须配套重建。contract 23 允许生成代码依赖 3.1 的 mapping owner；支持 GC stress 的 runtime 保留 region 首 block，编译器、runtime 与系统库须配套重建。contract 22 将小对象精确大小放入现有 GC 字、移动 pin 索引字段并将 TLAB 视图减为六指针；生成分配、runtime 和全部机器产物须一起重建。contract 20／21 退役无生产消费者的标量、打印、专用装箱、Array clone 与 Context 生成操作 C 入口；所有 profile 复用相同 typed 布局与根计划。contract 19 增加 9.2 的线程 Context 根槽地址视图；contract 18 的初始化状态原子访问及 release／acquire 发布保持，不能把生成的快速读取与旧 runtime 的普通写入混用。contract 17 的脏卡组登记与 region prefix、contract 15 的接口查询入口保持；contract 16 的七指针 TLAB 视图由本版替换。对象、接口值、TD、初始化 cell、注册记录和扫描布局不变。metadata 9 删除 runtime 不消费的 body、descriptor、layout、scan、stackmap、gateway、source signature 与 image 内容指纹字段；实体 identity、实际地址、类型布局、扫描与 stackmap 合同保持。producer、公共头、runtime 和启动代码一起更新，旧产物与开发 sysroot 必须重建。带 prefix 的 descriptor 以 `{ u64 magic; u32 abi_version; u32 struct_size; }` 开头，`abi_version == 12`，size 与本节布局精确一致，reserved fields 为 0。公共 C 声明见 [scoop_runtime_metadata_v1.h](../../runtime/include/scoop_runtime_metadata_v1.h)。不保留空的兼容槽或以 bitcast 混用旧布局。
 
 | descriptor | magic | size（bytes） |
 | --- | --- | --- |
@@ -363,7 +373,7 @@ managed 执行前完成索引发布。扫栈对精确 PC 二分查找，以根�
 
 #### 2.8.1 native-app 的可返回启动
 
-本合同使用 runtime ABI contract 35、metadata ABI 12；native-app descriptor 的新增函数签名与 executable descriptor 不可混用，旧 runtime 与机器产物重建。
+本合同使用 runtime ABI contract 36、metadata ABI 12；native-app descriptor 的新增函数签名与 executable descriptor 不可混用，旧 runtime 与机器产物重建。
 
 native-app 使用独立 `ScoopNativeAppEntryDescriptorV1`，magic 为 `0x53434f4f504e4150`，物理大小 128 bytes；字段按顺序为 magic、ABI version、size、root Cone identity、source callable identity、gateway callable identity、failure-root descriptor 指针、gateway 指针。其 gateway 类型为 `uint32_t (*)(const void *host_api, void *out_app_api)`。reader 在 descriptor 边界验证一次，并将共用的 owner、callable 和失败根关系规范化为 registry 的 root view；后续 storage/unit 验证复用该 view。失败根与 executable 采用相同的 managed Throwable 根布局，但使用独立 storage role。generated gateway 建立入口 poll、typed Scoop ABI 调用和 catch，正常与异常出口均恢复 Context，状态 0 表示成功，非 0 表示异常已发布到失败根。
 
@@ -373,7 +383,9 @@ Windows native-app 在进入 managed 代码前关闭进程内 DbgHelp 符号解�
 
 `scoop_rt_init_native_app` 与 executable 共用 self-image 收集、code/type、storage/unit、stackmap 登记及 GC 初始化。loaded ranges 由模块生命周期的 coordinator 持有，不借用已返回的启动栈。复用已有线程 registry：executable 保持 main attachment／shutdown，native-app 只使用 foreign attachment；registry 允许第一个 attachment 来自 host，也允许所有临时 attachment 已解除的空闲期，不增加额外运行模式。bootstrap 临时 attach 当前线程，复用浮点 guard、managed boundary、root TaskContext 和 dependency-first eager gateway，再调用 native-app gateway。成功或普通异常均先离开所有 managed/root/Context frame、恢复 host 浮点环境，再 detach 本次拥有的 attachment。后续 callback 继续 attach-if-needed／detach-if-owned。registry、GC、线程及 callback 状态在返回后继续存活，不进入 shutdown，不注册卸载或进程退出 destructor。
 
-普通初始化异常在 catch 内按现有异常类型、初始化路径与栈快照复制报告，不调用用户 toString，不向 C 返回 Throwable 地址或 unwind record；失败不是业务副作用回滚。fatal metadata／GC 不变量、OOM、trap 和显式 exit 仍保持进程级合同。原始参数固定为空。显式启用 startup stats 时只对首次初始化报告既有阶段统计，截止 eager 完成、调用 appInit 前；未启用时不编入计时代码。共享库只加载不卸载，每进程只使用一份 Scoop native-app runtime。
+普通初始化异常在 catch 内按现有异常类型、初始化路径与栈快照复制报告，不调用用户 toString，不向 C 返回 Throwable 地址或 unwind record；失败不是业务副作用回滚。fatal metadata／GC 不变量、OOM、trap 和显式 exit 仍保持进程级合同。原始参数固定为空。显式启用 startup stats 时只对首次初始化报告既有阶段统计，截止 eager 完成、调用 appInit 前；未启用时不编入计时代码。共享库只加载不卸载，每进程只使用一份 Scoop native-app runtime。 iOS 宿主通过应用内的动态 framework 装载同一 ABI，平台的主线程与应用生命周期由宿主管理；framework 的平台选择、布局与签名见实现规范 2.8.2。
+
+HarmonyOS ARM64 native-app 使用同一初始化、函数表、callback attachment 和进程级存活合同。目标独立选择 OHOS C 工具链，并复用 POSIX OS services、ELF image / loaded-image、AArch64 固定帧和 AAPCS64 入口；所有原生输入使用 ELF TLS，不能混入 emulated TLS。宿主 Ability 或页面销毁不等同于 runtime shutdown，模块不得在进程退出前卸载。目标资源与最终链接见实现规范 2.8.3；不新增 runtime ABI 或 metadata 布局。
 
 ## 3. GC 契约
 
@@ -413,19 +425,23 @@ release 复用 LIR 中已有的完整本地 TD 或 typed array layout，将确�
 
 普通 nursery refill 可在一次 heap lock 内最多取得四个 block，首块成为当前 TLAB，其余至多三个保存在 mutator 私有储备。每个储备块在锁内完成元数据清零、年轻清单登记和 nursery／committed 容量计入；容量不足时只取仍可容纳的块，不越过当前 nursery 上限。首块成功后，额外储备映射失败不使本次分配失败。当前 TLAB 耗尽时，所属线程可无锁切换到已登记的储备，填完对应元数据视图后才使 cursor 可用；其间无 safepoint，逐对象登记和计数保持。旧代压力在取得一批新块时检查；这与 TLAB 中尚有空间一样是触发粒度，不改变真正分配失败后的 full／OOM 路径。
 
-除 3.9 的只标记片外，collection、退出 managed、callback 返回时同时使当前 TLAB 和所有储备失效；未用储备仍在年轻清单并占用已登记容量，由下一轮收集按空块退役，不能从失效的 native 指针重新发布范围。detach 不遗留所属线程可继续消费的块引用。储备使用 mutator 私有对齐空间，使用当前 32-byte generated prefix，计数仍在 mutator 的 offset 128，不为块储备增加字段或另一种 ABI。moving／minor stress 与 full-only 保留逐块取得的触发策略；普通 debug／release 共用同一规则。
+TLAB 和储备块属于已登记的 mutator。callback 返回时保留尚可分配的范围，供同一 attachment 的下次 managed 入口使用。除 3.9 的只标记片外，collection 在停稳后统一使所有已登记 mutator（包括空闲 NativeSafe 线程）的 TLAB 和储备失效。退出顶层 managed 入口和实际 detach 也使本线程的 TLAB 和储备失效。未使用的块仍计入同一 nursery 上限，由收集器回收。储备使用 mutator 私有对齐空间，使用当前 32-byte generated prefix，计数仍在 mutator 的 offset 128。moving／minor stress 与 full-only 保留逐块取得的触发策略；普通 debug／release 共用同一规则。
 
 进入 collection 时，所有线程的分配状态必须停止使用并与 collector 一致。对象不得在仅部分登记时被扫描；分配失败使用明确的失败出口，不能返回无效对象。
 
 nursery 容量和 collection threshold 是收集触发条件，不是堆空间耗尽的证明。收集后被其他 mutator 抢先取得分配区时，分配方重新尝试补充自己的分配区；不能按固定次数的 nursery 竞争报告 OOM。需要 full collection 才能确认的分配失败，不能把加入另一轮 minor collection 等同于已完成自己的 full collection。
 
-普通运行的 nursery 初始容量为 1 MiB，在 1 MiB 与配置上限之间自适应调整，按 32 KiB block 对齐；默认上限 32 MiB。`SCOOP_GC_NURSERY_MAX_MIB` 可设为正的十进制整数以指定 MiB 上限，数值必须能表示为目标 `size_t` 的字节数；1 表示固定 1 MiB 容量，更大上限允许吞吐与峰值内存之间的取舍，非法配置在 runtime 初始化时报错。它是按需分配的触发上限，调整数值不预先映射或触碰全部容量。每轮收尾复用本轮 nursery block 容量与实际年轻存活字节数，不增加对象年龄字段、逐对象统计或额外遍历。full 后以回收后活跃 block／large mapping 容量的一半作为后续容量基准，向上对齐到 block 并限制在配置上下限内；容量不足基准时直接提高。实际 nursery 使用达到当前容量的四分之三且存活至少四分之一时，容量至多扩大一倍。连续四轮低于十六分之一存活时至多缩小一半，不低于最近 full 确定的基准；中间存活率重置该计数。无年轻分配的显式 minor 不构成调整样本；full 仍可用新的存活堆更新基准。所有调整在原 STW／heap lock 内完成，refill 只读取当前容量，成功 TLAB bump 不增加操作。
+普通运行的 nursery 初始容量为 1 MiB，在 1 MiB 与配置上限之间自适应调整，按 32 KiB block 对齐；默认上限 32 MiB。`SCOOP_GC_NURSERY_MAX_MIB` 可设为正的十进制整数以指定 MiB 上限，数值必须能表示为目标 `size_t` 的字节数；1 表示固定 1 MiB 容量，更大上限允许吞吐与峰值内存之间的取舍，非法配置在 runtime 初始化时报错。它是按需分配的触发上限，调整数值不预先映射或触碰全部容量。每轮收尾复用本轮 nursery block 容量与实际年轻存活字节数，不增加对象年龄字段、逐对象统计或额外遍历。full 后以回收后活跃 block／large mapping 容量的一半作为后续容量基准，向上对齐到 block 并限制在配置上下限内；容量不足基准时直接提高。实际 nursery 使用达到当前容量的四分之三且存活至少四分之一时，容量至多扩大一倍。连续四轮低于十六分之一存活时至多缩小一半，不低于最近 full 确定的基准；中间存活率重置该计数。无年轻分配的显式 minor 不构成调整样本；full 仍可用新的存活堆更新基准。收集触发的自适应调整在原 STW／heap lock 内完成，refill 只读取当前目标。
+
+语言规范 14.1.1 的 `gcSetNurseryRange` 在 heap lock 内一次发布两个边界。运行时保存最近 full 后活跃容量的一半作为计算依据，按 32 KiB block 向上对齐并夹入当前范围形成有效下限。扩大范围时可重新使用此前被上限截断的基准。普通运行将目标夹入有效下限与配置上限之间，区间内已有的目标继续由原采样策略调整。若正在分片标记，设置只发布请求范围，本周期的 refill、片间余量及晋升规划均继续使用原目标，在完整收尾时采用最后一次设置的范围。已发出的 TLAB、储备与存活块按原生命周期使用，缩小目标后以正常补块慢路径推动收集。设置不预映射内存，成功的分配快路径不增加操作。
+
+`gcNurseryState` 按 registry/world lock → heap lock 读取范围、目标、有效下限，复用线程分配总账与收集计数。分配字节遵守 3.1 的并发读语义。minor 暂停累加各 minor STW 片内时间，包括未完成周期的片，线程停稳前的等待单独计量。显式诊断模式仍可读写请求范围，实际目标与有效下限反映其固定触发策略。full-only 为 1 MiB，单块 minor stress 为 32 KiB，使用逐对象搬迁压力策略时为 0。
 
 自适应运行下，full 的增长阈值针对已提交旧代容量，年轻 block 容量单独受 nursery 上限约束；分配旧代 block／large mapping 时将本次请求计入旧代压力。full 后阈值仍为回收后已提交容量的两倍，最低 16 MiB，溢出时饱和；minor 晋升超过旧代阈值会在随后分配慢路径触发 full，不能借扩容不断上调旧代阈值而推迟回收。显式 moving／minor stress 与 full-only 对照保留原固定触发策略，不采集自适应样本。该策略在普通 debug／release 默认一致，不改变对象、allocation context、runtime ABI、`.slib` 或预编译库合同；survivor 阶段按 3.9 独立选择；自适应使用全部年轻存活字节，不能只用实际晋升量代表存活压力。
 
 堆由按需映射的普通 region 与独立大对象 mapping 构成；普通 region 初始策略为 16 MiB，内含 32 KiB block／128 B line，不限制总堆或单个大对象大小。先复用空闲 block／line 和保留 region，再扩容；超过旧 1 GiB 边界仍能继续分配。大对象按实际大小映射，记录原始 mapping base／length 和对齐后的范围，不遗失对齐前后页。所有 block、TLAB、forwarding 和 nursery 状态明确归属 region。
 
-普通 region 的起点按 16 MiB 对齐，large mapping 按 64 KiB 对齐，mapping 首个 128-byte line 保存不可变的 owner region 指针。普通 runtime 保持每 region 512 个可分配 block，不逐 block 保存 owner；首 block 与其他 block 一样从保留首行之后分配。仅支持 GC stress 的 runtime 将普通 region 的第一个 32 KiB block 留作 metadata，不分配对象，保证 moving stress 保护退休副本后 owner 仍然可读；其余 511 个 block 使用原布局。该保留块只触碰保存 owner 的首页，不计入对象已提交容量；映射和 side metadata 仍按完整 region 统计。各 profile 的对象、mapping owner 位置及发布合同一致；stress 分配与 quarantine 策略允许改变内部容量。mapping 首页在生命周期内不归还 VM。large 对象固定从 mapping 首行之后开始。
+普通 region 的起点按 16 MiB 对齐，large mapping 按 64 KiB 对齐，mapping 首个 128-byte line 保存不可变的 owner region 指针。普通 runtime 保持每 region 512 个可分配 block，不逐 block 保存 owner；首 block 与其他 block 一样从保留首行之后分配。带 GC stress 能力的 runtime 按系统页隔离可保护的 block。4 KiB 和 16 KiB 页上，普通 region 保留首个 block 存放 owner，其余 511 个 block 可分配。64 KiB 页上，普通 region 保留整个 owner 首页，其余 255 页各使用前半页的一个 block 分配对象。这样 moving stress 可在旧 block 完全迁出后保护整页，owner 与其他存活 block 仍可访问。保留空间只触碰保存 owner 的首行，不计入对象已提交容量，映射和 side metadata 按完整 region 统计。各 profile 的对象、mapping owner 位置及发布合同一致；stress 分配与 quarantine 策略允许改变内部容量。mapping 首页在生命周期内不归还 VM。large 对象固定从 mapping 首行之后开始。
 
 已知当前堆对象起点时，以 relaxed 原子读取 GC 字的大小位区分 small 与 large；small 向下对齐到 16 MiB，large 减去 128 byte，选择有效的 mapping 起点后只读取一次 owner。不读取未选中的地址，不接受 null、immortal、内部地址或任意 native 指针，不替代首次引用检查和一般地址页表。GC 后须从重定位后的副本重新形成地址及查询，不能复用旧地址整数。collector 已知分配类别的 source／target 查询复用同一 mapping owner，无需读取临时目标头，也无需 moving stress 的页表回退。普通空页归还继续依据真实存活 line，不为每个稀疏存活 block 保留额外物理页。
 
@@ -439,6 +455,8 @@ nursery 容量和 collection threshold 是收集触发条件，不是堆空间�
 
 ### 3.2 Safepoint 与机器根
 
+调用槽转发沿用已有 safepoint 协议。由实际持有可扫描槽的帧覆盖其中的引用叶。跨 safepoint 保持部分构造的值时，引用位置须含 null 或有效引用并能恢复搬迁结果。
+
 机器根按 2.8 的紧凑 GC 表发布，LLVM v3 仅在对象生产边界消费。运行时的 frame 访问直接读取已发布 PC 索引与定长根位置；以下 stackmap roots 均指这种实际机器根，静态记录不在每次扫描时重新解码建表。
 
 平台实现按实际职责分开：线程栈／VM／RSS 属于 OS services，ELF／Mach-O／PE 的 segment 与 metadata range 属于 object image parser，当前模块枚举与生命周期属于 OS／loader provider，纯 ISA helper 属于 arch，managed frame decoder／virtual unwind 属于 machine frame recovery，caller anchor／ManagedEntry 与返回值 shim 分别属于 procedure ABI 和对象汇编合同。构建只组合当前 target 已完整实现的组件；red-zone 等参数由实际 ABI／frame component 选择，不由 ISA 名称普遍推导。此职责划分不改变 GC、异常、对象布局或公共 runtime ABI。
@@ -449,11 +467,15 @@ ThreadVmOps 的读写映射按请求大小和对齐返回完整可用区间，�
 
 GC 私有 helper 的目标相关内联选择由完整 target 已绑定的 runtime tuning 通过构建参数提供，通用 GC 和平台 C 源都不直接使用架构宏选择调用方式。各目标共用同一算法与必要检查；内联选择不改变对象表示、函数 ABI、forwarding 规则或公开配置项，其性能依据按目标分别验证。
 
-managed 函数入口（下述有界叶函数除外）和循环回边，包括 continue 回边，提供 safepoint。编译器可将继续迭代区域内无调用、分配或异常的简单计数循环分块：正文包含局部整数／Boolean／严格浮点计算，或索引合法性已在 MIR 保证的固定表示数组值读写、普通字段读取、身份比较和长度读取（实现规范 2.19）。这些值包括单字引用、interface、相应 MaybeUninit 和单引用 payload 的可选值；写入保留 3.6 的完整屏障，初始化保留 2.4 的部分初始化扫描规则。正文可以含条件分支，但去除唯一回边后必须无环，所有继续迭代的路径到达同一 latch，不能绕过归纳变量与内层倒计数的更新。提前退出沿原 return、break 或检查失败出口执行；只在退出路径上的调用、分配、异常与清理保留原 safepoint／roots，不进入复制区域。原循环 header 保留 poll，生成的内层由实际 CFG 中的常数上限倒计数约束，最多执行 64 次后返回外层 poll。数组的 managed 基址在外层 poll 后取得，内层不新增握手或跨 safepoint 的裸地址；已有引用写屏障在原写入处完成，不能因为分块或“刚分配”而省略。该选择不承诺墙钟暂停上界，不改变任意其他循环或 continue 的 poll 责任。managed references 在 LLVM ABI 中使用 address space 1；跨 safepoint 存活的引用必须由 stackmap 的引用槽或 root region table 描述。
+managed 函数入口（下述有界叶函数除外）和循环回边，包括 continue 回边，提供 safepoint。编译器可将继续迭代区域内无调用、分配或异常的简单计数循环分块：正文包含局部整数／Boolean／严格浮点计算，或索引合法性已在 MIR 保证的固定表示数组值读写、普通字段读取、身份比较和长度读取（实现规范 2.19）。这些值包括单字引用、interface、相应 MaybeUninit 和单引用 payload 的可选值；写入保留 3.6 的完整屏障，初始化保留 2.4 的部分初始化扫描规则。正文可以含条件分支，但去除唯一回边后必须无环，所有继续迭代的路径到达同一 latch，不能绕过归纳变量与内层倒计数的更新。提前退出沿原 return、break 或检查失败出口执行；只在退出路径上的调用、分配、异常与清理保留原 safepoint／roots，不进入复制区域。原循环 header 保留 poll，生成的内层由实际 CFG 中的常数上限倒计数约束，最多执行 64 次后返回外层 poll。正序与倒序各自沿原比较方向推进，常量步长的末次更新回绕后也先返回外层重新判断。数组的 managed 基址在外层 poll 后取得，内层不新增握手或跨 safepoint 的裸地址；已有引用写屏障在原写入处完成，不能因为分块或“刚分配”而省略。该选择不承诺墙钟暂停上界，不改变任意其他循环或 continue 的 poll 责任。managed references 在 LLVM ABI 中使用 address space 1；跨 safepoint 存活的引用必须由 stackmap 的引用槽或 root region table 描述。
 
 普通 Managed body 从已激活的 MANAGED 状态进入。root／initialization startup gateway 是仅有的 MANAGED_PENDING 入口，必须先完成自身入口的有锁激活；callback 在 runtime 进入协议中先激活，native 返回完成原握手后才恢复 managed 执行。普通调用、动态分派与跨 Cone 调用沿用这个状态保证，不按函数名称或调用点是否可内联区分。
 
-短小的普通 Managed 叶函数可省去入口 poll：正常返回的无环直线路径（可含内联产生的跳转块）、最多 64 条标量／固定大小值操作、字段读取及终结指令，每个值复制不超过 64 字节，无调用、分配、循环、异常或 native／全局存储访问。已激活的线程直接执行有限正文并返回 caller；此选择不改变 callable 的 Managed effect，不向 caller 传播免 poll 资格，不承诺墙钟停止上界。root／initialization gateway 无论正文是否短小都保留首次激活。
+已激活的普通 Managed 入口可在 Full poll 前读取按值参数的不可变存储字段，并将其保存到私有局部。后继仅需这些字段时，入口按字段保活并恢复其中的引用。入口握手之前只允许这段有界的纯投影，Gateway 仍先激活线程。
+
+已激活的普通 Managed 入口若只沿一条有界直线路径初始化标量局部，然后必定到达带 Full poll 的循环头，首次握手由该循环头承担。循环条件第一次即为假时也执行此检查。所有再次进入循环头的路径仍执行同一检查。
+
+短小的普通 Managed 叶函数可省去入口 poll。其正文沿无环直线路径正常返回，最多执行 64 条标量或固定大小值操作、字段读取和终结指令，每个值至多复制 64 字节。release 下，对同一 Cone 最终强定义的直接调用，若被调路径满足上述条件，则调用处可省去机器安全点。调用链逐次累计这些操作及调用本身，整条路径也在此上限内时可省去其入口 poll。分配、循环、异常和 native 或全局存储访问沿普通协议执行。该选择不改变声明的 Managed effect。激活 gateway 保留入口握手，动态调用、跨 Cone 与 ODR 目标沿用声明协议。
 
 普通入口与循环中的 Full poll 只以 acquire 原子读取 world phase，RUNNING 时继续执行，不读取 TLS、mode 或 epoch。collector 在 STOPPING 后仍须等待该 MANAGED 线程停稳；若本次读取与停止请求交错，线程到后续真实 safepoint 才停下，不能在其执行期间扫描或移动对象。原子检查不能被提升出循环。正常路径不取 world lock、不广播、不建立 runtime anchor，也不无条件物化该 poll 的显式 roots；慢路径仍调用协调入口、发布 anchor、按原 phase／epoch 协议 park 并执行 relocation，合流连接快路径原值与慢路径新值。NativeSafe 返回、callback 和 NativeBorrowed 保留各自原握手。
 
@@ -466,8 +488,10 @@ managed 函数入口（下述有界叶函数除外）和循环回边，包括 co
 SSA 接口在 safepoint 后由更新的 AS1 object 与原 AS0 metadata 分量重建；内存接口只回写 object。不能把两个分量改成整数后依赖保守扫描。
 
 普通 call/poll 的 relocation root 按 2.8 的实际 stackmap 更新。invoke 的正常与异常出口共用 canonical root storage，并用机器栈映射登记一个 root region table；native transition 使用 caller root frame，二者的 statepoint gc-live 为零。root region table 为 size 16／align 8 的 `{ const ScoopCallerRootEntry *entries @0; u64 count @8; }`；entry 保持 `{base, scan}`，可描述 struct／enum／interface 的完整精确引用布局。table 与 entries 在调用之前初始化，整个被调用期间有效，GC 按实际冻结栈帧发现并扫描，正常或异常返回后重读各自仍活跃的 canonical storage。生成代码不为 invoke 调用 push／pop helper，不建立另一个线程 compiler-root 链；NoGc invoke 和无引用根的 invoke 不物化空表。引用在握手后重新读取，再传给实际 native callee；native 返回的引用在重新允许 GC 前进入有效 root。
+收集器通过根扫描描述更新托管引用槽。返回边从其规范存储恢复这些槽即可，聚合值的非引用字节遵循普通调用及内存访问语义。
 
-调用期间保活不要求返回后恢复已死的直接实参。编译器按实现规范 2.4 保留实际 AS1 实参在调用站点的精确 root，仅为后继仍使用的值生成恢复；必要的传参 spill 仍由机器 ABI／stackmap 决定。间接按值 storage、借用、异常出口以及分配后仍用于初始化或复制的输入遵守各自保活与重读规则，不能由源码调用后无使用推导其已死。省略恢复不允许缩短调用期间的对象存活期，也不改变 collector 对实际物理根的更新。
+
+调用期间保活不要求返回后恢复已死的直接实参。编译器按实现规范 2.4 保留实际 AS1 实参在调用站点的精确 root，LIR 仅为后继仍使用的值生成逻辑恢复。机器后端按目标分配根槽。间接按值 storage、借用、异常出口以及分配后仍用于初始化或复制的输入遵守各自保活与重读规则，不能由源码调用后无使用推导其已死。调用期间的显式栈槽和 LLVM 的重定位槽均按普通指针根扫描并更新。后继使用的引用必须取得搬迁后的值。
 
 接口聚合及其 object 分量若经相同输入与前驱得到同一个值，可以共享物理根；编译器在 RS4GC 之前完成这种标量合流归并，逻辑恢复和实际后继使用统一取得更新后的引用。不同路径的输入、重赋前的快照与独立对象仍各自保活。生产记录中的 root-pair count 必须继续与最终机器 stackmap 精确一致，紧凑表保存对应的完整有序根位置，不能忽略数量差异或截断根记录。
 
@@ -475,15 +499,21 @@ native 实际调用不得 unwind 穿越边界。通过 `FunPtr` 的间接调用�
 
 core 的 Long／ULong hash、Boolean hash／equals 使用普通标量正文，执行固定次数的计算，无分配、阻塞或回调。当前 word hash 在 ULong 上依次 xor 右移 30 位、乘 `0xbf58476d1ce4e5b9`、xor 右移 27 位、乘 `0x94d049bb133111eb`、xor 右移 31 位，按原 64 位结果转换为 Long；Boolean hash 为 false→0、true→1，equals 保持逻辑相等。Boolean.toString 选择 provider 的 immortal 字符串，不新增托管 root 或对象。已有 C 后备符号及调用合同保留供实际外部引用使用，新 core 不再为这些操作声明 native wrapper；不将任意同名 extern 特化，也不改变公开方法签名。String hash／equals／字符计数会随输入增长，继续遵守各自 managed／native 边界，不能沿用这项有界标量选择。
 
-机器 frame 恢复由 backend 的必需 profile 明确选择。恢复机制使用封闭和类型区分 fixed-frame 与 platform virtual-unwind；具体 profile 完整保存 SP／FP 等寄存器、DWARF 编号、slot size/alignment、anchor、return-PC 与 next-frame 合同。当前 profile 为 Darwin AArch64 fixed-frame、SysV AMD64 fixed-frame 与 Windows AMD64 virtual-unwind；Windows 分支不能把 AMD64 的 RSP／RBP 或 DWARF 7／6 隐藏为所有 Windows machine 的默认值。机器架构、对象格式、过程 ABI 与恢复方式是不同事实，不用其中一项猜测另一项。编译期 reader 使用选定 frame 合同验证 stackmap，运行时使用配套 decoder／virtual-unwind adapter；这项职责分离不改变现有机器帧、根槽或 runtime ABI。
+机器 frame 恢复由 backend 的必需 profile 明确选择。恢复机制使用封闭和类型区分 fixed-frame 与 platform virtual-unwind；具体 profile 完整保存 SP／FP 等寄存器、DWARF 编号、slot size/alignment、anchor、return-PC 与 next-frame 合同。当前 profile 为 Darwin AArch64 fixed-frame、Linux AArch64 fixed-frame、SysV AMD64 fixed-frame 与 Windows AMD64 virtual-unwind；Windows 分支不能把 AMD64 的 RSP／RBP 或 DWARF 7／6 隐藏为所有 Windows machine 的默认值。机器架构、对象格式、过程 ABI 与恢复方式是不同事实，不用其中一项猜测另一项。编译期 reader 使用选定 frame 合同验证 stackmap，运行时使用配套 decoder／virtual-unwind adapter；这项职责分离不改变现有机器帧、根槽或 runtime ABI。
 
 runtime 的 OS services、object image parser、loaded-image provider、ISA helper、frame recovery、ManagedEntry、ABI shim 与 unwind provider 分别选择，继续由静态 `ScoopPlatformBundle` 连接现有接口。SysV AMD64 的固定帧恢复只依赖该 backend 的帧合同；entry／anchor 汇编另外按 procedure ABI 与 Mach-O／ELF 的符号和汇编指令选择。Windows AMD64 virtual-unwind 继续使用其独立实现。ELF parser 接收 loader provider 给出的实际 image／segment view，不直接调用 Linux-only module enumeration；trace 的对象符号解析与 OS module enumeration 也保持分层。
 
 Darwin/AArch64 的 SP/FP DWARF register 分别为 31/29，stack size 为 16 的倍数。Darwin/amd64 与 Linux/amd64 分别为 7/6；若 stackmap stack size 为 N，要求 `N % 16 == 8`。amd64 的入口 return PC 在 `[RSP]`，call-site SP 为 `RSP + 8`，FP 为 RBP；N 不包含 return address，`FP = SP + N - 8`，`[FP]` 保存前一 FP、`[FP+8]` 保存 return PC、前一 SP 为 `FP+16`。root slot 位于 `[SP, FP)`。这些目标保留 frame pointer，不使用 red zone 或破坏栈遍历的 tail call。
 
+Linux/AArch64 入口在自身 prologue 前记录 LR、SP、FP。含 safepoint 的固定帧大小 N 至少为 16 且为 16 的倍数。DWARF SP/FP 为 31/29，根以各自实际寄存器加有符号偏移定位。根槽和 16 字节 region table 须完整位于 `[SP, SP+N)`，避开实际 FP 指向的 16 字节帧记录。记录位置在同一函数的不同优化版本间可变。向外遍历取 caller SP 为 `SP+N`，caller FP、PC 为 `[FP]`、`[FP+8]`，在已发布的 managed boundary 停止。managed 调用预留固定帧内的栈参数空间，禁用 red zone 与破坏遍历的尾调用。
+
 Windows/amd64 同样保留 RBP frame pointer、禁用 red zone 与破坏遍历的 tail call，但不使用上述 SysV frame 几何。anchor 在自身 prologue 前取得 managed caller 的 return PC、call-site RSP 与 RBP；Win64 shim 提供 shadow space、栈参数和 `.seh_*` 描述后调用私有 C 实现。当前 profile 的 unwind frame register 只使用 RBP，stackmap 根只允许 DWARF 7／6 的 8-byte indirect location，base 与 derived 为同一槽位；因此扫描上下文只需这三个值。reader 使用实际 RSP／RBP 加 signed displacement 取得根槽，检查其位于该 frame 的 stackmap 分配区间；向外遍历使用 `RtlLookupFunctionEntry`／`RtlVirtualUnwind` 恢复 caller 的这三个值，在已发布 native boundary 停止。其他非易失寄存器不作为根或 frame base，不为扫描另存完整 CPU context；该限制随目标机器 frame 合同维护。
 
 ### 3.3 精确根集合
+
+复用实参或结果槽时，按其实际 RefScan 发布、恢复调用期间存活的叶，包含异常后继和 NativeBorrowed 返回握手。在外层结果地址无法覆盖这些叶时，先在本帧结果槽完成发布，再交给调用者。
+
+按值快照中只有部分字段跨某个 safepoint 存活时，编译器可独立保活这些引用，后续读取使用搬迁后的字段。整值跨调用传递时覆盖实际实参的所有引用，invoke 的异常后继使用的字段也须可恢复。
 
 Scoop GC 适配层解释已登记的 image／stackmap、线程发布的 managed segment、各类 root frame、活跃异常记录、Context 与 handle，并向 collector 访问器交付真实可更新的槽位。collector 不解析这些根的语言表示或遍历线程根链；适配层复用当前 collection 的冻结 registry，不另行复制根目录。显式 pin／handle 的保活及 pin 计数仍由 GC 管理，线程 pin frame 的枚举由适配层完成。
 
@@ -526,7 +556,9 @@ NativeSafe 不访问未固定、未受保护的 managed 指针；其冻结栈段
 
 转换可嵌套，按 LIFO 保存与恢复 previous mode、boundary 和精确 anchor。活动与冻结 managed 栈段必须分别可识别；walker 在真实 native boundary 停止，不能跨任意 C frame 反向猜测 managed 栈。
 
-foreign thread 在执行 callback 前 attach；只有 attachment 的拥有者可以在退出全部 managed/native-root frames 后 detach。线程栈范围必须与当前实际映射一致；可增长的栈由该线程在同步边界发布有效范围，collector 使用已发布快照。
+foreign thread 在执行 callback 前 attach。宿主调用 `scoop_rt_attach_foreign_thread()`，只有返回 true 时才取得新登记的所有权。返回 false 表示借用现有登记，包含 executable main、bootstrap 和外层 callback。每次 callback 仍独立进入 managed、清理本次根与 Context 并恢复之前的 mode。空闲的 NativeSafe 线程不阻止 GC 停稳。
+
+拥有者在退出全部 managed/native-root frames 后可调用 `scoop_rt_detach_foreign_thread()` 提前解除。在 POSIX 上，runtime 用一个进程寿命的 pthread key 保存该线程拥有的实际 attachment。线程正常返回或调用 `pthread_exit` 时，由 key 析构函数使用传入的状态解除登记，即使 OS 已清理编译器 TLS。其他 pthread 析构函数若在此之前交付 callback 或再次调用宿主挂接接口，复用 key 中尚存的登记并恢复其 TLS 绑定。显式 detach 先清除 key，再退役和释放登记。Windows 宿主须显式 detach。bootstrap 与未预先登记的第三方 callback 各自临时挂接并在本次收尾后解除。普通 executable 在 shutdown 前须按第 7 章结束外部线程登记。线程栈范围必须与当前实际映射一致；可增长的栈由该线程在同步边界发布有效范围，collector 使用已发布快照。
 
 **NativeSafe 发布与返回**
 
@@ -651,7 +683,7 @@ small block 的普通 sweep 与压缩目标准备按 `starts & ~marks` 枚举实
 
 无存活对象覆盖的完整 OS page 可 discard，保留 side metadata；普通 region 的首个 OS page 含 3.1 的不可变 owner 指针，映射存活期间不得 discard，即使首 block 或保留 region 已空。完全空闲 region 从分配结构及地址索引撤销后 unmap。撤销仅在 STW、所有 GC worker 结束且 TLAB／缓存失效后进行，不把 free-list 回收计作 OS 归还。discard 后复用必须重新清零；跨页活对象覆盖的页不可 discard。普通策略保留一个空 region，其他 full 后释放。每 region 最多额外保留一个物理页，按实际 RSS 计入空间成本。记录 discard 成功量、unmapped bytes 和当前／峰值 RSS，不能把建议性 discard 等同于立即 RSS 下降。
 
-普通 full 结束时合并已使用 block 中不覆盖任何存活 line 的整页，通过 ThreadVmOps 调用平台归还建议。Linux 使用 `madvise(MADV_FREE)`，允许 OS 延迟回收，以减少 STW 内立即撤销物理页及后续重新分配的缺页成本；Darwin 通过 `mach_vm_behavior_set(VM_BEHAVIOR_DONTNEED)` 提交同样的页归还建议，避免 Rosetta 的 `madvise` 路径与一次性信号处理器并发时丢失处理器调用；Windows 使用 `DiscardVirtualMemory`。成功后原字节可以暂时保留，也可以被 OS 丢弃；分配器必须先按 3.1 清零或完整复制后再发布，不能依赖建议后立即为零，也不能读取死亡 payload。空 region 的释放规则保持。失败保留映射并在后续 full 重试，不影响可达图。block 激活、空洞再次分配或对象退休时才重新请求 discard，不在普通对象分配热路径增加共享计数。统计分别给出成功／失败调用数、成功建议的累计字节和解除映射的累计字节，重复建议不代表新增物理内存归还。RSS 可能延迟下降，是诊断时采样的进程当前／历史峰值，采样不可用时对应字段为零；既不作为收集正确性条件，也不与 managed mapping 字节等同。各 profile 使用同一发布和保活合同，不改变对象、精确根或产物 ABI。
+普通 full 结束时按系统页合并待归还范围，通过 ThreadVmOps 提交。4 KiB 和 16 KiB 页按 block 内的存活 line 判断。64 KiB 页覆盖相邻两个 block，其中至少一个有待归还空间，且两个 block 都已空闲或从未分配时，才归还该页。任一 block 留有存活对象、含 owner 或已被 quarantine 保护时必须保留整页。Linux 使用 `madvise(MADV_FREE)`，允许 OS 延迟回收，以减少 STW 内立即撤销物理页及后续重新分配的缺页成本；macOS 通过 `mach_vm_behavior_set(VM_BEHAVIOR_DONTNEED)`、iOS 通过 `madvise(MADV_DONTNEED)` 提交同样的页归还建议，避免 Rosetta 的 `madvise` 路径与一次性信号处理器并发时丢失处理器调用；Windows 使用 `DiscardVirtualMemory`。成功后原字节可以暂时保留，也可以被 OS 丢弃；分配器必须先按 3.1 清零或完整复制后再发布，不能依赖建议后立即为零，也不能读取死亡 payload。空 region 的释放规则保持。失败保留映射并在后续 full 重试，不影响可达图。block 激活、空洞再次分配或对象退休时才重新请求 discard，不在普通对象分配热路径增加共享计数。统计分别给出成功／失败调用数、成功建议的累计字节和解除映射的累计字节，重复建议不代表新增物理内存归还。RSS 可能延迟下降，是诊断时采样的进程当前／历史峰值，采样不可用时对应字段为零；既不作为收集正确性条件，也不与 managed mapping 字节等同。各 profile 使用同一发布和保活合同，不改变对象、精确根或产物 ABI。
 
 旧代精确大小槽的批量清扫适用于 3.7 的 `slot_size != 0` 块、且当前未执行 moving stress。该分配类别只接受已通过 nursery 资格判断的晋升对象，release-hook 对象预晋升到普通旧代块，不会混入此类槽；无需按死亡对象再次读取大小、TD 或查询 release。完成 mark／copy／引用更新后，coordinator 按 bitmap word 将 starts 与 marks 相交，并清除死亡起点的 pin 位；只要发生退休仍设置原 discard 状态。保留活对象的 pin、对象头及槽内字节；full 保留该轮精确 line 供 VM 归还，minor 的 line 有效期按 3.9，不为槽分配额外生成 line。后续重新占用由原完整复制／发布初始化。登记清扫后可用槽时，复用清除 block 统计前的本轮精确存活字节数与既有槽大小，计算完整槽容量减去存活槽数；此时全部 marked 对象均保留，大小与槽网格在本轮不变，不再遍历清扫后的 starts 重新计数。该事实只保存在收尾调用的局部值，不跨收集轮次有效。预留失败回滚没有完整存活统计，仍从未改变的 starts 恢复可用量。普通可变大小块、large 与 moving stress 继续逐对象 release／poison；不得按 payload 大小自行把普通旧代块当作槽块。该复用不增加 metadata、线程状态或 ABI，随既有旧代槽策略启用，没有独立开关；默认等级 2 启用，设置 0 关闭。
 
@@ -749,7 +781,7 @@ worker 私有环形队列的容量从二次幂开始按倍数增长，位置回�
 
 每次 pool 调度都在上一阶段参与者全部完成后开始。未完成数为零时直接结束，不发布新 phase；只有 coordinator 参与时直接执行同一任务循环，不广播或修改上一并行 phase 的参与记录。实际发布的并行 phase 仍在锁内同时保存序号、参与人数和分片量，延迟醒来的非参与者不得依据下一轮的配置补做旧阶段。预留与复制的全部任务在运行前已发布，执行中不产生子任务，因此该阶段参与人数可以限制为配置人数与实际任务数的较小者；仍可从完整配置的队列集合窃取任务。标记与引用更新会产生后继或数组任务，不能用初始队列长度限制它们的参与人数。此调度不改变任务总量、完整收尾、对象所有权、失败回滚或 GC／产物 ABI，所有 profile 使用相同规则。
 
-roots／remembered 扫描先由 coordinator 发布初始工作，随后参与同一任务循环。普通对象每个任务最多扫描 64 个，可以在该批次内继续处理本 worker 刚发现的后继，避免长链每个对象都经过队列；大数组每个任务最多 1024 个元素，嵌套值仍执行已有精确 scan。未扫描的剩余子工作在当前任务完成前发布。仅一个在途父任务和一个后继时无需唤醒其他 worker，最后一项完成必须唤醒终止等待者；这不改变全局未完成任务数的含义。首次成功标记但不含引用的对象仍进入存活清单与统计，无需扫描任务。本轮候选扫描范围的总容量不足 4 MiB 时默认仅使用 coordinator；full 使用活跃堆容量，minor 使用实际年轻 block 容量加上已登记、所属 block 仍活跃且为旧代的脏卡组覆盖容量。每个旧代脏卡组只计一次；large 对象按实际登记的卡组范围计入，不把整个旧代堆或整个 large mapping 算作扫描工作。年轻卡组已由年轻 block 容量覆盖，不重复计算；无需遍历对象或引用槽，也不改变卡组的登记、入队和清除时机。达到既有阈值即可结束容量判断，只有一个可用 worker 或显式设置并行度时不做这项额外遍历。其余按初始化线程可用的 CPU 数选择最多 8 个 worker。`SCOOP_GC_WORKERS=1..16` 可显式选择 worker 数，包含 coordinator，覆盖上述自动选择；增加 worker 仍共享相同的分片总工作量，不能随并行度加倍暂停工作。较高并行度用于需要缩短大量引用扫描暂停、可以接受更多 CPU／内存的负载；小图的协调成本可能增加，默认上限保持 8。可用 CPU 数通过私有 ThreadVmOps 查询；Linux 优先读取初始化线程的 CPU affinity，使默认创建的 marker 不超过其可运行的 CPU 数，查询失败时才回退到在线 CPU 数；其他平台保留原有处理器数量查询。该数量在 pool 初始化时确定，不承诺随后动态跟随 affinity 变化；显式 SCOOP_GC_WORKERS 仍覆盖默认选择。该选项属于 runtime 策略参数，不影响程序或产物合法性。
+roots／remembered 扫描先由 coordinator 发布初始工作，随后参与同一任务循环。普通对象每个任务最多扫描 64 个，可以在该批次内继续处理本 worker 刚发现的后继，避免长链每个对象都经过队列；大数组每个任务最多 1024 个元素，嵌套值仍执行已有精确 scan。未扫描的剩余子工作在当前任务完成前发布。仅一个在途父任务和一个后继时无需唤醒其他 worker，最后一项完成必须唤醒终止等待者；这不改变全局未完成任务数的含义。首次成功标记但不含引用的对象仍进入存活清单与统计，无需扫描任务。本轮候选扫描范围的总容量不足 4 MiB 时默认仅使用 coordinator；full 使用活跃堆容量，minor 使用实际年轻 block 容量加上已登记、所属 block 仍活跃且为旧代的脏卡组覆盖容量。每个旧代脏卡组只计一次；large 对象按实际登记的卡组范围计入，不把整个旧代堆或整个 large mapping 算作扫描工作。年轻卡组已由年轻 block 容量覆盖，不重复计算；无需遍历对象或引用槽，也不改变卡组的登记、入队和清除时机。达到既有阈值即可结束容量判断，只有一个可用 worker 或显式设置并行度时不做这项额外遍历。其余按初始化线程可用的物理 CPU 核数选择 1 至 8 个 worker，同一物理核允许的多个 SMT 线程只计一次。`SCOOP_GC_WORKERS=1..16` 可显式选择 worker 数，包含 coordinator，覆盖上述自动选择；增加 worker 仍共享相同的分片总工作量，不能随并行度加倍暂停工作。较高并行度用于需要缩短大量引用扫描暂停、可以接受更多 CPU／内存的负载；小图的协调成本可能增加，默认上限保持 8。自动模式在 pool 初始化时通过私有 ThreadVmOps 查询一次。Linux 对 affinity 允许集合内的同核线程去重，拓扑不可读时采用该集合的逻辑 CPU 数，affinity 查询失败时采用在线 CPU 数。Darwin 使用当前可用物理核数，Windows 按 processor group 将物理核掩码与可运行的 affinity 相交。线程所选 CPU Sets 优先于进程默认选择，同时考虑 CPU Set 的独占分配。软选择与硬 affinity 冲突时遵从硬 affinity。平台查询失败时回退到可用逻辑 CPU 数，最终至少为 1。显式 SCOOP_GC_WORKERS 优先于拓扑探测。该选项属于 runtime 策略参数，不影响程序或产物合法性。
 
 公开 native 诊断结构 `ScoopGcMetrics` 的两个 worker 数组各有 `SCOOP_GC_MAX_WORKERS`（16）个 u64 槽位，与 collector 容量共用同一个常量；从未参与的 worker 累计计数保持为零，不能把多个 worker 合并到一个统计槽。`last_mark_workers` 表示该轮选择的标记并行度，不代表每个预留或复制阶段的实际参与人数。消费该结构的 native 对象必须按当前公共头重新编译并配套链接 runtime，不混用旧的八槽缓冲区。该诊断 C 布局不属于编译器生成代码的 typed runtime 符号合同；对象、metadata、根、TLAB 与编译器 runtime contract 保持不变，没有该 native 结构消费者的 Scoop 机器正文可以复用。
 
@@ -839,6 +871,8 @@ adapter 在返回 C 前捕获全部 Scoop 异常、保存原 managed Throwable �
 
 ### 4.5 线程状态
 
+[语言规范 12.2.5](SCOOP-SPEC.md#1225-swift-包原生库第一阶段)的 Swift 原生库设计复用以下 C ABI 边界，不增加 runtime ABI。`@c` 导出默认作为 NativeSafe callee；Swift runtime／ARC 自行管理 Swift 对象，不注册为 Scoop managed image 或扫描 Swift 堆。手写 FFI 对 opaque pointer、数据借用和 callback 的所有权负责，继续使用既有 handle、pin 与 callback 入口。Swift 调用、ARC release 或 deinit 不自动满足 GCLeaf／STW release-safe 合同，只有原有完整约束允许选择这些模式。
+
 普通 C ABI outbound 默认使用 NativeSafe，Scoop ABI outbound 使用 NativeBorrowed；NoGC 声明不取消 caller 的协调与保活义务。NativeSafe 的常见进入/返回使用 3.5 的无锁协议，实际 C 调用期间不持有 world lock。foreign callback attach 后通过独立 boundary 进入 managed；返回 managed 与 callback 进入均不能绕过当前 GC 的协调。
 
 显式 `@GCLeaf` C ABI outbound 与 `GCLeafFunPtr` 间接调用按 3.5 保持原线程状态，不执行 NativeSafe/RETURNING 握手，不额外发布或撤销 caller roots。只有语言规范 13.4.1、13.10 的完整调用契约允许这种模式；GC-free 参数或 `@NoGC` 本身不能推导它。编译器按实现规范 2.4～2.5 选择直接 C ABI 调用或 storage bridge，两者保持相同的 native 签名和 GC 契约；NativeSafe 复用直接调用时仍须完成原有协调与保活。ABI 路径选择不增加 runtime 状态或运行时判断。release hook 的 raw leaf 调用仍按 3.8 单独检查，`@GCLeaf` 不放宽 release-safe 限制。
@@ -875,7 +909,7 @@ Cycle 的 path 在复制为 managed String 之前保持稳定，随后调用已�
 
 `scoop_eh_personality` 消费 LLVM 22.1 Itanium LSDA，只接受 Scoop catch-all 与 cleanup；源码 catch 类型在 landing pad 后按普通类型关系匹配，不使用 C++ RTTI。
 
-LPStart 为 `DW_EH_PE_omit (0xff)`，call-site 编码为 ULEB128。有 catch-all 时，Darwin／Linux 的 TType 为 `0x9b`（4-byte entry），Windows x64 为 `DW_EH_PE_absptr (0x00)`（8-byte entry）；两者都只接受一个 null type entry。TType 为 `0xff` 时无 type-table offset，所有 call-site action 为零，有效表在 call-site 表结束。
+runtime 构建从所选 backend profile 取得 LPStart、TType、call-site 和省略类型表的编码，并作为普通 C 编译输入传给 personality 和 LSDA reader。当前 profile 的 LPStart 为 `DW_EH_PE_omit (0xff)`，call-site 为 ULEB128。有 catch-all 时，按 backend 的 TType 编码确定唯一全零类型表项的宽度。间接 PC 相对编码 `0x9b` 为 4 字节，LLVM 在 AArch64 ELF 上发出的 `0x9c` 为 8 字节，Windows AMD64 的 `DW_EH_PE_absptr (0x00)` 使用指针宽度。profile 未单列省略类型表的编码时使用 LSDA 的标准 `DW_EH_PE_omit (0xff)`，此时所有 call-site action 为零，有效表在 call-site 表结束。
 
 Windows 的机器入口 `scoop_eh_personality_seh` 使用系统 SEH 的四参数签名，通过 `_GCC_specific_handler` 调用同一个 Level-I `scoop_eh_personality` 与 LSDA decoder。LLVM `invoke`／`landingpad` 保留该入口，`.pdata`／`.xdata` 提供系统 frame 信息。exception／selector 的机器寄存器来自该目标的 `__builtin_eh_return_data_regno`，不复用 SysV 的寄存器假设。W0 的独立实验先验证实际发射与运行，再开放正式 target，见实现规范 1。
 
@@ -904,6 +938,8 @@ native exception record 不能跨线程共享或跨挂起保存；可以保存�
 跨挂起或线程发布前必须保存 managed 引用并结束 native catch，不能保存 native record。后续传播重新调用 throw，为同一个对象建立新 record；同步 rethrow 保持原 record。不存在额外的异常物化 runtime API。
 
 ### 5.5 依赖与 FFI 边界
+
+Swift `@c` 调用遵守同一 C frame 边界。Swift 的 `throws` 由 Swift 实现按其公开 C API 的状态／错误数据约定处理，Scoop 不接管 Swift error 表示，也不生成跨语言异常或 async adapter。Swift 与 Scoop 的展开依赖由所选平台链接配置协调，不能引入第二份冲突的系统 unwind provider；此项不改变本节 ABI。
 
 生产异常 ABI 只依赖 Itanium Level I，不依赖 C++ EH、RTTI 或 terminate。target profile 明确选择兼容 unwind provider；Linux CRT 的普通退出清理符号不视为 C++ EH。
 
@@ -945,7 +981,7 @@ Windows startup 在进入 coordinator 之前将有效的 stdout／stderr CRT des
 
 String 的公开行为、hash、UTF-8 扫描和编码由普通 core helper 实现；已知表示的读取、分配及复制沿 2.4 的 typed 操作生成。C 仅保留实际消费者需要的共享比较、拼接与有界读取 leaf。普通字符定位 helper 返回 Option<Char> 或 Option<(Long, Long)>，core 对 None 抛出 IndexOutOfBoundsException；内容与已验证边界未变化时直接复用，不调用另一套 C 校验。旧字符定位、解码及复制入口和专用聚合 ABI shim 退役。
 
-JSON／CLI 浮点解析后备返回的 `Option<Float>`／`Option<Double>` 同样为 16-byte tagged 值，固定 tag 与 payload bits 使用两个整数返回分量。平台适配必须按 bits 传递 payload，不能套用 C 的混合整数／浮点 struct 返回分类。这些适配由实际的 scoop.json／scoop.cli extern 声明消费。
+JSON／CLI 的 Float／Double 解析由 std 的普通 Scoop 精确转换实现，沿正常 Scoop ABI 返回 Option。原 `scoop_rt_json_parse_float`／`scoop_rt_json_parse_double`、storage 入口及手写平台返回值适配退役，不为普通库解析保留 runtime ABI。
 
 普通 core 字节解码 helper 为语言规范 11.4 的 `fromUtf8`、`fromUtf8OrNone` 和 `fromUtf8Lossy` 提供同一套 UTF-8 规则。严格路径的结果明确区分成功 String 与首个非法子序列的零基字节偏移，并通过普通 Scoop ABI 返回；core 分别将失败转换为 CharacterCodingException 或 None，不对相同内容再做一遍独立校验。lossy 路径按 maximal subpart 消费非法输入，每段写入一个 U+FFFD，继续处理失配处的后续字节，不能遗漏合法后缀；空输入、U+0000 与合法 U+FFFD 按原内容保留。两种路径均不依赖 locale。
 
@@ -985,7 +1021,7 @@ thread attach／detach 本身不改变调用线程的浮点环境。最外层 ma
 
 Float／Double 的最短数字继续由 vendored Ryu 的 `f2s_buffered_n`／`d2s_buffered_n` 产生。普通 core 通过明确的 C ABI GCLeaf 声明调用，只传入 GC-free 标量与足够的栈缓冲；这些同步有界入口不分配、不握手、不回调、不保留指针。core 的普通有界格式 helper 处理小数／科学计数法阈值、至少一位小数、指数符号与零、NaN／Infinity 和负零，再用 typed StringCopy 一次分配并复制实际长度。String 不要求 NUL；旧 `scoop_rt_float_to_string`／`scoop_rt_double_to_string`、C 文本适配和分配包装退役。
 
-JSON／CLI 的现有解析适配通过 platform 数值入口复用精确解析器，按目标精度完整消费输入并检查有限值。Darwin／Linux 使用 `strtof_l`／`strtod_l` 与独立 C numeric locale；Windows 使用配套 gdtoa C parser 的 binary32／binary64 入口，固定小数点并直接最近偶数舍入，既不依赖 MSVCRT 的 Double 中转，也不读取或修改 native 调用者的 locale。gdtoa 的共享私有分配缓存经平台 mutex 协调，不改变 GC 协议。长度不足 256 B 时在固定栈缓冲中复制并补 NUL；更长输入使用原有动态缓冲慢路径，两者使用同一解析与错误规则。该阈值只选择存储，不限制可接受输入，不改变舍入、subnormal、signed zero 或下溢语义；动态分配失败仍沿原 fatal 路径。caller 保持原 NativeBorrowed 保活协议，不把整个动态扫描标为 GCLeaf。
+JSON／CLI 保留各自完整 token 语法，随后复用 std 的普通 Scoop 十进制转换。有限十进制直接按 binary32／binary64 最近偶数舍入，合法 subnormal 和带符号零下溢成功，有限输入舍入为无穷则失败。解析不读取或修改 native locale，不调用 strtof_l／strtod_l 或 gdtoa，不需要 NUL 临时副本、平台锁或原生慢路径；普通 Scoop 的实际分配、异常和 GC 遵守既有规则。
 
 ## 7. 程序启动与退出
 
@@ -1032,6 +1068,8 @@ core 的 `exit(code: Int): Nothing` 显式请求结束整个进程：先刷新 s
 ## 8. 协程
 
 suspend callable 使用完整的 Continuation 与 CoroutineStep 合同；跨挂起状态保存在实际 managed frame 中。每个 live value 有精确类型、存储与 scan，保存的引用参与普通 GC 和写屏障。
+
+同一 frame 的不同挂起状态可复用同类型的保存字段，扫描描述按实际物理槽枚举。独占驱动者领取挂起状态后，先恢复该状态所需的值，再清空已消费的共享引用槽。注册同步返回或抛出时，由取回该状态的驱动者清槽。等待期间的保存、异步成功和失败恢复仍使用各自状态的确切字段。
 
 completion 的成功、失败与恢复具有唯一获胜方和 release/acquire 发布；未获胜恢复不能执行正文、改变 TaskContext 或消费状态。异常在挂起前保存为普通 managed 引用并结束 native catch，不能把 active native record 存入 frame。
 

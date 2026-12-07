@@ -14,10 +14,9 @@ private class SpringPlan(
     private val rate: Double,
     private val frequency: Double,
     public override val duration: Double
-): MotionPlan {
+) : MotionPlan {
     public override fun sample(seconds: Double): MotionSample {
-        if (seconds >= duration)
-            return MotionSample(target, AnimationVector())
+        if (seconds >= duration) return MotionSample(target, AnimationVector())
         val time = max(0.0, seconds)
         return when (kind) {
             case Under -> {
@@ -25,11 +24,14 @@ private class SpringPlan(
                 val cosine = cos(frequency * time)
                 val decay = exp(-rate * time)
                 val offset = a.scale(cosine).add(b.scale(sine))
-                val velocity =
-                    b.scale(frequency).subtract(a.scale(rate)).scale(cosine)
+                val velocity = b
+                    .scale(frequency)
+                    .subtract(a.scale(rate))
+                    .scale(cosine)
                     .subtract(b.scale(rate).add(a.scale(frequency)).scale(sine))
                 MotionSample(target.add(offset.scale(decay)), velocity.scale(decay))
             }
+
             case Critical -> {
                 val decay = exp(-rate * time)
                 val offset = a.add(b.scale(time))
@@ -38,6 +40,7 @@ private class SpringPlan(
                     b.subtract(offset.scale(rate)).scale(decay)
                 )
             }
+
             case Over -> {
                 val first = a.scale(exp(-rate * time))
                 val second = b.scale(exp(-frequency * time))
@@ -50,6 +53,10 @@ private class SpringPlan(
     }
 }
 
+/**
+ * Chooses the spring solution for underdamped, critical, or overdamped motion. Conservative position
+ * and speed bounds determine when sampling can stop.
+ */
 internal fun springPlan(
     from: AnimationVector,
     to: AnimationVector,
@@ -81,9 +88,8 @@ internal fun springPlan(
         val frequency = omega * sqrt((1.0 - damping) * (1.0 + damping))
         val b = velocity.add(initial.scale(rate)).scale(1.0 / frequency)
         val positionBound = initial.maximum() + b.maximum()
-        val speedBound =
-            b.scale(frequency).subtract(initial.scale(rate)).maximum() +
-                b.scale(rate).add(initial.scale(frequency)).maximum()
+        val speedBound = b.scale(frequency).subtract(initial.scale(rate)).maximum() +
+            b.scale(rate).add(initial.scale(frequency)).maximum()
         return springResult(
             to,
             initial,
@@ -142,16 +148,11 @@ private fun settling(
         positionBound.isFinite() && speedBound.isFinite() && decay.isFinite() && decay > 0.0,
         "spring coefficient overflow"
     )
-    val positionTime =
-        if (positionBound <= displacement)
-            0.0
-        else
-            (log(positionBound) - log(displacement)) / decay
-    val speedTime =
-        if (speedBound <= speed)
-            0.0
-        else
-            (log(speedBound) - log(speed)) / decay
+    val positionTime = if (positionBound <= displacement)
+        0.0
+    else
+        (log(positionBound) - log(displacement)) / decay
+    val speedTime = if (speedBound <= speed) 0.0 else (log(speedBound) - log(speed)) / decay
     val result = max(positionTime, speedTime)
     requireAnimation(result.isFinite(), "spring duration overflow")
     return result

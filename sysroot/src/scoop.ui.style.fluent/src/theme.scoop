@@ -3,273 +3,340 @@ package scoop.ui.style.fluent
 import scoop.graphics.*
 import scoop.graphics.text.*
 import scoop.surface.AnimationSpec
+import scoop.surface.Easing
 import scoop.time.Duration
 import scoop.ui.style.*
 
-/** Fluent-like self-drawn shapes, layered surfaces and explicit scrollbar end buttons. */
+/**
+ * WinUI 3 resource colors, control geometry and interaction states.
+ *
+ * ```scoop
+ * import scoop.ui.style.ThemeMode
+ * import scoop.ui.style.fluent.fluentTheme
+ *
+ * val theme = fluentTheme(ThemeMode.Dark)
+ * ```
+ */
 public fun fluentTheme(
     mode: ThemeMode = ThemeMode.Light,
+    palette: ThemePalette? = None,
     configure: ShapeThemeBuilder.() -> Unit = {}
 ): ShapeTheme {
     val dark = mode == ThemeMode.Dark
-    val palette =
-        if (dark)
-            ThemePalette(
-                background = ColorPair(Color(0.125, 0.125, 0.125), Color(0.96, 0.96, 0.96)),
-                card = ColorPair(Color(0.18, 0.18, 0.18), Color(0.96, 0.96, 0.96)),
-                popover = ColorPair(Color(0.22, 0.22, 0.22), Color(0.96, 0.96, 0.96)),
-                primary = ColorPair(Color(0.38, 0.80, 1.0), Color(0.0, 0.18, 0.26)),
-                secondary = ColorPair(Color(0.18, 0.18, 0.18), Color(0.96, 0.96, 0.96)),
-                muted = ColorPair(Color(0.125, 0.125, 0.125), Color(0.75, 0.75, 0.75)),
-                accent = ColorPair(Color(0.22, 0.22, 0.22), Color(0.96, 0.96, 0.96)),
-                destructive = ColorPair(Color(1.0, 0.60, 0.60), Color(0.0, 0.18, 0.26)),
-                border = Color(0.38, 0.38, 0.38),
-                input = Color(0.38, 0.38, 0.38),
-                ring = Color.White,
-                chart =
-                    ChartPalette(
-                        Color(0.38, 0.80, 1.0),
-                        Color(1.0, 0.60, 0.60),
-                        Color(0.75, 0.75, 0.75),
-                        Color.White,
-                        Color(0.96, 0.96, 0.96)
-                    ),
-                sidebar =
-                    SidebarPalette(
-                        ColorPair(Color(0.125, 0.125, 0.125), Color(0.96, 0.96, 0.96)),
-                        ColorPair(Color(0.38, 0.80, 1.0), Color(0.0, 0.18, 0.26)),
-                        ColorPair(Color(0.22, 0.22, 0.22), Color(0.96, 0.96, 0.96)),
-                        Color(0.38, 0.38, 0.38),
-                        Color.White
-                    ),
-                disabledText = Color(0.47, 0.47, 0.47),
-                shadow = Color.Black.withAlpha(0.5)
-            )
+    val custom = when (palette) {
+        case Some(_) -> true;
+        case None -> false
+    }
+    val colors = palette ?: fluentPalette(mode)
+    val families = ["Segoe UI Variable Text", "Segoe UI", "sans-serif"]
+    val fonts = themeTypography(
+        body = textStyle {
+            this.families = families;
+            fontSize = 14.0;
+            lineHeight = Some(20.0 / 14.0)
+            color = colors.background.foreground
+        },
+        caption = textStyle {
+            this.families = families;
+            fontSize = 12.0;
+            lineHeight = Some(16.0 / 12.0)
+            color = colors.muted.foreground
+        },
+        action = textStyle {
+            this.families = families;
+            fontSize = 14.0;
+            lineHeight = Some(19.0 / 14.0)
+            color = colors.background.foreground;
+            weight = 400
+        }
+    ) { input { lineHeight = Some(18.0 / 14.0) } }
+    val normal = if (custom)
+        StateColors(
+            colors.card.background,
+            mixThemeColor(colors.card.background, colors.background.foreground, 0.04),
+            mixThemeColor(colors.card.background, colors.background.foreground, 0.08),
+            colors.muted.background
+        )
+    else
+        StateColors(
+            fluentArgb(if (dark) 0x0FFFFFFFL else 0xB3FFFFFFL),
+            fluentArgb(if (dark) 0x15FFFFFFL else 0x80F9F9F9L),
+            fluentArgb(if (dark) 0x08FFFFFFL else 0x4DF9F9F9L),
+            fluentArgb(if (dark) 0x0BFFFFFFL else 0x4DF9F9F9L)
+        )
+    val accent = fluentAccent(colors, dark, custom)
+    val strong = if (custom)
+        colors.muted.foreground
+    else
+        fluentArgb(if (dark) 0x8BFFFFFFL else 0x72000000L)
+    val strongDisabled = if (custom)
+        colors.border
+    else
+        fluentArgb(if (dark) 0x28FFFFFFL else 0x37000000L)
+    val strongFillDisabled = if (custom)
+        colors.border
+    else
+        fluentArgb(if (dark) 0x3FFFFFFFL else 0x51000000L)
+    val markerEdges = StateColors(strong, strong, strongDisabled, strongDisabled)
+    val edges = StateColors(
+        colors.input, colors.input, colors.input,
+        if (custom) colors.border else fluentArgb(if (dark) 0x12FFFFFFL else 0x0F000000L)
+    )
+    val secondaryText = if (custom)
+        colors.muted.foreground
+    else
+        fluentArgb(if (dark) 0xC5FFFFFFL else 0x9E000000L)
+    val text = StateColors(
+        colors.background.foreground,
+        colors.background.foreground,
+        secondaryText,
+        colors.disabledText
+    )
+    val accentText = StateColors(
+        colors.primary.foreground, colors.primary.foreground,
+        if (custom)
+            colors.primary.foreground.withAlpha(colors.primary.foreground.alpha * 0.7)
         else
-            ThemePalette(
-                background = ColorPair(Color(0.953, 0.953, 0.953), Color(0.11, 0.11, 0.11)),
-                card = ColorPair(Color(0.985, 0.985, 0.985), Color(0.11, 0.11, 0.11)),
-                popover = ColorPair(Color.White, Color(0.11, 0.11, 0.11)),
-                primary = ColorPair(Color(0.0, 0.40, 0.62), Color.White),
-                secondary = ColorPair(Color(0.985, 0.985, 0.985), Color(0.11, 0.11, 0.11)),
-                muted = ColorPair(Color(0.953, 0.953, 0.953), Color(0.37, 0.37, 0.37)),
-                accent = ColorPair(Color.White, Color(0.11, 0.11, 0.11)),
-                destructive = ColorPair(Color(0.77, 0.12, 0.18), Color.White),
-                border = Color(0.68, 0.68, 0.68),
-                input = Color(0.68, 0.68, 0.68),
-                ring = Color(0.05, 0.05, 0.05),
-                chart =
-                    ChartPalette(
-                        Color(0.0, 0.40, 0.62),
-                        Color(0.77, 0.12, 0.18),
-                        Color(0.37, 0.37, 0.37),
-                        Color(0.05, 0.05, 0.05),
-                        Color(0.11, 0.11, 0.11)
-                    ),
-                sidebar =
-                    SidebarPalette(
-                        ColorPair(Color(0.953, 0.953, 0.953), Color(0.11, 0.11, 0.11)),
-                        ColorPair(Color(0.0, 0.40, 0.62), Color.White),
-                        ColorPair(Color.White, Color(0.11, 0.11, 0.11)),
-                        Color(0.68, 0.68, 0.68),
-                        Color(0.05, 0.05, 0.05)
-                    ),
-                disabledText = Color(0.63, 0.63, 0.63),
-                shadow = Color.Black.withAlpha(0.16)
-            )
-    val families = ["Segoe UI Variable Text", "Segoe UI", "Arial", "sans-serif"]
-    val fonts =
-        themeTypography(
-            body =
-                textStyle {
-                    this.families = families
-                    this.fontSize = 14.0
-                    this.color = palette.background.foreground
-                },
-            caption =
-                textStyle {
-                    this.families = families
-                    this.fontSize = 12.0
-                    this.color = palette.muted.foreground
-                },
-            action =
-                textStyle {
-                    this.families = families
-                    this.fontSize = 14.0
-                    this.color = palette.background.foreground
-                    this.weight = 600
-                }
+            fluentArgb(if (dark) 0x80000000L else 0xB3FFFFFFL),
+        if (custom) colors.disabledText else fluentArgb(if (dark) 0x87FFFFFFL else 0xFFFFFFFFL)
+    )
+    val focus = OutlineStyle(
+        colors.ring,
+        2.0,
+        2.0,
+        Some(
+            if (custom)
+                colors.background.background
+            else
+                fluentArgb(if (dark) 0xB3000000L else 0xB3FFFFFFL)
         )
-    val effects =
-        themeEffects {
-            this.raised = [BoxShadow(Point(0.0, 1.0), 1.0, 1.0, palette.shadow)]
-            this.floating = [BoxShadow(Point(0.0, 6.0), 10.0, 10.0, palette.shadow)]
-            this.emphasis =
-                [ContentEffect.Glow(4.0, 4.0, palette.primary.background.withAlpha(0.42))]
-        }
-    val tokens =
-        themeTokens(
-            palette = palette,
-            typography = fonts,
-            spacing = ThemeSpacing(4.0, 8.0, 16.0),
-            corners = ThemeCorners(2.0, 4.0, 8.0),
-            validation =
-                OutlineStyle(
-                    palette.destructive.background.withAlpha(0.72),
-                    2.0,
-                    2.0,
-                    Some(palette.destructive.background)
+    )
+    val metrics = SurfaceMetrics(
+        Size(0.0, 32.0), Size(0.0, 32.0), Insets(11.0, 5.0, 11.0, 6.0),
+        Insets.all(1.0), CornerRadii.all(4.0), 2.0
+    )
+    val plain = surfacePart(metrics, normal, edges, text, focus) {
+        style {
+            border(
+                Some(
+                    fluentBottomBorder(
+                        colors.input,
+                        if (custom)
+                            colors.border
+                        else
+                            fluentArgb(if (dark) 0x18FFFFFFL else 0x29000000L)
+                    )
                 )
-        ) {
-            this.mode = mode
-            motion {
-                this.hover = tween(100L)
-                this.press = tween(60L)
-                this.selection = tween(140L)
-            }
-            this.effects = effects
+            )
         }
-    val normal =
-        StateColors(
-            palette.card.background,
-            mixThemeColor(palette.card.background, palette.background.foreground, 0.035),
-            mixThemeColor(palette.card.background, palette.background.foreground, 0.07),
-            mixThemeColor(palette.card.background, palette.background.background, 0.60)
+        states {
+            pressed { border(Some(Border.all(1.0, colors.input))) }
+            disabled { border(Some(Border.all(1.0, edges.disabled))) }
+        }
+    }
+    val action = surfacePart(
+        metrics,
+        accent,
+        StateColors.solid(Color.Transparent),
+        accentText,
+        focus
+    ) {
+        style {
+            border(
+                Some(
+                    fluentBottomBorder(
+                        if (custom)
+                            colors.primary.foreground.withAlpha(0.08)
+                        else
+                            fluentArgb(0x14FFFFFFL),
+                        if (custom)
+                            colors.border
+                        else
+                            fluentArgb(if (dark) 0x23000000L else 0x66000000L)
+                    )
+                )
+            )
+        }
+        states {
+            pressed { border(Some(Border.all(1.0, Color.Transparent))) }
+            disabled { border(Some(Border.all(1.0, Color.Transparent))) }
+        }
+    }
+    val activeInput = if (custom)
+        colors.popover.background
+    else
+        fluentArgb(if (dark) 0xB31E1E1EL else 0xFFFFFFFFL)
+    val input = surfacePart(
+        SurfaceMetrics(
+            Size(0.0, 32.0), Size(0.0, 32.0), Insets(10.0, 5.0, 6.0, 6.0),
+            Insets.all(1.0), CornerRadii.all(4.0), 0.0
+        ),
+        normal, edges, text, OutlineStyle(Color.Transparent, 0.0, 0.0)
+    ) {
+        style { border(Some(fluentBottomBorder(colors.input, strong))) }
+        states {
+            focused {
+                background(Some(Paint(activeInput)))
+                border(Some(fluentBottomBorder(colors.input, colors.primary.background, 2.0)))
+            }
+            disabled { border(Some(Border.all(1.0, edges.disabled))) }
+            invalid {
+                border(Some(fluentBottomBorder(colors.input, colors.destructive.background, 2.0)))
+            }
+        }
+    }
+    val effects = themeEffects {
+        raised = [BoxShadow(Point(0.0, 2.0), 2.0, 2.0, colors.shadow)]
+        floating = [
+            BoxShadow(Point(0.0, 8.0), 8.0, 8.0, colors.shadow),
+            BoxShadow(Point(0.0, 2.0), 2.0, 2.0, colors.shadow.withAlpha(colors.shadow.alpha * 0.5))
+        ]
+    }
+    val elevated = surfacePart(
+        SurfaceMetrics(
+            Size(112.0, 64.0), Size(0.0, 0.0), Insets.all(12.0),
+            Insets.all(1.0), CornerRadii.all(8.0), 2.0
+        ),
+        StateColors.solid(colors.popover.background), StateColors.solid(colors.border), text, focus
+    ) { shadows = effects.floating }
+    val empty = fluentAltFill(colors, dark, custom)
+    val marker = markerAppearance(empty, accent, markerEdges, accent, accentText, focus)
+    val radioMark = StateColors(
+        colors.primary.foreground, colors.primary.foreground,
+        colors.primary.foreground, colors.primary.foreground
+    )
+    val radio = markerAppearance(empty, accent, markerEdges, accent, radioMark, focus)
+    val tokens = themeTokens(
+        palette = colors, typography = fonts, spacing = ThemeSpacing(4.0, 8.0, 16.0),
+        corners = ThemeCorners(4.0, 4.0, 8.0),
+        validation = OutlineStyle(
+            colors.destructive.background.withAlpha(0.72),
+            2.0,
+            2.0,
+            Some(colors.destructive.background)
         )
-    val accent =
-        StateColors(
-            palette.primary.background,
-            mixThemeColor(palette.primary.background, palette.background.background, 0.10),
-            mixThemeColor(palette.primary.background, palette.background.background, 0.20),
-            mixThemeColor(palette.background.background, palette.background.foreground, 0.15)
+    ) {
+        this.mode = mode
+        this.effects = effects
+        motion {
+            hover = fluentTween(167L);
+            press = fluentTween(83L)
+        }
+        controlMetrics = ThemeControlMetrics(
+            Size(40.0, 20.0), Size(32.0, 16.0), Size(12.0, 12.0), Size(9.6, 9.6), 20.0, 4.0
         )
-    val edges =
-        StateColors(
-            palette.border,
-            palette.muted.foreground,
-            palette.border,
-            mixThemeColor(palette.border, palette.background.background, 0.60)
-        )
-    val text =
-        StateColors(
-            palette.background.foreground,
-            palette.background.foreground,
-            palette.muted.foreground,
-            palette.disabledText
-        )
-    val onAccent =
-        StateColors(
-            palette.primary.foreground,
-            palette.primary.foreground,
-            palette.primary.foreground,
-            palette.disabledText
-        )
-    val focus = OutlineStyle(palette.ring, 1.5, 3.0)
-    val plain =
-        surfacePart(
-            metrics =
-                SurfaceMetrics(
-                    Size(80.0, 32.0),
-                    Size(32.0, 32.0),
-                    Insets(12.0, 5.0, 12.0, 5.0),
-                    Insets.all(1.0),
-                    CornerRadii.all(4.0),
-                    focus.outset
+        switchAppearance = Some(
+            SwitchAppearance(
+                empty, accent,
+                StateColors(strong, strong, strong, strongDisabled), accent,
+                StateColors(secondaryText, secondaryText, secondaryText, colors.disabledText),
+                StateColors(
+                    accentText.normal,
+                    accentText.normal,
+                    accentText.normal,
+                    accentText.disabled
                 ),
-            fill = normal,
-            border = edges,
-            foreground = text,
-            focus = focus
-        ) { this.shadows = effects.raised }
-    val action =
-        surfacePart(
-            metrics =
-                SurfaceMetrics(
-                    Size(80.0, 32.0),
-                    Size(32.0, 32.0),
-                    Insets(12.0, 5.0, 12.0, 5.0),
-                    Insets.all(1.0),
-                    CornerRadii.all(4.0),
-                    focus.outset
-                ),
-            fill = accent,
-            border = accent,
-            foreground = onAccent,
-            focus = focus
-        ) { this.shadows = effects.raised }
-    val elevated =
-        surfacePart(
-            metrics =
-                SurfaceMetrics(
-                    Size(112.0, 64.0),
-                    Size(0.0, 0.0),
-                    Insets.all(12.0),
-                    Insets.all(1.0),
-                    CornerRadii.all(8.0),
-                    focus.outset
-                ),
-            fill = StateColors.solid(palette.popover.background),
-            border = edges,
-            foreground = text,
-            focus = focus
-        ) { this.shadows = effects.floating }
-    val marker =
-        markerAppearance(
-            empty = normal,
-            selected = accent,
-            border = edges,
-            selectedBorder = accent,
-            mark = onAccent,
-            focus = OutlineStyle(palette.ring, 1.5, 3.0)
+                Size(14.0 / 12.0, 14.0 / 12.0), Size(17.0 / 12.0, 14.0 / 12.0), SwitchThumbAlignment
+                    .Centered
+            )
         )
-    val track =
-        StateColors(
-            palette.muted.foreground.withAlpha(0.05),
-            palette.muted.foreground.withAlpha(0.10),
-            palette.muted.foreground.withAlpha(0.15),
-            Color.Transparent
+        sliderTrack = Some(StateColors(strong, strong, strong, strongFillDisabled))
+        sliderRange = Some(accent)
+        tertiaryText = Some(
+            if (custom)
+                colors.muted.foreground.withAlpha(colors.muted.foreground.alpha * 0.7)
+            else
+                fluentArgb(if (dark) 0x87FFFFFFL else 0x72000000L)
         )
-    val thumb =
-        StateColors(
-            palette.muted.foreground.withAlpha(0.65),
-            palette.muted.foreground,
-            palette.primary.background,
-            palette.disabledText.withAlpha(0.35)
+        colorPickerThumb = Some(
+            StateColors(
+                colors.background.foreground,
+                if (custom)
+                    mixThemeColor(
+                        colors.background.foreground.withAlpha(1.0),
+                        colors.background.background.withAlpha(1.0), 0.07
+                    )
+                else
+                    fluentColor(if (dark) 0xF2F2F2 else 0x171717),
+                colors.background.foreground, strongFillDisabled
+            )
         )
+        documentTabs = Some(
+            DocumentTabsColors(
+                colors.background.background.withAlpha(1.0),
+                if (custom)
+                    mixThemeColor(
+                        colors.background.background.withAlpha(1.0),
+                        colors.card.background.withAlpha(1.0), colors.card.background.alpha
+                    )
+                else
+                    fluentColor(if (dark) 0x282828 else 0xF9F9F9),
+                StateColors(
+                    Color.Transparent,
+                    if (custom)
+                        mixThemeColor(
+                            colors.background.background.withAlpha(1.0),
+                            colors.background.foreground.withAlpha(1.0), if (dark) 0.06 else 0.08
+                        )
+                    else
+                        colors.accent.background,
+                    if (custom)
+                        colors.card.background
+                    else
+                        fluentArgb(if (dark) 0x733A3A3AL else 0xB3FFFFFFL),
+                    Color.Transparent
+                )
+            )
+        )
+        sliderThumb = fluentSliderThumb(colors, dark, custom, 5.0)
+        sliderThumbStates = interactionStyles {
+            hovered {
+                border(Some(Border.all(4.0, fluentSolid(colors, dark, custom))))
+                background(Some(Paint(accent.hovered)))
+            }
+            pressed {
+                border(Some(Border.all(6.0, fluentSolid(colors, dark, custom))))
+                background(Some(Paint(accent.pressed)))
+            }
+            disabled { background(Some(Paint(accent.disabled))) }
+        }
+    }
     return shapeTheme(
         tokens = tokens,
-        surfaces = surfaceParts(plain = plain, action = action, elevated = elevated),
-        checkbox =
-            checkboxPart(
-                metrics =
-                    CheckboxMetrics(
-                        Size(18.0, 18.0),
-                        Size(14.0, 14.0),
-                        Insets.all(1.0),
-                        CornerRadii.all(2.0),
-                        4.0,
-                        1.8,
-                        marker.focus.outset
-                    ),
-                appearance = marker
-            ),
-        radio =
-            radioPart(
-                metrics =
-                    RadioMetrics(Size(18.0, 18.0), Size(14.0, 14.0), 1.0, 5.0, marker.focus.outset),
-                appearance = marker
-            ),
-        scrollbar =
-            scrollbarPart(
-                metrics = ScrollbarMetrics(16.0, 28.0, 1.0, 2.0, 4.0, Some(16.0)),
-                track = track,
-                thumb = thumb,
-                button = normal,
-                arrow = text
-            ),
+        surfaces = surfaceParts(plain, action, plain, elevated, input = Some(input)),
+        checkbox = checkboxPart(
+            CheckboxMetrics(
+                Size(20.0, 20.0), Size(20.0, 20.0), Insets.all(1.0),
+                CornerRadii.all(4.0), 4.0, 2.0, 2.0
+            ), marker
+        ),
+        radio = radioPart(RadioMetrics(Size(20.0, 20.0), Size(20.0, 20.0), 1.0, 6.0, 2.0), radio) {
+            hoveredDotInset = Some(4.0);
+            pressedDotInset = Some(8.0)
+        },
+        scrollbar = scrollbarPart(
+            ScrollbarMetrics(12.0, 24.0, 0.0, 4.0, 2.0, None),
+            StateColors.solid(Color.Transparent),
+            StateColors(strong, strong, strong, strongDisabled), normal, text
+        ),
         configure = configure
     )
 }
 
-private fun tween(milliseconds: Long): AnimationSpec? =
-    Some(AnimationSpec.Tween(Duration.milliseconds(milliseconds)))
+private fun fluentTween(milliseconds: Long): AnimationSpec? = Some(
+    AnimationSpec
+        .Tween(
+            Duration.milliseconds(milliseconds), Easing.cubicBezier(0.0, 0.0, 0.0, 1.0)
+        )
+)
+
+/** Keeps the three quiet edges uniform while allowing the bottom interaction indicator to use a separate color and thickness. */
+private fun fluentBottomBorder(edge: Color, bottom: Color, width: Double = 1.0): Border = Border
+    .Physical(
+        BorderEdges(
+            BorderEdge(1.0, edge),
+            BorderEdge(1.0, edge),
+            BorderEdge(1.0, edge),
+            BorderEdge(width, bottom)
+        )
+    )

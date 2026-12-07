@@ -5,8 +5,11 @@ package scoop.http
  * enforced independently of peer-advertised settings.
  */
 public struct HttpHeaderLimits(
+    /** Maximum total header bytes accepted by the parser. */
     val maxBytes: Long = 65536L,
+    /** Maximum bytes accepted for one header or multipart field. */
     val maxFieldBytes: Long = 16384L,
+    /** Maximum number of header or multipart fields. */
     val maxFields: Long = 100L
 )
 
@@ -14,7 +17,9 @@ public struct HttpHeaderLimits(
  * Local HTTP/1 header and start-line byte limits; all limits must be positive.
  */
 public struct Http1Limits(
+    /** Header field count and byte limits used by this parser. */
     val headers: HttpHeaderLimits = HttpHeaderLimits(),
+    /** Maximum bytes accepted for an HTTP/1 start line. */
     val maxStartLineBytes: Long = 8192L
 )
 
@@ -33,53 +38,35 @@ public enum Http1AfterClose {
     /**
      * Allows parsing another message after a closing message as an explicit compatibility choice.
      */
-    ParseNextMessage }
+    ParseNextMessage
+}
+
 /**
- * Explicit llhttp receive-compatibility options. They do not relax outgoing validation or extend
- * the server parser's known-method set; defaults preserve strict framing.
+ * Explicit receive-compatibility options. Outgoing validation remains strict; all valid method
+ * tokens are supported.
  */
 public struct Http1ReceiveOptions(
+    /** Whether legacy HTTP/1 field values are accepted. */
     val legacyHeaderValues: Boolean = false,
+    /** Whether conflicting length metadata is accepted with chunked transfer encoding. */
     val lenientChunkedLength: Boolean = false,
+    /** Whether nonstandard transfer-encoding syntax is accepted. */
     val lenientTransferEncoding: Boolean = false,
+    /** Whether nonstandard textual HTTP version spellings are accepted. */
     val lenientTextVersion: Boolean = false,
+    /** Whether a line ending may omit line feed after carriage return. */
     val optionalLfAfterCr: Boolean = false,
+    /** Whether a line ending may omit carriage return before line feed. */
     val optionalCrBeforeLf: Boolean = false,
+    /** Whether the line ending after a chunk may be omitted. */
     val optionalCrLfAfterChunk: Boolean = false,
+    /** Whether spaces after a chunk size are accepted. */
     val spacesAfterChunkSize: Boolean = false,
+    /** Whether bytes following a connection-closing message may be accepted. */
     val afterClose: Http1AfterClose = Http1AfterClose.Reject
 )
 
 internal fun requireHttpHeaderLimits(limits: HttpHeaderLimits) {
     if (limits.maxBytes <= 0L || limits.maxFieldBytes <= 0L || limits.maxFields <= 0L)
         throw IllegalArgumentException(Some("HTTP field limits must be positive"))
-}
-
-@CLayout internal struct NativeHttp1Config(
-    val maxHeaderBytes: Long,
-    val maxFieldBytes: Long,
-    val maxFields: Long,
-    val maxStartLineBytes: Long,
-    val flags: UInt,
-    val afterClose: Int
-)
-
-internal fun http1Config(options: Http1ReceiveOptions, limits: Http1Limits): NativeHttp1Config {
-    requireHttpHeaderLimits(limits.headers)
-    if (limits.maxStartLineBytes <= 0L) throw IllegalArgumentException(Some("HTTP start line limit must be positive"))
-    var flags = 0U
-    if (options.legacyHeaderValues) flags = flags or 1U
-    if (options.lenientChunkedLength) flags = flags or 2U
-    if (options.lenientTransferEncoding) flags = flags or 4U
-    if (options.lenientTextVersion) flags = flags or 8U
-    if (options.optionalLfAfterCr) flags = flags or 16U
-    if (options.optionalCrBeforeLf) flags = flags or 32U
-    if (options.optionalCrLfAfterChunk) flags = flags or 64U
-    if (options.spacesAfterChunkSize) flags = flags or 128U
-    return NativeHttp1Config(limits.headers.maxBytes, limits.headers.maxFieldBytes, limits.headers.maxFields,
-        limits.maxStartLineBytes, flags, when (options.afterClose) {
-            case Reject -> 0
-            case Discard -> 1
-            case ParseNextMessage -> 2
-        })
 }

@@ -24,8 +24,9 @@ pub(crate) fn callable_layer_name(lowerer: &Lowerer, views: &[CallableView]) -> 
         CallableSource::Local { .. } => "lexical local candidate",
         CallableSource::Method(_) => "member candidate",
         CallableSource::Free(function) => {
-            if lowerer
-                .sources_are_on_same_side(lowerer.current_file, lowerer.function_files[&function])
+            let file = lowerer.function_files[&function];
+            if lowerer.source_is_current_cone(file)
+                || lowerer.sources_are_on_same_side(lowerer.current_file, file)
             {
                 "current-unit top-level candidate"
             } else {
@@ -111,7 +112,7 @@ pub(crate) fn render_callable_constraint_failure(
                 parameter(*variable).name,
             )
         }
-        ConstraintFailureKind::MemberRequirement(message) => message.clone(),
+        ConstraintFailureKind::MemberRequirement(failure) => failure.message.clone(),
         ConstraintFailureKind::Companion { message, .. } => message.clone(),
         ConstraintFailureKind::ExcludedInterface {
             variable,
@@ -225,12 +226,6 @@ pub(crate) fn render_callable_constraint_failure(
                 "callable shape expects {expected} parameter(s), but the actual type has {actual}"
             ),
         },
-        ConstraintFailureKind::ForeignVariable(_) => {
-            "candidate references an inference variable from another session".to_string()
-        }
-        ConstraintFailureKind::ForeignTypeParameter(_) => {
-            "candidate references a type parameter outside its declaration".to_string()
-        }
         ConstraintFailureKind::UnresolvedTerm(term) => format!(
             "cannot resolve type term {}",
             render_type_term(lowerer, view, *term)

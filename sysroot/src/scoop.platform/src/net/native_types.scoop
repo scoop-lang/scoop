@@ -6,12 +6,19 @@ package scoop.platform.net
  */
 @CLayout
 public struct NativeSocketAddress(
+    /** Native address-family code. */
     val family: Int,
+    /** Port number from 0 through 65535. */
     val port: Int,
+    /** IPv6 scope identifier; zero when no scope is needed. */
     val scopeId: UInt,
+    /** IPv4 address or first 32-bit word of an IPv6 address. */
     val a: UInt,
+    /** Second 32-bit word of an IPv6 address. */
     val b: UInt,
+    /** Third 32-bit word of an IPv6 address. */
     val c: UInt,
+    /** Fourth 32-bit word of an IPv6 address. */
     val d: UInt
 )
 
@@ -54,18 +61,16 @@ internal fun socketAddress(value: NativeSocketAddress, error: Int): SocketAddres
     return SocketAddress(IpAddress.fromNative(value), value.port)
 }
 
-internal fun SocketOwner.socketAddress(peer: Boolean): SocketAddress =
-    withHandle {
-        handle -> @Unsafe
-        {
-            val result = nativeSocketAddress(handle, peer)
-            return@withHandle socketAddress(result.address, result.error)
-        }
+internal fun SocketOwner.socketAddress(peer: Boolean): SocketAddress = withHandle { handle ->
+    @Unsafe
+    {
+        val result = nativeSocketAddress(handle, peer)
+        return@withHandle socketAddress(result.address, result.error)
     }
+}
 
 internal fun requirePort(port: Int) {
-    if (port < 0 || port > 65535)
-        throw IllegalArgumentException(Some("port is outside 0..65535"))
+    if (port < 0 || port > 65535) throw IllegalArgumentException(Some("port is outside 0..65535"))
 }
 
 @Extern(name = "scoop_platform_socket_address")

@@ -323,6 +323,36 @@ impl<'a> FunctionLowerer<'a> {
             )?,
             mir::ExprKind::Box(operand) => self.lower_box(operand, ty)?,
             mir::ExprKind::Unbox(operand) => self.lower_unbox(operand, ty)?,
+            mir::ExprKind::ReceiverClass { operand, operation } => {
+                let value = self.lower_expr(operand)?;
+                let object = self.reference_object(value, &operand.ty);
+                let descriptor = self.load_at_offset(
+                    object,
+                    self.context.object_type_descriptor_offset(),
+                    lir::METADATA_PTR,
+                );
+                match *operation {
+                    mir::ReceiverClassOperation::Record(site) => self.emit_plain_call(
+                        LoweredCallDestination::no_gc_runtime(
+                            lir::NoGcRuntimeFunction::RecordReceiver,
+                        ),
+                        vec![
+                            lir::Value::IntegerConst(lir::LirIntegerConstant::Unsigned64(site)),
+                            lir::Value::Temp(descriptor),
+                        ],
+                    )?,
+                    mir::ReceiverClassOperation::Equals(class) => {
+                        let out = self.new_temp(lir::LirType::I1);
+                        self.push(lir::Instruction::BinOp {
+                            out,
+                            op: lir::BinOp::Eq,
+                            lhs: lir::Value::Temp(descriptor),
+                            rhs: self.td_ref(&mir::Type::Class(class)),
+                        });
+                        lir::Value::Temp(out)
+                    }
+                }
+            }
             // `scoop_rt_is_instance(obj, td)` (runtime spec 2.3).
             mir::ExprKind::IsInstance { operand, check_ty } => {
                 if let mir::Type::Interface(interface) = **check_ty

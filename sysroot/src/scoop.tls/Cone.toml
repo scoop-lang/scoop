@@ -5,6 +5,13 @@ name = "scoop.tls"
 version = "0.1.0"
 kind = "library"
 
+[[test.sources]]
+path = "test-platform/desktop"
+when = { os = ["darwin", "linux", "windows"] }
+
+[[test.sources]]
+path = "tests"
+
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
 "scoop:scoop.std" = "0.1.0"
@@ -27,13 +34,18 @@ name = "ssl"
 kind = "static"
 
 [[native.libraries]]
+name = "net_ssl"
+kind = "dynamic"
+when = { os = "hmos" }
+
+[[native.libraries]]
 name = "Security"
 kind = "framework"
-when = { os = "darwin" }
+when = { os = ["darwin", "ios"] }
 [[native.libraries]]
 name = "CoreFoundation"
 kind = "framework"
-when = { os = "darwin" }
+when = { os = ["darwin", "ios"] }
 
 [[native.sources]]
 path = "native/context.c"
@@ -58,7 +70,20 @@ path = "native/verification_linux.c"
 when = { os = "linux" }
 [[native.sources]]
 path = "native/verification_darwin.c"
-when = { os = "darwin" }
+when = { os = ["darwin", "ios"] }
 [[native.sources]]
 path = "native/verification_windows.c"
 when = { os = "windows" }
+
+[[native.sources]]
+path = "native/verification_hmos.c"
+when = { os = "hmos" }
+
+
+[[test.sources]]
+path = "test-platform/hmos"
+when = { os = "hmos" }
+
+[[test-cones]]
+name = "consumer"
+path = "consumer-tests"

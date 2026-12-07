@@ -1,28 +1,19 @@
 //! Deterministic archive assembly for the cross-Cone layout strong profile.
 
 use crate::{
-    ArtifactCapabilityProfile, ArtifactFingerprint, BootstrapManifest, CanonicalSlibArchive,
-    CompatibilityRecord, ConeRecord, CrossConeLayoutCodeDataV1, DependencyRecord,
-    FingerprintAvailability, LinkIdentityClosureSectionV1, ProducerRecord,
-    SemanticFingerprintRecord, UncompressedObjectMember,
+    ArtifactFingerprint, BootstrapManifest, CanonicalSlibArchive, ConeRecord,
+    CrossConeLayoutCodeDataV1, DependencyRecord, FingerprintAvailability,
+    LinkIdentityClosureSectionV1, ProducerRecord, SemanticFingerprintRecord,
+    UncompressedObjectMember,
 };
-use scoop_hir::{
-    CoreBootstrapInterfaceSectionV1, CrossConeHirInterfaceSectionV1,
-    CrossConeTypeSemanticsSectionV1,
-};
-use scoop_lir::{
-    ConeLirFoundation, CrossConeLayoutAbiSectionV1, CrossConeLirBridgeSectionV1,
-    ValidatedLirTargetSelection,
-};
-use scoop_mir::{
-    CoreBootstrapBridgeSectionV1, CrossConeMirBridgeSectionV1, CrossConeMirTypeBridgeSectionV1,
-};
+use scoop_lir::{ConeLirFoundation, ValidatedLirTargetSelection};
 
 mod error;
 pub use error::CrossConeLayoutArtifactWriteError;
 mod sections;
-use sections::{LayoutMetadataInput, assemble_metadata};
+pub use sections::{CrossConeLayoutMetadataInputV1, PreparedCrossConeLayoutMetadataV1};
 mod odr_reuse;
+pub use odr_reuse::CrossConePublicationDependencies;
 
 /// Complete typed input for one `CrossConeLayoutStrong` archive.
 ///
@@ -32,22 +23,13 @@ pub struct CrossConeLayoutArtifactInputV1<'ir> {
     producer: ProducerRecord,
     cone: ConeRecord,
     direct_dependencies: Vec<DependencyRecord>,
-    hir_foundation: &'ir scoop_hir::CanonicalHirFoundation,
-    hir_production: &'ir CoreBootstrapInterfaceSectionV1,
-    hir_cross_cone: CrossConeHirInterfaceSectionV1,
-    hir_type_semantics: &'ir CrossConeTypeSemanticsSectionV1,
-    mir_foundation: &'ir scoop_mir::CanonicalMirFoundation,
-    mir_production: &'ir CoreBootstrapBridgeSectionV1,
-    mir_cross_cone: &'ir CrossConeMirBridgeSectionV1,
-    mir_type_bridge: &'ir CrossConeMirTypeBridgeSectionV1<'ir>,
+    metadata: PreparedCrossConeLayoutMetadataV1,
     lir_foundation: &'ir ConeLirFoundation,
-    lir_cross_cone: &'ir CrossConeLirBridgeSectionV1,
-    lir_layout_abi: &'ir CrossConeLayoutAbiSectionV1<'ir>,
     layout_code: CrossConeLayoutCodeDataV1,
     link_objects: Vec<UncompressedObjectMember>,
     test_directory: Option<crate::TestDirectory>,
     instrumentation: scoop_profile::Instrumentation,
-    dependencies: Option<&'ir crate::ValidatedCrossConeArtifactClosure>,
+    dependencies: Option<&'ir CrossConePublicationDependencies>,
 }
 
 impl<'ir> CrossConeLayoutArtifactInputV1<'ir> {
@@ -63,7 +45,7 @@ impl<'ir> CrossConeLayoutArtifactInputV1<'ir> {
 
     pub fn with_dependencies(
         mut self,
-        dependencies: Option<&'ir crate::ValidatedCrossConeArtifactClosure>,
+        dependencies: Option<&'ir CrossConePublicationDependencies>,
     ) -> Self {
         self.dependencies = dependencies;
         self
@@ -74,17 +56,8 @@ impl<'ir> CrossConeLayoutArtifactInputV1<'ir> {
         producer: ProducerRecord,
         cone: ConeRecord,
         direct_dependencies: Vec<DependencyRecord>,
-        hir_foundation: &'ir scoop_hir::CanonicalHirFoundation,
-        hir_production: &'ir CoreBootstrapInterfaceSectionV1,
-        hir_cross_cone: CrossConeHirInterfaceSectionV1,
-        hir_type_semantics: &'ir CrossConeTypeSemanticsSectionV1,
-        mir_foundation: &'ir scoop_mir::CanonicalMirFoundation,
-        mir_production: &'ir CoreBootstrapBridgeSectionV1,
-        mir_cross_cone: &'ir CrossConeMirBridgeSectionV1,
-        mir_type_bridge: &'ir CrossConeMirTypeBridgeSectionV1<'ir>,
+        metadata: PreparedCrossConeLayoutMetadataV1,
         lir_foundation: &'ir ConeLirFoundation,
-        lir_cross_cone: &'ir CrossConeLirBridgeSectionV1,
-        lir_layout_abi: &'ir CrossConeLayoutAbiSectionV1<'ir>,
         layout_code: CrossConeLayoutCodeDataV1,
         link_objects: Vec<UncompressedObjectMember>,
     ) -> Self {
@@ -92,17 +65,8 @@ impl<'ir> CrossConeLayoutArtifactInputV1<'ir> {
             producer,
             cone,
             direct_dependencies,
-            hir_foundation,
-            hir_production,
-            hir_cross_cone,
-            hir_type_semantics,
-            mir_foundation,
-            mir_production,
-            mir_cross_cone,
-            mir_type_bridge,
+            metadata,
             lir_foundation,
-            lir_cross_cone,
-            lir_layout_abi,
             layout_code,
             link_objects,
             test_directory: None,
@@ -127,17 +91,8 @@ impl AssembledCrossConeLayoutArtifactV1 {
             producer,
             cone,
             direct_dependencies,
-            hir_foundation,
-            hir_production,
-            hir_cross_cone,
-            hir_type_semantics,
-            mir_foundation,
-            mir_production,
-            mir_cross_cone,
-            mir_type_bridge,
+            metadata,
             lir_foundation,
-            lir_cross_cone,
-            lir_layout_abi,
             layout_code,
             mut link_objects,
             test_directory,
@@ -148,41 +103,31 @@ impl AssembledCrossConeLayoutArtifactV1 {
         let (code, link_support) = layout_code.into_parts();
 
         let target_selection = code.undefined_symbols().selection();
-        let compatibility = CompatibilityRecord::new(
-            target_selection,
-            ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
-        )
-        .map_err(CrossConeLayoutArtifactWriteError::Compatibility)?;
+        let compatibility = code
+            .production()
+            .link_objects()
+            .final_objects()
+            .runtime_image()
+            .compatibility()
+            .clone();
         let mut link_identity_closure =
             LinkIdentityClosureSectionV1::from_verified_layout_code(&code);
         if let Some(dependencies) = dependencies {
-            let removed = odr_reuse::select(
+            let removed = dependencies.select(
                 &link_objects,
                 &link_identity_closure,
                 code.production().projection().odr_members(),
-                dependencies,
             );
             link_objects.retain(|object| !removed.contains(&object.content().id()));
             link_identity_closure.remove_members(&removed);
         }
 
-        let metadata = assemble_metadata(
-            LayoutMetadataInput {
-                hir_foundation,
-                hir_production,
-                hir_cross_cone,
-                hir_type_semantics,
-                mir_foundation,
-                mir_production,
-                mir_cross_cone,
-                mir_type_bridge,
-                lir_foundation,
-                lir_cross_cone,
-                lir_layout_abi,
-                code: &code,
-                link_identity_closure: &link_identity_closure,
-                link_support: &link_support,
-            },
+        let metadata = metadata.assemble(
+            identity,
+            lir_foundation,
+            &code,
+            &link_identity_closure,
+            &link_support,
             &compatibility,
             &direct_dependencies,
         )?;
@@ -199,9 +144,9 @@ impl AssembledCrossConeLayoutArtifactV1 {
         );
 
         let mut members = Vec::with_capacity(3 + link_objects.len());
-        members.push(metadata.hir.into_member(identity)?);
-        members.push(metadata.mir.into_member(identity)?);
-        members.push(metadata.lir.into_member(identity)?);
+        members.push(metadata.hir);
+        members.push(metadata.mir);
+        members.push(metadata.lir);
         members.extend(
             crate::member::encode_object_members(identity, link_objects)
                 .map_err(CrossConeLayoutArtifactWriteError::ObjectMembers)?,

@@ -113,7 +113,7 @@ internal fun inputPointer(x: Double, y: Double, scale: Double = 1.0): PointerSta
         PhysicalPosition(x * scale, y * scale),
         scale,
         inputModifiers(),
-        InputTime.Observed(MonotonicTimeSource.markNow())
+        InputTime.Observed(MonotonicTimeSource.now())
     )
 
 internal fun inputKey(synthetic: Boolean = false): KeyEvent =
@@ -139,6 +139,8 @@ internal fun inputKind(event: InputEvent): String =
         case Pointer(InputPointerEvent.Cancelled(_, _)) -> "cancel"
         case Pointer(InputPointerEvent.ScrollCancelled(_, _)) -> "scroll-cancel"
         case Keyboard(_) -> "key"
+        case Gesture(_) -> "gesture"
+        case Contact(_) -> "contact"
         case ModifiersChanged(_) -> "modifiers"
         case TextCommand(_) -> "text-command"
         case TextInput(TextInputEvent.Enabled(_)) -> "enabled"

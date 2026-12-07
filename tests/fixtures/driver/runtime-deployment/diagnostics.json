@@ -1,7 +1,7 @@
 [
   {
-    "code": "SCOOP_RUNTIME_BUILD",
-    "message": "runtime requires macOS 27.0.1, but the selected deployment is 27.0.0",
+    "code": "E2307",
+    "message": "runtime requires macOS 15.0.0, but the selected deployment is 14.0.0",
     "notes": [],
     "origin": {
       "kind": "host",

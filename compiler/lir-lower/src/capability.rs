@@ -22,7 +22,7 @@ pub struct StrongLirCapabilityError {
 }
 
 impl StrongLirCapabilityError {
-    pub const CODE: &'static str = "SCOOPC_CAPABILITY_ODR_UNAVAILABLE";
+    pub const CODE: &'static str = "E2411";
 
     pub const fn function(&self) -> mir::FunctionId {
         self.function
@@ -98,6 +98,7 @@ fn validate_statement(
             array,
             index,
             value,
+            ..
         } => {
             require_array(roots, function, *array_type)?;
             validate_expr(module, roots, dependencies, function, array)?;
@@ -161,7 +162,7 @@ fn validate_terminator(
     terminator: &mir::Terminator,
 ) -> Result<(), StrongLirCapabilityError> {
     match terminator {
-        mir::Terminator::Branch { cond, .. } => {
+        mir::Terminator::Branch { cond, .. } | mir::Terminator::Switch { value: cond, .. } => {
             validate_expr(module, roots, dependencies, function, cond)
         }
         mir::Terminator::Return { value } => {
@@ -217,7 +218,8 @@ fn expression_requirement(
                 mir::Type::Class(class) => unavailable_array(roots, class),
                 _ => unreachable!("a byte copy consumes an exact array"),
             },
-            mir::StringCopyOperation::BytePrefixIntoBytes { source, target, .. } => {
+            mir::StringCopyOperation::BytePrefixIntoBytes { source, target, .. }
+            | mir::StringCopyOperation::ByteRangeIntoBytes { source, target, .. } => {
                 let (mir::Type::Class(source), mir::Type::Class(target)) = (&source.ty, &target.ty)
                 else {
                     unreachable!("byte copies consume exact arrays");
@@ -251,6 +253,12 @@ fn expression_requirement(
         mir::ExprKind::Unbox(_) => {
             unavailable_descriptor(module, roots, dependencies, &expression.ty)
         }
+        mir::ExprKind::ReceiverClass { operation, .. } => match *operation {
+            mir::ReceiverClassOperation::Equals(class) => {
+                unavailable_descriptor(module, roots, dependencies, &mir::Type::Class(class))
+            }
+            mir::ReceiverClassOperation::Record(_) => None,
+        },
         mir::ExprKind::IsInstance { check_ty, .. } => {
             unavailable_descriptor(module, roots, dependencies, check_ty)
         }

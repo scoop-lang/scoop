@@ -1,0 +1,28 @@
+package scoop.std.tests.text
+
+import scoop.test.*
+import scoop.text.*
+
+@Test
+private class DecimalBoundaryTests {
+    @Test
+    fun integerWidthTransitionsAndBinaryRoundingBoundaries() {
+        for (text in ["18446744073709551615", "18446744073709551616", "18446744073709551617"]) {
+            assertEquals(0x43f0000000000000L, text.toDouble().toBits())
+            assertEquals(0x5f800000, text.toFloat().toBits())
+        }
+        assertEquals(0x4340000000000000L, "9007199254740993".toDouble().toBits())
+        assertEquals(0x4340000000000002L, "9007199254740995".toDouble().toBits())
+        assertEquals(0x4b800000, "16777217".toFloat().toBits())
+        assertEquals(0x4b800002, "16777219".toFloat().toBits())
+        assertEquals(0L, "18446744073709551615e-343".toDouble().toBits())
+        assertEquals(4L, "18446744073709551615e-342".toDouble().toBits())
+        assertEquals(0x000fffffffffffffL, "22250738585072011e-324".toDouble().toBits())
+        assertEquals(0x0010000000000000L, "22250738585072014e-324".toDouble().toBits())
+        assertEquals(0x7fefffffffffffffL, "17976931348623158e292".toDouble().toBits())
+        assertTrue("17976931348623159e292".toDoubleOrNone() == None)
+        gcCollect()
+        assertEquals(Long.MIN_VALUE, "-1e-999999999999999999999999999".toDouble().toBits())
+        assertTrue("0e999999999999999999999999999x".toDoubleOrNone() == None)
+    }
+}

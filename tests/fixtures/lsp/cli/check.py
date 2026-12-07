@@ -3,6 +3,7 @@
 import json
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 
@@ -48,7 +49,7 @@ def main():
         assert run.returncode == 0, run.stderr
         assert not run.stderr, run.stderr
         value = json.loads(run.stdout)
-        assert (value["schema"], value["kind"], value["rangeBase"]) == (1, "query", 0), value
+        assert (value["schema"], value["kind"], value["rangeBase"]) == (2, "query", 0), value
         return value
 
     def at(kind, line, token, *, encoding="utf-32", buffer=None, after=False):
@@ -88,6 +89,8 @@ def main():
     assert type_definition["result"]["uri"] == source.as_uri(), type_definition
     implementations, _ = at("implementation", 2, "Valued")
     assert implementations["result"], implementations
+    parents, _ = at("super-declarations", 7, "value")
+    assert parents["result"][0]["range"]["start"]["line"] == 3, parents
 
     signature, _ = at(
         "signature",
@@ -163,8 +166,9 @@ def main():
         timeout=60,
     )
     assert resolved.returncode == 0, resolved.stderr
-    tests = query("diagnostics", "tests/local.scoop", "--purpose", "test")
+    tests = query("diagnostics", "tests/local.scoop")
     assert tests["status"] == "empty", tests
+    assert query("workspace-symbols", "CliTests")["result"][0]["name"] == "CliTests"
 
     run = subprocess.run(
         [*base, "hover", "src/value.scoop", "--line", str(identity_line + 1), "--column", "6"],
@@ -175,6 +179,21 @@ def main():
     )
     assert run.returncode == 0 and not run.stderr, run
     assert "fun identity(number: Int): Int" in run.stdout, run.stdout
+    # A parent-folder session opens a test buffer before any production file from the example.
+    example = root / "examples/demo"
+    model_uri = (example / "src/model.scoop").as_uri()
+    for file, line, purposes in [
+        ("checks/first.scoop", 6, {"test"}),
+        ("src/use.scoop", 3, {"production", "test"}),
+    ]:
+        path = example / file
+        column = path.read_text().splitlines()[line - 1].index("demoValue") + 1
+        result = query("definition", str(path), "--line", str(line), "--column", str(column))
+        assert result["result"]["uri"] == model_uri, result
+        records = tomllib.loads((root / "Cone.lock").read_text())["resolutions"]
+        assert {r["purpose"] for r in records if r["root"] == "examples/demo"} == purposes
+        assert all(r["root"] != "unopened/consumer" for r in records)
+    assert not (example / "Cone.lock").exists()
     assert not (root / "target").exists()
     print("language service CLI queries passed")
 

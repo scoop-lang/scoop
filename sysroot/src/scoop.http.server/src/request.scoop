@@ -1,8 +1,22 @@
 package scoop.http.server
 
 import scoop.http.*
+import scoop.collections.Map
 import scoop.text.*
 import scoop.url.*
+
+private val getMethodBytes = "GET".toByteArray()
+
+private val headMethodBytes = "HEAD".toByteArray()
+
+private val postMethodBytes = "POST".toByteArray()
+
+private fun methodText(bytes: Array<Byte>): String {
+    if (sameBytes(bytes, getMethodBytes)) return "GET"
+    if (sameBytes(bytes, headMethodBytes)) return "HEAD"
+    if (sameBytes(bytes, postMethodBytes)) return "POST"
+    return inputText(bytes, "method")
+}
 
 /** The immutable protocol request head with lazily parsed application input. */
 public class HttpRequest internal constructor(
@@ -10,26 +24,28 @@ public class HttpRequest internal constructor(
     public val head: HttpRequestHead,
     /** The single-consumer request body. */
     public val body: HttpRequestBody,
-    internal val expectations: RequestExpectations = RequestExpectations(head.fields)
+    internal val fieldState: RequestFieldState = RequestFieldState(head.fields)
 ) {
     private var parsed: RequestTarget? = None
     /** The exact, case-sensitive HTTP method token. */
-    public val method: String = inputText(head.method, "method")
+    public val method: String = methodText(head.method)
     /** The original encoded path, excluding query; special targets retain their own shape. */
     public val path: String get() = target().path
     /** Ordered query access using URI, rather than form, plus semantics. */
     public val query: RequestQuery get() = RequestQuery(target().query)
     /** Byte-preserving access to the original request fields. */
-    public val headers: RequestHeaders = RequestHeaders(head.fields)
+    public val headers: RequestHeaders get() = fieldState.headers()
     /** Lazily parsed request cookies, unaffected by response mutations. */
-    public val cookies: RequestCookies = RequestCookies(head.fields)
+    public val cookies: RequestCookies get() = fieldState.cookies()
     /** The optional SSE resume identifier; duplicates and malformed UTF-8 are rejected. */
     public val lastEventId: String? get() = headers.getSingle("Last-Event-ID")
 
-    internal fun target(): RequestTarget {
-        if (!present(parsed)) parsed = Some(requestTarget(head.target, method))
-        return parsed!!
-    }
+    internal fun target(literals: Map<String, RequestTarget>? = None): RequestTarget = fieldState
+        .lock
+        .withLock {
+            if (!present(parsed)) parsed = Some(requestTarget(head.target, method, literals))
+            parsed!!
+        }
 }
 
 /** Ordered query fields with strict single-value conversion helpers. */
@@ -38,10 +54,16 @@ public class RequestQuery internal constructor(
     public val parameters: UrlQuery
 ) {
     /** Decodes a flat named record with an explicit codec and unknown-field policy. */
-    public fun <T> decode(codec: ValueDecoder<T>, options: QueryDecodeOptions = QueryDecodeOptions()): T {
+    public fun <T> decode(
+        codec: ValueDecoder<T>,
+        options: QueryDecodeOptions = QueryDecodeOptions()
+    ): T {
         val record = QueryRecord(groupQuery(parameters), options)
-        try { return codec.decode(QueryDecoder(QueryNode.Record(record), "")) }
-        catch (error: DecodingException) { throw queryRejection(error, record.location(error.path)) }
+        try {
+            return codec.decode(QueryDecoder(QueryNode.Record(record), ""))
+        } catch (error: DecodingException) {
+            throw queryRejection(error, record.location(error.path))
+        }
     }
 
     /** Decodes a flat named record using the type's companion codec. */
@@ -50,8 +72,11 @@ public class RequestQuery internal constructor(
 
     /** Returns every matching value in arrival order. */
     public fun getAll(name: String): List<String?> {
-        try { return parameters.getAll(name) }
-        catch (_: UrlParseException) { reject(400U, "query field must be UTF-8: " + name) }
+        try {
+            return parameters.getAll(name)
+        } catch (_: UrlParseException) {
+            reject(400U, "query field must be UTF-8: " + name)
+        }
     }
 
     /** Returns None only when the key is absent; duplicate or valueless fields are rejected. */
@@ -64,12 +89,15 @@ public class RequestQuery internal constructor(
     }
 
     /** Requires exactly one text value. */
-    public fun requiredText(name: String): String = optionalText(name) ?: reject(400U, "missing query field: " + name)
+    public fun requiredText(name: String): String = optionalText(name) ?:
+        reject(400U, "missing query field: " + name)
     /** Reads one optional signed decimal integer, rejecting invalid present input. */
     public fun optionalLong(name: String): Long? = when (optionalText(name)) {
         case None -> None
-        case Some(val value) -> Some(value.toLongOrNone() ?: reject(400U, "invalid query integer: " + name))
+        case Some(val value) ->
+            Some(value.toLongOrNone() ?: reject(400U, "invalid query integer: " + name))
     }
     /** Reads one required signed decimal integer. */
-    public fun requiredLong(name: String): Long = optionalLong(name) ?: reject(400U, "missing query field: " + name)
+    public fun requiredLong(name: String): Long = optionalLong(name) ?:
+        reject(400U, "missing query field: " + name)
 }

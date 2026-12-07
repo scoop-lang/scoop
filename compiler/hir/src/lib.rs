@@ -1,7 +1,6 @@
 //! HIR definitions and HIR meta: the data channel between HIR and MIR.
 //!
-//! See `docs/specs/SCOOP-IMPL-SPEC.md` section 2.2 and
-//! `docs/milestone4/DESIGN.md` section 3.2.
+//! See `docs/specs/SCOOP-IMPL-SPEC.md` section 2.2.
 //!
 //! Structural completeness rules (see AGENTS.md): every expression
 //! carries its resolved type (`Expr::ty`), every call carries its
@@ -44,7 +43,7 @@ pub struct Output {
     pub native_boundary_types: HirNativeBoundaryTypeDefinitions,
     /// Non-fatal source diagnostics produced while constructing this output.
     /// They are not part of either HIR graph or serialized metadata.
-    pub warnings: Vec<Diagnostic>,
+    pub warnings: Vec<scoop_source::SourceDiagnostic>,
     /// Present only for a documentation request, after ordinary HIR succeeds.
     pub documentation: Option<ConeDocumentation>,
 }

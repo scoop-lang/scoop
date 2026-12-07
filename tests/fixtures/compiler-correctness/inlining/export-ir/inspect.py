@@ -14,7 +14,10 @@ def decisions(name):
     return events
 
 
-for name in ["Request.<init>", "delayed", "stored", "imageValue"]:
+# A fieldwise constructor is available through the cross-Cone lowering role in every mode.
+assert any(item["outcome"] == "inlined" for item in decisions("Request.<init>"))
+
+for name in ["delayed", "stored", "imageValue"]:
     expected = "unsupported-body" if mode == "full" else "no-mir-body"
     assert all(item["outcome"] == expected for item in decisions(name)), name
 

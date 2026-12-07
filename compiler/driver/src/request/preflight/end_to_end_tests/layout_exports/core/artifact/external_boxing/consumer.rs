@@ -128,7 +128,12 @@ pub(super) fn roundtrip(
                 BoxPayload::NonZero(descriptor.clone().bind_place(&locals, source).unwrap()),
                 UnboxResult::NonZero(descriptor.bind_place(&locals, destination).unwrap()),
                 Value::Local(destination),
-                AbiArgument::Indirect(value.clone()),
+                AbiArgument::Indirect(
+                    value.clone(),
+                    scoop_lir::IndirectPassing::ByValue {
+                        alignment: std::num::NonZeroU64::new(8).unwrap(),
+                    },
+                ),
                 AbiReturn::Indirect(value),
                 live,
             )

@@ -2,16 +2,18 @@ package scoop.platform.system
 
 /**
  * The number of logical processors reported by the operating system.
+ *
+ * @throws scoop.platform.system.PlatformException If the operating system operation fails.
  */
-public val logicalProcessorCount: Long get() {
-    @Unsafe
-    {
-        val result = nativeProcessorCount()
-        if (result.count < 0L)
-            failOperatingSystem("logical processor count", result.error)
-        return result.count
+public val logicalProcessorCount: Long
+    get() {
+        @Unsafe
+        {
+            val result = nativeProcessorCount()
+            if (result.count < 0L) failOperatingSystem("logical processor count", result.error)
+            return result.count
+        }
     }
-}
 
 @CLayout
 private struct NativeProcessorCount(val count: Long, val error: Int)

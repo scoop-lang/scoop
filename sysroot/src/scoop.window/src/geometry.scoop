@@ -1,11 +1,34 @@
 package scoop.window
 
 /** A position in a window's logical, top-left coordinate system. */
-public struct LogicalPosition(val x: Double, val y: Double)
+public struct LogicalPosition(
+    /** Horizontal position in logical coordinates. */
+    val x: Double,
+    /** Vertical position in logical coordinates. */
+    val y: Double
+)
 
-/** A nonnegative logical content size, validated when used by a window operation. */
-public struct LogicalSize(val width: Double, val height: Double) {
-    /** Computes allocation pixels by rounding each dimension upward. */
+/**
+ * A nonnegative logical content size, validated when used by a window operation.
+ *
+ * ```scoop
+ * import scoop.window.LogicalSize
+ *
+ * val pixels = LogicalSize(100.5, 50.0).toPhysical(2.0)
+ * println(pixels.width)
+ * ```
+ */
+public struct LogicalSize(
+    /** Width in logical coordinates. */
+    val width: Double,
+    /** Height in logical coordinates. */
+    val height: Double
+) {
+    /**
+     * Computes allocation pixels by rounding each dimension upward.
+     *
+     * @throws IllegalArgumentException If scale factor is invalid. If logical size is invalid.
+     */
     public fun toPhysical(scaleFactor: Double): PhysicalSize {
         checkSize(this)
         checkScale(scaleFactor)
@@ -14,16 +37,35 @@ public struct LogicalSize(val width: Double, val height: Double) {
 }
 
 /** A logical rectangle in content coordinates. */
-public struct LogicalRect(val origin: LogicalPosition, val size: LogicalSize)
+public struct LogicalRect(
+    /** Source position or operation that produced this update. */
+    val origin: LogicalPosition,
+    /** Content dimensions in logical units. */
+    val size: LogicalSize
+)
 
 /** A physical pixel position; subpixel coordinates are preserved. */
-public struct PhysicalPosition(val x: Double, val y: Double)
+public struct PhysicalPosition(
+    /** Horizontal position in physical pixels. */
+    val x: Double,
+    /** Vertical position in physical pixels. */
+    val y: Double
+)
 
 /** A drawable allocation size in pixels. */
-public struct PhysicalSize(val width: Int, val height: Int) {
+public struct PhysicalSize(
+    /** Width in physical pixels. */
+    val width: Int,
+    /** Height in physical pixels. */
+    val height: Int
+) {
     /** Whether both dimensions allow a render target. */
     public val isDrawable: Boolean get() = width > 0 && height > 0
-    /** Converts pixels using the scale belonging to the same window snapshot. */
+    /**
+     * Converts pixels using the scale belonging to the same window snapshot.
+     *
+     * @throws IllegalArgumentException If physical size is negative.
+     */
     public fun toLogical(scaleFactor: Double): LogicalSize {
         requireWindow(width >= 0 && height >= 0, "negative physical size")
         checkScale(scaleFactor)
@@ -31,19 +73,34 @@ public struct PhysicalSize(val width: Int, val height: Int) {
     }
 }
 
-/** A position in the display system's desktop coordinates, independent of window DPI. */
-public struct DesktopPosition(val x: Double, val y: Double)
-
-/** Desktop bounds in the display system's coordinate units. */
-public struct DesktopRect(val origin: DesktopPosition, val width: Double, val height: Double)
+/** Insets from the view edges in logical points. */
+public struct WindowInsets(
+    /** Top inset in logical units. */
+    val top: Double = 0.0,
+    /** Left inset in logical units. */
+    val left: Double = 0.0,
+    /** Bottom inset in logical units. */
+    val bottom: Double = 0.0,
+    /** Right inset in logical units. */
+    val right: Double = 0.0
+)
 
 /** One complete observed content geometry and backing-scale snapshot. */
 public struct WindowMetrics(
+    /** Dimensions or size preset for the logical. */
     val logicalSize: LogicalSize,
+    /** Backing allocation dimensions in physical pixels. */
     val physicalSize: PhysicalSize,
-    val scaleFactor: Double
+    /** Physical pixels per logical coordinate unit. */
+    val scaleFactor: Double,
+    /** Logical insets reserved by the platform around the content. */
+    val safeAreaInsets: WindowInsets = WindowInsets()
 ) {
-    /** Converts a point within this window using this snapshot's scale. */
+    /**
+     * Converts a point within this window using this snapshot's scale.
+     *
+     * @throws IllegalArgumentException If physical position cannot be represented.
+     */
     public fun toPhysical(position: LogicalPosition): PhysicalPosition {
         checkPosition(position)
         checkScale(scaleFactor)
@@ -51,7 +108,11 @@ public struct WindowMetrics(
         requireWindow(result.x.isFinite() && result.y.isFinite(), "physical position overflow")
         return result
     }
-    /** Converts a pixel point within this window back to logical coordinates. */
+    /**
+     * Converts a pixel point within this window back to logical coordinates.
+     *
+     * @throws IllegalArgumentException If physical position is not finite.
+     */
     public fun toLogical(position: PhysicalPosition): LogicalPosition {
         requireWindow(
             position.x.isFinite() && position.y.isFinite(),
@@ -63,8 +124,7 @@ public struct WindowMetrics(
 }
 
 internal fun requireWindow(condition: Boolean, message: String) {
-    if (!condition)
-        throw IllegalArgumentException(Some(message))
+    if (!condition) throw IllegalArgumentException(Some(message))
 }
 
 internal fun checkScale(scale: Double) {
@@ -91,8 +151,5 @@ private fun pixelExtent(value: Double, scale: Double): Int {
     val pixels = value * scale
     requireWindow(pixels.isFinite() && pixels <= 2147483647.0, "physical size overflow")
     val floor = pixels.toInt()
-    return if (floor.toDouble() < pixels)
-        floor + 1
-    else
-        floor
+    return if (floor.toDouble() < pixels) floor + 1 else floor
 }

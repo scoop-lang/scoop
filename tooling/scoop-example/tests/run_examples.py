@@ -3,7 +3,9 @@
 import argparse
 import json
 import os
+import platform
 import subprocess
+import sys
 from pathlib import Path
 
 from process_examples import (
@@ -19,7 +21,7 @@ EXPECTED = {
     "start/hello": "Hello, Scoop!\n",
     "start/single-file": '{"name":"Ada","scores":[7,9]}\nAda: 9\nno note\n',
     "start/cone": "Hello, Ada!\nHello, Lin!\n",
-    "language/overview": "point=(3, 4)\npoint missing\nAda\nguest\n3\n",
+    "language/overview": "point=(3, 4)\nx=3\npoint missing\nAda\nguest\n3\n",
     "language/option": "Hello, Ada!\nHello, guest!\n3\n84\npresent, scalars=0\nfallback\n",
     "language/struct": "original=(3, 4)\nmoved=(8, 4)\ntrue\n",
     "language/enum": "Found: Ada\nNo matching name\n",
@@ -34,13 +36,15 @@ EXPECTED = {
         "version=1.2.3\nHello, Scoop!\nbytes=14, first=72\n"
         "file=banner.txt\nfile=docs/help.txt\nhelp bytes=12\nprivate bytes=0\n"
     ),
+    "language/swift-bridge": "true\ntrue\n",
     "language/imports": (
         "Hello, Ada!\nGood day, Ada.\nHello, Lin!\nGood day, Lin.\nHello, Lin!\nGood day, Grace.\n"
     ),
-    "text/strings": "Hello, Ada!\n${name}\nscalars=2, bytes=4\nA|中|\n",
+    "text/strings": "Hello, Ada!\n${name}\nscalars=2, bytes=4\nA|中|\nabcdefghijklmnopqrstuvwxyz\n",
     "collections/list": "snapshot: Ada\nsnapshot: Lin\ncurrent first: Grace\nsizes=2,3\n",
     "collections/map": "red=2\nblue=1\nmissing=0\n",
     "io/resources": "stop writing\nclosed=true\nsaved before failure\ntemporary directory removed\n",
+    "io/unix-files": "true\ntrue\ntrue\n",
     "io/files": "Hello, Scoop!\nSecond line\nbytes=26\nnotes.txt\n",
     "json/typed": '{"name":"Ada","scores":[7,9]}\nAda: 9\nno note\n',
     "async/tasks": "42\nCancelled task cleaned up\n",
@@ -53,6 +57,8 @@ EXPECTED = {
     "terminal/output": "Scoop text report\nbytes=18, scalars=7, graphemes=4\n",
     "apps/file-report": "lines=2, scalars=4, utf8Bytes=6\n",
     "ui/state": None,
+    "ui/atlas": "0 ms -> 0\n80 ms -> 1\n200 ms -> 1\n240 ms -> 2\n320 ms -> 0\n",
+    "audio/battle-city": "Battle City: two shots, two blasts, 122880 music frames consumed.\n",
 }
 
 
@@ -169,7 +175,7 @@ def validate(topic, command, work, environment):
             directory = directory / "app"
             run(command + ["test", "--release", "."], directory, environment, logs / "test.log")
             source = "."
-        elif id in ("start/cone", "language/imports"):
+        elif id in ("start/cone", "language/imports", "language/swift-bridge"):
             source = "."
         else:
             source = topic["files"][0]["path"]
@@ -211,7 +217,23 @@ def main():
         assert set(args.topics) <= set(ids), "Unknown topic selection"
         ids = args.topics
     failures = []
+    skipped = 0
     for id in ids:
+        if id == "io/unix-files" and sys.platform not in {"linux", "darwin"}:
+            print(f"SKIP {id}: requires macOS or Linux", flush=True)
+            skipped += 1
+            continue
+        if id == "language/swift-bridge" and sys.platform != "darwin":
+            print(f"SKIP {id}: requires macOS and Swift", flush=True)
+            skipped += 1
+            continue
+        if id == "audio/battle-city" and not (
+            sys.platform in {"darwin", "win32"}
+            or (sys.platform == "linux" and platform.libc_ver()[0] == "glibc")
+        ):
+            print(f"SKIP {id}: requires macOS, GNU/Linux or Windows audio output", flush=True)
+            skipped += 1
+            continue
         try:
             topic = json.loads(
                 run(
@@ -226,7 +248,9 @@ def main():
         except (AssertionError, OSError, subprocess.SubprocessError) as error:
             failures.append(id)
             print(f"FAIL {id}: {error}", flush=True)
-    print(f"{len(ids) - len(failures)}/{len(ids)} topics passed; logs: {work / 'logs'}")
+    print(
+        f"{len(ids) - len(failures) - skipped}/{len(ids) - skipped} topics passed; {skipped} skipped; logs: {work / 'logs'}"
+    )
     return 1 if failures else 0
 
 

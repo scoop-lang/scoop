@@ -8,6 +8,7 @@ use clap::{Parser, Subcommand, ValueEnum};
 
 mod check;
 mod child_protocol;
+mod dumps;
 mod profile_summary;
 
 // Only Rust allocations use this allocator; LLVM owns its native allocations.
@@ -44,6 +45,8 @@ enum Command {
 
 #[derive(clap::Args)]
 struct BuildArgs {
+    #[command(flatten)]
+    deployment: scoop_toolchain::AppleDeploymentOptions,
     /// One `.scoop` file; use `scoop build` for Cone projects.
     input: PathBuf,
     /// Direct dependency artifact; may be repeated.
@@ -90,9 +93,12 @@ struct BuildArgs {
     /// Register a host source generator; may be repeated.
     #[arg(long = "generator", value_name = "NAME=PATH")]
     generators: Vec<std::ffi::OsString>,
-    /// Print pipeline stage dumps from this compilation to stdout.
+    /// Emit compiler observations, including generated source.
     #[arg(long, value_enum)]
     emit: Option<Emit>,
+    /// Save observations in this directory instead of printing them to stdout.
+    #[arg(long, requires = "emit")]
+    dump_dir: Option<PathBuf>,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -114,6 +120,7 @@ impl Profile {
 #[derive(Clone, Copy, ValueEnum)]
 enum Emit {
     Ast,
+    Generated,
     Hir,
     Mir,
     Optimizations,
@@ -123,112 +130,136 @@ enum Emit {
 }
 
 fn main() -> ExitCode {
-    let cli = Cli::parse();
+    run().unwrap_or_else(|error| {
+        // stderr may itself be the stream whose write failed.
+        let _ = writeln!(
+            io::stderr(),
+            "error[E2204]: cannot write scoopc output: {error}"
+        );
+        ExitCode::FAILURE
+    })
+}
+
+fn run() -> io::Result<ExitCode> {
+    let mut stderr = io::stderr();
+    let cli = match Cli::try_parse() {
+        Ok(cli) => cli,
+        Err(error) => {
+            if error.use_stderr() {
+                write!(stderr, "error[E2001]: {error}")?;
+                return Ok(ExitCode::from(2));
+            }
+            let mut stdout = io::stdout().lock();
+            write!(stdout, "{error}")?;
+            stdout.flush()?;
+            return Ok(ExitCode::SUCCESS);
+        }
+    };
     if let Err(error) = scoop_process::initialize() {
-        eprintln!("cannot initialize process signal handling: {error}");
-        return ExitCode::FAILURE;
+        writeln!(
+            stderr,
+            "error[E2204]: cannot initialize process signal handling: {error}"
+        )?;
+        return Ok(ExitCode::FAILURE);
     }
     let result = match cli.command {
-        Command::Build(args) => {
-            let BuildArgs {
-                input,
-                direct_slibs,
-                support_slibs,
-                out_slib,
-                emit,
-                target,
-                sysroot,
-                cc,
-                cxx,
-                native_sysroot,
-                generators,
-                profile,
-                debug_info,
-                export_ir,
-                profile_use,
-                profile_use_required,
-                jobs,
-            } = *args;
-            build(
-                input,
-                direct_slibs,
-                support_slibs,
-                out_slib,
-                emit,
-                scoopc::DirectBuildOptions {
-                    optimization: profile.optimization(),
-                    export_ir,
-                    profile_use,
-                    profile_use_required,
-                    instrumentation: match profile {
-                        Profile::Profiling => scoop_profile::Instrumentation::Generate,
-                        Profile::Debug | Profile::Release => scoop_profile::Instrumentation::Off,
-                    },
-                    debug_info: debug_info.unwrap_or(match profile {
-                        Profile::Debug => scoop_lir::DebugInfoLevel::Full,
-                        Profile::Release => scoop_lir::DebugInfoLevel::None,
-                        Profile::Profiling => scoop_lir::DebugInfoLevel::LineTables,
-                    }),
-                    target,
-                    sysroot: sysroot.clone(),
-                    generators,
-                    c_toolchain: scoop_toolchain::CToolchainOptions {
-                        sysroot,
-                        compiler: cc,
-                        cxx_compiler: cxx,
-                        native_sysroot,
-                    },
-                },
-                jobs.unwrap_or_else(|| {
-                    std::thread::available_parallelism().unwrap_or(std::num::NonZeroUsize::MIN)
-                }),
-            )
-        }
-        Command::Check(args) => check::run(args),
-        Command::ProfileSummary(args) => profile_summary::run(args),
-        Command::MachineCapability => write_machine_capability(),
-        Command::ChildProtocol { version, jobs } => child_protocol::run(version, jobs),
+        Command::ProfileSummary(args) => Ok(profile_summary::run(args)),
+        Command::Build(args) => build(*args, &mut stderr),
+        Command::Check(args) => check::run(args, &mut stderr),
+        Command::MachineCapability => write_machine_capability(&mut stderr),
+        Command::ChildProtocol { version, jobs } => Ok(child_protocol::run(version, jobs)),
     };
     scoop_process::finish_interruption();
     result
 }
 
-fn write_machine_capability() -> ExitCode {
+fn write_machine_capability(stderr: &mut impl Write) -> io::Result<ExitCode> {
     let capability = match scoop_toolchain::paired_compiler_machine_capability() {
         Ok(capability) => capability,
         Err(error) => {
-            eprintln!("error: cannot construct scoopc machine capability: {error}");
-            return ExitCode::FAILURE;
+            writeln!(
+                stderr,
+                "error[ICE2501]: cannot construct scoopc machine capability: {error}"
+            )?;
+            return Ok(ExitCode::FAILURE);
         }
     };
     let frame = match scoop_protocol::encode_machine_capability_frame(&capability) {
         Ok(frame) => frame,
         Err(error) => {
-            eprintln!("error: cannot encode scoopc machine capability: {error}");
-            return ExitCode::FAILURE;
+            writeln!(
+                stderr,
+                "error[ICE2501]: cannot encode scoopc machine capability: {error}"
+            )?;
+            return Ok(ExitCode::FAILURE);
         }
     };
     let mut stdout = io::stdout().lock();
     if let Err(error) = stdout.write_all(&frame).and_then(|()| stdout.flush()) {
-        eprintln!("error: cannot write scoopc machine capability: {error}");
-        return ExitCode::FAILURE;
+        writeln!(
+            stderr,
+            "error[E2204]: cannot write scoopc machine capability: {error}"
+        )?;
+        return Ok(ExitCode::FAILURE);
     }
-    ExitCode::SUCCESS
+    Ok(ExitCode::SUCCESS)
 }
 
-fn build(
-    input: PathBuf,
-    direct_slibs: Vec<PathBuf>,
-    support_slibs: Vec<PathBuf>,
-    out_slib: PathBuf,
-    emit: Option<Emit>,
-    options: scoopc::DirectBuildOptions,
-    jobs: std::num::NonZeroUsize,
-) -> ExitCode {
+fn build(args: BuildArgs, stderr: &mut impl Write) -> io::Result<ExitCode> {
+    let BuildArgs {
+        deployment,
+        input,
+        direct_slibs,
+        support_slibs,
+        out_slib,
+        emit,
+        dump_dir,
+        target,
+        sysroot,
+        cc,
+        cxx,
+        native_sysroot,
+        generators,
+        profile,
+        debug_info,
+        export_ir,
+        profile_use,
+        profile_use_required,
+        jobs,
+    } = args;
+    let options = scoopc::DirectBuildOptions {
+        optimization: profile.optimization(),
+        export_ir,
+        profile_use,
+        profile_use_required,
+        instrumentation: match profile {
+            Profile::Profiling => scoop_profile::Instrumentation::Generate,
+            Profile::Debug | Profile::Release => scoop_profile::Instrumentation::Off,
+        },
+        debug_info: debug_info.unwrap_or(match profile {
+            Profile::Debug => scoop_lir::DebugInfoLevel::Full,
+            Profile::Release => scoop_lir::DebugInfoLevel::None,
+            Profile::Profiling => scoop_lir::DebugInfoLevel::LineTables,
+        }),
+        target,
+        sysroot: sysroot.clone(),
+        generators,
+        c_toolchain: scoop_toolchain::CToolchainOptions {
+            sysroot,
+            compiler: cc,
+            deployment,
+            cxx_compiler: cxx,
+            native_sysroot,
+        },
+    };
+    let jobs = jobs.unwrap_or_else(|| {
+        std::thread::available_parallelism().unwrap_or(std::num::NonZeroUsize::MIN)
+    });
     let emit = match emit {
         None => scoopc::StageDumpPolicy::None,
         Some(emit) => scoopc::StageDumpPolicy::Stages(match emit {
             Emit::Ast => scoop_protocol::StageDumpSet::one(scoopc::StageDumpKind::Ast),
+            Emit::Generated => scoop_protocol::StageDumpSet::one(scoopc::StageDumpKind::Generated),
             Emit::Hir => scoop_protocol::StageDumpSet::one(scoopc::StageDumpKind::Hir),
             Emit::Mir => scoop_protocol::StageDumpSet::one(scoopc::StageDumpKind::Mir),
             Emit::Optimizations => {
@@ -250,33 +281,135 @@ fn build(
     ) {
         Ok(request) => request.with_jobs(jobs),
         Err(error) => {
-            eprintln!("error: {error}");
-            return ExitCode::FAILURE;
+            writeln!(stderr, "error[{}]: {error}", error.code())?;
+            print_notes(stderr, &error.notes(), 1)?;
+            return Ok(ExitCode::FAILURE);
         }
     };
     match request.build_and_publish() {
         Ok(success) => {
             if !success.warnings().is_empty() {
-                eprintln!("{}", success.warnings().render_human());
+                writeln!(stderr, "{}", success.warnings().render_human())?;
             }
-            for dump in success.emitted_dumps() {
-                println!("{}", dump.text());
+            if let Some(directory) = dump_dir {
+                if let Err(error) = dumps::write_files(&directory, success.emitted_dumps()) {
+                    writeln!(
+                        stderr,
+                        "error[E2204]: cannot write compiler observations to {}: {error}",
+                        directory.display()
+                    )?;
+                    return Ok(ExitCode::FAILURE);
+                }
+            } else {
+                let mut stdout = io::stdout().lock();
+                for dump in success.emitted_dumps() {
+                    writeln!(stdout, "{}", dump.text())?;
+                }
+                stdout.flush()?;
             }
-            ExitCode::SUCCESS
+            Ok(ExitCode::SUCCESS)
         }
         Err(error) => {
-            if let Some(warnings) = error.warnings().filter(|warnings| !warnings.is_empty()) {
-                eprintln!("{}", warnings.render_human());
-            }
-            eprintln!("error: {error}");
-            ExitCode::FAILURE
+            print_compilation_error(stderr, &error)?;
+            Ok(ExitCode::FAILURE)
         }
     }
+}
+
+fn print_compilation_error(
+    stderr: &mut impl Write,
+    error: &scoopc::SingleConeProductionError,
+) -> io::Result<()> {
+    if let Some(warnings) = error.warnings().filter(|warnings| !warnings.is_empty()) {
+        writeln!(stderr, "{}", warnings.render_human())?;
+    }
+    if let scoopc::SingleConeProductionError::Preflight(
+        scoopc::SingleConePreflightError::SingleFile(input),
+    ) = error
+        && let scoop_manifest::SingleFileInputErrorKind::Header {
+            error: header,
+            text,
+        } = input.kind()
+        && let (Ok(start), Ok(end)) = (
+            u32::try_from(header.span.start),
+            u32::try_from(header.span.end),
+        )
+    {
+        let diagnostic = scoop_source::Diagnostic::at(
+            input.code(),
+            scoop_source::Span::new(start, end),
+            &header.message,
+        );
+        return writeln!(
+            stderr,
+            "{}",
+            diagnostic.render_with_source(&input.path().to_string_lossy(), text)
+        );
+    }
+    writeln!(stderr, "error[{}]: {error}", error.code())?;
+    print_notes(stderr, &error.notes(), 1)
+}
+
+fn print_notes(
+    stderr: &mut impl Write,
+    notes: &[scoop_source::SourceDiagnosticNote],
+    depth: usize,
+) -> io::Result<()> {
+    for note in notes {
+        writeln!(
+            stderr,
+            "{}{}[{}]: {}",
+            "  ".repeat(depth),
+            note.code.role().as_str(),
+            note.code,
+            note.message
+        )?;
+        print_notes(stderr, &note.notes, depth + 1)?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn generated_observations_can_be_printed_or_saved() {
+        for directory in [false, true] {
+            let mut args = vec![
+                "scoopc",
+                "build",
+                "main.scoop",
+                "--out-slib",
+                "main.slib",
+                "--emit",
+                "generated",
+            ];
+            if directory {
+                args.extend(["--dump-dir", "observations"]);
+            }
+            let Command::Build(args) = Cli::try_parse_from(args).unwrap().command else {
+                panic!("expected build command");
+            };
+            assert!(matches!(args.emit, Some(Emit::Generated)));
+            assert_eq!(
+                args.dump_dir,
+                directory.then(|| PathBuf::from("observations"))
+            );
+        }
+        assert!(
+            Cli::try_parse_from([
+                "scoopc",
+                "build",
+                "main.scoop",
+                "--out-slib",
+                "main.slib",
+                "--dump-dir",
+                "observations",
+            ])
+            .is_err()
+        );
+    }
 
     #[test]
     fn formal_build_arguments_are_accepted() {

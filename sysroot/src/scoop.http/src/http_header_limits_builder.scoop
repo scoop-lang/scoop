@@ -1,5 +1,10 @@
 package scoop.http
 
+/**
+ * Copies these values, applies configure, and returns the result.
+ *
+ * @throws Throwable If configure throws.
+ */
 public fun HttpHeaderLimits.copy(
     configure: HttpHeaderLimitsBuilder.() -> Unit = {}
 ): HttpHeaderLimits {
@@ -11,9 +16,13 @@ public fun HttpHeaderLimits.copy(
     return builder.snapshot()
 }
 
+/** Mutable settings used to create or copy [HttpHeaderLimits]. */
 public class HttpHeaderLimitsBuilder internal constructor() {
+    /** Maximum total header bytes accepted by the parser. */
     public var maxBytes: Long = 65536L
+    /** Maximum bytes accepted for one header or multipart field. */
     public var maxFieldBytes: Long = 16384L
+    /** Maximum number of header or multipart fields. */
     public var maxFields: Long = 100L
     internal fun snapshot(): HttpHeaderLimits = HttpHeaderLimits(maxBytes, maxFieldBytes, maxFields)
 }

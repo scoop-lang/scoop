@@ -1,0 +1,26 @@
+schema = 1
+[cone]
+group = "dev.example"
+name = "swift-system-bridge"
+version = "0.1.0"
+kind = "executable"
+
+[[native.swift]]
+package = "native"
+product = "SystemBridge"
+linkage = "static"
+when = { os = ["darwin", "ios"] }
+
+[[native.libraries]]
+name = "CoreText"
+kind = "framework"
+when = { os = ["darwin", "ios"] }
+
+[[native.libraries]]
+name = "CoreFoundation"
+kind = "framework"
+when = { os = ["darwin", "ios"] }
+
+[tool.bundle]
+schema = 1
+identifier = "dev.example.swift-system-bridge"

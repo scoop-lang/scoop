@@ -17,7 +17,7 @@ public class HttpLocation private constructor(
      */
     public val originalValue: Array<Byte>?
 ) {
-    public constructor(reference: Url): this(reference, None) {}
+    public constructor(reference: Url) : this(reference, None) {}
 
     /**
      * Resolves against the base URL, inheriting its fragment when the Location reference omits
@@ -46,11 +46,13 @@ public class HttpLocation private constructor(
     public companion object {
         /**
          * Reads the Location field, returning None when absent and rejecting duplicates.
+         *
+         * @throws scoop.http.HttpFieldParseException If the field value does not match the requested
+         *   HTTP field syntax.
          */
         public fun parseFields(fields: List<HttpField>): HttpLocation? {
             val values = fields.findAll("Location".toByteArray())
-            if (values.size == 0L)
-                return None
+            if (values.size == 0L) return None
             if (values.size > 1L)
                 throw HttpFieldParseException("Location", 0L, "Location must occur once")
             return Some(parse(values[0L].value))
@@ -58,6 +60,9 @@ public class HttpLocation private constructor(
 
         /**
          * Parses the complete field value, throwing HttpFieldParseException for malformed syntax.
+         *
+         * @throws scoop.http.HttpFieldParseException If the field value does not match the requested
+         *   HTTP field syntax.
          */
         public fun parse(value: List<Byte>): HttpLocation {
             val reader = HttpFieldReader("Location", value)
@@ -70,26 +75,27 @@ public class HttpLocation private constructor(
                     (reader.bytes[end - 1L] == 32.toByte() || reader.bytes[end - 1L] == 9.toByte())
             )
                 end -= 1L
-            for (index in start ..< end) {
+            for (index in start..<end) {
                 if (reader.bytes[index].toUByte().toInt() >= 128)
                     reader.failAt(index, "Location requires URI ASCII")
             }
-            val reference =
-                try {
-                    Url.parse(String.fromUtf8(reader.slice(start, end)))
-                }
-                catch (error: UrlParseException) {
-                    throw HttpFieldParseException(
-                        "Location",
-                        start + (error.offset ?: 0L),
-                        error.detail,
-                        Some(error)
-                    )
-                }
+            val reference = try {
+                Url.parse(String.fromUtf8(reader.slice(start, end)))
+            } catch (error: UrlParseException) {
+                throw HttpFieldParseException(
+                    "Location",
+                    start + (error.offset ?: 0L),
+                    error.detail,
+                    Some(error)
+                )
+            }
             return HttpLocation(reference, Some(reader.bytes))
         }
         /**
          * Parses the complete field value, throwing HttpFieldParseException for malformed syntax.
+         *
+         * @throws scoop.http.HttpFieldParseException If the value does not match this HTTP field's
+         *   syntax.
          */
         public fun parse(value: String): HttpLocation = parse(value.toByteArray())
         /**
@@ -99,8 +105,7 @@ public class HttpLocation private constructor(
         public fun parseOrNone(value: List<Byte>): HttpLocation? {
             try {
                 return Some(parse(value))
-            }
-            catch (_: HttpFieldParseException) {
+            } catch (_: HttpFieldParseException) {
                 return None
             }
         }

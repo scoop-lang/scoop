@@ -7,6 +7,7 @@ impl FunctionLowerer<'_> {
         &mut self,
         id: mir::ExternFunctionId,
         arguments: &[mir::Expr],
+        result_slot: Option<lir::LocalId>,
     ) -> StorageResult<lir::Value> {
         let extern_ = &self.module.extern_functions[id];
         let parameter_types = extern_.params.clone();
@@ -18,7 +19,7 @@ impl FunctionLowerer<'_> {
             .collect::<StorageResult<Vec<_>>>()?;
         match self.extern_function_refs[&id] {
             LoweredExternFunctionRef::C(function) => {
-                self.lower_c_call(function, &parameter_types, &result, args)
+                self.lower_c_call(function, &parameter_types, &result, args, result_slot)
             }
             LoweredExternFunctionRef::Scoop(function) => {
                 let destination = NativeCallDestination::Borrowed(
@@ -30,7 +31,7 @@ impl FunctionLowerer<'_> {
                         unreachable!("Scoop extern reference names a Scoop declaration")
                     }
                 };
-                self.emit_native_call_with_signature(destination, &signature, args)
+                self.emit_native_call_with_signature(destination, &signature, args, result_slot)
             }
         }
     }

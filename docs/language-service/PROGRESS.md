@@ -14,7 +14,7 @@
 | D：编辑态语义 | 复用原声明、签名、名称、类型、重载及 effect 规则；独立错误隔离、正文与恢复输入查询、hover、定义／类型定义、receiver 成员补全、完整／半成品调用签名帮助、M60 文档；覆盖访问器、默认值、构造初始化、运行时初始化、常量与静态值 |
 | E：索引与编辑 | 工作区符号、真实引用及类型／成员实现索引；构造器、类型／透明别名、精确 import、显式 alias、重导出和运算符的实际来源；prepareRename／rename 的多文件版本与绑定冲突检查；固定缺失标点的 quickfix／resolve；按实测热点优化正文定位和成员候选计算 |
 
-M47 使用固定编译视图，LSP 使用可更新的输入宿主。它们共用事实与算法，协议和会话生命周期分别适配。M47 的 codec 迁移仍按[原设计](../milestone47/DESIGN.md)单独推进。
+M47 使用固定编译视图，LSP 使用可更新的输入宿主。它们共用事实与算法，协议和会话生命周期分别适配。M47 的 codec 迁移仍按[原设计](https://github.com/scoop-lang/scoop/blob/aa937c52e02120837e78c9a0c8b9572fd318e3a1/docs/milestone47/DESIGN.md)单独推进。
 
 ## 正确性覆盖
 
@@ -49,9 +49,41 @@ CLI 首轮的 25 项失败分别来自压缩 manifest 首项名称、artifact su
 
 语法仍整文件重解析，未变化文件直接复用；受影响 Cone 的语义和引用索引保守失效。没有局部重解析或正文级增量类型检查，大项目首次打开和引用索引仍有完整前端分析成本。
 
-rename 当前要求所选项目的必要源码及语义分析完整；存在不可证明的引用或绑定时明确拒绝，缺少源码的位置不猜测。code action 仅修复已确定的缺失固定标点。semanticTokens、inlayHint、格式化和 call／type hierarchy 属于后续能力，服务器没有声明它们已实现。
+rename 要求所选项目的必要源码及语义分析完整。存在不可证明的引用或绑定时明确拒绝。code action 提供固定标点、导入修复和[已交付的重构动作](NAVIGATION-AND-REFACTORING.md#当前能力)。semanticTokens、inlayHint 和格式化仍待实现。
 
 启动与编辑器配置见[服务器说明](../../compiler/lsp/README.md)。
+
+## 导航与重构扩展
+
+首批已接入从覆写方法或属性转到上级声明，以及从完整表达式提取局部 `val`。macOS 定向 Rust、VS Code Extension Host 及三项正式 release LSP fixture 通过。fixture 覆盖上级关系、上下文定型、版本化编辑和过期动作。 [实施方案](NAVIGATION-AND-REFACTORING.md)
+
+第二批接入按直接声明边展开的类型层级，以及提取局部函数。macOS 定向 Rust、VS Code Extension Host 和三项 release LSP fixture 均通过。源码依赖、别名、接口菱形、过期层级项、局部捕获和默认实参的源码位置均有协议覆盖。对应用提取编辑前后的程序分别执行 release 构建和运行，实参求值顺序和短路行为一致。 [实施方案](NAVIGATION-AND-REFACTORING.md)
+
+第三批接入普通源码函数和方法的调用层级。覆盖跨 Cone 重载、递归、局部函数、调用位置合并和编辑后刷新。macOS release Clippy、三项正式 LSP fixture 和 VS Code Extension Host 通过。
+
+第三批重构接入局部内联、引入透明类型别名和文件私有函数安全删除。正式 LSP fixture 应用版本化编辑，并检查可变绑定、泛型参数、默认表达式引用和阻塞位置。VS Code Extension Host 执行阻塞用法的跳转命令。macOS Clippy、Ruff、TypeScript 检查、三项 release LSP fixture 和扩展宿主验收通过。
+
+后续导航接入成员层级、文件内用法高亮、Test 配置的实际引用以及控制流目标跳转。macOS Clippy、Ruff、TypeScript 检查、三项 release LSP fixture 和 VS Code Extension Host 通过。fixture 覆盖直接抽象覆写、同名遮蔽、配置切换与有标签的循环和返回。
+
+整理导入、同 Cone 同 package 的顶层函数移动及文件私有函数参数换序已接入。macOS Clippy、Ruff、TypeScript 检查、三项 release LSP fixture 和 VS Code Extension Host 通过。实际应用换序编辑前后分别以 release 编译并运行，显式实参与省略参数的默认表达式求值顺序一致。
+
+常量、计算属性和默认参数提取已接入。macOS Clippy、Ruff 和三项 release LSP fixture 通过。用例应用版本化编辑，并覆盖常量折叠、访问实例状态、方法局部变量与有副作用的表达式。
+
+单处函数内联已接入。macOS Clippy、Ruff 和定向 stdio 检查通过。用例覆盖命名实参和依赖早期形参的默认值、末尾返回、短路、提前返回及局部遮蔽。实际应用编辑前后的程序均以 release 编译并运行，输出一致。
+
+提取接口、提取父类及成员上下移已接入。macOS Clippy、Ruff 和定向 stdio 检查通过。应用编辑后核对接口实现与成员位置，实际运行验证接口分派、继承方法和构造调用。依赖原类状态或仍被父类静态类型引用的成员没有可用移动动作。
+
+调用层级已接入构造器、默认表达式、访问器、运算符和可定位的函数值调用。macOS Clippy、Ruff 与定向 stdio 检查通过，覆盖主次构造、委托、getter／setter、运算符 token、直接调用函数引用和动态函数值绑定。
+
+整理导入已覆盖星号和块级导入。macOS Clippy、Ruff 与定向 stdio 检查通过，验证使用中的星号导入和局部别名保留，公开重导出保持可见。
+
+签名编辑已接入新增带默认值的形参、删除未使用形参及设置或清除默认值。macOS Clippy、Ruff、VS Code 扩展构建与 TypeScript 检查、定向 stdio 检查通过。用例覆盖位置和命名实参、函数引用签名、使用中形参及省略实参的约束。
+
+同文件重写链和直接调用的函数引用可联动换序。macOS Clippy、Ruff、TypeScript 检查与定向 stdio 用例通过。实际应用编辑后，release 程序的接口调用、子类调用和原函数引用调用结果与编辑前一致。
+
+顶层函数移动已覆盖跨 package 和已有依赖关系内的跨 Cone 移动。定向 stdio 用例验证别名、公开重导出、命名实参及无法保留依赖的情况。实际应用编辑前后的多 Cone 程序均以 release 编译并运行，输出一致。
+
+最终 macOS ARM64 回归中，`scoop-analysis`、`scoop-hir-lower` 和 `scoop-lsp` 共通过 2,202 项 Rust 测试。三项正式 release LSP fixture、24 项 VS Code 扩展单元测试和实际 Extension Host 测试通过。fixture runner 规则测试通过 80 项，跳过 4 项平台相关用例。
 
 ## 合并 origin/main
 

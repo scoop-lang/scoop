@@ -167,7 +167,7 @@ fn bounded_inner_keeps_original_poll_and_generates_owned_counter() {
 }
 
 #[test]
-fn short_loop_nongc_nonunit_step_and_branching_body_keep_polls() {
+fn short_loop_nongc_zero_step_and_branching_latch_keep_polls() {
     for variant in 0..4 {
         let (mut module, id) = sample(hir::IntegerKind::SIGNED_32, false);
         let function = &mut module.functions[id];
@@ -193,11 +193,12 @@ fn short_loop_nongc_nonunit_step_and_branching_body_keep_polls() {
             1 => function.gc_effect = mir::GcEffect::NoGc,
             2 => mir::visit_block_exprs_mut(&mut function.body.blocks[inner], &mut |expr| {
                 if matches!(expr.kind, mir::ExprKind::IntegerLiteral(_)) {
-                    *expr = mir::Expr::integer(mir::MirIntegerConstant::Signed32(2));
+                    *expr = mir::Expr::integer(mir::MirIntegerConstant::Signed32(0));
                 }
             }),
             _ => {
                 function.body.blocks[inner].terminator = mir::Terminator::Branch {
+                    weights: None,
                     cond: mir::Expr::new(mir::Type::Boolean, mir::ExprKind::BoolLiteral(true)),
                     then_block: header,
                     else_block: header,

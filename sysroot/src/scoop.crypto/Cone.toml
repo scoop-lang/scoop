@@ -26,7 +26,7 @@ kind = "static"
 
 [[native.libraries]]
 name = "pthread"
-when = {os = ["darwin", "linux"]}
+when = {os = ["darwin", "linux", "hmos"]}
 
 [[native.libraries]]
 name = "ws2_32"
@@ -83,3 +83,7 @@ path = "native/jws.c"
 
 [[native.sources]]
 path = "native/jwk.c"
+
+[[test-cones]]
+name = "consumer"
+path = "consumer-tests"

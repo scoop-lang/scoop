@@ -1,6 +1,6 @@
 use super::*;
 use scoop_process::CommandExt;
-use scoop_toolchain::LinkMode;
+use scoop_toolchain::{LinkMode, LinuxFinalLinkProfile};
 use scoop_wire::sha256;
 
 pub(super) fn find(
@@ -10,7 +10,8 @@ pub(super) fn find(
 ) -> Result<LibraryResolution, LinkError> {
     match profile {
         ValidatedFinalLinkProfile::Darwin(_) => darwin(key, profile, observed),
-        ValidatedFinalLinkProfile::Linux(linux) => linux_library(key, profile, linux.mode()),
+        ValidatedFinalLinkProfile::Linux(linux) => linux_library(key, profile, linux),
+        ValidatedFinalLinkProfile::Hmos(hmos) => hmos_library(key, profile, hmos, observed),
         ValidatedFinalLinkProfile::Windows(windows) => {
             super::windows::system(key, profile, windows, observed)
         }
@@ -22,7 +23,10 @@ fn darwin(
     profile: &ValidatedFinalLinkProfile,
     observed: &mut Vec<PathBuf>,
 ) -> Result<LibraryResolution, LinkError> {
-    let sdk = profile.startup_toolchain().sdk_root().map_err(error)?;
+    let sdk = profile
+        .startup_toolchain()
+        .sdk_root()
+        .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2201, cause))?;
     let name = key.library().as_str();
     let library = sdk.join("usr/lib");
     let framework = sdk
@@ -49,7 +53,7 @@ fn darwin(
         library.join(format!("lib{name}.a")),
         NativeFileKind::Archive,
     );
-    let candidates: Vec<_> = match key.kind() {
+    let mut candidates: Vec<_> = match key.kind() {
         NativeLibraryKind::TargetDefault => dynamic
             .into_iter()
             .chain([archive])
@@ -59,15 +63,31 @@ fn darwin(
         NativeLibraryKind::StaticArchive => vec![archive],
         NativeLibraryKind::Framework => frameworks.into(),
     };
+    if name.starts_with("swift") && key.kind() != NativeLibraryKind::Framework {
+        let swift = sdk.join("usr/lib/swift");
+        if key.kind() != NativeLibraryKind::StaticArchive {
+            candidates.push((
+                swift.join(format!("lib{name}.tbd")),
+                NativeFileKind::TextStub,
+            ));
+            candidates.push((
+                swift.join(format!("lib{name}.dylib")),
+                NativeFileKind::Dylib,
+            ));
+        }
+        if key.kind() != NativeLibraryKind::Dynamic {
+            candidates.push((swift.join(format!("lib{name}.a")), NativeFileKind::Archive));
+        }
+    }
     for (path, kind) in candidates {
         observed.push(path.clone());
         match std::fs::symlink_metadata(&path) {
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => continue,
             Err(err) => {
-                return Err(error(format!(
-                    "system native candidate {}: {err}",
-                    path.display()
-                )));
+                return Err(error(
+                    scoop_source::DiagnosticCode::E2201,
+                    format!("system native candidate {}: {err}", path.display()),
+                ));
             }
             Ok(_) => {}
         }
@@ -77,19 +97,36 @@ fn darwin(
             system_alias: false,
         });
     }
+    if name.starts_with("swift") && key.kind() != NativeLibraryKind::Framework {
+        let ValidatedFinalLinkProfile::Darwin(darwin) = profile else {
+            unreachable!()
+        };
+        // Compatibility archives are toolchain inputs, not SDK system stubs.
+        for root in darwin.swift_library_roots()? {
+            if let Some(file) = super::explicit::find(key, &[root], profile, observed)? {
+                return Ok(LibraryResolution {
+                    files: vec![file],
+                    scripts: Vec::new(),
+                    system_alias: false,
+                });
+            }
+        }
+    }
     Err(missing(key, profile))
 }
 
 fn linux_library(
     key: &NativeLinkRequirementKey,
     profile: &ValidatedFinalLinkProfile,
-    mode: LinkMode,
+    linux: &LinuxFinalLinkProfile,
 ) -> Result<LibraryResolution, LinkError> {
-    let static_library = mode == LinkMode::Static || key.kind() == NativeLibraryKind::StaticArchive;
+    let elf = linux.elf_inputs();
+    let static_library =
+        elf.mode == LinkMode::Static || key.kind() == NativeLibraryKind::StaticArchive;
     let directory = tempfile::Builder::new()
         .prefix("scoop-system-library-")
         .tempdir()
-        .map_err(error)?;
+        .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
     let mut command = profile.startup_toolchain().driver_command();
     command
         .current_dir(directory.path())
@@ -110,22 +147,25 @@ fn linux_library(
             NativeLibraryKind::TargetDefault => format!("-l{name}"),
             NativeLibraryKind::Framework => {
                 return Err(error(
-                    "framework libraries are not supported by the Linux target",
+                    scoop_source::DiagnosticCode::E2301,
+                    "framework libraries require a Mach-O target",
                 ));
             }
         })
         .arg("-o")
         .arg(directory.path().join("lookup"));
-    let output = command.scoop_output().map_err(error)?;
+    let output = command
+        .scoop_output()
+        .map_err(|cause| error(scoop_source::DiagnosticCode::E2202, cause))?;
     if !output.status.success() {
         let diagnostic = String::from_utf8_lossy(&output.stderr);
         if diagnostic.contains("cannot find -l") {
             return Err(missing(key, profile));
         }
-        return Err(error(format!(
-            "system native library {name:?}: {}",
-            diagnostic.trim()
-        )));
+        return Err(error(
+            scoop_source::DiagnosticCode::E2308,
+            format!("system native library {name:?}: {}", diagnostic.trim()),
+        ));
     }
     let mut result = LibraryResolution {
         files: Vec::new(),
@@ -133,35 +173,40 @@ fn linux_library(
         system_alias: false,
     };
     let mut seen = std::collections::BTreeSet::new();
-    for line in String::from_utf8(output.stdout).map_err(error)?.lines() {
+    for line in String::from_utf8(output.stdout)
+        .map_err(|cause| error(scoop_source::DiagnosticCode::E2303, cause))?
+        .lines()
+    {
         let path = Path::new(line.trim());
         if !path.is_absolute() {
             continue;
         }
-        let path = path.canonicalize().map_err(error)?;
+        let path = path
+            .canonicalize()
+            .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
         if !seen.insert(path.clone()) {
             continue;
         }
-        let bytes = std::fs::read(&path).map_err(error)?;
+        let bytes = std::fs::read(&path)
+            .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
         let kind = if bytes.starts_with(b"!<arch>\n") {
             NativeFileKind::Archive
         } else if bytes.starts_with(b"\x7fELF") {
             if static_library {
-                return Err(error(format!(
-                    "static native library {name:?} resolved to a dynamic input"
-                )));
+                return Err(error(
+                    scoop_source::DiagnosticCode::E2305,
+                    format!("static native library {name:?} resolved to a dynamic input"),
+                ));
             }
             NativeFileKind::SharedObject
         } else {
-            std::str::from_utf8(&bytes).map_err(error)?;
+            std::str::from_utf8(&bytes)
+                .map_err(|cause| error(scoop_source::DiagnosticCode::E2305, cause))?;
             result.scripts.push((path, sha256(&bytes)));
             continue;
         };
         let file = super::read_bytes(path, bytes, kind, profile, true)?;
-        if scoop_target_data::definition(profile.target().id())
-            .expect("validated final-link target")
-            .native_environment
-            == scoop_target_data::NativeEnvironment::LinuxMusl
+        if !elf.compatibility_providers.is_empty()
             && file.bytes.as_ref() == b"!<arch>\n"
             && matches!(file.content, NativeContent::System)
         {
@@ -176,9 +221,51 @@ fn linux_library(
 }
 
 fn missing(key: &NativeLinkRequirementKey, profile: &ValidatedFinalLinkProfile) -> LinkError {
-    error(format!(
-        "missing native library {:?} for {}; no candidate in explicit roots or the selected target's system libraries",
-        key.library().as_str(),
-        profile.canonical_triple()
-    ))
+    error(
+        scoop_source::DiagnosticCode::E2302,
+        format!(
+            "missing native library {:?} for {}; no candidate in explicit roots or the selected target's system libraries",
+            key.library().as_str(),
+            profile.canonical_triple()
+        ),
+    )
+}
+
+fn hmos_library(
+    key: &NativeLinkRequirementKey,
+    profile: &ValidatedFinalLinkProfile,
+    hmos: &scoop_toolchain::HmosFinalLinkProfile,
+    observed: &mut Vec<PathBuf>,
+) -> Result<LibraryResolution, LinkError> {
+    let requested = key.library().as_str();
+    if key.kind() == NativeLibraryKind::Framework {
+        return Err(missing(key, profile));
+    }
+    let alias = key.kind() != NativeLibraryKind::StaticArchive
+        && matches!(requested, "m" | "pthread" | "dl" | "rt" | "util");
+    let name = if alias { "c" } else { requested };
+    let candidates = match key.kind() {
+        NativeLibraryKind::StaticArchive => vec![(format!("lib{name}.a"), NativeFileKind::Archive)],
+        NativeLibraryKind::Dynamic => vec![(format!("lib{name}.so"), NativeFileKind::SharedObject)],
+        NativeLibraryKind::TargetDefault => vec![
+            (format!("lib{name}.so"), NativeFileKind::SharedObject),
+            (format!("lib{name}.a"), NativeFileKind::Archive),
+        ],
+        NativeLibraryKind::Framework => unreachable!("framework rejected above"),
+    };
+    for (file, kind) in candidates {
+        let path = hmos.system_library_directory().join(file);
+        observed.push(path.clone());
+        if path
+            .try_exists()
+            .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?
+        {
+            return Ok(LibraryResolution {
+                files: vec![read(&path, kind, profile, true)?],
+                scripts: Vec::new(),
+                system_alias: alias,
+            });
+        }
+    }
+    Err(missing(key, profile))
 }

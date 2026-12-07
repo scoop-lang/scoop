@@ -101,10 +101,9 @@ pub(super) fn prepare_callable_strong_llvm_module<'ctx, D, C, I>(
     if !module.meta.profile_bodies.is_empty() {
         crate::profiling::lower_counters(&llvm, machine);
     }
-    crate::metadata_sections::place_immutable_metadata(&llvm, profile);
     statepoint::optimize(&llvm, machine, expected, profile)?;
     let has_unwind = prune_unused_personalities(&llvm);
-    let safepoints = statepoint::lower(&llvm, machine)?;
+    let safepoints = statepoint::lower(&llvm, machine, profile)?;
     runtime_metadata_v1::bind_callable_gc_map(context, &llvm, production, body, &safepoints)?;
     if profile.lir_target_profile().native_object_format() == scoop_lir::NativeObjectFormat::Coff64
     {
@@ -113,7 +112,9 @@ pub(super) fn prepare_callable_strong_llvm_module<'ctx, D, C, I>(
             machine,
             inkwell::passes::PassBuilderOptions::create(),
         )
-        .map_err(|error| CodegenError(format!("COFF declaration cleanup: {error}")))?;
+        .map_err(|error| {
+            CodegenError::backend(format!("COFF declaration cleanup: {error}"), error)
+        })?;
         crate::coff_llvm::prepare(&llvm, symbol_plans)?;
     }
     if profile.lir_target_profile().native_object_format() == scoop_lir::NativeObjectFormat::Elf64 {
@@ -122,7 +123,6 @@ pub(super) fn prepare_callable_strong_llvm_module<'ctx, D, C, I>(
             crate::profiling::associate_elf_callable_record(&llvm, function.symbol())?;
         }
     }
-    crate::metadata_sections::place_immutable_metadata(&llvm, profile);
     Ok(PreparedCallableModule {
         llvm,
         plan: CallableCodePlan {
@@ -139,7 +139,12 @@ pub(super) fn emit_object(
     machine
         .write_to_memory_buffer(llvm, FileType::Object)
         .map(|buffer| buffer.as_slice().to_vec())
-        .map_err(|error| CodegenError(format!("LLVM cannot emit a callable object: {error}")))
+        .map_err(|error| {
+            CodegenError::backend(
+                format!("LLVM cannot emit a callable object: {error}"),
+                error,
+            )
+        })
 }
 
 fn optimize_and_lower_module(
@@ -151,9 +156,8 @@ fn optimize_and_lower_module(
     if llvm.get_function("llvm.instrprof.increment").is_some() {
         crate::profiling::lower_counters(llvm, machine);
     }
-    crate::metadata_sections::place_immutable_metadata(llvm, profile);
     statepoint::optimize(llvm, machine, expected_safepoints, profile)?;
-    statepoint::lower(llvm, machine).map(|_| ())
+    statepoint::lower(llvm, machine, profile).map(|_| ())
 }
 
 /// Remove empty personality metadata after ordinary optimization deletes invokes.

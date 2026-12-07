@@ -9,7 +9,7 @@ impl Lowerer {
     #[cfg(test)]
     pub(crate) fn run_defined(
         self,
-        files: &[ast::SourceFile],
+        files: &[&ast::SourceFile],
     ) -> Result<(hir::Module, Vec<Diagnostic>), Vec<Diagnostic>> {
         let dependencies = hir::ImportedDependencySelectionPlan::empty(self.current_cone());
         let (module, warnings, _) = self
@@ -21,7 +21,7 @@ impl Lowerer {
 
     pub(crate) fn run_with_dependencies<C>(
         self,
-        files: &[ast::SourceFile],
+        files: &[&ast::SourceFile],
         world: &hir::ImportedSemanticWorld<'_>,
         generator: Option<&mut dyn hir::MethodBodyGenerator>,
         check: &impl Fn() -> Result<(), C>,
@@ -31,7 +31,7 @@ impl Lowerer {
 
     fn run<C>(
         mut self,
-        files: &[ast::SourceFile],
+        files: &[&ast::SourceFile],
         world: Option<&hir::ImportedSemanticWorld<'_>>,
         generator: Option<&mut dyn hir::MethodBodyGenerator>,
         check: &impl Fn() -> Result<(), C>,
@@ -78,7 +78,7 @@ impl Lowerer {
         if self.diagnostics.is_empty()
             && let Err(error) = self.prepare_coroutine_declarations()
         {
-            self.error(Span::new(0, 0), error);
+            self.error(scoop_source::DiagnosticCode::E1403, Span::new(0, 0), error);
         }
         let throwable_trace_bytes = self.diagnostics.is_empty().then(|| {
             let byte = self.integer_type(hir::IntegerKind::UNSIGNED_8);
@@ -89,7 +89,7 @@ impl Lowerer {
         if self.diagnostics.is_empty()
             && let Err(error) = self.prepare_type_info_dependencies()
         {
-            self.error(Span::new(0, 0), error);
+            self.error(scoop_source::DiagnosticCode::E1403, Span::new(0, 0), error);
         }
         self.complete_imported_generic_bodies();
         PhaseFailure::check(check)?;
@@ -113,11 +113,11 @@ impl Lowerer {
         }
 
         self.warnings.sort_by_key(|diagnostic| {
-            let span = diagnostic.span.unwrap_or(Span {
+            let span = diagnostic.span().unwrap_or(Span {
                 start: u32::MAX,
                 end: u32::MAX,
             });
-            (diagnostic.file, span.start, span.end)
+            (diagnostic.source().cloned(), span.start, span.end)
         });
         if !self.diagnostics.is_empty() {
             self.diagnostics.append(&mut self.warnings);
@@ -155,9 +155,7 @@ impl Lowerer {
             CoreLoweringAuthority::Imported(authority) => hir::CoreProtocols::Imported(authority),
         };
         let sources = self.diagnostic_source_identities();
-        let documentation = self
-            .finish_documentation(world, check)
-            .map_err(PhaseFailure::Cancelled)?;
+        let documentation = self.finish_documentation(world, check)?;
         PhaseFailure::check(check)?;
         self.finish(
             current_cone,

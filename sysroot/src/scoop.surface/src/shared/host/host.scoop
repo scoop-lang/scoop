@@ -7,64 +7,67 @@ import scoop.window.*
 public class SurfaceHost public constructor(
     private val onWindowError: (WindowId, Throwable) -> Unit = { _, error -> throw error },
     private val handler: (SurfaceHost, ActiveApplication, ApplicationEvent) -> Unit
-): ApplicationHandler, Closeable {
+) : ApplicationHandler, Closeable {
     private val thread = currentThreadId()
     private var closing = false
     private var callbackDepth = 0
     private var pendingRetirement = false
     private var proxy: ApplicationProxy? = None
-    private var active: ActiveApplication? = None
     private var renderer: RendererHost? = None
     private val windows = ArrayList<SurfaceWindow>()
+    /** Whether this resource has been closed. */
     public val isClosed: Boolean get() = closing && windows.size == 0L
-    public val isClosing: Boolean get() {
-        checkThread()
-        return closing
-    }
+    /**
+     * Whether the host has started closing its windows.
+     *
+     * @throws IllegalStateException If the caller is not the timeline or window's owning thread.
+     */
+    public val isClosing: Boolean
+        get() {
+            checkThread()
+            return closing
+        }
     internal val callbackActive: Boolean get() = callbackDepth != 0
     internal val acceptsShortcuts: Boolean get() = !closing
     internal var shortcutAction: HostInputAction? = None
-    internal fun frameCapabilities(): WindowFrameCapabilities = active!!.desktopCapabilities().frame
 
     /** Attaches one painter to an open window without replacing its input view. */
     public fun attach(window: Window, painter: (FrameContext) -> Unit): SurfaceWindow {
         return attach(window, PainterContent(painter))
     }
 
-    /** Takes ownership after the thread check, including on attachment failure. */
+    /**
+     * Takes ownership after the thread check, including on attachment failure.
+     *
+     * @throws IllegalStateException If the caller is not the timeline or window's owning thread.
+     */
     public fun attach(window: Window, content: SurfaceContent): SurfaceWindow {
         checkThread()
         var target: WindowRenderer? = None
         var attached: SurfaceWindow? = None
         var sharedFailure = false
         try {
-            if (
-                closing ||
-                    (
-                        window.state !=
-                            WindowState.Open &&
-                            window.state !=
-                            WindowState.PendingConfigure
-                    )
+            if (closing ||
+                (window.state != WindowState.Open && window.state != WindowState.PendingConfigure)
             )
                 throw IllegalStateException(Some("Surface host or window is not open"))
             when (find(window.id)) {
                 case Some(_) -> throw IllegalStateException(Some("window is already attached"))
                 case None -> {}
             }
-            val mailbox =
-                proxy ?: throw IllegalStateException(Some("attach requires a running Surface host"))
-            val device =
-                when (renderer) {
-                    case Some(val value) -> value
-                    case None -> {
-                        sharedFailure = true
-                        val value = createRendererHost()
-                        sharedFailure = false
-                        renderer = Some(value)
-                        value
-                    }
+            val mailbox = proxy ?:
+                throw IllegalStateException(Some("attach requires a running Surface host"))
+            val device = when (renderer) {
+                case Some(val value) -> value
+
+                case None -> {
+                    sharedFailure = true
+                    val value = createRendererHost()
+                    sharedFailure = false
+                    renderer = Some(value)
+                    value
                 }
+            }
             val created = device.create(window, mailbox)
             target = Some(created)
             val result = SurfaceWindow(this, window, content, created)
@@ -76,6 +79,7 @@ public class SurfaceHost public constructor(
             var failure: Throwable? = Some(error)
             when (attached) {
                 case Some(val value) -> failure = cleanupFailure(failure) { value.rollbackAttach() }
+
                 case None -> {
                     failure = cleanupFailure(failure) { content.close() }
                     when (target) {
@@ -85,20 +89,21 @@ public class SurfaceHost public constructor(
                 }
             }
             failure = cleanupFailure(failure) { releaseUnusedRenderer() }
-            if (sharedFailure)
-                failure = cleanupFailure(failure) { close() }
+            if (sharedFailure) failure = cleanupFailure(failure) { close() }
             throwFailure(failure)
             throw error
         }
     }
 
+    /**
+     * Routes the event through this control's handlers.
+     *
+     * @throws IllegalStateException If the caller is not the timeline or window's owning thread.
+     */
     public override fun onEvent(application: ActiveApplication, event: ApplicationEvent) {
         checkThread()
         when (proxy) {
-            case None -> {
-                proxy = Some(application.proxy());
-                active = Some(application)
-            }
+            case None -> proxy = Some(application.proxy())
             case Some(_) -> {}
         }
         callbackDepth += 1
@@ -111,10 +116,12 @@ public class SurfaceHost public constructor(
                         case None -> {}
                     }
                 }
+
                 case AboutToWait -> {
                     for (window in windows.toArray())
                         window.refresh()
                 }
+
                 case Exiting -> close()
                 else -> {}
             }
@@ -139,24 +146,20 @@ public class SurfaceHost public constructor(
         throwFailure(failure)
     }
     internal fun requestRetirement() {
-        if (callbackActive)
-            pendingRetirement = true
+        if (callbackActive) pendingRetirement = true
     }
     internal fun reportWindowError(id: WindowId, error: Throwable) {
-        if (closing)
-            throw error
+        if (closing) throw error
         try {
             onWindowError(id, error)
         } catch (reported: Throwable) {
-            val failure: Throwable? =
-                if (
-                    reported ===
-                        error ||
-                        (reported is ResourceUseException && reported.primaryFailure === error)
-                )
-                    Some(reported)
-                else
-                    Some(ResourceUseException(error, reported))
+            val failure: Throwable? = if (reported ===
+                error ||
+                (reported is ResourceUseException && reported.primaryFailure === error)
+            )
+                Some(reported)
+            else
+                Some(ResourceUseException(error, reported))
             throwFailure(cleanupFailure(failure) { close() })
         }
     }
@@ -166,8 +169,7 @@ public class SurfaceHost public constructor(
     }
     private fun find(id: WindowId): SurfaceWindow? {
         for (window in windows)
-            if (window.nativeWindow.id == id)
-                return Some(window)
+            if (window.nativeWindow.id == id) return Some(window)
         return None
     }
     internal fun detached(window: SurfaceWindow) {
@@ -182,22 +184,26 @@ public class SurfaceHost public constructor(
         releaseUnusedRenderer()
     }
     private fun releaseUnusedRenderer() {
-        if (windows.size != 0L)
-            return
+        if (windows.size != 0L) return
         when (renderer) {
             case Some(val value) -> {
                 renderer = None
                 try {
                     value.close()
                 } catch (error: Throwable) {
-                    if (closing)
-                        throw error
+                    if (closing) throw error
                     throwFailure(cleanupFailure(Some(error)) { close() })
                 }
             }
+
             case None -> {}
         }
     }
+    /**
+     * Releases this resource. Repeated calls after release have no effect.
+     *
+     * @throws IllegalStateException If the caller is not the timeline or window's owning thread.
+     */
     public override fun close() {
         checkThread()
         closing = true

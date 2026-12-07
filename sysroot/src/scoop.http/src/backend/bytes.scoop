@@ -1,0 +1,134 @@
+package scoop.http
+
+// Byte-only storage; callers serialize access and never store managed references here.
+internal class HttpByteStorage : Closeable {
+    internal var memory: Ptr<Byte>? = None
+    internal var capacity: Long = 0L
+    internal var size: Long = 0L
+
+    internal fun reserve(extra: Long) {
+        if (extra < 0L || extra > Long.MAX_VALUE - size) throw ArithmeticException()
+        val required = size + extra
+        if (required <= capacity) return
+        val grown = if (capacity == 0L)
+            64L
+        else if (capacity > Long.MAX_VALUE / 2L) Long.MAX_VALUE else capacity * 2L
+        val next = if (required > grown) required else grown
+        @Unsafe {
+            val(pointer, error) = httpMemoryResize(memory, next)
+            if (error != 0 || pointer == None)
+                throw IllegalStateException(Some("cannot allocate HTTP byte storage"))
+            memory = pointer
+            gcAdjustPressure(next - capacity)
+        }
+        capacity = next
+    }
+
+    internal fun clear() {
+        size = 0L
+    }
+
+    internal fun append(value: Byte) {
+        reserve(1L)
+        @Unsafe {
+            memory!!.store(size, value)
+        }
+        size += 1L
+    }
+
+    @Unsafe internal fun append(pointer: Ptr<Byte>, count: Long) {
+        reserve(count)
+        if (count != 0L) httpMemoryMove(memory!! + size, pointer, count)
+        size += count
+    }
+
+    internal fun append(bytes: Array<Byte>, offset: Long = 0L, count: Long = bytes.size - offset) {
+        if (offset < 0L || count < 0L || offset > bytes.size - count)
+            throw IndexOutOfBoundsException()
+        reserve(count)
+        if (count != 0L)
+            @Unsafe {
+                bytes
+                    .withDataPointer { pointer, _ ->
+                        @Unsafe {
+                            httpMemoryMove(memory!! + size, pointer + offset, count)
+                        }
+                    }
+            }
+        size += count
+    }
+
+    internal inline operator fun get(index: Long): Byte {
+        if (index < 0L || index >= size) throw IndexOutOfBoundsException()
+        @Unsafe {
+            return memory!!.load(index)
+        }
+    }
+
+    internal fun snapshot(offset: Long = 0L, count: Long = size - offset): Array<Byte> {
+        if (offset < 0L || count < 0L || offset > size - count) throw IndexOutOfBoundsException()
+        @Unsafe {
+            return httpCopyBytes(memory, offset, count)
+        }
+    }
+
+    internal fun compact(offset: Long) {
+        if (offset < 0L || offset > size) throw IndexOutOfBoundsException()
+        val remaining = size - offset
+        if (remaining != 0L)
+            @Unsafe {
+                httpMemoryMove(memory!!, memory!! + offset, remaining)
+            }
+        size = remaining
+    }
+
+    public override fun close() {
+        val pointer = memory
+        val bytes = capacity
+        memory = None;
+        capacity = 0L;
+        size = 0L
+        when (pointer) {
+            case Some(val value) ->
+                @Unsafe {
+                    httpMemoryFree(value);
+                    gcAdjustPressure(-bytes)
+                }
+            case None -> {}
+        }
+    }
+
+    release {
+        when (memory) {
+            case Some(val value) ->
+                @Unsafe {
+                    httpMemoryFree(value);
+                    gcAdjustPressure(-capacity)
+                }
+            case None -> {}
+        }
+    }
+}
+
+@Unsafe internal fun httpCopyBytes(pointer: Ptr<Byte>?, offset: Long, count: Long): Array<Byte> {
+    if (count == 0L) return []
+    val source = pointer!!
+    return Array<Byte>(count) { index ->
+        @Unsafe {
+            return@Array source.load(offset + index)
+        }
+    }
+}
+
+@Extern(name = "scoop_platform_memory_resize", captureErrno = true)
+private fun httpMemoryResize(pointer: Ptr<Byte>?, capacity: Long): (Ptr<Byte>?, Int)
+
+@GCLeaf
+@Extern(name = "scoop_platform_memory_free")
+private fun httpMemoryFree(pointer: Ptr<Byte>)
+
+@GCLeaf
+@Extern(name = "scoop_platform_memory_move")
+internal fun httpMemoryMove(destination: Ptr<Byte>, source: Ptr<Byte>, count: Long)
+
+internal fun httpMinimum(first: Long, second: Long): Long = if (first < second) first else second

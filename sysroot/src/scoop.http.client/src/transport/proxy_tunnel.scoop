@@ -16,14 +16,13 @@ internal suspend fun <T> connectClientHttpTunnel(call: ClientCall, transport: T,
             connection.sendRequest(httpConnectRequest(call.request.url, clientProxyAuthorization(call, endpoint))).useAsync suspend { output ->
                 output.finish()
             }
-            var authentication: ClientAuthenticationSession? = None
             while (true) {
                 val response = connection.receiveResponse()
                 if (response.head.status < 200U && response.head.status != 101U) {
                     response.body.useAsync suspend { body -> body.readAllBytes(0L); Unit }
                     continue
                 }
-                authentication = response.body.useAsync suspend { body ->
+                val authentication: ClientAuthenticationSession? = response.body.useAsync suspend { body ->
                     if (httpConnectAccepted(response.head)) {
                         body.readAllBytes(0L)
                         verifyClientConnectDigest(call, response.head)
@@ -34,10 +33,11 @@ internal suspend fun <T> connectClientHttpTunnel(call: ClientCall, transport: T,
                         Some(session)
                     }
                 }
-                break
+                return@useAsync when (authentication) {
+                    case Some(val session) -> ClientConnectResult.Authenticate(session)
+                    case None -> ClientConnectResult.Connected(connection.takeTransport())
+                }
             }
-            if (clientPresent(authentication)) ClientConnectResult.Authenticate(authentication!!)
-            else ClientConnectResult.Connected(connection.takeTransport())
         }
         return when (result) {
             case Connected(val tunnel) -> ClientConnectResult.Connected(finishClientNetworkStage(call, deadline, tunnel))

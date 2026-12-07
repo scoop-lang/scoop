@@ -11,12 +11,19 @@ import scoop.platform.system.OsString
  * incompatible options are rejected.
  */
 public struct OpenOptions(
+    /** Whether the file is opened for reading. */
     val read: Boolean = true,
+    /** Whether the file is opened for writing. */
     val write: Boolean = false,
+    /** Whether writes are appended to the end of the file. */
     val append: Boolean = false,
+    /** Whether the file is created when it does not exist. */
     val create: Boolean = false,
+    /** Whether creation fails if the file already exists. */
     val createNew: Boolean = false,
+    /** Whether an existing file is truncated when opened for writing. */
     val truncate: Boolean = false,
+    /** Unix permission bits used when creating a file. */
     val mode: Int = 0x1b6
 )
 
@@ -26,7 +33,7 @@ public struct OpenOptions(
  */
 public class File private constructor(
     private val context: OsString?
-): ByteSource, ByteSink, Closeable {
+) : ByteSource, ByteSink, Closeable {
     private var handle: NativeFileHandle = NativeFileHandle(ULong.MAX_VALUE)
     private val active: AtomicLong = AtomicLong(0L)
     /**
@@ -45,35 +52,27 @@ public class File private constructor(
     /** Acquires a whole-file lock, waiting for conflicting owners. */
     public fun lock(shared: Boolean = false) {
         lockNative(
-            if (shared)
-                1
-            else
-                2
+            if (shared) 1 else 2
         )
     }
 
     /** Attempts a file lock; only contention returns false. */
-    public fun tryLock(shared: Boolean = false): Boolean =
-        lockNative(
-            if (shared)
-                5
-            else
-                6
-        ) ==
-            0L
+    public fun tryLock(shared: Boolean = false): Boolean = lockNative(
+        if (shared) 5 else 6
+    ) ==
+        0L
 
     /** Releases this owner's file lock. */
     public fun unlock() {
         lockNative(0)
     }
 
-    private fun lockNative(operation: Int): Long =
-        withHandle {
-            fd -> @Unsafe
-            {
-                return@withHandle nativeFileLock(fd, operation).checked("file lock", context)
-            }
+    private fun lockNative(operation: Int): Long = withHandle { fd ->
+        @Unsafe
+        {
+            return@withHandle nativeFileLock(fd, operation).checked("file lock", context)
         }
+    }
 
     /**
      * Opens owned file handles with explicit access and creation policy.
@@ -85,15 +84,17 @@ public class File private constructor(
         /**
          * Opens the path using the supplied options; failures retain platform error details and
          * path context.
+         *
+         * @throws scoop.platform.system.PlatformException If the operating system operation fails.
          */
         public fun open(path: Path, options: OpenOptions = OpenOptions()): File {
             val flags = fileOpenFlags(options)
             val file = File(Some(path.toOsString()))
             @Unsafe
             {
-                val opened =
-                    path.withPlatformPath {
-                        pointer -> @Unsafe
+                val opened = path
+                    .withPlatformPath { pointer ->
+                        @Unsafe
                         {
                             return@withPlatformPath nativeFileOpen(pointer, flags, options.mode)
                         }
@@ -122,15 +123,13 @@ public class File private constructor(
         active.fetchAdd(1L, MemoryOrder.Relaxed)
         try {
             return block(handle)
-        }
-        finally {
+        } finally {
             active.fetchSub(1L, MemoryOrder.Relaxed)
         }
     }
 
     private fun requireOpen() {
-        if (handle.value == ULong.MAX_VALUE)
-            throw IllegalStateException(Some("file is closed"))
+        if (handle.value == ULong.MAX_VALUE) throw IllegalStateException(Some("file is closed"))
     }
 
     /**
@@ -143,42 +142,46 @@ public class File private constructor(
      * Reads into the selected writable region, returning actual bytes and permitting short reads.
      * Zero for a positive request denotes EOF.
      */
-    public override fun readInto(buffer: NativeByteBuffer, count: Long): Long =
-        withHandle { fd -> readFileHandle(fd, buffer, count, context) }
+    public override fun readInto(buffer: NativeByteBuffer, count: Long): Long = withHandle { fd ->
+        readFileHandle(fd, buffer, count, context)
+    }
 
     /**
      * Consumes the selected readable region, returning the actual accepted byte count and
      * permitting short writes.
      */
-    public override fun writeFrom(buffer: NativeByteBuffer, count: Long): Long =
-        withHandle { fd -> writeFileHandle(fd, buffer, count, context) }
+    public override fun writeFrom(buffer: NativeByteBuffer, count: Long): Long = withHandle { fd ->
+        writeFileHandle(fd, buffer, count, context)
+    }
 
     /**
      * Reads into the selected writable region, returning actual bytes and permitting short reads.
      * Zero for a positive request denotes EOF.
+     *
+     * @throws IllegalArgumentException If the requested count, offset, or capacity is negative.
+     * @throws IndexOutOfBoundsException If the requested index or range is outside the input.
      */
     public fun readInto(
         array: MutableArray<Byte>,
         offset: Long = 0L,
         count: Long = array.size - offset
     ): Long {
-        return withHandle {
-            fd ->
+        return withHandle { fd ->
             requireArrayTransfer(array.size, offset, count)
-            if (count == 0L)
-                return@withHandle 0L
+            if (count == 0L) return@withHandle 0L
             @Unsafe
             {
-                return@withHandle array.withDataPointer {
-                    pointer,
-                    _ -> @Unsafe
-                    {
-                        return@withDataPointer nativeFileRead(fd, pointer + offset, count).checked(
-                            "read",
-                            context
-                        )
+                return@withHandle array
+                    .withDataPointer { pointer, _ ->
+                        @Unsafe
+                        {
+                            return@withDataPointer nativeFileRead(fd, pointer + offset, count)
+                                .checked(
+                                    "read",
+                                    context
+                                )
+                        }
                     }
-                }
             }
         }
     }
@@ -186,27 +189,28 @@ public class File private constructor(
     /**
      * Consumes the selected readable region, returning the actual accepted byte count and
      * permitting short writes.
+     *
+     * @throws IllegalArgumentException If the requested count, offset, or capacity is negative.
+     * @throws IndexOutOfBoundsException If the requested index or range is outside the input.
      */
     public fun writeFrom(
         array: List<Byte>,
         offset: Long = 0L,
         count: Long = array.size - offset
     ): Long {
-        return withHandle {
-            fd ->
+        return withHandle { fd ->
             requireArrayTransfer(array.size, offset, count)
-            if (count == 0L)
-                return@withHandle 0L
+            if (count == 0L) return@withHandle 0L
             val snapshot = Array<Byte>(count) { index -> array[offset + index] }
             @Unsafe
             {
-                return@withHandle snapshot.withDataPointer {
-                    pointer,
-                    _ -> @Unsafe
-                    {
-                        return@withDataPointer writeArray(fd, pointer, count)
+                return@withHandle snapshot
+                    .withDataPointer { pointer, _ ->
+                        @Unsafe
+                        {
+                            return@withDataPointer writeArray(fd, pointer, count)
+                        }
                     }
-                }
             }
         }
     }
@@ -214,37 +218,38 @@ public class File private constructor(
     @Unsafe
     private fun writeArray(fd: NativeFileHandle, pointer: Ptr<Byte>, count: Long): Long {
         val written = nativeFileWrite(fd, pointer, count).checked("write", context)
-        if (written == 0L)
-            throw WriteZeroException()
+        if (written == 0L) throw WriteZeroException()
         return written
     }
 
     /**
      * Sets the file offset to a nonnegative absolute byte position.
+     *
+     * @throws IllegalArgumentException If file position is negative.
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
      */
     public fun seek(position: Long) {
         requireOpen()
-        if (position < 0L)
-            throw IllegalArgumentException(Some("negative file position"))
+        if (position < 0L) throw IllegalArgumentException(Some("negative file position"))
         seekNative(position, false)
     }
 
-    private fun seekNative(offset: Long, current: Boolean): Long =
-        withHandle {
-            fd -> @Unsafe
-            {
-                return@withHandle nativeFileSeek(fd, offset, current).checked("seek", context)
-            }
+    private fun seekNative(offset: Long, current: Boolean): Long = withHandle { fd ->
+        @Unsafe
+        {
+            return@withHandle nativeFileSeek(fd, offset, current).checked("seek", context)
         }
+    }
 
     /**
      * Changes file length using a nonnegative byte size; requires suitable write access.
+     *
+     * @throws IllegalArgumentException If file size is negative.
      */
     public fun truncate(size: Long) {
-        withHandle {
-            fd ->
-            if (size < 0L)
-                throw IllegalArgumentException(Some("negative file size"))
+        withHandle { fd ->
+            if (size < 0L) throw IllegalArgumentException(Some("negative file size"))
             @Unsafe
             {
                 nativeFileTruncate(fd, size).checked("truncate", context)
@@ -265,8 +270,8 @@ public class File private constructor(
         sync(false)
     }
     private fun sync(dataOnly: Boolean) {
-        withHandle {
-            fd -> @Unsafe
+        withHandle { fd ->
+            @Unsafe
             {
                 nativeFileSync(fd, dataOnly).checked("sync", context)
             }
@@ -276,18 +281,20 @@ public class File private constructor(
     /**
      * Returns metadata for this open descriptor.
      */
-    public fun metadata(): FileMetadata =
-        withHandle {
-            fd -> @Unsafe
-            {
-                val result = nativeFileMetadata(fd)
-                return@withHandle decodeFileMetadata(result.data, result.error, context)
-            }
+    public fun metadata(): FileMetadata = withHandle { fd ->
+        @Unsafe
+        {
+            val result = nativeFileMetadata(fd)
+            return@withHandle decodeFileMetadata(result.data, result.error, context)
         }
+    }
 
     /**
      * Checks that the descriptor is open. File writes are unbuffered here; use syncData or syncAll
      * for durability.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
      */
     public override fun flush() {
         requireOpen()
@@ -295,10 +302,11 @@ public class File private constructor(
 
     /**
      * Closes the owned native handle; subsequent I/O through this owner is invalid.
+     *
+     * @throws IllegalStateException If file operation is active.
      */
     public override fun close() {
-        if (handle.value == ULong.MAX_VALUE)
-            return
+        if (handle.value == ULong.MAX_VALUE) return
         if (active.load(MemoryOrder.Relaxed) != 0L)
             throw IllegalStateException(Some("file operation is active"))
         val owned = handle

@@ -237,8 +237,15 @@ impl Writer<'_> {
                 self.expr(offset);
                 self.number(u64::from(*subtract));
             }
-            E::AddressOf { local, pointee } => {
-                self.tag("address");
+            E::AddressOf {
+                local,
+                pointee,
+                purpose,
+            } => {
+                self.tag(match purpose {
+                    mir::LocalAddressUse::Observable => "address",
+                    mir::LocalAddressUse::ReadOnlyArgument => "readonly-address",
+                });
                 self.local(*local);
                 self.ty(pointee);
             }
@@ -329,6 +336,19 @@ impl Writer<'_> {
             E::Unbox(value) => {
                 self.tag("unbox");
                 self.expr(value);
+            }
+            E::ReceiverClass { operand, operation } => {
+                match operation {
+                    mir::ReceiverClassOperation::Record(site) => {
+                        self.tag("record-receiver");
+                        self.number(*site);
+                    }
+                    mir::ReceiverClassOperation::Equals(class) => {
+                        self.tag("receiver-equals");
+                        self.ty(&mir::Type::Class(*class));
+                    }
+                }
+                self.expr(operand);
             }
             E::IsInstance { operand, check_ty } => {
                 self.tag("is-instance");

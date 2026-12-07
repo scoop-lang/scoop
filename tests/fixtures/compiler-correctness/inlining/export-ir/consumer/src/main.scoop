@@ -55,7 +55,7 @@ fun main(): Int {
         current();
         return 5
     }
-    catch (error: MissingContextException) {}
+    catch (_: MissingContextException) {}
     val gate = Gate()
     val done = Completion()
     startCoroutine(suspend { delayed(gate) }, done)

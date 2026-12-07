@@ -19,7 +19,9 @@ workspace/symbol 搜索已加载项目的顶层声明与名义类型成员，支
 
 每个请求读取固定分析版本，未变化文件复用语法树；输入更新使旧计算失效并重新安排尚需响应的请求。传输循环在解析期间继续处理修改和取消，取消请求仍收到响应。诊断携带当前客户端版本，修复后发布空列表清除原诊断。
 
-工作区先通过配套 `scoop-pm members` 确认成员和 workspace 根。实际 `Cone.lock`（或配置的 `lockfile`）不存在时，服务器自动调用 PM 的 resolve 流程，按已保存的清单解析并准备依赖、生成 lock，再通过 `metadata --offline` 加载语义信息，无需先 build；首次解析可按声明获取 Git／registry 来源。已有 lock 时保持离线读取和锁定选择，缺少本地依赖时提示 `scoop pm fetch`，缺少适用记录或声明已变化时提示 `scoop pm resolve`。解析失败的成员仍有语法诊断和符号查询，不影响其他成员的语义服务。workspace 根会加载全部成员，包括不在 default-members 中的成员；单独打开成员目录只选择该成员。首次初始化覆盖本次加载的各成员及 target／purpose 配置，未保存的清单文本不会写入 lock。
+工作区先通过配套 `scoop-pm members` 确认成员和 workspace 根。打开 workspace 根会加载全部成员，包括不在 default-members 中的成员。单独打开成员目录只选择该成员。默认 `auto` 按成员读取当前目标下已锁定的生产图和测试图，也可分析仅作为源码依赖使用的成员。实际 `Cone.lock`（或配置的 `lockfile`）不存在时，服务器调用 PM 的 resolve 按已保存的清单初始化所选成员和目标的生产图（显式 `test` 配置初始化测试图），再通过 `metadata --offline` 加载语义信息。首次解析可按声明获取 Git／registry 来源。已有 lock 时，缺少本地依赖提示 `scoop pm fetch`，缺少适用记录或声明已变化时提示 `scoop pm resolve`。解析失败的成员仍有语法诊断和符号查询。未保存的清单文本仅用于编辑态分析。
+
+父 Cone 的 `[[examples]]` 和 `[[test-cones]]` 通过打开的文件按需加载。嵌套登记使用最深的匹配目录。对登记的子项目，`auto` 根据当前目标和打开文件的生产／测试源码选择，按需在父 workspace 的锁文件中补齐相应用途。
 
 工作区复用普通 Cone.toml 与源码条件。workspaceFolders 或 rootUri 可指向 Cone 根；较大的仓库目录在打开文件时选择其最近的 Cone 根，同时加载声明的源码依赖。未归属项目的文件继续提供语法服务。打开的 Cone.toml 也覆盖磁盘；错误 manifest、缺失依赖与无效目标以 `SCOOP_PROJECT` 诊断发布。服务器响应 workspace/didChangeConfiguration、workspace/didChangeWorkspaceFolders 和文件变更通知；客户端支持动态文件监听注册时，服务器请求监听 manifest、Cone.lock、Scoop 源码与 slib。
 
@@ -29,12 +31,12 @@ workspace/symbol 搜索已加载项目的顶层声明与名义类型成员，支
 {
   "target": "aarch64-apple-darwin",
   "sysroot": "/opt/scoop",
-  "purpose": "production",
+  "purpose": "auto",
   "artifactSearchRoots": ["/work/artifacts"]
 }
 ```
 
-target 默认使用宿主的现有目标选择；purpose 可为 production 或 test，默认 production。Test 只将根 Cone 的测试源码和测试依赖加入输入，源码依赖仍按 production 处理。sysroot 沿用 `SCOOP_SYSROOT` 或安装布局，编辑器不自动准备系统库、运行 native 构建或启动生成器。相对 sysroot／搜索路径相对于配置根解析。`packageManager` 默认使用 scoop-lsp 同目录的 scoop-pm，可指定配套程序；`packageCacheDir` 可覆盖共享源码缓存，`lockfile` 可覆盖锁文件位置，相对路径均基于配置根。
+target 默认使用宿主目标。`auto` 优先用所属成员的生产图分析生产源码，用测试图分析测试源码。成员仅有测试图时，也用该图分析生产源码。显式 `production` 或 `test` 只加载指定用途的图。Test 将根 Cone 的测试源码和测试依赖加入输入，源码依赖仍按 production 处理。sysroot 沿用 `SCOOP_SYSROOT` 或安装布局。相对 sysroot／搜索路径相对于配置根解析。`packageManager` 默认使用 scoop-lsp 同目录的 scoop-pm，可指定配套程序。`packageCacheDir` 可覆盖共享源码缓存，`lockfile` 可覆盖锁文件位置，相对路径均基于配置根。
 
 同一文件需使用不同目标或用途时，可以在 `configurations` 中显式列出配置，并用 `activeConfiguration` 选取语义上下文：
 
@@ -49,7 +51,7 @@ target 默认使用宿主的现有目标选择；purpose 可为 production 或 t
 }
 ```
 
-每个配置还可覆盖 target、sysroot、artifactSearchRoots、packageManager、packageCacheDir 和 lockfile。配置名称须非空且唯一；未指定 activeConfiguration 时按配置顺序选择当前文件所属的第一个项目。同一文件共享文本和语法，项目归属与依赖保持分开。
+每个配置还可覆盖 target、sysroot、artifactSearchRoots、packageManager、packageCacheDir 和 lockfile。配置名称须非空且唯一。未指定 activeConfiguration 时，按配置顺序选择第一个适用于当前文件的配置。同一文件共享文本和语法，每张图保存各自的依赖选择。
 
 已有语义服务包括函数／参数／局部变量及实际调用的 hover 和定义导航、receiver 成员补全、完整与半成品调用的签名帮助，以及普通声明／正文诊断。当前 Cone 和完整源码依赖复用原前端，预编译依赖读取已有 HIR；缺少源码时仍可显示已有签名，导航不猜测文件位置。错误源码中的已知事实与不可用状态按[完整设计](../../docs/language-service/DESIGN.md)区分，实际覆盖与剩余工作见[实施记录](../../docs/language-service/PROGRESS.md)。
 
@@ -125,6 +127,14 @@ import 语法完整但目标无法解析时，成功的导入项仍保留，同�
 
 `textDocument/implementation` 查询声明阶段已知的名义类型关系：接口返回子接口和实现类型，class 返回子类，包含间接继承、抽象类型与 object。精确 import alias 沿原绑定选中目标，透明别名沿完整应用展开；泛型实例合并到原声明。当前项目各源码 Cone 的结果一起返回，修改继承或关闭 buffer 后同步更新，声明上的查询不检查无关正文。
 
+`scoop/superDeclarations` 从覆写方法或属性的声明名称返回最近的上级声明位置。可通过 `scoop-lsp query super-declarations` 或 VS Code 的 `Scoop: Go to Super Declaration` 调用。
+
+类型层级通过 `textDocument/prepareTypeHierarchy` 选择名义类型，再用 `typeHierarchy/supertypes` 和 `typeHierarchy/subtypes` 展开直接父类型或子类型。别名展开到原类型，泛型应用归并到同一声明。展开保留发起时的项目配置，输入更新后重新打开层级。
+
+调用层级通过 `textDocument/prepareCallHierarchy` 从函数、方法、构造器、访问器或实际调用位置进入。调用方与被调用方按同一对声明合并调用位置。虚调用显示静态绑定的成员，可再通过「转到实现」查看提供者。构造委托、初始化正文和默认表达式的调用归入原声明。getter 和 setter 归入逻辑属性，运算符使用实际 token。直接调用函数引用会显示目标函数，可定位的动态函数值调用显示该值的声明。
+
+`scoop/memberHierarchy` 返回方法与属性的直接上级和直接覆写，保留抽象声明。`textDocument/documentHighlight` 给出同文件中实际绑定的用法。`scoop/relatedTests` 给出当前 Test 配置的测试源码引用。对 `break`、`continue`、`return` 及其目标标签使用「转到定义」，可定位前端选中的循环或 callable。
+
 方法与 logical property 的实现导航复用实际重写和接口选择，抽象中间声明保持连接，返回具体声明自身、默认实现和继承提供方的源码位置。getter／setter 合并到原 property，构造参数属性仍指向原参数名称；只有部分 accessor 提供默认实现时保留该来源。调用与绑定方法引用沿普通绑定选中目标，重载和泛型声明保持原身份；预编译中间层沿已有 slot 与 property 引用读取。待生成方法和内部 adapter 不产生导航结果。
 
 客户端支持 `workspace.workspaceEdit.documentChanges` 时，提供 `textDocument/prepareRename` 与 `textDocument/rename`。改名使用原声明、引用和重写关系，区分重载、局部遮蔽、透明类型别名与显式 import alias；构造名称随对应类型改名，同一名称 token 上的 property 和构造参数共同更新。无 alias 的转导出沿实际 binding 路径联动，显式 alias 的拼写独立保留。名称支持 Unicode 和反引号，关键字会使用合法转义形式。
@@ -132,6 +142,22 @@ import 语法完整但目标无法解析时，成功的导入项仍保留，同�
 当前 rename 检查所选项目全部源码 Cone 的语法、声明、正文引用及成员关系；缺少必要源码或存在分析失败时明确拒绝，不返回部分修改。运算符、隐式名称和构造委派关键字不能当成标识符替换。候选编辑只在独立快照中沿普通前端分析，并按原声明来源比较前后绑定，避免无类型错误的局部捕获；成功后返回带各打开文档当前 version 的多文件编辑，关闭文件使用 `null` version。候选不修改当前文档或磁盘，取消和实际输入更新继续沿共同快照机制处理。
 
 客户端同时支持 code action literal 和版本化编辑时，提供缺失右括号、逗号等固定标点的 quickfix；返回的 TextDocumentEdit 带实际文档 version。名称、类型与表达式缺失不生成猜测内容。支持 resolve 的客户端还可重新取得同版修复；原文变化后旧动作返回 ContentModified，原文未变而客户端 version 更新时返回最新 version。未实现的能力不在初始化中声明。
+
+`refactor.extract` 支持在同一块内把选中的完整初始化式、return 值或首个可提前求值的直接实参提取为 `val`。候选沿实际绑定和上下文类型核对编辑，保留求值次序，更新源码或项目后旧动作失效。
+
+`Extract Function` 将块内的完整表达式或连续语句提取为局部函数。调用仍位于原选区，外部不可重新绑定的值按 Scoop 的局部函数规则捕获。需要写回外部局部变量、离开选区跳转或在选区外继续使用被移动声明时没有可用动作。
+
+`Extract Constant` 将通过常量检查的表达式提取成文件私有 `const val`。`Extract Property` 将方法中的表达式提取为类私有计算属性，在原使用处调用 getter。`Extract Parameter` 将普通文件私有函数中的字面量或已绑定的形参读取提取为带默认值的新形参，原调用继续有效。
+
+`Inline Local Variable` 将普通局部 `val` 的稳定初始化值替换到全部读取处，并检查每处类型和绑定。`Introduce Type Alias` 从完整类型选区声明透明别名，适用于文件内和局部类型语法。`Safe Delete Function` 检查文件私有顶层函数，返回版本化删除编辑或包含阻塞用法的源码位置。
+
+`Inline Function` 在所选调用处展开同文件中的普通私有函数，支持表达式体和末尾返回值的块体。显式实参在原位置按源码顺序各求值一次，随后按声明顺序求值省略的默认实参。原声明及其他调用处保留。
+
+`Extract Interface` 从选中的普通 final 方法生成接口并保留原实现。`Extract Superclass` 将方法及其注释移动到新建的无状态父类。`Pull Members Up` 和 `Push Members Down` 沿同文件中的直接类继承关系移动方法。适用于非泛型内部类或文件私有类，编辑前会核对原有用法及移动正文的绑定。
+
+`source.organizeImports` 去除文件头和块内已确认未使用的普通精确导入与星号导入，保留公开重导出。`scoop/moveDeclaration` 接收已有目标文件的 `targetUri`，在所选配置中移动普通顶层函数。跨 package 更新实际绑定的导入、别名和公开重导出。跨 Cone 移动适用于已有依赖关系能维持合法用法的公开函数。
+
+`scoop/prepareChangeSignature` 返回 `parameters`、`revision` 和 `reorderOnly`。`scoop/changeSignature` 接收该 revision 与零基 `order` 排列，或接收 `edit`。编辑种类为 `addDefault`、`removeUnused`、`setDefault`。新增提供 `name`、`type`、`expression`，后两项提供零基 `parameter`，设置默认值还提供 `expression`，以 `null` 清除。方法换序覆盖同文件内部或私有类型的重写关系。文件私有函数的引用直接被调用时，可改写为等价的命名直接调用。服务端返回版本化 workspace edit。
 
 开发验证使用 `cargo test -p scoop-analysis -p scoop-lsp`；LSP 集成测试启动真实 `scoop-lsp` 进程，检查传输、状态变化和查询结果。运行时将 `TMPDIR` 指向仓库外工作目录，测试工作文件遵守同一设置。
 

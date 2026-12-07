@@ -6,6 +6,17 @@ pub struct Ident {
     pub span: Span,
 }
 
+impl Ident {
+    /// A positional tuple selector, retaining the original spelling in the AST.
+    pub fn tuple_index(&self) -> Option<u32> {
+        let digits = self.text.strip_prefix('_')?;
+        if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+            return None;
+        }
+        digits.parse().ok()
+    }
+}
+
 /// A type annotation, e.g. in struct fields and `val x: T = ...`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TypeRef {

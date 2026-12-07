@@ -16,6 +16,9 @@ from build_support import build_lock
 from target_catalog import TARGET_FACTS, TARGETS
 
 ROOT = Path(__file__).resolve().parent.parent
+SYSTEM_CONES = tomllib.loads((ROOT / "scripts/release.toml").read_text(encoding="utf-8"))[
+    "system_cones"
+]
 
 
 def host_path(carrier):
@@ -38,31 +41,47 @@ def save_record(path, value):
     staged.replace(path)
 
 
+def matches_target(condition, target):
+    facts = TARGET_FACTS[target]
+    matches = True
+    for key, values in condition.items():
+        if key not in facts:
+            raise ValueError(f"unknown target predicate {key}")
+        if isinstance(values, str):
+            values = [values]
+        if not isinstance(values, list) or any(not isinstance(v, str) for v in values):
+            raise ValueError(f"target predicate {key} requires strings")
+        known = {entry[key] for entry in TARGET_FACTS.values()}
+        if any(value not in known for value in values):
+            raise ValueError(f"unknown target predicate {key} value in {values}")
+        matches = matches and facts[key] in values
+    return matches
+
+
 def has_target_sources(manifest, target):
     sources = manifest.get("sources")
-    if not sources:
-        return True
-    facts = TARGET_FACTS[target]
-    for source in sources:
-        matches = True
-        for key, values in source.get("when", {}).items():
-            if key not in facts:
-                raise ValueError(f"unknown target predicate {key}")
-            if isinstance(values, str):
-                values = [values]
-            if not isinstance(values, list) or any(not isinstance(v, str) for v in values):
-                raise ValueError(f"target predicate {key} requires strings")
-            known = {entry[key] for entry in TARGET_FACTS.values()}
-            if any(value not in known for value in values):
-                raise ValueError(f"unknown target predicate {key} value in {values}")
-            matches = matches and facts[key] in values
-        if matches:
-            return True
-    return False
+    return not sources or any(matches_target(source.get("when", {}), target) for source in sources)
 
 
-def cone_order(sysroot, work, target):
-    manifests = sorted((sysroot / "src").glob("*/Cone.toml"))
+def target_dependencies(manifest, target):
+    return [
+        key
+        for key, value in manifest.get("dependencies", {}).items()
+        if not isinstance(value, dict) or matches_target(value.get("when", {}), target)
+    ]
+
+
+GUI_ROOT_CONES = ("scoop.window", "scoop.graphics")
+
+
+def cone_plan(sysroot, work, target):
+    source = sysroot / "src"
+    configured = SYSTEM_CONES.get(TARGETS[target]["os"])
+    manifests = sorted(
+        source.glob("*/Cone.toml")
+        if configured is None
+        else (source / name / "Cone.toml" for name in configured)
+    )
     inputs = [metadata(path) for path in manifests]
     inputs.append(metadata(Path(__file__).resolve()))
     inputs.append({"target_facts": TARGET_FACTS})
@@ -70,7 +89,7 @@ def cone_order(sysroot, work, target):
     if record.exists():
         saved = json.loads(record.read_text())
         if saved.get("target") == target and saved["inputs"] == inputs:
-            return saved["order"]
+            return saved["plan"]
 
     cones, dependencies = {}, {}
     for path in manifests:
@@ -83,19 +102,30 @@ def cone_order(sysroot, work, target):
         if name in cones:
             raise ValueError(f"duplicate sysroot Cone {name}")
         cones[name] = path.parent.name
-        dependencies[name] = list(manifest.get("dependencies", {}))
+        dependencies[name] = target_dependencies(manifest, target)
         if name != "scoop:scoop.core" and "scoop:scoop.core" not in dependencies[name]:
             dependencies[name].append("scoop:scoop.core")
         dependencies[name].sort()
     if not cones:
         raise ValueError(f"no Cone manifests under {sysroot / 'src'}")
-    order = []
+    plan = {"order": [], "base": [], "gui": []}
+    gui = set()
     for name in graphlib.TopologicalSorter(dependencies).static_order():
         if name not in cones:
             raise ValueError(f"sysroot dependency {name} has no source Cone")
-        order.append(cones[name])
-    save_record(record, {"target": target, "inputs": inputs, "order": order})
-    return order
+        directory = cones[name]
+        if directory in GUI_ROOT_CONES or any(
+            dependency in gui for dependency in dependencies[name]
+        ):
+            gui.add(name)
+        plan["order"].append(directory)
+        plan["gui" if name in gui else "base"].append(directory)
+    save_record(record, {"target": target, "inputs": inputs, "plan": plan})
+    return plan
+
+
+def cone_order(sysroot, work, target):
+    return cone_plan(sysroot, work, target)["order"]
 
 
 def publish_files(source, destination, files, record):
@@ -144,23 +174,30 @@ def prepare_headers(runtime_root, sysroot):
 
 
 def runtime(args, work, environment, native, enable_gc_stress=False, enable_startup_stats=False):
-    command = [
-        "cargo",
-        "run",
-        "--quiet",
-        "--release",
-        "--locked",
-        "--manifest-path",
-        str(ROOT / "scripts/runtime_builder/Cargo.toml"),
-        "--target-dir",
-        environment.get("CARGO_TARGET_DIR", str(work / "rust")),
-        "--",
+    builder = args.runtime_builder
+    command = (
+        [str(builder)]
+        if builder
+        else [
+            "cargo",
+            "run",
+            "--quiet",
+            "--release",
+            "--locked",
+            "--manifest-path",
+            str(ROOT / "scripts/runtime_builder/Cargo.toml"),
+            "--target-dir",
+            environment.get("CARGO_TARGET_DIR", str(work / "rust")),
+            "--",
+        ]
+    )
+    command += [
         "--target",
         args.target,
         "--runtime-root",
         str(args.runtime_root),
         "--vendor-root",
-        str(args.sysroot / "vendor"),
+        str(args.source_sysroot / "vendor"),
         "--cache-dir",
         str(args.cache_dir),
         *native,
@@ -202,6 +239,7 @@ def build_cones(
     environment,
     *,
     native=(),
+    source_sysroot=None,
     profile="release",
     export_ir="default",
     library_root=None,
@@ -214,7 +252,7 @@ def build_cones(
             [
                 binaries[0],
                 "build",
-                sysroot / "src" / name,
+                (source_sysroot or sysroot) / "src" / name,
                 "--profile",
                 profile,
                 "--export-ir",
@@ -250,6 +288,13 @@ def main():
     parser.add_argument("--scoop", type=Path)
     parser.add_argument("--scoopc", type=Path)
     parser.add_argument("--sysroot", type=Path, default=ROOT / "sysroot")
+    parser.add_argument(
+        "--source-sysroot", type=Path, help="Cone and vendor source root; defaults to --sysroot"
+    )
+    parser.add_argument(
+        "--runtime-builder", type=Path, help="Use the prebuilt host runtime builder"
+    )
+    parser.add_argument("--part", choices=("base", "gui"))
     parser.add_argument("--runtime-root", type=Path, default=ROOT / "runtime")
     parser.add_argument("--work-dir", type=Path)
     parser.add_argument("--cache-dir", type=Path)
@@ -282,6 +327,7 @@ def main():
     if not args.runtime_only and args.scoop is None:
         parser.error("--scoop is required unless --runtime-only is used")
     args.sysroot = args.sysroot.resolve()
+    args.source_sysroot = (args.source_sysroot or args.sysroot).resolve()
     args.runtime_root = args.runtime_root.resolve()
     work = (args.work_dir or ROOT / "tmp/sysroot" / args.target).resolve()
     work.mkdir(parents=True, exist_ok=True)
@@ -289,7 +335,10 @@ def main():
     scratch = work / "scratch"
     scratch.mkdir(exist_ok=True)
     environment = dict(os.environ, TMPDIR=str(scratch), TMP=str(scratch), TEMP=str(scratch))
-    if args.unwind_prefix is None and TARGETS[args.target]["os"] != "darwin":
+    if args.unwind_prefix is None and TARGETS[args.target]["native_environment"] not in (
+        "Darwin",
+        "Hmos",
+    ):
         args.unwind_prefix = args.sysroot / "lib" / args.target / "unwind"
     native = []
     for flag, value in (
@@ -300,41 +349,41 @@ def main():
         if value is not None:
             native.extend([flag, str(value)])
 
-    prepare_headers(args.runtime_root, args.sysroot)
+    if args.part != "gui":
+        prepare_headers(args.runtime_root, args.sysroot)
     if not args.runtime_only:
         scoop = args.scoop.resolve()
         scoopc = (
             args.scoopc or scoop.with_name("scoopc.exe" if os.name == "nt" else "scoopc")
         ).resolve()
-        names = cone_order(args.sysroot, work, args.target)
-        if args.profiling:
-            for variant, profile in (("instrumented", "profiling"), ("release", "release")):
-                build_cones(
-                    args.sysroot,
-                    args.target,
-                    names,
-                    [scoop, scoopc],
-                    work / variant,
-                    args.cache_dir,
-                    args.jobs,
-                    environment,
-                    native=native,
-                    profile=profile,
-                    export_ir="full",
-                    library_root=args.sysroot / "lib" / args.target / "profiling" / variant,
-                )
-        else:
+        names = cone_plan(args.source_sysroot, work, args.target)[args.part or "order"]
+        if not names:
+            parser.error(f"{args.target} provides base libraries only")
+        variants = (
+            (("instrumented", "profiling"), ("release", "release"))
+            if args.profiling
+            else ((None, "release"),)
+        )
+        for variant, profile in variants:
             build_cones(
                 args.sysroot,
                 args.target,
                 names,
                 [scoop, scoopc],
-                work,
+                work / variant if variant else work,
                 args.cache_dir,
                 args.jobs,
                 environment,
                 native=native,
+                source_sysroot=args.source_sysroot,
+                profile=profile,
+                export_ir="full" if variant else "default",
+                library_root=args.sysroot / "lib" / args.target / "profiling" / variant
+                if variant
+                else None,
             )
+    if args.part == "gui":
+        return
     for enable_gc_stress in (False, True):
         for enable_startup_stats in (False, True):
             runtime(args, work, environment, native, enable_gc_stress, enable_startup_stats)

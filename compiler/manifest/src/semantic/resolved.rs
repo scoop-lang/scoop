@@ -4,6 +4,11 @@ use super::*;
 use crate::package::{DependencyDeclaration, InheritableValue, PackageDocument};
 
 impl ParsedConeManifest {
+    pub fn into_compiler_projection(mut self) -> Self {
+        self.semantic.native = self.semantic.native.compiler_projection();
+        self
+    }
+
     /// A compiler handoff uses bound coordinates; discovery locators are no longer inputs.
     pub fn into_bound(mut self) -> Self {
         for locator in self.locators.0.values_mut() {
@@ -20,33 +25,32 @@ impl ParsedConeManifest {
     pub fn bind_package(
         document: &PackageDocument,
         coordinate: ConeCoordinate,
-        bindings: &BTreeMap<DependencyCoordinateKey, ConeCoordinate>,
-        include_tests: bool,
+        production: &[ConeCoordinate],
+        test: Option<&[ConeCoordinate]>,
     ) -> Result<Self, ManifestParseError> {
         let cone = document.cone.as_ref().ok_or_else(|| {
             ManifestParseError::new(
-                ManifestParseErrorKind::InvalidPackage("a virtual workspace is not a Cone".into()),
+                ManifestParseErrorKind::InvalidPackage(
+                    scoop_source::DiagnosticCode::E2009,
+                    "a virtual workspace is not a Cone".into(),
+                ),
                 Some(document.schema_span.clone()),
             )
         })?;
-        let declared = bind(&document.dependencies, bindings)?;
-        let mut tests = if include_tests {
+        let declared = bind(&document.dependencies, production)?;
+        let tests = if let Some(test) = test {
             TestManifestConfig {
+                isolate: document.isolate_tests,
                 sources: document.test_sources.clone(),
-                dependencies: bind(&document.test_dependencies, bindings)?,
+                dependencies: bind(&document.test_dependencies, test)?,
             }
         } else {
             TestManifestConfig {
+                isolate: false,
                 sources: SourceSelection::Explicit(Vec::new()),
                 dependencies: BTreeMap::new(),
             }
         };
-        // Core is ambient in both purposes; the exact graph has one production edge.
-        tests
-            .dependencies
-            .remove(&DependencyCoordinateKey::from_coordinate(
-                &ConeCoordinate::reserved_core(),
-            ));
         let semantic = ConeManifestSemantic {
             coordinate,
             requested_kind: cone.kind,
@@ -56,6 +60,7 @@ impl ParsedConeManifest {
                 .collect(),
             sources: document.sources.clone(),
             native: document.native.clone(),
+            receiver_profile: document.receiver_profile.clone(),
             windows: document.windows.clone(),
         };
         let locators = DependencyLocatorTable(
@@ -95,39 +100,37 @@ fn field_span(value: &InheritableValue) -> ManifestSpan {
 
 fn bind(
     declarations: &BTreeMap<DependencyCoordinateKey, DependencyDeclaration>,
-    bindings: &BTreeMap<DependencyCoordinateKey, ConeCoordinate>,
+    bindings: &[ConeCoordinate],
 ) -> Result<BTreeMap<DependencyCoordinateKey, ManifestDependency>, ManifestParseError> {
-    declarations
-        .iter()
-        .map(|(key, declaration)| {
-            let span = match declaration {
-                DependencyDeclaration::Workspace { span } => span,
-                DependencyDeclaration::Request(request) => &request.span,
-            };
-            let coordinate = bindings
-                .get(key)
-                .filter(|coordinate| DependencyCoordinateKey::from_coordinate(coordinate) == *key)
-                .ok_or_else(|| {
-                    ManifestParseError::new(
-                        ManifestParseErrorKind::InvalidPackage(format!(
-                            "no exact dependency binding for {key}"
-                        )),
-                        Some(span.clone()),
-                    )
-                })?;
-            Ok((
-                key.clone(),
-                ManifestDependency {
-                    coordinate: coordinate.clone(),
-                    locator: DependencyLocator::SearchRoots,
-                    spans: DependencyManifestSpans {
-                        declaration: ManifestSpan::new(span.clone()),
-                        version: ManifestSpan::new(span.clone()),
-                        path: None,
-                        artifact: None,
-                    },
+    let mut result = BTreeMap::new();
+    for coordinate in bindings {
+        let key = DependencyCoordinateKey::from_coordinate(coordinate);
+        let Some(declaration) = declarations.get(&key) else {
+            if *coordinate == ConeCoordinate::reserved_core() {
+                continue;
+            }
+            return Err(ManifestParseError::new(
+                ManifestParseErrorKind::InvalidPackage(
+                    scoop_source::DiagnosticCode::ICE2201,
+                    format!("no declaration for bound dependency {key}"),
+                ),
+                None,
+            ));
+        };
+        let span = ManifestSpan::new(declaration.span().clone());
+        result.insert(
+            key,
+            ManifestDependency {
+                coordinate: coordinate.clone(),
+                locator: DependencyLocator::SearchRoots,
+                spans: DependencyManifestSpans {
+                    declaration: span.clone(),
+                    version: span,
+                    path: None,
+                    artifact: None,
                 },
-            ))
-        })
-        .collect()
+            },
+        );
+    }
+    Ok(result)
 }

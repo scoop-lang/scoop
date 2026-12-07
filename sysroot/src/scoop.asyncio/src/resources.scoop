@@ -7,17 +7,24 @@ public interface AsyncCloseable {
     /**
      * Closes the resource under its implementation's cleanup and repeat-call contract.
      */
-    public suspend fun close() }
+    public suspend fun close()
+}
 
 /**
  * Runs the block and always awaits resource close. If the body and cleanup both fail,
  * ResourceUseException retains both errors.
+ *
+ * @throws ResourceUseException If both the operation and its cleanup fail.
  */
 public suspend fun <R : AsyncCloseable, T> R.useAsync(block: suspend (R) -> T): T {
-    val result = try { block(this) }
-    catch (primary: Throwable) {
-        try { close() }
-        catch (cleanup: Throwable) { throw ResourceUseException(primary, cleanup) }
+    val result = try {
+        block(this)
+    } catch (primary: Throwable) {
+        try {
+            close()
+        } catch (cleanup: Throwable) {
+            throw ResourceUseException(primary, cleanup)
+        }
         throw primary
     }
     close()

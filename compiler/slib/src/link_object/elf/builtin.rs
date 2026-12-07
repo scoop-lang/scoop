@@ -16,6 +16,7 @@ pub(crate) fn sections(
             let ObjectSectionFlagsV1::Elf {
                 section_type,
                 flags,
+                ..
             } = section.flags()
             else {
                 unreachable!("ELF reader produces ELF section flags")
@@ -23,7 +24,10 @@ pub(crate) fn sections(
             classify(section.section_name(), section_type, flags)
         })
         .collect();
-    Ok(ValidatedBuiltinObjectSectionInventoryV1 { envelope, roles })
+    Ok(ValidatedBuiltinObjectSectionInventoryV1 {
+        envelope: envelope.into(),
+        roles,
+    })
 }
 
 fn classify(name: &[u8], kind: u32, flags: u64) -> Role {

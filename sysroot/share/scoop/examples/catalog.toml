@@ -90,7 +90,14 @@ id = "ui"
 title = "图形界面"
 summary = "维护界面状态、组件身份与资源生命周期。"
 aliases = ["界面"]
-recommended = ["ui/state"]
+recommended = ["ui/state", "ui/atlas"]
+
+[[groups]]
+id = "audio"
+title = "音频播放"
+summary = "预载 WAV 音效，用有界 PCM 流播放持续音频。"
+aliases = ["音频", "声音"]
+recommended = ["audio/battle-city"]
 
 [[topics]]
 id = "start/hello"
@@ -138,7 +145,7 @@ id = "language/overview"
 title = "值类型与匹配概览"
 summary = "结合 Point、enum 和 Option 观察常用语法。"
 aliases = ["overview"]
-keywords = ["scoop.core", "Kotlin", "值类型", "case", "when"]
+keywords = ["scoop.core", "Kotlin", "值类型", "case", "when", "未读取的赋值", "W0801"]
 document = "topics/language/overview.md"
 requirements = ["使用配套工具链及其预编译系统库；以下运行命令使用 release。"]
 related = ["language/option", "language/struct", "language/enum"]
@@ -317,9 +324,9 @@ files = [
 [[topics]]
 id = "text/strings"
 title = "插值和遍历 Unicode 文本"
-summary = "比较标量数与字节数，用 StringBuilder 累积字符。"
+summary = "比较标量数与字节数，遍历字符串和字符区间。"
 aliases = ["strings"]
-keywords = ["scoop.core", "String", "Char", "f-string", "StringBuilder", "UTF-8", "字素"]
+keywords = ["scoop.core", "String", "Char", "CharRange", "字符区间", "f-string", "StringBuilder", "UTF-8", "字素"]
 document = "topics/text/strings.md"
 requirements = ["使用配套工具链及其预编译系统库；以下运行命令使用 release。"]
 related = ["collections/list", "io/files"]
@@ -374,9 +381,22 @@ aliases = ["files", "读文件"]
 keywords = ["scoop.platform", "Path", "OsString", "readText", "writeText", "entries", "目录"]
 document = "topics/io/files.md"
 requirements = ["使用配套工具链及其预编译系统库；以下运行命令使用 release。", "当前用户可创建临时目录；程序自行清理它创建的文件。"]
-related = ["io/resources", "text/strings"]
+related = ["io/resources", "io/unix-files", "text/strings"]
 files = [
   { path = "files.scoop", source = "src/scoop.platform/examples/files.scoop", language = "scoop" },
+]
+
+[[topics]]
+id = "io/unix-files"
+title = "创建 Unix 命名管道并比较文件身份"
+summary = "读取命名管道与符号链接的元数据，用设备号和 inode 比较文件身份。"
+aliases = ["fifo", "命名管道"]
+keywords = ["scoop.os.nix", "unixMetadata", "createFifo", "inode", "stat", "lstat", "符号链接"]
+document = "topics/io/unix-files.md"
+requirements = ["macOS 或 Linux GNU、musl，需要本目标的 scoop.platform 和 scoop.os.nix。"]
+related = ["io/files", "io/resources"]
+files = [
+  { path = "main.scoop", source = "share/scoop/examples/programs/io/unix-files/main.scoop", language = "scoop" },
 ]
 
 [[topics]]
@@ -519,6 +539,35 @@ files = [
 ]
 
 [[topics]]
+id = "ui/atlas"
+title = "用图集制作逐帧动画"
+summary = "用三个自绘图块创建有独立帧时长的动画，并按经过时间取帧。"
+aliases = ["atlas", "图集", "帧动画"]
+keywords = ["scoop.graphics", "sprite", "ImageAtlas", "FrameSequence", "GIF", "动画"]
+document = "topics/ui/atlas.md"
+requirements = ["使用带图形系统库的配套工具链。示例在 RasterSurface 上运行。"]
+related = ["ui/state"]
+files = [
+  { path = "main.scoop", source = "share/scoop/examples/programs/ui/atlas/main.scoop", language = "scoop" },
+]
+
+[[topics]]
+id = "audio/battle-city"
+title = "播放双人坦克的音效与循环音乐"
+summary = "程序分块提交 PCM，重复主题、等待播完再切歌，游戏同时叠加开火与爆炸。"
+aliases = ["坦克大战", "battle-city"]
+keywords = ["scoop.audio", "AudioOutput", "AudioClip", "AudioPlayback", "AudioStream", "PCM", "ring buffer", "背压", "WAV", "混音", "音效", "背景音乐"]
+document = "topics/audio/battle-city.md"
+requirements = ["macOS、Linux GNU 或 Windows，需要可用的默认音频输出和含 scoop.audio 的配套工具链。"]
+related = ["ui/atlas"]
+files = [
+  { path = "Cone.toml", source = "src/scoop.audio/examples/battle-city/Cone.toml", language = "toml" },
+  { path = "src/main.scoop", source = "src/scoop.audio/examples/battle-city/src/main.scoop", language = "scoop" },
+  { path = "src/sounds.scoop", source = "src/scoop.audio/examples/battle-city/src/sounds.scoop", language = "scoop" },
+  { path = "src/music.scoop", source = "src/scoop.audio/examples/battle-city/src/music.scoop", language = "scoop" },
+]
+
+[[topics]]
 id = "ui/state"
 title = "维护可增删重排的界面状态"
 summary = "独立计数器、当前状态回调、稳定身份和组件资源。"
@@ -534,4 +583,20 @@ files = [
   { path = "src/panel.scoop", source = "src/scoop.ui.component/examples/state/src/panel.scoop", language = "scoop" },
   { path = "tests/model.scoop", source = "src/scoop.ui.component/examples/state/tests/model.scoop", language = "scoop" },
   { path = "tests/window.scoop", source = "src/scoop.ui.component/examples/state/tests/window.scoop", language = "scoop" },
+]
+
+[[topics]]
+id = "language/swift-bridge"
+title = "用 Swift 静态库桥接 Apple framework"
+summary = "Swift 导出两个 CoreText C ABI 函数，Scoop 通过 staticlib 调用。"
+aliases = ["swift-bridge", "Swift", "staticlib"]
+keywords = ["CoreText", "CoreFoundation", "framework", "native.swift", "native.libraries", "@c", "@Extern", "macOS", "iOS", "bridge", "FFI", "bundle"]
+document = "topics/language/swift-bridge.md"
+requirements = ["在 macOS 上使用 Swift 6.3+、Swift Build 后端及所选目标的 Xcode SDK。", "使用配套 Scoop 工具链与预编译系统库；以下命令使用 release。"]
+related = ["start/cone", "language/visibility"]
+files = [
+  { path = "Cone.toml", source = "share/scoop/examples/programs/language/swift-bridge/Cone.toml", language = "toml" },
+  { path = "src/main.scoop", source = "share/scoop/examples/programs/language/swift-bridge/src/main.scoop", language = "scoop" },
+  { path = "native/Package.swift", source = "share/scoop/examples/programs/language/swift-bridge/native/Package.swift", language = "swift" },
+  { path = "native/Sources/SystemBridge/Fonts.swift", source = "share/scoop/examples/programs/language/swift-bridge/native/Sources/SystemBridge/Fonts.swift", language = "swift" },
 ]

@@ -21,6 +21,10 @@ c_flags = ["-std=c11", "-Wall", "-Wextra", "-include", "../native/config.h"]
 path = "native/fence_work.c"
 
 [[native.sources]]
+path = "native/pty_child.c"
+when = { os = ["darwin", "linux", "windows"] }
+
+[[native.sources]]
 path = "native/socket.c"
 
 [[native.sources]]
@@ -33,7 +37,7 @@ when = { os = "windows" }
 
 [[native.sources]]
 path = "native/host.c"
-when = { os = ["darwin", "linux"] }
+when = { os = ["darwin", "linux", "hmos"] }
 
 [[native.sources]]
 path = "native/host_windows.c"
@@ -79,6 +83,10 @@ when = { os = "darwin" }
 path = "native/darwin_notifications.c"
 when = { os = "darwin" }
 
+[[native.sources]]
+path = "native/darwin_tcp_creation.c"
+when = { os = "darwin" }
+
 [[native.libraries]]
 name = "CoreFoundation"
 kind = "framework"
@@ -98,3 +106,16 @@ when = { os = ["darwin", "linux"] }
 
 [[native.sources]]
 path = "native/tty_completion.c"
+when = { os = ["darwin", "linux", "windows"] }
+
+[[native.sources]]
+path = "native/epoll/loop.c"
+when = { os = "hmos" }
+
+[[native.sources]]
+path = "native/epoll/sockets.c"
+when = { os = "hmos" }
+
+[[native.sources]]
+path = "native/epoll/work.c"
+when = { os = "hmos" }

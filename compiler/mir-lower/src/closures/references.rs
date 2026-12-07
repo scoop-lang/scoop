@@ -137,6 +137,7 @@ impl Lowerer {
                 local: closure,
             }];
             let function = self.functions.alloc(mir::Function {
+                inline_hint: false,
                 debug_origin: Default::default(),
                 gc_effect: mir::GcEffect::Managed,
                 name: format!("$reference.{}", id.into_raw()),

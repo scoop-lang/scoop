@@ -23,12 +23,14 @@ type Result<T> = std::result::Result<T, ProjectionError>;
 pub enum ProjectionError {
     Identity(scoop_wire::HashError),
     Annotation(hir::AnnotationProductionError),
+    MissingSource(scoop_identity::SourceIdentity),
 }
 
 impl std::fmt::Display for ProjectionError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Identity(error) => write!(f, "documentation address: {error}"),
+            Self::MissingSource(source) => write!(f, "documentation source is absent: {source:?}"),
             Self::Annotation(error) => write!(f, "documentation declaration: {error}"),
         }
     }
@@ -91,7 +93,7 @@ pub fn project_cone(
                 key: SourceKey::new(&source.identity)?,
                 path: source.identity.logical_path().as_str().into(),
                 display_name: source.name.clone(),
-                text: source.source.clone(),
+                text: source.source.as_str().to_owned(),
             })
         })
         .collect::<Result<_>>()?;
@@ -149,16 +151,26 @@ impl Projection<'_> {
         })
     }
 
+    fn diagnostic_location(
+        &self,
+        identity: &scoop_identity::SourceIdentity,
+        span: scoop_ast::Span,
+    ) -> Result<SourceLocation> {
+        let file = self
+            .export
+            .source_files
+            .iter()
+            .position(|source| &source.identity == identity)
+            .ok_or_else(|| ProjectionError::MissingSource(identity.clone()))?;
+        self.location(file, span)
+    }
+
     fn location(&self, file: usize, span: scoop_ast::Span) -> Result<SourceLocation> {
         let source = &self.export.source_files[file];
         Ok(SourceLocation {
             source: SourceKey::new(&source.identity)?,
             range: span.into(),
-            line: source.source.as_bytes()[..span.start as usize]
-                .iter()
-                .filter(|&&byte| byte == b'\n')
-                .count()
-                + 1,
+            line: source.source.diagnostic_position(span.start).0,
         })
     }
 }

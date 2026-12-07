@@ -9,6 +9,10 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
         let builder = self.builder;
         let function = self.function;
         match instruction {
+            Instruction::CopyValue { out, value } => {
+                let value = self.value(*value)?;
+                self.temps.insert(*out, value);
+            }
             Instruction::MakeZstValue { out, value } => {
                 let ty = basic_ty(
                     context,
@@ -35,7 +39,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                         })
                         .collect::<Vec<_>>(),
                     other => {
-                        return Err(CodegenError(format!(
+                        return Err(CodegenError::internal(format!(
                             "aggregate construction @{} has non-aggregate result type {}",
                             function.symbol(),
                             other.dump()
@@ -43,7 +47,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                     }
                 };
                 if elements.len() != expected_elements.len() {
-                    return Err(CodegenError(format!(
+                    return Err(CodegenError::internal(format!(
                         "aggregate construction @{} has {} elements, expected {}",
                         function.symbol(),
                         elements.len(),
@@ -55,7 +59,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                 {
                     let actual = function.value_ty(self.globals_arena, *element);
                     if actual != *expected {
-                        return Err(CodegenError(format!(
+                        return Err(CodegenError::internal(format!(
                             "aggregate construction @{} element {} has type {}, expected {}",
                             function.symbol(),
                             index,
@@ -87,20 +91,26 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                         payload = builder
                             .build_insert_value(payload, self.value(*element)?, physical, &name)
                             .map_err(|e| {
-                                CodegenError(format!(
-                                    "insert C-layout field @{symbol}: {e}",
-                                    symbol = function.symbol()
-                                ))
+                                CodegenError::backend(
+                                    format!(
+                                        "insert C-layout field @{symbol}: {e}",
+                                        symbol = function.symbol()
+                                    ),
+                                    e,
+                                )
                             })?
                             .into_struct_value();
                     }
                     builder
                         .build_insert_value(ty.get_undef(), payload, 1, &name)
                         .map_err(|e| {
-                            CodegenError(format!(
-                                "insert C-layout payload @{symbol}: {e}",
-                                symbol = function.symbol()
-                            ))
+                            CodegenError::backend(
+                                format!(
+                                    "insert C-layout payload @{symbol}: {e}",
+                                    symbol = function.symbol()
+                                ),
+                                e,
+                            )
                         })?
                         .into_struct_value()
                 } else {
@@ -110,14 +120,17 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                             .build_insert_value(
                                 aggregate,
                                 self.value(*element)?,
-                                index as u32,
+                                natural_field_index(self.structs, lir_ty, index as u32),
                                 &name,
                             )
                             .map_err(|e| {
-                                CodegenError(format!(
-                                    "insertvalue @{symbol}: {e}",
-                                    symbol = function.symbol()
-                                ))
+                                CodegenError::backend(
+                                    format!(
+                                        "insertvalue @{symbol}: {e}",
+                                        symbol = function.symbol()
+                                    ),
+                                    e,
+                                )
                             })?
                             .into_struct_value();
                     }
@@ -143,7 +156,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                     _ => None,
                 }
                 .ok_or_else(|| {
-                    CodegenError(format!(
+                    CodegenError::internal(format!(
                         "aggregate extraction @{} has invalid index {} for {}",
                         function.symbol(),
                         index,
@@ -152,7 +165,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                 })?;
                 let out_ty = &function.temps[*out].ty;
                 if out_ty != &expected {
-                    return Err(CodegenError(format!(
+                    return Err(CodegenError::internal(format!(
                         "aggregate extraction @{} produces {}, expected {}",
                         function.symbol(),
                         out_ty.dump(),
@@ -166,10 +179,13 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                     let payload = builder
                         .build_extract_value(aggregate, 1, "c_layout_payload")
                         .map_err(|e| {
-                            CodegenError(format!(
-                                "extract C-layout payload @{symbol}: {e}",
-                                symbol = function.symbol()
-                            ))
+                            CodegenError::backend(
+                                format!(
+                                    "extract C-layout payload @{symbol}: {e}",
+                                    symbol = function.symbol()
+                                ),
+                                e,
+                            )
                         })?
                         .into_struct_value();
                     let physical = c_physical_field_index(
@@ -181,19 +197,26 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                     builder
                         .build_extract_value(payload, physical, &name)
                         .map_err(|e| {
-                            CodegenError(format!(
-                                "extract C-layout field @{symbol}: {e}",
-                                symbol = function.symbol()
-                            ))
+                            CodegenError::backend(
+                                format!(
+                                    "extract C-layout field @{symbol}: {e}",
+                                    symbol = function.symbol()
+                                ),
+                                e,
+                            )
                         })?
                 } else {
                     builder
-                        .build_extract_value(aggregate, *index, &name)
+                        .build_extract_value(
+                            aggregate,
+                            natural_field_index(self.structs, &aggregate_ty, *index),
+                            &name,
+                        )
                         .map_err(|e| {
-                            CodegenError(format!(
-                                "extractvalue @{symbol}: {e}",
-                                symbol = function.symbol()
-                            ))
+                            CodegenError::backend(
+                                format!("extractvalue @{symbol}: {e}", symbol = function.symbol()),
+                                e,
+                            )
                         })?
                 };
                 self.temps.insert(*out, element);

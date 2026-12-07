@@ -67,10 +67,12 @@ pub(super) fn dump_statements(
                 array_type,
                 array,
                 index,
+                field,
                 value,
             } => {
+                let field = field.map(|i| format!(" field {i}")).unwrap_or_default();
                 out.push_str(&format!(
-                    "{pad}array_set {}\n",
+                    "{pad}array_set {}{field}\n",
                     type_name(module, &Type::Class(*array_type))
                 ));
                 dump_expr(module, locals, array, indent + 1, out);
@@ -130,16 +132,33 @@ pub(super) fn dump_terminator(
             out.push_str(&format!("{pad}goto bb{}\n", block_number(*target)));
         }
         Terminator::Branch {
+            weights,
             cond,
             then_block,
             else_block,
         } => {
             out.push_str(&format!(
-                "{pad}branch bb{} bb{}\n",
+                "{pad}branch bb{} bb{}",
                 block_number(*then_block),
                 block_number(*else_block)
             ));
+            if let Some([yes, no]) = weights {
+                out.push_str(&format!(" weights=[{yes},{no}]"));
+            }
+            out.push('\n');
             dump_expr(module, locals, cond, indent + 1, out);
+        }
+        Terminator::Switch {
+            value,
+            cases,
+            otherwise,
+        } => {
+            out.push_str(&format!("{pad}switch"));
+            for (bits, target) in cases {
+                out.push_str(&format!(" {bits}:bb{}", block_number(*target)));
+            }
+            out.push_str(&format!(" else bb{}\n", block_number(*otherwise)));
+            dump_expr(module, locals, value, indent + 1, out);
         }
         Terminator::Return { value } => {
             out.push_str(&format!("{pad}return\n"));

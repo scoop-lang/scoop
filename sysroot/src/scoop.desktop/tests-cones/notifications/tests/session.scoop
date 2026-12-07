@@ -11,7 +11,7 @@ import scoop.window.*
 
 @Test
 private class NotificationSessionTest {
-    @Test
+    @Test(useProcess = true)
     fun `settings complete on the owner and cancellation needs no business window`() {
         assertFailsWith<IllegalArgumentException> { prepareNotifications("") }
         assertEquals(1L, JumpListTask("Open", ["arg"]).arguments.size)
@@ -44,7 +44,7 @@ private class NotificationProbe(val launch: NotificationLaunch): ApplicationHand
         when (event) {
             case Resumed -> {
                 active.setControlFlow(
-                    ControlFlow.WaitUntil(MonotonicTimeSource.markNow() + Duration.seconds(8L))
+                    ControlFlow.WaitUntil(MonotonicTimeSource.now() + Duration.seconds(8L))
                 )
                 val desktop = active.openDesktop()
                 val center = desktop.openNotifications(launch)

@@ -14,7 +14,7 @@ import scoop.window.*
 
 @Test
 private class VirtualNavigationTest {
-    @Test
+    @Test(useProcess = true)
     fun `real Tab and arrows traverse lazy rows nested lists and roving history through accepted geometry`() {
         val probe = ItemNavigationProbe()
         try {
@@ -109,7 +109,7 @@ internal class ItemNavigationProbe {
                 native.requestFocus()
                 ui = host.attach(native, { mount -> ItemNavigationScene(this, scope = mount) })
                 application.setControlFlow(
-                    ControlFlow.WaitUntil(MonotonicTimeSource.markNow() + Duration.seconds(30L))
+                    ControlFlow.WaitUntil(MonotonicTimeSource.now() + Duration.seconds(30L))
                 )
             }
             case AboutToWait -> {

@@ -13,6 +13,11 @@ public fun staticFileOptions(
     return builder.snapshot()
 }
 
+/**
+ * Copies these values, applies configure, and returns the result.
+ *
+ * @throws Throwable If configure throws.
+ */
 public fun StaticFileOptions.copy(
     configure: StaticFileOptionsBuilder.() -> Unit = {}
 ): StaticFileOptions {
@@ -25,15 +30,29 @@ public fun StaticFileOptions.copy(
     return builder.snapshot()
 }
 
+/** Mutable settings used to create or copy [StaticFileOptions]. */
 public class StaticFileOptionsBuilder internal constructor() {
+    /** Name of the route's terminal wildcard parameter. */
     public var pathParameter: String = "path"
+    /** A fixed index filename, attempted only for directories; None disables indexes. */
     public var indexDocument: String? = None
+    /** Options shared by the files served by this handler. */
     public var fileOptions: FileResponseOptions = fileResponseOptions()
+    /** File to serve once for missing GET/HEAD paths; relative paths use the process working directory. */
     public var fallbackFile: Path? = None
 
+    /**
+     * Updates the file options settings using configure.
+     *
+     * @throws Throwable If configure throws.
+     */
     public fun fileOptions(configure: FileResponseOptionsBuilder.() -> Unit): Unit {
         fileOptions = fileOptions.copy(configure)
     }
-    internal fun snapshot(): StaticFileOptions =
-        StaticFileOptions(pathParameter, indexDocument, fileOptions, fallbackFile)
+    internal fun snapshot(): StaticFileOptions = StaticFileOptions(
+        pathParameter,
+        indexDocument,
+        fileOptions,
+        fallbackFile
+    )
 }

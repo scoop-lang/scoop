@@ -80,6 +80,7 @@ pub(in crate::cli) fn prepare(input: PrepareInput<'_>) -> BuildResult<Inputs> {
             .map(|value| absolute(input.cwd, value).and_then(|value| path(&value)))
             .transpose()?,
         members: input.options.members.selection(),
+        subprojects: input.options.members.subprojects.selection(),
         purpose: input.purpose,
         target: input.target.into(),
         sysroot: path(input.sysroot)?,

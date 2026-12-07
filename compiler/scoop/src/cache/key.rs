@@ -12,7 +12,7 @@ use scoop_wire::{Encoder, HashError, WireEncode, domain_separated_cbor_hash};
 mod testing;
 pub use testing::TestCompileConfiguration;
 
-const CACHE_KEY_DOMAIN: &str = "scoop-cone-compile-cache-v13";
+const CACHE_KEY_DOMAIN: &str = "scoop-cone-compile-cache-v16";
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct ConeCompileCacheKeyV1([u8; 32]);
@@ -224,8 +224,10 @@ pub struct ConeCompileCacheInputV1 {
     dependencies: Vec<CompileDependencyInputV1>,
     lir_target: TargetProfileFingerprint,
     backend: BackendProfileFingerprint,
+    apple_minimum_os: Option<scoop_lir::DarwinPackedVersionV1>,
     optimization: scoop_lir::OptimizationMode,
     debug_info: scoop_lir::DebugInfoLevel,
+    receiver_profile: scoop_manifest::ReceiverProfile,
     export_ir: scoop_protocol::IrTemplateExport,
     instrumentation: scoop_profile::Instrumentation,
     profile_use: Option<PathBuf>,
@@ -240,6 +242,7 @@ impl ConeCompileCacheInputV1 {
         dependencies: Vec<CompileDependencyInputV1>,
         lir_target: TargetProfileFingerprint,
         backend: BackendProfileFingerprint,
+        apple_minimum_os: Option<scoop_lir::DarwinPackedVersionV1>,
     ) -> Self {
         Self {
             cone,
@@ -248,8 +251,10 @@ impl ConeCompileCacheInputV1 {
             dependencies,
             lir_target,
             backend,
+            apple_minimum_os,
             optimization: scoop_lir::OptimizationMode::Debug,
             debug_info: scoop_lir::DebugInfoLevel::None,
+            receiver_profile: scoop_manifest::ReceiverProfile::Off,
             export_ir: scoop_protocol::IrTemplateExport::Default,
             instrumentation: scoop_profile::Instrumentation::Off,
             profile_use: None,
@@ -259,6 +264,14 @@ impl ConeCompileCacheInputV1 {
 
     pub(crate) fn with_optimization(mut self, mode: scoop_lir::OptimizationMode) -> Self {
         self.optimization = mode;
+        self
+    }
+
+    pub(crate) fn with_receiver_profile(
+        mut self,
+        profile: &scoop_manifest::ReceiverProfile,
+    ) -> Self {
+        self.receiver_profile = profile.clone();
         self
     }
 
@@ -310,7 +323,9 @@ impl ConeCompileCacheInputV1 {
 
 impl WireEncode for ConeCompileCacheInputV1 {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        encoder.map(13)?;
+        let feedback = self.optimization == scoop_lir::OptimizationMode::Release
+            && self.receiver_profile != scoop_manifest::ReceiverProfile::Off;
+        encoder.map(if feedback { 15 } else { 14 })?;
         encoder.field(1)?;
         encoder.unsigned(1)?;
         encoder.field(2)?;
@@ -332,10 +347,18 @@ impl WireEncode for ConeCompileCacheInputV1 {
         encoder.field(10)?;
         self.debug_info.encode(encoder)?;
         encoder.field(11)?;
-        self.export_ir.encode(encoder)?;
-        encoder.field(12)?;
-        self.instrumentation.encode(encoder)?;
+        encoder.unsigned(u64::from(
+            self.apple_minimum_os.map_or(0, |version| version.packed()),
+        ))?;
+        if feedback {
+            encoder.field(12)?;
+            self.receiver_profile.encode(encoder)?;
+        }
         encoder.field(13)?;
+        self.export_ir.encode(encoder)?;
+        encoder.field(14)?;
+        self.instrumentation.encode(encoder)?;
+        encoder.field(15)?;
         encoder.array(u64::from(self.profile_use.is_some()))?;
         if let Some(path) = &self.profile_use {
             encoder.bytes(path.as_os_str().as_encoded_bytes())?;

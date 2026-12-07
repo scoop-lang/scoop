@@ -35,12 +35,16 @@ pub struct RegistryClient<'a> {
 
 impl<'a> RegistryClient<'a> {
     pub fn new(cache: &'a PackageCache) -> Self {
-        let http = ureq::Agent::config_builder()
+        let mut config = ureq::Agent::config_builder()
             .timeout_connect(Some(std::time::Duration::from_secs(30)))
-            .timeout_per_read(Some(std::time::Duration::from_secs(30)))
-            .build()
-            .into();
-        Self { cache, http }
+            .timeout_per_read(Some(std::time::Duration::from_secs(30)));
+        if let Some(proxy) = http::proxy_with_trimmed_exclusions() {
+            config = config.proxy(Some(proxy));
+        }
+        Self {
+            cache,
+            http: config.build().into(),
+        }
     }
 }
 
@@ -68,6 +72,8 @@ pub struct RegistryVersion {
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RegistryDependency {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub when: Option<scoop_manifest::TargetCondition>,
     pub key: DependencyCoordinateKey,
     pub version: VersionRequirement,
     pub source: RegistrySource,
@@ -90,7 +96,12 @@ pub enum RegistrySource {
 pub(super) fn archive_url(registry: &RegistryUrl, archive: &str) -> PmResult<String> {
     let url = url::Url::parse(registry.as_str())
         .and_then(|base| base.join(archive))
-        .map_err(|error| PmError::new(format!("invalid registry archive URL: {error}")))?;
+        .map_err(|error| {
+            PmError::new(
+                scoop_source::DiagnosticCode::E2016,
+                format!("invalid registry archive URL: {error}"),
+            )
+        })?;
     if archive.is_empty()
         || !matches!(url.scheme(), "http" | "https")
         || !url.username().is_empty()
@@ -98,6 +109,7 @@ pub(super) fn archive_url(registry: &RegistryUrl, archive: &str) -> PmResult<Str
         || url.fragment().is_some()
     {
         return Err(PmError::new(
+            scoop_source::DiagnosticCode::E2113,
             "archive must be an HTTP(S) URL without embedded credentials or fragment",
         ));
     }
@@ -112,12 +124,17 @@ fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> PmResult<Option<T>>
     };
     serde_json::from_reader(std::io::BufReader::new(file))
         .map(Some)
-        .map_err(|error| PmError::new(format!("{}: {error}", path.display())))
+        .map_err(|error| {
+            PmError::new(
+                scoop_source::DiagnosticCode::ICE2201,
+                format!("{}: {error}", path.display()),
+            )
+        })
 }
 
 fn write_json(path: &Path, value: &impl Serialize) -> PmResult<()> {
-    let bytes =
-        serde_json::to_vec_pretty(value).map_err(|error| PmError::new(error.to_string()))?;
+    let bytes = serde_json::to_vec_pretty(value)
+        .map_err(|error| PmError::new(scoop_source::DiagnosticCode::ICE2201, error.to_string()))?;
     atomic_write(path, &bytes)
 }
 

@@ -11,7 +11,16 @@ import scoop.collections.LinkedHashMap
  * [DecodingException] or [EncodingException].
  */
 public object Json {
-    /** Parses one complete, strict JSON document into an immutable value tree. */
+    /**
+     * Parses one complete, strict JSON document into an immutable value tree.
+     *
+     * ```scoop
+     * import scoop.json.Json
+     *
+     * val value = Json.parse("{\"name\":\"Scoop\"}")
+     * println(value["name"]!!.asString())
+     * ```
+     */
     public fun parse(text: String): JsonValue = JsonValue(JsonParser(text).parse())
 
     /** Renders an existing value tree directly, preserving number tokens and member order. */
@@ -35,15 +44,18 @@ public object Json {
      * Encodes one value as a complete JSON document. The companion overload requires the type
      * companion to implement [ValueEncoder]; the explicit overload uses the supplied codec.
      */
-    public fun <T> encodeToString(value: T, codec: ValueEncoder<T>): String =
-        renderJson(encodeToValue(value, codec).node)
+    public fun <T> encodeToString(value: T, codec: ValueEncoder<T>): String = renderJson(
+        encodeToValue(value, codec).node
+    )
 
     /**
      * Parses one complete JSON document and decodes it using the selected codec. Invalid syntax,
      * trailing input, and a value incompatible with the codec fail with [DecodingException].
      */
-    public fun <T> decodeFromString(text: String, codec: ValueDecoder<T>): T =
-        decodeFromValue(parse(text), codec)
+    public fun <T> decodeFromString(text: String, codec: ValueDecoder<T>): T = decodeFromValue(
+        parse(text),
+        codec
+    )
 
     /** Encodes a value tree using the value's companion codec. */
     public fun <T> encodeToValue(value: T): JsonValue
@@ -67,8 +79,8 @@ public object Json {
      * Decodes an existing JSON value tree using the supplied codec, preserving path information in
      * decoding errors.
      */
-    public fun <T> decodeFromValue(value: JsonValue, codec: ValueDecoder<T>): T =
-        codec.decode(JsonDecoder(value.node, ""))
+    public fun <T> decodeFromValue(value: JsonValue, codec: ValueDecoder<T>): T = codec
+        .decode(JsonDecoder(value.node, ""))
 
     /** Encodes String-key maps as JSON objects in map iteration order, using an explicit value codec. */
     public fun <V> objectEncoder(codec: ValueEncoder<V>): ValueEncoder<Map<String, V>> =
@@ -92,19 +104,25 @@ internal enum JsonNode {
     BooleanValue(Boolean),
     Number(String),
     Text(String),
-    Record(ArrayList<JsonMember>),
+    Record(Map<String, JsonNode>),
     Sequence(ArrayList<JsonNode>)
 }
-
-internal struct JsonMember(val name: String, val value: JsonNode)
 
 internal fun childPath(path: String, name: String): String {
     val result = StringBuilder().append(path).append("/")
     for (character in name) {
         when (character) {
-            case '~' -> { result.append("~0") }
-            case '/' -> { result.append("~1") }
-            else -> { result.append(character) }
+            case '~' -> {
+                result.append("~0")
+            }
+
+            case '/' -> {
+                result.append("~1")
+            }
+
+            else -> {
+                result.append(character)
+            }
         }
     }
     return result.toString()

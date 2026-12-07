@@ -190,11 +190,16 @@ pub enum ExprKind {
     ContextLookup(crate::ContextRequirementRef),
     /// Raw bytes embedded by a compiler input intrinsic.
     ByteArrayLiteral(Vec<u8>),
+    /// Bytes of a folded property constant retain their immutable object owner.
+    ByteArrayConstant {
+        bytes: Vec<u8>,
+        owner: ConstantObjectOwner<PropertyId>,
+    },
     /// A statically embedded Array<EmbeddedFile> with ordinary struct elements.
     EmbeddedFileArrayLiteral(Vec<crate::CompileTimeFile>),
     StringLiteral {
         value: String,
-        owner: StringConstantOwner<PropertyId>,
+        owner: ConstantObjectOwner<PropertyId>,
     },
     IntegerLiteral(HirIntegerConstant),
     BoolLiteral(bool),
@@ -464,17 +469,33 @@ pub enum ExprKind {
     },
 }
 
-/// Semantic owner selected before a string constant reaches MIR.
+/// Semantic owner selected before an immutable object constant reaches MIR.
 ///
 /// Ordinary expression literals are completed with the concrete callable (or
 /// initialization unit) that materializes their body. A folded property
 /// constant instead retains the property declaration that owns its one
 /// canonical immutable object, independent of how many use sites inline it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum StringConstantOwner<P> {
+pub enum ConstantObjectOwner<P> {
     CurrentDefinition,
     Property(P),
     PropertyElement { property: P, ordinal: u32 },
+}
+
+impl<P> ConstantObjectOwner<P> {
+    pub fn map<Q>(self, property: impl FnOnce(P) -> Q) -> ConstantObjectOwner<Q> {
+        match self {
+            Self::CurrentDefinition => ConstantObjectOwner::CurrentDefinition,
+            Self::Property(owner) => ConstantObjectOwner::Property(property(owner)),
+            Self::PropertyElement {
+                property: owner,
+                ordinal,
+            } => ConstantObjectOwner::PropertyElement {
+                property: property(owner),
+                ordinal,
+            },
+        }
+    }
 }
 
 pub type HirIntegerOperation = IntegerExpression<Box<Expr>>;

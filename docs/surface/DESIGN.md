@@ -62,7 +62,7 @@ Surface 所需的两项 window 前置能力已先行补齐，详见[规范第 11
 
 native frame source、Skia context、dirty 管理、Area 命中、逻辑 focus、文本测量均属于 Surface／graphics，不应塞进 window。ApplicationHost 的 watch 接口目前服务 asyncio；macOS 的帧通知可以用现有主循环和 proxy 接通，不先增加通用外部调度器或多 attachment 框架。以后某个平台确实需要新的宿主等待能力时，再按真实句柄语义补窄接口。
 
-代码依据：[指针模型](../../sysroot/src/scoop.window/src/input/pointer.scoop)、[窗口重绘](../../sysroot/src/scoop.window/src/window.scoop)、[native lease](../../sysroot/src/scoop.window/src/native/lifetime.scoop)、[AppKit 指针](../../sysroot/src/scoop.window/native/darwin/pointer.m)、[Win32 指针／捕获](../../sysroot/src/scoop.window/native/windows/input.c)、[asyncio 接入](../../sysroot/src/scoop.window.asyncio/src/application.scoop)。
+代码依据：[指针模型](../../sysroot/src/scoop.window/src/input/pointer.scoop)、[窗口重绘](../../sysroot/src/scoop.window/src/window.scoop)、[native lease](../../sysroot/src/scoop.window/src/native/lifetime.scoop)、[AppKit 指针](../../sysroot/src/scoop.window/native/darwin/input/pointer.m)、[Win32 指针／捕获](../../sysroot/src/scoop.window/native/windows/input/pointer.c)、[asyncio 接入](../../sysroot/src/scoop.window.asyncio/src/application.scoop)。
 
 ## 4. 共享层与平台层
 
@@ -216,7 +216,7 @@ FrameClock 使用现有 MonotonicTimeSource，在 owner 开始本帧时采样一
 
 静止时必须停止 Surface 自身的周期唤醒及 GPU 工作，具体合同见[规范第 4.1 节](../specs/SCOOP-SURFACE-SPEC.md#41-空闲帧需求与原生等待)。目标是既没有持续绘制，也没有每次只检查一下就返回的空帧循环；无需为保持静态画面反复 present，不因缓存和 GPU 资源仍被持有就继续运行时钟。
 
-现有源码已有按需基础：[SurfaceWindow.refresh](../../sysroot/src/scoop.surface/src/shared/host/window.scoop)结合 dirty、AnimationTimeline.hasWork、尺寸与可见性设置需求；[macOS 适配](../../sysroot/src/scoop.surface/native/darwin/renderer.m)在需求撤销时暂停 CAMetalDisplayLink，[Windows 适配](../../sysroot/src/scoop.surface/native/windows/notifications.cpp)解除 frame-latency 等待并退休排队通知。[动画时间轴](../../sysroot/src/scoop.surface/src/shared/animation/timeline.scoop)区分持有的动画与活动集合，[Animatable](../../sysroot/src/scoop.surface/src/shared/animation/animatable.scoop)在完成、暂停和取消时退出活动集合。UI 接入必须保留这些行为，并使自己的逻辑队列同样按需运行。
+现有源码已有按需基础：[SurfaceWindow.refresh](../../sysroot/src/scoop.surface/src/shared/host/window.scoop)结合 dirty、AnimationTimeline.hasWork、尺寸与可见性设置需求；[macOS 适配](../../sysroot/src/scoop.surface/native/apple/renderer.m)在需求撤销时暂停 CAMetalDisplayLink，[Windows 适配](../../sysroot/src/scoop.surface/native/windows/notifications.cpp)解除 frame-latency 等待并退休排队通知。[动画时间轴](../../sysroot/src/scoop.surface/src/shared/animation/timeline.scoop)区分持有的动画与活动集合，[Animatable](../../sysroot/src/scoop.surface/src/shared/animation/animatable.scoop)在完成、暂停和取消时退出活动集合。UI 接入必须保留这些行为，并使自己的逻辑队列同样按需运行。
 
 现有 [SurfaceHost 测试](../../sysroot/src/scoop.surface/tests/host.scoop)在一次性 WaitUntil 的静止区间检查 painter 计数不增加，也检查隐藏和最小化停帧。完整 UI 验收已补充逻辑／绘制入口、底层帧需求、display link 回调及提交计数的联合断言，见 [UI 实施记录](../ui/PROGRESS.md)；这些结果不代表已测量设备整体能耗或系统合成器活动。
 
@@ -279,7 +279,7 @@ Keyboard／ModifiersChanged 可用于快捷键与编辑命令；文本仅由 Tex
 
 绘图采用 Skia Ganesh Metal，段落采用共享 SkParagraph；系统字体用 Skia 的 CoreText font manager。选择 Ganesh 是为了先完成当前实际 Metal 接入，不同时实施 Graphite／Dawn 或另一套软件窗口 renderer。CPU RasterSurface 仍是 graphics 的真实离屏能力。
 
-使用 CAMetalDisplayLink，它从 macOS 14 提供与 CAMetalLayer 关联的更新、drawable 及预测时间。本仓库当前[发行配置](../../scripts/release.toml)为 macOS 27.0.1／SDK 27.0，两个 Darwin target 都沿用该基线；不能由 API 最低版本推导 Scoop 已支持旧系统。
+使用 CAMetalDisplayLink 获取与 CAMetalLayer 关联的更新、drawable 及预测时间。该 API 从 macOS 14 提供，两个 Darwin 目标库的最低部署版本均为 macOS 15.0。[发行配置](../../scripts/release.toml)
 
 当前 SDK 声明已经核实：CAMetalDisplayLink 提供 addToRunLoop、paused、invalidate；Update 提供 drawable、targetTimestamp、targetPresentationTimestamp。Skia Metal backend 的 GrMTLHandle 是 `const void*`，可由纯 C++ 持有。这允许继续使用现有 `.m` + `.cpp` 构建边界。
 

@@ -97,9 +97,10 @@ pub(super) fn execute(
                 });
             }
             if requests.len() != 1 {
-                return Err(config(
-                    "run requires exactly one selected executable; use -p group:name",
-                ));
+                return Err(
+                    config("run requires exactly one selected executable".to_owned())
+                        .with_help(scoop_source::DiagnosticCode::H2001, "use -p group:name"),
+                );
             }
             let request = requests.pop().expect("one selected root");
             let cwd = request.cwd.clone();
@@ -126,7 +127,11 @@ pub(super) fn execute(
                 reporter.diagnostics_policy(),
             )?;
             let cwd = std::env::current_dir().map_err(config)?;
-            for result in scoop::build_all(requests)? {
+            let isolate: Vec<_> = requests
+                .iter()
+                .map(|request| request.graph.isolate_tests())
+                .collect();
+            for (result, isolate) in scoop::build_all(requests)?.into_iter().zip(isolate) {
                 reporter.built(&result).map_err(config)?;
                 if args.no_run {
                     continue;
@@ -135,37 +140,37 @@ pub(super) fn execute(
                 let directory = summary
                     .test_directory()
                     .ok_or_else(|| config("test artifact has no test directory"))?;
-                let selected =
-                    super::test_selection::select(directory, args.filter.as_deref(), args.ignored);
+                use super::test_selection::{Purpose, select};
+                let target = summary.cone().coordinate().name();
+                let purpose = if args.list {
+                    Purpose::List
+                } else {
+                    Purpose::Run
+                };
+                let selected = select(directory, args.filter.as_deref(), args.ignored, purpose);
                 if args.list {
-                    reporter
-                        .test_list(
-                            summary.cone().coordinate().name(),
-                            &selected.directory,
-                            selected.empty_reason,
-                        )
-                        .map_err(config)?;
+                    reporter.test_list(target, &selected).map_err(config)?;
                     continue;
                 }
-                let target = summary.cone().coordinate().name().to_owned();
-                let outcome = match result {
-                    BuildOutcome::Executable {
-                        build, executable, ..
-                    } => super::test_run::program(
-                        &executable,
-                        &build.output,
-                        &selected,
-                        args.nocapture,
-                        &cwd,
-                        reporter,
-                        &target,
-                    )
-                    .map(|status| {
-                        status.map_or(CommandOutcome::Complete(true), CommandOutcome::Child)
-                    }),
-                    _ => Err(config("test did not produce an executable")),
-                }?;
-                if let CommandOutcome::Child(status) = outcome
+                let BuildOutcome::Executable {
+                    build, executable, ..
+                } = &result
+                else {
+                    return Err(config("test did not produce an executable"));
+                };
+                let status = super::test_run::program(
+                    executable,
+                    &build.output,
+                    &selected,
+                    super::test_run::Options {
+                        isolate,
+                        nocapture: args.nocapture,
+                    },
+                    &cwd,
+                    reporter,
+                    target,
+                )?;
+                if let Some(status) = status
                     && !status.success()
                 {
                     return Ok(CommandOutcome::Child(status));
@@ -177,13 +182,15 @@ pub(super) fn execute(
             let cwd = std::env::current_dir().map_err(config)?;
             let sysroot = absolute(
                 &cwd,
-                scoop_toolchain::configured_sysroot_root(sysroot).map_err(config)?,
+                scoop_toolchain::configured_sysroot_root(sysroot)
+                    .map_err(crate::cli::commands::toolchain)?,
             )?;
             let (c_toolchain, final_link) = args.native.resolve(&cwd, &sysroot)?;
             let request = scoop::LinkRequest {
                 cache_dir: absolute(
                     &cwd,
-                    scoop_toolchain::configured_cache_root(args.cache_dir).map_err(config)?,
+                    scoop_toolchain::configured_cache_root(args.cache_dir)
+                        .map_err(crate::cli::commands::toolchain)?,
                 )?,
                 root_slib: absolute(&cwd, args.root_slib)?,
                 dependency_slibs: paths(&cwd, args.dependency_slib)?,
@@ -214,7 +221,7 @@ pub(super) fn target(explicit: Option<String>) -> BuildResult<String> {
         Some(target) => Ok(target),
         None => scoop_toolchain::host_target_triple()
             .map(str::to_owned)
-            .map_err(config),
+            .map_err(crate::cli::commands::toolchain),
     }
 }
 pub(super) fn absolute(cwd: &Path, path: PathBuf) -> BuildResult<PathBuf> {
@@ -231,5 +238,13 @@ pub(super) fn paths(cwd: &Path, paths: Vec<PathBuf>) -> BuildResult<Vec<PathBuf>
     paths.into_iter().map(|path| absolute(cwd, path)).collect()
 }
 pub(super) fn config(error: impl std::fmt::Display) -> Box<BuildFailure> {
-    BuildFailure::tool("SCOOP_CLI_CONFIG", BuildFailurePhase::Request, error)
+    BuildFailure::tool(
+        scoop_source::DiagnosticCode::E2001,
+        BuildFailurePhase::Request,
+        error,
+    )
+}
+
+pub(super) fn toolchain(error: scoop_toolchain::ToolchainError) -> Box<BuildFailure> {
+    BuildFailure::toolchain(BuildFailurePhase::Request, error)
 }

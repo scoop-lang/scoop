@@ -10,7 +10,8 @@ mod layout;
 mod registers;
 mod scoop;
 
-pub use c::{c_indirect_passing, c_integer_extension};
+pub use aggregate::indirect_passing;
+pub use c::c_integer_extension;
 
 pub use lir::ProcedureAbi;
 

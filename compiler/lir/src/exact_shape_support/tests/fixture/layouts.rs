@@ -170,7 +170,7 @@ fn empty_struct(
         RepresentationRole::ManagedValue,
         ScanRole::InlineValue,
     );
-    let value = ExactValueLayoutV1::ordinary_struct(identity, false, &[], &foundation).unwrap();
+    let value = ExactValueLayoutV1::ordinary_struct(identity, &[], &foundation).unwrap();
     (value, foundation)
 }
 

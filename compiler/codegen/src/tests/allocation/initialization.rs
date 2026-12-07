@@ -144,7 +144,6 @@ fn initialization_counts_dense_structs_and_tuples_but_not_aggregate_padding() {
                     "InitializationPayload".into(),
                     16,
                     8,
-                    false,
                     fields
                         .iter()
                         .enumerate()
@@ -269,6 +268,7 @@ fn initialization_does_not_assume_conditional_writes_execute() {
         terminator: Terminator::Return { value: None },
     });
     function.blocks[function.entry].terminator = Terminator::CondBr {
+        weights: None,
         cond: Value::Param(0),
         then_block: written,
         else_block: skipped,

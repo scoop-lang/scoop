@@ -1,21 +1,58 @@
-# HTTP 协议库
+# scoop.http
 
-`scoop:scoop.http:0.1.0` 是普通内存协议库。它不连接 socket、不进行 TLS 握手；传入／取出的字节使用既有 NativeByteBuffer，调用者串行操作同一实例并显式 close。公开合同见 [HTTP 规范](../../../docs/specs/SCOOP-HTTP-SPEC.md)，完成范围见 [M53 记录](../../../docs/milestone53/PROGRESS.md)。
+HTTP 内存协议库，提供 HTTP/1 编解码、HTTP/2 session，以及 SSE、WebSocket、AWS EventStream 和 NDJSON 等正文协议。调用者驱动字节输入、输出和事件读取，可在不同传输或应用层中复用。
 
-`AwsEventStreamDecoder` 读取 HTTP body 内的 AWS 二进制 EventStream，使用 receive／nextMessage／endInput，与 SSE 各有明确的 wire 格式。解码器验证帧长、前缀与消息 CRC，保留 typed headers 和原始 payload，最多保留一条待交付消息。异步 source 位于 scoop.http.asyncio，合同见 [EventStream 接收规范](../../../docs/specs/SCOOP-HTTP-EVENTSTREAM-SPEC.md)。
+HTTP/1 解码、HTTP/2 帧、HPACK 和流控使用普通 Scoop；增量暂存使用可复用的 unmanaged byte buffer，交付消息与正文时形成独立数组快照。应用不需要准备 llhttp 或 nghttp2。后端诊断名为 `Scoop HTTP/1` 与 `Scoop HTTP/2`。
 
-`NdjsonDecoder(maxRecordBytes = 1048576)` 按 LF／CRLF 定界严格 UTF-8 记录，使用 receive／nextRecord／endInput；保留空行和未改写的 JSON 文本，最多保留一条待交付记录，允许 EOF 交付最后一条非空尾行。该层不解析 JSON，具体消息由上层解释；见 [NDJSON 接收规范](../../../docs/specs/SCOOP-HTTP-NDJSON-SPEC.md)。
+## 主要 API
 
-HTTP/1 的 Http1Decoder.client／server 提供 receive、nextEvent、endInput。客户端先用 expectResponse 按顺序登记请求方法；HEAD、信息响应、CONNECT 和 101 才能正确关联。解析到切换边界后，buffer 中保留未消费后缀；服务端拒绝候选升级时可调用 resumeHttp1。
+| 需求 | 入口 |
+| --- | --- |
+| HTTP/1 | `Http1Decoder.client`／`server`、`Http1Encoder` |
+| HTTP/2 | `Http2Session.client`／`server` |
+| 头部与请求目标 | `HttpField`、`HttpRequestHead`、`HttpResponseHead`、`HttpRequestTarget` |
+| 协议选择与升级 | `selectHttpAlpn`、`HttpCleartextProbe`、h2c 工厂 |
+| 流式正文协议 | SSE、`AwsEventStreamDecoder`、`NdjsonDecoder` |
+| WebSocket | `WebSocketHandshake` 与帧／消息编解码 |
 
-Http1Encoder 固定客户端／服务端角色，以 beginRequest／beginResponse、writeBody、finish 生成字节。body 定界显式选择 Empty、Length、Chunked 或响应 Eof；每个 begin 都需要 finish。mustClose 和 isSwitched 告诉调用者该连接的后续处理要求，编码器不隐含发送或关闭传输。
+## 依赖与入门
 
-HttpField 保留有序的名称／值字节快照与 neverIndex，findAll 不合并重复项。文本转换由调用者显式选择，例如 String.fromUtf8；不解析下载文件名、字符集或百分号编码。
+在应用的 `Cone.toml` 中声明直接使用的库：
 
-HTTP/2 的 Http2Session.client／server 使用 nghttp2 1.70.0，通过 receive、takeOutput 和 nextEvent 驱动。submitRequest 返回 stream ID；有 body 或 trailer 时显式 endStream=false，再调用 writeBody／finish。writeBody 允许短写或因待发送容量已满而返回零，此时需要推进输出及对端的窗口更新。应用实际读取或丢弃 DATA 后调用 consume，reset 则明确放弃该流未消费数据。
+```toml
+[dependencies]
+"scoop:scoop.http" = "0.1.0"
+```
 
-HTTP/2 事件分别交付初始头、信息响应、DATA、trailer、单向 End、完整 StreamClosed、GOAWAY、SETTINGS 与后端忽略的字段。请求伪头使用 HttpRequestTarget.Http2／Connect，never-index 标记使用 Http2RequestIndexing；响应没有 reason phrase。receive 兼容选项、实际本地限制和向对端声明的 SETTINGS 分开配置，发送字段保持严格校验。客户端声明禁用 push。
+以下片段使用公开 API：
 
-selectHttpAlpn 选择已协商的协议；HttpCleartextProbe 保留分段前言和原 buffer 后缀。h2c 使用 prepareHttp2Upgrade／readHttp2UpgradeSettings、http2UpgradeAccepted／http2UpgradeResponse，并在 HTTP/1 请求 body 完成后调用 Http2Session.upgradedClient／upgradedServer。客户端使用与升级请求相同的 SETTINGS；升级后的首个请求为 stream 1，下一条新请求从 stream 3 开始。普通拒绝响应继续按 HTTP/1 处理，不自动重发。
+```scoop
+import scoop.http.*
 
-llhttp 固定为 9.4.3。HTTP/1 的编码器与客户端响应上下文接受任意合法方法 token，保留大小写；只有精确的 HEAD／CONNECT 采用对应的特殊响应规则。服务端请求解析仍限于 llhttp 的已知方法集合，CUSTOM 等扩展 token 会得到明确的 HttpException，接收宽容不改变这个服务端限制。默认接受合法非 ASCII 字段值。legacyHeaderValues 使用上游较宽的 lenient_headers；不公开存在已知 NUL 不前进路径的 header_value_relaxed。宽容改变的实际定界行为必须按规范解释，不能据其名称推断更强保证。
+fun main() {
+    Http1Encoder(HttpRole.Server)
+        .use { encoder ->
+            val head = HttpResponseHead(HttpVersion.Http11, 204U)
+            print(String.fromUtf8(encoder.beginResponse(head, "GET".toByteArray())))
+            print(String.fromUtf8(encoder.finish()))
+        }
+}
+```
+
+## 使用约定
+
+本库处理协议数据，TCP、TLS 和异步等待由下层传输提供。codec 使用显式 receive／takeOutput／nextEvent 合同，调用者串行驱动同一实例并关闭资源。
+
+HTTP/1 客户端先登记实际请求方法以关联响应；每次 begin 都需要 finish，包括空正文。定界、HEAD／CONNECT、信息响应和升级后缀按明确状态处理，不能仅凭 socket EOF 代替协议结束。
+
+发送与接收接受任意合法 method token，保留大小写和标点；只有精确的 `HEAD` 与 `CONNECT` 使用相应响应定界上下文。`Http1Event.End` 的 Boolean 为 keep-alive，true 表示协议允许复用传输。
+
+HTTP/2 允许短写和流控等待，应用实际读取或丢弃 DATA 后归还窗口。协议升级保留尚未消费的传输后缀。EventStream 与 SSE 使用不同 wire 格式；NDJSON 返回原始 UTF-8 记录，JSON 解释由上层负责。
+
+## 示例与参考
+
+- [HTTP/1 与 SSE 示例](examples/README.md)
+- [HTTP 规范](../../../docs/specs/SCOOP-HTTP-SPEC.md)
+- [EventStream 规范](../../../docs/specs/SCOOP-HTTP-EVENTSTREAM-SPEC.md)
+- [NDJSON 规范](../../../docs/specs/SCOOP-HTTP-NDJSON-SPEC.md)
+- [异步协议传输](../scoop.http.asyncio/README.md)

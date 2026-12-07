@@ -4,8 +4,10 @@ use serde_json::{Value, json};
 pub(super) fn inline(outcome: InlineOutcome) -> &'static str {
     match outcome {
         InlineOutcome::Inlined => "inlined",
+        InlineOutcome::InlineHint => "inlined-by-hint",
         InlineOutcome::ClassFields => "inlined-with-class-fields",
         InlineOutcome::KnownClosure => "inlined-known-closure",
+        InlineOutcome::ClosurePair => "inlined-callback-pair",
         InlineOutcome::Required => "required-expansion",
         InlineOutcome::Profitability => "not-profitable",
         InlineOutcome::CallerGrowth => "caller-growth",
@@ -26,11 +28,13 @@ pub(super) fn estimate(estimate: &InlineEstimate) -> Value {
         "original": {"execution": estimate.original_execution, "size": estimate.original_size},
         "baseline": {"execution": estimate.baseline_execution, "size": estimate.baseline_size},
         "ordinary": cost(estimate.ordinary),
+        "inline_hint": estimate.inline_hint,
         "class_projection": match estimate.projection {
             InlineProjection::NotAttempted => json!({"status": "not-attempted"}),
             InlineProjection::Unproven => json!({"status": "unproven"}),
             InlineProjection::Estimated(estimate) => json!({"status": "estimated", "cost": cost(estimate)}),
         },
+        "callback_pair": estimate.callback_pair.map(|p| json!({"cost": cost(p.cost), "region_growth": p.region_growth, "invokes": p.invokes})),
         "remaining_growth": estimate.remaining_growth, "in_loop": estimate.in_loop,
         "region_remaining_growth": estimate.region_remaining_growth,
         "caller_remaining_growth": estimate.caller_remaining_growth,
@@ -78,7 +82,7 @@ fn missing(reason: scoop_profile::MissingCount) -> &'static str {
 fn cost(cost: InlineCost) -> Value {
     json!({"execution": cost.execution, "size": cost.size,
         "growth": cost.growth, "net_growth": cost.net_growth, "complexity": cost.complexity,
-        "benefit": {"call": cost.benefit.call, "abi": cost.benefit.abi,
+        "benefit": {"call": cost.benefit.call, "abi": cost.benefit.abi, "loop_dispatch": cost.benefit.loop_dispatch,
             "simplification": cost.benefit.simplification, "projection": cost.benefit.projection},
         "weighted_benefit": cost.weighted_benefit, "penalty": cost.penalty})
 }
@@ -94,6 +98,7 @@ pub(super) fn allocation_kind(kind: AllocationKind) -> &'static str {
 pub(super) fn allocation(outcome: AllocationOutcome) -> Value {
     let reason = match outcome {
         AllocationOutcome::Eliminated => "eliminated",
+        AllocationOutcome::MaterializedOnEscape => "materialized-on-escape",
         AllocationOutcome::ReleaseHook => "release-hook",
         AllocationOutcome::Representation => "class-representation",
         AllocationOutcome::AmbiguousSource => "ambiguous-source",

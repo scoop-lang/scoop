@@ -1,0 +1,124 @@
+schema = 1
+name = "apple-deployment-target"
+when = { os = ["darwin", "ios"] }
+requires_target_execution = false
+inputs = ["provider", "app"]
+tools = ["scoop", "scoopc"]
+tags = ["native-link", "compiler-correctness", "deployment"]
+
+[vars]
+baseline_scoop = ["/usr/bin/env", "-u", "MACOSX_DEPLOYMENT_TARGET", "-u", "IPHONEOS_DEPLOYMENT_TARGET", "${scoop}"]
+common = ["--release", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "--target-dir", "${work}/target", "--message-format", "json"]
+
+[[steps]]
+name = "prepare"
+files = [
+    { copy = { from = "${fixture}/provider", to = "${work}/provider" } },
+    { copy = { from = "${fixture}/app", to = "${work}/app" } },
+]
+
+[[steps]]
+name = "library"
+argv = [{each = "${baseline_scoop}"}, "build", "${work}/provider", {each = "${common}"}, {each = "${compile_args}"}, "-o", "${work}/provider.slib"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "baseline"
+argv = [{each = "${baseline_scoop}"}, "build", "${work}/app", {each = "${common}"}, {each = "${link_args}"}, "-o", "${work}/program"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "inspect-baseline"
+argv = ["xcrun", "vtool", "-show-build", "${work}/program"]
+exit = 0
+stdout = {regex = '(?s).*\n\s*platform (?:MACOS\s+minos 15\.0|(?:IOS|IOSSIMULATOR)\s+minos 17\.0)\n.*'}
+stderr = ""
+
+[[steps]]
+name = "environment"
+env = { MACOSX_DEPLOYMENT_TARGET = "26.0", IPHONEOS_DEPLOYMENT_TARGET = "26.0" }
+argv = ["${scoop}", "build", "${work}/app", {each = "${common}"}, {each = "${link_args}"}, "-o", "${work}/program"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "inspect-environment"
+argv = ["xcrun", "vtool", "-show-build", "${work}/program"]
+exit = 0
+stdout = {regex = '(?s).*\n\s*minos 26\.0\n.*'}
+stderr = ""
+
+[[steps]]
+name = "override"
+env = { MACOSX_DEPLOYMENT_TARGET = "26.0", IPHONEOS_DEPLOYMENT_TARGET = "26.0" }
+argv = ["${scoop}", "build", "${work}/app", {each = "${common}"}, {each = "${link_args}"}, "${deployment_option}", "26.1", "-o", "${work}/program"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "inspect-override"
+argv = ["xcrun", "vtool", "-show-build", "${work}/program"]
+exit = 0
+stdout = {regex = '(?s).*\n\s*minos 26\.1\n.*'}
+stderr = ""
+
+[[steps]]
+name = "reject-root"
+argv = ["${scoop}", "link", "--root-slib", "${override.result.root.path}", {each = "${override.result.dependencies}", field = "path", prefix = "--dependency-slib"}, {each = "${link_args}"}, "--sysroot", "${sysroot}", "--cache-dir", "${cache}", "${deployment_option}", "26.0", "-o", "${work}/invalid", "--message-format", "json"]
+exit = 1
+stdout = ""
+stderr = ""
+json = "stderr"
+checks = [
+    {actual = "${reject-root.diagnostics.0.code}", equals = "E2307"},
+    {actual = "${reject-root.diagnostics.0.message}", contains = "dev.deployment:app:0.1.0 requires"},
+    {actual = "${reject-root.diagnostics.0.message}", contains = "26.1.0, but the selected deployment is 26.0.0"},
+    {file = "${work}/invalid", exists = false},
+]
+
+[[steps]]
+name = "reuse"
+argv = ["${scoop}", "build", "${work}/app", {each = "${common}"}, {each = "${link_args}"}, "${deployment_option}", "26.0.0", "-o", "${work}/program"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [{actual = "${reuse.result.root.path}", equals = "${environment.result.root.path}"}]
+
+[[steps]]
+name = "raise-library"
+argv = ["${scoop}", "build", "${work}/provider", {each = "${common}"}, {each = "${compile_args}"}, "${deployment_option}", "26.1", "-o", "${work}/provider.slib"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "reject-library"
+argv = ["${scoop}", "build", "${work}/app", {each = "${common}"}, {each = "${link_args}"}, "${deployment_option}", "26.0", "-o", "${work}/invalid"]
+exit = 1
+stdout = ""
+stderr = ""
+json = "stderr"
+checks = [
+    {actual = "${reject-library.diagnostics.0.code}", equals = "E2307"},
+    {actual = "${reject-library.diagnostics.0.message}", contains = "dev.deployment:provider:0.1.0 requires"},
+    {actual = "${reject-library.diagnostics.0.message}", contains = "26.1.0, but the selected deployment is 26.0.0"},
+    {file = "${work}/invalid", exists = false},
+]

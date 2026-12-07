@@ -2,7 +2,6 @@
 
 use std::collections::HashSet;
 
-use scoop_ast::Span;
 use scoop_hir as hir;
 
 use crate::Lowerer;
@@ -155,102 +154,5 @@ impl Lowerer {
                 Some(requirements)
             }
         }
-    }
-
-    pub(crate) fn requires_unsafe_use(&self, ty: hir::TypeId) -> bool {
-        self.requires_unsafe_use_inner(ty, None, &mut HashSet::new())
-    }
-
-    fn requires_unsafe_use_inner(
-        &self,
-        ty: hir::TypeId,
-        environment: Option<&TypeEnvironment<'_>>,
-        visiting: &mut HashSet<hir::TypeId>,
-    ) -> bool {
-        match &self.types[ty] {
-            hir::Type::Struct(application) => {
-                let application = &self.struct_applications[*application];
-                let id = application.template;
-                if self.struct_interior_mutable(id) {
-                    return true;
-                }
-                if !visiting.insert(ty) {
-                    return false;
-                }
-                let nested = TypeEnvironment {
-                    bindings: self
-                        .struct_definition(id)
-                        .type_params
-                        .iter()
-                        .zip(application.arguments.iter().copied())
-                        .map(|(parameter, argument)| (parameter.id, argument))
-                        .collect(),
-                    parent: environment,
-                };
-                let result = self
-                    .struct_definition(id)
-                    .semantic_fields()
-                    .iter()
-                    .any(|field| self.requires_unsafe_use_inner(field.ty, Some(&nested), visiting));
-                visiting.remove(&ty);
-                result
-            }
-            hir::Type::Enum(application) => {
-                let application = &self.enum_applications[*application];
-                let id = application.template;
-                if !visiting.insert(ty) {
-                    return false;
-                }
-                let nested = TypeEnvironment {
-                    bindings: self
-                        .enum_definition(id)
-                        .type_params
-                        .iter()
-                        .zip(application.arguments.iter().copied())
-                        .map(|(parameter, argument)| (parameter.id, argument))
-                        .collect(),
-                    parent: environment,
-                };
-                let result = self.enum_definition(id).variants.iter().any(|variant| {
-                    variant.fields.iter().any(|field| {
-                        self.requires_unsafe_use_inner(field.ty, Some(&nested), visiting)
-                    })
-                });
-                visiting.remove(&ty);
-                result
-            }
-            hir::Type::Tuple(elements) => elements
-                .iter()
-                .any(|ty| self.requires_unsafe_use_inner(*ty, environment, visiting)),
-            hir::Type::Param(index) => environment.is_some_and(|environment| {
-                let (argument, parent) = environment
-                    .resolve(*index)
-                    .expect("the complete type environment binds every referenced parameter");
-                self.requires_unsafe_use_inner(argument, parent, visiting)
-            }),
-            _ => false,
-        }
-    }
-
-    pub(crate) fn require_unsafe_type_use(&mut self, ty: hir::TypeId, span: Span) -> bool {
-        if !self.requires_unsafe_use(ty) {
-            return true;
-        }
-        let safety = self
-            .safety_contexts
-            .last()
-            .copied()
-            .expect("the safety context stack is initialized");
-        if safety == hir::Safety::Unsafe {
-            return true;
-        }
-        self.error(
-            span,
-            format!(
-                "value of type {} contains `@InteriorMutable` state and requires an unsafe context",
-                self.type_name(ty)
-            ),
-        );
-        false
     }
 }

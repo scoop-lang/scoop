@@ -4,6 +4,8 @@
 
 ## 1. 窗框模式与实际几何
 
+已打开的桌面窗口通过 `Window.frameCapabilities` 查询当前后端的窗框能力。该属性与 `ActiveApplication.desktopCapabilities().frame` 返回相同字段，只调用窗框查询。它与其他窗框操作同样要求 owner 线程。
+
 `WindowFrame.System(WindowContentMode.Standard | Extended)` 由平台宿主绘制装饰；`WindowFrame.Client` 由应用绘制，应用也可以完全不绘制标题栏。创建属性 `frame` 默认 System(Standard)，运行中使用 `setFrame`。删除 decorations／setDecorations；macOS TitlebarOptions 只保留 transparent、titleHidden，fullSizeContent 合并为 Extended，不保留双轨配置。resizable、buttons、transparent、level 继续独立工作。
 
 System 包含 GTK/libadwaita CSD 标题栏；Client 隐藏该标题栏和系统可见边框，保留现有内容 widget／renderer。Extended 保留系统按钮，让内容进入标题栏：AppKit 使用 FullSizeContentView，Win32 使用 NCCALCSIZE／DWM 原生按钮，GTK 使用 AdwToolbarView 的内容延伸。不能实现的后端或具体组合返回 Unsupported，不悄悄替换模式。
@@ -16,11 +18,15 @@ Win32 当前的 HWND 宿主不组合 Extended 与非空原生菜单栏：HMENU �
 
 `Window.frameRevision: ULong` 是原生窗框／区域配置的短期版本快照。在同一窗口原生尺寸、DPI、窗框或内容偏移失效时，先更新该值并撤销旧区域，再排队 FrameChanged；即使通知尚未派发，值已反映失效。Surface 在采集和发布区域之间比较它，避免绘制回调内切换配置后重新发布旧几何。读取不重新计算按钮布局，只提供同一窗口内的相等比较，不用作跨窗口身份或持久版本。
 
+完成全屏切换时，原生窗框及区域失效并发送 FrameChanged。再次读取 `frameMetrics` 得到实际布局与按钮占用，读取 `isFullscreen` 得到当前状态。全屏请求见[窗口规范第 4.4 节](SCOOP-WINDOW-SPEC.md#44-全屏)。
+
 `DesktopCapabilities.frame` 分别声明 client、extendedContent、systemResizeEdges、beginMove、beginResize、windowMenu、windowRegion、inputRegion、ignoreMouse、shadow、resizeHitRegions、systemButtonHitRegions。它描述后端提供的操作，具体窗口状态仍会影响请求；不表示 WM 已接受异步请求。
 
 ## 2. 原生外观
 
 `setShadow(WindowShadow.System | None)` 只请求系统阴影；它不绘制应用阴影。后端不能独立控制时返回 Unsupported。透明背景与阴影互不隐式覆盖；AppKit 同步窗口 opaque 与现有 CAMetalLayer，renderer 不继续使用创建时的旧值。
+
+系统窗后毛玻璃的 capability、可选创建偏好与原生配置见[window 规范 §4.5](SCOOP-WINDOW-SPEC.md#45-系统窗后毛玻璃)。blur 与 transparent 保持独立意图；AppKit／Win32 根据当前已安装效果同步宿主透明状态，关闭恢复原透明设置和当前窗框／全屏所需配置。Win32 的客户区边距由这一组合决定；切换 frame、全屏和 transparent 不能清掉仍安装的系统背景。普通窗口底色承接 renderer 的透明区域，效果不可用时不留下额外透明或窗框变更。
 
 platform.windows 提供 `WindowsFrameCapabilities` 与独立的边框色、标题栏色、文字色、圆角偏好 setter。颜色为 Default／None（仅边框）／Rgb，圆角为 Default／Square／Round／SmallRound；按实际 DWM attribute 探测，不用主题名或 OS 字符串猜测。不支持的 attribute 返回 Unsupported，native 状态转换不能将它变成正数错误码。DWM 边框宽度只查询，不提供任意宽度 setter。透明／region 等组合是否实际使用圆角由系统决定。
 

@@ -17,6 +17,20 @@
 
 每批完成后先格式化／lint，再运行相应测试，提交并推送分支，检查并合并远端 main。原始日志与临时验收产物保存在仓库外；本文只记录范围、结果与实际限制。
 
+## 程序化全屏（2026-11-24）
+
+- macOS arm64 的 376 项窗口、Surface、UI 和演示相关测试通过。每个需要启动 Application 的用例在独立进程中完成验证。`native-desktop --smoke` 通过。
+- Linux GNU 在 Xvfb／Openbox 的 X11 和嵌套 Weston 的 Wayland 上分别通过 8 项测试和 `native-desktop --smoke`。X11 专项覆盖无合成器时的全屏几何，演示用同一 X11 环境加合成器验证透明异形窗口。
+- Windows x86_64 MSVC UCRT 在已登录的桌面会话中通过全屏、普通窗口、窗框值和菜单测试。全屏专项覆盖进入前处于普通或最大化的窗口，以及退出时的状态和布局恢复。原版及本分支的演示均需要重建缺少 `scoop_unicode_free` 的文本后端归档，此次通过 `--library-path` 使用重建产物完成链接。演示 `--smoke`、原生窗框与窗口 asyncio 两项额外回归在本分支和基线均触发 `scoop stackmap: no exact record for managed return PC`。演示在使用仓库源码重建运行时后仍复现该问题。
+
+## 多格式文本剪贴板
+
+`ClipboardText`、`Clipboard.writeTexts` 和带媒体类型的 `readText` 让同一系统项目提供纯文本、Markdown、HTML 及自定义文本表示。共享层统一 MIME 规范化、重复格式、NUL、换行和 owner 合同；所有参数先检查，native 准备完成后发布。macOS 使用 UTI，Linux 使用 GDK MIME provider，Windows 使用 Unicode 纯文本及 MIME 注册格式，并使用应用的隐藏宿主窗口取得 clipboard owner。
+
+macOS aarch64 上使用 `~/.scoop` 完成 Scoop 与 native 格式检查、`check --tests --release` 和原生 `ClipboardTest`。测试通过，覆盖多个表示与标准 UTI 互通、自定义 MIME、格式缺失与空文本、重复格式、UTF-8／NUL、原生写入失败、换行、超过 1 MiB 的中文／emoji 文本，以及 owner 与应用生命周期；测试保存并恢复系统剪贴板原有全部项目和格式。Linux 与 Windows 后端已同步实现，本批未在这两个系统运行验证。
+
+公共规范、库 README、组件平台说明与编程 skill 的 API 导航同步更新。消费这些接口的 Markdown 库和编辑器现由独立仓库 [scoop-lang/scoop-markdown](https://github.com/scoop-lang/scoop-markdown) 维护，编辑器剪贴板与原生输入验收见其[实施记录](https://github.com/scoop-lang/scoop-markdown/blob/main/docs/markdown/PROGRESS.md)。
+
 ## Windows 阶段
 
 ### 1. COFF import 选择
@@ -159,3 +173,13 @@ GUI 测试串行执行。曾并行运行三个目标的桌面测试，MinGW UCRT
 验证：Scoop 格式化／check、native clang-format／Wall／Wextra／Werror 通过。window 的 12 项 release 测试通过，其中真实 AppKit 集成覆盖无装饰窗口焦点、interpretKeyEvents 命令键、11 个有序文本批次、组合内替换、emoji 边界、非法范围整批拒绝、重复 unmark／开关、候选窗坐标及 GC 后载荷。更新 27 个 Cone 的开发 sysroot 后，窗口 asyncio 模态／取消测试和 Metal 实际 GPU 首帧复核通过；定时标题示例通过 release 检查和链接。
 
 本阶段提供可用的 macOS 窗口／输入／renderer／asyncio 骨架。Linux、Windows 和其他窗口后端，以及全屏控制、raw device、触摸／高级手势、捕获和文件拖放留待后续。显示器热插拔、混合 DPI、各键盘布局、系统输入法候选交互及真实用户拖动未做人工验收；原生协议调用和实际 modal／menu tracking 测试不替代这些硬件／桌面交互验证。
+
+## 2026-12-04：系统窗后毛玻璃
+
+按[系统背景设计](SYSTEM-BACKDROP.md)新增 `WindowBackdropCapabilities` 与窗口级 `backdropCapabilities()`，保留 `setBlur`，创建 blur 改为可选外观偏好。AppKit 复用系统效果并在构造失败时报告资源错误；Win32 按实际 HWND 查询／设置 DWM Desktop Acrylic，协调独立透明意图、客户区边距与原生底色，功能缺失不使普通窗口创建失败。Linux 报告不可用，不增加效果实现。UIKit／HarmonyOS 的共享入口同样明确返回不可用。
+
+本地验证使用配套的 2026-12-03 开发工具链、macOS ARM64、release；共用系统库资源，只重建受窗口接口变化影响的 window／Surface／window.asyncio。Scoop 格式与类型检查、Objective-C 严格告警、原生 clang-format、无警告 API 文档生成及新类型／函数检索通过。三个定向原生测试通过：新增 backdrop 测试覆盖真实 NSVisualEffectView 配置、十阶段启停／透明／窗框／尺寸／renderer 重建与收尾；AppKit 输入和跨线程 lease 回归、原生窗框／区域／输入回归同时通过。
+
+远端验证同样只准备一个共用开发 sysroot，并重建三个受影响的库。Windows 11 Pro build 26300、x86_64 MSVC UCRT 的严格原生编译通过，登录用户的交互会话运行新增测试成功，capability 为 true；真实 HWND 的 DWM 属性、启停后的 GDI 底色、透明意图、窗框切换、renderer 重建和完整收尾均通过。Linux x86_64、GTK 4.22.4／libadwaita 1.9.1 的严格原生编译与类型检查通过；新增测试在 Xvfb 的 X11 和 Weston 14.0.2 headless GL 的 Wayland 上各通过一次，capability 为 false，覆盖可选创建回退、Unsupported 启用、无效果关闭及相同的窗口／Surface 组合。GNOME 会话锁屏造成的真实帧暂停通过使用临时测试显示服务闭合，测试显示服务在运行结束后关闭；GLib 头文件告警仅在引用系统头的范围内屏蔽，测试代码仍执行严格告警检查。
+
+本轮验证实际原生配置与提交帧，未做手工移动窗口、系统透明设置切换及跨桌面视觉验收。按用户本轮提供的环境，只验收 Windows DWM 可用状态；低版本 Windows 加载与不可用状态未实跑，其他 Windows target 未单独构建。当前本机安装未包含配套 iOS／HMOS 系统库，因此没有将移动目标检查记为通过；不为本轮桌面功能重新准备移动端发行资源。

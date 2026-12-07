@@ -1,7 +1,7 @@
 [
   {
-    "code": "SCOOPC_HIR_ERROR",
-    "message": "unknown variable `missingTestValue`; bare enum variants without an exact enum expected type must be qualified as `E.V` or given a type annotation",
+    "code": "E0401",
+    "message": "unknown variable `missingTestValue`",
     "notes": [],
     "origin": {
       "cone": "178398b4bec551f316c811eacd38be4ca78fe51260d96a1d1ea8c700413cf39b",

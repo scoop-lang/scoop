@@ -8,18 +8,20 @@ impl ValidatedCBridgeToolchainInvocation {
             CBridgeCommandParameters::Darwin {
                 sdk_root,
                 minimum_os,
+                platform,
+                triple,
             } => canonical_object_compilation_command(
                 &self.compiler_driver,
                 sdk_root,
-                self.profile.contract().canonical_triple(),
+                triple,
                 scoop_target_data::darwin_c_bridge_flags(self.target),
-                minimum_os.to_string(),
+                format!("{}={minimum_os}", platform.minimum_version_flag()),
                 self.environment(),
                 self.optimization,
                 source,
                 object,
             ),
-            CBridgeCommandParameters::Linux { .. } => {
+            CBridgeCommandParameters::Linux { .. } | CBridgeCommandParameters::Hmos { .. } => {
                 let mut command = self.driver_command();
                 command
                     .arg("-std=c11")
@@ -83,7 +85,7 @@ fn canonical_object_compilation_command(
     sdk_root: &Path,
     canonical_triple: &str,
     flags: CanonicalCBridgeFlagContractV1,
-    minimum_os: String,
+    minimum_os_argument: String,
     environment: CBridgeEnvironmentProjectionV1,
     optimization: scoop_lir::OptimizationMode,
     source: &Path,
@@ -104,7 +106,7 @@ fn canonical_object_compilation_command(
                 command.arg("-isysroot").arg(sdk_root);
             }
             CanonicalCBridgeFlagV1::ExplicitMinimumDeployment => {
-                command.arg(format!("-mmacosx-version-min={minimum_os}"));
+                command.arg(&minimum_os_argument);
             }
             CanonicalCBridgeFlagV1::C11 => {
                 command.arg("-std=c11");
@@ -142,8 +144,14 @@ fn canonical_object_compilation_command(
             CanonicalCBridgeFlagV1::NoBuiltinSubstitution => {
                 command.arg("-fno-builtin");
             }
+            CanonicalCBridgeFlagV1::NativeElfTls => {
+                command.arg("-fno-emulated-tls");
+            }
             CanonicalCBridgeFlagV1::PositionIndependent => {
                 command.arg("-fPIC");
+            }
+            CanonicalCBridgeFlagV1::Armv8ABaseline => {
+                command.arg("-march=armv8-a");
             }
             CanonicalCBridgeFlagV1::X86_64Baseline => {
                 command.arg("-march=x86-64");
@@ -169,17 +177,23 @@ impl ValidatedCBridgeToolchainInvocation {
             .object_compilation_command(source, object)
             .scoop_output()
             .map_err(|error| {
-                crate::ToolchainError(format!(
-                    "failed to run generated-C compiler `{}`: {error}",
-                    self.compiler_driver().display()
-                ))
+                crate::ToolchainError::new(
+                    scoop_source::DiagnosticCode::E2202,
+                    format!(
+                        "failed to run generated-C compiler `{}`: {error}",
+                        self.compiler_driver().display()
+                    ),
+                )
             })?;
         if !output.status.success() {
-            return Err(crate::ToolchainError(format!(
-                "generated-C compilation failed (status {}): {}",
-                output.status,
-                String::from_utf8_lossy(&output.stderr).trim()
-            )));
+            return Err(crate::ToolchainError::new(
+                scoop_source::DiagnosticCode::E2203,
+                format!(
+                    "generated-C compilation failed (status {}): {}",
+                    output.status,
+                    String::from_utf8_lossy(&output.stderr).trim()
+                ),
+            ));
         }
         Ok(())
     }

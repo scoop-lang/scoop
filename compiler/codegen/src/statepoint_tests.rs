@@ -136,7 +136,16 @@ fn assert_machine_root_counts(
         .functions()
         .iter()
         .flat_map(|function| function.records())
-        .map(|record| (record.safepoint_id(), record.locations().len()))
+        .map(|record| {
+            // A one-word explicit GC slot replaces one base/derived pair.
+            let locations = record.locations();
+            let direct_slots = locations[3..]
+                .iter()
+                .rev()
+                .take_while(|slot| slot.kind() == 2)
+                .count();
+            (record.safepoint_id(), locations.len() + direct_slots)
+        })
         .collect::<BTreeMap<_, _>>();
     assert_eq!(parsed.record_count(), actual.len());
     let expected = expected

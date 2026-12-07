@@ -73,12 +73,14 @@ mod iteration;
 mod maybe_uninit;
 mod named_calls;
 mod ordering;
+mod package;
 pub(crate) use imported_properties::{
     ImportedDependencyExtensionPropertyProbe, ImportedExtensionPropertyTarget,
     ResolvedImportedMemberProperty,
 };
 pub(crate) use members::ImportedDerivedEqualityProbe;
 pub(crate) use named_calls::imported_dependency::ImportedDependencyCallProbe;
+pub(crate) use package::ExpressionPackage;
 
 mod aggregates;
 mod analysis;
@@ -217,7 +219,11 @@ impl Lowerer {
     ) -> Result<SuccessfulExprLayer, Box<Lowerer>> {
         let mut state = self.probe_state();
         let mut sink = Vec::new();
-        match lower(&mut state, &mut sink) {
+        let expression = lower(&mut state, &mut sink);
+        if state.has_internal_diagnostics() {
+            return Err(state);
+        }
+        match expression {
             Some(expression) => Ok(SuccessfulExprLayer {
                 state,
                 expression,
@@ -235,6 +241,25 @@ impl Lowerer {
         *self = *layer.state;
         sink.extend(layer.sink);
         layer.expression
+    }
+
+    pub(crate) fn has_internal_diagnostics(&self) -> bool {
+        self.diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.kind() == ast::DiagnosticKind::Internal)
+    }
+
+    pub(crate) fn retain_internal_diagnostics(&mut self, failed: &Lowerer) -> bool {
+        let has_internal = failed.has_internal_diagnostics();
+        let errors = failed
+            .diagnostics
+            .iter()
+            .filter(|diagnostic| diagnostic.kind() == ast::DiagnosticKind::Internal)
+            .filter(|diagnostic| !self.diagnostics.contains(diagnostic))
+            .cloned()
+            .collect::<Vec<_>>();
+        self.diagnostics.extend(errors);
+        has_internal
     }
 
     pub(crate) fn commit_layer_diagnostics(&mut self, failed: &Lowerer) {
@@ -287,10 +312,11 @@ impl Lowerer {
         if self.body_cancelled() {
             return None;
         }
+        let discarded = matches!(expectation, Some(ExpressionExpectation::Discarded));
         let (expected, callable_expectation) = match expectation {
             Some(ExpressionExpectation::Type(ty)) => (Some(ty), None),
             Some(ExpressionExpectation::Callable(signature)) => (None, Some(signature)),
-            None => (None, None),
+            Some(ExpressionExpectation::Discarded) | None => (None, None),
         };
         let partial_expectation = callable_expectation.is_some();
         self.observe_callable_syntax(expr);
@@ -323,7 +349,11 @@ impl Lowerer {
 
             ast::Expr::TypeQualifier(reference) => {
                 self.resolve_type_ref(reference)?;
-                self.error(reference.span, "a type qualifier is not a value".into());
+                self.error(
+                    scoop_source::DiagnosticCode::E0405,
+                    reference.span,
+                    "a type qualifier is not a value".into(),
+                );
                 None
             }
             ast::Expr::ContextScope { value, body, span } => {
@@ -335,7 +365,7 @@ impl Lowerer {
             ast::Expr::StringLiteral { value, span } => Some(hir::Expr {
                 kind: ExprKind::StringLiteral {
                     value: value.clone(),
-                    owner: hir::StringConstantOwner::CurrentDefinition,
+                    owner: hir::ConstantObjectOwner::CurrentDefinition,
                 },
                 ty: self.string,
                 span: *span,
@@ -351,7 +381,11 @@ impl Lowerer {
                 let ty = self
                     .core_character_type()
                     .map_err(|error| {
-                        self.error(*span, error.diagnostic("character literal type"));
+                        self.error(
+                            scoop_source::DiagnosticCode::E1403,
+                            *span,
+                            error.diagnostic("character literal type"),
+                        );
                     })
                     .ok()?;
                 Some(hir::Expr {
@@ -418,6 +452,7 @@ impl Lowerer {
                     {
                         self.resolve_type_alias_reference(name, false)?;
                         self.error(
+                            scoop_source::DiagnosticCode::E0510,
                             name.span,
                             format!(
                                 "typealias `{}` does not name a constructible type",
@@ -432,11 +467,16 @@ impl Lowerer {
                         .is_some_and(|target| matches!(target, crate::NominalTarget::Object(_)));
                     if object {
                         self.error(
+                            scoop_source::DiagnosticCode::E0510,
                             name.span,
                             format!("object `{}` cannot be constructed", name.text),
                         );
                     } else {
-                        self.error(name.span, format!("unknown struct `{}`", name.text));
+                        self.error(
+                            scoop_source::DiagnosticCode::E0401,
+                            name.span,
+                            format!("unknown struct `{}`", name.text),
+                        );
                     }
                     None
                 }
@@ -528,7 +568,7 @@ impl Lowerer {
                 notation,
                 span,
                 ..
-            } => self.lower_update(place, *op, *notation, *span, sink),
+            } => self.lower_update(place, *op, *notation, *span, discarded, sink),
             ast::Expr::NullAssert { operand, span } => self.lower_null_assert(operand, *span, sink),
             ast::Expr::Elvis { lhs, rhs, span } => {
                 self.lower_elvis(lhs, rhs, *span, sink, expected)
@@ -621,11 +661,6 @@ impl Lowerer {
             ast::Expr::When(when) => self.lower_when_expression(when, sink, expected),
             ast::Expr::Try(try_) => self.lower_try_expression(try_, sink, expected),
         };
-        if let Some(value) = &lowered
-            && !self.require_unsafe_type_use(value.ty, value.span)
-        {
-            return None;
-        }
         if let Some(value) = &lowered {
             self.materialize_callable_captures(value, sink);
             self.advance_smart_casts(incoming, &sink[start..], Some(value));

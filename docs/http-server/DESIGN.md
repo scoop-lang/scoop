@@ -4,6 +4,8 @@
 
 状态：阶段 A～D7 已实现；交付与验证范围见[实施记录](PROGRESS.md)，具体公共 API 合同见 [server 规范](../specs/SCOOP-HTTP-SERVER-SPEC.md)。
 
+Linux HTTP/1 基准中的请求分配、字节构建容量和 GC 并行度另见[请求分配与 GC 线程设计](REQUEST-ALLOCATION.md)。
+
 范围：在现有 Scoop HTTP、异步 I/O、TLS 和 Context 能力上建立应用层 HTTP server 库。本文不要求改编译器，不引入反射或通用 DI 容器。
 
 本文根据当前工作区的规范和相关实现核对能力边界。尚未交付章节中的 scoop.http.server 类型、方法及其示例仍为拟议 API；业务侧 UserRepository、AuthContext、DatabaseSession 等是示例类型。示例用于说明契约，已实现 API 以库规范和源码为准。已有库能力与建议补齐的能力在下文分别标明。
@@ -587,7 +589,7 @@ H1 取消可能关闭整个连接。底层协议错误也可能在向高层抛�
 
 H1 当前没有高层可直接使用的、独立于读写的“客户端已离开”通知。handler 只等待 DB 且没有网络操作时，不能保证立即感知对端关闭；已观察到的致命 I/O 故障、请求 deadline 和服务停机才触发对应取消。TCP 输入 EOF 也可能只是客户端半关闭发送方向，仍在等待响应，不能一概当作请求取消。若实际应用需要更及时的通知，应在异步协议层验证最小观测接口，不让 server 额外抢读并消费请求数据。
 
-llhttp 的请求方法识别集合仍是当前 H1 接收能力的边界。高层注册任意方法字符串不会自动扩展 parser；H2 的方法 token 能力也不能用来宣称 H1 已支持同样的自定义方法。
+HTTP/1 与 HTTP/2 均接受任意合法方法 token，保持原始大小写和字节。HTTP/1 接收状态机已迁入普通 Scoop，不再受 llhttp 的已知方法集合限制；高层路由仍按自身规则选择方法。[协议迁移](../http-backend/DESIGN.md)
 
 ### 12.3 H2 请求与取消
 

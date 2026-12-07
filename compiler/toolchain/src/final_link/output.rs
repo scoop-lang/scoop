@@ -10,6 +10,16 @@ pub enum FinalOutputKind {
     SharedLibrary,
 }
 
+impl FinalOutputKind {
+    pub fn dead_strip(self, target: LirTargetProfile, retain_symbols: bool) -> bool {
+        use scoop_lir::NativeObjectFormat::*;
+        match target.native_object_format() {
+            MachO64 | Elf64 => self == Self::Executable && !retain_symbols,
+            Coff64 => true,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(super) enum OutputConfiguration {
     Executable,
@@ -27,6 +37,7 @@ impl OutputConfiguration {
                 || format != scoop_lir::NativeObjectFormat::MachO64)
         {
             return Err(error(
+                scoop_source::DiagnosticCode::E2001,
                 "install name requires a Darwin shared library output",
             ));
         }
@@ -34,7 +45,10 @@ impl OutputConfiguration {
             && (options.output_kind != FinalOutputKind::SharedLibrary
                 || format != scoop_lir::NativeObjectFormat::Elf64)
         {
-            return Err(error("SONAME requires an ELF shared library output"));
+            return Err(error(
+                scoop_source::DiagnosticCode::E2001,
+                "SONAME requires an ELF shared library output",
+            ));
         }
         match options.output_kind {
             FinalOutputKind::Executable => Ok(Self::Executable),
@@ -42,6 +56,7 @@ impl OutputConfiguration {
                 let loader_name = options.install_name.as_ref().or(options.soname.as_ref());
                 if loader_name.is_some_and(|name| name.is_empty() || name.contains('\0')) {
                     return Err(error(
+                        scoop_source::DiagnosticCode::E2001,
                         "shared library loader name must be nonempty and contain no NUL",
                     ));
                 }
@@ -65,17 +80,21 @@ impl OutputConfiguration {
         prefix: &str,
     ) -> Result<OsString, ToolchainError> {
         let Self::SharedLibrary { loader_name } = self else {
-            return Err(error("executable output has no shared library loader name"));
+            return Err(error(
+                scoop_source::DiagnosticCode::ICE2201,
+                "executable output has no shared library loader name",
+            ));
         };
         if let Some(name) = loader_name {
             return Ok(name.into());
         }
         let mut name = OsString::from(prefix);
-        name.push(
-            output
-                .file_name()
-                .ok_or_else(|| error("shared library output has no basename"))?,
-        );
+        name.push(output.file_name().ok_or_else(|| {
+            error(
+                scoop_source::DiagnosticCode::ICE2201,
+                "shared library output has no basename",
+            )
+        })?);
         Ok(name)
     }
 }
@@ -104,6 +123,30 @@ impl WireEncode for OutputConfiguration {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn section_gc_follows_the_output_and_object_format() {
+        for target in [
+            scoop_target_data::DARWIN_AARCH64,
+            scoop_target_data::LINUX_X86_64_GNU,
+            scoop_target_data::LINUX_X86_64_MUSL,
+        ] {
+            assert!(FinalOutputKind::Executable.dead_strip(target, false));
+            assert!(!FinalOutputKind::Executable.dead_strip(target, true));
+            assert!(!FinalOutputKind::SharedLibrary.dead_strip(target, false));
+            assert!(!FinalOutputKind::SharedLibrary.dead_strip(target, true));
+        }
+        for target in [
+            scoop_target_data::WINDOWS_X86_64_MSVC_UCRT,
+            scoop_target_data::WINDOWS_X86_64_MINGW_UCRT,
+            scoop_target_data::WINDOWS_X86_64_MINGW_MSVCRT,
+        ] {
+            for output in [FinalOutputKind::Executable, FinalOutputKind::SharedLibrary] {
+                assert!(output.dead_strip(target, false));
+                assert!(output.dead_strip(target, true));
+            }
+        }
+    }
 
     #[test]
     fn loader_names_require_the_matching_shared_library_platform() {

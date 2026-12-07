@@ -6,7 +6,7 @@ import scoop.platform.io.failNative
  * An owned native mutex. Pair lock/unlock on the owning thread or use withLock; dispose only when
  * no operation or held lock remains.
  */
-public class Mutex: Disposable {
+public class Mutex : Disposable {
     private var native: Ptr<Unit>? = None
     private val active: AtomicLong = AtomicLong(0L)
     /**
@@ -18,8 +18,7 @@ public class Mutex: Disposable {
         @Unsafe
         {
             val(pointer, error) = nativeMutexCreate()
-            if (pointer == None)
-                failNative("create mutex", error)
+            if (pointer == None) failNative("create mutex", error)
             native = pointer
         }
     }
@@ -38,8 +37,7 @@ public class Mutex: Disposable {
         val pointer = acquireNative()
         try {
             return block(pointer)
-        }
-        finally {
+        } finally {
             releaseNative()
         }
     }
@@ -55,8 +53,7 @@ public class Mutex: Disposable {
                 if (nativeMutexTryLock(pointer).check("mutex lock") != 0)
                     nativeMutexLock(pointer, false).check("mutex lock")
             }
-        }
-        finally {
+        } finally {
             releaseNative()
         }
     }
@@ -71,8 +68,7 @@ public class Mutex: Disposable {
             {
                 return nativeMutexTryLock(pointer).check("mutex try lock") == 0
             }
-        }
-        finally {
+        } finally {
             releaseNative()
         }
     }
@@ -87,8 +83,7 @@ public class Mutex: Disposable {
             {
                 nativeMutexUnlock(pointer).check("mutex unlock")
             }
-        }
-        finally {
+        } finally {
             releaseNative()
         }
     }
@@ -100,18 +95,18 @@ public class Mutex: Disposable {
         lock()
         try {
             return block()
-        }
-        finally {
+        } finally {
             unlock()
         }
     }
 
     /**
      * Destroys the native mutex when it is no longer in use.
+     *
+     * @throws IllegalStateException If mutex operation is active.
      */
     public override fun dispose() {
-        if (native == None)
-            return
+        if (native == None) return
         if (active.load(MemoryOrder.Relaxed) != 0L)
             throw IllegalStateException(Some("mutex operation is active"))
         @Unsafe
@@ -123,10 +118,11 @@ public class Mutex: Disposable {
 
     release {
         when (native) {
-            case Some(val pointer) -> @Unsafe
-            {
-                nativeMutexDestroy(pointer)
-            }
+            case Some(val pointer) ->
+                @Unsafe
+                {
+                    nativeMutexDestroy(pointer)
+                }
             case None -> {}
         }
     }

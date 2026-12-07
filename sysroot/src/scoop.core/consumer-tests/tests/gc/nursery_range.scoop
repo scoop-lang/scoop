@@ -1,0 +1,43 @@
+package test.core.tests.gc
+
+import scoop.test.*
+
+@Test
+private class NurseryRangeTests {
+    @Test
+    fun changesRangeBetweenAllocationPhases() {
+        gcCollect()
+        val initial = gcNurseryState()
+        try {
+            gcSetNurseryRange(4L, 4L)
+            val raised = gcNurseryState()
+            assertEquals(4L, raised.minMiB)
+            assertEquals(4L, raised.maxMiB)
+            assertEquals(4194304UL, raised.targetBytes)
+            assertEquals(raised.targetBytes, raised.effectiveFloorBytes)
+
+            gcSetNurseryRange(1L, 4L)
+            assertEquals(raised.targetBytes, gcNurseryState().targetBytes)
+            gcSetNurseryRange(1L, 1L)
+            val lowered = gcNurseryState()
+            assertEquals(1048576UL, lowered.targetBytes)
+            assertEquals(lowered.targetBytes, lowered.effectiveFloorBytes)
+
+            val buffers = Array<Array<Byte>>(192L) { Array<Byte>(16384L) { 7.toByte() } }
+            val after = gcNurseryState()
+            assertEquals(7.toByte(), buffers[191L][0L])
+            assertTrue(after.nurseryAllocatedBytes >= lowered.nurseryAllocatedBytes + 3145728UL)
+            assertTrue(after.minorCollections > lowered.minorCollections)
+            assertTrue(after.minorPauseNanos > lowered.minorPauseNanos)
+
+            assertFailsWith<IllegalArgumentException> { gcSetNurseryRange(0L, 2L) }
+            assertFailsWith<IllegalArgumentException> { gcSetNurseryRange(2L, 1L) }
+            assertFailsWith<IllegalArgumentException> { gcSetNurseryRange(1L, Long.MAX_VALUE) }
+            val retained = gcNurseryState()
+            assertEquals(1L, retained.minMiB)
+            assertEquals(1L, retained.maxMiB)
+        } finally {
+            gcSetNurseryRange(initial.minMiB, initial.maxMiB)
+        }
+    }
+}

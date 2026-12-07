@@ -17,6 +17,7 @@ SvgDocument.parse(source: String): SvgDocument
 SvgDocument.decode(bytes: Array<Byte>): SvgDocument
 SvgDocument.intrinsicSize: Size?
 SvgDocument.viewBox: Rect?
+SvgDocument.fitsRasterViewport(viewport: Size, scale: Double, options: SvgDrawOptions): Boolean
 SvgDocument.isClosed: Boolean
 SvgDocument.close()
 
@@ -27,6 +28,8 @@ SvgDrawOptions(currentColor: Color? = None,
 ```
 
 SvgAsset 和 SvgDrawOptions 是不可变纯值，不持有 native 资源。SvgDocument 是 Closeable，在创建线程使用和关闭。关闭幂等；关闭后的绘制以及其他线程的绘制／关闭抛 IllegalStateException。复制出的尺寸、viewBox 和 isClosed 可查询，不返回借用的 native 指针。
+
+栅格缓存可用 `fitsRasterViewport` 在给定的逻辑视口、设备缩放和绘制选项下查询保守墨迹范围。范围落在视口内才返回 true。图标视图对越界描边继续使用矢量绘制。
 
 解析在调用内复制输入并建立自有 DOM，不保留移动 GC 内存的裸地址。空输入、坏 XML、非 SVG 根或原生构造失败抛 GraphicsException。关闭文档释放其 DOM，但已记录的 Drawing 继续持有它所需的 Skia 绘图资源。
 

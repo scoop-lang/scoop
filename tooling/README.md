@@ -16,6 +16,10 @@ Windows 主驱动使用 `sco.exe`，下文的 `scoop ...` 在 Windows 上对应 
 
 编译器、内置库或配套工具变更后的同步步骤见[标准更新工作流](../docs/scoop-programming/UPDATE-WORKFLOW.md)；面向 AI 的设计指导、示例、API 查询、诊断及语言服务接入改进见[改进计划](../docs/scoop-programming/PLAN.md)。计划中的新增命令与主题在完成实现后才进入 skill 的正式用法。
 
+## iOS 应用
+
+在 macOS 上，`scoop ios new counter --group dev.example` 创建可从 Xcode 直接运行的应用。`scoop ios generate` 更新工程，`scoop ios build` 与 `scoop ios run` 使用同一个共享 scheme。[scoop-ios 使用说明](scoop-ios/README.md)
+
 ## API 查询
 
 [`scoop api search/show`](../docs/scoop-doc/API.md) 通过 `compiler/api` 的独立命令读取 `scoop doc` 发布的 JSON，提供完整声明、receiver、约束、访问器、导入路径、文档与源码位置。安装根与应用目标必须对应；查询不构建或安装资源。开发安装见 [scripts](../scripts/README.md)。
@@ -59,6 +63,10 @@ VS Code 的 offset 和 Tree-sitter Web binding 都使用 UTF-16 code unit。文�
 使用 WASI SDK 和 Binaryen，首次构建会自动下载配套版本；也可以用
 `TREE_SITTER_WASI_SDK_PATH`、`TREE_SITTER_BINARYEN_PATH` 选择本机安装的工具链。
 Tree-sitter CLI、Web runtime 和其他 npm 工具由 lockfile 固定。
+安装脚本由本目录的 `.npmrc` 按具体版本允许，用于安装 Tree-sitter CLI、esbuild
+和 vsce 的原生工具。更新这些依赖时同步调整对应版本，并用
+`npm install-scripts ls` 核对。语言客户端和 vsce 仍依赖 minimatch 10.x，
+根 `package.json` 通过 `overrides` 统一使用修复已知漏洞的 11.0.10。
 生成的 C parser、节点描述、WASM 和 VSIX 均为构建产物，不纳入版本控制。
 
 ```sh
@@ -77,6 +85,6 @@ npm run package
 WASI SDK 或外部 Tree-sitter 服务。语义功能需要 `scoop-lsp` 和已准备的 sysroot；
 默认发现 `~/.scoop/bin/scoop-lsp`，配置和测试准备见扩展 README。
 
-完整工具链发行由仓库根的 `python3 scripts/package_toolchain.py` 统一构建；该入口
-按同一 lockfile 安装 npm 依赖并生成 VSIX，放入安装包的 `tooling/`。无需预先手动
-构建扩展，安装包的使用者可直接安装 `~/.scoop/tooling/` 中的 VSIX。
+发行中的共享扩展由 `python3 scripts/build_tools.py` 按 npm lockfile 构建。运行
+`python3 scripts/package_component.py tools` 将 VSIX 与编程 skill 装入同一份跨宿主归档。
+安装后的 VSIX 位于工具链根目录的 `tooling/`，宿主提供配套的 LSP 和调试器。

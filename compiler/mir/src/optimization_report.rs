@@ -52,8 +52,10 @@ pub enum OptimizationDecision {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum InlineOutcome {
     Inlined,
+    InlineHint,
     ClassFields,
     KnownClosure,
+    ClosurePair,
     Required,
     Profitability,
     CallerGrowth,
@@ -70,12 +72,14 @@ pub enum InlineOutcome {
 
 #[derive(Debug)]
 pub struct InlineEstimate {
+    pub inline_hint: bool,
     pub original_execution: usize,
     pub original_size: usize,
     pub baseline_execution: usize,
     pub baseline_size: usize,
     pub ordinary: InlineCost,
     pub projection: InlineProjection,
+    pub callback_pair: Option<CallbackPairEstimate>,
     pub remaining_growth: usize,
     pub region_remaining_growth: usize,
     pub caller_remaining_growth: usize,
@@ -85,6 +89,13 @@ pub struct InlineEstimate {
     pub constant_arguments: usize,
     pub exact_arguments: usize,
     pub result_used: bool,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct CallbackPairEstimate {
+    pub cost: InlineCost,
+    pub region_growth: usize,
+    pub invokes: usize,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -114,6 +125,7 @@ pub enum InlineHeatSource {
 #[derive(Clone, Copy, Debug)]
 pub struct InlineBenefit {
     pub call: usize,
+    pub loop_dispatch: usize,
     pub abi: usize,
     pub simplification: usize,
     pub projection: usize,
@@ -148,6 +160,7 @@ pub enum AllocationKind {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AllocationOutcome {
     Eliminated,
+    MaterializedOnEscape,
     ReleaseHook,
     Representation,
     AmbiguousSource,

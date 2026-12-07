@@ -11,26 +11,34 @@ internal enum SpanContent {
 
 /** Resolves inherited styles once; every Paragraph can reuse the same content. */
 public class StyledText internal constructor(
+    /** Ordered plain, styled, and inline-object text spans. */
     public val spans: Array<TextSpan>,
+    /** Base text style applied before individual span overrides. */
     public val style: TextStyle
 ) {
     private val normalized = normalizeText(spans, style)
     internal val runs: Array<TextRun> = normalized.runs
+    /** Text displayed by this element. */
     public val text: String = normalized.text
+    /** Inline object descriptors or their positions in the current layout. */
     public val inlineObjects: Array<InlineObject> = normalized.inlines
 
+    /** Copies the text, using each inline object's alternate text. */
     public fun toPlainText(): String = toPlainText(TextRange(0L, text.byteLength))
+    /**
+     * Copies the text, using each inline object's alternate text.
+     *
+     * @throws IllegalArgumentException If a byte position or range is outside the text, splits a UTF-8
+     *   scalar.
+     */
     public fun toPlainText(range: TextRange): String {
         checkTextRange(text, range)
-        if (inlineObjects.size == 0L)
-            return sliceText(text, range)
+        if (inlineObjects.size == 0L) return sliceText(text, range)
         val output = StringBuilder()
         var start = range.start
         for (item in inlineObjects) {
-            if (item.range.start < range.start)
-                continue
-            if (item.range.end > range.end)
-                break
+            if (item.range.start < range.start) continue
+            if (item.range.end > range.end) break
             output.append(sliceText(text, TextRange(start, item.range.start)))
             output.append(item.alternateText)
             start = item.range.end
@@ -67,6 +75,10 @@ private class TextContentBuilder {
     private val keys = HashSet<InlineKey>()
     private var length = 0L
 
+    /**
+     * Flattens nested spans while resolving inherited styles. Inline objects occupy one replacement
+     * character and retain an alternate-text range.
+     */
     fun append(spans: Array<TextSpan>, style: TextStyle) {
         for (span in spans) {
             when (span.content) {
@@ -76,7 +88,10 @@ private class TextContentBuilder {
                         runs.add(TextRun.Text(value, style))
                     }
                 }
-                case Styled(val overrides, val children) -> append(children, overrides.resolve(style))
+
+                case Styled(val overrides, val children) ->
+                    append(children, overrides.resolve(style))
+
                 case Object(val key, val alternateText) -> {
                     requireText(keys.add(key), "duplicate inline object key")
                     val start = length
@@ -104,33 +119,34 @@ private fun checkTextRange(text: String, range: TextRange) {
     )
     @Unsafe
     {
-        text.withUtf8Bytes {
-            bytes,
-            length -> @Unsafe
-            {
-                requireText(
-                    (range.start == length || bytes.load(range.start).toInt().and(192) != 128) &&
-                        (range.end == length || bytes.load(range.end).toInt().and(192) != 128),
-                    "text range must use UTF-8 scalar boundaries"
-                )
+        text
+            .withUtf8Bytes { bytes, length ->
+                @Unsafe
+                {
+                    requireText(
+                        (
+                            range.start == length || bytes.load(range.start).toInt().and(192) != 128
+                        ) &&
+                            (range.end == length || bytes.load(range.end).toInt().and(192) != 128),
+                        "text range must use UTF-8 scalar boundaries"
+                    )
+                }
             }
-        }
     }
 }
 
 private fun sliceText(text: String, range: TextRange): String {
-    if (range.start == 0L && range.end == text.byteLength)
-        return text
-    if (range.start == range.end)
-        return ""
+    if (range.start == 0L && range.end == text.byteLength) return text
+    if (range.start == range.end) return ""
     @Unsafe
     {
-        return text.withUtf8Bytes {
-            bytes,
-            _ -> @Unsafe
-            {
-                return@withUtf8Bytes String.fromUtf8(bytes + range.start, range.end - range.start)
+        return text
+            .withUtf8Bytes { bytes, _ ->
+                @Unsafe
+                {
+                    return@withUtf8Bytes String
+                        .fromUtf8(bytes + range.start, range.end - range.start)
+                }
             }
-        }
     }
 }

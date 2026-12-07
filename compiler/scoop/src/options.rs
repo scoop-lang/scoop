@@ -94,6 +94,13 @@ pub struct BuildOptions {
 
 #[derive(Args, Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct NativeOptions {
+    #[command(flatten)]
+    #[serde(flatten)]
+    pub deployment: scoop_toolchain::AppleDeploymentOptions,
+    /// macOS Swift toolchain root containing usr/bin/swift and usr/bin/swiftc.
+    #[arg(long)]
+    #[serde(with = "paths::optional")]
+    pub swift_toolchain: Option<PathBuf>,
     /// Native C compiler driver for the selected target.
     #[arg(long)]
     #[serde(with = "paths::optional")]
@@ -174,6 +181,26 @@ pub struct PackageOptions {
 }
 
 impl PackageOptions {
+    pub fn swift_options(
+        &self,
+        toolchain: Option<PathBuf>,
+    ) -> scoop_toolchain::swift::SwiftBuildOptions {
+        scoop_toolchain::swift::SwiftBuildOptions {
+            toolchain,
+            locked: self.locked || self.frozen,
+            offline: self.offline || self.frozen,
+        }
+    }
+
+    pub fn selects_test_cones(&self) -> bool {
+        self.members
+            .subprojects
+            .selection()
+            .is_some_and(|selection| {
+                selection.role == scoop_manifest::package::SubprojectRole::TestCone
+            })
+    }
+
     pub fn selects_members(&self) -> bool {
         self.members.explicit()
     }
@@ -181,6 +208,9 @@ impl PackageOptions {
 
 #[derive(Args, Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct MemberOptions {
+    #[command(flatten)]
+    #[serde(flatten)]
+    pub subprojects: scoop_toolchain::SubprojectArgs,
     /// Select all members of the workspace.
     #[arg(long, conflicts_with = "package")]
     pub workspace: bool,
@@ -191,7 +221,7 @@ pub struct MemberOptions {
 
 impl MemberOptions {
     pub fn explicit(&self) -> bool {
-        self.workspace || !self.package.is_empty()
+        self.workspace || !self.package.is_empty() || self.subprojects.selection().is_some()
     }
 
     pub fn selection(&self) -> PackageMemberSelectionV1 {
@@ -210,6 +240,7 @@ impl MemberOptions {
 #[derive(Clone, Copy, ValueEnum)]
 pub enum Emit {
     Ast,
+    Generated,
     Hir,
     Mir,
     Optimizations,
@@ -222,6 +253,7 @@ impl Emit {
         use scoop_protocol::{StageDumpKindV1 as Stage, StageDumpSet as Set};
         match self {
             Self::Ast => Set::one(Stage::Ast),
+            Self::Generated => Set::one(Stage::Generated),
             Self::Hir => Set::one(Stage::Hir),
             Self::Mir => Set::one(Stage::Mir),
             Self::Optimizations => Set::one(Stage::Optimizations),

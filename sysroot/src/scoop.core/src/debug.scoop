@@ -9,17 +9,23 @@ public enum DebugLayout {
     /**
      * Uses line breaks and the configured indentation for nested structures.
      */
-    Pretty }
+    Pretty
+}
 
 /**
  * Controls debug layout and maximum depth, item count, and string length. Limits must be
  * nonnegative and truncate presentation rather than altering the observed value.
  */
 public struct DebugOptions(
+    /** Compact or indented layout used for debug output. */
     val layout: DebugLayout = DebugLayout.Compact,
+    /** Text repeated for each indentation level. */
     val indent: String = "  ",
+    /** Maximum nesting depth printed before deeper values are abbreviated. */
     val maxDepth: Long = 8L,
+    /** Maximum number of container items printed. */
     val maxItems: Long = 32L,
+    /** Maximum number of string characters included in debug output. */
     val maxStringLength: Long = 256L
 )
 
@@ -42,6 +48,8 @@ public object DebugPrinter {
     /**
      * Writes an observation to the supplied text destination. Invalid negative limits throw
      * IllegalArgumentException.
+     *
+     * @throws IllegalArgumentException Invalid negative limits throw IllegalArgumentException.
      */
     public fun write(view: ValueView, writer: TextWriter, options: DebugOptions = DebugOptions()) {
         if (options.maxDepth < 0L || options.maxItems < 0L || options.maxStringLength < 0L) {

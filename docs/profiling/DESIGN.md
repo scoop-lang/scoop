@@ -4,7 +4,7 @@
 
 本文规定运行信息采集、反馈优化、系统库组件和命令入口。`profiling`、`--export-ir`、`--profile-use`、`scoop pgo` 和安装器的 profiling 组件选项已在实现分支交付。首版反馈会改变现有 cost 决策，实际性能仍需对照验证；验收记录保留已观察到的回归及后续改进方向。
 
-[下一阶段规划](NEXT-STEPS.md)明确后续采用“保留默认内联、PGO 只追加”的策略，并安排上下文反馈、分支权重和带类型检查的去虚拟化。下文第 7 节描述首版当前实现，后续策略尚未实施；[缺省 release 分析](RELEASE-ANALYSIS.md)保留已有测量及独立静态优化建议。
+第 7 节的“保留默认内联、PGO 只追加”已实现。2026-12-08 同步主线后，条件分支权重通道和接收者类型反馈均可复用。下一阶段优先恢复反馈构建的循环分块，再接通普通分支的实测权重与接收者采集。[下一阶段规划](NEXT-STEPS.md) · [缺省 release 分析](RELEASE-ANALYSIS.md)
 
 依据：[语言规范](../specs/SCOOP-SPEC.md)、[运行时规范](../specs/SCOOP-RUNTIME-SPEC.md)、[实现规范](../specs/SCOOP-IMPL-SPEC.md)、[路线图](../ROADMAP.md)。已有基础见[调用点内联评分](../program-performance/CALL-SITE-INLINING.md)、[CPU 采样归因](../program-performance/CPU-PROFILING.md)与[调试信息实现](../debugging/IMPLEMENTATION.md)。实施各阶段前，先同步对应权威规范；本文不把尚未实现的行为记为现有能力。
 
@@ -252,7 +252,7 @@ F = clamp(relative_frequency, 1/8, 32)
 
 构建成功摘要报告：参与反馈的源码 Cone、预编译依赖覆盖、匹配函数/位置数、过期或缺失数，以及实际消费反馈的优化种类。记录数只是覆盖指标，不宣称等于程序耗时覆盖率。
 
-显式低层 `--profile-use` 可在缺数据时完成静态回退。便利命令固定为正常 build 附加 `--profile-use-required`，把“至少有一项匹配事实”作为本次反馈请求的要求；由构建链路在最终链接/发布之前检查，没有匹配事实则失败并提示重新训练。不能等 binary 已经覆盖输出后才由包装命令撤回成功，也不能把完全未使用数据的构建报告为完成 PGO。
+显式低层 `--profile-use` 可在缺数据时完成静态回退。便利命令给正常 build 附加 `--profile-use-required`。构建链路在最终链接或发布之前检查至少一项源码优化实际消费了反馈；没有消费者时保留原输出并提示重新训练。
 
 ## 8. runtime、退出与发布产物
 

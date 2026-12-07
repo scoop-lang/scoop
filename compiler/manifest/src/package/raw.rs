@@ -11,6 +11,9 @@ pub(super) struct RawPackage {
     pub schema: Spanned<i64>,
     pub cone: Option<Spanned<RawCone>>,
     pub workspace: Option<RawWorkspace>,
+    pub examples: Option<Vec<RawSubproject>>,
+    #[serde(rename = "test-cones")]
+    pub test_cones: Option<Vec<RawSubproject>>,
     #[serde(default)]
     pub registry: RawRegistry,
     #[serde(default)]
@@ -24,10 +27,20 @@ pub(super) struct RawPackage {
     pub test: RawTest,
     #[serde(default)]
     pub native: crate::native::RawNativeConfig,
+    pub optimization: Option<Spanned<crate::receivers::RawOptimization>>,
     pub windows: Option<Spanned<crate::windows::RawWindowsConfig>>,
     #[serde(default)]
     pub publish: RawPublish,
-    pub bundle: Option<Spanned<toml::Table>>,
+    #[serde(rename = "tool")]
+    _tool: Option<serde::de::IgnoredAny>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RawSubproject {
+    pub path: Spanned<String>,
+    pub name: Option<Spanned<String>>,
+    pub when: Option<Spanned<crate::TargetCondition>>,
 }
 
 #[derive(Deserialize)]
@@ -64,7 +77,8 @@ pub(super) struct RawRegistry {
 
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
-pub(super) struct RawTest {
+pub(crate) struct RawTest {
+    pub isolate: Option<bool>,
     pub sources: Option<Vec<crate::selection::RawConditionalPath>>,
 }
 

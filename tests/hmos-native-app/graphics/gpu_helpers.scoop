@@ -1,0 +1,7 @@
+package scoop.graphics
+
+internal fun channel(bytes: Array<Byte>, width: Int, x: Int, y: Int, component: Int): Int = bytes[
+    ((y * width + x) * 4 + component).toLong()
+]
+    .toInt()
+    .and(255)

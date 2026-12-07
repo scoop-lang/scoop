@@ -12,29 +12,50 @@ internal fun InputParser.acceptByte(byte: Int, now: Duration) {
     }
     when (mode) {
         case InputMode.Ground -> startKey(byte, now)
-        case InputMode.Escape -> when (byte) {
-            case 27 -> { emit(userKey(KeyCode.Esc)); startKey(byte, now) }
-            case 91 -> { mode = InputMode.Csi }
-            case 79 -> { mode = InputMode.Ss3 }
-            case _ -> { alt = true; startKey(byte, now) }
-        }
+        case InputMode.Escape ->
+            when (byte) {
+                case 27 -> {
+                    emit(userKey(KeyCode.Esc));
+                    startKey(byte, now)
+                }
+
+                case 91 -> {
+                    mode = InputMode.Csi
+                }
+
+                case 79 -> {
+                    mode = InputMode.Ss3
+                }
+
+                case _ -> {
+                    alt = true;
+                    startKey(byte, now)
+                }
+            }
         case InputMode.Utf8 -> continueUtf8(byte, now)
         case InputMode.Paste -> acceptPaste(byte)
+
         case InputMode.Mouse -> {
             pending.add(byte.toByte())
             if (pending.size == 3L) decodeComplete { decodeLegacyMouse(pending) }
         }
+
         case InputMode.Csi -> acceptCsi(byte, now)
         case InputMode.Ss3 -> decodeComplete { decodeLegacyKey("", byte.toChar()) }
-        case InputMode.LinuxFunction -> decodeComplete {
-            if (byte < 65 || byte > 69) invalidInput("unknown Linux function key")
-            userKey(KeyCode.F(byte - 64))
-        }
+        case InputMode.LinuxFunction ->
+            decodeComplete {
+                if (byte < 65 || byte > 69) invalidInput("unknown Linux function key")
+                userKey(KeyCode.F(byte - 64))
+            }
     }
 }
 
 internal fun InputParser.decodeComplete(decode: () -> InputItem) {
-    val item = try { decode() } catch (error: InputDecodeException) { InputItem.Invalid(error.detail) }
+    val item = try {
+        decode()
+    } catch (error: InputDecodeException) {
+        InputItem.Invalid(error.detail)
+    }
     emit(item)
 }
 
@@ -48,7 +69,8 @@ private fun InputParser.acceptCsi(byte: Int, now: Duration) {
         if (byte == 126 && body == "200") {
             reset()
             mode = InputMode.Paste
-        } else decodeComplete { decodeCsi(body, byte.toChar(), raw) }
+        } else
+            decodeComplete { decodeCsi(body, byte.toChar(), raw) }
     } else if (byte >= 32 && byte <= 63) {
         pending.add(byte.toByte())
     } else {
@@ -59,6 +81,10 @@ private fun InputParser.acceptCsi(byte: Int, now: Duration) {
 
 private val pasteEnd: Array<Byte> = "\u001b[201~".toByteArray()
 
+/**
+ * Keeps paste bytes verbatim until the complete closing sequence is present, then removes that
+ * sequence before decoding the payload.
+ */
 private fun InputParser.acceptPaste(byte: Int) {
     pending.add(byte.toByte())
     if (pending.size < pasteEnd.size) return
@@ -66,6 +92,7 @@ private fun InputParser.acceptPaste(byte: Int) {
     for (index in 0L..<pasteEnd.size) {
         if (pending[start + index] != pasteEnd[index]) return
     }
-    for (index in 0L..<pasteEnd.size) pending.removeAt(pending.size - 1L)
+    for (_ in 0L..<pasteEnd.size)
+        pending.removeAt(pending.size - 1L)
     emit(InputItem.User(Event.Paste(String.fromUtf8Lossy(pending))))
 }

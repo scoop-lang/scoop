@@ -6,7 +6,9 @@
 
 宿主工具统一由 `scoop-<version>-bin-<host>.tar.xz` 提供，包括 Scoop 命令、外部命令、所需 LLVM／LLDB 工具、Python 与实际动态依赖。停止生成独立的 llvm 宿主包；LLVM SDK 开发头、静态库、CMake exports、llvm-config 和 llc 留在维护构建目录。Windows 在同一 bin 归档内以硬链接共享相同 DLL，保留加载所需的相邻文件名。base／GUI 包只保留 .slib、对象、链接库、runtime 索引和许可，移除第三方开发头。Windows 的两个 MinGW 目标分别新增 native 包，保存 CRT 配置、启动对象、导入库、C++ 库和 compiler-rt；公共工具和头文件随 bin 共享。全局 sources 只保留自有 Cone、胶水、头、资源与示例，上游源码及补丁改由按需的 vendor 组件交付；系统库预编译，post-install 只生成已安装目标的 API 文档。
 
-版本 tag 通过 GitHub Release workflow 构建 macOS AArch64、Windows x64、Linux GNU x64 的宿主组件包与各目标 lib 包。官网提供 `curl -fsSL https://scoop-lang.org/install.sh | sh`，完成组件包下载、解压、post-install 和 shell PATH 配置。
+版本 tag 通过 GitHub Release workflow 构建 macOS AArch64、Windows x64、Linux GNU x64 和 ARM64 的宿主组件包与各目标 lib 包。官网提供 `curl -fsSL https://scoop-lang.org/install.sh | sh`，完成组件包下载、解压、post-install 和 shell PATH 配置。
+
+Linux ARM64 默认安装 GNU 宿主与 glibc 基础库。追加 `lib-base-aarch64-unknown-linux-musl` 后，musl CLI 默认静态链接，显式指定 `--link-mode dynamic` 可生成使用 `/lib/ld-musl-aarch64.so.1` 的动态 PIE。追加 `lib-gui-aarch64-unknown-linux-gnu` 可构建 GTK／libadwaita 桌面应用。构建环境为 Ubuntu 26.04.1，GNU 与 musl 的发行基线分别为 glibc 2.43 和 musl 1.2.5。
 
 Windows 工具包的主驱动安装为 `sco.exe`，例如 `sco build`、`sco run`、`sco pm` 和 `sco example`，避免与 Windows Scoop 包管理器重名。其他 Scoop 可执行程序保留原名，外部命令仍为 `scoop-<command>.exe`。macOS／Linux 的主驱动继续使用 `scoop`，交叉编译目标不影响宿主命令名称。
 
@@ -38,9 +40,9 @@ VS Code 扩展接入 `scoop-lsp`，提供诊断、补全、签名、导航、符
 
 ## M54 统一 HTTP client 与配套基础库
 
-本期提供 Darwin/AArch64、Linux/GNU amd64 两类宿主工具包，覆盖 Darwin、GNU、musl 三个既有目标。宿主包包含 `scoop`、`scoopc`、`scoop-link`、`scoop-lsp`，以及 LLVM 22.1.8 的所需动态依赖。M47 延后，不附带 generator。
+本期提供 Darwin/AArch64、Linux/GNU amd64 两类宿主工具包，覆盖 Darwin、GNU、musl 三个既有目标。宿主包包含 `scoop`、`scoopc`、`scoop-link`、`scoop-lsp`，以及配套 LLVM 的动态依赖。宿主清单 `share/scoop/toolchain.toml` 记录实际发行的 LLVM 版本。M47 延后，不附带 generator。
 
-统一布局包含十七个内置 Cone 的源码、预编译产物、公开 C 头与 runtime 对象。本期新增 `scoop.http.client`、`scoop.idna`、`scoop.url`、`scoop.charset` 和单个 `scoop.compression` Cone。OpenSSL、nghttp2、文本、URL、压缩后端的静态库和 Linux libunwind 随目标资源交付；Linux 的 liburing、llhttp 与 Ryu 编入实际使用它们的 Cone／runtime；Darwin 的 asyncio 使用系统 libdispatch。LLVM 原始源码归档、补丁和许可证另存于同版本的 `vendor` 包。
+统一布局包含十七个内置 Cone 的源码、预编译产物、公开 C 头与 runtime 对象。本期新增 `scoop.http.client`、`scoop.idna`、`scoop.url`、`scoop.charset` 和单个 `scoop.compression` Cone。OpenSSL、文本、URL、压缩后端的静态库和 Linux libunwind 随目标资源交付；Linux 的 liburing 与 Ryu 编入实际使用它们的 Cone／runtime；Darwin 的 asyncio 使用系统 libdispatch。LLVM 原始源码归档、补丁和许可证另存于同版本的 `vendor` 包。
 
 异步 I/O 使用 `eventLoop { ... }` 配置并构造单次运行的 `PlatformEventLoop`，通过 `run { ... }` 的 CoroutineScope receiver 执行根任务并返回类型化结果，不保留旧构造入口或 `runWithResult` 别名。Linux asyncio 需要内核 6.1 及可用的 io_uring，初始化探测失败会明确报错；该要求不提高其他库的最低系统版本。Darwin 提供 `MainDispatchHost`，两平台均支持通过 `EventLoopHost` 接入宿主主循环。
 
@@ -48,9 +50,9 @@ VS Code 扩展接入 `scoop-lsp`，提供诊断、补全、签名、导航、符
 
 纯 Scoop 的 `scoop.http.client` 在既有 HTTP、TLS 和 asyncio 库之上统一 HTTP/1.x／HTTP/2 与 ALPN，提供连接池、流式上传下载、完整生命周期超时、取消和 suspend 回调。请求策略包括重定向、重试、Basic／Bearer／Digest、mTLS、HTTP／HTTPS／SOCKS5 代理、Cookie 和私有内存／磁盘缓存；同时提供 multipart、断点续传、SSE、HTTP/1.1 WebSocket／WSS、permessage-deflate 与可观察性接口。URL、协议、压缩、TLS 和系统 I/O 能力由各自所属库提供。
 
-`scoop.idna` 使用 Rust idna／ICU4X，IDNA 数据基线为 Unicode 17.0.0，采用 UTS #46 + STD3 + CheckHyphens，接受其符号与 ContextO 行为。NFC 共用同一 ICU4X normalizer。字符集转换已改为 encoding_rs 0.8.42，提供 43 个名称，退役名称及映射差异见 ENCODINGS.md；readline 的 Unicode 操作也使用 ICU4X／unicode-width，原 GNU 文本链的源码、补丁、归档和头文件不再进入发行包。`scoop.url` 使用 uriparser，提供 RFC 3986 URL／IRI 解析、拼装、相对引用和网络 origin，不包含浏览器全部 WHATWG 容错。`scoop.charset` 提供固定编码集合的内存及增量转换；`scoop.compression` 在同一 Cone 中提供 zstd、gzip、zlib／raw DEFLATE 和 Brotli 的内存、同步流与异步流。
+`scoop.text.backend`、`scoop.charset` 和 `scoop.idna` 的文本算法已改为普通 Scoop 库，数据基线统一为 Unicode 18.0.0。NFC、完整大小写和属性通过共享 Cone 复用；IDNA 采用 UTS #46 non-transitional、STD3、CheckHyphens、ContextJ 和域名级 Bidi，原始 Punycode 按 RFC 3492。43 种编码配置采用标准 UTF／ASCII／Latin-1 及固定 WHATWG 遗留 codec；readline 的分段与列宽分别移植 ICU4X 2.4 和 unicode-width 0.2.3。旧文本 Rust 构建、C ABI、归档和目标 Rust 标准库通知退出发行包。`scoop.url` 的 RFC 3986／3987 URL／IRI 解析、IP 校验、拼装与相对引用已迁移到普通 Scoop 正文，uriparser 静态库与头文件退出发行。JSON／CLI 的精确浮点解析复用 `scoop.std`，Windows gdtoa、平台 numeric locale 与解析返回适配退出 runtime；Ryu 字符串化保留。runtime ABI contract 为 37，metadata ABI 保持 12，工具、runtime 和系统库需配套重建。`scoop.compression` 提供 zstd、gzip、zlib／raw DEFLATE 和 Brotli 的内存、同步流与异步流。
 
-HTTP/1 固定使用 llhttp 9.4.3。发送与客户端响应关联支持任意合法方法 token，服务端请求解析仍限于 llhttp 的已知方法集合。HTTP/2 固定使用 nghttp2 1.70.0 的完整静态核心；协议库保留独立使用已有传输的接口，client 负责连接选择、池与请求策略。
+HTTP/1 解码与 HTTP/2 帧、HPACK、SETTINGS、流控和消息状态均迁入普通 Scoop。生产 Cone 与发行资源不再包含 llhttp 或 nghttp2；标准 Huffman 数据附带参考许可。发送、接收与客户端响应关联接受任意合法方法 token；帧头和窗口采用值类型，未完成输入和待发送字节复用 unmanaged buffer。协议库保留独立驱动传输的接口，client 继续负责连接选择、池与请求策略。
 
 HTTP/3、HTTP/2 WebSocket，以及跨 origin H2 合并、证书固定／对端链检查接口、TLS 会话恢复控制／0-RTT、主动 H2 PING 保活留待后续。
 

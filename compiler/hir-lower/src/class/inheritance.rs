@@ -2,10 +2,8 @@ use super::*;
 mod abstract_methods;
 mod coding;
 mod context;
-mod decoding;
 mod delegation;
 pub(crate) use delegation::InterfaceForwarder;
-mod encoding;
 mod imported;
 mod inspection;
 mod interfaces;
@@ -175,6 +173,7 @@ impl Lowerer {
                 self.fail_editing_owner(self.current_owner.expect("source inheritance owner"));
                 let name = self.classes[id].name.clone();
                 self.error(
+                    scoop_source::DiagnosticCode::E1009,
                     span,
                     format!("{host} `{name}` directly or indirectly inherits from itself"),
                 );

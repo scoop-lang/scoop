@@ -349,7 +349,6 @@ fn semantic_module() -> Module {
         align: 8,
         fields: Vec::new(),
         c_layout: None,
-        interior_mutable: false,
         kind: LayoutKind::Intrinsic(IntrinsicTypeRepresentation::String),
     });
     let mut external_type_descriptors = Arena::new();

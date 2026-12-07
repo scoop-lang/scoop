@@ -21,7 +21,7 @@ from build_support import (
     save_record,
     source_metadata,
 )
-from target_catalog import TARGETS, native_configuration
+from target_catalog import PROFILING_TARGETS, TARGETS, native_configuration
 
 SOURCE_PARTS = (
     "compiler-rt/lib/profile",
@@ -208,7 +208,7 @@ def prepare(args, build, output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--target", required=True, choices=TARGETS)
+    parser.add_argument("--target", required=True, choices=PROFILING_TARGETS)
     parser.add_argument("--source", required=True, type=Path)
     parser.add_argument("--build-dir", type=Path)
     parser.add_argument("--output", required=True, type=Path)

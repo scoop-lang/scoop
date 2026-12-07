@@ -11,6 +11,7 @@ use super::Lowerer;
 mod adapters;
 mod construction;
 mod errors;
+mod fields;
 mod frame;
 mod intrinsics;
 mod liveness;
@@ -76,15 +77,25 @@ pub(super) fn transform(lowerer: &mut Lowerer, module: &hir::Module) {
         .collect();
     for coroutine in coroutine_ids {
         let function = lowerer.coroutines.functions[coroutine].function;
-        let calls = lowerer.coroutines.take_call_sites(function);
-        let sites = analyze_sites(lowerer, &lowerer.functions[function].body, &calls);
+        let mut calls = lowerer.coroutines.take_call_sites(function);
+        let mut sites = analyze_sites(lowerer, &lowerer.functions[function].body, &calls);
         if sites.is_empty() {
             continue;
         }
         if lowerer.coroutine_elision && tail::rewrite(lowerer, coroutine, &sites) {
             continue;
         }
-        transform_function(lowerer, module, coroutine, sites);
+        let mut fields = fields::EntryFields::default();
+        if lowerer.coroutine_elision
+            && lowerer.coroutines.functions[coroutine]
+                .source_odr_group
+                .is_none()
+            && let Some(entry) = fields::project(lowerer, coroutine, &sites, &mut calls)
+        {
+            fields = entry;
+            sites = analyze_sites(lowerer, &lowerer.functions[function].body, &calls);
+        }
+        transform_function(lowerer, module, coroutine, sites, fields);
     }
     lowerer.coroutines.pre_coroutine_call_sites.clear();
 }
@@ -94,6 +105,7 @@ fn transform_function(
     module: &hir::Module,
     coroutine: mir::CoroutineFunctionId,
     mut sites: Vec<SuspendSite>,
+    entry_fields: fields::EntryFields,
 ) {
     let coroutine_meta = &lowerer.coroutines.functions[coroutine];
     let function_id = coroutine_meta.function;
@@ -126,26 +138,30 @@ fn transform_function(
     let completion_old = completion.local;
     let completion_ty = completion.ty.clone();
     let source_params = &old_params[..old_params.len() - 1];
-    let mut saved = HashSet::new();
-    saved.extend(source_params.iter().map(|param| param.local));
-    for planned in &sites {
-        let site = &planned.resume;
-        saved.extend(
-            site.live_after
-                .iter()
-                .copied()
-                .filter(|local| *local != completion_old),
-        );
-        if let Some(destination) = site.destination {
-            saved.insert(destination);
+    let mut live_states = HashMap::<_, HashSet<usize>>::new();
+    let initial_locals = entry_fields.initial_locals(source_params);
+    for &local in &initial_locals {
+        live_states.entry(local).or_default().insert(0);
+    }
+    for (index, site) in sites.iter().enumerate() {
+        for local in site
+            .resume
+            .live_after
+            .iter()
+            .copied()
+            .chain(site.resume.destination)
+        {
+            if local != completion_old {
+                live_states.entry(local).or_default().insert(index + 1);
+            }
         }
     }
-    let mut saved: Vec<_> = saved.into_iter().collect();
+    let mut saved: Vec<_> = live_states.keys().copied().collect();
     let frame::ConstructedFrame {
         class: frame_class,
         frame,
         layout: frame_layout,
-        slots: frame_slots,
+        slots: mut frame_slots,
         saved_values: saved_value_by_local,
         failure_slot,
         failure_value,
@@ -156,9 +172,17 @@ fn transform_function(
         &body.locals,
         &completion_ty,
         &mut saved,
+        &live_states,
     );
+    for local in &entry_fields.clear_after_load {
+        frame_slots
+            .get_mut(local)
+            .expect("initial parameter or suspension result has a frame slot")
+            .clear_after_use = true;
+    }
 
     let driver = lowerer.functions.alloc(mir::Function {
+        inline_hint: false,
         debug_origin: Default::default(),
         gc_effect: mir::GcEffect::Managed,
         name: format!("{source_name}$drive"),
@@ -260,13 +284,13 @@ fn transform_function(
     let initial = body.blocks.alloc(mir::BasicBlock {
         terminator_origin: Default::default(),
         name: "coroutine.initial".to_string(),
-        statements: source_params
+        statements: initial_locals
             .iter()
-            .map(|param| {
-                restore_statement(
+            .flat_map(|local| {
+                restore_statements(
                     mir::Expr::local(frame_local, mir::Type::Class(frame_class)),
-                    param.local,
-                    &frame_slots[&param.local],
+                    *local,
+                    &frame_slots[local],
                 )
             })
             .chain(std::iter::once(atomic_field_store(
@@ -319,6 +343,7 @@ fn transform_function(
         &saved,
         &frame_slots,
         &wrapper_param_map,
+        &entry_fields,
         wrapper_completion,
         failure_slot,
         driver,
@@ -364,6 +389,7 @@ struct FrameSlot {
     field: u32,
     slot: mir::CoroutineSlotId,
     slot_ty: mir::Type,
+    clear_after_use: bool,
     value_ty: mir::Type,
     empty: mir::MirVariantRef,
     value_payload: mir::MirVariantFieldRef,
@@ -389,6 +415,7 @@ impl FrameSlot {
             field,
             slot,
             slot_ty,
+            clear_after_use: false,
             value_ty: metadata.value().clone(),
             empty: metadata.empty(),
             value_payload: metadata.value_payload(),

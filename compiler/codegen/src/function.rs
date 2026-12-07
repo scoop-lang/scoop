@@ -67,6 +67,7 @@ struct FnEmitter<'a, 'ctx> {
     return_slot: Option<PointerValue<'ctx>>,
     allocas: HashMap<scoop_lir::LocalId, local_storage::LocalAllocation<'ctx>>,
     temps: HashMap<TempId, BasicValueEnum<'ctx>>,
+    direct_results: HashMap<(BasicValueEnum<'ctx>, scoop_lir::AbiCoercion), BasicValueEnum<'ctx>>,
     /// Canonical addressable storage for every parameter/temporary named by
     /// a complete LIR root plan. Locals reuse their ordinary alloca. All
     /// post-safepoint uses reload from this storage, so values remain valid
@@ -77,7 +78,7 @@ struct FnEmitter<'a, 'ctx> {
     interface_values: interface_values::StoredInterfaces<'ctx>,
     /// Sources used by each unwind successor, transposed from the complete
     /// per-invoke edge flags before LLVM block emission.
-    unwind_root_sources: HashMap<scoop_lir::BlockId, Vec<scoop_lir::CallerRootSource>>,
+    unwind_root_sources: HashMap<scoop_lir::BlockId, Vec<&'a scoop_lir::CallerRoot>>,
     /// Landingpads reload the canonical storage selected by their invoke edges.
     compiler_unwind_blocks: HashSet<scoop_lir::BlockId>,
     compiler_invoke_index: u32,
@@ -108,9 +109,9 @@ struct RootStorage<'ctx> {
     ty: BasicTypeEnum<'ctx>,
 }
 
-struct ReloadedRoot<'ctx> {
-    storage: RootStorage<'ctx>,
-    value: BasicValueEnum<'ctx>,
+struct ReloadedRootLeaf<'ctx> {
+    storage: PointerValue<'ctx>,
+    value: PointerValue<'ctx>,
 }
 
 impl FnEmitter<'_, '_> {
@@ -236,7 +237,7 @@ pub(super) fn emit_function<'ctx>(
         .flatten()
         .map(|record| {
             let counters = u32::try_from(record.counters.len())
-                .map_err(|_| CodegenError("too many physical profile counters".into()))?;
+                .map_err(|_| CodegenError::internal("too many physical profile counters".into()))?;
             let llvm_record = crate::profiling::LlvmProfileRecord::new(
                 llvm,
                 llvm_function,
@@ -367,6 +368,7 @@ pub(super) fn emit_function<'ctx>(
         return_slot,
         allocas: HashMap::with_capacity(function.locals.len()),
         temps: HashMap::new(),
+        direct_results: HashMap::new(),
         root_storage: HashMap::new(),
         interface_values: interface_values::StoredInterfaces::new(
             module_ctx.reuse_interface_values,
@@ -392,19 +394,14 @@ pub(super) fn emit_function<'ctx>(
     emitter.initialize_debug_variables()?;
     let mut initialization_successors = None;
     let mut young_successors = HashMap::new();
-    for (block_id, block) in function.blocks.iter() {
+    for block_id in function.reverse_postorder() {
+        let block = &function.blocks[block_id];
         emitter.current_block = block_id;
         emitter.field_barrier = None;
         emitter.young_allocation = young_successors.remove(&block_id);
         emitter.interface_values.clear();
         builder.position_at_end(blocks[arena_index(block_id)]);
-        // Invoke is an LLVM terminator even though it
-        // are LIR instructions: one must be the last instruction of its
-        // block, and the block's LIR terminator must be the redundant
-        // `Br` to the invoke's normal target (kept so dumps stay
-        // readable); it is not emitted. A LandingPad instruction must be
-        // the first of its block (LLVM requires the landingpad first).
-        let mut invoke_terminated = false;
+        // LLVM requires a landing pad to be the first instruction.
         for (index, instruction) in block.instructions.iter().enumerate() {
             if let Some(debug) = &emitter.debug {
                 debug
@@ -412,20 +409,12 @@ pub(super) fn emit_function<'ctx>(
                     .set_location(builder, block.instructions.origin(index));
             }
             emitter.current_instruction = index;
-            let is_invoke = matches!(instruction, Instruction::Invoke { .. });
-            if is_invoke && index + 1 != block.instructions.len() {
-                return Err(CodegenError(format!(
-                    "invoke @{}: must be the last instruction of block {}",
-                    function.symbol(),
-                    block.name
-                )));
-            }
             if matches!(
                 instruction,
                 Instruction::LandingPad { .. } | Instruction::CleanupPad { .. }
             ) && index != 0
             {
-                return Err(CodegenError(format!(
+                return Err(CodegenError::internal(format!(
                     "landing pad @{}: must be the first instruction of block {}",
                     function.symbol(),
                     block.name
@@ -434,9 +423,7 @@ pub(super) fn emit_function<'ctx>(
             emitter.instruction(instruction)?;
             emitter.finish_debug_safepoint(instruction)?;
             for temp in instruction_temp_defs(instruction).into_iter().flatten() {
-                if !is_invoke {
-                    emitter.sync_root_temp(temp)?;
-                }
+                emitter.sync_root_temp(temp)?;
                 if let Some(debug) = &emitter.debug
                     && let Some(value) = emitter.temps.get(&temp)
                 {
@@ -450,35 +437,34 @@ pub(super) fn emit_function<'ctx>(
                     );
                 }
             }
-            invoke_terminated = is_invoke;
         }
-        if invoke_terminated {
-            let normal = match block.instructions.last() {
-                Some(Instruction::Invoke { site }) => site.normal(),
-                _ => continue,
-            };
-            match &block.terminator {
-                Terminator::Br(target) if *target == normal => {}
-                _ => {
-                    return Err(CodegenError(format!(
-                        "invoke block @{}:{}: terminator must be `br` to the invoke's normal target",
-                        function.symbol(),
-                        block.name
-                    )));
-                }
-            }
-            continue;
-        }
+        emitter.current_instruction = block.instructions.len();
         if let Some(debug) = &emitter.debug {
             debug
                 .borrow_mut()
                 .set_location(builder, &block.terminator_origin);
         }
         match &block.terminator {
+            Terminator::Invoke { site } => {
+                emitter.young_allocation = None;
+                emitter.emit_invoke_site(site)?;
+                emitter.finish_debug_invoke(site)?;
+                if let Some(temp) = site.result_temp()
+                    && let Some(debug) = &emitter.debug
+                    && let Some(value) = emitter.temps.get(&temp)
+                {
+                    debug.borrow().value(
+                        scoop_lir::DebugStorage::Temporary(temp),
+                        *value,
+                        None,
+                        builder.get_insert_block().expect("invoke continuation"),
+                    );
+                }
+            }
             Terminator::Br(target) => {
                 builder
                     .build_unconditional_branch(blocks[arena_index(*target)])
-                    .map_err(|e| CodegenError(format!("br @{}: {e}", block.name)))?;
+                    .map_err(|e| CodegenError::backend(format!("br @{}: {e}", block.name), e))?;
                 if let Some(young) = emitter.young_allocation.take()
                     && arena_index(*target) > arena_index(block_id)
                     && initialization_successors
@@ -489,6 +475,7 @@ pub(super) fn emit_function<'ctx>(
                 }
             }
             Terminator::CondBr {
+                weights,
                 cond,
                 then_block,
                 else_block,
@@ -497,20 +484,65 @@ pub(super) fn emit_function<'ctx>(
                 // logical LIR condition type before materializing it.
                 let cond_ty = function.value_ty(module_ctx.globals_arena, *cond);
                 if cond_ty != LirType::I1 {
-                    return Err(CodegenError(format!(
+                    return Err(CodegenError::internal(format!(
                         "cbr @{} has condition type {}, expected i1",
                         block.name,
                         cond_ty.dump()
                     )));
                 }
                 let cond = emitter.value(*cond)?.into_int_value();
-                builder
+                let branch = builder
                     .build_conditional_branch(
                         cond,
                         blocks[arena_index(*then_block)],
                         blocks[arena_index(*else_block)],
                     )
-                    .map_err(|e| CodegenError(format!("cbr @{}: {e}", block.name)))?;
+                    .map_err(|e| CodegenError::backend(format!("cbr @{}: {e}", block.name), e))?;
+                if let Some([hit, miss]) = weights {
+                    let i32_ty = context.i32_type();
+                    let metadata = context.metadata_node(&[
+                        context.metadata_string("branch_weights").into(),
+                        i32_ty.const_int(u64::from(*hit), false).into(),
+                        i32_ty.const_int(u64::from(*miss), false).into(),
+                    ]);
+                    branch
+                        .set_metadata(metadata, context.get_kind_id("prof"))
+                        .map_err(|e| {
+                            CodegenError::backend(format!("cbr weights @{}: {e}", block.name), e)
+                        })?;
+                }
+            }
+            Terminator::Switch {
+                value,
+                cases,
+                otherwise,
+            } => {
+                let ty = function.value_ty(module_ctx.globals_arena, *value);
+                if !matches!(
+                    ty,
+                    LirType::I8
+                        | LirType::I16
+                        | LirType::I32
+                        | LirType::I64
+                        | LirType::MachineScalar(MachineScalarKind::EnumTag)
+                ) {
+                    return Err(CodegenError::internal(format!(
+                        "switch @{} requires integer bits or an enum tag, got {}",
+                        block.name,
+                        ty.dump()
+                    )));
+                }
+                let value = emitter.value(*value)?.into_int_value();
+                let int_type = value.get_type();
+                let cases: Vec<_> = cases
+                    .iter()
+                    .map(|(bits, id)| (int_type.const_int(*bits, false), blocks[arena_index(*id)]))
+                    .collect();
+                builder
+                    .build_switch(value, blocks[arena_index(*otherwise)], &cases)
+                    .map_err(|e| {
+                        CodegenError::backend(format!("switch @{}: {e}", block.name), e)
+                    })?;
             }
             Terminator::Return { value } => {
                 let logical_result_ty = function.signature.result().logical_storage_type();
@@ -518,7 +550,7 @@ pub(super) fn emit_function<'ctx>(
                     (Some(value), Some(expected)) => {
                         let actual = function.value_ty(module_ctx.globals_arena, *value);
                         if &actual != expected {
-                            return Err(CodegenError(format!(
+                            return Err(CodegenError::internal(format!(
                                 "ret @{} has value type {}, but function returns {}",
                                 function.symbol(),
                                 actual.dump(),
@@ -527,14 +559,14 @@ pub(super) fn emit_function<'ctx>(
                         }
                     }
                     (None, Some(expected)) => {
-                        return Err(CodegenError(format!(
+                        return Err(CodegenError::internal(format!(
                             "ret @{} has no value, but function returns {}",
                             function.symbol(),
                             expected.dump()
                         )));
                     }
                     (Some(_), None) => {
-                        return Err(CodegenError(format!(
+                        return Err(CodegenError::internal(format!(
                             "ret @{} has a value, but function returns void",
                             function.symbol()
                         )));
@@ -545,26 +577,33 @@ pub(super) fn emit_function<'ctx>(
                 match function.signature.result() {
                     scoop_lir::AbiReturn::UnitVoid | scoop_lir::AbiReturn::ElidedZst(_) => {
                         builder.build_return(None).map_err(|e| {
-                            CodegenError(format!("ret @{}: {e}", function.symbol()))
+                            CodegenError::backend(format!("ret @{}: {e}", function.symbol()), e)
                         })?;
                     }
                     scoop_lir::AbiReturn::Direct(plan) => {
                         let value = emitter.value(value.expect("direct result was validated"))?;
                         let value = emitter.encode_direct_result(plan, value)?;
                         builder.build_return(Some(&value)).map_err(|e| {
-                            CodegenError(format!("ret @{}: {e}", function.symbol()))
+                            CodegenError::backend(format!("ret @{}: {e}", function.symbol()), e)
                         })?;
                     }
                     scoop_lir::AbiReturn::Indirect(_) => {
-                        let value = emitter.value(value.expect("indirect result was validated"))?;
-                        let slot = emitter
-                            .return_slot
-                            .expect("indirect-result function has its sret parameter");
-                        builder.build_store(slot, value).map_err(|e| {
-                            CodegenError(format!("ret slot @{}: {e}", function.symbol()))
-                        })?;
+                        let value = value.expect("indirect result was validated");
+                        if !matches!(value, Value::Local(id) if matches!(function.locals[id].storage(), scoop_lir::LocalStorage::IncomingResult(_)))
+                        {
+                            let value = emitter.value(value)?;
+                            let slot = emitter
+                                .return_slot
+                                .expect("indirect-result function has its sret parameter");
+                            builder.build_store(slot, value).map_err(|e| {
+                                CodegenError::backend(
+                                    format!("ret slot @{}: {e}", function.symbol()),
+                                    e,
+                                )
+                            })?;
+                        }
                         builder.build_return(None).map_err(|e| {
-                            CodegenError(format!("ret @{}: {e}", function.symbol()))
+                            CodegenError::backend(format!("ret @{}: {e}", function.symbol()), e)
                         })?;
                     }
                 }
@@ -572,20 +611,20 @@ pub(super) fn emit_function<'ctx>(
             Terminator::Resume { exception } => {
                 let exception_ty = function.value_ty(module_ctx.globals_arena, *exception);
                 if exception_ty != LirType::ExceptionRecord {
-                    return Err(CodegenError(format!(
+                    return Err(CodegenError::internal(format!(
                         "resume @{} requires exception_record, got {}",
                         function.symbol(),
                         exception_ty.dump()
                     )));
                 }
                 let exception = emitter.value(*exception)?;
-                builder
-                    .build_resume(exception)
-                    .map_err(|e| CodegenError(format!("resume @{}: {e}", function.symbol())))?;
+                builder.build_resume(exception).map_err(|e| {
+                    CodegenError::backend(format!("resume @{}: {e}", function.symbol()), e)
+                })?;
             }
             Terminator::Unreachable => {
                 builder.build_unreachable().map_err(|e| {
-                    CodegenError(format!("unreachable @{}: {e}", function.symbol()))
+                    CodegenError::backend(format!("unreachable @{}: {e}", function.symbol()), e)
                 })?;
             }
         }

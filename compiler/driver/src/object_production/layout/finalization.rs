@@ -17,7 +17,7 @@ impl PreparedLayoutObjects {
         let mut members = final_members(
             &self.bindings.member_plan,
             &self.bindings.generated_c_bridge_members,
-            objects.objects(),
+            &self.candidates(),
         )?;
         members.extend(native_objects);
         members.sort_unstable_by_key(|member| member.content().id());
@@ -53,6 +53,7 @@ impl PreparedLayoutObjects {
         let compatibility = slib::CompatibilityRecord::new(
             self.target_selection,
             ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+            self.apple_minimum_os,
         )
         .map_err(BuiltinObjectProductionError::Compatibility)?;
         let image = slib::compute_runtime_image_fingerprint_v2(image, registrations, compatibility)

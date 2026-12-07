@@ -37,7 +37,12 @@ public interface Map<K, V> : IndexGet<K, V?>, Contains<K>, Iterable<Map.Entry<K,
     /**
      * A key and its associated value, captured together as one map entry.
      */
-    public struct Entry<K, V>(val key: K, val value: V)
+    public struct Entry<K, V>(
+        /** Key of this map entry. */
+        val key: K,
+        /** Value associated with this map entry's key. */
+        val value: V
+    )
 }
 
 /**
@@ -51,7 +56,9 @@ public interface MutableMap<K, V> : Map<K, V>, IndexSet<K, V> {
     /**
      * Associates the value with the key, discarding any previous value.
      */
-    public override operator fun set(key: K, value: V) { put(key, value) }
+    public override operator fun set(key: K, value: V) {
+        put(key, value)
+    }
     /**
      * Removes the key and returns its former value, or None if absent.
      */
@@ -84,6 +91,9 @@ public fun <K, V : Equals<V>> Map<K, V>.containsValue(value: V): Boolean {
 
 /**
  * Returns the mapped value or throws NoSuchElementException when the key is absent.
+ *
+ * @throws scoop.collections.NoSuchElementException Returns the mapped value or throws
+ *   NoSuchElementException when the key is absent.
  */
 public fun <K, V> Map<K, V>.getValue(key: K): V = when (get(key)) {
     case Some(val value) -> value
@@ -112,6 +122,7 @@ public fun <K, V> Map<K, V>.getOrElse(key: K, defaultValue: () -> V): V = when (
  */
 public fun <K, V> MutableMap<K, V>.getOrPut(key: K, defaultValue: () -> V): V = when (get(key)) {
     case Some(val value) -> value
+
     case None -> {
         val value = defaultValue()
         put(key, value)

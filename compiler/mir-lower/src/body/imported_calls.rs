@@ -46,7 +46,11 @@ impl BodyLowerer<'_> {
         } else {
             mir::Callee::External(target.scoop_entry())
         };
-        if let mir::MirCallableLoweringRoleV1::ClassInitializer { .. } = role {
+        if matches!(
+            role,
+            mir::MirCallableLoweringRoleV1::ClassInitializer { .. }
+                | mir::MirCallableLoweringRoleV1::FieldwiseClassInitializer { .. }
+        ) {
             // The source expression returns the allocated class, while the
             // physical initializer call returns Unit.
             self.lower_type(self.module.unit);

@@ -13,7 +13,7 @@ import scoop.window.*
 
 @Test
 private class FocusRevealTest {
-    @Test
+    @Test(useProcess = true)
     fun `mounted targets reveal through submitted scroll viewports and newer requests cancel old focus`() {
         val probe = RevealProbe()
         try {
@@ -100,7 +100,7 @@ internal class RevealProbe {
                 native.requestFocus()
                 ui = host.attach(native, { mount -> RevealScene(this, scope = mount) })
                 application.setControlFlow(
-                    ControlFlow.WaitUntil(MonotonicTimeSource.markNow() + Duration.seconds(30L))
+                    ControlFlow.WaitUntil(MonotonicTimeSource.now() + Duration.seconds(30L))
                 )
             }
             case AboutToWait -> {

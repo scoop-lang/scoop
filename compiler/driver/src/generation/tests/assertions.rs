@@ -7,7 +7,14 @@ pub(super) fn positive(queries: &mut dyn SemanticQueries, batches: &[GeneratorBa
             .iter()
             .map(|batch| batch.generator.as_str())
             .collect::<Vec<_>>(),
-        ["merge", "multi", "partial", "inherited", "generic"]
+        [
+            "merge",
+            "multi",
+            "partial",
+            "inherited",
+            "generic",
+            "conditional"
+        ]
     );
     let merge = &batches[0].tasks[0];
     assert_eq!(merge.bindings.len(), 2);
@@ -31,10 +38,13 @@ pub(super) fn positive(queries: &mut dyn SemanticQueries, batches: &[GeneratorBa
         generic["tasks"][0]["owner"]["arguments"][0],
         json!({"kind": "binder", "depth": 0, "index": 0})
     );
+    let conditional = &batches[5].tasks[0];
+    assert_eq!(conditional.bindings.len(), 2);
+    assert_eq!(conditional.methods.len(), 2);
     for batch in batches {
         let request = batch.request(queries).unwrap();
         assert_eq!(request["generator"], batch.generator);
-        assert_eq!(request["protocolVersion"], 1);
+        assert_eq!(request["protocolVersion"], 2);
         assert_eq!(request["currentCone"], ConeIdentity::CORE.to_string());
         for method in request["tasks"]
             .as_array()
@@ -76,14 +86,19 @@ pub(super) fn errors(queries: &mut dyn SemanticQueries, annotations: &[Generatio
         );
         let diagnostic = &diagnostics[0];
         assert_eq!(
-            diagnostic.source.as_ref().unwrap().logical_path().as_str(),
+            (match diagnostic.source().unwrap() {
+                scoop_ast::LocalDiagnosticSource::Bound(source) => source,
+                source => panic!("unbound diagnostic: {source:?}"),
+            })
+            .logical_path()
+            .as_str(),
             "src/generator-plans.scoop"
         );
-        let span = diagnostic.span.unwrap();
+        let span = diagnostic.span().unwrap();
         assert!(span.start < span.end);
         if note {
             assert_eq!(diagnostic.notes.len(), 1);
-            assert_ne!(diagnostic.notes[0].span, span);
+            assert_ne!(diagnostic.notes[0].span().unwrap(), span);
         }
     }
     let all = plan_generators(queries).unwrap_err();

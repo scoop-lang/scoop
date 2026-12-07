@@ -65,6 +65,8 @@ pub(super) fn check(
         "IllegalStateException",
         "IndexOutOfBoundsException",
         "UnwrapException",
+        // String.iterator returns this internal cursor through an interface upcast.
+        "StringIterator",
     ]
     .into_iter()
     .chain(previously_deferred.iter().copied())
@@ -111,7 +113,7 @@ pub(super) fn check(
     for expected in [
         "(Long) -> String",
         "closure (Long) -> String",
-        "StringIterator",
+        "CoroutineStartWork",
     ]
     .into_iter()
     .chain(private_probe)

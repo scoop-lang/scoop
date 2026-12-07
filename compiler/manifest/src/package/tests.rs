@@ -9,10 +9,12 @@ const CONE: &str = "schema = 1\n[cone]\ngroup = 'dev.example'\nname = 'app'\nver
 #[test]
 fn virtual_workspaces_do_not_silently_accept_build_inputs() {
     for fields in [
+        "[[examples]]\npath='demo'",
         "[native]\ncxx = true",
         "[windows]\nsubsystem = 'gui'",
         "[publish]\ninclude = ['src']",
         "[dependencies]\n'org.example:a' = '1.0.0'",
+        "[tool.ios]\nfeatures = []",
     ] {
         assert!(
             parse(&format!(
@@ -20,6 +22,35 @@ fn virtual_workspaces_do_not_silently_accept_build_inputs() {
             ))
             .is_err()
         );
+    }
+}
+
+#[test]
+fn validates_owned_project_paths_names_and_conditions_at_the_declaration() {
+    let doc = parse(&format!(
+        "{CONE}\n[[examples]]\npath='examples/demo'\n[[test-cones]]\npath='consumers/demo'\n"
+    ))
+    .unwrap();
+    let declared = format!("{CONE}\n[[examples]]\npath='examples/demo'\n");
+    let standalone = crate::test_catalog::parse_cone_manifest(&declared).unwrap();
+    assert_eq!(
+        standalone.semantic(),
+        crate::test_catalog::parse_cone_manifest(CONE)
+            .unwrap()
+            .semantic()
+    );
+    assert_eq!(doc.subprojects[0].name, "demo");
+    assert_eq!(doc.subprojects[1].role, SubprojectRole::TestCone);
+    for fields in [
+        "[[examples]]\npath='.'",
+        "[[test-cones]]\npath='../demo'",
+        "[[examples]]\npath='a/demo'\n[[examples]]\npath='b/demo'",
+        "[[examples]]\npath='a/demo'\n[[test-cones]]\npath='a/./demo'",
+        "[[examples]]\npath='a/demo'\nname='a/b'",
+        "[[examples]]\npath='a/demo'\nwhen={os='unknown-os'}",
+    ] {
+        let error = parse(&format!("{CONE}\n{fields}\n")).unwrap_err();
+        assert!(error.span().is_some(), "{fields}");
     }
 }
 
@@ -32,8 +63,8 @@ fn windows_configuration_survives_package_binding_and_json_handoff() {
     let manifest = crate::ParsedConeManifest::bind_package(
         &document,
         scoop_identity::ConeCoordinate::new("dev.example", "app", "0.1.0").unwrap(),
-        &BTreeMap::new(),
-        false,
+        &[],
+        None,
     )
     .unwrap();
     let decoded: crate::ParsedConeManifest =
@@ -55,8 +86,8 @@ fn parses_sources_without_selecting_dependency_versions() {
         'dev.example:model' = {{ path = '../model' }}\n\
         'org.example:http' = {{ github = 'example/http', tag = 'v1.2.0', subdir = 'cones/http', version = '^1.2.0' }}\n\
         'org.vendor:codec' = {{ artifact = '../codec.slib', version = '=2.0.1' }}\n")).unwrap();
-    let DependencyDeclaration::Request(http) =
-        &doc.dependencies[&"org.example:http".parse().unwrap()]
+    let DependencyValue::Request(http) =
+        &doc.dependencies[&"org.example:http".parse().unwrap()].value
     else {
         panic!()
     };
@@ -141,35 +172,93 @@ fn normalizes_registry_urls_and_reuses_source_and_native_validation() {
     let source = format!("{CONE}[[sources]]\npath = '../escape'\n");
     assert!(matches!(
         parse(&source).unwrap_err().kind(),
-        ManifestParseErrorKind::InvalidSelection(_)
+        ManifestParseErrorKind::InvalidSelection(..)
     ));
     let native = format!("{CONE}[native]\nc_flags = ['-o', 'out']\n");
     assert!(matches!(
         parse(&native).unwrap_err().kind(),
-        ManifestParseErrorKind::InvalidNative(_)
+        ManifestParseErrorKind::InvalidNative(..)
     ));
 }
 
 #[test]
-fn bundle_metadata_is_tool_owned_and_does_not_change_compiler_input() {
+fn tool_tables_are_excluded_from_both_compiler_manifest_paths() {
     let base = parse(CONE).unwrap();
-    let with_bundle = parse(&format!(
-        "{CONE}\n[bundle]\nschema = 1\nidentifier = 'dev.example.app'\n\
-         [bundle.macos]\ninfo-plist = 'missing-but-not-a-compiler-input.plist'\n"
-    ))
-    .unwrap();
-    let bundle = with_bundle.bundle.as_ref().unwrap();
-    assert_eq!(bundle.table["identifier"].as_str(), Some("dev.example.app"));
-    assert!(bundle.span.end > bundle.span.start);
+    let source = format!(
+        "{CONE}\n[tool.bundle]\nidentifier = 'dev.example.app'\n\
+         [tool.ios]\nhost-features = ['notification-response']\n\
+         [tool.bundle.macos]\ninfo-plist = 'App.plist'\n"
+    );
+    let document = parse(&source).unwrap();
+    let bundle = &document.tool["bundle"];
+    let table: toml::Table = toml::from_str(&bundle.toml).unwrap();
+    assert_eq!(table["identifier"].as_str(), Some("dev.example.app"));
+    assert_eq!(table["macos"]["info-plist"].as_str(), Some("App.plist"));
+    assert_eq!(&source[bundle.span.clone()], "bundle");
     let bind = |document: &PackageDocument| {
         crate::ParsedConeManifest::bind_package(
             document,
             scoop_identity::ConeCoordinate::new("dev.example", "app", "0.1.0").unwrap(),
-            &BTreeMap::new(),
-            false,
+            &[],
+            None,
         )
         .unwrap()
     };
-    assert_eq!(bind(&base), bind(&with_bundle));
-    assert!(parse("schema = 1\n[workspace]\nmembers = []\n[bundle]\nschema = 1").is_err());
+    assert_eq!(bind(&base), bind(&document));
+    let direct = |s| crate::parse_cone_manifest(s, crate::test_catalog::SOURCE_TARGETS).unwrap();
+    assert_eq!(direct(CONE), direct(&source));
+}
+
+#[test]
+fn only_named_tables_belong_in_the_tool_namespace() {
+    for fields in [
+        "[tool]\nios = true",
+        "[tool]\nios = []",
+        "[tool]\nios = 2026-11-29",
+        "[[tool.ios]]\nfeature = 'a'",
+        "[bundle]\nschema = 1",
+    ] {
+        let source = format!("{CONE}\n{fields}\n");
+        assert!(parse(&source).is_err(), "{fields}");
+        assert!(
+            crate::parse_cone_manifest(&source, crate::test_catalog::SOURCE_TARGETS).is_err(),
+            "{fields}"
+        );
+    }
+}
+
+#[test]
+fn conditional_dependency_syntax_is_checked_before_selection() {
+    for condition in [
+        "{os='not-an-os'}",
+        "{arch=[] , env=[1]}",
+        "{cpu='aarch64'}",
+        "false",
+    ] {
+        let error = parse(&format!(
+            "{CONE}[test-dependencies]\n'org.example:x'={{path='x',when={condition}}}"
+        ))
+        .unwrap_err();
+        assert_eq!(
+            error.code(),
+            scoop_source::DiagnosticCode::E2013,
+            "{condition}: {error}"
+        );
+        assert!(error.span().is_some());
+    }
+    for table in ["workspace.dependencies", "overrides"] {
+        assert!(
+            parse(&format!(
+                "{CONE}[{table}]\n'org.example:x'={{path='x',when={{}}}}"
+            ))
+            .is_err()
+        );
+    }
+    let declaration = "'org.example:x'={path='x',when={os=[]}}";
+    assert!(
+        parse(&format!(
+            "{CONE}[dependencies]\n{declaration}\n[test-dependencies]\n{declaration}"
+        ))
+        .is_err()
+    );
 }

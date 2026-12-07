@@ -3,13 +3,26 @@ use super::*;
 fn check_local_and_imported(
     provider: &str,
     consumer: &str,
-) -> [Result<(), Vec<ast::Diagnostic>>; 2] {
+) -> [Result<(), Vec<ast::SourceDiagnostic>>; 2] {
     [
         lower(&[
             complete_core_file(),
             scoop_parser::parse(&format!("{provider}\n{consumer}")).unwrap(),
         ])
-        .map(|_| ()),
+        .map(|_| ())
+        .map_err(|errors| {
+            errors
+                .into_iter()
+                .map(|error| {
+                    error
+                        .bind(&[
+                            core_source_identity("src/core.scoop"),
+                            scoop_identity::SourceIdentity::single_file(),
+                        ])
+                        .unwrap()
+                })
+                .collect()
+        }),
         crate::tests::m23_generic_body_consumption::with_provider_consumer(
             &format!("package extensiondiagnostics\n{provider}"),
             &format!("import extensiondiagnostics.*\n{consumer}"),
@@ -34,9 +47,11 @@ fn extension_failures_retain_lambda_errors_in_both_declaration_orders() {
         for result in check_local_and_imported(&provider, consumer) {
             let errors = result.unwrap_err();
             assert!(
-                errors.iter().any(|error| error.message.contains(
-                    "unsafe function `danger` may only be called from an unsafe context"
-                )),
+                errors
+                    .iter()
+                    .any(|error| crate::tests::diagnostic_text(error).contains(
+                        "unsafe function `danger` may only be called from an unsafe context"
+                    )),
                 "{errors:#?}"
             );
         }
@@ -57,7 +72,7 @@ fn extension_failures_deduplicate_context_independent_argument_errors() {
         let errors = result.unwrap_err();
         assert_eq!(errors.len(), 1, "{errors:#?}");
         assert!(
-            errors[0].message.contains("unknown variable `missing`"),
+            crate::tests::diagnostic_text(&errors[0]).contains("unknown variable `missing`"),
             "{errors:#?}"
         );
     }
@@ -76,7 +91,7 @@ fn non_callable_properties_report_the_property_type() {
             assert_eq!(errors.len(), 1, "{errors:#?}");
             assert_eq!(errors[0].message, "value of type Long is not callable");
             let span = errors[0]
-                .span
+                .span()
                 .expect("the property error has a source span");
             assert_eq!(span.end - span.start, "count".len() as u32);
         }
@@ -106,9 +121,18 @@ fn callable_properties_retain_argument_errors() {
     for result in check_local_and_imported(provider, consumer) {
         let errors = result.unwrap_err();
         assert_eq!(errors.len(), 1, "{errors:#?}");
-        assert!(errors[0].message.contains("Long"), "{errors:#?}");
-        assert!(errors[0].message.contains("String"), "{errors:#?}");
-        assert!(!errors[0].message.contains("not callable"), "{errors:#?}");
+        assert!(
+            crate::tests::diagnostic_text(&errors[0]).contains("Long"),
+            "{errors:#?}"
+        );
+        assert!(
+            crate::tests::diagnostic_text(&errors[0]).contains("String"),
+            "{errors:#?}"
+        );
+        assert!(
+            !crate::tests::diagnostic_text(&errors[0]).contains("not callable"),
+            "{errors:#?}"
+        );
     }
 }
 

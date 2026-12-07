@@ -5,18 +5,43 @@ import scoop.platform.concurrent.Mutex
 
 /** The result of a non-suspending send attempt. */
 public enum TrySendResult {
-    Sent, Full, Closed
+    /** The item was sent. */
+    Sent,
+    /** No send completed because the channel has no available capacity. */
+    Full,
+    /** The channel is closed and cannot complete this operation. */
+    Closed
 }
 
 /** A received message, a temporarily empty channel, or a drained closed channel. */
 public enum TryReceiveResult<T> {
-    Value(T), Empty, Closed
+    /** One item was received. */
+    Value(/** Received channel item. */ T),
+    /** No item is currently available. */
+    Empty,
+    /** The channel is closed and cannot complete this operation. */
+    Closed
 }
 
 /** The channel no longer accepts messages, or has closed and drained. */
-public class ChannelClosedException public constructor(): Exception(Some("channel is closed"))
+public class ChannelClosedException public constructor() : Exception(Some("channel is closed"))
 
-/** A FIFO MPMC channel. Zero capacity requires a rendezvous with a receiver. */
+/**
+ * A FIFO MPMC channel. Zero capacity requires a rendezvous with a receiver.
+ *
+ * ```scoop
+ * import scoop.concurrent.Channel
+ *
+ * suspend fun exchange() {
+ *     val channel = Channel<String>(1L)
+ *     channel.send("ready")
+ *     println(channel.receive())
+ *     channel.close()
+ * }
+ * ```
+ *
+ * @throws IllegalArgumentException If capacity is negative.
+ */
 public class Channel<T> public constructor(private val capacity: Long) {
     private val lock = Mutex()
     private val buffer = ArrayDeque<T>()
@@ -25,67 +50,83 @@ public class Channel<T> public constructor(private val capacity: Long) {
     private var closed = false
 
     init {
-        if (capacity < 0L)
-            throw IllegalArgumentException(Some("negative channel capacity"))
+        if (capacity < 0L) throw IllegalArgumentException(Some("negative channel capacity"))
     }
 
-    /** Suspends until the message is committed, or cancellation or closure wins. */
+    /**
+     * Suspends until the message is committed, or cancellation or closure wins.
+     *
+     * @throws Throwable If the job has been cancelled; its saved cancellation reason is rethrown.
+     * @throws ChannelClosedException If the channel closes before the value is committed.
+     */
     public suspend fun send(value: T) {
         ensureActive()
-        suspendCoroutine<Unit> {
-            continuation ->
+        suspendCoroutine<Unit> { continuation ->
             val sender = ChannelSender(value, continuation)
-            val registration =
-                currentJobOrNone()?.invokeOnCancellation { error -> cancelSend(sender, error) }
+            val registration = currentJobOrNone()
+                ?.invokeOnCancellation { error -> cancelSend(sender, error) }
             val notifications = WaitNotifications()
-            lock.withLock {
-                sender.result.bind(registration, notifications)
-                if (sender.result.isPending) {
-                    when (sendLocked(value, notifications)) {
-                        case Sent -> {
-                            sender.value = None
-                            sender.result.succeed(Unit, notifications)
+            lock
+                .withLock {
+                    sender.result.bind(registration, notifications)
+                    if (sender.result.isPending) {
+                        when (sendLocked(value, notifications)) {
+                            case Sent -> {
+                                sender.value = None
+                                sender.result.succeed(Unit, notifications)
+                            }
+
+                            case Closed -> {
+                                sender.value = None
+                                sender.result.fail(ChannelClosedException(), notifications)
+                            }
+
+                            case Full -> sender.link = Some(senders.append(sender))
                         }
-                        case Closed -> {
-                            sender.value = None
-                            sender.result.fail(ChannelClosedException(), notifications)
-                        }
-                        case Full -> sender.link = Some(senders.append(sender))
                     }
+                    Unit
                 }
-                Unit
-            }
             notifications.deliver()
         }
     }
 
-    /** Receives the next message, or throws after closure and draining. */
-    public suspend fun receive(): T =
-        when (receiveOrNone()) {
-            case Some(val value) -> value
-            case None -> throw ChannelClosedException()
-        }
+    /**
+     * Receives the next message, or throws after closure and draining.
+     *
+     * @throws scoop.concurrent.ChannelClosedException If the channel closes before this operation can
+     *   complete.
+     * @throws Throwable If the receiving job has been cancelled.
+     */
+    public suspend fun receive(): T = when (receiveOrNone()) {
+        case Some(val value) -> value
+        case None -> throw ChannelClosedException()
+    }
 
-    /** Returns None only after closure and draining, preserving nullable messages. */
+    /**
+     * Returns None only after closure and draining, preserving nullable messages.
+     *
+     * @throws Throwable If the job has been cancelled; its saved cancellation reason is rethrown.
+     */
     public suspend fun receiveOrNone(): T? {
         ensureActive()
-        return suspendCoroutine<T?> {
-            continuation ->
+        return suspendCoroutine<T?> { continuation ->
             val receiver = ChannelReceiver(continuation)
-            val registration =
-                currentJobOrNone()?.invokeOnCancellation { error -> cancelReceive(receiver, error) }
+            val registration = currentJobOrNone()
+                ?.invokeOnCancellation { error -> cancelReceive(receiver, error) }
             val notifications = WaitNotifications()
-            lock.withLock {
-                receiver.result.bind(registration, notifications)
-                if (receiver.result.isPending) {
-                    when (receiveLocked(notifications)) {
-                        case Value(val value) -> receiver.result.succeed(Some(value), notifications)
-                        case Closed -> receiver.result.succeed(None, notifications)
-                        case Empty -> receiver.link = Some(receivers.append(receiver))
+            lock
+                .withLock {
+                    receiver.result.bind(registration, notifications)
+                    if (receiver.result.isPending) {
+                        when (receiveLocked(notifications)) {
+                            case Value(val value) ->
+                                receiver.result.succeed(Some(value), notifications)
+                            case Closed -> receiver.result.succeed(None, notifications)
+                            case Empty -> receiver.link = Some(receivers.append(receiver))
+                        }
                     }
+                    Unit
                 }
-                Unit
-            }
             notifications.deliver()
         }
     }
@@ -109,10 +150,9 @@ public class Channel<T> public constructor(private val capacity: Long) {
     /** Rejects pending and future sends; committed buffered messages remain available. */
     public fun close(): Boolean {
         val notifications = WaitNotifications()
-        val changed =
-            lock.withLock {
-                if (closed)
-                    return@withLock false
+        val changed = lock
+            .withLock {
+                if (closed) return@withLock false
                 closed = true
                 while (!senders.isEmpty) {
                     val sender = senders.takeFirst()!!
@@ -131,15 +171,16 @@ public class Channel<T> public constructor(private val capacity: Long) {
         return changed
     }
 
+    /** Hands a value to the oldest waiting receiver before using buffer space. New sends cannot bypass queued senders. */
     private fun sendLocked(value: T, notifications: WaitNotifications): TrySendResult {
-        if (closed)
-            return TrySendResult.Closed
+        if (closed) return TrySendResult.Closed
         when (receivers.takeFirst()) {
             case Some(val receiver) -> {
                 receiver.link = None
                 receiver.result.succeed(Some(value), notifications)
                 return TrySendResult.Sent
             }
+
             case None -> {}
         }
         if (senders.isEmpty && buffer.size < capacity) {
@@ -149,9 +190,12 @@ public class Channel<T> public constructor(private val capacity: Long) {
         return TrySendResult.Full
     }
 
+    /**
+     * Consumes buffered values first, then refills the freed slot from the oldest sender. Completion
+     * notifications are queued for delivery after unlocking.
+     */
     private fun receiveLocked(notifications: WaitNotifications): TryReceiveResult<T> {
-        if (!receivers.isEmpty)
-            return TryReceiveResult.Empty
+        if (!receivers.isEmpty) return TryReceiveResult.Empty
         if (buffer.size > 0L) {
             val value = buffer.removeFirst()
             when (senders.takeFirst()) {
@@ -161,6 +205,7 @@ public class Channel<T> public constructor(private val capacity: Long) {
                     sender.value = None
                     sender.result.succeed(Unit, notifications)
                 }
+
                 case None -> {}
             }
             return TryReceiveResult.Value(value)
@@ -173,43 +218,45 @@ public class Channel<T> public constructor(private val capacity: Long) {
                 sender.result.succeed(Unit, notifications)
                 return TryReceiveResult.Value(value)
             }
+
             case None -> {}
         }
-        if (closed)
-            return TryReceiveResult.Closed
+        if (closed) return TryReceiveResult.Closed
         return TryReceiveResult.Empty
     }
 
     private fun cancelSend(sender: ChannelSender<T>, error: CancellationException) {
         val notifications = WaitNotifications()
-        lock.withLock {
-            if (sender.result.isPending) {
-                when (sender.link) {
-                    case Some(val link) -> senders.remove(link)
-                    case None -> {}
+        lock
+            .withLock {
+                if (sender.result.isPending) {
+                    when (sender.link) {
+                        case Some(val link) -> senders.remove(link)
+                        case None -> {}
+                    }
+                    sender.link = None
+                    sender.value = None
+                    sender.result.fail(error, notifications)
                 }
-                sender.link = None
-                sender.value = None
-                sender.result.fail(error, notifications)
+                Unit
             }
-            Unit
-        }
         notifications.deliver()
     }
 
     private fun cancelReceive(receiver: ChannelReceiver<T>, error: CancellationException) {
         val notifications = WaitNotifications()
-        lock.withLock {
-            if (receiver.result.isPending) {
-                when (receiver.link) {
-                    case Some(val link) -> receivers.remove(link)
-                    case None -> {}
+        lock
+            .withLock {
+                if (receiver.result.isPending) {
+                    when (receiver.link) {
+                        case Some(val link) -> receivers.remove(link)
+                        case None -> {}
+                    }
+                    receiver.link = None
+                    receiver.result.fail(error, notifications)
                 }
-                receiver.link = None
-                receiver.result.fail(error, notifications)
+                Unit
             }
-            Unit
-        }
         notifications.deliver()
     }
 }

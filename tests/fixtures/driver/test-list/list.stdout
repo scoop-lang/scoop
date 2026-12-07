@@ -1,6 +1,7 @@
 list-tests
   dev.m43.Cases (tests/a.scoop:4:1)
     检查::名字 (tests/a.scoop:8:5)
+    skipped (tests/a.scoop:12:5) [ignored: needs a resource]
   dev.m43.Cases (tests/z.scoop:4:1)
     other (tests/z.scoop:8:5)
-2 containers, 2 tests, 0 ignored
+2 containers, 3 tests, 1 ignored

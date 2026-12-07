@@ -4,7 +4,7 @@ use scoop_ast as ast;
 impl Parser {
     pub(super) fn starts_trailing_lambda(&self) -> bool {
         if self.at_arm_body_newline()
-            || self.supertype_expression_nesting == Some(self.expression_nesting[self.pos])
+            || self.supertype_expression_nesting == Some(self.expression_depth())
         {
             return false;
         }
@@ -102,9 +102,14 @@ impl Parser {
             .any(|argument| matches!(argument.name, CallArgumentName::TrailingLambda))
         {
             return Err(Diagnostic::at(
+                scoop_source::DiagnosticCode::E0718,
                 self.peek().span,
-                "a call accepts only one trailing lambda; group the call to invoke its result",
-            ));
+                "a call accepts only one trailing lambda".to_owned(),
+            )
+            .with_note(scoop_source::DiagnosticNote::without_location(
+                scoop_source::DiagnosticCode::H0705,
+                "group the call to invoke its result".to_owned(),
+            )));
         }
         let checkpoint = self.checkpoint();
         let start = self.peek().span.start;

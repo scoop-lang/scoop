@@ -21,7 +21,7 @@ kind = "library"
 [native]
 cxx = true
 c_flags = ["-DC_ONLY=1", "{c_standard}"]
-cxx_flags = ["-DCXX_ONLY=1", "{cxx_standard}", "{warnings}", "-Wextra", "-Werror"]
+cxx_flags = ["-DCXX_ONLY=1", "{cxx_standard}", "{warnings}", "-Wextra", "-Werror", "-fno-rtti"]
 [[native.sources]]
 path = "native.c"
 [[native.sources]]
@@ -49,6 +49,9 @@ int from_c(void) { return _Generic(0, int: 1, default: 0); }
 #include "value.h"
 #if !CXX_ONLY || defined(C_ONLY)
 #error incorrect C++ configuration
+#endif
+#if defined(__cpp_rtti) || defined(_CPPRTTI)
+#error expected RTTI to be disabled
 #endif
 static_assert(sizeof(ScoopObjectHeader) == 16);
 constexpr auto literal = R"tag(
@@ -108,7 +111,7 @@ extern "C" int answer(void) {
     objects.push(object);
     let binary = root.join("check");
     let result = compiler
-        .command(NativeSourceLanguage::Cxx)
+        .command(NativeSourceLanguage::Cxx, false)
         .unwrap()
         .args(objects)
         .arg("-o")

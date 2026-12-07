@@ -1,0 +1,160 @@
+package dev.scoop.harmonyos
+
+import scoop.graphics.*
+import scoop.graphics.native.ohos.GLESContext
+import scoop.graphics.text.*
+import scoop.platform.fs.Path
+import scoop.platform.fs.readAllBytes
+
+@CLayout
+struct AppApi(
+    val frame: FunPtr<(Int, Int, Double, Ptr<Unit>) -> Int>,
+    val frameContext: Ptr<Unit>,
+    val touch: FunPtr<(Int, Double, Double, Ptr<Unit>) -> Int>,
+    val touchContext: Ptr<Unit>,
+    val detach: FunPtr<(Ptr<Unit>) -> Unit>,
+    val detachContext: Ptr<Unit>,
+    val moved: FunPtr<(Ptr<Unit>) -> Long>,
+    val movedContext: Ptr<Unit>,
+    val textPixels: Int,
+    val textLines: Int
+)
+
+class ProbeState(val fonts: FontCollection) {
+    var context: GLESContext? = None
+    var count = 0
+    var pressed = false
+    var width = 0.0
+    var lastMoved = 0L
+
+    fun text(canvas: Canvas, value: String, size: Double, y: Double, color: Color) {
+        val paragraph = Paragraph(
+            fonts,
+            value,
+            textStyle {
+                fontSize = size
+                families = ["ProbeSans", "ProbeChinese", "ProbeEmoji"]
+                this.color = color
+            }
+        )
+        try {
+            val layout = paragraph.layout(width - 48.0)
+            try {
+                if (layout.unresolvedGlyphCount != 0)
+                    throw IllegalStateException(Some("unresolved probe glyph"))
+                canvas.drawText(layout, Point(24.0, y))
+            } finally {
+                layout.close()
+            }
+        } finally {
+            paragraph.close()
+        }
+    }
+
+    fun draw(pixelWidth: Int, pixelHeight: Int, scale: Double): Int {
+        @Unsafe {
+            context = Some(context ?: GLESContext.borrowCurrent())
+        }
+        val graphics = context ?: throw IllegalStateException()
+        width = pixelWidth.toDouble() / scale
+        val target = graphics.target(pixelWidth, pixelHeight, scale)
+        try {
+            target
+                .draw { canvas ->
+                    canvas.clear(Color(0.96, 0.97, 0.99))
+                    text(canvas, "Scoop on HarmonyOS", 28.0, 34.0, Color(0.1, 0.14, 0.22))
+                    text(canvas, "鸿蒙原生图形 · 中文 🙂", 21.0, 90.0, Color(0.25, 0.3, 0.4))
+                    canvas
+                        .drawRect(
+                            Rect(24.0, 156.0, width - 48.0, 80.0),
+                            Paint(if (pressed) Color(0.1, 0.3, 0.65) else Color(0.15, 0.4, 0.85))
+                        )
+                    text(canvas, f"点击计数：${count}", 23.0, 180.0, Color(1.0, 1.0, 1.0))
+                    text(canvas, "Scoop graphics + Skia + GLES", 17.0, 280.0, Color(0.25, 0.3, 0.4))
+                    text(
+                        canvas,
+                        "XComponent touch → Scoop callback",
+                        16.0,
+                        320.0,
+                        Color(0.25, 0.3, 0.4)
+                    )
+                    text(canvas, "每次点击后执行 GC", 17.0, 364.0, Color(0.25, 0.3, 0.4))
+                }
+            target.submit()
+        } finally {
+            target.close()
+        }
+        return count
+    }
+
+    fun onTouch(action: Int, x: Double, y: Double): Int {
+        val inside = x >= 24.0 && x < width - 24.0 && y >= 156.0 && y < 236.0
+        if (action == 0) pressed = inside
+        if (action == 1) {
+            if (pressed && inside) count += 1
+            pressed = false
+            val expected = count
+            gcCollect()
+            @Unsafe {
+                lastMoved = movedObjects()
+            }
+            if (count != expected)
+                throw IllegalStateException(Some("GC did not preserve probe state"))
+        }
+        if (action == 3 || (action == 2 && !inside)) pressed = false
+        return count
+    }
+
+    fun detach() {
+        when (context) {
+            case Some(val current) -> current.close()
+            case None -> return
+        }
+        context = None
+        pressed = false
+    }
+}
+
+@Unsafe
+fun appInit(hostApi: Ptr<Unit>, outAppApi: Ptr<Unit>) {
+    val fonts = FontCollection(false)
+    fonts.register(Path.fromString("/system/fonts/HarmonyOS_Sans.ttf").readAllBytes(), "ProbeSans")
+    fonts
+        .register(
+            Path.fromString("/system/fonts/HarmonyOS_Sans_SC.ttf").readAllBytes(),
+            "ProbeChinese"
+        )
+    fonts
+        .register(
+            Path.fromString("/system/fonts/HMOSColorEmojiCompat.ttf").readAllBytes(),
+            "ProbeEmoji"
+        )
+    val state = ProbeState(fonts)
+    val checks = checkGraphics(fonts)
+    val frame = foreignCallback<(Int, Int, Double, Ptr<Unit>) -> Int>(
+        { w: Int, h: Int, scale: Double -> state.draw(w, h, scale) },
+        3L, ForeignCallbackMode.Reusable
+    )
+    val touch = foreignCallback<(Int, Double, Double, Ptr<Unit>) -> Int>(
+        { action: Int, x: Double, y: Double -> state.onTouch(action, x, y) },
+        3L, ForeignCallbackMode.Reusable
+    )
+    val detach = foreignCallback<(Ptr<Unit>) -> Unit>(
+        { state.detach() }, 0L, ForeignCallbackMode.Reusable
+    )
+    val moved = foreignCallback<(Ptr<Unit>) -> Long>(
+        { state.lastMoved }, 0L, ForeignCallbackMode.Reusable
+    )
+    outAppApi
+        .cast<AppApi>()
+        .store(
+            AppApi(
+                frame.function, frame.context, touch.function, touch.context,
+                detach.function, detach.context, moved.function, moved.context,
+                checks.pixels, checks.lines
+            )
+        )
+}
+
+@Extern(name = "scoop_probe_last_moved")
+private fun movedObjects(): Long

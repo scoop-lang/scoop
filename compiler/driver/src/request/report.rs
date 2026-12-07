@@ -3,11 +3,12 @@ use scoop_source::SourceText;
 use std::fmt;
 
 mod documentation;
+mod notes;
 mod protocol;
 pub use documentation::{PublishedDocumentation, SingleConeDocumentationSuccess};
 pub use protocol::DiagnosticMappingError;
 
-use scoop_ast::{CurrentConeParsedSources, Diagnostic};
+use scoop_ast::{CurrentConeParsedSources, Diagnostic, SourceDiagnostic};
 use scoop_slib::PublishedCrossConeArtifact;
 
 use super::StageDumpKind;
@@ -40,11 +41,10 @@ struct CurrentConeDiagnosticSource {
     in_memory: bool,
 }
 
-/// Diagnostics inseparably paired with the exact current-Cone sources whose
-/// canonical indices they reference.
+/// Published diagnostics use stable source identities; display text is optional.
 #[derive(Debug)]
 pub struct CurrentConeDiagnosticSet {
-    diagnostics: Vec<Diagnostic>,
+    diagnostics: Vec<SourceDiagnostic>,
     sources: Vec<CurrentConeDiagnosticSource>,
 }
 
@@ -57,10 +57,37 @@ impl CurrentConeDiagnosticSet {
     }
 
     pub(super) fn try_new_with_generated(
-        mut diagnostics: Vec<Diagnostic>,
+        diagnostics: Vec<Diagnostic>,
         sources: &CurrentConeParsedSources,
         generated: &[scoop_hir::GeneratedMethodSource],
     ) -> Result<Self, CurrentConeDiagnosticSetError> {
+        let diagnostics = Self::bind_local(diagnostics, sources)?;
+        Ok(Self::from_bound(diagnostics, sources, generated))
+    }
+
+    pub(super) fn bind_local(
+        diagnostics: Vec<Diagnostic>,
+        sources: &CurrentConeParsedSources,
+    ) -> Result<Vec<SourceDiagnostic>, CurrentConeDiagnosticSetError> {
+        let identities = sources
+            .iter()
+            .map(|source| source.text().identity().clone())
+            .collect::<Vec<_>>();
+        diagnostics
+            .into_iter()
+            .map(|diagnostic| {
+                diagnostic
+                    .bind(&identities)
+                    .map_err(CurrentConeDiagnosticSetError)
+            })
+            .collect()
+    }
+
+    pub(super) fn from_bound(
+        diagnostics: Vec<SourceDiagnostic>,
+        sources: &CurrentConeParsedSources,
+        generated: &[scoop_hir::GeneratedMethodSource],
+    ) -> Self {
         let mut sources = sources
             .iter()
             .map(|source| CurrentConeDiagnosticSource {
@@ -76,43 +103,27 @@ impl CurrentConeDiagnosticSet {
             source_text: Some(source.text.clone()),
             in_memory: true,
         }));
-        for diagnostic in &mut diagnostics {
-            if let Some(identity) = &diagnostic.source {
-                diagnostic.file = source_index(&mut sources, identity);
+        for diagnostic in &diagnostics {
+            if let Some(identity) = diagnostic.source() {
+                source_index(&mut sources, identity);
             }
-            for note in &mut diagnostic.notes {
-                if let Some(identity) = &note.source {
-                    note.file = source_index(&mut sources, identity);
-                }
-            }
+            register_note_sources(&mut sources, &diagnostic.notes);
         }
-        for (diagnostic_index, diagnostic) in diagnostics.iter().enumerate() {
-            if diagnostic.file >= sources.len() {
-                return Err(CurrentConeDiagnosticSetError::PrimarySourceIndex {
-                    diagnostic_index,
-                    source_index: diagnostic.file,
-                    source_count: sources.len(),
-                });
-            }
-            for (note_index, note) in diagnostic.notes.iter().enumerate() {
-                if note.file >= sources.len() {
-                    return Err(CurrentConeDiagnosticSetError::NoteSourceIndex {
-                        diagnostic_index,
-                        note_index,
-                        source_index: note.file,
-                        source_count: sources.len(),
-                    });
-                }
-            }
-        }
-        Ok(Self {
+        Self {
             diagnostics,
             sources,
-        })
+        }
     }
 
-    pub fn diagnostics(&self) -> &[Diagnostic] {
+    pub fn diagnostics(&self) -> &[SourceDiagnostic] {
         &self.diagnostics
+    }
+
+    fn source(&self, identity: &SourceIdentity) -> &CurrentConeDiagnosticSource {
+        self.sources
+            .iter()
+            .find(|source| &source.identity == identity)
+            .expect("diagnostic display source was registered")
     }
 
     pub fn is_empty(&self) -> bool {
@@ -120,78 +131,52 @@ impl CurrentConeDiagnosticSet {
     }
 
     pub fn render_human(&self) -> String {
-        self.diagnostics
-            .iter()
-            .flat_map(|diagnostic| {
-                let primary_source = &self.sources[diagnostic.file];
-                let primary = match &primary_source.source_text {
-                    Some(text) => {
-                        diagnostic.render_with_source(&primary_source.display_locator, text)
-                    }
-                    None => {
-                        let severity = match diagnostic.severity {
-                            scoop_ast::DiagnosticSeverity::Error => "error",
-                            scoop_ast::DiagnosticSeverity::Warning => "warning",
-                        };
-                        render_without_text(
-                            primary_source,
-                            diagnostic.span,
-                            severity,
+        let mut output = Vec::new();
+        for diagnostic in &self.diagnostics {
+            let kind = match diagnostic.severity {
+                scoop_ast::DiagnosticSeverity::Error => "error",
+                scoop_ast::DiagnosticSeverity::Warning => "warning",
+            };
+            output.push(
+                match diagnostic.source().map(|identity| self.source(identity)) {
+                    Some(source) => match &source.source_text {
+                        Some(text) => diagnostic.render_with_source(&source.display_locator, text),
+                        None => render_without_text(
+                            source,
+                            diagnostic.span(),
+                            &format!("{kind}[{}]", diagnostic.code),
                             &diagnostic.message,
-                        )
-                    }
-                };
-                std::iter::once(primary).chain(diagnostic.notes.iter().map(|note| {
-                    let note_source = &self.sources[note.file];
-                    match &note_source.source_text {
-                        Some(text) => note.render_with_source(&note_source.display_locator, text),
-                        None => {
-                            render_without_text(note_source, Some(note.span), "note", &note.message)
-                        }
-                    }
-                }))
-            })
-            .collect::<Vec<_>>()
-            .join("\n")
+                        ),
+                    },
+                    None => format!("{kind}[{}]: {}", diagnostic.code, diagnostic.message),
+                },
+            );
+            self.render_notes(&diagnostic.notes, &mut output);
+        }
+        output.join("\n")
+    }
+
+    fn render_notes(&self, notes: &[scoop_source::SourceDiagnosticNote], output: &mut Vec<String>) {
+        for note in notes {
+            let kind = format!("{}[{}]", note.code.role().as_str(), note.code);
+            output.push(match note.source().map(|identity| self.source(identity)) {
+                Some(source) => match &source.source_text {
+                    Some(text) => note.render_with_source(&source.display_locator, text),
+                    None if !note.import_path.is_empty() => format!("{kind}: {}", note.message),
+                    None => render_without_text(source, note.span(), &kind, &note.message),
+                },
+                None => format!("{kind}: {}", note.message),
+            });
+            self.render_notes(&note.notes, output);
+        }
     }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum CurrentConeDiagnosticSetError {
-    PrimarySourceIndex {
-        diagnostic_index: usize,
-        source_index: usize,
-        source_count: usize,
-    },
-    NoteSourceIndex {
-        diagnostic_index: usize,
-        note_index: usize,
-        source_index: usize,
-        source_count: usize,
-    },
-}
-
+pub struct CurrentConeDiagnosticSetError(pub scoop_source::DiagnosticBindingError);
 impl fmt::Display for CurrentConeDiagnosticSetError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::PrimarySourceIndex {
-                diagnostic_index,
-                source_index,
-                source_count,
-            } => write!(
-                formatter,
-                "diagnostic {diagnostic_index} references source {source_index}, but the current Cone has {source_count} sources"
-            ),
-            Self::NoteSourceIndex {
-                diagnostic_index,
-                note_index,
-                source_index,
-                source_count,
-            } => write!(
-                formatter,
-                "diagnostic {diagnostic_index} note {note_index} references source {source_index}, but the current Cone has {source_count} sources"
-            ),
-        }
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
     }
 }
 
@@ -347,4 +332,16 @@ fn render_without_text(
         None => source.display_locator.clone(),
     };
     format!("{location}: {severity}: {message}")
+}
+
+fn register_note_sources(
+    sources: &mut Vec<CurrentConeDiagnosticSource>,
+    notes: &[scoop_source::SourceDiagnosticNote],
+) {
+    for note in notes {
+        if let Some(identity) = note.source() {
+            source_index(sources, identity);
+        }
+        register_note_sources(sources, &note.notes);
+    }
 }

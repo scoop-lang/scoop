@@ -68,6 +68,7 @@ fn aggregate_const_wire_preserves_nested_values_and_resolves_variant_identity() 
     .unwrap();
     let value = C::Tuple(vec![
         C::Unit,
+        C::ByteArray(vec![0, 127, 128, 255]),
         C::Struct(vec![C::Scalar(CanonicalConstValueV1::String(
             "embedded".into(),
         ))]),

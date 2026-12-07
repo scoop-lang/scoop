@@ -35,6 +35,7 @@ fn lower_variant_primitives(
             ),
         )],
         mir::Terminator::Branch {
+            weights: None,
             cond: mir::Expr::variant_test(
                 &builder.enums,
                 local_expr(subject, option_ty.clone()),
@@ -195,6 +196,7 @@ fn typed_variant_primitives_lower_through_niche_layout() {
             ),
         )],
         mir::Terminator::Branch {
+            weights: None,
             cond: mir::Expr::variant_test(
                 &builder.enums,
                 local_expr(subject, option_ty.clone()),

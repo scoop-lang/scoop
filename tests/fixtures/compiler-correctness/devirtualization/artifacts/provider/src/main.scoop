@@ -1,12 +1,57 @@
 package dev.m34
-public interface Measure { public fun get(): Int }
+
+public interface Measure {
+    public fun get(): Int
+}
+
+public interface Project<T> {
+    public fun project(value: T): Int
+    public fun doubled(value: T): Int = project(value) * 2
+}
+
 public open class Base public constructor(private val number: Int) : Measure {
     public override fun get(): Int = number
 }
+
 public class Final public constructor(number: Int) : Base(number) {
     public override fun get(): Int = 70
 }
+
 public class Inherited public constructor(number: Int) : Base(number)
-private class Hidden : Base(99) { public override fun get(): Int = 99 }
-public fun unknown(): Base = Hidden()
+
+private class Hidden : Base(99), Project<Int>, Project<Long> {
+    public override fun get(): Int = 99
+    public override fun project(value: Int): Int = value + 1
+    public override fun project(value: Long): Int {
+        // A captured closure keeps this implementation in the provider.
+        val compute: () -> Int = { value.toInt() + 2 }
+        return compute()
+    }
+}
+
+public fun fixedResult(): Base = Hidden()
+
+public fun intProject(): Project<Int> = Hidden()
+
+public fun longProject(): Project<Long> = Hidden()
+
+public fun selectedResult(hidden: Boolean): Base {
+    if (hidden) return Hidden()
+    return Inherited(5)
+}
+
 public fun <T : Measure> generic(value: T): Int = value.get()
+
+public class FactoryCounter public constructor(public var calls: Int)
+
+// The handler keeps the factory out of the ordinary inliner. Both normal
+// returns produce Hidden, including when the branch condition is unknown.
+public fun countedResult(counter: FactoryCounter, mode: Int): Measure {
+    try {
+        if (mode < 0) throw IllegalStateException()
+        if (mode == 0) return Hidden()
+        return Hidden()
+    } finally {
+        counter.calls += 1
+    }
+}

@@ -5,6 +5,7 @@ pub(super) fn entries(
     exports: BTreeMap<String, NativeExport>,
     previous: &BTreeMap<String, PreviousExport>,
     reexports: Vec<String>,
+    system: bool,
 ) -> (BTreeMap<String, DynamicExport>, Vec<LoadDependency>) {
     let mut exports: BTreeMap<_, _> = exports
         .into_iter()
@@ -22,7 +23,7 @@ pub(super) fn entries(
         .into_iter()
         .map(|name| LoadDependency {
             name,
-            reexport: true,
+            kind: LoadKind::Reexport,
             compatibility_version: 0,
         })
         .collect();
@@ -39,7 +40,15 @@ pub(super) fn entries(
             let index = dependencies.len();
             dependencies.push(LoadDependency {
                 name: previous.install_name.clone(),
-                reexport: false,
+                kind: if previous.install_name.starts_with('/')
+                    || (system && previous.install_name.starts_with("@rpath/"))
+                {
+                    LoadKind::Previous {
+                        current_version: previous.current_version,
+                    }
+                } else {
+                    LoadKind::Normal
+                },
                 compatibility_version: previous.compatibility_version,
             });
             index

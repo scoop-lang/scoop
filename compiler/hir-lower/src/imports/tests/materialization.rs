@@ -2,6 +2,7 @@ use super::*;
 
 fn invalid_raw_string_property(name: &str) -> ast::Decl {
     ast::Decl::Global(ast::PropertyDecl {
+        inline_hint: false,
         context_parameters: Vec::new(),
         annotations: vec![ast::Annotation {
             use_site: None,

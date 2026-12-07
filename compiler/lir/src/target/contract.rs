@@ -23,16 +23,16 @@ impl WireEncode for ByteOrder {
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum ScoopAbiClassifier {
-    ScalarInterfaceAndSmallValueParts,
-    Win64CallerCopyAndIndirectInterfaceResult,
+    TargetAggregateParts,
+    Win64AggregatePartsAndIndirectInterfaceResult,
 }
 
 impl WireEncode for ScoopAbiClassifier {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        // Version 4 adds zero extension for scalar Boolean arguments/results.
+        // Versions 16/17 encode target aggregate passing, spill and caller-copy alignment.
         encoder.unsigned(match self {
-            Self::ScalarInterfaceAndSmallValueParts => 4,
-            Self::Win64CallerCopyAndIndirectInterfaceResult => 5,
+            Self::TargetAggregateParts => 16,
+            Self::Win64AggregatePartsAndIndirectInterfaceResult => 17,
         })
     }
 }
@@ -157,6 +157,7 @@ impl WireEncode for TargetProfileContract {
             super::ProcedureAbi::DarwinAarch64 => 1,
             super::ProcedureAbi::SysvAmd64 => 2,
             super::ProcedureAbi::Win64 => 3,
+            super::ProcedureAbi::Aapcs64 => 4,
         })?;
         encoder.field(18)?;
         encoder.unsigned(match self.profile.exception_model() {
@@ -171,7 +172,7 @@ impl WireEncode for TargetProfileContract {
         encoder.field(20)?;
         encoder.unsigned(match self.object_target().header_abi() {
             super::ObjectHeaderAbiV1::MachO64 => 1,
-            super::ObjectHeaderAbiV1::ElfX86_64FlagsZero => 2,
+            super::ObjectHeaderAbiV1::ElfFlagsZero => 2,
             super::ObjectHeaderAbiV1::CoffAmd64 => 3,
         })?;
         encoder.field(21)?;
@@ -180,12 +181,13 @@ impl WireEncode for TargetProfileContract {
             super::ObjectRelocationProfileV1::MachOX86_64 => 2,
             super::ObjectRelocationProfileV1::ElfX86_64Rela => 3,
             super::ObjectRelocationProfileV1::CoffAmd64 => 4,
+            super::ObjectRelocationProfileV1::ElfAarch64Rela => 5,
         })?;
         encoder.field(22)?;
         encoder.unsigned(match self.object_target().unwind_image() {
             super::ObjectUnwindImageV1::MachOAarch64CompactUnwindAndEhFrame => 1,
             super::ObjectUnwindImageV1::MachOX86_64CompactUnwindAndEhFrame => 2,
-            super::ObjectUnwindImageV1::ElfX86_64EhFrame => 3,
+            super::ObjectUnwindImageV1::ElfEhFrame => 3,
             super::ObjectUnwindImageV1::CoffAmd64PdataXdata => 4,
         })
     }

@@ -9,10 +9,46 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import package_toolchain
+import package_component
+import package_libraries
+import package_sources
+from build_llvm import VERSION
 
 
 class SourceComponentTests(unittest.TestCase):
+    def test_packaged_readme_relocates_repository_tooling_links(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            readme = root / "src/scoop.os.ios/README.md"
+            readme.parent.mkdir(parents=True)
+            guide = "tooling/scoop-ios/README.md"
+            readme.write_text(f"[iOS guide](../../../{guide})\n[App source](src/app.scoop)\n")
+
+            package_sources.relocate_markdown_links(root, "abc123+modified")
+
+            self.assertEqual(
+                readme.read_text(),
+                f"[iOS guide](https://github.com/scoop-lang/scoop/blob/abc123/{guide})\n"
+                "[App source](src/app.scoop)\n",
+            )
+
+    def test_scoop_backends_replace_native_archives_in_base_resources(self):
+        for target in ("aarch64-apple-darwin", "aarch64-unknown-linux-ohos"):
+            files = package_libraries.library_files(
+                Path("sysroot"),
+                target,
+                "lib-base",
+                ["scoop.text.backend", "scoop.idna", "scoop.http", "scoop.url"],
+            )
+            names = {str(relative) for _, relative in files}
+            self.assertIn(f"lib/{target}/scoop.text.backend.slib", names)
+            self.assertIn(f"lib/{target}/scoop.idna.slib", names)
+            self.assertIn(f"lib/{target}/scoop.http.slib", names)
+            self.assertIn(f"lib/{target}/scoop.url.slib", names)
+            self.assertFalse(any("uriparser" in name for name in names))
+            self.assertFalse(any("scoop_text_backend" in name for name in names))
+            self.assertFalse(any("nghttp2" in name or "llhttp" in name for name in names))
+
     def test_glue_and_headers_remain_with_cones_and_patches_follow_upstream(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -22,19 +58,31 @@ class SourceComponentTests(unittest.TestCase):
                 "src/scoop.demo/Cone.toml",
                 "src/scoop.demo/src/demo.scoop",
                 "src/scoop.demo/native/glue.c",
-                "native/text_backend/src/lib.rs",
-                "include/scoop_ffi.h",
+                "src/scoop.demo/ios/App.xcconfig",
+                "src/scoop.demo/ios/App.xcodeproj/project.pbxproj",
+                "src/scoop.demo/ios/App.xcodeproj/xcshareddata/xcschemes/App.xcscheme",
+                "src/scoop.text.backend/src/unicode/normalize.scoop",
+                "src/scoop.text.backend/src/data/properties.bin",
+                "src/scoop.http/src/backend/hpack/huffman_dfa.bin",
+                "include/scoop_app.h",
+                "include/scoop_rt.h",
+                "include/scoop_runtime_metadata_v1.h",
                 "share/scoop/examples/catalog.toml",
             )
-            llvm = f"vendor/llvm-project/{package_toolchain.VERSION}"
+            llvm = f"vendor/llvm-project/{VERSION}"
             upstream = (
-                "vendor/demo/source.tar.xz",
-                "vendor/demo/LICENSE",
+                "vendor/ryu/source.tar.xz",
+                "vendor/ryu/LICENSE",
                 f"{llvm}/README.md",
                 f"{llvm}/patches/backend.patch",
             )
-            for name in (*own, *upstream):
-                path = sysroot / name
+            local = (
+                "src/scoop.demo/ios/Local.xcconfig",
+                "src/scoop.demo/ios/App.xcodeproj/project.xcworkspace/contents.xcworkspacedata",
+                "src/scoop.demo/ios/App.xcodeproj/xcuserdata/dev.xcuserdatad/UserInterfaceState",
+            )
+            for name in (*own, *upstream, *local):
+                path = (repository / "runtime" if name.startswith("include/") else sysroot) / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(name)
             patch_file = repository / "scripts/patches/lldb-scoop-source-names.patch"
@@ -56,11 +104,17 @@ class SourceComponentTests(unittest.TestCase):
             )
             sources = root / "sources"
             vendor = root / "vendor"
-            with patch.object(package_toolchain, "ROOT", repository):
-                package_toolchain.assemble_sources(sources, args)
-                package_toolchain.assemble_vendor(vendor, args)
+            with patch.object(package_sources, "ROOT", repository):
+                package_component.copy_files(
+                    package_sources.source_files(), sources, package_sources.source_ignores
+                )
+                selected = package_sources.vendor_files("vendor-llvm", args)
+                selected.append((sysroot / "vendor/ryu", Path("vendor/ryu")))
+                package_component.copy_files(selected, vendor)
             for name in own:
                 self.assertEqual((sources / name).read_text(), name)
+            for name in local:
+                self.assertFalse((sources / name).exists())
             self.assertFalse((sources / "vendor").exists())
             self.assertFalse((vendor / "src").exists())
             for name in upstream:
@@ -69,9 +123,7 @@ class SourceComponentTests(unittest.TestCase):
                 (vendor / llvm / "patches/lldb-scoop-source-names.patch").read_text(), "LLDB patch"
             )
             self.assertEqual(
-                (
-                    vendor / llvm / f"llvm-project-{package_toolchain.VERSION}.src.tar.xz"
-                ).read_bytes(),
+                (vendor / llvm / f"llvm-project-{VERSION}.src.tar.xz").read_bytes(),
                 archive.read_bytes(),
             )
             self.assertFalse(any(path.name == "older-version.tar.xz" for path in vendor.rglob("*")))

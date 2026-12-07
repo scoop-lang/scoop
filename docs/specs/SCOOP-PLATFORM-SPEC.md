@@ -1,6 +1,8 @@
 # Scoop 平台库规范
 
-本文件规定普通 `scoop.platform` 库的公共合同，实施进度与三目标验收见 [M45](../milestone45/DESIGN.md)。语言、core、GC、FFI 与构建规则分别以 [语言规范](SCOOP-SPEC.md)、[运行时规范](SCOOP-RUNTIME-SPEC.md)和[实现规范](SCOOP-IMPL-SPEC.md)为准；平台无关的数据类型沿用[标准基础库规范](SCOOP-STDLIB-SPEC.md)。
+Unix 文件身份和 FIFO、FSEvents、eventfd、Windows 注册表与 UIKit 受保护数据由独立的目标库提供。见[操作系统扩展库规范](SCOOP-OS-SPEC.md)。
+
+本文件规定普通 `scoop.platform` 库的公共合同，实施进度与三目标验收见 [M45](https://github.com/scoop-lang/scoop/blob/aa937c52e02120837e78c9a0c8b9572fd318e3a1/docs/milestone45/DESIGN.md)。语言、core、GC、FFI 与构建规则分别以 [语言规范](SCOOP-SPEC.md)、[运行时规范](SCOOP-RUNTIME-SPEC.md)和[实现规范](SCOOP-IMPL-SPEC.md)为准；平台无关的数据类型沿用[标准基础库规范](SCOOP-STDLIB-SPEC.md)。
 
 ## 1. 库与 native 边界
 
@@ -9,6 +11,10 @@ IO 端点、文件／进程观察权和 native buffer 使用 core Closeable.clos
 `scoop:scoop.platform:0.1.0` 是普通 library Cone，位于 `sysroot/src/scoop.platform/`，生产依赖为 core 与 std，测试依赖为 scoop.test。应用显式声明依赖与 import；不默认导入，不改变 single-file 的 core-only 规则。公共逻辑用 Scoop 实现，C11 shim 只承担实际 OS、native allocation 与 ABI 操作，通过既有 native sources 发布，不新增 compiler-known role 或平台后端注册框架。
 
 本期目标为 `aarch64-apple-darwin`、`x86_64-unknown-linux-gnu`、`x86_64-unknown-linux-musl`。路径、参数与环境使用 POSIX 原始字节。阻塞操作走 NativeSafe FFI，只有符合语言规范 14 章的短操作才标记 GCLeaf。native 返回的错误在调用边界保存，不能晚些时候重新读取 errno。
+
+在 `aarch64-apple-ios` 和 `aarch64-apple-ios-sim` 上，预编译库提供 `concurrent`、`env`、`fs`、`io`、`memory`、`net`、`random`、`system` 和 `time` 包。路径沿用 POSIX 字节，`homeDirectory()` 与 `temporaryDirectory()` 分别取 Foundation 提供的应用容器主目录和临时目录。`executablePath()` 返回宿主可执行文件的实际路径。随包资源由宿主从 `NSBundle` 取得文件系统路径并交给 `Path` 读取。`native-app` 的 `arguments()` 为空，见语言规范 12.4.4。同步网络使用 POSIX 名称解析和 BSD socket，支持 IPv4、IPv6 和 UDP。进程和终端作业控制由桌面目标提供。
+
+在 `aarch64-unknown-linux-ohos` 上，首批源集合包含 `concurrent`、`env`、`fs`、`io`、`memory`、`system`、`time`、`net` 和 `random`；不包含子进程、PTY 或终端作业控制。路径、文件、线程和网络调用使用 OHOS SDK 的 POSIX ABI。环境目录遵守第 7 节的 POSIX 规则；宿主可将应用的 cache/files 目录作为普通 `Path` 传入，不把安装位置或 HAP 身份硬编码到库内。`executablePath()` 通过 `/proc/self/exe` 查询宿主主程序，`systemVersion()` 返回实际内核 release；应用发行版本应由宿主平台 API 查询。普通 HAP 的网络访问需由应用声明 `ohos.permission.INTERNET`。
 
 库行为通过同 Cone 的 `tests/` 和 `scoop test` 验证；编译错误、真实产物消费及 GC／ABI／进程边界保留必要 fixture。普通库代码不要求重复整个编译器验收。原始验证日志不进入仓库，仅记录结果概要。
 
@@ -246,15 +252,15 @@ currentDirectory(): Path 查询实际 cwd，不读取 PWD；POSIX 的 homeDirect
 
 Windows 的 currentDirectory 使用 GetCurrentDirectoryW；homeDirectory 优先使用非空 USERPROFILE，否则通过当前进程的 TOKEN_QUERY handle 查询 GetUserProfileDirectoryW，并关闭该临时 handle。空 profile 返回 None，实际查询失败保留 Win32 code；不读取 HOME、PWD 或把不存在的用户配置拼成路径。查询结果无损保留 UTF-16，路径存在性仍由后续实际文件系统操作判断。POSIX 的 HOME／passwd 规则保持。
 
-`scoop.platform.system` 提供 OperatingSystem(Darwin/Linux/Windows)、Architecture(Aarch64/X86_64)、operatingSystem 与 architecture 只读值，标识当前构建目标。POSIX 的 systemVersion(): String 返回 uname 的系统 release，logicalProcessorCount: Long 返回 OS 报告的在线逻辑 CPU 数；失败照常抛系统错误，不推导容器配额或调度能力。
+`scoop.platform.system` 提供 OperatingSystem(Darwin/Linux/Windows/Hmos)、Architecture(Aarch64/X86_64)、operatingSystem 与 architecture 只读值，标识当前构建目标。HMOS 保持独立 OS 身份，不因采用 Linux 内核而返回 Linux。POSIX 的 systemVersion(): String 返回 uname 的系统 release，logicalProcessorCount: Long 返回 OS 报告的在线逻辑 CPU 数；失败照常抛系统错误，不推导容器配额或调度能力。
 
 Windows 的 systemVersion 使用 [RtlGetVersion](https://learn.microsoft.com/en-us/windows/win32/devnotes/rtlgetversion)，将实际 major、minor 与 build 以十进制 `major.minor.build` 返回，不追加产品名称或补丁 revision，也不根据此字符串推断 API 可用性。logicalProcessorCount 使用 [GetActiveProcessorCount](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-getactiveprocessorcount) 的 ALL_PROCESSOR_GROUPS，返回全部处理器组的活动逻辑 CPU 总数，不缩减为当前线程 affinity 或进程配额。版本查询失败保存 NtStatus，CPU 查询失败保存 Win32 code；原生调用在返回时携带本次结果与错误，managed 分配不改变错误来源。
 
 ## 8. 时钟与阻塞 sleep
 
-`scoop.platform.time.SystemClock` 实现 scoop.time.Clock，now 返回实时钟的 Instant；`MonotonicTimeSource` 实现 TimeSource，markNow 返回以自身为 source、以 CLOCK_MONOTONIC 读数构造 Duration 的 TimeMark。实时钟可以回拨，monotonic 不与 epoch 混用，同源比较仍由 std 检查。native 读取失败抛 PlatformException，不伪造零读数；转换遵守 std 的范围规则。
+`scoop.platform.time.SystemClock` 实现 scoop.time.Clock，now 返回实时钟的 Instant。`MonotonicTimeSource.now()` 读取系统单调时钟，返回值类型 `MonotonicInstant`。输入、帧、动画和窗口 deadline 共用这一时钟域。时间点按值保存秒及纳秒分量，无托管引用。系统读数的秒内纳秒范围为 0 到 999,999,999。显式构造可传有符号纳秒调整量，normalized() 将其折入整秒。比较、哈希、时间点加减 Duration 和两时间点之差均使用规范化的值，超出 Long 秒表示范围时抛 ArithmeticException。`MonotonicInstant.deadlineAfter(limit)` 计算非负等待的绝对截止时刻，超出上界时取最大可表示时间点，负等待抛 `IllegalArgumentException`。一般用途的 `MonotonicTimeSource.markNow()` 仍返回以自身为 source 的 TimeMark。实时钟可以回拨，monotonic 不与 epoch 混用，同源比较仍由 std 检查。native 读取失败抛 PlatformException，不伪造零读数；转换遵守 std 的范围规则。
 
-native 时钟读取是短同步 `GCLeaf` 调用，只读取 OS 时钟并返回整数结果与错误，不分配 managed 对象、等待或回调；返回后的 Instant／TimeMark 构造仍遵守普通 managed 分配与 safepoint 规则。阻塞 sleep 保持 NativeSafe。
+native 时钟读取是短同步 `GCLeaf` 调用，只读取 OS 时钟并返回整数结果与错误，不分配 managed 对象、等待或回调；返回后的实时钟 Instant 或通用 TimeMark 构造仍遵守普通 managed 分配与 safepoint 规则。阻塞 sleep 保持 NativeSafe。
 
 Windows 实时钟使用 GetSystemTimePreciseAsFileTime，将 1601 epoch 的 100 ns tick 转为 Unix epoch 的规范化秒／纳秒；monotonic 使用 QueryPerformanceCounter／QueryPerformanceFrequency，整数缩放不溢出或丢失整秒精度。native 时钟结果同时保存本次错误码，Windows 使用 Win32，POSIX 使用原 errno。
 
@@ -268,7 +274,7 @@ TimeMark.elapsedNow() 为 `source.markNow() - this`。measureTime(source: TimeSo
 
 `scoop.platform.random.SystemRandom` 实现 scoop.random.Random，nextBits 按 0..32 的既有合同返回位值；0 不调用 OS。覆盖 nextBytes(size) 与 nextBytes(MutableArray, fromIndex, toIndex) 的批量路径，不逐字节请求。fill(buffer: NativeByteBuffer, count: Long = buffer.writableBytes) 检查当前尾部容量，返回成功填充数量；零请求不执行 native 操作。
 
-Linux 使用 getrandom、Darwin 使用 getentropy，按目标单次上限分块并重试未产生数据的 EINTR；允许短结果后继续。NativeByteBuffer 每次只提交本次成功的前缀，后续失败保留已提交进度，未初始化尾部仍不可读；数组失败保留已写区间。native 正请求无进度作为 IO 错误处理，不忙循环或退化为 PRNG。所有系统熵操作使用 NativeSafe，可以与 GC 并行。Uuid.random(SystemRandom) 与既有 Random 默认方法沿普通接口组合，不增加隐式随机源或密码学算法。
+iOS 使用 Security 的 SecRandomCopyBytes，系统生成失败通过 POSIX EIO 报告。Linux 使用 getrandom、macOS 使用 getentropy，按目标单次上限分块并重试未产生数据的 EINTR；允许短结果后继续。NativeByteBuffer 每次只提交本次成功的前缀，后续失败保留已提交进度，未初始化尾部仍不可读；数组失败保留已写区间。native 正请求无进度作为 IO 错误处理，不忙循环或退化为 PRNG。所有系统熵操作使用 NativeSafe，可以与 GC 并行。Uuid.random(SystemRandom) 与既有 Random 默认方法沿普通接口组合，不增加隐式随机源或密码学算法。
 
 Windows 使用 BCryptGenRandom 的 BCRYPT_USE_SYSTEM_PREFERRED_RNG，按 ULONG 长度范围分块；失败同次返回原 NTSTATUS，成功后才提交本段进度。按 target 声明系统 bcrypt 导入库，不管理额外 provider handle 或使用 CRT PRNG 代替系统熵。
 
@@ -317,6 +323,8 @@ spawn(searchPath: Boolean = false): ChildProcess 启动进程；默认按明确 
 
 Windows 使用 CreateProcessW，executable、argv、环境与 cwd 无损传入 UTF-16；显式 lpApplicationName 不触发系统 PATH 或 shell 搜索，工作目录和可执行路径先按请求的 cwd 解析。命令行沿 Microsoft CRT 的参数引号／反斜杠规则编码，argv[0] 保留原始 executable；只保证采用该常规解析规则的 child 能逐项还原参数，不把 cmd／PowerShell 的脚本语法当作普通 argv 规则。Windows 的 searchPath 对含 `/`、`\\` 或 drive prefix 的 executable 按路径启动，否则按命令环境中不区分大小写的 PATH、以分号分隔的目录顺序查找；空项或缺失 PATH 使用 child cwd。每项先尝试原名，无扩展名时再尝试 `.exe`，不通过 PATHEXT 启动脚本。成对包围目录项的引号被去掉，其余字符保留。
 
+argv[0] 始终加引号；其余非空且不含空格、制表符、回车、换行或双引号的参数直接写入，其余参数加引号并按 CRT 规则转义。这样 `/d`、`/c` 等普通开关不附带不必要的引号，允许显式调用 `cmd.exe /d /c`；脚本正文仍由所选解释器解析，库不提供 shell 脚本转义。普通进程和 ConPTY 使用相同的参数编码。
+
 Windows 环境按名称的不区分大小写 ordinal 顺序构造双 NUL 结尾的 Unicode block，拒绝大小写不同但等价的重复名称。stdin／stdout／stderr 的临时 child 句柄使用可继承副本，STARTUPINFOEX 的 HANDLE_LIST 仅包含这三个流；父端管道不可继承，Redirect 不转移原 File 的所有权，Null 使用 NUL，缺失的继承标准句柄仍为空。创建成功后关闭 primary-thread handle 和临时 child 副本，仅移交进程 HANDLE 与父端 pipes；失败关闭全部临时资源并保留本次 Win32 code。
 
 ### 11.2 观察、端点转移与释放
@@ -348,6 +356,16 @@ Windows 为实际配置的三个方向各启动一个库内 Thread，独立拥�
 依据：[POSIX spawn 与 file actions](https://pubs.opengroup.org/onlinepubs/9799919799/functions/posix_spawn.html)、[Linux posix_spawn](https://man7.org/linux/man-pages/man3/posix_spawn.3.html) 以及当前 Darwin SDK 的 spawn 扩展。上述能力均为普通 platform 库，不增加 runtime 进程管理协议。
 Windows 依据：[CreateProcessW](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw)、[HANDLE_LIST](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-updateprocthreadattribute)、[CRT 参数解析](https://learn.microsoft.com/en-us/cpp/c-language/parsing-c-command-line-arguments)、[TerminateProcess](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-terminateprocess) 与 [CancelSynchronousIo](https://learn.microsoft.com/en-us/windows/win32/api/ioapiset/nf-ioapiset-cancelsynchronousio)。
 
+### 11.4 子进程伪终端
+
+伪终端启动复用 `Command` 的 executable、argv、环境、cwd、PATH 搜索与平台错误。`stdin`、`stdout` 和 `stderr` 须为 `Inherit`，`mergeError` 须为 false，三路流由伪终端接管。尺寸以列、行为序，须为正数且能由目标表示，在 child 开始运行前生效。
+
+Unix 子进程开启会话，把 slave 设为控制终端和三路标准流。父进程只保留 nonblocking master。fork 后子进程执行原生初始化和 exec，使用 close-on-exec 错误管道报告初始化及 exec 失败。exec 后仅保留三路标准描述符。调整尺寸使用 `TIOCSWINSZ`，前台进程组依终端驱动接收信号。
+
+Windows 通过系统 ConPTY 启动控制台进程，尺寸使用 `ResizePseudoConsole`。两条本地命名管道以同步端接 ConPTY，宿主端用 overlapped I/O。启动时显式由新控制台分配三路标准句柄，宿主的标准流重定向不影响连接。缺少 ConPTY 系统函数时报 Unsupported。初始化失败关闭全部已取得资源，并报告本次系统错误。
+
+platform 的 `spawnPtyNative` 是 `scoop.asyncio` 使用的 unsafe 原生资源交接入口。调用方取得端点和直接子进程的唯一关闭责任，串行协调控制调用及等待，在原生请求退役后释放所借用的句柄。公开异步会话及关闭语义见[异步 I/O 规范](SCOOP-ASYNCIO-SPEC.md)。
+
 ## 12. 阻塞 DNS、TCP 与 UDP
 
 ### 12.1 地址与解析
@@ -367,6 +385,8 @@ Windows 使用 GetAddrInfoW／FreeAddrInfoW，名称通过 OsString.toUtf16 无�
 TcpListener.bind(address, backlog: Int = 128, reuseAddress: Boolean = false) 返回 owned listener；backlog 必须为正，实际队列长度由 OS 决定。提供 localAddress()、accept(): TcpStream、isClosed 与 close。TcpStream.connect(address) 返回 owned stream，提供 localAddress()、peerAddress()、ByteSource／ByteSink、shutdownInput、shutdownOutput、isClosed、close，以及 noDelay()／keepAlive() 查询和 setNoDelay(value)／setKeepAlive(value) 设置。
 
 所有 socket 为 close-on-exec。创建、配置、bind/listen/connect 或 accept 后配置失败都会关闭未移交的 fd；显式关闭复用第 6.1 节的单次消费语义，hook 仅 raw close。活动 accept/read/write/地址查询／配置保活 owner，操作与 close／配置改变的竞争由调用方同步。stream 支持 OS 允许的并发读写，但不保证复合操作原子。
+
+Darwin 创建 socket 时设置 SO_NOSIGPIPE；accept 返回的 socket 继承 listener 的该选项，接受后只准备 close-on-exec，不重复设置已经因对端 reset 而关闭的 socket 选项。同步地址查询仍按本节合同读取实际 OS 状态。
 
 socket 使用独立的 native handle 值和 managed owner，不借 File 保存端点。Windows 保存完整 UINT_PTR 宽度的 SOCKET，INVALID_SOCKET 表示无所有权，释放使用 closesocket；不转为 CRT fd 或交给 CloseHandle。Windows 进程内首次网络使用完成一次 WSAStartup(2.2)，该引用覆盖库的进程存活期；实际初始化失败按原 Winsock 错误报告。WSASocketW 使用 WSA_FLAG_OVERLAPPED／WSA_FLAG_NO_HANDLE_INHERIT，accept 继承 listener 的不可继承属性；POSIX 仍使用原 close-on-exec fd 和关闭规则。
 

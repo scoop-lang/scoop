@@ -3,7 +3,7 @@ package scoop.ui
 import scoop.graphics.Rect
 import scoop.surface.*
 
-/** Retains the boundary until a frame has removed this layer, even after its node retires. */
+/** Retains the boundary until presentation or a non-drawable logical update removes the layer. */
 internal class OverlayFocusSession(
     private val portal: PortalInstance,
     initial: PortalOptions,
@@ -38,7 +38,7 @@ internal class OverlayFocusSession(
             )
         )
     private var openingRevision = root.surface.focusRevision
-    private val barrier = InputBoundary(input, boundaryMode(), constrained)
+    private val barrier = InputBoundary(input, boundaryMode(), constrained && !node.layoutConcealed)
     val boundary: InputBoundary? get() =
         if (constrained)
             Some(barrier)
@@ -58,7 +58,7 @@ internal class OverlayFocusSession(
         try {
             proxy.ignoreSelf = true
             node.scope.routeChildren(proxy)
-            input.beforePointerPress = { press -> root.overlays.beforePress(press) }
+            input.beforePress = { press -> root.overlays.beforePress(press) }
             dismissal =
                 Some(
                     input.addDefaultAction {
@@ -109,10 +109,13 @@ internal class OverlayFocusSession(
                 fallback = fallback
             )
         if (changed) {
-            barrier.update(boundaryMode(), constrained)
+            updateLayoutVisibility()
             root.overlays.reclassify()
             node.request(UiInvalidation.Scene)
         }
+    }
+    fun updateLayoutVisibility() {
+        if (!finished) barrier.update(boundaryMode(), constrained && !node.layoutConcealed)
     }
     fun place(context: FrameContext) {
         context.place(proxy, Rect(0.0, 0.0, context.size.width, context.size.height))
@@ -160,12 +163,19 @@ internal class OverlayFocusSession(
             case Some(val value) -> value === frame
             case None -> false
         }
+    fun canComplete(frame: OverlayFrame?): Boolean =
+        isClosing &&
+            when (frame) {
+                case Some(val value) -> !wasPresented(value)
+                case None -> portal.canCompleteClose
+            }
     val isModal: Boolean get() = mode == OverlayMode.Modal
-    val inCurrentDomain: Boolean get() =
-        when (boundary) {
-            case Some(val value) -> value.isCurrent
-            case None -> withinCurrentFocusDomain()
-        }
+    val inCurrentDomain: Boolean
+        get() = !node.layoutConcealed &&
+            when (boundary) {
+                case Some(val value) -> value.isCurrent
+                case None -> withinCurrentFocusDomain()
+            }
     private fun withinCurrentFocusDomain(): Boolean {
         val boundary = root.surface.focusBoundary ?: return true
         var cursor: InputScope? = Some(input)

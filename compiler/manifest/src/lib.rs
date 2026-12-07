@@ -9,12 +9,15 @@ mod file_snapshot;
 mod input;
 mod native;
 pub mod package;
+mod receivers;
+pub use receivers::ReceiverProfile;
 mod requirement;
 mod root;
 mod selection;
 mod semantic;
 mod serde_record;
 mod single_file;
+mod toml_document;
 mod windows;
 
 pub use windows::WindowsConfig;
@@ -32,6 +35,7 @@ pub use input::{
 };
 pub use native::{
     NativeCompileFlag, NativeConfig, NativeIncludeFlag, NativeIncludePath, NativeSourceLanguage,
+    SwiftLibrary, SwiftLibraryFormat, SwiftLinkage,
 };
 pub use requirement::VersionRequirement;
 pub use root::{
@@ -40,7 +44,8 @@ pub use root::{
 };
 pub use scoop_identity::RequestedConeKind;
 pub use selection::{
-    ConditionalSourcePath, ConeRelativePath, SourceSelection, SourceTarget, TargetPredicate,
+    ConditionalSourcePath, ConeRelativePath, SourceSelection, SourceTarget, TargetCondition,
+    TargetPredicate,
 };
 pub use semantic::{
     ConeManifestSemantic, ConeManifestSpans, DependencyCoordinateKey, DependencyLocator,

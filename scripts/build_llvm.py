@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the LLVM/Clang 22.1.8 SDK and tools used by Scoop and LLDB."""
+"""Build the LLVM/Clang SDK and tools used by Scoop and LLDB."""
 
 import argparse
 import os
@@ -29,20 +29,19 @@ from target_catalog import (
     native_target_for_host,
 )
 
-VERSION = "22.1.8"
-STATEPOINT_PATCH = (
-    ROOT / "sysroot/vendor/llvm-project/22.1.8/patches/llvm-windows-statepoint-return-pc.patch"
+RELEASE = tomllib.loads(RELEASE_CONFIG.read_text(encoding="utf-8"))
+VERSION = RELEASE["llvm"]
+VENDOR = ROOT / "sysroot/vendor/llvm-project" / VERSION
+DEFAULT_SOURCE = VENDOR / f"llvm-project-{VERSION}.src"
+PATCH_DIR = VENDOR / "patches"
+SOURCE_PATCHES = (
+    PATCH_DIR / "llvm-windows-statepoint-return-pc.patch",
+    PATCH_DIR / "llvm-dsymutil-section-relocations.patch",
+    PATCH_DIR / "llvm-byval-debug-values.patch",
+    PATCH_DIR / "llvm-landingpad-debug-values.patch",
+    PATCH_DIR / "llvm-aarch64-dwarf-tls.patch",
+    PATCH_DIR / "lld-readonly-output-section.patch",
 )
-DSYMUTIL_PATCH = (
-    ROOT / "sysroot/vendor/llvm-project/22.1.8/patches/llvm-dsymutil-section-relocations.patch"
-)
-BYVAL_DEBUG_PATCH = (
-    ROOT / "sysroot/vendor/llvm-project/22.1.8/patches/llvm-byval-debug-values.patch"
-)
-LANDINGPAD_DEBUG_PATCH = (
-    ROOT / "sysroot/vendor/llvm-project/22.1.8/patches/llvm-landingpad-debug-values.patch"
-)
-SOURCE_PATCHES = (STATEPOINT_PATCH, DSYMUTIL_PATCH, BYVAL_DEBUG_PATCH, LANDINGPAD_DEBUG_PATCH)
 SOURCE_PARTS = ("llvm", "clang", "lld", "cmake", "third-party")
 
 
@@ -164,7 +163,7 @@ def configure(source, build, prefix, cc, cxx, host, release):
     else:
         options["CMAKE_INSTALL_RPATH"] = "@loader_path/../lib" if darwin else "$ORIGIN/../lib"
     if darwin:
-        options["CMAKE_OSX_DEPLOYMENT_TARGET"] = target["minimum_os"]
+        options["CMAKE_OSX_DEPLOYMENT_TARGET"] = release["macos_host_minimum"]
         options["CMAKE_OSX_ARCHITECTURES"] = apple_architecture(host_definition(host)["arch"])
     return [
         "cmake",
@@ -180,11 +179,7 @@ def configure(source, build, prefix, cc, cxx, host, release):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--source",
-        type=Path,
-        default=ROOT / f"sysroot/vendor/llvm-project/{VERSION}/llvm-project-{VERSION}.src",
-    )
+    parser.add_argument("--source", type=Path, default=DEFAULT_SOURCE)
     parser.add_argument("--build-dir", type=Path)
     parser.add_argument("--prefix", type=Path)
     parser.add_argument("--cc", default="cc")
@@ -235,10 +230,11 @@ def main():
     outputs.append(prefix / "bin" / ("llvm-tblgen" + suffix))
     outputs.extend(prefix / "lib" / f"lib{name}.a" for name in SDK_LIBRARIES)
     outputs += [prefix / "include/llvm-c/Core.h", prefix / "lib/cmake/clang/ClangConfig.cmake"]
-    outputs += [prefix / "lib/clang/22/include/stddef.h"]
+    major = VERSION.split(".")[0]
+    outputs += [prefix / "lib/clang" / major / "include/stddef.h"]
     outputs += [prefix / "bin" / path.name for path in companions]
     if windows:
-        outputs += [prefix / "lib/libLLVM-22.dll.a"]
+        outputs += [prefix / "lib" / f"libLLVM-{major}.dll.a"]
     llvm_libraries = list(
         (prefix / ("bin" if windows else "lib")).glob(
             "libLLVM*.dll" if windows else "libLLVM*.dylib" if darwin else "libLLVM*.so*"
@@ -262,15 +258,12 @@ def main():
     if patched:
         # Applying the source fixes changed these inputs after the update decision.
         inputs["source"] = source_metadata(source, SOURCE_PARTS)
-    release = tomllib.loads(RELEASE_CONFIG.read_text())
-    if release["llvm"] != VERSION:
-        parser.error(f"this recipe requires LLVM {VERSION}")
     scratch = build / "scratch"
     scratch.mkdir(parents=True, exist_ok=True)
     environment = dict(os.environ, TMPDIR=str(scratch))
     if windows:
         environment["PATH"] = str(Path(cc).parent) + os.pathsep + environment["PATH"]
-    configuration = configure(source, build, prefix, cc, cxx, host, release)
+    configuration = configure(source, build, prefix, cc, cxx, host, RELEASE)
     if windows:
         configuration.append(f"-DCMAKE_MAKE_PROGRAM={ninja}")
     configure_cmake(configuration, env=environment)

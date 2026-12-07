@@ -16,6 +16,8 @@ mod elf;
 mod pe;
 mod response;
 
+#[cfg(all(test, target_os = "macos"))]
+mod swift_tests;
 #[cfg(all(test, unix))]
 mod tests;
 #[cfg(all(test, windows, target_arch = "x86_64"))]
@@ -38,7 +40,8 @@ impl std::fmt::Display for ResolvedLinkPlanFingerprint {
 }
 
 #[derive(Clone, Copy, Debug, Default)]
-pub struct ProgramLinkOptions {
+pub struct ProgramLinkOptions<'a> {
+    pub native_outputs: &'a [scoop_toolchain::NativeLibraryOutput],
     pub keep_symbols: bool,
     pub emit_debug_file: bool,
     pub enable_stack_trace: bool,
@@ -53,18 +56,25 @@ pub struct ProgramLinkOutput {
     pub plan_dump: String,
     /// Actual native files and lookup candidates used by this link.
     pub input_paths: Vec<PathBuf>,
+    pub native_outputs: Vec<scoop_toolchain::NativeLibraryOutput>,
 }
 
 pub fn link_program(
     closure: &ProgramLinkClosure,
     runtime: &RuntimeObjectSet,
     profile: &ValidatedFinalLinkProfile,
-    options: ProgramLinkOptions,
+    options: ProgramLinkOptions<'_>,
     library_paths: &[PathBuf],
     output: &Path,
     cache: &Path,
 ) -> Result<ProgramLinkOutput, LinkError> {
-    let inputs = ProgramInputs::new(closure, runtime, profile, library_paths)?;
+    let inputs = ProgramInputs::new(
+        closure,
+        runtime,
+        profile,
+        library_paths,
+        options.native_outputs,
+    )?;
     link_inputs(closure, runtime, profile, options, &inputs, output, cache)
 }
 
@@ -72,20 +82,25 @@ fn link_inputs(
     closure: &ProgramLinkClosure,
     runtime: &RuntimeObjectSet,
     profile: &ValidatedFinalLinkProfile,
-    options: ProgramLinkOptions,
+    options: ProgramLinkOptions<'_>,
     inputs: &ProgramInputs<'_>,
     output: &Path,
     cache: &Path,
 ) -> Result<ProgramLinkOutput, LinkError> {
-    let output = std::path::absolute(output).map_err(error)?;
-    let parent = output
-        .parent()
-        .ok_or_else(|| error("final output has no parent directory"))?;
-    std::fs::create_dir_all(parent).map_err(error)?;
+    let output = std::path::absolute(output)
+        .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
+    let parent = output.parent().ok_or_else(|| {
+        error(
+            scoop_source::DiagnosticCode::E2020,
+            "final output has no parent directory",
+        )
+    })?;
+    std::fs::create_dir_all(parent)
+        .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
     let directory = tempfile::Builder::new()
         .prefix(".scoop-link-")
         .tempdir_in(parent)
-        .map_err(error)?;
+        .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
     let startup = StartupObject::build(
         inputs,
         profile,
@@ -103,17 +118,44 @@ fn link_inputs(
             cache,
         )?);
     }
-    let basename = output
-        .file_name()
-        .ok_or_else(|| error("final output has no basename"))?;
+    let basename = output.file_name().ok_or_else(|| {
+        error(
+            scoop_source::DiagnosticCode::E2020,
+            "final output has no basename",
+        )
+    })?;
     let candidate = directory.path().join(basename);
     let debug_tools = options
         .emit_debug_file
-        .then(|| scoop_toolchain::NativeDebugTools::resolve(profile.target()).map_err(error))
+        .then(|| {
+            scoop_toolchain::NativeDebugTools::resolve(profile.target()).map_err(LinkError::from)
+        })
         .transpose()?;
     let candidate_pdb = (options.emit_debug_file
         && matches!(profile, ValidatedFinalLinkProfile::Windows(_)))
     .then(|| scoop_toolchain::DebugFileKind::Pdb.output_path(&candidate));
+    let retain_symbols = options.keep_symbols || options.emit_debug_file;
+    let dead_strip = profile
+        .output_kind()
+        .dead_strip(profile.target(), retain_symbols);
+    // Windows can reject a deeply nested cache as the linker's working directory.
+    let elf_scratch = if cfg!(windows)
+        && matches!(
+            profile,
+            ValidatedFinalLinkProfile::Linux(_) | ValidatedFinalLinkProfile::Hmos(_)
+        ) {
+        Some(
+            tempfile::Builder::new()
+                .prefix("scoop-elf-")
+                .tempdir()
+                .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?,
+        )
+    } else {
+        None
+    };
+    let elf_directory = elf_scratch
+        .as_ref()
+        .map_or(directory.path(), |scratch| scratch.path());
     let mut link_input_paths = Vec::new();
     match profile {
         ValidatedFinalLinkProfile::Darwin(_) => darwin::link(
@@ -122,21 +164,43 @@ fn link_inputs(
             directory.path(),
             &archives,
             &candidate,
-            options.keep_symbols || options.emit_debug_file,
+            retain_symbols,
+            dead_strip,
         )?,
-        ValidatedFinalLinkProfile::Linux(linux) => elf::link(
-            linux,
-            inputs,
-            directory.path(),
-            &archives,
-            &candidate,
-            options.keep_symbols || options.emit_debug_file,
-        )?,
+        ValidatedFinalLinkProfile::Linux(linux) => {
+            let mut command = linux
+                .command(elf_directory, &candidate)
+                .map_err(|cause| error(cause.code(), cause))?;
+            elf::append_inputs(
+                &mut command,
+                inputs,
+                elf_directory,
+                &archives,
+                retain_symbols,
+                dead_strip,
+            )?;
+            linux.append_system_libraries(&mut command);
+            elf::run(&mut command)?;
+        }
+        ValidatedFinalLinkProfile::Hmos(hmos) => {
+            let mut command = hmos
+                .command(elf_directory, &candidate)
+                .map_err(|cause| error(cause.code(), cause))?;
+            elf::append_inputs(
+                &mut command,
+                inputs,
+                elf_directory,
+                &archives,
+                retain_symbols,
+                dead_strip,
+            )?;
+            hmos.append_system_libraries(&mut command);
+            elf::run(&mut command)?;
+        }
         ValidatedFinalLinkProfile::Windows(windows) => {
             link_input_paths = pe::link(
                 windows,
                 inputs,
-                directory.path(),
                 &archives,
                 &candidate,
                 candidate_pdb.as_deref(),
@@ -148,10 +212,12 @@ fn link_inputs(
         .as_ref()
         .map(|tools| debug::generate(tools, &candidate, options.keep_symbols))
         .transpose()?;
-    let profile_fingerprint = profile.fingerprint().map_err(error)?;
+    let profile_fingerprint = profile
+        .fingerprint()
+        .map_err(|cause| error(cause.code(), cause))?;
     let fingerprint = ResolvedLinkPlanFingerprint(
         domain_separated_cbor_hash(
-            "scoop-resolved-link-plan-v7",
+            "scoop-resolved-link-plan-v12",
             &Plan {
                 closure,
                 runtime,
@@ -159,14 +225,22 @@ fn link_inputs(
                 startup: &startup,
                 profile: profile_fingerprint,
                 keep_symbols: options.keep_symbols,
+                dead_strip,
                 debug_basename: (options.emit_debug_file
                     || profile.output_kind() == scoop_toolchain::FinalOutputKind::SharedLibrary)
                     .then_some(basename),
             },
         )
-        .map_err(error)?,
+        .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2201, cause))?,
     );
-    let plan_dump = dump(closure, runtime, inputs, &startup, options.keep_symbols);
+    let plan_dump = dump(
+        closure,
+        runtime,
+        inputs,
+        &startup,
+        profile,
+        options.keep_symbols,
+    );
     let import_library = match profile {
         ValidatedFinalLinkProfile::Windows(windows) => windows
             .import_library_path(&candidate)
@@ -174,7 +248,8 @@ fn link_inputs(
                 let destination = windows
                     .import_library_path(&output)
                     .expect("DLL profile has an import library");
-                std::fs::rename(&candidate_library, &destination).map_err(error)?;
+                std::fs::rename(&candidate_library, &destination)
+                    .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
                 Ok::<_, LinkError>(destination)
             })
             .transpose()?,
@@ -189,7 +264,7 @@ fn link_inputs(
                     std::fs::rename(&file.path, &path)
                 }
             }
-            .map_err(error)?;
+            .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
             Ok::<_, LinkError>(DebugFile {
                 kind: file.kind,
                 path,
@@ -197,12 +272,13 @@ fn link_inputs(
         })
         .transpose()?;
     std::fs::rename(candidate, &output).map_err(|err| {
-        error(format!(
-            "cannot publish final output {}: {err}",
-            output.display()
-        ))
+        error(
+            scoop_source::DiagnosticCode::E2201,
+            format!("cannot publish final output {}: {err}", output.display()),
+        )
     })?;
     Ok(ProgramLinkOutput {
+        native_outputs: inputs.native_outputs.clone(),
         path: output,
         debug_file,
         import_library,
@@ -223,8 +299,9 @@ fn write_new(path: &Path, bytes: &[u8]) -> Result<(), LinkError> {
         .write(true)
         .create_new(true)
         .open(path)
-        .map_err(error)?;
-    file.write_all(bytes).map_err(error)
+        .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
+    file.write_all(bytes)
+        .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))
 }
 
 struct Plan<'a> {
@@ -234,11 +311,12 @@ struct Plan<'a> {
     startup: &'a StartupObject,
     profile: Digest256,
     keep_symbols: bool,
+    dead_strip: bool,
     debug_basename: Option<&'a std::ffi::OsStr>,
 }
 impl WireEncode for Plan<'_> {
     fn encode(&self, e: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        e.map(12)?;
+        e.map(13)?;
         e.field(1)?;
         self.closure.root().encode(e)?;
         e.field(2)?;
@@ -280,6 +358,8 @@ impl WireEncode for Plan<'_> {
         }
         e.field(12)?;
         self.inputs.windows_subsystem.encode(e)?;
+        e.field(13)?;
+        e.unsigned(u64::from(self.dead_strip))?;
         Ok(())
     }
 }
@@ -289,6 +369,7 @@ fn dump(
     runtime: &RuntimeObjectSet,
     inputs: &ProgramInputs<'_>,
     startup: &StartupObject,
+    profile: &ValidatedFinalLinkProfile,
     keep_symbols: bool,
 ) -> String {
     let mut text = format!(
@@ -317,10 +398,10 @@ fn dump(
         inputs.symbol("scoop_td_String"),
         inputs.string_target
     ));
-    text.push_str(match &inputs.namespace {
-        crate::namespace::NativeNamespace::Darwin(_) => "link inputs: startup, cone/member order, runtime/object order, libSystem\n",
-        crate::namespace::NativeNamespace::Elf(_) => "link inputs: startup, cone/member order, runtime/object order, native CRT/libc/LLVM unwind\n",
-        crate::namespace::NativeNamespace::Coff(_) => "link inputs: Unicode startup, cone/member order, runtime/object order, COFF/import libraries, selected Windows CRT/LLVM unwind\n",
+    text.push_str(match profile {
+        ValidatedFinalLinkProfile::Darwin(_) => "link inputs: startup, cone/member order, runtime/object order, libSystem\n",
+        ValidatedFinalLinkProfile::Linux(_) | ValidatedFinalLinkProfile::Hmos(_) => "link inputs: startup, cone/member order, runtime/object order, native CRT/libc/LLVM unwind\n",
+        ValidatedFinalLinkProfile::Windows(_) => "link inputs: Unicode startup, cone/member order, runtime/object order, COFF/import libraries, selected Windows CRT/LLVM unwind\n",
     });
     text.push_str(&inputs.native.dump());
     text.push_str(&inputs.namespace.dump());

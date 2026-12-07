@@ -10,6 +10,9 @@ STFonts::STFonts(sk_sp<SkFontMgr> manager, bool enabled)
     auto styles = system->matchFamily(family.c_str());
     if (styles->count() == 0)
       throw std::runtime_error("system generic font is unavailable");
+    // A manager that resolves the generic name keeps its own style matching rules.
+    if (family.equals(aliases[category]))
+      continue;
     for (int index = 0; index < styles->count(); ++index) {
       auto face = styles->createTypeface(index);
       if (!face)
@@ -44,6 +47,13 @@ void *scoop_graphics_text_fonts_create(bool fallback) {
   try {
     auto manager = st_system_fonts();
     return manager ? new STFonts(std::move(manager), fallback) : nullptr;
+  } catch (...) {
+    return nullptr;
+  }
+}
+void *scoop_graphics_text_fonts_copy(const void *pointer) {
+  try {
+    return new STFonts(*static_cast<const STFonts *>(pointer));
   } catch (...) {
     return nullptr;
   }

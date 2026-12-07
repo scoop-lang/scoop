@@ -1,0 +1,42 @@
+package dev.performance.json
+
+import scoop.json.Json
+import scoop.json.JsonValue
+import scoop.json.jsonObject
+
+fun repeatedLookups(mode: String) {
+    val parsed = Json.decodeFromString("""{"n":7}""", JsonValue.Companion)
+    val snapshot = jsonObject { add("n", JsonValue.fromLong(13L)) }
+    val cutoff = if (mode == "parsed") 4L else { if (mode == "mixed") 2L else 0L }
+    val rows = Array<JsonValue>(4L) { i -> if (i < cutoff) parsed else snapshot }
+    var total = 0L
+    var i = 0L
+    while (i < 3000000L) {
+        total += rows[i.and(3L)]["n"]!!.asLong()
+        i += 1L
+    }
+    println(total)
+}
+
+fun main(args: Array<String>) {
+    if (args.size > 1L && args[1L] != "held") { repeatedLookups(args[1L]); return }
+    val text = if (args.size == 1L) {
+        """[{"n":7,"s":"first","a":[1,true,null]},{"n":19,"s":"second","a":[2,false,null]}]"""
+    } else {
+        """[{"n":88,"s":"last","a":[42]},{"n":10,"s":"first","a":[5,6,7,8]},{"n":3,"s":"last","a":[null]}]"""
+    }
+    var total = 0L
+    var round = 0
+    while (round < 360000) {
+        val root = Json.decodeFromString(text, JsonValue.Companion)
+        var i = 0L
+        while (i < root.size) {
+            val row = root[i]
+            val weight = if (row["s"]!!.asString() == "first") 5L else 6L
+            total += row["n"]!!.asLong() + weight + row["a"]!!.size
+            i += 1L
+        }
+        round += 1
+    }
+    println(total)
+}

@@ -41,7 +41,9 @@ pub fn visit_terminator_exprs_mut(
     visitor: &mut impl FnMut(&mut Expr),
 ) {
     match terminator {
-        Terminator::Branch { cond, .. } => visit_expr_mut(cond, visitor),
+        Terminator::Branch { cond, .. } | Terminator::Switch { value: cond, .. } => {
+            visit_expr_mut(cond, visitor)
+        }
         Terminator::Return { value } => visit_expr_mut(value, visitor),
         Terminator::Throw { exception, .. } => visit_expr_mut(exception, visitor),
         Terminator::Goto(_)

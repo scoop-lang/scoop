@@ -1,0 +1,40 @@
+class Gate : SuspendRegistration<Long> {
+    var left = "alpha"
+    var right = "bravo!"
+    var anchor = "both"
+    var waiter: Continuation<Long>? = None
+    public override fun register(continuation: Continuation<Long>) {
+        waiter = Some(continuation)
+    }
+}
+
+suspend fun staged(gate: Gate): Long {
+    val first = gate.left
+    val both = gate.anchor
+    val a = suspendCoroutine(gate)
+    val count = first.byteLength + a
+    val second = gate.right
+    val b = suspendCoroutine(gate)
+    return count + second.byteLength + both.byteLength + b
+}
+
+class Done : Continuation<Long> {
+    var count = 0L
+    var sum = 0L
+    public override fun resume(value: Long) { count += 1L; sum += value }
+    public override fun resumeWithException(error: Throwable) { throw error }
+}
+
+fun main() {
+    val gate = Gate()
+    val done = Done()
+    var round = 0L
+    while (round < 50000L) {
+        startCoroutine(suspend { staged(gate) }, done)
+        gate.waiter!!.resume(round)
+        gate.waiter!!.resume(2L)
+        round += 1L
+    }
+    if (done.count != 50000L || done.sum != 1250825000L) throw IllegalStateException()
+    println(done.sum)
+}

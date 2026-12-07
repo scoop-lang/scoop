@@ -12,41 +12,52 @@ import scoop.time.Instant
  */
 @CLayout
 public struct NativeFileMetadata(
+    /** Kind of file or directory entry. */
     val kind: Int,
+    /** Permission bits returned by the operating system. */
     val permissions: Int,
+    /** File size in bytes. */
     val size: Long,
+    /** Whole Unix seconds of the file's last access time. */
     val accessedSeconds: Long,
+    /** Nanoseconds within the second of the file's last access time. */
     val accessedNanos: Long,
+    /** Whole Unix seconds of the file's last content modification time. */
     val modifiedSeconds: Long,
+    /** Nanoseconds within the second of the file's last content modification time. */
     val modifiedNanos: Long,
+    /** Whole Unix seconds of the file's last metadata change time. */
     val changedSeconds: Long,
+    /** Nanoseconds within the second of the file's last metadata change time. */
     val changedNanos: Long,
+    /** Whole Unix seconds of the file's creation time. */
     val createdSeconds: Long,
+    /** Nanoseconds within the second of the file's creation time. */
     val createdNanos: Long
 )
 
 /**
  * Converts native metadata to the public snapshot or reports the supplied native failure and
  * context.
+ *
+ * @throws scoop.platform.system.PlatformException If the operating system operation fails.
  */
 public fun decodeFileMetadata(
     data: NativeFileMetadata,
     error: Int,
     context: OsString?
 ): FileMetadata {
-    if (data.kind < 0)
-        failOperatingSystem("metadata", error, context)
-    val kind =
-        when (data.kind) {
-            case 0 -> FileKind.Regular
-            case 1 -> FileKind.Directory
-            case 2 -> FileKind.SymbolicLink
-            case 3 -> FileKind.BlockDevice
-            case 4 -> FileKind.CharacterDevice
-            case 5 -> FileKind.Fifo
-            case 6 -> FileKind.Socket
-            else -> FileKind.Other
-        }
+    if (data.kind < 0) failOperatingSystem("metadata", error, context)
+    val kind = when (data.kind) {
+        case 0 -> FileKind.Regular
+        case 1 -> FileKind.Directory
+        case 2 -> FileKind.SymbolicLink
+        case 3 -> FileKind.BlockDevice
+        case 4 -> FileKind.CharacterDevice
+        case 5 -> FileKind.Fifo
+        case 6 -> FileKind.Socket
+        else -> FileKind.Other
+    }
     return FileMetadata(
         kind,
         data.size,

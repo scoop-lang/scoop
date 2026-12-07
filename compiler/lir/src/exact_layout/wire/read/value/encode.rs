@@ -18,15 +18,10 @@ impl WireEncode for RawValue {
                 encoder.field(1)?;
                 pointer(encoder, *kind)
             }
-            Self::Struct {
-                policy,
-                interior_mutable,
-                fields,
-            } => {
-                sum(encoder, 3, 3)?;
+            Self::Struct { policy, fields } => {
+                sum(encoder, 3, 2)?;
                 field(encoder, 1, policy)?;
-                unsigned(encoder, 2, u64::from(*interior_mutable))?;
-                encoder.field(3)?;
+                encoder.field(2)?;
                 array(encoder, fields)
             }
             Self::Tuple(elements) => {

@@ -13,7 +13,7 @@ struct ExpectedComponents {
     arch: &'static str,
     frame: &'static str,
     managed_entry: &'static str,
-    abi_shim: &'static str,
+
     metadata_image_ops: &'static str,
     thread_vm_ops: &'static str,
     managed_frame_ops: &'static str,
@@ -60,16 +60,9 @@ fn assert_components(target: LirTargetProfile, expected: ExpectedComponents) {
         "{} selects the wrong loaded-image provider",
         profile.canonical_triple()
     );
-    assert!(
-        unique_sources.contains(expected.abi_shim),
-        "{} selects the wrong Scoop ABI shim",
-        profile.canonical_triple()
-    );
-    assert_eq!(
-        profile.runtime_c_flags().contains(&"-mno-red-zone"),
-        expected.no_red_zone
-    );
     let flags = profile.runtime_c_flags();
+    let has_flag = |expected| flags.iter().any(|flag| flag == expected);
+    assert_eq!(has_flag("-mno-red-zone"), expected.no_red_zone);
     for expected_flag in [
         expected.metadata_image_ops,
         expected.thread_vm_ops,
@@ -77,23 +70,23 @@ fn assert_components(target: LirTargetProfile, expected: ExpectedComponents) {
         expected.c_long_size,
     ] {
         assert!(
-            flags.contains(&expected_flag),
+            has_flag(expected_flag),
             "{} does not select {expected_flag}",
             profile.canonical_triple()
         );
     }
     assert_eq!(
-        flags.contains(&"-DSCOOP_PLATFORM_INLINE_GC_FORWARDING=1"),
+        has_flag("-DSCOOP_PLATFORM_INLINE_GC_FORWARDING=1"),
         expected.inline_gc_forwarding
     );
     assert_eq!(
-        flags.contains(&"-DSCOOP_PLATFORM_INLINE_GC_FORWARDING=0"),
+        has_flag("-DSCOOP_PLATFORM_INLINE_GC_FORWARDING=0"),
         !expected.inline_gc_forwarding
     );
     assert_eq!(
         flags
             .iter()
-            .copied()
+            .map(String::as_str)
             .find(|flag| flag.starts_with("-DSCOOP_PE_IMAGE_MACHINE=")),
         expected.image_machine
     );
@@ -112,7 +105,7 @@ fn current_targets_compose_runtime_from_independent_facts() {
             arch: "runtime/src/platform/arch/aarch64_float_environment.c",
             frame: "runtime/src/platform/frame/darwin_aarch64.c",
             managed_entry: "runtime/src/platform/frame/darwin_aarch64_macho.S",
-            abi_shim: "runtime/src/platform/abi/darwin_aarch64_macho_floating.S",
+
             metadata_image_ops: "-DSCOOP_PLATFORM_METADATA_IMAGE_OPS=scoop_macho_metadata_image_ops",
             thread_vm_ops: "-DSCOOP_PLATFORM_THREAD_VM_OPS=scoop_darwin_thread_vm_ops",
             managed_frame_ops: "-DSCOOP_PLATFORM_MANAGED_FRAME_OPS=scoop_darwin_aarch64_managed_frame_ops",
@@ -133,7 +126,7 @@ fn current_targets_compose_runtime_from_independent_facts() {
             arch: "runtime/src/platform/arch/x86_64_float_environment.c",
             frame: "runtime/src/platform/frame/sysv_amd64.c",
             managed_entry: "runtime/src/platform/frame/sysv_amd64_macho.S",
-            abi_shim: "runtime/src/platform/abi/x86_64_tagged_floating.c",
+
             metadata_image_ops: "-DSCOOP_PLATFORM_METADATA_IMAGE_OPS=scoop_macho_metadata_image_ops",
             thread_vm_ops: "-DSCOOP_PLATFORM_THREAD_VM_OPS=scoop_darwin_thread_vm_ops",
             managed_frame_ops: "-DSCOOP_PLATFORM_MANAGED_FRAME_OPS=scoop_sysv_amd64_managed_frame_ops",
@@ -158,7 +151,7 @@ fn current_targets_compose_runtime_from_independent_facts() {
                 arch: "runtime/src/platform/arch/x86_64_float_environment.c",
                 frame: "runtime/src/platform/frame/sysv_amd64.c",
                 managed_entry: "runtime/src/platform/frame/sysv_amd64_elf.S",
-                abi_shim: "runtime/src/platform/abi/x86_64_tagged_floating.c",
+
                 metadata_image_ops: "-DSCOOP_PLATFORM_METADATA_IMAGE_OPS=scoop_linux_elf_metadata_image_ops",
                 thread_vm_ops: "-DSCOOP_PLATFORM_THREAD_VM_OPS=scoop_linux_thread_vm_ops",
                 managed_frame_ops: "-DSCOOP_PLATFORM_MANAGED_FRAME_OPS=scoop_sysv_amd64_managed_frame_ops",
@@ -185,7 +178,7 @@ fn current_targets_compose_runtime_from_independent_facts() {
                 arch: "runtime/src/platform/arch/x86_64_float_environment.c",
                 frame: "runtime/src/platform/frame/windows_amd64_virtual_unwind.c",
                 managed_entry: "runtime/src/platform/frame/windows_amd64_coff_managed_entry.S",
-                abi_shim: "runtime/src/platform/abi/x86_64_tagged_floating.c",
+
                 metadata_image_ops: "-DSCOOP_PLATFORM_METADATA_IMAGE_OPS=scoop_pe_metadata_image_ops",
                 thread_vm_ops: "-DSCOOP_PLATFORM_THREAD_VM_OPS=scoop_windows_thread_vm_ops",
                 managed_frame_ops: "-DSCOOP_PLATFORM_MANAGED_FRAME_OPS=scoop_windows_amd64_managed_frame_ops",

@@ -1,0 +1,16 @@
+struct Record(val count: Long, val kept: String, val spare: String)
+
+fun accumulate(p: Record, n: Long): Long {
+    var record = p
+    var i = 0L
+    while (i < n) {
+        record = record.{count: record.count + i}
+        i += 1L
+    }
+    return record.count + record.kept.byteLength
+}
+
+fun main(args: Array<String>) {
+    val record = Record(1L, f"kept-${args.size}", f"spare-${args.size}")
+    println(accumulate(record, 64000000L + args.size))
+}

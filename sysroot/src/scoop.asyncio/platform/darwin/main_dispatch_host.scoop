@@ -6,7 +6,8 @@ import scoop.platform.io.standardError
 import scoop.platform.io.writeLine
 
 /** Uses the main dispatch queue served by the application's AppKit or CFRunLoop host. */
-public class MainDispatchHost public constructor(): EventLoopHost {
+public class MainDispatchHost public constructor() : EventLoopHost {
+    /** Reports whether the caller is on the host's event-loop thread. */
     public override fun isCurrentThread(): Boolean {
         @Unsafe
         {
@@ -14,6 +15,13 @@ public class MainDispatchHost public constructor(): EventLoopHost {
         }
     }
 
+    /**
+     * Registers a host wakeup for the notification; close the returned watch to unregister.
+     *
+     * @throws IllegalStateException If the operation is requested in a state that does not permit it.
+     * @throws IllegalArgumentException If notification is a Windows event instead of a readable
+     *   descriptor.
+     */
     @Unsafe
     public override fun watch(
         notification: EventLoopNotification,
@@ -21,20 +29,20 @@ public class MainDispatchHost public constructor(): EventLoopHost {
     ): EventLoopWatch {
         if (!isCurrentThread())
             throw IllegalStateException(Some("main dispatch watch requires the main thread"))
-        val descriptor =
-            when (notification) {
-                case ReadableDescriptor(val value) -> value
-                case WindowsEvent(_) -> throw IllegalArgumentException(
+        val descriptor = when (notification) {
+            case ReadableDescriptor(val value) -> value
+            case WindowsEvent(_) ->
+                throw IllegalArgumentException(
                     Some("main dispatch requires a descriptor")
                 )
-            }
+        }
         val watch = MainDispatchWatch(ready)
         watch.install(descriptor)
         return watch
     }
 }
 
-private class MainDispatchWatch(private val ready: () -> Unit): EventLoopWatch {
+private class MainDispatchWatch(private val ready: () -> Unit) : EventLoopWatch {
     private var pointer: Ptr<Unit>? = None
     private var notification: ForeignCallback<(Ptr<Unit>) -> Int>? = None
     private var observer: ForeignCallback<(Ptr<Unit>, Int) -> Int>? = None
@@ -43,35 +51,31 @@ private class MainDispatchWatch(private val ready: () -> Unit): EventLoopWatch {
 
     @Unsafe
     fun install(descriptor: Int) {
-        val notification =
-            foreignCallback<(Ptr<Unit>) -> Int>(
-                {
-                    ready();
-                    0
-                },
-                0,
-                ForeignCallbackMode.Reusable
-            )
-        val observer =
-            foreignCallback<(Ptr<Unit>, Int) -> Int>(
-                {
-                    stage: Int ->
-                    observe(stage);
-                    0
-                },
-                0,
-                ForeignCallbackMode.Reusable
-            )
+        val notification = foreignCallback<(Ptr<Unit>) -> Int>(
+            {
+                ready();
+                0
+            },
+            0,
+            ForeignCallbackMode.Reusable
+        )
+        val observer = foreignCallback<(Ptr<Unit>, Int) -> Int>(
+            { stage: Int ->
+                observe(stage);
+                0
+            },
+            0,
+            ForeignCallbackMode.Reusable
+        )
         this.notification = Some(notification)
         this.observer = Some(observer)
-        val created =
-            nativeMainWatch(
-                descriptor,
-                notification.function,
-                notification.context,
-                observer.function,
-                observer.context
-            )
+        val created = nativeMainWatch(
+            descriptor,
+            notification.function,
+            notification.context,
+            observer.function,
+            observer.context
+        )
         if (created.status.code != 0) {
             releaseForeignCallback(notification)
             releaseForeignCallback(observer)
@@ -83,21 +87,19 @@ private class MainDispatchWatch(private val ready: () -> Unit): EventLoopWatch {
     }
 
     public override fun remove(onRemoved: () -> Unit) {
-        if (removing)
-            return
+        if (removing) return
         removing = true
         @Unsafe
         {
-            val callback =
-                foreignCallback<(Ptr<Unit>) -> Int>(
-                    {
-                        pointer = None;
-                        onRemoved();
-                        0
-                    },
-                    0,
-                    ForeignCallbackMode.OneShot
-                )
+            val callback = foreignCallback<(Ptr<Unit>) -> Int>(
+                {
+                    pointer = None;
+                    onRemoved();
+                    0
+                },
+                0,
+                ForeignCallbackMode.OneShot
+            )
             removal = Some(retainForeignCallback(callback))
             nativeMainRemove(pointer!!, callback.function, callback.context)
         }
@@ -106,11 +108,7 @@ private class MainDispatchWatch(private val ready: () -> Unit): EventLoopWatch {
     private fun observe(stage: Int) {
         @Unsafe
         {
-            val callback =
-                if (stage == 0)
-                    notification!!
-                else
-                    removal!!
+            val callback = if (stage == 0) notification!! else removal!!
             when (foreignCallbackFailure(callback)) {
                 case Some(val error) -> report(error)
                 case None -> {}
@@ -129,11 +127,10 @@ private class MainDispatchWatch(private val ready: () -> Unit): EventLoopWatch {
 
     private fun report(error: Throwable) {
         try {
-            val message =
-                if (error is Exception)
-                    error.message ?: "callback failed"
-                else
-                    "callback failed"
+            val message = if (error is Exception)
+                error.message ?: "callback failed"
+            else
+                "callback failed"
             standardError.writeLine("scoop.asyncio MainDispatchHost: " + message)
         } catch (_: Throwable) {}
     }

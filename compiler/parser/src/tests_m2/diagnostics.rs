@@ -26,12 +26,13 @@ fn string_interpolation_requires_braces() {
 }
 
 #[test]
-fn tuple_element_assignment_not_supported() {
-    // Tuple elements are value-type fields; named field assignment
-    // (`a.b = 1`) parses since M6 (HIR rejects value-type receivers).
-    let (span, message) = err("fun main() {\n    a._1 = 1\n}\n");
-    assert_eq!(span, Span::new(17, 21));
-    assert_eq!(message, "assignment target must be an assignable place");
+fn positional_name_can_be_a_package_assignment() {
+    let file = ok("fun main() { a._01 = 1 }");
+    let body = block_body(only_function(&file));
+    let StatementKind::Assign(assignment) = &body.statements[0].kind else {
+        panic!("expected an assignment");
+    };
+    assert!(matches!(&assignment.target, AssignTarget::Field { name, .. } if name.text == "_01"));
 }
 
 #[test]

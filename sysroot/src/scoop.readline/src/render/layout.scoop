@@ -4,11 +4,25 @@ import scoop.charset.*
 import scoop.text.*
 
 /** A viewport of ANSI-decorated rows with a zero-based cursor position. */
-public struct RenderedLine(val lines: Array<String>, val cursorRow: Long, val cursorColumn: Long)
+public struct RenderedLine(
+    /** Rendered terminal lines in display order. */
+    val lines: Array<String>,
+    /** Zero-based terminal row of the rendered cursor. */
+    val cursorRow: Long,
+    /** Zero-based terminal column of the rendered cursor. */
+    val cursorColumn: Long
+)
 
-/** Computes a terminal viewport without performing I/O. */
+/**
+ * Computes a terminal viewport without performing I/O.
+ *
+ * @throws IllegalArgumentException If terminal size is invalid.
+ */
 public fun renderLine(
-    prompt: String, session: EditingSession, columns: Long, rows: Long,
+    prompt: String,
+    session: EditingSession,
+    columns: Long,
+    rows: Long,
     final: Boolean = false
 ): RenderedLine {
     if (columns <= 0L || rows <= 0L) throw IllegalArgumentException(Some("invalid terminal size"))
@@ -34,7 +48,10 @@ internal fun clusterWidth(text: String): Long {
     var regional = 0L
     for (character in text) {
         val code = character.code
-        if (code < 32 || code == 127) { width += 2L; continue }
+        if (code < 32 || code == 127) {
+            width += 2L;
+            continue
+        }
         val scalarWidth = unicodeScalarWidth(character).toLong()
         if (scalarWidth > width) width = scalarWidth
         if (code == 0xfe0f || code == 0x20e3) emoji = true
@@ -57,7 +74,10 @@ private class LineLayout(private val columns: Long, private val tabStop: Long) {
         var offset = 0L
         for (piece in pieces) {
             val text = piece.plain
-            if (offset == cursor) { cursorRow = lines.size; cursorColumn = column }
+            if (offset == cursor) {
+                cursorRow = lines.size;
+                cursorColumn = column
+            }
             if (text == "\n" || text == "\r\n") {
                 row.append(piece.decoration)
                 decoration += piece.decoration
@@ -76,23 +96,34 @@ private class LineLayout(private val columns: Long, private val tabStop: Long) {
             } else {
                 val width = clusterWidth(text)
                 if (column > 0L && width > columns - column) newRow()
-                if (offset == cursor) { cursorRow = lines.size; cursorColumn = column }
+                if (offset == cursor) {
+                    cursorRow = lines.size;
+                    cursorColumn = column
+                }
                 row.append(piece.decoration)
                 decoration += piece.decoration
                 val visible = if (width > columns) "�" else text
                 for (character in visible) {
                     if (character.code < 32 || character.code == 127) {
                         row.append('^')
-                        row.append((if (character.code == 127) 63 else character.code + 64).toChar())
-                    } else if (unicodeScalarWidth(character) < 0) row.append('�')
-                    else row.append(character)
+                        row
+                            .append(
+                                (if (character.code == 127) 63 else character.code + 64).toChar()
+                            )
+                    } else if (unicodeScalarWidth(character) < 0)
+                        row.append('�')
+                    else
+                        row.append(character)
                 }
                 column += if (width > columns) 1L else width
             }
             offset += text.charLength
             if (column == columns) newRow()
         }
-        if (offset == cursor) { cursorRow = lines.size; cursorColumn = column }
+        if (offset == cursor) {
+            cursorRow = lines.size;
+            cursorColumn = column
+        }
     }
 
     private fun newRow() {
@@ -104,6 +135,10 @@ private class LineLayout(private val columns: Long, private val tabStop: Long) {
         lines.add(row.toString() + "\u001b[0m")
         val start = if (cursorRow >= height) cursorRow - height + 1L else 0L
         val count = if (lines.size - start < height) lines.size - start else height
-        return RenderedLine(Array<String>(count) { index -> lines[start + index] }, cursorRow - start, cursorColumn)
+        return RenderedLine(
+            Array<String>(count) { index -> lines[start + index] },
+            cursorRow - start,
+            cursorColumn
+        )
     }
 }

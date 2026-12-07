@@ -43,7 +43,7 @@ impl Lowerer {
             if member_candidates.is_empty() && before != 0 {
                 let found = self.type_name(receiver.ty);
                 let mut failure = self.clone();
-                failure.error(
+                failure.error(scoop_source::DiagnosticCode::E0714,
                     name.span,
                     format!(
                         "generic member function `{}` cannot be referenced through interface type `{found}`",
@@ -248,7 +248,7 @@ impl Lowerer {
             .definition_paths
             .next(scoop_identity::StructuralDefinitionSiteRole::CallableConversion);
         let owner_type_arguments = self.ambient_type_args(self.type_params_in_scope.len());
-        let id = self.callable_references.alloc(hir::CallableReference {
+        let reference = hir::CallableReference {
             definition_root: hir::CallableReferenceRoot::Source(self.current_definition_root()),
             definition_path,
             target,
@@ -257,7 +257,8 @@ impl Lowerer {
             captures: Vec::new(),
             origin: self.definition_origin(span),
             span,
-        });
+        };
+        let id = self.callable_references.alloc(reference);
         BoundReferenceOutcome::Resolved(hir::Expr {
             kind: ExprKind::CallableReference(id),
             ty,

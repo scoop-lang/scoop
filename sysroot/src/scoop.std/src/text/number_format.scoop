@@ -9,8 +9,7 @@ internal fun requireTextRadix(radix: Int) {
     if (radix < 2 || radix > 36) throw IllegalArgumentException(Some("radix must be in 2..36"))
 }
 
-internal fun textDigit(value: Char): Int {
-    val code = value.code
+internal inline fun textDigit(code: Int): Int {
     if (code >= 48 && code <= 57) return code - 48
     if (code >= 65 && code <= 90) return code - 65 + 10
     if (code >= 97 && code <= 122) return code - 97 + 10
@@ -33,5 +32,8 @@ public fun String.toBooleanStrictOrNone(): Boolean? {
 
 /**
  * Accepts exactly lowercase true or false; other text throws NumberFormatException.
+ *
+ * @throws scoop.text.NumberFormatException Accepts exactly lowercase true or false; other text throws
+ *   NumberFormatException.
  */
 public fun String.toBooleanStrict(): Boolean = requireParsedNumber<Boolean>(toBooleanStrictOrNone())

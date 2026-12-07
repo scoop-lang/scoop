@@ -2,6 +2,8 @@ package scoop.platform.system
 
 /**
  * Returns the running Windows version as major.minor.build.
+ *
+ * @throws scoop.platform.system.PlatformException If the running Windows version cannot be queried.
  */
 public fun systemVersion(): String {
     @Unsafe

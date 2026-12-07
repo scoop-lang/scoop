@@ -1,9 +1,5 @@
-# 包限定表达式范围决定
+# 包限定表达式
 
-状态：取消。日期：2026-10-28。
+连续点号链先按表达式作用域绑定首段。已有绑定时整条链沿该接收者解析，成员不存在或实参不匹配会在该路径报错。首段未绑定时按 import 的最长可见包前缀选包，在该包中解析顶层函数或值。例如 `scoop.compiler.env("SCOOP_BUILD_TAG")` 可直接调用，`a.b.counter += 1` 使用属性本身的 getter 与 setter。首段被遮蔽时可通过 import alias 选择包声明。
 
-本次不实现普通包限定函数／值表达式（如 `scoop.compiler.env(...)`），也不实现前置点分声明引用 `::a.b.f`。点表达式的包查找需要协调 receiver、首段遮蔽、最长包前缀、重载、类型别名和属性读写，用户据此决定取消这两项扩展。
-
-跨包函数和值使用既有 exact／star import 或 import alias；函数引用继续使用 `::name`、`receiver::member`。类型、注解与模式中的既有限定路径保留。相关未提交的 AST／parser／HIR 改动与试验测试均已撤回。
-
-[编译期 intrinsic 设计](../compile-time-intrinsics/DESIGN.md)继续实施，四个入口保留在 core Cone 的 `scoop.compiler` package，导入后调用短名或 alias。不可引用 intrinsic 的诊断是独立的语义规则，见语言规范 13.1；`currentSourceLocation` 的诊断及错误下声明导航已实现。完整范围与验收见[实施记录](../compile-time-intrinsics/PROGRESS.md)。
+Parser 保留现有点号和调用结构，HIR 使用源文件可见范围和 typed binding 完成选择。函数值保持既有的 `::name` 与 `receiver::member` 语法。完整规则见[语言规范 12.4.5](../specs/SCOOP-SPEC.md#1245-表达式中的包名与-import)和[编译器规范 2.2](../specs/SCOOP-IMPL-SPEC.md#22-hir)。

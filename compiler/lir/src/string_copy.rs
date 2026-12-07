@@ -46,7 +46,7 @@ pub enum StringCopyTarget {
     Bytes(ArrayTypeId),
 }
 
-/// Nonoverlapping source bytes for a write into an existing managed byte array.
+/// Source bytes for a write into an existing managed byte array.
 #[derive(Debug, Clone, Copy)]
 pub enum ByteCopySource {
     String(Value),
@@ -54,6 +54,13 @@ pub enum ByteCopySource {
         array: Value,
         array_type: ArrayTypeId,
         length: Value,
+    },
+    Range {
+        array: Value,
+        array_type: ArrayTypeId,
+        start: Value,
+        length: Value,
+        overlapping: bool,
     },
     Raw {
         pointer: Value,
@@ -64,9 +71,15 @@ pub enum ByteCopySource {
 impl ByteCopySource {
     pub fn operands(self) -> impl Iterator<Item = Value> {
         match self {
-            Self::String(string) => [Some(string), None],
-            Self::Prefix { array, length, .. } => [Some(array), Some(length)],
-            Self::Raw { pointer, length } => [Some(pointer), Some(length)],
+            Self::String(string) => [Some(string), None, None],
+            Self::Prefix { array, length, .. } => [Some(array), Some(length), None],
+            Self::Range {
+                array,
+                start,
+                length,
+                ..
+            } => [Some(array), Some(start), Some(length)],
+            Self::Raw { pointer, length } => [Some(pointer), Some(length), None],
         }
         .into_iter()
         .flatten()

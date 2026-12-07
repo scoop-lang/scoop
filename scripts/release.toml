@@ -1,40 +1,92 @@
 version = "0.0.0-dev"
 llvm = "22.1.8"
-rust_windows = "1.99.1"
+macos_host_minimum = "27.0.1"
 llvm_mingw = "20260616"
 openssl = "3.5.9"
-llhttp = "9.4.3"
-nghttp2 = "1.70.0"
-text_backend = "0.1.0"
-encoding_rs = "0.8.42"
-idna = "1.1.0"
-icu4x = "2.3.0"
-unicode = "17.0.0"
-unicode-width = "0.2.2"
-uriparser = "1.0.2"
+encoding_standard = "WHATWG-7d2e3e08e11f57ba1b080390b490d53648c6f69c"
+punycode_source = "idna-1.1.0"
+icu4x = "2.4.0"
+unicode = "18.0.0"
+unicode-width = "0.2.3"
 pcre2 = "10.49"
 zstd = "1.5.7"
 zlib-ng = "2.3.3"
 brotli = "1.2.0"
 skia = "f326a1e25fc736704063922b9ce76b527b1c5efe"
 
+[system_cones]
+hmos = [
+    "scoop.asyncio", "scoop.charset", "scoop.cli", "scoop.compression", "scoop.concurrent",
+    "scoop.core", "scoop.crypto", "scoop.http", "scoop.http.asyncio", "scoop.http.client",
+    "scoop.http.server", "scoop.idna", "scoop.json", "scoop.log", "scoop.log.console",
+    "scoop.math", "scoop.os.nix", "scoop.platform", "scoop.readline", "scoop.regex", "scoop.std",
+    "scoop.terminal", "scoop.terminal.asyncio", "scoop.test", "scoop.text.backend", "scoop.tls", "scoop.tls.asyncio",
+    "scoop.url",
+    "scoop.graphics", "scoop.graphics.svg", "scoop.graphics.text", "scoop.icons.lucide",
+    "scoop.window", "scoop.surface", "scoop.window.asyncio",
+    "scoop.ui", "scoop.ui.component", "scoop.ui.style", "scoop.ui.style.shadcn",
+    "scoop.ui.style.macos", "scoop.ui.style.material", "scoop.ui.style.fluent",
+    "scoop.ui.style.liquidglass",
+]
+ios = [
+    "scoop.asyncio", "scoop.charset", "scoop.cli", "scoop.compression", "scoop.concurrent",
+    "scoop.core", "scoop.crypto", "scoop.graphics", "scoop.graphics.svg", "scoop.graphics.text",
+    "scoop.http", "scoop.http.asyncio", "scoop.http.client", "scoop.http.server",
+    "scoop.icons.lucide", "scoop.idna", "scoop.json", "scoop.log", "scoop.log.console",
+    "scoop.math", "scoop.os.ios", "scoop.os.nix", "scoop.platform", "scoop.readline",
+    "scoop.regex", "scoop.std", "scoop.surface", "scoop.terminal", "scoop.terminal.asyncio",
+    "scoop.test", "scoop.text.backend", "scoop.tls", "scoop.tls.asyncio", "scoop.ui", "scoop.ui.component",
+    "scoop.ui.style", "scoop.ui.style.fluent", "scoop.ui.style.liquidglass",
+    "scoop.ui.style.macos", "scoop.ui.style.material", "scoop.ui.style.shadcn", "scoop.url",
+    "scoop.window", "scoop.window.asyncio",
+]
+
 [targets.aarch64-apple-darwin]
 cpu = "generic"
-minimum_os = "27.0.1"
+minimum_os = "15.0"
 sdk = "27.0"
 build_system = "macOS 27.0.1"
 
 [targets.x86_64-apple-darwin]
 cpu = "x86-64"
-minimum_os = "27.0.1"
+minimum_os = "15.0"
 sdk = "27.0"
 build_system = "macOS 27.0.1 (Rosetta on Apple Silicon)"
+
+[targets.aarch64-apple-ios]
+cpu = "generic"
+minimum_os = "17.0"
+sdk = "27.2"
+build_system = "macOS with Xcode"
+
+[targets.aarch64-apple-ios-sim]
+cpu = "generic"
+minimum_os = "17.0"
+sdk = "27.2"
+build_system = "macOS with Xcode"
 
 [targets.x86_64-unknown-linux-gnu]
 cpu = "x86-64"
 minimum_libc = "2.43"
 minimum_gtk = "4.18"
 minimum_libadwaita = "1.4"
+build_system = "Ubuntu 26.04.1"
+
+[targets.aarch64-unknown-linux-gnu]
+cpu = "generic"
+minimum_libc = "2.43"
+minimum_gtk = "4.18"
+minimum_libadwaita = "1.4"
+build_system = "Ubuntu 26.04.1"
+
+[targets.aarch64-unknown-linux-ohos]
+cpu = "generic"
+minimum_os = "HarmonyOS API 26"
+build_system = "macOS, Linux or Windows with Scoop LLVM and OHOS native resources"
+
+[targets.aarch64-unknown-linux-musl]
+cpu = "generic"
+minimum_libc = "1.2.5"
 build_system = "Ubuntu 26.04.1"
 
 [targets.x86_64-unknown-linux-musl]

@@ -23,11 +23,13 @@ fn target_sysroot_headers_precede_local_headers_and_track_only_selected_inputs()
         prepare_native_objects(
             &manifest,
             target().lir_target(),
+            target().apple_minimum_os(),
             || Ok(target()),
             OptimizationMode::Release,
             &sysroot,
             &cache,
             scoop_protocol::CompilationPurpose::Production,
+            std::num::NonZeroUsize::new(1).unwrap(),
         )
         .unwrap()
     };

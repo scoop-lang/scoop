@@ -18,11 +18,12 @@ enum KnownValue {
 /// Propagate already evaluated constants along straight CFG chains before
 /// assigning roots and sites. Joins and backedges begin with unknown facts.
 pub(super) fn fold_constant_branches(function: &mut lir::Function) {
-    if !function
-        .blocks
-        .values()
-        .any(|block| matches!(block.terminator, lir::Terminator::CondBr { .. }))
-    {
+    if !function.blocks.values().any(|block| {
+        matches!(
+            block.terminator,
+            lir::Terminator::CondBr { .. } | lir::Terminator::Switch { .. }
+        )
+    }) {
         return;
     }
     let mut address_taken = HashSet::new();
@@ -34,16 +35,16 @@ pub(super) fn fold_constant_branches(function: &mut lir::Function) {
         if let lir::Instruction::LocalAddress { local, .. } = instruction {
             address_taken.insert(*local);
         }
-        for value in instruction_uses(instruction, function) {
+        visit_instruction_uses(instruction, &function.call_targets, |value| {
             if let lir::Value::CArgumentStorage(storage) = value {
                 address_taken.insert(storage.local());
             }
-        }
+        });
     }
     let mut incoming = vec![0usize; function.blocks.len()];
     incoming[arena_index(function.entry)] = 1;
     for block in function.blocks.values() {
-        for successor in block_successors(block) {
+        for successor in block.terminator.successors() {
             incoming[arena_index(successor)] += 1;
         }
     }
@@ -65,23 +66,45 @@ pub(super) fn fold_constant_branches(function: &mut lir::Function) {
             for instruction in &block.instructions {
                 constants.apply(instruction, &function.locals, &address_taken);
             }
-            if let lir::Terminator::CondBr {
-                cond,
-                then_block,
-                else_block,
-            } = block.terminator
-                && let Some(value) = boolean_value(cond, &constants.values)
-            {
-                block.terminator = lir::Terminator::Br(if value { then_block } else { else_block });
+            let target = match &block.terminator {
+                lir::Terminator::CondBr {
+                    cond,
+                    then_block,
+                    else_block,
+                    ..
+                } => boolean_value(*cond, &constants.values)
+                    .map(|yes| if yes { *then_block } else { *else_block }),
+                lir::Terminator::Switch {
+                    value,
+                    cases,
+                    otherwise,
+                } => {
+                    let bits = match known_value(*value, &constants.values) {
+                        Some(KnownValue::Scalar(lir::Value::IntegerConst(i))) => Some(i.raw_bits()),
+                        Some(KnownValue::Scalar(lir::Value::MachineScalar(
+                            lir::MachineScalarValue::EnumTag(tag),
+                        ))) => Some(u64::from(tag)),
+                        _ => None,
+                    };
+                    bits.map(|bits| {
+                        cases
+                            .iter()
+                            .find(|(key, _)| *key == bits)
+                            .map_or(*otherwise, |(_, id)| *id)
+                    })
+                }
+                _ => None,
+            };
+            if let Some(target) = target {
+                block.terminator = lir::Terminator::Br(target);
             }
-            let successors = block_successors(block);
-            let [next] = successors.as_slice() else {
+            let lir::Terminator::Br(next) = block.terminator else {
                 break;
             };
-            if incoming[arena_index(*next)] != 1 {
+            if incoming[arena_index(next)] != 1 {
                 break;
             }
-            id = *next;
+            id = next;
         }
     }
 }
@@ -121,10 +144,7 @@ impl BlockConstants {
             _ => None,
         };
         let mut clobber_addresses = instruction.safepoint().is_some()
-            || matches!(
-                instruction,
-                lir::Instruction::Call { .. } | lir::Instruction::Invoke { .. }
-            );
+            || matches!(instruction, lir::Instruction::Call { .. });
         match instruction {
             lir::Instruction::RawStore {
                 pointer,
@@ -170,9 +190,7 @@ impl BlockConstants {
             }
         }
         // Calls and unboxing can also write a local result slot.
-        for definition in instruction_defs(instruction) {
-            self.forget(definition);
-        }
+        visit_instruction_defs(instruction, |definition| self.forget(definition));
         if let Some((definition, value)) = result {
             self.values.insert(definition, value);
         }

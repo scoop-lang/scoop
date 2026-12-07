@@ -25,17 +25,25 @@ public fun includeDir(
 ): EmbeddedDir
 
 /** One immutable file with its logical path relative to the included directory. */
-public struct EmbeddedFile(val path: String, val bytes: Array<Byte>)
+public struct EmbeddedFile(
+    /** Logical path relative to the included directory. */
+    val path: String,
+    /** Immutable file contents embedded in the program. */
+    val bytes: Array<Byte>
+)
 
 /**
  * An immutable file table. Lookup returns the first exact path match, or None.
  * Lookup does not expand globs, normalize paths, or access the file system.
  */
-public struct EmbeddedDir(val files: Array<EmbeddedFile>) {
+public struct EmbeddedDir(
+    /** Embedded files in relative-path order. */
+    val files: Array<EmbeddedFile>
+) {
+    /** Returns the embedded file contents for an exact relative path, or None when absent. */
     public operator fun get(path: String): Array<Byte>? {
         for (file in files) {
-            if (file.path == path)
-                return Some(file.bytes)
+            if (file.path == path) return Some(file.bytes)
         }
         return None
     }

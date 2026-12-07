@@ -65,8 +65,10 @@ exec "$scoop_debug_root/libexec/lldb/bin/{name}"{command}
 '''
 
 
-def stage(root, llvm, debugger, python, host, license_file=None, *, windows_compiler=None):
-    paths = python_paths(python)
+def stage(
+    root, llvm, debugger, python, host, license_file=None, *, windows_compiler=None, paths=None
+):
+    paths = paths or python_paths(python)
     version = paths["version"]
     license_file = python_license(paths, license_file)
     host_system = host_definition(host)["system"]

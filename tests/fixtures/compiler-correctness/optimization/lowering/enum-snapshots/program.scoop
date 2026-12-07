@@ -1,0 +1,67 @@
+var guards = 0
+fun accept(): Boolean { guards += 1; return false }
+fun repeated(v: String?): String {
+    return when (v) {
+        case Some(val first) -> {
+            gcCollect()
+            when (v) {
+                case Some(_) if (accept()) -> first
+                case Some(val second) -> second
+                else -> "wrong inner tag"
+            }
+        }
+        else -> "empty"
+    }
+}
+var order = 0
+fun mark(digit: Int, answer: Boolean): Boolean { order = order * 10 + digit; return answer }
+fun ordered(v: String?, first: Boolean): Int = when (v) {
+    case Some(_) if (mark(1, first)) -> 1
+    case Some(_) if (mark(2, true)) -> 2
+    case Some(_) -> 3
+    else -> 4
+}
+fun constructed(x: String): String {
+    val v = Some(x)
+    return when (v) { case Some(val item) -> item; else -> "wrong constructor tag" }
+}
+class Source(val payload: String) {
+    var reads = 0
+    val value: String? get() {
+        reads += 1
+        return if (reads == 1) Some(payload) else None
+    }
+}
+fun independent(source: Source): String {
+    return when (source.value) {
+        case Some(_) -> when (source.value) { case Some(val x) -> x; else -> "changed" }
+        else -> "empty"
+    }
+}
+enum Tagged { A(String, Long), B(String, Long), Empty }
+fun touch(fail: Boolean) { gcCollect(); if (fail) throw IllegalStateException() }
+fun rechecked(v: Tagged, fail: Boolean): String = when (v) {
+    case A(val before, _) -> {
+        try {
+            touch(fail)
+            when (v) { case A(val after, _) -> after; else -> "wrong normal tag" }
+        } catch (_: IllegalStateException) {
+            when (v) { case A(_, _) -> before; else -> "wrong unwind tag" }
+        }
+    }
+    else -> "other"
+}
+fun main(args: Array<String>) {
+    val text = f"enum-${args.size}"
+    val source = Source(text)
+    if (repeated(Some(text)) != text || guards != 1 || repeated(None) != "empty" || guards != 1)
+        throw IllegalStateException()
+    if (ordered(Some(text), true) != 1 || order != 1) throw IllegalStateException()
+    order = 0
+    if (ordered(Some(text), false) != 2 || order != 12) throw IllegalStateException()
+    if (ordered(None, true) != 4 || order != 12) throw IllegalStateException()
+    if (constructed(text) != text || independent(source) != "changed" || source.reads != 2)
+        throw IllegalStateException()
+    if (rechecked(Tagged.A(text, 9L), false) != text || rechecked(Tagged.A(text, 7L), true) != text || rechecked(Tagged.B(text, 7L), false) != "other") throw IllegalStateException()
+    println("enum snapshots")
+}

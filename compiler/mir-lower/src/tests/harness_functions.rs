@@ -43,6 +43,7 @@ impl Harness {
         let type_params = type_params.into_iter().map(type_param).collect();
         let id = self.functions.alloc(hir::Function {
             signature: hir::CallableSignature {
+                inline_hint: false,
                 context_parameters: Vec::new(),
                 release_callability: Default::default(),
                 name: name.to_string(),
@@ -142,6 +143,7 @@ impl Harness {
         let resume_value = resume_locals.alloc(local("value", t));
         let continuation_resume = self.functions.alloc(hir::Function {
             signature: hir::CallableSignature {
+                inline_hint: false,
                 context_parameters: Vec::new(),
                 release_callability: Default::default(),
                 name: "Continuation.resume".to_string(),
@@ -172,6 +174,7 @@ impl Harness {
         let failure = failure_locals.alloc(local("exception", throwable_ty));
         let continuation_resume_with_exception = self.functions.alloc(hir::Function {
             signature: hir::CallableSignature {
+                inline_hint: false,
                 context_parameters: Vec::new(),
                 release_callability: Default::default(),
                 name: "Continuation.resumeWithException".to_string(),
@@ -251,6 +254,7 @@ impl Harness {
         let run_receiver = run_locals.alloc(local("this", suspend_task_ty));
         let suspend_task_run = self.functions.alloc(hir::Function {
             signature: hir::CallableSignature {
+                inline_hint: false,
                 context_parameters: Vec::new(),
                 release_callability: Default::default(),
                 name: "SuspendTask.run".to_string(),
@@ -293,6 +297,7 @@ impl Harness {
         let register_receiver = register_locals.alloc(local("this", suspend_registration_ty));
         let suspend_registration_register = self.functions.alloc(hir::Function {
             signature: hir::CallableSignature {
+                inline_hint: false,
                 context_parameters: Vec::new(),
                 release_callability: Default::default(),
                 name: "SuspendRegistration.register".to_string(),
@@ -333,6 +338,7 @@ impl Harness {
         }
         let start_coroutine = self.functions.alloc(hir::Function {
             signature: hir::CallableSignature {
+                inline_hint: false,
                 context_parameters: Vec::new(),
                 release_callability: Default::default(),
                 name: "startCoroutineExecution".to_string(),
@@ -353,6 +359,7 @@ impl Harness {
         });
         let suspend_coroutine = self.functions.alloc(hir::Function {
             signature: hir::CallableSignature {
+                inline_hint: false,
                 context_parameters: Vec::new(),
                 release_callability: Default::default(),
                 name: "suspendCoroutine".to_string(),

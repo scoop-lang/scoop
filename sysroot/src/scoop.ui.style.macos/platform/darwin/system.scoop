@@ -3,7 +3,11 @@ package scoop.ui.style.macos
 import scoop.graphics.Color
 import scoop.ui.style.*
 
-/** Reads the current AppKit semantic colors in the requested appearance, on the main thread. */
+/**
+ * Reads the current AppKit semantic colors in the requested appearance, on the main thread.
+ *
+ * @throws IllegalStateException If the operation is requested in a state that does not permit it.
+ */
 public fun macosSystemPalette(mode: ThemeMode = ThemeMode.Light): ThemePalette {
     @Unsafe
     {
@@ -39,12 +43,12 @@ public fun macosSystemPalette(mode: ThemeMode = ThemeMode.Light): ThemePalette {
             ),
             SidebarPalette(background, primary, selection, border, ring),
             values.disabled.color(),
-            values.shadow.color().withAlpha(
-                if (mode == ThemeMode.Dark)
-                    0.4
-                else
-                    0.1
-            )
+            values
+                .shadow
+                .color()
+                .withAlpha(
+                    if (mode == ThemeMode.Dark) 0.4 else 0.1
+                )
         )
     }
 }
@@ -84,5 +88,6 @@ private struct SystemColors(
     val shadow: SystemColor
 )
 
+/** Reads one native appearance palette so every role in the returned theme uses the same light or dark appearance. */
 @Extern(name = "scoop_ui_macos_system_colors")
 private fun systemColors(dark: Boolean): SystemColors

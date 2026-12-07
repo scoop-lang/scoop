@@ -10,7 +10,12 @@ public class SecretKey private constructor(private var handle: ULong) : Closeabl
     /**
      * The key length in bytes; access after close fails.
      */
-    public val size: Long get() { @Unsafe { return bytesSize(nativeHandle()) } }
+    public val size: Long
+        get() {
+            @Unsafe {
+                return bytesSize(nativeHandle())
+            }
+        }
 
     /**
      * Imports key material into independently owned native storage.
@@ -21,9 +26,16 @@ public class SecretKey private constructor(private var handle: ULong) : Closeabl
          */
         public fun fromBytes(data: List<Byte>): SecretKey {
             val bytes = data.toArray()
-            @Unsafe { return bytes.withDataPointer { pointer, count ->
-                @Unsafe { return@withDataPointer SecretKey(cryptoValue(secretImport(pointer, count), "import secret key")) }
-            } }
+            @Unsafe {
+                return bytes
+                    .withDataPointer { pointer, count ->
+                        @Unsafe {
+                            return@withDataPointer SecretKey(
+                                cryptoValue(secretImport(pointer, count), "import secret key")
+                            )
+                        }
+                    }
+            }
         }
     }
 
@@ -36,7 +48,11 @@ public class SecretKey private constructor(private var handle: ULong) : Closeabl
      * Returns a managed copy of the key material. Closing the key does not erase this separate
      * copy.
      */
-    public fun exportBytes(): Array<Byte> { @Unsafe { return cryptoBytes(secretExport(nativeHandle()), "export secret key") } }
+    public fun exportBytes(): Array<Byte> {
+        @Unsafe {
+            return cryptoBytes(secretExport(nativeHandle()), "export secret key")
+        }
+    }
 
     /**
      * Releases native key storage; repeated closes are harmless.
@@ -44,32 +60,66 @@ public class SecretKey private constructor(private var handle: ULong) : Closeabl
     public override fun close() {
         val owned = handle
         handle = 0UL
-        if (owned != 0UL) @Unsafe { bytesFree(owned) }
+        if (owned != 0UL)
+            @Unsafe {
+                bytesFree(owned)
+            }
     }
 }
 
 /**
  * Computes HMAC with SHA-256, SHA-384, or SHA-512. Other digest selections are rejected.
+ *
+ * @throws IllegalArgumentException If algorithm is not SHA-256, SHA-384, or SHA-512.
  */
 public fun hmac(algorithm: DigestAlgorithm, key: SecretKey, data: List<Byte>): Array<Byte> {
-    if (algorithm != DigestAlgorithm.Sha256 && algorithm != DigestAlgorithm.Sha384 && algorithm != DigestAlgorithm.Sha512)
+    if (algorithm !=
+        DigestAlgorithm.Sha256 &&
+        algorithm !=
+        DigestAlgorithm.Sha384 &&
+        algorithm !=
+        DigestAlgorithm.Sha512
+    )
         throw IllegalArgumentException(Some("HMAC requires SHA-256, SHA-384, or SHA-512"))
     val handle = key.nativeHandle()
     val bytes = data.toArray()
-    @Unsafe { return bytes.withDataPointer { pointer, count ->
-        @Unsafe { return@withDataPointer cryptoBytes(nativeHmac(digestCode(algorithm), handle, pointer, count), "HMAC") }
-    } }
+    @Unsafe {
+        return bytes
+            .withDataPointer { pointer, count ->
+                @Unsafe {
+                    return@withDataPointer cryptoBytes(
+                        nativeHmac(digestCode(algorithm), handle, pointer, count),
+                        "HMAC"
+                    )
+                }
+            }
+    }
 }
 
 /**
  * Computes the expected MAC and compares equal-length bytes using the native constant-time
  * comparison. A length mismatch returns false.
  */
-public fun verifyHmac(algorithm: DigestAlgorithm, key: SecretKey, data: List<Byte>, expected: List<Byte>): Boolean {
+public fun verifyHmac(
+    algorithm: DigestAlgorithm,
+    key: SecretKey,
+    data: List<Byte>,
+    expected: List<Byte>
+): Boolean {
     val actual = hmac(algorithm, key, data)
     val other = expected.toArray()
     if (actual.size != other.size) return false
-    @Unsafe { return actual.withDataPointer { left, count ->
-        @Unsafe { return@withDataPointer other.withDataPointer { right, _ -> @Unsafe { return@withDataPointer nativeEqual(left, right, count) == 1 } } }
-    } }
+    @Unsafe {
+        return actual
+            .withDataPointer { left, count ->
+                @Unsafe {
+                    return@withDataPointer other
+                        .withDataPointer { right, _ ->
+                            @Unsafe {
+                                return@withDataPointer nativeEqual(left, right, count) == 1
+                            }
+                        }
+                }
+            }
+    }
 }

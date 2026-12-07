@@ -5,7 +5,7 @@
 DemoPanel 实现 SurfaceContent，拥有字体、Path、文本布局和编辑缓存，通过 attach 交给 SurfaceWindow。最外层只需 host.use；原生关闭或异常退出都会关闭内容根。构造内容过程中取得的资源在创建失败时立即回滚，成功后由 DemoPanel.close 统一释放。
 
 ```sh
-scoop run sysroot/src/scoop.surface/examples/basics --release --sysroot /path/to/sysroot
+scoop run sysroot/src/scoop.surface --example basics --release --sysroot /path/to/sysroot
 ```
 
 窗口展示旋转星形 Path、命中与绘制共用的变换、hover 颜色 tween、拖动结束后的 spring，以及文本区域的段落布局、IME 批次和候选窗矩形。拖动使用窗口坐标计算位移，区域本身可继续旋转；按下路径由 Surface 持续保留。

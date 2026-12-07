@@ -1,0 +1,57 @@
+schema = 1
+name = "field-readers"
+inputs = ["provider", "consumer", "inspect.py"]
+tools = ["scoop", "python"]
+tags = ["optimization", "inlining", "gc", "compiler-correctness"]
+variants = [
+  { name = "release", vars = { source_profile = "release" } },
+  { name = "debug-provider", vars = { source_profile = "debug" } },
+]
+
+[[steps]]
+name = "prepare"
+files = [
+  { copy = { from = "${fixture}/provider", to = "${work}/provider" } },
+  { copy = { from = "${fixture}/consumer", to = "${work}/consumer" } },
+]
+
+[[steps]]
+name = "provider"
+argv = ["${scoop}", "build", {each = "${link_args}"}, "${work}/provider", "--profile", "${source_profile}", "--sysroot", "${sysroot}", "--cache-dir", "${cache}", "--target-dir", "${work}/target-provider", "-o", "${work}/reader.slib", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "consumer"
+argv = ["${scoop}", "--enable-gc-stress", "build", {each = "${link_args}"}, "${work}/consumer", "--release", "--sysroot", "${sysroot}", "--cache-dir", "${cache}", "--target-dir", "${work}/target", "--emit", "all", "--dump-dir", "${work}/dump", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "inspect"
+argv = ["${python}", "${fixture}/inspect.py", "${work}/dump/${consumer.result.root.identity}/mir.txt"]
+exit = 0
+stdout = ""
+stderr = ""
+
+[[steps]]
+name = "moving"
+argv = ["${consumer.result.output}"]
+env = {SCOOP_GC_STRESS_MOVE = "1"}
+exit = 0
+stdout = "field readers\n"
+stderr = ""
+
+[[steps]]
+name = "minor"
+argv = ["${consumer.result.output}"]
+env = {SCOOP_GC_STRESS_MINOR = "1"}
+exit = 0
+stdout = "field readers\n"
+stderr = ""

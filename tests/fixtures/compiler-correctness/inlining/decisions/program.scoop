@@ -33,7 +33,7 @@ fun calculate(value: Int, checked: Boolean): Int {
 fun constantPath(value: Int): Int = calculate(value, false)
 fun unknownPath(value: Int, checked: Boolean): Int = calculate(value, checked)
 
-fun even(value: Int): Boolean {
+inline fun even(value: Int): Boolean {
     if (value == 0) { return true }
     return odd(value - 1)
 }

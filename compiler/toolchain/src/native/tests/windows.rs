@@ -64,7 +64,7 @@ kind = "library"
 cxx = true
 include = ["include"]
 c_flags = ["{macro_flag}", "EXTRA=5", "{warnings}"]
-cxx_flags = ["{warnings}"]
+cxx_flags = ["{warnings}", "-frtti"]
 [[native.sources]]
 path = "answer.c"
 [[native.sources]]
@@ -127,7 +127,7 @@ path = "wrapper.cpp"
                 false,
             )
         } else {
-            native.command(NativeSourceLanguage::Cxx).unwrap()
+            native.command(NativeSourceLanguage::Cxx, false).unwrap()
         };
         if index < 2 {
             provider_command
@@ -157,7 +157,7 @@ path = "wrapper.cpp"
         )
         .unwrap();
         let mut link = if index < 2 {
-            native.command(NativeSourceLanguage::Cxx).unwrap()
+            native.command(NativeSourceLanguage::Cxx, false).unwrap()
         } else {
             std::process::Command::new(
                 if index == 2 { &msvcrt } else { &ucrt }.with_file_name("clang++.exe"),

@@ -23,6 +23,7 @@ impl Lowerer {
         if !self.is_subtype(value.ty, throwable) {
             let found = self.type_name(value.ty);
             self.error(
+                scoop_source::DiagnosticCode::E0808,
                 expr.span(),
                 format!("cannot throw value of type {found}: not a subtype of Throwable"),
             );
@@ -57,6 +58,7 @@ impl Lowerer {
             };
             let local =
                 self.alloc_declared_local(catch.name.text.clone(), ty, false, catch.name.span);
+            self.record_local_write_site(local, catch.name.span, catch.name.span);
             let body = self.with_catch_scope(&catch.name, local, |this| {
                 this.with_smart_casts(catch_facts.clone(), |this| this.lower_block(&catch.body))
             });
@@ -106,6 +108,7 @@ impl Lowerer {
             covered.push(ty);
             let local =
                 self.alloc_declared_local(catch.name.text.clone(), ty, false, catch.name.span);
+            self.record_local_write_site(local, catch.name.span, catch.name.span);
             resolved.push((catch, ty, local));
         }
 

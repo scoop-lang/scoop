@@ -1,0 +1,110 @@
+package scoop.audio
+
+import scoop.compiler.includeBytes
+import scoop.test.*
+
+internal val musicWav = includeBytes("data/music.wav")
+
+internal val shotWav = includeBytes("data/shot.wav")
+
+internal val blastWav = includeBytes("data/blast.wav")
+
+// Pull the same mix that the device callback requests, in specified buffer sizes.
+@Extern(name = "scoop_audio_mix")
+private fun renderFrames(mixer: Ptr<Unit>, samples: Ptr<Float>, frames: UInt): Int
+
+internal fun mixed(output: AudioOutput, frames: Int): MutableArray<Float> {
+    val result = MutableArray<Float>(frames.toLong() * 2L) { _ -> -0.75f }
+    val mixer = output.mixer()
+    @Unsafe {
+        result
+            .withDataPointer { buffer, _ ->
+                @Unsafe {
+                    assertEquals(0, renderFrames(mixer, buffer, frames.toUInt()))
+                }
+            }
+    }
+    return result
+}
+
+internal fun expectMix(output: AudioOutput, expected: List<Int>) {
+    val samples = mixed(output, expected.size.toInt())
+    for (i in 0L..<expected.size) {
+        val value = expected[i].toFloat() / 32768.0f
+        assertEquals(value, samples[2L * i])
+        assertEquals(value, samples[2L * i + 1L])
+    }
+}
+
+@Test
+private class MixingTest {
+    @Test
+    fun `idle buffers are silent and stereo WAV preserves independent signed channels`() {
+        AudioOutput()
+            .use { output ->
+                expectMix(output, [0, 0])
+                output.loadWav(includeBytes("data/stereo.wav")).play(volume = 0.5)
+                val samples = mixed(output, 3)
+                val expected = [0.125f, -0.0625f, -0.25f, 0.125f, 0.0f, 0.0f]
+                for (index in 0L..<expected.size)
+                    assertEquals(expected[index], samples[index])
+                expectMix(output, [0])
+            }
+    }
+
+    @Test
+    fun `both shots and both blasts overlap music repeated by the producer`() {
+        AudioOutput()
+            .use { output ->
+                val shot = output.loadWav(shotWav)
+                val blast = output.loadWav(blastWav)
+                val music = output.openStream(5)
+                val phrase = stereoPcm([100, 200, 300, 400, 500])
+                assertEquals(5L, music.tryWrite(phrase))
+                expectMix(output, [100, 200])
+                val firstShot = shot.play(volume = 0.25)
+                shot.play(volume = 0.25)
+                expectMix(output, [700])
+                blast.play(volume = 0.125)
+                blast.play(volume = 0.125)
+                expectMix(output, [1200])
+                firstShot.stop()
+                assertEquals(2L, music.tryWrite(phrase, 0L, 2L))
+                expectMix(output, [800, 450, 200])
+                music.drain()
+                expectMix(output, [0, 0])
+                assertEquals(3L, music.tryWrite(phrase, 2L))
+                assertEquals(1L, music.tryWrite(phrase, 0L, 1L))
+                expectMix(output, [300, 400, 500, 100])
+            }
+    }
+
+    @Test
+    fun `mono 44.1 kHz converts to stereo and plays for ten milliseconds at 48 kHz`() {
+        AudioOutput()
+            .use { output ->
+                output.loadWav(includeBytes("data/mono44100.wav")).play()
+                val samples = mixed(output, 512)
+                for (i in 0L..<512L)
+                    assertEquals(samples[2L * i], samples[2L * i + 1L])
+                for (i in 40L..<478L)
+                    assertTrue(samples[2L * i] > 0.24f && samples[2L * i] < 0.26f)
+                for (i in 481L..<512L)
+                    assertEquals(0.0f, samples[2L * i])
+            }
+    }
+
+    @Test
+    fun `loaded samples survive input mutation and zero gain contributes silence`() {
+        AudioOutput()
+            .use { output ->
+                val bytes = musicWav.toMutableArray()
+                val clip = output.loadWav(bytes)
+                for (i in 0L..<bytes.size)
+                    bytes[i] = 0.toByte()
+                clip.play(volume = 0.0)
+                clip.play()
+                expectMix(output, [200, 400, 600, 800, 1000, 0, 0])
+            }
+    }
+}

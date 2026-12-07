@@ -18,11 +18,12 @@ pub(super) struct MachineProduct {
 
 pub(super) fn lower_machine(
     hir: current_hir::CurrentConeHirArtifacts,
-    request: &ValidatedSingleConeBuildRequest<'_>,
+    request: ValidatedSingleConeBuildRequest<'_>,
     cone: scoop_slib::ConeRecord,
     temporary_parent: &Path,
     dump: &mut Vec<EmittedStageDump>,
     stop_after: Option<StageDumpKind>,
+    work: &mut native::Work,
 ) -> Result<ControlFlow<(), MachineProduct>, CurrentConeProductionFailure> {
     let dependencies = request
         .dependencies()
@@ -36,6 +37,7 @@ pub(super) fn lower_machine(
         dependencies,
         dump,
         stop_after,
+        work,
     )
 }
 

@@ -21,6 +21,16 @@ public class Worker public constructor() : Transform {
 }
 public fun <T> retained(value: T): T {
     try { gcCollect(); return value }
-    catch (error: IllegalStateException) { return value }
+    catch (_: IllegalStateException) { return value }
 }
 public fun wrapped(value: Hfa4): Hfa4 { gcCollect(); @Unsafe { return safe(value) } }
+
+@NoGC @Extern(lib = "fixture_direct_c", name = "m34_scoop_hfa", abi = "scoop")
+public fun scoopHfa(value: Wrap<Hfa4>): Wrap<Hfa4>
+@NoGC @Extern(lib = "fixture_direct_c", name = "m34_scoop_copies", abi = "scoop")
+public fun scoopCopies(first: Big, second: Big): Big
+
+@GCLeaf @Extern(lib = "fixture_direct_c", name = "m34_invoke_nested")
+public fun invokeNested(callback: FunPtr<(Wrap<Hfa4>) -> Wrap<Hfa4>>, value: Wrap<Hfa4>): Wrap<Hfa4>
+@GCLeaf @Extern(lib = "fixture_direct_c", name = "m34_capture_hfa", captureErrno = true)
+public fun captureHfa(value: Hfa4): (Hfa4, Int)

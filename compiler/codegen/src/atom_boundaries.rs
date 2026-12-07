@@ -43,19 +43,21 @@ pub(crate) fn emit_global_atom_boundaries_v1<'ctx>(
             std::collections::btree_map::Entry::Occupied(entry)
                 if *entry.get() == materialization.owner => {}
             std::collections::btree_map::Entry::Occupied(_) => {
-                return Err(CodegenError(format!(
+                return Err(CodegenError::internal(format!(
                     "strong atom {} has multiple LLVM global owners",
                     materialization.atom
-                )));
+                ))
+                .with_code(scoop_source::DiagnosticCode::ICE2302));
             }
         }
     }
 
     for (atom, owner) in atoms {
         let boundary = surface.atom_boundary(atom).ok_or_else(|| {
-            CodegenError(format!(
+            CodegenError::internal(format!(
                 "LLVM global materializes unplanned strong atom {atom}"
             ))
+            .with_code(scoop_source::DiagnosticCode::ICE2302)
         })?;
         emit_boundary_pair(llvm, boundary, owner)?;
     }
@@ -93,8 +95,10 @@ fn add_external_alias(
 ) -> Result<(), CodegenError> {
     let symbol = request.symbol();
     let name = symbol.as_str();
-    let c_name = CString::new(name)
-        .map_err(|_| CodegenError("strong atom boundary contains NUL".to_string()))?;
+    let c_name = CString::new(name).map_err(|cause| {
+        CodegenError::internal_cause("strong atom boundary contains NUL".to_string(), cause)
+            .with_code(scoop_source::DiagnosticCode::ICE2302)
+    })?;
     let alias = unsafe {
         LLVMAddAlias2(
             llvm.as_mut_ptr(),
@@ -127,9 +131,10 @@ pub(crate) fn materialize_global_linkages_v1(
     let normalization = target.contract().native_symbol_normalization();
     let mut names = Vec::new();
     for definition in definitions {
-        let plan = surface
-            .plan(*definition)
-            .ok_or_else(|| CodegenError(format!("missing atom definition {definition}")))?;
+        let plan = surface.plan(*definition).ok_or_else(|| {
+            CodegenError::internal(format!("missing atom definition {definition}"))
+                .with_code(scoop_source::DiagnosticCode::ICE2302)
+        })?;
         if plan.primary_symbol().linkage() != scoop_lir::LinkageClass::OdrWeak {
             continue;
         }

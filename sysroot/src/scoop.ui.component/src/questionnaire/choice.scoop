@@ -4,6 +4,7 @@ import scoop.graphics.*
 import scoop.graphics.text.*
 import scoop.ui.*
 import scoop.ui.style.*
+import scoop.window.accessibility.*
 
 internal fun questionnaireChoice(
     input: QuestionnaireProps,
@@ -119,7 +120,61 @@ internal fun questionnaireChoice(
                 Some({ owner.select(question.key, member.key) }),
                 input.enabled && !input.busy && member.enabled,
                 focus,
-                input.fonts
+                input.fonts,
+                semantics =
+                    ComponentSemantics(
+                        name = Some(title),
+                        description =
+                            if (description == "")
+                                None
+                            else
+                                Some(description)
+                    ),
+                semanticRole =
+                    Some(
+                        if (question.kind == QuestionKind.Multiple)
+                            SemanticRole.Checkbox
+                        else
+                            SemanticRole.RadioButton
+                    ),
+                semanticState =
+                    Some(
+                        SemanticProperties(
+                            name = Some(title),
+                            description =
+                                if (description == "")
+                                    None
+                                else
+                                    Some(description),
+                            enabled =
+                                input.enabled && !input.busy && question.enabled && member.enabled,
+                            checked =
+                                Some(
+                                    if (member.selected)
+                                        SemanticChecked.On
+                                    else
+                                        SemanticChecked.Off
+                                ),
+                            required = question.required,
+                            invalid = invalid,
+                            error =
+                                when (input.state.issue(question.key)) {
+                                    case Some(val issue) -> Some(input.strings.issue(issue))
+                                    case None -> None
+                                }
+                        )
+                    ),
+                semanticActions =
+                    Some(
+                        if (question.kind == QuestionKind.Multiple)
+                            SemanticActions(
+                                toggle = Some { owner.selectSemantically(question, member.key) }
+                            )
+                        else
+                            SemanticActions(
+                                invoke = Some { owner.selectSemantically(question, member.key) }
+                            )
+                    )
             )
         )
     )
@@ -136,7 +191,8 @@ internal class QuestionnaireIndicatorProps(
 internal class QuestionnaireIndicator(
     private val props: Props<QuestionnaireIndicatorProps>,
     scope: ComponentScope
-): Element<Unit>(scope) {
+) : Element<Unit>(scope) {
+    private val ink = MarkerPaint()
     private val painters = scope.resource { ThemePainterCache() }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
         Unit
@@ -149,25 +205,23 @@ internal class QuestionnaireIndicator(
         val bounds = Rect(0.0, 0.0, context.size.width, context.size.height)
         val painter = painters.get(input.theme)
         if (input.multiple) {
-            val visual =
-                CheckboxVisual(
-                    if (input.selected)
-                        CheckMark.On
-                    else
-                        CheckMark.Off
-                )
-            val geometry =
-                input.theme.checkboxGeometry(
-                    bounds,
-                    visual,
-                    checkboxOptions(),
-                    context.layoutDirection
-                )
-            context.draw { paint -> painter.drawCheckbox(paint.canvas, geometry, visual) }
+            val visual = CheckboxVisual(
+                if (input.selected) CheckMark.On else CheckMark.Off
+            )
+            ink
+                .scene(context, input, input.theme, bounds, MarkerVisual.Check(visual)) {
+                    direction
+                    ->
+                    val options = checkboxOptions()
+                    painter
+                        .checkboxDrawing(input.theme, bounds, visual, { _ -> options }, direction)
+                }
         } else {
             val visual = RadioVisual(input.selected)
-            val geometry = input.theme.radioGeometry(bounds, visual, radioOptions())
-            context.draw { paint -> painter.drawRadio(paint.canvas, geometry, visual) }
+            ink
+                .scene(context, input, input.theme, bounds, MarkerVisual.Radio(visual)) { _ ->
+                    painter.radioDrawing(input.theme, bounds, visual, radioOptions())
+                }
         }
     }
 }

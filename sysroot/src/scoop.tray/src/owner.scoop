@@ -32,48 +32,42 @@ internal class TrayOwner(
     fun initialize(options: TrayOptions) {
         @Unsafe
         {
-            resource =
-                Some(
-                    application.registerNativeResource {
-                        close(TrayMenuCancelReason.ApplicationExit)
-                    }
-                )
+            resource = Some(
+                application.registerNativeResource { close(TrayMenuCancelReason.ApplicationExit) }
+            )
             try {
-                val bridge =
-                    foreignCallback<(Ptr<Unit>, Ptr<Unit>) -> Int>(
-                        {
-                            event: Ptr<Unit> -> try {
-                                @Unsafe
-                                {
-                                    val copy = nativeTrayEventData(event)
-                                    resource!!.postControl { receive(copy) }
-                                }
-                                1
-                            } catch (error: Throwable) {
-                                resource!!.postControl { throw error }
-                                0
+                val bridge = foreignCallback<(Ptr<Unit>, Ptr<Unit>) -> Int>(
+                    { event: Ptr<Unit> ->
+                        try {
+                            @Unsafe
+                            {
+                                val copy = nativeTrayEventData(event)
+                                resource!!.postControl { receive(copy) }
                             }
-                        },
-                        0,
-                        ForeignCallbackMode.Reusable
-                    )
+                            1
+                        } catch (error: Throwable) {
+                            resource!!.postControl { throw error }
+                            0
+                        }
+                    },
+                    0,
+                    ForeignCallbackMode.Reusable
+                )
                 callback = Some(bridge)
                 val native = nativeTrayCreate(bridge.function, bridge.context, id.value)
                 checkTrayStatus(native.error, "create tray icon")
-                pointer =
-                    Some(
-                        native.pointer ?:
-                            throw WindowException("create tray icon", WindowErrorKind.NativeFailure)
-                    )
+                pointer = Some(
+                    native.pointer ?:
+                        throw WindowException("create tray icon", WindowErrorKind.NativeFailure)
+                )
                 setImage(options.image)
                 setTooltip(options.tooltip)
                 setMenu(options.menu)
                 checkTrayStatus(nativeTrayStart(pointer!!), "register tray icon")
-                availability =
-                    if (nativeTrayAvailable(pointer!!) != 0)
-                        TrayAvailability.Available
-                    else
-                        TrayAvailability.Unavailable
+                availability = if (nativeTrayAvailable(pointer!!) != 0)
+                    TrayAvailability.Available
+                else
+                    TrayAvailability.Unavailable
             } catch (error: Throwable) {
                 try {
                     close(TrayMenuCancelReason.TrayClosed)
@@ -113,29 +107,27 @@ internal class TrayOwner(
                     pointer!!,
                     image.size.width,
                     image.size.height,
-                    if (image.template)
-                        1
-                    else
-                        0
+                    if (image.template) 1 else 0
                 ),
                 "tray image"
             )
             for (representation in image.representations)
-                representation.pixels.withDataPointer {
-                    pixels,
-                    _ -> @Unsafe
-                    {
-                        checkTrayStatus(
-                            nativeTrayImageAdd(
-                                pointer!!,
-                                representation.size.width,
-                                representation.size.height,
-                                pixels
-                            ),
-                            "tray image pixels"
-                        )
+                representation
+                    .pixels
+                    .withDataPointer { pixels, _ ->
+                        @Unsafe
+                        {
+                            checkTrayStatus(
+                                nativeTrayImageAdd(
+                                    pointer!!,
+                                    representation.size.width,
+                                    representation.size.height,
+                                    pixels
+                                ),
+                                "tray image pixels"
+                            )
+                        }
                     }
-                }
             checkTrayStatus(nativeTrayImageCommit(pointer!!), "publish tray image")
         }
     }
@@ -147,32 +139,31 @@ internal class TrayOwner(
                 throw IllegalArgumentException(Some("tray tooltip contains NUL"))
         @Unsafe
         {
-            text.withUtf8Bytes {
-                bytes,
-                length -> @Unsafe
-                {
-                    checkTrayStatus(nativeTrayTooltip(pointer!!, bytes, length), "tray tooltip")
+            text
+                .withUtf8Bytes { bytes, length ->
+                    @Unsafe
+                    {
+                        checkTrayStatus(nativeTrayTooltip(pointer!!, bytes, length), "tray tooltip")
+                    }
                 }
-            }
         }
     }
 
     fun emit(event: TrayEvent) {
-        if (state != TrayState.Open)
-            return
+        if (state != TrayState.Open) return
         val listeners = subscriptions.toArray()
-        resource!!.post {
-            if (state == TrayState.Open)
-                for (listener in listeners)
-                    listener.deliver(event)
-        }
+        resource!!
+            .post {
+                if (state == TrayState.Open)
+                    for (listener in listeners)
+                        listener.deliver(event)
+            }
     }
 
     fun busy(): Boolean {
         @Unsafe
         {
-            if (pointer != None && nativeTrayBusy(pointer!!) != 0)
-                return true
+            if (pointer != None && nativeTrayBusy(pointer!!) != 0) return true
         }
         return when (menuLease) {
             case Some(val lease) -> lease.isTracking;
@@ -182,8 +173,7 @@ internal class TrayOwner(
 
     fun close(reason: TrayMenuCancelReason) {
         checkThread()
-        if (state != TrayState.Open)
-            return
+        if (state != TrayState.Open) return
         state = TrayState.Closing
         detaching = true
         renewing = false
@@ -207,26 +197,26 @@ internal class TrayOwner(
         settle()
     }
 
+    /**
+     * Defers menu replacement and destruction until native operations are idle, then releases the
+     * callback and application resource together.
+     */
     fun settle() {
         if (state == TrayState.Open && resource!!.isClosing) {
             close(TrayMenuCancelReason.ApplicationExit)
             return
         }
-        if (state == TrayState.Closed || busy())
-            return
+        if (state == TrayState.Closed || busy()) return
         if (detaching || renewing) {
             val previous = menu
             detachMenu()
             if (state == TrayState.Open && !detaching)
                 setMenu(previous)
-            else
-                if (state == TrayState.Open)
-                    emit(TrayEvent.MenuBindingChanged(None))
+            else if (state == TrayState.Open) emit(TrayEvent.MenuBindingChanged(None))
             detaching = false
             renewing = false
         }
-        if (state != TrayState.Closing)
-            return
+        if (state != TrayState.Closing) return
         @Unsafe
         {
             when (pointer) {
@@ -240,6 +230,7 @@ internal class TrayOwner(
                     failure = foreignCallbackFailure(bridge)
                     releaseForeignCallback(bridge)
                 }
+
                 case None -> {}
             }
             callback = None

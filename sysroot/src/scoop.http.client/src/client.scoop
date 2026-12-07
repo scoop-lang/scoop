@@ -9,7 +9,7 @@ import scoop.tls.asyncio.openTlsClientContext
  * A reusable structured HTTP/1 and HTTP/2 client bound to one event loop and owner scope. Close it
  * before leaving that scope; responses and streaming sessions have explicit lifetimes.
  */
-public class HttpClient internal constructor(internal val state: ClientState): AsyncCloseable {
+public class HttpClient internal constructor(internal val state: ClientState) : AsyncCloseable {
     /**
      * Factories for clients owned by a caller-provided coroutine scope.
      */
@@ -17,6 +17,10 @@ public class HttpClient internal constructor(internal val state: ClientState): A
         /**
          * Creates a client on the current event loop and binds background work to scope; close it
          * before the scope body exits.
+         *
+         * @throws scoop.http.client.HttpClientClosedException If the HTTP client has closed.
+         * @throws ResourceUseException If both the operation and its cleanup fail.
+         * @throws Throwable If the job has been cancelled; its saved cancellation reason is rethrown.
          */
         public suspend fun open(
             scope: CoroutineScope,
@@ -27,27 +31,27 @@ public class HttpClient internal constructor(internal val state: ClientState): A
             scope.job.ensureActive()
             val cachePartition = clientCachePartition(config)
             val tls = config.tls
-            val alpn: Array<Array<Byte>> =
-                when (config.versionPolicy) {
-                    case Auto -> ["h2".toByteArray(), "http/1.1".toByteArray()]
-                    case Http1Only -> ["http/1.1".toByteArray()]
-                    case Http2Only -> ["h2".toByteArray()]
-                }
-            val context =
-                openTlsClientContext(
-                    tls.trust,
-                    TlsOptions(tls.minimum, tls.maximum, alpn),
-                    tls.identity
-                )
+            val alpn: Array<Array<Byte>> = when (config.versionPolicy) {
+                case Auto -> ["h2".toByteArray(), "http/1.1".toByteArray()]
+                case Http1Only -> ["http/1.1".toByteArray()]
+                case Http2Only -> ["h2".toByteArray()]
+            }
+            val context = openTlsClientContext(
+                tls.trust,
+                TlsOptions(tls.minimum, tls.maximum, alpn),
+                tls.identity
+            )
             val state = ClientState(loop, config, context, cachePartition)
             try {
                 startClientOwner(state, scope, caller)
                 caller.ensureActive()
-                state.lock.withLock {
-                    if (!clientPresent(state.scope) || state.closing)
-                        throw HttpClientClosedException()
-                    Unit
-                }
+                state
+                    .lock
+                    .withLock {
+                        if (!clientPresent(state.scope) || state.closing)
+                            throw HttpClientClosedException()
+                        Unit
+                    }
                 return HttpClient(state)
             } catch (error: Throwable) {
                 try {
@@ -73,8 +77,10 @@ public class HttpClient internal constructor(internal val state: ClientState): A
      * Waits for final response headers and returns an owned response, including non-2xx statuses.
      * The call remains active through body and cleanup.
      */
-    public suspend fun execute(request: HttpRequest): HttpResponse =
-        executeClientRequest(state, request)
+    public suspend fun execute(request: HttpRequest): HttpResponse = executeClientRequest(
+        state,
+        request
+    )
     /**
      * Runs the block with a response and closes it on every exit; do not retain the response
      * beyond the block.
@@ -157,8 +163,7 @@ public class HttpClient internal constructor(internal val state: ClientState): A
 public suspend fun <T> withHttpClient(
     config: HttpClientConfig = httpClientConfig(),
     block: suspend (HttpClient) -> T
-): T =
-    coroutineScope {
-        val scope = this
-        HttpClient.open(scope, config).useAsync(block)
-    }
+): T = coroutineScope {
+    val scope = this
+    HttpClient.open(scope, config).useAsync(block)
+}

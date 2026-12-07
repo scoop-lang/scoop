@@ -25,7 +25,11 @@ Scoop 的泛型采用**单态化（monomorphization）**，不进行类型擦除
 
 除 11.10 为字符串构建及公共容器访问提供的最小集合协议和 11.14 的原子类型外，标准库的其他部分不在本文件展开。M42 的平台无关标准基础库见 [标准基础库规范](SCOOP-STDLIB-SPEC.md)；它是显式依赖的普通 Scoop Cone，不扩展语言语法、编译器角色或 runtime ABI。同步 IO、系统取时及系统熵见[平台库规范](SCOOP-PLATFORM-SPEC.md)，事件循环与异步 IO 见[异步 I/O 库规范](SCOOP-ASYNCIO-SPEC.md)，跨 executor 的 Channel、mutex 与 condition 见[并发库规范](SCOOP-CONCURRENT-SPEC.md)；结构化任务树见 11.9.1～11.9.2。HTTP 协议与普通异步流适配见 [HTTP 库规范](SCOOP-HTTP-SPEC.md)。桌面窗口、输入与窗口宿主接入见[窗口库规范](SCOOP-WINDOW-SPEC.md)，窗口层以普通 Cone 提供 macOS／Windows 及 Linux Wayland／X11 后端；各平台的实际范围见窗口库规范。
 
+Unix 文件与各操作系统专有能力由按目标发布的 `scoop.os.*` Cone 提供，见[操作系统扩展库规范](SCOOP-OS-SPEC.md)。
+
 交互行编辑由普通库提供，见 [Readline 库规范](SCOOP-READLINE-SPEC.md)。
+
+内存 WAV 的加载、有界 PCM 流的写入与消费、默认设备的混音播放及短音效控制由独立的 `scoop.audio` 提供。见[音频播放库规范](SCOOP-AUDIO-SPEC.md)。
 
 日志 facade 与同步 stdout／stderr provider 由普通库提供，见[日志库规范](SCOOP-LOG-SPEC.md)。消息构造异常转为日志记录，provider 失败执行 best-effort stderr fallback，不改变语言异常或 runtime ABI。
 
@@ -51,7 +55,7 @@ Scoop 不提供类似 Swift / Rust 的并发安全保障，不通过类型系统
 
 - 声明：`class` / `interface` / `object` / `companion object` / `typealias` / 属性（`val` / `var`，含委托属性）/ 函数 / 扩展函数与扩展属性；
 - 类特性：主构造函数与次构造函数、`init` 块、继承（单继承 + 接口实现）、抽象类、可见性修饰符（`public` / `internal` / `private` / `protected`）；
-- 数据与函数：局部函数、lambda、匿名函数、函数类型、callable reference、默认参数、命名参数、可变参数（`vararg`）、中缀函数（`infix`）、运算符重载；`tailrec` 等兼容修饰符仅解析后忽略（8.4）；
+- 数据与函数支持局部函数、lambda、匿名函数、函数类型、callable reference、默认参数、命名参数、可变参数（`vararg`）、中缀函数（`infix`）和运算符重载。`inline` 建议编译器尽量内联，`tailrec` 等兼容修饰符仅作语法解析（8.4）。
 - 泛型：类型参数、完整类型实参、上界约束、`where` 子句与调用点类型推断；Scoop不采用Kotlin的声明点型变、使用点投影或star projection（见3.2）；
 - 控制流：`if` / `when` / `for` / `while` / `do-while`、区间与迭代、`break` / `continue` / `return`（含标签）、异常（`try` / `catch` / `finally` / `throw`）；
 - 空安全运算符：`?.` / `?:` / `!!`（语义见第 7 章）；
@@ -216,6 +220,8 @@ alias只建立名称、declared visibility、source origin与导出实体，不�
 
 ### 3.3 参数传递、receiver 与 `this`
 
+实参按 §8.5.3 在各自的求值点形成快照。若后续实参经指针修改先前实参的来源，callee 仍收到先前的值。对同一个值传两次，各自可观察的形参存储独立。
+
 Scoop 的源码函数/方法调用一律是 **pass-by-value**：每个实参表达式求值一次，再以所得值初始化 callee 中不可重新绑定的形参 binding。这条规则不按 value type / reference type 分叉：
 
 - 实参为 value type 时，被复制的是完整值；callee 不获得调用方 binding/place 的别名。
@@ -228,7 +234,7 @@ Scoop 的源码函数/方法调用一律是 **pass-by-value**：每个实参表�
 - 方法返回的 closure 若引用 `this`，按 8.1.3 捕获的就是这个隐含参数的值：value-type `this` 复制完整值，ref-type `this` 复制引用值。两者都不保留调用方 receiver binding/place。
 - 经装箱值的 interface 分派调用值类型实现时，dispatch thunk 语义上用 box payload 的值初始化 value-type `this`；box identity 不会成为该 `this` 的 identity。
 
-按值传递不得使 callee 取得调用方 place 的别名。当 value receiver 直接或间接含 `@InteriorMutable` value、出现 `addressOf(this)`，或其他 unsafe 操作观察存储时，观察到的必须是独立的方法局部副本；其地址不得指向调用方 binding 或 box payload，有效期不超过当前方法调用。
+按值传递不得使 callee 取得调用方 place 的别名。当出现 `addressOf(this)` 或其他 unsafe 操作观察 value receiver 的存储时，观察到的必须是独立的方法局部副本；其地址不得指向调用方 binding 或 box payload，有效期不超过当前方法调用。
 
 ---
 
@@ -251,6 +257,8 @@ struct S(val f1: Int, val f2: String = "")
 - **不支持 `init` 块**。所有初始化逻辑必须位于构造函数中。
 - 不支持继承其他类型，但可以实现 interface（见 4.4.3）。
 - struct 没有 body 内可变状态；body 中可以声明成员函数、伴生对象（companion object 本身是引用类型的单例）与计算属性。
+
+字段的声明顺序决定位置构造、解构、派生比较与编码顺序。普通 struct 的物理字段顺序由目标布局选择，每个泛型实例按其具体字段类型确定。只有 `@CLayout` 对字段的物理声明序提供 13.5 的保证。
 
 #### 4.1.1 构造
 
@@ -351,12 +359,15 @@ val s1 = (42,)                              // 1 元 tuple，类型 (Int,)
 
 - tuple 类型记作 `(T1, T2, ...)`，tuple 字面量记作 `(e1, e2, ...)`。
 - **0 元 tuple 写作 `()`**；其类型名为 `Unit`，`Unit` 既是类型名也是该值的构造器，`()` 与 `Unit` 等价。显式 `Unit.Companion` 通过类型名取得普通 companion；其他以 Unit 值为接收者的表达式（如 `Unit.equals(())`）保持值语义，`().Companion` 不是类型限定访问。
+- `Unit` 与 `()` 可以独立用作无操作语句，包括 `when` 的已处理但无需动作的分支。它们不求值其他内容；普通非调用表达式仍不能仅为丢弃结果而作为独立语句。
 - **1 元 tuple 必须写作 `(e,)`**（尾随逗号），类型记作 `(T,)`；`(e)` 是带括号的表达式 `e` 本身。消歧汇总：`()` = Unit；`(e)` = 括号表达式；`(e,)` = 1 元 tuple；`(e1, e2, ...)` = 多元 tuple。
 - 元素通过解构（见 4.6）或位置访问：`val (a, b) = t1`、`t1._1`、`t1._2`（位置访问从 `_1` 开始）。
 - tuple 是值类型：immutable、无 identity；全部元素可比较时条件派生同类型的 `operator fun equals`，不自动产生接口 conformance。Unit 的同类型比较恒为 true，core 另显式提供 `Equals<Unit>`（见 11.11）。
 - tuple 不支持在源码中显式声明 implements 列表，也不支持命名字段，不实现 `ToString`。结构相等不使 tuple 自动获得 `Equals<T>` 或其他接口；Unit 的显式 core 声明按 11.11 处理。编码与解码分别由普通 `ValueEncoder<(T1, T2, ...)>`、`ValueDecoder<(T1, T2, ...)>` 实现承担，见 11.13；不为 tuple 添加 companion 或编码／解码的条件接口。需要数据值自身实现接口时使用命名 struct 显式声明。
 
 ### 4.4 值类型通用规则
+
+按值复制规定各存储字段的可观察值。实现可以复用已求得的字段、寄存器或私有槽。引用字段指向原对象，后续访问该对象的可变状态、计算 getter 或原子操作时，在其各自求值点执行。
 
 以下规则适用于 struct、enum、tuple 三者。
 
@@ -400,13 +411,17 @@ struct Point(val x: Int, val y: Int) : Describable {
 
 #### 4.4.4 装箱与引用类型
 
-- 值类型向上转型为**任何引用类型**（`Any`、它实现的 interface 等）时，自动**装箱**为堆上的引用对象（类似 Java 的 `int` → `Integer`）。
+- 值类型向上转型为**任何引用类型**（`Any`、它实现的 interface 等）时，自动**装箱**，得到指向承载该值快照的托管堆对象的引用。
 - 装箱后的对象具有 identity（可用 `===` 比较）且 immutable。`==` 按装箱后表达式的**静态引用类型**查找可用的成员 `operator fun equals`；`Any` 没有该成员，`Equals<T>` 视图提供以 T 为参数的 operator equals。装箱的接口集合来自值类型实际声明或继承的 conformance，结构比较不增加接口表项。经 `as` / 模式匹配取回原 value 后，按原 value 的静态类型决议。
+- 对同一精确类型的同一值快照（包括它的按值副本）多次独立装箱时，实现可以复用已有装箱对象，也可以分别创建对象。各操作数按源码顺序各求值一次。解箱须保留原值的可观察内容，包括嵌套字段、引用字段所指的对象和可观察的位表示。
+- 复制已经装箱的引用，或将该引用转换为同一对象的 `Any` 或接口视图，必须保留其对象身份。例如，对值 `p` 分别执行 `val a: Any = p` 和 `val b: Any = p`，`a === b` 可以为真或假。随后执行 `val c: Any = a`，则 `c === a` 必须为真。对已经取得的引用，`===` 和 `!==` 始终按 4.4.2 比较实际对象身份。
 - **auto-boxing 只发生在 O(1) 场景**：单个值的转换（赋值/初始化、函数实参、返回值等单点转换）允许自动装箱；数组字面量的元素位置等批量场景不做自动装箱，需要显式 `as`（见 10.3）。
 - `is` / `as` / `as?` 可用于判断与取回装箱前的值类型；`as?` 失败时返回 `None`（见第 7 章）。
 - 值类型在类型系统上也是 `Nothing` 的父类型；向 `Nothing` 的检查与转换遵守 3.1，不会成功产生一个底类型值。
 
 ### 4.5 副本更新表达式
+
+构造新值时可以复用旧快照中未更新的字段。可能抛出的更新表达式在正常完成后才发布赋值，异常后继仍能观察旧 binding。
 
 副本更新表达式基于一个既有struct值创建“修改了部分字段”的新值：
 
@@ -460,6 +475,14 @@ binding 上下文中，除 `_` 以及 4.3 定义的内建 Unit 字面量写法 `
 - binding pattern的不可失败性递归成立：binding、`_`、rest补位不可失败；tuple/struct只有全部展开后的子模式不可失败时才合法；literal（包括`Unit`/`()`）与上述显式enum variant shape在binding位置均非法。lambda和`for`引入的binding不可重新绑定；`var`解构声明中只有用户可见的叶binding是mutable，subject、投影及component结果等hidden temporary始终immutable。
 - 三种binding位置共享同一求值、投影与component计划；每个完整subject只求值一次并进入immutable hidden temporary，位置元素按源码从左到右、命名字段按源码书写顺序递归depth-first执行。任一component调用抛出时，已经发生的外部副作用不回滚，后续投影、调用和binding均不执行；调用挂起时保存subject与全部已完成的hidden temporary，恢复后从该调用返回之后继续，不重新求值subject或任何已完成步骤。
 
+#### 局部变量写入后未读取
+
+源码中的局部 `val`、`var` 初始化和对局部 `var` 的每次写回分别检查。若从一次完成的写入出发，所有可达路径均在读取这个值之前覆盖它、离开作用域或终止，编译器在该次写入的变量名处给出 `W0801`。解构按叶绑定检查，`for`、`when`、`catch` 和显式 lambda 参数引入的局部名字同样适用。函数和构造器签名参数、隐式参数及编译器临时量不在本规则范围内。
+
+分支、短路、循环回边、跳转和异常处理按实际控制流传递可能的读取。闭包按值捕获算作读取；局部取址使当时的值及地址暴露后的写入可能被间接读取。复合赋值和自增／自减读取旧值，实际重新绑定时才产生新写入。使用前缀 `++x` 或 `--x` 的表达式结果算作使用新值，使用后缀表达式的结果只使用旧值（9.3.3）。字段、全局、下标和委托属性的 setter 有自己的存储或调用语义。
+
+裸 `_` 模式丢弃结果，右侧仍正常求值。以 `_` 开头的绑定名（如 `_result`）仍可读取、赋值和捕获，遵守通常的类型和可变性规则，只豁免此警告。警告和这两种拼写均保留原有的执行顺序与副作用。
+
 #### `..` 忽略其余字段
 
 `..` 用于忽略连续的一组或所有其余字段（规则同 Rust）：
@@ -494,7 +517,7 @@ val S { f1: x, f2: y, .. } = s
 - ZST必须是GC-free且递归scan为空；反向不成立。它没有可区分值的存储bit，但构造器、initializer、getter、函数调用、array literal元素、赋值RHS及用户方法的求值和副作用一律保留。复制ZST不复制字节，不得借此删除产生该值的求值；
 - ZST值仍遵守4.4.2的“无identity”。需要`addressOf`的独立source place必须在其有效期内物化满足alignment的非null 1-byte **address token**；同时存活且语义上不同的address-taken place不得共址，生命周期不重叠时可复用。token只提供place地址，不把语言值的size改成1，也不允许读写该token作为payload。字段和array元素仍不在13.10现有`addressOf` lvalue集合内；
 - Scoop ABI 不传递 ZST payload，但保留完整参数和结果类型身份。参数表达式仍按顺序求值；地址被观察时，callee 具有自己的 place token。`Unit` 的 void result 与其他 ZST result 不因此成为同一类型、重载或 callable。
-- 装箱ZST仍分配带对象头的普通managed object，每次装箱产生普通ref identity；未装箱payload size为0、scan为空，但TypeDescriptor以运行时规范 2.2的`BoxedValue { ZeroSized }`保存对齐后的payload offset与非零minimum object allocation。不同exact ZST继续使用不同TypeDescriptor，即使最终对象大小相同。
+- `Unit` 和其他 ZST 遵守 4.4.4 的装箱身份规则，同一精确类型的 ZST 可复用装箱对象。未装箱的 payload 大小为 0，scan 为空。物化的箱子具有普通对象头，其 TypeDescriptor 按运行时规范 2.2 的 `BoxedValue { ZeroSized }` 保存对齐后的 payload offset 与非零 minimum object allocation。不同精确类型的 ZST 各有自己的 TypeDescriptor。
 
 ---
 
@@ -820,7 +843,9 @@ niche表示的适用范围严格限于与上述`Option<T>`同构的enum：恰有
 
 `MaybeUninit<T>` 的全零表示是合法 wrapper，不能继承 T 的 niche；`Option<MaybeUninit<T>>` 使用普通 tagged 表示。`MaybeUninit<Option<T>>` 则与该 Option 的存储等大，已初始化的 None 是合法 payload；嵌套 Option 仍逐层保持不同状态。
 
-tagged enum的表示由tag、一个可选的**pure-value共享payload区**以及若干**ref-bearing独占连续slot**组成。递归检查后完全不含managed ref的多个variant可以复用同一块共享payload空间；每个直接或间接包含managed ref的variant则必须拥有自己的连续slot，不能与其他variant重叠。共享区或独占slot都按对应variant字段的正常值布局保存其全部字段。构造tagged enum时必须先把整个值（包括共享区、所有inactive ref-bearing slot和padding）清零，再写入tag及当前variant所用的payload；复制按完整值复制。GC只需无条件检查所有ref-bearing独占slot中的固定ref位置，全0 inactive slot不形成引用，扫描不读取tag、不选择variant。`Ptr`及两种原生函数指针都不是managed ref；在未采用niche的tagged enum中，包含它们但不含managed ref的variant仍属于pure-value共享区。
+tagged enum 由 tag、可选的纯值共享区和含引用变体使用的连续槽组成。非空且所有变体均无字段的普通代数 enum，tag 采用能容纳最大声明序号的最小无符号机器整数。含字段变体使用原有 64 位 tag。递归检查后完全不含 managed ref 的变体复用纯值区。含引用变体可以重排物理字段，若两个变体在共同占用的字节内具有相同的 managed ref 偏移，就可共用槽首。槽按所需最大大小与对齐预留，较短变体末尾之外的扫描位置在构造时清零。构造实参、模式解构、比较和变体身份遵循声明顺序。`Ptr`、两种原生函数指针、接口的 itab 和整数都只能出现在未扫描的字节内。
+
+构造时先清零整个值，再写 tag 和活动变体的字段。复制包含整个值。每个固定扫描位置只枚举一次，内容为合法 managed ref 或零。GC 按固定位置扫描和回写，具体变体由使用该值的程序通过 tag 区分。
 
 ---
 
@@ -883,7 +908,7 @@ lambda 参与重载决议时，每个候选独立提供自己的期望函数类�
 - closure、匿名函数与局部函数只允许捕获外层 `val`、参数、接收者 `this` 及其他**不可重新绑定**的 binding；对外层 `var` 的读取或写入都是编译错误。Scoop 已有显式 `val`，因此本规则不额外引入 Java 式“effectively final”流分析：需要捕获时应先显式绑定为 `val`。
 - `this` 是 3.3 定义的隐含不可变参数，与显式参数使用同一条按值捕获规则：value-type `this` 复制完整值，ref-type `this` 复制 ref value。两者都不保留调用方 receiver binding/place；复制 ref value 不会复制其指向的对象。8.1.2 限制跨 receiver function 边界的隐式名称绑定，允许显式外层 receiver 捕获，不能按最终捕获列表一律拒绝外层 `this`。
 - 上述“外层 `var`”特指 callable body 中作为自由变量引用的外层**词法局部 binding**。顶层/object 属性按其 global/singleton storage 访问；class 可变属性则通过被捕获的 `this` 或其他显式引用对象访问，二者都不会把局部 `var` 隐式提升成 cell。
-- capture 一律按值发生在函数值创建时：引用类型复制引用，值类型复制完整值并直接内联保存于 closure environment，不为 captured value type 隐式生成 identity-bearing box、shared cell 或 `Any` 装箱。
+- 函数值创建时按值捕获当时的快照。私有环境可保存正文需要的存储字段，并保持快照中所有嵌套 managed 引用在闭包可达期间的强可达性。getter、原子访问与引用对象状态的读取仍在调用正文时执行。按值捕获使用普通值存储。
 - captured `val` 本身不能重新绑定；若其值是带可变状态的引用对象，仍可按该对象公开的普通成员规则修改 referent。需要多个 closure 共享可变状态时，程序必须显式捕获这样的引用对象；编译器不把局部 `var` 隐式提升成引用对象。
 - capture 会把复制进 environment 的引用和值延长到 closure 不再可达；其中嵌套的 managed 引用由 GC 按字段类型递归扫描。
 局部命名函数与普通函数使用相同的声明语法，并按上述规则捕获外层不可变 binding。局部函数名在其自身 body 及声明之后的词法作用域可见，因此允许直接递归；声明之前不可见，互相递归不能依赖后声明函数的前向可见性。局部函数可以直接调用，也可以通过 `::name` 取得函数值。
@@ -1056,7 +1081,11 @@ public fun <T : ref> contextOrNone(): Option<T>
 
 ### 8.4 `inline` / `crossinline` / `noinline` / `reified` / `tailrec`
 
-这五个上下文修饰符仅出于 Kotlin 语法兼容而接受，解析后完全忽略，不产生内联或尾调用提示、尾递归变换、调用/捕获限制、运行期类型保留或跨 callable 跳转语义。
+`inline` 向编译器建议在优化构建中尽量内联所标记的具体实现。编译器逐调用点决定是否展开，允许保留调用，也可以展开未标记的实现。建议未被采纳时程序仍然合法，无须诊断。
+
+函数上的建议适用于该函数的正文。property 上的建议适用于该声明实际具有的 getter 和 setter，单独标记 accessor 时只作用于该 accessor。重复标记只算一次。覆写方法或访问器使用实际选中实现自己的标记。抽象声明没有可展开的正文，基声明的标记不传给 override。单态化实例沿用其模板的建议，跨 Cone 调用遵循相同规则。
+
+`crossinline`、`noinline`、`reified` 和 `tailrec` 在下列位置仅作 Kotlin 语法兼容处理。其中 `noinline` 修饰值参数时也不禁止优化器内联。
 
 | 修饰符 | 接受位置 |
 | --- | --- |
@@ -1067,7 +1096,7 @@ public fun <T : ref> contextOrNone(): Option<T>
 
 其他位置仍可作为普通标识符，反引号拼写始终是标识符。合法位置的重复标记和组合不增加语义诊断；`reified` 不要求 `inline`，`tailrec` 不要求递归且不保证常量栈空间。普通声明的目标、参数、可见性、body、挂起性与分派规则继续检查。
 
-泛型采用单态化；语义上是否内联由编译器自行决定。lambda 裸 `return`、跨 callable 跳转、interface 方法自身泛型、泛型虚方法和外层词法局部 `var` 捕获均不因这些标记而合法。读取或写入外层局部 `var` 都拒绝，即使没有后续赋值、立即调用或已有 smart cast；嵌套环境也不能把它改成隐藏 `val` 后捕获。需要共享对象状态时可显式捕获普通 class 的不可变引用并访问其可变 property（8.1.3），不要求编译器识别某个 Cell 类型。
+泛型采用单态化。添加或去掉 `inline` 不改变签名、重载选择、可见性、分派、实参求值顺序与次数、返回、异常或捕获语义。lambda 裸 `return`、跨 callable 跳转、interface 方法自身泛型、泛型虚方法和外层词法局部 `var` 捕获均不因这些标记而合法。读取或写入外层局部 `var` 都拒绝，即使没有后续赋值、立即调用或已有 smart cast。嵌套环境也不能把它改成隐藏 `val` 后捕获。需要共享对象状态时可显式捕获普通 class 的不可变引用并访问其可变 property（8.1.3），不要求编译器识别某个 Cell 类型。
 
 ### 8.5 调用实参、默认参数与 `vararg`
 
@@ -1106,6 +1135,8 @@ public fun <T : ref> contextOrNone(): Option<T>
 `{ ... }` 与显式 `suspend { ... }` 都可以占据尾随位置，后者可写为 `f(...) suspend { ... }` 或 `f suspend { ... }`。未显式指定效果的 lambda 按 8.1.2 采用期望类型的挂起性。既有非 lambda 的 infix 调用、copy-update 块、控制结构块与 lambda body 的边界均须保留。
 
 #### 8.5.3 求值顺序与调用处实例化
+
+在 `f(x, changeX())` 中，后一个实参对 `x` 的可写别名所作的修改可随后观察，第一个实参则采用修改前的快照。后续实参抛出时，调用不会进入目标函数。
 
 一次已经选定目标的调用严格执行：
 
@@ -1275,6 +1306,7 @@ base class的全部constructor body与初始化项先于derived自有字段。�
 - tuple／Unit 字面量、无 payload 的 enum variant 值、已有常量引用及 11.19 intrinsic 的结果可形成聚合常量。对常量 struct 的真实字段和 tuple 位置元素读取也是常量表达式，不执行 computed getter。Option 的 `?:` 和 `when` 模式解包可继续求值：复用第 5、7 章的类型、匹配与穷尽性规则，pattern binding 是对应常量，guard 与分支结果必须属于本节表达式集合。分支体不增加普通语句、循环或函数解释执行。各分支照常检查合法性，常量运算只求值选中分支；其中的编译期输入 intrinsic 仍按 11.19 在定义处展开。
 - 类型能够表示常量，不代表任意产生该类型的表达式都能编译期求值。本版不求值普通构造调用，包括 struct 主／次构造和带 payload 的 enum variant 构造；不展开其默认实参，即使全部实参恰好为常量也不例外。`env` 直接产生 Some／None 常量，include 系列直接产生相应静态数据，不通过源码构造器执行得到结果；这不使源码 `Some(...)` 或 `S(...)` 成为常量表达式。本版也不执行任意用户函数。除上述封闭操作外，函数/方法调用（包括 `toString`）、computed getter、普通 class／数组对象分配、`throw` 及挂起调用都不是常量表达式。不能跳过构造器的副作用、校验或异常，仅按字段拼出结果。`const val` 不生成需要在程序启动或单例首次访问时执行的 runtime initializer；位于 `object` / `companion object` 中的 `const val` 引用本身不触发单例初始化。这是当前求值表达式集合的边界，不是对 struct、tuple 或其他结果类型施加永久禁令。本次不新增 struct／enum 字面量语法；现有构造语法见 4.1.1、4.2。
 - 导出的 `const val` 的类型和值属于 `.slib` 接口，下游 Cone 在编译期直接使用；值变化使依赖该值的编译缓存失效。const 没有 getter 或可寻址 storage，`addressOf(const)` 非法；可见性按声明检查，不因常量求值而绕过。
+- `includeBytes` 产生的常量保留精确的不可变 `Array<Byte>` 类型和完整八位数据，包括零与非 UTF-8 byte；本地及跨 Cone 的 const 读取使用静态对象引用，不重新读取文件、分配数组或执行初始化 getter。对象 identity 遵守本节的常量对象规则；其他普通数组构造仍不属于 const 表达式。
 - 值相同的 const object，其运行期 identity 不保证一定相同，也不保证一定不同。不同泛型特化及泛型类 companion 中的常量实体仍各自独立；编译器可以在不改变类型、值及其他规定行为的前提下共享底层存储，是否合并只是内部优化策略，不影响程序是否合法。
 
 #### 9.1.3 `object`、companion、nested declaration与全局初始化
@@ -1630,9 +1662,9 @@ Managed 调用合同；NoGC 实现沿普通接口适配规则消费，不将 gen
 | `Decrement<Result : Decrement<Result>>` | `dec(): Result` | 同上 |
 | `Equals<Rhs>` | `equals(other: Rhs): Boolean` | 基本类型、String、Unit 与 Ptr<T>，见 11.11 |
 | `Compare<Rhs>` | `compareTo(other: Rhs): Long` | 八种整数、Float/Double、Char、String，同型 operand |
-| `RangeTo<Rhs, Result>` | `rangeTo(endpoint: Rhs): Result` | 八种整数，同型 endpoint；结果为对应整数 range |
+| `RangeTo<Rhs, Result>` | `rangeTo(endpoint: Rhs): Result` | 八种整数与 Char，同型 endpoint；结果为对应 range |
 | `RangeUntil<Rhs, Result>` | `rangeUntil(endpoint: Rhs): Result` | 同上 |
-| `Contains<Element>` | `contains(value: Element): Boolean` | IntRange/LongRange/UIntRange/ULongRange，对应 Int/Long/UInt/ULong |
+| `Contains<Element>` | `contains(value: Element): Boolean` | IntRange/LongRange/UIntRange/ULongRange/CharRange，对应 Int/Long/UInt/ULong/Char |
 
 Increment/Decrement 的递归上界使声明的结果符合 9.3.1 的 receiver 子类型要求；具体实现仍须返回其实际 receiver 的子类型。泛型 `T : Increment<T>` 可以对可写 T place 使用 `++`；仅持有 `Increment<T>` 视图时，写回的静态类型仍是该接口。接口不会放宽 place 可写性，也不使不可写回的结果合法。八种整数的区间结果沿用 11.8：Int8/Int16/Int 使用 IntRange，UInt8/UInt16/UInt 使用 UIntRange，Long/ULong 各使用同名 range。普通数值 `op=` 继续使用 9.3.3 的读写回退；不为值类型另外添加就地修改方法。
 
@@ -1708,7 +1740,9 @@ DocHidden 从生成的 API 页面、成员目录和搜索中省略目标及其�
 
 不增加文件目标、局部变量目标、任意表达式目标、注解继承、运行期 Retention、元注解执行或处理器/plugin API。局部声明的静态注解随其原声明保留，不能因此扩大源码名称的可见范围。
 
-core 提供普通 annotation class `GenerateWith`，带 `@Target([AnnotationTarget.Class])` 和 `@Repeatable`。两个参数分别为 `generator: String` 与 `interface: Array<String>`，均无默认值；interface 是关键字，声明及具名实参使用普通反引号转义。编译 driver 在注解绑定后按实际 core 声明读取配置；class／struct／enum／object 可以选择自己已继承的完整接口应用，interface 本体不能替实现者配置生成。类型字符串使用普通类型语法、import、alias 和 owner binder。空接口数组不产生任务；非空白 generator 名称、接口应用存在、重复绑定及重叠方法归属按 [M47 设计](../milestone47/DESIGN.md)2.1～2.3 检查。已有合法实现先排除，生成配置不继承、不增加接口或改变可见性。此注解不具有 compiler role，不改变 parser 或普通注解绑定规则。
+core 提供普通 annotation class `GenerateWith`，带 `@Target([AnnotationTarget.Class])` 和 `@Repeatable`。两个参数分别为 `generator: String` 与 `interface: Array<String>`，均无默认值；interface 是关键字，声明及具名实参使用普通反引号转义。编译 driver 在注解绑定后按实际 core 声明读取配置；class／struct／enum／object 可以选择自己已继承的完整接口应用，interface 本体不能替实现者配置生成。类型字符串使用普通类型语法、import、alias 和 owner binder。空接口数组不产生任务；非空白 generator 名称、接口应用存在、重复绑定及重叠方法归属按 [M47 设计](https://github.com/scoop-lang/scoop/blob/aa937c52e02120837e78c9a0c8b9572fd318e3a1/docs/milestone47/DESIGN.md)2.1～2.3 检查。已有合法实现先排除，生成配置不继承、不增加接口或改变可见性。此注解不具有 compiler role，不改变 parser 或普通注解绑定规则。
+
+选择范围包括 9.1.8 中本类型声明的条件接口和沿基类实参继承的条件接口，以及这些接口的父接口。注解写在实际实现类型上，数组元素只写接口类型，如 `"I<T>"`。若类型实参使用实现块才允许的约束或 `T.Companion` 投影，该接口在自己的条件下匹配。生成器对每个待填方法的查询和生成正文沿用该方法的条件。调用方仍须证明原条件，泛型具体化直接使用定义处生成的正文。
 
 ### 9.5 companion 与普通 codec 的编码、解码接口
 
@@ -1910,6 +1944,8 @@ val good: Array<I> = [j, S(10) as I]     // 显式装箱
 - `vararg T`的spread和普通形参`Array<T>`都要求exact `Array<T>`；需要改变element type时，调用方显式逐元素构造/转换目标array。
 - `size: Long` 属性；通过普通 `List<T>` conformance 继承 `Iterable<T>`，可用于 `for` 循环。`Array<T>` 和 `MutableArray<T>` 都实现 `List<T>`，MutableArray<T> 另实现 IndexSet<Long, T>；二者均不实现要求可增删元素的 `MutableList<T>`（11.10）。`MutableArray` 自身仍提供 `set`；定长数组不提供以运行期失败代替实现的 `add` / `removeAt`。
 
+对于字节数组，`Array<Byte>` 和 `MutableArray<Byte>` 均提供 `copyInto(destination: MutableArray<Byte>, sourceOffset: Long, destinationOffset: Long, count: Long)`。源和目标区间必须各自位于数组内，零长度允许偏移等于长度。负 count 抛 IllegalArgumentException，越界偏移或区间抛 IndexOutOfBoundsException。失败发生在写入前，同一可写数组的重叠区间按 memmove 语义处理。`MutableArray<Byte>.copyOfPrefix(count: Long)` 以相同区间规则生成独立的不可变字节数组。unsafe `copyBytesFromPointer(source: Ptr<Byte>, count: Long)` 将调用方在复制期间保持有效且稳定的原始存储复制到独立数组，负长度抛 IllegalArgumentException。以上复制不解码字节。
+
 ### 10.6 按长度初始化
 
 按长度构造返回固定长度的新数组：
@@ -1996,7 +2032,7 @@ core整数的二元算术、逐bit运算和比较要求两个已定型operand为
 
 - 单引号字符字面量在转义后必须恰好含一个标量值，例如 `'A'`、`'雪'`、`'😀'`、`'\u{1F600}'`；空、多标量、未闭合或含物理换行的字符字面量非法。转义规则与第 6 章一致，surrogate pair 不作为两次转义合成为一个字符。
 - `Char.code: Int` 返回标量编号；普通 core extension `Int.toChar(): Char` 检查该编号属于上述域，否则抛 `IllegalArgumentException`。其他整数先显式转换为 Int；该转换仍遵守已有整数截断规则。
-- Char 声明同类型的 `operator fun equals`、`compareTo: Long`，并通过该成员显式实现 `Equals<Char>`，同时实现 `ToString` 和 `Hash`；相等与次序均按标量编号，`toString()` 编码为一个标量的 String，`hash()` 返回编号对应的 Long。没有隐式数字算术或 CharRange。
+- Char 声明同类型的 `operator fun equals`、`compareTo: Long`，并通过该成员显式实现 `Equals<Char>`，同时实现 `ToString` 和 `Hash`；相等与次序均按标量编号，`toString()` 编码为一个标量的 String，`hash()` 返回编号对应的 Long。字符区间见 11.8.1，Char 不提供隐式数字算术。
 - Char 字面量和同类型 const 引用可以用于 `const val`、默认值与递归 literal pattern；Char 普通方法调用不因此扩大既有 const-call 集合。模式覆盖遵守第 5 章的标量值有限域。
 - C ABI 使用 `uint32_t` 承载 Char，外部实现仍须保证入站值是合法标量；其余 by-value、array、aggregate、Option、boxing 与 FFI 布局沿各自既有规则。Char 的源码身份不能以同宽 UInt 代替。
 
@@ -2068,6 +2104,7 @@ String 是 immutable 引用类型，持有合法 UTF-8 编码的 Unicode 标量�
 | `toCharArray(): Array<Char>` | 独立、只读的字符数组快照 |
 | `toMutableCharArray(): MutableArray<Char>` | 独立、可写的字符数组快照 |
 | `String.fromChars(chars: List<Char>): String` | 普通 companion 方法；将字符序列编码为独立 String |
+| `getUtf8ByteAt(index: Long): Byte` | 按 UTF-8 字节偏移在 O(1) 时间内读取原始八位值，允许读取多字节标量的中间字节；偏移小于零或大于等于 byteLength 时抛 IndexOutOfBoundsException |
 | `toByteArray(): Array<Byte>` | safe 的只读 UTF-8 字节快照，Byte 按原始八位 bit pattern 保存 |
 | `toMutableByteArray(): MutableArray<Byte>` | safe 的可写 UTF-8 字节快照 |
 | `String.fromUtf8Unchecked(bytes: List<Byte>): String` | 标注 `@Unsafe` 的 companion 方法；复制调用方保证合法的 UTF-8 字节序列 |
@@ -2245,7 +2282,7 @@ while (true) {
 
 展开实际使用hygienic temporary、typed loop/interface/variant identity，不进行源码名称查找。`iterator()`若为suspend，只能在允许挂起的上下文选择，可在首轮前挂起但仍只调用一次；core `next()`固定ordinary。每轮binding都是新值，closure捕获对应轮次，不共享一个反复覆写的隐藏`var`。Array/MutableArray必须以普通public conformance实现`Iterable<T>`。
 
-integer range有四个canonical nominal type：`public final class IntRange : Iterable<Int>`、`public final class LongRange : Iterable<Long>`、`public final class UIntRange : Iterable<UInt>`与`public final class ULongRange : Iterable<ULong>`。四者是不同的nominal type，`LongRange`/`ULongRange`不是 alias。constructor与表示属性为core-internal，外部代码不能直接构造不满足step/方向不变量的实例；类型、分配、构造与成员本身仍遵守普通class规则，不是intrinsic或runtime opaque type。不提供 `CharRange`。
+integer range有四个canonical nominal type：`public final class IntRange : Iterable<Int>`、`public final class LongRange : Iterable<Long>`、`public final class UIntRange : Iterable<UInt>`与`public final class ULongRange : Iterable<ULong>`。四者是不同的nominal type，`LongRange`/`ULongRange`不是 alias。constructor与表示属性为core-internal，外部代码不能直接构造不满足step/方向不变量的实例；类型、分配、构造与成员本身仍遵守普通class规则，不是intrinsic或runtime opaque type。
 
 `Int8`/`Int16`/`Int`的四个range member返回`IntRange`，`Long`的四个成员返回`LongRange`；`UInt8`/`UInt16`/`UInt`返回`UIntRange`，`ULong`返回`ULongRange`。对这八个canonical integer owner分别令`O`为owner自己的exact type、`R`为上述结果type；每个owner必须按以下schema逐一声明四个普通、非generic、非suspend member，参数名`endpoint`属于可被named argument观察的public API：
 
@@ -2256,7 +2293,7 @@ public infix fun until(endpoint: O): R
 public infix fun downTo(endpoint: O): R
 ```
 
-每个range type `R` 都精确提供`public override operator fun iterator(): Iterator<E>`、`public infix fun step(value: E): R`与`public operator fun contains(value: E): Boolean`：`IntRange`的`E`/`R`为`Int`/`IntRange`，`LongRange`为`Long`/`LongRange`，`UIntRange`为`UInt`/`UIntRange`，`ULongRange`为`ULong`/`ULongRange`。它们都是member而非extension。range对象及其表示属性不可变；每次成功调用`rangeTo`、`rangeUntil`、`until`、`downTo`或`step`都构造fresh range对象，所以`step`结果与receiver不是同一引用。`step`结果保留first、方向与开/闭端点语义。每次`iterator()`都返回一个从first开始的全新cursor，不同cursor的进度彼此独立；cursor一旦耗尽，之后每次`next()`都返回`None`。Array/MutableArray同样以`public override operator fun iterator(): Iterator<T>`实现Iterable；internal array iterator的index固定为`Long`，`next`以显式`public override`满足slot，其effective domain仍受owner限制。
+每个整数 range type `R` 都精确提供`public override operator fun iterator(): Iterator<E>`、`public infix fun step(value: E): R`与`public operator fun contains(value: E): Boolean`：`IntRange`的`E`/`R`为`Int`/`IntRange`，`LongRange`为`Long`/`LongRange`，`UIntRange`为`UInt`/`UIntRange`，`ULongRange`为`ULong`/`ULongRange`。它们都是member而非extension。range对象及其表示属性不可变；每次成功调用`rangeTo`、`rangeUntil`、`until`、`downTo`或`step`都构造fresh range对象，所以`step`结果与receiver不是同一引用。`step`结果保留first、方向与开/闭端点语义。每次`iterator()`都返回一个从first开始的全新cursor，不同cursor的进度彼此独立；cursor一旦耗尽，之后每次`next()`都返回`None`。Array/MutableArray同样以`public override operator fun iterator(): Iterator<T>`实现Iterable；internal array iterator的index固定为`Long`，`next`以显式`public override`满足slot，其effective domain仍受owner限制。
 
 `Int8`/`Int16`的endpoint在已选core函数体内显式、无损扩展为`Int`，`UInt8`/`UInt16`同理扩展为`UInt`，所以窄range元素分别是`Int`/`UInt`。`Long`/`ULong`端点不截断且分别保留在`LongRange`/`ULongRange`中。这不建立一般隐式conversion，两个已定型且类型不同的endpoint仍不能混用。
 
@@ -2268,6 +2305,14 @@ public infix fun downTo(endpoint: O): R
 - iterator先判断下一步是否越过endpoint或发生机器溢出，再更新current；不得依赖wrapping sentinel，因而MIN/MAX端点也必须正确终止。
 
 range、iterator、`until`/`downTo`/`step`/`contains`均为普通public core声明，除9.3 operator展开和上述for协议外没有按type name识别的编译器旁路。`..`与rest pattern的消歧见4.6。
+
+#### 11.8.1 字符区间
+
+`CharRange` 是普通 `public final class`，实现 `Iterable<Char>` 和 `Contains<Char>`，构造和表示仅供 core 使用。`Char` 按 11.8 的成员签名声明 `rangeTo`、`rangeUntil`、`until` 和 `downTo`，参数为 `endpoint: Char`，结果均为 `CharRange`。前两个成员分别实现 `RangeTo<Char, CharRange>` 和 `RangeUntil<Char, CharRange>`。升降序、端点包含性、空区间及对象和游标的独立性沿用 11.8 的规则。
+
+`CharRange` 提供 `iterator(): Iterator<Char>`、`contains(value: Char): Boolean` 和 `public infix fun step(value: Int): CharRange`。步长必须为正，否则抛出 `IllegalArgumentException`。`step` 保留方向、起点及端点包含性，只替换步长。
+
+迭代和成员判断以 Unicode 标量顺序为准。U+D7FF 和 U+E000 是相邻标量，步长按合法标量位置计算。例如 `('\uD7FE'..'\uE002') step 3` 依次产生 U+D7FE 和 U+E001。`in` 只对迭代会产生的元素返回 `true`。U+0000 和 U+10FFFF 均可作为端点，迭代到达边界后正常耗尽。
 
 ### 11.9 协程原语
 
@@ -2499,7 +2544,7 @@ public fun <T : Equals<T>> sameKey(left: T, right: T): Boolean =
 - generic value 的结构比较只依赖实际字段／payload，不额外约束未存储的 phantom 参数。`Box<T>(val value: T)` 可对任意合法 T 构造；只有需要比较时才要求相应字段可比较。例如 `Box<Int>` 可使用结构 `==`，仍不自动满足 `Equals<Box<Int>>`。字段不可比较时，在要求结构比较的使用处诊断首个失败字段／variant 路径；仅构造、传递或装箱不要求生成比较正文。
 - generic body 的普通 operator 调用继续遵守已有的泛型 bound 与重载规则。普通 `Equals.equals` 接口不改变既有结构比较的派生、具体化或跨库算法，也不增加按调用上下文区分结构比较正文的要求。
 - 手写 `operator fun equals(other: R): Boolean` 按普通成员规则参与决议，无需声明 Equals。同类型签名被手写成员占用时不再生成第二个同签名方法；判定占用不以 operator 标记或调用处可见性过滤，普通同签名 `equals` 也会阻止派生，但它本身不参与 `==`。其他参数类型的重载不屏蔽同类型派生；实际继承／覆写遵守普通规则。
-- 派生比较遵守 value-type `this` 按值传递规则。tuple 派生方法的有效访问域由完整类型决定，helper 所在文件或首次创建位置不增加源码访问限制；Unit 使用 core 的公开显式成员。含 `@InteriorMutable` 的值仍按 13.7 在构造、读取、传递和比较处执行 unsafe 类型使用检查。
+- 派生比较遵守 value-type `this` 按值传递规则。tuple 派生方法的有效访问域由完整类型决定，helper 所在文件或首次创建位置不增加源码访问限制；Unit 使用 core 的公开显式成员。
 - Float/Double 字段的 operator 比较遵守 11.2.2：所有 NaN 彼此相等，正负零相等。结构比较仍保留每个字段的实际语义；其他字段的用户自定义 equals 可以不满足自反性。因此不能对任意结构值改用 bitwise equality、`memcmp` 或相同存储／identity 的快捷返回，也不能将任意结构值的 `x == x` 恒折叠为 true；泛型具体化同样适用。
 - **引用类型**：class/object 可以直接声明或继承成员 operator，不自动派生结构比较。只使用表达式静态类型可见的成员；`Any == Any` 非法，运行期对象另有方法不能补齐静态类型的成员。需要 identity 比较时显式使用 `===`。
 - **`Equals<T>`（库相等）**：类型须显式声明或继承适用的 interface application，并提供合法的 `override operator fun equals`；普通继承与接口默认实现规则照常适用。只有手写 operator equals 或结构比较不产生 conformance；显式 adopt 却缺少合法实现仍是编译错误，派生结构比较不补齐接口实现。
@@ -2562,12 +2607,12 @@ public annotation class Serialize(
 )
 ```
 
-两者都是由companion或普通codec对象实现的普通实例interface，this始终是codec。请求默认实现的声明分别列出对应完整interface application；encode的数据参数和decode的结果由T确定。目标数据类型不会因codec存在获得接口，编译器不自动添加companion或向另一声明转移conformance。两个方向独立，也可由同一codec同时实现；不新增内建Codable标记，普通组合interface沿原规则使用。
+两者都是由companion或普通codec对象实现的普通实例interface，this始终是codec。请求默认实现的声明在实际实现者上用 `@GenerateWith("scoop.codec", [...])` 选择对应完整 interface application；encode的数据参数和decode的结果由T确定。目标数据类型不会因codec存在获得接口，编译器不自动添加companion或向另一声明转移conformance。两个方向独立，也可由同一codec同时实现；不新增内建Codable标记，普通组合interface沿原规则使用。
 
 #### 11.13.1 实现选择与合成条件
 
-- 先按普通override/default规则选择合法的用户实现或继承实现；缺少实现时，才为当前实现类型上的核心requirement合成普通方法。两个方向独立决定，手写一个不影响另一个。错误的显式override仍然报错；无关的合法overload不占用requirement。
-- 编译器只识别实际core协议声明的typed identity；用户同名interface或annotation没有特殊行为。用户subinterface可继承完整的`ValueEncoder<T>`或`ValueDecoder<T>`并增加其他requirement；编译器只补齐encode/decode，其他缺失方法仍是正常错误。
+- 先按普通override/default规则选择合法的用户实现或继承实现；缺少实现且实际实现者选择 `scoop.codec` 时，由该生成器为核心 requirement 生成普通方法体。两个方向独立决定，手写一个不影响另一个。错误的显式override仍然报错；无关的合法overload不占用requirement。
+- 生成器按实际 core 声明身份识别协议和注解。用户subinterface可继承完整的`ValueEncoder<T>`或`ValueDecoder<T>`并增加其他requirement；该生成器只补齐 encode/decode，其他缺失方法仍是正常错误。
 - 两个方向的被描述类型都是interface application中的T，不是codec的receiver类型。struct按源码字段处理，enum按variant/payload处理，tuple按元素处理。按11.13.4在定义处为每个参与字段分别确定`ValueEncoder<F>`或`ValueDecoder<F>`值，encode读取value的字段，不读取codec自身的依赖字段作为数据。缺失能力、歧义或不可构造形状报错，不生成运行期失败stub。
 - 数据class的自动处理范围仍是普通final class且没有显式class基类。encode读取value所属目标owner的存储property；带自定义accessor或委托的property须显式处理。decode还要求目标有唯一primary constructor，所有参与状态来自其val/var参数；未参与的普通构造参数须有 default；ignore 的存储参数可由 default 或声明处 Option 的 None 补值，其他存储状态须明确 Serialize(ignore = true) 并能按既有规则初始化。字段读取和constructor调用都必须处于codec的正常访问域；合成不创建超出9.1.5的额外权限。
 - computed/abstract property不作为存储字段参与派生。无参与字段的普通struct/class编码为record，不能把intrinsic类型当成空record。开放/抽象class、带class基类、singleton或其他不满足上述映射的目标使用手写codec；object可以实现任一方向，但自动构造不会尝试创建新的singleton。将编码移入codec不扩大class自动派生范围。
@@ -2584,6 +2629,8 @@ List/MutableList没有唯一默认解码结果。核心库提供普通
 
 Any、函数、Ptr及两种原生函数指针没有默认codec。用户可手写`ValueEncoder<List<T>>`、
 `ValueDecoder<List<T>>`、`ValueEncoder<Any>`或`ValueDecoder<Any>`等实现；不从运行期类型名推断具体codec。
+
+用于自动解码的 record 须从生成方法的访问域只见一个构造器，且为主构造器。其他构造入口使用 companion 上的具名工厂。生成正文通过普通具名调用构造；11.13.3 的简单默认值可直接补值，其余缺失且有默认值的形参省略，由编译器按 8.5 绑定和实例化默认值。只生成编码或手写解码的类型可按普通规则定义构造器。
 
 #### 11.13.2 容器协议与库边界
 
@@ -2684,6 +2731,8 @@ rename 适用于 record 存储字段／property、enum variant；其余三项仅
 
 解码先按构造参数顺序读取全部已提供字段，再完成 container 检查，随后按参数顺序为缺失项执行定义处已绑定的 default，最后调用正常构造器。default 可引用前面参数，每次构造至多执行一次；直接补 None 不执行用户代码。显式 null 不触发 default，是否接受由字段 codec 决定；required 只要求 key 存在。缺失字段、ignore 字段及未选 variant 不求值字段 codec。
 
+自动解码与 12.7 的 CLI 绑定对简单默认值共用直接补值规则：默认值的已绑定正文没有前置语句，且结果直接为 Boolean 字面量、核心 Option 的 None 或空数组字面量时，在输入检查完成后为缺失项生成同类型的值并显式传参，不为这些字段组合展开构造调用。空数组在每次实际缺失时独立创建。括号、限定名和透明 alias 不改变已绑定结果；不对变量读取、函数调用、非空数组或其他表达式推断等价性。其他默认值继续通过省略具名实参处理，保留定义处绑定、前参引用及用户代码的求值顺序；ignore 参数仍按原规则固定省略。
+
 编码按字段声明序，每个参与字段只读取一次，先决定是否省略，再创建 child、求值已选 codec 并调用。ignore 不读取、不创建 child、不求值 codec。None 仅在原声明外层是实际核心 Option、required／emitNull 均为 false，且没有 default 或 default 是直接绑定到核心 None variant 的表达式时省略。括号、限定名和透明 alias 不改变该直接表达式；变量读取、函数调用及其他表达式不推断等价性。其他字段总是写出，不执行 default、比较任意值或调用 equals。因此 default 为 Some("guest") 或函数调用的 Option 字段，其 None 仍须交给 codec，避免省略后解码恢复为不同值。显式注入的完整 Option codec 继续优先；emitNull 的含义是保留字段并交给该 codec，实际 wire 值由其决定。
 
 字段存在性由原成员绑定后的类型确定，在泛型具体化前保留：Box<T>(val value: T) 的无 default 字段始终必填，即使后来 T 为 Option；val value: T? 则在声明处已经是 Option，按上述可缺省规则处理。透明 alias 使用同一已展开类型事实，不能按短名、问号拼写或具体化后类型重新选择规则。针对具体化目标直接请求合成也遵守原成员事实。
@@ -2726,7 +2775,9 @@ public struct Box<T>(val value: T) {
     }
 }
 
+@GenerateWith("scoop.codec", ["ValueEncoder<Box<E>>"])
 public class BoxEncoder<E>(private val element: ValueEncoder<E>) : ValueEncoder<Box<E>>
+@GenerateWith("scoop.codec", ["ValueDecoder<Box<E>>"])
 public class BoxDecoder<E>(private val element: ValueDecoder<E>) : ValueDecoder<Box<E>>
 ```
 
@@ -2768,6 +2819,8 @@ public enum MemoryOrder {
 
 AtomicInt/AtomicLong 另提供 `fetchAdd`、`fetchSub`、`fetchAnd`、`fetchOr`、`fetchXor`，AtomicBoolean 另提供 `fetchAnd`、`fetchOr`、`fetchXor`；各方法接收一个 V 和默认 SeqCst 的 order，原子更新后返回旧值。整数加减按对应位宽 wrapping。CAS 为 strong，不允许无竞争时的伪失败；AtomicRef 的 expected 比较使用对象身份，不调用用户 equals。GC 移动对象不改变这一身份。
 
+例如，`AtomicRef<Any>` 中存有一次装箱得到的引用。将 `load()` 的结果或它的引用副本用作 expected，只要 CAS 比较时槽内仍是该对象，CAS 就成功。若将原值再次装箱用作 expected，按 4.4.4，两次装箱可以指向同一对象，也可以指向不同对象。CAS 的返回值、写入与内存序按实际比较结果确定。
+
 内存序必须是编译期常量，非法操作／内存序组合为编译错误，规则与 C11 对应操作一致：
 
 这里的常量是静态解析到的 `MemoryOrder` 无 payload variant，或方法声明中的这类默认值；括号及同一类型的 alias 限定名不改变结果。普通局部变量、属性读取、函数参数和函数调用不属于此类常量。带内存序参数的原子 intrinsic 方法不能取可调用引用；需要间接调用时，可在普通 lambda 中固定内存序再调用该方法。内建原子方法为 `@NoGC`，参数求值仍遵守普通 GC 规则；构造原子对象会分配。
@@ -2804,6 +2857,8 @@ core 提供公开 intrinsic struct `MaybeUninit<T>`，恰有一个 invariant、�
 这三个操作是封闭 typed intrinsic，本身只零化、复制或取值，不分配和回调。实参求值仍可有副作用、异常和 safepoint；NoGC 代码继续要求实际使用的完整表示为 GC-free。assumeInit 违反动态前提属于 unsafe 契约违反，不增加初始化位、运行期检查、异常或 `isInitialized`：合法 T 本身也可能全零。
 
 wrapper 的 managed 槽始终为 null 或有效引用，复用 T 的精确 value scan；GC-free 当且仅当 T GC-free。普通赋值、字段或数组 setter 写入新的 wrapper；写入 uninit 即清除旧引用，不另设 reset/write intrinsic。合法 wrapper 不表示合法 T，不能施加 T 的 nonnull、enum tag 或 niche 假设，也不能使用 LLVM undef/poison 代替零化。布局相同不授予 C-FFI-safe 资格或相同的调用 ABI；物理分类见实现规范 2.4。
+
+一次按值读取取得 wrapper 当时的完整表示，包括 padding。该快照的副本可按 4.4.4 复用装箱，后续对源存储的写入只影响再次读取该存储的结果。复制或装箱本身均不要求 payload 已成为合法的 T。
 
 ### 11.16 文本 writer
 
@@ -2889,7 +2944,7 @@ use 以 receiver 调用 block 恰好一次，正文正常返回或抛出后调�
 
 ### 11.19 编译期输入 intrinsic
 
-本节与[编译期 intrinsic 设计](../compile-time-intrinsics/DESIGN.md)规定首批文件／环境输入能力及必要的静态表示。env／includeStr／includeBytes／includeDir 及编辑器资源通知链已实现；本轮不追加 9.1.2 中尚未实现的常量控制表达式。声明位于 reserved core Cone `scoop:scoop.core:0.1.0` 的普通 package `scoop.compiler`；该 package 的声明不进入默认 prelude，也不在根 package 转导出。使用方可显式 `import scoop.compiler.includeStr`、`import scoop.compiler.env as compileEnv` 或 `import scoop.compiler.*`，导入后调用短名或 alias，不增加无 import 的包限定调用。各导入形式使用同一 typed intrinsic 语义；package 本身仍不是 exact import 的合法终点。后续编译期 intrinsic 同样在此 package 组织；package 本身不赋予编译器能力，识别仍遵守 13.1 的 typed registry。
+本节与[编译期 intrinsic 设计](../compile-time-intrinsics/DESIGN.md)规定首批文件／环境输入能力及必要的静态表示。env／includeStr／includeBytes／includeDir 及编辑器资源通知链已实现；本轮不追加 9.1.2 中尚未实现的常量控制表达式。声明位于 reserved core Cone `scoop:scoop.core:0.1.0` 的普通 package `scoop.compiler`；该 package 的声明不进入默认 prelude，也不在根 package 转导出。使用方可直接调用 `scoop.compiler.env("SCOOP_BUILD_TAG")`，也可通过 exact／star import 或 alias 调用。各写法使用同一 typed intrinsic 语义。后续编译期 intrinsic 同样在此 package 组织，识别遵守 13.1 的 typed registry。
 
 ```scoop
 package scoop.compiler
@@ -2988,13 +3043,13 @@ kind = "library" # 或 "executable"、"native-app"
 - dependency key是exact `group:name`，version是包管理规范2.2的要求；`"1.2.3"`默认caret，`"=1.2.3"`才是精确固定。来源可为path、Git/GitHub、registry、显式artifact或默认系统库。PM按完整闭包选择版本，写入`Cone.lock`；driver与编译器只消费精确绑定；
 - 没有显式来源的普通依赖使用明确配置的registry；`group = "scoop"`继续使用显式artifact search roots及`<sysroot>/lib/<canonical-target-triple>/<name>.slib`，core另遵守12.6。系统库必须匹配key并满足版本要求，且为当前目标的普通library。显式来源失败或不兼容时直接报错，不切换来源、读取随包源码或自动重建；
 - locator及registry URL、Git commit用于依赖选择、lock与构建更新，不进入ConeIdentity、实体identity、`.slib`语言身份、初始化顺序或源码诊断identity。相对路径以声明它的manifest为基准，workspace共享值以定义处为基准。所选source/artifact必须匹配key和版本要求；同坐标不同来源不能被静默合并；
-- 首版不提供`latest`、optional/build dependency、feature、依赖platform条件或alias；测试依赖见12.2.4。workspace、获取、求解及lock由独立`scoop-pm`负责；`scoop`消费lock的精确图及本地输入并编排构建；`scoopc`只接收具体编译配置和依赖参数，不读取Cone.toml/Cone.lock或匹配版本要求。native C++模式见12.2.1；
+- 生产与测试依赖的表值支持可选的 `when`，按 12.2.2 的目标条件选择直接依赖，语法及求解顺序见[包管理规范 2.2](SCOOP-PACKAGE-SPEC.md#22-版本语义)。测试依赖的可见性见 12.2.4。workspace、获取、求解及 lock 由独立的 `scoop-pm` 负责，`scoop` 消费精确图及本地输入并编排构建。`scoopc` 只接收具体编译配置和依赖参数，不读取 Cone.toml/Cone.lock 或匹配版本要求。首版不提供 `latest`、optional/build dependency、feature 或 alias。native C++ 模式见 12.2.1。
 - `scoop build/run`省略root时，由PM从cwd向上定位最近Cone.toml及其所属workspace；成员内默认选该成员，workspace根使用default-members。`--workspace`或`-p group:name`显式选择，run要求唯一executable。显式`.scoop`继续使用下述独立单文件规则，不读取相邻workspace。低层`scoopc build`仍要求明确输入；
 - `scoop:single-file:0.0.0`是另一reserved coordinate，用户manifest不得声明它。`scoop build/run`收到basename扩展名精确为`.scoop`、跟随symlink后目标为已存在regular file的operand时，构造`kind = executable`、source set恰好为该文件、logical source path恒为`main.scoop`、direct Cone dependency为core、std及头部显式dep并集的typed synthetic projection；symlink cycle、dangling link或最终目标非regular file是输入错误，resolved host path不进入identity。显式文件operand即使位于某Cone目录中也不读取相邻`Cone.toml`、其他`.scoop`、C/C++ source或blob；额外依赖仅由头部 `//! dep: group:name:version` 声明，沿显式 cone-path 与 sysroot 的精确产物查找，不隐式构建相邻源码。该`.slib`可缓存，并可作为产生它的build/run或显式`scoop link --root-slib`的唯一executable root；但不能作为可分发artifact发布、作为dependency或被manifest artifact locator引用；
 - 单文件依赖头部仅到首个语言 token（包括被忽略的 package）之前；允许首行 shebang、空白和普通注释穿插。只有真实行注释 `//! dep: group:name:version` 指定精确坐标；不读取块注释、文档正文或字符串中的相似文本。dep 缺少冒号/坐标、非法 coordinate/SemVer、重复显式坐标均定位到原始注释行报错；其他 `//!` 与 token 后的所有注释按普通注释处理。默认依赖始终为 `scoop:scoop.core:0.1.0` 和 `scoop:scoop.std:0.1.0`，显式相同坐标只合并边，重复源码声明仍报错；不同版本沿现有版本冲突规则处理。普通 manifest build/test/doc 不解释这些注释。依赖不隐式导入名称，core prelude 保持；
 - manifest Cone的source identity是`(ConeIdentity, normalized Cone-relative source path)`，保留从Cone根开始的完整路径，不以显式源码根为基准截短；single-file 的原始输入使用相同pair形态，第一项固定为由reserved `scoop:single-file:0.0.0`计算的`ConeIdentity`，第二项固定为`main.scoop`。生成方法体在同一 Cone 下保留自己的逻辑来源，不成为额外的输入文件或顶层声明。host绝对路径、CLI relative/absolute/symlink spelling、inode、mtime、目录枚举顺序与临时输出路径不进入语义identity；只有语言允许跨文件同名的file-private/hidden实体才把该source identity加入其declaration key。single-file构建记录另外区分实际source及其修改时间／大小、实际依赖结果、compiler/schema/target/toolchain；需要编译时源码内容参与正常语义计算，不因共用reserved identity而冒用另一输入的缓存；
 
-Cone 可声明仅供应用打包工具消费的 `[bundle]` 表或 `bundle.config` 文件引用，见[包管理规范 §2.3](SCOOP-PACKAGE-SPEC.md#23-bundle-工具-metadata)和[scoop-bundle 设计](../scoop-bundle/DESIGN.md)。该表不改变语言编译配置、实体身份、依赖或 `.slib`；普通 build/check 不读取其外置文件。
+Cone 可通过 `[tool.<名称>]` 表为外部工具保存配置。成员发现保留各工具的 TOML 内容和声明位置，普通编译只消费语言和构建字段。各工具负责解释自己的字段，例如 `scoop bundle` 使用 `[tool.bundle]` 选择打包配置或外置文件。详见[包管理规范 §2.3](SCOOP-PACKAGE-SPEC.md#23-外部工具配置)。
 
 executable Cone 可使用 `[windows]` 节：`subsystem = "console" | "gui"`（缺省 `"console"`）选择 Windows PE 的 console／GUI subsystem；可选 `rc = "resources/app.rc"` 指定相对于 Cone 根的 RC 文件。两项属于同一节，未知字段、非法取值及非 executable Cone 使用该节均为 manifest 错误。配置只作用于 Windows target；其他 target 不读取 RC 文件。两种 subsystem 保留相同的 Scoop `main`、Unicode argv、CRT 初始化／终止及退出码规则，不隐式启动窗口库或消息循环。测试 executable 始终使用 console，不继承生产 executable 的 GUI 配置。资源编译与 artifact-only 链接合同见实现规范及 [Windows 设计 3.4](../windows-targets/DESIGN.md#34-windows-executable-配置与资源)。
 
@@ -3002,9 +3057,9 @@ executable Cone 可使用 `[windows]` 节：`subsystem = "console" | "gui"`（�
 
 #### 12.2.1 Native C/C++／Objective-C 源码
 
-manifest Cone 可在 `[native]` 中配置 `include`、`c_flags`、`cxx_flags`、`objc_flags` 与 `cxx`，并以 `[[native.sources]]` 的 `path` 和可选 `when` 列出源码。`native.sources` 只选择单个 regular file；`.c` 按 C 编译，`.cc`、`.cpp`、`.cxx` 和 `.C` 按 C++ 编译，Darwin 的 `.m` 按 Objective-C 编译，不递归发现其他 native 源码。省略的数组为空；`include` 是头文件搜索目录，允许普通相对路径（含 `..`）或绝对路径；相对路径以 Cone 根为基准，保留路径分量供实际文件系统解析。native.sources 使用 Cone 相对路径，沿用 12.2.2 的分隔符、空路径、绝对路径、盘符、NUL 与 glob 限制，词法折叠重复分隔符、`.` 及可以消去的 `..`，但允许保留越出 Cone 根的前置 `..`，以引用共用的 vendor 源码；Scoop 源码的逻辑路径规则不变。条件筛选先于选中文件的存在性、后缀与语言开关检查。native 源码以声明的归一化路径区分 translation unit，不比较 inode 或将指向同一物理文件的不同路径合并。
+manifest Cone 可在 `[native]` 中配置 `include`、`c_flags`、`cxx_flags`、`objc_flags` 与 `cxx`，并以 `[[native.sources]]` 的 `path` 和可选 `when` 列出源码。`native.sources` 只选择单个 regular file；`.c` 按 C 编译，`.cc`、`.cpp`、`.cxx` 和 `.C` 按 C++ 编译，Apple 目标 的 `.m` 按 Objective-C 编译，不递归发现其他 native 源码。省略的数组为空；`include` 是头文件搜索目录，允许普通相对路径（含 `..`）或绝对路径；相对路径以 Cone 根为基准，保留路径分量供实际文件系统解析。native.sources 使用 Cone 相对路径，沿用 12.2.2 的分隔符、空路径、绝对路径、盘符、NUL 与 glob 限制，词法折叠重复分隔符、`.` 及可以消去的 `..`，但允许保留越出 Cone 根的前置 `..`，以引用共用的 vendor 源码；Scoop 源码的逻辑路径规则不变。条件筛选先于选中文件的存在性、后缀与语言开关检查。native 源码以声明的归一化路径区分 translation unit，不比较 inode 或将指向同一物理文件的不同路径合并。
 
-native 预处理除编译器的目标宏外，还定义当前 target 对应的 `SCOOP_TARGET_OS_DARWIN`／`SCOOP_TARGET_OS_LINUX`／`SCOOP_TARGET_OS_WINDOWS`、`SCOOP_TARGET_ARCH_AARCH64`／`SCOOP_TARGET_ARCH_X86_64` 及 `SCOOP_TARGET_ENV_NONE`／`SCOOP_TARGET_ENV_GNU`／`SCOOP_TARGET_ENV_MUSL`／`SCOOP_TARGET_ENV_MSVC_UCRT`／`SCOOP_TARGET_ENV_LLVM_MINGW_MSVCRT`／`SCOOP_TARGET_ENV_LLVM_MINGW_UCRT`；每组只定义匹配项，值为 `1`。
+native 预处理除编译器的目标宏外，还定义当前 target 对应的 `SCOOP_TARGET_OS_DARWIN`／`SCOOP_TARGET_OS_IOS`／`SCOOP_TARGET_OS_LINUX`／`SCOOP_TARGET_OS_HMOS`／`SCOOP_TARGET_OS_WINDOWS`、`SCOOP_TARGET_ARCH_AARCH64`／`SCOOP_TARGET_ARCH_X86_64` 及 `SCOOP_TARGET_ENV_NONE`／`SCOOP_TARGET_ENV_GNU`／`SCOOP_TARGET_ENV_MUSL`／`SCOOP_TARGET_ENV_OHOS`／`SCOOP_TARGET_ENV_MSVC_UCRT`／`SCOOP_TARGET_ENV_LLVM_MINGW_MSVCRT`／`SCOOP_TARGET_ENV_LLVM_MINGW_UCRT`；每组只定义匹配项，值为 `1`。
 
 `native.include` 的每个元素可为路径字符串、`{ path = "...", when = { ... } }` 或 `{ sysroot = "...", when = { ... } }` 表。表必须且只能提供 `path`、`sysroot` 之一；字符串等价于只有 `path` 的表。`path` 支持普通绝对路径或相对 Cone 根的路径；`sysroot` 必须是非空相对路径，以本次所选 Scoop sysroot 的 `lib/<canonical-target>/` 为基准，例如 `{ sysroot = "openssl/include" }`。这里的 sysroot 不是 `--native-sysroot` 指定的操作系统 SDK。路径保留分量供实际文件系统解析，不作变量展开，不增加来源或符号链接审计。
 
@@ -3015,6 +3070,8 @@ include 搜索目录允许不存在，直接交给所选 C/C++ 编译器按搜�
 编译选项按 argv 元素传递，不作 shell 展开。`-I`、`-iquote`、`-isystem`、`-idirafter`、`-include` 和 `-imacros` 中的路径采用同一普通文件系统路径规则，在实际 native 编译时解析；空路径与 NUL 非法，不按路径是否越出 Cone 根拒绝头文件输入。响应文件、额外 compiler plugin/specs、编译器搜索前缀以及 linker 参数不由 `c_flags`／`cxx_flags` 接收；target、sysroot、输入语言、编译阶段、依赖输出和产物路径由 driver 管理。头文件按实际 include 搜索规则读取，不限制物理归属或审计符号链接来源；runtime 内部头文件不属于公开支持的 API。driver 自动提供公开 FFI 头 `scoop_rt.h` 及其公开依赖，输入与缓存契约见实现规范 2.7。
 
 Windows Microsoft driver 的 `/I`、`/FI` 路径及 `/D`、`/U` 宏参数使用相同规则，其余 `/` 编译选项按原 argv 传递。目标、CRT linkage、输入语言、编译阶段、依赖输出、产物位置和 LTCG 仍由 driver 管理；不能用 native flags 改换这些配置。GNU 风格的 include 选项只在所选 driver 能保持相应语义时使用，否则给出正常的选项不支持诊断。
+
+`cxx_flags` 中的 `-frtti` 和 `-fno-rtti` 分别开启和关闭当前 Cone 的 native C++ RTTI，可在 GNU 风格和 Microsoft 风格的 C++ driver 间共用。
 
 manifest Cone 通过 `[native]` 中的 `cxx` 字段显式启用 C++，省略时为 `false`。该字段接受 Boolean，或包含 `when` 的表；后者按 12.2.2 的目标条件决定本次编译是否需要 C++。例如：
 
@@ -3031,14 +3088,14 @@ cxx_flags = ["-std=c++20"]
 - C++ 编译使用所选 target 的配套 C++ driver，例如 GNU 工具链的 `g++` 或 Darwin Apple Clang 的 `clang++`。缺少可用的 C++ 编译器或运行库时报错，不能使用其他 target 或宿主机的工具链代替。不要求 C/C++ driver 的完整版本号或目标名称字符串相等；兼容性由实际目标输入、编译和链接操作确定。
 - C++ 链接需求写入 `.slib`，并沿最终程序的完整依赖闭包传递。即使 root Cone 自己没有 C++ 源码或未开启 `cxx`，只要闭包需要 C++，最终链接就必须使用所选 target 配套的 C++ 运行库配置；Darwin 由 LLD 直接消费显式 SDK stub，其他目标按实现规范 2.8 使用配套 driver；`cxx = false` 不能取消依赖的要求。
 - **当前不支持 C++ 与 musl target 的组合**，包括 musl 的静态和动态链接模式。当前 Scoop musl 工具链没有配套的 C++ 标准库与 C++ ABI 运行库；musl 提供 libc 本身，不包含这些库。这是当前工具链集成范围的限制，不是 musl 原理上不能支持 C++。musl 下当前 Cone 开启 `cxx`，或依赖闭包要求 C++，都必须给出明确的不支持诊断。
-- C++ 环境包括 Darwin/AArch64 与 amd64、Linux/amd64 GNU，以及 Windows 三个完整 target 对应的 MSVC STL 或 LLVM-MinGW libc++；Windows 实施状态见实现规范。Scoop 与 C++ 之间通过现有 C ABI 和 `extern "C"` 包装函数互操作；C++ 异常必须在 native 一侧处理，不能穿越 Scoop 的 FFI 边界。工具链、产物与链接细则见实现规范 2.7～2.8，异常边界见运行时规范 5.5。
+- C++ 环境包括 Darwin/AArch64 与 amd64、Linux GNU 的 AArch64 与 amd64，以及 Windows 三个完整 target 对应的 MSVC STL 或 LLVM-MinGW libc++；Windows 实施状态见实现规范。Scoop 与 C++ 之间通过现有 C ABI 和 `extern "C"` 包装函数互操作；C++ 异常必须在 native 一侧处理，不能穿越 Scoop 的 FFI 边界。工具链、产物与链接细则见实现规范 2.7～2.8，异常边界见运行时规范 5.5。
 - single-file 模式不读取 `[native]`，不启用该配置。
 
-Darwin 选中的 `.m` 使用同一目标的 Apple Clang，以 Objective-C、C11 和 ARC 编译；`objc_flags` 只作用于这些 translation unit，可覆盖 C 标准而不能覆盖输入语言、ARC 或 Objective-C runtime ABI。无需开启 `cxx`，也不隐式引入 C++ 运行库。`.c`、generated-C bridge 和 runtime 仍按 C 编译；C／C++ flags 不传给 Objective-C。非 Darwin 选中 `.m` 明确诊断，条件未选中的 `.m` 不检查存在性或启动 Objective-C 工具；`.mm` 不在支持范围。AppKit、Foundation 等 framework 通过 12.2.3 的普通 native libraries 声明，native 层使用 C ABI 包装并在返回 Scoop 前处理 Objective-C 异常。此能力不增加 Scoop 的 Objective-C 语法或 runtime 调度 ABI。
+Apple 目标（macOS 和 iOS）选中的 `.m` 使用同一目标的 Apple Clang，以 Objective-C、C11 和 ARC 编译；`objc_flags` 只作用于这些 translation unit，可覆盖 C 标准而不能覆盖输入语言、ARC 或 Objective-C runtime ABI。无需开启 `cxx`，也不隐式引入 C++ 运行库。`.c`、generated-C bridge 和 runtime 仍按 C 编译；C／C++ flags 不传给 Objective-C。非 Apple 目标选中 `.m` 明确诊断，条件未选中的 `.m` 不检查存在性或启动 Objective-C 工具；`.mm` 不在支持范围。AppKit、Foundation 等 framework 通过 12.2.3 的普通 native libraries 声明，native 层使用 C ABI 包装并在返回 Scoop 前处理 Objective-C 异常。此能力不增加 Scoop 的 Objective-C 语法或 runtime 调度 ABI。
 
 #### 12.2.2 Scoop 源码选择与平台条件
 
-平台条件的允许 os/arch/env 值来自 driver 提供给 manifest 解析器的实际支持目标目录，不由公共身份类型或 LLVM 枚举推导；条件始终按构建 target 选择，与宿主平台无关。
+平台条件的允许 os/arch/env 值来自 driver 提供给 manifest 解析器的实际支持目标目录，不由公共身份类型或 LLVM 枚举推导；条件始终按构建 target 选择，与宿主平台无关。HarmonyOS ARM64 的正式目标为 `aarch64-unknown-linux-ohos`，条件为 `os = "hmos"`、`arch = "aarch64"`、`env = "ohos"`；不匹配 Linux GNU 或 musl 条件。对应 native 宏为 `SCOOP_TARGET_OS_HMOS`、`SCOOP_TARGET_ARCH_AARCH64` 和 `SCOOP_TARGET_ENV_OHOS`。该目标支持 native C / C++，以 OHOS libc 和 libc++ 为原生环境，复用第 13 章的 C ABI 及 12.4.4 的 native-app 入口。
 
 manifest 顶层可使用 `[[sources]]` 表数组，每项具有必需的 `path` 和可选的 `when`。例如：
 
@@ -3058,19 +3115,21 @@ when = { os = "darwin" }
 - **默认模式**：未出现顶层 `sources` 字段时，递归收集 `src/` 下扩展名精确为 `.scoop` 的 regular files。`native.sources` 不改变这一默认规则。
 - **显式模式**：出现 `sources` 字段后，它就是完整的 Scoop 源码选择清单，公共目录或公共文件也必须列出；不再隐式扫描或追加 `src/`。显式空数组、所有条件都不匹配或选中目录没有源码时，不回退到默认模式；最终源码集合为空是构建错误。
 - **路径**：`path` 是 Cone 相对的目录或单个 `.scoop` regular file，不限于 `src/`。使用 `/` 分隔，折叠重复分隔符和 `.`，并按词法消去不越出 Cone 根的 `..`；`.` 可选择 Cone 根。空路径、绝对路径、盘符前缀、反斜线、NUL 和 glob 元字符 `*?[]` 不合法，归一化结果也必须满足这些约束。目录递归收集 `.scoop` 文件。非 UTF-8、选中路径不存在或类型不符、实际 I/O 或目录遍历循环错误在 parse 前报告。symlink 按普通文件定位规则使用，不以目标是否位于 Cone 根下决定允许读取，也不审计 owner、权限或 inode。
-- **条件**：省略 `when` 表示无条件；`os ∈ {darwin, linux, windows}`、`arch ∈ {aarch64, x86_64}`、`env ∈ {gnu, musl, none, msvc-ucrt, llvm-mingw-msvcrt, llvm-mingw-ucrt}`，均按构建 target 求值。多个键取“与”，同一键的字符串数组取“或”；未知字段、键、值或错误的数据类型是 manifest 错误。该谓词也用于 `native.sources` 和 `native.libraries`，不为 Cone dependency 增加平台条件。
+- **条件**：省略 `when` 表示无条件；`os ∈ {darwin, ios, linux, hmos, windows}`、`arch ∈ {aarch64, x86_64}`、`env ∈ {gnu, musl, ohos, none, simulator, msvc-ucrt, llvm-mingw-msvcrt, llvm-mingw-ucrt}`，均按构建 target 求值。`darwin` 选择 macOS 源码，`ios` 选择 iOS 源码，`env = "simulator"` 选择模拟器。多个键取“与”，同一键的字符串数组取“或”；未知字段、键、值或错误的数据类型是 manifest 错误。`native.sources`、`native.libraries` 及 12.2 的依赖条件共用该谓词。
 - **选择顺序**：先校验全部条目的字段、路径形式和 `when`，再按 target 筛选；只对选中的路径检查文件系统存在性、枚举源码并进行解析和语义检查。没有被任何匹配条目选中的文件不参与编译，不能由默认扫描补入。
 - **重叠与重复**：同一 target 下选中的目录不能相同或互相包含，选中的单文件不能同时被选中目录覆盖。重复的规范化路径、或经 symlink 解析到同一源文件的重复选择，均报构建错误并指出相关条目；不静默去重，不定义先后覆盖。互斥条件在不同 target 选中同一路径不构成重复。
 - **确定性**：最终文件按完整的 normalized Cone-relative `/` path 的 UTF-8 byte order 排序。相同文件的 source identity 不因显式/默认选择、清单顺序或源码根分组改变。源码选择与缓存规则见实现规范 2.1、2.7。
-- **范围**：single-file 模式继续只编译指定文件，不读取相邻清单。平台条件仅选择文件或目录，不提供 Scoop 文件内条件编译、声明级 `@Target` 或 `expect`/`actual`。
+- **范围**：single-file 模式继续只编译指定文件，不读取相邻清单。本节的 `sources` 条目选择整个文件或目录，不提供 Scoop 文件内条件编译、声明级 `@Target` 或 `expect`/`actual`。
 
 #### 12.2.3 Native 系统库
 
 `[[native.libraries]]` 以必需的 `name`、可选的 `kind` 和 12.2.2 的 `when` 声明逻辑 native 库；name 不是文件路径或 linker 参数。kind 可为 `default`（省略时采用）、`dynamic`、`static`、`framework`，分别对应实现规范 2.8 的 TargetDefault、Dynamic、StaticArchive、Framework；本清单不提供 grouping 或任意链接参数。按 target 筛选后的要求写入 `.slib` 并沿依赖闭包传递，与非空 `@Extern(lib = ...)` 使用同一库合并、符号绑定和冲突规则。native 源码可以是库的唯一使用者，不要求另写无用途的 Scoop extern 声明。
 
-库解析先检查全部显式 library roots；没有候选时检查所选 Scoop sysroot 的 `lib/<canonical-target-triple>` 和该目录下的 `openssl/lib`、`nghttp2/lib`；这一层仍无候选才允许使用所选 target 的平台 provider 默认目录。Linux 使用所选 native toolchain/sysroot 的系统库目录，Darwin 使用所选 SDK 的库和 framework 目录。交叉编译不回退到宿主工具链或宿主系统目录。已选层中的候选损坏、不兼容或歧义仍报错，不能静默改用下一层。只查询实际声明的库；未使用的库不读取或准备。
+库解析先检查全部显式 library roots；没有候选时检查所选 Scoop sysroot 的 `lib/<canonical-target-triple>` 和该目录下的 `openssl/lib`；这一层仍无候选才允许使用所选 target 的平台 provider 默认目录。Linux 使用所选 native toolchain/sysroot 的系统库目录，Darwin 使用所选 SDK 的库和 framework 目录。交叉编译不回退到宿主工具链或宿主系统目录。已选层中的候选损坏、不兼容或歧义仍报错，不能静默改用下一层。只查询实际声明的库；未使用的库不读取或准备。
 
 平台默认查找只解析已经声明的逻辑库需求，不发现相邻 native 源码或任意库；空 lib 的默认 namespace 也不因此扫描系统目录。具体 target、link mode、候选格式、产物绑定和缓存规则见实现规范 2.8。
+
+12.2.5 的 Swift 生产声明投影到同一逻辑库要求表；本次构建已生产的库由 driver 显式绑定。普通系统库声明不因此触发 Swift 构建。Framework 表示包布局，其内部 archive／动态 Mach-O 的链接分支见实现规范 2.8.1。
 
 #### 12.2.4 测试配置与生产构建隔离
 
@@ -3098,6 +3157,46 @@ when = { os = "linux" }
 生产源码定义处的名称候选只包含生产声明，测试源码定义处可同时使用生产与测试声明。此规则作用于 import、package 限定名称、类型、值、函数及扩展候选的收集，先于重载选择；测试声明不能补齐生产代码中缺失的名称，也不能改变已有生产调用的选择。泛型正文和默认实参继续使用定义处的源码环境。生产与测试仍处于同一 Cone，9.1.5 的 internal、文件 private 和成员 private/protected 规则保持不变。
 
 依赖名称查找同样使用定义处的生产／测试角色：生产源码只收集生产 direct dependency 的公开 binding，测试源码收集生产与测试 direct dependency 的并集。筛选先于 package 前缀、同名冲突、重载及 re-export 路由合并；仅来自测试依赖的 package 不遮蔽生产源码中的类型或值。筛选依据当前 Cone 的直接依赖边，不按实体的原始声明 Cone 排除：同一实体经生产依赖 re-export 时仍可用；已经选中的生产 API 签名及其公开成员继续使用完整依赖闭包中的 typed 实体。core 始终沿生产依赖绑定，不能被分类为仅用于测试的依赖。
+
+#### 12.2.5 Swift 包原生库
+
+本节规定 Swift 包生产、缓存和 C ABI 消费合同，实现及目标验收进度见 [实施记录](../swift-libraries/PROGRESS.md)。完整流程见 [Swift 原生库设计](../swift-libraries/DESIGN.md)。本阶段消费 Swift package 中已经存在的 `@c` 导出，由用户手写 Scoop `@Extern`；bindgen 和自动 Swift 包装留到下一阶段。
+
+普通 Cone 可通过 `[[native.swift]]` 声明外部 Swift library product 的生产：
+
+```toml
+[[native.swift]]
+package = "native/swiftmath"
+product = "SwiftMath"
+linkage = "static"
+format = "library"
+when = { os = "darwin" }
+inputs = ["native/swiftmath/config/build.json"]
+env = ["SWIFTMATH_FEATURE"]
+```
+
+- `package` 必需，指向含 Package.swift 的目录，使用相对 Cone 根的普通 native 路径规则，允许用于共用输入的 `..`；不接受 shell 展开或 glob。
+- `product` 必需，是 SwiftPM 的实际 library product 名，同时作为逻辑 native 库名。`linkage` 必需，为 `static` 或 `dynamic`；SwiftPM product 必须显式声明相同类型，automatic product 不保证独立库，缺少匹配的 `.a`／`.dylib` 时报告所需产物；不分析或改写其清单，也不生成空壳 Swift target。
+- `format` 默认 `library`，也可为 `framework`。library 按 linkage 交付 `.a` 或 `.dylib`。framework 必需 `bundle_id`，且实际构建必须提供与 product 同名的 Swift 模块；模块可以有正常依赖。library 禁止 bundle_id。framework 可含静态或动态二进制，不能从目录后缀推导 linkage。
+- `when` 使用 12.2.2 的目标条件。先检查全部条目格式，再筛选；未选中时不读取包、检查输入存在性或启动 Swift。macOS 宿主可以为 macOS AArch64／x86-64、iOS ARM64 设备或模拟器构建。iOS 配方可使用 `when = { os = "ios" }` 同时选择设备与模拟器，实际 SDK、部署版本和产物分别跟随应用目标（实现规范 2.8.2）。
+- `inputs` 为可选附加文件／目录路径数组，按 Cone 根解析；`env` 为可选环境变量名数组；两者缺省为空。包根递归参与缓存更新；包外本地／editable 依赖、framework、宏／插件输入必须用 inputs 显式声明，Scoop 不分析可执行的 Package.swift 来推导依赖。环境的未设置、空值与具体值不同。更新规则见实现规范 2.7.1 和包管理规范 11.3。
+- 同一 target 选中的同名 product 声明不能重复或指定不同生产配置。与同名 `native.libraries` 的要求按原合并规则处理，相同 kind 合并，不相容 kind 报错。无 Scoop extern、仅由 native 代码使用时也必须构建声明的 product。
+- Swift 声明不提供 workspace 继承，不用于 virtual workspace 或 single-file 模式；不向 Scoop 依赖增加 build dependency、feature、任意脚本或通用任务 DSL。SwiftPM 内部的依赖、target 和 host 宏／插件仍由 Swift 工具负责。
+
+选中声明向 `.slib` 投影逻辑 native requirement：library/static 为 StaticArchive，library/dynamic 为 Dynamic，framework 为 Framework。只有这份投影进入 Scoop 编译配置；package 定位、Swift 源码、锁文件、附加 inputs/env、Swift 构建结果和本机路径由 driver 的独立原生生产记录保存，不进入 ConeIdentity 或 HIR/MIR/LIR 语义。Swift 实现变化但逻辑要求与手写声明未变时，应复用已有 Scoop 编译结果。
+
+最终需要链接的系统／第三方 framework 和库在所属 Cone 的 `native.libraries` 显式声明；Swift 包内依赖由 SwiftPM 管理，不自动提升为 Cone 链接依赖。Cone 打包配置用 `tool.bundle.files` 单独列出要打包的私有 framework；路径调整和签名在 bundle 阶段完成，系统 framework 不参与。
+
+source Cone 的生产结果沿完整构建闭包交给最终链接，应用不重复配置依赖 Cone 的 Swift 包。同名逻辑库若被绑定到不同生产结果则报告冲突。library 构建及 `--emit-slib` 交付 `.slib` 与相邻 `<slib-stem>.native/`，配套目录包含普通原生文件及 `native-outputs.json` 链接／资源描述；显式 artifact-only 链接通过现有 `--library-path` 接收它们，不自动构建 Swift。具体生产、发布及链接合同见实现规范 2.7.1～2.8.1。
+
+Swift `@c` 使用现有 `@Extern(abi = "c")`：
+
+```scoop
+@Extern(lib = "SwiftMath", name = "swiftmath_digits")
+fun swiftDigits(value: Int): Int
+```
+
+该声明对应例如 `@c(swiftmath_digits) public func digits(_ value: Int32) -> Int32`。Swift Int32／Int64 对应 Scoop Int／Long；Swift Int 是平台字长，不按同名类型映射。实际边界必须同时满足 Swift `@c` 和 13.8 的 C-FFI-safe 规则；普通 Swift struct、class、String、泛型函数或 async API 不自动成为 Scoop 类型／函数。调用保持 unsafe 和默认 NativeSafe，13.4 的符号、调用模式和错误边界不变，不增加 `abi = "swift"`。
 
 ### 12.3 静态exact依赖图
 
@@ -3130,7 +3229,7 @@ ImportSelector = QualifiedName | QualifiedName . *
 - `package`至多一次且必须先于所有import/declaration；文件级import位于文件头，局部块另按12.4.6允许import。exact import可写`as`，alias只改变所在导入作用域的短binding名；star import不能写alias；
 - 文件级普通import只影响当前source file。`public import`同时建立当前文件的普通exact/star import，并在**当前文件package**下为当前Cone建立re-export binding；其destination name是`as` alias或target短名；
 - `public`在这里是上下文关键字，只修饰import；不存在`internal import`或`private import`；
-- import selector与qualified type path都先解析最长的可见package binding前缀，再沿static nested nominal、object或companion的typed owner edge查找；最长package前缀一旦选定便不回退到较短前缀重猜。exact import的终点必须是importable binding，star import的终点必须是importable namespace；不能把点连接的字符串直接当作FQN扫描全部artifact。top-level value/function表达式通过import后的短名或普通receiver语法访问；包名与表达式的边界见12.4.5。不新增dependency-coordinate-qualified源码名称。
+- import selector与qualified type path都先解析最长的可见package binding前缀，再沿static nested nominal、object或companion的typed owner edge查找；最长package前缀一旦选定便不回退到较短前缀重猜。exact import的终点必须是importable binding，star import的终点必须是importable namespace；不能把点连接的字符串直接当作FQN扫描全部artifact。表达式中顶层函数和值的点号访问见12.4.5。不新增dependency-coordinate-qualified源码名称。
 - 限定类型路径的 package 前缀同时考虑当前 Cone 与 direct dependency 的公开包（含 re-export）。同一最长包中的当前与外来类型在同层合并，按 typed origin 去重并诊断不同实体的同名冲突；仅含 value binding 的公开包仍是可见包，不能因其中缺少目标类型而回退。仅供模板、布局或链接使用的 support dependency 不增加可见包。路径末端的普通类型、泛型 application 和 typealias 使用与短名查找相同的类型实参、可见性及展开规则。
 
 #### 12.4.2 import可到达性与re-export
@@ -3206,11 +3305,13 @@ import 指向原声明；经不同依赖路径或 re-export 到达同一声明�
 
 #### 12.4.5 表达式中的包名与 import
 
-跨 package 的顶层函数和值通过 exact／star import 或 import alias 引入，再按普通短名规则使用。不增加 `scoop.compiler.env(...)` 这样的包限定函数调用、值或 place 表达式；11.19 的入口使用 `import scoop.compiler.env` 后调用 `env("SCOOP_BUILD_TAG")`。package 本身不是运行期值，也不是 exact import 的合法终点。
+跨 package 的顶层函数和值可直接通过点号访问，例如 `a.b.f(x)`、`a.b.value` 和 `a.b.counter += 1`。连续的普通点号名称链首先按现有表达式作用域查找首段，包含词法绑定、隐式接收者、导入、当前 package、prelude 及可用作限定符的类型。首段已有绑定时，后续全部按该绑定解析；成员缺失、不可访问、重载不适用或首段查找本身歧义时，在原处诊断。要显式选择被遮蔽的包函数或值，可使用 `import a.b.f as packageF`。
+
+仅当首段没有绑定时，按 12.4.1～12.4.2 从当前 Cone 和直接可见依赖中选择最长的可见 package 前缀，再在该 package 中查找紧随其后的声明，包括通过 `public import` 在该包公开的函数和值。选定 package 后不回退到较短前缀，也不混入同名短名候选。路径按标识符分段；在包中，`a.b._1` 查找名为 `_1` 的声明，取得元组值之后的 `._1` 按 4.3 的位置访问规则处理。函数沿用普通调用的实参、重载和泛型决议，值沿用相同声明的读取、调用及可写性规则。取得值或调用结果之后的成员、下标和安全导航按普通表达式处理。package 本身不能作为运行期值或安全导航的接收者。可见性、re-export、split package 及生产／测试源码范围遵守既有规则。
 
 前置 `::` 后仍只读取一个声明名称，不将 `::a.b.f` 解释为包限定声明引用。跨包函数、构造器、扩展函数和 native callback 先 import 后写 `::name` 或 alias。后置 `receiver::member` 保持原语法及类型／值 receiver 规则；不增加包作为 receiver 的形式。
 
-既有限定类型、注解和模式路径继续按原规则解析，不扩展普通表达式的名称查找。导入后的 `::env`、`::includeStr` 等引用沿 13.1 报告实际 intrinsic 的明确语义原因；这一诊断不依赖包限定表达式。
+限定类型、注解和模式路径遵守各自的规则。导入后的 `::env`、`::includeStr` 等引用沿 13.1 报告实际 intrinsic 的明确语义原因。
 
 #### 12.4.6 块级 import
 
@@ -3232,6 +3333,8 @@ fun buildTag(): Option<String> {
 实现与验证记录见[块级 import 设计](../block-imports/DESIGN.md)；编译期入口自身的状态仍见11.19。
 
 ### 12.5 编译产物 `.slib`
+
+12.2.5 的 Swift 原生库设计沿用 `.slib` 的逻辑 native 需求与 C ABI 声明，不把 Swift package 或其机器库当作新的 Cone。Swift 二进制和资源作为配套原生文件交付，`.slib` 单文件不承诺包含它们；source 构建自动传递生产绑定，artifact-only 消费显式提供原生库。Swift 生产配置和内容变化的更新判断由实现规范 2.7.1～2.8.1 管理。
 
 每个 Cone 产生 target-specific、版本化、确定性的 `.slib`，包含独立编译、下游类型检查、泛型实例化及链接所需的信息。library 的构建结果为 `.slib`；executable 也先产生完整 `.slib`，再与依赖闭包链接为程序。容器、metadata、版本、ABI、指纹与链接合同见编译器与产物规范 2.6～2.8。
 
@@ -3258,27 +3361,26 @@ M63包管理允许显式Git/registry来源及根覆盖，但core仍固定为上�
 
 ### 12.7 独立命令行参数库
 
-`scoop:scoop.cli:0.1.0` 是显式依赖 core 的普通 library Cone，源码 package 为 scoop.cli，发布在 sysroot/src/scoop.cli。应用显式依赖并 import；core 不依赖 CLI，CLI 不依赖 JSON。编译器不解释 CLI 注解，不增加 runtime ABI。
+`scoop:scoop.cli:0.1.0` 是依赖 core 和 std 的普通 library Cone。应用导入 `scoop.cli`，在 companion 或普通实现者上声明 `CliArguments<T>`，并用 `@GenerateWith("scoop.cli", ["CliArguments<T>"])` 生成缺失方法。条件接口遵守 9.1.8。手写方法、继承实现和 interface default 按普通规则优先。
 
-`Cli.schema<T>(info: TypeInfo<T>, config: CliConfig): CliSchema<T>` 生成默认 record schema；`CliSchema<T>(info, config, entries: Array<CliEntry>)` 提供相同已检查模型的显式入口。CliConfig 保存 programName 与 summary（默认空串）。schema 只在构造边界检查配置，之后只读；CliParser<T>(schema, codec: ValueDecoder<T>) 不重放验证。parse(arguments: Array<String>) 接收不含程序项的参数；parseCommandLine(argv) 跳过 argv[0]，空完整 argv 报输入错误。两者返回 CliResult.Parsed(T) 或 HelpRequested。schema.help() 与 writeHelp(TextWriter) 生成相同、以换行结束的纯文本；不执行 codec、constructor、default 或 getter，也不绑定 stdout、终端或进程退出。
+`CliArguments<T>.entries(): Array<CliEntry>` 描述参数布局，`bind(values: CliValues): T` 构造应用值。自定义字段可由独立的 `CliValueParser<F>` 提供 `shape(): CliValueShape` 和 `parseValue(values: CliFieldValues): F`。生成器按完整字段类型先查实现者主构造器上唯一匹配的 val，再查内置类型、容器组合和该类型可见且满足接口的 companion。泛型字段可使用当前方法的条件。CLI 的类型转换、字段名与错误语义均独立于 11.13 的 codec。
 
-CliOption(names = [], help = "", valueName = "", defaultText = "")、CliFlag(names = [], negativeNames = [], help = "", defaultText = "")、CliArgument(position: Long, help = "", valueName = "", defaultText = "") 是 Field／Property 上的普通不可重复注解，三个 role 互斥。无 role 时 exact Boolean 为 flag，其余为带值 option；无 names 时使用完整源码名的 --name。长名以 -- 起始且后续非空，不能含 =、空白或控制字符；短名为 - 加一个 ASCII 字母。所有正负 alias 唯一，-h／--help 保留；negativeNames 显式指定，不自动生成。flag 只适用于 exact Boolean，Option<Boolean> 和序列使用文本 true／false。
+`CliParser<T>(config: CliConfig, arguments: CliArguments<T>)` 在构造时调用一次 entries 并检查布局。`parse` 接收纯参数，`parseCommandLine` 跳过 argv[0] 并拒绝空完整 argv。两者返回 `CliResult.Parsed(T)` 或 `HelpRequested`。parser 的 `help()` 与 `writeHelp(TextWriter)` 输出相同的文本。CliConfig 保存 programName 与 summary（默认空串）。
 
-CliEntry 保存 sourceName、wireKey、CliRole（Option、Flag、Argument(Long)）、CliValueShape、names／negativeNames、help、valueName、defaultText、required、hasDefault 与可选 ObservedMember。CliValueShape 为 Text、Flag、Choice(Array<CliChoice>)、Repeated(CliElementShape)；CliElementShape 只含 Text 与 Choice，从数据结构排除嵌套序列和重复 flag。CliChoice 保存文本 spelling 与 variant wireName。显式 schema 与自动 schema 使用同一 parser／Decoder；显式模型可以与普通手写 codec 配合，不分析 codec 正文。
+`CliOption(names, help, valueName, defaultText, required)`、`CliFlag(names, negativeNames, help, defaultText, required)`、`CliArgument(position, help, valueName, defaultText, required)` 是 Field／Property 上互斥的普通注解。required 默认 false，文本与数组默认空，position 必须给出。无 role 时 exact Boolean 为 flag，其余为 option。无 names 时使用 `--` 加源码名。正负 alias 必须唯一。短名为一个 ASCII 字母，长名的双连字符后必须有名称，名称不得含等号、空白或控制字符。保留 -h 和 --help。negativeNames 由模型显式给出。flag 只适用于 exact Boolean。
 
-自动 schema 仅接收 struct 或无 class 基类的普通 final class，使用真实 primary constructor 参数映射。computed property 不参与；自定义存储 accessor、delegate、未映射构造状态或额外 class storage 要求显式 schema。按实际 annotationKey 读取 Serialize：ignore 排除字段，rename 只改变 wireKey，required 强制出现，emitNull 不影响解码。参与字段 required 为 serialize.required || (!parameter.hasDefault && !member.isOptionAtDeclaration)；hasDefault 与原声明 Option 事实保持分开。原字段 T 后来取 Option 不因此可缺省。字段缺失始终留给所选 codec，parser 不生成 None、空数组或默认值，不执行 defaultText。
+CliEntry 含 sourceName、role、valueShape、names、negativeNames、help、valueName、defaultText、required 和 hasDefault。shape 表示 Text、Flag、Choice 或 Repeated。Choice 保存允许的文本拼写。Repeated 的元素是文本或 choice。生成器在定义处诊断能静态确定的注解、alias、位置及形状错误，手写 entries 和自定义 shape 在 parser 建立时做相同布局检查。
 
-标量支持 String、Char、定宽整数、Float／Double、Boolean 和纯 unit enum；enum 的文本用源码 variant 名，wireName 使用其 Serialize.rename。Option 透明展开，允许最多一层 Array／MutableArray／ArrayList，支持 Option<Array<S>> 与 Array<Option<S>>；按实际 nominal identity 匹配，不能按展示名猜类型。payload enum、整型 enum 和其他 wrapper 需要显式 shape／codec。存在的文本 null 是普通 String，空文本也是实际值；不存在的字段才是 missing。
+自动模型为 struct 或无 class 基类的 final class，参数映射到真实主构造器成员。computed property 跳过。额外存储、委托、自定义存储 accessor 或未映射的构造状态可由手写接口处理。生成 bind 要求从该方法可见的唯一构造器是主构造器。业务上的其他构造入口可写成 companion 具名工厂。生成器用普通具名实参调用；缺失项中的简单默认值按 11.13.3 直接补值，其余有默认值的形参省略，由语言按 8.5 求值。没有显式默认值的原声明 Option 缺失时补 None。原声明 T 的实际参数取 Option 不改变必填性。`@CliIgnore` 将字段排除，参数必须有默认值或可按声明补 None。role 的 required 可显式要求出现。defaultText 仅用于 help。
+
+内置值转换支持 String、Char、定宽整数、Float、Double、Boolean 和纯 unit enum。enum 按源码 variant 名接受拼写。Option 透明展开，支持一层 Array、MutableArray 或 ArrayList，包括 Option<Array<S>> 与 Array<Option<S>>。已提供的 "null" 是文本，空字符串是实际值。CliValues 按 sourceName 提供 required 与 optional 查询。CliFieldValues 可重复读取，保留各次出现的原始 token、下标及文本或布尔值。重复项按序转换，错误保留元素位置。
 
 argv 已完成 shell 分词。支持 --name=value／--name value、-pvalue／-p=value／-p value、连续短 flag 与最后一个带值短 option。带值 option 可接受空 attached 文本；flag 拒绝 attached 值。需要下一 token 时，--、长 option 或 - 加 ASCII 字母起始的 token 表示缺值；-3、-0.5 可作为值或 positional。单 - 是普通值，-- 终止选项解释。未知 alias、重复 scalar／flag（含正负 alias 混用）、多余 positional、缺值均报错；Repeated 按出现顺序收集，不按逗号拆分。position 从 0 连续，必填单值先于可缺省位置项，最多最后一项为 variadic；未出现的 variadic 保持 missing。options 可穿插 positional。
 
--h／--help 在选项边界立即返回 HelpRequested，不处理后续 token，也不调用 decode；此前语法错误仍报错。--path=--help 是值，-- 后的 --help 是 positional，--port --help 先报告 port 缺值；短名组按顺序识别 h。help 包含 programName／summary、usage、全部 alias、metavar／choices、required 状态、help 及显式 defaultText。可缺省且 hasDefault 的项无 defaultText 时标注“有默认值”，仅隐式 None 不虚构 constructor default；required 项不展示可省略的默认提示。
+-h／--help 在选项边界立即返回 HelpRequested，不处理后续 token，也不调用 bind；此前语法错误仍报错。--path=--help 是值，-- 后的 --help 是 positional，--port --help 先报告 port 缺值；短名组按顺序识别 h。help 包含 programName／summary、usage、全部 alias、metavar／choices、required 状态、help 及显式 defaultText。可缺省且 hasDefault 的项无 defaultText 时标注“有默认值”，仅隐式 None 不虚构 constructor default；required 项不展示可省略的默认提示。
 
-私有归一化节点只有 Text、BooleanValue、Record、Sequence，并保留必要 token 下标／拼写；attached value 的来源仍保留完整原 token。CliDecoder 实现 11.13 的稳定视图：keyed 可复读且 keys 不随读取改变；optional 只区分缺失；unkeyed 每次创建独立游标，element 取得 child 后推进一次，子值失败不再推进；singleValue 的成功或失败均不消耗节点。isNull 恒 false，readNull 总是报错。keyed.end 无全量消费要求；unkeyed.end 检查剩余元素且失败不推进。没有全局 selected／consumed 状态、根完成重放或重试时深拷贝／重新分词。
+数值转换消费整个 token。整数接受十进制、可选正号、前导零，按目标宽度检查上下界，unsigned 拒绝负号。浮点接受有符号十进制、有数字的小数部分和指数，复用 std 的普通 Scoop 精确十进制转换，直接按目标精度最近偶数舍入，保留 subnormal、带符号零并拒绝非有限结果；CLI 的 token 语法保持，不扩大为 std 的特殊值或省略小数点两侧数字的写法。Char 要求一个 Unicode 标量。Boolean 接受 flag 或精确 true／false。argv 和库内转换错误抛出 CliParseException，含按源码字段名生成的路径、原因以及可用的 token 来源。动态布局错误抛 IllegalArgumentException，用户转换、构造与 writer 的异常按普通调用传播。
 
-readString 只接受 Text；readBoolean 接受 BooleanValue 或 exact true／false。Long／ULong 按完整十进制 token 逐位检查范围，允许正号和前导零，ULong 拒绝负号；不接受空白、下划线、hex、小数或指数。Float／Double 接受可选符号、至少一位整数、可选小数（点后至少一位）及 exponent（可选符号后至少一位），拒绝空白、hex、NaN／Infinity；直接按目标精度转换并检查有限值。CLI 以普通 extern 声明复用现有 scoop_rt_json_parse_float／double，不依赖 JSON Cone，也不复制 native 解析器。窄整数、Char 和 wrapper 的进一步检查由原 codec 完成。
-
-配置错误抛 IllegalArgumentException；argv 与 Decoder 错误抛 DecodingException，包含 wire path、原因及可用的 token 来源。codec／constructor／default／writer 的普通异常原样传播，writer 可能已产生部分输出。CLI 不支持首版范围以外的子命令、环境变量、配置文件、shell completion 或自动嵌套 record 展平。
 
 ---
 
@@ -3469,6 +3571,8 @@ fun closeErrorCode(fd: Int): Int {
 
 ### 13.5 `@CLayout`
 
+具体化后的嵌套和泛型 struct 使用其实际字段布局。无托管引用且具有相同 C 内存表示的聚合，在等价物理签名位置按目标 C ABI 传递，见 §13.8、§14.2。
+
 ```
 annotation class CLayout(val aligned: Long = 0L, val packed: Long = 0L)
 ```
@@ -3489,17 +3593,19 @@ annotation class ThreadLocal
 - ordinary top-level `val`/`var`不要求这两个annotation，可以含managed ref，由compiler-managed accessor、global root与initialization unit承载。一般成组全局状态仍建议用`object`表达；
 - extern `var`仍必须用`@Global`/`@ThreadLocal`说明native symbol是否TLS并满足C-FFI-safe；extern `val`只读view不要求这两个annotation。
 
-### 13.7 `@InteriorMutable`
+### 13.7 值副本与可寻址存储
 
-```
-annotation class InteriorMutable
-```
+同一 binding 的地址在可观察期内稳定。只在部分控制流取址时，可在该路径上首次需要地址时物化快照。对值类型 `this` 取址也须提供与调用方独立的可写方法局部存储。
 
-- 用于 struct：标明该 struct value 内部的值可能会被改变，不能保证 immutability。常用场景：struct 带有 atomic 字段，或 FFI 会修改传给它的 struct 参数。
-- 带有此注解的 struct 及其 value 只能在 unsafe context 中使用（见 13.3）。
-- 该注解不为 value 引入 identity，也不改变按值复制边界：两个 copy 仍是两份独立存储。值类型成员方法仍按 3.3 取得独立的 `this` copy，不得因 ABI 指针传递而把调用方存储暴露给方法。
+struct、enum 和 tuple 按值复制。对两个已经复制的值分别取址时，每个副本都有独立的存储。将其中一个副本的地址传给可写 FFI 后，对这个副本的读取应当反映实际写入，另一个副本保留复制时的值。取址、指针生命周期和 FFI 操作遵守 §13.3、§13.10 和 §13.11 的规则。
+
+值字段含有 class 引用时，复制该字段会得到指向同一对象的引用。例如 `val` 字段保存 `AtomicInt` 时，各个副本都访问同一原子对象。每次 load、store 和读改写操作遵守该次调用指定的内存序。
 
 ### 13.8 FFI ABI
+
+C 调用先按声明作合法的 C 值投影，再按完整签名分类。影响传法的前序参数包含隐藏结果指针。普通 Scoop 聚合复用目标分类算法时仍按自身布局存储，FFI 可用类型遵循本节规则。
+
+Swift `@c` 导出采用本节既有 C ABI，见 12.2.5；Swift native calling convention、mangled symbol 和 `.swiftmodule` 不是新的 FFI ABI。Swift 自身的 ARC、类型 metadata 或错误表示不成为 Scoop runtime 对象或 GC 扫描数据。
 
 整型枚举（4.2.1）具有与其底层整数相同的 portable C scalar 表示，可用于 C 参数、结果、全局存储、CLayout 字段及 pointer/callback 签名；保留底层整数的 signedness、窄整数扩展与目标 ABI 分类。外部代码必须只提供 enum 已声明的合法值，可能产生未知数值的接口应声明为底层整数并显式选择合法 variant。普通复制、上转和调用不增加值域检查；该规则不扩展 Option niche 或泛型不变性。
 
@@ -3601,6 +3707,7 @@ public fun <T : value> addressOf(v: T): Ptr<T>
 - unsafe context 与编译期常量非零检查对已选 construction entry 生效；不得因这些检查失败而跳过更具体的构造候选，转而调用同名的普通函数。未选候选不产生上述诊断或求值。
 - 源码中的 `pointer + offset` / `pointer - offset` 分别按 `ptr_plus` / `ptr_minus` 的契约处理；`offset: Long` 以**元素个数**计，其数学byte displacement为`offset`与`sizeOf<T>()`数值的乘积，与非ZST C object pointer算术一致。带 `offset` 的 `load` / `store` 使用相同的元素偏移语义。对ZST pointee，任意offset的物理byte displacement恒为0且所得pointer bit值不变；`load`产生该exact ZST值，`store`不写payload byte，但receiver、offset、value仍求值，且unsafe调用者仍必须保证pointer非null、满足alignment/lifetime并指向相应逻辑place。算法不得用ZST pointer值变化表达迭代进度；`Ptr<Unit>`若需要逐byte移动必须先使用语义上正确的`Ptr<UInt8>`，不能把opaque `void *`自动当byte pointer；
 - `addressOf` 是 intrinsic，且带 **lvalue 约束**：实参必须是参数、局部变量、全局变量，或值类型成员方法的 `this`，取的是该 place 实际存储的地址；对临时值、字面量、计算结果等非 lvalue 表达式调用是编译错误。对 `this` 取址时指向 3.3 规定的方法局部副本，不是调用方的 value 或 box payload。
+- 在指针有效期内，合法的指针读写观察同一份完整、对齐的存储。对 `@CLayout`，这包括 13.5 规定的字段位置、嵌套布局和可按字节观察的 padding。经该指针写入后，再次从原变量取值须看到写入；先前已取得的值副本或箱子仍保留写入前的快照，即使两次读取之间没有 safepoint。
 - 泛型正文中的 `addressOf` 保留原 place 与 exact pointee type；尚未具体化的值参数按 `Ptr<T>` 的既有规则传播 GC-free 条件，不要求在泛型定义处得到具体布局。经过普通名称查找和重载选择后才应用这一 intrinsic 规则；命名参数和导入别名不改变取址对象，不得取为普通按值调用准备的临时副本。
 - `Ptr<T>` 自身是值类型，因此满足 `value` 约束，可以出现在要求 `T : value` 的位置（包括 `Ptr<Ptr<T>>`）。
 - **null与可空指针**：裸`Ptr<T>`没有null值，内部data-pointer carrier的全零位模式保留给`Option<Ptr<T>>.None`及inactive/zeroed storage。FFI边界上的可空data pointer必须用`Option<Ptr<T>>`表示；声明返回裸`Ptr<T>`的native函数返回null属于契约违反。布局由niche保证（见7.4）。
@@ -3746,6 +3853,26 @@ public fun gcAdjustPressure(delta: Long)
 
 `gcAdjustPressure` 是直接 C leaf 绑定，调用须处于显式 Unsafe 上下文。delta 为可加减的整数压力贡献，零无变化；不携带 owner 或 pointer，不返回收集建议、配额或错误。此入口始终不分配 managed 对象、不抛异常、不执行 safepoint／收集、不等待 mutator、不访问 managed 引用、TLS、root、handle、pin 或线程状态；允许未 attach 的线程、多线程和 release hook 调用。GC 可以完全忽略提示，首版为无状态 no-op；若以后采用提示，只能在既有合法收集决策位置使用，不能改变入口的 leaf 合同。它不建立资源总账、所有权或一般预算。release 中的调用遵守 9.1.6 的直接 C extern 规则，不放宽普通 NoGC helper 的推导条件。
 
+#### 14.1.1 程序调节 nursery
+
+core 根 package 提供两个可在普通 managed 代码中调用的进程级函数。
+
+```scoop
+public fun gcSetNurseryRange(minMiB: Long, maxMiB: Long)
+public fun gcNurseryState(): GcNurseryState
+
+@CLayout
+public struct GcNurseryState(
+    val minMiB: Long, val maxMiB: Long,
+    val targetBytes: ULong, val effectiveFloorBytes: ULong,
+    val nurseryAllocatedBytes: ULong, val minorCollections: ULong, val minorPauseNanos: ULong
+)
+```
+
+范围以整 MiB 表示，须满足 `1 ≤ minMiB ≤ maxMiB`，且换算后的字节数须能由目标 `size_t` 表示。无效请求抛出 `IllegalArgumentException` 并保留原范围。启动范围为 1 MiB 到运行时规范 3.1 的环境上限。一次有效调用整体替换两个边界，允许提高或降低启动上限。两者相等时普通 nursery 采用固定目标。设置本身不请求 GC。
+
+快照的前两项是最近设置的范围。`targetBytes` 是分配新块时使用的普通目标，`effectiveFloorBytes` 是最近 full 的容量基准在应用范围内的有效下限。提高下限或降低上限使目标进入新区间，单独降低下限则允许目标在后续收集中逐步缩小。进行中的增量周期保留本周期的目标和有效下限直到收尾，因此其间可以看到新范围与旧目标。后面三项分别是进程累计的 nursery 分配字节、已完成的 minor 次数和 minor 停顿纳秒数。两次快照的差值可用于度量应用的一段工作。并发与诊断模式的细节见运行时规范 3.1、3.9。
+
 ### 14.2 调用约定
 
 Scoop ABI extern 调用是同步借用边界：
@@ -3758,7 +3885,7 @@ Scoop ABI extern 调用是同步借用边界：
 - 调用点不要求 unsafe context，除非声明显式带 `@Unsafe`；
 - native callee 不得把 Scoop 异常展开回 managed caller；违反时终止进程。源码可见失败由 managed wrapper 在 native 返回后抛出。
 
-Scoop ABI extern 的参数与返回值使用普通 Scoop typed ABI，不经过 C ABI storage bridge。普通引用仍为单个 managed pointer；interface 及其 niche enum 按 object、itab 两个分量传参和返回，只有 object 是 managed root。size 不超过 16 bytes、alignment 不超过 8 的 GC-free struct／tuple／tagged enum 按实现规范 2.4 的目标分类使用 DirectParts；其余非空 aggregate 与异常记录继续使用 caller-owned exact storage。间接返回 storage 位于源码参数之前；Unit 返回 machine void，其他 ZST 只保留求值和 typed identity，不传 payload。native shim 必须按实际 carrier 和 physical signature 实现，不能假定同形 C struct 自动兼容。
+Scoop ABI extern 使用普通 Scoop typed ABI。普通引用用单个 managed pointer。interface 及其 niche 以 object、itab 传参，Win64 以间接存储返回这两个分量，其他已支持目标直接返回，只有 object 是 managed root。非零且无托管引用的 struct／tuple／tagged enum 按其实际存储布局和完整签名采用目标聚合分类。ARM64 优先识别一至四个同精度浮点成员的 HFA，大普通聚合传私有副本地址。SysV AMD64 的 MEMORY 参数由调用栈按值承载。Win64 的普通聚合仅在 1、2、4、8 字节时用整数传递，其余传至少 16 字节对齐的副本地址。间接结果使用调用者提供的结果地址。Unit 返回 machine void，其他 ZST 保留求值和类型身份。完整参数及结果规则见实现规范 §2.4。
 
 这里的 Scoop ABI 仍是普通、单次进入并在返回前完成的 FFI 调用约定，不是 8.2 所述挂起函数的 hidden continuation ABI。`abi = "scoop"` 不放宽 `@Extern` 与 `suspend` 的互斥规则，也不提供自动 continuation / callback wrapper。
 
@@ -3868,7 +3995,7 @@ core 提供普通安全函数 `write(message: String)`、`writeError(message: St
 
 `scoop:scoop.test:0.1.0` 是显式依赖的普通 library Cone，安装于 `sysroot/src/scoop.test/`，按 12.2 的普通 `scoop` group 定位规则加载。标记与断言位于 `scoop.test` package，执行接口位于 `scoop.test.execution`，均没有默认导入，也不加入最小 core 或 single-file 模式的隐式依赖。断言可由普通程序调用，不依赖测试发现、专用入口或运行期反射。
 
-M43 只提供同 Cone 单元测试；独立 Cone 的 integration-test 留待 multi-cone workspace 定型后另行设计。
+同 Cone 单元测试采用 12.2.4 的生产与测试源码角色。父 Cone 也可按[包管理规范 §3.4](SCOOP-PACKAGE-SPEC.md#34-示例与独立测试子项目)登记独立测试 Cone 和完整示例 Cone。每个子项目保留自己的坐标与依赖可见性；独立测试通过被测库的公开接口执行。
 
 ### 16.2 断言与失败数据
 
@@ -3909,7 +4036,9 @@ assertFailsWith 同步调用 block 一次，捕获 Throwable 后按普通 `is E`
 
 ### 16.3 测试标记与声明
 
-测试库在 `scoop.test` package 声明四个公开、不可重复的普通注解：`Test` 的 Target 为 Class 与 Function，`BeforeTest`、`AfterTest`、`Ignore` 的 Target 为 Function。前三者无参数，Ignore 有一个必需的 `val reason: String` 参数。参数求值、Target、重复应用与 import 沿用 9.4；编译器按 `scoop:scoop.test:0.1.0` 中这些真实声明的 typed annotation identity 识别测试语义，alias 与 re-export 保留作用，同名用户注解不因此变成测试标记。
+测试库在 `scoop.test` package 声明四个公开、不可重复的普通注解。`Test` 的 Target 为 Class 与 Function，`BeforeTest`、`AfterTest`、`Ignore` 的 Target 为 Function。`BeforeTest` 和 `AfterTest` 无参数，`Ignore` 有一个必需的 `val reason: String` 参数。参数求值、Target、重复应用与 import 沿用 9.4。编译器按 `scoop:scoop.test:0.1.0` 中这些真实声明的 typed annotation identity 识别测试语义，alias 与 re-export 保留作用，同名用户注解不因此变成测试标记。
+
+`Test` 的声明为 `public annotation class Test(val useProcess: Boolean = false)`。用例方法或其直接容器上的 `useProcess` 为 true 时，该方法的整个生命周期在一个新进程中执行。容器上的设置逐用例生效，两个方法分别得到两个进程。`@Test` 和 `@Test(useProcess = false)` 等价。
 
 四种标记的应用只允许出现在 12.2.4 的测试源码集合，普通生产源码上的应用是编译错误。声明这些 annotation class 的测试库源码仍属于普通生产输入。标记只产生编译期语义，不物化为运行期注解对象。
 
@@ -3929,6 +4058,8 @@ Test 用例、BeforeTest 和 AfterTest 必须是该容器直接声明、具有�
 
 每个选中用例串行完成实例初始化、可选 BeforeTest、测试正文与可选 AfterTest，再开始下一个用例。初始化包括默认实参、字段初始化、构造和 init；成功取得实例后，后续三个阶段使用同一实例。初始化抛出 Throwable 时跳过其余阶段；BeforeTest 抛出时跳过正文但仍执行 AfterTest；正文抛出时仍执行 AfterTest。AfterTest 至多执行一次；若已有失败，清理失败单独保留，不覆盖原失败。忽略或未选中用例不进入这一流程。
 
+按 16.3，生成的测试入口对选中的隔离用例启动同一个可执行文件，等待其退出并取得结构化结果与标准流。子进程中断归于该用例，父进程可继续执行本轮其余用例。直接运行测试程序同样执行注解指定的隔离。整 Cone 配置、捕获与退出状态的合并见[条件依赖与测试进程设计](../conditional-dependencies-and-test-processes/DESIGN.md#测试进程)。
+
 `scoop.test.execution` 提供入口适配使用的普通库接口，不增加编译器 intrinsic、反射或 fixture 工厂：
 
 ```scoop
@@ -3946,15 +4077,19 @@ public fun isTestSelected(arguments: Array<String>, caseIndex: String,
     ignored: Boolean, caseName: String = ""): Boolean
 public fun runReportedTestCase(caseIndex: String, location: SourceLocation,
     initialize: () -> TestActions): TestResult
+public fun runSelectedTestCase(arguments: Array<String>, caseIndex: String,
+    caseName: String, useProcess: Boolean, location: SourceLocation,
+    initialize: () -> TestActions): Boolean
 public fun completeTestRun(): Unit
+public fun finishTestRun(arguments: Array<String>, status: Int): Int
 ```
 
 调用适配在 initialize 回调实际执行时调用已解析的构造器，再将捕获该实例不可变引用的正文和可选 hooks 组成 TestActions 返回；不预建实例，也不捕获可变局部变量。TestAction 保存已解析方法的 typed 动作与声明位置。runTestCase 的 location 对应实例初始化位置；它和 TestAction 的默认位置供普通源码调用使用，合成适配显式传递对应的源码位置。runTestCase 同步调用初始化回调与后续动作，捕获普通 Throwable 并返回 Passed 或 Failed。Failed 的第一项保存首次失败，第二项仅保存该失败之后的 AfterTest 失败；只有清理失败时，第一项的阶段为 AfterTest，第二项为 None。
 
 TestFailure 保留捕获后的 managed Throwable，遵守 16.2 与运行时规范 5.3～5.4 的异常引用规则。cause 为 AssertionFailure 时 location 使用断言自己的位置，否则使用当前动作的位置；原始异常数据不渲染、不丢弃。finally、Context 与 GC 沿普通调用和异常规则执行。panic、abort、native crash 和进程退出不在此捕获范围内，进程结果由测试命令另行报告。
 
-合成入口通过 runReportedTestCase 包围上述执行：先记录开始，再调用 runTestCase，在完整生命周期结束后记录单调耗时、结果及首次／清理失败；全部选中用例结束后调用 completeTestRun。没有父命令设置的结果通道时，这两个适配不捕获输出或渲染结果，直接运行仍保持普通 stdout/stderr。事件 I/O、计时和串行 stdio 重定向由 scoop.test 自身的普通 native 源码提供，不增加公共 runtime ABI。Windows 使用所选 CRT 的 descriptor 复制／恢复、宽字符结果目录和二进制输出文件，并以 QueryPerformanceCounter 计时；Unicode 结果路径和标准流字节遵守相同测试报告合同。诊断保留断言 kind/message、expected/actual 的可用／渲染失败状态和 cause；普通 Exception 使用 message，其他 Throwable 可通过 ToString 提供说明，说明转换抛出时保留固定的渲染失败说明，不覆盖原测试失败。
+合成入口调用 runSelectedTestCase。普通用例经 runReportedTestCase 执行，先记录开始，再调用 runTestCase，在完整生命周期结束后记录单调耗时、结果及首次／清理失败；父入口在 finishTestRun 中写一次完成记录，子进程交付单用例结果后退出。独立运行或开启 --nocapture 时，子进程继承 stdout/stderr。事件 I/O、计时和串行 stdio 重定向由 scoop.test 自身的普通 native 源码提供，不增加公共 runtime ABI。Windows 使用所选 CRT 的 descriptor 复制／恢复、宽字符结果目录和二进制输出文件，并以 QueryPerformanceCounter 计时；Unicode 结果路径和标准流字节遵守相同测试报告合同。诊断保留断言 kind/message、expected/actual 的可用／渲染失败状态和 cause；普通 Exception 使用 message，其他 Throwable 可通过 ToString 提供说明，说明转换抛出时保留固定的渲染失败说明，不覆盖原测试失败。
 
-测试入口接受普通 `Array<String>` 参数并返回 Int，数组按 12.4.4 包含 `argv[0]` 的启动路径。`scoop` 按已编译目录的顺序选择用例，以 `--scoop-test-cases` 后跟扁平目录下零基序号的十进制字符串传给入口；该序号仅在当前测试程序内定位目录项，不代替 callable 的实体身份。`isTestSelected` 在没有用户参数时选择未忽略用例，在上述显式清单中跳过启动路径与标记，再按 caseIndex 是否出现选择；只有选中后才进入完整生命周期。过滤与忽略选择由 `scoop` 使用目录中的完整显示名及 Ignore 信息完成，列表复用同一选择结果。
+测试入口接受普通 `Array<String>` 参数并返回 Int，数组按 12.4.4 包含 `argv[0]` 的启动路径。`scoop` 按已编译目录的顺序选择用例，以 `--scoop-test-cases` 后跟扁平目录下零基序号的十进制字符串传给入口；该序号仅在当前测试程序内定位目录项，不代替 callable 的实体身份。`isTestSelected` 在没有用户参数时选择未忽略用例，在上述显式清单中跳过启动路径与标记，再按 caseIndex 是否出现选择；只有选中后才进入完整生命周期。`scoop` 按目录中的完整显示名过滤。默认列表也列出匹配的 Ignore 用例及原因，默认运行跳过这些用例。`--ignored` 只列出或执行匹配的 Ignore 用例。
 
 独立运行生成的测试程序时，也支持 `--scoop-test-filter` 后跟完整显示名的子串，默认排除 Ignore；显式 `--scoop-test-filter-ignored` 选择匹配的忽略用例。合成入口将目录中已有的 caseName 传给普通选择函数，无新目录或反射查询。此入口用于调试及 scoop.test 中的子进程测试，不修改 scoop 命令的现有筛选合同。未知标记与缺失过滤词不选择任何用例。

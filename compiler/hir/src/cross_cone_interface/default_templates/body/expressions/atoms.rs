@@ -4,7 +4,7 @@ use scoop_identity::{DecodedPersistentId, PersistentIdResolver, PersistentProper
 use scoop_wire::{Decoder, Encoder, WireDecode, WireEncode, WireError, WireErrorKind};
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub enum DefaultStringOwnerV1 {
+pub enum DefaultObjectOwnerV1 {
     CurrentInstantiation,
     Property(PersistentPropertyId),
     PropertyElement {
@@ -13,7 +13,7 @@ pub enum DefaultStringOwnerV1 {
     },
 }
 
-impl WireEncode for DefaultStringOwnerV1 {
+impl WireEncode for DefaultObjectOwnerV1 {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
         match self {
             Self::CurrentInstantiation => encode_empty_sum(encoder, 1),
@@ -26,7 +26,7 @@ impl WireEncode for DefaultStringOwnerV1 {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum DecodedDefaultStringOwnerV1 {
+pub enum DecodedDefaultObjectOwnerV1 {
     CurrentInstantiation,
     Property(DecodedPersistentId<PersistentPropertyId>),
     PropertyElement {
@@ -35,29 +35,29 @@ pub enum DecodedDefaultStringOwnerV1 {
     },
 }
 
-impl DecodedDefaultStringOwnerV1 {
+impl DecodedDefaultObjectOwnerV1 {
     pub fn resolve<R, E>(
         self,
         resolver: &mut R,
-    ) -> Result<DefaultStringOwnerV1, DefaultStringOwnerResolutionError<E>>
+    ) -> Result<DefaultObjectOwnerV1, DefaultObjectOwnerResolutionError<E>>
     where
         R: PersistentIdResolver<PersistentPropertyId, Error = E>,
     {
         match self {
-            Self::CurrentInstantiation => Ok(DefaultStringOwnerV1::CurrentInstantiation),
+            Self::CurrentInstantiation => Ok(DefaultObjectOwnerV1::CurrentInstantiation),
             Self::Property(property) => resolver
                 .resolve(property)
-                .map(DefaultStringOwnerV1::Property)
-                .map_err(DefaultStringOwnerResolutionError::Property),
+                .map(DefaultObjectOwnerV1::Property)
+                .map_err(DefaultObjectOwnerResolutionError::Property),
             Self::PropertyElement { property, ordinal } => resolver
                 .resolve(property)
-                .map(|property| DefaultStringOwnerV1::PropertyElement { property, ordinal })
-                .map_err(DefaultStringOwnerResolutionError::Property),
+                .map(|property| DefaultObjectOwnerV1::PropertyElement { property, ordinal })
+                .map_err(DefaultObjectOwnerResolutionError::Property),
         }
     }
 }
 
-impl WireEncode for DecodedDefaultStringOwnerV1 {
+impl WireEncode for DecodedDefaultObjectOwnerV1 {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
         match self {
             Self::CurrentInstantiation => encode_empty_sum(encoder, 1),
@@ -69,7 +69,7 @@ impl WireEncode for DecodedDefaultStringOwnerV1 {
     }
 }
 
-impl WireDecode for DecodedDefaultStringOwnerV1 {
+impl WireDecode for DecodedDefaultObjectOwnerV1 {
     fn decode(decoder: &mut Decoder<'_>) -> Result<Self, WireError> {
         let fields = decoder.map()?;
         let tag = decoder.field(0, Decoder::unsigned)?;
@@ -100,19 +100,19 @@ impl WireDecode for DecodedDefaultStringOwnerV1 {
 }
 
 #[derive(Debug, Eq, PartialEq)]
-pub enum DefaultStringOwnerResolutionError<E> {
+pub enum DefaultObjectOwnerResolutionError<E> {
     Property(E),
 }
 
-impl<E: fmt::Display> fmt::Display for DefaultStringOwnerResolutionError<E> {
+impl<E: fmt::Display> fmt::Display for DefaultObjectOwnerResolutionError<E> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Property(error) => write!(formatter, "invalid default string owner: {error}"),
+            Self::Property(error) => write!(formatter, "invalid default constant owner: {error}"),
         }
     }
 }
 
-impl<E: std::error::Error + 'static> std::error::Error for DefaultStringOwnerResolutionError<E> {}
+impl<E: std::error::Error + 'static> std::error::Error for DefaultObjectOwnerResolutionError<E> {}
 
 fn encode_property_element(
     encoder: &mut Encoder,

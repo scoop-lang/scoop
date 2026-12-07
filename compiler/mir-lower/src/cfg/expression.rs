@@ -187,8 +187,13 @@ impl<'a> CfgLowerer<'a> {
                 return Some(mir::Expr::new(receiver_ty, mir::ExprKind::Local(receiver)));
             }
             smir::ExprKind::ClosureAlloc { class, captures } => {
-                let values =
-                    self.lower_operands(captures.iter().map(|capture| &capture.value), span)?;
+                // Capture initializers name binding snapshots. Evaluate a compound
+                // source once before its physical field projections are selected.
+                let mut values = Vec::with_capacity(captures.len());
+                for capture in captures {
+                    let value = self.lower_expr(&capture.value, span)?;
+                    values.push(self.save_operand(value, span));
+                }
                 mir::ExprKind::ClosureAlloc {
                     class: *class,
                     captures: captures
@@ -288,6 +293,7 @@ impl<'a> CfgLowerer<'a> {
                 }
             }
             smir::ExprKind::AddressOf { local, pointee } => mir::ExprKind::AddressOf {
+                purpose: mir::LocalAddressUse::Observable,
                 local: *local,
                 pointee: pointee.clone(),
             },

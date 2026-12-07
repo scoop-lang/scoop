@@ -1,0 +1,21 @@
+package dev.tags.consumer
+
+import dev.tags.provider.*
+
+struct Pair(val small: ByteTag, val wide: WideTag)
+
+fun check(ok: Boolean) { if (!ok) throw IllegalStateException() }
+fun main(args: Array<String>) {
+    check(sizeOf<Six>() == 1uL && sizeOf<ByteTag>() == 1uL && sizeOf<WideTag>() == 2uL)
+    check(sizeOf<Pair>() == 4uL)
+    val last = args.size > 0L
+    check(chooseSix(last) == Six.V5 && lastSix == Six.V5)
+    check(chooseByteTag(last) == ByteTag.V255 && lastByteTag == ByteTag.V255)
+    check(chooseWideTag(last) == WideTag.V256 && lastWideTag == WideTag.V256)
+    val a = MutableArray<Pair>(3L) { i -> Pair(chooseByteTag(i == 0L), chooseWideTag(i == 2L)) }
+    check(a[0L] == Pair(ByteTag.V255, WideTag.V0) && a[1L] == Pair(ByteTag.V0, WideTag.V0))
+    check(a[2L] == Pair(ByteTag.V0, WideTag.V256))
+    val match = when (a[2L].wide) { case WideTag.V256 -> 5; else -> 9 }
+    check(match == 5)
+    println("narrow tags")
+}

@@ -1,21 +1,51 @@
 package scoop.http.server
 
-import scoop.asyncio.AsyncByteSource
-import scoop.bytes.ByteArrayBuilder
 import scoop.platform.memory.NativeByteBuffer
 
-internal suspend fun aggregateRequestBody(source: AsyncByteSource, maxBytes: Long): Array<Byte> =
-    NativeByteBuffer.allocate(8192L).use suspend { buffer ->
-        val result = ByteArrayBuilder()
-        var total = 0L
-        while (true) {
-            buffer.clear()
-            val remaining = maxBytes - total
-            val count = source.readInto(buffer, if (remaining < 8192L) remaining + 1L else 8192L)
-            if (count == 0L) break
-            if (count > remaining) reject(413U, "request body exceeds aggregation limit")
-            result.append(buffer.readBytes(count))
-            total += count
+private val bodyReadBlock: Long = 8192L
+
+internal suspend fun aggregateRequestBody(
+    state: RequestBodyState,
+    maxBytes: Long,
+    structured: Boolean
+): Array<Byte> {
+    if (maxBytes < 0L) throw IllegalArgumentException(Some("negative aggregate body limit"))
+    val(source, length) = state.openForAggregation(structured)
+    val initial = if (length != None && length!! <= bodyReadBlock && length!! <= maxBytes)
+        length!!
+    else if (maxBytes < bodyReadBlock) maxBytes else bodyReadBlock
+    return NativeByteBuffer
+        .allocate(initial + 1L)
+        .use suspend { buffer ->
+            var total = 0L
+            while (true) {
+                val remaining = maxBytes - total
+                val writable = buffer.writableBytes
+                if (writable == 0L) {
+                    // Establish that another byte exists before growing a full buffer.
+                    val extra = NativeByteBuffer
+                        .allocate(1L)
+                        .use suspend { probe ->
+                            if (source.readInto(probe, 1L) == 0L)
+                                -1
+                            else
+                                probe.readByte().toUByte().toInt()
+                        }
+                    if (extra < 0) break
+                    if (remaining == 0L) reject(413U, "request body exceeds aggregation limit")
+                    buffer
+                        .ensureWritable(if (remaining < bodyReadBlock) remaining else bodyReadBlock)
+                    buffer.writeByte(extra.toByte())
+                    total += 1L
+                } else {
+                    val block = if (writable < bodyReadBlock) writable else bodyReadBlock
+                    val count = source
+                        .readInto(buffer, if (remaining < block) remaining + 1L else block)
+                    if (count == 0L) break
+                    if (count > remaining) reject(413U, "request body exceeds aggregation limit")
+                    total += count
+                }
+            }
+            buffer.readBytes(total)
         }
-        result.toByteArray()
-    }
+}

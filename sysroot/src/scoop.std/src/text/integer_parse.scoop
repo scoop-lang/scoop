@@ -2,30 +2,31 @@ package scoop.text
 
 private fun parseIntegerMagnitude(text: String, radix: Int, positiveLimit: ULong, negativeLimit: ULong?): (ULong, Boolean)? {
     requireTextRadix(radix)
-    val source = text.iterator()
-    var next = source.next()
+    val length = text.byteLength
+    if (length == 0L) return None
+    var index = 0L
     var negative = false
     var limit = positiveLimit
-    if (next == Some('-')) {
+    val first = text.getUtf8ByteAt(0L).toUByte().toInt()
+    if (first == '-'.code) {
         limit = when (negativeLimit) { case Some(val value) -> value; case None -> return None }
         negative = true
-        next = source.next()
-    } else if (next == Some('+')) {
-        next = source.next()
+        index = 1L
+    } else if (first == '+'.code) {
+        index = 1L
     }
-    if (next == None) return None
+    if (index == length) return None
     val base = radix.toULong()
     val quotient = limit / base
     val remainder = limit % base
     var result = 0uL
-    while (true) {
-        val character = when (next) { case Some(val value) -> value; case None -> break }
-        val digit = textDigit(character)
+    while (index < length) {
+        val digit = textDigit(text.getUtf8ByteAt(index).toUByte().toInt())
         if (digit < 0 || digit >= radix) return None
         val unsigned = digit.toULong()
         if (result > quotient || (result == quotient && unsigned > remainder)) return None
         result = result * base + unsigned
-        next = source.next()
+        index += 1L
     }
     return Some((result, negative))
 }

@@ -25,7 +25,14 @@ pub(crate) fn manifest_archive(
         SlibMember::new(cone.identity(), key, role, b"opaque metadata".to_vec()).unwrap()
     })
     .collect::<Vec<_>>();
-    let compatibility = CompatibilityRecord::new(selection, profile).unwrap();
+    let compatibility = CompatibilityRecord::new(
+        selection,
+        profile,
+        scoop_target_data::definition(selection.target().id())
+            .and_then(|target| target.apple_platform())
+            .map(|_| scoop_lir::DarwinPackedVersionV1::from_components(15, 0, 0).unwrap()),
+    )
+    .unwrap();
     let compile = SemanticFingerprintRecord::from_metadata_sections(
         &compatibility,
         &dependencies,

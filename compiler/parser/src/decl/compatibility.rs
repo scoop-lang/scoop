@@ -1,4 +1,4 @@
-//! Syntax-only Kotlin compatibility modifiers. None reaches semantic IR.
+//! Contextual declaration and parameter modifiers.
 
 use super::*;
 
@@ -31,12 +31,14 @@ impl Parser {
         self.skip_parameter_compatibility_modifiers();
         if matches!(self.peek().kind, TokenKind::Vararg) {
             return Err(Diagnostic::at(
+                scoop_source::DiagnosticCode::E0303,
                 self.peek().span,
                 "duplicate `vararg` modifier on parameter",
             ));
         }
         if existing.is_some() {
             return Err(Diagnostic::at(
+                scoop_source::DiagnosticCode::E0719,
                 modifier.span,
                 "a parameter list may declare at most one `vararg` parameter",
             ));
@@ -66,18 +68,21 @@ impl Parser {
 
     pub(super) fn parse_accessor_prefix(
         &mut self,
-    ) -> Result<(Vec<Annotation>, VisibilitySyntax), Diagnostic> {
+    ) -> Result<(Vec<Annotation>, VisibilitySyntax, bool), Diagnostic> {
         let mut annotations = Vec::new();
         let mut visibility = VisibilitySyntax::Omitted;
+        let mut inline_hint = false;
         loop {
             match &self.peek().kind {
                 TokenKind::At => annotations.extend(self.parse_annotations()?),
                 TokenKind::Ident(text) if text == "inline" => {
+                    inline_hint = true;
                     self.bump();
                 }
                 kind if visibility_token(kind).is_some() => {
                     if !matches!(visibility, VisibilitySyntax::Omitted) {
                         return Err(Diagnostic::at(
+                            scoop_source::DiagnosticCode::E0303,
                             self.peek().span,
                             "a declaration may have only one visibility modifier",
                         ));
@@ -87,6 +92,6 @@ impl Parser {
                 _ => break,
             }
         }
-        Ok((annotations, visibility))
+        Ok((annotations, visibility, inline_hint))
     }
 }

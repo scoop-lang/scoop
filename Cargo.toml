@@ -13,6 +13,7 @@ members = [
     "compiler/manifest",
     "compiler/protocol",
     "compiler/generator-protocol",
+    "compiler/generators",
     "compiler/toolchain",
     "compiler/linker",
     "compiler/scoop",
@@ -97,7 +98,6 @@ scoop-toolchain = { path = "compiler/toolchain" }
 scoop-api = { path = "compiler/api" }
 scoop-linker = { path = "compiler/linker" }
 scoop = { path = "compiler/scoop" }
-scoop-pm = { path = "compiler/pm" }
 scoop-ast = { path = "compiler/ast" }
 scoop-parser = { path = "compiler/parser" }
 scoop-doc = { path = "compiler/doc" }

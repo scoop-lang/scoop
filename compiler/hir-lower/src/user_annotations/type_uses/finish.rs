@@ -44,10 +44,11 @@ impl Lowerer {
                 continue;
             }
             let usage = &uses[&key];
+            let identity = self.type_use_identity(key);
             self.annotation_metadata
                 .type_uses
                 .push(hir::SourceAnnotatedTypeUse {
-                    identity: self.type_use_identity(key),
+                    identity,
                     ty: usage.ty,
                     parameters: usage.parameters.clone(),
                     nodes,
@@ -83,7 +84,11 @@ impl Lowerer {
         };
         if !state.active.insert(key) {
             self.current_file = key.file;
-            self.error(key.span(), "recursive type annotation expansion".into());
+            self.error(
+                scoop_source::DiagnosticCode::E1306,
+                key.span(),
+                "recursive type annotation expansion".into(),
+            );
             return Vec::new();
         }
         let mut nodes = if let Some(alias) = &usage.alias {

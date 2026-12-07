@@ -5,9 +5,9 @@ import argparse
 import os
 import shutil
 import subprocess
-import tomllib
 from pathlib import Path
 
+from build_llvm import PATCH_DIR, RELEASE
 from build_support import (
     RELEASE_CONFIG,
     ROOT,
@@ -24,7 +24,7 @@ from prepare_sysroot import publish_files
 from target_catalog import WINDOWS_TARGETS as TARGETS
 from target_catalog import native_configuration
 
-PATCH = ROOT / "sysroot/vendor/llvm-project/22.1.8/patches/llvm-libunwind-msvc-seh.patch"
+PATCH = PATCH_DIR / "llvm-libunwind-msvc-seh.patch"
 SOURCE_DIRECTORIES = (
     "libunwind",
     "runtimes",
@@ -74,12 +74,19 @@ def prepare(args, build, prefix):
         },
     }
     record = build / "inputs.json"
-    if reusable(record, inputs, [prefix / "include/unwind.h", prefix / "lib/libunwind.a"]):
+    if reusable(
+        record,
+        inputs,
+        [
+            prefix / "include/unwind.h",
+            prefix / "lib/libunwind.a",
+            prefix / "share/libunwind/LICENSE.TXT",
+        ],
+    ):
         print(f"Reusing {args.target} LLVM libunwind: {prefix}", flush=True)
         return
 
-    release = tomllib.loads(RELEASE_CONFIG.read_text())["targets"][args.target]
-    architecture_flag = cpu_flag(target["arch"], release["cpu"])
+    architecture_flag = cpu_flag(target["arch"], RELEASE["targets"][args.target]["cpu"])
     cc = shutil.which(args.cc)
     if cc is None:
         raise FileNotFoundError(f"Clang compiler not found: {args.cc}")
@@ -182,7 +189,10 @@ def prepare(args, build, prefix):
     canonical = stage / "lib/libunwind.a"
     if microsoft and (stage / "lib/unwind.lib").is_file():
         shutil.copy2(stage / "lib/unwind.lib", canonical)
-    files = [Path("lib/libunwind.a")]
+    license_path = Path("share/libunwind/LICENSE.TXT")
+    (stage / license_path).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(args.source / "libunwind/LICENSE.TXT", stage / license_path)
+    files = [Path("lib/libunwind.a"), license_path]
     files.extend(
         sorted(path.relative_to(stage) for path in (stage / "include").rglob("*") if path.is_file())
     )
@@ -194,7 +204,7 @@ def prepare(args, build, prefix):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target", required=True, choices=TARGETS)
-    parser.add_argument("--source", type=Path, required=True, help="LLVM 22.1.8 source root")
+    parser.add_argument("--source", type=Path, required=True, help="LLVM source root")
     parser.add_argument("--cc", required=True, help="Clang from the selected native environment")
     parser.add_argument("--build-dir", type=Path)
     parser.add_argument("--prefix", type=Path)

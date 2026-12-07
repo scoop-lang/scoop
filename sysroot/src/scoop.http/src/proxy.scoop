@@ -6,10 +6,17 @@ import scoop.url.Url
 /**
  * Builds an HTTP/1 absolute-form request from an HTTP URL, deriving Host and rejecting conflicting
  * caller-supplied Host fields.
+ *
+ * @throws IllegalArgumentException If HTTP method token is invalid.
  */
-public fun httpProxyRequest(url: Url, method: List<Byte> = "GET".toByteArray(),
-    fields: List<HttpField> = emptyList<HttpField>(), version: HttpVersion = HttpVersion.Http11): HttpRequestHead {
-    if (version == HttpVersion.Http2) throw IllegalArgumentException(Some("absolute-form requires HTTP/1"))
+public fun httpProxyRequest(
+    url: Url,
+    method: List<Byte> = "GET".toByteArray(),
+    fields: List<HttpField> = emptyList<HttpField>(),
+    version: HttpVersion = HttpVersion.Http11
+): HttpRequestHead {
+    if (version == HttpVersion.Http2)
+        throw IllegalArgumentException(Some("absolute-form requires HTTP/1"))
     if (!httpToken(method)) throw IllegalArgumentException(Some("invalid HTTP method token"))
     if (httpBytesEqual(method, "CONNECT".toByteArray()))
         throw IllegalArgumentException(Some("CONNECT requires an authority-form target"))
@@ -17,33 +24,48 @@ public fun httpProxyRequest(url: Url, method: List<Byte> = "GET".toByteArray(),
     if (origin.scheme != "http" && origin.scheme != "https")
         throw IllegalArgumentException(Some("HTTP proxy request requires an http or https URL"))
     val authority = origin.authority(url.authority!!.port != None)
-    return HttpRequestHead(version, method, HttpRequestTarget.Http1(url.httpAbsoluteTarget().toByteArray()),
-        proxyFields(fields, Some(authority)))
+    return HttpRequestHead(
+        version, method, HttpRequestTarget.Http1(url.httpAbsoluteTarget().toByteArray()),
+        proxyFields(fields, Some(authority))
+    )
 }
 
 /**
  * Builds an authority-form CONNECT request for HTTP/1 or HTTP/2 using the URL's effective port.
  */
-public fun httpConnectRequest(url: Url, fields: List<HttpField> = emptyList<HttpField>(),
-    version: HttpVersion = HttpVersion.Http11): HttpRequestHead {
+public fun httpConnectRequest(
+    url: Url,
+    fields: List<HttpField> = emptyList<HttpField>(),
+    version: HttpVersion = HttpVersion.Http11
+): HttpRequestHead {
     val authority = url.httpOrigin().authority(true)
-    val target = if (version == HttpVersion.Http2) HttpRequestTarget.Connect(authority.toByteArray())
-        else HttpRequestTarget.Http1(authority.toByteArray())
-    return HttpRequestHead(version, "CONNECT".toByteArray(), target,
-        proxyFields(fields, if (version == HttpVersion.Http2) None else Some(authority)))
+    val target = if (version == HttpVersion.Http2)
+        HttpRequestTarget.Connect(authority.toByteArray())
+    else
+        HttpRequestTarget.Http1(authority.toByteArray())
+    return HttpRequestHead(
+        version, "CONNECT".toByteArray(), target,
+        proxyFields(fields, if (version == HttpVersion.Http2) None else Some(authority))
+    )
 }
 
 /**
  * Returns whether CONNECT received a 2xx status.
  */
-public fun httpConnectAccepted(response: HttpResponseHead): Boolean = response.status >= 200U && response.status < 300U
+public fun httpConnectAccepted(response: HttpResponseHead): Boolean = response.status >=
+    200U &&
+    response.status <
+    300U
 
 private fun proxyFields(fields: List<HttpField>, authority: String?): Array<HttpField> {
     val result = ArrayList<HttpField>()
     for (field in fields) {
-        if (!httpToken(field.name)) throw IllegalArgumentException(Some("invalid proxy request field name"))
+        if (!httpToken(field.name))
+            throw IllegalArgumentException(Some("invalid proxy request field name"))
         if (httpAsciiEqual(field.name, "host".toByteArray()))
-            throw IllegalArgumentException(Some("proxy request Host is derived from the target URL"))
+            throw IllegalArgumentException(
+                Some("proxy request Host is derived from the target URL")
+            )
         requireHttpValue(field.value)
         result.add(field)
     }

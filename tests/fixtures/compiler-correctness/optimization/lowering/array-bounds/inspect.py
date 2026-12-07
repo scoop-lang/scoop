@@ -35,11 +35,24 @@ for name, guards in [("copy", 2)] if roots else [("prefix", 1), ("copy", 2)]:
         assert "      throw" not in full.group(), name
 
 if not roots:
+    if release:
+        assert "ArrayLen" not in body("masked")
+        assert "ArrayLen" in body("chosenSize")
+        assert "ArrayLen" not in body("literalSize")
+    assert body("reuseIndex").count(" poll.full.") == (2 if release else 0)
+    assert "poll.full." not in body("extraUpdate")
     repeated = body("repeatSum")
     # Both the initializer and the inlined reduction must have a bounded inner.
     assert repeated.count(" poll.full.") == (2 if release else 0)
-    for name in ["sideEffect", "stepped", "negative"]:
+    # A statically negative first access always throws before reaching the latch.
+    for name in ["sideEffect", "negative"]:
         assert "poll.full." not in body(name), name
+    for name in ["stepped", "forwardFrom", "reverseStride"]:
+        function = body(name)
+        assert function.count("<loop-header-poll>") == 1, name
+        assert ("poll.full." in function) == release, name
+        if release:
+            assert "poll.bounds." in function and "      throw" in function, name
     rebound = body("rebound")
     assert "poll.bounds." not in rebound
     if release:

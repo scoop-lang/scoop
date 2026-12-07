@@ -1,0 +1,47 @@
+package test.core.tests.storage
+
+import scoop.test.*
+
+@Test
+private class ByteRangeTests {
+    @Test
+    fun overlappingMovesAndSnapshots() {
+        val bytes = "abcdef".toMutableByteArray()
+        bytes.copyInto(bytes, 0L, 2L, 4L)
+        val snapshot = bytes.copyOfPrefix(5L)
+        assertEquals("ababc", String.fromUtf8(snapshot))
+        bytes.copyInto(bytes, 2L, 0L, 4L)
+        assertEquals("abcdcd", String.fromUtf8(bytes.toArray()))
+        snapshot.copyInto(bytes, 2L, 1L, 3L)
+        assertEquals("aabccd", String.fromUtf8(bytes.toArray()))
+        bytes.copyInto(bytes, bytes.size, bytes.size, 0L)
+        assertEquals(0L, bytes.copyOfPrefix(0L).size)
+        assertEquals("ababc", String.fromUtf8(snapshot))
+    }
+
+    @Test
+    fun invalidRangesLeaveDestinationIntact() {
+        val bytes = "abcd".toMutableByteArray()
+        val source = bytes.copyOfPrefix(4L)
+        assertFailsWith<IndexOutOfBoundsException> {
+            source.copyInto(bytes, 1L, 0L, Long.MAX_VALUE)
+        }
+        assertFailsWith<IndexOutOfBoundsException> {
+            source.copyInto(bytes, 0L, Long.MAX_VALUE, 1L)
+        }
+        assertFailsWith<IllegalArgumentException> { bytes.copyInto(bytes, 0L, 0L, -1L) }
+        assertFailsWith<IndexOutOfBoundsException> { bytes.copyOfPrefix(5L) }
+        assertEquals("abcd", String.fromUtf8(bytes.toArray()))
+    }
+
+    @Test
+    fun rawCopyOwnsItsBytes() {
+        var value: Byte = 42.toByte()
+        @Unsafe {
+            val copy = copyBytesFromPointer(addressOf(value), 1L)
+            value = 7.toByte()
+            assertEquals(42.toByte(), copy[0L])
+            assertEquals(0L, copyBytesFromPointer(addressOf(value), 0L).size)
+        }
+    }
+}

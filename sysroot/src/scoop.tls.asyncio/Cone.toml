@@ -5,6 +5,13 @@ name = "scoop.tls.asyncio"
 version = "0.1.0"
 kind = "library"
 
+[[test.sources]]
+path = "test-platform/standalone"
+when = { os = ["darwin", "linux", "windows", "hmos"] }
+
+[[test.sources]]
+path = "tests"
+
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
 "scoop:scoop.std" = "0.1.0"
@@ -17,3 +24,7 @@ kind = "library"
 "scoop:scoop.test" = "0.1.0"
 "scoop.tests:crypto-certificates" = { version = "0.1.0", path = "../scoop.crypto/test-certificates" }
 "scoop.tests:tls-system-native" = { version = "0.1.0", path = "../scoop.tls/test-native" }
+
+[[test-cones]]
+name = "consumer"
+path = "consumer-tests"

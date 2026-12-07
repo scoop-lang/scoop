@@ -91,7 +91,7 @@ internal class MenuRowLayout(
             Some(input.hover)
         )
         refresh()
-        return UiInvalidation.Layout
+        return UiInvalidation.Scene
     }
     public override fun onUnmount() {
         props.value.link.unbind(hover!!)

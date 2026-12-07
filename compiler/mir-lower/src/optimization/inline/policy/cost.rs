@@ -4,6 +4,8 @@ use std::collections::{HashMap, HashSet};
 
 use super::{copy_cost, mir};
 
+pub(in crate::optimization::inline) const ALLOCATION: usize = 12;
+
 #[derive(Clone, Copy)]
 pub(in crate::optimization::inline) struct Cost {
     pub(in crate::optimization::inline) execution: usize,
@@ -152,9 +154,9 @@ pub(in crate::optimization::inline) fn statement_cost(
                 crate::optimization::call(effect).target,
                 mir::CallTarget::Direct(_)
             ) {
-                6
+                super::DIRECT_CALL
             } else {
-                10
+                super::INDIRECT_CALL
             }
         }
         mir::StatementKind::ValDecl { init, .. }
@@ -184,7 +186,7 @@ pub(in crate::optimization::inline) fn expression_cost(expression: &mir::Expr) -
         | mir::ExprKind::StringConcat(_)
         | mir::ExprKind::StringCopy(_)
         | mir::ExprKind::ArrayClone { .. }
-        | mir::ExprKind::AtomicNew(_) => 12,
+        | mir::ExprKind::AtomicNew(_) => ALLOCATION,
         mir::ExprKind::Context(_) | mir::ExprKind::Atomic(_) => 6,
         mir::ExprKind::StructInit { .. }
         | mir::ExprKind::StructConstruct { .. }

@@ -13,12 +13,15 @@ impl Types<'_> {
                     .map(|(variant, value)| (variant.name.clone(), *value))
                     .collect(),
             },
-            lir::EnumRepr::Tagged { variants, .. } => {
-                let word = self.context.machine_scalar_layout();
+            lir::EnumRepr::Tagged { tag, variants, .. } => {
+                let layout = self
+                    .context
+                    .target_profile()
+                    .scalar_layout(tag.backend_scalar_kind());
                 let tag = inline(DebugType {
                     name: format!("{}::Tag", definition.name),
-                    size: word.size,
-                    align: word.align,
+                    size: layout.size_bytes(),
+                    align: layout.alignment_bytes(),
                     kind: DebugTypeKind::Enumeration {
                         signed: false,
                         variants: definition

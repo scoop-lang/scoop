@@ -10,7 +10,7 @@ import scoop.test.*
 
 @Test
 private class LinuxAsyncioTest {
-    @Test
+    @Test(useProcess = true)
     fun `io_uring notifications resume timers and cancellation drains window leases`() {
         val handler = LinuxSessionHandler()
         Application().runWithAsyncio(handler)
@@ -36,7 +36,7 @@ private class LinuxSessionHandler: ApplicationHandler {
                     lease = Some(window.acquireNativeWindow())
                 }
                 application.setControlFlow(
-                    ControlFlow.WaitUntil(MonotonicTimeSource.markNow() + Duration.seconds(10L))
+                    ControlFlow.WaitUntil(MonotonicTimeSource.now() + Duration.seconds(10L))
                 )
                 val scope = currentApplicationScope()
                 val loop = currentEventLoop()

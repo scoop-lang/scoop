@@ -12,6 +12,8 @@ pub use compiler_inputs::{CompileTimeInputs, build_file_input, compiler_inputs_c
 pub const VERSION: &str = env!("SCOOP_BUILD_VERSION");
 include!(concat!(env!("OUT_DIR"), "/deployment.rs"));
 
+mod apple_deployment;
+pub use apple_deployment::AppleDeploymentOptions;
 mod c_bridge;
 mod c_bridge_invocation;
 pub use c_bridge_invocation::{
@@ -24,13 +26,18 @@ mod cxx;
 mod final_link;
 mod generators;
 pub use generators::{GeneratorPrograms, record_generator_input};
+mod hmos;
 mod linux_c;
 mod linux_target;
 mod windows_c;
 pub use windows_c::resolve_windows_c_toolchain;
 mod manifest;
+mod subprojects;
+pub use subprojects::SubprojectArgs;
 mod windows_machine;
-pub use manifest::{SOURCE_CATALOG_KEY, SOURCE_TARGETS, load_cone_manifest, parse_cone_manifest};
+pub use manifest::{
+    SOURCE_CATALOG_KEY, SOURCE_TARGETS, load_cone_manifest, parse_cone_manifest, source_target,
+};
 mod build_record;
 mod native;
 mod native_driver;
@@ -40,6 +47,7 @@ pub use paths::system_library_root;
 mod registry;
 mod request;
 mod runtime;
+pub mod swift;
 mod system_provider;
 mod trusted_core;
 mod unwind;
@@ -48,13 +56,13 @@ mod windows_resource;
 
 pub use cxx::ValidatedCxxToolchain;
 pub use final_link::{
-    FinalLinkOptions, FinalOutputKind, LinkMode, LinuxFinalLinkProfile, ValidatedFinalLinkProfile,
-    WindowsFinalLinkProfile,
+    ElfLinkInputs, FinalLinkOptions, FinalOutputKind, HmosFinalLinkProfile, LinkMode,
+    LinuxFinalLinkProfile, ValidatedFinalLinkProfile, WindowsFinalLinkProfile,
 };
 pub use linux_c::resolve_linux_c_toolchain;
 pub use native::{
     NativeSourceInput, NativeToolchain, PreparedNativeInputs, PreparedNativeObjects,
-    compile_native_source, prepare_native_inputs, prepare_native_objects,
+    compile_native_source, native_configuration_key, prepare_native_inputs, prepare_native_objects,
     selected_native_object_sources, strip_native_include_observations,
 };
 pub use paths::{
@@ -75,7 +83,40 @@ pub use trusted_core::TrustedCoreSlotLayoutV1;
 pub use unwind::{runtime_unwind_include, selected_unwind_prefix};
 
 #[derive(Clone, Debug)]
-pub struct ToolchainError(pub String);
+pub struct ToolchainError(
+    pub String,
+    pub scoop_source::DiagnosticCode,
+    pub Vec<scoop_source::DiagnosticNote>,
+);
+
+impl ToolchainError {
+    pub fn new(code: scoop_source::DiagnosticCode, message: String) -> Self {
+        Self(message, code, Vec::new())
+    }
+    pub fn with_help(
+        mut self,
+        code: scoop_source::DiagnosticCode,
+        message: impl Into<String>,
+    ) -> Self {
+        self.2.push(scoop_source::DiagnosticNote::without_location(
+            code, message,
+        ));
+        self
+    }
+
+    pub fn code(&self) -> scoop_source::DiagnosticCode {
+        self.1
+    }
+
+    pub fn in_chain<'a>(mut error: &'a (dyn std::error::Error + 'static)) -> Option<&'a Self> {
+        loop {
+            if let Some(error) = error.downcast_ref::<Self>() {
+                return Some(error);
+            }
+            error = error.source()?;
+        }
+    }
+}
 
 impl fmt::Display for ToolchainError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -86,3 +127,6 @@ impl fmt::Display for ToolchainError {
 impl std::error::Error for ToolchainError {}
 pub use build_record::inputs::{Input as NativeInputMetadata, native_include_search_paths};
 pub use compiler::paired_compiler_machine_capability;
+
+pub mod native_output;
+pub use native_output::{NativeLibraryDependency, NativeLibraryOutput};

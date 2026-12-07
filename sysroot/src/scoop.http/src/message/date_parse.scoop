@@ -79,7 +79,7 @@ private fun dateTime(reader: HttpFieldReader): (Int, Int, Int) {
 
 private fun dateDigits(reader: HttpFieldReader, width: Int): Int {
     var value = 0
-    for (index in 0..<width) {
+    for (_ in 0..<width) {
         val digit = reader.peek() - 48
         if (digit < 0 || digit > 9) reader.fail("expected HTTP date digit")
         value = value * 10 + digit
@@ -90,7 +90,7 @@ private fun dateDigits(reader: HttpFieldReader, width: Int): Int {
 
 private fun dateWord(reader: HttpFieldReader, width: Int): String {
     val start = reader.position
-    for (index in 0..<width) {
+    for (_ in 0..<width) {
         val char = reader.peek()
         if (char < 0 || char >= 128) reader.fail("expected HTTP date ASCII word")
         reader.position += 1L

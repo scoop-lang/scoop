@@ -66,7 +66,7 @@ impl AbiCarrier {
                 element: AbiArrayElement::I64,
                 count,
             } => count == 2,
-            Self::Array { count, .. } => (2..=4).contains(&count),
+            Self::Array { count, .. } => (1..=4).contains(&count),
             Self::Float(_) | Self::Pointer(_) | Self::FloatPair => true,
         }
     }
@@ -141,13 +141,25 @@ impl AbiPart {
 pub enum AbiCoercion {
     One(AbiPart),
     Two([AbiPart; 2]),
+    /// AAPCS64 HFA parameter with an explicit spill-area alignment.
+    StackAligned {
+        part: AbiPart,
+        alignment: NonZeroU64,
+    },
 }
 
 impl AbiCoercion {
     pub const fn parts(&self) -> &[AbiPart] {
         match self {
-            Self::One(part) => std::slice::from_ref(part),
+            Self::One(part) | Self::StackAligned { part, .. } => std::slice::from_ref(part),
             Self::Two(parts) => parts,
+        }
+    }
+
+    pub const fn stack_alignment(self) -> Option<NonZeroU64> {
+        match self {
+            Self::StackAligned { alignment, .. } => Some(alignment),
+            Self::One(_) | Self::Two(_) => None,
         }
     }
 
@@ -202,3 +214,18 @@ impl std::fmt::Display for AbiCoercionError {
     }
 }
 impl std::error::Error for AbiCoercionError {}
+
+/// How the caller provides one indirect argument and aligns its actual source.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum IndirectPassing {
+    ByValue { alignment: NonZeroU64 },
+    CallerCopy { alignment: NonZeroU64 },
+}
+
+impl IndirectPassing {
+    pub const fn alignment(self) -> NonZeroU64 {
+        match self {
+            Self::ByValue { alignment } | Self::CallerCopy { alignment } => alignment,
+        }
+    }
+}

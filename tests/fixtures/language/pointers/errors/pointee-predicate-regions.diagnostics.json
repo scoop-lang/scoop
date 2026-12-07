@@ -1,6 +1,6 @@
 [
   {
-    "code": "SCOOPC_HIR_ERROR",
+    "code": "E1213",
     "message": "generic function `makeLambda` requires type argument ManagedValue for `T` to be a GC-free `Ptr` pointee",
     "notes": [],
     "origin": {
@@ -13,7 +13,7 @@
     "severity": "error"
   },
   {
-    "code": "SCOOPC_HIR_ERROR",
+    "code": "E1213",
     "message": "generic function `makeAnonymous` requires type argument ManagedValue for `T` to be a GC-free `Ptr` pointee",
     "notes": [],
     "origin": {
@@ -26,7 +26,7 @@
     "severity": "error"
   },
   {
-    "code": "SCOOPC_HIR_ERROR",
+    "code": "E1213",
     "message": "generic function `withDefault` requires type argument ManagedValue for `T` to be a GC-free `Ptr` pointee",
     "notes": [],
     "origin": {
@@ -39,7 +39,7 @@
     "severity": "error"
   },
   {
-    "code": "SCOOPC_HIR_ERROR",
+    "code": "E1213",
     "message": "generic function `requiresGcFreePointee` requires type argument ManagedValue for `T` to be a GC-free `Ptr` pointee",
     "notes": [],
     "origin": {
@@ -52,7 +52,7 @@
     "severity": "error"
   },
   {
-    "code": "SCOOPC_HIR_ERROR",
+    "code": "E1213",
     "message": "type ClassHost<ManagedValue> requires a GC-free `Ptr` pointee argument",
     "notes": [],
     "origin": {
@@ -65,7 +65,7 @@
     "severity": "error"
   },
   {
-    "code": "SCOOPC_HIR_ERROR",
+    "code": "E1213",
     "message": "type StructHost<ManagedValue> requires a GC-free `Ptr` pointee argument",
     "notes": [],
     "origin": {
@@ -76,5 +76,44 @@
       "start": 836
     },
     "severity": "error"
+  },
+  {
+    "code": "W0801",
+    "message": "value assigned to `pointer` is never read",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 137,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 130
+    },
+    "severity": "warning"
+  },
+  {
+    "code": "W0801",
+    "message": "value assigned to `classHost` is never read",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 786,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 777
+    },
+    "severity": "warning"
+  },
+  {
+    "code": "W0801",
+    "message": "value assigned to `structHost` is never read",
+    "notes": [],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 833,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 823
+    },
+    "severity": "warning"
   }
 ]

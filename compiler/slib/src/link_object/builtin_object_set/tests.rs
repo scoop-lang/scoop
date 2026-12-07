@@ -71,6 +71,39 @@ fn verifies_the_complete_mixed_builtin_member_set() {
             .collect::<Vec<_>>(),
         expected_members
     );
+
+    let previous = verified.clone();
+    let changed_bytes = object_for_plan_with_deployment(
+        symbol_plan.member(scoop_member).unwrap(),
+        canonical_value,
+        &[],
+        None,
+        &[0xee, 0xff, 0xcc, 0xdd],
+    )
+    .bytes;
+    let updated = verified
+        .after_gc_compaction(
+            &symbol_plan,
+            &[ScoopLirObjectCandidateV1::new(scoop_member, &changed_bytes)],
+        )
+        .unwrap();
+    assert!(std::ptr::eq(
+        previous.member(bridge_member).unwrap().definitions(),
+        updated.member(bridge_member).unwrap().definitions(),
+    ));
+    let original = previous.member(scoop_member).unwrap().definitions();
+    let changed = updated.member(scoop_member).unwrap().definitions();
+    assert!(!std::ptr::eq(original, changed));
+    assert_eq!(
+        original.sections().envelope().byte_length(),
+        scoop_bytes.len() as u64
+    );
+    assert_eq!(
+        changed.sections().envelope().byte_length(),
+        changed_bytes.len() as u64
+    );
+    assert_eq!(original.sections().envelope().sections()[0].byte_size(), 8);
+    assert_eq!(changed.sections().envelope().sections()[0].byte_size(), 4);
 }
 
 fn symbol_plan(

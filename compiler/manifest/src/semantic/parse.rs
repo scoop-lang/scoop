@@ -10,22 +10,22 @@ use dependencies::parse_dependencies;
 struct RawManifest {
     schema: Spanned<i64>,
     cone: Spanned<RawCone>,
+    examples: Option<Vec<crate::package::RawSubproject>>,
+    #[serde(rename = "test-cones")]
+    test_cones: Option<Vec<crate::package::RawSubproject>>,
     #[serde(default)]
     dependencies: BTreeMap<String, Spanned<RawDependency>>,
     sources: Option<Vec<crate::selection::RawConditionalPath>>,
     #[serde(default)]
-    test: RawTestConfig,
+    test: crate::package::RawTest,
     #[serde(default, rename = "test-dependencies")]
     test_dependencies: BTreeMap<String, Spanned<RawDependency>>,
     #[serde(default)]
     native: crate::native::RawNativeConfig,
+    optimization: Option<Spanned<crate::receivers::RawOptimization>>,
     windows: Option<Spanned<crate::windows::RawWindowsConfig>>,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RawTestConfig {
-    sources: Option<Vec<crate::selection::RawConditionalPath>>,
+    #[serde(rename = "tool")]
+    _tool: Option<serde::de::IgnoredAny>,
 }
 
 #[derive(Deserialize)]
@@ -56,14 +56,8 @@ pub fn parse_cone_manifest(
     source: &str,
     catalog: &[crate::SourceTarget<'_>],
 ) -> Result<ParsedConeManifest, ManifestParseError> {
-    let document = source.parse::<toml_edit::ImDocument<String>>().map_err(
-        |error: toml_edit::TomlError| {
-            ManifestParseError::new(
-                ManifestParseErrorKind::InvalidToml(error.to_string()),
-                error.span(),
-            )
-        },
-    )?;
+    let document = crate::toml_document::parse(source)?;
+    crate::toml_document::tool_tables(&document)?;
     let raw: RawManifest = toml::from_str(source).map_err(|error: toml::de::Error| {
         ManifestParseError::new(
             ManifestParseErrorKind::InvalidToml(error.to_string()),
@@ -80,6 +74,13 @@ pub fn parse_cone_manifest(
         ));
     }
 
+    crate::package::parse_subprojects(
+        raw.examples,
+        raw.test_cones,
+        true,
+        catalog,
+        schema_span.clone(),
+    )?;
     let cone_span = raw.cone.span();
     let raw_cone = raw.cone.into_inner();
     let group_span = raw_cone.group.span();
@@ -147,6 +148,7 @@ pub fn parse_cone_manifest(
         tests: TestManifestConfig {
             sources: crate::selection::parse_sources(raw.test.sources, catalog)?,
             dependencies: test_dependencies,
+            isolate: raw.test.isolate.unwrap_or(false),
         },
         semantic: ConeManifestSemantic {
             coordinate,
@@ -154,6 +156,7 @@ pub fn parse_cone_manifest(
             dependencies,
             sources: crate::selection::parse_sources(raw.sources, catalog)?,
             native: raw.native.parse(catalog)?,
+            receiver_profile: crate::receivers::parse(raw.optimization)?,
             windows: crate::windows::parse(raw.windows, requested_kind)?,
         },
         locators: DependencyLocatorTable(locators),

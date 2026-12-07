@@ -1,8 +1,10 @@
 # Scoop 异步 I/O 库规范
 
-版本：M49／M54／M59。本文规定普通 Cone `scoop:scoop.asyncio:0.1.0` 的合同；既有能力三目标验证见 [M49 验收](../milestone49/ACCEPTANCE.md)，第 9 节扩展见 [M54 实施记录](../milestone54/PROGRESS.md)，第 10 节 TTY 见 [M59 实施记录](../milestone59/PROGRESS.md)。
+本文规定普通 Cone `scoop.asyncio` 的异步 I/O、事件循环、缓冲区及终端流合同。
 
 第 1～10 节规定公共 I/O 语义，第 11 节规定平台后端与宿主接入合同。实施状态与验证范围见 [实施记录](../asyncio-backends/PROGRESS.md)。详细拆分、平台映射与验收见 [EventLoop 后端设计](../asyncio-backends/DESIGN.md)。
+
+iOS 设备和模拟器使用 Darwin libdispatch，提供单循环的异步资源、字节流、文件与目录、DNS、TCP、SOCKS5、UDP 和计时操作。UIKit 场景在主线程通过 `MainDispatchHost` 附着循环。阻塞文件和解析工作由 worker 执行，完成、取消和借用退休由所属 loop 仲裁。场景断开时请求关闭，宿主驱动到全部工作退休并收到一次 `onClosed`。控制终端、伪终端和子进程仅由桌面目标提供。
 
 ## 1. 分层与目标
 
@@ -10,7 +12,7 @@
 
 库内 C shim 的完成记录 kind 与 Scoop 解码保持一致：既有通用／网络事件保留原编号，使用 `0x000–0x0ff` 段；文件／目录事件使用 `0x100–0x1ff` 段，依次为 Metadata `0x100`、Position `0x101`、Temporary `0x102`、DirectoryName `0x103`；TTY 事件使用 `0x200–0x2ff` 段，Resize 为 `0x200`、Timeout 为 `0x201`。两类新增事件分别在自己的段内追加，保留已有编号；未分配值仍按非法完成记录处理。此编号仅用于该 Cone 的 native 接口，不属于 runtime ABI 或公共 Scoop 枚举身份。
 
-首版支持 aarch64-apple-darwin、x86_64-unknown-linux-gnu、x86_64-unknown-linux-musl；三个 Windows target 的扩展按[Windows 进度](../windows-targets/PROGRESS.md)分批实施，未完成前不声明整个库可用。PlatformEventLoop 由目标平台选择后端：Darwin 使用系统 libdispatch，Linux 使用第 11 节规定的 io_uring，Windows 使用 IOCP。C11 shim 只管理 native I/O、稳定存储及完成记录，OS callback 不进入 managed 代码，阻塞任务由 managed worker 调用同步 shim。TLS、HTTP 属于各自库，文件监听、进程和任意 fd 接管不在本版范围；M54 为实际缓存与下载补齐第 9 节的基础能力；M59 增加第 10 节的自有 TTY。
+支持 aarch64-apple-darwin、x86_64-unknown-linux-gnu、x86_64-unknown-linux-musl，以及实现规范第 1 节列出的三个 Windows x64 target；Windows 工具链与库资源入口见[支持范围](../windows-targets/README.md)。HMOS 的 `aarch64-unknown-linux-ohos` 使用第 11.7 节的 epoll 后端，公开事件循环、executor、timer、文件／目录、DNS、TCP／UDP 和 AsyncRuntime；TTY、PTY 与宿主 UI 适配不在该目标的首批源集合中。PlatformEventLoop 由目标平台选择后端：Darwin 使用系统 libdispatch，Linux 使用第 11 节规定的 io_uring，Windows 使用 IOCP。C11 shim 只管理 native I/O、稳定存储及完成记录，OS callback 不进入 managed 代码，阻塞任务由 managed worker 调用同步 shim。TLS、HTTP 属于各自库，文件监听、进程和任意 fd 接管不在本版范围；文件与自有 TTY 能力分别见第 9、10 节。
 
 Linux C 工具链同时需要所选 libc 的开发头文件和对应架构的 Linux UAPI 头文件（包括 linux/errqueue.h）。只带 musl libc 的 musl-gcc 包装器须补齐内核头文件搜索路径，可通过普通 --cc 包装脚本配置；不把 glibc 用户态头文件加入 musl 的搜索路径。
 
@@ -181,13 +183,15 @@ public interface AsyncUdpSocket : AsyncCloseable {
 
 TCP EOF 不关闭输出。shutdownOutput 属于输出方向，提交后禁止新 write；成功后输入仍可读。真实读错误成为该方向终态，不重启失效的读订阅。listener 同时一个 accept，无等待者时保留后端待 accept 状态，不建立 managed 预接收队列。关闭 listener 不关闭已交付 stream。地址属性是创建时取得的值，不跨线程访问 native handle；这与 platform 同步 socket 每次调用 localAddress()／peerAddress() 查询 OS 状态的合同不同。
 
+Darwin 在连接成功回调或接受连接时取得本地和对端地址快照，先于原生完成通知与目标事件循环的 stream 构造；构造不重新查询可能已经 reset 的 socket。连接可写通知与 SO_ERROR 为零之后，仍以实际对端地址确认连接已经完成；尚未连接时继续等待，连接错误关闭本次 fd 并报告，不自动重连。accept 的 ECONNABORTED／ECONNRESET、新连接 SO_ERROR 中的连接失败，以及新接受连接已断开造成的地址缺失或地址查询 EINVAL／ENOTCONN／ECONNABORTED／ECONNRESET，只终止该未交付连接：关闭其 fd，继续接受或等待下一条连接。真实 listener、资源配置、SO_ERROR 查询失败及其他地址错误仍正常报告。地址已成功取得后发生的 reset 由该 stream 的实际 I/O 报告，不终止 listener。
+
 listenTcp 的 backlog 必须为正。监听使用 platform 的 socket_bind helper 按 reuseAddress 配置和绑定新的 owned fd，再 listen。失败时关闭尚未交付的 fd；错误保留 PosixErrno，不接管用户已有 socket。
 
 UDP 每方向一个在途操作，发送保持完整 datagram，不拆包；空发送是真实空包。receive 要求正容量，有源地址的零字节是空包，无地址的零通知继续等待。Datagram 保留来源、实际交付长度及截断标志。超大报文保留实际错误。
 
 bindUdp 同样先由 platform socket_bind 配置 reuseAddress 并绑定新的 fd，再交由后端持有；后端不隐式开启 SO_REUSEADDR。移交前后失败的关闭责任与 TCP 相同。sendTo 使用单次 sendmsg／SENDMSG 发送完整报文，成功完成表示报文已交给 OS；取消仍等待真实结果并提交实际发送长度，不能把取消当作撤回报文。
 
-后端错误保留 NativeErrorDomain.PosixErrno 与实际 errno；TCP read 的零结果按 EOF 解释，库主动取消／关闭不伪造 OS 错误。Linux 网络输出使用 MSG_NOSIGNAL，Darwin 输出前设置 SO_NOSIGPIPE。不改进程 signal handler。
+后端错误保留 NativeErrorDomain.PosixErrno 与实际 errno；TCP read 的零结果按 EOF 解释，库主动取消／关闭不伪造 OS 错误。Linux 网络输出使用 MSG_NOSIGNAL，Darwin 创建 socket 时设置 SO_NOSIGPIPE，接受的 socket 继承 listener 的该选项，不重复设置已关闭连接的选项。不改进程 signal handler。
 
 Windows 网络使用不可继承的 overlapped SOCKET，沿 platform 的地址与 reuseAddress 规则绑定，并关联本 loop 的 IOCP。ConnectEx 先绑定同族本地通配地址；AcceptEx 不预读业务数据，完成后分别更新 connect／accept context，并为 TCP stream 设置 FIONBIO，再交付可查询地址的独立 stream。TCP 读取在第 2 节的 owner 直接尝试未就绪后使用 overlapped WSARecv；写入按第 2 节等待可写后再次尝试 send。UDP 使用 WSARecvFrom／WSASendTo；overlapped 同步成功仍消费实际 completion packet。包完成后用非阻塞 WSAGetOverlappedResult 取得实际 Winsock 结果和 flags，保留已知传输长度；UDP 的 WSAEMSGSIZE receive 交付已填满的前缀及 truncated，不把它当 TCP 式后缀重读。
 
@@ -219,7 +223,7 @@ Windows 普通文件由 worker 以不可继承的 FILE_FLAG_OVERLAPPED HANDLE �
 
 native request 持有预留完成节点；C callback 仅存状态和进度、入 native 队列，managed 在 NativeSafe 返回握手后消费。操作编号在完成消费前不复用。managed 使用普通带类型操作与结果，不以可空字段猜测不同事件。提交同步失败走同一释放路径。后端及相关系统库按语言规范 12.2.1～12.2.3 的普通 native 输入链接。
 
-主要验收为同 Cone scoop.test：真实 loopback 动态端口、无公网 DNS、真实文件、Context、取消／关闭竞争、部分进度、原始错误、SIGPIPE 及 moving GC。竞争用明确同步点，测试源码和工具始终存在。详细边界见 [M49 设计第 14 节](../milestone49/DESIGN.md#142-异步-io)。
+主要验收为同 Cone scoop.test：真实 loopback 动态端口、无公网 DNS、真实文件、Context、取消／关闭竞争、部分进度、原始错误、SIGPIPE 及 moving GC。竞争用明确同步点，测试源码和工具始终存在。详细边界见 [M49 设计第 14 节](https://github.com/scoop-lang/scoop/blob/aa937c52e02120837e78c9a0c8b9572fd318e3a1/docs/milestone49/DESIGN.md#142-异步-io)。
 
 ## 9. M54 基础能力补齐
 
@@ -357,7 +361,7 @@ async raw 作用域使用这两个入口和 useAsync，GC 不承担恢复。
 
 ### 11.1 共享层与平台后端
 
-`EventLoop` 提供 I/O 服务与 executor 属性，同步泛型根入口归 `PlatformEventLoop`。Darwin 绑定系统 libdispatch，Linux 绑定 io_uring／固定 liburing，Windows 绑定 IOCP。所有端点、文件、目录和操作只依赖同一共享 owner；Job／CoroutineScope／execution 来自 core。native 后端管理原生资源、请求、完成记录，不拥有另一套任务树，也不直接执行 managed I/O continuation。
+`EventLoop` 提供 I/O 服务与 executor 属性，同步泛型根入口归 `PlatformEventLoop`。Darwin 绑定系统 libdispatch，Linux 绑定 io_uring／固定 liburing，HMOS 绑定 epoll／eventfd／timerfd，Windows 绑定 IOCP。所有端点、文件、目录和操作只依赖同一共享 owner；Job／CoroutineScope／execution 来自 core。native 后端管理原生资源、请求、完成记录，不拥有另一套任务树，也不直接执行 managed I/O continuation。
 
 后端按目标构建选择，不公开后端注册表。`PlatformEventLoop` 取代 `LibuvEventLoop`，不保留 libuv 依赖或兼容别名；不修改语言、runtime ABI、IR 或产物格式。平台能力与依赖版本见[设计第 7～10 节](../asyncio-backends/DESIGN.md#7-macoslibdispatch-后端)。
 
@@ -378,6 +382,8 @@ session 暴露 `loop: EventLoop`、`isClosed: Boolean`、`post(block: CoroutineS
 `EventLoopWatch.remove(onRemoved)` 在 owner 上异步注销，按宿主协议不得抛错；必须等待当前 ready 退出并退休排队通知，再通知移除完成，此后不得再进入 ready。loop 在移除完成前保留通知资源和 callback 上下文。
 
 Darwin 提供主 dispatch queue 的 `MainDispatchHost`，Linux GUI 在自己的 fd watch 中监听 eventfd，Windows GUI 将借出的 event 接入自己的等待／消息循环。宿主仍负责窗口、输入、显示刷新和其连接协议。使用主队列的适配器只在宿主服务该队列时取得执行机会，不保证任意自定义 run-loop mode 都运行。具体声明与异常出口见[设计第 3 节](../asyncio-backends/DESIGN.md#3-公共入口与宿主协议)。
+
+HMOS 的 `scoop.window.asyncio.hmos.HarmonyEventLoopHost` 为每个 watch 建立原生等待线程，用阻塞 `poll` 观察后端借出的 epoll descriptor，再通过 NAPI 主线程所属 libuv 的 `uv_async` 交付 ready。ArkUI 已嵌套的系统事件循环可能拒绝继续嵌套 epoll，不能要求把后端 fd 注册到 libuv 的 epoll。等待线程不读取通知资源、不执行 managed 回调；每次就绪交付后，等待 owner 回调返回才重新观察，空闲时阻塞，不使用周期定时器或忙等。移除通过私有 eventfd 唤醒等待线程，等待其退出、回收线程并完成 `uv_close` 后才通知注销；安装失败不留下等待线程或回调。此 libuv 只负责系统 UI 宿主的唤醒，不取代 HMOS 的 epoll／eventfd／timerfd I/O 后端。窗口连接助手与关闭顺序见[窗口规范第 15 节](SCOOP-WINDOW-SPEC.md#15-harmonyos-宿主与-xcomponent)。
 
 LoopExecutor 的全部真实挂起恢复都在 owner 线程进入 managed，包括第三方回调和跨 executor 同步。显式切换到其他 executor 后，该任务在目标 executor 上执行，返回时回原 execution；UI 对象与 host API 的线程要求仍由调用者遵守。外部应用消息可通过 session.post 进入根作用域，内部 continuation 不经该可丢弃消息通道。
 
@@ -408,6 +414,20 @@ timer 按 QPC 单调截止时间等待并核对实际到期，长时长分段等
 Win32／IOCP 与 Winsock 错误分别保留真实 domain 和完整 32 位 code；CRT 的 errno 保留 PosixErrno。创建、等待和销毁的直接结果使用同次返回的错误记录，不以负 Int 编码 DWORD。详细执行与测试范围见[后端设计第 13 节](../asyncio-backends/DESIGN.md#13-windowsiocp-后端)。
 
 
+### 11.7 HMOS 就绪后端
+
+HMOS 使用 level-triggered epoll 等待非阻塞 socket，eventfd 汇合跨线程命令与阻塞 worker 完成，timerfd 使用 CLOCK_MONOTONIC 驱动 native timer。后端由目标源码集合选择，不在运行时从 io_uring 探测失败后回退。Linux 的正式目标继续使用 io_uring；同一 epoll 原生实现可以在 Linux 验证，不改变其目标身份或系统库选择。
+
+一个 loop 的请求、就绪注册、逻辑完成和端点方向均由 owner 更新。每次 poll 只消费有限 epoll 就绪快照；read／write／accept／connect 尝试非阻塞 syscall，EAGAIN／EWOULDBLOCK 保持等待，实际成功、EOF 和错误只发布一次完成。读写方向共用同一端点注册，某方向退休不取消反向等待；没有请求的方向不保持无用就绪订阅。TCP 提交批次可直接返回已完成的非阻塞传输，未就绪请求才登记等待；结果继续进入原 managed 仲裁与 ready，不从 native 栈恢复 continuation。
+
+取消在 owner 上移除尚在等待的请求及其就绪订阅，然后交付取消完成。epoll 就绪通知不代表已有数据操作在后台访问用户 buffer；已经执行完的非阻塞 syscall 保留实际字节数，不能被后来的取消覆盖。close 停止接纳，结束等待并移除注册，实际关闭 fd 后交付关闭完成。完成记录和关闭端点仍沿有限批次的延迟释放规则存活，当前快照与已排队命令不得访问已释放内存，也不能把 fd 复用后的新资源当作旧请求。
+
+通知发布与 eventfd 消费在同一 mutex 边界协调；一个未消费提示可以合并后续通知，消费之后的新发布必须再次唤醒。宿主借用的 ReadableDescriptor 是 epoll descriptor，使 socket、timer 和 eventfd 都能使宿主观察到可读；宿主不读取、消费或关闭这个 descriptor。仅暴露命令 eventfd 无法在没有收集线程时通知 socket／timer 就绪。剩余逻辑完成与 managed ready 在返回宿主或进入等待前 rearm。
+
+timer 保留单调总截止时间，零时长正常完成而非关闭 timerfd，长时长按可表示的剩余区间设定并在实际通知后重新核对截止时间。取消关闭并退休相应 timerfd，不提前交付已在途的其他操作。普通文件数据 I/O、fsync、路径、目录及 DNS 复用现有 managed 阻塞池与同步平台 shim，已经开始的阻塞操作仍等真实返回后解除借用；不把普通文件当作 epoll 就绪 socket。
+
+错误保留实际 PosixErrno 或 AddressResolution。应用使用自己的可访问路径，并按 HarmonyOS 正常方式声明网络权限。验证先在 Linux 执行同一后端的就绪、通知、取消、关闭、批次与 worker 生命周期用例，再在 ARM64 模拟器复验；涉及普通应用权限的网络和文件操作须另在 HAP 内运行。
+
 ### TCP 连接配置
 
 构造配置遵守 [库 API 风格](SCOOP-API-STYLE.md)：接收者回调同步执行一次，标量赋值替换、嵌套块基于当前值修改，异常不发布部分结果。以下结果的 copy(configure) 返回独立描述，原值不变；资源、模型与普通／suspend 函数按原有引用合同保存，构造不执行这些动作。
@@ -417,3 +437,15 @@ Win32／IOCP 与 Winsock 错误分别保留真实 domain 和完整 32 位 code�
 | TcpConnectOptions | `tcpConnectOptions(configure: TcpConnectOptionsBuilder.() -> Unit = {})`；resolutionDelay: Duration = Duration.milliseconds(50L)；attemptDelay: Duration = Duration.milliseconds(250L)；maxConcurrentAttempts: Long = 2L；resolveTimeout: Duration? = None；connectTimeout: Duration? = None；onEvent: ((TcpConnectEvent) -> Unit)? = None |
 
 表中有新构造入口的 class 构造器内部化，不保留长参数重载、旧 companion 方法工厂或转发别名。Builder 构造器内部化。协议 struct 与少量小型完整值保留普通构造，copy 和父级配置成员直接复用同一值模型，不为它们另设顶层工厂。所有字段类型、默认策略和非法组合的领域检查仍以上文合同为准。
+
+## 12. 子进程伪终端
+
+`EventLoop.spawnPty(command: Command, columns: Long, rows: Long, searchPath: Boolean = false): AsyncPty` 挂起启动并取得归属该 loop 的伪终端。参数和启动错误遵循[平台伪终端规范](SCOOP-PLATFORM-SPEC.md#114-子进程伪终端)。启动在阻塞池执行。取消已经开始的启动时，等实际结果，清理迟到取得的端点并回收直接子进程。
+
+`AsyncPty` 实现 `AsyncByteStream` 和 `AsyncCloseable`。允许一笔读与一笔写并行，按既有缓冲区借用、短传输和取消合同提交已知字节。正长度的读返回零表示输出达到 EOF，挂断前仍可读取已缓冲的输出。Linux master 读到 slave 挂断对应的 EIO、Windows 输出管道断开，映射到 EOF。
+
+`resize(columns, rows)` 和 `wait(): ExitStatus` 都可挂起。resize 串行，可与读写并行。wait 可重复并共享一次回收的退出状态，取消单次等待只撤销本次等待。进程退出状态和输出 EOF 独立可观察。调用方在 wait 期间继续读取，保留子进程关闭终端前仍在系统缓冲中的输出。Windows 观察到直接子进程退出后在 worker 发起 ConPTY 关闭，同时继续读取。Unix 其他仍持有 slave 的进程可以继续写。
+
+`close()` 幂等。关闭拒绝新操作，取消读写和控制请求，等待真实完成并结束仍存活的直接子进程。Windows 停止排空后，等在途读完成即可关闭宿主输出端，让已经开始的 ConPTY 关闭继续推进。显式关闭可放弃未读取输出。loop 收尾复用同一路径。
+
+Darwin 使用 libdispatch 的 fd 和进程就绪源。Linux 用 io_uring poll 监听 master 和 pidfd。Windows 的宿主字节端点使用 IOCP，进程退出用 thread-pool wait。创建和可能阻塞的控制操作在阻塞池执行，进程等待与字节传输走后端的就绪通知。

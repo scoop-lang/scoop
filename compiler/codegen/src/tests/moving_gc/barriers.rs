@@ -100,6 +100,7 @@ fn barrier_module() -> Module {
                 value: signed64(42),
             },
             Instruction::ArraySet {
+                field: None,
                 array: Value::Param(1),
                 index: signed64(0),
                 value: signed64(7),
@@ -122,6 +123,7 @@ fn barrier_module() -> Module {
         }]
         .into(),
         terminator: Terminator::CondBr {
+            weights: None,
             cond: Value::BoolConst(true),
             then_block: body,
             else_block: exit,
@@ -273,6 +275,7 @@ fn reference_array_module(meta: LirMeta) -> Module {
     );
     let function = &mut module.functions[0];
     function.blocks[function.entry].instructions[3] = Instruction::ArraySet {
+        field: None,
         array: Value::Param(1),
         index: signed64(0),
         value: Value::Param(1),
@@ -407,7 +410,7 @@ fn heap_store_inside_the_object_header_is_rejected() {
     let error = emit_llvm_module(&context, &module, &machine, host_profile())
         .expect_err("offset 8 is inside the object header, not a field");
     assert!(
-        error.0.contains("object header"),
+        error.to_string().contains("object header"),
         "unexpected error: {error}"
     );
 }

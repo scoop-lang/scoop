@@ -12,6 +12,11 @@ public fun httpResult(configure: HttpResultBuilder.() -> Unit = {}): HttpResult 
     return builder.snapshot()
 }
 
+/**
+ * Copies these values, applies configure, and returns the result.
+ *
+ * @throws Throwable If configure throws.
+ */
 public fun HttpResult.copy(configure: HttpResultBuilder.() -> Unit = {}): HttpResult {
     val builder = HttpResultBuilder()
     builder.status = this.status
@@ -22,12 +27,22 @@ public fun HttpResult.copy(configure: HttpResultBuilder.() -> Unit = {}): HttpRe
     return builder.snapshot()
 }
 
+/** Mutable settings used to create or copy [HttpResult]. */
 public class HttpResultBuilder internal constructor() {
+    /** The final response status, 200 through 599 or 101 for an explicit WebSocket upgrade. */
     public var status: UInt = 200U
-    public var fields: List<HttpField> = ArrayList<HttpField>()
+    /** Ordered response fields, including independently preserved Set-Cookie entries. */
+    public var fields: List<HttpField> = []
+    /** The response content, executed within the request scope. */
     public var body: HttpBody = HttpBody.Empty
+    /** Whether an installed compression policy may dynamically transform this representation. */
     public var allowCompression: Boolean = true
 
+    /**
+     * Updates the fields settings using configure.
+     *
+     * @throws Throwable If configure throws.
+     */
     public fun fields(configure: HttpFieldsBuilder.() -> Unit): Unit {
         fields = fields.copyFields(configure)
     }

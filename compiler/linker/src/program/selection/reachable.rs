@@ -6,6 +6,9 @@ use scoop_slib::ProgramLinkMember;
 
 type Member = (ConeIdentity, SlibMemberId);
 
+mod initialization;
+use initialization::InitializationMembers;
+
 impl SelectedMembers {
     pub(super) fn retain_reachable<'a>(
         &mut self,
@@ -17,6 +20,7 @@ impl SelectedMembers {
         let mut registered_definitions = Vec::new();
         let mut registrations = BTreeMap::<StrongDefinitionEntity, Member>::new();
         let mut pending = Vec::new();
+        let mut initializations = InitializationMembers::new(closure);
         for (artifact, symbols) in closure.artifacts() {
             let cone = artifact.identity();
             let plans = &artifact.production().definitions;
@@ -26,8 +30,12 @@ impl SelectedMembers {
                 }
                 let root = match member {
                     ProgramLinkMember::Scoop { definitions, .. } => {
+                        let mut root = false;
                         for id in definitions {
                             let plan = &plans[id];
+                            let owned =
+                                initializations.record(plan.entity, (cone, member.member()));
+                            root |= is_root(plan.role) && !owned;
                             match plan.role {
                                 StrongDefinitionRole::TypeDescriptor
                                 | StrongDefinitionRole::ImmortalObject => {
@@ -44,7 +52,7 @@ impl SelectedMembers {
                                 _ => {}
                             }
                         }
-                        definitions.iter().any(|id| is_root(plans[id].role))
+                        root
                     }
                     ProgramLinkMember::Generated { .. } => true,
                 };
@@ -59,10 +67,13 @@ impl SelectedMembers {
                     continue;
                 }
                 if let Some(previous) = owners.insert(definition.symbol(), member) {
-                    return Err(error(format!(
-                        "multiple selected definitions for {}: {previous:?}, {member:?}",
-                        String::from_utf8_lossy(definition.symbol())
-                    )));
+                    return Err(error(
+                        scoop_source::DiagnosticCode::E2412,
+                        format!(
+                            "multiple selected definitions for {}: {previous:?}, {member:?}",
+                            String::from_utf8_lossy(definition.symbol())
+                        ),
+                    ));
                 }
                 if symbols
                     .link_support()
@@ -89,12 +100,16 @@ impl SelectedMembers {
         let mut companions = BTreeMap::<Member, Vec<Member>>::new();
         for (member, entity, role) in registered_definitions {
             let registration = registrations.get(&entity).ok_or_else(|| {
-                error(format!("{role:?} {entity:?} has no selected registration"))
+                error(
+                    scoop_source::DiagnosticCode::E2409,
+                    format!("{role:?} {entity:?} has no selected registration"),
+                )
             })?;
             if member != *registration {
                 companions.entry(member).or_default().push(*registration);
             }
         }
+        initializations.connect(closure, &mut companions, &mut pending)?;
         pending
             .extend(native_references.filter_map(|symbol| owners.get(symbol.as_bytes()).copied()));
         let mut reached = BTreeSet::new();

@@ -1,4 +1,4 @@
-use scoop_lir::{CBridgePlatformContractV1, CBridgeToolchainProfileV1, DarwinPackedVersionV1};
+use scoop_lir::{CBridgeToolchainProfileV1, DarwinPackedVersionV1};
 use scoop_wire::{Decoder, Encoder, WireDecode, WireEncode, WireError};
 
 use crate::{LinkError, error};
@@ -12,24 +12,30 @@ pub(super) enum RuntimeDeployment {
 
 impl RuntimeDeployment {
     pub fn for_toolchain(toolchain: &CBridgeToolchainProfileV1) -> Self {
-        match toolchain.contract().platform() {
-            CBridgePlatformContractV1::Linux { .. } | CBridgePlatformContractV1::Windows { .. } => {
-                Self::TargetBaseline
-            }
-            CBridgePlatformContractV1::Darwin { deployment, .. } => {
-                Self::Darwin(deployment.minimum_os())
-            }
-        }
+        toolchain
+            .contract()
+            .apple_minimum_os()
+            .map_or(Self::TargetBaseline, Self::Darwin)
     }
 
     pub fn check(self, toolchain: &CBridgeToolchainProfileV1) -> Result<(), LinkError> {
         match (self, Self::for_toolchain(toolchain)) {
             (Self::TargetBaseline, Self::TargetBaseline) => Ok(()),
             (Self::Darwin(required), Self::Darwin(selected)) if required <= selected => Ok(()),
-            (Self::Darwin(required), Self::Darwin(selected)) => Err(error(format!(
-                "runtime requires macOS {required}, but the selected deployment is {selected}"
-            ))),
+            (Self::Darwin(required), Self::Darwin(selected)) => {
+                let target = toolchain.contract().target();
+                let platform = scoop_target_data::definition(target.id())
+                    .and_then(|definition| definition.apple_platform())
+                    .map_or("Apple platform", |platform| platform.name());
+                Err(error(
+                    scoop_source::DiagnosticCode::E2307,
+                    format!(
+                        "runtime requires {platform} {required}, but the selected deployment is {selected}"
+                    ),
+                ))
+            }
             _ => Err(error(
+                scoop_source::DiagnosticCode::E2307,
                 "runtime deployment platform does not match the selected target",
             )),
         }

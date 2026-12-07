@@ -243,7 +243,7 @@ impl CoroutineRegistry {
         let identity = mir::CoroutineStepIdentity::new(exact, nominal_group)
             .expect("local-concrete exact types have one coroutine-step root");
         let name = format!("CoroutineStep<{}>", mir::type_name(shell, result));
-        let result_gc_free = mir_type_gc_free(result, structs, enums);
+        let result_gc_free = mir_type_gc_free(result, &structs.defs, &enums.defs);
         let mut variants = Vec::new();
         let completed_index = next_index(&variants);
         let mut completed_fields = Vec::new();
@@ -340,7 +340,7 @@ impl CoroutineRegistry {
             return (*id, mir::Type::Enum(slot.enum_id(), Vec::new()));
         }
         let name = format!("CoroutineSlot<{}>", mir::type_name(shell, value));
-        let value_gc_free = mir_type_gc_free(value, structs, enums);
+        let value_gc_free = mir_type_gc_free(value, &structs.defs, &enums.defs);
         let mut variants = Vec::new();
         let empty_index = next_index(&variants);
         variants.push(mir::VariantDef {

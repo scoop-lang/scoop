@@ -70,6 +70,7 @@ private class StylePanel(
     }
     public override fun scene(context: SceneContext, measured: Unit) {
         probe.paints += 1
+        if (probe.paints == 1) checkContentScope(context)
         context.draw { paint -> paint.canvas.clear(Color.White) }
         context.children()
         context.draw {
@@ -86,6 +87,40 @@ private class StylePanel(
         }
         probe.paintedGeneration = props.value
     }
+}
+
+private fun checkContentScope(parent: SceneContext) {
+    val failure = IllegalStateException(Some("content failed"))
+    val escaped = ArrayList<SceneContext>()
+    val blur = ContentEffect.Blur(1.0, 1.0)
+    val styles = [
+        style(),
+        style { clipContent = true },
+        style { contentEffects = [blur] },
+        style {
+            clipContent = true;
+            contentEffects = [blur]
+        }
+    ]
+    StylePainter()
+        .use { painter ->
+            for (value in styles) {
+                val thrown = assertFailsWith<IllegalStateException> {
+                    painter
+                        .scene(parent, value) { child ->
+                            escaped.add(child)
+                            assertFailsWith<IllegalStateException> { parent.save() }
+                            assertFailsWith<IllegalArgumentException> { child.restore() }
+                            child.save()
+                            throw failure
+                        }
+                }
+                assertSame(failure, thrown)
+                assertFailsWith<IllegalStateException> { escaped[escaped.size - 1L].save() }
+                parent.save()
+                parent.restore()
+            }
+        }
 }
 
 internal class StyleCounter(private val probe: StyleProbe, scope: ComponentScope): Component(

@@ -11,9 +11,7 @@ enum SystemContent {
             }
         }
         public override fun decode(decoder: Decoder): SystemContent {
-            var text: String? = None
-            try { text = Some(String.decode(decoder)) }
-            catch (error: DecodingException) { text = None }
+            val text: String? = try { Some(String.decode(decoder)) } catch (_: DecodingException) { None }
             if (text != None) { return SystemContent.Text(text!!) }
             return SystemContent.Blocks(Array<TextOnly>.decoder(TextOnly.Companion).decode(decoder))
         }
@@ -32,4 +30,5 @@ struct TextOnly(val text: String, val cache_control: CacheControl? = None) {
         }
     }
 }
+@GenerateWith("scoop.codec", ["ValueEncoder<TextOnly>", "ValueDecoder<TextOnly>"])
 object TextFields : ValueEncoder<TextOnly>, ValueDecoder<TextOnly> {}

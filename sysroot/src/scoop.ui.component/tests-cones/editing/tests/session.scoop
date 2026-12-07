@@ -19,7 +19,7 @@ import scoop.window.*
 
 @Test
 private class TextControlsTest {
-    @Test
+    @Test(useProcess = true)
     fun `themed text controls retain models across focus themes modal input and virtual eviction`() {
         val probe = FieldProbe()
         val host = UiHost { owner, active, event -> probe.event(owner, active, event) }
@@ -120,6 +120,14 @@ internal class FieldProbe {
     var wrap = true
     var editorRows = 4L
     var scrollbars = ScrollbarVisibility.Auto
+    var scrollbarBehavior =
+        scrollbarBehavior {
+            preset = ScrollbarPreset.Static;
+            placement = ScrollbarPlacement.Gutter
+        }
+    var fieldDirection = LayoutDirection.Ltr
+    var placementPhase = 0
+    var placementText = ""
     var dialogOpen = false
     var callbackVersion = 0
     var editedVersion = -1
@@ -194,7 +202,7 @@ internal class FieldProbe {
                     )
                 ui = host.attach(window, { mount -> FieldScene(this, scope = mount) })
                 application.setControlFlow(
-                    ControlFlow.WaitUntil(MonotonicTimeSource.markNow() + Duration.seconds(50L))
+                    ControlFlow.WaitUntil(MonotonicTimeSource.now() + Duration.seconds(50L))
                 )
             }
             case AboutToWait -> {
@@ -275,6 +283,12 @@ internal class FieldProbe {
         block()
         assertTrue(active!!.proxy().post { _ -> waiting = false })
     }
+    fun nextPlacement(block: () -> Unit) {
+        placementPhase += 1
+        waiting = true
+        block()
+        assertTrue(active!!.proxy().post { _ -> waiting = false })
+    }
     fun later(block: () -> Unit) {
         waiting = true
         action =
@@ -282,7 +296,7 @@ internal class FieldProbe {
                 block();
                 waiting = false
             }
-        checkpoint!!.schedule(MonotonicTimeSource.markNow() + Duration.milliseconds(140L))
+        checkpoint!!.schedule(MonotonicTimeSource.now() + Duration.milliseconds(140L))
     }
     fun click(point: Point) {
         editorPointer(native!!, point, true)

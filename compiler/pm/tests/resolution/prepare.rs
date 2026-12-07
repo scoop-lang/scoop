@@ -25,11 +25,17 @@ pub(super) fn failure(
     let record: scoop_protocol::package::PackageDiagnosticV1 =
         serde_json::from_slice(&output.stderr).unwrap();
     record.validate().unwrap();
-    assert!(
-        record.diagnostic.message().contains(expected),
-        "{}",
-        record.diagnostic.message()
-    );
+    fn note_text(note: &scoop_protocol::DiagnosticNoteV1) -> String {
+        std::iter::once(note.message().to_owned())
+            .chain(note.notes().iter().map(note_text))
+            .collect::<Vec<_>>()
+            .join("; ")
+    }
+    let text = std::iter::once(record.diagnostic.message().to_owned())
+        .chain(record.diagnostic.notes().iter().map(note_text))
+        .collect::<Vec<_>>()
+        .join("; ");
+    assert!(text.contains(expected), "{text}");
     record.diagnostic
 }
 
@@ -39,6 +45,7 @@ pub(super) fn request(root: &Path, input: &Path) -> PrepareRequestV1 {
         cwd: host(root),
         input: Some(host(input)),
         members: PackageMemberSelectionV1::Default,
+        subprojects: None,
         purpose: CompilationPurpose::Production,
         target: "aarch64-apple-darwin".into(),
         sysroot: host(&root.join("sysroot")),
@@ -68,6 +75,72 @@ pub(super) fn prepared(root: &Path, request: &PrepareRequestV1) -> PreparedWorks
         serde_json::from_str(&success(invoke(root, request))).unwrap();
     response.validate().unwrap();
     response
+}
+
+#[test]
+fn registered_projects_share_the_workspace_lock_and_are_selected_lazily() {
+    use scoop_manifest::package::SubprojectRole;
+    use scoop_protocol::package::SubprojectSelection;
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    core(root);
+    write(
+        &root.join("Cone.toml"),
+        "schema=1\n[workspace]\nmembers=['lib']\n[overrides]\n'scoop:scoop.core'={path='core'}\n",
+    );
+    write(
+        &root.join("lib/Cone.toml"),
+        &format!(
+            "{}\n[[examples]]\npath='examples/demo'\n[[examples]]\nname='platform'\npath='missing'\nwhen={{os='windows'}}\n[[test-cones]]\npath='tests-cones/api'\n",
+            cone("lib", "1.0.0")
+        ),
+    );
+    let example = root.join("lib/examples/demo");
+    write(
+        &example.join("Cone.toml"),
+        &format!(
+            "{}\n[dependencies]\n'org.example:lib'={{path='../..'}}\n",
+            cone("demo", "1.0.0")
+        ),
+    );
+    write(
+        &root.join("lib/tests-cones/api/Cone.toml"),
+        &cone("api", "1.0.0"),
+    );
+    let mut selected = request(root, root);
+    selected.members = PackageMemberSelectionV1::All;
+    selected.subprojects = Some(SubprojectSelection {
+        role: SubprojectRole::Example,
+        name: None,
+    });
+    let projects = prepared(root, &selected);
+    assert_eq!(projects.resolutions.len(), 1);
+    assert_eq!(projects.resolutions[0].root, "lib/examples/demo");
+    assert_eq!(
+        prepared(root, &request(root, &example)).resolutions,
+        projects.resolutions
+    );
+    selected.purpose = CompilationPurpose::Test;
+    selected.subprojects = Some(SubprojectSelection {
+        role: SubprojectRole::TestCone,
+        name: Some("api".into()),
+    });
+    assert_eq!(
+        prepared(root, &selected).resolutions[0].root,
+        "lib/tests-cones/api"
+    );
+    selected.subprojects = None;
+    selected.purpose = CompilationPurpose::Production;
+    assert_eq!(prepared(root, &selected).resolutions[0].root, "lib");
+    assert_eq!(
+        scoop_pm::lockfile::Lockfile::read(&root.join("Cone.lock"))
+            .unwrap()
+            .unwrap()
+            .resolutions
+            .len(),
+        3
+    );
+    assert!(!example.join("Cone.lock").exists());
 }
 
 #[test]
@@ -146,9 +219,14 @@ fn prepare_binds_each_root_and_keeps_inherited_diagnostic_locations() {
             .iter()
             .find(|node| node.cone.coordinate() == &resolution.coordinate)
             .unwrap();
-        let PreparedConeV1::Source { config } = &node.cone else {
+        let PreparedConeV1::Source {
+            config,
+            shared_source,
+        } = &node.cone
+        else {
             panic!()
         };
+        assert!(!shared_source);
         let (key, dependency) = config.manifest.semantic().dependency_iter().next().unwrap();
         assert_eq!(
             dependency.version(),
@@ -231,7 +309,7 @@ fn prepare_only_activates_test_configuration_for_the_selected_test_root() {
     let graph = &response.resolutions[0];
     assert_eq!(graph.nodes.len(), 4);
     for node in &graph.nodes {
-        let PreparedConeV1::Source { config } = &node.cone else {
+        let PreparedConeV1::Source { config, .. } = &node.cone else {
             panic!()
         };
         let expected = usize::from(node.cone.coordinate().name() == "app");

@@ -1,0 +1,13 @@
+schema = 1
+
+[cone]
+group = "test"
+name = "demo"
+version = "1.0.0"
+kind = "library"
+
+[test-dependencies]
+"scoop:scoop.test" = "0.1.0"
+
+[[test.sources]]
+path = "checks"

@@ -137,7 +137,7 @@ typedef struct StartupEntry {
 typedef struct StartupResult {
     ScoopImageRegistry *registry;
     const ScoopInitializationUnitDescriptorV1 *failed_unit;
-    bool owned_attachment;
+    ScoopThreadState *owned_attachment;
 } StartupResult;
 
 static StartupResult initialize(const ScoopImageDescriptorV1 *const *images,
@@ -179,11 +179,11 @@ static StartupResult initialize(const ScoopImageDescriptorV1 *const *images,
     scoop_callback_runtime_init();
     scoop_rt_gc_init(registry);
     scoop_profile_runtime_ready();
-    bool owned_attachment = false;
+    ScoopThreadState *owned_attachment = NULL;
     if (entry.kind == STARTUP_PROGRAM)
         scoop_thread_attach_main();
     else
-        owned_attachment = scoop_rt_attach_foreign_thread();
+        owned_attachment = scoop_thread_attach_foreign();
     STARTUP_MEASURE(STARTUP_RUNTIME_INIT);
     for (size_t index = 0; index < registry->eager_unit_count; index++) {
         const ScoopInitializationUnitDescriptorV1 *unit = registry->eager_units[index];
@@ -279,7 +279,7 @@ int32_t scoop_rt_init_native_app(const ScoopImageDescriptorV1 *const *images,
     if (failure != NULL)
         app_error = scoop_startup_copy_failure(failure, result.failed_unit);
     if (result.owned_attachment)
-        scoop_rt_detach_foreign_thread();
+        scoop_thread_detach_foreign(result.owned_attachment);
     scoop_runtime_float_leave(&saved_environment, control);
     atomic_store_explicit(&app_state, failure == NULL ? APP_READY : APP_FAILED,
                           memory_order_release);

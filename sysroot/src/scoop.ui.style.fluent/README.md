@@ -1,21 +1,54 @@
 # scoop.ui.style.fluent
 
-普通自绘主题库，提供 `fluentTheme(ThemeMode.Light)` 与 `fluentTheme(ThemeMode.Dark)`，返回实现 Theme 的 scoop.ui.style.ShapeTheme。风格采用独立字体回退与字重、中等尺寸和较小圆角、分层表面与细焦点外框、带端部按钮的滚动条；不依赖控件库，不创建输入区域、State 或任务，也不更改原生窗口装饰。
+WinUI 3／Fluent 风格的自绘主题，提供平面控件、强调色选择、输入焦点底线和分层浮动表面。名称表示视觉风格，不要求运行在 Windows。
 
-通过 Theme 查询表面、Checkbox／Radio 标记和 Scrollbar 的 metrics／geometry，再交给主题创建的 ThemePainter 绘制。离屏直接使用普通 Canvas；自绘 Element 通过 ComponentScope 持有 ThemePainterCache，换主题时替换并关闭旧 painter，应用无需逐组件 use。
+## 外观
 
-`fluentTheme(mode) { ... }` 在所选模式的完整数据上配置 tokens、surfaces、checkbox、radio 和 scrollbar；`theme.copy { ... }` 从当前值继续修改。嵌套块保留未修改字段，完整赋值替换该字段；palette 的修改只修改该配色值，相关部件外观需要同时改变时显式配置。主题工厂返回不可变的普通描述。ThemeSource.current 是整体切换入口；主题及模式变化保留组件身份，实际使用者按新几何布局。公共语义颜色、字体、尺寸、圆角、效果与动画参数通过 tokens 提供。字体使用 family 回退，字体实际存在与 shaping 由 graphics.text 负责。
+![当前主题的按钮与状态示例](../scoop.ui.component/docs/images/theme-fluent.png)
 
-四类部件共同使用公共 ShapeTheme 算法，各预设显式声明自己的参数，控件不按风格分支。完整 Radio 分组、滚动、动画驱动及点击行为仍属于控件或模型。
+截图来自组件 Gallery；风格通过同一个 ThemeSource 切换。
 
-用法及资源／效果合同见 [style README](../scoop.ui.style/README.md) 和[主题规范](../../../docs/specs/SCOOP-UI-THEME-SPEC.md)。三组主题的比较、离屏像素、字体、资源和 Metal／GLES 验证位于 [themes 测试 Cone](../scoop.ui.style/tests-cones/themes/Cone.toml)，当前结果见[实施记录](../../../docs/ui/PROGRESS.md)。Linux GNU 使用同一套主题描述及绘图代码。
+## 主要 API
 
-## Linux GNU
+| 需求 | 入口 |
+| --- | --- |
+| 创建主题 | `fluentTheme`、`ThemeMode.Light`／`Dark` |
+| 独立配色 | `palette: ThemePalette?` |
+| 配置或复制 | 主题工厂 configure、`theme.copy` |
+| 发布变化 | `ThemeSource.current` |
 
-使用已准备的 GNU sysroot，运行共享的主题测试：
+## 依赖与入门
 
-```sh
-scoop test sysroot/src/scoop.ui.style/tests-cones/themes --release --sysroot ~/.scoop
+在应用的 `Cone.toml` 中声明直接使用的库：
+
+```toml
+[dependencies]
+"scoop:scoop.ui.style" = "0.1.0"
+"scoop:scoop.ui.style.fluent" = "0.1.0"
 ```
 
-本主题可用于 Wayland 与 X11 的自绘窗口；名称表示视觉风格，不要求相应操作系统。依赖、测试范围及实际限制见 [Linux GUI 记录](../../../docs/linux-gui/PROGRESS.md)。
+以下片段使用公开 API：
+
+```scoop
+import scoop.ui.style.*
+import scoop.ui.style.fluent.fluentTheme
+
+fun main() {
+    val source = ThemeSource(fluentTheme())
+    source.current.value = fluentTheme(ThemeMode.Dark)
+}
+```
+
+## 使用约定
+
+复选框与单选标记使用强调色，Switch、Slider 和集合选择保留各自状态几何。输入聚焦显示强调底线，DocumentTabs 与 ColorPicker 采用独立的语义状态色；字体通过 Segoe UI 家族与通用回退选择。
+
+主题是不可变的完整描述，不持有需要应用关闭的 native 状态。切换 ThemeSource 保留组件、文字草稿与焦点身份，实际使用者按新几何重新布局。
+
+显式 palette 改变语义配色并保留风格的字体、形状和动效；configure 最后覆盖。系统配色、明暗、RTL 和根交互偏好沿公共 Theme 合同组合。
+
+## 示例与参考
+
+- [公共主题层](../scoop.ui.style/README.md)
+- [主题规范](../../../docs/specs/SCOOP-UI-THEME-SPEC.md)
+- [可运行 Gallery](../scoop.ui.component/examples/shadcn/README.md)

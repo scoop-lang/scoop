@@ -1,8 +1,10 @@
 package scoop.text
 
-internal struct RoundedDecimal(val significand: ULong, val exponent: Long, val negative: Boolean)
-
-private fun roundedQuotient(numerator: DecimalMagnitude, denominator: DecimalMagnitude, sticky: Boolean): ULong {
+private fun roundedQuotient(
+    numerator: DecimalMagnitude,
+    denominator: DecimalMagnitude,
+    sticky: Boolean
+): ULong {
     var shift = numerator.bitLength - denominator.bitLength
     var quotient = 0uL
     while (shift >= 0L) {
@@ -17,26 +19,62 @@ private fun roundedQuotient(numerator: DecimalMagnitude, denominator: DecimalMag
     return quotient
 }
 
-internal fun roundDecimal(text: String, precision: Long, minExponent: Long, minOrder: Long, maxOrder: Long): RoundedDecimal? {
+internal fun roundDecimal(
+    text: String,
+    precision: Long,
+    minExponent: Long,
+    minOrder: Long,
+    maxOrder: Long
+): ULong? {
     val parsed = when (scanDecimal(text, precision + 2L - minExponent)) {
         case None -> return None
         case Some(val value) -> value
     }
-    if (parsed.digits == 0L || parsed.order < minOrder) return Some(RoundedDecimal(0uL, 0L, parsed.negative))
+    if (parsed.digits == 0L || parsed.order < minOrder)
+        return Some(decimalSign(0uL, parsed.negative, precision))
     if (parsed.order > maxOrder) return None
-    var numerator = parsed.magnitude
+    var numerator = when (parsed.magnitude) {
+        case DecimalSignificand.Small(val value) -> {
+            val bits = smallDecimalBits(
+                value,
+                parsed.order - parsed.digits + 1L,
+                precision,
+                minExponent
+            )
+            if (bits != None) return Some(decimalSign(bits!!, parsed.negative, precision))
+            DecimalMagnitude(value)
+        }
+
+        case DecimalSignificand.Large(val value) -> value
+    }
     var denominator = DecimalMagnitude()
     denominator.multiplyAdd(10u, 1u)
     var decimalExponent = parsed.order - parsed.digits + 1L
-    while (decimalExponent > 0L) { numerator.multiplyAdd(10u, 0u); decimalExponent -= 1L }
-    while (decimalExponent < 0L) { denominator.multiplyAdd(10u, 0u); decimalExponent += 1L }
+    while (decimalExponent > 0L) {
+        numerator.multiplyAdd(10u, 0u);
+        decimalExponent -= 1L
+    }
+    while (decimalExponent < 0L) {
+        denominator.multiplyAdd(10u, 0u);
+        decimalExponent += 1L
+    }
     var binaryOrder = numerator.bitLength - denominator.bitLength
-    val comparison = if (binaryOrder >= 0L) numerator.compareShifted(denominator, binaryOrder)
-        else numerator.shifted(-binaryOrder).compareShifted(denominator, 0L)
+    val comparison = if (binaryOrder >= 0L)
+        numerator.compareShifted(denominator, binaryOrder)
+    else
+        numerator.shifted(-binaryOrder).compareShifted(denominator, 0L)
     if (comparison < 0L) binaryOrder -= 1L
     val normalExponent = binaryOrder - precision + 1L
     val exponent = if (normalExponent < minExponent) minExponent else normalExponent
-    if (exponent < 0L) numerator = numerator.shifted(-exponent)
-    else denominator = denominator.shifted(exponent)
-    return Some(RoundedDecimal(roundedQuotient(numerator, denominator, parsed.sticky), exponent, parsed.negative))
+    if (exponent < 0L)
+        numerator = numerator.shifted(-exponent)
+    else
+        denominator = denominator.shifted(exponent)
+    val bits = decimalBits(
+        roundedQuotient(numerator, denominator, parsed.sticky),
+        exponent,
+        precision,
+        minExponent
+    )
+    return Some(decimalSign(bits, parsed.negative, precision))
 }

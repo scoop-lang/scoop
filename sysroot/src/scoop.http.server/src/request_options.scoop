@@ -13,6 +13,7 @@ public class HttpRequestOptions internal constructor(
     /** Observes the final snapshot after request resources and children have ended. */
     public val onCompleted: ((HttpRequestCompletion) -> Unit)? = None
 ) {
+    /** Factories for constructing a framed http request options. */
     public companion object {
         /** Shared immutable configuration for requests without explicit overrides. */
         public val Default: HttpRequestOptions = HttpRequestOptions()

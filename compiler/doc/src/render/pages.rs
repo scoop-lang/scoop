@@ -18,15 +18,7 @@ impl SiteRenderer<'_, '_> {
             .ok_or_else(|| RenderError::MissingCone(key.clone()))?;
         let home = routes::cone(key);
         let mut sections = Vec::new();
-        let packages = self
-            .catalog
-            .packages
-            .iter()
-            .filter(|((owner, _), _)| owner == key)
-            .map(|((_, package), path)| {
-                LinkView::new(routes::package_name(package), &home, Some(path.clone()))
-            })
-            .collect();
+        let packages = self.package_links(key, &home);
         sections.push(Section {
             title: "Packages".into(),
             links: packages,
@@ -190,9 +182,8 @@ impl SiteRenderer<'_, '_> {
     /// Shared files are replaced with the same site publication as Cone files.
     pub fn render_shared(&self) -> Result<Vec<RenderedFile>> {
         let links = self
-            .catalog
-            .cones
-            .values()
+            .cones_by_name()
+            .into_iter()
             .map(|cone| LinkView::new(&cone.name, "index.html", Some(routes::cone(&cone.key))))
             .collect();
         let index = self.template(

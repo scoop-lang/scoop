@@ -26,10 +26,11 @@ pub(super) fn requests(
     let args = args.normalized(&cwd)?;
     let mut saved_options = args.clone();
     let saved_package_manager = super::package_manager::executable(&cwd, package_manager.clone())?;
-    let generators =
-        scoop_toolchain::GeneratorPrograms::from_cli(&args.generators, &cwd).map_err(config)?;
+    let generators = scoop_toolchain::GeneratorPrograms::from_cli(&args.generators, &cwd)
+        .map_err(crate::cli::commands::toolchain)?;
     let triple = target(args.target)?;
-    let selection = scoop_toolchain::select_target(&triple).map_err(config)?;
+    let selection =
+        scoop_toolchain::select_target(&triple).map_err(crate::cli::commands::toolchain)?;
     let profile = args.profile.unwrap_or(if args.release {
         BuildProfile::Release
     } else {
@@ -51,7 +52,8 @@ pub(super) fn requests(
     });
     let sysroot = absolute(
         &cwd,
-        scoop_toolchain::configured_sysroot_root(sysroot).map_err(config)?,
+        scoop_toolchain::configured_sysroot_root(sysroot)
+            .map_err(crate::cli::commands::toolchain)?,
     )?;
     let system_library_root = args
         .system_library_root
@@ -66,6 +68,13 @@ pub(super) fn requests(
             )
         });
     let search = paths(&cwd, args.cone_path)?;
+    let swift = args.packages.swift_options(
+        args.native
+            .swift_toolchain
+            .clone()
+            .map(|path| absolute(&cwd, path))
+            .transpose()?,
+    );
     let inputs = prepare(PrepareInput {
         cwd: &cwd,
         input: args.root_input,
@@ -87,7 +96,8 @@ pub(super) fn requests(
     )?;
     let compiler = match args.scoopc {
         Some(path) => absolute(&cwd, path)?,
-        None => scoop_toolchain::installed_host_tool("scoopc").map_err(config)?,
+        None => scoop_toolchain::installed_host_tool("scoopc")
+            .map_err(crate::cli::commands::toolchain)?,
     };
     let (c_toolchain, mut final_link) = args.native.resolve(&cwd, &sysroot)?;
     final_link.emit_debug_file |= debug_info != scoop_lir::DebugInfoLevel::None;
@@ -134,6 +144,7 @@ pub(super) fn requests(
             std::thread::available_parallelism().unwrap_or(std::num::NonZeroUsize::MIN)
         }),
         generators,
+        swift,
     };
     let graphs = inputs.graphs(context)?;
     if output.is_some() && graphs.len() != 1 {
@@ -162,6 +173,13 @@ pub(super) fn requests(
                     .to_owned(),
             );
             options.packages.members = Default::default();
+            if let Some(minimum) = graph.target().apple_minimum_os()
+                && let Some(platform) = scoop_target_data::definition(selection.target().id())
+                    .and_then(|target| target.apple_platform())
+            {
+                options.native.deployment =
+                    scoop_toolchain::AppleDeploymentOptions::for_platform(platform, minimum);
+            }
             options.scoopc = Some(graph.compiler().as_path().to_owned());
             let path = |value: &std::path::Path| {
                 scoop_protocol::HostPathCarrier::from_path(value).map_err(config)

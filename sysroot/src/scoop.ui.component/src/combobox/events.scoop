@@ -130,7 +130,7 @@ internal class ComboboxRoot<T: Equals<T>>(
     }
     public override fun update(): UiInvalidation {
         props.value.updated()
-        return UiInvalidation.Layout
+        return UiInvalidation.Scene
     }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
         Unit
@@ -160,6 +160,10 @@ internal class ComboEditorEvents<T: Equals<T>>(
                         case Pointer(
                             InputPointerEvent.Button(_, MouseButton.Left, ElementState.Pressed, _)
                         ) -> {
+                            if (!props.value.open.value)
+                                props.value.show()
+                        }
+                        case Contact(InputContactEvent.Began(_)) -> {
                             if (!props.value.open.value)
                                 props.value.show()
                         }

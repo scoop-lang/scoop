@@ -11,6 +11,11 @@ public fun httpRequestOptions(
     return builder.snapshot()
 }
 
+/**
+ * Copies these values, applies configure, and returns the result.
+ *
+ * @throws Throwable If configure throws.
+ */
 public fun HttpRequestOptions.copy(
     configure: HttpRequestOptionsBuilder.() -> Unit = {}
 ): HttpRequestOptions {
@@ -23,12 +28,21 @@ public fun HttpRequestOptions.copy(
     return builder.snapshot()
 }
 
+/** Mutable settings used to create or copy [HttpRequestOptions]. */
 public class HttpRequestOptionsBuilder internal constructor() {
+    /** Maximum framed request body bytes, or None for no total input limit. */
     public var bodyLimit: Long? = Some(8388608L)
+    /** Maximum bytes collected by aggregate body helpers. */
     public var bufferedBodyLimit: Long = 2097152L
+    /** Total request lifetime, including response execution and structured children. */
     public var deadline: Duration? = None
+    /** Observes the final snapshot after request resources and children have ended. */
     public var onCompleted: ((HttpRequestCompletion) -> Unit)? = None
 
-    internal fun snapshot(): HttpRequestOptions =
-        HttpRequestOptions(bodyLimit, bufferedBodyLimit, deadline, onCompleted)
+    internal fun snapshot(): HttpRequestOptions = HttpRequestOptions(
+        bodyLimit,
+        bufferedBodyLimit,
+        deadline,
+        onCompleted
+    )
 }

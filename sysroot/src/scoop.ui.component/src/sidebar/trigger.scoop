@@ -6,14 +6,21 @@ import scoop.icons.lucide.panelLeft
 import scoop.ui.*
 import scoop.ui.style.*
 
+/** Input values for the sidebar trigger component. */
 public class SidebarTriggerProps public constructor(
+    /** Binding to the open state; None lets the component keep its own open state. */
     public val open: Binding<Boolean>,
+    /** Button content and behavior used by this component. */
     public val button: ButtonProps,
+    /** Called when the component's open state changes. */
     public val onOpenChange: (Boolean) -> Unit = {}
 )
 
-public class SidebarTriggerBuilder internal constructor(): ContentButtonBuilder() {
+/** Mutable options used by [sidebarTrigger]'s configuration block. */
+public class SidebarTriggerBuilder internal constructor() : ContentButtonBuilder() {
+    /** Content displayed inside this element. */
     public var content: View? = None
+    /** Called when the component's open state changes. */
     public var onOpenChange: (Boolean) -> Unit = {}
     init {
         variant = ButtonVariant.Ghost;
@@ -21,19 +28,26 @@ public class SidebarTriggerBuilder internal constructor(): ContentButtonBuilder(
     }
 }
 
+/**
+ * Creates a sidebar trigger view.
+ *
+ * @param configure Changes applied to the builder before the result is created.
+ * @throws Throwable If configure throws.
+ */
 public fun sidebarTrigger(
     open: Binding<Boolean>,
     configure: SidebarTriggerBuilder.() -> Unit = {}
 ): View {
     val b = SidebarTriggerBuilder();
     b.configure()
-    val content =
-        when (b.content) {
-            case Some(val value) -> ButtonContent.Custom(value)
-            case None -> ButtonContent.Resolved(
-                { appearance -> sidebarIcon(appearance.iconSize, appearance.text.color) }
-            )
-        }
+    val content = when (b.content) {
+        case Some(val value) -> ButtonContent.Custom(value)
+        case None ->
+            ButtonContent
+                .Resolved(
+                    { appearance -> sidebarIcon(appearance.iconSize, appearance.text.color) }
+                )
+    }
     return component(
         SidebarTriggerProps(
             open,
@@ -48,7 +62,8 @@ public fun sidebarTrigger(
                 b.variant,
                 b.size,
                 b.group,
-                b.labelTarget
+                b.labelTarget,
+                b.semantics
             ),
             b.onOpenChange
         ),
@@ -57,10 +72,12 @@ public fun sidebarTrigger(
     )
 }
 
+/** Button that expands or collapses a sidebar. */
 public class SidebarTrigger public constructor(
     private val props: Props<SidebarTriggerProps>,
     scope: ComponentScope
-): Component(scope) {
+) : Component(scope) {
+    /** Describes the component's current view. */
     public override fun render(): View {
         val input = props.value;
         val b = input.button
@@ -80,13 +97,20 @@ public class SidebarTrigger public constructor(
                 b.variant,
                 b.size,
                 b.group,
-                b.labelTarget
+                b.labelTarget,
+                b.semantics
             ),
             { current, mount -> Button(current, scope = mount) }
         )
     }
 }
 
+/**
+ * Creates a sidebar menu action view with caller-supplied content.
+ *
+ * @param configure Changes applied to the builder before the result is created.
+ * @throws Throwable If configure throws.
+ */
 public fun sidebarMenuAction(
     content: View,
     onClick: () -> Unit,
@@ -108,43 +132,43 @@ public fun sidebarMenuAction(
             b.variant,
             b.size,
             b.group,
-            b.labelTarget
+            b.labelTarget,
+            b.semantics
         ),
         { current, mount -> SidebarMenuAction(current, scope = mount) },
         b.key
     )
 }
 
+/** Action displayed beside a sidebar menu item. */
 public class SidebarMenuAction public constructor(
     private val props: Props<ButtonProps>,
     scope: ComponentScope
-): Component(scope) {
-    private val themes = ThemeAccess()
+) : Component(scope) {
+    private val themes = ThemeAccess(scope)
+    /** Starts the component's work when it is mounted. */
     public override fun onMount() {
         themes.mount(props.value.theme)
     }
+    /** Describes the component's current view. */
     public override fun render(): View {
         val b = props.value;
         val theme = themes.read(b.theme)
         val d = theme.tokens.typography.body.fontSize / 14.0
-        val style =
-            b.style.copy {
+        val style = b
+            .style
+            .copy {
                 surface {
-                    if (suggestedSize == None)
-                        suggestedSize = Some(Size(20.0 * d, 20.0 * d))
-                    if (minimumSize == None)
-                        minimumSize = Some(Size(0.0, 0.0))
-                    if (padding == None)
-                        padding = Some(Insets())
+                    if (suggestedSize == None) suggestedSize = Some(Size(20.0 * d, 20.0 * d))
+                    if (minimumSize == None) minimumSize = Some(Size(0.0, 0.0))
+                    if (padding == None) padding = Some(Insets())
                     if (focus == None)
-                        focus =
-                            Some(
-                                OutlineStyle(
-                                    theme.tokens.palette.sidebar.ring.withAlpha(0.5),
-                                    2.0 * d,
-                                    0.0
-                                )
+                        focus = Some(
+                            componentFocusOutline(
+                                theme, color = Some(theme.tokens.palette.sidebar.ring),
+                                background = theme.tokens.palette.sidebar.background.background
                             )
+                        )
                 }
             }
         return component(
@@ -159,7 +183,8 @@ public class SidebarMenuAction public constructor(
                 b.variant,
                 b.size,
                 b.group,
-                b.labelTarget
+                b.labelTarget,
+                b.semantics
             ),
             { current, mount -> Button(current, scope = mount) }
         )
@@ -168,45 +193,38 @@ public class SidebarMenuAction public constructor(
 
 private class SidebarIconInput(val size: Double, val color: Color)
 
-internal fun sidebarIcon(size: Double, color: Color): View =
-    element(
-        SidebarIconInput(size, color),
-        { current, mount -> SidebarIcon(current, scope = mount) }
-    )
+internal fun sidebarIcon(size: Double, color: Color): View = element(
+    SidebarIconInput(size, color),
+    { current, mount -> SidebarIcon(current, scope = mount) }
+)
 
 private class SidebarIcon(
     private val props: Props<SidebarIconInput>,
     scope: ComponentScope
-): Element<Unit>(scope) {
+) : Element<Unit>(scope) {
+    private val pixels = StaticIcon()
     private var document: SvgDocument? = None
     public override fun onMount() {
         document = Some(scope.resource { SvgDocument.parse(panelLeft.source) })
     }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
         Unit
-    > =
-        LayoutResult(
-            LayoutMetrics(constraints.constrain(Size(props.value.size, props.value.size))),
-            Unit
-        )
+    > = LayoutResult(
+        LayoutMetrics(constraints.constrain(Size(props.value.size, props.value.size))),
+        Unit
+    )
     public override fun scene(context: SceneContext, measured: Unit) {
         val input = props.value
         val rtl = context.layoutDirection == LayoutDirection.Rtl
         val size = context.size
-        context.draw {
-            paint -> paint.canvas.withState {
-                canvas ->
-                canvas.scale(size.width / 24.0, size.height / 24.0)
-                if (rtl) {
-                    canvas.translate(24.0, 0.0);
-                    canvas.scale(-1.0, 1.0)
-                }
-                canvas.drawSvg(
-                    document!!,
-                    Rect(0.0, 0.0, 24.0, 24.0),
-                    SvgDrawOptions(currentColor = Some(input.color))
-                )
+        context
+            .draw { paint ->
+                pixels
+                    .draw(
+                        paint, panelLeft, document!!, Rect(0.0, 0.0, size.width, size.height), input
+                            .color,
+                        orientation = if (rtl) IconOrientation.Mirror else IconOrientation.Forward
+                    )
             }
-        }
     }
 }

@@ -1,6 +1,6 @@
 # Scoop TLS 库规范
 
-版本：M51 已实施基线，含第 8 节的 M54 扩展。既有实现状态见 [M51 进度](../milestone51/PROGRESS.md)，新增范围与实施状态见 [M54 设计](../milestone54/DESIGN.md)及[进度](../milestone54/PROGRESS.md)。本规范与[密码库规范](SCOOP-CRYPTO-SPEC.md)共同规定三个普通库的边界。
+本规范与密码库规范共同规定证书、TLS 会话与异步流适配的职责。[密码库规范](SCOOP-CRYPTO-SPEC.md)
 
 ## 1. 分层
 
@@ -90,9 +90,13 @@ TlsClientContext 的最后一个可选参数为 identity，默认 None，旧的 
 
 Linux 的 System 装载目标运行环境的系统 CA 配置，保留加载失败、权限和格式错误；路径属于平台集成数据，不能使用构建机前缀或打包机证书。Darwin 的 System 使用系统信任验证，尊重系统／管理员／用户的 TLS 信任设置，不能将导出的根证书列表宣称为完整等价的系统政策。默认禁止验证过程触发额外 AIA／OCSP／CRL 网络获取，与现有离线验证边界一致。
 
-系统信任集成和平台 native 链验证属于 scoop.tls。Darwin 通过目标条件链接 Security／CoreFoundation；Linux 继续使用目标 OpenSSL 和实际 CA 数据。普通 platform 只提供所需文件／OS 原语，不依赖 crypto，crypto 保持内存库。系统策略失败统一保存 TlsFailureKind.Verification 与实际平台原因，不能自动改用另一套更宽松验证。
+系统信任集成和平台 native 链验证属于 scoop.tls。macOS、iOS 设备及模拟器通过目标条件链接 Security／CoreFoundation；Linux 继续使用目标 OpenSSL 和实际 CA 数据。普通 platform 只提供所需文件／OS 原语，不依赖 crypto，crypto 保持内存库。系统策略失败统一保存 TlsFailureKind.Verification 与实际平台原因，不能自动改用另一套更宽松验证。
 
 Windows 的 System 使用 Crypt32 的当前用户证书链引擎和 SSL 服务端策略，消费 Windows 的用户／机器信任配置；不把根证书导出到 OpenSSL 后另行验证。叶证书与对端提供的中间证书仅作为待验证输入，不能因此成为信任锚。通过 `CertGetCertificateChain` 指定 serverAuth 用途，再以 `CertVerifyCertificateChainPolicy(CERT_CHAIN_POLICY_SSL)` 检查平台链策略及名称；验证当前时间，保留实际 Windows 错误码与 UTF-8 描述。构建链时禁止 AIA、根证书自动更新和其他 URL 网络获取，维持离线验证合同；不忽略未知 CA、过期、用途或名称错误。对应 API 及离线 flags 见 [Microsoft 链构建说明](https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-certgetcertificatechain)和 [SSL 策略说明](https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-certverifycertificatechainpolicy)。
+
+HMOS 的 System 使用 API 26 的 `OH_NetStack_CreateAndVerifySortedCertChain`，传入叶证书、对端中间证书和实际名称，生产调用不指定自建 CA；系统负责当前预置／用户 CA 与应用 Network Security Configuration。适配层对系统返回的已验证链补充 serverAuth 用途检查，并按会话的严格名称规则拒绝部分通配符；不再次执行完整链验证，也不把对端证书当成信任锚。验证保持离线边界，系统调用及返回链释放使用 `libnet_ssl` 的公开 API。原生失败保留错误码，不能自动切换 CA 来源或省略名称检查。
+
+当前 API 26 系统接口按 DNS 解释 hostname，实测会以 `2305062` 拒绝匹配的 IP SAN。HMOS 当前系统信任的可用范围为 DNS；IP 连接可显式选择 `TlsTrustSource.Store`，由 OpenSSL 完整验证信任链、serverAuth 与 IP SAN。System 路径保留平台拒绝，不将其转为成功；后续系统接口修复须经过设备验收再扩大支持范围。
 
 System 的配置装载提供同步与 suspend 工厂；`scoop.tls.asyncio.openTlsClientContext(trust, options, identity)` 通过当前 loop executor 的通用 blocking 入口等待可能阻塞的系统操作。提交前保留必要 native 输入／引用，普通 managed 闭包调用同步 FFI 并构造类型化上下文；运行中的工作返回后再次检查 Job，取消时关闭未交付上下文，不能在 web client 的 EventLoop 线程直接读取系统 keychain 或同步 CA 文件。
 

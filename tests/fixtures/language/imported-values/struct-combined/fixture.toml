@@ -1,7 +1,7 @@
 schema = 1
 name = "imported-struct-combined"
-inputs = ["../../imported-classes/support/stage3_test.scoop", "../../imported-struct-values/provider.scoop", "struct-provider", "../../imported-struct-values/combined.scoop", "struct-combined", "../../imported-struct-values/downstream.scoop", "downstream-combined", "../../imported-struct-values/runtime.ll", "../support/struct-main.scoop", "value-runtime-struct-combined"]
-tools = ["scoop", "scoopc", "llc", "ar"]
+inputs = ["../../imported-classes/support/stage3_test.scoop", "../../imported-struct-values/provider.scoop", "struct-provider", "../../imported-struct-values/combined.scoop", "struct-combined", "../../imported-struct-values/downstream.scoop", "downstream-combined", "../../imported-struct-values/runtime.c", "../support/struct-main.scoop", "value-runtime-struct-combined"]
+tools = ["scoop", "scoopc", "cc", "ar"]
 when = { os = ["darwin", "linux"] }
 tags = ["imported-values", "struct", "language"]
 
@@ -75,33 +75,20 @@ diagnostics = []
 checks = []
 
 [[steps]]
-name = "prepare_native"
-files = [
-  {"copy" = {"from" = "${fixture}/../../imported-struct-values/runtime.ll", "to" = "${work}/native/abi.ll"}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "declare void @f0(", "new" = "declare void @\"${symbol0}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "call void @f0(", "new" = "call void @\"${symbol0}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "declare void @f1(", "new" = "declare void @\"${symbol1}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "call void @f1(", "new" = "call void @\"${symbol1}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "declare void @f2(", "new" = "declare void @\"${symbol2}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "call void @f2(", "new" = "call void @\"${symbol2}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "declare void @f3(", "new" = "declare void @\"${symbol3}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "call void @f3(", "new" = "call void @\"${symbol3}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "declare void @f4(", "new" = "declare void @\"${symbol4}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "call void @f4(", "new" = "call void @\"${symbol4}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "declare void @f5(", "new" = "declare void @\"${symbol5}\"("}},
-  {"replace" = {"path" = "${work}/native/abi.ll", "old" = "call void @f5(", "new" = "call void @\"${symbol5}\"("}},
-]
-
-[[steps]]
 name = "compile_native"
-argv = ["${llc}", "-mtriple=${llvm_target}", "-filetype=obj", "-relocation-model=pic", "${work}/native/abi.ll", "-o", "${work}/native/abi.o"]
+argv = [
+    "${cc}", {each = "${cc_args}"}, "-std=c11", "-O2", "-fPIC",
+    "-Dprovider_token=${symbol0}", "-Dprovider_wide=${symbol1}", "-Dconsumer_token=${symbol2}",
+    "-Dconsumer_wide=${symbol3}", "-Ddownstream_token=${symbol4}", "-Ddownstream_wide=${symbol5}",
+    "-c", "${fixture}/../../imported-struct-values/runtime.c", "-o", "${work}/abi.o",
+]
 exit = 0
 stdout = ""
 stderr = ""
 
 [[steps]]
 name = "archive_native"
-argv = ["${ar}", "qcS", "${work}/native/libm23_struct_abi.a", "${work}/native/abi.o"]
+argv = ["${ar}", "qcS", "${work}/libm23_struct_abi.a", "${work}/abi.o"]
 exit = 0
 stdout = ""
 stderr = ""
@@ -116,7 +103,7 @@ files = [
 
 [[steps]]
 name = "program"
-argv = ["${scoop}", "build", "--release", {"each" = "${link_args}"}, "${work}/sources/value-runtime-struct-combined", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "--target-dir", "${work}/target-program", "--cone-path", "${work}/artifacts", "--message-format", "json", "-o", "${work}/program", "--runtime-root", "${runtime}", "--library-path", "${work}/native"]
+argv = ["${scoop}", "build", "--release", {"each" = "${link_args}"}, "${work}/sources/value-runtime-struct-combined", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "--target-dir", "${work}/target-program", "--cone-path", "${work}/artifacts", "--message-format", "json", "-o", "${work}/program", "--runtime-root", "${runtime}", "--library-path", "${work}"]
 exit = 0
 stdout = ""
 stderr = ""

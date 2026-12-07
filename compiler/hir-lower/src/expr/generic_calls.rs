@@ -14,6 +14,14 @@ impl Lowerer {
         prelude_variant_failure: Option<Box<Lowerer>>,
         found: bool,
     ) -> Option<hir::Expr> {
+        for failure in ordinary_failure
+            .iter()
+            .chain(prelude_variant_failure.iter())
+        {
+            if self.retain_internal_diagnostics(failure) {
+                return None;
+            }
+        }
         let name = &call.callee.text;
         if let Some((owner, index)) = self.contextual_imported_variant(name, expected) {
             return self.lower_imported_variant_construct(
@@ -71,19 +79,27 @@ impl Lowerer {
             self.commit_layer_diagnostics(&failure);
             return None;
         }
-        if (self.scopes.lookup(name).is_some()
+        if self.scopes.lookup(name).is_some()
             || self.available_capture(name).is_some()
-            || self.constructor_params_in_scope.contains_key(name))
-            && let Ok(mut value) =
-                self.probe_expr_layer(|state, sink| state.lower_var(&call.callee, sink, None))
+            || self.constructor_params_in_scope.contains_key(name)
         {
-            let found = value.state.type_name(value.expression.ty);
-            value.state.not_callable(call.callee.span, &found);
-            self.commit_layer_diagnostics(&value.state);
-            return None;
+            match self.probe_expr_layer(|state, sink| state.lower_var(&call.callee, sink, None)) {
+                Ok(mut value) => {
+                    let found = value.state.type_name(value.expression.ty);
+                    value.state.not_callable(call.callee.span, &found);
+                    self.commit_layer_diagnostics(&value.state);
+                    return None;
+                }
+                Err(failure) => {
+                    if self.retain_internal_diagnostics(&failure) {
+                        return None;
+                    }
+                }
+            }
         }
         if let Some(enumeration) = self.exact_expected_enum(expected) {
             self.error(
+                scoop_source::DiagnosticCode::E0402,
                 call.callee.span,
                 format!(
                     "enum `{}` has no variant `{name}`",
@@ -106,6 +122,7 @@ impl Lowerer {
                     crate::namespace::TopLevelTypeTarget::Nominal(_)
                     | crate::namespace::TopLevelTypeTarget::Annotation(_),
                 ))) => self.error(
+                    scoop_source::DiagnosticCode::E0403,
                     call.callee.span,
                     format!("type `{name}` is not accessible from this source location"),
                 ),
@@ -120,13 +137,22 @@ impl Lowerer {
             }
         } else if self.has_top_level_function_candidate(name) && !found {
             self.error(
+                scoop_source::DiagnosticCode::E0403,
                 call.callee.span,
                 format!("function `{name}` is not accessible here"),
             );
         } else {
             match self.resolve_type_name_path(std::slice::from_ref(&call.callee), &[]) {
-                Ok(Some(crate::types::ResolvedTypeName::Annotation(_))) => self.error(call.callee.span, format!("annotation class `{name}` has no runtime constructor")),
-                Ok(_) => self.missing_name_error(&call.callee, format!("unknown function `{name}`; bare enum variants without an exact enum expected type must be qualified as `E.V` or given a type annotation"), crate::imports::MissingNameUse::Call),
+                Ok(Some(crate::types::ResolvedTypeName::Annotation(_))) => self.error(
+                    scoop_source::DiagnosticCode::E0510,
+                    call.callee.span,
+                    format!("annotation class `{name}` has no runtime constructor"),
+                ),
+                Ok(_) => self.missing_name_error(
+                    &call.callee,
+                    format!("unknown function `{name}`"),
+                    crate::imports::MissingNameUse::Call,
+                ),
                 Err(()) => return None,
             }
         }

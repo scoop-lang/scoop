@@ -111,6 +111,7 @@ impl Lowerer {
         let decl = &module.classes[constructor.class];
         let name = format!("init.{}.$c{}", decl.name, constructor.source_discriminator);
         let id = self.functions.alloc(mir::Function {
+            inline_hint: false,
             debug_origin: Default::default(),
             gc_effect: mir::GcEffect::Managed,
             name,
@@ -143,6 +144,7 @@ impl Lowerer {
             }
         };
         let id = self.functions.alloc(mir::Function {
+            inline_hint: false,
             debug_origin: Default::default(),
             gc_effect,
             name,

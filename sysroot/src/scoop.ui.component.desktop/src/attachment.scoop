@@ -3,13 +3,14 @@ package scoop.ui.component.desktop
 import scoop.desktop.*
 import scoop.ui.ApplicationScope
 import scoop.ui.component.*
+import scoop.ui.observeMenu
 import scoop.window.*
 
 internal class NativeDesktopAttachment(
     private val scope: ApplicationScope,
     val controller: NativeDesktopController,
     private val read: () -> NativeDesktopProps
-): Closeable {
+) : Closeable {
     private val application = controller.application
     private var tree: NativeMenuTree? = None
     private var menuEvents: Closeable? = None
@@ -21,15 +22,10 @@ internal class NativeDesktopAttachment(
     init {
         controller.claim(this)
         try {
-            bindingEvents =
-                Some(
-                    application.observeMenuBinding {
-                        _ -> scope.dispatch {
-                            if (!closed)
-                                reconcileMenu()
-                        }
-                    }
-                )
+            bindingEvents = Some(
+                application
+                    .observeMenuBinding { _ -> scope.dispatch { if (!closed) reconcileMenu() } }
+            )
             update()
         } catch (error: Throwable) {
             try {
@@ -41,28 +37,27 @@ internal class NativeDesktopAttachment(
         }
     }
     fun update() {
-        if (closed || controller.isClosed)
-            return
+        if (closed || controller.isClosed) return
         val input = read()
         application.setIcon(input.icon)
         application.setBadgeText(input.badgeText)
-        when (val tasks = input.jumpListTasks) {
-            case Some(val value) -> if (!sameDesktopTasks(publishedTasks, value)) {
-                application.setJumpListTasks(value)
-                publishedTasks = Some(value)
-            }
+        when (input.jumpListTasks) {
+            case Some(val value) ->
+                if (!sameDesktopTasks(publishedTasks, value)) {
+                    application.setJumpListTasks(value)
+                    publishedTasks = Some(value)
+                }
             case None -> {}
         }
-        desired =
-            if (application.capabilities().dockMenu)
-                input.dockMenu
-            else
-                None
+        desired = if (application.capabilities().dockMenu) input.dockMenu else None
         reconcileMenu()
     }
+    /**
+     * Retains a closing tree until the native menu-use session ends. Activation callbacks are accepted
+     * only for the currently attached menu-use identity.
+     */
     private fun reconcileMenu() {
-        if (closed || controller.isClosed)
-            return
+        if (closed || controller.isClosed) return
         when (tree) {
             case Some(val current) -> {
                 if (!current.isClosed)
@@ -71,43 +66,44 @@ internal class NativeDesktopAttachment(
                             current.update(snapshot)
                             return
                         }
+
                         case None -> current.close()
                     }
-                if (application.menuUseId != None)
-                    return
+                if (application.menuUseId != None) return
                 menuEvents?.close()
                 menuEvents = None
                 tree = None
             }
+
             case None -> {}
         }
-        if (application.menuUseId != None)
-            return
+        if (application.menuUseId != None) return
         when (desired) {
             case Some(val snapshot) -> {
                 val created = NativeMenuTree(scope.application, snapshot)
                 tree = Some(created)
-                menuEvents =
-                    Some(
-                        scope.observeMenu(created.menu) {
-                            activation -> when (activation.source) {
+                menuEvents = Some(
+                    scope
+                        .observeMenu(created.menu) { activation ->
+                            when (activation.source) {
                                 case Native(val id) -> {
                                     if (application.menuUseId == Some(id))
                                         created.activate(activation)
                                 }
+
                                 else -> {}
                             }
                         }
-                    )
+                )
                 application.setDockMenu(Some(created.menu))
             }
+
             case None -> {}
         }
     }
     public override fun close() {
         scope.isMounted
-        if (closed)
-            return
+        if (closed) return
         closed = true
         var failure = cleanupDesktop(None) { bindingEvents?.close() }
         failure = cleanupDesktop(failure) { menuEvents?.close() }
@@ -129,44 +125,38 @@ internal class NativeDesktopAttachment(
     }
 }
 
-internal fun cleanupDesktop(previous: Throwable?, action: () -> Unit): Throwable? =
-    try {
-        action()
-        previous
-    } catch (error: Throwable) {
-        when (previous) {
-            case Some(val first) -> Some(ResourceUseException(first, error))
-            case None -> Some(error)
-        }
+internal fun cleanupDesktop(previous: Throwable?, action: () -> Unit): Throwable? = try {
+    action()
+    previous
+} catch (error: Throwable) {
+    when (previous) {
+        case Some(val first) -> Some(ResourceUseException(first, error))
+        case None -> Some(error)
     }
+}
 
 private fun sameDesktopTasks(previous: Array<JumpListTask>?, next: Array<JumpListTask>): Boolean {
     val values = previous ?: return false
-    if (values.size != next.size)
-        return false
-    for (index in 0L ..< values.size) {
+    if (values.size != next.size) return false
+    for (index in 0L..<values.size) {
         val left = values[index]
         val right = next[index]
-        if (
-            left.title !=
-                right.title ||
-                left.description !=
-                right.description ||
-                left.arguments.size !=
-                right.arguments.size
+        if (left.title !=
+            right.title ||
+            left.description !=
+            right.description ||
+            left.arguments.size !=
+            right.arguments.size
         )
             return false
-        for (argument in 0L ..< left.arguments.size)
-            if (left.arguments[argument] != right.arguments[argument])
-                return false
-        val sameIcon =
-            when ((left.icon, right.icon)) {
-                case(Some(val a), Some(val b)) -> a.path == b.path && a.index == b.index
-                case(None, None) -> true
-                else -> false
-            }
-        if (!sameIcon)
-            return false
+        for (argument in 0L..<left.arguments.size)
+            if (left.arguments[argument] != right.arguments[argument]) return false
+        val sameIcon = when ((left.icon, right.icon)) {
+            case(Some(val a), Some(val b)) -> a.path == b.path && a.index == b.index
+            case(None, None) -> true
+            else -> false
+        }
+        if (!sameIcon) return false
     }
     return true
 }

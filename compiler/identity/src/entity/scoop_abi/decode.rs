@@ -9,7 +9,8 @@ use super::{
 };
 use crate::{
     AbiCoercion, DecodedExactCallableSignature, DecodedPersistentId,
-    ExactCallableSignatureResolutionError, GcEffect, PersistentExactTypeId, PersistentIdResolver,
+    ExactCallableSignatureResolutionError, GcEffect, IndirectPassing, PersistentExactTypeId,
+    PersistentIdResolver,
 };
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -64,7 +65,7 @@ impl WireDecode for DecodedCanonicalScoopStorage {
 pub enum DecodedScoopAbiArgument {
     ElidedZst(DecodedCanonicalScoopStorage),
     Direct(DecodedCanonicalScoopStorage),
-    Indirect(DecodedCanonicalScoopStorage),
+    Indirect(DecodedCanonicalScoopStorage, IndirectPassing),
     DirectParts(DecodedCanonicalScoopStorage, AbiCoercion),
 }
 
@@ -87,10 +88,11 @@ impl DecodedScoopAbiArgument {
                     .resolve(resolver)
                     .map_err(ScoopAbiResolutionError::Reference)?,
             ),
-            Self::Indirect(storage) => ScoopAbiArgument::indirect(
+            Self::Indirect(storage, passing) => ScoopAbiArgument::indirect(
                 storage
                     .resolve(resolver)
                     .map_err(ScoopAbiResolutionError::Reference)?,
+                passing,
             ),
             Self::DirectParts(storage, coercion) => ScoopAbiArgument::direct_parts(
                 storage
@@ -108,7 +110,7 @@ impl WireEncode for DecodedScoopAbiArgument {
         match self {
             Self::ElidedZst(storage) => encode_value_sum(encoder, 1, storage),
             Self::Direct(storage) => encode_value_sum(encoder, 2, storage),
-            Self::Indirect(storage) => encode_value_sum(encoder, 3, storage),
+            Self::Indirect(storage, passing) => super::encode_indirect(encoder, storage, *passing),
             Self::DirectParts(storage, coercion) => encode_parts(encoder, 4, storage, coercion),
         }
     }
@@ -117,11 +119,14 @@ impl WireEncode for DecodedScoopAbiArgument {
 impl WireDecode for DecodedScoopAbiArgument {
     fn decode(decoder: &mut Decoder<'_>) -> Result<Self, WireError> {
         let (fields, tag) = decode_sum_header(decoder)?;
-        expect_sum_length(decoder, fields, if tag == 4 { 3 } else { 2 })?;
+        expect_sum_length(decoder, fields, if matches!(tag, 3 | 4) { 3 } else { 2 })?;
         match tag {
             1 => decode_storage_variant(decoder, Self::ElidedZst),
             2 => decode_storage_variant(decoder, Self::Direct),
-            3 => decode_storage_variant(decoder, Self::Indirect),
+            3 => Ok(Self::Indirect(
+                decoder.field(1, DecodedCanonicalScoopStorage::decode)?,
+                decoder.field(2, IndirectPassing::decode)?,
+            )),
             4 => decode_parts(decoder, Self::DirectParts),
             tag => Err(unknown_tag(decoder, tag)),
         }

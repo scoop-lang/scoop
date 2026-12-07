@@ -22,7 +22,7 @@ private class UiTextCacheTest {
             }
         val view =
             component<UnbuiltInline>(
-                { mount -> throw IllegalStateException(Some("must stay lazy")) }
+                { _ -> throw IllegalStateException(Some("must stay lazy")) }
             )
         val first = inlineView(InlineKey.Text("a"), view)
         val second = inlineView(InlineKey.Number(1L), view)
@@ -97,6 +97,33 @@ private class UiTextCacheTest {
                 assertFailsWith<IllegalStateException> { cache.layout }
             }
         }
+    }
+
+    @Test
+    fun `plain text alternates widths and drops the least recent native layout`() {
+        adapterFonts()
+            .use { fonts ->
+                val content = styledText { this.text("two widths") }
+                ParagraphCache()
+                    .use { cache ->
+                        val natural = cache.update(fonts, content, paragraphStyle(), None, [])
+                        val narrow = cache.update(fonts, content, paragraphStyle(), Some(30.0), [])
+                        assertSame(
+                            natural,
+                            cache.update(fonts, content, paragraphStyle(), None, [])
+                        )
+                        val wide = cache.update(fonts, content, paragraphStyle(), Some(160.0), [])
+                        assertTrue(narrow.isClosed)
+                        assertFalse(wide.isClosed)
+                        assertSame(
+                            natural,
+                            cache.update(fonts, content, paragraphStyle(), None, [])
+                        )
+                        cache.close()
+                        assertTrue(natural.isClosed)
+                        assertTrue(wide.isClosed)
+                    }
+            }
     }
 
     @Test

@@ -160,6 +160,7 @@ impl<'a> Traversal<'a> {
                 }
             }
             ExprKind::ByteArrayLiteral(_)
+            | ExprKind::ByteArrayConstant { .. }
             | ExprKind::EmbeddedFileArrayLiteral(_)
             | ExprKind::StringLiteral { .. }
             | ExprKind::TypeIdentityLiteral(_)

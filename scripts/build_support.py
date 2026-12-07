@@ -9,6 +9,8 @@ import subprocess
 from contextlib import contextmanager
 from pathlib import Path
 
+from target_catalog import HMOS_TARGET, native_configuration
+
 ROOT = Path(__file__).resolve().parent.parent
 RELEASE_CONFIG = ROOT / "scripts/release.toml"
 
@@ -19,6 +21,39 @@ def cpu_flag(architecture, cpu):
 
 def apple_architecture(architecture):
     return {"aarch64": "arm64", "x86_64": "x86_64"}[architecture]
+
+
+def hmos_compiler(explicit=None):
+    if explicit:
+        return explicit
+    prefix = os.environ.get("LLVM_SYS_221_PREFIX")
+    executable = "clang.exe" if os.name == "nt" else "clang"
+    return str(Path(prefix) / "bin" / executable) if prefix else executable
+
+
+def configure_hmos_cmake(options, compiler, native_sysroot, *, cxx=False):
+    tools = Path(compiler).parent
+    suffix = ".exe" if os.name == "nt" else ""
+    options.update(
+        CMAKE_SYSTEM_NAME="Linux",
+        CMAKE_SYSTEM_PROCESSOR="aarch64",
+        CMAKE_SYSROOT=str(native_sysroot),
+        CMAKE_C_COMPILER_TARGET=native_configuration(HMOS_TARGET)["llvm_triple"],
+        CMAKE_C_FLAGS=options["CMAKE_C_FLAGS"] + " -fPIC -fno-emulated-tls",
+        CMAKE_TRY_COMPILE_TARGET_TYPE="STATIC_LIBRARY",
+        CMAKE_AR=str(tools / ("llvm-ar" + suffix)),
+        CMAKE_RANLIB=str(tools / ("llvm-ranlib" + suffix)),
+        CMAKE_FIND_ROOT_PATH_MODE_PROGRAM="NEVER",
+        CMAKE_FIND_ROOT_PATH_MODE_LIBRARY="ONLY",
+        CMAKE_FIND_ROOT_PATH_MODE_INCLUDE="ONLY",
+        CMAKE_FIND_ROOT_PATH_MODE_PACKAGE="ONLY",
+    )
+    if cxx:
+        options.update(
+            CMAKE_CXX_COMPILER=str(tools / ("clang++" + suffix)),
+            CMAKE_CXX_COMPILER_TARGET=options["CMAKE_C_COMPILER_TARGET"],
+            CMAKE_CXX_FLAGS=options["CMAKE_C_FLAGS"],
+        )
 
 
 def gn_cpu(architecture):

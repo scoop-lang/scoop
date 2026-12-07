@@ -1,6 +1,9 @@
 use super::*;
 
-pub(super) fn pending_uses(pending: &crate::cfg::CleanupContext, uses: &mut HashSet<mir::LocalId>) {
+pub(in crate::coroutine) fn pending_uses(
+    pending: &crate::cfg::CleanupContext,
+    uses: &mut HashSet<mir::LocalId>,
+) {
     use crate::cfg::CleanupTransfer;
     for transfer in &pending.0 {
         match transfer {
@@ -67,7 +70,9 @@ pub(super) fn statement_use_def(
 pub(super) fn terminator_uses(terminator: &mir::Terminator) -> HashSet<mir::LocalId> {
     let mut uses = HashSet::new();
     match terminator {
-        mir::Terminator::Branch { cond, .. } => expr_uses(cond, &mut uses),
+        mir::Terminator::Branch { cond, .. } | mir::Terminator::Switch { value: cond, .. } => {
+            expr_uses(cond, &mut uses)
+        }
         mir::Terminator::Return { value } => {
             expr_uses(value, &mut uses);
         }
@@ -82,28 +87,7 @@ pub(super) fn terminator_uses(terminator: &mir::Terminator) -> HashSet<mir::Loca
 }
 
 pub(super) fn terminator_successors(block: &mir::BasicBlock) -> Vec<mir::BlockId> {
-    let mut out = Vec::new();
-    match block.terminator {
-        mir::Terminator::Goto(target) => out.push(target),
-        mir::Terminator::Branch {
-            then_block,
-            else_block,
-            ..
-        } => {
-            out.push(then_block);
-            out.push(else_block);
-        }
-        mir::Terminator::Throw { unwind, .. } | mir::Terminator::Rethrow { unwind } => {
-            if let Some(unwind) = unwind {
-                out.push(unwind);
-            }
-        }
-        mir::Terminator::Return { .. }
-        | mir::Terminator::Resume { .. }
-        | mir::Terminator::Trap { .. }
-        | mir::Terminator::Unreachable => {}
-    }
-    out
+    block.terminator.successors().collect()
 }
 
 fn call_uses(call: &mir::Call, uses: &mut HashSet<mir::LocalId>) {
@@ -192,6 +176,7 @@ pub(super) fn expr_uses(expr: &mir::Expr, uses: &mut HashSet<mir::LocalId>) {
         }
         | mir::ExprKind::Box(operand)
         | mir::ExprKind::Unbox(operand)
+        | mir::ExprKind::ReceiverClass { operand, .. }
         | mir::ExprKind::IsInstance {
             operand,
             check_ty: _,

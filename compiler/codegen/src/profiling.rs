@@ -66,7 +66,7 @@ impl<'ctx> LlvmProfileRecord<'ctx> {
         counters: u32,
     ) -> Result<Self, CodegenError> {
         if counters == 0 {
-            return Err(CodegenError(
+            return Err(CodegenError::internal(
                 "a profile record needs at least one counter".into(),
             ));
         }
@@ -93,7 +93,7 @@ impl<'ctx> LlvmProfileRecord<'ctx> {
 
     pub fn increment(&self, builder: &Builder<'ctx>, index: u32) -> Result<(), CodegenError> {
         if index >= self.counters {
-            return Err(CodegenError(
+            return Err(CodegenError::internal(
                 "profile counter index exceeds its layout".into(),
             ));
         }
@@ -111,7 +111,7 @@ impl<'ctx> LlvmProfileRecord<'ctx> {
                 ],
                 "",
             )
-            .map_err(|error| CodegenError(format!("profile increment: {error}")))?;
+            .map_err(|error| CodegenError::internal(format!("profile increment: {error}")))?;
         Ok(())
     }
 }
@@ -130,7 +130,7 @@ pub(crate) fn associate_elf_callable_record(
     function_name: &str,
 ) -> Result<(), CodegenError> {
     let function = module.get_function(function_name).ok_or_else(|| {
-        CodegenError(format!(
+        CodegenError::internal(format!(
             "profiled ELF callable `{function_name}` is missing"
         ))
     })?;
@@ -170,7 +170,7 @@ pub fn decode_indexed_profile(bytes: &[u8]) -> Result<Vec<IndexedRecord>, Codege
             .to_string_lossy()
             .into_owned();
         unsafe { LLVMDisposeMessage(error) };
-        Err(CodegenError(format!(
+        Err(CodegenError::backend_message(format!(
             "indexed instrumentation profile: {message}"
         )))
     }

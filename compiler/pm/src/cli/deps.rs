@@ -1,8 +1,48 @@
 use scoop_pm::lockfile::{Lockfile, Purpose};
+use scoop_protocol::{CompilationPurpose, package::PackageLockedPurposesV1};
+use std::{collections::BTreeMap, path::Path};
 
 use super::*;
 
 mod why;
+
+#[derive(Args)]
+pub(super) struct LockedPurposesArgs {
+    lockfile: PathBuf,
+    #[arg(long)]
+    target: String,
+}
+
+pub(super) fn locked_purposes(args: LockedPurposesArgs) -> PmResult<()> {
+    let target = scoop_toolchain::select_target(&args.target)
+        .map_err(|error| PmError::new(error.code(), error.to_string()))?;
+    let triple = target.target().contract().canonical_triple();
+    let mut purposes = BTreeMap::<_, Vec<_>>::new();
+    for resolution in read_lockfile(&args.lockfile)?.resolutions {
+        if resolution.target == triple {
+            purposes
+                .entry(resolution.root)
+                .or_default()
+                .push(match resolution.purpose {
+                    Purpose::Production => CompilationPurpose::Production,
+                    Purpose::Test => CompilationPurpose::Test,
+                });
+        }
+    }
+    for purposes in purposes.values_mut() {
+        purposes.sort_by_key(|purpose| *purpose == CompilationPurpose::Test);
+    }
+    let result = PackageLockedPurposesV1 {
+        version: PACKAGE_PROTOCOL_VERSION,
+        purposes,
+    };
+    print_line(format_args!(
+        "{}",
+        serde_json::to_string(&result).map_err(|error| {
+            PmError::new(scoop_source::DiagnosticCode::ICE2501, error.to_string())
+        })?
+    ))
+}
 
 #[derive(Args)]
 pub(super) struct DepsArgs {
@@ -29,22 +69,18 @@ pub(super) fn execute(args: DepsArgs) -> PmResult<()> {
     if let Some(key) = args.why.clone() {
         return why::execute(args, key);
     }
-    let cwd = std::env::current_dir().map_err(|error| PmError::new(error.to_string()))?;
-    let workspace = Workspace::discover(&cwd, args.members.input.as_deref())?;
+    let cwd = std::env::current_dir()
+        .map_err(|error| PmError::new(scoop_source::DiagnosticCode::E2201, error.to_string()))?;
+    let mut workspace = Workspace::discover(&cwd, args.members.input.as_deref())?;
     let path = args
         .lockfile
         .map(|path| cwd.join(path))
         .unwrap_or_else(|| workspace.root.join("Cone.lock"));
-    let lock = Lockfile::read(&path)?.ok_or_else(|| {
-        PmError::new(format!(
-            "{} does not exist; resolve dependencies first",
-            path.display()
-        ))
-    })?;
+    let lock = read_lockfile(&path)?;
     let target = match args.target {
         Some(target) => target,
         None => scoop_toolchain::host_target_triple()
-            .map_err(|error| PmError::new(error.to_string()))?
+            .map_err(|error| PmError::new(error.code(), error.to_string()))?
             .into(),
     };
     let selection = if args.members.workspace {
@@ -54,45 +90,77 @@ pub(super) fn execute(args: DepsArgs) -> PmResult<()> {
     } else {
         MemberSelection::Packages(args.members.package)
     };
+    let profile = scoop_toolchain::select_target(&target)
+        .and_then(|selected| scoop_toolchain::source_target(selected.target().id()))
+        .map_err(|error| PmError::new(error.code(), error.to_string()))?;
     let resolutions = workspace
-        .select(&selection)?
+        .select_roots(
+            &selection,
+            args.members.subprojects.selection().as_ref(),
+            Some(&profile),
+            None,
+        )?
         .into_iter()
-        .map(|member| {
+        .map(|key| {
+            let member = &workspace.members[&key];
             lock.resolution(&member.relative_path, args.purpose, &target)
                 .cloned()
                 .ok_or_else(|| {
-                    PmError::new(format!(
-                        "no locked resolution for {} / {} / {target}; resolve dependencies first",
-                        member.cone.coordinate, args.purpose
-                    ))
+                    PmError::new(
+                        scoop_source::DiagnosticCode::E2111,
+                        format!(
+                            "no locked resolution for {} / {} / {target}",
+                            member.cone.coordinate, args.purpose
+                        ),
+                    )
+                    .with_help(
+                        scoop_source::DiagnosticCode::H2101,
+                        "resolve dependencies first",
+                    )
                 })
         })
         .collect::<PmResult<Vec<_>>>()?;
     if args.members.json {
-        println!(
+        print_line(format_args!(
             "{}",
             serde_json::to_string_pretty(&Lockfile {
                 format: 1,
                 resolutions
             })
-            .map_err(|error| PmError::new(error.to_string()))?
-        );
+            .map_err(|error| PmError::new(
+                scoop_source::DiagnosticCode::ICE2501,
+                error.to_string()
+            ))?
+        ))?;
     } else {
         for resolution in resolutions {
-            println!(
+            print_line(format_args!(
                 "{} [{} / {}]",
                 resolution.root_coordinate, resolution.purpose, resolution.target
-            );
+            ))?;
             for node in resolution.nodes {
-                println!("  {} ({})", node.coordinate, node.source);
+                print_line(format_args!("  {} ({})", node.coordinate, node.source))?;
                 for dependency in node.dependencies {
-                    println!("    -> {dependency}");
+                    print_line(format_args!("    -> {dependency}"))?;
                 }
                 for dependency in node.test_dependencies {
-                    println!("    -> {dependency} [test]");
+                    print_line(format_args!("    -> {dependency} [test]"))?;
                 }
             }
         }
     }
     Ok(())
+}
+
+fn read_lockfile(path: &Path) -> PmResult<Lockfile> {
+    Lockfile::read(path)?.ok_or_else(|| {
+        PmError::new(
+            scoop_source::DiagnosticCode::E2111,
+            format!("{} does not exist", path.display()),
+        )
+        .with_help(
+            scoop_source::DiagnosticCode::H2101,
+            "resolve dependencies first",
+        )
+    })
 }

@@ -1,9 +1,54 @@
-# shadcn 主题
+# scoop.ui.style.shadcn
 
-`shadcnTheme(ThemeMode.Light／Dark) { ... }` 返回完整 ShapeTheme，通过同一 ThemeSource 接入现有控件。颜色采用 [官方 Neutral token](https://ui.shadcn.com/docs/theming)，部件采用 [Base Nova registry](https://ui.shadcn.com/r/styles/base-nova/button.json)（2026-11-04）；源 OKLCH 与转换后的 sRGB 值保存在 `src/palette.scoop`。
+shadcn 风格的完整自绘主题，提供明暗模式、中性色表面、语义变体和清晰的边框／焦点。与其他主题共用 ShapeTheme 绘图协议，可用于所有配套 GUI 目标。
 
-可用 `shadcnTheme(mode, Some(palette))` 传入完整 ThemePalette；文字与各部件从该配色生成，尺寸和动效保持 shadcn 规则，最后应用 configure。macOS 的系统语义色由 `scoop.ui.style.macos.macosSystemPalette(mode)` 提供，Gallery 默认使用并允许切回 Neutral。
+## 外观
 
-一逻辑单位对应一 CSS px；基准圆角为 10，默认操作高度 32，文字 14／20。主题只提供样式与几何，控件状态和输入仍由 `scoop.ui.component` 维护。显式减少动态：`tokens { motion { preference = MotionPreference.Reduced } }`。
+![当前主题的按钮与状态示例](../scoop.ui.component/docs/images/theme-shadcn.png)
 
-配色／样式派生自 shadcn/ui，采用随附 MIT 许可证。当前不包含第三方图标路径或字体文件。
+截图来自组件 Gallery；风格通过同一个 ThemeSource 切换。
+
+## 主要 API
+
+| 需求 | 入口 |
+| --- | --- |
+| 创建主题 | `shadcnTheme`、`ThemeMode.Light`／`Dark` |
+| 独立配色 | `palette: ThemePalette?` |
+| 配置或复制 | 主题工厂 configure、`theme.copy` |
+| 发布变化 | `ThemeSource.current` |
+
+## 依赖与入门
+
+在应用的 `Cone.toml` 中声明直接使用的库：
+
+```toml
+[dependencies]
+"scoop:scoop.ui.style" = "0.1.0"
+"scoop:scoop.ui.style.shadcn" = "0.1.0"
+```
+
+以下片段使用公开 API：
+
+```scoop
+import scoop.ui.style.*
+import scoop.ui.style.shadcn.shadcnTheme
+
+fun main() {
+    val source = ThemeSource(shadcnTheme())
+    source.current.value = shadcnTheme(ThemeMode.Dark)
+}
+```
+
+## 使用约定
+
+按钮、表单、卡片和弹层采用一致的中性色层级，Default／Outline／Secondary／Ghost／Destructive 等语义变体由控件选择，主题提供相应颜色和几何。
+
+主题是不可变的完整描述，不持有需要应用关闭的 native 状态。切换 ThemeSource 保留组件、文字草稿与焦点身份，实际使用者按新几何重新布局。
+
+显式 palette 改变语义配色并保留风格的字体、形状和动效；configure 最后覆盖。系统配色、明暗、RTL 和根交互偏好沿公共 Theme 合同组合。
+
+## 示例与参考
+
+- [公共主题层](../scoop.ui.style/README.md)
+- [主题规范](../../../docs/specs/SCOOP-UI-THEME-SPEC.md)
+- [可运行 Gallery](../scoop.ui.component/examples/shadcn/README.md)

@@ -35,8 +35,9 @@ for name in names:
     assert ("poll.full." in function) == release, name
     assert function.count("<loop-header-poll>") == 1, name
     if release:
-        # One managed entry poll and the original loop-header poll.
-        assert lir.count("    poll ") == 2, name
+        # A straight-line scalar preheader shares its entry poll with the
+        # loop header. The fill kernels bind a managed value before the loop.
+        assert lir.count("    poll ") == (2 if name in ("fillNodes", "fillInterfaces") else 1), name
         assert "itable_lookup" not in lir and "itable_find" not in lir, name
         for block in re.finditer(
             r"^    bb\d+ poll.full.[^\n]+\n(.*?)(?=^    bb|\Z)", function, re.M | re.S

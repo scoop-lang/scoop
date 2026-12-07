@@ -2,7 +2,7 @@
 
 `scoop.readline` 是显式依赖的普通 Scoop Cone，以 rustyline 19.0.0 为移植基线。
 编辑、历史、补全与布局使用 Scoop，复用 terminal 会话、charset Unicode 分段和
-platform 文件 API。目标为 Darwin、Linux 和三个 Windows 环境；不包含 SQLite
+platform 文件 API。桌面会话适用于 macOS、Linux 和三个 Windows 环境。iOS 和 HMOS 提供显式流上的 `Editor.readLineFrom`、事件驱动的 `Editor.start`、历史与补全，由宿主提供输入输出。在这两个移动目标调用 readLine 使用标准输入流；UIKit 或 ArkTS 交互由宿主显式驱动。标准流结束时沿用 ReadlineEofException，不自动连接系统日志或输入法。自动打开控制终端和作业控制属于桌面适配。库不包含 SQLite
 backend 或 Rust derive 宏。不新增 intrinsic、runtime ABI 或编译器特殊处理。
 
 ## 1. 编辑与扩展
@@ -39,7 +39,7 @@ resize 重新布局。按字素簇宽度、制表位、列数计算折行，高�
 超过屏幕高度时显示包含光标的窗口。终端的实际字体可能改变 emoji 的视觉宽度。
 Windows 复用 platform 的 console 会话，恢复实际输入／输出模式与代码页；真实
 ConPTY 子进程覆盖交互、粘贴、resize、异常和外部输出。Unix job-control 暂停只在
-Unix 提供；Windows 的 Suspend 命令在恢复会话后报告 PlatformErrorKind.Unsupported。
+Unix 桌面适配提供；Windows 的 Suspend 命令在恢复会话后报告 PlatformErrorKind.Unsupported。
 当单个字素宽于整个视口时，仅显示占一列的替代字符，编辑文本保持原值。
 
 Editor.createExternalPrinter() 返回可跨线程共享的 ExternalPrinter。输入活动期间，

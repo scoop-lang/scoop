@@ -15,6 +15,7 @@ mod graph;
 mod loader;
 mod package;
 mod sources;
+mod subprojects;
 
 pub use files::normalize_path;
 pub use loader::WorkspaceLoader;
@@ -24,7 +25,8 @@ pub struct ProjectConfiguration {
     pub name: String,
     pub root: PathBuf,
     pub target: ValidatedLirTargetSelection,
-    pub purpose: CompilationPurpose,
+    /// None selects the purposes recorded for each member in the lockfile.
+    pub purpose: Option<CompilationPurpose>,
     pub sysroot: PathBuf,
     pub artifact_search_roots: Vec<PathBuf>,
     pub package_manager: PathBuf,
@@ -34,6 +36,8 @@ pub struct ProjectConfiguration {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ProjectDiagnostic {
+    pub notes: Vec<scoop_protocol::DiagnosticNoteV1>,
+    pub code: String,
     pub configuration: String,
     pub path: PathBuf,
     pub span: Option<Span>,
@@ -115,6 +119,7 @@ impl ConeInput {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ProjectInput {
     pub configuration: ProjectConfiguration,
+    pub purpose: CompilationPurpose,
     pub root: ConeIdentity,
     pub cones: BTreeMap<ConeIdentity, ConeInput>,
     pub artifact_sources: BTreeMap<SourceIdentity, ProjectSource>,
@@ -124,6 +129,16 @@ pub struct ProjectInput {
 }
 
 impl ProjectInput {
+    pub(crate) fn source_file_by_id(&self, source: SourceId) -> Option<&ProjectSource> {
+        self.source_cone(source)
+            .and_then(|(_, cone)| cone.sources.iter().find(|file| file.source == source))
+            .or_else(|| {
+                self.artifact_sources
+                    .values()
+                    .find(|file| file.source == source)
+            })
+    }
+
     /// Navigation attachments do not become source dependency inputs.
     pub fn source_file(&self, identity: &SourceIdentity) -> Option<&ProjectSource> {
         self.cones
@@ -163,11 +178,19 @@ pub struct LocalMemberInput {
 impl WorkspaceInputs {
     /// The selected configuration owns semantic results; text can be shared.
     pub fn project_for_source(&self, source: SourceId) -> Option<&ProjectInput> {
-        let mut candidates = self
-            .projects
-            .iter()
-            .filter(|project| project.source_cone(source).is_some());
+        let candidates = self.projects.iter().filter_map(|project| {
+            let (cone, _) = project.source_cone(source)?;
+            Some((project, cone == project.root))
+        });
         if let Some(active) = &self.active_configuration {
+            let selected = preferred_project(
+                candidates
+                    .clone()
+                    .filter(|(project, _)| project.configuration.name == *active),
+            );
+            if let Some((project, true)) = selected {
+                return Some(project);
+            }
             if self.unresolved_members.iter().any(|member| {
                 member.configuration == *active
                     && member.sources.iter().any(|file| file.source == source)
@@ -185,14 +208,11 @@ impl WorkspaceInputs {
             {
                 return None;
             }
-            if let Some(project) = candidates
-                .clone()
-                .find(|project| project.configuration.name == *active)
-            {
+            if let Some((project, _)) = selected {
                 return Some(project);
             }
         }
-        candidates.next()
+        preferred_project(candidates).map(|(project, _)| project)
     }
 
     pub(crate) fn unresolved_for_source(&self, source: SourceId) -> Option<&LocalMemberInput> {
@@ -226,16 +246,43 @@ impl WorkspaceInputs {
     }
 }
 
+fn preferred_project<'a>(
+    mut candidates: impl Iterator<Item = (&'a ProjectInput, bool)>,
+) -> Option<(&'a ProjectInput, bool)> {
+    let first = candidates.next()?;
+    let mut best = first;
+    for candidate in std::iter::once(first).chain(
+        candidates
+            .take_while(|(project, _)| project.configuration.name == first.0.configuration.name),
+    ) {
+        if candidate.1 && candidate.0.complete {
+            return Some(candidate);
+        }
+        if (candidate.1, candidate.0.complete) > (best.1, best.0.complete) {
+            best = candidate;
+        }
+    }
+    Some(best)
+}
+
 #[derive(Clone, Debug)]
 struct LoadError {
+    notes: Vec<scoop_protocol::DiagnosticNoteV1>,
+    code: String,
     path: PathBuf,
     span: Option<Span>,
     message: String,
 }
 
 impl LoadError {
-    fn new(path: impl Into<PathBuf>, message: impl std::fmt::Display) -> Self {
+    fn new(
+        code: scoop_source::DiagnosticCode,
+        path: impl Into<PathBuf>,
+        message: impl std::fmt::Display,
+    ) -> Self {
         Self {
+            code: code.to_string(),
+            notes: Vec::new(),
             path: path.into(),
             span: None,
             message: message.to_string(),

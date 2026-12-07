@@ -241,13 +241,16 @@ impl Lowerer {
             self.local_type_capture_scope.clone()
         };
         let outer_default_template = std::mem::replace(&mut self.lowering_default_template, true);
+        let errors_before = self.diagnostics.len();
         let value = self.lower_expr(expression, &mut statements, Some(parameter.ty));
         self.lowering_default_template = outer_default_template;
         let value = value.and_then(|value| {
             if self.is_subtype(value.ty, parameter.ty) {
                 Some(self.adapt_to(value, parameter.ty))
             } else {
-                let message = self.with_nominal_invariance_detail(
+                self.error_with_invariance(
+                    scoop_source::DiagnosticCode::E0501,
+                    expression.span(),
                     format!(
                         "default value of parameter `{}` in `{}` must be of type {}, found {}",
                         parameter.name.text,
@@ -258,10 +261,12 @@ impl Lowerer {
                     value.ty,
                     parameter.ty,
                 );
-                self.error(expression.span(), message);
                 None
             }
         });
+        if let Some(value) = &value {
+            self.warn_unused_local_writes(&statements, [value], errors_before);
+        }
         let locals = std::mem::take(&mut self.locals).into_arena();
         let captures = if environment.is_some() {
             let captures = self.finish_current_captures(hir::ExpressionOrigin::Definition(origin));

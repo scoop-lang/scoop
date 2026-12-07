@@ -60,6 +60,8 @@ public interface Random {
     /**
      * Samples an Int; bounded overloads use a lower-inclusive, upper-exclusive nonempty range,
      * with zero as the default lower bound.
+     *
+     * @throws IllegalArgumentException If from is greater than or equal to until.
      */
     public fun nextInt(from: Int, until: Int): Int {
         if (from >= until) throw IllegalArgumentException(Some("empty random range"))
@@ -74,6 +76,8 @@ public interface Random {
     /**
      * Samples a UInt; bounded overloads use a lower-inclusive, upper-exclusive nonempty range,
      * with zero as the default lower bound.
+     *
+     * @throws IllegalArgumentException If from is greater than or equal to until.
      */
     public fun nextUInt(from: UInt, until: UInt): UInt {
         if (from >= until) throw IllegalArgumentException(Some("empty random range"))
@@ -87,6 +91,8 @@ public interface Random {
     /**
      * Samples a Long; bounded overloads use a lower-inclusive, upper-exclusive nonempty range,
      * with zero as the default lower bound.
+     *
+     * @throws IllegalArgumentException If from is greater than or equal to until.
      */
     public fun nextLong(from: Long, until: Long): Long {
         if (from >= until) throw IllegalArgumentException(Some("empty random range"))
@@ -101,6 +107,8 @@ public interface Random {
     /**
      * Samples a ULong; bounded overloads use a lower-inclusive, upper-exclusive nonempty range,
      * with zero as the default lower bound.
+     *
+     * @throws IllegalArgumentException If from is greater than or equal to until.
      */
     public fun nextULong(from: ULong, until: ULong): ULong {
         if (from >= until) throw IllegalArgumentException(Some("empty random range"))
@@ -110,6 +118,8 @@ public interface Random {
     /**
      * Produces a new byte array, or fills the supplied array in the half-open index range and
      * returns it. Negative sizes and invalid ranges throw.
+     *
+     * @throws IllegalArgumentException If byte count is negative.
      */
     public fun nextBytes(size: Long): Array<Byte> {
         if (size < 0L) throw IllegalArgumentException(Some("negative byte count"))
@@ -118,12 +128,23 @@ public interface Random {
     /**
      * Produces a new byte array, or fills the supplied array in the half-open index range and
      * returns it. Negative sizes and invalid ranges throw.
+     *
+     * @throws IndexOutOfBoundsException If the requested index or range is outside the input.
+     * @throws IllegalArgumentException If fromIndex is greater than toIndex.
      */
-    public fun nextBytes(array: MutableArray<Byte>, fromIndex: Long = 0L, toIndex: Long = array.size): MutableArray<Byte> {
-        if (fromIndex < 0L || toIndex < 0L || fromIndex > array.size || toIndex > array.size) throw IndexOutOfBoundsException()
+    public fun nextBytes(
+        array: MutableArray<Byte>,
+        fromIndex: Long = 0L,
+        toIndex: Long = array.size
+    ): MutableArray<Byte> {
+        if (fromIndex < 0L || toIndex < 0L || fromIndex > array.size || toIndex > array.size)
+            throw IndexOutOfBoundsException()
         if (fromIndex > toIndex) throw IllegalArgumentException(Some("reversed byte range"))
         var index = fromIndex
-        while (index < toIndex) { array[index] = nextBits(8).toByte(); index += 1L }
+        while (index < toIndex) {
+            array[index] = nextBits(8).toByte();
+            index += 1L
+        }
         return array
     }
 

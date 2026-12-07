@@ -101,7 +101,7 @@ public class HttpException public constructor(
      * Whether input ended before required protocol bytes arrived.
      */
     public val isUnexpectedEof: Boolean = false
-): Exception(Some(operation + ": " + detail))
+) : Exception(Some(operation + ": " + detail))
 
 /**
  * An owned snapshot of HTTP field name and value bytes. Duplicate fields and original ordering
@@ -132,8 +132,7 @@ public class HttpField public constructor(
 public fun List<HttpField>.findAll(name: List<Byte>): Array<HttpField> {
     val result = ArrayList<HttpField>()
     for (field in this)
-        if (httpAsciiEqual(field.name, name))
-            result.add(field)
+        if (httpAsciiEqual(field.name, name)) result.add(field)
     return result.toArray()
 }
 
@@ -145,15 +144,21 @@ public enum HttpRequestTarget {
      * Raw HTTP/1 target bytes, including the selected origin, absolute, authority, or asterisk
      * form.
      */
-    Http1(Array<Byte>),
+    Http1(/** Bytes carried by this header, result, or response body. */ Array<Byte>),
     /**
      * HTTP/2 scheme, authority, and path pseudo-field bytes, in that order.
      */
-    Http2(Array<Byte>, Array<Byte>, Array<Byte>),
+    Http2(
+        /** Bytes carried by this header, result, or response body. */ Array<
+            Byte
+        >, /** Bytes carried by this header, result, or response body. */ Array<
+            Byte
+        >, /** Bytes carried by this header, result, or response body. */ Array<Byte>
+    ),
     /**
      * The authority pseudo-field for an HTTP/2 CONNECT request.
      */
-    Connect(Array<Byte>)
+    Connect(/** Bytes carried by this header, result, or response body. */ Array<Byte>)
 }
 
 /**
@@ -161,9 +166,13 @@ public enum HttpRequestTarget {
  * the corresponding value not enter the compression table.
  */
 public struct Http2RequestIndexing(
+    /** Header compression indexing policy for :method. */
     val method: Boolean = false,
+    /** Header compression indexing policy for :scheme. */
     val scheme: Boolean = false,
+    /** Header compression indexing policy for :authority. */
     val authority: Boolean = false,
+    /** Header compression indexing policy for :path. */
     val path: Boolean = false
 )
 
@@ -220,36 +229,30 @@ public class HttpResponseHead public constructor(
     /**
      * The optional HTTP/1 reason-phrase bytes; absent for HTTP/2.
      */
-    public val reason: Array<Byte>? =
-        when (reason) {
-            case Some(val bytes) -> Some(httpSnapshot(bytes))
-            case None -> None
-        }
+    public val reason: Array<Byte>? = when (reason) {
+        case Some(val bytes) -> Some(httpSnapshot(bytes))
+        case None -> None
+    }
     /**
      * Ordered regular fields, preserving duplicates.
      */
     public val fields: Array<HttpField> = httpSnapshot(fields)
 }
 
-internal fun <T> httpSnapshot(values: List<T>): Array<T> =
-    if (values is Array<T>)
-        values
-    else
-        values.toArray()
+internal fun <T> httpSnapshot(values: List<T>): Array<T> = if (values is Array<T>)
+    values
+else
+    values.toArray()
 
 internal fun httpAsciiEqual(left: List<Byte>, right: List<Byte>): Boolean {
-    if (left.size != right.size)
-        return false
+    if (left.size != right.size) return false
     var index = 0L
     while (index < left.size) {
         var a = left[index].toUByte().toInt()
         var b = right[index].toUByte().toInt()
-        if (a >= 65 && a <= 90)
-            a += 32
-        if (b >= 65 && b <= 90)
-            b += 32
-        if (a != b)
-            return false
+        if (a >= 65 && a <= 90) a += 32
+        if (b >= 65 && b <= 90) b += 32
+        if (a != b) return false
         index += 1L
     }
     return true

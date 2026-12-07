@@ -135,16 +135,16 @@ class Checks:
         if human:
             return run
         events = [json.loads(line) for line in run.stderr.splitlines()]
-        errors = [item for item in events if item["kind"] == "diagnostic"]
-        assert run.returncode == (1 if errors else 0), (run.returncode, events)
-        return errors
+        diagnostics = [item for item in events if item["kind"] == "diagnostic"]
+        failed = any(item["severity"] == "error" for item in diagnostics)
+        assert run.returncode == int(failed), (run.returncode, events)
+        return diagnostics
 
     def agree(self, text, editor_extra=()):
         self.set_source(text)
         cli = self.compiler()
         lsp = published(self.peer, self.uri, self.version)
-        # Editing continues past a broken import header. The strict compiler
-        # stops at that header, so only this named dependent error is additional.
+        # Editing queries can also report which use depends on a broken declaration.
         comparable = [item for item in lsp if item["message"] not in editor_extra]
         assert sorted(item["message"] for item in lsp if item["message"] in editor_extra) == sorted(
             editor_extra
@@ -159,6 +159,7 @@ class Checks:
 
         converted = [
             {
+                "code": item["code"],
                 "message": item["message"],
                 "range": {
                     "start": point(text, item["origin"]["start"]),
@@ -172,28 +173,39 @@ class Checks:
         for expected, actual in zip(
             sorted(converted, key=key), sorted(comparable, key=key), strict=True
         ):
+            assert expected["code"] == actual["code"], (expected, actual)
             assert expected["message"] == actual["message"], (expected, actual)
             assert expected["range"] == actual["range"], (expected, actual)
-            paths = sorted(note["importPath"] for note in expected["notes"] if "importPath" in note)
+            notes = list(walk_diagnostics(expected["notes"]))
+            paths = sorted(note["importPath"] for note in notes if "importPath" in note)
             assert paths == actual.get("data", {}).get("imports", []), (expected, actual)
-            assert sorted(note["message"] for note in expected["notes"]) == sorted(
-                note["message"] for note in actual.get("relatedInformation", [])
-            ), (expected, actual)
-            for note in expected["notes"]:
-                related = next(
-                    item
-                    for item in actual["relatedInformation"]
-                    if item["message"] == note["message"]
-                )
-                location = related["location"]
-                path = Path(url2pathname(urlsplit(location["uri"]).path))
-                origin = note["origin"]
-                assert path.as_posix().endswith("/" + origin["path"]), (note, related)
-                contents = path.read_bytes().decode()
-                assert location["range"] == {
-                    "start": point(contents, origin["start"]),
-                    "end": point(contents, origin["end"]),
-                }, (note, related)
+            related = []
+
+            def compare_notes(expected_notes, actual_notes, related):
+                assert len(expected_notes) == len(actual_notes), (expected_notes, actual_notes)
+                for note, projected in zip(expected_notes, actual_notes, strict=True):
+                    for field in ("code", "kind", "message"):
+                        assert note[field] == projected[field], (note, projected)
+                    assert note.get("importPath", []) == projected["importPath"]
+                    location = projected["location"]
+                    origin = note["origin"]
+                    if origin["kind"] == "none":
+                        assert location is None, (note, projected)
+                    else:
+                        path = Path(url2pathname(urlsplit(location["uri"]).path))
+                        assert path.as_posix().endswith("/" + origin["path"]), (note, projected)
+                        contents = path.read_bytes().decode()
+                        assert location["range"] == {
+                            "start": point(contents, origin["start"]),
+                            "end": point(contents, origin["end"]),
+                        }, (note, projected)
+                        related.append(
+                            {"message": f"[{note['code']}] {note['message']}", "location": location}
+                        )
+                    compare_notes(note["notes"], projected["notes"], related)
+
+            compare_notes(expected["notes"], actual.get("data", {}).get("notes", []), related)
+            assert related == actual.get("relatedInformation", []), (expected, actual)
         return cli, lsp
 
     def actions(self, diagnostic):
@@ -220,7 +232,26 @@ class Checks:
         return actions
 
 
+def walk_diagnostics(diagnostics):
+    for diagnostic in diagnostics:
+        yield diagnostic
+        yield from walk_diagnostics(diagnostic["notes"])
+
+
+def diagnostic_text(diagnostic):
+    return "\n".join(item["message"] for item in walk_diagnostics([diagnostic]))
+
+
 def check_roots(checks):
+    for caller in ("fun check() { println(f(1)) }", "fun check(): Int { return f(1) }"):
+        cli, lsp = checks.agree(
+            f"package test.app\nfun f(x: Missing): Int = 1\n{caller}\n",
+            editor_extra=("declaration `f` is incomplete",),
+        )
+        assert [(item["code"], item["message"]) for item in cli] == [
+            ("E0401", "unknown type `Missing`")
+        ]
+        assert any(item["code"] == "E2505" for item in lsp), lsp
     header = "package test.app\nimport scoop.test.assertEquals\nfun optional(value: String?): String? = value\n"
     for call in [
         'assertEquals(Some("x"), optional("bad"))',
@@ -230,17 +261,16 @@ def check_roots(checks):
         cli, lsp = checks.agree(header + f"fun check() {{ {call} }}\n")
         assert len(cli) == 1, cli
         error = cli[0]
-        assert "optional" in error["message"] and "Option<String>" in error["message"], error
-        assert "assertEquals" not in error["message"] and "Equals" not in error["message"], error
+        text = diagnostic_text(error)
+        assert "optional" in text and "Option<String>" in text, error
+        assert "assertEquals" not in text and "Equals" not in text, error
         assert (
             checks.text.encode()[error["origin"]["start"] : error["origin"]["end"]] == b'"bad"'
         ), error
         assert checks.actions(lsp[0]) == []
         human = checks.compiler(human=True)
         assert human.returncode == 1, human.stderr
-        assert all(line.strip() in human.stderr for line in error["message"].splitlines()), (
-            human.stderr
-        )
+        assert all(line.strip() in human.stderr for line in text.splitlines()), human.stderr
         assert checks.agree(checks.text.replace('optional("bad")', 'optional(Some("x"))')) == (
             [],
             [],
@@ -260,7 +290,9 @@ def check_roots(checks):
         'fun unrelated() { nominal(Some("x")) }\n'
     )
     assert len(cli) == 2, cli
-    assert any("nominal" in item["message"] and "Equals" in item["message"] for item in cli), cli
+    assert any(
+        "nominal" in diagnostic_text(item) and "Equals" in diagnostic_text(item) for item in cli
+    ), cli
     cli, _ = checks.agree(
         "package test.app\nfun invalid(value: String?) { if (value != None) { value.charLength } }\n"
     )
@@ -271,6 +303,30 @@ def check_roots(checks):
 
 
 def check_imports(checks):
+    cli, _ = checks.agree(
+        "package test.app\nimport scoop.test.AssertionValue\n"
+        "fun check() { val x = Unavailable; NoSuchVariant() }\n"
+    )
+    assert {
+        item["message"] for item in cli if any(note["code"] == "H0402" for note in item["notes"])
+    } == {"unknown variable `Unavailable`"}
+
+    cli, _ = checks.agree("package test.app\nfun check() { listOf(1) }\n")
+    [error] = cli
+    [help_note] = error["notes"]
+    assert help_note["code"] == "H0401" and help_note["importPath"] == [
+        "scoop",
+        "collections",
+        "listOf",
+    ]
+    assert help_note["origin"]["path"] == "src/collections/lists.scoop"
+    human = checks.compiler(human=True)
+    assert human.returncode == 1
+    assert (
+        human.stderr.splitlines()[-1]
+        == "help[H0401]: available with import `scoop`.`collections`.`listOf`"
+    )
+
     for body, paths in [
         ("fun check() { choose() }", [["test", "first", "choose"], ["test", "second", "choose"]]),
         ('fun check() { "x".decorate() }', [["test", "first", "decorate"]]),
@@ -368,6 +424,11 @@ def check_versions_and_cli(checks):
 def main():
     checks = Checks(*sys.argv[1:])
     try:
+        text = "package test.app\nfun check() { var 数 = 1; 数 = 2; println(数); 数 = 3 }\n"
+        cli, editor = checks.agree(text)
+        assert [item["code"] for item in cli] == ["W0801", "W0801"], cli
+        assert all(item["severity"] == 2 for item in editor), editor
+        assert checks.agree(text.replace("数", "_数")) == ([], [])
         check_roots(checks)
         check_imports(checks)
         check_versions_and_cli(checks)

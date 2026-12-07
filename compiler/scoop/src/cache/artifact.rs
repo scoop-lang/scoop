@@ -75,6 +75,10 @@ impl ArtifactCacheRoot {
             })?;
         let encoded = scoop_wire::encode(artifact.summary())
             .map_err(|error| write(io::Error::other(error)))?;
+        // tempfile passes both paths directly to the native Windows rename API.
+        #[cfg(windows)]
+        let directory = std::fs::canonicalize(&directory).map_err(write)?;
+        let record = directory.join(format!("{name}.cbor"));
         let mut output = tempfile::NamedTempFile::new_in(directory).map_err(write)?;
         output.write_all(&encoded).map_err(write)?;
         output

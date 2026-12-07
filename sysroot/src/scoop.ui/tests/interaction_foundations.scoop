@@ -11,21 +11,21 @@ private class InteractionFoundationsTest {
     @Test
     fun `point overlays use the same collision and logical side geometry as anchors`() {
         val point = OverlayPlacement.AtPoint(Point(195.0, 140.0))
-        val layout = planOverlay(point, Size(200.0, 160.0), None).layout(Size(60.0, 40.0))
+        val layout = planOverlay(point, Rect(0.0, 0.0, 200.0, 160.0), None).layout(Size(60.0, 40.0))
         assertEquals(Rect(132.0, 100.0, 60.0, 40.0), layout.bounds)
         assertEquals(Some(OverlaySide.Top), layout.side)
         assertEquals(Some(Rect(195.0, 140.0, 0.0, 0.0)), layout.anchor)
         val logical = OverlayPlacement.AtPoint(Point(100.0, 80.0), OverlaySide.Start)
         assertEquals(
             Some(OverlaySide.Right),
-            planOverlay(logical, Size(200.0, 160.0), None, LayoutDirection.Rtl).layout(
+            planOverlay(logical, Rect(0.0, 0.0, 200.0, 160.0), None, LayoutDirection.Rtl).layout(
                 Size(40.0, 30.0)
             ).side
         )
         val aligned = OverlayPlacement.AtPoint(Point(40.0, 40.0))
         assertEquals(
             8.0,
-            planOverlay(aligned, Size(200.0, 160.0), None, LayoutDirection.Rtl).layout(
+            planOverlay(aligned, Rect(0.0, 0.0, 200.0, 160.0), None, LayoutDirection.Rtl).layout(
                 Size(60.0, 30.0)
             ).bounds.x
         )
@@ -93,6 +93,22 @@ private class InteractionFoundationsTest {
         assertFailsWith<IllegalArgumentException> {
             portalOptions { atPoint(Point(0.0 / 0.0, 1.0)) }
         }
+    }
+    @Test
+    fun `long press settings validate delay and contact tolerance independently`() {
+        val defaults = LongPressOptions()
+        assertTrue(defaults.enabled)
+        assertEquals(Duration.milliseconds(500L), defaults.delay)
+        assertEquals(8.0, defaults.threshold)
+        val immediate = LongPressOptions(false, Duration.ZERO, 0.0)
+        assertFalse(immediate.enabled)
+        assertEquals(Duration.ZERO, immediate.delay)
+        assertEquals(0.0, immediate.threshold)
+        assertFailsWith<IllegalArgumentException> {
+            LongPressOptions(delay = Duration.nanoseconds(-1L))
+        }
+        for (value in [-1.0, Double.NaN, Double.POSITIVE_INFINITY])
+            assertFailsWith<IllegalArgumentException> { LongPressOptions(threshold = value) }
     }
 }
 

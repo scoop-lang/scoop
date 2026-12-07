@@ -1,0 +1,143 @@
+package scoop.hmosgraphics
+
+import scoop.charset.Charset
+import scoop.collections.contains
+import scoop.graphics.*
+import scoop.graphics.native.hmos.GLESContext
+import scoop.graphics.svg.*
+import scoop.graphics.text.*
+import scoop.icons.lucide.plus
+
+@CLayout
+private struct GraphicsResult(val lines: Int, val textPixels: Int)
+
+private fun channel(pixels: Array<Byte>, x: Int, y: Int, component: Int): Int = pixels[
+    ((y * 112 + x) * 4 + component).toLong()
+]
+    .toInt()
+    .and(255)
+
+private fun drawLayout(layout: TextLayout): Int {
+    val surface = RasterSurface(112, 100)
+    try {
+        val icon = SvgDocument.parse(plus.source)
+        try {
+            surface
+                .draw { canvas ->
+                    canvas.clear(Color.Transparent)
+                    canvas.drawRect(Rect(0.0, 0.0, 8.0, 8.0), Paint(Color(0.0, 1.0, 0.0)))
+                    canvas
+                        .drawSvg(
+                            icon, Rect(0.0, 12.0, 24.0, 24.0),
+                            SvgDrawOptions(currentColor = Some(Color(1.0, 0.0, 0.0)))
+                        )
+                    canvas.drawText(layout, Point(40.0, 0.0))
+                }
+        } finally {
+            icon.close()
+        }
+        val pixels = surface.readPixels()
+        if (channel(pixels, 4, 4, 1) !=
+            255 ||
+            channel(pixels, 12, 24, 0) !=
+            255 ||
+            channel(pixels, 1, 13, 3) !=
+            0
+        )
+            throw IllegalStateException(Some("incorrect raster or SVG pixels"))
+        var textPixels = 0
+        for (y in 0..<100)
+            for (x in 40..<112)
+                if (channel(pixels, x, y, 3) > 0) textPixels += 1
+        return textPixels
+    } finally {
+        surface.close()
+    }
+}
+
+private fun exercise(fonts: FontCollection): GraphicsResult {
+    val charset = Charset.forName("GBK")
+    val chinese = charset.decode(charset.encode("中文"))
+    if (chinese != "中文") throw IllegalStateException(Some("charset round trip failed"))
+    val paragraph = Paragraph(fonts, chinese + "🙂" + chinese, textStyle { fontSize = 20.0 })
+    try {
+        val layout = paragraph.layout(44.0)
+        try {
+            val expected: Array<Long> = [0L, 3L, 6L, 10L, 13L, 16L]
+            if (layout.unresolvedGlyphCount != 0 || layout.graphemeBoundaries.size != expected.size)
+                throw IllegalStateException(Some("missing system glyph or grapheme"))
+            for (i in 0L..<expected.size)
+                if (layout.graphemeBoundaries[i] != expected[i])
+                    throw IllegalStateException(Some("incorrect UTF-8 grapheme boundary"))
+            for (line in layout.lines) {
+                val offset = layout.hitTest(Point(10.0, line.baseline)).byteOffset
+                if (!expected.contains(offset))
+                    throw IllegalStateException(Some("hit test divided a grapheme"))
+            }
+            return GraphicsResult(layout.lines.size.toInt(), drawLayout(layout))
+        } finally {
+            layout.close()
+        }
+    } finally {
+        paragraph.close()
+    }
+}
+
+private fun exerciseGpu() {
+    GLESContext
+        .create()
+        .use { context ->
+            context
+                .offscreen(16, 16, 2.0)
+                .use { target ->
+                    target
+                        .draw { canvas ->
+                            canvas.clear(Color.Transparent)
+                            canvas.drawRect(Rect(0.0, 0.0, 4.0, 4.0), Paint(Color(0.0, 1.0, 0.0)))
+                        }
+                    val pixels = target.readPixels()
+                    if (pixels[1L].toInt().and(255) !=
+                        255 ||
+                        pixels[3L].toInt().and(255) !=
+                        255 ||
+                        pixels[((15 * 16 + 15) * 4 + 3).toLong()].toInt().and(255) !=
+                        0
+                    )
+                        throw IllegalStateException(Some("incorrect EGL/GLES pixels"))
+                    Unit
+                }
+        }
+}
+
+@CLayout
+struct HostApi(val initialValue: Int)
+
+@CLayout
+struct AppApi(val count: FunPtr<(Int, Ptr<Unit>) -> Int>, val context: Ptr<Unit>)
+
+class Counter(var value: Int)
+
+@Unsafe
+fun appInit(hostApi: Ptr<Unit>, outAppApi: Ptr<Unit>) {
+    verifyGlesContextContract()
+    verifyGpuBufferContract()
+    verifyGpuImageContract()
+    verifySystemFontContracts()
+    verifyHmosFontFallbackContract()
+    FontCollection()
+        .use { fonts ->
+            val result = exercise(fonts)
+            if (result.lines < 2 || result.textPixels == 0)
+                throw IllegalStateException(Some("empty system text layout or pixels"))
+            Unit
+        }
+    exerciseGpu()
+    val state = Counter(hostApi.cast<HostApi>().load().initialValue + 4)
+    val callback = foreignCallback<(Int, Ptr<Unit>) -> Int>(
+        { delta: Int ->
+            state.value += delta
+            state.value
+        }, 1L, ForeignCallbackMode.Reusable
+    )
+    outAppApi.cast<AppApi>().store(AppApi(callback.function, callback.context))
+}

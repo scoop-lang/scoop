@@ -5,15 +5,152 @@ use crate::link_object::{
     ObjectSymbolAttributesV1, ObjectSymbolKindV1, ObservedObjectRelocationV1,
     ObservedObjectSymbolV1, ValidatedObjectEnvelopeV1,
 };
+use std::sync::Arc;
+
+#[test]
+fn elf_section_symbol_page_and_load_select_the_same_constant() {
+    use object::elf::{R_AARCH64_ADR_PREL_PG_HI21, R_AARCH64_LDST128_ABS_LO12_NC};
+    let section = NonZeroU32::new(4).unwrap();
+    let pools = LiteralPools(vec![LiteralPool {
+        section,
+        address: 0,
+        width: 16,
+        string_ends: None,
+        bytes: [vec![0x11; 16], vec![0x22; 16]].concat(),
+    }]);
+    for kind in [R_AARCH64_ADR_PREL_PG_HI21, R_AARCH64_LDST128_ABS_LO12_NC] {
+        let form = |addend| VerifiedObjectRelocationFormV1::ElfRela {
+            machine: scoop_lir::ObjectMachineV1::Aarch64,
+            kind,
+            storage_width: 4,
+            addend,
+        };
+        for (offset, byte) in [(0, 0x11), (16, 0x22)] {
+            let mut canonical = form(offset);
+            let literal = pools
+                .rebase_elf_section_literal(section, &mut canonical)
+                .unwrap();
+            assert_eq!(literal, ObjectLiteral::Bytes16([byte; 16]));
+            assert_eq!(canonical, form(0));
+        }
+        for offset in [-16, 8, 32] {
+            let mut canonical = form(offset);
+            assert!(
+                pools
+                    .rebase_elf_section_literal(section, &mut canonical)
+                    .is_none()
+            );
+            assert_eq!(canonical, form(offset));
+        }
+    }
+}
+
+#[test]
+fn elf_cst32_page_and_add_select_the_full_element() {
+    use object::elf::*;
+    let bytes: Vec<u8> = (0..64).collect();
+    let section = ObservedObjectSectionV1 {
+        segment_name: Vec::new(),
+        section_name: b".rodata.cst32".to_vec(),
+        virtual_address: 0,
+        file_offset: Some(0),
+        flags: ObjectSectionFlagsV1::Elf {
+            section_type: SHT_PROGBITS,
+            flags: u64::from(SHF_ALLOC | SHF_MERGE),
+            entry_size: 32,
+        },
+        byte_size: 64,
+        alignment_power: 3,
+    };
+    let ordinal = NonZeroU32::new(1).unwrap();
+    let width = literal_width(&section).unwrap();
+    let pool = read_pool(&bytes, &section, ordinal, 0, width, section.byte_size()).unwrap();
+    let pools = LiteralPools(vec![pool]);
+    for kind in [R_AARCH64_ADR_PREL_PG_HI21, R_AARCH64_ADD_ABS_LO12_NC] {
+        let form = |addend| VerifiedObjectRelocationFormV1::ElfRela {
+            machine: scoop_lir::ObjectMachineV1::Aarch64,
+            kind,
+            storage_width: 4,
+            addend,
+        };
+        for offset in [0, 32] {
+            let mut canonical = form(offset as i64);
+            let literal = pools
+                .rebase_elf_section_literal(ordinal, &mut canonical)
+                .unwrap();
+            assert_eq!(literal.bytes(), &bytes[offset..offset + 32]);
+            assert_eq!(canonical, form(0));
+        }
+        assert!(
+            pools
+                .rebase_elf_section_literal(ordinal, &mut form(8))
+                .is_none()
+        );
+    }
+}
+
+#[test]
+fn elf_mergeable_strings_use_complete_code_units_and_stop_at_the_terminator() {
+    use object::elf::*;
+    let bytes: Vec<_> = [0x41u32, 0x96ea, 0x1f680, 0, 0x55, 0]
+        .into_iter()
+        .flat_map(u32::to_le_bytes)
+        .collect();
+    let mut section = ObservedObjectSectionV1 {
+        segment_name: Vec::new(),
+        section_name: b".rodata.str4.4".to_vec(),
+        virtual_address: 0,
+        file_offset: Some(0),
+        flags: ObjectSectionFlagsV1::Elf {
+            section_type: SHT_PROGBITS,
+            flags: u64::from(SHF_ALLOC | SHF_MERGE | SHF_STRINGS),
+            entry_size: 4,
+        },
+        byte_size: bytes.len() as u64,
+        alignment_power: 2,
+    };
+    let ordinal = NonZeroU32::new(1).unwrap();
+    let width = literal_width(&section).unwrap();
+    let pool = read_pool(&bytes, &section, ordinal, 0, width, section.byte_size()).unwrap();
+    let pools = LiteralPools(vec![pool]);
+    for (start, end) in [(0, 16), (4, 16), (12, 16), (16, 24)] {
+        let mut form = VerifiedObjectRelocationFormV1::ElfRela {
+            machine: scoop_lir::ObjectMachineV1::Aarch64,
+            kind: R_AARCH64_ADD_ABS_LO12_NC,
+            storage_width: 4,
+            addend: start as i64,
+        };
+        assert_eq!(
+            pools
+                .rebase_elf_section_literal(ordinal, &mut form)
+                .unwrap()
+                .bytes(),
+            &bytes[start..end]
+        );
+        assert!(matches!(
+            form,
+            VerifiedObjectRelocationFormV1::ElfRela { addend: 0, .. }
+        ));
+    }
+    assert!(pools.at(ordinal, 1).is_none());
+    assert!(pools.at(ordinal, 24).is_none());
+    assert!(read_pool(&bytes, &section, ordinal, 0, width, 20).is_err());
+    section.flags = ObjectSectionFlagsV1::Elf {
+        section_type: SHT_PROGBITS,
+        flags: u64::from(SHF_ALLOC),
+        entry_size: 0,
+    };
+    assert_eq!(literal_width(&section), None);
+}
 
 #[test]
 fn distinct_referenced_tables_in_one_section_keep_their_own_bytes() {
     let (bytes, mut sections) = table();
     let mut second = sections.envelope.symbols[0].clone();
     second.table_index = 1;
-    second.name = b"second_table".to_vec();
+    second.name = b"second_table".as_slice().into();
     second.value = 12;
-    sections.envelope.symbols.push(second);
+    Arc::make_mut(&mut sections.envelope).symbols.push(second);
     let mut relocation = sections.envelope.relocations[0];
     relocation.shape = ObjectRelocationShapeV1::MachO {
         machine: scoop_lir::ObjectMachineV1::Aarch64,
@@ -22,7 +159,9 @@ fn distinct_referenced_tables_in_one_section_keep_their_own_bytes() {
             explicit_addend: None,
         },
     };
-    sections.envelope.relocations.push(relocation);
+    Arc::make_mut(&mut sections.envelope)
+        .relocations
+        .push(relocation);
     let pools = LiteralPools::read(&bytes, &sections, &[]).unwrap();
     let ordinal = NonZeroU32::new(2).unwrap();
     assert_eq!(pools.at(ordinal, 4).unwrap().bytes(), &bytes[4..12]);
@@ -45,15 +184,19 @@ fn local_table_preserves_the_complete_referenced_byte_span() {
 fn unreferenced_writable_and_relocated_data_are_not_local_tables() {
     let (bytes, sections) = table();
     let mut unreferenced = sections.clone();
-    unreferenced.envelope.relocations.clear();
+    Arc::make_mut(&mut unreferenced.envelope)
+        .relocations
+        .clear();
     let mut writable = sections.clone();
-    writable.envelope.sections[1].segment_name = b"__DATA".to_vec();
-    writable.envelope.sections[1].section_name = b"__data".to_vec();
-    writable.roles[1] = BuiltinObjectSectionRoleV1::WritableData;
+    Arc::make_mut(&mut writable.envelope).sections[1].segment_name = b"__DATA".to_vec();
+    Arc::make_mut(&mut writable.envelope).sections[1].section_name = b"__data".to_vec();
+    Arc::make_mut(&mut writable.roles)[1] = BuiltinObjectSectionRoleV1::WritableData;
     let mut relocated = sections;
     let mut relocation = relocated.envelope.relocations[0];
     relocation.containing_section_ordinal = NonZeroU32::new(2).unwrap();
-    relocated.envelope.relocations.push(relocation);
+    Arc::make_mut(&mut relocated.envelope)
+        .relocations
+        .push(relocation);
     for sections in [unreferenced, writable, relocated] {
         assert!(
             LiteralPools::read(&bytes, &sections, &[])
@@ -67,7 +210,7 @@ fn unreferenced_writable_and_relocated_data_are_not_local_tables() {
 #[test]
 fn fixed_width_literals_keep_their_element_bounds() {
     let (bytes, mut sections) = table();
-    sections.envelope.sections[1].section_name = b"__literal4".to_vec();
+    Arc::make_mut(&mut sections.envelope).sections[1].section_name = b"__literal4".to_vec();
     let pools = LiteralPools::read(&bytes, &sections, &[]).unwrap();
     let ordinal = NonZeroU32::new(2).unwrap();
     assert_eq!(pools.at(ordinal, 4).unwrap().bytes(), &[1, 2, 3, 4]);
@@ -79,7 +222,7 @@ fn fixed_width_literals_keep_their_element_bounds() {
 #[test]
 fn local_table_starts_at_its_referenced_symbol_after_other_constants() {
     let (bytes, mut sections) = table();
-    sections.envelope.symbols[0].value = 12;
+    Arc::make_mut(&mut sections.envelope).symbols[0].value = 12;
     let pools = LiteralPools::read(&bytes, &sections, &[]).unwrap();
     let ordinal = NonZeroU32::new(2).unwrap();
     assert_eq!(pools.at(ordinal, 12).unwrap().bytes(), &bytes[12..]);
@@ -113,7 +256,9 @@ fn several_table_payloads_and_their_relocations_remain_separate() {
 
     let mut relocation = sections.envelope.relocations[0];
     relocation.containing_section_ordinal = ordinal;
-    sections.envelope.relocations.push(relocation);
+    Arc::make_mut(&mut sections.envelope)
+        .relocations
+        .push(relocation);
     let pools = LiteralPools::read(&bytes, &sections, &[]).unwrap();
     assert!(pools.at(ordinal, 4).is_none());
     assert_eq!(pools.at(ordinal, 12).unwrap().bytes(), &bytes[12..]);
@@ -124,7 +269,7 @@ fn add_table(sections: &mut ValidatedBuiltinObjectSectionInventoryV1, address: u
     let mut symbol = sections.envelope.symbols[0].clone();
     symbol.table_index = index;
     symbol.value = address;
-    sections.envelope.symbols.push(symbol);
+    Arc::make_mut(&mut sections.envelope).symbols.push(symbol);
     let mut relocation = sections.envelope.relocations[0];
     relocation.shape = ObjectRelocationShapeV1::MachO {
         machine: scoop_lir::ObjectMachineV1::Aarch64,
@@ -133,7 +278,9 @@ fn add_table(sections: &mut ValidatedBuiltinObjectSectionInventoryV1, address: u
             explicit_addend: None,
         },
     };
-    sections.envelope.relocations.push(relocation);
+    Arc::make_mut(&mut sections.envelope)
+        .relocations
+        .push(relocation);
 }
 
 fn table() -> (Vec<u8>, ValidatedBuiltinObjectSectionInventoryV1) {
@@ -160,7 +307,6 @@ fn table() -> (Vec<u8>, ValidatedBuiltinObjectSectionInventoryV1) {
     ];
     let envelope = ValidatedObjectEnvelopeV1 {
         byte_length: bytes.len() as u64,
-        content_digest: scoop_wire::sha256(&bytes),
         format: ObjectEnvelopeFormatV1::new(
             scoop_target_data::DARWIN_AARCH64_ID,
             scoop_lir::ObjectTargetProfileV1::MachOAarch64,
@@ -168,7 +314,7 @@ fn table() -> (Vec<u8>, ValidatedBuiltinObjectSectionInventoryV1) {
         sections,
         symbols: vec![ObservedObjectSymbolV1 {
             table_index: 0,
-            name: b"ltmp1".to_vec(),
+            name: b"ltmp1".as_slice().into(),
             kind: ObjectSymbolKindV1::LocalSectionDefinition,
             section_ordinal: NonZeroU32::new(2),
             value: 4,
@@ -193,11 +339,12 @@ fn table() -> (Vec<u8>, ValidatedBuiltinObjectSectionInventoryV1) {
     (
         bytes,
         ValidatedBuiltinObjectSectionInventoryV1 {
-            envelope,
+            envelope: envelope.into(),
             roles: vec![
                 BuiltinObjectSectionRoleV1::Text,
                 BuiltinObjectSectionRoleV1::ReadOnlyData,
-            ],
+            ]
+            .into(),
         },
     )
 }

@@ -18,6 +18,11 @@ internal fun prepareMenuItem(description: MenuItemDescription): PreparedMenuItem
             case Radio(_) -> 2
             case Submenu -> 3
             case Separator -> 4
+            case TextServices(_, _) -> {
+                if (!platformTextServiceCapabilities().services)
+                    throw WindowException("text services menu", WindowErrorKind.Unsupported)
+                5
+            }
         }
     if (kind >= 3) {
         when (description.shortcut) {
@@ -68,17 +73,7 @@ internal fun menuRoleCode(role: MenuRole): Int =
         case SelectAll -> 7
         case Undo -> 8
         case Redo -> 9
-    }
-
-internal fun menuTextCommand(code: Int): TextEditCommand =
-    when (code) {
-        4 -> TextEditCommand.Cut
-        5 -> TextEditCommand.Copy
-        6 -> TextEditCommand.Paste
-        7 -> TextEditCommand.SelectAll
-        8 -> TextEditCommand.Undo
-        9 -> TextEditCommand.Redo
-        else -> throw WindowException("native menu editing command", WindowErrorKind.NativeFailure)
+        case DeleteSelection -> 10
     }
 
 private fun resolveMenuKey(chord: ShortcutChord): NativeMenuKey {

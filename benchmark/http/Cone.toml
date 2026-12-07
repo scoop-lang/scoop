@@ -1,0 +1,19 @@
+schema = 1
+sources = [{path = "codecs.scoop"}]
+
+[cone]
+group = "dev.benchmark"
+name = "http-codecs"
+version = "0.1.0"
+kind = "executable"
+
+[dependencies]
+"scoop:scoop.http" = "0.1.0"
+"scoop:scoop.platform" = "0.1.0"
+"scoop:scoop.std" = "0.1.0"
+
+[native]
+c_flags = ["-std=c11", "-Wall", "-Wextra", "-Werror"]
+
+[[native.sources]]
+path = "codec_metrics.c"

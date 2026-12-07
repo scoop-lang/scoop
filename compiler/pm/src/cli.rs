@@ -42,6 +42,8 @@ enum Command {
     Remove(edit::EditArgs),
     /// Read exact dependency graphs from Cone.lock without fetching or updating.
     Deps(deps::DepsArgs),
+    /// List locked compilation purposes for a target as versioned JSON.
+    LockedPurposes(deps::LockedPurposesArgs),
     /// Return the locked local project model as versioned JSON without updating Cone.lock.
     Metadata(metadata::MetadataArgs),
     /// Resolve selected dependency graphs and prepare their source packages.
@@ -56,6 +58,8 @@ enum Command {
 
 #[derive(Args)]
 struct MembersArgs {
+    #[command(flatten)]
+    subprojects: scoop_toolchain::SubprojectArgs,
     /// Workspace/Cone directory or Cone.toml; otherwise discover from the current directory.
     input: Option<PathBuf>,
     #[arg(long, conflicts_with = "package")]
@@ -81,12 +85,21 @@ pub fn run() -> Result<(), (PmError, bool)> {
         Some(DiagnosticFormat::Human) => false,
         Some(DiagnosticFormat::Json) => true,
         None => {
-            matches!(&cli.command, Command::Prepare)
+            matches!(&cli.command, Command::Prepare | Command::LockedPurposes(_))
                 || matches!(&cli.command, Command::Members(args) if args.members.json)
                 || matches!(&cli.command, Command::Metadata(args) if args.json())
         }
     };
     execute(cli).map_err(|error| (error, machine))
+}
+
+fn print_line(line: std::fmt::Arguments<'_>) -> PmResult<()> {
+    writeln!(std::io::stdout().lock(), "{line}").map_err(|error| {
+        PmError::new(
+            scoop_source::DiagnosticCode::E2204,
+            format!("cannot write package manager output: {error}"),
+        )
+    })
 }
 
 fn execute(cli: Cli) -> PmResult<()> {
@@ -96,6 +109,7 @@ fn execute(cli: Cli) -> PmResult<()> {
         Command::Add(args) => edit::add(args),
         Command::Remove(args) => edit::remove(args),
         Command::Deps(args) => deps::execute(args),
+        Command::LockedPurposes(args) => deps::locked_purposes(args),
         Command::Metadata(args) => metadata::execute(args),
         Command::Resolve(args) => resolve::execute(args, false, None, None),
         Command::Fetch(args) => resolve::execute(args, true, None, None),
@@ -105,50 +119,63 @@ fn execute(cli: Cli) -> PmResult<()> {
 }
 
 fn prepare() -> PmResult<()> {
-    let request = serde_json::from_reader(std::io::stdin().lock())
-        .map_err(|error| PmError::new(format!("invalid package preparation request: {error}")))?;
+    let request = serde_json::from_reader(std::io::stdin().lock()).map_err(|error| {
+        PmError::new(
+            scoop_source::DiagnosticCode::E2502,
+            format!("invalid package preparation request: {error}"),
+        )
+    })?;
     let prepared = scoop_pm::prepare::prepare(request)?;
-    let response =
-        serde_json::to_vec(&prepared).map_err(|error| PmError::new(error.to_string()))?;
+    let response = serde_json::to_vec(&prepared)
+        .map_err(|error| PmError::new(scoop_source::DiagnosticCode::ICE2501, error.to_string()))?;
     let mut stdout = std::io::stdout().lock();
     stdout
         .write_all(&response)
         .and_then(|()| stdout.flush())
         .map_err(|error| {
-            PmError::new(format!(
-                "cannot write package preparation response: {error}"
-            ))
+            PmError::new(
+                scoop_source::DiagnosticCode::E2201,
+                format!("cannot write package preparation response: {error}"),
+            )
         })
 }
 
 fn create_workspace(directory: &std::path::Path) -> PmResult<()> {
-    let cwd = std::env::current_dir().map_err(|error| PmError::new(error.to_string()))?;
+    let cwd = std::env::current_dir()
+        .map_err(|error| PmError::new(scoop_source::DiagnosticCode::E2201, error.to_string()))?;
     let directory = cwd.join(directory);
     if directory
         .try_exists()
-        .map_err(|error| PmError::new(error.to_string()))?
+        .map_err(|error| PmError::new(scoop_source::DiagnosticCode::E2201, error.to_string()))?
     {
-        return Err(PmError::new(format!(
-            "refusing to overwrite {}",
-            directory.display()
-        )));
+        return Err(PmError::new(
+            scoop_source::DiagnosticCode::E2020,
+            format!("refusing to overwrite {}", directory.display()),
+        ));
     }
     if let Some(parent) = directory.parent() {
-        std::fs::create_dir_all(parent).map_err(|error| PmError::new(error.to_string()))?;
+        std::fs::create_dir_all(parent).map_err(|error| {
+            PmError::new(scoop_source::DiagnosticCode::E2201, error.to_string())
+        })?;
     }
-    std::fs::create_dir(&directory).map_err(|error| PmError::new(error.to_string()))?;
+    std::fs::create_dir(&directory)
+        .map_err(|error| PmError::new(scoop_source::DiagnosticCode::E2201, error.to_string()))?;
     let manifest = directory.join("Cone.toml");
-    std::fs::write(&manifest, "schema = 1\n\n[workspace]\nmembers = []\n")
-        .map_err(|error| PmError::new(format!("{}: {error}", manifest.display())))?;
-    println!("Created workspace {}", directory.display());
-    Ok(())
+    std::fs::write(&manifest, "schema = 1\n\n[workspace]\nmembers = []\n").map_err(|error| {
+        PmError::new(
+            scoop_source::DiagnosticCode::E2201,
+            format!("{}: {error}", manifest.display()),
+        )
+    })?;
+    print_line(format_args!("Created workspace {}", directory.display()))
 }
 
 fn members(args: LocalMembersArgs) -> PmResult<()> {
-    let cwd = std::env::current_dir().map_err(|error| PmError::new(error.to_string()))?;
+    let cwd = std::env::current_dir()
+        .map_err(|error| PmError::new(scoop_source::DiagnosticCode::E2201, error.to_string()))?;
     let overlays = metadata::read_overlays(args.overlays_stdin)?;
     let args = args.members;
-    let workspace = Workspace::discover_with_overlays(&cwd, args.input.as_deref(), overlays)?;
+    let mut workspace = Workspace::discover_with_overlays(&cwd, args.input.as_deref(), overlays)?;
     let selection = if args.workspace {
         MemberSelection::All
     } else if args.package.is_empty() {
@@ -156,14 +183,17 @@ fn members(args: LocalMembersArgs) -> PmResult<()> {
     } else {
         MemberSelection::Packages(args.package)
     };
-    let selected: Vec<_> = workspace
-        .select(&selection)?
-        .iter()
-        .map(|member| member.manifest.clone())
-        .collect();
+    let selected = workspace.select_roots(
+        &selection,
+        args.subprojects.selection().as_ref(),
+        None,
+        None,
+    )?;
     if args.json {
         let host_path = |path: &std::path::Path| {
-            HostPathCarrier::from_path(path).map_err(|error| PmError::new(error.to_string()))
+            HostPathCarrier::from_path(path).map_err(|error| {
+                PmError::new(scoop_source::DiagnosticCode::ICE2501, error.to_string())
+            })
         };
         let members = workspace
             .members
@@ -175,11 +205,15 @@ fn members(args: LocalMembersArgs) -> PmResult<()> {
                     path: member.relative_path.clone(),
                     directory: host_path(&member.directory)?,
                     manifest: host_path(&member.manifest)?,
-                    selected: selected.contains(&member.manifest),
+                    selected: selected.contains(&DependencyCoordinateKey::from_coordinate(
+                        &member.cone.coordinate,
+                    )),
+                    owner: member.owner.clone(),
+                    subprojects: member.document.subprojects.clone(),
                     sources: member.cone.sources.clone(),
                     test_sources: member.cone.test_sources.clone(),
                     metadata: member.cone.metadata.clone(),
-                    bundle: member.document.bundle.clone(),
+                    tool: member.document.tool.clone(),
                 })
             })
             .collect::<PmResult<Vec<_>>>()?;
@@ -188,23 +222,27 @@ fn members(args: LocalMembersArgs) -> PmResult<()> {
             root: host_path(&workspace.root)?,
             members,
         };
-        println!(
+        print_line(format_args!(
             "{}",
-            serde_json::to_string_pretty(&result)
-                .map_err(|error| PmError::new(error.to_string()))?
-        );
+            serde_json::to_string_pretty(&result).map_err(|error| PmError::new(
+                scoop_source::DiagnosticCode::ICE2501,
+                error.to_string()
+            ))?
+        ))?;
     } else {
         for member in workspace.members.values() {
-            println!(
+            print_line(format_args!(
                 "{} {} ({})",
-                if selected.contains(&member.manifest) {
+                if selected.contains(&DependencyCoordinateKey::from_coordinate(
+                    &member.cone.coordinate
+                )) {
                     "*"
                 } else {
                     " "
                 },
                 member.cone.coordinate,
                 member.relative_path
-            );
+            ))?;
         }
     }
     Ok(())

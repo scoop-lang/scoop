@@ -2,18 +2,21 @@
 
 Windows 的主驱动名为 `sco.exe`，在 PowerShell 中使用 `sco --version`、`sco run main.scoop`、`sco pm` 和 `sco example`。macOS／Linux 仍使用 `scoop`；下文示例中的 `scoop` 在 Windows 上替换为 `sco`。其余程序名不变：`scoopc.exe`、`scoop-link.exe`、`scoop-lsp.exe`、`scoop-pm.exe` 以及 `commands/scoop-example.exe`。Windows 工具包不提供 `scoop.exe` 别名，避免与同名包管理器冲突。
 
-发行按组件分包：每个 release 提供每宿主的 `scoop-<version>-bin-<host>.tar.xz`、全局一份的 `scoop-<version>-sources.tar.xz`，以及每目标的 `scoop-<version>-lib-base-<target>.tar.xz`（非 GUI 系统库与 runtime）和 `scoop-<version>-lib-gui-<target>.tar.xz`（`scoop.window`、`scoop.graphics`、`scoop.ui` 等 GUI 系统库及 Skia 等 native 库）。不开发 GUI 程序时可以只安装 lib-base 包；lib-gui 包须与同目标的 lib-base 包一起安装。各归档直接包含安装根内容，将同一版本的组件归档解压到同一安装根（默认 `~/.scoop`）即为完整安装，再运行 post-install 生成离线 API 文档，最后把 `~/.scoop/bin` 加入 PATH。同一 release 的包按相同版本号成组安装，不跨版本混装；bin 包包含所需 LLVM／LLDB 工具、Python 和动态依赖；完整开发 SDK 不进入运行包。macOS／Linux 可以使用官网安装脚本自动完成：
+默认安装包括本机的 `bin-<host>`、共享的 `tools` 和 `sources`、所选目标的 `lib-base-<target>` 以及适用的 `native-<target>`。宿主包提供原生命令、LLVM、LLDB 与 Python；共享工具包提供 VSIX 和编程 skill。需要 UI 时追加 `lib-gui-<target>`，需要维护源码时用 `component add vendor-base --target T` 或 `component add vendor-gui --target T`。同一版本的组件都解压到同一安装根。
+
+Apple Silicon macOS 可以用 `scoop-install component add ios` 一次安装设备和模拟器的基础库、UI 库与运行时。单独安装某个 iOS target 时只取该目标的归档。macOS 和 Linux 可通过官网引导脚本安装。
 
 ```sh
 curl -fsSL https://scoop-lang.org/install.sh | sh
 ```
 
-脚本默认读取[最新组件索引](https://release.scoop-lang.org/latest.txt)；指定 release 目录可用 `curl -fsSL https://scoop-lang.org/install.sh | sh -s -- --release 2026-11-09`。手动安装时，按索引下载所选平台的组件，或从 [GitHub Releases](https://github.com/scoop-lang/scoop/releases) 的同一 release 下载对应归档，再执行以下命令；将归档文件名替换为实际版本、宿主平台与所选目标：
+安装器默认读取[最新发行指针](https://release.scoop-lang.org/latest.toml)。指定版本时把版本号作为引导脚本的位置参数。手动安装时，按索引下载所选平台的组件，或从 [GitHub Releases](https://github.com/scoop-lang/scoop/releases) 的同一 release 下载对应归档，再执行以下命令；将归档文件名替换为实际版本、宿主平台与所选目标：
 
 ```sh
 mkdir -p "$HOME/.scoop"
 tar -xJf scoop-0.0.0-dev-bin-aarch64-apple-darwin.tar.xz -C "$HOME/.scoop"
 tar -xJf scoop-0.0.0-dev-sources.tar.xz -C "$HOME/.scoop"
+tar -xJf scoop-0.0.0-dev-tools.tar.xz -C "$HOME/.scoop"
 tar -xJf scoop-0.0.0-dev-lib-base-aarch64-apple-darwin.tar.xz -C "$HOME/.scoop"
 tar -xJf scoop-0.0.0-dev-lib-gui-aarch64-apple-darwin.tar.xz -C "$HOME/.scoop"
 sh "$HOME/.scoop/post-install.sh"
@@ -24,12 +27,17 @@ scoop --version
 
 各组件归档内没有额外的版本目录、`.scoop` 或 `sysroot` 层，无需 `--strip-components`。五个命令通过实际执行文件定位相邻资源，也支持正常软链接启动。也可解压到其他安装根；移动整个目录后可以直接继续使用。追加目标时解压对应的 `scoop-<version>-lib-base-<target>.tar.xz`，Windows MinGW 目标还需同目标的 `native-<target>`，需要 GUI 时加上 `lib-gui-<target>`，然后为该目标重跑 post-install。之后追加 lib-gui 包同样重跑 post-install 即可补齐 GUI 库文档。
 
+在 Apple Silicon Mac 上运行 `scoop-install component add ios`，即可为真机 `aarch64-apple-ios` 和模拟器 `aarch64-apple-ios-sim` 安装系统库、UI、主题及 runtime。用 `scoop ios new counter --group dev.example` 创建 Liquid Glass 计数器，打开生成的 `ios/App.xcodeproj` 运行，或用 `scoop ios run --simulator <UDID>` 安装并启动。用 `scoop ios generate` 更新已有工程。真机在项目 xcconfig 中选择开发团队和可用的 Bundle ID 后使用 `--device <UDID>`。
+
+鸿蒙 ARM64 使用 `scoop-install target add aarch64-unknown-linux-ohos` 安装同版本的 `lib-base` 和 `native`；macOS、Linux、Windows 共用目标资源，各自使用本宿主的 LLVM 和 `commands/scoop-hmos`。手动安装需同时解压 `lib-base-aarch64-unknown-linux-ohos` 与 `native-aarch64-unknown-linux-ohos`，然后用 post-install 的 `--target aarch64-unknown-linux-ohos` 生成文档。首批提供 core / std / test 和 runtime，普通原生产物编译不要求另装完整鸿蒙 SDK。完整 HAP 构建还需要本宿主的 Command Line Tools，设置 `SCOOP_HMOS_HOME` 后用 `scoop hmos new hello --group dev.example` 创建 ArkTS / NAPI 外壳与 Scoop 动态库工程；Windows 对应 `sco hmos`。签名、SDK 配置和当前路径限制见[工具说明](https://github.com/scoop-lang/scoop/blob/main/tooling/scoop-hmos/README.md)。
+
 Windows 在 PowerShell 中解压各组件归档并运行 post-install（默认目标为 MSVC UCRT），然后将安装根的 `bin` 加入用户 PATH：
 
 ```powershell
 New-Item -ItemType Directory -Force "$HOME/.scoop"
 tar -xJf scoop-0.0.0-dev-bin-x86_64-pc-windows-gnullvm.tar.xz -C "$HOME/.scoop"
 tar -xJf scoop-0.0.0-dev-sources.tar.xz -C "$HOME/.scoop"
+tar -xJf scoop-0.0.0-dev-tools.tar.xz -C "$HOME/.scoop"
 tar -xJf scoop-0.0.0-dev-lib-base-x86_64-pc-windows-msvc-ucrt.tar.xz -C "$HOME/.scoop"
 tar -xJf scoop-0.0.0-dev-lib-gui-x86_64-pc-windows-msvc-ucrt.tar.xz -C "$HOME/.scoop"
 & "$HOME/.scoop/post-install.ps1"
@@ -49,7 +57,7 @@ post-install 使用 POSIX shell／PowerShell 直接调用随包编译器，只�
 
 安装根的 `VERSION` 随 bin 包提供，第一行为发行版本，随后记录源码 revision 与宿主平台。`scoop --version`、`scoopc --version`、`scoop-link --version`、`scoop-lsp --version`、`scoop-pm --version` 显示同一份发行版本和源码 revision。`share/scoop/toolchain.toml` 列出宿主、默认目标、各目标的有序内置 Cone 清单、native 版本、VSIX 和编程 skill 路径；`share/scoop/install/targets.list` 列出本 release 为该 host 提供的目标（默认目标在首行），`<target>.list` 与 `<target>.gui.list` 分别保存该目标非 GUI 与 GUI Cone 的顺序，供 post-install 读取。普通命令不把它作为启动验证清单。
 
-Darwin/AArch64 包要求声明版本的 macOS、Xcode 或 Command Line Tools、Apple Clang、macOS SDK 和系统 linker。Linux/GNU amd64 包默认使用 bin 组件中的 Clang／clang++，支持显式 `--cc`／`--cxx` 覆盖；仍要求声明版本的 glibc、GNU ld、GCC runtime、GNU C++ 标准库与系统开发文件。Linux GUI（`lib-gui-x86_64-unknown-linux-gnu` 包）另需 GTK 4.18 或更新版本、libadwaita 1.4 或更新版本及其运行库；只安装 lib-base 包时无需 GTK。musl 目标没有 GUI Cone，只发行 lib-base 包。生成 musl 程序还需要 musl-gcc 与匹配的 musl 开发文件。GNU 宿主工具不承诺在纯 musl 系统运行；musl C++ 不在当前范围。
+Darwin/AArch64 包要求声明版本的 macOS、Xcode 或 Command Line Tools、Apple Clang、macOS SDK 和系统 linker。Linux/GNU 的 amd64 和 ARM64 宿主包默认使用 bin 组件中的 Clang／clang++，可用 `--cc`／`--cxx` 覆盖。GNU 目标需要声明版本的 glibc、GCC runtime、GNU C++ 标准库与系统开发文件。amd64 通过 driver 调用系统 GNU ld，ARM64 的 GNU 和 musl 目标调用 bin 组件内的配套 LLD。Linux GUI（按机器安装 `lib-gui-x86_64-unknown-linux-gnu` 或 `lib-gui-aarch64-unknown-linux-gnu`）另需 GTK 4.18 或更新版本、libadwaita 1.4 或更新版本及其运行库；只安装 lib-base 包时无需 GTK。musl 目标没有 GUI Cone，只发行 lib-base 包。生成 musl 程序还需要 musl-gcc 与匹配的 musl 开发文件。GNU 宿主工具不承诺在纯 musl 系统运行；musl C++ 不在当前范围。
 
 Windows x64 发行的最低版本以 `toolchain.toml` 为准：bin 组件包包含宿主 Clang／LLD／RC 工具，三个 Windows target 各自的 lib-base／lib-gui 组件包包含该目标的预编译系统库、native 库与 runtime，两个 MinGW 目标分别另有 native-<target> 包，保存该 CRT 的配置头与机器库；公共 MinGW／libc++ 头随 bin 提供一次。默认 MSVC UCRT 目标需要本机 C++ Build Tools 和 Windows SDK，或显式 `--native-sysroot` 所指的 `msvc.toml`；不要求完整 Visual Studio IDE。两个 MinGW 目标同时解压对应的 lib-base 和 native 组件包后使用随包资源，例如 `sco run --target x86_64-w64-windows-llvm-mingw-ucrt main.scoop`。应用开发不需要维护构建使用的 Rust、CMake、Perl 或 MSYS。native MSVC C++ 应用按实际依赖部署 VCRuntime／MSVC STL DLL。
 
@@ -101,10 +109,19 @@ scoop fmt my-cone
 scoop fmt my-cone --check
 scoop check my-cone
 scoop check my-cone --tests
-scoop build my-cone --target x86_64-unknown-linux-musl
 ```
 
-最后一条命令用于 GNU 宿主包，并要求 musl 开发环境。非 core 库仍须在 `Cone.toml` 声明普通依赖；包中存在某个库不会自动导入它。默认 `sources` 组件保留内置 Cone、胶水、头与资源，支持 LSP 导航；按需的 `vendor` 组件保存上游源码和构建补丁，普通应用无需下载。显式 source／artifact 依赖和 `--sysroot` 可选用另一组兼容资源；`--runtime-root` 明确请求从另行提供的 runtime 源码构建。
+在 x86_64 或 ARM64 的 Linux GNU 宿主上，安装同架构的 musl 目标资源并准备 musl C 开发环境后，可以选择链接模式。
+
+```sh
+musl_target="$(uname -m)-unknown-linux-musl"
+scoop build my-cone --release --target "$musl_target"
+scoop build my-cone --release --target "$musl_target" --link-mode dynamic
+```
+
+第一条构建命令生成静态可执行文件。第二条生成动态 PIE，运行机器需要同架构的 musl 加载器及程序依赖的动态库。ARM64 的加载器路径为 `/lib/ld-musl-aarch64.so.1`。
+
+非 core 库仍须在 `Cone.toml` 声明普通依赖；包中存在某个库不会自动导入它。默认 `sources` 组件保留内置 Cone、胶水、头与资源，支持 LSP 导航；按需的 `vendor` 组件保存上游源码和构建补丁，普通应用无需下载。显式 source／artifact 依赖和 `--sysroot` 可选用另一组兼容资源；`--runtime-root` 明确请求从另行提供的 runtime 源码构建。
 
 `scoop fmt` 默认格式化当前 Cone 的生产、测试及各平台声明的源码，也接受多个 Cone 或显式 `.scoop` 文件。默认写回变化文件；`--check` 只检查格式，有差异时退出 1，可用于 CI。语法错误文件保留原文，其他已选文件继续处理。
 
@@ -127,7 +144,7 @@ post-install 同时生成所选目标的文档。用浏览器打开安装根的 
 
 `scoop.regex` 提供 PCRE2 原生模式语法，使用独立的 PCRE2-8 C 静态库。各发行目标的 archive、头文件与许可已随包提供，应用无需另行安装 PCRE2 或 Rust。查询、替换、分割、Unicode 标量索引和 close/use 的说明见 `src/scoop.regex/README.md`。
 
-Darwin 默认最低版本由发行配置确定；`MACOSX_DEPLOYMENT_TARGET` 可显式选择兼容的部署版本。默认 runtime 的最低要求不能高于所选版本。较老系统的支持必须另经实际验证，不能通过降低此变量得到保证。
+发行清单在宿主组件的 `requirements.minimum_os` 记录工具需要的 macOS 27.0.1，在目标组件的同一字段记录 macOS 15.0 或 iOS 17.0。目标库按各自的基线构建。应用可用 `--macos-deployment-target` 或 `--ios-deployment-target` 指定更高的版本。未指定选项时，按 `MACOSX_DEPLOYMENT_TARGET` 或 `IPHONEOS_DEPLOYMENT_TARGET`、目标基线的顺序选择。每个 `.slib`、runtime 和所需原生库的最低版本都必须与应用兼容。
 
 官网脚本升级时下载新版组件包并替换工具、系统源码、native 库、runtime 和文档目录，重新执行 post-install；保留 `packages` 下载缓存、`build` 工作结果和用户添加的外部命令。其他目标需要解压对应的新版 lib 组件包。手动升级可先备份旧安装，再将新版组件包解压到新目录并执行 post-install，避免旧 `.slib` 残留；无需删除整个用户缓存。第三方许可见 `../licenses/README.md`；Scoop 自身的许可状态也列在该文件中，应以维护者确定的项目许可为准。
 

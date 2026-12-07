@@ -13,24 +13,31 @@ public class WebSocketDeflate public constructor(
      * Whether the client must reset compression history between messages.
      */
     public val clientNoContextTakeover: Boolean = false,
-    serverMaxWindowBits: Int? = None, clientMaxWindowBits: Int? = None
+    serverMaxWindowBits: Int? = None,
+    clientMaxWindowBits: Int? = None
 ) {
     /**
      * The optional advertised maximum server window size in bits.
+     *
+     * @throws IllegalArgumentException If a supplied window size is outside 8..15.
      */
     public val serverMaxWindowBits: Int? = checkedWebSocketWindow(serverMaxWindowBits)
     /**
      * The client window parameter, retaining omitted or valueless offer forms where applicable.
+     *
+     * @throws IllegalArgumentException If a supplied window size is outside 8..15.
      */
     public val clientMaxWindowBits: Int? = checkedWebSocketWindow(clientMaxWindowBits)
     /**
      * Serializes these parameters as a permessage-deflate extension.
      */
-    public fun toExtension(): WebSocketExtension = webSocketDeflateExtension(serverNoContextTakeover,
+    public fun toExtension(): WebSocketExtension = webSocketDeflateExtension(
+        serverNoContextTakeover,
         clientNoContextTakeover, serverMaxWindowBits, when (clientMaxWindowBits) {
             case Some(val bits) -> WebSocketWindowBits.Limit(bits)
             case None -> WebSocketWindowBits.Absent
-        })
+        }
+    )
 
     /**
      * Parsing of permessage-deflate extension parameters.
@@ -47,7 +54,12 @@ public class WebSocketDeflate public constructor(
                 case Absent -> None
                 case Any -> webSocketDeflateError("response window bits require a value")
             }
-            return WebSocketDeflate(data.serverNoContextTakeover, data.clientNoContextTakeover, data.serverMaxWindowBits, client)
+            return WebSocketDeflate(
+                data.serverNoContextTakeover,
+                data.clientNoContextTakeover,
+                data.serverMaxWindowBits,
+                client
+            )
         }
     }
 }
@@ -60,10 +72,10 @@ public class WebSocketDeflateNegotiation internal constructor(
      * The offer that accepted the negotiated response.
      */
     public val offer: WebSocketDeflateOffer,
-        /**
+    /**
          * The selected response parameters.
          */
-        public val response: WebSocketDeflate
+    public val response: WebSocketDeflate
 ) {
     /**
      * Whether the server must reset compression history between messages.
@@ -72,7 +84,8 @@ public class WebSocketDeflateNegotiation internal constructor(
     /**
      * Whether the client must reset compression history between messages.
      */
-    public val clientNoContextTakeover: Boolean get() = response.clientNoContextTakeover || offer.clientNoContextTakeover
+    public val clientNoContextTakeover: Boolean
+        get() = response.clientNoContextTakeover || offer.clientNoContextTakeover
     /**
      * The effective server compression window size, defaulting to 15 bits.
      */
@@ -80,24 +93,32 @@ public class WebSocketDeflateNegotiation internal constructor(
     /**
      * The effective client compression window size after combining offer and response.
      */
-    public val clientWindowBits: Int get() = response.clientMaxWindowBits ?: when (offer.clientMaxWindowBits) {
-        case Limit(val bits) -> bits
-        case Absent -> 15
-        case Any -> 15
-    }
+    public val clientWindowBits: Int
+        get() = response.clientMaxWindowBits ?:
+            when (offer.clientMaxWindowBits) {
+                case Limit(val bits) -> bits
+                case Absent -> 15
+                case Any -> 15
+            }
 }
 
-internal fun webSocketDeflateExtension(serverNoContext: Boolean, clientNoContext: Boolean,
-    serverWindow: Int?, clientWindow: WebSocketWindowBits): WebSocketExtension {
+internal fun webSocketDeflateExtension(
+    serverNoContext: Boolean,
+    clientNoContext: Boolean,
+    serverWindow: Int?,
+    clientWindow: WebSocketWindowBits
+): WebSocketExtension {
     val result = ArrayList<WebSocketExtensionParameter>()
     if (serverNoContext) result.add(WebSocketExtensionParameter("server_no_context_takeover"))
     if (clientNoContext) result.add(WebSocketExtensionParameter("client_no_context_takeover"))
     when (serverWindow) {
-        case Some(val bits) -> result.add(WebSocketExtensionParameter("server_max_window_bits", Some(bits.toString())))
+        case Some(val bits) ->
+            result.add(WebSocketExtensionParameter("server_max_window_bits", Some(bits.toString())))
         case None -> {}
     }
     when (clientWindow) {
-        case Limit(val bits) -> result.add(WebSocketExtensionParameter("client_max_window_bits", Some(bits.toString())))
+        case Limit(val bits) ->
+            result.add(WebSocketExtensionParameter("client_max_window_bits", Some(bits.toString())))
         case Any -> result.add(WebSocketExtensionParameter("client_max_window_bits"))
         case Absent -> {}
     }

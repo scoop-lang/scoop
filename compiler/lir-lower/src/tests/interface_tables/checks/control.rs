@@ -46,6 +46,7 @@ fn a_merge_reuses_only_a_guard_shared_by_every_reachable_predecessor() {
                 unwind: None,
             });
             body.blocks[success].terminator = mir::Terminator::Branch {
+                weights: None,
                 cond: mir::Expr::bool(true),
                 then_block: merge,
                 else_block: other,

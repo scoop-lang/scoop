@@ -35,6 +35,7 @@ fn interface(
 fn getter(expression: Expr) -> ast::AccessorSyntax {
     ast::AccessorSyntax {
         getter: Some(ast::GetterDecl {
+            inline_hint: false,
             annotations: Vec::new(),
             body: ast::AccessorBodySyntax::Expr(Box::new(expression)),
             span: sp(),
@@ -47,6 +48,7 @@ fn read_write_accessors(getter_expression: Expr) -> ast::AccessorSyntax {
     ast::AccessorSyntax {
         getter: getter(getter_expression).getter,
         setter: Some(ast::SetterDecl {
+            inline_hint: false,
             annotations: Vec::new(),
             visibility: ast::SetterVisibilitySyntax::Inherited,
             parameter: ast::SetterParameterSyntax::Default { span: sp() },
@@ -63,6 +65,7 @@ fn property(
     body: ast::PropertyBodySyntax,
 ) -> ast::PropertyDecl {
     ast::PropertyDecl {
+        inline_hint: false,
         context_parameters: Vec::new(),
         annotations: Vec::new(),
         visibility: ast::VisibilitySyntax::Omitted,

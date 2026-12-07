@@ -15,6 +15,7 @@ use crate::{
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DecodedExportGenericCallableBodyV1 {
+    inline_hint: bool,
     owner: DecodedDefaultCallableDeclarationV1,
     locals: DecodedCanonicalTemplateLocalTableV1,
     parameters: Vec<u32>,
@@ -106,6 +107,7 @@ impl DecodedExportGenericCallableBodyV1 {
                         .map_err(|source| Error::ContextParameter { index, source })
                 })
                 .collect::<Result<_, _>>()?,
+            self.inline_hint,
         )
         .map_err(Error::Record)
     }
@@ -113,7 +115,7 @@ impl DecodedExportGenericCallableBodyV1 {
 
 impl WireEncode for DecodedExportGenericCallableBodyV1 {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        encoder.map(11)?;
+        encoder.map(12)?;
         encoder.field(1)?;
         self.owner.encode(encoder)?;
         encoder.field(2)?;
@@ -144,13 +146,14 @@ impl WireEncode for DecodedExportGenericCallableBodyV1 {
         for parameter in &self.context_parameters {
             parameter.encode(encoder)?;
         }
-        Ok(())
+        encoder.field(12)?;
+        crate::CanonicalBooleanV1::from(self.inline_hint).encode(encoder)
     }
 }
 
 impl WireDecode for DecodedExportGenericCallableBodyV1 {
     fn decode(decoder: &mut Decoder<'_>) -> Result<Self, WireError> {
-        decoder.expect_map(11)?;
+        decoder.expect_map(12)?;
         Ok(Self {
             owner: decoder.field(1, DecodedDefaultCallableDeclarationV1::decode)?,
             locals: decoder.field(2, DecodedCanonicalTemplateLocalTableV1::decode)?,
@@ -173,6 +176,9 @@ impl WireDecode for DecodedExportGenericCallableBodyV1 {
                     crate::DecodedSourceParameterShapeV1::decode(decoder)
                 })
             })?,
+            inline_hint: decoder
+                .field(12, crate::CanonicalBooleanV1::decode)?
+                .value(),
         })
     }
 }

@@ -1,12 +1,13 @@
 //! Missing inspect requirements become ordinary, lazy member readers.
 
-use super::coding::{CodingContext, CodingDirection};
+use super::coding::CodingContext;
 use super::interfaces::InterfaceMemberInstance;
 use super::*;
 use crate::CoreLoweringAuthority;
 use ast::Span;
 
 mod classes;
+mod constructors;
 mod declarations;
 mod expressions;
 mod records;
@@ -45,7 +46,11 @@ impl Lowerer {
                     Err(error) => {
                         let function = self.derived_inspection_methods[0].0;
                         self.current_file = self.function_files[&function];
-                        self.error(self.functions[function].span, error);
+                        self.error(
+                            scoop_source::DiagnosticCode::E1310,
+                            self.functions[function].span,
+                            error,
+                        );
                         return;
                     }
                 };
@@ -58,7 +63,7 @@ impl Lowerer {
                 owner: self.function_owner[&function],
                 target: self.signatures[&function].params[0].ty,
                 interface,
-                direction: CodingDirection::Inspect(factory),
+                factory,
             };
             let span = self.functions[function].span;
             let body = self.lower_synthesized_body(function, |state| {
@@ -69,7 +74,7 @@ impl Lowerer {
                 if let Some(value) = state.inspect_target(context, context.target, value, span, &mut statements) {
                     statements.push(hir::Statement { kind: hir::StatementKind::Return { value }, span });
                 } else if state.diagnostics.len() == before {
-                    state.error(span, "automatic inspect could not resolve the required core view or field access".into());
+                    state.error(scoop_source::DiagnosticCode::E1310, span, "automatic inspect could not resolve the required core view or field access".into());
                 }
                 statements
             });
@@ -120,7 +125,7 @@ impl Lowerer {
                 Type::Enum(application) => state.inspect_enum(context, application, value, reference, span, &mut statements),
                 Type::Tuple(elements) => state.inspect_tuple(context, &elements, value, span, &mut statements),
                 _ => {
-                    state.error(span, format!("automatic inspect requires a struct, enum, tuple, or final class without a class base; target {} requires an explicit implementation", state.type_name(target)));
+                    state.error(scoop_source::DiagnosticCode::E1310, span, format!("automatic inspect requires a struct, enum, tuple, or final class without a class base; target {} requires an explicit implementation", state.type_name(target)));
                     None
                 }
             }?;

@@ -44,7 +44,7 @@ fn windows_c_discovery_uses_selected_headers_and_transports_real_commands() {
         let record = InvocationRecord::from_invocation(&invocation).unwrap();
         let record: InvocationRecord =
             serde_json::from_slice(&serde_json::to_vec(&record).unwrap()).unwrap();
-        let restored = record.into_invocation(target).unwrap();
+        let restored = record.into_invocation(target, None).unwrap();
         assert_eq!(restored, invocation);
         let source = directory.path().join("输入 source.c");
         let object = directory.path().join("输出 object.obj");
@@ -60,8 +60,18 @@ fn windows_c_discovery_uses_selected_headers_and_transports_real_commands() {
         let file = object::File::parse(bytes.as_slice()).unwrap();
         assert_eq!(file.format(), object::BinaryFormat::Coff);
         assert_eq!(u32::from_le_bytes(bytes[4..8].try_into().unwrap()), 0);
-        for section in [".pdata", ".xdata"] {
-            assert!(file.section_by_name(section).unwrap().size() > 0);
+        for name in [".pdata", ".xdata"] {
+            let prefix = format!("{name}$");
+            assert!(
+                file.sections().any(|section| {
+                    section.size() > 0
+                        && section
+                            .name()
+                            .is_ok_and(|actual| actual == name || actual.starts_with(&prefix))
+                }),
+                "{}: missing nonempty {name} section",
+                target.contract().canonical_triple()
+            );
         }
         assert!(
             file.symbols()

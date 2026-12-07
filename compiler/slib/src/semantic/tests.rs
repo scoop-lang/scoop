@@ -11,6 +11,7 @@ fn compatibility() -> CompatibilityRecord {
     CompatibilityRecord::new(
         scoop_target_data::DARWIN_AARCH64_LLVM_22_1,
         crate::ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        crate::test_macos_minimum(),
     )
     .unwrap()
 }
@@ -78,9 +79,9 @@ fn semantic_layer_fingerprints_have_fixed_vectors() {
             fingerprints.lir().to_string()
         ],
         [
-            "73b16c51a38037f3800aab3a5af638b8c61d141193d9d32019ae2c27f533799a",
-            "404ff448d0b9829c2800775729a8cf76073e7c7c85287612a3f1a1397dd83342",
-            "c10b51b6ab171feb83499f63a58842b873da14b476040e63e2f6de093c0a5b8c",
+            "57226210fd9aadd6cda7d694cbc8098c62a0d26cf16c3491080149578ad8dca4",
+            "982675781bb18d95b332a8ca6b7df6fb4a475843626062790a0750facf7fae9a",
+            "40ee53ce68922363e1006a5b6b8d13cbda34abb1b5044125058a7b6b89020344",
         ]
     );
 }

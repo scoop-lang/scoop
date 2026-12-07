@@ -1,0 +1,181 @@
+package scoop.http
+
+internal fun Http2State.receiveControl(head: Http2WireHead) {
+    when (head.type) {
+        case 2 -> {
+            if (input.size != 5L) {
+                when (streams[head.streamId]) {
+                    case Some(val stream) -> streamError(stream, 6U)
+                    case None ->
+                        controls.addLast(Http2Control(3, 0, head.streamId, http2UIntBytes(6U)))
+                }
+                return
+            }
+            if ((http2ReadUInt(input, 0L) and 2147483647U).toInt() == head.streamId)
+                when (streams[head.streamId]) {
+                    case Some(val stream) -> streamError(stream, 1U);
+                    case None -> {}
+                }
+        }
+
+        case 3 ->
+            when (streams[head.streamId]) {
+                case Some(val stream) -> closeStream(stream, http2ReadUInt(input, 0L))
+                case None ->
+                    if (idleStream(head.streamId))
+                        connectionError(1U, "HTTP/2 RST_STREAM on an idle stream")
+            }
+
+        case 4 -> {
+            if ((head.flags and 1) != 0) {
+                if (!localSettingsPending) {
+                    connectionError(1U, "unexpected HTTP/2 SETTINGS ACK");
+                    return
+                }
+                localSettingsPending = false
+                applyLocalSettings()
+                events.addLast(Http2Event.Settings([], true))
+            } else
+                applySettings(input.snapshot(), true)
+        }
+
+        case 6 ->
+            if ((head.flags and 1) == 0) controls.addLast(Http2Control(6, 1, 0, input.snapshot()))
+
+        case 7 -> {
+            val last = (http2ReadUInt(input, 0L) and 2147483647U).toInt()
+            if (last > remoteLastStream) {
+                connectionError(1U, "HTTP/2 GOAWAY increased last stream ID");
+                return
+            }
+            remoteGoAway = true;
+            remoteLastStream = last
+            events
+                .addLast(
+                    Http2Event.GoAway(last, http2ReadUInt(input, 4L), input.snapshot(8L), false)
+                )
+            if (role == HttpRole.Client) {
+                val rejected = ArrayList<Http2StreamState>()
+                for (stream in streams.values)
+                    if (!stream.opened || stream.id > last) rejected.add(stream)
+                for (stream in rejected)
+                    closeStream(stream, 7U)
+                waiting.clear()
+            }
+        }
+
+        case 8 -> {
+            val increment = (http2ReadUInt(input, 0L) and 2147483647U).toLong()
+            if (head.streamId == 0) {
+                if (increment == 0L)
+                    connectionError(1U, "zero HTTP/2 connection window increment")
+                else if (increment > 2147483647L - sendWindow.credit)
+                    connectionError(3U, "HTTP/2 connection window overflow")
+                else {
+                    sendWindow = sendWindow.{credit: sendWindow.credit + increment}
+                    for (stream in streams.values)
+                        enqueue(stream)
+                }
+            } else
+                when (streams[head.streamId]) {
+                    case Some(val stream) -> {
+                        if (!stream.closed) {
+                            if (increment == 0L)
+                                streamError(stream, 1U)
+                            else if (increment > 2147483647L - stream.sendWindow.credit)
+                                streamError(stream, 3U)
+                            else {
+                                stream.sendWindow = stream
+                                    .sendWindow.{credit: stream.sendWindow.credit + increment};
+                                enqueue(stream)
+                            }
+                        }
+                    }
+
+                    case None ->
+                        if (idleStream(head.streamId))
+                            connectionError(1U, "HTTP/2 WINDOW_UPDATE on an idle stream")
+                }
+        }
+
+        else -> {}
+    }
+}
+
+internal fun Http2State.applyLocalSettings() {
+    val next = settings.initialWindowSize.toLong()
+    val difference = next - receiveInitialWindow
+    val threshold = if (next < 2L) 1L else next / 2L
+    if (difference != 0L) {
+        for (stream in streams.values)
+            if (!stream.closed) {
+                val window = stream.receiveWindow
+                val credit = window.credit + difference
+                if (window.reclaimed > 0L && (window.reclaimed >= threshold || credit <= 0L)) {
+                    controls
+                        .addLast(
+                            Http2Control(8, 0, stream.id, http2UIntBytes(window.reclaimed.toUInt()))
+                        )
+                    stream.receiveWindow = Http2Window(credit + window.reclaimed)
+                } else
+                    stream.receiveWindow = window.{credit: credit}
+            }
+    }
+    receiveInitialWindow = next
+    decoder.setMaximum(settings.headerTableSize)
+}
+
+private fun Http2State.idleStream(id: Int): Boolean = if (role == HttpRole.Server)
+    id > lastPeerStream
+else
+    id >= nextStreamId
+
+internal fun Http2State.applySettings(bytes: Array<Byte>, acknowledge: Boolean) {
+    if (bytes.size % 6L != 0L) operation("invalid HTTP/2 SETTINGS payload")
+    val values = http2EventSettings(bytes)
+    for (setting in values) {
+        val value = setting.value.toLong()
+        when (setting.id.toInt()) {
+            case 1 -> encoder.resize(setting.value)
+            case 2 ->
+                if (role != HttpRole.Server || setting.value > 1U) {
+                    connectionError(1U, "invalid HTTP/2 ENABLE_PUSH");
+                    return
+                }
+            case 3 -> peerConcurrentStreams = value
+
+            case 4 -> {
+                if (value > 2147483647L) {
+                    connectionError(3U, "invalid HTTP/2 initial window");
+                    return
+                }
+                val difference = value - peerInitialWindow
+                for (stream in streams.values) {
+                    if (stream.closed) continue
+                    val next = stream.sendWindow.credit + difference
+                    if (next > 2147483647L || next < -2147483647L) {
+                        connectionError(3U, "HTTP/2 stream window overflow after SETTINGS");
+                        return
+                    }
+                    stream.sendWindow = stream.sendWindow.{credit: next};
+                    enqueue(stream)
+                }
+                peerInitialWindow = value
+            }
+
+            case 5 -> {
+                if (value < 16384L || value > 16777215L) {
+                    connectionError(1U, "invalid HTTP/2 maximum frame size");
+                    return
+                }
+                peerFrameSize = value
+            }
+
+            else -> {}
+        }
+    }
+    if (acknowledge) {
+        events.addLast(Http2Event.Settings(values, false))
+        controls.addLast(Http2Control(4, 1, 0, []))
+    }
+}

@@ -11,10 +11,9 @@ use crate::link_object::{
     compute_strong_safepoint_fingerprints_v1, compute_strong_static_storage_fingerprints_v1,
     compute_strong_static_storage_shape_fingerprints_v1, compute_strong_type_fingerprints_v1,
 };
-use scoop_wire::sha256;
 
 #[test]
-fn preserves_original_object_bytes_and_reuses_their_content_digest() {
+fn registration_fingerprints_outlive_the_original_object_buffers() {
     let fixture = Fixture::new(Corruption::None);
     let objects = [ScoopLirObjectCandidateV1::new(
         fixture.member,
@@ -23,33 +22,40 @@ fn preserves_original_object_bytes_and_reuses_their_content_digest() {
     let (safepoints, callables, types, immortal_objects, static_storages, initializations) =
         verified_fingerprints(&fixture, &objects);
 
-    let collected = collect_registration_objects_v1(
+    let collected = RegistrationObjectSetV1::new(
         safepoints,
         callables,
         types,
         immortal_objects,
         static_storages,
         initializations,
-        &objects,
-    )
-    .unwrap();
+    );
 
     assert_eq!(
         collected.producer(),
         scoop_identity::ConeIdentity::SINGLE_FILE
     );
-    assert_eq!(collected.objects().len(), 1);
-    let final_object = &collected.objects()[0];
-    assert_eq!(final_object.member(), fixture.member);
+    let member = fixture.member;
+    let byte_length = fixture.object_bytes.len() as u64;
+    let fingerprints = collected.callables().fingerprints().to_vec();
+    assert!(!fingerprints.is_empty());
+    drop(fixture);
+    let builtins = collected
+        .callables()
+        .body_objects()
+        .registrations()
+        .builtins();
     assert_eq!(
-        final_object
-            .envelope()
+        builtins
+            .member(member)
+            .unwrap()
+            .definitions()
             .sections()
             .envelope()
-            .content_digest(),
-        sha256(final_object.bytes())
+            .byte_length(),
+        byte_length
     );
-    assert_eq!(final_object.bytes(), fixture.object_bytes);
+    assert_eq!(collected.callables().fingerprints(), fingerprints);
 }
 
 fn verified_fingerprints(

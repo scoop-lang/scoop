@@ -16,7 +16,7 @@ pub fn darwin_c_bridge_profile(
     compiler: AppleClangCompilerIdentityV1,
 ) -> Result<CBridgeToolchainProfileV1, CBridgeToolchainBuildError> {
     if !crate::definition(target.id()).is_some_and(|definition| {
-        definition.selection.target() == target && definition.os == crate::TargetOs::Darwin
+        definition.selection.target() == target && definition.apple_platform().is_some()
     }) {
         return Err(CBridgeToolchainBuildError::Platform(
             CBridgePlatformError::ExpectedDarwin,
@@ -57,10 +57,11 @@ pub fn linux_c_bridge_profile(
         (TargetArchitecture::X86_64, LinuxCCompilerIdentityV1::Clang(_)) => {
             CanonicalCBridgeFlagContractV1::LinuxClangX86_64
         }
-        (TargetArchitecture::Aarch64, _) => {
-            return Err(CBridgeToolchainBuildError::Platform(
-                CBridgePlatformError::UnsupportedLinuxMachine,
-            ));
+        (TargetArchitecture::Aarch64, LinuxCCompilerIdentityV1::Gcc(_)) => {
+            CanonicalCBridgeFlagContractV1::LinuxGccAarch64
+        }
+        (TargetArchitecture::Aarch64, LinuxCCompilerIdentityV1::Clang(_)) => {
+            CanonicalCBridgeFlagContractV1::LinuxClangAarch64
         }
     };
     let contract = CBridgeToolchainContractV1::new(
@@ -70,6 +71,30 @@ pub fn linux_c_bridge_profile(
     )
     .map_err(CBridgeToolchainBuildError::Hash)?;
     CBridgeToolchainProfileV1::new(id, contract).map_err(CBridgeToolchainBuildError::Hash)
+}
+
+pub fn hmos_c_bridge_profile(
+    target: LirTargetProfile,
+    compiler: ClangCompilerIdentityV1,
+) -> Result<CBridgeToolchainProfileV1, CBridgeToolchainBuildError> {
+    if !crate::definition(target.id()).is_some_and(|definition| {
+        definition.selection.target() == target && definition.os == crate::TargetOs::Hmos
+    }) {
+        return Err(CBridgeToolchainBuildError::Platform(
+            CBridgePlatformError::ExpectedHmos,
+        ));
+    }
+    let contract = CBridgeToolchainContractV1::new(
+        target,
+        CBridgePlatformContractV1::Hmos { compiler },
+        CanonicalCBridgeFlagContractV1::HmosClangAarch64,
+    )
+    .map_err(CBridgeToolchainBuildError::Hash)?;
+    CBridgeToolchainProfileV1::new(
+        c_bridge_toolchain_id(target.id()).expect("registered HMOS C producer"),
+        contract,
+    )
+    .map_err(CBridgeToolchainBuildError::Hash)
 }
 
 pub fn c_bridge_toolchain_id(target: TargetProfileId) -> Option<CBridgeToolchainProfileId> {

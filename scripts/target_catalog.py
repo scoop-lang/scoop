@@ -13,19 +13,51 @@ HOSTS = _catalog["hosts"]
 TARGET_FACTS = {
     name: {key: target[key] for key in ("os", "arch", "env")} for name, target in TARGETS.items()
 }
-SYSTEMS = {"darwin": "Darwin", "linux": "Linux", "windows": "Windows"}
-DEFAULT_CC = {
-    "Darwin": "clang",
-    "LinuxGnu": "gcc",
-    "LinuxMusl": "musl-gcc",
-    "MicrosoftUcrt": "clang-cl",
-    "LlvmMingwMsvcrt": "clang",
-    "LlvmMingwUcrt": "clang",
+_NATIVE_RECIPE_TOOLS = {
+    "Darwin": ("Darwin", "clang"),
+    "LinuxGnu": ("Linux", "gcc"),
+    "LinuxMusl": ("Linux", "musl-gcc"),
+    "MicrosoftUcrt": ("Windows", "clang-cl"),
+    "LlvmMingwMsvcrt": ("Windows", "clang"),
+    "LlvmMingwUcrt": ("Windows", "clang"),
 }
+# The vendored library recipes cover the desktop distribution targets.
+_DISTRIBUTION_TARGETS = {target for host in HOSTS for target in host["distribution_targets"]}
 NATIVE_TARGETS = {
-    name: (SYSTEMS[target["os"]], DEFAULT_CC[target["native_environment"]])
+    name: _NATIVE_RECIPE_TOOLS[target["native_environment"]]
     for name, target in TARGETS.items()
+    if name in _DISTRIBUTION_TARGETS
+    and target["os"] != "ios"
+    and target["native_environment"] in _NATIVE_RECIPE_TOOLS
 }
+PROFILING_TARGETS = tuple(
+    target
+    for target in NATIVE_TARGETS
+    if TARGETS[target]["os"] in ("darwin", "windows") or TARGETS[target]["arch"] == "x86_64"
+)
+IOS_TARGETS = tuple(name for name, target in TARGETS.items() if target["os"] == "ios")
+IOS_NATIVE_TARGETS = dict.fromkeys(IOS_TARGETS, ("Darwin", "/usr/bin/clang"))
+HMOS_TARGET = "aarch64-unknown-linux-ohos"
+HMOS_PRODUCER = "aarch64-apple-darwin"
+HMOS_NATIVE_TARGETS = {HMOS_TARGET: (None, "clang")}
+
+
+def produced_targets(host):
+    """HMOS components are built once; every host advertises the shared target."""
+    return [
+        target
+        for target in host_definition(host)["distribution_targets"]
+        if target != HMOS_TARGET or host == HMOS_PRODUCER
+    ]
+
+
+def ios_sdk(target):
+    return "iphonesimulator" if TARGETS[target]["env"] == "simulator" else "iphoneos"
+
+
+LINUX_GNU_TARGETS = tuple(
+    name for name, target in TARGETS.items() if target["native_environment"] == "LinuxGnu"
+)
 WINDOWS_TARGETS = tuple(name for name, target in TARGETS.items() if target["os"] == "windows")
 _LLVM_COMPONENT_BY_ARCH = {"aarch64": "AArch64", "x86_64": "X86"}
 _LLVM_MINGW_RESOURCE_TRIPLE_BY_ARCH = {"x86_64": "x86_64-w64-mingw32"}
@@ -55,6 +87,14 @@ def llvm_mingw_resource_triple(architecture):
         raise ValueError(
             f"no LLVM-MinGW resource triple for target architecture {architecture!r}"
         ) from error
+
+
+def linux_compiler_builtins(target):
+    """Select the packaged compiler support archive when the libc needs it."""
+    definition = TARGETS[target]
+    if definition["arch"] == "aarch64" and definition["native_environment"] == "LinuxMusl":
+        return "libclang_rt.builtins-aarch64.a"
+    return None
 
 
 def native_configuration(target):

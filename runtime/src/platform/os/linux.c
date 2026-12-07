@@ -10,6 +10,7 @@
 
 #include "../platform.h"
 #include "posix_mapping.h"
+#include "linux_cpu_topology.h"
 
 #if !defined(__linux__)
 #error "the Linux OS component requires Linux"
@@ -45,16 +46,23 @@ static size_t linux_page_size(void) {
     return size > 0 ? (size_t)size : 0;
 }
 
-static size_t linux_processor_count(void) {
-    cpu_set_t allowed;
-    if (sched_getaffinity(0, sizeof allowed, &allowed) == 0) {
-        int count = CPU_COUNT(&allowed);
-        if (count > 0) {
-            return (size_t)count;
+static size_t linux_physical_processor_count(size_t limit) {
+    for (size_t bytes = sizeof(cpu_set_t); bytes <= SIZE_MAX / (2 * CHAR_BIT); bytes *= 2) {
+        cpu_set_t *allowed = calloc(1, bytes);
+        if (!allowed) break;
+        if (sched_getaffinity(0, bytes, allowed) == 0) {
+            size_t cores = count_linux_cores("/sys/devices/system/cpu", allowed, bytes, limit);
+            free(allowed);
+            if (cores) return cores;
+            break;
         }
+        int error = errno;
+        free(allowed);
+        if (error != EINVAL) break;
     }
-    long count = sysconf(_SC_NPROCESSORS_ONLN);
-    return count > 0 ? (size_t)count : 1;
+    long online = sysconf(_SC_NPROCESSORS_ONLN);
+    size_t count = online > 0 ? (size_t)online : 1;
+    return count < limit ? count : limit;
 }
 
 static bool linux_reserve_read_write(size_t size, size_t alignment, void **mapping,
@@ -117,7 +125,7 @@ const ScoopThreadVmOps scoop_linux_thread_vm_ops = {
     .stack_bounds = linux_stack_bounds,
     .reserve_read_write = linux_reserve_read_write,
     .page_size = linux_page_size,
-    .processor_count = linux_processor_count,
+    .physical_processor_count = linux_physical_processor_count,
     .protect_none = linux_protect_none,
     .release_mapping = linux_release_mapping,
     .discard_pages = linux_discard_pages,

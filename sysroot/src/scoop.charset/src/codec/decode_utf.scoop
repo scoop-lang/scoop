@@ -1,0 +1,112 @@
+package scoop.charset
+
+import scoop.bytes.ByteOrder
+
+internal struct Utf8Decoder(
+    val remaining: Int = 0,
+    val code: Int = 0,
+    val lower: Int = 0x80,
+    val upper: Int = 0xBF
+)
+
+internal enum Utf16Phase {
+    Ready, Byte(val first: Int), Surrogate(val high: Int), SurrogateByte(
+        val high: Int,
+        val first: Int
+    )
+}
+
+internal struct Utf16Decoder(val order: ByteOrder, val phase: Utf16Phase)
+
+internal struct Utf32Decoder(val order: ByteOrder, val bytes: CodecBytes = CodecBytes())
+
+/**
+ * Carries an incomplete scalar between input chunks. An invalid continuation byte is replayed after
+ * the current decoding error is handled.
+ */
+internal fun decodeUtf8(state: Utf8Decoder, input: CodecInput): DecodeTurn {
+    val byte = input.byte
+    val ready = Decoder.Utf8(Utf8Decoder())
+    if (byte < 0) return if (state.remaining == 0) DecodeTurn.End else decodeError(ready, input)
+    if (state.remaining == 0) {
+        if (byte < 128) return decoded(ready, byte, input)
+        val next = when {
+            byte >= 0xC2 && byte <= 0xDF -> Utf8Decoder(1, byte and 31)
+            byte >= 0xE0 && byte <= 0xEF ->
+                Utf8Decoder(
+                    2, byte and 15,
+                    if (byte == 0xE0) 0xA0 else 0x80, if (byte == 0xED) 0x9F else 0xBF
+                )
+            byte >= 0xF0 && byte <= 0xF4 ->
+                Utf8Decoder(
+                    3, byte and 7,
+                    if (byte == 0xF0) 0x90 else 0x80, if (byte == 0xF4) 0x8F else 0xBF
+                )
+            else -> return decodeError(ready, input)
+        }
+        return DecodeTurn.More(Decoder.Utf8(next))
+    }
+    if (byte < state.lower || byte > state.upper)
+        return decodeError(ready, input, replayByte(input))
+    val code = (state.code shl 6L) or (byte and 63)
+    if (state.remaining == 1) return decoded(ready, code, input)
+    return DecodeTurn.More(Decoder.Utf8(Utf8Decoder(state.remaining - 1, code)))
+}
+
+internal fun decodeUtf16(state: Utf16Decoder, input: CodecInput): DecodeTurn {
+    val ready = Decoder.Utf16(state.{phase: Utf16Phase.Ready})
+    if (input.byte < 0)
+        return when (state.phase) {
+            case Ready -> DecodeTurn.End
+            else -> decodeError(ready, input)
+        }
+    val first = when (state.phase) {
+        case Ready ->
+            return DecodeTurn.More(Decoder.Utf16(state.{phase: Utf16Phase.Byte(input.byte)}))
+        case Surrogate(val high) ->
+            return DecodeTurn
+                .More(Decoder.Utf16(state.{phase: Utf16Phase.SurrogateByte(high, input.byte)}))
+        case Byte(val byte) -> byte
+        case SurrogateByte(_, val byte) -> byte
+    }
+    val unit = if (state.order == ByteOrder.BigEndian)
+        (first shl 8L) or input.byte
+    else
+        (input.byte shl 8L) or first
+    when (state.phase) {
+        case SurrogateByte(val high, _) -> {
+            if (unit >= 0xDC00 && unit <= 0xDFFF)
+                return decoded(ready, 0x10000 + (high - 0xD800) * 1024 + unit - 0xDC00, input)
+            return decodeError(
+                ready,
+                input,
+                ReplayBytes(codecBytes(first, input.byte), input.offset - 1L)
+            )
+        }
+
+        else -> {
+            if (unit >= 0xD800 && unit <= 0xDBFF)
+                return DecodeTurn.More(Decoder.Utf16(state.{phase: Utf16Phase.Surrogate(unit)}))
+            if (unit >= 0xDC00 && unit <= 0xDFFF) return decodeError(ready, input)
+            return decoded(ready, unit, input)
+        }
+    }
+}
+
+internal fun decodeUtf32(state: Utf32Decoder, input: CodecInput): DecodeTurn {
+    val ready = Decoder.Utf32(state.{bytes: CodecBytes()})
+    if (input.byte < 0)
+        return if (state.bytes.size == 0) DecodeTurn.End else decodeError(ready, input)
+    val bytes = state.bytes.append(input.byte)
+    if (bytes.size < 4) return DecodeTurn.More(Decoder.Utf32(state.{bytes: bytes}))
+    val code = if (state.order == ByteOrder.LittleEndian)
+        bytes.bits
+    else
+        ((bytes.bits and 255UL) shl 24L) or
+            (((bytes.bits shr 8L) and 255UL) shl 16L) or
+            (((bytes.bits shr 16L) and 255UL) shl 8L) or
+            ((bytes.bits shr 24L) and 255UL)
+    if (code > 0x10FFFFUL || (code >= 0xD800UL && code <= 0xDFFFUL))
+        return decodeError(ready, input)
+    return decoded(ready, code.toInt(), input)
+}

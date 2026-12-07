@@ -70,6 +70,7 @@ fn taking_an_alias_address_before_assignment_blocks_replacement() {
         node(mir::StatementKind::Expr(mir::Expr::new(
             mir::Type::Ptr(Box::new(mir::Type::Any)),
             mir::ExprKind::AddressOf {
+                purpose: mir::LocalAddressUse::Observable,
                 local: alias,
                 pointee: Box::new(mir::Type::Any),
             },

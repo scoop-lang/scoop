@@ -41,6 +41,7 @@ fn merge_foreign(body: &mut mir::Body, in_callee: bool) {
         unwind: None,
     });
     body.blocks[body.entry].terminator = mir::Terminator::Branch {
+        weights: None,
         cond: value(body, "flag"),
         then_block: change,
         else_block: join,
@@ -76,6 +77,7 @@ fn receiver_escape_identity_address_and_mixed_aliases_do_not_earn_projection_cre
                 2 => node(mir::StatementKind::Expr(mir::Expr::new(
                     mir::Type::Ptr(Box::new(receiver.ty.clone())),
                     mir::ExprKind::AddressOf {
+                        purpose: mir::LocalAddressUse::Observable,
                         local: named(body, if in_callee { "alias" } else { "object" }),
                         pointee: Box::new(receiver.ty),
                     },

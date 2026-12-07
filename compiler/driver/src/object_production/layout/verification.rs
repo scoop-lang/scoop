@@ -83,6 +83,7 @@ pub(crate) fn prepare(
         stackmaps.set_object_layout(builtins.clone());
     }
     Ok(PreparedLayoutObjects {
+        apple_minimum_os: generated.profile.contract().apple_minimum_os(),
         target_selection,
         foundation,
         production,

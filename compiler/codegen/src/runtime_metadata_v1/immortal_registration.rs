@@ -84,9 +84,10 @@ fn emit_registration<'ctx>(
 ) -> Result<EmittedStrongImmortalObjectRegistrationV1<'ctx>, CodegenError> {
     let object_symbol = plan.object_symbol().symbol();
     let object_value = llvm.get_global(object_symbol.as_str()).ok_or_else(|| {
-        CodegenError(format!(
+        CodegenError::internal(format!(
             "immortal object `{object_symbol}` is not defined in the LLVM module"
         ))
+        .with_code(scoop_source::DiagnosticCode::ICE2302)
     })?;
     let type_registration = llvm
         .get_global(plan.type_registration_symbol().symbol().as_str())

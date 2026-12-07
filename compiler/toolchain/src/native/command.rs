@@ -8,29 +8,37 @@ use scoop_process::CommandExt;
 use super::{NativeSourceInput, NativeToolchain, ToolchainError, error};
 use crate::native_driver::NativeDriverKind;
 
+fn driver_argument(kind: NativeDriverKind, language: NativeSourceLanguage, argument: &str) -> &str {
+    if language != NativeSourceLanguage::Cxx {
+        return argument;
+    }
+    match (kind, argument) {
+        // clang-cl's /GR- disables RTTI data but still enables typeid.
+        (NativeDriverKind::ClangCl, "-fno-rtti") => "/clang:-fno-rtti",
+        (NativeDriverKind::ClangCl, "-frtti") => "/clang:-frtti",
+        (NativeDriverKind::Msvc, "-fno-rtti") => "/GR-",
+        (NativeDriverKind::Msvc, "-frtti") => "/GR",
+        _ => argument,
+    }
+}
+
 pub(super) fn base(
     compiler: &NativeToolchain,
     language: NativeSourceLanguage,
     optimization: OptimizationMode,
     preprocessed: bool,
 ) -> Result<Command, ToolchainError> {
-    let mut command = compiler.command(language)?;
+    let mut command = compiler.command(language, preprocessed)?;
     let kind = compiler.kind(language);
-    if preprocessed && crate::windows_native::is_windows_target(compiler.c()) {
-        command = crate::windows_native::command(
-            compiler.c(),
-            Path::new(command.get_program()),
-            kind,
-            language,
-            true,
-        );
-    }
     if kind.microsoft() {
         command.arg(match language {
             NativeSourceLanguage::C => "/std:c11",
             NativeSourceLanguage::Cxx => "/std:c++20",
             NativeSourceLanguage::ObjectiveC => {
-                return Err(error("Objective-C sources require a Darwin target"));
+                return Err(error(
+                    scoop_source::DiagnosticCode::E2017,
+                    "Objective-C sources require a Darwin target",
+                ));
             }
         });
         command.arg(match optimization {
@@ -82,7 +90,7 @@ pub(super) fn configure_preprocessor(
     for flag in config.flags(language) {
         match flag {
             NativeCompileFlag::Argument(argument) => {
-                command.arg(argument);
+                command.arg(driver_argument(kind, language, argument));
             }
             NativeCompileFlag::Include {
                 kind: include,
@@ -109,10 +117,13 @@ pub(super) fn configure_preprocessor(
                             .arg(crate::windows_native::joined("/clang:", path));
                     }
                     (NativeDriverKind::Msvc, _) => {
-                        return Err(error(format!(
-                            "cl does not support native include option {}",
-                            include.argument()
-                        )));
+                        return Err(error(
+                            scoop_source::DiagnosticCode::E2017,
+                            format!(
+                                "cl does not support native include option {}",
+                                include.argument()
+                            ),
+                        ));
                     }
                     (NativeDriverKind::Gnu, _) => {
                         command.arg(include.argument()).arg(path);
@@ -128,7 +139,12 @@ pub(super) fn run(
     command: &mut Command,
     source: &str,
 ) -> Result<std::process::Output, ToolchainError> {
-    checked_output(command.scoop_output().map_err(error)?, source)
+    checked_output(
+        command
+            .scoop_output()
+            .map_err(|cause| error(scoop_source::DiagnosticCode::E2202, cause))?,
+        source,
+    )
 }
 
 fn checked_output(
@@ -136,15 +152,18 @@ fn checked_output(
     source: &str,
 ) -> Result<std::process::Output, ToolchainError> {
     if !output.status.success() {
-        return Err(error(format!(
-            "{source}: {}",
-            String::from_utf8_lossy(if output.stderr.is_empty() {
-                &output.stdout
-            } else {
-                &output.stderr
-            })
-            .trim()
-        )));
+        return Err(error(
+            scoop_source::DiagnosticCode::E2203,
+            format!(
+                "{source}: {}",
+                String::from_utf8_lossy(if output.stderr.is_empty() {
+                    &output.stdout
+                } else {
+                    &output.stderr
+                })
+                .trim()
+            ),
+        ));
     }
     Ok(output)
 }
@@ -157,15 +176,18 @@ pub(super) fn system_roots(
         return compiler
             .c()
             .windows_environment()
-            .map_err(error)?
+            .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2201, cause))?
             .includes
             .iter()
-            .map(|p| p.canonicalize().map_err(error))
+            .map(|p| {
+                p.canonicalize()
+                    .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))
+            })
             .collect();
     }
     let output = run(
         compiler
-            .command(language)?
+            .command(language, false)?
             .args(["-E", "-v", "-x", language.input_name(), "-"])
             .stdin(Stdio::null()),
         "system include search",
@@ -179,17 +201,24 @@ pub(super) fn system_roots(
             break;
         } else if reading {
             let path = line.trim().trim_end_matches(" (framework directory)");
-            roots.push(std::fs::canonicalize(path).map_err(error)?);
+            roots.push(
+                std::fs::canonicalize(path)
+                    .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?,
+            );
         }
     }
     if roots.is_empty() {
         return Err(error(
+            scoop_source::DiagnosticCode::E2303,
             "selected C compiler did not report its system include directories",
         ));
     }
     // Apple Clang records SDKSettings.json alongside included headers.
     if let Ok(sdk) = compiler.c().sdk_root() {
-        roots.push(sdk.canonicalize().map_err(error)?);
+        roots.push(
+            sdk.canonicalize()
+                .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?,
+        );
     }
     Ok(roots)
 }
@@ -206,10 +235,17 @@ pub(super) fn compile(
         .filter(|path| !path.as_os_str().is_empty())
         .unwrap_or(Path::new("."))
         .canonicalize()
-        .map_err(error)?;
+        .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
     let language = input.language();
     let mut command = base(compiler, language, optimization, true)?;
     let kind = compiler.kind(language);
+    if super::split_sections(compiler.c().target(), optimization) {
+        command.args(if kind.microsoft() {
+            ["/Gy", "/Gw"]
+        } else {
+            ["-ffunction-sections", "-fdata-sections"]
+        });
+    }
     for flag in config.flags(language) {
         if let NativeCompileFlag::Argument(argument) = flag
             && !argument.starts_with("-D")
@@ -217,7 +253,7 @@ pub(super) fn compile(
             && !argument.starts_with("/D")
             && !argument.starts_with("/U")
         {
-            command.arg(argument);
+            command.arg(driver_argument(kind, language, argument));
         }
     }
     command.current_dir(dunce::simplified(&directory_path));
@@ -228,10 +264,14 @@ pub(super) fn compile(
                 NativeSourceLanguage::C => "unit.i",
                 NativeSourceLanguage::Cxx => "unit.ii",
                 NativeSourceLanguage::ObjectiveC => {
-                    return Err(error("Objective-C sources require a Darwin target"));
+                    return Err(error(
+                        scoop_source::DiagnosticCode::E2017,
+                        "Objective-C sources require a Darwin target",
+                    ));
                 }
             });
-            std::fs::write(&source, input.preprocessed()).map_err(error)?;
+            std::fs::write(&source, input.preprocessed())
+                .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
             command
                 .arg(if language == NativeSourceLanguage::C {
                     "/TC"
@@ -261,7 +301,7 @@ pub(super) fn compile(
             }
             let output = command
                 .scoop_output_with_input(input.preprocessed())
-                .map_err(error)?;
+                .map_err(|cause| error(scoop_source::DiagnosticCode::E2202, cause))?;
             checked_output(output, input.path().as_str())?;
         }
     }

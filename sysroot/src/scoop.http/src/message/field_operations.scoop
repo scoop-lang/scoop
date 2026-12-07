@@ -4,6 +4,7 @@ package scoop.http
  * Returns whether all supplied bytes or scalars form a nonempty HTTP token.
  */
 public fun isHttpToken(value: List<Byte>): Boolean = httpToken(value)
+
 /**
  * Returns whether all supplied bytes or scalars form a nonempty HTTP token.
  */
@@ -16,6 +17,8 @@ public fun HttpField.hasName(name: List<Byte>): Boolean = httpAsciiEqual(this.na
 
 /**
  * Validates this field's name token and permitted value bytes, throwing on invalid syntax.
+ *
+ * @throws IllegalArgumentException If ordinary HTTP field name is invalid.
  */
 public fun HttpField.validate() {
     if (!httpToken(name)) throw IllegalArgumentException(Some("invalid ordinary HTTP field name"))
@@ -24,12 +27,15 @@ public fun HttpField.validate() {
 
 /**
  * Parses the selected fields as comma-separated HTTP tokens in field order.
+ *
+ * @throws IllegalArgumentException If HTTP field name is invalid.
  */
 public fun parseHttpTokenFields(fields: List<HttpField>, name: String): Array<String> {
     if (!isHttpToken(name)) throw IllegalArgumentException(Some("invalid HTTP field name"))
     val result = ArrayList<String>()
     for (field in fields.findAll(name.toByteArray())) {
-        for (value in HttpFieldReader(name, field.value).tokenList()) result.add(value)
+        for (value in HttpFieldReader(name, field.value).tokenList())
+            result.add(value)
     }
     return result.toArray()
 }
@@ -37,17 +43,23 @@ public fun parseHttpTokenFields(fields: List<HttpField>, name: String): Array<St
 /**
  * Parses Content-Length fields, rejecting malformed, overflowing, or conflicting values; absent
  * fields return None.
+ *
+ * @throws scoop.http.HttpFieldParseException If a value is not a representable decimal length or
+ *   multiple Content-Length values conflict.
  */
 public fun parseHttpContentLength(fields: List<HttpField>): Long? {
     var length: Long? = None
-    for (field in fields.findAll("Content-Length".toByteArray())) {
+    for (field in fields) {
+        if (!field.hasName(httpContentLengthName)) continue
         val reader = HttpFieldReader("Content-Length", field.value)
         reader.skipOws()
         while (true) {
             val offset = reader.position
             val value = reader.decimal()
             when (length) {
-                case Some(val expected) -> if (value != expected) reader.failAt(offset, "conflicting Content-Length values")
+                case Some(val expected) ->
+                    if (value != expected)
+                        reader.failAt(offset, "conflicting Content-Length values")
                 case None -> length = Some(value)
             }
             reader.skipOws()

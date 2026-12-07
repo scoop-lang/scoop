@@ -574,7 +574,7 @@ fn str_lit(h: &Harness, value: &str) -> hir::Expr {
     expr(
         hir::ExprKind::StringLiteral {
             value: value.to_string(),
-            owner: hir::StringConstantOwner::CurrentDefinition,
+            owner: hir::ConstantObjectOwner::CurrentDefinition,
         },
         h.string,
     )

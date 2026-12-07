@@ -18,8 +18,11 @@ public class Array<T> : List<T> {
     /**
      * Reads the element at a zero-based index; out-of-range indices throw
      * [IndexOutOfBoundsException].
+     *
+     * @throws IndexOutOfBoundsException Reads the element at a zero-based index; out-of-range indices
+     *   throw [IndexOutOfBoundsException].
      */
-    public override operator fun get(index: Long): T = arrayRead(index)
+    public override inline operator fun get(index: Long): T = arrayRead(index)
 
     /**
      * Copies the elements into independent mutable array slots.
@@ -39,28 +42,40 @@ public class Array<T> : List<T> {
         /**
          * Builds a sequence inspector using the supplied element inspector.
          */
-        public fun inspector(element: ValueInspector<T>): ValueInspector<Array<T>> = ArrayInspector<T>(element)
+        public fun inspector(element: ValueInspector<T>): ValueInspector<Array<T>> = ArrayInspector<
+            T
+        >(element)
 
         /**
          * Builds a sequence encoder using the supplied element encoder.
          */
-        public fun encoder(element: ValueEncoder<T>): ValueEncoder<Array<T>> = ArrayEncoder<T>(element)
+        public fun encoder(element: ValueEncoder<T>): ValueEncoder<Array<T>> = ArrayEncoder<T>(
+            element
+        )
 
         /**
          * Builds a sequence decoder using the supplied element decoder.
          */
-        public fun decoder(element: ValueDecoder<T>): ValueDecoder<Array<T>> = ArrayDecoder<T>(element)
+        public fun decoder(element: ValueDecoder<T>): ValueDecoder<Array<T>> = ArrayDecoder<T>(
+            element
+        )
 
         override interface ValueEncoder<Array<T>> where T.Companion : ValueEncoder<T> {
             /** Encodes elements in index order using the element companion. */
-            public override fun encode(value: Array<T>, encoder: Encoder): Unit =
-                encodeList(value, T.Companion, encoder)
+            public override fun encode(value: Array<T>, encoder: Encoder): Unit = encodeList(
+                value,
+                T.Companion,
+                encoder
+            )
         }
 
         override interface ValueDecoder<Array<T>> where T.Companion : ValueDecoder<T> {
             /** Decodes a new array using the element companion. */
-            public override fun decode(decoder: Decoder): Array<T> =
-                decodeSequence(decoder, T.Companion).toArray()
+            public override fun decode(decoder: Decoder): Array<T> = decodeSequence(
+                decoder,
+                T.Companion
+            )
+                .toArray()
         }
     }
 }
@@ -85,16 +100,22 @@ public class MutableArray<T> : List<T>, IndexSet<Long, T> {
     /**
      * Reads the element at a zero-based index; out-of-range indices throw
      * [IndexOutOfBoundsException].
+     *
+     * @throws IndexOutOfBoundsException Reads the element at a zero-based index; out-of-range indices
+     *   throw [IndexOutOfBoundsException].
      */
-    public override operator fun get(index: Long): T = arrayRead(index)
+    public override inline operator fun get(index: Long): T = arrayRead(index)
 
     @Intrinsic("mutable_array_set")
     private fun arrayWrite(index: Long, value: T)
 
     /**
      * Replaces an existing element; out-of-range indices throw [IndexOutOfBoundsException].
+     *
+     * @throws IndexOutOfBoundsException Replaces an existing element; out-of-range indices throw
+     *   [IndexOutOfBoundsException].
      */
-    public override operator fun set(index: Long, value: T): Unit = arrayWrite(index, value)
+    public override inline operator fun set(index: Long, value: T): Unit = arrayWrite(index, value)
 
     /**
      * Copies the elements into independent immutable array slots.
@@ -114,12 +135,14 @@ public class MutableArray<T> : List<T>, IndexSet<Long, T> {
         /**
          * Builds a sequence inspector using the supplied element inspector.
          */
-        public fun inspector(element: ValueInspector<T>): ValueInspector<MutableArray<T>> = MutableArrayInspector<T>(element)
+        public fun inspector(element: ValueInspector<T>): ValueInspector<MutableArray<T>> =
+            MutableArrayInspector<T>(element)
 
         /**
          * Builds a sequence encoder using the supplied element encoder.
          */
-        public fun encoder(element: ValueEncoder<T>): ValueEncoder<MutableArray<T>> = MutableArrayEncoder<T>(element)
+        public fun encoder(element: ValueEncoder<T>): ValueEncoder<MutableArray<T>> =
+            MutableArrayEncoder<T>(element)
 
         /**
          * Builds a sequence decoder using the supplied element decoder.
@@ -129,14 +152,20 @@ public class MutableArray<T> : List<T>, IndexSet<Long, T> {
 
         override interface ValueEncoder<MutableArray<T>> where T.Companion : ValueEncoder<T> {
             /** Encodes elements in index order using the element companion. */
-            public override fun encode(value: MutableArray<T>, encoder: Encoder): Unit =
-                encodeList(value, T.Companion, encoder)
+            public override fun encode(value: MutableArray<T>, encoder: Encoder): Unit = encodeList(
+                value,
+                T.Companion,
+                encoder
+            )
         }
 
         override interface ValueDecoder<MutableArray<T>> where T.Companion : ValueDecoder<T> {
             /** Decodes a new mutable array using the element companion. */
-            public override fun decode(decoder: Decoder): MutableArray<T> =
-                decodeSequence(decoder, T.Companion).toMutableArray()
+            public override fun decode(decoder: Decoder): MutableArray<T> = decodeSequence(
+                decoder,
+                T.Companion
+            )
+                .toMutableArray()
         }
     }
 }

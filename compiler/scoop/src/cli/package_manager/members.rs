@@ -24,6 +24,16 @@ pub(in crate::cli) fn members(
     if options.workspace {
         command.arg("--workspace");
     }
+    if let Some(selection) = options.subprojects.selection() {
+        use scoop_manifest::package::SubprojectRole::{Example, TestCone};
+        let flag = match (selection.role, selection.name.is_some()) {
+            (Example, true) => "--example",
+            (Example, false) => "--examples",
+            (TestCone, true) => "--test-cone",
+            (TestCone, false) => "--test-cones",
+        };
+        command.arg(flag).args(selection.name);
+    }
     for package in &options.package {
         command.arg("--package").arg(package.to_string());
     }

@@ -10,7 +10,7 @@ import scoop.window.*
 
 @Test
 private class ModalUiTest {
-    @Test
+    @Test(useProcess = true)
     fun `modal domains dismiss once retain closing barriers and restore the latest valid focus`() {
         val probe = ModalProbe()
         try {
@@ -204,7 +204,7 @@ internal class ModalProbe {
     }
     fun waitFor(active: ActiveApplication, millis: Long) {
         active.setControlFlow(
-            ControlFlow.WaitUntil(MonotonicTimeSource.markNow() + Duration.milliseconds(millis))
+            ControlFlow.WaitUntil(MonotonicTimeSource.now() + Duration.milliseconds(millis))
         )
     }
 }

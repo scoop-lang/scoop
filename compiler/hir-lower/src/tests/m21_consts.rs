@@ -2,6 +2,7 @@ use super::*;
 
 fn const_property(name: &str, ty: TypeRef, expression: Expr) -> ast::PropertyDecl {
     ast::PropertyDecl {
+        inline_hint: false,
         context_parameters: Vec::new(),
         annotations: Vec::new(),
         visibility: ast::VisibilitySyntax::Omitted,
@@ -190,7 +191,7 @@ fn const_properties_fold_forward_references_and_disappear_at_read_sites() {
         &function_result(user_function(&module, "readLabel")).kind,
         hir::ExprKind::StringLiteral {
             value,
-            owner: hir::StringConstantOwner::Property(owner),
+            owner: hir::ConstantObjectOwner::Property(owner),
         } if value == "forty-two" && *owner == label
     ));
     assert!(matches!(

@@ -14,7 +14,7 @@ mod equality;
 mod exports;
 mod finite;
 mod identities;
-mod interior_mutability;
+
 mod objects;
 mod private_storage;
 mod shape_support;

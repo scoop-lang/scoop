@@ -8,16 +8,20 @@ public enum HttpBody {
     /** No response content. */
     Empty,
     /** An immutable byte snapshot. */
-    Bytes(Array<Byte>),
+    Bytes(/** Bytes carried by this header, result, or response body. */ Array<Byte>),
     /** A producer executed once inside the request pipeline. */
-    Stream(HttpStreamBody),
+    Stream(/** Stream and lifetime settings used for this response body. */ HttpStreamBody),
     /** A file opened and closed by the response executor, including for metadata-only results. */
-    File(HttpFileBody),
+    File(/** File and range settings used for this response body. */ HttpFileBody),
     /** An explicit HTTP/1 upgrade whose session starts after request cleanup. */
-    WebSocket(HttpWebSocketBody)
+    WebSocket(/** WebSocket upgrade and handler used for this response. */ HttpWebSocketBody)
 }
 
-/** A suspending producer and its optional original-content length and final trailers. */
+/**
+ * A suspending producer and its optional original-content length and final trailers.
+ *
+ * @throws IllegalArgumentException If a supplied length is negative.
+ */
 public class HttpStreamBody public constructor(
     /** The producer, invoked only when the request and status permit content. */
     public val produce: suspend (HttpBodyWriter) -> Unit,
@@ -43,21 +47,18 @@ public class HttpResult internal constructor(
     public val allowCompression: Boolean = true
 ) {
     /** Ordered response fields, including independently preserved Set-Cookie entries. */
-    public val fields: Array<HttpField> = fields.toArray()
+    public val fields: Array<HttpField> = if (fields is Array<HttpField>)
+        fields
+    else
+        fields.toArray()
     internal val preparedBytes: Atomic<PreparedByteResponse?> = Atomic<PreparedByteResponse?>(None)
 
     init {
-        val upgrading =
-            when (body) {
-                case HttpBody.WebSocket(_) -> true;
-                else -> false
-            }
-        if (
-            if (upgrading)
-                status != 101U
-            else
-                status < 200U || status > 599U
-        )
+        val upgrading = when (body) {
+            case HttpBody.WebSocket(_) -> true;
+            else -> false
+        }
+        if (if (upgrading) status != 101U else status < 200U || status > 599U)
             throw IllegalArgumentException(Some("invalid final response status"))
     }
 }
@@ -66,37 +67,53 @@ public class HttpResult internal constructor(
 public fun empty(
     status: UInt = 204U,
     fields: List<HttpField> = ArrayList<HttpField>()
-): HttpResult =
-    httpResult {
-        this.status = status
-        this.fields = fields
-    }
+): HttpResult = httpResult {
+    this.status = status
+    this.fields = fields
+}
 
 /** Copies bytes into a response with an explicit media type. */
 public fun bytes(
     value: List<Byte>,
     contentType: String = "application/octet-stream",
     status: UInt = 200U
-): HttpResult =
-    httpResult {
-        this.status = status
-        this.fields = [field("Content-Type", contentType)]
-        this.body = HttpBody.Bytes(value.toArray())
-    }
+): HttpResult = httpResult {
+    this.status = status
+    this.fields = [field("Content-Type", contentType)]
+    this.body = HttpBody.Bytes(value.toArray())
+}
 
-/** Builds a UTF-8 text response. */
-public fun text(value: String, status: UInt = 200U): HttpResult =
-    bytes(value.toByteArray(), "text/plain; charset=utf-8", status)
+/**
+ * Builds a UTF-8 text response.
+ *
+ * ```scoop
+ * import scoop.http.server.text
+ *
+ * val result = text("Hello, Scoop!", status = 200U)
+ * ```
+ */
+public fun text(value: String, status: UInt = 200U): HttpResult = bytes(
+    value.toByteArray(),
+    "text/plain; charset=utf-8",
+    status
+)
 
 /** Encodes a JSON response using an explicit codec. */
-public fun <T> json(value: T, codec: ValueEncoder<T>, status: UInt = 200U): HttpResult =
-    bytes(Json.encodeToString(value, codec).toByteArray(), "application/json", status)
+public fun <T> json(value: T, codec: ValueEncoder<T>, status: UInt = 200U): HttpResult = bytes(
+    Json.encodeToString(value, codec).toByteArray(),
+    "application/json",
+    status
+)
 
 /** Encodes a JSON response using the type's companion codec. */
 public fun <T> json(value: T, status: UInt = 200U): HttpResult
-where T.Companion: ValueEncoder<T> = json(value, T.Companion, status)
+    where T.Companion : ValueEncoder<T> = json(value, T.Companion, status)
 
-/** Builds a redirect without acquiring any response resource. */
+/**
+ * Builds a redirect without acquiring any response resource.
+ *
+ * @throws IllegalArgumentException If redirect status is invalid.
+ */
 public fun redirect(location: String, status: UInt = 303U): HttpResult {
     if (status != 301U && status != 302U && status != 303U && status != 307U && status != 308U)
         throw IllegalArgumentException(Some("invalid redirect status"))
@@ -110,18 +127,16 @@ public fun stream(
     length: Long? = None,
     status: UInt = 200U,
     trailers: (() -> List<HttpField>)? = None
-): HttpResult =
-    httpResult {
-        this.status = status
-        this.fields = [field("Content-Type", contentType)]
-        this.body = HttpBody.Stream(HttpStreamBody(produce, length, trailers))
-    }
+): HttpResult = httpResult {
+    this.status = status
+    this.fields = [field("Content-Type", contentType)]
+    this.body = HttpBody.Stream(HttpStreamBody(produce, length, trailers))
+}
 
-internal fun bodyLength(body: HttpBody): Long? =
-    when (body) {
-        case HttpBody.Empty -> Some(0L)
-        case HttpBody.Bytes(val value) -> Some(value.size)
-        case HttpBody.Stream(val value) -> value.length
-        case HttpBody.File(_) -> None
-        case HttpBody.WebSocket(_) -> None
-    }
+internal fun bodyLength(body: HttpBody): Long? = when (body) {
+    case HttpBody.Empty -> Some(0L)
+    case HttpBody.Bytes(val value) -> Some(value.size)
+    case HttpBody.Stream(val value) -> value.length
+    case HttpBody.File(_) -> None
+    case HttpBody.WebSocket(_) -> None
+}

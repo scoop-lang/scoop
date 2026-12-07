@@ -72,6 +72,7 @@ pub(super) fn wrapper_body(
     saved: &[mir::LocalId],
     frame_slots: &HashMap<mir::LocalId, FrameSlot>,
     params: &HashMap<mir::LocalId, mir::LocalId>,
+    entry_fields: &fields::EntryFields,
     completion: mir::LocalId,
     failure_slot: FrameSlot,
     driver: mir::FunctionId,
@@ -89,10 +90,17 @@ pub(super) fn wrapper_body(
     ];
     for old_local in saved {
         let slot = &frame_slots[old_local];
-        args.push(match params.get(old_local) {
-            Some(local) => slot_value(slot, mir::Expr::local(*local, locals[*local].ty.clone())),
-            None => slot_empty(slot),
-        });
+        let index = slot.field as usize;
+        if index == args.len() {
+            args.push(slot_empty(slot));
+        }
+        if let Some(&(source, field)) = entry_fields.fields.get(old_local) {
+            let param = params[&source];
+            let value = fields::project_field(param, &locals[param].ty, field, &slot.value_ty);
+            args[index] = slot_value(slot, value);
+        } else if let Some(local) = params.get(old_local) {
+            args[index] = slot_value(slot, mir::Expr::local(*local, locals[*local].ty.clone()));
+        }
     }
     args.push(slot_empty(&failure_slot));
     let mut blocks = Arena::new();
@@ -139,6 +147,7 @@ pub(super) fn dispatch_block(
         name: format!("coroutine.dispatch.{state}"),
         statements: Vec::new(),
         terminator: mir::Terminator::Branch {
+            weights: None,
             cond: machine_eq(
                 mir::Expr::local(
                     dispatch_state,
@@ -161,22 +170,26 @@ pub(super) fn save_statement(
     field_set(frame, slot.field, slot_value(slot, value))
 }
 
-pub(super) fn restore_statement(
+pub(super) fn restore_statements(
     frame: mir::Expr,
     local: mir::LocalId,
     slot: &FrameSlot,
-) -> mir::Statement {
-    statement(mir::StatementKind::Assign {
+) -> impl Iterator<Item = mir::Statement> {
+    let restore = statement(mir::StatementKind::Assign {
         local,
         value: mir::Expr::new(
             slot.value_ty.clone(),
             mir::ExprKind::EnumField {
-                operand: Box::new(frame_field(frame, slot.field, slot.slot_ty.clone())),
+                operand: Box::new(frame_field(frame.clone(), slot.field, slot.slot_ty.clone())),
                 variant: slot.value_payload.variant().variant_index(),
                 index: slot.value_payload.field_index(),
             },
         ),
-    })
+    });
+    std::iter::once(restore).chain(
+        slot.clear_after_use
+            .then(|| field_set(frame, slot.field, slot_empty(slot))),
+    )
 }
 
 pub(super) fn slot_empty(slot: &FrameSlot) -> mir::Expr {

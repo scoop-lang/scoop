@@ -3,7 +3,9 @@ package dev.performance.callsite
 import dev.performance.callsite.provider.*
 
 public fun ordinarySite(value: Long, mode: Boolean): Long = mix(value, mode)
+
 public fun constantSite(value: Long): Long = mix(value, false)
+
 public fun smallSite(value: Long): Long = tiny(value)
 
 public fun hotSite(value: Long, mode: Boolean, count: Int): Long {
@@ -35,7 +37,61 @@ public fun coldSite(value: Long, fail: Boolean): Long {
     return value
 }
 
-fun check(value: Boolean) { if (!value) throw IllegalStateException() }
+interface Reading {
+    fun read(): Int
+}
+
+class Gauge(val value: Int) : Reading {
+    public override fun read(): Int = value
+}
+
+class Readings(val start: Int) {
+    var opened: Int = 0
+    fun acquire(): Reading {
+        opened += 1
+        return Gauge(start + opened)
+    }
+    fun choose(local: Boolean, other: Reading): Reading {
+        if (local) return acquire()
+        return other
+    }
+}
+
+fun repeated(source: Readings, count: Int): Int {
+    val reader = source.acquire()
+    var sum = 0
+    var i = 0
+    while (i < count) {
+        sum += reader.read()
+        i += 1
+    }
+    return sum
+}
+
+fun single(source: Readings): Int = source.acquire().read()
+
+fun ambiguous(source: Readings, local: Boolean, other: Reading, count: Int): Int {
+    val reader = source.choose(local, other)
+    var sum = 0
+    var i = 0
+    while (i < count) {
+        sum += reader.read()
+        i += 1
+    }
+    return sum
+}
+
+fun arraySum(values: Array<Int>): Int {
+    var sum = 0
+    for (value in values) {
+        sum += value
+    }
+    return sum
+}
+
+fun check(value: Boolean) {
+    if (!value) throw IllegalStateException()
+}
 
 fun main() {
     check(hotSite(7L, true, 3) == referenceSite(7L, true, 9))
@@ -43,9 +99,19 @@ fun main() {
     check(ordinarySite(7L, false) == constantSite(7L))
     check(smallSite(2L) == 9L)
     check(coldSite(9L, false) == 9L)
+    val readings = Readings(10)
+    check(repeated(readings, 3) == 33 && readings.opened == 1)
+    check(repeated(readings, 0) == 0 && readings.opened == 2)
+    check(single(readings) == 13 && readings.opened == 3)
+    check(ambiguous(readings, false, Gauge(4), 2) == 8 && readings.opened == 3)
+    check(ambiguous(readings, true, Gauge(4), 2) == 28 && readings.opened == 4)
+    check(arraySum([1, 2, 3]) == 6 && arraySum([]) == 0)
     var caught = false
-    try { coldSite(9L, true) }
-    catch (error: IllegalStateException) { caught = true }
+    try {
+        coldSite(9L, true)
+    } catch (_: IllegalStateException) {
+        caught = true
+    }
     check(caught)
     println("call sites preserve results and exceptions")
 }

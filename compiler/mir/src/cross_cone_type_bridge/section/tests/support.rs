@@ -100,7 +100,6 @@ impl Fixture {
                     value: field_type,
                 }],
                 c_layout: MirTypeCLayoutPolicyV1::Ordinary,
-                interior_mutable: false,
             },
             self.types.empty_export().base_and_interfaces().clone(),
         )

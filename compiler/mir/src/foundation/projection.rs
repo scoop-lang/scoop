@@ -15,6 +15,13 @@ impl CanonicalMirFoundation {
                 .generated_exact_types
                 .iter()
                 .map(|entry| entry.exact_record().clone())
+                .chain(
+                    module
+                        .meta
+                        .source_exact_types
+                        .synthesized_records()
+                        .cloned(),
+                )
                 .collect(),
         )?;
         foundation.set_generated_callables(
@@ -107,12 +114,8 @@ fn field_records(module: &Module) -> Result<Vec<FieldRecord>, MirFoundationBuild
         ] {
             insert_identity(&mut records, field, MirFoundationTable::Field)?;
         }
-        for saved in identity.saved_fields() {
-            insert_identity(
-                &mut records,
-                saved.field_record(),
-                MirFoundationTable::Field,
-            )?;
+        for field in identity.saved_slots() {
+            insert_identity(&mut records, field, MirFoundationTable::Field)?;
         }
     }
     for (_, point) in module.meta.coroutine_resume_points.iter() {

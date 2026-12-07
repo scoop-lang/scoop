@@ -2,6 +2,7 @@
 #include "platform/primitives.h"
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 extern const ScoopThreadVmOps scoop_windows_thread_vm_ops;
@@ -31,6 +32,49 @@ static MEMORY_BASIC_INFORMATION query(void *address) {
     MEMORY_BASIC_INFORMATION info;
     assert(VirtualQuery(address, &info, sizeof info) == sizeof info);
     return info;
+}
+
+static void check_selected_cpu_sets(GROUP_AFFINITY affinity) {
+    HANDLE process = GetCurrentProcess(), thread = GetCurrentThread();
+    DWORD_PTR process_mask, system;
+    if (GetProcessAffinityMask(process, &process_mask, &system) && process_mask)
+        affinity.Mask &= process_mask;
+    ULONG bytes = 0;
+    GetSystemCpuSetInformation(NULL, 0, &bytes, process, 0);
+    SYSTEM_CPU_SET_INFORMATION *sets = malloc(bytes);
+    assert(bytes && sets && GetSystemCpuSetInformation(sets, bytes, &bytes, process, 0));
+    ULONG pair[2], first_core = 0, saved_count = 0;
+    bool have_first = false;
+    GetThreadSelectedCpuSets(thread, NULL, 0, &saved_count);
+    ULONG *saved = saved_count ? calloc(saved_count, sizeof *saved) : NULL;
+    if (saved_count)
+        assert(saved && GetThreadSelectedCpuSets(thread, saved, saved_count, &saved_count));
+    for (ULONG offset = 0; offset < bytes;) {
+        SYSTEM_CPU_SET_INFORMATION *set = (void *)((char *)sets + offset);
+        assert(set->Size && set->Size <= bytes - offset);
+        offset += set->Size;
+        if (set->Type != CpuSetInformation || set->CpuSet.Group != affinity.Group ||
+            !(affinity.Mask & ((KAFFINITY)1 << set->CpuSet.LogicalProcessorIndex)) ||
+            (set->CpuSet.Allocated && !set->CpuSet.AllocatedToTargetProcess))
+            continue;
+        if (!have_first) {
+            have_first = true;
+            pair[0] = set->CpuSet.Id;
+            first_core = set->CpuSet.CoreIndex;
+            assert(SetThreadSelectedCpuSets(thread, pair, 1));
+            assert(vm->physical_processor_count(8) == 1);
+        } else {
+            pair[1] = set->CpuSet.Id;
+            assert(SetThreadSelectedCpuSets(thread, pair, 2));
+            assert(vm->physical_processor_count(8) ==
+                   (set->CpuSet.CoreIndex == first_core ? 1u : 2u));
+            if (set->CpuSet.CoreIndex != first_core)
+                break;
+        }
+    }
+    assert(have_first && SetThreadSelectedCpuSets(thread, saved, saved_count));
+    free(saved);
+    free(sets);
 }
 
 static void mapping_case(size_t size, size_t alignment, size_t page) {
@@ -74,7 +118,15 @@ int wmain(int argc, uint16_t **argv) {
     assert(scoop_runtime_platform_thread_create(&thread, worker, NULL) == 0);
     assert(scoop_runtime_platform_thread_join(thread) == 0);
     size_t page = vm->page_size();
-    assert(page >= 4096 && vm->processor_count() != 0);
+    assert(page >= 4096 && vm->physical_processor_count(8) != 0);
+    GROUP_AFFINITY allowed;
+    assert(GetThreadGroupAffinity(GetCurrentThread(), &allowed) && allowed.Mask);
+    check_selected_cpu_sets(allowed);
+    DWORD_PTR one = allowed.Mask & (0 - allowed.Mask);
+    DWORD_PTR previous = SetThreadAffinityMask(GetCurrentThread(), one);
+    assert(previous != 0);
+    assert(vm->physical_processor_count(8) == 1);
+    assert(SetThreadAffinityMask(GetCurrentThread(), previous) != 0);
     ScoopPlatformError error = {0};
     void *mapping = NULL;
     assert(!vm->reserve_read_write(0, page, &mapping, &error));

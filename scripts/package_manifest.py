@@ -1,14 +1,13 @@
 """Produce and merge Scoop release manifests from successfully archived components."""
 
 import argparse
-import hashlib
 import json
 import tomllib
 from pathlib import Path
 
-from target_catalog import host_definition
+from target_catalog import IOS_TARGETS, host_definition
 
-IDENTITY = ("schema", "release", "version", "revision", "sources", "vendor")
+IDENTITY = ("schema", "release", "version", "revision")
 SECTIONS = ("hosts", "targets", "archives")
 
 
@@ -35,110 +34,126 @@ def write(path, manifest):
         staged.unlink(missing_ok=True)
 
 
-def validate(manifest):
-    if manifest["schema"] != 1:
+def host_entry(host, release):
+    info = host_definition(host)
+    targets = info["distribution_targets"]
+    requirements = release["targets"][info["default_target"]].copy()
+    if info["system"] == "Darwin":
+        requirements["minimum_os"] = release["macos_host_minimum"]
+    entry = {
+        "bin": "bin-" + host,
+        "default-target": info["default_target"],
+        "targets": targets,
+        "requirements": requirements,
+    }
+    if ios := [name for name in targets if name in IOS_TARGETS]:
+        entry["ios"] = ios
+    return entry
+
+
+def validate(manifest, *, local=False):
+    if manifest["schema"] != 2:
         raise ValueError("Unsupported release manifest schema")
-    references = {manifest["sources"], manifest["vendor"]}
+    if not manifest["hosts"]:
+        raise ValueError("Missing host components")
+    references = {manifest["tools"], manifest["sources"]}
+    if "vendor-llvm" in manifest:
+        references.add(manifest["vendor-llvm"])
     for host, selection in manifest["hosts"].items():
         if selection["default-target"] not in selection["targets"]:
-            raise ValueError(f"Default target is not available for {host}")
+            raise ValueError(f"Missing default target for {host}")
         references.add(selection["bin"])
         for target in selection["targets"]:
             if target not in manifest["targets"]:
                 raise ValueError(f"Missing target {target} for {host}")
-    for selection in manifest["targets"].values():
-        references.add(selection["base"])
-        references.update(
-            selection[key] for key in ("gui", "native", "profiling") if key in selection
-        )
-    missing = references - manifest["archives"].keys()
-    if missing:
-        raise ValueError(f"Missing component archives: {', '.join(sorted(missing))}")
-
-
-def produce(output, version, revision, host, targets, packages, release):
-    archives = {}
-    prefix = f"scoop-{version}-"
-    for name in packages:
-        if not name.startswith(prefix) or not name.endswith(".tar.xz"):
-            raise ValueError(f"Unexpected component filename: {name}")
-        path = output / name
-        with path.open("rb") as source:
-            digest = hashlib.file_digest(source, "sha256").hexdigest()
-        archives[name[len(prefix) : -len(".tar.xz")]] = {
-            "path": name,
-            "size": path.stat().st_size,
-            "sha256": digest,
-        }
-    default = host_definition(host)["default_target"]
-    manifest = {
-        "schema": 1,
-        "release": version,
-        "version": version,
-        "revision": revision,
-        "sources": "sources",
-        "vendor": "vendor",
-        "hosts": {
-            host: {
-                "default-target": default,
-                "targets": targets,
-                "bin": "bin-" + host,
-                "requirements": release["targets"][default],
-            }
-        },
-        "targets": {},
-        "archives": archives,
-    }
-    for target in targets:
-        selection = {"base": "lib-base-" + target, "requirements": release["targets"][target]}
-        for key, component in (
-            ("gui", "lib-gui"),
-            ("native", "native"),
-            ("profiling", "lib-profiling"),
+        for target in selection.get("ios", []):
+            if target not in selection["targets"] or "gui" not in manifest["targets"][target]:
+                raise ValueError(f"Incomplete iOS selection for {host}: {target}")
+    for target, entry in manifest["targets"].items():
+        if "base" not in entry:
+            raise ValueError(f"Missing base for {target}")
+        references.add(entry["base"])
+        references.update(entry[key] for key in ("gui", "native", "profiling") if key in entry)
+        if not local and (
+            not entry.get("vendor-base") or bool(entry.get("gui")) != bool(entry.get("vendor-gui"))
         ):
-            if (name := component + "-" + target) in archives:
-                selection[key] = name
-        manifest["targets"][target] = selection
-    validate(manifest)
-    write(output / "manifest.toml", manifest)
-    identity = {key: manifest[key] for key in IDENTITY}
-    shared = {key: value for key, value in archives.items() if key in ("sources", "vendor")}
-    write(output / "manifest-shared.toml", {**identity, "archives": shared})
-    write(
-        output / f"manifest-{host}.toml",
-        {
-            **identity,
-            "hosts": manifest["hosts"],
-            "targets": manifest["targets"],
-            "archives": {key: value for key, value in archives.items() if key not in shared},
-        },
-    )
-    return manifest
+            raise ValueError(f"Incomplete vendor selections for {target}")
+        references.update(entry.get("vendor-base", []))
+        references.update(entry.get("vendor-gui", []))
+    if missing := references - manifest["archives"].keys():
+        raise ValueError(f"Missing component archives: {', '.join(sorted(missing))}")
+    return references
 
 
-def merge(paths):
-    combined = {key: {} for key in SECTIONS}
+def merge(paths, *, local=False):
+    combined = {section: {} for section in SECTIONS}
     for path in paths:
-        manifest = tomllib.loads(path.read_text(encoding="utf-8"))
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
         for key in IDENTITY:
-            if key in combined and combined[key] != manifest[key]:
+            if key in combined and combined[key] != data[key]:
                 raise ValueError(f"Release identity differs in {path}: {key}")
-            combined[key] = manifest[key]
+            combined[key] = data[key]
         for section in SECTIONS:
-            for key, value in manifest.get(section, {}).items():
+            for key, value in data.get(section, {}).items():
                 if key in combined[section] and combined[section][key] != value:
                     raise ValueError(f"Conflicting {section}.{key} in {path}")
                 combined[section][key] = value
-    validate(combined)
+    combined.update(tools="tools", sources="sources")
+    archives = combined["archives"]
+    for target, entry in combined["targets"].items():
+        if (component := "lib-profiling-" + target) in archives:
+            entry["profiling"] = component
+    if "vendor-llvm" in archives:
+        combined["vendor-llvm"] = "vendor-llvm"
+    if local:
+        for entry in combined["targets"].values():
+            if "gui" in entry and entry["gui"] not in archives:
+                del entry["gui"]
+            for source_group in ("vendor-base", "vendor-gui"):
+                if set(entry.get(source_group, ())).difference(archives):
+                    del entry[source_group]
+        for selection in combined["hosts"].values():
+            selection["targets"] = [
+                target for target in selection["targets"] if target in combined["targets"]
+            ]
+            ios = selection.pop("ios", [])
+            if ios and all(
+                target in selection["targets"] and "gui" in combined["targets"][target]
+                for target in ios
+            ):
+                selection["ios"] = ios
+            if selection["targets"] and selection["default-target"] not in selection["targets"]:
+                selection["default-target"] = selection["targets"][0]
+    references = validate(combined, local=local)
+    if local:
+        combined["archives"] = {key: value for key, value in archives.items() if key in references}
+    elif unused := archives.keys() - references:
+        raise ValueError(f"Unreferenced component archives: {', '.join(sorted(unused))}")
     return combined
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--local",
+        action="store_true",
+        help="Include locally available targets and optional components",
+    )
+    parser.add_argument(
+        "--check-archives",
+        action="store_true",
+        help="Check files and sizes in the output directory before release",
+    )
     parser.add_argument("fragments", type=Path, nargs="+")
     args = parser.parse_args()
-    write(args.output, merge(args.fragments))
+    manifest = merge(args.fragments, local=args.local)
+    if args.check_archives:
+        for entry in manifest["archives"].values():
+            path = args.output.parent / entry["path"]
+            if path.stat().st_size != entry["size"]:
+                raise ValueError(f"Incorrect size for {path}")
+    write(args.output, manifest)
 
 
 if __name__ == "__main__":

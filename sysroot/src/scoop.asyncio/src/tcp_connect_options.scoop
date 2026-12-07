@@ -51,12 +51,22 @@ public class TcpConnectOptions internal constructor(
 /**
  * A failed concrete address attempt and its original exception.
  */
-public struct TcpConnectionFailure(val address: SocketAddress, val cause: Throwable)
+public struct TcpConnectionFailure(
+    /** Socket address whose connection attempt failed. */
+    val address: SocketAddress,
+    /** Original throwable reported by this failure. */
+    val cause: Throwable
+)
 
 /**
  * A failed address-family resolution and its original exception.
  */
-public struct TcpResolutionFailure(val family: AddressFamily, val cause: Throwable)
+public struct TcpResolutionFailure(
+    /** Address family whose resolution failed. */
+    val family: AddressFamily,
+    /** Original throwable reported by this failure. */
+    val cause: Throwable
+)
 
 /**
  * All usable TCP candidates failed; retains individual connection and resolution failures.
@@ -78,7 +88,7 @@ public class TcpConnectException internal constructor(
      * Address-family lookup failures collected before termination.
      */
     public val resolutionFailures: Array<TcpResolutionFailure>
-): Exception(Some("all TCP connection candidates failed"))
+) : Exception(Some("all TCP connection candidates failed"))
 
 /**
  * Address resolution exceeded its configured time limit for the specified family.
@@ -104,7 +114,7 @@ public class TcpResolutionTimeoutException internal constructor(
          * The measured elapsed time when the timeout was reported.
          */
     public val elapsed: Duration
-): Exception(Some("TCP address resolution timeout"))
+) : Exception(Some("TCP address resolution timeout"))
 
 /**
  * The connection procedure exceeded its configured limit; retains completed attempt and resolution
@@ -135,4 +145,4 @@ public class TcpConnectTimeoutException internal constructor(
          * Address-family lookup failures collected before termination.
          */
     public val resolutionFailures: Array<TcpResolutionFailure>
-): Exception(Some("TCP connection timeout"))
+) : Exception(Some("TCP connection timeout"))

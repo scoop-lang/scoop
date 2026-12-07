@@ -3,11 +3,15 @@ package scoop.ui
 import scoop.collections.HashMap
 import scoop.window.ActiveApplication
 
-public class UiApplication internal constructor(private val root: UiApplicationRoot): Closeable {
-    public val isClosed: Boolean get() {
-        root.host.checkThread();
-        return root.closed
-    }
+/** Mounted application-wide UI and the scope that owns it. */
+public class UiApplication internal constructor(private val root: UiApplicationRoot) : Closeable {
+    /** Whether this resource has been closed. */
+    public val isClosed: Boolean
+        get() {
+            root.host.checkThread();
+            return root.closed
+        }
+    /** Releases this resource. Repeated calls after release have no effect. */
     public override fun close() {
         root.close()
     }
@@ -16,7 +20,7 @@ public class UiApplication internal constructor(private val root: UiApplicationR
 internal class UiApplicationRoot(
     val host: UiHost,
     val application: ActiveApplication
-): UiUpdateRoot, StateInvalidationTarget {
+) : UiUpdateRoot, StateInvalidationTarget {
     val scope = ApplicationScope(this)
     private var component: ApplicationComponent? = None
     private var mounted = false
@@ -28,70 +32,61 @@ internal class UiApplicationRoot(
     var closed = false
     override var pendingEnqueued = false
 
-    fun <C: ApplicationComponent> mount(create: (ApplicationScope) -> C) {
+    fun <C : ApplicationComponent> mount(create: (ApplicationScope) -> C) {
         val value = create(scope)
         value.claim(scope)
         component = Some(value)
         rebuild()
-        if (!isOpen)
-            return
+        if (!isOpen) return
         value.onMount()
         mounted = true
         for (entry in entries)
             entry.mount()
     }
     override fun stateChanged(invalidation: UiInvalidation) {
-        if (isOpen)
-            host.enqueue(this)
+        if (isOpen) host.enqueue(this)
     }
     override fun dispatchUpdate() {
         dispatch { rebuild() }
     }
     private fun rebuild() {
-        if (!isOpen)
-            return
+        if (!isOpen) return
         val collector = DependencyCollector()
         val next = evaluateUi(Some(collector)) { component!!.render() }
-        if (!isOpen)
-            return
+        if (!isOpen) return
         replaceStateDependencies(this, dependencies, collector)
         reconcile(next.items)
     }
     private fun reconcile(descriptions: Array<ApplicationItem>) {
         val previous = entries
-        val plan =
-            matchSiblings(
-                previous,
-                descriptions,
-                { it.item.key },
-                { it.key },
-                { entry, next -> entry.active && entry.item.description.sameType(next.description) }
-            )
-        for (index in 0L ..< previous.size)
-            if (!plan.used[index])
-                previous[index].deactivate()
+        val plan = matchSiblings(
+            previous,
+            descriptions,
+            { it.item.key },
+            { it.key },
+            { entry, next -> entry.active && entry.item.description.sameType(next.description) }
+        )
+        for (index in 0L..<previous.size)
+            if (!plan.used[index]) previous[index].deactivate()
         var failure: Throwable? = None
-        for (index in 0L ..< previous.size)
-            if (!plan.used[index])
-                failure = cleanupUi(failure) { previous[index].unmount() }
+        for (index in 0L..<previous.size)
+            if (!plan.used[index]) failure = cleanupUi(failure) { previous[index].unmount() }
         throwUi(failure)
-        if (!isOpen)
-            return
+        if (!isOpen) return
         val next = ArrayList<MountedApplicationEntry>()
         val created = ArrayList<MountedApplicationEntry>()
         try {
-            for (index in 0L ..< descriptions.size) {
-                if (!isOpen)
-                    break
-                val entry =
-                    when (plan.positions[index]) {
-                        case Some(val position) -> previous[position]
-                        case None -> {
-                            val entry = MountedApplicationEntry(this, descriptions[index])
-                            created.add(entry)
-                            entry
-                        }
+            for (index in 0L..<descriptions.size) {
+                if (!isOpen) break
+                val entry = when (plan.positions[index]) {
+                    case Some(val position) -> previous[position]
+
+                    case None -> {
+                        val entry = MountedApplicationEntry(this, descriptions[index])
+                        created.add(entry)
+                        entry
                     }
+                }
                 next.add(entry)
             }
         } catch (error: Throwable) {
@@ -110,18 +105,15 @@ internal class UiApplicationRoot(
             return
         }
         entries = next.toArray()
-        for (index in 0L ..< entries.size) {
-            if (!isOpen)
-                break
+        for (index in 0L..<entries.size) {
+            if (!isOpen) break
             entries[index].replace(descriptions[index])
-            if (mounted)
-                entries[index].mount()
+            if (mounted) entries[index].mount()
         }
     }
     fun dispatch(action: () -> Unit): Boolean {
         host.checkThread()
-        if (!isOpen)
-            return false
+        if (!isOpen) return false
         depth += 1
         try {
             action()
@@ -133,13 +125,11 @@ internal class UiApplicationRoot(
             case None -> {}
         }
         depth -= 1
-        if (!isOpen && depth == 0)
-            finishRetirement()
+        if (!isOpen && depth == 0) finishRetirement()
         return isOpen
     }
     private fun stop() {
-        if (!isOpen)
-            return
+        if (!isOpen) return
         isOpen = false
         scope.deactivate()
         for (subscription in dependencies.values)
@@ -150,11 +140,9 @@ internal class UiApplicationRoot(
     }
     fun close() {
         host.checkThread()
-        if (closed)
-            return
+        if (closed) return
         stop()
-        if (depth == 0)
-            finishRetirement()
+        if (depth == 0) finishRetirement()
     }
     private fun finishRetirement() {
         failure = cleanupUi(failure) { retire() }
@@ -166,8 +154,7 @@ internal class UiApplicationRoot(
         }
     }
     private fun retire() {
-        if (closed)
-            return
+        if (closed) return
         closed = true
         var failure: Throwable? = None
         for (entry in entries)
@@ -176,8 +163,7 @@ internal class UiApplicationRoot(
         failure = cleanupUi(failure) { throwUi(scope.retireManaged()) }
         val value = component
         component = None
-        if (mounted)
-            failure = cleanupUi(failure) { value!!.onUnmount() }
+        if (mounted) failure = cleanupUi(failure) { value!!.onUnmount() }
         failure = cleanupUi(failure) { throwUi(scope.release()) }
         host.detachedApplication(this)
         throwUi(failure)

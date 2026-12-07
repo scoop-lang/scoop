@@ -11,7 +11,7 @@ import scoop.test.*
 
 @Test
 private class Win32AsyncioTest {
-    @Test
+    @Test(useProcess = true)
     fun `native dialog menu and resize keep timers alive and cancellation drains leases`() {
         val handler = WindowsSessionHandler()
         Application().runWithAsyncio(handler)
@@ -65,7 +65,7 @@ private class WindowsSessionHandler: ApplicationHandler {
             }
         }
         application.setControlFlow(
-            ControlFlow.WaitUntil(MonotonicTimeSource.markNow() + Duration.seconds(10L))
+            ControlFlow.WaitUntil(MonotonicTimeSource.now() + Duration.seconds(10L))
         )
         val scope = currentApplicationScope()
         val loop = currentEventLoop()

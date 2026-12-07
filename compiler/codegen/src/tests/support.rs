@@ -620,24 +620,7 @@ pub(super) fn test_safepoints_for_owner(
     entry: scoop_lir::BlockId,
 ) -> scoop_lir::SafepointIdentities {
     fn successors(block: &BasicBlock) -> Vec<scoop_lir::BlockId> {
-        if let Some(Instruction::Invoke { site }) = block.instructions.last() {
-            assert!(
-                matches!(block.terminator, Terminator::Br(target) if target == site.normal()),
-                "test invoke block must branch to its normal successor"
-            );
-            return vec![site.normal(), site.unwind()];
-        }
-        match block.terminator {
-            Terminator::Br(target) => vec![target],
-            Terminator::CondBr {
-                then_block,
-                else_block,
-                ..
-            } => vec![then_block, else_block],
-            Terminator::Return { .. } | Terminator::Resume { .. } | Terminator::Unreachable => {
-                Vec::new()
-            }
-        }
+        block.terminator.successors().collect()
     }
 
     let mut visited = HashSet::new();
@@ -670,10 +653,7 @@ pub(super) fn test_safepoints_for_owner(
     let mut references = HashSet::new();
     let mut identities = Vec::new();
     for block in postorder {
-        for instruction in &blocks[block].instructions {
-            let Some((role, reference)) = instruction.safepoint() else {
-                continue;
-            };
+        for (role, reference) in blocks[block].safepoints() {
             assert!(
                 references.insert(reference),
                 "test fixture reuses a safepoint reference"
@@ -888,7 +868,12 @@ fn abi_argument(
                 scoop_lir::AbiDirectParts::interface(value).unwrap(),
             ))
         }
-        scoop_lir::ScoopAbiValueShape::Aggregate => scoop_lir::AbiArgument::Indirect(value),
+        scoop_lir::ScoopAbiValueShape::Aggregate => {
+            let passing = scoop_lir::IndirectPassing::ByValue {
+                alignment: value.layout().alignment(),
+            };
+            scoop_lir::AbiArgument::Indirect(value, passing)
+        }
     }
 }
 
@@ -908,7 +893,7 @@ pub(super) fn scoop_signature(
         match abi_argument(structs, enums, return_ty) {
             scoop_lir::AbiArgument::ElidedZst(value) => scoop_lir::AbiReturn::ElidedZst(value),
             scoop_lir::AbiArgument::Direct(value) => scoop_lir::AbiReturn::Direct(value),
-            scoop_lir::AbiArgument::Indirect(value) => scoop_lir::AbiReturn::Indirect(value),
+            scoop_lir::AbiArgument::Indirect(value, _) => scoop_lir::AbiReturn::Indirect(value),
         }
     };
     scoop_lir::ScoopAbiSignature::new(arguments, result, scoop_lir::CallingConvention::Cdecl)
@@ -944,7 +929,6 @@ pub(super) fn string_metadata_for(target: scoop_lir::LirTargetProfile) -> LirMet
         align: 8,
         fields: Vec::new(),
         c_layout: None,
-        interior_mutable: false,
         kind: LayoutKind::Intrinsic(scoop_lir::IntrinsicTypeRepresentation::String),
     });
     let mut type_descriptors = Arena::new();
@@ -1150,6 +1134,7 @@ pub(super) fn values_module() -> Module {
         ]
         .into(),
         terminator: Terminator::CondBr {
+            weights: None,
             cond: Value::Temp(t3),
             then_block,
             else_block,
@@ -1262,10 +1247,13 @@ pub(super) fn strong_shape_ir_of(module: &Module) -> String {
 }
 
 pub(super) fn try_strong_shape_ir_of(module: &Module) -> Result<String, CodegenError> {
-    let foundation = scoop_lir::ConeLirFoundation::from_module(module)
-        .map_err(|error| CodegenError(format!("strong LIR projection failed: {error}")))?;
-    let surface = scoop_lir::ObjectSymbolSurfaceV1::from_foundation(&foundation)
-        .map_err(|error| CodegenError(format!("strong symbol projection failed: {error}")))?;
+    let foundation = scoop_lir::ConeLirFoundation::from_module(module).map_err(|error| {
+        CodegenError::internal_cause(format!("strong LIR projection failed: {error}"), error)
+    })?;
+    let surface =
+        scoop_lir::ObjectSymbolSurfaceV1::from_foundation(&foundation).map_err(|error| {
+            CodegenError::internal_cause(format!("strong symbol projection failed: {error}"), error)
+        })?;
     let context = Context::create();
     let llvm = context.create_module("strong-shape-test");
     let descriptor_type =
@@ -1318,8 +1306,9 @@ pub(super) fn try_strong_shape_ir_of(module: &Module) -> Result<String, CodegenE
             external: &external_type_globals,
         },
     )?;
-    llvm.verify()
-        .map_err(|error| CodegenError(format!("invalid strong shape LLVM module: {error}")))?;
+    llvm.verify().map_err(|error| {
+        CodegenError::backend(format!("invalid strong shape LLVM module: {error}"), error)
+    })?;
     Ok(llvm.print_to_string().to_string())
 }
 

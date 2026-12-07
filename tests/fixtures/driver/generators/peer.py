@@ -101,6 +101,13 @@ def generated_source(method):
         return '// 中文前缀\n{ return "中文\\n\\"quoted\\"" } /* suffix */'
     if name == "echo":
         return "{ return value }"
+    if name == "guardedEcho":
+        # Exercise statement offsets beyond the end of the file declaring the method.
+        return (
+            "{\n"
+            + "\n" * 1024
+            + "val _: ValueDecoder<T> = T.Companion\n val result: () -> T = { value }\n return result() }"
+        )
     assert name == "value"
     return "{ return 42 }"
 
@@ -110,7 +117,7 @@ def main():
     assert request["method"] == "generator/generate"
     assert isinstance(request["id"], str)
     params = request["params"]
-    assert params["protocolVersion"] == 1
+    assert params["protocolVersion"] == 2
     methods = [(task, method) for task in params["tasks"] for method in task["methods"]]
     assert methods
     if MODE in {"cache", "fragment-warning"}:
@@ -173,6 +180,7 @@ def main():
         diagnostics.append(
             {
                 "severity": "warning",
+                "code": "PEER_WARNING",
                 "message": "fragment warning",
                 "location": {
                     "source": {

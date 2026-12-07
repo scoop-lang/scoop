@@ -1,21 +1,70 @@
 package dev.m34
-fun check(value: Boolean) { if (!value) { throw IllegalStateException() } }
+
+fun check(value: Boolean) {
+    if (!value) {
+        throw IllegalStateException()
+    }
+}
+
 fun known(): Int {
     val value: Base = Final(1)
     gcCollect()
     return value.get()
 }
+
 fun inherited(): Int {
     val value: Base = Inherited(5)
     gcCollect()
     return value.get()
 }
+
 fun openParameter(value: Base): Int = value.get()
-fun externalResult(): Int = unknown().get()
+
+fun externalResult(): Int = fixedResult().get()
+
+fun varyingExternal(hidden: Boolean): Int = selectedResult(hidden).get()
+
+fun interfaceParameter(value: Measure): Int = value.get()
+
+fun inheritedInterface(): Int {
+    val value: Measure = Inherited(5)
+    return value.get()
+}
+
+fun projectedInt(value: Int): Int = intProject().project(value)
+
+fun projectedLong(value: Long): Int = longProject().project(value)
+
+fun defaultProjection(value: Long): Int = longProject().doubled(value)
+
+fun retainedFactory(counter: FactoryCounter, mode: Int, count: Int): Int {
+    val value = countedResult(counter, mode)
+    var total = 0
+    var i = 0
+    while (i < count) {
+        total += value.get()
+        i += 1
+    }
+    return total
+}
+
 fun main() {
+    val counter = FactoryCounter(0)
+    check(retainedFactory(counter, 0, 2) == 198 && counter.calls == 1)
+    check(retainedFactory(counter, 1, 3) == 297 && counter.calls == 2)
+    try {
+        retainedFactory(counter, -1, 0)
+        check(false)
+    } catch (_: IllegalStateException) {
+        check(counter.calls == 3)
+    }
     check(known() == 70 && inherited() == 5)
     check(openParameter(Final(1)) == 70)
-    check(openParameter(unknown()) == 99 && externalResult() == 99)
+    check(openParameter(fixedResult()) == 99 && externalResult() == 99)
+    check(varyingExternal(true) == 99 && varyingExternal(false) == 5)
+    check(interfaceParameter(fixedResult()) == 99 && interfaceParameter(Inherited(5)) == 5)
+    check(inheritedInterface() == 5)
+    check(projectedInt(7) == 8 && projectedLong(7L) == 9 && defaultProjection(12L) == 28)
     check(generic(Final(2)) == 70)
     println("devirtualized artifacts")
 }

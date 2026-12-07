@@ -1,6 +1,7 @@
 package scoop.tests.ui.scenecache
 
 import scoop.graphics.*
+import scoop.platform.time.MonotonicInstant
 import scoop.platform.time.MonotonicTimeSource
 import scoop.surface.*
 import scoop.test.*
@@ -10,12 +11,11 @@ import scoop.window.*
 
 @Test
 private class UiSceneCacheTest {
-    @Test
+    @Test(useProcess = true)
     fun `cached local scenes retain drawings and reassemble current input anchors and clipping`() {
         val probe = SceneCacheProbe()
-        UiHost { host, active, event -> probe.event(host, active, event) }.use {
-            host -> Application().run(host)
-        }
+        UiHost { host, active, event -> probe.event(host, active, event) }
+            .use { host -> Application().run(host) }
         assertTrue(probe.finished)
         // A window manager may apply the resize after the current frame is accepted.
         assertTrue(probe.discarded == 0 || probe.discarded == 1)
@@ -35,6 +35,11 @@ private class UiSceneCacheTest {
 }
 
 internal class SceneCacheProbe {
+    var sampledScenes = 0
+    var readAnimation = true
+    var readClock = false
+    var sampledAlpha = 0.0
+    var sampledTime: MonotonicInstant? = None
     val revision = state(0L)
     val open = state(true)
     val anchor = LayoutAnchor()
@@ -44,6 +49,7 @@ internal class SceneCacheProbe {
     val records = MutableArray<Int>(2L) { _ -> 0 }
     var root: ComponentScope? = None
     var group: ComponentScope? = None
+    var sampledScope: ComponentScope? = None
     var animation: Animatable<Double>? = None
     var window: Window? = None
     var groupScenes = 0
@@ -54,7 +60,7 @@ internal class SceneCacheProbe {
     var dynamicRecords = 0
     var mounts = 0
     var unmounts = 0
-    var phase = 0
+    var phase = -1
     var offset = 0.0
     var clipWidth = 200.0
     var hidden = false
@@ -66,16 +72,21 @@ internal class SceneCacheProbe {
     var discarded = 0
     var restoredMeasures = 0
     var restoredRecords = 0
+    var backdrop = false
+    var backdropFilter = false
+    var backdropScenes = 0
+    var background = Color.White
     var finished = false
 
     fun event(host: UiHost, active: ActiveApplication, event: ApplicationEvent) {
         when (event) {
             case Resumed -> {
-                active.setControlFlow(
-                    ControlFlow.WaitUntil(MonotonicTimeSource.markNow() + Duration.seconds(20L))
-                )
-                val native =
-                    active.createWindow(
+                active
+                    .setControlFlow(
+                        ControlFlow.WaitUntil(MonotonicTimeSource.now() + Duration.seconds(20L))
+                    )
+                val native = active
+                    .createWindow(
                         windowAttributes {
                             title = "Scoop scene cache"
                             size = LogicalSize(320.0, 160.0)
@@ -85,23 +96,36 @@ internal class SceneCacheProbe {
                 host.attach(native, { scope -> CachedTestScene(this, active, scope) })
                 native.requestFocus()
             }
-            case NewEvents(StartCause.Deadline) -> fail(
-                Some(
-                    f"scene cache timed out at ${phase}: frames=${frames}, completed=${
-                        completed
-                    }, mounts=${mounts}, visible=${window!!.isVisible}, occluded=${
-                        window!!.isOccluded
-                    }"
+
+            case NewEvents(StartCause.Deadline) ->
+                fail(
+                    Some(
+                        f"scene cache timed out at ${phase}: frames=${frames}, completed=${
+                            completed
+                        }, mounts=${mounts}, visible=${window!!.isVisible}, occluded=${
+                            window!!.isOccluded
+                        }"
+                    )
                 )
-            )
             else -> {}
         }
     }
 
     fun accepted(active: ActiveApplication) {
         when (phase) {
+            case - 1 -> {
+                assertEquals(1, sampledScenes)
+                assertEquals(1.0, sampledAlpha)
+                next()
+            }
+
             case 0 -> {
-                for (index in 0L ..< 2L) {
+                assertEquals(1, sampledScenes)
+                assertEquals(1.0, sampledAlpha)
+                readAnimation = false
+                readClock = true
+                sampledScope!!.requestFrame()
+                for (index in 0L..<2L) {
                     assertEquals(1, measures[index])
                     assertEquals(1, scenes[index])
                     assertEquals(1, records[index])
@@ -109,7 +133,11 @@ internal class SceneCacheProbe {
                 assertEquals(0x00ff00L, overlap)
                 next()
             }
+
             case 1 -> {
+                assertEquals(2, sampledScenes)
+                assertTrue(sampledTime != None)
+                readClock = false
                 assertEquals(1, groupScenes)
                 assertEquals(1, scenes[0L])
                 assertEquals(1, scenes[1L])
@@ -117,7 +145,9 @@ internal class SceneCacheProbe {
                 offset = 30.0
                 next()
             }
+
             case 2 -> {
+                assertEquals(3, sampledScenes)
                 assertEquals(Some(Rect(50.0, 20.0, 40.0, 30.0)), areas[0L]!!.visibleBounds)
                 assertEquals(Some(Point(25.0, 10.0)), areas[0L]!!.toLocal(Point(75.0, 30.0)))
                 assertEquals(50.0, overlayX)
@@ -126,7 +156,9 @@ internal class SceneCacheProbe {
                 clipWidth = 55.0
                 next()
             }
+
             case 3 -> {
+                assertEquals(3, sampledScenes)
                 assertEquals(Some(Rect(50.0, 20.0, 35.0, 30.0)), areas[0L]!!.visibleBounds)
                 assertEquals(Some(Rect(70.0, 20.0, 15.0, 30.0)), areas[1L]!!.visibleBounds)
                 assertEquals(0x00ff00L, overlap)
@@ -135,6 +167,7 @@ internal class SceneCacheProbe {
                 phase += 1
                 group!!.requestFrame()
             }
+
             case 4 -> {
                 assertEquals(0x0000ffL, overlap)
                 assertEquals(2, groupScenes)
@@ -143,6 +176,7 @@ internal class SceneCacheProbe {
                 areas[0L]!!.scope.enabled = false
                 next()
             }
+
             case 5 -> {
                 assertFalse(areas[0L]!!.canFocus)
                 assertTrue(areas[1L]!!.canFocus)
@@ -152,6 +186,7 @@ internal class SceneCacheProbe {
                 phase += 1
                 root!!.requestLayout()
             }
+
             case 6 -> {
                 assertEquals(None, areas[0L]!!.visibleBounds)
                 assertEquals(None, areas[1L]!!.visibleBounds)
@@ -160,6 +195,7 @@ internal class SceneCacheProbe {
                 phase += 1
                 root!!.requestLayout()
             }
+
             case 7 -> {
                 assertTrue(areas[0L]!!.canFocus)
                 assertEquals(2, scenes[0L])
@@ -170,6 +206,7 @@ internal class SceneCacheProbe {
                 phase += 1
                 revision.value += 1L
             }
+
             case 8 -> {
                 assertEquals(3, scenes[0L])
                 assertEquals(3, scenes[1L])
@@ -179,6 +216,7 @@ internal class SceneCacheProbe {
                 phase += 1
                 animation!!.snapTo(0.5)
             }
+
             case 9 -> {
                 assertEquals(0.5, alpha)
                 assertEquals(2, dynamicRecords)
@@ -188,21 +226,84 @@ internal class SceneCacheProbe {
                 discardNext = true
                 next()
             }
+
             case 10 -> {
                 assertTrue(discarded == 0 || discarded == 1)
                 assertEquals(Some(Rect(65.0, 20.0, 35.0, 30.0)), areas[0L]!!.visibleBounds)
                 assertEquals(65.0, overlayX)
                 assertEquals(3, scenes[0L])
                 assertEquals(restoredRecords, records[0L])
+                backdrop = true
+                background = Color(0.0, 0.0, 1.0)
+                phase += 1
+                group!!.requestFrame()
+            }
+
+            case 11 -> {
+                assertPixel(0x800080L)
+                backdropScenes = groupScenes
+                background = Color(0.0, 1.0, 0.0)
+                next()
+            }
+
+            case 12 -> {
+                assertPixel(0x008080L)
+                assertEquals(backdropScenes, groupScenes)
+                assertEquals(3, scenes[0L])
+                assertEquals(restoredRecords, records[0L])
+                backdropFilter = true
+                phase += 1
+                group!!.requestFrame()
+            }
+
+            case 13 -> {
+                assertPixel(0x008080L)
+                assertEquals(backdropScenes + 1, groupScenes)
+                next()
+            }
+
+            case 14 -> {
+                // Borrowed filter wrappers were closed after each save, before restore.
+                assertPixel(0x008080L)
+                assertEquals(backdropScenes + 2, groupScenes)
+                assertEquals(3, scenes[0L])
+                clipWidth = 0.0
+                next()
+            }
+
+            case 15 -> {
+                assertPixel(0x00ff00L)
+                for (area in areas)
+                    assertEquals(None, area!!.visibleBounds)
+                assertEquals(3, scenes[0L])
+                assertEquals(restoredRecords, records[0L])
+                clipWidth = 55.0
+                next()
+            }
+
+            case 16 -> {
+                assertPixel(0x008080L)
+                for (area in areas)
+                    assertTrue(area!!.visibleBounds != None)
+                assertEquals(3, scenes[0L])
+                assertEquals(restoredRecords, records[0L])
                 finished = true
                 phase += 1
                 active.requestExit()
             }
+
             else -> {}
         }
     }
     private fun next() {
         phase += 1
         root!!.requestFrame()
+    }
+    private fun assertPixel(expected: Long) {
+        assertTrue(overlap >= 0L)
+        for (divisor in [1L, 256L, 65536L]) {
+            val channel = expected / divisor % 256L
+            assertTrue(overlap / divisor % 256L in channel - 2L..channel + 2L)
+        }
     }
 }

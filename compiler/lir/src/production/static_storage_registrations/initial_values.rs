@@ -142,8 +142,11 @@ impl StaticInitialStateEncoder<'_> {
                         &values[variant.index() as usize].to_le_bytes()
                             [..kind.width().bytes() as usize],
                     ),
-                    EnumRepr::Tagged { variants, .. } => {
-                        self.write(base_offset, &u64::from(variant.index()).to_le_bytes())?;
+                    EnumRepr::Tagged { tag, variants, .. } => {
+                        self.write(
+                            base_offset,
+                            &u64::from(variant.index()).to_le_bytes()[..tag.bytes() as usize],
+                        )?;
                         for (field, layout) in fields
                             .iter()
                             .zip(&variants[variant.index() as usize].fields)

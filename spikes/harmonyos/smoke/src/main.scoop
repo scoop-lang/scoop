@@ -1,0 +1,39 @@
+package dev.scoop.harmonyos
+
+private class Box(val text: String)
+
+private class SmokeError(val text: String) : Exception(None)
+
+private class Cleanup {
+    var done: Boolean = false
+}
+
+private fun fail(text: String, cleanup: Cleanup): Nothing {
+    try {
+        throw SmokeError(text)
+    } finally {
+        gcCollect()
+        cleanup.done = true
+    }
+}
+
+fun main(args: Array<String>): Int {
+    if (args.size != 3L || args[1L] != "鸿蒙" || args[2L] != "hello world") {
+        throw IllegalStateException(Some("argv mismatch"))
+    }
+    val first = Box(args[1L])
+    val second = Box(args[2L])
+    val cleanup = Cleanup()
+    gcCollect()
+    try {
+        fail(first.text + "-" + second.text, cleanup)
+    } catch (error: SmokeError) {
+        gcCollect()
+        if (!cleanup.done || error.text != "鸿蒙-hello world") {
+            throw IllegalStateException(Some("GC or exception mismatch"))
+        }
+    }
+    println("Scoop on HarmonyOS")
+    println("UTF-8 argv, GC, catch and finally passed")
+    return 0
+}

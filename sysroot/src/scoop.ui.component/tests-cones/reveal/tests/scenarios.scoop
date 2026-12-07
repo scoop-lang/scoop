@@ -12,8 +12,12 @@ internal fun advanceReveal(probe: RevealProbe) {
             probe.assertFocus(0L)
             assertFalse(probe.areas[1L]!!.canFocus)
             probe.next {
+                val innerRevision = probe.inner.requestRevision
+                val outerRevision = probe.outer.requestRevision
                 assertTrue(probe.group!!.requestFocus())
-                assertEquals(Point(288.0, 302.0), probe.inner.offset)
+                assertTrue(probe.inner.requestRevision > innerRevision)
+                assertEquals(outerRevision, probe.outer.requestRevision)
+                assertEquals(Point(0.0, 0.0), probe.inner.offset)
                 assertEquals(Point(0.0, 0.0), probe.outer.offset)
                 assertTrue(probe.handles[1L].isPending)
                 assertTrue(probe.group!!.isPending)
@@ -113,7 +117,7 @@ internal fun advanceReveal(probe: RevealProbe) {
                     probe.window!!.requestFocus()
                     probe.waiting = false
                 }
-            probe.checkpoint!!.schedule(MonotonicTimeSource.markNow() + Duration.milliseconds(100L))
+            probe.checkpoint!!.schedule(MonotonicTimeSource.now() + Duration.milliseconds(100L))
         }
         case 13 -> {
             probe.assertFocus(0L)

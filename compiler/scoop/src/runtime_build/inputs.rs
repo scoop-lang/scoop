@@ -14,16 +14,22 @@ pub(super) struct Inputs {
 impl Inputs {
     pub fn read(request: &RuntimeBuildRequest<'_>) -> Result<Self, RuntimeBuildError> {
         let root = dunce::canonicalize(request.runtime_root).map_err(|cause| {
-            error(format!(
-                "runtime source root {}: {cause}",
-                request.runtime_root.display()
-            ))
+            error(
+                scoop_source::DiagnosticCode::E2201,
+                format!(
+                    "runtime source root {}: {cause}",
+                    request.runtime_root.display()
+                ),
+            )
         })?;
         let vendor = dunce::canonicalize(request.vendor_root).map_err(|cause| {
-            error(format!(
-                "vendor source root {}: {cause}",
-                request.vendor_root.display()
-            ))
+            error(
+                scoop_source::DiagnosticCode::E2201,
+                format!(
+                    "vendor source root {}: {cause}",
+                    request.vendor_root.display()
+                ),
+            )
         })?;
         let sources = request
             .target
@@ -34,7 +40,12 @@ impl Inputs {
                 path.strip_prefix("runtime/")
                     .map(|path| root.join(path))
                     .or_else(|| path.strip_prefix("vendor/").map(|path| vendor.join(path)))
-                    .ok_or_else(|| error(format!("invalid runtime source rule {path}")))
+                    .ok_or_else(|| {
+                        error(
+                            scoop_source::DiagnosticCode::ICE2201,
+                            format!("invalid runtime source rule {path}"),
+                        )
+                    })
             })
             .collect::<Result<Vec<_>, _>>()?;
         let mut includes: Vec<_> = request
@@ -50,39 +61,57 @@ impl Inputs {
             request.target.lir_target(),
             request.unwind_prefix,
         )
-        .map_err(error)?
+        .map_err(|cause| error(cause.code(), cause))?
         {
             includes.push(include);
         }
-        let flags: Vec<_> = request
+        let mut flags = request.target.runtime_build().runtime_c_flags();
+        flags.extend(
+            request
+                .optimization
+                .c_flags()
+                .iter()
+                .copied()
+                .chain([if request.enable_gc_stress {
+                    "-DSCOOP_ENABLE_GC_STRESS=1"
+                } else {
+                    "-DSCOOP_ENABLE_GC_STRESS=0"
+                }])
+                .chain([if request.enable_startup_stats {
+                    "-DSCOOP_ENABLE_STARTUP_STATS=1"
+                } else {
+                    "-DSCOOP_ENABLE_STARTUP_STATS=0"
+                }])
+                .chain([if request.profile_runtime.is_some() {
+                    "-DSCOOP_ENABLE_PROFILING=1"
+                } else {
+                    "-DSCOOP_ENABLE_PROFILING=0"
+                }])
+                .chain([
+                    "-funwind-tables",
+                    "-fasynchronous-unwind-tables",
+                    "-fno-lto",
+                ])
+                .map(str::to_owned),
+        );
+        let path = |p: &Path| {
+            HostPathCarrier::from_path(p)
+                .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2201, cause))
+        };
+        let minimum_os = match request
             .target
-            .runtime_build()
-            .runtime_c_flags()
-            .into_iter()
-            .chain(request.optimization.c_flags().iter().copied())
-            .chain([if request.enable_gc_stress {
-                "-DSCOOP_ENABLE_GC_STRESS=1"
-            } else {
-                "-DSCOOP_ENABLE_GC_STRESS=0"
-            }])
-            .chain([if request.enable_startup_stats {
-                "-DSCOOP_ENABLE_STARTUP_STATS=1"
-            } else {
-                "-DSCOOP_ENABLE_STARTUP_STATS=0"
-            }])
-            .chain([if request.profile_runtime.is_some() {
-                "-DSCOOP_ENABLE_PROFILING=1"
-            } else {
-                "-DSCOOP_ENABLE_PROFILING=0"
-            }])
-            .chain([
-                "-funwind-tables",
-                "-fasynchronous-unwind-tables",
-                "-fno-lto",
-            ])
-            .map(str::to_owned)
-            .collect();
-        let path = |p: &Path| HostPathCarrier::from_path(p).map_err(error);
+            .c_bridge_toolchain()
+            .profile()
+            .contract()
+            .platform()
+        {
+            scoop_lir::CBridgePlatformContractV1::Darwin { deployment, .. } => {
+                Some(deployment.minimum_os().packed())
+            }
+            scoop_lir::CBridgePlatformContractV1::Linux { .. }
+            | scoop_lir::CBridgePlatformContractV1::Hmos { .. }
+            | scoop_lir::CBridgePlatformContractV1::Windows { .. } => None,
+        };
         let key = serde_json::to_vec(&(
             path(&root)?,
             path(&vendor)?,
@@ -96,10 +125,13 @@ impl Inputs {
                 .iter()
                 .map(|p| path(p))
                 .collect::<Result<Vec<_>, _>>()?,
-            encode(&request.target.lir_target().wire_id()).map_err(error)?,
-            encode(&scoop_lir::RuntimeAbiContract).map_err(error)?,
+            encode(&request.target.lir_target().wire_id())
+                .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2201, cause))?,
+            minimum_os,
+            encode(&scoop_lir::RuntimeAbiContract)
+                .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2201, cause))?,
         ))
-        .map_err(error)?;
+        .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2201, cause))?;
         Ok(Self {
             root,
             vendor,

@@ -142,19 +142,20 @@ pub(super) fn finalized_link_object_fixture() -> (
     let image =
         crate::bind_cone_image_v1(&builtins.clone(), production.image_plan().clone()).unwrap();
     let entry = crate::bind_entry_production_v1(builtins, production.entry_plan().clone()).unwrap();
-    let patched = crate::collect_registration_objects_v1(
+    let patched = crate::RegistrationObjectSetV1::new(
         safepoints,
         callables,
         types,
         immortal_objects,
         static_storages,
         initializations,
-        &objects,
+    );
+    let compatibility = CompatibilityRecord::new(
+        selection(),
+        ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        crate::test_macos_minimum(),
     )
     .unwrap();
-    let compatibility =
-        CompatibilityRecord::new(selection(), ArtifactCapabilityProfile::CROSS_CONE_GENERIC)
-            .unwrap();
     let image = crate::compute_runtime_image_fingerprint_v1(image, patched, compatibility).unwrap();
     let final_objects = crate::FinalRuntimeObjectsV1::new(image, entry);
     (production, final_objects, defined_symbols, requirements)

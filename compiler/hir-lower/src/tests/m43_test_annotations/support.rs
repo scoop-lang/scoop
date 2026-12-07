@@ -26,26 +26,26 @@ pub(super) fn marker_core() -> TrustedCoreFixture {
 pub(super) fn lower(
     text: &str,
     role: SourceRole,
-) -> Result<hir::DependencyHirOutput, Vec<ast::Diagnostic>> {
+) -> Result<hir::DependencyHirOutput, Vec<scoop_ast::SourceDiagnostic>> {
     lower_files(&[("tests/check.scoop", text, role)])
 }
 
 pub(super) fn lower_files(
     files: &[(&str, &str, SourceRole)],
-) -> Result<hir::DependencyHirOutput, Vec<ast::Diagnostic>> {
+) -> Result<hir::DependencyHirOutput, Vec<scoop_ast::SourceDiagnostic>> {
     lower_mode(files, false)
 }
 
 pub(super) fn lower_tests(
     files: &[(&str, &str, SourceRole)],
-) -> Result<hir::DependencyHirOutput, Vec<ast::Diagnostic>> {
+) -> Result<hir::DependencyHirOutput, Vec<scoop_ast::SourceDiagnostic>> {
     lower_mode(files, true)
 }
 
 fn lower_mode(
     files: &[(&str, &str, SourceRole)],
     tests: bool,
-) -> Result<hir::DependencyHirOutput, Vec<ast::Diagnostic>> {
+) -> Result<hir::DependencyHirOutput, Vec<scoop_ast::SourceDiagnostic>> {
     let sources = parsed_sources(files, tests);
     let cone = sources.cone();
     let core = marker_core();
@@ -81,9 +81,9 @@ pub(super) fn parsed_sources(
                 "src/execution/report.scoop",
                 "package scoop.test.execution\n\
                  @Extern(name = \"test_report\", abi = \"scoop\")\n\
-                 public fun runReportedTestCase(caseIndex: String, location: SourceLocation, initialize: () -> TestActions): TestResult\n\
+                 public fun runSelectedTestCase(arguments: Array<String>, caseIndex: String, caseName: String, useProcess: Boolean, location: SourceLocation, initialize: () -> TestActions): Boolean\n\
                  @Extern(name = \"test_complete\", abi = \"scoop\")\n\
-                 public fun completeTestRun(): Unit",
+                 public fun finishTestRun(arguments: Array<String>, status: Int): Int",
                 SourceRole::Production,
             ),
             (
@@ -122,7 +122,7 @@ pub(super) fn parsed_sources(
         .iter()
         .zip(&identities)
         .map(|((path, text, role), identity)| {
-            scoop_parser::CurrentConeSourceInput::new(identity, text, path.as_ref())
+            scoop_parser::CurrentConeSourceInput::new(identity, *text, path.as_ref())
                 .with_role(*role)
         })
         .collect::<Vec<_>>();

@@ -4,6 +4,8 @@ import scoop.platform.fs.OpenOptions
 
 /**
  * Rejects mode values outside the supported permission-bit range.
+ *
+ * @throws IllegalArgumentException If POSIX mode is invalid.
  */
 public fun requireFileMode(mode: Int) {
     if (mode < 0 || mode > 0xfff) throw IllegalArgumentException(Some("invalid POSIX mode"))
@@ -12,15 +14,25 @@ public fun requireFileMode(mode: Int) {
 // Maps checked open options to the shared native file helper flags, not OS O_* values.
 /**
  * Validates public open options and maps them to platform native flags.
+ *
+ * @throws IllegalArgumentException If no access is requested, a write-only option is used without
+ *   write access, append and truncate conflict, or mode is invalid.
  */
 public fun fileOpenFlags(options: OpenOptions): Int {
     if ((!options.read && !options.write) ||
-        ((options.append || options.truncate || options.create || options.createNew) && !options.write) ||
-        (options.append && options.truncate)) {
+        (
+            (options.append || options.truncate || options.create || options.createNew) &&
+                !options.write
+        ) ||
+        (options.append && options.truncate)
+    ) {
         throw IllegalArgumentException(Some("conflicting file open options"))
     }
     requireFileMode(options.mode)
-    return (if (options.read) 1 else 0) or (if (options.write) 2 else 0) or
-        (if (options.append) 4 else 0) or (if (options.create) 8 else 0) or
-        (if (options.createNew) 16 else 0) or (if (options.truncate) 32 else 0)
+    return (if (options.read) 1 else 0) or
+        (if (options.write) 2 else 0) or
+        (if (options.append) 4 else 0) or
+        (if (options.create) 8 else 0) or
+        (if (options.createNew) 16 else 0) or
+        (if (options.truncate) 32 else 0)
 }

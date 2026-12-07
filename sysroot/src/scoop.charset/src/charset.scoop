@@ -6,12 +6,21 @@ import scoop.text.*
  * A supported character encoding identified by its canonical name. Equality and hashing use that
  * name. Whole-value conversions are convenient for bounded input; [CharsetTranscoder] preserves
  * conversion state across buffers.
+ *
+ * ```scoop
+ * import scoop.charset.Charset
+ *
+ * val encoded = Charset.Gbk.encode("中文")
+ * println(Charset.Gbk.decode(encoded))
+ * ```
  */
 public class Charset private constructor(
     /**
      * The canonical encoding name after resolving accepted aliases.
      */
-    public val name: String) : Equals<Charset>, Hash, ToString {
+    public val name: String,
+    internal val encoding: Encoding
+) : Equals<Charset>, Hash, ToString {
     /**
      * Compares canonical encoding names, so accepted aliases identify the same charset.
      */
@@ -28,33 +37,72 @@ public class Charset private constructor(
     /**
      * Decodes bytes using the selected BOM and byte-order policy. Malformed input throws
      * [CharsetException].
+     *
+     * @throws scoop.charset.CharsetException Malformed input throws [CharsetException].
      */
-    public fun decode(data: List<Byte>, options: CharsetDecodeOptions = CharsetDecodeOptions()): String =
-        String.fromUtf8(transcodeCharset(data, this, Charset.Utf8, CharsetTranscodeOptions(decode = options)))
+    public fun decode(
+        data: List<Byte>,
+        options: CharsetDecodeOptions = CharsetDecodeOptions()
+    ): String {
+        val bytes = transcodeCharset(
+            data,
+            this,
+            Charset.Utf8,
+            CharsetTranscodeOptions(decode = options)
+        )
+        @Unsafe {
+            return String.fromUtf8Unchecked(bytes)
+        }
+    }
 
     /**
      * Decodes bytes while replacing malformed input; BOM and byte-order options still apply.
      */
-    public fun decodeLossy(data: List<Byte>, options: CharsetDecodeOptions = CharsetDecodeOptions()): String =
-        String.fromUtf8(transcodeCharset(data, this, Charset.Utf8,
-            CharsetTranscodeOptions(decode = options, malformedInput = CharsetErrorAction.Replace)))
+    public fun decodeLossy(
+        data: List<Byte>,
+        options: CharsetDecodeOptions = CharsetDecodeOptions()
+    ): String {
+        val bytes = transcodeCharset(
+            data, this, Charset.Utf8,
+            CharsetTranscodeOptions(decode = options, malformedInput = CharsetErrorAction.Replace)
+        )
+        @Unsafe {
+            return String.fromUtf8Unchecked(bytes)
+        }
+    }
 
     /**
      * Encodes Unicode text. Characters that cannot be represented in this encoding throw
      * [CharsetException].
+     *
+     * @throws scoop.charset.CharsetException Characters that cannot be represented in this encoding
+     *   throw [CharsetException].
      */
-    public fun encode(text: String, options: CharsetEncodeOptions = CharsetEncodeOptions()): Array<Byte> =
-        encodeText(text, options, CharsetErrorAction.Strict)
+    public fun encode(text: String, options: CharsetEncodeOptions = CharsetEncodeOptions()): Array<
+        Byte
+    > = encodeText(text, options, CharsetErrorAction.Strict)
 
     /**
      * Encodes Unicode text while replacing characters that cannot be represented in this encoding.
      */
-    public fun encodeLossy(text: String, options: CharsetEncodeOptions = CharsetEncodeOptions()): Array<Byte> =
-        encodeText(text, options, CharsetErrorAction.Replace)
+    public fun encodeLossy(
+        text: String,
+        options: CharsetEncodeOptions = CharsetEncodeOptions()
+    ): Array<Byte> = encodeText(text, options, CharsetErrorAction.Replace)
 
-    private fun encodeText(text: String, options: CharsetEncodeOptions, action: CharsetErrorAction): Array<Byte> =
-        transcodeCharset(text.toByteArray(), Charset.Utf8, this, CharsetTranscodeOptions(
-            decode = CharsetDecodeOptions(bom = CharsetBomPolicy.Preserve), encode = options, unmappableOutput = action))
+    private fun encodeText(
+        text: String,
+        options: CharsetEncodeOptions,
+        action: CharsetErrorAction
+    ): Array<Byte> = transcodeCharset(
+        text.toByteArray(),
+        Charset.Utf8,
+        this,
+        CharsetTranscodeOptions(
+            decode = CharsetDecodeOptions(bom = CharsetBomPolicy.Preserve), encode = options,
+            unmappableOutput = action
+        )
+    )
 
     /**
      * Canonical named encodings, alias lookup, and backend information.
@@ -63,99 +111,97 @@ public class Charset private constructor(
         /**
          * Resolves a supported encoding name or alias to its canonical charset. Unsupported names
          * throw [UnsupportedCharsetException].
+         *
+         * @throws scoop.charset.UnsupportedCharsetException Unsupported names throw
+         *   [UnsupportedCharsetException].
          */
-        public fun forName(name: String): Charset = Charset(canonicalCharset(name))
+        public fun forName(name: String): Charset {
+            val descriptor = resolveCharset(name)
+            return Charset(descriptor.name, descriptor.encoding)
+        }
         /**
          * Resolves a supported name or alias, returning None for an unsupported encoding.
          */
         public fun forNameOrNone(name: String): Charset? {
-            try { return Some(forName(name)) }
-            catch (_: UnsupportedCharsetException) { return None }
+            try {
+                return Some(forName(name))
+            } catch (_: UnsupportedCharsetException) {
+                return None
+            }
         }
         /**
          * Unicode UTF-8 encoding.
          */
-        public val Utf8: Charset = Charset(canonicalCharset("UTF-8"))
+        public val Utf8: Charset = forName("UTF-8")
         /**
          * The seven-bit US-ASCII encoding.
          */
-        public val Ascii: Charset = Charset(canonicalCharset("US-ASCII"))
+        public val Ascii: Charset = forName("US-ASCII")
         /**
          * ISO-8859-1 Latin-1 encoding.
          */
-        public val Iso8859_1: Charset = Charset(canonicalCharset("ISO-8859-1"))
+        public val Iso8859_1: Charset = forName("ISO-8859-1")
         /**
          * Windows-1252 Western European encoding.
          */
-        public val Windows1252: Charset = Charset(canonicalCharset("Windows-1252"))
+        public val Windows1252: Charset = forName("Windows-1252")
         /**
          * UTF-16 encoding whose byte order is selected by the conversion options and BOM.
          */
-        public val Utf16: Charset = Charset(canonicalCharset("UTF-16"))
+        public val Utf16: Charset = forName("UTF-16")
         /**
          * UTF-16 with little-endian code units.
          */
-        public val Utf16LE: Charset = Charset(canonicalCharset("UTF-16LE"))
+        public val Utf16LE: Charset = forName("UTF-16LE")
         /**
          * UTF-16 with big-endian code units.
          */
-        public val Utf16BE: Charset = Charset(canonicalCharset("UTF-16BE"))
+        public val Utf16BE: Charset = forName("UTF-16BE")
         /**
          * UTF-32 encoding whose byte order is selected by the conversion options and BOM.
          */
-        public val Utf32: Charset = Charset(canonicalCharset("UTF-32"))
+        public val Utf32: Charset = forName("UTF-32")
         /**
          * UTF-32 with little-endian code units.
          */
-        public val Utf32LE: Charset = Charset(canonicalCharset("UTF-32LE"))
+        public val Utf32LE: Charset = forName("UTF-32LE")
         /**
          * UTF-32 with big-endian code units.
          */
-        public val Utf32BE: Charset = Charset(canonicalCharset("UTF-32BE"))
+        public val Utf32BE: Charset = forName("UTF-32BE")
         /**
          * The GB18030 Chinese encoding.
          */
-        public val Gb18030: Charset = Charset(canonicalCharset("GB18030"))
+        public val Gb18030: Charset = forName("GB18030")
         /**
          * The GBK Chinese encoding.
          */
-        public val Gbk: Charset = Charset(canonicalCharset("GBK"))
+        public val Gbk: Charset = forName("GBK")
         /**
          * The Big5 Traditional Chinese encoding.
          */
-        public val Big5: Charset = Charset(canonicalCharset("Big5"))
+        public val Big5: Charset = forName("Big5")
         /**
          * The Shift_JIS Japanese encoding.
          */
-        public val ShiftJis: Charset = Charset(canonicalCharset("Shift_JIS"))
+        public val ShiftJis: Charset = forName("Shift_JIS")
         /**
          * The EUC-JP Japanese encoding.
          */
-        public val EucJp: Charset = Charset(canonicalCharset("EUC-JP"))
+        public val EucJp: Charset = forName("EUC-JP")
         /**
          * The stateful ISO-2022-JP Japanese encoding.
          */
-        public val Iso2022Jp: Charset = Charset(canonicalCharset("ISO-2022-JP"))
+        public val Iso2022Jp: Charset = forName("ISO-2022-JP")
 
         /**
-         * Returns the encoding names advertised by the linked conversion backend.
+         * Returns the canonical names and explicit aliases accepted by the Scoop converter.
          */
-        public val availableNames: Array<String> get() {
-            val names = ArrayList<String>()
-            @Unsafe {
-                for (name in charsetText(charsetNames(), "list charsets").split('\n')) {
-                    if (name.charLength > 0L) names.add(name)
-                }
-            }
-            return names.toArray()
-        }
+        public val availableNames: Array<String> get() = registeredCharsetNames()
         /**
-         * The version reported by the linked character-conversion backend.
+         * The Scoop converter and selected WHATWG Encoding revision.
          */
-        public val backendVersion: String get() {
-            @Unsafe {
-                return String.fromCString(charsetVersion())
-            }
-        }
+        public val backendVersion: String
+            get() = "Scoop / WHATWG Encoding 7d2e3e08e11f57ba1b080390b490d53648c6f69c"
     }
 }

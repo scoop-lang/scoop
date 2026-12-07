@@ -6,7 +6,7 @@
       val $pattern.subject.2: Option<Int>
         Type Option<Int>
         Local $when.1
-      branch bb1 bb2
+      branch bb1 bb3
         Type Boolean
         VariantTest Option<Int> v0
           Type Option<Int>
@@ -20,7 +20,7 @@
       val threshold: Int
         Type Int
         IntegerLiteral Int value=0 bits=0x00000000
-      branch bb4 bb5
+      branch bb2 bb3
         Type Boolean
         IntegerCompare greater-than operands=Long result=Boolean
           Type Long
@@ -31,24 +31,17 @@
             Local threshold
           Type Long
           IntegerLiteral Long value=0 bits=0x0000000000000000
-    bb2 pattern.else.2
-      call @fn3 direct
-        Type String
-        StringConst @str2
-      goto bb3
-    bb3 pattern.merge.3
-      return
-        Type Unit
-        UnitLiteral
-    bb4 if.then.4
+    bb2 pattern.pass.2
       call @fn2 direct
         Type Int
         Local x
-      goto bb6
-    bb5 if.else.5
+      goto bb4
+    bb3 pattern.else.3
       call @fn3 direct
         Type String
         StringConst @str1
-      goto bb6
-    bb6 if.merge.6
-      goto bb3
+      goto bb4
+    bb4 pattern.merge.4
+      return
+        Type Unit
+        UnitLiteral

@@ -1,0 +1,98 @@
+package scoop.http.server
+
+import scoop.asyncio.*
+import scoop.platform.memory.NativeByteBuffer
+import scoop.test.*
+
+private class ShortBody(private val size: Long) : AsyncByteSource {
+    private var position = 0L
+    var ended = false
+    var largestDestination = 0L
+    public override suspend fun readInto(buffer: NativeByteBuffer, count: Long): Long {
+        assertTrue(count > 0L)
+        if (buffer.capacity > largestDestination) largestDestination = buffer.capacity
+        val remaining = size - position
+        val block = if (count < 257L) count else 257L
+        val n = if (remaining < block) remaining else block
+        var i = 0L
+        while (i < n) {
+            buffer.writeByte((position + i).toByte())
+            i += 1L
+        }
+        position += n
+        ended = n == 0L
+        return n
+    }
+}
+
+@Test
+private class AggregateBoundaryTests {
+    @Test
+    fun untouchedBodyRejectsItsFirstConsumerAfterRequestCleanup() {
+        val source = ShortBody(1L)
+        val body = HttpRequestBody(source)
+        assertFalse(present(body.takeViewsToClose()))
+        assertFalse(present(body.view))
+        expectState { body.openStream() }
+        expectState { body.openRawStream() }
+        assertEquals(0L, body.receivedBytes)
+        assertFalse(body.isComplete)
+        assertEquals(0L, source.largestDestination)
+    }
+
+    @Test
+    fun shortReadsWaitForEofAcrossNativeGrowth() {
+        eventLoop()
+            .run<Unit> {
+                val small = ShortBody(1024L)
+                val echo = HttpRequestBody(small, fields = [field("Content-Length", "1024")])
+                assertEquals(1024L, echo.bytes().size)
+                assertTrue(small.ended)
+                assertEquals(1025L, small.largestDestination)
+                for (size in [0L, 8192L, 8193L, 8194L, 17000L]) {
+                    val source = ShortBody(size)
+                    val result = HttpRequestBody(source, None).bytes(size)
+                    assertTrue(source.ended)
+                    assertEquals(size, result.size)
+                    for (i in 0L until size)
+                        assertEquals(i.toByte(), result[i])
+                }
+                val huge = ShortBody(2L)
+                assertEquals(
+                    2L,
+                    HttpRequestBody(
+                        huge,
+                        None,
+                        [field("Content-Length", Long.MAX_VALUE.toString())]
+                    )
+                        .bytes(Long.MAX_VALUE)
+                        .size
+                )
+                assertTrue(huge.ended)
+            }
+    }
+
+    @Test
+    fun underrunsDoNotTruncateAndOverflowConsumesOnlyTheProbe() {
+        eventLoop()
+            .run<Unit> {
+                val extra = ShortBody(8194L)
+                var status = 0U
+                try {
+                    HttpRequestBody(extra, None, [field("Content-Length", "0")]).bytes(8193L)
+                } catch (error: HttpRejection) {
+                    status = error.result.status
+                }
+                assertEquals(413U, status)
+                assertFalse(extra.ended)
+                val understated = ShortBody(17L)
+                assertEquals(
+                    17L,
+                    HttpRequestBody(understated, None, [field("Content-Length", "2")])
+                        .bytes(Long.MAX_VALUE)
+                        .size
+                )
+                assertTrue(understated.ended)
+            }
+    }
+}

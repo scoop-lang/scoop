@@ -1,0 +1,126 @@
+package scoop.url
+
+internal fun parseUriPort(input: IriInput, first: Long, last: Long): Int {
+    if (first == last) uriError(input, UrlComponent.Port, "explicit port cannot be empty", first)
+    var value = 0
+    var index = first
+    while (index < last) {
+        val digit = uriByte(input, index) - 48
+        if (digit < 0 || digit > 9 || value > 6553 || (value == 6553 && digit > 5))
+            uriError(input, UrlComponent.Port, "port must be decimal in 0..65535", index)
+        value = value * 10 + digit
+        index += 1L
+    }
+    return value
+}
+
+private fun checkIpvFuture(input: IriInput, first: Long, last: Long) {
+    var index = first + 1L
+    val version = index
+    while (index < last && hexDigit(uriByte(input, index)) >= 0)
+        index += 1L
+    if (index == version || index == last || uriByte(input, index) != 46)
+        uriError(
+            input,
+            UrlComponent.Host,
+            "IPvFuture requires a hex version followed by a dot",
+            index
+        )
+    index += 1L
+    if (index == last)
+        uriError(input, UrlComponent.Host, "IPvFuture address cannot be empty", index)
+    while (index < last) {
+        val value = uriByte(input, index)
+        if (!isUnreserved(value) && !isSubDelimiter(value) && value != 58)
+            uriError(input, UrlComponent.Host, "invalid IPvFuture address character", index)
+        index += 1L
+    }
+}
+
+// The host slice excludes user information and the port, but includes literal brackets.
+internal fun parseUriHost(
+    input: IriInput,
+    first: Long,
+    last: Long,
+    userInfo: String?,
+    port: Int?
+): UrlAuthority {
+    if (first < last && uriByte(input, first) == 91) {
+        if (last - first < 3L || uriByte(input, last - 1L) != 93)
+            uriError(input, UrlComponent.Host, "IP literal requires closing brackets", last)
+        val start = first + 1L
+        val end = last - 1L
+        val value = uriByte(input, start)
+        if (value == 118 || value == 86) {
+            checkIpvFuture(input, start, end)
+            return UrlAuthority(
+                userInfo, uriText(input, start, end), port, 3,
+                HostResolution.Invalid("IPvFuture is not an HTTP connection target", None)
+            )
+        }
+        val address = parseUrlIpv6(input, start, end)
+        return UrlAuthority(
+            userInfo,
+            UrlHost.Ipv6(address).toString(),
+            port,
+            2,
+            HostResolution.Ipv6(address)
+        )
+    }
+    var index = first
+    while (index < last) {
+        val value = uriByte(input, index)
+        if (value == 37)
+            index += 3L
+        else {
+            if (!isUnreserved(value) && !isSubDelimiter(value))
+                uriError(input, UrlComponent.Host, "invalid registered-name character", index)
+            index += 1L
+        }
+    }
+    val host = uriText(input, first, last)
+    return when (parseUrlIpv4(host)) {
+        case Some(val address) ->
+            UrlAuthority(userInfo, host, port, 1, HostResolution.Ipv4(address))
+        case None -> UrlAuthority(userInfo, host, port, 0, resolveRegisteredHost(host))
+    }
+}
+
+internal fun parseUriAuthority(input: IriInput, first: Long, last: Long): UrlAuthority {
+    var userInfo: String? = None
+    var hostStart = first
+    var index = first
+    while (index < last) {
+        if (uriByte(input, index) == 64) {
+            if (userInfo != None)
+                uriError(
+                    input,
+                    UrlComponent.UserInfo,
+                    "authority can contain only one at sign",
+                    index
+                )
+            checkUriPart(input, first, index, UrlComponent.UserInfo)
+            userInfo = Some(uriText(input, first, index))
+            hostStart = index + 1L
+        }
+        index += 1L
+    }
+    val hostEnd = if (hostStart < last && uriByte(input, hostStart) == 91) {
+        index = hostStart + 1L
+        while (index < last && uriByte(input, index) != 93)
+            index += 1L
+        if (index == last)
+            uriError(input, UrlComponent.Host, "IP literal requires closing brackets", last)
+        val end = index + 1L
+        if (end < last && uriByte(input, end) != 58)
+            uriError(input, UrlComponent.Host, "only a port may follow an IP literal", end)
+        end
+    } else {
+        index = hostStart
+        while (index < last && uriByte(input, index) != 58)
+            index += 1L
+        index
+    }
+    val port = if (hostEnd < last) Some(parseUriPort(input, hostEnd + 1L, last)) else None
+    return parseUriHost(input, hostStart, hostEnd, userInfo, port)
+}

@@ -16,13 +16,18 @@ internal class MountedNode(
     val root: UiRoot,
     val parent: MountedNode?,
     var view: View
-): StateInvalidationTarget {
+) : StateInvalidationTarget {
     val depth: Long = (parent?.depth ?: -1L) + 1L
-    var layoutDirection: LayoutDirection =
-        view.directionOverride ?: parent?.layoutDirection ?: LayoutDirection.Ltr
+    var layoutDirection: LayoutDirection = view.directionOverride ?:
+        parent?.layoutDirection ?:
+        LayoutDirection.Ltr
     val scope = ComponentScope(this)
     val paintLayers = PaintLayers()
     val focusTargets = ArrayList<FocusTarget>()
+    val semanticHandles = ArrayList<SemanticsHandle>()
+    var semanticRoute: SemanticsHandle? = None
+    var lazySemantics: SemanticsHandle? = None
+    var semanticItem: SemanticsHandle? = None
     var focusScope: FocusScope? = None
     var navigation: KeyNavigation? = None
     var lazyFocus: LazyFocus? = None
@@ -45,20 +50,20 @@ internal class MountedNode(
     val layoutRequests = ArrayList<NodeLayout>()
     private var framesAllowed = true
     val localFrameEnabled: Boolean get() = framesAllowed
+    var hiddenByLayout = false
+    var layoutConcealed: Boolean = parent?.layoutConcealed ?: false
     private var participates = true
     val participatesInFrame: Boolean get() = participates
     var frameEnabled: Boolean = parent?.frameEnabled ?: true
 
-    val lazyItems: LazyChildren? =
-        when (view.body) {
-            case Lazy(_, val source, val capacity) -> Some(LazyChildren(source, capacity))
-            else -> None
-        }
+    val lazyItems: LazyChildren? = when (view.body) {
+        case Lazy(_, val source, val capacity) -> Some(LazyChildren(source, capacity))
+        else -> None
+    }
     val body: NodeBody = createBody(this, view)
 
     fun setFrameEnabled(value: Boolean) {
-        if (framesAllowed == value)
-            return
+        if (framesAllowed == value) return
         framesAllowed = value
         invalidateScene()
         inheritFrameParticipation(parent?.frameEnabled ?: true)
@@ -69,15 +74,32 @@ internal class MountedNode(
     }
     private fun inheritFrameParticipation(parentEnabled: Boolean) {
         val next = framesAllowed && participates && parentEnabled
-        if (next == frameEnabled)
-            return
+        if (next == frameEnabled) return
         frameEnabled = next
         sceneVersion += 1L
-        if (!next)
-            paintLayers.close()
+        if (!next) paintLayers.close()
         scope.updateFrameParticipation()
         for (child in children)
             child.inheritFrameParticipation(next)
+    }
+
+    fun setLayoutHidden(value: Boolean) {
+        if (hiddenByLayout == value) return
+        hiddenByLayout = value
+        inheritLayoutVisibility(parent?.layoutConcealed ?: false)
+        scope.setLayoutInputHidden(value)
+        root.semantics?.contentChanged()
+    }
+    private fun inheritLayoutVisibility(parentHidden: Boolean) {
+        val next = hiddenByLayout || parentHidden
+        if (layoutConcealed == next) return
+        layoutConcealed = next
+        when (body) {
+            case Portal(val portal) -> portal.focusSession?.updateLayoutVisibility()
+            else -> {}
+        }
+        for (child in children)
+            child.inheritLayoutVisibility(next)
     }
 
     fun clearPaintSubtree() {
@@ -93,25 +115,21 @@ internal class MountedNode(
     }
 
     fun invalidateLayout(batch: FrameInvalidationBatch? = None) {
-        if (sameFrameBatch(layoutBatch, batch))
-            return
+        if (sameFrameBatch(layoutBatch, batch)) return
         layoutBatch = batch
         layoutVersion += 1L
         if (!sameFrameBatch(sceneBatch, batch)) {
             sceneBatch = batch
             sceneVersion += 1L
         }
-        if (mounted)
-            parent?.invalidateLayout(batch)
+        if (mounted) parent?.invalidateLayout(batch)
     }
 
     fun invalidateScene(batch: FrameInvalidationBatch? = None) {
-        if (sameFrameBatch(sceneBatch, batch))
-            return
+        if (sameFrameBatch(sceneBatch, batch)) return
         sceneBatch = batch
         sceneVersion += 1L
-        if (mounted)
-            parent?.invalidateScene(batch)
+        if (mounted) parent?.invalidateScene(batch)
     }
 
     fun request(value: UiInvalidation) {
@@ -120,10 +138,10 @@ internal class MountedNode(
             case Scene -> invalidateScene()
             case Layout -> invalidateLayout()
         }
-        if (active && root.isOpen && frameEnabled)
-            root.requestFrame()
+        if (active && root.isOpen && frameEnabled) root.requestFrame()
     }
 
+    /** Marks state dirty and queues the active node once, allowing repeated state changes to share one pending update. */
     fun invalidate() {
         if (active && root.isOpen) {
             stateDirty = true
@@ -141,79 +159,92 @@ internal class MountedNode(
         when ((body, next.body)) {
             case(Empty, Empty) -> {}
             case(Direction, Direction(_, _)) -> {}
+
             case(Component(val instance), Component(val description)) -> {
-                if (!instance.replace(description))
-                    inputChanged = true
+                if (!instance.replace(description)) inputChanged = true
             }
+
             case(Element(val instance), Element(val description, _)) -> {
-                if (!instance.replace(description))
-                    inputChanged = true
+                if (!instance.replace(description)) inputChanged = true
             }
-            case(Portal(val instance), Portal(_, val open, val options)) -> instance.replace(
-                open,
-                options
-            )
+
+            case(Portal(val instance), Portal(_, val open, val options)) ->
+                instance
+                    .replace(
+                        open,
+                        options
+                    )
+
             case(Lazy(val instance, _), Lazy(val description, _, _)) -> {
-                if (!instance.replace(description))
-                    inputChanged = true
+                if (!instance.replace(description)) inputChanged = true
             }
+
             else -> throw IllegalStateException(Some("mismatched mounted view shape"))
         }
         view = next
     }
     fun rebuild(turn: UpdateTurn) {
-        if (!active || !root.isOpen)
-            return
+        if (!active || !root.isOpen) return
         updated = Some(turn)
         val previousDirection = layoutDirection
         layoutDirection = view.directionOverride ?: parent?.layoutDirection ?: LayoutDirection.Ltr
         val shouldUpdate = inputChanged || stateDirty || layoutDirection != previousDirection
         inputChanged = false
         stateDirty = false
-        if (layoutDirection != previousDirection)
-            request(UiInvalidation.Layout)
+        if (layoutDirection != previousDirection) request(UiInvalidation.Layout)
         when (body) {
             case Empty -> {}
-            case Direction -> when (view.body) {
-                case Direction(val content, _) -> {
-                    if (children.size == 1L && children[0L].view === content)
-                        children[0L].refreshDirection(turn)
-                    else
-                        reconcile([content], turn)
+            case Direction ->
+                when (view.body) {
+                    case Direction(val content, _) -> {
+                        if (children.size == 1L && children[0L].view === content)
+                            children[0L].refreshDirection(turn)
+                        else
+                            reconcile([content], turn)
+                    }
+
+                    else ->
+                        throw IllegalStateException(
+                            Some("direction description was replaced by another shape")
+                        )
                 }
-                else -> throw IllegalStateException(
-                    Some("direction description was replaced by another shape")
-                )
-            }
-            case Portal(val instance) -> when (view.body) {
-                case Portal(val content, _, _) -> instance.prepare(this, content, turn)
-                else -> throw IllegalStateException(
-                    Some("portal description was replaced by another shape")
-                )
-            }
-            case Component(val instance) -> if (shouldUpdate)
-                rebuildComponent(instance, turn, false)
+            case Portal(val instance) ->
+                when (view.body) {
+                    case Portal(val content, _, _) -> instance.prepare(this, content, turn)
+                    else ->
+                        throw IllegalStateException(
+                            Some("portal description was replaced by another shape")
+                        )
+                }
+            case Component(val instance) ->
+                if (shouldUpdate) rebuildComponent(instance, turn, false)
+
             case Element(val instance) -> {
                 when (view.body) {
                     case Element(_, val descriptions) -> reconcile(descriptions, turn)
-                    else -> throw IllegalStateException(
-                        Some("element description was replaced by another shape")
-                    )
+                    else ->
+                        throw IllegalStateException(
+                            Some("element description was replaced by another shape")
+                        )
                 }
                 if (shouldUpdate && active && root.isOpen && mounted)
                     request(updateInputs { instance.update() })
             }
+
             case Lazy(val instance, val items) -> {
                 when (view.body) {
-                    case Lazy(_, val source, val capacity) -> items.replace(
-                        this,
-                        source,
-                        capacity,
-                        turn
-                    )
-                    else -> throw IllegalStateException(
-                        Some("lazy description was replaced by another shape")
-                    )
+                    case Lazy(_, val source, val capacity) ->
+                        items
+                            .replace(
+                                this,
+                                source,
+                                capacity,
+                                turn
+                            )
+                    else ->
+                        throw IllegalStateException(
+                            Some("lazy description was replaced by another shape")
+                        )
                 }
                 if (layoutDirection != previousDirection)
                     for (child in children)
@@ -224,8 +255,7 @@ internal class MountedNode(
         }
     }
     fun mountPending() {
-        if (!active || !root.isOpen)
-            return
+        if (!active || !root.isOpen) return
         if (!mounted) {
             when (body) {
                 case Empty -> {}
@@ -241,10 +271,12 @@ internal class MountedNode(
                     case Element(val instance) -> {
                         updateInputs { instance.update() }
                     }
+
                     case Lazy(val instance, val items) -> {
                         items.mount(this)
                         updateInputs { instance.update() }
                     }
+
                     else -> {}
                 }
             }
@@ -253,18 +285,16 @@ internal class MountedNode(
             child.mountPending()
     }
     fun deactivate() {
-        if (!active)
-            return
+        if (!active) return
         active = false
         queued = false
         var failure: Throwable? = None
-        failure =
-            cleanupUi(failure) {
-                when (body) {
-                    case Portal(val instance) -> instance.retireInput()
-                    else -> {}
-                }
+        failure = cleanupUi(failure) {
+            when (body) {
+                case Portal(val instance) -> instance.retireInput()
+                else -> {}
             }
+        }
         failure = cleanupUi(failure) { scope.deactivate() }
         failure = cleanupUi(failure) { frameInputs.close() }
         for (subscription in dependencies.values)
@@ -275,8 +305,7 @@ internal class MountedNode(
         throwUi(failure)
     }
     fun unmount() {
-        if (retired)
-            return
+        if (retired) return
         retired = true
         deactivate()
         var failure: Throwable? = None
@@ -285,17 +314,16 @@ internal class MountedNode(
         children = []
         failure = cleanupUi(failure) { throwUi(scope.retireInteraction()) }
         if (mounted) {
-            failure =
-                cleanupUi(failure) {
-                    when (body) {
-                        case Empty -> {}
-                        case Direction -> {}
-                        case Component(val instance) -> instance.value.onUnmount()
-                        case Element(val instance) -> instance.onUnmount()
-                        case Portal(_) -> {}
-                        case Lazy(val instance, _) -> instance.onUnmount()
-                    }
+            failure = cleanupUi(failure) {
+                when (body) {
+                    case Empty -> {}
+                    case Direction -> {}
+                    case Component(val instance) -> instance.value.onUnmount()
+                    case Element(val instance) -> instance.onUnmount()
+                    case Portal(_) -> {}
+                    case Lazy(val instance, _) -> instance.onUnmount()
                 }
+            }
         }
         failure = cleanupUi(failure) { throwUi(scope.release()) }
         failure = cleanupUi(failure) { paintLayers.close() }
@@ -309,17 +337,15 @@ internal class MountedNode(
     }
 }
 
-internal fun sameTurn(previous: UpdateTurn?, current: UpdateTurn): Boolean =
-    when (previous) {
-        case Some(val value) -> value === current
-        case None -> false
-    }
+internal fun sameTurn(previous: UpdateTurn?, current: UpdateTurn): Boolean = when (previous) {
+    case Some(val value) -> value === current
+    case None -> false
+}
 
 private fun sameFrameBatch(
     previous: FrameInvalidationBatch?,
     current: FrameInvalidationBatch?
-): Boolean =
-    when ((previous, current)) {
-        case(Some(val a), Some(val b)) -> a === b
-        else -> false
-    }
+): Boolean = when ((previous, current)) {
+    case(Some(val a), Some(val b)) -> a === b
+    else -> false
+}

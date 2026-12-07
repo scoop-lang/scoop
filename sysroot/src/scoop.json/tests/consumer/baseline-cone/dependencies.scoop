@@ -14,9 +14,7 @@ enum Dependency {
             }
         }
         public override fun decode(decoder: Decoder): Dependency {
-            var short: String? = None
-            try { short = Some(String.decode(decoder)) }
-            catch (error: DecodingException) { short = None }
+            val short: String? = try { Some(String.decode(decoder)) } catch (_: DecodingException) { None }
             if (short != None) {
                 requireValid(version(short!!), decoder, "invalid version")
                 return Dependency.Short(short!!)
@@ -49,6 +47,7 @@ class Dependencies public constructor(val values: LinkedHashMap<String, Dependen
 }
 
 struct DependencyDetail(val version: String, val path: String? = None, val artifact: String? = None) {
+    @GenerateWith("scoop.codec", ["ValueEncoder<DependencyDetail>"])
     companion object : ValueEncoder<DependencyDetail>, ValueDecoder<DependencyDetail> {
         public override fun decode(decoder: Decoder): DependencyDetail {
             val fields = strict(decoder, ["version", "path", "artifact"])
@@ -62,4 +61,5 @@ struct DependencyDetail(val version: String, val path: String? = None, val artif
         }
     }
 }
+@GenerateWith("scoop.codec", ["ValueDecoder<DependencyDetail>"])
 object DependencyDetailFields : ValueDecoder<DependencyDetail> {}

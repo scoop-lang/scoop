@@ -9,7 +9,8 @@ public class HttpCookieHeader private constructor(
     /**
      * Cookie pairs in their original order.
      */
-    public val pairs: Array<HttpCookiePair>) {
+    public val pairs: Array<HttpCookiePair>
+) {
     public constructor(pairs: List<HttpCookiePair>) : this(pairs.toArray()) {}
 
     /**
@@ -28,7 +29,11 @@ public class HttpCookieHeader private constructor(
     /**
      * Builds a Cookie field with never-index enabled.
      */
-    public fun toHttpField(): HttpField = HttpField("Cookie".toByteArray(), toByteArray(), neverIndex = true)
+    public fun toHttpField(): HttpField = HttpField(
+        "Cookie".toByteArray(),
+        toByteArray(),
+        neverIndex = true
+    )
 
     /**
      * Construction and parsing of this structured HTTP field.
@@ -36,6 +41,9 @@ public class HttpCookieHeader private constructor(
     public companion object {
         /**
          * Parses the complete field value, throwing HttpFieldParseException for malformed syntax.
+         *
+         * @throws scoop.http.HttpFieldParseException If the value does not match this HTTP field's
+         *   syntax.
          */
         public fun parse(value: List<Byte>): HttpCookieHeader {
             val reader = cookieFieldReader("Cookie", value)
@@ -49,6 +57,9 @@ public class HttpCookieHeader private constructor(
         }
         /**
          * Parses the complete field value, throwing HttpFieldParseException for malformed syntax.
+         *
+         * @throws scoop.http.HttpFieldParseException If the value does not match this HTTP field's
+         *   syntax.
          */
         public fun parse(value: String): HttpCookieHeader = parse(value.toByteArray())
         /**
@@ -56,8 +67,11 @@ public class HttpCookieHeader private constructor(
          * unrelated failures.
          */
         public fun parseOrNone(value: List<Byte>): HttpCookieHeader? {
-            try { return Some(parse(value)) }
-            catch (_: HttpFieldParseException) { return None }
+            try {
+                return Some(parse(value))
+            } catch (_: HttpFieldParseException) {
+                return None
+            }
         }
         /**
          * Parses the complete value, returning None for HttpFieldParseException while propagating
@@ -69,7 +83,9 @@ public class HttpCookieHeader private constructor(
          */
         public fun parseFields(fields: List<HttpField>): HttpCookieHeader {
             val pairs = ArrayList<HttpCookiePair>()
-            for (field in fields.findAll("cookie".toByteArray())) for (pair in parse(field.value).pairs) pairs.add(pair)
+            for (field in fields.findAll("cookie".toByteArray()))
+                for (pair in parse(field.value).pairs)
+                    pairs.add(pair)
             return HttpCookieHeader(pairs.toArray())
         }
     }

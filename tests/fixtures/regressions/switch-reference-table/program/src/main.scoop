@@ -7,7 +7,8 @@ fun label(index: Int): String = when (index) {
 }
 
 fun check(ok: Boolean) { if (!ok) throw IllegalStateException() }
-fun main() {
+fun main(args: Array<String>) {
+    check(label((args.size - 1L).toInt()) == "alpha")
     check(label(0) == "alpha"); check(label(1) == "bravo"); check(label(2) == "charlie")
     check(label(3) == "delta"); check(label(4) == "echo"); check(label(5) == "foxtrot")
     check(label(6) == "golf"); check(label(7) == "hotel"); check(label(8) == "india")

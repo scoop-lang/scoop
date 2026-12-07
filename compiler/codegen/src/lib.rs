@@ -1,8 +1,7 @@
 //! Codegen stage: mechanically translate LIR to LLVM IR, emit
 //! TypeDescriptors, expand codegen-stage intrinsics, produce `.o`.
 //!
-//! See `docs/specs/SCOOP-IMPL-SPEC.md` section 2.5 and
-//! `docs/milestone2/DESIGN.md` section 2.5.
+//! See `docs/specs/SCOOP-IMPL-SPEC.md` section 2.5.
 //!
 //! All locals become `alloca`s at the top of the entry block; SSA
 //! construction is left to LLVM's mem2reg. Temps are SSA values kept in a
@@ -54,17 +53,8 @@ const SCAN_SEQUENCE: u64 = u64::MAX - 1;
 /// Card granularity of the write barrier: one card per 512 bytes.
 const CARD_SHIFT: u64 = 9;
 
-/// Error produced while translating LIR or emitting the object file.
-#[derive(Debug)]
-pub struct CodegenError(pub String);
-
-impl std::fmt::Display for CodegenError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-impl std::error::Error for CodegenError {}
+mod error;
+pub use error::{CodegenError, CodegenErrorKind};
 
 mod abi;
 mod atom_boundaries;
@@ -75,7 +65,7 @@ mod callable_constants;
 mod callable_runtime_scans;
 mod coff_llvm;
 mod coff_object;
-mod dataflow;
+use scoop_lir::dataflow;
 mod debug;
 mod declarations;
 mod elf_llvm;

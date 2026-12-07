@@ -6,55 +6,66 @@ import scoop.readline.Config
 import scoop.text.*
 
 /** Bounded, in-memory history with configurable consecutive-duplicate and space filtering. */
-public class MemoryHistory public constructor(config: Config = readlineConfig()): History {
+public class MemoryHistory public constructor(config: Config = readlineConfig()) : History {
     private val entries: ArrayList<String> = ArrayList<String>()
     internal var maxLength: Long = config.maxHistorySize
     internal var ignoreDuplicates: Boolean = config.historyIgnoreDuplicates
     internal var ignoreSpace: Boolean = config.historyIgnoreSpace
     private val caseSensitive: Boolean = config.historyCaseSensitive
 
+    /** Number of stored history entries. */
     public override val size: Long get() = entries.size
 
-    public override fun get(index: Long, direction: SearchDirection): SearchResult? =
-        if (index < 0L || index >= size)
-            None
-        else
-            Some(SearchResult(entries[index], index, 0L))
+    /** Returns a history entry for the requested index and search direction, or None. */
+    public override fun get(index: Long, direction: SearchDirection): SearchResult? = if (index <
+        0L ||
+        index >=
+        size
+    )
+        None
+    else
+        Some(SearchResult(entries[index], index, 0L))
 
+    /** Adds an entry if the history policies permit it; reports whether it was stored. */
     public override fun add(line: String): Boolean {
-        if (maxLength == 0L || line.byteLength == 0L)
-            return false
-        if (ignoreSpace && line.getCharAt(0L).toString().isBlank())
-            return false
-        if (ignoreDuplicates && size > 0L && entries[size - 1L] == line)
-            return false
-        if (size == maxLength)
-            entries.removeAt(0L)
+        if (maxLength == 0L || line.byteLength == 0L) return false
+        if (ignoreSpace && line.getCharAt(0L).toString().isBlank()) return false
+        if (ignoreDuplicates && size > 0L && entries[size - 1L] == line) return false
+        if (size == maxLength) entries.removeAt(0L)
         entries.add(line)
         return true
     }
 
+    /** Removes all stored history entries. */
     public override fun clear() {
         entries.clear()
     }
+    /**
+     * Sets the maximum history length and removes excess oldest entries.
+     *
+     * @throws IllegalArgumentException If history length is negative.
+     */
     public override fun setMaxLength(length: Long) {
-        if (length < 0L)
-            throw IllegalArgumentException(Some("negative history length"))
+        if (length < 0L) throw IllegalArgumentException(Some("negative history length"))
         maxLength = length
         while (size > length)
             entries.removeAt(0L)
     }
+    /** Changes whether consecutive duplicate entries are ignored. */
     public override fun setIgnoreDuplicates(ignore: Boolean) {
         ignoreDuplicates = ignore
     }
+    /** Changes whether lines beginning with whitespace are ignored. */
     public override fun setIgnoreSpace(ignore: Boolean) {
         ignoreSpace = ignore
     }
+    /** Finds a containing history match from the inclusive start index in the supplied direction. */
     public override fun search(
         term: String,
         start: Long,
         direction: SearchDirection
     ): SearchResult? = findMatch(term, start, direction, false)
+    /** Finds a history entry beginning with term in the supplied direction. */
     public override fun startsWith(
         term: String,
         start: Long,
@@ -67,28 +78,18 @@ public class MemoryHistory public constructor(config: Config = readlineConfig())
         direction: SearchDirection,
         prefix: Boolean
     ): SearchResult? {
-        if (term.byteLength == 0L || start < 0L || start >= size)
-            return None
+        if (term.byteLength == 0L || start < 0L || start >= size) return None
         var index = start
         while (index >= 0L && index < size) {
             val entry = entries[index]
-            val position =
-                if (!caseSensitive)
-                    foldedMatch(entry, term, prefix)
-                else
-                    if (prefix) {
-                        if (entry.startsWith(term))
-                            term.charLength
-                        else
-                            -1L
-                    } else
-                        entry.indexOf(term)
-            if (position >= 0L)
-                return Some(SearchResult(entry, index, position))
-            index += if (direction == SearchDirection.Forward)
-                1L
-            else
-                -1L
+            val position = if (!caseSensitive)
+                foldedMatch(entry, term, prefix)
+            else if (prefix) {
+                if (entry.startsWith(term)) term.charLength else -1L
+            } else
+                entry.indexOf(term)
+            if (position >= 0L) return Some(SearchResult(entry, index, position))
+            index += if (direction == SearchDirection.Forward) 1L else -1L
         }
         return None
     }
@@ -96,13 +97,12 @@ public class MemoryHistory public constructor(config: Config = readlineConfig())
     /** Returns an independent snapshot, from oldest to newest. */
     public fun toArray(): Array<String> = entries.toArray()
 
-    internal fun emptyCopy(): MemoryHistory =
-        MemoryHistory(
-            readlineConfig {
-                this.maxHistorySize = this @MemoryHistory.maxLength
-                this.historyIgnoreDuplicates = this @MemoryHistory.ignoreDuplicates
-                this.historyIgnoreSpace = this @MemoryHistory.ignoreSpace
-                this.historyCaseSensitive = this @MemoryHistory.caseSensitive
-            }
-        )
+    internal fun emptyCopy(): MemoryHistory = MemoryHistory(
+        readlineConfig {
+            this.maxHistorySize = this @MemoryHistory.maxLength
+            this.historyIgnoreDuplicates = this @MemoryHistory.ignoreDuplicates
+            this.historyIgnoreSpace = this @MemoryHistory.ignoreSpace
+            this.historyCaseSensitive = this @MemoryHistory.caseSensitive
+        }
+    )
 }

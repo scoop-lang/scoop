@@ -81,7 +81,8 @@ impl Lowerer {
                 self.imported_release_callability(&body.effects(), &bindings)?,
                 origin.span,
                 Vec::new(),
-            ),
+            )
+            .with_inline_hint(body.inline_hint),
             type_parameters: hir::ImportedCallableTypeParameters::Substitution(parameters),
             no_gc_type_params,
             gc_free_pointee_requirements,

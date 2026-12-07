@@ -16,6 +16,7 @@ fn extern_property(
         }));
     }
     Decl::Global(ast::PropertyDecl {
+        inline_hint: false,
         context_parameters: Vec::new(),
         annotations,
         visibility: ast::VisibilitySyntax::Omitted,

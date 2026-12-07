@@ -41,8 +41,17 @@ impl Growth {
     }
 
     pub(in crate::optimization::inline) fn charge(&mut self, growth: usize, heat: InlineHeat) {
+        self.charge_region(growth, growth, heat);
+    }
+
+    pub(in crate::optimization::inline) fn charge_region(
+        &mut self,
+        growth: usize,
+        region: usize,
+        heat: InlineHeat,
+    ) {
         self.spent += growth;
-        *self.regions.entry(heat.loop_header).or_default() += growth;
+        *self.regions.entry(heat.loop_header).or_default() += region;
     }
 }
 
@@ -62,23 +71,17 @@ pub(in crate::optimization::inline) fn assess(
 ) -> InlineCost {
     // No credit for GC roots, entry polls or for a dispatch already resolved.
     let benefit = InlineBenefit {
-        call: 6,
+        call: super::DIRECT_CALL,
+        loop_dispatch: 0,
         abi: summary.parameter_copies * 2
             + summary.return_copy * if site.result_used { 2 } else { 1 },
         simplification,
         projection,
     };
-    let net_growth = cost.size.saturating_sub(6);
-    let hot_growth = cost.execution.saturating_sub(6).min(net_growth);
+    let net_growth = cost.size.saturating_sub(super::DIRECT_CALL);
     // Cold code still occupies space and consumes the full growth allowance.
-    let size_penalty = (net_growth + 3 * hot_growth).div_ceil(4);
+    let size_penalty = regional_size(cost);
     let penalty = size_penalty + 2 * complexity + net_growth * site.caller_size / 512;
-    let weighted_benefit =
-        ((benefit.call + benefit.abi + benefit.simplification + benefit.projection) as u128
-            * 4
-            * site.heat.numerator as u128
-            / site.heat.denominator as u128)
-            .min(usize::MAX as u128) as usize;
     InlineCost {
         execution: cost.execution,
         size: cost.size,
@@ -86,7 +89,46 @@ pub(in crate::optimization::inline) fn assess(
         growth: net_growth.max(1),
         complexity,
         benefit,
-        weighted_benefit,
+        weighted_benefit: weighted_benefit(benefit, site.heat),
         penalty,
     }
+}
+
+pub(in crate::optimization::inline) fn regional_size(cost: Cost) -> usize {
+    let size = cost.size.saturating_sub(super::DIRECT_CALL);
+    let hot = cost.execution.saturating_sub(super::DIRECT_CALL).min(size);
+    (size + 3 * hot).div_ceil(4)
+}
+
+pub(in crate::optimization::inline) fn weighted_benefit(
+    benefit: InlineBenefit,
+    heat: InlineHeat,
+) -> usize {
+    (base_benefit(benefit) as u128 * u128::from(heat.numerator) / u128::from(heat.denominator))
+        .min(usize::MAX as u128) as usize
+}
+
+fn base_benefit(benefit: InlineBenefit) -> usize {
+    (benefit.call
+        + benefit.loop_dispatch
+        + benefit.abi
+        + benefit.simplification
+        + benefit.projection)
+        * 4
+}
+
+/// A hot site has already received its loop multiplier in the ordinary score.
+pub(in crate::optimization::inline) fn advised(
+    cost: InlineCost,
+    heat: InlineHeat,
+    remaining: usize,
+) -> bool {
+    let body = Cost {
+        size: cost.size,
+        execution: cost.execution,
+    };
+    heat.numerator >= heat.denominator
+        && cost.growth <= remaining
+        && cost.weighted_benefit + base_benefit(cost.benefit)
+            >= regional_size(body) + 2 * cost.complexity
 }

@@ -14,6 +14,7 @@ mod discover;
 mod expand;
 mod load;
 mod overlays;
+mod subprojects;
 
 pub use overlays::ManifestOverlays;
 
@@ -21,6 +22,7 @@ use load::LoadedManifest;
 
 #[derive(Clone, Debug)]
 pub struct ExpandedDependency {
+    pub when: Option<scoop_manifest::TargetCondition>,
     pub request: DependencyRequest,
     pub origin: ManifestOrigin,
     pub inherited_at: Option<ManifestOrigin>,
@@ -43,6 +45,7 @@ pub struct ExpandedCone {
 
 #[derive(Clone, Debug)]
 pub struct WorkspaceMember {
+    pub owner: Option<String>,
     pub relative_path: String,
     pub directory: PathBuf,
     pub input_directory: PathBuf,
@@ -56,7 +59,7 @@ pub struct WorkspaceMember {
 pub struct Workspace {
     pub root: PathBuf,
     pub manifest: PathBuf,
-    pub manifest_text: String,
+    root_manifest: Arc<LoadedManifest>,
     pub members: BTreeMap<DependencyCoordinateKey, WorkspaceMember>,
     pub document: Arc<PackageDocument>,
     defaults: Vec<DependencyCoordinateKey>,
@@ -83,8 +86,10 @@ impl Workspace {
         let document =
             scoop_manifest::package::parse_package_manifest(text, scoop_toolchain::SOURCE_TARGETS)
                 .map_err(|error| {
-                    let mut result =
-                        PmError::new(format!("{}: {error}", member.manifest.display()));
+                    let mut result = PmError::new(
+                        error.code(),
+                        format!("{}: {error}", member.manifest.display()),
+                    );
                     if let Some(span) = error.span() {
                         result.origins.push(ManifestOrigin {
                             manifest: member.manifest.clone(),
@@ -100,14 +105,14 @@ impl Workspace {
             document: Arc::new(document),
             text: text.into(),
         };
-        let owner = LoadedManifest {
-            input_directory: self.root.clone(),
-            path: self.manifest.clone(),
-            directory: self.root.clone(),
-            document: self.document.clone(),
-            text: self.manifest_text.clone(),
-        };
-        expand::expand(&loaded, self.document.workspace.as_ref().map(|_| &owner)).map(|_| ())
+        expand::expand(&loaded, self.inheritance()).map(|_| ())
+    }
+
+    fn inheritance(&self) -> Option<&LoadedManifest> {
+        self.document
+            .workspace
+            .as_ref()
+            .map(|_| self.root_manifest.as_ref())
     }
 
     pub fn discover(cwd: &Path, input: Option<&Path>) -> PmResult<Self> {
@@ -145,6 +150,7 @@ impl Workspace {
             document: Arc::new(document),
         };
         Ok(WorkspaceMember {
+            owner: None,
             input_directory: loaded.input_directory.clone(),
             relative_path: ".".into(),
             directory: loaded.directory.clone(),
@@ -157,7 +163,12 @@ impl Workspace {
 
     pub fn select(&self, selection: &MemberSelection) -> PmResult<Vec<&WorkspaceMember>> {
         let keys: BTreeSet<_> = match selection {
-            MemberSelection::All => self.members.keys().cloned().collect(),
+            MemberSelection::All => self
+                .members
+                .iter()
+                .filter(|(_, member)| member.owner.is_none())
+                .map(|(key, _)| key.clone())
+                .collect(),
             MemberSelection::Packages(keys) => keys.iter().cloned().collect(),
             MemberSelection::Default => self
                 .invoking_member
@@ -170,7 +181,10 @@ impl Workspace {
         keys.into_iter()
             .map(|key| {
                 self.members.get(&key).ok_or_else(|| {
-                    PmError::new(format!("{key} is not a member of {}", self.root.display()))
+                    PmError::new(
+                        scoop_source::DiagnosticCode::E2018,
+                        format!("{key} is not a member of {}", self.root.display()),
+                    )
                 })
             })
             .collect()

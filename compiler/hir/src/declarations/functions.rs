@@ -33,6 +33,8 @@ impl std::ops::DerefMut for Function {
 /// The complete callable signature shared by source and decoded definitions.
 #[derive(Debug, Clone)]
 pub struct CallableSignature {
+    /// Inlining advice for this implementation, independent of its calling contract.
+    pub inline_hint: bool,
     pub context_parameters: Vec<crate::ContextParameter>,
     pub name: String,
     /// Whether calls use the coroutine ABI rather than the ordinary ABI.
@@ -49,6 +51,11 @@ pub struct CallableSignature {
 }
 
 impl CallableSignature {
+    pub fn with_inline_hint(mut self, inline_hint: bool) -> Self {
+        self.inline_hint = inline_hint;
+        self
+    }
+
     pub fn from_source_effects(
         name: String,
         params: Vec<Param>,
@@ -59,6 +66,7 @@ impl CallableSignature {
         context_parameters: Vec<crate::ContextParameter>,
     ) -> Self {
         Self {
+            inline_hint: false,
             context_parameters,
             name,
             is_suspend: effects.execution() == scoop_identity::Effect::Suspend,
@@ -370,6 +378,7 @@ mod tests {
     fn integer_intrinsic(ty: TypeId, effect: GcEffect) -> Function {
         Function {
             signature: CallableSignature {
+                inline_hint: false,
                 context_parameters: Vec::new(),
                 release_callability: Default::default(),
                 name: "Int.plus".to_string(),

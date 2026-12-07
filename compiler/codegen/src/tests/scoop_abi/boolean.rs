@@ -101,10 +101,9 @@ fn boolean_invoke() -> Function {
     let Instruction::Call { site } = block.instructions.pop().unwrap() else {
         unreachable!("boolean caller ends with its call");
     };
-    block.instructions.push(Instruction::Invoke {
+    block.terminator = Terminator::Invoke {
         site: managed_invoke(site, normal, unwind),
-    });
-    block.terminator = Terminator::Br(normal);
+    };
     function
 }
 
@@ -129,7 +128,9 @@ fn boolean_module() -> Module {
         value: Some(Value::Temp(result)),
     };
 
-    let mut module = aggregate_abi_module();
+    let mut module = aggregate_abi_module(scoop_lir::IndirectPassing::ByValue {
+        alignment: std::num::NonZeroU64::new(8).unwrap(),
+    });
     module.functions = vec![
         boolean_function("boolean_no_gc", GcEffect::NoGc),
         boolean_caller(

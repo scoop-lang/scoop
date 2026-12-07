@@ -180,7 +180,6 @@ pub fn dump(module: &Module) -> String {
             StructRepresentation::Declared(DeclaredStruct {
                 c_layout,
                 c_abi,
-                interior_mutable,
                 fields,
             }) => {
                 let fields: Vec<String> = fields
@@ -197,9 +196,6 @@ pub fn dump(module: &Module) -> String {
                         layout.aligned.name(),
                         layout.packed.name()
                     ));
-                }
-                if *interior_mutable {
-                    attributes.push("interior-mutable".to_string());
                 }
                 let attributes = if attributes.is_empty() {
                     String::new()
@@ -597,6 +593,7 @@ fn constant_image_name(module: &Module, image: &MirConstantImage) -> String {
         MirConstantImage::Char(value) => format!("{value:?}"),
         MirConstantImage::Float(value) => value.to_string(),
         MirConstantImage::String(id) => string_ref(*id),
+        MirConstantImage::Array(id) => string_ref(*id),
         MirConstantImage::PointerNull(MirPointerNull::Data) => "null<data>".to_string(),
         MirConstantImage::PointerNull(MirPointerNull::Code) => "null<code>".to_string(),
         MirConstantImage::Enum { variant, fields } => {

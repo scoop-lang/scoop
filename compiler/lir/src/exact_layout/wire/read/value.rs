@@ -11,7 +11,6 @@ pub(super) enum RawValue {
     QualifiedPointer(crate::NullNicheKind),
     Struct {
         policy: RawPolicy,
-        interior_mutable: bool,
         fields: Vec<RawNominalField>,
     },
     Tuple(Vec<crate::DecodedTupleElementStorageV1>),
@@ -53,11 +52,10 @@ impl WireDecode for RawValue {
                 Ok(Self::QualifiedPointer(decoder.field(1, pointer_kind)?))
             }
             3 => {
-                length(decoder, fields, 4)?;
+                length(decoder, fields, 3)?;
                 Ok(Self::Struct {
                     policy: decoder.field(1, RawPolicy::decode)?,
-                    interior_mutable: decoder.field(2, bool_value)?,
-                    fields: table(decoder, 3)?,
+                    fields: table(decoder, 2)?,
                 })
             }
             4 => {

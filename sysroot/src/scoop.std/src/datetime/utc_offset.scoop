@@ -10,16 +10,18 @@ public class UtcOffset private constructor(
     /**
      * Signed seconds east of UTC.
      */
-    public val totalSeconds: Int)
-    : Equals<UtcOffset>, Compare<UtcOffset>, Hash, ToString {
+    public val totalSeconds: Int
+) : Equals<UtcOffset>, Compare<UtcOffset>, Hash, ToString {
     /**
      * Compares the stored value components for equality.
      */
-    public override operator fun equals(other: UtcOffset): Boolean = totalSeconds == other.totalSeconds
+    public override operator fun equals(other: UtcOffset): Boolean = totalSeconds ==
+        other.totalSeconds
     /**
      * Orders values by their chronological or numeric value; only the result sign is significant.
      */
-    public override operator fun compareTo(other: UtcOffset): Long = totalSeconds.compareTo(other.totalSeconds)
+    public override operator fun compareTo(other: UtcOffset): Long = totalSeconds
+        .compareTo(other.totalSeconds)
     /**
      * Computes a hash consistent with component equality.
      */
@@ -30,7 +32,9 @@ public class UtcOffset private constructor(
     public override fun toString(): String {
         if (totalSeconds == 0) return "Z"
         val magnitude = if (totalSeconds < 0) -totalSeconds else totalSeconds
-        val base = (if (totalSeconds < 0) "-" else "+") + calendarTwoDigits(magnitude / 3600) + ":" +
+        val base = (if (totalSeconds < 0) "-" else "+") +
+            calendarTwoDigits(magnitude / 3600) +
+            ":" +
             calendarTwoDigits(magnitude / 60 % 60)
         return if (magnitude % 60 == 0) base else base + ":" + calendarTwoDigits(magnitude % 60)
     }
@@ -41,12 +45,17 @@ public class UtcOffset private constructor(
         /**
          * Encodes the value as its canonical text representation.
          */
-        public override fun encode(value: UtcOffset, encoder: Encoder) { encoder.singleValue().writeString(value.toString()) }
+        public override fun encode(value: UtcOffset, encoder: Encoder) {
+            encoder.singleValue().writeString(value.toString())
+        }
         /**
          * Reads a string value and validates it using this type's parser.
          */
-        public override fun decode(decoder: Decoder): UtcOffset =
-            decodeTextValue<UtcOffset>(decoder, { text -> parseOrNone(text) }, "UTC offset")
+        public override fun decode(decoder: Decoder): UtcOffset = decodeTextValue<UtcOffset>(
+            decoder,
+            { text -> parseOrNone(text) },
+            "UTC offset"
+        )
 
         /**
          * The zero UTC offset.
@@ -54,17 +63,42 @@ public class UtcOffset private constructor(
         public val ZERO: UtcOffset = UtcOffset(0)
         /**
          * Constructs a fixed offset in -64800..64800 seconds.
+         *
+         * @throws IllegalArgumentException If value is outside -64800..64800 seconds, or eighteen
+         *   hours in either direction.
          */
         public fun fromTotalSeconds(value: Int): UtcOffset {
-            if (value < -64800 || value > 64800) throw IllegalArgumentException(Some("offset exceeds 18 hours"))
+            if (value < -64800 || value > 64800)
+                throw IllegalArgumentException(Some("offset exceeds 18 hours"))
             return UtcOffset(value)
         }
         /**
          * Combines offset components of consistent sign, rejecting totals beyond 18 hours.
+         *
+         * @throws IllegalArgumentException If offset components is invalid.
          */
-        public fun fromHoursMinutesSeconds(hours: Int = 0, minutes: Int = 0, seconds: Int = 0): UtcOffset {
-            if (hours < -18 || hours > 18 || minutes < -59 || minutes > 59 || seconds < -59 || seconds > 59 ||
-                ((hours < 0 || minutes < 0 || seconds < 0) && (hours > 0 || minutes > 0 || seconds > 0))) {
+        public fun fromHoursMinutesSeconds(
+            hours: Int = 0,
+            minutes: Int = 0,
+            seconds: Int = 0
+        ): UtcOffset {
+            if (hours <
+                -18 ||
+                hours >
+                18 ||
+                minutes <
+                -59 ||
+                minutes >
+                59 ||
+                seconds <
+                -59 ||
+                seconds >
+                59 ||
+                (
+                    (hours < 0 || minutes < 0 || seconds < 0) &&
+                        (hours > 0 || minutes > 0 || seconds > 0)
+                )
+            ) {
                 throw IllegalArgumentException(Some("invalid offset components"))
             }
             return fromTotalSeconds(hours * 3600 + minutes * 60 + seconds)
@@ -76,7 +110,12 @@ public class UtcOffset private constructor(
         public fun parseOrNone(text: String): UtcOffset? {
             if (text == "Z") return Some(ZERO)
             val chars = text.toCharArray()
-            if ((chars.size != 6L && chars.size != 9L) || (chars[0L] != '+' && chars[0L] != '-') || chars[3L] != ':') return None
+            if ((chars.size != 6L && chars.size != 9L) ||
+                (chars[0L] != '+' && chars[0L] != '-') ||
+                chars[3L] !=
+                ':'
+            )
+                return None
             val hours = calendarParseTwo(chars, 1L)
             val minutes = calendarParseTwo(chars, 4L)
             var seconds = 0
@@ -84,7 +123,20 @@ public class UtcOffset private constructor(
                 if (chars[6L] != ':') return None
                 seconds = calendarParseTwo(chars, 7L)
             }
-            if (hours < 0 || hours > 18 || minutes < 0 || minutes > 59 || seconds < 0 || seconds > 59) return None
+            if (hours <
+                0 ||
+                hours >
+                18 ||
+                minutes <
+                0 ||
+                minutes >
+                59 ||
+                seconds <
+                0 ||
+                seconds >
+                59
+            )
+                return None
             val total = hours * 3600 + minutes * 60 + seconds
             if (total > 64800) return None
             return Some(UtcOffset(if (chars[0L] == '-') -total else total))
@@ -92,6 +144,9 @@ public class UtcOffset private constructor(
         /**
          * Parses Z or a signed HH:MM offset with optional seconds or throws
          * IllegalArgumentException for invalid input.
+         *
+         * @throws IllegalArgumentException Parses Z or a signed HH:MM offset with optional seconds or
+         *   throws IllegalArgumentException for invalid input.
          */
         public fun parse(text: String): UtcOffset = when (parseOrNone(text)) {
             case Some(val value) -> value

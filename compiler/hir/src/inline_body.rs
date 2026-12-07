@@ -40,6 +40,26 @@ fn statements(body: &[Statement]) -> bool {
                 && statements(then_body)
                 && else_body.as_ref().is_none_or(|body| statements(body))
         }
+        StatementKind::When(branch) => {
+            branch.subject().is_none_or(expression)
+                && branch.arms().all(|arm| {
+                    let condition = match arm.condition {
+                        WhenConditionRef::Case(value) => pattern(value),
+                        WhenConditionRef::Predicate(value) => guard(value),
+                        WhenConditionRef::Always => true,
+                    };
+                    condition && arm.guard.is_none_or(guard) && statements(arm.body)
+                })
+                && match branch.fallback() {
+                    WhenFallbackRef::Else(body) => statements(body),
+                    WhenFallbackRef::Fallthrough | WhenFallbackRef::Impossible(_) => true,
+                }
+        }
+        StatementKind::Try(block) => {
+            statements(&block.body)
+                && block.catches.iter().all(|catch| statements(&catch.body))
+                && block.finally_body.as_deref().is_none_or(statements)
+        }
         StatementKind::While {
             condition_setup,
             cond,
@@ -51,6 +71,21 @@ fn statements(body: &[Statement]) -> bool {
     })
 }
 
+fn guard(guard: &WhenGuard) -> bool {
+    statements(&guard.setup) && expression(&guard.condition)
+}
+
+fn pattern(value: &Pattern) -> bool {
+    match value {
+        Pattern::Binding { .. } | Pattern::Wildcard => true,
+        Pattern::Literal { value, .. } => expression(value),
+        Pattern::Variant { fields, .. } | Pattern::Struct { fields, .. } => {
+            fields.iter().all(|(_, field)| pattern(field))
+        }
+        Pattern::Tuple(fields) => fields.iter().all(pattern),
+    }
+}
+
 fn expression(value: &Expr) -> bool {
     use ExprKind as E;
     match &value.kind {
@@ -60,7 +95,7 @@ fn expression(value: &Expr) -> bool {
         | E::BoolLiteral(_)
         | E::CharLiteral(_)
         | E::StringLiteral {
-            owner: StringConstantOwner::CurrentDefinition,
+            owner: ConstantObjectOwner::CurrentDefinition,
             ..
         }
         | E::NoneLiteral
@@ -93,6 +128,10 @@ fn expression(value: &Expr) -> bool {
         | E::PtrToULong(operand)
         | E::PtrFromNonZeroULong(operand)
         | E::SomeWrap(operand)
+        | E::IsSome(operand)
+        | E::Unwrap { operand, .. }
+        | E::Upcast(operand)
+        | E::IsInstance { operand, .. }
         | E::FieldAccess {
             receiver: operand, ..
         } => expression(operand),
@@ -111,7 +150,8 @@ fn expression(value: &Expr) -> bool {
         E::PtrOffset {
             pointer, offset, ..
         } => expression(pointer) && expression(offset),
-        E::Call { callee, args, .. } => ordinary_target(*callee) && args.iter().all(expression),
+        E::Call { args, .. } => args.iter().all(expression),
+        E::CallableCall { callee, args, .. } => expression(callee) && args.iter().all(expression),
         E::MethodCall {
             receiver,
             args,
@@ -122,20 +162,10 @@ fn expression(value: &Expr) -> bool {
             args,
             callee,
         } => {
-            matches!(callee, MethodCallee::Callable(target) if ordinary_target(*target))
+            matches!(callee, MethodCallee::Callable(_))
                 && expression(receiver)
                 && args.iter().all(expression)
         }
         _ => false,
     }
-}
-
-fn ordinary_target(target: CallableTarget) -> bool {
-    matches!(
-        target,
-        CallableTarget::Local(Callable::Function(_))
-            | CallableTarget::Local(Callable::Method(_))
-            | CallableTarget::Dependency(_)
-            | CallableTarget::Application(_)
-    )
 }

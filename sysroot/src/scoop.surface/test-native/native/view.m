@@ -10,8 +10,31 @@
 @property(nonatomic, strong) NSView *superview;
 @property(nonatomic, strong) CALayer *layer;
 @property(nonatomic) BOOL wantsLayer;
+@property(nonatomic, strong) id motionMonitor;
+@property(nonatomic) BOOL scriptedPointer;
+- (void)suppressDesktopMotion;
+- (void)restoreDesktopMotion;
 @end
 @implementation SSUTestView
+- (void)suppressDesktopMotion {
+  if (self.motionMonitor)
+    return;
+  NSWindow *window = self.window;
+  // Probe events are delivered directly to the view. AppKit can also route
+  // desktop mouse motion to the key window during a scripted hover or drag.
+  self.motionMonitor = [NSEvent
+      addLocalMonitorForEventsMatchingMask:NSEventMaskMouseMoved
+                                   handler:^NSEvent *(NSEvent *event) {
+                                     return event.window == window ? nil
+                                                                   : event;
+                                   }];
+}
+- (void)restoreDesktopMotion {
+  if (self.motionMonitor) {
+    [NSEvent removeMonitor:self.motionMonitor];
+    self.motionMonitor = nil;
+  }
+}
 @end
 
 void *scoop_surface_test_view_create(void *pointer, bool customLayer) {
@@ -76,14 +99,21 @@ bool scoop_surface_test_view_restored(void *pointer) {
 }
 void scoop_surface_test_view_drop(void *pointer) {
   SSUTestView *probe = (__bridge_transfer SSUTestView *)pointer;
-  (void)probe;
+  [probe restoreDesktopMotion];
+}
+
+void scoop_surface_test_scripted_pointer(void *pointer) {
+  SSUTestView *probe = (__bridge SSUTestView *)pointer;
+  probe.scriptedPointer = YES;
+  [probe suppressDesktopMotion];
 }
 
 bool scoop_surface_test_view_button(void *pointer, double x, double y,
                                     bool pressed) {
+  SSUTestView *probe = (__bridge SSUTestView *)pointer;
   @autoreleasepool {
     @try {
-      NSView *view = ((__bridge SSUTestView *)pointer).view;
+      NSView *view = probe.view;
       NSEvent *event = [NSEvent
           mouseEventWithType:pressed ? NSEventTypeLeftMouseDown
                                      : NSEventTypeLeftMouseUp
@@ -95,12 +125,17 @@ bool scoop_surface_test_view_button(void *pointer, double x, double y,
                  eventNumber:1
                   clickCount:1
                     pressure:pressed ? 1.0 : 0.0];
-      if (pressed)
+      if (pressed) {
+        [probe suppressDesktopMotion];
         [view mouseDown:event];
-      else
+      } else {
         [view mouseUp:event];
+        if (!probe.scriptedPointer)
+          [probe restoreDesktopMotion];
+      }
       return true;
     } @catch (NSException *exception) {
+      [probe restoreDesktopMotion];
       (void)exception;
       return false;
     }

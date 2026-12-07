@@ -3,9 +3,17 @@ package scoop.ui.component
 import scoop.graphics.*
 import scoop.ui.*
 
+/**
+ * Input values for the aspect ratio component.
+ *
+ * @throws IllegalArgumentException If ratio is not a finite positive value.
+ */
 public class AspectRatioProps public constructor(
+    /** Content displayed inside this element. */
     public val content: View,
+    /** Width divided by height. */
     public val ratio: Double,
+    /** Whether content is clipped to this element's bounds. */
     public val clip: Boolean = true
 ) {
     init {
@@ -21,45 +29,40 @@ internal fun aspectSize(
     constraints: Constraints,
     natural: Size = Size(0.0, 0.0)
 ): Size {
-    var width = 0.0
-    var height = 0.0
-    when (constraints.maxWidth) {
-        case Some(val value) -> {
-            width = value;
-            height = value / ratio
-        }
-        case None -> when (constraints.maxHeight) {
-            case Some(val value) -> {
-                height = value;
-                width = value * ratio
+    var(width, height) = when (constraints.maxWidth) {
+        case Some(val value) -> (value, value / ratio)
+        case None ->
+            when (constraints.maxHeight) {
+                case Some(val value) -> (value * ratio, value)
+
+                case None -> {
+                    val naturalWidth = lowerBound(natural.width, natural.height * ratio)
+                    (naturalWidth, naturalWidth / ratio)
+                }
             }
-            case None -> {
-                width = lowerBound(natural.width, natural.height * ratio);
-                height = width / ratio
-            }
-        }
     }
     when (constraints.maxHeight) {
-        case Some(val limit) -> if (height > limit) {
-            height = limit;
-            width = height * ratio
-        };
+        case Some(val limit) ->
+            if (height > limit) {
+                height = limit;
+                width = height * ratio
+            };
         case None -> {}
     }
     when (constraints.maxWidth) {
-        case Some(val limit) -> if (width > limit) {
-            width = limit;
-            height = width / ratio
-        };
+        case Some(val limit) ->
+            if (width > limit) {
+                width = limit;
+                height = width / ratio
+            };
         case None -> {}
     }
     val minimum = lowerBound(width, lowerBound(constraints.minWidth, constraints.minHeight * ratio))
     val candidateHeight = minimum / ratio
-    if (
-        minimum.isFinite() &&
-            candidateHeight.isFinite() &&
-            (constraints.maxWidth == None || minimum <= constraints.maxWidth!!) &&
-            (constraints.maxHeight == None || candidateHeight <= constraints.maxHeight!!)
+    if (minimum.isFinite() &&
+        candidateHeight.isFinite() &&
+        (constraints.maxWidth == None || minimum <= constraints.maxWidth!!) &&
+        (constraints.maxHeight == None || candidateHeight <= constraints.maxHeight!!)
     ) {
         width = minimum
         height = candidateHeight
@@ -69,33 +72,46 @@ internal fun aspectSize(
     return result
 }
 
+/** Element that constrains its child's width-to-height ratio. */
 public class AspectRatio public constructor(
     private val props: Props<AspectRatioProps>,
     scope: ComponentScope
-): Element<Unit>(scope) {
+) : Element<Unit>(scope) {
+    /** Measures this node under the supplied constraints. */
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
         Unit
     > {
-        val natural =
-            if (constraints.maxWidth == None && constraints.maxHeight == None)
-                context.measureChild(0L, Constraints()).size
-            else
-                Size(0.0, 0.0)
+        val natural = if (constraints.maxWidth == None && constraints.maxHeight == None)
+            context.measureChild(0L, Constraints()).size
+        else
+            Size(0.0, 0.0)
         val size = aspectSize(props.value.ratio, constraints, natural)
         val child = context.measureChild(0L, Constraints.tight(size))
         context.placeChild(0L, Point(0.0, 0.0))
         return LayoutResult(offsetMetrics(child, size, 0.0), Unit)
     }
+    /** Adds this element's current drawing and input areas to the scene. */
     public override fun scene(context: SceneContext, measured: Unit) {
         containerScene(context, props.value.clip)
     }
 }
 
+/** Mutable options used by [aspectRatio]'s configuration block. */
 public class AspectRatioBuilder internal constructor() {
+    /** Whether content is clipped to this element's bounds. */
     public var clip: Boolean = true
+    /** Identity used to preserve this item's state when the view tree is rebuilt. */
     public var key: ViewKey = ViewKey.Position
 }
 
+/**
+ * Creates a aspect ratio view with caller-supplied content.
+ *
+ * @param configure Changes applied to the builder before the result is created.
+ * @throws Throwable If configure throws.
+ * @throws IllegalArgumentException If the resulting values do not meet the construction requirements
+ *   of [scoop.ui.component.AspectRatioProps].
+ */
 public fun aspectRatio(
     content: View,
     ratio: Double,

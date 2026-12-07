@@ -1,0 +1,50 @@
+package __PACKAGE__
+
+import scoop.ui.UiHost
+import scoop.window.*
+import scoop.window.ios.UIKitApplication
+
+@CLayout
+private struct SceneApi(
+    val handle: FunPtr<(Ptr<Unit>, Ptr<Unit>, Int, Ptr<Unit>) -> Int>,
+    val context: Ptr<Unit>
+)
+
+@Unsafe
+fun appInit(hostApi: Ptr<Unit>, outAppApi: Ptr<Unit>) {
+    context(appTheme) {
+        val host = UiHost { ui, _, event ->
+            when (event) {
+                case SceneConnected(val window) -> {
+                    useDarkAppearance(window.observedTheme == Some(Theme.Dark))
+                    ui.attach(window, { scope -> Counter(scope) })
+                }
+
+                case Window(_, WindowEvent.ThemeChanged(val theme)) ->
+                    useDarkAppearance(theme == Some(Theme.Dark))
+                else -> {}
+            }
+        }
+        val app = UIKitApplication(host)
+        val callback = foreignCallback<(Ptr<Unit>, Ptr<Unit>, Int, Ptr<Unit>) -> Int>(
+            { scene: Ptr<Unit>, event: Int, payload: Ptr<Unit> ->
+                try {
+                    @Unsafe {
+                        when (event) {
+                            1 -> app.connect(scene)
+                            2 -> app.disconnect(scene)
+                            3 -> app.close()
+                            // The counter only consumes lifecycle events.
+                            else -> Unit
+                        }
+                    }
+                    1
+                } catch (error: Throwable) {
+                    error.printStackTrace()
+                    0
+                }
+            }, 0L, ForeignCallbackMode.Reusable
+        )
+        outAppApi.cast<SceneApi>().store(SceneApi(callback.function, callback.context))
+    }
+}

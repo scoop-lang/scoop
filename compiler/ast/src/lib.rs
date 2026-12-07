@@ -1,7 +1,6 @@
 //! AST definitions: the data channel between parser and HIR.
 //!
-//! See `docs/specs/SCOOP-IMPL-SPEC.md` section 2.1 and
-//! `docs/milestone2/DESIGN.md` for the M2 subset.
+//! See `docs/specs/SCOOP-IMPL-SPEC.md` section 2.1.
 
 mod annotations;
 mod context;
@@ -42,7 +41,11 @@ pub use integer::*;
 pub use parsed_sources::*;
 pub use patterns::*;
 pub use recovered::*;
-pub use scoop_source::{Diagnostic, DiagnosticNote, DiagnosticSeverity, Span};
+pub use scoop_source::{
+    Diagnostic, DiagnosticBindingError, DiagnosticCode, DiagnosticIdentifier, DiagnosticKind,
+    DiagnosticLocation, DiagnosticNote, DiagnosticSeverity, LocalDiagnosticSource,
+    SourceDiagnostic, SourceDiagnosticNote, Span,
+};
 pub use statements::*;
 pub use types::*;
 

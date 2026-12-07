@@ -1,0 +1,40 @@
+package scoop.tls
+
+// Fixed OpenSSL 4.1 test certificates, signed with the public test fixture root.
+
+internal fun restrictedIntermediatePem(): String = "-----BEGIN CERTIFICATE-----\n" +
+    "MIIBtjCCAVygAwIBAgICIgEwCgYIKoZIzj0EAwIwHjEcMBoGA1UEAwwTU2Nvb3Ag\n" +
+    "TTUxIFRlc3QgUm9vdDAeFw0yNjExMjkwOTA3MjhaFw0zNjExMjYwOTA3MjhaMC0x\n" +
+    "KzApBgNVBAMMIlNjb29wIEhNT1MgQ2xpZW50QXV0aCBJbnRlcm1lZGlhdGUwWTAT\n" +
+    "BgcqhkjOPQIBBggqhkjOPQMBBwNCAAS4WIwcUZItVVd3Ako+LV9ceeL4fJV8dk3A\n" +
+    "Zy8+APZgagtUZZRtdCdEqSc560c86+WWkOaWFbK0AfxYJNuPML8Co3sweTASBgNV\n" +
+    "HRMBAf8ECDAGAQH/AgEAMA4GA1UdDwEB/wQEAwIBBjATBgNVHSUEDDAKBggrBgEF\n" +
+    "BQcDAjAdBgNVHQ4EFgQUqTQeAP32gV7zhHiNdIvrJLS1kAMwHwYDVR0jBBgwFoAU\n" +
+    "5iGKS+jgQYEqd7ZKCafvNqM95N8wCgYIKoZIzj0EAwIDSAAwRQIgN8WsIVoMt/Up\n" +
+    "ZqpVP7shKQzN6XyEzEmR9dr3vp5R5UECIQCHiCSo3fUfvqhJ1cJQOG71VRd55h3o\n" +
+    "hiy4fgRV6VsQvw==\n" +
+    "-----END CERTIFICATE-----\n"
+
+internal fun restrictedServerPem(): String = "-----BEGIN CERTIFICATE-----\n" +
+    "MIIBnjCCAUOgAwIBAgICIgIwCgYIKoZIzj0EAwIwLTErMCkGA1UEAwwiU2Nvb3Ag\n" +
+    "SE1PUyBDbGllbnRBdXRoIEludGVybWVkaWF0ZTAeFw0yNjExMjkwOTA3MjhaFw0z\n" +
+    "NjExMjYwOTA3MjhaMBQxEjAQBgNVBAMMCWxvY2FsaG9zdDBZMBMGByqGSM49AgEG\n" +
+    "CCqGSM49AwEHA0IABHCYaYKtSeyChRhAFcg+z3DnesEKKl5HsCDLMTEOi/fT9nZl\n" +
+    "+Xrb0LsZ+9+5BKob+mBRkwdOU2m3EC3dErYvHMijbDBqMAwGA1UdEwEB/wQCMAAw\n" +
+    "DgYDVR0PAQH/BAQDAgeAMBMGA1UdJQQMMAoGCCsGAQUFBwMBMBQGA1UdEQQNMAuC\n" +
+    "CWxvY2FsaG9zdDAfBgNVHSMEGDAWgBSpNB4A/faBXvOEeI10i+sktLWQAzAKBggq\n" +
+    "hkjOPQQDAgNJADBGAiEA4Hgf0GGOHMLHVaHdJRex/+djK+llXFdpfvWIKAPf5zMC\n" +
+    "IQCAsukzvdrcbS20j+8bgGXmqlnqwIZN9dhEsAaR1u3FbQ==\n" +
+    "-----END CERTIFICATE-----\n"
+
+internal fun partialServerPem(): String = "-----BEGIN CERTIFICATE-----\n" +
+    "MIIBljCCAT2gAwIBAgICIgMwCgYIKoZIzj0EAwIwHjEcMBoGA1UEAwwTU2Nvb3Ag\n" +
+    "TTUxIFRlc3QgUm9vdDAeFw0yNjExMjkwOTA3MjhaFw0zNjExMjYwOTA3MjhaMBQx\n" +
+    "EjAQBgNVBAMMCWxvY2FsaG9zdDBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABHCY\n" +
+    "aYKtSeyChRhAFcg+z3DnesEKKl5HsCDLMTEOi/fT9nZl+Xrb0LsZ+9+5BKob+mBR\n" +
+    "kwdOU2m3EC3dErYvHMijdTBzMAwGA1UdEwEB/wQCMAAwDgYDVR0PAQH/BAQDAgeA\n" +
+    "MBMGA1UdJQQMMAoGCCsGAQUFBwMBMB0GA1UdEQQWMBSCEmxvKmhvc3Quc2Nvb3Au\n" +
+    "dGVzdDAfBgNVHSMEGDAWgBTmIYpL6OBBgSp3tkoJp+82oz3k3zAKBggqhkjOPQQD\n" +
+    "AgNHADBEAiBKysANdaxPqKjLkk73R5UnXmdIpn+WTDn5jPTY4PoTfAIgL/Dx80IQ\n" +
+    "i/FkQbNJcswKabSwfe+u9TjbFguTBUGjy+o=\n" +
+    "-----END CERTIFICATE-----\n"

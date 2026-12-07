@@ -71,7 +71,7 @@ pub(super) fn abi_argument_name(argument: &AbiArgument) -> String {
     match argument {
         AbiArgument::ElidedZst(value) => format!("elided-zst<{}>", abi_zst_name(value)),
         AbiArgument::Direct(value) => abi_direct_name(value),
-        AbiArgument::Indirect(value) => format!("indirect<{}>", abi_value_name(value)),
+        AbiArgument::Indirect(value, _) => format!("indirect<{}>", abi_value_name(value)),
     }
 }
 
@@ -113,7 +113,9 @@ pub(super) fn callable_ref_name(reference: CallableRef) -> String {
 
 pub(super) fn call_destination_name(function: &Function, destination: CallDestination) -> String {
     match destination {
-        CallDestination::Local(id) => format!("local-fn{}", id.into_u32()),
+        CallDestination::Local(id) | CallDestination::LocalLeaf(id) => {
+            format!("local-fn{}", id.into_u32())
+        }
         CallDestination::External(id) => {
             format!("external-fn{}", id.into_raw())
         }

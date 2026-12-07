@@ -4,7 +4,7 @@ mod integer;
 mod tree;
 
 pub use atoms::{
-    DecodedDefaultStringOwnerV1, DefaultStringOwnerResolutionError, DefaultStringOwnerV1,
+    DecodedDefaultObjectOwnerV1, DefaultObjectOwnerResolutionError, DefaultObjectOwnerV1,
 };
 pub use callable_reference::{
     DecodedDefaultCallableReferenceTargetV1, DecodedDefaultCallableReferenceV1,

@@ -2,10 +2,42 @@ package dev.performance.resources.provider
 
 public fun leaf(value: Int): Int = value + 4
 
-public fun opaque(value: Int): Int {
+public fun cleanupLeaf(value: Int): Int {
     try {
         return value + 4
     } finally {
         leaf(value)
+    }
+}
+
+public fun ifPositive(value: Int?, block: (Int) -> Int): Int = when (value) {
+    case Some(val number) if number > 0 -> block(number)
+    case Some(_) -> -1
+    case None -> 0
+}
+
+public fun selectArm(mode: Int, block: (Int) -> Int): Int = when (mode) {
+    case 1 -> block(10)
+    case 2 -> block(20) + 1
+    else -> -1
+}
+
+public class CallbackLog public constructor(public var calls: Int, public var cleanups: Int)
+
+public fun protectedCallback(log: CallbackLog, body: () -> Int): Int {
+    try {
+        return body()
+    } finally {
+        log.cleanups += 1
+    }
+}
+
+public fun withHandler(log: CallbackLog, block: () -> Int): Int {
+    try {
+        return block()
+    } catch (_: IllegalArgumentException) {
+        return -2
+    } finally {
+        log.cleanups += 1
     }
 }

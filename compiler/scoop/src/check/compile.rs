@@ -6,17 +6,9 @@ pub(super) fn run(
     graph: ResolvedBuildGraph,
     sources: &[SelectedSource],
 ) -> BuildResult<(Vec<StructuredDiagnosticV1>, Vec<ConeIdentity>)> {
-    let root = graph.root_identity();
-    let mut prepared = graph
+    let prepared = graph
         .prepare_frontend()
         .map_err(BuildFailure::preparation)?;
-    for id in prepared.dependency_first().to_vec() {
-        if id != root && prepared.source_input(id).is_some() {
-            prepared
-                .prepare_machine_source(id)
-                .map_err(BuildFailure::preparation)?;
-        }
-    }
     let runner = ProductionSingleConeCompilerRunner;
     let (completed, observations) = prepared
         .execute_dependencies(&runner)
@@ -35,7 +27,7 @@ pub(super) fn run(
             .map_err(error)?;
         match runner
             .invoke(prepared.compiler(), invocation.request(), invocation.io())
-            .map_err(error)?
+            .map_err(BuildFailure::classified)?
         {
             ScoopcResponseEnvelopeV1::Success { result, .. }
                 if matches!(result.product(), ScoopcProductV1::Check) =>
@@ -43,9 +35,11 @@ pub(super) fn run(
                 Ok(result)
             }
             ScoopcResponseEnvelopeV1::Failure { diagnostics, .. } => {
-                let mut failure = error("root check failed");
-                failure.diagnostics = diagnostics;
-                Err(failure)
+                Err(BuildFailure::from_diagnostics(
+                    "root check failed",
+                    BuildFailurePhase::ChildDiagnostic,
+                    diagnostics,
+                ))
             }
             _ => Err(error("compiler returned an unexpected check result")),
         }

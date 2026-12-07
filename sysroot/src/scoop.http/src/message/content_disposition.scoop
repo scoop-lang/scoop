@@ -13,14 +13,14 @@ public class HttpFilename internal constructor(
      * The selected decoded filename, or None when unavailable.
      */
     public val text: String?,
-        /**
+    /**
          * The language tag from a valid extended filename.
          */
-        public val language: String?,
-        /**
+    public val language: String?,
+    /**
          * The filename* decoding error retained when fallback was needed.
          */
-        public val extendedFailure: HttpFieldParseException?
+    public val extendedFailure: HttpFieldParseException?
 )
 
 /**
@@ -32,17 +32,20 @@ public class HttpContentDisposition private constructor(
      * The normalized disposition token.
      */
     public val disposition: String,
-        /**
+    /**
          * The parsed named parameters in their stored order.
          */
-        public val parameters: Array<HttpParameter>,
-        /**
+    public val parameters: Array<HttpParameter>,
+    /**
          * The original parsed field-value bytes, or None for a programmatically constructed value.
          */
-        public val originalValue: Array<Byte>?
+    public val originalValue: Array<Byte>?
 ) {
-    public constructor(disposition: String, parameters: List<HttpParameter> = emptyList<HttpParameter>())
-        : this(httpNormalizedToken(disposition), uniqueHttpParameters(parameters), None) {}
+    public constructor(
+        disposition: String,
+        parameters: List<HttpParameter> = emptyList<HttpParameter>()
+    )
+    : this(httpNormalizedToken(disposition), uniqueHttpParameters(parameters), None) {}
 
     /**
      * Looks up a named parameter using ASCII case val folding, returning None when absent.
@@ -55,7 +58,10 @@ public class HttpContentDisposition private constructor(
     /**
      * Builds the corresponding named HTTP field from the structured value.
      */
-    public fun toHttpField(): HttpField = HttpField("Content-Disposition".toByteArray(), toByteArray())
+    public fun toHttpField(): HttpField = HttpField(
+        "Content-Disposition".toByteArray(),
+        toByteArray()
+    )
 
     /**
      * Prefers decoded filename*, falling back to ISO-8859-1 filename and retaining any
@@ -68,8 +74,11 @@ public class HttpContentDisposition private constructor(
                 try {
                     val decoded = value.decodeExtended(allowIso88591)
                     return HttpFilename(Some(decoded.text), Some(decoded.language), None)
-                } catch (error: HttpFieldParseException) { failure = Some(error) }
+                } catch (error: HttpFieldParseException) {
+                    failure = Some(error)
+                }
             }
+
             case None -> {}
         }
         val text = when (parameter("filename")) {
@@ -85,6 +94,9 @@ public class HttpContentDisposition private constructor(
     public companion object {
         /**
          * Parses the complete field value, throwing HttpFieldParseException for malformed syntax.
+         *
+         * @throws scoop.http.HttpFieldParseException If the value does not match this HTTP field's
+         *   syntax.
          */
         public fun parse(value: List<Byte>): HttpContentDisposition {
             val reader = HttpFieldReader("Content-Disposition", value)
@@ -95,6 +107,9 @@ public class HttpContentDisposition private constructor(
         }
         /**
          * Parses the complete field value, throwing HttpFieldParseException for malformed syntax.
+         *
+         * @throws scoop.http.HttpFieldParseException If the value does not match this HTTP field's
+         *   syntax.
          */
         public fun parse(value: String): HttpContentDisposition = parse(value.toByteArray())
         /**
@@ -102,13 +117,18 @@ public class HttpContentDisposition private constructor(
          * unrelated failures.
          */
         public fun parseOrNone(value: List<Byte>): HttpContentDisposition? {
-            try { return Some(parse(value)) }
-            catch (_: HttpFieldParseException) { return None }
+            try {
+                return Some(parse(value))
+            } catch (_: HttpFieldParseException) {
+                return None
+            }
         }
         /**
          * Parses the complete value, returning None for HttpFieldParseException while propagating
          * unrelated failures.
          */
-        public fun parseOrNone(value: String): HttpContentDisposition? = parseOrNone(value.toByteArray())
+        public fun parseOrNone(value: String): HttpContentDisposition? = parseOrNone(
+            value.toByteArray()
+        )
     }
 }

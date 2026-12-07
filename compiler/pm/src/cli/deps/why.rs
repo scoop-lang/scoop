@@ -41,10 +41,12 @@ struct Origin {
 }
 
 pub(super) fn execute(args: DepsArgs, key: DependencyCoordinateKey) -> PmResult<()> {
-    let cwd = std::env::current_dir().map_err(|error| PmError::new(error.to_string()))?;
+    let cwd = std::env::current_dir()
+        .map_err(|error| PmError::new(scoop_source::DiagnosticCode::E2201, error.to_string()))?;
     let request = ResolveRequest {
         cwd,
         input: args.members.input,
+        subprojects: args.members.subprojects.selection(),
         members: if args.members.workspace {
             MemberSelection::All
         } else if args.members.package.is_empty() {
@@ -57,9 +59,9 @@ pub(super) fn execute(args: DepsArgs, key: DependencyCoordinateKey) -> PmResult<
             .target
             .map(Ok)
             .unwrap_or_else(|| scoop_toolchain::host_target_triple().map(str::to_owned))
-            .map_err(|error| PmError::new(error.to_string()))?,
+            .map_err(|error| PmError::new(error.code(), error.to_string()))?,
         sysroot: scoop_toolchain::configured_sysroot_root(args.sysroot)
-            .map_err(|error| PmError::new(error.to_string()))?,
+            .map_err(|error| PmError::new(error.code(), error.to_string()))?,
         system_library_root: None,
         artifact_roots: args.cone_path,
         package_cache: args.package_cache_dir,
@@ -77,9 +79,10 @@ pub(super) fn execute(args: DepsArgs, key: DependencyCoordinateKey) -> PmResult<
         .map(|root| explain(root, &key))
         .collect::<PmResult<Vec<_>>>()?;
     if resolutions.is_empty() {
-        return Err(PmError::new(format!(
-            "{key} is not in any selected locked graph"
-        )));
+        return Err(PmError::new(
+            scoop_source::DiagnosticCode::E2114,
+            format!("{key} is not in any selected locked graph"),
+        ));
     }
     if args.members.json {
         #[derive(Serialize)]
@@ -87,14 +90,17 @@ pub(super) fn execute(args: DepsArgs, key: DependencyCoordinateKey) -> PmResult<
             format: u32,
             resolutions: Vec<Explanation>,
         }
-        println!(
+        print_line(format_args!(
             "{}",
             serde_json::to_string_pretty(&Output {
                 format: 1,
                 resolutions
             })
-            .map_err(|error| PmError::new(error.to_string()))?
-        );
+            .map_err(|error| PmError::new(
+                scoop_source::DiagnosticCode::ICE2501,
+                error.to_string()
+            ))?
+        ))?;
     } else {
         for explanation in resolutions {
             print_explanation(&explanation)?;
@@ -133,8 +139,9 @@ fn explain(root: &ResolvedRoot, key: &DependencyCoordinateKey) -> PmResult<Expla
                 .iter()
                 .map(|origin| {
                     Ok(Origin {
-                        path: HostPathCarrier::from_path(&origin.manifest)
-                            .map_err(|error| PmError::new(error.to_string()))?,
+                        path: HostPathCarrier::from_path(&origin.manifest).map_err(|error| {
+                            PmError::new(scoop_source::DiagnosticCode::ICE2501, error.to_string())
+                        })?,
                         span: origin.span.clone(),
                     })
                 })
@@ -167,10 +174,16 @@ fn explain(root: &ResolvedRoot, key: &DependencyCoordinateKey) -> PmResult<Expla
 }
 
 fn print_explanation(value: &Explanation) -> PmResult<()> {
-    println!("{} [{} / {}]", value.root, value.purpose, value.target);
-    println!("  {} ({}): locked selection", value.selected, value.source);
+    print_line(format_args!(
+        "{} [{} / {}]",
+        value.root, value.purpose, value.target
+    ))?;
+    print_line(format_args!(
+        "  {} ({}): locked selection",
+        value.selected, value.source
+    ))?;
     if value.root == value.selected {
-        println!("    selected workspace root");
+        print_line(format_args!("    selected workspace root"))?;
     }
     for requirement in &value.requirements {
         let path = requirement
@@ -185,21 +198,20 @@ fn print_explanation(value: &Explanation) -> PmResult<()> {
             requirement.versions.join(" and ")
         };
         let test = if requirement.test { " [test]" } else { "" };
-        println!(
+        print_line(format_args!(
             "    {path}{test}: requires {versions} from {}",
             requirement.source
-        );
+        ))?;
         for origin in &requirement.origins {
-            let path = origin
-                .path
-                .to_path_buf()
-                .map_err(|error| PmError::new(error.to_string()))?;
-            println!(
+            let path = origin.path.to_path_buf().map_err(|error| {
+                PmError::new(scoop_source::DiagnosticCode::ICE2501, error.to_string())
+            })?;
+            print_line(format_args!(
                 "      {} (bytes {}..{})",
                 path.display(),
                 origin.span.start,
                 origin.span.end
-            );
+            ))?;
         }
     }
     Ok(())

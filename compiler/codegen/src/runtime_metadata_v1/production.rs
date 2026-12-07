@@ -162,9 +162,10 @@ fn runtime_global_atoms<'ctx, D, C, I>(
             .canonical_definitions()
             .plan(emitted.definition())
             .ok_or_else(|| {
-                CodegenError(
+                CodegenError::internal(
                     "root entry definition is absent from canonical symbol plan".to_string(),
                 )
+                .with_code(scoop_source::DiagnosticCode::ICE2302)
             })?;
         atoms.push(GlobalAtomMaterializationV1::new(
             definition.primary_atom(),

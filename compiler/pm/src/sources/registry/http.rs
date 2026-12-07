@@ -1,5 +1,39 @@
 use crate::{PmError, PmResult};
 
+pub(super) fn proxy_with_trimmed_exclusions() -> Option<ureq::Proxy> {
+    let exclusions = std::env::var("NO_PROXY")
+        .or_else(|_| std::env::var("no_proxy"))
+        .ok()?;
+    if exclusions.split(',').all(|entry| entry == entry.trim()) {
+        return None;
+    }
+    let proxy = ureq::Proxy::try_from_env()?;
+    // Keep ureq's environment handling for unsupported SOCKS transports.
+    if !matches!(
+        proxy.protocol(),
+        ureq::ProxyProtocol::Http | ureq::ProxyProtocol::Https
+    ) {
+        return None;
+    }
+    let mut builder = ureq::Proxy::builder(proxy.protocol())
+        .host(proxy.host())
+        .port(proxy.port());
+    if let Some(username) = proxy.username() {
+        builder = builder.username(username);
+    }
+    if let Some(password) = proxy.password() {
+        builder = builder.password(password);
+    }
+    for entry in exclusions
+        .split(',')
+        .map(str::trim)
+        .filter(|entry| !entry.is_empty())
+    {
+        builder = builder.no_proxy(entry);
+    }
+    builder.build().ok()
+}
+
 pub(super) fn get(http: &ureq::Agent, url: &str) -> PmResult<ureq::http::Response<ureq::Body>> {
     let response = match http.get(url).call() {
         Err(ureq::Error::Io(error))
@@ -20,7 +54,12 @@ pub(super) fn get(http: &ureq::Agent, url: &str) -> PmResult<ureq::http::Respons
         }
         result => result,
     };
-    response.map_err(|error| PmError::new(format!("GET {url}: {error}")))
+    response.map_err(|error| {
+        PmError::new(
+            scoop_source::DiagnosticCode::E2117,
+            format!("GET {url}: {error}"),
+        )
+    })
 }
 
 #[cfg(test)]
@@ -86,7 +125,9 @@ mod tests {
                 get(&http, &url)?
                     .body_mut()
                     .read_to_string()
-                    .map_err(|error| PmError::new(error.to_string()))
+                    .map_err(|error| {
+                        PmError::new(scoop_source::DiagnosticCode::E2117, error.to_string())
+                    })
             })
             .collect();
         // Wake accept if the failing client never opened its second connection.
@@ -138,10 +179,9 @@ mod tests {
             });
             let result = get(&client(), &format!("http://{address}/package.json")).and_then(
                 |mut response| {
-                    response
-                        .body_mut()
-                        .read_to_string()
-                        .map_err(|error| PmError::new(error.to_string()))
+                    response.body_mut().read_to_string().map_err(|error| {
+                        PmError::new(scoop_source::DiagnosticCode::E2117, error.to_string())
+                    })
                 },
             );
             let _ = TcpStream::connect(address);

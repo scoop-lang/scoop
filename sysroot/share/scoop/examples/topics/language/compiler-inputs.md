@@ -36,7 +36,7 @@ SCOOP_EXAMPLE_VERSION= scoop run --release .
 
 ## 关键说明
 
-这四个 compiler intrinsics 由 core Cone 的 `scoop.compiler` package 提供，需要显式导入。可使用 exact import、`import scoop.compiler.env as compileEnv` 或 `import scoop.compiler.*`；也可以在块内导入，见 `language/imports`。
+这四个 compiler intrinsics 由 core Cone 的 `scoop.compiler` package 提供，可直接写 `scoop.compiler.env("SCOOP_BUILD_TAG")`。可使用 exact import、`import scoop.compiler.env as compileEnv` 或 `import scoop.compiler.*`；也可以在块内导入，见 `language/imports`。
 
 | 调用 | 结果与用途 |
 | --- | --- |
@@ -46,6 +46,8 @@ SCOOP_EXAMPLE_VERSION= scoop run --release .
 | `env(name)` | `Option<String>`：读取编译器宿主进程的环境变量；不存在为 None，空值为 `Some("")` |
 
 结果在定义它们的 Cone 编译时确定并嵌入产物，运行时不再读取这些文件或编译环境。库的泛型函数和默认参数也保留定义方编译时取得的值。不要把资源更新当成运行期热加载；需要更新嵌入值时重新构建。相同常量对象是否共享 identity 没有保证。
+
+本例的 `bannerBytes` 使用显式 `Array<Byte>` 类型的 top-level `const val`。也可在 object／companion 中保存 `includeBytes` 的结果；读取常量不执行初始化 getter 或数组分配，普通数组构造仍不能用于 const 初始化。
 
 路径相对调用所在源码的实际目录，而非 shell 当前目录。本例从 `src/main.scoop` 用 `../assets` 到达同一 Cone 中的资源。manifest Cone 的边界是 Cone.toml 所在目录；单文件模式的边界是解析入口 symlink 后的实际文件所在目录。目标路径和解析全部 symlink 后的目标都必须在所属 Cone 内。includeDir 会检查遍历到的每一项，包括未匹配或被排除的条目；exclude 不能绕过越界 symlink 检查。
 
@@ -66,7 +68,7 @@ env 的名称必须以区分大小写的 `SCOOP_` 开头，且不含 `=` 或 NUL
 
 ## 常见误用
 
-- 使用函数前写 exact、alias 或 star import。`import scoop.compiler` 不能导入 package 本身，`scoop.compiler.env(...)` 也不是可省略 import 的包限定调用写法。
+- 用短名调用时先导入函数。exact import 的终点必须是声明，批量导入函数使用 `import scoop.compiler.*`。
 - path、name 使用编译期可确定的 String；include／exclude 使用由常量 String 组成的数组字面量。普通局部 val、函数形参、运行期数组或用户函数调用不能充当输入。`includeStr(env("SCOOP_FILE") ?: "default.txt")` 所需的常量 Elvis 本版尚不支持；本例对 env 结果使用普通 val 和 Elvis 是合法的。
 - `env("HOME")` 会报错，不会返回 None。需要运行期读取配置时使用相应平台 API；改变已构建程序的环境不会改变已嵌入的值。
 - `::env`、`::includeStr` 等不能取得函数引用：这些 intrinsic 在编译期求值，没有运行期 callable 入口。别名也遵守此规则。`getCurrentSourceLocation` 同样不允许取函数引用，以保留调用点语义。

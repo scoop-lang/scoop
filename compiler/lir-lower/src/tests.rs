@@ -659,7 +659,6 @@ fn strong_lowering_retains_complete_materialized_exact_type_records() {
         "RetainedCValue",
         mir::MirCLayoutValue::Natural,
         mir::MirCLayoutValue::Natural,
-        false,
         &[("value", LONG)],
     );
     let main = builder.main(Arena::new(), Vec::new());
@@ -849,6 +848,7 @@ fn nominal_descriptor_symbols_use_exact_type_identity() {
             CallableMaterializationContext::NoSubstitution,
         );
         let invoke_function = source.functions.alloc(mir::Function {
+            inline_hint: false,
             debug_origin: Default::default(),
             gc_effect: mir::GcEffect::Managed,
             name: format!("$closure{index}.invoke"),
@@ -1300,7 +1300,6 @@ fn canonical_c_abi_metadata_handles_struct_function_pointer_recursion() {
         "Node",
         mir::MirCLayoutValue::Natural,
         mir::MirCLayoutValue::Natural,
-        false,
         &[("handler", handler_type.clone())],
     );
     assert_eq!(node, node_id);
@@ -1381,7 +1380,6 @@ fn canonical_c_abi_metadata_includes_external_global_layouts() {
         "Header",
         mir::MirCLayoutValue::A8,
         mir::MirCLayoutValue::A1,
-        false,
         &[("flag", mir::Type::Boolean), ("value", INT)],
     );
     let main = builder.main(Arena::new(), Vec::new());
@@ -1585,7 +1583,6 @@ fn foreign_callback_bridge_preserves_its_nominal_family() {
         representation: mir::StructRepresentation::Declared(mir::DeclaredStruct {
             c_abi: mir::StructCAbi::SourceRepresentation,
             c_layout: None,
-            interior_mutable: false,
             fields: vec![
                 mir::DeclaredStructField {
                     identity: test_field_identity("Lookalike", "function"),
@@ -1665,6 +1662,7 @@ fn foreign_callback_bridge_preserves_its_nominal_family() {
     let application = application_identity.id();
     let exact_signature = exact_callback_signature();
     let adapter_function = module.functions.alloc(mir::Function {
+        inline_hint: false,
         debug_origin: Default::default(),
         gc_effect: mir::GcEffect::Managed,
         name: "foreign callback adapter".to_string(),

@@ -1,10 +1,12 @@
 /** One managed coroutine drive, invoked exactly once after submission. */
 public interface CoroutineWork {
+    /** Runs this registered coroutine drive. */
     public fun run()
 }
 
 /** One ordinary managed computation that may block its worker thread. */
 public interface BlockingWork {
+    /** Runs the computation on a worker that permits blocking. */
     public fun run()
 }
 
@@ -16,6 +18,7 @@ public interface CoroutineExecutor {
 
 /** Keeps an executor available until the task and its completion callback have exited. */
 public interface ExecutorTask {
+    /** Executor that owns this task registration. */
     public val executor: CoroutineExecutor
 
     /** Enqueues one drive; it must never invoke work inline or reject an active task. */
@@ -34,7 +37,7 @@ public interface ExecutorTask {
 }
 
 /** Raised when an executor can no longer admit the requested task. */
-public class ExecutorClosedException public constructor(): Exception(Some("executor is closed"))
+public class ExecutorClosedException public constructor() : Exception(Some("executor is closed"))
 
 // Compiler-generated work uses this ordinary dispatch boundary. The implementation
 // owns the drive state; continuations retain only its managed interface reference.
@@ -50,7 +53,11 @@ internal fun currentCoroutineExecution(): CoroutineExecutionDriver?
 @Intrinsic("coroutine_yield")
 private suspend fun yieldCoroutineDrive()
 
-/** Checks cancellation and, when an executor is present, yields to its runnable queue. */
+/**
+ * Checks cancellation and, when an executor is present, yields to its runnable queue.
+ *
+ * @throws Throwable If the job has been cancelled; its saved cancellation reason is rethrown.
+ */
 public suspend fun yieldCoroutine() {
     ensureActive()
     when (currentExecutorTask()) {
@@ -60,18 +67,14 @@ public suspend fun yieldCoroutine() {
     ensureActive()
 }
 
-internal fun currentExecutorTask(): ExecutorTask? =
-    when (currentCoroutineExecution()) {
-        case Some(val execution) -> execution.task()
-        case None -> None
-    }
+internal fun currentExecutorTask(): ExecutorTask? = when (currentCoroutineExecution()) {
+    case Some(val execution) -> execution.task()
+    case None -> None
+}
 
 internal fun executorParent(executor: CoroutineExecutor, parent: ExecutorTask?): ExecutorTask? =
     when (parent) {
-        case Some(val parent) -> if (parent.executor === executor)
-            Some(parent)
-        else
-            None
+        case Some(val parent) -> if (parent.executor === executor) Some(parent) else None
         case None -> None
     }
 
@@ -79,24 +82,22 @@ internal fun prepareCoroutineExecution(
     executor: CoroutineExecutor?,
     preferredParent: ExecutorTask?
 ): CoroutineExecution {
-    val registration =
-        when (executor) {
-            case Some(val executor) -> {
-                val parent =
-                    when (executorParent(executor, preferredParent)) {
-                        case Some(val parent) -> Some(parent)
-                        case None -> executorParent(executor, currentExecutorTask())
-                    }
-                Some(executor.registerTask(parent))
+    val registration = when (executor) {
+        case Some(val executor) -> {
+            val parent = when (executorParent(executor, preferredParent)) {
+                case Some(val parent) -> Some(parent)
+                case None -> executorParent(executor, currentExecutorTask())
             }
-            case None -> None
+            Some(executor.registerTask(parent))
         }
+
+        case None -> None
+    }
     return CoroutineExecution(registration)
 }
 
 /** Returns the executor selected for the current coroutine, or None for an independent entry. */
-public fun currentCoroutineExecutorOrNone(): CoroutineExecutor? =
-    when (currentExecutorTask()) {
-        case Some(val task) -> Some(task.executor)
-        case None -> None
-    }
+public fun currentCoroutineExecutorOrNone(): CoroutineExecutor? = when (currentExecutorTask()) {
+    case Some(val task) -> Some(task.executor)
+    case None -> None
+}

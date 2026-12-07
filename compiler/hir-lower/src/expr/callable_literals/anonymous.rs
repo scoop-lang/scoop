@@ -13,6 +13,7 @@ impl Lowerer {
         for (index, (parameter, ty)) in source_params.iter().zip(parameter_types).enumerate() {
             if self.scopes.is_declared_here(&parameter.name.text) {
                 self.error(
+                    scoop_source::DiagnosticCode::E0301,
                     parameter.name.span,
                     format!("duplicate parameter `{}`", parameter.name.text),
                 );
@@ -83,7 +84,7 @@ impl Lowerer {
                         .take()
                         .expect("return inference is active");
                     if inference.saw_bare && !inference.value_types.is_empty() {
-                        state.error(
+                        state.error(scoop_source::DiagnosticCode::E0802,
                             body.span,
                             "anonymous function mixes bare and value returns".to_string(),
                         );
@@ -103,7 +104,7 @@ impl Lowerer {
                         .can_fall_through()
                 {
                     let found = state.type_name(return_ty);
-                    state.error(
+                    state.error(scoop_source::DiagnosticCode::E0801,
                         body.span,
                         format!(
                             "anonymous function returning {found} may complete without returning a value"
@@ -153,8 +154,10 @@ impl Lowerer {
                     .iter()
                     .any(|p| !p.annotations.is_empty())
                     .then(|| state.locals.clone());
+                state.warn_unused_local_writes(&statements, [], diagnostics_before);
                 let function = state.functions.alloc(hir::Function {
                     signature: hir::CallableSignature {
+            inline_hint: false,
                         context_parameters: Vec::new(),
                         release_callability: Default::default(),
                         name: state.current_fn_name.clone(),
@@ -173,6 +176,10 @@ impl Lowerer {
                         statements,
                     }),
                     method: None,
+                }, crate::FunctionOrigin::Lexical {
+                    root: state.current_definition_root(),
+                    path: definition_path.clone(),
+                    role: scoop_identity::LexicalCallableRole::AnonymousFunctionBody,
                 });
                 if !type_params.is_empty() {
                     state.register_generic(function, type_params.clone());

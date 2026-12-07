@@ -28,6 +28,14 @@ pub enum StringCopyOperation<E> {
         target: E,
         length: E,
     },
+    ByteRangeIntoBytes {
+        source: E,
+        source_offset: E,
+        target: E,
+        target_offset: E,
+        length: E,
+        overlapping: bool,
+    },
     RawIntoBytes {
         pointer: E,
         length: E,
@@ -39,27 +47,43 @@ pub enum StringCopyOperation<E> {
 impl<E> StringCopyOperation<E> {
     pub fn operands(&self) -> impl Iterator<Item = &E> {
         match self {
-            Self::Zeroed(length) => [Some(length), None, None, None],
-            Self::Utf8 { pointer, length } => [Some(pointer), Some(length), None, None],
-            Self::Slice { string, start, end } => [Some(string), Some(start), Some(end), None],
-            Self::FromBytes(value) | Self::ToBytes(value) => [Some(value), None, None, None],
-            Self::FromBytePrefix { array, length } => [Some(array), Some(length), None, None],
+            Self::Zeroed(length) => [Some(length), None, None, None, None],
+            Self::Utf8 { pointer, length } => [Some(pointer), Some(length), None, None, None],
+            Self::Slice { string, start, end } => {
+                [Some(string), Some(start), Some(end), None, None]
+            }
+            Self::FromBytes(value) | Self::ToBytes(value) => [Some(value), None, None, None, None],
+            Self::FromBytePrefix { array, length } => [Some(array), Some(length), None, None, None],
             Self::StringIntoBytes {
                 string,
                 target,
                 start,
-            } => [Some(string), Some(target), Some(start), None],
+            } => [Some(string), Some(target), Some(start), None, None],
             Self::BytePrefixIntoBytes {
                 source,
                 target,
                 length,
-            } => [Some(source), Some(target), Some(length), None],
+            } => [Some(source), Some(target), Some(length), None, None],
+            Self::ByteRangeIntoBytes {
+                source,
+                source_offset,
+                target,
+                target_offset,
+                length,
+                ..
+            } => [
+                Some(source),
+                Some(source_offset),
+                Some(target),
+                Some(target_offset),
+                Some(length),
+            ],
             Self::RawIntoBytes {
                 pointer,
                 length,
                 target,
                 start,
-            } => [Some(pointer), Some(length), Some(target), Some(start)],
+            } => [Some(pointer), Some(length), Some(target), Some(start), None],
         }
         .into_iter()
         .flatten()
@@ -67,27 +91,43 @@ impl<E> StringCopyOperation<E> {
 
     pub fn operands_mut(&mut self) -> impl Iterator<Item = &mut E> {
         match self {
-            Self::Zeroed(length) => [Some(length), None, None, None],
-            Self::Utf8 { pointer, length } => [Some(pointer), Some(length), None, None],
-            Self::Slice { string, start, end } => [Some(string), Some(start), Some(end), None],
-            Self::FromBytes(value) | Self::ToBytes(value) => [Some(value), None, None, None],
-            Self::FromBytePrefix { array, length } => [Some(array), Some(length), None, None],
+            Self::Zeroed(length) => [Some(length), None, None, None, None],
+            Self::Utf8 { pointer, length } => [Some(pointer), Some(length), None, None, None],
+            Self::Slice { string, start, end } => {
+                [Some(string), Some(start), Some(end), None, None]
+            }
+            Self::FromBytes(value) | Self::ToBytes(value) => [Some(value), None, None, None, None],
+            Self::FromBytePrefix { array, length } => [Some(array), Some(length), None, None, None],
             Self::StringIntoBytes {
                 string,
                 target,
                 start,
-            } => [Some(string), Some(target), Some(start), None],
+            } => [Some(string), Some(target), Some(start), None, None],
             Self::BytePrefixIntoBytes {
                 source,
                 target,
                 length,
-            } => [Some(source), Some(target), Some(length), None],
+            } => [Some(source), Some(target), Some(length), None, None],
+            Self::ByteRangeIntoBytes {
+                source,
+                source_offset,
+                target,
+                target_offset,
+                length,
+                ..
+            } => [
+                Some(source),
+                Some(source_offset),
+                Some(target),
+                Some(target_offset),
+                Some(length),
+            ],
             Self::RawIntoBytes {
                 pointer,
                 length,
                 target,
                 start,
-            } => [Some(pointer), Some(length), Some(target), Some(start)],
+            } => [Some(pointer), Some(length), Some(target), Some(start), None],
         }
         .into_iter()
         .flatten()
@@ -128,6 +168,21 @@ impl<E> StringCopyOperation<E> {
                 source: map(source),
                 target: map(target),
                 length: map(length),
+            },
+            Self::ByteRangeIntoBytes {
+                source,
+                source_offset,
+                target,
+                target_offset,
+                length,
+                overlapping,
+            } => StringCopyOperation::ByteRangeIntoBytes {
+                source: map(source),
+                source_offset: map(source_offset),
+                target: map(target),
+                target_offset: map(target_offset),
+                length: map(length),
+                overlapping: *overlapping,
             },
             Self::RawIntoBytes {
                 pointer,

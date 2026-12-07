@@ -1,6 +1,6 @@
 //! Project the selected portable graph onto local, fully bound compiler inputs.
 
-use std::{collections::BTreeMap, path::Path};
+use std::path::Path;
 
 use scoop_manifest::{DependencyCoordinateKey as Key, ParsedConeManifest};
 use scoop_protocol::{
@@ -40,7 +40,9 @@ pub fn metadata_with_overlays(
     if overlays.is_empty() {
         return metadata(request);
     }
-    request.validate().map_err(PmError::new)?;
+    request
+        .validate()
+        .map_err(|message| PmError::new(scoop_source::DiagnosticCode::E2502, message))?;
     let cwd = path(&request.cwd)?;
     let explicit_cache = request.package_cache.as_ref().map(path).transpose()?;
     let cache = crate::cache::PackageCache::resolve(&cwd, explicit_cache.as_deref())?;
@@ -54,7 +56,9 @@ fn prepare_with_sources(
     request: PrepareRequestV1,
     local_sources_only: bool,
 ) -> PmResult<PreparedWorkspaceV1> {
-    request.validate().map_err(PmError::new)?;
+    request
+        .validate()
+        .map_err(|message| PmError::new(scoop_source::DiagnosticCode::E2502, message))?;
     let cwd = path(&request.cwd)?;
     let explicit_cache = request.package_cache.as_ref().map(path).transpose()?;
     let cache = crate::cache::PackageCache::resolve(&cwd, explicit_cache.as_deref())?;
@@ -78,6 +82,7 @@ fn resolve_request(
     Ok(ResolveRequest {
         cwd: path(&request.cwd)?,
         input: request.input.as_ref().map(path).transpose()?,
+        subprojects: request.subprojects,
         members: match request.members {
             PackageMemberSelectionV1::Default => MemberSelection::Default,
             PackageMemberSelectionV1::All => MemberSelection::All,
@@ -118,12 +123,6 @@ fn project(resolved: ResolvedWorkspace) -> PmResult<PreparedWorkspaceV1> {
 }
 
 fn project_root(root: ResolvedRoot) -> PmResult<PreparedResolutionV1> {
-    let bindings: BTreeMap<_, _> = root
-        .solution
-        .packages
-        .iter()
-        .map(|(key, candidate)| (key.clone(), candidate.coordinate.clone()))
-        .collect();
     let mut nodes = Vec::new();
     for node in &root.resolution.nodes {
         let input = &root.inputs[&Key::from_coordinate(&node.coordinate)];
@@ -134,11 +133,21 @@ fn project_root(root: ResolvedRoot) -> PmResult<PreparedResolutionV1> {
                 let manifest = ParsedConeManifest::bind_package(
                     &member.document,
                     node.coordinate.clone(),
-                    &bindings,
-                    include_tests,
+                    &node.dependencies,
+                    include_tests.then_some(node.test_dependencies.as_slice()),
                 )
-                .map_err(|error| PmError::new(format!("{}: {error}", member.manifest.display())))?;
+                .map_err(|error| {
+                    PmError::new(
+                        error.code(),
+                        format!("{}: {error}", member.manifest.display()),
+                    )
+                })?;
                 PreparedConeV1::Source {
+                    shared_source: matches!(
+                        &node.source,
+                        crate::lockfile::LockedSource::Git { .. }
+                            | crate::lockfile::LockedSource::Registry { .. }
+                    ),
                     config: Box::new(ExpandedConeInputV1 {
                         input_root: host(&member.input_directory)?,
                         root: host(&member.directory)?,
@@ -175,9 +184,10 @@ fn project_root(root: ResolvedRoot) -> PmResult<PreparedResolutionV1> {
 fn path(carrier: &HostPathCarrier) -> PmResult<std::path::PathBuf> {
     carrier
         .to_path_buf()
-        .map_err(|error| PmError::new(error.to_string()))
+        .map_err(|error| PmError::new(scoop_source::DiagnosticCode::E2502, error.to_string()))
 }
 
 fn host(path: &Path) -> PmResult<HostPathCarrier> {
-    HostPathCarrier::from_path(path).map_err(|error| PmError::new(error.to_string()))
+    HostPathCarrier::from_path(path)
+        .map_err(|error| PmError::new(scoop_source::DiagnosticCode::ICE2501, error.to_string()))
 }

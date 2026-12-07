@@ -203,6 +203,7 @@ fn reference_initialization_crosses_unique_edges_but_not_joins() {
                 name: "choose".into(),
                 instructions: vec![].into(),
                 terminator: Terminator::CondBr {
+                    weights: None,
                     cond: Value::Param(1),
                     then_block: function.entry,
                     else_block: existing,

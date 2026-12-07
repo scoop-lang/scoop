@@ -156,6 +156,7 @@ impl Lowerer {
             &self.classes,
         );
         let function = self.functions.alloc(mir::Function {
+            inline_hint: false,
             debug_origin: Default::default(),
             name: format!(
                 "receiver<{}> {}.{}",

@@ -12,13 +12,16 @@ fun exercise(count: Long) {
     transform(source, target, 0)
     var i = 0L
     var total = 0L
+    var weighted = 0L
     while (i < count) {
         val value = valueAt(i)
         if (value >= 3) total += value.toLong()
+        weighted += value.toLong() * (if (i.and(1L) == 0L) 2L else 1L)
         check(target[i] == (if (value < 0) value * 3 + 1 else value - 7))
         check(generated[i] == (if (i.and(1L) == 0L) 19 else -19))
         i += 1L
     }
+    check(earlyUpdate(longs) == weighted)
     check(sumSelected(longs, 3L) == total)
     check(sumSelected(longs, 2147483648L) == 0L)
     check(sumSelected(longs, -2147483648L) == straightSum(longs))
@@ -52,9 +55,9 @@ fun readSnapshot(values: Array<Long>, good: Boolean): Long {
     var i = 0L
     var result = 0L
     while (i < values.size) {
-        var at = i
-        if (good) at = i else at = values.size
-        result += values[at]
+        var _at = i
+        if (good) _at = i else _at = values.size
+        result += values[_at]
         i += 1L
     }
     return result
@@ -81,7 +84,7 @@ fun main() {
     check(readSnapshot(snapshots, true) == 129L && earlyUpdate(snapshots) == 194L)
     var caught = false
     try { readSnapshot(snapshots, false) }
-    catch (error: IndexOutOfBoundsException) { caught = true }
+    catch (_: IndexOutOfBoundsException) { caught = true }
     check(caught)
     println("conditional arrays preserve branches, snapshots and prefixes")
 }

@@ -34,6 +34,7 @@ fn exit_reads_the_current_iteration_snapshot_from_either_body() {
     });
     function.body.blocks[inner].statements.truncate(1);
     function.body.blocks[inner].terminator = mir::Terminator::Branch {
+        weights: None,
         cond: mir::Expr::integer_compare(
             mir::IntegerComparisonOperation::new(
                 mir::IntegerKind::SIGNED_64,

@@ -11,7 +11,7 @@ import scoop.window.*
 
 @Test
 private class PortalModesTest {
-    @Test
+    @Test(useProcess = true)
     fun `live portal modes retain editing and nested priority through discarded frames and interrupted close`() {
         val probe = ModeProbe()
         try {
@@ -95,7 +95,7 @@ internal class ModeProbe {
                 native.requestFocus()
                 ui = host.attach(native, { scope -> ModeRoot(this, scope) })
                 active.setControlFlow(
-                    ControlFlow.WaitUntil(MonotonicTimeSource.markNow() + Duration.seconds(20L))
+                    ControlFlow.WaitUntil(MonotonicTimeSource.now() + Duration.seconds(20L))
                 )
             }
             case AboutToWait -> if (

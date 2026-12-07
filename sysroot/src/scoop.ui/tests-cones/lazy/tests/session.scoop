@@ -9,7 +9,7 @@ import scoop.window.*
 
 @Test
 private class LazyItemsTest {
-    @Test
+    @Test(useProcess = true)
     fun `lazy items keep normal state lifetime identity and cleanup across on demand layouts`() {
         val probe = LazyProbe()
         try {
@@ -88,7 +88,7 @@ internal class LazyProbe {
                 frames = Some(observeFrames(native))
                 ui = host.attach(native, { mount -> LazyScene(this, scope = mount) })
                 active.setControlFlow(
-                    ControlFlow.WaitUntil(MonotonicTimeSource.markNow() + Duration.seconds(30L))
+                    ControlFlow.WaitUntil(MonotonicTimeSource.now() + Duration.seconds(30L))
                 )
                 active.proxy().post {
                     _ ->

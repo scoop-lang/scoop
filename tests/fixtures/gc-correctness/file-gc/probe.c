@@ -67,7 +67,8 @@ struct dirent *m45_directory_next(DIR *directory) {
     int before = atomic_load(&directory_closes);
     if (callback != NULL)
         assert(callback(3, context) == 0);
-    assert(atomic_load(&directory_closes) == before);
+    int after = atomic_load(&directory_closes);
+    assert(after == before);
     return readdir(directory);
 }
 

@@ -2,6 +2,7 @@ package scoop.http.server
 
 import scoop.asyncio.*
 import scoop.http.*
+import scoop.platform.time.MonotonicInstant
 import scoop.time.Duration
 
 /** One request's explicit context; it is also bound by exact type while its pipeline executes. */
@@ -15,14 +16,17 @@ public class HttpContext internal constructor(
     public val requestJob: Job,
     /** Immutable socket and negotiated protocol facts for this request. */
     public val connection: HttpConnectionInfo,
-    private val deadline: RequestDeadline
+    private val pipelineStart: MonotonicInstant,
+    private val requestLoop: EventLoop
 ) {
     /** Pending response mutations and submitted response state. */
-    public val response: HttpResponse = HttpResponse()
+    public val response: HttpResponse = HttpResponse(request.fieldState.lock)
+    private var deadline: RequestDeadline? = None
+    private var deadlineStopped = false
     private val responding: AtomicBoolean = AtomicBoolean(false)
     private val aborting: AtomicBoolean = AtomicBoolean(false)
     internal var selectedRoute: HttpRouteInfo? = None
-    internal var parameters: PathParameters = PathParameters([], [])
+    internal var parameters: PathParameters = emptyPathParameters
     internal var mappedFailure: Boolean = false
     internal var observedFailure: Throwable? = None
     internal var responseBytes: Long = 0L
@@ -36,17 +40,61 @@ public class HttpContext internal constructor(
     /** Captured parameters for the selected endpoint or fallback group. */
     public val pathParams: PathParameters get() = parameters
 
-    /** Overrides the total time since pipeline entry, before commit; None disables this deadline. */
+    /**
+     * Overrides the total time since pipeline entry, before commit; None disables this deadline.
+     *
+     * @throws IllegalStateException If the operation is requested in a state that does not permit it.
+     * @throws Throwable If the job has been cancelled; its saved cancellation reason is rethrown.
+     */
     public fun setDeadline(duration: Duration?) {
         requestJob.ensureActive()
         if (requestJob.isCompleted || response.isCommitted || response.isAborted)
             throw IllegalStateException(
                 Some("request deadline can only change before response commit")
             )
-        deadline.set(duration)
+        configureDeadline(duration)
     }
 
-    /** Executes a final response, waiting for its producer and protocol completion. */
+    internal fun configureDeadline(duration: Duration?) {
+        requireServerDuration(duration)
+        val selected = request
+            .fieldState
+            .lock
+            .withLock {
+                if (deadlineStopped)
+                    throw IllegalStateException(Some("request deadline is no longer active"))
+                if (!present(deadline) && present(duration)) {
+                    val created = RequestDeadline(None, "request", pipelineStart, requestLoop)
+                    created.start(requestJob)
+                    deadline = Some(created)
+                }
+                deadline
+            }
+        selected?.set(duration)
+    }
+
+    internal fun deadlineFailure(): Throwable? {
+        val selected = request.fieldState.lock.withLock { deadline }
+        return if (present(selected)) selected!!.selectedFailure else None
+    }
+
+    internal fun stopDeadline() {
+        val selected = request
+            .fieldState
+            .lock
+            .withLock {
+                deadlineStopped = true
+                deadline
+            }
+        selected?.stop()
+    }
+
+    /**
+     * Executes a final response, waiting for its producer and protocol completion.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public suspend fun respond(result: HttpResult) {
         sendResult(result, false)
     }
@@ -58,12 +106,14 @@ public class HttpContext internal constructor(
             requestJob.ensureActive()
             when (result.body) {
                 case HttpBody.File(val value) -> executeFileResponse(this, result, value, minimal)
-                case HttpBody.WebSocket(val value) -> executeWebSocketResponse(
-                    this,
-                    result,
-                    value,
-                    minimal
-                )
+                case HttpBody.WebSocket(val value) ->
+                    executeWebSocketResponse(
+                        this,
+                        result,
+                        value,
+                        minimal
+                    )
+
                 else -> {
                     executeResponse(this, prepareRequestResponse(this, result, minimal))
                 }
@@ -78,8 +128,7 @@ public class HttpContext internal constructor(
 
     internal suspend fun abort() {
         if (aborting.compareAndSet(false, true)) {
-            if (!response.isFinished)
-                response.abort()
+            if (!response.isFinished) response.abort()
             output.abort()
         }
     }

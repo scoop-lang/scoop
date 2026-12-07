@@ -51,9 +51,40 @@ fun main() {
     try {
         invalid.waiter!!.resume(99)
     }
-    catch (error: IllegalStateException) {
+    catch (_: IllegalStateException) {
         rejected = true
     }
     check(rejected && failed.calls == 1)
+
+    // The provider and the executable both materialize afterTwoResumes<Int>.
+    val sharedGate = Gate()
+    val shared = Done()
+    startCoroutine(suspend { fromProvider(sharedGate) + afterTwoResumes(sharedGate, 2) }, shared)
+    sharedGate.waiter!!.resume(1)
+    sharedGate.waiter!!.resume(2)
+    sharedGate.waiter!!.resume(1)
+    check(shared.calls == 0)
+    sharedGate.waiter!!.resume(2)
+    check(shared.calls == 1 && shared.result == 42)
+    val text = Snapshots(f"left-${shared.result}", f"middle-${shared.result}", f"keep-${shared.result}")
+    val normal = Done()
+    startCoroutine(suspend { packedFromProvider(sharedGate, text) }, normal)
+    text.first = "changed"
+    text.both = "x"
+    gcCollect()
+    sharedGate.waiter!!.resume(1)
+    check(normal.calls == 0 && text.observed == 7L)
+    text.second = "replaced"
+    gcCollect()
+    sharedGate.waiter!!.resume(2)
+    check(normal.calls == 1 && normal.result == 40 && text.observed == 23L)
+    val cancelled = Done()
+    startCoroutine(suspend { packed(sharedGate, text, 2) }, cancelled)
+    sharedGate.waiter!!.resume(1)
+    text.second = "unused"
+    text.both = "changed again"
+    gcCollect()
+    sharedGate.waiter!!.resumeWithException(CancellationException())
+    check(cancelled.calls == 1 && cancelled.failure!! is CancellationException && text.observed == 39L)
     println("mixed profiles preserve boxed and suspended calls")
 }

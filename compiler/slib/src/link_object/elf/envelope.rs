@@ -17,13 +17,14 @@ pub fn validate_elf_object_envelope_v1(
     for section in file.sections() {
         let header = section.elf_section_header();
         sections.push(ObservedObjectSectionV1 {
-            segment_name: Vec::new(),
+            segment_name: Default::default(),
             section_name: section.name_bytes().map_err(error)?.to_vec(),
             virtual_address: section.address(),
             file_offset: section.file_range().map(|r| r.0),
             flags: ObjectSectionFlagsV1::Elf {
                 section_type: header.sh_type(endian),
                 flags: header.sh_flags(endian),
+                entry_size: header.sh_entsize(endian),
             },
             byte_size: section.size(),
             alignment_power: section.align().max(1).trailing_zeros(),
@@ -36,7 +37,7 @@ pub fn validate_elf_object_envelope_v1(
         if index.0 == 0 {
             symbols.push(ObservedObjectSymbolV1 {
                 table_index: 0,
-                name: Vec::new(),
+                name: Default::default(),
                 kind: ObjectSymbolKindV1::FileMetadata,
                 section_ordinal: None,
                 value: 0,
@@ -49,7 +50,7 @@ pub fn validate_elf_object_envelope_v1(
             continue;
         }
         let symbol = file.symbol_by_index(index).map_err(error)?;
-        let name = symbol.name_bytes().map_err(error)?.to_vec();
+        let name = symbol.name_bytes().map_err(error)?.into();
         let section_ordinal = symbol
             .section_index()
             .map(|s| {
@@ -101,22 +102,19 @@ pub fn validate_elf_object_envelope_v1(
                 .ok_or_else(|| error("null relocation section"))?,
                 offset: r.offset,
                 encoded_value: u64::from_le_bytes(value),
-                shape: match object.architecture() {
-                    ElfArchitecture::X86_64 => ObjectRelocationShapeV1::ElfRela {
-                        machine: object.architecture().object_machine(),
-                        kind: r.kind,
-                        target_symbol: u32::try_from(r.symbol.0).map_err(error)?,
-                        addend: r.addend,
-                        storage_width: r.width,
-                    },
+                shape: ObjectRelocationShapeV1::ElfRela {
+                    machine: object.object_target.machine(),
+                    kind: r.kind,
+                    target_symbol: u32::try_from(r.symbol.0).map_err(error)?,
+                    addend: r.addend,
+                    storage_width: r.width,
                 },
             })
         })
         .collect::<Result<_, ElfObjectError>>()?;
     Ok(ValidatedObjectEnvelopeV1 {
         byte_length: bytes.len() as u64,
-        content_digest: scoop_wire::sha256(bytes),
-        format: ObjectEnvelopeFormatV1::new(target, scoop_lir::ObjectTargetProfileV1::ElfX86_64),
+        format: ObjectEnvelopeFormatV1::new(target, object.object_target),
         sections,
         symbols,
         relocations,

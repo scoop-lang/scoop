@@ -8,16 +8,20 @@ kind = "library"
 
 [[sources]]
 path = "src"
-when = { os = ["darwin", "windows"] }
+when = { os = ["darwin", "windows", "ios", "hmos"] }
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
 "scoop:scoop.std" = "0.1.0"
+"scoop:scoop.math" = "0.1.0"
 "scoop:scoop.platform" = "0.1.0"
 "scoop:scoop.graphics" = "0.1.0"
 "scoop:scoop.graphics.text" = "0.1.0"
 "scoop:scoop.surface" = "0.1.0"
 "scoop:scoop.ui" = "0.1.0"
+
+[overrides]
+"scoop:scoop.ui.style" = { path = "." }
 
 [test-dependencies]
 "scoop:scoop.test" = "0.1.0"
@@ -74,3 +78,51 @@ when = { os = "windows" }
 [[test.sources]]
 path = "tests-windows"
 when = { os = "windows" }
+
+[[test.sources]]
+path = "tests/color_contrast.scoop"
+when = { os = "windows" }
+
+[[test.sources]]
+path = "tests/color_contrast.scoop"
+when = { os = "linux", env = "gnu" }
+
+[[test.sources]]
+path = "tests/backdrop.scoop"
+when = { os = "linux", env = "gnu" }
+
+[[test.sources]]
+path = "tests/backdrop.scoop"
+when = { os = "windows" }
+
+[[test.sources]]
+path = "tests/glass.scoop"
+when = { os = ["linux", "windows"] }
+
+[[test.sources]]
+path = "tests/glass_effect.scoop"
+when = { os = ["linux", "windows"] }
+
+[[test.sources]]
+path = "tests/glass_readability.scoop"
+when = { os = ["linux", "windows"] }
+
+[[test.sources]]
+path = "tests/surface_drawings.scoop"
+when = { os = ["linux", "windows"] }
+
+[[test-cones]]
+path = "tests-cones/control-states"
+when = { env = ["none", "simulator", "ohos", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[test-cones]]
+path = "tests-cones/errors"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[test-cones]]
+path = "tests-cones/themes"
+when = { env = ["none", "simulator", "ohos", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[test-cones]]
+path = "tests-cones/ui"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }

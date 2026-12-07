@@ -11,9 +11,14 @@ runner 本身使用 Python 3.11+ 标准库；Python peer 和辅助进程统一�
 正式 CLI 验证使用按 [准备脚本说明](../../scripts/README.md) 事先准备的开发 sysroot；
 `${sysroot}` 依次采用 `--sysroot`、`SCOOP_SYSROOT`、仓库 `sysroot`，直接读取已准备的资源，
 不复制完整 sysroot，也不自动调用准备、LLVM 构建或打包脚本。
+
+Darwin／Linux 的 `http2-consumer` 用 nghttp2 作为独立互操作对端。完整验收前，维护者
+须用 `scripts/build_nghttp2.py` 为所选目标显式准备它，并把 `--prefix` 指向
+`${sysroot}/lib/${target}/nghttp2`；部署版本与所选 SDK 保持一致。普通 HTTP 库和发行组件
+已使用 Scoop，不携带这项测试依赖；fixture 不承担自动准备职责。
 `${cache}` 依次采用 `--cache-dir`、`SCOOP_CACHE_DIR`、仓库 `target/fixture-cache`，
 跨用例及不同 `--work-dir` 复用；清理本次 work 不清理该缓存。
-Linux amd64 默认选择 glibc；用 `--target x86_64-unknown-linux-musl` 运行 musl 用例，
+Linux amd64 与 ARM64 的默认应用目标均使用 glibc。用 `--target aarch64-unknown-linux-musl` 或 `--target x86_64-unknown-linux-musl` 选择对应机器的 musl。
 fixture 的 Scoop 命令通过 `${target}` 传递该选择。`${cc}` 默认分别为 GCC / musl-gcc，
 可用 `--cc` 覆盖；Linux 不提供 Darwin 的 `${sdk}` / `${deployment}`。
 显式 `--cc` 保留符号链接的调用路径，避免将 `clang` 展开为 `clang-22` 后误选配套 C++ driver；
@@ -40,17 +45,16 @@ Linux／Windows 仅在显式指定时传入 `--unwind-prefix`；默认链接沿�
 需要固定自定义 `--cc` 的工具链诊断专测直接传 `--target ${target}`，不展开包含环境 `--cc` 的公共参数数组。
 使用 C 编译器包装脚本的用例可另传 `{each = "${native_sysroot_args}"}`，保留所选 SDK；
 该数组只包含显式配置的 `--native-sysroot`，未配置时为空。
-native companion 用 `{each = "${cc_args}"}` 传平台编译参数：Darwin 为实际 target、
+native companion 用 `{each = "${cc_args}"}` 传平台编译参数：Apple 平台为实际 target、
 SDK 和 deployment，Linux 为 PIC/pthread；源码自己的标准、优化和告警参数保留。
 声明 `cc` 工具后，`${cc_family}` 为所选 companion 的 `gcc` 或 `clang`。
 依赖 C 诊断文字或对象字节布局的专测按该值选择完整期望，保留精确诊断与成员范围；
 Linux 复用已有预定义宏探测，Darwin／Windows 使用其配套 Clang。
 诊断文件路径可组合 `${cc_family}` 与 `${target}`；须声明 `cc` 和适用目标。
 所选文件在工具确定后、执行步骤前加载并校验，未使用的 compiler 期望不参与本次运行。
-直接链接 C 辅助可执行程序时，再传 `{each = "${cc_link_args}"}`；musl 使用 `-static`，
-避免依赖宿主的动态 libc 或 GCC runtime，其他目标为空。对象和共享库只使用 `${cc_args}`。
-Darwin deployment 采用 `MACOSX_DEPLOYMENT_TARGET` 或 `scripts/release.toml` 的明确基线，
-与开发工具保持一致，不读取宿主系统版本。
+普通 C 辅助可执行程序使用 `{each = "${cc_link_args}"}`，其中 musl 附加 `-static`。需要装载共享库的 C／C++ 宿主使用 `{each = "${cc_dynamic_link_args}"}`，取得所选 companion 的链接参数及动态 libc。对象和共享库只使用 `${cc_args}`。
+Apple deployment 采用 macOS 的 `MACOSX_DEPLOYMENT_TARGET`、iOS 的 `IPHONEOS_DEPLOYMENT_TARGET` 或 `scripts/release.toml` 的明确基线，
+与开发工具保持一致，不读取宿主系统版本。`${deployment_option}` 是该目标的 Scoop 部署选项，可用于显式覆盖环境变量。
 `${target_facts.os}`、`${target_facts.arch}` 和 `${target_facts.env}` 来自共享目标目录，适合按 OS／架构／环境检查源码选择，不必在 fixture 中复制完整目标名单。
 `${target_profile}` 是内部 target profile 名称，core artifact 目录使用 canonical `${target}`；`${symbol_prefix}` 是 C/编译器逻辑名字
 在对象符号表中的平台前缀；`${errno_eloop}` 是宿主文件系统的符号链接循环错误码。
@@ -58,7 +62,7 @@ Darwin deployment 采用 `MACOSX_DEPLOYMENT_TARGET` 或 `scripts/release.toml` �
 平台无关的专测共用期望，比较时不抹去 ABI 或符号差异。
 手写 LLVM IR companion 声明 `tools = ["llc", ...]`，使用 `${llc}` 加
 `-mtriple=${llvm_target} -filetype=obj -relocation-model=pic` 生成目标对象。
-ELF 的 `${llvm_target}` 与 `${target}` 相同；Darwin 包含当前 deployment，以产生
+ELF 的 `${llvm_target}` 与 `${target}` 相同；Apple 平台包含当前 deployment，以产生
 原生对象需要的 `LC_BUILD_VERSION`。Scoop 命令仍使用 canonical `${target}`。
 工具依次使用 `--llc`、`SCOOP_TEST_PAIRED_LLC`、`LLVM_SYS_221_PREFIX/bin/llc`，
 否则查找 `llc-22` / `llc`；实际版本必须为 LLVM 22.1。
@@ -166,7 +170,7 @@ checks = [
 
 该期望应锁定小程序的 CFG、求值顺序或清理路径，而非展开整个 core。
 AST/HIR/MIR/LIR 的 typed IR 测试同样可承担结构职责；不要求每个功能保存四阶段输出。
-代表组和迁移理由见 [M40 迁移说明](../../docs/milestone40/MIGRATION.md)。
+代表组和迁移理由见 [M40 迁移说明](https://github.com/scoop-lang/scoop/blob/aa937c52e02120837e78c9a0c8b9572fd318e3a1/docs/milestone40/MIGRATION.md)。
 观察模式本身的 CLI 专测检查输出文件集合、已有观察复用和缺失观察补齐。
 普通语言组合用例直接运行 build 输出，检查语言结果及真实多 Cone 消费，不重复独立链接、
 复制产物或固定公共内部符号。build／独立链接一致性、Cone/image/root 关系和 mangling
@@ -187,7 +191,7 @@ stdin 默认空；cwd 默认 `${work}`；env 继承调用者并应用显式键�
 stdout/stderr 的地址等非确定性输出可用 `{regex = "..."}` 对完整 UTF-8 字节流匹配；不隐式添加通配符，不用于 stdin。保留固定诊断文本并限定动态字段，栈诊断用例另外验证原抛出位置及重抛后内容一致。
 stdout/stderr 也可显式声明 `{snapshot = "symbols.${target}.txt"}`，沿用 snapshot
 更新规则；正常验收仍比较完整原始字节。仅用于小而受控的结构或工具输出专测；普通功能用例不保存完整符号表。
-`json = "stderr"` 解析 Scoop schema 1 前缀，遇到成功结果即停止，后续字节归程序。
+`json = "stderr"` 解析 Scoop schema 2 前缀，遇到成功结果即停止，后续字节归程序。
 `scoop doc` 返回 `documentation` 结果，包含站点入口、各 Cone 入口、渲染更新状态和实际编译调用。
 `scoop check` 返回无产物的 `check` 结果，包含根身份、target、用途、缓存命中和实际 child 调用；调用区分根检查与源码依赖的 artifact 编译。
 `scoop fmt` 返回 `format` 结果，包含写回／检查模式、成功状态、有序文件状态与计数；格式差异或部分文件失败时仍返回完整结果，进程退出 1。
@@ -231,14 +235,18 @@ canonical source、span、code、message 或 notes；stdout/stderr 仍严格比�
 startup 符号列表、生成 C 或全镜像 `ELF system imports` 总数；系统导入总数包含 runtime
 和后端辅助引用，不是该 fixture 的 native 输入选择合同。真实符号解析由 linker 与程序运行验证。
 裸原生对象从零开始的总文件长度用 `$NATIVE_INPUT_SIZE` 表示，因为 C 编译器的版本标记等
-非 ABI 元数据会改变该长度；零长度、非零起点、archive 成员和选中 section 的范围仍精确比较。
+非 ABI 元数据会改变该长度；archive 成员的 header／payload 字节位置也受这些元数据
+影响，不进入选择快照。成员编号、名称、内容相等关系和选择状态继续精确比较，实际
+归档成员边界由读取器及其对象测试覆盖。裸对象的零长度、非零起点和选中 section
+的范围仍精确比较。
 `native-digests` 仅用于链接计划：
 将 `native library` 的 `input`、`native object/archive` 的内容 ID、归档 member 的
 `digest`、`dynamic provider` 及其 load/re-export 引用替换为按首次出现编号的标记。
 同值共用标记，不同值使用不同标记；保留逻辑库、requirement、源码声明身份、符号、
-成员名称／顺序／范围、选择状态、动态库路径和绑定关系。它不处理普通 IR ID 或任意哈希。
+成员名称／顺序、选择状态、动态库路径和绑定关系。它不处理普通 IR ID 或任意哈希。
 native 诊断中的 `native object` 引用及 `NativeInputId(Digest256(...))` 可通过进程步骤的
-`diagnostics_normalize = ["native-digests"]` 使用同一规则；完整诊断的其他字段仍精确比较。
+`diagnostics_normalize = ["native-digests"]` 使用同一规则；归档成员引用中的字节偏移
+用 `$NATIVE_HEADER` 表示，保留所属输入和成员编号。完整诊断的其他字段仍精确比较。
 过期依赖诊断可用 `diagnostics_normalize = ["dependency-digests"]`，仅处理
 `StaleDependency` 中 recorded HIR/MIR/LIR 与 actual 的六个内容摘要，保留它们的相等／变化关系。
 该规则只允许用于诊断；Cone／provider 身份、坐标、来源、阶段、错误 code 和其他内容仍精确比较。

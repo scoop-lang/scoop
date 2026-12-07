@@ -1,0 +1,69 @@
+package scoop.hmosinput
+
+import scoop.ui.style.*
+import scoop.ui.style.shadcn.shadcnTheme
+import scoop.ui.style.macos.macosTheme
+import scoop.ui.style.material.materialTheme
+import scoop.ui.style.fluent.fluentTheme
+import scoop.ui.style.liquidglass.liquidGlassTheme
+import scoop.window.WindowInsets
+
+@Extern(name = "hmos_ax_action")
+internal fun axAction(operation: Int)
+
+@Extern(name = "hmos_ax_metric")
+internal fun axMetric(kind: Int): Long
+
+@CLayout
+internal struct ConfigurationInput(
+    val textScale: Double,
+    val dark: Int,
+    val reduced: Int,
+    val rtl: Int,
+    val top: Double,
+    val left: Double,
+    val bottom: Double,
+    val right: Double,
+    val language: Ptr<UInt8>,
+    val languageLength: Long
+)
+
+internal struct TestEnvironment(
+    val textScale: Double = 1.0,
+    val dark: Boolean = false,
+    val reduced: Boolean = false,
+    val rtl: Boolean = false,
+    val language: String = "zh-Hans-CN",
+    val insets: WindowInsets = WindowInsets(0.0, 0.0, 0.0, 0.0)
+)
+
+@Unsafe
+internal fun readEnvironment(value: ConfigurationInput): TestEnvironment = TestEnvironment(
+    value.textScale, value.dark != 0, value.reduced != 0, value.rtl != 0,
+    String.fromUtf8(value.language, value.languageLength),
+    WindowInsets(value.top, value.left, value.bottom, value.right)
+)
+
+private fun ShapeThemeBuilder.useLanguage(language: String) {
+    tokens {
+        typography {
+            body { locale = language }
+            caption { locale = language }
+            action { locale = language }
+            input { locale = language }
+        }
+    }
+}
+
+internal fun testTheme(kind: Int, environment: TestEnvironment): Theme {
+    val mode = if (environment.dark) ThemeMode.Dark else ThemeMode.Light
+    val language = environment.language
+    return when (kind) {
+        0 -> shadcnTheme(mode) { useLanguage(language) }
+        1 -> macosTheme(mode) { useLanguage(language) }
+        2 -> materialTheme(mode) { useLanguage(language) }
+        3 -> fluentTheme(mode) { useLanguage(language) }
+        4 -> liquidGlassTheme(mode) { useLanguage(language) }
+        else -> throw IllegalArgumentException(Some("unknown theme"))
+    }
+}

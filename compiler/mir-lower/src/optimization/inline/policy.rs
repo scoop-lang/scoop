@@ -92,12 +92,14 @@ pub(super) fn supported_blocks<'a>(blocks: impl Iterator<Item = &'a mir::BasicBl
 mod cost;
 mod heat;
 mod score;
+pub(super) const DIRECT_CALL: usize = 6;
+pub(super) const INDIRECT_CALL: usize = 10;
 pub(super) use cost::{
-    Cost, adjusted_blocks_cost, assignment_cost, block_cost, blocks_cost, cold_blocks,
+    ALLOCATION, Cost, adjusted_blocks_cost, assignment_cost, block_cost, blocks_cost, cold_blocks,
     expression_cost, function_cost, statement_cost, tree_cost,
 };
 pub(in crate::optimization) use heat::{compare as compare_heat, heats, with_profile};
-pub(super) use score::{Growth, Site, assess};
+pub(super) use score::{Growth, Site, advised, assess, regional_size, weighted_benefit};
 
 pub(super) fn copy_cost(structs: &la_arena::Arena<mir::StructDef>, ty: &mir::Type) -> usize {
     match ty {

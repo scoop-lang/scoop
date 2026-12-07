@@ -8,10 +8,12 @@ kind = "library"
 [[sources]]
 path = "src/canvas.scoop"
 [[sources]]
+path = "src/geometry.scoop"
+[[sources]]
 path = "src/gpu.scoop"
 [[sources]]
 path = "src/metal.scoop"
-when = { os = "darwin" }
+when = { os = ["darwin", "ios"] }
 [[sources]]
 path = "src/d3d.scoop"
 when = { os = "windows" }
@@ -24,8 +26,12 @@ objc_flags = ["-Wall", "-Wextra", "-Werror"]
 [[native.sources]]
 path = "native/canvas.cpp"
 [[native.sources]]
+path = "native/geometry.cpp"
+[[native.sources]]
+path = "native/text.cpp"
+[[native.sources]]
 path = "native/gpu_metal.m"
-when = { os = "darwin" }
+when = { os = ["darwin", "ios"] }
 [[native.sources]]
 path = "native/gpu_d3d.cpp"
 when = { os = "windows" }
@@ -34,7 +40,7 @@ path = "native/gpu_gles.cpp"
 when = { os = "linux", env = "gnu" }
 [[native.sources]]
 path = "native/metal.m"
-when = { os = "darwin" }
+when = { os = ["darwin", "ios"] }
 [[native.sources]]
 path = "native/d3d.cpp"
 when = { os = "windows" }
@@ -44,11 +50,11 @@ kind = "static"
 [[native.libraries]]
 name = "Foundation"
 kind = "framework"
-when = { os = "darwin" }
+when = { os = ["darwin", "ios"] }
 [[native.libraries]]
 name = "Metal"
 kind = "framework"
-when = { os = "darwin" }
+when = { os = ["darwin", "ios"] }
 [[native.libraries]]
 name = "d3d12"
 when = { os = "windows" }
@@ -63,3 +69,17 @@ when = { os = "linux", env = "gnu" }
 name = "GLESv2"
 kind = "dynamic"
 when = { os = "linux", env = "gnu" }
+
+[[native.sources]]
+path = "native/gpu_gles.cpp"
+when = { os = "hmos" }
+
+[[native.libraries]]
+name = "EGL"
+kind = "dynamic"
+when = { os = "hmos" }
+
+[[native.libraries]]
+name = "GLESv3"
+kind = "dynamic"
+when = { os = "hmos" }

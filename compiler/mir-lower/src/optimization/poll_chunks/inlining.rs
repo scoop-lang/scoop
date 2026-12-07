@@ -42,7 +42,13 @@ impl<'a> CallRanges<'a> {
             .loops
             .iter()
             .find(|(_, shape)| shape.body.blocks.contains(&site.0))?;
-        let mut state = State::before(self.caller, head, &shape.body.blocks, site)?;
+        let mut state = State::before(
+            self.caller,
+            head,
+            shape.nonnegative,
+            &shape.body.blocks,
+            site,
+        )?;
         specialize(module, callee, blocks, state.bind(callee, &call.args))
     }
 }
@@ -88,6 +94,7 @@ fn specialize(
                 cond,
                 then_block,
                 else_block,
+                ..
             } => {
                 let Value::Boolean(value) = state.expression(cond) else {
                     return None;

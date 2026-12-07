@@ -1,5 +1,6 @@
 use super::*;
 
+mod constant_bytes;
 mod directories;
 use scoop_hir as hir;
 use std::sync::{Arc, Mutex};
@@ -30,7 +31,7 @@ impl hir::CompileTimeInputHost for Inputs {
         &self,
         _: &scoop_identity::SourceIdentity,
         path: &hir::CompileTimePath,
-    ) -> Result<Arc<[u8]>, String> {
+    ) -> Result<Arc<[u8]>, hir::CompileTimeInputError> {
         self.queries.lock().unwrap().push(path.as_str().to_owned());
         if path.as_str() == "invalid-utf8" {
             return Ok(Arc::from(b"ok\xff".as_slice()));
@@ -40,7 +41,7 @@ impl hir::CompileTimeInputHost for Inputs {
     fn environment(
         &self,
         name: &hir::CompileTimeEnvironmentName,
-    ) -> Result<Option<String>, String> {
+    ) -> Result<Option<String>, hir::CompileTimeInputError> {
         self.queries.lock().unwrap().push(name.as_str().to_owned());
         Ok(match name.as_str() {
             "SCOOP_PRESENT" => Some("hello".into()),
@@ -62,7 +63,7 @@ public struct EmbeddedDir(val files: Array<EmbeddedFile>)
 fn lower(
     source: &str,
     inputs: Arc<Inputs>,
-) -> Result<hir::DependencyExportHirOutput, Vec<scoop_ast::Diagnostic>> {
+) -> Result<hir::DependencyExportHirOutput, Vec<scoop_ast::SourceDiagnostic>> {
     let mut declarations = super::super::complete_core_file();
 
     declarations

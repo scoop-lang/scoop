@@ -265,7 +265,11 @@ impl hir::SemanticQueries for FrontendQueries<'_, '_> {
         mapper
             .map(ty, &self.lowerer.signature_binders(context))
             .map_err(|error| {
-                Diagnostic::at(Span::new(0, 0), format!("cannot describe type: {error}"))
+                Diagnostic::at(
+                    scoop_source::DiagnosticCode::E2505,
+                    Span::new(0, 0),
+                    format!("cannot describe type: {error}"),
+                )
             })
     }
 
@@ -334,11 +338,12 @@ impl hir::SemanticQueries for FrontendQueries<'_, '_> {
         })
     }
 
-    fn interfaces(&mut self, owner: hir::NominalOwner) -> Vec<hir::TypeId> {
-        self.lowerer
-            .in_context(hir::SemanticContext::Nominal(owner), |lowerer| {
-                lowerer.query_owner_interfaces(owner)
-            })
+    fn resolve_implemented_interface(
+        &mut self,
+        owner: hir::NominalOwner,
+        syntax: &scoop_ast::TypeRef,
+    ) -> Result<hir::InterfaceSelection, Vec<Diagnostic>> {
+        self.lowerer.resolve_implemented_interface(owner, syntax)
     }
 
     fn requirements(&mut self, interface: hir::TypeId) -> Vec<hir::AppliedRequirement> {
@@ -361,7 +366,14 @@ impl hir::SemanticQueries for FrontendQueries<'_, '_> {
             method,
         )
         .map(|record| record.id())
-        .map_err(|error| Diagnostic::at_file(error.file(), error.span(), error.to_string()))
+        .map_err(|error| {
+            Diagnostic::at_file(
+                scoop_source::DiagnosticCode::ICE0401,
+                error.file(),
+                error.span(),
+                error.to_string(),
+            )
+        })
     }
 
     fn resolve_type(

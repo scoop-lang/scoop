@@ -8,7 +8,7 @@ import scoop.collections.emptyList
  */
 public class HttpAuthChallenge private constructor(private val content: HttpAuthValue) {
     public constructor(scheme: String, parameters: List<HttpParameter> = emptyList<HttpParameter>())
-        : this(httpAuthWithParameters(scheme, parameters)) {}
+    : this(httpAuthWithParameters(scheme, parameters)) {}
 
     /**
      * The authentication scheme token.
@@ -33,11 +33,17 @@ public class HttpAuthChallenge private constructor(private val content: HttpAuth
     /**
      * Builds a WWW-Authenticate challenge field.
      */
-    public fun toWwwAuthenticateField(): HttpField = HttpField("WWW-Authenticate".toByteArray(), toByteArray())
+    public fun toWwwAuthenticateField(): HttpField = HttpField(
+        "WWW-Authenticate".toByteArray(),
+        toByteArray()
+    )
     /**
      * Builds a Proxy-Authenticate challenge field.
      */
-    public fun toProxyAuthenticateField(): HttpField = HttpField("Proxy-Authenticate".toByteArray(), toByteArray())
+    public fun toProxyAuthenticateField(): HttpField = HttpField(
+        "Proxy-Authenticate".toByteArray(),
+        toByteArray()
+    )
 
     /**
      * Construction and parsing of this structured HTTP field.
@@ -52,12 +58,18 @@ public class HttpAuthChallenge private constructor(private val content: HttpAuth
         /**
          * Parses all authentication challenges in one field value.
          */
-        public fun parseList(value: List<Byte>, fieldName: String = "WWW-Authenticate"): Array<HttpAuthChallenge> {
+        public fun parseList(value: List<Byte>, fieldName: String = "WWW-Authenticate"): Array<
+            HttpAuthChallenge
+        > {
             val reader = HttpFieldReader(fieldName, value)
             val result = ArrayList<HttpAuthChallenge>()
             reader.skipOws()
             while (!reader.ended) {
-                if (reader.peek() == 44) { reader.position += 1L; reader.skipOws(); continue }
+                if (reader.peek() == 44) {
+                    reader.position += 1L;
+                    reader.skipOws();
+                    continue
+                }
                 result.add(HttpAuthChallenge(readHttpAuthValue(reader, true)))
             }
             return result.toArray()
@@ -65,18 +77,30 @@ public class HttpAuthChallenge private constructor(private val content: HttpAuth
         /**
          * Parses all authentication challenges in one field value.
          */
-        public fun parseList(value: String, fieldName: String = "WWW-Authenticate"): Array<HttpAuthChallenge> =
-            parseList(value.toByteArray(), fieldName)
+        public fun parseList(value: String, fieldName: String = "WWW-Authenticate"): Array<
+            HttpAuthChallenge
+        > = parseList(value.toByteArray(), fieldName)
         /**
          * Parses selected authentication challenge fields in their original order.
          */
-        public fun parseFields(fields: List<HttpField>, fieldName: String = "WWW-Authenticate"): Array<HttpAuthChallenge> =
-            parseList(combinedHttpAuthFields(fields, fieldName), fieldName)
+        public fun parseFields(
+            fields: List<HttpField>,
+            fieldName: String = "WWW-Authenticate"
+        ): Array<HttpAuthChallenge> = parseList(
+            combinedHttpAuthFields(fields, fieldName),
+            fieldName
+        )
 
         /**
          * Parses the complete field value, throwing HttpFieldParseException for malformed syntax.
+         *
+         * @throws scoop.http.HttpFieldParseException If the value does not match this HTTP field's
+         *   syntax.
          */
-        public fun parse(value: List<Byte>, fieldName: String = "WWW-Authenticate"): HttpAuthChallenge {
+        public fun parse(
+            value: List<Byte>,
+            fieldName: String = "WWW-Authenticate"
+        ): HttpAuthChallenge {
             val reader = HttpFieldReader(fieldName, value)
             reader.skipOws()
             val result = HttpAuthChallenge(readHttpAuthValue(reader, false))
@@ -85,6 +109,9 @@ public class HttpAuthChallenge private constructor(private val content: HttpAuth
         }
         /**
          * Parses the complete field value, throwing HttpFieldParseException for malformed syntax.
+         *
+         * @throws scoop.http.HttpFieldParseException If the value does not match this HTTP field's
+         *   syntax.
          */
         public fun parse(value: String, fieldName: String = "WWW-Authenticate"): HttpAuthChallenge =
             parse(value.toByteArray(), fieldName)
@@ -92,15 +119,23 @@ public class HttpAuthChallenge private constructor(private val content: HttpAuth
          * Parses the complete value, returning None for HttpFieldParseException while propagating
          * unrelated failures.
          */
-        public fun parseOrNone(value: List<Byte>, fieldName: String = "WWW-Authenticate"): HttpAuthChallenge? {
-            try { return Some(parse(value, fieldName)) }
-            catch (_: HttpFieldParseException) { return None }
+        public fun parseOrNone(
+            value: List<Byte>,
+            fieldName: String = "WWW-Authenticate"
+        ): HttpAuthChallenge? {
+            try {
+                return Some(parse(value, fieldName))
+            } catch (_: HttpFieldParseException) {
+                return None
+            }
         }
         /**
          * Parses the complete value, returning None for HttpFieldParseException while propagating
          * unrelated failures.
          */
-        public fun parseOrNone(value: String, fieldName: String = "WWW-Authenticate"): HttpAuthChallenge? =
-            parseOrNone(value.toByteArray(), fieldName)
+        public fun parseOrNone(
+            value: String,
+            fieldName: String = "WWW-Authenticate"
+        ): HttpAuthChallenge? = parseOrNone(value.toByteArray(), fieldName)
     }
 }

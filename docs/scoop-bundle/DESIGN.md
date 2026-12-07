@@ -25,7 +25,7 @@
 
 首期不加入自动更新服务、商店上传、通用安装脚本 DSL 或打包插件系统。macOS 公证/装订、DMG/PKG、Universal 合并等扩展单独列在第 12 节。
 
-Windows 快捷方式写入与 bundle.identifier 一致的 AppUserModelID。`bundle.windows.notifications = true` 为 NSIS／MSI 增加通知所需的 ToastActivatorCLSID、AppUserModelId 和 COM LocalServer32 登记，要求所选安装格式保留开始菜单快捷方式。CLSID 由 identifier 稳定生成；普通应用构建与每次发送通知都不修改这些注册。卸载按原安装范围删除自己的登记。该配置对应 [系统桌面通知规范](../specs/SCOOP-DESKTOP-NOTIFICATION-SPEC.md)，不引入 Windows App SDK 或额外后台进程。
+Windows 快捷方式写入与 tool.bundle.identifier 一致的 AppUserModelID。`tool.bundle.windows.notifications = true` 为 NSIS／MSI 增加通知所需的 ToastActivatorCLSID、AppUserModelId 和 COM LocalServer32 登记，要求所选安装格式保留开始菜单快捷方式。CLSID 由 identifier 稳定生成；普通应用构建与每次发送通知都不修改这些注册。卸载按原安装范围删除自己的登记。该配置对应 [系统桌面通知规范](../specs/SCOOP-DESKTOP-NOTIFICATION-SPEC.md)，不引入 Windows App SDK 或额外后台进程。
 
 ## 2. 工具组织与现有接口
 
@@ -41,9 +41,11 @@ Windows 快捷方式写入与 bundle.identifier 一致的 AppUserModelID。`bund
 | `[windows].subsystem` / `[windows].rc` | 继续控制 exe 的 subsystem 与内嵌 PE 资源；安装包 metadata 不覆盖这些编译输入 |
 | 工具链发行脚本 | 构建并安装外部命令，将其依赖许可纳入现有收集过程 |
 
-PM 识别 `[bundle]` 工具表或外部配置引用，保留原始 TOML 值及诊断来源；字段含义只由 bundle 解析器解释。普通 build/check 不读取外部 bundle 文件、资源、证书或平台打包工具。bundle 表不进入 `ConeManifestSemantic`、`.slib`、语言身份或编译请求。
+PM 通过成员的 `tool.bundle` 条目交付 TOML 内容和清单位置。scoop-bundle 解释打包字段，按需读取外部配置和资源。通用工具表的编译与协议合同见[包管理规范 §2.3](../specs/SCOOP-PACKAGE-SPEC.md#23-外部工具配置)。
 
-成员接口提供已展开的名称、版本、description、license、repository，打包器不再解释 workspace 继承或依赖规则。调用时使用 PM 的 `--diagnostic-format human`，成功 stdout 仍为成员 JSON，失败 stderr 可直接展示清单位置及原因，不把 CBOR 字节数组打印给用户。原始 manifest 文本仍只服务诊断。上述两处 JSON 扩展按各自现有格式规则同步生产者与消费者，不另建构建收据或完整编译协议。
+成员接口提供已展开的名称、版本、description、license、repository，打包器不再解释 workspace 继承或依赖规则。当前成员 JSON 使用协议 12，HostPathCarrier 的 bytes 是标准 Base64 字符串，按宿主保留 Unix 原始字节或 Windows WTF-16LE；构建结果中的普通字符串及非 Unicode 路径展示继续按其各自格式读取。调用时使用 PM 的 `--diagnostic-format human`，成功 stdout 仍为成员 JSON，失败 stderr 可直接展示清单位置及原因，不把 CBOR 字节数组打印给用户。原始 manifest 文本仍只服务诊断。上述两处 JSON 扩展按各自现有格式规则同步生产者与消费者，不另建构建收据或完整编译协议。
+
+项目构建结果的 `native_outputs[].resources` 提供原生库所需的已部署 resource bundle，macOS 将它们按原名复制到 `Contents/Resources`，静态 Swift 库同样适用。这些资源的路径及 metadata 纳入既有 bundle 更新记录；不读取 Swift 配方或推断 `.a` 内的资源，静态库本身不成为应用 payload。已有程序模式继续由 `bundle.files` 显式声明额外资源。
 
 项目模式的主流程为：
 
@@ -97,7 +99,7 @@ sco bundle . --format nsis --format msi
 target/bundle/<canonical-target>/<profile-or-prebuilt>/<identifier>/<format>/
 ```
 
-`--output-dir` 替换 `target/bundle` 部分。目录保留完整 target，Windows 的不同 CRT target 不因都叫 x64 而覆盖。包文件名使用该格式的名称、版本和架构规则；`.app` 用显示名称命名。主程序安装名称由 `bundle.name` 决定，Windows 增加 `.exe`。
+`--output-dir` 替换 `target/bundle` 部分。目录保留完整 target，Windows 的不同 CRT target 不因都叫 x64 而覆盖。包文件名使用该格式的名称、版本和架构规则；`.app` 用显示名称命名。主程序安装名称由 `tool.bundle.name` 决定，Windows 增加 `.exe`。
 
 首期在对应 OS 上打包和签名，不承诺跨 OS 运行 SDK 工具。目标架构遵守现有 Scoop 支持范围及后端能力；macOS 分别生成 arm64/x86_64 包，Windows 为现有 x64 target，Linux 首先验收 GNU x86_64 GUI 和 CLI。musl 的静态 CLI 可按同一布局单独验收，不宣称其具备 GUI 库。
 
@@ -105,7 +107,7 @@ target/bundle/<canonical-target>/<profile-or-prebuilt>/<identifier>/<format>/
 
 ### 4.1 两种承载方式
 
-内嵌配置示例：
+以下示例在 Cone.toml 中配置打包。
 
 ```toml
 schema = 1
@@ -118,43 +120,43 @@ kind = "executable"
 description = "A desktop text editor"
 license = "MIT"
 
-[bundle]
+[tool.bundle]
 schema = 1
 identifier = "com.example.editor"
 display-name = "Scoop Editor"
 icons = ["packaging/icon.png"]
 
-[[bundle.files]]
+[[tool.bundle.files]]
 from = "assets"
 to = "assets"
 kind = "resource"
 
-[[bundle.files]]
+[[tool.bundle.files]]
 from = "vendor/Foo.framework"
 to = "Foo.framework"
 kind = "framework"
 when = { os = "darwin" }
 
-[bundle.macos]
+[tool.bundle.macos]
 formats = ["app"]
 
-[bundle.linux]
+[tool.bundle.linux]
 formats = ["deb", "rpm", "appimage"]
 
-[bundle.windows]
+[tool.bundle.windows]
 formats = ["nsis", "msi"]
 ```
 
 也可在 Cone.toml 中只保存引用：
 
 ```toml
-[bundle]
+[tool.bundle]
 config = "packaging/Bundle.toml"
 ```
 
-外部文件只包含 `[bundle]` 及其子表，内容结构与内嵌形式相同，包含 `bundle.schema = 1`。引用形式的表只允许 `config`；外部文件不能再次引用配置。独立文件模式的 `name`、`version`、`identifier` 等所需字段必须显式提供。
+以下各平台示例采用 Cone.toml 的 `[tool.bundle]` 路径。外部 Bundle.toml 包含 `[bundle]` 及其子表，内容结构与内嵌形式相同，包含 `bundle.schema = 1`。引用形式的表只允许 `config`；外部文件不能再次引用配置。独立文件模式的 `name`、`version`、`identifier` 等所需字段必须显式提供。
 
-选择顺序为显式 `--config`、Cone 的 `bundle.config`、Cone 的内嵌表；显式配置仍可在项目模式继承所选 Cone 的公共 metadata。没有配置时报告缺少 bundle 配置，不在 cwd、父目录或用户目录搜索同名文件。
+选择顺序为显式 `--config`、Cone 的 `tool.bundle.config`、Cone 的内嵌表；显式配置仍可在项目模式继承所选 Cone 的公共 metadata。没有配置时报告缺少 bundle 配置，不在 cwd、父目录或用户目录搜索同名文件。
 
 相对路径以声明所在文件的目录为基准；命令行路径以 cwd 为基准。外部配置位于 `packaging/` 时，项目 assets 可以写 `../assets`。不执行环境变量插值、shell 展开或远程资源下载。版本等标量的 CLI 覆盖只限实际公开的参数，首期不提供通用 key/value 修改器。
 
@@ -211,18 +213,22 @@ pre-release/build metadata 无法无损映射到某格式时，要求提供该�
 
 ### 6.1 依赖部署
 
+macOS 的 `LC_LOAD_WEAK_DYLIB` 允许无实际候选；缺席搜索路径进入更新记录，候选出现后重新部署。已存在的候选仍按普通机器文件处理，缺少强依赖仍报错；路径改写不把 weak-load 升为强装载。
+
 已有 Scoop runtime 与语言依赖已经正常链接进最终程序；bundle 处理的是机器程序实际加载的原生动态依赖和显式文件。初次生成或输入变化时，使用成熟机器格式 reader/平台工具读取架构、依赖名称与加载路径，不重新消费 `.slib`。
 
 显式映射的 library/framework 优先提供私有依赖；其余私有依赖从 `library-search-paths` 和程序实际声明的加载路径定位。按实际依赖递归收集，遇到同名不同文件、错误架构、缺少必需库时明确诊断。系统库按平台部署规则保留为系统依赖；不把整个 sysroot、开发 SDK 或 PATH 目录复制进应用。
 
 平台策略分别为：
 
-- **macOS**：系统 framework 和系统 dylib 由系统提供；选定第三方 framework/dylib 复制到 `Contents/Frameworks`。在副本上调整 `@rpath`、`@loader_path`、`@executable_path` 及 install name，覆盖内部库之间的引用，再进行签名。`.tbd` 只是链接输入，不能当作运行库打包。
+- **macOS**：系统 framework 和系统 dylib 由系统提供；选定第三方 framework/dylib 复制到 `Contents/Frameworks`。在副本上调整 `@rpath`、`@loader_path`、`@executable_path` 及 install name，覆盖内部库之间的引用，再进行签名。只有 dylib 或实际引用私有依赖的 image 才加入 Frameworks 的相对 rpath；没有需调整的装载命令时跳过 install_name_tool，纯静态 bridge 和 resource bundle 不产生额外加载路径。`.tbd` 只是链接输入，不能当作运行库打包。
 - **deb/rpm**：配置列出的私有库随包部署，其他依赖由显式 `depends`/`requires` 声明。ELF SONAME 不是发行版包名，不自行猜测 GTK 等依赖的跨发行版映射。保留系统搜索能力，将私有 RUNPATH 改为实际相对位置。
-- **AppImage**：根据明确的最低系统基线部署非基线依赖。使用 linuxdeploy/appimagetool 等成熟能力处理库和模块，并保留显式文件声明以覆盖 `dlopen`、图像 loader、schema 等无法由普通 ELF imports 推导的输入。
+- **AppImage**：按应用 target 选择 ELF machine、loader 和对应架构的 type-2 runtime。Debian 为 x86_64／AArch64 分别使用 amd64／arm64，RPM 使用 x86_64／aarch64。根据明确的最低系统基线部署非基线依赖。使用 linuxdeploy/appimagetool 等成熟能力处理库和模块，并保留显式文件声明以覆盖 `dlopen`、图像 loader、schema 等无法由普通 ELF imports 推导的输入。
 - **Windows**：按 PE imports 部署实际非系统 DLL及其传递依赖，系统 DLL/API-set 由 Windows 提供。MSVC、LLVM-MinGW 的 CRT/运行库按各自目标选择；不从开发机偶然可见的同名 DLL 替换已选依赖。是否分发 VC runtime 必须显式配置。
 
 当前 Linux GUI 使用 GTK 4.18 以上和 libadwaita 1.4 以上，且依赖对应 SONAME；包的发行版/runtime 基线必须满足真实二进制要求。AppImage 不能降低已构建程序的 glibc 符号版本要求。现有 linker 可能留下开发目录的 rpath，bundle 只在本次暂存副本上调整。
+
+Swift bridge 所需的最终链接依赖由 Cone 的 native.libraries 管理；私有 framework 打包清单独立写入 bundle metadata 的 files（kind = framework／library），bundle 不读取 Cone native metadata 或 Package.swift 来推导。系统 framework／dylib 不列入私有清单，按系统固定装载路径跳过。路径重定位、私有 framework 部署和最终签名只在 bundle 的副本上完成；编译链接阶段保留正常搜索与加载路径，仅预留 headerpad。SwiftPM resource bundle 沿既有 native_outputs.resources 交接，静态 archive 不进入运行 payload。
 
 ### 6.2 资源定位
 
@@ -244,18 +250,18 @@ Scoop Editor.app/
     Frameworks/Foo.framework/...
 ```
 
-Info.plist 至少生成 CFBundleIdentifier、CFBundleExecutable、CFBundleName、CFBundleDisplayName、CFBundlePackageType、版本、图标和最低系统版本。`bundle.macos.minimum-system-version` 默认取实际主程序与附加代码的最高部署要求，显式值不得更低。可用 `bundle.macos.info-plist` 提供额外 plist 键；身份、入口等生成字段发生不一致时报告冲突。
+Info.plist 至少生成 CFBundleIdentifier、CFBundleExecutable、CFBundleName、CFBundleDisplayName、CFBundlePackageType、版本、图标和最低系统版本。`tool.bundle.macos.minimum-system-version` 默认取实际主程序与附加代码的最高部署要求，显式值不得更低。项目模式的 `--macos-deployment-target` 优先于该配置，并将同一版本传给 `scoop build`。可用 `tool.bundle.macos.info-plist` 提供额外 plist 键；身份、入口等生成字段发生不一致时报告冲突。
 
 一次打包对应一个明确 target。主程序、framework 或 dylib 为多架构 Mach-O 时，只根据所选 slice 收集依赖和最低系统版本，部署后先使用系统 `lipo` 提取该架构，再修改加载路径和签名；源文件保留全部架构。首期不合并 Universal 应用，也不将尚未部署依赖的其他 slice 留在包中。
 
 ```toml
-[bundle.macos]
+[tool.bundle.macos]
 formats = ["app"]
 short-version = "1.2.3"
 build-version = "123"
 info-plist = "packaging/Info.extra.plist"
 
-[bundle.macos.signing]
+[tool.bundle.macos.signing]
 mode = "identity"
 identity = "Developer ID Application: Example Company (TEAMID)"
 entitlements = "packaging/App.entitlements"
@@ -274,23 +280,23 @@ Developer ID 签名与公证是独立操作；首期完成本节 codesign，nota
 ## 8. Linux 三种格式
 
 ```toml
-[bundle.linux]
+[tool.bundle.linux]
 formats = ["deb", "rpm", "appimage"]
 categories = ["Utility", "TextEditor"]
 terminal = false
 
-[[bundle.linux.actions]]
+[[tool.bundle.linux.actions]]
 id = "new-window"
 title = "New Window"
 arguments = ["--new-window"]
 
-[bundle.linux.deb]
+[tool.bundle.linux.deb]
 maintainer = "Example Team <dev@example.com>"
 section = "utils"
 revision = "1"
 depends = ["libgtk-4-1 (>= 4.18)", "libadwaita-1-0 (>= 1.4)"]
 
-[bundle.linux.rpm]
+[tool.bundle.linux.rpm]
 release = "1"
 requires = ["gtk4 >= 4.18", "libadwaita >= 1.4"]
 ```
@@ -299,35 +305,35 @@ requires = ["gtk4 >= 4.18", "libadwaita >= 1.4"]
 
 三种格式共用主程序、资源、私有库、图标和 desktop metadata。desktop 的文件名以 identifier 为基准；deb/rpm 的 Exec 指向安装后的程序入口，AppImage 使用 AppDir 中的对应入口。生成器负责空格、Unicode 和 desktop Exec 的转义，不能把未经转义的配置拼入 shell。
 
-`bundle.linux.actions` 是可选的有序启动任务列表，生成原生 `Actions` 和 `[Desktop Action <id>]` 分组。每项必须有唯一非空 `id`（ASCII 字母、数字及 `-`）、非空显示 `title`，以及默认空的 `arguments` 字符串数组；文字和参数不含 NUL。每项 Exec 固定使用同一应用入口，逐项按 desktop Exec 规则转义，保留空参数、Unicode、引号、反斜线和字面百分号，不接受 shell 命令或运行期闭包。`StartupWMClass` 使用 identifier，与 Window 的 applicationId 对应。没有 actions 时不写空任务分组。
+`tool.bundle.linux.actions` 是可选的有序启动任务列表，生成原生 `Actions` 和 `[Desktop Action <id>]` 分组。每项必须有唯一非空 `id`（ASCII 字母、数字及 `-`）、非空显示 `title`，以及默认空的 `arguments` 字符串数组；文字和参数不含 NUL。每项 Exec 固定使用同一应用入口，逐项按 desktop Exec 规则转义，保留空参数、Unicode、引号、反斜线和字面百分号，不接受 shell 命令或运行期闭包。`StartupWMClass` 使用 identifier，与 Window 的 applicationId 对应。没有 actions 时不写空任务分组。
 
 deb 生成 control、payload、权限和普通包升级信息；rpm 生成对应 header、文件清单和依赖。架构名称从程序目标转换，例如 x86_64 对应 Debian amd64、RPM x86_64。license、description 等按格式要求提供。首期采用成熟后端和标准安装行为，不开放任意 post-install shell 脚本。
 
-AppImage 使用第 5 节的 AppDir 布局，AppRun 保留用户参数、环境、退出码和信号行为，并执行真实主程序。显式确定最低发行系统和依赖基线；配置中的 `bundle.linux.appimage.system-libraries` 仅列出由目标基线提供的额外 SONAME，核心系统库遵循后端的正常基线规则。新增未打包依赖必须在该基线上实际验证。
+AppImage 使用第 5 节的 AppDir 布局，AppRun 保留用户参数、环境、退出码和信号行为，并执行真实主程序。显式确定最低发行系统和依赖基线；配置中的 `tool.bundle.linux.appimage.system-libraries` 仅列出由目标基线提供的额外 SONAME，核心系统库遵循后端的正常基线规则。新增未打包依赖必须在该基线上实际验证。
 
 GUI 依赖的模块与数据用真实窗口和资源读取验收。`--appimage-extract-and-run` 可用于无 FUSE 的环境，但不能以此代替支持环境中的普通 AppImage 启动验证。AppImage 不进行系统安装/卸载，不附加常驻桌面集成服务。
 
 ## 9. Windows NSIS/MSI
 
 ```toml
-[bundle.windows]
+[tool.bundle.windows]
 formats = ["nsis", "msi"]
 install-mode = "per-user"
 # Required when PE imports use the VC runtime: system or app-local.
 vc-runtime = "system"
 
-[bundle.windows.nsis]
+[tool.bundle.windows.nsis]
 start-menu-shortcut = true
 desktop-shortcut = false
 # file-version = "1.2.3.0"
 
-[bundle.windows.msi]
+[tool.bundle.windows.msi]
 upgrade-code = "58723036-0bd5-4df5-9d42-8df91d07f606"
 product-version = "1.2.3"
 start-menu-shortcut = true
 desktop-shortcut = false
 
-[bundle.windows.signing]
+[tool.bundle.windows.signing]
 certificate-thumbprint = "0123456789ABCDEF0123456789ABCDEF01234567"
 timestamp-url = "https://timestamp.example.com"
 # certificate-store = "current-user" # or local-machine
@@ -343,7 +349,7 @@ PE 主程序与附加代码验证目标架构；普通 imports、delay imports �
 
 MSI 通过 WiX 定义产品、目录、component、快捷方式和升级。UpgradeCode 是必填的稳定 UUID，不随版本变化；ProductCode 和 PackageCode 按 WiX/MSI 规则产生，component 身份按稳定安装路径维护。支持正常安装、修复、升级和卸载；默认拒绝降级。用户数据不放在 payload 中，卸载只处理安装器拥有的内容。
 
-MSI 使用 WiX CLI 与同版本 UI 扩展提供目录选择；扩展 DLL 通过 `bundle.tools.wix-ui-extension` 指定，或从 PATH 中选择 `WixToolset.UI.wixext.dll`。首期验收选择 MS-RL 许可的 WiX 5.0.2；WiX 6/7 引入的 OSMF 条款由使用者自行处理，打包器不代为接受协议。安装不要求接受工具生成的示例许可协议。NSIS/MSI 使用普通应用注册表值记录安装范围、目录及安装器类型，阻止未卸载就切换格式/范围；这些值只服务安装和升级，不用于证明来源。
+MSI 使用 WiX CLI 与同版本 UI 扩展提供目录选择；扩展 DLL 通过 `tool.bundle.tools.wix-ui-extension` 指定，或从 PATH 中选择 `WixToolset.UI.wixext.dll`。首期验收选择 MS-RL 许可的 WiX 5.0.2；WiX 6/7 引入的 OSMF 条款由使用者自行处理，打包器不代为接受协议。安装不要求接受工具生成的示例许可协议。NSIS/MSI 使用普通应用注册表值记录安装范围、目录及安装器类型，阻止未卸载就切换格式/范围；这些值只服务安装和升级，不用于证明来源。
 
 MSI 数据库使用 UTF-8 保存产品名称、发布者和文件名。Windows Installer 摘要只允许 ANSI 代码页，因此摘要使用 ASCII 应用标识、版本和生成工具名称；安装界面与程序列表继续显示完整的产品 metadata。
 
@@ -376,7 +382,7 @@ WiX 5 的原生 CAB 接口使用系统 ANSI 代码页表示压缩输出目录。
 
 2026-11-08 确认上述 Rust 库近期仍有维护，许可为 MIT 或 MIT/Apache-2.0；独立工具声明 Rust 1.90 并锁定 Cargo.lock，不调整主 compiler workspace 的最低版本。实际运行依赖和格式工具版本记录在平台验收中。
 
-只为所选格式发现工具，允许在 `bundle.tools` 中按工具名称显式给出路径。普通打包不静默安装 SDK 或下载执行辅助工具；维护环境显式准备系统工具，并通过配置选择其位置。AppImage 的维护工具需要单独准备 `appimagetool` 与 type-2 runtime（`bundle.tools.appimage-runtime`），调用时总是显式传入 runtime 文件，避免上游默认的在线获取行为。AppImage 自动部署实际 ELF 依赖；无法由 imports 推导的模块和数据继续使用显式文件映射。
+只为所选格式发现工具，允许在 `tool.bundle.tools` 中按工具名称显式给出路径。普通打包不静默安装 SDK 或下载执行辅助工具；维护环境显式准备系统工具，并通过配置选择其位置。AppImage 的维护工具需要单独准备 `appimagetool` 与 type-2 runtime（`tool.bundle.tools.appimage-runtime`），调用时总是显式传入 runtime 文件，避免上游默认的在线获取行为。AppImage 自动部署实际 ELF 依赖；无法由 imports 推导的模块和数据继续使用显式文件映射。
 
 实施前同步：
 

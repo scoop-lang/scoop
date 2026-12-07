@@ -1,0 +1,293 @@
+package scoop.hmoswindow
+
+import scoop.graphics.*
+import scoop.surface.*
+import scoop.window.*
+import scoop.window.hmos.*
+import scoop.platform.time.MonotonicTimeSource
+import scoop.platform.concurrent.Thread
+import scoop.time.Duration
+
+@CLayout
+struct HostApi(val loop: Ptr<Unit>)
+
+@CLayout
+struct AppApi(
+    val invoke: FunPtr<
+        (Int, Ptr<Unit>?, Ptr<Unit>?, Ptr<Unit>?, Double, Double, Ptr<Unit>, Ptr<Unit>) -> Int
+    >,
+    val context: Ptr<Unit>
+)
+
+@CLayout
+struct Report(
+    val accepted: Long,
+    val discarded: Long,
+    val count: Long,
+    val closed: Long,
+    val width: Double,
+    val height: Double,
+    val scale: Double,
+    val deadlines: Long,
+    val requests: Long,
+    val callbacks: Long,
+    val destroyed: Long,
+    val contacts: Long,
+    val posts: Long
+)
+
+@Extern(name = "hmos_test_vsync_requests")
+private fun requestCount(): Long
+
+@Extern(name = "hmos_test_vsync_callbacks")
+private fun callbackCount(): Long
+
+@Extern(name = "hmos_test_failure")
+private fun nativeFailure(message: Ptr<Int8>)
+
+private class CheckedHandler(private val handler: ApplicationHandler) : ApplicationHandler {
+    public override fun onEvent(application: ActiveApplication, event: ApplicationEvent) {
+        try {
+            handler.onEvent(application, event)
+        } catch (error: Throwable) {
+            val primary = if (error is ResourceUseException) error.primaryFailure else error
+            val message = if (primary is Exception)
+                primary.message ?: "window callback failed"
+            else
+                "window callback failed"
+            @Unsafe {
+                message
+                    .withCString { pointer ->
+                        @Unsafe {
+                            nativeFailure(pointer)
+                        }
+                    }
+            }
+            throw error
+        }
+    }
+}
+
+class Content(private val state: State) : SurfaceContent {
+    public override fun paint(frame: FrameContext) {
+        frame.place(state.area!!, Rect(if (state.discardNext) 128.0 else 64.0, 48.0, 32.0, 32.0))
+        frame.canvas.clear(Color(0.0, 1.0, 0.0))
+        frame
+            .canvas
+            .drawRect(
+                Rect(0.0, 0.0, 32.0 + state.motion!!.value, 32.0),
+                Paint(Color(1.0, 0.0, 0.0))
+            )
+        path {
+            moveTo(Point(16.0, 48.0))
+            lineTo(Point(48.0, 48.0))
+            lineTo(Point(16.0, 80.0))
+            closeContour()
+        }
+            .use { clip ->
+                frame.canvas.save()
+                frame.canvas.clipPath(clip)
+                frame.canvas.drawRect(Rect(16.0, 48.0, 32.0, 32.0), Paint(Color(0.0, 0.0, 1.0)))
+                frame.canvas.restore()
+            }
+        if (state.discardNext) {
+            state.discardNext = false
+            state.scale *= 1.25
+            state
+                .application
+                .update(state.window!!, HarmonyViewState(state.scale, viewport = state.viewport))
+        }
+    }
+    public override fun onFrameComplete(frame: FrameCompletion) {
+        when (frame.submission) {
+            case Accepted -> state.accepted += 1L
+
+            case Discarded -> {
+                state.discarded += 1L
+                if (!hasArea(Point(72.0, 56.0)) || hasArea(Point(136.0, 56.0)))
+                    throw IllegalStateException(Some("discarded frame published input geometry"))
+            }
+        }
+    }
+    private fun hasArea(point: Point): Boolean {
+        for (hit in state.surface!!.hitInput(point))
+            if (hit.scope === state.area!!.scope) return true
+        return false
+    }
+    public override fun close() {
+        state.closed += 1L
+    }
+}
+
+private fun openApplication(loop: Ptr<Unit>, host: ApplicationHandler): HarmonyApplication {
+    @Unsafe {
+        return HarmonyApplication(loop, host)
+    }
+}
+
+class State(loop: Ptr<Unit>) {
+    var accepted = 0L
+    var discarded = 0L
+    var count = 0L
+    var closed = 0L
+    var destroyed = 0L
+    var contacts = 0L
+    var posts = 0L
+    var deadlines = 0L
+    var scale = 1.0
+    var viewport: PhysicalSize? = None
+    var discardNext = false
+    var window: Window? = None
+    var surface: SurfaceWindow? = None
+    var area: InputArea? = None
+    var motion: Animatable<Double>? = None
+    var proxy: ApplicationProxy? = None
+    val host = SurfaceHost { owner, active, event ->
+        when (event) {
+            case SceneConnected(val value) -> {
+                window = Some(value)
+                val target = owner.attach(value, Content(this))
+                surface = Some(target)
+                area = Some(target.createArea())
+                motion = Some(target.animations.value(0.0))
+                value
+                    .createDeadline { deadlines += 1L }
+                    .schedule(MonotonicTimeSource.now() + Duration.milliseconds(100L))
+                val cancelled = value.createDeadline { deadlines += 100L }
+                cancelled.schedule(MonotonicTimeSource.now())
+                cancelled.cancel()
+                cancelled.close()
+                val mailbox = active.proxy()
+                proxy = Some(mailbox)
+                Thread
+                    .start {
+                        var rejected = false
+                        try {
+                            value.requestRedraw()
+                        } catch (_: IllegalStateException) {
+                            rejected = true
+                        }
+                        if (!rejected)
+                            throw IllegalStateException(Some("window accepted a non-owner call"))
+                        if (!mailbox.post { _ -> posts += 1L })
+                            throw IllegalStateException(Some("owner mailbox rejected worker post"))
+                    }
+                    .join()
+            }
+
+            case Window(_, WindowEvent.Contact(ContactEvent.Ended(_))) -> {
+                contacts += 1L
+                count += 1L
+                surface!!.requestFrame()
+            }
+
+            case Window(_, WindowEvent.Destroyed) -> destroyed += 1L
+            else -> {}
+        }
+    }
+    val application = openApplication(loop, CheckedHandler(host))
+    init {
+        if (!LogicalKey.Character("Σ").matchesShortcut(LogicalKey.Character("σ")))
+            throw IllegalStateException(Some("system Unicode shortcut matching failed"))
+        application.connect()
+    }
+
+    @Unsafe
+    fun invoke(
+        operation: Int,
+        component: Ptr<Unit>?,
+        context: Ptr<Unit>?,
+        nativeSurface: Ptr<Unit>?,
+        value: Double,
+        second: Double,
+        result: Ptr<Unit>
+    ): Int {
+        when (operation) {
+            0 -> {
+                scale = value
+                application.update(window!!, HarmonyViewState(scale, viewport = viewport))
+                application.bind(window!!, component!!, context!!, nativeSurface)
+            }
+
+            1 -> {}
+
+            2 -> {
+                count += 1L;
+                surface!!.requestFrame()
+            }
+
+            3 -> motion!!.animateTo(120.0, AnimationSpec.Tween(Duration.milliseconds(600L)))
+
+            4 -> {
+                surface!!.requestFrame();
+                application.close()
+                if (proxy!!.post { _ -> posts += 100L })
+                    throw IllegalStateException(Some("closed application accepted worker post"))
+            }
+
+            5 -> {
+                discardNext = true;
+                surface!!.requestFrame()
+            }
+
+            6 -> {
+                if (window!!.state == WindowState.Open)
+                    application
+                        .update(
+                            window!!,
+                            HarmonyViewState(
+                                scale,
+                                foreground = value != 0.0,
+                                focused = value != 0.0
+                            )
+                        )
+            }
+
+            7 -> application.unbind(window!!)
+            8 -> surface!!.requestFrame()
+
+            9 -> {
+                viewport = Some(PhysicalSize(value.toInt(), second.toInt()))
+                application.update(window!!, HarmonyViewState(scale, viewport = viewport))
+            }
+
+            else -> throw IllegalArgumentException(Some("unknown host operation"))
+        }
+        val metrics = if (window!!.state == WindowState.Open) window!!.metrics else None
+        result
+            .cast<Report>()
+            .store(
+                Report(
+                    accepted, discarded, count, closed,
+                    metrics?.logicalSize?.width ?: 0.0, metrics?.logicalSize?.height ?: 0.0,
+                    metrics?.scaleFactor ?: scale, deadlines, requestCount(), callbackCount(),
+                    destroyed, contacts, posts
+                )
+            )
+        return 1
+    }
+}
+
+@Unsafe
+fun appInit(hostApi: Ptr<Unit>, outAppApi: Ptr<Unit>) {
+    val state = State(hostApi.cast<HostApi>().load().loop)
+    val callback = foreignCallback<
+        (Int, Ptr<Unit>?, Ptr<Unit>?, Ptr<Unit>?, Double, Double, Ptr<Unit>, Ptr<Unit>) -> Int
+    >(
+        {
+            operation: Int,
+            component: Ptr<Unit>?,
+            context: Ptr<Unit>?,
+            surface: Ptr<Unit>?,
+            scale: Double,
+            second: Double,
+            result: Ptr<Unit>
+            ->
+            @Unsafe {
+                return@foreignCallback state
+                    .invoke(operation, component, context, surface, scale, second, result)
+            }
+        }, 7L, ForeignCallbackMode.Reusable
+    )
+    outAppApi.cast<AppApi>().store(AppApi(callback.function, callback.context))
+}

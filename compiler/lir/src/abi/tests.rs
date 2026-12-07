@@ -54,6 +54,7 @@ fn interface_parts_preserve_managed_metadata_and_follow_indirect_result() {
             physical[index + 1].origin(),
             AbiPhysicalParameterOrigin::DirectArgumentPart {
                 logical_index: 1,
+                stack_alignment: None,
                 part
             }
         );
@@ -157,11 +158,16 @@ fn signature_computes_physical_parameter_order_without_storing_it() {
         vec![
             AbiArgument::ElidedZst(zst(LirType::Aggregate(Vec::new()))),
             AbiArgument::Direct(non_zero_value(LirType::I64, 8, RefScan::None).into()),
-            AbiArgument::Indirect(non_zero_value(
-                LirType::Aggregate(vec![LirType::Ptr(super::super::PointerKind::Managed)]),
-                8,
-                RefScan::References(vec![0]),
-            )),
+            AbiArgument::Indirect(
+                non_zero_value(
+                    LirType::Aggregate(vec![LirType::Ptr(super::super::PointerKind::Managed)]),
+                    8,
+                    RefScan::References(vec![0]),
+                ),
+                crate::IndirectPassing::ByValue {
+                    alignment: std::num::NonZeroU64::new(8).unwrap(),
+                },
+            ),
         ],
         AbiReturn::Indirect(non_zero_value(
             LirType::Aggregate(vec![LirType::I64, LirType::I64]),
@@ -200,7 +206,12 @@ fn signature_computes_physical_parameter_order_without_storing_it() {
     );
     assert_eq!(
         parameters[2].origin(),
-        AbiPhysicalParameterOrigin::IndirectArgument { logical_index: 2 }
+        AbiPhysicalParameterOrigin::IndirectArgument {
+            logical_index: 2,
+            passing: crate::IndirectPassing::ByValue {
+                alignment: std::num::NonZeroU64::new(8).unwrap()
+            }
+        }
     );
 }
 

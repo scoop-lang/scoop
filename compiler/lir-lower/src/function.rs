@@ -1,4 +1,5 @@
 use super::*;
+use std::collections::HashSet;
 
 mod arrays;
 mod atomics;
@@ -22,6 +23,7 @@ mod statements;
 mod storage;
 mod strings;
 mod task_context;
+mod value_slots;
 
 use call::LoweredCallDestination;
 
@@ -119,6 +121,7 @@ pub(super) fn lower_function<'a>(
     globals: &mut Arena<lir::Global>,
     structs: &lir::StructDefs,
     enums: &lir::EnumDefs,
+    class_layouts: &ClassLayouts<'_>,
     array_types: &'a HashMap<mir::ClassId, lir::ArrayTypeId>,
     type_descriptors: &'a TypeDescriptorRefs,
     local_function_map: &'a HashMap<mir::FunctionId, lir::LocalFunctionRef>,
@@ -133,7 +136,9 @@ pub(super) fn lower_function<'a>(
 ) -> StorageResult<LoweredFunction> {
     // Parameters stay SSA values unless `addressOf` requires stable storage.
     // Address-taken parameters are copied once into a method-local slot.
-    let address_taken = locals::address_taken(function);
+    let (address_taken, observable_addresses) = locals::addresses(function);
+    let storage_plan =
+        value_slots::Plan::new(function, signature, &observable_addresses, &address_taken);
     let mut local_map = HashMap::new();
     assert_eq!(
         function.params.len() + usize::from(callable_body.release_owner().is_some()),
@@ -159,20 +164,45 @@ pub(super) fn lower_function<'a>(
     // One LIR stack slot per non-parameter MIR local, in declaration
     // order.
     let mut locals = Arena::new();
+    let mut temps = Arena::new();
     for (mir_id, local) in function.body.locals.iter() {
-        if local_map.contains_key(&mir_id) {
-            continue; // a parameter
+        if local_map.contains_key(&mir_id) || storage_plan.root(mir_id) != mir_id {
+            continue;
         }
-        let lir_id = locals.alloc(places::source_local(
-            context,
-            module,
-            local,
-            address_taken.contains(&mir_id),
-            structs,
-            enums,
-        )?);
-        local_map.insert(mir_id, LocalSlot::Slot(lir_id));
+        if storage_plan.in_register(mir_id) {
+            let temp = temps.alloc(lir::Temp {
+                ty: lir_type(module, &local.ty),
+            });
+            local_map.insert(mir_id, LocalSlot::Register(temp));
+            continue;
+        }
+        let place = if storage_plan.is_incoming(mir_id) {
+            let lir::AbiReturn::Indirect(value) = signature.result() else {
+                unreachable!("sret plan requires an indirect result");
+            };
+            lir::Local::new(
+                &local.name,
+                lir::LocalStorage::IncomingResult(value.clone()),
+            )
+        } else {
+            places::source_local(
+                context,
+                module,
+                local,
+                address_taken.contains(&mir_id),
+                structs,
+                enums,
+            )?
+        };
+        local_map.insert(mir_id, LocalSlot::Slot(locals.alloc(place)));
     }
+    for (id, _) in function.body.locals.iter() {
+        let root = storage_plan.root(id);
+        if root != id {
+            local_map.insert(id, local_map[&root]);
+        }
+    }
+    let (fresh_results, argument_slots) = storage_plan.lower(&local_map);
 
     // Unit-returning functions are void at the LLVM level (DESIGN 2.4).
     let returns_void = matches!(signature.result(), lir::AbiReturn::UnitVoid);
@@ -217,13 +247,18 @@ pub(super) fn lower_function<'a>(
                 storage: match local_map[&local] {
                     LocalSlot::Param(index) => lir::DebugStorage::Parameter(index),
                     LocalSlot::Slot(id) => lir::DebugStorage::Local(id),
+                    LocalSlot::Register(id) => lir::DebugStorage::Temporary(id),
                 },
                 managed: match local_map[&local] {
+                    LocalSlot::Register(_) => false,
                     LocalSlot::Param(index) => signature.arguments()[index as usize]
                         .scan()
                         .contains_reference(),
                     LocalSlot::Slot(id) => match locals[id].storage() {
-                        lir::LocalStorage::NonZero(value) => value.scan().contains_reference(),
+                        lir::LocalStorage::NonZero(value)
+                        | lir::LocalStorage::IncomingResult(value) => {
+                            value.scan().contains_reference()
+                        }
                         lir::LocalStorage::LogicalZst(_) | lir::LocalStorage::AddressableZst(_) => {
                             false
                         }
@@ -272,12 +307,14 @@ pub(super) fn lower_function<'a>(
         known_receiver: known_receiver_class.map(|class| (function.params[0].local, class)),
         interface_tables: interface_tables::TableCache::new(optimization, address_taken.clone()),
         interface_queries: interface_queries::QueryCache::default(),
+        loop_boxes: boxing::LoopBoxes::default(),
         global_map,
         storage_globals,
         globals,
         cstr_count: 0,
         structs,
         enums,
+        class_layouts,
         array_types,
         type_descriptors,
         local_function_map,
@@ -291,8 +328,10 @@ pub(super) fn lower_function<'a>(
         signatures,
         pending_safepoints: &mut pending_safepoints,
         local_map,
+        fresh_results,
+        argument_slots,
         locals,
-        temps: Arena::new(),
+        temps,
         blocks,
         current: entry,
         block_map,
@@ -316,6 +355,7 @@ pub(super) fn lower_function<'a>(
     }
     if optimization == lir::OptimizationMode::Release {
         entry = lowerer.prepare_interface_queries(function, &address_taken, entry)?;
+        entry = lowerer.prepare_loop_boxes(function, &address_taken, entry)?;
     }
     for (index, param) in function.params.iter().enumerate() {
         if address_taken.contains(&param.local) {
@@ -345,7 +385,7 @@ pub(super) fn lower_function<'a>(
         );
         lowerer.current_unwind = block.unwind.map(|target| lowerer.block_map[&target]);
         let interface_check = interface_checks.checks.get(&mir_id).copied();
-        lowerer.lower_statements(&block.statements, interface_check)?;
+        lowerer.lower_statements(mir_id, &block.statements, interface_check)?;
         if !lowerer.current_sealed {
             lowerer.current_origin = block.terminator_origin.clone();
             lowerer.lower_terminator(
@@ -388,6 +428,7 @@ pub(super) fn lower_function<'a>(
 /// other locals get stack slots.
 #[derive(Clone, Copy)]
 enum LocalSlot {
+    Register(lir::TempId),
     Slot(lir::LocalId),
     Param(u32),
 }
@@ -413,6 +454,7 @@ struct FunctionLowerer<'a> {
     known_receiver: Option<(mir::LocalId, mir::ClassId)>,
     interface_tables: interface_tables::TableCache,
     interface_queries: interface_queries::QueryCache,
+    loop_boxes: boxing::LoopBoxes,
     global_map: &'a HashMap<mir::ImmortalConstId, lir::GlobalId>,
     storage_globals: &'a HashMap<mir::GlobalId, StorageGlobal>,
     /// Sink for ordinary globals such as trap-message C strings.
@@ -422,6 +464,7 @@ struct FunctionLowerer<'a> {
     structs: &'a lir::StructDefs,
     /// Enum definitions with complete fixed value representations.
     enums: &'a lir::EnumDefs,
+    class_layouts: &'a ClassLayouts<'a>,
     /// Complete class-application to array-metadata mapping produced before
     /// any function is lowered.
     array_types: &'a HashMap<mir::ClassId, lir::ArrayTypeId>,
@@ -438,6 +481,8 @@ struct FunctionLowerer<'a> {
     signatures: &'a abi::plans::Signatures,
     pending_safepoints: &'a mut safepoints::PendingSafepointSites,
     local_map: HashMap<mir::LocalId, LocalSlot>,
+    fresh_results: HashSet<lir::LocalId>,
+    argument_slots: value_slots::ArgumentSlots,
     locals: Arena<lir::Local>,
     temps: Arena<lir::Temp>,
     blocks: Arena<lir::BasicBlock>,
@@ -500,6 +545,19 @@ impl<'a> FunctionLowerer<'a> {
         self.interface_tables.clear();
     }
 
+    fn store_value(&mut self, binding: mir::LocalId, value: lir::Value) {
+        if let LocalSlot::Register(out) = self.local_map[&binding] {
+            if value != lir::Value::Temp(out) {
+                self.push(lir::Instruction::CopyValue { out, value });
+            }
+            return;
+        }
+        let local = self.local_slot(binding);
+        if value != lir::Value::Local(local) {
+            self.push(lir::Instruction::Store { local, value });
+        }
+    }
+
     fn push(&mut self, instruction: lir::Instruction) {
         self.blocks[self.current]
             .instructions
@@ -535,6 +593,7 @@ impl<'a> FunctionLowerer<'a> {
     fn local_value(&self, local: mir::LocalId) -> lir::Value {
         match self.local_map[&local] {
             LocalSlot::Slot(id) => lir::Value::Local(id),
+            LocalSlot::Register(id) => lir::Value::Temp(id),
             LocalSlot::Param(index) => lir::Value::Param(index),
         }
     }
@@ -544,8 +603,8 @@ impl<'a> FunctionLowerer<'a> {
     fn local_slot(&self, local: mir::LocalId) -> lir::LocalId {
         match self.local_map[&local] {
             LocalSlot::Slot(id) => id,
-            LocalSlot::Param(_) => {
-                unreachable!("parameters are immutable; stores never target them")
+            LocalSlot::Param(_) | LocalSlot::Register(_) => {
+                unreachable!("a physical place must have addressable storage")
             }
         }
     }

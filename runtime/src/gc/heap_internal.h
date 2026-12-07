@@ -28,7 +28,8 @@
 #define GC_OLD_SLOT_MAX ((size_t)256)
 #define GC_OLD_SLOT_CLASSES (GC_OLD_SLOT_MAX / sizeof(uint64_t) - 1)
 #define GC_INITIAL_THRESHOLD ((size_t)16 << 20)
-#define GC_NURSERY_MIN_CAPACITY ((size_t)1 << 20)
+#define GC_MIB ((size_t)1 << 20)
+#define GC_NURSERY_MIN_CAPACITY GC_MIB
 #define GC_NURSERY_DEFAULT_MAX_CAPACITY ((size_t)32 << 20)
 #define GC_REGION_SIZE ((size_t)16 << 20)
 #define GC_REGION_BLOCKS (GC_REGION_SIZE / GC_BLOCK_SIZE)
@@ -209,6 +210,7 @@ typedef struct ScoopGcHeapState {
     ScoopGcRegion *available_regions;
     ScoopGcBlockMeta *free_blocks;
     ScoopGcFreeRun *free_runs;
+    size_t page_size;
     size_t committed_bytes;
     size_t collection_threshold;
     uint64_t active_block_heads;
@@ -235,7 +237,9 @@ typedef struct ScoopGcHeapState {
     ScoopGcBlockMeta *incremental_young_head;
     size_t nursery_bytes;
     size_t nursery_capacity;
+    size_t nursery_minimum;
     size_t nursery_limit;
+    size_t nursery_full_basis;
     size_t nursery_floor;
     unsigned nursery_low_survival_collections;
     uint64_t survivor_objects;
@@ -257,6 +261,15 @@ typedef struct ScoopGcHeapState {
 } ScoopGcHeapState;
 
 extern ScoopGcHeapState scoop_gc_heap_state;
+
+static inline uint16_t scoop_heap_block_stride(void) {
+#if SCOOP_ENABLE_GC_STRESS
+    if (scoop_gc_heap_state.page_size > GC_BLOCK_SIZE) {
+        return (uint16_t)(scoop_gc_heap_state.page_size / GC_BLOCK_SIZE);
+    }
+#endif
+    return 1;
+}
 
 static inline bool scoop_heap_adaptive_nursery_enabled(void) {
 #if SCOOP_ENABLE_GC_STRESS

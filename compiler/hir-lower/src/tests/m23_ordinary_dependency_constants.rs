@@ -172,7 +172,7 @@ fn exact_alias_and_star_imports_inline_literals_with_split_origins() {
             &label.kind,
             scoop_hir::ExprKind::StringLiteral {
                 value,
-                owner: scoop_hir::StringConstantOwner::CurrentDefinition,
+                owner: scoop_hir::ConstantObjectOwner::CurrentDefinition,
             } if value == "forty-two"
         ));
 
@@ -231,6 +231,7 @@ fn imported_constant_folds_into_local_const_and_static_image_once() {
 
 fn const_property(name: &str, ty: TypeRef, expression: Expr) -> Decl {
     Decl::Global(scoop_ast::PropertyDecl {
+        inline_hint: false,
         context_parameters: Vec::new(),
         annotations: Vec::new(),
         visibility: scoop_ast::VisibilitySyntax::Omitted,

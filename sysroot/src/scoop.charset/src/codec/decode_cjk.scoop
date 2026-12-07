@@ -1,0 +1,149 @@
+// Derived from WHATWG Encoding, copyright WHATWG; BSD-3-Clause source portions.
+package scoop.charset
+
+internal struct GbDecoder(val first: Int = 0, val second: Int = 0, val third: Int = 0)
+
+internal struct EucJpDecoder(val leading: Int = 0, val jis0212: Boolean = false)
+
+internal fun decodeGb(state: GbDecoder, input: CodecInput): DecodeTurn {
+    val byte = input.byte
+    val ready = Decoder.Gb18030(GbDecoder())
+    if (byte < 0) return if (state.first == 0) DecodeTurn.End else decodeError(ready, input)
+    if (state.third != 0) {
+        if (byte < 0x30 || byte > 0x39)
+            return decodeError(
+                ready, input,
+                ReplayBytes(codecBytes(state.second, state.third, byte), input.offset - 2L)
+            )
+        val pointer = (state.first - 0x81) *
+            12600 +
+            (state.second - 0x30) *
+            1260 +
+            (state.third - 0x81) *
+            10 +
+            byte -
+            0x30
+        val code = decodeGbRange(pointer)
+        return if (code < 0) decodeError(ready, input) else decoded(ready, code, input)
+    }
+    if (state.second != 0) {
+        if (byte >= 0x81 && byte <= 0xFE)
+            return DecodeTurn.More(Decoder.Gb18030(state.{third: byte}))
+        return decodeError(
+            ready,
+            input,
+            ReplayBytes(codecBytes(state.second, byte), input.offset - 1L)
+        )
+    }
+    if (state.first != 0) {
+        if (byte >= 0x30 && byte <= 0x39)
+            return DecodeTurn.More(Decoder.Gb18030(state.{second: byte}))
+        val pointer = if ((byte >= 0x40 && byte <= 0x7E) || (byte >= 0x80 && byte <= 0xFE))
+            (state.first - 0x81) * 190 + byte - (if (byte < 0x7F) 0x40 else 0x41)
+        else
+            -1
+        return mappedOrError(ready, decodeGbPointer(pointer), input)
+    }
+    if (byte < 128) return decoded(ready, byte, input)
+    if (byte == 0x80) return decoded(ready, 0x20AC, input)
+    if (byte >= 0x81 && byte <= 0xFE)
+        return DecodeTurn.More(Decoder.Gb18030(GbDecoder(first = byte)))
+    return decodeError(ready, input)
+}
+
+internal fun decodeBig5(leading: Int, input: CodecInput): DecodeTurn {
+    val byte = input.byte
+    val ready = Decoder.Big5(0)
+    if (byte < 0) return if (leading == 0) DecodeTurn.End else decodeError(ready, input)
+    if (leading != 0) {
+        val pointer = if ((byte >= 0x40 && byte <= 0x7E) || (byte >= 0xA1 && byte <= 0xFE))
+            (leading - 0x81) * 157 + byte - (if (byte < 0x7F) 0x40 else 0x62)
+        else
+            -1
+        return when (pointer) {
+            case 1133 ->
+                DecodeTurn
+                    .Output(ready, DecodedUnit.Pair('\u{00CA}', '\u{0304}'), input.offset + 1L)
+            case 1135 ->
+                DecodeTurn
+                    .Output(ready, DecodedUnit.Pair('\u{00CA}', '\u{030C}'), input.offset + 1L)
+            case 1164 ->
+                DecodeTurn
+                    .Output(ready, DecodedUnit.Pair('\u{00EA}', '\u{0304}'), input.offset + 1L)
+            case 1166 ->
+                DecodeTurn
+                    .Output(ready, DecodedUnit.Pair('\u{00EA}', '\u{030C}'), input.offset + 1L)
+            else -> mappedOrError(ready, decodeBig5Pointer(pointer), input)
+        }
+    }
+    if (byte < 128) return decoded(ready, byte, input)
+    if (byte >= 0x81 && byte <= 0xFE) return DecodeTurn.More(Decoder.Big5(byte))
+    return decodeError(ready, input)
+}
+
+internal fun decodeShiftJis(leading: Int, input: CodecInput): DecodeTurn {
+    val byte = input.byte
+    val ready = Decoder.ShiftJis(0)
+    if (byte < 0) return if (leading == 0) DecodeTurn.End else decodeError(ready, input)
+    if (leading != 0) {
+        val pointer = if ((byte >= 0x40 && byte <= 0x7E) || (byte >= 0x80 && byte <= 0xFC))
+            (leading - (if (leading < 0xA0) 0x81 else 0xC1)) *
+                188 +
+                byte -
+                (if (byte < 0x7F) 0x40 else 0x41)
+        else
+            -1
+        val code = if (pointer >= 8836 && pointer <= 10715)
+            0xE000 + pointer - 8836
+        else
+            decodeJisPointer(pointer)
+        return mappedOrError(ready, code, input)
+    }
+    if (byte <= 0x80) return decoded(ready, byte, input)
+    if (byte >= 0xA1 && byte <= 0xDF) return decoded(ready, 0xFF61 + byte - 0xA1, input)
+    if ((byte >= 0x81 && byte <= 0x9F) || (byte >= 0xE0 && byte <= 0xFC))
+        return DecodeTurn.More(Decoder.ShiftJis(byte))
+    return decodeError(ready, input)
+}
+
+internal fun decodeEucJp(state: EucJpDecoder, input: CodecInput): DecodeTurn {
+    val byte = input.byte
+    val ready = Decoder.EucJp(EucJpDecoder())
+    if (byte < 0) return if (state.leading == 0) DecodeTurn.End else decodeError(ready, input)
+    if (state.leading == 0x8E && byte >= 0xA1 && byte <= 0xDF)
+        return decoded(ready, 0xFF61 + byte - 0xA1, input)
+    if (state.leading == 0x8F && byte >= 0xA1 && byte <= 0xFE)
+        return DecodeTurn.More(Decoder.EucJp(EucJpDecoder(byte, true)))
+    if (state.leading != 0) {
+        val pointer = if (state.leading >=
+            0xA1 &&
+            state.leading <=
+            0xFE &&
+            byte >=
+            0xA1 &&
+            byte <=
+            0xFE
+        )
+            (state.leading - 0xA1) * 94 + byte - 0xA1
+        else
+            -1
+        return mappedOrError(ready, decodeJisPointer(pointer, state.jis0212), input)
+    }
+    if (byte < 128) return decoded(ready, byte, input)
+    if (byte == 0x8E || byte == 0x8F || (byte >= 0xA1 && byte <= 0xFE))
+        return DecodeTurn.More(Decoder.EucJp(EucJpDecoder(leading = byte)))
+    return decodeError(ready, input)
+}
+
+internal fun decodeEucKr(leading: Int, input: CodecInput): DecodeTurn {
+    val byte = input.byte
+    val ready = Decoder.EucKr(0)
+    if (byte < 0) return if (leading == 0) DecodeTurn.End else decodeError(ready, input)
+    if (leading != 0) {
+        val pointer = if (byte >= 0x41 && byte <= 0xFE) (leading - 0x81) * 190 + byte - 0x41 else -1
+        return mappedOrError(ready, decodeKoreanPointer(pointer), input)
+    }
+    if (byte < 128) return decoded(ready, byte, input)
+    if (byte >= 0x81 && byte <= 0xFE) return DecodeTurn.More(Decoder.EucKr(byte))
+    return decodeError(ready, input)
+}

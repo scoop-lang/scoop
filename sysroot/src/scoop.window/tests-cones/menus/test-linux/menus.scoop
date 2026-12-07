@@ -16,11 +16,11 @@ private fun activateShortcut(view: Ptr<Unit>): Int
 private fun openMenuBar(view: Ptr<Unit>): Int
 
 @Extern(name = "scoop_test_gtk_popup")
-private fun activatePopup(view: Ptr<Unit>, item: Long): Int
+private fun activatePopup(view: Ptr<Unit>, activate: Int): Int
 
 @Test
 private class GtkMenuTests {
-    @Test
+    @Test(useProcess = true)
     fun `GTK menu models and popovers preserve actions and close with their window`() {
         val handler = GtkMenuHandler()
         Application().run(handler)
@@ -51,14 +51,20 @@ private class GtkMenuHandler: ApplicationHandler {
     private var deadline: WindowDeadline? = None
     private var targetClosing = false
     private var shortcutStarted = false
+    private var menuFocus = false
 
     public override fun onEvent(application: ActiveApplication, event: ApplicationEvent) {
         when (event) {
-            case Resumed -> start(application)
+            case Resumed -> {
+                checkTextMenuTemplates(application)
+                start(application)
+            }
             case Window(_, WindowEvent.GeometryChanged(_)) -> startShortcut()
             case NewEvents(StartCause.Deadline) -> fail(Some("GTK menu test deadline"))
             case Menu(val activation) -> {
                 assertEquals(action, activation.item)
+                if (menuFocus)
+                    assertTrue(window!!.isFocused)
                 when (activation.source) {
                     case WindowMenuBar(val target) -> {
                         assertEquals(window!!.id, target)
@@ -107,7 +113,7 @@ private class GtkMenuHandler: ApplicationHandler {
 
     private fun start(application: ActiveApplication) {
         application.setControlFlow(
-            ControlFlow.WaitUntil(MonotonicTimeSource.markNow() + Duration.seconds(10L))
+            ControlFlow.WaitUntil(MonotonicTimeSource.now() + Duration.seconds(10L))
         )
         assertTrue(application.desktopCapabilities().menus.windowMenuBar)
         assertFalse(application.desktopCapabilities().menus.applicationMenuBar)
@@ -149,8 +155,11 @@ private class GtkMenuHandler: ApplicationHandler {
         if (shortcutStarted)
             return
         shortcutStarted = true
+        menuFocus = window!!.isFocused
         val timer =
             window!!.createDeadline {
+                if (menuFocus)
+                    assertTrue(window!!.isFocused)
                 assertEquals(
                     RequestStatus.Requested,
                     menu!!.update(
@@ -186,7 +195,7 @@ private class GtkMenuHandler: ApplicationHandler {
                 native.close()
             }
         }
-        timer.schedule(MonotonicTimeSource.markNow() + Duration.milliseconds(100L))
+        timer.schedule(MonotonicTimeSource.now() + Duration.milliseconds(100L))
     }
 
     private fun borrow(application: ActiveApplication) {
@@ -227,6 +236,7 @@ private class GtkMenuHandler: ApplicationHandler {
     }
 
     private fun showPopup() {
+        menuFocus = window!!.isFocused
         popup =
             Some(
                 window!!.showPopup(
@@ -238,13 +248,15 @@ private class GtkMenuHandler: ApplicationHandler {
             )
         val timer =
             window!!.createDeadline {
+                if (menuFocus)
+                    assertTrue(window!!.isFocused)
                 if (targetClosing) {
                     @Unsafe
                     {
                         val native = window!!.acquireNativeWindow()
                         try {
                             when (native.handle) {
-                                case Gtk(_, val view) -> assertEquals(1, activatePopup(view, 0L))
+                                case Gtk(_, val view) -> assertEquals(1, activatePopup(view, 0))
                             }
                         } finally {
                             native.close()
@@ -262,10 +274,7 @@ private class GtkMenuHandler: ApplicationHandler {
                         val native = window!!.acquireNativeWindow()
                         try {
                             when (native.handle) {
-                                case Gtk(_, val view) -> assertEquals(
-                                    1,
-                                    activatePopup(view, action.value)
-                                )
+                                case Gtk(_, val view) -> assertEquals(1, activatePopup(view, 1))
                             }
                         } finally {
                             native.close()
@@ -275,6 +284,6 @@ private class GtkMenuHandler: ApplicationHandler {
                 deadline!!.close()
             }
         deadline = Some(timer)
-        timer.schedule(MonotonicTimeSource.markNow() + Duration.milliseconds(100L))
+        timer.schedule(MonotonicTimeSource.now() + Duration.milliseconds(100L))
     }
 }

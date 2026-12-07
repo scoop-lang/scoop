@@ -1,6 +1,11 @@
 # 发行组件精简与 Windows 工具资源拆分设计
 
+本文记录早期组件布局的设计背景。现行构建入口、组件划分和索引见[组件构建设计](COMPONENT-BUILD-DESIGN.md)和[发行索引 schema 2](MANIFEST.md)。
+
+
 日期：2026-11-09。
+
+2026-11-29 补充：HMOS 使用相同的 base / native 组件关系，目标资源由 Apple Silicon macOS 生产一次、各宿主共用；宿主 bin 均包含 `scoop-hmos`。首批 target 与 SDK 资源布局、生产配置和跨平台验收进度见 [HMOS 执行方案](../harmonyos/EXECUTION-PLAN.md)；下面关于桌面资源拆分的历史验证不代表 HMOS 已在全部宿主验证。
 
 状态：实现与三平台打包已完成。宿主 bin／LLVM 合并、运行资源筛选、归档内别名共享、目标库精简和 Windows native 拆分均已接入。本轮已验证范围及 Windows 收尾时保留的限制见[验收记录](VALIDATION.md)。
 
@@ -53,8 +58,8 @@ Windows LLVM 包内，`libLLVM-22.dll` 的 5 份内容相同，每份约 85.1 Mi
 | `bin-<host>` | 每宿主 | Scoop 命令、外部命令、所需 LLVM 工具及动态库、LLDB／Python、编译器资源、tooling、安装入口、发行说明和对应许可 |
 | `lib-base-<target>` | 每目标 | 非 GUI 系统 `.slib`、native 链接库、四种 runtime 配置各一份 `.a`／`.lib` 与 `index.cbor`、对应许可 |
 | `lib-gui-<target>` | 有 GUI 的目标 | GUI `.slib`、Skia 及其他 GUI 链接输入、对应许可；依赖同目标 base |
-| `lib-profiling-<target>` | 每目标，可选 | 全部系统 Cone 的 Profiling/full 与 Release/full 两套 `.slib`、位置映射、profiling runtime 及 compiler-rt profile archive；依赖同目标 base/native，GUI native 输入复用 gui |
-| `native-<target>` | 两个 MinGW 目标 | CRT 配置头、启动对象、Windows／CRT 导入库、C++ 目标库及必要 compiler-rt；通过同版本 Windows bin 取得公共工具和头文件 |
+| `lib-profiling-<target>` | Darwin、x86-64 Linux 和 Windows 的可选组件 | 全部系统 Cone 的 Profiling/full 与 Release/full 两套 `.slib`、位置映射、profiling runtime 及 compiler-rt profile archive；依赖同目标 base/native，GUI native 输入复用 gui |
+| `native-<target>` | 两个 MinGW 目标、HMOS | MinGW 保存 CRT 配置头、启动对象、导入库、C++ 目标库及 compiler-rt，通过 Windows bin 取得公共工具和头文件；HMOS 保存目标 sysroot、C++ 头和库及 compiler-rt，使用所选宿主 bin 的 LLVM |
 | `sources` | 全局 | 内置 Cone 源码、清单、自有 C／C++／Rust 胶水、资源、公开 Scoop FFI 头和示例 |
 | `vendor` | 全局 | 全部上游源码、说明、构建补丁与许可，含 LLVM／LLDB；按需安装 |
 
@@ -99,7 +104,7 @@ Darwin 继续处理相对 rpath、dylib install name 和必要签名；Linux 继
 
 ## 5. 目标库包与必要头文件
 
-base／GUI 包按现有 Cone 划分和具体 native 库清单复制链接产物，停止复制目标下的 OpenSSL、nghttp2、文本、URL、压缩、PCRE2、Skia、GTK 和 tray 开发头文件。
+base／GUI 包按现有 Cone 划分和具体 native 库清单复制链接产物，停止复制目标下的 OpenSSL、文本、URL、压缩、PCRE2、Skia、GTK 和 tray 开发头文件。
 
 “只保留链接产物”有以下必要组成，不使用仅允许三种扩展名的统一过滤器：
 

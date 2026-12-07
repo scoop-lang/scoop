@@ -344,7 +344,7 @@ impl Lowerer {
     }
 
     pub(crate) fn source_function_name(&self, function: FunctionId) -> &str {
-        if let Some(source) = self.source_function_declarations.get(&function) {
+        if let Some(source) = self.functions.source(function) {
             return &source.name;
         }
         if let Some(forwarder) = self.interface_forwarders.get(&function) {
@@ -388,6 +388,7 @@ impl Lowerer {
     pub(super) fn malformed_operator_intrinsic(&mut self, function: FunctionId, intrinsic: &str) {
         self.current_file = self.function_files[&function];
         self.error(
+            scoop_source::DiagnosticCode::E1403,
             self.functions[function].span,
             format!("malformed core operator intrinsic `{intrinsic}`"),
         );

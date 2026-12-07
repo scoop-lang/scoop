@@ -38,7 +38,7 @@ fn export_ir_modes_preserve_generic_and_default_execution() {
                 ordinary,
                 match mode {
                     Off => 0,
-                    Default => 2,
+                    Default => 3,
                     Full => 4,
                 }
             );

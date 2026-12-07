@@ -4,23 +4,30 @@ import scoop.http.*
 import scoop.text.startsWith
 
 /** Lazily parsed cookies retaining all duplicate values in arrival order. */
-public class RequestCookies internal constructor(private val fields: Array<HttpField>) {
-    private val lock: ServerLock = ServerLock()
+public class RequestCookies internal constructor(
+    private val fields: Array<HttpField>,
+    private val lock: ServerLock
+) {
     private var parsed: HttpCookieHeader? = None
 
-    private fun values(): HttpCookieHeader = lock.withLock {
-        if (!present(parsed)) {
-            try { parsed = Some(HttpCookieHeader.parseFields(fields)) }
-            catch (_: HttpFieldParseException) { reject(400U, "invalid Cookie field") }
+    private fun values(): HttpCookieHeader = lock
+        .withLock {
+            if (!present(parsed)) {
+                try {
+                    parsed = Some(HttpCookieHeader.parseFields(fields))
+                } catch (_: HttpFieldParseException) {
+                    reject(400U, "invalid Cookie field")
+                }
+            }
+            parsed!!
         }
-        parsed!!
-    }
 
     /** Returns all exact-name matches without decoding their value bytes. */
     public fun getAllBytes(name: String): Array<Array<Byte>> {
         val bytes = name.toByteArray()
         val result = ArrayList<Array<Byte>>()
-        for (pair in values().pairs) if (sameBytes(pair.name, bytes)) result.add(pair.value)
+        for (pair in values().pairs)
+            if (sameBytes(pair.name, bytes)) result.add(pair.value)
         return result.toArray()
     }
 
@@ -34,7 +41,8 @@ public class RequestCookies internal constructor(private val fields: Array<HttpF
     /** Strictly decodes all matching cookie values as UTF-8. */
     public fun getAll(name: String): Array<String> {
         val result = ArrayList<String>()
-        for (value in getAllBytes(name)) result.add(inputText(value, "Cookie " + name))
+        for (value in getAllBytes(name))
+            result.add(inputText(value, "Cookie " + name))
         return result.toArray()
     }
 
@@ -48,11 +56,18 @@ public class RequestCookies internal constructor(private val fields: Array<HttpF
 /** Response-only cookie operations using the existing HTTP cookie model. */
 public class ResponseCookies internal constructor(private val response: HttpResponse) {
     /** Appends one independent Set-Cookie field. */
-    public fun append(cookie: HttpSetCookie) { response.add(cookie.toHttpField()) }
+    public fun append(cookie: HttpSetCookie) {
+        response.add(cookie.toHttpField())
+    }
 
-    /** Expires the explicitly selected name, path and optional domain. */
+    /**
+     * Expires the explicitly selected name, path and optional domain.
+     *
+     * @throws IllegalArgumentException If path is not absolute.
+     */
     public fun delete(name: String, path: String, domain: String?) {
-        if (!path.startsWith("/")) throw IllegalArgumentException(Some("cookie deletion requires an absolute path"))
+        if (!path.startsWith("/"))
+            throw IllegalArgumentException(Some("cookie deletion requires an absolute path"))
         val attributes = ArrayList<HttpCookieAttribute>()
         attributes.add(HttpCookieAttribute("Path", path))
         if (present(domain)) attributes.add(HttpCookieAttribute("Domain", domain!!))

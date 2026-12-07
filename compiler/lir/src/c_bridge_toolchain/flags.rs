@@ -9,8 +9,11 @@ pub enum CanonicalCBridgeFlagContractV1 {
     DarwinAppleClangAarch64,
     DarwinAppleClangX86_64,
     LinuxGccX86_64,
+    LinuxGccAarch64,
+    LinuxClangAarch64,
     LinuxClangX86_64,
     WindowsClangAmd64,
+    HmosClangAarch64,
 }
 
 impl CanonicalCBridgeFlagContractV1 {
@@ -19,7 +22,10 @@ impl CanonicalCBridgeFlagContractV1 {
             Self::DarwinAppleClangAarch64 => &CanonicalCBridgeFlagV1::DARWIN_AARCH64,
             Self::DarwinAppleClangX86_64 => &CanonicalCBridgeFlagV1::DARWIN_X86_64,
             Self::LinuxGccX86_64 => &CanonicalCBridgeFlagV1::LINUX_GCC_X86_64,
+            Self::LinuxGccAarch64 => &CanonicalCBridgeFlagV1::LINUX_GCC_AARCH64,
             Self::LinuxClangX86_64 => &CanonicalCBridgeFlagV1::LINUX_CLANG_X86_64,
+            Self::LinuxClangAarch64 => &CanonicalCBridgeFlagV1::LINUX_CLANG_AARCH64,
+            Self::HmosClangAarch64 => &CanonicalCBridgeFlagV1::HMOS_CLANG_AARCH64,
             Self::WindowsClangAmd64 => &CanonicalCBridgeFlagV1::WINDOWS_CLANG_AMD64,
         }
     }
@@ -58,11 +64,13 @@ pub enum CanonicalCBridgeFlagV1 {
     NoBuiltinSubstitution,
     PositionIndependent,
     X86_64Baseline,
+    Armv8ABaseline,
     WindowsSeh,
     WindowsCrt,
     Windows10Baseline,
     ReproducibleCoff,
     SeparateFunctionAndDataSections,
+    NativeElfTls,
 }
 
 impl CanonicalCBridgeFlagV1 {
@@ -104,10 +112,11 @@ impl CanonicalCBridgeFlagV1 {
         Self::Windows10Baseline,
         Self::ReproducibleCoff,
     ];
-    pub const LINUX_CLANG_X86_64: [Self; 14] = [
+    pub const HMOS_CLANG_AARCH64: [Self; 16] = [
         Self::SeparateFunctionAndDataSections,
         Self::ExplicitCanonicalTarget,
-        Self::X86_64Baseline,
+        Self::ExplicitResolvedSdkRoot,
+        Self::Armv8ABaseline,
         Self::C11,
         Self::RelocatableObject,
         Self::SelectedOptimization,
@@ -119,22 +128,49 @@ impl CanonicalCBridgeFlagV1 {
         Self::AsynchronousUnwindTables,
         Self::NoBuiltinSubstitution,
         Self::PositionIndependent,
+        Self::NativeElfTls,
     ];
-    pub const LINUX_GCC_X86_64: [Self; 13] = [
-        Self::SeparateFunctionAndDataSections,
-        Self::X86_64Baseline,
-        Self::C11,
-        Self::RelocatableObject,
-        Self::SelectedOptimization,
-        Self::NoDebugInformation,
-        Self::NoCommonSymbols,
-        Self::OmitCompilerIdentification,
-        Self::NoStackProtector,
-        Self::UnwindTables,
-        Self::AsynchronousUnwindTables,
-        Self::NoBuiltinSubstitution,
-        Self::PositionIndependent,
-    ];
+    pub const LINUX_CLANG_X86_64: [Self; 14] = Self::linux_clang(Self::X86_64Baseline);
+    pub const LINUX_CLANG_AARCH64: [Self; 14] = Self::linux_clang(Self::Armv8ABaseline);
+
+    const fn linux_clang(baseline: Self) -> [Self; 14] {
+        [
+            Self::SeparateFunctionAndDataSections,
+            Self::ExplicitCanonicalTarget,
+            baseline,
+            Self::C11,
+            Self::RelocatableObject,
+            Self::SelectedOptimization,
+            Self::NoDebugInformation,
+            Self::NoCommonSymbols,
+            Self::OmitCompilerIdentification,
+            Self::NoStackProtector,
+            Self::UnwindTables,
+            Self::AsynchronousUnwindTables,
+            Self::NoBuiltinSubstitution,
+            Self::PositionIndependent,
+        ]
+    }
+    pub const LINUX_GCC_X86_64: [Self; 13] = Self::linux_gcc(Self::X86_64Baseline);
+    pub const LINUX_GCC_AARCH64: [Self; 13] = Self::linux_gcc(Self::Armv8ABaseline);
+
+    const fn linux_gcc(baseline: Self) -> [Self; 13] {
+        [
+            Self::SeparateFunctionAndDataSections,
+            baseline,
+            Self::C11,
+            Self::RelocatableObject,
+            Self::SelectedOptimization,
+            Self::NoDebugInformation,
+            Self::NoCommonSymbols,
+            Self::OmitCompilerIdentification,
+            Self::NoStackProtector,
+            Self::UnwindTables,
+            Self::AsynchronousUnwindTables,
+            Self::NoBuiltinSubstitution,
+            Self::PositionIndependent,
+        ]
+    }
     pub const DARWIN_AARCH64: [Self; 14] = [
         Self::ExplicitCanonicalTarget,
         Self::ExplicitResolvedSdkRoot,
@@ -170,11 +206,13 @@ impl CanonicalCBridgeFlagV1 {
             Self::NoBuiltinSubstitution => 13,
             Self::PositionIndependent => 14,
             Self::X86_64Baseline => 16,
+            Self::Armv8ABaseline => 25,
             Self::WindowsSeh => 20,
             Self::WindowsCrt => 21,
             Self::Windows10Baseline => 22,
             Self::ReproducibleCoff => 23,
             Self::SeparateFunctionAndDataSections => 24,
+            Self::NativeElfTls => 26,
         }
     }
 }

@@ -3,14 +3,40 @@ package scoop.graphics.text
 import scoop.graphics.*
 
 /** Owns explicit font data and optional system fallback. Existing paragraphs retain a snapshot. */
-public class FontCollection public constructor(systemFallback: Boolean = true): Closeable {
-    internal val resource = makeFonts(systemFallback)
+public class FontCollection private constructor(internal val resource: TextResource) : Closeable {
+    public constructor(systemFallback: Boolean = true) : this(makeFonts(systemFallback)) {}
     private var currentRevision = 0L
     private val observers = ArrayList<FontObserver>()
+    /** Whether this resource has been closed. */
     public val isClosed: Boolean get() = resource.isClosed
+    /** Change counter incremented when registered font faces change. */
     public val revision: Long get() = currentRevision
 
-    /** Copies one face from a font file or collection under a family alias. */
+    /**
+     * Owns the same font sources independently; mutations, observers and revision are not shared.
+     *
+     * @throws IllegalStateException If the resource is closed or the caller is not its creating
+     *   thread.
+     * @throws scoop.graphics.GraphicsException If the graphics backend cannot complete the operation.
+     */
+    public fun copy(): FontCollection {
+        val pointer = resource.get()
+        @Unsafe
+        {
+            return FontCollection(ownedText(fontsCopy(pointer), "copy font collection"))
+        }
+    }
+
+    /**
+     * Copies one face from a font file or collection under a family alias.
+     *
+     * @throws Throwable If a change observer throws; the font update has already taken effect.
+     * @throws scoop.graphics.GraphicsException If the graphics backend cannot complete the operation.
+     * @throws IllegalStateException If the collection is closed or the caller is not its creating
+     *   thread.
+     * @throws IllegalArgumentException If data or the family alias is empty, the collection index is
+     *   negative, or the supplied font data is invalid.
+     */
     public fun register(data: Array<Byte>, family: String, collectionIndex: Int = 0) {
         requireText(
             data.size > 0L && family.byteLength > 0L && collectionIndex >= 0,
@@ -19,26 +45,40 @@ public class FontCollection public constructor(systemFallback: Boolean = true): 
         val pointer = resource.get()
         @Unsafe
         {
-            data.withDataPointer {
-                bytes,
-                length -> @Unsafe
-                {
-                    family.withUtf8Bytes {
-                        alias,
-                        count -> @Unsafe
-                        {
-                            textResult(
-                                fontsAdd(pointer, bytes, length, alias, count, collectionIndex),
-                                "register font data"
-                            )
-                        }
+            data
+                .withDataPointer { bytes, length ->
+                    @Unsafe
+                    {
+                        family
+                            .withUtf8Bytes { alias, count ->
+                                @Unsafe
+                                {
+                                    textResult(
+                                        fontsAdd(
+                                            pointer,
+                                            bytes,
+                                            length,
+                                            alias,
+                                            count,
+                                            collectionIndex
+                                        ),
+                                        "register font data"
+                                    )
+                                }
+                            }
                     }
                 }
-            }
         }
         changed()
     }
 
+    /**
+     * Creates an owned snapshot of the system font catalog.
+     *
+     * @throws IllegalStateException If the resource is closed or the caller is not its creating
+     *   thread.
+     * @throws scoop.graphics.GraphicsException If the graphics backend cannot complete the operation.
+     */
     public fun systemFonts(): FontCatalog {
         val pointer = resource.get()
         @Unsafe
@@ -47,11 +87,26 @@ public class FontCollection public constructor(systemFallback: Boolean = true): 
         }
     }
 
+    /**
+     * Adds the face under the supplied family alias and notifies font observers.
+     *
+     * @throws IllegalArgumentException If the family alias is empty.
+     * @throws IllegalStateException If the collection or a face is closed or used from another thread.
+     * @throws Throwable If a change observer throws; the font update has already taken effect.
+     * @throws scoop.graphics.GraphicsException If the graphics backend cannot complete the operation.
+     */
     public fun register(face: FontFace, family: String) {
         updateFaces(family, [face], false)
     }
 
-    /** Atomically replaces all explicitly registered faces under one alias. */
+    /**
+     * Atomically replaces all explicitly registered faces under one alias.
+     *
+     * @throws IllegalArgumentException If the family alias is empty or no faces are supplied.
+     * @throws IllegalStateException If the collection or a face is closed or used from another thread.
+     * @throws Throwable If a change observer throws; the font update has already taken effect.
+     * @throws scoop.graphics.GraphicsException If the graphics backend cannot complete the operation.
+     */
     public fun replaceFamily(family: String, faces: Array<FontFace>) {
         updateFaces(family, faces, true)
     }
@@ -65,26 +120,32 @@ public class FontCollection public constructor(systemFallback: Boolean = true): 
         val handles = Array<Ptr<Unit>>(faces.size) { index -> faces[index].resource.get() }
         @Unsafe
         {
-            handles.withDataPointer {
-                values,
-                count -> @Unsafe
-                {
-                    family.withUtf8Bytes {
-                        alias,
-                        length -> @Unsafe
-                        {
-                            textResult(
-                                fontsFaces(pointer, values, count, alias, length, replace),
-                                "register font faces"
-                            )
-                        }
+            handles
+                .withDataPointer { values, count ->
+                    @Unsafe
+                    {
+                        family
+                            .withUtf8Bytes { alias, length ->
+                                @Unsafe
+                                {
+                                    textResult(
+                                        fontsFaces(pointer, values, count, alias, length, replace),
+                                        "register font faces"
+                                    )
+                                }
+                            }
                     }
                 }
-            }
         }
         changed()
     }
 
+    /**
+     * Registers a callback for font registration changes; close the result to stop observing.
+     *
+     * @throws IllegalStateException If the resource is closed or the caller is not its creating
+     *   thread.
+     */
     public fun observeChanges(onChanged: (Long) -> Unit): Closeable {
         resource.get()
         val observer = FontObserver(this, onChanged)
@@ -94,10 +155,9 @@ public class FontCollection public constructor(systemFallback: Boolean = true): 
 
     internal fun remove(observer: FontObserver) {
         resource.checkThread()
-        if (!observer.active)
-            return
+        if (!observer.active) return
         observer.active = false
-        for (index in 0L ..< observers.size)
+        for (index in 0L..<observers.size)
             if (observers[index] === observer) {
                 observers.removeAt(index)
                 return
@@ -125,6 +185,11 @@ public class FontCollection public constructor(systemFallback: Boolean = true): 
         }
     }
 
+    /**
+     * Releases this resource. Repeated calls after release have no effect.
+     *
+     * @throws IllegalStateException If the caller is not the resource's creating thread.
+     */
     public override fun close() {
         resource.checkThread()
         for (observer in observers)
@@ -134,7 +199,7 @@ public class FontCollection public constructor(systemFallback: Boolean = true): 
     }
 }
 
-internal class FontObserver(val owner: FontCollection, val onChanged: (Long) -> Unit): Closeable {
+internal class FontObserver(val owner: FontCollection, val onChanged: (Long) -> Unit) : Closeable {
     var active = true
     public override fun close() {
         owner.remove(this)
@@ -150,6 +215,9 @@ private fun makeFonts(fallback: Boolean): TextResource {
 
 @Extern(name = "scoop_graphics_text_fonts_create")
 private fun fontsCreate(fallback: Boolean): Ptr<Unit>?
+
+@Extern(name = "scoop_graphics_text_fonts_copy")
+private fun fontsCopy(fonts: Ptr<Unit>): Ptr<Unit>?
 
 @Extern(name = "scoop_graphics_text_fonts_add")
 private fun fontsAdd(

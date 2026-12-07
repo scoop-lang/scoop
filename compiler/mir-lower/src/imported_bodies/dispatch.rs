@@ -1,17 +1,17 @@
-//! Concrete semantic conformances also describe provider-owned box dispatch.
+//! Selected interface implementations used without materializing provider tables.
 use super::*;
 
-pub(crate) type IntrinsicDispatch = HashMap<(mir::ClassId, mir::InterfaceId, u32), IntrinsicTarget>;
+pub(crate) type InterfaceTargets = HashMap<(mir::ClassId, mir::InterfaceId, u32), InterfaceTarget>;
 
 #[derive(Clone)]
-pub(crate) struct IntrinsicTarget {
+pub(crate) struct InterfaceTarget {
     pub callee: mir::DispatchCallee,
     pub unbox: bool,
 }
 
 impl Lowerer {
-    pub(crate) fn intrinsic_dispatch(&mut self, module: &hir::Module) -> IntrinsicDispatch {
-        let mut targets = IntrinsicDispatch::new();
+    pub(crate) fn interface_targets(&mut self, module: &hir::Module) -> InterfaceTargets {
+        let mut targets = InterfaceTargets::new();
         let boxes = self
             .boxed
             .entries
@@ -35,10 +35,10 @@ impl Lowerer {
                 };
                 source.interface_implementations.clone()
             };
-            self.intrinsic_conformance_targets(module, class, &implementations, true, &mut targets);
+            self.collect_interface_targets(module, class, &implementations, true, &mut targets);
         }
         for (source, declaration) in module.classes.iter() {
-            self.intrinsic_conformance_targets(
+            self.collect_interface_targets(
                 module,
                 self.class_map[&source],
                 &declaration.interface_implementations,
@@ -49,26 +49,32 @@ impl Lowerer {
         targets
     }
 
-    fn intrinsic_conformance_targets(
+    fn collect_interface_targets(
         &mut self,
         module: &hir::Module,
         class: mir::ClassId,
         implementations: &[hir::InterfaceImplementation],
         unbox: bool,
-        targets: &mut IntrinsicDispatch,
+        targets: &mut InterfaceTargets,
     ) {
+        // Local class tables already include any receiver or variance adapters.
+        // An imported class keeps its physical itables in the provider.
+        let provider_class = !unbox && self.classes[class].itables.is_empty();
         for implementation in implementations {
             let interface = self.interfaces.mir_id(implementation.interface);
             for method in &implementation.methods {
                 let callee = match method.target {
                     hir::InterfaceImplementationTarget::Imported(source)
-                        if module.imported_intrinsics.contains_key(&source) =>
+                        if provider_class || module.imported_intrinsics.contains_key(&source) =>
                     {
-                        let Some(target) = self.imported_dependency_callable_map.get(&source)
+                        let Some(callable) = self
+                            .imported_dependency_callable_map
+                            .get(&source)
+                            .and_then(ImportedCallableTarget::external)
                         else {
                             continue;
                         };
-                        mir::DispatchCallee::External(target.scoop_entry())
+                        mir::DispatchCallee::External(callable)
                     }
                     hir::InterfaceImplementationTarget::Method(source)
                         if matches!(
@@ -78,11 +84,17 @@ impl Lowerer {
                     {
                         mir::DispatchCallee::User(self.interface_method_entry(module, source))
                     }
+                    hir::InterfaceImplementationTarget::Method(source) if provider_class => {
+                        let Some(&function) = self.function_map.get(&source) else {
+                            continue;
+                        };
+                        mir::DispatchCallee::User(function)
+                    }
                     _ => continue,
                 };
                 targets.insert(
                     (class, interface, method.slot.into_raw()),
-                    IntrinsicTarget { callee, unbox },
+                    InterfaceTarget { callee, unbox },
                 );
             }
         }

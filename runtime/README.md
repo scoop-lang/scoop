@@ -3,8 +3,8 @@
 The C runtime implements a generational moving Immix collector and the
 runtime-owned exception ABI:
 
-- `src/boxing.c` and `src/arrays.c` execute descriptor-checked boxing,
-  unboxing and array cloning, including zero-sized payloads;
+- `src/boxing.c` implements descriptor-checked boxing and unboxing,
+  including zero-sized payloads;
 - `src/gc.h` exposes complete allocation, checked-value and lifecycle operations
   to ordinary runtime code, including an inline copy with its range barrier;
 - `src/value_shape.c` computes managed allocation sizes and checks dynamic
@@ -47,7 +47,8 @@ runtime-owned exception ABI:
   slots enumerated by the binding;
 - `src/thread.c` owns thread attachment and registry lifecycle; `src/thread/`
   separates STW collection, managed/native transitions, root frames, and
-  debug queries;
+  debug queries. `src/thread/foreign.c` registers native host threads and
+  detaches POSIX owners on thread exit;
 - `src/eh.c` owns `ScoopExceptionRecord`, per-thread active and caught lists,
   and throw/begin/end/rethrow; the collector visits each active record's
   writable object slot through the existing thread root scan;
@@ -56,8 +57,8 @@ runtime-owned exception ABI:
   that omit TType for cleanup-only functions. Lookup reads an ordered prefix
   and only the selected action without revalidating the entire table;
 - `src/platform/` provides the target-selected image, OS/VM and frame/ABI
-  components for Darwin/AArch64 and Linux/amd64 with glibc or musl. OS/image
-  code and architecture-specific frame/entry code are separate components.
+  components. Linux AArch64 and AMD64 share the Linux image and OS services
+  for glibc and musl. Each architecture supplies its own frame and entry code.
 
 Ordinary builds and both link commands use the selected Scoop sysroot's
 `lib/<canonical-target-triple>/runtime/index.cbor` and precompiled objects.
@@ -67,12 +68,11 @@ are prepared manually with [`scripts/prepare_sysroot.py`](../scripts/prepare_sys
 User native compilation reads the public headers from the selected sysroot's
 `include` directory. Runtime behavior is covered by `cargo test --workspace` and
 `python3 tests/run_fixtures.py --all`, including real moving-GC programs in
-addition to the fake-platform stack-map tests. The complete
-contracts live in `docs/specs/SCOOP-RUNTIME-SPEC.md` and
-`docs/milestone15/DESIGN.md`; the exception ABI and linking are described in
-`docs/milestone25/DESIGN.md`. Linux
-toolchain preparation and verification are documented in
-[`docs/milestone28/BUILDING.md`](../docs/milestone28/BUILDING.md).
+addition to the fake-platform stack-map tests. Layout, GC and exception handling are defined in the
+[runtime specification](../docs/specs/SCOOP-RUNTIME-SPEC.md).
+Target linking and toolchain preparation are covered by the
+[compiler specification](../docs/specs/SCOOP-IMPL-SPEC.md) and the
+[build instructions](../scripts/README.md).
 
 Generated Scoop programs use only the closed set of Itanium Level-I
 `_Unwind_*` entries supplied by Darwin `libSystem` or the selected Linux LLVM
@@ -127,7 +127,7 @@ Diagnostic metrics distinguish active block bytes, mapped virtual bytes,
 successful/failed discard calls, cumulative advised/unmapped bytes, and sampled
 process current/peak RSS. Advice success is not a promise of immediate RSS change.
 M34 implementation and measurement status is tracked in
-`docs/milestone34/PROGRESS.md`.
+[the parallel marking measurements](https://github.com/scoop-lang/scoop/blob/aa937c52e02120837e78c9a0c8b9572fd318e3a1/docs/milestone34/PROGRESS.md).
 
 Marking runs after all mutators stop. Collections with less than 4 MiB of
 candidate scan ranges use the coordinator alone. Full collection counts active
@@ -138,9 +138,10 @@ The capacity check stops at the threshold without scanning objects or slots; it
 does not change card registration or retirement. Single-worker and explicit
 worker configurations skip this additional traversal. Larger collections use up
 to eight workers including the coordinator, bounded by the initializing thread's
-available CPU count. Linux uses its CPU affinity mask, falling back to online CPU
-count if that query fails; other platforms retain their processor-count query.
-The pool does not dynamically follow later affinity changes.
+available physical cores. Linux counts sibling groups within CPU affinity, Darwin
+uses the available physical core count, and Windows intersects processor cores
+with affinity and selected CPU sets. Missing topology falls back to available
+logical processors. The pool samples this at initialization.
 `SCOOP_GC_WORKERS=1..16` overrides that policy for comparisons. Internal workers
 are created lazily, remain outside the mutator registry, and are joined at
 shutdown. Thread creation failure joins workers already created and selects the

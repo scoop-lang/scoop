@@ -15,7 +15,7 @@ import scoop.window.native.*
 
 @Test
 private class FontWakeTest {
-    @Test
+    @Test(useProcess = true)
     fun `font changes wake only their readers and preserve editing across layout and visibility`() {
         FontCollection(false).use {
             first -> FontCollection(false).use {
@@ -63,7 +63,7 @@ private class FontWakeProbe(val fonts: Array<FontCollection>) {
             case Resumed -> {
                 active = Some(application)
                 application.setControlFlow(
-                    ControlFlow.WaitUntil(MonotonicTimeSource.markNow() + Duration.seconds(45L))
+                    ControlFlow.WaitUntil(MonotonicTimeSource.now() + Duration.seconds(45L))
                 )
                 for (index in 0L ..< 2L) {
                     val window =
@@ -91,7 +91,7 @@ private class FontWakeProbe(val fonts: Array<FontCollection>) {
         }
     }
     private fun later() {
-        timer!!.schedule(MonotonicTimeSource.markNow() + Duration.milliseconds(300L))
+        timer!!.schedule(MonotonicTimeSource.now() + Duration.milliseconds(300L))
     }
     fun accepted(index: Long) {
         ready[index] = true
@@ -255,7 +255,7 @@ private class FontWakeField(
                 scope,
                 probe.models[index],
                 TextEditAppearance(probe.fonts[index], text, text),
-                TextEditOptions(caretBlink = Duration.ZERO)
+                TextEditOptions(caretBlink = Some(Duration.ZERO))
             )
         }
     public override fun onMount() {

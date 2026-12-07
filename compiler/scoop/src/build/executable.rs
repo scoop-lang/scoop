@@ -8,6 +8,9 @@ use std::collections::BTreeSet;
 mod key;
 mod record;
 
+#[cfg(test)]
+mod tests;
+
 pub(super) struct Request<'a> {
     pub graph: &'a crate::BuildGraphOutcome,
     pub runtime: &'a RuntimeInput,
@@ -20,6 +23,7 @@ pub(super) struct Request<'a> {
     pub enable_gc_stress: bool,
     pub enable_startup_stats: bool,
     pub output: &'a Path,
+    pub native_outputs: &'a [scoop_toolchain::NativeLibraryOutput],
 }
 
 impl Request<'_> {
@@ -44,24 +48,32 @@ pub(super) struct Executable {
     pub import_library: Option<PathBuf>,
     pub fingerprint: ResolvedLinkPlanFingerprint,
     pub result_key: [u8; 32],
+    pub native_outputs: Vec<scoop_toolchain::NativeLibraryOutput>,
 }
 
 pub(super) fn get(request: Request<'_>) -> BuildResult<Executable> {
     let key = key::of(&request)?;
-    let namespace = request.cache.join("final-products-v2");
+    let namespace = request.cache.join("final-products-v10");
     let entry = namespace.join(format!("{key}.json"));
-    if let Some(executable) = record::load(&entry)? {
+    if let Some(mut executable) = record::load(&entry)? {
+        refresh_outputs(&mut executable, request.native_outputs);
         return Ok(executable);
     }
-    std::fs::create_dir_all(&namespace).map_err(failure)?;
-    let lock =
-        crate::cache::open_build_lock(&namespace.join(format!("{key}.lock"))).map_err(failure)?;
-    FileExt::lock(&lock).map_err(failure)?;
-    if let Some(executable) = record::load(&entry)? {
+    std::fs::create_dir_all(&namespace)
+        .map_err(|error| failure(scoop_source::DiagnosticCode::E2201, error))?;
+    let lock = crate::cache::open_build_lock(&namespace.join(format!("{key}.lock")))
+        .map_err(|error| failure(scoop_source::DiagnosticCode::E2201, error))?;
+    FileExt::lock(&lock).map_err(|error| failure(scoop_source::DiagnosticCode::E2201, error))?;
+    if let Some(mut executable) = record::load(&entry)? {
+        refresh_outputs(&mut executable, request.native_outputs);
         return Ok(executable);
     }
     let target = request.target.production().map_err(|error| {
-        BuildFailure::tool("SCOOP_LINK_TOOLCHAIN", BuildFailurePhase::FinalLink, error)
+        BuildFailure::tool(
+            scoop_source::DiagnosticCode::E2303,
+            BuildFailurePhase::FinalLink,
+            error,
+        )
     })?;
     let (runtime, runtime_index, runtime_paths) = runtime_input(
         request.runtime,
@@ -76,17 +88,17 @@ pub(super) fn get(request: Request<'_>) -> BuildResult<Executable> {
     let directory = tempfile::Builder::new()
         .prefix("program-")
         .tempdir_in(&namespace)
-        .map_err(failure)?;
-    let closure = read_built_program(request.graph.closure(), target).map_err(failure)?;
+        .map_err(|error| failure(scoop_source::DiagnosticCode::E2201, error))?;
+    let closure =
+        read_built_program(request.graph.closure(), target).map_err(BuildFailure::link)?;
     let profile = scoop_linker::resolve_program_link_profile(&closure, target, request.options)
-        .map_err(|error| {
-            BuildFailure::tool("SCOOP_LINK_TOOLCHAIN", BuildFailurePhase::FinalLink, error)
-        })?;
+        .map_err(BuildFailure::link)?;
     let linked = scoop_linker::link_program(
         &closure,
         &runtime,
         &profile,
         scoop_linker::ProgramLinkOptions {
+            native_outputs: request.native_outputs,
             keep_symbols: request.keep_symbols(),
             emit_debug_file: request.emit_debug_file(),
             enable_stack_trace: request.enable_stack_trace(),
@@ -96,10 +108,12 @@ pub(super) fn get(request: Request<'_>) -> BuildResult<Executable> {
             if request.emit_debug_file()
                 || request.options.output_kind == scoop_toolchain::FinalOutputKind::SharedLibrary
             {
-                request
-                    .output
-                    .file_name()
-                    .ok_or_else(|| failure("executable has no basename"))?
+                request.output.file_name().ok_or_else(|| {
+                    failure(
+                        scoop_source::DiagnosticCode::E2020,
+                        "executable has no basename",
+                    )
+                })?
             } else if scoop_target_data::definition(request.target.id())
                 .expect("resolved build target")
                 .os
@@ -112,17 +126,16 @@ pub(super) fn get(request: Request<'_>) -> BuildResult<Executable> {
         ),
         request.cache,
     )
-    .map_err(failure)?;
+    .map_err(BuildFailure::link)?;
     let mut paths: BTreeSet<_> = linked.input_paths.into_iter().collect();
     paths.extend(runtime_paths);
     let inputs = paths
         .iter()
-        .map(|path| NativeInputMetadata::read(path).map_err(failure))
+        .map(|path| NativeInputMetadata::read(path).map_err(|error| failure(error.code(), error)))
         .collect::<BuildResult<Vec<_>>>()?;
-    let result_key =
-        *scoop_wire::sha256(&serde_json::to_vec(&(key.as_array(), &inputs)).map_err(failure)?)
-            .as_array();
+    let result_key = publication_key(key, &inputs, linked.fingerprint)?;
     let executable = Executable {
+        native_outputs: linked.native_outputs,
         path: linked.path,
         runtime_index,
         debug_file: linked.debug_file,
@@ -135,6 +148,27 @@ pub(super) fn get(request: Request<'_>) -> BuildResult<Executable> {
     Ok(executable)
 }
 
-fn failure(error: impl std::fmt::Display) -> Box<BuildFailure> {
-    BuildFailure::tool("SCOOP_LINK_FAILED", BuildFailurePhase::FinalLink, error)
+fn failure(code: scoop_source::DiagnosticCode, error: impl std::fmt::Display) -> Box<BuildFailure> {
+    BuildFailure::tool(code, BuildFailurePhase::FinalLink, error)
+}
+
+fn publication_key(
+    request: scoop_wire::Digest256,
+    inputs: &[NativeInputMetadata],
+    plan: ResolvedLinkPlanFingerprint,
+) -> BuildResult<[u8; 32]> {
+    let bytes = serde_json::to_vec(&(request.as_array(), inputs, plan.as_array()))
+        .map_err(|error| failure(scoop_source::DiagnosticCode::ICE2201, error))?;
+    Ok(*scoop_wire::sha256(&bytes).as_array())
+}
+
+fn refresh_outputs(executable: &mut Executable, current: &[scoop_toolchain::NativeLibraryOutput]) {
+    for output in &mut executable.native_outputs {
+        if let Some(updated) = current
+            .iter()
+            .find(|candidate| candidate.name == output.name)
+        {
+            *output = updated.clone();
+        }
+    }
 }

@@ -30,7 +30,6 @@ impl Lowerer {
             && callback_decl.type_params[0].kind() == hir::TypeParamKind::Any
             && callback_decl.interfaces.is_empty()
             && callback_decl.attributes.c_layout.is_none()
-            && !callback_decl.attributes.interior_mutable
             && matches!(callback_decl.semantic_fields(), [function, context]
                 if function.name == "function"
                     && matches!(self.types[function.ty], hir::Type::Struct(application)
@@ -40,7 +39,7 @@ impl Lowerer {
                     && context.name == "context"
                     && matches!(self.types[context.ty], hir::Type::Ptr(pointee) if pointee == self.unit));
         if !callback_valid {
-            self.error(
+            self.error(scoop_source::DiagnosticCode::E1403,
                 callback_decl.span,
                 "core `ForeignCallback<F>` must contain `function: FunPtr<F>` and `context: Ptr<Unit>`"
                     .to_string(),
@@ -165,6 +164,7 @@ impl Lowerer {
             };
             if !common || !signature_valid {
                 self.error(
+                    scoop_source::DiagnosticCode::E1403,
                     function.span,
                     format!(
                         "intrinsic `foreign_callback_{operation}` has an invalid core signature"

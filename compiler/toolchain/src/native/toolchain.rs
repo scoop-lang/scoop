@@ -83,7 +83,10 @@ impl NativeToolchain {
                 })
                 .transpose()
                 .map_err(|err| {
-                    ToolchainError(format!("{err}; C++ required by {}", manifest.coordinate()))
+                    ToolchainError::new(
+                        err.code(),
+                        format!("{err}; C++ required by {}", manifest.coordinate()),
+                    )
                 })?,
         })
     }
@@ -118,7 +121,7 @@ impl NativeToolchain {
         {
             if config
                 .source_language(source.path(), target_facts)
-                .map_err(error)?
+                .map_err(|cause| error(scoop_source::DiagnosticCode::E2017, cause))?
                 == NativeSourceLanguage::C
             {
                 return Ok(true);
@@ -134,18 +137,24 @@ impl NativeToolchain {
     pub(super) fn command(
         &self,
         language: NativeSourceLanguage,
+        preprocessed: bool,
     ) -> Result<Command, ToolchainError> {
         match language {
             NativeSourceLanguage::C => Ok(self.windows_c.as_ref().map_or_else(
                 || self.c.driver_command(),
-                |driver| driver.command(&self.c, language),
+                |driver| driver.command(&self.c, language, preprocessed),
             )),
             NativeSourceLanguage::ObjectiveC => Ok(self.c.driver_command()),
             NativeSourceLanguage::Cxx => self
                 .cxx
                 .as_ref()
-                .map(|cxx| cxx.command(&self.c))
-                .ok_or_else(|| error("C++ translation unit requires native.cxx = true")),
+                .map(|cxx| cxx.command_for_input(&self.c, preprocessed))
+                .ok_or_else(|| {
+                    error(
+                        scoop_source::DiagnosticCode::E2017,
+                        "C++ translation unit requires native.cxx = true",
+                    )
+                }),
         }
     }
 }

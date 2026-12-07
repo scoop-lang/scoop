@@ -58,6 +58,8 @@ pub(super) fn generated_role(
     let key = graph.canonical_key::<_, GeneratedCallableKey>(id).ok()?;
     Some(match key.as_ref() {
         GeneratedCallableKey::AnnotationDescription { .. } => "annotation-description",
+        GeneratedCallableKey::FieldReader { .. } => "field-reader",
+        GeneratedCallableKey::ValueSpecialization { .. } => "value-specialization",
         GeneratedCallableKey::TestEntry { .. } => "test-entry",
         GeneratedCallableKey::Lexical { .. } => "lexical-callable",
         GeneratedCallableKey::Initialization { .. } => "initialization",

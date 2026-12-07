@@ -7,11 +7,12 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-BUILD = ROOT / "build"
-LOGS = ROOT / "logs"
+WORK = Path(os.environ.get("BENCH_WORK_DIR", str(ROOT))).expanduser().resolve()
+BUILD = WORK / "build"
+LOGS = WORK / "logs"
 JAVA_HOME = Path(
     os.environ.get(
-        "BENCH_JAVA_HOME", "/Library/Java/JavaVirtualMachines/graalvm-21.jdk/Contents/Home"
+        "BENCH_JAVA_HOME", "/Library/Java/JavaVirtualMachines/graalvm-25.jdk/Contents/Home"
     )
 )
 SCOOP = Path(os.environ.get("BENCH_SCOOP", str(Path.home() / ".scoop/bin/scoop")))

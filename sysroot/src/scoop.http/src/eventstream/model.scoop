@@ -5,30 +5,88 @@ import scoop.uuid.Uuid as Guid
 
 /** The fixed AWS EventStream wire header types, with exact integer widths. */
 public enum AwsEventStreamHeaderValue {
-    Bool(val value: Boolean),
-    Int8(val value: Byte),
-    Int16(val value: Short),
-    Int32(val value: Int),
-    Int64(val value: Long),
-    Bytes(val value: Array<Byte>),
-    Text(val value: String),
-    Timestamp(val value: Instant),
-    Uuid(val value: Guid)
+    /** Boolean event-stream header value. */
+    Bool(
+        /** Header or setting value stored by this entry. */
+        val value: Boolean
+    ),
+    /** Signed eight-bit event-stream header value. */
+    Int8(
+        /** Header or setting value stored by this entry. */
+        val value: Byte
+    ),
+    /** Signed sixteen-bit event-stream header value. */
+    Int16(
+        /** Header or setting value stored by this entry. */
+        val value: Short
+    ),
+    /** Signed thirty-two-bit event-stream header value. */
+    Int32(
+        /** Header or setting value stored by this entry. */
+        val value: Int
+    ),
+    /** Signed sixty-four-bit event-stream header value. */
+    Int64(
+        /** Header or setting value stored by this entry. */
+        val value: Long
+    ),
+    /** Byte-array event-stream header value. */
+    Bytes(
+        /** Header or setting value stored by this entry. */
+        val value: Array<Byte>
+    ),
+    /** UTF-8 event-stream header text. */
+    Text(
+        /** Header or setting value stored by this entry. */
+        val value: String
+    ),
+    /** Event-stream timestamp stored as Unix milliseconds. */
+    Timestamp(
+        /** Header or setting value stored by this entry. */
+        val value: Instant
+    ),
+    /** Sixteen-byte event-stream identifier. */
+    Uuid(
+        /** Header or setting value stored by this entry. */
+        val value: Guid
+    )
 }
 
 /** One strictly decoded, case-sensitive header name and its typed value. */
-public class AwsEventStreamHeader internal constructor(public val name: String, public val value: AwsEventStreamHeaderValue)
+public class AwsEventStreamHeader internal constructor(
+    /** Name of this event-stream header. */ public val name: String, /** Header or setting value stored by this entry. */ public val value: AwsEventStreamHeaderValue
+)
 
 /** One complete, checksum-verified message; payload interpretation belongs to the caller. */
-public class AwsEventStreamMessage internal constructor(public val headers: Array<AwsEventStreamHeader>, public val payload: Array<Byte>) {
+public class AwsEventStreamMessage internal constructor(
+    /** Header field count and byte limits used by this parser. */ public val headers: Array<
+        AwsEventStreamHeader
+    >, /** Payload bytes stored by this event-stream message. */ public val payload: Array<Byte>
+) {
+    /** Returns the first event-stream header with this name, or None when absent. */
     public fun header(name: String): AwsEventStreamHeaderValue? {
-        for (header in headers) if (header.name == name) return Some(header.value)
+        for (header in headers)
+            if (header.name == name) return Some(header.value)
         return None
     }
 }
 
-public enum AwsEventStreamErrorKind { Length, PreludeChecksum, MessageChecksum, Header, UnexpectedEof }
+/** Invalid lengths, headers, checksums, or truncated event-stream input. */
+public enum AwsEventStreamErrorKind {
+    /** Event-stream lengths are inconsistent or exceed the configured limits. */
+    Length,
+    /** Event-stream prelude checksum did not match. */
+    PreludeChecksum,
+    /** Complete event-stream message checksum did not match. */
+    MessageChecksum,
+    /** Event-stream header encoding is invalid. */
+    Header,
+    /** Input ended inside an event-stream message. */
+    UnexpectedEof
+}
 
 /** A wire error located at a byte offset within the current message. */
-public class AwsEventStreamException public constructor(public val kind: AwsEventStreamErrorKind, public val offset: Long, message: String)
-    : Exception(Some(message))
+public class AwsEventStreamException public constructor(
+    /** Framing error category. */ public val kind: AwsEventStreamErrorKind, /** Zero-based input byte offset at which framing failed. */ public val offset: Long,
+    message: String
+) : Exception(Some(message))

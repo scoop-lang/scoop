@@ -91,15 +91,13 @@ fn ordinary_struct_and_tuple_replay_typed_dependencies_and_field_order() {
         .collect();
     let bound = Bound::value(exact(&owner));
     let structure =
-        ExactValueLayoutV1::ordinary_struct(bound.identity, true, &inputs, &bound.foundation)
-            .unwrap();
+        ExactValueLayoutV1::ordinary_struct(bound.identity, &inputs, &bound.foundation).unwrap();
     assert_eq!(structure.value().storage().byte_size(), 16);
     assert_eq!(scan(&structure), &RefScan::References(vec![8]));
     let ExactRepresentationKindV1::Struct(representation) = structure.representation().kind()
     else {
         panic!("struct");
     };
-    assert!(representation.interior_mutable());
     assert_eq!(
         representation
             .fields()
@@ -150,7 +148,6 @@ fn records_reject_wrong_role_identity_kind_owner_and_missing_scan_relation() {
     assert!(matches!(
         ExactValueLayoutV1::ordinary_struct(
             bound.identity.clone(),
-            false,
             &[NominalLayoutFieldInputV1 {
                 field: &foreign,
                 value: value.value()
@@ -186,7 +183,7 @@ fn fixed_unit_identity_cannot_claim_another_representation() {
         ));
     }
     assert!(matches!(
-        ExactValueLayoutV1::ordinary_struct(bound.identity.clone(), false, &[], &bound.foundation),
+        ExactValueLayoutV1::ordinary_struct(bound.identity.clone(), &[], &bound.foundation),
         Err(ExactLayoutReplayError::IdentityKind)
     ));
     assert!(matches!(

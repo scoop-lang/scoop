@@ -14,7 +14,8 @@
 
 mod abi_carrier;
 pub use abi_carrier::{
-    AbiArrayElement, AbiCarrier, AbiCoercion, AbiCoercionError, AbiPart, PointerKind,
+    AbiArrayElement, AbiCarrier, AbiCoercion, AbiCoercionError, AbiPart, IndirectPassing,
+    PointerKind,
 };
 mod atomic;
 mod maybe_uninit;

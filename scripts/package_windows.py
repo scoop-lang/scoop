@@ -6,6 +6,7 @@ import shutil
 from pathlib import Path
 
 import package_licenses
+import release_build
 from build_llvm import VERSION
 from target_catalog import llvm_mingw_resource_triple, native_configuration, native_target_for_host
 
@@ -97,25 +98,41 @@ def stage_shared_headers(root, args):
     package_licenses.collect_mingw(root, args.mingw_ucrt, "mingw-headers", host["arch"])
 
 
-def stage_target_sdk(root, target, args):
-    prefix = mingw_prefix(args, target)
+def stage_target_sdk(root, target, args, *, prefix=None):
+    prefix = prefix or mingw_prefix(args, target)
     if prefix is None:
         return
     selected = llvm_mingw_resource_triple(native_configuration(target)["arch"])
     destination = root / "lib" / target / "toolchain"
-    for name in CONFIG_HEADERS:
-        installed = destination / "include" / name
-        installed.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(prefix / "include" / name, installed)
-    libraries = destination / selected / "lib"
-    libraries.mkdir(parents=True)
-    for path in (prefix / selected / "lib").iterdir():
-        if path.suffix in (".a", ".lib", ".o") and not path.name.startswith("libunwind"):
-            shutil.copy2(path, libraries / path.name)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    files = [Path("include") / name for name in CONFIG_HEADERS]
+    files += [
+        path.relative_to(prefix)
+        for path in sorted((prefix / selected / "lib").iterdir())
+        if path.suffix in (".a", ".lib", ".o") and not path.name.startswith("libunwind")
+    ]
     resources = Path("lib/clang") / VERSION.split(".")[0] / "lib/windows"
-    (destination / resources).mkdir(parents=True)
-    builtins = "libclang_rt.builtins-" + native_configuration(target)["arch"] + ".a"
-    shutil.copy2(prefix / resources / builtins, destination / resources / builtins)
-    package_licenses.collect_mingw(
-        root, prefix, "native-" + target, native_configuration(target)["arch"]
+    arch = native_configuration(target)["arch"]
+    files.append(resources / ("libclang_rt.builtins-" + arch + ".a"))
+    notice = Path("share/licenses") / ("native-" + target)
+    license_root = package_licenses.llvm_mingw_license_root(prefix, arch)
+    inputs = release_build.file_inputs(
+        [
+            *(prefix / file for file in files),
+            prefix / "LICENSE.TXT",
+            *package_licenses.license_files(license_root),
+            Path(__file__),
+        ]
     )
+    record = destination.parent / "toolchain-inputs.json"
+    if release_build.matches(
+        record, inputs, [root / notice / "README.md", *(destination / f for f in files)]
+    ):
+        return
+    with release_build.stage_directory(destination) as stage:
+        for relative in files:
+            (stage / relative).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(prefix / relative, stage / relative)
+    with release_build.stage_directory(root / notice) as stage:
+        package_licenses.collect_mingw(root, prefix, "native-" + target, arch, destination=stage)
+    release_build.save_inputs(record, inputs)

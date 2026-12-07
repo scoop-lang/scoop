@@ -1,14 +1,54 @@
 [
   {
-    "code": "SCOOPC_HIR_ERROR",
-    "message": "automatic encode has no ValueEncoder<(Int) -> Int> field codec; provide a primary val dependency, a conforming companion, or an explicit encode implementation",
+    "code": "GENERATOR_DIAGNOSTIC",
+    "message": "no field ValueEncoder for (Int) -> Int: provide a primary val dependency, a conforming companion, or an explicit encode implementation",
+    "notes": [
+      {
+        "code": "N0003",
+        "kind": "note",
+        "message": "reported by generator `scoop.codec`",
+        "notes": [],
+        "origin": {
+          "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+          "end": 89,
+          "kind": "source",
+          "path": "main.scoop",
+          "start": 69
+        }
+      },
+      {
+        "code": "N0003",
+        "kind": "note",
+        "message": "implementation requested here",
+        "notes": [],
+        "origin": {
+          "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+          "end": 89,
+          "kind": "source",
+          "path": "main.scoop",
+          "start": 69
+        }
+      }
+    ],
+    "origin": {
+      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
+      "end": 35,
+      "kind": "source",
+      "path": "main.scoop",
+      "start": 12
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1008",
+    "message": "object `Item.Companion` does not implement interface method `ValueEncoder<Item>.encode`",
     "notes": [],
     "origin": {
       "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
-      "end": 76,
+      "end": 129,
       "kind": "source",
       "path": "main.scoop",
-      "start": 39
+      "start": 92
     },
     "severity": "error"
   }

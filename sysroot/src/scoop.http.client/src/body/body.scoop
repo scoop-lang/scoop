@@ -24,12 +24,15 @@ public class RequestBody internal constructor(
     public val contentType: HttpMediaType?,
     private val plan: RequestBodyPlan,
     contentEncodings: List<String> = emptyList<String>(),
-    internal val trailerDeclaration: HttpTrailerDeclaration =
-        HttpTrailerDeclaration(emptyList<String>()),
+    internal val trailerDeclaration: HttpTrailerDeclaration = HttpTrailerDeclaration(
+        emptyList<String>()
+    ),
     internal val entityDigests: Array<ClientEntityDigest> = []
 ) {
     /**
      * The declared outgoing representation length, or None when unknown.
+     *
+     * @throws IllegalArgumentException If a supplied length is negative.
      */
     public val contentLength: Long? = checkedBodyLength(contentLength)
     /**
@@ -70,6 +73,10 @@ public class RequestBody internal constructor(
     /**
      * Writes the body to a borrowed sink and verifies declared length; bodies declaring trailers
      * require writeWithTrailersTo.
+     *
+     * @throws IllegalArgumentException If the body declares trailers; use writeWithTrailersTo to send
+     *   them.
+     * @throws Throwable If the job has been cancelled; its saved cancellation reason is rethrown.
      */
     public suspend fun writeTo(destination: AsyncByteSink, bufferSize: Long = 8192L): Long {
         ensureActive()
@@ -83,6 +90,9 @@ public class RequestBody internal constructor(
     /**
      * Writes and length-checks the body, then returns transferred bytes and validated declared
      * trailers.
+     *
+     * @throws IllegalArgumentException If request body buffer size is not positive.
+     * @throws Throwable If the job has been cancelled; its saved cancellation reason is rethrown.
      */
     public suspend fun writeWithTrailersTo(
         destination: AsyncByteSink,
@@ -109,8 +119,11 @@ public class RequestBody internal constructor(
         /**
          * A replayable zero-byte body without a media type.
          */
-        public val Empty: RequestBody =
-            RequestBody(Some(0L), None, RequestBytes(Array<Byte>(0L) { _ -> 0.toByte() }))
+        public val Empty: RequestBody = RequestBody(
+            Some(0L),
+            None,
+            RequestBytes(Array<Byte>(0L) { _ -> 0.toByte() })
+        )
 
         /**
          * Copies bytes into a replayable body with known length.
@@ -137,7 +150,7 @@ public class RequestBody internal constructor(
 
         /** Encodes JSON using the value companion, retaining the explicit UTF-8 byte limit. */
         public fun <T> fromJson(value: T, maxBytes: Long): RequestBody
-        where T.Companion: ValueEncoder<T> = fromJson(value, T.Companion, maxBytes)
+            where T.Companion : ValueEncoder<T> = fromJson(value, T.Companion, maxBytes)
 
         /**
          * Encodes form parameters as application/x-www-form-urlencoded.
@@ -151,18 +164,16 @@ public class RequestBody internal constructor(
             source: AsyncByteSource,
             contentLength: Long? = None,
             contentType: HttpMediaType? = None
-        ): RequestBody =
-            RequestBody(
-                contentLength,
-                contentType,
-                RequestBodyOnce(
-                    suspend {
-                        destination, bufferSize ->
-                        source.copyTo(destination, bufferSize)
-                        emptyList<HttpField>()
-                    }
-                )
+        ): RequestBody = RequestBody(
+            contentLength,
+            contentType,
+            RequestBodyOnce(
+                suspend { destination, bufferSize ->
+                    source.copyTo(destination, bufferSize)
+                    emptyList<HttpField>()
+                }
             )
+        )
 
         /**
          * Creates and closes a fresh owned source for each body attempt, enabling replay.
@@ -171,24 +182,22 @@ public class RequestBody internal constructor(
             contentLength: Long? = None,
             contentType: HttpMediaType? = None,
             factory: suspend () -> T
-        ): RequestBody where T: AsyncByteSource, T: AsyncCloseable =
-            RequestBody(
-                contentLength,
-                contentType,
-                RequestBodyFactory(
-                    suspend {
-                        suspend {
-                            destination, bufferSize ->
-                            factory().useAsync suspend {
-                                source ->
+        ): RequestBody where T : AsyncByteSource, T : AsyncCloseable = RequestBody(
+            contentLength,
+            contentType,
+            RequestBodyFactory(
+                suspend {
+                    suspend { destination, bufferSize ->
+                        factory()
+                            .useAsync suspend { source ->
                                 source.copyTo(destination, bufferSize);
                                 Unit
                             }
-                            emptyList<HttpField>()
-                        }
+                        emptyList<HttpField>()
                     }
-                )
+                }
             )
+        )
 
         /**
          * Reopens the path for each attempt; it does not snapshot changing file contents.
@@ -197,12 +206,11 @@ public class RequestBody internal constructor(
             path: Path,
             contentLength: Long? = None,
             contentType: HttpMediaType? = None
-        ): RequestBody =
-            fromSourceFactory(
-                contentLength,
-                contentType,
-                suspend { currentEventLoop().openFile(path) }
-            )
+        ): RequestBody = fromSourceFactory(
+            contentLength,
+            contentType,
+            suspend { currentEventLoop().openFile(path) }
+        )
 
         /**
          * Creates a one-shot producer that writes to a borrowed sink.
@@ -211,18 +219,16 @@ public class RequestBody internal constructor(
             contentLength: Long? = None,
             contentType: HttpMediaType? = None,
             producer: suspend (AsyncByteSink) -> Unit
-        ): RequestBody =
-            RequestBody(
-                contentLength,
-                contentType,
-                RequestBodyOnce(
-                    suspend {
-                        destination, _ ->
-                        producer(destination)
-                        emptyList<HttpField>()
-                    }
-                )
+        ): RequestBody = RequestBody(
+            contentLength,
+            contentType,
+            RequestBodyOnce(
+                suspend { destination, _ ->
+                    producer(destination)
+                    emptyList<HttpField>()
+                }
             )
+        )
 
         /**
          * Creates a fresh producer for each attempt, enabling replay.
@@ -231,21 +237,19 @@ public class RequestBody internal constructor(
             contentLength: Long? = None,
             contentType: HttpMediaType? = None,
             factory: suspend () -> suspend (AsyncByteSink) -> Unit
-        ): RequestBody =
-            RequestBody(
-                contentLength,
-                contentType,
-                RequestBodyFactory(
-                    suspend {
-                        val producer = factory();
-                        suspend {
-                            destination, _ ->
-                            producer(destination);
-                            emptyList<HttpField>()
-                        }
+        ): RequestBody = RequestBody(
+            contentLength,
+            contentType,
+            RequestBodyFactory(
+                suspend {
+                    val producer = factory();
+                    suspend { destination, _ ->
+                        producer(destination);
+                        emptyList<HttpField>()
                     }
-                )
+                }
             )
+        )
 
         /**
          * Creates a one-shot producer returning trailers from the declared name set.
@@ -255,13 +259,12 @@ public class RequestBody internal constructor(
             contentLength: Long? = None,
             contentType: HttpMediaType? = None,
             producer: suspend (AsyncByteSink) -> List<HttpField>
-        ): RequestBody =
-            RequestBody(
-                contentLength,
-                contentType,
-                RequestBodyOnce(suspend { destination, _ -> producer(destination) }),
-                trailerDeclaration = HttpTrailerDeclaration(trailerNames)
-            )
+        ): RequestBody = RequestBody(
+            contentLength,
+            contentType,
+            RequestBodyOnce(suspend { destination, _ -> producer(destination) }),
+            trailerDeclaration = HttpTrailerDeclaration(trailerNames)
+        )
 
         /**
          * Creates a fresh trailer-producing callback for each attempt, enabling replay.
@@ -271,18 +274,17 @@ public class RequestBody internal constructor(
             contentLength: Long? = None,
             contentType: HttpMediaType? = None,
             factory: suspend () -> suspend (AsyncByteSink) -> List<HttpField>
-        ): RequestBody =
-            RequestBody(
-                contentLength,
-                contentType,
-                RequestBodyFactory(
-                    suspend {
-                        val producer = factory();
-                        suspend { destination, _ -> producer(destination) }
-                    }
-                ),
-                trailerDeclaration = HttpTrailerDeclaration(trailerNames)
-            )
+        ): RequestBody = RequestBody(
+            contentLength,
+            contentType,
+            RequestBodyFactory(
+                suspend {
+                    val producer = factory();
+                    suspend { destination, _ -> producer(destination) }
+                }
+            ),
+            trailerDeclaration = HttpTrailerDeclaration(trailerNames)
+        )
     }
 }
 

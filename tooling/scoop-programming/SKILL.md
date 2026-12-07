@@ -58,7 +58,7 @@ scoop example start/cone --format json
 | 值、Option、模式匹配、闭包、公开 API | `language/overview`、`language/option`、`language/enum`、`language/lambdas`、`language/visibility` |
 | Unicode 文本与集合                   | `text/strings`、`collections/list`、`collections/map`                                              |
 | 文件、进程、环境与 JSON              | `io/files`、`io/resources`、`io/processes`、`io/environment`、`json/typed`                         |
-| 计算与展示、终端与界面状态          | `apps/file-report`、`terminal/output`、`ui/state`                                                 |
+| 计算与展示、终端与界面状态           | `apps/file-report`、`terminal/output`、`ui/state`                                                  |
 | 异步任务、HTTP 与命令行参数          | `async/tasks`、`http/get`、`cli/options`                                                           |
 | Cone 测试与异常断言                  | `test/assertions`                                                                                  |
 
@@ -70,7 +70,8 @@ scoop example start/cone --format json
 
 需要当前位置的类型、成员或调用签名时，检查所选工具链的 `scoop-lsp query --help`，按[语言服务查询](references/projects-and-tools.md#语言服务查询)使用 hover、completion、signature 等入口。它按当前 Cone 和依赖回答；按名字发现尚未使用的库 API 用 `scoop api search`，读取完整重载用 `scoop api show`；文档没有记录的行为继续核对源码和测试。
 
-新建多文件项目优先使用 `scoop new my-app --group example.app`，目标目录必须尚不存在；默认带测试。小型独立程序可以使用单文件模式。具体依赖、package、源码选择、测试和工具选项见[项目与命令](references/projects-and-tools.md)。特别注意：
+新建多文件项目优先使用 `scoop new my-app --group example.app`，目标目录须尚不存在，默认带测试。iPhone 或 iPad 应用在 macOS 上用 `scoop ios new my-app --group example.app`，随后打开 `my-app/ios/App.xcodeproj`。小型独立程序可以使用单文件模式。[项目与命令](references/projects-and-tools.md)
+
 - 传项目目录或 `Cone.toml` 才会编译整个 Cone；传 `src/main.scoop` 会选择单文件模式。
 - 依赖声明和 import 分别负责可用库与可用名称；单文件 `//! dep:` 注释在 manifest 模式中不起作用。
 - 复用系统库的现有能力；按业务需要处理缺失值、错误、取消和资源关闭。
@@ -88,6 +89,8 @@ scoop run . --release -- Ada
 ```
 
 上例最后的 `Ada` 是程序参数，按实际程序修改。单文件用 `scoop fmt main.scoop`、`scoop check main.scoop --release`、`scoop run main.scoop --release`；library 用 `scoop build . --release` 和所属 Cone 测试验证。`scoop check` 完成前端检查，不证明后端、native 链接或运行成功；`--tests` 也不验证生产 main。
+
+ARM64 Linux 上的 `scoop build . --release` 默认生成 glibc 程序。准备 musl 目标的基础库后，用 `scoop build . --release --target aarch64-unknown-linux-musl` 构建静态可执行文件，追加 `--link-mode dynamic` 可生成使用 musl loader 的动态程序。带 C++ 原生依赖的应用选择 GNU 目标。
 
 普通行为测试使用 `scoop.test`，从 `test/assertions` 取得准确的容器、注解和断言写法。根据需求准备输入和期望，覆盖本次实际涉及的零值/空值/缺失/失败差别，以及资源收尾或副作用；不要只把实现当前的输出抄成期望。精确比较使用 assertEquals 等能保留期望与实际值的断言。性能测量使用 release 构建，普通功能验证保持 GC stress 关闭。
 

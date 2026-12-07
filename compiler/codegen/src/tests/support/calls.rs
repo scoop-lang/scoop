@@ -112,7 +112,7 @@ fn call_values(
         .map(|(argument, value)| match argument {
             scoop_lir::AbiArgument::ElidedZst(_) => scoop_lir::AbiCallArgument::ElidedZst(value),
             scoop_lir::AbiArgument::Direct(_) => scoop_lir::AbiCallArgument::Direct(value),
-            scoop_lir::AbiArgument::Indirect(_) => {
+            scoop_lir::AbiArgument::Indirect(..) => {
                 panic!("indirect test call arguments require exact local storage")
             }
         })

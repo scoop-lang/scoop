@@ -32,6 +32,7 @@ impl Parser {
     ) -> Result<PropertyDecl, Diagnostic> {
         if let Some(span) = prefix.modifiers.tailrec_span {
             return Err(Diagnostic::at(
+                scoop_source::DiagnosticCode::E0305,
                 span,
                 "`tailrec` is only allowed on functions",
             ));
@@ -43,6 +44,7 @@ impl Parser {
             .or(prefix.modifiers.infix.map(|modifier| modifier.span))
         {
             return Err(Diagnostic::at(
+                scoop_source::DiagnosticCode::E0305,
                 span,
                 "properties cannot be `suspend`, `operator`, or `infix`",
             ));
@@ -99,12 +101,14 @@ impl Parser {
             && context != PropertyContext::TopLevel
         {
             return Err(Diagnostic::at(
+                scoop_source::DiagnosticCode::E0307,
                 receiver.span,
                 "extension properties may only be declared at top level",
             ));
         }
         if receiver_ty.is_none() && !type_params.is_empty() {
             return Err(Diagnostic::at(
+                scoop_source::DiagnosticCode::E0305,
                 type_params[0].span,
                 "only extension properties may declare type parameters",
             ));
@@ -177,6 +181,7 @@ impl Parser {
                 .or_else(|| accessors.getter.as_ref().map(|getter| getter.span.end));
             if modifier == MethodModifier::Abstract && accessor_end.is_some() {
                 return Err(Diagnostic::at(
+                    scoop_source::DiagnosticCode::E0309,
                     accessor_end
                         .map(|end| Span::new(end, end))
                         .expect("checked above"),
@@ -210,6 +215,7 @@ impl Parser {
             )
         {
             return Err(Diagnostic::at(
+                scoop_source::DiagnosticCode::E1515,
                 prefix.modifiers.context_parameters[0].span,
                 "contextual properties cannot have backing storage, an initializer or a delegate",
             ));
@@ -223,6 +229,7 @@ impl Parser {
             .min()
             .unwrap_or(keyword.span.start);
         Ok(PropertyDecl {
+            inline_hint: prefix.modifiers.inline_span.is_some(),
             context_parameters: prefix.modifiers.context_parameters,
             annotations,
             visibility,
@@ -243,7 +250,7 @@ impl Parser {
         let mut accessors = AccessorSyntax::default();
         loop {
             let checkpoint = self.checkpoint();
-            let (annotations, visibility) = self.parse_accessor_prefix()?;
+            let (annotations, visibility, inline_hint) = self.parse_accessor_prefix()?;
             let token = self.peek().clone();
             let TokenKind::Ident(name) = &token.kind else {
                 self.restore(checkpoint);
@@ -252,21 +259,30 @@ impl Parser {
             match name.as_str() {
                 "get" => {
                     if accessors.getter.is_some() {
-                        return Err(Diagnostic::at(token.span, "duplicate property getter"));
+                        return Err(Diagnostic::at(
+                            scoop_source::DiagnosticCode::E1513,
+                            token.span,
+                            "duplicate property getter",
+                        ));
                     }
                     if !matches!(visibility, VisibilitySyntax::Omitted) {
                         return Err(Diagnostic::at(
+                            scoop_source::DiagnosticCode::E1512,
                             token.span,
                             "a getter cannot declare visibility separately from its property",
                         ));
                     }
-                    let getter = self.parse_getter(annotations)?;
+                    let getter = self.parse_getter(annotations, inline_hint)?;
                     self.attach_documentation(checkpoint.position, getter.span);
                     accessors.getter = Some(getter);
                 }
                 "set" => {
                     if accessors.setter.is_some() {
-                        return Err(Diagnostic::at(token.span, "duplicate property setter"));
+                        return Err(Diagnostic::at(
+                            scoop_source::DiagnosticCode::E1513,
+                            token.span,
+                            "duplicate property setter",
+                        ));
                     }
                     let visibility = match visibility {
                         VisibilitySyntax::Explicit { visibility, span } => {
@@ -274,7 +290,7 @@ impl Parser {
                         }
                         VisibilitySyntax::Omitted => SetterVisibilitySyntax::Inherited,
                     };
-                    let setter = self.parse_setter(annotations, visibility)?;
+                    let setter = self.parse_setter(annotations, visibility, inline_hint)?;
                     self.attach_documentation(checkpoint.position, setter.span);
                     accessors.setter = Some(setter);
                 }
@@ -287,7 +303,11 @@ impl Parser {
         Ok(accessors)
     }
 
-    fn parse_getter(&mut self, annotations: Vec<Annotation>) -> Result<GetterDecl, Diagnostic> {
+    fn parse_getter(
+        &mut self,
+        annotations: Vec<Annotation>,
+        inline_hint: bool,
+    ) -> Result<GetterDecl, Diagnostic> {
         let keyword = self.bump();
         self.expect("`(` after `get`", |kind| matches!(kind, TokenKind::LParen))?;
         let close = self.expect("`)` after `get(`", |kind| matches!(kind, TokenKind::RParen))?;
@@ -297,6 +317,7 @@ impl Parser {
             .first()
             .map_or(keyword.span.start, |annotation| annotation.span.start);
         Ok(GetterDecl {
+            inline_hint,
             annotations,
             body,
             span: Span::new(start, end),
@@ -307,6 +328,7 @@ impl Parser {
         &mut self,
         annotations: Vec<Annotation>,
         visibility: SetterVisibilitySyntax,
+        inline_hint: bool,
     ) -> Result<SetterDecl, Diagnostic> {
         let keyword = self.bump();
         let open = self.expect("`(` after `set`", |kind| matches!(kind, TokenKind::LParen))?;
@@ -337,6 +359,7 @@ impl Parser {
             .min()
             .unwrap_or(keyword.span.start);
         Ok(SetterDecl {
+            inline_hint,
             annotations,
             visibility,
             parameter,

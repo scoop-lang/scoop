@@ -16,6 +16,17 @@ mod plan;
 mod read;
 mod stub;
 
+fn platform(
+    profile: &ValidatedFinalLinkProfile,
+) -> Result<scoop_target_data::ApplePlatform, LinkError> {
+    profile.startup_toolchain().apple_platform().ok_or_else(|| {
+        error(
+            scoop_source::DiagnosticCode::ICE2201,
+            "Mach-O input requires an Apple deployment platform",
+        )
+    })
+}
+
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) struct NativeDynamicProviderId(Digest256);
 impl std::fmt::Display for NativeDynamicProviderId {
@@ -51,16 +62,41 @@ pub(crate) enum DynamicExport {
     },
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum LoadKind {
+    Normal,
+    Weak,
+    Reexport,
+    Previous { current_version: u32 },
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum LoadTarget {
+    Provider(NativeDynamicProviderId),
+    AbsentWeak,
+}
+
+impl LoadTarget {
+    fn provider(self) -> Option<NativeDynamicProviderId> {
+        match self {
+            Self::Provider(id) => Some(id),
+            Self::AbsentWeak => None,
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct LoadDependency {
     pub name: String,
-    pub reexport: bool,
+    pub kind: LoadKind,
     pub compatibility_version: u32,
 }
 
 pub(crate) struct DynamicProvider {
     pub id: NativeDynamicProviderId,
     pub input: NativeInputId,
+    pub directive_only: bool,
+    pub declared_install_name: String,
     pub install_name: String,
     pub current_version: u32,
     pub compatibility_version: u32,
@@ -79,11 +115,11 @@ pub(crate) struct DynamicBinding {
     pub storage: ExportStorage,
 }
 
-#[derive(Default)]
 pub(crate) struct DynamicInputs {
+    system: NativeDynamicProviderId,
     pub providers: BTreeMap<NativeDynamicProviderId, Arc<DynamicProvider>>,
     pub roots: BTreeSet<NativeDynamicProviderId>,
-    pub edges: BTreeMap<(NativeDynamicProviderId, usize), NativeDynamicProviderId>,
+    pub edges: BTreeMap<(NativeDynamicProviderId, usize), LoadTarget>,
     pub rpaths: BTreeSet<String>,
     pub stubs: BTreeMap<NativeDynamicProviderId, Vec<u8>>,
 }
@@ -117,7 +153,7 @@ impl DynamicProvider {
                     profile,
                 },
             )
-            .map_err(error)?,
+            .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2201, cause))?,
         ))
     }
 }

@@ -81,10 +81,13 @@ pub(super) struct BuildArgs {
     /// Compile the root test artifact; requires --emit-slib.
     #[arg(long, requires = "emit_slib")]
     pub tests: bool,
+    /// Save compiler observations, including generated source, to --dump-dir.
     #[arg(long, requires = "dump_dir")]
     pub emit: Option<Emit>,
+    /// Observation output directory, grouped by Cone identity.
     #[arg(long, requires = "emit")]
     pub dump_dir: Option<PathBuf>,
+    /// Observe the root Cone or all source Cones.
     #[arg(long, requires = "emit")]
     pub dump_scope: Option<DumpScope>,
 }
@@ -104,7 +107,7 @@ pub(super) struct TestArgs {
     /// Build and link without running the test executable.
     #[arg(long, conflicts_with = "list")]
     pub no_run: bool,
-    /// List compiled test containers and cases without running them.
+    /// List matching tests, including ignored cases and their reasons.
     #[arg(long)]
     pub list: bool,
     /// Match a substring of the complete test name, including its container.

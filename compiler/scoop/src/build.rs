@@ -63,14 +63,14 @@ fn prepare(
     let graph = request.graph;
     if request.require_executable && graph.root_kind() == RequestedConeKind::Library {
         return Err(BuildFailure::tool(
-            "SCOOP_RUN_LIBRARY",
+            scoop_source::DiagnosticCode::E2001,
             BuildFailurePhase::Request,
             "run requires an executable Cone; the root is a library",
         ));
     }
     if request.require_executable && graph.root_kind() == RequestedConeKind::NativeApp {
         return Err(BuildFailure::tool(
-            "SCOOP_RUN_NATIVE_APP",
+            scoop_source::DiagnosticCode::E2001,
             BuildFailurePhase::Request,
             "native-app requires a native host; run accepts executable Cones",
         ));
@@ -101,12 +101,18 @@ fn prepare(
                 .as_ref()
                 .is_some_and(ProfileUseBuildOutput::used)
         {
-            return Err(BuildFailure::tool("SCOOP_PROFILE_UNUSED", BuildFailurePhase::ChildOutput,
+            return Err(BuildFailure::tool(scoop_source::DiagnosticCode::E2001, BuildFailurePhase::ChildOutput,
                 "profile feedback was not consumed by any optimization; train the current program again")
                 .with_context(graph.warnings(), &sources));
         }
         let finish = || -> BuildResult<_> {
             if request.emit_slib || matches!(graph, crate::BuildGraphOutcome::Library { .. }) {
+                let native_outputs = scoop_toolchain::native_output::publish_native_outputs(
+                    graph.swift_products(),
+                    &output.path().with_extension("native"),
+                    &cache,
+                )
+                .map_err(output_error)?;
                 output
                     .publish(
                         graph.root().artifact_locator(),
@@ -140,8 +146,11 @@ fn prepare(
                         )
                         .map_err(output_error)?;
                 }
-                return Ok(None);
+                return Ok((None, native_outputs));
             }
+            let native_outputs =
+                scoop_toolchain::swift::SwiftProduct::outputs(graph.swift_products())
+                    .map_err(output_error)?;
             let linked = executable::get(executable::Request {
                 graph: &graph,
                 runtime: &request.runtime,
@@ -154,6 +163,7 @@ fn prepare(
                 enable_gc_stress: request.enable_gc_stress,
                 enable_startup_stats: request.enable_startup_stats,
                 output: output.path(),
+                native_outputs: &native_outputs,
             })?;
             if let Some(file) = &linked.debug_file {
                 OutputLocation::new(&file.kind.output_path(output.path()))
@@ -172,20 +182,31 @@ fn prepare(
                     .publish(library, Some(&linked.result_key))
                     .map_err(output_error)?;
             }
+            let deployed = scoop_toolchain::native_output::deploy_native_resources(
+                &linked.native_outputs,
+                output.path(),
+                &cache,
+            )
+            .map_err(output_error)?;
             output
                 .publish(&linked.path, Some(&linked.result_key))
                 .map_err(output_error)?;
-            Ok(Some((
-                linked.runtime_index,
-                linked.fingerprint,
-                linked.path,
-            )))
+            let executable = if deployed.is_empty() {
+                linked.path
+            } else {
+                output.path().to_owned()
+            };
+            Ok((
+                Some((linked.runtime_index, linked.fingerprint, executable)),
+                deployed,
+            ))
         };
-        let executable =
+        let (executable, native_outputs) =
             finish().map_err(|error| error.with_context(graph.warnings(), &sources))?;
         let build = BuiltArtifacts {
             invocation: request.invocation,
             output: output.path().to_owned(),
+            native_outputs,
             profile: request.profile,
             graph,
             sources,
@@ -227,12 +248,12 @@ fn runtime_input(
     enable_startup_stats: bool,
     enable_profiling: bool,
 ) -> BuildResult<(RuntimeObjectSet, PathBuf, Vec<PathBuf>)> {
-    let failure = |error| {
-        BuildFailure::tool(
-            "SCOOP_RUNTIME_BUILD",
-            BuildFailurePhase::RuntimeBuild,
-            error,
-        )
+    let failure =
+        |code, message: String| BuildFailure::tool(code, BuildFailurePhase::RuntimeBuild, message);
+    let link_failure = |error| {
+        let mut failure = BuildFailure::link(error);
+        failure.phase = BuildFailurePhase::RuntimeBuild;
+        failure
     };
     match input {
         RuntimeInput::ObjectIndex(index) => {
@@ -241,37 +262,38 @@ fn runtime_input(
                 target.lir_target(),
                 target.c_bridge_toolchain().profile(),
             )
-            .map_err(|error| failure(error.to_string()).at_host(index))?;
+            .map_err(|error| link_failure(error).at_host(index))?;
             objects
                 .require_gc_stress(enable_gc_stress)
-                .map_err(|error| failure(error.to_string()))?;
+                .map_err(link_failure)?;
             objects
                 .require_startup_stats(enable_startup_stats)
-                .map_err(|error| failure(error.to_string()))?;
+                .map_err(link_failure)?;
             objects
                 .require_profiling(enable_profiling)
-                .map_err(|error| failure(error.to_string()))?;
+                .map_err(link_failure)?;
             let mut paths = objects.input_paths().to_vec();
             paths.push(index.clone());
             Ok((objects, index.clone(), paths))
         }
         RuntimeInput::SourceRoot(root) => {
-            let unwind =
-                if target.c_bridge_toolchain().target_os() == scoop_target_data::TargetOs::Darwin {
-                    final_link.unwind_prefix.clone()
-                } else {
-                    Some(
-                        scoop_toolchain::selected_unwind_prefix(
-                            target.lir_target(),
-                            final_link.sysroot.as_deref(),
-                            final_link.unwind_prefix.as_deref(),
-                        )
-                        .map_err(|error| failure(error.to_string()))?,
+            let unwind = if target.backend().contract().unwind_provider
+                == scoop_lir::UnwindProviderV1::DarwinLibSystem
+            {
+                final_link.unwind_prefix.clone()
+            } else {
+                Some(
+                    scoop_toolchain::selected_unwind_prefix(
+                        target.lir_target(),
+                        final_link.sysroot.as_deref(),
+                        final_link.unwind_prefix.as_deref(),
                     )
-                };
+                    .map_err(|error| failure(error.code(), error.to_string()))?,
+                )
+            };
             let profile_runtime = if enable_profiling {
                 let sysroot = scoop_toolchain::configured_sysroot_root(final_link.sysroot.clone())
-                    .map_err(|e| failure(e.to_string()))?;
+                    .map_err(|e| failure(e.code(), e.to_string()))?;
                 Some(scoop_toolchain::profiling_runtime_archive(
                     &sysroot,
                     target.lir_target(),
@@ -290,7 +312,7 @@ fn runtime_input(
                 profile_runtime: profile_runtime.as_deref(),
                 unwind_prefix: unwind.as_deref(),
             })
-            .map_err(|error| failure(error.to_string()))?;
+            .map_err(|error| failure(error.code(), error.to_string()))?;
             let index = runtime.index().to_owned();
             let paths = runtime.input_paths().to_vec();
             Ok((runtime.into_objects(), index, paths))
@@ -330,7 +352,7 @@ fn output_path(
     } else {
         let manifest = graph.source_input(graph.root_identity()).ok_or_else(|| {
             BuildFailure::tool(
-                "SCOOP_OUTPUT_LAYOUT",
+                scoop_source::DiagnosticCode::ICE2201,
                 BuildFailurePhase::Publication,
                 "manifest root has no captured manifest",
             )
@@ -340,7 +362,7 @@ fn output_path(
             .parent()
             .ok_or_else(|| {
                 BuildFailure::tool(
-                    "SCOOP_OUTPUT_LAYOUT",
+                    scoop_source::DiagnosticCode::ICE2201,
                     BuildFailurePhase::Publication,
                     "manifest has no parent directory",
                 )
@@ -349,19 +371,19 @@ fn output_path(
         let name = manifest.coordinate().name().to_owned();
         (root, name)
     };
-    let target_os = scoop_target_data::definition(target.id())
+    let final_link = scoop_target_data::definition(target.id())
         .filter(|definition| definition.selection.target() == target.lir_target())
         .expect("resolved build target")
-        .os;
+        .final_link;
     if emit_slib || graph.root_kind() == RequestedConeKind::Library {
         name.push_str(".slib");
     } else if graph.root_kind() == RequestedConeKind::NativeApp {
-        name = match target_os {
-            scoop_target_data::TargetOs::Darwin => format!("lib{name}.dylib"),
-            scoop_target_data::TargetOs::Linux => format!("lib{name}.so"),
-            scoop_target_data::TargetOs::Windows => format!("{name}.dll"),
+        name = match target.lir_target().native_object_format() {
+            scoop_lir::NativeObjectFormat::MachO64 => format!("lib{name}.dylib"),
+            scoop_lir::NativeObjectFormat::Elf64 => format!("lib{name}.so"),
+            scoop_lir::NativeObjectFormat::Coff64 => format!("{name}.dll"),
         };
-    } else if target_os == scoop_target_data::TargetOs::Windows {
+    } else if final_link.is_windows() {
         name.push_str(".exe");
     }
     let mut directory = target_dir
@@ -399,5 +421,9 @@ fn sanitized_stem(path: &Path) -> String {
 }
 
 fn output_error(error: impl std::fmt::Display) -> Box<BuildFailure> {
-    BuildFailure::tool("SCOOP_OUTPUT_WRITE", BuildFailurePhase::Publication, error)
+    BuildFailure::tool(
+        scoop_source::DiagnosticCode::E2201,
+        BuildFailurePhase::Publication,
+        error,
+    )
 }

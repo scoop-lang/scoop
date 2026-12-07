@@ -1,0 +1,22 @@
+package dev.performance.json
+
+import scoop.json.Json
+import scoop.json.JsonValue
+
+fun main() {
+    val text = """[{"n":7,"s":"first","a":[1,true,null]},{"n":19,"s":"second","a":[2,false,null]}]"""
+    var total = 0L
+    var round = 0
+    while (round < 5000) {
+        val root = Json.decodeFromString(text, JsonValue.Companion)
+        var i = 0L
+        while (i < root.size) {
+            val row = root[i]
+            val weight = if (row["s"]!!.asString() == "first") 5L else 6L
+            total += row["n"]!!.asLong() + weight + row["a"]!!.size
+            i += 1L
+        }
+        round += 1
+    }
+    println(total)
+}

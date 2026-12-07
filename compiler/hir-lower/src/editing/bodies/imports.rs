@@ -1,5 +1,5 @@
 use super::*;
-use crate::imports::ImportLookupLayer;
+use crate::imports::{ImportLookupLayer, ImportSyntaxOrigin, ImportedTargetBinding};
 
 mod operators;
 
@@ -99,26 +99,26 @@ impl Lowerer {
                         .get(&name.text)
                         .into_iter()
                         .flat_map(|targets| targets.iter())
-                        .filter_map(|target| target.direct_binding())
-                        .map(|binding| hir::EditingImportSource::Dependency {
-                            import: Some(hir::SemanticSourceLocation {
-                                source: import.origin.source.clone(),
-                                span: import.origin.span,
-                            }),
-                            target: binding.target(),
-                            routes: binding
-                                .sources()
-                                .map(|source| source.route().clone())
-                                .collect(),
-                        })
+                        .map(|binding| star_import_source(&import.origin, binding))
                 })
                 .collect(),
-            ImportLookupLayer::CurrentPackage(_) => file
+            ImportLookupLayer::CurrentPackage(package) => file
                 .current_package_dependencies
                 .get(&name.text)
                 .into_iter()
                 .flatten()
-                .map(Self::editing_dependency_import)
+                .map(|binding| Self::editing_dependency_import(binding, None))
+                .chain(
+                    self.imports
+                        .visible_public_imports(self, Some(package), &name.text)
+                        .map(|import| {
+                            let origin = hir::SemanticSourceLocation {
+                                source: self.visibility_file(import.file),
+                                span: import.span,
+                            };
+                            Self::editing_dependency_import(&import.binding, Some(origin))
+                        }),
+                )
                 .collect(),
             ImportLookupLayer::CorePrelude | ImportLookupLayer::QualifiedPackage => Vec::new(),
         }
@@ -126,14 +126,29 @@ impl Lowerer {
 
     pub(crate) fn editing_dependency_import(
         binding: &hir::DirectImportedTargetBinding,
+        import: Option<hir::SemanticSourceLocation>,
     ) -> hir::EditingImportSource {
         hir::EditingImportSource::Dependency {
-            import: None,
+            import,
             target: binding.target(),
             routes: binding
                 .sources()
                 .map(|source| source.route().clone())
                 .collect(),
         }
+    }
+}
+
+fn star_import_source(
+    origin: &ImportSyntaxOrigin,
+    binding: &ImportedTargetBinding,
+) -> hir::EditingImportSource {
+    let source = hir::SemanticSourceLocation {
+        source: origin.source.clone(),
+        span: origin.span,
+    };
+    match binding.direct_binding() {
+        Some(binding) => Lowerer::editing_dependency_import(binding, Some(source)),
+        None => hir::EditingImportSource::Declaration(source),
     }
 }

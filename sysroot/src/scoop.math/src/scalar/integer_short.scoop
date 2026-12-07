@@ -6,27 +6,44 @@ public fun min(a: Short, b: Short): Short = if (a <= b) a else b
 /** Returns the larger value. */
 public fun max(a: Short, b: Short): Short = if (a >= b) a else b
 
-/** Clamps to inclusive bounds; reversed bounds throw IllegalArgumentException. */
+/**
+ * Clamps to inclusive bounds; reversed bounds throw IllegalArgumentException.
+ *
+ * @throws IllegalArgumentException Clamps to inclusive bounds; reversed bounds throw
+ *   IllegalArgumentException.
+ */
 public fun clamp(value: Short, min: Short, max: Short): Short {
     if (min > max) throw IllegalArgumentException(Some("reversed math bounds"))
     return if (value < min) min else if (value > max) max else value
 }
 
-/** Computes the exact result, throwing ArithmeticException on overflow. */
+/**
+ * Computes the exact result, throwing ArithmeticException on overflow.
+ *
+ * @throws ArithmeticException Computes the exact result, throwing ArithmeticException on overflow.
+ */
 public fun addExact(a: Short, b: Short): Short {
     val result = a + b
     if (((a xor result) and (b xor result)) < 0) mathOverflow()
     return result
 }
 
-/** Computes the exact result, throwing ArithmeticException on overflow. */
+/**
+ * Computes the exact result, throwing ArithmeticException on overflow.
+ *
+ * @throws ArithmeticException Computes the exact result, throwing ArithmeticException on overflow.
+ */
 public fun subtractExact(a: Short, b: Short): Short {
     val result = a - b
     if (((a xor b) and (a xor result)) < 0) mathOverflow()
     return result
 }
 
-/** Multiplies exactly, throwing ArithmeticException on overflow. */
+/**
+ * Multiplies exactly, throwing ArithmeticException on overflow.
+ *
+ * @throws ArithmeticException Multiplies exactly, throwing ArithmeticException on overflow.
+ */
 public fun multiplyExact(a: Short, b: Short): Short {
     if (b == 0) return 0
     if ((a == Short.MIN_VALUE && b == -1) || (b == Short.MIN_VALUE && a == -1)) mathOverflow()
@@ -41,7 +58,12 @@ public fun incrementExact(value: Short): Short = addExact(value, 1)
 /** Subtracts one with overflow checking. */
 public fun decrementExact(value: Short): Short = subtractExact(value, 1)
 
-/** Raises to a nonnegative power with overflow checking; zero to zero is one. */
+/**
+ * Raises to a nonnegative power with overflow checking; zero to zero is one.
+ *
+ * @throws ArithmeticException If the calculated value or required size is outside the supported
+ *   numeric range.
+ */
 public fun powExact(value: Short, exponent: Long): Short {
     if (exponent < 0L) throw ArithmeticException()
     var result: Short = 1

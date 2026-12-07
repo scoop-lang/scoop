@@ -316,7 +316,7 @@ fn exact_dependency_extension_result_does_not_select_a_lower_scope() {
             errors[0].message,
             "body of `consumer` must be of type Int, found (Int, Int)"
         );
-        assert_eq!(errors[0].span, Some(sp()));
+        assert_eq!(errors[0].span(), Some(sp()));
     });
 }
 
@@ -452,7 +452,7 @@ fn extension_provider(
 fn inspect_extensions<R>(
     providers: Vec<DependencyExtensionProvider>,
     consumer: scoop_ast::SourceFile,
-    inspect: impl FnOnce(Result<scoop_hir::DependencyHirOutput, Vec<scoop_ast::Diagnostic>>) -> R,
+    inspect: impl FnOnce(Result<scoop_hir::DependencyHirOutput, Vec<scoop_ast::SourceDiagnostic>>) -> R,
 ) -> R {
     let mut core = trusted_core();
     let prepared = providers
@@ -538,6 +538,7 @@ fn operator(mut declaration: Decl) -> Decl {
 
 fn computed_int_property(name: &str, value: i64) -> Decl {
     Decl::Global(scoop_ast::PropertyDecl {
+        inline_hint: false,
         context_parameters: Vec::new(),
         annotations: Vec::new(),
         visibility: scoop_ast::VisibilitySyntax::Omitted,
@@ -551,6 +552,7 @@ fn computed_int_property(name: &str, value: i64) -> Decl {
         ty: Some(ty_named("Int")),
         body: scoop_ast::PropertyBodySyntax::Computed(scoop_ast::AccessorSyntax {
             getter: Some(scoop_ast::GetterDecl {
+                inline_hint: false,
                 annotations: Vec::new(),
                 body: scoop_ast::AccessorBodySyntax::Expr(Box::new(int_lit(value))),
                 span: sp(),

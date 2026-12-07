@@ -4,17 +4,21 @@
 #include <pthread.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <TargetConditionals.h>
 #include <mach/mach.h>
+#if TARGET_OS_OSX
 #include <mach/mach_vm.h>
+#endif
 #include <sys/mman.h>
 #include <sys/resource.h>
+#include <sys/sysctl.h>
 #include <unistd.h>
 
 #include "../platform.h"
 #include "posix_mapping.h"
 
-#if !defined(__APPLE__)
-#error "the Darwin OS component requires macOS"
+#if !TARGET_OS_OSX && !TARGET_OS_IOS
+#error "the Darwin OS component requires macOS or iOS"
 #endif
 
 static bool darwin_stack_bounds(ScoopPlatformStackBounds *bounds, ScoopPlatformError *error) {
@@ -40,9 +44,14 @@ static size_t darwin_page_size(void) {
     return size > 0 ? (size_t)size : 0;
 }
 
-static size_t darwin_processor_count(void) {
-    long count = sysconf(_SC_NPROCESSORS_ONLN);
-    return count > 0 ? (size_t)count : 1;
+static size_t darwin_physical_processor_count(size_t limit) {
+    int cores = 0;
+    size_t size = sizeof cores;
+    long count = sysctlbyname("hw.physicalcpu", &cores, &size, NULL, 0) == 0 && cores > 0
+                     ? cores
+                     : sysconf(_SC_NPROCESSORS_ONLN);
+    size_t available = count > 0 ? (size_t)count : 1;
+    return available < limit ? available : limit;
 }
 
 static bool darwin_reserve_read_write(size_t size, size_t alignment, void **mapping,
@@ -79,11 +88,18 @@ static bool darwin_discard_pages(void *base, size_t size, ScoopPlatformError *er
     if (error == NULL) {
         return false;
     }
+    if (base == NULL || page_size == 0 || size == 0 || (uintptr_t)base % page_size != 0) {
+        error->code = SCOOP_PLATFORM_VM_OPERATION_FAILED;
+        return false;
+    }
+#if TARGET_OS_OSX
     // Rosetta can lose SA_RESETHAND handlers while emulating madvise.
-    // Preserve madvise's alignment check before Mach rounds the address down.
-    if (base == NULL || page_size == 0 || size == 0 || (uintptr_t)base % page_size != 0 ||
-        mach_vm_behavior_set(mach_task_self(), (mach_vm_address_t)(uintptr_t)base, size,
-                             VM_BEHAVIOR_DONTNEED) != KERN_SUCCESS) {
+    bool discarded = mach_vm_behavior_set(mach_task_self(),
+        (mach_vm_address_t)(uintptr_t)base, size, VM_BEHAVIOR_DONTNEED) == KERN_SUCCESS;
+#else
+    bool discarded = madvise(base, size, MADV_DONTNEED) == 0;
+#endif
+    if (!discarded) {
         error->code = SCOOP_PLATFORM_VM_OPERATION_FAILED;
         return false;
     }
@@ -108,7 +124,7 @@ const ScoopThreadVmOps scoop_darwin_thread_vm_ops = {
     .stack_bounds = darwin_stack_bounds,
     .reserve_read_write = darwin_reserve_read_write,
     .page_size = darwin_page_size,
-    .processor_count = darwin_processor_count,
+    .physical_processor_count = darwin_physical_processor_count,
     .protect_none = darwin_protect_none,
     .release_mapping = darwin_release_mapping,
     .discard_pages = darwin_discard_pages,

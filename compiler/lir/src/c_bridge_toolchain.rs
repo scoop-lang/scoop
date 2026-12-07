@@ -76,14 +76,17 @@ pub enum CBridgePlatformContractV1 {
     Windows {
         compiler: ClangCompilerIdentityV1,
     },
+    Hmos {
+        compiler: ClangCompilerIdentityV1,
+    },
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CBridgePlatformError {
     ExpectedDarwin,
     ExpectedLinux,
+    ExpectedHmos,
     ExpectedWindows,
-    UnsupportedLinuxMachine,
     UnsupportedWindowsMachine,
 }
 
@@ -92,10 +95,8 @@ impl fmt::Display for CBridgePlatformError {
         formatter.write_str(match self {
             Self::ExpectedDarwin => "a Darwin C toolchain is required for Mach-O deployment",
             Self::ExpectedLinux => "a Linux target is required for the Linux C toolchain",
+            Self::ExpectedHmos => "an HMOS Clang toolchain is required for OHOS targets",
             Self::ExpectedWindows => "a Windows target is required for the Windows C toolchain",
-            Self::UnsupportedLinuxMachine => {
-                "the selected Linux machine has no generated-C flag contract"
-            }
             Self::UnsupportedWindowsMachine => {
                 "the selected Windows machine has no generated-C flag contract"
             }
@@ -164,21 +165,27 @@ impl CBridgeToolchainContractV1 {
         &self.platform
     }
 
+    pub fn apple_minimum_os(&self) -> Option<DarwinPackedVersionV1> {
+        self.deployment()
+            .ok()
+            .map(|deployment| deployment.minimum_os())
+    }
+
     pub fn deployment(&self) -> Result<&DarwinCBridgeDeploymentContractV1, CBridgePlatformError> {
         match &self.platform {
             CBridgePlatformContractV1::Darwin { deployment, .. } => Ok(deployment),
-            CBridgePlatformContractV1::Linux { .. } | CBridgePlatformContractV1::Windows { .. } => {
-                Err(CBridgePlatformError::ExpectedDarwin)
-            }
+            CBridgePlatformContractV1::Linux { .. }
+            | CBridgePlatformContractV1::Windows { .. }
+            | CBridgePlatformContractV1::Hmos { .. } => Err(CBridgePlatformError::ExpectedDarwin),
         }
     }
 
     pub fn compiler(&self) -> Result<&AppleClangCompilerIdentityV1, CBridgePlatformError> {
         match &self.platform {
             CBridgePlatformContractV1::Darwin { compiler, .. } => Ok(compiler),
-            CBridgePlatformContractV1::Linux { .. } | CBridgePlatformContractV1::Windows { .. } => {
-                Err(CBridgePlatformError::ExpectedDarwin)
-            }
+            CBridgePlatformContractV1::Linux { .. }
+            | CBridgePlatformContractV1::Windows { .. }
+            | CBridgePlatformContractV1::Hmos { .. } => Err(CBridgePlatformError::ExpectedDarwin),
         }
     }
 
@@ -218,6 +225,13 @@ impl WireEncode for CBridgeToolchainContractV1 {
                 encoder.map(1)?;
                 encoder.field(1)?;
                 encoder.unsigned(2)?;
+                encoder.field(5)?;
+                compiler.encode(encoder)?;
+            }
+            CBridgePlatformContractV1::Hmos { compiler } => {
+                encoder.map(1)?;
+                encoder.field(1)?;
+                encoder.unsigned(4)?;
                 encoder.field(5)?;
                 compiler.encode(encoder)?;
             }

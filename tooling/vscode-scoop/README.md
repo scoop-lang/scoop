@@ -2,7 +2,7 @@
 
 为 `.scoop` 文件提供 `scoop-lsp` 语言服务和 Tree-sitter 编辑功能。
 - LSP：实时诊断、成员补全、悬停文档、签名帮助、定义／类型定义／实现跳转、文档与
-  工作区符号、引用、重命名、选择范围和缺失标点的快速修复。
+  工作区符号、引用、类型与调用层级、重命名、提取局部变量和函数、选择范围和快速修复。
 - Tree-sitter：语法高亮、代码折叠、输入时缩进以及文档／选区重新缩进。重新缩进
   只调整行首空白，保留 raw 字符串和块注释内部文本，遵守空格／tab 设置。
 - CodeLens：在顶层 `main` 和测试容器的 `@Test` 方法上显示 Run／Debug，支持限定注解名、
@@ -19,6 +19,26 @@ Run／Debug 后才调用普通构建入口。扩展不自动准备 sysroot；不
 未保存的新文件仍有 LSP 语法诊断和结构查询。
 
 ## 安装和配置
+
+在覆写的方法或属性名称上执行 `Scoop: Go to Super Declaration`，可打开被覆写的上级声明。在类型上执行 `Peek Type Hierarchy`，可逐层查看父类型和子类型。
+
+在函数、方法或调用上执行 `Peek Call Hierarchy`，可查看调用方和被调用方。层级也包含构造、默认表达式、访问器和运算符。可定位的动态函数值调用会列出值绑定，同一调用方的多处调用会归在一个层级项下。
+
+在方法或属性声明上执行 `Scoop: Show Member Hierarchy`，可在直接上级和覆写声明之间逐层导航。`Scoop: Go to Related Tests` 可在 Test 配置中查看所选符号在测试源码中的实际用法。对 `break`、`continue`、`return` 及其目标标签使用「转到定义」，可定位对应的循环或 callable。
+
+选中块内的完整表达式后，通过重构菜单选择 `Extract Local Variable`，可将表达式提取为同一块的 `val`。选择 `Extract Function` 可把完整表达式或可独立执行的连续语句提取为局部函数。
+
+选中常量表达式可用 `Extract Constant`。在普通类方法中可用 `Extract Property` 提取计算属性。在文件私有函数中，字面量和已绑定的形参读取可用 `Extract Parameter` 提取为带默认值的形参。
+
+在以字面量或稳定值初始化的局部 `val` 上，可用 `Inline Local Variable` 替换各处读取。选中完整的类型语法后可用 `Introduce Type Alias`。文件私有顶层函数可用 `Safe Delete Function`，有阻塞用法时可选择 `Show Safe Delete Usages` 查看位置。
+
+在同文件普通私有函数的调用处，可用 `Inline Function` 展开该次调用。编辑保留该调用的求值条件、实参顺序和原函数声明。
+
+将光标放在内部类或文件私有类的名称、方法名称上，重构菜单可提供 `Extract Interface`、`Extract Superclass`、`Pull Members Up` 或 `Push Members Down`。移动要求目标类在同一文件，成员下移要求唯一直接子类。
+
+`Organize Imports` 删除文件头和块内未使用的普通精确导入与星号导入，保留公开重导出。在普通顶层函数上执行 `Scoop: Move Declaration`，可选择所选源码图内的目标文件，支持跨 package 及符合现有依赖关系的跨 Cone 移动。在文件私有顶层函数上执行 `Scoop: Change Signature`，可调整顺序、新增带默认值的形参、删除未用形参，或设置与清除默认值。移动和签名编辑支持预览。
+
+在内部类、文件私有类或接口的方法上执行 `Scoop: Change Signature`，可在同文件的重写链中联动换序。
 
 将完整工具包解压到 `~/.scoop` 后安装随包 VSIX：
 
@@ -47,7 +67,7 @@ code --install-extension "$HOME"/.scoop/tooling/scoop-language-support-*.vsix
 | `scoop.server.path`         | 空；按上述顺序发现服务器，修改后自动重启                                                                                                    |
 | `scoop.sysroot`             | 空；沿服务端默认规则选取，显式相对路径基于 Cone 根                                                                                          |
 | `scoop.target`              | 空；服务端宿主 target triple                                                                                                                |
-| `scoop.purpose`             | `production`；`test` 同时分析根 Cone 的测试输入                                                                                             |
+| `scoop.purpose`             | `auto`，使用各成员已有的生产及测试锁定图；`production` 或 `test` 可显式选定一种用途                                                         |
 | `scoop.artifactSearchRoots` | `[]`；额外预编译依赖搜索目录                                                                                                                |
 | `scoop.packageManager`      | 空；使用 scoop-lsp 同目录的 scoop-pm                                                                                                        |
 | `scoop.packageCacheDir`     | 空；沿 PM 的共享源码缓存规则                                                                                                                |
@@ -60,6 +80,8 @@ code --install-extension "$HOME"/.scoop/tooling/scoop-language-support-*.vsix
 `Cone.toml` 发现项目；支持多根工作区、未保存的 Scoop／Cone.toml 文本，以及磁盘上
 源码、manifest、Cone.lock 和 slib 的变更。缺少 Cone.lock 时，LSP 自动调用配套 PM，按已保存的清单解析并准备依赖、生成锁文件，无需先 build；已有锁文件时离线消费锁定图，依赖更新或补充缺失来源仍通过显式 resolve/fetch 或 build/run 完成。workspace 根加载全部成员，解析失败或缺少锁定输入的成员仍保留语法服务。使用测试或多目标配置的完整例子见
 [服务器说明](../../compiler/lsp/README.md)。
+
+直接用 VS Code 打开父 Cone 后，打开其 `[[examples]]` 或 `[[test-cones]]` 登记项目里的 Scoop 文件，即可使用子项目的补全和跨文件跳转。`auto` 按打开文件的源码角色准备当前目标所需的记录，首次打开测试文件也能使用测试依赖。多个项目共用父 workspace 的 `Cone.lock`。
 
 命令面板提供 `Scoop: Restart Language Server` 和 `Scoop: Show Language Server Output`。
 启动失败时可在输出中检查路径和配置；修正后重启即可，高亮、折叠和缩进仍可使用。

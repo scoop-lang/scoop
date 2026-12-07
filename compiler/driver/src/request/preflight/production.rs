@@ -7,7 +7,7 @@ pub use documentation::DocumentationProductionError;
 mod layout;
 mod layout_references;
 mod layout_selection;
-mod native;
+pub(super) mod native;
 mod profiling;
 mod protocols;
 pub use errors::{CurrentConeProductionError, CurrentConeProductionFailure};
@@ -16,7 +16,7 @@ pub(super) use layout_references::collect_mir_references;
 pub(super) use layout_selection::select_lir_dependencies;
 use std::ops::ControlFlow;
 
-impl ParsedSingleConeBuildRequest<'_, '_> {
+impl ParsedSingleConeBuildRequest<'_> {
     pub fn build_and_publish(
         self,
         temporary_parent: &Path,
@@ -26,7 +26,10 @@ impl ParsedSingleConeBuildRequest<'_, '_> {
                 CurrentConeProductionFailure::ArtifactOutputRequired,
             ));
         }
-        match self.compile(Some(temporary_parent), None)? {
+        let work = native::Work::new(self.request.request, true).map_err(|source| {
+            CurrentConeProductionError::before_hir(CurrentConeProductionFailure::Native(source))
+        })?;
+        match self.compile(Some(temporary_parent), None, work)? {
             SingleConeCompilation::Published(result) => Ok(*result),
             SingleConeCompilation::Observed(_)
             | SingleConeCompilation::Documented(_)
@@ -40,6 +43,7 @@ impl ParsedSingleConeBuildRequest<'_, '_> {
         self,
         temporary_parent: Option<&Path>,
         stop_after: Option<StageDumpKind>,
+        mut work: native::Work,
     ) -> Result<SingleConeCompilation, CurrentConeProductionError> {
         let protocols = self.request.protocols();
         let cone = match self.request.current() {
@@ -102,17 +106,18 @@ impl ParsedSingleConeBuildRequest<'_, '_> {
         })?;
         let used_generators = std::mem::take(&mut hir.used_generators);
         let mut compiler_inputs = std::mem::take(&mut hir.compiler_inputs);
-        let mut source_warnings = packages::single_file_warnings(&self.sources);
+        let local_warnings = packages::single_file_warnings(&self.sources);
+        let mut source_warnings =
+            CurrentConeDiagnosticSet::bind_local(local_warnings, &self.sources).map_err(|e| {
+                CurrentConeProductionError::before_hir(CurrentConeProductionFailure::Warnings(e))
+            })?;
         source_warnings.extend(hir.hir.output().warnings.clone());
         source_warnings.extend(hir.generator_warnings.clone());
-        let warnings = CurrentConeDiagnosticSet::try_new_with_generated(
+        let warnings = CurrentConeDiagnosticSet::from_bound(
             source_warnings,
             &self.sources,
             &hir.generated_sources,
-        )
-        .map_err(|e| {
-            CurrentConeProductionError::before_hir(CurrentConeProductionFailure::Warnings(e))
-        })?;
+        );
         if matches!(self.request.output(), crate::SingleConeOutput::Check) {
             return Ok(SingleConeCompilation::Checked(
                 crate::SingleConeCheckSuccess {
@@ -121,6 +126,13 @@ impl ParsedSingleConeBuildRequest<'_, '_> {
                     compiler_inputs,
                 },
             ));
+        }
+        dump.extend(observation::generated_dumps(&hir.generated_sources, emit));
+        if stop_after == Some(StageDumpKind::Generated) {
+            return Ok(SingleConeCompilation::Observed(StageObservation {
+                warnings,
+                dumps: dump,
+            }));
         }
         let mut hir = match current_hir::CurrentConeHirArtifacts::from_hir(hir, &world) {
             Ok(hir) => hir,
@@ -189,6 +201,9 @@ impl ParsedSingleConeBuildRequest<'_, '_> {
                 },
             ));
         }
+        drop(world);
+        drop(self.sources);
+        let loaded = self.request.request;
         let mut profile_map = None;
         let mut profile_use = None;
         let artifact = (|| {
@@ -199,6 +214,7 @@ impl ParsedSingleConeBuildRequest<'_, '_> {
                 temporary_parent.expect("artifact output has a temporary workspace"),
                 &mut dump,
                 stop_after,
+                &mut work,
             )?
             else {
                 return Ok(ControlFlow::Break(()));
@@ -210,8 +226,8 @@ impl ParsedSingleConeBuildRequest<'_, '_> {
                 .map(|map| {
                     profiling::publish_map(
                         &map,
-                        self.request
-                            .output()
+                        loaded
+                            .output
                             .artifact()
                             .expect("machine artifact output")
                             .as_path(),
@@ -222,8 +238,8 @@ impl ParsedSingleConeBuildRequest<'_, '_> {
             artifact
                 .artifact
                 .publish(
-                    self.request
-                        .output()
+                    loaded
+                        .output
                         .artifact()
                         .expect("machine production has an artifact destination")
                         .as_path(),
@@ -237,6 +253,7 @@ impl ParsedSingleConeBuildRequest<'_, '_> {
                 dumps: dump,
             })),
             Ok(ControlFlow::Continue(artifact)) => {
+                compiler_inputs.extend(work.take_observations());
                 let documentation = match documentation.map(|input| input.publish()).transpose() {
                     Ok(documentation) => documentation,
                     Err(cause) => {

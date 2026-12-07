@@ -10,13 +10,15 @@ pub(super) fn emit_object_set_with_production<
     input: &scoop_lir::ConeLirOutput,
     mut production: scoop_lir::ConeProductionSection<D, C, I>,
     profile: ValidatedBackendProfile,
-    jobs: std::num::NonZeroUsize,
+    workers: &scoop_process::WorkerSlots,
 ) -> Result<EmittedConeObjectSet<scoop_lir::ConeProductionSection<D, C, I>>, CodegenError> {
+    let preparation_slot = workers.acquire();
     let module = input.module();
     let expected_safepoints = statepoint::expectations(module)?;
     let metadata_safepoints = expected_safepoints.without_body_sites();
     let declarations = ConeDeclarations::new(module, &production)?;
     let symbol_plans = crate::symbol_plan::SymbolPlanIndex::new(production.canonical_definitions());
+    drop(preparation_slot);
     let mut callables = emit_callables(
         module,
         &production,
@@ -24,8 +26,9 @@ pub(super) fn emit_object_set_with_production<
         &declarations,
         expected_safepoints.into_functions(),
         profile,
-        jobs,
+        workers,
     )?;
+    let metadata_slot = workers.acquire();
     let foundation = finalization::finalize_production(
         input,
         &mut production,
@@ -38,7 +41,7 @@ pub(super) fn emit_object_set_with_production<
         &foundation,
         production.canonical_definitions(),
     )
-    .map_err(|error| CodegenError(error.to_string()))?;
+    .map_err(|error| CodegenError::internal_cause(error.to_string(), error))?;
     let metadata_context = Context::create();
     let machine = profile.create_target_machine()?;
     let metadata_llvm = prepare_non_callable_strong_llvm_module(
@@ -51,11 +54,12 @@ pub(super) fn emit_object_set_with_production<
     )?;
     let metadata =
         metadata_partition::MetadataModule::new(metadata_llvm, production.canonical_definitions())?;
+    drop(metadata_slot);
     let mut metadata_members = metadata.map_partitions_parallel(
         &machine,
         profile,
         &partition,
-        jobs,
+        workers,
         |units, llvm, machine| {
             let mut bytes = metadata_object::emit(machine, &llvm)?;
             atom_boundaries::materialize_global_linkages_v1(
@@ -71,6 +75,7 @@ pub(super) fn emit_object_set_with_production<
             })
         },
     )?;
+    let _finalization_slot = workers.acquire();
     let mut members = Vec::with_capacity(partition.objects().len());
     for units in partition.objects() {
         let member = match units.kind() {
@@ -116,9 +121,10 @@ fn finish_callable_object(
         .filter_map(|id| surface.plan(*id))
         .find(|plan| plan.definition_role() == scoop_lir::StrongDefinitionRole::CallableBody)
         .ok_or_else(|| {
-            CodegenError(format!(
+            CodegenError::internal(format!(
                 "callable object for {body} has no canonical symbol plan"
             ))
+            .with_code(scoop_source::DiagnosticCode::ICE2302)
         })?;
     crate::callable_atom_boundaries::materialize_v1(
         &mut bytes,

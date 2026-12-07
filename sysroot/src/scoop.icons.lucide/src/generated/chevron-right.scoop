@@ -4,6 +4,8 @@ package scoop.icons.lucide
 import scoop.compiler.includeStr
 import scoop.graphics.svg.SvgAsset
 
-public val chevronRight: SvgAsset get() {
-    return SvgAsset(includeStr("../../assets/chevron-right.svg"))
-}
+/** Lucide chevron right icon on a 24 by 24 grid. */
+public val chevronRight: SvgAsset
+    get() {
+        return SvgAsset(includeStr("../../assets/chevron-right.svg"))
+    }

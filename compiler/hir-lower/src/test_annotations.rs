@@ -22,6 +22,7 @@ impl Lowerer {
                 != scoop_identity::SourceRole::Test
         {
             self.test_annotation_error(
+                scoop_source::DiagnosticCode::E1703,
                 application.definition_origin,
                 format!("`@{}` is only allowed in test sources", marker.name(),),
             );
@@ -34,20 +35,46 @@ impl Lowerer {
             .targets
             .iter()
             .filter_map(|target| {
+                let mut use_process = false;
+                let mut ignore_reason = None;
                 let markers = target
                     .annotations
                     .iter()
                     .filter_map(|application| {
-                        TestMarker::from_identity(application.annotation)
-                            .map(|marker| (marker, application.definition_origin))
+                        let marker = TestMarker::from_identity(application.annotation)?;
+                        match (marker, application.arguments.as_slice()) {
+                            (
+                                TestMarker::Test,
+                                [
+                                    hir::CanonicalAnnotationValueV1::Scalar(
+                                        hir::CanonicalConstValueV1::Boolean(value),
+                                    ),
+                                ],
+                            ) => use_process = (*value).into(),
+                            (
+                                TestMarker::Ignore,
+                                [
+                                    hir::CanonicalAnnotationValueV1::Scalar(
+                                        hir::CanonicalConstValueV1::String(reason),
+                                    ),
+                                ],
+                            ) => ignore_reason = Some(reason.clone()),
+                            _ => {}
+                        }
+                        Some((marker, application.definition_origin))
                     })
                     .collect::<Vec<_>>();
-                (!markers.is_empty()).then_some((target.target, markers))
+                (!markers.is_empty()).then_some((
+                    target.target,
+                    markers,
+                    use_process,
+                    ignore_reason,
+                ))
             })
             .collect::<Vec<_>>();
-        targets.sort_by_key(|(_, markers)| (markers[0].1.file, markers[0].1.span.start));
+        targets.sort_by_key(|(_, markers, _, _)| (markers[0].1.file, markers[0].1.span.start));
         let mut containers = HashMap::new();
-        for (target, markers) in &targets {
+        for (target, markers, use_process, _) in &targets {
             let hir::SourceAnnotationTarget::Nominal(owner) = *target else {
                 continue;
             };
@@ -59,9 +86,9 @@ impl Lowerer {
             };
             match owner {
                 hir::NominalOwner::Class(class) if self.valid_test_container(class) => {
-                    containers.insert(class, PendingContainer::new(class, *origin));
+                    containers.insert(class, PendingContainer::new(class, *origin, *use_process));
                 }
-                _ => self.test_annotation_error(*origin,
+                _ => self.test_annotation_error(scoop_source::DiagnosticCode::E1704, *origin,
                     "a test container must be a top-level non-generic concrete class; abstract, sealed, local and nested declarations are not allowed".into()),
             }
         }
@@ -76,7 +103,7 @@ impl Lowerer {
             })
             .collect::<HashMap<_, _>>();
         let mut hooks = HashMap::new();
-        for (target, markers) in targets {
+        for (target, markers, use_process, ignore_reason) in targets {
             let hir::SourceAnnotationTarget::Callable(hir::SourceAnnotationCallable::Function(
                 function,
             )) = target
@@ -96,12 +123,14 @@ impl Lowerer {
                     .any(|(marker, _)| *marker == TestMarker::Test)
             {
                 self.test_annotation_error(
+                    scoop_source::DiagnosticCode::E1705,
                     *ignore_origin,
                     "`@Ignore` requires `@Test` on the same test method".into(),
                 );
             }
             if roles.len() > 1 {
                 self.test_annotation_error(
+                    scoop_source::DiagnosticCode::E1705,
                     origin,
                     "a method may have only one of `@Test`, `@BeforeTest` and `@AfterTest`".into(),
                 );
@@ -111,6 +140,7 @@ impl Lowerer {
                 .filter(|class| containers.contains_key(class))
             else {
                 self.test_annotation_error(
+                    scoop_source::DiagnosticCode::E1706,
                     origin,
                     "a test or lifecycle method must be declared directly in a `@Test` class"
                         .into(),
@@ -118,22 +148,26 @@ impl Lowerer {
                 continue;
             };
             if let Some(reason) = self.test_method_rejection(function) {
-                self.test_annotation_error(origin, format!("invalid test or lifecycle method: {reason}; expected a safe synchronous instance method with no parameters or type parameters returning Unit"));
+                self.test_annotation_error(scoop_source::DiagnosticCode::E1707, origin, format!("invalid test or lifecycle method: {reason}; expected a safe synchronous instance method with no parameters or type parameters returning Unit"));
             }
             for &(marker, origin) in roles {
                 let method = hir::TestMethod {
                     function,
-                    name: self.source_function_declarations[&function].name.clone(),
+                    name: self
+                        .functions
+                        .source(function)
+                        .expect("source function declaration")
+                        .name
+                        .clone(),
                     origin,
                 };
                 match marker {
                     TestMarker::Test => {
-                        let reason = self.test_ignore_reason(target);
-                        containers
-                            .get_mut(&class)
-                            .unwrap()
-                            .cases
-                            .push((method, reason));
+                        containers.get_mut(&class).unwrap().cases.push((
+                            method,
+                            ignore_reason.clone(),
+                            use_process,
+                        ));
                     }
                     TestMarker::Before => containers.get_mut(&class).unwrap().before = Some(method),
                     TestMarker::After => containers.get_mut(&class).unwrap().after = Some(method),
@@ -145,6 +179,7 @@ impl Lowerer {
                 {
                     self.diagnostics.push(
                         Diagnostic::at_file(
+                            scoop_source::DiagnosticCode::E1708,
                             origin.file as usize,
                             origin.span,
                             format!(
@@ -153,6 +188,7 @@ impl Lowerer {
                             ),
                         )
                         .with_note(DiagnosticNote::at(
+                            scoop_source::DiagnosticCode::N0001,
                             previous.file as usize,
                             previous.span,
                             "the other lifecycle method is declared here",
@@ -179,8 +215,14 @@ impl Lowerer {
         }
     }
 
-    fn test_annotation_error(&mut self, origin: hir::DefinitionOrigin, message: String) {
+    fn test_annotation_error(
+        &mut self,
+        code: scoop_source::DiagnosticCode,
+        origin: hir::DefinitionOrigin,
+        message: String,
+    ) {
         self.diagnostics.push(Diagnostic::at_file(
+            code,
             origin.file as usize,
             origin.span,
             message,

@@ -10,11 +10,21 @@ impl Lowerer {
         match source {
             DefaultArgumentSource::Ready(template) => Some(template),
             DefaultArgumentSource::Parameter(key) => {
+                // An invalid constructor signature can retain its resolved
+                // parameters, but has no complete default-parameter interface.
+                if !self.default_preparation.recipes.contains_key(&key.owner) {
+                    assert!(
+                        !self.diagnostics.is_empty(),
+                        "successful source signatures register their default parameters"
+                    );
+                    return None;
+                }
                 let diagnostics = self.diagnostics.len();
                 let template = self.prepare_default(key, span);
                 if template.is_none() && self.diagnostics.len() == diagnostics {
                     let recipe = &self.default_preparation.recipes[&key.owner];
                     self.error(
+                        scoop_source::DiagnosticCode::ICE0501,
                         span,
                         format!(
                             "cannot expand invalid default for parameter `{}` in `{}`",
@@ -46,6 +56,7 @@ impl Lowerer {
         match self.default_preparation.states.get(&key) {
             Some(PreparationState::Active) => {
                 self.error(
+                    scoop_source::DiagnosticCode::E0722,
                     span,
                     format!(
                         "cyclic default expansion for parameter `{}` in `{}`",

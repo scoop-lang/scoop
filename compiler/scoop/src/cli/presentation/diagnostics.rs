@@ -18,7 +18,7 @@ impl Reporter {
         sources: &[SelectedSource],
     ) -> io::Result<()> {
         let mut contents = SourceContents::new();
-        self.diagnostics_with_contents(diagnostics, sources, &mut contents)
+        self.diagnostics_with_contents(diagnostics, sources, &mut contents, None)
     }
 
     pub(in crate::cli) fn host_diagnostics(
@@ -32,7 +32,35 @@ impl Reporter {
         }
         let mut contents =
             SourceContents::from([(path.to_owned(), Some(SourceText::new(source.to_owned())))]);
-        self.diagnostics_with_contents(diagnostics, &[], &mut contents)
+        self.diagnostics_with_contents(diagnostics, &[], &mut contents, None)
+    }
+
+    pub(super) fn source_failure(
+        &self,
+        failure: &BuildFailure,
+        path: &Path,
+        span: std::ops::Range<usize>,
+        text: &SourceText,
+    ) -> io::Result<()> {
+        let diagnostic = StructuredDiagnosticV1::new(
+            DiagnosticSeverityV1::Error,
+            failure.code.clone(),
+            failure.message.clone(),
+            DiagnosticOriginV1::HostPathSpan {
+                path: scoop_protocol::HostPathCarrier::from_path(path).map_err(io::Error::other)?,
+                span: scoop_protocol::ProtocolByteSpan::new(span.start as u64, span.end as u64)
+                    .map_err(io::Error::other)?,
+            },
+            failure.notes.clone(),
+        )
+        .map_err(io::Error::other)?;
+        let mut contents = SourceContents::from([(path.to_owned(), Some(text.clone()))]);
+        self.diagnostics_with_contents(
+            &[diagnostic],
+            &failure.sources,
+            &mut contents,
+            Some(failure.phase.as_str()),
+        )
     }
 
     fn diagnostics_with_contents(
@@ -40,6 +68,7 @@ impl Reporter {
         diagnostics: &[StructuredDiagnosticV1],
         sources: &[SelectedSource],
         contents: &mut SourceContents,
+        phase: Option<&str>,
     ) -> io::Result<()> {
         for diagnostic in diagnostics {
             let severity = match diagnostic.severity() {
@@ -48,20 +77,20 @@ impl Reporter {
             };
             match self.0 {
                 MessageFormat::Json => {
-                    let notes = diagnostic.notes().iter().map(|note| {
-                        let mut value = json!({
-                        "message": note.message(), "origin": origin(note.origin()), "display": display(note.origin(), sources, contents),
-                        });
-                        if !note.import_path().is_empty() {
-                            value["importPath"] = json!(note.import_path());
-                        }
-                        value
-                    }).collect::<Vec<_>>();
-                    write_json(&json!({
-                        "schema": 1, "kind": "diagnostic", "severity": severity, "code": diagnostic.code(),
+                    let notes = diagnostic
+                        .notes()
+                        .iter()
+                        .map(|note| note_json(note, sources, contents))
+                        .collect::<Vec<_>>();
+                    let mut record = json!({
+                        "schema": 2, "kind": "diagnostic", "severity": severity, "code": diagnostic.code(),
                         "message": diagnostic.message(), "origin": origin(diagnostic.origin()), "notes": notes,
                         "display": display(diagnostic.origin(), sources, contents),
-                    }))?;
+                    });
+                    if let Some(phase) = phase {
+                        record["phase"] = json!(phase);
+                    }
+                    write_json(&record)?;
                 }
                 MessageFormat::Human => {
                     use std::io::IsTerminal;
@@ -275,4 +304,21 @@ mod tests {
             );
         }
     }
+}
+
+pub(super) fn note_json(
+    note: &scoop_protocol::DiagnosticNoteV1,
+    sources: &[SelectedSource],
+    contents: &mut SourceContents,
+) -> serde_json::Value {
+    let notes = note
+        .notes()
+        .iter()
+        .map(|child| note_json(child, sources, contents))
+        .collect::<Vec<_>>();
+    let mut value = json!({ "code": note.code().as_str(), "kind": note.code().role().as_str(), "message": note.message(), "origin": origin(note.origin()), "display": display(note.origin(), sources, contents), "notes": notes });
+    if !note.import_path().is_empty() {
+        value["importPath"] = json!(note.import_path());
+    }
+    value
 }

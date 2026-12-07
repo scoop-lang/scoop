@@ -38,6 +38,7 @@ impl Concretizer<'_> {
                 .collect();
             let return_ty = self.lower_type(template.return_ty, &[]);
             bodies.alloc(concrete::ImportedInlineBody {
+                inline_hint: template.signature.signature.inline_hint,
                 callable,
                 is_suspend: template.is_suspend,
                 materialization: scoop_identity::CallableMaterialization::new(

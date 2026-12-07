@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare the fixed Skia, HarfBuzz and ICU libraries for a supported GUI target."""
+"""Prepare the fixed Skia and text libraries for a supported GUI target."""
 
 import argparse
 import json
@@ -13,6 +13,7 @@ import tarfile
 import tomllib
 from pathlib import Path
 
+import build_skia_hmos
 import build_skia_windows
 from build_support import (
     RELEASE_CONFIG,
@@ -21,19 +22,21 @@ from build_support import (
     build_lock,
     cpu_flag,
     gn_cpu,
+    hmos_compiler,
     metadata,
     reusable,
     save_record,
     source_patch_environment,
 )
+from target_catalog import HMOS_TARGET, IOS_TARGETS, native_configuration
 from target_catalog import TARGETS as CATALOG_TARGETS
-from target_catalog import native_configuration
 
 REVISION = "f326a1e25fc736704063922b9ce76b527b1c5efe"
-TARGETS = tuple(
+DISTRIBUTION_TARGETS = tuple(
     name
     for name, target in CATALOG_TARGETS.items()
-    if target["os"] in {"darwin", "windows"} or target["native_environment"] == "LinuxGnu"
+    if target["os"] in {"darwin", "ios", "windows", "hmos"}
+    or target["native_environment"] == "LinuxGnu"
 )
 LIBRARY = "libscoop_skia.a"
 PACKAGES = (
@@ -43,6 +46,7 @@ PACKAGES = (
         "harfbuzz-9cb1fee51069b206effb4736e443b038d230789d",
         "third_party/externals/harfbuzz",
     ),
+    ("wuffs-e3f919ccfe3ef542cfc983a82146070258fb57f8", "", "third_party/externals/wuffs"),
     ("icu-d578f2e8b7bd5938e21cfb6bf15c079e0aa5b738", "", "third_party/externals/icu"),
     (
         "expat-6154446fccefbf3ca644894f598969113b0c7bcd",
@@ -60,16 +64,6 @@ PACKAGES = (
         "third_party/externals/libjpeg-turbo",
     ),
 )
-GN_TARGETS = (
-    "skia",
-    "skparagraph",
-    "skshaper",
-    "skunicode_core",
-    "skunicode_icu",
-    "svg",
-    "skresources",
-)
-ARCHIVES = (*GN_TARGETS, "harfbuzz", "icu", "expat", "png", "jpeg", "jpeg12", "jpeg16", "skcms")
 HEADERS = (
     "include",
     "src/core/SkUTF.h",
@@ -138,7 +132,7 @@ OPTIONS = {
     "skia_use_system_expat": False,
     "skia_use_piex": False,
     "skia_use_dng_sdk": False,
-    "skia_use_wuffs": False,
+    "skia_use_wuffs": True,
     "skia_use_fontconfig": False,
     "skia_use_freetype": False,
     "skia_use_harfbuzz": True,
@@ -165,22 +159,50 @@ def prepare(args):
     target_configuration = native_configuration(args.target)
     windows = target_configuration["os"] == "windows"
     linux = target_configuration["os"] == "linux"
+    hmos = args.target == HMOS_TARGET
     platform_patch = (
         []
-        if linux
+        if linux or hmos
         else [
             vendor
             / "patches"
             / ("windows-toolchain.patch" if windows else "macos-deployment.patch")
         ]
     )
+    if args.target in IOS_TARGETS:
+        platform_patch = [vendor / "patches/ios-arm64.patch"]
     patches = [
         *platform_patch,
         vendor / "patches/python-command.patch",
         vendor / "patches/text-baselines.patch",
         vendor / "patches/graphics-pathops.patch",
     ]
+    apple = target_configuration["os"] in ("darwin", "ios")
+    gn_targets = (
+        "skia",
+        "skparagraph",
+        "skshaper",
+        "skunicode_core",
+        "skunicode_apple" if apple else "skunicode_icu",
+        "svg",
+        "skresources",
+    )
+    libraries = (
+        *gn_targets,
+        "harfbuzz",
+        "icu_bidi" if apple else "icu",
+        "expat",
+        "png",
+        "jpeg",
+        "jpeg12",
+        "jpeg16",
+        "skcms",
+    )
     packages = (*PACKAGES, *build_skia_windows.PACKAGES) if windows else PACKAGES
+    if hmos:
+        packages = (*packages, *build_skia_hmos.PACKAGES)
+        libraries = (*libraries, "freetype2")
+    headers_to_stage = (*HEADERS, *build_skia_hmos.HEADERS) if hmos else HEADERS
     archives = [vendor / f"{name}.tar.xz" for name, _, _ in packages]
     sources = [metadata(path) for path in (*archives, *patches)]
     inputs = {
@@ -190,6 +212,7 @@ def prepare(args):
             for path in (
                 __file__,
                 build_skia_windows.__file__,
+                build_skia_hmos.__file__,
                 RELEASE_CONFIG,
                 ROOT / "scripts/build_support.py",
             )
@@ -202,6 +225,7 @@ def prepare(args):
         "cc": args.cc,
         "cxx": args.cxx,
         "sdk": args.sdk,
+        "native_sysroot": str(args.native_sysroot) if hmos else None,
         "options": OPTIONS,
         "environment": {
             name: os.environ.get(name)
@@ -217,8 +241,15 @@ def prepare(args):
             )
         },
     }
+    if args.target in IOS_TARGETS:
+        inputs["environment"]["IPHONEOS_DEPLOYMENT_TARGET"] = os.environ.get(
+            "IPHONEOS_DEPLOYMENT_TARGET"
+        )
     record = args.build_dir / "inputs.json"
-    outputs = [args.prefix / LIBRARY, *(args.prefix / "include/skia" / path for path in HEADERS)]
+    outputs = [
+        args.prefix / LIBRARY,
+        *(args.prefix / "include/skia" / path for path in headers_to_stage),
+    ]
     if reusable(record, inputs, outputs):
         print(f"Reusing {args.target} Skia {REVISION}: {args.prefix}", flush=True)
         return
@@ -230,10 +261,12 @@ def prepare(args):
     release = tomllib.loads(RELEASE_CONFIG.read_text())["targets"][args.target]
     if windows:
         platform_options, platform_tools = build_skia_windows.configuration(args, release)
+    elif hmos:
+        platform_options, platform_tools = build_skia_hmos.configuration(args, release)
     elif linux:
         platform_options, platform_tools = linux_configuration(args, release)
     else:
-        platform_options, platform_tools = darwin_configuration(args, release)
+        platform_options, platform_tools = apple_configuration(args, release)
     source = args.build_dir / "source"
     source_record = args.build_dir / "source.json"
     if not source_record.exists() or json.loads(source_record.read_text()) != sources:
@@ -269,20 +302,20 @@ def prepare(args):
         cwd=source,
         check=True,
     )
-    subprocess.run([ninja, "-C", str(objects), "-j", str(args.jobs), *GN_TARGETS], check=True)
+    subprocess.run([ninja, "-C", str(objects), "-j", str(args.jobs), *gn_targets], check=True)
     staged = args.build_dir / LIBRARY
     if windows:
         build_skia_windows.combine(
-            args, objects, staged, (*ARCHIVES, *build_skia_windows.ARCHIVES), platform_tools[-1]
+            args, objects, staged, (*libraries, *build_skia_windows.ARCHIVES), platform_tools[-1]
         )
-    elif linux:
+    elif linux or hmos:
         staged.unlink(missing_ok=True)
         subprocess.run(
             [
                 platform_tools[-1],
                 "qcL",
                 str(staged),
-                *(str(objects / f"lib{name}.a") for name in ARCHIVES),
+                *(str(objects / f"lib{name}.a") for name in libraries),
             ],
             check=True,
         )
@@ -294,13 +327,13 @@ def prepare(args):
                 "-static",
                 "-o",
                 str(staged),
-                *(str(objects / f"lib{name}.a") for name in ARCHIVES),
+                *(str(objects / f"lib{name}.a") for name in libraries),
             ],
             check=True,
         )
     args.prefix.mkdir(parents=True, exist_ok=True)
     headers = args.prefix / "include/skia"
-    for relative in HEADERS:
+    for relative in headers_to_stage:
         origin = source / relative
         destination = headers / relative
         if origin.is_dir():
@@ -345,7 +378,7 @@ def linux_configuration(args, release):
     }, [cc, cxx, pkg_config, ar]
 
 
-def darwin_configuration(args, release):
+def apple_configuration(args, release):
     tools = [
         shutil.which(name)
         for name in (args.cc or "/usr/bin/clang", args.cxx or "/usr/bin/clang++", "xcrun")
@@ -353,17 +386,38 @@ def darwin_configuration(args, release):
     if any(tool is None for tool in tools):
         raise ValueError("Darwin Skia preparation requires Apple Clang and Xcode")
     cc, cxx, xcrun = tools
-    sdk = subprocess.check_output([xcrun, "--sdk", args.sdk, "--show-sdk-path"], text=True).strip()
+    facts = CATALOG_TARGETS[args.target]
+    architecture = facts["arch"]
+    if facts["os"] == "ios":
+        simulator = facts["env"] == "simulator"
+        sdk_name = "iphonesimulator" if simulator else "iphoneos"
+        deployment = os.environ.get("IPHONEOS_DEPLOYMENT_TARGET") or release["minimum_os"]
+        triple = f"{apple_architecture(architecture)}-apple-ios{deployment}"
+        if simulator:
+            triple += "-simulator"
+        options = {
+            "target_os": "ios",
+            "ios_min_target": deployment,
+            "ios_use_simulator": simulator,
+            "skia_ios_use_signing": False,
+        }
+    else:
+        sdk_name = "macosx"
+        deployment = os.environ.get("MACOSX_DEPLOYMENT_TARGET") or release["minimum_os"]
+        triple = f"{apple_architecture(architecture)}-apple-macos{deployment}"
+        options = {"mac_min_target": deployment}
+    sdk = subprocess.check_output(
+        [xcrun, "--sdk", args.sdk or sdk_name, "--show-sdk-path"], text=True
+    ).strip()
     libtool = subprocess.check_output([xcrun, "--find", "libtool"], text=True).strip()
-    architecture = native_configuration(args.target)["arch"]
-    deployment = os.environ.get("MACOSX_DEPLOYMENT_TARGET") or release["minimum_os"]
-    triple = f"{apple_architecture(architecture)}-apple-macos{deployment}"
     flags = ["-target", triple, "-isysroot", sdk]
     return {
         "target_cpu": gn_cpu(architecture),
+        "skia_use_icu": False,
+        "skia_use_apple_unicode": True,
         "cc": cc,
         "cxx": cxx,
-        "mac_min_target": deployment,
+        **options,
         "xcode_sysroot": sdk,
         "extra_cflags": [*flags, cpu_flag(architecture, release["cpu"])],
         "extra_asmflags": flags,
@@ -373,20 +427,32 @@ def darwin_configuration(args, release):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--target", choices=TARGETS, required=True)
+    parser.add_argument("--target", choices=(*DISTRIBUTION_TARGETS, *IOS_TARGETS), required=True)
     parser.add_argument("--build-dir", type=Path, required=True)
     parser.add_argument("--prefix", type=Path)
     parser.add_argument("--gn", default="gn")
     parser.add_argument("--cc")
     parser.add_argument("--cxx")
-    parser.add_argument("--sdk", default="macosx")
+    parser.add_argument("--sdk", help="override the Apple SDK selected by the target")
+    parser.add_argument("--native-sysroot", type=Path, help="OHOS native SDK sysroot")
     parser.add_argument("--jobs", type=int, default=min(os.cpu_count() or 1, 6))
     args = parser.parse_args()
-    host = {"darwin": "Darwin", "windows": "Windows", "linux": "Linux"}[
-        native_configuration(args.target)["os"]
-    ]
-    if platform.system() != host:
-        parser.error(f"prepare {args.target} Skia resources on a {host} host")
+    if args.target == HMOS_TARGET:
+        args.native_sysroot = (
+            args.native_sysroot
+            or (args.prefix or ROOT / "sysroot/lib" / args.target) / "native/sysroot"
+        ).resolve()
+        args.cc = hmos_compiler(args.cc)
+        if args.sdk is not None:
+            parser.error("HMOS uses --native-sysroot rather than an Apple --sdk")
+    else:
+        if args.native_sysroot is not None:
+            parser.error("--native-sysroot requires the HMOS target")
+        host = {"darwin": "Darwin", "ios": "Darwin", "windows": "Windows", "linux": "Linux"}[
+            native_configuration(args.target)["os"]
+        ]
+        if platform.system() != host:
+            parser.error(f"prepare {args.target} Skia resources on a {host} host")
     if args.jobs < 1:
         parser.error("--jobs must be positive")
     args.build_dir = args.build_dir.resolve()

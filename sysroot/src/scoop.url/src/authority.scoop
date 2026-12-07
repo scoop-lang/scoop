@@ -9,7 +9,7 @@ public class UrlAuthority internal constructor(
      */
     public val encodedUserInfo: String?,
     /**
-     * The serialized host component, including brackets for an IP literal when applicable.
+     * The encoded host component, excluding brackets around an IP literal.
      */
     public val encodedHost: String,
     /**
@@ -26,7 +26,8 @@ public class UrlAuthority internal constructor(
     /**
      * Compares the authority's serialized representation.
      */
-    public override operator fun equals(other: UrlAuthority): Boolean = toString() == other.toString()
+    public override operator fun equals(other: UrlAuthority): Boolean = toString() ==
+        other.toString()
     /**
      * Hashes the serialized representation used by equality.
      */
@@ -44,21 +45,27 @@ public class UrlAuthority internal constructor(
                 else -> iriDisplay(encodedHost)
             }
         }
-        if (hostKind == 2 || hostKind == 3) output.append("[").append(host).append("]")
-        else output.append(host)
+        if (hostKind == 2 || hostKind == 3)
+            output.append("[").append(host).append("]")
+        else
+            output.append(host)
         if (port != None) output.append(":").append(port!!.toString())
         return output.toString()
     }
 
     /**
      * Validates and returns the DNS or IP network-host representation.
+     *
+     * @throws scoop.url.UrlParseException If the supplied text is not a valid URL.
      */
     public fun networkHost(): UrlHost = when (resolution) {
         case HostResolution.Dns(val name) -> UrlHost.Dns(stripRootDot(name.ascii))
         case HostResolution.Ipv4(val bytes) -> UrlHost.Ipv4(bytes)
         case HostResolution.Ipv6(val bytes) -> UrlHost.Ipv6(bytes)
-        case HostResolution.Invalid(val detail, None) -> throw UrlParseException(UrlComponent.Host, None, detail)
-        case HostResolution.Invalid(val detail, Some(val error)) -> throw UrlParseException(UrlComponent.Host, None, detail, Some(error))
+        case HostResolution.Invalid(val detail, None) ->
+            throw UrlParseException(UrlComponent.Host, None, detail)
+        case HostResolution.Invalid(val detail, Some(val error)) ->
+            throw UrlParseException(UrlComponent.Host, None, detail, Some(error))
     }
 }
 
@@ -70,19 +77,24 @@ public class UrlOrigin internal constructor(
      * The normalized HTTP or HTTPS scheme.
      */
     public val scheme: String,
-        /**
+    /**
          * The normalized DNS or IP host used for origin equality.
          */
-        public val host: UrlHost,
-        /**
+    public val host: UrlHost,
+    /**
          * The effective network port, including the scheme default when omitted.
          */
-        public val port: Int
+    public val port: Int
 ) : Equals<UrlOrigin>, Hash, ToString {
     /**
      * Compares scheme, normalized host, and effective port.
      */
-    public override operator fun equals(other: UrlOrigin): Boolean = scheme == other.scheme && host == other.host && port == other.port
+    public override operator fun equals(other: UrlOrigin): Boolean = scheme ==
+        other.scheme &&
+        host ==
+        other.host &&
+        port ==
+        other.port
     /**
      * Hashes the same scheme, host, and port used by equality.
      */
@@ -90,29 +102,19 @@ public class UrlOrigin internal constructor(
     /**
      * Serializes the host and port, omitting the scheme default unless explicitly requested.
      */
-    public fun authority(includeDefaultPort: Boolean = false): String =
-        host.authorityText() + (if (includeDefaultPort || port != defaultUrlPort(scheme)) ":" + port.toString() else "")
+    public fun authority(includeDefaultPort: Boolean = false): String = host.authorityText() +
+        (if (includeDefaultPort || port != defaultUrlPort(scheme)) ":" + port.toString() else "")
     /**
      * Serializes the scheme and normalized origin authority.
      */
     public override fun toString(): String = scheme + "://" + authority()
 }
 
-internal fun isNetworkScheme(scheme: String?): Boolean =
-    scheme != None && (scheme!! == "http" || scheme!! == "https" || scheme!! == "ws" || scheme!! == "wss")
+internal fun isNetworkScheme(scheme: String?): Boolean = scheme !=
+    None &&
+    (scheme!! == "http" || scheme!! == "https" || scheme!! == "ws" || scheme!! == "wss")
 
-internal fun defaultUrlPort(scheme: String): Int = if (scheme == "https" || scheme == "wss") 443 else 80
-
-internal fun urlPort(text: String?): Int? {
-    if (text == None) return None
-    if (text!!.charLength == 0L) urlError(UrlComponent.Port, "explicit port cannot be empty")
-    var value = 0
-    for (character in text!!) {
-        val digit = character.code - 48
-        if (digit < 0 || digit > 9 || value > 6553 || (value == 6553 && digit > 5)) {
-            urlError(UrlComponent.Port, "port must be decimal in 0..65535")
-        }
-        value = value * 10 + digit
-    }
-    return Some(value)
-}
+internal fun defaultUrlPort(scheme: String): Int = if (scheme == "https" || scheme == "wss")
+    443
+else
+    80

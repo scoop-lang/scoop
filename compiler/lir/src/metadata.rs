@@ -409,7 +409,6 @@ pub struct Layout {
     pub align: u64,
     pub fields: Vec<FieldLayout>,
     pub c_layout: Option<LirCLayoutContract>,
-    pub interior_mutable: bool,
     pub kind: LayoutKind,
 }
 
@@ -988,10 +987,6 @@ impl EnumDefs {
         id
     }
 
-    pub fn set_scan(&mut self, id: EnumDefId, scan: RefScan) {
-        self.definitions[id].scan = scan;
-    }
-
     /// Refine a raw enum/id pair into a variant identity owned by this store.
     pub fn variant_ref(&self, definition: EnumDefId, variant: u32) -> Option<LirVariantRef> {
         let definition_index = definition.into_raw().into_u32() as usize;
@@ -1171,8 +1166,9 @@ pub enum EnumRepr {
         payload_variant: u32,
     },
     /// A tag followed by one optional shared pure-value payload slot and
-    /// one disjoint slot for every variant that contains managed refs.
+    /// slots whose variants have compatible reference maps.
     Tagged {
+        tag: crate::IntegerWidth,
         variants: Vec<EnumVariantRepr>,
         size: u64,
         align: u64,
@@ -1186,8 +1182,7 @@ pub struct EnumVariantRepr {
     pub slot_offset: u64,
     pub slot_size: u64,
     pub slot_align: u64,
-    /// Copied from the fully specialized MIR variant. Only GC-free
-    /// variants may share the pure-value payload slot.
+    /// This variant uses the shared pure-value payload region.
     pub gc_free: bool,
 }
 

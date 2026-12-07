@@ -349,13 +349,11 @@ pub(super) struct StructRegistry {
     pub(super) hir_ids: HashMap<mir::StructId, hir::StructId>,
 }
 
-/// Classify a MIR type while constructing compiler-synthesized concrete
-/// aggregates. Source aggregates copy this mandatory bit from concrete HIR;
-/// synthesized aggregates must derive it atomically with their definition.
+/// Use the concrete nominal GC facts when classifying values and tuple fields.
 pub(super) fn mir_type_gc_free(
     ty: &mir::Type,
-    structs: &StructRegistry,
-    enums: &EnumRegistry,
+    structs: &Arena<mir::StructDef>,
+    enums: &Arena<mir::EnumDef>,
 ) -> bool {
     match ty {
         mir::Type::Unit
@@ -365,8 +363,8 @@ pub(super) fn mir_type_gc_free(
         | mir::Type::Ptr(_)
         | mir::Type::FunPtr(_)
         | mir::Type::GcLeafFunPtr(_) => true,
-        mir::Type::Struct(id) => structs.defs[*id].gc_free,
-        mir::Type::Enum(id, _) => enums.defs[*id].gc_free,
+        mir::Type::Struct(id) => structs[*id].gc_free,
+        mir::Type::Enum(id, _) => enums[*id].gc_free,
         mir::Type::Tuple(elements) => elements
             .iter()
             .all(|element| mir_type_gc_free(element, structs, enums)),

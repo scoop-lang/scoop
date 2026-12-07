@@ -26,26 +26,12 @@ fn build_fixture(root_fixture: &str, native: bool) -> Fixture {
         .unwrap()
         .parent()
         .unwrap();
-    let compiler = std::env::var_os("SCOOP_TEST_PAIRED_SCOOPC")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            std::env::current_exe()
-                .unwrap()
-                .parent()
-                .unwrap()
-                .parent()
-                .unwrap()
-                .join("scoopc")
-        });
+    let compiler = crate::cargo_tools::companion("scoopc");
     assert!(
         compiler.is_file(),
         "build the paired scoopc before program-link tests"
     );
-    let triple = if cfg!(target_os = "linux") {
-        "x86_64-unknown-linux-gnu"
-    } else {
-        "aarch64-apple-darwin"
-    };
+    let triple = scoop_toolchain::host_target_triple().unwrap();
     let target = ResolvedTargetProfile::resolve(triple).unwrap();
     let sysroot = std::env::var_os("SCOOP_SYSROOT")
         .map(PathBuf::from)
@@ -106,6 +92,7 @@ fn build_fixture(root_fixture: &str, native: bool) -> Fixture {
             keep_symbols: true,
             emit_debug_file: false,
             enable_stack_trace: false,
+            ..Default::default()
         },
         &library_paths,
         &path.join("program"),

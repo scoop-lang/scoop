@@ -10,7 +10,7 @@ internal suspend fun awaitHttpOwnerStart(caller: Job, start: (Channel<Unit>) -> 
     val cancelled = caller.invokeOnCancellation { _ -> task.cancel() }
     try {
         nonCancellableScope { ready.receive() }
-    } catch (error: ChannelClosedException) {
+    } catch (_: ChannelClosedException) {
         caller.ensureActive()
         task.ensureActive()
         throw IllegalStateException(Some("HTTP owner ended before initialization"))

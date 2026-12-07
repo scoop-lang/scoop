@@ -33,7 +33,11 @@ impl Lowerer {
             } else {
                 format!("duplicate type `{name}` (already declared as {kind})")
             };
-            self.error(declaration.name.span, message);
+            self.error(
+                scoop_source::DiagnosticCode::E0301,
+                declaration.name.span,
+                message,
+            );
             return;
         }
         let access = if let Some(owner) = owner {
@@ -83,6 +87,7 @@ impl Lowerer {
     pub(crate) fn declare_local_type_alias(&mut self, declaration: &ast::TypeAliasDecl) {
         if self.scopes.type_declared_here(&declaration.name.text) {
             self.error(
+                scoop_source::DiagnosticCode::E0301,
                 declaration.name.span,
                 format!("duplicate local typealias `{}`", declaration.name.text),
             );
@@ -103,6 +108,7 @@ impl Lowerer {
             self.scopes
                 .declare_type_alias(declaration.name.text.clone(), previous);
             self.error(
+                scoop_source::DiagnosticCode::E0301,
                 declaration.name.span,
                 format!("duplicate local typealias `{}`", declaration.name.text),
             );
@@ -145,6 +151,7 @@ impl Lowerer {
                 .any(|existing| existing.name == parameter.name.text)
             {
                 self.error(
+                    scoop_source::DiagnosticCode::E0301,
                     parameter.span,
                     format!("duplicate type parameter `{}`", parameter.name.text),
                 );
@@ -153,7 +160,7 @@ impl Lowerer {
             let id = self.fresh_source_type_param(parameter, parameters.len());
             parameters.push(crate::lower_type_param_decl(parameter, id));
         }
-        let id = self.source_type_aliases.alloc(SourceTypeAlias {
+        let alias = SourceTypeAlias {
             annotations: declaration.annotations.clone(),
             lexical: false,
             name: declaration.name.text.clone(),
@@ -168,7 +175,8 @@ impl Lowerer {
             origin: self.definition_origin(declaration.span),
             file,
             resolution: TypeAliasResolution::Unresolved,
-        });
+        };
+        let id = self.source_type_aliases.alloc(alias);
         self.observe_type_declaration(
             file,
             declaration.name.span,

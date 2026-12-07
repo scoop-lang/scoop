@@ -30,7 +30,9 @@ public enum HttpCacheMode {
     /**
      * Requires a usable cached response without making a network request.
      */
-    OnlyIfCached }
+    OnlyIfCached
+}
+
 /**
  * Where the response came from in the cache workflow.
  */
@@ -50,7 +52,8 @@ public enum HttpCacheStatus {
     /**
      * Only-if-cached could not provide a usable representation.
      */
-    Unsatisfied }
+    Unsatisfied
+}
 
 /**
  * Explicit cache storage, identity partition, and clock used for freshness calculations.
@@ -78,20 +81,24 @@ public class HttpCacheKey public constructor(
      * The cache isolation partition.
      */
     public val partition: String,
-        /**
+    /**
          * The normalized request URL used as the storage key.
          */
-        public val url: String,
-        /**
+    public val url: String,
+    /**
          * The request identity component separating authenticated variants.
          */
-        public val identity: String
+    public val identity: String
 ) : Equals<HttpCacheKey>, Hash {
     /**
      * Compares partition, URL, and identity exactly.
      */
-    public override operator fun equals(other: HttpCacheKey): Boolean =
-        partition == other.partition && url == other.url && identity == other.identity
+    public override operator fun equals(other: HttpCacheKey): Boolean = partition ==
+        other.partition &&
+        url ==
+        other.url &&
+        identity ==
+        other.identity
     /**
      * Hashes all three components consistently with equality.
      */
@@ -105,32 +112,47 @@ public class HttpCacheRequest public constructor(
     /**
      * The request's storage identity.
      */
-    public val key: HttpCacheKey, fields: List<HttpField>) {
+    public val key: HttpCacheKey,
+    fields: List<HttpField>
+) {
     /**
      * A snapshot of request fields for Vary matching.
      */
     public val fields: Array<HttpField> = fields.toArray()
     internal val fingerprints: Map<String, String> = clientCacheFingerprints(this.fields)
-    internal fun fieldFingerprint(name: String): String = fingerprints[name] ?: clientEmptyCacheFingerprint
+    internal fun fieldFingerprint(name: String): String = fingerprints[name] ?:
+        clientEmptyCacheFingerprint
 }
 
 /**
  * One normalized Vary field name and its request-field fingerprint; wildcard names are rejected.
+ *
+ * @throws IllegalArgumentException If name is not a valid field name or is the wildcard Vary value
+ *   '*'.
  */
-public class HttpCacheVary public constructor(name: String,
+public class HttpCacheVary public constructor(
+    name: String,
     /**
      * The normalized request-field fingerprint for this variant.
      */
-    public val fingerprint: String) {
+    public val fingerprint: String
+) {
     /**
      * The normalized field name, excluding wildcard.
      */
     public val name: String = HttpVary([name]).names[0L]
-    init { if (this.name == "*") throw IllegalArgumentException(Some("wildcard Vary cannot identify a reusable cache entry")) }
+    init {
+        if (this.name == "*")
+            throw IllegalArgumentException(
+                Some("wildcard Vary cannot identify a reusable cache entry")
+            )
+    }
 }
 
 /**
  * Stored response metadata, request/response times, and sorted unique Vary fingerprints.
+ *
+ * @throws IllegalArgumentException If two stored Vary fields have the same normalized name.
  */
 public class HttpCacheRecord public constructor(
     /**
@@ -154,19 +176,23 @@ public class HttpCacheRecord public constructor(
     /**
      * Sorted unique Vary names with their request fingerprints.
      */
-    public val vary: Array<HttpCacheVary> = vary.sortedBy<HttpCacheVary, String> { field -> field.name }.toArray()
+    public val vary: Array<HttpCacheVary> = vary
+        .sortedBy<HttpCacheVary, String> { field -> field.name }
+        .toArray()
     internal val parsedDate: Instant? = clientCacheDate(head.fields, "Date", receivedAt)
     internal val responseDate: Instant = parsedDate ?: receivedAt
     init {
-        for (index in 1L..<this.vary.size) if (this.vary[index - 1L].name == this.vary[index].name)
-            throw IllegalArgumentException(Some("duplicate cache Vary field"))
+        for (index in 1L..<this.vary.size)
+            if (this.vary[index - 1L].name == this.vary[index].name)
+                throw IllegalArgumentException(Some("duplicate cache Vary field"))
     }
     /**
      * Tests key equality and every stored Vary fingerprint against a cache request.
      */
     public fun matches(request: HttpCacheRequest): Boolean {
         if (key != request.key) return false
-        for (field in vary) if (field.fingerprint != request.fieldFingerprint(field.name)) return false
+        for (field in vary)
+            if (field.fingerprint != request.fieldFingerprint(field.name)) return false
         return true
     }
 
@@ -177,18 +203,34 @@ public class HttpCacheRecord public constructor(
         /**
          * Builds stored metadata and Vary fingerprints from a request/response pair, rejecting
          * wildcard Vary.
+         *
+         * @throws IllegalArgumentException If wildcard Vary cannot identify a reusable cache entry.
          */
-        public fun fromResponse(request: HttpCacheRequest, head: HttpResponseHead, sentAt: Instant, receivedAt: Instant): HttpCacheRecord {
+        public fun fromResponse(
+            request: HttpCacheRequest,
+            head: HttpResponseHead,
+            sentAt: Instant,
+            receivedAt: Instant
+        ): HttpCacheRecord {
             val names = HttpVary.parseFields(head.fields).names.sorted()
             val vary = ArrayList<HttpCacheVary>()
             var previous: String? = None
             for (name in names) {
-                if (name == "*") throw IllegalArgumentException(Some("wildcard Vary cannot identify a reusable cache entry"))
+                if (name == "*")
+                    throw IllegalArgumentException(
+                        Some("wildcard Vary cannot identify a reusable cache entry")
+                    )
                 if (previous == Some(name)) continue
                 vary.add(HttpCacheVary(name, request.fieldFingerprint(name)))
                 previous = Some(name)
             }
-            return HttpCacheRecord(request.key, clientStoredCacheHead(clientCacheWithDate(head, receivedAt)), sentAt, receivedAt, vary)
+            return HttpCacheRecord(
+                request.key,
+                clientStoredCacheHead(clientCacheWithDate(head, receivedAt)),
+                sentAt,
+                receivedAt,
+                vary
+            )
         }
     }
 }
@@ -249,13 +291,18 @@ public interface HttpCache {
     public suspend fun invalidate(partition: String, url: String)
 }
 
-internal fun clientCacheUrl(url: Url): String = url.httpOrigin().toString() + url.httpRequestTarget()
+internal fun clientCacheUrl(url: Url): String = url.httpOrigin().toString() +
+    url.httpRequestTarget()
 
 internal fun sameClientCacheVariant(first: HttpCacheRecord, second: HttpCacheRecord): Boolean {
     if (first.key != second.key || first.vary.size != second.vary.size) return false
     for (index in 0L..<first.vary.size) {
-        if (first.vary[index].name != second.vary[index].name ||
-            first.vary[index].fingerprint != second.vary[index].fingerprint) return false
+        if (first.vary[index].name !=
+            second.vary[index].name ||
+            first.vary[index].fingerprint !=
+            second.vary[index].fingerprint
+        )
+            return false
     }
     return true
 }
@@ -263,6 +310,7 @@ internal fun sameClientCacheVariant(first: HttpCacheRecord, second: HttpCacheRec
 internal fun replacedClientCacheVariant(first: HttpCacheRecord, second: HttpCacheRecord): Boolean {
     if (first.key != second.key) return false
     if (first.vary.size != second.vary.size) return true
-    for (index in 0L..<first.vary.size) if (first.vary[index].name != second.vary[index].name) return true
+    for (index in 0L..<first.vary.size)
+        if (first.vary[index].name != second.vary[index].name) return true
     return sameClientCacheVariant(first, second)
 }

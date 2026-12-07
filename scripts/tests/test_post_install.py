@@ -50,7 +50,8 @@ class PostInstallTests(unittest.TestCase):
         (plan / "targets.list").write_text("\n".join(targets) + "\n")
         for target in targets:
             (plan / f"{target}.list").write_text("scoop.core\nscoop.std\n")
-            (plan / f"{target}.gui.list").write_text("scoop.window\nscoop.ui\n")
+            if target in gui_installed:
+                (plan / f"{target}.gui.list").write_text("scoop.window\nscoop.ui\n")
         for name in ("scoop.core", "scoop.std", "scoop.window", "scoop.ui"):
             manifest = self.root / "src" / name / "Cone.toml"
             manifest.parent.mkdir(parents=True)

@@ -36,9 +36,30 @@ pub enum RenameError {
     Cancelled,
     Analysis(ProjectAnalysisError),
     Unavailable(&'static str),
+    Internal(&'static str),
     InvalidName,
     Conflict(Origin),
     Edit(SnapshotEditError),
+}
+
+impl RenameError {
+    pub fn code(&self) -> Option<scoop_source::DiagnosticCode> {
+        use scoop_source::DiagnosticCode as C;
+        Some(match self {
+            Self::Cancelled | Self::Edit(SnapshotEditError::Cancelled) => return None,
+            Self::Analysis(_)
+            | Self::Unavailable(_)
+            | Self::Edit(SnapshotEditError::MissingSource(_)) => C::E2505,
+            Self::Internal(_) => C::ICE2502,
+            Self::InvalidName => C::E2506,
+            Self::Conflict(_) => C::E2507,
+            Self::Edit(SnapshotEditError::SourceChanged(_)) => C::E2504,
+            Self::Edit(SnapshotEditError::InvalidRange(_) | SnapshotEditError::Overlap(_)) => {
+                C::E2503
+            }
+            Self::Edit(SnapshotEditError::SourceLength(_)) => C::E2205,
+        })
+    }
 }
 
 impl fmt::Display for RenameError {
@@ -46,6 +67,7 @@ impl fmt::Display for RenameError {
         match self {
             Self::Cancelled => formatter.write_str("rename was cancelled"),
             Self::Analysis(error) => write!(formatter, "rename analysis is unavailable: {error:?}"),
+            Self::Internal(reason) => write!(formatter, "internal compiler error: {reason}"),
             Self::Unavailable(reason) => formatter.write_str(reason),
             Self::InvalidName => formatter.write_str("new name is not a valid source identifier"),
             Self::Conflict(_) => {
@@ -128,13 +150,7 @@ impl SemanticSession {
         let edits = plan.edits(&world, &spelling);
         let candidate = snapshot.with_edits(&edits).map_err(RenameError::Edit)?;
         world.check()?;
-        let mut session = Self {
-            projects: self
-                .projects
-                .iter()
-                .map(|project| project.for_edits())
-                .collect(),
-        };
+        let mut session = self.for_edits();
         let updated = World::load(
             &mut session,
             &candidate,

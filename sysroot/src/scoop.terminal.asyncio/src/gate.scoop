@@ -14,10 +14,14 @@ internal class SessionGate {
 
     private fun <R> locked(block: () -> R): R {
         while (!held.compareAndSet(false, true, MemoryOrder.Acquire, MemoryOrder.Relaxed)) {}
-        try { return block() }
-        finally { held.store(false, MemoryOrder.Release) }
+        try {
+            return block()
+        } finally {
+            held.store(false, MemoryOrder.Release)
+        }
     }
 
+    /** Claims input and output directions together under one lock, so a failed mixed operation cannot leave one direction reserved. */
     internal fun acquire(reading: Boolean, writing: Boolean) {
         locked {
             if (closing) throw IoClosedException()
@@ -36,21 +40,29 @@ internal class SessionGate {
             if (writing) output = false
             val callbacks = ArrayList<Continuation<Unit>>()
             if (!input && !output) {
-                for (waiter in waiters) callbacks.add(waiter)
+                for (waiter in waiters)
+                    callbacks.add(waiter)
                 waiters.clear()
             }
             callbacks
         }
-        for (waiter in ready) waiter.resume(Unit)
+        for (waiter in ready)
+            waiter.resume(Unit)
     }
 
-    internal fun beginClose() { locked { closing = true } }
+    internal fun beginClose() {
+        locked { closing = true }
+    }
 
     internal suspend fun awaitIdle() {
         suspendCoroutine<Unit> { continuation ->
             val immediate = locked {
-                if (!input && !output) true
-                else { waiters.add(continuation); false }
+                if (!input && !output)
+                    true
+                else {
+                    waiters.add(continuation);
+                    false
+                }
             }
             if (immediate) continuation.resume(Unit)
         }

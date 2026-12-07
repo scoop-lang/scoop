@@ -1,7 +1,6 @@
 use std::fmt;
 
 use scoop_hir::CrossConeHirInterfaceIndexError;
-use scoop_wire::HashError;
 
 use super::super::{StrongArtifactAssemblyError, StrongArtifactSectionV1};
 use crate::{
@@ -12,7 +11,6 @@ use crate::{
 #[derive(Debug)]
 pub enum CrossConeLayoutArtifactWriteError {
     TestDirectory(crate::TestDirectoryError),
-    Compatibility(HashError),
     HirInterfaceIndex(CrossConeHirInterfaceIndexError),
     Encoding {
         section: StrongArtifactSectionV1,
@@ -74,7 +72,6 @@ impl fmt::Display for CrossConeLayoutArtifactWriteError {
 impl std::error::Error for CrossConeLayoutArtifactWriteError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Compatibility(source) => Some(source),
             Self::HirInterfaceIndex(source) => Some(source),
             Self::Encoding { source, .. } => Some(source),
             Self::MetadataSection { source, .. } => Some(source),

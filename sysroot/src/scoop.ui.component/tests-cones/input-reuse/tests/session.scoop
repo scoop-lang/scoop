@@ -11,7 +11,7 @@ import scoop.window.*
 
 @Test
 private class ComponentInputReuseTest {
-    @Test
+    @Test(useProcess = true)
     fun `cached button text retains hover pixels and stops work after the final transition`() {
         val probe = ButtonInputProbe()
         val source = ThemeSource(probe.theme)
@@ -40,16 +40,17 @@ internal class ButtonInputProbe {
     private var quiet: FrameSnapshot? = None
     var window: Window? = None
     var baseline: Array<Long> = []
+    private var baselineGeometries = 0
     var baselineMetrics = 0
     var frames = 0
-    var phase = 0
+    var phase = -1
     var finished = false
 
     fun event(host: UiHost, active: ActiveApplication, event: ApplicationEvent) {
         when (event) {
             case Resumed -> {
                 active.setControlFlow(
-                    ControlFlow.WaitUntil(MonotonicTimeSource.markNow() + Duration.seconds(20L))
+                    ControlFlow.WaitUntil(MonotonicTimeSource.now() + Duration.seconds(20L))
                 )
                 val native =
                     active.createWindow(
@@ -78,7 +79,7 @@ internal class ButtonInputProbe {
                     phase = 7
                     active.setControlFlow(
                         ControlFlow.WaitUntil(
-                            MonotonicTimeSource.markNow() + Duration.milliseconds(250L)
+                            MonotonicTimeSource.now() + Duration.milliseconds(250L)
                         )
                     )
                 }
@@ -95,16 +96,26 @@ internal class ButtonInputProbe {
     fun accepted(active: ActiveApplication, generation: Int, pixels: Array<Long>) {
         frames += 1
         when (phase) {
-            case 0 -> {
+            case - 1 -> {
                 if (frames < 3)
                     scope!!.requestFrame()
                 else {
                     baseline = pixels
                     baselineMetrics = theme.metrics
-                    phase = 1
-                    version.value = 1
+                    baselineGeometries = theme.sceneGeometries
+                    assertTrue(baselineGeometries > 0)
+                    phase = 0
+                    scope!!.requestFrame()
                 }
             }
+
+            case 0 -> {
+                assertEquals(baselineGeometries, theme.sceneGeometries)
+                assertTrue(samePixels(baseline, pixels))
+                phase = 1
+                version.value = 1
+            }
+
             case 1 -> if (generation == 1) {
                 assertEquals(baselineMetrics, theme.metrics)
                 phase = 2
@@ -143,7 +154,7 @@ internal class ButtonInputProbe {
                     phase = 6
                     active.setControlFlow(
                         ControlFlow.WaitUntil(
-                            MonotonicTimeSource.markNow() + Duration.milliseconds(400L)
+                            MonotonicTimeSource.now() + Duration.milliseconds(400L)
                         )
                     )
                 }

@@ -10,7 +10,8 @@ pub(super) fn discover(
     let mut manifests = Manifests::new(cache.cloned(), overlays.clone());
     let input = input_manifest(cwd, input, &mut manifests)?;
     let selected = manifests.load(&input)?;
-    let owner = find_owner(&selected, &mut manifests, boundary)?;
+    let mut chain = Vec::new();
+    let owner = find_owner(&selected, &mut manifests, boundary, &mut chain)?;
     let definition = owner.document.workspace.as_ref();
     let mut paths = Vec::new();
     if owner.document.cone.is_some() {
@@ -24,17 +25,21 @@ pub(super) fn discover(
                 .join("Cone.toml");
             let loaded = manifests.load(&path)?;
             if loaded.document.workspace.is_some() {
-                return Err(
-                    PmError::new("a nested workspace cannot be an outer workspace member")
-                        .at(owner.origin(member.span.clone())),
-                );
+                return Err(PmError::new(
+                    scoop_source::DiagnosticCode::E2018,
+                    "a nested workspace cannot be an outer workspace member",
+                )
+                .at(owner.origin(member.span.clone())));
             }
             if paths
                 .iter()
                 .any(|(_, existing)| existing.path == loaded.path)
             {
-                return Err(PmError::new("duplicate workspace member")
-                    .at(owner.origin(member.span.clone())));
+                return Err(PmError::new(
+                    scoop_source::DiagnosticCode::E2018,
+                    "duplicate workspace member",
+                )
+                .at(owner.origin(member.span.clone())));
             }
             paths.push((member.value.as_str().to_owned(), loaded));
         }
@@ -45,11 +50,14 @@ pub(super) fn discover(
         let cone = expand::expand(&loaded, definition.map(|_| owner.as_ref()))?;
         let key = DependencyCoordinateKey::from_coordinate(&cone.coordinate);
         if let Some(previous) = members.get(&key) {
-            return Err(PmError::new(format!(
-                "duplicate workspace coordinate {key}: {} and {}",
-                previous.manifest.display(),
-                loaded.path.display()
-            )));
+            return Err(PmError::new(
+                scoop_source::DiagnosticCode::E2018,
+                format!(
+                    "duplicate workspace coordinate {key}: {} and {}",
+                    previous.manifest.display(),
+                    loaded.path.display()
+                ),
+            ));
         }
         if selected.path != owner.path && selected.path == loaded.path {
             invoking_member = Some(key.clone());
@@ -57,6 +65,7 @@ pub(super) fn discover(
         members.insert(
             key,
             WorkspaceMember {
+                owner: None,
                 input_directory: loaded.input_directory.clone(),
                 relative_path,
                 directory: loaded.directory.clone(),
@@ -77,15 +86,21 @@ pub(super) fn discover(
                 .find(|(_, member)| member.relative_path == path.value.as_str())
                 .map(|(key, _)| key.clone())
                 .ok_or_else(|| {
-                    PmError::new(format!(
-                        "default member {:?} is not a workspace member",
-                        path.value.as_str()
-                    ))
+                    PmError::new(
+                        scoop_source::DiagnosticCode::E2018,
+                        format!(
+                            "default member {:?} is not a workspace member",
+                            path.value.as_str()
+                        ),
+                    )
                     .at(owner.origin(path.span.clone()))
                 })?;
             if !defaults.insert(key) {
-                return Err(PmError::new("duplicate default workspace member")
-                    .at(owner.origin(path.span.clone())));
+                return Err(PmError::new(
+                    scoop_source::DiagnosticCode::E2018,
+                    "duplicate default workspace member",
+                )
+                .at(owner.origin(path.span.clone())));
             }
         }
         defaults.into_iter().collect()
@@ -98,10 +113,10 @@ pub(super) fn discover(
     } else {
         members.keys().cloned().collect()
     };
-    Ok(Workspace {
+    let mut workspace = Workspace {
         root: owner.directory.clone(),
         manifest: owner.path.clone(),
-        manifest_text: owner.text.clone(),
+        root_manifest: owner.clone(),
         document: owner.document.clone(),
         members,
         defaults,
@@ -109,13 +124,31 @@ pub(super) fn discover(
         inputs: manifests.inputs,
         missing_inputs: manifests.missing_inputs,
         overlays,
-    })
+    };
+    for (parent, entry, child) in chain.into_iter().rev() {
+        let parent = workspace
+            .members
+            .values()
+            .find(|member| member.manifest == parent.path)
+            .expect("registered parent was loaded first")
+            .relative_path
+            .clone();
+        workspace.invoking_member = Some(workspace.insert_subproject(&parent, &entry, &child)?);
+    }
+    Ok(workspace)
 }
+
+type Registration = (
+    Arc<LoadedManifest>,
+    scoop_manifest::package::Subproject,
+    Arc<LoadedManifest>,
+);
 
 fn find_owner(
     selected: &Arc<LoadedManifest>,
     manifests: &mut Manifests,
     boundary: Option<&Path>,
+    chain: &mut Vec<Registration>,
 ) -> PmResult<Arc<LoadedManifest>> {
     if selected.document.workspace.is_some() {
         return Ok(selected.clone());
@@ -129,6 +162,13 @@ fn find_owner(
             continue;
         }
         let parent = manifests.load(&path)?;
+        if let Some(entry) = parent.document.subprojects.iter().find(|entry| {
+            parent.directory.join(entry.path.as_path()) == selected.directory
+                || parent.input_directory.join(entry.path.as_path()) == selected.input_directory
+        }) {
+            chain.push((parent.clone(), entry.clone(), selected.clone()));
+            return find_owner(&parent, manifests, boundary, chain);
+        }
         if let Some(workspace) = &parent.document.workspace {
             for member in &workspace.members {
                 let path = parent
@@ -174,7 +214,10 @@ fn input_manifest(
         } else if metadata.is_file() && path.file_name().is_some_and(|name| name == "Cone.toml") {
             Ok(path)
         } else {
-            Err(PmError::new("input must be a Cone directory or Cone.toml"))
+            Err(PmError::new(
+                scoop_source::DiagnosticCode::E2002,
+                "input must be a Cone directory or Cone.toml",
+            ))
         };
     }
     for directory in cwd.ancestors() {
@@ -183,8 +226,8 @@ fn input_manifest(
             return Ok(path);
         }
     }
-    Err(PmError::new(format!(
-        "no Cone.toml found from {} or its parents",
-        cwd.display()
-    )))
+    Err(PmError::new(
+        scoop_source::DiagnosticCode::E2002,
+        format!("no Cone.toml found from {} or its parents", cwd.display()),
+    ))
 }

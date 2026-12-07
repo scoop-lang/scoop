@@ -4,37 +4,60 @@ import scoop.http.*
 
 /** A mutable response draft, valid only during its beforeCommit callback sequence. */
 public class HttpResponseDraft internal constructor(initialStatus: UInt, fields: List<HttpField>) {
-    private val values: ArrayList<HttpField> = ArrayList<HttpField>()
+    private val original: Array<HttpField> = if (fields is Array<HttpField>)
+        fields
+    else
+        fields.toArray()
+    private var edited: ArrayList<HttpField>? = None
     private var writable: Boolean = true
     private var currentStatus: UInt = initialStatus
-    init {
-        for (value in fields)
-            values.add(value)
+    private fun editableFields(): ArrayList<HttpField> {
+        if (present(edited)) return edited!!
+        val result = ArrayList<HttpField>(original.size)
+        for (value in original)
+            result.add(value)
+        edited = Some(result)
+        return result
     }
 
-    /** The final response status, writable only during preparation. */
+    /**
+     * The final response status, writable only during preparation.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public var status: UInt
-    get() = currentStatus
-    set(value) {
-        requireMutable();
-        currentStatus = value
-    }
+        get() = currentStatus
+        set(value) {
+            requireMutable();
+            currentStatus = value
+        }
     /** Returns an independent ordered snapshot of the current draft fields. */
-    public val fields: Array<HttpField> get() = values.toArray()
-    /** Adds an independent field without combining repeated values. */
+    public val fields: Array<HttpField> get() = edited?.toArray() ?: original
+    /**
+     * Adds an independent field without combining repeated values.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun add(value: HttpField) {
         requireMutable();
-        values.add(value)
+        editableFields().add(value)
     }
-    /** Removes every field with this ASCII case-insensitive name. */
+    /**
+     * Removes every field with this ASCII case-insensitive name.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun remove(name: String) {
         requireMutable()
         val bytes = name.toByteArray()
+        val values = editableFields()
         var index = values.size
         while (index > 0L) {
             index -= 1L
-            if (values[index].hasName(bytes))
-                values.removeAt(index)
+            if (values[index].hasName(bytes)) values.removeAt(index)
         }
     }
     /** Replaces all fields with the new field's name. */
@@ -44,8 +67,7 @@ public class HttpResponseDraft internal constructor(initialStatus: UInt, fields:
     }
 
     private fun requireMutable() {
-        if (!writable)
-            throw IllegalStateException(Some("response draft is no longer mutable"))
+        if (!writable) throw IllegalStateException(Some("response draft is no longer mutable"))
     }
     internal fun seal() {
         writable = false
@@ -57,10 +79,9 @@ internal enum HeaderChange {
 }
 
 /** Response mutations allowed before execution, with read-only completion facts afterwards. */
-public class HttpResponse internal constructor() {
+public class HttpResponse internal constructor(private val lock: ServerLock) {
     /** Appends or expires cookies as independent Set-Cookie fields. */
     public val cookies: ResponseCookies get() = ResponseCookies(this)
-    internal val lock: ServerLock = ServerLock()
     private var changes: ArrayList<HeaderChange>? = None
     private var callbacks: ArrayList<(HttpResponseDraft) -> Unit>? = None
     private var claimed: Boolean = false
@@ -97,50 +118,44 @@ public class HttpResponse internal constructor() {
     }
 
     private fun change(value: HeaderChange) {
-        lock.withLock {
-            requireMutable()
-            if (!present(changes))
-                changes = Some(ArrayList<HeaderChange>())
-            changes!!.add(value)
-        }
+        lock
+            .withLock {
+                requireMutable()
+                if (!present(changes)) changes = Some(ArrayList<HeaderChange>())
+                changes!!.add(value)
+            }
     }
-    /** Registers a non-suspending draft callback; it runs at most once. */
+    /**
+     * Registers a non-suspending draft callback; it runs at most once.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun beforeCommit(callback: (HttpResponseDraft) -> Unit) {
-        lock.withLock {
-            requireMutable()
-            if (!present(callbacks))
-                callbacks = Some(ArrayList<(HttpResponseDraft) -> Unit>())
-            callbacks!!.add(callback)
-        }
+        lock
+            .withLock {
+                requireMutable()
+                if (!present(callbacks)) callbacks = Some(ArrayList<(HttpResponseDraft) -> Unit>())
+                callbacks!!.add(callback)
+            }
     }
 
-    internal fun claimUnchanged(): Boolean =
-        lock.withLock {
+    internal fun claimUnchanged(): Boolean = lock
+        .withLock {
             requireMutable()
-            if (present(changes) || present(callbacks))
-                return@withLock false
+            if (present(changes) || present(callbacks)) return@withLock false
             claimed = true
             true
         }
 
     internal fun prepare(result: HttpResult, minimal: Boolean): HttpResponseDraft {
-        val snapshot =
-            lock.withLock {
+        val snapshot = lock
+            .withLock {
                 requireMutable()
                 claimed = true
-                val pending =
-                    if (present(callbacks))
-                        callbacks!!.toArray()
-                    else
-                        []
+                val pending = if (present(callbacks)) callbacks!!.toArray() else []
                 callbacks = None
-                return@withLock (
-                    if (present(changes))
-                        changes!!.toArray()
-                    else
-                        [],
-                    pending
-                )
+                return@withLock (if (present(changes)) changes!!.toArray() else [], pending)
             }
         val(edits, beforeCommit) = snapshot
         val draft = HttpResponseDraft(result.status, result.fields)
@@ -154,8 +169,7 @@ public class HttpResponse internal constructor() {
             try {
                 for (callback in beforeCommit)
                     callback(draft)
-            }
-            catch (error: Throwable) {
+            } catch (error: Throwable) {
                 draft.seal();
                 throw CommitCallbackFailure(error)
             }
@@ -165,17 +179,18 @@ public class HttpResponse internal constructor() {
     }
 
     internal fun releasePreparation() {
-        lock.withLock {
-            if (!committed && !aborted)
-                claimed = false;
-            Unit
-        }
+        lock
+            .withLock {
+                if (!committed && !aborted) claimed = false;
+                Unit
+            }
     }
     internal fun commit(status: UInt) {
-        lock.withLock {
-            committed = true;
-            finalStatus = Some(status)
-        }
+        lock
+            .withLock {
+                committed = true;
+                finalStatus = Some(status)
+            }
     }
     internal fun finish() {
         lock.withLock { finished = true }
@@ -185,6 +200,7 @@ public class HttpResponse internal constructor() {
     }
 }
 
-internal class CommitCallbackFailure(val original: Throwable): Exception(
-    Some("beforeCommit failed")
-)
+internal class CommitCallbackFailure(val original: Throwable) :
+    Exception(
+        Some("beforeCommit failed")
+    )

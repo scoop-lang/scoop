@@ -23,8 +23,15 @@ impl Parser {
                     let navigation = self.bump();
                     if matches!(self.peek().kind, TokenKind::LBrace) {
                         return Err(Diagnostic::at(
+                            scoop_source::DiagnosticCode::E1504,
                             navigation.span,
-                            "copy update does not support safe navigation; unwrap the Option with `when` first",
+                            "copy update does not support safe navigation".to_owned(),
+                        )
+                        .with_note(
+                            scoop_source::DiagnosticNote::without_location(
+                                scoop_source::DiagnosticCode::H1502,
+                                "unwrap the Option with `when` first".to_owned(),
+                            ),
                         ));
                     }
                     let complete = self.fragment_is_complete(checkpoint);
@@ -177,23 +184,15 @@ impl Parser {
             );
             return self.missing_name("field name or tuple index");
         };
-        if let Some(index) = tuple_index(&text) {
-            if safe {
-                return self.missing_name("field name");
-            }
-            self.pos += 1;
-            return Ok(Expr::FieldAccess(FieldAccess {
-                span: Span::new(receiver.span().start, token.span.end),
-                receiver: Box::new(receiver),
-                selector: FieldSelector::Index(index, token.span),
-                navigation: Navigation::Direct,
-            }));
-        }
-        self.pos += 1;
         let name = Ident {
             text,
             span: token.span,
         };
+        let tuple_index = name.tuple_index();
+        if safe && tuple_index.is_some() {
+            return self.missing_name("field name");
+        }
+        self.pos += 1;
         let type_args = self.parse_explicit_call_type_args()?;
         if matches!(self.peek().kind, TokenKind::LParen) || self.starts_trailing_lambda() {
             let complete = complete && self.fragment_is_complete(checkpoint);
@@ -220,7 +219,10 @@ impl Parser {
         Ok(Expr::FieldAccess(FieldAccess {
             span: Span::new(receiver.span().start, token.span.end),
             receiver: Box::new(receiver),
-            selector: FieldSelector::Name(name),
+            selector: match tuple_index {
+                Some(index) => FieldSelector::Index(index, name),
+                None => FieldSelector::Name(name),
+            },
             navigation: if safe {
                 Navigation::Safe
             } else {

@@ -6,6 +6,10 @@
 #include "../darwin/backend.h"
 #define batch_lock(loop) pthread_mutex_lock(&(loop)->mutex)
 #define batch_unlock(loop) pthread_mutex_unlock(&(loop)->mutex)
+#elif defined(SCOOP_ASYNCIO_EPOLL)
+#include "../epoll/backend.h"
+#define batch_lock(loop) ((void)0)
+#define batch_unlock(loop) ((void)0)
 #else
 #include "../linux/backend.h"
 // Linux request retirement and logical completions are owned by the reactor thread.
@@ -57,6 +61,9 @@ void scoop_io_loop_rearm(ScoopIoLoop *loop, bool managed_ready) {
     if (managed_ready || loop->head)
         scoop_io_notify_locked(loop);
     pthread_mutex_unlock(&loop->mutex);
+#elif defined(SCOOP_ASYNCIO_EPOLL)
+    if (managed_ready || loop->head)
+        scoop_io_loop_wake(loop);
 #else
     // Coalesce owner submissions and completions at the boundary that returns to the scheduler.
     if (managed_ready || loop->head ||

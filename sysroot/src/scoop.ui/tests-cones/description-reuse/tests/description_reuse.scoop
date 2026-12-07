@@ -9,7 +9,7 @@ import scoop.window.*
 
 @Test
 private class DescriptionReuseTest {
-    @Test
+    @Test(useProcess = true)
     fun `all instance categories retain keyed and positional state and remount on type changes`() {
         val probe = DescriptionReuseProbe()
         val host = UiHost { owner, active, event -> probe.event(owner, active, event) }
@@ -39,7 +39,7 @@ internal class DescriptionReuseProbe {
         when (event) {
             case Resumed -> {
                 application.setControlFlow(
-                    ControlFlow.WaitUntil(MonotonicTimeSource.markNow() + Duration.seconds(10L))
+                    ControlFlow.WaitUntil(MonotonicTimeSource.now() + Duration.seconds(10L))
                 )
                 window =
                     host.attach(

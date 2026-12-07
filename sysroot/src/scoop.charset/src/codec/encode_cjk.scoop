@@ -1,0 +1,94 @@
+// Derived from WHATWG Encoding, copyright WHATWG; BSD-3-Clause source portions.
+package scoop.charset
+
+private fun gbCompatibility(code: Int): Int {
+    if (code >= 0xE78D && code <= 0xE793) return 0xA6D9 + code - 0xE78D
+    return when (code) {
+        case 0xE794 -> 0xA6EC
+        case 0xE795 -> 0xA6ED
+        case 0xE796 -> 0xA6F3
+        case 0xE81E -> 0xFE59
+        case 0xE826 -> 0xFE61
+        case 0xE82B -> 0xFE66
+        case 0xE82C -> 0xFE67
+        case 0xE832 -> 0xFE6D
+        case 0xE843 -> 0xFE7E
+        case 0xE854 -> 0xFE90
+        case 0xE864 -> 0xFEA0
+        else -> -1
+    }
+}
+
+internal fun encodeGb(encoder: Encoder, code: Int, gbk: Boolean): EncodeTurn {
+    if (code == 0xE5E5) return EncodeTurn.Unmappable(encoder)
+    if (gbk && code == 0x20AC) return EncodeTurn.Output(encoder, CodecBytes().append(0x80))
+    val compatibility = gbCompatibility(code)
+    if (compatibility >= 0)
+        return EncodeTurn.Output(encoder, codecBytes(compatibility shr 8L, compatibility and 255))
+    val pointer = encodeGbPointer(code)
+    if (pointer >= 0) {
+        val trailing = pointer % 190
+        return EncodeTurn
+            .Output(
+                encoder,
+                codecBytes(pointer / 190 + 0x81, trailing + (if (trailing < 0x3F) 0x40 else 0x41))
+            )
+    }
+    if (gbk) return EncodeTurn.Unmappable(encoder)
+    val range = encodeGbRange(code)
+    return EncodeTurn
+        .Output(
+            encoder,
+            codecBytes(
+                range / 12600 + 0x81, (range % 12600) / 1260 + 0x30,
+                (range % 1260) / 10 + 0x81, range % 10 + 0x30
+            )
+        )
+}
+
+internal fun encodeBig5(encoder: Encoder, code: Int): EncodeTurn {
+    val pointer = encodeBig5Pointer(code)
+    if (pointer < 0) return EncodeTurn.Unmappable(encoder)
+    val trailing = pointer % 157
+    return EncodeTurn
+        .Output(
+            encoder,
+            codecBytes(pointer / 157 + 0x81, trailing + (if (trailing < 0x3F) 0x40 else 0x62))
+        )
+}
+
+internal fun encodeShiftJis(encoder: Encoder, code: Int): EncodeTurn {
+    if (code == 0x80) return EncodeTurn.Output(encoder, CodecBytes().append(0x80))
+    if (code == 0xA5) return EncodeTurn.Output(encoder, CodecBytes().append(0x5C))
+    if (code == 0x203E) return EncodeTurn.Output(encoder, CodecBytes().append(0x7E))
+    if (code >= 0xFF61 && code <= 0xFF9F)
+        return EncodeTurn.Output(encoder, CodecBytes().append(code - 0xFF61 + 0xA1))
+    val pointer = encodeJisPointer(if (code == 0x2212) 0xFF0D else code, true)
+    if (pointer < 0) return EncodeTurn.Unmappable(encoder)
+    val leading = pointer / 188
+    val trailing = pointer % 188
+    return EncodeTurn
+        .Output(
+            encoder,
+            codecBytes(
+                leading + (if (leading < 0x1F) 0x81 else 0xC1),
+                trailing + (if (trailing < 0x3F) 0x40 else 0x41)
+            )
+        )
+}
+
+internal fun encodeEucJp(encoder: Encoder, code: Int): EncodeTurn {
+    if (code == 0xA5) return EncodeTurn.Output(encoder, CodecBytes().append(0x5C))
+    if (code == 0x203E) return EncodeTurn.Output(encoder, CodecBytes().append(0x7E))
+    if (code >= 0xFF61 && code <= 0xFF9F)
+        return EncodeTurn.Output(encoder, codecBytes(0x8E, code - 0xFF61 + 0xA1))
+    val pointer = encodeJisPointer(if (code == 0x2212) 0xFF0D else code)
+    if (pointer < 0) return EncodeTurn.Unmappable(encoder)
+    return EncodeTurn.Output(encoder, codecBytes(pointer / 94 + 0xA1, pointer % 94 + 0xA1))
+}
+
+internal fun encodeEucKr(encoder: Encoder, code: Int): EncodeTurn {
+    val pointer = encodeKoreanPointer(code)
+    if (pointer < 0) return EncodeTurn.Unmappable(encoder)
+    return EncodeTurn.Output(encoder, codecBytes(pointer / 190 + 0x81, pointer % 190 + 0x41))
+}

@@ -5,19 +5,31 @@ import scoop.window.*
 
 /** Ordered metadata from the caller's snapshot; navigation never builds item Views. */
 public interface NavigationSource {
+    /** Number of items in this collection. */
     public val count: Long
+    /** Returns the stable key of the item at the specified index. */
     public fun keyAt(index: Long): ViewKey
+    /** Finds the item with the specified stable key. Returns None if no item matches. */
     public fun indexOfKey(key: ViewKey): Long?
+    /** Reports whether the item at the specified index accepts interaction. */
     public fun enabledAt(index: Long): Boolean = true
+    /** Returns the text used to match the item at the specified index. */
     public fun searchTextAt(index: Long): String = ""
+    /** Returns the visible row at the specified index. */
     public fun rowAt(index: Long): Int = 0
+    /** Returns the column at the specified index. */
     public fun columnAt(index: Long): Int = 0
 }
 
+/** Behavior and appearance settings for the active item. */
 public struct ActiveItemOptions(
+    /** Layout settings or the most recent layout result. */
     val layout: NavigationLayout = NavigationLayout.Vertical,
+    /** Direction of layout, movement, or scrolling. */
     val direction: LayoutDirection? = None,
+    /** Whether keyboard navigation wraps at the first and last item. */
     val loop: Boolean = true,
+    /** Whether the control accepts user input. */
     val enabled: Boolean = true
 )
 
@@ -28,28 +40,37 @@ public class ActiveItems internal constructor(
     private var value: Binding<ViewKey?>,
     private var options: ActiveItemOptions,
     private var reveal: (ViewKey) -> Unit
-): Closeable {
+) : Closeable {
     private var closed = false
     private val input = scope.input
     private val registration = input.addDefaultAction { context, event -> handle(context, event) }
     init {
         try {
             reconcile()
-        }
-        catch (error: Throwable) {
+        } catch (error: Throwable) {
             registration.close();
             throw error
         }
     }
 
-    public val isClosed: Boolean get() {
-        val mounted = scope.isMounted;
-        return closed || !mounted || input.isClosed
-    }
-    public val activeKey: ViewKey? get() {
-        scope.isMounted
-        return value.value
-    }
+    /** Whether this resource has been closed. */
+    public val isClosed: Boolean
+        get() {
+            val mounted = scope.isMounted;
+            return closed || !mounted || input.isClosed
+        }
+    /** Key of the currently active item. */
+    public val activeKey: ViewKey?
+        get() {
+            scope.isMounted
+            return value.value
+        }
+    /**
+     * Replaces the current input values used by this component or model.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun update(
         source: NavigationSource,
         active: Binding<ViewKey?>,
@@ -66,16 +87,20 @@ public class ActiveItems internal constructor(
     private fun reconcile() {
         requireUi(source.count >= 0L, "negative navigation source count")
         when (value.value) {
-            case Some(val key) -> if (navigationIndex(source, key) == None)
-                value.value = None
+            case Some(val key) -> if (navigationIndex(source, key) == None) value.value = None
             case None -> {}
         }
     }
+    /**
+     * Changes whether this control is active.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun setActive(key: ViewKey?): Boolean {
         checkOpen()
         when (key) {
-            case Some(val candidate) -> if (navigationIndex(source, candidate) == None)
-                return false
+            case Some(val candidate) -> if (navigationIndex(source, candidate) == None) return false
             case None -> {}
         }
         value.value = key
@@ -88,64 +113,64 @@ public class ActiveItems internal constructor(
         }
         return false
     }
+    /**
+     * Moves the named item before another item; None places it at the end.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun move(key: NamedKey): Boolean {
         checkOpen()
-        if (!options.enabled || !input.isInputAllowed)
+        if (!options.enabled || !input.isInputAllowed) return false
+        val step = navigationStep(
+            options.layout,
+            options.direction ?: scope.layoutDirection,
+            LogicalKey.Named(key)
+        ) ?:
             return false
-        val step =
-            navigationStep(
-                options.layout,
-                options.direction ?: scope.layoutDirection,
-                LogicalKey.Named(key)
-            ) ?:
-                return false
-        val current =
-            when (value.value) {
-                case Some(val key) -> navigationIndex(source, key)
-                case None -> None
-            }
-        val next =
-            navigationDestination(
-                source.count,
-                current,
-                step,
-                options.loop,
-                { index -> source.rowAt(index) },
-                { index -> source.columnAt(index) },
-                { index -> source.enabledAt(index) }
-            )
+        val current = when (value.value) {
+            case Some(val key) -> navigationIndex(source, key)
+            case None -> None
+        }
+        val next = navigationDestination(
+            source.count,
+            current,
+            step,
+            options.loop,
+            { index -> source.rowAt(index) },
+            { index -> source.columnAt(index) },
+            { index -> source.enabledAt(index) }
+        )
         when (next) {
             case Some(val index) -> setActive(Some(navigationKey(source, index)));
             case None -> {}
         }
         return true
     }
+    /** Creates and retains a handle for this component's lifetime. */
     public fun handle(context: RoutedEventContext, event: InputEvent) {
-        if (isClosed || context.defaultPrevented)
-            return
-        val key =
-            when (event) {
-                case Keyboard(val value) -> value;
-                else -> return
-            }
-        if (!navigationKeyAllowed(key))
-            return
+        if (isClosed || context.defaultPrevented) return
+        val key = when (event) {
+            case Keyboard(val value) -> value;
+            else -> return
+        }
+        if (!navigationKeyAllowed(key)) return
         when (key.logicalKey) {
             case Named(val value) -> {
-                if (
-                    options.enabled &&
-                        input.isInputAllowed &&
-                        navigationStep(
-                            options.layout,
-                            options.direction ?: scope.layoutDirection,
-                            key.logicalKey
-                        ) !=
-                        None
+                if (options.enabled &&
+                    input.isInputAllowed &&
+                    navigationStep(
+                        options.layout,
+                        options.direction ?: scope.layoutDirection,
+                        key.logicalKey
+                    ) !=
+                    None
                 ) {
                     context.consume()
                     move(value)
                 }
             }
+
             else -> {}
         }
     }
@@ -154,16 +179,22 @@ public class ActiveItems internal constructor(
         if (isClosed)
             throw IllegalStateException(Some("active item navigation is no longer mounted"))
     }
+    /**
+     * Releases this resource. Repeated calls after release have no effect.
+     *
+     * @throws IllegalStateException If the caller is not the resource's owning thread or cleanup
+     *   attempts a forbidden UI mutation.
+     */
     public override fun close() {
         scope.isMounted
         checkFocusMutation()
-        if (closed)
-            return
+        if (closed) return
         closed = true
         registration.close()
     }
 }
 
+/** Returns the items currently active in this layout. */
 public fun ComponentScope.activeItems(
     source: NavigationSource,
     active: Binding<ViewKey?>,
@@ -186,10 +217,7 @@ internal fun navigationIndex(source: NavigationSource, key: ViewKey): Long? {
     val index = source.indexOfKey(key) ?: return None
     navigationKey(source, index)
     requireUi(source.keyAt(index) == key, "navigation key lookup returned another item")
-    return if (source.enabledAt(index))
-        Some(index)
-    else
-        None
+    return if (source.enabledAt(index)) Some(index) else None
 }
 
 internal fun navigationKeyAllowed(key: KeyEvent): Boolean {

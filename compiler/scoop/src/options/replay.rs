@@ -27,7 +27,11 @@ pub(super) fn absolute(cwd: &Path, path: PathBuf) -> BuildResult<PathBuf> {
 }
 
 fn config(error: impl std::fmt::Display) -> Box<BuildFailure> {
-    BuildFailure::tool("SCOOP_CLI_CONFIG", BuildFailurePhase::Request, error)
+    BuildFailure::tool(
+        scoop_source::DiagnosticCode::E2001,
+        BuildFailurePhase::Request,
+        error,
+    )
 }
 
 impl BuildOptions {
@@ -44,6 +48,7 @@ impl BuildOptions {
             &mut self.profile_use,
             &mut self.packages.lockfile,
             &mut self.packages.package_cache,
+            &mut self.native.swift_toolchain,
             &mut self.native.native_sysroot,
             &mut self.native.unwind_prefix,
         ] {
@@ -123,6 +128,22 @@ impl BuildOptions {
         for value in &self.packages.members.package {
             args.value("--package", value.to_string());
         }
+        if let Some(selection) = self.packages.members.subprojects.selection() {
+            use scoop_manifest::package::SubprojectRole::{Example, TestCone};
+            let (one, all) = match selection.role {
+                Example => ("--example", "--examples"),
+                TestCone => ("--test-cone", "--test-cones"),
+            };
+            if let Some(name) = selection.name {
+                args.value(one, name);
+            } else {
+                args.flag(all, true);
+            }
+        }
+        if let Some((flag, version)) = self.native.deployment.explicit_argument() {
+            args.value(flag, version.to_string());
+        }
+        args.optional("--swift-toolchain", self.native.swift_toolchain.as_deref());
         args.optional("--cc", self.native.cc.as_deref());
         args.optional("--cxx", self.native.cxx.as_deref());
         args.optional("--linker", self.native.linker.as_deref());

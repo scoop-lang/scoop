@@ -2,30 +2,32 @@
  * Suspends while a synchronous managed function runs on the current executor's blocking pool.
  * Cancellation can withdraw a queued call. Once the function starts, its actual result or failure
  * is delivered after cleanup, even when the caller's job has been cancelled. Requires an executor.
+ *
+ * @throws IllegalStateException If the operation is requested in a state that does not permit it.
+ * @throws Throwable If block throws or the current job has been cancelled.
  */
-public suspend fun <T> blocking(block: () -> T): T =
-    when (currentCoroutineExecutorOrNone()) {
-        case Some(val executor) -> executor.blocking(block)
-        case None -> throw IllegalStateException(Some("blocking requires a coroutine executor"))
-    }
+public suspend fun <T> blocking(block: () -> T): T = when (currentCoroutineExecutorOrNone()) {
+    case Some(val executor) -> executor.blocking(block)
+    case None -> throw IllegalStateException(Some("blocking requires a coroutine executor"))
+}
 
 /**
  * Runs a synchronous managed function on this executor and returns to the caller's execution.
  * The function inherits context bindings and can allocate managed values, but cannot suspend.
  * Cancellation and result delivery follow the same rules as the implicit-executor blocking call.
+ *
+ * @throws Throwable If block throws or the current job has been cancelled.
  */
 public suspend fun <T> CoroutineExecutor.blocking(block: () -> T): T {
     ensureActive()
     val task = registerTask(executorParent(this, currentExecutorTask()))
-    return suspendCoroutine<T> {
-        continuation ->
-        val operation =
-            try {
-                BlockingOperation<T>(task, BlockingRequest<T>(continuation, block))
-            } catch (error: Throwable) {
-                task.complete()
-                throw error
-            }
+    return suspendCoroutine<T> { continuation ->
+        val operation = try {
+            BlockingOperation<T>(task, BlockingRequest<T>(continuation, block))
+        } catch (error: Throwable) {
+            task.complete()
+            throw error
+        }
         operation.submit(currentJobOrNone())
     }
 }
@@ -42,7 +44,7 @@ private enum BlockingOperationState<T> {
 private class BlockingOperation<T>(
     private val task: ExecutorTask,
     request: BlockingRequest<T>
-): BlockingWork {
+) : BlockingWork {
     private val lock = CoroutineLock()
     private var state: BlockingOperationState<T> = BlockingOperationState.Queued(request)
     private var cancellation: Disposable? = None
@@ -52,19 +54,20 @@ private class BlockingOperation<T>(
             when (job) {
                 case Some(val job) -> {
                     val listener = job.invokeOnCancellation { error -> cancel(error) }
-                    val installed =
-                        lock.withLock {
+                    val installed = lock
+                        .withLock {
                             when (state) {
                                 case BlockingOperationState.Queued(_) -> {
                                     cancellation = Some(listener)
                                     true
                                 }
+
                                 else -> false
                             }
                         }
-                    if (!installed)
-                        listener.dispose()
+                    if (!installed) listener.dispose()
                 }
+
                 case None -> {}
             }
         } finally {
@@ -74,8 +77,8 @@ private class BlockingOperation<T>(
     }
 
     private fun cancel(error: CancellationException) {
-        val claimed: (BlockingRequest<T>, Disposable?)? =
-            lock.withLock {
+        val claimed: (BlockingRequest<T>, Disposable?)? = lock
+            .withLock {
                 when (state) {
                     case BlockingOperationState.Queued(val request) -> {
                         state = BlockingOperationState.Cancelling(false)
@@ -83,6 +86,7 @@ private class BlockingOperation<T>(
                         cancellation = None
                         Some((request, listener))
                     }
+
                     else -> None
                 }
             }
@@ -95,54 +99,58 @@ private class BlockingOperation<T>(
                     finishCancellation()
                 }
             }
+
             case None -> {}
         }
     }
 
     private fun finishCancellation() {
-        val retired =
-            lock.withLock {
+        val retired = lock
+            .withLock {
                 when (state) {
                     case BlockingOperationState.Cancelling(val retired) -> {
-                        state =
-                            if (retired)
-                                BlockingOperationState.Finished
-                            else
-                                BlockingOperationState.Cancelled
+                        state = if (retired)
+                            BlockingOperationState.Finished
+                        else
+                            BlockingOperationState.Cancelled
                         retired
                     }
-                    else -> throw IllegalStateException(
-                        Some("blocking cancellation finished twice")
-                    )
+
+                    else ->
+                        throw IllegalStateException(
+                            Some("blocking cancellation finished twice")
+                        )
                 }
             }
-        if (retired)
-            task.complete()
+        if (retired) task.complete()
     }
 
     public override fun run() {
-        val(request, listener, complete) =
-            lock.withLock {
+        val(request, listener, complete) = lock
+            .withLock {
                 var complete = true
-                val request: BlockingRequest<T>? =
-                    when (state) {
-                        case BlockingOperationState.Queued(val request) -> {
-                            state = BlockingOperationState.Running
-                            Some(request)
-                        }
-                        case BlockingOperationState.Cancelled -> {
-                            state = BlockingOperationState.Finished
-                            None
-                        }
-                        case BlockingOperationState.Cancelling(false) -> {
-                            state = BlockingOperationState.Cancelling(true)
-                            complete = false
-                            None
-                        }
-                        else -> throw IllegalStateException(
+                val request: BlockingRequest<T>? = when (state) {
+                    case BlockingOperationState.Queued(val request) -> {
+                        state = BlockingOperationState.Running
+                        Some(request)
+                    }
+
+                    case BlockingOperationState.Cancelled -> {
+                        state = BlockingOperationState.Finished
+                        None
+                    }
+
+                    case BlockingOperationState.Cancelling(false) -> {
+                        state = BlockingOperationState.Cancelling(true)
+                        complete = false
+                        None
+                    }
+
+                    else ->
+                        throw IllegalStateException(
                             Some("blocking work ran more than once")
                         )
-                    }
+                }
                 val listener = cancellation
                 cancellation = None;
                 (request, listener, complete)
@@ -168,13 +176,11 @@ private class BlockingInvocation<T>(private val block: () -> T) {
     private var result: MaybeUninit<BlockingResult<T>> = MaybeUninit<BlockingResult<T>>.uninit()
 
     fun invoke(): Int {
-        val outcome: BlockingResult<T> =
-            try {
-                BlockingResult.Value(block())
-            }
-            catch (error: Throwable) {
-                BlockingResult.Failure(error)
-            }
+        val outcome: BlockingResult<T> = try {
+            BlockingResult.Value(block())
+        } catch (error: Throwable) {
+            BlockingResult.Failure(error)
+        }
         result = MaybeUninit<BlockingResult<T>>.initialized(outcome)
         return 0
     }

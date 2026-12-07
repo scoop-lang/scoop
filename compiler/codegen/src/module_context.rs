@@ -77,14 +77,6 @@ pub(crate) fn root_storage_sources(function: &Function) -> Vec<scoop_lir::Caller
                     | scoop_lir::CallSite::NativeGcLeaf(_)
                     | scoop_lir::CallSite::ReleaseNativeLeaf(_) => {}
                 },
-                Instruction::Invoke {
-                    site: scoop_lir::InvokeSite::Managed(site),
-                } => {
-                    sources.extend(site.roots.as_slice().iter().map(|root| root.root.source));
-                }
-                Instruction::Invoke {
-                    site: scoop_lir::InvokeSite::NoGc(_),
-                } => {}
                 Instruction::NativeGlobalLoad { protocol, .. }
                 | Instruction::NativeGlobalStore { protocol, .. }
                 | Instruction::NativeGlobalAddress { protocol, .. } => {
@@ -92,6 +84,14 @@ pub(crate) fn root_storage_sources(function: &Function) -> Vec<scoop_lir::Caller
                 }
                 _ => {}
             }
+        }
+    }
+    for (_, block) in function.blocks.iter() {
+        if let Terminator::Invoke {
+            site: scoop_lir::InvokeSite::Managed(site),
+        } = &block.terminator
+        {
+            sources.extend(site.roots.as_slice().iter().map(|root| root.root.source));
         }
     }
     let mut sources = sources.into_iter().collect::<Vec<_>>();
@@ -105,7 +105,8 @@ pub(crate) fn instruction_temp_defs(instruction: &Instruction) -> [Option<TempId
             scoop_lir::UnboxResult::ZeroSized { out, .. } => Some(*out),
             scoop_lir::UnboxResult::NonZero(_) => None,
         },
-        Instruction::BoxValue { out, .. }
+        Instruction::CopyValue { out, .. }
+        | Instruction::BoxValue { out, .. }
         | Instruction::BinOp { out, .. }
         | Instruction::UnaryOp { out, .. }
         | Instruction::FloatUnary { out, .. }
@@ -161,7 +162,6 @@ pub(crate) fn instruction_temp_defs(instruction: &Instruction) -> [Option<TempId
         | Instruction::VariantTest { out, .. }
         | Instruction::VariantPayloadProject { out, .. } => Some(*out),
         Instruction::Call { site } => site.result_temp(),
-        Instruction::Invoke { site } => site.result_temp(),
         Instruction::LandingPad { record, .. } | Instruction::CleanupPad { record, .. } => {
             Some(*record)
         }
@@ -196,14 +196,14 @@ pub(crate) fn instruction_temp_defs(instruction: &Instruction) -> [Option<TempId
 pub(crate) fn compiler_unwind_plan(
     function: &Function,
 ) -> (
-    HashMap<scoop_lir::BlockId, Vec<scoop_lir::CallerRootSource>>,
+    HashMap<scoop_lir::BlockId, Vec<&scoop_lir::CallerRoot>>,
     HashSet<scoop_lir::BlockId>,
 ) {
-    let mut sources = HashMap::<_, HashSet<_>>::new();
+    let mut sources = HashMap::<_, HashMap<_, _>>::new();
     let mut blocks = HashSet::new();
     for (_, block) in function.blocks.iter() {
-        for instruction in &block.instructions {
-            let Instruction::Invoke { site } = instruction else {
+        {
+            let Terminator::Invoke { site } = &block.terminator else {
                 continue;
             };
             blocks.insert(site.unwind());
@@ -214,7 +214,7 @@ pub(crate) fn compiler_unwind_plan(
                         .as_slice()
                         .iter()
                         .filter(|root| root.unwind_live)
-                        .map(|root| root.root.source),
+                        .map(|root| (root.root.source, &root.root)),
                 );
             }
         }
@@ -222,8 +222,8 @@ pub(crate) fn compiler_unwind_plan(
     let sources = sources
         .into_iter()
         .map(|(block, set)| {
-            let mut set = set.into_iter().collect::<Vec<_>>();
-            set.sort_by_key(|source| compiler_root_source_key(*source));
+            let mut set = set.into_values().collect::<Vec<_>>();
+            set.sort_by_key(|root| compiler_root_source_key(root.source));
             (block, set)
         })
         .collect();

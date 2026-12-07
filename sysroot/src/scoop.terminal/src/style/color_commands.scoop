@@ -5,34 +5,49 @@ import scoop.terminal.Command
 /**
  * Sets the foreground color subject to the library color-output policy.
  */
-public struct SetForegroundColor(val color: Color) : Command {
+public struct SetForegroundColor(
+    /** Color applied or reported by this command. */
+    val color: Color
+) : Command {
     /**
      * Writes this command's ANSI representation to the supplied writer without flushing it.
      * Parameter validation happens before or during serialization.
      */
-    public override fun writeAnsi(writer: TextWriter) { writeColor(writer, Colored.ForegroundColor(color)) }
+    public override fun writeAnsi(writer: TextWriter) {
+        writeColor(writer, Colored.ForegroundColor(color))
+    }
 }
 
 /**
  * Sets the background color subject to the library color-output policy.
  */
-public struct SetBackgroundColor(val color: Color) : Command {
+public struct SetBackgroundColor(
+    /** Color applied or reported by this command. */
+    val color: Color
+) : Command {
     /**
      * Writes this command's ANSI representation to the supplied writer without flushing it.
      * Parameter validation happens before or during serialization.
      */
-    public override fun writeAnsi(writer: TextWriter) { writeColor(writer, Colored.BackgroundColor(color)) }
+    public override fun writeAnsi(writer: TextWriter) {
+        writeColor(writer, Colored.BackgroundColor(color))
+    }
 }
 
 /**
  * Sets the underline color subject to the library color-output policy.
  */
-public struct SetUnderlineColor(val color: Color) : Command {
+public struct SetUnderlineColor(
+    /** Color applied or reported by this command. */
+    val color: Color
+) : Command {
     /**
      * Writes this command's ANSI representation to the supplied writer without flushing it.
      * Parameter validation happens before or during serialization.
      */
-    public override fun writeAnsi(writer: TextWriter) { writeColor(writer, Colored.UnderlineColor(color)) }
+    public override fun writeAnsi(writer: TextWriter) {
+        writeColor(writer, Colored.UnderlineColor(color))
+    }
 }
 
 private fun writeColor(writer: TextWriter, color: Colored) {
@@ -43,7 +58,10 @@ private fun writeColor(writer: TextWriter, color: Colored) {
 /**
  * Sets the present foreground/background selections, preserving absent channels.
  */
-public struct SetColors(val colors: Colors) : Command {
+public struct SetColors(
+    /** Foreground and background colors applied together. */
+    val colors: Colors
+) : Command {
     /**
      * Writes this command's ANSI representation to the supplied writer without flushing it.
      * Parameter validation happens before or during serialization.
@@ -58,8 +76,9 @@ public struct SetColors(val colors: Colors) : Command {
             case None -> ""
         }
         if (!isColorOutputEnabled()) return
-        val parameters = if (foreground == "") background
-            else if (background == "") foreground else foreground + ";" + background
+        val parameters = if (foreground == "")
+            background
+        else if (background == "") foreground else foreground + ";" + background
         if (parameters != "") writer.write("\u001b[" + parameters + "m")
     }
 }
@@ -72,5 +91,7 @@ public object ResetColor : Command {
      * Writes this command's ANSI representation to the supplied writer without flushing it.
      * Parameter validation happens before or during serialization.
      */
-    public override fun writeAnsi(writer: TextWriter) { writer.write("\u001b[0m") }
+    public override fun writeAnsi(writer: TextWriter) {
+        writer.write("\u001b[0m")
+    }
 }

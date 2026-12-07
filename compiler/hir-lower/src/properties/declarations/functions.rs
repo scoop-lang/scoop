@@ -1,4 +1,5 @@
 use super::*;
+use crate::FunctionOrigin;
 
 mod bodies;
 
@@ -23,21 +24,22 @@ impl Lowerer {
         if let Some(forwarder) = self.interface_forwarders.get(&function) {
             return forwarder.accessor();
         }
-        self.property_accessor_sources
-            .iter()
-            .find(|source| source.function == function)
-            .map(|source| source.kind)
+        match self.functions.origin(function) {
+            FunctionOrigin::Getter(_) => Some(PropertyAccessorKind::Getter),
+            FunctionOrigin::Setter(_) => Some(PropertyAccessorKind::Setter),
+            _ => None,
+        }
     }
 
     pub(crate) fn function_property(&self, function: hir::FunctionId) -> Option<hir::PropertyId> {
         self.interface_forwarders
             .get(&function)
             .and_then(|forwarder| forwarder.property())
-            .or_else(|| {
-                self.property_accessor_sources
-                    .iter()
-                    .find(|source| source.function == function)
-                    .map(|source| source.property)
+            .or_else(|| match self.functions.origin(function) {
+                FunctionOrigin::Getter(property) | FunctionOrigin::Setter(property) => {
+                    Some(*property)
+                }
+                _ => None,
             })
     }
 
@@ -75,27 +77,34 @@ impl Lowerer {
             || declaration.name.text.clone(),
             |owner| format!("{}.{}", owner.describe_name(self), declaration.name.text),
         );
-        let function = self.functions.alloc(Function {
-            signature: hir::CallableSignature {
-                context_parameters: Vec::new(),
-                release_callability: Default::default(),
-                name,
-                is_suspend: false,
-                modifiers: hir::CallableModifiers::default(),
-                params: Vec::new(),
-                return_ty: self.unit,
-                attributes: checked.attributes,
-                span: declaration.span,
-            },
+        let function = self.functions.alloc(
+            Function {
+                signature: hir::CallableSignature {
+                    inline_hint: declaration.inline_hint,
+                    context_parameters: Vec::new(),
+                    release_callability: Default::default(),
+                    name,
+                    is_suspend: false,
+                    modifiers: hir::CallableModifiers::default(),
+                    params: Vec::new(),
+                    return_ty: self.unit,
+                    attributes: checked.attributes,
+                    span: declaration.span,
+                },
 
-            access,
-            genericity: hir::FunctionGenericity::Plain,
-            kind: FunctionKind::User(hir::Body {
-                locals: la_arena::Arena::new(),
-                statements: Vec::new(),
-            }),
-            method,
-        });
+                access,
+                genericity: hir::FunctionGenericity::Plain,
+                kind: FunctionKind::User(hir::Body {
+                    locals: la_arena::Arena::new(),
+                    statements: Vec::new(),
+                }),
+                method,
+            },
+            match kind {
+                PropertyAccessorKind::Getter => crate::FunctionOrigin::Getter(property),
+                PropertyAccessorKind::Setter => crate::FunctionOrigin::Setter(property),
+            },
+        );
         if let Some(owner) = method_owner {
             self.function_owner.insert(function, owner);
             match owner {
@@ -217,6 +226,7 @@ impl Lowerer {
     ) -> ast::FunctionDecl {
         ast::FunctionDecl {
             signature: ast::FunctionSignature {
+                inline_hint: property.inline_hint || getter.inline_hint,
                 context_parameters: property.context_parameters.clone(),
                 annotations: accessor_annotations(
                     property,
@@ -253,6 +263,7 @@ impl Lowerer {
         self.getter_function_declaration(
             property,
             &ast::GetterDecl {
+                inline_hint: false,
                 annotations: Vec::new(),
                 body,
                 span: property.span,
@@ -274,6 +285,7 @@ impl Lowerer {
         };
         ast::FunctionDecl {
             signature: ast::FunctionSignature {
+                inline_hint: property.inline_hint || setter.inline_hint,
                 context_parameters: property.context_parameters.clone(),
                 annotations: accessor_annotations(
                     property,
@@ -325,6 +337,7 @@ impl Lowerer {
         self.setter_function_declaration(
             property,
             &ast::SetterDecl {
+                inline_hint: false,
                 annotations: Vec::new(),
                 visibility: ast::SetterVisibilitySyntax::Inherited,
                 parameter: ast::SetterParameterSyntax::Default {

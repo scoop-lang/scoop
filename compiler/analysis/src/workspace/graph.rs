@@ -26,22 +26,14 @@ impl ProjectBuilder {
         resolution: PreparedResolutionV1,
     ) -> Result<(ProjectInput, Vec<LoadError>), LoadError> {
         let manifest = configuration.root.join("Cone.toml");
-        if resolution.target != configuration.target.target().contract().canonical_triple()
-            || resolution.purpose != configuration.purpose
-        {
-            return Err(LoadError::new(
-                &manifest,
-                "prepared target or purpose differs from the request",
-            ));
-        }
-        let root = resolution
-            .coordinate
-            .identity()
-            .map_err(|error| LoadError::new(&manifest, error))?;
+        let root = resolution.coordinate.identity().map_err(|error| {
+            LoadError::new(scoop_source::DiagnosticCode::ICE0401, &manifest, error)
+        })?;
         let mut builder = Self {
             manifest,
             project: ProjectInput {
                 configuration,
+                purpose: resolution.purpose,
                 root,
                 cones: BTreeMap::new(),
                 artifact_sources: BTreeMap::new(),
@@ -52,32 +44,38 @@ impl ProjectBuilder {
         };
         let mut errors = Vec::new();
         for node in resolution.nodes {
-            let identity = node
-                .cone
-                .coordinate()
-                .identity()
-                .map_err(|error| LoadError::new(&builder.manifest, error))?;
+            let identity = node.cone.coordinate().identity().map_err(|error| {
+                LoadError::new(
+                    scoop_source::DiagnosticCode::ICE0401,
+                    &builder.manifest,
+                    error,
+                )
+            })?;
             let dependencies = node
                 .dependencies
                 .into_iter()
                 .chain(node.test_dependencies)
                 .map(|coordinate| {
-                    coordinate
-                        .identity()
-                        .map_err(|error| LoadError::new(&builder.manifest, error))
+                    coordinate.identity().map_err(|error| {
+                        LoadError::new(
+                            scoop_source::DiagnosticCode::ICE0401,
+                            &builder.manifest,
+                            error,
+                        )
+                    })
                 })
                 .collect::<Result<_, _>>()?;
             let input = match node.cone {
-                PreparedConeV1::Source { config } => {
+                PreparedConeV1::Source { config, .. } => {
                     let manifest = loader.files.expanded(
                         host,
                         &builder.project.configuration.name,
                         root,
+                        builder.project.purpose,
                         *config,
                     )?;
                     let include_tests = identity == root
-                        && builder.project.configuration.purpose
-                            == scoop_protocol::CompilationPurpose::Test;
+                        && builder.project.purpose == scoop_protocol::CompilationPurpose::Test;
                     let source = match loader.files.sources(
                         host,
                         overlays,
@@ -98,9 +96,13 @@ impl ProjectBuilder {
                     ConeInput::Source(source)
                 }
                 PreparedConeV1::Prebuilt { artifact, summary } => {
-                    let path = artifact
-                        .to_path_buf()
-                        .map_err(|error| LoadError::new(&builder.manifest, error))?;
+                    let path = artifact.to_path_buf().map_err(|error| {
+                        LoadError::new(
+                            scoop_source::DiagnosticCode::E2502,
+                            &builder.manifest,
+                            error,
+                        )
+                    })?;
                     ConeInput::Artifact(loader.artifacts.read(
                         &path,
                         summary.cone().coordinate(),

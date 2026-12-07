@@ -70,8 +70,9 @@ private fun InteractionProbe.advancePresence() {
         case 4 -> {
             assertFalse(window!!.isVisible)
             assertEquals(1, popupUnmounts)
-            assertEquals(0, closedCount)
-            assertFalse(background!!.scope.isInputAllowed)
+            assertEquals(1, closedCount)
+            assertEquals(Some(OverlayCloseReason.Explicit), lastClose)
+            assertTrue(background!!.scope.isInputAllowed)
             window!!.setVisible(true)
             window!!.requestFocus()
             phase = 5

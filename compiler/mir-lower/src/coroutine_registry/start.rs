@@ -199,6 +199,7 @@ impl CoroutineRegistry {
                 },
             ))],
             terminator: mir::Terminator::Branch {
+                weights: None,
                 cond: mir::Expr::machine_eq(
                     mir::Expr::enum_tag(mir::Expr::local(step, step_ty.clone())),
                     mir::MachineScalarValue::EnumTag(completed_variant.variant_index()),
@@ -242,6 +243,7 @@ impl CoroutineRegistry {
         });
         let result_name = mir::type_name(shell, result);
         let work_run = functions.alloc(mir::Function {
+            inline_hint: false,
             debug_origin: Default::default(),
             gc_effect: mir::GcEffect::Managed,
             name: format!("CoroutineStartWork<{result_name}>.run"),

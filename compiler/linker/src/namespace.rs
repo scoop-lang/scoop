@@ -2,6 +2,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+use scoop_lir::NativeObjectFormat;
 use scoop_toolchain::{SystemExportKind, ValidatedFinalLinkProfile};
 use scoop_wire::Encoder;
 
@@ -72,29 +73,40 @@ impl NativeBinding {
 }
 
 impl NativeNamespace {
+    pub fn extend(
+        &mut self,
+        native: &mut NativeInputs,
+        roots: &[PathBuf],
+        profile: &ValidatedFinalLinkProfile,
+    ) -> Result<(), LinkError> {
+        match self {
+            Self::Darwin(namespace) => namespace.providers.extend(native, roots, profile),
+            Self::Elf(_) | Self::Coff(_) => Ok(()),
+        }
+    }
+
     pub fn read(
         native: &mut NativeInputs,
         roots: &[PathBuf],
         profile: &ValidatedFinalLinkProfile,
     ) -> Result<Self, LinkError> {
-        match profile {
-            ValidatedFinalLinkProfile::Darwin(_) => Ok(Self::Darwin(DarwinNamespace {
+        match profile.target().native_object_format() {
+            NativeObjectFormat::MachO64 => Ok(Self::Darwin(DarwinNamespace {
                 providers: DynamicInputs::read(native, roots, profile)?,
                 bindings: BTreeMap::new(),
             })),
-            ValidatedFinalLinkProfile::Linux(_) => {
-                ElfNamespace::read(native, roots, profile).map(Self::Elf)
-            }
-            ValidatedFinalLinkProfile::Windows(_) => Ok(Self::Coff(coff::CoffNamespace::default())),
+            NativeObjectFormat::Elf64 => ElfNamespace::read(native, roots, profile).map(Self::Elf),
+            NativeObjectFormat::Coff64 => Ok(Self::Coff(coff::CoffNamespace::default())),
         }
     }
 
     pub fn darwin(&self) -> Result<&DarwinNamespace, LinkError> {
         match self {
             Self::Darwin(namespace) => Ok(namespace),
-            Self::Elf(_) | Self::Coff(_) => {
-                Err(error("Mach-O operation requires a Darwin namespace"))
-            }
+            Self::Elf(_) | Self::Coff(_) => Err(error(
+                scoop_source::DiagnosticCode::ICE2201,
+                "Mach-O operation requires a Darwin namespace",
+            )),
         }
     }
 
@@ -134,6 +146,7 @@ impl NativeNamespace {
             }
             _ => {
                 return Err(error(
+                    scoop_source::DiagnosticCode::ICE2201,
                     "native binding and namespace use different object formats",
                 ));
             }

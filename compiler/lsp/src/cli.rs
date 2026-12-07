@@ -1,4 +1,7 @@
+use error::QueryError;
+use scoop_source::DiagnosticCode as C;
 mod client;
+mod error;
 mod query;
 mod render;
 
@@ -6,6 +9,8 @@ use std::{io::Write, path::PathBuf};
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use serde_json::json;
+
+use scoop_lsp::WorkspacePurpose;
 
 #[derive(Parser)]
 #[command(name = "scoop-lsp", version = scoop_toolchain::VERSION, about = "Scoop language server and one-shot source queries", args_conflicts_with_subcommands = true)]
@@ -34,8 +39,9 @@ struct Query {
     /// Target triple used to select conditional sources and dependencies.
     #[arg(long, global = true)]
     target: Option<String>,
-    #[arg(long, global = true, value_enum, default_value = "production")]
-    purpose: Purpose,
+    /// Analyze locked purposes automatically, or select a single compilation purpose.
+    #[arg(long, global = true, value_enum, default_value_t = WorkspacePurpose::default())]
+    purpose: WorkspacePurpose,
     /// Companion PM executable; defaults to scoop-pm beside this server.
     #[arg(long, global = true)]
     package_manager: Option<PathBuf>,
@@ -55,12 +61,6 @@ struct Query {
     format: Format,
     #[command(subcommand)]
     kind: QueryKind,
-}
-
-#[derive(Clone, Copy, ValueEnum)]
-enum Purpose {
-    Production,
-    Test,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -103,6 +103,8 @@ enum QueryKind {
     TypeDefinition(Position),
     /// Implementations of an interface or member.
     Implementation(Position),
+    /// Nearest declarations overridden by this method or property.
+    SuperDeclarations(Position),
     /// References, including the declaration.
     References(Position),
     /// Declarations in this document.
@@ -151,7 +153,7 @@ pub fn run() -> i32 {
             return failure(
                 if json { Format::Json } else { Format::Text },
                 "usage",
-                error,
+                QueryError::new(C::E2001, error),
                 2,
             );
         }
@@ -159,7 +161,7 @@ pub fn run() -> i32 {
     match cli.command {
         None => match scoop_lsp::run_stdio() {
             Ok(code) => code,
-            Err(error) => failure(Format::Text, "server", error, 1),
+            Err(error) => failure(Format::Text, "server", QueryError::new(C::E2204, error), 1),
         },
         Some(Command::Query(query)) => match query::execute(&query) {
             Ok(result) => {
@@ -170,9 +172,16 @@ pub fn run() -> i32 {
                 match output {
                     Ok(text) => match std::io::stdout().lock().write_all(text.as_bytes()) {
                         Ok(()) => 0,
-                        Err(error) => failure(query.format, "output", error, 1),
+                        Err(error) => {
+                            failure(query.format, "output", QueryError::new(C::E2201, error), 1)
+                        }
                     },
-                    Err(error) => failure(query.format, "output", error, 1),
+                    Err(error) => failure(
+                        query.format,
+                        "output",
+                        QueryError::new(C::ICE2501, error),
+                        1,
+                    ),
                 }
             }
             Err(error) => failure(query.format, "query", error, 1),
@@ -180,12 +189,12 @@ pub fn run() -> i32 {
     }
 }
 
-fn failure(format: Format, kind: &str, error: impl std::fmt::Display, code: i32) -> i32 {
+fn failure(format: Format, kind: &str, error: QueryError, code: i32) -> i32 {
     match format {
-        Format::Text => eprintln!("scoop-lsp: {error}"),
+        Format::Text => eprintln!("error[{}]: {error}", error.code),
         Format::Json => eprintln!(
             "{}",
-            json!({"schema": 1, "kind": "error", "error": {"kind": kind, "message": error.to_string()}})
+            json!({"schema": 2, "kind": "error", "error": {"kind": kind, "code": error.code, "message": error.message}})
         ),
     }
     code

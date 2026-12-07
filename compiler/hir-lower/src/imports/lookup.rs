@@ -111,23 +111,7 @@ impl Lowerer {
                 .layers_in_source_scope(self, self.current_file, package, name);
         let mut terminal = None;
         for (index, layer) in layers.iter_mut().enumerate() {
-            let mut suppressed_callables = std::mem::take(&mut layer.suppressed_callables);
-            layer.bindings.retain(|binding| {
-                let declaration = self.imports.binding(*binding);
-                let CurrentUnitTarget::Function(function) = declaration.target else {
-                    return true;
-                };
-                if !self.declaration_surface.rejects_function(function) {
-                    return true;
-                }
-                if self.access_domain_allows(&declaration.access.0) {
-                    suppressed_callables.push(function);
-                }
-                false
-            });
-            suppressed_callables.sort_by_key(|function| function.into_raw().into_u32());
-            suppressed_callables.dedup();
-            layer.suppressed_callables = suppressed_callables;
+            self.filter_rejected_callables(layer);
             let unmaterialized_value = layer
                 .suppressed_values
                 .iter()
@@ -146,6 +130,26 @@ impl Lowerer {
             layers.truncate(index + 1);
         }
         layers
+    }
+
+    pub(crate) fn filter_rejected_callables(&self, layer: &mut ImportCandidateLayer) {
+        let mut suppressed_callables = std::mem::take(&mut layer.suppressed_callables);
+        layer.bindings.retain(|binding| {
+            let declaration = self.imports.binding(*binding);
+            let CurrentUnitTarget::Function(function) = declaration.target else {
+                return true;
+            };
+            if !self.declaration_surface.rejects_function(function) {
+                return true;
+            }
+            if self.access_domain_allows(&declaration.access.0) {
+                suppressed_callables.push(function);
+            }
+            false
+        });
+        suppressed_callables.sort_by_key(|function| function.into_raw().into_u32());
+        suppressed_callables.dedup();
+        layer.suppressed_callables = suppressed_callables;
     }
 
     fn imported_type_candidates(
@@ -321,32 +325,14 @@ impl Lowerer {
         if !self.source_is_current_cone(self.current_file) {
             return LookupResult::Missing;
         }
-        let bindings = self.imports.package_bindings(package.current, name);
-        let bindings = self.imports.canonicalize(bindings);
-        let unavailable = self
-            .unavailable_import_bindings(&bindings, Some(scoop_identity::BindingNamespace::Type));
-        let mut candidates = self.imported_type_candidates(bindings);
-        candidates.extend(
-            self.dependency_type_candidates(
-                self.imports.canonicalize_dependencies(
-                    self.imports
-                        .direct_packages
-                        .get(&package.path)
-                        .into_iter()
-                        .flatten()
-                        .filter(|contribution| {
-                            self.dependency_in_source_scope(contribution.provider)
-                        })
-                        .flat_map(|contribution| &contribution.groups)
-                        .filter(|group| {
-                            group.namespace() == scoop_identity::BindingNamespace::Type
-                                && group.name().as_str() == name
-                        })
-                        .flat_map(|group| group.targets())
-                        .cloned(),
-                ),
-            ),
+        let layer =
+            self.package_import_layer(package, name, scoop_identity::BindingNamespace::Type);
+        let unavailable = self.unavailable_import_bindings(
+            &layer.bindings,
+            Some(scoop_identity::BindingNamespace::Type),
         );
+        let mut candidates = self.imported_type_candidates(layer.bindings);
+        candidates.extend(self.dependency_type_candidates(layer.dependency_bindings));
         self.select_type_layer(vec![LookupLayer {
             unavailable,
             kind: ImportLookupLayer::QualifiedPackage,
@@ -370,6 +356,10 @@ impl Lowerer {
         name: &ast::Ident,
         result: LookupResult<TypeLookupCandidate>,
     ) -> Result<Option<TypeLookupTarget>, ()> {
+        let code = match &result {
+            LookupResult::Inaccessible(_) => scoop_source::DiagnosticCode::E0403,
+            _ => scoop_source::DiagnosticCode::E0404,
+        };
         let (message, candidates) = match result {
             LookupResult::Unavailable(bindings) => {
                 self.report_unavailable_lookup(name, bindings.as_slice());
@@ -400,7 +390,7 @@ impl Lowerer {
                 )
             }
         };
-        let mut diagnostic = ast::Diagnostic::at_file(self.current_file, name.span, message);
+        let mut diagnostic = ast::Diagnostic::at_file(code, self.current_file, name.span, message);
         match candidates
             .iter()
             .map(|candidate| self.type_candidate_note(candidate))

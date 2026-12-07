@@ -3,7 +3,12 @@ package scoop.collections
 /**
  * An element paired with its zero-based Long iteration index.
  */
-public struct IndexedValue<T>(val index: Long, val value: T)
+public struct IndexedValue<T>(
+    /** Zero-based position of this element in its source collection. */
+    val index: Long,
+    /** Element value stored at this position. */
+    val value: T
+)
 
 /**
  * Pairs each element with its zero-based Long index as it is iterated.
@@ -11,7 +16,9 @@ public struct IndexedValue<T>(val index: Long, val value: T)
 public fun <T> Iterable<T>.withIndex(): Iterable<IndexedValue<T>> = IndexedIterable<T>(this)
 
 private class IndexedIterable<T>(private val source: Iterable<T>) : Iterable<IndexedValue<T>> {
-    public override operator fun iterator(): Iterator<IndexedValue<T>> = IndexedIterator<T>(source.iterator())
+    public override operator fun iterator(): Iterator<IndexedValue<T>> = IndexedIterator<T>(
+        source.iterator()
+    )
 }
 
 private class IndexedIterator<T>(private val source: Iterator<T>) : Iterator<IndexedValue<T>> {
@@ -19,6 +26,7 @@ private class IndexedIterator<T>(private val source: Iterator<T>) : Iterator<Ind
 
     public override fun next(): IndexedValue<T>? = when (source.next()) {
         case None -> None
+
         case Some(val value) -> {
             val result = IndexedValue<T>(index, value)
             index = nextCollectionCount(index)
@@ -38,10 +46,11 @@ public fun <T, R> Iterable<T>.zip(other: Iterable<R>): List<(T, R)> {
         val first = left.next()
         when (first) {
             case None -> break
-            case Some(val value) -> when (right.next()) {
-                case None -> break
-                case Some(val otherValue) -> result.add((value, otherValue))
-            }
+            case Some(val value) ->
+                when (right.next()) {
+                    case None -> break
+                    case Some(val otherValue) -> result.add((value, otherValue))
+                }
         }
     }
     return ListSnapshot<(T, R)>(result.toArray())
@@ -50,9 +59,16 @@ public fun <T, R> Iterable<T>.zip(other: Iterable<R>): List<(T, R)> {
 /**
  * Produces copied windows at the requested step. Size and step must be positive; incomplete
  * trailing windows are included only when partialWindows is true.
+ *
+ * @throws IllegalArgumentException If size or step is not positive.
  */
-public fun <T> Iterable<T>.windowed(size: Long, step: Long = 1L, partialWindows: Boolean = false): List<List<T>> {
-    if (size <= 0L || step <= 0L) throw IllegalArgumentException(Some("non-positive window size or step"))
+public fun <T> Iterable<T>.windowed(
+    size: Long,
+    step: Long = 1L,
+    partialWindows: Boolean = false
+): List<List<T>> {
+    if (size <= 0L || step <= 0L)
+        throw IllegalArgumentException(Some("non-positive window size or step"))
     val result = ArrayList<List<T>>()
     val window = ArrayDeque<T>()
     val source = iterator()
@@ -68,7 +84,10 @@ public fun <T> Iterable<T>.windowed(size: Long, step: Long = 1L, partialWindows:
         if (window.size < size && !partialWindows) break
         result.add(window.toList())
         var skip = step
-        while (skip > 0L && window.isNotEmpty()) { window.removeFirst(); skip -= 1L }
+        while (skip > 0L && window.isNotEmpty()) {
+            window.removeFirst();
+            skip -= 1L
+        }
         while (skip > 0L && !ended) {
             when (source.next()) {
                 case None -> ended = true

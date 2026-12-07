@@ -1,0 +1,18 @@
+package scoop.http
+
+internal fun http2Failure(
+    operation: String,
+    code: Int,
+    detail: String,
+    streamId: Int = 0,
+    scope: HttpFailureScope = HttpFailureScope.Operation
+): HttpException = HttpException(
+    operation,
+    HttpProtocol.Http2,
+    scope,
+    streamId,
+    "Scoop HTTP/2",
+    code,
+    detail,
+    code == -507
+)

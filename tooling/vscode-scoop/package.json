@@ -147,6 +147,26 @@
         "title": "Scoop: Show Language Server Output"
       },
       {
+        "command": "scoop.goToSuperDeclaration",
+        "title": "Scoop: Go to Super Declaration"
+      },
+      {
+        "command": "scoop.showMemberHierarchy",
+        "title": "Scoop: Show Member Hierarchy"
+      },
+      {
+        "command": "scoop.goToRelatedTests",
+        "title": "Scoop: Go to Related Tests"
+      },
+      {
+        "command": "scoop.moveDeclaration",
+        "title": "Scoop: Move Declaration"
+      },
+      {
+        "command": "scoop.changeSignature",
+        "title": "Scoop: Change Signature"
+      },
+      {
         "command": "scoop.debugFile",
         "title": "Scoop: Debug Current File"
       },
@@ -155,6 +175,25 @@
         "title": "Scoop: Show Debug Output"
       }
     ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "scoop.goToSuperDeclaration",
+          "when": "editorLangId == scoop",
+          "group": "navigation"
+        },
+        {
+          "command": "scoop.showMemberHierarchy",
+          "when": "editorLangId == scoop",
+          "group": "navigation"
+        },
+        {
+          "command": "scoop.goToRelatedTests",
+          "when": "editorLangId == scoop",
+          "group": "navigation"
+        }
+      ]
+    },
     "configuration": {
       "title": "Scoop",
       "properties": {
@@ -185,11 +224,12 @@
         "scoop.purpose": {
           "type": "string",
           "enum": [
+            "auto",
             "production",
             "test"
           ],
-          "default": "production",
-          "description": "Analyze production sources or include the root Cone tests.",
+          "default": "auto",
+          "description": "Use each Cone's locked production and test views, or select a single compilation purpose.",
           "scope": "window"
         },
         "scoop.artifactSearchRoots": {
@@ -234,6 +274,7 @@
               "purpose": {
                 "type": "string",
                 "enum": [
+                  "auto",
                   "production",
                   "test"
                 ]
@@ -603,7 +644,7 @@
     "@types/node": "22.18.0",
     "@types/vscode": "1.100.0",
     "@vscode/test-electron": "3.1.0",
-    "@vscode/vsce": "4.0.0",
+    "@vscode/vsce": "4.1.1",
     "esbuild": "0.28.2"
   },
   "extensionKind": [

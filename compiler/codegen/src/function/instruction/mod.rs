@@ -74,7 +74,8 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
             | Instruction::IntegerCompareTo { .. }
             | Instruction::IntegerShift { .. }
             | Instruction::IntegerConvert { .. } => self.emit_operator_instruction(instruction),
-            Instruction::MakeAggregate { .. }
+            Instruction::CopyValue { .. }
+            | Instruction::MakeAggregate { .. }
             | Instruction::MakeZstValue { .. }
             | Instruction::ExtractValue { .. } => self.emit_aggregate_instruction(instruction),
             Instruction::HeapLoad { .. }
@@ -111,7 +112,6 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
             }
             Instruction::Call { site } => self.emit_call_site(site),
             Instruction::ManagedPoll { site } => self.safepoint_poll(site),
-            Instruction::Invoke { site } => self.emit_invoke_site(site),
             Instruction::LandingPad { .. }
             | Instruction::CleanupPad { .. }
             | Instruction::BeginCatch { .. }

@@ -1,6 +1,6 @@
 use super::*;
 use inkwell::types::AnyType;
-use scoop_lir::{CIndirectPassing, DirectCArgument, DirectCReturn, DirectCSignature};
+use scoop_lir::{DirectCArgument, DirectCReturn, DirectCSignature, IndirectPassing};
 
 impl<'ctx> FnEmitter<'_, 'ctx> {
     fn direct_c_signature(
@@ -21,43 +21,6 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
             } => Some(signature),
             _ => None,
         }
-    }
-
-    pub(super) fn c_indirect_argument_pointer(
-        &self,
-        destination: scoop_lir::CallDestination,
-        index: usize,
-        local: scoop_lir::LocalId,
-    ) -> Result<PointerValue<'ctx>, CodegenError> {
-        let pointer = self.local_pointer(local)?;
-        if !self.profile.indirect_arguments_use_byval() {
-            let allocation = pointer
-                .as_instruction_value()
-                .expect("caller copy is an alloca");
-            let alignment = allocation
-                .get_alignment()
-                .map_err(|error| CodegenError(format!("read caller-copy alignment: {error}")))?;
-            allocation
-                .set_alignment(alignment.max(16))
-                .map_err(|error| CodegenError(format!("align Win64 caller copy: {error}")))?;
-        }
-        if let Some(DirectCArgument::Indirect {
-            value,
-            passing: CIndirectPassing::ByValue { alignment },
-        }) = self
-            .direct_c_signature(destination)
-            .and_then(|plan| plan.params.get(index))
-            && alignment.get() > value.layout().alignment().get()
-        {
-            // Typed lowering already made a caller-owned copy. Align only
-            // that local for the C ABI; packed type layout stays unchanged.
-            pointer
-                .as_instruction_value()
-                .expect("local storage is an alloca")
-                .set_alignment(alignment.get() as u32)
-                .map_err(|error| CodegenError(format!("align C byval copy: {error}")))?;
-        }
-        Ok(pointer)
     }
 
     pub(in crate::function) fn apply_c_abi_attributes(
@@ -95,19 +58,30 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                     );
                     1
                 }
-                DirectCArgument::DirectParts(parts) => parts.parts().len() as u32,
+                DirectCArgument::DirectParts(parts) => {
+                    if let Some(alignment) = parts.coercion().stack_alignment() {
+                        apply(
+                            AttributeLoc::Param(index),
+                            self.context.create_enum_attribute(
+                                Attribute::get_named_enum_kind_id("alignstack"),
+                                alignment.get(),
+                            ),
+                        );
+                    }
+                    parts.parts().len() as u32
+                }
                 DirectCArgument::Indirect { value, passing } => {
                     let (kind, alignment) = match passing {
-                        CIndirectPassing::ByValue { alignment } => (Some("byval"), alignment.get()),
-                        CIndirectPassing::CallerCopy => (None, value.layout().alignment().get()),
+                        IndirectPassing::ByValue { alignment } => (Some("byval"), alignment.get()),
+                        IndirectPassing::CallerCopy { alignment } => (None, alignment.get()),
                     };
                     self.c_storage_attributes(index, value, kind, alignment, &mut apply)?;
                     1
                 }
             };
-            index = index
-                .checked_add(count)
-                .ok_or_else(|| CodegenError("C ABI parameter index exceeds u32::MAX".to_owned()))?;
+            index = index.checked_add(count).ok_or_else(|| {
+                CodegenError::internal("C ABI parameter index exceeds u32::MAX".to_owned())
+            })?;
         }
         // A source extern always calls its selected native symbol, including
         // names that LLVM would otherwise recognize as library builtins.

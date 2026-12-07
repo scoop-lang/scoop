@@ -135,7 +135,8 @@ impl Lowerer {
                     &bindings,
                     definition.span,
                 )?,
-            ),
+            )
+            .with_inline_hint(body.inline_hint),
             type_parameters: hir::ImportedCallableTypeParameters::Substitution(parameters),
             no_gc_type_params,
             gc_free_pointee_requirements,

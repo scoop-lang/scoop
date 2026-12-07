@@ -9,29 +9,51 @@ impl Catalog<'_> {
         context: &Context,
         purpose: Purpose,
     ) -> PmResult<Vec<Requirement>> {
-        let mut result = member
-            .cone
-            .dependencies
-            .iter()
-            .map(|(key, dependency)| self.requirement(key, dependency, context, false))
-            .collect::<PmResult<Vec<_>>>()?;
-        if purpose == Purpose::Test {
-            for (key, dependency) in &member.cone.test_dependencies {
-                result.push(self.requirement(key, dependency, context, true)?);
+        let target = self.dependency_target()?;
+        let mut result = Vec::new();
+        let production = member.cone.dependencies.iter().map(|(k, v)| (k, v, false));
+        let tests = (purpose == Purpose::Test)
+            .then_some(&member.cone.test_dependencies)
+            .into_iter()
+            .flatten()
+            .map(|(k, v)| (k, v, true));
+        for (key, dependency, test) in production.chain(tests) {
+            if dependency
+                .when
+                .as_ref()
+                .is_none_or(|when| when.matches(&target))
+            {
+                result.push(self.requirement(key, dependency, context, test)?);
             }
         }
+        self.include_core(&member.cone.coordinate, &mut result)?;
+        Ok(result)
+    }
+
+    fn dependency_target(&self) -> PmResult<scoop_manifest::SourceTarget<'static>> {
+        scoop_toolchain::source_target(self.options.target.target().id())
+            .map_err(|error| PmError::new(error.code(), error.to_string()))
+    }
+
+    fn include_core(
+        &self,
+        coordinate: &ConeCoordinate,
+        result: &mut Vec<Requirement>,
+    ) -> PmResult<()> {
         let core = ConeCoordinate::reserved_core();
         let key = Key::from_coordinate(&core);
-        if member.cone.coordinate != core {
+        let fixed = "=0.1.0".parse().expect("core requirement is valid");
+        if *coordinate != core {
             if let Some(edge) = result.iter_mut().find(|edge| edge.key == key) {
                 // Core remains a production edge when a Test root selects its source.
                 edge.test = false;
-                edge.versions
-                    .push("=0.1.0".parse().expect("core requirement is valid"));
+                if !edge.versions.contains(&fixed) {
+                    edge.versions.push(fixed);
+                }
             } else {
                 let mut edge = Requirement {
                     key,
-                    versions: vec!["=0.1.0".parse().expect("core requirement is valid")],
+                    versions: vec![fixed],
                     source: SourceRequest::ImplicitCore,
                     origins: Vec::new(),
                     test: false,
@@ -41,7 +63,7 @@ impl Catalog<'_> {
                 result.push(edge);
             }
         }
-        Ok(result)
+        Ok(())
     }
 
     fn requirement(
@@ -92,31 +114,72 @@ impl Catalog<'_> {
                 let path = lexical(&declaration.base.join(path));
                 match context {
                     Context::Git(checkout) => {
-                        if !path.starts_with(&checkout.root) { return Err(PmError::new(format!("Git dependency {key} has a path outside its checkout")).at(declaration.origin.clone())); }
-                        SourceRequest::GitPath { checkout: checkout.clone(), subdir: relative(&path, &checkout.root)? }
-                    },
+                        if !path.starts_with(&checkout.root) {
+                            return Err(PmError::new(
+                                scoop_source::DiagnosticCode::E2014,
+                                format!("Git dependency {key} has a path outside its checkout"),
+                            )
+                            .at(declaration.origin.clone()));
+                        }
+                        SourceRequest::GitPath {
+                            checkout: checkout.clone(),
+                            subdir: relative(&path, &checkout.root)?,
+                        }
+                    }
                     Context::Local => SourceRequest::Path(path),
                 }
+            }
+            PackageSource::Git(source) => SourceRequest::Git {
+                source: source.clone(),
+                base: declaration.base.clone(),
             },
-            PackageSource::Git(source) => SourceRequest::Git { source: source.clone(), base: declaration.base.clone() },
             PackageSource::Registry(registry) => SourceRequest::Registry(registry.clone()),
             PackageSource::Artifact(path) => {
-                if !matches!(context, Context::Local) { return Err(PmError::new("remote packages cannot contain local artifact locators").at(declaration.origin.clone())); }
+                if !matches!(context, Context::Local) {
+                    return Err(PmError::new(
+                        scoop_source::DiagnosticCode::E2014,
+                        "remote packages cannot contain local artifact locators",
+                    )
+                    .at(declaration.origin.clone()));
+                }
                 SourceRequest::Artifact(lexical(&declaration.base.join(path)))
-            },
+            }
             PackageSource::Default if key.group() == "scoop" => SourceRequest::System,
-            PackageSource::Default => SourceRequest::Registry(declaration.registry.clone().or_else(|| {
-                if matches!(context, Context::Local) { self.options.default_registry.clone() } else { None }
-            }).ok_or_else(|| PmError::new(format!("no default registry for {key}; declare registry.default or an explicit registry URL")).at(declaration.origin.clone()))?),
+            PackageSource::Default => SourceRequest::Registry(
+                declaration
+                    .registry
+                    .clone()
+                    .or_else(|| {
+                        if matches!(context, Context::Local) {
+                            self.options.default_registry.clone()
+                        } else {
+                            None
+                        }
+                    })
+                    .ok_or_else(|| {
+                        PmError::new(
+                            scoop_source::DiagnosticCode::E2116,
+                            format!("no default registry for {key}"),
+                        )
+                        .with_help(
+                            scoop_source::DiagnosticCode::H2103,
+                            "declare registry.default or an explicit registry URL".to_owned(),
+                        )
+                        .at(declaration.origin.clone())
+                    })?,
+            ),
         })
     }
 
     pub(super) fn index_requirements(
         &self,
+        coordinate: &ConeCoordinate,
         entries: &[registry::RegistryDependency],
     ) -> PmResult<Vec<Requirement>> {
-        entries
+        let target = self.dependency_target()?;
+        let mut result = entries
             .iter()
+            .filter(|entry| entry.when.as_ref().is_none_or(|when| when.matches(&target)))
             .map(|entry| {
                 let source = match &entry.source {
                     registry::RegistrySource::Registry { registry } => {
@@ -130,8 +193,11 @@ impl Catalog<'_> {
                         source: GitSource {
                             repository: git.clone(),
                             reference: GitReference::Revision(commit.clone()),
-                            subdir: scoop_manifest::ConeRelativePath::new(subdir)
-                                .map_err(PmError::new)?,
+                            subdir: scoop_manifest::ConeRelativePath::new(subdir).map_err(
+                                |message| {
+                                    PmError::new(scoop_source::DiagnosticCode::E2012, message)
+                                },
+                            )?,
                         },
                         base: self.cache.root().to_owned(),
                     },
@@ -153,6 +219,8 @@ impl Catalog<'_> {
                 self.apply_override(&mut requirement)?;
                 Ok(requirement)
             })
-            .collect()
+            .collect::<PmResult<Vec<_>>>()?;
+        self.include_core(coordinate, &mut result)?;
+        Ok(result)
     }
 }

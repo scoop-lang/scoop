@@ -7,7 +7,7 @@ ScoopTlsStep scoop_tls_system_load(ScoopTlsContext *context) {
 }
 
 static ScoopTlsStep trust_failure(int64_t code, CFStringRef description) {
-  char text[256] = "macOS system TLS trust evaluation failed";
+  char text[256] = "Apple system TLS trust evaluation failed";
   if (description)
     (void)CFStringGetCString(description, text, sizeof(text),
                              kCFStringEncodingUTF8);

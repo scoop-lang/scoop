@@ -18,16 +18,7 @@ pub(super) fn incoming(
         for statement in &block.statements {
             written(statement, &mut state);
         }
-        let normal = match block.terminator {
-            mir::Terminator::Goto(target) => vec![target],
-            mir::Terminator::Branch {
-                then_block,
-                else_block,
-                ..
-            } => vec![then_block, else_block],
-            _ => Vec::new(),
-        };
-        for target in normal {
+        for target in block.terminator.normal_successors() {
             let mut next = state.clone();
             if let Some(check) = checks.get(&id) {
                 next.remove(&check.source);

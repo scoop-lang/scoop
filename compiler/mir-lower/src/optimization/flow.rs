@@ -5,7 +5,10 @@ use super::{
     mir,
 };
 
-mod stability;
+mod copies;
+mod returns;
+pub(super) use returns::ReturnBodies;
+pub(super) mod stability;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum ActualType {
@@ -19,6 +22,7 @@ pub(super) struct ValueFacts {
     pub actual: ActualType,
     pub constant: Option<Constant>,
     pub alias: Option<mir::LocalId>,
+    array_length: Option<u64>,
 }
 
 impl ValueFacts {
@@ -26,10 +30,42 @@ impl ValueFacts {
         actual: ActualType::Unknown,
         constant: None,
         alias: None,
+        array_length: None,
     };
 }
 
-pub(super) type State = Vec<ValueFacts>;
+#[derive(Clone, Default)]
+pub(super) struct State {
+    facts: Vec<ValueFacts>,
+    copies: copies::CopyGroups,
+}
+
+/// Type facts shared by the function analyses in one module traversal.
+#[derive(Clone, Copy)]
+pub(super) struct ModuleTypes {
+    string_class: ActualType,
+}
+
+impl ModuleTypes {
+    pub fn new(module: &mir::Module) -> Self {
+        Self {
+            string_class: module
+                .classes
+                .iter()
+                .find_map(|(id, class)| {
+                    (class.modifier == mir::ClassModifier::Final
+                        && matches!(
+                            class.representation,
+                            mir::ClassRepresentation::Intrinsic(
+                                mir::IntrinsicClassRepresentation::String
+                            )
+                        ))
+                    .then_some(ActualType::Class(id))
+                })
+                .unwrap_or(ActualType::Unknown),
+        }
+    }
+}
 
 pub(super) struct Analysis<'a> {
     module: &'a mir::Module,
@@ -37,20 +73,30 @@ pub(super) struct Analysis<'a> {
     addressed: HashSet<mir::LocalId>,
     stable: Vec<bool>,
     current_copies: bool,
+    returns: Option<returns::ReceiverReturns<'a>>,
     initial: State,
-    string_class: ActualType,
+    types: ModuleTypes,
 }
 
 impl<'a> Analysis<'a> {
-    pub fn new(module: &'a mir::Module, function: &'a mir::Function) -> Self {
-        Self::create(module, function, false)
+    pub fn new(module: &'a mir::Module, function: &'a mir::Function, types: ModuleTypes) -> Self {
+        Self::create(module, function, false, types)
     }
 
-    pub fn for_copies(module: &'a mir::Module, function: &'a mir::Function) -> Self {
-        Self::create(module, function, true)
+    pub fn for_copies(
+        module: &'a mir::Module,
+        function: &'a mir::Function,
+        types: ModuleTypes,
+    ) -> Self {
+        Self::create(module, function, true, types)
     }
 
-    fn create(module: &'a mir::Module, function: &'a mir::Function, current_copies: bool) -> Self {
+    fn create(
+        module: &'a mir::Module,
+        function: &'a mir::Function,
+        current_copies: bool,
+        types: ModuleTypes,
+    ) -> Self {
         let mut addressed = HashSet::new();
         for (_, block) in function.body.blocks.iter() {
             mir::visit_block_exprs(block, &mut |expression| {
@@ -68,24 +114,15 @@ impl<'a> Analysis<'a> {
                 stability::locals(function, &addressed)
             },
             current_copies,
+            returns: None,
             addressed,
-            initial: Vec::new(),
-            string_class: module
-                .classes
-                .iter()
-                .find_map(|(id, class)| {
-                    (class.modifier == mir::ClassModifier::Final
-                        && matches!(
-                            class.representation,
-                            mir::ClassRepresentation::Intrinsic(
-                                mir::IntrinsicClassRepresentation::String
-                            )
-                        ))
-                    .then_some(ActualType::Class(id))
-                })
-                .unwrap_or(ActualType::Unknown),
+            initial: State::default(),
+            types,
         };
-        let mut initial = vec![ValueFacts::UNKNOWN; function.body.locals.len()];
+        let mut initial = State {
+            facts: vec![ValueFacts::UNKNOWN; function.body.locals.len()],
+            ..Default::default()
+        };
         for parameter in &function.params {
             analysis.assign(
                 parameter.local,
@@ -97,6 +134,10 @@ impl<'a> Analysis<'a> {
         analysis
     }
 
+    pub fn track_receiver_returns(&mut self, bodies: ReturnBodies<'a>) {
+        self.returns = Some(returns::ReceiverReturns::new(self.function, bodies));
+    }
+
     pub fn with_arguments(mut self, arguments: &[ValueFacts]) -> Self {
         for (parameter, argument) in self.function.params.iter().zip(arguments) {
             if !self.addressed.contains(&parameter.local) {
@@ -106,7 +147,7 @@ impl<'a> Analysis<'a> {
                 if facts.actual == ActualType::Unknown {
                     facts.actual = self.static_type(&parameter.ty);
                 }
-                self.initial[parameter.local.into_raw().into_u32() as usize] = facts;
+                self.initial.facts[parameter.local.into_raw().into_u32() as usize] = facts;
             }
         }
         self
@@ -125,16 +166,16 @@ impl<'a> Analysis<'a> {
             let mut state = incoming[index(block_id)]
                 .clone()
                 .expect("a queued block is reachable");
-            let mut exceptional = state.clone();
+            let mut exceptional = block.unwind.map(|target| (target, state.clone()));
             for statement in &block.statements {
                 self.statement(statement, &mut state);
-                if block.unwind.is_some() {
-                    merge(&mut exceptional, &state);
+                if let Some((_, exceptional)) = &mut exceptional {
+                    merge(exceptional, &state, self.current_copies);
                 }
             }
             let mut propagate = |target, state: &State| {
                 let changed = match &mut incoming[index(target)] {
-                    Some(previous) => merge(previous, state),
+                    Some(previous) => merge(previous, state, self.current_copies),
                     slot @ None => {
                         *slot = Some(state.clone());
                         true
@@ -145,15 +186,21 @@ impl<'a> Analysis<'a> {
                     pending.push_back(target);
                 }
             };
-            if let Some(unwind) = block.unwind {
-                propagate(unwind, &exceptional);
+            if let Some((unwind, exceptional)) = &exceptional {
+                propagate(*unwind, exceptional);
             }
             match &block.terminator {
                 mir::Terminator::Goto(target) => propagate(*target, &state),
+                mir::Terminator::Switch { .. } => {
+                    for target in block.terminator.normal_successors() {
+                        propagate(target, &state);
+                    }
+                }
                 mir::Terminator::Branch {
                     cond,
                     then_block,
                     else_block,
+                    ..
                 } => match self.expression(cond, &state).constant {
                     Some(Constant::Boolean(true)) => propagate(*then_block, &state),
                     Some(Constant::Boolean(false)) => propagate(*else_block, &state),
@@ -180,6 +227,29 @@ impl<'a> Analysis<'a> {
         incoming
     }
 
+    /// The exact type shared by all reachable normal returns at this call site.
+    pub fn returned_actual(&self) -> Option<ActualType> {
+        let mut result = None;
+        let incoming = self.solve();
+        for (id, block) in self.function.body.blocks.iter() {
+            let mir::Terminator::Return { value } = &block.terminator else {
+                continue;
+            };
+            let Some(mut state) = incoming[index(id)].clone() else {
+                continue;
+            };
+            for statement in &block.statements {
+                self.statement(statement, &mut state);
+            }
+            let actual = self.expression(value, &state).actual;
+            if actual == ActualType::Unknown || result.is_some_and(|other| other != actual) {
+                return None;
+            }
+            result = Some(actual);
+        }
+        result
+    }
+
     pub fn statement(&self, statement: &mir::Statement, state: &mut State) {
         match &statement.kind {
             mir::StatementKind::ValDecl { local, init: value }
@@ -188,6 +258,12 @@ impl<'a> Analysis<'a> {
             }
             mir::StatementKind::Call(mir::CallEffect::Value { destination, call }) => {
                 let mut facts = self.static_facts(&self.function.body.locals[*destination].ty);
+                if facts.actual == ActualType::Unknown
+                    && let Some(returns) = &self.returns
+                    && let Some(actual) = returns.actual(self, *destination, call, state)
+                {
+                    facts.actual = actual;
+                }
                 facts.constant = self.call_constant(call, state);
                 self.assign(*destination, facts, state);
             }
@@ -209,34 +285,26 @@ impl<'a> Analysis<'a> {
         })
     }
 
-    fn assign(&self, local: mir::LocalId, value: ValueFacts, state: &mut State) {
-        // Copies retain their values, but no longer denote the new contents
-        // of a reassigned source. All aliases point directly at a representative.
-        if self.current_copies {
-            for facts in state.iter_mut() {
-                if facts.alias == Some(local) {
-                    facts.alias = None;
-                }
-            }
+    fn assign(&self, local: mir::LocalId, mut value: ValueFacts, state: &mut State) {
+        if self.addressed.contains(&local) {
+            value = ValueFacts::UNKNOWN;
         }
-        state[local.into_raw().into_u32() as usize] = if self.addressed.contains(&local) {
-            ValueFacts::UNKNOWN
-        } else {
-            value
-        };
+        if self.current_copies {
+            value.alias = state.copies.assign(&mut state.facts, local, value.alias);
+        }
+        state.facts[local.into_raw().into_u32() as usize] = value;
     }
 
     fn static_facts(&self, ty: &mir::Type) -> ValueFacts {
         ValueFacts {
             actual: self.static_type(ty),
-            constant: None,
-            alias: None,
+            ..ValueFacts::UNKNOWN
         }
     }
 
     fn static_type(&self, ty: &mir::Type) -> ActualType {
         match ty {
-            mir::Type::String => self.string_class,
+            mir::Type::String => self.types.string_class,
             mir::Type::Class(class)
                 if self.module.classes[*class].modifier == mir::ClassModifier::Final =>
             {
@@ -247,12 +315,13 @@ impl<'a> Analysis<'a> {
     }
 
     pub fn expression(&self, expression: &mir::Expr, state: &State) -> ValueFacts {
+        let mut array_length = None;
         let actual = match &expression.kind {
             mir::ExprKind::Local(local) => {
                 return if self.addressed.contains(local) {
                     ValueFacts::UNKNOWN
                 } else {
-                    let mut facts = state[local.into_raw().into_u32() as usize];
+                    let mut facts = state.facts[local.into_raw().into_u32() as usize];
                     if facts.alias.is_none() && self.stable[local.into_raw().into_u32() as usize] {
                         facts.alias = Some(*local);
                     }
@@ -261,12 +330,39 @@ impl<'a> Analysis<'a> {
             }
             mir::ExprKind::ClassAlloc { class_id } => ActualType::Class(*class_id),
             mir::ExprKind::ClosureAlloc { class, .. } => ActualType::Closure(*class),
-            mir::ExprKind::ArrayAllocate { array_type, .. }
-            | mir::ExprKind::ArrayLiteral { array_type, .. }
-            | mir::ExprKind::ArrayAssembly { array_type, .. } => ActualType::Class(*array_type),
+            mir::ExprKind::ArrayAllocate { array_type, count } => {
+                if let Some(Constant::Integer(mir::MirIntegerConstant::Signed64(bits))) =
+                    self.expression(count, state).constant
+                    && bits <= i64::MAX as u64
+                {
+                    array_length = Some(bits);
+                }
+                ActualType::Class(*array_type)
+            }
+            mir::ExprKind::ArrayLiteral {
+                array_type,
+                elements,
+            } => {
+                array_length = Some(elements.len() as u64);
+                ActualType::Class(*array_type)
+            }
+            mir::ExprKind::ArrayLen { operand, .. }
+                if matches!(operand.kind, mir::ExprKind::Local(_)) =>
+            {
+                // Only drop a read of an evaluated reference, never its producing expression.
+                let length = self.expression(operand, state).array_length;
+                return ValueFacts {
+                    constant: length
+                        .map(|n| Constant::Integer(mir::MirIntegerConstant::Signed64(n))),
+                    ..ValueFacts::UNKNOWN
+                };
+            }
+            mir::ExprKind::ArrayAssembly { array_type, .. } => ActualType::Class(*array_type),
             mir::ExprKind::ArrayClone { target_type, .. } => ActualType::Class(*target_type),
             mir::ExprKind::Retype { operand, .. } => {
-                let actual = self.expression(operand, state).actual;
+                let source = self.expression(operand, state);
+                array_length = source.array_length;
+                let actual = source.actual;
                 if actual == ActualType::Unknown {
                     self.static_type(&expression.ty)
                 } else {
@@ -286,6 +382,7 @@ impl<'a> Analysis<'a> {
         };
         ValueFacts {
             actual,
+            array_length,
             alias: None,
             constant: constants::evaluate(expression, |operand| {
                 self.expression(operand, state).constant
@@ -298,9 +395,9 @@ fn index(block: mir::BlockId) -> usize {
     block.into_raw().into_u32() as usize
 }
 
-fn merge(target: &mut State, source: &State) -> bool {
-    let mut changed = false;
-    for (target, source) in target.iter_mut().zip(source) {
+fn merge(target: &mut State, source: &State, current_copies: bool) -> bool {
+    let mut changed = current_copies && target.copies.intersect(&mut target.facts, &source.facts);
+    for (target, source) in target.facts.iter_mut().zip(&source.facts) {
         if target.actual != source.actual && target.actual != ActualType::Unknown {
             target.actual = ActualType::Unknown;
             changed = true;
@@ -309,7 +406,11 @@ fn merge(target: &mut State, source: &State) -> bool {
             target.constant = None;
             changed = true;
         }
-        if target.alias != source.alias && target.alias.is_some() {
+        if target.array_length != source.array_length && target.array_length.is_some() {
+            target.array_length = None;
+            changed = true;
+        }
+        if !current_copies && target.alias != source.alias && target.alias.is_some() {
             target.alias = None;
             changed = true;
         }

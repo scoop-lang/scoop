@@ -28,17 +28,15 @@ pub(super) fn finalize_production<'a, D, C, I>(
             .get(&registration.owner())
             .expect("every callable was prepared before finalizing production");
         if let Some(count) = plan.safepoints.root_count(registration.safepoint().get()) {
-            let count = u32::try_from(count)
-                .map_err(|_| CodegenError("physical root count exceeds u32::MAX".into()))?;
+            let count = u32::try_from(count).map_err(|cause| {
+                CodegenError::internal_cause("physical root count exceeds u32::MAX".into(), cause)
+                    .with_code(scoop_source::DiagnosticCode::ICE2302)
+            })?;
             counts.insert(registration.safepoint(), count);
         }
     }
-    let unwind_image = input
-        .module()
-        .meta
-        .target_profile
-        .object_target()
-        .unwind_image();
+    let object_target = input.module().meta.target_profile.object_target();
+    let unwind_image = object_target.unwind_image();
     let mut removed_atoms = BTreeSet::new();
     for definition in production
         .canonical_definitions()
@@ -63,16 +61,16 @@ pub(super) fn finalize_production<'a, D, C, I>(
         }
         if !plan.has_unwind {
             roles.push(DefinitionAtomRole::Lsda);
-            roles.extend(match unwind_image {
+            if matches!(
+                unwind_image,
                 scoop_lir::ObjectUnwindImageV1::MachOAarch64CompactUnwindAndEhFrame
-                | scoop_lir::ObjectUnwindImageV1::MachOX86_64CompactUnwindAndEhFrame => {
-                    Some(DefinitionAtomRole::EhFrame)
-                }
-                scoop_lir::ObjectUnwindImageV1::ElfX86_64EhFrame => {
-                    Some(DefinitionAtomRole::AddressTakenConstant)
-                }
-                scoop_lir::ObjectUnwindImageV1::CoffAmd64PdataXdata => None,
-            });
+                    | scoop_lir::ObjectUnwindImageV1::MachOX86_64CompactUnwindAndEhFrame
+            ) {
+                roles.push(DefinitionAtomRole::EhFrame);
+            }
+            if object_target.uses_indirect_elf_personality() {
+                roles.push(DefinitionAtomRole::AddressTakenConstant);
+            }
         }
         for role in roles {
             // Only the body-scoped backend atom is removed, never a CString or scan.
@@ -81,7 +79,10 @@ pub(super) fn finalize_production<'a, D, C, I>(
                 role,
                 DefinitionAtomSubkey::CallableBody(body),
             ))
-            .map_err(|error| CodegenError(format!("cannot derive backend atom: {error}")))?;
+            .map_err(|error| {
+                CodegenError::internal_cause(format!("cannot derive backend atom: {error}"), error)
+                    .with_code(scoop_source::DiagnosticCode::ICE2302)
+            })?;
             if definition
                 .atom_boundaries()
                 .iter()
@@ -93,5 +94,11 @@ pub(super) fn finalize_production<'a, D, C, I>(
     }
     production
         .finalize_codegen(input.foundation(), &counts, &removed_atoms)
-        .map_err(|error| CodegenError(format!("cannot finalize GC/EH production: {error}")))
+        .map_err(|error| {
+            CodegenError::internal_cause(
+                format!("cannot finalize GC/EH production: {error}"),
+                error,
+            )
+            .with_code(scoop_source::DiagnosticCode::ICE2302)
+        })
 }

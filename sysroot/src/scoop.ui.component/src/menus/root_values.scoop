@@ -2,23 +2,46 @@ package scoop.ui.component
 
 import scoop.ui.*
 
+/**
+ * Input values for the dropdown menu component.
+ *
+ * @throws IllegalArgumentException If both trigger and anchor are empty, a gap or padding is negative
+ *   or not finite, or dismissal allows a modal outside press to continue.
+ */
 public class DropdownMenuProps public constructor(
+    /** Binding to the open state; None lets the component keep its own open state. */
     public val open: Binding<Boolean>,
+    /** Content displayed inside this element. */
     public val content: MenuContent,
+    /** Behavior and appearance settings for this component. */
     public val options: MenuOptions = MenuOptions(),
+    /** View that opens or activates the associated content. */
     public val trigger: PopupTriggerSpec? = None,
+    /** Anchor used to position or retain the visible content. */
     public val anchor: LayoutAnchor? = None,
+    /** Edge at which the panel or overlay is placed. */
     public val side: OverlaySide = OverlaySide.Bottom,
+    /** Placement of content within the available space. */
     public val alignment: OverlayAlignment = OverlayAlignment.Start,
+    /** Space between adjacent tracks or children, in logical units. */
     public val gap: Double = 4.0,
+    /** Space between the viewport edges and its scrollable content. */
     public val viewportPadding: Double = 8.0,
+    /** Whether the overlay remains open when its anchor leaves the viewport. */
     public val anchorVisibility: AnchorVisibility = AnchorVisibility.Close,
+    /** Keyboard focus and focus indicator options. */
     public val focus: OverlayFocusOptions = OverlayFocusOptions(),
+    /** Optional control handle for observing or changing the mounted component. */
     public val handle: OverlayHandle? = None,
+    /** Conditions under which the overlay may be dismissed. */
     public val dismiss: OverlayDismiss? = None,
+    /** Position within an adjacent group, used for joined borders and corners. */
     public val group: GroupPosition? = None,
+    /** Called when the component's open state changes. */
     public val onOpenChange: (Boolean) -> Unit = {},
+    /** Called before closing; return false to keep the overlay open. */
     public val onCloseRequest: (OverlayCloseReason) -> Boolean = { _ -> true },
+    /** Called after the overlay has closed, with the reason for closing. */
     public val onClosed: (OverlayCloseReason) -> Unit = {}
 ) {
     init {
@@ -32,18 +55,37 @@ public class DropdownMenuProps public constructor(
     }
 }
 
+/**
+ * Input values for the context menu component.
+ *
+ * @throws IllegalArgumentException If viewportPadding is negative or not finite, or dismissal allows a
+ *   modal outside press to continue.
+ */
 public class ContextMenuProps public constructor(
+    /** Content displayed inside this element. */
     public val content: View,
+    /** Menu associated with this component. */
     public val menu: MenuContent,
+    /** Binding to the open state; None lets the component keep its own open state. */
     public val open: Binding<Boolean>? = None,
+    /** Behavior and appearance settings for this component. */
     public val options: MenuOptions = MenuOptions(),
+    /** Space between the viewport edges and its scrollable content. */
     public val viewportPadding: Double = 8.0,
+    /** Keyboard focus and focus indicator options. */
     public val focus: OverlayFocusOptions = OverlayFocusOptions(),
+    /** Optional control handle for observing or changing the mounted component. */
     public val handle: OverlayHandle? = None,
+    /** Conditions under which the overlay may be dismissed. */
     public val dismiss: OverlayDismiss? = None,
+    /** Called when the component's open state changes. */
     public val onOpenChange: (Boolean) -> Unit = {},
+    /** Called before closing; return false to keep the overlay open. */
     public val onCloseRequest: (OverlayCloseReason) -> Boolean = { _ -> true },
-    public val onClosed: (OverlayCloseReason) -> Unit = {}
+    /** Called after the overlay has closed, with the reason for closing. */
+    public val onClosed: (OverlayCloseReason) -> Unit = {},
+    /** Settings for recognizing a held press. */
+    public val longPress: LongPressOptions = LongPressOptions()
 ) {
     init {
         nonnegative(viewportPadding, "invalid menu viewport padding")
@@ -83,28 +125,28 @@ internal class MenuRootInput(
     val onCloseRequest: (OverlayCloseReason) -> Boolean = { _ -> true },
     val onClosed: (OverlayCloseReason) -> Unit = {},
     val horizontal: ((Boolean) -> Unit)? = None,
-    val hovered: () -> Unit = {}
+    val hovered: () -> Unit = {},
+    val longPress: LongPressOptions = LongPressOptions(enabled = false)
 )
 
-internal fun dropdownInput(value: DropdownMenuProps): MenuRootInput =
-    MenuRootInput(
-        Some(value.open),
-        value.content,
-        value.options,
-        when (value.trigger) {
-            case Some(val trigger) -> MenuRootTrigger.Button(trigger, value.group)
-            case None -> MenuRootTrigger.Anchor(value.anchor!!)
-        },
-        value.anchor,
-        value.side,
-        value.alignment,
-        value.gap,
-        value.viewportPadding,
-        value.anchorVisibility,
-        value.focus,
-        value.handle,
-        value.dismiss,
-        value.onOpenChange,
-        value.onCloseRequest,
-        value.onClosed
-    )
+internal fun dropdownInput(value: DropdownMenuProps): MenuRootInput = MenuRootInput(
+    Some(value.open),
+    value.content,
+    value.options,
+    when (value.trigger) {
+        case Some(val trigger) -> MenuRootTrigger.Button(trigger, value.group)
+        case None -> MenuRootTrigger.Anchor(value.anchor!!)
+    },
+    value.anchor,
+    value.side,
+    value.alignment,
+    value.gap,
+    value.viewportPadding,
+    value.anchorVisibility,
+    value.focus,
+    value.handle,
+    value.dismiss,
+    value.onOpenChange,
+    value.onCloseRequest,
+    value.onClosed
+)

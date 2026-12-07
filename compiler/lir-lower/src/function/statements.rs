@@ -5,6 +5,7 @@ use super::*;
 impl<'a> FunctionLowerer<'a> {
     pub(super) fn lower_statements(
         &mut self,
+        block: mir::BlockId,
         statements: &'a [mir::Statement],
         interface_check: Option<interface_checks::PlannedCheck>,
     ) -> StorageResult<()> {
@@ -18,7 +19,9 @@ impl<'a> FunctionLowerer<'a> {
             });
             let previous =
                 std::mem::replace(&mut self.current_origin, statement.debug_origin.clone());
+            self.argument_slots.site = Some((block, index));
             let lowered = self.lower_statement(statement, check);
+            self.argument_slots.site = None;
             self.current_origin = previous;
             lowered?;
             self.interface_tables.written(statement);
@@ -50,15 +53,18 @@ impl<'a> FunctionLowerer<'a> {
             }
             mir::StatementKind::Call(effect) => match effect {
                 mir::CallEffect::Unit(call) => {
-                    let _ = self.lower_call(call, &mir::Type::Unit)?;
+                    let _ = self.lower_call(call, &mir::Type::Unit, None)?;
                 }
                 mir::CallEffect::Value { destination, call } => {
                     let ty = self.mir_locals[*destination].ty.clone();
-                    let value = self.lower_call(call, &ty)?;
-                    self.push(lir::Instruction::Store {
-                        local: self.local_slot(*destination),
-                        value,
-                    });
+                    let result_slot = match self.local_map[destination] {
+                        LocalSlot::Slot(local) if self.fresh_results.contains(&local) => {
+                            Some(local)
+                        }
+                        _ => None,
+                    };
+                    let value = self.lower_call(call, &ty, result_slot)?;
+                    self.store_value(*destination, value);
                 }
             },
             // Initialization and assignment are both stores into the
@@ -69,21 +75,17 @@ impl<'a> FunctionLowerer<'a> {
                     Some(slot) => self.checked_condition(value, slot)?,
                     None => self.lower_expr(value)?,
                 };
-                self.push(lir::Instruction::Store {
-                    local: self.local_slot(*local),
-                    value,
-                });
+                self.store_value(*local, value);
             }
             mir::StatementKind::GlobalAssign { global, value } => {
                 self.lower_global_assign(*global, value)?;
             }
-            // `m[i] = v`: bounds check and the element store are
-            // codegen's job; the element layout comes from the array
-            // operand's type.
+            // The language-level bounds check has already run.
             mir::StatementKind::ArraySet {
                 array_type,
                 array,
                 index,
+                field,
                 value,
             } => {
                 let array = self.lower_expr(array)?;
@@ -92,6 +94,7 @@ impl<'a> FunctionLowerer<'a> {
                 self.push(lir::Instruction::ArraySet {
                     array,
                     index,
+                    field: *field,
                     value,
                     array_type: self.array_type_id(*array_type),
                 });
@@ -105,22 +108,14 @@ impl<'a> FunctionLowerer<'a> {
             } => {
                 let object_ty = object.ty.clone();
                 let mir::Type::Class(class_id) = &object_ty else {
-                    unreachable!("a field store targets a class object")
-                };
-                let mir::ClassRepresentation::Declared(declared) =
-                    &self.module.classes[*class_id].representation
-                else {
                     return Err(StorageLoweringError::InvalidRepresentation(
-                        "source field store requires a declared class",
+                        "field store requires a class receiver",
                     ));
                 };
-                let field_ty = &declared.fields[*index as usize].ty;
-                assert_eq!(
-                    &value.ty, field_ty,
-                    "a field store value must match its declared field type"
-                );
-                let (offsets, _, _) = class_shape(self.context, self.module, self.enums, declared)?;
-                let offset = offsets[*index as usize];
+                let field_ty = &value.ty;
+                let offset = self
+                    .class_layouts
+                    .field_offset(*class_id, *index, field_ty)?;
                 let object = self.lower_expr(object)?;
                 let value = self.lower_expr(value)?;
                 self.store_heap_value(object, offset, value, field_ty)?;
@@ -133,34 +128,31 @@ impl<'a> FunctionLowerer<'a> {
             } => {
                 let object_ty = object.ty.clone();
                 let mir::Type::Class(class_id) = &object_ty else {
-                    unreachable!("an atomic field store targets a class object")
-                };
-                let mir::ClassRepresentation::Declared(declared) =
-                    &self.module.classes[*class_id].representation
-                else {
                     return Err(StorageLoweringError::InvalidRepresentation(
-                        "atomic state requires a declared class",
+                        "atomic field store requires a class receiver",
                     ));
                 };
-                assert!(kind.is_atomic_state(), "only coroutine state is atomic");
-                assert_eq!(
-                    declared.fields[*index as usize].ty,
-                    mir::Type::MachineScalar(*kind),
-                    "an atomic state operation must match its field domain"
-                );
-                assert_eq!(
-                    value.ty,
-                    mir::Type::MachineScalar(*kind),
-                    "an atomic store value must match its field domain"
-                );
-                let (offsets, _, _) = class_shape(self.context, self.module, self.enums, declared)?;
+                if !kind.is_atomic_state() {
+                    return Err(StorageLoweringError::InvalidRepresentation(
+                        "only coroutine state has atomic class storage",
+                    ));
+                }
+                if value.ty != mir::Type::MachineScalar(*kind) {
+                    return Err(StorageLoweringError::ClassFieldTypeMismatch {
+                        class: *class_id,
+                        index: *index,
+                    });
+                }
+                let offset = self
+                    .class_layouts
+                    .field_offset(*class_id, *index, &value.ty)?;
                 let object = self.lower_expr(object)?;
                 let value = self.lower_expr(value)?;
                 let kind = machine_scalar_kind(*kind);
                 self.push(lir::Instruction::MachineAtomicStore {
                     kind,
                     object,
-                    offset: offsets[*index as usize],
+                    offset,
                     value,
                 });
             }
@@ -232,6 +224,7 @@ impl<'a> FunctionLowerer<'a> {
                 self.seal(lir::Terminator::Br(self.block_map[target]));
             }
             mir::Terminator::Branch {
+                weights,
                 cond,
                 then_block,
                 else_block,
@@ -241,9 +234,25 @@ impl<'a> FunctionLowerer<'a> {
                     None => self.lower_expr(cond)?,
                 };
                 self.seal(lir::Terminator::CondBr {
+                    weights: *weights,
                     cond,
                     then_block: self.block_map[then_block],
                     else_block: self.block_map[else_block],
+                });
+            }
+            mir::Terminator::Switch {
+                value,
+                cases,
+                otherwise,
+            } => {
+                let value = self.lower_expr(value)?;
+                self.seal(lir::Terminator::Switch {
+                    value,
+                    cases: cases
+                        .iter()
+                        .map(|(bits, id)| (*bits, self.block_map[id]))
+                        .collect(),
+                    otherwise: self.block_map[otherwise],
                 });
             }
             mir::Terminator::Return { value } => {
@@ -271,8 +280,7 @@ impl<'a> FunctionLowerer<'a> {
                         normal,
                         self.block_map[unwind],
                     );
-                    self.push(lir::Instruction::Invoke { site });
-                    self.seal(lir::Terminator::Br(normal));
+                    self.seal(lir::Terminator::Invoke { site });
                     self.enter(normal);
                     self.seal(lir::Terminator::Unreachable);
                 } else {
@@ -293,8 +301,7 @@ impl<'a> FunctionLowerer<'a> {
                         normal,
                         self.block_map[unwind],
                     );
-                    self.push(lir::Instruction::Invoke { site });
-                    self.seal(lir::Terminator::Br(normal));
+                    self.seal(lir::Terminator::Invoke { site });
                     self.enter(normal);
                     self.seal(lir::Terminator::Unreachable);
                 }

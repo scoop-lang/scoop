@@ -42,7 +42,7 @@ internal class NavPanelEvents(
     }
     public override fun update(): UiInvalidation {
         props.value.update()
-        return UiInvalidation.Layout
+        return UiInvalidation.Scene
     }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
         Unit
@@ -83,9 +83,10 @@ internal class NavPanelContent(
         }
     }
     public override fun update(): UiInvalidation {
-        focus!!.options =
-            FocusScopeOptions(defaultFocus = props.value.props.value.panel.initialFocus)
-        return UiInvalidation.Layout
+        focus!!.options = FocusScopeOptions(
+            defaultFocus = props.value.props.value.panel.initialFocus
+        )
+        return UiInvalidation.Scene
     }
     public override fun onUnmount() {
         props.value.link.setContent(None)

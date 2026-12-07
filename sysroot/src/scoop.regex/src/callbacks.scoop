@@ -3,15 +3,30 @@ package scoop.regex
 /**
  * Replaces every match with a callback result. Callbacks run after the native match and borrow
  * have ended; exceptions propagate without returning partial output.
+ *
+ * @throws IllegalStateException If the Regex is closed.
+ * @throws RegexMatchException If the regex engine fails while matching or replacing.
+ * @throws Throwable If transform throws.
  */
 public fun Regex.replace(input: String, transform: (MatchResult) -> String): String =
     callbackReplacement(this, input, false, transform)
 
-/** Replaces the first match with a callback result, after ending the native input borrow. */
+/**
+ * Replaces the first match with a callback result, after ending the native input borrow.
+ *
+ * @throws IllegalStateException If the Regex is closed.
+ * @throws RegexMatchException If the regex engine fails while matching or replacing.
+ * @throws Throwable If transform throws.
+ */
 public fun Regex.replaceFirst(input: String, transform: (MatchResult) -> String): String =
     callbackReplacement(this, input, true, transform)
 
-private fun callbackReplacement(regex: Regex, input: String, first: Boolean, transform: (MatchResult) -> String): String {
+private fun callbackReplacement(
+    regex: Regex,
+    input: String,
+    first: Boolean,
+    transform: (MatchResult) -> String
+): String {
     val output = StringBuilder()
     var position = 0L
     var replaced = false
@@ -29,8 +44,11 @@ private fun callbackReplacement(regex: Regex, input: String, first: Boolean, tra
 
 internal fun regexSlice(input: String, start: Long, end: Long): String {
     @Unsafe {
-        return input.withUtf8Bytes { bytes, _ ->
-            @Unsafe { return@withUtf8Bytes String.fromUtf8(bytes + start, end - start) }
-        }
+        return input
+            .withUtf8Bytes { bytes, _ ->
+                @Unsafe {
+                    return@withUtf8Bytes String.fromUtf8(bytes + start, end - start)
+                }
+            }
     }
 }

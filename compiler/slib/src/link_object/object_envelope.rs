@@ -3,7 +3,6 @@
 use std::num::NonZeroU32;
 
 use scoop_identity::TargetProfileId;
-use scoop_wire::Digest256;
 
 use super::MachORelocationShapeV1;
 
@@ -52,7 +51,6 @@ impl ObjectEnvelopeFormatV1 {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ValidatedObjectEnvelopeV1 {
     pub(super) byte_length: u64,
-    pub(super) content_digest: Digest256,
     pub(super) format: ObjectEnvelopeFormatV1,
     pub(super) sections: Vec<ObservedObjectSectionV1>,
     pub(super) symbols: Vec<ObservedObjectSymbolV1>,
@@ -62,9 +60,6 @@ pub struct ValidatedObjectEnvelopeV1 {
 impl ValidatedObjectEnvelopeV1 {
     pub const fn byte_length(&self) -> u64 {
         self.byte_length
-    }
-    pub const fn content_digest(&self) -> Digest256 {
-        self.content_digest
     }
     pub const fn format(&self) -> &ObjectEnvelopeFormatV1 {
         &self.format
@@ -86,8 +81,14 @@ impl ValidatedObjectEnvelopeV1 {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ObjectSectionFlagsV1 {
     MachO(u32),
-    Elf { section_type: u32, flags: u64 },
-    Coff { characteristics: u32 },
+    Elf {
+        section_type: u32,
+        flags: u64,
+        entry_size: u64,
+    },
+    Coff {
+        characteristics: u32,
+    },
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -171,7 +172,7 @@ pub enum CoffSymbolAuxiliaryV1 {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ObservedObjectSymbolV1 {
     pub(super) table_index: u32,
-    pub(super) name: Vec<u8>,
+    pub(super) name: std::sync::Arc<[u8]>,
     pub(super) kind: ObjectSymbolKindV1,
     pub(super) section_ordinal: Option<NonZeroU32>,
     pub(super) value: u64,
@@ -183,6 +184,9 @@ impl ObservedObjectSymbolV1 {
         self.table_index
     }
     pub fn name(&self) -> &[u8] {
+        &self.name
+    }
+    pub(super) const fn shared_name(&self) -> &std::sync::Arc<[u8]> {
         &self.name
     }
     pub const fn kind(&self) -> ObjectSymbolKindV1 {

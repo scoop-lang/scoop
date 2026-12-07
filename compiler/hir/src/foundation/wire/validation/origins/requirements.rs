@@ -235,7 +235,9 @@ impl<'a> OriginRequirements<'a> {
                         GeneratedCallableKey::ZeroArgumentConstructorAdapter { constructor } => {
                             return Ok(Some(DefinitionOriginSubject::Constructor(*constructor)));
                         }
-                        GeneratedCallableKey::DerivedEquality { .. }
+                        GeneratedCallableKey::FieldReader { .. }
+                        | GeneratedCallableKey::ValueSpecialization { .. }
+                        | GeneratedCallableKey::DerivedEquality { .. }
                         | GeneratedCallableKey::FunctionAdapter { .. }
                         | GeneratedCallableKey::DynamicFunctionAdapter { .. }
                         | GeneratedCallableKey::ForeignCallbackManagedAdapter { .. }

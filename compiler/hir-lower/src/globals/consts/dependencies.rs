@@ -49,6 +49,7 @@ impl Lowerer {
         for (source, span, path, members) in cycles {
             self.current_file = source;
             self.error(
+                scoop_source::DiagnosticCode::E1517,
                 span,
                 format!("const dependency cycle: {}", path.join(" -> ")),
             );
@@ -74,6 +75,20 @@ impl Lowerer {
                 }
             }
             ast::Expr::FieldAccess(access) => {
+                let name = access.selector.identifier();
+                if access.navigation == ast::Navigation::Direct
+                    && let Some(package) = self.expression_package_prefix(&access.receiver, name)
+                {
+                    if let crate::expr::ExpressionPackage::Member(package) = package
+                        && let crate::imports::lookup::LookupResult::Unique(
+                            crate::imports::lookup::values::ValueOrigin::CurrentUnit(binding),
+                        ) = self.lookup_package_value_origin(&package, &name.text)
+                        && let Some(definition) = self.pending_const_binding(declarations, binding)
+                    {
+                        dependencies.push((definition, name.span, file));
+                    }
+                    return;
+                }
                 if access.navigation == ast::Navigation::Direct
                     && let ast::FieldSelector::Name(name) = &access.selector
                     && let Some(target) = self.nominal_qualifier_target(&access.receiver)

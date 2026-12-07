@@ -22,8 +22,7 @@ internal class RouterConfig {
     var built: Boolean = false
 
     fun requireOpen() {
-        if (built)
-            throw IllegalStateException(Some("router builder has already been built"))
+        if (built) throw IllegalStateException(Some("router builder has already been built"))
     }
 
     fun add(
@@ -36,15 +35,16 @@ internal class RouterConfig {
         requireOpen()
         if (!isHttpToken(method))
             throw IllegalArgumentException(Some("route method must be an HTTP token"))
-        routes.add(
-            RouteConfig(
-                method,
-                routePattern(joinedRoute(group.prefix, path)),
-                handler,
-                group,
-                middleware.toArray()
+        routes
+            .add(
+                RouteConfig(
+                    method,
+                    routePattern(joinedRoute(group.prefix, path)),
+                    handler,
+                    group,
+                    middleware.toArray()
+                )
             )
-        )
     }
 }
 
@@ -59,12 +59,25 @@ public fun routing(configure: RouterBuilder.() -> Unit = {}): HttpApplication {
 public class RouterBuilder internal constructor() {
     private val config: RouterConfig = RouterConfig()
     private var currentApplication: HttpApplicationOptions = httpApplicationOptions()
+    /**
+     * Error handling and completion settings applied to this router's application.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public var application: HttpApplicationOptions
-    get() = currentApplication
-    set(value) {
-        config.requireOpen();
-        currentApplication = value
-    }
+        get() = currentApplication
+        set(value) {
+            config.requireOpen();
+            currentApplication = value
+        }
+    /**
+     * Updates the application settings using configure.
+     *
+     * @throws Throwable If configure throws.
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun application(configure: HttpApplicationOptionsBuilder.() -> Unit): Unit {
         config.requireOpen()
         application = application.copy(configure)
@@ -172,17 +185,32 @@ public class RouteGroup internal constructor(
     public fun options(path: String, handler: HttpHandler) {
         route("OPTIONS", path, handler)
     }
-    /** Appends middleware to this group's configured endpoints and fallback. */
+    /**
+     * Appends middleware to this group's configured endpoints and fallback.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun use(middleware: HttpMiddleware) {
         config.requireOpen();
         current.middleware.add(middleware)
     }
-    /** Overrides the fallback for this prefix and inheriting nested groups. */
+    /**
+     * Overrides the fallback for this prefix and inheriting nested groups.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun fallback(handler: HttpHandler) {
         config.requireOpen();
         current.fallback = Some(handler)
     }
-    /** Adds a nested prefix group; all paths remain relative to the root application. */
+    /**
+     * Adds a nested prefix group; all paths remain relative to the root application.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public fun group(prefix: String, configure: RouteGroup.() -> Unit) {
         config.requireOpen()
         val next = GroupConfig(joinedRoute(current.prefix, prefix), Some(current))

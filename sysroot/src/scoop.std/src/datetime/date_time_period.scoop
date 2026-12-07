@@ -6,12 +6,19 @@ import scoop.time.Duration
  * A calendar DatePeriod followed by a fixed elapsed Duration. Applying it to a local date-time
  * applies the date component first.
  */
-public struct DateTimePeriod(val date: DatePeriod = DatePeriod(), val time: Duration = Duration.ZERO)
-    : Equals<DateTimePeriod>, Hash {
+public struct DateTimePeriod(
+    /** Calendar part of this date-time period. */
+    val date: DatePeriod = DatePeriod(),
+    /** Elapsed-time part of this date-time period. */
+    val time: Duration = Duration.ZERO
+) : Equals<DateTimePeriod>, Hash {
     /**
      * Compares the stored value components for equality.
      */
-    public override operator fun equals(other: DateTimePeriod): Boolean = date == other.date && time == other.time
+    public override operator fun equals(other: DateTimePeriod): Boolean = date ==
+        other.date &&
+        time ==
+        other.time
     /**
      * Computes a hash consistent with component equality.
      */

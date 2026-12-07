@@ -37,6 +37,7 @@ fn addressed_storage_is_not_used_as_a_stable_view_source() {
             kind: mir::StatementKind::Expr(mir::Expr::new(
                 mir::Type::Ptr(Box::new(ty.clone())),
                 mir::ExprKind::AddressOf {
+                    purpose: mir::LocalAddressUse::Observable,
                     local: value,
                     pointee: Box::new(ty),
                 },

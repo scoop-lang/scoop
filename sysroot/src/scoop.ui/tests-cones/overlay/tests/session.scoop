@@ -11,7 +11,7 @@ import scoop.window.*
 
 @Test
 private class OverlayUiTest {
-    @Test
+    @Test(useProcess = true)
     fun `portals escape scene clips retain logical input and manage anchor visibility and sessions`() {
         val probe = OverlayProbe()
         try {
@@ -381,9 +381,7 @@ internal class OverlayProbe {
     }
     private fun waitFor(active: ActiveApplication, milliseconds: Long) {
         active.setControlFlow(
-            ControlFlow.WaitUntil(
-                MonotonicTimeSource.markNow() + Duration.milliseconds(milliseconds)
-            )
+            ControlFlow.WaitUntil(MonotonicTimeSource.now() + Duration.milliseconds(milliseconds))
         )
     }
 }

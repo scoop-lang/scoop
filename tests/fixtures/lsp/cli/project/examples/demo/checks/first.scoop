@@ -1,0 +1,7 @@
+package demo
+
+import scoop.test.assertTrue
+
+fun verifyValue() {
+    assertTrue(demoValue() == 42)
+}

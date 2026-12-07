@@ -85,6 +85,7 @@ pub(super) fn dump_expr(
                 crate::StringCopyOperation::FromBytePrefix { .. } => "from_byte_prefix",
                 crate::StringCopyOperation::StringIntoBytes { .. } => "string_into_bytes",
                 crate::StringCopyOperation::BytePrefixIntoBytes { .. } => "byte_prefix_into_bytes",
+                crate::StringCopyOperation::ByteRangeIntoBytes { .. } => "byte_range_into_bytes",
                 crate::StringCopyOperation::RawIntoBytes { .. } => "raw_into_bytes",
             };
             out.push_str(&format!("{pad}StringCopy.{name}\n"));
@@ -262,8 +263,16 @@ pub(super) fn dump_expr(
             dump_expr(module, locals, pointer, indent + 1, out);
             dump_expr(module, locals, offset, indent + 1, out);
         }
-        ExprKind::AddressOf { local, pointee } => out.push_str(&format!(
-            "{pad}AddressOf {} : Ptr<{}>\n",
+        ExprKind::AddressOf {
+            local,
+            pointee,
+            purpose,
+        } => out.push_str(&format!(
+            "{pad}{} {} : Ptr<{}>\n",
+            match purpose {
+                LocalAddressUse::Observable => "AddressOf",
+                LocalAddressUse::ReadOnlyArgument => "BorrowArgument",
+            },
             locals[*local].name,
             type_name(module, pointee)
         )),
@@ -348,6 +357,18 @@ pub(super) fn dump_expr(
         }
         ExprKind::Unbox(operand) => {
             out.push_str(&format!("{pad}Unbox\n"));
+            dump_expr(module, locals, operand, indent + 1, out);
+        }
+        ExprKind::ReceiverClass { operation, operand } => {
+            match operation {
+                ReceiverClassOperation::Record(site) => {
+                    out.push_str(&format!("{pad}RecordReceiver {site:016x}\n"))
+                }
+                ReceiverClassOperation::Equals(class) => out.push_str(&format!(
+                    "{pad}ExactReceiver {}\n",
+                    module.classes[*class].name
+                )),
+            }
             dump_expr(module, locals, operand, indent + 1, out);
         }
         ExprKind::IsInstance { operand, check_ty } => {

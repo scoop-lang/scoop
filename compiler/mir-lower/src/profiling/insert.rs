@@ -62,6 +62,7 @@ pub(super) fn positions(
         let terminator = function.body.blocks[id].terminator.clone();
         if let mir::Terminator::Branch {
             cond,
+            weights,
             then_block,
             else_block,
         } = terminator
@@ -78,6 +79,7 @@ pub(super) fn positions(
             );
             function.body.blocks[id].terminator = mir::Terminator::Branch {
                 cond,
+                weights,
                 then_block,
                 else_block,
             };

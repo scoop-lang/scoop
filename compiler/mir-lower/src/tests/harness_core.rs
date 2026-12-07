@@ -153,6 +153,7 @@ impl Harness {
         });
         let id = self.functions.alloc(hir::Function {
             signature: hir::CallableSignature {
+                inline_hint: false,
                 context_parameters: Vec::new(),
                 release_callability: Default::default(),
                 name: "write".to_string(),
@@ -191,6 +192,7 @@ impl Harness {
         });
         let id = self.functions.alloc(hir::Function {
             signature: hir::CallableSignature {
+                inline_hint: false,
                 context_parameters: Vec::new(),
                 release_callability: Default::default(),
                 name: "coreLongToString".to_string(),
@@ -229,6 +231,7 @@ impl Harness {
         });
         let id = self.functions.alloc(hir::Function {
             signature: hir::CallableSignature {
+                inline_hint: false,
                 context_parameters: Vec::new(),
                 release_callability: Default::default(),
                 name: "coreBooleanToString".to_string(),
@@ -367,7 +370,7 @@ impl Harness {
                         vec![expr(
                             hir::ExprKind::StringLiteral {
                                 value: "\n".to_string(),
-                                owner: hir::StringConstantOwner::CurrentDefinition,
+                                owner: hir::ConstantObjectOwner::CurrentDefinition,
                             },
                             string,
                         )],

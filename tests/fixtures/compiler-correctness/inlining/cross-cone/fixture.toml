@@ -1,7 +1,7 @@
 schema = 1
 name = "ordinary-cross-cone-inlining"
-inputs = ["provider", "consumer", "runner"]
-tools = ["scoop", "scoopc"]
+inputs = ["provider", "consumer", "runner", "inspect.py"]
+tools = ["scoop", "scoopc", "python"]
 tags = ["inlining", "compiler-correctness"]
 variants = [
   {name = "debug", vars = {profile = "debug", export_ir = "default", operation = " = external", absent = "SafeIntegerDivRem"}},
@@ -39,6 +39,13 @@ checks = [
   {file = "${work}/dump/${consumer.result.root.identity}/mir.txt", contains = "${operation}"},
   {file = "${work}/dump/${consumer.result.root.identity}/mir.txt", not_contains = "${absent}"},
 ]
+
+[[steps]]
+name = "inspect"
+argv = ["${python}", "${fixture}/inspect.py", "${work}/dump/${consumer.result.root.identity}/mir.txt", "${profile}"]
+exit = 0
+stdout = ""
+stderr = ""
 
 [[steps]]
 name = "runner"

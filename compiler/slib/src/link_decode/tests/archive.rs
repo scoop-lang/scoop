@@ -46,7 +46,7 @@ pub(crate) fn complete_artifact_parts() -> (BootstrapManifest, Vec<SlibMember>) 
         cone().identity(),
         member_plan.stable_key().clone(),
         crate::SlibMemberRole::LinkObject,
-        final_objects.objects()[0].bytes().to_vec(),
+        link_object_fixture().bytes,
     )
     .unwrap();
     let link_objects = crate::build_code_link_object_members_v1(
@@ -128,9 +128,12 @@ pub(crate) fn complete_artifact_parts() -> (BootstrapManifest, Vec<SlibMember>) 
         )
         .unwrap(),
     ];
-    let compatibility =
-        CompatibilityRecord::new(selection(), ArtifactCapabilityProfile::CROSS_CONE_GENERIC)
-            .unwrap();
+    let compatibility = CompatibilityRecord::new(
+        selection(),
+        ArtifactCapabilityProfile::CROSS_CONE_GENERIC,
+        crate::test_macos_minimum(),
+    )
+    .unwrap();
     let foundation_fingerprints = SemanticFingerprintRecord::from_metadata_sections(
         &compatibility,
         &dependencies,

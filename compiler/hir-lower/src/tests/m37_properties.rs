@@ -2,6 +2,7 @@ use super::*;
 
 fn inferred_property(name: &str, expression: Expr) -> Decl {
     Decl::Global(ast::PropertyDecl {
+        inline_hint: false,
         context_parameters: Vec::new(),
         annotations: Vec::new(),
         visibility: ast::VisibilitySyntax::Omitted,

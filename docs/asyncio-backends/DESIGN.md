@@ -1,12 +1,12 @@
 # EventLoop 平台后端与 GUI 主循环接入
 
-状态：Darwin、Linux GNU／musl 后端、宿主接入和消费者迁移已交付；Windows 扩展实施中。日期：2026-10-28。原有验证范围见[实施记录](PROGRESS.md)，性能与回退见[性能记录](PERFORMANCE.md)；Windows 的分批验收见[Windows 进度](../windows-targets/PROGRESS.md)。
+Darwin、Linux GNU／musl 与 Windows IOCP 后端、宿主接入和消费者迁移均已交付。平台语义见[异步 I/O 规范](../specs/SCOOP-ASYNCIO-SPEC.md)，Windows 工具链与库资源见[支持范围](../windows-targets/README.md)。早期实现范围和性能取舍保留在[实施记录](PROGRESS.md)与[性能记录](PERFORMANCE.md)。
 
 本设计对应[异步 I/O 库规范第 11 节](../specs/SCOOP-ASYNCIO-SPEC.md#11-平台后端与宿主主循环迁移合同)。沿用[语言规范](../specs/SCOOP-SPEC.md) 11.9～11.9.2 的协程与任务树、[运行时规范](../specs/SCOOP-RUNTIME-SPEC.md)第 4 章的 native／callback 边界，以及[平台库规范](../specs/SCOOP-PLATFORM-SPEC.md)的错误、buffer 与 TTY 所有权。编译器、runtime ABI 和 `.slib` 格式不变。
 
 ## 1. 决策与范围
 
-公共 `EventLoop` 继续表示异步 I/O 服务。提供 `PlatformEventLoop` 作为默认实现，macOS 使用系统 libdispatch，Linux 使用 io_uring 与 liburing。任务树、取消结果选择、buffer 借用、资源关闭和 continuation 恢复共用一份 Scoop 实现；平台后端只负责原生操作及其真实完成。
+公共 `EventLoop` 继续表示异步 I/O 服务。提供 `PlatformEventLoop` 作为默认实现，macOS 和 iOS 使用系统 libdispatch，Linux 使用 io_uring 与 liburing，Windows 使用 IOCP。任务树、取消结果选择、buffer 借用、资源关闭和 continuation 恢复共用一份 Scoop 实现；平台后端只负责原生操作及其真实完成。
 
 同一个实现支持两种驱动方式：命令行程序用现有同步 `run`；GUI 用 `attach` 把非阻塞处理接入宿主主循环。AppKit／其他 GUI 主循环继续负责窗口、输入、菜单和显示刷新，EventLoop 不接管这些职责。
 
@@ -102,7 +102,7 @@ mailbox 的执行通过根协程自己的 continuation 恢复完整 Context；�
 
 该协议只要求宿主提供对应原生通知资源的监听和注销完成，不要求 timer、worker pool 或通用 `dispatch` 接口。后端用自己的统一通知资源把命令、完成和计时到期接入这个入口。
 
-Darwin 的内置 `MainDispatchHost` 用主 dispatch queue 上的 READ source 观察通知 pipe，沿已有 FFI callback 桥进入共享处理；cancel handler 负责移除完成。它适用于正常服务主 dispatch queue 的 AppKit／CFRunLoop 宿主，不调用永不返回的 `dispatch_main()`。自定义 run-loop mode、模态和嵌套循环的服务时机由宿主决定；需要其他 mode 行为的 GUI 层实现同一 host 协议，不能宣称任意 mode 都自动获得主队列服务。Apple 对主队列与主循环的关系见 [queue.h](https://github.com/apple-oss-distributions/libdispatch/blob/main/dispatch/queue.h)。
+Darwin 的内置 `MainDispatchHost` 用主 dispatch queue 上的 READ source 观察通知 pipe，沿已有 FFI callback 桥进入共享处理；cancel handler 负责移除完成。它适用于正常服务主 dispatch queue 的 AppKit、UIKit／CFRunLoop 宿主，不调用永不返回的 `dispatch_main()`。自定义 run-loop mode、模态和嵌套循环的服务时机由宿主决定；需要其他 mode 行为的 GUI 层实现同一 host 协议，不能宣称任意 mode 都自动获得主队列服务。Apple 对主队列与主循环的关系见 [queue.h](https://github.com/apple-oss-distributions/libdispatch/blob/main/dispatch/queue.h)。
 
 Linux 的 GUI 层把通知 eventfd 加入自己已有的 fd watch。Wayland 连接继续由 GUI 层遵守 libwayland 的 prepare／read／cancel 协议；X11、窗口事件和渲染也不转给 asyncio。参见 [Wayland 外部事件循环接口](https://wayland.freedesktop.org/docs/html/apb.html)。
 
@@ -216,7 +216,9 @@ loop 生命周期为 `Created → Running → Stopping → Draining → Detachin
 
 错误统一保留实际来源：POSIX syscall 立即保存 errno，io_uring 的负结果取相反数形成 `PosixErrno`；DNS 保留 `AddressResolution` 与 `EAI_SYSTEM` 的 errno。正常 timer 到期的 `-ETIME` 解码为到期，不报 I/O 失败；Job 取消和 `IoClosedException` 仍由共享层决定。最终后端不产生 `.Libuv` 错误；清理平台库中该枚举项须与全部实际消费者迁移一起进行，不伪造 UV 错误码来维持内部测试。
 
-## 7. macOS：libdispatch 后端
+## 7. macOS 与 iOS 的 libdispatch 后端
+
+iOS 的两种 arm64 目标复用 Darwin 的 socket、文件、目录与 DNS 路径，由 UIKit 主队列驱动场景。桌面目标另提供 TTY、PTY 及进程监听。[iOS 接口与验证](../scoop-ios/LIBRARY-PORT-PLAN.md)
 
 每个 loop 有一条串行 I/O dispatch queue，负责 endpoint、source 与请求的原生状态。串行 queue 不等于固定线程；其 event／cancel handler 都只执行 C、发布完成，不运行 Scoop 用户代码。owner 的 submit／cancel 通过 `dispatch_async_f` 等 C 入口入队，不用 `dispatch_sync` 等待 owner 与 I/O queue 互相返回。
 
@@ -226,7 +228,9 @@ Mac 同机测量显示四 worker 的内核态 CPU 和通知／等待交接成本
 
 通知使用 loop mutex 保护的一个未消费标记。生产者先发布实际工作，仅在标记为 false 时向 nonblocking pipe 写入一个提示；owner 在同一锁内读取该提示并清除标记，随后检查真实工作。没有提示时跳过原来的 FIONREAD／read 调用。控制动作结束仅在 actions 降到零时通知排空进度，避免每次把请求挂上就绪监听后都产生一次空唤醒；真正完成的通知保持。外线程不能插入到清除提示与标记之间，返回宿主或等待前仍按真实剩余完成／managed 工作 rearm。正常排空、取消、源退休及阻塞池完成使用同一通知规则，保留原 close-on-exec、EINTR、I/O 失败及无忙轮询合同。
 
-TCP／UDP／TTY 使用 nonblocking fd、READ／WRITE source 与实际 syscall：先尝试操作，遇到 EAGAIN 再等待就绪；只在有等待操作时启用相应兴趣，避免可写 socket 造成空转。连接就绪后检查 `SO_ERROR`；listen／accept、地址复用与 SIGPIPE 处理沿 platform 的既有 POSIX helper。source suspend／resume 必须平衡，取消 suspended source 时也须使 cancel handler 能到达。
+TCP／UDP／TTY 使用 nonblocking fd、READ／WRITE source 与实际 syscall：先尝试操作，遇到 EAGAIN 再等待就绪；只在有等待操作时启用相应兴趣，避免可写 socket 造成空转。连接就绪后检查 `SO_ERROR`；listen、地址复用与 SIGPIPE 处理沿 platform 的既有 POSIX helper。Darwin accept 使用 platform 的接受端准备，只设置 close-on-exec，保留从 listener 继承的 SO_NOSIGPIPE；对端地址直接保存 accept 返回的值，本地地址在原生接受完成前取得。已断开的未交付连接按 asyncio 规范第 6 节关闭并继续接受，stream 构造读取快照。source suspend／resume 必须平衡，取消 suspended source 时也须使 cancel handler 能到达。
+
+Darwin connect 的可写回调在 SO_ERROR 为零后仍检查对端地址，处理连接尚未完成的通知；成功时同时保存本地和对端地址，再发布创建结果。快照查询期间发生的实际连接错误用于本次创建失败，不把已 reset 的连接交给稍后的 managed 构造再次查询。
 
 TCP 的 source 在端点的读／写方向上懒创建并复用，避免每次 EAGAIN 都重新向 kqueue 注册、随后注销。source context 只指向端点内的方向记录，handler 查找当前 input／output，不捕获前次请求或借用地址。完成和取消在串行 queue 中暂停该方向 source、清除等待请求，再发布完成；后续请求需要等待时重新启用 source。空闲 source 不交付事件，但仍计入 loop 存活工作。close 先结束两个方向，再取消其 source 并平衡暂停，所有 cancel handler 退休后才关闭 fd。owner 直接路径不读取或修改这些 queue 专属字段。
 
@@ -240,7 +244,7 @@ timer 用单调时钟 dispatch timer；到期仍核对截止时间，不能提�
 
 ### 8.1 依赖与最低能力
 
-使用固定源码版本 liburing 2.15，随 Cone 的 native 输入与许可证一起发布；该版本已有 [2026-06-29 上游发布记录](https://github.com/axboe/liburing/releases/tag/liburing-2.15)。GNU／musl 分别按现有目标工具链构建，不依赖系统 liburing，也不手写 ring 的内存屏障和 SQ／CQ ABI。
+使用固定源码版本 liburing 2.15，随 Cone 的 native 输入与许可证一起发布；该版本已有 [2026-06-29 上游发布记录](https://github.com/axboe/liburing/releases/tag/liburing-2.15)。GNU／musl 分别按现有目标工具链构建，不依赖系统 liburing，也不手写 ring 的内存屏障和 SQ／CQ ABI。 两套目标的兼容头沿用 liburing 的块设备 discard 命令定义，以便使用 Debian 12 的 Linux UAPI 头构建。
 
 首版支持与验证基线选择 **Linux 6.1 或更新内核**；这是 asyncio 新后端的运行要求，不改变其他 Scoop 程序的最低内核要求。初始化实际建立 ring、probe 所需操作并检查必要 feature，不仅判断版本字符串；所需操作为 ACCEPT、CONNECT、RECV、SEND、RECVMSG、SENDMSG、READ、WRITE、FSYNC、TIMEOUT、ASYNC_CANCEL、POLL_ADD，要求 `IORING_FEAT_NODROP`。操作存在也不保证任意 fd 类型／文件系统支持，提交错误仍按操作报告。探测依据见 [liburing probe](https://man7.org/linux/man-pages/man3/io_uring_get_probe.3.html)。
 

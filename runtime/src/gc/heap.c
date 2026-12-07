@@ -12,6 +12,7 @@ ScoopGcHeapState scoop_gc_heap_state = {
     .lock = SCOOP_PLATFORM_MUTEX_INIT,
     .collection_threshold = GC_INITIAL_THRESHOLD,
     .nursery_capacity = GC_NURSERY_MIN_CAPACITY,
+    .nursery_minimum = GC_NURSERY_MIN_CAPACITY,
     .nursery_limit = GC_NURSERY_DEFAULT_MAX_CAPACITY,
     .nursery_floor = GC_NURSERY_MIN_CAPACITY,
     .old_slots_level = 2,
@@ -55,6 +56,11 @@ void scoop_gc_heap_init(void) {
     if (scoop_gc_heap_state.ready) {
         heap_fatal("heap initialized more than once");
     }
+    size_t page_size = scoop_platform_bundle()->thread_vm->page_size();
+    if (page_size == 0 || GC_CHUNK_SIZE % page_size != 0 || page_size % GC_LINE_SIZE != 0) {
+        heap_fatal("platform pages must contain whole GC lines and divide a mapping chunk");
+    }
+    scoop_gc_heap_state.page_size = page_size;
     const char *survivor = getenv("SCOOP_GC_SURVIVOR");
     if (survivor != NULL) {
         if (strcmp(survivor, "0") != 0 && strcmp(survivor, "1") != 0) {
@@ -92,16 +98,21 @@ void scoop_gc_heap_init(void) {
         errno = 0;
         unsigned long long mib = strtoull(nursery, &end, 10);
         if (nursery[0] < '0' || nursery[0] > '9' || *end != '\0' || errno == ERANGE || mib == 0 ||
-            mib > SIZE_MAX / GC_NURSERY_MIN_CAPACITY) {
+            mib > SIZE_MAX / GC_MIB) {
             heap_fatal("SCOOP_GC_NURSERY_MAX_MIB must be a positive representable MiB count");
         }
-        scoop_gc_heap_state.nursery_limit = (size_t)mib * GC_NURSERY_MIN_CAPACITY;
+        scoop_gc_heap_state.nursery_limit = (size_t)mib * GC_MIB;
     }
 #if SCOOP_ENABLE_GC_STRESS
     const char *stress = getenv("SCOOP_GC_STRESS_MOVE");
     stress_move = stress != NULL && strcmp(stress, "1") == 0;
     const char *minor = getenv("SCOOP_GC_STRESS_MINOR");
     scoop_gc_heap_state.stress_minor = minor != NULL && strcmp(minor, "1") == 0;
+    if (stress_move || scoop_gc_heap_state.stress_minor) {
+        size_t target = stress_move ? 0 : GC_BLOCK_SIZE;
+        scoop_gc_heap_state.nursery_capacity = target;
+        scoop_gc_heap_state.nursery_floor = target;
+    }
 #endif
     const char *full = getenv("SCOOP_GC_FULL_ONLY");
     scoop_gc_heap_state.full_only = full != NULL && strcmp(full, "1") == 0;
@@ -215,7 +226,8 @@ static ScoopGcBlockMeta *take_small_block(bool allow_growth) {
         }
         available = &scoop_gc_heap_state.available_regions;
     }
-    block = &region->blocks[region->next_block++];
+    block = &region->blocks[region->next_block];
+    region->next_block += scoop_heap_block_stride();
     if (region->next_block == GC_REGION_BLOCKS) {
         *available = region->next_available;
         region->next_available = NULL;

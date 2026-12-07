@@ -35,6 +35,7 @@ fn loop_local_boxes_and_dominating_preheader_boxes_can_be_removed() {
         });
         body.blocks[entry].terminator = mir::Terminator::Goto(header);
         body.blocks[header].terminator = mir::Terminator::Branch {
+            weights: None,
             cond: flag,
             then_block: header,
             else_block: exit,
@@ -79,6 +80,7 @@ fn outer_iteration_snapshot_can_be_reused_by_an_inner_loop() {
     body.blocks[entry].terminator = mir::Terminator::Goto(creation);
     body.blocks[creation].terminator = mir::Terminator::Goto(inner);
     body.blocks[inner].terminator = mir::Terminator::Branch {
+        weights: None,
         cond: flag,
         then_block: inner,
         else_block: creation,
@@ -127,6 +129,7 @@ fn previous_iteration_alias_is_not_replaced_by_the_latest_payload() {
         }));
     body.blocks[entry].terminator = mir::Terminator::Goto(header);
     body.blocks[header].terminator = mir::Terminator::Branch {
+        weights: None,
         cond: flag,
         then_block: first,
         else_block: later,
@@ -178,6 +181,7 @@ fn unique_static_origin_without_creation_dominance_is_retained() {
         unwind: None,
     });
     body.blocks[entry].terminator = mir::Terminator::Branch {
+        weights: None,
         cond,
         then_block: creation,
         else_block: use_block,

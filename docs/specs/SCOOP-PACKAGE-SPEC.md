@@ -1,6 +1,6 @@
 # Scoop 包管理规范
 
-状态：M63 本轮本地功能与静态 registry 消费已完成；源码打包/发布移至下一阶段。完成范围见[实施记录](../package-manager/PROGRESS.md)。更新日期：2026-10-28。
+状态：M63 本轮本地功能与静态 registry 消费已完成；源码打包/发布移至下一阶段。完成范围见[实施记录](../package-manager/PROGRESS.md)。Swift 原生库第一阶段的实现及目标验收见 [Swift 实施记录](../swift-libraries/PROGRESS.md)。
 
 本规范规定独立 `scoop-pm` 的 workspace、依赖来源、版本解析、`Cone.lock`、源码 registry 及其与构建 driver 的接口。实现步骤与设计取舍见[包管理设计](../package-manager/DESIGN.md)，调度、编译和链接继续遵守[编译器与产物规范 2.7～2.8](SCOOP-IMPL-SPEC.md#27-scoop-与-single-cone-scoopc)。
 
@@ -9,6 +9,8 @@ Scoop 尚未发布。本次直接重定义 `Cone.toml` 的初始 schema，与仓
 本轮交付 workspace、path/Git/sysroot/artifact 依赖、版本与 lock、本地清单编辑、构建与 LSP 接入、配套工具发行，以及第 8 节静态 registry 的索引读取和归档下载消费。第 9 节源码打包/发布工具留至下一阶段；本轮以预先生成的静态文件验收消费闭环。
 
 当前可用的手工打包、静态目录组织和部署方法见[如何组织和发布 registry](https://scoop-lang.org/guides/registry.html)。
+
+Swift 生产声明、两套锁文件的职责、driver 交接与失效规则分别见 2.4、6.3、7.3、11.3；完整设计见 [Swift 原生库](../swift-libraries/DESIGN.md)。这些条目不表示当前 PM 协议或 CLI 已支持 Swift 构建。
 
 ## 1. 职责与交付边界
 
@@ -76,13 +78,25 @@ default = "https://packages.example.org/"
 
 合法 build metadata 继续参与 ConeIdentity。带 build metadata 的版本要求只允许 `=`，按完整文本匹配；不含 metadata 的 `=1.4.2` 也只匹配该完整版本。其他范围比较忽略候选的 metadata；同 precedence 的多个候选在锁定版本之后按完整版本 UTF-8 升序选择，确保行为确定，不赋予 metadata 新的版本高低语义。
 
-`[dependencies]` 是生产依赖；`[test-dependencies]` 仅加入所选测试根，依赖本身仍以 Production 构建。同一 manifest 两张表不得重复声明同一 key。普通 build/run/check/doc 不解析或获取测试依赖，不因只改变测试配置而更新生产解析或构建结果。首版不提供 optional/build dependency、feature、依赖平台条件或安装脚本。
+`[test]` 可设置布尔值 `isolate = true`，让每个选中的测试用例在新进程运行，适用于进程独占的原生窗口或其他进程级状态。省略时为 false。该字段属于测试根的运行配置，详见[实现规范 2.7](SCOOP-IMPL-SPEC.md)。
 
-### 2.3 Bundle 工具 metadata
+`[dependencies]` 是生产依赖。`[test-dependencies]` 仅加入所选测试根，依赖本身仍以 Production 构建。同一 manifest 两张表不得重复声明同一 key。普通 build/run/check/doc 不解析或获取测试依赖，不因只改变测试配置而更新生产解析或构建结果。首版不提供 optional/build dependency、feature 或安装脚本。
 
-含 `[cone]` 的清单可声明 `[bundle]` 工具表；也可用唯一的 `config = "packaging/Bundle.toml"` 字段引用外部配置。具体字段、文件布局与格式见 [scoop-bundle 设计](../scoop-bundle/DESIGN.md)。PM 只解析 TOML 表并保留其值和声明 span，不解释平台打包字段、读取引用文件或探测打包工具；配置选择和字段错误由外部 `scoop-bundle` 负责。virtual workspace 不承载应用 bundle 表，各应用成员独立声明。
+这两张表中的依赖声明支持可选 `when`，例如 `{ version = "=1.2.0", when = { os = "linux", env = "gnu" } }`。各项声明先检查格式并展开 workspace 继承，再按请求的用途和 canonical target 选择边。只有选中的边参与来源覆盖、定位、获取和求解。谓词使用语言规范 12.2.2 的 `arch`、`os`、`env`，字符串简写仍表示无条件版本要求。依赖 key 的唯一性按声明检查。筛选后按原规则补齐生产依赖 core。完整示例、缓存与诊断见[条件依赖设计](../conditional-dependencies-and-test-processes/DESIGN.md#条件依赖)。
 
-bundle 表不进入语言编译配置、依赖选择、ConeIdentity、`.slib` 或 runtime ABI。只改变 bundle metadata 或外置资源时，普通编译继续复用原结果。`members --json` 在成员中返回已经展开的 `metadata`，以及可空的 `bundle`（`table` 为原 TOML 值的 JSON 表示，`span` 为原清单字节范围）；成员原有 `manifest` 定位该来源。外部配置尚未在此时打开，原始 manifest 文本不成为打包器再次解释 workspace 的输入。
+### 2.3 外部工具配置
+
+含 `[cone]` 的成员可以声明任意名称的 `[tool.<名称>]` TOML 表，例如 `[tool.bundle]` 和 `[tool.ios]`。名称是 `tool` 表的直接子键，每个值都必须是表，字段和子表由对应的工具定义。PM 接受未安装工具的配置。各成员独立声明工具表，virtual workspace 只负责成员组织。
+
+`scoop pm members --json` 的每个成员都有 `tool` 对象，以工具名为键，缺省为空对象。每项的 `toml` 字符串是该子表内容的独立 TOML 文档，根直接包含工具字段，保留日期、浮点数等 TOML 类型。`span` 标出工具名称在成员 `manifest` 中的字节范围，供工具定位诊断。普通编译和依赖求解忽略工具字段。工具配置本身不进入 ConeIdentity、编译配置或 `.slib`，只改工具配置时普通编译复用原结果。
+
+例如 `[tool.bundle]` 可以内嵌打包配置，也可以用 `config = "packaging/Bundle.toml"` 引用外部文件。只有运行 `scoop bundle` 时才会解释这些字段或读取外部文件。[打包配置](../scoop-bundle/DESIGN.md#41-两种承载方式)
+
+### 2.4 Swift 生产声明
+
+普通 Cone 可使用语言规范 12.2.5 的 `[[native.swift]]` 声明本地 Swift package 的一个显式 static/dynamic library product，选择普通库或 framework 交付，并提供附加 `inputs`／`env`。PM 解析字段、目标条件与诊断位置，按 Cone 根展开普通 native 路径，保留生产配置；不执行 Package.swift、不读取 Swift 源码、不查找 Swift 工具或解析其依赖。未匹配目标条件的条目不访问包目录。
+
+Swift package 不是 Cone dependency，不取得 ConeIdentity；其版本要求由 Package.swift 表达，不加入 Scoop `[dependencies]` 或 registry 索引。virtual workspace、workspace 字段继承与单文件模式不增加 Swift 生产入口。只有选中 product 投影的逻辑 native library requirement 交给 Scoop 语言编译，完整配方留在 driver。
 
 ## 3. Workspace
 
@@ -132,7 +146,7 @@ default-members 必须是成员子集；省略时，有根 Cone 则选根 Cone�
 
 ### 3.2 显式继承
 
-可继承的 Cone 字段仅为 group、version、license、repository；name、kind、源码/native 清单不继承。依赖的 `{ workspace = true }` 必须是完整 value，不允许再混入 version/source 字段；引用 `[workspace.dependencies]` 同 key 的完整声明。该表不自动添加依赖，也不覆盖传递依赖。成员依赖彼此必须使用显式 path（可经共享依赖声明）；同名 registry 依赖不自动变成本地 member。
+可继承的 Cone 字段仅为 group、version、license、repository，name、kind、源码/native 清单不继承。依赖的 `{ workspace = true }` 引用 `[workspace.dependencies]` 同 key 的完整版本与来源声明。成员可按 2.2 附加 `when`，版本与来源仍由共享声明完整给出。`when` 属于实际依赖边，只能写在 Cone 自己的生产或测试依赖上。`[workspace.dependencies]` 不自动添加依赖，也不覆盖传递依赖。成员间依赖仍须显式选择 path（可经共享依赖声明），同名 registry 依赖不自动变成本地成员。
 
 继承值中的相对路径以定义该值的清单为基准；成员自己的相对路径以成员为基准。PM 展开配置时保留定义和引用位置，用于诊断。成员要求继承但未找到所属 workspace 或对应键时直接报错。Git 仓库内的成员使用其所属远端 workspace 展开，不采用消费者的 workspace 字段。
 
@@ -140,7 +154,25 @@ default-members 必须是成员子集；省略时，有根 Cone 则选根 Cone�
 
 解析单位是 `(root member, purpose, target)`。每个单位产生完整依赖闭包，同一闭包中每个 `group:name` 只能有一个版本和一个实际来源。不同 executable、native-app 或独立 library 根可以使用不同版本；一次 `--workspace` 不把这些闭包强制合并。
 
-例如 server → json 1.x，cli → json 2.x 可以同时存在；若 server 同时依赖两个分别要求 json 1.x 和 2.x 的库，则解析失败。生产和测试根分别锁定，测试闭包必须整体满足生产与测试约束，不强制复用另一个生产闭包的版本。profile 不改变求解结果；target 作为解析键用于实际 sysroot/prebuilt 选择。
+例如 server → json 1.x，cli → json 2.x 可以同时存在；若 server 同时依赖两个分别要求 json 1.x 和 2.x 的库，则解析失败。生产和测试根分别锁定，测试闭包必须整体满足生产与测试约束，不强制复用另一个生产闭包的版本。profile 不改变求解结果。target 决定 sysroot/prebuilt 选择，也是 2.2 中每层条件依赖的求值目标。`Cone.lock` 只记录对该解析单位生效的精确边。
+
+### 3.4 示例与独立测试子项目
+
+普通 Cone 通过 `[[examples]]` 和 `[[test-cones]]` 登记自带 Cone.toml 的子项目。每项必需 `path`，按声明目录解析为 Cone 内的子目录；可选 `name` 是命令选择名，默认取归一化路径末段，可选 `when` 使用 §2.2 的目标条件。选择名为非空的单个路径段。同一父 Cone 中每个目录只能登记一次，同一角色内名称唯一。可以登记深层入口，例如 `examples/metal/app`；辅助 library 由入口的普通依赖带入。virtual workspace 的成员可以各自登记子项目。
+
+```toml
+[[examples]]
+name = "metal"
+path = "examples/metal/app"
+when = { os = "darwin" }
+
+[[test-cones]]
+path = "tests-cones/input"
+```
+
+子项目以自身清单定义坐标、kind、生产与测试输入。登记只提供归属与选择；依赖父库源码时照常声明 path，消费预编译库时照常声明版本。子项目与父 Cone 使用同一 workspace 根、根覆盖、锁文件和 target 目录；解析记录以完整 workspace 相对目录、purpose 和 target 区分。父库可以是普通 workspace 成员，直接以子目录为输入仍选该子项目。默认成员与 `--workspace` 的普通生产根保持 §3.1 的语义。父项目的正常构建与依赖消费只解析选中的根，不打开未选择子项目的清单或获取其依赖。
+
+`--example <name>`、`--test-cone <name>` 选择单项，`--examples`、`--test-cones` 分别选择一类。这四种选择互斥，基于默认父成员、`-p` 或 `--workspace` 展开。具名选择要求唯一匹配，批量构建按目标筛选，显式选择无匹配时报告选择错误。相同 workspace 内实际加载的成员沿用原有坐标唯一性规则。项目列表可在无 lock 时读取父成员的子项目角色、路径、名称及条件；普通构建请求复用成员选择和精确图协议。
 
 ## 4. 依赖来源
 
@@ -269,15 +301,34 @@ source是带kind的封闭记录，各分支必需字段如下，不接收其他�
 
 求解、选中来源获取及必要 manifest 匹配成功后，才发布该批解析结果；失败保留旧 lock。后续编译失败可以保留已正确生成的 lock，但不能发布构建成功记录。普通文件锁和原子替换协调写入，在锁内重查输入并保留本次未选择的解析记录；不把两个并发命令的更新互相覆盖。已删除的成员记录在下一次写入时移除。lock 冲突不可通过任选一侧静默解决，应重新 resolve。
 
+### 6.3 Swift 依赖选择与锁文件
+
+`Cone.lock` 继续固定 Cone 图，Swift 构建根的 `Package.resolved` 由 SwiftPM 管理，固定其远端依赖版本／revision。两者不互相复制图或本机缓存路径。作为 SwiftPM 传递依赖的包是否采用自己的 lock，遵循 SwiftPM 的根规则；`native.swift.package` 指定的目录则是一次独立 Swift 构建的根。
+
+| 模式 | Swift 生产节点的行为 |
+| --- | --- |
+| 默认 | 优先使用有效 Package.resolved；首次选择或相关清单要求变化时才解析；不因远端出现新版本使构建失效 |
+| `--locked` | 不改变已有 Swift 选择；所需选择缺失或不满足请求时失败；没有需要锁定的远端依赖时允许无 Package.resolved |
+| `--offline` | 命中直接复用；首期 Swift 生产未命中时报错，不启动可能获取依赖的 SwiftPM |
+| `--frozen` | 同时满足 locked 与 offline |
+
+命中使用已完成生产的输入记录，不重新执行 SwiftPM 判断“最新”。lock 新增、删除或更新是正常输入变化；实际修改后需重新读取与判断，格式错误或 locked 不满足不能被旧二进制遮蔽。本地 path／editable 依赖不被 lock 冻结，必须通过 Cone.toml 的 inputs 显式纳入缓存。
+
+未命中后的 locked 调用使用 SwiftPM 的只消费 resolved 选择模式。`--skip-update` 仅抑制更新，不能保证不下载缺失来源；不得把它等同 offline。选定 SwiftPM 无可保证仅使用本地输入的调用路径时，在启动可能获取依赖的步骤前报告离线构建不支持，而不是放行网络。该限制也适用于 frozen；首期不分析清单来猜测“只有本地依赖”，因此 Swift 生产未命中时统一报告不支持离线构建，命中可离线复用。不为此引入网络代理或新的隔离框架。
+
+本地工作区／path Cone 的 Swift 构建根可由 SwiftPM 正常更新 Package.resolved；显式 `swift package update` 更新后，下一次 Scoop build 观察变化。`scoop pm update` 仍只更新 Cone 图。Swift 解析成功、随后编译失败时，可保留正确生成的 lock，但不能发布生产成功记录。
+
+第 11.1 节的 PM 共享源码不因 Swift 生产而成为可写工作区：Git／registry 取得的 Cone 中，Swift 根有远端依赖时须随源码提供有效 Package.resolved，并以只消费该选择的模式构建；不足时要求作者在本地修正并发布，不在共享源码内补写 lock。纯本地依赖可无 lock。Swift scratch、下载和产物写入正常构建缓存，不能写回共享源码；此规则依据 PM 已知的来源种类，不检查文件 owner、权限或来源可信性。
+
 ## 7. PM 与构建 driver 的接口
 
 ### 7.1 便携 lock 与本地准备结果
 
 driver 消费的是 lock 的精确图和本次已准备好的本地输入。portable source 不能直接当作本机文件路径，因此 PM 将 lock 投影为 `PreparedWorkspace` 返回；这份投影不是第二份 lock，不接受独立编辑，不记录另一套版本选择，也不是构建结果收据。
 
-`scoop-pm prepare` 是唯一自动构建接口。请求/响应采用版本为 7 的 UTF-8 JSON，展开 native 配置包含独立的 `objc_flags`；一次进程从 stdin 读取一个请求至 EOF，处理本次选中的全部根，成功后将完整响应写入 stdout。driver 并发写入请求和读取 stdout／stderr，只消费正常退出进程的完整响应；失败不提供部分成功结果。不为 IPC 创建请求／响应文件或临时目录，不保留旧的文件参数入口；PM 的正常包源码缓存和解析复用不受影响。
+`scoop-pm prepare` 是唯一自动构建接口。请求/响应采用版本为 12 的 UTF-8 JSON，展开 native 配置包含独立的 `objc_flags` 和 Swift 原生库生产声明；一次进程从 stdin 读取一个请求至 EOF，处理本次选中的全部根，成功后将完整响应写入 stdout。driver 并发写入请求和读取 stdout／stderr，只消费正常退出进程的完整响应；失败不提供部分成功结果。不为 IPC 创建请求／响应文件或临时目录，不保留旧的文件参数入口；PM 的正常包源码缓存和解析复用不受影响。
 
-失败诊断默认写 stderr 的单个 JSON 记录，字段为 `version` 和 `diagnostic`，后者复用 `StructuredDiagnosticV1` 的 canonical CBOR 字节表示；清单主位置及相关声明保留为 host path/span，driver 直接交给现有诊断展示。其他面向人的 PM 命令默认输出文本诊断。全局 `--diagnostic-format human|json` 可独立选择 stderr 的诊断格式，不改变成功的数据输出；例如打包器用 `--diagnostic-format human members --json` 取得结构化成员信息并直接展示失败原因。未知协议版本明确失败，不在 driver 中降级成旧解析器。
+失败诊断默认写 stderr 的单个 JSON 记录，字段为 `version` 和 `diagnostic`，后者复用 `StructuredDiagnosticV1` 的 canonical CBOR 字节表示，保存实现规范 §2.11 的规则编号与递归原因、附注和建议；清单主位置及相关声明保留为 host path/span，driver 直接交给现有诊断展示。其他面向人的 PM 命令默认输出文本诊断。全局 `--diagnostic-format human|json` 可独立选择 stderr 的诊断格式，不改变成功的数据输出；例如打包器用 `--diagnostic-format human members --json` 取得结构化成员信息并直接展示失败原因。未知协议版本明确失败，不在 driver 中降级成旧解析器。
 
 消息中的 host path 保存平台编码标签与标准 Base64 字节字符串，无损表示 Unix 字节和 Windows WTF-16LE；不使用整数数组或有损 UTF-8 转换。源码节点除解析后的实际 Cone 根外保留输入定位目录 `input_root`，供编译期 include 的路径范围判断；这一定位不改变 Cone 身份。
 
@@ -286,7 +337,7 @@ driver 消费的是 lock 的精确图和本次已准备好的本地输入。port
 - SourceCone：完整 coordinate、kind、本地 Cone 根、已展开的 manifest 生产配置、所选根需要的测试配置、manifest 诊断来源，以及已绑定的精确 direct 边和测试边。配置含现有源码选择、native 声明、Windows executable 的 subsystem／RC 设置和文档元数据，不含源码正文或完整输入镜像。Windows 设置按语言规范 12.2 解析，保留到单 Cone 编译配置；PM 不读取 RC 内容或发现资源工具。
 - PrebuiltCone：完整 coordinate、本地 `.slib` 位置和精确依赖记录；sysroot 和 artifact 来源均落实为该形式。PM 提取过的必要摘要可随结果交付，但不能作为跳过实际 reader 所需格式/ABI 检查的授权凭据。
 
-版本 6 的共享数据类型位于 `scoop-protocol`，不依赖 PM 的求解或获取实现。请求字段为 `version/cwd/input/members/purpose/target/sysroot/artifact_roots/package_cache/lockfile/locked/offline`；`members` 区分 `default`、`all` 和 `packages`，purpose 为 `production/test`。响应使用 `version/workspace/lockfile/resolutions`，每个 resolution 包含根相对路径、根 coordinate、purpose、target 和 nodes。节点包含 `cone`、精确 `dependencies` 与 `test_dependencies`；`cone.input` 区分 `source/prebuilt`。source 的 native include 保留普通路径／target sysroot 相对路径种类；交付完整 `ParsedConeManifest`、本地根、原清单路径与文本、展开的文档 metadata。原清单文本仅服务诊断，不作为再次解析的输入；继承条目的诊断 span 指向成员的继承声明。prebuilt 交付本地路径和已有 `ArtifactManifestSummaryV1` 的 canonical CBOR 字节表示，复用既有摘要格式。
+版本 13 的共享数据类型位于 `scoop-protocol`，不依赖 PM 的求解或获取实现。请求字段为 `version/cwd/input/members/subprojects/purpose/target/sysroot/artifact_roots/package_cache/lockfile/locked/offline`；`members` 区分 `default`、`all` 和 `packages`。可选的 `subprojects` 指定角色和单项名称或该角色的全部项目。purpose 为 `production/test`。响应使用 `version/workspace/lockfile/resolutions`，每个 resolution 包含根相对路径、根 coordinate、purpose、target 和 nodes。节点包含 `cone`、精确 `dependencies` 与 `test_dependencies`；`cone.input` 区分 `source/prebuilt`。source 携带 `shared_source`：PM 已选的 Git／registry 来源为 true，普通 workspace／path 来源为 false；driver 据此约束 Swift 根 lock 的写入，不检查文件系统来源。source 的 native include 保留普通路径／target sysroot 相对路径种类；交付完整 `ParsedConeManifest`、本地根、原清单路径与文本、展开的文档 metadata。原清单文本仅服务诊断，不作为再次解析的输入；继承条目的诊断 span 指向成员的继承声明。prebuilt 交付本地路径和已有 `ArtifactManifestSummaryV1` 的 canonical CBOR 字节表示，复用既有摘要格式。
 
 生产配置只包含生产依赖；仅所选测试根绑定测试配置，传递依赖不携带可激活的测试边。源码配置中的原始 locator 不再参与 driver 发现：所有声明都已绑定到该解析单位内的精确 coordinate。隐式 core 保留在图的精确边中，不伪造原清单中的声明位置。协议边界检查版本、host path、节点/边对应关系及完整引用；不重做版本要求、workspace 继承和来源选择。
 
@@ -300,7 +351,7 @@ driver 消费的是 lock 的精确图和本次已准备好的本地输入。port
 
 ### 7.2 自动准备与低层调用
 
-普通 manifest build/run/test/check/doc 在构建前调用配套 PM 的 prepare。`scoop build/run` 在 `Cone.lock` 不存在时自动调用 PM 解析依赖、准备来源并生成 lock，成功后继续构建／运行，无需用户先执行 resolve。已有有效 lock 时优先复用锁定选择和本地准备结果，不查询新版本。显式 `--locked` 或 `--frozen` 遇到缺少适用 lock 时失败；普通 `--offline` 仍可用足够的本地来源生成 lock。`scoop build --lockfile <file> -p group:name --locked` 是显式消费锁定图的入口；没有 `-p` 时仍按所在 workspace 的默认选择。driver 本身从不修改 lock。
+普通 manifest build/run/test/check/doc 在构建前调用配套 PM 的 prepare。`scoop build/run` 在 `Cone.lock` 不存在时自动调用 PM 解析依赖、准备来源并生成 lock，成功后继续构建／运行，无需用户先执行 resolve。已有有效 lock 时优先复用锁定选择和本地准备结果，不查询新版本。显式 `--locked` 或 `--frozen` 遇到缺少适用 lock 时失败；普通 `--offline` 仍可用足够的本地来源生成 lock。`scoop build --lockfile <file> -p group:name --locked` 是显式消费锁定图的入口；没有 `-p` 时仍按所在 workspace 的默认选择。driver 本身从不修改 Cone.lock；SwiftPM 对 Package.resolved 的职责另见 6.3。
 
 首次构建也使用同一次 prepare 请求：
 
@@ -318,13 +369,27 @@ single-file build/run 和 artifact-only `scoop link` 保持现有精确输入方
 
 需要分开编译和链接时使用 `scoop build --emit-slib`：仍经 PM/lock 准备完整图和正常单 Cone 编译，但将根 `.slib` 作为输出，不准备 runtime、不执行最终链接。`-o` 指定产物位置，默认成员输出名为 `<name>.slib`；单文件使用源文件 stem。JSON 成功结果的 `kind` 为 `artifact`，保留 root/dependencies 与编译观察，不含 runtime/link 字段。`--tests` 只与 `--emit-slib` 一起使用，选择 Test 锁定图和测试入口产物，默认仍为 Production；普通测试继续使用 `scoop test`。该输出选择不进入编译缓存键，后续普通 build 可直接复用 `.slib` 后链接。
 
-LSP 使用同一已展开数据模型。加载项目时，先通过 PM 的 members 确认 workspace 根，再检查显式 `lockfile` 或 workspace 根的 `Cone.lock` 是否存在；缺失时，为本次选中的成员、target 和 purpose 调用配套 PM 的普通 resolve 流程，按磁盘清单解析并准备依赖、生成 lock，成功后继续通过 `metadata --offline` 读取语义输入，无需先 build。自动 resolve 可按依赖声明获取所需来源，但不编译项目、准备 sysroot 或执行 native 构建。已有 lock 时继续离线读取并复用本地准备结果，不自动更新依赖选择；缺少锁定源码提示 fetch，缺少适用记录或声明已变化则提示 resolve。普通文档编辑和补全不触发依赖更新。formatter 只需本地成员发现和源码清单展开，使用 PM 的 members 输出，不要求先成功求解依赖。
+LSP 使用同一已展开数据模型。加载项目时，先通过 PM 的 members 确认 workspace 根，再检查显式 `lockfile` 或 workspace 根的 `Cone.lock` 是否存在；缺失时，为本次选中的成员、target 和 purpose 调用配套 PM 的普通 resolve 流程，按磁盘清单解析并准备依赖、生成 lock，成功后继续通过 `metadata --offline` 读取语义输入，无需先 build。自动 resolve 可按依赖声明获取所需来源，但不编译项目、准备 sysroot 或执行 native 构建。已有 lock 时继续离线读取并复用本地准备结果，不自动更新依赖选择；缺少锁定源码提示 fetch，普通成员缺少适用记录或已有记录与声明不符时提示 resolve。已登记子项目首次打开文件时，按 §3.4 补齐所需记录。普通文档编辑和补全不触发依赖更新。formatter 只需本地成员发现和源码清单展开，使用 PM 的 members 输出，不要求先成功求解依赖。
 
-`members --overlays-stdin` 与 `metadata --offline --overlays-stdin` 为编辑器接收未保存的清单文本。stdin 是版本 6 JSON：`version` 与 `manifests` 数组，每项含无损绝对 host `path` 及 UTF-8 `text`；路径必须指向 `Cone.toml` 且不重复。PM 对这些本地 workspace/path/Git 清单使用同一解析、继承和锁定匹配规则，关闭 buffer 后恢复磁盘输入。覆盖文本不写回清单、lock、共享源码或持久准备记录；未覆盖的输入继续复用既有缓存。metadata 的此模式强制离线，只接受现有锁定选择；新增或改变依赖导致 lock 不适用时提示保存后 resolve。成员发现仍可在无 lock 时工作，新增但未保存的成员清单沿普通本地路径参与发现。原路径与覆盖文本保留给诊断，不生成临时源码树。
+`members --overlays-stdin` 与 `metadata --offline --overlays-stdin` 为编辑器接收未保存的清单文本。stdin 使用版本 13 JSON：`version` 与 `manifests` 数组，每项含无损绝对 host `path` 及 UTF-8 `text`；路径必须指向 `Cone.toml` 且不重复。PM 对这些本地 workspace/path/Git 清单使用同一解析、继承和锁定匹配规则，关闭 buffer 后恢复磁盘输入。覆盖文本不写回清单、lock、共享源码或持久准备记录；未覆盖的输入继续复用既有缓存。metadata 的此模式强制离线，只接受现有锁定选择；新增或改变依赖导致 lock 不适用时提示保存后 resolve。成员发现仍可在无 lock 时工作，新增但未保存的成员清单沿普通本地路径参与发现。原路径与覆盖文本保留给诊断，不生成临时源码树。
 
-LSP 在 workspace 根打开时发现全部成员，并为各成员独立取得所选 target/purpose 的锁定图；显式成员目录只选择该成员。同一次加载发现 lock 缺失时，共用该 lock 的各成员和配置都执行上述初始化，不因第一个成员创建了文件而漏掉其余记录。某成员解析失败、缺少适用记录或本地依赖时，仅该成员的依赖语义不可用，本地源码、语法诊断和 workspace 符号仍可使用，不能以猜测的版本或空依赖图冒充已解析项目。首次 lock 只依据磁盘清单生成；未保存文本继续仅作为随后 members/metadata 的覆盖输入，不写入 lock。已安装系统库的源码导航也使用 members 提供的源码选择，不为导航解析依赖。`Cone.lock` 与清单、源码和产物共同参与文件监听；已有 lock 的依赖准备仍由用户显式 resolve/fetch/build 触发。LSP 的 `packageManager` 默认取实际 scoop-lsp 同目录的 scoop-pm，`packageCacheDir` 与 `lockfile` 可显式配置，均沿配置根解析相对路径。
+LSP 在 workspace 根打开时发现全部普通成员，显式成员目录选择该成员。任一入口都按打开的文件加载已登记子项目。`purpose` 默认为 `auto`，从已有 lock 为各成员独立加载当前 target 下已记录的 production 和 test 图。`scoop-pm locked-purposes <lockfile> --target <target>` 返回 `version` 及由成员相对路径映射到用途列表的 `purposes`。编辑器据此选择 metadata 请求，成员的实际配置与依赖由 `metadata --offline` 提供。默认模式下，只作为其他已加载图的源码依赖使用的成员可以使用该图中的生产输入。显式选择 `production` 或 `test` 时要求对应的独立记录。
 
-`members --json` 的格式 6 同样由 `scoop-protocol` 定义：返回 workspace root、所有成员的 coordinate/kind/相对路径/本地目录/清单路径、selected 标记、生产/测试 SourceSelection 及第 2 节的 metadata/bundle；本地路径使用无损 host path 载体。formatter 消费所选成员的源码集合，clean 使用 workspace root 定位统一 target；两者不调用 prepare，不创建或读取 lock。JSON 失败默认使用与 prepare 相同的结构化诊断记录，也可显式选择文本诊断。`fmt` 支持 `--workspace` 和可重复 `-p`，成员选择只接受一个 workspace 输入；多个显式文件仍可合并格式化。显式 `.scoop` 文件模式独立于 PM。
+同一次加载发现 lock 缺失时，共用该 lock 的各成员和配置都执行初始化。`auto` 为普通成员初始化 production 图，为登记的子项目按打开文件初始化 production 或 test 图。实际记录无法加载时报告该记录的问题。缺少适用记录及可用源码依赖输入的成员同样报告诊断。本地源码、语法诊断和 workspace 符号仍可使用，其他成员的图独立加载。首次 lock 只依据磁盘清单生成，未保存文本仅作为随后 members/metadata 的覆盖输入。已安装系统库的源码导航也使用 members 提供的源码选择。`Cone.lock` 与清单、源码和产物共同参与文件监听。已有记录的依赖变更仍由显式 resolve/fetch/build 触发。LSP 的 `packageManager` 默认取实际 scoop-lsp 同目录的 scoop-pm，`packageCacheDir` 与 `lockfile` 可显式配置，均沿配置根解析相对路径。
+
+`members --json` 的格式 13 同样由 `scoop-protocol` 定义：返回 workspace root、各普通成员和本次已加载子项目的 coordinate/kind/相对路径/本地目录/清单路径、selected 标记、子项目的 owner 相对路径、各成员的 subprojects 登记及生产/测试 SourceSelection 及第 2 节的成员 metadata 和具名工具表；本地路径使用无损 host path 载体。formatter 消费所选成员的源码集合，clean 使用 workspace root 定位统一 target；两者不调用 prepare，不创建或读取 lock。JSON 失败默认使用与 prepare 相同的结构化诊断记录，也可显式选择文本诊断。`fmt` 支持 `--workspace` 和可重复 `-p`，成员选择只接受一个 workspace 输入；多个显式文件仍可合并格式化。显式 `.scoop` 文件模式独立于 PM。
+
+### 7.3 Swift 生产的 driver 交接
+
+source 配置向编译器传递每个成员在 `[optimization]` 中选择的接收者训练或消费记录。它是当前 release 节点的编译输入，依赖版本求解及 lock 沿用原规则。详见实现规范 §2.19。
+
+prepare 的 source 配置增加已展开的 Swift 声明及其诊断位置，保留 package 路径、product、linkage、format、bundle_id、inputs/env 和目标选择。PM 已知的本地／共享源码属性用于执行 6.3 的 lock 写入规则；不要求 driver 再解释原始来源声明。协议版本和配套命令在实际实现时同步演进，不预留一套可编辑的 Swift 图或第二份 lock。
+
+`scoop` 将选定 Swift product 纳入现有跨根 ready queue；SwiftPM 负责其包内构建顺序，scoopc 不读取 Package.swift／Package.resolved。手写 extern 的 Scoop 编译可与 Swift 生产独立执行。全部实际 Swift 节点完成更新判断后，才能复用最终链接结果；相同配置共享结果，普通锁与 `--jobs` 协调见实现规范 2.7.1。
+
+普通 build/run/test 以及 library build、`--emit-slib` 完成所选 source Cone 闭包内的 Swift 生产；library／emit-slib 交付 `.slib` 及配套 `<slib-stem>.native/`。后者包含实际库、同次生成的配套原生文件与资源，以及使用相对路径的 `native-outputs.json` 链接／部署描述；同一数据作为结构化 `native_outputs` 交给链接／部署工具。完整生产配方及 Swift 内容不进入 `.slib` 或 Scoop 语言编译键。显式 artifact-only link 只消费已交付原生文件及描述，不调用 PM 或 Swift 源码编译。
+
+check、doc、fmt、AST 观察和 LSP 只需展开后的语言输入，不启动 Swift 构建；members／metadata／resolve／fetch 只负责 Cone 来源与声明，不代替 SwiftPM 获取依赖。只有实际要求原生产物的 driver 请求才进入 Swift 节点。源码 package 默认也不构建 Swift，显式 `package --check` 通过普通 driver 验收时才使用同一生产流程。
 
 ## 8. 源码 registry
 
@@ -364,7 +429,11 @@ archives/org.example/json/1.4.3.tar.zst
 
 每个版本记录必需完整版本、kind、生产依赖、archive、sha256、yanked。依赖条目必需key、version和source；source为`{kind="registry", registry=URL}`、`{kind="git", git=URL, commit=完整ID, subdir=目录}`或`{kind="sysroot"}`对应的JSON对象，不在索引内复制所依赖版本的归档位置。隐式core在索引中展开为普通精确边。只给消费者解析生产依赖，测试依赖保留在源包清单中但不参与传递求解。executable 和 native-app 版本可发布，但不能作为普通依赖候选。
 
+格式 1 的生产依赖记录可携带与清单同义的 `when` JSON 对象。源包和索引保留声明的所有目标分支，PM 在枚举候选的传递依赖时按消费目标筛选。若显式 core 带条件，索引保留该声明，未匹配时按隐式 core 规则取得精确生产边。索引和已选源码包的首次清单比对包含条件。
+
 `archive` 是 HTTP(S) URL 或按标准 URL 规则相对 registry base 解析的引用，不能包含内嵌凭据或 fragment；允许归档位于其他静态站点。它不相对包索引文件或重定向后的地址解析。`sha256` 是实际 tar.zst 归档字节的 64 位小写十六进制摘要，示例值需替换为真实摘要。索引的 group/name 必须匹配请求，versions 可为空，完整版本文本不得重复；数组顺序不影响求解。依赖 key 不得重复，版本要求沿用第 2 节，不另设 registry 版本语法。
+
+registry 客户端匹配 `NO_PROXY` 或 `no_proxy` 时，按逗号分隔条目，忽略各条目两端的空白和空条目。
 
 读取只需普通 HTTP GET：首次使用某个 registry 取得 config，求解时按需取得包索引，选定版本后取得其归档。不要求 HEAD、Range、ETag、条件请求、压缩索引或 POST API；可通过普通静态文件服务器、对象存储或 CDN 提供相同文件。服务端应返回完整 JSON 和归档内容；HTTP 客户端可跟随标准重定向，但静态站点无需配置重写或重定向。404 表示所请求的 registry 文件/归档不存在，其他 HTTP、TLS、JSON 或归档错误正常报告；不切换到另一个 registry 猜测同名包。
 
@@ -384,7 +453,7 @@ archives/org.example/json/1.4.3.tar.zst
 
 格式 1 的归档为 zstd 压缩的 tar，根目录直接包含 `Cone.toml`、源码及随包资源，不额外包一层包名目录。归档包含普通文件和目录。清单使用 schema 1，定义一个 Cone；workspace 继承必须展开，不含 workspace、根 overrides 或 publish 配置。路径按包内普通相对路径表达，随包内容必须足够用于声明的源码/native 输入。
 
-生产与测试依赖都须是可独立消费的显式 registry、完整 commit 的 Git，或 scoop 系统库来源，不能依赖发布者本地 path/artifact/default registry 配置。索引只列生产依赖，隐式 core 展开为精确依赖；源码中的普通 import、可见性和编译规则保持不变。消费者使用自己的 lock，归档不提供依赖版本选择。PM 在首次取得归档时将展开清单与索引匹配，然后把同一个共享源码目录交给构建；不需要先安装或调用 publish 工具。
+生产与测试依赖都须是可独立消费的显式 registry、完整 commit 的 Git，或 scoop 系统库来源，不能依赖发布者本地 path/artifact/default registry 配置。索引只列生产依赖，隐式 core 展开为精确依赖；源码中的普通 import、可见性和编译规则保持不变。消费者使用自己的 Cone.lock，归档不提供 Cone 依赖版本选择；Swift 原生构建根的 Package.resolved 属于 6.3 规定的生产输入。PM 在首次取得归档时将展开清单与索引匹配，然后把同一个共享源码目录交给构建；不需要先安装或调用 publish 工具。
 
 ## 9. 源码打包与静态发布
 
@@ -398,13 +467,17 @@ archives/org.example/json/1.4.3.tar.zst
 
 ```toml
 [[publish.files]]
-from = "../../vendor/llhttp"
-to = "vendor/llhttp"
+from = "../../vendor/publicsuffix"
+to = "vendor/publicsuffix"
 ```
 
 from 是相对当前 Cone 的普通文件/目录路径，to 是归档内相对路径。不同映射不得重叠或覆盖包内已选文件；PM 按最长匹配前缀重写 manifest 的 native.sources/include、readme 以及受支持的 native 路径参数。不能解析/重写的路径参数直接诊断，不猜测 shell 文本。普通复制按实际 I/O 读出文件；symlink 按实际目标读取并写成普通归档内容，遍历循环/I/O 错误照常报告，不进行文件系统来源审计。
 
-打包后的清单展开workspace继承和默认registry URL，移除workspace、overrides、publish配置和本机locator。生产与测试两张依赖表都必须能独立消费；path依赖只有同时声明发布用version要求与可确定的默认registry时才能转换成该registry依赖，因此path表本身无需允许第二种来源。Git依赖按原声明来源解析为完整commit，浮动tag/branch不能原样发布；未写version时补入该commit清单的精确版本要求。可复用来源匹配的lock选择，不能将根override的替换源写成原Git来源的发布结果。artifact依赖没有可移植源码替代，源码package拒绝它，作者需改成明确的源码依赖。消费者不继承发布者的lock或本地覆盖。
+Swift 原生库第一阶段实现后，源码包同样包含 `native.swift.package` 所需清单、源码、资源及附加 inputs，覆盖已声明平台分支；排除 Swift scratch、`.build` 和生产输出。可按上述映射改写 Cone.toml 中的 package／inputs 路径，但不解析改写可执行的 Package.swift。Swift 本地 path 依赖须以包内可用的相对布局交付，作者负责使清单中的路径在发布后仍成立；远端依赖由 SwiftPM 按随包有效 Package.resolved 选择。不隐式 vendor 整个 Swift 远端依赖图，也不把 Swift lock 当作应排除的 Cone.lock。默认打包不启动 Swift 检查清单，实际独立构建由显式 package --check 验证。
+
+打包后的清单展开workspace继承和默认registry URL，移除workspace、overrides、publish配置和本机locator。生产与测试两张依赖表都必须能独立消费；path依赖只有同时声明发布用version要求与可确定的默认registry时才能转换成该registry依赖，因此path表本身无需允许第二种来源。Git依赖按原声明来源解析为完整commit，浮动tag/branch不能原样发布；未写version时补入该commit清单的精确版本要求。可复用来源匹配的lock选择，不能将根override的替换源写成原Git来源的发布结果。artifact依赖没有可移植源码替代，源码package拒绝它，作者需改成明确的源码依赖。消费者不继承发布者的Cone.lock或本地覆盖。
+
+生成独立清单时，2.2 的 `when` 随所属生产或测试依赖一起保留。发布来源的转换覆盖所有声明分支，实际消费和显式 `package --check` 使用各自请求的 target。
 
 `package --list` 输出最终文件清单和改写后的 manifest；默认 package 进行清单、依赖可发布性和归档检查，不隐式运行编译。`package --check` 先为已生成归档解包后的独立Cone解析消费者可用的来源，生成本次检查用的临时lock，再显式调用普通driver做一次`--locked`构建；不把发布者的path/override带入该检查。生产源码及工具保持原位，不通过隐藏原输入制造验收。该构建不会证明所有其他 target 都已验证，结果须标明实际 target。
 
@@ -421,6 +494,7 @@ from 是相对当前 Cone 的普通文件/目录路径，to 是归档内相对�
 | `scoop pm fetch` | 按现有 lock 获取所选闭包；相当于只准备依赖的 locked 模式，不编译 |
 | `scoop pm update [--package group:name] [--precise value]` | 对所选解析单位更新版本/ref，显示 lock 的变化 |
 | `scoop pm deps [--why group:name] [--json]` | 只读现有精确图和本地约束说明；缺少适用lock则提示resolve，不隐式更新 |
+| `scoop pm locked-purposes <lockfile> --target <target>` | 供编辑器用 JSON 读取已有 lock 在指定目标下的成员用途 |
 | `scoop pm metadata [--offline]` | 按locked规则返回第7节的数据，不改写lock；offline时也不下载，缺少必需来源则提示fetch |
 | `scoop pm package [--list] [--check]` | 下一阶段：生成或检查源码包 |
 
@@ -446,7 +520,7 @@ PM cache 默认根目录为 `~/.scoop/packages/`，与安装根下的 `bin`、`l
 
 ```text
 ~/.scoop/packages/
-  registry-v2/<registry-id>/
+  registry-v4/<registry-id>/
     index/<group>/<name>.json
     cache/<group>/<name>/<version>.tar.zst
     src/<group>/<name>/<version>/
@@ -470,6 +544,18 @@ PM 的缓存保存 manifest 展开记录、registry metadata、Git objects/check
 
 解析缓存区分 root/purpose/target 及实际依赖声明/来源；构建缓存继续区分实际依赖结果和 profile。配置、lock 或本地 manifest 改变才更新相应投影；源文件正文变化不应触发版本重新选择。普通缓存目录并发以文件锁协调；输入变化、缺失输入和实际失败按既有规则处理。
 
+manifest、用户配置与预编译 artifact 摘要的解析记录按各自输入键加锁；锁覆盖读取已有记录、未命中时的解析及原子发布。不同 prepare 请求或项目同时首次读取同一输入时，后取得锁的请求直接复用已经发布的记录，不再替换其他进程正在读取的同键文件。不同输入键独立并行；该协调不改变更新判断、不读回产物作内容复核，也不增加重试或缓存修复流程。
+
 prepare 的本地记录按规范化请求位置、成员选择、purpose/target、sysroot/search roots、有效 PM cache 和工具版本区分。更新记录保存本次读取的配置、manifest、artifact 和 lock 的 mtime/大小，以及成员发现过程中不存在的候选清单/用户配置；新增 workspace 或配置同样使记录失效。先检查这些更新信息，命中后直接读取并交付已有准备结果，不重读 TOML、不展开继承、不遍历版本约束，不读取 Scoop/native 源码正文。locked/offline 不改变已经成功准备且输入未变的结果；源文件内容变化留给 driver 的构建缓存处理。
 
 解析器测试使用内存 metadata 图；Git 测试使用本地仓库；registry 测试使用本地 HTTP 静态服务。绝大多数 PM 测试不需要 LLVM、runtime 或调用 `scoopc`。少量正式 CLI fixture 验证 prepare → driver → 编译/链接和离线消费；普通库行为继续放 Cone tests。不引入包授权、来源防伪、资源计费或通用任务执行框架。
+
+### 11.3 Swift 原生生产的失效
+
+Swift 生产记录由 driver 持有，与 Cone 解析及 Scoop 编译记录分开。配置键包含包路径／product、目标／部署、SDK／工具链、profile、linkage／format 和 Cone.toml 中的 inputs/env。包根递归观察，跳过 `.git`、`.build` 和本次构建缓存；包外本地／editable 依赖、framework、宏／插件输入由 inputs 显式列出。目录变化重新枚举，覆盖嵌套增删和重命名；不读取 Package.swift 推导 target/exclude，也不调用 dump-package／describe／show-dependencies。包内未选文件变化也可使这一粗粒度生产节点失效。
+
+Package.resolved 的存在状态及 metadata 是普通输入，远端版本选择继续属于 SwiftPM。Scoop 不根据远端最新版本失效；本地修改依赖 checkout 时必须把该路径加入 inputs。最终链接依赖在 Cone 的 native.libraries 声明，私有 framework 打包清单在 bundle metadata 声明，二者不从 Swift 包图推导。具体合同见实现规范 2.7.1、2.8.1。
+
+输入未变且所需库、framework 文件及资源存在时直接复用，不执行 SwiftPM 空构建，不读取源码正文或库内容、不探测工具、不复制输入／输出。Swift 实现变化只使相应 native 结果和最终链接／部署更新；逻辑 native requirement 不变时不重编 Scoop `.slib`。Scoop 源码变化不重建未变的 Swift product。实际缺失输入、失败不发布及普通并发协调沿现有规则，不能在失败后继续链接旧结果。
+
+验收使用真实 Swift 工具、真实依赖变化和工具调用计数。保持源码、工具与原产物在位，覆盖本地传递依赖、发现集合、lock、资源／插件声明输入、无变化命中、并发和失败；不通过移走输入或破坏缓存构造恢复要求。具体矩阵见 [Swift 设计第 10 节](../swift-libraries/DESIGN.md#10-诊断与验收)。

@@ -223,13 +223,27 @@ pub(super) fn apply(
         block.terminator = match block.terminator {
             mir::Terminator::Goto(id) => mir::Terminator::Goto(target(id)),
             mir::Terminator::Branch {
+                weights,
                 cond,
                 then_block,
                 else_block,
             } => mir::Terminator::Branch {
+                weights,
                 cond,
                 then_block: target(then_block),
                 else_block: target(else_block),
+            },
+            mir::Terminator::Switch {
+                value,
+                cases,
+                otherwise,
+            } => mir::Terminator::Switch {
+                value,
+                cases: cases
+                    .into_iter()
+                    .map(|(bits, id)| (bits, target(id)))
+                    .collect(),
+                otherwise: target(otherwise),
             },
             mir::Terminator::Return { value } => {
                 block.statements.push(mir::Statement {

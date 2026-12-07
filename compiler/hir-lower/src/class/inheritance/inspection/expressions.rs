@@ -3,12 +3,20 @@ use super::*;
 impl Lowerer {
     pub(super) fn inspection_type(&mut self, name: &str, span: Span) -> Option<TypeId> {
         let nominal = self.core_coding_nominal(name).or_else(|| {
-            self.error(span, format!("automatic inspect requires core {name}"));
+            self.error(
+                scoop_source::DiagnosticCode::E1404,
+                span,
+                format!("automatic inspect requires core {name}"),
+            );
             None
         })?;
         self.apply_nominal_type(nominal, Vec::new())
             .map_err(|error| {
-                self.error(span, format!("cannot load core {name}: {error:?}"));
+                self.error(
+                    scoop_source::DiagnosticCode::E1403,
+                    span,
+                    format!("cannot load core {name}: {error:?}"),
+                );
             })
             .ok()
     }
@@ -19,10 +27,7 @@ impl Lowerer {
         target: TypeId,
         span: Span,
     ) -> Option<hir::Expr> {
-        let CodingDirection::Inspect(factory) = context.direction else {
-            unreachable!("inspection has its type reference factory")
-        };
-        let callee = match factory {
+        let callee = match context.factory {
             InspectionTypeFactory::Current(function) => {
                 hir::Callable::Generic(self.record_instantiation(function, vec![target])).into()
             }
@@ -57,8 +62,7 @@ impl Lowerer {
         sink: &mut Vec<hir::Statement>,
     ) -> Option<hir::Expr> {
         let ty = self.inspection_type(name, span)?;
-        let record = self.coding_primary(ty, span)?;
-        self.call_coding_constructor(ty, &record, values, span, sink)
+        self.construct_inspection_value(ty, values, span, sink)
     }
 
     pub(super) fn inspection_variant(

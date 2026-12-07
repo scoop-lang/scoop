@@ -31,6 +31,14 @@ impl MirCallableSignatures {
         Ok(Self { entries })
     }
 
+    pub fn insert_new(&mut self, entry: CallableSignatureRecord) {
+        let index = self
+            .entries
+            .binary_search_by(|e| e.subject().compare_sort_key(entry.subject()))
+            .expect_err("newly generated signature subject must be unique");
+        self.entries.insert(index, entry);
+    }
+
     pub fn get(&self, subject: CallableSignatureSubject) -> Option<&CallableSignatureRecord> {
         self.entries
             .binary_search_by(|entry| entry.subject().compare_sort_key(subject))

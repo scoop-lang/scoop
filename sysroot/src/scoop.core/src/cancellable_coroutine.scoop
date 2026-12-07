@@ -10,24 +10,22 @@ public class CancellableContinuation<T> internal constructor(continuation: Conti
 
     internal fun bind(job: Job) {
         val registration = job.invokeOnCancellation { error -> cancel(error) }
-        val finished =
-            lock.withLock {
-                if (coroutineAbsent(continuation))
-                    return@withLock true
+        val finished = lock
+            .withLock {
+                if (coroutineAbsent(continuation)) return@withLock true
                 jobRegistration = Some(registration)
                 false
             }
-        if (finished)
-            registration.dispose()
+        if (finished) registration.dispose()
     }
 
     internal val isCompleted: Boolean get() = lock.withLock { coroutineAbsent(continuation) }
 
-    private fun take(reason: CancellationException?): Continuation<T>? =
-        lock.withLock {
+    /** Claims the continuation under the lock so completion and cancellation cannot resume it twice. */
+    private fun take(reason: CancellationException?): Continuation<T>? = lock
+        .withLock {
             val target = continuation
-            if (coroutineAbsent(target))
-                return@withLock None
+            if (coroutineAbsent(target)) return@withLock None
             continuation = None
             cancellation = reason
             when (jobRegistration) {
@@ -48,6 +46,7 @@ public class CancellableContinuation<T> internal constructor(continuation: Conti
     public fun tryResume(value: T): Boolean {
         when (take(None)) {
             case None -> return false
+
             case Some(val target) -> {
                 discardListeners()
                 target.resume(value)
@@ -62,6 +61,7 @@ public class CancellableContinuation<T> internal constructor(continuation: Conti
     public fun tryResumeWithException(exception: Throwable): Boolean {
         when (take(None)) {
             case None -> return false
+
             case Some(val target) -> {
                 discardListeners()
                 target.resumeWithException(exception)
@@ -73,11 +73,11 @@ public class CancellableContinuation<T> internal constructor(continuation: Conti
     private fun cancel(error: CancellationException) {
         when (take(Some(error))) {
             case None -> {}
+
             case Some(val target) -> {
                 try {
                     notifyCoroutineListeners(listeners.take())
-                }
-                finally {
+                } finally {
                     target.resumeWithException(error)
                 }
             }
@@ -89,16 +89,14 @@ public class CancellableContinuation<T> internal constructor(continuation: Conti
      * continuation invokes the handler immediately.
      */
     public fun invokeOnCancellation(handler: (CancellationException) -> Unit): Disposable {
-        val listener =
-            lock.withLock {
+        val listener = lock
+            .withLock {
                 val entry = listeners.add { handler(cancellation!!) }
-                if (coroutineAbsent(continuation) && coroutineAbsent(cancellation))
-                    entry.dispose()
+                if (coroutineAbsent(continuation) && coroutineAbsent(cancellation)) entry.dispose()
                 entry
             }
         val cancelled = lock.withLock { !coroutineAbsent(cancellation) }
-        if (cancelled)
-            listener.fire()
+        if (cancelled) listener.fire()
         return listener
     }
 }
@@ -109,21 +107,17 @@ public class CancellableContinuation<T> internal constructor(continuation: Conti
  */
 public suspend fun <T> suspendCancellableCoroutine(
     registration: (CancellableContinuation<T>) -> Unit
-): T =
-    suspendCoroutine<T> {
-        raw ->
-        val continuation = CancellableContinuation<T>(raw)
-        when (currentJobOrNone()) {
-            case Some(val job) -> continuation.bind(job)
-            case None -> {}
-        }
-        if (!continuation.isCompleted) {
-            try {
-                registration(continuation)
-            }
-            catch (error: Throwable) {
-                if (!continuation.tryResumeWithException(error))
-                    throw error
-            }
+): T = suspendCoroutine<T> { raw ->
+    val continuation = CancellableContinuation<T>(raw)
+    when (currentJobOrNone()) {
+        case Some(val job) -> continuation.bind(job)
+        case None -> {}
+    }
+    if (!continuation.isCompleted) {
+        try {
+            registration(continuation)
+        } catch (error: Throwable) {
+            if (!continuation.tryResumeWithException(error)) throw error
         }
     }
+}

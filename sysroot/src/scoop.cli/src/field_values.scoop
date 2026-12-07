@@ -1,0 +1,196 @@
+package scoop.cli
+
+import scoop.text.toFloatOrNone
+import scoop.text.toDoubleOrNone
+
+/** Occurrences of a supplied field. Reading or converting a value does not consume it. */
+public class CliFieldValues internal constructor(
+    /** Field path included in command-line diagnostics. */ public val path: String, /** Original occurrences collected for this field, in input order. */ public val items: Array<
+        CliOccurrence
+    >
+) {
+    /**
+     * Rejects this field with the supplied diagnostic message.
+     *
+     * @throws CliParseException Always, using message and this field's original argument source.
+     */
+    public fun fail(message: String): Nothing = inputError(path, Some(items[0L].source), message)
+    /**
+     * Returns a view of one zero-based occurrence with its indexed field path.
+     *
+     * @throws IndexOutOfBoundsException If index is outside the collected occurrences.
+     */
+    public fun element(index: Long): CliFieldValues = CliFieldValues(
+        childPath(path, index.toString()),
+        [items[index]]
+    )
+    private fun single(): CliOccurrence {
+        if (items.size != 1L) {
+            fail("expected a single argument")
+        }
+        return items[0L]
+    }
+
+    /**
+     * Reads one occurrence as String without consuming the collected input.
+     *
+     * @throws CliParseException If this field does not contain exactly one text occurrence.
+     */
+    public fun readString(): String = when (single().token) {
+        case CliToken.Text(val text) -> text
+        else -> fail("expected text")
+    }
+    /**
+     * Reads one occurrence as Boolean without consuming the collected input.
+     *
+     * @throws CliParseException If the field is not one flag or the text "true" or "false".
+     */
+    public fun readBoolean(): Boolean = when (single().token) {
+        case CliToken.Flag(val result) -> result
+
+        case CliToken.Text(val text) -> {
+            if (text == "true") {
+                true
+            } else {
+                if (text == "false") {
+                    false
+                } else {
+                    fail("expected true or false")
+                }
+            }
+        }
+    }
+    /**
+     * Reads one occurrence as Long without consuming the collected input.
+     *
+     * @throws CliParseException If the field is not one valid numeric occurrence or its value is out
+     *   of range.
+     */
+    public fun readLong(): Long = signedInteger(this, readString())
+    /**
+     * Reads one occurrence as ULong without consuming the collected input.
+     *
+     * @throws CliParseException If the field is not one valid numeric occurrence or its value is out
+     *   of range.
+     */
+    public fun readULong(): ULong = unsignedInteger(this, readString())
+    /**
+     * Reads one occurrence as Float without consuming the collected input.
+     *
+     * @throws CliParseException If the field is not one valid numeric occurrence or its value is out
+     *   of range.
+     */
+    public fun readFloat(): Float {
+        val text = readString()
+        checkDecimal(this, text)
+        return when (text.toFloatOrNone()) {
+            case Some(val value) -> value;
+            case None -> fail("Float is out of range")
+        }
+    }
+    /**
+     * Reads one occurrence as Double without consuming the collected input.
+     *
+     * @throws CliParseException If the field is not one valid numeric occurrence or its value is out
+     *   of range.
+     */
+    public fun readDouble(): Double {
+        val text = readString()
+        checkDecimal(this, text)
+        return when (text.toDoubleOrNone()) {
+            case Some(val value) -> value;
+            case None -> fail("Double is out of range")
+        }
+    }
+    /**
+     * Reads one occurrence as Char without consuming the collected input.
+     *
+     * @throws CliParseException If the field is not one text occurrence containing a single Unicode
+     *   code point.
+     */
+    public fun readChar(): Char {
+        val text = readString()
+        if (text.charLength != 1L) {
+            fail("expected one character")
+        }
+        return text.getCharAt(0L)
+    }
+    /**
+     * Reads one occurrence as Int8 without consuming the collected input.
+     *
+     * @throws CliParseException If the field is not one valid numeric occurrence or its value is out
+     *   of range.
+     */
+    public fun readInt8(): Int8 {
+        val value = readLong()
+        if (value < -128L || value > 127L) {
+            fail("Int8 is out of range")
+        }
+        return value.toByte()
+    }
+    /**
+     * Reads one occurrence as UInt8 without consuming the collected input.
+     *
+     * @throws CliParseException If the field is not one valid numeric occurrence or its value is out
+     *   of range.
+     */
+    public fun readUInt8(): UInt8 {
+        val value = readULong()
+        if (value > 255uL) {
+            fail("UInt8 is out of range")
+        }
+        return value.toUByte()
+    }
+    /**
+     * Reads one occurrence as Int16 without consuming the collected input.
+     *
+     * @throws CliParseException If the field is not one valid numeric occurrence or its value is out
+     *   of range.
+     */
+    public fun readInt16(): Int16 {
+        val value = readLong()
+        if (value < -32768L || value > 32767L) {
+            fail("Int16 is out of range")
+        }
+        return value.toShort()
+    }
+    /**
+     * Reads one occurrence as UInt16 without consuming the collected input.
+     *
+     * @throws CliParseException If the field is not one valid numeric occurrence or its value is out
+     *   of range.
+     */
+    public fun readUInt16(): UInt16 {
+        val value = readULong()
+        if (value > 65535uL) {
+            fail("UInt16 is out of range")
+        }
+        return value.toUShort()
+    }
+    /**
+     * Reads one occurrence as Int without consuming the collected input.
+     *
+     * @throws CliParseException If the field is not one valid numeric occurrence or its value is out
+     *   of range.
+     */
+    public fun readInt(): Int {
+        val value = readLong()
+        if (value < -2147483648L || value > 2147483647L) {
+            fail("Int is out of range")
+        }
+        return value.toInt()
+    }
+    /**
+     * Reads one occurrence as UInt without consuming the collected input.
+     *
+     * @throws CliParseException If the field is not one valid numeric occurrence or its value is out
+     *   of range.
+     */
+    public fun readUInt(): UInt {
+        val value = readULong()
+        if (value > 4294967295uL) {
+            fail("UInt is out of range")
+        }
+        return value.toUInt()
+    }
+}

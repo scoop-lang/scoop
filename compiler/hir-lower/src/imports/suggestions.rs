@@ -23,9 +23,75 @@ impl Lowerer {
         usage: MissingNameUse,
     ) {
         let notes = self.import_suggestions(name, usage);
-        let mut diagnostic = ast::Diagnostic::at_file(self.current_text_file(), name.span, message);
+        let code = match usage {
+            MissingNameUse::Method(_) | MissingNameUse::Property(_) => {
+                scoop_source::DiagnosticCode::E0402
+            }
+            MissingNameUse::Type | MissingNameUse::Value | MissingNameUse::Call => {
+                scoop_source::DiagnosticCode::E0401
+            }
+        };
+        let mut diagnostic =
+            ast::Diagnostic::at_file(code, self.current_text_file(), name.span, message);
         diagnostic.notes = notes;
+        if matches!(usage, MissingNameUse::Value | MissingNameUse::Call)
+            && self.has_visible_variant(&name.text)
+        {
+            diagnostic.notes.push(ast::DiagnosticNote::without_location(scoop_source::DiagnosticCode::H0402, "bare enum variants without an exact enum expected type must be qualified as `E.V` or given a type annotation"));
+        }
         self.diagnostics.push(diagnostic);
+    }
+
+    fn has_visible_variant(&self, variant: &str) -> bool {
+        use crate::imports::lookup::{LookupResult, TypeLookupTarget};
+        use crate::namespace::TopLevelTypeTarget;
+
+        let local_owners = self
+            .enums
+            .iter()
+            .filter(|(id, _)| self.find_variant(*id, variant).is_some())
+            .map(|(_, declaration)| &declaration.name);
+        let imported_names = self
+            .scopes
+            .imports()
+            .iter()
+            .map(AsRef::as_ref)
+            .chain(self.imports.files.get(&self.current_file))
+            .flat_map(|scope| {
+                scope
+                    .exact
+                    .iter()
+                    .map(|import| &import.local_name)
+                    .chain(scope.stars.iter().flat_map(|import| import.snapshot.keys()))
+                    .chain(scope.current_package_dependencies.keys())
+            });
+        local_owners.chain(imported_names).any(|name| {
+            let LookupResult::Unique(candidate) = self.lookup_type(name) else {
+                return false;
+            };
+            match candidate.target {
+                TypeLookupTarget::Current(TopLevelTypeTarget::Nominal(
+                    crate::NominalTarget::Enum(id),
+                )) => self.find_variant(id, variant).is_some(),
+                TypeLookupTarget::Dependency(binding) => binding
+                    .target()
+                    .source_nominal()
+                    .zip(self.dependencies.as_ref())
+                    .is_some_and(|(owner, dependencies)| {
+                        dependencies
+                            .static_bindings(
+                                owner,
+                                scoop_identity::BindingNamespace::Value,
+                                variant,
+                            )
+                            .iter()
+                            .any(|member| {
+                                matches!(member.target(), hir::ImportedTarget::EnumVariant(_))
+                            })
+                    }),
+                _ => false,
+            }
+        })
     }
 
     pub(crate) fn append_import_suggestions(&mut self, name: &ast::Ident, usage: MissingNameUse) {
@@ -63,8 +129,15 @@ impl Lowerer {
             let mut note = match binding {
                 ImportedTargetBinding::CurrentCone { binding, .. } => {
                     let binding = self.imports.binding(*binding);
-                    let mut note = ast::DiagnosticNote::at(binding.file, binding.span, "");
-                    note.source = Some(Box::new(binding.source.clone()));
+                    let mut note = ast::DiagnosticNote::at(
+                        scoop_source::DiagnosticCode::N0001,
+                        binding.file,
+                        binding.span,
+                        "",
+                    );
+                    note.set_source(scoop_source::LocalDiagnosticSource::Bound(Box::new(
+                        binding.source.clone(),
+                    )));
                     note
                 }
                 ImportedTargetBinding::DirectDependency(binding) => {
@@ -80,6 +153,7 @@ impl Lowerer {
                 .collect::<Vec<_>>()
                 .join(".");
             note.message = format!("available with import {rendered}");
+            note.code = scoop_source::DiagnosticCode::H0401.into();
             note.import_path = path;
             notes.push(note);
         }

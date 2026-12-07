@@ -8,34 +8,37 @@ public class AsyncMutex public constructor() {
     private var holder: AsyncMutexGuard? = None
     private val waiters = WaitQueue<MutexWaiter>()
 
-    /** Acquires a guard, suspending without blocking the executor while contended. */
+    /**
+     * Acquires a guard, suspending without blocking the executor while contended.
+     *
+     * @throws Throwable If the job has been cancelled; its saved cancellation reason is rethrown.
+     */
     public suspend fun lock(): AsyncMutexGuard {
         ensureActive()
-        return suspendCoroutine<AsyncMutexGuard> {
-            continuation ->
+        return suspendCoroutine<AsyncMutexGuard> { continuation ->
             val waiter = MutexAcquisition(AsyncMutexGuard(this), continuation)
-            val registration =
-                currentJobOrNone()?.invokeOnCancellation { error -> cancel(waiter, error) }
+            val registration = currentJobOrNone()
+                ?.invokeOnCancellation { error -> cancel(waiter, error) }
             val notifications = WaitNotifications()
-            stateLock.withLock {
-                waiter.result.bind(registration, notifications)
-                if (waiter.result.isPending) {
-                    if (!waitPresent(holder))
-                        grant(waiter, notifications)
-                    else
-                        waiter.link = Some(waiters.append(waiter))
+            stateLock
+                .withLock {
+                    waiter.result.bind(registration, notifications)
+                    if (waiter.result.isPending) {
+                        if (!waitPresent(holder))
+                            grant(waiter, notifications)
+                        else
+                            waiter.link = Some(waiters.append(waiter))
+                    }
+                    Unit
                 }
-                Unit
-            }
             notifications.deliver()
         }
     }
 
     /** Acquires only if immediately available, without overtaking queued waiters. */
-    public fun tryLock(): AsyncMutexGuard? =
-        stateLock.withLock {
-            if (waitPresent(holder))
-                return@withLock None
+    public fun tryLock(): AsyncMutexGuard? = stateLock
+        .withLock {
+            if (waitPresent(holder)) return@withLock None
             val guard = AsyncMutexGuard(this)
             guard.state = GuardState.Held
             holder = Some(guard)
@@ -47,8 +50,7 @@ public class AsyncMutex public constructor() {
         val guard = lock()
         try {
             return block(guard)
-        }
-        finally {
+        } finally {
             guard.dispose()
         }
     }
@@ -58,32 +60,31 @@ public class AsyncMutex public constructor() {
         val guard = lock()
         try {
             return block(guard)
-        }
-        finally {
+        } finally {
             guard.dispose()
         }
     }
 
     internal fun validate(guard: AsyncMutexGuard) {
-        val owns =
-            when (holder) {
-                case Some(val current) -> current === guard
-                case None -> false
-            }
+        val owns = when (holder) {
+            case Some(val current) -> current === guard
+            case None -> false
+        }
         if (guard.mutex !== this || guard.state != GuardState.Held || !owns)
             throw IllegalStateException(Some("guard does not hold this mutex"))
     }
 
     internal fun release(guard: AsyncMutexGuard) {
         val notifications = WaitNotifications()
-        stateLock.withLock {
-            if (guard.state != GuardState.Released) {
-                validate(guard)
-                guard.state = GuardState.Released
-                handoff(notifications)
+        stateLock
+            .withLock {
+                if (guard.state != GuardState.Released) {
+                    validate(guard)
+                    guard.state = GuardState.Released
+                    handoff(notifications)
+                }
+                Unit
             }
-            Unit
-        }
         notifications.deliver()
     }
 
@@ -93,10 +94,7 @@ public class AsyncMutex public constructor() {
     }
 
     internal fun reacquire(waiter: MutexWaiter, notifications: WaitNotifications) {
-        if (!waitPresent(holder))
-            grant(waiter, notifications)
-        else
-            waiters.append(waiter)
+        if (!waitPresent(holder)) grant(waiter, notifications) else waiters.append(waiter)
     }
 
     private fun handoff(notifications: WaitNotifications) {
@@ -114,23 +112,24 @@ public class AsyncMutex public constructor() {
 
     private fun cancel(waiter: MutexAcquisition, error: CancellationException) {
         val notifications = WaitNotifications()
-        stateLock.withLock {
-            if (waiter.result.isPending) {
-                when (waiter.link) {
-                    case Some(val link) -> waiters.remove(link)
-                    case None -> {}
+        stateLock
+            .withLock {
+                if (waiter.result.isPending) {
+                    when (waiter.link) {
+                        case Some(val link) -> waiters.remove(link)
+                        case None -> {}
+                    }
+                    waiter.link = None
+                    waiter.result.fail(error, notifications)
                 }
-                waiter.link = None
-                waiter.result.fail(error, notifications)
+                Unit
             }
-            Unit
-        }
         notifications.deliver()
     }
 }
 
 /** Shared ownership state for a single acquisition; disposal is idempotent after release. */
-public class AsyncMutexGuard internal constructor(internal val mutex: AsyncMutex): Disposable {
+public class AsyncMutexGuard internal constructor(internal val mutex: AsyncMutex) : Disposable {
     internal var state: GuardState = GuardState.Released
 
     /** Releases once; condition-waiting guards cannot be released until reacquired. */

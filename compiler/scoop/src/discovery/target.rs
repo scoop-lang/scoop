@@ -17,13 +17,36 @@ pub enum GraphTarget {
 }
 
 impl GraphTarget {
+    pub(crate) fn request(&self) -> Result<TargetSelectionRequestV1, ToolchainError> {
+        match self {
+            Self::Artifact(target) => target.child_request(),
+            Self::Pending { request, .. } => Ok(request.clone()),
+        }
+    }
+
     pub fn requested(request: TargetSelectionRequestV1) -> Result<Self, ToolchainError> {
         let selection = scoop_toolchain::select_target(request.canonical_triple())?;
+        let request =
+            if request.apple_minimum_os().is_some() || request.resolved_toolchain().is_some() {
+                request
+            } else {
+                request.with_apple_minimum_os(
+                    scoop_toolchain::AppleDeploymentOptions::default()
+                        .minimum_os(selection.target())?,
+                )
+            };
         Ok(Self::Pending {
             selection,
             request,
             resolved: Arc::new(OnceLock::new()),
         })
+    }
+
+    pub fn apple_minimum_os(&self) -> Option<scoop_lir::DarwinPackedVersionV1> {
+        match self {
+            Self::Artifact(target) => target.apple_minimum_os(),
+            Self::Pending { request, .. } => request.apple_minimum_os(),
+        }
     }
 
     pub const fn lir_target_selection(&self) -> ValidatedLirTargetSelection {

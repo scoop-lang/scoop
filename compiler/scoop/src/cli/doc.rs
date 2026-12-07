@@ -74,14 +74,17 @@ pub(super) fn execute(
         ));
     }
     let triple = target(args.target)?;
-    let selection = scoop_toolchain::select_target(&triple).map_err(config)?;
+    let selection =
+        scoop_toolchain::select_target(&triple).map_err(crate::cli::commands::toolchain)?;
     let sysroot = absolute(
         &cwd,
-        scoop_toolchain::configured_sysroot_root(sysroot).map_err(config)?,
+        scoop_toolchain::configured_sysroot_root(sysroot)
+            .map_err(crate::cli::commands::toolchain)?,
     )?;
     let target = scoop_toolchain::CToolchainOptions {
         sysroot: Some(sysroot.clone()),
         compiler: args.cc,
+        deployment: Default::default(),
         cxx_compiler: args.cxx,
         native_sysroot: args
             .native_sysroot
@@ -89,10 +92,11 @@ pub(super) fn execute(
             .transpose()?,
     }
     .request(selection.target().contract().canonical_triple().into())
-    .map_err(config)?;
+    .map_err(crate::cli::commands::toolchain)?;
     let compiler = match args.scoopc {
         Some(path) => absolute(&cwd, path)?,
-        None => scoop_toolchain::installed_host_tool("scoopc").map_err(config)?,
+        None => scoop_toolchain::installed_host_tool("scoopc")
+            .map_err(crate::cli::commands::toolchain)?,
     };
     let search = paths(&cwd, args.cone_path)?;
     let roots = if args.roots.is_empty() {
@@ -147,6 +151,7 @@ pub(super) fn execute(
             std::thread::available_parallelism().unwrap_or(std::num::NonZeroUsize::MIN)
         }),
         generators: Default::default(),
+        swift: Default::default(),
     };
     let mut graphs = Vec::new();
     for input in prepared {

@@ -3,6 +3,7 @@ use super::*;
 /// A provider body available for optimization, never a local definition.
 #[derive(Debug, Clone)]
 pub struct ImportedInlineBody {
+    pub inline_hint: bool,
     pub callable: ImportedDependencyCallableUseId,
     pub materialization: CallableMaterialization,
     pub is_suspend: bool,
@@ -14,6 +15,7 @@ pub struct ImportedInlineBody {
 
 #[derive(Debug, Clone)]
 pub struct Function {
+    pub inline_hint: bool,
     pub name: String,
     /// Persistent template plus the exact substitution context in which this
     /// body exists. Declaration, application, and generated-template ids are

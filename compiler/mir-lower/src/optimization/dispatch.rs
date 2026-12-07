@@ -5,13 +5,28 @@ use super::{flow::ActualType, mir};
 pub(super) fn direct_call(
     module: &mir::Module,
     selected: &mir::SelectedExternalMirSet,
-    intrinsic: &crate::imported_bodies::IntrinsicDispatch,
+    targets: &crate::imported_bodies::InterfaceTargets,
     call: &mir::Call,
     result: &mir::Type,
     actual: ActualType,
 ) -> Option<mir::Call> {
-    let (target, receiver_ty, unbox) = resolve(module, selected, intrinsic, call, result, actual)?;
-    let receiver = call.target.receiver()?;
+    let (target, receiver_ty, unbox) = resolve(module, selected, targets, call, result, actual)?;
+    Some(resolved_call(
+        target,
+        receiver_ty,
+        unbox,
+        call.target.receiver()?,
+        &call.args,
+    ))
+}
+
+pub(super) fn resolved_call(
+    target: mir::DispatchCallee,
+    receiver_ty: mir::Type,
+    unbox: bool,
+    receiver: &mir::Expr,
+    arguments: &[mir::Expr],
+) -> mir::Call {
     let receiver = if unbox {
         mir::Expr::new(
             receiver_ty,
@@ -28,18 +43,18 @@ pub(super) fn direct_call(
             },
         )
     };
-    Some(mir::Call {
+    mir::Call {
         target: mir::CallTarget::Direct(target.into()),
         args: std::iter::once(receiver)
-            .chain(call.args.iter().cloned())
+            .chain(arguments.iter().cloned())
             .collect(),
-    })
+    }
 }
 
 pub(super) fn resolve(
     module: &mir::Module,
     selected: &mir::SelectedExternalMirSet,
-    intrinsic: &crate::imported_bodies::IntrinsicDispatch,
+    targets: &crate::imported_bodies::InterfaceTargets,
     call: &mir::Call,
     result: &mir::Type,
     actual: ActualType,
@@ -50,7 +65,7 @@ pub(super) fn resolve(
             mir::CallTarget::Interface {
                 interface, slot, ..
             },
-        ) => intrinsic.get(&(class, *interface, *slot)),
+        ) => targets.get(&(class, *interface, *slot)),
         _ => None,
     };
     let target = if let Some(target) = semantic {

@@ -14,14 +14,16 @@ mod symbol_report;
 use LayoutProductionError as Error;
 pub use errors::LayoutProductionError;
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn assemble(
     hir: current_hir::CurrentConeHirArtifacts,
-    request: &ValidatedSingleConeBuildRequest<'_>,
+    request: ValidatedSingleConeBuildRequest<'_>,
     cone: slib::ConeRecord,
     temporary_parent: &Path,
     machine_dependencies: slib::ValidatedCrossConeArtifactClosure,
     dump: &mut Vec<EmittedStageDump>,
     stop_after: Option<StageDumpKind>,
+    work: &mut native::Work,
 ) -> Result<ControlFlow<(), protocols::MachineProduct>, CurrentConeProductionFailure> {
     let closure = machine_dependencies.semantic();
     let dependencies = closure.layout_dependencies().collect::<Vec<_>>();
@@ -61,7 +63,27 @@ pub(super) fn assemble(
             selected,
             match request.optimization() {
                 lir::OptimizationMode::Debug => scoop_mir_lower::MirOptimizationOptions::default(),
-                lir::OptimizationMode::Release => scoop_mir_lower::MirOptimizationOptions::RELEASE,
+                lir::OptimizationMode::Release => {
+                    use scoop_mir_lower::{MirOptimizationOptions, ReceiverFeedback};
+                    let receivers = match request.current() {
+                        ValidatedCurrentConeInput::Manifest { manifest } => {
+                            match manifest.parsed().semantic().receiver_profile() {
+                                scoop_manifest::ReceiverProfile::Collect => {
+                                    ReceiverFeedback::Collect
+                                }
+                                scoop_manifest::ReceiverProfile::Use(rows) => {
+                                    ReceiverFeedback::Use(rows)
+                                }
+                                scoop_manifest::ReceiverProfile::Off => ReceiverFeedback::Off,
+                            }
+                        }
+                        ValidatedCurrentConeInput::SingleFile { .. } => ReceiverFeedback::Off,
+                    };
+                    MirOptimizationOptions {
+                        receivers,
+                        ..MirOptimizationOptions::RELEASE
+                    }
+                }
             },
             report.as_mut(),
             profiling,
@@ -169,6 +191,8 @@ pub(super) fn assemble(
     .map_err(Error::MirExports)?;
     let mir_uses =
         scoop_mir_lower::lower_type_bridge_dependencies(mir_input).map_err(Error::MirUses)?;
+    drop(hir.hir);
+    drop(hir.nominal_classifier);
     let units = scoop_mir_lower::lower_type_bridge_initialization_units(&mir.strong)
         .map_err(Error::MirUses)?;
     let mir_section = mir::CrossConeMirTypeBridgeSectionV1::try_new(
@@ -215,6 +239,8 @@ pub(super) fn assemble(
         &diagnostics,
     )
     .map_err(CurrentConeProductionFailure::Lir)?;
+    drop(selected);
+    drop(diagnostics);
     let mut pending = scoop_identity::PendingIdentityValidation::from_graph(identities);
     lir.foundation()
         .as_canonical()
@@ -296,7 +322,6 @@ pub(super) fn assemble(
     };
     let exports = scoop_lir_lower::lower_layout_abi_exports(input, export_dependencies)
         .map_err(Error::LayoutExports)?;
-    let physical = selected_layout.physical_imports().records();
     let roots = scoop_lir_lower::lower_layout_abi_dependencies(
         input,
         export_dependencies,
@@ -304,23 +329,11 @@ pub(super) fn assemble(
         &mir_uses,
     )
     .map_err(Error::LayoutUses)?;
-    let section = lir::CrossConeLayoutAbiSectionV1::try_new(
-        exports,
-        &dependencies
-            .iter()
-            .map(|d| d.lir_exports())
-            .collect::<Vec<_>>(),
-        physical.to_vec(),
-        &roots,
-    )
-    .map_err(Error::Selection)?;
-    let backend = scoop_codegen::ValidatedBackendProfile::from_selection(
-        request.target().lir_target_selection(),
-        request.target().c_bridge_toolchain().profile().contract(),
-    )
-    .map_err(Error::Codegen)?
-    .with_optimization(request.optimization())
-    .with_debug_info(request.debug_info());
+    let section = selected_layout
+        .into_layout_section(exports, &roots)
+        .map_err(Error::Selection)?;
+    drop(identities);
+    let (mir_foundation, mir_production) = mir.strong.into_metadata();
     let profile_map =
         (request.instrumentation() == scoop_profile::Instrumentation::Generate).then(|| {
             scoop_codegen::profiling::profile_map(
@@ -328,48 +341,75 @@ pub(super) fn assemble(
                 request.target().lir_target().contract().canonical_triple(),
             )
         });
-    let objects = scoop_codegen::emit_object_set_v2(&lir, registration, backend, request.jobs())
-        .map_err(Error::Codegen)?;
-    let generated = crate::generated_c::emit_c_bridge_object_set(
-        &lir,
-        temporary_parent,
-        &request
-            .target()
-            .c_bridge_toolchain()
-            .clone()
-            .with_optimization(request.optimization()),
-    )
-    .map_err(Error::Codegen)?;
     let producer = slib::ProducerRecord::new(concat!("scoopc/", env!("CARGO_PKG_VERSION")))
         .map_err(CurrentConeProductionFailure::Producer)?;
-    let native_objects = super::native::compile(request, cone.identity(), temporary_parent)
-        .map_err(CurrentConeProductionFailure::Native)?;
-    let metadata = crate::CrossConeArtifactMetadataInputV1::new(
+    let identity = cone.identity();
+    let ordinary = crate::CrossConeArtifactMetadataInputV1::new(
         producer,
         cone,
         request.dependencies().direct_dependencies().to_vec(),
         &foundation,
         &hir.production_section,
         hir.cross_cone_section,
-        mir.strong.foundation(),
-        mir.strong.production(),
+        &mir_foundation,
+        &mir_production,
         &mir.public,
         &lir_public,
     );
-    let owners = machine_dependencies
-        .dependency_symbol_owners()
-        .cloned()
-        .collect::<Vec<_>>();
-    crate::CrossConeLayoutArtifactMetadataInputV1::new(metadata, &source, &mir_section, &section)
-        .with_dependencies(&machine_dependencies)
-        .with_test_directory(hir.test_directory)
-        .with_instrumentation(request.instrumentation())
+    let metadata = crate::CrossConeLayoutArtifactMetadataInputV1::new(
+        ordinary,
+        &source,
+        &mir_section,
+        &section,
+    )
+    .map_err(Error::Artifact)?
+    .with_test_directory(hir.test_directory)
+    .with_instrumentation(request.instrumentation());
+    drop(mir_section);
+    drop(section);
+    drop(source);
+    drop(foundation);
+    drop(hir.production_section);
+    drop(mir_foundation);
+    drop(mir_production);
+    drop(mir.public);
+    drop(lir_public);
+    let publication_dependencies = machine_dependencies.into_publication_dependencies();
+    let loaded = request.request;
+    drop(request);
+    let target = loaded.target.production();
+    let backend = scoop_codegen::ValidatedBackendProfile::from_selection(
+        target.lir_target_selection(),
+        target.c_bridge_toolchain().profile().contract(),
+    )
+    .map_err(Error::Codegen)?
+    .with_optimization(loaded.optimization)
+    .with_debug_info(loaded.debug_info);
+    work.release_frontend();
+    let objects = scoop_codegen::emit_object_set_v2(&lir, registration, backend, work.workers())
+        .map_err(Error::Codegen)?;
+    let generated_slot = work.workers().acquire();
+    let generated = crate::generated_c::emit_c_bridge_object_set(
+        &lir,
+        temporary_parent,
+        &target
+            .c_bridge_toolchain()
+            .clone()
+            .with_optimization(loaded.optimization),
+    )
+    .map_err(Error::Codegen)?;
+    drop(generated_slot);
+    drop(lir);
+    let native_objects = super::native::compile(loaded, identity, work)
+        .map_err(CurrentConeProductionFailure::Native)?;
+    metadata
+        .with_dependencies(&publication_dependencies)
         .with_native_objects(native_objects)
         .with_native_libraries(
-            super::native::libraries(request).map_err(CurrentConeProductionFailure::Native)?,
+            super::native::libraries(loaded).map_err(CurrentConeProductionFailure::Native)?,
         )
-        .with_native_cxx(super::native::cxx(request))
-        .assemble(objects, generated, &owners)
+        .with_native_cxx(super::native::cxx(loaded))
+        .assemble(objects, generated, publication_dependencies.symbol_owners())
         .map(|artifact| {
             ControlFlow::Continue(protocols::MachineProduct {
                 artifact,

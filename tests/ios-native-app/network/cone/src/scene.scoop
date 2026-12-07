@@ -1,0 +1,150 @@
+package scoop.tests.ios.network
+
+import scoop.asyncio.*
+import scoop.platform.concurrent.currentThreadId
+import scoop.platform.fs.copyNativeString
+import scoop.platform.memory.NativeByteBuffer
+import scoop.platform.net.*
+import scoop.window.*
+import scoop.window.asyncio.*
+
+@CLayout
+private struct Host(val event: FunPtr<(Int) -> Unit>, val systemUrl: Ptr<Byte>?)
+
+@CLayout
+private struct Api(val scene: FunPtr<(Ptr<Unit>, Ptr<Unit>, Int) -> Int>, val context: Ptr<Unit>)
+
+private class Probe(private val host: Host, private val url: String?) : ApplicationHandler {
+    private val owner = currentThreadId()
+    private var scene: Closeable? = None
+    private var foreground: Continuation<Unit>? = None
+    private var retired = false
+    private var closures = 0
+
+    @Unsafe
+    fun control(pointer: Ptr<Unit>, operation: Int) {
+        when (operation) {
+            1 ->
+                scene = Some(
+                    attachUIKitScene(pointer, this) { failure ->
+                        closures += 1
+                        val expected = when (failure) {
+                            case None -> true
+
+                            case Some(val error) -> {
+                                if (!(error is CancellationException)) error.printStackTrace()
+                                error is CancellationException
+                            }
+                        }
+                        val ok = expected && closures == 1 && retired && currentThreadId() == owner
+                        @Unsafe {
+                            host.event(if (ok) 3 else -1)
+                        }
+                    }
+                )
+
+            2 -> {
+                val waiting = foreground
+                foreground = None
+                waiting?.resume(Unit)
+            }
+
+            3 -> {
+                val attached = scene
+                scene = None
+                attached?.close()
+            }
+
+            else -> throw IllegalArgumentException()
+        }
+    }
+
+    public override fun onEvent(application: ActiveApplication, event: ApplicationEvent) {
+        when (event) {
+            case SceneConnected(_) -> {
+                val scope = currentApplicationScope()
+                val probe = this
+                scope.launch suspend { probe.runProbe(scope) }
+            }
+
+            else -> {}
+        }
+    }
+
+    private suspend fun runProbe(scope: CoroutineScope) {
+        try {
+            exerciseHttps(
+                scope,
+                url,
+                suspend {
+                    suspendCoroutine<Unit> { waiting ->
+                        foreground = Some(waiting)
+                        @Unsafe {
+                            host.event(1)
+                        }
+                    }
+                }
+            )
+            val loop = currentEventLoop()
+            loop
+                .listenTcp(SocketAddress(IpAddress.IPV4_LOOPBACK, 0))
+                .useAsync suspend { listener ->
+                    loop
+                        .connectTcp(listener.localAddress)
+                        .useAsync suspend { _ ->
+                            listener
+                                .accept()
+                                .useAsync suspend { stream -> waitForSceneClose(stream) }
+                        }
+                }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Throwable) {
+            if (error is Exception && error.message != None) println(error.message!!)
+            error.printStackTrace()
+            @Unsafe {
+                host.event(-1)
+            }
+        }
+    }
+
+    private suspend fun waitForSceneClose(stream: AsyncTcpStream) {
+        NativeByteBuffer
+            .allocate(1L)
+            .use suspend { buffer ->
+                @Unsafe {
+                    host.event(2)
+                }
+                try {
+                    stream.readInto(buffer, 1L)
+                    throw IllegalStateException(Some("unexpected data on idle connection"))
+                } finally {
+                    retired = currentJobOrNone()!!.isCancelled && currentThreadId() == owner
+                }
+            }
+    }
+}
+
+@Unsafe
+fun appInit(hostApi: Ptr<Unit>, outAppApi: Ptr<Unit>) {
+    val host = hostApi.cast<Host>().load()
+    val url = when (host.systemUrl) {
+        case Some(val bytes) -> Some(copyNativeString(bytes).decodeUtf8())
+        case None -> None
+    }
+    val app = Probe(host, url)
+    val callback = foreignCallback<(Ptr<Unit>, Ptr<Unit>, Int) -> Int>(
+        { scene: Ptr<Unit>, operation: Int ->
+            try {
+                @Unsafe {
+                    app.control(scene, operation)
+                }
+                1
+            } catch (error: Throwable) {
+                error.printStackTrace()
+                0
+            }
+        }, 0L, ForeignCallbackMode.Reusable
+    )
+    outAppApi.cast<Api>().store(Api(callback.function, callback.context))
+}

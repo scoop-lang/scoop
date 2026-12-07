@@ -80,8 +80,13 @@ export TMPDIR="$scoop_work/scratch" TMP="$scoop_work/scratch" TEMP="$scoop_work/
 
 # Target triples contain no whitespace; Cone paths are read one per line.
 for scoop_target in $scoop_targets; do
-    scoop_installed "$scoop_target" ||
-        scoop_error "target $scoop_target is not installed: extract scoop-$scoop_version-lib-base-$scoop_target.tar.xz into $scoop_root first"
+    if ! scoop_installed "$scoop_target"; then
+        case $scoop_target in
+            aarch64-apple-ios|aarch64-apple-ios-sim) scoop_package=ios ;;
+            *) scoop_package=lib-base-$scoop_target ;;
+        esac
+        scoop_error "target $scoop_target is not installed: extract scoop-$scoop_version-$scoop_package.tar.xz into $scoop_root first"
+    fi
 
     printf 'Generating API documentation for %s\n' "$scoop_target"
     set -- doc
@@ -91,12 +96,9 @@ for scoop_target in $scoop_targets; do
     # GUI Cones are documented only when the target's lib-gui package is installed.
     scoop_gui_plan="$scoop_plan/$scoop_target.gui.list"
     if [ -f "$scoop_gui_plan" ]; then
-        IFS= read -r scoop_gui_cone < "$scoop_gui_plan"
-        if [ -f "$scoop_root/lib/$scoop_target/$scoop_gui_cone.slib" ]; then
-            while IFS= read -r scoop_cone; do
-                set -- "$@" "$scoop_root/src/$scoop_cone/Cone.toml"
-            done < "$scoop_gui_plan"
-        fi
+        while IFS= read -r scoop_cone; do
+            set -- "$@" "$scoop_root/src/$scoop_cone/Cone.toml"
+        done < "$scoop_gui_plan"
     fi
     "$scoop_root/bin/scoop" "$@" --jobs "$scoop_jobs" --target "$scoop_target" \
         --sysroot "$scoop_root" --scoopc "$scoop_root/bin/scoopc" \

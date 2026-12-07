@@ -39,18 +39,19 @@ pub fn load_cone_manifest(
     scoop_manifest::load_cone_manifest(locator, SOURCE_TARGETS)
 }
 
-pub(crate) fn source_target(
-    id: TargetProfileId,
-) -> Result<SourceTarget<'static>, crate::ToolchainError> {
+pub fn source_target(id: TargetProfileId) -> Result<SourceTarget<'static>, crate::ToolchainError> {
     SOURCE_TARGETS
         .iter()
         .find(|target| target.id == id)
         .copied()
         .ok_or_else(|| {
-            crate::ToolchainError(format!(
-                "unsupported native source target {}/{}",
-                id.canonical_name(),
-                id.major_version()
-            ))
+            crate::ToolchainError::new(
+                scoop_source::DiagnosticCode::E2301,
+                format!(
+                    "unsupported native source target {}/{}",
+                    id.canonical_name(),
+                    id.major_version()
+                ),
+            )
         })
 }

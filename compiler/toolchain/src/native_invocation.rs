@@ -27,18 +27,28 @@ impl ResolvedInvocation {
         })
     }
 
-    pub(crate) fn into_target(self, triple: &str) -> Result<ResolvedTargetProfile, ToolchainError> {
+    pub(crate) fn into_target(
+        self,
+        triple: &str,
+        minimum: Option<scoop_lir::DarwinPackedVersionV1>,
+    ) -> Result<ResolvedTargetProfile, ToolchainError> {
         let target = crate::registry::select_target(triple)?;
         Ok(ResolvedTargetProfile::from_c_toolchain(
             target,
-            self.invocation.into_invocation(target.target())?,
+            self.invocation.into_invocation(target.target(), minimum)?,
         )?
         .with_native_drivers(
             self.native_c
-                .map(|p| p.to_path_buf().map_err(error))
+                .map(|p| {
+                    p.to_path_buf()
+                        .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2201, cause))
+                })
                 .transpose()?,
             self.native_cxx
-                .map(|p| p.to_path_buf().map_err(error))
+                .map(|p| {
+                    p.to_path_buf()
+                        .map_err(|cause| error(scoop_source::DiagnosticCode::E2502, cause))
+                })
                 .transpose()?,
         ))
     }
@@ -51,12 +61,17 @@ pub(crate) fn resolve(
     let selection = crate::registry::select_target(triple)?;
     let target = selection.target();
     let definition = scoop_target_data::definition(target.id()).expect("selected target");
+    let minimum = options.deployment.minimum_os(target)?;
     let invocation = match definition.os {
-        scoop_target_data::TargetOs::Darwin => crate::c_bridge::probe_system_c_bridge_toolchain(
-            target,
-            options.compiler.as_deref(),
-            options.native_sysroot.as_deref(),
-        )?,
+        scoop_target_data::TargetOs::Darwin | scoop_target_data::TargetOs::Ios => {
+            crate::c_bridge::probe_system_c_bridge_toolchain(
+                target,
+                options.compiler.as_deref(),
+                options.native_sysroot.as_deref(),
+                minimum.expect("Apple targets have a deployment baseline"),
+            )?
+        }
+        scoop_target_data::TargetOs::Hmos => crate::hmos::resolve(target, options)?,
         scoop_target_data::TargetOs::Windows => crate::windows_c::resolve_default(
             target,
             options.native_sysroot.as_deref(),
@@ -89,11 +104,12 @@ pub(crate) fn resolve(
 }
 
 fn path(path: &Path) -> Result<HostPathCarrier, ToolchainError> {
-    HostPathCarrier::from_path(path).map_err(error)
+    HostPathCarrier::from_path(path)
+        .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2201, cause))
 }
 
-fn error(value: impl std::fmt::Display) -> ToolchainError {
-    ToolchainError(format!("native tool invocation: {value}"))
+fn error(code: scoop_source::DiagnosticCode, value: impl std::fmt::Display) -> ToolchainError {
+    ToolchainError::new(code, format!("native tool invocation: {value}"))
 }
 
 #[cfg(test)]

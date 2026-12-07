@@ -44,7 +44,7 @@ fn compile_files_with_core(
         identity: crate::tests::core_source_identity("src/core.scoop"),
         name: "core.scoop".into(),
 
-        source: String::new(),
+        source: "".into(),
     }];
     for (index, &(path, source)) in files.iter().enumerate() {
         syntax.push(scoop_parser::parse(source).unwrap());
@@ -64,7 +64,7 @@ fn compile_files_with_core(
     lowerer
         .with_imported_dependencies(dependencies)
         .run(
-            &syntax,
+            &syntax.iter().collect::<Vec<_>>(),
             None,
             Some(generator),
             &crate::pipeline::cancellation::uninterrupted,
@@ -106,6 +106,10 @@ fn missing_method_keeps_one_signature_and_all_real_requirements() {
         let function = pending.function;
         let signature = queries.signature(function);
         assert_eq!(signature.name, "echo");
+        assert_eq!(
+            signature.origin.source.logical_path().as_str(),
+            "src/user.scoop"
+        );
         assert_eq!(signature.parameters[0].name, "value");
         assert_eq!(signature.type_parameters[0].name, "T");
         assert_eq!(signature.owner_parameter_count, 1);
@@ -147,18 +151,19 @@ fn missing_method_keeps_one_signature_and_all_real_requirements() {
         panic!("generated return")
     };
     assert_eq!(
-        module.source_files[value.origin.definition().file as usize].source,
+        module.source_files[value.origin.definition().file as usize]
+            .source
+            .as_str(),
         "{ return value }"
     );
-    let hir::LocalValueDefinitionSite::Source(parameter) =
-        body.locals[module.functions[function].params[1].local].definition
-    else {
-        panic!("source parameter origin")
-    };
-    assert_eq!(
-        module.source_files[parameter.file as usize].name,
-        "user.scoop"
-    );
+    for parameter in &module.functions[function].params {
+        let hir::LocalValueDefinitionSite::Source(origin) = body.locals[parameter.local].definition
+        else {
+            panic!("source parameter origin")
+        };
+        assert_eq!(origin.file, value.origin.definition().file);
+        assert_eq!(origin.span, ast::Span::new(0, 1));
+    }
 }
 
 #[test]
@@ -293,17 +298,19 @@ fn generated_type_errors_point_into_fragment_and_keep_request_note() {
         .find(|error| error.message.contains("Int") && error.message.contains("Boolean"))
         .expect("ordinary result type diagnostic");
     assert!(
-        error
-            .source
-            .as_ref()
-            .unwrap()
-            .logical_path()
-            .as_str()
-            .starts_with("generated/")
+        (match error.source().unwrap() {
+            scoop_ast::LocalDiagnosticSource::Bound(source) => source,
+            source => panic!("unbound diagnostic: {source:?}"),
+        })
+        .logical_path()
+        .as_str()
+        .starts_with("generated/")
     );
-    assert!(error.span.unwrap().end as usize <= fragment.len());
+    assert!(error.span().unwrap().end as usize <= fragment.len());
     assert_eq!(
-        error.notes.last().unwrap().source.as_deref(),
-        Some(&crate::tests::test_source_identity("src/user.scoop"))
+        error.notes.last().unwrap().source().unwrap(),
+        &scoop_ast::LocalDiagnosticSource::Bound(Box::new(crate::tests::test_source_identity(
+            "src/user.scoop"
+        )))
     );
 }

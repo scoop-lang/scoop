@@ -1,5 +1,3 @@
-use std::num::NonZeroU64;
-
 use super::{ProcedureAbi, layout, lir, registers::AbiArgumentRegisters};
 
 pub(super) fn classify(
@@ -73,23 +71,14 @@ fn classify_value(
 }
 
 fn indirect(abi: ProcedureAbi, value: lir::AbiValue) -> lir::DirectCArgument {
-    let passing = c_indirect_passing(abi, &value);
+    let passing = super::indirect_passing(abi, &value);
     lir::DirectCArgument::Indirect { value, passing }
-}
-
-pub fn c_indirect_passing(abi: ProcedureAbi, value: &lir::AbiValue) -> lir::CIndirectPassing {
-    match abi {
-        ProcedureAbi::DarwinAarch64 | ProcedureAbi::Win64 => lir::CIndirectPassing::CallerCopy,
-        ProcedureAbi::SysvAmd64 => lir::CIndirectPassing::ByValue {
-            alignment: NonZeroU64::new(value.layout().alignment().get().max(8))
-                .expect("nonzero C byval alignment"),
-        },
-    }
 }
 
 pub fn c_integer_extension(abi: ProcedureAbi, ty: &lir::CType) -> lir::CIntegerExtension {
     use lir::CIntegerExtension as Extension;
     match abi {
+        ProcedureAbi::Aapcs64 => Extension::None,
         ProcedureAbi::Win64 => match ty {
             lir::CType::Boolean => Extension::Zero,
             _ => Extension::None,

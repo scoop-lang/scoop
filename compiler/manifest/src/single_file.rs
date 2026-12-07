@@ -87,6 +87,17 @@ pub struct SingleFileInputError {
 }
 
 impl SingleFileInputError {
+    pub fn code(&self) -> scoop_source::DiagnosticCode {
+        use SingleFileInputErrorKind::*;
+        use scoop_source::DiagnosticCode as C;
+        match &self.kind {
+            InvalidExtension | NotRegularFile => C::E2002,
+            InvalidUtf8 => C::E2003,
+            Header { .. } => C::E2014,
+            Io { .. } => C::E2201,
+        }
+    }
+
     fn new(path: PathBuf, kind: SingleFileInputErrorKind) -> Self {
         Self { path, kind }
     }
@@ -107,13 +118,9 @@ impl SingleFileInputError {
         &self.kind
     }
 
-    pub fn header(path: PathBuf, error: SingleFileHeaderError) -> Self {
-        Self::new(path, SingleFileInputErrorKind::Header(error))
-    }
-
     pub fn span(&self) -> Option<std::ops::Range<usize>> {
         match &self.kind {
-            SingleFileInputErrorKind::Header(error) => Some(error.span.clone()),
+            SingleFileInputErrorKind::Header { error, .. } => Some(error.span.clone()),
             _ => None,
         }
     }
@@ -124,7 +131,10 @@ pub enum SingleFileInputErrorKind {
     InvalidExtension,
     NotRegularFile,
     InvalidUtf8,
-    Header(SingleFileHeaderError),
+    Header {
+        error: SingleFileHeaderError,
+        text: scoop_source::SourceText,
+    },
 
     Io {
         operation: SingleFileInputIoOperation,
@@ -134,11 +144,13 @@ pub enum SingleFileInputErrorKind {
 
 impl fmt::Display for SingleFileInputError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "invalid single-file input {}: ",
-            self.path.display()
-        )?;
+        if !matches!(self.kind, SingleFileInputErrorKind::Header { .. }) {
+            write!(
+                formatter,
+                "invalid single-file input {}: ",
+                self.path.display()
+            )?;
+        }
         match &self.kind {
             SingleFileInputErrorKind::InvalidExtension => {
                 formatter.write_str("operand extension must be exactly .scoop")
@@ -149,15 +161,27 @@ impl fmt::Display for SingleFileInputError {
             SingleFileInputErrorKind::InvalidUtf8 => {
                 formatter.write_str("source file is not valid UTF-8")
             }
-            SingleFileInputErrorKind::Header(error) => write!(
-                formatter,
-                "{}..{}: {error}",
-                error.span.start, error.span.end
-            ),
+            SingleFileInputErrorKind::Header { error, .. } => error.fmt(formatter),
             SingleFileInputErrorKind::Io { operation, source } => {
                 write!(formatter, "cannot {operation}: {source}")
             }
         }
+    }
+}
+
+impl DiscoveredSource {
+    pub fn single_file_dependencies(
+        &self,
+    ) -> Result<Vec<SingleFileDependency>, SingleFileInputError> {
+        parse_single_file_dependencies(self.source_text().as_str()).map_err(|error| {
+            SingleFileInputError::new(
+                self.display_locator().as_path().to_owned(),
+                SingleFileInputErrorKind::Header {
+                    error,
+                    text: self.source_text().clone(),
+                },
+            )
+        })
     }
 }
 
@@ -257,7 +281,7 @@ mod tests {
         let locator = SingleFileLocator::from_path(&path).unwrap();
         let source = load_single_file_source(&locator).unwrap();
         assert_eq!(source.identity(), &SourceIdentity::single_file());
-        assert_eq!(source.source_text(), "fun main() {}\n");
+        assert_eq!(source.source_text().as_str(), "fun main() {}\n");
         assert_eq!(source.display_locator().as_path(), path);
     }
 

@@ -11,8 +11,12 @@ path = "src"
 
 [[sources]]
 path = "platform/unix"
-when = { os = ["darwin", "linux"] }
+when = { os = ["darwin", "ios", "linux", "hmos"] }
 
 [[sources]]
 path = "platform/windows"
 when = { os = "windows" }
+
+[[test-cones]]
+name = "consumer"
+path = "consumer-tests"

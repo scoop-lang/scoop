@@ -10,8 +10,6 @@ use super::{
 use crate::{CompatibilityRecord, MemberPurposeSet, SlibMember, SlibMemberId, SlibMemberRecord};
 
 const MANIFEST_MAGIC: &[u8; 9] = b"SCOOPSLIB";
-const MANIFEST_SCHEMA: u64 = 7;
-const CONTAINER_SCHEMA: u64 = 6;
 const ARTIFACT_FINGERPRINT_DOMAIN: &[u8] = b"scoop-artifact-v1";
 const MAX_PRODUCER_BYTES: usize = 255;
 
@@ -195,7 +193,7 @@ impl WireEncode for ConeRecord {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ConeRecordError {
     SingleFileCoordinateMismatch,
     WindowsSubsystemOnLibrary,
@@ -729,9 +727,9 @@ impl ArtifactManifestInput<'_> {
         encoder.field(1)?;
         encoder.bytes(MANIFEST_MAGIC)?;
         encoder.field(2)?;
-        encoder.unsigned(MANIFEST_SCHEMA)?;
+        encoder.unsigned(u64::from(super::MANIFEST_SCHEMA))?;
         encoder.field(3)?;
-        encoder.unsigned(CONTAINER_SCHEMA)?;
+        encoder.unsigned(u64::from(super::CONTAINER_SCHEMA))?;
         encoder.field(4)?;
         self.producer.encode(encoder)?;
         encoder.field(5)?;

@@ -89,6 +89,7 @@ fn changed_objects_or_boolean_storage_do_not_prove_a_view() {
             _ => expr_stmt(mir::Expr::new(
                 mir::Type::Ptr(Box::new(mir::Type::Boolean)),
                 mir::ExprKind::AddressOf {
+                    purpose: mir::LocalAddressUse::Observable,
                     local: result,
                     pointee: Box::new(mir::Type::Boolean),
                 },

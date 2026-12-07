@@ -1,12 +1,14 @@
 # Scoop 终端库规范
 
-版本：M59。范围与设计依据见 [M59 设计](../milestone59/DESIGN.md)，三目标验收与限制见[实施记录](../milestone59/PROGRESS.md)。本文定义同步终端、共用协议及异步适配的公共合同。
+本文定义同步终端接口、共用的终端协议及异步适配合同。
 
 ## 1. 库与平台边界
 
 `scoop:scoop.terminal:0.1.0` 是普通 library Cone，显式依赖 core、std、platform，测试依赖 scoop.test，不默认导入。Scoop 实现命令、数据模型和协议，C11 shim 仅承担实际 OS／ABI 操作。生产代码不依赖 Rust crossterm，不新增编译器角色或 runtime ABI。
 
 支持 `aarch64-apple-darwin`、`x86_64-unknown-linux-gnu`、`x86_64-unknown-linux-musl`，并按 [Windows targets 设计](../windows-targets/DESIGN.md)接入三个 Windows x64 环境。公共 API 不暴露 fd、termios、HANDLE 或 OS bitmask；平台实现按普通源码选择分开。Windows 的实际验收范围见对应实施记录。
+
+iOS 设备与模拟器，以及 HMOS `aarch64-unknown-linux-ohos`，提供内存输入解析、按键事件、ANSI 命令及显式 ByteSink 和 AsyncByteSink 的 queue／execute。宿主提供实际输入输出，普通 HAP 不隐式取得控制终端。控制终端会话、原始模式和终端尺寸查询由桌面目标提供。
 
 接口遵循[库 API 风格](SCOOP-API-STYLE.md)。兼容基线为 [crossterm 0.29.0](https://docs.rs/crossterm/0.29.0/crossterm/)，采用其终端序列和事件概念，按 Scoop 类型与资源规则表达。上游许可证随库保留。
 

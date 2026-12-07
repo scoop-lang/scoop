@@ -138,6 +138,29 @@ fn aggregate_scan_uses_checked_physical_offsets_and_tail_padding() {
 }
 
 #[test]
+fn compact_struct_replay_retains_field_identity_and_moves_the_scan() {
+    let values = [
+        value("Flag", 1, 1, RefScan::None),
+        value("Reference", 8, 8, RefScan::References(vec![0])),
+        value("Count", 4, 4, RefScan::None),
+    ];
+    let aggregate = AggregateStorageLayoutV1::ordinary(TARGET, &input(&values)).unwrap();
+    assert_eq!(aggregate.storage.byte_size(), 16);
+    assert_eq!(
+        aggregate
+            .fields
+            .iter()
+            .map(|f| f.storage.offset().get())
+            .collect::<Vec<_>>(),
+        [12, 0, 8]
+    );
+    assert_eq!(
+        aggregate.storage.nonzero().unwrap().scan().as_ref_scan(),
+        &RefScan::References(vec![0])
+    );
+}
+
+#[test]
 fn class_prefix_preserves_base_tail_padding_and_complete_field_order() {
     let byte = value("Byte", 1, 1, RefScan::None);
     let base = ClassStorageLayoutV1::replay(

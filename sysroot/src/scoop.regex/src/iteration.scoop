@@ -22,7 +22,7 @@ internal class RegexIterator internal constructor(
 
     public override fun next(): MatchResult? {
         if (finished) return None
-        when (val step = regex.search(input, position, flags)) {
+        when (regex.search(input, position, flags)) {
             case None -> {
                 finished = true
                 return None

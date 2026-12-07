@@ -10,6 +10,7 @@ impl Lowerer {
             && matches!(source.kind, hir::ExprKind::CallableReference(_))
         {
             self.error(
+                scoop_source::DiagnosticCode::E1113,
                 context.statement_span,
                 "a callable reference in an expanded default is not allowed in a `release` block"
                     .into(),
@@ -71,6 +72,10 @@ impl Lowerer {
             hir::ExprKind::ByteArrayLiteral(bytes) => {
                 hir::ExprKind::ByteArrayLiteral(bytes.clone())
             }
+            hir::ExprKind::ByteArrayConstant { bytes, owner } => hir::ExprKind::ByteArrayConstant {
+                bytes: bytes.clone(),
+                owner: *owner,
+            },
             hir::ExprKind::EmbeddedFileArrayLiteral(files) => {
                 hir::ExprKind::EmbeddedFileArrayLiteral(files.clone())
             }
@@ -447,6 +452,9 @@ impl Lowerer {
                 trap_on_none: *trap_on_none,
             },
         };
+        if matches!(context.evaluation, InstantiationEvaluation::Concrete(_)) {
+            self.observe_default_source_location(&kind, context.statement_span);
+        }
         hir::Expr {
             kind,
             ty: self.instantiate_method_ty(source.ty, &context.bindings),

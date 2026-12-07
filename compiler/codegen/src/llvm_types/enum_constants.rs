@@ -16,7 +16,7 @@ pub(super) fn enum_constant<'ctx>(
     fields: &[LirConstantImage],
 ) -> Result<BasicValueEnum<'ctx>, CodegenError> {
     if expected != &LirType::Enum(variant.definition()) || !enums.contains_variant(variant) {
-        return Err(CodegenError(
+        return Err(CodegenError::internal(
             "enum constant does not match its storage type".into(),
         ));
     }
@@ -61,8 +61,11 @@ pub(super) fn enum_constant<'ctx>(
             }
         }
         EnumRepr::Tagged { size, .. } => {
-            let length = usize::try_from(*size).map_err(|_| {
-                CodegenError("enum constant size exceeds addressable memory".into())
+            let length = usize::try_from(*size).map_err(|cause| {
+                CodegenError::internal_cause(
+                    "enum constant size exceeds addressable memory".into(),
+                    cause,
+                )
             })?;
             encoder.bytes.resize(length, 0);
             encoder.enumeration(variant, fields, 0)?;
@@ -72,16 +75,15 @@ pub(super) fn enum_constant<'ctx>(
             for field in ty.get_field_types() {
                 let value = match field {
                     BasicTypeEnum::IntType(ty) => {
+                        let length = (ty.get_bit_width() / 8) as usize;
                         let bytes = encoder
                             .bytes
-                            .get(offset..offset + 8)
+                            .get(offset..offset + length)
                             .ok_or_else(bounds_error)?;
-                        offset += 8;
-                        ty.const_int(
-                            u64::from_le_bytes(bytes.try_into().expect("the tag has eight bytes")),
-                            false,
-                        )
-                        .into()
+                        let mut word = [0; 8];
+                        word[..length].copy_from_slice(bytes);
+                        offset += length;
+                        ty.const_int(u64::from_le_bytes(word), false).into()
                     }
                     BasicTypeEnum::PointerType(ty) => {
                         let pointer = encoder
@@ -89,7 +91,7 @@ pub(super) fn enum_constant<'ctx>(
                             .remove(&(offset as u64))
                             .unwrap_or_else(|| ty.const_null());
                         if pointer.get_type() != ty {
-                            return Err(CodegenError(
+                            return Err(CodegenError::internal(
                                 "enum constant reference has the wrong pointer provenance".into(),
                             ));
                         }
@@ -98,19 +100,32 @@ pub(super) fn enum_constant<'ctx>(
                     }
                     BasicTypeEnum::ArrayType(ty) if ty.is_empty() => ty.const_zero().into(),
                     BasicTypeEnum::ArrayType(ty) => {
-                        let end = offset
-                            .checked_add(ty.len() as usize)
+                        // The tag and all GC slots bound naturally aligned 64-bit runs.
+                        let size = (ty.len() as usize)
+                            .checked_mul(8)
                             .ok_or_else(bounds_error)?;
+                        let end = offset.checked_add(size).ok_or_else(bounds_error)?;
                         let bytes = encoder.bytes.get(offset..end).ok_or_else(bounds_error)?;
+                        let word = context.i64_type();
+                        let words = bytes
+                            .as_chunks::<8>()
+                            .0
+                            .iter()
+                            .map(|bytes| word.const_int(u64::from_le_bytes(*bytes), false))
+                            .collect::<Vec<_>>();
                         offset = end;
-                        context.const_string(bytes, false).into()
+                        word.const_array(&words).into()
                     }
-                    _ => return Err(CodegenError("invalid enum constant storage carrier".into())),
+                    _ => {
+                        return Err(CodegenError::internal(
+                            "invalid enum constant storage carrier".into(),
+                        ));
+                    }
                 };
                 values.push(value);
             }
             if offset != length || !encoder.references.is_empty() {
-                return Err(CodegenError(
+                return Err(CodegenError::internal(
                     "enum constant fields do not fit their storage carrier".into(),
                 ));
             }
@@ -138,7 +153,7 @@ impl<'ctx> EnumConstantEncoder<'_, 'ctx> {
         base: u64,
     ) -> Result<(), CodegenError> {
         if !self.enums.contains_variant(variant) {
-            return Err(CodegenError(
+            return Err(CodegenError::internal(
                 "enum constant carries an invalid variant reference".into(),
             ));
         }
@@ -162,10 +177,13 @@ impl<'ctx> EnumConstantEncoder<'_, 'ctx> {
                     require_fields(fields, 0)
                 }
             }
-            EnumRepr::Tagged { variants, .. } => {
+            EnumRepr::Tagged { tag, variants, .. } => {
                 let representation = &variants[variant.index() as usize];
                 require_fields(fields, representation.fields.len())?;
-                self.write(base, &u64::from(variant.index()).to_le_bytes())?;
+                self.write(
+                    base,
+                    &u64::from(variant.index()).to_le_bytes()[..tag.bytes() as usize],
+                )?;
                 for (field, layout) in fields.iter().zip(&representation.fields) {
                     self.field(
                         &layout.ty,
@@ -187,7 +205,7 @@ impl<'ctx> EnumConstantEncoder<'_, 'ctx> {
         match value {
             LirConstantImage::Aggregate(fields) => {
                 let LirType::Aggregate(types) = ty else {
-                    return Err(CodegenError(
+                    return Err(CodegenError::internal(
                         "tuple constant does not match its storage type".into(),
                     ));
                 };
@@ -277,7 +295,7 @@ impl<'ctx> EnumConstantEncoder<'_, 'ctx> {
                 self.references.insert(offset, pointer);
                 Ok(())
             }
-            _ => Err(CodegenError(
+            _ => Err(CodegenError::internal(
                 "enum constant field does not match its storage type".into(),
             )),
         }
@@ -298,12 +316,12 @@ fn require_fields(fields: &[LirConstantImage], expected: usize) -> Result<(), Co
     if fields.len() == expected {
         Ok(())
     } else {
-        Err(CodegenError(
+        Err(CodegenError::internal(
             "enum constant has the wrong field count".into(),
         ))
     }
 }
 
 fn bounds_error() -> CodegenError {
-    CodegenError("enum constant field exceeds its storage extent".into())
+    CodegenError::internal("enum constant field exceeds its storage extent".into())
 }

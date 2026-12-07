@@ -109,6 +109,7 @@ fn operator(mut declaration: Decl) -> Decl {
 
 fn property(name: &str, receiver: Option<&str>, value_ty: &str) -> ast::PropertyDecl {
     ast::PropertyDecl {
+        inline_hint: false,
         context_parameters: Vec::new(),
         annotations: Vec::new(),
         visibility: ast::VisibilitySyntax::Omitted,
@@ -122,6 +123,7 @@ fn property(name: &str, receiver: Option<&str>, value_ty: &str) -> ast::Property
         ty: Some(ty_named(value_ty)),
         body: ast::PropertyBodySyntax::Computed(ast::AccessorSyntax {
             getter: Some(ast::GetterDecl {
+                inline_hint: false,
                 annotations: Vec::new(),
                 body: ast::AccessorBodySyntax::Expr(Box::new(call(value_ty, Vec::new()))),
                 span: sp(),
@@ -335,7 +337,7 @@ fn ambiguous_exact_extension_layer_is_terminal() {
             .expect_err("an applicable ambiguous layer cannot fall through");
         assert!(
             errors.iter().any(|diagnostic| {
-                diagnostic.span == Some(ast::Span::new(700, 710))
+                diagnostic.span() == Some(ast::Span::new(700, 710))
                     && diagnostic
                         .message
                         .contains("ambiguous in extension candidate layer")
@@ -639,7 +641,7 @@ fn crossed_property_invoke_pairs_share_one_effective_msc_partition() {
         );
         assert!(
             errors.iter().any(|diagnostic| {
-                diagnostic.span == Some(ast::Span::new(700, 710))
+                diagnostic.span() == Some(ast::Span::new(700, 710))
                     && diagnostic.message.contains("call to `invoke` is ambiguous")
                     && diagnostic.message.contains("star import layer")
             }),

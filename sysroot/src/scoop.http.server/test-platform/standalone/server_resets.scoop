@@ -1,0 +1,92 @@
+package scoop.http.server
+
+import scoop.asyncio.*
+import scoop.platform.memory.NativeByteBuffer
+import scoop.platform.system.PlatformException
+import scoop.platform.system.PlatformErrorKind
+import scoop.test.*
+import scoop.time.Duration
+
+@Test
+private class ServerResetTests {
+    @Test
+    fun `unread responses and immediate reconnections preserve the server owner`() {
+        val payload = Array<Byte>(65536L) { 120.toByte() }
+        val expected = String.fromUtf8(payload)
+        val response = httpResult { body = HttpBody.Bytes(payload) }
+        val routes = routing { get("/", { _ -> response }) }
+        asyncRuntime {
+            workers = 4
+            blocking { threads = 1 }
+        }
+            .run {
+                val scope = this
+                HttpServer
+                    .listen(
+                        routes,
+                        scope,
+                        port = 0,
+                        options = httpServerOptions {
+                            maxConnections = 4096L
+                            maxActiveRequests = 4096L
+                        }
+                    )
+                    .useAsync { server ->
+                        serverDeadline<Unit>(
+                            Some(Duration.seconds(15)),
+                            "reset and reconnect test",
+                            suspend {
+                                for (_ in 0..<4) {
+                                    val received = AtomicInt(0)
+                                    val clients = Array<Job>(256L) {
+                                        scope
+                                            .launch {
+                                                try {
+                                                    currentEventLoop()
+                                                        .connectTcp(server.localAddress)
+                                                        .useAsync { transport ->
+                                                            networkWrite(
+                                                                transport,
+                                                                "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n"
+                                                            )
+                                                            NativeByteBuffer
+                                                                .allocate(1L)
+                                                                .use { input ->
+                                                                    transport.readFully(input)
+                                                                    assertEquals(
+                                                                        72.toByte(),
+                                                                        input.readByte()
+                                                                    )
+                                                                    received.fetchAdd(1)
+                                                                }
+                                                            // Close with an unread response to reset the TCP peer.
+                                                        }
+                                                } catch (error: PlatformException) {
+                                                    // The deliberately disconnected load may also lose a queued connection.
+                                                    if (error.kind !=
+                                                        PlatformErrorKind.ConnectionReset &&
+                                                        error.kind !=
+                                                        PlatformErrorKind.BrokenPipe
+                                                    )
+                                                        throw error
+                                                }
+                                            }
+                                    }
+                                    for (client in clients)
+                                        client.join()
+                                    assertTrue(received.load() > 0)
+                                    assertFalse(server.isClosed)
+                                    networkClient(server.localAddress, scope)
+                                        .useAsync { client ->
+                                            assertEquals(expected, requestText(client))
+                                        }
+                                }
+                                server.shutdownGracefully(Duration.seconds(1))
+                                server.awaitTermination()
+                                assertTrue(server.isClosed)
+                            }
+                        )
+                    }
+            }
+    }
+}

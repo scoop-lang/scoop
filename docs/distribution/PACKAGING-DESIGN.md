@@ -1,5 +1,8 @@
 # 发行源码拆分与外部依赖下载目录设计
 
+本文记录早期组件布局的设计背景。现行构建入口、组件划分和索引见[组件构建设计](COMPONENT-BUILD-DESIGN.md)和[发行索引 schema 2](MANIFEST.md)。
+
+
 日期：2026-11-11。状态：源码拆包、共享下载目录、结构化发行索引和独立安装器接入已实现；验收结果见[实施记录](IMPLEMENTATION.md)。
 
 本设计落实两项生产侧改动：将源码发行拆为 `sources`／`vendor`，以及允许打包脚本指定并复用外部依赖的下载目录。安装管理程序名称固定为 `scoop-install`，位于独立仓库；其设计见[安装程序文档](https://github.com/scoop-lang/scoop-install/blob/codex/scoop-install/docs/DESIGN.md)。
@@ -14,7 +17,7 @@ Scoop 仓库继续负责依赖维护、编译、目标资源、发行组件和 m
 - `package_llvm.prepare()` 优先复用仓库 vendor 的固定归档；缺失时放到 `<work-dir>/inputs`。更换工作目录会重复获取同一 LLVM 归档。
 - Windows release workflow 将两种 LLVM-MinGW ZIP 下载到 `tmp/llvm-mingw`，解包后删除 ZIP，后续任务无法复用该下载文件。
 - workflow 将所选 CPython 版本的 LICENSE 每次下载到工作目录。
-- OpenSSL、nghttp2、PCRE2、压缩库、Skia 等主要直接消费已有 vendor 归档；Rust 文本后端消费本地 `crates.tar.gz`，不是每次从网络下载。
+- OpenSSL、PCRE2、压缩库、Skia 等主要直接消费已有 vendor 归档；Rust 文本后端消费本地 `crates.tar.gz`，不是每次从网络下载。
 
 因此改动应接入这些真实入口，保持依赖原有构建方式和更新判断，不新增通用资源管理服务。
 
@@ -30,10 +33,10 @@ Scoop 仓库继续负责依赖维护、编译、目标资源、发行组件和 m
 具体归属：
 
 - `src/<Cone>/` 整体保留自有代码和资源，含 Cone 内的 native 胶水；不会只按 `.scoop` 扩展名筛选。
-- `native/text_backend/` 的 Scoop Rust 适配代码和自有头放入 sources；其 encoding_rs、ICU4X 等依赖源码放入 vendor。
+- 文本算法的普通 Scoop Cone 和生成静态表随 `src/` 放入 sources；采用的 Unicode／WHATWG 数据及 ICU4X／Punycode／列宽参考源码放入 `vendor/text_backend`。旧 Rust 包装和 C 头已退出，见[迁移设计](../text-backend/DESIGN.md)。
 - LLVM、Skia、OpenSSL 等上游源码及对上游应用的补丁归 vendor。现有 `llvm-sources` 合入 vendor；包括从 `scripts/patches/` 组装的 LLDB 补丁。
 - 第一阶段公开 Scoop FFI 头仍随默认 sources 安装。未来允许省略 sources 时，先将应用编译必需的公开头移入必装组件。
-- 二进制库所需随附许可归对应 bin／base／GUI／native 组件；vendor 另带其上游源码许可，普通安装不靠下载 vendor 获得二进制发行的必要通知。
+- 二进制库所需随附许可归对应 bin／base／GUI／iOS／native 组件；vendor 另带其上游源码许可，普通安装不靠下载 vendor 获得二进制发行的必要通知。
 
 LSP 继续从 `.slib` 获取依赖语义，从 `src/<name>/Cone.toml` 及生产源码建立导航映射。sources 保持与二进制组件一致的发行版本和逻辑路径；该操作不编译 native 或上游库，不要求 vendor。文档生成同样只消费所选库的自有源码和预编译依赖。
 
@@ -101,7 +104,7 @@ python3 scripts/package_toolchain.py \
 | `package_llvm.prepare()` | 从独立 download-dir 取得固定 LLVM 归档；展开源码及 `llvm-source.json` 继续放在工作目录 |
 | Windows release workflow 的 LLVM-MinGW 下载 | 使用共享下载入口，保留 ZIP；解包到本次工作目录，再将真实 prefix 传给现有 Windows 参数 |
 | release workflow 的 CPython LICENSE 下载 | 按所选解释器精确版本复用下载文件，继续通过 `--python-license` 传入打包 |
-| OpenSSL、nghttp2、PCRE2、压缩库、Skia 等本地 vendor 消费 | 继续使用已有输入与更新机制；本次不强制复制到 download-dir，也不为不存在的网络步骤增加下载流程 |
+| OpenSSL、PCRE2、压缩库、Skia 等本地 vendor 消费 | 继续使用已有输入与更新机制；本次不强制复制到 download-dir，也不为不存在的网络步骤增加下载流程 |
 | Rust 文本后端 `crates.tar.gz` | 保持与 Cargo.lock 配套的本地维护归档；它不是可按单一上游版本直接下载的文件 |
 | Cargo、npm、系统包管理器 | 沿用各自现有缓存与固定输入，不改造成新的 Scoop 下载服务 |
 

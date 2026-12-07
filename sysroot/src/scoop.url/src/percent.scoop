@@ -26,17 +26,29 @@ public object PercentEncoding {
     /**
      * Decodes percent escapes and validates the result as UTF-8 text.
      */
-    public fun decodeUtf8(text: String): String = urlUtf8(decode(text), UrlComponent.PercentEncoding)
+    public fun decodeUtf8(text: String): String = urlUtf8(
+        decode(text),
+        UrlComponent.PercentEncoding
+    )
 }
 
-internal fun hexDigit(value: Int): Int =
-    if (value >= 48 && value <= 57) value - 48
-    else if (value >= 65 && value <= 70) value - 55
-    else if (value >= 97 && value <= 102) value - 87 else -1
+internal fun hexDigit(value: Int): Int = if (value >= 48 && value <= 57)
+    value - 48
+else if (value >= 65 && value <= 70)
+    value - 55
+else if (value >= 97 && value <= 102) value - 87 else -1
 
-internal fun isUnreserved(value: Int): Boolean =
-    (value >= 65 && value <= 90) || (value >= 97 && value <= 122) ||
-    (value >= 48 && value <= 57) || value == 45 || value == 46 || value == 95 || value == 126
+internal fun isUnreserved(value: Int): Boolean = (value >= 65 && value <= 90) ||
+    (value >= 97 && value <= 122) ||
+    (value >= 48 && value <= 57) ||
+    value ==
+    45 ||
+    value ==
+    46 ||
+    value ==
+    95 ||
+    value ==
+    126
 
 internal fun appendPercent(output: ByteArrayBuilder, value: Byte) {
     val number = value.toInt() and 255
@@ -50,24 +62,34 @@ internal fun encodeUrlBytes(bytes: List<Byte>, form: Boolean, allowed: String): 
     val output = ByteArrayBuilder()
     for (byte in bytes) {
         val value = byte.toInt() and 255
-        if (isUnreserved(value) || (value < 128 && allowed.contains(value.toChar()))) output.append(byte)
-        else if (form && value == 32) output.append(43.toByte())
-        else appendPercent(output, byte)
+        if (isUnreserved(value) || (value < 128 && allowed.contains(value.toChar())))
+            output.append(byte)
+        else if (form && value == 32) output.append(43.toByte()) else appendPercent(output, byte)
     }
     return String.fromUtf8(output.toByteArray())
 }
 
+/** Decodes percent escapes as bytes. A plus sign becomes a space only for form data, so ordinary URL components preserve it. */
 internal fun decodeUrlBytes(text: String, form: Boolean): Array<Byte> {
     val input = text.toByteArray()
+    var prefix = 0L
+    while (prefix < input.size) {
+        val byte = input[prefix]
+        if (byte == 37.toByte() || (form && byte == 43.toByte())) break
+        prefix += 1L
+    }
+    if (prefix == input.size) return input
     val output = ByteArrayBuilder()
     var index = 0L
     while (index < input.size) {
         val value = input[index].toInt() and 255
         if (value == 37) {
-            if (input.size - index < 3L) urlError(UrlComponent.PercentEncoding, "incomplete percent escape", Some(index))
+            if (input.size - index < 3L)
+                urlError(UrlComponent.PercentEncoding, "incomplete percent escape", Some(index))
             val high = hexDigit(input[index + 1L].toInt())
             val low = hexDigit(input[index + 2L].toInt())
-            if (high < 0 || low < 0) urlError(UrlComponent.PercentEncoding, "invalid percent escape", Some(index))
+            if (high < 0 || low < 0)
+                urlError(UrlComponent.PercentEncoding, "invalid percent escape", Some(index))
             output.append((high * 16 + low).toByte())
             index += 3L
         } else {
@@ -86,20 +108,28 @@ internal fun urlUtf8(bytes: List<Byte>, component: UrlComponent): String {
 
 internal fun canonicalEncoded(text: String, component: UrlComponent): String {
     val input = text.toByteArray()
+    if (component == UrlComponent.Scheme && (input.size == 0L || !isSchemeStart(input[0L].toInt())))
+        urlError(component, "scheme must start with an ASCII letter", Some(0L))
     val output = ByteArrayBuilder()
     var index = 0L
     while (index < input.size) {
         val byte = input[index]
         val value = byte.toInt() and 255
-        if (value <= 32 || value >= 127 || value == 92) urlError(component, "encoded components require URI ASCII", Some(index))
+        if (value <= 32 || value >= 127 || value == 92)
+            urlError(component, "encoded components require URI ASCII", Some(index))
         if (value == 37) {
-            if (input.size - index < 3L) urlError(component, "incomplete percent escape", Some(index))
+            if (component == UrlComponent.Scheme)
+                urlError(component, "percent escapes are not allowed in a scheme", Some(index))
+            if (input.size - index < 3L)
+                urlError(component, "incomplete percent escape", Some(index))
             val high = hexDigit(input[index + 1L].toInt())
             val low = hexDigit(input[index + 2L].toInt())
             if (high < 0 || low < 0) urlError(component, "invalid percent escape", Some(index))
             appendPercent(output, (high * 16 + low).toByte())
             index += 3L
         } else {
+            if (!isUriComponentByte(component, value))
+                urlError(component, "character is not allowed in this URI component", Some(index))
             output.append(byte)
             index += 1L
         }

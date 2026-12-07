@@ -24,8 +24,35 @@ fn system_libraries(profile: &ValidatedFinalLinkProfile, command: &mut Command, 
             darwin_support::append_libraries(profile, command, directory);
         }
         ValidatedFinalLinkProfile::Linux(profile) => profile.append_system_libraries(command),
+        ValidatedFinalLinkProfile::Hmos(profile) => profile.append_system_libraries(command),
         ValidatedFinalLinkProfile::Windows(_) => panic!("Unix test profile"),
     }
+}
+
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+#[test]
+fn arm64_got_load_preserves_intervening_register_use() {
+    let target = ResolvedTargetProfile::resolve("aarch64-apple-darwin").unwrap();
+    let link = target
+        .final_link_with(&FinalLinkOptions::default())
+        .unwrap();
+    let directory = tempfile::tempdir().unwrap();
+    let source = directory.path().join("register.s");
+    let object = directory.path().join("register.o");
+    let program = directory.path().join("register");
+    std::fs::write(&source, include_str!("shared/arm64_got_load.s")).unwrap();
+    run(target
+        .c_bridge_toolchain()
+        .driver_command()
+        .arg("-c")
+        .arg(source)
+        .arg("-o")
+        .arg(&object));
+    let mut command = link.command(directory.path(), &program).unwrap();
+    command.arg("-dead_strip").arg(object);
+    system_libraries(&link, &mut command, directory.path());
+    run(&mut command);
+    run(&mut Command::new(program));
 }
 
 #[test]
@@ -38,20 +65,14 @@ fn shared_libraries_load_with_hidden_callbacks_and_existing_thread_tls() {
         ("x86_64-apple-darwin", None, true),
     ];
     #[cfg(target_os = "linux")]
+    let [gnu, musl] = crate::linux_target::native_test_targets().map(|t| t.canonical());
+    #[cfg(target_os = "linux")]
     let cases = [
-        ("x86_64-unknown-linux-gnu", None, false),
-        (
-            "x86_64-unknown-linux-gnu",
-            Some(PathBuf::from("clang")),
-            false,
-        ),
-        ("x86_64-unknown-linux-musl", None, false),
-        ("x86_64-unknown-linux-gnu", None, true),
-        (
-            "x86_64-unknown-linux-gnu",
-            Some(PathBuf::from("clang")),
-            true,
-        ),
+        (gnu, None, false),
+        (gnu, Some(PathBuf::from("clang")), false),
+        (musl, None, false),
+        (gnu, None, true),
+        (gnu, Some(PathBuf::from("clang")), true),
     ];
     for (triple, compiler, cxx) in cases {
         let target = ResolvedTargetProfile::resolve_with(
@@ -120,6 +141,9 @@ fn shared_libraries_load_with_hidden_callbacks_and_existing_thread_tls() {
             }
             ValidatedFinalLinkProfile::Linux(_) => {
                 command.args(["-Wl,--export-dynamic", "-ldl", "-lpthread"]);
+            }
+            ValidatedFinalLinkProfile::Hmos(_) => {
+                command.arg("-Wl,--export-dynamic");
             }
             ValidatedFinalLinkProfile::Windows(_) => panic!("Unix test profile"),
         }

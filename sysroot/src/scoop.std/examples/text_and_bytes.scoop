@@ -8,7 +8,7 @@ fun main() {
     println(encoded)
     println(String.fromUtf8(Base64.Default.decode(encoded)))
 
-    val packet = ByteArrayBuilder()
+    val packet = ByteArrayBuilder(initialCapacity = 4L)
     packet.writeUInt16(513U, ByteOrder.BigEndian)
     packet.append("OK".toByteArray())
     println(packet.toByteArray().toHexString())

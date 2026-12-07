@@ -11,7 +11,7 @@ public class MultiThreadExecutor internal constructor(
     private val blockingPool: BlockingTaskPool,
     private val ownsBlockingPool: Boolean,
     drivers: Array<CoroutineWorkerDriver>?
-): CoroutineExecutor, Closeable {
+) : CoroutineExecutor, Closeable {
     private val lock = Mutex()
     private val changed = ConditionVariable(lock)
     private val terminated = Channel<Unit>(0L)
@@ -25,8 +25,7 @@ public class MultiThreadExecutor internal constructor(
 
     init {
         workers.onTermination { checkTermination() }
-        if (ownsBlockingPool)
-            blockingPool.invokeOnTermination { checkTermination() }
+        if (ownsBlockingPool) blockingPool.invokeOnTermination { checkTermination() }
     }
 
     /** Whether shutdown has been requested and new root tasks are rejected. */
@@ -35,74 +34,82 @@ public class MultiThreadExecutor internal constructor(
     public val isTerminated: Boolean get() = lock.withLock { phase == ExecutorPhase.Terminated }
 
     /** Registers an ordinary termination notification without creating another coroutine. */
-    public fun invokeOnTermination(handler: () -> Unit): Disposable =
-        terminationListeners.subscribe(handler)
+    public fun invokeOnTermination(handler: () -> Unit): Disposable = terminationListeners
+        .subscribe(handler)
 
-    /** Registers a root while open, or a child of this executor's active parent while draining. */
-    public override fun registerTask(parent: ExecutorTask?): ExecutorTask =
-        lock.withLock {
-            if (phase == ExecutorPhase.Terminated)
-                throw ExecutorClosedException()
+    /**
+     * Registers a root while open, or a child of this executor's active parent while draining.
+     *
+     * @throws ExecutorClosedException If the executor can no longer accept the requested work.
+     */
+    public override fun registerTask(parent: ExecutorTask?): ExecutorTask = lock
+        .withLock {
+            if (phase == ExecutorPhase.Terminated) throw ExecutorClosedException()
             if (phase == ExecutorPhase.Draining) {
-                val admitted =
-                    when (parent) {
-                        case Some(val parent) -> parent is
-                            MultiThreadTicket &&
-                            parent.owner ===
-                            this &&
-                            parent.active
-                        case None -> false
-                    }
-                if (!admitted)
-                    throw ExecutorClosedException()
+                val admitted = when (parent) {
+                    case Some(val parent) ->
+                        parent is MultiThreadTicket && parent.owner === this && parent.active
+                    case None -> false
+                }
+                if (!admitted) throw ExecutorClosedException()
             }
-            val preferred =
-                when (parent) {
-                    case Some(val parent) -> if (
-                        parent is MultiThreadTicket && parent.owner === this
-                    )
+            val preferred = when (parent) {
+                case Some(val parent) ->
+                    if (parent is MultiThreadTicket && parent.owner === this)
                         parent.affinity.load(MemoryOrder.Relaxed)
                     else
                         workers.chooseWorker()
-                    case None -> workers.chooseWorker()
-                }
+                case None -> workers.chooseWorker()
+            }
             tasks += 1L
             MultiThreadTicket(this, preferred)
         }
 
     /** Stops admission of new roots, preserving active tasks and their children. */
     public fun requestShutdown() {
-        val stop =
-            lock.withLock {
-                if (phase == ExecutorPhase.Open)
-                    phase = ExecutorPhase.Draining
+        val stop = lock
+            .withLock {
+                if (phase == ExecutorPhase.Open) phase = ExecutorPhase.Draining
                 shouldStopWorkers()
             }
-        if (stop)
-            stopWorkers()
+        if (stop) stopWorkers()
     }
 
-    /** Waits for accepted work and owned workers; cancellation only ends this wait. */
+    /**
+     * Waits for accepted work and owned workers; cancellation only ends this wait.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public suspend fun awaitTermination() {
         checkNotSelf()
         terminated.receiveOrNone()
     }
 
-    /** Waits for termination and joins owned threads after shutdown has been requested. */
+    /**
+     * Waits for termination and joins owned threads after shutdown has been requested.
+     *
+     * @throws IllegalStateException If the operation is requested in a state that does not permit it.
+     */
     public fun join() {
         checkNotSelf()
-        lock.withLock {
-            if (phase == ExecutorPhase.Open)
-                throw IllegalStateException(Some("request executor shutdown before join"))
-            while (phase != ExecutorPhase.Terminated)
-                changed.await()
-        }
+        lock
+            .withLock {
+                if (phase == ExecutorPhase.Open)
+                    throw IllegalStateException(Some("request executor shutdown before join"))
+                while (phase != ExecutorPhase.Terminated)
+                    changed.await()
+            }
         workers.join()
-        if (ownsBlockingPool)
-            blockingPool.join()
+        if (ownsBlockingPool) blockingPool.join()
     }
 
-    /** Requests shutdown and joins; cannot be called by work that must itself finish. */
+    /**
+     * Requests shutdown and joins; cannot be called by work that must itself finish.
+     *
+     * @throws IllegalStateException If the resource is closed or its current state does not permit
+     *   this operation.
+     */
     public override fun close() {
         checkNotSelf()
         requestShutdown()
@@ -115,41 +122,38 @@ public class MultiThreadExecutor internal constructor(
         resuming: Boolean = false
     ) {
         requireActive(ticket)
-        if (resuming && workers.tryResume(ticket.affinity, work))
-            return
+        if (resuming && workers.tryResume(ticket.affinity, work)) return
         if (!workers.submit(ticket.affinity, work))
             throw IllegalStateException(Some("executor task is already complete"))
     }
 
     internal fun dispatchBlocking(ticket: MultiThreadTicket, work: BlockingWork) {
-        lock.withLock {
-            requireActive(ticket)
-            blockingWork += 1L
-            try {
-                blockingPool.submit(ExecutorBlockingWork(this, work))
+        lock
+            .withLock {
+                requireActive(ticket)
+                blockingWork += 1L
+                try {
+                    blockingPool.submit(ExecutorBlockingWork(this, work))
+                } catch (error: Throwable) {
+                    blockingWork -= 1L
+                    throw error
+                }
             }
-            catch (error: Throwable) {
-                blockingWork -= 1L
-                throw error
-            }
-        }
     }
 
     internal fun complete(ticket: MultiThreadTicket) {
-        val stop =
-            lock.withLock {
+        val stop = lock
+            .withLock {
                 requireActive(ticket)
                 ticket.retire()
                 tasks -= 1L
                 shouldStopWorkers()
             }
-        if (stop)
-            stopWorkers()
+        if (stop) stopWorkers()
     }
 
     private fun requireActive(ticket: MultiThreadTicket) {
-        if (!ticket.active)
-            throw IllegalStateException(Some("executor task is already complete"))
+        if (!ticket.active) throw IllegalStateException(Some("executor task is already complete"))
     }
 
     internal fun runBlocking(work: BlockingWork) {
@@ -157,24 +161,23 @@ public class MultiThreadExecutor internal constructor(
         lock.withLock { blockingThreads.add(id) }
         try {
             work.run()
-        }
-        finally {
-            lock.withLock {
-                var index = 0L
-                while (index < blockingThreads.size && blockingThreads[index] != id)
-                    index += 1L
-                if (index == blockingThreads.size)
-                    throw IllegalStateException(Some("blocking worker is not registered"))
-                blockingThreads.removeAt(index)
-                blockingWork -= 1L
-            }
+        } finally {
+            lock
+                .withLock {
+                    var index = 0L
+                    while (index < blockingThreads.size && blockingThreads[index] != id)
+                        index += 1L
+                    if (index == blockingThreads.size)
+                        throw IllegalStateException(Some("blocking worker is not registered"))
+                    blockingThreads.removeAt(index)
+                    blockingWork -= 1L
+                }
             checkTermination()
         }
     }
 
     private fun shouldStopWorkers(): Boolean {
-        if (phase != ExecutorPhase.Draining || tasks != 0L || workersStopping)
-            return false
+        if (phase != ExecutorPhase.Draining || tasks != 0L || workersStopping) return false
         workersStopping = true
         return true
     }
@@ -185,16 +188,14 @@ public class MultiThreadExecutor internal constructor(
     }
 
     private fun checkTermination() {
-        if (!workers.isTerminated)
-            return
+        if (!workers.isTerminated) return
         if (ownsBlockingPool) {
             blockingPool.requestShutdown()
-            if (!blockingPool.isTerminated)
-                return
+            if (!blockingPool.isTerminated) return
         }
         val notifications = WaitNotifications()
-        val publish =
-            lock.withLock {
+        val publish = lock
+            .withLock {
                 if (phase != ExecutorPhase.Draining || tasks != 0L || blockingWork != 0L)
                     return@withLock false
                 phase = ExecutorPhase.Terminated
@@ -211,18 +212,20 @@ public class MultiThreadExecutor internal constructor(
     private fun checkNotSelf() {
         val current = currentCoroutineExecutorOrNone()
         when (current) {
-            case Some(val executor) -> if (executor === this)
-                throw IllegalStateException(Some("executor task cannot wait for its own executor"))
+            case Some(val executor) ->
+                if (executor === this)
+                    throw IllegalStateException(
+                        Some("executor task cannot wait for its own executor")
+                    )
             case None -> {}
         }
         if (workers.isCurrentWorker || (ownsBlockingPool && blockingPool.isCurrentWorker))
             throw IllegalStateException(Some("worker cannot wait for its own executor"))
         val id = currentThreadId()
-        val blocking =
-            lock.withLock {
+        val blocking = lock
+            .withLock {
                 for (worker in blockingThreads)
-                    if (worker == id)
-                        return@withLock true
+                    if (worker == id) return@withLock true
                 false
             }
         if (blocking)
@@ -237,7 +240,7 @@ private enum ExecutorPhase {
 private class ExecutorBlockingWork(
     private val owner: MultiThreadExecutor,
     private val work: BlockingWork
-): BlockingWork {
+) : BlockingWork {
     public override fun run() {
         owner.runBlocking(work)
     }

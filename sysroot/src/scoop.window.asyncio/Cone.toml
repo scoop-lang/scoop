@@ -7,6 +7,31 @@ version = "0.1.0"
 kind = "library"
 
 [[sources]]
+path = "shared"
+when = { os = ["darwin", "windows", "ios", "hmos"] }
+
+[[sources]]
+path = "platform/ios"
+when = { os = "ios" }
+
+[[sources]]
+path = "platform/hmos"
+when = { os = "hmos" }
+
+[native]
+include = [{ sysroot = "include", when = { os = "hmos" } }]
+cxx = true
+cxx_flags = ["-Wall", "-Wextra", "-Werror"]
+
+[[native.sources]]
+path = "native/hmos/host.cpp"
+when = { os = "hmos" }
+
+[[native.libraries]]
+name = "uv"
+when = { os = "hmos" }
+
+[[sources]]
 path = "src"
 when = { os = ["darwin", "windows"] }
 
@@ -38,6 +63,10 @@ when = { os = "windows" }
 "scoop.tests:window-native" = { version = "0.1.0", path = "../scoop.window/test-native" }
 
 [[sources]]
+path = "shared"
+when = { os = "linux", env = "gnu" }
+
+[[sources]]
 path = "src"
 when = { os = "linux", env = "gnu" }
 
@@ -48,3 +77,7 @@ when = { os = "linux", env = "gnu" }
 [[test.sources]]
 path = "test-linux"
 when = { os = "linux", env = "gnu" }
+
+[[test-cones]]
+path = "tests-cones/no-window"
+when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }

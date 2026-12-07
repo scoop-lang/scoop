@@ -43,6 +43,7 @@ fn append_variant_projection_function(
         }]
         .into(),
         terminator: Terminator::CondBr {
+            weights: None,
             cond: Value::Temp(tested),
             then_block: matched,
             else_block: missed,

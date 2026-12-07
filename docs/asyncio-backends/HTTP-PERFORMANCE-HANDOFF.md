@@ -1,5 +1,7 @@
 # HTTP 性能任务交接（B68，2026-11-13）
 
+本文包含旧 llhttp／C 事件桥接的历史性能诊断。本轮已按明确迁移任务实现普通 Scoop 后端，当前源码、可复现入口和新旧结果见[迁移设计](../http-backend/DESIGN.md)及[性能报告](../http-backend/REPORT.md)。下文旧测量仍只说明当时的代码和工作负载。
+
 **用户要求完成本轮的验收、提交、合并主线、推送和清理后暂停，其余工作另行安排，不自动开始下一轮。** 长线目标尚未完成：裸 TCP 已达到用户认可的 Go 80%～90% 水平，完整 HTTP 静态服务的小响应 CPU 仍为 Go 约 **1.79～1.84 倍**。工作分支为 `perf/http-asyncio-optimizations`。每轮重新评估最大瓶颈；找不到单一大头时，按已知主要成本组合优化，正确性通过且有确认收益就保留，小幅收益和代价均按实记录。详细历次结果在 [PROGRESS.md](PROGRESS.md)，历史“下一步”不能覆盖本次暂停要求。
 
 **当前正式底座为 B68 的 `resolved/candidate/sysroot`。** 配套 CLI 为 `B68/toolchain/bin`（经 B67 等链接 B57），runtime 35／metadata 12，固定 B28 私有补丁版 LLVM 22.1.8。`B68/candidate/sysroot` 仅为修复 OOM 前的性能候选，`B68/final` 仅保存已撤回的 SSE heartbeat 尝试，二者不能作为正式底座。B68 从 `8b3ffce14` 和 B67 正式 SDK 开始，包含 main `222a7d1ad` 的 asyncio 更新；初版重建 http／http.asyncio／server／client，H2 修复后单独重建后三个 Cone。原 C runtime、GC 参数与基准输入保持。两项未跟踪的用户打包脚本须保留。

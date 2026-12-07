@@ -1,182 +1,166 @@
 package scoop.cli
 
-/**
- * Program name and summary displayed in generated command-line help.
- *
- * @property programName The invocation name shown in the usage line.
- * @property summary A short description of the command.
- */
-public struct CliConfig(val programName: String, val summary: String = "")
-/**
- * How a schema entry consumes command-line tokens: a named option, a Boolean flag, or a zero-based
- * positional argument.
- */
-public enum CliRole {
-    /**
-     * Consumes a value associated with one of the entry's option names.
-     */
-    Option,
-    /**
-     * Sets a Boolean value using a positive or negative flag name.
-     */
-    Flag,
-    /**
-     * Consumes a positional value at the given zero-based position.
-     */
-    Argument(Long) }
-/**
- * Maps an accepted command-line spelling to the value name passed to the decoder.
- *
- * @property spelling Text accepted from the command line.
- * @property wireName The corresponding serialized variant name.
- */
-public struct CliChoice(val spelling: String, val wireName: String)
-/**
- * The permitted element syntax of a repeated command-line value.
- */
-public enum CliElementShape {
-    /**
-     * Accepts a text token for the element codec to decode.
-     */
-    Text,
-    /**
-     * Restricts each element to the supplied spellings and their wire names.
-     */
-    Choice(Array<CliChoice>) }
-/**
- * The token shape used to collect input before the application codec decodes it.
- */
-public enum CliValueShape {
-    /**
-     * Consumes one text value.
-     */
-    Text,
-    /**
-     * Represents a Boolean flag without a separate value token.
-     */
-    Flag,
-    /**
-     * Consumes one of the declared choice spellings.
-     */
-    Choice(Array<CliChoice>),
-    /**
-     * Accumulates multiple values with the specified element shape.
-     */
-    Repeated(CliElementShape) }
-
-/**
- * One command-line field, including its accepted spellings, positional role, help text, and
- * decoding key.
- *
- * `defaultText` describes a default in help; it does not supply a value to the decoder.
- * `hasDefault` records whether the codec can supply an omitted value.
- *
- * @property sourceName The member name in the application type.
- * @property wireKey The key supplied to the value decoder.
- * @property names Positive option or flag spellings.
- * @property negativeNames Spellings that set a flag to false.
- * @property required Whether absence is an input error.
- * @property member Optional reflection metadata for the represented member.
- */
-public struct CliEntry(
-    val sourceName: String,
-    val wireKey: String,
-    val role: CliRole,
-    val valueShape: CliValueShape,
-    val names: Array<String> = [],
-    val negativeNames: Array<String> = [],
-    val help: String = "",
-    val valueName: String = "",
-    val defaultText: String = "",
-    val required: Boolean = true,
-    val hasDefault: Boolean = false,
-    val member: Option<ObservedMember> = None
+/** Program name and summary displayed in help. */
+public struct CliConfig(
+    /** Program name displayed in usage and help text. */
+    val programName: String,
+    /** Short description displayed before the argument help. */
+    val summary: String = ""
 )
 
+/** How tokens identify a field. Positional indices start at zero. */
+public enum CliRole {
+    /** Named option followed by a value. */
+    Option,
+    /** Boolean flag that does not require a value. */
+    Flag,
+    /** Positional argument with a zero-based index. */
+    Argument(/** Zero-based position of the argument or field. */ Long)
+}
+
+/** Acceptable text for each occurrence of a repeated field. */
+public enum CliElementShape {
+    /** Unrestricted text occurrence. */
+    Text,
+    /** Text limited to the supplied choice spellings. */
+    Choice(/** Accepted choice spellings in their declared order. */ Array<String>)
+}
+
+/** How the token reader collects one field. */
+public enum CliValueShape {
+    /** Unrestricted text occurrence. */
+    Text,
+    /** Boolean flag that does not require a value. */
+    Flag,
+    /** Text limited to the supplied choice spellings. */
+    Choice(/** Accepted choice spellings in their declared order. */ Array<String>),
+    /** Repeated occurrences using the supplied element shape. */
+    Repeated(/** Shape accepted for each repeated field occurrence. */ CliElementShape)
+}
+
+/** Layout and help text for one field. defaultText is for display only. */
+public struct CliEntry(
+    /** Field name used to look up the collected value. */
+    val sourceName: String,
+    /** Whether tokens identify an option, a flag, or a positional argument. */
+    val role: CliRole,
+    /** Accepted token shape for this field. */
+    val valueShape: CliValueShape,
+    /** Option or flag spellings that select this field. */
+    val names: Array<String> = [],
+    /** Flag spellings that select the false value. */
+    val negativeNames: Array<String> = [],
+    /** Description displayed for this field in help text. */
+    val help: String = "",
+    /** Placeholder displayed for the field's value in help text. */
+    val valueName: String = "",
+    /** Default value displayed in help; it does not define a runtime default. */
+    val defaultText: String = "",
+    /** Whether the field must be supplied when no default is available. */
+    val required: Boolean = true,
+    /** Whether the application binding supplies a default for an absent field. */
+    val hasDefault: Boolean = false
+)
+
+/** Declares the argument layout and binds collected fields to an application value. */
+public interface CliArguments<T> {
+    /** Returns the field layout used to collect command-line tokens. */
+    public fun entries(): Array<CliEntry>
+    /**
+     * Builds the application value from the collected fields.
+     *
+     * @throws CliParseException If the collected fields cannot be bound or converted.
+     * @throws Throwable If the application binding, value parser, or supplied writer throws.
+     */
+    public fun bind(values: CliValues): T
+}
+
+/** Declares how to collect and convert one field, including user-defined field types. */
+public interface CliValueParser<T> {
+    /** Returns the token shape accepted by this value parser. */
+    public fun shape(): CliValueShape
+    /**
+     * Converts the collected field occurrences into this parser's value type.
+     *
+     * @throws CliParseException If the collected fields cannot be bound or converted.
+     * @throws Throwable If the application binding, value parser, or supplied writer throws.
+     */
+    public fun parseValue(values: CliFieldValues): T
+}
+
+/** The argv scan either produces an application value or requests help. */
+public enum CliResult<T> {
+    /** Arguments were parsed and bound to the application value. */
+    Parsed(/** Application value produced by argument binding. */ T),
+    /** Arguments requested help instead of an application value. */
+    HelpRequested
+}
+
 /**
- * Validated command-line layout paired with the application type and help configuration.
- * Construction rejects conflicting or invalid entries before parsing input.
+ * Validates the layout once and reuses it for subsequent parsing and help.
+ *
+ * @throws IllegalArgumentException If the argument layout contains invalid or conflicting field
+ *   definitions.
+ * @throws Throwable If the supplied argument definition throws while its entries are read.
  */
-public class CliSchema<T> public constructor(
-    /**
-     * Reflection metadata for the value produced by the parser.
-     */
-    public val info: TypeInfo<T>,
-        /**
-         * Program name and summary used when rendering help.
-         */
-        public val config: CliConfig, entries: Array<CliEntry>
+public class CliParser<T> public constructor(
+    private val config: CliConfig,
+    private val arguments: CliArguments<T>
 ) {
-    private val layout: CliLayout = checkedEntries(entries)
-    /**
-     * The validated entries used by token parsing and help rendering.
-     */
-    public val entries: Array<CliEntry> = layout.entries
-    internal val positions: Array<Long> = layout.positions
+    private val layout: CliLayout = checkedEntries(arguments.entries())
+    /** Checked field definitions used for parsing and help. */
+    public val entries: Array<CliEntry> get() = layout.entries
 
     /**
-     * Writes usage and entry descriptions to the supplied writer without closing it.
+     * Parse arguments starting at the first option or positional value.
+     *
+     * @throws CliParseException If the arguments contain an unknown option, missing value, invalid
+     *   occurrence, or missing required field.
+     * @throws Throwable If application binding or a custom value parser throws.
      */
-    public fun writeHelp(writer: TextWriter): Unit = writeCliHelp(config, entries, positions, writer)
+    public fun parse(argv: Array<String>): CliResult<T> = parseFrom(argv, 0L)
+
     /**
-     * Returns the same generated help as [writeHelp] as a string.
+     * Parse complete argv including the program name at index zero.
+     *
+     * @throws CliParseException If the arguments contain an unknown option, missing value, invalid
+     *   occurrence, or missing required field.
+     * @throws Throwable If application binding or a custom value parser throws.
      */
+    public fun parseCommandLine(argv: Array<String>): CliResult<T> {
+        if (argv.size == 0L) {
+            inputError("", None, "complete argv requires a program item")
+        }
+        return parseFrom(argv, 1L)
+    }
+
+    private fun parseFrom(argv: Array<String>, start: Long): CliResult<T> = when (CliTokens(
+        entries,
+        layout.positions,
+        argv,
+        start
+    )
+        .parse()
+    ) {
+        case CliInputResult.Help -> CliResult.HelpRequested
+        case CliInputResult.Value(val values) -> CliResult.Parsed(arguments.bind(values))
+    }
+
+    /**
+     * Writes usage and field descriptions to the supplied text writer.
+     *
+     * @throws Throwable If the application binding, value parser, or supplied writer throws.
+     */
+    public fun writeHelp(writer: TextWriter): Unit = writeCliHelp(
+        config,
+        entries,
+        layout.positions,
+        writer
+    )
+    /** Returns the complete usage and field descriptions as text. */
     public fun help(): String {
         val writer = StringWriter()
         writeHelp(writer)
         return writer.toString()
     }
-}
-
-/**
- * Builds command-line schemas from ordinary type metadata and CLI annotations.
- */
-public object Cli {
-    /**
-     * Derives and validates entries from the supplied type metadata and its CLI annotations.
-     */
-    public fun <T> schema(info: TypeInfo<T>, config: CliConfig): CliSchema<T> =
-        CliSchema<T>(info, config, automaticEntries(info.type))
-}
-
-/**
- * A parsed application value or a request to display help without decoding a value.
- */
-public enum CliResult<T> {
-    /**
-     * Contains the value successfully produced by the application codec.
-     */
-    Parsed(T),
-    /**
-     * Indicates that the caller should display the schema's help text.
-     */
-    HelpRequested }
-
-/**
- * Collects command-line tokens according to a [CliSchema], then invokes the supplied
- * [ValueDecoder].
- *
- * Use [parse] for arguments alone or [parseCommandLine] for a complete argv containing the program
- * name. Input and decoding errors throw [DecodingException].
- */
-public class CliParser<T> public constructor(private val schema: CliSchema<T>, private val codec: ValueDecoder<T>) {
-    /**
-     * Parses arguments starting at index zero; the input must omit the program name.
-     */
-    public fun parse(arguments: Array<String>): CliResult<T> = parseFrom(arguments, 0L)
-
-    /**
-     * Parses a complete argv, skipping its first program-name item. An empty argv throws
-     * [DecodingException].
-     */
-    public fun parseCommandLine(argv: Array<String>): CliResult<T> {
-        if (argv.size == 0L) { throw DecodingException("", "complete argv requires a program item") }
-        return parseFrom(argv, 1L)
-    }
-
-    private fun parseFrom(arguments: Array<String>, start: Long): CliResult<T> =
-        when (CliTokens(schema.entries, schema.positions, arguments, start).parse()) {
-            case CliInputResult.Help -> CliResult.HelpRequested
-            case CliInputResult.Value(val input) -> CliResult.Parsed(codec.decode(CliDecoder(input, "")))
-        }
 }

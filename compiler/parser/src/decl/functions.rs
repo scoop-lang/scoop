@@ -20,6 +20,9 @@ impl Parser {
             let token = self.peek().clone();
             match &token.kind {
                 TokenKind::Ident(text) if matches!(text.as_str(), "inline" | "tailrec") => {
+                    if text == "inline" {
+                        modifiers.inline_span.get_or_insert(token.span);
+                    }
                     self.bump();
                     modifiers.start = modifiers.start.or(Some(token.span.start));
                 }
@@ -31,6 +34,7 @@ impl Parser {
                             ""
                         };
                         return Err(Diagnostic::at(
+                            scoop_source::DiagnosticCode::E0303,
                             token.span,
                             format!("duplicate `suspend` modifier on {location}function"),
                         ));
@@ -42,6 +46,7 @@ impl Parser {
                 TokenKind::Ident(text) if text == "operator" => {
                     if modifiers.operator.is_some() {
                         return Err(Diagnostic::at(
+                            scoop_source::DiagnosticCode::E0303,
                             token.span,
                             "duplicate `operator` modifier on function",
                         ));
@@ -53,6 +58,7 @@ impl Parser {
                 TokenKind::Infix => {
                     if modifiers.infix.is_some() {
                         return Err(Diagnostic::at(
+                            scoop_source::DiagnosticCode::E0303,
                             token.span,
                             "duplicate `infix` modifier on function",
                         ));
@@ -70,6 +76,7 @@ impl Parser {
                 && modifiers.infix.is_none()
             {
                 return Err(Diagnostic::at(
+                    scoop_source::DiagnosticCode::E0305,
                     span,
                     "`suspend` modifier is only allowed on function declarations",
                 ));
@@ -80,6 +87,7 @@ impl Parser {
                 .or(modifiers.infix.map(|modifier| modifier.span))
                 .unwrap_or(self.peek().span);
             return Err(Diagnostic::at(
+                scoop_source::DiagnosticCode::E0201,
                 span,
                 "function modifiers must be followed by `fun`",
             ));
@@ -154,6 +162,7 @@ impl Parser {
             && context != FunctionContext::TopLevel
         {
             return Err(Diagnostic::at(
+                scoop_source::DiagnosticCode::E0307,
                 receiver.span,
                 "extension functions may only be declared at top level",
             ));
@@ -219,6 +228,7 @@ impl Parser {
                 }
             });
         let signature = scoop_ast::FunctionSignature {
+            inline_hint: modifiers.inline_span.is_some(),
             context_parameters: modifiers.context_parameters,
             annotations,
             visibility,
@@ -243,6 +253,7 @@ impl Parser {
                 if signature.modifier == MethodModifier::Abstract =>
             {
                 return Err(Diagnostic::at(
+                    scoop_source::DiagnosticCode::E0309,
                     self.peek().span,
                     "`abstract` functions must not have a body",
                 ));

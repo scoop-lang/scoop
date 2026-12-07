@@ -47,15 +47,16 @@ pub(crate) fn canonical_scoop_signature(
                     }
                 }
             }
-            lir::AbiArgument::Indirect(value) => {
-                identity::ScoopAbiArgument::indirect(scoop_storage(
+            lir::AbiArgument::Indirect(value, passing) => identity::ScoopAbiArgument::indirect(
+                scoop_storage(
                     enums,
                     exact_type,
                     value.storage_type(),
                     value.layout().size().get(),
                     value.layout().alignment(),
-                ))
-            }
+                ),
+                *passing,
+            ),
         })
         .map(|argument| {
             argument.expect("LIR Scoop ABI passing agrees with canonical storage shape")
