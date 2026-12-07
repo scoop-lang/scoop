@@ -88,7 +88,7 @@ impl WireEncode for RuntimeAbiContract {
         for field in 1..=3 {
             encoder.field(field)?;
             encoder.unsigned(match field {
-                1 => 36,
+                1 => 37,
                 3 => 2,
                 _ => INITIAL_SCHEMA,
             })?;
@@ -801,11 +801,11 @@ mod tests {
     fn runtime_abi_contract_versions_current_metadata_layout() {
         assert_eq!(
             hex(&encode(&RuntimeAbiContract).unwrap()),
-            "a301182402010302"
+            "a301182502010302"
         );
         assert_eq!(
             RuntimeAbiContract.fingerprint().unwrap().to_string(),
-            "2c20da72b2fa64d4c7ff494c581b1e5f04d6f6f110e747a3786f259d2fe0864d"
+            "ca27b3c1b2e07a4a45eb977658d55cef206d56dbffdeae56847a4f82151d4d8b"
         );
     }
 
@@ -896,7 +896,7 @@ mod tests {
         assert_eq!(allocation.symbol(), RuntimeAbiSymbolV1::AllocationContext);
         assert_eq!(
             allocation.id().to_string(),
-            "c3eccd314e630632d76681609728e655bf24b2c36b0a904647bae90fec0afe12"
+            "1ee4a2734c4bb6ed5f8ddeafe50a4a2d8153c371a20b52f3be7014f5f418b090"
         );
         assert!(
             registry
@@ -952,7 +952,7 @@ mod tests {
                 .unwrap()
                 .id()
                 .to_string(),
-            "77c2abc7367dd273f450e6097fb8e66483de09d8af706099d9d9382c378323dd"
+            "8d269d8f5cc144dfa82d3d92101e8fcbff40d2e7d414cb1cc000b5dbbdf9c06e"
         );
     }
 

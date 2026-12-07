@@ -59,7 +59,7 @@ CMake 明确采用交叉编译配置，compiler target 为 OHOS，头库来自�
 
 ## 文本与 crypto 正式资源
 
-第二批接通 Rust 文本后端、uriparser 1.0.2 和 OpenSSL 3.5.9。三个 recipe 均接受独立 HMOS target，实际构建宿主可为 macOS、Linux 或 Windows；发行仍由 macOS ARM64 节点生产一次，其他宿主的应用消费同一份目标资源。Windows 的 CMake 使用 Ninja，OpenSSL 使用 MSYS Perl / Make / shell，普通应用不需要这些维护依赖。
+第二批接通 Rust 文本后端、uriparser 1.0.2 和 OpenSSL 3.5.9。此段保留原设备验收背景；当前文本与 URL 算法已迁移到普通 Scoop，URI 原生准备入口不再使用。三个 recipe 均接受独立 HMOS target，实际构建宿主可为 macOS、Linux 或 Windows；发行仍由 macOS ARM64 节点生产一次，其他宿主的应用消费同一份目标资源。Windows 的 CMake 使用 Ninja，OpenSSL 使用 MSYS Perl / Make / shell，普通应用不需要这些维护依赖。
 
 Rust 使用 `aarch64-unknown-linux-ohos` 的 `no_std + alloc` 后端、目标 CPU 和 PIC；本次维护构建使用 Rust 1.99.0，实际 target 和标准库已安装。URI / PCRE2 共用 OHOS CMake 参数，Clang target、SDK sysroot、PIC、原生 TLS 和 LLVM archive 工具均显式选择；配置探测只编译静态目标，不执行 ARM64 程序。uriparser 的 `reallocarray` 符号检查在这种探测下会误报，因此为 HMOS 关闭该项，使用上游已有的 checked allocation 路径。
 

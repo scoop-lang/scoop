@@ -28,7 +28,6 @@ BASE_GROUPS = {
     "vendor-base-common": COMMON_BASE,
     "vendor-backtrace": ("libbacktrace",),
     "vendor-uring": ("liburing",),
-    "vendor-gdtoa": ("gdtoa",),
     "vendor-miniaudio": ("miniaudio",),
 }
 WINDOWS_SKIA = {f"{name}.tar.xz" for name, _, _ in build_skia_windows.PACKAGES} | {
@@ -47,7 +46,9 @@ GROUPS = (*BASE_GROUPS, *GUI_GROUPS, "vendor-llvm")
 
 def base_vendor(target):
     system = TARGETS[target]["os"]
-    groups = ["vendor-base-common", "vendor-gdtoa" if system == "windows" else "vendor-backtrace"]
+    groups = ["vendor-base-common"]
+    if system != "windows":
+        groups.append("vendor-backtrace")
     if system in ("darwin", "windows") or (system == "linux" and TARGETS[target]["env"] == "gnu"):
         groups.append("vendor-miniaudio")
     if system == "linux":

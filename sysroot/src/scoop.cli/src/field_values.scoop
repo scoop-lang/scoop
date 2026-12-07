@@ -1,5 +1,8 @@
 package scoop.cli
 
+import scoop.text.toFloatOrNone
+import scoop.text.toDoubleOrNone
+
 /** Occurrences of a supplied field. Reading or converting a value does not consume it. */
 public class CliFieldValues internal constructor(
     /** Field path included in command-line diagnostics. */ public val path: String, /** Original occurrences collected for this field, in input order. */ public val items: Array<
@@ -80,7 +83,7 @@ public class CliFieldValues internal constructor(
     public fun readFloat(): Float {
         val text = readString()
         checkDecimal(this, text)
-        return when (parseFloat(text)) {
+        return when (text.toFloatOrNone()) {
             case Some(val value) -> value;
             case None -> fail("Float is out of range")
         }
@@ -94,7 +97,7 @@ public class CliFieldValues internal constructor(
     public fun readDouble(): Double {
         val text = readString()
         checkDecimal(this, text)
-        return when (parseDouble(text)) {
+        return when (text.toDoubleOrNone()) {
             case Some(val value) -> value;
             case None -> fail("Double is out of range")
         }

@@ -2,7 +2,7 @@
 
 2026-11-29。初始调研基于 `codex/scoop-hmos` 的正式 `aarch64-unknown-linux-ohos` target、core / std / test 和最小 HAP，初始主线基线 `fcbaf4323`。本文整理库的实际依赖、源码与构建入口、设备证据和实施顺序；当前二十七库集合已登记到 `scripts/release.toml`，实现与验收见[基础库接入记录](BASE-LIBRARIES.md)、[HMOS asyncio](ASYNCIO.md)、[TLS / 网络上层](TLS.md)和[终端 / Unix 文件扩展](TERMINAL-OS.md)。首批工具与目标资源状态见[执行方案](EXECUTION-PLAN.md)，UI、图形、窗口、桌面和托盘相关库仍留在 [UI 移植记录](UI-PORT.md)。
 
-platform / concurrent、asyncio 后端、cli / json / math / regex 和 log / log.console 已接通并加入发行集合。PCRE2 的正式 recipe 已完成，math FMA 与 Regex consumer 的验证已闭合，见[基础库接入记录](BASE-LIBRARIES.md)。Rust 文本后端、uriparser 和 OpenSSL 的正式目标资源及 IDNA / charset / URL / crypto 也已接通，84 项设备测试和 9 项普通 HAP consumer 通过；压缩、TLS 系统信任及 HTTP 协议、transport、client / server 均已接通。**HMOS 与 iOS 一样，PCRE2 必须在构建时关闭 JIT。**
+platform / concurrent、asyncio 后端、cli / json / math / regex 和 log / log.console 已接通并加入发行集合。PCRE2 的正式 recipe 已完成，math FMA 与 Regex consumer 的验证已闭合，见[基础库接入记录](BASE-LIBRARIES.md)。IDNA / charset / URL / crypto 已接通，原批次的 84 项设备测试和 9 项普通 HAP consumer 通过；文本与 URL 算法现使用普通 Scoop，OpenSSL 保留原生后端；压缩、TLS 系统信任及 HTTP 协议、transport、client / server 均已接通。**HMOS 与 iOS 一样，PCRE2 必须在构建时关闭 JIT。**
 
 ## 1. 初始调研实测与适用范围
 
@@ -54,7 +54,7 @@ platform / concurrent、asyncio 后端、cli / json / math / regex 和 log / log
 | `scoop.idna` | Rust 文本后端 | 已接通 OHOS Rust 静态库、许可证与消费者 | 已实现，11 项设备测试通过 |
 | `scoop.crypto` | JSON、OpenSSL libcrypto | 已接通随机数、算法、密钥、显式证书信任及 JWS/JWK | 已实现，25 项及 5 项 consumer 通过；保持内存库 |
 | `scoop.charset` | platform、Rust 文本后端 | 已接通 portable 编码 / Unicode 后端和流能力；测试包含 URL 组合 | 已实现，21 项设备测试通过 |
-| `scoop.url` | IDNA、uriparser | 已接通同目标静态 uriparser 与公开 consumer | 已实现，22 项设备测试通过 |
+| `scoop.url` | Scoop URI／IRI、IDNA | 使用普通 Scoop 结构解析、IP 校验、相对引用与公开 consumer | 原实现 22 项设备测试通过；本次迁移需配套重建后重测设备 |
 | `scoop.asyncio` | platform、concurrent、OS 事件后端 | 已接入 epoll / eventfd / timerfd；文件、目录和 DNS 复用 blocking pool | 本批已实现，验证及限制见 asyncio 记录 |
 | `scoop.compression` | platform、**asyncio**；zstd / zlib-ng / Brotli | 已构建独立 OHOS 依赖，同步与异步接口在同一 Cone 验收 | 已实现；运行范围见基础库接入记录 |
 | `scoop.tls` | crypto、platform、OpenSSL libssl / net_ssl | 已接通内存引擎、显式 Store 和 API 26 System；系统信任支持 DNS，IP 显式选择 Store | 已实现；系统版本范围见 TLS 验证 |
@@ -73,7 +73,7 @@ platform / concurrent、asyncio 后端、cli / json / math / regex 和 log / log
 
 ### 3.1 共享入口
 
-PCRE2、uriparser、OpenSSL、Rust 文本后端和 compression 已提供独立的 HMOS recipe，区分目标 OHOS 和实际构建宿主。[脚本目标目录](../../scripts/target_catalog.py)通过 `HMOS_NATIVE_TARGETS` 显式接入已完成的 recipes；`NATIVE_TARGETS` 的桌面 / UI 集合保持独立，不能只扩大目标清单就声称所有依赖可用。
+PCRE2、OpenSSL 和 compression 已提供独立的 HMOS recipe；文本与 URL 使用普通 Scoop 系统库构建，区分目标 OHOS 和实际构建宿主。[脚本目标目录](../../scripts/target_catalog.py)通过 `HMOS_NATIVE_TARGETS` 显式接入已完成的 recipes；`NATIVE_TARGETS` 的桌面 / UI 集合保持独立，不能只扩大目标清单就声称所有依赖可用。
 
 - [x] 非 UI 依赖构建脚本已区分实际宿主与目标。不要把 target 的 OS 当成 `platform.system()`，也不要把 `Hmos` 伪装成 `LinuxMusl`；需要补的是现有脚本的实际复用，不是新建通用交叉编译框架。
 - [x] 复用各宿主 LLVM 22.1.8 的 Clang / LLD / llvm-ar / llvm-ranlib；显式传 OHOS compiler target、native sysroot、目标头库、PIC 和原生 TLS。CMake / OpenSSL recipes 已采用此配置，Rust 使用独立 OHOS target / PIC；配置测试不能执行 ARM64 目标程序或误用宿主头库。
@@ -90,7 +90,7 @@ PCRE2、uriparser、OpenSSL、Rust 文本后端和 compression 已提供独立�
 | PCRE2 10.49 | [build_pcre2.py](../../scripts/build_pcre2.py) | 已接通 OHOS 交叉编译，**显式 `PCRE2_SUPPORT_JIT=OFF`**；正式资源与普通 HAP 的配置 / 解释器 / 并发行为通过 |
 | OpenSSL 3.5.9 | [build_openssl.py](../../scripts/build_openssl.py) | 已按 ARM64 ELF 配置接入真正的 OHOS compiler / sysroot / archive 工具；crypto、libssl、显式 Store 与独立对端均已验证；System 另由 net_ssl 适配 |
 | Rust 文本后端 0.1.0 | [build_text_backends.py](../../scripts/build_text_backends.py)、[build_rust_text.py](../../scripts/build_rust_text.py) | 已用 `aarch64-unknown-linux-ohos` Rust target、CPU 和 PIC 构建 `no_std + alloc` 后端；静态库和许可证已进入 base，IDNA / charset 的设备及 HAP consumer 通过 |
-| uriparser 1.0.2 | [build_uriparser.py](../../scripts/build_uriparser.py) | 已按静态、8-bit 配置交叉构建，关闭 SDK 未提供的 reallocarray 探测；解析、序列化、错误、Unicode 主机名转换及 consumer 已验证 |
+| URI／IRI | `scoop.url` 普通 Scoop 正文 | 解析、IP 校验、相对引用、序列化与 IDNA 快照；uriparser 的准备脚本、静态库与头文件已退役 |
 | zstd 1.5.7、zlib-ng 2.3.3、Brotli 1.2.0 | [build_compression.py](../../scripts/build_compression.py) | 已准备 OHOS archive 与完整头文件，保持 CPU 基线 / PIC 与预共享字典；关闭 Scoop 未公开的 Zstd 训练器，同步和异步组合随 Cone / HAP 验收 |
 | public suffix 数据 | HTTP Cone 的 vendored 输入 | 随库原生输入与数据一起编译 / 打包，核对条件与许可证；不另建宿主服务或目标运行时依赖 |
 

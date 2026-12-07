@@ -1,16 +1,27 @@
 package scoop.text
 
 // Only the exact decimal-to-binary conversion uses these unsigned base-2^32 limbs.
-internal class DecimalMagnitude internal constructor() {
+internal class DecimalMagnitude internal constructor(value: ULong = 0uL) {
     private val words: ArrayList<UInt> = ArrayList<UInt>()
 
-    internal val bitLength: Long get() {
-        if (words.size == 0L) return 0L
-        var top = words[words.size - 1L]
-        var bits = (words.size - 1L) * 32L
-        while (top != 0u) { top = top shr 1L; bits += 1L }
-        return bits
+    init {
+        if (value != 0uL) {
+            words.add(value.toUInt())
+            if (value shr 32L != 0uL) words.add((value shr 32L).toUInt())
+        }
     }
+
+    internal val bitLength: Long
+        get() {
+            if (words.size == 0L) return 0L
+            var top = words[words.size - 1L]
+            var bits = (words.size - 1L) * 32L
+            while (top != 0u) {
+                top = top shr 1L;
+                bits += 1L
+            }
+            return bits
+        }
 
     // The caller only accumulates base-ten digits or multiplies by ten.
     internal fun multiplyAdd(multiplier: UInt, digit: UInt) {
@@ -29,7 +40,10 @@ internal class DecimalMagnitude internal constructor() {
         val result = DecimalMagnitude()
         if (words.size == 0L) return result
         var index = 0L
-        while (index < bits / 32L) { result.words.add(0u); index += 1L }
+        while (index < bits / 32L) {
+            result.words.add(0u);
+            index += 1L
+        }
         var carry = 0uL
         index = 0L
         while (index < words.size) {
@@ -42,8 +56,10 @@ internal class DecimalMagnitude internal constructor() {
         return result
     }
 
-    private fun word(index: Long): UInt =
-        if (index < 0L || index >= words.size) 0u else words[index]
+    private fun word(index: Long): UInt = if (index < 0L || index >= words.size)
+        0u
+    else
+        words[index]
 
     private fun shiftedWord(index: Long, bits: Long): UInt {
         val position = index - bits / 32L
@@ -76,6 +92,7 @@ internal class DecimalMagnitude internal constructor() {
             borrow = if (left < right) 1uL else 0uL
             index += 1L
         }
-        while (words.size > 0L && words[words.size - 1L] == 0u) words.removeAt(words.size - 1L)
+        while (words.size > 0L && words[words.size - 1L] == 0u)
+            words.removeAt(words.size - 1L)
     }
 }

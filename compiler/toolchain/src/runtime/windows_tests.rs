@@ -56,33 +56,6 @@ fn windows_vm_keeps_alignment_reservations_and_reusable_pages() {
 }
 
 #[test]
-fn windows_numeric_parsing_rounds_directly_and_restores_native_locales() {
-    run_windows_runtime_test(
-        "tests/windows_numeric_test.c",
-        &[],
-        &[
-            "src/floating_parse.c",
-            "src/platform/primitives/windows.c",
-            "src/platform/numeric/windows.c",
-            "src/platform/abi/x86_64_tagged_floating.c",
-            "src/platform/arch/x86_64_float_environment.c",
-            "../sysroot/vendor/gdtoa/strtodg.c",
-            "../sysroot/vendor/gdtoa/strtof.c",
-            "../sysroot/vendor/gdtoa/strtodnrp.c",
-            "../sysroot/vendor/gdtoa/misc.c",
-            "../sysroot/vendor/gdtoa/dmisc.c",
-            "../sysroot/vendor/gdtoa/smisc.c",
-            "../sysroot/vendor/gdtoa/gmisc.c",
-            "../sysroot/vendor/gdtoa/sum.c",
-            "../sysroot/vendor/gdtoa/ulp.c",
-            "../sysroot/vendor/gdtoa/gethex.c",
-            "../sysroot/vendor/gdtoa/hexnan.c",
-            "../sysroot/vendor/gdtoa/hd_init.c",
-        ],
-    );
-}
-
-#[test]
 fn windows_seh_frames_relocate_real_roots_through_entry_anchors() {
     run_windows_runtime_test_with_optimizations(
         "tests/windows_frames_test.c",

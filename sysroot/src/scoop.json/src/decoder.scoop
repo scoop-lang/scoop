@@ -1,18 +1,28 @@
 package scoop.json
 
-internal class JsonDecoder(internal val value: JsonNode, public override val path: String)
-    : Decoder, SingleValueDecodingContainer {
+import scoop.text.toFloatOrNone
+import scoop.text.toDoubleOrNone
+
+internal class JsonDecoder(internal val value: JsonNode, public override val path: String) :
+    Decoder,
+    SingleValueDecodingContainer {
     public override fun keyed(): KeyedDecodingContainer {
         return when (value) {
             case JsonNode.Record(val members) -> JsonKeyedDecoder(this, members)
-            else -> { throw DecodingException(path, "expected an object") }
+
+            else -> {
+                throw DecodingException(path, "expected an object")
+            }
         }
     }
 
     public override fun unkeyed(): UnkeyedDecodingContainer {
         return when (value) {
             case JsonNode.Sequence(val elements) -> JsonUnkeyedDecoder(this, elements)
-            else -> { throw DecodingException(path, "expected an array") }
+
+            else -> {
+                throw DecodingException(path, "expected an array")
+            }
         }
     }
 
@@ -28,28 +38,42 @@ internal class JsonDecoder(internal val value: JsonNode, public override val pat
     public override fun readBoolean(): Boolean {
         return when (value) {
             case JsonNode.BooleanValue(val result) -> result
-            else -> { throw DecodingException(path, "expected a Boolean") }
+
+            else -> {
+                throw DecodingException(path, "expected a Boolean")
+            }
         }
     }
 
     public override fun readString(): String {
         return when (value) {
             case JsonNode.Text(val result) -> result
-            else -> { throw DecodingException(path, "expected a String") }
+
+            else -> {
+                throw DecodingException(path, "expected a String")
+            }
         }
     }
 
     public override fun readNull() {
         when (value) {
-            case JsonNode.Null -> { return }
-            else -> { throw DecodingException(path, "expected null") }
+            case JsonNode.Null -> {
+                return
+            }
+
+            else -> {
+                throw DecodingException(path, "expected null")
+            }
         }
     }
 
     private fun number(expected: String): String {
         return when (value) {
             case JsonNode.Number(val text) -> text
-            else -> { throw DecodingException(path, expected) }
+
+            else -> {
+                throw DecodingException(path, expected)
+            }
         }
     }
 
@@ -71,21 +95,29 @@ internal class JsonDecoder(internal val value: JsonNode, public override val pat
 
     public override fun readULong(): ULong {
         val text = number("expected an integer")
-        if (text.getCharAt(0L) == '-') { throw DecodingException(path, "expected an unsigned integer") }
+        if (text.getCharAt(0L) == '-') {
+            throw DecodingException(path, "expected an unsigned integer")
+        }
         return integerMagnitude(text, false, path)
     }
 
     public override fun readFloat(): Float {
-        return when (parseFloat(number("expected a number"))) {
+        return when (number("expected a number").toFloatOrNone()) {
             case Some(val result) -> result
-            case None -> { throw DecodingException(path, "Float is out of range") }
+
+            case None -> {
+                throw DecodingException(path, "Float is out of range")
+            }
         }
     }
 
     public override fun readDouble(): Double {
-        return when (parseDouble(number("expected a number"))) {
+        return when (number("expected a number").toDoubleOrNone()) {
             case Some(val result) -> result
-            case None -> { throw DecodingException(path, "Double is out of range") }
+
+            case None -> {
+                throw DecodingException(path, "Double is out of range")
+            }
         }
     }
 }

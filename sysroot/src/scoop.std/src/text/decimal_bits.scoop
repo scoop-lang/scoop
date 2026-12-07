@@ -1,0 +1,29 @@
+package scoop.text
+
+internal fun decimalSign(bits: ULong, negative: Boolean, precision: Long): ULong = if (negative)
+    bits or (1uL shl (if (precision == 53L) 63L else 31L))
+else
+    bits
+
+// Both exact division and the cached-power interval produce an integer times a power of two.
+internal fun decimalBits(
+    significand: ULong,
+    exponent: Long,
+    precision: Long,
+    minExponent: Long
+): ULong {
+    if (significand == 0uL) return 0uL
+    var value = significand
+    var scale = exponent
+    if (value == (1uL shl precision)) {
+        value = value shr 1L;
+        scale += 1L
+    }
+    val fractionBits = precision - 1L
+    if (scale == minExponent && value < (1uL shl fractionBits)) return value
+    val bias = if (precision == 53L) 1023L else 127L
+    val encodedExponent = scale + fractionBits + bias
+    if (encodedExponent >= bias * 2L + 1L) return ((bias * 2L + 1L).toULong() shl fractionBits)
+    return (encodedExponent.toULong() shl fractionBits) or
+        (value and ((1uL shl fractionBits) - 1uL))
+}

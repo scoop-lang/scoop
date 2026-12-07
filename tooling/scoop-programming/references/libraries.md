@@ -89,7 +89,7 @@
 | HTTP 请求、服务端、路由及流式交互 | `scoop.http.client`、`scoop.http.server`；`http/get`、`http/existing-connection` 及各库 README |
 | HTTP 协议与异步传输适配 | `scoop.http`、`scoop.http.asyncio`；仅在需要协议层时使用 |
 | 命令行参数与测试 | `scoop.cli`、`scoop.test`；`cli/options`、`test/assertions` |
-| 正则、URL、IDNA、字符集与压缩 | `scoop.regex`、`scoop.url`、`scoop.idna`、`scoop.charset`、`scoop.compression` 的 README／示例 |
+| 正则、URL、IDNA、字符集与压缩 | `scoop.regex`、`scoop.url`、`scoop.idna`、`scoop.charset`、`scoop.compression` 的 README／示例；URL 结构与相对解析使用普通 Scoop，格式错误为 `UrlParseException`，`backendVersion` 说明 RFC 基线 |
 | 无窗口 Unicode 文本处理 | `scoop.charset.wordBoundaries`／`graphemeBoundaries` 返回标量边界，前者包含空白与标点片段；`unicodeCasefold` 用于完整大小写折叠，`unicodeTextWidth` 测量终端列宽。分词无需创建 Paragraph 或 TextLayout，见 charset 的 README／Unicode 示例 |
 | 密码与 TLS | `scoop.crypto`、`scoop.tls`、`scoop.tls.asyncio` 的示例与 API 文档 |
 | 数学、大整数和十进制数 | `scoop.math` 的 README／示例 |
@@ -126,6 +126,8 @@ macOS 由 NSVisualEffectView 合成，Windows 按真实 HWND 查询 DWM Desktop 
 ## 游戏音效与音乐
 
 在 macOS、Linux GNU 或 Windows 上显式依赖 `"scoop:scoop.audio" = "0.1.0"` 并导入 `scoop.audio.*`。用 `AudioOutput.open().use { output -> … }` 管理整场播放，关卡开始时通过 `output.loadWav(bytes)` 预载素材。每次游戏事件调用一次 `clip.play(volume = 0.15)`，连续触发同一素材会重叠。持续音频用 `output.openStream(capacityFrames = 4096)`。生产者分块提交 48 kHz、双声道交错的 Float 样本，`write` 等有空位并返回实际接受的帧数，`tryWrite` 满时返回 0。每次推进帧偏移量，保留未写的余部。无缝换曲可立即接写下一曲，`consumedFrames` 给出消费进度。需要等尾帧时用 `drain()`，再写仍用同一流。生产者可运行在独立线程，关闭操作回到输出的创建线程。查看 `scoop example audio/battle-city`。[音频播放库规范](../../../docs/specs/SCOOP-AUDIO-SPEC.md)
+
+浮点文本使用 `scoop.text.toFloatOrNone`／`toDoubleOrNone`，直接按目标精度最近偶数舍入，允许 subnormal 和带符号零。JSON 与 CLI 复用该实现并保留各自语法限制；普通应用不绑定内部 runtime 解析符号。
 
 ## JSON 与 DTO
 

@@ -12,17 +12,3 @@ kind = "library"
 "scoop:scoop.json" = "0.1.0"
 "scoop:scoop.platform" = "0.1.0"
 "scoop:scoop.test" = "0.1.0"
-[native]
-include = [
-    {sysroot = "include"},
-]
-c_flags = ["-Wextra", "-Werror", "-DURI_STATIC_BUILD", "-DURI_NO_UNICODE"]
-[[native.libraries]]
-name = "uriparser"
-kind = "static"
-[[native.sources]]
-path = "native/parse.c"
-[[native.sources]]
-path = "native/components.c"
-[[native.sources]]
-path = "native/serialize.c"

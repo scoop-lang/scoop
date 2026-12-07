@@ -38,8 +38,8 @@ VSIX 每次发行构建一次，供所有宿主安装。每个 target 可以独�
 
 | 源码归档 | 内容 | 哪些选择引用它 |
 | --- | --- | --- |
-| `vendor-base-common` | OpenSSL、HTTP 标准表许可、publicsuffix、PCRE2、uriparser、压缩后端、Rust 文本依赖、Ryu 及 num-bigint 的移植归属说明 | 各目标的基础库 |
-| `vendor-backtrace`、`vendor-uring`、`vendor-gdtoa` | 分别保存 libbacktrace、liburing、Windows 十进制解析源码 | 使用 libbacktrace 的 runtime、使用 liburing 的 Linux asyncio、三个 Windows 目标分别选取 |
+| `vendor-base-common` | OpenSSL、HTTP 标准表许可、publicsuffix、PCRE2、uriparser 参考源码及许可、压缩后端、Rust 文本依赖、Ryu 及 num-bigint 的移植归属说明 | 各目标的基础库 |
+| `vendor-backtrace`、`vendor-uring` | 分别保存 libbacktrace、liburing | 使用 libbacktrace 的 runtime、使用 liburing 的 Linux asyncio 分别选取；Windows 浮点解析使用 std 的 Scoop 实现 |
 | `vendor-llvm` | 固定 LLVM 原归档和 Scoop 维护的 LLVM、LLDB、unwind 补丁 | 宿主工具源码，以及从该源码编译 unwind／compiler-rt 的基础库目标 |
 | `vendor-gui-common` | Skia 及各 GUI 目标共用的上游归档、配套说明和构建补丁 | 提供 GUI 的目标，包括两个 iOS 目标 |
 | `vendor-gui-windows`、`vendor-gui-hmos` | Windows Skia 配方额外使用的 D3D12MemoryAllocator、SPIRV-Cross、zlib，以及鸿蒙配方额外使用的 FreeType，分别随附许可 | Windows GUI 或鸿蒙 GUI |

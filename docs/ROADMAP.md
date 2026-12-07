@@ -15,6 +15,7 @@ Scoop 尚未发布首个版本。语言、库和工具随主线一起演进。�
 - 图集支持从精灵表裁图、兼容目标打包和有序精灵批绘。自绘帧与 GIF 共用帧序列，每个视图独立计时。同一 UI 宿主可跨窗口共用控件端态、静态图标和透明度棋盘。[图集设计与实测](graphics/atlas/DESIGN.md)
 - macOS、Linux GNU 和 Windows 的 `scoop.audio` 可预载 WAV 音效并混入带背压的 PCM 流。双人坦克示例分块合成背景音乐，由程序按消费进度重播或换曲。[播放库规范](specs/SCOOP-AUDIO-SPEC.md) · [可运行示例](../sysroot/src/scoop.audio/README.md)
 - HTTP/1、HTTP/2 的解析、帧、HPACK、流控和消息状态已迁入普通 Scoop，帧与窗口使用值类型，增量输入及输出复用 unmanaged byte buffer。旧 C 协议后端和生产依赖已退出；独立对端、完整协议／连接／客户端／服务端测试及性能对照见[迁移设计](http-backend/DESIGN.md)与[性能报告](http-backend/REPORT.md)。
+- JSON／CLI 的精确浮点解析复用 std 的普通 Scoop 正文，缓存十进制幂的整数上下界覆盖常见输入，边界与长输入使用精确整数舍入。URL 的 URI／IRI 结构、IP 地址与相对引用解析也已迁入 Scoop；gdtoa、平台 numeric locale、浮点返回适配和 uriparser 生产依赖退役，Ryu 字符串化保留。runtime ABI contract 为 37，metadata ABI 保持 12。[数值解析](specs/SCOOP-STDLIB-SPEC.md#42-数值与布尔解析) · [URL 规范](specs/SCOOP-URL-SPEC.md)
 
 ## 后续工作
 

@@ -38,12 +38,14 @@ class SourceComponentTests(unittest.TestCase):
                 Path("sysroot"),
                 target,
                 "lib-base",
-                ["scoop.text.backend", "scoop.idna", "scoop.http"],
+                ["scoop.text.backend", "scoop.idna", "scoop.http", "scoop.url"],
             )
             names = {str(relative) for _, relative in files}
             self.assertIn(f"lib/{target}/scoop.text.backend.slib", names)
             self.assertIn(f"lib/{target}/scoop.idna.slib", names)
             self.assertIn(f"lib/{target}/scoop.http.slib", names)
+            self.assertIn(f"lib/{target}/scoop.url.slib", names)
+            self.assertFalse(any("uriparser" in name for name in names))
             self.assertFalse(any("scoop_text_backend" in name for name in names))
             self.assertFalse(any("nghttp2" in name or "llhttp" in name for name in names))
 
