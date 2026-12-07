@@ -3853,6 +3853,26 @@ public fun gcAdjustPressure(delta: Long)
 
 `gcAdjustPressure` 是直接 C leaf 绑定，调用须处于显式 Unsafe 上下文。delta 为可加减的整数压力贡献，零无变化；不携带 owner 或 pointer，不返回收集建议、配额或错误。此入口始终不分配 managed 对象、不抛异常、不执行 safepoint／收集、不等待 mutator、不访问 managed 引用、TLS、root、handle、pin 或线程状态；允许未 attach 的线程、多线程和 release hook 调用。GC 可以完全忽略提示，首版为无状态 no-op；若以后采用提示，只能在既有合法收集决策位置使用，不能改变入口的 leaf 合同。它不建立资源总账、所有权或一般预算。release 中的调用遵守 9.1.6 的直接 C extern 规则，不放宽普通 NoGC helper 的推导条件。
 
+#### 14.1.1 程序调节 nursery
+
+core 根 package 提供两个可在普通 managed 代码中调用的进程级函数。
+
+```scoop
+public fun gcSetNurseryRange(minMiB: Long, maxMiB: Long)
+public fun gcNurseryState(): GcNurseryState
+
+@CLayout
+public struct GcNurseryState(
+    val minMiB: Long, val maxMiB: Long,
+    val targetBytes: ULong, val effectiveFloorBytes: ULong,
+    val nurseryAllocatedBytes: ULong, val minorCollections: ULong, val minorPauseNanos: ULong
+)
+```
+
+范围以整 MiB 表示，须满足 `1 ≤ minMiB ≤ maxMiB`，且换算后的字节数须能由目标 `size_t` 表示。无效请求抛出 `IllegalArgumentException` 并保留原范围。启动范围为 1 MiB 到运行时规范 3.1 的环境上限。一次有效调用整体替换两个边界，允许提高或降低启动上限。两者相等时普通 nursery 采用固定目标。设置本身不请求 GC。
+
+快照的前两项是最近设置的范围。`targetBytes` 是分配新块时使用的普通目标，`effectiveFloorBytes` 是最近 full 的容量基准在应用范围内的有效下限。提高下限或降低上限使目标进入新区间，单独降低下限则允许目标在后续收集中逐步缩小。进行中的增量周期保留本周期的目标和有效下限直到收尾，因此其间可以看到新范围与旧目标。后面三项分别是进程累计的 nursery 分配字节、已完成的 minor 次数和 minor 停顿纳秒数。两次快照的差值可用于度量应用的一段工作。并发与诊断模式的细节见运行时规范 3.1、3.9。
+
 ### 14.2 调用约定
 
 Scoop ABI extern 调用是同步借用边界：
