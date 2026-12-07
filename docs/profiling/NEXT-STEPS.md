@@ -2,6 +2,8 @@
 
 2026-12-08 合入主线 `2bacd89354` 时，两个标量负载都未显示加速，留出的 Boolean hash 回退了 18.13%。这份调研记录了当时选定四项改进的原因。实现分支已完成四项改动，下面的原型数据保留作对照。[原型基线](VALIDATION.md#2026-12-08-主线同步与标量复测) · [四项设计与验收条件](DESIGN.md#115-下一阶段验收) · [改动后的实测](VALIDATION.md#2026-12-08-反馈构建的循环分块与调用上下文)
 
+与成熟 PGO 对照后选定的后续五项工作，按依赖另列在主设计中。[后续实施顺序与验收标准](DESIGN.md#116-五项缺口的实施顺序与验收)
+
 ## 调研时的原型
 
 `scoop pgo instrument` 用 release 优化和默认行表生成训练程序。Scoop 在 MIR 标记正文入口、基本块、调用点和条件分支两条边。内联后的物理计数器通过映射关联到逻辑位置。compiler-rt 写出 `.profraw`，`llvm-profdata merge` 生成 indexed profile。`scoop pgo optimize` 用配套 Release/full 系统库构建无探针程序。默认内联先完成，反馈只在追加阶段竞争剩余的代码增长空间。调用点热度和字符串优化可消费反馈。`--profile-use-required` 检查源码构建是否有优化实际消费反馈，速度需要另行测量。[编译器合同](../specs/SCOOP-IMPL-SPEC.md) · [原型设计](DESIGN.md)
