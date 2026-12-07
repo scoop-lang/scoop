@@ -193,6 +193,15 @@ pub(super) fn apply(
                 origin.inline_at(profile_site.as_ref(), profile_copy);
             }
         }
+        if let mir::Terminator::Switch {
+            profile: Some(edges),
+            ..
+        } = &mut block.terminator
+        {
+            for origin in std::iter::once(&mut edges.otherwise).chain(edges.cases.values_mut()) {
+                origin.inline_at(profile_site.as_ref(), profile_copy);
+            }
+        }
         block.terminator_origin = debug_records.inlined(&block.terminator_origin, &inline_site);
         mir::visit_block_exprs_mut(&mut block, &mut |expression| {
             expression.debug_origin = debug_records.inlined(&expression.debug_origin, &inline_site);
@@ -257,9 +266,13 @@ pub(super) fn apply(
             },
             mir::Terminator::Switch {
                 value,
+                profile,
+                weights,
                 cases,
                 otherwise,
             } => mir::Terminator::Switch {
+                profile: profile.clone(),
+                weights: weights.clone(),
                 value,
                 cases: cases
                     .into_iter()

@@ -502,21 +502,12 @@ pub(super) fn emit_function<'ctx>(
                         blocks[arena_index(*else_block)],
                     )
                     .map_err(|e| CodegenError::backend(format!("cbr @{}: {e}", block.name), e))?;
-                if let Some([hit, miss]) = weights {
-                    let i32_ty = context.i32_type();
-                    let metadata = context.metadata_node(&[
-                        context.metadata_string("branch_weights").into(),
-                        i32_ty.const_int(u64::from(*hit), false).into(),
-                        i32_ty.const_int(u64::from(*miss), false).into(),
-                    ]);
-                    branch
-                        .set_metadata(metadata, context.get_kind_id("prof"))
-                        .map_err(|e| {
-                            CodegenError::backend(format!("cbr weights @{}: {e}", block.name), e)
-                        })?;
+                if let Some(weights) = weights {
+                    set_branch_weights(context, branch, weights.iter().copied(), &block.name)?;
                 }
             }
             Terminator::Switch {
+                weights,
                 value,
                 cases,
                 otherwise,
@@ -538,15 +529,21 @@ pub(super) fn emit_function<'ctx>(
                 }
                 let value = emitter.value(*value)?.into_int_value();
                 let int_type = value.get_type();
-                let cases: Vec<_> = cases
+                let operands: Vec<_> = cases
                     .iter()
                     .map(|(bits, id)| (int_type.const_int(*bits, false), blocks[arena_index(*id)]))
                     .collect();
-                builder
-                    .build_switch(value, blocks[arena_index(*otherwise)], &cases)
+                let branch = builder
+                    .build_switch(value, blocks[arena_index(*otherwise)], &operands)
                     .map_err(|e| {
                         CodegenError::backend(format!("switch @{}: {e}", block.name), e)
                     })?;
+                if let Some(ordered) = weights
+                    .as_ref()
+                    .and_then(|w| w.ordered(cases.iter().map(|(bits, _)| *bits)))
+                {
+                    set_branch_weights(context, branch, ordered.into_iter().copied(), &block.name)?;
+                }
             }
             Terminator::Return { value } => {
                 let logical_result_ty = function.signature.result().logical_storage_type();
@@ -635,4 +632,20 @@ pub(super) fn emit_function<'ctx>(
     }
     builder.unset_current_debug_location();
     emitter.runtime_scans.finish()
+}
+
+fn set_branch_weights<'ctx>(
+    context: &'ctx Context,
+    instruction: inkwell::values::InstructionValue<'ctx>,
+    weights: impl Iterator<Item = u32>,
+    name: &str,
+) -> Result<(), CodegenError> {
+    let int = context.i32_type();
+    let mut items = vec![context.metadata_string("branch_weights").into()];
+    items.extend(weights.map(|weight| {
+        inkwell::values::BasicMetadataValueEnum::from(int.const_int(u64::from(weight), false))
+    }));
+    instruction
+        .set_metadata(context.metadata_node(&items), context.get_kind_id("prof"))
+        .map_err(|e| CodegenError::backend(format!("branch weights @{name}: {e}"), e))
 }

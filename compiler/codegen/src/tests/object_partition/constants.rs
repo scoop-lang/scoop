@@ -51,6 +51,7 @@ pub(super) fn lookup_module(exhaustive: bool) -> Module {
         name: "switch".into(),
         instructions: Vec::new().into(),
         terminator: Terminator::Switch {
+            weights: None,
             value: Value::Param(0),
             cases,
             otherwise,

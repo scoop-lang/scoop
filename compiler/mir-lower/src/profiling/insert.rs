@@ -56,13 +56,30 @@ pub(super) fn positions(
                 }
             }
         }
-        if let mir::Terminator::Branch { profile, .. } = &mut block.terminator {
-            profile.get_or_insert_with(|| {
-                Box::new([
-                    marker(PositionKind::ThenEdge),
-                    marker(PositionKind::ElseEdge),
-                ])
-            });
+        match &mut block.terminator {
+            mir::Terminator::Branch { profile, .. } => {
+                profile.get_or_insert_with(|| {
+                    Box::new([
+                        marker(PositionKind::ThenEdge),
+                        marker(PositionKind::ElseEdge),
+                    ])
+                });
+            }
+            mir::Terminator::Switch { profile, cases, .. } => {
+                profile.get_or_insert_with(|| {
+                    let otherwise = marker(PositionKind::SwitchDefault);
+                    let values: std::collections::BTreeSet<_> =
+                        cases.iter().map(|(bits, _)| *bits).collect();
+                    Box::new(scoop_profile::SwitchEdges {
+                        otherwise,
+                        cases: values
+                            .into_iter()
+                            .map(|bits| (bits, marker(PositionKind::SwitchCase(bits))))
+                            .collect(),
+                    })
+                });
+            }
+            _ => {}
         }
     }
     positions
@@ -73,6 +90,7 @@ pub(super) fn positions(
 pub(super) fn materialize(function: &mut mir::Function) {
     let body = &mut function.body;
     let mut branches = Vec::new();
+    let mut switches = Vec::new();
     for (id, block) in body.blocks.iter_mut() {
         let mut origin = block
             .profile
@@ -109,6 +127,15 @@ pub(super) fn materialize(function: &mut mir::Function) {
         {
             branches.push((id, (**edges).clone(), *then_block, *else_block));
         }
+        if let mir::Terminator::Switch {
+            profile: Some(origins),
+            cases,
+            otherwise,
+            ..
+        } = &block.terminator
+        {
+            switches.push((id, origins.clone(), cases.clone(), *otherwise));
+        }
     }
     for (id, [taken, other], then_block, else_block) in branches {
         let targets = (edge(body, taken, then_block), edge(body, other, else_block));
@@ -121,6 +148,21 @@ pub(super) fn materialize(function: &mut mir::Function) {
             unreachable!()
         };
         (*then_block, *else_block) = targets;
+    }
+    for (id, origins, cases, otherwise) in switches {
+        let default = edge(body, origins.otherwise, otherwise);
+        let targets = cases
+            .into_iter()
+            .map(|(bits, target)| (bits, edge(body, origins.cases[&bits].clone(), target)))
+            .collect();
+        let mir::Terminator::Switch {
+            cases, otherwise, ..
+        } = &mut body.blocks[id].terminator
+        else {
+            unreachable!()
+        };
+        *cases = targets;
+        *otherwise = default;
     }
     if let Some(entry) = body.profile_entry.take() {
         body.entry = edge(body, entry, body.entry);

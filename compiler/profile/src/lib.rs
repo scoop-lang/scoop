@@ -21,7 +21,7 @@ pub use feedback::{Count, Feedback, Frequency, MissingCount};
 pub use layout::{HotCall, function_order};
 pub use mapping::{
     BodyKey, BodyLayout, Counter, IndexedRecord, InlineOrigin, Location, Position, PositionKind,
-    ProfileIndex, ProfileMap, Record, SCHEMA,
+    ProfileIndex, ProfileMap, Record, SCHEMA, SwitchEdges,
 };
 pub use physical::{BlockObservation, CounterSource, Observation, Relation};
 pub use receivers::{

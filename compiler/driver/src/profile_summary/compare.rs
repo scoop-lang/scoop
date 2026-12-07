@@ -19,6 +19,8 @@ enum Outcome {
     Entry,
     Then,
     Else,
+    Default,
+    Case(u64),
     Receiver(u64),
 }
 
@@ -28,6 +30,8 @@ impl Outcome {
             Self::Entry => json!("entry"),
             Self::Then => json!("then"),
             Self::Else => json!("else"),
+            Self::Default => json!("default"),
+            Self::Case(bits) => json!({"case":bits}),
             Self::Receiver(ty) => json!({"type": ty}),
         }
     }
@@ -74,6 +78,7 @@ impl<'a> Distribution<'a> {
             let mut paths = scopes.remove(&layout.key).unwrap_or_default();
             paths.insert(Vec::new());
             for path in paths {
+                let mut switch_default = None;
                 for (index, position) in layout.positions.iter().enumerate() {
                     let (group, outcome, first) = match position.kind {
                         PositionKind::Entry => (&mut result.entries, Outcome::Entry, index),
@@ -88,6 +93,15 @@ impl<'a> Distribution<'a> {
                                 .unwrap_or(index);
                             (&mut result.branches, Outcome::Else, first)
                         }
+                        PositionKind::SwitchDefault => {
+                            switch_default = Some(index);
+                            (&mut result.branches, Outcome::Default, index)
+                        }
+                        PositionKind::SwitchCase(bits) => (
+                            &mut result.branches,
+                            Outcome::Case(bits),
+                            switch_default.unwrap_or(index),
+                        ),
                         _ => continue,
                     };
                     let mut point = Counter {

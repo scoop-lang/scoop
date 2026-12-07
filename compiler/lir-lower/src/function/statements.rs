@@ -259,13 +259,16 @@ impl<'a> FunctionLowerer<'a> {
                 });
             }
             mir::Terminator::Switch {
+                weights,
                 value,
                 cases,
                 otherwise,
+                ..
             } => {
                 let value = self.lower_expr(value)?;
                 self.seal(lir::Terminator::Switch {
                     value,
+                    weights: weights.clone(),
                     cases: cases
                         .iter()
                         .map(|(bits, id)| (*bits, self.block_map[id]))

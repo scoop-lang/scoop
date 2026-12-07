@@ -316,6 +316,7 @@ impl Writer<'_> {
                 value,
                 cases,
                 otherwise,
+                ..
             } => {
                 self.tag("switch");
                 self.expr(value);

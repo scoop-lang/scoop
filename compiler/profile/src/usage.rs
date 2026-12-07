@@ -12,6 +12,7 @@ pub enum FeedbackConsumer {
     StringFusion,
     BranchWeights,
     Receiver,
+    SwitchWeights,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
@@ -72,6 +73,7 @@ impl WireEncode for UseSummary {
                 FeedbackConsumer::StringFusion => 2,
                 FeedbackConsumer::BranchWeights => 3,
                 FeedbackConsumer::Receiver => 4,
+                FeedbackConsumer::SwitchWeights => 5,
             })?;
             e.unsigned(*count as u64)?;
         }
@@ -107,6 +109,7 @@ impl WireDecode for UseSummary {
                 2 => FeedbackConsumer::StringFusion,
                 3 => FeedbackConsumer::BranchWeights,
                 4 => FeedbackConsumer::Receiver,
+                5 => FeedbackConsumer::SwitchWeights,
                 _ => return Err(invalid(d)),
             };
             if value.consumers.insert(kind, count(d)?).is_some() {

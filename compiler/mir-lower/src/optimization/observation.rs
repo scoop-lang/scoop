@@ -35,6 +35,10 @@ impl<'a> Observer<'a> {
         report.converged = converged;
     }
 
+    pub fn switch(&self, switch: mir::optimization_report::SwitchFeedback) {
+        self.report.borrow_mut().switches.push(switch);
+    }
+
     pub fn branch(&self, branch: mir::optimization_report::BranchFeedback) {
         self.report.borrow_mut().branches.push(branch);
     }

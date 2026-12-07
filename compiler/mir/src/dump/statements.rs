@@ -153,12 +153,21 @@ pub(super) fn dump_terminator(
             value,
             cases,
             otherwise,
+            weights,
+            ..
         } => {
             out.push_str(&format!("{pad}switch"));
             for (bits, target) in cases {
                 out.push_str(&format!(" {bits}:bb{}", block_number(*target)));
             }
-            out.push_str(&format!(" else bb{}\n", block_number(*otherwise)));
+            out.push_str(&format!(" else bb{}", block_number(*otherwise)));
+            if let Some(ordered) = weights
+                .as_ref()
+                .and_then(|w| w.ordered(cases.iter().map(|(bits, _)| *bits)))
+            {
+                out.push_str(&format!(" weights={ordered:?}"));
+            }
+            out.push('\n');
             dump_expr(module, locals, value, indent + 1, out);
         }
         Terminator::Return { value } => {

@@ -10,6 +10,17 @@ pub struct OptimizationReport {
     pub converged: bool,
     pub events: Vec<OptimizationEvent>,
     pub branches: Vec<BranchFeedback>,
+    pub switches: Vec<SwitchFeedback>,
+}
+
+#[derive(Debug)]
+pub struct SwitchFeedback {
+    pub function: String,
+    pub block: BlockId,
+    /// Default first, followed by the switch's current case order.
+    pub edges: Vec<(Option<u64>, scoop_profile::Counter, scoop_profile::Count)>,
+    pub weights: Option<Vec<u32>>,
+    pub ambiguous: bool,
 }
 
 #[derive(Debug)]

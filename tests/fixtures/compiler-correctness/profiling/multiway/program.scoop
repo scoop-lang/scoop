@@ -1,0 +1,23 @@
+fun weight(n: Int, depth: Int): Int {
+    if (depth > 0) return weight(n, depth - 1) + 1
+    return when (n) {
+        case 8 -> 7
+        case 3 -> 11
+        case 29 -> 13
+        else -> 17
+    }
+}
+
+fun main(args: Array<String>) {
+    val reverse = args.size > 1L
+    var i = 0
+    var total = 0
+    while (i < 100) {
+        val n = if (i < 90) { if (reverse) 3 else 8 } else {
+            if (i < 97) { if (reverse) 8 else 3 } else 70
+        }
+        total += weight(n, 8) - 8
+        i += 1
+    }
+    println(total)
+}

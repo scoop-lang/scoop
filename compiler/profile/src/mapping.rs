@@ -20,6 +20,8 @@ pub enum PositionKind {
     Call,
     ThenEdge,
     ElseEdge,
+    SwitchDefault,
+    SwitchCase(u64),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -181,6 +183,40 @@ fn hash_location(hash: &mut scoop_wire::CanonicalHashStream, location: Location)
     hash.update_raw(location.body.body.as_array());
     hash.update_raw(location.body.fingerprint.as_array());
     hash.update_raw(&location.position.to_le_bytes());
+}
+
+/// Measured edges stay associated with their case value across CFG rewrites.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SwitchEdges<T> {
+    pub otherwise: T,
+    pub cases: std::collections::BTreeMap<u64, T>,
+}
+
+impl<T> SwitchEdges<T> {
+    pub fn ordered(&self, cases: impl ExactSizeIterator<Item = u64>) -> Option<Vec<&T>> {
+        if cases.len() != self.cases.len() {
+            return None;
+        }
+        std::iter::once(Some(&self.otherwise))
+            .chain(cases.map(|bits| self.cases.get(&bits)))
+            .collect()
+    }
+}
+
+impl SwitchEdges<u64> {
+    pub fn weights(self) -> Option<SwitchEdges<u32>> {
+        let max = self.cases.values().copied().fold(self.otherwise, u64::max);
+        let divisor = std::num::NonZeroU64::new(max.div_ceil(u64::from(u32::MAX)))?;
+        let scale = |value: u64| value.div_ceil(divisor.get()).max(1) as u32;
+        Some(SwitchEdges {
+            otherwise: scale(self.otherwise),
+            cases: self
+                .cases
+                .into_iter()
+                .map(|(bits, count)| (bits, scale(count)))
+                .collect(),
+        })
+    }
 }
 
 /// The complete logical layouts and the counters that actually survived.

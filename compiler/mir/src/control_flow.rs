@@ -330,6 +330,8 @@ pub enum Terminator {
     /// Compare the integer or logical enum tag against exact-width bit patterns.
     Switch {
         value: Expr,
+        profile: Option<Box<scoop_profile::SwitchEdges<ProfileMarker>>>,
+        weights: Option<Box<scoop_profile::SwitchEdges<u32>>>,
         cases: Vec<(u64, BlockId)>,
         otherwise: BlockId,
     },

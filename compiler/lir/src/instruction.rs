@@ -731,6 +731,7 @@ pub enum Terminator {
     },
     Switch {
         value: Value,
+        weights: Option<Box<scoop_profile::SwitchEdges<u32>>>,
         cases: Vec<(u64, BlockId)>,
         otherwise: BlockId,
     },

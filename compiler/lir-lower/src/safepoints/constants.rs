@@ -78,6 +78,7 @@ pub(super) fn fold_constant_branches(function: &mut lir::Function) {
                     value,
                     cases,
                     otherwise,
+                    ..
                 } => {
                     let bits = match known_value(*value, &constants.values) {
                         Some(KnownValue::Scalar(lir::Value::IntegerConst(i))) => Some(i.raw_bits()),
