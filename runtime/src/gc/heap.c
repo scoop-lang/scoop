@@ -12,6 +12,7 @@ ScoopGcHeapState scoop_gc_heap_state = {
     .lock = SCOOP_PLATFORM_MUTEX_INIT,
     .collection_threshold = GC_INITIAL_THRESHOLD,
     .nursery_capacity = GC_NURSERY_MIN_CAPACITY,
+    .nursery_minimum = GC_NURSERY_MIN_CAPACITY,
     .nursery_limit = GC_NURSERY_DEFAULT_MAX_CAPACITY,
     .nursery_floor = GC_NURSERY_MIN_CAPACITY,
     .old_slots_level = 2,
@@ -97,16 +98,21 @@ void scoop_gc_heap_init(void) {
         errno = 0;
         unsigned long long mib = strtoull(nursery, &end, 10);
         if (nursery[0] < '0' || nursery[0] > '9' || *end != '\0' || errno == ERANGE || mib == 0 ||
-            mib > SIZE_MAX / GC_NURSERY_MIN_CAPACITY) {
+            mib > SIZE_MAX / GC_MIB) {
             heap_fatal("SCOOP_GC_NURSERY_MAX_MIB must be a positive representable MiB count");
         }
-        scoop_gc_heap_state.nursery_limit = (size_t)mib * GC_NURSERY_MIN_CAPACITY;
+        scoop_gc_heap_state.nursery_limit = (size_t)mib * GC_MIB;
     }
 #if SCOOP_ENABLE_GC_STRESS
     const char *stress = getenv("SCOOP_GC_STRESS_MOVE");
     stress_move = stress != NULL && strcmp(stress, "1") == 0;
     const char *minor = getenv("SCOOP_GC_STRESS_MINOR");
     scoop_gc_heap_state.stress_minor = minor != NULL && strcmp(minor, "1") == 0;
+    if (stress_move || scoop_gc_heap_state.stress_minor) {
+        size_t target = stress_move ? 0 : GC_BLOCK_SIZE;
+        scoop_gc_heap_state.nursery_capacity = target;
+        scoop_gc_heap_state.nursery_floor = target;
+    }
 #endif
     const char *full = getenv("SCOOP_GC_FULL_ONLY");
     scoop_gc_heap_state.full_only = full != NULL && strcmp(full, "1") == 0;

@@ -12,6 +12,10 @@ int main(void) {
     void **slots[] = {&roots[0], &roots[1]};
     ScoopNativeRootFrame frame;
     scoop_rt_push_native_roots(&frame, slots, 2);
+    assert(scoop_rt_gc_set_nursery_range(4, 8));
+    ScoopGcNurseryState range = scoop_rt_gc_nursery_state();
+    assert(range.min_mib == 4 && range.max_mib == 8);
+    assert(range.target_bytes == GC_MIB && range.effective_floor_bytes == GC_MIB);
     roots[0] = nursery_node(70);
     nursery_collect(true);
     for (uint64_t index = 0; index < 40000; index++) {

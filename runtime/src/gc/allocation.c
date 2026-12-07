@@ -113,11 +113,6 @@ static RefillResult refill_nursery(ScoopGcMutator *mutator, bool after_full, boo
     }
     lock_heap();
     size_t capacity = scoop_gc_heap_state.nursery_capacity;
-#if SCOOP_ENABLE_GC_STRESS
-    if (scoop_gc_heap_state.stress_minor) {
-        capacity = GC_BLOCK_SIZE;
-    }
-#endif
     size_t limit = capacity;
     if (scoop_gc_heap_state.incremental_active && scoop_gc_heap_state.incremental_minor) {
         size_t extra = (capacity / 8) & ~(GC_BLOCK_SIZE - 1);

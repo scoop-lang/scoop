@@ -1,4 +1,5 @@
 #include "nursery_fixture.h"
+#include "../src/gc/mutator_internal.h"
 
 static void verify_chain(NurseryNode *node, uint64_t count) {
     while (count != 0) {
@@ -22,7 +23,13 @@ int main(void) {
     ScoopNativeRootFrame frame;
     scoop_rt_push_native_roots(&frame, slots, 1);
     ScoopGcMetrics before = nursery_metrics();
-    assert(scoop_gc_heap_state.nursery_capacity == GC_NURSERY_MIN_CAPACITY);
+    ScoopGcNurseryState initial = scoop_rt_gc_nursery_state();
+    assert(initial.min_mib == 1 && initial.target_bytes == GC_MIB);
+#ifdef SCOOP_TEST_NURSERY_LIMIT
+    assert(initial.max_mib == 16);
+#else
+    assert(initial.max_mib == 32);
+#endif
 
     const uint64_t count = 600000;
     for (uint64_t index = 0; index < count; index++) {
@@ -55,6 +62,17 @@ int main(void) {
     verify_chain(root, count * 2);
     assert(scoop_gc_heap_state.nursery_floor > GC_NURSERY_MIN_CAPACITY);
 
+    /* The last full baseline survives temporary range changes. */
+    ScoopGcNurseryState original = scoop_rt_gc_nursery_state();
+    assert(scoop_rt_gc_set_nursery_range(1, 1));
+    ScoopGcNurseryState limited = scoop_rt_gc_nursery_state();
+    assert(limited.target_bytes == GC_MIB && limited.effective_floor_bytes == GC_MIB);
+    assert(scoop_rt_gc_set_nursery_range(original.min_mib, original.max_mib));
+    ScoopGcNurseryState restored = scoop_rt_gc_nursery_state();
+    assert(restored.effective_floor_bytes == original.effective_floor_bytes);
+    assert(restored.target_bytes == restored.effective_floor_bytes);
+    capacity = restored.target_bytes;
+
     root = NULL;
     nursery_collect(false);
     assert(scoop_gc_heap_state.nursery_floor == GC_NURSERY_MIN_CAPACITY);
@@ -66,7 +84,8 @@ int main(void) {
     }
     nursery_node(2);
     nursery_collect(true);
-    assert(scoop_gc_heap_state.nursery_capacity == capacity / 2);
+    assert(scoop_gc_heap_state.nursery_capacity ==
+           ((capacity / 2 + GC_BLOCK_SIZE - 1) & ~(GC_BLOCK_SIZE - 1)));
     for (size_t round = 0; round < 16; round++) {
         nursery_node(round);
         nursery_collect(true);
@@ -80,6 +99,29 @@ int main(void) {
         assert(((NurseryNode *)root)->value == 91);
         assert(scoop_gc_heap_state.nursery_capacity == GC_NURSERY_MIN_CAPACITY);
     }
+    /* Lower the cap below occupied blocks. Published TLAB space remains usable
+     * until the next refill, which collects using the smaller target. */
+    assert(scoop_rt_gc_set_nursery_range(4, 4));
+    while (scoop_gc_heap_state.nursery_bytes <= 2 * GC_MIB) {
+        nursery_node(0);
+    }
+    ScoopGcMutator *mutator = scoop_gc_current_mutator();
+    char *cursor = mutator->allocation.cursor;
+    size_t reserves = mutator->reserved_count;
+    ScoopGcNurseryState before_lowering = scoop_rt_gc_nursery_state();
+    assert(scoop_rt_gc_set_nursery_range(1, 1));
+    assert(mutator->allocation.cursor == cursor && mutator->reserved_count == reserves);
+    assert(scoop_gc_heap_state.nursery_bytes > 2 * GC_MIB);
+    assert(nursery_metrics().minor_collections == before_lowering.minor_collections);
+    for (size_t i = 0; i < GC_MIB / sizeof(NurseryNode); i++) {
+        nursery_node(i);
+    }
+    ScoopGcNurseryState after = scoop_rt_gc_nursery_state();
+    assert(after.target_bytes == GC_MIB && after.effective_floor_bytes == GC_MIB);
+    assert(after.minor_collections > before_lowering.minor_collections);
+    assert(after.minor_pause_nanos > before_lowering.minor_pause_nanos);
+    assert(after.nursery_allocated_bytes - before_lowering.nursery_allocated_bytes ==
+           GC_MIB / sizeof(NurseryNode) * sizeof(NurseryNode));
     scoop_rt_pop_native_roots(&frame);
     scoop_thread_leave_managed();
     scoop_thread_detach_main();

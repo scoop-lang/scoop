@@ -11,6 +11,7 @@ Scoop 的核心库，定义基本类型、值类型协议、数组、字符串�
 | 运算和遍历 | `Equals`、`Hash`、`ToString`、运算符接口、`Iterable`、区间 |
 | 任务与上下文 | `CoroutineScope`、`Job`、`Deferred`、`context` |
 | 资源、编解码与观察 | `Disposable`、`Closeable`、`use`、`ValueEncoder`／`ValueDecoder`、`typeInfo`、`DebugPrinter` |
+| 进程级年轻代容量与分阶段统计 | `gcSetNurseryRange(minMiB, maxMiB)`、`gcNurseryState()`、`GcNurseryState` |
 | 原生互操作 | `Ptr`、函数指针、FFI 注解、原子类型、数据借用 |
 
 ## 依赖与入门

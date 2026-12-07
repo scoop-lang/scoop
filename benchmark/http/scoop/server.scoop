@@ -2,12 +2,15 @@
 //! dep: scoop:scoop.http.server:0.1.0
 //! dep: scoop:scoop.http:0.1.0
 //! dep: scoop:scoop.json:0.1.0
+//! dep: scoop:scoop.platform:0.1.0
 //! dep: scoop:scoop.std:0.1.0
 
 import scoop.asyncio.*
 import scoop.http.server.*
 import scoop.http.HttpField
 import scoop.json.Json
+import scoop.platform.io.readLine
+import scoop.platform.io.standardInput
 import scoop.text.*
 
 private struct Message(val message: String, val id: Int, val ok: Boolean) {
@@ -32,6 +35,23 @@ private val date = HttpField("Date".toByteArray(), "Thu, 01 Jan 2026 00:00:00 GM
 private fun reply(body: Array<Byte>, contentType: HttpField): HttpResult = httpResult {
     fields = [contentType, date]
     this.body = HttpBody.Bytes(body)
+}
+
+private fun measureNursery() {
+    while (true) {
+        val command = standardInput.readLine() ?: break
+        if (command != "state") {
+            val range = command.split(' ')
+            gcSetNurseryRange(range[0L].toLong(), range[1L].toLong())
+        }
+        val state = gcNurseryState()
+        println(
+            f"${state.minMiB} ${state.maxMiB} ${state.targetBytes} ${state.effectiveFloorBytes} ${
+                state.nurseryAllocatedBytes
+            } ${state.minorCollections} ${state.minorPauseNanos}"
+        )
+        flushOutput()
+    }
 }
 
 fun main(args: Array<String>) {
@@ -77,6 +97,10 @@ fun main(args: Array<String>) {
                 .useAsync suspend { server ->
                     println("READY")
                     flushOutput()
+                    if (args.size > 3L && args[3L] == "nursery") {
+                        blocking { measureNursery() }
+                        server.shutdownGracefully()
+                    }
                     server.awaitTermination()
                 }
         }

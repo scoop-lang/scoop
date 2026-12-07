@@ -1,5 +1,4 @@
-// GC facilities (spec 14.1, M12 DESIGN section 4.2). Public operations are
-// ordinary unsafe core functions; pressure uses a direct C leaf binding.
+// GC facilities (spec 14.1). Pin and handle operations require an unsafe context.
 
 /**
  * An outstanding explicit pin that keeps a managed object at a stable address until unpinned.
@@ -82,3 +81,48 @@ public fun gcStats(): ULong
 @GCLeaf
 @Extern(name = "scoop_rt_gc_adjust_pressure")
 public fun gcAdjustPressure(delta: Long)
+
+/** Process-wide nursery configuration and cumulative young-generation measurements. */
+@CLayout
+public struct GcNurseryState(
+    /** Most recently requested minimum in MiB. */
+    val minMiB: Long,
+    /** Most recently requested maximum in MiB. */
+    val maxMiB: Long,
+    /** Current nursery block allocation target in bytes. */
+    val targetBytes: ULong,
+    /** Current lower bound on the adaptive target, including the last full collection's baseline. */
+    val effectiveFloorBytes: ULong,
+    /** Cumulative managed bytes allocated in the nursery, including detached threads. */
+    val nurseryAllocatedBytes: ULong,
+    /** Number of completed minor collections. */
+    val minorCollections: ULong,
+    /** Cumulative stop-the-world nanoseconds spent in minor collections and their marking slices. */
+    val minorPauseNanos: ULong
+)
+
+/**
+ * Sets the process-wide nursery target range in whole MiB. A running incremental collection
+ * adopts the latest range at completion. Equal bounds select a fixed target in ordinary runs.
+ * @throws IllegalArgumentException If the range is empty, below one MiB, or too large in bytes.
+ */
+public fun gcSetNurseryRange(minMiB: Long, maxMiB: Long) {
+    @Unsafe {
+        if (!coreSetNurseryRange(minMiB, maxMiB)) {
+            throw IllegalArgumentException(Some("invalid nursery range in MiB"))
+        }
+    }
+}
+
+/** Reads the requested range, effective target and cumulative counters without requesting GC. */
+public fun gcNurseryState(): GcNurseryState {
+    @Unsafe {
+        return coreNurseryState()
+    }
+}
+
+@Extern(name = "scoop_rt_gc_set_nursery_range")
+private fun coreSetNurseryRange(minMiB: Long, maxMiB: Long): Boolean
+
+@Extern(name = "scoop_rt_gc_nursery_state")
+private fun coreNurseryState(): GcNurseryState
