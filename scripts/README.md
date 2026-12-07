@@ -150,7 +150,7 @@ rustup target add aarch64-apple-ios-sim
 python3 scripts/build_skia.py --target aarch64-apple-ios-sim --build-dir tmp/ios-skia-sim --gn /path/to/gn
 ```
 
-准备完整的 iOS 开发 sysroot 时，先运行 `build_host.py`，再按下节的顺序执行 `vendor-base`、`base`、`vendor-gui`、`gui`。四步都传 `--sysroot sysroot` 和同一个 `--target`，模拟器选 `aarch64-apple-ios-sim`，真机选 `aarch64-apple-ios`。其中 `base` 和 `gui` 会编译 `release.toml` 中对应的系统库。用 `package_ios_xcframework.py` 将 iOS `native-app` Mach-O 和 C 头打成宿主可导入的 XCFramework。[iOS native-app 示例](../tests/ios-native-app/README.md)
+准备完整的 iOS 开发 sysroot 时，先运行 `build_host.py`，再按发行组件的构建顺序执行 `vendor-base`、`base`、`vendor-gui`、`gui`。四步都传 `--sysroot sysroot` 和同一个 `--target`，模拟器选 `aarch64-apple-ios-sim`，真机选 `aarch64-apple-ios`。其中 `base` 和 `gui` 会编译 `release.toml` 中对应的系统库。用 `package_ios_xcframework.py` 将 iOS `native-app` Mach-O 和 C 头打成宿主可导入的 XCFramework。[iOS native-app 示例](../tests/ios-native-app/README.md)
 
 需要重新配置已有 CMake 构建目录时，若其缓存的 `CMAKE_<LANG>_COMPILER` 与本次选择不同，准备脚本先删除 `CMakeCache.txt` 和 `CMakeFiles`（等同 `cmake --fresh`）；否则 CMake 会自行清空缓存并丢弃脚本传入的其余 `-D` 选项。编译器未变化时仍使用普通增量构建。
 
@@ -193,6 +193,13 @@ python3 scripts/package_component.py lib-gui --target "$target"
 ```
 
 基础步骤构建四组 runtime，以及基础 Cone 的 release `.slib`。GUI 步骤只编译该目标的 UI Cone。musl 在 base 结束。iOS 真机和模拟器各自构建。鸿蒙在 vendor 步骤传 `--hmos-native-sdk PATH`。Linux musl 传 `--musl-cc`、`--musl-include`，GNU GUI 从 `--gtk-prefix` 和 `--tray-prefix` 取系统开发文件。Windows 的 MinGW 目标准备对应 CRT 的 SDK，MSVC 目标在开发环境中构建。
+
+可选 profiling 组件支持 Darwin、x86-64 Linux 和 Windows。准备好同目标的 base 及所需 GUI native 资源后，运行以下命令。
+
+```sh
+python3 scripts/build_target.py --target "$target" --part profiling
+python3 scripts/package_component.py lib-profiling --target "$target"
+```
 
 只打包已准备的目标资源可用 `package_component.py lib-base --target T --prepared-sysroot PATH`。只取上游源码用 `package_component.py vendor-base --target T` 或 `vendor-gui --target T`。LLVM 源码归档通过 `--llvm-archive` 或 `--download-dir` 选择。维护配方从 checkout 的 Cone 和 vendor 目录读取源码。
 

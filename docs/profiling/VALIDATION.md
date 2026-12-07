@@ -1,10 +1,10 @@
 # Profiling / PGO 验收与性能边界
 
-日期：2026-11-14。实现与设计见 [DESIGN.md](DESIGN.md)，分批提交和针对性测试见 [PROGRESS.md](PROGRESS.md)。原始进程日志、计数、逐次测量 JSON 和发行归档均保存在仓库外。
+首版验收于 2026-11-14。2026-12-08 主线同步的原生验证与性能结果见[本轮复测](#2026-12-08-主线同步与标量复测)。原始进程日志、计数、逐次测量 JSON 和发行归档均保存在仓库外。[设计](DESIGN.md) · [实施记录](PROGRESS.md)
 
 基于这些数据对普通默认 release 的补充对照、具体优化机会及建议顺序见 [RELEASE-ANALYSIS.md](RELEASE-ANALYSIS.md)。
 
-下述六目标闭环及首版性能数据对应首版实现；本次追加内联的本机复验与新性能结果见文末“保留默认内联、PGO 只追加”。
+下述六目标闭环与首版性能表对应 11 月的实现。同期的追加内联复验见“保留默认内联、PGO 只追加”。
 
 **原生闭环。** 使用真实目标 compiler-rt、普通与 profiling runtime、两套 full core/std，执行 GC 时间线和 profiling/PGO 正式 fixture。每个完成目标覆盖 2 项、13 次外部进程调用，PGO 子流程另含 16 次命令操作；没有把跨目标对象生成当作原生运行。
 
@@ -102,3 +102,20 @@ Boolean hash 的回退仍需处理。比较最终 LIR，普通构建包含 `poll
 全 workspace 执行记录为 6,446 项通过、53 项失败，不能作为全量通过结论。其中两项是本分支 schema 演进后遗留的 wire golden／未知 tag 期望，十项依赖本机 Mach-O LLD 搜索路径，修正后分别纳入上述复验。其余为 18 项旧 TaskContext 布局快照、22 项 core descriptor 测试辅助逻辑失败，以及一项 Windows statepoint return-PC 检查。主线 `b59f7fc1db` 的 `lowers_hello_world` 与 `actual_core_sources_produce_closed_mir_and_lir_export_tables` 分别复现相同的布局快照和 `CoroutineStartWork` descriptor 缺失；本机 Homebrew LLVM 未包含项目要求的 Windows statepoint 补丁。原生六目标首版验收使用配套工具链的结论保持原有范围，本轮没有为这些失败放宽断言或修改无关实现。
 
 独立 bug fix PR #131 合并后，将主线 `306c818a04` 合入 PGO 分支。本机重新格式化、执行 workspace Clippy（`-D warnings`）并按普通开发配置构建命令；dump 2 项、linker 18 项全部通过，完整 profiling fixture 再次通过 9 次外部调用（115.20 s）。这一轮确认主线修复与 PGO 链接、训练和反馈流程可以组合使用。
+
+## 2026-12-08 主线同步与标量复测
+
+合入主线 `2bacd89354` 后，在 Apple Silicon macOS 上用项目补丁版 LLVM 22.1.8 和同版本 `llvm-profdata` 复验。目标所需的 compiler-rt profile 库、普通与 profiling runtime、普通以及两套 full core/std 均从源码准备。五个正式 fixture 覆盖 PGO 命令全流程、GC 时间线、带检查的接收者分派、off/default/full 模板导出和跨 Cone 内联，合计 10 个变体、60 次外部进程调用。训练后运行无探针程序，接收者命中与回退均执行。其他原生目标的运行及完整发行系统库打包仅有 11 月的历史结果。本轮没有重跑全部 4,385 个文件 fixture。
+
+Rust workspace 测试共 6,597 项通过、3 项忽略。workspace Clippy 正常退出并报告已有警告。Python fixture runner 的 86 项中通过 82 项、跳过 4 项，构建脚本的 103 项中通过 92 项、跳过 11 项。
+
+相同源码、工具链、Release/full 系统库和根产物、关闭调试信息。重新以 Long hash 500 万次训练 `operations.scoop`，优化报告记录根 Cone 匹配 25 个函数、377 个位置，内联消费者计数为 5。每种输入预热两对，再交替 AB/BA 测 10 对。GC 使用一个 worker、增量模式和 64 MiB nursery 上限。计时期间未运行其它构建。每对标准输出完全一致。墙钟和进程 CPU 只计原生 helper 包围的内核。[负载源码](../../tests/benchmarks/scalars/operations.scoop) · [计时实现](../../tests/benchmarks/interfaces/phases.c)
+
+| 验证输入 | 迭代次数 | Release/full 墙钟中位数 | PGO/full 墙钟中位数 | 墙钟变化 | CPU 中位数（Release / PGO） |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Long hash，训练过 | 50,000,000 | 52.205 ms | 52.675 ms | +0.90% | 52.191 / 52.665 ms |
+| Boolean hash，未训练 | 30,000,000 | 15.887 ms | 18.767 ms | +18.13% | 15.884 / 18.764 ms |
+
+Boolean hash 十对墙钟的逐对增幅为 13.41%–20.45%。最终 Mach-O 的 `__text` 为普通 130,248 B、反馈 129,856 B、训练 175,880 B。检查整个根模块最终 LIR，普通构建有四个 `poll.chunk` 块，反馈构建为零。下一轮应单独清理反馈标记与附加边块，在相同输入上区分该结构变化和其它优化对耗时的影响。[完善顺序与验收方法](NEXT-STEPS.md)
+
+另以较小输入测量实际训练开销。普通 release 与带默认行表的插桩程序各预热两对，再交错六对，沿用同一计时 helper 与 GC 设置。Long hash 500 万次的普通／训练内核墙钟中位数为 5.261／146.814 ms（27.91 倍），Boolean hash 300 万次为 1.639／139.637 ms（85.20 倍）。输出逐次相同，每次训练产生一份 6,504 字节的原始计数文件。这里的时间不含退出写文件，数值仅代表这两个高频标量循环。
