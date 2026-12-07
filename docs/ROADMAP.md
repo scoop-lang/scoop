@@ -14,11 +14,13 @@ Scoop 尚未发布首个版本。语言、库和工具随主线一起演进。�
 
 - 图集支持从精灵表裁图、兼容目标打包和有序精灵批绘。自绘帧与 GIF 共用帧序列，每个视图独立计时。同一 UI 宿主可跨窗口共用控件端态、静态图标和透明度棋盘。[图集设计与实测](graphics/atlas/DESIGN.md)
 - macOS、Linux GNU 和 Windows 的 `scoop.audio` 可预载 WAV 音效并混入带背压的 PCM 流。双人坦克示例分块合成背景音乐，由程序按消费进度重播或换曲。[播放库规范](specs/SCOOP-AUDIO-SPEC.md) · [可运行示例](../sysroot/src/scoop.audio/README.md)
+- HTTP/1、HTTP/2 的解析、帧、HPACK、流控和消息状态已迁入普通 Scoop，帧与窗口使用值类型，增量输入及输出复用 unmanaged byte buffer。旧 C 协议后端和生产依赖已退出；独立对端、完整协议／连接／客户端／服务端测试及性能对照见[迁移设计](http-backend/DESIGN.md)与[性能报告](http-backend/REPORT.md)。
 
 ## 后续工作
 
 - 编译器性能优先处理真实工程中耗时或内存占用最大的阶段。冷编译、缓存命中和最终链接分别测量。[编译性能记录与后续优先级](compiler-performance/PROGRESS.md)
 - 程序执行性能按工作负载比较，GC、代码生成和内置库的改动分别保留正确性覆盖。[基准入口](../benchmark/README.md) · [已启用的优化](program-performance/ENABLED-OPTIMIZATIONS.md)
+- HTTP/3／QUIC 的下一阶段从 UDP 数据报、包保护、TLS 1.3、恢复／拥塞控制和 QUIC 流开始，HTTP/3 与 QPACK 单独实现。共享 HTTP 消息语义、字节存储和标准 Huffman 数据，具体边界见[HTTP 后端设计](http-backend/DESIGN.md#http3-与-quic-的下一阶段)。
 - text backend 已迁入普通 Scoop 库，Unicode 基线统一为 18.0.0。共享属性、NFC、完整大小写、Punycode、43 种编码转换、字素／五字典词分段、完整终端列宽、UTS #46 域名和窗口 Linux 比较均已完成；旧 Rust／C 包装、目标归档及准备入口已退出。本地标准语料、移动 GC、实际预编译消费与链接、打包许可及四类性能负载已验证。[迁移设计](text-backend/DESIGN.md) · [实施记录](text-backend/PROGRESS.md)
 - 编辑器、调试器、桌面及控件库分别记录其功能边界。DataGrid 在独立仓库实施，各平台的实际支持与验收以所属文档为准。[语言服务](language-service/PROGRESS.md) · [桌面与控件规范](specs/SCOOP-UI-COMPONENT-SPEC.md) · [DataGrid 设计](ui/data-grid/DESIGN.md)
 - iOS Gallery 与新建应用共用 `scoop ios` 的 Swift UIKit 宿主模板。应用及其依赖可以通过 `[[native.swift]]` 构建 Swift 包，按设备或模拟器 SDK 调用系统 framework。`[tool.ios].host-features` 可按需启用外部 URL 和通知响应的场景回调。开发者可从共享 scheme 运行，也可在终端构建、安装并启动模拟器或真机应用。[工具用法](../tooling/scoop-ios/README.md) · [工具设计](scoop-ios/DESIGN.md) · [Gallery 示例](../sysroot/src/scoop.ui.component/examples/shadcn/README.md) · [iOS 移植方案](ui/IOS-PORT.md)

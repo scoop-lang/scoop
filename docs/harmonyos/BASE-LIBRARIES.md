@@ -1,5 +1,7 @@
 # HMOS 基础库接入与验证
 
+HTTP 协议的早期 nghttp2／llhttp 接入记录保留为历史。当前 HTTP/1、HTTP/2 和 HPACK 已迁入普通 Scoop，正常 HMOS base 配方不再准备或打包这两项，[迁移设计](../http-backend/DESIGN.md)记录本轮实现与验证范围。
+
 2026-11-29。正式目标为 `aarch64-unknown-linux-ohos`，宿主使用补丁版 LLVM 22.1.8，目标使用 OHOS Native SDK 26.0.1.120 / API 26。首批 target 和跨宿主工具见[执行方案](EXECUTION-PLAN.md)，平台、并发与 epoll 后端见 [asyncio 验证](ASYNCIO.md)，后续依赖见[库移植清单](LIBRARY-PORT.md)。
 
 ## 当前集合

@@ -38,7 +38,7 @@ VS Code 扩展接入 `scoop-lsp`，提供诊断、补全、签名、导航、符
 
 本期提供 Darwin/AArch64、Linux/GNU amd64 两类宿主工具包，覆盖 Darwin、GNU、musl 三个既有目标。宿主包包含 `scoop`、`scoopc`、`scoop-link`、`scoop-lsp`，以及配套 LLVM 的动态依赖。宿主清单 `share/scoop/toolchain.toml` 记录实际发行的 LLVM 版本。M47 延后，不附带 generator。
 
-统一布局包含十七个内置 Cone 的源码、预编译产物、公开 C 头与 runtime 对象。本期新增 `scoop.http.client`、`scoop.idna`、`scoop.url`、`scoop.charset` 和单个 `scoop.compression` Cone。OpenSSL、nghttp2、文本、URL、压缩后端的静态库和 Linux libunwind 随目标资源交付；Linux 的 liburing、llhttp 与 Ryu 编入实际使用它们的 Cone／runtime；Darwin 的 asyncio 使用系统 libdispatch。LLVM 原始源码归档、补丁和许可证另存于同版本的 `vendor` 包。
+统一布局包含十七个内置 Cone 的源码、预编译产物、公开 C 头与 runtime 对象。本期新增 `scoop.http.client`、`scoop.idna`、`scoop.url`、`scoop.charset` 和单个 `scoop.compression` Cone。OpenSSL、文本、URL、压缩后端的静态库和 Linux libunwind 随目标资源交付；Linux 的 liburing 与 Ryu 编入实际使用它们的 Cone／runtime；Darwin 的 asyncio 使用系统 libdispatch。LLVM 原始源码归档、补丁和许可证另存于同版本的 `vendor` 包。
 
 异步 I/O 使用 `eventLoop { ... }` 配置并构造单次运行的 `PlatformEventLoop`，通过 `run { ... }` 的 CoroutineScope receiver 执行根任务并返回类型化结果，不保留旧构造入口或 `runWithResult` 别名。Linux asyncio 需要内核 6.1 及可用的 io_uring，初始化探测失败会明确报错；该要求不提高其他库的最低系统版本。Darwin 提供 `MainDispatchHost`，两平台均支持通过 `EventLoopHost` 接入宿主主循环。
 
@@ -48,7 +48,7 @@ VS Code 扩展接入 `scoop-lsp`，提供诊断、补全、签名、导航、符
 
 `scoop.text.backend`、`scoop.charset` 和 `scoop.idna` 的文本算法已改为普通 Scoop 库，数据基线统一为 Unicode 18.0.0。NFC、完整大小写和属性通过共享 Cone 复用；IDNA 采用 UTS #46 non-transitional、STD3、CheckHyphens、ContextJ 和域名级 Bidi，原始 Punycode 按 RFC 3492。43 种编码配置采用标准 UTF／ASCII／Latin-1 及固定 WHATWG 遗留 codec；readline 的分段与列宽分别移植 ICU4X 2.4 和 unicode-width 0.2.3。旧文本 Rust 构建、C ABI、归档和目标 Rust 标准库通知退出发行包。`scoop.url` 继续使用 uriparser，提供 RFC 3986 URL／IRI 解析、拼装、相对引用和网络 origin；`scoop.compression` 提供 zstd、gzip、zlib／raw DEFLATE 和 Brotli 的内存、同步流与异步流。
 
-HTTP/1 固定使用 llhttp 9.4.3。发送与客户端响应关联支持任意合法方法 token，服务端请求解析仍限于 llhttp 的已知方法集合。HTTP/2 固定使用 nghttp2 1.70.0 的完整静态核心；协议库保留独立使用已有传输的接口，client 负责连接选择、池与请求策略。
+HTTP/1 解码与 HTTP/2 帧、HPACK、SETTINGS、流控和消息状态均迁入普通 Scoop。生产 Cone 与发行资源不再包含 llhttp 或 nghttp2；标准 Huffman 数据附带参考许可。发送、接收与客户端响应关联接受任意合法方法 token；帧头和窗口采用值类型，未完成输入和待发送字节复用 unmanaged buffer。协议库保留独立驱动传输的接口，client 继续负责连接选择、池与请求策略。
 
 HTTP/3、HTTP/2 WebSocket，以及跨 origin H2 合并、证书固定／对端链检查接口、TLS 会话恢复控制／0-RTT、主动 H2 PING 保活留待后续。
 

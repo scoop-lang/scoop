@@ -467,8 +467,8 @@ registry 客户端匹配 `NO_PROXY` 或 `no_proxy` 时，按逗号分隔条目�
 
 ```toml
 [[publish.files]]
-from = "../../vendor/llhttp"
-to = "vendor/llhttp"
+from = "../../vendor/publicsuffix"
+to = "vendor/publicsuffix"
 ```
 
 from 是相对当前 Cone 的普通文件/目录路径，to 是归档内相对路径。不同映射不得重叠或覆盖包内已选文件；PM 按最长匹配前缀重写 manifest 的 native.sources/include、readme 以及受支持的 native 路径参数。不能解析/重写的路径参数直接诊断，不猜测 shell 文本。普通复制按实际 I/O 读出文件；symlink 按实际目标读取并写成普通归档内容，遍历循环/I/O 错误照常报告，不进行文件系统来源审计。

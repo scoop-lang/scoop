@@ -67,26 +67,7 @@ public struct Http2Setting(
     val value: UInt
 )
 
-@CLayout internal struct NativeHttp2Config(
-    val headerBytes: Long,
-    val fieldBytes: Long,
-    val fields: Long,
-    val continuations: Long,
-    val sendHeaderBytes: Long,
-    val pendingBodyBytes: Long,
-    val edgeWhitespace: Int,
-    val rejectInvalid: Int
-)
-
-@CLayout internal struct NativeHttp2Settings(
-    val tableSize: UInt,
-    val concurrentStreams: UInt,
-    val initialWindow: UInt,
-    val frameSize: UInt,
-    val headerSize: UInt
-)
-
-internal fun http2Config(options: Http2ReceiveOptions, limits: Http2Limits): NativeHttp2Config {
+internal fun requireHttp2Limits(limits: Http2Limits) {
     requireHttpHeaderLimits(limits.headers)
     if (limits.maxContinuations <=
         0L ||
@@ -95,16 +76,16 @@ internal fun http2Config(options: Http2ReceiveOptions, limits: Http2Limits): Nat
         limits.maxPendingBodyBytes <=
         0L
     )
-        throw IllegalArgumentException(Some("HTTP/2 local limits must be positive"))
-    return NativeHttp2Config(
-        limits.headers.maxBytes, limits.headers.maxFieldBytes, limits.headers.maxFields,
-        limits.maxContinuations, limits.maxSendHeaderBlockBytes, limits.maxPendingBodyBytes,
-        if (options.allowFieldValueEdgeWhitespace) 1 else 0,
-        if (options.invalidRegularField == Http2InvalidRegularField.RejectStream) 1 else 0
-    )
+        throw IllegalArgumentException(
+            Some(
+                f"HTTP/2 local limits must be positive: continuations=${
+                    limits.maxContinuations
+                }, headers=${limits.maxSendHeaderBlockBytes}, body=${limits.maxPendingBodyBytes}"
+            )
+        )
 }
 
-internal fun http2Settings(settings: Http2Settings): NativeHttp2Settings {
+internal fun requireHttp2Settings(settings: Http2Settings) {
     if (settings.initialWindowSize >
         2147483647U ||
         settings.maxFrameSize <
@@ -113,8 +94,4 @@ internal fun http2Settings(settings: Http2Settings): NativeHttp2Settings {
         16777215U
     )
         throw IllegalArgumentException(Some("invalid HTTP/2 SETTINGS value"))
-    return NativeHttp2Settings(
-        settings.headerTableSize, settings.maxConcurrentStreams, settings.initialWindowSize,
-        settings.maxFrameSize, settings.maxHeaderListSize
-    )
 }

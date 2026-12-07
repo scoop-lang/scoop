@@ -1,5 +1,7 @@
 # EventLoop 后端实施记录
 
+HTTP 协议后端已从历史记录中的 llhttp／nghttp2 迁入普通 Scoop。本轮协议 CPU、分配与完整网络对照另见[迁移性能报告](../http-backend/REPORT.md)，下文原阶段数据保留其当时的实现范围。
+
 状态：平台后端迁移已完成；2026-11-11 起继续按 HTTP 实测热点改进共享层。设计与合同见 [DESIGN.md](DESIGN.md) 和 [asyncio 规范](../specs/SCOOP-ASYNCIO-SPEC.md)；三目标迁移实测与回退见[性能记录](PERFORMANCE.md)。
 
 ## 进度

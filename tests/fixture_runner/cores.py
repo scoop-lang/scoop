@@ -25,8 +25,8 @@ def prepare_class_core(repo, work, sysroot):
     replacements = [
         (
             "integer_long.scoop",
-            "    Equals<Long>, ToString, Hash {",
-            "    Equals<Long>, ToString, Hash, RebuiltReadable {\n"
+            "    Equals<Long>,\n    ToString,\n    Hash {",
+            "    Equals<Long>,\n    ToString,\n    Hash, RebuiltReadable {\n"
             "    public override fun read(): Long = this + stage3CoreAnswer() - 43",
         ),
         ("stage3_test.scoop", "= 42", "= 43"),
@@ -79,12 +79,11 @@ def prepare_member_defaults_core(repo, work, sysroot):
         newline="\n",
     )
     declarations = [
-        ("integer_long.scoop", "    Equals<Long>, ToString, Hash, RebuiltReadable {"),
+        ("integer_long.scoop", "    Hash, RebuiltReadable {"),
         ("types.scoop", "public struct Boolean : Not<Boolean>, Equals<Boolean>, ToString, Hash {"),
         (
             "strings.scoop",
-            "public class String : Compare<String>, Add<String, String>, Equals<String>, "
-            "ToString, Hash, Iterable<Char> {",
+            "    Hash,\n    Iterable<Char> {",
         ),
     ]
     for name, old in declarations:

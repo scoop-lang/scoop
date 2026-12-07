@@ -68,7 +68,7 @@ Scoop UI、Skia、字体、窗口、Surface、输入法、无障碍和 Gallery �
 | 系统基本能力 | `scoop.platform`、`scoop.concurrent`、`scoop.log`、`scoop.log.console` | 文件/路径、标准 I/O、缓冲区、时钟、线程、锁、环境和系统信息；明确 OS/version 语义及应用可访问目录，验证随机数与 socket 等实际选入能力 |
 | 文本及解析 | `scoop.charset`、`scoop.idna`、`scoop.url`、`scoop.regex` | Rust OHOS backend、uriparser、PCRE2；Unicode、编码、边界与错误路径测试 |
 | 密码与压缩 | `scoop.crypto`、`scoop.compression` | OpenSSL、zstd、zlib-ng、Brotli 的 OHOS 构建；压缩库的异步部分依赖下一组 |
-| 异步与网络 | `scoop.asyncio`、`scoop.tls`、`scoop.tls.asyncio`、`scoop.http`、`scoop.http.asyncio`、`scoop.http.client`、`scoop.http.server` | 先探测实际 I/O 能力，不能假定 io_uring 可用；必要时实现有真实调用需求的 OHOS 后端。TLS 接入实际系统信任来源；验证本地 socket、取消、超时、TLS 错误和 HTTP client/server；原生依赖含 nghttp2、既有 llhttp 源码 |
+| 异步与网络 | `scoop.asyncio`、`scoop.tls`、`scoop.tls.asyncio`、`scoop.http`、`scoop.http.asyncio`、`scoop.http.client`、`scoop.http.server` | 先探测实际 I/O 能力，不能假定 io_uring 可用；必要时实现有真实调用需求的 OHOS 后端。TLS 接入实际系统信任来源；验证本地 socket、取消、超时、TLS 错误和 HTTP client/server；HTTP/1 与 HTTP/2 使用普通 Scoop，原生依赖按 TLS／压缩各自准备 |
 | 受运行环境约束 | `scoop.terminal`、`scoop.terminal.asyncio`、`scoop.readline`、`scoop.os.nix`；platform 的 process / PTY / 终端控制继续排除 | 显式流、宿主驱动编辑、Unix 文件元数据 / FIFO 已接通；分别记录非交互 shell 与 HAP 的 TTY / PTY / 最小原生 spawn 结果，不据此开放完整进程 API |
 
 本阶段不选入 graphics、window、surface、UI、desktop、tray，以及 Linux / macOS / iOS / Windows 专属库。平台专属能力按实际 API 需求提供，不为 target 名称创建空库。
@@ -77,13 +77,13 @@ Scoop UI、Skia、字体、窗口、Surface、输入法、无障碍和 Gallery �
 
 ### T5 · 更新原生依赖准备流程
 
-- [x] PCRE2 的 OHOS 构建与 JIT OFF、OpenSSL、Rust text、uriparser、nghttp2、zstd、zlib-ng、Brotli 的 OHOS 配置均已接通；保持仓库固定版本与现有供应源码。
+- [x] PCRE2 的 OHOS 构建与 JIT OFF、OpenSSL、Rust text、uriparser、zstd、zlib-ng、Brotli 的 OHOS 配置均已接通；保持仓库固定版本与现有供应源码。
 - [x] 已将真正的构建 host 工具选择与 output target 配置分开，去除 hmos 路径上的“目标 OS 必须等于宿主 OS”约束。维护脚本使用交叉编译配置与必要复用，不新增通用交叉编译框架。
 - [x] CMake / OpenSSL / Cargo 显式指定目标 compiler、sysroot、库路径和目标参数；configure 不执行 ARM64 鸿蒙程序或退回宿主头库。
 - [x] Rust `aarch64-unknown-linux-ohos` 已接入正式 `build_rust_text.py`，生产 job 使用对应 Rust target 和标准库。
 - [x] 保持正常输入更新、失败不发布和已有缓存复用；SDK 与目标参数使用已有更新判定，不新增产物复核层。
 
-主要入口：[target_catalog.py](../../scripts/target_catalog.py)、[build_text_backends.py](../../scripts/build_text_backends.py)、[build_rust_text.py](../../scripts/build_rust_text.py)、`scripts/build_openssl.py`、`build_nghttp2.py`、`build_uriparser.py`、`build_pcre2.py`、`build_compression.py`。
+主要入口：[target_catalog.py](../../scripts/target_catalog.py)、[build_text_backends.py](../../scripts/build_text_backends.py)、[build_rust_text.py](../../scripts/build_rust_text.py)、`scripts/build_openssl.py`、`build_uriparser.py`、`build_pcre2.py`、`build_compression.py`。
 
 ### T6 · 目标资源包与各 host toolchain
 

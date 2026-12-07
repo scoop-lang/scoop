@@ -1,6 +1,6 @@
 # 程序性能基准
 
-[HTTP 解析与传输分层诊断](http-layers/README.md)把 llhttp 核心、C 事件桥接、Scoop 消息转换、响应编码和异步连接分开测量，使用同一个 TCP 路径定位静态响应的主要成本。
+[HTTP 解析与传输分层诊断](http-layers/README.md)保留响应编码与异步连接的定位入口；已退役的 C 后端探针由[协议与真实服务对比](../../benchmark/http/README.md)替代，覆盖迁移前后的 CPU、分配、并发流和网络尾延迟。
 
 ## 预构建程序的 A/B 对照
 

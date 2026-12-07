@@ -72,7 +72,12 @@ def stop(child):
 
 def start(work, directory, variant, workers, port):
     manifest = json.loads((work / "build.json").read_text())
-    command = [manifest["binaries"][variant], str(workers), str(port)]
+    command = [
+        manifest["binaries"][variant],
+        str(workers),
+        str(port),
+        *manifest.get("server_arguments", []),
+    ]
     output = (directory / "server.stdout").open("w")
     errors = (directory / "server.stderr").open("w")
     try:

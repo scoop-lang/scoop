@@ -22,7 +22,7 @@ iOS 已经选入 macOS 使用的 `native/darwin/{loop,host,request,timer,wait}.c
 
 - [x] **2. 同步网络和系统随机数。** 此批可与第 1 批并行。`scoop.platform` 选入 `src/net`、POSIX resolver 和四份地址、socket、解析 C 源，补上基于 `SecRandomCopyBytes` 的 iOS 熵源。验收 `IpAddress`、`IpNetwork`、`localhost` 解析、IPv4/IPv6 回环 TCP 半关闭、UDP 报文边界，以及 `SystemRandom` 对空区间和指定区间的填充。[网络 API](../../sysroot/src/scoop.platform/src/net/) · [平台库规范](../specs/SCOOP-PLATFORM-SPEC.md)
 
-- [x] **3. 压缩、HTTP 协议及异步流适配。** `scoop.compression` 依赖第 1 批的流，`scoop.http` 使用第 2 批的 IP 地址，`scoop.http.asyncio` 消费两者。让现有 CMake 准备脚本为两个 SDK 各自产出 zstd、zlib-ng、Brotli 和 nghttp2 的头文件及六个静态归档；HTTP/1 的 llhttp 继续随 Cone 编译。用安装包核对压缩往返与截断输入、分块输入的 HTTP/1 消息、内存中完整的 HTTP/2 请求和响应，并让异步协议层实际在字节流上收发正文。此批可先于异步 socket 交付。[压缩准备](../../scripts/build_compression.py) · [nghttp2 准备](../../scripts/build_nghttp2.py) · [HTTP 协议规范](../specs/SCOOP-HTTP-SPEC.md)
+- [x] **3. 压缩、HTTP 协议及异步流适配。** `scoop.compression` 依赖第 1 批的流，`scoop.http` 使用第 2 批的 IP 地址，`scoop.http.asyncio` 消费两者。让现有 CMake 准备脚本为两个 SDK 各自产出 zstd、zlib-ng 和 Brotli 的头文件及五个静态归档；HTTP/1 与 HTTP/2 协议及 HPACK 随普通 Scoop Cone 编译。用安装包核对压缩往返与截断输入、分块输入的 HTTP/1 消息、内存中完整的 HTTP/2 请求和响应，并让异步协议层实际在字节流上收发正文。此批可先于异步 socket 交付。[压缩准备](../../scripts/build_compression.py) · [HTTP 协议规范](../specs/SCOOP-HTTP-SPEC.md)
 
 - [x] **4. 同步 TLS。** 第 2 批完成后即可推进 `scoop.tls`。沿用 `scoop.crypto` 已有 OpenSSL 构建，将同目标的 `libssl.a` 加入组件，并为 iOS 选入已有 Security、CoreFoundation 和 Apple 系统信任后端。用本地 TLS 服务验证显式 CA 成功、主机名错误和不受信根失败；另用设备信任的有效证书验证系统信任成功。[TLS 清单](../../sysroot/src/scoop.tls/Cone.toml) · [Apple 验证后端](../../sysroot/src/scoop.tls/native/verification_darwin.c) · [TLS 规范](../specs/SCOOP-TLS-SPEC.md)
 
@@ -58,7 +58,7 @@ iOS 已经选入 macOS 使用的 `native/darwin/{loop,host,request,timer,wait}.c
 
 实现提交为 `11293361a`。安装两端的预编译组件后，已有的 `--asyncio` 主队列计时与取消宿主，以及 `--ui` 的 XCUITest 控件交互用例，均在同一模拟器通过。[宿主入口](../../tests/ios-native-app/verify.py) · [控件交互用例](../../tests/ios-native-app/interaction/InteractionTests.swift)
 
-- 两个目标各构建 43 个 release 系统库。两套切片分别链接本目标的 OpenSSL、nghttp2、zstd、zlib-ng 和 Brotli。网络应用的 XCFramework 对两端均只导出 `scoop_app_init`。[发行配置](../../scripts/release.toml) · [组件组装测试](../../scripts/tests/test_package_toolchain.py)
+- 两个目标各构建 43 个 release 系统库。两套切片分别链接本目标的 OpenSSL、zstd、zlib-ng 和 Brotli。网络应用的 XCFramework 对两端均只导出 `scoop_app_init`。[发行配置](../../scripts/release.toml) · [组件组装测试](../../scripts/tests/test_package_toolchain.py)
 - 从组装并解压的 iOS 组件构建独立消费者。模拟器宿主用 `scoop-database`（`8734043a04`）在应用容器的 SQLite 文件中建表、提交事务，关闭后重开并读回预期的 42。同一应用用 `scoop-markdown`（`bff90d2711`）解析出一级标题。设备切片和宿主均已交叉链接。
 - 13 个移植或扩展的系统库在 iOS 模拟器的 release 测试中完成 1,320 个用例，覆盖同步与异步回环网络、短读写与取消、压缩和解析错误、信任失败、磁盘缓存、范围续传、连接停机以及无控制终端的行编辑。macOS 的 asyncio、TLS、HTTP 服务端、terminal 和 readline 等 7 个库另通过 537 个用例，包含桌面 TTY、PTY 和 OpenSSL 互操作。
 - iPhone 18 Pro 模拟器（iOS 27.2）中的 UIKit 场景通过 ALPN 协商 HTTP/2，读取 Gzip JSON 并命中磁盘缓存，再经 HTTP/1.1 读取文件。下载在途时切到「设置」，切回同一进程后核对容器中的文件内容。关闭场景时，挂起的 TCP 读在主线程取消，资源释放后收到一次关闭通知。用默认系统信任向 `https://example.com/` 下载成功。容器内 stat、lstat 和 FIFO 创建也成功。[可复跑的宿主及真机参数](../../tests/ios-native-app/README.md#uikit-场景中的-https-与文件)

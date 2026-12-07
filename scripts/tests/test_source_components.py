@@ -16,15 +16,20 @@ from build_llvm import VERSION
 
 
 class SourceComponentTests(unittest.TestCase):
-    def test_text_cones_replace_the_archive_and_header_in_base_resources(self):
+    def test_scoop_backends_replace_native_archives_in_base_resources(self):
         for target in ("aarch64-apple-darwin", "aarch64-unknown-linux-ohos"):
             files = package_libraries.library_files(
-                Path("sysroot"), target, "lib-base", ["scoop.text.backend", "scoop.idna"]
+                Path("sysroot"),
+                target,
+                "lib-base",
+                ["scoop.text.backend", "scoop.idna", "scoop.http"],
             )
             names = {str(relative) for _, relative in files}
             self.assertIn(f"lib/{target}/scoop.text.backend.slib", names)
             self.assertIn(f"lib/{target}/scoop.idna.slib", names)
+            self.assertIn(f"lib/{target}/scoop.http.slib", names)
             self.assertFalse(any("scoop_text_backend" in name for name in names))
+            self.assertFalse(any("nghttp2" in name or "llhttp" in name for name in names))
 
     def test_glue_and_headers_remain_with_cones_and_patches_follow_upstream(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -40,6 +45,7 @@ class SourceComponentTests(unittest.TestCase):
                 "src/scoop.demo/ios/App.xcodeproj/xcshareddata/xcschemes/App.xcscheme",
                 "src/scoop.text.backend/src/unicode/normalize.scoop",
                 "src/scoop.text.backend/src/data/properties.bin",
+                "src/scoop.http/src/backend/hpack/huffman_dfa.bin",
                 "include/scoop_app.h",
                 "include/scoop_rt.h",
                 "include/scoop_runtime_metadata_v1.h",

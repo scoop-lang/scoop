@@ -5,26 +5,55 @@ import scoop.test.*
 private fun checkFinished2(events: List<Http2Event>, id: Int, value: String = "") {
     assertEquals(1, ends2(events, id))
     var trailers = 0
-    for (event in events) when (event) {
-        case Trailers(val streamId, val fields) -> {
-            if (streamId == id) {
-                trailers += 1
-                assertEquals(if (value == "") 0L else 1L, fields.size)
-                if (value != "") {
-                    assertEquals("x-end", String.fromUtf8(fields[0L].name))
-                    assertEquals(value, String.fromUtf8(fields[0L].value))
+    for (event in events)
+        when (event) {
+            case Trailers(val streamId, val fields) -> {
+                if (streamId == id) {
+                    trailers += 1
+                    assertEquals(if (value == "") 0L else 1L, fields.size)
+                    if (value != "") {
+                        assertEquals("x-end", String.fromUtf8(fields[0L].name))
+                        assertEquals(value, String.fromUtf8(fields[0L].value))
+                    }
                 }
             }
+
+            else -> {}
         }
-        else -> {}
-    }
     assertEquals(1, trailers)
 }
 
 @Test private class Http2EmptyFinishTests {
+    @Test fun `body EOF uses final DATA without an extra HEADERS including zero credit`() {
+        for (text in ["", "abc"]) {
+            withHttp2(
+                Http2Session.client(),
+                Http2Session
+                    .server(
+                        settings = Http2Settings(initialWindowSize = if (text == "") 0U else 3U)
+                    )
+            ) { client, server ->
+                drive2(client, server)
+                val id = client.submitRequest(request2("POST"), false)
+                drive2(client, server)
+                val body = text.toByteArray()
+                assertEquals(body.size, write2(client, id, body))
+                client.finish(id)
+                val wire = output2(client)
+                assertTrue(httpArrayEqual(frame2(0, 1, id, body), wire))
+                receive2(server, wire)
+                checkFinished2(events2(server), id)
+                assertFalse(client.hasPendingOutput(id))
+            }
+        }
+    }
+
     @Test fun `an empty request finishes at zero stream window before or after its headers`() {
         for (beforeOutput in [true, false]) {
-            withHttp2(Http2Session.client(), Http2Session.server(settings = Http2Settings(initialWindowSize = 0U))) { client, server ->
+            withHttp2(
+                Http2Session.client(),
+                Http2Session.server(settings = Http2Settings(initialWindowSize = 0U))
+            ) { client, server ->
                 drive2(client, server)
                 val id = client.submitRequest(request2("POST"), false)
                 if (!beforeOutput) drive2(client, server)
@@ -46,13 +75,19 @@ private fun checkFinished2(events: List<Http2Event>, id: Int, value: String = ""
 
     @Test fun `finishing an exactly exhausted stream window sends empty or nonempty trailers`() {
         for (value in ["", "done"]) {
-            withHttp2(Http2Session.client(), Http2Session.server(settings = Http2Settings(initialWindowSize = 3U))) { client, server ->
+            withHttp2(
+                Http2Session.client(),
+                Http2Session.server(settings = Http2Settings(initialWindowSize = 3U))
+            ) { client, server ->
                 drive2(client, server)
                 val id = client.submitRequest(request2("POST"), false)
                 assertEquals(3L, write2(client, id, "abc".toByteArray()))
                 drive2(client, server)
                 assertEquals("abc", String.fromUtf8(data2(events2(server), id)))
-                val fields: List<HttpField> = if (value == "") ArrayList<HttpField>() else [HttpField("x-end".toByteArray(), value.toByteArray())]
+                val fields: List<HttpField> = if (value == "")
+                    ArrayList<HttpField>()
+                else
+                    [HttpField("x-end".toByteArray(), value.toByteArray())]
                 client.finish(id, fields)
                 drive2(client, server)
                 val received = events2(server)
@@ -65,7 +100,10 @@ private fun checkFinished2(events: List<Http2Event>, id: Int, value: String = ""
     }
 
     @Test fun `queued data must obtain flow credit before trailers can end the stream`() {
-        withHttp2(Http2Session.client(), Http2Session.server(settings = Http2Settings(initialWindowSize = 3U))) { client, server ->
+        withHttp2(
+            Http2Session.client(),
+            Http2Session.server(settings = Http2Settings(initialWindowSize = 3U))
+        ) { client, server ->
             drive2(client, server)
             val id = client.submitRequest(request2("POST"), false)
             assertEquals(4L, write2(client, id, "abcd".toByteArray()))
@@ -87,7 +125,10 @@ private fun checkFinished2(events: List<Http2Event>, id: Int, value: String = ""
     }
 
     @Test fun `empty finishes on existing and new streams ignore an exhausted connection window`() {
-        withHttp2(Http2Session.client(), Http2Session.server(settings = Http2Settings(initialWindowSize = 131070U))) { client, server ->
+        withHttp2(
+            Http2Session.client(),
+            Http2Session.server(settings = Http2Settings(initialWindowSize = 131070U))
+        ) { client, server ->
             drive2(client, server)
             val first = client.submitRequest(request2("POST"), false)
             val bytes = Array<Byte>(65535L) { _ -> 42.toByte() }
@@ -107,7 +148,10 @@ private fun checkFinished2(events: List<Http2Event>, id: Int, value: String = ""
     }
 
     @Test fun `empty response finish follows informational and final headers with a zero window`() {
-        withHttp2(Http2Session.client(settings = Http2Settings(initialWindowSize = 0U)), Http2Session.server()) { client, server ->
+        withHttp2(
+            Http2Session.client(settings = Http2Settings(initialWindowSize = 0U)),
+            Http2Session.server()
+        ) { client, server ->
             val id = client.submitRequest(request2())
             drive2(client, server)
             server.submitResponse(id, HttpResponseHead(HttpVersion.Http2, 103U), false)

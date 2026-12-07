@@ -71,6 +71,7 @@ fun main(args: Array<String>) {
                     options = httpServerOptions {
                         maxConnections = 4096L
                         maxActiveRequests = 4096L
+                        allowCleartextHttp2 = args.size > 3L && args[3L] == "h2"
                     }
                 )
                 .useAsync suspend { server ->

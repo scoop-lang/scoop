@@ -5,7 +5,7 @@ import scoop.bytes.ByteOrder
 import scoop.io.encoding.Base64
 
 internal fun http2SettingsPayload(settings: Http2Settings): Array<Byte> {
-    http2Settings(settings)
+    requireHttp2Settings(settings)
     val output = ByteArrayBuilder()
     for (
         entry in [

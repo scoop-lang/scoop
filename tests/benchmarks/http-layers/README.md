@@ -1,58 +1,20 @@
 # HTTP 逐层替换与解析传输诊断
 
-当前渐进实验以 `manual_server.scoop` 和 `progressive/` 为入口，先测最简 TCP 服务，再在同一个程序中逐步换入正式实现。每一步完成验证和相邻对照后重新判断最大增量，按结果继续拆分；具体步骤见下文“从手写 TCP 服务逐层替换”。没有单一大头时，按已知成本从大到小组合优化主要几项，再测完整路径；正确性通过且整体有确认收益就保留，即使幅度较小。`thin_server.scoop` 和 C 工具保留用于较早的解析／传输诊断，不能用其旧结果替代当前版本的渐进测量。
+HTTP/1／HTTP/2 的当前协议比较使用 [公开 API benchmark](../../../benchmark/http/codecs.scoop)，完整网络比较使用 [HTTP 服务 benchmark](../../../benchmark/http/README.md)。迁移与本轮性能结果见 [HTTP 后端报告](../../../docs/http-backend/REPORT.md)。直接调用已退休 C 桥接的旧诊断工具随迁移退出，历史结果可从 Git 查阅。
 
-这些程序定位正常、无正文 GET 的主路径成本，不是另一个生产 HTTP 实现。`thin_server.scoop` 的四种模式使用同一个 AsyncTcpStream、相同响应字节、每连接复用的输入／输出 buffer：
+本目录保留 `manual_server.scoop` 与 `progressive/`，用于受控无正文 GET 主路径的逐层成本定位。各步骤的语义范围不同，测量差额包含正式实现提供的正文、取消、超时和生命周期行为。
 
-| 模式 | 请求输入 | 响应输出 |
-| --- | --- | --- |
-| `wire` | 只寻找头部结束分隔符 | 提前编码的完整响应 |
-| `native` | 正式 llhttp 和 C 字段／事件桥接，单次 FFI 消费结果 | 同上 |
-| `codec` | 正式 Http1Decoder，构造 Scoop 消息对象 | 同上 |
-| `encode` | 同上 | 每次调用正式 Http1Encoder，再合并正文 |
+## 从手写 TCP 服务逐层替换
 
-每种模式支持 `/small` 的 1 KiB、`/large` 的 64 KiB 和 `/__metrics`。正文为重复的 `x`。`native` 使用正式 C 解析器，但诊断消费端只选择目标，不向调用者暴露字段；`codec`／`encode` 还包含目标转 String 的成本。输入头可以分段；性能工作负载每连接只有一个在途请求。不要发送 pipeline、请求正文或 Upgrade，也不要据这些程序判断 HTTP 完整语义的兼容性。`wire` 不做完整协议校验。正常接收／发送仍经现有协程和 TCP 后端。
-
-与 AsyncHttp1Connection／完整 server 对照时，差额包含它们提供的流式 body、并发方向、取消、超时、关闭及请求处理合同，不能把诊断程序直接作为生产替代。这里只计量正常请求，不测试或调节 GC 策略。64 KiB 响应在薄路径可一次发送，而当前协议连接层按 64 KiB 块分段；用于定位共同小响应主路径的正式表只取 1 KiB。
-
-## 构建
-
-选用已固定的 sysroot 和配套 CLI。以下 `bench_llvm` 必须指向从项目源码和私有补丁构建的 LLVM；不需要重建编译器或系统库。设置 `bench_sdk`、`bench_cli`、`bench_llvm`、仓库外的 `bench_work` 后，在仓库根目录运行：
+先按配套 SDK 选择 `bench_llvm`、`bench_sdk`、`bench_cli` 和仓库外的 `bench_work`，构建复用的 TCP metrics helper：
 
 ```sh
-mkdir -p "$bench_work/bin" "$bench_work/cache" "$bench_work/target"
-bench_source="$PWD/tests/benchmarks/http-layers"
-bench_http="$bench_sdk/src/scoop.http/native"
-bench_llhttp="$bench_sdk/vendor/llhttp"
-
-"$bench_llvm/bin/clang" -O2 -g -fno-omit-frame-pointer \
-  -Wall -Wextra -Werror -Wno-unused-parameter \
-  -I"$bench_http" -I"$bench_llhttp/include" \
-  "$bench_source/codec_micro.c" \
-  "$bench_http/data.c" "$bench_http/http1.c" "$bench_http/http1_callbacks.c" \
-  "$bench_llhttp/src/api.c" "$bench_llhttp/src/http.c" "$bench_llhttp/src/llhttp.c" \
-  -o "$bench_work/bin/codec-micro"
-
-"$bench_llvm/bin/clang" -O2 -I"$bench_http" -I"$bench_llhttp/include" \
-  -c "$bench_source/http_diag.c" -o "$bench_work/bin/http_diag.o"
-"$bench_llvm/bin/llvm-ar" rcs "$bench_work/bin/libhttpdiag.a" "$bench_work/bin/http_diag.o"
-
-# Reuse the TCP benchmark's Linux listener configuration and metrics helper.
+mkdir -p "$bench_work/bin"
 "$bench_llvm/bin/clang" -O2 -I"$bench_sdk/include" \
   -Decho_metrics=bench_metrics -Decho_configure_tcp=bench_tcp_options \
   -c tests/benchmarks/tcp-echo/metrics.c -o "$bench_work/bin/metrics.o"
 "$bench_llvm/bin/llvm-ar" rcs "$bench_work/bin/libbenchmetrics.a" "$bench_work/bin/metrics.o"
-
-PATH="$bench_cli:$bench_llvm/bin:$PATH" scoop build "$bench_source/thin_server.scoop" \
-  --release --sysroot "$bench_sdk" --cache-dir "$bench_work/cache" \
-  --target-dir "$bench_work/target" --library-path "$bench_work/bin" \
-  --unwind-prefix "$bench_sdk/lib/x86_64-unknown-linux-gnu/unwind" \
-  --keep-symbols -o "$bench_work/bin/thin-server"
 ```
-
-平台 C compiler／headers 需要额外设置时，沿配套 SDK 的正常 `--cc` 参数传入。
-
-## 从手写 TCP 服务逐层替换
 
 `manual_server.scoop` 是不依赖 HTTP 库的起点，只使用 AsyncTcpStream、NativeByteBuffer 和少量手写报文处理。它识别头部结束与起始行，支持受控基准中的无正文 GET／HEAD、三个固定路径、分段输入和连续请求；不实现通用 HTTP 字段校验、请求正文、升级、超时或完整会话语义。每条连接复用 16 KiB 输入与 64 KiB 输出缓冲，静态响应预编码，输出按同一 64 KiB 上限写入。
 
@@ -77,7 +39,7 @@ PATH="$bench_cli:$bench_llvm/bin:$PATH" scoop build "$bench_source/thin_server.s
 
 每一步检查实际响应，测吞吐、每请求 CPU、P50／P80 和 RSS；完整原版 server 与 Go 作为同轮参照。相邻两版正反顺序各运行一次，保持负载、SDK、绑核、连接数、默认 GC 和计时方式相同；计数与性能测量分开。多次相邻对照的差额不是可以精确相加的成本账本，短测波动及所有成功样本均应保留。此程序的性能不代表完整 HTTP 实现。
 
-先将起点复制到仓库外，使用已构建的 `benchmetrics`、固定 SDK 和 CLI；不需要 `libhttpdiag.a`。命令行参数为 worker 数与端口：
+先将起点复制到仓库外，使用已构建的 `benchmetrics`、固定 SDK 和 CLI。命令行参数为 worker 数与端口：
 
 ```sh
 cp "$bench_source/manual_server.scoop" "$bench_work/server.scoop"
@@ -250,17 +212,3 @@ bench_llvm=/home/chenxu/benchmarks/http-improvements-20261112-round28/candidate/
 ```
 
 本轮 76 个无仪表样本共 **129,999,833 个请求**，无 wrk 错误；锁与分配追踪、CPU profile 和性能计时分别执行。初版测试的类型约束和 EOF 断言已修正，相关复测及 moving／minor 发布测试通过。原始失败、全部结果、符号、`lock-comparison.json`、`allocation-comparison.json` 与复现脚本位于 B59，详见 [B59 记录](../../../docs/asyncio-backends/PROGRESS.md#第五十九轮发布-job-只读状态并减少-http-输出状态读取)。下一轮从 B59 SDK 重建所选中间程序，再判断最大成本；不把本轮优化前的差额继续当成新底座成本，不覆盖固定资源。
-
-## 测量
-
-`codec-micro MODE COUNT SPLIT COUNT_ALLOC` 重用 parser，输入为 46 字节的 `GET /small HTTP/1.1`，仅带 Host。`llhttp` 模式没有用户回调，是协议核心下界；`bridge` 使用生产回调、字段和事件队列，读取事件并全部释放。SPLIT 为 0 时整条输入，为 1 时每次输入一字节。CPU 时间不含 parser 建立和销毁，输出 checksum 和请求数，构建时必须保留 assert。
-
-```sh
-taskset -c 0 "$bench_work/bin/codec-micro" llhttp 1000000 0 0
-taskset -c 0 "$bench_work/bin/codec-micro" bridge 1000000 0 0
-BENCH_TCP_NODELAY=1 taskset -c 0 "$bench_work/bin/thin-server" 1 18081 native
-```
-
-独立计数程序沿相同 C 构建命令增加 `-DALLOC_COUNT -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=free`，另存为 `codec-alloc`，以 `bridge 1000 0 1` 运行。带计数的时长不进入性能表。字节数是请求的分配容量之和，不是峰值占用或 allocator 实际分配大小。
-
-网络实验先逐字节验证正文，再运行独立绑核客户端；对各模式交替正序／逆序运行，使用相同 worker、连接数、预热和测量时间。吞吐测试与 profiler／uprobes 分开。`/__metrics` 的 C 输出可能与连接结束日志共享一行，读取时按 `METRICS ` 标记解码，不能要求标记位于行首。实际结果与诊断边界见 [HTTP 主路径记录](../../../docs/asyncio-backends/PROGRESS.md#第四十四轮http-解析传输与语言边界的主路径定位)。

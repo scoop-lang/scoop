@@ -58,6 +58,11 @@ fn parameter(function: &mir::Function, position: usize) -> bool {
         }
         mir::visit_block_exprs(block, &mut |e| match e.kind {
             mir::ExprKind::Local(id) if id == local => read = true,
+            mir::ExprKind::AddressOf {
+                local: id,
+                purpose: mir::LocalAddressUse::ReadOnlyArgument,
+                ..
+            } if id == local => read = true,
             mir::ExprKind::AddressOf { local: id, .. } if id == local => exposed = true,
             _ => {}
         });
@@ -177,6 +182,10 @@ fn materialize(
     registry: &mut LocalValueRegistry,
 ) -> Option<(mir::FunctionId, mir::Type, mir::Type)> {
     let mut body = inliner.reader_template(module, callee)?.clone();
+    // Earlier readers can have changed this body since call-site selection.
+    if !parameter(&body, position) {
+        return None;
+    }
     let pointee = body.params[position].ty.clone();
     let ptr = mir::Type::Ptr(Box::new(pointee.clone()));
     let exact = &mut module.meta.source_exact_types;
@@ -205,7 +214,15 @@ fn materialize(
             }
         }
         mir::visit_block_exprs_mut(block, &mut |e| {
-            if matches!(e.kind, mir::ExprKind::Local(id) if id == original) {
+            if matches!(e.kind, mir::ExprKind::AddressOf {
+                local,
+                purpose: mir::LocalAddressUse::ReadOnlyArgument,
+                ..
+            } if local == original)
+            {
+                // Forward the borrowed input, not the removed parameter's empty slot.
+                e.kind = mir::ExprKind::Local(pointer);
+            } else if matches!(e.kind, mir::ExprKind::Local(id) if id == original) {
                 e.kind = mir::ExprKind::PtrLoad {
                     pointer: Box::new(mir::Expr::local(pointer, ptr.clone())),
                     pointee: Box::new(pointee.clone()),

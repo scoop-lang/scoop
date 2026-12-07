@@ -99,7 +99,7 @@ def load_result(output):
     return result
 
 
-def run_sample(args, variant, workers, case, repeat):
+def run_sample(args, variant, workers, case, repeat, *, make_load=load_command, verify=preflight):
     directory = args.output / f"{variant}-w{workers}-c{args.connections}-{case}-r{repeat}"
     saved = directory / "result.json"
     if saved.exists():
@@ -114,7 +114,7 @@ def run_sample(args, variant, workers, case, repeat):
         "connections": args.connections,
         "case": case,
         "repeat": repeat,
-        "tool": "wrk" if args.rate is None else "oha",
+        "tool": getattr(args, "load_tool", "wrk" if args.rate is None else "oha"),
         "rate_per_second": args.rate,
         "cpu_affinity": "none",
         "warmup_s": args.warmup,
@@ -124,8 +124,8 @@ def run_sample(args, variant, workers, case, repeat):
     }
     try:
         server, result["server_command"] = start(args.work, directory, variant, workers, args.port)
-        result["verified_before"] = len(preflight(args.port))
-        warm_command = load_command(args, case, args.warmup)
+        result["verified_before"] = len(verify(args.port))
+        warm_command = make_load(args, case, args.warmup)
         warm = subprocess.run(
             warm_command,
             env=environment(),
@@ -138,7 +138,7 @@ def run_sample(args, variant, workers, case, repeat):
         (directory / "warmup.stderr").write_text(warm.stderr)
         result["warmup"] = load_result(warm.stdout)
         time.sleep(args.phase_settle)
-        result["client_command"] = load_command(args, case, args.seconds)
+        result["client_command"] = make_load(args, case, args.seconds)
         before = snapshot(server.pid)
         children_before = resource.getrusage(resource.RUSAGE_CHILDREN)
         rss = [before["rss_bytes"]]
@@ -192,7 +192,7 @@ def run_sample(args, variant, workers, case, repeat):
             server_after=after,
             host_cpu_before=host_cpu._asdict(),
             host_cpu_after=host_after._asdict(),
-            verified_after=len(preflight(args.port)),
+            verified_after=len(verify(args.port)),
             rss_sample_interval_s=0.1,
         )
         save(saved, result)

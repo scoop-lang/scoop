@@ -80,11 +80,7 @@ impl FinalLinkOptions {
                 .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?,
             target,
         );
-        Ok(vec![
-            root.clone(),
-            root.join("openssl/lib"),
-            root.join("nghttp2/lib"),
-        ])
+        Ok(vec![root.clone(), root.join("openssl/lib")])
     }
 }
 

@@ -1,5 +1,27 @@
 # Scoop / Go net/http / Gin / Axum HTTP 服务端基准
 
+本轮 HTTP/1／HTTP/2 后端迁移的对比入口为 [compare_codecs.py](compare_codecs.py) 与 [compare_servers.py](compare_servers.py)，结果见 [迁移性能报告](../../docs/http-backend/REPORT.md)。前者通过相同公开 API 对比固定的旧后端、迁移初版和调优版；后者复用本文的计时与响应核验流程，交错测量指定的 Scoop 可执行文件。
+
+```sh
+python3 benchmark/http/compare_codecs.py \
+  --binary native=/path/to/codecs-native --binary scoop=/path/to/codecs-scoop \
+  --output /path/outside/repo/codecs --repeats 5
+
+uv run --with psutil==7.2.2 python benchmark/http/compare_servers.py \
+  --binary native=/path/to/server-native --binary scoop=/path/to/server-scoop \
+  --output /path/outside/repo/http1 --protocol h1 --repeats 3
+
+uv run --with psutil==7.2.2 --with h2==4.3.0 python benchmark/http/compare_servers.py \
+  --binary native=/path/to/server-native --binary scoop=/path/to/server-scoop \
+  --output /path/outside/repo/http2 --protocol h2 --connections 8 --http2-parallel 8 --repeats 3
+```
+
+协议 benchmark 用 `scoop build benchmark/http --release --sysroot /path/to/sdk -o /path/to/codecs` 构建；网络服务用本文的 [server.scoop](scoop/server.scoop)，额外参数 `h2` 启用已有的明文 HTTP/2 前言选择。构建旧／新后端时使用各自四个 HTTP Cone 产物，其余编译器、runtime、依赖和 benchmark 源码相同。各版本的可执行文件在计时前固定，构建过程不纳入测量。
+
+HTTP/2 使用 oha 1.17.0 的独立 Rust HTTP/2 对端，`connections × http2-parallel` 为在途请求数；每个样本前后用 Python h2 逐字节核验同一连接上 10 条交错流的真实响应。`--rate` 可分别测相同负载下的 H1／H2 延迟。`compare_codecs.py --gc-stats` 单独记录分配和 GC，不能将这组带统计的计时替代正常测量。原始日志、JSON、采样栈与临时产物保存在仓库外。
+
+oha 定时容量测量显式等待在途请求结束；HTTP/2 固定速率测量使用 `seconds × rate` 的有限请求数，保留 latency correction，避免定时边界取消请求而把正常收尾记成后端错误。实际完成时间仍取客户端结果，预热、核验和停机不进入服务端 CPU 窗口。
+
 使用真实 TCP 回环连接比较四个普通服务器程序。Scoop 直接使用指定安装的
 `scoop.http.server`、`AsyncRuntime`、JSON codec 和预编译 runtime，不重建系统库。
 Go 使用 `net/http.ServeMux` 或 `gin.New()`；Axum 使用 Router 与 Tokio。

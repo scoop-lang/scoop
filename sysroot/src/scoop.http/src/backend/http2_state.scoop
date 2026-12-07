@@ -1,0 +1,327 @@
+package scoop.http
+
+import scoop.collections.ArrayDeque
+import scoop.collections.HashMap
+
+internal struct Http2Window(val credit: Long, val reclaimed: Long = 0L)
+
+internal struct Http2WireHead(val length: Long, val type: Int, val flags: Int, val streamId: Int)
+
+internal struct Http2PendingHead(val fields: Array<HttpField>, val endStream: Boolean)
+
+internal struct Http2Control(
+    val type: Int,
+    val flags: Int,
+    val streamId: Int,
+    val payload: Array<Byte>
+)
+
+internal class Http2StreamState(val id: Int, send: Long, receive: Long) : Closeable {
+    private var firstHead: Http2PendingHead? = None
+    private var moreHeads: ArrayDeque<Http2PendingHead>? = None
+    private var bodyStorage: HttpByteStorage? = None
+    internal var bodyOffset: Long = 0L
+    internal var trailers: Array<HttpField> = httpEmptyFields
+    internal var sendWindow: Http2Window = Http2Window(send)
+    internal var receiveWindow: Http2Window = Http2Window(receive)
+    internal var sendRemaining: Long = -1L
+    internal var receivedLength: Long = -1L
+    internal var receivedBytes: Long = 0L
+    internal var unconsumed: Long = 0L
+    internal var headRequest: Boolean = false
+    internal var connectRequest: Boolean = false
+    internal var receivedFinal: Boolean = false
+    internal var receivedTrailers: Boolean = false
+    internal var receiveDone: Boolean = false
+    internal var receiveNoBody: Boolean = false
+    internal var sentFinal: Boolean = false
+    internal var sendOpen: Boolean = false
+    internal var sendEof: Boolean = false
+    internal var sendDone: Boolean = false
+    internal var closed: Boolean = false
+    internal var reset: Boolean = false
+    internal var opened: Boolean = false
+    internal var queued: Boolean = false
+    internal val pendingBody: Long
+        get() = when (bodyStorage) {
+            case Some(val storage) -> storage.size - bodyOffset
+            case None -> 0L
+        }
+    internal val body: HttpByteStorage
+        get() = when (bodyStorage) {
+            case Some(val storage) -> storage
+
+            case None -> {
+                val storage = HttpByteStorage();
+                bodyStorage = Some(storage);
+                storage
+            }
+        }
+    internal val hasHeaders: Boolean
+        get() = when (firstHead) {
+            case Some(_) -> true
+            case None -> false
+        }
+    internal fun queueHead(head: Http2PendingHead) {
+        when (firstHead) {
+            case None -> firstHead = Some(head)
+
+            case Some(_) -> {
+                val queue = when (moreHeads) {
+                    case Some(val value) -> value
+
+                    case None -> {
+                        val value = ArrayDeque<Http2PendingHead>();
+                        moreHeads = Some(value);
+                        value
+                    }
+                }
+                queue.addLast(head)
+            }
+        }
+    }
+    internal fun takeHead(): Http2PendingHead {
+        val head = firstHead!!
+        firstHead = when (moreHeads) {
+            case Some(val queue) -> queue.removeFirstOrNone()
+            case None -> None
+        }
+        return head
+    }
+    public override fun close() {
+        firstHead = None
+        when (moreHeads) {
+            case Some(val queue) -> queue.clear();
+            case None -> {}
+        }
+        moreHeads = None
+        when (bodyStorage) {
+            case Some(val storage) -> storage.close();
+            case None -> {}
+        }
+        bodyStorage = None
+        trailers = httpEmptyFields
+    }
+}
+
+internal class Http2State(
+    internal val role: HttpRole,
+    internal val options: Http2ReceiveOptions,
+    internal val limits: Http2Limits,
+    internal val settings: Http2Settings
+) : Closeable {
+    internal val streams: HashMap<Int, Http2StreamState> = HashMap<Int, Http2StreamState>()
+    internal val waiting: ArrayDeque<Http2StreamState> = ArrayDeque<Http2StreamState>()
+    internal val ready: ArrayDeque<Http2StreamState> = ArrayDeque<Http2StreamState>()
+    internal val controls: ArrayDeque<Http2Control> = ArrayDeque<Http2Control>()
+    internal val events: ArrayDeque<Http2Event> = ArrayDeque<Http2Event>()
+    internal val frameHeader: HttpByteStorage = HttpByteStorage()
+    internal val input: HttpByteStorage = HttpByteStorage()
+    internal val headerBlock: HttpByteStorage = HttpByteStorage()
+    internal val output: HttpByteStorage = HttpByteStorage()
+    internal val compressed: HttpByteStorage = HttpByteStorage()
+    internal val decoder: HpackDecoder = HpackDecoder(4096U)
+    internal val encoder: HpackEncoder = HpackEncoder()
+    internal var receiveWindow: Http2Window = Http2Window(65535L)
+    internal var sendWindow: Http2Window = Http2Window(65535L)
+    internal var peerInitialWindow: Long = 65535L
+    internal var receiveInitialWindow: Long = 65535L
+    internal var localSettingsPending: Boolean = true
+    internal var peerFrameSize: Long = 16384L
+    internal var peerConcurrentStreams: Long = 2147483647L
+    internal var localActive: Long = 0L
+    internal var peerActive: Long = 0L
+    internal var nextStreamId: Int = 1
+    internal var lastPeerStream: Int = 0
+    internal var lastProcessedStream: Int = 0
+    internal var localGoAway: Boolean = false
+    internal var remoteGoAway: Boolean = false
+    internal var localLastStream: Int = 2147483647
+    internal var remoteLastStream: Int = 2147483647
+    internal var terminated: Boolean = false
+    internal var inputEnded: Boolean = false
+    internal var failure: HttpException? = None
+    internal var position: Long = 0L
+    internal var magicPosition: Long = if (role == HttpRole.Server) 0L else 24L
+    internal var sendMagic: Boolean = role == HttpRole.Client
+    internal var firstPeerFrame: Boolean = true
+    internal var frame: Http2WireHead? = None
+    internal var payloadPosition: Long = 0L
+    internal var attributedStream: Int = 0
+    internal var dataStream: Http2StreamState? = None
+    internal var dataPadding: Long = 0L
+    internal var dataBodyEnd: Long = 0L
+    internal var dataIgnored: Boolean = false
+    internal var dataDelivered: Long = 0L
+    internal var continuationStream: Int = 0
+    internal var continuations: Long = 0L
+    internal var readingStream: Http2StreamState? = None
+    internal var readingEnd: Boolean = false
+    internal var requestStartPending: Boolean = false
+    internal var compressedOffset: Long = 0L
+    internal var writingStream: Http2StreamState? = None
+    internal var writingEnd: Boolean = false
+    internal var writingFirst: Boolean = true
+    internal var outputOffset: Long = 0L
+    internal var outputStream: Int = 0
+    internal var outputKind: Http2OutputKind = Http2OutputKind.Control
+
+    init {
+        val payload = http2SettingsPayload(settings)
+        controls
+            .addLast(
+                Http2Control(
+                    4,
+                    0,
+                    0,
+                    if (role == HttpRole.Client)
+                        payload
+                    else
+                        Array<Byte>(30L) { i -> payload[if (i < 6L) i else i + 6L] }
+                )
+            )
+    }
+
+    internal fun operation(detail: String, id: Int = 0, code: Int = -501): Nothing =
+        throw http2Failure("HTTP/2 operation", code, detail, id)
+
+    internal fun checkOpen() {
+        when (failure) {
+            case Some(val error) -> throw error;
+            case None -> {}
+        }
+        if (terminated || inputEnded) operation("HTTP/2 session is ended", 0, -519)
+    }
+
+    internal fun newStream(id: Int): Http2StreamState {
+        val stream = Http2StreamState(id, peerInitialWindow, receiveInitialWindow)
+        streams[id] = stream
+        return stream
+    }
+
+    internal fun enqueue(stream: Http2StreamState) {
+        if (!stream.queued &&
+            stream.opened &&
+            !stream.closed &&
+            (
+                stream.hasHeaders ||
+                    (
+                        stream.pendingBody !=
+                            0L &&
+                            stream.sendWindow.credit >
+                            0L &&
+                            sendWindow.credit >
+                            0L
+                    ) ||
+                    (stream.sendEof && !stream.sendDone && stream.pendingBody == 0L)
+            )
+        ) {
+            stream.queued = true;
+            ready.addLast(stream)
+        }
+    }
+
+    internal fun closeStream(stream: Http2StreamState, code: UInt) {
+        if (!stream.closed) {
+            stream.closed = true
+            if (stream.opened) {
+                if (role == HttpRole.Client) localActive -= 1L else peerActive -= 1L
+            }
+            stream.close()
+            events.addLast(Http2Event.StreamClosed(stream.id, code))
+        }
+        if (stream.unconsumed == 0L) streams.remove(stream.id)
+    }
+
+    internal fun maybeClosed(stream: Http2StreamState) {
+        if (stream.receiveDone && stream.sendDone) closeStream(stream, 0U)
+    }
+
+    internal fun streamError(stream: Http2StreamState, code: UInt) {
+        if (stream.closed) return
+        controls.addLast(Http2Control(3, 0, stream.id, http2UIntBytes(code)))
+        stream.reset = true
+        closeStream(stream, code)
+    }
+
+    internal fun connectionError(code: UInt, detail: String) {
+        if (terminated) return
+        terminated = true
+        queueGoAway(code, detail.toByteArray(), lastProcessedStream)
+    }
+
+    internal fun queueGoAway(code: UInt, debug: Array<Byte>, last: Int) {
+        if (last > localLastStream) operation("GOAWAY cannot increase the last stream ID")
+        localLastStream = last;
+        localGoAway = true
+        val bytes = Array<Byte>(8L + debug.size) { i ->
+            if (i < 4L)
+                (last.toUInt() shr ((3L - i) * 8L)).toByte()
+            else if (i < 8L) (code shr ((7L - i) * 8L)).toByte() else debug[i - 8L]
+        }
+        controls.addLast(Http2Control(7, 0, 0, bytes))
+    }
+
+    internal val wantsRead: Boolean
+        get() = !inputEnded &&
+            !terminated &&
+            (!(localGoAway || remoteGoAway) || localActive != 0L || peerActive != 0L)
+    internal val wantsWrite: Boolean
+        get() = outputOffset <
+            output.size ||
+            sendMagic ||
+            when (writingStream) {
+                case Some(_) -> true;
+                case None -> false
+            } ||
+            controls.size !=
+            0L ||
+            ready.size !=
+            0L ||
+            (
+                !terminated &&
+                    !localGoAway &&
+                    !remoteGoAway &&
+                    waiting.size !=
+                    0L &&
+                    localActive <
+                    peerConcurrentStreams
+            )
+
+    public override fun close() {
+        for (stream in streams.values)
+            stream.close()
+        streams.clear();
+        waiting.clear();
+        ready.clear();
+        controls.clear();
+        events.clear()
+        frameHeader.close();
+        input.close();
+        headerBlock.close();
+        output.close();
+        compressed.close();
+        decoder.close();
+        encoder.table.clear()
+        dataStream = None;
+        readingStream = None;
+        writingStream = None;
+        frame = None
+    }
+}
+
+internal val http2Magic: Array<Byte> = "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n".toByteArray()
+
+internal fun http2UIntBytes(value: UInt): Array<Byte> = Array<Byte>(4L) { i ->
+    (value shr ((3L - i) * 8L)).toByte()
+}
+
+internal fun http2ReadUInt(bytes: HttpByteStorage, offset: Long): UInt {
+    var result = 0U;
+    var index = 0L
+    while (index < 4L) {
+        result = (result shl 8L) or bytes[offset + index].toUByte().toUInt();
+        index += 1L
+    }
+    return result
+}

@@ -110,7 +110,6 @@ def prepare(args, target, part, work, sysroot):
         )
         for script, name, prefix, options in (
             ("build_openssl.py", "openssl", lib / "openssl", [*flags, *openssl]),
-            ("build_nghttp2.py", "nghttp2", lib / "nghttp2", flags),
             ("build_uriparser.py", "uriparser", lib, flags),
             ("build_compression.py", "compression", lib, flags),
             ("build_pcre2.py", "pcre2", lib, flags),
