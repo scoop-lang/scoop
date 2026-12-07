@@ -152,3 +152,18 @@ M4 Pro 强制 4 MiB 下限时，`/small` 的 minor STW 从 12.3% 到 5.7%，RSS 
 两台机器还各用 256 个 HTTP/1 客户端核验 5,148 个响应，并以独立 Python h2 对端在 6 条连接上逐字节核验 60 个并发流。Cone 覆盖 core、std、platform、concurrent、url、HTTP 协议、asyncio、server、client 和 server 消费程序。GC 套件覆盖移动、原生缓冲、异常时的根及实际程序启动。Linux 另测同一核的 SMT 同胞、跨核组合、稀疏高编号 CPU、拓扑退回及显式线程数。Windows 目标已交叉编译，14 个拓扑／CPU Sets 场景及单 CPU 硬亲和性在 Wine 下通过，原生 Windows 的调度行为仍需在对应系统上验证。[Linux 亲和性用例](../../runtime/tests/gc_cpu_affinity_test.c) · [Windows 用例](../../runtime/tests/windows_vm_test.c)
 
 原始计时、逐阶段 GC 统计、构建变体和测量脚本留在仓库外。nuc12 为 `~/repos/scoop-work/http-alloc-VLwVb5pj`，本机为 `~/repos/scoop-work/http-alloc-g3EKgj9r`。本机 `validation/http-timing.tsv`、`http-gc.tsv`、`http-nursery.tsv` 保存全部对照的中位数和各自可用的分布、GC 分阶段成本与请求计数。复跑主对照可在 nuc12 的测量目录运行 `python3 timing.py --phase primary`。脚本会复用已完成的样本，需要新样本时可使用独立测量目录。逐格命令保存在相应的 `result.json` 中。[基准口径](../../benchmark/http/README.md)
+
+## 运行中调节 nursery 的复测
+
+两组使用同一份 release 服务和 `98bc0df8f` 的 core、runtime。每个样本新启一个进程，以默认的 1–32 MiB 预热 2 秒。随后对照组直接读取状态，调节组在服务进程内调用 `gcSetNurseryRange(4L, 32L)`。两组都用 wrk 测量 8 秒，4 个 HTTP worker、8 个客户端线程、64 条 HTTP/1.1 连接。nuc12 服务端绑核 0–7，客户端绑核 12–19。每格交错测试三次，表内取中位数，箭头表示从默认范围到调高下限。[复跑命令](../../benchmark/http/README.md#运行中调节-nursery-的对照)
+
+| 主机 | 路径 | 千请求／秒 | P99，ms | minor／百万请求 | minor 暂停占比 | 峰值 RSS，MiB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| nuc12 | `/small` | 208.6 → 197.3 | 1.874 → 1.374 | 1,518 → 1,360 | 11.7% → 10.8% | 44.4 → 44.8 |
+| nuc12 | `/json` | 150.6 → 149.9 | 1.173 → 2.215 | 2,396 → 2,388 | 15.1% → 14.8% | 47.0 → 46.5 |
+| M4 Pro | `/small` | 111.3 → 106.2 | 0.759 → 0.857 | 3,525 → 1,374 | 8.4% → 5.7% | 43.3 → 47.7 |
+| M4 Pro | `/json` | 112.2 → 106.2 | 0.813 → 0.918 | 5,380 → 2,289 | 14.5% → 9.5% | 44.4 → 50.0 |
+
+minor 次数和暂停取测量前后 `gcNurseryState()` 的差值，暂停占比以测量窗口的墙钟时间为分母。RSS 为每 100 ms 采样的服务进程峰值。24 个样本共完成 27,767,322 个计时请求，预热和计时均为零错误。每个样本结束后，在同一进程调用 `gcSetNurseryRange(1L, 1L)`，读到的目标和有效下限均为 1 MiB，minor 次数与调低前相同，随后 HTTP 响应核验通过。两台机器各自的原始快照与逐次结果保存在 `~/repos/scoop-work/gc-nursery-range-hjjTTGZq/http/`。
+
+M4 Pro 上，调高下限后两条路径每百万请求的 minor 分别减少 61% 和 57%，峰值 RSS 中位数分别增加 4.5 和 5.6 MiB，吞吐下降 4.6% 和 5.4%。nuc12 的 `/json` 在默认范围下收尾目标中位数已达 4.22 MiB，调高下限对 minor 频率和吞吐的影响都小于 1%。nuc12 的吞吐和尾延迟轮间波动较大，例如 `/small` 的三次吞吐范围为 197.5–224.1 和 176.9–213.4 千请求／秒。本轮支持应用按阶段权衡暂停、吞吐与内存，尚无依据将 4 MiB 作为通用默认下限。

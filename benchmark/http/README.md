@@ -113,6 +113,17 @@ macOS 没有这里使用的硬绑核。worker 只限制应用执行器并行度�
 Go runtime 辅助线程仍由系统调度；所有辅助线程 CPU 均纳入结果，线程数单独记录。
 P／E 核调度和桌面背景活动保持实际状态，短测不能推断长期尾延迟或统计显著性。
 
+### 运行中调节 nursery 的对照
+
+用配套的 core 和 runtime 构建同一个服务程序，准备 wrk 4.2 并将其加入 `PATH`，输出目录选在仓库外。
+
+```sh
+scoop build benchmark/http/scoop/server.scoop --release --keep-symbols --debug-info line-tables -o /tmp/scoop-http-server
+uv run --with psutil==7.2.2 python benchmark/http/compare_nursery.py --binary /tmp/scoop-http-server --output /tmp/scoop-http-nursery-run
+```
+
+每个样本新启一个进程，使用 4 个 HTTP worker、64 个连接，先在默认范围下预热 2 秒，再保留原配置或由程序调用 `gcSetNurseryRange(4L, 32L)`。脚本在 `/small` 和 `/json` 上交错测试三轮，每次测量 8 秒，从前后两个 `gcNurseryState()` 快照取分配、minor 次数和暂停的差值。测量后在同一进程把范围收至 1 MiB 并核验响应。控制通过服务的标准输入传递。Linux 可传 `--server-cpus 0-7 --client-cpus 12-19` 复现 nuc12 的绑核条件。[双机结果](../../docs/http-server/REQUEST-ALLOCATION-RESULTS.md#运行中调节-nursery-的复测)
+
 ## 格式与静态检查
 
 ```sh
