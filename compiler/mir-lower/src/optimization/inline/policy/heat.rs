@@ -44,11 +44,11 @@ pub(in crate::optimization) fn with_profile(
     marker: Option<&mir::ProfileMarker>,
     profiling: &mir::MirProfiling,
 ) -> InlineHeat {
-    if !profiling.feedback {
+    let Some(feedback) = &profiling.feedback else {
         return heat;
-    }
+    };
     let frequency = marker
-        .and_then(|marker| profiling.frequencies.get(&marker.site).copied())
+        .map(|marker| feedback.scoped_frequency(&marker.resolve(profiling)))
         .unwrap_or(Err(MissingCount::NotEmitted));
     heat.profile = Some(ProfileHeat {
         location: marker.map(|marker| profiling.location(marker.site)),

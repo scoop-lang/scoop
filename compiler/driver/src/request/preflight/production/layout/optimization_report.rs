@@ -54,12 +54,12 @@ pub(super) fn render(
             OptimizationDecision::Inline { target, outcome, estimate, heat } => json!({
                 "pass": "inline", "outcome": decisions::inline(*outcome),
                 "target": target_info(module, target),
-                "estimate": estimate.as_deref().map(decisions::estimate),
-                "heat": decisions::heat(*heat),
+                "estimate": estimate.as_deref().map(|estimate| decisions::estimate(estimate, &event.site.profile_inlined_at)),
+                "heat": decisions::heat(*heat, &event.site.profile_inlined_at),
             }),
             OptimizationDecision::StringFusion { heat, fused, parts, concatenations } => json!({
                 "pass": "string-fusion", "fused": fused, "parts": parts,
-                "concatenations": concatenations, "heat": decisions::heat(*heat),
+                "concatenations": concatenations, "heat": decisions::heat(*heat, &event.site.profile_inlined_at),
             }),
             OptimizationDecision::Allocation { kind, ty, outcome } => json!({
                 "pass": "allocation-elision", "kind": decisions::allocation_kind(*kind),

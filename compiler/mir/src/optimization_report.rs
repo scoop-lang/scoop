@@ -26,6 +26,7 @@ pub struct OptimizationSite {
     pub statement: usize,
     pub span: SourceSpan,
     pub inline_path: Vec<Callee>,
+    pub profile_inlined_at: Vec<scoop_profile::InlineOrigin>,
 }
 
 #[derive(Debug)]

@@ -10,6 +10,7 @@ struct FusionDecision {
     span: mir::SourceSpan,
     heat: InlineHeat,
     heat_used: bool,
+    profile_inlined_at: Vec<scoop_profile::InlineOrigin>,
     fused: bool,
     parts: usize,
     concatenations: usize,
@@ -97,6 +98,7 @@ pub(super) fn run(module: &mut mir::Module, observer: Option<&Observer<'_>>) {
                             statement: decision.statement,
                             span: decision.span,
                             inline_path: Vec::new(),
+                            profile_inlined_at: decision.profile_inlined_at,
                         },
                         OptimizationDecision::StringFusion {
                             heat: decision.heat,
@@ -129,6 +131,7 @@ fn fuse(
     observe: bool,
 ) -> Vec<FusionDecision> {
     let mut decisions = Vec::new();
+    let mut profile_inlined_at = Vec::new();
     let mut heat = inline::with_profile(static_heat, None, profiling);
     let mut origins: HashMap<mir::LocalId, Origin> = HashMap::new();
     let mut removed = HashSet::new();
@@ -136,6 +139,9 @@ fn fuse(
         let statement = &block.statements[index];
         if let mir::StatementKind::ProfileCounter(marker) = &statement.kind {
             if marker.kind == scoop_profile::PositionKind::Block {
+                if observe && profiling.feedback.is_some() {
+                    profile_inlined_at = marker.resolve(profiling).inlined_at;
+                }
                 heat = inline::with_profile(static_heat, Some(marker), profiling);
             }
             continue;
@@ -165,12 +171,13 @@ fn fuse(
                             .iter()
                             .all(|part| matches!(part, mir::StringConcatPart::Literal(_)));
                     let fused = !heat_used || heat.numerator > heat.denominator;
-                    if observe || profiling.feedback {
+                    if observe || profiling.feedback.is_some() {
                         decisions.push(FusionDecision {
                             statement: index,
                             span: statement.span,
                             heat,
                             heat_used,
+                            profile_inlined_at: profile_inlined_at.clone(),
                             fused,
                             parts: chain.parts.len(),
                             concatenations: chain.concatenations,

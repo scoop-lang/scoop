@@ -14,7 +14,7 @@
 
 设计选定在 Use 模式将逻辑来源附在原 MIR 块、调用和分支上，保留程序原有控制流。隔离标记和多余边块的对照用于量化这项改动的影响。训练模式仍须在真正经过的边上准确计数。用已训练及留出输入检查结果、LIR 分块和墙钟，并验证既有的最长轮询间隔、异常出口及 GC 行为。[控制流与内联上下文](DESIGN.md#73-反馈构建的控制流与内联上下文) · [循环专测](../../compiler/mir-lower/src/tests/optimization/poll_chunks.rs)
 
-训练映射已有 `inlined_at`。reader 先按正文和展开栈配对分子、分母，再把结果累加到逻辑正文位置。内联评分只按 `marker.site` 查询。同一 helper 在热、冷两个 caller 中各有一份展开时，两份数据会被合并。下一步让评分以逻辑位置和展开栈查询，明确区分实测零、缺测与部分覆盖。反馈阶段才产生的新副本沿用静态热度，直至有对应的观测。验收用同一 helper 两份热度相反的副本，检查追加决策、已消耗的增长额度和留出输入。[反馈读取](../../compiler/profile/src/feedback.rs) · [内联评分](../../compiler/mir-lower/src/optimization/inline/policy/heat.rs) · [Clang 的内联后上下文采集](https://releases.llvm.org/22.1.0/tools/clang/docs/UsersManual.html#profiling-with-instrumentation)
+主线同步时，训练映射已有 `inlined_at`。当时 reader 先按正文和展开栈配对分子、分母，再把结果累加到逻辑正文位置。当时内联评分只按 `marker.site` 查询。同一 helper 在热、冷两个 caller 中各有一份展开时，两份数据会被合并。现已让评分以逻辑位置和展开栈查询，明确区分实测零、缺测与部分覆盖。反馈阶段才产生的新副本沿用静态热度，直至有对应的观测。验收用同一 helper 两份热度相反的副本，检查追加决策、已消耗的增长额度和留出输入。[反馈读取](../../compiler/profile/src/feedback.rs) · [内联评分](../../compiler/mir-lower/src/optimization/inline/policy/heat.rs) · [Clang 的内联后上下文采集](https://releases.llvm.org/22.1.0/tools/clang/docs/UsersManual.html#profiling-with-instrumentation)
 
 ## 2. 让普通条件分支使用已经采到的边计数
 

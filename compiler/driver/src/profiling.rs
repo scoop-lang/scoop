@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 pub struct LoadedProfile {
     pub target: String,
-    pub feedback: scoop_profile::Feedback,
+    pub feedback: std::sync::Arc<scoop_profile::Feedback>,
     pub maps: Vec<scoop_profile::ProfileMap>,
     pub input_paths: Vec<PathBuf>,
     pub compiler_inputs: Vec<scoop_protocol::CompilerInputV1>,
@@ -71,7 +71,7 @@ pub fn read_profile(
         .collect();
     Ok(LoadedProfile {
         target: index.target,
-        feedback,
+        feedback: feedback.into(),
         maps,
         input_paths,
         compiler_inputs,

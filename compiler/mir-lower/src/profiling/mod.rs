@@ -2,6 +2,8 @@
 
 use std::collections::{HashMap, HashSet};
 
+use std::sync::Arc;
+
 use la_arena::Arena;
 use scoop_identity::CallableDefinitionOwner;
 use scoop_mir as mir;
@@ -20,7 +22,7 @@ pub enum ProfilingInput<'a> {
     #[default]
     Off,
     Generate,
-    Use(&'a Feedback),
+    Use(&'a Arc<Feedback>),
 }
 
 impl ProfilingInput<'_> {
@@ -35,25 +37,7 @@ impl ProfilingInput<'_> {
             Instrumentation::Off
         };
         if let Self::Use(feedback) = self {
-            profiling.feedback = true;
-            for (index, plan) in profiling.plans.iter().enumerate() {
-                for (position, definition) in plan.positions.iter().enumerate() {
-                    let site = mir::ProfileSite {
-                        plan: mir::ProfilePlanId(index as u32),
-                        position: position as u32,
-                    };
-                    let location = scoop_profile::Location {
-                        body: plan.key,
-                        position: position as u32,
-                    };
-                    profiling.counts.insert(site, feedback.count(location));
-                    if matches!(definition.kind, PositionKind::Call | PositionKind::Block) {
-                        profiling
-                            .frequencies
-                            .insert(site, feedback.frequency(location));
-                    }
-                }
-            }
+            profiling.feedback = Some(Arc::clone(feedback));
         }
     }
 }

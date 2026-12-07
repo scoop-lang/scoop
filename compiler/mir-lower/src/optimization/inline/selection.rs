@@ -133,7 +133,8 @@ impl Context<'_, '_> {
         for candidate in candidates {
             let block_id = candidate.block;
             let statement_index = candidate.statement;
-            let statement = &function.body.blocks[block_id].statements[statement_index];
+            let block = &function.body.blocks[block_id];
+            let statement = &block.statements[statement_index];
             let mir::StatementKind::Call(effect) = &statement.kind else {
                 unreachable!()
             };
@@ -155,6 +156,7 @@ impl Context<'_, '_> {
                             block: block_id,
                             statement: statement_index,
                             span: statement.span,
+                            profile_inlined_at: self.profile_path(block, statement_index),
                             inline_path: ancestry[index(block_id)]
                                 .iter()
                                 .map(|t| t.callee())
@@ -411,6 +413,7 @@ impl Context<'_, '_> {
                         block: block_id,
                         statement,
                         span: node.span,
+                        profile_inlined_at: self.profile_path(block, statement),
                         inline_path: ancestry.iter().map(|t| t.callee()).collect(),
                     },
                     OptimizationDecision::Inline {
@@ -424,6 +427,19 @@ impl Context<'_, '_> {
                 );
             }
         }
+    }
+
+    fn profile_path(
+        &self,
+        block: &mir::BasicBlock,
+        statement: usize,
+    ) -> Vec<scoop_profile::InlineOrigin> {
+        if self.feedback
+            && let Some(marker) = mir::profile_call_before(block, statement)
+        {
+            return marker.resolve(&self.module.meta.profiling).inlined_at;
+        }
+        Vec::new()
     }
 
     fn heat(&self, heat: InlineHeat, marker: Option<&mir::ProfileMarker>) -> InlineHeat {

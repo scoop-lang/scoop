@@ -24,6 +24,8 @@ fn missing(reason: MissingCount) -> &'static str {
         MissingCount::MissingBody => "missing-body",
         MissingCount::BodyChanged => "body-changed",
         MissingCount::NotEmitted => "not-emitted",
+        MissingCount::UnmatchedContext => "unmatched-inline-context",
+        MissingCount::GeneratedContext => "generated-inline-context",
         MissingCount::MissingRecord => "missing-record",
         MissingCount::ZeroEntry => "zero-entry",
         MissingCount::InconsistentFlow => "inconsistent-flow",

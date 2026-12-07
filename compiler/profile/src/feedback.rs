@@ -1,7 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::{
-    BodyId, BodyKey, BodyLayout, IndexedRecord, Location, PositionKind, ProfileMap, SCHEMA,
+    BodyId, BodyKey, BodyLayout, Counter, IndexedRecord, InlineOrigin, Location, PositionKind,
+    ProfileMap, SCHEMA,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -9,6 +10,8 @@ pub enum MissingCount {
     MissingBody,
     BodyChanged,
     NotEmitted,
+    UnmatchedContext,
+    GeneratedContext,
     MissingRecord,
     ZeroEntry,
     InconsistentFlow,
@@ -36,8 +39,72 @@ pub struct Feedback {
 
 #[derive(Debug)]
 struct BodyFacts {
-    counts: Vec<Count>,
-    frequencies: BTreeMap<u32, Result<Frequency, MissingCount>>,
+    total: ScopeFacts,
+    copies: BTreeMap<Vec<InlineOrigin>, ScopeFacts>,
+}
+
+#[derive(Debug, Default)]
+struct ScopeFacts {
+    positions: Vec<PositionFacts>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct PositionFacts {
+    count: Count,
+    frequency: Result<Frequency, MissingCount>,
+}
+
+impl ScopeFacts {
+    fn include(&mut self, scope: &[PositionFacts]) {
+        if self.positions.is_empty() {
+            self.positions.extend_from_slice(scope);
+        } else {
+            for (total, next) in self.positions.iter_mut().zip(scope) {
+                total.count = add_count(total.count, next.count);
+                total.frequency = add_frequency(total.frequency, next.frequency);
+            }
+        }
+    }
+
+    fn at(&self, position: u32) -> Result<&PositionFacts, MissingCount> {
+        self.positions
+            .get(position as usize)
+            .ok_or(MissingCount::NotEmitted)
+    }
+}
+
+impl PositionFacts {
+    fn paired(count: Count, entry: Count, kind: PositionKind) -> Self {
+        let frequency = match (kind, count, entry) {
+            (
+                PositionKind::Call | PositionKind::Block,
+                Count::Observed { value: calls, .. },
+                Count::Observed { value: entries, .. },
+            ) => {
+                if entries == 0 && calls != 0 {
+                    Err(MissingCount::InconsistentFlow)
+                } else {
+                    Ok(Frequency {
+                        calls,
+                        entries,
+                        partial: false,
+                    })
+                }
+            }
+            (PositionKind::Call | PositionKind::Block, Count::Missing(reason), _)
+            | (PositionKind::Call | PositionKind::Block, _, Count::Missing(reason)) => Err(reason),
+            _ => Err(MissingCount::NotEmitted),
+        };
+        Self { count, frequency }
+    }
+
+    fn frequency(&self) -> Result<Frequency, MissingCount> {
+        let frequency = self.frequency?;
+        if frequency.entries == 0 {
+            return Err(MissingCount::ZeroEntry);
+        }
+        Ok(frequency)
+    }
 }
 
 impl Feedback {
@@ -99,22 +166,18 @@ impl Feedback {
         let mut result = Self {
             body_ids: layouts.keys().map(|key| key.body).collect(),
             bodies: layouts
-                .iter()
-                .map(|(&key, layout)| {
+                .keys()
+                .map(|&key| {
                     (
                         key,
                         BodyFacts {
-                            counts: vec![
-                                Count::Missing(MissingCount::NotEmitted);
-                                layout.positions.len()
-                            ],
-                            frequencies: BTreeMap::new(),
+                            total: ScopeFacts::default(),
+                            copies: BTreeMap::new(),
                         },
                     )
                 })
                 .collect(),
         };
-        let mut scoped_bodies = BTreeSet::new();
         for ((name, hash), record) in physical {
             let counts = indexed.get(&(name.as_bytes(), hash)).copied();
             if counts.is_some_and(|counts| counts.len() != record.counters.len()) {
@@ -145,55 +208,36 @@ impl Feedback {
                     return Err("duplicate logical counter in one physical scope".into());
                 }
             }
-            for ((body, _), scope) in scopes {
-                let first_scope = scoped_bodies.insert(body);
-                let entry = scope
-                    .get(&0)
-                    .copied()
-                    .unwrap_or(Count::Missing(MissingCount::NotEmitted));
-                for (position, definition) in layouts[&body].positions.iter().enumerate() {
-                    let position = u32::try_from(position)
-                        .map_err(|_| "too many logical profile positions")?;
-                    let count = scope
+            for ((body, path), scope) in scopes {
+                let count_at = |position| {
+                    scope
                         .get(&position)
                         .copied()
-                        .unwrap_or(Count::Missing(MissingCount::NotEmitted));
-                    let total =
-                        &mut result.bodies.get_mut(&body).unwrap().counts[position as usize];
-                    *total = if first_scope {
-                        count
-                    } else {
-                        add_count(*total, count)
-                    };
-                    if !matches!(definition.kind, PositionKind::Call | PositionKind::Block) {
-                        continue;
-                    }
-                    let frequency = match (count, entry) {
-                        (
-                            Count::Observed { value: calls, .. },
-                            Count::Observed { value: entries, .. },
-                        ) => {
-                            if entries == 0 && calls != 0 {
-                                Err(MissingCount::InconsistentFlow)
-                            } else {
-                                Ok(Frequency {
-                                    calls,
-                                    entries,
-                                    partial: false,
-                                })
-                            }
-                        }
-                        (Count::Missing(reason), _) | (_, Count::Missing(reason)) => Err(reason),
-                    };
-                    let frequencies = &mut result.bodies.get_mut(&body).unwrap().frequencies;
-                    match frequencies.entry(position) {
-                        std::collections::btree_map::Entry::Vacant(slot) => {
-                            slot.insert(frequency);
-                        }
-                        std::collections::btree_map::Entry::Occupied(mut slot) => {
-                            *slot.get_mut() = add_frequency(*slot.get(), frequency);
-                        }
-                    }
+                        .unwrap_or(Count::Missing(MissingCount::NotEmitted))
+                };
+                let entry = count_at(0);
+                let facts = layouts[&body]
+                    .positions
+                    .iter()
+                    .enumerate()
+                    .map(|(index, position)| {
+                        let index = u32::try_from(index)
+                            .map_err(|_| "too many logical profile positions")?;
+                        Ok(PositionFacts::paired(count_at(index), entry, position.kind))
+                    })
+                    .collect::<Result<Vec<_>, &str>>()?;
+                let body_facts = result.bodies.get_mut(&body).unwrap();
+                body_facts.total.include(&facts);
+                // Generated ordinals identify copies only within the training record.
+                if path
+                    .iter()
+                    .all(|origin| matches!(origin, InlineOrigin::Call(_)))
+                {
+                    body_facts
+                        .copies
+                        .entry(path.clone())
+                        .or_default()
+                        .include(&facts);
                 }
             }
         }
@@ -201,29 +245,41 @@ impl Feedback {
     }
 
     pub fn count(&self, location: Location) -> Count {
-        match self.bodies.get(&location.body) {
-            Some(body) => body
-                .counts
-                .get(location.position as usize)
-                .copied()
-                .unwrap_or(Count::Missing(MissingCount::NotEmitted)),
-            None => Count::Missing(self.missing_body(location.body.body)),
-        }
+        self.body(location.body)
+            .and_then(|body| body.total.at(location.position))
+            .map_or_else(Count::Missing, |position| position.count)
     }
 
     pub fn frequency(&self, location: Location) -> Result<Frequency, MissingCount> {
-        let Some(body) = self.bodies.get(&location.body) else {
-            return Err(self.missing_body(location.body.body));
-        };
-        let frequency = body
-            .frequencies
-            .get(&location.position)
-            .copied()
-            .unwrap_or(Err(MissingCount::NotEmitted))?;
-        if frequency.entries == 0 {
-            return Err(MissingCount::ZeroEntry);
-        }
-        Ok(frequency)
+        self.body(location.body)?
+            .total
+            .at(location.position)?
+            .frequency()
+    }
+
+    /// Optimization decisions query the precise inline copy that will execute.
+    /// Scope totals remain available separately for the coverage summary.
+    pub fn scoped_frequency(&self, counter: &Counter) -> Result<Frequency, MissingCount> {
+        let body = self.body(counter.location.body)?;
+        let scope = body.copies.get(&counter.inlined_at).ok_or_else(|| {
+            for origin in &counter.inlined_at {
+                match origin {
+                    InlineOrigin::Generated(_) => return MissingCount::GeneratedContext,
+                    InlineOrigin::Call(site) if !self.bodies.contains_key(&site.body) => {
+                        return self.missing_body(site.body.body);
+                    }
+                    InlineOrigin::Call(_) => {}
+                }
+            }
+            MissingCount::UnmatchedContext
+        })?;
+        scope.at(counter.location.position)?.frequency()
+    }
+
+    fn body(&self, key: BodyKey) -> Result<&BodyFacts, MissingCount> {
+        self.bodies
+            .get(&key)
+            .ok_or_else(|| self.missing_body(key.body))
     }
 
     fn missing_body(&self, body: BodyId) -> MissingCount {

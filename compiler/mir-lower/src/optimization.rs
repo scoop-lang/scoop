@@ -164,7 +164,7 @@ fn run_with_intrinsics(
     // The same session retains templates, ancestry and all previous charges.
     for feedback in [false, true] {
         if feedback {
-            if !options.inline || !module.meta.profiling.feedback {
+            if !options.inline || module.meta.profiling.feedback.is_none() {
                 break;
             }
             inliner

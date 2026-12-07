@@ -89,6 +89,56 @@ fn inline_copies_pair_entries_and_calls_before_aggregation() {
 }
 
 #[test]
+fn optimization_frequency_matches_only_the_observed_inline_stack() {
+    let mut map = inline_map();
+    let mut generated = map.records[0].counters[3..].to_vec();
+    for counter in &mut generated {
+        counter.inlined_at = vec![InlineOrigin::Generated(0)];
+    }
+    map.records[0].counters.extend(generated);
+    let feedback =
+        Feedback::from_records(TARGET, &[map], &[counts(&[1, 100, 800, 20, 0, 1, 30])]).unwrap();
+    let frequency = |path: Vec<Location>| feedback.scoped_frequency(&counter(key(2), 1, path));
+    assert_eq!(
+        frequency(vec![at(key(1), 1)]),
+        Ok(Frequency {
+            calls: 800,
+            entries: 100,
+            partial: false
+        })
+    );
+    assert_eq!(
+        frequency(vec![at(key(1), 2)]),
+        Ok(Frequency {
+            calls: 0,
+            entries: 20,
+            partial: false
+        })
+    );
+    assert_eq!(frequency(vec![]), Err(MissingCount::UnmatchedContext));
+    assert_eq!(
+        frequency(vec![at(key(1), 1), at(key(1), 2)]),
+        Err(MissingCount::UnmatchedContext)
+    );
+    let generated = Counter {
+        location: at(key(2), 1),
+        inlined_at: vec![InlineOrigin::Generated(0)],
+    };
+    assert_eq!(
+        feedback.scoped_frequency(&generated),
+        Err(MissingCount::GeneratedContext)
+    );
+    assert_eq!(
+        feedback.frequency(generated.location),
+        Ok(Frequency {
+            calls: 830,
+            entries: 121,
+            partial: false
+        })
+    );
+}
+
+#[test]
 fn missing_inline_counter_does_not_borrow_an_unrelated_denominator() {
     let mut map = inline_map();
     map.records[0].counters.pop();

@@ -9,7 +9,7 @@ mod additive;
 fn feedback(
     module: &mir::Module,
     count: impl Fn(&scoop_profile::BodyLayout, u32) -> u64,
-) -> Feedback {
+) -> std::sync::Arc<Feedback> {
     let plans = &module.meta.profiling.plans;
     let counters = plans
         .iter()
@@ -50,6 +50,7 @@ fn feedback(
         }],
     )
     .unwrap()
+    .into()
 }
 
 fn cost_program(addend: i32) -> hir::ExportHirOutput {
