@@ -75,7 +75,7 @@ pub(super) fn dump_expr(
         ExprKind::StringConst(id) => {
             out.push_str(&format!("{pad}StringConst {}\n", string_ref(*id)));
         }
-        ExprKind::StringCopy(operation) => {
+        ExprKind::StringCopy(operation, _) => {
             let name = match operation.as_ref() {
                 crate::StringCopyOperation::Zeroed(_) => "zeroed",
                 crate::StringCopyOperation::Utf8 { .. } => "utf8",

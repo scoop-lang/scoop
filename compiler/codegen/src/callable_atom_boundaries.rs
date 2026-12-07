@@ -77,6 +77,8 @@ pub(crate) fn materialize_v1(
             | DefinitionAtomRole::CompactUnwind
             | DefinitionAtomRole::ProfileCounters
             | DefinitionAtomRole::ProfileData
+            | DefinitionAtomRole::ProfileValues
+            | DefinitionAtomRole::ProfileValueNodes
             | DefinitionAtomRole::ProfileNames) => {
                 let (segment, section) = backend_section(role)?;
                 let physical = layout.require_section(segment, section)?;
@@ -131,6 +133,8 @@ fn backend_section(
         DefinitionAtomRole::ProfileCounters => (b"__DATA", b"__llvm_prf_cnts"),
         DefinitionAtomRole::ProfileData => (b"__DATA", b"__llvm_prf_data"),
         DefinitionAtomRole::ProfileNames => (b"__DATA", b"__llvm_prf_names"),
+        DefinitionAtomRole::ProfileValues => (b"__DATA", b"__llvm_prf_vals"),
+        DefinitionAtomRole::ProfileValueNodes => (b"__DATA", b"__llvm_prf_vnds"),
         DefinitionAtomRole::Primary
         | DefinitionAtomRole::RuntimeRecord
         | DefinitionAtomRole::AddressTakenConstant

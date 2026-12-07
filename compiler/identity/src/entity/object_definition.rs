@@ -374,6 +374,8 @@ pub enum DefinitionAtomRole {
     ProfileCounters,
     ProfileData,
     ProfileNames,
+    ProfileValues,
+    ProfileValueNodes,
 }
 
 impl WireEncode for DefinitionAtomRole {
@@ -393,6 +395,8 @@ impl WireEncode for DefinitionAtomRole {
             Self::ProfileCounters => 12,
             Self::ProfileData => 13,
             Self::ProfileNames => 14,
+            Self::ProfileValues => 15,
+            Self::ProfileValueNodes => 16,
         })
     }
 }

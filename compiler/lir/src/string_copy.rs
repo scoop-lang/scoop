@@ -85,3 +85,14 @@ impl ByteCopySource {
         .flatten()
     }
 }
+
+#[derive(Clone, Debug, Default)]
+pub enum CopySizeProfile {
+    #[default]
+    None,
+    Record(Box<scoop_profile::Counter>),
+    Size {
+        bytes: u64,
+        weights: [u32; 2],
+    },
+}

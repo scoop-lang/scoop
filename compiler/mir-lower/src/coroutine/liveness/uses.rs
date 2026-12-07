@@ -103,7 +103,7 @@ pub(super) fn expr_uses(expr: &mir::Expr, uses: &mut HashSet<mir::LocalId>) {
                 expr_uses(value, uses);
             }
         }
-        mir::ExprKind::StringCopy(operation) => {
+        mir::ExprKind::StringCopy(operation, _) => {
             for value in operation.operands() {
                 expr_uses(value, uses);
             }

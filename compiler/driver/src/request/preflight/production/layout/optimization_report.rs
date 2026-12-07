@@ -85,6 +85,24 @@ pub(super) fn render(
         "native_callables": native, "events": events,
     });
     if let Some(feedback) = &module.meta.profiling.feedback {
+        let plans: std::collections::BTreeSet<_> = module
+            .meta
+            .profiling
+            .plans
+            .iter()
+            .map(|plan| plan.key)
+            .collect();
+        value["copy_lengths"] = json!(
+            feedback
+                .copy_lengths
+                .iter()
+                .filter(|(site, _)| plans.contains(&site.location.body))
+                .map(
+                    |(site, distribution)| json!({"site": site, "distribution": distribution,
+                "guard": module.meta.profiling.copy_length_hints.get(site)})
+                )
+                .collect::<Vec<_>>()
+        );
         value["callable_targets"] = json!(feedback.callable_targets.iter()
             .filter(|(site, _)| site.cone == module.cone.into())
             .map(|(site, counts)| json!({"site": site.call, "targets": counts.bodies,

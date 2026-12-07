@@ -796,7 +796,10 @@ pub enum ExprKind {
     StringConst(ImmortalConstId),
     /// One allocation from already evaluated immortals and merged UTF-8 literals.
     StringConcat(Vec<StringConcatPart>),
-    StringCopy(Box<crate::StringCopyOperation<Expr>>),
+    StringCopy(
+        Box<crate::StringCopyOperation<Expr>>,
+        Option<Box<ProfileMarker>>,
+    ),
     StringByte(Box<crate::StringByteOperation<Expr>>),
     IntegerLiteral(MirIntegerConstant),
     MachineScalarLiteral(MachineScalarValue),

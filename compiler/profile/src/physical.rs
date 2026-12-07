@@ -150,6 +150,28 @@ impl Record {
         )
     }
 
+    pub fn with_copy_sites<'a>(mut self, sites: impl Iterator<Item = &'a Counter>) -> Self {
+        self.copy_sites = sites
+            .map(|site| {
+                self.counters
+                    .binary_search(site)
+                    .expect("a size site has an execution counter") as u32
+            })
+            .collect();
+        self.copy_sites.sort_unstable();
+        self.copy_sites.dedup();
+        if !self.copy_sites.is_empty() {
+            let mut hash = scoop_wire::CanonicalHashStream::new();
+            hash.update_raw(b"scoop-memop-sizes");
+            hash.update_raw(&self.hash.to_le_bytes());
+            for index in &self.copy_sites {
+                hash.update_raw(&index.to_le_bytes());
+            }
+            self.hash = u64::from_le_bytes(hash.finalize().as_array()[..8].try_into().unwrap());
+        }
+        self
+    }
+
     pub fn has_dedicated_entry(&self) -> bool {
         self.entry_counter as usize == self.counters.len()
     }

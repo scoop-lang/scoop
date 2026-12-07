@@ -72,6 +72,8 @@ pub(super) fn materialize(
                 | DefinitionAtomRole::EhFrame
                 | DefinitionAtomRole::ProfileCounters
                 | DefinitionAtomRole::ProfileData
+                | DefinitionAtomRole::ProfileValues
+                | DefinitionAtomRole::ProfileValueNodes
                 | DefinitionAtomRole::ProfileNames) => {
                     let sections = output
                         .file
@@ -138,6 +140,8 @@ fn backend_role(name: &str) -> Option<DefinitionAtomRole> {
         "__llvm_prf_cnts" => Some(DefinitionAtomRole::ProfileCounters),
         "__llvm_prf_data" => Some(DefinitionAtomRole::ProfileData),
         "__llvm_prf_names" => Some(DefinitionAtomRole::ProfileNames),
+        "__llvm_prf_vals" => Some(DefinitionAtomRole::ProfileValues),
+        "__llvm_prf_vnds" => Some(DefinitionAtomRole::ProfileValueNodes),
         ".llvm_stackmaps" => Some(DefinitionAtomRole::Stackmap),
         ".eh_frame" => Some(DefinitionAtomRole::EhFrame),
         name if name == ".gcc_except_table" || name.starts_with(".gcc_except_table.") => {

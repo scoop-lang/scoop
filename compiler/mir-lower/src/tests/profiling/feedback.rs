@@ -55,6 +55,7 @@ fn feedback(
             records: vec![record.clone()],
         }],
         &[IndexedRecord {
+            memop_sizes: Vec::new(),
             name: record.name.into_bytes(),
             hash: record.hash,
             counts,

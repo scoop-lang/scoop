@@ -68,6 +68,10 @@ pub struct BuildOptions {
     #[arg(long)]
     #[serde(default)]
     pub profile_callable_targets: bool,
+    /// Specialize dynamic byte copies using measured lengths.
+    #[arg(long)]
+    #[serde(default)]
+    pub profile_copy_lengths: bool,
     /// Order retained hot direct callers and callees in a Darwin feedback link.
     #[arg(long)]
     #[serde(default)]

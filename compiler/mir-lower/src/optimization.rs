@@ -7,6 +7,7 @@ mod array_fields;
 mod borrowed_values;
 mod branch_weights;
 mod constants;
+mod copy_lengths;
 mod dispatch;
 mod enum_values;
 mod field_readers;
@@ -347,6 +348,9 @@ fn run_with_intrinsics(
         switches::run(module);
     }
     branch_weights::apply(module, observer.as_ref(), options.profile_optimizations);
+    if options.profile_optimizations.copy_lengths {
+        copy_lengths::apply(module);
+    }
     profile_counts::apply(module);
     module.meta.local_values = registry.finish();
     if let Some(observer) = &observer {

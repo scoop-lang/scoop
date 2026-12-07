@@ -56,6 +56,8 @@ optimize 自动选择 Release/full 系统库，要求至少一个正常优化决
 
 在配置 `[optimization].collect-receivers = true` 的 Cone 中，训练还会记录托管函数引用和闭包的实际调用正文。用 `scoop pgo optimize --profile-callable-targets` 为占优目标生成带守卫的直接调用。报告的 `callable_targets` 列出各目标、未归属次数和选中的正文；同一正文的不同捕获值合并计数。
 
+动态字节复制采集实际长度。用 `scoop pgo optimize --profile-copy-lengths` 为高频的短长度生成相等检查和定长复制。报告的 `copy_lengths` 列出精确长度、其余次数和采用的守卫。动态复制在库内时，可用 `--rebuild-cone` 同时训练和反馈编译该库。`scoop pgo compare` 只将相同精确长度的已知次数计入重叠率。
+
 在 Darwin 上给 `scoop pgo optimize` 增加 `--profile-function-layout` 可按仍保留的高频直接调用排布函数。使用相同数据目录分别运行带选项与省略选项的 optimize，可复用同一批编译对象，单独对比布局。每个源码 Cone 的反馈摘要在 `hot_calls` 中列出达到热阈值的调用及其次数。
 
 `runtime.jsonl` 同时保存 GC 总指标与事件时间线：`gc-cycle-begin/end` 描述完整或重启的收集周期，`gc-slice` 分开记录停稳等待、暂停和 worker CPU，`gc-phase` 关联周期与暂停片段。增量周期可以跨多次暂停；plan 包含 copy，reclaim 包含 vm-return，嵌套区间不要重复相加。时间以 runtime 初始化为原点，单位为纳秒。时间线最多保留 8,192 条事件，`gc-trace.dropped` 明确报告截断；总指标仍覆盖完整运行。

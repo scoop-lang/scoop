@@ -35,6 +35,7 @@ pub struct Frequency {
 #[derive(Debug, Default)]
 pub struct Feedback {
     pub program: crate::ProgramSummary,
+    pub copy_lengths: BTreeMap<Counter, crate::CopyLengths>,
     functions: BTreeMap<String, BTreeMap<Option<BodyKey>, Count>>,
     pub(crate) direct_calls: crate::calls::DirectCalls,
     pub receiver_coverage: Option<crate::ReceiverCoverage>,
@@ -179,7 +180,7 @@ impl Feedback {
         let mut indexed = BTreeMap::new();
         for record in records {
             if indexed
-                .insert((record.name.as_slice(), record.hash), &record.counts)
+                .insert((record.name.as_slice(), record.hash), record)
                 .is_some()
             {
                 return Err("duplicate indexed profile record".into());
@@ -188,6 +189,7 @@ impl Feedback {
         let mut blocks = crate::summary::BlockHistogram::default();
         let mut result = Self {
             program: Default::default(),
+            copy_lengths: BTreeMap::new(),
             functions: BTreeMap::new(),
             direct_calls: Default::default(),
             receiver_coverage: None,
@@ -208,7 +210,8 @@ impl Feedback {
                 .collect(),
         };
         for ((name, hash), record) in physical {
-            let counts = indexed.get(&(name.as_bytes(), hash)).copied();
+            let raw = indexed.get(&(name.as_bytes(), hash)).copied();
+            let counts = raw.map(|r| &r.counts);
             let slot_count = record.validate_slots()?;
             if counts.is_some_and(|counts| counts.len() != slot_count) {
                 return Err("indexed counter count does not match the physical layout".into());
@@ -218,6 +221,28 @@ impl Feedback {
                 .is_some_and(|owner| !layouts.contains_key(&owner))
             {
                 return Err("physical function references an unknown body layout".into());
+            }
+            if record.copy_sites.windows(2).any(|pair| pair[0] >= pair[1])
+                || raw.is_some_and(|r| r.memop_sizes.len() > record.copy_sites.len())
+            {
+                return Err("invalid memory size site layout".into());
+            }
+            for (i, &index) in record.copy_sites.iter().enumerate() {
+                let site = record
+                    .counters
+                    .get(index as usize)
+                    .ok_or("memory size site outside physical record")?;
+                if location_kind(site.location)? != PositionKind::ByteCopy {
+                    return Err("memory size site does not reference a byte copy".into());
+                }
+                let total = counts.map_or(Count::Missing(MissingCount::MissingRecord), |slots| {
+                    record.read_counter(index, slots)
+                });
+                result
+                    .copy_lengths
+                    .entry(site.clone())
+                    .or_default()
+                    .include(total, raw.and_then(|r| r.memop_sizes.get(i)))?;
             }
             let entry = result
                 .functions

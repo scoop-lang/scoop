@@ -22,6 +22,7 @@ pub enum PositionKind {
     ElseEdge,
     SwitchDefault,
     SwitchCase(u64),
+    ByteCopy,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -81,6 +82,9 @@ pub struct Record {
     pub block_counters: Vec<Option<u32>>,
     /// Logical positions at which a distinct direct Scoop call was emitted.
     pub direct_calls: std::collections::BTreeMap<u32, BodyId>,
+    /// Counter indices in the order of the LLVM memory-size value sites.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub copy_sites: Vec<u32>,
 }
 
 impl Record {
@@ -175,6 +179,7 @@ impl Record {
             entry_counter,
             block_counters,
             direct_calls,
+            copy_sites: Vec::new(),
         }
     }
 }
@@ -250,4 +255,5 @@ pub struct IndexedRecord {
     pub name: Vec<u8>,
     pub hash: u64,
     pub counts: Vec<u64>,
+    pub memop_sizes: Vec<std::collections::BTreeMap<u64, u64>>,
 }

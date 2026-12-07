@@ -50,6 +50,7 @@ fn inline_map() -> ProfileMap {
             entry_counter: 0,
             block_counters: Vec::new(),
             direct_calls: Default::default(),
+            copy_sites: Vec::new(),
             hash: 99,
             sources: (0..5).map(CounterSource::Increment).collect(),
             counters: vec![
@@ -65,6 +66,7 @@ fn inline_map() -> ProfileMap {
 
 fn counts(values: &[u64]) -> IndexedRecord {
     IndexedRecord {
+        memop_sizes: Vec::new(),
         name: b"physical".to_vec(),
         hash: 99,
         counts: values.to_vec(),
@@ -158,11 +160,13 @@ fn physical_entries_exclude_inlined_calls_and_deduplicate_linked_copies() {
     let records = [
         counts(&[1, 90, 90, 0, 0]),
         IndexedRecord {
+            memop_sizes: Vec::new(),
             name: b"callee".to_vec(),
             hash: separate.hash,
             counts: vec![10],
         },
         IndexedRecord {
+            memop_sizes: Vec::new(),
             name: b"wrapper".to_vec(),
             hash: wrapper.hash,
             counts: vec![0],
@@ -203,6 +207,7 @@ fn independent_entry_subtracts_only_uniquely_matched_removed_direct_calls() {
     map.records[0].direct_calls.insert(2, callee.body);
     let record = Record::new("target".into(), callee, vec![counter(callee, 0, vec![])]);
     let raw = IndexedRecord {
+        memop_sizes: Vec::new(),
         name: b"target".to_vec(),
         hash: record.hash,
         counts: vec![10],
@@ -446,6 +451,7 @@ fn disjoint_branch_record_coverage_cannot_form_a_measured_pair() {
         .iter()
         .zip(records)
         .map(|(record, (_, _, count))| IndexedRecord {
+            memop_sizes: Vec::new(),
             name: record.name.as_bytes().to_vec(),
             hash: record.hash,
             counts: vec![100, count],
@@ -536,6 +542,7 @@ fn sparse_counts_reconstruct_each_record_before_combining_inline_copies() {
         records: vec![one.clone(), two.clone()],
     };
     let record = |r: &Record, counts| IndexedRecord {
+        memop_sizes: Vec::new(),
         name: r.name.as_bytes().into(),
         hash: r.hash,
         counts,

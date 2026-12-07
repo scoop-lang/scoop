@@ -79,6 +79,7 @@ impl ProfileMarker {
 #[derive(Debug, Default)]
 pub struct MirProfiling {
     pub receiver_map: Option<scoop_profile::ReceiverMap>,
+    pub copy_length_hints: BTreeMap<Counter, (u64, [u32; 2])>,
     pub guarded_callables: BTreeMap<scoop_profile::ReceiverLocation, scoop_profile::BodyId>,
     pub guarded_receivers: BTreeSet<scoop_profile::ReceiverLocation>,
     pub matched_receivers: BTreeSet<scoop_profile::ReceiverLocation>,
@@ -128,6 +129,11 @@ impl MirProfiling {
             .iter()
             .map(|(&kind, sites)| (kind, sites.len()))
             .collect();
+        if !self.copy_length_hints.is_empty() {
+            summary
+                .consumers
+                .insert(FeedbackConsumer::CopyLength, self.copy_length_hints.len());
+        }
         if !self.guarded_callables.is_empty() {
             summary.consumers.insert(
                 FeedbackConsumer::CallableTarget,

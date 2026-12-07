@@ -5,6 +5,7 @@
 use serde::{Deserialize, Serialize};
 
 mod calls;
+mod copy_lengths;
 mod digest;
 mod feedback;
 mod instrumentation;
@@ -16,6 +17,7 @@ mod summary;
 mod usage;
 
 pub use calls::InlinedCall;
+pub use copy_lengths::CopyLengths;
 pub use digest::{BodyId, Fingerprint, ProfileConeId};
 pub use feedback::{Count, Feedback, Frequency, MissingCount};
 pub use layout::{HotCall, function_order};
@@ -37,6 +39,7 @@ pub struct ProfileOptimizations {
     pub switch_weights: bool,
     pub loop_unroll: bool,
     pub callable_targets: bool,
+    pub copy_lengths: bool,
 }
 
 impl ProfileOptimizations {
@@ -44,19 +47,22 @@ impl ProfileOptimizations {
         switch_weights: false,
         loop_unroll: false,
         callable_targets: false,
+        copy_lengths: false,
     };
 
     pub const fn bits(self) -> u64 {
         self.switch_weights as u64
             | (self.loop_unroll as u64) << 1
             | (self.callable_targets as u64) << 2
+            | (self.copy_lengths as u64) << 3
     }
 
     pub fn from_bits(bits: u64) -> Option<Self> {
-        (bits <= 7).then_some(Self {
+        (bits <= 15).then_some(Self {
             switch_weights: bits & 1 != 0,
             loop_unroll: bits & 2 != 0,
             callable_targets: bits & 4 != 0,
+            copy_lengths: bits & 8 != 0,
         })
     }
 }

@@ -56,6 +56,19 @@ pub(super) fn positions(
                 }
             }
         }
+        mir::visit_block_exprs_mut(block, &mut |expression| {
+            if let mir::ExprKind::StringCopy(copy, site) = &mut expression.kind
+                && matches!(
+                    copy.as_ref(),
+                    mir::StringCopyOperation::StringIntoBytes { .. }
+                        | mir::StringCopyOperation::BytePrefixIntoBytes { .. }
+                        | mir::StringCopyOperation::ByteRangeIntoBytes { .. }
+                        | mir::StringCopyOperation::RawIntoBytes { .. }
+                )
+            {
+                site.get_or_insert_with(|| Box::new(marker(PositionKind::ByteCopy)));
+            }
+        });
         match &mut block.terminator {
             mir::Terminator::Branch { profile, .. } => {
                 profile.get_or_insert_with(|| {

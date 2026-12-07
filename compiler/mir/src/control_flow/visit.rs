@@ -53,7 +53,7 @@ pub fn walk_expr(expr: &Expr, visitor: &mut impl FnMut(&Expr)) {
                 visit_expr(value, visitor);
             }
         }
-        ExprKind::StringCopy(operation) => {
+        ExprKind::StringCopy(operation, _) => {
             for value in operation.operands() {
                 visit_expr(value, visitor);
             }
@@ -234,7 +234,7 @@ pub fn walk_expr_mut(expr: &mut Expr, visitor: &mut impl FnMut(&mut Expr)) {
                 visit_expr_mut(value, visitor);
             }
         }
-        ExprKind::StringCopy(operation) => {
+        ExprKind::StringCopy(operation, _) => {
             for value in operation.operands_mut() {
                 visit_expr_mut(value, visitor);
             }

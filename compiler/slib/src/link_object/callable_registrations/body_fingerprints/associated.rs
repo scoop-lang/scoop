@@ -21,6 +21,8 @@ pub(super) fn ranges(definition: &ObjectDefinitionV1) -> Vec<DefinitionAtomRange
             | DefinitionAtomRole::RuntimeRecord
             | DefinitionAtomRole::ProfileCounters
             | DefinitionAtomRole::ProfileData
+            | DefinitionAtomRole::ProfileValues
+            | DefinitionAtomRole::ProfileValueNodes
             | DefinitionAtomRole::ProfileNames => true,
             DefinitionAtomRole::Primary => false,
         })

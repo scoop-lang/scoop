@@ -181,6 +181,13 @@ pub(super) fn apply(
     prefix.terminator_origin = statement.debug_origin.clone();
 
     for (old, mut block) in choice.blocks {
+        if callee.body.profile_entry.is_some() {
+            mir::visit_block_exprs_mut(&mut block, &mut |expression| {
+                if let mir::ExprKind::StringCopy(_, Some(marker)) = &mut expression.kind {
+                    marker.inline_at(profile_site.as_ref(), profile_copy);
+                }
+            });
+        }
         if let Some(origin) = &mut block.profile {
             origin.inline_at(profile_site.as_ref(), profile_copy);
         }

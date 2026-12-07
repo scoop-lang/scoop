@@ -1,0 +1,13 @@
+schema = 1
+name = "profiling-copy-lengths"
+inputs = ["program.scoop", "probe.py"]
+tools = ["scoop", "scoop-pgo", "llvm-profdata", "python"]
+tags = ["profiling", "compiler-correctness"]
+
+[[steps]]
+name = "memcpy-and-overlapping-memmove"
+argv = ["${python}", "${fixture}/probe.py", "${scoop}", "${scoop-pgo}", "${llvm-profdata}", "${fixture}/program.scoop", "${work}", "${cache}", "${sysroot}", {each = "${link_args}"}]
+timeout = 1500
+exit = 0
+stdout = ""
+stderr = ""

@@ -184,7 +184,7 @@ pub(in crate::optimization::inline) fn expression_cost(expression: &mir::Expr) -
         | mir::ExprKind::ArrayLiteral { .. }
         | mir::ExprKind::ArrayAssembly { .. }
         | mir::ExprKind::StringConcat(_)
-        | mir::ExprKind::StringCopy(_)
+        | mir::ExprKind::StringCopy(..)
         | mir::ExprKind::ArrayClone { .. }
         | mir::ExprKind::AtomicNew(_) => ALLOCATION,
         mir::ExprKind::Context(_) | mir::ExprKind::Atomic(_) => 6,

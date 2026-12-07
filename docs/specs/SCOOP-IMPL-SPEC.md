@@ -685,6 +685,8 @@ Darwin 反馈构建可显式选择 `--profile-function-layout`。源 Cone 在最
 
 托管回调沿用原调用位置及其展开栈。训练映射列出函数签名、闭包运行时类型与实际 invoke 或签名桥接正文之间的对应关系，进程观察只保留该对象的类型 ID。合并按本次训练的映射解析为稳定 callable body 身份，再按 run 权重求和。不同捕获值共享同一正文计数，未能归属的次数保留在该站点的总量中。反馈构建可用 `--profile-callable-targets` 对至少有 32 次命中且占总量 90% 的已知目标，沿用现有签名和 ABI 解析生成一个直接调用守卫。守卫检查具体闭包的描述符，传递本次求值的环境，并共享原异常出口；其他目标继续走原间接调用。
 
+动态字节复制按原 MIR 位置和内联栈编号。在取得派生数据地址前更新该位置的执行次数，并用 LLVM 的 `IPVK_MemOPSize` 记录长度。0–8 和 16、32、64 等二次幂可从 LLVM 的单值桶精确还原，区间桶及未保留的值只贡献其余次数。按相同构建记录和 run 权重合并。`--profile-copy-lengths` 使用已测且覆盖完整的动态位置，单一短长度至少命中 32 次且占 90% 时，按长度相等分流到定长或普通复制。两条路径使用原有边界和同一种 memcpy 或 memmove，守卫在托管地址仍有效的无 safepoint 区间内。
+
 MIR 的反馈内联按实际内联栈查询调用位置的绝对次数。完整观测先按全程序冷热档、再按绝对次数及本副本内的调用/入口比例排序，平档沿用静态候选顺序。达到热阈值的站点至少使用一层循环的收益权重，处在冷端的站点使用冷出口权重，存在非零分布时，实测为零判冷，两阈值相等时优先判热。部分观测维持原有可配对范围的相对频次，缺测维持静态选择。普通 Release 的第一轮内联和已花费的代码增长沿用原规则。优化报告同时给出绝对次数、覆盖状态和全程序冷热档。
 
 GC 代码生成模块集中实现分配、完整托管写操作、发布与 poll 的快／慢路径。字段与数组 store、含引用聚合复制、数组构造／拼接、clone 及原子引用写入必须把实际写入和对应屏障放在同一操作中；通用发射器交付实际地址、值、类型／scan、内存序和必要的 safepoint 数据，不单独拼接写后屏障。后续 LLVM 优化可按 2.19 合并完整有界内层中的等价 card store，仍须在下一次可能 GC 或发布前完成。批量构造／复制保留整段范围屏障，失败 CAS 不标脏，GC-free 写入不增加屏障。runtime 执行的 clone／boxing 等完整操作沿既有入口调用，内部写入遵守运行时规范 3.6。
@@ -1309,7 +1311,7 @@ full 导出的普通访问器若直接操作 provider 全局存储或初始化�
 
 普通模板正文对 provider 全局属性的读写通过原 getter/setter 入口实现，保留初始化和 ThreadLocal 语义；native 全局继续经既有地址/指针读写合同。数组赋值沿 typed array/index 引用还原。导入正文中派生相等性等必要物化使用原定义的源码身份，不将外来源码编号索引到消费方源码表，也不重新按消费方可见性解释已解析的模板引用。
 
-LLVM InstrProf 的计数、记录与名字段属于随 callable 对象保存的原生辅助数据，沿对象格式的 section/COMDAT 规则选择和裁剪。每个 callable 完成 LLVM 优化之后，ELF ODR 计数与正文统一归入该 callable 的 COMDAT；不保留 LLVM 为通用跨函数内联临时建立的独立计数组。产物以 callable 的三个关联对象 atom（ProfileCounters、ProfileData、ProfileNames）保存这些段及原生重定位，使代码 fingerprint 与 ODR 选择涵盖实际计数布局；不解析或重建 LLVM 记录内部格式，不增加 GC roots 或语言 ABI。正文对这些本对象数据的引用按关联 atom 边界解析。该规则不放宽 Scoop callable、runtime record 或 GC metadata 的检查。
+LLVM InstrProf 的计数、记录、名字以及有动态长度采集时的值槽与值节点段属于随 callable 对象保存的原生辅助数据，沿对象格式的 section/COMDAT 规则选择和裁剪。每个 callable 完成 LLVM 优化之后，ELF ODR 计数与正文统一归入该 callable 的 COMDAT；不保留 LLVM 为通用跨函数内联临时建立的独立计数组。产物以 callable 的三个关联对象 atom（ProfileCounters、ProfileData、ProfileNames）保存这些段及原生重定位，使代码 fingerprint 与 ODR 选择涵盖实际计数布局；不解析或重建 LLVM 记录内部格式，不增加 GC roots 或语言 ABI。正文对这些本对象数据的引用按关联 atom 边界解析。该规则不放宽 Scoop callable、runtime record 或 GC metadata 的检查。
 
 ELF compiler-rt 引用的 `__ehdr_start` 是最终 linker 提供的 image header 符号，和该格式的 profiling section 起止标记一样交给最终链接解析，不要求普通 native 库提供定义。
 

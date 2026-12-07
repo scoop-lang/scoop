@@ -175,6 +175,7 @@ fn profiling_sets_llvm_module_summary_from_the_linked_distribution() {
     );
     record.block_counters = vec![Some(0), Some(1), None];
     let raw = IndexedRecord {
+        memop_sizes: Vec::new(),
         name: symbol.into_bytes(),
         hash: record.hash,
         counts: vec![10, 90],
@@ -205,6 +206,7 @@ fn profiling_sets_llvm_module_summary_from_the_linked_distribution() {
         }],
     );
     let caller_raw = IndexedRecord {
+        memop_sizes: Vec::new(),
         name: b"caller".to_vec(),
         hash: copy.hash,
         counts: vec![90, 1],

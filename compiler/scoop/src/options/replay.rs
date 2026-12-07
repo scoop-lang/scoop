@@ -101,6 +101,7 @@ impl BuildOptions {
         args.flag("--profile-switch-weights", self.profile_switch_weights);
         args.flag("--profile-loop-unroll", self.profile_loop_unroll);
         args.flag("--profile-callable-targets", self.profile_callable_targets);
+        args.flag("--profile-copy-lengths", self.profile_copy_lengths);
         args.flag("--profile-function-layout", self.profile_function_layout);
         for coordinate in &self.rebuild_cones {
             args.value("--rebuild-cone", coordinate.to_string());

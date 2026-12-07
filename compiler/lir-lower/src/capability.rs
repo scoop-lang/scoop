@@ -210,7 +210,7 @@ fn expression_requirement(
     expression: &mir::Expr,
 ) -> Option<StrongLirMaterializationRequirement> {
     match &expression.kind {
-        mir::ExprKind::StringCopy(operation) => match operation.as_ref() {
+        mir::ExprKind::StringCopy(operation, _) => match operation.as_ref() {
             mir::StringCopyOperation::FromBytes(array)
             | mir::StringCopyOperation::FromBytePrefix { array, .. }
             | mir::StringCopyOperation::StringIntoBytes { target: array, .. }

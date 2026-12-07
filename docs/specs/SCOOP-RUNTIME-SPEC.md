@@ -1027,7 +1027,7 @@ JSON／CLI 保留各自完整 token 语法，随后复用 std 的普通 Scoop �
 
 profiling 构建使用 `SCOOP_ENABLE_PROFILING=1` 的独立 runtime，普通 runtime 为 0，关闭时不编入采集生命周期、指标文件和计时代码。LLVM InstrProf 的 64 位原子计数由生成机器码直接更新，runtime 不在函数调用热点执行回调，不新增托管对象地址、GC roots 或对象头字段。
 
-采集 runtime 在程序初始化前为本次进程创建输出目录；`SCOOP_PROFILE_DIR` 指定输出根，缺省为 cwd 下的 `scoop-profile`。每次运行使用独立子目录，compiler-rt 生成 `.profraw`，runtime 在独立 JSONL 中写出既有启动阶段和分配/GC 总指标以及具有明确边界的单调时间；不污染程序 stdout，现有显式 stderr 诊断保持原合同。路径和写入失败报告普通 I/O 诊断，不改变业务返回码。正常返回、native-app 进程退出以及显式 `scoop_rt_exit` 尝试写出一次；fatal abort、强制终止和系统故障不保证完整数据。最终计数与指标写出不等待未知用户线程，不读取已经释放的托管状态；所有计数仅作观测，不能参与程序语义。
+采集 runtime 在程序初始化前为本次进程创建输出目录；`SCOOP_PROFILE_DIR` 指定输出根，缺省为 cwd 下的 `scoop-profile`。每次运行使用独立子目录。compiler-rt 将精确计数以及动态内存操作的值分布共同写入本进程打开的 `counts.profraw`，同一份 raw 可直接由配套的 `llvm-profdata merge` 合并。runtime 在独立 JSONL 中写出既有启动阶段和分配/GC 总指标以及具有明确边界的单调时间；不污染程序 stdout，现有显式 stderr 诊断保持原合同。路径和写入失败报告普通 I/O 诊断，不改变业务返回码。正常返回、native-app 进程退出以及显式 `scoop_rt_exit` 尝试写出一次；fatal abort、强制终止和系统故障不保证完整数据。最终计数与指标写出不等待未知用户线程，不读取已经释放的托管状态；所有计数仅作观测，不能参与程序语义。
 
 训练启动器设置 `SCOOP_PGO_RECEIVERS=1` 时，§2.2 的 NoGC 入口复用原生计数表，将本站点的运行时类型 ID 与次数写到进程采集子目录的 `receivers.toml`。它与本进程的 LLVM 计数共用上述写出时机和一次写出控制，子进程使用自己的目录。已启用采集的进程即使没有执行动态调用也写出空表。独立的手工训练仍使用 `SCOOP_RECEIVER_PROFILE` 指定文件。反馈执行沿用原接收者的求值、异常与 GC 契约。[接收者训练设计 §9.7](../profiling/DESIGN.md#97-接收者类型的训练与消费)
 

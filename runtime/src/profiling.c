@@ -17,8 +17,9 @@
  * definition suppresses compiler-rt's default constructor and atexit file
  * writer. */
 int __llvm_profile_runtime;
-extern uint64_t __llvm_profile_get_size_for_buffer(void);
-extern int __llvm_profile_write_buffer(char *buffer);
+extern void __llvm_profile_set_filename(const char *name);
+extern int __llvm_profile_set_file_object(FILE *file, int enable_merge);
+extern int __llvm_profile_write_file(void);
 
 static FILE *counter_file;
 static FILE *metrics_file;
@@ -28,21 +29,20 @@ static _Atomic(bool) runtime_ready;
 static atomic_flag finished = ATOMIC_FLAG_INIT;
 
 static void write_counters(void) {
-  uint64_t size = __llvm_profile_get_size_for_buffer();
-  if (size > SIZE_MAX) {
-    fputs("scoop profiling: counter buffer is too large\n", stderr);
-    return;
-  }
-  char *buffer = malloc((size_t)size);
-  if (buffer == NULL) {
-    fputs("scoop profiling: cannot allocate counter buffer\n", stderr);
-    return;
-  }
-  if (__llvm_profile_write_buffer(buffer) != 0 ||
-      fwrite(buffer, 1, (size_t)size, counter_file) != size)
+  /* The file writer includes LLVM value profiles. It requires a nonempty
+   * filename pattern even with a caller-owned FILE, and truncates that
+   * pattern when set. The null device keeps this bookkeeping independent
+   * of the actual output path (including Unicode and literal '%' bytes). */
+#ifdef _WIN32
+  __llvm_profile_set_filename("NUL");
+#else
+  __llvm_profile_set_filename("/dev/null");
+#endif
+  if (__llvm_profile_set_file_object(counter_file, 0) ||
+      __llvm_profile_write_file() || ferror(counter_file))
     fprintf(stderr, "scoop profiling: cannot write counters: %s\n",
             strerror(errno));
-  free(buffer);
+  __llvm_profile_set_file_object(NULL, 0);
 }
 
 static void finish(const char *reason, const int32_t *exit_code) {

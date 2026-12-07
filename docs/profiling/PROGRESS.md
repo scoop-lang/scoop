@@ -34,6 +34,8 @@ MIR 把 switch 的计数按 default 和 case 值保存。由比较链合成的 s
 
 后续五阶段实现在 `codex/pgo-production`。已接入物理块执行量分布、MIR 追加内联、LLVM `ProfileSummary` 与独立入口计数，Darwin 可用 `--profile-function-layout` 按实测直接调用排列函数。在同一批反馈对象上，该选项将定向用例的热调用距离从 296 字节降至 72 字节。完整 JSON 与 HTTP 的耗时、text 和留出回退在集成验收时测量。[本地验收](VALIDATION.md#全程序热度与-darwin-布局)
 
+动态字节复制已接入 LLVM 内存长度值采集、加权合并、分布比较和反馈代码生成。本机重编 core 后，不重叠复制与双向重叠移动两处各记录 99 次 16 字节和 1 次其他长度。两处采用的守卫权重均为 99∶1。留出输入包括 259、0、23 字节，分别核对目标内外的每个字节。选项及分布字段见[命令说明](../../tooling/scoop-pgo/README.md)。
+
 ## 2026-12-08 原型更新
 
 1. 反馈构建通过非执行 MIR 位置传递完整内联栈。Boolean hash 留出用例恢复四个循环分块，耗时回到同期 Release 的测量范围。

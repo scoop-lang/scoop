@@ -75,6 +75,19 @@ pub fn record(function: &scoop_lir::Function) -> scoop_profile::Record {
                 (!repeated.contains(site)).then_some((site, target))
             }),
     )
+    .with_copy_sites(
+        function
+            .blocks
+            .values()
+            .flat_map(|block| &block.instructions)
+            .filter_map(|instruction| match instruction {
+                Instruction::ByteCopy {
+                    profile: scoop_lir::CopySizeProfile::Record(site),
+                    ..
+                } => Some(site.as_ref()),
+                _ => None,
+            }),
+    )
 }
 
 fn block_observation<'a>(
@@ -184,6 +197,7 @@ unsafe extern "C" {
         size: usize,
         context: *mut c_void,
         sink: unsafe extern "C" fn(*mut c_void, *const c_char, usize, u64, *const u64, usize),
+        sizes: unsafe extern "C" fn(*mut c_void, *const [u64; 2], usize),
     ) -> *mut c_char;
 }
 
@@ -227,6 +241,34 @@ impl<'ctx> LlvmProfileRecord<'ctx> {
             count: context.i32_type().const_int(u64::from(counters), false),
             counters,
         })
+    }
+
+    pub(crate) fn observe_length(
+        &self,
+        module: &Module<'ctx>,
+        builder: &Builder<'ctx>,
+        site: u32,
+        length: IntValue<'ctx>,
+    ) -> Result<(), CodegenError> {
+        let intrinsic = Intrinsic::find("llvm.instrprof.value.profile")
+            .and_then(|i| i.get_declaration(module, &[]))
+            .expect("LLVM memory value profiling intrinsic");
+        let kind = self.count.get_type().const_int(1, false); // IPVK_MemOPSize
+        let site = self.count.get_type().const_int(u64::from(site), false);
+        builder
+            .build_call(
+                intrinsic,
+                &[
+                    self.name.as_pointer_value().into(),
+                    self.hash.into(),
+                    length.into(),
+                    kind.into(),
+                    site.into(),
+                ],
+                "",
+            )
+            .map_err(|e| CodegenError::internal(format!("profile memory size: {e}")))?;
+        Ok(())
     }
 
     pub(crate) fn last_slot(&self) -> u32 {
@@ -283,7 +325,11 @@ pub(crate) fn associate_elf_callable_record(
         if global.get_section().is_some_and(|section| {
             matches!(
                 section.to_bytes(),
-                b"__llvm_prf_cnts" | b"__llvm_prf_data" | b"__llvm_prf_names"
+                b"__llvm_prf_cnts"
+                    | b"__llvm_prf_data"
+                    | b"__llvm_prf_names"
+                    | b"__llvm_prf_vals"
+                    | b"__llvm_prf_vnds"
             )
         }) {
             global.set_comdat(group);
@@ -303,6 +349,7 @@ pub fn decode_indexed_profile(bytes: &[u8]) -> Result<Vec<IndexedRecord>, Codege
             bytes.len(),
             (&raw mut records).cast(),
             collect_record,
+            collect_sizes,
         )
     };
     if error.is_null() {
@@ -338,7 +385,28 @@ unsafe extern "C" fn collect_record(
     } else {
         unsafe { std::slice::from_raw_parts(counts, count_len) }.to_vec()
     };
-    records.push(IndexedRecord { name, hash, counts });
+    records.push(IndexedRecord {
+        name,
+        hash,
+        counts,
+        memop_sizes: Vec::new(),
+    });
+}
+
+unsafe extern "C" fn collect_sizes(context: *mut c_void, pairs: *const [u64; 2], len: usize) {
+    // The C++ reader invokes this immediately after the owning record. LLVM's
+    // InstrProfValueData consists of two consecutive uint64_t fields.
+    let records = unsafe { &mut *context.cast::<Vec<IndexedRecord>>() };
+    let pairs = if len == 0 {
+        &[]
+    } else {
+        unsafe { std::slice::from_raw_parts(pairs, len) }
+    };
+    records
+        .last_mut()
+        .expect("owning indexed record")
+        .memop_sizes
+        .push(pairs.iter().map(|&[value, count]| (value, count)).collect());
 }
 
 #[cfg(test)]

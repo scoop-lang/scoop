@@ -338,6 +338,28 @@ pub(super) fn callable_body_associated_atoms(
             ]
             .map(|role| (role, subkey())),
         );
+        if function
+            .blocks
+            .values()
+            .flat_map(|block| &block.instructions)
+            .any(|instruction| {
+                matches!(
+                    instruction,
+                    crate::Instruction::ByteCopy {
+                        profile: crate::CopySizeProfile::Record(_),
+                        ..
+                    }
+                )
+            })
+        {
+            associated.extend(
+                [
+                    DefinitionAtomRole::ProfileValues,
+                    DefinitionAtomRole::ProfileValueNodes,
+                ]
+                .map(|role| (role, subkey())),
+            );
+        }
     }
     let context_keys = crate::function_context_keys(function);
     if !context_keys.is_empty() {

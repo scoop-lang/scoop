@@ -82,6 +82,9 @@ struct BuildArgs {
     /// Promote an observed dominant managed callback.
     #[arg(long, requires = "profile_use")]
     profile_callable_targets: bool,
+    /// Specialize dynamic byte copies using measured lengths.
+    #[arg(long, requires = "profile_use")]
+    profile_copy_lengths: bool,
     /// Require at least one optimization to consume matching feedback.
     #[arg(long, requires = "profile_use")]
     profile_use_required: bool,
@@ -236,6 +239,7 @@ fn build(args: BuildArgs, stderr: &mut impl Write) -> io::Result<ExitCode> {
         profile_switch_weights,
         profile_loop_unroll,
         profile_callable_targets,
+        profile_copy_lengths,
         profile_use_required,
         jobs,
     } = args;
@@ -247,6 +251,7 @@ fn build(args: BuildArgs, stderr: &mut impl Write) -> io::Result<ExitCode> {
             switch_weights: profile_switch_weights,
             loop_unroll: profile_loop_unroll,
             callable_targets: profile_callable_targets,
+            copy_lengths: profile_copy_lengths,
         },
         profile_use_required,
         instrumentation: match profile {

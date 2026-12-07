@@ -37,7 +37,11 @@ fn classify(name: &[u8], kind: u32, flags: u64) -> Role {
     }
     if matches!(
         name,
-        b"__llvm_prf_cnts" | b"__llvm_prf_data" | b"__llvm_prf_names"
+        b"__llvm_prf_cnts"
+            | b"__llvm_prf_data"
+            | b"__llvm_prf_names"
+            | b"__llvm_prf_vals"
+            | b"__llvm_prf_vnds"
     ) {
         return Role::ProfilingSupport;
     }

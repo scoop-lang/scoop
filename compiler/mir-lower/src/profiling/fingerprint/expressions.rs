@@ -61,7 +61,7 @@ impl Writer<'_> {
                     }
                 }
             }
-            E::StringCopy(operation) => {
+            E::StringCopy(operation, _) => {
                 self.tag("string-copy");
                 self.scalar(&operation.map(|_| ()));
                 for value in operation.operands() {

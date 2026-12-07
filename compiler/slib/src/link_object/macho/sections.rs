@@ -29,7 +29,11 @@ fn classify_section(segment: &[u8], section: &[u8], flags: u32) -> BuiltinObject
     use BuiltinObjectSectionRoleV1 as Role;
     if matches!(
         section,
-        b"__llvm_prf_cnts" | b"__llvm_prf_data" | b"__llvm_prf_names"
+        b"__llvm_prf_cnts"
+            | b"__llvm_prf_data"
+            | b"__llvm_prf_names"
+            | b"__llvm_prf_vals"
+            | b"__llvm_prf_vnds"
     ) {
         return Role::ProfilingSupport;
     }

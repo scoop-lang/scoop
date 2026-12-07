@@ -36,6 +36,9 @@ extern "C" void scoop_lower_profile_counters(LLVMModuleRef module,
   llvm::ModulePassManager passes;
   passes.addPass(llvm::InstrProfilingLoweringPass(options));
   passes.run(*ir, modules);
+  // compiler-rt records a scalar and never enters the Scoop runtime or GC.
+  if (auto *memop = ir->getFunction("__llvm_profile_instrument_memop"))
+    memop->addFnAttr("gc-leaf-function");
 }
 
 extern "C" void scoop_set_entry_count(LLVMValueRef function, uint64_t count) {
@@ -98,9 +101,12 @@ extern "C" void scoop_set_profile_summary(
 using ScoopProfileRecordSink = void (*)(void *, const char *, size_t, uint64_t,
                                         const uint64_t *, size_t);
 
+using ScoopMemSizeSink = void (*)(void *, const InstrProfValueData *, size_t);
+
 extern "C" char *scoop_read_indexed_profile(const char *data, size_t size,
                                             void *context,
-                                            ScoopProfileRecordSink sink) {
+                                            ScoopProfileRecordSink sink,
+                                            ScoopMemSizeSink sizes) {
   // The Rust caller owns these bytes until this synchronous call returns.
   auto buffer = llvm::MemoryBuffer::getMemBuffer(llvm::StringRef(data, size),
                                                  "Scoop profile", false);
@@ -108,9 +114,15 @@ extern "C" char *scoop_read_indexed_profile(const char *data, size_t size,
   if (!expected)
     return LLVMCreateMessage(llvm::toString(expected.takeError()).c_str());
   auto &reader = **expected;
-  for (const auto &record : reader)
+  for (const auto &record : reader) {
     sink(context, record.Name.data(), record.Name.size(), record.Hash,
          record.Counts.data(), record.Counts.size());
+    for (uint32_t i = 0; i < record.getNumValueSites(llvm::IPVK_MemOPSize);
+         ++i) {
+      auto bins = record.getValueArrayForSite(llvm::IPVK_MemOPSize, i);
+      sizes(context, bins.data(), bins.size());
+    }
+  }
   if (auto error = reader.getError())
     return LLVMCreateMessage(llvm::toString(std::move(error)).c_str());
   return nullptr;

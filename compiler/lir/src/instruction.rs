@@ -487,6 +487,7 @@ pub enum Instruction {
     },
     /// Write an established byte range without allocation or a safepoint.
     ByteCopy {
+        profile: crate::CopySizeProfile,
         source: crate::ByteCopySource,
         target: Value,
         start: Value,

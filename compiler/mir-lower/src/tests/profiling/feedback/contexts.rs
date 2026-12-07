@@ -93,6 +93,7 @@ fn hot_cold_and_unobserved_inline_copies_make_separate_decisions() {
     assert!(record.has_dedicated_entry());
     counts.push(100);
     let rows = [IndexedRecord {
+        memop_sizes: Vec::new(),
         name: b"outer".to_vec(),
         hash: record.hash,
         counts,

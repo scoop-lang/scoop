@@ -1,0 +1,35 @@
+fun copyBytes(source: Array<Byte>, out: MutableArray<Byte>, n: Long, depth: Int) {
+    if (depth > 0) { copyBytes(source, out, n, depth - 1); return }
+    source.copyInto(out, 0L, 1L, n)
+}
+fun moveBytes(out: MutableArray<Byte>, from: Long, to: Long, n: Long, depth: Int) {
+    if (depth > 0) { moveBytes(out, from, to, n, depth - 1); return }
+    out.copyInto(out, from, to, n)
+}
+fun main(args: Array<String>) {
+    val held = args.size > 1L
+    val input = Array<Byte>(265L) { i -> (i % 97L).toByte() }
+    var total = 0L
+    var i = 0
+    while (i < 100) {
+        val n = if (held) {
+            if (i < 95) 259L else if (i < 97) 0L else 23L
+        } else if (i < 99) 16L else 23L
+        val dest = MutableArray<Byte>(265L) { _ -> 123.toByte() }
+        val overlap = MutableArray<Byte>(265L) { index -> (index % 97L).toByte() }
+        val from = if (i % 2 == 0) 0L else 3L
+        val to = 3L - from
+        copyBytes(input, dest, n, 8)
+        moveBytes(overlap, from, to, n, 8)
+        var j = 0L
+        while (j < 265L) {
+            val plain = if (j > 0L && j <= n) input[j - 1L] else 123.toByte()
+            val moved = if (j >= to && j < to + n) input[from + j - to] else input[j]
+            if (dest[j] != plain || overlap[j] != moved) throw IllegalStateException()
+            total += dest[j].toLong() + overlap[j].toLong()
+            j += 1L
+        }
+        i += 1
+    }
+    println(total)
+}

@@ -50,6 +50,8 @@ pub(super) fn materialize(
                 | DefinitionAtomRole::WindowsUnwindInfo
                 | DefinitionAtomRole::ProfileCounters
                 | DefinitionAtomRole::ProfileData
+                | DefinitionAtomRole::ProfileValues
+                | DefinitionAtomRole::ProfileValueNodes
                 | DefinitionAtomRole::ProfileNames => {
                     let name = match boundary.atom_role() {
                         DefinitionAtomRole::Stackmap => ".llvm_stackmaps",
@@ -57,6 +59,8 @@ pub(super) fn materialize(
                         DefinitionAtomRole::ProfileCounters => ".lprfc",
                         DefinitionAtomRole::ProfileData => ".lprfd",
                         DefinitionAtomRole::ProfileNames => ".lprfn",
+                        DefinitionAtomRole::ProfileValues => ".lprfv",
+                        DefinitionAtomRole::ProfileValueNodes => ".lprfnd",
                         _ => ".xdata",
                     };
                     let section = unique_section(&output, name)?;

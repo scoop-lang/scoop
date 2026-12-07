@@ -48,6 +48,7 @@ pub(super) fn dump_instruction(
             value_name(*value)
         )),
         Instruction::ByteCopy {
+            profile,
             source,
             target,
             start,
@@ -64,6 +65,11 @@ pub(super) fn dump_instruction(
                 value_name(*start),
                 array_type.into_raw()
             ));
+            if let crate::CopySizeProfile::Size { bytes, weights } = profile {
+                buf.push_str(&format!(
+                    "      guarded-copy-length {bytes} weights={weights:?}\n"
+                ));
+            }
         }
         Instruction::StringCopy {
             out,

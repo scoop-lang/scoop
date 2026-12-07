@@ -44,6 +44,8 @@ impl WireDecode for DefinitionAtomRole {
             12 => Ok(Self::ProfileCounters),
             13 => Ok(Self::ProfileData),
             14 => Ok(Self::ProfileNames),
+            15 => Ok(Self::ProfileValues),
+            16 => Ok(Self::ProfileValueNodes),
             tag => Err(unknown_tag(decoder, tag)),
         }
     }

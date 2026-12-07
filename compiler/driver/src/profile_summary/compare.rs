@@ -23,6 +23,8 @@ enum Outcome {
     Case(u64),
     Receiver(u64),
     Callable(BodyId),
+    CopySize(u64),
+    OtherSizes,
 }
 
 impl Outcome {
@@ -33,6 +35,8 @@ impl Outcome {
             Self::Else => json!("else"),
             Self::Default => json!("default"),
             Self::Case(bits) => json!({"case":bits}),
+            Self::CopySize(bytes) => json!({"bytes": bytes}),
+            Self::OtherSizes => json!("other-sizes"),
             Self::Callable(body) => json!({"body": body}),
             Self::Receiver(ty) => json!({"type": ty}),
         }
@@ -55,6 +59,7 @@ struct Distribution<'a> {
     branches: Group,
     receivers: Group,
     callables: Group,
+    copies: Group,
 }
 
 impl<'a> Distribution<'a> {
@@ -163,6 +168,30 @@ impl<'a> Distribution<'a> {
                     }
                 }
             }
+        }
+        for (point, lengths) in &profile.feedback.copy_lengths {
+            let site = Site {
+                point: point.clone(),
+                cone: None,
+            };
+            let bins = result.copies.sites.entry(site).or_default();
+            for (&size, &value) in &lengths.sizes {
+                bins.insert(
+                    Outcome::CopySize(size),
+                    Count::Observed {
+                        value,
+                        partial: lengths.partial,
+                    },
+                );
+            }
+            // A pooled range or trimmed tail has no comparable exact length.
+            bins.insert(
+                Outcome::OtherSizes,
+                Count::Observed {
+                    value: lengths.other,
+                    partial: lengths.partial || lengths.other != 0,
+                },
+            );
         }
         if let Some(coverage) = &profile.feedback.receiver_coverage {
             result.callables.unmapped = coverage.unmapped_callable_observations;
@@ -413,6 +442,7 @@ pub(super) fn report(baseline: &LoadedProfile, candidate: &LoadedProfile) -> Val
         "target": target,
         "entries": compare(&baseline.entries, &candidate.entries, layouts, false),
         "branches": compare(&baseline.branches, &candidate.branches, layouts, true),
+        "copy_lengths": compare(&baseline.copies, &candidate.copies, layouts, true),
         "callable_targets": compare(&baseline.callables, &candidate.callables, layouts, true),
         "receivers": compare(&baseline.receivers, &candidate.receivers, layouts, true),
     })

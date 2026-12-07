@@ -49,6 +49,9 @@ pub(super) fn requests(
             "--rebuild-cone requires profiling or a release build with --profile-use",
         ));
     }
+    if args.profile_copy_lengths && args.profile_use.is_none() {
+        return Err(config("--profile-copy-lengths requires a feedback build"));
+    }
     if args.profile_callable_targets && args.profile_use.is_none() {
         return Err(config(
             "--profile-callable-targets requires a feedback build",
@@ -182,6 +185,7 @@ pub(super) fn requests(
             switch_weights: args.profile_switch_weights,
             loop_unroll: args.profile_loop_unroll,
             callable_targets: args.profile_callable_targets,
+            copy_lengths: args.profile_copy_lengths,
         },
         profile_libraries,
         profile_use,
