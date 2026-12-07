@@ -63,6 +63,7 @@ impl BuildGraphRequest {
                 debug_info,
                 export_ir,
                 instrumentation,
+                profile_libraries: None,
                 profile_use,
                 purpose,
                 jobs,
@@ -110,7 +111,7 @@ impl LoadedBuildRoot {
     /// Discovers exact source and prebuilt claims without constructing any
     /// Compile or Link artifact authority.
     pub fn discover(self) -> Result<DiscoveredBuildGraph, BuildGraphDiscoveryError> {
-        match self.root {
+        let mut graph = match self.root {
             LoadedRootInput::Prepared {
                 identity,
                 resolution,
@@ -119,6 +120,8 @@ impl LoadedBuildRoot {
                 source,
                 dependencies,
             } => DiscoveryBuilder::new(source, dependencies, self.context)?.run(),
-        }
+        }?;
+        graph.select_profile_libraries()?;
+        Ok(graph)
     }
 }

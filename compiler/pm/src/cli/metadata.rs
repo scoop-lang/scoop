@@ -74,6 +74,7 @@ pub(super) fn execute(args: MetadataArgs) -> PmResult<()> {
             scoop_toolchain::configured_sysroot_root(args.sysroot)
                 .map_err(|error| PmError::new(error.code(), error.to_string()))?,
         )?,
+        rebuild_cones: Default::default(),
         system_library_root: None,
         artifact_roots: args
             .cone_path

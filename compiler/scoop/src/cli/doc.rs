@@ -115,6 +115,7 @@ pub(super) fn execute(
                 purpose: scoop_protocol::CompilationPurpose::Production,
                 target: selection.target().contract().canonical_triple(),
                 sysroot: &sysroot,
+                rebuild_cones: &[],
                 system_library_root: None,
                 search: &search,
             },
@@ -145,6 +146,7 @@ pub(super) fn execute(
         debug_info: scoop_lir::DebugInfoLevel::None,
         export_ir: scoop_protocol::IrTemplateExport::Default,
         instrumentation: scoop_profile::Instrumentation::Off,
+        profile_libraries: None,
         profile_use: None,
         purpose: scoop_protocol::CompilationPurpose::Production,
         jobs: args.jobs.unwrap_or_else(|| {

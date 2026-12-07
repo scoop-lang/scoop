@@ -45,6 +45,8 @@ pub struct PrepareRequestV1 {
     pub purpose: CompilationPurpose,
     pub target: String,
     pub sysroot: HostPathCarrier,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rebuild_cones: Vec<DependencyCoordinateKey>,
     pub system_library_root: Option<HostPathCarrier>,
     pub artifact_roots: Vec<HostPathCarrier>,
     pub package_cache: Option<HostPathCarrier>,

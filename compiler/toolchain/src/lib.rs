@@ -43,7 +43,7 @@ mod native;
 mod native_driver;
 mod native_invocation;
 mod paths;
-pub use paths::system_library_root;
+pub use paths::{rebuilt_library_lookup_root, system_library_root};
 mod registry;
 mod request;
 mod runtime;

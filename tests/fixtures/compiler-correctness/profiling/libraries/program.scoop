@@ -1,0 +1,12 @@
+//! dep: fixture:hot:1.0.0
+import fixture.hot.descend
+
+fun main() {
+    var sum = 0
+    var i = 0
+    while (i < 40) {
+        sum += descend(5)
+        i += 1
+    }
+    println(sum)
+}

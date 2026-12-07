@@ -128,6 +128,9 @@ impl ClassifyBuildFailure for LoadBuildRootError {
 impl ClassifyBuildFailure for BuildGraphDiscoveryError {
     fn classification(&self) -> BuildFailureClassification {
         match self {
+            Self::ProfileLibrary(_) => {
+                classified(BuildFailurePhase::Locator, DiagnosticCode::E2106)
+            }
             Self::PreparedGraph(_) => {
                 classified(BuildFailurePhase::GraphIdentity, DiagnosticCode::ICE2201)
             }

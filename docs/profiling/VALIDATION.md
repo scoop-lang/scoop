@@ -208,3 +208,8 @@ Scoop 后端和 `llvm-profdata` 均使用 LLVM 22.1.8。每个目标都用对应
 | Windows x86_64 | MSVC-UCRT、LLVM-MinGW-UCRT、LLVM-MinGW-MSVCRT | 9/9 |
 
 macOS ARM64 的 Rust 工作区测试通过 6,606 项、忽略 3 项。fixture runner 的 86 项 Python 测试中，82 项通过、4 项跳过。上文的性能数字均来自 macOS ARM64。
+
+
+### 选定库的训练与反馈
+
+Darwin AArch64 的 `profiling-selected-library` 从正式 CLI 打包普通库，再让单文件应用按已解析的 `fixture:hot:1.0.0` 重编它。递归函数的独立机器入口只有一条记录，首轮为 200，追加同样的训练后为 400。库的优化报告消费了分支权重。两阶段的库分别位于应用构建目录，core 使用预编译产物。相同反馈重复优化的编译子进程数为零；新增训练只重编应用和所选库，结果均为 `480`。只提供库二进制时报告缺少匹配源码，上次可执行文件逐字节保留。[正式用例](../../tests/fixtures/compiler-correctness/profiling/libraries/fixture.toml)

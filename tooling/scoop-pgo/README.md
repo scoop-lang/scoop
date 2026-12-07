@@ -15,6 +15,13 @@ scoop pgo optimize -o dist/app
 
 数据缺省保存在调用 cwd 下的 `target/pgo`。可用 `--data-dir` 选择另一集合；`--target-dir` 仅控制普通构建输出和缓存，不移动训练数据。PGO 要求一个 executable 根，workspace 用 `-p group:name` 收窄选择。instrument 对源码 Cone 默认 `--export-ir full`，也可显式选择 off/default/full；系统组件的模板固定为 full。
 
+要让预编译库使用应用反馈，训练时用 `--rebuild-cone` 指定解析图中的库，可重复指定。版本取自应用；系统库源码放在 `<sysroot>/src/<name>`，自建库可用 `--cone-path` 指向库目录或其工作区。两阶段重编的 full 库分别写入应用构建目录的 `pgo-libraries/profiling` 和 `pgo-libraries/release`。`optimization.json` 中的 `profile_use.source_cones` 列出各源码库实际采用的反馈。
+
+```sh
+scoop pgo instrument . --data-dir target/json-pgo --rebuild-cone scoop:scoop.json -- corpus/train.json
+scoop pgo optimize --data-dir target/json-pgo -o dist/decoder
+```
+
 在需要分析虚方法或接口分派的源码 Cone 中设置 `[optimization].collect-receivers = true`。两次 instrument 会把各进程的类型次数相加，optimize 按调用点与内联上下文选择至多一个带检查的直接调用。使用 `--no-run` 时按提示同时设置 `SCOOP_PGO_RECEIVERS=1`。每个训练进程写出自己的 `receivers.toml`，合并结果见 `merged/receivers.json`。
 
 后续命令复用实际选择的根、target、导出策略及路径已解析的构建选项；optimize 省略 root 时不会重新选择当前 workspace 的默认成员。切换 cwd 时显式指向原 `--data-dir`。jobs、输出、缓存、诊断、工具及配套预编译资源位置可以覆盖；不同根、目标、导出策略或语义选项使用另一数据目录。源码修改允许继续训练，过期正文的数据按正常匹配规则回退。

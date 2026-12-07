@@ -11,7 +11,7 @@
 3. 通过 `scoop pgo` 合并与消费已有的接收者类型反馈。[§9.7](#97-接收者类型的训练与消费)
 4. 减少热路径上重复的原子更新，保留逻辑计数的精度。[§6.5](#65-减少训练热路径的计数更新)
 
-五项改进按 §11.6 的顺序实施。当前分支已接入全程序热度摘要与 MIR 追加内联。后续包括 LLVM 热度元数据与布局、按应用反馈重编热库、场景配权、更多反馈种类和低扰动采集。[实施顺序、交付边界与验收标准](#116-五项缺口的实施顺序与验收)
+五项改进按 §11.6 的顺序实施。当前分支已接入全程序热度、LLVM 元数据、Darwin 函数布局和按应用反馈重编指定热库。后续包括场景配权、更多反馈种类和低扰动采集。[实施顺序、交付边界与验收标准](#116-五项缺口的实施顺序与验收)
 
 依据：[语言规范](../specs/SCOOP-SPEC.md)、[运行时规范](../specs/SCOOP-RUNTIME-SPEC.md)、[实现规范](../specs/SCOOP-IMPL-SPEC.md)、[路线图](../ROADMAP.md)。已有基础见[调用点内联评分](../program-performance/CALL-SITE-INLINING.md)、[CPU 采样归因](../program-performance/CPU-PROFILING.md)与[调试信息实现](../debugging/IMPLEMENTATION.md)。实施各阶段前，先同步对应权威规范；本文不把尚未实现的行为记为现有能力。
 
@@ -626,7 +626,7 @@ LIR 将这份分布和实际发射函数的独立入口次数传给 codegen，�
 
 #### 第二阶段 按应用反馈重编热库
 
-用完整 JSON 解码的调用计数与独立 CPU 采样找到库中仍以外部调用执行的热点，区分 provider 独立函数和已经内联进应用的副本。拟在 `scoop pgo instrument` 增加可重复的 `--rebuild-cone <group:name>`，版本沿用应用已解析的依赖图。显式选中的库由现有 Cone 构建流程从对应源码产生 Profiling/full 训练库和映射，`optimize` 重放同一选择，用应用 profile 产生专属 Release/full 库并重新链接。两份库放在该应用的构建目录，各阶段都只链接一个提供者，Strong 定义仍归原 Cone。其他预编译依赖继续使用原产物。显式选择的库只有二进制时给出缺少源码的诊断。[预编译库边界](#96-预编译库与覆盖范围) · [JSON consumer](../../tests/benchmarks/dispatch/json-receivers)
+用完整 JSON 解码的调用计数与独立 CPU 采样找到库中仍以外部调用执行的热点，区分 provider 独立函数和已经内联进应用的副本。`scoop pgo instrument` 支持可重复的 `--rebuild-cone <group:name>`，版本沿用应用已解析的依赖图。显式选中的库由现有 Cone 构建流程从对应源码产生 Profiling/full 训练库和映射，`optimize` 重放同一选择，用应用 profile 产生专属 Release/full 库并重新链接。两份库放在该应用的构建目录，各阶段都只链接一个提供者，Strong 定义仍归原 Cone。其他预编译依赖继续使用原产物。显式选择的库只有二进制时给出缺少源码的诊断。[预编译库边界](#96-预编译库与覆盖范围) · [JSON consumer](../../tests/benchmarks/dispatch/json-receivers)
 
 **验收。** 在应用、一个选中的热库、一个未选中的预编译依赖上完成训练、优化和运行。核对库的独立函数有自己的计数及至少一处实际反馈决策，最终链接选用重编的无探针库，Strong 定义只有一份。重复构建复用结果，更新 profile 后重建受影响的库或消费方并重新链接，未受影响的依赖继续命中。另用仅提供二进制的依赖验证显式选择时的诊断和原成功产物保留。对同版源码和同配置库比较普通 Release/full、仅应用 PGO、应用加热库 PGO 三组，记录完整 JSON 解码、留出文档、text 和额外构建耗时。后两组的差值才归于热库重编。
 

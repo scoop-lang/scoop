@@ -60,6 +60,10 @@ pub struct BuildOptions {
     #[arg(long)]
     #[serde(default)]
     pub profile_function_layout: bool,
+    /// Rebuild a resolved library with application feedback; repeat for multiple libraries.
+    #[arg(long = "rebuild-cone", value_name = "GROUP:NAME")]
+    #[serde(default)]
+    pub rebuild_cones: Vec<scoop_manifest::DependencyCoordinateKey>,
     #[arg(long)]
     #[serde(with = "paths::optional")]
     pub target_dir: Option<PathBuf>,

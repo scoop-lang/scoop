@@ -25,6 +25,7 @@ pub struct ResolveRequest {
     pub purpose: Purpose,
     pub target: String,
     pub sysroot: PathBuf,
+    pub rebuild_cones: std::collections::BTreeSet<Key>,
     pub system_library_root: Option<PathBuf>,
     pub artifact_roots: Vec<PathBuf>,
     pub package_cache: Option<PathBuf>,
@@ -136,6 +137,7 @@ pub(crate) fn resolve_with_overlays(
         lock_directory: lockfile.parent().expect("lock path has parent").to_owned(),
         target,
         sysroot: request.cwd.join(&request.sysroot),
+        rebuild_cones: request.rebuild_cones,
         system_library_root: request
             .system_library_root
             .map(|root| request.cwd.join(root)),

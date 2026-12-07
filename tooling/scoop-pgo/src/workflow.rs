@@ -44,6 +44,11 @@ pub fn execute(parsed: Parsed) -> Result<Option<ExitStatus>> {
         }
         options
     };
+    if let Some(saved) = &saved
+        && saved.invocation.options.rebuild_cones != options.rebuild_cones
+    {
+        return Err("the selected --rebuild-cone libraries differ from the saved training build; use a separate data directory".into());
+    }
     if options.packages.selects_members() && !parsed.provided.contains("root_input") {
         // An explicit member selection must use normal workspace discovery from this cwd.
         options.root_input = None;

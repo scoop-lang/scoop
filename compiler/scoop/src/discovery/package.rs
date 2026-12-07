@@ -31,19 +31,7 @@ impl DiscoveredBuildGraph {
                 PreparedConeV1::Source {
                     config,
                     shared_source,
-                } => {
-                    let manifest = LoadedConeManifest::from_expanded(
-                        config.root.to_path_buf().map_err(error)?,
-                        config.manifest_path.to_path_buf().map_err(error)?,
-                        config.manifest_text,
-                        config.manifest,
-                        config.metadata,
-                    )
-                    .map_err(error)?
-                    .with_input_root(config.input_root.to_path_buf().map_err(error)?)
-                    .with_shared_source(shared_source);
-                    GraphNode::ManifestSource(Box::new(manifest))
-                }
+                } => source_node(*config, shared_source)?,
                 PreparedConeV1::Prebuilt { artifact, summary } => {
                     GraphNode::Prebuilt(Box::new(PrebuiltArtifactProjection::from_prepared(
                         artifact.to_path_buf().map_err(error)?,
@@ -88,7 +76,24 @@ impl ResolvedBuildGraph {
     }
 }
 
-fn edge_origin(
+pub(super) fn source_node(
+    config: scoop_protocol::package::ExpandedConeInputV1,
+    shared_source: bool,
+) -> Result<GraphNode, BuildGraphDiscoveryError> {
+    let manifest = LoadedConeManifest::from_expanded(
+        config.root.to_path_buf().map_err(error)?,
+        config.manifest_path.to_path_buf().map_err(error)?,
+        config.manifest_text,
+        config.manifest,
+        config.metadata,
+    )
+    .map_err(error)?
+    .with_input_root(config.input_root.to_path_buf().map_err(error)?)
+    .with_shared_source(shared_source);
+    Ok(GraphNode::ManifestSource(Box::new(manifest)))
+}
+
+pub(super) fn edge_origin(
     dependent: ConeIdentity,
     node: &GraphNode,
     coordinate: &ConeCoordinate,

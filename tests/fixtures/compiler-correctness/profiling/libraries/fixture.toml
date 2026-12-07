@@ -1,0 +1,12 @@
+schema = 1
+name = "profiling-selected-library"
+inputs = ["program.scoop", "probe.py", "sources/Cone.toml", "sources/hot/Cone.toml", "sources/hot/src/lib.scoop"]
+tools = ["scoop", "scoop-pgo", "python", "llvm-profdata"]
+tags = ["profiling", "link", "compiler-correctness"]
+
+[[steps]]
+name = "rebuild"
+argv = ["${python}", "${fixture}/probe.py", "${scoop}", "${scoop-pgo}", "${llvm-profdata}", "${fixture}", "${work}", "${sysroot}", {each = "${link_args}"}]
+exit = 0
+stdout = ""
+stderr = ""

@@ -41,6 +41,14 @@ pub(super) fn requests(
             "--profile-use requires --profile release (or --release)",
         ));
     }
+    if !args.rebuild_cones.is_empty()
+        && profile != BuildProfile::Profiling
+        && args.profile_use.is_none()
+    {
+        return Err(config(
+            "--rebuild-cone requires profiling or a release build with --profile-use",
+        ));
+    }
     let profile_use = args
         .profile_use
         .map(|path| absolute(&cwd, path))
@@ -83,6 +91,7 @@ pub(super) fn requests(
         purpose,
         target: selection.target().contract().canonical_triple(),
         sysroot: &sysroot,
+        rebuild_cones: &args.rebuild_cones,
         system_library_root: Some(&system_library_root),
         search: &search,
     })?;
@@ -130,6 +139,18 @@ pub(super) fn requests(
             )
         }),
     };
+    let profile_libraries = if args.rebuild_cones.is_empty() {
+        None
+    } else {
+        Some(scoop::ProfileLibraries {
+            cones: args.rebuild_cones.into_iter().collect(),
+            cache_root: scoop::ArtifactCacheRoot::new(
+                target_dir.join("pgo-libraries").join(profile.as_str()),
+            )
+            .map_err(config)?,
+            package_manager: saved_package_manager.clone(),
+        })
+    };
     let context = BuildContext {
         artifact_search_roots: search
             .into_iter()
@@ -146,6 +167,7 @@ pub(super) fn requests(
         debug_info,
         export_ir: args.export_ir,
         instrumentation: profile.instrumentation(),
+        profile_libraries,
         profile_use,
         purpose,
         jobs: args.jobs.unwrap_or_else(|| {

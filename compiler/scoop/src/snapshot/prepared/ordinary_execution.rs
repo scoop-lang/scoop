@@ -62,7 +62,7 @@ impl PreparedBuildGraph {
         ) {
             return Err(Error::NotOrdinarySource(identity));
         }
-        let store = CompileCacheStoreV1::new(&self.context.cache_root);
+        let store = CompileCacheStoreV1::new(self.compile_store_root(identity));
         {
             let Some(lock) = store
                 .acquire_available(key, crate::CompileCacheLockModeV1::Shared, wait_for_lock)
@@ -138,7 +138,7 @@ impl PreparedBuildGraph {
             lock,
             operation,
         } = pending;
-        let store = CompileCacheStoreV1::new(&self.context.cache_root);
+        let store = CompileCacheStoreV1::new(self.compile_store_root(identity));
         match (operation, response.map_err(Error::ChildTransport)?) {
             (_, ScoopcResponseEnvelopeV1::Failure { diagnostics, .. }) => {
                 Err(Error::ChildFailure(diagnostics))

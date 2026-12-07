@@ -164,6 +164,32 @@ pub struct PreparedBuildGraph {
 }
 
 impl PreparedBuildGraph {
+    fn profile_library(&self, identity: ConeIdentity) -> Option<&crate::ProfileLibraries> {
+        let libraries = self.context.profile_libraries.as_ref()?;
+        let PreparedGraphNode::ManifestSource(node) = self.nodes.get(&identity)? else {
+            return None;
+        };
+        libraries
+            .cones
+            .contains(&scoop_manifest::DependencyCoordinateKey::from_coordinate(
+                node.manifest.coordinate(),
+            ))
+            .then_some(libraries)
+    }
+
+    pub(super) fn compile_store_root(&self, identity: ConeIdentity) -> &crate::ArtifactCacheRoot {
+        self.profile_library(identity)
+            .map_or(&self.context.cache_root, |libraries| &libraries.cache_root)
+    }
+
+    fn export_ir_for(&self, identity: ConeIdentity) -> scoop_protocol::IrTemplateExport {
+        if self.profile_library(identity).is_some() {
+            scoop_protocol::IrTemplateExport::Full
+        } else {
+            self.context.export_ir
+        }
+    }
+
     pub(crate) fn swift_requests(
         &self,
     ) -> &[(ConeIdentity, scoop_toolchain::swift::SwiftBuildRequest)] {

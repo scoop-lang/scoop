@@ -37,6 +37,8 @@ fn config(error: impl std::fmt::Display) -> Box<BuildFailure> {
 impl BuildOptions {
     /// Resolve explicit input paths without reading inputs or probing tools.
     pub fn normalized(mut self, cwd: &Path) -> BuildResult<Self> {
+        self.rebuild_cones.sort();
+        self.rebuild_cones.dedup();
         for path in [
             &mut self.root_input,
             &mut self.target_dir,
@@ -97,6 +99,9 @@ impl BuildOptions {
         args.optional("--profile-use", self.profile_use.as_deref());
         args.flag("--profile-use-required", self.profile_use_required);
         args.flag("--profile-function-layout", self.profile_function_layout);
+        for coordinate in &self.rebuild_cones {
+            args.value("--rebuild-cone", coordinate.to_string());
+        }
         args.optional("--target-dir", self.target_dir.as_deref());
         args.optional("--scoopc", self.scoopc.as_deref());
         args.optional("--cache-dir", self.cache_dir.as_deref());

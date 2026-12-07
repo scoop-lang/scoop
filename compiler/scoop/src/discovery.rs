@@ -19,11 +19,19 @@ use crate::{
 mod builder;
 mod package;
 mod plans;
+mod profile_libraries;
 mod root;
 mod target;
 use builder::DiscoveryBuilder;
 pub use root::LoadedBuildRoot;
 pub use target::GraphTarget;
+
+#[derive(Clone, Debug)]
+pub struct ProfileLibraries {
+    pub cones: std::collections::BTreeSet<DependencyCoordinateKey>,
+    pub cache_root: ArtifactCacheRoot,
+    pub package_manager: PathBuf,
+}
 
 #[derive(Clone, Debug)]
 pub struct BuildContext {
@@ -38,6 +46,7 @@ pub struct BuildContext {
     pub debug_info: scoop_lir::DebugInfoLevel,
     pub export_ir: scoop_protocol::IrTemplateExport,
     pub instrumentation: scoop_profile::Instrumentation,
+    pub profile_libraries: Option<ProfileLibraries>,
     pub profile_use: Option<PathBuf>,
     pub purpose: scoop_protocol::CompilationPurpose,
     pub jobs: std::num::NonZeroUsize,
@@ -357,6 +366,7 @@ impl std::error::Error for LoadBuildRootError {
 
 #[derive(Debug)]
 pub enum BuildGraphDiscoveryError {
+    ProfileLibrary(String),
     PreparedGraph(String),
     Locator(Box<DependencyLocatorError>),
 
@@ -393,7 +403,9 @@ pub enum BuildGraphDiscoveryError {
 impl fmt::Display for BuildGraphDiscoveryError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::PreparedGraph(message) => formatter.write_str(message),
+            Self::ProfileLibrary(message) | Self::PreparedGraph(message) => {
+                formatter.write_str(message)
+            }
             Self::Locator(error) => error.fmt(formatter),
 
             Self::Identity(error) => error.fmt(formatter),

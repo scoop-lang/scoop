@@ -190,6 +190,12 @@ impl Catalog<'_> {
                     self.options.target.target(),
                 )
             });
+            let library_root = if self.options.rebuild_cones.contains(&requirement.key) {
+                scoop_toolchain::rebuilt_library_lookup_root(&library_root, requirement.key.name())
+                    .map_err(|error| PmError::io(&library_root, error))?
+            } else {
+                &library_root
+            };
             let path = library_root.join(format!("{}.slib", requirement.key.name()));
             if (library_root.ends_with("profiling/instrumented")
                 || library_root.ends_with("profiling/release"))
