@@ -8,13 +8,18 @@ mod digest;
 mod feedback;
 mod instrumentation;
 mod mapping;
+mod receivers;
 mod usage;
 
-pub use digest::{BodyId, Fingerprint};
+pub use digest::{BodyId, Fingerprint, ProfileConeId};
 pub use feedback::{Count, Feedback, Frequency, MissingCount};
 pub use mapping::{
     BodyKey, BodyLayout, Counter, IndexedRecord, InlineOrigin, Location, Position, PositionKind,
     ProfileIndex, ProfileMap, Record, SCHEMA,
+};
+pub use receivers::{
+    ReceiverCoverage, ReceiverData, ReceiverDistribution, ReceiverLocation, ReceiverMap,
+    ReceiverSite,
 };
 pub use usage::{FeedbackConsumer, UseSummary};
 

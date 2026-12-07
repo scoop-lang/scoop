@@ -58,29 +58,12 @@ pub(crate) fn parse(
         )
     };
     let raw = raw.into_inner();
-    if raw.collect_receivers && !raw.receivers.is_empty() {
-        return Err(error("choose either collect-receivers or receivers"));
-    }
-    if raw.collect_receivers {
+    if raw.collect_receivers && raw.receivers.is_empty() {
         return Ok(ReceiverProfile::Collect);
     }
     let mut rows = Vec::with_capacity(raw.receivers.len());
     for row in raw.receivers {
-        let mut parts = row.split_ascii_whitespace();
-        let mut hex = || parts.next().and_then(|s| u64::from_str_radix(s, 16).ok());
-        let (Some(site), Some(receiver), Some(count)) = (
-            hex(),
-            hex(),
-            parts.next().and_then(|s| s.parse::<u64>().ok()),
-        ) else {
-            return Err(error(
-                "receiver observation expects hexadecimal site, hexadecimal type and decimal count",
-            ));
-        };
-        if parts.next().is_some() || receiver == 0 || count == 0 {
-            return Err(error("invalid receiver observation"));
-        }
-        rows.push((site, receiver, count));
+        rows.push(parse_receiver_observation(&row).map_err(error)?);
     }
     rows.sort_unstable();
     Ok(if rows.is_empty() {
@@ -88,4 +71,23 @@ pub(crate) fn parse(
     } else {
         ReceiverProfile::Use(rows)
     })
+}
+
+/// Decode the three-column observation shared by manifests and runtime output.
+pub fn parse_receiver_observation(row: &str) -> Result<(u64, u64, u64), &'static str> {
+    let mut parts = row.split_ascii_whitespace();
+    let mut hex = || parts.next().and_then(|s| u64::from_str_radix(s, 16).ok());
+    let (Some(site), Some(receiver), Some(count)) = (
+        hex(),
+        hex(),
+        parts.next().and_then(|s| s.parse::<u64>().ok()),
+    ) else {
+        return Err(
+            "receiver observation expects hexadecimal site, hexadecimal type and decimal count",
+        );
+    };
+    if parts.next().is_some() || receiver == 0 || count == 0 {
+        return Err("invalid receiver observation");
+    }
+    Ok((site, receiver, count))
 }

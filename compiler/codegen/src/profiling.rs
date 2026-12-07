@@ -32,6 +32,7 @@ pub fn record(function: &scoop_lir::Function) -> Option<scoop_profile::Record> {
 /// ordinary compilation result, independent of debug/symbol observations.
 pub fn profile_map(module: &scoop_lir::Module, target: &str) -> scoop_profile::ProfileMap {
     scoop_profile::ProfileMap {
+        receivers: module.meta.receiver_map.clone(),
         schema: scoop_profile::SCHEMA,
         target: target.into(),
         bodies: module.meta.profile_bodies.clone(),

@@ -10,7 +10,7 @@ mod input;
 mod native;
 pub mod package;
 mod receivers;
-pub use receivers::ReceiverProfile;
+pub use receivers::{ReceiverProfile, parse_receiver_observation};
 mod requirement;
 mod root;
 mod selection;

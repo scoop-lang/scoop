@@ -23,6 +23,9 @@ struct State {
     schema: u32,
     target: String,
     inputs: Vec<Input>,
+    /// Which training maps interpret the numeric probes of each process.
+    #[serde(default)]
+    receiver_groups: Vec<(Vec<HostPathCarrier>, Vec<HostPathCarrier>)>,
 }
 
 pub fn update(dataset: &Dataset, tools: &Tools, compiler: &Path, target: &str) -> Result<PathBuf> {
@@ -32,6 +35,7 @@ pub fn update(dataset: &Dataset, tools: &Tools, compiler: &Path, target: &str) -
     }
     let mut raw = BTreeSet::new();
     let mut maps = BTreeSet::new();
+    let mut receivers = crate::receivers::Inputs::new();
     for directory in fs::read_dir(runs)? {
         let directory = directory?;
         if !directory.file_type()?.is_dir() {
@@ -61,7 +65,19 @@ pub fn update(dataset: &Dataset, tools: &Tools, compiler: &Path, target: &str) -
             data::write_json(&record, &run)?;
         }
         raw.extend(run.raw.iter().map(|path| directory.path().join(path)));
-        maps.extend(run.maps.iter().map(|path| dataset.root.join(path)));
+        let run_maps = run
+            .maps
+            .iter()
+            .map(|path| dataset.root.join(path))
+            .collect::<Vec<_>>();
+        if run.collect_receivers {
+            receivers.entry(run_maps.clone()).or_default().extend(
+                run.raw
+                    .iter()
+                    .map(|path| directory.path().join(path).with_file_name("receivers.toml")),
+            );
+        }
+        maps.extend(run_maps);
     }
     if raw.is_empty() {
         return Err("no runtime counters were collected; run the instrumented program using the recorded SCOOP_PROFILE_DIR".into());
@@ -69,6 +85,7 @@ pub fn update(dataset: &Dataset, tools: &Tools, compiler: &Path, target: &str) -
     let inputs = raw
         .iter()
         .chain(&maps)
+        .chain(receivers.values().flatten())
         .map(|path| {
             let metadata =
                 fs::metadata(path).map_err(|e| format!("profile input {}: {e}", path.display()))?;
@@ -83,6 +100,15 @@ pub fn update(dataset: &Dataset, tools: &Tools, compiler: &Path, target: &str) -
         schema: data::SCHEMA,
         target: target.to_owned(),
         inputs,
+        receiver_groups: receivers
+            .iter()
+            .map(|(maps, files)| {
+                Ok((
+                    maps.iter().map(|p| data::path(p)).collect::<Result<_>>()?,
+                    files.iter().map(|p| data::path(p)).collect::<Result<_>>()?,
+                ))
+            })
+            .collect::<Result<_>>()?,
     };
     let merged = dataset.root.join("merged");
     let index = merged.join("profile.json");
@@ -106,6 +132,7 @@ pub fn update(dataset: &Dataset, tools: &Tools, compiler: &Path, target: &str) -
         }
         if previous == state
             && index.try_exists()?
+            && (receivers.is_empty() || merged.join("receivers.json").try_exists()?)
             && merged.join("counts.profdata").try_exists()?
             && merged.join("summary.json").try_exists()?
         {
@@ -120,7 +147,17 @@ pub fn update(dataset: &Dataset, tools: &Tools, compiler: &Path, target: &str) -
         &raw.into_iter().collect::<Vec<_>>(),
         &stage.path().join("counts.profdata"),
     )?;
+    let receiver_file = if receivers.is_empty() {
+        None
+    } else {
+        data::write_json(
+            &stage.path().join("receivers.json"),
+            &crate::receivers::merge(&receivers)?,
+        )?;
+        Some("receivers.json".to_owned())
+    };
     let profile = scoop_profile::ProfileIndex {
+        receivers: receiver_file,
         schema: scoop_profile::SCHEMA,
         target: target.to_owned(),
         counts: "counts.profdata".into(),

@@ -68,6 +68,9 @@ pub(super) fn assemble(
                     let receivers = match request.current() {
                         ValidatedCurrentConeInput::Manifest { manifest } => {
                             match manifest.parsed().semantic().receiver_profile() {
+                                scoop_manifest::ReceiverProfile::Collect if profile.is_some() => {
+                                    ReceiverFeedback::Indexed
+                                }
                                 scoop_manifest::ReceiverProfile::Collect => {
                                     ReceiverFeedback::Collect
                                 }

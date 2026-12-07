@@ -3,5 +3,5 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
-bool scoop_profile_open_files(FILE **counters, FILE **metrics, uint64_t now_ns);
+bool scoop_profile_open_files(FILE **counters, FILE **metrics, FILE **receivers, uint64_t now_ns);
 #endif

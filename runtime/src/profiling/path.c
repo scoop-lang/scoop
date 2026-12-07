@@ -104,7 +104,7 @@ static bool make_parents(PathChar *path) {
   return make_directory(path) || errno == EEXIST;
 }
 
-bool scoop_profile_open_files(FILE **counters, FILE **metrics,
+bool scoop_profile_open_files(FILE **counters, FILE **metrics, FILE **receivers,
                               uint64_t now_ns) {
   PathChar *root = output_root();
   if (root == NULL)
@@ -161,12 +161,20 @@ bool scoop_profile_open_files(FILE **counters, FILE **metrics,
   memcpy(path + directory_end, json, sizeof json);
   FILE *metric = path_open(path, PATH_TEXT("wb"));
   int saved_errno = errno;
-  free(path);
   if (metric == NULL) {
+    free(path);
     fclose(counter);
     errno = saved_errno;
     return false;
   }
+  if (receivers != NULL) {
+    static const PathChar name[] = PATH_TEXT("receivers.toml");
+    memcpy(path + directory_end, name, sizeof name);
+    *receivers = path_open(path, PATH_TEXT("wb"));
+    if (*receivers == NULL)
+      perror("scoop profiling: cannot open receiver observations");
+  }
+  free(path);
   *counters = counter;
   *metrics = metric;
   return true;

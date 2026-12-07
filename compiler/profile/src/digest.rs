@@ -49,6 +49,13 @@ macro_rules! digest {
 
 digest!(BodyId);
 digest!(Fingerprint);
+digest!(ProfileConeId);
+
+impl From<scoop_identity::ConeIdentity> for ProfileConeId {
+    fn from(cone: scoop_identity::ConeIdentity) -> Self {
+        Self(*cone.as_array())
+    }
+}
 
 impl BodyId {
     /// Retain the compiler's existing machine-body identity, not its display name.

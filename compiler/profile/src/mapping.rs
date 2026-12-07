@@ -122,6 +122,8 @@ fn hash_location(hash: &mut scoop_wire::CanonicalHashStream, location: Location)
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ProfileMap {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub receivers: Option<crate::ReceiverMap>,
     pub schema: u32,
     pub target: String,
     pub bodies: Vec<BodyLayout>,
@@ -132,6 +134,8 @@ pub struct ProfileMap {
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ProfileIndex {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub receivers: Option<String>,
     pub schema: u32,
     pub target: String,
     pub counts: String,

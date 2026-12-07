@@ -212,17 +212,21 @@ fn core_uses_the_common_manifest_parser() {
 mod core_dependencies;
 
 #[test]
-fn receiver_feedback_accepts_counts_from_training_and_rejects_ambiguous_modes() {
+fn receiver_feedback_accepts_explicit_observations_before_automatic_collection() {
     let parse = |fields: &str| parse_cone_manifest(&format!("{MINIMAL}\n[optimization]\n{fields}"));
     let input = parse("receivers = [\"ff 22 5\", \"01 99 3\"]").unwrap();
     assert_eq!(
         input.semantic().receiver_profile(),
         &crate::ReceiverProfile::Use(vec![(1, 0x99, 3), (0xff, 0x22, 5)])
     );
+    let chosen = parse("collect-receivers = true\nreceivers = [\"01 22 3\"]").unwrap();
+    assert_eq!(
+        chosen.semantic().receiver_profile(),
+        &crate::ReceiverProfile::Use(vec![(1, 0x22, 3)])
+    );
     for invalid in [
         "receivers = [\"01 missing 3\"]",
         "receivers = [\"01 22 0\"]",
-        "collect-receivers = true\nreceivers = [\"01 22 3\"]",
     ] {
         assert!(parse(invalid).is_err());
     }

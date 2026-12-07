@@ -136,8 +136,15 @@ pub fn execute(parsed: Parsed) -> Result<Option<ExitStatus>> {
         return Err("training build did not produce any profile maps".into());
     }
     let maps = dataset.save_maps(&result.build_id, &result.maps)?;
+    let collect_receivers =
+        if let Some(previous) = saved.as_ref().filter(|s| s.build_id == result.build_id) {
+            previous.collect_receivers
+        } else {
+            crate::receivers::configured(&dataset.root, &maps)?
+        };
     let destination = output.publish()?;
     let saved = SavedBuild {
+        collect_receivers,
         schema: data::SCHEMA,
         driver: data::path(&tools.driver)?,
         invocation: result.invocation,
@@ -155,6 +162,7 @@ pub fn execute(parsed: Parsed) -> Result<Option<ExitStatus>> {
         schema: data::SCHEMA,
         build_id: saved.build_id.clone(),
         maps: saved.maps.clone(),
+        collect_receivers,
         cwd: data::path(&cwd)?,
         arguments: args
             .program_args
@@ -171,13 +179,22 @@ pub fn execute(parsed: Parsed) -> Result<Option<ExitStatus>> {
             "For an external run, set SCOOP_PROFILE_DIR to {}",
             directory.display()
         );
+        if collect_receivers {
+            eprintln!("Also set SCOOP_PGO_RECEIVERS=1 to collect receiver types");
+        }
         eprintln!(
             "Run the instrumented binary with the recorded program arguments, then use optimize --data-dir {}",
             dataset.root.display()
         );
         return Ok(None);
     }
-    let status = Command::new(&destination)
+    let mut child = Command::new(&destination);
+    if collect_receivers {
+        child.env("SCOOP_PGO_RECEIVERS", "1");
+    } else {
+        child.env_remove("SCOOP_PGO_RECEIVERS");
+    }
+    let status = child
         .args(&args.program_args)
         .current_dir(&cwd)
         .env("SCOOP_PROFILE_DIR", &directory)

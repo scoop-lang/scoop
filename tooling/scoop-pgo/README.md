@@ -15,6 +15,8 @@ scoop pgo optimize -o dist/app
 
 数据缺省保存在调用 cwd 下的 `target/pgo`。可用 `--data-dir` 选择另一集合；`--target-dir` 仅控制普通构建输出和缓存，不移动训练数据。PGO 要求一个 executable 根，workspace 用 `-p group:name` 收窄选择。instrument 对源码 Cone 默认 `--export-ir full`，也可显式选择 off/default/full；系统组件的模板固定为 full。
 
+在需要分析虚方法或接口分派的源码 Cone 中设置 `[optimization].collect-receivers = true`。两次 instrument 会把各进程的类型次数相加，optimize 按调用点与内联上下文选择至多一个带检查的直接调用。使用 `--no-run` 时按提示同时设置 `SCOOP_PGO_RECEIVERS=1`。每个训练进程写出自己的 `receivers.toml`，合并结果见 `merged/receivers.json`。
+
 后续命令复用实际选择的根、target、导出策略及路径已解析的构建选项；optimize 省略 root 时不会重新选择当前 workspace 的默认成员。切换 cwd 时显式指向原 `--data-dir`。jobs、输出、缓存、诊断、工具及配套预编译资源位置可以覆盖；不同根、目标、导出策略或语义选项使用另一数据目录。源码修改允许继续训练，过期正文的数据按正常匹配规则回退。
 
 程序参数只放在 `--` 后，包括空参数和以 `-` 开头的参数。PGO 保留程序的 stdin/stdout/stderr、原生 argv 和业务退出状态。非零业务退出仍可提供有效样本；程序成功但没有产生计数会报告采集失败。PGO 摘要写 stderr，结构化信息写入数据目录。

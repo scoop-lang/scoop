@@ -67,7 +67,7 @@ fn summary(args: SummaryArgs) -> Result<(), Box<dyn std::error::Error>> {
             }).collect::<Vec<_>>();
             serde_json::to_writer(
                 &mut output,
-                &json!({"schema": 1, "kind": "profile-summary", "target": loaded.target, "bodies": records}),
+                &json!({"schema": 1, "kind": "profile-summary", "target": loaded.target, "bodies": records, "receivers": loaded.feedback.receiver_coverage}),
             )?;
             writeln!(output)?;
         }

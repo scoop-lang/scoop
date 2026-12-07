@@ -24,6 +24,8 @@ pub struct SavedBuild {
     pub invocation: BuildInvocation,
     pub build_id: String,
     pub maps: Vec<PathBuf>,
+    #[serde(default)]
+    pub collect_receivers: bool,
     pub output: HostPathCarrier,
 }
 
@@ -32,6 +34,8 @@ pub struct Run {
     pub schema: u32,
     pub build_id: String,
     pub maps: Vec<PathBuf>,
+    #[serde(default)]
+    pub collect_receivers: bool,
     pub cwd: HostPathCarrier,
     pub arguments: Vec<CommandArgument>,
     pub status: Option<RunStatus>,

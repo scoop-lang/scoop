@@ -11,11 +11,13 @@ pub enum FeedbackConsumer {
     Inline,
     StringFusion,
     BranchWeights,
+    Receiver,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct UseSummary {
+    pub matched_receiver_sites: usize,
     pub matched_functions: usize,
     pub matched_positions: usize,
     pub partial_positions: usize,
@@ -51,13 +53,14 @@ impl UseSummary {
 
 impl WireEncode for UseSummary {
     fn encode(&self, e: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        e.array(6)?;
+        e.array(7)?;
         for value in [
             self.matched_functions,
             self.matched_positions,
             self.partial_positions,
             self.missing_positions,
             self.changed_positions,
+            self.matched_receiver_sites,
         ] {
             e.unsigned(value as u64)?;
         }
@@ -67,6 +70,7 @@ impl WireEncode for UseSummary {
                 FeedbackConsumer::Inline => 1,
                 FeedbackConsumer::StringFusion => 2,
                 FeedbackConsumer::BranchWeights => 3,
+                FeedbackConsumer::Receiver => 4,
             })?;
             e.unsigned(*count as u64)?;
         }
@@ -76,7 +80,7 @@ impl WireEncode for UseSummary {
 
 impl WireDecode for UseSummary {
     fn decode(d: &mut Decoder<'_>) -> Result<Self, WireError> {
-        if d.array()? != 6 {
+        if d.array()? != 7 {
             return Err(invalid(d));
         }
         let mut value = Self {
@@ -85,6 +89,7 @@ impl WireDecode for UseSummary {
             partial_positions: count(d)?,
             missing_positions: count(d)?,
             changed_positions: count(d)?,
+            matched_receiver_sites: count(d)?,
             consumers: BTreeMap::new(),
         };
         for _ in 0..d.map()? {
@@ -92,6 +97,7 @@ impl WireDecode for UseSummary {
                 1 => FeedbackConsumer::Inline,
                 2 => FeedbackConsumer::StringFusion,
                 3 => FeedbackConsumer::BranchWeights,
+                4 => FeedbackConsumer::Receiver,
                 _ => return Err(invalid(d)),
             };
             if value.consumers.insert(kind, count(d)?).is_some() {

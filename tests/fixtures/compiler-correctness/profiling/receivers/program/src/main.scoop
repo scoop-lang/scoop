@@ -1,0 +1,51 @@
+package dev.profiling
+
+interface Measure { fun value(i: Int): Int }
+
+class First: Measure {
+    override fun value(i: Int): Int {
+        if (i == 0) gcCollect()
+        if (i == 97) throw ArithmeticException()
+        return 11
+    }
+}
+class Second: Measure {
+    override fun value(i: Int): Int {
+        if (i == 0) gcCollect()
+        if (i == 97) throw ArithmeticException()
+        return 22
+    }
+}
+class Third: Measure {
+    override fun value(i: Int): Int {
+        if (i == 0) gcCollect()
+        if (i == 97) throw ArithmeticException()
+        return 33
+    }
+}
+
+fun main(args: Array<String>): Int {
+    val mode = args[1L]
+    if (mode == "empty") return 0
+    val first = First()
+    val second = Second()
+    val third = Third()
+    val cutoff = if (mode == "train") 99 else 1
+    var i = 0
+    var caught = 0
+    while (i != 100) {
+        val value: Measure = if (mode == "third") third else { if (i < cutoff) first else second }
+        try {
+            val result = value.value(i)
+            val expected = if (mode == "third") 33 else { if (i < cutoff) 11 else 22 }
+            if (result != expected) return 1
+        } catch (_: ArithmeticException) {
+            if (i != 97) return 2
+            caught += 1
+        }
+        i += 1
+    }
+    if (caught != 1) return 3
+    println("ok")
+    return 0
+}

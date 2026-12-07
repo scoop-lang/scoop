@@ -13,6 +13,7 @@ pub enum ReceiverFeedback<'a> {
     #[default]
     Off,
     Collect,
+    Indexed,
     Use(&'a [(u64, u64, u64)]),
 }
 
@@ -41,18 +42,18 @@ fn predictions(rows: &[(u64, u64, u64)]) -> BTreeMap<u64, Vec<Prediction>> {
     }
     counts
         .into_iter()
-        .filter_map(|(site, types)| {
-            let total: u128 = types.values().sum();
-            let candidates: Vec<_> = types
-                .into_iter()
-                .filter(|&(_, hits)| hits >= 32 && hits >= total.div_ceil(4))
-                .map(|(receiver, hits)| Prediction {
-                    receiver,
-                    hits,
-                    total,
-                })
-                .collect();
-            (!candidates.is_empty()).then_some((site, candidates))
+        .map(|(site, types)| (site, candidates(types.iter().map(|(&ty, &n)| (ty, n)))))
+        .collect()
+}
+
+fn candidates(types: impl Clone + Iterator<Item = (u64, u128)>) -> Vec<Prediction> {
+    let total = types.clone().map(|(_, hits)| hits).sum::<u128>();
+    types
+        .filter(|&(_, hits)| hits >= 32 && hits >= total.div_ceil(4))
+        .map(|(receiver, hits)| Prediction {
+            receiver,
+            hits,
+            total,
         })
         .collect()
 }
@@ -95,24 +96,55 @@ pub(super) fn run(
 ) -> Vec<bool> {
     let mut promoted = vec![false; module.functions.len()];
     let mut classes = BTreeMap::new();
-    let predictions = match feedback {
-        ReceiverFeedback::Use(rows) => {
-            let predicted = predictions(rows);
-            if predicted.is_empty() {
-                return promoted;
+    let cone = module.cone.into();
+    let collecting = feedback == ReceiverFeedback::Collect;
+    let indexed = feedback == ReceiverFeedback::Indexed;
+    let mut receiver_map = (collecting
+        && module.meta.profiling.instrumentation == scoop_profile::Instrumentation::Generate)
+        .then(|| scoop_profile::ReceiverMap {
+            cone,
+            sites: Vec::new(),
+        });
+    if feedback == ReceiverFeedback::Off {
+        return promoted;
+    }
+    let manual = match feedback {
+        ReceiverFeedback::Use(rows) => predictions(rows),
+        _ => BTreeMap::new(),
+    };
+    if !collecting {
+        for (class, _) in module.classes.iter() {
+            if let Some(entry) = module.meta.source_exact_types.get(&mir::Type::Class(class)) {
+                let id = RuntimeTypeId::derive(entry.identity_record().id())
+                    .expect("exact type runtime projection");
+                classes.insert(id.get(), class);
             }
-            for (class, _) in module.classes.iter() {
-                if let Some(entry) = module.meta.source_exact_types.get(&mir::Type::Class(class)) {
-                    let id = RuntimeTypeId::derive(entry.identity_record().id())
-                        .expect("exact type runtime projection");
-                    classes.insert(id.get(), class);
+        }
+    }
+    let mut unique_calls = BTreeMap::new();
+    if indexed {
+        for (_, function) in module.functions.iter() {
+            for (_, block) in function.body.blocks.iter() {
+                for statement in &block.statements {
+                    if let mir::StatementKind::Call(effect) = &statement.kind {
+                        let call = effect.call();
+                        if matches!(
+                            call.target,
+                            mir::CallTarget::Virtual { .. } | mir::CallTarget::Interface { .. }
+                        ) && let Some(marker) = &call.profile
+                        {
+                            unique_calls
+                                .entry(marker.resolve(&module.meta.profiling))
+                                .and_modify(|unique| *unique = false)
+                                .or_insert(true);
+                        }
+                    }
                 }
             }
-            predicted
         }
-        ReceiverFeedback::Collect => BTreeMap::new(),
-        ReceiverFeedback::Off => return promoted,
-    };
+    }
+    let mut matched = Vec::new();
+    let mut used = Vec::new();
     let mut rewrites = Vec::new();
     for (id, function) in module.functions.iter() {
         let Some(owner) = inline::owner(module, id) else {
@@ -135,11 +167,47 @@ pub(super) fn run(
                 }
                 let site = site_key(&key, statement.span, ordinal);
                 ordinal += 1;
-                let action = if feedback == ReceiverFeedback::Collect {
+                let origin = || {
+                    call.profile
+                        .as_deref()
+                        .map(|marker| marker.resolve(&module.meta.profiling))
+                };
+                let action = if collecting {
+                    if let Some(map) = &mut receiver_map {
+                        map.sites.push(scoop_profile::ReceiverSite {
+                            probe: site,
+                            call: origin(),
+                        });
+                    }
                     Action::Count(site)
                 } else {
-                    let Some(candidates) = predictions.get(&site) else {
-                        continue;
+                    let indexed_candidates;
+                    let mut location = None;
+                    let choices = if indexed {
+                        let Some(call) = origin() else { continue };
+                        if unique_calls.get(&call) != Some(&true) {
+                            continue;
+                        }
+                        let path = scoop_profile::ReceiverLocation { cone, call };
+                        let Some(types) = module
+                            .meta
+                            .profiling
+                            .feedback
+                            .as_ref()
+                            .and_then(|f| f.receiver_types(&path))
+                        else {
+                            continue;
+                        };
+                        indexed_candidates =
+                            candidates(types.iter().map(|(&ty, &n)| (ty, u128::from(n))));
+                        matched.push(path.clone());
+                        location = Some(path);
+                        &indexed_candidates
+                    } else {
+                        let Some(choices) = manual.get(&site) else {
+                            continue;
+                        };
+                        choices
                     };
                     let result = match effect {
                         mir::CallEffect::Unit(_) => &mir::Type::Unit,
@@ -147,7 +215,7 @@ pub(super) fn run(
                             &function.body.locals[*destination].ty
                         }
                     };
-                    let choice = candidates
+                    let choice = choices
                         .iter()
                         .filter_map(|&prediction| {
                             let class = *classes.get(&prediction.receiver)?;
@@ -177,6 +245,9 @@ pub(super) fn run(
                         })
                         .min_by_key(|(rank, _)| *rank);
                     let Some((_, action)) = choice else { continue };
+                    if let Some(path) = location {
+                        used.push(path);
+                    }
                     promoted[index(id)] = true;
                     action
                 };
@@ -190,6 +261,9 @@ pub(super) fn run(
             }
         }
     }
+    module.meta.profiling.receiver_map = receiver_map;
+    module.meta.profiling.matched_receivers.extend(matched);
+    module.meta.profiling.guarded_receivers.extend(used);
     for rewrite in rewrites.into_iter().rev() {
         let body = &mut module.functions[rewrite.function].body;
         apply(body, rewrite, registry, inliner);

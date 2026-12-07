@@ -1029,7 +1029,7 @@ profiling 构建使用 `SCOOP_ENABLE_PROFILING=1` 的独立 runtime，普通 run
 
 采集 runtime 在程序初始化前为本次进程创建输出目录；`SCOOP_PROFILE_DIR` 指定输出根，缺省为 cwd 下的 `scoop-profile`。每次运行使用独立子目录，compiler-rt 生成 `.profraw`，runtime 在独立 JSONL 中写出既有启动阶段和分配/GC 总指标以及具有明确边界的单调时间；不污染程序 stdout，现有显式 stderr 诊断保持原合同。路径和写入失败报告普通 I/O 诊断，不改变业务返回码。正常返回、native-app 进程退出以及显式 `scoop_rt_exit` 尝试写出一次；fatal abort、强制终止和系统故障不保证完整数据。最终计数与指标写出不等待未知用户线程，不读取已经释放的托管状态；所有计数仅作观测，不能参与程序语义。
 
-按下一阶段 PGO 设计启用接收者采集时，§2.2 的 NoGC 入口复用原生计数表，将本站点的运行时类型 ID 与次数写到进程采集子目录的 `receivers.toml`。它与本进程的 LLVM 计数共用上述写出时机和一次写出控制，子进程使用自己的目录。独立的手工训练仍使用 `SCOOP_RECEIVER_PROFILE` 指定文件。反馈执行沿用原接收者的求值、异常与 GC 契约。[接收者训练设计 §9.7](../profiling/DESIGN.md#97-接收者类型的训练与消费)
+训练启动器设置 `SCOOP_PGO_RECEIVERS=1` 时，§2.2 的 NoGC 入口复用原生计数表，将本站点的运行时类型 ID 与次数写到进程采集子目录的 `receivers.toml`。它与本进程的 LLVM 计数共用上述写出时机和一次写出控制，子进程使用自己的目录。已启用采集的进程即使没有执行动态调用也写出空表。独立的手工训练仍使用 `SCOOP_RECEIVER_PROFILE` 指定文件。反馈执行沿用原接收者的求值、异常与 GC 契约。[接收者训练设计 §9.7](../profiling/DESIGN.md#97-接收者类型的训练与消费)
 
 profiling 的 GC 事件沿现有收集控制流记录，不增加 safepoint 或改变调度。STW slice 使用实际 GC epoch 标识：T0、T1、T2 分别紧随 world phase 的 STOPPING、COLLECTING、RUNNING 发布，仍在原 world lock 内；`stop_wait_ns=T1-T0`，`pause_ns=T2-T1`。这两个值不互相包含。周期在开始新的收集图时发出 begin，在完整收尾或放弃并重启时发出 end；增量片之间保留同一个 cycle，周期墙钟包含 mutator 运行间隔，不能作为暂停时间。同一 slice 可能因 promotion fallback 或显式 full 请求结束旧周期并开始新周期，phase 同时保存 cycle 和 slice，因此不要求二者一一对应。
 

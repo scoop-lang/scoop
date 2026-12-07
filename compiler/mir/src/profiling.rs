@@ -76,6 +76,9 @@ impl ProfileMarker {
 
 #[derive(Debug, Default)]
 pub struct MirProfiling {
+    pub receiver_map: Option<scoop_profile::ReceiverMap>,
+    pub guarded_receivers: BTreeSet<scoop_profile::ReceiverLocation>,
+    pub matched_receivers: BTreeSet<scoop_profile::ReceiverLocation>,
     pub instrumentation: Instrumentation,
     pub feedback: Option<Arc<Feedback>>,
     pub plans: Vec<BodyLayout>,
@@ -85,7 +88,10 @@ pub struct MirProfiling {
 impl MirProfiling {
     pub fn use_summary(&self) -> Option<UseSummary> {
         let feedback = self.feedback.as_ref()?;
-        let mut summary = UseSummary::default();
+        let mut summary = UseSummary {
+            matched_receiver_sites: self.matched_receivers.len(),
+            ..Default::default()
+        };
         let mut bodies = BTreeSet::new();
         for plan in &self.plans {
             if !bodies.insert(plan.key) {
@@ -115,6 +121,11 @@ impl MirProfiling {
             .iter()
             .map(|(&kind, sites)| (kind, sites.len()))
             .collect();
+        if !self.guarded_receivers.is_empty() {
+            summary
+                .consumers
+                .insert(FeedbackConsumer::Receiver, self.guarded_receivers.len());
+        }
         Some(summary)
     }
 

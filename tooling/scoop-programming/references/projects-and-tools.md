@@ -218,12 +218,19 @@ VS Code 的 `Peek Type Hierarchy` 逐层展开直接父类型和子类型，`Pee
 
 需要排查具体编译转换或性能问题时，`scoop build . --release --emit optimizations --dump-dir observations` 可观察优化决策；`--emit` 还支持 ast/generated/hir/mir/lir/symbols/all。只选所需阶段，普通程序开发不依赖完整 IR 快照。已有产物链接用 `scoop link --help`；`scoopc` 和 `scoop-link` 是低层入口，应用通常使用 umbrella `scoop` 完成编排。
 
-对仍然很热的虚方法或接口分派，可在需要优化的 Cone 的 `Cone.toml` 写入以下配置，编译一次 release 训练程序。
+对仍然很热的虚方法或接口分派，可在需要优化的 Cone 的 `Cone.toml` 写入以下配置，选择要采集的代码。
 
 ```toml
 [optimization]
 collect-receivers = true
 ```
+
+```sh
+scoop pgo instrument . -- input.json
+scoop pgo optimize -o ./app
+```
+
+自动训练合并各进程类型样本，反馈构建沿用同一份清单。通过 `--no-run` 外部启动时使用命令提示的目录和 `SCOOP_PGO_RECEIVERS=1`。要手工选择调用点，也可以用单独的 release 训练程序。
 
 ```sh
 scoop build . --release -o ./train --emit mir --dump-dir observations

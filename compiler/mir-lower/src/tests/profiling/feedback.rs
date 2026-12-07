@@ -39,6 +39,7 @@ fn feedback(
     Feedback::from_records(
         "test",
         &[ProfileMap {
+            receivers: None,
             schema: scoop_profile::SCHEMA,
             target: "test".into(),
             bodies: plans.clone(),

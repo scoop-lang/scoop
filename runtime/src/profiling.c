@@ -22,6 +22,7 @@ extern int __llvm_profile_write_buffer(char *buffer);
 
 static FILE *counter_file;
 static FILE *metrics_file;
+static FILE *receiver_file;
 static uint64_t started_ns;
 static _Atomic(bool) runtime_ready;
 static atomic_flag finished = ATOMIC_FLAG_INIT;
@@ -67,6 +68,11 @@ static void finish(const char *reason, const int32_t *exit_code) {
             ended_ns - started_ns);
   fputs("}\n", metrics_file);
   write_counters();
+  if (receiver_file != NULL) {
+    scoop_receiver_write(receiver_file);
+    if (fclose(receiver_file) != 0)
+      perror("scoop profiling: cannot close receiver observations");
+  }
   if (fclose(counter_file) != 0)
     fprintf(stderr, "scoop profiling: cannot close counters: %s\n",
             strerror(errno));
@@ -82,7 +88,9 @@ void scoop_profile_initialize(void) {
     fputs("scoop profiling: cannot read monotonic clock\n", stderr);
     return;
   }
-  if (!scoop_profile_open_files(&counter_file, &metrics_file, started_ns)) {
+  const char *collect = getenv("SCOOP_PGO_RECEIVERS");
+  FILE **receivers = collect != NULL && strcmp(collect, "1") == 0 ? &receiver_file : NULL;
+  if (!scoop_profile_open_files(&counter_file, &metrics_file, receivers, started_ns)) {
     fprintf(
         stderr,
         "scoop profiling: cannot create output under SCOOP_PROFILE_DIR: %s\n",
@@ -101,6 +109,8 @@ void scoop_profile_runtime_ready(void) {
 void scoop_profile_finish(const char *reason, int32_t exit_code) {
   finish(reason, &exit_code);
 }
+
+FILE *scoop_profile_receiver_file(void) { return receiver_file; }
 
 FILE *scoop_profile_metrics_file(void) { return metrics_file; }
 #endif

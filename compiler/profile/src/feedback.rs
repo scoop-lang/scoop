@@ -33,6 +33,8 @@ pub struct Frequency {
 
 #[derive(Debug, Default)]
 pub struct Feedback {
+    pub receiver_coverage: Option<crate::ReceiverCoverage>,
+    receiver_types: BTreeMap<crate::ReceiverLocation, BTreeMap<u64, u64>>,
     bodies: BTreeMap<BodyKey, BodyFacts>,
     body_ids: BTreeSet<BodyId>,
 }
@@ -154,6 +156,24 @@ impl Feedback {
                 .map(|position| position.kind)
                 .ok_or_else(|| "profile counter references an unknown logical position".to_string())
         };
+        for receiver in maps
+            .iter()
+            .filter_map(|map| map.receivers.as_ref())
+            .flat_map(|map| &map.sites)
+        {
+            if let Some(call) = &receiver.call {
+                if location_kind(call.location)? != PositionKind::Call {
+                    return Err("receiver site does not reference a call".into());
+                }
+                for origin in &call.inlined_at {
+                    if let InlineOrigin::Call(site) = origin
+                        && location_kind(*site)? != PositionKind::Call
+                    {
+                        return Err("receiver inline origin does not reference a call".into());
+                    }
+                }
+            }
+        }
         let mut indexed = BTreeMap::new();
         for record in records {
             if indexed
@@ -164,6 +184,8 @@ impl Feedback {
             }
         }
         let mut result = Self {
+            receiver_coverage: None,
+            receiver_types: BTreeMap::new(),
             body_ids: layouts.keys().map(|key| key.body).collect(),
             bodies: layouts
                 .keys()
@@ -242,6 +264,35 @@ impl Feedback {
             }
         }
         Ok(result)
+    }
+
+    pub fn with_receivers(mut self, data: crate::ReceiverData) -> Result<Self, String> {
+        self.receiver_coverage = Some(crate::ReceiverCoverage {
+            observed_sites: data.sites.len(),
+            missing_observations: data.missing_observations,
+            ambiguous_observations: data.ambiguous_observations,
+        });
+        for site in data.sites {
+            if site.types.is_empty() || site.types.iter().any(|(&id, &count)| id == 0 || count == 0)
+            {
+                return Err("invalid receiver type or count".into());
+            }
+            if self
+                .receiver_types
+                .insert(site.location, site.types)
+                .is_some()
+            {
+                return Err("duplicate receiver distribution".into());
+            }
+        }
+        Ok(self)
+    }
+
+    pub fn receiver_types(
+        &self,
+        location: &crate::ReceiverLocation,
+    ) -> Option<&BTreeMap<u64, u64>> {
+        self.receiver_types.get(location)
     }
 
     pub fn count(&self, location: Location) -> Count {

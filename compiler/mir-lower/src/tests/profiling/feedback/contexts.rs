@@ -96,6 +96,7 @@ fn hot_cold_and_unobserved_inline_copies_make_separate_decisions() {
         counts,
     }];
     let map = ProfileMap {
+        receivers: None,
         schema: scoop_profile::SCHEMA,
         target: "test".into(),
         bodies: training.meta.profiling.plans.clone(),

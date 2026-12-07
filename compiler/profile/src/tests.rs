@@ -34,6 +34,7 @@ fn inline_map() -> ProfileMap {
     let root = key(1);
     let callee = key(2);
     ProfileMap {
+        receivers: None,
         schema: SCHEMA,
         target: TARGET.into(),
         bodies: vec![
@@ -245,6 +246,7 @@ fn disjoint_branch_record_coverage_cannot_form_a_measured_pair() {
     let other = counter(body_key, 2, vec![]);
     let records = [("first", taken.clone(), 99), ("second", other.clone(), 1)];
     let map = ProfileMap {
+        receivers: None,
         schema: SCHEMA,
         target: TARGET.into(),
         bodies: vec![body(

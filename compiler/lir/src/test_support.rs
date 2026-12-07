@@ -41,6 +41,7 @@ pub(crate) fn module(functions: Vec<Function>) -> Module {
         foreign_callback_bridges: Arena::new(),
         output: LirOutput::Library,
         meta: LirMeta {
+            receiver_map: None,
             profile_bodies: Vec::new(),
             debug_types: Default::default(),
             debug_globals: Default::default(),

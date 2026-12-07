@@ -65,9 +65,18 @@ pub fn read_profile(
         .collect::<Result<Vec<_>, _>>()?;
     let feedback = scoop_profile::Feedback::from_records(&index.target, &maps, &records)
         .map_err(ProfileInputError)?;
+    let receivers = index.receivers.map(|name| directory.join(name));
+    let feedback = if let Some(path) = &receivers {
+        let data = serde_json::from_slice(&read(path)?)
+            .map_err(|e| ProfileInputError(format!("receiver profile {}: {e}", path.display())))?;
+        feedback.with_receivers(data).map_err(ProfileInputError)?
+    } else {
+        feedback
+    };
     let input_paths = std::iter::once(path)
         .chain(std::iter::once(counts))
         .chain(paths)
+        .chain(receivers)
         .collect();
     Ok(LoadedProfile {
         target: index.target,

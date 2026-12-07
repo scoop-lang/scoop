@@ -161,6 +161,7 @@ fn semantic_module(artifacts: &[ObjectArtifacts], string_type: PersistentExactTy
         foreign_callback_bridges: Arena::new(),
         output: scoop_lir::LirOutput::Executable { entry },
         meta: LirMeta {
+            receiver_map: None,
             profile_bodies: Vec::new(),
             debug_types: Default::default(),
             debug_globals: Default::default(),

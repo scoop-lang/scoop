@@ -8,6 +8,7 @@ mod documentation;
 fn feedback_summary_and_build_file_observations_round_trip() {
     let summary = scoop_profile::UseSummary {
         matched_functions: 2,
+        matched_receiver_sites: 3,
         matched_positions: 9,
         partial_positions: 1,
         missing_positions: 3,
@@ -15,6 +16,7 @@ fn feedback_summary_and_build_file_observations_round_trip() {
         consumers: [
             (scoop_profile::FeedbackConsumer::Inline, 2),
             (scoop_profile::FeedbackConsumer::StringFusion, 1),
+            (scoop_profile::FeedbackConsumer::Receiver, 2),
         ]
         .into(),
     };
