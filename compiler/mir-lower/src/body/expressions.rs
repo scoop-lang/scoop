@@ -62,6 +62,9 @@ impl BodyLowerer<'_> {
                     hir::ConstantObjectOwner::CurrentDefinition => {
                         self.intern_current_immortal(value)
                     }
+                    hir::ConstantObjectOwner::TemplateProperty { property, ordinal } => {
+                        self.intern_template_property(property, ordinal, value)
+                    }
                     hir::ConstantObjectOwner::Property(property) => self.immortals.intern_value(
                         mir::ImmortalObjectOwner::Property(property),
                         0,
@@ -84,6 +87,12 @@ impl BodyLowerer<'_> {
                     hir::ConstantObjectOwner::CurrentDefinition => {
                         self.intern_current_string(value.clone())
                     }
+                    hir::ConstantObjectOwner::TemplateProperty { property, ordinal } => self
+                        .intern_template_property(
+                            property,
+                            ordinal,
+                            mir::ImmortalConstValue::String(value.clone()),
+                        ),
                     hir::ConstantObjectOwner::Property(property) => self.immortals.intern(
                         mir::ImmortalObjectOwner::Property(property),
                         0,

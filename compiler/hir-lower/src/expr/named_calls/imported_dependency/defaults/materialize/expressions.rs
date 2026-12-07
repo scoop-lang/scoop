@@ -290,16 +290,16 @@ impl Lowerer {
                 }
             }
             Kind::ByteArrayLiteral(value) => hir::ExprKind::ByteArrayLiteral(value.clone()),
-            Kind::ByteArrayConstant { bytes, .. } => hir::ExprKind::ByteArrayConstant {
+            Kind::ByteArrayConstant { bytes, owner } => hir::ExprKind::ByteArrayConstant {
                 bytes: bytes.clone(),
-                owner: hir::ConstantObjectOwner::CurrentDefinition,
+                owner: imported_constant_owner(*owner),
             },
             Kind::EmbeddedFileArrayLiteral(value) => {
                 hir::ExprKind::EmbeddedFileArrayLiteral(value.clone())
             }
-            Kind::StringLiteral { value, .. } => hir::ExprKind::StringLiteral {
+            Kind::StringLiteral { value, owner } => hir::ExprKind::StringLiteral {
                 value: value.clone(),
-                owner: hir::ConstantObjectOwner::CurrentDefinition,
+                owner: imported_constant_owner(*owner),
             },
             Kind::IntegerLiteral(value) => hir::ExprKind::IntegerLiteral((*value).into()),
             Kind::FloatLiteral(value) => hir::ExprKind::FloatLiteral(*value),
@@ -579,5 +579,24 @@ impl Lowerer {
             span,
             origin,
         })
+    }
+}
+
+fn imported_constant_owner(
+    owner: hir::DefaultObjectOwnerV1,
+) -> hir::ConstantObjectOwner<hir::PropertyId> {
+    match owner {
+        hir::DefaultObjectOwnerV1::CurrentInstantiation => {
+            hir::ConstantObjectOwner::CurrentDefinition
+        }
+        hir::DefaultObjectOwnerV1::Property(property) => {
+            hir::ConstantObjectOwner::TemplateProperty {
+                property,
+                ordinal: 0,
+            }
+        }
+        hir::DefaultObjectOwnerV1::PropertyElement { property, ordinal } => {
+            hir::ConstantObjectOwner::TemplateProperty { property, ordinal }
+        }
     }
 }
