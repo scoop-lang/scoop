@@ -34,6 +34,7 @@ pub(in crate::optimization) fn heats(body: &mir::Body) -> Vec<InlineHeat> {
                 numerator,
                 denominator,
                 profile: None,
+                sample: None,
             }
         })
         .collect()
@@ -47,6 +48,9 @@ pub(in crate::optimization) fn with_profile(
     let Some(feedback) = &profiling.feedback else {
         return heat;
     };
+    if feedback.samples.is_some() {
+        return heat;
+    }
     let (count, frequency) = marker
         .map(|marker| feedback.scoped_activity(&marker.resolve(profiling)))
         .unwrap_or((
@@ -89,6 +93,25 @@ pub(in crate::optimization::inline) fn for_inline(
     marker: Option<&mir::ProfileMarker>,
     profiling: &mir::MirProfiling,
 ) -> InlineHeat {
+    if let Some(samples) = profiling.feedback.as_ref().and_then(|f| f.samples.as_ref()) {
+        let Some(site) = marker.map(|m| m.resolve(profiling)) else {
+            return baseline;
+        };
+        let Some(&weight) = samples.weights.get(&site).filter(|w| w.0 != 0) else {
+            return baseline;
+        };
+        let mut heat = baseline;
+        heat.sample = Some((site.location, weight));
+        heat.source = InlineHeatSource::Sample;
+        if samples.hot(weight) {
+            if u128::from(heat.numerator) < 4 * u128::from(heat.denominator) {
+                (heat.numerator, heat.denominator) = (4, 1);
+            }
+        } else {
+            (heat.numerator, heat.denominator) = (1, 8);
+        }
+        return heat;
+    }
     let mut heat = with_profile(baseline, marker, profiling);
     let score = match heat.profile.and_then(|p| p.global) {
         Some(HeatClass::Cold) => (1, 8),
@@ -103,6 +126,14 @@ pub(in crate::optimization::inline) fn for_inline(
 }
 
 pub(in crate::optimization) fn compare(left: InlineHeat, right: InlineHeat) -> std::cmp::Ordering {
+    let by_sample = left
+        .sample
+        .map(|(_, w)| w)
+        .unwrap_or_default()
+        .cmp(&right.sample.map(|(_, w)| w).unwrap_or_default());
+    if !by_sample.is_eq() {
+        return by_sample;
+    }
     let priority = |heat: InlineHeat| match heat.profile {
         Some(ProfileHeat {
             global: Some(class),

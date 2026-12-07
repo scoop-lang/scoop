@@ -48,8 +48,30 @@ fn count(value: Count) -> Value {
 
 fn summary(args: SummaryArgs) -> Result<(), Box<dyn std::error::Error>> {
     let loaded = scoopc::profiling::read_profile(&args.index, None)?;
+    if let Some(samples) = &loaded.feedback.samples {
+        if args.compare.is_some() {
+            return Err("distribution comparison requires two exact profiles".into());
+        }
+        match args.message_format {
+            MessageFormat::Json => {
+                serde_json::to_writer(std::io::stdout().lock(), &samples.index)?;
+                println!();
+            }
+            MessageFormat::Human => println!(
+                "CPU samples for {}: {} call sites, {} ambiguous weight, {} unmapped weight",
+                loaded.target,
+                samples.weights.len(),
+                samples.index.ambiguous_weight,
+                samples.index.unmapped_weight
+            ),
+        }
+        return Ok(());
+    }
     if let Some(path) = args.compare {
         let candidate = scoopc::profiling::read_profile(&path, Some(&loaded.target))?;
+        if candidate.feedback.samples.is_some() {
+            return Err("distribution comparison requires two exact profiles".into());
+        }
         let report = compare::report(&loaded, &candidate);
         let mut output = std::io::stdout().lock();
         match args.message_format {

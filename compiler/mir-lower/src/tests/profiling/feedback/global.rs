@@ -1,8 +1,7 @@
 use super::*;
 use scoop_profile::HeatClass;
 
-#[test]
-fn equal_call_ratios_choose_only_the_globally_hot_caller() {
+fn two_callers() -> hir::ExportHirOutput {
     let mut h = Harness::new();
     let int = h.int;
     let helper = arithmetic_helper(&mut h, 30);
@@ -23,7 +22,12 @@ fn equal_call_ratios_choose_only_the_globally_hot_caller() {
         );
     }
     let main = empty_main(&mut h);
-    let source = h.finish(main);
+    h.finish(main)
+}
+
+#[test]
+fn equal_call_ratios_choose_only_the_globally_hot_caller() {
+    let source = two_callers();
     let trained = lower_profile(&source, ProfilingInput::Generate, false);
     for hot_name in ["frequent", "rare"] {
         let data = feedback(&trained, |plan, _| match plan.name.as_str() {
@@ -92,5 +96,56 @@ fn equal_call_ratios_choose_only_the_globally_hot_caller() {
                 "{name}: {outcome:?}"
             );
         }
+    }
+}
+
+#[test]
+fn cpu_samples_select_only_the_hot_call_without_supplying_execution_counts() {
+    use scoop_profile::{SampleIndex, SampleKind, SampleWeight};
+    let source = two_callers();
+    let mapped = lower_profile(&source, ProfilingInput::SampleMap, false);
+    for hot in ["rare", "frequent"] {
+        let sites = ["rare", "frequent"]
+            .into_iter()
+            .map(|name| {
+                let plan = layout(&mapped, name);
+                let position = plan
+                    .positions
+                    .iter()
+                    .position(|p| p.kind == PositionKind::Call)
+                    .unwrap() as u32;
+                let site = Counter {
+                    location: Location {
+                        body: plan.key,
+                        position,
+                    },
+                    inlined_at: vec![],
+                };
+                (site, SampleWeight(if name == hot { 128 } else { 1 }))
+            })
+            .collect();
+        let data = std::sync::Arc::new(
+            Feedback::from_samples(SampleIndex {
+                schema: 1,
+                kind: SampleKind::CpuSamples,
+                target: "x86_64-unknown-linux-gnu".into(),
+                build_id: "aabb".into(),
+                functions: vec![],
+                sites,
+                ambiguous_weight: 0,
+                unmapped_weight: 0,
+            })
+            .unwrap(),
+        );
+        let mut module = lower_profile(&source, ProfilingInput::Use(&data), false);
+        let report =
+            crate::optimization::run_observed(&mut module, MirOptimizationOptions::RELEASE);
+        let consumed = &module.meta.profiling.used[&FeedbackConsumer::SampleInline];
+        assert_eq!(consumed.len(), 1);
+        assert_eq!(consumed.first().unwrap().body, layout(&module, hot).key);
+        assert!(module.meta.profiling.inlined_calls.is_empty());
+        assert!(report.events.iter().any(|e| matches!(&e.decision,
+            OptimizationDecision::Inline {heat,outcome:InlineOutcome::Inlined,..}
+            if heat.sample.is_some_and(|(_,w)| w == SampleWeight(128)) && heat.profile.is_none())));
     }
 }

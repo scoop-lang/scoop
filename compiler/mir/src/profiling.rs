@@ -102,28 +102,48 @@ impl MirProfiling {
             ..Default::default()
         };
         let mut bodies = BTreeSet::new();
-        for plan in &self.plans {
-            if !bodies.insert(plan.key) {
-                continue;
-            }
-            let mut matched = false;
-            for position in 0..plan.positions.len() {
-                let location = Location {
-                    body: plan.key,
-                    position: position as u32,
-                };
-                let count = feedback.count(location);
-                match count {
-                    Count::Observed { partial, .. } => {
-                        matched = true;
+        if let Some(samples) = &feedback.samples {
+            let plans: BTreeMap<_, _> = self
+                .plans
+                .iter()
+                .map(|plan| (plan.key.body, plan))
+                .collect();
+            let mut matched = BTreeSet::new();
+            for (site, _) in &samples.index.sites {
+                if let Some(plan) = plans.get(&site.location.body.body) {
+                    if plan.key == site.location.body {
+                        matched.insert(plan.key);
                         summary.matched_positions += 1;
-                        summary.partial_positions += usize::from(partial);
+                    } else {
+                        summary.changed_positions += 1;
                     }
-                    Count::Missing(MissingCount::BodyChanged) => summary.changed_positions += 1,
-                    Count::Missing(_) => summary.missing_positions += 1,
                 }
             }
-            summary.matched_functions += usize::from(matched);
+            summary.matched_functions = matched.len();
+        } else {
+            for plan in &self.plans {
+                if !bodies.insert(plan.key) {
+                    continue;
+                }
+                let mut matched = false;
+                for position in 0..plan.positions.len() {
+                    let location = Location {
+                        body: plan.key,
+                        position: position as u32,
+                    };
+                    let count = feedback.count(location);
+                    match count {
+                        Count::Observed { partial, .. } => {
+                            matched = true;
+                            summary.matched_positions += 1;
+                            summary.partial_positions += usize::from(partial);
+                        }
+                        Count::Missing(MissingCount::BodyChanged) => summary.changed_positions += 1,
+                        Count::Missing(_) => summary.missing_positions += 1,
+                    }
+                }
+                summary.matched_functions += usize::from(matched);
+            }
         }
         summary.consumers = self
             .used

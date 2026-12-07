@@ -54,10 +54,12 @@ pub(super) fn heat(heat: InlineHeat, inlined_at: &[scoop_profile::InlineOrigin])
             InlineHeatSource::Loop => "loop",
             InlineHeatSource::ColdExit => "cold-exit",
             InlineHeatSource::Profile => "profile",
+            InlineHeatSource::Sample => "cpu-sample",
         },
         "loop_depth": heat.loop_depth,
         "loop_header": heat.loop_header.map(|id| id.into_raw().into_u32()),
         "numerator": heat.numerator, "denominator": heat.denominator,
+        "sample": heat.sample.map(|(location,weight)| json!({"location":location,"inlined_at":inlined_at,"weight":weight})),
         "profile": heat.profile.map(|profile| json!({
             "location": profile.location,
             "inlined_at": inlined_at,

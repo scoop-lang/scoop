@@ -140,6 +140,7 @@ pub struct InlineHeat {
     pub numerator: u64,
     pub denominator: u64,
     pub profile: Option<ProfileHeat>,
+    pub sample: Option<(scoop_profile::Location, scoop_profile::SampleWeight)>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -156,6 +157,7 @@ pub enum InlineHeatSource {
     Loop,
     ColdExit,
     Profile,
+    Sample,
 }
 
 #[derive(Clone, Copy, Debug)]

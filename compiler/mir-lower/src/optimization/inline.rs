@@ -276,7 +276,22 @@ impl<'b> Session<'b> {
             };
             let (body, rewritten, used, inlined) =
                 context.optimize(id, owner, registry, &mut self.callers[index(id)]);
-            module.meta.profiling.inlined_calls.extend(inlined);
+            let profiling = &mut module.meta.profiling;
+            if let Some(samples) = profiling.feedback.as_ref().and_then(|f| f.samples.as_ref()) {
+                let sites = inlined
+                    .iter()
+                    .filter_map(|c| c.origin.as_ref())
+                    .map(|(_, site)| site)
+                    .filter(|site| samples.weights.get(*site).is_some_and(|w| w.0 > 0))
+                    .map(|site| site.location);
+                profiling
+                    .used
+                    .entry(scoop_profile::FeedbackConsumer::SampleInline)
+                    .or_default()
+                    .extend(sites);
+            } else {
+                profiling.inlined_calls.extend(inlined);
+            }
             if !used.is_empty() {
                 module
                     .meta

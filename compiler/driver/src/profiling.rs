@@ -32,8 +32,28 @@ pub fn read_profile(
             .map_err(|e| ProfileInputError(format!("profile input {}: {e}", path.display())))
     };
     let path = std::path::absolute(index).map_err(|e| ProfileInputError(e.to_string()))?;
-    let index: scoop_profile::ProfileIndex = serde_json::from_slice(&read(&path)?)
-        .map_err(|e| ProfileInputError(format!("profile index {}: {e}", path.display())))?;
+    let invalid =
+        |e: serde_json::Error| ProfileInputError(format!("profile index {}: {e}", path.display()));
+    let input: serde_json::Value = serde_json::from_slice(&read(&path)?).map_err(invalid)?;
+    if input.get("kind").is_some() {
+        let index: scoop_profile::SampleIndex = serde_json::from_value(input).map_err(invalid)?;
+        if target.is_some_and(|t| t != index.target) || index.target != "x86_64-unknown-linux-gnu" {
+            return Err(ProfileInputError(format!(
+                "unsupported or mismatched CPU sample target {}",
+                index.target
+            )));
+        }
+        let target = index.target.clone();
+        let feedback = scoop_profile::Feedback::from_samples(index).map_err(ProfileInputError)?;
+        return Ok(LoadedProfile {
+            target,
+            feedback: feedback.into(),
+            maps: Vec::new(),
+            input_paths: vec![path],
+            compiler_inputs,
+        });
+    }
+    let index: scoop_profile::ProfileIndex = serde_json::from_value(input).map_err(invalid)?;
     if index.schema != scoop_profile::SCHEMA {
         return Err(ProfileInputError(format!(
             "unsupported Scoop profile index schema {}",

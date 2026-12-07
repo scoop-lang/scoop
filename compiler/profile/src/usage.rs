@@ -15,6 +15,7 @@ pub enum FeedbackConsumer {
     SwitchWeights,
     CallableTarget,
     CopyLength,
+    SampleInline,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
@@ -78,6 +79,7 @@ impl WireEncode for UseSummary {
                 FeedbackConsumer::SwitchWeights => 5,
                 FeedbackConsumer::CallableTarget => 6,
                 FeedbackConsumer::CopyLength => 7,
+                FeedbackConsumer::SampleInline => 8,
             })?;
             e.unsigned(*count as u64)?;
         }
@@ -116,6 +118,7 @@ impl WireDecode for UseSummary {
                 5 => FeedbackConsumer::SwitchWeights,
                 6 => FeedbackConsumer::CallableTarget,
                 7 => FeedbackConsumer::CopyLength,
+                8 => FeedbackConsumer::SampleInline,
                 _ => return Err(invalid(d)),
             };
             if value.consumers.insert(kind, count(d)?).is_some() {

@@ -32,7 +32,9 @@ pub use receivers::{
     CallableDistribution, ClosureTarget, ReceiverCoverage, ReceiverData, ReceiverDistribution,
     ReceiverLocation, ReceiverMap, ReceiverSite, TargetCounts,
 };
-pub use samples::{SampleCall, SampleFunction};
+pub use samples::{
+    SampleCall, SampleFeedback, SampleFunction, SampleIndex, SampleKind, SampleWeight,
+};
 pub use summary::{BlockPercentile, HeatClass, LoopUnroll, ProgramSummary};
 pub use usage::{FeedbackConsumer, UseSummary};
 

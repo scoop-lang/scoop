@@ -34,6 +34,7 @@ pub struct Frequency {
 
 #[derive(Debug, Default)]
 pub struct Feedback {
+    pub samples: Option<crate::SampleFeedback>,
     pub program: crate::ProgramSummary,
     pub copy_lengths: BTreeMap<Counter, crate::CopyLengths>,
     functions: BTreeMap<String, BTreeMap<Option<BodyKey>, Count>>,
@@ -116,6 +117,13 @@ impl PositionFacts {
 }
 
 impl Feedback {
+    pub fn from_samples(index: crate::SampleIndex) -> Result<Self, String> {
+        Ok(Self {
+            samples: Some(crate::SampleFeedback::new(index)?),
+            ..Self::default()
+        })
+    }
+
     /// Decode the Scoop map boundary once. Duplicate ODR maps do not count an
     /// indexed record twice; conflicting layouts are malformed input.
     pub fn from_records(
@@ -188,6 +196,7 @@ impl Feedback {
         }
         let mut blocks = crate::summary::BlockHistogram::default();
         let mut result = Self {
+            samples: None,
             program: Default::default(),
             copy_lengths: BTreeMap::new(),
             functions: BTreeMap::new(),
