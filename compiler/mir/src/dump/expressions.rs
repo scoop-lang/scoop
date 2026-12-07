@@ -85,6 +85,7 @@ pub(super) fn dump_expr(
                 crate::StringCopyOperation::FromBytePrefix { .. } => "from_byte_prefix",
                 crate::StringCopyOperation::StringIntoBytes { .. } => "string_into_bytes",
                 crate::StringCopyOperation::BytePrefixIntoBytes { .. } => "byte_prefix_into_bytes",
+                crate::StringCopyOperation::ByteRangeIntoBytes { .. } => "byte_range_into_bytes",
                 crate::StringCopyOperation::RawIntoBytes { .. } => "raw_into_bytes",
             };
             out.push_str(&format!("{pad}StringCopy.{name}\n"));

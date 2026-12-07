@@ -4,6 +4,8 @@
 
 状态：阶段 A～D7 已实现；交付与验证范围见[实施记录](PROGRESS.md)，具体公共 API 合同见 [server 规范](../specs/SCOOP-HTTP-SERVER-SPEC.md)。
 
+Linux HTTP/1 基准中的请求分配、字节构建容量和 GC 并行度另见[请求分配与 GC 线程设计](REQUEST-ALLOCATION.md)。
+
 范围：在现有 Scoop HTTP、异步 I/O、TLS 和 Context 能力上建立应用层 HTTP server 库。本文不要求改编译器，不引入反射或通用 DI 容器。
 
 本文根据当前工作区的规范和相关实现核对能力边界。尚未交付章节中的 scoop.http.server 类型、方法及其示例仍为拟议 API；业务侧 UserRepository、AuthContext、DatabaseSession 等是示例类型。示例用于说明契约，已实现 API 以库规范和源码为准。已有库能力与建议补齐的能力在下文分别标明。

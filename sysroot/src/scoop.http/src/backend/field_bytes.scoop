@@ -152,18 +152,23 @@ internal fun httpArrayToken(bytes: Array<Byte>): Boolean {
     return true
 }
 
+internal fun httpCommaTokenAt(bytes: Array<Byte>, start: Long): (Long, Long, Long) {
+    var end = start
+    while (end < bytes.size && bytes[end] != 44.toByte())
+        end += 1L
+    var first = start
+    var last = end
+    while (first < last && (bytes[first] == 32.toByte() || bytes[first] == 9.toByte()))
+        first += 1L
+    while (last > first && (bytes[last - 1L] == 32.toByte() || bytes[last - 1L] == 9.toByte()))
+        last -= 1L
+    return (first, last, end)
+}
+
 internal fun httpArrayHasToken(bytes: Array<Byte>, expected: Array<Byte>): Boolean {
     var start = 0L
     while (start < bytes.size) {
-        var end = start
-        while (end < bytes.size && bytes[end] != 44.toByte())
-            end += 1L
-        var first = start;
-        var last = end
-        while (first < last && (bytes[first] == 32.toByte() || bytes[first] == 9.toByte()))
-            first += 1L
-        while (last > first && (bytes[last - 1L] == 32.toByte() || bytes[last - 1L] == 9.toByte()))
-            last -= 1L
+        val(first, last, end) = httpCommaTokenAt(bytes, start)
         if (httpArrayAsciiRange(bytes, first, last, expected)) return true
         start = end + 1L
     }

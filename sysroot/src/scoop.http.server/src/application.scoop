@@ -1,5 +1,7 @@
 package scoop.http.server
 
+import scoop.collections.Map
+
 /** Application-level error handling, independent of the server's transport configuration. */
 public class HttpApplicationOptions internal constructor(
     /** Maps an uncommitted endpoint failure while its middleware Context remains installed. */
@@ -15,7 +17,8 @@ public class HttpApplication internal constructor(
     internal val routes: RouteNode,
     private val middleware: Array<HttpMiddleware>,
     internal val methods: Array<String>,
-    private val options: HttpApplicationOptions
+    private val options: HttpApplicationOptions,
+    private val literals: Map<String, RequestTarget>
 ) {
     internal suspend fun execute(ctx: HttpContext) {
         context(ctx) {
@@ -31,8 +34,8 @@ public class HttpApplication internal constructor(
     }
 
     private suspend fun dispatch(ctx: HttpContext) {
-        ctx.request.expectations.requireSupported()
-        val target = ctx.request.target()
+        ctx.request.fieldState.requireSupported()
+        val target = ctx.request.target(Some(literals))
         when (target.kind) {
             case TargetKind.Connect -> ctx.respond(text("Not Implemented", 501U))
 
@@ -44,56 +47,57 @@ public class HttpApplication internal constructor(
             }
 
             case TargetKind.Path -> {
-                val resource = matchResource(routes, target.segments, 0L, ArrayList<PathSegment>())
-                if (!present(resource)) {
-                    val group = matchFallbackGroup(target.segments)
-                    ctx.parameters = PathParameters(group.group.names, group.values)
-                    invokeEndpoint(ctx, group.group.middleware, group.group.fallback)
-                } else {
-                    val match = resource!!
-                    val route = selectedMethod(match.node, ctx.request.method)
-                    if (present(route)) {
-                        val selected = route!!
-                        ctx.selectedRoute = Some(selected.info)
-                        ctx.parameters = PathParameters(selected.names, match.values)
-                        invokeEndpoint(ctx, selected.middleware, selected.handler)
-                    } else {
-                        val group = matchFallbackGroup(target.segments)
-                        ctx.selectedRoute = Some(match.node.endpoints[0L].info)
-                        ctx.parameters = PathParameters(group.group.names, group.values)
-                        val result = methodResult(
-                            if (ctx.request.method == "OPTIONS") 204U else 405U,
-                            resourceMethods(match.node)
-                        )
-                        invokeEndpoint(ctx, group.group.middleware, suspend { _ -> result })
-                    }
-                }
+                val(chain, handler) = routeEndpoint(ctx, target)
+                if (chain.size == 0L)
+                    endpoint(ctx, handler)
+                else
+                    invokeMiddleware(ctx, chain, 0L, suspend { endpoint(ctx, handler) })
             }
         }
+    }
+
+    private fun routeEndpoint(ctx: HttpContext, target: RequestTarget): (
+        Array<HttpMiddleware>,
+        HttpHandler
+    ) {
+        val resource = if (present(target.literalNode))
+            Some(ResourceMatch(target.literalNode!!, emptySegments))
+        else
+            matchResource(routes, target.segments, 0L, None)
+        if (!present(resource)) {
+            val group = matchFallbackGroup(target.segments)
+            ctx.parameters = parametersFor(group.group.names, group.values)
+            return (group.group.middleware, group.group.fallback)
+        }
+        val match = resource!!
+        val route = selectedMethod(match.node, ctx.request.method)
+        if (present(route)) {
+            val selected = route!!
+            ctx.selectedRoute = Some(selected.info)
+            ctx.parameters = parametersFor(selected.names, match.values)
+            return (selected.middleware, selected.handler)
+        }
+        val group = matchFallbackGroup(target.segments)
+        ctx.selectedRoute = Some(match.node.endpoints[0L].info)
+        ctx.parameters = parametersFor(group.group.names, group.values)
+        val result = methodResult(
+            if (ctx.request.method == "OPTIONS") 204U else 405U, resourceMethods(match.node)
+        )
+        val handler: HttpHandler = suspend { _ -> result }
+        return (group.group.middleware, handler)
     }
 
     private fun matchFallbackGroup(parts: Array<PathSegment>): GroupMatch = matchGroup(
         routes,
         parts,
         0L,
-        ArrayList<PathSegment>(),
-        GroupMatch(routes.group!!, [], 0L)
+        None,
+        GroupMatch(routes.group!!, emptySegments, 0L)
     )
-
-    private suspend fun invokeEndpoint(
-        ctx: HttpContext,
-        chain: Array<HttpMiddleware>,
-        handler: HttpHandler
-    ) {
-        if (chain.size == 0L)
-            endpoint(ctx, handler)
-        else
-            invokeMiddleware(ctx, chain, 0L, suspend { endpoint(ctx, handler) })
-    }
 
     private suspend fun endpoint(ctx: HttpContext, handler: HttpHandler) {
         try {
-            ctx.respond(handler(ctx))
+            ctx.sendResult(handler(ctx), false)
         } catch (error: Throwable) {
             handleFailure(ctx, error)
         }

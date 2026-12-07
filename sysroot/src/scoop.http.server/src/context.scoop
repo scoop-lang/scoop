@@ -2,6 +2,7 @@ package scoop.http.server
 
 import scoop.asyncio.*
 import scoop.http.*
+import scoop.platform.time.MonotonicInstant
 import scoop.time.Duration
 
 /** One request's explicit context; it is also bound by exact type while its pipeline executes. */
@@ -15,14 +16,17 @@ public class HttpContext internal constructor(
     public val requestJob: Job,
     /** Immutable socket and negotiated protocol facts for this request. */
     public val connection: HttpConnectionInfo,
-    private val deadline: RequestDeadline
+    private val pipelineStart: MonotonicInstant,
+    private val requestLoop: EventLoop
 ) {
     /** Pending response mutations and submitted response state. */
-    public val response: HttpResponse = HttpResponse()
+    public val response: HttpResponse = HttpResponse(request.fieldState.lock)
+    private var deadline: RequestDeadline? = None
+    private var deadlineStopped = false
     private val responding: AtomicBoolean = AtomicBoolean(false)
     private val aborting: AtomicBoolean = AtomicBoolean(false)
     internal var selectedRoute: HttpRouteInfo? = None
-    internal var parameters: PathParameters = PathParameters([], [])
+    internal var parameters: PathParameters = emptyPathParameters
     internal var mappedFailure: Boolean = false
     internal var observedFailure: Throwable? = None
     internal var responseBytes: Long = 0L
@@ -48,7 +52,41 @@ public class HttpContext internal constructor(
             throw IllegalStateException(
                 Some("request deadline can only change before response commit")
             )
-        deadline.set(duration)
+        configureDeadline(duration)
+    }
+
+    internal fun configureDeadline(duration: Duration?) {
+        requireServerDuration(duration)
+        val selected = request
+            .fieldState
+            .lock
+            .withLock {
+                if (deadlineStopped)
+                    throw IllegalStateException(Some("request deadline is no longer active"))
+                if (!present(deadline) && present(duration)) {
+                    val created = RequestDeadline(None, "request", pipelineStart, requestLoop)
+                    created.start(requestJob)
+                    deadline = Some(created)
+                }
+                deadline
+            }
+        selected?.set(duration)
+    }
+
+    internal fun deadlineFailure(): Throwable? {
+        val selected = request.fieldState.lock.withLock { deadline }
+        return if (present(selected)) selected!!.selectedFailure else None
+    }
+
+    internal fun stopDeadline() {
+        val selected = request
+            .fieldState
+            .lock
+            .withLock {
+                deadlineStopped = true
+                deadline
+            }
+        selected?.stop()
     }
 
     /**

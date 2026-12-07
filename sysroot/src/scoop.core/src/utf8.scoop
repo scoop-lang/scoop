@@ -1,21 +1,36 @@
 // Public failure behavior shares the ordinary core UTF-8 decoder.
 internal fun requireValidUtf8(result: (String?, Long)): String {
     val value = result._1
-    if (value == None) { throw CharacterCodingException(result._2) }
+    if (value == None) {
+        throw CharacterCodingException(result._2)
+    }
     return value!!
 }
 
 internal fun decodeUtf8(bytes: List<Byte>): (String?, Long) {
+    val input = if (bytes is Array<Byte>) bytes else bytes.toArray()
     @Unsafe {
-        return bytes.toArray().withDataPointer(fun(pointer: Ptr<Byte>, length: Long): (String?, Long) {
-            @Unsafe { return coreStringDecodeUtf8(pointer.cast<UInt8>(), length) }
-        })
+        return input
+            .withDataPointer(
+                fun(pointer: Ptr<Byte>, length: Long): (String?, Long) {
+                    @Unsafe {
+                        return coreStringDecodeUtf8(pointer.cast<UInt8>(), length)
+                    }
+                }
+            )
     }
 }
+
 internal fun decodeUtf8Lossy(bytes: List<Byte>): String {
+    val input = if (bytes is Array<Byte>) bytes else bytes.toArray()
     @Unsafe {
-        return bytes.toArray().withDataPointer(fun(pointer: Ptr<Byte>, length: Long): String {
-            @Unsafe { return coreStringDecodeUtf8Lossy(pointer.cast<UInt8>(), length) }
-        })
+        return input
+            .withDataPointer(
+                fun(pointer: Ptr<Byte>, length: Long): String {
+                    @Unsafe {
+                        return coreStringDecodeUtf8Lossy(pointer.cast<UInt8>(), length)
+                    }
+                }
+            )
     }
 }

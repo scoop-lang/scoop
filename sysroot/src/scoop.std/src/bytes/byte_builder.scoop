@@ -1,21 +1,25 @@
 package scoop.bytes
 
 /**
- * A growable in-memory byte accumulator. Byte-array conversions return independent copies; clear
- * resets the logical size for reuse.
+ * A growable in-memory byte accumulator. A positive initial capacity reserves space before the
+ * first write. Byte-array conversions return independent copies. Clear retains storage for reuse.
+ *
+ * @throws IllegalArgumentException If the initial capacity is negative.
  *
  * ```scoop
  * import scoop.bytes.ByteArrayBuilder
  * import scoop.bytes.ByteOrder
  *
- * val packet = ByteArrayBuilder()
+ * val packet = ByteArrayBuilder(initialCapacity = 4L)
  * packet.writeUInt16(513U, ByteOrder.BigEndian)
  * packet.append("OK".toByteArray())
  * val bytes = packet.toByteArray()
  * ```
  */
-public class ByteArrayBuilder public constructor() {
-    private var storage: MutableArray<Byte> = MutableArray<Byte>(0L) { _ -> 0.toByte() }
+public class ByteArrayBuilder public constructor(initialCapacity: Long = 0L) {
+    private var storage: MutableArray<Byte> = MutableArray<Byte>(initialCapacity) { _ ->
+        0.toByte()
+    }
     private var count: Long = 0L
     /**
      * The number of accumulated bytes.
@@ -27,14 +31,12 @@ public class ByteArrayBuilder public constructor() {
         val required = count + extra
         if (required <= storage.size) return
         val grown = if (storage.size == 0L)
-            8L
-        else if (storage.size > Long.MAX_VALUE / 2L) Long.MAX_VALUE else storage.size * 2L
+            64L
+        else if (storage.size > Long.MAX_VALUE / 2L) required else storage.size * 2L
         val capacity = if (required > grown) required else grown
-        val old = storage
-        val length = count
-        storage = MutableArray<Byte>(capacity) { index ->
-            if (index < length) old[index] else 0.toByte()
-        }
+        val next = MutableArray<Byte>(capacity) { _ -> 0.toByte() }
+        storage.copyInto(next, 0L, 0L, count)
+        storage = next
     }
 
     /**
@@ -56,13 +58,12 @@ public class ByteArrayBuilder public constructor() {
     public fun append(value: List<Byte>): ByteArrayBuilder {
         val length = value.size
         if (length > Long.MAX_VALUE - count) throw ArithmeticException()
-        val snapshot = Array<Byte>(length) { index -> value[index] }
+        val snapshot = if (value is Array<Byte>)
+            value
+        else
+            Array<Byte>(length) { index -> value[index] }
         reserve(snapshot.size)
-        var index = 0L
-        while (index < snapshot.size) {
-            storage[count + index] = snapshot[index];
-            index += 1L
-        }
+        snapshot.copyInto(storage, 0L, count, snapshot.size)
         count += snapshot.size
         return this
     }
@@ -82,12 +83,14 @@ public class ByteArrayBuilder public constructor() {
     /**
      * Copies the accumulated bytes into a read-only array.
      */
-    public fun toByteArray(): Array<Byte> = Array<Byte>(count) { index -> storage[index] }
+    public fun toByteArray(): Array<Byte> = storage.copyOfPrefix(count)
     /**
      * Copies the accumulated bytes into an independent mutable array.
      */
-    public fun toMutableByteArray(): MutableArray<Byte> = MutableArray<Byte>(count) { index ->
-        storage[index]
+    public fun toMutableByteArray(): MutableArray<Byte> {
+        val result = MutableArray<Byte>(count) { _ -> 0.toByte() }
+        storage.copyInto(result, 0L, 0L, count)
+        return result
     }
 
     private fun write(value: ULong, width: Long, order: ByteOrder) {

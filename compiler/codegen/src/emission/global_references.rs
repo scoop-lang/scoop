@@ -135,7 +135,9 @@ impl GlobalReferences {
                 source, array_type, ..
             } => {
                 self.arrays.insert(*array_type);
-                if let scoop_lir::ByteCopySource::Prefix { array_type, .. } = source {
+                if let scoop_lir::ByteCopySource::Prefix { array_type, .. }
+                | scoop_lir::ByteCopySource::Range { array_type, .. } = source
+                {
                     self.arrays.insert(*array_type);
                 }
             }

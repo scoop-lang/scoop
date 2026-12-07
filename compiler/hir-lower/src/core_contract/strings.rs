@@ -37,6 +37,14 @@ impl Lowerer {
                 hir::StringIntrinsic::FromBytePrefixUnchecked => (vec![buffer, long], string),
                 hir::StringIntrinsic::CopyToBytesUnchecked => (vec![string, buffer, long], unit),
                 hir::StringIntrinsic::CopyBytePrefixUnchecked => (vec![buffer, buffer, long], unit),
+                hir::StringIntrinsic::CopyByteRange => {
+                    (vec![bytes, long, mutable_bytes, long, long], unit)
+                }
+                hir::StringIntrinsic::MoveByteRange => {
+                    (vec![mutable_bytes, long, mutable_bytes, long, long], unit)
+                }
+                hir::StringIntrinsic::ByteArrayFromPrefix => (vec![mutable_bytes, long], bytes),
+                hir::StringIntrinsic::ByteArrayFromRaw => (vec![pointer, long], bytes),
                 hir::StringIntrinsic::CopyRawBytesUnchecked => {
                     (vec![pointer, long, buffer, long], unit)
                 }

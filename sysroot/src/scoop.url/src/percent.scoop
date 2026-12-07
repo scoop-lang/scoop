@@ -72,6 +72,13 @@ internal fun encodeUrlBytes(bytes: List<Byte>, form: Boolean, allowed: String): 
 /** Decodes percent escapes as bytes. A plus sign becomes a space only for form data, so ordinary URL components preserve it. */
 internal fun decodeUrlBytes(text: String, form: Boolean): Array<Byte> {
     val input = text.toByteArray()
+    var prefix = 0L
+    while (prefix < input.size) {
+        val byte = input[prefix]
+        if (byte == 37.toByte() || (form && byte == 43.toByte())) break
+        prefix += 1L
+    }
+    if (prefix == input.size) return input
     val output = ByteArrayBuilder()
     var index = 0L
     while (index < input.size) {

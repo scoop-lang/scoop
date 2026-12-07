@@ -58,6 +58,8 @@ HttpHeaderLimits 按字段名称与值数据累计，不计冒号、分隔符或
 
 ## 4. HTTP/1 发送
 
+同一消息的起始行和字段共用头部缓冲。编码器可以复用不可变的分隔字节、空分帧与已成功编码的头快照。每次开始、接受正文及结束仍按当前消息校验和推进，拒绝的头或 trailer 不发布半条消息。
+
 Http1Encoder 生成起始行、字段、body 定界与结束字节，保持调用者字段的相对顺序。发送方法和字段名必须为合法 token；request-target、reason phrase、字段值不能通过 CR、LF、NUL 等非法结构字节注入报文。接收宽容选项不作用于发送。
 
 编码器固定 HttpRole。beginRequest／beginResponse 返回头部字节，后者显式接收对应请求方法；writeBody 消费 NativeByteBuffer 的指定前缀并返回编码字节，finish 返回结束／trailer 字节。每次 begin 都需要 finish，包括空 body。Http1BodyFraming 为 Empty、Length(count)、Chunked、Eof；isMessageOpen、mustClose、isSwitched 分别表示当前消息、连接复用与协议切换状态。编码器实现 Closeable，不执行传输。

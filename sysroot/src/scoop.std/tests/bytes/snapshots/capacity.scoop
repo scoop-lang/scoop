@@ -1,0 +1,40 @@
+package scoop.std.tests.bytes.snapshots
+
+import scoop.bytes.ByteArrayBuilder
+import scoop.test.*
+
+@Test
+private class ByteArrayBuilderCapacityTests {
+    @Test
+    fun `reserved capacity starts empty and grows past the hint`() {
+        val builder = ByteArrayBuilder(initialCapacity = 3L)
+        assertEquals(0L, builder.size)
+        val payload = "abc".toByteArray()
+        builder.append(payload)
+        val exact = builder.toByteArray()
+        builder.append("defg".toByteArray())
+        assertEquals("abcdefg", String.fromUtf8(builder.toByteArray()))
+        builder.clear()
+        builder.append(120.toByte())
+        assertEquals("x", String.fromUtf8(builder.toByteArray()))
+        assertEquals("abc", String.fromUtf8(exact))
+    }
+
+    @Test
+    fun `zero capacity accepts empty and large first writes`() {
+        val builder = ByteArrayBuilder(0L)
+        builder.append("".toByteArray())
+        assertEquals(0L, builder.toMutableByteArray().size)
+        val payload = Array<Byte>(1024L) { index -> index.toByte() }
+        builder.append(payload)
+        val bytes = builder.toByteArray()
+        assertEquals(payload.size, bytes.size)
+        for (index in 0L until bytes.size)
+            assertEquals(payload[index], bytes[index])
+    }
+
+    @Test
+    fun `negative capacity is rejected at construction`() {
+        assertFailsWith<IllegalArgumentException> { ByteArrayBuilder(-1L) }
+    }
+}

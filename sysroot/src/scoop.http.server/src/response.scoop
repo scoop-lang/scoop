@@ -4,12 +4,20 @@ import scoop.http.*
 
 /** A mutable response draft, valid only during its beforeCommit callback sequence. */
 public class HttpResponseDraft internal constructor(initialStatus: UInt, fields: List<HttpField>) {
-    private val values: ArrayList<HttpField> = ArrayList<HttpField>()
+    private val original: Array<HttpField> = if (fields is Array<HttpField>)
+        fields
+    else
+        fields.toArray()
+    private var edited: ArrayList<HttpField>? = None
     private var writable: Boolean = true
     private var currentStatus: UInt = initialStatus
-    init {
-        for (value in fields)
-            values.add(value)
+    private fun editableFields(): ArrayList<HttpField> {
+        if (present(edited)) return edited!!
+        val result = ArrayList<HttpField>(original.size)
+        for (value in original)
+            result.add(value)
+        edited = Some(result)
+        return result
     }
 
     /**
@@ -25,7 +33,7 @@ public class HttpResponseDraft internal constructor(initialStatus: UInt, fields:
             currentStatus = value
         }
     /** Returns an independent ordered snapshot of the current draft fields. */
-    public val fields: Array<HttpField> get() = values.toArray()
+    public val fields: Array<HttpField> get() = edited?.toArray() ?: original
     /**
      * Adds an independent field without combining repeated values.
      *
@@ -34,7 +42,7 @@ public class HttpResponseDraft internal constructor(initialStatus: UInt, fields:
      */
     public fun add(value: HttpField) {
         requireMutable();
-        values.add(value)
+        editableFields().add(value)
     }
     /**
      * Removes every field with this ASCII case-insensitive name.
@@ -45,6 +53,7 @@ public class HttpResponseDraft internal constructor(initialStatus: UInt, fields:
     public fun remove(name: String) {
         requireMutable()
         val bytes = name.toByteArray()
+        val values = editableFields()
         var index = values.size
         while (index > 0L) {
             index -= 1L
@@ -70,10 +79,9 @@ internal enum HeaderChange {
 }
 
 /** Response mutations allowed before execution, with read-only completion facts afterwards. */
-public class HttpResponse internal constructor() {
+public class HttpResponse internal constructor(private val lock: ServerLock) {
     /** Appends or expires cookies as independent Set-Cookie fields. */
     public val cookies: ResponseCookies get() = ResponseCookies(this)
-    internal val lock: ServerLock = ServerLock()
     private var changes: ArrayList<HeaderChange>? = None
     private var callbacks: ArrayList<(HttpResponseDraft) -> Unit>? = None
     private var claimed: Boolean = false

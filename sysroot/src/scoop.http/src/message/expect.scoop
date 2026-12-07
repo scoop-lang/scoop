@@ -2,10 +2,13 @@ package scoop.http
 
 import scoop.text.lowercaseAscii
 
+private val expectFieldName = "expect".toByteArray()
+
 /**
  * Tests parsed Expect fields for the 100-continue expectation.
  */
-public fun httpExpectsContinue(fields: List<HttpField>): Boolean = parseHttpExpectations(fields).continueRequested
+public fun httpExpectsContinue(fields: List<HttpField>): Boolean = parseHttpExpectations(fields)
+    .continueRequested
 
 /** The standard Continue signal and presence of other syntactically valid expectations. */
 public struct HttpExpectations(
@@ -19,14 +22,22 @@ public struct HttpExpectations(
 public fun parseHttpExpectations(fields: List<HttpField>): HttpExpectations {
     var found = false
     var unsupported = false
-    for (field in fields.findAll("Expect".toByteArray())) {
+    for (field in fields) {
+        if (!field.hasName(expectFieldName)) continue
         val reader = HttpFieldReader("Expect", field.value)
         reader.skipOws()
         while (!reader.ended) {
-            if (reader.peek() == 44) { reader.position += 1L; reader.skipOws(); continue }
+            if (reader.peek() == 44) {
+                reader.position += 1L;
+                reader.skipOws();
+                continue
+            }
             if (readHttpExpectation(reader)) found = true else unsupported = true
             reader.skipOws()
-            if (!reader.ended) { reader.expect(44); reader.skipOws() }
+            if (!reader.ended) {
+                reader.expect(44);
+                reader.skipOws()
+            }
         }
     }
     return HttpExpectations(found, unsupported)

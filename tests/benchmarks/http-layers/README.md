@@ -85,7 +85,7 @@ PATH="$bench_cli:$bench_llvm/bin:$PATH" scoop check "$bench_work/server.scoop" \
 | --- | --- |
 | `protocol` | 原 AsyncHttp1Connection、独立请求作用域、直接数组响应、协议正文关闭、caller ID 与 yield |
 | `request` | 加入原 H1 输出适配器、Expect 状态、HttpRequest／正文视图及视图清理 |
-| `context` | 加入原 RequestDeadline（默认 None）、HttpContext 及精确类型绑定，仍直接发送数组 |
+| `context` | 保存管线起点，加入 HttpContext 及精确类型绑定，沿用请求的按需期限和清理，仍直接发送数组 |
 | `response` | 用原 `ctx.respond` 替换数组响应，执行响应认领、准备、状态和进度记录 |
 | `direct` | 用原 `executeHttp1` 执行全局短路 middleware；也接回共享错误、完成及清理编排 |
 | `application` | 同一执行器接入原来的三条路由 |

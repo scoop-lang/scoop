@@ -20,6 +20,12 @@ pub(super) fn expected_operation_signature(
         signature_integer(fundamental, crate::IntegerKind::UNSIGNED_8),
     );
 
+    let signed_bytes = |ty| {
+        signature_application(
+            ty,
+            signature_integer(fundamental, crate::IntegerKind::SIGNED_8),
+        )
+    };
     let (effect, parameters, result) = match kind {
         IntrinsicFunctionKind::Atomic(_)
         | IntrinsicFunctionKind::MaybeUninit(_)
@@ -166,6 +172,37 @@ pub(super) fn expected_operation_signature(
                 Effect::Ordinary,
                 vec![byte_buffer.clone(), byte_buffer, long],
                 unit.clone(),
+            ),
+            crate::StringIntrinsic::CopyByteRange | crate::StringIntrinsic::MoveByteRange => (
+                Effect::Ordinary,
+                vec![
+                    signed_bytes(if kind == crate::StringIntrinsic::CopyByteRange {
+                        fundamental.array
+                    } else {
+                        fundamental.mutable_array
+                    }),
+                    long.clone(),
+                    signed_bytes(fundamental.mutable_array),
+                    long.clone(),
+                    long,
+                ],
+                unit.clone(),
+            ),
+            crate::StringIntrinsic::ByteArrayFromPrefix => (
+                Effect::Ordinary,
+                vec![signed_bytes(fundamental.mutable_array), long],
+                signed_bytes(fundamental.array),
+            ),
+            crate::StringIntrinsic::ByteArrayFromRaw => (
+                Effect::Ordinary,
+                vec![
+                    SignatureTypeKey::RawPointer(Box::new(signature_integer(
+                        fundamental,
+                        crate::IntegerKind::SIGNED_8,
+                    ))),
+                    long,
+                ],
+                signed_bytes(fundamental.array),
             ),
             crate::StringIntrinsic::CopyRawBytesUnchecked => (
                 Effect::Ordinary,

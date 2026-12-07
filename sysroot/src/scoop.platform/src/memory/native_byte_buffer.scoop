@@ -284,12 +284,7 @@ public class NativeByteBuffer private constructor() : Closeable {
             requireCount(count)
             if (index < 0L || index > writer || count > writer - index)
                 throw IndexOutOfBoundsException()
-            return@withState Array<Byte>(count) { offset ->
-                @Unsafe
-                {
-                    return@Array memory!!.load(index + offset)
-                }
-            }
+            return@withState copyRange(index, count)
         }
     }
 
@@ -333,15 +328,17 @@ public class NativeByteBuffer private constructor() : Closeable {
     public fun readBytes(count: Long): Array<Byte> {
         return withState {
             requireReadable(count)
-            val start = reader
-            val result = Array<Byte>(count) { index ->
-                @Unsafe
-                {
-                    return@Array memory!!.load(start + index)
-                }
-            }
+            val result = copyRange(reader, count)
             reader += count
             return@withState result
+        }
+    }
+
+    // The caller holds stateLock and has checked the initialized range.
+    private fun copyRange(start: Long, count: Long): Array<Byte> {
+        if (count == 0L) return []
+        @Unsafe {
+            return copyBytesFromPointer(memory!! + start, count)
         }
     }
 

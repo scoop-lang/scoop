@@ -18,8 +18,8 @@ public open class Job internal constructor(
     private val lock: CoroutineLock = CoroutineLock()
     private var parent: Job? = parent
     private var children: ArrayList<Job>? = None
-    private val completionListeners: CoroutineListeners = CoroutineListeners(lock)
-    private val cancellationListeners: CoroutineListeners = CoroutineListeners(lock)
+    private var completionListeners: CoroutineListeners? = None
+    private var cancellationListeners: CoroutineListeners? = None
     private var bodyEnded: Boolean = false
     private val status: AtomicInt = AtomicInt(0)
     private var cancelling: Int = 0
@@ -83,23 +83,25 @@ public open class Job internal constructor(
         Boolean,
         Boolean
     ) {
+        val listeners = cancellationListeners ?: CoroutineListeners(lock)
+        cancellationListeners = Some(listeners)
         if (!coroutineAbsent(cancellation)) {
             if (!completed) cancelling += 1
             return (
-                CoroutineRegistration(cancellationListeners, { handler(cancellationReason()) }),
+                CoroutineRegistration(listeners, { handler(cancellationReason()) }),
                 true,
                 !completed
             )
         }
         if (completed) {
             val entry = CoroutineRegistration(
-                cancellationListeners,
+                listeners,
                 { handler(cancellationReason()) }
             )
             entry.takeActionLocked()
             return (entry, false, false)
         }
-        val entry = cancellationListeners.addLocked { handler(cancellationReason()) }
+        val entry = listeners.addLocked { handler(cancellationReason()) }
         return (entry, false, false)
     }
 
@@ -192,7 +194,10 @@ public open class Job internal constructor(
                             case Some(val values) -> values.toArray()
                             case None -> []
                         },
-                        cancellationListeners.takeLocked()
+                        when (cancellationListeners) {
+                            case Some(val listeners) -> listeners.takeLocked()
+                            case None -> None
+                        }
                     )
                 )
             }
@@ -239,8 +244,12 @@ public open class Job internal constructor(
         if (!coroutineAbsent(children) && children!!.size != 0L) return None
         val owner = parent
         parent = None
-        cancellationListeners.clearLocked()
-        val done = Some(CoroutineCompletion(owner, completionListeners.takeLocked()))
+        cancellationListeners?.clearLocked()
+        val listeners = when (completionListeners) {
+            case Some(val entries) -> entries.takeLocked()
+            case None -> None
+        }
+        val done = Some(CoroutineCompletion(owner, listeners))
         status.store(status.load(MemoryOrder.Relaxed) or JOB_COMPLETED, MemoryOrder.Release)
         return done
     }
@@ -265,10 +274,12 @@ public open class Job internal constructor(
     internal fun onCompletion(action: () -> Unit): Disposable {
         val(listener, ready) = lock
             .withLock {
+                val listeners = completionListeners ?: CoroutineListeners(lock)
+                completionListeners = Some(listeners)
                 if (completed)
-                    (CoroutineRegistration(completionListeners, action), true)
+                    (CoroutineRegistration(listeners, action), true)
                 else
-                    (completionListeners.addLocked(action), false)
+                    (listeners.addLocked(action), false)
             }
         if (ready) listener.fire()
         return listener
@@ -304,14 +315,14 @@ public open class Job internal constructor(
     }
 }
 
-private class CoroutineCancellation(
+private struct CoroutineCancellation(
     val parent: Job?,
     val failure: Throwable?,
     val children: Array<Job>,
     val listeners: ArrayList<CoroutineRegistration>?
 )
 
-private class CoroutineCompletion(
+private struct CoroutineCompletion(
     val parent: Job?,
     val listeners: ArrayList<CoroutineRegistration>?
 )
