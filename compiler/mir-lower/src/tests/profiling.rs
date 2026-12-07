@@ -16,7 +16,7 @@ fn lower_profile(
         Vec::new(),
         &[],
         elision,
-        input.instrumentation(),
+        input.mode(),
     );
     input.apply(&mut module.meta.profiling);
     module
@@ -225,4 +225,20 @@ fn profiling_separates_consecutive_yields_and_source_entry_from_resume() {
     };
     assert_eq!(own_entries(&module.functions[coroutine.function]), 1);
     assert_eq!(own_entries(&module.functions[*driver]), 0);
+}
+
+#[test]
+fn release_sample_mapping_preserves_plain_cfg_and_training_body_versions() {
+    let source = plain_program(24, false);
+    let plain = lower_profile(&source, ProfilingInput::Off, false);
+    let mapped = lower_profile(&source, ProfilingInput::SampleMap, false);
+    let training = lower_profile(&source, ProfilingInput::Generate, false);
+    assert_eq!(mir::dump(&plain), mir::dump(&mapped));
+    assert_eq!(mapped.meta.profiling.plans, training.meta.profiling.plans);
+    assert!(
+        mapped
+            .functions
+            .values()
+            .all(|f| f.body.profile_entry.is_none())
+    );
 }

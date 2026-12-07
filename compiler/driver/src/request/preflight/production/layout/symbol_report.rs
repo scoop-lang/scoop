@@ -14,6 +14,7 @@ use super::identities;
 mod sources;
 
 pub(super) fn render(
+    sample_functions: &[scoop_profile::SampleFunction],
     mir: &CanonicalMirFoundation,
     lir: &ConeLirFoundation,
     hir: &CanonicalHirFoundation,
@@ -41,7 +42,7 @@ pub(super) fn render(
             .cmp(&(right["symbol"].as_str(), right["producer"].as_str()))
     });
     let mut output = serde_json::to_string_pretty(&json!({
-        "schema": 1, "cone": lir.producer().to_string(), "symbols": symbols,
+        "schema": 1, "cone": lir.producer().to_string(), "symbols": symbols, "sample_functions": sample_functions,
     }))
     .expect("symbol observations are JSON data");
     output.push('\n');

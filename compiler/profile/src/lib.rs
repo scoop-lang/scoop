@@ -13,6 +13,7 @@ mod layout;
 mod mapping;
 mod physical;
 mod receivers;
+mod samples;
 mod summary;
 mod usage;
 
@@ -31,6 +32,7 @@ pub use receivers::{
     CallableDistribution, ClosureTarget, ReceiverCoverage, ReceiverData, ReceiverDistribution,
     ReceiverLocation, ReceiverMap, ReceiverSite, TargetCounts,
 };
+pub use samples::{SampleCall, SampleFunction};
 pub use summary::{BlockPercentile, HeatClass, LoopUnroll, ProgramSummary};
 pub use usage::{FeedbackConsumer, UseSummary};
 

@@ -30,7 +30,7 @@ pub(super) fn rewrite_site(
     let suffix = block.statements.split_off(site.statement + removed);
     block.statements.truncate(site.statement);
     if matches!(kind, SuspendKind::Yield)
-        && lowerer.profiling == Some(scoop_profile::Instrumentation::Generate)
+        && lowerer.profiling == Some(crate::profiling::PlanMode::Generate)
         && let Some(origin) = &site.profile
     {
         block.statements.push(origin.clone().statement());

@@ -101,7 +101,7 @@ pub(in crate::optimization) fn run(lowerer: &mut Lowerer) {
                 &mut state.ancestry,
                 &sites::auxiliary_locals(&template.calls),
             );
-            if lowerer.profiling == Some(scoop_profile::Instrumentation::Generate) {
+            if lowerer.profiling == Some(crate::profiling::PlanMode::Generate) {
                 let prefix = &mut function.body.blocks[call_block].statements;
                 if let Some(origin) = &site {
                     prefix.insert(call_index, origin.clone().statement());

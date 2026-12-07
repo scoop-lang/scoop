@@ -22,18 +22,27 @@ pub enum ProfilingInput<'a> {
     #[default]
     Off,
     Generate,
+    /// Observe source coordinates while compiling ordinary Release code.
+    SampleMap,
     Use(&'a Arc<Feedback>),
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum PlanMode {
+    Generate,
+    Feedback,
+    SampleMap,
+}
+
 impl ProfilingInput<'_> {
-    pub(super) fn instrumentation(self) -> Option<Instrumentation> {
+    pub(super) fn mode(self) -> Option<PlanMode> {
         match self {
             Self::Off => None,
-            Self::Generate => Some(Instrumentation::Generate),
-            Self::Use(_) => Some(Instrumentation::Off),
+            Self::Generate => Some(PlanMode::Generate),
+            Self::Use(_) => Some(PlanMode::Feedback),
+            Self::SampleMap => Some(PlanMode::SampleMap),
         }
     }
-
     pub(super) fn apply(self, profiling: &mut mir::MirProfiling) {
         profiling.instrumentation = if matches!(self, Self::Generate) {
             Instrumentation::Generate
@@ -58,20 +67,24 @@ struct Snapshot {
     order: Vec<mir::BlockId>,
     sites: Vec<CallSite>,
     positions: Vec<Position>,
+    sample_calls: Vec<(u32, u32, Option<mir::Callee>)>,
 }
 
 pub(super) struct Planning {
+    mode: PlanMode,
     snapshots: Vec<Snapshot>,
     original_functions: HashSet<mir::FunctionId>,
 }
 
 impl Planning {
     pub(super) fn prepare(
+        mode: PlanMode,
         functions: &mut Arena<mir::Function>,
         calls: &mut HashMap<mir::FunctionId, Vec<CallSite>>,
         imported: &mut ImportedBodies,
     ) -> Self {
         let mut planning = Self {
+            mode,
             snapshots: Vec::new(),
             original_functions: functions.iter().map(|(id, _)| id).collect(),
         };
@@ -109,13 +122,40 @@ impl Planning {
         let id = mir::ProfilePlanId(
             u32::try_from(self.snapshots.len()).expect("profile plans fit the MIR index width"),
         );
-        let positions = insert::positions(id, function, &order, sites);
+        let (positions, sample_calls) = if self.mode == PlanMode::SampleMap {
+            // Annotate the copy. Ordinary inlining and coroutine lowering keep their original IR.
+            let mut copy = original.clone();
+            let positions = insert::positions(id, &mut copy, &order, &mut sites.to_vec());
+            let mut calls = Vec::new();
+            if let mir::DebugOrigin::Source(definition) = &copy.debug_origin {
+                for (_, block) in copy.body.blocks.iter() {
+                    for statement in &block.statements {
+                        if let mir::StatementKind::Call(effect) = &statement.kind
+                            && let Some(marker) = &effect.call().profile
+                            && let mir::DebugOrigin::Source(location) = &statement.debug_origin
+                            && location.file.identity == definition.file.identity
+                            && let Some(offset) = location.line.checked_sub(definition.line)
+                        {
+                            let target = match effect.call().target {
+                                mir::CallTarget::Direct(callee) => Some(callee),
+                                _ => None,
+                            };
+                            calls.push((offset, marker.site.position, target));
+                        }
+                    }
+                }
+            }
+            (positions, calls)
+        } else {
+            (insert::positions(id, function, &order, sites), Vec::new())
+        };
         self.snapshots.push(Snapshot {
             owner,
             function: original,
             order,
             sites: original_sites,
             positions,
+            sample_calls,
         });
     }
 
@@ -123,7 +163,6 @@ impl Planning {
         mut self,
         module: &mut mir::Module,
         imported: &mut ImportedBodies,
-        instrumentation: Instrumentation,
     ) -> mir::MirProfiling {
         for (id, function) in module.functions.iter_mut() {
             if !self.original_functions.contains(&id) {
@@ -133,7 +172,7 @@ impl Planning {
         for (id, hook) in module.release_hooks.iter_mut() {
             self.register(Owner::Release(id), &mut hook.code, &mut []);
         }
-        if instrumentation == Instrumentation::Generate {
+        if self.mode == PlanMode::Generate {
             for (_, function) in module.functions.iter_mut() {
                 insert::materialize(function);
             }
@@ -144,6 +183,7 @@ impl Planning {
                 insert::materialize(function);
             }
         }
+        let mut sample_functions = Vec::new();
         let plans = self
             .snapshots
             .into_iter()
@@ -180,11 +220,30 @@ impl Planning {
                     &snapshot.sites,
                     &snapshot.positions,
                 );
+                let key = BodyKey {
+                    body: BodyId::from_key(&body_key),
+                    fingerprint,
+                };
+                if self.mode == PlanMode::SampleMap
+                    && let mir::DebugOrigin::Source(origin) = &snapshot.function.debug_origin
+                {
+                    sample_functions.push(scoop_profile::SampleFunction {
+                        key,
+                        name: snapshot.function.name.clone(),
+                        line: origin.line,
+                        calls: snapshot
+                            .sample_calls
+                            .into_iter()
+                            .map(|(offset, position, target)| scoop_profile::SampleCall {
+                                offset,
+                                position,
+                                target: target.and_then(|c| module.profile_callee(c)),
+                            })
+                            .collect(),
+                    });
+                }
                 BodyLayout {
-                    key: BodyKey {
-                        body: BodyId::from_key(&body_key),
-                        fingerprint,
-                    },
+                    key,
                     name: snapshot.function.name,
                     positions: snapshot.positions,
                 }
@@ -192,6 +251,7 @@ impl Planning {
             .collect();
         mir::MirProfiling {
             plans,
+            sample_functions,
             ..Default::default()
         }
     }

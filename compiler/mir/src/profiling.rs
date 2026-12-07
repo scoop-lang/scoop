@@ -86,6 +86,7 @@ pub struct MirProfiling {
     pub instrumentation: Instrumentation,
     pub feedback: Option<Arc<Feedback>>,
     pub plans: Vec<BodyLayout>,
+    pub sample_functions: Vec<scoop_profile::SampleFunction>,
     pub inlined_calls: Vec<scoop_profile::InlinedCall>,
     /// Preferences belong only to the full chunk's generated backedge.
     pub loop_latches:

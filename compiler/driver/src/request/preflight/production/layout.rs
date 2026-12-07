@@ -55,6 +55,12 @@ pub(super) fn assemble(
         None if request.instrumentation() == scoop_profile::Instrumentation::Generate => {
             scoop_mir_lower::ProfilingInput::Generate
         }
+        None if request.optimization() == lir::OptimizationMode::Release
+            && matches!(request.emit(),
+            StageDumpPolicy::Stages(stages) if stages.contains(StageDumpKind::Symbols)) =>
+        {
+            scoop_mir_lower::ProfilingInput::SampleMap
+        }
         None => scoop_mir_lower::ProfilingInput::Off,
     };
     let mir = hir
@@ -294,6 +300,7 @@ pub(super) fn assemble(
         StageDumpKind::Symbols,
         || {
             symbol_report::render(
+                &mir.strong.module().meta.profiling.sample_functions,
                 mir.strong.foundation(),
                 lir.foundation(),
                 &foundation,
