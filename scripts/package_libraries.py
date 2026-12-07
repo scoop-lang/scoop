@@ -32,7 +32,6 @@ def library_files(sysroot, target, group, cones):
                 "libpcre2-8.a",
                 "openssl/lib/libcrypto.a",
                 "openssl/lib/libssl.a",
-                "nghttp2/lib/libnghttp2.a",
             ]
         )
         for package in PACKAGES:
@@ -56,5 +55,5 @@ def library_files(sysroot, target, group, cones):
                     "brotli",
                 )
             ]
-            names += ["openssl/include", "nghttp2/include"]
+            names += ["openssl/include"]
     return [(sysroot / lib / name, lib / name) for name in names]

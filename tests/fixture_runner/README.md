@@ -11,6 +11,11 @@ runner 本身使用 Python 3.11+ 标准库；Python peer 和辅助进程统一�
 正式 CLI 验证使用按 [准备脚本说明](../../scripts/README.md) 事先准备的开发 sysroot；
 `${sysroot}` 依次采用 `--sysroot`、`SCOOP_SYSROOT`、仓库 `sysroot`，直接读取已准备的资源，
 不复制完整 sysroot，也不自动调用准备、LLVM 构建或打包脚本。
+
+Darwin／Linux 的 `http2-consumer` 用 nghttp2 作为独立互操作对端。完整验收前，维护者
+须用 `scripts/build_nghttp2.py` 为所选目标显式准备它，并把 `--prefix` 指向
+`${sysroot}/lib/${target}/nghttp2`；部署版本与所选 SDK 保持一致。普通 HTTP 库和发行组件
+已使用 Scoop，不携带这项测试依赖；fixture 不承担自动准备职责。
 `${cache}` 依次采用 `--cache-dir`、`SCOOP_CACHE_DIR`、仓库 `target/fixture-cache`，
 跨用例及不同 `--work-dir` 复用；清理本次 work 不清理该缓存。
 Linux amd64 与 ARM64 的默认应用目标均使用 glibc。用 `--target aarch64-unknown-linux-musl` 或 `--target x86_64-unknown-linux-musl` 选择对应机器的 musl。

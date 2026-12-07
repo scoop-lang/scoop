@@ -4,7 +4,7 @@ inputs = ["cone", "value.c"]
 tools = ["scoop", "scoopc", "scoop-link", "cc", "ar"]
 when = { os = ["darwin", "linux"] }
 tags = ["native", "cache", "driver"]
-variants = [{name = "target", vars = {native_subdir = ""}}, {name = "openssl", vars = {native_subdir = "/openssl/lib"}}, {name = "nghttp2", vars = {native_subdir = "/nghttp2/lib"}}]
+variants = [{name = "target", vars = {native_subdir = ""}}, {name = "openssl", vars = {native_subdir = "/openssl/lib"}}]
 [vars]
 options = ["--sysroot", "${work}/sysroot", "--scoopc", "${scoopc}", "--cache-dir", "${work}/cache", "--target-dir", "${work}/target", "--message-format", "json"]
 

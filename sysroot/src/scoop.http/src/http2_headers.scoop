@@ -1,102 +1,159 @@
 package scoop.http
 
-internal class Http2Fields internal constructor() : Closeable {
-    internal val handle: ULong = Http2Fields.create()
-    internal var length: Long = -1L
+internal struct Http2PreparedFields(val fields: Array<HttpField>, val length: Long)
 
-    companion object {
-        internal fun create(): ULong {
-            @Unsafe {
-                val value = http2FieldsNew()
-                if (value == 0UL) throw http2Failure("prepare HTTP/2 fields", -901, "cannot allocate header storage")
-                return value
-            }
-        }
-    }
-
-    internal fun add(name: Array<Byte>, value: Array<Byte>, neverIndex: Boolean = false) {
-        @Unsafe {
-            val code = name.withDataPointer { namePointer, nameSize ->
-                @Unsafe {
-                    return@withDataPointer value.withDataPointer { valuePointer, valueSize ->
-                        @Unsafe { return@withDataPointer http2FieldAdd(handle, namePointer, nameSize,
-                            valuePointer, valueSize, if (neverIndex) 1 else 0) }
-                    }
-                }
-            }
-            if (code < 0) throw http2Failure("prepare HTTP/2 fields", code, "invalid HTTP/2 field name or value")
-        }
-    }
-
-    internal fun addRegular(fields: List<HttpField>, trailers: Boolean = false) {
-        for (field in fields) {
-            if (trailers) requireHttpTrailerName(field.name)
-            val name = Array<Byte>(field.name.size) { index ->
-                val byte = field.name[index].toUByte().toInt()
-                (if (byte >= 65 && byte <= 90) byte + 32 else byte).toByte()
-            }
-            if (name.size == 0L || name[0L] == 58.toByte()) throw IllegalArgumentException(Some("ordinary HTTP/2 field cannot be a pseudo-header"))
-            add(name, field.value, field.neverIndex)
-            val token = String.fromUtf8(name)
-            if (token == "connection" || token == "keep-alive" || token == "proxy-connection" || token == "upgrade" || token == "transfer-encoding")
-                throw IllegalArgumentException(Some("connection-specific HTTP/2 field"))
-            if (token == "te" && !httpAsciiEqual(field.value, "trailers".toByteArray()))
-                throw IllegalArgumentException(Some("HTTP/2 TE must be trailers"))
-            if (token == "content-length") {
-                if (length >= 0L) throw IllegalArgumentException(Some("invalid repeated Content-Length"))
-                length = httpContentLength(field.value)
-            }
-        }
-    }
-
-    public override fun close() { @Unsafe { http2FieldsFree(handle) } }
-}
-
-internal fun http2RequestFields(head: HttpRequestHead): Http2Fields {
-    if (head.version != HttpVersion.Http2) throw IllegalArgumentException(Some("HTTP/2 request requires HTTP/2 version"))
-    val fields = Http2Fields()
-    try {
-        fields.add(":method".toByteArray(), head.method, head.indexing.method)
-        val connect = httpBytesEqual(head.method, "CONNECT".toByteArray())
-        when (head.target) {
-            case Http2(val scheme, val authority, val path) -> {
-                if (connect || scheme.size == 0L || path.size == 0L)
-                    throw IllegalArgumentException(Some("invalid HTTP/2 request pseudo-headers"))
-                requireHttp2Scheme(scheme)
-                fields.add(":scheme".toByteArray(), scheme, head.indexing.scheme)
-                if (authority.size != 0L) fields.add(":authority".toByteArray(), authority, head.indexing.authority)
-                fields.add(":path".toByteArray(), path, head.indexing.path)
-            }
-            case Connect(val authority) -> {
-                if (!connect || authority.size == 0L) throw IllegalArgumentException(Some("CONNECT requires authority"))
-                fields.add(":authority".toByteArray(), authority, head.indexing.authority)
-            }
-            else -> throw IllegalArgumentException(Some("HTTP/2 requires pseudo-header request target"))
-        }
-        fields.addRegular(head.fields)
-        return fields
-    } catch (error: Throwable) { fields.close(); throw error }
-}
-
-private fun requireHttp2Scheme(scheme: Array<Byte>) {
+private fun http2RegularField(field: HttpField, trailers: Boolean = false): HttpField {
+    if (trailers) requireHttpTrailerName(field.name)
+    if (field.name.size == 0L || field.name[0L] == 58.toByte())
+        throw IllegalArgumentException(Some("ordinary HTTP/2 field cannot be a pseudo-header"))
+    var uppercase = false
     var index = 0L
-    for (byte in scheme) {
-        val c = byte.toUByte().toInt()
-        val alpha = (c >= 65 && c <= 90) || (c >= 97 && c <= 122)
-        if (!alpha && (index == 0L || !((c >= 48 && c <= 57) || c == 43 || c == 45 || c == 46)))
-            throw IllegalArgumentException(Some("invalid HTTP/2 URI scheme"))
+    while (index < field.name.size) {
+        val c = field.name[index].toUByte().toInt()
+        if (!httpTokenByte(c))
+            throw http2Failure("prepare HTTP/2 fields", -501, "invalid HTTP/2 field name")
+        if (c >= 65 && c <= 90) uppercase = true
         index += 1L
     }
+    val name = if (!uppercase)
+        field.name
+    else
+        Array<Byte>(field.name.size) { i ->
+            val c = field.name[i].toUByte().toInt()
+            (if (c >= 65 && c <= 90) c + 32 else c).toByte()
+        }
+    val kind = httpKnownField(name)
+    if (httpConnectionField(kind))
+        throw IllegalArgumentException(Some("connection-specific HTTP/2 field"))
+    if (kind ==
+        HttpKnownField.Te &&
+        !httpArrayAsciiRange(field.value, 0L, field.value.size, httpTrailersToken)
+    )
+        throw IllegalArgumentException(Some("HTTP/2 TE must be trailers"))
+    if (!http2ValidValue(field.value, false))
+        throw http2Failure("prepare HTTP/2 fields", -501, "invalid HTTP/2 field value")
+    return if (uppercase) HttpField(name, field.value, field.neverIndex) else field
 }
 
-internal fun http2ResponseFields(head: HttpResponseHead): Http2Fields {
-    val hasReason = when (head.reason) { case None -> false; case Some(_) -> true }
-    if (head.version != HttpVersion.Http2 || head.status < 100U || head.status > 599U || head.status == 101U || hasReason)
+private fun http2Prepared(fields: Array<HttpField>, start: Long): Http2PreparedFields {
+    var length = -1L
+    var index = start
+    while (index < fields.size) {
+        val field = fields[index]
+        if (httpArrayEqual(field.name, httpContentLengthName)) {
+            if (length >= 0L)
+                throw IllegalArgumentException(Some("invalid repeated Content-Length"))
+            length = httpContentLength(field.value)
+        }
+        index += 1L
+    }
+    return Http2PreparedFields(fields, length)
+}
+
+internal fun http2RequestFields(head: HttpRequestHead): Http2PreparedFields {
+    if (head.version != HttpVersion.Http2)
+        throw IllegalArgumentException(Some("HTTP/2 request requires HTTP/2 version"))
+    if (!httpArrayToken(head.method))
+        throw http2Failure("prepare HTTP/2 fields", -501, "invalid HTTP/2 method")
+    val connect = httpArrayEqual(head.method, httpConnectMethod)
+    val(prepared, count) = when (head.target) {
+        case Http2(val scheme, val authority, val path) -> {
+            if (connect || scheme.size == 0L || path.size == 0L)
+                throw IllegalArgumentException(Some("invalid HTTP/2 request pseudo-headers"))
+            if (!http2ValidScheme(scheme))
+                throw IllegalArgumentException(Some("invalid HTTP/2 URI scheme"))
+            if (!http2ValidPath(path) || !http2ValidAuthority(authority))
+                throw http2Failure("prepare HTTP/2 fields", -501, "invalid HTTP/2 request target")
+            val count = if (authority.size == 0L) 3L else 4L
+            val prepared = Array<HttpField>(count + head.fields.size) { index ->
+                if (index == 0L)
+                    HttpField(httpMethodName, head.method, head.indexing.method)
+                else if (index == 1L)
+                    HttpField(httpSchemeName, scheme, head.indexing.scheme)
+                else if (index == count - 1L)
+                    HttpField(httpPathName, path, head.indexing.path)
+                else if (index == 2L)
+                    HttpField(httpAuthorityName, authority, head.indexing.authority)
+                else
+                    http2RegularField(head.fields[index - count])
+            }
+            (prepared, count)
+        }
+
+        case Connect(val authority) -> {
+            if (!connect || authority.size == 0L)
+                throw IllegalArgumentException(Some("CONNECT requires authority"))
+            if (!http2ValidAuthority(authority))
+                throw http2Failure("prepare HTTP/2 fields", -501, "invalid HTTP/2 authority")
+            val count = 2L
+            val prepared = Array<HttpField>(count + head.fields.size) { index ->
+                if (index == 0L)
+                    HttpField(httpMethodName, head.method, head.indexing.method)
+                else if (index == 1L)
+                    HttpField(httpAuthorityName, authority, head.indexing.authority)
+                else
+                    http2RegularField(head.fields[index - count])
+            }
+            (prepared, count)
+        }
+
+        else -> throw IllegalArgumentException(Some("HTTP/2 requires pseudo-header request target"))
+    }
+    return http2Prepared(prepared, count)
+}
+
+private fun http2StatusBytes(status: UInt): Array<Byte> {
+    val table = hpackStaticTable
+    when (status) {
+        case 200U -> return table[7L].value
+        case 204U -> return table[8L].value
+        case 206U -> return table[9L].value
+        case 304U -> return table[10L].value
+        case 400U -> return table[11L].value
+        case 404U -> return table[12L].value
+        case 500U -> return table[13L].value
+        else -> {}
+    }
+    return Array<Byte>(3L) { index ->
+        (
+            (
+                if (index == 0L)
+                    status / 100U
+                else if (index == 1L) (status / 10U) % 10U else status % 10U
+            ) +
+                48U
+        )
+            .toByte()
+    }
+}
+
+internal fun http2ResponseFields(head: HttpResponseHead): Http2PreparedFields {
+    val hasReason = when (head.reason) {
+        case None -> false;
+        case Some(_) -> true
+    }
+    if (head.version !=
+        HttpVersion.Http2 ||
+        head.status <
+        100U ||
+        head.status >
+        599U ||
+        head.status ==
+        101U ||
+        hasReason
+    )
         throw IllegalArgumentException(Some("invalid HTTP/2 response version status or reason"))
-    val fields = Http2Fields()
-    try {
-        fields.add(":status".toByteArray(), head.status.toString().toByteArray(), head.neverIndexStatus)
-        fields.addRegular(head.fields)
-        return fields
-    } catch (error: Throwable) { fields.close(); throw error }
+    val status = http2StatusBytes(head.status)
+    val fields = Array<HttpField>(1L + head.fields.size) { index ->
+        if (index == 0L)
+            HttpField(httpStatusName, status, head.neverIndexStatus)
+        else
+            http2RegularField(head.fields[index - 1L])
+    }
+    return http2Prepared(fields, 1L)
+}
+
+internal fun http2TrailerFields(input: List<HttpField>): Array<HttpField> {
+    if (input.size == 0L) return httpEmptyFields
+    return Array<HttpField>(input.size) { index -> http2RegularField(input[index], true) }
 }

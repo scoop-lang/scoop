@@ -13,14 +13,14 @@ public class HttpFieldParseException public constructor(
      * The HTTP field whose interpretation failed.
      */
     public val field: String,
-        /**
+    /**
          * The zero-based byte offset in the field input.
          */
-        public val byteOffset: Long,
-        /**
+    public val byteOffset: Long,
+    /**
          * The parse or negotiation failure explanation.
          */
-        public val detail: String,
+    public val detail: String,
     /**
      * The underlying failure when available.
      */
@@ -33,19 +33,29 @@ internal class HttpFieldReader(val field: String, data: List<Byte>) {
     val ended: Boolean get() = position == bytes.size
     fun peek(): Int = if (ended) -1 else bytes[position].toUByte().toInt()
     fun fail(detail: String): Nothing = throw HttpFieldParseException(field, position, detail)
-    fun failAt(offset: Long, detail: String): Nothing = throw HttpFieldParseException(field, offset, detail)
-    fun skipOws() { while (peek() == 32 || peek() == 9) position += 1L }
+    fun failAt(offset: Long, detail: String): Nothing = throw HttpFieldParseException(
+        field,
+        offset,
+        detail
+    )
+    fun skipOws() {
+        while (peek() == 32 || peek() == 9)
+            position += 1L
+    }
     fun expect(value: Int) {
         if (peek() != value) fail("expected '" + value.toChar().toString() + "'")
         position += 1L
     }
     fun token(): String {
         val start = position
-        while (httpTokenByte(peek())) position += 1L
+        while (httpTokenByte(peek()))
+            position += 1L
         if (start == position) fail("expected HTTP token")
         return String.fromUtf8(slice(start, position))
     }
-    fun slice(start: Long, end: Long): Array<Byte> = Array<Byte>(end - start) { index -> bytes[start + index] }
+    fun slice(start: Long, end: Long): Array<Byte> = Array<Byte>(end - start) { index ->
+        bytes[start + index]
+    }
 
     fun decimal(saturating: Boolean = false): Long {
         if (peek() < 48 || peek() > 57) fail("expected nonnegative decimal integer")
@@ -55,7 +65,8 @@ internal class HttpFieldReader(val field: String, data: List<Byte>) {
             if (value > (Long.MAX_VALUE - digit) / 10L) {
                 if (!saturating) fail("decimal integer exceeds Long")
                 value = Long.MAX_VALUE
-            } else value = value * 10L + digit
+            } else
+                value = value * 10L + digit
             position += 1L
         }
         return value
@@ -65,10 +76,17 @@ internal class HttpFieldReader(val field: String, data: List<Byte>) {
         val result = ArrayList<String>()
         skipOws()
         while (!ended) {
-            if (peek() == 44) { position += 1L; skipOws(); continue }
+            if (peek() == 44) {
+                position += 1L;
+                skipOws();
+                continue
+            }
             result.add(token().lowercaseAscii())
             skipOws()
-            if (!ended) { expect(44); skipOws() }
+            if (!ended) {
+                expect(44);
+                skipOws()
+            }
         }
         return result.toArray()
     }
@@ -79,7 +97,10 @@ internal class HttpFieldReader(val field: String, data: List<Byte>) {
         val value = ByteArrayBuilder()
         while (!ended) {
             var current = peek()
-            if (current == 34) { position += 1L; return (value.toByteArray(), true) }
+            if (current == 34) {
+                position += 1L;
+                return (value.toByteArray(), true)
+            }
             if (current == 92) {
                 position += 1L
                 if (ended) fail("incomplete quoted-pair")
@@ -97,7 +118,8 @@ internal class HttpFieldReader(val field: String, data: List<Byte>) {
         val names = HashSet<String>()
         skipOws()
         while (!ended) {
-            expect(59); skipOws()
+            expect(59);
+            skipOws()
             if (allowEmpty && (ended || peek() == 59)) continue
             val start = position
             val name = token().lowercaseAscii()
@@ -106,7 +128,7 @@ internal class HttpFieldReader(val field: String, data: List<Byte>) {
             expect(61)
             if (allowBws) skipOws()
             val offset = position
-            val (value, quoted) = parameterValue()
+            val(value, quoted) = parameterValue()
             result.add(HttpParameter(name, value, quoted, offset, field))
             skipOws()
         }
@@ -114,10 +136,12 @@ internal class HttpFieldReader(val field: String, data: List<Byte>) {
     }
 }
 
-internal fun httpTokenByte(c: Int): Boolean =
-    (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) ||
-    c == 33 || c == 35 || c == 36 || c == 37 || c == 38 || c == 39 || c == 42 ||
-    c == 43 || c == 45 || c == 46 || c == 94 || c == 95 || c == 96 || c == 124 || c == 126
+internal inline fun httpTokenByte(c: Int): Boolean {
+    if (c < 0 || c >= 128) return false
+    // RFC 9110 tchar membership in two ASCII words; no per-byte call or heap table.
+    val word = if (c < 64) 288068722172624896UL else 6341068274398134270UL
+    return ((word shr (c and 63).toLong()) and 1UL) != 0UL
+}
 
 internal fun httpQuotedByte(c: Int): Boolean = c == 9 || (c >= 32 && c != 127 && c <= 255)
 

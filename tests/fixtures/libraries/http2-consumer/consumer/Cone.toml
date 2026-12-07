@@ -16,3 +16,7 @@ include = [
 c_flags = ["-std=c11", "-Wall", "-Wextra", "-Werror", "-DNGHTTP2_STATICLIB"]
 [[native.sources]]
 path = "peer.c"
+
+[[native.libraries]]
+name = "nghttp2"
+kind = "static"

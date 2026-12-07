@@ -1,5 +1,7 @@
 # HTTP 协议库兼容性调研与接口草案
 
+本文保存旧 C 后端选型时的调研。现行 HTTP/1、HTTP/2 与 HPACK 已迁入普通 Scoop，方法能力和实现边界以[迁移设计](../http-backend/DESIGN.md)及[HTTP 规范](../specs/SCOOP-HTTP-SPEC.md)为准。
+
 日期：2026-10-17。状态：调研结论与公共接口建议，尚未实现或冻结 HTTP API。
 
 实施范围与集成决定已整理到 [M53 设计](https://github.com/scoop-lang/scoop/blob/aa937c52e02120837e78c9a0c8b9572fd318e3a1/docs/milestone53/DESIGN.md)。M53 明确只采用官方纯静态库构建与现有 archive 成员选择，函数级裁剪不属于本期；本文第 7 节的函数／数据段消除仅保留为后续技术背景。

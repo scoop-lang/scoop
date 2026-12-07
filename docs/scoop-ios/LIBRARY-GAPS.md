@@ -1,5 +1,7 @@
 # iOS 系统库的移植缺口
 
+HTTP 的旧 native 依赖描述属于下文历史基线；当前源码与发行配方使用普通 Scoop 的 HTTP/1、HTTP/2 和 HPACK，[迁移设计](../http-backend/DESIGN.md)记录本轮实现与实际验证平台。
+
 本文保留移植前的调查结果。现行两个 iOS 目标各交付 43 个系统 Cone，移植范围与模拟器、真机的验收结果见[实施计划](LIBRARY-PORT-PLAN.md#验收记录)。
 
 2026-11-29 核对 `main`（`d1417f602`）。`sysroot/src` 下有 50 个顶层系统 Cone，iOS 组件为设备和模拟器各选入同样的 32 个。本机已安装的 `0.0.0-dev.20261129`（`78b5c6c96`）两端也各有这 32 份 `.slib`。该基线下的普通应用能处理文件、JSON、URL 和密码学数据，最大的缺口是异步文件、网络及其上层的 HTTP 客户端。[系统库清单](../../scripts/release.toml) · [目标准备](../../scripts/prepare_sysroot.py) · [iOS 组件打包](../../scripts/package_toolchain.py)

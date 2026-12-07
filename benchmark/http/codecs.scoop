@@ -1,0 +1,248 @@
+//! dep: scoop:scoop.http:0.1.0
+//! dep: scoop:scoop.platform:0.1.0
+//! dep: scoop:scoop.std:0.1.0
+
+package dev.benchmark
+
+import scoop.http.*
+import scoop.platform.memory.NativeByteBuffer
+import scoop.platform.time.*
+import scoop.text.toLong
+
+@GCLeaf
+@Extern(name = "http_bench_cpu_ns")
+private fun cpuNow(): Long
+
+private fun check(condition: Boolean) {
+    if (!condition) throw IllegalStateException(Some("codec benchmark verification failed"))
+}
+
+private fun <T> absent(value: T?): Boolean = when (value) {
+    case None -> true;
+    case Some(_) -> false
+}
+
+private fun h1(kind: String, count: Long): Long {
+    val large = kind == "h1-body"
+    val split = if (kind == "h1-bytewise") 1L else 65536L
+    val wire = if (kind == "h1-chunked")
+        "POST /bench HTTP/1.1\r\nHost: example.test\r\nTransfer-Encoding: chunked\r\n\r\n4\r\nbody\r\n0\r\nX-End: yes\r\n\r\n"
+            .toByteArray()
+    else if (large)
+        "POST /bench HTTP/1.1\r\nHost: example.test\r\nContent-Length: 65536\r\n\r\n".toByteArray()
+    else
+        "GET /bench HTTP/1.1\r\nHost: example.test\r\nAccept: */*\r\nX-Request: benchmark\r\n\r\n"
+            .toByteArray()
+    val body = Array<Byte>(if (large) 65536L else 0L) { 120.toByte() }
+    val buffer = NativeByteBuffer.allocate(65536L)
+    val decoder = Http1Decoder.server()
+    var checksum = 0L
+    try {
+        var request = 0L
+        while (request < count) {
+            var offset = 0L
+            while (offset < wire.size) {
+                buffer.clear()
+                val chunk = if (split < wire.size - offset) split else wire.size - offset
+                buffer.writeBytes(wire, offset, chunk)
+                check(decoder.receive(buffer) == chunk)
+                offset += chunk
+            }
+            if (large) {
+                buffer.clear()
+                buffer.writeBytes(body)
+                check(decoder.receive(buffer) == body.size)
+            }
+            var heads = 0L
+            var ends = 0L
+            while (true) {
+                val event = decoder.nextEvent()
+                if (absent(event)) break
+                when (event!!) {
+                    case Request(val head) -> {
+                        heads += 1L
+                        checksum += head.method.size + head.fields.size
+                    }
+
+                    case Data(val bytes) -> checksum += bytes.size
+                    case Trailers(val fields) -> checksum += fields.size
+
+                    case End(val keepAlive) -> {
+                        check(keepAlive);
+                        ends += 1L
+                    }
+
+                    else -> throw IllegalStateException()
+                }
+            }
+            check(heads == 1L && ends == 1L)
+            request += 1L
+        }
+        decoder.endInput()
+        return checksum
+    } finally {
+        decoder.close();
+        buffer.close()
+    }
+}
+
+private fun transfer(from: Http2Session, to: Http2Session, buffer: NativeByteBuffer): Long {
+    var total = 0L
+    while (true) {
+        buffer.clear()
+        val count = from.takeOutput(buffer)
+        if (count == 0L) return total
+        check(to.receive(buffer) == count)
+        total += count
+    }
+}
+
+private fun drive(client: Http2Session, server: Http2Session, buffer: NativeByteBuffer) {
+    while (true) {
+        val sent = transfer(client, server, buffer)
+        val received = transfer(server, client, buffer)
+        if (sent == 0L && received == 0L) return
+    }
+}
+
+private fun h2(kind: String, count: Long): Long {
+    val bodyBytes = if (kind == "h2-body") 16384L else 0L
+    val width = if (kind == "h2-multiplex") 32L else 1L
+    val bytewise = kind == "h2-bytewise"
+    val client = Http2Session.client()
+    val server = Http2Session.server()
+    val buffer = NativeByteBuffer.allocate(if (bytewise) 1L else 65536L)
+    val body = NativeByteBuffer.allocate(bodyBytes)
+    val payload = Array<Byte>(bodyBytes) { 120.toByte() }
+    val request = HttpRequestHead(
+        HttpVersion.Http2, "GET".toByteArray(),
+        HttpRequestTarget
+            .Http2("https".toByteArray(), "example.test".toByteArray(), "/bench".toByteArray()),
+        [
+            HttpField("accept".toByteArray(), "*/*".toByteArray()),
+            HttpField("x-request".toByteArray(), "benchmark".toByteArray())
+        ]
+    )
+    val response = HttpResponseHead(
+        HttpVersion.Http2, 200U, None,
+        [
+            HttpField("content-type".toByteArray(), "application/octet-stream".toByteArray()),
+            HttpField("x-response".toByteArray(), "benchmark".toByteArray())
+        ]
+    )
+    var checksum = 0L
+    try {
+        drive(client, server, buffer)
+        while (!absent(client.nextEvent())) {}
+        while (!absent(server.nextEvent())) {}
+        var completed = 0L
+        while (completed < count) {
+            val batch = if (width < count - completed) width else count - completed
+            var index = 0L
+            while (index < batch) {
+                val head = if (kind == "h2-unique")
+                    HttpRequestHead(
+                        request.version, request.method,
+                        HttpRequestTarget
+                            .Http2(
+                                "https".toByteArray(), "example.test".toByteArray(),
+                                ("/bench/" + (completed + index).toString()).toByteArray()
+                            ), request.fields
+                    )
+                else
+                    request
+                client.submitRequest(head)
+                index += 1L
+            }
+            drive(client, server, buffer)
+            var requests = 0L
+            while (true) {
+                val event = server.nextEvent()
+                if (absent(event)) break
+                when (event!!) {
+                    case Request(val id, val head) -> {
+                        check(head.method.size == 3L && head.fields.size == 2L)
+                        requests += 1L
+                        server.submitResponse(id, response, bodyBytes == 0L)
+                        if (bodyBytes > 0L) {
+                            body.clear();
+                            body.writeBytes(payload)
+                            check(server.writeBody(id, body) == bodyBytes)
+                            server.finish(id)
+                        }
+                    }
+
+                    case Failure(val error) -> throw error
+                    else -> {}
+                }
+            }
+            check(requests == batch)
+            drive(client, server, buffer)
+            var responses = 0L
+            var ends = 0L
+            var data = 0L
+            while (true) {
+                val event = client.nextEvent()
+                if (absent(event)) break
+                when (event!!) {
+                    case Response(_, val head) -> {
+                        check(head.status == 200U && head.fields.size == 2L)
+                        responses += 1L
+                        checksum += head.status.toLong() + head.fields.size
+                    }
+
+                    case Data(val id, val bytes) -> {
+                        data += bytes.size
+                        checksum += bytes.size
+                        client.consume(id, bytes.size)
+                    }
+
+                    case End(_) -> ends += 1L
+                    case Failure(val error) -> throw error
+                    else -> {}
+                }
+            }
+            check(responses == batch && ends == batch && data == batch * bodyBytes)
+            drive(client, server, buffer)
+            completed += batch
+        }
+        return checksum
+    } finally {
+        body.close();
+        buffer.close();
+        server.close();
+        client.close()
+    }
+}
+
+private fun run(kind: String, count: Long): Long = when (kind) {
+    case "h1-headers" -> h1(kind, count)
+    case "h1-bytewise" -> h1(kind, count)
+    case "h1-body" -> h1(kind, count)
+    case "h1-chunked" -> h1(kind, count)
+    case "h2-headers" -> h2(kind, count)
+    case "h2-bytewise" -> h2(kind, count)
+    case "h2-body" -> h2(kind, count)
+    case "h2-multiplex" -> h2(kind, count)
+    case "h2-unique" -> h2(kind, count)
+    else -> throw IllegalArgumentException(Some("unknown codec benchmark"))
+}
+
+fun main(args: Array<String>) {
+    val kind = args[1L]
+    val count = args[2L].toLong()
+    check(count > 0L)
+    val warm = run(kind, 1000L)
+    @Unsafe {
+        measure(kind, count, warm)
+    }
+}
+
+@Unsafe private fun measure(kind: String, count: Long, warm: Long) {
+    val cpu = cpuNow()
+    val start = MonotonicTimeSource.markNow()
+    val checksum = run(kind, count)
+    val elapsed = start.elapsedNow().inWholeNanoseconds
+    val used = cpuNow() - cpu
+    println(f"${kind} ${count} ${elapsed} ${used} ${checksum} ${warm}")
+}

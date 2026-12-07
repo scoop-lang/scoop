@@ -1,0 +1,180 @@
+package scoop.http
+
+internal enum HttpKnownField {
+    Other, Method, Scheme, Authority, Path, Status, Host, Te, Connection, KeepAlive,
+    ProxyConnection, TransferEncoding, Upgrade, ContentLength
+}
+
+internal val httpMethodName: Array<Byte> = ":method".toByteArray()
+
+internal val httpSchemeName: Array<Byte> = ":scheme".toByteArray()
+
+internal val httpAuthorityName: Array<Byte> = ":authority".toByteArray()
+
+internal val httpPathName: Array<Byte> = ":path".toByteArray()
+
+internal val httpStatusName: Array<Byte> = ":status".toByteArray()
+
+internal val httpHostName: Array<Byte> = "host".toByteArray()
+
+internal val httpTeName: Array<Byte> = "te".toByteArray()
+
+internal val httpConnectionName: Array<Byte> = "connection".toByteArray()
+
+internal val httpKeepAliveName: Array<Byte> = "keep-alive".toByteArray()
+
+internal val httpProxyConnectionName: Array<Byte> = "proxy-connection".toByteArray()
+
+internal val httpTransferEncodingName: Array<Byte> = "transfer-encoding".toByteArray()
+
+internal val httpUpgradeName: Array<Byte> = "upgrade".toByteArray()
+
+internal val httpContentLengthName: Array<Byte> = "content-length".toByteArray()
+
+internal val httpHeadMethod: Array<Byte> = "HEAD".toByteArray()
+
+internal val httpConnectMethod: Array<Byte> = "CONNECT".toByteArray()
+
+internal val httpOptionsMethod: Array<Byte> = "OPTIONS".toByteArray()
+
+internal val httpStarPath: Array<Byte> = "*".toByteArray()
+
+internal val httpChunkedToken: Array<Byte> = "chunked".toByteArray()
+
+internal val httpCloseToken: Array<Byte> = "close".toByteArray()
+
+internal val httpTrailersToken: Array<Byte> = "trailers".toByteArray()
+
+internal val httpEmptyFields: Array<HttpField> = []
+
+internal val http10Version: Array<Byte> = "HTTP/1.0".toByteArray()
+
+internal val http11Version: Array<Byte> = "HTTP/1.1".toByteArray()
+
+@Unsafe internal fun httpPointerEqual(
+    pointer: Ptr<Byte>,
+    start: Long,
+    count: Long,
+    expected: Array<Byte>
+): Boolean {
+    if (count != expected.size) return false
+    var index = 0L
+    while (index < count) {
+        if (pointer.load(start + index) != expected[index]) return false
+        index += 1L
+    }
+    return true
+}
+
+internal fun httpKnownField(name: Array<Byte>, fold: Boolean = false): HttpKnownField {
+    when (name.size) {
+        case 2L -> {
+            if (httpArrayAsciiRange(name, 0L, name.size, httpTeName, fold)) return HttpKnownField.Te
+        }
+
+        case 4L -> {
+            if (httpArrayAsciiRange(name, 0L, name.size, httpHostName, fold))
+                return HttpKnownField.Host
+        }
+
+        case 5L -> {
+            if (httpArrayAsciiRange(name, 0L, name.size, httpPathName, fold))
+                return HttpKnownField.Path
+        }
+
+        case 7L -> {
+            if (httpArrayAsciiRange(name, 0L, name.size, httpMethodName, fold))
+                return HttpKnownField.Method
+            if (httpArrayAsciiRange(name, 0L, name.size, httpSchemeName, fold))
+                return HttpKnownField.Scheme
+            if (httpArrayAsciiRange(name, 0L, name.size, httpStatusName, fold))
+                return HttpKnownField.Status
+            if (httpArrayAsciiRange(name, 0L, name.size, httpUpgradeName, fold))
+                return HttpKnownField.Upgrade
+        }
+
+        case 10L -> {
+            if (httpArrayAsciiRange(name, 0L, name.size, httpConnectionName, fold))
+                return HttpKnownField.Connection
+            if (httpArrayAsciiRange(name, 0L, name.size, httpKeepAliveName, fold))
+                return HttpKnownField.KeepAlive
+            if (httpArrayAsciiRange(name, 0L, name.size, httpAuthorityName, fold))
+                return HttpKnownField.Authority
+        }
+
+        case 14L -> {
+            if (httpArrayAsciiRange(name, 0L, name.size, httpContentLengthName, fold))
+                return HttpKnownField.ContentLength
+        }
+
+        case 16L -> {
+            if (httpArrayAsciiRange(name, 0L, name.size, httpProxyConnectionName, fold))
+                return HttpKnownField.ProxyConnection
+        }
+
+        case 17L -> {
+            if (httpArrayAsciiRange(name, 0L, name.size, httpTransferEncodingName, fold))
+                return HttpKnownField.TransferEncoding
+        }
+
+        else -> {}
+    }
+    return HttpKnownField.Other
+}
+
+internal fun httpArrayAsciiRange(
+    bytes: Array<Byte>,
+    start: Long,
+    end: Long,
+    expected: Array<Byte>,
+    fold: Boolean = true
+): Boolean {
+    if (end - start != expected.size) return false
+    var index = start
+    while (index < end) {
+        val byte = bytes[index].toUByte().toInt()
+        if ((if (fold && byte >= 65 && byte <= 90) byte + 32 else byte) !=
+            expected[index - start].toUByte().toInt()
+        )
+            return false
+        index += 1L
+    }
+    return true
+}
+
+internal fun httpArrayToken(bytes: Array<Byte>): Boolean {
+    if (bytes.size == 0L) return false
+    var index = 0L
+    while (index < bytes.size) {
+        if (!httpTokenByte(bytes[index].toUByte().toInt())) return false
+        index += 1L
+    }
+    return true
+}
+
+internal fun httpArrayHasToken(bytes: Array<Byte>, expected: Array<Byte>): Boolean {
+    var start = 0L
+    while (start < bytes.size) {
+        var end = start
+        while (end < bytes.size && bytes[end] != 44.toByte())
+            end += 1L
+        var first = start;
+        var last = end
+        while (first < last && (bytes[first] == 32.toByte() || bytes[first] == 9.toByte()))
+            first += 1L
+        while (last > first && (bytes[last - 1L] == 32.toByte() || bytes[last - 1L] == 9.toByte()))
+            last -= 1L
+        if (httpArrayAsciiRange(bytes, first, last, expected)) return true
+        start = end + 1L
+    }
+    return false
+}
+
+internal fun httpConnectionField(kind: HttpKnownField): Boolean = when (kind) {
+    case Connection -> true
+    case KeepAlive -> true
+    case ProxyConnection -> true
+    case TransferEncoding -> true
+    case Upgrade -> true
+    else -> false
+}

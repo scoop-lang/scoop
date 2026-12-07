@@ -1,0 +1,95 @@
+package scoop.http
+
+import scoop.collections.ArrayDeque
+
+internal enum Http1ReadPhase {
+    Start, Headers, Length, ChunkSize, ChunkData, ChunkCr, ChunkLf, Trailers, Eof, Done, Switched
+}
+
+internal class Http1ReadState(
+    internal val role: HttpRole,
+    internal val options: Http1ReceiveOptions,
+    internal val limits: Http1Limits
+) : Closeable {
+    internal val events: ArrayDeque<Http1Event> = ArrayDeque<Http1Event>()
+    internal val methods: ArrayDeque<Int> = ArrayDeque<Int>()
+    internal val line: HttpByteStorage = HttpByteStorage()
+    internal val fields: ArrayList<HttpField> = ArrayList<HttpField>()
+    internal var phase: Http1ReadPhase = Http1ReadPhase.Start
+    internal var cr: Boolean = false
+    internal var messageStarted: Boolean = false
+    internal var started: Long = 0L
+    internal var position: Long = 0L
+    internal var headerBytes: Long = 0L
+    internal var lineBytes: Long = 0L
+    internal var linePart: Int = 0
+    internal var fieldValue: Boolean = false
+    internal var fieldColon: Boolean = false
+    internal var foldedLine: Boolean = false
+    internal var remaining: Long = 0L
+    internal var version: HttpVersion = HttpVersion.Http11
+    internal var method: Array<Byte> = []
+    internal var target: Array<Byte> = []
+    internal var reason: Array<Byte> = []
+    internal var status: UInt = 0U
+    internal var keepAlive: Boolean = true
+    internal var switching: Boolean = false
+    internal var ended: Boolean = false
+    internal var failure: HttpException? = None
+
+    internal fun fail(detail: String, code: Int = -5, eof: Boolean = false): Nothing {
+        val error = HttpException(
+            if (eof) "finish HTTP/1 input" else "receive HTTP/1", HttpProtocol.Http1,
+            HttpFailureScope.Connection, 0, "Scoop HTTP/1", code, detail, eof
+        )
+        failure = Some(error)
+        throw error
+    }
+
+    internal fun complete() {
+        events
+            .addLast(
+                Http1Event.Trailers(if (fields.size == 0L) httpEmptyFields else fields.toArray())
+            )
+        fields.clear();
+        headerBytes = 0L
+        events.addLast(Http1Event.End(keepAlive))
+        if (role == HttpRole.Client && (status >= 200U || status == 101U)) methods.removeFirst()
+        messageStarted = false
+        phase = if (switching)
+            Http1ReadPhase.Switched
+        else if (keepAlive) Http1ReadPhase.Start else Http1ReadPhase.Done
+        if (switching) events.addLast(Http1Event.Switch)
+    }
+
+    internal fun finishInput() {
+        when (failure) {
+            case Some(val error) -> throw error;
+            case None -> {}
+        }
+        if (ended || phase == Http1ReadPhase.Switched) return
+        if (cr && options.optionalLfAfterCr) {
+            cr = false;
+            finishLine()
+        }
+        if (phase == Http1ReadPhase.Eof)
+            complete()
+        else if ((phase != Http1ReadPhase.Start && phase != Http1ReadPhase.Done) ||
+            line.size !=
+            0L ||
+            cr
+        )
+            fail("HTTP/1 input ended within a message", -6, true)
+        ended = true
+    }
+
+    public override fun close() {
+        events.clear();
+        methods.clear();
+        fields.clear();
+        line.close()
+        method = [];
+        target = [];
+        reason = []
+    }
+}

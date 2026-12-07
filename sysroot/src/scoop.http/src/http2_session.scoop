@@ -2,43 +2,32 @@ package scoop.http
 
 import scoop.platform.memory.NativeByteBuffer
 
-/**
- * An owned in-memory HTTP/2 session. Serialize calls, drain events and output, and acknowledge
- * received DATA only after consumption. It owns no network transport.
- */
+/** An owned, serially driven HTTP/2 protocol engine implemented in Scoop. */
 public class Http2Session private constructor(
-    private var handle: ULong,
-    /**
-     * The fixed client/server role of this codec.
-     */
+    private var state: Http2State?,
     public val role: HttpRole
 ) : Closeable {
-    /**
-     * Factories for explicitly owned client/server codec instances.
-     */
     public companion object {
-        /**
-         * Creates a client codec with the selected receive options and local limits.
-         */
         public fun client(
             options: Http2ReceiveOptions = Http2ReceiveOptions(),
             limits: Http2Limits = Http2Limits(),
             settings: Http2Settings = Http2Settings()
         ): Http2Session = create(HttpRole.Client, options, limits, settings)
-
-        /**
-         * Creates a server codec with the selected receive options and local limits.
-         */
         public fun server(
             options: Http2ReceiveOptions = Http2ReceiveOptions(),
             limits: Http2Limits = Http2Limits(),
             settings: Http2Settings = Http2Settings()
         ): Http2Session = create(HttpRole.Server, options, limits, settings)
-
-        /**
-         * Creates a client session after an accepted h2c upgrade, using exactly the SETTINGS sent
-         * in the request. Stream 1 represents that completed HTTP/1 request.
-         */
+        private fun create(
+            role: HttpRole,
+            options: Http2ReceiveOptions,
+            limits: Http2Limits,
+            settings: Http2Settings
+        ): Http2Session {
+            requireHttp2Limits(limits);
+            requireHttp2Settings(settings)
+            return Http2Session(Some(Http2State(role, options, limits, settings)), role)
+        }
         public fun upgradedClient(
             requestMethod: List<Byte>,
             settings: Http2Settings = Http2Settings(),
@@ -52,11 +41,6 @@ public class Http2Session private constructor(
             limits,
             settings
         )
-
-        /**
-         * Creates a server session after the complete HTTP/1 upgrade request body, applying the
-         * decoded peer SETTINGS payload.
-         */
         public fun upgradedServer(
             requestMethod: List<Byte>,
             settingsPayload: List<Byte>,
@@ -71,7 +55,6 @@ public class Http2Session private constructor(
             limits,
             settings
         )
-
         private fun upgrade(
             role: HttpRole,
             requestMethod: List<Byte>,
@@ -80,384 +63,308 @@ public class Http2Session private constructor(
             limits: Http2Limits,
             settings: Http2Settings
         ): Http2Session {
-            val method = requestMethod.toArray()
+            val method = httpSnapshot(requestMethod)
             requireHttp1Method(method)
-            if (httpBytesEqual(method, "CONNECT".toByteArray()))
+            if (httpArrayEqual(method, httpConnectMethod))
                 throw IllegalArgumentException(Some("h2c upgrade cannot use CONNECT"))
-            val session = create(role, options, limits, settings, true)
+            val session = create(role, options, limits, settings)
             try {
-                session.applyUpgrade(payload, httpBytesEqual(method, "HEAD".toByteArray()));
+                val owned = session.active()
+                if (payload.size % 6L != 0L)
+                    owned.operation("invalid HTTP/2 upgrade SETTINGS payload")
+                if (role == HttpRole.Server)
+                    owned.applySettings(payload, false)
+                else
+                    owned.applyLocalSettings()
+                val stream = owned.newStream(1)
+                stream.opened = true;
+                stream.headRequest = httpArrayEqual(method, httpHeadMethod)
+                if (role == HttpRole.Client) {
+                    stream.sendDone = true;
+                    stream.sentFinal = true;
+                    owned.nextStreamId = 3;
+                    owned.localActive = 1L
+                } else {
+                    stream.receiveDone = true;
+                    stream.receivedFinal = true;
+                    stream.receivedTrailers = true
+                    owned.lastPeerStream = 1;
+                    owned.lastProcessedStream = 1;
+                    owned.peerActive = 1L
+                }
                 return session
             } catch (error: Throwable) {
                 session.close();
                 throw error
             }
         }
-
-        private fun create(
-            role: HttpRole,
-            options: Http2ReceiveOptions,
-            limits: Http2Limits,
-            settings: Http2Settings,
-            upgrading: Boolean = false
-        ): Http2Session {
-            val config = http2Config(options, limits)
-            val values = http2Settings(settings)
-            @Unsafe {
-                val native = http2New(
-                    if (role == HttpRole.Server) 1 else 0,
-                    config,
-                    values,
-                    if (upgrading) 1 else 0
-                )
-                if (native == 0UL)
-                    throw http2Failure(
-                        "create HTTP/2 session",
-                        -901,
-                        "cannot allocate HTTP/2 session"
-                    )
-                return Http2Session(native, role)
-            }
-        }
     }
-
-    /**
-     * Whether its state has been released.
-     */
-    public val isClosed: Boolean get() = handle == 0UL
-    /**
-     * Whether the session currently expects further peer input.
-     */
-    public val wantsRead: Boolean
-        get() {
-            @Unsafe {
-                return http2Wants(nativeHandle(), 0) != 0
-            }
+    private fun active(): Http2State = state ?:
+        throw IllegalStateException(Some("HTTP/2 session is closed"))
+    public val isClosed: Boolean
+        get() = when (state) {
+            case None -> true;
+            case Some(_) -> false
         }
-    /**
-     * Whether the backend currently has output work to drive.
-     */
-    public val wantsWrite: Boolean
-        get() {
-            @Unsafe {
-                return http2Wants(nativeHandle(), 1) != 0
-            }
-        }
-    /**
-     * The currently buffered output byte count.
-     */
+    public val wantsRead: Boolean get() = active().wantsRead
+    public val wantsWrite: Boolean get() = active().wantsWrite
     public val bufferedOutputBytes: Long
         get() {
-            @Unsafe {
-                return http2Buffered(nativeHandle())
-            }
+            val owned = active();
+            return owned.output.size - owned.outputOffset
         }
-
-    /**
-     * Tests whether the specified positive stream ID still has queued output.
-     *
-     * @throws IllegalArgumentException If HTTP/2 stream ID is invalid.
-     */
     public fun hasPendingOutput(streamId: Int): Boolean {
         if (streamId <= 0) throw IllegalArgumentException(Some("invalid HTTP/2 stream ID"))
-        @Unsafe {
-            return http2Pending(nativeHandle(), streamId) != 0
-        }
+        return active().pending(streamId)
     }
 
-    private fun nativeHandle(): ULong {
-        if (handle == 0UL) throw IllegalStateException(Some("HTTP/2 session is closed"))
-        return handle
-    }
-
-    @Unsafe private fun check(
-        code: Int,
-        operation: String,
-        id: Int = 0,
-        scope: HttpFailureScope = HttpFailureScope.Operation
-    ) {
-        if (code < 0)
-            throw http2Failure(
-                operation,
-                code,
-                String.fromCString(http2Error(nativeHandle())),
-                id,
-                scope
-            )
-    }
-
-    private fun applyUpgrade(payload: Array<Byte>, head: Boolean) {
-        @Unsafe {
-            val code = payload
-                .withDataPointer { pointer, size ->
-                    @Unsafe {
-                        return@withDataPointer http2Upgrade(
-                            nativeHandle(),
-                            pointer,
-                            size,
-                            if (head) 1 else 0
-                        )
-                    }
-                }
-            check(code, "upgrade HTTP/2 session")
-        }
-    }
-
-    /**
-     * Consumes up to count readable input bytes, advancing the buffer by the returned count. Drain
-     * queued events after feeding input.
-     */
+    /** Consumes a readable prefix; each event owns its completed message or body bytes. */
     public fun receive(buffer: NativeByteBuffer, count: Long = buffer.readableBytes): Long =
-        receiveBytes(nativeHandle(), buffer, count, false)
-
-    /**
-     * Consumes input and returns total and per-stream input progress for this call.
-     */
+        receiveBytes(buffer, count, None)
     public fun receiveWithProgress(
         buffer: NativeByteBuffer,
         count: Long = buffer.readableBytes
     ): Http2ReceiveResult {
-        val owned = nativeHandle()
-        val received = receiveBytes(owned, buffer, count, true)
-        if (received == 0L) return Http2ReceiveResult(0L, ArrayList<Http2InputProgress>().toArray())
-        @Unsafe {
-            return Http2ReceiveResult(received, http2ReadInputProgress(owned))
-        }
+        val progress = ArrayList<Http2InputProgress>()
+        val count = receiveBytes(buffer, count, Some(progress))
+        return Http2ReceiveResult(count, progress.toArray())
     }
-
     private fun receiveBytes(
-        owned: ULong,
         buffer: NativeByteBuffer,
         count: Long,
-        capture: Boolean
+        progress: ArrayList<Http2InputProgress>?
     ): Long {
+        val owned = active()
         if (count < 0L || count > buffer.readableBytes)
             throw IllegalArgumentException(Some("invalid HTTP/2 input count"))
         if (count == 0L) return 0L
         @Unsafe {
-            val step = buffer
-                .withReadableBytes { pointer, _ ->
-                    @Unsafe {
-                        return@withReadableBytes http2Receive(
-                            owned,
-                            pointer!!,
-                            count,
-                            if (capture) 1 else 0
-                        )
+            try {
+                val received = buffer
+                    .withReadableBytes { pointer, _ ->
+                        @Unsafe {
+                            return@withReadableBytes owned.receiveBytes(pointer!!, count, progress)
+                        }
                     }
-                }
-            buffer.skip(step.count)
-            check(step.code, "receive HTTP/2", 0, HttpFailureScope.Connection)
-            return step.count
+                buffer.skip(received);
+                return received
+            } catch (error: Throwable) {
+                buffer.skip(owned.position);
+                throw error
+            }
         }
     }
 
-    /**
-     * Copies up to count outgoing bytes into the writable buffer and advances its writer position.
-     */
+    /** Copies one frame-category prefix; serialized tails remain stable across reset and short writes. */
     public fun takeOutput(buffer: NativeByteBuffer, count: Long = buffer.writableBytes): Long =
         takeOutputChunk(buffer, count).count
-
-    /**
-     * Copies an output chunk and returns its byte count, stream ID, and category.
-     *
-     * @throws IllegalArgumentException If HTTP/2 output capacity is invalid.
-     * @throws IllegalStateException If native HTTP/2 output kind is invalid.
-     */
     public fun takeOutputChunk(
         buffer: NativeByteBuffer,
         count: Long = buffer.writableBytes
     ): Http2OutputChunk {
-        val owned = nativeHandle()
+        val owned = active()
         if (count < 0L || count > buffer.writableBytes)
             throw IllegalArgumentException(Some("invalid HTTP/2 output capacity"))
         if (count == 0L) return Http2OutputChunk(0L, 0, Http2OutputKind.Control)
+        when (owned.failure) {
+            case Some(val error) -> throw error;
+            case None -> {}
+        }
+        if (owned.outputOffset == owned.output.size && !owned.produceOutput())
+            return Http2OutputChunk(0L, 0, Http2OutputKind.Control)
+        val size = httpMinimum(count, owned.output.size - owned.outputOffset)
         @Unsafe {
-            val borrow = buffer.borrowWritable(count)
-            val step = try {
-                http2Output(owned, borrow.pointer()!!, count)
-            } catch (error: Throwable) {
-                borrow.complete(0L);
-                throw error
-            }
-            borrow.complete(step.count)
-            check(step.code, "produce HTTP/2 output", 0, HttpFailureScope.Connection)
-            val kind = when (step.kind) {
-                case 0 -> Http2OutputKind.Control
-                case 1 -> Http2OutputKind.Headers
-                case 2 -> Http2OutputKind.Data
-                else -> throw IllegalStateException(Some("invalid native HTTP/2 output kind"))
-            }
-            return Http2OutputChunk(step.count, step.streamId, kind)
+            buffer
+                .withWritableBytes { pointer, _ ->
+                    @Unsafe {
+                        httpMemoryMove(pointer!!, owned.output.memory!! + owned.outputOffset, size)
+                        return@withWritableBytes size
+                    }
+                }
         }
+        owned.outputOffset += size
+        return Http2OutputChunk(size, owned.outputStream, owned.outputKind)
     }
 
-    /**
-     * Queues a request and returns its new stream ID. Set endStream=false before writing a body or
-     * trailers.
-     */
     public fun submitRequest(head: HttpRequestHead, endStream: Boolean = true): Int {
-        val owned = nativeHandle()
-        val fields = http2RequestFields(head)
-        try {
-            @Unsafe {
-                val id = http2Request(owned, fields.handle, if (endStream) 1 else 0, fields.length)
-                check(id, "submit HTTP/2 request")
-                return id
-            }
-        } finally {
-            fields.close()
-        }
+        val owned = active();
+        owned.checkOpen()
+        if (role != HttpRole.Client || owned.localGoAway || owned.remoteGoAway)
+            owned.operation("cannot submit an HTTP/2 request here", 0, -519)
+        val prepared = http2RequestFields(head)
+        if (endStream && prepared.length > 0L)
+            owned.operation("Content-Length disagrees with empty HTTP/2 request")
+        if (owned.nextStreamId <= 0) owned.operation("HTTP/2 stream IDs exhausted", 0, -509)
+        val id = owned.nextStreamId
+        owned.nextStreamId = if (id > 2147483645) -1 else id + 2
+        val stream = owned.newStream(id)
+        stream.headRequest = httpArrayEqual(head.method, httpHeadMethod)
+        stream.connectRequest = httpArrayEqual(head.method, httpConnectMethod)
+        stream.sendOpen = !endStream;
+        stream.sentFinal = true;
+        stream.sendRemaining = prepared.length
+        stream.queueHead(Http2PendingHead(prepared.fields, endStream))
+        owned.waiting.addLast(stream)
+        return id
     }
 
-    /**
-     * Queues response headers for a stream; set endStream=false when body or trailers follow.
-     */
     public fun submitResponse(streamId: Int, head: HttpResponseHead, endStream: Boolean = true) {
-        val owned = nativeHandle()
-        val fields = http2ResponseFields(head)
-        try {
-            @Unsafe {
-                check(
-                    http2Response(
-                        owned, streamId, fields.handle, head.status.toInt(),
-                        if (endStream) 1 else 0, fields.length
-                    ),
-                    "submit HTTP/2 response",
-                    streamId
-                )
-            }
-        } finally {
-            fields.close()
+        val owned = active();
+        owned.checkOpen()
+        val prepared = http2ResponseFields(head)
+        val stream = owned.streams[streamId] ?:
+            owned.operation("unknown HTTP/2 stream", streamId, -519)
+        if (role != HttpRole.Server || stream.closed || stream.sentFinal)
+            owned.operation("cannot submit an HTTP/2 response here", streamId, -519)
+        val informational = head.status < 200U
+        val metadata = stream.headRequest || head.status == 304U
+        val noBody = metadata || head.status == 204U
+        if ((informational && (endStream || prepared.length >= 0L)) ||
+            (noBody && !endStream) ||
+            (head.status == 204U && prepared.length >= 0L) ||
+            (
+                stream.connectRequest &&
+                    head.status >=
+                    200U &&
+                    head.status <
+                    300U &&
+                    prepared.length >=
+                    0L
+            ) ||
+            (endStream && prepared.length > 0L && !metadata)
+        )
+            owned.operation("invalid HTTP/2 response body framing", streamId)
+        stream.queueHead(Http2PendingHead(prepared.fields, endStream))
+        if (!informational) {
+            stream.sentFinal = true;
+            stream.sendOpen = !endStream;
+            stream.sendRemaining = if (metadata) -1L else prepared.length
         }
+        owned.enqueue(stream)
     }
 
-    /**
-     * Queues body bytes and advances by the accepted count. Short writes or zero require draining
-     * output and/or receiving window updates.
-     *
-     * @throws IllegalArgumentException If HTTP/2 body count is invalid.
-     */
+    /** Accepts only the available per-stream pending-body capacity, independently of flow credit. */
     public fun writeBody(
         streamId: Int,
         buffer: NativeByteBuffer,
         count: Long = buffer.readableBytes
     ): Long {
-        val owned = nativeHandle()
+        val owned = active();
+        owned.checkOpen()
         if (count < 0L || count > buffer.readableBytes)
             throw IllegalArgumentException(Some("invalid HTTP/2 body count"))
+        val stream = owned.streams[streamId] ?:
+            owned.operation("unknown HTTP/2 stream", streamId, -519)
+        if (stream.closed || !stream.sendOpen || stream.sendEof)
+            owned.operation("HTTP/2 stream body is not open", streamId, -519)
+        val size = httpMinimum(count, owned.limits.maxPendingBodyBytes - stream.pendingBody)
+        if (stream.sendRemaining >= 0L && size > stream.sendRemaining)
+            owned.operation("HTTP/2 body exceeds Content-Length", streamId)
+        if (size == 0L) return 0L
+        val body = stream.body
+        if (stream.bodyOffset != 0L) {
+            body.compact(stream.bodyOffset);
+            stream.bodyOffset = 0L
+        }
         @Unsafe {
-            val step = buffer
+            buffer
                 .withReadableBytes { pointer, _ ->
                     @Unsafe {
-                        return@withReadableBytes http2Write(owned, streamId, pointer, count)
+                        body.append(pointer!!, size)
                     }
                 }
-            buffer.skip(step.count)
-            check(step.code, "write HTTP/2 body", streamId)
-            return step.count
         }
+        buffer.skip(size)
+        if (stream.sendRemaining >= 0L) stream.sendRemaining -= size
+        owned.enqueue(stream)
+        return size
     }
 
-    /**
-     * Ends this stream's outgoing body, optionally with trailers; queued bytes still need to be
-     * drained.
-     */
-    public fun finish(streamId: Int, trailers: List<HttpField> = ArrayList<HttpField>()) {
-        val owned = nativeHandle()
-        val fields = Http2Fields()
-        try {
-            fields.addRegular(trailers, true)
-            @Unsafe {
-                check(http2Finish(owned, streamId, fields.handle), "finish HTTP/2 body", streamId)
-            }
-        } finally {
-            fields.close()
-        }
+    public fun finish(streamId: Int, trailers: List<HttpField> = []) {
+        val owned = active();
+        owned.checkOpen()
+        val stream = owned.streams[streamId] ?:
+            owned.operation("unknown HTTP/2 stream", streamId, -519)
+        if (stream.closed || !stream.sendOpen || stream.sendEof)
+            owned.operation("HTTP/2 stream body is not open", streamId, -519)
+        if (stream.sendRemaining > 0L)
+            owned.operation("HTTP/2 body is shorter than Content-Length", streamId)
+        stream.trailers = http2TrailerFields(trailers);
+        stream.sendEof = true
+        owned.enqueue(stream)
     }
 
-    /**
-     * Acknowledges DATA bytes actually read or discarded by the application so flow-control credit
-     * can be returned.
-     */
     public fun consume(streamId: Int, count: Long) {
-        @Unsafe {
-            check(http2Consume(nativeHandle(), streamId, count), "consume HTTP/2 body", streamId)
-        }
+        val owned = active()
+        val stream = owned.streams[streamId] ?:
+            owned.operation("invalid HTTP/2 consumption stream", streamId)
+        owned.consume(stream, count)
     }
-
-    /**
-     * Queues RST_STREAM and abandons the stream's unconsumed body; the default code is CANCEL.
-     *
-     * @throws IllegalArgumentException If HTTP/2 stream ID is invalid.
-     */
     public fun reset(streamId: Int, code: UInt = 8U) {
         if (streamId <= 0) throw IllegalArgumentException(Some("invalid HTTP/2 stream ID"))
-        @Unsafe {
-            check(http2Reset(nativeHandle(), streamId, code), "reset HTTP/2 stream", streamId)
+        val owned = active()
+        when (owned.streams[streamId]) {
+            case None -> {}
+
+            case Some(val stream) -> {
+                owned.reclaimConnection(stream.unconsumed);
+                stream.unconsumed = 0L
+                if (!stream.closed)
+                    owned.streamError(stream, code)
+                else
+                    owned.streams.remove(streamId)
+                var index = 0L;
+                val size = owned.events.size
+                while (index < size) {
+                    val event = owned.events.removeFirst()
+                    val discard = when (event) {
+                        case Data(val id, _) -> id == streamId;
+                        else -> false
+                    }
+                    if (!discard) owned.events.addLast(event)
+                    index += 1L
+                }
+            }
         }
     }
-
-    /**
-     * Queues GOAWAY with optional debug bytes and last accepted stream ID; output still needs to
-     * be drained.
-     *
-     * @throws IllegalArgumentException If last HTTP/2 stream ID is invalid.
-     */
     public fun goAway(
         code: UInt = 0U,
         debugData: List<Byte> = ArrayList<Byte>(),
         lastStreamId: Int? = None
     ) {
-        val owned = nativeHandle()
-        val last = lastStreamId ?: -1
-        if (lastStreamId != None && last < 0)
-            throw IllegalArgumentException(Some("invalid last HTTP/2 stream ID"))
-        @Unsafe {
-            val result = debugData
-                .toArray()
-                .withDataPointer { pointer, size ->
-                    @Unsafe {
-                        return@withDataPointer http2Goaway(owned, last, code, pointer, size)
-                    }
-                }
-            check(result, "submit HTTP/2 GOAWAY")
-        }
+        val owned = active()
+        val last = lastStreamId ?: owned.lastProcessedStream
+        if (last < 0) throw IllegalArgumentException(Some("invalid last HTTP/2 stream ID"))
+        owned.queueGoAway(code, httpSnapshot(debugData), last)
     }
-
-    /**
-     * Reports transport EOF and validates whether the protocol input ended cleanly.
-     */
     public fun endInput() {
-        @Unsafe {
-            check(http2End(nativeHandle()), "finish HTTP/2 input", 0, HttpFailureScope.Connection)
+        val owned = active()
+        when (owned.failure) {
+            case Some(val error) -> throw error;
+            case None -> {}
+        }
+        if (owned.inputEnded) return
+        val needed = owned.wantsRead
+        owned.inputEnded = true
+        if (needed) {
+            val error = http2Failure(
+                "finish HTTP/2 input",
+                -507,
+                "HTTP/2 input ended before the session completed",
+                0,
+                HttpFailureScope.Connection
+            )
+            owned.failure = Some(error);
+            throw error
         }
     }
-
-    /**
-     * Removes the next queued event, or returns None when none is ready.
-     */
-    public fun nextEvent(): Http2Event? {
-        @Unsafe {
-            val event = http2Next(nativeHandle())
-            if (event == 0UL) return None
-            try {
-                return Some(http2ReadEvent(event))
-            } finally {
-                httpEventFree(event)
-            }
-        }
-    }
-
-    /**
-     * Releases codec state without sending, finishing, or closing a transport.
-     */
+    public fun nextEvent(): Http2Event? = active().events.removeFirstOrNone()
     public override fun close() {
-        val owned = handle
-        handle = 0UL
-        if (owned != 0UL)
-            @Unsafe {
-                http2Free(owned)
-            }
+        val owned = state;
+        state = None
+        when (owned) {
+            case Some(val value) -> value.close();
+            case None -> {}
+        }
     }
 }

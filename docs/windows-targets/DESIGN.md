@@ -244,7 +244,7 @@ stdout／stderr 继续遵守既有字节输出合同：Windows startup 将有效
 | 路径与错误合同 | 原生路径可无损保存 UTF-16；明确盘符／UNC／根路径、权限差异，新增真实 Windows 错误域；先修订平台规范 |
 | `scoop.asyncio` | 为现有 `PlatformEventLoop` 增加 IOCP／overlapped I/O 后端，非 overlapped 操作用已有 NativeWork 边界；保留真实完成前不得释放借用的规则 |
 | GUI 接入 | 复用窗口设计已定义的 WindowsEvent 唤醒合同；I/O 服务与消息循环独立，不在本任务顺带实现窗口库 |
-| OpenSSL、PCRE2、nghttp2、压缩、URL 等 | 用上游 Windows 配置按完整 target 构建静态库，普通应用消费预编译资源 |
+| OpenSSL、PCRE2、压缩、URL 等 | 用上游 Windows 配置按完整 target 构建静态库，普通应用消费预编译资源 |
 
 当前 asyncio 已使用 Darwin libdispatch、Linux io_uring／liburing，libuv 已移除；Windows 设计不重新引入另一套 libuv 公共 EventLoop。IOCP completion、取消成功和实际缓冲区退休是不同事实；late completion、close、host 注销和移动 GC 按[已有后端设计](../asyncio-backends/DESIGN.md)共用规则。Windows event 与宿主等待／消息循环的接缝见[后端设计第 13 节](../asyncio-backends/DESIGN.md#13-windowsiocp-后端)。
 

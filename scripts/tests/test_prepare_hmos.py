@@ -74,11 +74,10 @@ class HmosSdkTests(unittest.TestCase):
                 "uriparser",
                 "openssl",
                 "text_backend",
-                "nghttp2",
                 "zstd",
                 "zlib-ng",
                 "brotli",
-                "llhttp",
+                "http-tables",
                 "publicsuffix",
             ):
                 source = root / "sysroot/vendor" / name

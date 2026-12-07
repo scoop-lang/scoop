@@ -101,7 +101,7 @@ Darwin 继续处理相对 rpath、dylib install name 和必要签名；Linux 继
 
 ## 5. 目标库包与必要头文件
 
-base／GUI 包按现有 Cone 划分和具体 native 库清单复制链接产物，停止复制目标下的 OpenSSL、nghttp2、文本、URL、压缩、PCRE2、Skia、GTK 和 tray 开发头文件。
+base／GUI 包按现有 Cone 划分和具体 native 库清单复制链接产物，停止复制目标下的 OpenSSL、文本、URL、压缩、PCRE2、Skia、GTK 和 tray 开发头文件。
 
 “只保留链接产物”有以下必要组成，不使用仅允许三种扩展名的统一过滤器：
 

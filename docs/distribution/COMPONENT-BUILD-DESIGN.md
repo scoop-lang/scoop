@@ -17,7 +17,7 @@ VSIX 每次发行构建一次，供所有宿主安装。每个 target 可以独�
 | --- | --- | --- |
 | `host <host>` | 宿主工具链、固定 LLVM 源码和补丁或已有 LLVM／LLDB prefix、Scoop 的 Rust workspace 和外部命令 | 可运行的 `scoop`、`scoopc`、`scoop-link`、`scoop-lsp`、`scoop-pm`、生成器和外部子命令，以及 LLVM／LLDB／Python 的发行文件，装入 `bin-<host>`。供构建用的 LLVM SDK 和内部 `scoop-runtime-builder` 留在工作目录 |
 | `tools` | 扩展、Tree-sitter 语法、npm lockfile、编程 skill | 每个 release 生成一份带 WASM 的 VSIX，和 skill 一起装入全局 `tools`。扩展从用户所选宿主调用相应的 LSP 和调试器 |
-| `vendor-base <target>` | 此目标用到的上游源码、补丁、目标 C／Rust 工具链及适用的 SDK | 准备 OpenSSL、nghttp2、文本、URL、PCRE2、压缩及适用的 unwind 等目标头文件和机器库，供 base 编译与组装。相同的源码选择也用于制作可选 vendor 源码包 |
+| `vendor-base <target>` | 此目标用到的上游源码、补丁、目标 C／Rust 工具链及适用的 SDK | 准备 OpenSSL、文本、URL、PCRE2、压缩及适用的 unwind 等目标头文件和机器库，供 base 编译与组装。相同的源码选择也用于制作可选 vendor 源码包 |
 | `base <target>` | 已构建的宿主 Scoop 命令与 runtime builder、目标基础原生依赖、基础 Cone 和 runtime 源码 | 基础 Cone 的 release `.slib`、四种 runtime 归档及各自的 `index.cbor`。将它们和应用链接所需的基础原生库装入 `lib-base-<target>` |
 | `vendor-gui <target>` | 此目标的 Skia 源码与补丁、目标图形后端及 SDK | 产出目标 Skia 库和开发头。Linux GNU 同时准备来自系统开发包的 GTK、libadwaita、tray 等链接输入。该组上游源码可单独打包 |
 | `gui <target>` | 宿主 Scoop 命令、已构建的同目标 base、UI 原生依赖和 UI Cone 源码 | 编译 GUI Cone，和目标所需的 Skia、桌面链接库一起装入 `lib-gui-<target>`。runtime 由同目标 base 提供 |
@@ -38,13 +38,13 @@ VSIX 每次发行构建一次，供所有宿主安装。每个 target 可以独�
 
 | 源码归档 | 内容 | 哪些选择引用它 |
 | --- | --- | --- |
-| `vendor-base-common` | OpenSSL、nghttp2、llhttp、publicsuffix、PCRE2、uriparser、压缩后端、Rust 文本依赖、Ryu 及 num-bigint 的移植归属说明 | 各目标的基础库 |
+| `vendor-base-common` | OpenSSL、HTTP 标准表许可、publicsuffix、PCRE2、uriparser、压缩后端、Rust 文本依赖、Ryu 及 num-bigint 的移植归属说明 | 各目标的基础库 |
 | `vendor-backtrace`、`vendor-uring`、`vendor-gdtoa` | 分别保存 libbacktrace、liburing、Windows 十进制解析源码 | 使用 libbacktrace 的 runtime、使用 liburing 的 Linux asyncio、三个 Windows 目标分别选取 |
 | `vendor-llvm` | 固定 LLVM 原归档和 Scoop 维护的 LLVM、LLDB、unwind 补丁 | 宿主工具源码，以及从该源码编译 unwind／compiler-rt 的基础库目标 |
 | `vendor-gui-common` | Skia 及各 GUI 目标共用的上游归档、配套说明和构建补丁 | 提供 GUI 的目标，包括两个 iOS 目标 |
 | `vendor-gui-windows`、`vendor-gui-hmos` | Windows Skia 配方额外使用的 D3D12MemoryAllocator、SPIRV-Cross、zlib，以及鸿蒙配方额外使用的 FreeType，分别随附许可 | Windows GUI 或鸿蒙 GUI |
 
-基础和 UI 配方各自提供实际使用的输入列表，源码组装从该列表选文件。Skia 的公共大归档有唯一归属，平台额外归档按需追加。GTK 和 tray 的开发文件取自系统，留在 Linux GNU 的原生依赖准备步骤。直接编入 Cone 或 runtime 的 llhttp、liburing、Ryu 等源码沿用原有编译方式。第三方许可随实际分发的二进制组件收集。[Skia 配方](../../scripts/build_skia.py) · [Windows 图形输入](../../scripts/build_skia_windows.py) · [鸿蒙图形输入](../../scripts/build_skia_hmos.py) · [runtime 源码选择](../../compiler/toolchain/src/runtime/sources.rs)
+基础和 UI 配方各自提供实际使用的输入列表，源码组装从该列表选文件。Skia 的公共大归档有唯一归属，平台额外归档按需追加。GTK 和 tray 的开发文件取自系统，留在 Linux GNU 的原生依赖准备步骤。直接编入 Cone 或 runtime 的 liburing、Ryu 等源码沿用原有编译方式。第三方许可随实际分发的二进制组件收集。[Skia 配方](../../scripts/build_skia.py) · [Windows 图形输入](../../scripts/build_skia_windows.py) · [鸿蒙图形输入](../../scripts/build_skia_hmos.py) · [runtime 源码选择](../../compiler/toolchain/src/runtime/sources.rs)
 
 全局 `sources` 继续交付 Scoop 自己的 `src/`、Cone 清单、native 胶水、示例和公开 FFI 头。制作这份归档时从 `runtime/include` 直接取三份公开头，因而可以在全新 checkout 上独立打包。各组件在安装根下保留现有路径，LSP 源码导航和 post-install 文档生成继续使用相邻的 `src/`。[源码组件设计](PACKAGING-DESIGN.md) · [公开头的现有来源](../../scripts/prepare_sysroot.py)
 

@@ -13,8 +13,7 @@ from target_catalog import TARGETS
 
 COMMON_BASE = (
     "brotli",
-    "llhttp",
-    "nghttp2",
+    "http-tables",
     "num-bigint",
     "openssl",
     "pcre2",

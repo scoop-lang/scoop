@@ -59,7 +59,7 @@ platform / concurrent、asyncio 后端、cli / json / math / regex 和 log / log
 | `scoop.compression` | platform、**asyncio**；zstd / zlib-ng / Brotli | 已构建独立 OHOS 依赖，同步与异步接口在同一 Cone 验收 | 已实现；运行范围见基础库接入记录 |
 | `scoop.tls` | crypto、platform、OpenSSL libssl / net_ssl | 已接通内存引擎、显式 Store 和 API 26 System；系统信任支持 DNS，IP 显式选择 Store | 已实现；系统版本范围见 TLS 验证 |
 | `scoop.tls.asyncio` | tls、asyncio | TLS 传输、取消、关闭和系统验证 worker 流程已验证 | 已实现 |
-| `scoop.http` | platform、IDNA、URL、charset、crypto；nghttp2 / zlib-ng / vendored llhttp | 已接通协议核心与内容处理，测试消费 compression | 已实现 |
+| `scoop.http` | platform、IDNA、URL、charset、crypto；普通 Scoop 协议／HPACK、zlib-ng／public suffix | 已接通协议核心与内容处理，测试消费 compression | 已实现 |
 | `scoop.http.asyncio` | http、asyncio、concurrent、compression | 已验证流、背压、取消及协议与连接的 consumer 组合 | 已实现 |
 | `scoop.http.client`、`scoop.http.server` | 上述 HTTP / TLS / 压缩链及 JSON 等 | 普通 HAP 已验证 consumer、监听、HTTP/1、HTTP/2、TLS、文件与流组合 | 已实现；覆盖范围见 TLS 验证 |
 | `scoop.terminal`、`scoop.readline` | platform；readline 还依赖 charset | 已提供 ANSI、输入解析、显式流、宿主驱动编辑、历史与补全；控制终端由桌面提供 | 已实现；63 / 36 项 Cone 测试及 HAP 公开接口通过 |
@@ -73,7 +73,7 @@ platform / concurrent、asyncio 后端、cli / json / math / regex 和 log / log
 
 ### 3.1 共享入口
 
-PCRE2、uriparser、OpenSSL、Rust 文本后端、nghttp2 和 compression 已提供独立的 HMOS recipe，区分目标 OHOS 和实际构建宿主。[脚本目标目录](../../scripts/target_catalog.py)通过 `HMOS_NATIVE_TARGETS` 显式接入已完成的 recipes；`NATIVE_TARGETS` 的桌面 / UI 集合保持独立，不能只扩大目标清单就声称所有依赖可用。
+PCRE2、uriparser、OpenSSL、Rust 文本后端和 compression 已提供独立的 HMOS recipe，区分目标 OHOS 和实际构建宿主。[脚本目标目录](../../scripts/target_catalog.py)通过 `HMOS_NATIVE_TARGETS` 显式接入已完成的 recipes；`NATIVE_TARGETS` 的桌面 / UI 集合保持独立，不能只扩大目标清单就声称所有依赖可用。
 
 - [x] 非 UI 依赖构建脚本已区分实际宿主与目标。不要把 target 的 OS 当成 `platform.system()`，也不要把 `Hmos` 伪装成 `LinuxMusl`；需要补的是现有脚本的实际复用，不是新建通用交叉编译框架。
 - [x] 复用各宿主 LLVM 22.1.8 的 Clang / LLD / llvm-ar / llvm-ranlib；显式传 OHOS compiler target、native sysroot、目标头库、PIC 和原生 TLS。CMake / OpenSSL recipes 已采用此配置，Rust 使用独立 OHOS target / PIC；配置测试不能执行 ARM64 目标程序或误用宿主头库。
@@ -91,9 +91,8 @@ PCRE2、uriparser、OpenSSL、Rust 文本后端、nghttp2 和 compression 已提
 | OpenSSL 3.5.9 | [build_openssl.py](../../scripts/build_openssl.py) | 已按 ARM64 ELF 配置接入真正的 OHOS compiler / sysroot / archive 工具；crypto、libssl、显式 Store 与独立对端均已验证；System 另由 net_ssl 适配 |
 | Rust 文本后端 0.1.0 | [build_text_backends.py](../../scripts/build_text_backends.py)、[build_rust_text.py](../../scripts/build_rust_text.py) | 已用 `aarch64-unknown-linux-ohos` Rust target、CPU 和 PIC 构建 `no_std + alloc` 后端；静态库和许可证已进入 base，IDNA / charset 的设备及 HAP consumer 通过 |
 | uriparser 1.0.2 | [build_uriparser.py](../../scripts/build_uriparser.py) | 已按静态、8-bit 配置交叉构建，关闭 SDK 未提供的 reallocarray 探测；解析、序列化、错误、Unicode 主机名转换及 consumer 已验证 |
-| nghttp2 1.70.0 | [build_nghttp2.py](../../scripts/build_nghttp2.py) | 已准备 OHOS 静态库和头文件，保持完整协议核心及应用 / 工具关闭选择；HTTP/2 帧和流行为随协议库验收 |
 | zstd 1.5.7、zlib-ng 2.3.3、Brotli 1.2.0 | [build_compression.py](../../scripts/build_compression.py) | 已准备 OHOS archive 与完整头文件，保持 CPU 基线 / PIC 与预共享字典；关闭 Scoop 未公开的 Zstd 训练器，同步和异步组合随 Cone / HAP 验收 |
-| llhttp 9.4.3、public suffix 数据 | HTTP Cone 的 vendored 输入 | 随库原生输入与数据一起编译 / 打包，核对条件与许可证；不另建宿主服务或目标运行时依赖 |
+| public suffix 数据 | HTTP Cone 的 vendored 输入 | 随库原生输入与数据一起编译 / 打包，核对条件与许可证；不另建宿主服务或目标运行时依赖 |
 
 Rust 文本后端的较早 UI 实验已有 OHOS 静态编译依据，见[UI 记录](UI-PORT.md)。实验曾借用 Linux musl 产物目录，正式移植必须改用 HMOS 目标目录；不能把旧实验或热缓存命中当作正式库的消费验收。
 
