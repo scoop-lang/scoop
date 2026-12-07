@@ -22,6 +22,27 @@ pub fn execute(parsed: Parsed) -> Result<Option<ExitStatus>> {
     let common = match &parsed.cli.command {
         args::Command::Instrument(args) => &args.common,
         args::Command::Optimize(args) => &args.common,
+        args::Command::Compare {
+            baseline,
+            candidate,
+            scoopc,
+        } => {
+            let tools = Tools::resolve(&parsed.cli, None, &cwd)?;
+            let compiler = scoopc.clone().unwrap_or_else(|| {
+                tools
+                    .driver
+                    .with_file_name(scoop_toolchain::host_executable_name("scoopc"))
+            });
+            let status = Command::new(compiler)
+                .arg("profile-summary")
+                .arg(baseline)
+                .arg("--compare")
+                .arg(candidate)
+                .args(["--message-format", "json"])
+                .scoop_spawn()?
+                .wait()?;
+            return Ok(Some(status));
+        }
     };
     args::validate_fixed_modes(common, &parsed.provided)?;
     let dataset = Dataset::open(cwd.join(&common.data_dir))?;

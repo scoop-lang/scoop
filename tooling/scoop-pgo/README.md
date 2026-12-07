@@ -28,6 +28,8 @@ scoop pgo optimize --data-dir target/json-pgo -o dist/decoder
 
 训练命令会显示本次 run 的目录名。若交互与批处理使用相同的训练请求数，在优化命令中给交互 run 三倍权重，便可按 3∶1 合并两类请求。例如 `scoop pgo optimize --run-weight run-ABC123=3`。将示例名称替换为实际目录名，可重复指定不同 run。每个进程的频次和类型次数同时加权，省略的权重为 1。省略全部权重会恢复原始合计。
 
+用 `scoop pgo compare first/merged/profile.json second/merged/profile.json` 比较两个同目标的采集结果。JSON 中的 `entries`、`branches`、`receivers` 给出各类观测的整体重合度，分支和接收者另有逐站点结果。0 表示没有相同的观测分量，1 表示分布完全重合，`null` 表示一侧没有样本。报告包含两侧的缺测、实测零、仅单侧出现和正文变化占比，以及变化最大的十项。大总数以十进制字符串输出。
+
 程序参数只放在 `--` 后，包括空参数和以 `-` 开头的参数。PGO 保留程序的 stdin/stdout/stderr、原生 argv 和业务退出状态。非零业务退出仍可提供有效样本；程序成功但没有产生计数会报告采集失败。PGO 摘要写 stderr，结构化信息写入数据目录。
 
 ```sh

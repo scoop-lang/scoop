@@ -35,6 +35,13 @@ pub enum Command {
     Instrument(Instrument),
     /// Build a release binary using the saved training configuration and matching data.
     Optimize(Optimize),
+    /// Compare two same-target Scoop indices and print distribution overlap as JSON.
+    Compare {
+        baseline: PathBuf,
+        candidate: PathBuf,
+        #[arg(long)]
+        scoopc: Option<PathBuf>,
+    },
 }
 
 #[derive(Args)]
@@ -173,6 +180,7 @@ mod tests {
         let common = match cli.command {
             Command::Instrument(args) => args.common,
             Command::Optimize(args) => args.common,
+            Command::Compare { .. } => panic!("expected a build command"),
         };
         (common, provided)
     }

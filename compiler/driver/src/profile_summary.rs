@@ -1,3 +1,5 @@
+mod compare;
+
 use clap::{Args, ValueEnum};
 use scoop_profile::{Count, Location, MissingCount};
 use serde_json::{Value, json};
@@ -9,6 +11,9 @@ use std::process::ExitCode;
 pub(crate) struct SummaryArgs {
     /// Scoop index referencing an indexed LLVM profile and logical position maps.
     index: PathBuf,
+    /// Compare distributions with a second Scoop index for the same target.
+    #[arg(long)]
+    compare: Option<PathBuf>,
     #[arg(long, value_enum, default_value = "human")]
     message_format: MessageFormat,
 }
@@ -43,6 +48,27 @@ fn count(value: Count) -> Value {
 
 fn summary(args: SummaryArgs) -> Result<(), Box<dyn std::error::Error>> {
     let loaded = scoopc::profiling::read_profile(&args.index, None)?;
+    if let Some(path) = args.compare {
+        let candidate = scoopc::profiling::read_profile(&path, Some(&loaded.target))?;
+        let report = compare::report(&loaded, &candidate);
+        let mut output = std::io::stdout().lock();
+        match args.message_format {
+            MessageFormat::Json => {
+                serde_json::to_writer(&mut output, &report)?;
+                writeln!(output)?;
+            }
+            MessageFormat::Human => {
+                for name in ["entries", "branches", "receivers"] {
+                    if let Some(value) = report[name]["overlap"].as_f64() {
+                        writeln!(output, "{name}: {:.2}% overlap", value * 100.)?;
+                    } else {
+                        writeln!(output, "{name}: insufficient observations")?;
+                    }
+                }
+            }
+        }
+        return Ok(());
+    }
     let mut bodies = std::collections::BTreeMap::new();
     for body in loaded.maps.iter().flat_map(|map| &map.bodies) {
         bodies.entry(body.key).or_insert(body);

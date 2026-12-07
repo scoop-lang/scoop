@@ -1,6 +1,8 @@
 import json
+import math
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -18,7 +20,7 @@ def run(command, success=True):
     return result
 
 
-def train(mode):
+def train(mode, collection=data):
     return run(
         [
             *cli,
@@ -32,7 +34,7 @@ def train(mode):
             "--target-dir",
             work / "target",
             "--data-dir",
-            data,
+            collection,
             "--",
             mode,
         ]
@@ -68,6 +70,7 @@ original = edges()
 hot = [key for key, value in original.items() if value == 90]
 cold = [key for key, value in original.items() if value == 10]
 assert hot and cold, original
+shutil.copytree(data / "merged", data / "interactive")
 assert train("batch").stdout.splitlines() == [b"5140"]
 assert types() == [100, 100]
 assert all(edges()[key] == 100 for key in hot + cold)
@@ -97,3 +100,26 @@ for invalid in ("unknown=3", first.name + "=0", first.name + "=18446744073709551
 assert b"duplicate" in optimize(*weight, *weight, success=False).stderr
 optimize()
 assert types() == [100, 100]
+
+
+batch = work / "batch"
+assert train("batch", batch).stdout.splitlines() == [b"5140"]
+interactive_index = data / "interactive/profile.json"
+
+
+def compare(left, right):
+    return json.loads(run([*cli, "compare", left, right]).stdout)
+
+
+different = compare(interactive_index, batch / "merged/profile.json")
+assert math.isclose(different["receivers"]["overlap"], 0.2), different["receivers"]
+assert math.isclose(different["receivers"]["sites"][0]["overlap"], 0.2)
+assert any(
+    row["site"]["name"] == "main" and math.isclose(row["overlap"] or 0, 0.2)
+    for row in different["branches"]["sites"]
+)
+same = compare(interactive_index, interactive_index)
+assert all(
+    math.isclose(same[group]["overlap"], 1.0) for group in ("entries", "branches", "receivers")
+)
+assert same["entries"]["baseline"]["measured_zero"] > 0
