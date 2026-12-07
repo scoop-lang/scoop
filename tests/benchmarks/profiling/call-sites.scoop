@@ -36,12 +36,32 @@ public fun exercise(iterations: Int, enableCold: Boolean): ULong {
     return value
 }
 
+// Two different call instructions stay visible in the same Release image.
+// Modes 2 and 3 exchange their frequency while keeping total work constant.
+public fun swappedCalls(iterations: Int, reverse: Boolean): ULong {
+    var value = 42uL
+    var index = 0
+    while (index < iterations) {
+        if ((index.and(1023) == 0) != reverse) {
+            value = mix(value + 17uL).xor(37uL)
+        } else {
+            value = mix(value) + 5uL
+        }
+        index += 1
+    }
+    return value
+}
+
 fun main() {
     @Unsafe {
         val iterations = count()
-        val enableCold = kind() != 0
+        val mode = kind()
         begin()
-        val result = exercise(iterations, enableCold)
+        val result = if (mode == 2 || mode == 3) {
+            swappedCalls(iterations, mode == 3)
+        } else {
+            exercise(iterations, mode != 0)
+        }
         end()
         println(result)
     }
