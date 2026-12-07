@@ -11,7 +11,7 @@
 3. 通过 `scoop pgo` 合并与消费已有的接收者类型反馈。[§9.7](#97-接收者类型的训练与消费)
 4. 减少热路径上重复的原子更新，保留逻辑计数的精度。[§6.5](#65-减少训练热路径的计数更新)
 
-五项改进按 §11.6 的顺序实施。当前分支已接入全程序热度、LLVM 元数据、Darwin 函数布局和按应用反馈重编指定热库。后续包括场景配权、更多反馈种类和低扰动采集。[实施顺序、交付边界与验收标准](#116-五项缺口的实施顺序与验收)
+§11.6 的五个阶段已接入编译器。全程序热度与布局、指定热库重编、多场景配权、控制流与值分布各自有独立对照。低扰动采集提供生成树精确计数和 Linux GNU 的 CPU 采样反馈。各项性能结论及留出负载见[验收记录](VALIDATION.md)。[实施顺序、交付边界与验收标准](#116-五项缺口的实施顺序与验收)
 
 依据：[语言规范](../specs/SCOOP-SPEC.md)、[运行时规范](../specs/SCOOP-RUNTIME-SPEC.md)、[实现规范](../specs/SCOOP-IMPL-SPEC.md)、[路线图](../ROADMAP.md)。已有基础见[调用点内联评分](../program-performance/CALL-SITE-INLINING.md)、[CPU 采样归因](../program-performance/CPU-PROFILING.md)与[调试信息实现](../debugging/IMPLEMENTATION.md)。实施各阶段前，先同步对应权威规范；本文不把尚未实现的行为记为现有能力。
 
@@ -656,7 +656,7 @@ LIR 将这份分布和实际发射函数的独立入口次数传给 codegen，�
 
 **验收。** 以逐点计数作正确性对照，以当前 schema 2 作训练成本对照。标量、完整 JSON、异常／finally、协程和多线程逐逻辑位置及副本核对次数与覆盖，包含零路径和显式退出。与同期重建的 schema 2 轮换测量 Long、Boolean 两个内核和 JSON 的原子更新次数、墙钟、CPU、raw 大小及 text。两个标量内核须减少每迭代更新并取得超出重复测量波动的训练耗时下降，另列 JSON 的端到端变化。现有两个内核相对 Release 的 9.82 和 42.51 倍仅作基线。
 
-**采样反馈。** 首个目标选 Linux x86_64 GNU。带行表的普通 Release 构建按需输出采样映射，并在正常构建记录中保存它、二进制的位置及原构建请求。对该程序用 `perf record -b` 采样。拟由 `scoop pgo optimize --sample-build <构建记录> --perf-data <perf.data>` 恢复构建设置，用采样中的映像记录选择配套二进制，再调用 `perf script` 和 LLVM 22.1 的 `llvm-profgen` 转换出 sample profile 供反馈构建使用。输入未变时复用转换结果。按物理函数、调试位置和内联链关联 typed 正文与调用位置，同一行有多处候选且无法分辨时报告未归属。样本权重单独表示，首个消费者用它判断冷热并指导追加内联。精确计数和样本权重分别进入各自的判断，未采到的位置沿用静态策略。[已有 CPU 采样归因](../program-performance/CPU-PROFILING.md) · [LLVM sample profile 生成工具](https://releases.llvm.org/22.1.0/docs/CommandGuide/llvm-profgen.html)
+**采样反馈。** 首个目标选 Linux x86_64 GNU。带行表的普通 Release 构建按需输出采样映射，并在正常构建记录中保存它、二进制的位置及原构建请求。对该程序用 `perf record -b` 采样。用 `scoop pgo optimize --sample-build <构建记录> --perf-data <perf.data>` 恢复构建设置，用采样中的映像记录选择配套二进制，再调用 `perf script` 和 LLVM 22.1 的 `llvm-profgen` 转换出 sample profile 供反馈构建使用。输入未变时复用转换结果。按物理函数、调试位置和内联链关联 typed 正文与调用位置，同一行有多处候选且无法分辨时报告未归属。样本权重单独表示，首个消费者用它判断冷热并指导追加内联。对达到最热调用点八分之一的样本站点，追加内联按相对权重将收益倍率从 4 递增到 32，同时保留更高的静态循环倍率和既有代码增长限制。精确计数和样本权重分别进入各自的判断，未采到的位置沿用静态策略。[已有 CPU 采样归因](../program-performance/CPU-PROFILING.md) · [LLVM sample profile 生成工具](https://releases.llvm.org/22.1.0/docs/CommandGuide/llvm-profgen.html)
 
 **验收。** 在同一台 Linux 机器上用两个可互换冷热的调用路径，比较独立精确训练与采样得到的热点次序。核对内联归属，同一行上的歧义样本单列，目标或已记录的映像标识与二进制不符时给出诊断。仅用普通 Release 构建及其 perf 数据完成反馈编译，产物无探针，报告至少一个实际消费样本的决策，训练外路径输出正确。对同一完整负载比较普通 Release、开启采样的 Release 和精确训练的墙钟与 CPU，采样扰动须低于精确训练，再对两种反馈产物测量留出输入。其余目标在各自完成原生样本导入及运行前仅列精确 PGO 的支持状态。
 

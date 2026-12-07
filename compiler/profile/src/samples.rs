@@ -68,7 +68,7 @@ impl SampleFeedback {
         })
     }
 
-    pub fn hot(&self, weight: SampleWeight) -> bool {
-        weight.0 != 0 && weight.0 >= self.hottest.0.div_ceil(8)
+    pub fn hottest_site(&self) -> SampleWeight {
+        self.hottest
     }
 }

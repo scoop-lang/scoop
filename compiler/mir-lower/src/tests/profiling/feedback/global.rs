@@ -146,6 +146,7 @@ fn cpu_samples_select_only_the_hot_call_without_supplying_execution_counts() {
         assert!(module.meta.profiling.inlined_calls.is_empty());
         assert!(report.events.iter().any(|e| matches!(&e.decision,
             OptimizationDecision::Inline {heat,outcome:InlineOutcome::Inlined,..}
-            if heat.sample.is_some_and(|(_,w)| w == SampleWeight(128)) && heat.profile.is_none())));
+            if heat.sample.is_some_and(|(_,w)| w == SampleWeight(128))
+                && (heat.numerator, heat.denominator) == (32, 1) && heat.profile.is_none())));
     }
 }
