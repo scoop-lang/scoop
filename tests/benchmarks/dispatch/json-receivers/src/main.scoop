@@ -3,6 +3,8 @@ package dev.performance.json
 import scoop.json.Json
 import scoop.json.JsonValue
 import scoop.json.jsonObject
+import scoop.text.toInt
+import scoop.text.toLong
 
 fun repeatedLookups(mode: String, iterations: Long) {
     val parsed = Json.decodeFromString("""{"n":7}""", JsonValue.Companion)
