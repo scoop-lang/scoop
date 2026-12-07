@@ -38,6 +38,8 @@ run(
         *native,
         "--cache-dir",
         cache,
+        "--lockfile",
+        work / "receiver.lock",
         "--data-dir",
         data,
         "-o",
