@@ -15,6 +15,55 @@ fn managed_poll_block_names(function: &lir::Function) -> Vec<&str> {
 }
 
 #[test]
+fn a_measured_negated_condition_swaps_its_targets_and_weights_together() {
+    let mut builder = Builder::new();
+    let flag = builder.managed_scoop_extern("flag", "test_flag", vec![], mir::Type::Boolean);
+    let mut locals = Arena::new();
+    let value = locals.alloc(local("value", mir::Type::Boolean));
+    let mut body = mir::Body::unreachable(locals);
+    let active = cfg_block(&mut body.blocks, "source.true");
+    let inactive = cfg_block(&mut body.blocks, "source.false");
+    for (id, name) in [(active, "yes"), (inactive, "no")] {
+        let effect = builder.managed_scoop_extern(name, name, vec![], mir::Type::Unit);
+        set_cfg_block(
+            &mut body.blocks,
+            id,
+            vec![call_stmt(extern_call(effect, vec![]))],
+            mir::Terminator::Return {
+                value: mir::Expr::unit(),
+            },
+            None,
+        );
+    }
+    set_cfg_block(
+        &mut body.blocks,
+        body.entry,
+        vec![call_value(value, extern_call(flag, vec![]))],
+        mir::Terminator::Branch {
+            profile: None,
+            weights: Some([99, 1]),
+            then_block: active,
+            else_block: inactive,
+            cond: mir::Expr::new(
+                mir::Type::Boolean,
+                mir::ExprKind::Unary {
+                    op: mir::UnOp::BoolNot,
+                    operand: Box::new(local_expr(value, mir::Type::Boolean)),
+                },
+            ),
+        },
+        None,
+    );
+    let main = builder.user_fn_body("main", Vec::new(), mir::Type::Unit, body);
+    let module = lower(builder.finish(main));
+    let found = module.functions.iter().flat_map(|f| f.blocks.values().map(move |b| (f, b))).any(|(f, b)| {
+        matches!(&b.terminator, lir::Terminator::CondBr { weights: Some([1,99]), then_block, else_block, .. }
+            if f.blocks[*then_block].name == "source.false" && f.blocks[*else_block].name == "source.true")
+    });
+    assert!(found, "{}", lir::dump(&module));
+}
+
+#[test]
 fn if_else_becomes_basic_blocks() {
     let mut b = Builder::new();
     let ok = b.string("ok");

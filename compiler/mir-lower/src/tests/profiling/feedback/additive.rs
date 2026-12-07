@@ -210,7 +210,13 @@ fn feedback_candidates_cannot_displace_default_calls_or_refill_caller_growth() {
 fn default_only_expansions_do_not_claim_profile_use() {
     let source = plain_program(24, false);
     let trained = lower_profile(&source, ProfilingInput::Generate, false);
-    let data = feedback(&trained, |_, _| 100);
+    let data = feedback(&trained, |plan, _| {
+        if matches!(plan.name.as_str(), "main" | "leaf") {
+            100
+        } else {
+            0
+        }
+    });
     let mut module = lower_profile(&source, ProfilingInput::Use(&data), false);
     crate::optimization::run_observed(&mut module, MirOptimizationOptions::RELEASE);
     assert_eq!(remaining_calls(&module, "main", "leaf"), 0);

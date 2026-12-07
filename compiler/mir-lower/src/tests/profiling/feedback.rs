@@ -165,6 +165,75 @@ fn use_numbers_the_same_positions_without_changing_the_executable_cfg() {
 }
 
 #[test]
+fn conditional_feedback_stays_at_the_choice_when_an_edge_is_split() {
+    let source = cost_program(0);
+    let generated = lower_profile(&source, ProfilingInput::Generate, false);
+    let data = feedback(&generated, |plan, index| {
+        match plan.positions[index as usize].kind {
+            PositionKind::ThenEdge => 99,
+            PositionKind::ElseEdge => 1,
+            _ => 100,
+        }
+    });
+    let mut used = lower_profile(&source, ProfilingInput::Use(&data), false);
+    let (id, function) = used
+        .functions
+        .iter_mut()
+        .find(|(_, f)| f.name == "scope")
+        .unwrap();
+    let (from, to) = function
+        .body
+        .blocks
+        .iter()
+        .find_map(|(id, b)| match b.terminator {
+            mir::Terminator::Branch { then_block, .. } => Some((id, then_block)),
+            _ => None,
+        })
+        .unwrap();
+    let split = function.body.blocks.alloc(mir::BasicBlock {
+        profile: None,
+        name: "split".into(),
+        terminator_origin: Default::default(),
+        statements: Vec::new(),
+        terminator: mir::Terminator::Goto(to),
+        unwind: None,
+    });
+    let mir::Terminator::Branch { then_block, .. } = &mut function.body.blocks[from].terminator
+    else {
+        unreachable!()
+    };
+    *then_block = split;
+    let report = crate::optimization::run_observed(
+        &mut used,
+        MirOptimizationOptions {
+            devirtualize: true,
+            ..Default::default()
+        },
+    );
+    assert!(matches!(
+        used.functions[id].body.blocks[from].terminator,
+        mir::Terminator::Branch {
+            weights: Some([99, 1]),
+            ..
+        }
+    ));
+    assert!(
+        matches!(used.functions[id].body.blocks[split].terminator, mir::Terminator::Goto(target) if target == to)
+    );
+    assert!(report.branches.iter().any(|branch| branch.block == from
+        && branch.function == "scope"
+        && branch.weights == Some([99, 1])));
+    assert!(
+        used.meta
+            .profiling
+            .use_summary()
+            .unwrap()
+            .consumers
+            .contains_key(&FeedbackConsumer::BranchWeights)
+    );
+}
+
+#[test]
 fn feedback_changes_cost_and_orders_the_hot_call_before_the_cold_call() {
     let source = cost_program(0);
     let trained = lower_profile(&source, ProfilingInput::Generate, false);
@@ -242,7 +311,7 @@ fn feedback_zero_entry_and_changed_body_fall_back_without_claiming_use() {
         ),
         (
             cost_program(1),
-            feedback(&trained, |_, _| 1),
+            feedback(&trained, |plan, _| u64::from(plan.name == "scope")),
             scoop_profile::MissingCount::BodyChanged,
         ),
     ] {

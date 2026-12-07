@@ -239,6 +239,60 @@ fn partial_records_and_overflow_are_reported_without_wrapping() {
 }
 
 #[test]
+fn disjoint_branch_record_coverage_cannot_form_a_measured_pair() {
+    let body_key = key(1);
+    let taken = counter(body_key, 1, vec![]);
+    let other = counter(body_key, 2, vec![]);
+    let records = [("first", taken.clone(), 99), ("second", other.clone(), 1)];
+    let map = ProfileMap {
+        schema: SCHEMA,
+        target: TARGET.into(),
+        bodies: vec![body(
+            body_key,
+            &[
+                PositionKind::Entry,
+                PositionKind::ThenEdge,
+                PositionKind::ElseEdge,
+            ],
+        )],
+        records: records
+            .iter()
+            .map(|(name, edge, _)| {
+                Record::new(
+                    name.to_string(),
+                    vec![counter(body_key, 0, vec![]), edge.clone()],
+                )
+            })
+            .collect(),
+    };
+    let counts = map
+        .records
+        .iter()
+        .zip(records)
+        .map(|(record, (_, _, count))| IndexedRecord {
+            name: record.name.as_bytes().to_vec(),
+            hash: record.hash,
+            counts: vec![100, count],
+        })
+        .collect::<Vec<_>>();
+    let feedback = Feedback::from_records(TARGET, &[map], &counts).unwrap();
+    assert_eq!(
+        feedback.scoped_count(&taken),
+        Count::Observed {
+            value: 99,
+            partial: true
+        }
+    );
+    assert_eq!(
+        feedback.scoped_count(&other),
+        Count::Observed {
+            value: 1,
+            partial: true
+        }
+    );
+}
+
+#[test]
 fn malformed_maps_fail_at_the_input_boundary() {
     let map = inline_map();
     let mut changed = map.clone();

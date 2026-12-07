@@ -230,15 +230,29 @@ impl<'a> FunctionLowerer<'a> {
                 else_block,
                 ..
             } => {
-                let cond = match interface_check {
-                    Some(slot) => self.checked_condition(cond, slot)?,
-                    None => self.lower_expr(cond)?,
+                let mut targets = [self.block_map[then_block], self.block_map[else_block]];
+                let mut weights = *weights;
+                let cond = match (interface_check, &cond.kind, weights.as_mut()) {
+                    (Some(slot), _, _) => self.checked_condition(cond, slot)?,
+                    (
+                        None,
+                        mir::ExprKind::Unary {
+                            op: mir::UnOp::BoolNot,
+                            operand,
+                        },
+                        Some(weights),
+                    ) => {
+                        targets.swap(0, 1);
+                        weights.swap(0, 1);
+                        self.lower_expr(operand)?
+                    }
+                    _ => self.lower_expr(cond)?,
                 };
                 self.seal(lir::Terminator::CondBr {
-                    weights: *weights,
+                    weights,
                     cond,
-                    then_block: self.block_map[then_block],
-                    else_block: self.block_map[else_block],
+                    then_block: targets[0],
+                    else_block: targets[1],
                 });
             }
             mir::Terminator::Switch {

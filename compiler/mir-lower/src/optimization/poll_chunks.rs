@@ -247,10 +247,17 @@ fn expand(
         },
         unwind: None,
     });
-    let mir::Terminator::Branch { then_block, .. } = &mut body.blocks[header].terminator else {
+    let mir::Terminator::Branch {
+        then_block,
+        profile,
+        ..
+    } = &mut body.blocks[header].terminator
+    else {
         unreachable!("recognized conditional header")
     };
     *then_block = chunk;
+    // Back edges now skip this condition until a whole chunk has finished.
+    *profile = None;
     for inner in std::iter::once(full).chain(guards.is_empty().then_some(inner)) {
         // The back edge skips the outer header. A saved pre-increment index
         // must name this iteration even after the induction variable changes.

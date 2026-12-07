@@ -9,6 +9,17 @@ pub struct OptimizationReport {
     pub rounds: usize,
     pub converged: bool,
     pub events: Vec<OptimizationEvent>,
+    pub branches: Vec<BranchFeedback>,
+}
+
+#[derive(Debug)]
+pub struct BranchFeedback {
+    pub function: String,
+    pub block: BlockId,
+    pub edges: [scoop_profile::Counter; 2],
+    pub counts: [scoop_profile::Count; 2],
+    pub weights: Option<[u32; 2]>,
+    pub ambiguous: bool,
 }
 
 #[derive(Debug)]

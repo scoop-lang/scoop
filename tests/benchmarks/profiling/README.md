@@ -35,3 +35,5 @@ SCOOP_BENCH_KIND=1 SCOOP_BENCH_COUNT=7000000 out/pgo-bench/optimized
 先核对同一输入的标准输出，再预热并交错重复 baseline/optimized。运行期间停止其他构建、压缩和基准。标准错误中的 `wall_ns`、`cpu_ns` 只覆盖内核；进程启动、退出和 profiling 文件写出要另计。训练程序的时间用于观察采集开销。
 
 优化报告应能定位 `exercise` 中的两个 `mix` 调用点及原始次数。当前实测为常用位置 `5,000,000 / 1`、未执行位置 `0 / 1`：前者内联，后者保留；普通 release 两者均报告 `not-profitable`。这些决定说明反馈进入了现有成本模型，实际速度仍需测量。[验收记录](../../../docs/profiling/VALIDATION.md)同时保留收益不明显及出现回归的结果。
+
+条件分支对照使用同目录的 `branches.scoop` 和相同的计时 helper。将上面命令的源码路径替换为该文件，选择新的数据目录。训练设 `SCOOP_BENCH_COUNT=100`、`SCOOP_BENCH_KIND=0`。测量时设 `SCOOP_BENCH_COUNT=30000000`，kind 0 和 1 分别运行 99∶1 与 1∶99 的输入。在优化报告的 `branches` 中查看每个条件的展开栈、真／假边次数和最终权重。

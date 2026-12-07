@@ -76,7 +76,7 @@ pub(super) fn render(
         }));
         value
     }).collect::<Vec<_>>();
-    let value = json!({
+    let mut value = json!({
         "schema": 2, "cone": module.cone.to_string(),
         "passes": {"inline": report.inlining, "allocation-elision": report.allocation_elision},
         "rounds": report.rounds, "converged": report.converged,
@@ -84,6 +84,19 @@ pub(super) fn render(
         "functions": functions, "external_callables": externals,
         "native_callables": native, "events": events,
     });
+    if module.meta.profiling.feedback.is_some() {
+        value["branches"] = json!(
+            report
+                .branches
+                .iter()
+                .map(|branch| json!({
+                    "function": branch.function, "block": branch.block.into_raw().into_u32(),
+                    "edges": branch.edges, "counts": branch.counts.map(decisions::count),
+                    "weights": branch.weights, "ambiguous": branch.ambiguous,
+                }))
+                .collect::<Vec<_>>()
+        );
+    }
     let mut text = serde_json::to_string_pretty(&value).expect("report values are JSON data");
     text.push('\n');
     text

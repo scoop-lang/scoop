@@ -70,6 +70,15 @@ pub(super) fn heat(heat: InlineHeat, inlined_at: &[scoop_profile::InlineOrigin])
     })
 }
 
+pub(super) fn count(count: scoop_profile::Count) -> Value {
+    match count {
+        scoop_profile::Count::Observed { value, partial } => {
+            json!({"count": value, "partial": partial})
+        }
+        scoop_profile::Count::Missing(reason) => json!({"count": null, "missing": missing(reason)}),
+    }
+}
+
 fn missing(reason: scoop_profile::MissingCount) -> &'static str {
     use scoop_profile::MissingCount::*;
     match reason {

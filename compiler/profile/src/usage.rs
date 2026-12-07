@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 pub enum FeedbackConsumer {
     Inline,
     StringFusion,
+    BranchWeights,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
@@ -65,6 +66,7 @@ impl WireEncode for UseSummary {
             e.unsigned(match kind {
                 FeedbackConsumer::Inline => 1,
                 FeedbackConsumer::StringFusion => 2,
+                FeedbackConsumer::BranchWeights => 3,
             })?;
             e.unsigned(*count as u64)?;
         }
@@ -89,6 +91,7 @@ impl WireDecode for UseSummary {
             let kind = match d.unsigned()? {
                 1 => FeedbackConsumer::Inline,
                 2 => FeedbackConsumer::StringFusion,
+                3 => FeedbackConsumer::BranchWeights,
                 _ => return Err(invalid(d)),
             };
             if value.consumers.insert(kind, count(d)?).is_some() {

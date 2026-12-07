@@ -35,6 +35,10 @@ impl<'a> Observer<'a> {
         report.converged = converged;
     }
 
+    pub fn branch(&self, branch: mir::optimization_report::BranchFeedback) {
+        self.report.borrow_mut().branches.push(branch);
+    }
+
     pub fn record(&self, site: OptimizationSite, decision: OptimizationDecision) {
         self.report.borrow_mut().events.push(OptimizationEvent {
             round: self.round.get(),

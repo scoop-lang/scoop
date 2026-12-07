@@ -29,9 +29,8 @@ impl Prediction {
     }
 
     fn weights(self) -> [u32; 2] {
-        let misses = self.total - self.hits;
-        let scale = self.hits.max(misses).div_ceil(u128::from(u32::MAX));
-        [self.hits, misses].map(|count| count.div_ceil(scale).max(1) as u32)
+        super::branch_weights::scaled([self.hits, self.total - self.hits])
+            .expect("selected receivers have positive observed counts")
     }
 }
 

@@ -260,6 +260,15 @@ impl Feedback {
     /// Optimization decisions query the precise inline copy that will execute.
     /// Scope totals remain available separately for the coverage summary.
     pub fn scoped_frequency(&self, counter: &Counter) -> Result<Frequency, MissingCount> {
+        self.scoped_position(counter)?.frequency()
+    }
+
+    pub fn scoped_count(&self, counter: &Counter) -> Count {
+        self.scoped_position(counter)
+            .map_or_else(Count::Missing, |position| position.count)
+    }
+
+    fn scoped_position(&self, counter: &Counter) -> Result<&PositionFacts, MissingCount> {
         let body = self.body(counter.location.body)?;
         let scope = body.copies.get(&counter.inlined_at).ok_or_else(|| {
             for origin in &counter.inlined_at {
@@ -273,7 +282,7 @@ impl Feedback {
             }
             MissingCount::UnmatchedContext
         })?;
-        scope.at(counter.location.position)?.frequency()
+        scope.at(counter.location.position)
     }
 
     fn body(&self, key: BodyKey) -> Result<&BodyFacts, MissingCount> {

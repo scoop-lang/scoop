@@ -134,3 +134,16 @@ Boolean hash 十对墙钟的逐对增幅为 13.41%–20.45%。最终 Mach-O 的 
 两种新 Use 构建选中的 18 个内联位置、目标和调用栈相同。仅改变位置表示就恢复了四处循环分块。最终 Use 的 Boolean hash 中位数位于同期普通 Release 的 15.142–15.954 ms 实测范围内。[循环负载](../../tests/benchmarks/scalars/operations.scoop)
 
 MIR 专测对比普通构建与 Use 的可执行 MIR，并核对 Generate 与 Use 的逻辑布局，覆盖连续挂起和生成的状态机正文。另在同一 helper 的三份实际内联副本上分别提供热、冷和缺测数据，核对追加内联、保留调用及回退原因。[位置与协程测试](../../compiler/mir-lower/src/tests/profiling.rs) · [内联上下文测试](../../compiler/mir-lower/src/tests/profiling/feedback/contexts.rs)
+
+## 2026-12-08 普通条件分支的反馈权重
+
+在 macOS ARM64 上用 100 次状态更新训练，其中常用分支 99 次、另一分支 1 次。最终 MIR 有五个条件消费了成对的边计数。取反的条件在 LIR 中交换了后继和权重，LLVM 发射专测确认后端将两侧按序写入 `!prof`。另一次用可分块的计数循环训练时，循环复制出的条件报告来源有歧义，沿用静态估计。[分支负载](../../tests/benchmarks/profiling/branches.scoop)
+
+用相同的 Release/full 系统库、优化与 GC 设置测量 3,000 万次更新。各预热两次后交错运行十对，每次核对输出。表中为内核墙钟／CPU 中位数，单位 ms。
+
+| 输入分布 | Release/full | PGO/full |
+| --- | ---: | ---: |
+| 99∶1，与训练一致 | 52.582／52.577 | 30.151／30.148 |
+| 1∶99，留出 | 53.315／53.284 | 44.805／44.794 |
+
+两组程序选择了相同的 11 个内联位置和目标，`__text` 均为 129,352 字节。ARM64 计时区间内，普通构建有两处 `csel`，反馈构建有一处 `csel` 和一处 `tbz`。收益数值仅覆盖这组条件和分布。

@@ -5,6 +5,7 @@ use scoop_mir as mir;
 mod allocation;
 mod array_fields;
 mod borrowed_values;
+mod branch_weights;
 mod constants;
 mod dispatch;
 mod enum_values;
@@ -336,6 +337,7 @@ fn run_with_intrinsics(
     if options.inline {
         switches::run(module);
     }
+    branch_weights::apply(module, observer.as_ref());
     module.meta.local_values = registry.finish();
     if let Some(observer) = &observer {
         observer.finish(outcome);
