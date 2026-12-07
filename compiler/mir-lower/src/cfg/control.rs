@@ -16,6 +16,7 @@ impl<'a> CfgLowerer<'a> {
     ) -> mir::BlockId {
         self.block_count += 1;
         self.blocks.alloc(mir::BasicBlock {
+            profile: None,
             terminator_origin: Default::default(),
             name: format!("{base}.{}", self.block_count),
             statements: Vec::new(),
@@ -251,6 +252,7 @@ impl<'a> CfgLowerer<'a> {
         let else_block = else_body.map(|_| self.new_block("if.else"));
         let merge_block = self.new_block("if.merge");
         self.seal(mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond,
             then_block,

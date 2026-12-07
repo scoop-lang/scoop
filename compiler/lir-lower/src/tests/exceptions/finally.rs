@@ -190,6 +190,7 @@ fn return_inside_try_runs_finally_before_returning() {
         Vec::new(),
         INT,
         mir::Body {
+            profile_entry: None,
             exception_states,
             locals,
             blocks,

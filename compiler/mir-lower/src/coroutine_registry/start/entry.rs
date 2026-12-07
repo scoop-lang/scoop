@@ -114,12 +114,14 @@ pub(super) fn create_entry(
         debug_origin: Default::default(),
         span: mir::SourceSpan::new(0, 0).expect("synthetic span is ordered"),
         kind: mir::StatementKind::Call(mir::CallEffect::Unit(mir::Call {
+            profile: None,
             target: start.call(param(0)),
             args: vec![work_value, param(1)],
         })),
     });
     let mut blocks = Arena::new();
     let entry = blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "start".into(),
         statements,
@@ -136,6 +138,7 @@ pub(super) fn create_entry(
         params: params.into(),
         return_ty: mir::Type::Unit,
         body: mir::Body {
+            profile_entry: None,
             exception_states: Default::default(),
             locals,
             blocks,

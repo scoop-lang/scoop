@@ -160,6 +160,7 @@ fn a_mutated_or_addressed_source_does_not_replace_its_snapshot() {
         });
         let write = function.body.blocks.alloc(exit);
         function.body.blocks[entry].terminator = mir::Terminator::Branch {
+            profile: None,
             cond: mir::Expr::local(function.params[2].local, mir::Type::Boolean),
             then_block: write,
             else_block: join,
@@ -254,6 +255,7 @@ fn loop_defined_values_propagate_through_copy_chains() {
     exit.statements.clear();
     let exit = function.body.blocks.alloc(exit);
     function.body.blocks[entry].terminator = mir::Terminator::Branch {
+        profile: None,
         weights: None,
         cond: mir::Expr::local(repeat, mir::Type::Boolean),
         then_block: entry,

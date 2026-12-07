@@ -228,6 +228,7 @@ impl<'a> FunctionLowerer<'a> {
                 cond,
                 then_block,
                 else_block,
+                ..
             } => {
                 let cond = match interface_check {
                     Some(slot) => self.checked_condition(cond, slot)?,

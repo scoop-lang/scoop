@@ -110,7 +110,7 @@ pub fn lower_current_cone(
         objects,
         &signature_types.into_iter().collect::<Vec<_>>(),
         optimization.coroutine_elision,
-        profiling.enabled(),
+        profiling.instrumentation(),
     );
     profiling.apply(&mut module.meta.profiling);
     optimization::run_current(

@@ -27,7 +27,7 @@ pub(super) fn apply(
 ) -> Expansion {
     let caller_ancestry = ancestry[index(choice.block)].clone();
     let profile_site =
-        mir::profile_call_before(&caller.body.blocks[choice.block], choice.statement).cloned();
+        mir::profile_call(&caller.body.blocks[choice.block], choice.statement).cloned();
     let profile_copy = u32::try_from(caller.body.blocks.len()).expect("MIR block indices fit u32");
     let (statement, tail, terminator, terminator_origin, unwind) = {
         let block = &mut caller.body.blocks[choice.block];
@@ -70,7 +70,9 @@ pub(super) fn apply(
         mir::CallEffect::Value { destination, .. } => Some(destination),
     };
     let call = choice.call;
+    let continuation_profile = caller.body.blocks[choice.block].profile.clone();
     let continuation = caller.body.blocks.alloc(mir::BasicBlock {
+        profile: continuation_profile,
         terminator_origin,
         name: format!("inline.cont.{}", caller.body.blocks.len()),
         statements: tail,
@@ -152,6 +154,7 @@ pub(super) fn apply(
     nested_ancestry.push(choice.callee);
     for (source, block) in &choice.blocks {
         let cloned = caller.body.blocks.alloc(mir::BasicBlock {
+            profile: None,
             terminator_origin: Default::default(),
             name: format!("inline.{}.{}", index(continuation), block.name),
             statements: Vec::new(),
@@ -178,6 +181,18 @@ pub(super) fn apply(
     prefix.terminator_origin = statement.debug_origin.clone();
 
     for (old, mut block) in choice.blocks {
+        if let Some(origin) = &mut block.profile {
+            origin.inline_at(profile_site.as_ref(), profile_copy);
+        }
+        if let mir::Terminator::Branch {
+            profile: Some(edges),
+            ..
+        } = &mut block.terminator
+        {
+            for origin in edges.iter_mut() {
+                origin.inline_at(profile_site.as_ref(), profile_copy);
+            }
+        }
         block.terminator_origin = debug_records.inlined(&block.terminator_origin, &inline_site);
         mir::visit_block_exprs_mut(&mut block, &mut |expression| {
             expression.debug_origin = debug_records.inlined(&expression.debug_origin, &inline_site);
@@ -191,6 +206,11 @@ pub(super) fn apply(
         });
         for statement in &mut block.statements {
             statement.debug_origin = debug_records.inlined(&statement.debug_origin, &inline_site);
+            if let mir::StatementKind::Call(effect) = &mut statement.kind
+                && let Some(origin) = &mut effect.call_mut().profile
+            {
+                origin.inline_at(profile_site.as_ref(), profile_copy);
+            }
             match &mut statement.kind {
                 mir::StatementKind::ProfileCounter(marker) => {
                     marker.inline_at(profile_site.as_ref(), profile_copy)
@@ -223,11 +243,13 @@ pub(super) fn apply(
         block.terminator = match block.terminator {
             mir::Terminator::Goto(id) => mir::Terminator::Goto(target(id)),
             mir::Terminator::Branch {
+                profile,
                 weights,
                 cond,
                 then_block,
                 else_block,
             } => mir::Terminator::Branch {
+                profile,
                 weights,
                 cond,
                 then_block: target(then_block),

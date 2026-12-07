@@ -92,7 +92,7 @@ fn lower_test_input(module: &hir::ExportHirOutput, prepare_snapshots: bool) -> m
             Vec::new(),
             &[],
             false,
-            false,
+            None,
         )
         .0
     };

@@ -35,6 +35,7 @@ fn if_else_becomes_basic_blocks() {
         entry,
         Vec::new(),
         mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: mir::Expr::bool(true),
             then_block,
@@ -70,6 +71,7 @@ fn if_else_becomes_basic_blocks() {
         Vec::new(),
         mir::Type::Unit,
         mir::Body {
+            profile_entry: None,
             exception_states: Default::default(),
             locals: Arena::new(),
             blocks,
@@ -159,6 +161,7 @@ fn while_becomes_basic_blocks() {
         cond,
         Vec::new(),
         mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: integer_compare_expr(
                 mir::IntegerKind::SIGNED_32,
@@ -200,6 +203,7 @@ fn while_becomes_basic_blocks() {
         Vec::new(),
         mir::Type::Unit,
         mir::Body {
+            profile_entry: None,
             exception_states: Default::default(),
             locals,
             blocks,
@@ -298,6 +302,7 @@ fn and_short_circuits_through_blocks() {
         entry,
         vec![call_value(lhs, string_eq(s0, s1))],
         mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: local_expr(lhs, mir::Type::Boolean),
             then_block: rhs_block,
@@ -336,6 +341,7 @@ fn and_short_circuits_through_blocks() {
         Vec::new(),
         mir::Type::Unit,
         mir::Body {
+            profile_entry: None,
             exception_states: Default::default(),
             locals,
             blocks,
@@ -434,6 +440,7 @@ fn or_short_circuits_through_blocks() {
             val_decl(y, mir::Expr::bool(false)),
         ],
         mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: local_expr(x, mir::Type::Boolean),
             then_block: short,
@@ -469,6 +476,7 @@ fn or_short_circuits_through_blocks() {
         Vec::new(),
         mir::Type::Unit,
         mir::Body {
+            profile_entry: None,
             exception_states: Default::default(),
             locals,
             blocks,
@@ -566,6 +574,7 @@ fn explicit_loop_header_poll_survives_coroutine_like_multi_entry_cfg_and_pruning
         dispatch,
         Vec::new(),
         mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: local_expr(choice, mir::Type::Boolean),
             then_block: header,
@@ -599,6 +608,7 @@ fn explicit_loop_header_poll_survives_coroutine_like_multi_entry_cfg_and_pruning
         post,
         Vec::new(),
         mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: local_expr(choice, mir::Type::Boolean),
             then_block: header,
@@ -620,6 +630,7 @@ fn explicit_loop_header_poll_survives_coroutine_like_multi_entry_cfg_and_pruning
         params,
         mir::Type::Unit,
         mir::Body {
+            profile_entry: None,
             exception_states: Default::default(),
             locals,
             blocks,
@@ -674,6 +685,7 @@ fn loop_header_poll_carries_live_managed_root() {
         header,
         Vec::new(),
         mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: local_expr(keep_looping, mir::Type::Boolean),
             then_block: body,
@@ -702,6 +714,7 @@ fn loop_header_poll_carries_live_managed_root() {
         params,
         mir::Type::String,
         mir::Body {
+            profile_entry: None,
             exception_states: Default::default(),
             locals,
             blocks,
@@ -765,6 +778,7 @@ fn unmarked_cycle_does_not_synthesize_a_loop_header_poll() {
         Vec::new(),
         mir::Type::Unit,
         mir::Body {
+            profile_entry: None,
             exception_states: Default::default(),
             locals: Arena::new(),
             blocks,
@@ -811,6 +825,7 @@ fn no_gc_function_ignores_explicit_loop_header_poll_targets() {
         Vec::new(),
         mir::Type::Unit,
         mir::Body {
+            profile_entry: None,
             exception_states: Default::default(),
             locals: Arena::new(),
             blocks,

@@ -81,6 +81,7 @@ fn function_signatures_params_and_calls() {
         vec![call_value(
             r,
             mir::Call {
+                profile: None,
                 target: mir::CallTarget::Direct(mir::Callee::User(add)),
                 args: vec![int_expr(40), int_expr(2)],
             },
@@ -221,6 +222,7 @@ fn return_inside_a_branch_seals_its_block() {
         entry,
         Vec::new(),
         mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: mir::Expr::bool(true),
             then_block,
@@ -249,6 +251,7 @@ fn return_inside_a_branch_seals_its_block() {
         vec![param("x", INT, x)],
         INT,
         mir::Body {
+            profile_entry: None,
             exception_states: Default::default(),
             locals,
             blocks,

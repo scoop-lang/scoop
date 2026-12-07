@@ -311,11 +311,14 @@ impl Lowerer {
 
         self.project_closure_snapshots(&mut imported_bodies);
 
-        let profiling = self.profiling.then(|| {
-            crate::profiling::Planning::prepare(
-                &mut self.functions,
-                &mut self.coroutines.pre_coroutine_call_sites,
-                &mut imported_bodies,
+        let profiling = self.profiling.map(|instrumentation| {
+            (
+                instrumentation,
+                crate::profiling::Planning::prepare(
+                    &mut self.functions,
+                    &mut self.coroutines.pre_coroutine_call_sites,
+                    &mut imported_bodies,
+                ),
             )
         });
         if self.coroutine_elision {
@@ -421,8 +424,9 @@ impl Lowerer {
         };
         output.meta.generated_callables = generated_callables(&output);
         output.meta.callable_signatures = callable_signatures(&output);
-        if let Some(profiling) = profiling {
-            output.meta.profiling = profiling.finish(&mut output);
+        if let Some((instrumentation, profiling)) = profiling {
+            output.meta.profiling =
+                profiling.finish(&mut output, &mut imported_bodies, instrumentation);
         }
         (output, imported_bodies)
     }

@@ -24,6 +24,7 @@ fn merge_foreign(body: &mut mir::Body, in_callee: bool) {
         mir::Terminator::Unreachable,
     );
     let join = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "merge".into(),
         statements: tail,
@@ -31,6 +32,7 @@ fn merge_foreign(body: &mut mir::Body, in_callee: bool) {
         unwind: None,
     });
     let change = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "foreign".into(),
         statements: vec![node(mir::StatementKind::Assign {
@@ -41,6 +43,7 @@ fn merge_foreign(body: &mut mir::Body, in_callee: bool) {
         unwind: None,
     });
     body.blocks[body.entry].terminator = mir::Terminator::Branch {
+        profile: None,
         weights: None,
         cond: value(body, "flag"),
         then_block: change,
@@ -63,6 +66,7 @@ fn receiver_escape_identity_address_and_mixed_aliases_do_not_earn_projection_cre
             let receiver = value(body, if in_callee { "alias" } else { "object" });
             let statement = match operation {
                 0 => node(mir::StatementKind::Call(mir::CallEffect::Unit(mir::Call {
+                    profile: None,
                     target: mir::CallTarget::Direct(mir::Callee::User(opaque)),
                     args: vec![receiver],
                 }))),

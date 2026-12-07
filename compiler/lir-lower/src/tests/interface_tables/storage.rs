@@ -17,6 +17,7 @@ fn assignment_and_call_results_invalidate_the_changed_source() {
             stmt(mir::StatementKind::Call(mir::CallEffect::Value {
                 destination,
                 call: mir::Call {
+                    profile: None,
                     target: mir::CallTarget::Direct(mir::Callee::User(replace)),
                     args: vec![replacement],
                 },
@@ -65,6 +66,7 @@ fn tables_are_not_carried_into_successor_blocks_or_loops() {
         let entry = body.entry;
         let second = body.blocks[entry].statements.pop().unwrap();
         let next = body.blocks.alloc(mir::BasicBlock {
+            profile: None,
             terminator_origin: Default::default(),
             name: "next".into(),
             statements: vec![second],
@@ -87,6 +89,7 @@ fn lir_invoke_continuations_clear_the_cache_inside_a_mir_block() {
     let body = &mut module.functions[scope].body;
     let state = body.exception_states.alloc(mir::ExceptionState);
     let cleanup = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "cleanup".into(),
         statements: vec![stmt(mir::StatementKind::Eh(mir::EhStatement::LandingPad {

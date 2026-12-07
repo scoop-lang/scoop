@@ -79,7 +79,7 @@ impl Context<'_, '_> {
                 if let mir::StatementKind::Call(effect) = &statement.kind {
                     let heat = self.heat(
                         heats[index(block_id)],
-                        mir::profile_call_before(block, statement_index),
+                        mir::profile_call(block, statement_index),
                     );
                     let resolved = self
                         .ordinary
@@ -422,7 +422,7 @@ impl Context<'_, '_> {
                         ),
                         outcome,
                         estimate: None,
-                        heat: self.heat(static_heat, mir::profile_call_before(block, statement)),
+                        heat: self.heat(static_heat, mir::profile_call(block, statement)),
                     },
                 );
             }
@@ -435,7 +435,7 @@ impl Context<'_, '_> {
         statement: usize,
     ) -> Vec<scoop_profile::InlineOrigin> {
         if self.feedback
-            && let Some(marker) = mir::profile_call_before(block, statement)
+            && let Some(marker) = mir::profile_call(block, statement)
         {
             return marker.resolve(&self.module.meta.profiling).inlined_at;
         }

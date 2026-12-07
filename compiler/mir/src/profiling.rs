@@ -34,6 +34,14 @@ pub enum ProfileInlineOrigin {
 }
 
 impl ProfileMarker {
+    pub fn statement(self) -> crate::Statement {
+        crate::Statement {
+            debug_origin: Default::default(),
+            span: crate::SourceSpan::new(0, 0).expect("generated profile marker has an empty span"),
+            kind: crate::StatementKind::ProfileCounter(self),
+        }
+    }
+
     pub fn resolve(&self, profiling: &MirProfiling) -> Counter {
         Counter {
             location: profiling.location(self.site),
@@ -118,13 +126,10 @@ impl MirProfiling {
     }
 }
 
-/// Calls are normalized effect statements. A retained original call has its
-/// own marker immediately before it, including after block moves and clones.
-pub fn profile_call_before(block: &crate::BasicBlock, statement: usize) -> Option<&ProfileMarker> {
-    match &block.statements.get(statement.checked_sub(1)?)?.kind {
-        crate::StatementKind::ProfileCounter(marker) if marker.kind == PositionKind::Call => {
-            Some(marker)
-        }
+/// Original calls carry their source position as they move between blocks.
+pub fn profile_call(block: &crate::BasicBlock, statement: usize) -> Option<&ProfileMarker> {
+    match &block.statements.get(statement)?.kind {
+        crate::StatementKind::Call(effect) => effect.call().profile.as_deref(),
         _ => None,
     }
 }

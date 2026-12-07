@@ -111,7 +111,7 @@ pub fn lower(
         Vec::new(),
         &[],
         false,
-        false,
+        None,
     )
     .0;
     throwable::prepare(&mut module, output.module());
@@ -131,7 +131,7 @@ fn lower_with_dependencies(
     imported_singletons: Vec<(mir::ParamFreeMirObjectValueV1, mir::ExternalCallableUseId)>,
     external_signature_types: &[hir::TypeId],
     coroutine_elision: bool,
-    profiling: bool,
+    profiling: Option<scoop_profile::Instrumentation>,
 ) -> (mir::Module, imported_bodies::ImportedBodies) {
     let module = output.module();
     let shape_support = output.materialization().roots();
@@ -306,7 +306,7 @@ struct Lowerer {
     /// Declaration indices of `Option`'s `Some` / `None` variants.
     coroutines: CoroutineRegistry,
     coroutine_elision: bool,
-    profiling: bool,
+    profiling: Option<scoop_profile::Instrumentation>,
     suspend_sources: Vec<SuspendSource>,
     closure_classes: Arena<mir::ClosureClass>,
     closure_invokes: Arena<mir::ClosureInvokeFunction>,

@@ -110,6 +110,7 @@ impl CoroutineRegistry {
             &mut exception_states,
         );
         let suspended = blocks.alloc(mir::BasicBlock {
+            profile: None,
             terminator_origin: Default::default(),
             name: "suspended".to_string(),
             statements: vec![switch.leave()],
@@ -119,10 +120,12 @@ impl CoroutineRegistry {
             unwind: None,
         });
         let completed = blocks.alloc(mir::BasicBlock {
+            profile: None,
             terminator_origin: Default::default(),
             name: "completed".to_string(),
             statements: vec![statement(mir::StatementKind::Call(mir::CallEffect::Unit(
                 mir::Call {
+                    profile: None,
                     target: resume.call(mir::Expr::local(
                         completion,
                         mir::Type::Interface(continuation_interface),
@@ -143,10 +146,12 @@ impl CoroutineRegistry {
             unwind: Some(switch.unwind),
         });
         let failed = blocks.alloc(mir::BasicBlock {
+            profile: None,
             terminator_origin: Default::default(),
             name: "failed".to_string(),
             statements: vec![statement(mir::StatementKind::Call(mir::CallEffect::Unit(
                 mir::Call {
+                    profile: None,
                     target: resume_with_exception.call(mir::Expr::local(
                         completion,
                         mir::Type::Interface(continuation_interface),
@@ -160,6 +165,7 @@ impl CoroutineRegistry {
             unwind: Some(switch.unwind),
         });
         let catch_pad = blocks.alloc(mir::BasicBlock {
+            profile: None,
             terminator_origin: Default::default(),
             name: "body_failure".to_string(),
             statements: vec![
@@ -183,12 +189,14 @@ impl CoroutineRegistry {
             unwind: Some(switch.catch_unwind),
         });
         let run_body = blocks.alloc(mir::BasicBlock {
+            profile: None,
             terminator_origin: Default::default(),
             name: "run".to_string(),
             statements: vec![statement(mir::StatementKind::Call(
                 mir::CallEffect::Value {
                     destination: step,
                     call: mir::Call {
+                        profile: None,
                         target: run
                             .call(mir::Expr::local(task, mir::Type::Interface(task_interface))),
                         args: vec![mir::Expr::local(
@@ -199,6 +207,7 @@ impl CoroutineRegistry {
                 },
             ))],
             terminator: mir::Terminator::Branch {
+                profile: None,
                 weights: None,
                 cond: mir::Expr::machine_eq(
                     mir::Expr::enum_tag(mir::Expr::local(step, step_ty.clone())),
@@ -217,6 +226,7 @@ impl CoroutineRegistry {
         ));
         let receiver_value = mir::Expr::local(receiver, mir::Type::Class(work_class));
         let entry = blocks.alloc(mir::BasicBlock {
+            profile: None,
             terminator_origin: Default::default(),
             name: "entry".to_string(),
             statements: vec![
@@ -254,6 +264,7 @@ impl CoroutineRegistry {
             }],
             return_ty: mir::Type::Unit,
             body: mir::Body {
+                profile_entry: None,
                 exception_states,
                 locals,
                 blocks,

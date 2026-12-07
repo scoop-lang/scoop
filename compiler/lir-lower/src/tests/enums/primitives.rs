@@ -35,6 +35,7 @@ fn lower_variant_primitives(
             ),
         )],
         mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: mir::Expr::variant_test(
                 &builder.enums,
@@ -83,6 +84,7 @@ fn lower_variant_primitives(
         Vec::new(),
         mir::Type::Unit,
         mir::Body {
+            profile_entry: None,
             exception_states: Default::default(),
             locals,
             blocks,
@@ -196,6 +198,7 @@ fn typed_variant_primitives_lower_through_niche_layout() {
             ),
         )],
         mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: mir::Expr::variant_test(
                 &builder.enums,
@@ -244,6 +247,7 @@ fn typed_variant_primitives_lower_through_niche_layout() {
         Vec::new(),
         mir::Type::Unit,
         mir::Body {
+            profile_entry: None,
             exception_states: Default::default(),
             locals,
             blocks,

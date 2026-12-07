@@ -37,6 +37,7 @@ pub(super) fn build(
     let switch =
         crate::task_context::TaskSwitch::new(core, &mut locals, &mut blocks, &mut exception_states);
     let catch = blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "callback.failure".to_string(),
         statements: vec![
@@ -63,6 +64,7 @@ pub(super) fn build(
     });
 
     let call = mir::Call {
+        profile: None,
         target: mir::CallTarget::Closure {
             function_type: managed_signature,
             receiver: Box::new(storage.closure.clone()),
@@ -94,6 +96,7 @@ pub(super) fn build(
     }
     success.push(switch.leave());
     let invoke = blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "callback.invoke".to_string(),
         statements: success,
@@ -102,6 +105,7 @@ pub(super) fn build(
     });
     let (fork, task) = crate::task_context::fork(core, storage.snapshot, &mut locals);
     let entry = blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "entry".to_string(),
         statements: vec![fork, switch.enter(task)],
@@ -116,6 +120,7 @@ pub(super) fn build(
         params: storage.params,
         return_ty: mir::Type::MachineScalar(mir::MachineScalarKind::ForeignCallbackStatus),
         body: mir::Body {
+            profile_entry: None,
             exception_states,
             locals,
             blocks,

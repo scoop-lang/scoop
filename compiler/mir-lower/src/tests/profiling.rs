@@ -16,7 +16,7 @@ fn lower_profile(
         Vec::new(),
         &[],
         elision,
-        input.enabled(),
+        input.instrumentation(),
     );
     input.apply(&mut module.meta.profiling);
     module
@@ -187,7 +187,13 @@ fn profiling_separates_consecutive_yields_and_source_entry_from_resume() {
     );
     h.functions[caller].is_suspend = true;
     let main = empty_main(&mut h);
-    let module = lower_profile(&h.finish_coroutines(main), ProfilingInput::Generate, true);
+    let program = h.finish_coroutines(main);
+    let module = lower_profile(&program, ProfilingInput::Generate, true);
+    let data = std::sync::Arc::default();
+    let feedback = lower_profile(&program, ProfilingInput::Use(&data), true);
+    assert_eq!(module.meta.profiling.plans, feedback.meta.profiling.plans);
+    let ordinary = lower_profile(&program, ProfilingInput::Off, true);
+    assert_eq!(mir::dump(&feedback), mir::dump(&ordinary));
     let source = layout(&module, "yieldCaller");
     assert_eq!(
         source

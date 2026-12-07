@@ -144,6 +144,7 @@ pub(super) fn project(
     }
     if !initial.is_empty() {
         function.body.entry = function.body.blocks.alloc(mir::BasicBlock {
+            profile: None,
             name: "coroutine.entry.fields".into(),
             statements: initial,
             terminator: mir::Terminator::Goto(function.body.entry),

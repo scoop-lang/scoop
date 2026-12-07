@@ -95,7 +95,7 @@ impl Lowerer {
                 &self.enums.defs,
                 &self.classes,
             );
-            if self.profiling {
+            if self.profiling.is_some() {
                 bodies.call_sites.insert(callable, body.call_sites);
             }
             let body = body.body;

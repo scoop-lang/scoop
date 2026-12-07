@@ -305,6 +305,7 @@ impl Writer<'_> {
                 weights: _,
                 then_block,
                 else_block,
+                ..
             } => {
                 self.tag("branch");
                 self.expr(cond);

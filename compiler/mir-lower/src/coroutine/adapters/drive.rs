@@ -84,6 +84,7 @@ pub(super) fn generate_work_method(
             mir::CallEffect::Value {
                 destination: step,
                 call: mir::Call {
+                    profile: None,
                     target: mir::CallTarget::Direct(mir::Callee::User(driver)),
                     args: vec![
                         adapter_frame(this, adapter, frame_class),
@@ -93,10 +94,12 @@ pub(super) fn generate_work_method(
             },
         )));
         let body = blocks.alloc(mir::BasicBlock {
+            profile: None,
             terminator_origin: Default::default(),
             name: format!("drive_{resume_state:?}"),
             statements,
             terminator: mir::Terminator::Branch {
+                profile: None,
                 weights: None,
                 cond: is_completed(step, outer_step.clone(), completed),
                 then_block: exits.completed,
@@ -105,6 +108,7 @@ pub(super) fn generate_work_method(
             unwind: Some(exits.catch_pad),
         });
         blocks.alloc(mir::BasicBlock {
+            profile: None,
             terminator_origin: Default::default(),
             name: format!("claim_{resume_state:?}"),
             statements: vec![statement(mir::StatementKind::ValDecl {
@@ -117,6 +121,7 @@ pub(super) fn generate_work_method(
                 ),
             })],
             terminator: mir::Terminator::Branch {
+                profile: None,
                 weights: None,
                 cond: machine_eq(
                     mir::Expr::local(
@@ -144,10 +149,12 @@ pub(super) fn generate_work_method(
         )
     };
     let failure_check = blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "check_failure".into(),
         statements: Vec::new(),
         terminator: mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: ready_is(ADAPTER_LATCHED_FAILURE),
             then_block: failure,
@@ -156,10 +163,12 @@ pub(super) fn generate_work_method(
         unwind: None,
     });
     let entry = blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "check_success".into(),
         statements: Vec::new(),
         terminator: mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: ready_is(ADAPTER_LATCHED_SUCCESS),
             then_block: success,
@@ -179,6 +188,7 @@ pub(super) fn generate_work_method(
         }],
         return_ty: mir::Type::Unit,
         body: mir::Body {
+            profile_entry: None,
             exception_states,
             locals,
             blocks,

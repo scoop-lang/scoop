@@ -20,11 +20,13 @@ fn ordinary_module(callable: crate::ExternalCallableUse) -> Module {
     let callable = external_callables.alloc(callable);
     let mut blocks = Arena::new();
     let entry = blocks.alloc(BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "entry".to_string(),
         statements: vec![Statement {
             debug_origin: Default::default(),
             kind: StatementKind::Call(CallEffect::Unit(Call {
+                profile: None,
                 target: CallTarget::Direct(Callee::External(callable)),
                 args: Vec::new(),
             })),
@@ -44,6 +46,7 @@ fn ordinary_module(callable: crate::ExternalCallableUse) -> Module {
         params: Vec::new(),
         return_ty: Type::Unit,
         body: Body {
+            profile_entry: None,
             exception_states: Default::default(),
             locals: Arena::new(),
             blocks,

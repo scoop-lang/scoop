@@ -20,6 +20,7 @@ fn guarded(negated: bool) -> (mir::Module, mir::FunctionId, mir::BlockId) {
     };
     let interface = *interface;
     let success = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "matched".into(),
         statements: calls,
@@ -27,6 +28,7 @@ fn guarded(negated: bool) -> (mir::Module, mir::FunctionId, mir::BlockId) {
         unwind: None,
     });
     let failure = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "missing".into(),
         statements: vec![],
@@ -50,6 +52,7 @@ fn guarded(negated: bool) -> (mir::Module, mir::FunctionId, mir::BlockId) {
         );
     }
     body.blocks[entry].terminator = mir::Terminator::Branch {
+        profile: None,
         weights: None,
         cond,
         then_block: if negated { failure } else { success },

@@ -444,7 +444,5 @@ fn statement_call_mut(statement: &mut mir::Statement) -> Option<&mut mir::Call> 
 }
 
 fn call(effect: &mir::CallEffect) -> &mir::Call {
-    match effect {
-        mir::CallEffect::Unit(call) | mir::CallEffect::Value { call, .. } => call,
-    }
+    effect.call()
 }

@@ -163,6 +163,7 @@ fn rewrite_body(
     let mut folded = blocks.into_iter().peekable();
     let mut reachable = vec![false; function.body.blocks.len()];
     let mut body = mir::Body {
+        profile_entry: function.body.profile_entry.clone(),
         locals: function.body.locals.clone(),
         exception_states: function.body.exception_states.clone(),
         blocks: la_arena::Arena::with_capacity(function.body.blocks.len()),
@@ -180,6 +181,7 @@ fn rewrite_body(
                 || !matches!(source.terminator, mir::Terminator::Unreachable)
                 || source.unwind.is_some();
             mir::BasicBlock {
+                profile: None,
                 name: source.name.clone(),
                 terminator_origin: source.terminator_origin.clone(),
                 statements: Vec::new(),

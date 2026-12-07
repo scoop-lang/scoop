@@ -131,19 +131,17 @@ fn fuse(
     observe: bool,
 ) -> Vec<FusionDecision> {
     let mut decisions = Vec::new();
-    let mut profile_inlined_at = Vec::new();
-    let mut heat = inline::with_profile(static_heat, None, profiling);
+    let block_origin = block.profile.as_deref();
+    let profile_inlined_at = block_origin
+        .filter(|_| observe && profiling.feedback.is_some())
+        .map(|marker| marker.resolve(profiling).inlined_at)
+        .unwrap_or_default();
+    let heat = inline::with_profile(static_heat, block_origin, profiling);
     let mut origins: HashMap<mir::LocalId, Origin> = HashMap::new();
     let mut removed = HashSet::new();
     for index in 0..block.statements.len() {
         let statement = &block.statements[index];
-        if let mir::StatementKind::ProfileCounter(marker) = &statement.kind {
-            if marker.kind == scoop_profile::PositionKind::Block {
-                if observe && profiling.feedback.is_some() {
-                    profile_inlined_at = marker.resolve(profiling).inlined_at;
-                }
-                heat = inline::with_profile(static_heat, Some(marker), profiling);
-            }
+        if matches!(statement.kind, mir::StatementKind::ProfileCounter(_)) {
             continue;
         }
         if let mir::StatementKind::Call(mir::CallEffect::Value { destination, call }) =

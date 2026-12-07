@@ -51,6 +51,7 @@ pub(super) fn prepare(module: &mut mir::Module, source: &hir::Module) {
                 kind: mir::StatementKind::Call(mir::CallEffect::Value {
                     destination: local,
                     call: mir::Call {
+                        profile: None,
                         target: mir::CallTarget::Direct(mir::Callee::Runtime(
                             mir::RuntimeFn::PrepareThrowable { trace_bytes },
                         )),

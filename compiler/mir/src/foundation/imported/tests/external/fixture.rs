@@ -94,6 +94,7 @@ impl Fixture {
         statements.push(Statement {
             debug_origin: Default::default(),
             kind: StatementKind::Call(CallEffect::Unit(Call {
+                profile: None,
                 target: CallTarget::Direct(Callee::External(protocol)),
                 args: Vec::new(),
             })),

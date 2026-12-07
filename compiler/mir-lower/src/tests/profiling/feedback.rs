@@ -5,6 +5,7 @@ use scoop_profile::{
 };
 
 mod additive;
+mod contexts;
 
 fn feedback(
     module: &mir::Module,
@@ -53,16 +54,15 @@ fn feedback(
     .into()
 }
 
-fn cost_program(addend: i32) -> hir::ExportHirOutput {
-    let mut h = Harness::new();
-    let (int, boolean, unit) = (h.int, h.boolean, h.unit);
+fn large_function(h: &mut Harness) -> hir::FunctionId {
+    let int = h.int;
     let mut locals = Arena::new();
     let input = locals.alloc(local("input", int));
     let value = locals.alloc(local("value", int));
     let mut statements = vec![val_decl(value, local_ref(input, int))];
     for _ in 0..55 {
         let updated = integer_binary(
-            &mut h,
+            h,
             hir::IntegerKind::SIGNED_32,
             hir::IntegerBinaryOperator::Add,
             local_ref(value, int),
@@ -76,13 +76,19 @@ fn cost_program(addend: i32) -> hir::ExportHirOutput {
     statements.push(stmt(hir::StatementKind::Return {
         value: local_ref(value, int),
     }));
-    let large = h.user_fn_full(
+    h.user_fn_full(
         "large",
         vec![],
         vec![param("input", int, input)],
         int,
         hir::Body { locals, statements },
-    );
+    )
+}
+
+fn cost_program(addend: i32) -> hir::ExportHirOutput {
+    let mut h = Harness::new();
+    let (int, boolean, unit) = (h.int, h.boolean, h.unit);
+    let large = large_function(&mut h);
     let mut locals = Arena::new();
     let input = locals.alloc(local("input", int));
     let active = locals.alloc(local("active", boolean));
@@ -126,6 +132,36 @@ fn cost_program(addend: i32) -> hir::ExportHirOutput {
         },
     );
     h.finish(main)
+}
+
+#[test]
+fn use_numbers_the_same_positions_without_changing_the_executable_cfg() {
+    let source = cost_program(0);
+    let generated = lower_profile(&source, ProfilingInput::Generate, false);
+    let data = feedback(&generated, |_, _| 1);
+    let used = lower_profile(&source, ProfilingInput::Use(&data), false);
+    let ordinary = lower_profile(&source, ProfilingInput::Off, false);
+    assert_eq!(generated.meta.profiling.plans, used.meta.profiling.plans);
+    assert_eq!(mir::dump(&used), mir::dump(&ordinary));
+    let (_, scope) = used
+        .functions
+        .iter()
+        .find(|(_, function)| function.name == "scope")
+        .unwrap();
+    assert!(scope.body.blocks.iter().any(|(_, block)| matches!(
+        block.terminator,
+        mir::Terminator::Branch {
+            profile: Some(_),
+            ..
+        }
+    )));
+    assert!(scope.body.blocks.iter().any(|(_, block)| {
+        block
+            .statements
+            .iter()
+            .enumerate()
+            .any(|(i, _)| mir::profile_call(block, i).is_some())
+    }));
 }
 
 #[test]

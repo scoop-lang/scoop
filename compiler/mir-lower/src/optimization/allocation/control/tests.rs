@@ -7,6 +7,7 @@ fn natural_loop_depth_merges_latches_and_accounts_for_unwind_nodes() {
     let ids = (0..7)
         .map(|id| {
             blocks.alloc(mir::BasicBlock {
+                profile: None,
                 terminator_origin: Default::default(),
                 name: format!("b{id}"),
                 statements: Vec::new(),
@@ -16,6 +17,7 @@ fn natural_loop_depth_merges_latches_and_accounts_for_unwind_nodes() {
         })
         .collect::<Vec<_>>();
     let branch = |then_block, else_block| mir::Terminator::Branch {
+        profile: None,
         weights: None,
         cond: mir::Expr::new(mir::Type::Boolean, mir::ExprKind::BoolLiteral(true)),
         then_block,
@@ -29,6 +31,7 @@ fn natural_loop_depth_merges_latches_and_accounts_for_unwind_nodes() {
     blocks[ids[4]].unwind = Some(ids[6]);
     blocks[ids[5]].terminator = mir::Terminator::Goto(ids[1]);
     let body = mir::Body {
+        profile_entry: None,
         exception_states: Default::default(),
         entry: ids[0],
         blocks,

@@ -45,6 +45,7 @@ pub(super) fn protocol_error_block(
     };
     let exception = locals.alloc(local("$protocol_error", mir::Type::Class(mir_class)));
     blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "coroutine.protocol_error".to_string(),
         statements: vec![
@@ -58,6 +59,7 @@ pub(super) fn protocol_error_block(
                 ),
             }),
             statement(mir::StatementKind::Call(mir::CallEffect::Unit(mir::Call {
+                profile: None,
                 target: mir::CallTarget::Direct(initializer),
                 args: vec![mir::Expr::local(exception, mir::Type::Class(mir_class))],
             }))),

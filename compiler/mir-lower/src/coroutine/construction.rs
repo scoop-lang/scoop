@@ -109,6 +109,7 @@ pub(super) fn wrapper_body(
         mir::CallEffect::Value {
             destination: step,
             call: mir::Call {
+                profile: None,
                 target: mir::CallTarget::Direct(mir::Callee::User(driver)),
                 args: vec![
                     mir::Expr::local(frame, mir::Type::Class(frame_class)),
@@ -118,6 +119,7 @@ pub(super) fn wrapper_body(
         },
     )));
     let entry = blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "entry".to_string(),
         statements,
@@ -127,6 +129,7 @@ pub(super) fn wrapper_body(
         unwind: None,
     });
     mir::Body {
+        profile_entry: None,
         exception_states: Default::default(),
         locals,
         blocks,
@@ -143,10 +146,12 @@ pub(super) fn dispatch_block(
     otherwise: mir::BlockId,
 ) -> mir::BlockId {
     blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: format!("coroutine.dispatch.{state}"),
         statements: Vec::new(),
         terminator: mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: machine_eq(
                 mir::Expr::local(

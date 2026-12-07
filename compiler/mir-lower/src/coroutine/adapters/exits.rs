@@ -46,6 +46,7 @@ pub(super) fn drive_exit_blocks(
         .result()
         .clone();
     let completed = blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "completed".to_string(),
         statements: vec![
@@ -55,6 +56,7 @@ pub(super) fn drive_exit_blocks(
                 frame_state(STATE_COMPLETED),
             ),
             statement(mir::StatementKind::Call(mir::CallEffect::Unit(mir::Call {
+                profile: None,
                 target: outer_resume.call(frame_field(
                     adapter_frame(this, adapter, frame_class),
                     frame_layout.completion.field_index(),
@@ -76,6 +78,7 @@ pub(super) fn drive_exit_blocks(
         unwind: Some(switch.unwind),
     });
     let suspended = blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "suspended".to_string(),
         statements: vec![switch.leave()],
@@ -85,6 +88,7 @@ pub(super) fn drive_exit_blocks(
         unwind: None,
     });
     let failed = blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "failed".to_string(),
         statements: vec![
@@ -94,6 +98,7 @@ pub(super) fn drive_exit_blocks(
                 frame_state(STATE_COMPLETED),
             ),
             statement(mir::StatementKind::Call(mir::CallEffect::Unit(mir::Call {
+                profile: None,
                 target: outer_failure.call(frame_field(
                     adapter_frame(this, adapter, frame_class),
                     frame_layout.completion.field_index(),
@@ -108,6 +113,7 @@ pub(super) fn drive_exit_blocks(
         unwind: Some(switch.unwind),
     });
     let catch_pad = blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "body_failure".to_string(),
         statements: vec![

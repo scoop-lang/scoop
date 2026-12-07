@@ -136,6 +136,7 @@ pub(super) fn dump_terminator(
             cond,
             then_block,
             else_block,
+            ..
         } => {
             out.push_str(&format!(
                 "{pad}branch bb{} bb{}",

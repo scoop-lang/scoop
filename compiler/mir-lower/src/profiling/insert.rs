@@ -1,6 +1,8 @@
 use super::*;
 use crate::cfg::CallSiteKind;
 
+/// Number the original CFG without introducing executable blocks or statements.
+/// Previously numbered operations can move into a generated coroutine driver.
 pub(super) fn positions(
     plan: mir::ProfilePlanId,
     function: &mut mir::Function,
@@ -8,116 +10,128 @@ pub(super) fn positions(
     sites: &mut [CallSite],
 ) -> Vec<Position> {
     let mut positions = Vec::new();
-    let entry = marker(plan, &mut positions, PositionKind::Entry);
+    let mut marker = |kind| {
+        let position = u32::try_from(positions.len()).expect("logical positions fit u32");
+        positions.push(Position { kind });
+        mir::ProfileMarker {
+            site: mir::ProfileSite { plan, position },
+            kind,
+            inlined_at: Vec::new(),
+        }
+    };
+    function.body.profile_entry = Some(marker(PositionKind::Entry));
+    let mut sites_at = HashMap::<_, Vec<_>>::new();
+    for site in sites {
+        sites_at
+            .entry((site.block, site.statement))
+            .or_default()
+            .push(site);
+    }
     for &id in order {
-        let original = std::mem::take(&mut function.body.blocks[id].statements);
-        let mut output = Vec::new();
-        let site_positions = sites
-            .iter()
-            .enumerate()
-            .filter(|(_, site)| site.block == id)
-            .map(|(index, site)| (index, site.statement))
-            .collect::<Vec<_>>();
-        let block_marker = marker(plan, &mut positions, PositionKind::Block);
-        let landing_pad = original.first().is_some_and(|statement| {
+        let block = &mut function.body.blocks[id];
+        block
+            .profile
+            .get_or_insert_with(|| Box::new(marker(PositionKind::Block)));
+        for index in 0..=block.statements.len() {
+            let mut registrations = sites_at.remove(&(id, index)).unwrap_or_default();
+            for site in &mut registrations {
+                if matches!(site.kind, CallSiteKind::Suspend(_)) {
+                    site.profile = Some(marker(PositionKind::Call));
+                }
+            }
+            if let Some(mir::Statement {
+                kind: mir::StatementKind::Call(effect),
+                ..
+            }) = block.statements.get_mut(index)
+            {
+                let origin = effect
+                    .call_mut()
+                    .profile
+                    .get_or_insert_with(|| Box::new(marker(PositionKind::Call)));
+                for site in registrations {
+                    if matches!(site.kind, CallSiteKind::Call) {
+                        site.profile = Some((**origin).clone());
+                    }
+                }
+            }
+        }
+        if let mir::Terminator::Branch { profile, .. } = &mut block.terminator {
+            profile.get_or_insert_with(|| {
+                Box::new([
+                    marker(PositionKind::ThenEdge),
+                    marker(PositionKind::ElseEdge),
+                ])
+            });
+        }
+    }
+    positions
+}
+
+/// Generate materializes probes only after the common logical layout (including
+/// generated callables) is complete. Use keeps the original executable CFG.
+pub(super) fn materialize(function: &mut mir::Function) {
+    let body = &mut function.body;
+    let mut branches = Vec::new();
+    for (id, block) in body.blocks.iter_mut() {
+        let mut origin = block
+            .profile
+            .as_deref()
+            .cloned()
+            .map(mir::ProfileMarker::statement);
+        let original = std::mem::take(&mut block.statements);
+        let mut statements = Vec::with_capacity(original.len() + usize::from(origin.is_some()));
+        let landing_pad = original.first().is_some_and(|s| {
             matches!(
-                statement.kind,
+                s.kind,
                 mir::StatementKind::Eh(mir::EhStatement::LandingPad { .. })
             )
         });
         if !landing_pad {
-            output.push(block_marker.clone());
+            statements.extend(origin.take());
         }
-        for boundary in 0..=original.len() {
-            for &(index, _) in site_positions
-                .iter()
-                .filter(|(_, position)| *position == boundary)
+        for statement in original {
+            if let mir::StatementKind::Call(effect) = &statement.kind
+                && let Some(marker) = effect.call().profile.as_deref()
             {
-                if matches!(sites[index].kind, CallSiteKind::Suspend(_)) {
-                    output.push(marker(plan, &mut positions, PositionKind::Call));
-                    sites[index].statement = output.len();
-                }
+                statements.push(marker.clone().statement());
             }
-            if let Some(statement) = original.get(boundary) {
-                if matches!(statement.kind, mir::StatementKind::Call(_))
-                    && !original.get(boundary.wrapping_sub(1)).is_some_and(|previous| matches!(&previous.kind, mir::StatementKind::ProfileCounter(marker) if marker.kind == PositionKind::Call))
-                {
-                    output.push(marker(plan, &mut positions, PositionKind::Call));
-                }
-                for &(index, _) in site_positions
-                    .iter()
-                    .filter(|(_, position)| *position == boundary)
-                {
-                    if matches!(sites[index].kind, CallSiteKind::Call) {
-                        sites[index].statement = output.len();
-                    }
-                }
-                output.push(statement.clone());
-                if boundary == 0 && landing_pad {
-                    output.push(block_marker.clone());
-                }
-            }
+            statements.push(statement);
+            statements.extend(origin.take());
         }
-        function.body.blocks[id].statements = output;
-        let terminator = function.body.blocks[id].terminator.clone();
+        block.statements = statements;
         if let mir::Terminator::Branch {
-            cond,
-            weights,
+            profile: Some(edges),
             then_block,
             else_block,
-        } = terminator
+            ..
+        } = &block.terminator
         {
-            let then_block = edge(
-                function,
-                marker(plan, &mut positions, PositionKind::ThenEdge),
-                then_block,
-            );
-            let else_block = edge(
-                function,
-                marker(plan, &mut positions, PositionKind::ElseEdge),
-                else_block,
-            );
-            function.body.blocks[id].terminator = mir::Terminator::Branch {
-                cond,
-                weights,
-                then_block,
-                else_block,
-            };
+            branches.push((id, (**edges).clone(), *then_block, *else_block));
         }
     }
-    let original_entry = function.body.entry;
-    function.body.entry = edge(function, entry, original_entry);
-    positions
-}
-
-fn marker(
-    plan: mir::ProfilePlanId,
-    positions: &mut Vec<Position>,
-    kind: PositionKind,
-) -> mir::Statement {
-    let position =
-        u32::try_from(positions.len()).expect("logical positions fit the counter index width");
-    positions.push(Position { kind });
-    mir::Statement {
-        debug_origin: Default::default(),
-        span: mir::SourceSpan::new(0, 0).expect("generated marker has an empty span"),
-        kind: mir::StatementKind::ProfileCounter(mir::ProfileMarker {
-            site: mir::ProfileSite { plan, position },
-            kind,
-            inlined_at: Vec::new(),
-        }),
+    for (id, [taken, other], then_block, else_block) in branches {
+        let targets = (edge(body, taken, then_block), edge(body, other, else_block));
+        let mir::Terminator::Branch {
+            then_block,
+            else_block,
+            ..
+        } = &mut body.blocks[id].terminator
+        else {
+            unreachable!()
+        };
+        (*then_block, *else_block) = targets;
+    }
+    if let Some(entry) = body.profile_entry.take() {
+        body.entry = edge(body, entry, body.entry);
     }
 }
 
-fn edge(
-    function: &mut mir::Function,
-    marker: mir::Statement,
-    target: mir::BlockId,
-) -> mir::BlockId {
-    function.body.blocks.alloc(mir::BasicBlock {
+fn edge(body: &mut mir::Body, marker: mir::ProfileMarker, target: mir::BlockId) -> mir::BlockId {
+    body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         name: "profile".into(),
         terminator_origin: Default::default(),
-        statements: vec![marker],
+        statements: vec![marker.statement()],
         terminator: mir::Terminator::Goto(target),
         unwind: None,
     })

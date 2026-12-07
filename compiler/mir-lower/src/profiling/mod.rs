@@ -26,8 +26,12 @@ pub enum ProfilingInput<'a> {
 }
 
 impl ProfilingInput<'_> {
-    pub(super) fn enabled(self) -> bool {
-        !matches!(self, Self::Off)
+    pub(super) fn instrumentation(self) -> Option<Instrumentation> {
+        match self {
+            Self::Off => None,
+            Self::Generate => Some(Instrumentation::Generate),
+            Self::Use(_) => Some(Instrumentation::Off),
+        }
     }
 
     pub(super) fn apply(self, profiling: &mut mir::MirProfiling) {
@@ -115,7 +119,12 @@ impl Planning {
         });
     }
 
-    pub(super) fn finish(mut self, module: &mut mir::Module) -> mir::MirProfiling {
+    pub(super) fn finish(
+        mut self,
+        module: &mut mir::Module,
+        imported: &mut ImportedBodies,
+        instrumentation: Instrumentation,
+    ) -> mir::MirProfiling {
         for (id, function) in module.functions.iter_mut() {
             if !self.original_functions.contains(&id) {
                 self.register(Owner::Local(id), function, &mut []);
@@ -123,6 +132,17 @@ impl Planning {
         }
         for (id, hook) in module.release_hooks.iter_mut() {
             self.register(Owner::Release(id), &mut hook.code, &mut []);
+        }
+        if instrumentation == Instrumentation::Generate {
+            for (_, function) in module.functions.iter_mut() {
+                insert::materialize(function);
+            }
+            for (_, hook) in module.release_hooks.iter_mut() {
+                insert::materialize(&mut hook.code);
+            }
+            for function in imported.functions.values_mut() {
+                insert::materialize(function);
+            }
         }
         let plans = self
             .snapshots

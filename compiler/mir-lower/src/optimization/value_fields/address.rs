@@ -200,6 +200,7 @@ impl Plan {
         }
         for (from, to) in self.edges {
             let edge = body.blocks.alloc(mir::BasicBlock {
+                profile: None,
                 name: "address.materialize".into(),
                 statements: vec![initialize()],
                 terminator: mir::Terminator::Goto(to),

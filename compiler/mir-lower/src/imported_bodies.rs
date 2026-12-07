@@ -88,7 +88,7 @@ impl Lowerer {
                 coroutine_eh: None,
             };
             let lowered = cfg::lower(body, return_ty.clone(), &self.enums.defs, &self.classes);
-            if self.profiling {
+            if self.profiling.is_some() {
                 call_sites.insert(callable, lowered.call_sites);
             }
             let body = lowered.body;

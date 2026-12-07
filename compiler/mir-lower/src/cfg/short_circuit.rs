@@ -19,6 +19,7 @@ impl CfgLowerer<'_> {
             (rhs_block, short_block)
         };
         self.seal(mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: lhs,
             then_block,

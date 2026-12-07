@@ -7,6 +7,7 @@ use crate::coroutine_registry::ProtocolMethod;
 
 #[derive(Clone)]
 pub(crate) struct CallSite {
+    pub(crate) profile: Option<mir::ProfileMarker>,
     pub(crate) block: mir::BlockId,
     /// Position in the ordinary CFG statement list. Registrations precede
     /// the statement at this position and may share the same insertion point.

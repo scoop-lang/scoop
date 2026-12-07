@@ -95,11 +95,13 @@ pub(super) fn generate_completion_method(
     let mut submitted = publish();
     submitted.push(statement(mir::StatementKind::Call(mir::CallEffect::Unit(
         mir::Call {
+            profile: None,
             target: resume.call(execution),
             args: vec![work, external],
         },
     ))));
     let dispatch = blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "publish_and_schedule".into(),
         statements: submitted,
@@ -109,6 +111,7 @@ pub(super) fn generate_completion_method(
         unwind: None,
     });
     let latched = blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "publish_during_call".into(),
         statements: publish(),
@@ -118,6 +121,7 @@ pub(super) fn generate_completion_method(
         unwind: None,
     });
     let claim_block = |expected, target, otherwise| mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: format!("claim_{expected:?}"),
         statements: vec![statement(mir::StatementKind::ValDecl {
@@ -130,6 +134,7 @@ pub(super) fn generate_completion_method(
             ),
         })],
         terminator: mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: machine_eq(
                 mir::Expr::local(
@@ -171,6 +176,7 @@ pub(super) fn generate_completion_method(
         ],
         return_ty: mir::Type::Unit,
         body: mir::Body {
+            profile_entry: None,
             exception_states: Default::default(),
             locals,
             blocks,

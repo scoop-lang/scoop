@@ -109,6 +109,7 @@ pub(super) fn rewrite_suspension_site(
             SuspendKind::Yield => {
                 current.statements.push(statement(mir::StatementKind::Call(
                     mir::CallEffect::Unit(mir::Call {
+                        profile: None,
                         target: mir::CallTarget::Direct(mir::Callee::User(adapter.resume)),
                         args: vec![
                             mir::Expr::local(adapter_local, mir::Type::Class(adapter.class)),
@@ -123,6 +124,7 @@ pub(super) fn rewrite_suspension_site(
             }
             SuspendKind::Intrinsic { method, receiver } => Some((
                 mir::CallEffect::Unit(mir::Call {
+                    profile: site.profile.clone().map(Box::new),
                     target: method.call(*receiver),
                     args: vec![adapter.reference(adapter_local)],
                 }),
@@ -200,6 +202,7 @@ pub(super) fn rewrite_suspension_site(
         ));
     }
     let resume_block = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: format!("coroutine.resume.{}", site.state),
         statements: resume_statements,

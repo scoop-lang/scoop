@@ -97,7 +97,7 @@ flowchart LR
     Facts --> Opt
 ```
 
-图中的反馈来自前一次训练。mir-lower 在两次构建的同一 MIR 边界确定逻辑位置，driver 将解码后的反馈交给它。在下一阶段，Generate 在训练路径上产生物理更新，Use 沿原 CFG 的非执行元数据匹配频次和类型。LIR 与 codegen 消费已选的计数布局或已匹配的分支权重。
+图中的反馈来自前一次训练。mir-lower 在两次构建的同一 MIR 边界确定逻辑位置，driver 将解码后的反馈交给它。Generate 在训练路径上产生物理更新，Use 沿原 CFG 的非执行元数据匹配频次。接收者类型的接入见 §9.7。LIR 与 codegen 消费已选的计数布局或已匹配的分支权重。
 
 ## 4. `.slib` 的 IR template 导出策略
 
@@ -173,7 +173,7 @@ off 关闭的是**通过普通导出正文进行的跨 Cone 优化**，不是禁
 
 在必要语义 lowering、具体化和 CFG 构造完成后，首次可选 MIR 优化之前，为有完整正文的 callable 建立采集计划。generation/use 必须使用同一个边界和编号算法。
 
-现有 pipeline 在构造协程 frame 之前已有 `inline_suspend_calls`，采集位置必须早于这一轮内联，不能只在 `run_current` 前编号。原始 callable 的标记随 hidden ABI 与状态机变换移动；变换中新生成的 callable 在其首次具有完整正文时建立自己的计划，保留已经携带的原正文标记。插入标记时同步更新 `pre_coroutine_call_sites` 的实际语句位置；handler 的块入口计数位于必要的 landing pad 指令之后，不破坏 LLVM EH 首指令要求。
+现有 pipeline 在构造协程 frame 之前已有 `inline_suspend_calls`，采集位置必须早于这一轮内联，不能只在 `run_current` 前编号。原始 callable 的标记随 hidden ABI 与状态机变换移动；变换中新生成的 callable 在其首次具有完整正文时建立自己的计划，保留已经携带的原正文标记。挂起注册与原调用在相同的语句边界编号，内联和协程改写传递其来源。Generate 在布局确定后发射探针，handler 的块入口计数位于 landing pad 之后。Use 在优化前后保持正常的可执行语句和边。
 
 位置使用以下信息：
 

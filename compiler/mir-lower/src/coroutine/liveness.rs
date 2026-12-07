@@ -178,6 +178,7 @@ pub(super) fn analyze_sites(
             SuspendSite {
                 kind: site.kind,
                 resume: ResumeSite {
+                    profile: calls[site.order].profile.clone(),
                     block: site.block,
                     statement: site.statement,
                     destination: site.destination,

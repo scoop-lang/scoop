@@ -39,6 +39,7 @@ pub(super) fn rewrite_registration(
     ));
 
     let register_call = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: format!("coroutine.register.{}", site.state),
         statements: vec![statement(mir::StatementKind::Call(call))],
@@ -48,6 +49,7 @@ pub(super) fn rewrite_registration(
     body.blocks[site.block].terminator = mir::Terminator::Goto(register_call);
 
     let success = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: format!("coroutine.registered_success.{}", site.state),
         statements: {
@@ -79,6 +81,7 @@ pub(super) fn rewrite_registration(
         unwind,
     });
     let failure = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: format!("coroutine.registered_failure.{}", site.state),
         statements: vec![
@@ -110,6 +113,7 @@ pub(super) fn rewrite_registration(
         unwind,
     });
     let suspended = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: format!("coroutine.registered_suspend.{}", site.state),
         statements: Vec::new(),
@@ -120,6 +124,7 @@ pub(super) fn rewrite_registration(
     });
     let invalid = protocol_error_block(lowerer, module, &mut body.locals, &mut body.blocks, unwind);
     let claim_success_frame = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: format!("coroutine.claim_success_frame.{}", site.state),
         statements: vec![statement(mir::StatementKind::ValDecl {
@@ -132,6 +137,7 @@ pub(super) fn rewrite_registration(
             ),
         })],
         terminator: mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: machine_eq(
                 mir::Expr::local(
@@ -146,6 +152,7 @@ pub(super) fn rewrite_registration(
         unwind,
     });
     let claim_failure_frame = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: format!("coroutine.claim_failure_frame.{}", site.state),
         statements: vec![statement(mir::StatementKind::ValDecl {
@@ -158,6 +165,7 @@ pub(super) fn rewrite_registration(
             ),
         })],
         terminator: mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: machine_eq(
                 mir::Expr::local(
@@ -172,10 +180,12 @@ pub(super) fn rewrite_registration(
         unwind,
     });
     let check_latched_failure = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: format!("coroutine.check_latched_failure.{}", site.state),
         statements: Vec::new(),
         terminator: mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: machine_eq(
                 atomic_field_load(
@@ -191,10 +201,12 @@ pub(super) fn rewrite_registration(
         unwind,
     });
     let check_latched_success = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: format!("coroutine.check_latched_success.{}", site.state),
         statements: Vec::new(),
         terminator: mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: machine_eq(
                 atomic_field_load(
@@ -210,6 +222,7 @@ pub(super) fn rewrite_registration(
         unwind,
     });
     let completion_spin = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: format!("coroutine.completion_backoff.{}", site.state),
         statements: Vec::new(),
@@ -217,10 +230,12 @@ pub(super) fn rewrite_registration(
         unwind: None,
     });
     let check_completing_failure = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: format!("coroutine.check_completing_failure.{}", site.state),
         statements: Vec::new(),
         terminator: mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: machine_eq(
                 atomic_field_load(
@@ -236,10 +251,12 @@ pub(super) fn rewrite_registration(
         unwind,
     });
     let completion_wait = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: format!("coroutine.completion_wait.{}", site.state),
         statements: Vec::new(),
         terminator: mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: machine_eq(
                 atomic_field_load(
@@ -258,6 +275,7 @@ pub(super) fn rewrite_registration(
         .push(mir::LoopHeaderPollTarget::new(completion_wait));
     body.blocks[completion_spin].terminator = mir::Terminator::Goto(completion_wait);
     let register_return = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: format!("coroutine.register_return.{}", site.state),
         statements: vec![statement(mir::StatementKind::ValDecl {
@@ -270,6 +288,7 @@ pub(super) fn rewrite_registration(
             ),
         })],
         terminator: mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: machine_eq(
                 mir::Expr::local(
@@ -284,6 +303,7 @@ pub(super) fn rewrite_registration(
         unwind,
     });
     let registration_propagate = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: format!("coroutine.registration_propagate.{}", site.state),
         statements: Vec::new(),
@@ -294,6 +314,7 @@ pub(super) fn rewrite_registration(
         unwind,
     });
     let registration_claim_frame = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: format!("coroutine.registration_claim_frame.{}", site.state),
         statements: vec![statement(mir::StatementKind::ValDecl {
@@ -306,6 +327,7 @@ pub(super) fn rewrite_registration(
             ),
         })],
         terminator: mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: machine_eq(
                 mir::Expr::local(
@@ -320,6 +342,7 @@ pub(super) fn rewrite_registration(
         unwind,
     });
     let registration_protocol = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: format!("coroutine.registration_protocol.{}", site.state),
         statements: vec![atomic_field_store(
@@ -331,6 +354,7 @@ pub(super) fn rewrite_registration(
         unwind,
     });
     let registration_protocol_claim_frame = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: format!("coroutine.registration_protocol_claim_frame.{}", site.state),
         statements: vec![statement(mir::StatementKind::ValDecl {
@@ -343,6 +367,7 @@ pub(super) fn rewrite_registration(
             ),
         })],
         terminator: mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: machine_eq(
                 mir::Expr::local(
@@ -357,6 +382,7 @@ pub(super) fn rewrite_registration(
         unwind,
     });
     let registration_spin = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: format!("coroutine.registration_backoff.{}", site.state),
         statements: Vec::new(),
@@ -364,6 +390,7 @@ pub(super) fn rewrite_registration(
         unwind: None,
     });
     let registration_check_completing_failure = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: format!(
             "coroutine.registration_check_completing_failure.{}",
@@ -371,6 +398,7 @@ pub(super) fn rewrite_registration(
         ),
         statements: Vec::new(),
         terminator: mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: machine_eq(
                 atomic_field_load(
@@ -386,10 +414,12 @@ pub(super) fn rewrite_registration(
         unwind,
     });
     let registration_wait = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: format!("coroutine.registration_wait.{}", site.state),
         statements: Vec::new(),
         terminator: mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: machine_eq(
                 atomic_field_load(
@@ -409,6 +439,7 @@ pub(super) fn rewrite_registration(
     body.blocks[registration_spin].terminator = mir::Terminator::Goto(registration_wait);
     let exception_state = body.exception_states.alloc(mir::ExceptionState);
     let registration_failure = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: format!("coroutine.registration_failure.{}", site.state),
         statements: vec![
@@ -440,6 +471,7 @@ pub(super) fn rewrite_registration(
             }),
         ],
         terminator: mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: machine_eq(
                 mir::Expr::local(
@@ -460,6 +492,7 @@ pub(super) fn rewrite_registration(
             let completed = step.completed();
             let payload = step.completed_payload();
             let ready = body.blocks.alloc(mir::BasicBlock {
+                profile: None,
                 terminator_origin: Default::default(),
                 name: format!("coroutine.returned_value.{}", site.state),
                 statements: vec![
@@ -488,6 +521,7 @@ pub(super) fn rewrite_registration(
                 unwind,
             });
             let claim = body.blocks.alloc(mir::BasicBlock {
+                profile: None,
                 terminator_origin: Default::default(),
                 name: format!("coroutine.returned_claim.{}", site.state),
                 statements: vec![statement(mir::StatementKind::ValDecl {
@@ -500,6 +534,7 @@ pub(super) fn rewrite_registration(
                     ),
                 })],
                 terminator: mir::Terminator::Branch {
+                    profile: None,
                     weights: None,
                     cond: machine_eq(
                         mir::Expr::local(
@@ -514,6 +549,7 @@ pub(super) fn rewrite_registration(
                 unwind,
             });
             mir::Terminator::Branch {
+                profile: None,
                 weights: None,
                 cond: is_completed(result, ty, completed),
                 then_block: claim,

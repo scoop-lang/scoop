@@ -198,6 +198,7 @@ fn short_loop_nongc_zero_step_and_branching_latch_keep_polls() {
             }),
             _ => {
                 function.body.blocks[inner].terminator = mir::Terminator::Branch {
+                    profile: None,
                     weights: None,
                     cond: mir::Expr::new(mir::Type::Boolean, mir::ExprKind::BoolLiteral(true)),
                     then_block: header,

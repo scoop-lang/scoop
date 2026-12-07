@@ -280,6 +280,7 @@ fn apply(
             let original = source.statements.pop().unwrap();
             source.statements.push(capture);
             let join = mir::BasicBlock {
+                profile: source.profile.clone(),
                 name: "dispatch.join".into(),
                 statements: tail,
                 terminator: std::mem::replace(&mut source.terminator, mir::Terminator::Unreachable),
@@ -288,6 +289,7 @@ fn apply(
             };
             let join = body.blocks.alloc(join);
             let arm = |name: &str, statement| mir::BasicBlock {
+                profile: None,
                 name: name.into(),
                 statements: vec![statement],
                 terminator: mir::Terminator::Goto(join),
@@ -306,6 +308,7 @@ fn apply(
                 .alloc(arm("dispatch.hit", stmt(mir::StatementKind::Call(fast))));
             let else_block = body.blocks.alloc(arm("dispatch.miss", original));
             body.blocks[block].terminator = mir::Terminator::Branch {
+                profile: None,
                 weights: Some(weights),
                 cond: observe(
                     mir::ReceiverClassOperation::Equals(class),

@@ -74,6 +74,7 @@ pub(super) fn rewrite(
             }
             SuspendKind::Intrinsic { method, receiver } => (
                 mir::CallEffect::Unit(mir::Call {
+                    profile: site.resume.profile.clone().map(Box::new),
                     target: method.call(*receiver),
                     args: vec![completion.clone()],
                 }),

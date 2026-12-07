@@ -161,6 +161,7 @@ fn expand(
         )
     };
     let clamp = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: format!("poll.clamp.{}", body.blocks.len()),
         statements: vec![mir::Statement {
@@ -204,10 +205,12 @@ fn expand(
             }
         };
         full_entry = body.blocks.alloc(mir::BasicBlock {
+            profile: None,
             terminator_origin: Default::default(),
             name: format!("poll.bounds.{}", body.blocks.len()),
             statements: Vec::new(),
             terminator: mir::Terminator::Branch {
+                profile: None,
                 weights: None,
                 cond: mir::Expr::integer_compare(
                     mir::IntegerComparisonOperation::new(kind, operator),
@@ -221,6 +224,7 @@ fn expand(
         });
     }
     let chunk = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: format!("poll.chunk.{}", body.blocks.len()),
         statements: vec![mir::Statement {
@@ -232,6 +236,7 @@ fn expand(
             span,
         }],
         terminator: mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: compare(
                 mir::IntegerComparisonOperator::GreaterThanOrEqual,
@@ -274,6 +279,7 @@ fn expand(
             span,
         });
         body.blocks[inner.latch].terminator = mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: compare(mir::IntegerComparisonOperator::NotEqual, constant(0)),
             then_block: inner.entry,

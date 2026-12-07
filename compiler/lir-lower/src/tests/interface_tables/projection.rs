@@ -58,6 +58,7 @@ fn real_parent_arguments_use_the_prefix_or_a_fixed_pointer_adjustment() {
             );
             function.body.blocks[function.body.entry].statements[1] =
                 stmt(mir::StatementKind::Call(mir::CallEffect::Unit(mir::Call {
+                    profile: None,
                     target: mir::CallTarget::Direct(mir::Callee::User(callee)),
                     args: vec![argument],
                 })));

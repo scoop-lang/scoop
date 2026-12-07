@@ -17,6 +17,7 @@ fn exit_reads_the_current_iteration_snapshot_from_either_body() {
     };
     let snapshot = mir::Expr::local(saved, mir::Type::Integer(mir::IntegerKind::SIGNED_64));
     let exit = function.body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "found.snapshot".into(),
         statements: Vec::new(),
@@ -26,6 +27,7 @@ fn exit_reads_the_current_iteration_snapshot_from_either_body() {
         unwind: None,
     });
     let latch = function.body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "search.update".into(),
         statements: source.statements[1..].to_vec(),
@@ -34,6 +36,7 @@ fn exit_reads_the_current_iteration_snapshot_from_either_body() {
     });
     function.body.blocks[inner].statements.truncate(1);
     function.body.blocks[inner].terminator = mir::Terminator::Branch {
+        profile: None,
         weights: None,
         cond: mir::Expr::integer_compare(
             mir::IntegerComparisonOperation::new(
