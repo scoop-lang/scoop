@@ -12,7 +12,7 @@ use serde::Deserialize;
 
 use crate::{Result, data};
 
-pub type Inputs = BTreeMap<Vec<PathBuf>, BTreeSet<PathBuf>>;
+pub type Inputs = BTreeMap<Vec<PathBuf>, BTreeMap<PathBuf, u64>>;
 
 #[derive(Deserialize)]
 struct MapSection<T> {
@@ -99,7 +99,7 @@ pub fn merge(inputs: &Inputs) -> Result<ReceiverData> {
             .map(|map| data::read_json::<MapSection<ReceiverMap>>(map))
             .collect::<Result<Vec<_>>>()?;
         let probes = probes(sections.into_iter().filter_map(|map| map.receivers));
-        for path in files {
+        for (path, &weight) in files {
             let content =
                 fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
             let file: ProcessFile =
@@ -107,6 +107,9 @@ pub fn merge(inputs: &Inputs) -> Result<ReceiverData> {
             for row in file.optimization.receivers {
                 let (id, ty, hits) = scoop_manifest::parse_receiver_observation(&row)
                     .map_err(|e| format!("{}: {e}", path.display()))?;
+                let hits = hits
+                    .checked_mul(weight)
+                    .ok_or("receiver observation count overflow")?;
                 let total = match probes.get(&id) {
                     Some(Probe::Mapped(key)) => counts
                         .entry(key.clone())
@@ -163,14 +166,17 @@ mod tests {
         let inputs = Inputs::from([
             (
                 vec![make_map("first.json", 5, true)],
-                BTreeSet::from([
-                    samples("a", r#""1 ff 99","1 22 1","2 22 7","3 22 2","4 22 6""#),
-                    samples("b", r#""1 ff 99","1 22 1""#),
+                BTreeMap::from([
+                    (
+                        samples("a", r#""1 ff 99","1 22 1","2 22 7","3 22 2","4 22 6""#),
+                        1,
+                    ),
+                    (samples("b", r#""1 ff 99","1 22 1""#), 1),
                 ]),
             ),
             (
                 vec![make_map("second.json", 6, false)],
-                BTreeSet::from([samples("c", r#""1 ff 17""#)]),
+                BTreeMap::from([(samples("c", r#""1 ff 17""#), 1)]),
             ),
         ]);
         let data = merge(&inputs).unwrap();

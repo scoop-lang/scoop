@@ -124,7 +124,7 @@ profiling 默认需要所选目标的专用系统库，目录为 `<sysroot>/lib/
 
 日常 PGO 使用 `scoop pgo instrument . -- <训练参数>`，然后执行 `scoop pgo optimize -o dist/app`。先安装所选目标的 profiling 组件；命令自动选择 Profiling/full 训练库和 Release/full 无探针库。重复 instrument 会追加样本；默认数据目录为调用 cwd 下的 `target/pgo`，`--data-dir` 可覆盖，`--target-dir` 不改变它。optimize 复用保存的实际根和构建设置，生成后不自动运行；切换 cwd 时指向原数据目录。`--no-run` 可先生成训练程序，按提示使用 `SCOOP_PROFILE_DIR` 外部运行后再 optimize。程序标准流和退出状态保留原用途，非零退出仍可能产生有效样本。
 
-训练时可重复使用 `--rebuild-cone group:name`，让选定依赖的库函数也消费应用反馈。`optimize` 从训练目录恢复同一选择，库源码须与应用已解析版本匹配。
+训练时可重复使用 `--rebuild-cone group:name`，让选定依赖的库函数也消费应用反馈。`optimize` 从训练目录恢复同一选择，库源码须与应用已解析版本匹配。 训练输出显示 run 名称，`scoop pgo optimize --run-weight run-ABC123=3` 会把该 run 中的执行次数和类型次数乘以 3，再与其他 run 相加。
 
 已有 Scoop 反馈索引时，底层入口为 `scoop build . --release --profile-use path/to/profile.json --profile-use-required`。它消费执行频次来调整 MIR 内联和字符串融合，默认选择组件中 `profiling/release` 的无探针 full 库，生成程序不再采集。`--profile-use-required` 要求本次源码构建图至少有一个优化决策实际使用反馈，在发布最终输出前检查；缺失或正文变化的局部计数仍按静态规则优化。索引、计数和映射更新会触发正常重编译，命中缓存则复用已有反馈摘要。`--profile-use` 仅能与 release 一起使用；该选项接收 Scoop 索引，不直接接收 `.profraw` 或 `.profdata`。便利命令内部固定启用该要求，不需要手工传入这些参数。
 

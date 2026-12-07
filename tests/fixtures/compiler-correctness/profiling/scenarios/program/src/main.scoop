@@ -1,0 +1,19 @@
+package dev.profiling
+
+interface Row { fun value(i: Int): Int }
+class First : Row { override fun value(i: Int): Int = i + 1 }
+class Second : Row { override fun value(i: Int): Int = i + 2 }
+
+fun main(args: Array<String>) {
+    val first = First()
+    val second = Second()
+    val cutoff = if (args[1L] == "interactive") 90 else 10
+    var i = 0
+    var total = 0
+    while (i < 100) {
+        val row: Row = if (i < cutoff) first else second
+        total += row.value(i)
+        i += 1
+    }
+    println(total)
+}

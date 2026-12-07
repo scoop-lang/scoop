@@ -82,20 +82,45 @@ impl Tools {
     }
 }
 
-pub fn merge(tools: &Tools, raw: &[PathBuf], output: &Path) -> Result<()> {
-    let status = Command::new(tools.profdata()?)
+pub fn merge(
+    tools: &Tools,
+    raw: &std::collections::BTreeMap<PathBuf, u64>,
+    output: &Path,
+) -> Result<()> {
+    use std::io::Write;
+    let mut command = Command::new(tools.profdata()?);
+    command
         .args(["merge", "--failure-mode=any", "--sparse=false", "-o"])
-        .arg(output)
-        .args(raw)
+        .arg(output);
+    for (path, weight) in raw {
+        if *weight == 1 {
+            command.arg(path);
+        } else {
+            let mut argument = std::ffi::OsString::from(format!("--weighted-input={weight},"));
+            argument.push(path);
+            command.arg(argument);
+        }
+    }
+    let result = command
         .stdin(Stdio::null())
         .stdout(Stdio::inherit())
-        .stderr(Stdio::inherit())
+        .stderr(Stdio::piped())
         .scoop_spawn()?
-        .wait()?;
-    if !status.success() {
-        return Err(
-            format!("profile merge failed ({status}); previous merged data was retained").into(),
-        );
+        .wait_with_output()?;
+    std::io::stderr().write_all(&result.stderr)?;
+    // LLVM 22 reports saturated counters on stderr even when the merge exits successfully.
+    if String::from_utf8_lossy(&result.stderr)
+        .lines()
+        .any(|line| line == "counter overflow" || line.ends_with(": counter overflow"))
+    {
+        return Err("profile counter overflow while merging training runs".into());
+    }
+    if !result.status.success() {
+        return Err(format!(
+            "profile merge failed ({}); previous merged data was retained",
+            result.status
+        )
+        .into());
     }
     Ok(())
 }

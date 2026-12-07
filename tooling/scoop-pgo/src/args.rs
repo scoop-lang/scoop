@@ -34,7 +34,7 @@ pub enum Command {
     /// Build with counters and collect a training run; append to the selected data directory.
     Instrument(Instrument),
     /// Build a release binary using the saved training configuration and matching data.
-    Optimize(Common),
+    Optimize(Optimize),
 }
 
 #[derive(Args)]
@@ -53,6 +53,26 @@ pub struct Common {
     pub dump_dir: Option<PathBuf>,
     #[arg(long, requires = "emit")]
     pub dump_scope: Option<DumpScope>,
+}
+
+#[derive(Args)]
+pub struct Optimize {
+    #[command(flatten)]
+    pub common: Common,
+    /// Multiply all observations of this run by a positive integer; may be repeated.
+    #[arg(long = "run-weight", value_name = "RUN=WEIGHT", value_parser = parse_run_weight)]
+    pub run_weights: Vec<(String, std::num::NonZeroU64)>,
+}
+
+fn parse_run_weight(value: &str) -> std::result::Result<(String, std::num::NonZeroU64), String> {
+    let (id, weight) = value
+        .split_once('=')
+        .filter(|(id, _)| !id.is_empty())
+        .ok_or_else(|| format!("invalid run weight {value:?}; expected RUN=WEIGHT"))?;
+    let weight = weight
+        .parse()
+        .map_err(|_| format!("invalid weight for {id}; expected a positive integer"))?;
+    Ok((id.to_owned(), weight))
 }
 
 #[derive(Args)]
@@ -152,7 +172,7 @@ mod tests {
         let cli = Cli::from_arg_matches(&matches).unwrap();
         let common = match cli.command {
             Command::Instrument(args) => args.common,
-            Command::Optimize(args) => args,
+            Command::Optimize(args) => args.common,
         };
         (common, provided)
     }

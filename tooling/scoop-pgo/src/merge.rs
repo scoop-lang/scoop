@@ -1,5 +1,6 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::num::NonZeroU64;
 use std::path::{Path, PathBuf};
 
 use scoop_protocol::HostPathCarrier;
@@ -23,17 +24,32 @@ struct State {
     schema: u32,
     target: String,
     inputs: Vec<Input>,
+    #[serde(default)]
+    run_weights: BTreeMap<String, u64>,
     /// Which training maps interpret the numeric probes of each process.
     #[serde(default)]
     receiver_groups: Vec<(Vec<HostPathCarrier>, Vec<HostPathCarrier>)>,
 }
 
-pub fn update(dataset: &Dataset, tools: &Tools, compiler: &Path, target: &str) -> Result<PathBuf> {
+pub fn update(
+    dataset: &Dataset,
+    tools: &Tools,
+    compiler: &Path,
+    target: &str,
+    weights: &[(String, NonZeroU64)],
+) -> Result<PathBuf> {
     let runs = dataset.root.join("runs");
     if !runs.try_exists()? {
         return Err("no training runs; use instrument first".into());
     }
-    let mut raw = BTreeSet::new();
+    let mut requested = BTreeMap::new();
+    for (id, weight) in weights {
+        if requested.insert(id.as_str(), weight.get()).is_some() {
+            return Err(format!("duplicate --run-weight for {id}").into());
+        }
+    }
+    let mut run_weights = BTreeMap::new();
+    let mut raw = BTreeMap::new();
     let mut maps = BTreeSet::new();
     let mut receivers = crate::receivers::Inputs::new();
     for directory in fs::read_dir(runs)? {
@@ -56,7 +72,16 @@ pub fn update(dataset: &Dataset, tools: &Tools, compiler: &Path, target: &str) -
                 .into());
             }
         }
+        let id = directory.file_name();
+        let selected = id.to_str().and_then(|id| requested.remove(id));
+        let weight = selected.unwrap_or(1);
         let files = data::raw_files(&directory.path())?;
+        if selected.is_some() && files.is_empty() {
+            return Err(format!("training run {} has no samples", id.display()).into());
+        }
+        if weight != 1 {
+            run_weights.insert(id.to_string_lossy().into_owned(), weight);
+        }
         if files.is_empty() {
             continue;
         }
@@ -64,28 +89,39 @@ pub fn update(dataset: &Dataset, tools: &Tools, compiler: &Path, target: &str) -
             run.raw = files;
             data::write_json(&record, &run)?;
         }
-        raw.extend(run.raw.iter().map(|path| directory.path().join(path)));
+        raw.extend(
+            run.raw
+                .iter()
+                .map(|path| (directory.path().join(path), weight)),
+        );
         let run_maps = run
             .maps
             .iter()
             .map(|path| dataset.root.join(path))
             .collect::<Vec<_>>();
         if run.collect_receivers {
-            receivers.entry(run_maps.clone()).or_default().extend(
-                run.raw
-                    .iter()
-                    .map(|path| directory.path().join(path).with_file_name("receivers.toml")),
-            );
+            receivers
+                .entry(run_maps.clone())
+                .or_default()
+                .extend(run.raw.iter().map(|path| {
+                    (
+                        directory.path().join(path).with_file_name("receivers.toml"),
+                        weight,
+                    )
+                }));
         }
         maps.extend(run_maps);
+    }
+    if let Some(id) = requested.keys().next() {
+        return Err(format!("unknown training run {id}").into());
     }
     if raw.is_empty() {
         return Err("no runtime counters were collected; run the instrumented program using the recorded SCOOP_PROFILE_DIR".into());
     }
     let inputs = raw
-        .iter()
+        .keys()
         .chain(&maps)
-        .chain(receivers.values().flatten())
+        .chain(receivers.values().flat_map(|files| files.keys()))
         .map(|path| {
             let metadata =
                 fs::metadata(path).map_err(|e| format!("profile input {}: {e}", path.display()))?;
@@ -100,12 +136,13 @@ pub fn update(dataset: &Dataset, tools: &Tools, compiler: &Path, target: &str) -
         schema: data::SCHEMA,
         target: target.to_owned(),
         inputs,
+        run_weights,
         receiver_groups: receivers
             .iter()
             .map(|(maps, files)| {
                 Ok((
                     maps.iter().map(|p| data::path(p)).collect::<Result<_>>()?,
-                    files.iter().map(|p| data::path(p)).collect::<Result<_>>()?,
+                    files.keys().map(|p| data::path(p)).collect::<Result<_>>()?,
                 ))
             })
             .collect::<Result<_>>()?,
@@ -142,11 +179,7 @@ pub fn update(dataset: &Dataset, tools: &Tools, compiler: &Path, target: &str) -
     let stage = tempfile::Builder::new()
         .prefix(".merge-")
         .tempdir_in(&dataset.root)?;
-    process::merge(
-        tools,
-        &raw.into_iter().collect::<Vec<_>>(),
-        &stage.path().join("counts.profdata"),
-    )?;
+    process::merge(tools, &raw, &stage.path().join("counts.profdata"))?;
     let receiver_file = if receivers.is_empty() {
         None
     } else {

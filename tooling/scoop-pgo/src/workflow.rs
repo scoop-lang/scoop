@@ -21,7 +21,7 @@ pub fn execute(parsed: Parsed) -> Result<Option<ExitStatus>> {
     let instrumenting = matches!(parsed.cli.command, args::Command::Instrument(_));
     let common = match &parsed.cli.command {
         args::Command::Instrument(args) => &args.common,
-        args::Command::Optimize(args) => args,
+        args::Command::Optimize(args) => &args.common,
     };
     args::validate_fixed_modes(common, &parsed.provided)?;
     let dataset = Dataset::open(cwd.join(&common.data_dir))?;
@@ -93,8 +93,14 @@ pub fn execute(parsed: Parsed) -> Result<Option<ExitStatus>> {
         || saved
             .as_ref()
             .is_some_and(|saved| saved.invocation.enable_startup_stats);
-    if !instrumenting {
-        options.profile_use = Some(merge::update(&dataset, &tools, &compiler, &target)?);
+    if let args::Command::Optimize(args) = &parsed.cli.command {
+        options.profile_use = Some(merge::update(
+            &dataset,
+            &tools,
+            &compiler,
+            &target,
+            &args.run_weights,
+        )?);
     }
     let phase = if instrumenting {
         "instrumented"
@@ -178,7 +184,14 @@ pub fn execute(parsed: Parsed) -> Result<Option<ExitStatus>> {
         raw: Vec::new(),
     };
     data::write_json(&directory.join("run.json"), &run)?;
-    eprintln!("Instrumented {}", destination.display());
+    eprintln!(
+        "Instrumented {} (training run {})",
+        destination.display(),
+        directory
+            .file_name()
+            .expect("a run directory is named")
+            .display()
+    );
     if args.no_run {
         eprintln!(
             "For an external run, set SCOOP_PROFILE_DIR to {}",
@@ -229,7 +242,7 @@ pub fn execute(parsed: Parsed) -> Result<Option<ExitStatus>> {
             .scoopc
             .as_deref()
             .ok_or("build result is missing its compiler")?;
-        merge::update(&dataset, &tools, compiler, target).map(|_| ())
+        merge::update(&dataset, &tools, compiler, target, &[]).map(|_| ())
     };
     if !status.success() {
         if let Err(error) = collection {

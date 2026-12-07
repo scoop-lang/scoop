@@ -632,7 +632,7 @@ LIR 将这份分布和实际发射函数的独立入口次数传给 codegen，�
 
 #### 第三阶段 多场景配权与比较
 
-拟让 `scoop pgo optimize --run-weight <run-id>=<正整数>` 对选定训练 run 设置权重。未列出的 run 权重为 1。权重是原始次数的乘数，业务请求比例要结合各 run 已训练的请求数换算。LLVM 频次和同一 run 的接收者类型次数都先加权后相加，仍使用各自构建的站点映射，第四阶段新增的值分布遵循同一规则。权重和输入集合共同决定是否重新合并，修改权重可直接复用已有训练。未知 run、非法权重或无法表示的加权结果给出诊断，失败保留上次结果。[现有合并入口](../../tooling/scoop-pgo/src/merge.rs) · [LLVM 加权合并](https://releases.llvm.org/22.1.0/docs/CommandGuide/llvm-profdata.html#merge)
+`scoop pgo optimize --run-weight <run-id>=<正整数>` 对选定训练 run 设置权重。未列出的 run 权重为 1。权重是原始次数的乘数，业务请求比例要结合各 run 已训练的请求数换算。LLVM 频次和同一 run 的接收者类型次数都先加权后相加，仍使用各自构建的站点映射，第四阶段新增的值分布遵循同一规则。权重和输入集合共同决定是否重新合并，修改权重可直接复用已有训练。未知 run、非法权重或无法表示的加权结果给出诊断，失败保留上次结果。[现有合并入口](../../tooling/scoop-pgo/src/merge.rs) · [LLVM 加权合并](https://releases.llvm.org/22.1.0/docs/CommandGuide/llvm-profdata.html#merge)
 
 拟提供只读的 `scoop pgo compare <基线索引> <对照索引>`。按事件种类分别比较函数入口、对应分支或同一站点的类型分布。两侧各按自己观测到的总数归一化，对能按正文、位置和展开栈配对的项累加较小占比。报告重合度、变化最大的热点、两侧独有或正文已变的占比及覆盖缺口。无样本的一侧标为无法比较。[LLVM 分布重合度](https://releases.llvm.org/22.1.0/docs/CommandGuide/llvm-profdata.html#overlap)
 
