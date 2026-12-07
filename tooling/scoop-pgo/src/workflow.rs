@@ -20,6 +20,14 @@ pub fn execute(parsed: Parsed) -> Result<Option<ExitStatus>> {
     let cwd = std::env::current_dir()?;
     let instrumenting = matches!(parsed.cli.command, args::Command::Instrument(_));
     let common = match &parsed.cli.command {
+        args::Command::SampleBuild(common) => {
+            crate::samples::prepare(&parsed, common, &cwd)?;
+            return Ok(None);
+        }
+        args::Command::Optimize(args) if args.sample_build.is_some() => {
+            crate::samples::optimize(&parsed, args, &cwd)?;
+            return Ok(None);
+        }
         args::Command::Instrument(args) => &args.common,
         args::Command::Optimize(args) => &args.common,
         args::Command::Compare {
@@ -303,7 +311,7 @@ pub fn execute(parsed: Parsed) -> Result<Option<ExitStatus>> {
     Ok(Some(status))
 }
 
-fn compatible(previous: &BuildInvocation, current: &BuildInvocation) -> Result<()> {
+pub(crate) fn compatible(previous: &BuildInvocation, current: &BuildInvocation) -> Result<()> {
     let semantic = |invocation: &BuildInvocation| -> Result<Value> {
         let mut value = serde_json::to_value(&invocation.options)?;
         let fields = value.as_object_mut().expect("build options are an object");

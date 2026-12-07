@@ -19,6 +19,9 @@ pub struct Cli {
     /// Paired LLVM merge tool, for a development toolchain outside an installation.
     #[arg(long, global = true)]
     pub llvm_profdata: Option<PathBuf>,
+    /// Paired LLVM sample converter for a development toolchain.
+    #[arg(long, global = true)]
+    pub llvm_profgen: Option<PathBuf>,
     #[arg(long, global = true)]
     pub package_manager: Option<PathBuf>,
     #[arg(long, global = true)]
@@ -33,6 +36,8 @@ pub struct Cli {
 pub enum Command {
     /// Build with counters and collect a training run; append to the selected data directory.
     Instrument(Instrument),
+    /// Build an ordinary Linux GNU Release image and save its source coordinates for perf.
+    SampleBuild(Common),
     /// Build a release binary using the saved training configuration and matching data.
     Optimize(Optimize),
     /// Compare two same-target Scoop indices and print distribution overlap as JSON.
@@ -44,7 +49,7 @@ pub enum Command {
     },
 }
 
-#[derive(Args)]
+#[derive(Args, Clone)]
 pub struct Common {
     #[command(flatten)]
     pub build: BuildOptions,
@@ -69,6 +74,12 @@ pub struct Optimize {
     /// Multiply all observations of this run by a positive integer; may be repeated.
     #[arg(long = "run-weight", value_name = "RUN=WEIGHT", value_parser = parse_run_weight)]
     pub run_weights: Vec<(String, std::num::NonZeroU64)>,
+    /// Release build record for a Linux perf training run.
+    #[arg(long, requires = "perf_data", conflicts_with = "run_weights")]
+    pub sample_build: Option<PathBuf>,
+    /// Linux perf recording with user-mode branch stacks.
+    #[arg(long, requires = "sample_build")]
+    pub perf_data: Option<PathBuf>,
 }
 
 fn parse_run_weight(value: &str) -> std::result::Result<(String, std::num::NonZeroU64), String> {
@@ -179,6 +190,7 @@ mod tests {
         let cli = Cli::from_arg_matches(&matches).unwrap();
         let common = match cli.command {
             Command::Instrument(args) => args.common,
+            Command::SampleBuild(common) => common,
             Command::Optimize(args) => args.common,
             Command::Compare { .. } => panic!("expected a build command"),
         };

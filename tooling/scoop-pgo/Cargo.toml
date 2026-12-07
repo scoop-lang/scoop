@@ -4,6 +4,7 @@ edition.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+object.workspace = true
 scoop.workspace = true
 scoop-profile.workspace = true
 scoop-manifest.workspace = true

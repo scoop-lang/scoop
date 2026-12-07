@@ -4,6 +4,10 @@
 
 原型分支为 `codex/profiling-pgo`，五阶段实现使用 `codex/pgo-production`。每个完整变更在本地完成针对性验证后提交、推送，再合并最新 `origin/main`；跨平台验证按完整大项安排，不逐文件重复全量测试。原始日志和临时训练产物保存在仓库外，完成一轮后清理不再使用的文件。
 
+## 2026-12-08 普通 Release 的采样反馈
+
+`sample-build` 保存 x86_64 GNU ELF build ID、独立 DWARF 和原始调用映射。`optimize --sample-build … --perf-data …` 匹配采样映像、调用 perf 与配套 LLVM，按原始正文版本、调用位置及内联链传递相对样本权重。等成本调用交换样本后，MIR 用例中只有相应热调用触发追加内联。Darwin 上以相同参数验证了普通 Release 增加 `--emit symbols` 后的 192,384 字节机器指令逐字节一致。Linux 原生录制的验收单列。[使用方法](../../tooling/scoop-pgo/README.md#linux-上用-cpu-样本指导内联)
+
 ## 2026-12-08 托管回调目标反馈
 
 同一回调位置在 100 次训练里 99 次调用捕获闭包，另一次调用具名函数引用。两个不同的捕获对象映射到同一正文。实际 LIR 命中分支直接调用该正文，慢路保留原闭包分派，守卫权重为 99∶1。关闭和开启守卫时，训练输入、反向输入和第三个目标分别得到 6105、3892、9900；各组的目标与实参各求值 100 次。主动 GC、捕获值读取及异常出口均纳入用例。[正式用例](../../tests/fixtures/compiler-correctness/profiling/callable-targets/fixture.toml)

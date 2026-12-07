@@ -44,6 +44,18 @@ scoop pgo optimize --data-dir training --emit optimizations --dump-dir observati
 
 optimize 自动选择 Release/full 系统库，要求至少一个正常优化决策实际使用反馈，成功后生成无探针的 binary；不会自动运行结果。保留为外部调用的系统函数使用组件中的普通 Release 机器码，并未按当前应用数据重编译。第三方预编译库的缺探针或缺映射情况会单独报告。
 
+## Linux 上用 CPU 样本指导内联
+
+在 x86_64 GNU 目标上，通过 `sample-build` 生成带行表的普通 Release 可执行文件和配套独立调试文件。使用提供用户态分支栈的处理器与 Linux perf 录制同一映像。例如，以下三条命令从源码构建输入项目，采集一次完整解码，再用其热点指导追加内联。
+
+```sh
+scoop pgo sample-build . --data-dir target/cpu -o target/decoder
+perf record -e cycles:u -j any,u --buildid-all -o target/cpu/perf.data -- target/decoder corpus/train.json
+scoop pgo optimize --sample-build target/cpu/sample-build.json --perf-data target/cpu/perf.data -o target/decoder-pgo
+```
+
+在第一步用 `--rebuild-cone scoop:scoop.json` 可将库的独立正文纳入采集映射。反馈构建沿用相同库范围。转换按 ELF build ID 匹配映像，读取匹配的调试文件及本次编译的符号映射。`samples/profile.json` 记录函数和调用位置的相对样本权重，并列出歧义与未归属的权重。输入未变时可复用 `samples/counts.sampleprof` 和索引。给最后一步添加 `--emit optimizations --dump-dir target/cpu/decisions` 可查看采用 `cpu-sample` 的调用点。开发工具链可用 `--llvm-profgen` 和 `--llvm-profdata` 指定同版 LLVM 22.1 工具。
+
 ## 数据与失败处理
 
 `build.json` 保存最近一次成功训练构建；`builds/<link-fingerprint>/` 保存其独立映射副本；`runs/<run-id>/run.json` 记录运行配置与状态，其进程子目录由 runtime 写入 `counts.profraw` 和 `runtime.jsonl`。`merged/` 保存 `counts.profdata`、可直接用于低层 `--profile-use` 的 `profile.json`、`summary.json` 和输入更新记录。`optimization.json` 保存反馈消费者和最终输出路径。runtime 时间信息不混入执行频次。

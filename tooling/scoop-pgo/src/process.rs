@@ -11,6 +11,7 @@ pub struct Tools {
     pub sysroot: PathBuf,
     pub package_manager: PathBuf,
     llvm_profdata: Option<PathBuf>,
+    llvm_profgen: Option<PathBuf>,
 }
 
 impl Tools {
@@ -59,26 +60,37 @@ impl Tools {
             sysroot: cwd.join(sysroot),
             package_manager: cwd.join(package_manager),
             llvm_profdata: cli.llvm_profdata.as_ref().map(|path| cwd.join(path)),
+            llvm_profgen: cli.llvm_profgen.as_ref().map(|path| cwd.join(path)),
         })
     }
 
     pub fn profdata(&self) -> Result<PathBuf> {
-        if let Some(explicit) = &self.llvm_profdata {
-            return Ok(explicit.clone());
+        self.llvm_tool("llvm-profdata", self.llvm_profdata.as_deref())
+    }
+
+    pub fn profgen(&self) -> Result<PathBuf> {
+        self.llvm_tool("llvm-profgen", self.llvm_profgen.as_deref())
+    }
+
+    fn llvm_tool(&self, name: &str, explicit: Option<&Path>) -> Result<PathBuf> {
+        if let Some(path) = explicit {
+            return Ok(path.to_owned());
         }
         for candidate in [
             self.sysroot
                 .join("libexec/llvm/bin")
-                .join(scoop_toolchain::host_executable_name("llvm-profdata")),
+                .join(scoop_toolchain::host_executable_name(name)),
             self.sysroot
                 .join("bin")
-                .join(scoop_toolchain::host_executable_name("scoop-llvm-profdata")),
+                .join(scoop_toolchain::host_executable_name(format!(
+                    "scoop-{name}"
+                ))),
         ] {
             if candidate.try_exists()? {
                 return Ok(candidate);
             }
         }
-        Err(format!("paired llvm-profdata is missing from {}; install the matching host tools, or use --llvm-profdata for a development build", self.sysroot.display()).into())
+        Err(format!("paired {name} is missing from {}; install the matching host tools, or use --{name} for a development build",self.sysroot.display()).into())
     }
 }
 

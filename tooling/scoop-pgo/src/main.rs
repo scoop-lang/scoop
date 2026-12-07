@@ -7,6 +7,7 @@ mod data;
 mod merge;
 mod process;
 mod receivers;
+mod samples;
 mod workflow;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;

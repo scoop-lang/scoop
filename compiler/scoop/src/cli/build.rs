@@ -41,12 +41,9 @@ pub(super) fn requests(
             "--profile-use requires --profile release (or --release)",
         ));
     }
-    if !args.rebuild_cones.is_empty()
-        && profile != BuildProfile::Profiling
-        && args.profile_use.is_none()
-    {
+    if !args.rebuild_cones.is_empty() && profile == BuildProfile::Debug {
         return Err(config(
-            "--rebuild-cone requires profiling or a release build with --profile-use",
+            "--rebuild-cone requires a profiling or release build",
         ));
     }
     if args.profile_counter_layout.is_some() && profile != BuildProfile::Profiling {
