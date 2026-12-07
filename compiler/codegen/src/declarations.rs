@@ -14,7 +14,7 @@ pub(crate) fn declare_function<'ctx>(
     profile: ValidatedBackendProfile,
     function: &Function,
     definition: bool,
-) -> Result<(), CodegenError> {
+) -> Result<inkwell::values::FunctionValue<'ctx>, CodegenError> {
     let managed_address_space = profile.managed_address_space_contract();
     let fn_ty = abi::function_type(
         context,
@@ -44,7 +44,7 @@ pub(crate) fn declare_function<'ctx>(
             context.create_enum_attribute(Attribute::get_named_enum_kind_id("nounwind"), 0),
         );
     }
-    Ok(())
+    Ok(llvm_function)
 }
 
 /// Declare one external Scoop callable from its selected semantic

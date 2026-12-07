@@ -179,28 +179,80 @@ fn profiling_sets_llvm_module_summary_from_the_linked_distribution() {
         hash: record.hash,
         counts: vec![10, 90],
     };
+    let caller = BodyKey {
+        fingerprint: scoop_wire::Digest256::from_array([8; 32]).into(),
+        body: BodyId::from_key(odr_callable_body("profile-caller").identity_record().key()),
+    };
+    let caller_body = BodyLayout {
+        key: caller,
+        name: "caller".into(),
+        positions: [PositionKind::Entry, PositionKind::Call]
+            .map(|kind| Position { kind })
+            .into(),
+    };
+    let copy = Record::new(
+        "caller".into(),
+        caller,
+        vec![Counter {
+            location: Location {
+                body: key,
+                position: 0,
+            },
+            inlined_at: vec![scoop_profile::InlineOrigin::Call(Location {
+                body: caller,
+                position: 1,
+            })],
+        }],
+    );
+    let caller_raw = IndexedRecord {
+        name: b"caller".to_vec(),
+        hash: copy.hash,
+        counts: vec![90, 1],
+    };
     let map = ProfileMap {
         schema: scoop_profile::SCHEMA,
         target: "test".into(),
         receivers: None,
-        bodies: vec![body],
-        records: vec![record],
+        bodies: vec![body, caller_body],
+        records: vec![record, copy],
     };
-    let feedback = Feedback::from_records("test", &[map], &[raw]).unwrap();
-    module.meta.profile_summary = Some(feedback.program);
+    let feedback = Feedback::from_records("test", &[map], &[raw, caller_raw]).unwrap();
+    assert_eq!(
+        feedback.count(Location {
+            body: key,
+            position: 0
+        }),
+        scoop_profile::Count::Observed {
+            value: 100,
+            partial: false
+        }
+    );
+    let entries = feedback.entry_counts([key], &[]);
+    module.meta.machine_profile = Some(scoop_lir::MachineProfile {
+        program: feedback.program,
+        entries,
+    });
+
     let ir = ir_of(&module);
     for field in [
         r#"!"ProfileSummary""#,
+        r#"!"function_entry_count", i64 10"#,
         r#"!"InstrProf""#,
         r#"!"TotalCount", i64 100"#,
         r#"!"MaxFunctionCount", i64 10"#,
         r#"!"MaxInternalCount", i64 90"#,
-        r#"!"NumFunctions", i64 1"#,
+        r#"!"NumFunctions", i64 2"#,
         r#"!"NumCounts", i64 2"#,
         "!{i32 990000, i64 10, i32 2}",
     ] {
         assert!(ir.contains(field), "{field}: {ir}");
     }
-    module.meta.profile_summary.as_mut().unwrap().total_count = None;
+    module
+        .meta
+        .machine_profile
+        .as_mut()
+        .unwrap()
+        .program
+        .total_count = None;
     assert!(!ir_of(&module).contains(r#"!"ProfileSummary""#));
 }

@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{BodyId, Fingerprint};
 
-pub const SCHEMA: u32 = 4;
+pub const SCHEMA: u32 = 5;
 
 /// A logical body and the exact pre-optimization body/layout being measured.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
@@ -77,6 +77,8 @@ pub struct Record {
     pub entry_counter: u32,
     /// One representative counter per reachable, non-forwarding machine block.
     pub block_counters: Vec<Option<u32>>,
+    /// Logical positions at which a distinct direct Scoop call was emitted.
+    pub direct_calls: std::collections::BTreeMap<u32, BodyId>,
 }
 
 impl Record {
@@ -103,6 +105,7 @@ impl Record {
             Some(owner),
             entry.try_into().expect("profile positions fit u32"),
             Vec::new(),
+            Default::default(),
         )
     }
 
@@ -113,9 +116,10 @@ impl Record {
         owner: Option<BodyKey>,
         entry_counter: u32,
         block_counters: Vec<Option<u32>>,
+        direct_calls: std::collections::BTreeMap<u32, BodyId>,
     ) -> Self {
         let mut hash = scoop_wire::CanonicalHashStream::new();
-        hash.update_raw(b"scoop-physical-profile-v4");
+        hash.update_raw(b"scoop-physical-profile-v5");
         hash.update_raw(&[u8::from(owner.is_some())]);
         if let Some(owner) = owner {
             hash_location(
@@ -149,6 +153,11 @@ impl Record {
         for index in &block_counters {
             hash.update_raw(&index.map_or(0, |i| u64::from(i) + 1).to_le_bytes());
         }
+        hash.update_raw(&(direct_calls.len() as u64).to_le_bytes());
+        for (position, callee) in &direct_calls {
+            hash.update_raw(&position.to_le_bytes());
+            hash.update_raw(callee.as_array());
+        }
         let hash = hash.finalize();
         let hash = u64::from_le_bytes(
             hash.as_array()[..8]
@@ -163,6 +172,7 @@ impl Record {
             owner,
             entry_counter,
             block_counters,
+            direct_calls,
         }
     }
 }

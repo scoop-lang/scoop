@@ -66,6 +66,7 @@ impl Record {
         entry: Option<&Counter>,
         observations: impl IntoIterator<Item = Observation>,
         blocks: impl IntoIterator<Item = BlockObservation<'a>>,
+        calls: impl IntoIterator<Item = (&'a Counter, crate::BodyId)>,
     ) -> Self {
         let mut relations = BTreeMap::new();
         for Observation { counter, relation } in observations {
@@ -129,6 +130,15 @@ impl Record {
                 BlockObservation::Unavailable => None,
             })
             .collect();
+        let direct_calls = calls
+            .into_iter()
+            .filter_map(|(site, callee)| {
+                counters
+                    .binary_search(site)
+                    .ok()
+                    .map(|index| (index as u32, callee))
+            })
+            .collect();
         Self::with_layout(
             name,
             counters,
@@ -136,6 +146,7 @@ impl Record {
             owner,
             entry_counter,
             block_counters,
+            direct_calls,
         )
     }
 

@@ -31,7 +31,7 @@ pub(super) fn module(
         meta: LirMeta {
             receiver_map: None,
             profile_bodies: Vec::new(),
-            profile_summary: None,
+            machine_profile: None,
             debug_types: Default::default(),
             debug_globals: Default::default(),
             exact_types: Vec::new(),

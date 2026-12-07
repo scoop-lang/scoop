@@ -4,6 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
+mod calls;
 mod digest;
 mod feedback;
 mod instrumentation;
@@ -13,6 +14,7 @@ mod receivers;
 mod summary;
 mod usage;
 
+pub use calls::InlinedCall;
 pub use digest::{BodyId, Fingerprint, ProfileConeId};
 pub use feedback::{Count, Feedback, Frequency, MissingCount};
 pub use mapping::{

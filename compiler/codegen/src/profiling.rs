@@ -6,11 +6,11 @@ use std::ffi::{CStr, c_char, c_void};
 use inkwell::builder::Builder;
 use inkwell::intrinsics::Intrinsic;
 use inkwell::llvm_sys::core::LLVMDisposeMessage;
-use inkwell::llvm_sys::prelude::LLVMModuleRef;
+use inkwell::llvm_sys::prelude::{LLVMModuleRef, LLVMValueRef};
 use inkwell::llvm_sys::target_machine::LLVMTargetMachineRef;
 use inkwell::module::{Linkage, Module};
 use inkwell::targets::TargetMachine;
-use inkwell::values::{FunctionValue, GlobalValue, IntValue};
+use inkwell::values::{AsValueRef, FunctionValue, GlobalValue, IntValue};
 
 use crate::CodegenError;
 pub use scoop_profile::IndexedRecord;
@@ -66,6 +66,14 @@ pub fn record(function: &scoop_lir::Function) -> scoop_profile::Record {
         entry,
         observations.iter().copied().cloned(),
         blocks,
+        function
+            .call_targets
+            .profile_calls
+            .iter()
+            .filter_map(|(site, target)| {
+                let target = (*target)?;
+                (!repeated.contains(site)).then_some((site, target))
+            }),
     )
 }
 
@@ -106,6 +114,10 @@ pub fn profile_map(module: &scoop_lir::Module, target: &str) -> scoop_profile::P
     }
 }
 
+pub(crate) fn set_entry_count(function: FunctionValue<'_>, count: u64) {
+    unsafe { scoop_set_entry_count(function.as_value_ref(), count) };
+}
+
 pub(crate) fn set_program_summary(module: &Module<'_>, summary: &scoop_profile::ProgramSummary) {
     let (Some(total), Ok(blocks), Ok(functions)) = (
         summary.total_count,
@@ -135,6 +147,7 @@ pub(crate) fn set_program_summary(module: &Module<'_>, summary: &scoop_profile::
 }
 
 unsafe extern "C" {
+    fn scoop_set_entry_count(function: LLVMValueRef, count: u64);
     fn scoop_set_profile_summary(
         module: LLVMModuleRef,
         total: u64,

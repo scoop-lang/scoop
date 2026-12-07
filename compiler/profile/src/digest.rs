@@ -57,12 +57,18 @@ impl From<scoop_identity::ConeIdentity> for ProfileConeId {
     }
 }
 
+impl From<PersistentCallableBodyId> for BodyId {
+    fn from(id: PersistentCallableBodyId) -> Self {
+        Self(*id.as_array())
+    }
+}
+
 impl BodyId {
     /// Retain the compiler's existing machine-body identity, not its display name.
     pub fn from_key(key: &CallableBodyKey) -> Self {
         let id = PersistentCallableBodyId::from_key(key)
             .expect("a complete callable body key has a runtime identity");
-        Self(*id.as_array())
+        id.into()
     }
 }
 

@@ -55,6 +55,7 @@ layouts = (json.loads(Path(path).read_bytes()) for path in maps)
 root_map = next(
     layout for layout in layouts if any(body["name"] == "worker" for body in layout["bodies"])
 )
+assert any(record["direct_calls"] for record in root_map["records"])
 sources = {kind for r in root_map["records"] for source in r["sources"] for kind in source}
 assert sources == {"increment", "alias", "difference"}, sources
 result = subprocess.run(

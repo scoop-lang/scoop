@@ -10,6 +10,13 @@ pub use static_storage::StaticStorageLayout;
 mod structs;
 pub use structs::*;
 
+/// Global histogram and independent entries matched to the current definitions.
+#[derive(Debug)]
+pub struct MachineProfile {
+    pub program: scoop_profile::ProgramSummary,
+    pub entries: std::collections::BTreeMap<scoop_profile::BodyId, u64>,
+}
+
 /// Per-Cone LIR metadata (impl spec 2.4): type layouts.
 #[derive(Debug)]
 pub struct LirMeta {
@@ -17,7 +24,7 @@ pub struct LirMeta {
     /// positions that no longer have a physical increment.
     pub receiver_map: Option<scoop_profile::ReceiverMap>,
     pub profile_bodies: Vec<scoop_profile::BodyLayout>,
-    pub profile_summary: Option<scoop_profile::ProgramSummary>,
+    pub machine_profile: Option<MachineProfile>,
     /// Not serialized into LIR metadata; native objects carry their own DWARF.
     pub debug_types: DebugTypes,
     pub debug_globals: std::collections::BTreeMap<GlobalId, DebugGlobal>,

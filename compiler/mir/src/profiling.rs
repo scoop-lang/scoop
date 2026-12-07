@@ -84,6 +84,7 @@ pub struct MirProfiling {
     pub instrumentation: Instrumentation,
     pub feedback: Option<Arc<Feedback>>,
     pub plans: Vec<BodyLayout>,
+    pub inlined_calls: Vec<scoop_profile::InlinedCall>,
     pub used: BTreeMap<FeedbackConsumer, BTreeSet<Location>>,
 }
 
@@ -136,6 +137,28 @@ impl MirProfiling {
             body: self.plans[site.plan.0 as usize].key,
             position: site.position,
         }
+    }
+}
+
+impl crate::Module {
+    /// Persistent machine identity of a direct Scoop callee, including imported bodies.
+    pub fn profile_callee(&self, callee: crate::Callee) -> Option<scoop_profile::BodyId> {
+        use scoop_identity::CallableDefinitionOwner;
+        let owner = match callee {
+            crate::Callee::User(id) => {
+                CallableDefinitionOwner::try_from(self.meta.callable_signature_subject(id)?).ok()?
+            }
+            crate::Callee::Monomorphized(id) => {
+                return self.profile_callee(crate::Callee::User(self.meta.instances[id].function));
+            }
+            crate::Callee::External(id) => CallableDefinitionOwner::from(
+                self.meta.external_callables[id]
+                    .reference()
+                    .implementation(),
+            ),
+            crate::Callee::Extern(_) | crate::Callee::Runtime(_) => return None,
+        };
+        Some(scoop_profile::BodyId::from_key(&owner.body_key()))
     }
 }
 

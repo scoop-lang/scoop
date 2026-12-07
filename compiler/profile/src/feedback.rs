@@ -36,6 +36,7 @@ pub struct Frequency {
 pub struct Feedback {
     pub program: crate::ProgramSummary,
     functions: BTreeMap<String, BTreeMap<Option<BodyKey>, Count>>,
+    pub(crate) direct_calls: crate::calls::DirectCalls,
     pub receiver_coverage: Option<crate::ReceiverCoverage>,
     receiver_types: BTreeMap<crate::ReceiverLocation, BTreeMap<u64, u64>>,
     bodies: BTreeMap<BodyKey, BodyFacts>,
@@ -187,6 +188,7 @@ impl Feedback {
         let mut result = Self {
             program: Default::default(),
             functions: BTreeMap::new(),
+            direct_calls: Default::default(),
             receiver_coverage: None,
             receiver_types: BTreeMap::new(),
             body_ids: layouts.keys().map(|key| key.body).collect(),
@@ -234,6 +236,28 @@ impl Feedback {
                             Count::Missing(_) => None,
                         }),
                         *index == Some(record.entry_counter),
+                    );
+                }
+            }
+            for (&position, &target) in &record.direct_calls {
+                let site = record
+                    .counters
+                    .get(position as usize)
+                    .ok_or("direct call outside physical profile record")?;
+                if location_kind(site.location)? != PositionKind::Call {
+                    return Err("direct call does not reference a call position".into());
+                }
+                if let (Some(caller), Some(counts)) = (record.owner, counts)
+                    && site
+                        .inlined_at
+                        .iter()
+                        .all(|origin| matches!(origin, InlineOrigin::Call(_)))
+                {
+                    result.direct_calls.record(
+                        caller,
+                        site,
+                        target,
+                        record.read_counter(position, counts),
                     );
                 }
             }
@@ -432,7 +456,7 @@ fn add_frequency(
     })
 }
 
-fn add_count(left: Count, right: Count) -> Count {
+pub(crate) fn add_count(left: Count, right: Count) -> Count {
     match (left, right) {
         (Count::Missing(MissingCount::Overflow), _)
         | (_, Count::Missing(MissingCount::Overflow)) => Count::Missing(MissingCount::Overflow),

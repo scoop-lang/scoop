@@ -35,6 +35,10 @@ extern "C" void scoop_lower_profile_counters(LLVMModuleRef module,
   passes.run(*ir, modules);
 }
 
+extern "C" void scoop_set_entry_count(LLVMValueRef function, uint64_t count) {
+  llvm::unwrap<llvm::Function>(function)->setEntryCount(count);
+}
+
 struct ScoopBlockPercentile {
   uint32_t cutoff;
   uint64_t minCount;

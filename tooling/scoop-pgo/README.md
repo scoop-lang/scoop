@@ -37,7 +37,7 @@ optimize 自动选择 Release/full 系统库，要求至少一个正常优化决
 
 `build.json` 保存最近一次成功训练构建；`builds/<link-fingerprint>/` 保存其独立映射副本；`runs/<run-id>/run.json` 记录运行配置与状态，其进程子目录由 runtime 写入 `counts.profraw` 和 `runtime.jsonl`。`merged/` 保存 `counts.profdata`、可直接用于低层 `--profile-use` 的 `profile.json`、`summary.json` 和输入更新记录。`optimization.json` 保存反馈消费者和最终输出路径。runtime 时间信息不混入执行频次。
 
-在 `merged/summary.json` 的 `program` 中，`measured_blocks` 与 `missing_blocks` 给出有记录的物理函数中可以还原和缺测的块数，`zero_blocks` 是实测为零的子集。`hot_threshold`、`cold_threshold` 是按全程序执行量计算的块次数阈值。只有零计数或没有观测时，两者均为空。 同一报告的 `functions[].entry` 给出实际机器函数的独立入口次数。`bodies` 中位置零的次数还包含内联执行。
+在 `merged/summary.json` 的 `program` 中，`measured_blocks` 与 `missing_blocks` 给出有记录的物理函数中可以还原和缺测的块数，`zero_blocks` 是实测为零的子集。`hot_threshold`、`cold_threshold` 是按全程序执行量计算的块次数阈值。只有零计数或没有观测时，两者均为空。同一报告的 `functions[].entry` 给出实际机器函数的独立入口次数。`bodies` 中位置零的次数还包含内联执行。反馈编译把同一分布写入 LLVM。发生额外内联时，只有能按原调用位置和目标扣除实测次数的定义才携带调整后的入口计数。
 
 `runtime.jsonl` 同时保存 GC 总指标与事件时间线：`gc-cycle-begin/end` 描述完整或重启的收集周期，`gc-slice` 分开记录停稳等待、暂停和 worker CPU，`gc-phase` 关联周期与暂停片段。增量周期可以跨多次暂停；plan 包含 copy，reclaim 包含 vm-return，嵌套区间不要重复相加。时间以 runtime 初始化为原点，单位为纳秒。时间线最多保留 8,192 条事件，`gc-trace.dropped` 明确报告截断；总指标仍覆盖完整运行。
 

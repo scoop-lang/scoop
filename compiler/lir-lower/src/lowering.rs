@@ -398,12 +398,16 @@ pub(super) fn lower_graph(
         },
         meta: lir::LirMeta {
             receiver_map: module.meta.profiling.receiver_map.clone(),
-            profile_summary: module
-                .meta
-                .profiling
-                .feedback
-                .as_ref()
-                .map(|f| f.program.clone()),
+            machine_profile: module.meta.profiling.feedback.as_ref().map(|feedback| {
+                let profiling = &module.meta.profiling;
+                lir::MachineProfile {
+                    program: feedback.program.clone(),
+                    entries: feedback.entry_counts(
+                        profiling.plans.iter().map(|p| p.key),
+                        &profiling.inlined_calls,
+                    ),
+                }
+            }),
             profile_bodies: if module.meta.profiling.instrumentation
                 == scoop_profile::Instrumentation::Generate
             {

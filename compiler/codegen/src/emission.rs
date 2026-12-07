@@ -86,8 +86,8 @@ fn emit_llvm_module_with_surface<'ctx, R>(
 ) -> Result<(LlvmModule<'ctx>, R), CodegenError> {
     let managed_address_space = profile.managed_address_space_contract();
     let llvm = context.create_module("scoop");
-    if let Some(summary) = &module.meta.profile_summary {
-        crate::profiling::set_program_summary(&llvm, summary);
+    if let Some(feedback) = &module.meta.machine_profile {
+        crate::profiling::set_program_summary(&llvm, &feedback.program);
     }
     let builder = context.create_builder();
     let target_data = machine.get_target_data();
@@ -182,7 +182,7 @@ fn emit_llvm_module_with_surface<'ctx, R>(
     // targets without introducing LLVM's automatic `.N` renaming.
     let declarations = CallableDeclarations::new(module, selection);
     for &function in &declarations.functions {
-        declare_function(
+        let declared = declare_function(
             context,
             &llvm,
             &module.structs,
@@ -191,6 +191,14 @@ fn emit_llvm_module_with_surface<'ctx, R>(
             function,
             selection.defines_callable(function.callable_body.id()),
         )?;
+        if selection.defines_callable(function.callable_body.id())
+            && let Some(feedback) = &module.meta.machine_profile
+            && let Some(&count) = feedback
+                .entries
+                .get(&scoop_profile::BodyId::from(function.callable_body.id()))
+        {
+            crate::profiling::set_entry_count(declared, count);
+        }
     }
     for &id in &declarations.external {
         let callable = &module.meta.external_callables[id];

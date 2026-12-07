@@ -35,6 +35,21 @@ fn equal_call_ratios_choose_only_the_globally_hot_caller() {
         let mut module = lower_profile(&source, ProfilingInput::Use(&data), false);
         let report =
             crate::optimization::run_observed(&mut module, MirOptimizationOptions::RELEASE);
+        let target = layout(&module, "large").key.body;
+        let from: Vec<_> = module
+            .meta
+            .profiling
+            .inlined_calls
+            .iter()
+            .filter(|call| call.target == target)
+            .map(|call| {
+                call.origin
+                    .as_ref()
+                    .expect("source call has a typed origin")
+                    .0
+            })
+            .collect();
+        assert_eq!(from, [layout(&module, hot_name).key]);
         for name in ["frequent", "rare"] {
             let hot = name == hot_name;
             let calls: Vec<_> = report

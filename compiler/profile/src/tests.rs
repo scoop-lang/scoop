@@ -49,6 +49,7 @@ fn inline_map() -> ProfileMap {
             owner: Some(root),
             entry_counter: 0,
             block_counters: Vec::new(),
+            direct_calls: Default::default(),
             hash: 99,
             sources: (0..5).map(CounterSource::Increment).collect(),
             counters: vec![
@@ -144,8 +145,14 @@ fn physical_entries_exclude_inlined_calls_and_deduplicate_linked_copies() {
     let separate = Record::new("callee".into(), callee, vec![counter(callee, 0, vec![])]);
     let mut absent = separate.clone();
     absent.name = "unlinked".into();
-    let wrapper =
-        Record::from_observations("wrapper".into(), None, None, [], [BlockObservation::Entry]);
+    let wrapper = Record::from_observations(
+        "wrapper".into(),
+        None,
+        None,
+        [],
+        [BlockObservation::Entry],
+        [],
+    );
     assert!(wrapper.has_dedicated_entry());
     assert_eq!(wrapper.physical_count(), 1);
     let records = [
@@ -185,6 +192,70 @@ fn physical_entries_exclude_inlined_calls_and_deduplicate_linked_copies() {
         }
     );
     assert_eq!(feedback.program.zero_blocks, 1);
+}
+
+#[test]
+fn independent_entry_subtracts_only_uniquely_matched_removed_direct_calls() {
+    let mut map = inline_map();
+    let caller = key(1);
+    let callee = key(2);
+    let site = map.records[0].counters[2].clone();
+    map.records[0].direct_calls.insert(2, callee.body);
+    let record = Record::new("target".into(), callee, vec![counter(callee, 0, vec![])]);
+    let raw = IndexedRecord {
+        name: b"target".to_vec(),
+        hash: record.hash,
+        counts: vec![10],
+    };
+    map.records.push(record);
+    let read = |n| {
+        Feedback::from_records(
+            TARGET,
+            std::slice::from_ref(&map),
+            &[counts(&[1, 90, n, 0, 0]), raw.clone()],
+        )
+        .unwrap()
+    };
+    let removed = |site| InlinedCall {
+        target: callee.body,
+        origin: Some((caller, site)),
+    };
+    let get = |n, inlined: &[InlinedCall]| {
+        read(n)
+            .entry_counts([callee], inlined)
+            .get(&callee.body)
+            .copied()
+    };
+    assert_eq!(get(7, &[]), Some(10));
+    assert_eq!(get(7, &[removed(site.clone())]), Some(3));
+    assert_eq!(get(10, &[removed(site.clone())]), Some(0));
+    assert_eq!(get(11, &[removed(site.clone())]), None);
+    assert_eq!(
+        get(2, &[removed(site.clone()), removed(site.clone())]),
+        None
+    );
+    let mut new_copy = site.clone();
+    new_copy.inlined_at.push(InlineOrigin::Call(at(caller, 2)));
+    assert_eq!(get(2, &[removed(new_copy)]), None);
+    assert!(
+        read(2)
+            .entry_counts(
+                [BodyKey {
+                    fingerprint: key(3).fingerprint,
+                    ..callee
+                }],
+                &[]
+            )
+            .is_empty()
+    );
+    map.records[0].direct_calls.insert(2, caller.body);
+    let changed =
+        Feedback::from_records(TARGET, &[map], &[counts(&[1, 90, 2, 0, 0]), raw]).unwrap();
+    assert!(
+        !changed
+            .entry_counts([callee], &[removed(site)])
+            .contains_key(&callee.body)
+    );
 }
 
 #[test]
@@ -440,8 +511,10 @@ fn sparse_counts_reconstruct_each_record_before_combining_inline_copies() {
         })
     };
     let entry = counter(k, 0, vec![]);
-    let one = Record::from_observations("one".into(), Some(k), Some(&entry), observations(), []);
-    let two = Record::from_observations("two".into(), Some(k), Some(&entry), observations(), []);
+    let one =
+        Record::from_observations("one".into(), Some(k), Some(&entry), observations(), [], []);
+    let two =
+        Record::from_observations("two".into(), Some(k), Some(&entry), observations(), [], []);
     assert_eq!(one.physical_count(), 2);
     assert_ne!(
         one.hash,
