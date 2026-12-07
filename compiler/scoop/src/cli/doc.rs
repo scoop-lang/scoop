@@ -146,6 +146,7 @@ pub(super) fn execute(
         debug_info: scoop_lir::DebugInfoLevel::None,
         export_ir: scoop_protocol::IrTemplateExport::Default,
         instrumentation: scoop_profile::Instrumentation::Off,
+        profile_optimizations: Default::default(),
         profile_libraries: None,
         profile_use: None,
         purpose: scoop_protocol::CompilationPurpose::Production,

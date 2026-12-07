@@ -230,6 +230,7 @@ pub struct ConeCompileCacheInputV1 {
     receiver_profile: scoop_manifest::ReceiverProfile,
     export_ir: scoop_protocol::IrTemplateExport,
     instrumentation: scoop_profile::Instrumentation,
+    profile_optimizations: scoop_profile::ProfileOptimizations,
     profile_use: Option<PathBuf>,
     purpose: CompilationPurpose,
 }
@@ -257,6 +258,7 @@ impl ConeCompileCacheInputV1 {
             receiver_profile: scoop_manifest::ReceiverProfile::Off,
             export_ir: scoop_protocol::IrTemplateExport::Default,
             instrumentation: scoop_profile::Instrumentation::Off,
+            profile_optimizations: scoop_profile::ProfileOptimizations::NONE,
             profile_use: None,
             purpose: CompilationPurpose::Production,
         }
@@ -277,6 +279,14 @@ impl ConeCompileCacheInputV1 {
 
     pub(crate) fn with_debug_info(mut self, level: scoop_lir::DebugInfoLevel) -> Self {
         self.debug_info = level;
+        self
+    }
+
+    pub(crate) fn with_profile_optimizations(
+        mut self,
+        options: scoop_profile::ProfileOptimizations,
+    ) -> Self {
+        self.profile_optimizations = options;
         self
     }
 
@@ -359,9 +369,15 @@ impl WireEncode for ConeCompileCacheInputV1 {
         encoder.field(14)?;
         self.instrumentation.encode(encoder)?;
         encoder.field(15)?;
-        encoder.array(u64::from(self.profile_use.is_some()))?;
+        let bits = self.profile_optimizations.bits();
         if let Some(path) = &self.profile_use {
+            encoder.array(1 + u64::from(bits != 0))?;
             encoder.bytes(path.as_os_str().as_encoded_bytes())?;
+            if bits != 0 {
+                encoder.unsigned(bits)?;
+            }
+        } else {
+            encoder.array(0)?;
         }
         Ok(())
     }

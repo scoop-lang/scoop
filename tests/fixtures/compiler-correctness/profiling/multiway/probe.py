@@ -22,7 +22,29 @@ for name, params, hot, cold in (("first", [], 8, 3), ("reverse", ["reverse"], 3,
     )
     dump = data / "dump"
     exe = data / ("app.exe" if os.name == "nt" else "app")
-    run(*cli, "optimize", "--data-dir", data, "--emit", "all", "--dump-dir", dump, "-o", exe)
+    counts = data / "merged/counts.profdata"
+    stamp = counts.stat().st_mtime_ns
+    if name == "first":
+        run(*cli, "optimize", "--data-dir", data, "-o", exe)
+        controls = json.loads((data / "optimization.json").read_bytes())
+        assert all(
+            "switch-weights" not in cone["summary"]["consumers"]
+            for cone in controls["profile_use"]["source_cones"]
+        )
+    run(
+        *cli,
+        "optimize",
+        "--profile-switch-weights",
+        "--data-dir",
+        data,
+        "--emit",
+        "all",
+        "--dump-dir",
+        dump,
+        "-o",
+        exe,
+    )
+    assert counts.stat().st_mtime_ns == stamp
     assert run(exe) == [b"758"] and run(exe, "reverse") == [b"1090"]
     report = json.loads(next(dump.rglob("optimizations.json")).read_bytes())
     assert report["profile_use"]["consumers"]["switch-weights"] >= 1, report["profile_use"]

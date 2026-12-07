@@ -31,6 +31,28 @@ pub use receivers::{
 pub use summary::{BlockPercentile, HeatClass, ProgramSummary};
 pub use usage::{FeedbackConsumer, UseSummary};
 
+/// Explicit feedback transformations selected for this compilation.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ProfileOptimizations {
+    pub switch_weights: bool,
+}
+
+impl ProfileOptimizations {
+    pub const NONE: Self = Self {
+        switch_weights: false,
+    };
+
+    pub const fn bits(self) -> u64 {
+        self.switch_weights as u64
+    }
+
+    pub fn from_bits(bits: u64) -> Option<Self> {
+        (bits <= 1).then_some(Self {
+            switch_weights: bits & 1 != 0,
+        })
+    }
+}
+
 /// Whether the produced machine code contains runtime counters.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]

@@ -292,6 +292,7 @@ fn compatible(previous: &BuildInvocation, current: &BuildInvocation) -> Result<(
             "release",
             "profile_use",
             "profile_use_required",
+            "profile_switch_weights",
             "profile_function_layout",
             "debug_info",
             "target_dir",

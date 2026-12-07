@@ -4,7 +4,11 @@ use std::collections::HashSet;
 use super::{mir, observation::Observer};
 use scoop_profile::{Count, FeedbackConsumer, PositionKind};
 
-pub(super) fn apply(module: &mut mir::Module, observer: Option<&Observer<'_>>) {
+pub(super) fn apply(
+    module: &mut mir::Module,
+    observer: Option<&Observer<'_>>,
+    options: scoop_profile::ProfileOptimizations,
+) {
     let profiling = &module.meta.profiling;
     let Some(feedback) = &profiling.feedback else {
         return;
@@ -40,7 +44,9 @@ pub(super) fn apply(module: &mut mir::Module, observer: Option<&Observer<'_>>) {
                     cases,
                     ..
                 } => {
-                    if let Some(markers) = origins.ordered(cases.iter().map(|(bits, _)| *bits)) {
+                    if options.switch_weights
+                        && let Some(markers) = origins.ordered(cases.iter().map(|(bits, _)| *bits))
+                    {
                         let keys =
                             std::iter::once(None).chain(cases.iter().map(|(bits, _)| Some(*bits)));
                         let edges: Vec<_> = keys

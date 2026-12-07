@@ -126,6 +126,7 @@ pub struct ScoopcBuildRequestV1 {
     debug_info: DebugInfoLevel,
     export_ir: IrTemplateExport,
     instrumentation: scoop_profile::Instrumentation,
+    profile_optimizations: scoop_profile::ProfileOptimizations,
     profile_use: Option<HostPathCarrier>,
     purpose: crate::CompilationPurpose,
     native_build: Option<NativeBuildPathsV1>,
@@ -165,6 +166,7 @@ impl ScoopcBuildRequestV1 {
             debug_info: DebugInfoLevel::None,
             export_ir: IrTemplateExport::Default,
             instrumentation: scoop_profile::Instrumentation::Off,
+            profile_optimizations: scoop_profile::ProfileOptimizations::NONE,
             profile_use: None,
             purpose: crate::CompilationPurpose::Production,
             native_build: None,
@@ -189,6 +191,18 @@ impl ScoopcBuildRequestV1 {
     pub fn with_instrumentation(mut self, mode: scoop_profile::Instrumentation) -> Self {
         self.instrumentation = mode;
         self
+    }
+
+    pub fn with_profile_optimizations(
+        mut self,
+        options: scoop_profile::ProfileOptimizations,
+    ) -> Self {
+        self.profile_optimizations = options;
+        self
+    }
+
+    pub fn profile_optimizations(&self) -> scoop_profile::ProfileOptimizations {
+        self.profile_optimizations
     }
 
     pub fn with_profile_use(mut self, path: Option<HostPathCarrier>) -> Self {
@@ -335,12 +349,31 @@ impl WireEncode for ScoopcBuildRequestV1 {
         encoder.field(15)?;
         self.instrumentation.encode(encoder)?;
         encoder.field(16)?;
-        encoder.array(u64::from(self.profile_use.is_some()))?;
-        if let Some(path) = &self.profile_use {
-            path.encode(encoder)?;
-        }
+        encode_profile_use(
+            self.profile_use.as_ref(),
+            self.profile_optimizations,
+            encoder,
+        )?;
         Ok(())
     }
+}
+
+fn encode_profile_use<P: WireEncode>(
+    path: Option<&P>,
+    options: scoop_profile::ProfileOptimizations,
+    encoder: &mut Encoder,
+) -> Result<(), scoop_wire::cbor::EncodeError> {
+    if let Some(path) = path {
+        let bits = options.bits();
+        encoder.array(1 + u64::from(bits != 0))?;
+        path.encode(encoder)?;
+        if bits != 0 {
+            encoder.unsigned(bits)?;
+        }
+    } else {
+        encoder.array(0)?;
+    }
+    Ok(())
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

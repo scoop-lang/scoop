@@ -104,6 +104,7 @@ pub struct LoadedSingleConeBuildRequest {
     debug_info: scoop_lir::DebugInfoLevel,
     export_ir: scoop_hir::IrTemplateExport,
     instrumentation: scoop_profile::Instrumentation,
+    profile_optimizations: scoop_profile::ProfileOptimizations,
     profile_use: Option<std::path::PathBuf>,
     profile_use_required: bool,
     purpose: CompilationPurpose,

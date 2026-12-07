@@ -73,6 +73,9 @@ struct BuildArgs {
     /// Use a Scoop profile index to guide release optimization.
     #[arg(long)]
     profile_use: Option<PathBuf>,
+    /// Attach measured default and case weights to native switches in a feedback build.
+    #[arg(long, requires = "profile_use")]
+    profile_switch_weights: bool,
     /// Require at least one optimization to consume matching feedback.
     #[arg(long, requires = "profile_use")]
     profile_use_required: bool,
@@ -224,6 +227,7 @@ fn build(args: BuildArgs, stderr: &mut impl Write) -> io::Result<ExitCode> {
         debug_info,
         export_ir,
         profile_use,
+        profile_switch_weights,
         profile_use_required,
         jobs,
     } = args;
@@ -231,6 +235,9 @@ fn build(args: BuildArgs, stderr: &mut impl Write) -> io::Result<ExitCode> {
         optimization: profile.optimization(),
         export_ir,
         profile_use,
+        profile_optimizations: scoop_profile::ProfileOptimizations {
+            switch_weights: profile_switch_weights,
+        },
         profile_use_required,
         instrumentation: match profile {
             Profile::Profiling => scoop_profile::Instrumentation::Generate,

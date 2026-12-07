@@ -37,6 +37,7 @@ pub struct MirOptimizationOptions<'a> {
     pub allocation_elision: bool,
     pub interface_views: bool,
     pub coroutine_elision: bool,
+    pub profile_optimizations: scoop_profile::ProfileOptimizations,
     pub poll_chunking: bool,
 }
 
@@ -48,6 +49,7 @@ impl MirOptimizationOptions<'_> {
         allocation_elision: true,
         interface_views: true,
         coroutine_elision: true,
+        profile_optimizations: scoop_profile::ProfileOptimizations::NONE,
         poll_chunking: true,
     };
 }
@@ -338,7 +340,7 @@ fn run_with_intrinsics(
     if options.inline {
         switches::run(module);
     }
-    branch_weights::apply(module, observer.as_ref());
+    branch_weights::apply(module, observer.as_ref(), options.profile_optimizations);
     profile_counts::apply(module);
     module.meta.local_values = registry.finish();
     if let Some(observer) = &observer {

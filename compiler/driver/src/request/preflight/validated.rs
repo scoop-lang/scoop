@@ -100,6 +100,10 @@ impl<'input> ValidatedSingleConeBuildRequest<'input> {
         self.request.instrumentation
     }
 
+    pub fn profile_optimizations(&self) -> scoop_profile::ProfileOptimizations {
+        self.request.profile_optimizations
+    }
+
     pub fn profile_use(&self) -> Option<&std::path::Path> {
         self.request.profile_use.as_deref()
     }

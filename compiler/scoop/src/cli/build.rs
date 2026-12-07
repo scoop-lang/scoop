@@ -49,6 +49,9 @@ pub(super) fn requests(
             "--rebuild-cone requires profiling or a release build with --profile-use",
         ));
     }
+    if args.profile_switch_weights && args.profile_use.is_none() {
+        return Err(config("--profile-switch-weights requires a feedback build"));
+    }
     let profile_use = args
         .profile_use
         .map(|path| absolute(&cwd, path))
@@ -167,6 +170,9 @@ pub(super) fn requests(
         debug_info,
         export_ir: args.export_ir,
         instrumentation: profile.instrumentation(),
+        profile_optimizations: scoop_profile::ProfileOptimizations {
+            switch_weights: args.profile_switch_weights,
+        },
         profile_libraries,
         profile_use,
         purpose,

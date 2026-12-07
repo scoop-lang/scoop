@@ -109,6 +109,7 @@ impl PreparedBuildGraph {
         .with_debug_info(self.context.debug_info)
         .with_export_ir(self.export_ir_for(identity))
         .with_instrumentation(self.context.instrumentation)
+        .with_profile_optimizations(self.context.profile_optimizations)
         .with_profile_use(self.context.profile_use.clone())
         .with_purpose(self.compilation_purpose(identity)))
     }

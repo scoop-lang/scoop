@@ -46,6 +46,7 @@ pub struct BuildContext {
     pub debug_info: scoop_lir::DebugInfoLevel,
     pub export_ir: scoop_protocol::IrTemplateExport,
     pub instrumentation: scoop_profile::Instrumentation,
+    pub profile_optimizations: scoop_profile::ProfileOptimizations,
     pub profile_libraries: Option<ProfileLibraries>,
     pub profile_use: Option<PathBuf>,
     pub purpose: scoop_protocol::CompilationPurpose,

@@ -56,6 +56,10 @@ pub struct BuildOptions {
     /// Fail before publication unless an optimization consumes matching feedback.
     #[arg(long, requires = "profile_use")]
     pub profile_use_required: bool,
+    /// Attach measured default and case weights to native switches in a feedback build.
+    #[arg(long)]
+    #[serde(default)]
+    pub profile_switch_weights: bool,
     /// Order retained hot direct callers and callees in a Darwin feedback link.
     #[arg(long)]
     #[serde(default)]

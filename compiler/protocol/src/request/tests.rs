@@ -55,6 +55,9 @@ fn feedback_input_path_round_trips_without_becoming_a_language_input() {
     )
     .unwrap()
     .with_optimization(OptimizationMode::Release)
+    .with_profile_optimizations(scoop_profile::ProfileOptimizations {
+        switch_weights: true,
+    })
     .with_profile_use(Some(path("training 数据 %/profile.json")));
     let request = ScoopcRequestEnvelopeV1::new(RequestCorrelationId::from_array([13; 16]), build);
     let decoded = decode_canonical::<DecodedScoopcRequestEnvelopeV1>(&encode(&request).unwrap())

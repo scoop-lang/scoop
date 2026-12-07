@@ -106,6 +106,7 @@ pub struct SingleConeBuildRequest {
     debug_info: scoop_lir::DebugInfoLevel,
     export_ir: scoop_hir::IrTemplateExport,
     instrumentation: scoop_profile::Instrumentation,
+    profile_optimizations: scoop_profile::ProfileOptimizations,
     profile_use: Option<PathBuf>,
     profile_use_required: bool,
     purpose: CompilationPurpose,
@@ -161,6 +162,7 @@ impl SingleConeBuildRequest {
             debug_info: scoop_lir::DebugInfoLevel::None,
             export_ir: scoop_hir::IrTemplateExport::Default,
             instrumentation: scoop_profile::Instrumentation::Off,
+            profile_optimizations: scoop_profile::ProfileOptimizations::NONE,
             profile_use: None,
             profile_use_required: false,
             purpose: CompilationPurpose::Production,
@@ -188,6 +190,14 @@ impl SingleConeBuildRequest {
 
     pub fn with_instrumentation(mut self, mode: scoop_profile::Instrumentation) -> Self {
         self.instrumentation = mode;
+        self
+    }
+
+    pub fn with_profile_optimizations(
+        mut self,
+        options: scoop_profile::ProfileOptimizations,
+    ) -> Self {
+        self.profile_optimizations = options;
         self
     }
 

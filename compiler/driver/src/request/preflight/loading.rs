@@ -17,6 +17,7 @@ impl SingleConeBuildRequest {
             export_ir,
             instrumentation,
             profile_use,
+            profile_optimizations,
             profile_use_required,
             purpose,
             native_sysroot,
@@ -30,6 +31,11 @@ impl SingleConeBuildRequest {
         {
             return Err(SingleConePreflightError::Profile(
                 "--profile-use requires the release profile without instrumentation".into(),
+            ));
+        }
+        if profile_optimizations.bits() != 0 && profile_use.is_none() {
+            return Err(SingleConePreflightError::Profile(
+                "profile optimizations require --profile-use".into(),
             ));
         }
         if profile_use_required && profile_use.is_none() {
@@ -91,6 +97,7 @@ impl SingleConeBuildRequest {
             export_ir,
             instrumentation,
             profile_use,
+            profile_optimizations,
             profile_use_required,
             purpose,
             native_sysroot,

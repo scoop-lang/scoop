@@ -63,6 +63,7 @@ impl BuildGraphRequest {
                 debug_info,
                 export_ir,
                 instrumentation,
+                profile_optimizations: Default::default(),
                 profile_libraries: None,
                 profile_use,
                 purpose,

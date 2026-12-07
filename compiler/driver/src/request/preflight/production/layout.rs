@@ -83,6 +83,7 @@ pub(super) fn assemble(
                         ValidatedCurrentConeInput::SingleFile { .. } => ReceiverFeedback::Off,
                     };
                     MirOptimizationOptions {
+                        profile_optimizations: request.profile_optimizations(),
                         receivers,
                         ..MirOptimizationOptions::RELEASE
                     }
