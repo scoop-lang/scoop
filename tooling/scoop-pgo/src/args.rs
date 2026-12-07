@@ -171,6 +171,12 @@ mod tests {
             "2",
             "--cc",
             "tools/cc",
+            "--swift-toolchain",
+            "swift tools",
+            "--macos-deployment-target",
+            "15.2",
+            "--example",
+            "demo",
             "--lockfile",
             "saved.lock",
         ]);
@@ -186,6 +192,21 @@ mod tests {
         let combined = overlay(&saved, second.build, &provided, current.path()).unwrap();
         assert_eq!(combined.root_input, Some(previous.path().join("project")));
         assert_eq!(combined.native.cc, Some(previous.path().join("tools/cc")));
+        assert_eq!(
+            combined.native.swift_toolchain,
+            Some(previous.path().join("swift tools"))
+        );
+        let arguments = combined.arguments();
+        assert!(
+            arguments
+                .windows(2)
+                .any(|pair| pair == ["--example", "demo"])
+        );
+        assert!(
+            arguments
+                .windows(2)
+                .any(|pair| pair == ["--macos-deployment-target", "15.2.0"])
+        );
         assert_eq!(
             combined.packages.lockfile,
             Some(previous.path().join("saved.lock"))

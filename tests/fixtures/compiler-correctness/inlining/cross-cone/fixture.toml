@@ -42,7 +42,7 @@ checks = [
 
 [[steps]]
 name = "inspect"
-argv = ["${python}", "${fixture}/inspect.py", "${work}/dump/${consumer.result.root.identity}/mir.txt", "${profile}"]
+argv = ["${python}", "${fixture}/inspect.py", "${work}/dump/${consumer.result.root.identity}/mir.txt", "${profile}", "${export_ir}"]
 exit = 0
 stdout = ""
 stderr = ""
