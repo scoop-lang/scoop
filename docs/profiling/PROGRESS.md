@@ -4,6 +4,10 @@
 
 原型分支为 `codex/profiling-pgo`，五阶段实现使用 `codex/pgo-production`。每个完整变更在本地完成针对性验证后提交、推送，再合并最新 `origin/main`；跨平台验证按完整大项安排，不逐文件重复全量测试。原始日志和临时训练产物保存在仓库外，完成一轮后清理不再使用的文件。
 
+## 2026-12-08 完整 HTTP 与 JSON 验收
+
+macOS ARM64 的三组服务端完成 HTTP/1.1 和 HTTP/2、五条路由、两种 worker 数的交错容量与同速率测量。360 个样本共完成 24,626,795 个请求，负载错误为零。HTTP/1.1 训练路由的每请求 CPU 未见稳定下降，热库组在留出回显上的 P99 有回退。完整 JSON 解码的热库收益、函数布局对照和未达到的训练成本目标均列出实际数字。[HTTP 服务端完整矩阵](VALIDATION.md#2026-12-08-http-服务端集成验收) · [插桩成本](VALIDATION.md#2026-12-08-生成树插桩的精度和训练成本) · [优化策略对照](VALIDATION.md#布局循环展开与值反馈的同索引对照)
+
 ## 2026-12-08 普通 Release 的采样反馈
 
 `sample-build` 保存 x86_64 GNU ELF build ID、独立 DWARF 和原始调用映射。`optimize --sample-build … --perf-data …` 匹配采样映像、调用 perf 与配套 LLVM，按原始正文版本、调用位置及内联链传递相对样本权重。等成本调用交换样本后，MIR 用例中只有相应热调用触发追加内联。Darwin 上以相同参数验证了普通 Release 增加 `--emit symbols` 后的 192,384 字节机器指令逐字节一致。Linux 原生录制的验收单列。[使用方法](../../tooling/scoop-pgo/README.md#linux-上用-cpu-样本指导内联)
