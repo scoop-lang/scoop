@@ -63,7 +63,7 @@ public class Url internal constructor(
     /**
      * Resolves a relative reference against this URL using URI reference-resolution rules.
      */
-    public fun resolve(reference: Url): Url = resolveNativeUrl(this, reference)
+    public fun resolve(reference: Url): Url = resolveUri(this, reference)
     /**
      * Configures a copy of these components and returns an independent immutable URL.
      */
@@ -161,7 +161,7 @@ public class Url internal constructor(
     }
 
     /**
-     * Strict URI/IRI parsing and parser-backend version information.
+     * Strict URI/IRI parsing and implementation information.
      */
     public companion object : ValueEncoder<Url>, ValueDecoder<Url> {
         /** Encodes the existing normalized ASCII URI, preserving all of its components. */
@@ -186,9 +186,9 @@ public class Url internal constructor(
          * Parses a complete URI/IRI reference. Relative input stays relative; no scheme is
          * guessed.
          */
-        public fun parse(text: String): Url = parseNativeUrl(prepareIri(text))
+        public fun parse(text: String): Url = parseUri(prepareIri(text))
         /**
-         * Returns None only for an ordinary URL format failure. Backend failures still propagate.
+         * Returns None for an ordinary URL format failure.
          */
         public fun parseOrNone(text: String): Url? {
             try {
@@ -198,14 +198,9 @@ public class Url internal constructor(
             }
         }
         /**
-         * The version reported by the linked URI parser backend.
+         * The implementation and RFC baseline of the Scoop URI parser.
          */
         public val backendVersion: String
-            get() {
-                @Unsafe
-                {
-                    return String.fromCString(urlVersion())
-                }
-            }
+            get() = "Scoop / RFC 3986 / RFC 3987"
     }
 }

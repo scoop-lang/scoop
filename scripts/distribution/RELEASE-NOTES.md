@@ -46,7 +46,7 @@ VS Code 扩展接入 `scoop-lsp`，提供诊断、补全、签名、导航、符
 
 纯 Scoop 的 `scoop.http.client` 在既有 HTTP、TLS 和 asyncio 库之上统一 HTTP/1.x／HTTP/2 与 ALPN，提供连接池、流式上传下载、完整生命周期超时、取消和 suspend 回调。请求策略包括重定向、重试、Basic／Bearer／Digest、mTLS、HTTP／HTTPS／SOCKS5 代理、Cookie 和私有内存／磁盘缓存；同时提供 multipart、断点续传、SSE、HTTP/1.1 WebSocket／WSS、permessage-deflate 与可观察性接口。URL、协议、压缩、TLS 和系统 I/O 能力由各自所属库提供。
 
-`scoop.text.backend`、`scoop.charset` 和 `scoop.idna` 的文本算法已改为普通 Scoop 库，数据基线统一为 Unicode 18.0.0。NFC、完整大小写和属性通过共享 Cone 复用；IDNA 采用 UTS #46 non-transitional、STD3、CheckHyphens、ContextJ 和域名级 Bidi，原始 Punycode 按 RFC 3492。43 种编码配置采用标准 UTF／ASCII／Latin-1 及固定 WHATWG 遗留 codec；readline 的分段与列宽分别移植 ICU4X 2.4 和 unicode-width 0.2.3。旧文本 Rust 构建、C ABI、归档和目标 Rust 标准库通知退出发行包。`scoop.url` 继续使用 uriparser，提供 RFC 3986 URL／IRI 解析、拼装、相对引用和网络 origin；`scoop.compression` 提供 zstd、gzip、zlib／raw DEFLATE 和 Brotli 的内存、同步流与异步流。
+`scoop.text.backend`、`scoop.charset` 和 `scoop.idna` 的文本算法已改为普通 Scoop 库，数据基线统一为 Unicode 18.0.0。NFC、完整大小写和属性通过共享 Cone 复用；IDNA 采用 UTS #46 non-transitional、STD3、CheckHyphens、ContextJ 和域名级 Bidi，原始 Punycode 按 RFC 3492。43 种编码配置采用标准 UTF／ASCII／Latin-1 及固定 WHATWG 遗留 codec；readline 的分段与列宽分别移植 ICU4X 2.4 和 unicode-width 0.2.3。旧文本 Rust 构建、C ABI、归档和目标 Rust 标准库通知退出发行包。`scoop.url` 的 RFC 3986／3987 URL／IRI 解析、IP 校验、拼装与相对引用已迁移到普通 Scoop 正文，uriparser 静态库与头文件退出发行。JSON／CLI 的精确浮点解析复用 `scoop.std`，Windows gdtoa、平台 numeric locale 与解析返回适配退出 runtime；Ryu 字符串化保留。runtime ABI contract 为 37，metadata ABI 保持 12，工具、runtime 和系统库需配套重建。`scoop.compression` 提供 zstd、gzip、zlib／raw DEFLATE 和 Brotli 的内存、同步流与异步流。
 
 HTTP/1 解码与 HTTP/2 帧、HPACK、SETTINGS、流控和消息状态均迁入普通 Scoop。生产 Cone 与发行资源不再包含 llhttp 或 nghttp2；标准 Huffman 数据附带参考许可。发送、接收与客户端响应关联接受任意合法方法 token；帧头和窗口采用值类型，未完成输入和待发送字节复用 unmanaged buffer。协议库保留独立驱动传输的接口，client 继续负责连接选择、池与请求策略。
 

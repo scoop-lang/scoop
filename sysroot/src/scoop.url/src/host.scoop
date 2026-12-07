@@ -112,10 +112,7 @@ internal enum HostResolution {
     Invalid(val detail: String, val cause: Throwable?)
 }
 
-internal fun resolveUrlHost(host: String, kind: Int, address: Array<Byte>): HostResolution {
-    if (kind == 1) return HostResolution.Ipv4(address)
-    if (kind == 2) return HostResolution.Ipv6(address)
-    if (kind == 3) return HostResolution.Invalid("IPvFuture is not an HTTP connection target", None)
+internal fun resolveRegisteredHost(host: String): HostResolution {
     val decoded = String.fromUtf8OrNone(PercentEncoding.decode(host))
     if (decoded == None) return HostResolution.Invalid("network host is not UTF-8", None)
     try {
@@ -124,7 +121,7 @@ internal fun resolveUrlHost(host: String, kind: Int, address: Array<Byte>): Host
         if (canonical.charLength == 0L)
             return HostResolution.Invalid("network host is empty or the DNS root", None)
         if (numericUrlHost(canonical)) {
-            val bytes = urlNativeIpv4(canonical)
+            val bytes = parseUrlIpv4(canonical)
             if (!hasUrlValue(bytes))
                 return HostResolution
                     .Invalid("IPv4 requires four decimal octets without leading zeroes", None)

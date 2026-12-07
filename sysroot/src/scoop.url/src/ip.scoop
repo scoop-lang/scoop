@@ -1,0 +1,128 @@
+package scoop.url
+
+// RFC 3986 dec-octet, without resolver-specific numeric address forms.
+internal fun parseUrlIpv4(text: String): Array<Byte>? {
+    val input = text.toByteArray()
+    val output = MutableArray<Byte>(4L) { _ -> return@MutableArray 0.toByte() }
+    var offset = 0L
+    var part = 0L
+    while (part < 4L) {
+        val first = offset
+        var value = 0
+        while (offset < input.size && input[offset] != 46.toByte()) {
+            val digit = input[offset].toInt() - 48
+            if (digit < 0 || digit > 9 || value > 25 || (value == 25 && digit > 5)) return None
+            value = value * 10 + digit
+            offset += 1L
+        }
+        if (offset ==
+            first ||
+            offset -
+            first >
+            3L ||
+            (offset - first > 1L && input[first] == 48.toByte())
+        )
+            return None
+        output[part] = value.toByte()
+        part += 1L
+        if (part < 4L) {
+            if (offset == input.size) return None
+            offset += 1L
+        }
+    }
+    return if (offset == input.size) Some(Array<Byte>(output)) else None
+}
+
+internal fun parseUrlIpv6(input: IriInput, first: Long, last: Long): Array<Byte> {
+    val words = MutableArray<Int>(8L) { _ -> return@MutableArray 0 }
+    var count = 0L
+    var gap = -1L
+    var offset = first
+    if (offset < last && uriByte(input, offset) == 58) {
+        if (last - offset < 2L || uriByte(input, offset + 1L) != 58)
+            uriError(input, UrlComponent.Host, "IPv6 requires a double colon at the start", offset)
+        gap = 0L
+        offset += 2L
+    }
+    while (offset < last) {
+        if (count == 8L) uriError(input, UrlComponent.Host, "IPv6 has too many groups", offset)
+        val start = offset
+        var dotted = false
+        while (offset < last && uriByte(input, offset) != 58) {
+            if (uriByte(input, offset) == 46) dotted = true
+            offset += 1L
+        }
+        if (dotted) {
+            if (offset != last || count > 6L)
+                uriError(
+                    input,
+                    UrlComponent.Host,
+                    "embedded IPv4 must finish the IPv6 address",
+                    start
+                )
+            val address = when (parseUrlIpv4(uriText(input, start, last))) {
+                case None ->
+                    uriError(input, UrlComponent.Host, "invalid embedded IPv4 address", start)
+                case Some(val value) -> value
+            }
+            words[count] = ((address[0L].toInt() and 255) shl 8L) or (address[1L].toInt() and 255)
+            words[count + 1L] = ((address[2L].toInt() and 255) shl 8L) or
+                (address[3L].toInt() and 255)
+            count += 2L
+            break
+        }
+        if (offset == start || offset - start > 4L)
+            uriError(input, UrlComponent.Host, "IPv6 groups contain one to four hex digits", start)
+        var value = 0
+        var digitOffset = start
+        while (digitOffset < offset) {
+            val digit = hexDigit(uriByte(input, digitOffset))
+            if (digit < 0) uriError(input, UrlComponent.Host, "invalid IPv6 hex digit", digitOffset)
+            value = value * 16 + digit
+            digitOffset += 1L
+        }
+        words[count] = value
+        count += 1L
+        if (offset == last) break
+        offset += 1L
+        if (offset < last && uriByte(input, offset) == 58) {
+            if (gap >= 0L)
+                uriError(input, UrlComponent.Host, "IPv6 can contain only one double colon", offset)
+            gap = count
+            offset += 1L
+        } else if (offset == last) {
+            uriError(input, UrlComponent.Host, "IPv6 cannot end with a single colon", offset)
+        }
+    }
+    if (gap >= 0L) {
+        val missing = 8L - count
+        if (missing == 0L)
+            uriError(
+                input,
+                UrlComponent.Host,
+                "IPv6 double colon must omit at least one group",
+                last
+            )
+        var index = count
+        while (index > gap) {
+            index -= 1L;
+            words[index + missing] = words[index]
+        }
+        index = gap
+        while (index < gap + missing) {
+            words[index] = 0;
+            index += 1L
+        }
+    } else if (count != 8L) {
+        uriError(
+            input,
+            UrlComponent.Host,
+            "IPv6 requires eight groups without a double colon",
+            last
+        )
+    }
+    return Array<Byte>(16L) { index ->
+        val word = words[index / 2L]
+        return@Array (if ((index and 1L) == 0L) word shr 8L else word).toByte()
+    }
+}

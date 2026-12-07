@@ -28,15 +28,19 @@ def check(mode, trace):
     for stream in streams:
         messages = [frame for frame in all_frames if frame[2] == stream]
         heads = [frame for frame in messages if frame[0] == 1]
-        assert len(heads) == (3 if mode == "response" else 2), (mode, heads)
+        trailers = mode in ("exact", "blocked")
+        assert len(heads) == (2 if mode == "response" or trailers else 1), (mode, heads)
         assert sum(bool(flags & 1) for _, flags, _, _ in messages) == 1
-        assert messages[-1][0] == 1 and messages[-1][1] & 5 == 5
+        if trailers:
+            assert messages[-1][0] == 1 and messages[-1][1] & 5 == 5
+        else:
+            assert messages[-1][0] == 0 and messages[-1][1] & 1
         expected_size = {"exact": 3, "blocked": 4, "connection": 65535}.get(mode, 0)
         if stream == 3:
             expected_size = 0
         body = b"".join(payload for kind, _, _, payload in messages if kind == 0)
         assert body == b"x" * expected_size
-        assert bool(messages[-1][3]) == (mode in ("exact", "blocked"))
+        assert bool(messages[-1][3]) == trailers
     if mode == "blocked":
         assert sum(len(payload) for kind, _, _, payload in phases["blocked"] if kind == 0) == 3
         assert sum(len(payload) for kind, _, _, payload in phases["end"] if kind == 0) == 1

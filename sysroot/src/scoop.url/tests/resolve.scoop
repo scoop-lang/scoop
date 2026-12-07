@@ -7,51 +7,50 @@ private class UrlResolveTests {
     @Test
     fun `RFC3986 section 5 normal and abnormal reference resolution`() {
         val base = Url.parse("http://a/b/c/d;p?q")
-        val vectors: Array<(String, String)> =
-            [
-                ("g:h", "g:h"),
-                ("g", "http://a/b/c/g"),
-                ("./g", "http://a/b/c/g"),
-                ("g/", "http://a/b/c/g/"),
-                ("/g", "http://a/g"),
-                ("//g", "http://g"),
-                ("?y", "http://a/b/c/d;p?y"),
-                ("g?y", "http://a/b/c/g?y"),
-                ("#s", "http://a/b/c/d;p?q#s"),
-                ("g#s", "http://a/b/c/g#s"),
-                ("g?y#s", "http://a/b/c/g?y#s"),
-                (";x", "http://a/b/c/;x"),
-                ("g;x", "http://a/b/c/g;x"),
-                ("g;x?y#s", "http://a/b/c/g;x?y#s"),
-                ("", "http://a/b/c/d;p?q"),
-                (".", "http://a/b/c/"),
-                ("./", "http://a/b/c/"),
-                ("..", "http://a/b/"),
-                ("../", "http://a/b/"),
-                ("../g", "http://a/b/g"),
-                ("../..", "http://a/"),
-                ("../../", "http://a/"),
-                ("../../g", "http://a/g"),
-                ("../../../g", "http://a/g"),
-                ("../../../../g", "http://a/g"),
-                ("/./g", "http://a/g"),
-                ("/../g", "http://a/g"),
-                ("g.", "http://a/b/c/g."),
-                (".g", "http://a/b/c/.g"),
-                ("g..", "http://a/b/c/g.."),
-                ("..g", "http://a/b/c/..g"),
-                ("./../g", "http://a/b/g"),
-                ("./g/.", "http://a/b/c/g/"),
-                ("g/./h", "http://a/b/c/g/h"),
-                ("g/../h", "http://a/b/c/h"),
-                ("g;x=1/./y", "http://a/b/c/g;x=1/y"),
-                ("g;x=1/../y", "http://a/b/c/y"),
-                ("g?y/./x", "http://a/b/c/g?y/./x"),
-                ("g?y/../x", "http://a/b/c/g?y/../x"),
-                ("g#s/./x", "http://a/b/c/g#s/./x"),
-                ("g#s/../x", "http://a/b/c/g#s/../x"),
-                ("http:g", "http:g")
-            ]
+        val vectors: Array<(String, String)> = [
+            ("g:h", "g:h"),
+            ("g", "http://a/b/c/g"),
+            ("./g", "http://a/b/c/g"),
+            ("g/", "http://a/b/c/g/"),
+            ("/g", "http://a/g"),
+            ("//g", "http://g"),
+            ("?y", "http://a/b/c/d;p?y"),
+            ("g?y", "http://a/b/c/g?y"),
+            ("#s", "http://a/b/c/d;p?q#s"),
+            ("g#s", "http://a/b/c/g#s"),
+            ("g?y#s", "http://a/b/c/g?y#s"),
+            (";x", "http://a/b/c/;x"),
+            ("g;x", "http://a/b/c/g;x"),
+            ("g;x?y#s", "http://a/b/c/g;x?y#s"),
+            ("", "http://a/b/c/d;p?q"),
+            (".", "http://a/b/c/"),
+            ("./", "http://a/b/c/"),
+            ("..", "http://a/b/"),
+            ("../", "http://a/b/"),
+            ("../g", "http://a/b/g"),
+            ("../..", "http://a/"),
+            ("../../", "http://a/"),
+            ("../../g", "http://a/g"),
+            ("../../../g", "http://a/g"),
+            ("../../../../g", "http://a/g"),
+            ("/./g", "http://a/g"),
+            ("/../g", "http://a/g"),
+            ("g.", "http://a/b/c/g."),
+            (".g", "http://a/b/c/.g"),
+            ("g..", "http://a/b/c/g.."),
+            ("..g", "http://a/b/c/..g"),
+            ("./../g", "http://a/b/g"),
+            ("./g/.", "http://a/b/c/g/"),
+            ("g/./h", "http://a/b/c/g/h"),
+            ("g/../h", "http://a/b/c/h"),
+            ("g;x=1/./y", "http://a/b/c/g;x=1/y"),
+            ("g;x=1/../y", "http://a/b/c/y"),
+            ("g?y/./x", "http://a/b/c/g?y/./x"),
+            ("g?y/../x", "http://a/b/c/g?y/../x"),
+            ("g#s/./x", "http://a/b/c/g#s/./x"),
+            ("g#s/../x", "http://a/b/c/g#s/../x"),
+            ("http:g", "http:g")
+        ]
         for (vector in vectors) {
             val value = base.resolve(vector._1)
             gcCollect()
@@ -70,5 +69,28 @@ private class UrlResolveTests {
         assertEquals("http://example/a/b?x=../#..", base.resolve("?x=../#..").toString())
         assertFailsWith<UrlParseException> { Url.parse("relative").resolve("/x") }
         assertFailsWith<UrlParseException> { Url.parse("relative").httpAbsoluteTarget() }
+    }
+}
+
+@Test
+private class UrlRootlessResolveTests {
+    @Test
+    fun rootlessPathsAndAuthorityDisambiguation() {
+        val base = Url.parse("g:a/b")
+        assertEquals("g:", base.resolve("g:h/..").toString())
+        assertEquals("g:x", base.resolve("g:1/../../x").toString())
+        assertEquals("g:g", base.resolve("../../../g").toString())
+        assertEquals("g:/./", base.resolve("/./").toString())
+        assertEquals("g:/.//x", base.resolve("g:/.//x").toString())
+        val ambiguous = base.resolve("g:/a/..//b")
+        assertEquals("g:/.//b", ambiguous.toString())
+        assertTrue(ambiguous.authority == None)
+        assertTrue(Url.parse(ambiguous.toString()).authority == None)
+        assertEquals("http://a/.//", Url.parse("http://a").resolve(".//").toString())
+        val built = url { encodedPath = "//a" }
+        assertEquals("/.//a", built.toString())
+        assertTrue(built.authority == None)
+        assertEquals(built, Url.parse(built.toString()))
+        assertFailsWith<UrlParseException> { Url.parse("relative").resolve("http://a") }
     }
 }

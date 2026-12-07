@@ -28,7 +28,6 @@ def library_files(sysroot, target, group, cones):
             names.extend((variant + "/" + archive, variant + "/index.cbor"))
         names.extend(
             [
-                "liburiparser.a",
                 "libpcre2-8.a",
                 "openssl/lib/libcrypto.a",
                 "openssl/lib/libssl.a",
@@ -51,7 +50,6 @@ def library_files(sysroot, target, group, cones):
                     "zlib-ng.h",
                     "zconf-ng.h",
                     "zlib_name_mangling-ng.h",
-                    "uriparser",
                     "brotli",
                 )
             ]

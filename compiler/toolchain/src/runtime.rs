@@ -1,8 +1,7 @@
 //! Runtime composition for the implemented targets; no linker or LLVM discovery.
 use scoop_lir::{
     BackendLsdaEncodingsV1, BackendRedZoneV1, LirTargetProfile, MachineFrameRecoveryV1,
-    NativeObjectFormat, ObjectTargetProfileV1, ProcedureAbi, ScoopAbiClassifier,
-    TargetArchitecture,
+    NativeObjectFormat, ObjectTargetProfileV1, ProcedureAbi, TargetArchitecture,
 };
 use scoop_target_data::TargetOs;
 
@@ -30,7 +29,6 @@ struct RuntimeComponents {
     arch: &'static [&'static str],
     frame: &'static [&'static str],
     managed_entry: &'static [&'static str],
-    abi_shim: &'static [&'static str],
     trace: &'static [&'static str],
     trace_loader: &'static [&'static str],
     metadata_image_ops_flag: &'static str,
@@ -178,36 +176,6 @@ impl ValidatedRuntimeBuildProfile {
                 ));
             }
         };
-        let abi_shim = match (
-            target.procedure_abi(),
-            target.contract().scoop_abi_classifier(),
-            target.object_target(),
-        ) {
-            (
-                ProcedureAbi::DarwinAarch64,
-                ScoopAbiClassifier::TargetAggregateParts,
-                ObjectTargetProfileV1::MachOAarch64,
-            ) => sources::DARWIN_AARCH64_MACHO_ABI_SHIM,
-            (
-                ProcedureAbi::Aapcs64,
-                ScoopAbiClassifier::TargetAggregateParts,
-                ObjectTargetProfileV1::ElfAarch64,
-            ) => sources::AAPCS64_ELF_ABI_SHIM,
-            (
-                ProcedureAbi::SysvAmd64,
-                ScoopAbiClassifier::TargetAggregateParts,
-                ObjectTargetProfileV1::MachOX86_64 | ObjectTargetProfileV1::ElfX86_64,
-            )
-            | (
-                ProcedureAbi::Win64,
-                ScoopAbiClassifier::Win64AggregatePartsAndIndirectInterfaceResult,
-                ObjectTargetProfileV1::CoffAmd64,
-            ) => sources::X86_64_TAGGED_FLOATING_ABI_SHIM,
-            _ => {
-                return Err(crate::ToolchainError::new(scoop_source::DiagnosticCode::E2307, "no runtime Scoop ABI shim for the selected procedure ABI, Scoop ABI and object target"
-                        .into()));
-            }
-        };
         let components = RuntimeComponents {
             os,
             image,
@@ -215,7 +183,6 @@ impl ValidatedRuntimeBuildProfile {
             arch,
             frame,
             managed_entry,
-            abi_shim,
             trace,
             trace_loader,
             metadata_image_ops_flag,
@@ -250,7 +217,6 @@ impl ValidatedRuntimeBuildProfile {
             .chain(components.arch.iter().copied())
             .chain(components.frame.iter().copied())
             .chain(components.managed_entry.iter().copied())
-            .chain(components.abi_shim.iter().copied())
             .collect()
     }
 

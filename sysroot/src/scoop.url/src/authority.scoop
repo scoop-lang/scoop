@@ -9,7 +9,7 @@ public class UrlAuthority internal constructor(
      */
     public val encodedUserInfo: String?,
     /**
-     * The serialized host component, including brackets for an IP literal when applicable.
+     * The encoded host component, excluding brackets around an IP literal.
      */
     public val encodedHost: String,
     /**
@@ -118,17 +118,3 @@ internal fun defaultUrlPort(scheme: String): Int = if (scheme == "https" || sche
     443
 else
     80
-
-internal fun urlPort(text: String?): Int? {
-    if (text == None) return None
-    if (text!!.charLength == 0L) urlError(UrlComponent.Port, "explicit port cannot be empty")
-    var value = 0
-    for (character in text!!) {
-        val digit = character.code - 48
-        if (digit < 0 || digit > 9 || value > 6553 || (value == 6553 && digit > 5)) {
-            urlError(UrlComponent.Port, "port must be decimal in 0..65535")
-        }
-        value = value * 10 + digit
-    }
-    return Some(value)
-}

@@ -3359,7 +3359,7 @@ M63包管理允许显式Git/registry来源及根覆盖，但core仍固定为上�
 
 ### 12.7 独立命令行参数库
 
-`scoop:scoop.cli:0.1.0` 是依赖 core 的普通 library Cone。应用导入 `scoop.cli`，在 companion 或普通实现者上声明 `CliArguments<T>`，并用 `@GenerateWith("scoop.cli", ["CliArguments<T>"])` 生成缺失方法。条件接口遵守 9.1.8。手写方法、继承实现和 interface default 按普通规则优先。
+`scoop:scoop.cli:0.1.0` 是依赖 core 和 std 的普通 library Cone。应用导入 `scoop.cli`，在 companion 或普通实现者上声明 `CliArguments<T>`，并用 `@GenerateWith("scoop.cli", ["CliArguments<T>"])` 生成缺失方法。条件接口遵守 9.1.8。手写方法、继承实现和 interface default 按普通规则优先。
 
 `CliArguments<T>.entries(): Array<CliEntry>` 描述参数布局，`bind(values: CliValues): T` 构造应用值。自定义字段可由独立的 `CliValueParser<F>` 提供 `shape(): CliValueShape` 和 `parseValue(values: CliFieldValues): F`。生成器按完整字段类型先查实现者主构造器上唯一匹配的 val，再查内置类型、容器组合和该类型可见且满足接口的 companion。泛型字段可使用当前方法的条件。CLI 的类型转换、字段名与错误语义均独立于 11.13 的 codec。
 
@@ -3377,7 +3377,7 @@ argv 已完成 shell 分词。支持 --name=value／--name value、-pvalue／-p=
 
 -h／--help 在选项边界立即返回 HelpRequested，不处理后续 token，也不调用 bind；此前语法错误仍报错。--path=--help 是值，-- 后的 --help 是 positional，--port --help 先报告 port 缺值；短名组按顺序识别 h。help 包含 programName／summary、usage、全部 alias、metavar／choices、required 状态、help 及显式 defaultText。可缺省且 hasDefault 的项无 defaultText 时标注“有默认值”，仅隐式 None 不虚构 constructor default；required 项不展示可省略的默认提示。
 
-数值转换消费整个 token。整数接受十进制、可选正号、前导零，按目标宽度检查上下界，unsigned 拒绝负号。浮点接受有符号十进制、有数字的小数部分和指数，直接按目标精度转换，保留负零并拒绝非有限结果。Char 要求一个 Unicode 标量。Boolean 接受 flag 或精确 true／false。argv 和库内转换错误抛出 CliParseException，含按源码字段名生成的路径、原因以及可用的 token 来源。动态布局错误抛 IllegalArgumentException，用户转换、构造与 writer 的异常按普通调用传播。
+数值转换消费整个 token。整数接受十进制、可选正号、前导零，按目标宽度检查上下界，unsigned 拒绝负号。浮点接受有符号十进制、有数字的小数部分和指数，复用 std 的普通 Scoop 精确十进制转换，直接按目标精度最近偶数舍入，保留 subnormal、带符号零并拒绝非有限结果；CLI 的 token 语法保持，不扩大为 std 的特殊值或省略小数点两侧数字的写法。Char 要求一个 Unicode 标量。Boolean 接受 flag 或精确 true／false。argv 和库内转换错误抛出 CliParseException，含按源码字段名生成的路径、原因以及可用的 token 来源。动态布局错误抛 IllegalArgumentException，用户转换、构造与 writer 的异常按普通调用传播。
 
 
 ---

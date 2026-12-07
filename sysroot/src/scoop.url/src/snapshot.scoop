@@ -2,45 +2,91 @@ package scoop.url
 
 import scoop.text.*
 
-internal fun snapshotUrl(handle: Ptr<Byte>, reusable: List<UrlAuthority>): Url {
-    @Unsafe {
-        val originalScheme = nativeUrlPart(handle, 0)
-        val scheme = if (originalScheme == None) None else Some(originalScheme!!.lowercaseAscii())
-        if (!sameUrlOption(originalScheme, scheme)) setNativeUrlPart(handle, 0, scheme, UrlComponent.Scheme)
-        val userInfo = nativeUrlPart(handle, 1)
-        val originalHost = nativeUrlPart(handle, 2)
-        val portText = nativeUrlPart(handle, 3)
-        val port = urlPort(portText)
-        val canonicalPort = if (port == None) None else Some(port!!.toString())
-        if (!sameUrlOption(portText, canonicalPort)) setNativeUrlPart(handle, 3, canonicalPort, UrlComponent.Port)
-        var authority: UrlAuthority? = None
-        if (originalHost != None) {
-            val originalKind = urlHostKind(handle)
-            var previous: HostResolution? = None
-            for (candidate in reusable) {
-                if (candidate.encodedHost == originalHost!! && candidate.hostKind == originalKind) {
-                    previous = Some(candidate.resolution)
-                    break
-                }
-            }
-            val resolution = if (hasUrlValue(previous)) previous!! else
-                resolveUrlHost(originalHost!!, originalKind, copyUrlBytes(urlAddress(handle)))
-            val hostText = canonicalUrlHost(originalHost!!, originalKind, resolution, isNetworkScheme(scheme))
-            if (hostText != originalHost!!) {
-                setNativeUrlPart(handle, 2, Some(hostText), UrlComponent.Host)
-            }
-            authority = Some(UrlAuthority(userInfo, nativeUrlPart(handle, 2)!!, port, urlHostKind(handle), resolution))
-        }
-        checkUriCode(urlFinish(handle), UrlComponent.Reference)
-        return Url(scheme, authority, nativeUrlPart(handle, 4)!!, nativeUrlPart(handle, 5), nativeUrlPart(handle, 6), nativeUrlPart(handle, 7)!!)
+internal fun authorityInputHost(value: UrlAuthority): String = if (value.hostKind ==
+    2 ||
+    value.hostKind ==
+    3
+)
+    "[" + value.encodedHost + "]"
+else
+    value.encodedHost
+
+internal fun builderAuthority(
+    host: String?,
+    userInfo: String?,
+    port: Int?,
+    reusable: List<UrlAuthority>
+): UrlAuthority? {
+    if (host == None) {
+        if (userInfo != None || port != None)
+            urlError(UrlComponent.Authority, "user information and port require a host")
+        return None
     }
+    for (candidate in reusable) {
+        if (authorityInputHost(candidate) == host!!)
+            return Some(
+                UrlAuthority(
+                    userInfo,
+                    candidate.encodedHost,
+                    port,
+                    candidate.hostKind,
+                    candidate.resolution
+                )
+            )
+    }
+    val bytes = host!!.toByteArray()
+    val input = IriInput(bytes, Array<Long>(bytes.size + 1L) { index -> return@Array index })
+    return Some(parseUriHost(input, 0L, input.bytes.size, userInfo, port))
 }
 
-private fun canonicalUrlHost(original: String, kind: Int, resolution: HostResolution, network: Boolean): String = when (resolution) {
-    case HostResolution.Dns(val name) -> if (network) name.ascii else original
-    case HostResolution.Ipv4(val bytes) -> if (network || kind != 0) UrlHost.Ipv4(bytes).authorityText() else original
-    case HostResolution.Ipv6(val bytes) -> if (network || kind != 0) UrlHost.Ipv6(bytes).authorityText() else original
-    case HostResolution.Invalid(_, _) -> if (kind == 2 || kind == 3) "[" + original + "]" else original
+private fun canonicalAuthority(value: UrlAuthority, network: Boolean): UrlAuthority {
+    val host = when (value.resolution) {
+        case HostResolution.Dns(val name) -> if (network) name.ascii else value.encodedHost
+        case HostResolution.Ipv4(val bytes) ->
+            if (network) UrlHost.Ipv4(bytes).toString() else value.encodedHost
+        else -> value.encodedHost
+    }
+    return if (host == value.encodedHost)
+        value
+    else
+        UrlAuthority(value.encodedUserInfo, host, value.port, value.hostKind, value.resolution)
+}
+
+// All individual components have already been checked at their input boundary.
+internal fun assembleUrl(
+    scheme: String?,
+    authority: UrlAuthority?,
+    path: String,
+    query: String?,
+    fragment: String?
+): Url {
+    val normalizedAuthority = if (authority == None)
+        None
+    else
+        Some(canonicalAuthority(authority!!, isNetworkScheme(scheme)))
+    var encodedPath = path
+    if (authority != None) {
+        if (path.charLength != 0L && !path.startsWith('/'))
+            urlError(UrlComponent.Path, "a path following an authority must start with a slash")
+    } else if (path.startsWith("//")) {
+        encodedPath = "/." + path
+    } else if (scheme == None) {
+        var index = 0L
+        while (index < path.charLength && path.getCharAt(index) != '/') {
+            if (path.getCharAt(index) == ':') {
+                encodedPath = "./" + path;
+                break
+            }
+            index += 1L
+        }
+    }
+    val output = StringBuilder()
+    if (scheme != None) output.append(scheme!!).append(":")
+    if (normalizedAuthority != None) output.append("//").append(normalizedAuthority!!.toString())
+    output.append(encodedPath)
+    if (query != None) output.append("?").append(query!!)
+    if (fragment != None) output.append("#").append(fragment!!)
+    return Url(scheme, normalizedAuthority, encodedPath, query, fragment, output.toString())
 }
 
 internal fun <T : Equals<T>> sameUrlOption(left: T?, right: T?): Boolean {
@@ -48,4 +94,7 @@ internal fun <T : Equals<T>> sameUrlOption(left: T?, right: T?): Boolean {
     return right != None && left!! == right!!
 }
 
-internal fun <T> hasUrlValue(value: T?): Boolean = when (value) { case None -> false; case Some(_) -> true }
+internal fun <T> hasUrlValue(value: T?): Boolean = when (value) {
+    case None -> false;
+    case Some(_) -> true
+}

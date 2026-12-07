@@ -99,7 +99,6 @@ def assemble_bin(root, targets, args, release, orders, python_version, native):
         f"debugger_python = {json.dumps(python_version)}",
         'debugger_formatters = "share/scoop/debugger/scoop_lldb.py"',
         f"openssl = {json.dumps(release['openssl'])}",
-        f"uriparser = {json.dumps(release['uriparser'])}",
         f"pcre2 = {json.dumps(release['pcre2'])}",
         f"host_libraries = {json.dumps(sorted(path.name for path in native))}",
     ]

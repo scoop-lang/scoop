@@ -1,0 +1,102 @@
+package scoop.text
+
+import scoop.compiler.includeBytes
+
+internal object DecimalPowers {
+    private val bytes = includeBytes("decimal_powers.bin")
+    internal val words: Array<ULong> = Array<ULong>(1304L) { index ->
+        var word = 0uL
+        for (offset in 0L..<8L)
+            word = (word shl 8L) or (bytes[index * 8L + offset].toInt() and 255).toULong()
+        return@Array word
+    }
+}
+
+private struct DecimalProduct(val high: ULong, val middle: ULong, val low: ULong)
+
+// Exact 64-by-64 multiplication using four 32-bit products.
+private fun decimalWide(left: ULong, right: ULong): (ULong, ULong) {
+    val mask = 0xFFFFFFFFuL
+    val low = (left and mask) * (right and mask)
+    val middle = (left shr 32L) * (right and mask) + (low shr 32L)
+    val upper = (left and mask) * (right shr 32L) + (middle and mask)
+    val high = (left shr 32L) * (right shr 32L) + (middle shr 32L) + (upper shr 32L)
+    return (high, (upper shl 32L) or (low and mask))
+}
+
+private fun decimalLeadingZeros(input: ULong): Long {
+    var value = input
+    var count = 0L
+    if (value < (1uL shl 32L)) {
+        value = value shl 32L;
+        count += 32L
+    }
+    if (value < (1uL shl 48L)) {
+        value = value shl 16L;
+        count += 16L
+    }
+    if (value < (1uL shl 56L)) {
+        value = value shl 8L;
+        count += 8L
+    }
+    if (value < (1uL shl 60L)) {
+        value = value shl 4L;
+        count += 4L
+    }
+    if (value < (1uL shl 62L)) {
+        value = value shl 2L;
+        count += 2L
+    }
+    if (value < (1uL shl 63L)) count += 1L
+    return count
+}
+
+private fun decimalProductBits(
+    value: DecimalProduct,
+    exponent: Long,
+    precision: Long,
+    minExponent: Long
+): ULong {
+    val order = exponent + (if (value.high >= (1uL shl 63L)) 191L else 190L)
+    val normal = order - precision + 1L
+    val scale = if (normal < minExponent) minExponent else normal
+    val shift = scale - exponent - 128L
+    if (shift > 64L) return 0uL
+    var quotient = if (shift == 64L) 0uL else value.high shr shift
+    val halfway = (value.high and (1uL shl (shift - 1L))) != 0uL
+    val sticky = value.middle !=
+        0uL ||
+        value.low !=
+        0uL ||
+        (value.high and ((1uL shl (shift - 1L)) - 1uL)) !=
+        0uL
+    if (halfway && (sticky || (quotient and 1uL) != 0uL)) quotient += 1uL
+    return decimalBits(quotient, scale, precision, minExponent)
+}
+
+// The cached integer is floor(10^q / 2^e). Multiplication therefore lies in [n*M, n*M+n].
+// Equal rounded endpoints determine the exact result; uncertain boundaries use exact division.
+internal fun smallDecimalBits(
+    significand: ULong,
+    exponent: Long,
+    precision: Long,
+    minExponent: Long
+): ULong? {
+    val shift = decimalLeadingZeros(significand)
+    val normalized = significand shl shift
+    val offset = (exponent + 343L) * 2L
+    val lower = decimalWide(normalized, DecimalPowers.words[offset + 1L])
+    val upper = decimalWide(normalized, DecimalPowers.words[offset])
+    val middle = lower._1 + upper._2
+    val high = upper._1 + (if (middle < lower._1) 1uL else 0uL)
+    val product = DecimalProduct(high, middle, lower._2)
+    val highLow = product.low + normalized
+    val highMiddle = product.middle + (if (highLow < product.low) 1uL else 0uL)
+    val highHigh = product.high + (if (highMiddle < product.middle) 1uL else 0uL)
+    val ceiling = DecimalProduct(highHigh, highMiddle, highLow)
+    // This fixed-point log is exact over q=-343..308, checked by the table generator.
+    val scale = ((exponent * 217706L) shr 16L) - 127L - shift
+    val first = decimalProductBits(product, scale, precision, minExponent)
+    val last = decimalProductBits(ceiling, scale, precision, minExponent)
+    return if (first == last) Some(first) else None
+}

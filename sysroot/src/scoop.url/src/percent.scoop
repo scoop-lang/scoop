@@ -101,6 +101,8 @@ internal fun urlUtf8(bytes: List<Byte>, component: UrlComponent): String {
 
 internal fun canonicalEncoded(text: String, component: UrlComponent): String {
     val input = text.toByteArray()
+    if (component == UrlComponent.Scheme && (input.size == 0L || !isSchemeStart(input[0L].toInt())))
+        urlError(component, "scheme must start with an ASCII letter", Some(0L))
     val output = ByteArrayBuilder()
     var index = 0L
     while (index < input.size) {
@@ -109,6 +111,8 @@ internal fun canonicalEncoded(text: String, component: UrlComponent): String {
         if (value <= 32 || value >= 127 || value == 92)
             urlError(component, "encoded components require URI ASCII", Some(index))
         if (value == 37) {
+            if (component == UrlComponent.Scheme)
+                urlError(component, "percent escapes are not allowed in a scheme", Some(index))
             if (input.size - index < 3L)
                 urlError(component, "incomplete percent escape", Some(index))
             val high = hexDigit(input[index + 1L].toInt())
@@ -117,6 +121,8 @@ internal fun canonicalEncoded(text: String, component: UrlComponent): String {
             appendPercent(output, (high * 16 + low).toByte())
             index += 3L
         } else {
+            if (!isUriComponentByte(component, value))
+                urlError(component, "character is not allowed in this URI component", Some(index))
             output.append(byte)
             index += 1L
         }
