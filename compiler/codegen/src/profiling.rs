@@ -16,7 +16,7 @@ use crate::CodegenError;
 pub use scoop_profile::IndexedRecord;
 
 /// One physical record for one emitted LIR callable.
-pub fn record(function: &scoop_lir::Function) -> Option<scoop_profile::Record> {
+pub fn record(function: &scoop_lir::Function) -> scoop_profile::Record {
     use scoop_lir::{Instruction, Terminator};
     let observations: Vec<_> = function
         .blocks
@@ -27,9 +27,6 @@ pub fn record(function: &scoop_lir::Function) -> Option<scoop_profile::Record> {
             _ => None,
         })
         .collect();
-    if observations.is_empty() {
-        return None;
-    }
     let mut seen = BTreeSet::new();
     let mut repeated = BTreeSet::new();
     for observation in &observations {
@@ -37,6 +34,13 @@ pub fn record(function: &scoop_lir::Function) -> Option<scoop_profile::Record> {
             repeated.insert(&observation.counter);
         }
     }
+    let body_id = scoop_profile::BodyId::from_key(function.callable_body.identity_record().key());
+    let owner = observations
+        .iter()
+        .map(|o| &o.counter)
+        .find(|c| c.inlined_at.is_empty() && c.location.body.body == body_id)
+        .map(|c| c.location.body);
+    let entry = block_observation(&function.blocks[function.entry], &repeated);
     let blocks = function.reverse_postorder().into_iter().filter_map(|id| {
         let block = &function.blocks[id];
         if matches!(block.terminator, Terminator::Br(_))
@@ -47,32 +51,47 @@ pub fn record(function: &scoop_lir::Function) -> Option<scoop_profile::Record> {
         {
             return None;
         }
-        // A marker after a potentially exiting instruction cannot describe
-        // entry to this block. Cloned markers count all their executions.
-        let mut representative = None;
-        for instruction in block.instructions.iter() {
-            match instruction {
-                Instruction::ProfileCounter(observation) => {
-                    if !repeated.contains(&observation.counter) {
-                        representative = Some(&observation.counter);
-                        break;
-                    }
-                }
-                Instruction::CopyValue { .. }
-                | Instruction::Store { .. }
-                | Instruction::LocalAddress { .. }
-                | Instruction::LandingPad { .. }
-                | Instruction::CleanupPad { .. } => {}
-                _ => break,
-            }
-        }
-        Some(representative)
+        Some(if id == function.entry {
+            scoop_profile::BlockObservation::Entry
+        } else {
+            block_observation(block, &repeated).map_or(
+                scoop_profile::BlockObservation::Unavailable,
+                scoop_profile::BlockObservation::Counter,
+            )
+        })
     });
-    Some(scoop_profile::Record::from_observations(
+    scoop_profile::Record::from_observations(
         function.symbol().into(),
+        owner,
+        entry,
         observations.iter().copied().cloned(),
         blocks,
-    ))
+    )
+}
+
+fn block_observation<'a>(
+    block: &'a scoop_lir::BasicBlock,
+    repeated: &BTreeSet<&scoop_profile::Counter>,
+) -> Option<&'a scoop_profile::Counter> {
+    use scoop_lir::Instruction;
+    // A marker after a potentially exiting instruction cannot describe
+    // entry to this block. Cloned markers count all their executions.
+    for instruction in block.instructions.iter() {
+        match instruction {
+            Instruction::ProfileCounter(observation) => {
+                if !repeated.contains(&observation.counter) {
+                    return Some(&observation.counter);
+                }
+            }
+            Instruction::CopyValue { .. }
+            | Instruction::Store { .. }
+            | Instruction::LocalAddress { .. }
+            | Instruction::LandingPad { .. }
+            | Instruction::CleanupPad { .. } => {}
+            _ => break,
+        }
+    }
+    None
 }
 
 /// Save the same physical layouts used by instruction emission. This is an
@@ -83,7 +102,7 @@ pub fn profile_map(module: &scoop_lir::Module, target: &str) -> scoop_profile::P
         schema: scoop_profile::SCHEMA,
         target: target.into(),
         bodies: module.meta.profile_bodies.clone(),
-        records: module.callable_bodies().filter_map(record).collect(),
+        records: module.callable_bodies().map(record).collect(),
     }
 }
 
@@ -137,6 +156,10 @@ impl<'ctx> LlvmProfileRecord<'ctx> {
             count: context.i32_type().const_int(u64::from(counters), false),
             counters,
         })
+    }
+
+    pub(crate) fn last_slot(&self) -> u32 {
+        self.counters - 1
     }
 
     pub fn increment(&self, builder: &Builder<'ctx>, index: u32) -> Result<(), CodegenError> {

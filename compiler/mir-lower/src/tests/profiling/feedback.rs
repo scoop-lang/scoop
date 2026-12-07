@@ -25,7 +25,7 @@ fn feedback(
             })
         })
         .collect();
-    let mut record = Record::new("test".into(), counters);
+    let mut record = Record::new("test".into(), plans[0].key, counters);
     let layouts: std::collections::BTreeMap<_, _> = plans.iter().map(|p| (p.key, p)).collect();
     record.block_counters = record
         .counters

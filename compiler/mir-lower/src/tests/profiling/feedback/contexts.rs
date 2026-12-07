@@ -76,9 +76,9 @@ fn hot_cold_and_unobserved_inline_copies_make_separate_decisions() {
         (counter.location.body == helper &&
             matches!(&counter.inlined_at[..], [InlineOrigin::Call(site)] if sites[..2].contains(site))).then_some(counter)
     }).collect();
-    let record = Record::new("outer".into(), counters);
+    let record = Record::new("outer".into(), outer.key, counters);
     assert!(!record.counters.is_empty());
-    let counts = record
+    let mut counts: Vec<_> = record
         .counters
         .iter()
         .map(|c| {
@@ -90,6 +90,8 @@ fn hot_cold_and_unobserved_inline_copies_make_separate_decisions() {
             }
         })
         .collect();
+    assert!(record.has_dedicated_entry());
+    counts.push(100);
     let rows = [IndexedRecord {
         name: b"outer".to_vec(),
         hash: record.hash,

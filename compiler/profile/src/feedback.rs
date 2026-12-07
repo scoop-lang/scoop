@@ -35,6 +35,7 @@ pub struct Frequency {
 #[derive(Debug, Default)]
 pub struct Feedback {
     pub program: crate::ProgramSummary,
+    functions: BTreeMap<String, BTreeMap<Option<BodyKey>, Count>>,
     pub receiver_coverage: Option<crate::ReceiverCoverage>,
     receiver_types: BTreeMap<crate::ReceiverLocation, BTreeMap<u64, u64>>,
     bodies: BTreeMap<BodyKey, BodyFacts>,
@@ -141,9 +142,6 @@ impl Feedback {
                 }
             }
             for record in &map.records {
-                if record.counters.is_empty() {
-                    return Err("empty physical profile record".into());
-                }
                 if let Some(previous) = physical.insert((&record.name, record.hash), record)
                     && previous != record
                 {
@@ -188,6 +186,7 @@ impl Feedback {
         let mut blocks = crate::summary::BlockHistogram::default();
         let mut result = Self {
             program: Default::default(),
+            functions: BTreeMap::new(),
             receiver_coverage: None,
             receiver_types: BTreeMap::new(),
             body_ids: layouts.keys().map(|key| key.body).collect(),
@@ -210,14 +209,29 @@ impl Feedback {
             if counts.is_some_and(|counts| counts.len() != slot_count) {
                 return Err("indexed counter count does not match the physical layout".into());
             }
+            if record
+                .owner
+                .is_some_and(|owner| !layouts.contains_key(&owner))
+            {
+                return Err("physical function references an unknown body layout".into());
+            }
+            let entry = result
+                .functions
+                .entry(name.clone())
+                .or_default()
+                .entry(record.owner)
+                .or_insert(Count::Missing(MissingCount::MissingRecord));
             if let Some(counts) = counts {
+                let incoming = record.read_counter(record.entry_counter, counts);
+                *entry = match *entry {
+                    Count::Missing(MissingCount::MissingRecord) => incoming,
+                    previous => add_count(previous, incoming),
+                };
                 for index in &record.block_counters {
-                    blocks.add(
-                        index.and_then(|i| match record.sources[i as usize].read(counts) {
-                            Count::Observed { value, .. } => Some(value),
-                            Count::Missing(_) => None,
-                        }),
-                    );
+                    blocks.add(index.and_then(|i| match record.read_counter(i, counts) {
+                        Count::Observed { value, .. } => Some(value),
+                        Count::Missing(_) => None,
+                    }));
                 }
             }
             // Pair entries and calls inside the same actual inline copy in
@@ -332,6 +346,14 @@ impl Feedback {
             Ok(position) => (position.count, position.frequency()),
             Err(reason) => (Count::Missing(reason), Err(reason)),
         }
+    }
+
+    pub fn physical_functions(&self) -> impl Iterator<Item = (&str, Option<BodyKey>, Count)> + '_ {
+        self.functions.iter().flat_map(|(symbol, bodies)| {
+            bodies
+                .iter()
+                .map(move |(body, count)| (symbol.as_str(), *body, *count))
+        })
     }
 
     pub fn scoped_count(&self, counter: &Counter) -> Count {

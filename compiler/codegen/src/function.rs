@@ -234,7 +234,6 @@ pub(super) fn emit_function<'ctx>(
     let profile_counters = module_ctx
         .profiling
         .then(|| crate::profiling::record(function))
-        .flatten()
         .map(|record| {
             let counters = u32::try_from(record.physical_count())
                 .map_err(|_| CodegenError::internal("too many physical profile counters".into()))?;
@@ -392,6 +391,11 @@ pub(super) fn emit_function<'ctx>(
     emitter.allocate_locals()?;
     emitter.prepare_root_storage()?;
     emitter.initialize_debug_variables()?;
+    if let Some((record, llvm_record)) = &emitter.profile_counters
+        && record.has_dedicated_entry()
+    {
+        llvm_record.increment(builder, llvm_record.last_slot())?;
+    }
     let mut initialization_successors = None;
     let mut young_successors = HashMap::new();
     for block_id in function.reverse_postorder() {

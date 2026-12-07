@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{BodyId, Fingerprint};
 
-pub const SCHEMA: u32 = 3;
+pub const SCHEMA: u32 = 4;
 
 /// A logical body and the exact pre-optimization body/layout being measured.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
@@ -71,15 +71,18 @@ pub struct Record {
     pub hash: u64,
     pub counters: Vec<Counter>,
     pub sources: Vec<crate::CounterSource>,
-    /// One representative logical-counter index per reachable, non-forwarding
-    /// machine block. None means no existing observation proves its count.
+    /// The training machine body, when associated with a logical layout.
+    pub owner: Option<BodyKey>,
+    /// A logical counter index, or counters.len() for a dedicated entry slot.
+    pub entry_counter: u32,
+    /// One representative counter per reachable, non-forwarding machine block.
     pub block_counters: Vec<Option<u32>>,
 }
 
 impl Record {
     /// Assign one slot to each retained logical location and actual inline
     /// scope. Repeated increments of that same location share the slot.
-    pub fn new(name: String, mut counters: Vec<Counter>) -> Self {
+    pub fn new(name: String, owner: BodyKey, mut counters: Vec<Counter>) -> Self {
         counters.sort();
         counters.dedup();
         let sources = (0..counters.len())
@@ -87,17 +90,43 @@ impl Record {
                 crate::CounterSource::Increment(u32::try_from(i).expect("profile slots fit u32"))
             })
             .collect();
-        Self::with_layout(name, counters, sources, Vec::new())
+        let entry = counters
+            .iter()
+            .position(|c| {
+                c.location.body == owner && c.location.position == 0 && c.inlined_at.is_empty()
+            })
+            .unwrap_or(counters.len());
+        Self::with_layout(
+            name,
+            counters,
+            sources,
+            Some(owner),
+            entry.try_into().expect("profile positions fit u32"),
+            Vec::new(),
+        )
     }
 
     pub(crate) fn with_layout(
         name: String,
         counters: Vec<Counter>,
         sources: Vec<crate::CounterSource>,
+        owner: Option<BodyKey>,
+        entry_counter: u32,
         block_counters: Vec<Option<u32>>,
     ) -> Self {
         let mut hash = scoop_wire::CanonicalHashStream::new();
-        hash.update_raw(b"scoop-physical-profile-v3");
+        hash.update_raw(b"scoop-physical-profile-v4");
+        hash.update_raw(&[u8::from(owner.is_some())]);
+        if let Some(owner) = owner {
+            hash_location(
+                &mut hash,
+                Location {
+                    body: owner,
+                    position: 0,
+                },
+            );
+        }
+        hash.update_raw(&entry_counter.to_le_bytes());
         hash.update_raw(&(counters.len() as u64).to_le_bytes());
         for (counter, source) in counters.iter().zip(&sources) {
             source.hash(&mut hash);
@@ -131,6 +160,8 @@ impl Record {
             hash,
             counters,
             sources,
+            owner,
+            entry_counter,
             block_counters,
         }
     }

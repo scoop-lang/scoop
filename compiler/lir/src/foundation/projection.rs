@@ -911,7 +911,8 @@ mod tests {
                 &function,
                 &[],
                 &[],
-                crate::target_fixtures::DARWIN_AARCH64
+                crate::target_fixtures::DARWIN_AARCH64,
+                false,
             ),
             vec![
                 (
@@ -933,7 +934,8 @@ mod tests {
             crate::target_fixtures::LINUX_X86_64_GNU,
             crate::target_fixtures::LINUX_X86_64_MUSL,
         ] {
-            let atoms = definitions::callable_body_associated_atoms(&function, &[], &[], target);
+            let atoms =
+                definitions::callable_body_associated_atoms(&function, &[], &[], target, false);
             assert!(atoms.contains(&(
                 DefinitionAtomRole::AddressTakenConstant,
                 DefinitionAtomSubkey::BackendReadOnlyData,
@@ -986,7 +988,8 @@ mod tests {
                 &function,
                 &[],
                 &[],
-                crate::target_fixtures::DARWIN_AARCH64
+                crate::target_fixtures::DARWIN_AARCH64,
+                false,
             ),
             vec![
                 (
@@ -1015,7 +1018,8 @@ mod tests {
             crate::target_fixtures::LINUX_X86_64_GNU,
             crate::target_fixtures::LINUX_X86_64_MUSL,
         ] {
-            let atoms = definitions::callable_body_associated_atoms(&function, &[], &[], target);
+            let atoms =
+                definitions::callable_body_associated_atoms(&function, &[], &[], target, false);
             assert!(atoms.contains(&(
                 DefinitionAtomRole::AddressTakenConstant,
                 DefinitionAtomSubkey::BackendReadOnlyData,

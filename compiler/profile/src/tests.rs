@@ -46,6 +46,8 @@ fn inline_map() -> ProfileMap {
         ],
         records: vec![Record {
             name: "physical".into(),
+            owner: Some(root),
+            entry_counter: 0,
             block_counters: Vec::new(),
             hash: 99,
             sources: (0..5).map(CounterSource::Increment).collect(),
@@ -120,6 +122,56 @@ fn program_distribution_uses_only_measured_blocks_of_linked_records() {
     assert!(Feedback::from_records(TARGET, &[map.clone()], &[]).is_err());
     map.records[0].block_counters = vec![Some(5)];
     assert!(Feedback::from_records(TARGET, &[map], &[]).is_err());
+}
+
+#[test]
+fn physical_entries_exclude_inlined_calls_and_deduplicate_linked_copies() {
+    let mut map = inline_map();
+    let callee = key(2);
+    let separate = Record::new("callee".into(), callee, vec![counter(callee, 0, vec![])]);
+    let mut absent = separate.clone();
+    absent.name = "unlinked".into();
+    let wrapper =
+        Record::from_observations("wrapper".into(), None, None, [], [BlockObservation::Entry]);
+    assert!(wrapper.has_dedicated_entry());
+    assert_eq!(wrapper.physical_count(), 1);
+    let records = [
+        counts(&[1, 90, 90, 0, 0]),
+        IndexedRecord {
+            name: b"callee".to_vec(),
+            hash: separate.hash,
+            counts: vec![10],
+        },
+        IndexedRecord {
+            name: b"wrapper".to_vec(),
+            hash: wrapper.hash,
+            counts: vec![0],
+        },
+    ];
+    map.records.extend([separate, absent, wrapper]);
+    let feedback = Feedback::from_records(TARGET, &[map.clone(), map], &records).unwrap();
+    let independent: std::collections::BTreeMap<_, _> = feedback
+        .physical_functions()
+        .map(|(name, _, count)| (name, count))
+        .collect();
+    let observed = |value| Count::Observed {
+        value,
+        partial: false,
+    };
+    assert_eq!(independent["callee"], observed(10));
+    assert_eq!(independent["wrapper"], observed(0));
+    assert_eq!(
+        independent["unlinked"],
+        Count::Missing(MissingCount::MissingRecord)
+    );
+    assert_eq!(
+        feedback.count(at(callee, 0)),
+        Count::Observed {
+            value: 100,
+            partial: true
+        }
+    );
+    assert_eq!(feedback.program.zero_blocks, 1);
 }
 
 #[test]
@@ -299,6 +351,7 @@ fn disjoint_branch_record_coverage_cannot_form_a_measured_pair() {
             .map(|(name, edge, _)| {
                 Record::new(
                     name.to_string(),
+                    body_key,
                     vec![counter(body_key, 0, vec![]), edge.clone()],
                 )
             })
@@ -373,12 +426,13 @@ fn sparse_counts_reconstruct_each_record_before_combining_inline_copies() {
             relation: relation.map(Box::new),
         })
     };
-    let one = Record::from_observations("one".into(), observations(), []);
-    let two = Record::from_observations("two".into(), observations(), []);
+    let entry = counter(k, 0, vec![]);
+    let one = Record::from_observations("one".into(), Some(k), Some(&entry), observations(), []);
+    let two = Record::from_observations("two".into(), Some(k), Some(&entry), observations(), []);
     assert_eq!(one.physical_count(), 2);
     assert_ne!(
         one.hash,
-        Record::new("one".into(), one.counters.clone()).hash
+        Record::new("one".into(), k, one.counters.clone()).hash
     );
     let map = ProfileMap {
         receivers: None,

@@ -34,6 +34,9 @@ fn profiling_counters_survive_production_object_emission() {
                     .map(|kind| Position { kind })
                     .to_vec(),
             });
+            if odr {
+                continue;
+            }
             for position in 0..2 {
                 function.blocks[function.entry].instructions.insert(
                     position,
@@ -53,6 +56,10 @@ fn profiling_counters_survive_production_object_emission() {
         let map = crate::profiling::profile_map(&module, "test-target");
         assert_eq!(map.records.len(), module.functions.len());
         for record in &map.records {
+            assert_eq!(record.has_dedicated_entry(), odr);
+            if odr {
+                assert_eq!(record.physical_count(), 1);
+            }
             assert_eq!(
                 record
                     .block_counters

@@ -19,7 +19,7 @@ pub use mapping::{
     BodyKey, BodyLayout, Counter, IndexedRecord, InlineOrigin, Location, Position, PositionKind,
     ProfileIndex, ProfileMap, Record, SCHEMA,
 };
-pub use physical::{CounterSource, Observation, Relation};
+pub use physical::{BlockObservation, CounterSource, Observation, Relation};
 pub use receivers::{
     ReceiverCoverage, ReceiverData, ReceiverDistribution, ReceiverLocation, ReceiverMap,
     ReceiverSite,

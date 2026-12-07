@@ -66,10 +66,13 @@ fn summary(args: SummaryArgs) -> Result<(), Box<dyn std::error::Error>> {
                 }).collect::<Vec<_>>();
                 json!({"key": body.key, "name": body.name, "positions": positions})
             }).collect::<Vec<_>>();
+            let functions: Vec<_> = loaded.feedback.physical_functions().map(|(symbol, body, entry)| {
+                json!({"symbol": symbol, "body": body, "entry": count(entry)})
+            }).collect();
             serde_json::to_writer(
                 &mut output,
                 &json!({"schema": 1, "kind": "profile-summary", "target": loaded.target,
-                    "program": loaded.feedback.program, "bodies": records, "receivers": loaded.feedback.receiver_coverage}),
+                    "program": loaded.feedback.program, "functions": functions, "bodies": records, "receivers": loaded.feedback.receiver_coverage}),
             )?;
             writeln!(output)?;
         }

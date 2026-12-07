@@ -70,6 +70,9 @@ program = summary["program"]
 assert program["measured_blocks"] > program["zero_blocks"] > 0, program
 assert 0 < program["cold_threshold"] <= program["hot_threshold"] <= program["max_count"], program
 bodies = {body["name"]: body for body in summary["bodies"]}
+for name, expected in {"main": 2, "notObserved": 0}.items():
+    selected = [f for f in summary["functions"] if f["body"] == bodies[name]["key"]]
+    assert len(selected) == 1 and selected[0]["entry"]["count"] == expected, selected
 for name, count in {"main": 2, "choose": 6, "leaf": 8004, "worker": 8, "notObserved": 0}.items():
     assert bodies[name]["positions"][0]["count"] == count, bodies[name]
 assert any(

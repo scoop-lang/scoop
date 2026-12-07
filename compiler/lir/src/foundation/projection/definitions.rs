@@ -40,6 +40,7 @@ impl CanonicalLirFoundation {
                     &cstrings,
                     runtime_scans.atoms(),
                     module.meta.target_profile,
+                    !module.meta.profile_bodies.is_empty(),
                 ),
             )?;
             for identity in cstrings {
@@ -314,6 +315,7 @@ pub(super) fn callable_body_associated_atoms(
     cstrings: &[&crate::CallableCStringIdentity],
     runtime_scans: &[crate::StrongCallableRuntimeScanAtomV1],
     target: crate::LirTargetProfile,
+    profiling: bool,
 ) -> Vec<(DefinitionAtomRole, DefinitionAtomSubkey)> {
     let body = function.callable_body.id();
     let subkey = || DefinitionAtomSubkey::CallableBody(body);
@@ -327,12 +329,7 @@ pub(super) fn callable_body_associated_atoms(
             crate::CallableConstantKind::ReadOnly.subkey(),
         ));
     }
-    if function.blocks.iter().any(|(_, block)| {
-        block
-            .instructions
-            .iter()
-            .any(|instruction| matches!(instruction, crate::Instruction::ProfileCounter(_)))
-    }) {
+    if profiling {
         associated.extend(
             [
                 DefinitionAtomRole::ProfileCounters,

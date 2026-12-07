@@ -3,7 +3,13 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Count, Counter, MissingCount, Record};
+use crate::{BodyKey, Count, Counter, MissingCount, Record};
+
+pub enum BlockObservation<'a> {
+    Entry,
+    Counter(&'a Counter),
+    Unavailable,
+}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Relation {
@@ -56,8 +62,10 @@ impl CounterSource {
 impl Record {
     pub fn from_observations<'a>(
         name: String,
+        owner: Option<BodyKey>,
+        entry: Option<&Counter>,
         observations: impl IntoIterator<Item = Observation>,
-        blocks: impl IntoIterator<Item = Option<&'a Counter>>,
+        blocks: impl IntoIterator<Item = BlockObservation<'a>>,
     ) -> Self {
         let mut relations = BTreeMap::new();
         for Observation { counter, relation } in observations {
@@ -101,18 +109,38 @@ impl Record {
             })
             .collect();
         let counters: Vec<_> = relations.into_keys().collect();
+        let index = |c: &Counter| {
+            let n = counters
+                .binary_search(c)
+                .expect("an observation belongs to its record");
+            u32::try_from(n).expect("profile position indices fit u32")
+        };
+        let entry_counter = entry.map(&index).unwrap_or_else(|| {
+            counters
+                .len()
+                .try_into()
+                .expect("profile position indices fit u32")
+        });
         let block_counters = blocks
             .into_iter()
-            .map(|counter| {
-                counter.map(|c| {
-                    let index = counters
-                        .binary_search(c)
-                        .expect("a block observation is in its record");
-                    u32::try_from(index).expect("profile position indices fit u32")
-                })
+            .map(|block| match block {
+                BlockObservation::Entry => Some(entry_counter),
+                BlockObservation::Counter(c) => Some(index(c)),
+                BlockObservation::Unavailable => None,
             })
             .collect();
-        Self::with_layout(name, counters, sources, block_counters)
+        Self::with_layout(
+            name,
+            counters,
+            sources,
+            owner,
+            entry_counter,
+            block_counters,
+        )
+    }
+
+    pub fn has_dedicated_entry(&self) -> bool {
+        self.entry_counter as usize == self.counters.len()
     }
 
     pub fn physical_count(&self) -> usize {
@@ -120,14 +148,30 @@ impl Record {
             .iter()
             .filter(|s| matches!(s, CounterSource::Increment(_)))
             .count()
+            + usize::from(self.has_dedicated_entry())
+    }
+
+    /// Called after validating the map and the complete indexed slot vector.
+    pub(crate) fn read_counter(&self, index: u32, slots: &[u64]) -> Count {
+        match self.sources.get(index as usize) {
+            Some(source) => source.read(slots),
+            None => Count::Observed {
+                value: *slots.last().expect("dedicated function entry slot"),
+                partial: false,
+            },
+        }
     }
 
     pub(crate) fn validate_slots(&self) -> Result<usize, String> {
-        if self.counters.len() != self.sources.len() || self.counters.is_empty() {
+        if self.counters.len() != self.sources.len() {
             return Err("physical profile record needs a source for every logical counter".into());
         }
         let count = self.physical_count();
-        let mut block_positions = vec![false; self.counters.len()];
+        if self.entry_counter as usize > self.counters.len() {
+            return Err("entry counter outside physical profile record".into());
+        }
+        let dedicated = usize::from(self.has_dedicated_entry());
+        let mut block_positions = vec![false; self.counters.len() + dedicated];
         for &index in self.block_counters.iter().flatten() {
             let seen = block_positions
                 .get_mut(index as usize)
@@ -136,7 +180,7 @@ impl Record {
                 return Err("one profile position represents multiple physical blocks".into());
             }
         }
-        let mut owners = vec![None; count];
+        let mut owners = vec![None; count - dedicated];
         for (counter, source) in self.counters.iter().zip(&self.sources) {
             if let CounterSource::Increment(i) = *source {
                 let slot = owners
