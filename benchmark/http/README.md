@@ -42,6 +42,20 @@ Go 使用 `net/http.ServeMux` 或 `gin.New()`；Axum 使用 Router 与 Tokio。
 每次重建 HttpResult 的服务。HTTP/1.1 keep-alive，每连接一个在途请求；默认不使用
 pipeline、TLS 或 HTTP/2。传输使用各实现默认的 TCP 选项。
 
+## PGO 训练与留出请求
+
+`train_pgo.py` 启动 4 个 worker 的真实服务端，每条 HTTP/1.1 长连接依次完成四个 `/small` 和一个 `/json`。脚本检查每次响应并统计完成数，关闭标准输入后等待服务优雅退出。普通及训练程序使用相同的循环数、连接数和默认 GC 配置。运行 `scoop pgo instrument --no-run … -- 4 18285 nursery` 记录服务端参数，再用同一端口和该命令打印的训练环境启动服务。
+
+```sh
+uv run --with psutil==7.2.2 python benchmark/http/train_pgo.py \
+  --binary /path/to/server-release --cycles 400 --connections 8
+SCOOP_PROFILE_DIR=/path/to/data/runs/run-ID SCOOP_PGO_RECEIVERS=1 \
+  uv run --with psutil==7.2.2 python benchmark/http/train_pgo.py \
+  --binary /path/to/server-instrumented --port 18285 --cycles 400 --connections 8
+```
+
+反馈完成后用 `compare_servers.py` 测量两种协议、五条路由的普通 Release、仅应用 PGO、应用加热库 PGO 产物。保留 HTTP/1.1 的另外三条路由和全部 HTTP/2 流量用于留出验证。每次运行同时核验响应、连接复用和协议行为。[PGO 验收口径](../../docs/profiling/DESIGN.md#117-最终验收的-http-服务端负载)
+
 ## 构建与核验
 
 需要 Go、Rust、wrk 4.2.0、oha 1.17.0 和 Python psutil 7.2.2。
