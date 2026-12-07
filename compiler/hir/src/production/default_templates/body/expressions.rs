@@ -65,7 +65,8 @@ impl BodyProjection<'_, '_> {
                 DefaultExpressionKindV1::ByteArrayConstant {
                     bytes: bytes.clone(),
                     owner: match owner {
-                        ConstantObjectOwner::CurrentDefinition => {
+                        ConstantObjectOwner::CurrentDefinition
+                        | ConstantObjectOwner::TemplateProperty { .. } => {
                             DefaultObjectOwnerV1::CurrentInstantiation
                         }
                         ConstantObjectOwner::Property(property) => {
@@ -86,7 +87,8 @@ impl BodyProjection<'_, '_> {
             ExprKind::StringLiteral { value, owner } => DefaultExpressionKindV1::StringLiteral {
                 value: value.clone(),
                 owner: match owner {
-                    ConstantObjectOwner::CurrentDefinition => {
+                    ConstantObjectOwner::CurrentDefinition
+                    | ConstantObjectOwner::TemplateProperty { .. } => {
                         DefaultObjectOwnerV1::CurrentInstantiation
                     }
                     ConstantObjectOwner::Property(property) => {
