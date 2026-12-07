@@ -140,6 +140,27 @@ impl BodyLowerer<'_> {
         self.intern_current_immortal(mir::ImmortalConstValue::String(value))
     }
 
+    pub(super) fn intern_template_property(
+        &mut self,
+        property: scoop_identity::PersistentPropertyId,
+        ordinal: u32,
+        value: mir::ImmortalConstValue,
+    ) -> mir::ImmortalConstId {
+        match self.current_owner {
+            crate::local_values::BodyOwner::Imported(callable) => self.immortals.intern_value(
+                mir::ImmortalObjectOwner::Property(scoop_identity::PropertyOwner::Property(
+                    property,
+                )),
+                ordinal,
+                value,
+                mir::ImmortalConstSource::Imported(
+                    self.external_callables[callable].reference().provider(),
+                ),
+            ),
+            crate::local_values::BodyOwner::Emitted(_) => self.intern_current_immortal(value),
+        }
+    }
+
     pub(super) fn intern_current_immortal(
         &mut self,
         value: mir::ImmortalConstValue,

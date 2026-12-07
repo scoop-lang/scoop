@@ -94,10 +94,8 @@ fn expression(value: &Expr) -> bool {
         | E::FloatLiteral(_)
         | E::BoolLiteral(_)
         | E::CharLiteral(_)
-        | E::StringLiteral {
-            owner: ConstantObjectOwner::CurrentDefinition,
-            ..
-        }
+        | E::StringLiteral { .. }
+        | E::ByteArrayConstant { .. }
         | E::NoneLiteral
         | E::UnitLiteral
         | E::AddressOf(Place::Local(_))

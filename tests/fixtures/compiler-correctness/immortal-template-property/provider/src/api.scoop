@@ -1,0 +1,9 @@
+package dev.immortals
+
+import scoop.compiler.includeBytes
+
+private const val table: Array<Byte> = includeBytes("table.txt")
+private const val words: (String, String) = ("first", "second")
+
+public fun tableBytes(): Array<Byte> = table
+public fun tableWords(): (String, String) = words

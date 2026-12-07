@@ -1,0 +1,10 @@
+package dev.immortals.check
+
+import dev.immortals.*
+
+fun main() {
+    println(tableBytes().size)
+    val words = tableWords()
+    println(words._1)
+    println(words._2)
+}
