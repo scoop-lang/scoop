@@ -2,6 +2,47 @@ use super::*;
 use inkwell::targets::FileType;
 
 #[test]
+fn exposed_signed_difference_does_not_publish_a_deleted_machine_site() {
+    let directory = tempfile::tempdir().unwrap();
+    let profile = ValidatedBackendProfile::for_selection(
+        scoop_target_data::selection(scoop_target_data::DARWIN_AARCH64_ID).unwrap(),
+    )
+    .unwrap()
+    .with_optimization(scoop_lir::OptimizationMode::Release);
+    let machine = profile.create_target_machine().unwrap();
+    let context = Context::create();
+    // Markdown setCode reaches this scalar shape after late field expansion:
+    // end > start and an nsw difference cannot have a negative result.
+    let llvm = parse(&context, include_str!("late_difference.ll"));
+    llvm.set_triple(&machine.get_triple());
+    llvm.set_data_layout(
+        &profile
+            .managed_address_space_contract()
+            .data_layout(&machine.get_target_data()),
+    );
+    let mut expected = manifest(Some((7, one_root())));
+    expected.sites.insert(
+        8,
+        ExpectedSite {
+            function: "f".into(),
+            block: "failure".into(),
+            statepoint: ExpectedStatepoint::Relocating(Vec::new().into()),
+        },
+    );
+    crate::statepoint::policy::finish_exposed_optimization(&llvm, &machine).unwrap();
+    crate::statepoint::finalization::finalize(&llvm, &expected, profile).unwrap();
+    let plan = crate::statepoint::lower(&llvm, &machine, profile).unwrap();
+    assert_eq!(plan.root_count(7), Some(1));
+    assert_eq!(plan.root_count(8), None);
+    llvm.verify().unwrap();
+    let output = directory.path().join("signed-difference.o");
+    machine
+        .write_to_file(&llvm, FileType::Object, &output)
+        .unwrap();
+    assert_machine_root_counts(&output, &plan);
+}
+
+#[test]
 fn final_cleanup_consumes_newly_equal_dynamic_bounds() {
     let directory = tempfile::tempdir().unwrap();
     for target in [
