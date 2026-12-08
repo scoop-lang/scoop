@@ -12,7 +12,7 @@ Windows 主驱动使用 `sco.exe`，下文的 `scoop ...` 在 Windows 上对应 
 
 `scripts/package_toolchain.py` 将整个目录复制到 dist 工具包内的 `tooling/scoop-programming/`，组件清单以 `programming_skill` 记录相对路径。构建及安装包不自动安装或注册 skill，不修改 AI 工具的配置；使用者可向 AI 提供 `SKILL.md`，或按所用工具的方式自行添加整个目录，保留相对引用。
 
-维护 skill 时同步核对当前 CLI 帮助、示例和库声明；在临时工作目录用配套工具实际编译、运行涉及的写法。归档布局与参考文件完整性由 `python3 -m unittest discover -s scripts/tests -p test_package_toolchain.py` 覆盖；修改 Python 后先按 [scripts 说明](../scripts/README.md) 执行格式化与 lint。
+维护 skill 时同步核对当前 CLI 帮助、示例和库声明，在临时工作目录用配套工具实际编译、运行涉及的写法。修改 Python 后先按 [scripts 说明](../scripts/README.md) 执行格式化与 lint。
 
 编译器、内置库或配套工具变更后的同步步骤见[标准更新工作流](../docs/scoop-programming/UPDATE-WORKFLOW.md)；面向 AI 的设计指导、示例、API 查询、诊断及语言服务接入改进见[改进计划](../docs/scoop-programming/PLAN.md)。计划中的新增命令与主题在完成实现后才进入 skill 的正式用法。
 

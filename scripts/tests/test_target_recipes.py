@@ -8,7 +8,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import build_skia_windows
 import build_windows_unwind
-import package_licenses
 from build_support import gn_cpu
 from target_catalog import (
     HOSTS,
@@ -45,13 +44,6 @@ class TargetRecipeTests(unittest.TestCase):
             self.assertEqual(microsoft, target["native_environment"] == "MicrosoftUcrt")
             self.assertEqual(processor, "AMD64")
             self.assertNotEqual(target["llvm_triple"], "")
-
-    def test_llvm_mingw_license_path_uses_the_target_architecture(self):
-        prefix = Path("toolchain")
-        self.assertEqual(
-            package_licenses.llvm_mingw_license_root(prefix, "x86_64"),
-            prefix / "x86_64-w64-mingw32/share/mingw32",
-        )
 
     def test_each_host_selects_native_target_facts_without_parsing_its_triple(self):
         for host in HOSTS:

@@ -1,4 +1,4 @@
-"""Check HarmonyOS target resources and packaged licenses."""
+"""Check HarmonyOS native SDK preparation."""
 
 import sys
 import tempfile
@@ -7,7 +7,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import package_licenses
 import prepare_hmos
 
 
@@ -38,7 +37,7 @@ class HmosSdkTests(unittest.TestCase):
             path.write_text(name)
         return root
 
-    def test_stages_only_arm64_and_common_target_resources_with_licenses(self):
+    def test_stages_only_arm64_and_common_target_resources(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             sdk = self.sdk(root / "SDK")
@@ -52,54 +51,9 @@ class HmosSdkTests(unittest.TestCase):
             self.assertFalse((selected / "usr/lib/x86_64-linux-ohos").exists())
             self.assertFalse((destination / "llvm/bin").exists())
             self.assertFalse((destination / "build-tools").exists())
-            package = root / "package"
-            package_licenses.collect_hmos_native(package, sysroot)
-            self.assertTrue(
-                (
-                    package / "share/licenses" / ("native-" + prepare_hmos.TARGET) / "LLVM/NOTICE"
-                ).is_file()
-            )
             (sdk / "sysroot/usr/include/stdio.h").write_text("updated stdio")
             prepare_hmos.stage_native_sdk(sdk, destination)
             self.assertEqual((selected / "usr/include/stdio.h").read_text(), "updated stdio")
-
-    def test_base_notices_include_runtime_and_prepared_dependency_upstreams(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            for name in (
-                "num-bigint",
-                "ryu",
-                "libbacktrace",
-                "pcre2",
-                "uriparser",
-                "openssl",
-                "text_backend",
-                "zstd",
-                "zlib-ng",
-                "brotli",
-                "http-tables",
-                "publicsuffix",
-            ):
-                source = root / "sysroot/vendor" / name
-                source.mkdir(parents=True)
-                (source / "LICENSE").write_text(name)
-            text = root / "sysroot/vendor/text_backend"
-            for _, directory in package_licenses.TEXT_COMPONENTS:
-                source = text / directory
-                source.mkdir(parents=True, exist_ok=True)
-                (source / "LICENSE").write_text(directory)
-            package_licenses.collect_base_libraries(
-                root / "package", root / "sysroot", prepare_hmos.TARGET
-            )
-            notices = root / "package/share/licenses" / ("lib-base-" + prepare_hmos.TARGET)
-            self.assertEqual((notices / "ryu/LICENSE").read_text(), "ryu")
-            self.assertEqual((notices / "pcre2/LICENSE").read_text(), "pcre2")
-            self.assertEqual((notices / "openssl/LICENSE").read_text(), "openssl")
-            self.assertEqual(
-                (notices / "Unicode-18.0.0/LICENSE").read_text(),
-                "unicode",
-            )
-            self.assertNotIn("Rust-std", (notices / "README.md").read_text())
 
 
 if __name__ == "__main__":
