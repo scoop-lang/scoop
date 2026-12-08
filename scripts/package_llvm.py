@@ -32,6 +32,13 @@ TOOLS = (
 WINDOWS_TOOLS = ("llvm-rc", "llvm-windres", "llvm-cvtres")
 
 
+def tool_paths(prefix, host_system):
+    suffix = ".exe" if host_system == "Windows" else ""
+    extra = {"Windows": WINDOWS_TOOLS, "Linux": ("llvm-profgen",)}.get(host_system, ())
+    for name in (*TOOLS, *extra):
+        yield prefix / "bin" / (name + suffix)
+
+
 def share_file(source, destination, *, windows):
     """Create an alias to an already staged file, within this component only."""
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -47,14 +54,12 @@ def share_file(source, destination, *, windows):
 def stage(root, prefix, host_system):
     """Select runtime tools and builtin headers, leaving the development SDK intact."""
     windows = host_system == "Windows"
-    suffix = ".exe" if windows else ""
     private = root / "libexec/llvm"
     (private / "bin").mkdir(parents=True)
     native = {}
-    extra = {"Windows": WINDOWS_TOOLS, "Linux": ("llvm-profgen",)}.get(host_system, ())
-    for name in (*TOOLS, *extra):
-        source = (prefix / "bin" / (name + suffix)).resolve(strict=True)
-        destination = private / "bin" / (name + suffix)
+    for tool in tool_paths(prefix, host_system):
+        source = tool.resolve(strict=True)
+        destination = private / "bin" / tool.name
         if source in native and not windows:
             share_file(native[source], destination, windows=False)
         else:

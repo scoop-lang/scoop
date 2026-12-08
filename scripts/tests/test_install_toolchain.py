@@ -9,7 +9,9 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import install_toolchain
+import package_llvm
 import package_manifest
+from target_catalog import host_definition
 
 
 class LocalDependenciesTests(unittest.TestCase):
@@ -20,11 +22,11 @@ class LocalDependenciesTests(unittest.TestCase):
         self.prepared.mkdir(parents=True)
         self.gn = self.dependencies / "gn" / ("gn.exe" if os.name == "nt" else "gn")
         self.enterContext(patch.object(install_toolchain, "ROOT", work / "scoop"))
-        self.enterContext(
+        self.host = self.enterContext(
             patch.object(
                 install_toolchain,
                 "current_host",
-                return_value={"rust_target": "aarch64-apple-darwin"},
+                return_value=host_definition("aarch64-apple-darwin"),
             )
         )
         self.enterContext(patch.dict(os.environ, {}, clear=True))
@@ -91,24 +93,57 @@ class LocalDependenciesTests(unittest.TestCase):
         self.assertIsNone(args.debugger_prefix)
         self.assertIsNone(args.vscode_extension)
 
+    def prepare_llvm(self, work, *, missing=()):
+        prefix = work / "llvm/installed"
+        system = self.host.return_value["system"]
+        config = "llvm-config.exe" if system == "Windows" else "llvm-config"
+        (prefix / "bin").mkdir(parents=True)
+        for tool in (prefix / "bin" / config, *package_llvm.tool_paths(prefix, system)):
+            if tool.name not in missing:
+                tool.touch()
+        return prefix
+
     def test_reuses_resources_in_the_selected_work_directory(self):
         work = self.dependencies / "custom-work"
-        suffix = ".exe" if os.name == "nt" else ""
-        for relative in (
-            "llvm/installed/bin/llvm-config" + suffix,
-            "lldb/installed/bin/lldb" + suffix,
-        ):
-            path = work / "host/aarch64-apple-darwin" / relative
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.touch()
+        host = work / "host/aarch64-apple-darwin"
+        llvm = self.prepare_llvm(host)
+        lldb = host / "lldb/installed/bin/lldb"
+        lldb.parent.mkdir(parents=True)
+        lldb.touch()
         args = self.arguments("--work-dir", str(work))
 
         install_toolchain.local_dependencies(args)
 
         self.assertEqual(args.work_dir, work)
-        self.assertEqual(args.llvm_prefix, work / "host/aarch64-apple-darwin/llvm/installed")
+        self.assertEqual(args.llvm_prefix, llvm)
         self.assertEqual(args.debugger_prefix, work / "host/aarch64-apple-darwin/lldb/installed")
         self.assertIsNone(args.vscode_extension)
+
+    def test_missing_distribution_tool_uses_normal_llvm_build(self):
+        for host, missing in (
+            ("aarch64-apple-darwin", "llvm-profdata"),
+            ("x86_64-unknown-linux-gnu", "llvm-profgen"),
+            ("x86_64-pc-windows-gnullvm", "llvm-cvtres.exe"),
+        ):
+            with self.subTest(host=host):
+                self.host.return_value = host_definition(host)
+                args = self.arguments()
+                self.prepare_llvm(args.work_dir / "host" / host, missing=(missing,))
+                install_toolchain.local_dependencies(args)
+                self.assertIsNone(args.llvm_prefix)
+
+    def test_incomplete_sdk_does_not_hide_complete_legacy_sdk_or_explicit_prefix(self):
+        host = self.prepared / "host/aarch64-apple-darwin"
+        self.prepare_llvm(host, missing=("llvm-profdata",))
+        legacy = self.prepare_llvm(self.prepared)
+        args = self.arguments()
+        install_toolchain.local_dependencies(args)
+        self.assertEqual(args.llvm_prefix, legacy)
+
+        explicit = self.dependencies / "external-llvm"
+        args = self.arguments("--llvm-prefix", str(explicit))
+        install_toolchain.local_dependencies(args)
+        self.assertEqual(args.llvm_prefix, explicit)
 
     def test_reuses_gn_before_the_first_build(self):
         self.gn.parent.mkdir()

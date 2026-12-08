@@ -236,7 +236,7 @@ python3 scripts/install_toolchain.py --install-dir "$HOME/.scoop-dev" --jobs 6
 
 默认安装根为 `~/.scoop`。使用支持 schema 2 的 `scoop-install` 0.3.0 或更新版本，脚本依次在所选安装根、默认安装根和 PATH 查找。首次安装默认目标和适用的 GUI。之后按已有目标、GUI 和 vendor 选择更新，成功后切换默认版本。使用 `--target T` 可在本地索引中另外提供可供安装的目标。
 
-`--work-dir`、`--download-dir`、`--llvm-prefix` 和 `--debugger-prefix` 可显式选择资源。未指定时，本地入口复用相邻的 `scoop-dep/downloads`、已准备的 LLVM／LLDB，以及 `scoop-dep/tools/gn` 或 `scoop-dep/gn/gn`。Cargo 和 npm 使用调用方的缓存配置。各个本地版本的归档和 manifest 供后续追加组件使用。用 `--skip-docs` 暂缓文档生成，之后用 `scoop-install docs` 补齐。
+`--work-dir`、`--download-dir`、`--llvm-prefix` 和 `--debugger-prefix` 可显式选择资源。未指定时，本地入口复用相邻的 `scoop-dep/downloads`、已准备的 LLVM／LLDB，以及 `scoop-dep/tools/gn` 或 `scoop-dep/gn/gn`。自动发现的 LLVM SDK 要包含当前宿主打包所需的工具。若候选 SDK 都缺少工具（如 `llvm-profdata`），安装脚本会在所选工作目录构建 LLVM，可复用其中已有的 CMake 对象。Cargo 和 npm 使用调用方的缓存配置。各个本地版本的归档和 manifest 供后续追加组件使用。用 `--skip-docs` 暂缓文档生成，之后用 `scoop-install docs` 补齐。
 
 ## GitHub Release
 
