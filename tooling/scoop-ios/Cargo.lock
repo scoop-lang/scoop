@@ -719,6 +719,7 @@ dependencies = [
  "scoop-identity",
  "scoop-lir",
  "scoop-manifest",
+ "scoop-mir",
  "scoop-slib",
  "scoop-source",
  "scoop-wire",
