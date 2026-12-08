@@ -23,7 +23,7 @@ internal class MdHtmlImporter(
         val parent = base ?: return value
         try {
             return parent.resolve(value).toString()
-        } catch (error: UrlParseException) {
+        } catch (_: UrlParseException) {
             diagnostics
                 .add(
                     MarkdownDiagnostic(

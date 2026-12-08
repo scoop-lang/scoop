@@ -17,12 +17,12 @@ internal fun mdPrepareBlockCommand(
             val source = markdownText {
                 table {
                     header {
-                        for (column in 0L..<columns)
+                        for (_ in 0L..<columns)
                             cell {}
                     }
-                    for (index in 1L..<rows)
+                    for (_ in 1L..<rows)
                         row {
-                            for (column in 0L..<columns)
+                            for (_ in 0L..<columns)
                                 cell {}
                         }
                 }
@@ -134,7 +134,7 @@ internal fun mdPrepareBlockCommand(
                         context.table!!.id,
                         context.rowIndex + if (before) 0L else 1L
                     ) {
-                        for (column in 0L..<context.row!!.children.size)
+                        for (_ in 0L..<context.row!!.children.size)
                             cell {}
                     }
                 case RemoveTableRow -> removeTableRow(context.table!!.id, context.rowIndex)

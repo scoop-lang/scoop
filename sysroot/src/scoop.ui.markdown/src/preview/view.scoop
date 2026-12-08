@@ -72,7 +72,7 @@ private class MdPreviewComponent(
     public override fun render(): View {
         props.value.controller.status
         props.value.controller.editor.selection
-        val folds = props.value.folding?.projection
+        val _ = props.value.folding?.projection
         val input = props.value
         val value = when (input.style) {
             case Some(_) -> input

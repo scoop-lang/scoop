@@ -79,7 +79,7 @@ private class MdRichComponent(val props: Props<MdRichProps>, scope: ComponentSco
         input.controller.status
         input.controller.editor.selection
         input.controller.editor.markedRange
-        val folds = input.folding?.projection
+        val _ = input.folding?.projection
         val current = source.current.value
         val local = when (current) {
             case Some(val value) ->

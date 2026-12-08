@@ -20,7 +20,7 @@ internal class MdRichRegionState(val base: MarkdownParsedDocument, selection: Ma
                 else {
                     try {
                         Some(value.after(change))
-                    } catch (failure: IllegalArgumentException) {
+                    } catch (_: IllegalArgumentException) {
                         None
                     }
                 }

@@ -26,7 +26,7 @@ public fun MarkdownTransformBuilder.setHeading(id: MarkdownNodeId, level: Int) {
         }
 
         case MarkdownContent.Paragraph(val source) -> {
-            when (val parent = parsed.parent(id)) {
+            when (parsed.parent(id)) {
                 case Some(val value) ->
                     when (value.content) {
                         case MarkdownContent.ListItem(Some(_)) -> {

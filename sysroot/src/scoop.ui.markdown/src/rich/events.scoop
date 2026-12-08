@@ -251,10 +251,10 @@ private fun mdRichNative(host: MarkdownRichHost, event: TextInputEvent) {
                     case Some(val active) -> active.input.prepare(batch)
                     case None -> input!!.prepare(batch)
                 }
-            } catch (error: IllegalArgumentException) {
+            } catch (_: IllegalArgumentException) {
                 invalid = true;
                 None
-            } catch (error: IllegalStateException) {
+            } catch (_: IllegalStateException) {
                 invalid = true;
                 None
             }

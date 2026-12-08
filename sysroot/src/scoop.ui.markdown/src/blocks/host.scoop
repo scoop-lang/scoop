@@ -156,7 +156,7 @@ internal fun mdExecuteBlock(host: MarkdownRichHost, command: MarkdownBlockComman
     val syntax = local.syntax(selection) ?: return false
     val prepared = try {
         mdPrepareBlockCommand(syntax, selection, command) ?: return false
-    } catch (failure: IllegalArgumentException) {
+    } catch (_: IllegalArgumentException) {
         return false
     }
     host

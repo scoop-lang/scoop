@@ -72,8 +72,8 @@ private class MdSourceComponent(val props: Props<MdSourceProps>, scope: Componen
         props.value.state.snapshot
         props.value.state.selection
         props.value.state.markedRange
-        val folds = props.value.folding?.projection
-        val activeRange = props.value.region?.range
+        val _ = props.value.folding?.projection
+        val _ = props.value.region?.range
         val input = props.value
         val value = when (input.style) {
             case Some(_) -> input

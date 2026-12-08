@@ -64,7 +64,7 @@ internal fun mdResetPosition(
         try {
             snapshot.read(MarkdownRange(offset, offset))
             break
-        } catch (error: IllegalArgumentException) {
+        } catch (_: IllegalArgumentException) {
             offset -= 1L
         }
     }

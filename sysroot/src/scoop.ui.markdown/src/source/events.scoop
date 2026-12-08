@@ -135,10 +135,10 @@ private fun mdSourceNative(host: MarkdownSourceHost, event: TextInputEvent) {
             var invalid = false
             val prepared = try {
                 host.assistance.prepare(host.input, batch, host.options.autoPairs)
-            } catch (error: IllegalArgumentException) {
+            } catch (_: IllegalArgumentException) {
                 invalid = true;
                 None
-            } catch (error: IllegalStateException) {
+            } catch (_: IllegalStateException) {
                 invalid = true;
                 None
             }

@@ -55,7 +55,7 @@ internal fun MdInlineParser.closeBracket() {
                 mdReferenceLabel(input.text(opener.offset + 1L, closing))
             else
                 ""
-            when (val reference = references[label]) {
+            when (references[label]) {
                 case Some(val value) -> {
                     target = Some(
                         MarkdownLinkTarget(

@@ -11,7 +11,7 @@ internal fun mdGfmAutolinks(root: MdBuildNode, syntax: MdSyntax) {
             var offset = 0L
             var run = 0L
             while (offset < input.size) {
-                when (val match = mdBareEmail(input, offset, syntax)) {
+                when (mdBareEmail(input, offset, syntax)) {
                     case Some(val link) -> {
                         if (run < offset) {
                             val range = input.range(run, offset)

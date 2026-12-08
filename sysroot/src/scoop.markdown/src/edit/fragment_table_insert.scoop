@@ -23,8 +23,7 @@ internal fun mdFragmentIntoTable(
     var finalRow = row
     val startRow = row
     var finalColumn = cell.column
-    var cursor = 0L
-    val change = when (sourceTable) {
+    val(change, cursor) = when (sourceTable) {
         case Some(val source) -> {
             val values = Array<List<String>>(source.children.size) { line ->
                 val children = source.children[line].children
@@ -37,7 +36,7 @@ internal fun mdFragmentIntoTable(
             }
             finalRow += source.children.size - 1L
             finalColumn += source.children[0L].children.size - 1L
-            cursor = input
+            val cursor = input
                 .syntax
                 .inlineContent(
                     source
@@ -47,10 +46,11 @@ internal fun mdFragmentIntoTable(
                 )
                 .text
                 .byteLength
-            syntax
+            val change = syntax
                 .prepareTransform {
                     mdSetTableMatrix(table.id, startRow, cell.column, values, true)
                 }
+            (change, cursor)
         }
 
         case None -> {
@@ -78,7 +78,7 @@ internal fun mdFragmentIntoTable(
             }
             val offset = content.text.textAt(position, MarkdownBias.After).byteOffset
             val units = added.toArray()
-            cursor = offset + mdFragmentUnitsLength(units)
+            val cursor = offset + mdFragmentUnitsLength(units)
             val source = mdInlineBlockSource(
                 content,
                 mdInlineUnitsWrite(
@@ -94,7 +94,7 @@ internal fun mdFragmentIntoTable(
                     true
                 )
             )
-            syntax
+            val change = syntax
                 .snapshot
                 .prepare(
                     MarkdownEdit(
@@ -102,6 +102,7 @@ internal fun mdFragmentIntoTable(
                         mdInlineDifference(syntax.snapshot, source.range, source.source)
                     )
                 )
+            (change, cursor)
         }
     }
     val after = syntax.region.after(change).parse()

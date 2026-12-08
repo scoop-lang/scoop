@@ -75,7 +75,7 @@ internal fun mdUnescape(value: MarkdownText): MarkdownText {
             position += 2L
             run = position
         } else if (input.at(position) == 38) {
-            when (val entity = mdEntity(input, position)) {
+            when (mdEntity(input, position)) {
                 case Some(val matched) -> {
                     output.append(input.slice(run, position))
                     output

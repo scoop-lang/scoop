@@ -91,7 +91,7 @@ internal fun mdProcess(
                             current.baseUri,
                             resources
                         )
-                        when (val result = processor.process(input)) {
+                        when (processor.process(input)) {
                             case MarkdownProcessingResult.Keep -> Unit
                             case MarkdownProcessingResult.Diagnostic(val message, val severity) ->
                                 diagnostic = Some(MarkdownDiagnostic(node.range, message, severity))

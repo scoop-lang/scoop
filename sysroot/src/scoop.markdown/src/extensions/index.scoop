@@ -26,7 +26,7 @@ internal fun mdExtensionIndex(
     pending.add(MdNodeExtensionFrame(root, None))
     while (pending.size > 0L) {
         val frame = pending.removeAt(pending.size - 1L)
-        when (val selected = mdSelectExtension(snapshot, profile, frame)) {
+        when (mdSelectExtension(snapshot, profile, frame)) {
             case Some(val entry) -> {
                 requireMarkdown(!entry.node.range.isEmpty, "Markdown extension source is empty")
                 found.add(entry)
