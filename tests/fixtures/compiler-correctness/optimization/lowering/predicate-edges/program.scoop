@@ -1,0 +1,55 @@
+fun diamond(flag: Boolean, x: Long): Long {
+    var total = x
+    if (flag) { total += 7L } else { total = total.xor(23L) }
+    if (flag) return total * 3L
+    return total + 11L
+}
+fun switches(key: Int, input: Int): Int {
+    var x = input
+    when (key) {
+        case 1 -> x += 10
+        case 3 -> x += 20
+        case 5 -> x += 30
+        else -> x += 40
+    }
+    return when (key) {
+        case 1 -> x + 1
+        case 3 -> x + 3
+        case 7 -> x + 7
+        else -> x + 9
+    }
+}
+fun changed(flag: Boolean, replacement: Boolean): Int {
+    var live = flag
+    var sum = 0
+    if (live) { sum += 7; live = replacement } else { sum += 13 }
+    if (live) return sum + 3
+    return sum * 2
+}
+var seen = 0
+fun tick(b: Boolean): Boolean { seen += 1; return b }
+fun effects(flag: Boolean): Int {
+    var n = 0
+    if (tick(flag)) { n += 5 } else { n += 7 }
+    if (tick(flag)) return n * 3
+    return n + 3
+}
+fun caught(flag: Boolean): Int {
+    var live = flag
+    try {
+        if (live) { live = false; throw IllegalStateException() }
+    } catch (_: IllegalStateException) {
+        return if (live) 1 else 2
+    }
+    return if (live) 3 else 4
+}
+fun main() {
+    if (diamond(true, 4L) != 33L || diamond(false, 4L) != 30L) throw IllegalStateException()
+    if (switches(1, 2) != 13 || switches(3, 2) != 25 || switches(5, 2) != 41 ||
+        switches(7, 2) != 49 || switches(9, 2) != 51) throw IllegalStateException()
+    if (changed(true, false) != 14 || changed(true, true) != 10 || changed(false, true) != 26)
+        throw IllegalStateException()
+    if (effects(true) != 15 || effects(false) != 10 || seen != 4) throw IllegalStateException()
+    if (caught(true) != 2 || caught(false) != 4) throw IllegalStateException()
+    println("predicate edges")
+}
