@@ -105,3 +105,12 @@ before = exe.read_bytes()
 missing = phase("optimize", "--cone-path", binary, "-o", exe, success=False)
 assert b"requires matching library source for fixture:hot:1.0.0" in missing.stderr, missing.stderr
 assert exe.read_bytes() == before
+
+# A different toolchain recompiles both the application and its selected library.
+os.environ["SCOOP_TOOLCHAIN_ID"] = os.environ.get("SCOOP_TOOLCHAIN_ID", "") + "-pgo-rebuild"
+phase("optimize", "-o", exe)
+rebuilt, count = report()
+assert count == second and len(rebuilt["child_invocations"]) == 2, rebuilt
+phase("optimize", "-o", exe)
+cached, count = report()
+assert count == second and not cached["child_invocations"], cached

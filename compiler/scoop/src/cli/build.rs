@@ -160,9 +160,9 @@ pub(super) fn requests(
     } else {
         Some(scoop::ProfileLibraries {
             cones: args.rebuild_cones.into_iter().collect(),
-            cache_root: scoop::ArtifactCacheRoot::new(
+            cache_root: scoop::ArtifactCacheRoot::new(scoop_toolchain::versioned_cache_root(
                 target_dir.join("pgo-libraries").join(profile.as_str()),
-            )
+            ))
             .map_err(config)?,
             package_manager: saved_package_manager.clone(),
         })
