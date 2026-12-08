@@ -4,7 +4,7 @@
 
 ## 设计
 
-- `scoop build --emit optimizations --dump-dir DIR` 输出每个所选源码 Cone 的 `optimizations.json`；独立 `scoopc build --emit optimizations` 沿现有 emit 输出。`--emit all` 包含报告。
+- `scoop build --emit optimizations --dump-dir DIR` 输出每个所选源码 Cone 的 `optimizations.json`，其中 `optimizer` 记录 Release 的生效策略（Debug 为 `null`）；独立 `scoopc build --emit optimizations` 沿现有 emit 输出。`--emit all` 包含报告。
 - 沿用现有 dump 选择、cache、scope 与 observation-only 流水线。新增 stage tag 5，排序在 MIR 后、LIR 前；machine protocol 升至 15，既有 stage tag 保持。语言、runtime、接口表布局和 `.slib` 不变。
 - MIR crate 仅定义本机观察数据，mir-lower 在已有决策点按需填充，driver 复用当前 Cone 与已加载依赖的 HIR 声明来源渲染 JSON（当前 schema 2）。报告不进入语义 Module 或 metadata，不引入新的跨 stage 实现依赖。
 - 内联保留实际使用的成本与选择原因，包含普通估价和局部 class 字段替换的共同估价。分配消除复用已有合法性与使用分析；不为诊断重跑优化，不改任何阈值。

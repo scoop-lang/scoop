@@ -69,6 +69,7 @@ pub struct Instrument {
 pub struct Parsed {
     pub cli: Cli,
     pub provided: BTreeSet<String>,
+    pub optimizer_override: Option<String>,
 }
 
 pub fn parse() -> Result<Parsed> {
@@ -81,7 +82,15 @@ pub fn parse() -> Result<Parsed> {
         })
         .map(|id| id.as_str().to_owned())
         .collect();
+    let optimizer_override = command
+        .try_get_raw("optimizer")
+        .ok()
+        .flatten()
+        .and_then(|mut values| values.next())
+        .and_then(|value| value.to_str())
+        .map(str::to_owned);
     Ok(Parsed {
+        optimizer_override,
         cli: Cli::from_arg_matches(&matches)?,
         provided,
     })
@@ -89,10 +98,14 @@ pub fn parse() -> Result<Parsed> {
 
 pub fn overlay(
     saved: &BuildOptions,
-    current: BuildOptions,
+    mut current: BuildOptions,
     provided: &BTreeSet<String>,
     cwd: &Path,
+    optimizer_override: Option<&str>,
 ) -> Result<BuildOptions> {
+    if let Some(input) = optimizer_override {
+        current.optimizer = Some(saved.optimizer.unwrap_or_default().with_overrides(input)?);
+    }
     let current = serde_json::to_value(current.normalized(cwd)?)?;
     let mut result = serde_json::to_value(saved)?;
     for (name, value) in current
@@ -179,6 +192,8 @@ mod tests {
             "demo",
             "--lockfile",
             "saved.lock",
+            "--opt",
+            "calls=direct,poll=16",
         ]);
         let saved = first.build.normalized(previous.path()).unwrap();
         let (second, provided) = common(&[
@@ -188,8 +203,21 @@ mod tests {
             "7",
             "--library-path",
             "new libs",
+            "--opt",
+            "poll=32",
         ]);
-        let combined = overlay(&saved, second.build, &provided, current.path()).unwrap();
+        let combined = overlay(
+            &saved,
+            second.build,
+            &provided,
+            current.path(),
+            Some("poll=32"),
+        )
+        .unwrap();
+        assert_eq!(
+            combined.optimizer,
+            Some("calls=direct,poll=32".parse().unwrap())
+        );
         assert_eq!(combined.root_input, Some(previous.path().join("project")));
         assert_eq!(combined.native.cc, Some(previous.path().join("tools/cc")));
         assert_eq!(

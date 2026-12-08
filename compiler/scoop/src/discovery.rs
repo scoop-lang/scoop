@@ -35,6 +35,7 @@ pub struct BuildContext {
     pub compiler: PairedScoopcLocator,
     pub diagnostics: DiagnosticsPolicy,
     pub optimization: scoop_lir::OptimizationMode,
+    pub optimizer: scoop_mir::optimizer::OptimizerPolicy,
     pub debug_info: scoop_lir::DebugInfoLevel,
     pub export_ir: scoop_protocol::IrTemplateExport,
     pub instrumentation: scoop_profile::Instrumentation,

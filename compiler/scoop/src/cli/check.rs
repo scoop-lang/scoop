@@ -133,6 +133,7 @@ pub(super) fn execute(
         compiler,
         diagnostics: reporter.diagnostics_policy(),
         optimization: profile.optimization(),
+        optimizer: Default::default(),
         debug_info: scoop_lir::DebugInfoLevel::None,
         export_ir: scoop_protocol::IrTemplateExport::Default,
         instrumentation: scoop_profile::Instrumentation::Off,

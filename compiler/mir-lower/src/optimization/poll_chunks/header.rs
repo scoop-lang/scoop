@@ -48,7 +48,7 @@ pub(super) fn analyze(
     let mut aliases = BTreeMap::new();
     let mut locals = BTreeSet::new();
     for &id in &chain {
-        if !operations::supported(module, &body.blocks[id], false) {
+        if !operations::supported(module, &body.blocks[id], operations::Scope::Header) {
             return None;
         }
         for statement in &body.blocks[id].statements {

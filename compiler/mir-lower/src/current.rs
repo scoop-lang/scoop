@@ -109,7 +109,7 @@ pub fn lower_current_cone(
         dependency_mapping,
         objects,
         &signature_types.into_iter().collect::<Vec<_>>(),
-        optimization.coroutine_elision,
+        optimization,
         profiling.instrumentation(),
     );
     profiling.apply(&mut module.meta.profiling);

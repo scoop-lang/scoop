@@ -537,7 +537,7 @@ LIR 可将普通入口 Full poll 放在按值聚合参数的初始字段投影�
 
 普通 Managed call 的 LIR 根计划分别记录调用期间所需的来源与返回后是否需要恢复。直接 ABI 的 managed pointer／接口 object 实参由 LLVM 的实际 AS1 call operand 保持为调用期间的 root；返回后已死的来源不生成恢复 `llvm.fake.use` 或 leaf 写回。正常后继仍活跃的来源保留恢复；Indirect／byval 实参的内部 leaves 沿显式 leaf 暴露与恢复路径保留，不能把 AS0 storage 地址当作 managed root。codegen 展开分配、装箱、数组与 String 复制时，分配后仍使用的输入同样必须恢复，即使源码层操作之后不再读取它们。poll 的活跃值全部需要恢复。invoke 按 normal／unwind 两份使用条件从 canonical storage 恢复引用；其 root region table 按运行时规范 2.8／3.2 放入 statepoint 的单个 deopt operand，并由真实机器 Direct frame location 发布；native transition 保持原发布、borrow 与返回握手协议。最终逻辑根身份只要求实际恢复的 leaves，物理 root 数继续消费 RS4GC 的实际结果，包含只有调用期间用途的 direct AS1 实参。普通 call／poll 的恢复信息不改变源码调用 ABI；invoke 的 root region table 随运行时规范 2.8 的 contract 35／metadata 12 配套演进，全部 profile 遵守相同规则。
 
-debug 在原读取位置将含 managed 引用的普通聚合 load 分解为实际字段读取，保留目标布局、对齐与源码位置；volatile 读取保持原有访问。随后执行 SROA／mem2reg／SCCP／EarlyCSE／InstSimplify，合并无中间写入的重复读取，避免调用实参与后继根的等值读取直到机器下降才合并。debug 不运行会移动或重组用户计算的 InstCombine，保证仍有实际计算的语句能在原求值顺序中设置断点。两种模式都在晚期聚合分解和 RS4GC 前完成读取规范化；release 复用原有 InstCombine 等优化步骤，不增加独立根等价分析。该 profile 规则与调试信息级别正交，不为调试新增读取或保活。
+debug 在原读取位置将含 managed 引用的普通聚合 load 分解为实际字段读取，保留目标布局、对齐与源码位置；volatile 读取保持原有访问。随后执行 SROA／mem2reg／SCCP／EarlyCSE／InstSimplify，合并无中间写入的重复读取，避免调用实参与后继根的等值读取直到机器下降才合并。debug 不运行会移动或重组用户计算的 InstCombine，保证仍有实际计算的语句能在原求值顺序中设置断点。两种模式都在晚期聚合分解和 RS4GC 前完成读取规范化；release 复用原有 InstCombine 等优化步骤，不增加独立根等价分析。该 profile 规则与调试信息级别正交，不为调试新增读取或保活。release 的晚期数组查询展开与聚合字段暴露之后，继续以普通约束消除、SCCP 和不可达块删除完成最终 CFG 简化，再冻结根和实际站点；不能将随后机器下降删除的无效分支保留为产物 GC 点。
 
 LIR lowering 在最终 CFG 上按运行时规范 3.2 省去有界普通叶函数的入口 poll，普通入口与循环选 Full。root／initialization startup gateway 由已有的完整 callable body key 区分，入口始终选 Gateway；callback adapter 沿 runtime 已激活协议选择普通模式。叶函数资格由明确的操作集合、无环直线路径和小值复制决定，不依赖源函数名称或调用方推测；codegen 消费已选模式，不再重做资格分析。所有 profile 一致，缺少 poll 的合法 body 仍有 callable registration；既有 `.slib` 与 ABI 相容，不新增跨 Cone 效果承诺。
 
@@ -763,7 +763,7 @@ body 的 EH、LSDA、unwind、紧凑 GC 表、关联常量与私有 Context cell
 
 Scoop 在普通 LLVM 优化前为已发出的只读运行时元数据指定目标段。LLVM 在 IR 优化或机器发射中由 switch 生成的引用查找表和跳转表属于该 callable 的关联常量。AddressTakenConstant／Singleton 描述需要装载期地址重定位的后端常量；ELF 的 .rodata 贡献另用 AddressTakenConstant／BackendReadOnlyData 描述，包含指向本函数代码的相对跳转表。BackendReadOnlyData 是 DefinitionAtomSubkey 的无 payload 变体（wire tag 10），不改变既有子键的编码。两个贡献均在机器发射后按实际对象保留或移除，表内引用沿用普通引用闭合及 fingerprint。ELF 同时识别普通段名及带当前 callable 实际符号后缀的 COMDAT 段名，不把其他函数、字符串或固定宽度 literal 段归入该贡献。Mach-O 的地址表放入只读 __DATA_CONST 段；ELF 分别使用 .data.rel.ro.scoop.constants 与 .rodata.scoop.constants，保留各自权限，并与 callable 一同进行 ODR 选择。它们不获得源码实体身份，不通过忽略 orphan relocation 或关闭 switch 优化绕过对象合同；固定宽度、无引用的数值 literal pool 保持原有按内容表示。
 
-ELF 的非合并 `.rodata`（ODR body 为 `.rodata.<primary symbol>`）可以与已有 atom 共享。后端表位于该段前缀，范围止于首个已有 atom 的起点（没有已有 atom 时止于段尾）；后续已有定义保持各自范围，空前缀不产生后端 atom。该前缀沿用 BackendReadOnlyData 子键，与 Singleton 引用表可以同时存在；LLVM 的 `.rodata.cst4`、`.rodata.cst8`、`.rodata.cst16` 和 `.rodata.cst32` 数值常量池分别按 4、8、16 和 32 字节元素处理。
+ELF 的非合并 `.rodata` 可以与已有 atom 共享。按函数分段时，从主函数实际的 `.text.<后缀>` 找到配对的 `.rodata.<后缀>`。后缀保留 LLVM 为冷热代码选择的部分，例如 `.text.unlikely.<主符号>` 的跳转表位于 `.rodata.unlikely.<主符号>`。常规的 `.rodata.<主符号>` 和共享 `.rodata` 沿用相同的范围规则。后端表位于该段前缀，范围止于首个已有 atom 的起点（没有已有 atom 时止于段尾）；后续已有定义保持各自范围，空前缀不产生后端 atom。该前缀沿用 BackendReadOnlyData 子键，与 Singleton 引用表可以同时存在；LLVM 的 `.rodata.cst4`、`.rodata.cst8`、`.rodata.cst16` 和 `.rodata.cst32` 数值常量池分别按 4、8、16 和 32 字节元素处理。
 
 ELF AArch64 的 PC 相对取址和低位地址指令可以用 section symbol 加 RELA addend 引用数值常量池中的具体元素。例如 ADRP／LDR 可以引用 `.rodata.cst16 + 16`，ADRP／ADD 可以取得 `.rodata.cst32` 中 32 字节常量的地址。对象生产按该偏移选取完整对齐的常量元素，将元素字节纳入 callable 内容指纹。指纹中的目标已是该元素，剩余 addend 为零；实际对象保留原指令和两条带原 addend 的重定位。
 
@@ -1383,7 +1383,7 @@ PM的全局源码/解析缓存与编译缓存职责分离，默认布局和覆�
 
 Windows 编译缓存和 native 构建记录的原子发布支持超过传统 `MAX_PATH` 的缓存目录。创建临时文件及替换目标记录时使用同一已存在目录的完整系统路径；该处理只发生在实际发布时，不改变缓存更新条件或命中路径。
 
-machine transport 为一次 request/response 的 length-prefixed canonical CBOR，protocol version 为 38（展开的 Cone 配置携带 §2.19 的接收者反馈，target request 的 field 4 携带 Apple 最低部署版本的 packed version，0 表示未指定；native 生产配置替代预先完成的对象路径，compiler inputs 增加 native 文件与缺失候选状态；增加 generated 源码观察；Swift 生产配方仅由 driver 消费，compiler 接收逻辑 native 库投影；诊断附加信息携带规则编号与递归原因／说明／建议；展开 native.cxx 保存目标条件；展开 native.include 保存普通路径或 target sysroot 路径；已解析 Linux C 工具记录加入 compiler family；展开 native 配置加入 `objc_flags`；合并 full 静态变量调试级别、Windows C++ 工具 locator 与编译期环境、文件及目录输入；展开配置保留原 Cone 根定位；当前 Cone 采用已展开配置，已有 Check、观察、生成器配置、工具输入和片段诊断原文保持），stdout 只含协议 frame。build request field 6 为输出选择：Artifact、Documentation、ArtifactWithDocumentation，保存各自实际输出 locator；Check 使用新 tag 4 的单字段 map，只保存 tag、不含 locator；成功 response 的 field 2 使用对应 product 选择，Artifact 与 ArtifactWithDocumentation 变体携带 artifact summary，文档输出保存渲染输入 locator 和独立文档 warning；Check product 同样使用 tag 4 的单字段 map，warning 与实际 generator 输入沿共有成功字段保存。Check 拒绝 dump、observation-only 与 native 生产配置。build request field 9 为 OptimizationMode（Debug=1、Release=2），field 10 为可选的 native 生产路径：空数组表示未提供，非空数组恰含一组 `[sysroot, cache]` 宿主 locator。父驱动为 manifest 机器生产传递已选 sysroot 和缓存目录，child 不重复追加工具链目录；直接 scoopc 使用正常 sysroot 定位和临时 native 工作目录。Check 与父驱动的仅文档请求不提供该配置，没有选中 native 输入时不启动 native 生产。返回的 compiler inputs 沿共有输入数组使用 Native tag 4 保存输入 locator 和可选状态：缺失候选无状态，存在输入保存实际解析路径、长度与修改时间；不传递对象内容或产物复核信息。field 11 为当前 Cone 的 CompilationPurpose（Production=1、Test=2）；field 12 为按名称排序且唯一的 generator 注册数组，保存名称与已按接收 CLI cwd 解析的绝对宿主程序路径，未使用的注册不探测程序。build request field 13 为 DebugInfoLevel（none=0、line-tables=1、full=2）；和 field 9 的优化模式独立，生产级别进入源码 Cone 的编译更新键。target request 保存 canonical triple，以及待解析的 C driver／native sysroot 选择或已解析的 C 工具调用记录。parent 将已得到的记录直接交给 child，child 解码后用于实际编译，不重复执行探测；独立 scoopc 请求仍执行正常工具发现。调用数据保存实际目标／deployment 配置与 host locator，不保存工具状态巡检摘要，不是产物验证资格，host locator 不进入 artifact identity。旧或不匹配协议拒绝。request envelope field 5 为 observation-only 标志（unsigned 0／1）；为 true 时必须请求非空 dump 集合，沿同一编译实现执行到最后一个所需阶段，不发布机器对象或 `.slib`。观察成功使用 response tag 3，携带 warning 和 dump 描述，不伪造产物摘要。
+machine transport 为一次 request/response 的 length-prefixed canonical CBOR，protocol version 为 39（build request field 17 携带 §2.19 的 Release 优化策略；展开的 Cone 配置携带 §2.19 的接收者反馈，target request 的 field 4 携带 Apple 最低部署版本的 packed version，0 表示未指定；native 生产配置替代预先完成的对象路径，compiler inputs 增加 native 文件与缺失候选状态；增加 generated 源码观察；Swift 生产配方仅由 driver 消费，compiler 接收逻辑 native 库投影；诊断附加信息携带规则编号与递归原因／说明／建议；展开 native.cxx 保存目标条件；展开 native.include 保存普通路径或 target sysroot 路径；已解析 Linux C 工具记录加入 compiler family；展开 native 配置加入 `objc_flags`；合并 full 静态变量调试级别、Windows C++ 工具 locator 与编译期环境、文件及目录输入；展开配置保留原 Cone 根定位；当前 Cone 采用已展开配置，已有 Check、观察、生成器配置、工具输入和片段诊断原文保持），stdout 只含协议 frame。build request field 6 为输出选择：Artifact、Documentation、ArtifactWithDocumentation，保存各自实际输出 locator；Check 使用新 tag 4 的单字段 map，只保存 tag、不含 locator；成功 response 的 field 2 使用对应 product 选择，Artifact 与 ArtifactWithDocumentation 变体携带 artifact summary，文档输出保存渲染输入 locator 和独立文档 warning；Check product 同样使用 tag 4 的单字段 map，warning 与实际 generator 输入沿共有成功字段保存。Check 拒绝 dump、observation-only 与 native 生产配置。build request field 9 为 OptimizationMode（Debug=1、Release=2），field 10 为可选的 native 生产路径：空数组表示未提供，非空数组恰含一组 `[sysroot, cache]` 宿主 locator。父驱动为 manifest 机器生产传递已选 sysroot 和缓存目录，child 不重复追加工具链目录；直接 scoopc 使用正常 sysroot 定位和临时 native 工作目录。Check 与父驱动的仅文档请求不提供该配置，没有选中 native 输入时不启动 native 生产。返回的 compiler inputs 沿共有输入数组使用 Native tag 4 保存输入 locator 和可选状态：缺失候选无状态，存在输入保存实际解析路径、长度与修改时间；不传递对象内容或产物复核信息。field 11 为当前 Cone 的 CompilationPurpose（Production=1、Test=2）；field 12 为按名称排序且唯一的 generator 注册数组，保存名称与已按接收 CLI cwd 解析的绝对宿主程序路径，未使用的注册不探测程序。build request field 13 为 DebugInfoLevel（none=0、line-tables=1、full=2）；和 field 9 的优化模式独立，生产级别进入源码 Cone 的编译更新键。target request 保存 canonical triple，以及待解析的 C driver／native sysroot 选择或已解析的 C 工具调用记录。parent 将已得到的记录直接交给 child，child 解码后用于实际编译，不重复执行探测；独立 scoopc 请求仍执行正常工具发现。调用数据保存实际目标／deployment 配置与 host locator，不保存工具状态巡检摘要，不是产物验证资格，host locator 不进入 artifact identity。旧或不匹配协议拒绝。request envelope field 5 为 observation-only 标志（unsigned 0／1）；为 true 时必须请求非空 dump 集合，沿同一编译实现执行到最后一个所需阶段，不发布机器对象或 `.slib`。观察成功使用 response tag 3，携带 warning 和 dump 描述，不伪造产物摘要。
 
 成功响应直接携带生产时得到的产物摘要：Cone、直接依赖、target、产物 profile、各语义指纹、artifact fingerprint 及测试目录，并携带 warning 和 dump 描述。parent 将该摘要与产物实际位置保存为普通构建记录，不重新打开 child 产物、重读摘要或逐字段核对响应与归档。摘要是后续编译、链接及测试列举需要的数据，不是验证资格；不得包含无人消费的归档长度或成员数来支持复核。protocol 8 用此摘要替换原独立的七个指纹字段。
 
@@ -1415,7 +1415,7 @@ generator 的 stderr 沿 driver 日志目标输出。scoop 在取得合法的 ch
 
 所有 profile 可显式请求 symbols，未请求时不收集或渲染该映射。它不进入 `.slib`、语言身份、ABI、Code 或优化输入，不改变机器代码、GC roots 或程序行为；仅请求缺失的 symbols 时沿 observation-only 路径停在 LIR，已有机器产物和最终链接继续复用。缓存命中仅复制已有观察。文档模式只允许 AST／generated／HIR 的约定保持。
 
-包管理机器协议版本为 12，编译器机器协议版本为 37，generator 协议版本为 2。诊断具有明确 Error/Warning severity，primary 与 notes 保存实际 Cone、logical source 和 byte span。源码读取等文件级错误仅有实际 host path、没有字节区间时，使用独立的 HostPath origin（wire tag 5），不得丢失路径或伪造区间；已有 HostPathSpan 编码保持。产物错误保存 container/manifest/member/section 与 wire field path，I/O 错误不伪装成源码位置。human 与逐行 JSON（schema 2）使用同一结构化记录，写 stderr；stdout 留给被执行程序。缓存中的 warning 在本次显示时附加 locator，不丢失原位置。显示源码诊断时仅按需读取涉及的文件以计算行列和提取片段，同一轮显示共享读取结果；此读取不参与缓存更新判定。
+包管理机器协议版本为 12，编译器机器协议版本为 39，generator 协议版本为 2。诊断具有明确 Error/Warning severity，primary 与 notes 保存实际 Cone、logical source 和 byte span。源码读取等文件级错误仅有实际 host path、没有字节区间时，使用独立的 HostPath origin（wire tag 5），不得丢失路径或伪造区间；已有 HostPathSpan 编码保持。产物错误保存 container/manifest/member/section 与 wire field path，I/O 错误不伪装成源码位置。human 与逐行 JSON（schema 2）使用同一结构化记录，写 stderr；stdout 留给被执行程序。缓存中的 warning 在本次显示时附加 locator，不丢失原位置。显示源码诊断时仅按需读取涉及的文件以计算行列和提取片段，同一轮显示共享读取结果；此读取不参与缓存更新判定。
 
 human 诊断采用源码片段展示：先输出 severity、可用的错误代码和说明，再显示文件、行列、带行号的源码及标记实际 byte span 的下划线；related notes 显示各自的来源。UTF-8 字符、制表符、跨行范围及文件末尾的零宽位置应正确对齐；长片段可以折叠。终端可使用颜色，重定向输出不包含终端控制序列。源码不可读或无有效范围时仍保留原错误及可用的路径／字节位置，不猜测源码。导入建议的声明只有产物位置时，human 输出直接给出可用的 import，JSON 保留声明来源、字节范围和 importPath。普通编译在声明或导入失败处报告根错误，后续引用停止查找。编辑查询可在使用处用 E2505 表示所需语义不可用。JSON 继续输出结构化字段，不混入终端排版。
 
@@ -1833,7 +1833,7 @@ HIR 在完成常量名称求值后、请求宿主查询环境前，拒绝空、�
 
 MIR 保存完整常量值／对象引用，LIR 沿已有布局生成静态数组、enum／struct 值和 immortal relocation。Option<String> 使用运行时规范 2.5 的既有 niche；Some 空字符串引用实际非 null String。代码、初始化静态值和其他常量通过普通 relocation 引用实际发射的数据定义。debug／release 都直接生成静态内容，不在程序启动时构造数组、解码文件或组装目录；这一静态求值要求不等于必须合并相同内容。
 
-静态常量按实际引用选择定义及其既有 immortal 登记，不将全部常量变成无条件根，未引用的数据与登记一起裁剪，具体物理分组与选择见 2.19。该规则统一适用于普通字符串、编译期环境值和文件输入的静态对象。跨 Cone 内联后的常量引用仍指向实际 provider；源码所属 callable 不构成反向保留关系。includeDir 文件表的任一存活引用保留整张表及其实际引用的路径／字节对象，不按消费者访问的索引拆分表内元素。
+静态常量按实际引用选择定义及其既有 immortal 登记，不将全部常量变成无条件根，未引用的数据与登记一起裁剪，具体物理分组与选择见 2.19。该规则统一适用于普通字符串、编译期环境值和文件输入的静态对象。跨 Cone 内联后的常量引用仍指向实际 provider。导入普通函数的优化正文时，保留属性常量的持久 property id 和对象序号，和 provider 直接读取同一属性时引用相同定义。按值实例化进消费方正文的常量仍使用该实例的静态对象。源码所属 callable 不构成反向保留关系。includeDir 文件表的任一存活引用保留整张表及其实际引用的路径／字节对象，不按消费者访问的索引拆分表内元素。
 
 沿 2.7 的成功响应／构建记录增加实际输入：定义 Cone 根与解析后的实际根、单文件的 host locator／实际目标／长度／修改时间；目录根及 include／exclude、归一化匹配集合、所选文件 metadata，以及条目范围和遍历更新所需的目录／链接解析状态；实际查询的合法 SCOOP_ 环境变量名称与缺失／有效值状态。成功记录只在整次编译成功时发布。下一次先按记录判断更新：目录必须发现新增、删除、改名及链接解析目标变化，不能只检查旧匹配文件；glob 排除项的新增或链接改指也须满足目录范围。实际目标变更使相关输入重新求值，越界／断链则按原源码位置报告并使本次构建失败，不能继续使用旧结果；未匹配普通文件的内容变化不触发源码重编。env 的缺失与空值不同，未查询变量不影响复用。全部输入未变且输出存在时直接复用，只观察必要 metadata、目录条目、链接解析结果与已查询环境值，不读取源码、资源内容、命中 `.slib` 或执行工具探测；文件内容更新沿既有修改时间／长度规则，不增设内容 hash 验证。目录与链接状态服务匹配集合和实际目标更新，不能只依赖根目录 mtime 发现深层变化；同次观察结果直接复用，不在后续 stage 重做范围检查。
 
@@ -2154,6 +2154,18 @@ FloatBinaryOperator 的算术 wire tags 1～5 不变；旧 IEEE predicates 的 6
 
 ### 2.19 优化与物理定义选择
 
+**Release 优化策略。** `scoop build/run/test` 和直接编译的 `scoopc` 用 `--opt KEY=VALUE,...` 调整源码 Cone 的优化。未指定的项使用 Release 默认值。策略随编译请求传递并参与源码构建缓存选择。预编译依赖沿用其生产策略。
+
+| 参数 | 作用 |
+| --- | --- |
+| `escape=off/local/partial` | 关闭可选分配消除、执行局部标量替换，或进一步在逃逸分支物化对象。 |
+| `calls=off/direct/inline` | 保留可选分派、对已证实的目标生成直接调用，或同时启用按成本内联。 |
+| `inline-growth`、`rounds` | 前者设置普通调用者的初始内联增长量（0–384），后者设置交互分析的轮次上限（1–255）。达到不动点可提前结束。 |
+| `poll=1/16/32/64` | 保留原有循环轮询，或选择已证明有界的循环每块最多执行的迭代数。 |
+| `cfg=basic/threaded` | 使用现有化简，或进一步穿透无操作的正常跳转。 |
+
+缺省为 `escape=partial,calls=inline,inline-growth=128,rounds=3,poll=64,cfg=threaded`。有界轮询合并也适用于按原顺序读取整数的普通原生指针循环。正常空跳转可以穿透，循环握手点、异常入口和可观察的条件求值保持。所有档位沿用异常和 GC 合同。分派改写需要静态类型证明或原有的带回退守卫，轮询合并需要已验证的迭代上界。参数不参与实体或 ABI 身份。
+
 在直接调用只读取部分存储字段时，可保留公开入口并由已知调用者进入字段参数的私有实现。值的求值、getter 和可能抛出的操作保持各自的位置。局部值的地址开始可观察时物化，随后经该地址写入的路径从槽取值。逃逸闭包可压缩未使用的无引用字段，环境仍须保活原快照中嵌套的所有托管引用。
 
 私有值参数转为只读借用入口时，依据当前正文确认参数未被重写或以可写地址观察；此前的优化改变正文后不能沿用旧结论。已生成的只读子调用继续传递同一入参地址，不得取已经被消去、没有初始化的原参数槽地址。借用仅在调用激活期间有效，保持原值快照与对外 ABI。
@@ -2242,7 +2254,7 @@ release 对已确定目标的调用可从可用的稳定正文与本调用点实
 
 启用字段替换时，局部 class 的最后一个 receiver 调用可以与字段替换共同估价：复用局部分配来源、支配和循环分析，确认没有 release hook 或其他未匹配引用使用，且满足下文正常／异常路径的分配证明，并检查待展开正文只经纯别名和普通字段读写使用该 receiver。调用其他对象的方法不等于发布 receiver；返回／捕获／取址／身份观察或传出 receiver 则不适用。对这一调用点，执行成本和增长均按展开正文与同时消除的分配、别名及字段间接操作之差计算，执行成本保留既有冷分支权重；不按类型或方法名称特殊处理。估价采用同一套操作与值复制权重，保留初始化与实参副作用，含引用字段沿普通精确 roots 处理。每个选择至少扣减一单位已有 caller 增长额度，不返还以前的额度，使用同一调用点评分；真正的实例消除仍由下面的字段替换执行，接口、泛型与调用 ABI 不变。
 
-普通 release MIR 优化交替执行去虚拟化、内联与局部化简，当前最多三轮；没有实际改写时提前结束，达到轮次上限不视为已收敛。内联使用同一阶段入口的稳定 callee 模板，跨轮保留函数事实摘要、caller 累计增长与每个块的展开祖先，化简不返还增长额度。每轮新直接边进入当前调用图的递归判断，重复展开祖先仍保留调用。下一轮只重新分析实际改变的函数；本期不消费更新过的 callee 正文，因而不为其建立额外 caller 摘要或通用 pass 调度框架。所有改写仍先于最终 LIR roots 生成，调用实参的顺序、异常出口及 poll 责任保持。
+普通 release MIR 优化交替执行去虚拟化、内联与局部化简，默认最多三轮，可由 `rounds` 调整上限。没有实际改写时提前结束，达到轮次上限不视为已收敛。内联使用同一阶段入口的稳定 callee 模板，跨轮保留函数事实摘要、caller 累计增长与每个块的展开祖先，化简不返还增长额度。每轮新直接边进入当前调用图的递归判断，重复展开祖先仍保留调用。下一轮只重新分析实际改变的函数；本期不消费更新过的 callee 正文，因而不为其建立额外 caller 摘要或通用 pass 调度框架。所有改写仍先于最终 LIR roots 生成，调用实参的顺序、异常出口及 poll 责任保持。
 
 release 在同一迭代中折叠普通引用复制及多余的 Any 擦除。相同静态类型的副本可以关联同一来源；不同接口视图保留携带的表，class 收窄保留其静态类型，不能为折叠视图丢失 Child 的可投影表或 final class 的已知类型。清理已无读者的纯副本不增加新的 MIR local 或实体身份。
 
@@ -2276,9 +2288,9 @@ catch／finally／resume 本身不排除整函数的局部分配消除。支配�
 
 LIR 准备阶段依据最终 MIR 的实际引用选择普通 closure 的私有物理支持。只将环境关联的生成 invoke／bridge 作为可省略 callable，普通源码定义、初始化、入口、dispatch、callback 和协程协议入口仍是发射根。由这些根的正文沿本地调用、ClosureAlloc／ClosureCapture 与环境支持关系传播；直接引用某个 helper 或同 class 的其他实例均保留对应支持。没有外部根的 helper 相互引用不使自身存活。未选环境不发射其 TD、对象／值 layout、scan 和私有 callable；仍被实际类型检查或其他环境使用的函数签名 TD 保留。首版保留 suspend closure 支持，不扩大为任意定义的全程序 DCE。选择仅为 lir-lower 的本次私有状态，MIR 身份、签名和完整语义目录保持，不增加产物字段、重建语义校验或改变对外导出合同。
 
-release 在普通 MIR 优化迭代结束后、LIR poll／roots 生成前，可以对 Managed 的计数循环分块。接受独立前驱中初始化的 Int／Long 归纳变量和稳定边界。每个循环使用其入口前驱对该变量的最后一次定义，并单独判定循环内的唯一步进。离开循环后可读取或重新初始化同一变量，包括在相邻循环中继续使用。正序严格小于边界，倒序严格大于边界，每轮按同方向非零常量步进。起点可在运行时确定。边界可为整数常量、不被写入或取址的参数、进入循环前已经保存且不再改变的整数值，或来自同样稳定数组引用的 ArrayLen。已保存的值须为单次定义，该定义严格支配 header，且不位于从正文到下一次 header／退出前可能执行的区域内；因此允许外层遍历中的内联场景，不限于紧邻 header 的直线路径。header 可以由只有唯一前驱的无条件跳转块组成；body 可以是直线或含条件分支的无环区域，只有一个入口与一个返回 header 的 latch，所有继续迭代的路径均到达该 latch，归纳变量的唯一步进必须支配 latch。区域由唯一 latch 沿前驱反向取得，止于 header；离开区域的 return、break 或检查失败路径沿原出口执行，不要求这些路径经过更新。只在退出路径执行的调用、分配、抛出及清理代码不属于被复制的内层；首次命中后立即离开，不执行后续元素的访问或副作用。选择成功后合并可直接连接的直线块，保留分支条件、语句次序、源码范围和原 header 的 poll；不提前执行另一分支的计算或元素访问。header 只含条件的纯局部临时值及稳定数组长度；body 可含整数／Boolean／Float／Double 的局部运算，以及下述固定表示值的 MIR ArrayGet／ArraySet、普通字段读取、身份比较和 ArrayLen。浮点按实际 intrinsic struct 身份识别，不将普通 GC-free struct 当作标量；算术、比较和转换沿用 2.18 的 typed 操作及语义。归纳变量更新只沿正文中单次定义的私有临时值解释别名，不用重赋后的值改写先前表达式的快照含义。继续迭代的区域内含调用、分配、其他非局部访问、取地址、不在下述范围内的聚合操作、EH、多回边或内部循环时保留原形。已知不超过 64 次的短循环不分块。
+release 在普通 MIR 优化迭代结束后、LIR poll／roots 生成前，可以对 Managed 的计数循环分块。接受独立前驱中初始化的 Int／Long 归纳变量和稳定边界。每个循环使用其入口前驱对该变量的最后一次定义，并单独判定循环内的唯一步进。离开循环后可读取或重新初始化同一变量，包括在相邻循环中继续使用。正序严格小于边界，倒序严格大于边界，每轮按同方向非零常量步进。起点可在运行时确定。边界可为整数常量、不被写入或取址的参数、进入循环前已经保存且不再改变的整数值，或来自同样稳定数组引用的 ArrayLen。已保存的值须为单次定义，该定义严格支配 header，且不位于从正文到下一次 header／退出前可能执行的区域内；因此允许外层遍历中的内联场景，不限于紧邻 header 的直线路径。header 可以由只有唯一前驱的无条件跳转块组成；body 可以是直线或含条件分支的无环区域，只有一个入口与一个返回 header 的 latch，所有继续迭代的路径均到达该 latch，归纳变量的唯一步进必须支配 latch。区域由唯一 latch 沿前驱反向取得，止于 header；离开区域的 return、break 或检查失败路径沿原出口执行，不要求这些路径经过更新。只在退出路径执行的调用、分配、抛出及清理代码不属于被复制的内层；首次命中后立即离开，不执行后续元素的访问或副作用。选择成功后合并可直接连接的直线块，保留分支条件、语句次序、源码范围和原 header 的 poll；不提前执行另一分支的计算或元素访问。header 只含条件的纯局部临时值及稳定数组长度；body 可含整数／Boolean／Float／Double 的局部运算，以及下述固定表示值的 MIR ArrayGet／ArraySet、普通字段读取、身份比较和 ArrayLen。按原顺序复制的有界内层也允许整数指针读取与指针偏移。浮点按实际 intrinsic struct 身份识别，不将普通 GC-free struct 当作标量；算术、比较和转换沿用 2.18 的 typed 操作及语义。归纳变量更新只沿正文中单次定义的私有临时值解释别名，不用重赋后的值改写先前表达式的快照含义。继续迭代的区域内含调用、分配、其他非局部访问、取地址、不在下述范围内的聚合操作、EH、多回边或内部循环时保留原形。已知迭代次数不超过所选块长的短循环维持原形。
 
-String 的字符扫描、字符边界定位及共享长 hash 由普通 core 正文完成，不在 codegen 重写算法。既有分块操作集合接受真实 typed StringByteLength／StringByteAt 和已建立范围的 StringByte load／store：每次只进行有界访问且不分配、停顿或抛出可捕获异常，保留受检读取失败 leaf 的原位置与行为。普通 extern 不具备该资格，StringCompare 等完整扫描也不因此取得有界资格。继续使用原 64 次上限、外层 poll、短尾、提前退出与精确根恢复；这些访问可参与已有无 safepoint 内层优化，不添加函数名规则或新的循环框架。字符计数由普通 core 在每个至多 64 字节的小块内使用窄计数器，再累加为 Long；该上限保证计数不溢出，release 沿既有分块优化形成有界内层，完整扫描仍定期 poll，源码 NoGC 的 GC-free 类型限制不变。
+String 的字符扫描、字符边界定位及共享长 hash 由普通 core 正文完成，不在 codegen 重写算法。既有分块操作集合接受真实 typed StringByteLength／StringByteAt 和已建立范围的 StringByte load／store：每次只进行有界访问且不分配、停顿或抛出可捕获异常，保留受检读取失败 leaf 的原位置与行为。普通 extern 不具备该资格，StringCompare 等完整扫描也不因此取得有界资格。这些扫描使用所选块长（最高 64 次），保留外层 poll、短尾、提前退出与精确根恢复。这些访问可参与已有无 safepoint 内层优化，不添加函数名规则或新的循环框架。字符计数由普通 core 在每个至多 64 字节的小块内使用窄计数器，再累加为 Long；该上限保证计数不溢出，release 沿既有分块优化形成有界内层，完整扫描仍定期 poll，源码 NoGC 的 GC-free 类型限制不变。
 
 上述数组值范围还包括单字引用 class／Any／String／数组／函数引用、双字 interface，以及复用这些或标量 payload 表示的 MaybeUninit。恰有两个 variant、一支为空、另一支仅含一个引用字段的可选值也可参与复制、构造和已有 typed variant 测试／投影；使用实际 enum 身份和字段，不按 Option 名称猜测表示，含托管引用的一般 struct／enum 继续沿原循环。无托管引用的普通 struct 可按值装配、复制、读字段及进行数组访存；每个字段表达式仍须满足同一无调用、无异常的操作条件，构造器中的实际调用按普通规则处理。普通 class 字段读取可返回这些值，引用身份比较只观察 object 分量。引用转换仅在表示转换不需要目录查询时参与：单字引用重定型、取 interface object、空接口视图、final class 的静态接口表和已知子接口的父表投影；关系从当前 exact 类型及父接口记录取得，不重建布局。动态类型检查、装箱、未知分派及其他实际调用仍保留原循环。
 
@@ -2369,7 +2381,7 @@ digest kinds 4、8、9，digest owner tags 4、11、9，保留不用；全部 ru
 
 缺少名称或扩展成员时，导入提示只取当前 Cone 和当前源码可用的直接依赖绑定，并使用原可见性、命名空间和 receiver 约束查询。关联声明位置的附注可以携带结构化 import 路径，CLI 与 LSP 读取同一结果，不匹配英文消息或重新检查语义。多个可用路径分别列出；单一路径本身仍有歧义、名称已经被更高层绑定占据或依赖尚未提供时，不生成声称可用的导入修复。提示不改变依赖、不自动包装 `Some`，也不修改调用以掩盖错误。
 
-compiler protocol 的 diagnostic note 使用 field 3 保存 import 路径的标识符数组；空数组表示普通附注。规则编号与递归附属信息遵循 §2.11，当前协议版本为 38。此项只影响配套 driver/scoopc 的一次请求响应，不改变 `.slib` 或 runtime ABI。
+compiler protocol 的 diagnostic note 使用 field 3 保存 import 路径的标识符数组；空数组表示普通附注。规则编号与递归附属信息遵循 §2.11，当前协议版本为 39。此项只影响配套 driver/scoopc 的一次请求响应，不改变 `.slib` 或 runtime ABI。
 
 LSP 的导入 code action 将上述路径转换为同版语法头中的普通 import 编辑，保留源码换行和已有注释。动作携带文档版本；解析延迟动作时也核对分析 revision，import、依赖或目标变化后不能应用旧候选。动作只返回编辑，是否应用由调用方决定。
 

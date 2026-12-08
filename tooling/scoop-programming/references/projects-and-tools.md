@@ -101,6 +101,7 @@ path = "tests-cones/api"
 | 生产语义检查 | `scoop check . --release`                      | 检查前端及生产入口，不生成根机器产物；需要更新的源码依赖仍可能构建。                 |
 | 测试语义检查 | `scoop check . --tests --release`              | 检查生产和测试源码及生成的测试入口，不检查生产 main。                                |
 | 编译／链接   | `scoop build . --release`                      | 完成当前 Cone 产物及可执行 Cone 的链接，`-o` 选择输出位置。                          |
+| 优化策略 | `scoop build . --release --opt escape=partial,poll=32` | 可单独覆盖分配、调用、循环轮询和 CFG 策略。`--emit optimizations --dump-dir DIR` 记录生效值。 |
 | 仅生成产物   | `scoop build . --emit-slib --release`          | 发布根 `.slib`，不准备 runtime 或执行最终链接；测试产物可再加 `--tests`。            |
 | 执行         | `scoop run . --release -- Alice --count 2`     | `--` 后原样传给程序。程序的 `--help` 也放在分隔符后。                                |
 | 测试         | `scoop test . --release`                       | 编译并运行 manifest Cone 的测试，测试依赖放在 `[test-dependencies]`。需要独占 Application 的测试方法使用 `@Test(useProcess = true)`。              |

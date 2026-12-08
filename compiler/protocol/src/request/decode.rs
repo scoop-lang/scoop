@@ -137,6 +137,7 @@ pub(super) struct DecodedScoopcBuildRequestV1 {
     diagnostics: u64,
     emit: DecodedStageDumpPolicyV1,
     optimization: OptimizationMode,
+    optimizer: scoop_mir::optimizer::OptimizerPolicy,
     debug_info: DebugInfoLevel,
     export_ir: IrTemplateExport,
     instrumentation: scoop_profile::Instrumentation,
@@ -178,6 +179,7 @@ impl DecodedScoopcBuildRequestV1 {
                         .transpose()
                         .map_err(ProtocolValidationError::HostPath)?,
                 )
+                .with_optimizer(self.optimizer)
                 .with_native_build(self.native_build)
                 .with_purpose(self.purpose)
         })
@@ -187,7 +189,7 @@ impl DecodedScoopcBuildRequestV1 {
 
 impl WireEncode for DecodedScoopcBuildRequestV1 {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        encoder.map(16)?;
+        encoder.map(17)?;
         encoder.field(1)?;
         self.current.encode(encoder)?;
         encoder.field(2)?;
@@ -226,13 +228,14 @@ impl WireEncode for DecodedScoopcBuildRequestV1 {
         if let Some(path) = &self.profile_use {
             path.encode(encoder)?;
         }
-        Ok(())
+        encoder.field(17)?;
+        self.optimizer.encode(encoder)
     }
 }
 
 impl WireDecode for DecodedScoopcBuildRequestV1 {
     fn decode(decoder: &mut Decoder<'_>) -> Result<Self, WireError> {
-        decoder.expect_map(16)?;
+        decoder.expect_map(17)?;
         let current = decoder.field(1, DecodedCurrentConeRequestV1::decode)?;
         let direct_slibs = decoder.field(2, |decoder| {
             decoder.decode_array(|decoder, _| DecodedHostPathCarrier::decode(decoder))
@@ -270,6 +273,7 @@ impl WireDecode for DecodedScoopcBuildRequestV1 {
                 1 => DecodedHostPathCarrier::decode(d).map(Some),
                 tag => Err(crate::framing::unknown_tag(d, tag)),
             })?,
+            optimizer: decoder.field(17, scoop_mir::optimizer::OptimizerPolicy::decode)?,
         })
     }
 }

@@ -152,7 +152,26 @@ pub(crate) fn optimize(
     crate::gc_regions::inline_array_queries(module, machine)?;
     crate::gc_card_groups::inline_fast_paths(module, machine)?;
     aggregate_values::expose(module, profile.managed_address_space_contract())?;
+    if profile.optimization() == scoop_lir::OptimizationMode::Release {
+        finish_exposed_optimization(module, machine)?;
+    }
     finalization::finalize(module, expected, profile)
+}
+
+/// Late field and query expansion can expose scalar path facts that machine
+/// lowering would otherwise consume after the safepoint plan was frozen.
+pub(super) fn finish_exposed_optimization(
+    module: &LlvmModule<'_>,
+    machine: &TargetMachine,
+) -> Result<(), CodegenError> {
+    for function in module.get_functions() {
+        if function.count_basic_blocks() > 0
+            && !unsafe { inkwell::llvm_sys::core::LLVMGetGC(function.as_value_ref()) }.is_null()
+        {
+            finish_managed_optimization(function, machine)?;
+        }
+    }
+    Ok(())
 }
 
 pub(super) fn finish_managed_optimization(

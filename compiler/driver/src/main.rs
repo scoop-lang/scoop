@@ -76,6 +76,9 @@ struct BuildArgs {
     /// Require at least one optimization to consume matching feedback.
     #[arg(long, requires = "profile_use")]
     profile_use_required: bool,
+    /// Tune release MIR: escape, calls, inline-growth, rounds, poll and cfg.
+    #[arg(long = "opt", value_name = "KEY=VALUE,...")]
+    optimizer: Option<scoop_mir::optimizer::OptimizerPolicy>,
     /// Maximum concurrent compiler workers; defaults to the available parallelism.
     #[arg(short = 'j', long)]
     jobs: Option<std::num::NonZeroUsize>,
@@ -221,13 +224,19 @@ fn build(args: BuildArgs, stderr: &mut impl Write) -> io::Result<ExitCode> {
         native_sysroot,
         generators,
         profile,
+        optimizer,
         debug_info,
         export_ir,
         profile_use,
         profile_use_required,
         jobs,
     } = args;
+    if optimizer.is_some() && matches!(profile.optimization(), scoop_lir::OptimizationMode::Debug) {
+        writeln!(stderr, "error: --opt requires the release build profile")?;
+        return Ok(ExitCode::FAILURE);
+    }
     let options = scoopc::DirectBuildOptions {
+        optimizer: optimizer.unwrap_or_default(),
         optimization: profile.optimization(),
         export_ir,
         profile_use,

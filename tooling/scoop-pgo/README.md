@@ -13,6 +13,8 @@ scoop pgo instrument . -- data/train-large.json
 scoop pgo optimize -o dist/app
 ```
 
+训练可用 `scoop pgo instrument . --opt inline-growth=96,poll=32` 指定基础策略。反馈构建复用训练设置，`scoop pgo optimize --opt calls=direct` 只覆盖调用档位。
+
 数据缺省保存在调用 cwd 下的 `target/pgo`。可用 `--data-dir` 选择另一集合；`--target-dir` 仅控制普通构建输出和缓存，不移动训练数据。PGO 要求一个 executable 根，workspace 用 `-p group:name` 收窄选择。instrument 对源码 Cone 默认 `--export-ir full`，也可显式选择 off/default/full；系统组件的模板固定为 full。
 
 在需要分析虚方法或接口分派的源码 Cone 中设置 `[optimization].collect-receivers = true`。两次 instrument 会把各进程的类型次数相加，optimize 按调用点与内联上下文选择至多一个带检查的直接调用。使用 `--no-run` 时按提示同时设置 `SCOOP_PGO_RECEIVERS=1`。每个训练进程写出自己的 `receivers.toml`，合并结果见 `merged/receivers.json`。

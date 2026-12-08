@@ -1,0 +1,18 @@
+package scoop.markdown
+
+import scoop.test.*
+import scoop.text.*
+
+@Test
+private class MarkdownFragmentUnicodeTests {
+    @Test
+    fun insertImagesAtTheEndOfAnUnterminatedMultibyteParagraph() {
+        val document = MarkdownDocument.fromText("正文")
+        val end = document.snapshot().byteLength
+        document
+            .parse()
+            .replaceMarkdown(MarkdownRange(end, end), "![a](assets/a.png)![b](assets/b.png)")
+            .applyTo(document)
+        assertEquals("正文![a](<assets/a.png>)![b](<assets/b.png>)", document.toMarkdown())
+    }
+}

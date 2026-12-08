@@ -106,6 +106,7 @@ impl PreparedBuildGraph {
         )
         .with_optimization(self.context.optimization)
         .with_receiver_profile(profile)
+        .with_optimizer(self.context.optimizer)
         .with_debug_info(self.context.debug_info)
         .with_export_ir(self.context.export_ir)
         .with_instrumentation(self.context.instrumentation)

@@ -15,7 +15,11 @@ fn lower_profile(
         HashMap::new(),
         Vec::new(),
         &[],
-        elision,
+        crate::MirOptimizationOptions {
+            inline: elision,
+            coroutine_elision: elision,
+            ..Default::default()
+        },
         input.instrumentation(),
     );
     input.apply(&mut module.meta.profiling);

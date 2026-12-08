@@ -178,6 +178,7 @@ pub struct BuildGraphRequest {
     compiler: PairedScoopcLocator,
     diagnostics: DiagnosticsPolicy,
     optimization: scoop_lir::OptimizationMode,
+    optimizer: scoop_mir::optimizer::OptimizerPolicy,
     debug_info: scoop_lir::DebugInfoLevel,
     export_ir: scoop_protocol::IrTemplateExport,
     instrumentation: scoop_profile::Instrumentation,
@@ -197,6 +198,7 @@ pub(crate) struct BuildGraphRequestParts {
     pub(crate) compiler: PairedScoopcLocator,
     pub(crate) diagnostics: DiagnosticsPolicy,
     pub(crate) optimization: scoop_lir::OptimizationMode,
+    pub(crate) optimizer: scoop_mir::optimizer::OptimizerPolicy,
     pub(crate) debug_info: scoop_lir::DebugInfoLevel,
     pub(crate) export_ir: scoop_protocol::IrTemplateExport,
     pub(crate) instrumentation: scoop_profile::Instrumentation,
@@ -231,6 +233,7 @@ impl BuildGraphRequest {
             compiler,
             diagnostics,
             optimization: scoop_lir::OptimizationMode::Debug,
+            optimizer: Default::default(),
             debug_info: scoop_lir::DebugInfoLevel::None,
             export_ir: scoop_protocol::IrTemplateExport::Default,
             instrumentation: scoop_profile::Instrumentation::Off,
@@ -243,6 +246,11 @@ impl BuildGraphRequest {
 
     pub fn with_optimization(mut self, mode: scoop_lir::OptimizationMode) -> Self {
         self.optimization = mode;
+        self
+    }
+
+    pub fn with_optimizer(mut self, policy: scoop_mir::optimizer::OptimizerPolicy) -> Self {
+        self.optimizer = policy;
         self
     }
 
@@ -331,6 +339,7 @@ impl BuildGraphRequest {
             compiler: self.compiler,
             diagnostics: self.diagnostics,
             optimization: self.optimization,
+            optimizer: self.optimizer,
             debug_info: self.debug_info,
             export_ir: self.export_ir,
             instrumentation: self.instrumentation,

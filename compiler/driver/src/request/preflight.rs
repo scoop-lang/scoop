@@ -101,6 +101,7 @@ pub struct LoadedSingleConeBuildRequest {
     diagnostics: DiagnosticOutputPolicy,
     emit: StageDumpPolicy,
     optimization: scoop_lir::OptimizationMode,
+    optimizer: scoop_mir::optimizer::OptimizerPolicy,
     debug_info: scoop_lir::DebugInfoLevel,
     export_ir: scoop_hir::IrTemplateExport,
     instrumentation: scoop_profile::Instrumentation,

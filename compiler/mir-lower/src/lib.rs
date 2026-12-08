@@ -110,7 +110,7 @@ pub fn lower(
         HashMap::new(),
         Vec::new(),
         &[],
-        false,
+        MirOptimizationOptions::default(),
         None,
     )
     .0;
@@ -130,7 +130,7 @@ fn lower_with_dependencies(
     imported_dependency_callable_map: ImportedCallableMap,
     imported_singletons: Vec<(mir::ParamFreeMirObjectValueV1, mir::ExternalCallableUseId)>,
     external_signature_types: &[hir::TypeId],
-    coroutine_elision: bool,
+    optimization: MirOptimizationOptions,
     profiling: Option<scoop_profile::Instrumentation>,
 ) -> (mir::Module, imported_bodies::ImportedBodies) {
     let module = output.module();
@@ -147,7 +147,8 @@ fn lower_with_dependencies(
     Lowerer {
         output,
         debug_records: mir::DebugRecords::default(),
-        coroutine_elision,
+        coroutine_elision: optimization.coroutine_elision,
+        inline_suspend: optimization.inline,
         profiling,
         core_protocols: module.core_protocols.clone(),
         functions: Arena::new(),
@@ -307,6 +308,7 @@ struct Lowerer {
     coroutines: CoroutineRegistry,
     coroutine_elision: bool,
     profiling: Option<scoop_profile::Instrumentation>,
+    inline_suspend: bool,
     suspend_sources: Vec<SuspendSource>,
     closure_classes: Arena<mir::ClosureClass>,
     closure_invokes: Arena<mir::ClosureInvokeFunction>,

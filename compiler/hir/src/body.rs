@@ -479,7 +479,16 @@ pub enum ExprKind {
 pub enum ConstantObjectOwner<P> {
     CurrentDefinition,
     Property(P),
-    PropertyElement { property: P, ordinal: u32 },
+    PropertyElement {
+        property: P,
+        ordinal: u32,
+    },
+    /// Serialized property owner in a dependency body. Resolution depends on
+    /// whether that body is borrowed for inlining or instantiated locally.
+    TemplateProperty {
+        property: scoop_identity::PersistentPropertyId,
+        ordinal: u32,
+    },
 }
 
 impl<P> ConstantObjectOwner<P> {
@@ -487,6 +496,9 @@ impl<P> ConstantObjectOwner<P> {
         match self {
             Self::CurrentDefinition => ConstantObjectOwner::CurrentDefinition,
             Self::Property(owner) => ConstantObjectOwner::Property(property(owner)),
+            Self::TemplateProperty { property, ordinal } => {
+                ConstantObjectOwner::TemplateProperty { property, ordinal }
+            }
             Self::PropertyElement {
                 property: owner,
                 ordinal,

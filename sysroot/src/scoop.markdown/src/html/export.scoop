@@ -1,0 +1,314 @@
+package scoop.markdown
+
+import scoop.collections.HashMap
+import scoop.text.*
+
+/** HTML export settings; rendering never reads resources or changes the source. */
+public class MarkdownHtmlOptions public constructor(
+    /** Emits raw HTML literally when true; the default escapes it as text. */
+    public val preserveRawHtml: Boolean = false,
+    /** Adds navigation-compatible identifiers to rendered headings. */
+    public val headingAnchors: Boolean = true,
+    /** Maps link and image destinations before HTML attribute escaping. */
+    public val resolveDestination: (String) -> String = { value -> value }
+)
+
+/** Writes this complete parse's HTML fragment to a borrowed writer, including footnotes. */
+public fun ParsedMarkdown.writeHtmlTo(
+    writer: TextWriter,
+    options: MarkdownHtmlOptions = MarkdownHtmlOptions()
+) {
+    MdHtmlRenderer(this, options).write(writer)
+}
+
+/** Returns this complete parse's HTML fragment with no document wrapper. */
+public fun ParsedMarkdown.toHtml(options: MarkdownHtmlOptions = MarkdownHtmlOptions()): String {
+    val writer = StringWriter()
+    writeHtmlTo(writer, options)
+    return writer.toString()
+}
+
+private fun mdHtmlText(text: String): String = text
+    .replace("&", "&amp;")
+    .replace("<", "&lt;")
+    .replace(">", "&gt;")
+    .replace("\"", "&quot;")
+
+private fun mdHtmlAttribute(text: String): String = mdHtmlText(text)
+
+private class MdHtmlNoteRef(val note: MarkdownFootnote, val id: String)
+
+private class MdHtmlRenderer(val parsed: ParsedMarkdown, val options: MarkdownHtmlOptions) {
+    private val headings = HashMap<Long, String>()
+    private val references = HashMap<Long, MdHtmlNoteRef>()
+    private fun raw(text: String): String = if (options.preserveRawHtml) text else mdHtmlText(text)
+    fun write(writer: TextWriter) {
+        if (options.headingAnchors)
+            for (heading in parsed.navigation().headings)
+                headings[heading.node.ordinal] = heading.anchor
+        for (note in parsed.footnotes)
+            for (index in 0L..<note.references.size) {
+                val id = "fnref-" +
+                    note.label +
+                    (if (index == 0L) "" else "-" + (index + 1L).toString())
+                references[note.references[index].ordinal] = MdHtmlNoteRef(note, id)
+            }
+        for (node in parsed.root.children) {
+            val part = StringBuilder()
+            render(node, part, false)
+            writer.write(part.toString())
+        }
+        if (parsed.footnotes.size > 0L) {
+            writer.write("<section class=\"footnotes\"><ol>\n")
+            for (note in parsed.footnotes) {
+                val part = StringBuilder()
+                part.append("<li id=\"").append(mdHtmlAttribute("fn-" + note.label)).append("\">")
+                children(parsed.node(note.definition), part)
+                for (reference in note.references) {
+                    val id = references[reference.ordinal]!!.id
+                    part
+                        .append(" <a href=\"#")
+                        .append(mdHtmlAttribute(id))
+                        .append("\" aria-label=\"Back to reference\">↩</a>")
+                }
+                part.append("</li>\n")
+                writer.write(part.toString())
+            }
+            writer.write("</ol></section>\n")
+        }
+    }
+    private fun children(node: MarkdownNode, output: StringBuilder, tight: Boolean = false) {
+        for (child in node.children)
+            render(child, output, tight)
+    }
+
+    private fun alt(node: MarkdownNode): String {
+        val output = StringBuilder()
+        when (node.content) {
+            case MarkdownContent.Text(val value) -> output.append(value.text)
+            case MarkdownContent.CodeSpan(val value) -> output.append(value.text)
+            case MarkdownContent.HtmlInline(val value) -> output.append(value.text)
+            case MarkdownContent.SoftBreak -> output.append('\n')
+            case MarkdownContent.HardBreak -> output.append('\n')
+            else ->
+                for (child in node.children)
+                    output.append(alt(child))
+        }
+        return output.toString()
+    }
+
+    private fun item(node: MarkdownNode, output: StringBuilder, tight: Boolean) {
+        output.append("<li>")
+        val visible = ArrayList<MarkdownNode>()
+        for (child in node.children)
+            when (child.content) {
+                case MarkdownContent.ReferenceDefinition(_, _) -> Unit
+                else -> visible.add(child)
+            }
+        when (node.content) {
+            case MarkdownContent.ListItem(Some(val checked)) -> {
+                output.append("<input type=\"checkbox\" ")
+                if (checked) output.append("checked=\"\" ")
+                output.append("disabled=\"\" /> ")
+            }
+
+            else -> Unit
+        }
+        for (index in 0L..<visible.size) {
+            val child = visible[index]
+            val inline = tight &&
+                when (child.content) {
+                    case MarkdownContent.Paragraph(_) -> true;
+                    else -> false
+                }
+            if (index == 0L && !inline) output.append('\n')
+            render(child, output, tight)
+            if (inline && index + 1L < visible.size) output.append('\n')
+        }
+        output.append("</li>\n")
+    }
+
+    private fun render(node: MarkdownNode, output: StringBuilder, tight: Boolean) {
+        when (node.content) {
+            case MarkdownContent.Document -> children(node, output)
+
+            case MarkdownContent.Paragraph(_) -> {
+                if (!tight) output.append("<p>")
+                children(node, output)
+                if (!tight) output.append("</p>\n")
+            }
+
+            case MarkdownContent.Heading(val level, _, _) -> {
+                output.append("<h").append(level)
+                when (headings[node.id.ordinal]) {
+                    case Some(val anchor) ->
+                        output.append(" id=\"").append(mdHtmlAttribute(anchor)).append('"')
+                    case None -> Unit
+                }
+                output.append('>')
+                children(node, output)
+                output.append("</h").append(level).append(">\n")
+            }
+
+            case MarkdownContent.BlockQuote -> {
+                output.append("<blockquote>\n");
+                children(node, output);
+                output.append("</blockquote>\n")
+            }
+
+            case MarkdownContent.ListBlock(val data) -> {
+                if (data.ordered) {
+                    output.append("<ol")
+                    if (data.start != 1L) output.append(" start=\"").append(data.start).append('"')
+                    output.append(">\n")
+                } else
+                    output.append("<ul>\n")
+                for (child in node.children)
+                    item(child, output, data.tight)
+                output
+                    .append(
+                        if (data.ordered) "</ol>\n" else "</ul>\n"
+                    )
+            }
+
+            case MarkdownContent.ListItem(_) -> item(node, output, tight)
+            case MarkdownContent.ThematicBreak -> output.append("<hr />\n")
+
+            case MarkdownContent.CodeBlock(_, val info, val text) -> {
+                output.append("<pre><code")
+                val words = info.text.replace("\t", " ").replace("\n", " ").split(" ")
+                if (info.byteLength > 0L)
+                    output
+                        .append(" class=\"language-")
+                        .append(mdHtmlAttribute(words[0L]))
+                        .append('"')
+                output.append('>').append(mdHtmlAttribute(text.text)).append("</code></pre>\n")
+            }
+
+            case MarkdownContent.HtmlBlock(val text) -> output.append(raw(text.text)).append('\n')
+            case MarkdownContent.ReferenceDefinition(_, _) -> Unit
+
+            case MarkdownContent.Table(_) -> {
+                output.append("<table>\n<thead>\n")
+                if (node.children.size > 0L) rowHtml(node.children[0L], output, true)
+                output.append("</thead>\n")
+                if (node.children.size > 1L) {
+                    output.append("<tbody>\n")
+                    for (index in 1L..<node.children.size)
+                        rowHtml(node.children[index], output, false)
+                    output.append("</tbody>\n")
+                }
+                output.append("</table>\n")
+            }
+
+            case MarkdownContent.TableRow(val header) -> rowHtml(node, output, header)
+            case MarkdownContent.TableCell(_, _) -> children(node, output)
+            case MarkdownContent.Text(val text) -> output.append(mdHtmlText(text.text))
+            case MarkdownContent.CodeSpan(val text) ->
+                output
+                    .append("<code>")
+                    .append(
+                        mdHtmlText(text.text)
+                    )
+                    .append("</code>")
+
+            case MarkdownContent.Emphasis -> {
+                output.append("<em>");
+                children(node, output);
+                output.append("</em>")
+            }
+
+            case MarkdownContent.Strong -> {
+                output.append("<strong>");
+                children(node, output);
+                output.append("</strong>")
+            }
+
+            case MarkdownContent.Strikethrough -> {
+                output.append("<del>");
+                children(node, output);
+                output.append("</del>")
+            }
+
+            case MarkdownContent.Link(val target) -> {
+                output
+                    .append("<a href=\"")
+                    .append(mdHtmlAttribute(options.resolveDestination(target.destination.text)))
+                    .append('"')
+                if (target.title.byteLength > 0L)
+                    output
+                        .append(" title=\"")
+                        .append(mdHtmlAttribute(target.title.text))
+                        .append('"')
+                output.append('>')
+                children(node, output)
+                output.append("</a>")
+            }
+
+            case MarkdownContent.Image(val target) -> {
+                output
+                    .append("<img src=\"")
+                    .append(mdHtmlAttribute(options.resolveDestination(target.destination.text)))
+                    .append(
+                        "\" alt=\""
+                    )
+                    .append(mdHtmlAttribute(alt(node)))
+                    .append('"')
+                if (target.title.byteLength > 0L)
+                    output
+                        .append(" title=\"")
+                        .append(mdHtmlAttribute(target.title.text))
+                        .append('"')
+                output.append(" />")
+            }
+
+            case MarkdownContent.HtmlInline(val text) -> output.append(raw(text.text))
+            case MarkdownContent.SoftBreak -> output.append('\n')
+            case MarkdownContent.HardBreak -> output.append("<br />\n")
+            case MarkdownContent.Extension(val extension) ->
+                output.append(mdHtmlText(extension.source.text))
+            case MarkdownContent.FootnoteDefinition(_) -> Unit
+
+            case MarkdownContent.FootnoteReference(_) -> {
+                val ref = references[node.id.ordinal]
+                when (ref) {
+                    case Some(val value) ->
+                        output
+                            .append("<sup id=\"")
+                            .append(mdHtmlAttribute(value.id))
+                            .append("\"><a href=\"#")
+                            .append(mdHtmlAttribute("fn-" + value.note.label))
+                            .append("\">")
+                            .append(value.note.number)
+                            .append("</a></sup>")
+                    case None -> output.append(mdHtmlText(parsed.snapshot.read(node.range)))
+                }
+            }
+        }
+    }
+
+    private fun rowHtml(row: MarkdownNode, output: StringBuilder, header: Boolean) {
+        output.append("<tr>\n")
+        val tag = if (header) "th" else "td"
+        for (cell in row.children) {
+            output.append('<').append(tag)
+            when (cell.content) {
+                case MarkdownContent.TableCell(val alignment, _) -> {
+                    val value = when (alignment) {
+                        case MarkdownAlignment.Left -> "left";
+                        case MarkdownAlignment.Center -> "center";
+                        case MarkdownAlignment.Right -> "right";
+                        case MarkdownAlignment.None -> ""
+                    }
+                    if (value != "") output.append(" align=\"").append(value).append('"')
+                }
+
+                else -> Unit
+            }
+            output.append('>')
+            children(cell, output)
+            output.append("</").append(tag).append(">\n")
+        }
+        output.append("</tr>\n")
+    }
+}

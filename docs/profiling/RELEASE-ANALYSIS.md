@@ -65,3 +65,11 @@ full 仍适合作为 PGO 独立组件的模板覆盖策略；普通默认导出�
 **下一轮顺序与证据留存。** 先做字符串长度投影及其必要组合测试，再修复 PGO 内联上下文热度；保持普通 release 的全局内联尺度、默认 IR 导出策略和 GC 参数。之后用真正会消费拼接内容的程序、实际容器／调用链及未参与训练的输入验证收益，避免只优化这些微基准的观测方式。
 
 原始记录保存在仓库外 `/Volumes/Data/home/chenxu/repos/scoop-profiling-work-lsy8cjv3/release-analysis/`：`measurements/results.json`、`summary.json`、`gc-metrics.json` 位于其 `measurements/` 目录，各程序的 `dump/` 包含默认配置报告及 MIR/LIR，`concat-lengths.scoop` 是手工探针。相邻的 `measure-release-analysis.py` 保留交错测量与输出核对方法；既有训练计数、PGO 决策和 runtime 时间线位于 `pgo-performance/`。这些日志和临时构建产物不提交到仓库。
+
+## 保留直接调用时的条件逃逸
+
+在主线普通 Release 上用同一段较大的整数计算做两组对照。调用点重复执行 250,000 次，被调函数读取对象的一个不可变字段。仅有读取时，即使报告因 `caller-growth` 保留调用，MIR 仍能生成按字段传值的私有函数，实际分配为 0 B。把提供方单独编成普通 `.slib` 也得到 0 B。
+
+在被调函数中增加一个由布尔实参控制的分支，每 1,024 次把对象保存到全局一次。默认策略下调用方 MIR 保留 `ClassAlloc`，实测分配 6,000,000 B。将 `inline-growth` 从 128 提高至上限 384，结果相同。手写对照向被调函数传入相同的标量字段，只在发布边上构造对象，实测为 245 × 24 = 5,880 B。两种写法的计算和为 8,109,637,817，末次发布值均为 249,856。
+
+由此优先研究跨已知调用的条件物化。可从现有按字段传参的私有函数开始，在可见被调正文内证明读取和发布的位置，再在首次需要身份的边上物化。首个验收程序可直接沿用上述对照，要求保留直接调用、缺省增长额度下分配降至 5,880 B，并验证别名观察同一身份、构造副作用只执行一次及移动 GC 后的发布值。相关先例分别给出了跨函数传递标量字段和按控制流物化的算法。[GCC 的跨函数标量替换](https://gcc.gnu.org/onlinedocs/gccint/Regular-IPA-passes.html) · [Stadler 等的部分逃逸分析](https://www.ssw.uni-linz.ac.at/Research/Papers/Stadler14/Stadler2014-CGO-PEA.pdf)

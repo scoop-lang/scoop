@@ -36,6 +36,7 @@ pub fn execute(parsed: Parsed) -> Result<Option<ExitStatus>> {
             common.build.clone(),
             &parsed.provided,
             &cwd,
+            parsed.optimizer_override.as_deref(),
         )?
     } else {
         let mut options = common.build.clone().normalized(&cwd)?;
@@ -253,6 +254,7 @@ fn compatible(previous: &BuildInvocation, current: &BuildInvocation) -> Result<(
             "release",
             "profile_use",
             "profile_use_required",
+            "optimizer",
             "debug_info",
             "target_dir",
             "cache_dir",

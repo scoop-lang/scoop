@@ -123,6 +123,7 @@ pub struct ScoopcBuildRequestV1 {
     diagnostics: DiagnosticOutputPolicyV1,
     emit: StageDumpPolicyV1,
     optimization: OptimizationMode,
+    optimizer: scoop_mir::optimizer::OptimizerPolicy,
     debug_info: DebugInfoLevel,
     export_ir: IrTemplateExport,
     instrumentation: scoop_profile::Instrumentation,
@@ -162,6 +163,7 @@ impl ScoopcBuildRequestV1 {
             diagnostics,
             emit,
             optimization: OptimizationMode::Debug,
+            optimizer: Default::default(),
             debug_info: DebugInfoLevel::None,
             export_ir: IrTemplateExport::Default,
             instrumentation: scoop_profile::Instrumentation::Off,
@@ -177,9 +179,18 @@ impl ScoopcBuildRequestV1 {
         self
     }
 
+    pub fn with_optimizer(mut self, policy: scoop_mir::optimizer::OptimizerPolicy) -> Self {
+        self.optimizer = policy;
+        self
+    }
+
     pub fn with_debug_info(mut self, level: DebugInfoLevel) -> Self {
         self.debug_info = level;
         self
+    }
+
+    pub const fn optimizer(&self) -> scoop_mir::optimizer::OptimizerPolicy {
+        self.optimizer
     }
 
     pub const fn debug_info(&self) -> DebugInfoLevel {
@@ -300,7 +311,7 @@ impl ScoopcBuildRequestV1 {
 
 impl WireEncode for ScoopcBuildRequestV1 {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        encoder.map(16)?;
+        encoder.map(17)?;
         encoder.field(1)?;
         self.current.encode(encoder)?;
         encoder.field(2)?;
@@ -339,7 +350,8 @@ impl WireEncode for ScoopcBuildRequestV1 {
         if let Some(path) = &self.profile_use {
             path.encode(encoder)?;
         }
-        Ok(())
+        encoder.field(17)?;
+        self.optimizer.encode(encoder)
     }
 }
 

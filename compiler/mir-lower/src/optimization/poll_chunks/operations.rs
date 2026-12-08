@@ -4,7 +4,16 @@ use std::collections::BTreeSet;
 
 use super::mir;
 
-pub(super) fn supported(module: &mir::Module, block: &mir::BasicBlock, arrays: bool) -> bool {
+#[derive(Clone, Copy)]
+pub(super) enum Scope {
+    Header,
+    Managed,
+    Bounded,
+}
+
+pub(super) fn supported(module: &mir::Module, block: &mir::BasicBlock, scope: Scope) -> bool {
+    let arrays = !matches!(scope, Scope::Header);
+    let raw = matches!(scope, Scope::Bounded);
     if block
         .statements
         .iter()
@@ -27,6 +36,12 @@ pub(super) fn supported(module: &mir::Module, block: &mir::BasicBlock, arrays: b
     let mut supported = true;
     mir::visit_block_exprs(block, &mut |expr| {
         let operation = match &expr.kind {
+            // Ordered scalar reads can be copied into bounded chunks. Other
+            // consumers of this predicate may move or fuse iterations.
+            mir::ExprKind::PtrLoad { pointee, .. } => {
+                raw && matches!(pointee.as_ref(), mir::Type::Integer(_))
+            }
+            mir::ExprKind::PtrOffset { .. } => raw,
             mir::ExprKind::StringByte(_) => true,
             mir::ExprKind::ArrayGet { .. }
             | mir::ExprKind::StructInit { .. }
@@ -63,7 +78,9 @@ pub(super) fn supported(module: &mir::Module, block: &mir::BasicBlock, arrays: b
             } => true,
             _ => false,
         };
-        let ty = value_type(module, &expr.ty) || expr.ty == mir::Type::Unit;
+        let ty = value_type(module, &expr.ty)
+            || expr.ty == mir::Type::Unit
+            || (raw && matches!(expr.ty, mir::Type::Ptr(_)));
         supported &= operation && ty;
     });
     supported
