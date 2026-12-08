@@ -59,6 +59,7 @@ EXPECTED = {
     "ui/state": None,
     "ui/atlas": "0 ms -> 0\n80 ms -> 1\n200 ms -> 1\n240 ms -> 2\n320 ms -> 0\n",
     "audio/battle-city": "Battle City: two shots, two blasts, 122880 music frames consumed.\n",
+    "markdown/source": "# Notes\n---\n# Updated notes\n\nA paragraph with **source formatting**.\n\n",
 }
 
 

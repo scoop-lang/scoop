@@ -1,0 +1,149 @@
+package scoop.markdown
+
+import scoop.collections.HashSet
+import scoop.text.*
+
+/** Formats structural prefixes and line endings while preserving the input's inline spelling. */
+public fun ParsedMarkdown.format(
+    options: MarkdownWriteOptions = MarkdownWriteOptions()
+): MarkdownChange {
+    mdWriteOptions(options)
+    val parsed = this
+    val protectedLines = HashSet<Long>()
+    val keepMarker = HashSet<Long>()
+    for (node in MdNodes(root)) {
+        val opaque = when (node.content) {
+            case MarkdownContent.CodeBlock(_, _, _) -> true
+            case MarkdownContent.CodeSpan(_) -> false
+            case MarkdownContent.HtmlBlock(_) -> true
+            case MarkdownContent.Extension(val value) ->
+                value.location !=
+                    MarkdownExtensionLocation.Inline ||
+                    snapshot.lineAt(MarkdownPosition(node.range.start)) !=
+                    snapshot.lineAt(MarkdownPosition(node.range.end))
+            else -> false
+        }
+        if (opaque) {
+            val first = snapshot.lineAt(MarkdownPosition(node.range.start))
+            var last = snapshot.lineAt(MarkdownPosition(node.range.end))
+            if (last > first && snapshot.lineRange(last).start == node.range.end) last -= 1L
+            for (line in first..last)
+                protectedLines.add(line)
+        }
+        when (node.content) {
+            case MarkdownContent.CodeSpan(_) -> {
+                val first = snapshot.lineAt(MarkdownPosition(node.range.start))
+                val end = snapshot.lineAt(MarkdownPosition(node.range.end))
+                for (line in first..<end)
+                    protectedLines.add(line)
+            }
+
+            else -> Unit
+        }
+        var previous: MarkdownNode? = None
+        for (child in node.children) {
+            when (child.content) {
+                case MarkdownContent.ListBlock(val info) -> {
+                    if (!info.ordered) {
+                        when (previous) {
+                            case Some(val other) -> {
+                                keepMarker.add(child.id.ordinal);
+                                keepMarker.add(other.id.ordinal)
+                            }
+
+                            case None -> Unit
+                        }
+                        previous = Some(child)
+                    } else
+                        previous = None
+                }
+
+                else -> previous = None
+            }
+        }
+    }
+    val newline = when (options.newline) {
+        case Lf -> "\n";
+        case CrLf -> "\r\n";
+        case Cr -> "\r"
+    }
+    return prepareTransform {
+        for (node in MdNodes(parsed.root)) {
+            when (node.content) {
+                case MarkdownContent.ListBlock(val info) -> {
+                    var marker = if (info.ordered || keepMarker.contains(node.id.ordinal))
+                        info.marker
+                    else
+                        options.bullet
+                    if (!info.ordered && marker != info.marker)
+                        for (item in node.children)
+                            if (mdItemWouldBeRule(parsed.snapshot, item, marker.toString()))
+                                marker = info.marker
+                    for (item in node.children)
+                        mdFormatItem(this, item, marker, options.listIndent, protectedLines)
+                }
+
+                else -> Unit
+            }
+        }
+        val snapshot = parsed.snapshot
+        var finalContent = snapshot.lineCount - 1L
+        while (
+            finalContent >
+                0L &&
+                snapshot.lineRange(finalContent).isEmpty &&
+                !protectedLines.contains(finalContent)
+        )
+            finalContent -= 1L
+        for (line in 0L..<snapshot.lineCount) {
+            val body = snapshot.lineRange(line)
+            val full = snapshot.lineRange(line, true)
+            if (protectedLines.contains(line)) continue
+            if (full.end > body.end) {
+                val target = if (line >= finalContent && !options.finalNewline) "" else newline
+                mdFormatReplace(this, MarkdownRange(body.end, full.end), target)
+            } else if (body.end ==
+                snapshot.byteLength &&
+                body.end >
+                body.start &&
+                options.finalNewline
+            ) {
+                mdFormatReplace(this, MarkdownRange(body.end, body.end), newline)
+            }
+        }
+    }
+}
+
+private fun mdFormatItem(
+    edit: MarkdownTransformBuilder,
+    item: MarkdownNode,
+    marker: Char,
+    indent: Int,
+    protectedLines: HashSet<Long>
+) {
+    val before = item.itemSource!!
+    val snapshot = edit.parsed.snapshot
+    val token = if (before.ordered) snapshot.read(item.markers[0L]) else marker.toString()
+    var width = if (indent.toLong() > token.byteLength) indent.toLong() else token.byteLength + 1L
+    for (line in before.lines)
+        if (protectedLines.contains(snapshot.lineAt(MarkdownPosition(line.lineStart)))) {
+            width = before.padding
+            break
+        }
+    for (index in 0L..<before.lines.size) {
+        val line = before.lines[index]
+        if (index > 0L && (line.entry == line.end || mdItemBlankLine(snapshot, line))) continue
+        if (protectedLines.contains(snapshot.lineAt(MarkdownPosition(line.lineStart)))) continue
+        val range = MarkdownRange(line.entry, line.end)
+        val spaces = line.entryCarry + before.offset
+        val replacement = if (index == 0L)
+            " ".repeat(spaces) + token + " ".repeat(width - token.byteLength + line.remainder)
+        else
+            " ".repeat(spaces + width + line.remainder)
+        mdFormatReplace(edit, range, replacement)
+    }
+}
+
+private fun mdFormatReplace(edit: MarkdownTransformBuilder, range: MarkdownRange, text: String) {
+    if (edit.parsed.snapshot.read(range) != text) edit.replaceSource(range, text)
+}
