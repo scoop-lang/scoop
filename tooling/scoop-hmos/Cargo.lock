@@ -646,6 +646,7 @@ version = "0.0.0"
 dependencies = [
  "la-arena",
  "scoop-identity",
+ "scoop-profile",
  "scoop-source",
  "scoop-wire",
 ]
@@ -671,8 +672,18 @@ version = "0.0.0"
 dependencies = [
  "la-arena",
  "scoop-identity",
+ "scoop-profile",
  "scoop-source",
  "scoop-wire",
+]
+
+[[package]]
+name = "scoop-profile"
+version = "0.0.0"
+dependencies = [
+ "scoop-identity",
+ "scoop-wire",
+ "serde",
 ]
 
 [[package]]
@@ -680,10 +691,12 @@ name = "scoop-protocol"
 version = "0.0.0"
 dependencies = [
  "base64",
+ "scoop-hir",
  "scoop-identity",
  "scoop-lir",
  "scoop-manifest",
  "scoop-mir",
+ "scoop-profile",
  "scoop-slib",
  "scoop-source",
  "scoop-wire",
@@ -700,6 +713,7 @@ dependencies = [
  "scoop-identity",
  "scoop-lir",
  "scoop-mir",
+ "scoop-profile",
  "scoop-source",
  "scoop-target-data",
  "scoop-wire",
