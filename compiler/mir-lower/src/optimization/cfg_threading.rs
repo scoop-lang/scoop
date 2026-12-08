@@ -1,24 +1,33 @@
-//! Redirect normal edges across empty goto blocks without moving evaluation.
+//! Redirect normal edges without moving evaluation or bypassing handshakes.
 
 use super::{graph::index, mir};
 
+mod predicates;
+
 pub(super) fn run(body: &mut mir::Body) {
+    let mut protected = vec![false; body.blocks.len()];
+    protected[index(body.entry)] = true;
+    for target in &body.loop_header_polls {
+        protected[index(target.header())] = true;
+    }
+    for (_, block) in body.blocks.iter() {
+        if let Some(landing) = block.unwind {
+            protected[index(landing)] = true;
+        }
+    }
+    empty_gotos(body, &protected);
+    predicates::run(body, &protected);
+}
+
+fn empty_gotos(body: &mut mir::Body, protected: &[bool]) {
     let mut next = vec![None; body.blocks.len()];
     for (id, block) in body.blocks.iter() {
-        if block.statements.is_empty()
+        if !protected[index(id)]
+            && block.statements.is_empty()
             && block.unwind.is_none()
             && let mir::Terminator::Goto(target) = block.terminator
         {
             next[index(id)] = Some(target);
-        }
-    }
-    next[index(body.entry)] = None;
-    for target in &body.loop_header_polls {
-        next[index(target.header())] = None;
-    }
-    for (_, block) in body.blocks.iter() {
-        if let Some(landing) = block.unwind {
-            next[index(landing)] = None;
         }
     }
     if next.iter().all(Option::is_none) {
