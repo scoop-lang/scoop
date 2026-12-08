@@ -10,6 +10,7 @@ use scoop_identity::{
 use super::{allocation, graph::index, inline, mir, statement_call_mut};
 use crate::local_values::LocalValueRegistry;
 
+mod conditional;
 mod materialize;
 mod template;
 
@@ -18,6 +19,7 @@ struct Reader {
     callee: mir::Callee,
     parameters: Vec<Option<Projection>>,
     signature: ExactCallableSignature,
+    conditional: Option<conditional::Plan>,
 }
 
 struct Projection {
@@ -26,7 +28,14 @@ struct Projection {
 }
 
 impl Reader {
-    fn analyze(module: &mir::Module, function: mir::Function, callee: mir::Callee) -> Option<Self> {
+    fn analyze(
+        module: &mir::Module,
+        function: mir::Function,
+        callee: mir::Callee,
+        partial: bool,
+    ) -> Option<Self> {
+        let mut conditional = None;
+        let mut class_selected = false;
         let mut parameters: Vec<_> = function
             .params
             .iter()
@@ -58,7 +67,7 @@ impl Reader {
                             .collect(),
                         None,
                     ),
-                    mir::Type::Class(id) if position == 0 => {
+                    mir::Type::Class(id) if !class_selected => {
                         match &module.classes[*id].representation {
                             mir::ClassRepresentation::Declared(value) => (
                                 value
@@ -111,13 +120,26 @@ impl Reader {
                         _ => {}
                     });
                 }
-                if addressed
-                    || reads != allowed
-                    || fields.is_empty()
-                    || (class.is_none() && fields.len() == all.len())
-                {
+                if addressed {
                     return None;
                 }
+                if reads != allowed {
+                    let id = class
+                        .filter(|_| partial && function.gc_effect == mir::GcEffect::Managed)?;
+                    if module.classes[id].release_policy != mir::ReleasePolicy::None {
+                        return None;
+                    }
+                    conditional = Some(conditional::Plan::analyze(
+                        module,
+                        &function.body,
+                        id,
+                        param.local,
+                    )?);
+                    fields.extend((0..all.len()).map(|i| i as u32));
+                } else if fields.is_empty() || (class.is_none() && fields.len() == all.len()) {
+                    return None;
+                }
+                class_selected |= class.is_some();
                 Some(Projection {
                     class,
                     fields: all
@@ -130,6 +152,7 @@ impl Reader {
             .collect();
         // Value snapshots need no proof about a fresh class receiver.
         if parameters.iter().flatten().any(|p| p.class.is_none()) {
+            conditional = None;
             for p in &mut parameters {
                 if p.as_ref().is_some_and(|p| p.class.is_some()) {
                     *p = None;
@@ -177,6 +200,7 @@ impl Reader {
         Some(Self {
             body: function,
             callee,
+            conditional,
             parameters,
             signature,
         })
@@ -251,6 +275,7 @@ pub(super) fn run(
     module: &mut mir::Module,
     inliner: &mut inline::Session,
     registry: &mut LocalValueRegistry,
+    partial: bool,
 ) -> Vec<bool> {
     let types = super::flow::ModuleTypes::new(module);
     let mut readers = HashMap::new();
@@ -276,7 +301,7 @@ pub(super) fn run(
                     .args
                     .iter()
                     .any(|arg| matches!(arg.ty, mir::Type::Struct(_) | mir::Type::Tuple(_)))
-                    && !call.args.first().is_some_and(|arg| {
+                    && !call.args.iter().any(|arg| {
                         matches!(arg.ty, mir::Type::Class(_))
                             && matches!(arg.kind, mir::ExprKind::Local(_))
                     })
@@ -291,16 +316,22 @@ pub(super) fn run(
                         module,
                         template::prepare(module, inliner, callee, types)?,
                         callee,
+                        partial,
                     )
                 });
                 if let Some(reader) = entry {
                     if reader.parameters.len() != call.args.len() {
                         continue;
                     }
-                    if let Some(projection) = reader.parameters.first().and_then(Option::as_ref)
-                        && let Some(class) = projection.class
+                    if let Some((object, projection, class)) = call
+                        .args
+                        .iter()
+                        .zip(&reader.parameters)
+                        .find_map(|(object, p)| {
+                            let p = p.as_ref()?;
+                            Some((object, p, p.class?))
+                        })
                     {
-                        let object = &call.args[0];
                         let Some(candidates) = receivers
                             .get_or_init(|| allocation::InlineReceivers::new(module, function))
                             .as_ref()
@@ -310,9 +341,12 @@ pub(super) fn run(
                         let fields: Vec<_> = projection.fields.iter().map(|(i, _)| *i).collect();
                         if object.ty != mir::Type::Class(class)
                             || candidates.fresh_class(object) != Some(class)
-                            || !candidates.initialized_fields(
-                                module, function, object, &fields, block, statement,
-                            )
+                            || (reader.conditional.is_some()
+                                && !candidates.consumed_at(function, object, block, statement))
+                            || (!fields.is_empty()
+                                && !candidates.initialized_fields(
+                                    module, function, object, &fields, block, statement,
+                                ))
                         {
                             continue;
                         }

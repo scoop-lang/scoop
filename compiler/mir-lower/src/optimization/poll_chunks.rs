@@ -61,6 +61,12 @@ pub(super) fn run(module: &mut mir::Module, registry: &mut LocalValueRegistry, c
             else {
                 continue;
             };
+            if recognize::short(&head, &original, chunk)
+                && recognize::supported(module, function, &original, operations::Scope::Bounded)
+            {
+                move_short_poll(&mut module.functions[id].body, target, head.preheader);
+                continue;
+            }
             // A checked failure is now an ordinary side exit. Fold proven
             // checks before accepting that region, so it can still vectorize.
             let (mut counted, mut projected, guards) = if let Some(projection) =
@@ -128,6 +134,30 @@ pub(super) fn run(module: &mut mir::Module, registry: &mut LocalValueRegistry, c
             expand(&mut function.body, counted, counter, full, &guards, chunk);
         }
     }
+}
+
+/// Keep the first handshake after the initializer and before the first test.
+/// Back edges target the original test without passing through this entry edge.
+fn move_short_poll(
+    body: &mut mir::Body,
+    target: mir::LoopHeaderPollTarget,
+    preheader: mir::BlockId,
+) {
+    let entry = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
+        name: format!("poll.entry.{}", body.blocks.len()),
+        statements: Vec::new(),
+        terminator_origin: Default::default(),
+        terminator: mir::Terminator::Goto(target.header()),
+        unwind: None,
+    });
+    body.blocks[preheader].terminator = mir::Terminator::Goto(entry);
+    let site = body
+        .loop_header_polls
+        .iter_mut()
+        .find(|poll| **poll == target)
+        .expect("recognized loop has a poll");
+    *site = mir::LoopHeaderPollTarget::new(entry);
 }
 
 fn expand(
