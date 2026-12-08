@@ -42,6 +42,37 @@ Go 使用 `net/http.ServeMux` 或 `gin.New()`；Axum 使用 Router 与 Tokio。
 每次重建 HttpResult 的服务。HTTP/1.1 keep-alive，每连接一个在途请求；默认不使用
 pipeline、TLS 或 HTTP/2。传输使用各实现默认的 TCP 选项。
 
+## PGO 训练与留出请求
+
+`train_pgo.py` 启动 4 个 worker 的真实服务端，每条 HTTP/1.1 长连接依次完成四个 `/small` 和一个 `/json`。脚本检查每次响应并统计完成数，关闭标准输入后等待服务优雅退出。验收使用 2,000 个循环、8 条连接和默认 GC 配置，每组各完成 8,000 次 `/small` 和 2,000 次 `/json`。运行 `scoop pgo instrument --no-run … -- 4 18285 nursery` 记录服务端参数，再用同一端口和该命令打印的训练环境启动服务。
+
+```sh
+uv run --with psutil==7.2.2 python benchmark/http/train_pgo.py \
+  --binary /path/to/server-release --cycles 2000 --connections 8
+SCOOP_PROFILE_DIR=/path/to/data/runs/run-ID SCOOP_PGO_RECEIVERS=1 \
+  uv run --with psutil==7.2.2 python benchmark/http/train_pgo.py \
+  --binary /path/to/server-instrumented --port 18285 --cycles 2000 --connections 8
+```
+
+在支持用户态分支栈的 Linux x86_64 GNU 机器上，给同一训练命令增加 `--perf-data target/cpu/http.perf.data`。服务端使用 `scoop pgo sample-build` 保存的普通 Release 程序。脚本让 perf 启动该程序，READY 后按相同顺序发送请求。测采样扰动时，同一个普通二进制分别带和不带 `--perf-data` 运行，以服务端子进程的 CPU 和完成这批请求的墙钟作对照。优雅停机后 perf 写完记录，随后可用 `scoop pgo optimize --sample-build target/cpu/sample-build.json --perf-data target/cpu/http.perf.data` 构建反馈程序。
+
+应用精确 PGO 与选库的精确 PGO 各用一个训练目录。在选库组和 Linux 采样组的初始构建上都传 `--rebuild-cone scoop:scoop.http.server`，反馈构建沿用该范围。用 `--emit optimizations --dump-dir <目录> --dump-scope sources` 观察应用和库中实际采用反馈的调用。
+
+反馈完成后用 `compare_servers.py` 交错测量无探针的产物。以下命令测 Linux 三组的 HTTP/1.1 容量，普通、仅应用、应用加热库的对照可替换三个二进制参数。
+
+```sh
+uv run --with psutil==7.2.2 --with h2==4.3.0 python benchmark/http/compare_servers.py \
+  --binary release=/path/to/release --binary exact=/path/to/exact --binary sampled=/path/to/sampled \
+  --protocol h1 --workers 1,4 --connections 64 --client-threads 4 \
+  --warmup 1 --seconds 2 --phase-settle 0.15 --repeats 3 --output /path/to/capacity-h1
+```
+
+HTTP/2 使用 `--protocol h2 --connections 8 --http2-parallel 8`。每个协议另选低于其最慢容量的一档共同速率，用 `--rate` 和新输出目录测每请求 CPU、平均延迟、P50 和 P80，另列 P99 检查尾部。最后将同一普通 Release 程序传给两个不同的 `--binary` 标签，在相同速率下复测 `--case small --workers 4`，估计主指标的波动。HTTP/1.1 的另外三条路由和全部 HTTP/2 流量用作留出，每个样本前后都核验响应与协议行为。[PGO 验收口径](../../docs/profiling/DESIGN.md#117-最终验收的-http-服务端负载)
+
+wrk 直接输出测量窗口的 P80。oha 1.17.0 在生成汇总后将成功请求写入临时 SQLite，脚本从其中的 `duration` 取排序后下标为 `⌊0.8 × 请求数⌋` 的记录，保存 P80 后清理临时文件。请求耗时已在客户端落盘前确定。客户端进程 CPU 包含落盘成本，服务端 CPU 单独计量。[oha 分位数定义](https://github.com/hatoo/oha/blob/v1.17.0/src/result_data.rs#L38-L46) · [输出顺序](https://github.com/hatoo/oha/blob/v1.17.0/src/main.rs#L909-L917)
+
+调查某条路由的尾延迟时，把同一普通程序的两个标签和反馈程序放在同一个交错批次，并保留每轮的范围。固定速率下，oha 的 `p99_us` 从计划发送时刻计到响应完成，`first_byte_p99_us` 从实际开始请求计到首字节。定位慢请求时可在独立诊断轮给 oha 加 `--db-url`，按同一请求的计划、实际开始和完成时间计算。两个总体 P99 可能来自不同请求，不能相减拆分等待时间。[oha 请求计时](https://github.com/hatoo/oha/blob/v1.17.0/src/result_data.rs#L144-L158) · [逐请求记录](https://github.com/hatoo/oha/blob/v1.17.0/src/db.rs)
+
 ## 构建与核验
 
 需要 Go、Rust、wrk 4.2.0、oha 1.17.0 和 Python psutil 7.2.2。

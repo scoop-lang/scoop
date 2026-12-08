@@ -9,6 +9,7 @@ use clap::{Parser, Subcommand, ValueEnum};
 mod check;
 mod child_protocol;
 mod dumps;
+mod profile_summary;
 
 // Only Rust allocations use this allocator; LLVM owns its native allocations.
 #[cfg(windows)]
@@ -28,6 +29,8 @@ enum Command {
     Build(Box<BuildArgs>),
     /// Check one Cone without producing machine artifacts.
     Check(check::CheckArgs),
+    /// Read logical execution counts from a Scoop profile index.
+    ProfileSummary(profile_summary::SummaryArgs),
     /// Report the exact machine protocol understood by this compiler.
     #[command(name = "__machine-capability", hide = true)]
     MachineCapability,
@@ -58,12 +61,36 @@ struct BuildArgs {
     /// Target triple; defaults to the supported host.
     #[arg(long)]
     target: Option<String>,
-    /// Compiler optimization profile.
+    /// Build profile: debug, release, or profiling (release optimization with runtime counters).
     #[arg(long, value_enum, default_value_t = Profile::Debug)]
     profile: Profile,
     /// Native source debug information: none, line-tables or full.
     #[arg(long)]
     debug_info: Option<scoop_lir::DebugInfoLevel>,
+    /// Optional cross-Cone IR templates: off, default or full.
+    #[arg(long, default_value = "default")]
+    export_ir: scoop_hir::IrTemplateExport,
+    /// Use a Scoop profile index to guide release optimization.
+    #[arg(long)]
+    profile_use: Option<PathBuf>,
+    /// Attach measured default and case weights to native switches in a feedback build.
+    #[arg(long, requires = "profile_use")]
+    profile_switch_weights: bool,
+    /// Use measured loop trips for bounded reference unrolling.
+    #[arg(long, requires = "profile_use")]
+    profile_loop_unroll: bool,
+    /// Promote an observed dominant managed callback.
+    #[arg(long, requires = "profile_use")]
+    profile_callable_targets: bool,
+    /// Select physical training increments (direct, local, or tree).
+    #[arg(long)]
+    profile_counter_layout: Option<scoop_profile::CounterLayout>,
+    /// Specialize dynamic byte copies using measured lengths.
+    #[arg(long, requires = "profile_use")]
+    profile_copy_lengths: bool,
+    /// Require at least one optimization to consume matching feedback.
+    #[arg(long, requires = "profile_use")]
+    profile_use_required: bool,
     /// Tune release MIR: escape, calls, inline-growth, rounds, poll and cfg.
     #[arg(long = "opt", value_name = "KEY=VALUE,...")]
     optimizer: Option<scoop_mir::optimizer::OptimizerPolicy>,
@@ -96,13 +123,14 @@ struct BuildArgs {
 enum Profile {
     Debug,
     Release,
+    Profiling,
 }
 
 impl Profile {
     fn optimization(self) -> scoop_lir::OptimizationMode {
         match self {
             Self::Debug => scoop_lir::OptimizationMode::Debug,
-            Self::Release => scoop_lir::OptimizationMode::Release,
+            Self::Release | Self::Profiling => scoop_lir::OptimizationMode::Release,
         }
     }
 }
@@ -153,6 +181,7 @@ fn run() -> io::Result<ExitCode> {
         return Ok(ExitCode::FAILURE);
     }
     let result = match cli.command {
+        Command::ProfileSummary(args) => Ok(profile_summary::run(args)),
         Command::Build(args) => build(*args, &mut stderr),
         Command::Check(args) => check::run(args, &mut stderr),
         Command::MachineCapability => write_machine_capability(&mut stderr),
@@ -212,6 +241,14 @@ fn build(args: BuildArgs, stderr: &mut impl Write) -> io::Result<ExitCode> {
         profile,
         optimizer,
         debug_info,
+        export_ir,
+        profile_use,
+        profile_switch_weights,
+        profile_loop_unroll,
+        profile_callable_targets,
+        profile_copy_lengths,
+        profile_counter_layout,
+        profile_use_required,
         jobs,
     } = args;
     if optimizer.is_some() && matches!(profile.optimization(), scoop_lir::OptimizationMode::Debug) {
@@ -221,9 +258,24 @@ fn build(args: BuildArgs, stderr: &mut impl Write) -> io::Result<ExitCode> {
     let options = scoopc::DirectBuildOptions {
         optimizer: optimizer.unwrap_or_default(),
         optimization: profile.optimization(),
+        export_ir,
+        profile_use,
+        profile_optimizations: scoop_profile::ProfileOptimizations {
+            counter_layout: profile_counter_layout.unwrap_or_default(),
+            switch_weights: profile_switch_weights,
+            loop_unroll: profile_loop_unroll,
+            callable_targets: profile_callable_targets,
+            copy_lengths: profile_copy_lengths,
+        },
+        profile_use_required,
+        instrumentation: match profile {
+            Profile::Profiling => scoop_profile::Instrumentation::Generate,
+            Profile::Debug | Profile::Release => scoop_profile::Instrumentation::Off,
+        },
         debug_info: debug_info.unwrap_or(match profile {
             Profile::Debug => scoop_lir::DebugInfoLevel::Full,
             Profile::Release => scoop_lir::DebugInfoLevel::None,
+            Profile::Profiling => scoop_lir::DebugInfoLevel::LineTables,
         }),
         target,
         sysroot: sysroot.clone(),

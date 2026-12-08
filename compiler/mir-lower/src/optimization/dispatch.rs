@@ -11,13 +11,15 @@ pub(super) fn direct_call(
     actual: ActualType,
 ) -> Option<mir::Call> {
     let (target, receiver_ty, unbox) = resolve(module, selected, targets, call, result, actual)?;
-    Some(resolved_call(
+    let mut direct = resolved_call(
         target,
         receiver_ty,
         unbox,
         call.target.receiver()?,
         &call.args,
-    ))
+    );
+    direct.profile.clone_from(&call.profile);
+    Some(direct)
 }
 
 pub(super) fn resolved_call(
@@ -44,6 +46,7 @@ pub(super) fn resolved_call(
         )
     };
     mir::Call {
+        profile: None,
         target: mir::CallTarget::Direct(target.into()),
         args: std::iter::once(receiver)
             .chain(arguments.iter().cloned())

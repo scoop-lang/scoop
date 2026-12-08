@@ -58,6 +58,8 @@ mod lowering_support;
 mod members;
 mod nominals;
 mod optimization;
+mod profiling;
+pub use profiling::ProfilingInput;
 mod throwable;
 pub use optimization::{MirOptimizationOptions, ReceiverFeedback};
 mod immortals;
@@ -109,6 +111,7 @@ pub fn lower(
         Vec::new(),
         &[],
         MirOptimizationOptions::default(),
+        None,
     )
     .0;
     throwable::prepare(&mut module, output.module());
@@ -128,6 +131,7 @@ fn lower_with_dependencies(
     imported_singletons: Vec<(mir::ParamFreeMirObjectValueV1, mir::ExternalCallableUseId)>,
     external_signature_types: &[hir::TypeId],
     optimization: MirOptimizationOptions,
+    profiling: Option<profiling::PlanMode>,
 ) -> (mir::Module, imported_bodies::ImportedBodies) {
     let module = output.module();
     let shape_support = output.materialization().roots();
@@ -145,6 +149,7 @@ fn lower_with_dependencies(
         debug_records: mir::DebugRecords::default(),
         coroutine_elision: optimization.coroutine_elision,
         inline_suspend: optimization.inline,
+        profiling,
         core_protocols: module.core_protocols.clone(),
         functions: Arena::new(),
         extern_functions: Arena::new(),
@@ -302,6 +307,7 @@ struct Lowerer {
     /// Declaration indices of `Option`'s `Some` / `None` variants.
     coroutines: CoroutineRegistry,
     coroutine_elision: bool,
+    profiling: Option<profiling::PlanMode>,
     inline_suspend: bool,
     suspend_sources: Vec<SuspendSource>,
     closure_classes: Arena<mir::ClosureClass>,

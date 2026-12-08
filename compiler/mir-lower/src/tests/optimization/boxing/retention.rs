@@ -37,6 +37,7 @@ fn unknown_calls_identity_and_aggregate_embedding_keep_the_object() {
             0 => mir::StatementKind::Call(mir::CallEffect::Value {
                 destination: named(body, "source"),
                 call: mir::Call {
+                    profile: None,
                     target: mir::CallTarget::Direct(mir::Callee::User(id)),
                     args: vec![value(body, "input"), object, value(body, "flag")],
                 },
@@ -88,6 +89,7 @@ fn unmatched_unbox_retains_the_allocation_while_unrelated_unwinds_do_not() {
         if exception_region {
             let state = body.exception_states.alloc(mir::ExceptionState);
             let unwind = body.blocks.alloc(mir::BasicBlock {
+                profile: None,
                 terminator_origin: Default::default(),
                 name: "unwind".into(),
                 statements: vec![node(mir::StatementKind::Eh(mir::EhStatement::LandingPad {

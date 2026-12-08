@@ -21,6 +21,7 @@ pub struct CrossConeLayoutArtifactMetadataInputV1<'dependencies> {
     native_libraries: Vec<scoop_lir::CanonicalNativeLibraryRequirementV1>,
     native_cxx: bool,
     test_directory: Option<slib::TestDirectory>,
+    instrumentation: scoop_profile::Instrumentation,
     dependencies: Option<&'dependencies slib::CrossConePublicationDependencies>,
 }
 
@@ -74,8 +75,14 @@ impl<'dependencies> CrossConeLayoutArtifactMetadataInputV1<'dependencies> {
             native_libraries: Vec::new(),
             native_cxx: false,
             test_directory: None,
+            instrumentation: scoop_profile::Instrumentation::Off,
             dependencies: None,
         })
+    }
+
+    pub fn with_instrumentation(mut self, mode: scoop_profile::Instrumentation) -> Self {
+        self.instrumentation = mode;
+        self
     }
 
     pub fn with_test_directory(mut self, directory: Option<slib::TestDirectory>) -> Self {
@@ -146,7 +153,10 @@ impl<'dependencies> CrossConeLayoutArtifactMetadataInputV1<'dependencies> {
         let undefined = objects::complete_requirements(&prepared, &native, &shape)?;
         let finalized = prepared.finalize(&undefined, &self.cone, self.native_objects)?;
         let code = slib::compute_cross_cone_layout_code_fingerprint_v1(
-            finalized.projection.with_optimization(optimization),
+            finalized
+                .projection
+                .with_optimization(optimization)
+                .with_instrumentation(self.instrumentation),
             native,
             defined,
             undefined,
@@ -165,6 +175,7 @@ impl<'dependencies> CrossConeLayoutArtifactMetadataInputV1<'dependencies> {
                 finalized.members,
             )
             .with_test_directory(self.test_directory)
+            .with_instrumentation(self.instrumentation)
             .with_dependencies(self.dependencies),
         )
         .map_err(|error| Error::Assembly(Box::new(error)))?;

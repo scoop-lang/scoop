@@ -1,0 +1,79 @@
+@Extern(lib = "profiling_threads", name = "m13_run_many")
+fun workers(function: FunPtr<(Int, Ptr<Unit>) -> Int>, context: Ptr<Unit>, base: Int, count: Int): Int
+
+fun chooseTree(n: Int, depth: Int): Int {
+    if (depth > 0) return chooseTree(n, depth - 1) + 1
+    return when (n) {
+        case 0 -> 2
+        case 1 -> 3
+        case 2 -> 5
+        else -> 7
+    }
+}
+
+fun treeThrow(n: Int): Int {
+    if (n == 3) throw IllegalStateException()
+    return n + 1
+}
+
+fun batchTerm(i: Int): Int = i + 3
+
+fun batchTree(n: Int): Int {
+    var i = 0
+    var sum = 0
+    while (i < n) {
+        sum += batchTerm(i)
+        i += 1
+    }
+    return sum
+}
+
+fun treeKernel(seed: Int): Int {
+    var i = 0
+    var sum = 0
+    while (i < 1200) {
+        val x = (i + seed) % 4
+        val part = try { treeThrow(x) } catch (e: IllegalStateException) { 10 }
+        sum += chooseTree(x, 2) + part
+        i += 1
+    }
+    return sum
+}
+
+class TreeGate : SuspendRegistration<Unit> {
+    var waiter: Continuation<Unit>? = None
+    public override fun register(continuation: Continuation<Unit>) { waiter = Some(continuation) }
+}
+class TreeDone : Continuation<Int> {
+    var result = 0
+    public override fun resume(value: Int) { result = value }
+    public override fun resumeWithException(error: Throwable) { throw error }
+}
+
+suspend fun delayedFlow(gate: TreeGate): Int {
+    val first = chooseTree(1, 1)
+    suspendCoroutine(gate)
+    return first + chooseTree(3, 1)
+}
+
+@Unsafe fun main(): Int {
+    val action: (Int) -> Int = { seed ->
+        val n = 63 + seed
+        if (batchTree(n) != n * (n + 5) / 2) throw IllegalStateException()
+        if (treeKernel(seed) != 12300) throw IllegalStateException()
+        0
+    }
+    val handle = foreignCallback<(Int, Ptr<Unit>) -> Int>(action, 1, ForeignCallbackMode.Reusable)
+    try {
+        if (workers(handle.function, handle.context, 0, 4) != 0) return 3
+    } finally { releaseForeignCallback(handle) }
+    if (batchTree(-1) != 0 || batchTree(0) != 0 || batchTree(1) != 3) return 4
+    if (batchTree(127) != 8382 || batchTree(128) != 8512 || batchTree(129) != 8643) return 5
+    val gate = TreeGate()
+    val done = TreeDone()
+    startCoroutine(suspend { delayedFlow(gate) }, done)
+    if (done.result != 0) return 1
+    gate.waiter!!.resume(Unit)
+    println(done.result)
+    return 0
+}

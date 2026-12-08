@@ -224,7 +224,7 @@ def host_inputs(args, work, release, python):
     if not args.llvm_source and not args.llvm_archive and archive.is_file():
         paths.append(archive)
     extra_commands = ROOT / "sysroot/commands"
-    built = {"scoop-example", "scoop-bundle", "scoop-api", "scoop-hmos", "scoop-ios"}
+    built = {"scoop-example", "scoop-bundle", "scoop-api", "scoop-pgo", "scoop-hmos", "scoop-ios"}
     paths.extend(
         path
         for path in sorted(extra_commands.iterdir())
@@ -435,6 +435,8 @@ def build_locked(args, release, work, python):
             "scoop-pm",
             "-p",
             "scoop-api",
+            "-p",
+            "scoop-pgo",
             "--bins",
             "-j",
             str(args.jobs),
@@ -466,7 +468,7 @@ def build_locked(args, release, work, python):
     helper = work / builder.name
     command_env = environment.copy()
     command_env.pop("CARGO_ENCODED_RUSTFLAGS", None)
-    commands = [cargo_output / "release" / ("scoop-api" + suffix)]
+    commands = [cargo_output / "release" / (name + suffix) for name in ("scoop-api", "scoop-pgo")]
     names = ["scoop-example", "scoop-bundle", "scoop-hmos"]
     if host_system == "Darwin":
         names.append("scoop-ios")
@@ -487,7 +489,14 @@ def build_locked(args, release, work, python):
             bin_root, args, host_system, python
         )
         ignored = [".gitkeep"]
-        for name in ("scoop-example", "scoop-bundle", "scoop-api", "scoop-hmos", "scoop-ios"):
+        for name in (
+            "scoop-example",
+            "scoop-bundle",
+            "scoop-api",
+            "scoop-pgo",
+            "scoop-hmos",
+            "scoop-ios",
+        ):
             ignored.extend([name, name + ".exe"])
         shutil.copytree(
             ROOT / "sysroot/commands",

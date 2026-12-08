@@ -1,0 +1,26 @@
+public fun hotLeft(n: Int): Int {
+    if (n == 0) return 17
+    return hotRight(n - 1) + 1
+}
+
+public fun coldPath(n: Int): Int {
+    if (n == 0) return 3
+    return coldPath(n - 1) + 1
+}
+
+public fun hotRight(n: Int): Int {
+    if (n == 0) return 19
+    return hotLeft(n - 1) + 1
+}
+
+public fun unusedBody(n: Int): Int = n * 11 + 3
+
+fun main() {
+    var result = coldPath(2)
+    var i = 0
+    while (i < 256) {
+        result += hotLeft(32)
+        i += 1
+    }
+    println(result)
+}

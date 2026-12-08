@@ -115,6 +115,67 @@ class ComponentArchiveTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "base libraries only"):
                 build_target.build(args, "x86_64-unknown-linux-musl", "gui")
 
+    def test_profiling_component_contains_both_library_sets_and_target_runtime(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            args = package_toolchain.argument_parser().parse_args(
+                [
+                    "--version",
+                    "1",
+                    "--revision",
+                    "abc",
+                    "--work-dir",
+                    temporary,
+                    "--output-dir",
+                    temporary,
+                    "--prepared-sysroot",
+                    temporary,
+                ]
+            )
+            release = release_build.configure(args)
+            for target, archive in (
+                ("aarch64-apple-darwin", "runtime.a"),
+                ("x86_64-pc-windows-msvc-ucrt", "runtime.lib"),
+            ):
+                lib = Path("lib") / target / "profiling"
+                files = set()
+                for cone in ("scoop.core", "scoop.window"):
+                    files.update(
+                        (
+                            f"instrumented/{cone}.slib",
+                            f"instrumented/{cone}.slib.profile.json",
+                            f"release/{cone}.slib",
+                        )
+                    )
+                for variant in (
+                    "runtime",
+                    "runtime-stress",
+                    "runtime-startup-stats",
+                    "runtime-stress-startup-stats",
+                ):
+                    files.update(
+                        f"{variant}/{name}" for name in (archive, "index.cbor", "profile.a")
+                    )
+                for name in [*files, "compiler-rt/LICENSE.TXT"]:
+                    path = args.prepared_sysroot / lib / name
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(name, encoding="utf-8")
+                with patch.object(
+                    package_component,
+                    "cone_groups",
+                    return_value=(["scoop.core"], ["scoop.window"]),
+                ):
+                    fragment = package_component.publish(args, release, "lib-profiling", target)
+                asset = tomllib.loads(fragment.read_text())["archives"]["lib-profiling-" + target]
+                with tarfile.open(fragment.parent / asset["path"]) as package:
+                    paths = {
+                        member.name.removeprefix("./") for member in package if member.isfile()
+                    }
+                self.assertEqual(
+                    {path for path in paths if path.startswith("lib/")},
+                    {(lib / name).as_posix() for name in files},
+                )
+                self.assertIn(f"share/licenses/profiling-{target}/compiler-rt/LICENSE.TXT", paths)
+
     def test_extract_directly_into_installation_root(self):
         with tempfile.TemporaryDirectory() as temporary:
             work = Path(temporary)

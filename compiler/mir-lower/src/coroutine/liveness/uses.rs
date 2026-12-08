@@ -62,7 +62,7 @@ pub(super) fn statement_use_def(
             expr_uses(object, &mut uses);
             expr_uses(value, &mut uses);
         }
-        mir::StatementKind::Eh(_) => {}
+        mir::StatementKind::Eh(_) | mir::StatementKind::ProfileCounter(_) => {}
     }
     (uses, defs)
 }
@@ -103,7 +103,7 @@ pub(super) fn expr_uses(expr: &mir::Expr, uses: &mut HashSet<mir::LocalId>) {
                 expr_uses(value, uses);
             }
         }
-        mir::ExprKind::StringCopy(operation) => {
+        mir::ExprKind::StringCopy(operation, _) => {
             for value in operation.operands() {
                 expr_uses(value, uses);
             }

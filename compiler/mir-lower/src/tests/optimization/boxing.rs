@@ -175,6 +175,7 @@ fn failing_type_check_prunes_only_the_impossible_success_path() {
         _ => panic!("last check is Int is Boolean"),
     };
     let success = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "impossible".into(),
         statements: vec![node(mir::StatementKind::Expr(value(body, "alias")))],
@@ -182,6 +183,7 @@ fn failing_type_check_prunes_only_the_impossible_success_path() {
         unwind: None,
     });
     let failure = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "failure".into(),
         statements: Vec::new(),
@@ -191,6 +193,7 @@ fn failing_type_check_prunes_only_the_impossible_success_path() {
         unwind: None,
     });
     body.blocks[body.entry].terminator = mir::Terminator::Branch {
+        profile: None,
         weights: None,
         cond: check,
         then_block: success,

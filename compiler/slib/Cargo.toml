@@ -12,6 +12,7 @@ scoop-source.workspace = true
 scoop-lir.workspace = true
 scoop-mir.workspace = true
 scoop-wire.workspace = true
+scoop-profile.workspace = true
 tempfile.workspace = true
 zstd = { version = "0.14.3", default-features = false, features = ["zdict_builder"] }
 

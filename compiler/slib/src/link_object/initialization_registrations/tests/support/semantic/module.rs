@@ -203,6 +203,9 @@ fn metadata() -> LirMeta {
         ExternalTypeDescriptor::new(scoop_identity::ConeIdentity::CORE, string_type).unwrap(),
     );
     LirMeta {
+        receiver_map: None,
+        profile_bodies: Vec::new(),
+        machine_profile: None,
         debug_types: Default::default(),
         debug_globals: Default::default(),
         exact_types: Vec::new(),

@@ -106,10 +106,11 @@ impl<'a> ReceiverUses<'a> {
                     actual,
                 )?;
                 Some(
-                    (policy::INDIRECT_CALL - policy::DIRECT_CALL)
-                        * use_heat.numerator
-                        * heat.denominator
-                        / (use_heat.denominator * heat.numerator),
+                    ((policy::INDIRECT_CALL - policy::DIRECT_CALL) as u128
+                        * u128::from(use_heat.numerator)
+                        * u128::from(heat.denominator)
+                        / (u128::from(use_heat.denominator) * u128::from(heat.numerator)))
+                    .min(usize::MAX as u128) as usize,
                 )
             })
             .max()

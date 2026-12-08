@@ -21,6 +21,7 @@ fn relocated_runtime_index_links_the_copied_archive() {
         &runtime,
         &fixture.profile,
         crate::ProgramLinkOptions {
+            function_order: &[],
             native_outputs: &[],
             keep_symbols: true,
             emit_debug_file: false,
@@ -51,6 +52,7 @@ fn native_alias_link_tracks_real_input_updates_and_missing_input() {
         &fixture.runtime,
         &fixture.profile,
         crate::ProgramLinkOptions {
+            function_order: &[],
             native_outputs: &[],
             keep_symbols: true,
             emit_debug_file: false,
@@ -78,6 +80,7 @@ fn native_alias_link_tracks_real_input_updates_and_missing_input() {
         &fixture.runtime,
         &fixture.profile,
         crate::ProgramLinkOptions {
+            function_order: &[],
             native_outputs: &[],
             keep_symbols: true,
             emit_debug_file: false,
@@ -98,6 +101,7 @@ fn native_alias_link_tracks_real_input_updates_and_missing_input() {
         &fixture.runtime,
         &fixture.profile,
         crate::ProgramLinkOptions {
+            function_order: &[],
             native_outputs: &[],
             keep_symbols: true,
             emit_debug_file: false,
@@ -134,6 +138,7 @@ fn final_link_strips_internal_names_and_keeps_runtime_data() {
         &fixture.runtime,
         &fixture.profile,
         crate::ProgramLinkOptions {
+            function_order: &[],
             native_outputs: &[],
             keep_symbols: false,
             // Keep the linked sections identical for this strip-only comparison.
@@ -245,6 +250,7 @@ fn elf_shared_library_link_tracks_real_symbol_version_updates() {
             &fixture.runtime,
             &fixture.profile,
             crate::ProgramLinkOptions {
+                function_order: &[],
                 native_outputs: &[],
                 keep_symbols: true,
                 emit_debug_file: false,

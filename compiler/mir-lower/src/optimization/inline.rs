@@ -5,7 +5,7 @@ use la_arena::Arena;
 use scoop_identity::CallableMaterialization;
 
 use super::observation::Observer;
-pub(super) use policy::heats;
+pub(super) use policy::{heats, with_profile};
 
 use super::{
     flow,
@@ -66,6 +66,7 @@ pub(super) struct Session<'b> {
     callers: Vec<CallerState>,
     required: super::intrinsics::Entries,
     ordinary: bool,
+    feedback: bool,
     allocation_elision: bool,
     growth_base: usize,
     imported: &'b crate::imported_bodies::ImportedBodies,
@@ -128,10 +129,15 @@ impl<'b> Session<'b> {
             callers,
             required,
             ordinary,
+            feedback: false,
             growth_base,
             allocation_elision,
             imported,
         }
+    }
+
+    pub(super) fn enable_feedback(&mut self) {
+        self.feedback = true;
     }
 
     pub(super) fn templates(&self) -> &Arena<mir::Function> {
@@ -266,12 +272,38 @@ impl<'b> Session<'b> {
                 imported_summaries: &self.imported_summaries,
                 required: &self.required,
                 ordinary: self.ordinary,
+                feedback: self.feedback,
                 allocation_elision: self.allocation_elision,
                 imported: self.imported,
                 observer,
             };
-            let (body, rewritten) =
+            let (body, rewritten, used, inlined) =
                 context.optimize(id, owner, registry, &mut self.callers[index(id)]);
+            let profiling = &mut module.meta.profiling;
+            if let Some(samples) = profiling.feedback.as_ref().and_then(|f| f.samples.as_ref()) {
+                let sites = inlined
+                    .iter()
+                    .filter_map(|c| c.origin.as_ref())
+                    .map(|(_, site)| site)
+                    .filter(|site| samples.weights.get(*site).is_some_and(|w| w.0 > 0))
+                    .map(|site| site.location);
+                profiling
+                    .used
+                    .entry(scoop_profile::FeedbackConsumer::SampleInline)
+                    .or_default()
+                    .extend(sites);
+            } else {
+                profiling.inlined_calls.extend(inlined);
+            }
+            if !used.is_empty() {
+                module
+                    .meta
+                    .profiling
+                    .used
+                    .entry(scoop_profile::FeedbackConsumer::Inline)
+                    .or_default()
+                    .extend(used);
+            }
             module.functions[id].body = body;
             changed[index(id)] = rewritten;
         }
@@ -316,6 +348,7 @@ struct Context<'a, 'report> {
     imported_summaries: &'a HashMap<mir::ExternalCallableUseId, OnceCell<summary::Summary>>,
     required: &'a super::intrinsics::Entries,
     ordinary: bool,
+    feedback: bool,
     allocation_elision: bool,
     imported: &'a crate::imported_bodies::ImportedBodies,
     observer: Option<&'a Observer<'report>>,
@@ -330,6 +363,9 @@ impl Context<'_, '_> {
             return match self.imported.functions.get(&id) {
                 Some(function) if policy::executable(function) => Ok(Target::Imported(id)),
                 Some(_) => Err(InlineOutcome::UnsupportedBody),
+                None if self.imported.unsupported.contains(&id) => {
+                    Err(InlineOutcome::UnsupportedBody)
+                }
                 None => Err(InlineOutcome::NoBody),
             };
         }
@@ -370,14 +406,40 @@ impl Context<'_, '_> {
         owner: CallableMaterialization,
         registry: &mut LocalValueRegistry,
         state: &mut CallerState,
-    ) -> (mir::Body, bool) {
+    ) -> (
+        mir::Body,
+        bool,
+        Vec<scoop_profile::Location>,
+        Vec<scoop_profile::InlinedCall>,
+    ) {
         let mut function = self.module.functions[id].clone();
         let mut debug_records = mir::DebugRecords::default();
         let mut changed = false;
+        let mut used = Vec::new();
+        let mut inlined = Vec::new();
+        let record_inline = |choice: &Choice, inlined: &mut Vec<_>| {
+            if self.feedback
+                && let Some(target) = self.module.profile_callee(choice.callee.callee())
+            {
+                let profiling = &self.module.meta.profiling;
+                let origin = self.module.functions[id]
+                    .body
+                    .profile_entry
+                    .as_ref()
+                    .zip(choice.call.profile.as_ref())
+                    .map(|(caller, site)| {
+                        (
+                            profiling.location(caller.site).body,
+                            site.resolve(profiling),
+                        )
+                    });
+                inlined.push(scoop_profile::InlinedCall { target, origin });
+            }
+        };
         loop {
             changed |=
                 !exception_edges::separate_entries(&mut function, &mut state.ancestry).is_empty();
-            let choices = self.choose(id, &function, &state.ancestry, &mut state.growth);
+            let choices = self.choose(id, &function, &state.ancestry, &mut state.growth, &mut used);
             if choices.is_empty() {
                 break;
             }
@@ -387,6 +449,7 @@ impl Context<'_, '_> {
             for selected in choices.into_iter().rev() {
                 let choice = selected.outer;
                 let callee = self.template(choice.callee);
+                record_inline(&choice, &mut inlined);
                 let expansion = clone::apply(
                     &mut function,
                     callee,
@@ -418,6 +481,7 @@ impl Context<'_, '_> {
                             unreachable!("selected callback invocation was cloned")
                         };
                         child.call = super::call(effect).clone();
+                        record_inline(&child, &mut inlined);
                         clone::apply(
                             &mut function,
                             self.template(child.callee),
@@ -434,10 +498,10 @@ impl Context<'_, '_> {
             }
         }
         if !self.ordinary && !changed {
-            return (function.body, false);
+            return (function.body, false, used, inlined);
         }
         let (body, simplified) = simplify::body(self.module, &function, self.types);
-        (body, changed || simplified)
+        (body, changed || simplified, used, inlined)
     }
 }
 

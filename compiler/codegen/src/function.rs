@@ -15,6 +15,10 @@ mod thread_address;
 /// needs, bundled to keep signatures small.
 struct FnEmitter<'a, 'ctx> {
     profile: ValidatedBackendProfile,
+    profile_counters: Option<(
+        scoop_profile::Record,
+        crate::profiling::LlvmProfileRecord<'ctx>,
+    )>,
     debug: Option<std::cell::RefCell<crate::debug::FunctionDebug<'a, 'ctx>>>,
     context: &'ctx Context,
     managed_address_space: ManagedAddressSpace,
@@ -227,6 +231,21 @@ pub(super) fn emit_function<'ctx>(
     let llvm_function = llvm
         .get_function(function.symbol())
         .expect("function declared in the first pass");
+    let profile_counters = module_ctx
+        .profiling
+        .then(|| crate::profiling::record(function))
+        .map(|record| {
+            let counters = u32::try_from(record.physical_count())
+                .map_err(|_| CodegenError::internal("too many physical profile counters".into()))?;
+            let llvm_record = crate::profiling::LlvmProfileRecord::new(
+                llvm,
+                llvm_function,
+                record.hash,
+                counters,
+            )?;
+            Ok::<_, CodegenError>((record, llvm_record))
+        })
+        .transpose()?;
     let mut debug = module_ctx
         .debug
         .and_then(|debug| debug.function(function, llvm_function));
@@ -306,6 +325,7 @@ pub(super) fn emit_function<'ctx>(
 
     let mut emitter = FnEmitter {
         profile: module_ctx.profile,
+        profile_counters,
         debug: debug.map(std::cell::RefCell::new),
         context,
         managed_address_space: module_ctx.managed_address_space,
@@ -371,6 +391,11 @@ pub(super) fn emit_function<'ctx>(
     emitter.allocate_locals()?;
     emitter.prepare_root_storage()?;
     emitter.initialize_debug_variables()?;
+    if let Some((record, llvm_record)) = &emitter.profile_counters
+        && record.has_dedicated_entry()
+    {
+        llvm_record.increment(builder, llvm_record.last_slot(), std::num::NonZeroU32::MIN)?;
+    }
     let mut initialization_successors = None;
     let mut young_successors = HashMap::new();
     for block_id in function.reverse_postorder() {
@@ -454,6 +479,7 @@ pub(super) fn emit_function<'ctx>(
                 }
             }
             Terminator::CondBr {
+                loop_unroll,
                 weights,
                 cond,
                 then_block,
@@ -477,21 +503,15 @@ pub(super) fn emit_function<'ctx>(
                         blocks[arena_index(*else_block)],
                     )
                     .map_err(|e| CodegenError::backend(format!("cbr @{}: {e}", block.name), e))?;
-                if let Some([hit, miss]) = weights {
-                    let i32_ty = context.i32_type();
-                    let metadata = context.metadata_node(&[
-                        context.metadata_string("branch_weights").into(),
-                        i32_ty.const_int(u64::from(*hit), false).into(),
-                        i32_ty.const_int(u64::from(*miss), false).into(),
-                    ]);
-                    branch
-                        .set_metadata(metadata, context.get_kind_id("prof"))
-                        .map_err(|e| {
-                            CodegenError::backend(format!("cbr weights @{}: {e}", block.name), e)
-                        })?;
+                if let Some(hint) = loop_unroll {
+                    crate::profiling::set_reference_unroll(branch, *hint);
+                }
+                if let Some(weights) = weights {
+                    set_branch_weights(context, branch, weights.iter().copied(), &block.name)?;
                 }
             }
             Terminator::Switch {
+                weights,
                 value,
                 cases,
                 otherwise,
@@ -513,15 +533,21 @@ pub(super) fn emit_function<'ctx>(
                 }
                 let value = emitter.value(*value)?.into_int_value();
                 let int_type = value.get_type();
-                let cases: Vec<_> = cases
+                let operands: Vec<_> = cases
                     .iter()
                     .map(|(bits, id)| (int_type.const_int(*bits, false), blocks[arena_index(*id)]))
                     .collect();
-                builder
-                    .build_switch(value, blocks[arena_index(*otherwise)], &cases)
+                let branch = builder
+                    .build_switch(value, blocks[arena_index(*otherwise)], &operands)
                     .map_err(|e| {
                         CodegenError::backend(format!("switch @{}: {e}", block.name), e)
                     })?;
+                if let Some(ordered) = weights
+                    .as_ref()
+                    .and_then(|w| w.ordered(cases.iter().map(|(bits, _)| *bits)))
+                {
+                    set_branch_weights(context, branch, ordered.into_iter().copied(), &block.name)?;
+                }
             }
             Terminator::Return { value } => {
                 let logical_result_ty = function.signature.result().logical_storage_type();
@@ -610,4 +636,20 @@ pub(super) fn emit_function<'ctx>(
     }
     builder.unset_current_debug_location();
     emitter.runtime_scans.finish()
+}
+
+fn set_branch_weights<'ctx>(
+    context: &'ctx Context,
+    instruction: inkwell::values::InstructionValue<'ctx>,
+    weights: impl Iterator<Item = u32>,
+    name: &str,
+) -> Result<(), CodegenError> {
+    let int = context.i32_type();
+    let mut items = vec![context.metadata_string("branch_weights").into()];
+    items.extend(weights.map(|weight| {
+        inkwell::values::BasicMetadataValueEnum::from(int.const_int(u64::from(weight), false))
+    }));
+    instruction
+        .set_metadata(context.metadata_node(&items), context.get_kind_id("prof"))
+        .map_err(|e| CodegenError::backend(format!("branch weights @{name}: {e}"), e))
 }

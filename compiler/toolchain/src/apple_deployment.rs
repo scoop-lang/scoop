@@ -3,13 +3,15 @@ use scoop_target_data::ApplePlatform;
 
 use crate::{ToolchainError, c_bridge::parse_darwin_version};
 
-#[derive(Clone, Debug, Default, clap::Args)]
+#[derive(Clone, Debug, Default, clap::Args, serde::Serialize, serde::Deserialize)]
 pub struct AppleDeploymentOptions {
     /// Minimum macOS version for this product (major.minor[.patch]).
     #[arg(long, value_name = "VERSION", value_parser = parse_version, conflicts_with = "ios_deployment_target")]
+    #[serde(with = "optional_version")]
     macos_deployment_target: Option<DarwinPackedVersionV1>,
     /// Minimum iOS version for this device or simulator product (major.minor[.patch]).
     #[arg(long, value_name = "VERSION", value_parser = parse_version)]
+    #[serde(with = "optional_version")]
     ios_deployment_target: Option<DarwinPackedVersionV1>,
 }
 
@@ -17,7 +19,36 @@ fn parse_version(value: &str) -> Result<DarwinPackedVersionV1, ToolchainError> {
     parse_darwin_version(value, "deployment target")
 }
 
+mod optional_version {
+    use super::*;
+    use serde::{Deserialize, Deserializer, Serializer};
+    pub(super) fn serialize<S: Serializer>(
+        version: &Option<DarwinPackedVersionV1>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        match version {
+            Some(value) => serializer.collect_str(value),
+            None => serializer.serialize_none(),
+        }
+    }
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Option<DarwinPackedVersionV1>, D::Error> {
+        Option::<String>::deserialize(deserializer)?
+            .map(|value| parse_version(&value).map_err(serde::de::Error::custom))
+            .transpose()
+    }
+}
+
 impl AppleDeploymentOptions {
+    pub fn explicit_argument(&self) -> Option<(&'static str, DarwinPackedVersionV1)> {
+        self.macos_deployment_target
+            .map(|value| ("--macos-deployment-target", value))
+            .or_else(|| {
+                self.ios_deployment_target
+                    .map(|value| ("--ios-deployment-target", value))
+            })
+    }
     pub fn for_platform(platform: ApplePlatform, version: DarwinPackedVersionV1) -> Self {
         let mut options = Self::default();
         match platform {

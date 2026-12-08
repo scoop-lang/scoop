@@ -183,6 +183,36 @@ fn conditional_branch_emits_profile_weights_in_successor_order() {
 }
 
 #[test]
+fn switch_weights_follow_the_final_case_order_even_for_a_shared_successor() {
+    let mut module = values_module();
+    let function = &mut module.functions[0];
+    let block = &mut function.blocks[function.entry];
+    let Terminator::CondBr {
+        then_block,
+        else_block,
+        ..
+    } = block.terminator
+    else {
+        panic!("expected conditional entry")
+    };
+    block.terminator = Terminator::Switch {
+        value: Value::IntegerConst(LirIntegerConstant::Unsigned64(2)),
+        weights: Some(Box::new(scoop_profile::SwitchEdges {
+            otherwise: 3,
+            cases: [(1, 90), (2, 7)].into(),
+        })),
+        cases: vec![(2, then_block), (1, then_block)],
+        otherwise: else_block,
+    };
+    let ir = ir_of(&module);
+    assert!(ir.contains("switch i64"));
+    assert!(
+        ir.contains(r#"!{!"branch_weights", i32 3, i32 7, i32 90}"#),
+        "{ir}"
+    );
+}
+
+#[test]
 fn conditional_branch_rejects_machine_scalar_constant() {
     let mut module = values_module();
     let function = &mut module.functions[0];

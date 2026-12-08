@@ -9,11 +9,13 @@ use crate::local_values::LocalValueRegistry;
 
 mod checks;
 mod copy;
+mod feedback;
 mod fusion;
 mod header;
 mod inlining;
 mod linear;
 mod operations;
+mod profile;
 mod recognize;
 mod region;
 mod trip_count;
@@ -34,7 +36,16 @@ struct Loop {
     index_snapshots: BTreeSet<mir::LocalId>,
 }
 
-pub(super) fn run(module: &mut mir::Module, registry: &mut LocalValueRegistry, chunk: u32) {
+pub(super) fn run(
+    module: &mut mir::Module,
+    registry: &mut LocalValueRegistry,
+    chunk: u32,
+    options: scoop_profile::ProfileOptimizations,
+    observer: Option<&super::observation::Observer<'_>>,
+) {
+    let train_counters = module.meta.profiling.instrumentation
+        == scoop_profile::Instrumentation::Generate
+        && options.counter_layout == scoop_profile::CounterLayout::Tree;
     let functions = module
         .functions
         .iter()
@@ -51,25 +62,48 @@ pub(super) fn run(module: &mut mir::Module, registry: &mut LocalValueRegistry, c
         fusion::run(module, id, owner, registry, chunk);
         let function = &module.functions[id];
         let headers = function.body.loop_header_polls.clone();
+        let trips = (options.loop_unroll
+            && !headers.is_empty()
+            && module.meta.profiling.feedback.is_some())
+        .then(|| feedback::Sources::new(&function.body, &module.meta.profiling));
         for target in headers {
             let function = &module.functions[id];
             let incoming = linear::predecessors(&function.body);
-            let Some(head) = header::analyze(module, function, target.header(), &incoming) else {
+            let Some(head) =
+                header::analyze(module, function, target.header(), &incoming, train_counters)
+            else {
                 continue;
             };
             let Some(original) = recognize::shape(function, target.header(), &head, &incoming)
             else {
                 continue;
             };
+            // A checked failure is now an ordinary side exit. Fold proven
+            // checks before accepting that region, so it can still vectorize.
+            let batch = train_counters
+                && original
+                    .header_chain
+                    .iter()
+                    .chain(&original.body.blocks)
+                    .any(|id| profile::has_marker(&function.body.blocks[*id]));
             if recognize::short(&head, &original, chunk)
-                && recognize::supported(module, function, &original, operations::Scope::Bounded)
+                && (recognize::supported(module, function, &original, operations::Scope::Bounded)
+                    || (batch && profile::eligible(function, &original)))
             {
                 move_short_poll(&mut module.functions[id].body, target, head.preheader);
                 continue;
             }
-            // A checked failure is now an ordinary side exit. Fold proven
-            // checks before accepting that region, so it can still vectorize.
-            let (mut counted, mut projected, guards) = if let Some(projection) =
+            let trip = trips.as_ref().and_then(|sources| {
+                sources.trip(function, &module.meta.profiling, &head, &original)
+            });
+            let (mut counted, mut projected, guards) = if batch {
+                if !profile::eligible(function, &original)
+                    || recognize::short(&head, &original, chunk)
+                {
+                    continue;
+                }
+                (original, None, Vec::new())
+            } else if let Some(projection) =
                 checks::project(module, function, target.header(), &head, &original, chunk)
             {
                 (projection.counted, Some(projection.body), projection.guards)
@@ -131,7 +165,29 @@ pub(super) fn run(module: &mut mir::Module, registry: &mut LocalValueRegistry, c
                 owner,
                 id,
             );
-            expand(&mut function.body, counted, counter, full, &guards, chunk);
+            if let Some(trip) = trip {
+                if let Some(preference) = trip.preference {
+                    module
+                        .meta
+                        .profiling
+                        .loop_latches
+                        .entry(id)
+                        .or_default()
+                        .insert(full.latch, preference);
+                }
+                if let Some(observer) = observer {
+                    observer.loop_trip(trip);
+                }
+            }
+            expand(
+                &mut function.body,
+                counted,
+                counter,
+                full,
+                &guards,
+                batch,
+                chunk,
+            );
         }
     }
 }
@@ -144,6 +200,7 @@ fn move_short_poll(
     preheader: mir::BlockId,
 ) {
     let entry = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         name: format!("poll.entry.{}", body.blocks.len()),
         statements: Vec::new(),
         terminator_origin: Default::default(),
@@ -165,6 +222,7 @@ fn expand(
     counter: mir::LocalId,
     full: region::Region,
     guards: &[checks::facts::Guard],
+    batch: bool,
     chunk: u32,
 ) {
     let counter_kind = counted.counter_kind();
@@ -196,6 +254,7 @@ fn expand(
         )
     };
     let clamp = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: format!("poll.clamp.{}", body.blocks.len()),
         statements: vec![mir::Statement {
@@ -239,10 +298,12 @@ fn expand(
             }
         };
         full_entry = body.blocks.alloc(mir::BasicBlock {
+            profile: None,
             terminator_origin: Default::default(),
             name: format!("poll.bounds.{}", body.blocks.len()),
             statements: Vec::new(),
             terminator: mir::Terminator::Branch {
+                profile: None,
                 weights: None,
                 cond: mir::Expr::integer_compare(
                     mir::IntegerComparisonOperation::new(kind, operator),
@@ -255,7 +316,8 @@ fn expand(
             unwind: None,
         });
     }
-    let chunk = body.blocks.alloc(mir::BasicBlock {
+    let chunk_entry = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: format!("poll.chunk.{}", body.blocks.len()),
         statements: vec![mir::Statement {
@@ -267,6 +329,7 @@ fn expand(
             span,
         }],
         terminator: mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: compare(
                 mir::IntegerComparisonOperator::GreaterThanOrEqual,
@@ -277,11 +340,25 @@ fn expand(
         },
         unwind: None,
     });
-    let mir::Terminator::Branch { then_block, .. } = &mut body.blocks[header].terminator else {
+    let mir::Terminator::Branch {
+        then_block,
+        profile,
+        ..
+    } = &mut body.blocks[header].terminator
+    else {
         unreachable!("recognized conditional header")
     };
-    *then_block = chunk;
-    for inner in std::iter::once(full).chain(guards.is_empty().then_some(inner)) {
+    *then_block = chunk_entry;
+    // Back edges now skip this condition until a whole chunk has finished.
+    *profile = None;
+    let full_exit = if batch {
+        profile::completion(body, header, &full, chunk)
+    } else {
+        header
+    };
+    // The profiled tail visits its original header (and its counters) each time.
+    let tail = (guards.is_empty() && !batch).then_some((inner, header));
+    for (inner, exit) in std::iter::once((full, full_exit)).chain(tail) {
         // The back edge skips the outer header. A saved pre-increment index
         // must name this iteration even after the induction variable changes.
         let snapshots = index_snapshots.iter().map(|&local| mir::Statement {
@@ -309,10 +386,11 @@ fn expand(
             span,
         });
         body.blocks[inner.latch].terminator = mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: compare(mir::IntegerComparisonOperator::NotEqual, constant(0)),
             then_block: inner.entry,
-            else_block: header,
+            else_block: exit,
         };
     }
     // Guarded kernels retain the original checked scalar path. Otherwise the

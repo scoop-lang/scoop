@@ -949,6 +949,9 @@ pub(super) fn string_metadata_for(target: scoop_lir::LirTargetProfile) -> LirMet
         itables: Vec::new(),
     });
     LirMeta {
+        receiver_map: None,
+        profile_bodies: Vec::new(),
+        machine_profile: None,
         debug_types: Default::default(),
         debug_globals: Default::default(),
         exact_types: Vec::new(),
@@ -1133,6 +1136,7 @@ pub(super) fn values_module() -> Module {
         ]
         .into(),
         terminator: Terminator::CondBr {
+            loop_unroll: None,
             weights: None,
             cond: Value::Temp(t3),
             then_block,

@@ -55,6 +55,16 @@ class ManifestTests(unittest.TestCase):
             ),
         )
 
+    def test_optional_profile_archive_is_selected_for_its_target(self):
+        target = "aarch64-apple-darwin"
+        self.assertNotIn(
+            "profiling", package_manifest.merge(self.paths.values())["targets"][target]
+        )
+        self.fragment("lib-profiling-" + target)
+        merged = package_manifest.merge(self.paths.values())
+        self.assertEqual(merged["targets"][target]["profiling"], "lib-profiling-" + target)
+        self.assertNotIn("profiling", merged["targets"]["x86_64-apple-darwin"])
+
     def test_macos_host_and_target_components_report_their_own_minimum_os(self):
         for target in ("aarch64-apple-darwin", "x86_64-apple-darwin"):
             host = package_manifest.host_entry(target, self.release)

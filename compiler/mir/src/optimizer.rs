@@ -38,6 +38,67 @@ impl OptimizerPolicy {
         rounds: 3,
     };
 
+    /// Apply a partial setting list to an already selected producer policy.
+    pub fn with_overrides(mut self, input: &str) -> Result<Self, String> {
+        let mut seen = BTreeSet::new();
+        for item in input.split(',') {
+            let (key, value) = item
+                .split_once('=')
+                .ok_or_else(|| format!("expected KEY=VALUE, got {item:?}"))?;
+            if !seen.insert(key) {
+                return Err(format!("duplicate optimizer setting {key:?}"));
+            }
+            match key {
+                "escape" => {
+                    self.escape = match value {
+                        "off" => Escape::Off,
+                        "local" => Escape::Local,
+                        "partial" => Escape::Partial,
+                        _ => return Err("escape expects off, local or partial".into()),
+                    }
+                }
+                "calls" => {
+                    self.calls = match value {
+                        "off" => Calls::Off,
+                        "direct" => Calls::Direct,
+                        "inline" => Calls::Inline,
+                        _ => return Err("calls expects off, direct or inline".into()),
+                    }
+                }
+                "cfg" => {
+                    self.thread_jumps = match value {
+                        "basic" => false,
+                        "threaded" => true,
+                        _ => return Err("cfg expects basic or threaded".into()),
+                    }
+                }
+                "poll" => {
+                    self.poll = value
+                        .parse()
+                        .ok()
+                        .filter(|n| matches!(n, 1 | 16 | 32 | 64))
+                        .ok_or("poll expects 1, 16, 32 or 64")?
+                }
+                "inline-growth" => {
+                    self.growth = value
+                        .parse()
+                        .ok()
+                        .filter(|&n| n <= 384)
+                        .ok_or("inline-growth expects 0..384")?
+                }
+                "rounds" => {
+                    self.rounds = value
+                        .parse()
+                        .ok()
+                        .filter(|&n| n > 0)
+                        .ok_or("rounds expects 1..255")?
+                }
+                _ => return Err(format!("unknown optimizer setting {key:?}")),
+            }
+        }
+        Ok(self)
+    }
+
     pub const fn poll_interval(self) -> u32 {
         self.poll as u32
     }
@@ -59,64 +120,7 @@ impl FromStr for OptimizerPolicy {
     type Err = String;
 
     fn from_str(input: &str) -> Result<Self, Self::Err> {
-        let mut policy = Self::RELEASE;
-        let mut seen = BTreeSet::new();
-        for item in input.split(',') {
-            let (key, value) = item
-                .split_once('=')
-                .ok_or_else(|| format!("expected KEY=VALUE, got {item:?}"))?;
-            if !seen.insert(key) {
-                return Err(format!("duplicate optimizer setting {key:?}"));
-            }
-            match key {
-                "escape" => {
-                    policy.escape = match value {
-                        "off" => Escape::Off,
-                        "local" => Escape::Local,
-                        "partial" => Escape::Partial,
-                        _ => return Err("escape expects off, local or partial".into()),
-                    }
-                }
-                "calls" => {
-                    policy.calls = match value {
-                        "off" => Calls::Off,
-                        "direct" => Calls::Direct,
-                        "inline" => Calls::Inline,
-                        _ => return Err("calls expects off, direct or inline".into()),
-                    }
-                }
-                "cfg" => {
-                    policy.thread_jumps = match value {
-                        "basic" => false,
-                        "threaded" => true,
-                        _ => return Err("cfg expects basic or threaded".into()),
-                    }
-                }
-                "poll" => {
-                    policy.poll = value
-                        .parse()
-                        .ok()
-                        .filter(|n| matches!(n, 1 | 16 | 32 | 64))
-                        .ok_or("poll expects 1, 16, 32 or 64")?
-                }
-                "inline-growth" => {
-                    policy.growth = value
-                        .parse()
-                        .ok()
-                        .filter(|&n| n <= 384)
-                        .ok_or("inline-growth expects 0..384")?
-                }
-                "rounds" => {
-                    policy.rounds = value
-                        .parse()
-                        .ok()
-                        .filter(|&n| n > 0)
-                        .ok_or("rounds expects 1..255")?
-                }
-                _ => return Err(format!("unknown optimizer setting {key:?}")),
-            }
-        }
-        Ok(policy)
+        Self::RELEASE.with_overrides(input)
     }
 }
 

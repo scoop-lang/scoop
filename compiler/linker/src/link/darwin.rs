@@ -3,12 +3,15 @@ use super::*;
 pub(super) fn link(
     profile: &ValidatedFinalLinkProfile,
     inputs: &ProgramInputs<'_>,
-    directory: &Path,
     archives: &[PathBuf],
     candidate: &Path,
     keep_symbols: bool,
     dead_strip: bool,
+    function_order: &[String],
 ) -> Result<(), LinkError> {
+    let directory = candidate
+        .parent()
+        .expect("candidate is inside the link directory");
     let namespace = inputs.namespace.darwin()?;
     let sdk = directory.join("sdk");
     std::fs::create_dir(&sdk).map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
@@ -38,6 +41,13 @@ pub(super) fn link(
 
     if dead_strip {
         darwin.linker_argument(&mut command, "-dead_strip");
+    }
+
+    if !function_order.is_empty() {
+        let order_file = directory.join("profile.order");
+        write_new(&order_file, function_order.join("\n").as_bytes())?;
+        darwin.linker_argument(&mut command, "-order_file");
+        darwin.linker_argument(&mut command, order_file);
     }
 
     for archive in archives {

@@ -14,6 +14,7 @@ fn diamond(variant: usize) -> (mir::Module, mir::FunctionId) {
     };
     let source = function.body.blocks[inner].clone();
     let latch = function.body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "joined.update".into(),
         statements: source.statements[1..].to_vec(),
@@ -21,6 +22,7 @@ fn diamond(variant: usize) -> (mir::Module, mir::FunctionId) {
         unwind: None,
     });
     let left = function.body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "left.snapshot".into(),
         statements: source.statements[..1].to_vec(),
@@ -44,6 +46,7 @@ fn diamond(variant: usize) -> (mir::Module, mir::FunctionId) {
     );
     function.body.blocks[inner].statements.clear();
     function.body.blocks[inner].terminator = mir::Terminator::Branch {
+        profile: None,
         weights: None,
         cond: condition.clone(),
         then_block: left,
@@ -65,6 +68,7 @@ fn diamond(variant: usize) -> (mir::Module, mir::FunctionId) {
         }
         3 => {
             function.body.blocks[right].terminator = mir::Terminator::Branch {
+                profile: None,
                 weights: None,
                 cond: condition,
                 then_block: right,

@@ -115,6 +115,7 @@ pub(super) fn splice(
     order: usize,
     callee: &[CallSite],
     expansion: &clone::Expansion,
+    copy: u32,
 ) {
     let original = calls[order].clone();
     for site in calls.iter_mut() {
@@ -126,6 +127,10 @@ pub(super) fn splice(
     // Deferred registrations at the same position precede the selected call.
     // Keep them in the prefix and preserve the source call order of the clones.
     let cloned = callee.iter().map(|site| CallSite {
+        profile: site.profile.clone().map(|mut marker| {
+            marker.inline_at(original.profile.as_ref(), copy);
+            marker
+        }),
         block: expansion.blocks[index(site.block)].expect("the complete template was cloned"),
         statement: site.statement,
         pending: remap_pending(&original.pending, &site.pending, expansion),

@@ -139,6 +139,7 @@ fn cleanup(
         })),
     );
     blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: name.to_string(),
         statements,

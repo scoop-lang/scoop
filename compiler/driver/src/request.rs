@@ -105,6 +105,11 @@ pub struct SingleConeBuildRequest {
     optimization: scoop_lir::OptimizationMode,
     optimizer: scoop_mir::optimizer::OptimizerPolicy,
     debug_info: scoop_lir::DebugInfoLevel,
+    export_ir: scoop_hir::IrTemplateExport,
+    instrumentation: scoop_profile::Instrumentation,
+    profile_optimizations: scoop_profile::ProfileOptimizations,
+    profile_use: Option<PathBuf>,
+    profile_use_required: bool,
     purpose: CompilationPurpose,
     native_sysroot: Option<PathBuf>,
     native_cache: Option<PathBuf>,
@@ -157,6 +162,11 @@ impl SingleConeBuildRequest {
             optimization: scoop_lir::OptimizationMode::Debug,
             optimizer: Default::default(),
             debug_info: scoop_lir::DebugInfoLevel::None,
+            export_ir: scoop_hir::IrTemplateExport::Default,
+            instrumentation: scoop_profile::Instrumentation::Off,
+            profile_optimizations: scoop_profile::ProfileOptimizations::NONE,
+            profile_use: None,
+            profile_use_required: false,
             purpose: CompilationPurpose::Production,
             native_sysroot: None,
             native_cache: None,
@@ -182,6 +192,30 @@ impl SingleConeBuildRequest {
 
     pub fn with_debug_info(mut self, level: scoop_lir::DebugInfoLevel) -> Self {
         self.debug_info = level;
+        self
+    }
+
+    pub fn with_instrumentation(mut self, mode: scoop_profile::Instrumentation) -> Self {
+        self.instrumentation = mode;
+        self
+    }
+
+    pub fn with_profile_optimizations(
+        mut self,
+        options: scoop_profile::ProfileOptimizations,
+    ) -> Self {
+        self.profile_optimizations = options;
+        self
+    }
+
+    pub fn with_profile_use(mut self, path: Option<PathBuf>, required: bool) -> Self {
+        self.profile_use = path;
+        self.profile_use_required = required;
+        self
+    }
+
+    pub fn with_export_ir(mut self, mode: scoop_hir::IrTemplateExport) -> Self {
+        self.export_ir = mode;
         self
     }
 

@@ -2,6 +2,7 @@
 """Prepare one target's native inputs, base libraries or GUI libraries."""
 
 import os
+import shutil
 import tomllib
 from pathlib import Path
 
@@ -11,9 +12,9 @@ import prepare_hmos
 import release_build
 from build_support import RELEASE_CONFIG, ROOT, build_lock
 from prepare_sysroot import cone_plan
-from target_catalog import HMOS_TARGET, LINUX_GNU_TARGETS, TARGETS
+from target_catalog import HMOS_TARGET, LINUX_GNU_TARGETS, PROFILING_TARGETS, TARGETS
 
-PARTS = ("vendor-base", "base", "vendor-gui", "gui")
+PARTS = ("vendor-base", "base", "vendor-gui", "gui", "profiling")
 
 
 def arguments(parser):
@@ -52,6 +53,8 @@ def build(args, target, part):
 
 
 def prepare(args, target, part, work, sysroot):
+    if part == "profiling" and target not in PROFILING_TARGETS:
+        raise ValueError(f"{target} has no profiling component")
     if part in ("gui", "vendor-gui") and not cone_groups(args, target)[1]:
         raise ValueError(f"{target} provides base libraries only")
     host = release_build.host_work(args)
@@ -173,12 +176,33 @@ def prepare(args, target, part, work, sysroot):
         raise FileNotFoundError(f"{target} gui requires the base libraries at {lib}")
     if facts["os"] in ("windows", "linux"):
         native += ["--unwind-prefix", lib / "unwind"]
+    if part == "profiling":
+        source = args.llvm_source
+        if source is None:
+            with build_lock(host / "build.lock"):
+                source, _ = package_llvm.prepare(host, None, args.llvm_archive, args.download_dir)
+        profile_dir = work / "profile-runtime"
+        archive = profile_dir / "profile.a"
+        profile_cc = args.unwind_cc if facts["os"] == "linux" else cc or llvm / "bin/clang"
+        flags = ["--cc", profile_cc]
+        if facts["env"] == "musl":
+            flags += ["--musl-include", args.musl_include]
+        release_build.script(
+            "build_profile_runtime.py",
+            [*common, "--source", source, "--build-dir", profile_dir, "--output", archive, *flags],
+            env,
+        )
+        options = ["--profiling", "--profile-runtime", archive]
+        notice = lib / "profiling/compiler-rt"
+        notice.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source / "compiler-rt/LICENSE.TXT", notice)
+    else:
+        options = ["--part", part]
     release_build.script(
         "prepare_sysroot.py",
         [
             *common,
-            "--part",
-            part,
+            *options,
             "--sysroot",
             sysroot,
             "--source-sysroot",
@@ -188,7 +212,7 @@ def prepare(args, target, part, work, sysroot):
             "--runtime-builder",
             host / ("scoop-runtime-builder" + suffix),
             "--work-dir",
-            work / "cones",
+            work / ("profiling" if part == "profiling" else "cones"),
             "--cache-dir",
             work / "cache",
             *native,

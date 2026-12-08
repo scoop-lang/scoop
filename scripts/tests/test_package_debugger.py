@@ -60,7 +60,7 @@ class DebuggerPackageTests(unittest.TestCase):
                     module / "native/__init__.py": "native",
                 }
                 command = '#!/bin/sh\nprintf "%s\\n" "$PYTHONHOME" "$PYTHONPATH" "$LLDB_DEBUGSERVER_PATH"\nprintf "<%s>\\n" "$@"\n'
-                for name in package_llvm.TOOLS:
+                for name in (*package_llvm.TOOLS, "llvm-profgen"):
                     files[llvm / "bin" / name] = command
                 for name in ("lldb", "lldb-dap", "lldb-argdumper", "lldb-server"):
                     files[debugger / "bin" / name] = command
@@ -73,6 +73,7 @@ class DebuggerPackageTests(unittest.TestCase):
                 root = work / "staged"
                 (root / "bin").mkdir(parents=True)
                 package_llvm.stage(root, llvm, "Linux")
+                self.assertTrue((root / "libexec/llvm/bin/llvm-profgen").is_file())
                 paths = {
                     "version": "3.14",
                     "stdlib": str(stdlib),

@@ -14,7 +14,9 @@ impl<'a> FunctionLowerer<'a> {
         let ty = &expr.ty;
         Ok(match &expr.kind {
             mir::ExprKind::StringConcat(parts) => self.lower_string_concat(parts)?,
-            mir::ExprKind::StringCopy(operation) => self.lower_string_copy(operation, ty)?,
+            mir::ExprKind::StringCopy(operation, site) => {
+                self.lower_string_copy(operation, ty, site.as_deref())?
+            }
             mir::ExprKind::StringByte(operation) => self.lower_string_byte(operation)?,
             mir::ExprKind::MaybeUninit { wrapper, operation } => {
                 self.lower_maybe_uninit(*wrapper, operation, ty)?
@@ -342,12 +344,20 @@ impl<'a> FunctionLowerer<'a> {
                         ],
                     )?,
                     mir::ReceiverClassOperation::Equals(class) => {
+                        let expected = match class {
+                            mir::GuardedClass::Class(class) => {
+                                self.td_ref(&mir::Type::Class(class))
+                            }
+                            mir::GuardedClass::Closure(class) => {
+                                lir::Value::TypeDescriptor(self.type_descriptors.for_closure(class))
+                            }
+                        };
                         let out = self.new_temp(lir::LirType::I1);
                         self.push(lir::Instruction::BinOp {
                             out,
                             op: lir::BinOp::Eq,
                             lhs: lir::Value::Temp(descriptor),
-                            rhs: self.td_ref(&mir::Type::Class(class)),
+                            rhs: expected,
                         });
                         lir::Value::Temp(out)
                     }

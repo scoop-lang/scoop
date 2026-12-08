@@ -14,7 +14,7 @@ import package_manifest
 import package_sources
 import package_windows
 import release_build
-from target_catalog import TARGETS, produced_targets
+from target_catalog import PROFILING_TARGETS, TARGETS, produced_targets
 
 
 def argument_parser(description=__doc__, *, include_version=True):
@@ -82,6 +82,12 @@ def build_package(parser, args):
                         build_target.build(target_args, target, "vendor-gui")
                         build_target.build(target_args, target, "gui")
                     submit("lib-gui", target)
+                if target in PROFILING_TARGETS:
+                    if args.prepared_sysroot is None:
+                        build_target.build(target_args, target, "profiling")
+                    elif not (args.prepared_sysroot / "lib" / target / "profiling").is_dir():
+                        continue
+                    submit("lib-profiling", target)
         fragments = [task.result() for task in tasks]
 
     label = "shared" if args.scope == "shared" else args.host

@@ -387,6 +387,7 @@ pub fn dump(module: &Module) -> String {
                     out.push_str(&format!("    br @{}\n", block_name(function, *target)))
                 }
                 Terminator::CondBr {
+                    loop_unroll,
                     weights,
                     cond,
                     then_block,
@@ -401,18 +402,30 @@ pub fn dump(module: &Module) -> String {
                     if let Some([yes, no]) = weights {
                         out.push_str(&format!(" weights=[{yes},{no}]"));
                     }
+                    if let Some(hint) = loop_unroll {
+                        out.push_str(&format!(" reference-unroll-hint {}", hint.factor()));
+                    }
                     out.push('\n');
                 }
                 Terminator::Switch {
                     value,
                     cases,
                     otherwise,
+                    weights,
+                    ..
                 } => {
                     out.push_str(&format!("    switch {}", value_name(*value)));
                     for (bits, target) in cases {
                         out.push_str(&format!(" {bits}:@{}", block_name(function, *target)));
                     }
-                    out.push_str(&format!(" else @{}\n", block_name(function, *otherwise)));
+                    out.push_str(&format!(" else @{}", block_name(function, *otherwise)));
+                    if let Some(ordered) = weights
+                        .as_ref()
+                        .and_then(|w| w.ordered(cases.iter().map(|(bits, _)| *bits)))
+                    {
+                        out.push_str(&format!(" weights={ordered:?}"));
+                    }
+                    out.push('\n');
                 }
                 Terminator::Return { value } => match value {
                     Some(value) => out.push_str(&format!("    ret {}\n", value_name(*value))),

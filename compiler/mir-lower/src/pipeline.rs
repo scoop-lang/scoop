@@ -311,6 +311,14 @@ impl Lowerer {
 
         self.project_closure_snapshots(&mut imported_bodies);
 
+        let profiling = self.profiling.map(|mode| {
+            crate::profiling::Planning::prepare(
+                mode,
+                &mut self.functions,
+                &mut self.coroutines.pre_coroutine_call_sites,
+                &mut imported_bodies,
+            )
+        });
         if self.inline_suspend {
             optimization::inline_suspend_calls(&mut self);
         }
@@ -414,6 +422,9 @@ impl Lowerer {
         };
         output.meta.generated_callables = generated_callables(&output);
         output.meta.callable_signatures = callable_signatures(&output);
+        if let Some(profiling) = profiling {
+            output.meta.profiling = profiling.finish(&mut output, &mut imported_bodies);
+        }
         (output, imported_bodies)
     }
 

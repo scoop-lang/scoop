@@ -58,6 +58,7 @@ fn views_do_not_cross_ordinary_loop_or_exception_entries() {
         let second = body.blocks[entry].statements.pop().unwrap();
         assert!(matches!(second.kind, mir::StatementKind::Call(_)));
         let next = body.blocks.alloc(mir::BasicBlock {
+            profile: None,
             terminator_origin: Default::default(),
             name: edge.to_owned(),
             statements: vec![second],

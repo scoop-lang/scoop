@@ -16,6 +16,7 @@ fn protected() -> (mir::Module, mir::FunctionId) {
         span: crate::source_span(SPAN),
     };
     let caught = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "caught".into(),
         statements: vec![
@@ -30,6 +31,7 @@ fn protected() -> (mir::Module, mir::FunctionId) {
         unwind: None,
     });
     let pad = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "landing".into(),
         statements: vec![statement(mir::StatementKind::Eh(

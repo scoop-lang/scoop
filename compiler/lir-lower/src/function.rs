@@ -112,6 +112,7 @@ pub(super) fn lower_function<'a>(
     producer: scoop_identity::ConeIdentity,
     module: &'a mir::Module,
     debug_declarations: &'a debug::Declarations,
+    loop_latches: Option<&std::collections::BTreeMap<mir::BlockId, scoop_profile::LoopUnroll>>,
     callable_body: lir::CallableBodyIdentity,
     function: &'a mir::Function,
     signature: &'a lir::ScoopAbiSignature,
@@ -390,6 +391,7 @@ pub(super) fn lower_function<'a>(
             lowerer.current_origin = block.terminator_origin.clone();
             lowerer.lower_terminator(
                 &block.terminator,
+                loop_latches.and_then(|hints| hints.get(&mir_id)).copied(),
                 interface_check.and_then(|check| match check.location {
                     interface_checks::Location::Terminator => Some(check.entry),
                     interface_checks::Location::Statement(_) => None,

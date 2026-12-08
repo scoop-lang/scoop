@@ -26,10 +26,22 @@ pub(super) fn optimize(
         };
         card_regions::prepare(&mut region, machine, tuning)?;
         let scalar = operations::prepare(&region);
-        if !scalar && !reference_reads::selected(&region) {
-            continue;
-        }
+        let mut factor = reference_reads::FACTOR;
         if !scalar {
+            if !reference_reads::selected(&region) {
+                continue;
+            }
+            let branch = region
+                .latch
+                .get_terminator()
+                .expect("recognized conditional latch");
+            if let Some(preference) = crate::profiling::reference_unroll(branch)
+                && region.iterations.is_multiple_of(preference)
+            {
+                factor = preference;
+            }
+        }
+        if !scalar && factor > 1 {
             // One branch can be the latch of both inner and outer loops.
             // Give the outer backedge its own terminator before adding a
             // count hint, so LoopSimplify cannot copy it to the outer loop.
@@ -54,15 +66,12 @@ pub(super) fn optimize(
             context.metadata_string("llvm.loop.interleave.count").into(),
             context.i32_type().const_int(count, false).into(),
         ]);
-        let unroll_hint = if scalar {
+        let unroll_hint = if scalar || factor == 1 {
             context.metadata_node(&[context.metadata_string("llvm.loop.unroll.disable").into()])
         } else {
             context.metadata_node(&[
                 context.metadata_string("llvm.loop.unroll.count").into(),
-                context
-                    .i32_type()
-                    .const_int(reference_reads::FACTOR, false)
-                    .into(),
+                context.i32_type().const_int(factor, false).into(),
             ])
         };
         let node = context.metadata_node(&[
@@ -89,7 +98,7 @@ pub(super) fn optimize(
                 CodegenError::backend(format!("bounded loop metadata: {error:?}"), error)
             })?;
         vectorize |= scalar;
-        unroll |= !scalar;
+        unroll |= !scalar && factor > 1;
     }
     if vectorize {
         let _remarks = remarks::Quiet::new(context);

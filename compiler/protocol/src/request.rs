@@ -15,7 +15,7 @@ pub use output::ScoopcOutputRequestV1;
 use target::DecodedTargetSelectionRequestV1;
 pub use target::TargetSelectionRequestV1;
 
-use crate::{DebugInfoLevel, OptimizationMode};
+use crate::{DebugInfoLevel, IrTemplateExport, OptimizationMode};
 mod documentation;
 use documentation::validate_documentation;
 
@@ -125,6 +125,10 @@ pub struct ScoopcBuildRequestV1 {
     optimization: OptimizationMode,
     optimizer: scoop_mir::optimizer::OptimizerPolicy,
     debug_info: DebugInfoLevel,
+    export_ir: IrTemplateExport,
+    instrumentation: scoop_profile::Instrumentation,
+    profile_optimizations: scoop_profile::ProfileOptimizations,
+    profile_use: Option<HostPathCarrier>,
     purpose: crate::CompilationPurpose,
     native_build: Option<NativeBuildPathsV1>,
     generators: Vec<crate::GeneratorRegistrationV1>,
@@ -162,6 +166,10 @@ impl ScoopcBuildRequestV1 {
             optimization: OptimizationMode::Debug,
             optimizer: Default::default(),
             debug_info: DebugInfoLevel::None,
+            export_ir: IrTemplateExport::Default,
+            instrumentation: scoop_profile::Instrumentation::Off,
+            profile_optimizations: scoop_profile::ProfileOptimizations::NONE,
+            profile_use: None,
             purpose: crate::CompilationPurpose::Production,
             native_build: None,
             generators: Vec::new(),
@@ -189,6 +197,45 @@ impl ScoopcBuildRequestV1 {
 
     pub const fn debug_info(&self) -> DebugInfoLevel {
         self.debug_info
+    }
+
+    pub fn with_instrumentation(mut self, mode: scoop_profile::Instrumentation) -> Self {
+        self.instrumentation = mode;
+        self
+    }
+
+    pub fn with_profile_optimizations(
+        mut self,
+        options: scoop_profile::ProfileOptimizations,
+    ) -> Self {
+        self.profile_optimizations = options;
+        self
+    }
+
+    pub fn profile_optimizations(&self) -> scoop_profile::ProfileOptimizations {
+        self.profile_optimizations
+    }
+
+    pub fn with_profile_use(mut self, path: Option<HostPathCarrier>) -> Self {
+        self.profile_use = path;
+        self
+    }
+
+    pub fn profile_use(&self) -> Option<&HostPathCarrier> {
+        self.profile_use.as_ref()
+    }
+
+    pub fn with_export_ir(mut self, mode: IrTemplateExport) -> Self {
+        self.export_ir = mode;
+        self
+    }
+
+    pub const fn instrumentation(&self) -> scoop_profile::Instrumentation {
+        self.instrumentation
+    }
+
+    pub const fn export_ir(&self) -> IrTemplateExport {
+        self.export_ir
     }
 
     pub fn with_purpose(
@@ -278,7 +325,7 @@ impl ScoopcBuildRequestV1 {
 
 impl WireEncode for ScoopcBuildRequestV1 {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        encoder.map(14)?;
+        encoder.map(17)?;
         encoder.field(1)?;
         self.current.encode(encoder)?;
         encoder.field(2)?;
@@ -309,8 +356,40 @@ impl WireEncode for ScoopcBuildRequestV1 {
         encoder.field(13)?;
         self.debug_info.encode(encoder)?;
         encoder.field(14)?;
+        self.export_ir.encode(encoder)?;
+        encoder.field(15)?;
+        self.instrumentation.encode(encoder)?;
+        encoder.field(16)?;
+        encode_profile_use(
+            self.profile_use.as_ref(),
+            self.profile_optimizations,
+            encoder,
+        )?;
+        encoder.field(17)?;
         self.optimizer.encode(encoder)
     }
+}
+
+fn encode_profile_use<P: WireEncode>(
+    path: Option<&P>,
+    options: scoop_profile::ProfileOptimizations,
+    encoder: &mut Encoder,
+) -> Result<(), scoop_wire::cbor::EncodeError> {
+    let bits = options.bits();
+    if bits == 0 {
+        encoder.array(u64::from(path.is_some()))?;
+        if let Some(path) = path {
+            path.encode(encoder)?;
+        }
+    } else {
+        encoder.array(2)?;
+        encoder.array(u64::from(path.is_some()))?;
+        if let Some(path) = path {
+            path.encode(encoder)?;
+        }
+        encoder.unsigned(bits)?;
+    }
+    Ok(())
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

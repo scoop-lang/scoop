@@ -34,6 +34,7 @@ pub(super) fn separate_entries_in(
             continue;
         }
         let body = mir::BasicBlock {
+            profile: None,
             name: format!("{}.body", block.name),
             statements: block.statements.split_off(1),
             terminator: std::mem::replace(&mut block.terminator, mir::Terminator::Unreachable),

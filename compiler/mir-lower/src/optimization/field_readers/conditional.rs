@@ -181,11 +181,13 @@ impl Plan {
                 },
                 End::Share(at) | End::Materialize(at) => {
                     let continuation = if at == 0 {
+                        body.blocks[clone].profile = None;
                         *id
                     } else {
                         let source = &mut body.blocks[*id];
                         let mut statements = std::mem::take(&mut source.statements);
                         let mut suffix = source.clone();
+                        suffix.profile = None;
                         suffix.name = format!("{}.shared", suffix.name);
                         suffix.statements = statements.split_off(at);
                         source.statements = statements;

@@ -98,6 +98,9 @@ pub(super) fn prepare_callable_strong_llvm_module<'ctx, D, C, I>(
             ))
         },
     )?;
+    if !module.meta.profile_bodies.is_empty() {
+        crate::profiling::lower_counters(&llvm, machine);
+    }
     statepoint::optimize(&llvm, machine, expected, profile)?;
     let has_unwind = prune_unused_personalities(&llvm);
     let safepoints = statepoint::lower(&llvm, machine, profile)?;
@@ -116,6 +119,9 @@ pub(super) fn prepare_callable_strong_llvm_module<'ctx, D, C, I>(
     }
     if profile.lir_target_profile().native_object_format() == scoop_lir::NativeObjectFormat::Elf64 {
         symbol_plans.prepare_callable(&llvm, machine)?;
+        if !module.meta.profile_bodies.is_empty() {
+            crate::profiling::associate_elf_callable_record(&llvm, function.symbol())?;
+        }
     }
     Ok(PreparedCallableModule {
         llvm,
@@ -147,6 +153,9 @@ fn optimize_and_lower_module(
     profile: ValidatedBackendProfile,
     expected_safepoints: &statepoint::ExpectedSafepoints,
 ) -> Result<(), CodegenError> {
+    if llvm.get_function("llvm.instrprof.increment").is_some() {
+        crate::profiling::lower_counters(llvm, machine);
+    }
     statepoint::optimize(llvm, machine, expected_safepoints, profile)?;
     statepoint::lower(llvm, machine, profile).map(|_| ())
 }

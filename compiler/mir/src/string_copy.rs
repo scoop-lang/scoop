@@ -198,3 +198,17 @@ impl<E> StringCopyOperation<E> {
         }
     }
 }
+
+impl StringCopyOperation<crate::Expr> {
+    pub fn dynamic_write(&self) -> bool {
+        match self {
+            Self::StringIntoBytes { .. } => true,
+            Self::BytePrefixIntoBytes { length, .. }
+            | Self::ByteRangeIntoBytes { length, .. }
+            | Self::RawIntoBytes { length, .. } => {
+                !matches!(length.kind, crate::ExprKind::IntegerLiteral(_))
+            }
+            _ => false,
+        }
+    }
+}

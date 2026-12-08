@@ -40,6 +40,7 @@ impl CanonicalLirFoundation {
                     &cstrings,
                     runtime_scans.atoms(),
                     module.meta.target_profile,
+                    !module.meta.profile_bodies.is_empty(),
                 ),
             )?;
             for identity in cstrings {
@@ -314,6 +315,7 @@ pub(super) fn callable_body_associated_atoms(
     cstrings: &[&crate::CallableCStringIdentity],
     runtime_scans: &[crate::StrongCallableRuntimeScanAtomV1],
     target: crate::LirTargetProfile,
+    profiling: bool,
 ) -> Vec<(DefinitionAtomRole, DefinitionAtomSubkey)> {
     let body = function.callable_body.id();
     let subkey = || DefinitionAtomSubkey::CallableBody(body);
@@ -326,6 +328,38 @@ pub(super) fn callable_body_associated_atoms(
             DefinitionAtomRole::AddressTakenConstant,
             crate::CallableConstantKind::ReadOnly.subkey(),
         ));
+    }
+    if profiling {
+        associated.extend(
+            [
+                DefinitionAtomRole::ProfileCounters,
+                DefinitionAtomRole::ProfileData,
+                DefinitionAtomRole::ProfileNames,
+            ]
+            .map(|role| (role, subkey())),
+        );
+        if function
+            .blocks
+            .values()
+            .flat_map(|block| &block.instructions)
+            .any(|instruction| {
+                matches!(
+                    instruction,
+                    crate::Instruction::ByteCopy {
+                        profile: crate::CopySizeProfile::Record(_),
+                        ..
+                    }
+                )
+            })
+        {
+            associated.extend(
+                [
+                    DefinitionAtomRole::ProfileValues,
+                    DefinitionAtomRole::ProfileValueNodes,
+                ]
+                .map(|role| (role, subkey())),
+            );
+        }
     }
     let context_keys = crate::function_context_keys(function);
     if !context_keys.is_empty() {

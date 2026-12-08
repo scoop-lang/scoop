@@ -20,6 +20,7 @@ fn looping(parameter: bool) -> (mir::Module, mir::FunctionId, mir::BlockId, mir:
         panic!("guarded fixture")
     };
     let query = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "query".into(),
         statements: Vec::new(),
@@ -198,6 +199,7 @@ fn exceptional_retries_reuse_parameters_but_not_repeated_initializers() {
         let body = &mut module.functions[scope].body;
         let state = body.exception_states.alloc(mir::ExceptionState);
         let retry = body.blocks.alloc(mir::BasicBlock {
+            profile: None,
             terminator_origin: Default::default(),
             name: "retry".into(),
             statements: vec![

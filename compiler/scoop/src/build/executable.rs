@@ -13,6 +13,7 @@ mod tests;
 
 pub(super) struct Request<'a> {
     pub graph: &'a crate::BuildGraphOutcome,
+    pub function_order: &'a [String],
     pub runtime: &'a RuntimeInput,
     pub target: &'a GraphTarget,
     pub cache: &'a Path,
@@ -83,6 +84,7 @@ pub(super) fn get(request: Request<'_>) -> BuildResult<Executable> {
         request.vendor_root,
         request.enable_gc_stress,
         request.enable_startup_stats,
+        request.profile == crate::BuildProfile::Profiling,
     )?;
     let directory = tempfile::Builder::new()
         .prefix("program-")
@@ -98,6 +100,7 @@ pub(super) fn get(request: Request<'_>) -> BuildResult<Executable> {
         &profile,
         scoop_linker::ProgramLinkOptions {
             native_outputs: request.native_outputs,
+            function_order: request.function_order,
             keep_symbols: request.keep_symbols(),
             emit_debug_file: request.emit_debug_file(),
             enable_stack_trace: request.enable_stack_trace(),

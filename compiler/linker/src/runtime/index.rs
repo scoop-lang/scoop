@@ -36,7 +36,7 @@ impl RuntimeObjectSet {
         })?;
         let index: Index = decode_canonical(&bytes)
             .map_err(|cause| error(scoop_source::DiagnosticCode::E2307, cause))?;
-        if index.schema != 8
+        if index.schema != 9
             || index.target
                 != encode(&target.wire_id())
                     .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2401, cause))?
@@ -61,6 +61,12 @@ impl RuntimeObjectSet {
             )
         })?;
         let archive = directory.join(archive_path(&index.archive)?);
+        let profile_runtime = index
+            .configuration
+            .enable_profiling
+            .then(|| directory.join("profile.a"));
+        let mut input_paths = vec![path, archive];
+        input_paths.extend(profile_runtime);
         Ok(Self {
             target,
             toolchain: index.toolchain,
@@ -69,13 +75,13 @@ impl RuntimeObjectSet {
             objects: index.objects,
             merged: index.merged,
             fingerprint: RuntimeArtifactFingerprint(index.fingerprint),
-            input_paths: [path, archive],
+            input_paths,
         })
     }
 
     pub(super) fn write_index(&self) -> Result<(), LinkError> {
         let index = Index {
-            schema: 8,
+            schema: 9,
             target: encode(&self.target.wire_id())
                 .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2401, cause))?,
             toolchain: self.toolchain.clone(),

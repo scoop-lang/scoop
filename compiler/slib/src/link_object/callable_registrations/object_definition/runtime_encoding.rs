@@ -290,5 +290,10 @@ fn definition_atom_role_tag(role: DefinitionAtomRole) -> u32 {
         DefinitionAtomRole::ContextKeyTable => 9,
         DefinitionAtomRole::WindowsUnwindTable => 10,
         DefinitionAtomRole::WindowsUnwindInfo => 11,
+        DefinitionAtomRole::ProfileCounters => 12,
+        DefinitionAtomRole::ProfileData => 13,
+        DefinitionAtomRole::ProfileNames => 14,
+        DefinitionAtomRole::ProfileValues => 15,
+        DefinitionAtomRole::ProfileValueNodes => 16,
     }
 }

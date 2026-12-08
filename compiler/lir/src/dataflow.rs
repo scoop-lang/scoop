@@ -248,6 +248,7 @@ pub fn visit_instruction_uses(
         | Instruction::ManagedPoll { .. }
         | Instruction::LandingPad { .. }
         | Instruction::CleanupPad { .. }
+        | Instruction::ProfileCounter(_)
         | Instruction::EndCatch => {}
     }
 }
@@ -363,6 +364,7 @@ pub fn visit_instruction_defs(instruction: &Instruction, mut visit: impl FnMut(V
         | Instruction::EndCatch
         | Instruction::Throw { .. }
         | Instruction::ByteCopy { .. }
+        | Instruction::ProfileCounter(_)
         | Instruction::StringByteStore { .. } => None,
     };
     out.into_iter().map(ValueSlot::Temp).for_each(visit)

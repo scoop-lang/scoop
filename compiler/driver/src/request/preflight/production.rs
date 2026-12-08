@@ -8,6 +8,7 @@ mod layout;
 mod layout_references;
 mod layout_selection;
 pub(super) mod native;
+mod profiling;
 mod protocols;
 pub use errors::{CurrentConeProductionError, CurrentConeProductionFailure};
 pub use layout::LayoutProductionError;
@@ -203,6 +204,8 @@ impl ParsedSingleConeBuildRequest<'_> {
         drop(world);
         drop(self.sources);
         let loaded = self.request.request;
+        let mut profile_map = None;
+        let mut profile_use = None;
         let artifact = (|| {
             let ControlFlow::Continue(artifact) = protocols::lower_machine(
                 hir,
@@ -216,7 +219,24 @@ impl ParsedSingleConeBuildRequest<'_> {
             else {
                 return Ok(ControlFlow::Break(()));
             };
+            profile_use = artifact.profile_use;
+            compiler_inputs.extend(artifact.compiler_inputs);
+            profile_map = artifact
+                .profile_map
+                .map(|map| {
+                    profiling::publish_map(
+                        &map,
+                        loaded
+                            .output
+                            .artifact()
+                            .expect("machine artifact output")
+                            .as_path(),
+                    )
+                })
+                .transpose()
+                .map_err(CurrentConeProductionFailure::Profiling)?;
             artifact
+                .artifact
                 .publish(
                     loaded
                         .output
@@ -251,6 +271,8 @@ impl ParsedSingleConeBuildRequest<'_> {
                     compiler_inputs,
                 );
                 success.documentation = documentation;
+                success.profile_map = profile_map;
+                success.profile_use = profile_use;
                 Ok(SingleConeCompilation::Published(Box::new(success)))
             }
             Err(cause) => Err(CurrentConeProductionError::after_hir(cause, warnings)),
@@ -324,6 +346,7 @@ impl ParsedSingleConeBuildRequest<'_> {
                 world,
                 source_names,
                 test_dependencies,
+                self.request.export_ir(),
                 self.request.generators(),
                 inputs,
             );
@@ -335,6 +358,7 @@ impl ParsedSingleConeBuildRequest<'_> {
             world,
             source_names,
             self.request.output().documentation().is_some(),
+            self.request.export_ir(),
             self.request.generators(),
             inputs,
         )

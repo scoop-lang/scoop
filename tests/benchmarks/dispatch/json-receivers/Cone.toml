@@ -8,3 +8,4 @@ kind = "executable"
 
 [dependencies]
 "scoop:scoop.json" = "0.1.0"
+"scoop:scoop.std" = "0.1.0"

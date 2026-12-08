@@ -123,6 +123,7 @@ fn barrier_module() -> Module {
         }]
         .into(),
         terminator: Terminator::CondBr {
+            loop_unroll: None,
             weights: None,
             cond: Value::BoolConst(true),
             then_block: body,

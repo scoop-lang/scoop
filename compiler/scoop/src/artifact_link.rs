@@ -89,6 +89,7 @@ pub fn link_artifacts(request: LinkRequest) -> BuildResult<LinkOutcome> {
         &runtime,
         &profile,
         scoop_linker::ProgramLinkOptions {
+            function_order: &[],
             native_outputs: &[],
             keep_symbols: request.final_link.keep_symbols,
             emit_debug_file: request.final_link.emit_debug_file,

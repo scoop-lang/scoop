@@ -30,6 +30,7 @@ fn a_merge_reuses_only_a_guard_shared_by_every_reachable_predecessor() {
         let body = &mut module.functions[scope].body;
         let calls = std::mem::take(&mut body.blocks[success].statements);
         let merge = body.blocks.alloc(mir::BasicBlock {
+            profile: None,
             terminator_origin: Default::default(),
             name: "merge".into(),
             statements: calls,
@@ -39,6 +40,7 @@ fn a_merge_reuses_only_a_guard_shared_by_every_reachable_predecessor() {
         body.blocks[success].terminator = mir::Terminator::Goto(merge);
         if checked_paths {
             let other = body.blocks.alloc(mir::BasicBlock {
+                profile: None,
                 terminator_origin: Default::default(),
                 name: "other_checked".into(),
                 statements: vec![],
@@ -46,6 +48,7 @@ fn a_merge_reuses_only_a_guard_shared_by_every_reachable_predecessor() {
                 unwind: None,
             });
             body.blocks[success].terminator = mir::Terminator::Branch {
+                profile: None,
                 weights: None,
                 cond: mir::Expr::bool(true),
                 then_block: merge,
@@ -74,6 +77,7 @@ fn invoke_normal_continuations_keep_guarded_metadata() {
     let body = &mut module.functions[scope].body;
     let state = body.exception_states.alloc(mir::ExceptionState);
     let cleanup = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "cleanup".into(),
         statements: vec![stmt(mir::StatementKind::Eh(mir::EhStatement::LandingPad {

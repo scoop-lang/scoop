@@ -29,9 +29,16 @@ pub(super) fn rewrite_site(
     let removed = usize::from(matches!(kind, SuspendKind::Call(_)));
     let suffix = block.statements.split_off(site.statement + removed);
     block.statements.truncate(site.statement);
+    if matches!(kind, SuspendKind::Yield)
+        && lowerer.profiling == Some(crate::profiling::PlanMode::Generate)
+        && let Some(origin) = &site.profile
+    {
+        block.statements.push(origin.clone().statement());
+    }
     let terminator = std::mem::replace(&mut block.terminator, mir::Terminator::Unreachable);
     let unwind = block.unwind;
     let post = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: format!("coroutine.post.{}", site.state),
         statements: suffix,
@@ -88,6 +95,7 @@ pub(super) fn failure_resume_block(
         }
     }
     body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: format!("coroutine.failure.{}", site.state),
         statements,

@@ -65,6 +65,8 @@ pub enum Instruction {
         out: TempId,
         value: Value,
     },
+    /// Native atomic counter update; no managed allocation or safepoint.
+    ProfileCounter(scoop_profile::Observation),
     /// Read the active task context from the current thread's native root slot.
     TaskContextLoad {
         out: TempId,
@@ -485,6 +487,7 @@ pub enum Instruction {
     },
     /// Write an established byte range without allocation or a safepoint.
     ByteCopy {
+        profile: crate::CopySizeProfile,
         source: crate::ByteCopySource,
         target: Value,
         start: Value,
@@ -722,6 +725,8 @@ pub enum Terminator {
     Br(BlockId),
     CondBr {
         cond: Value,
+        /// Applied only after the backend proves this is a bounded reference-read latch.
+        loop_unroll: Option<scoop_profile::LoopUnroll>,
         /// Observed weights in true-edge, false-edge order.
         weights: Option<[u32; 2]>,
         then_block: BlockId,
@@ -729,6 +734,7 @@ pub enum Terminator {
     },
     Switch {
         value: Value,
+        weights: Option<Box<scoop_profile::SwitchEdges<u32>>>,
         cases: Vec<(u64, BlockId)>,
         otherwise: BlockId,
     },

@@ -36,6 +36,7 @@ fn copied_runtime_read_defines_the_copied_temporary() {
     read.kind = mir::StatementKind::Call(mir::CallEffect::Value {
         destination: local,
         call: mir::Call {
+            profile: None,
             target: mir::CallTarget::Direct(mir::Callee::Runtime(mir::RuntimeFn::StringByteLength)),
             args: vec![mir::Expr::new(
                 mir::Type::String,

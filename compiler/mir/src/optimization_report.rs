@@ -9,6 +9,39 @@ pub struct OptimizationReport {
     pub rounds: usize,
     pub converged: bool,
     pub events: Vec<OptimizationEvent>,
+    pub branches: Vec<BranchFeedback>,
+    pub switches: Vec<SwitchFeedback>,
+    pub loop_trips: Vec<LoopTripFeedback>,
+}
+
+#[derive(Debug)]
+pub struct LoopTripFeedback {
+    pub function: String,
+    pub header: BlockId,
+    pub entries: u64,
+    pub backedges: u64,
+    pub heat: scoop_profile::HeatClass,
+    pub preference: Option<scoop_profile::LoopUnroll>,
+}
+
+#[derive(Debug)]
+pub struct SwitchFeedback {
+    pub function: String,
+    pub block: BlockId,
+    /// Default first, followed by the switch's current case order.
+    pub edges: Vec<(Option<u64>, scoop_profile::Counter, scoop_profile::Count)>,
+    pub weights: Option<Vec<u32>>,
+    pub ambiguous: bool,
+}
+
+#[derive(Debug)]
+pub struct BranchFeedback {
+    pub function: String,
+    pub block: BlockId,
+    pub edges: [scoop_profile::Counter; 2],
+    pub counts: [scoop_profile::Count; 2],
+    pub weights: Option<[u32; 2]>,
+    pub ambiguous: bool,
 }
 
 #[derive(Debug)]
@@ -26,6 +59,7 @@ pub struct OptimizationSite {
     pub statement: usize,
     pub span: SourceSpan,
     pub inline_path: Vec<Callee>,
+    pub profile_inlined_at: Vec<scoop_profile::InlineOrigin>,
 }
 
 #[derive(Debug)]
@@ -34,6 +68,13 @@ pub enum OptimizationDecision {
         target: CallTarget<()>,
         outcome: InlineOutcome,
         estimate: Option<Box<InlineEstimate>>,
+        heat: InlineHeat,
+    },
+    StringFusion {
+        heat: InlineHeat,
+        fused: bool,
+        parts: usize,
+        concatenations: usize,
     },
     Allocation {
         kind: AllocationKind,
@@ -96,8 +137,18 @@ pub struct InlineHeat {
     pub source: InlineHeatSource,
     pub loop_depth: usize,
     pub loop_header: Option<BlockId>,
-    pub numerator: usize,
-    pub denominator: usize,
+    pub numerator: u64,
+    pub denominator: u64,
+    pub profile: Option<ProfileHeat>,
+    pub sample: Option<(scoop_profile::Location, scoop_profile::SampleWeight)>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct ProfileHeat {
+    pub location: Option<scoop_profile::Location>,
+    pub count: scoop_profile::Count,
+    pub global: Option<scoop_profile::HeatClass>,
+    pub frequency: Result<scoop_profile::Frequency, scoop_profile::MissingCount>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -105,6 +156,8 @@ pub enum InlineHeatSource {
     Ordinary,
     Loop,
     ColdExit,
+    Profile,
+    Sample,
 }
 
 #[derive(Clone, Copy, Debug)]

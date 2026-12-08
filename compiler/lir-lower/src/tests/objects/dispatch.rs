@@ -25,6 +25,7 @@ fn virtual_calls_load_the_vtable_and_call_indirect() {
         vec![call_value(
             r,
             mir::Call {
+                profile: None,
                 target: mir::CallTarget::Virtual {
                     slot: 0,
                     callee: mir::DispatchCallee::User(m),
@@ -120,6 +121,7 @@ fn interface_calls_read_the_carried_itable() {
         vec![call_value(
             r,
             mir::Call {
+                profile: None,
                 target: mir::CallTarget::Interface {
                     interface: iface,
                     slot: 1,

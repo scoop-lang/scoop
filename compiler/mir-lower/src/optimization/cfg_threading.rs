@@ -10,7 +10,21 @@ pub(super) fn run(body: &mut mir::Body) {
     for target in &body.loop_header_polls {
         protected[index(target.header())] = true;
     }
-    for (_, block) in body.blocks.iter() {
+    for (id, block) in body.blocks.iter() {
+        if block.profile.is_some()
+            || matches!(
+                block.terminator,
+                mir::Terminator::Branch {
+                    profile: Some(_),
+                    ..
+                } | mir::Terminator::Switch {
+                    profile: Some(_),
+                    ..
+                }
+            )
+        {
+            protected[index(id)] = true;
+        }
         if let Some(landing) = block.unwind {
             protected[index(landing)] = true;
         }
@@ -70,11 +84,13 @@ fn empty_gotos(body: &mut mir::Body, protected: &[bool]) {
                 cond,
                 then_block,
                 else_block,
+                profile,
                 ..
             } => {
                 redirect(then_block);
                 redirect(else_block);
-                if then_block == else_block
+                if profile.is_none()
+                    && then_block == else_block
                     && matches!(
                         cond.kind,
                         mir::ExprKind::Local(_) | mir::ExprKind::BoolLiteral(_)

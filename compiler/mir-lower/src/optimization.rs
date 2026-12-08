@@ -6,8 +6,10 @@ use scoop_mir as mir;
 mod allocation;
 mod array_fields;
 mod borrowed_values;
+mod branch_weights;
 mod cfg_threading;
 mod constants;
+mod copy_lengths;
 mod dispatch;
 mod enum_values;
 mod field_readers;
@@ -19,6 +21,7 @@ mod intrinsics;
 mod observation;
 mod poll_chunks;
 mod private_calls;
+mod profile_counts;
 mod receivers;
 mod result_readers;
 pub use receivers::ReceiverFeedback;
@@ -39,6 +42,7 @@ pub struct MirOptimizationOptions<'a> {
     pub allocation_elision: bool,
     pub interface_views: bool,
     pub coroutine_elision: bool,
+    pub profile_optimizations: scoop_profile::ProfileOptimizations,
     pub poll_chunking: bool,
 }
 
@@ -54,6 +58,7 @@ impl MirOptimizationOptions<'_> {
             allocation_elision: !matches!(policy.escape, Escape::Off),
             interface_views: !matches!(policy.escape, Escape::Off),
             coroutine_elision: !matches!(policy.escape, Escape::Off),
+            profile_optimizations: scoop_profile::ProfileOptimizations::NONE,
             poll_chunking: policy.poll_interval() > 1,
         }
     }
@@ -178,73 +183,89 @@ fn run_with_intrinsics(
         }
         return (0, true);
     }
-    let mut active = vec![true; module.functions.len()];
-    let mut outcome = (limit, false);
-    for round in 0..limit {
-        if let Some(observer) = &observer {
-            observer.round(round + 1);
+    let mut outcome = (0, true);
+    // Finish the ordinary release choices before feedback can spend growth.
+    // The same session retains templates, ancestry and all previous charges.
+    for feedback in [false, true] {
+        if feedback {
+            if !options.inline || module.meta.profiling.feedback.is_none() {
+                break;
+            }
+            inliner
+                .as_mut()
+                .expect("ordinary inlining has a session")
+                .enable_feedback();
         }
-        let mut changed = if options.devirtualize {
-            let bodies = flow::ReturnBodies {
-                templates: inliner.as_ref().map(inline::Session::templates),
-                imported: &imported,
-                selected,
-                dispatch: &dispatch,
+        let mut active = vec![true; module.functions.len()];
+        let mut converged = false;
+        for _ in 0..limit {
+            outcome.0 += 1;
+            if let Some(observer) = &observer {
+                observer.round(outcome.0);
+            }
+            let mut changed = if options.devirtualize {
+                let bodies = flow::ReturnBodies {
+                    templates: inliner.as_ref().map(inline::Session::templates),
+                    imported: &imported,
+                    selected,
+                    dispatch: &dispatch,
+                };
+                devirtualize(module, selected, &active, None, &dispatch, Some(bodies))
+            } else {
+                vec![false; active.len()]
             };
-            devirtualize(module, selected, &active, None, &dispatch, Some(bodies))
-        } else {
-            vec![false; active.len()]
-        };
-        if options.inline
-            && let Some(inliner) = &mut inliner
-        {
-            for (changed, inlined) in changed.iter_mut().zip(inliner.run(
-                module,
-                selected,
-                &dispatch,
-                &active,
-                &mut registry,
-                observer.as_ref(),
-            )) {
-                *changed |= inlined;
-            }
-        }
-        if options.allocation_elision {
-            for (changed, elided) in changed.iter_mut().zip(allocation::run(
-                module,
-                &active,
-                &mut registry,
-                observer.as_ref(),
-                inliner.as_ref(),
-            )) {
-                *changed |= elided;
-            }
-        }
-        if has_intrinsics {
-            for (changed, normalized) in changed.iter_mut().zip(intrinsics::normalize(
-                module,
-                selected,
-                required,
-                &dispatch,
-                inliner.as_mut().unwrap(),
-                &mut registry,
-            )) {
-                *changed |= normalized;
-            }
-        }
-        if options.interface_views {
-            for (changed, reused) in changed
-                .iter_mut()
-                .zip(interface_views::run(module, &active))
+            if options.inline
+                && let Some(inliner) = &mut inliner
             {
-                *changed |= reused;
+                for (changed, inlined) in changed.iter_mut().zip(inliner.run(
+                    module,
+                    selected,
+                    &dispatch,
+                    &active,
+                    &mut registry,
+                    observer.as_ref(),
+                )) {
+                    *changed |= inlined;
+                }
             }
+            if options.allocation_elision {
+                for (changed, elided) in changed.iter_mut().zip(allocation::run(
+                    module,
+                    &active,
+                    &mut registry,
+                    observer.as_ref(),
+                    inliner.as_ref(),
+                )) {
+                    *changed |= elided;
+                }
+            }
+            if has_intrinsics {
+                for (changed, normalized) in changed.iter_mut().zip(intrinsics::normalize(
+                    module,
+                    selected,
+                    required,
+                    &dispatch,
+                    inliner.as_mut().unwrap(),
+                    &mut registry,
+                )) {
+                    *changed |= normalized;
+                }
+            }
+            if options.interface_views {
+                for (changed, reused) in changed
+                    .iter_mut()
+                    .zip(interface_views::run(module, &active))
+                {
+                    *changed |= reused;
+                }
+            }
+            if !changed.iter().any(|changed| *changed) {
+                converged = true;
+                break;
+            }
+            active = changed;
         }
-        if !changed.iter().any(|changed| *changed) {
-            outcome = (round + 1, true);
-            break;
-        }
-        active = changed;
+        outcome.1 &= converged;
     }
     if options.devirtualize
         && options.receivers != ReceiverFeedback::Off
@@ -255,6 +276,7 @@ fn run_with_intrinsics(
             selected,
             &dispatch,
             options.receivers,
+            options.profile_optimizations.callable_targets,
             &mut registry,
             inliner,
         );
@@ -281,7 +303,7 @@ fn run_with_intrinsics(
         }
     }
     if options.allocation_elision {
-        strings::run(module);
+        strings::run(module, observer.as_ref());
     }
     if options.inline {
         simplify::copies(module);
@@ -347,7 +369,13 @@ fn run_with_intrinsics(
         }
     }
     if options.poll_chunking {
-        poll_chunks::run(module, &mut registry, options.policy.poll_interval());
+        poll_chunks::run(
+            module,
+            &mut registry,
+            options.policy.poll_interval(),
+            options.profile_optimizations,
+            observer.as_ref(),
+        );
     }
     if options.optimize_cfg {
         switches::run(module);
@@ -357,6 +385,11 @@ fn run_with_intrinsics(
             }
         }
     }
+    branch_weights::apply(module, observer.as_ref(), options.profile_optimizations);
+    if options.profile_optimizations.copy_lengths {
+        copy_lengths::apply(module);
+    }
+    profile_counts::apply(module, options.profile_optimizations.counter_layout);
     module.meta.local_values = registry.finish();
     if let Some(observer) = &observer {
         observer.finish(outcome);
@@ -465,7 +498,5 @@ fn statement_call_mut(statement: &mut mir::Statement) -> Option<&mut mir::Call> 
 }
 
 fn call(effect: &mir::CallEffect) -> &mir::Call {
-    match effect {
-        mir::CallEffect::Unit(call) | mir::CallEffect::Value { call, .. } => call,
-    }
+    effect.call()
 }

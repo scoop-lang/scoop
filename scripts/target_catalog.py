@@ -30,6 +30,11 @@ NATIVE_TARGETS = {
     and target["os"] != "ios"
     and target["native_environment"] in _NATIVE_RECIPE_TOOLS
 }
+PROFILING_TARGETS = tuple(
+    target
+    for target in NATIVE_TARGETS
+    if TARGETS[target]["os"] in ("darwin", "windows") or TARGETS[target]["arch"] == "x86_64"
+)
 IOS_TARGETS = tuple(name for name, target in TARGETS.items() if target["os"] == "ios")
 IOS_NATIVE_TARGETS = dict.fromkeys(IOS_TARGETS, ("Darwin", "/usr/bin/clang"))
 HMOS_TARGET = "aarch64-unknown-linux-ohos"

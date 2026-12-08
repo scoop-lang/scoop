@@ -15,6 +15,55 @@ fn managed_poll_block_names(function: &lir::Function) -> Vec<&str> {
 }
 
 #[test]
+fn a_measured_negated_condition_swaps_its_targets_and_weights_together() {
+    let mut builder = Builder::new();
+    let flag = builder.managed_scoop_extern("flag", "test_flag", vec![], mir::Type::Boolean);
+    let mut locals = Arena::new();
+    let value = locals.alloc(local("value", mir::Type::Boolean));
+    let mut body = mir::Body::unreachable(locals);
+    let active = cfg_block(&mut body.blocks, "source.true");
+    let inactive = cfg_block(&mut body.blocks, "source.false");
+    for (id, name) in [(active, "yes"), (inactive, "no")] {
+        let effect = builder.managed_scoop_extern(name, name, vec![], mir::Type::Unit);
+        set_cfg_block(
+            &mut body.blocks,
+            id,
+            vec![call_stmt(extern_call(effect, vec![]))],
+            mir::Terminator::Return {
+                value: mir::Expr::unit(),
+            },
+            None,
+        );
+    }
+    set_cfg_block(
+        &mut body.blocks,
+        body.entry,
+        vec![call_value(value, extern_call(flag, vec![]))],
+        mir::Terminator::Branch {
+            profile: None,
+            weights: Some([99, 1]),
+            then_block: active,
+            else_block: inactive,
+            cond: mir::Expr::new(
+                mir::Type::Boolean,
+                mir::ExprKind::Unary {
+                    op: mir::UnOp::BoolNot,
+                    operand: Box::new(local_expr(value, mir::Type::Boolean)),
+                },
+            ),
+        },
+        None,
+    );
+    let main = builder.user_fn_body("main", Vec::new(), mir::Type::Unit, body);
+    let module = lower(builder.finish(main));
+    let found = module.functions.iter().flat_map(|f| f.blocks.values().map(move |b| (f, b))).any(|(f, b)| {
+        matches!(&b.terminator, lir::Terminator::CondBr { weights: Some([1,99]), then_block, else_block, .. }
+            if f.blocks[*then_block].name == "source.false" && f.blocks[*else_block].name == "source.true")
+    });
+    assert!(found, "{}", lir::dump(&module));
+}
+
+#[test]
 fn if_else_becomes_basic_blocks() {
     let mut b = Builder::new();
     let ok = b.string("ok");
@@ -35,6 +84,7 @@ fn if_else_becomes_basic_blocks() {
         entry,
         Vec::new(),
         mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: mir::Expr::bool(true),
             then_block,
@@ -70,6 +120,7 @@ fn if_else_becomes_basic_blocks() {
         Vec::new(),
         mir::Type::Unit,
         mir::Body {
+            profile_entry: None,
             exception_states: Default::default(),
             locals: Arena::new(),
             blocks,
@@ -159,6 +210,7 @@ fn while_becomes_basic_blocks() {
         cond,
         Vec::new(),
         mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: integer_compare_expr(
                 mir::IntegerKind::SIGNED_32,
@@ -200,6 +252,7 @@ fn while_becomes_basic_blocks() {
         Vec::new(),
         mir::Type::Unit,
         mir::Body {
+            profile_entry: None,
             exception_states: Default::default(),
             locals,
             blocks,
@@ -298,6 +351,7 @@ fn and_short_circuits_through_blocks() {
         entry,
         vec![call_value(lhs, string_eq(s0, s1))],
         mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: local_expr(lhs, mir::Type::Boolean),
             then_block: rhs_block,
@@ -336,6 +390,7 @@ fn and_short_circuits_through_blocks() {
         Vec::new(),
         mir::Type::Unit,
         mir::Body {
+            profile_entry: None,
             exception_states: Default::default(),
             locals,
             blocks,
@@ -434,6 +489,7 @@ fn or_short_circuits_through_blocks() {
             val_decl(y, mir::Expr::bool(false)),
         ],
         mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: local_expr(x, mir::Type::Boolean),
             then_block: short,
@@ -469,6 +525,7 @@ fn or_short_circuits_through_blocks() {
         Vec::new(),
         mir::Type::Unit,
         mir::Body {
+            profile_entry: None,
             exception_states: Default::default(),
             locals,
             blocks,
@@ -566,6 +623,7 @@ fn explicit_loop_header_poll_survives_coroutine_like_multi_entry_cfg_and_pruning
         dispatch,
         Vec::new(),
         mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: local_expr(choice, mir::Type::Boolean),
             then_block: header,
@@ -599,6 +657,7 @@ fn explicit_loop_header_poll_survives_coroutine_like_multi_entry_cfg_and_pruning
         post,
         Vec::new(),
         mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: local_expr(choice, mir::Type::Boolean),
             then_block: header,
@@ -620,6 +679,7 @@ fn explicit_loop_header_poll_survives_coroutine_like_multi_entry_cfg_and_pruning
         params,
         mir::Type::Unit,
         mir::Body {
+            profile_entry: None,
             exception_states: Default::default(),
             locals,
             blocks,
@@ -674,6 +734,7 @@ fn loop_header_poll_carries_live_managed_root() {
         header,
         Vec::new(),
         mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: local_expr(keep_looping, mir::Type::Boolean),
             then_block: body,
@@ -702,6 +763,7 @@ fn loop_header_poll_carries_live_managed_root() {
         params,
         mir::Type::String,
         mir::Body {
+            profile_entry: None,
             exception_states: Default::default(),
             locals,
             blocks,
@@ -765,6 +827,7 @@ fn unmarked_cycle_does_not_synthesize_a_loop_header_poll() {
         Vec::new(),
         mir::Type::Unit,
         mir::Body {
+            profile_entry: None,
             exception_states: Default::default(),
             locals: Arena::new(),
             blocks,
@@ -811,6 +874,7 @@ fn no_gc_function_ignores_explicit_loop_header_poll_targets() {
         Vec::new(),
         mir::Type::Unit,
         mir::Body {
+            profile_entry: None,
             exception_states: Default::default(),
             locals: Arena::new(),
             blocks,

@@ -66,6 +66,7 @@ pub(super) fn record(
                     block: block_id,
                     statement,
                     span: node.span,
+                    profile_inlined_at: Vec::new(),
                     inline_path: inliner.map_or_else(
                         || vec![mir::Callee::User(function_id)],
                         |inliner| inliner.ancestry(function_id, block_id),
@@ -95,6 +96,7 @@ pub(super) fn conditional(
             block: site.block,
             statement: site.statement,
             span,
+            profile_inlined_at: Vec::new(),
             inline_path: inliner.map_or_else(
                 || vec![mir::Callee::User(function)],
                 |s| s.ancestry(function, site.block),

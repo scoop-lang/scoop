@@ -20,6 +20,7 @@ Scoop 尚未发布首个版本。语言、库和工具随主线一起演进。�
 ## 后续工作
 
 - 编译器性能优先处理真实工程中耗时或内存占用最大的阶段。冷编译、缓存命中和最终链接分别测量。[编译性能记录与后续优先级](compiler-performance/PROGRESS.md)
+- PGO 已保留循环分块、按内联副本评分、使用实测分支与接收者分布，并减少训练原子更新。后续先接入全程序热度、验证热库重编，再做多场景配权、多路分支与值分布、低扰动采集。[原型实测](profiling/VALIDATION.md#2026-12-08-反馈构建的循环分块与调用上下文) · [五项改进的顺序与验收](profiling/DESIGN.md#116-五项缺口的实施顺序与验收)
 - 程序执行性能按工作负载比较，GC、代码生成和内置库的改动分别保留正确性覆盖。[基准入口](../benchmark/README.md) · [已启用的优化](program-performance/ENABLED-OPTIMIZATIONS.md)
 - HTTP/3／QUIC 的下一阶段从 UDP 数据报、包保护、TLS 1.3、恢复／拥塞控制和 QUIC 流开始，HTTP/3 与 QPACK 单独实现。共享 HTTP 消息语义、字节存储和标准 Huffman 数据，具体边界见[HTTP 后端设计](http-backend/DESIGN.md#http3-与-quic-的下一阶段)。
 - text backend 已迁入普通 Scoop 库，Unicode 基线统一为 18.0.0。共享属性、NFC、完整大小写、Punycode、43 种编码转换、字素／五字典词分段、完整终端列宽、UTS #46 域名和窗口 Linux 比较均已完成；旧 Rust／C 包装、目标归档及准备入口已退出。本地标准语料、移动 GC、实际预编译消费与链接、打包许可及四类性能负载已验证。[迁移设计](text-backend/DESIGN.md) · [实施记录](text-backend/PROGRESS.md)

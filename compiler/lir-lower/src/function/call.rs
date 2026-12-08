@@ -18,7 +18,7 @@ impl<'a> FunctionLowerer<'a> {
         result_ty: &mir::Type,
         result_slot: Option<lir::LocalId>,
     ) -> StorageResult<lir::Value> {
-        match &call.target {
+        let result = match &call.target {
             mir::CallTarget::NativePointer {
                 function_type,
                 receiver,
@@ -94,7 +94,20 @@ impl<'a> FunctionLowerer<'a> {
                 result_ty,
                 result_slot,
             ),
+        }?;
+        if (self.module.meta.profiling.instrumentation == scoop_profile::Instrumentation::Generate
+            || self.module.meta.profiling.feedback.is_some())
+            && let mir::CallTarget::Direct(callee) = call.target
+            && let Some(marker) = &call.profile
+            && let Some(target) = self.module.profile_callee(callee)
+        {
+            self.call_targets
+                .profile_calls
+                .entry(marker.resolve(&self.module.meta.profiling))
+                .and_modify(|target| *target = None)
+                .or_insert(Some(target));
         }
+        Ok(result)
     }
 
     fn lower_local_call(

@@ -3,6 +3,7 @@ use std::path::Path;
 use scoop_wire::{WireErrorKind, decode_canonical, encode};
 
 use super::*;
+use crate::Instrumentation;
 
 mod check;
 mod documentation;
@@ -38,6 +39,54 @@ fn path(value: &str) -> HostPathCarrier {
 
 fn target() -> TargetSelectionRequestV1 {
     TargetSelectionRequestV1::new("aarch64-apple-darwin".to_owned()).unwrap()
+}
+
+#[test]
+fn feedback_input_path_round_trips_without_becoming_a_language_input() {
+    let build = ScoopcBuildRequestV1::new(
+        crate::test_support::manifest("library"),
+        vec![],
+        vec![],
+        TrustedCoreRequestV1::Bootstrap,
+        target(),
+        path("output.slib"),
+        DiagnosticOutputPolicyV1::Structured,
+        StageDumpPolicyV1::None,
+    )
+    .unwrap()
+    .with_optimization(OptimizationMode::Release)
+    .with_profile_optimizations(scoop_profile::ProfileOptimizations {
+        counter_layout: scoop_profile::CounterLayout::Local,
+        switch_weights: true,
+        loop_unroll: true,
+        callable_targets: true,
+        copy_lengths: true,
+    })
+    .with_profile_use(Some(path("training 数据 %/profile.json")));
+    let request = ScoopcRequestEnvelopeV1::new(RequestCorrelationId::from_array([13; 16]), build);
+    let decoded = decode_canonical::<DecodedScoopcRequestEnvelopeV1>(&encode(&request).unwrap())
+        .unwrap()
+        .validate()
+        .unwrap();
+    assert_eq!(decoded, request);
+    let training = request
+        .build()
+        .clone()
+        .with_profile_use(None)
+        .with_instrumentation(Instrumentation::Generate)
+        .with_profile_optimizations(scoop_profile::ProfileOptimizations {
+            counter_layout: scoop_profile::CounterLayout::Tree,
+            ..Default::default()
+        });
+    let training =
+        ScoopcRequestEnvelopeV1::new(RequestCorrelationId::from_array([14; 16]), training);
+    assert_eq!(
+        decode_canonical::<DecodedScoopcRequestEnvelopeV1>(&encode(&training).unwrap())
+            .unwrap()
+            .validate()
+            .unwrap(),
+        training
+    );
 }
 
 #[test]
@@ -78,6 +127,41 @@ fn core_manifest_request_round_trips_without_a_default_source_slot() {
         .unwrap();
     assert_eq!(decoded.build().optimization(), OptimizationMode::Release);
     assert_eq!(decoded.build().target(), request.build().target());
+    assert!(decode_canonical::<OptimizationMode>(&[3]).is_err());
+
+    for mode in [Instrumentation::Off, Instrumentation::Generate] {
+        let request = ScoopcRequestEnvelopeV1::new(
+            request.request_id(),
+            request.build().clone().with_instrumentation(mode),
+        );
+        assert_eq!(
+            decode_canonical::<DecodedScoopcRequestEnvelopeV1>(&encode(&request).unwrap())
+                .unwrap()
+                .validate()
+                .unwrap(),
+            request,
+        );
+    }
+
+    for mode in [
+        IrTemplateExport::Off,
+        IrTemplateExport::Default,
+        IrTemplateExport::Full,
+    ] {
+        let exporting = ScoopcRequestEnvelopeV1::new(
+            request.request_id(),
+            request.build().clone().with_export_ir(mode),
+        );
+        let decoded =
+            decode_canonical::<DecodedScoopcRequestEnvelopeV1>(&encode(&exporting).unwrap())
+                .unwrap()
+                .validate()
+                .unwrap();
+        assert_eq!(decoded.build().export_ir(), mode);
+        assert_eq!(decoded.build().target(), request.build().target());
+        assert_eq!(decoded, exporting);
+    }
+
     let debug = encode(&request).unwrap();
     let optimization = changed_scalar(&debug, &bytes);
     let mut unknown = bytes;

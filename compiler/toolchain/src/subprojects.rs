@@ -3,7 +3,7 @@ use scoop_manifest::package::SubprojectRole;
 use scoop_protocol::package::SubprojectSelection;
 
 /// Shared command-line selection for Cone-owned projects.
-#[derive(Args, Clone, Default)]
+#[derive(Args, Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 #[group(id = "subproject_selection", multiple = false)]
 pub struct SubprojectArgs {
     /// Select one registered project example.

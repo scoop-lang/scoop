@@ -73,6 +73,7 @@ fn destination(term: &mir::Terminator, fact: Fact) -> Option<mir::BlockId> {
             value,
             cases,
             otherwise,
+            ..
         } if matches!(value.kind, mir::ExprKind::Local(local) if local == fact.local) => Some(
             cases
                 .iter()

@@ -5,13 +5,13 @@ use super::{ActualType, Analysis, State, mir};
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) struct Guard {
     subject: mir::LocalId,
-    class: mir::ClassId,
+    actual: ActualType,
     pub positive: bool,
 }
 
 impl Guard {
     pub fn refine(self, state: &mut State) {
-        let actual = ActualType::Class(self.class);
+        let actual = self.actual;
         state.facts[self.subject.into_raw().into_u32() as usize].actual = actual;
         for facts in &mut state.facts {
             if facts.alias == Some(self.subject) {
@@ -28,17 +28,23 @@ impl Analysis<'_> {
         if self.current_copies {
             return None;
         }
-        let (mut operand, class) = match &expr.kind {
+        let (mut operand, actual) = match &expr.kind {
             mir::ExprKind::IsInstance { operand, check_ty } => {
                 let ActualType::Class(class) = self.static_type(check_ty) else {
                     return None;
                 };
-                (operand.as_ref(), class)
+                (operand.as_ref(), ActualType::Class(class))
             }
             mir::ExprKind::ReceiverClass {
                 operand,
                 operation: mir::ReceiverClassOperation::Equals(class),
-            } => (operand.as_ref(), *class),
+            } => (
+                operand.as_ref(),
+                match class {
+                    mir::GuardedClass::Class(id) => ActualType::Class(*id),
+                    mir::GuardedClass::Closure(id) => ActualType::Closure(*id),
+                },
+            ),
             mir::ExprKind::Unary {
                 op: mir::UnOp::BoolNot,
                 operand,
@@ -64,7 +70,7 @@ impl Analysis<'_> {
         let subject = self.expression(operand, state).alias?;
         Some(Guard {
             subject,
-            class,
+            actual,
             positive: true,
         })
     }

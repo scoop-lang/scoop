@@ -123,21 +123,27 @@ fn byte_buffer_copies_write_and_restore_the_managed_prefix() {
         name: "entry".into(),
         instructions: vec![
             Instruction::ByteCopy {
+                profile: Default::default(),
                 source: scoop_lir::ByteCopySource::String(Value::Param(0)),
                 target: Value::Param(1),
                 start: signed64(0),
                 array_type: buffer,
             },
             Instruction::ByteCopy {
+                profile: scoop_lir::CopySizeProfile::Size {
+                    bytes: 16,
+                    weights: [99, 1],
+                },
                 source: scoop_lir::ByteCopySource::Raw {
                     pointer: Value::Param(2),
-                    length: signed64(3),
+                    length: Value::Param(4),
                 },
                 target: Value::Param(1),
                 start: signed64(4),
                 array_type: buffer,
             },
             Instruction::ByteCopy {
+                profile: Default::default(),
                 source: scoop_lir::ByteCopySource::Prefix {
                     array: Value::Param(1),
                     array_type: buffer,
@@ -148,11 +154,15 @@ fn byte_buffer_copies_write_and_restore_the_managed_prefix() {
                 array_type: buffer,
             },
             Instruction::ByteCopy {
+                profile: scoop_lir::CopySizeProfile::Size {
+                    bytes: 16,
+                    weights: [99, 1],
+                },
                 source: scoop_lir::ByteCopySource::Range {
                     array: Value::Param(3),
                     array_type: buffer,
                     start: signed64(1),
-                    length: signed64(4),
+                    length: Value::Param(4),
                     overlapping: true,
                 },
                 target: Value::Param(3),
@@ -190,7 +200,7 @@ fn byte_buffer_copies_write_and_restore_the_managed_prefix() {
         safepoints: test_safepoints("scoop_main", &blocks, entry),
         gc_effect: GcEffect::Managed,
         signature: plain_scoop_signature(
-            vec![MANAGED_PTR, MANAGED_PTR, RAW_PTR, MANAGED_PTR],
+            vec![MANAGED_PTR, MANAGED_PTR, RAW_PTR, MANAGED_PTR, LirType::I64],
             MANAGED_PTR,
         ),
         call_targets: CallTargets::default(),
@@ -201,6 +211,20 @@ fn byte_buffer_copies_write_and_restore_the_managed_prefix() {
     };
     let ir = ir_of(&module);
     let before_allocation = ir.split("alloc.continue.0:").next().unwrap();
+    for operation in ["@llvm.memcpy.p1.p0.i64", "@llvm.memmove.p1.p1.i64"] {
+        assert!(
+            before_allocation
+                .lines()
+                .any(|line| line.contains(operation) && line.contains("i64 16,")),
+            "{ir}"
+        );
+        assert!(
+            before_allocation
+                .lines()
+                .any(|line| line.contains(operation) && line.contains("i64 %")),
+            "{ir}"
+        );
+    }
     assert!(before_allocation.contains("@llvm.memcpy.p1.p0.i64"), "{ir}");
     assert!(
         before_allocation.contains("@llvm.memmove.p1.p1.i64"),

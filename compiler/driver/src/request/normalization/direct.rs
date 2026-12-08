@@ -5,6 +5,11 @@ pub struct DirectBuildOptions {
     pub optimization: scoop_lir::OptimizationMode,
     pub optimizer: scoop_mir::optimizer::OptimizerPolicy,
     pub debug_info: scoop_lir::DebugInfoLevel,
+    pub export_ir: scoop_hir::IrTemplateExport,
+    pub instrumentation: scoop_profile::Instrumentation,
+    pub profile_optimizations: scoop_profile::ProfileOptimizations,
+    pub profile_use: Option<PathBuf>,
+    pub profile_use_required: bool,
     pub target: Option<String>,
     pub sysroot: Option<PathBuf>,
     pub c_toolchain: scoop_toolchain::CToolchainOptions,
@@ -141,6 +146,10 @@ fn normalize_direct(
             .with_optimization(options.optimization)
             .with_optimizer(options.optimizer)
             .with_debug_info(options.debug_info)
+            .with_export_ir(options.export_ir)
+            .with_instrumentation(options.instrumentation)
+            .with_profile_optimizations(options.profile_optimizations)
+            .with_profile_use(options.profile_use, options.profile_use_required)
     })
     .map_err(BuildRequestNormalizationError::Request)
 }

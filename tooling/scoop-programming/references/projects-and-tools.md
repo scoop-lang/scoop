@@ -119,6 +119,21 @@ HarmonyOS ARM64 的目标是 `aarch64-unknown-linux-ohos`，源码条件使用 `
 Swift 和 Objective-C 宿主都可从 C 模块调用 `scoop_app_init`，再持有返回的函数表和 context。自绘窗口在 `appInit` 创建 `scoop.window.ios.UIKitApplication`，由场景代理转发连接和断开，在 `SceneConnected` 接收窗口。用 `SurfaceHost.attach(window, content)` 挂载 Skia 绘制内容，场景失活和恢复继续使用同一个根。需要向独立宿主分发二进制时，可将设备与模拟器 framework 组装为 XCFramework。[双向调用与 XCFramework 示例](../../../tests/ios-native-app/README.md)
 
 需要接收外部 URL 或因通知响应而连接的场景时，在成员 `[tool.ios]` 中填写 `host-features = ["open-url", "notification-response"]`，按需选取。修改后在 Xcode 构建前执行 `scoop ios generate`，终端 `build` 和 `run` 会自动同步。默认功能集为空。各 Kit 的原生 framework 由所用 Cone 的 `native.libraries` 声明。[宿主事件与已有工程接入](../../scoop-ios/README.md#选择宿主接收的系统事件)
+采集执行次数使用 `scoop build . --profile profiling`，它采用 release 优化并默认保留行表；普通 debug/release 不采集。程序运行时在 `SCOOP_PROFILE_DIR` 指定目录下为每次运行创建独立子目录，缺省为运行 cwd 下的 `scoop-profile/`。其中 `counts.profraw` 是 LLVM 计数，`runtime.jsonl` 保存启动、GC 总指标、cycle/slice/phase 事件与退出信息；业务标准流保留原用途。GC 事件缓冲满后报告 dropped，总指标继续记录；时间以 ns 为单位，实际时钟精度可能使短阶段或任务的差值为零。正常返回和显式 `exit` 都尝试写出，业务非零退出仍可有有效样本，崩溃或强制终止不保证完整数据。
+
+profiling 默认需要所选目标的专用系统库，目录为 `<sysroot>/lib/<target>/profiling/instrumented`；其中所有系统 Cone 都采用 full 模板导出。缺失时按所用版本的组件安装提示准备，维护构建见仓库 `scripts/README.md`，不自动降级为普通系统库。采集计数可用配套 `llvm-profdata merge` 合并；Scoop 位置映射随 `.slib` 以 `.profile.json` 后缀保存，`scoopc profile-summary <profile-index.json> --message-format json` 读取 Scoop 数据索引并报告逻辑次数。次数不代表耗时，性能比较应使用无插桩 release 程序；独立 PGO 流程的交付状态以 `docs/profiling/PROGRESS.md` 为准。
+
+日常 PGO 使用 `scoop pgo instrument . -- <训练参数>`，然后执行 `scoop pgo optimize -o dist/app`。先安装所选目标的 profiling 组件；命令自动选择 Profiling/full 训练库和 Release/full 无探针库。重复 instrument 会追加样本；默认数据目录为调用 cwd 下的 `target/pgo`，`--data-dir` 可覆盖，`--target-dir` 不改变它。optimize 复用保存的实际根和构建设置，生成后不自动运行；切换 cwd 时指向原数据目录。`--no-run` 可先生成训练程序，按提示使用 `SCOOP_PROFILE_DIR` 外部运行后再 optimize。程序标准流和退出状态保留原用途，非零退出仍可能产生有效样本。
+
+训练时可重复使用 `--rebuild-cone group:name`，让选定依赖的库函数也消费应用反馈。`optimize` 从训练目录恢复同一选择，库源码须与应用已解析版本匹配。 训练输出显示 run 名称，`scoop pgo optimize --run-weight run-ABC123=3` 会把该 run 中的执行次数和类型次数乘以 3，再与其他 run 相加。 用 `scoop pgo compare a/merged/profile.json b/merged/profile.json` 读取训练与留出样本的分布重合度和覆盖情况。
+
+需要降低精确训练开销时可用 `scoop pgo instrument --profile-counter-layout tree`，默认布局为 `local`。要单独测量某个策略，可对同一个数据目录运行两次 optimize，第二次增加 `--profile-switch-weights`、`--profile-loop-unroll`、`--profile-callable-targets` 或 `--profile-copy-lengths` 中的一项。托管回调的目标分布需要在训练 Cone 的 `[optimization]` 中开启 `collect-receivers`。Darwin 上可用 `--profile-function-layout` 对照热调用布局。
+
+Linux x86_64 GNU 也可用 `scoop pgo sample-build . --data-dir target/cpu -o target/app` 生成带行表的普通 Release 程序。在支持用户态分支栈的机器上用 `perf record -e cycles:u -j any,u --buildid-all -o target/cpu/perf.data -- target/app` 运行训练负载。随后执行 `scoop pgo optimize --sample-build target/cpu/sample-build.json --perf-data target/cpu/perf.data -o target/app-pgo`。样本给出指导追加内联的相对热度。可用 `--emit optimizations --dump-dir target/decisions` 查看实际采用的决策。
+
+已有 Scoop 反馈索引时，底层入口为 `scoop build . --release --profile-use path/to/profile.json --profile-use-required`。它消费执行频次来调整 MIR 内联和字符串融合，默认选择组件中 `profiling/release` 的无探针 full 库，生成程序不再采集。`--profile-use-required` 要求本次源码构建图至少有一个优化决策实际使用反馈，在发布最终输出前检查；缺失或正文变化的局部计数仍按静态规则优化。索引、计数和映射更新会触发正常重编译，命中缓存则复用已有反馈摘要。`--profile-use` 仅能与 release 一起使用；该选项接收 Scoop 索引，不直接接收 `.profraw` 或 `.profdata`。便利命令内部固定启用该要求，不需要手工传入这些参数。
+
+构建库时可以用 `--export-ir off|default|full` 选择跨 Cone 优化正文的导出范围，例如 `scoop build library --release --export-ir full`。默认 `default` 保留当前可移植的普通正文及 helper 闭包；`full` 保留所有有 Scoop 正文的函数、方法、构造器和访问器及其支持声明，最终是否内联仍由 consumer 决定。`off` 关闭额外普通优化正文，泛型、默认实参等语义必需模板仍会导出。这一选项不改变公开可见性，也不能恢复预编译依赖已剪掉的正文；只影响本次实际构建的源码 Cone。
 
 single-file run 允许第一个普通程序位置参数开始转发；为避免选项歧义，示例统一使用显式 `--`。从样例复制命令时，确认工作目录、文件名、运行前提和参数都对应当前项目。
 
@@ -210,12 +225,19 @@ VS Code 的 `Peek Type Hierarchy` 逐层展开直接父类型和子类型，`Pee
 
 需要排查具体编译转换或性能问题时，`scoop build . --release --emit optimizations --dump-dir observations` 可观察优化决策；`--emit` 还支持 ast/generated/hir/mir/lir/symbols/all。只选所需阶段，普通程序开发不依赖完整 IR 快照。已有产物链接用 `scoop link --help`；`scoopc` 和 `scoop-link` 是低层入口，应用通常使用 umbrella `scoop` 完成编排。
 
-对仍然很热的虚方法或接口分派，可在需要优化的 Cone 的 `Cone.toml` 写入以下配置，编译一次 release 训练程序。
+对仍然很热的虚方法或接口分派，可在需要优化的 Cone 的 `Cone.toml` 写入以下配置，选择要采集的代码。
 
 ```toml
 [optimization]
 collect-receivers = true
 ```
+
+```sh
+scoop pgo instrument . -- input.json
+scoop pgo optimize -o ./app
+```
+
+自动训练合并各进程类型样本，反馈构建沿用同一份清单。通过 `--no-run` 外部启动时使用命令提示的目录和 `SCOOP_PGO_RECEIVERS=1`。要手工选择调用点，也可以用单独的 release 训练程序。
 
 ```sh
 scoop build . --release -o ./train --emit mir --dump-dir observations

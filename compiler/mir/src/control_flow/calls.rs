@@ -4,6 +4,7 @@ use super::*;
 
 #[derive(Debug, Clone)]
 pub struct Call {
+    pub profile: Option<Box<ProfileMarker>>,
     pub target: CallTarget,
     pub args: Vec<Expr>,
 }

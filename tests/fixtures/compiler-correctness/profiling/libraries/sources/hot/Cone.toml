@@ -1,0 +1,6 @@
+schema = 1
+[cone]
+group = { workspace = true }
+name = "hot"
+version = { workspace = true }
+kind = "library"

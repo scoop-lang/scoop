@@ -5,9 +5,24 @@ impl FunctionLowerer<'_> {
         &mut self,
         operation: &mir::StringCopyOperation<mir::Expr>,
         result: &mir::Type,
+        site: Option<&mir::ProfileMarker>,
     ) -> StorageResult<lir::Value> {
         use lir::StringCopySource as Source;
         use mir::StringCopyOperation as Copy;
+        let profile = site.filter(|_| operation.dynamic_write()).map_or(
+            lir::CopySizeProfile::None,
+            |marker| {
+                let meta = &self.module.meta.profiling;
+                let counter = marker.resolve(meta);
+                if meta.instrumentation == scoop_profile::Instrumentation::Generate {
+                    lir::CopySizeProfile::Record(Box::new(counter))
+                } else if let Some(&(bytes, weights)) = meta.copy_length_hints.get(&counter) {
+                    lir::CopySizeProfile::Size { bytes, weights }
+                } else {
+                    lir::CopySizeProfile::None
+                }
+            },
+        );
         let source = match operation {
             Copy::Zeroed(length) => Source::Zeroed(self.lower_expr(length)?),
             Copy::Utf8 { pointer, length } => Source::Utf8 {
@@ -43,7 +58,9 @@ impl FunctionLowerer<'_> {
                 let array_type = self.byte_copy_array_type(target);
                 let target = self.lower_expr(target)?;
                 let start = self.lower_expr(start)?;
+                self.emit_copy_count(&profile);
                 self.push(lir::Instruction::ByteCopy {
+                    profile,
                     source,
                     target,
                     start,
@@ -66,7 +83,9 @@ impl FunctionLowerer<'_> {
                     array_type: source_type,
                     length,
                 };
+                self.emit_copy_count(&profile);
                 self.push(lir::Instruction::ByteCopy {
+                    profile,
                     source,
                     target,
                     start: lir::Value::IntegerConst(lir::LirIntegerConstant::Signed64(0)),
@@ -89,7 +108,9 @@ impl FunctionLowerer<'_> {
                 let target = self.lower_expr(target)?;
                 let start = self.lower_expr(target_offset)?;
                 let length = self.lower_expr(length)?;
+                self.emit_copy_count(&profile);
                 self.push(lir::Instruction::ByteCopy {
+                    profile,
                     source: lir::ByteCopySource::Range {
                         array,
                         array_type: source_type,
@@ -114,7 +135,9 @@ impl FunctionLowerer<'_> {
                 let array_type = self.byte_copy_array_type(target);
                 let target = self.lower_expr(target)?;
                 let start = self.lower_expr(start)?;
+                self.emit_copy_count(&profile);
                 self.push(lir::Instruction::ByteCopy {
+                    profile,
                     source: lir::ByteCopySource::Raw { pointer, length },
                     target,
                     start,
@@ -142,6 +165,18 @@ impl FunctionLowerer<'_> {
             live: lir::StatepointLiveSet::default(),
         });
         Ok(lir::Value::Temp(out))
+    }
+
+    fn emit_copy_count(&mut self, profile: &lir::CopySizeProfile) {
+        if let lir::CopySizeProfile::Record(site) = profile {
+            self.push(lir::Instruction::ProfileCounter(
+                scoop_profile::Observation {
+                    step: std::num::NonZeroU32::MIN,
+                    counter: (**site).clone(),
+                    relation: None,
+                },
+            ));
+        }
     }
 
     fn byte_copy_array_type(&self, array: &mir::Expr) -> lir::ArrayTypeId {

@@ -139,6 +139,12 @@ pub(super) struct DecodedScoopcBuildRequestV1 {
     optimization: OptimizationMode,
     optimizer: scoop_mir::optimizer::OptimizerPolicy,
     debug_info: DebugInfoLevel,
+    export_ir: IrTemplateExport,
+    instrumentation: scoop_profile::Instrumentation,
+    profile_use: (
+        Option<DecodedHostPathCarrier>,
+        scoop_profile::ProfileOptimizations,
+    ),
     purpose: crate::CompilationPurpose,
     native_build: Option<NativeBuildPathsV1>,
     generators: Vec<crate::GeneratorRegistrationV1>,
@@ -168,6 +174,16 @@ impl DecodedScoopcBuildRequestV1 {
             request
                 .with_optimization(self.optimization)
                 .with_debug_info(self.debug_info)
+                .with_export_ir(self.export_ir)
+                .with_instrumentation(self.instrumentation)
+                .with_profile_optimizations(self.profile_use.1)
+                .with_profile_use(
+                    self.profile_use
+                        .0
+                        .map(|p| p.validate())
+                        .transpose()
+                        .map_err(ProtocolValidationError::HostPath)?,
+                )
                 .with_optimizer(self.optimizer)
                 .with_native_build(self.native_build)
                 .with_purpose(self.purpose)
@@ -178,7 +194,7 @@ impl DecodedScoopcBuildRequestV1 {
 
 impl WireEncode for DecodedScoopcBuildRequestV1 {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        encoder.map(14)?;
+        encoder.map(17)?;
         encoder.field(1)?;
         self.current.encode(encoder)?;
         encoder.field(2)?;
@@ -209,13 +225,19 @@ impl WireEncode for DecodedScoopcBuildRequestV1 {
         encoder.field(13)?;
         self.debug_info.encode(encoder)?;
         encoder.field(14)?;
+        self.export_ir.encode(encoder)?;
+        encoder.field(15)?;
+        self.instrumentation.encode(encoder)?;
+        encoder.field(16)?;
+        encode_profile_use(self.profile_use.0.as_ref(), self.profile_use.1, encoder)?;
+        encoder.field(17)?;
         self.optimizer.encode(encoder)
     }
 }
 
 impl WireDecode for DecodedScoopcBuildRequestV1 {
     fn decode(decoder: &mut Decoder<'_>) -> Result<Self, WireError> {
-        decoder.expect_map(14)?;
+        decoder.expect_map(17)?;
         let current = decoder.field(1, DecodedCurrentConeRequestV1::decode)?;
         let direct_slibs = decoder.field(2, |decoder| {
             decoder.decode_array(|decoder, _| DecodedHostPathCarrier::decode(decoder))
@@ -246,7 +268,25 @@ impl WireDecode for DecodedScoopcBuildRequestV1 {
                 d.decode_array(|d, _| crate::GeneratorRegistrationV1::decode(d))
             })?,
             debug_info: decoder.field(13, DebugInfoLevel::decode)?,
-            optimizer: decoder.field(14, scoop_mir::optimizer::OptimizerPolicy::decode)?,
+            export_ir: decoder.field(14, IrTemplateExport::decode)?,
+            instrumentation: decoder.field(15, scoop_profile::Instrumentation::decode)?,
+            profile_use: decoder.field(16, |d| match d.array()? {
+                0 => Ok((None, Default::default())),
+                1 => Ok((Some(DecodedHostPathCarrier::decode(d)?), Default::default())),
+                2 => {
+                    let path = match d.array()? {
+                        0 => None,
+                        1 => Some(DecodedHostPathCarrier::decode(d)?),
+                        tag => return Err(crate::framing::unknown_tag(d, tag)),
+                    };
+                    let bits = d.unsigned()?;
+                    let options = scoop_profile::ProfileOptimizations::from_bits(bits)
+                        .ok_or_else(|| crate::framing::unknown_tag(d, bits))?;
+                    Ok((path, options))
+                }
+                tag => Err(crate::framing::unknown_tag(d, tag)),
+            })?,
+            optimizer: decoder.field(17, scoop_mir::optimizer::OptimizerPolicy::decode)?,
         })
     }
 }

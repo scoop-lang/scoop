@@ -15,6 +15,7 @@ impl Lowerer {
                         native_c: None,
                     },
                 lowering_role,
+                has_constructor_template,
                 signature,
                 ..
             }) = self.imported_dependency_callable_map.get(&source).cloned()
@@ -24,7 +25,12 @@ impl Lowerer {
             let owner = match lowering_role {
                 mir::MirCallableLoweringRoleV1::PrimaryValueConstructor { owner }
                 | mir::MirCallableLoweringRoleV1::FieldwiseClassInitializer { owner } => owner,
-                _ => continue,
+                _ => {
+                    if has_constructor_template {
+                        bodies.unsupported.insert(callable);
+                    }
+                    continue;
+                }
             };
             let scoop_identity::CallableTemplateOrigin::Constructor(constructor) =
                 declaration.reference().declaration()
@@ -102,8 +108,11 @@ impl Lowerer {
                 return_ty.clone(),
                 &self.enums.defs,
                 &self.classes,
-            )
-            .body;
+            );
+            if self.profiling.is_some() {
+                bodies.call_sites.insert(callable, body.call_sites);
+            }
+            let body = body.body;
             bodies.functions.insert(
                 callable,
                 mir::Function {

@@ -17,6 +17,7 @@ fn loop_local_boxes_and_dominating_preheader_boxes_can_be_removed() {
             panic!("sample return");
         };
         let header = body.blocks.alloc(mir::BasicBlock {
+            profile: None,
             terminator_origin: Default::default(),
             name: "loop".into(),
             statements,
@@ -27,6 +28,7 @@ fn loop_local_boxes_and_dominating_preheader_boxes_can_be_removed() {
             .statements
             .push(node(mir::StatementKind::Expr(unboxed)));
         let exit = body.blocks.alloc(mir::BasicBlock {
+            profile: None,
             terminator_origin: Default::default(),
             name: "exit".into(),
             statements: Vec::new(),
@@ -35,6 +37,7 @@ fn loop_local_boxes_and_dominating_preheader_boxes_can_be_removed() {
         });
         body.blocks[entry].terminator = mir::Terminator::Goto(header);
         body.blocks[header].terminator = mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: flag,
             then_block: header,
@@ -64,6 +67,7 @@ fn outer_iteration_snapshot_can_be_reused_by_an_inner_loop() {
     checks.push(node(mir::StatementKind::Expr(value)));
     let statements = std::mem::take(&mut body.blocks[entry].statements);
     let creation = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "outer.creation".into(),
         statements,
@@ -71,6 +75,7 @@ fn outer_iteration_snapshot_can_be_reused_by_an_inner_loop() {
         unwind: None,
     });
     let inner = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "inner".into(),
         statements: checks,
@@ -80,6 +85,7 @@ fn outer_iteration_snapshot_can_be_reused_by_an_inner_loop() {
     body.blocks[entry].terminator = mir::Terminator::Goto(creation);
     body.blocks[creation].terminator = mir::Terminator::Goto(inner);
     body.blocks[inner].terminator = mir::Terminator::Branch {
+        profile: None,
         weights: None,
         cond: flag,
         then_block: inner,
@@ -101,6 +107,7 @@ fn previous_iteration_alias_is_not_replaced_by_the_latest_payload() {
     let bind = body.blocks[entry].statements.remove(1);
     let checks = body.blocks[entry].statements.split_off(1);
     let header = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "create".into(),
         statements: vec![creation],
@@ -108,6 +115,7 @@ fn previous_iteration_alias_is_not_replaced_by_the_latest_payload() {
         unwind: None,
     });
     let first = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "first".into(),
         statements: vec![bind],
@@ -115,6 +123,7 @@ fn previous_iteration_alias_is_not_replaced_by_the_latest_payload() {
         unwind: None,
     });
     let later = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "later".into(),
         statements: checks,
@@ -129,6 +138,7 @@ fn previous_iteration_alias_is_not_replaced_by_the_latest_payload() {
         }));
     body.blocks[entry].terminator = mir::Terminator::Goto(header);
     body.blocks[header].terminator = mir::Terminator::Branch {
+        profile: None,
         weights: None,
         cond: flag,
         then_block: first,
@@ -167,6 +177,7 @@ fn unique_static_origin_without_creation_dominance_is_retained() {
         mir::Terminator::Unreachable,
     );
     let use_block = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "use".into(),
         statements: vec![unbox],
@@ -174,6 +185,7 @@ fn unique_static_origin_without_creation_dominance_is_retained() {
         unwind: None,
     });
     let creation = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "creation".into(),
         statements: tail,
@@ -181,6 +193,7 @@ fn unique_static_origin_without_creation_dominance_is_retained() {
         unwind: None,
     });
     body.blocks[entry].terminator = mir::Terminator::Branch {
+        profile: None,
         weights: None,
         cond,
         then_block: creation,

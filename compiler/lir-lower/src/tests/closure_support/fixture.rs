@@ -219,6 +219,7 @@ impl Sample {
             .push(call_value(
                 destination,
                 mir::Call {
+                    profile: None,
                     target: mir::CallTarget::Direct(mir::Callee::User(target)),
                     args: vec![local_expr(
                         function.params[0].local,

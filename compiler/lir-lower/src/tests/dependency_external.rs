@@ -316,6 +316,7 @@ fn dependency_input(
     module.functions[caller].body.blocks[entry]
         .statements
         .push(call_stmt(mir::Call {
+            profile: None,
             target: mir::CallTarget::Direct(mir::Callee::External(imported)),
             args: if has_receiver {
                 vec![mir::Expr::unit()]

@@ -26,6 +26,7 @@ fn identity_addressed_aliases_and_unknown_calls_keep_the_object() {
             _ => node(mir::StatementKind::Call(mir::CallEffect::Value {
                 destination: named(body, "before"),
                 call: mir::Call {
+                    profile: None,
                     target: mir::CallTarget::Direct(mir::Callee::User(id)),
                     args: vec![
                         value(body, "input"),
@@ -73,6 +74,7 @@ fn release_hooks_retain_allocations_while_unrelated_unwinds_do_not() {
         } else {
             let state = body.exception_states.alloc(mir::ExceptionState);
             let unwind = body.blocks.alloc(mir::BasicBlock {
+                profile: None,
                 terminator_origin: Default::default(),
                 name: "unwind".into(),
                 statements: vec![node(mir::StatementKind::Eh(mir::EhStatement::LandingPad {

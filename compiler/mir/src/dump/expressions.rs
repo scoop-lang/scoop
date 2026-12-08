@@ -75,7 +75,7 @@ pub(super) fn dump_expr(
         ExprKind::StringConst(id) => {
             out.push_str(&format!("{pad}StringConst {}\n", string_ref(*id)));
         }
-        ExprKind::StringCopy(operation) => {
+        ExprKind::StringCopy(operation, _) => {
             let name = match operation.as_ref() {
                 crate::StringCopyOperation::Zeroed(_) => "zeroed",
                 crate::StringCopyOperation::Utf8 { .. } => "utf8",
@@ -364,10 +364,15 @@ pub(super) fn dump_expr(
                 ReceiverClassOperation::Record(site) => {
                     out.push_str(&format!("{pad}RecordReceiver {site:016x}\n"))
                 }
-                ReceiverClassOperation::Equals(class) => out.push_str(&format!(
-                    "{pad}ExactReceiver {}\n",
-                    module.classes[*class].name
-                )),
+                ReceiverClassOperation::Equals(GuardedClass::Closure(class)) => {
+                    out.push_str(&format!(
+                        "{pad}ExactClosure {}\n",
+                        module.closure_classes[*class].name
+                    ))
+                }
+                ReceiverClassOperation::Equals(GuardedClass::Class(class)) => out.push_str(
+                    &format!("{pad}ExactReceiver {}\n", module.classes[*class].name),
+                ),
             }
             dump_expr(module, locals, operand, indent + 1, out);
         }

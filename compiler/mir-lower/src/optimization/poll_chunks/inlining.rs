@@ -21,7 +21,7 @@ impl<'a> CallRanges<'a> {
             .loop_header_polls
             .iter()
             .filter_map(|poll| {
-                let head = header::analyze(module, caller, poll.header(), &incoming)?;
+                let head = header::analyze(module, caller, poll.header(), &incoming, false)?;
                 head.invariants.length(&head.bound)?;
                 let shape = recognize::shape(caller, poll.header(), &head, &incoming)?;
                 Some((head, shape))

@@ -150,9 +150,21 @@ rustup target add aarch64-apple-ios-sim
 python3 scripts/build_skia.py --target aarch64-apple-ios-sim --build-dir tmp/ios-skia-sim --gn /path/to/gn
 ```
 
-准备完整的 iOS 开发 sysroot 时，先运行 `build_host.py`，再按下节的顺序执行 `vendor-base`、`base`、`vendor-gui`、`gui`。四步都传 `--sysroot sysroot` 和同一个 `--target`，模拟器选 `aarch64-apple-ios-sim`，真机选 `aarch64-apple-ios`。其中 `base` 和 `gui` 会编译 `release.toml` 中对应的系统库。用 `package_ios_xcframework.py` 将 iOS `native-app` Mach-O 和 C 头打成宿主可导入的 XCFramework。[iOS native-app 示例](../tests/ios-native-app/README.md)
+准备完整的 iOS 开发 sysroot 时，先运行 `build_host.py`，再按发行组件的构建顺序执行 `vendor-base`、`base`、`vendor-gui`、`gui`。四步都传 `--sysroot sysroot` 和同一个 `--target`，模拟器选 `aarch64-apple-ios-sim`，真机选 `aarch64-apple-ios`。其中 `base` 和 `gui` 会编译 `release.toml` 中对应的系统库。用 `package_ios_xcframework.py` 将 iOS `native-app` Mach-O 和 C 头打成宿主可导入的 XCFramework。[iOS native-app 示例](../tests/ios-native-app/README.md)
 
 需要重新配置已有 CMake 构建目录时，若其缓存的 `CMAKE_<LANG>_COMPILER` 与本次选择不同，准备脚本先删除 `CMakeCache.txt` 和 `CMakeFiles`（等同 `cmake --fresh`）；否则 CMake 会自行清空缓存并丢弃脚本传入的其余 `-D` 选项。编译器未变化时仍使用普通增量构建。
+
+## 准备可选 profiling 系统库
+
+将目标对应的 LLVM 22.1 compiler-rt profile archive 传给开发 sysroot 准备脚本。
+
+```sh
+python3 scripts/prepare_sysroot.py \
+  --target aarch64-apple-darwin --scoop target/debug/scoop \
+  --profiling --profile-runtime /path/to/llvm/lib/clang/22/lib/darwin/libclang_rt.profile_osx.a
+```
+
+该模式在 `lib/<target>/profiling/instrumented/` 生成 Profiling/full 库，在 `profiling/release/` 生成 Release/full 库；覆盖目标支持的全部系统 Cone，包括 GUI。另在 `profiling/` 下准备四种 runtime 配置及其 `profile.a`。`--runtime-only` 可只准备所选普通或 profiling runtime。native、base、GUI 的第三方资源沿原准备步骤复用，脚本不下载工具或自动生产缺失的 native 依赖。
 
 ## 独立构建与打包发行组件
 
@@ -181,6 +193,13 @@ python3 scripts/package_component.py lib-gui --target "$target"
 ```
 
 基础步骤构建四组 runtime，以及基础 Cone 的 release `.slib`。GUI 步骤只编译该目标的 UI Cone。musl 在 base 结束。iOS 真机和模拟器各自构建。鸿蒙在 vendor 步骤传 `--hmos-native-sdk PATH`。Linux musl 传 `--musl-cc`、`--musl-include`，GNU GUI 从 `--gtk-prefix` 和 `--tray-prefix` 取系统开发文件。Windows 的 MinGW 目标准备对应 CRT 的 SDK，MSVC 目标在开发环境中构建。
+
+可选 profiling 组件支持 Darwin、x86-64 Linux 和 Windows。准备好同目标的 base 及所需 GUI native 资源后，运行以下命令。
+
+```sh
+python3 scripts/build_target.py --target "$target" --part profiling
+python3 scripts/package_component.py lib-profiling --target "$target"
+```
 
 只打包已准备的目标资源可用 `package_component.py lib-base --target T --prepared-sysroot PATH`。只取上游源码用 `package_component.py vendor-base --target T` 或 `vendor-gui --target T`。LLVM 源码归档通过 `--llvm-archive` 或 `--download-dir` 选择。维护配方从 checkout 的 Cone 和 vendor 目录读取源码。
 
@@ -226,6 +245,8 @@ python3 scripts/install_toolchain.py --install-dir "$HOME/.scoop-dev" --jobs 6
 ## 独立示例命令
 
 `python3 scripts/build_scoop_api.py` 构建无 LLVM 执行依赖的 `scoop-api` 并安装到开发 sysroot 的 `commands/`；使用 workspace lockfile，可指定 `--sysroot` 与 `--target-dir`。完整发行流程也包含该命令。API 数据由原有 `scoop doc`／post-install 随同页面生成，查询不触发生成。用法和格式见 [API 查询](../docs/scoop-doc/API.md)。
+
+`python3 scripts/build_scoop_pgo.py` 构建并安装独立 `scoop-pgo`，同样使用 workspace lockfile，接受 `--sysroot` 与 `--target-dir`。正式入口为 `scoop pgo instrument/optimize`，默认自动选择 profiling 组件中的训练或反馈库；训练数据与普通构建缓存分开。开发时可用 `--llvm-profdata` 指向配套 LLVM 22.1，完整发行流程会安装该工具。Linux x86_64 GNU 还可用普通 Release 程序配合 perf 采样，Linux 宿主包内的 `llvm-profgen` 负责转换。使用方式见 [PGO 命令](../tooling/scoop-pgo/README.md)。
 
 `python3 scripts/build_scoop_example.py` 仅构建 `tooling/scoop-example` 并将命令安装到开发 sysroot，不调用编译器。它使用独立 Cargo lockfile；新增示例与正文位于 `sysroot/share/scoop/examples`，已有库示例保持原文件。可用 `--sysroot` 安装到另一份配套工具链，用 `--target-dir` 指定构建缓存。完整打包入口自动完成这一步，并复制所有主题材料。内容维护和独立测试见[阅读器说明](../tooling/scoop-example/README.md)。
 

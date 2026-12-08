@@ -1,0 +1,37 @@
+class Node(val value: Long)
+
+fun sumNodes(values: Array<Node>, depth: Long): Long {
+    if (depth > 0L) return sumNodes(values, depth - 1L)
+    var i = 0L
+    var sum = 0L
+    while (i < values.size) {
+        sum += values[i].value
+        i += 1L
+    }
+    return sum
+}
+
+fun sumTwice(values: Array<Node>, depth: Long): Long {
+    if (depth > 0L) return sumTwice(values, depth - 1L)
+    var i = 0L
+    var sum = 0L
+    while (i < values.size) {
+        sum += 2L * values[i].value
+        i += 1L
+    }
+    return sum
+}
+
+fun main(args: Array<String>) {
+    val reverse = args.size > 1L
+    val long = Array<Node>(259L) { i -> Node(i) }
+    val short = Array<Node>(2L) { i -> Node(i) }
+    var i = 0L
+    var answer = 0L
+    while (i < 24L) {
+        answer += sumNodes(if (reverse) short else long, 8L)
+        answer += sumTwice(if (reverse) long else short, 8L)
+        i += 1L
+    }
+    println(answer)
+}

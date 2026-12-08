@@ -229,6 +229,9 @@ fn fixture_module(producer: ConeIdentity) -> Module {
         foreign_callback_bridges: Arena::new(),
         output: LirOutput::Library,
         meta: LirMeta {
+            receiver_map: None,
+            profile_bodies: Vec::new(),
+            machine_profile: None,
             debug_types: Default::default(),
             debug_globals: Default::default(),
             exact_types,

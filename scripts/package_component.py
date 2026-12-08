@@ -21,11 +21,12 @@ from target_catalog import (
     HMOS_TARGET,
     IOS_TARGETS,
     LINUX_GNU_TARGETS,
+    PROFILING_TARGETS,
     TARGETS,
     linux_compiler_builtins,
 )
 
-TARGET_COMPONENTS = ("lib-base", "lib-gui", "native")
+TARGET_COMPONENTS = ("lib-base", "lib-gui", "lib-profiling", "native")
 COMPONENTS = (
     "bin",
     "tools",
@@ -156,6 +157,7 @@ def publish_locked(args, release, component, target, cid, output, state):
     directory = None
     ignore = None
     sysroot = None
+    profile_license = None
     if component == "bin":
         directory = release_build.host_work(args) / "root"
         data["hosts"] = {args.host: package_manifest.host_entry(args.host, release)}
@@ -188,6 +190,17 @@ def publish_locked(args, release, component, target, cid, output, state):
             if target != HMOS_TARGET:
                 notice = Path("share/licenses") / cid
                 files.append((sysroot / notice, notice))
+        elif component == "lib-profiling":
+            if target not in PROFILING_TARGETS:
+                raise ValueError(f"{target} has no profiling component")
+            cones = [*base, *gui]
+            files = library_files(sysroot, target, component, cones)
+            profile_license = (
+                args.llvm_source / "compiler-rt/LICENSE.TXT"
+                if args.llvm_source
+                else sysroot / "lib" / target / "profiling/compiler-rt/LICENSE.TXT"
+            )
+            inputs.append(profile_license)
         else:
             cones = base if component == "lib-base" else gui
             if not cones:
@@ -226,6 +239,8 @@ def publish_locked(args, release, component, target, cid, output, state):
                             break
                     else:
                         raise ValueError(f"LLVM source archive lacks {name}/llvm/LICENSE.TXT")
+            elif component == "lib-profiling":
+                package_licenses.collect_profiling(stage, profile_license, target)
             elif cones:
                 plan = stage / "share/scoop/install"
                 plan.mkdir(parents=True)

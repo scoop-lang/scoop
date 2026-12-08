@@ -158,6 +158,18 @@ pub fn artifact_candidate_path(
         .join("cone.slib")
 }
 
+/// Lookup for a library whose machine code will be rebuilt from source.
+/// The installed ordinary library can describe its exact dependencies when a phase variant is absent.
+pub fn rebuilt_library_lookup_root<'a>(root: &'a Path, name: &str) -> std::io::Result<&'a Path> {
+    if (root.ends_with("profiling/instrumented") || root.ends_with("profiling/release"))
+        && let Some(ordinary) = root.parent().and_then(Path::parent)
+        && !root.join(format!("{name}.slib")).try_exists()?
+    {
+        return Ok(ordinary);
+    }
+    Ok(root)
+}
+
 pub fn sysroot_library_path(
     sysroot: &Path,
     target: scoop_lir::LirTargetProfile,
@@ -180,4 +192,72 @@ pub fn default_runtime_index(
             (true, true) => "runtime-stress-startup-stats",
         })
         .join("index.cbor")
+}
+
+/// Logical-to-physical counter mapping produced alongside an instrumented slib.
+pub fn profile_map_path(artifact: &Path) -> PathBuf {
+    let mut path = artifact.as_os_str().to_os_string();
+    path.push(".profile.json");
+    PathBuf::from(path)
+}
+
+pub fn default_profiling_runtime_index(
+    sysroot: &Path,
+    target: scoop_lir::LirTargetProfile,
+    stress: bool,
+    startup_stats: bool,
+) -> PathBuf {
+    let ordinary = default_runtime_index(sysroot, target, stress, startup_stats);
+    target_library_root(sysroot, target)
+        .join("profiling")
+        .join(
+            ordinary
+                .parent()
+                .expect("runtime directory")
+                .file_name()
+                .expect("runtime name"),
+        )
+        .join("index.cbor")
+}
+
+pub fn profiling_runtime_archive(sysroot: &Path, target: scoop_lir::LirTargetProfile) -> PathBuf {
+    target_library_root(sysroot, target).join("profiling/runtime/profile.a")
+}
+
+/// Select a single system library set before package and artifact resolution.
+pub fn system_library_root(
+    sysroot: &Path,
+    target: scoop_lir::LirTargetProfile,
+    instrumentation: scoop_protocol::Instrumentation,
+    feedback: bool,
+) -> PathBuf {
+    let root = target_library_root(sysroot, target);
+    match instrumentation {
+        scoop_protocol::Instrumentation::Off if feedback => root.join("profiling/release"),
+        scoop_protocol::Instrumentation::Off => root,
+        scoop_protocol::Instrumentation::Generate => root.join("profiling/instrumented"),
+    }
+}
+
+#[cfg(test)]
+mod profile_library_tests {
+    use super::*;
+
+    #[test]
+    fn rebuilt_library_uses_ordinary_metadata_only_for_missing_phase_variants() {
+        let dir = tempfile::tempdir().unwrap();
+        let phase = dir.path().join("profiling/instrumented");
+        std::fs::create_dir_all(&phase).unwrap();
+        std::fs::write(phase.join("ready.slib"), []).unwrap();
+        assert_eq!(rebuilt_library_lookup_root(&phase, "ready").unwrap(), phase);
+        assert_eq!(
+            rebuilt_library_lookup_root(&phase, "ordinary").unwrap(),
+            dir.path()
+        );
+        let custom = dir.path().join("overrides");
+        assert_eq!(
+            rebuilt_library_lookup_root(&custom, "ordinary").unwrap(),
+            custom
+        );
+    }
 }

@@ -270,6 +270,7 @@ pub(super) fn instructions_without_polls(block: &lir::BasicBlock) -> Vec<&lir::I
 
 pub(super) fn runtime_call(function: mir::RuntimeFn, args: Vec<mir::Expr>) -> mir::Call {
     mir::Call {
+        profile: None,
         target: mir::CallTarget::Direct(mir::Callee::Runtime(function)),
         args,
     }
@@ -277,6 +278,7 @@ pub(super) fn runtime_call(function: mir::RuntimeFn, args: Vec<mir::Expr>) -> mi
 
 pub(super) fn extern_call(function: mir::ExternFunctionId, args: Vec<mir::Expr>) -> mir::Call {
     mir::Call {
+        profile: None,
         target: mir::CallTarget::Direct(mir::Callee::Extern(function)),
         args,
     }
@@ -284,6 +286,7 @@ pub(super) fn extern_call(function: mir::ExternFunctionId, args: Vec<mir::Expr>)
 
 pub(super) fn user_call(function: mir::FunctionId) -> mir::Call {
     mir::Call {
+        profile: None,
         target: mir::CallTarget::Direct(mir::Callee::User(function)),
         args: Vec::new(),
     }
@@ -315,6 +318,7 @@ pub(super) fn body_with_terminator(
 ) -> mir::Body {
     let mut blocks = Arena::new();
     let entry = blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "entry".to_string(),
         statements,
@@ -322,6 +326,7 @@ pub(super) fn body_with_terminator(
         unwind: None,
     });
     mir::Body {
+        profile_entry: None,
         exception_states: Default::default(),
         locals,
         blocks,
@@ -336,6 +341,7 @@ pub(super) fn returning_body(locals: Arena<mir::Local>, value: mir::Expr) -> mir
 
 pub(super) fn cfg_block(blocks: &mut Arena<mir::BasicBlock>, name: &str) -> mir::BlockId {
     blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: name.to_string(),
         statements: Vec::new(),
@@ -400,7 +406,7 @@ pub(super) fn single_catch_body(
         unwind,
         vec![stmt(mir::StatementKind::Eh(mir::EhStatement::LandingPad {
             cleanup: false,
-            state: state,
+            state,
         }))],
         mir::Terminator::Goto(dispatch),
         None,
@@ -412,6 +418,7 @@ pub(super) fn single_catch_body(
             state,
         }))],
         mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: expr(
                 mir::Type::Boolean,
@@ -507,6 +514,7 @@ pub(super) fn single_catch_body(
     );
 
     mir::Body {
+        profile_entry: None,
         exception_states,
         locals,
         blocks,

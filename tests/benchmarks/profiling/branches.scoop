@@ -1,0 +1,31 @@
+@GCLeaf @Extern(lib = "scoop_scalar_phases", name = "bench_kind") fun kind(): Int
+@GCLeaf @Extern(lib = "scoop_scalar_phases", name = "bench_count") fun count(): Int
+@GCLeaf @Extern(lib = "scoop_scalar_phases", name = "bench_begin") fun begin()
+@GCLeaf @Extern(lib = "scoop_scalar_phases", name = "bench_end") fun end()
+
+public fun update(value: ULong, common: Boolean): ULong {
+    if (!common) {
+        val next = value.xor(value.shr(29L))
+        return next * 2862933555777941757uL + 3037000493uL
+    }
+    return value * 6364136223846793005uL + 1442695040888963407uL
+}
+
+fun main() {
+    @Unsafe {
+        val reverse = kind() != 0
+        val limit = count()
+        var value = 42uL
+        var residue = 0
+        var index = 0
+        begin()
+        while (index != limit && limit > 0) {
+            value = update(value, (residue != 0) != reverse)
+            residue += 1
+            if (residue == 100) residue = 0
+            index += 1
+        }
+        end()
+        println(value)
+    }
+}

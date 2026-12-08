@@ -66,6 +66,7 @@ pub struct Param {
 
 #[derive(Debug, Clone)]
 pub struct Body {
+    pub profile_entry: Option<ProfileMarker>,
     pub locals: Arena<Local>,
     pub exception_states: Arena<ExceptionState>,
     pub blocks: Arena<BasicBlock>,
@@ -184,6 +185,7 @@ impl Body {
     pub fn unreachable(locals: Arena<Local>) -> Self {
         let mut blocks = Arena::new();
         let entry = blocks.alloc(BasicBlock {
+            profile: None,
             terminator_origin: Default::default(),
             name: "entry".to_string(),
             statements: Vec::new(),
@@ -191,6 +193,7 @@ impl Body {
             unwind: None,
         });
         Self {
+            profile_entry: None,
             locals,
             exception_states: Arena::new(),
             blocks,
@@ -202,6 +205,7 @@ impl Body {
 
 #[derive(Debug, Clone)]
 pub struct BasicBlock {
+    pub profile: Option<Box<ProfileMarker>>,
     pub terminator_origin: DebugOrigin,
     pub name: String,
     pub statements: Vec<Statement>,
@@ -220,6 +224,8 @@ pub struct Statement {
 
 #[derive(Debug, Clone)]
 pub enum StatementKind {
+    /// An observation, not a language effect or GC safepoint.
+    ProfileCounter(ProfileMarker),
     Expr(Expr),
     Call(CallEffect),
     /// Runs on the normal edge after the complete outer initializer call.
@@ -273,6 +279,20 @@ pub enum CallEffect {
     Value { destination: LocalId, call: Call },
 }
 
+impl CallEffect {
+    pub fn call(&self) -> &Call {
+        match self {
+            Self::Unit(call) | Self::Value { call, .. } => call,
+        }
+    }
+
+    pub fn call_mut(&mut self) -> &mut Call {
+        match self {
+            Self::Unit(call) | Self::Value { call, .. } => call,
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub enum EhStatement {
     /// Capture the active native exception into an independent state.
@@ -302,6 +322,7 @@ pub enum Terminator {
     Goto(BlockId),
     Branch {
         cond: Expr,
+        profile: Option<Box<[ProfileMarker; 2]>>,
         /// Observed weights in true-edge, false-edge order.
         weights: Option<[u32; 2]>,
         then_block: BlockId,
@@ -310,6 +331,8 @@ pub enum Terminator {
     /// Compare the integer or logical enum tag against exact-width bit patterns.
     Switch {
         value: Expr,
+        profile: Option<Box<scoop_profile::SwitchEdges<ProfileMarker>>>,
+        weights: Option<Box<scoop_profile::SwitchEdges<u32>>>,
         cases: Vec<(u64, BlockId)>,
         otherwise: BlockId,
     },
@@ -753,7 +776,13 @@ impl StringConcatPart {
 #[derive(Debug, Clone, Copy)]
 pub enum ReceiverClassOperation {
     Record(u64),
-    Equals(ClassId),
+    Equals(GuardedClass),
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum GuardedClass {
+    Class(ClassId),
+    Closure(ClosureClassId),
 }
 
 #[derive(Debug, Clone)]
@@ -768,7 +797,10 @@ pub enum ExprKind {
     StringConst(ImmortalConstId),
     /// One allocation from already evaluated immortals and merged UTF-8 literals.
     StringConcat(Vec<StringConcatPart>),
-    StringCopy(Box<crate::StringCopyOperation<Expr>>),
+    StringCopy(
+        Box<crate::StringCopyOperation<Expr>>,
+        Option<Box<ProfileMarker>>,
+    ),
     StringByte(Box<crate::StringByteOperation<Expr>>),
     IntegerLiteral(MirIntegerConstant),
     MachineScalarLiteral(MachineScalarValue),

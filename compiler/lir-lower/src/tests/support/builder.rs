@@ -335,6 +335,7 @@ impl Builder {
             mir::Terminator::Unreachable
         };
         let entry = blocks.alloc(mir::BasicBlock {
+            profile: None,
             terminator_origin: Default::default(),
             name: "entry".to_string(),
             statements,
@@ -349,6 +350,7 @@ impl Builder {
             params,
             return_ty,
             body: mir::Body {
+                profile_entry: None,
                 exception_states: Default::default(),
                 locals,
                 blocks,

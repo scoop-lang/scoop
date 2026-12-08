@@ -36,6 +36,7 @@ struct SuspendSite {
 
 #[derive(Clone)]
 struct ResumeSite {
+    profile: Option<mir::ProfileMarker>,
     block: mir::BlockId,
     statement: usize,
     destination: Option<mir::LocalId>,
@@ -122,6 +123,9 @@ fn transform_function(
             std::mem::replace(&mut function.body, mir::Body::unreachable(Arena::new())),
         )
     };
+    // Logical entry counts invocation of the source callable, before frame
+    // allocation. Resuming the generated driver must not increment it again.
+    let profile_entry = body.profile_entry.take();
     let completion = old_params
         .last()
         .expect("hidden coroutine ABI always has a completion parameter");
@@ -272,6 +276,7 @@ fn transform_function(
 
     let original_entry = body.entry;
     let initial = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "coroutine.initial".to_string(),
         statements: initial_locals
@@ -339,6 +344,7 @@ fn transform_function(
         driver,
         &step_ty,
     );
+    lowerer.functions[function_id].body.profile_entry = profile_entry;
     lowerer.coroutines.functions[coroutine].lowering = mir::CoroutineLowering::StateMachine {
         frame,
         driver,

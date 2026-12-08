@@ -25,11 +25,14 @@ impl<'a> CfgLowerer<'a> {
             }
             smir::ExprKind::StringCopy(operation) => {
                 let mut values = self.lower_operands(operation.operands(), span)?.into_iter();
-                mir::ExprKind::StringCopy(Box::new(operation.map(|_| {
-                    values
-                        .next()
-                        .expect("all copy operands were lowered in order")
-                })))
+                mir::ExprKind::StringCopy(
+                    Box::new(operation.map(|_| {
+                        values
+                            .next()
+                            .expect("all copy operands were lowered in order")
+                    })),
+                    None,
+                )
             }
             smir::ExprKind::Unreachable => {
                 self.seal(mir::Terminator::Unreachable);

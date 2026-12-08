@@ -11,6 +11,30 @@ from target_catalog import HMOS_TARGET, LINUX_GNU_TARGETS, TARGETS, linux_compil
 
 def library_files(sysroot, target, group, cones):
     lib = Path("lib") / target
+    archive = "runtime.lib" if TARGETS[target]["os"] == "windows" else "runtime.a"
+    variants = (
+        "runtime",
+        "runtime-stress",
+        "runtime-startup-stats",
+        "runtime-stress-startup-stats",
+    )
+    if group == "lib-profiling":
+        lib /= "profiling"
+        names = [
+            path
+            for cone in cones
+            for path in (
+                f"instrumented/{cone}.slib",
+                f"instrumented/{cone}.slib.profile.json",
+                f"release/{cone}.slib",
+            )
+        ]
+        names.extend(
+            f"{variant}/{file}"
+            for variant in variants
+            for file in (archive, "index.cbor", "profile.a")
+        )
+        return [(sysroot / lib / name, lib / name) for name in names]
     names = [f"{cone}.slib" for cone in cones]
     if group == "lib-gui":
         names.append(SKIA_LIBRARY)
@@ -18,13 +42,7 @@ def library_files(sysroot, target, group, cones):
             names.extend((*GTK_LIBRARIES, *TRAY_LIBRARIES))
     else:
         system = TARGETS[target]["os"]
-        archive = "runtime.lib" if system == "windows" else "runtime.a"
-        for variant in (
-            "runtime",
-            "runtime-stress",
-            "runtime-startup-stats",
-            "runtime-stress-startup-stats",
-        ):
+        for variant in variants:
             names.extend((variant + "/" + archive, variant + "/index.cbor"))
         names.extend(
             [

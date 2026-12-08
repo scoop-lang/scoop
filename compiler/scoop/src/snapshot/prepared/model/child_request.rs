@@ -239,6 +239,16 @@ impl PreparedBuildGraph {
         .with_optimization(self.context.optimization)
         .with_optimizer(self.context.optimizer)
         .with_debug_info(self.context.debug_info)
+        .with_export_ir(self.export_ir_for(identity))
+        .with_instrumentation(self.context.instrumentation)
+        .with_profile_optimizations(self.context.profile_optimizations)
+        .with_profile_use(
+            self.context
+                .profile_use
+                .as_deref()
+                .map(path_carrier)
+                .transpose()?,
+        )
         .with_native_build(native_build)
         .with_purpose(self.compilation_purpose(identity))
         .map_err(ChildRequestPlanError::Protocol)?

@@ -1,0 +1,45 @@
+package dev.profiling
+class Box(val value: Int)
+class Calls {
+    var receivers = 0
+    var arguments = 0
+    fun target(f: (Int) -> Int): (Int) -> Int { receivers += 1; return f }
+    fun argument(i: Int): Int { arguments += 1; return i }
+}
+fun captured(box: Box): (Int) -> Int = { i ->
+    if (i == 0) gcCollect()
+    if (i == 97) throw ArithmeticException()
+    i + box.value
+}
+fun subtract(i: Int): Int {
+    if (i == 0) gcCollect()
+    if (i == 97) throw ArithmeticException()
+    return i - 10
+}
+fun third(i: Int): Int = 2 * i
+fun invoke(calls: Calls, f: (Int) -> Int, value: Int, depth: Int): Int {
+    if (depth > 0) return invoke(calls, f, value, depth - 1)
+    return calls.target(f)(calls.argument(value))
+}
+fun main(args: Array<String>) {
+    val flip = args.size > 1L
+    val unseen = args.size > 2L
+    val first = captured(Box(7))
+    val second = captured(Box(19))
+    val calls = Calls()
+    var i = 0
+    var sum = 0
+    var caught = 0
+    while (i < 100) {
+        val useCapture = if (flip) i == 99 else i < 99
+        val f: (Int) -> Int = if (unseen) ::third else if (useCapture) {
+            if (i % 2 == 0) first else second
+        } else ::subtract
+        try { sum += invoke(calls, f, i, 8) } catch (_: ArithmeticException) { caught += 1 }
+        i += 1
+    }
+    println(sum)
+    println(caught)
+    println(calls.receivers)
+    println(calls.arguments)
+}

@@ -45,6 +45,7 @@ fn fixture_type(child_source: bool) -> (mir::Module, mir::FunctionId) {
     let current = locals.alloc(local("current", ty.clone()));
     locals[current].mutable = true;
     let call = mir::Call {
+        profile: None,
         target: mir::CallTarget::Interface {
             interface: parent,
             slot: 0,
@@ -174,6 +175,7 @@ fn different_exact_interfaces_keep_distinct_tables() {
     let function = &mut module.functions[scope];
     let source = current(function);
     let call = mir::Call {
+        profile: None,
         target: mir::CallTarget::Interface {
             interface: other,
             slot: 0,

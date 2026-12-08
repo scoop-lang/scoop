@@ -65,6 +65,7 @@ TOOLS = (
     "llvm-objcopy",
     "llvm-strip",
     "llvm-symbolizer",
+    "llvm-profdata",
 )
 WINDOWS_RUNTIME_DLLS = ("libc++.dll", "libunwind.dll")
 SDK_LIBRARIES = ("LLVMDemangle", "LLVMSupport", "LLVMTableGen", "LLVMDebuginfod")
@@ -92,6 +93,10 @@ def patch_sources(source):
                 check=True,
             )
     return changed
+
+
+def host_tools(system):
+    return (*TOOLS, "llvm-profgen") if system == "Linux" else TOOLS
 
 
 def configure(source, build, prefix, cc, cxx, host, release):
@@ -130,7 +135,7 @@ def configure(source, build, prefix, cc, cxx, host, release):
                 "llvm-tblgen",
                 *(
                     tool
-                    for tool in TOOLS
+                    for tool in host_tools(host_configuration["system"])
                     if tool not in ("clang++", "clang-cl", "lld-link", "ld.lld")
                 ),
             )
@@ -225,7 +230,7 @@ def main():
         "host_configuration": host_definition(host),
         "prefix": str(prefix),
     }
-    outputs = [prefix / "bin" / (name + suffix) for name in TOOLS]
+    outputs = [prefix / "bin" / (name + suffix) for name in host_tools(host_config["system"])]
     outputs.append(prefix / "bin" / ("llvm-tblgen" + suffix))
     outputs.extend(prefix / "lib" / f"lib{name}.a" for name in SDK_LIBRARIES)
     outputs += [prefix / "include/llvm-c/Core.h", prefix / "lib/cmake/clang/ClangConfig.cmake"]

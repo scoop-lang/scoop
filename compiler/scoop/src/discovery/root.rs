@@ -27,29 +27,47 @@ impl BuildGraphRequest {
             artifact_search_roots,
             cache_root,
             sysroot,
+            system_library_root,
             target,
             compiler,
             diagnostics,
             optimization,
             optimizer,
             debug_info,
+            export_ir,
+            instrumentation,
+            profile_use,
             purpose,
             jobs,
             generators,
         } = self.into_parts();
 
+        let system_library_root = system_library_root.unwrap_or_else(|| {
+            scoop_toolchain::system_library_root(
+                sysroot.as_path(),
+                target.lir_target(),
+                instrumentation,
+                profile_use.is_some(),
+            )
+        });
         LoadedBuildRoot::from_input(
             root,
             BuildContext {
                 artifact_search_roots,
                 cache_root,
                 sysroot,
+                system_library_root,
                 target,
                 compiler,
                 diagnostics,
                 optimization,
                 optimizer,
                 debug_info,
+                export_ir,
+                instrumentation,
+                profile_optimizations: Default::default(),
+                profile_libraries: None,
+                profile_use,
                 purpose,
                 jobs,
                 generators,
@@ -96,7 +114,7 @@ impl LoadedBuildRoot {
     /// Discovers exact source and prebuilt claims without constructing any
     /// Compile or Link artifact authority.
     pub fn discover(self) -> Result<DiscoveredBuildGraph, BuildGraphDiscoveryError> {
-        match self.root {
+        let mut graph = match self.root {
             LoadedRootInput::Prepared {
                 identity,
                 resolution,
@@ -105,6 +123,8 @@ impl LoadedBuildRoot {
                 source,
                 dependencies,
             } => DiscoveryBuilder::new(source, dependencies, self.context)?.run(),
-        }
+        }?;
+        graph.select_profile_libraries()?;
+        Ok(graph)
     }
 }

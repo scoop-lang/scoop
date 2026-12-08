@@ -73,6 +73,7 @@ pub(super) fn scalar(shuffled: bool) -> Module {
     ]
     .into();
     entry.terminator = Terminator::CondBr {
+        loop_unroll: None,
         weights: None,
         cond: Value::Param(2),
         then_block: yes,

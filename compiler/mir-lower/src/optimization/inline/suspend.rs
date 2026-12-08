@@ -85,6 +85,11 @@ pub(in crate::optimization) fn run(lowerer: &mut Lowerer) {
                     .map(|(id, block)| (id, block.clone()))
                     .collect(),
             };
+            let site = calls[order].profile.clone();
+            let copy =
+                u32::try_from(function.body.blocks.len()).expect("MIR block indices fit u32");
+            let call_block = choice.block;
+            let call_index = choice.statement;
             let expansion = clone::apply(
                 &mut function,
                 &template.function,
@@ -96,7 +101,17 @@ pub(in crate::optimization) fn run(lowerer: &mut Lowerer) {
                 &mut state.ancestry,
                 &sites::auxiliary_locals(&template.calls),
             );
-            sites::splice(&mut calls, order, &template.calls, &expansion);
+            if lowerer.profiling == Some(crate::profiling::PlanMode::Generate) {
+                let prefix = &mut function.body.blocks[call_block].statements;
+                if let Some(origin) = &site {
+                    prefix.insert(call_index, origin.clone().statement());
+                }
+                if let Some(mut entry) = template.function.body.profile_entry.clone() {
+                    entry.inline_at(site.as_ref(), copy);
+                    prefix.push(entry.statement());
+                }
+            }
+            sites::splice(&mut calls, order, &template.calls, &expansion, copy);
         }
         lowerer.functions[id] = function;
         lowerer

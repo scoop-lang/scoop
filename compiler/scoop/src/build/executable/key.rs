@@ -47,6 +47,7 @@ pub(super) fn of(request: &Request<'_>) -> BuildResult<Digest256> {
             request.target.apple_minimum_os().map(|v| v.packed()),
         ),
         (
+            request.function_order,
             request.keep_symbols(),
             options.output_kind.dead_strip(
                 request.target.lir_target(),

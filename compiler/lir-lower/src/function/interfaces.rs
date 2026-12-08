@@ -200,6 +200,7 @@ impl FunctionLowerer<'_> {
         let present = self.new_block("interface_present");
         let done = self.new_block("interface_ready");
         self.seal(lir::Terminator::CondBr {
+            loop_unroll: None,
             weights: None,
             cond: lir::Value::Temp(non_null),
             then_block: present,

@@ -190,6 +190,7 @@ pub(crate) fn lower(
     } = body;
     let mut blocks = Arena::new();
     let entry = blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "entry".to_string(),
         statements: Vec::new(),
@@ -240,6 +241,7 @@ pub(crate) fn lower(
     );
     LoweredBody {
         body: mir::Body {
+            profile_entry: None,
             exception_states: lowerer.exception_states,
             locals: lowerer.locals,
             blocks: lowerer.blocks,

@@ -151,8 +151,24 @@ pub(super) fn run(module: &mut mir::Module) {
                 Subject::Integer(_) => operand,
                 Subject::Tag(_) => mir::Expr::enum_tag(operand),
             };
+            let edges = |id: mir::BlockId| match &body.blocks[id].terminator {
+                mir::Terminator::Branch { profile, .. } => profile.as_deref(),
+                _ => None,
+            };
+            let origins = (|| {
+                let last = rest.last().copied().unwrap_or(head);
+                let otherwise = edges(last)?[1].clone();
+                let cases = std::iter::once(head)
+                    .chain(rest.iter().copied())
+                    .zip(&cases)
+                    .map(|(id, (bits, _))| Some((*bits, edges(id)?[0].clone())))
+                    .collect::<Option<_>>()?;
+                Some(Box::new(scoop_profile::SwitchEdges { otherwise, cases }))
+            })();
             body.blocks[head].terminator = mir::Terminator::Switch {
                 value,
+                profile: origins,
+                weights: None,
                 cases,
                 otherwise: next,
             };

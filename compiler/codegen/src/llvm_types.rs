@@ -411,7 +411,11 @@ pub(crate) fn tagged_ty<'ctx>(
     align: u64,
     scan: &RefScan,
 ) -> Result<inkwell::types::StructType<'ctx>, CodegenError> {
-    if size < tag.bytes() || align < tag.bytes() || !align.is_power_of_two() || size % align != 0 {
+    if size < tag.bytes()
+        || align < tag.bytes()
+        || !align.is_power_of_two()
+        || !size.is_multiple_of(align)
+    {
         return Err(CodegenError::internal(format!(
             "invalid tagged enum size/alignment {size}/{align}"
         )));

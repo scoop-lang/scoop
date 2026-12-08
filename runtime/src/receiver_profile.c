@@ -1,4 +1,5 @@
 #include "scoop_rt.h"
+#include "profiling.h"
 #include "platform/primitives.h"
 
 #include <inttypes.h>
@@ -16,14 +17,7 @@ static ScoopPlatformMutex profile_lock = SCOOP_PLATFORM_MUTEX_INIT;
 static ScoopPlatformOnce profile_once = SCOOP_PLATFORM_ONCE_INIT;
 static bool enabled;
 
-static void write_profile(void) {
-    const char *path = getenv("SCOOP_RECEIVER_PROFILE");
-    if (path == NULL || *path == '\0') return;
-    FILE *file = fopen(path, "w");
-    if (file == NULL) {
-        perror("SCOOP_RECEIVER_PROFILE");
-        return;
-    }
+void scoop_receiver_write(FILE *file) {
     scoop_runtime_platform_mutex_lock(&profile_lock);
     fputs("[optimization]\nreceivers = [\n", file);
     for (size_t i = 0; i < sizeof(buckets) / sizeof(*buckets); ++i) {
@@ -34,12 +28,24 @@ static void write_profile(void) {
     }
     fputs("]\n", file);
     scoop_runtime_platform_mutex_unlock(&profile_lock);
+}
+
+static void write_profile(void) {
+    const char *path = getenv("SCOOP_RECEIVER_PROFILE");
+    if (path == NULL || *path == '\0') return;
+    FILE *file = fopen(path, "w");
+    if (file == NULL) {
+        perror("SCOOP_RECEIVER_PROFILE");
+        return;
+    }
+    scoop_receiver_write(file);
     if (fclose(file) != 0) perror("SCOOP_RECEIVER_PROFILE");
 }
 
 static void enable_profile(void) {
     const char *path = getenv("SCOOP_RECEIVER_PROFILE");
-    enabled = path != NULL && *path != '\0' && atexit(write_profile) == 0;
+    enabled = scoop_profile_receiver_file() != NULL ||
+              (path != NULL && *path != '\0' && atexit(write_profile) == 0);
 }
 
 void scoop_rt_record_receiver(uint64_t site, const ScoopTypeDescriptor *td) {

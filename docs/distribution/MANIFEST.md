@@ -23,6 +23,11 @@ gui = "lib-gui-aarch64-apple-ios"
 vendor-base = ["vendor-base-common", "vendor-backtrace"]
 vendor-gui = ["vendor-gui-common"]
 
+[targets.aarch64-apple-darwin]
+base = "lib-base-aarch64-apple-darwin"
+gui = "lib-gui-aarch64-apple-darwin"
+profiling = "lib-profiling-aarch64-apple-darwin"
+
 [targets.aarch64-unknown-linux-ohos]
 base = "lib-base-aarch64-unknown-linux-ohos"
 gui = "lib-gui-aarch64-unknown-linux-ohos"
@@ -37,6 +42,8 @@ sha256 = "<64 lowercase hex digits>"
 ```
 
 默认安装选择宿主 `bin`、全局 `tools` 和 `sources`、所选目标的 `base` 与必需的 `native`。各目标的 `requirements` 记录对应 OS、SDK 与 ABI 的要求。GUI 可单独追加，安装器同时选取同目标的 base。Apple Silicon 的 `ios` 可一次选择两套目标的 base 与 GUI。musl 提供 base。
+
+`profiling` 是同 target 的可选完整模板/采集组件，缺省安装不选择它。引用存在时，归档提供 Profiling/full 与 Release/full 两套系统库、训练位置映射、profiling runtime 和目标 compiler-rt profile archive；两套库均包含该目标所有系统 Cone。它依赖同 target 的 base 及原有必要 native 组件；使用 GUI 的 native 资源仍需 gui。不存在引用表示这个 release/target 未提供该组件。追加、移除与升级沿既有组件选择，不把它当作新的 target 或版本。
 
 `component add vendor-base --target T` 和 `component add vendor-gui --target T` 按数组选择上游源码。多个目标共用的归档只下载一次，最后一个使用它的选择撤销时才删除。整组 `vendor` 包含可选的宿主 `vendor-llvm` 以及已选目标和库对应的上游源码。更新时继承这些选择。
 

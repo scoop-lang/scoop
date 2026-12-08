@@ -14,6 +14,7 @@ use crate::{
 mod error;
 mod executable;
 mod outcome;
+mod profiling;
 mod request;
 pub use error::*;
 pub use outcome::*;
@@ -58,6 +59,7 @@ fn prepare(
     } else {
         scoop_toolchain::FinalOutputKind::Executable
     };
+    let uses_profile = request.graph.profile_use().is_some();
     let graph = request.graph;
     if request.require_executable && graph.root_kind() == RequestedConeKind::Library {
         return Err(BuildFailure::tool(
@@ -90,6 +92,19 @@ fn prepare(
         prepared.observe_dumps(dumps).map_err(output_error)?;
     }
     let publish = move |graph: crate::BuildGraphOutcome| {
+        let profiling = (request.profile == BuildProfile::Profiling)
+            .then(|| profiling::collect(&graph))
+            .transpose()?;
+        let profile_use = uses_profile.then(|| profiling::collect_use(&graph));
+        if request.profile_use_required
+            && !profile_use
+                .as_ref()
+                .is_some_and(ProfileUseBuildOutput::used)
+        {
+            return Err(BuildFailure::tool(scoop_source::DiagnosticCode::E2001, BuildFailurePhase::ChildOutput,
+                "profile feedback was not consumed by any optimization; train the current program again")
+                .with_context(graph.warnings(), &sources));
+        }
         let finish = || -> BuildResult<_> {
             if request.emit_slib || matches!(graph, crate::BuildGraphOutcome::Library { .. }) {
                 let native_outputs = scoop_toolchain::native_output::publish_native_outputs(
@@ -111,11 +126,42 @@ fn prepare(
                         ),
                     )
                     .map_err(output_error)?;
+                if graph.root().artifact().summary().instrumentation()
+                    == scoop_profile::Instrumentation::Generate
+                {
+                    let source = scoop_toolchain::profile_map_path(graph.root().artifact_locator());
+                    let destination = scoop_toolchain::profile_map_path(output.path());
+                    OutputLocation::new(&destination)
+                        .map_err(output_error)?
+                        .publish(
+                            &source,
+                            Some(
+                                graph
+                                    .root()
+                                    .artifact()
+                                    .summary()
+                                    .artifact_fingerprint()
+                                    .as_array(),
+                            ),
+                        )
+                        .map_err(output_error)?;
+                }
                 return Ok((None, native_outputs));
             }
             let native_outputs =
                 scoop_toolchain::swift::SwiftProduct::outputs(graph.swift_products())
                     .map_err(output_error)?;
+            let function_order = if request.profile_function_layout {
+                scoop_profile::function_order(
+                    graph
+                        .artifacts()
+                        .iter()
+                        .filter_map(|n| n.profile_use())
+                        .flat_map(|summary| &summary.hot_calls),
+                )
+            } else {
+                Vec::new()
+            };
             let linked = executable::get(executable::Request {
                 graph: &graph,
                 runtime: &request.runtime,
@@ -129,6 +175,7 @@ fn prepare(
                 enable_startup_stats: request.enable_startup_stats,
                 output: output.path(),
                 native_outputs: &native_outputs,
+                function_order: &function_order,
             })?;
             if let Some(file) = &linked.debug_file {
                 OutputLocation::new(&file.kind.output_path(output.path()))
@@ -169,11 +216,14 @@ fn prepare(
         let (executable, native_outputs) =
             finish().map_err(|error| error.with_context(graph.warnings(), &sources))?;
         let build = BuiltArtifacts {
+            invocation: request.invocation,
             output: output.path().to_owned(),
             native_outputs,
             profile: request.profile,
             graph,
             sources,
+            profiling,
+            profile_use,
         };
         let native_app = build.graph.root().artifact().summary().cone().kind()
             == scoop_slib::ConeKind::NativeApp;
@@ -199,6 +249,7 @@ fn prepare(
     Ok((prepared, publish))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn runtime_input(
     input: &RuntimeInput,
     target: &ResolvedTargetProfile,
@@ -207,6 +258,7 @@ fn runtime_input(
     vendor_root: &Path,
     enable_gc_stress: bool,
     enable_startup_stats: bool,
+    enable_profiling: bool,
 ) -> BuildResult<(RuntimeObjectSet, PathBuf, Vec<PathBuf>)> {
     let failure =
         |code, message: String| BuildFailure::tool(code, BuildFailurePhase::RuntimeBuild, message);
@@ -229,6 +281,9 @@ fn runtime_input(
             objects
                 .require_startup_stats(enable_startup_stats)
                 .map_err(link_failure)?;
+            objects
+                .require_profiling(enable_profiling)
+                .map_err(link_failure)?;
             let mut paths = objects.input_paths().to_vec();
             paths.push(index.clone());
             Ok((objects, index.clone(), paths))
@@ -248,6 +303,16 @@ fn runtime_input(
                     .map_err(|error| failure(error.code(), error.to_string()))?,
                 )
             };
+            let profile_runtime = if enable_profiling {
+                let sysroot = scoop_toolchain::configured_sysroot_root(final_link.sysroot.clone())
+                    .map_err(|e| failure(e.code(), e.to_string()))?;
+                Some(scoop_toolchain::profiling_runtime_archive(
+                    &sysroot,
+                    target.lir_target(),
+                ))
+            } else {
+                None
+            };
             let runtime = build_runtime(RuntimeBuildRequest {
                 target,
                 runtime_root: root,
@@ -256,6 +321,7 @@ fn runtime_input(
                 optimization: Default::default(),
                 enable_gc_stress,
                 enable_startup_stats,
+                profile_runtime: profile_runtime.as_deref(),
                 unwind_prefix: unwind.as_deref(),
             })
             .map_err(|error| failure(error.code(), error.to_string()))?;

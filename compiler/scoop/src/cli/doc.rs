@@ -115,6 +115,8 @@ pub(super) fn execute(
                 purpose: scoop_protocol::CompilationPurpose::Production,
                 target: selection.target().contract().canonical_triple(),
                 sysroot: &sysroot,
+                rebuild_cones: &[],
+                system_library_root: None,
                 search: &search,
             },
         )?);
@@ -135,6 +137,7 @@ pub(super) fn execute(
             .collect::<Result<_, _>>()
             .map_err(config)?,
         cache_root: cache.clone(),
+        system_library_root: scoop_toolchain::target_library_root(&sysroot, selection.target()),
         sysroot: TrustedSysrootRoot::new(sysroot).map_err(config)?,
         target: GraphTarget::requested(target.clone()).map_err(config)?,
         compiler: compiler.clone(),
@@ -142,6 +145,11 @@ pub(super) fn execute(
         optimization: Default::default(),
         optimizer: Default::default(),
         debug_info: scoop_lir::DebugInfoLevel::None,
+        export_ir: scoop_protocol::IrTemplateExport::Default,
+        instrumentation: scoop_profile::Instrumentation::Off,
+        profile_optimizations: Default::default(),
+        profile_libraries: None,
+        profile_use: None,
         purpose: scoop_protocol::CompilationPurpose::Production,
         jobs: args.jobs.unwrap_or_else(|| {
             std::thread::available_parallelism().unwrap_or(std::num::NonZeroUsize::MIN)

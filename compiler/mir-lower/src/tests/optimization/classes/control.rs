@@ -14,6 +14,7 @@ fn an_outer_iteration_object_keeps_mutable_state_through_an_inner_loop() {
         body.locals[named(body, "before")].ty.clone(),
     ))));
     let outer = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "outer.creation".into(),
         statements: creation,
@@ -21,6 +22,7 @@ fn an_outer_iteration_object_keeps_mutable_state_through_an_inner_loop() {
         unwind: None,
     });
     let inner = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "inner.update".into(),
         statements: reads,
@@ -30,6 +32,7 @@ fn an_outer_iteration_object_keeps_mutable_state_through_an_inner_loop() {
     body.blocks[entry].terminator = mir::Terminator::Goto(outer);
     body.blocks[outer].terminator = mir::Terminator::Goto(inner);
     body.blocks[inner].terminator = mir::Terminator::Branch {
+        profile: None,
         weights: None,
         cond: value(body, "flag"),
         then_block: inner,

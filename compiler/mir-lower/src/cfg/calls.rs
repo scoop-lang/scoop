@@ -104,6 +104,7 @@ impl CfgLowerer<'_> {
         let pending = self.call_pending_context();
         self.ensure_unwind_context();
         self.call_sites.push(CallSite {
+            profile: None,
             block: self.current,
             statement: self.blocks[self.current].statements.len(),
             pending,
@@ -119,7 +120,11 @@ impl CfgLowerer<'_> {
         destination: Option<mir::LocalId>,
         span: Span,
     ) -> Option<mir::Expr> {
-        let normalized = mir::Call { target, args };
+        let normalized = mir::Call {
+            profile: None,
+            target,
+            args,
+        };
         if return_ty == mir::Type::Unit {
             assert!(
                 destination.is_none(),
@@ -156,6 +161,7 @@ impl CfgLowerer<'_> {
         let pending = self.call_pending_context();
         self.ensure_unwind_context();
         self.call_sites.push(CallSite {
+            profile: None,
             block: self.current,
             statement: self.blocks[self.current].statements.len(),
             pending,

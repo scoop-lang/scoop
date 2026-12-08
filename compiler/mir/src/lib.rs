@@ -33,6 +33,9 @@ pub mod cfg;
 pub mod optimization_report;
 pub mod optimizer;
 
+mod profiling;
+pub use profiling::*;
+
 mod data_borrow;
 pub use data_borrow::*;
 

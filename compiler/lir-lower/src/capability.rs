@@ -110,7 +110,7 @@ fn validate_statement(
             validate_expr(module, roots, dependencies, function, object)?;
             validate_expr(module, roots, dependencies, function, value)
         }
-        mir::StatementKind::Eh(_) => Ok(()),
+        mir::StatementKind::Eh(_) | mir::StatementKind::ProfileCounter(_) => Ok(()),
     }
 }
 
@@ -210,7 +210,7 @@ fn expression_requirement(
     expression: &mir::Expr,
 ) -> Option<StrongLirMaterializationRequirement> {
     match &expression.kind {
-        mir::ExprKind::StringCopy(operation) => match operation.as_ref() {
+        mir::ExprKind::StringCopy(operation, _) => match operation.as_ref() {
             mir::StringCopyOperation::FromBytes(array)
             | mir::StringCopyOperation::FromBytePrefix { array, .. }
             | mir::StringCopyOperation::StringIntoBytes { target: array, .. }
@@ -254,10 +254,11 @@ fn expression_requirement(
             unavailable_descriptor(module, roots, dependencies, &expression.ty)
         }
         mir::ExprKind::ReceiverClass { operation, .. } => match *operation {
-            mir::ReceiverClassOperation::Equals(class) => {
+            mir::ReceiverClassOperation::Equals(mir::GuardedClass::Class(class)) => {
                 unavailable_descriptor(module, roots, dependencies, &mir::Type::Class(class))
             }
-            mir::ReceiverClassOperation::Record(_) => None,
+            mir::ReceiverClassOperation::Record(_)
+            | mir::ReceiverClassOperation::Equals(mir::GuardedClass::Closure(_)) => None,
         },
         mir::ExprKind::IsInstance { check_ty, .. } => {
             unavailable_descriptor(module, roots, dependencies, check_ty)

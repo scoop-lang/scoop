@@ -26,6 +26,7 @@ TOOLS = (
     "llvm-objcopy",
     "llvm-strip",
     "llvm-symbolizer",
+    "llvm-profdata",
     "dsymutil",
 )
 WINDOWS_TOOLS = ("llvm-rc", "llvm-windres", "llvm-cvtres")
@@ -50,7 +51,8 @@ def stage(root, prefix, host_system):
     private = root / "libexec/llvm"
     (private / "bin").mkdir(parents=True)
     native = {}
-    for name in (*TOOLS, *(WINDOWS_TOOLS if windows else ())):
+    extra = {"Windows": WINDOWS_TOOLS, "Linux": ("llvm-profgen",)}.get(host_system, ())
+    for name in (*TOOLS, *extra):
         source = (prefix / "bin" / (name + suffix)).resolve(strict=True)
         destination = private / "bin" / (name + suffix)
         if source in native and not windows:

@@ -84,14 +84,14 @@ pub(super) fn dependency(
                 if let Some(basename) = path.file_name() {
                     add(priority as u8, root.join(basename), false);
                 }
-                if let Some((prefix, rest)) = name.split_once(".framework/") {
-                    if let Some(framework) = Path::new(prefix).file_name() {
-                        add(
-                            priority as u8,
-                            root.join(format!("{}.framework/{rest}", framework.to_string_lossy())),
-                            false,
-                        );
-                    }
+                if let Some((prefix, rest)) = name.split_once(".framework/")
+                    && let Some(framework) = Path::new(prefix).file_name()
+                {
+                    add(
+                        priority as u8,
+                        root.join(format!("{}.framework/{rest}", framework.to_string_lossy())),
+                        false,
+                    );
                 }
             }
         }

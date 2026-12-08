@@ -23,7 +23,10 @@ pub(super) fn inline(outcome: InlineOutcome) -> &'static str {
     }
 }
 
-pub(super) fn estimate(estimate: &InlineEstimate) -> Value {
+pub(super) fn estimate(
+    estimate: &InlineEstimate,
+    inlined_at: &[scoop_profile::InlineOrigin],
+) -> Value {
     json!({
         "original": {"execution": estimate.original_execution, "size": estimate.original_size},
         "baseline": {"execution": estimate.baseline_execution, "size": estimate.baseline_size},
@@ -38,19 +41,62 @@ pub(super) fn estimate(estimate: &InlineEstimate) -> Value {
         "remaining_growth": estimate.remaining_growth, "in_loop": estimate.in_loop,
         "region_remaining_growth": estimate.region_remaining_growth,
         "caller_remaining_growth": estimate.caller_remaining_growth,
-        "heat": {
-            "source": match estimate.heat.source {
-                InlineHeatSource::Ordinary => "ordinary",
-                InlineHeatSource::Loop => "loop",
-                InlineHeatSource::ColdExit => "cold-exit",
-            },
-            "loop_depth": estimate.heat.loop_depth,
-            "loop_header": estimate.heat.loop_header.map(|id| id.into_raw().into_u32()),
-            "numerator": estimate.heat.numerator, "denominator": estimate.heat.denominator,
-        },
+        "heat": heat(estimate.heat, inlined_at),
         "caller_size": estimate.caller_size, "result_used": estimate.result_used,
         "arguments": {"constant": estimate.constant_arguments, "exact_type": estimate.exact_arguments},
     })
+}
+
+pub(super) fn heat(heat: InlineHeat, inlined_at: &[scoop_profile::InlineOrigin]) -> Value {
+    json!({
+        "source": match heat.source {
+            InlineHeatSource::Ordinary => "ordinary",
+            InlineHeatSource::Loop => "loop",
+            InlineHeatSource::ColdExit => "cold-exit",
+            InlineHeatSource::Profile => "profile",
+            InlineHeatSource::Sample => "cpu-sample",
+        },
+        "loop_depth": heat.loop_depth,
+        "loop_header": heat.loop_header.map(|id| id.into_raw().into_u32()),
+        "numerator": heat.numerator, "denominator": heat.denominator,
+        "sample": heat.sample.map(|(location,weight)| json!({"location":location,"inlined_at":inlined_at,"weight":weight})),
+        "profile": heat.profile.map(|profile| json!({
+            "location": profile.location,
+            "inlined_at": inlined_at,
+            "absolute": count(profile.count),
+            "global_heat": profile.global,
+            "frequency": match profile.frequency {
+                Ok(value) => json!({"calls": value.calls, "entries": value.entries,
+                    "partial": value.partial}),
+                Err(reason) => json!({"unavailable": missing(reason)}),
+            },
+        })),
+    })
+}
+
+pub(super) fn count(count: scoop_profile::Count) -> Value {
+    match count {
+        scoop_profile::Count::Observed { value, partial } => {
+            json!({"count": value, "partial": partial})
+        }
+        scoop_profile::Count::Missing(reason) => json!({"count": null, "missing": missing(reason)}),
+    }
+}
+
+fn missing(reason: scoop_profile::MissingCount) -> &'static str {
+    use scoop_profile::MissingCount::*;
+    match reason {
+        MissingBody => "missing-body",
+        BodyChanged => "body-changed",
+        NotEmitted => "not-emitted",
+        UnmatchedContext => "unmatched-inline-context",
+        GeneratedContext => "generated-inline-context",
+        MissingRecord => "missing-record",
+        ZeroEntry => "zero-entry",
+        InconsistentFlow => "inconsistent-flow",
+        InvalidDifference => "invalid-difference",
+        Overflow => "overflow",
+    }
 }
 
 fn cost(cost: InlineCost) -> Value {

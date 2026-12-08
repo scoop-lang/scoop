@@ -2,6 +2,7 @@
 
 use std::path::Path;
 
+use scoop_identity::{ConeCoordinate, RequestedConeKind};
 use scoop_manifest::{DependencyCoordinateKey as Key, ParsedConeManifest};
 use scoop_protocol::{
     CompilationPurpose, HostPathCarrier,
@@ -94,6 +95,8 @@ fn resolve_request(
         },
         target: request.target,
         sysroot: path(&request.sysroot)?,
+        rebuild_cones: request.rebuild_cones.into_iter().collect(),
+        system_library_root: request.system_library_root.as_ref().map(path).transpose()?,
         artifact_roots: request
             .artifact_roots
             .iter()
@@ -129,32 +132,17 @@ fn project_root(root: ResolvedRoot) -> PmResult<PreparedResolutionV1> {
             PackageInput::Source(member) => {
                 let include_tests = root.resolution.purpose == Purpose::Test
                     && node.coordinate == root.resolution.root_coordinate;
-                let manifest = ParsedConeManifest::bind_package(
-                    &member.document,
-                    node.coordinate.clone(),
-                    &node.dependencies,
-                    include_tests.then_some(node.test_dependencies.as_slice()),
-                )
-                .map_err(|error| {
-                    PmError::new(
-                        error.code(),
-                        format!("{}: {error}", member.manifest.display()),
-                    )
-                })?;
                 PreparedConeV1::Source {
                     shared_source: matches!(
                         &node.source,
                         crate::lockfile::LockedSource::Git { .. }
                             | crate::lockfile::LockedSource::Registry { .. }
                     ),
-                    config: Box::new(ExpandedConeInputV1 {
-                        input_root: host(&member.input_directory)?,
-                        root: host(&member.directory)?,
-                        manifest_path: host(&member.manifest)?,
-                        manifest_text: member.manifest_text.clone(),
-                        manifest,
-                        metadata: member.cone.metadata.clone(),
-                    }),
+                    config: Box::new(expand_member(
+                        member,
+                        &node.dependencies,
+                        include_tests.then_some(node.test_dependencies.as_slice()),
+                    )?),
                 }
             }
             PackageInput::Prebuilt { path, summary } => PreparedConeV1::Prebuilt {
@@ -178,6 +166,99 @@ fn project_root(root: ResolvedRoot) -> PmResult<PreparedResolutionV1> {
         target: root.resolution.target,
         nodes,
     })
+}
+
+fn expand_member(
+    member: &crate::WorkspaceMember,
+    dependencies: &[ConeCoordinate],
+    tests: Option<&[ConeCoordinate]>,
+) -> PmResult<ExpandedConeInputV1> {
+    let manifest = ParsedConeManifest::bind_package(
+        &member.document,
+        member.cone.coordinate.clone(),
+        dependencies,
+        tests,
+    )
+    .map_err(|error| {
+        PmError::new(
+            error.code(),
+            format!("{}: {error}", member.manifest.display()),
+        )
+    })?;
+    Ok(ExpandedConeInputV1 {
+        input_root: host(&member.input_directory)?,
+        root: host(&member.directory)?,
+        manifest_path: host(&member.manifest)?,
+        manifest_text: member.manifest_text.clone(),
+        manifest,
+        metadata: member.cone.metadata.clone(),
+    })
+}
+
+/// Bind a library source to the application's resolved edges without resolving a second graph.
+pub fn bind_library(
+    directory: &Path,
+    coordinate: &ConeCoordinate,
+    target: &str,
+    dependencies: &[ConeCoordinate],
+) -> PmResult<Option<ExpandedConeInputV1>> {
+    let cache = crate::cache::PackageCache::resolve(directory, None)?;
+    let workspace = crate::Workspace::discover_cached(
+        directory,
+        Some(directory),
+        &cache,
+        None,
+        Default::default(),
+    )?;
+    let Some(member) = workspace
+        .members
+        .get(&Key::from_coordinate(coordinate))
+        .filter(|member| {
+            &member.cone.coordinate == coordinate && member.cone.kind == RequestedConeKind::Library
+        })
+    else {
+        return Ok(None);
+    };
+    let selection = scoop_toolchain::select_target(target)
+        .map_err(|error| PmError::new(error.code(), error.to_string()))?;
+    let target = scoop_toolchain::source_target(selection.target().id())
+        .map_err(|error| PmError::new(error.code(), error.to_string()))?;
+    let mut actual: std::collections::BTreeMap<_, _> = dependencies
+        .iter()
+        .map(|edge| (Key::from_coordinate(edge), edge))
+        .collect();
+    let mismatch = |key: &Key| {
+        PmError::new(
+            scoop_source::DiagnosticCode::E2106,
+            format!(
+                "source {} for {coordinate} disagrees with the resolved dependency {key}",
+                member.manifest.display()
+            ),
+        )
+    };
+    for (key, declaration) in &member.cone.dependencies {
+        if declaration
+            .when
+            .as_ref()
+            .is_some_and(|condition| !condition.matches(&target))
+        {
+            continue;
+        }
+        let edge = actual.remove(key).ok_or_else(|| mismatch(key))?;
+        if let Some(range) = &declaration.request.requirement {
+            let version = semver::Version::parse(edge.version()).map_err(|_| mismatch(key))?;
+            if !range.matches(&version) {
+                return Err(mismatch(key));
+            }
+        }
+    }
+    if let Some((key, _)) = actual
+        .into_iter()
+        .find(|(_, edge)| **edge != ConeCoordinate::reserved_core())
+    {
+        return Err(mismatch(&key));
+    }
+    expand_member(member, dependencies, None).map(Some)
 }
 
 fn path(carrier: &HostPathCarrier) -> PmResult<std::path::PathBuf> {

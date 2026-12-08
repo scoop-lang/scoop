@@ -4,6 +4,7 @@ use mir::optimization_report::{AllocationKind, AllocationOutcome, OptimizationDe
 fn handler(body: &mut mir::Body, value: mir::Expr) -> mir::BlockId {
     let state = body.exception_states.alloc(mir::ExceptionState);
     body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "handler".into(),
         statements: vec![
@@ -55,6 +56,7 @@ fn initialized_fields_are_replaced_in_both_normal_and_exception_paths() {
     let handler = handler(body, current);
     let updates = body.blocks[entry].statements.split_off(4);
     let protected = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "protected".into(),
         statements: updates,
@@ -104,6 +106,7 @@ fn later_alias_definitions_do_not_hide_the_previous_iteration_from_a_handler() {
     let alias = body.blocks[entry].statements.remove(3);
     body.blocks[entry].statements.truncate(3);
     let update = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: Default::default(),
         name: "update.alias".into(),
         statements: vec![alias],

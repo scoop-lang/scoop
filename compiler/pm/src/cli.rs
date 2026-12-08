@@ -54,6 +54,17 @@ enum Command {
     Update(resolve::UpdateArgs),
     /// Prepare local inputs using one JSON request on stdin and response on stdout.
     Prepare,
+    /// Bind installed library sources to dependencies already resolved by the application.
+    #[command(hide = true)]
+    BindLibrary {
+        directory: PathBuf,
+        #[arg(long, value_parser = scoop_manifest::package::format::parse_coordinate)]
+        coordinate: scoop_identity::ConeCoordinate,
+        #[arg(long)]
+        target: String,
+        #[arg(long, value_parser = scoop_manifest::package::format::parse_coordinate)]
+        dependency: Vec<scoop_identity::ConeCoordinate>,
+    },
 }
 
 #[derive(Args)]
@@ -115,6 +126,19 @@ fn execute(cli: Cli) -> PmResult<()> {
         Command::Fetch(args) => resolve::execute(args, true, None, None),
         Command::Update(args) => resolve::update(args),
         Command::Prepare => prepare(),
+        Command::BindLibrary {
+            directory,
+            coordinate,
+            target,
+            dependency,
+        } => {
+            let source =
+                scoop_pm::prepare::bind_library(&directory, &coordinate, &target, &dependency)?;
+            let json = serde_json::to_string(&source).map_err(|error| {
+                PmError::new(scoop_source::DiagnosticCode::ICE2501, error.to_string())
+            })?;
+            print_line(format_args!("{json}"))
+        }
     }
 }
 

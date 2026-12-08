@@ -1,0 +1,6 @@
+schema = 1
+[workspace]
+members = ["hot"]
+[workspace.cone]
+group = "fixture"
+version = "1.0.0"

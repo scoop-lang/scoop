@@ -7,6 +7,42 @@ pub(super) fn dump_instruction(
     buf: &mut String,
 ) {
     match instruction {
+        Instruction::ProfileCounter(observation) => {
+            use scoop_profile::Relation;
+            let counter = &observation.counter;
+            let step = if observation.step.get() == 1 {
+                String::new()
+            } else {
+                format!(" step {}", observation.step)
+            };
+            let source = match observation.relation.as_deref() {
+                None => String::new(),
+                Some(Relation::Alias(slot)) => format!(" = {}", slot.location.position),
+                Some(Relation::Flow { add, subtract }) => {
+                    let positions = |terms: &[scoop_profile::Counter]| {
+                        terms
+                            .iter()
+                            .map(|c| c.location.position.to_string())
+                            .collect::<Vec<_>>()
+                    };
+                    let mut text = format!(" = {}", positions(add).join(" + "));
+                    for negative in positions(subtract) {
+                        text.push_str(&format!(" - {negative}"));
+                    }
+                    text
+                }
+                Some(Relation::Difference { total, edge }) => {
+                    format!(
+                        " = {} - {}",
+                        total.location.position, edge.location.position
+                    )
+                }
+            };
+            buf.push_str(&format!(
+                "    profile {}:{}{step}{source}\n",
+                counter.location.body.body, counter.location.position
+            ));
+        }
         Instruction::TaskContextLoad { out } => {
             buf.push_str(&format!("    t{} = task_context_load\n", out.into_raw()))
         }
@@ -30,6 +66,7 @@ pub(super) fn dump_instruction(
             value_name(*value)
         )),
         Instruction::ByteCopy {
+            profile,
             source,
             target,
             start,
@@ -46,6 +83,11 @@ pub(super) fn dump_instruction(
                 value_name(*start),
                 array_type.into_raw()
             ));
+            if let crate::CopySizeProfile::Size { bytes, weights } = profile {
+                buf.push_str(&format!(
+                    "      guarded-copy-length {bytes} weights={weights:?}\n"
+                ));
+            }
         }
         Instruction::StringCopy {
             out,

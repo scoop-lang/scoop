@@ -66,6 +66,7 @@ pub(super) fn apply(
     mir::visit_terminator_exprs_mut(&mut fast.terminator, &mut replace);
     let fast = body.blocks.alloc(fast);
     let escape = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
         terminator_origin: body.blocks[plan.branch].terminator_origin.clone(),
         name: format!("materialize.{}", body.blocks.len()),
         statements: std::iter::once(allocation)

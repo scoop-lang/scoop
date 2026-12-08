@@ -52,10 +52,15 @@ pub(super) fn render(
     let events = report.events.iter().map(|event| {
         let site = &event.site;
         let mut value = match &event.decision {
-            OptimizationDecision::Inline { target, outcome, estimate } => json!({
+            OptimizationDecision::Inline { target, outcome, estimate, heat } => json!({
                 "pass": "inline", "outcome": decisions::inline(*outcome),
                 "target": target_info(module, target),
-                "estimate": estimate.as_deref().map(decisions::estimate),
+                "estimate": estimate.as_deref().map(|estimate| decisions::estimate(estimate, &event.site.profile_inlined_at)),
+                "heat": decisions::heat(*heat, &event.site.profile_inlined_at),
+            }),
+            OptimizationDecision::StringFusion { heat, fused, parts, concatenations } => json!({
+                "pass": "string-fusion", "fused": fused, "parts": parts,
+                "concatenations": concatenations, "heat": decisions::heat(*heat, &event.site.profile_inlined_at),
             }),
             OptimizationDecision::Allocation { kind, ty, outcome } => json!({
                 "pass": "allocation-elision", "kind": decisions::allocation_kind(*kind),
@@ -72,14 +77,61 @@ pub(super) fn render(
         }));
         value
     }).collect::<Vec<_>>();
-    let value = json!({
+    let mut value = json!({
         "schema": 2, "cone": module.cone.to_string(),
         "optimizer": policy.map(|p| p.to_string()),
         "passes": {"inline": report.inlining, "allocation-elision": report.allocation_elision},
         "rounds": report.rounds, "converged": report.converged,
+        "profile_use": module.meta.profiling.use_summary(),
         "functions": functions, "external_callables": externals,
         "native_callables": native, "events": events,
     });
+    if let Some(feedback) = &module.meta.profiling.feedback {
+        let plans: std::collections::BTreeSet<_> = module
+            .meta
+            .profiling
+            .plans
+            .iter()
+            .map(|plan| plan.key)
+            .collect();
+        value["copy_lengths"] = json!(
+            feedback
+                .copy_lengths
+                .iter()
+                .filter(|(site, _)| plans.contains(&site.location.body))
+                .map(
+                    |(site, distribution)| json!({"site": site, "distribution": distribution,
+                "guard": module.meta.profiling.copy_length_hints.get(site)})
+                )
+                .collect::<Vec<_>>()
+        );
+        value["callable_targets"] = json!(feedback.callable_targets.iter()
+            .filter(|(site, _)| site.cone == module.cone.into())
+            .map(|(site, counts)| json!({"site": site.call, "targets": counts.bodies,
+                "unmapped": counts.unmapped, "promoted": module.meta.profiling.guarded_callables.get(site)}))
+            .collect::<Vec<_>>());
+        value["loop_trips"] = json!(report.loop_trips.iter().map(|row| json!({
+            "function": row.function, "header": row.header.into_raw().into_u32(),
+            "entries": row.entries, "backedges": row.backedges, "heat": row.heat,
+            "requested_unroll_factor": row.preference.map(scoop_profile::LoopUnroll::factor),
+        })).collect::<Vec<_>>());
+        value["switches"] = json!(report.switches.iter().map(|switch| json!({
+            "function": switch.function, "block":switch.block.into_raw().into_u32(),
+            "edges":switch.edges.iter().map(|(case,counter,count)|json!({"case":case,"counter":counter,"count":decisions::count(*count)})).collect::<Vec<_>>(),
+            "weights": switch.weights, "ambiguous": switch.ambiguous,
+        })).collect::<Vec<_>>());
+        value["branches"] = json!(
+            report
+                .branches
+                .iter()
+                .map(|branch| json!({
+                    "function": branch.function, "block": branch.block.into_raw().into_u32(),
+                    "edges": branch.edges, "counts": branch.counts.map(decisions::count),
+                    "weights": branch.weights, "ambiguous": branch.ambiguous,
+                }))
+                .collect::<Vec<_>>()
+        );
+    }
     let mut text = serde_json::to_string_pretty(&value).expect("report values are JSON data");
     text.push('\n');
     text

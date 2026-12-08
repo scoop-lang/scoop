@@ -155,6 +155,7 @@ impl BodyLowerer<'_> {
         }
 
         let call = mir::Call {
+            profile: None,
             target: mir::CallTarget::Direct(mir::Callee::User(source)),
             args,
         };
@@ -203,6 +204,7 @@ impl BodyLowerer<'_> {
 
         let mut blocks = Arena::new();
         let entry = blocks.alloc(mir::BasicBlock {
+            profile: None,
             terminator_origin: Default::default(),
             name: "entry".to_string(),
             statements,
@@ -219,6 +221,7 @@ impl BodyLowerer<'_> {
             params,
             return_ty: mir::Type::Unit,
             body: mir::Body {
+                profile_entry: None,
                 exception_states: Default::default(),
                 locals,
                 blocks,

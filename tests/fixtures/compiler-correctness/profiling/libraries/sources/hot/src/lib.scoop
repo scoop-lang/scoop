@@ -1,0 +1,6 @@
+package fixture.hot
+
+public fun descend(n: Int): Int {
+    if (n == 0) return 7
+    return descend(n - 1) + 1
+}

@@ -38,6 +38,7 @@ pub struct DecodedBootstrapManifest {
     semantic_fingerprints: DecodedSemanticFingerprintRecord,
     sections: Vec<DecodedManifestSection>,
     artifact_fingerprint: Digest256,
+    instrumentation: scoop_profile::Instrumentation,
 }
 
 impl DecodedBootstrapManifest {
@@ -131,6 +132,7 @@ impl DecodedBootstrapManifest {
                 members,
                 semantic_fingerprints,
                 sections,
+                instrumentation: self.instrumentation,
             },
             ArtifactFingerprint::from_array(*self.artifact_fingerprint.as_array()),
         )
@@ -140,7 +142,7 @@ impl DecodedBootstrapManifest {
 
 impl WireEncode for DecodedBootstrapManifest {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        encoder.map(11)?;
+        encoder.map(12)?;
         encoder.field(1)?;
         encoder.bytes(&self.magic)?;
         encoder.field(2)?;
@@ -159,13 +161,15 @@ impl WireEncode for DecodedBootstrapManifest {
         self.semantic_fingerprints.encode(encoder)?;
         encode_array_field(encoder, 10, &self.sections)?;
         encoder.field(11)?;
-        self.artifact_fingerprint.encode(encoder)
+        self.artifact_fingerprint.encode(encoder)?;
+        encoder.field(12)?;
+        self.instrumentation.encode(encoder)
     }
 }
 
 impl WireDecode for DecodedBootstrapManifest {
     fn decode(decoder: &mut Decoder<'_>) -> Result<Self, WireError> {
-        decoder.expect_map(11)?;
+        decoder.expect_map(12)?;
         Ok(Self {
             magic: decoder.field(1, Decoder::owned_bytes)?,
             manifest_schema: decoder.field(2, Decoder::u32)?,
@@ -184,6 +188,7 @@ impl WireDecode for DecodedBootstrapManifest {
                 decoder.decode_array(|decoder, _| DecodedManifestSection::decode(decoder))
             })?,
             artifact_fingerprint: decoder.field(11, Digest256::decode)?,
+            instrumentation: decoder.field(12, scoop_profile::Instrumentation::decode)?,
         })
     }
 }

@@ -246,6 +246,9 @@ fn type_semantics(types: &[TypeArtifacts]) -> StrongTypeDescriptorSemanticPlanSe
             entry: LocalFunctionRef::Managed(functions.alloc_managed()),
         },
         meta: LirMeta {
+            receiver_map: None,
+            profile_bodies: Vec::new(),
+            machine_profile: None,
             debug_types: Default::default(),
             debug_globals: Default::default(),
             exact_types: Vec::new(),

@@ -32,6 +32,7 @@ fn throw_outside_try_is_a_throw_instruction() {
             vec![call_value(
                 exception,
                 mir::Call {
+                    profile: None,
                     target: mir::CallTarget::Direct(mir::Callee::User(make)),
                     args: Vec::new(),
                 },
@@ -237,6 +238,7 @@ fn nested_trys_unwind_to_their_own_pads() {
             state,
         }))],
         mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: expr(
                 mir::Type::Boolean,

@@ -24,8 +24,7 @@ pub(super) fn assemble(
     dump: &mut Vec<EmittedStageDump>,
     stop_after: Option<StageDumpKind>,
     work: &mut native::Work,
-) -> Result<ControlFlow<(), slib::AssembledCrossConeLayoutArtifactV1>, CurrentConeProductionFailure>
-{
+) -> Result<ControlFlow<(), protocols::MachineProduct>, CurrentConeProductionFailure> {
     let closure = machine_dependencies.semantic();
     let dependencies = closure.layout_dependencies().collect::<Vec<_>>();
     let selected = closure
@@ -35,6 +34,35 @@ pub(super) fn assemble(
     let mut report = matches!(request.emit(), StageDumpPolicy::Stages(stages)
         if stages.contains(StageDumpKind::Optimizations))
     .then(mir::optimization_report::OptimizationReport::default);
+    let profile = request
+        .profile_use()
+        .map(|path| {
+            crate::profiling::read_profile(
+                path,
+                Some(
+                    request
+                        .target_selection()
+                        .target()
+                        .contract()
+                        .canonical_triple(),
+                ),
+            )
+        })
+        .transpose()
+        .map_err(CurrentConeProductionFailure::ProfileUse)?;
+    let profiling = match &profile {
+        Some(profile) => scoop_mir_lower::ProfilingInput::Use(&profile.feedback),
+        None if request.instrumentation() == scoop_profile::Instrumentation::Generate => {
+            scoop_mir_lower::ProfilingInput::Generate
+        }
+        None if request.optimization() == lir::OptimizationMode::Release
+            && matches!(request.emit(),
+            StageDumpPolicy::Stages(stages) if stages.contains(StageDumpKind::Symbols)) =>
+        {
+            scoop_mir_lower::ProfilingInput::SampleMap
+        }
+        None => scoop_mir_lower::ProfilingInput::Off,
+    };
     let mir = hir
         .machine_input()
         .lower_selected_mir(
@@ -46,6 +74,9 @@ pub(super) fn assemble(
                     let receivers = match request.current() {
                         ValidatedCurrentConeInput::Manifest { manifest } => {
                             match manifest.parsed().semantic().receiver_profile() {
+                                scoop_manifest::ReceiverProfile::Collect if profile.is_some() => {
+                                    ReceiverFeedback::Indexed
+                                }
                                 scoop_manifest::ReceiverProfile::Collect => {
                                     ReceiverFeedback::Collect
                                 }
@@ -58,14 +89,25 @@ pub(super) fn assemble(
                         ValidatedCurrentConeInput::SingleFile { .. } => ReceiverFeedback::Off,
                     };
                     MirOptimizationOptions {
+                        profile_optimizations: request.profile_optimizations(),
                         receivers,
                         ..MirOptimizationOptions::release(request.optimizer())
                     }
                 }
             },
             report.as_mut(),
+            profiling,
         )
         .map_err(CurrentConeProductionFailure::Mir)?;
+    let mut profile_use = mir.strong.module().meta.profiling.use_summary();
+    if request.profile_use_required()
+        && !profile_use
+            .as_ref()
+            .is_some_and(scoop_profile::UseSummary::used)
+    {
+        return Err(CurrentConeProductionFailure::ProfileUse(crate::profiling::ProfileInputError(
+            "profile feedback was not consumed by any optimization; train the current program again".into())));
+    }
     dump.extend(capture_stage_dump(
         request.emit(),
         StageDumpKind::Mir,
@@ -212,6 +254,12 @@ pub(super) fn assemble(
     drop(selected);
     drop(diagnostics);
     let mut pending = scoop_identity::PendingIdentityValidation::from_graph(identities);
+    if let (Some(profile), Some(summary)) = (&profile, &mut profile_use)
+        && lir.module().meta.target_profile.native_object_format()
+            == lir::NativeObjectFormat::MachO64
+    {
+        summary.hot_calls = lir.module().hot_calls(&profile.feedback);
+    }
     lir.foundation()
         .as_canonical()
         .register_identities(&mut pending)
@@ -254,6 +302,7 @@ pub(super) fn assemble(
         StageDumpKind::Symbols,
         || {
             symbol_report::render(
+                &mir.strong.module().meta.profiling.sample_functions,
                 mir.strong.foundation(),
                 lir.foundation(),
                 &foundation,
@@ -304,6 +353,13 @@ pub(super) fn assemble(
         .map_err(Error::Selection)?;
     drop(identities);
     let (mir_foundation, mir_production) = mir.strong.into_metadata();
+    let profile_map =
+        (request.instrumentation() == scoop_profile::Instrumentation::Generate).then(|| {
+            scoop_codegen::profiling::profile_map(
+                lir.module(),
+                request.target().lir_target().contract().canonical_triple(),
+            )
+        });
     let producer = slib::ProducerRecord::new(concat!("scoopc/", env!("CARGO_PKG_VERSION")))
         .map_err(CurrentConeProductionFailure::Producer)?;
     let identity = cone.identity();
@@ -326,7 +382,8 @@ pub(super) fn assemble(
         &section,
     )
     .map_err(Error::Artifact)?
-    .with_test_directory(hir.test_directory);
+    .with_test_directory(hir.test_directory)
+    .with_instrumentation(request.instrumentation());
     drop(mir_section);
     drop(section);
     drop(source);
@@ -372,7 +429,14 @@ pub(super) fn assemble(
         )
         .with_native_cxx(super::native::cxx(loaded))
         .assemble(objects, generated, publication_dependencies.symbol_owners())
-        .map(ControlFlow::Continue)
+        .map(|artifact| {
+            ControlFlow::Continue(protocols::MachineProduct {
+                artifact,
+                profile_map,
+                profile_use,
+                compiler_inputs: profile.map_or_else(Vec::new, |profile| profile.compiler_inputs),
+            })
+        })
         .map_err(Error::Artifact)
         .map_err(Into::into)
 }

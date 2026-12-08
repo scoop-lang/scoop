@@ -165,3 +165,8 @@ pub(super) const SYSV_AMD64_MACHO_MANAGED_ENTRY: &[&str] =
     &["runtime/src/platform/frame/sysv_amd64_macho.S"];
 pub(super) const WIN64_COFF_MANAGED_ENTRY: &[&str] =
     &["runtime/src/platform/frame/windows_amd64_coff_managed_entry.S"];
+pub(super) const PROFILING: &[&str] = &[
+    "runtime/src/profiling.c",
+    "runtime/src/profiling/path.c",
+    "runtime/src/profiling/gc.c",
+];

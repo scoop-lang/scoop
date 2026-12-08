@@ -39,12 +39,13 @@ pub(super) fn load(
         target.c_bridge_toolchain().profile(),
     )
     .map_err(|cause| error(cause.code(), cause))?;
-    if !objects
-        .archive_path()
-        .try_exists()
-        .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?
-    {
-        return Ok(None);
+    for output in objects.input_paths() {
+        if !output
+            .try_exists()
+            .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?
+        {
+            return Ok(None);
+        }
     }
     Ok(Some(RuntimeBuildOutput {
         objects,

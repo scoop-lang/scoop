@@ -11,6 +11,17 @@ pub(super) fn dump_statements(
     for statement in statements {
         let pad = "  ".repeat(indent);
         match &statement.kind {
+            StatementKind::ProfileCounter(marker) => {
+                let step = if marker.step.get() == 1 {
+                    String::new()
+                } else {
+                    format!(" step {}", marker.step)
+                };
+                out.push_str(&format!(
+                    "{pad}profile {:?} {}:{}{step}\n",
+                    marker.kind, marker.site.plan.0, marker.site.position
+                ));
+            }
             StatementKind::PublishReleaseReady { class, receiver } => {
                 out.push_str(&format!(
                     "{pad}publish_release_ready {}\n",
@@ -130,6 +141,7 @@ pub(super) fn dump_terminator(
             cond,
             then_block,
             else_block,
+            ..
         } => {
             out.push_str(&format!(
                 "{pad}branch bb{} bb{}",
@@ -146,12 +158,21 @@ pub(super) fn dump_terminator(
             value,
             cases,
             otherwise,
+            weights,
+            ..
         } => {
             out.push_str(&format!("{pad}switch"));
             for (bits, target) in cases {
                 out.push_str(&format!(" {bits}:bb{}", block_number(*target)));
             }
-            out.push_str(&format!(" else bb{}\n", block_number(*otherwise)));
+            out.push_str(&format!(" else bb{}", block_number(*otherwise)));
+            if let Some(ordered) = weights
+                .as_ref()
+                .and_then(|w| w.ordered(cases.iter().map(|(bits, _)| *bits)))
+            {
+                out.push_str(&format!(" weights={ordered:?}"));
+            }
+            out.push('\n');
             dump_expr(module, locals, value, indent + 1, out);
         }
         Terminator::Return { value } => {

@@ -73,7 +73,7 @@ def validate(manifest, *, local=False):
         if "base" not in entry:
             raise ValueError(f"Missing base for {target}")
         references.add(entry["base"])
-        references.update(entry[key] for key in ("gui", "native") if key in entry)
+        references.update(entry[key] for key in ("gui", "native", "profiling") if key in entry)
         if not local and (
             not entry.get("vendor-base") or bool(entry.get("gui")) != bool(entry.get("vendor-gui"))
         ):
@@ -100,6 +100,9 @@ def merge(paths, *, local=False):
                 combined[section][key] = value
     combined.update(tools="tools", sources="sources")
     archives = combined["archives"]
+    for target, entry in combined["targets"].items():
+        if (component := "lib-profiling-" + target) in archives:
+            entry["profiling"] = component
     if "vendor-llvm" in archives:
         combined["vendor-llvm"] = "vendor-llvm"
     if local:

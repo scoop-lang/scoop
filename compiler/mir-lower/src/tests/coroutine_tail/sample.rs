@@ -21,6 +21,7 @@ pub(in crate::tests) fn lower_tail(source: &hir::ExportHirOutput, enabled: bool)
             inline: enabled,
             ..Default::default()
         },
+        None,
     )
     .0
 }

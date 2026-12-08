@@ -6,6 +6,7 @@ pub struct ImportedInlineBody {
     pub inline_hint: bool,
     pub callable: ImportedDependencyCallableUseId,
     pub materialization: CallableMaterialization,
+    pub is_suspend: bool,
     pub params: Vec<Param>,
     pub return_ty: TypeId,
     pub body: Body,

@@ -30,9 +30,9 @@ impl Growth {
     }
 
     pub(in crate::optimization::inline) fn region_remaining(&self, heat: InlineHeat) -> usize {
-        let factor = if heat.numerator >= 16 * heat.denominator {
+        let factor = if heat.numerator as u128 >= 16 * heat.denominator as u128 {
             4
-        } else if heat.numerator >= 4 * heat.denominator {
+        } else if heat.numerator as u128 >= 4 * heat.denominator as u128 {
             2
         } else {
             1
@@ -104,7 +104,8 @@ pub(in crate::optimization::inline) fn weighted_benefit(
     benefit: InlineBenefit,
     heat: InlineHeat,
 ) -> usize {
-    base_benefit(benefit) * heat.numerator / heat.denominator
+    (base_benefit(benefit) as u128 * u128::from(heat.numerator) / u128::from(heat.denominator))
+        .min(usize::MAX as u128) as usize
 }
 
 fn base_benefit(benefit: InlineBenefit) -> usize {

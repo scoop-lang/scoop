@@ -47,6 +47,7 @@ fn identity(ty: mir::Type, copies: usize) -> lir::Module {
         parameters,
         ty,
         mir::Body {
+            profile_entry: None,
             exception_states: Default::default(),
             locals,
             blocks,
@@ -130,6 +131,7 @@ fn coalescing_requires_bounded_scalar_initialization_and_an_unconditional_header
         let header = cfg_block(&mut blocks, "header");
         let exit = cfg_block(&mut blocks, "exit");
         let branch = || mir::Terminator::Branch {
+            profile: None,
             weights: None,
             cond: local_expr(flag, mir::Type::Boolean),
             then_block: header,
@@ -156,6 +158,7 @@ fn coalescing_requires_bounded_scalar_initialization_and_an_unconditional_header
             vec![param],
             mir::Type::Unit,
             mir::Body {
+                profile_entry: None,
                 exception_states: Default::default(),
                 locals,
                 blocks,
