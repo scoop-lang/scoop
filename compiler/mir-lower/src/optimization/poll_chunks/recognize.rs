@@ -15,12 +15,20 @@ pub(super) fn eligible(
     chunk: u32,
     scope: operations::Scope,
 ) -> bool {
-    !short(head, counted, chunk)
-        && counted
-            .body
-            .blocks
-            .iter()
-            .all(|id| operations::supported(module, &function.body.blocks[*id], scope))
+    !short(head, counted, chunk) && supported(module, function, counted, scope)
+}
+
+pub(super) fn supported(
+    module: &mir::Module,
+    function: &mir::Function,
+    counted: &Loop,
+    scope: operations::Scope,
+) -> bool {
+    counted
+        .body
+        .blocks
+        .iter()
+        .all(|id| operations::supported(module, &function.body.blocks[*id], scope))
 }
 
 pub(super) fn short(head: &header::Header, counted: &Loop, chunk: u32) -> bool {

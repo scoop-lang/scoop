@@ -77,7 +77,8 @@ pub struct Body {
     pub loop_header_polls: Vec<LoopHeaderPollTarget>,
 }
 
-/// A body-local, explicitly marked loop header. Consumers must not rediscover
+/// The explicit handshake for a loop, at its header or proven bounded entry.
+/// Consumers must not rediscover
 /// this fact from block names, dominance, or back edges.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct LoopHeaderPollTarget {

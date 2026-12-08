@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -49,8 +50,11 @@ for name, args in (("control", []), ("guided", ["--profile-callable-targets"])):
     if name == "guided":
         assert hits[rows[0]["promoted"]] == 99
         assert report["profile_use"]["consumers"]["callable-target"] == 1
-        assert "then @dispatch.hit else @dispatch.miss weights=[99,1]" in lir
-        assert "local-fn" in lir.split("  block dispatch.hit\n")[1].split("  block ")[0]
+        guard = re.search(r"then @(\S+) else @dispatch\.miss weights=\[99,1\]", lir)
+        assert guard, "the promoted target retains its measured guard and fallback"
+        hit = lir.split(f"  block {guard[1]}\n")[1].split("  block ")[0]
+        assert "local-fn" in hit or "integer_compare_Equal<Int>" in hit
+        assert "dispatch[Closure:" not in hit
         assert "dispatch[Closure:" in lir.split("  block dispatch.miss\n")[1].split("  block ")[0]
     else:
-        assert rows[0]["promoted"] is None and "  block dispatch.hit\n" not in lir
+        assert rows[0]["promoted"] is None and "  block dispatch.miss\n" not in lir

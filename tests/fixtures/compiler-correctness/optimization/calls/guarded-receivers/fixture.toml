@@ -1,0 +1,38 @@
+schema = 1
+name = "guarded-receiver-flow"
+root = "program.scoop"
+inputs = ["program.scoop", "inspect.py"]
+tools = ["scoop", "python"]
+tags = ["optimization", "devirtualization", "compiler-correctness"]
+
+[[steps]]
+name = "build"
+argv = ["${scoop}", "build", {each = "${link_args}"}, "${root}", "--release", "--sysroot", "${sysroot}", "--cache-dir", "${cache}", "--target-dir", "${work}/target", "--emit", "all", "--dump-dir", "${work}/dump", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "off"
+argv = ["${scoop}", "build", {each = "${link_args}"}, "${root}", "--release", "--opt", "calls=off", "--sysroot", "${sysroot}", "--cache-dir", "${cache}", "--target-dir", "${work}/off-target", "--emit", "mir", "--dump-dir", "${work}/off-dump", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "inspect"
+argv = ["${python}", "${fixture}/inspect.py", "${work}/dump/${build.result.root.identity}/mir.txt", "${work}/off-dump/${off.result.root.identity}/mir.txt"]
+exit = 0
+stdout = ""
+stderr = ""
+
+[[steps]]
+name = "run"
+argv = ["${build.result.output}"]
+exit = 0
+stdout = "guarded receivers\n"
+stderr = ""

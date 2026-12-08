@@ -78,9 +78,6 @@ pub(super) fn run(
             else {
                 continue;
             };
-            let trip = trips.as_ref().and_then(|sources| {
-                sources.trip(function, &module.meta.profiling, &head, &original)
-            });
             // A checked failure is now an ordinary side exit. Fold proven
             // checks before accepting that region, so it can still vectorize.
             let batch = train_counters
@@ -89,6 +86,16 @@ pub(super) fn run(
                     .iter()
                     .chain(&original.body.blocks)
                     .any(|id| profile::has_marker(&function.body.blocks[*id]));
+            if recognize::short(&head, &original, chunk)
+                && (recognize::supported(module, function, &original, operations::Scope::Bounded)
+                    || (batch && profile::eligible(function, &original)))
+            {
+                move_short_poll(&mut module.functions[id].body, target, head.preheader);
+                continue;
+            }
+            let trip = trips.as_ref().and_then(|sources| {
+                sources.trip(function, &module.meta.profiling, &head, &original)
+            });
             let (mut counted, mut projected, guards) = if batch {
                 if !profile::eligible(function, &original)
                     || recognize::short(&head, &original, chunk)
@@ -183,6 +190,30 @@ pub(super) fn run(
             );
         }
     }
+}
+
+/// Keep the first handshake after the initializer and before the first test.
+/// Back edges target the original test without passing through this entry edge.
+fn move_short_poll(
+    body: &mut mir::Body,
+    target: mir::LoopHeaderPollTarget,
+    preheader: mir::BlockId,
+) {
+    let entry = body.blocks.alloc(mir::BasicBlock {
+        profile: None,
+        name: format!("poll.entry.{}", body.blocks.len()),
+        statements: Vec::new(),
+        terminator_origin: Default::default(),
+        terminator: mir::Terminator::Goto(target.header()),
+        unwind: None,
+    });
+    body.blocks[preheader].terminator = mir::Terminator::Goto(entry);
+    let site = body
+        .loop_header_polls
+        .iter_mut()
+        .find(|poll| **poll == target)
+        .expect("recognized loop has a poll");
+    *site = mir::LoopHeaderPollTarget::new(entry);
 }
 
 fn expand(

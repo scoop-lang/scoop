@@ -1,0 +1,58 @@
+class Cell(var word: Long, val text: String)
+var saved: Cell? = None
+var other: Cell? = None
+var evaluations = 0
+
+fun makeWord(word: Long): Long {
+    evaluations += 1
+    if (word < 0L) throw ArithmeticException()
+    return word
+}
+
+fun value(): Cell = when (saved) {
+    case Some(val item) -> item
+    case None -> throw IllegalStateException()
+}
+
+fun reader(depth: Long, cell: Cell, publish: Boolean): Long {
+    if (depth > 0L) return reader(depth - 1L, cell, publish)
+    if (publish) {
+        saved = Some(cell)
+        other = Some(cell)
+        gcCollect()
+        value().word += 3L
+    }
+    return cell.word + cell.text.byteLength
+}
+
+fun fresh(word: Long, text: String, publish: Boolean): Long =
+    reader(0L, Cell(makeWord(word), text), publish)
+
+fun readAfter(text: String): Long {
+    val cell = Cell(10L, text)
+    val result = reader(0L, cell, true)
+    return cell.word + result
+}
+
+fun repeated(text: String): Boolean {
+    val cell = Cell(1L, text)
+    var first: Cell? = None
+    var i = 0L
+    while (i < 2L) {
+        reader(0L, cell, true)
+        if (i == 0L) first = Some(value())
+        i += 1L
+    }
+    return when (first) { case Some(val item) -> item === value(); case None -> false }
+}
+
+fun main(args: Array<String>) {
+    val text = f"held-${args.size}"
+    if (fresh(2L, text, false) != 2L + text.byteLength || evaluations != 1) throw IllegalStateException()
+    if (fresh(4L, text, true) != 7L + text.byteLength || evaluations != 2) throw IllegalStateException()
+    if (value().text !== text || when (other) { case Some(val q) -> q !== value(); case None -> true }) throw IllegalStateException()
+    try { fresh(-1L, text, true) } catch (_: ArithmeticException) {}
+    if (evaluations != 3 || value().word != 7L) throw IllegalStateException()
+    if (readAfter(text) != 26L + text.byteLength || !repeated(text)) throw IllegalStateException()
+    println("conditional call")
+}

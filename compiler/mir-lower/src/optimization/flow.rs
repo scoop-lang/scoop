@@ -6,6 +6,7 @@ use super::{
 };
 
 mod copies;
+mod guards;
 mod returns;
 pub(super) use returns::ReturnBodies;
 pub(super) mod stability;
@@ -23,6 +24,7 @@ pub(super) struct ValueFacts {
     pub constant: Option<Constant>,
     pub alias: Option<mir::LocalId>,
     array_length: Option<u64>,
+    guard: Option<guards::Guard>,
 }
 
 impl ValueFacts {
@@ -31,6 +33,7 @@ impl ValueFacts {
         constant: None,
         alias: None,
         array_length: None,
+        guard: None,
     };
 }
 
@@ -144,6 +147,7 @@ impl<'a> Analysis<'a> {
                 let mut facts = *argument;
                 // Local ids belong to one body; only semantic facts cross a call.
                 facts.alias = None;
+                facts.guard = None;
                 if facts.actual == ActualType::Unknown {
                     facts.actual = self.static_type(&parameter.ty);
                 }
@@ -201,14 +205,24 @@ impl<'a> Analysis<'a> {
                     then_block,
                     else_block,
                     ..
-                } => match self.expression(cond, &state).constant {
-                    Some(Constant::Boolean(true)) => propagate(*then_block, &state),
-                    Some(Constant::Boolean(false)) => propagate(*else_block, &state),
-                    _ => {
+                } => {
+                    let facts = self.expression(cond, &state);
+                    if let Some(Constant::Boolean(value)) = facts.constant {
+                        propagate(if value { *then_block } else { *else_block }, &state);
+                    } else if let Some(guard) = facts.guard {
+                        let (success, fallback) = if guard.positive {
+                            (*then_block, *else_block)
+                        } else {
+                            (*else_block, *then_block)
+                        };
+                        propagate(fallback, &state);
+                        guard.refine(&mut state);
+                        propagate(success, &state);
+                    } else {
                         propagate(*then_block, &state);
                         propagate(*else_block, &state);
                     }
-                },
+                }
                 mir::Terminator::Throw {
                     unwind: Some(target),
                     ..
@@ -383,6 +397,7 @@ impl<'a> Analysis<'a> {
         ValueFacts {
             actual,
             array_length,
+            guard: self.guard(expression, state),
             alias: None,
             constant: constants::evaluate(expression, |operand| {
                 self.expression(operand, state).constant
@@ -404,6 +419,10 @@ fn merge(target: &mut State, source: &State, current_copies: bool) -> bool {
         }
         if target.constant != source.constant && target.constant.is_some() {
             target.constant = None;
+            changed = true;
+        }
+        if target.guard.is_some() && target.guard != source.guard {
+            target.guard = None;
             changed = true;
         }
         if target.array_length != source.array_length && target.array_length.is_some() {
