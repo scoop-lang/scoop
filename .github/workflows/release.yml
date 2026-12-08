@@ -192,7 +192,6 @@ jobs:
           python -m pip install ruff==0.16.10
           ruff format --check scripts
           ruff check scripts
-          python -m unittest discover -s scripts/tests
       - name: Build the host tools and their production targets
         env:
           MSYS2_ROOT: ${{ steps.msys2.outputs.msys2-location }}

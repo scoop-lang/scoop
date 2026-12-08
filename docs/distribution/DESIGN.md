@@ -229,7 +229,6 @@ post-install 继续按已安装 base／GUI 选择文档来源。缺少 MinGW nat
 | [unwind.rs](../../compiler/toolchain/src/unwind.rs)、[Windows probe](../../compiler/toolchain/src/final_link/windows/probe.rs)、[Linux probe](../../compiler/toolchain/src/final_link/linux/probe.rs) | 分离共享 probe 头与目标 unwind archive；保留显式外部 prefix |
 | [package_licenses.py](../../scripts/package_licenses.py) | 按新的组件归属收集已发行内容的许可 |
 | [release.yml](../../.github/workflows/release.yml) | 更新安装／上传组件集合，移除安装后对 llvm-config 的要求，增加 Windows 目标组合验收 |
-| [打包测试](../../scripts/tests/test_package_toolchain.py)及 native／debugger／post-install 测试 | 删除要求开发文件或完整 prefix 的旧断言，验证新组成与真实消费 |
 
 官网同步涉及独立仓库 `scoop-lang.org` 的 `tools/publish_release_index.sh`、`install.sh`、`src/pages/docs/install.html` 和 `tools/tests/test_install.py`。本仓库设计不直接修改或发布该站点。
 
@@ -269,7 +268,7 @@ post-install 继续按已安装 base／GUI 选择文档来源。缺少 MinGW nat
 | 多目标组合 | 同时安装两个 MinGW SDK 后交替构建，确认共享头不会使 CRT、C++ 配置或 builtins 串用；沿用 Darwin 两目标与 Linux GNU／musl 的发行组合 |
 | 更新复用 | 目标／公共头或实际工具发生变化时更新相关结果，未变化时复用；布局变化不在热路径引入全量目录或内容检查 |
 
-普通行为使用既有 Cone 测试；归档组成、安装路径、工具加载、PE／调试产物等用打包测试和必要的 CLI／ABI fixture。普通验收使用 release，调试合同通过显式 debug-info 选项覆盖；GC stress 只在确有 GC 正确性需求的既有专测中运行。
+普通行为使用既有 Cone 测试。发行验收从实际归档安装并运行工具，PE 和调试产物由对应的 CLI／ABI fixture 覆盖。普通验收使用 release，调试合同通过显式 debug-info 选项覆盖。GC stress 只在确有 GC 正确性需求的既有专测中运行。
 
 ### 11.3 体积记录与完成条件
 

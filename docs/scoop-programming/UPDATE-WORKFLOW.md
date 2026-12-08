@@ -116,20 +116,13 @@ cargo clippy --manifest-path tooling/scoop-example/Cargo.toml --all-targets -- -
 cargo test --manifest-path tooling/scoop-example/Cargo.toml --locked
 ```
 
-### Python 与归档布局
+### Python
 
 对实际改动的 Python 文件使用仓库固定的 Ruff 版本，例如：
 
 ```sh
 uv tool run --from ruff==0.16.10 ruff format tooling/scoop-example/tests/run_examples.py scripts/build_scoop_example.py
 uv tool run --from ruff==0.16.10 ruff check tooling/scoop-example/tests/run_examples.py scripts/build_scoop_example.py
-```
-
-涉及发行 skill 内容/路径或打包脚本时运行相关归档测试；改变依赖或随包工具时追加对应许可测试：
-
-```sh
-python3 -m unittest discover -s scripts/tests -p test_package_toolchain.py
-python3 -m unittest discover -s scripts/tests -p test_package_licenses.py
 ```
 
 fixture runner 有修改时，按其 [README](../../tests/fixture_runner/README.md) 和 AGENTS.md 完成 Python 格式化、规则单测及正式 fixture 验收。

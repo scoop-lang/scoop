@@ -58,7 +58,7 @@ iOS 已经选入 macOS 使用的 `native/darwin/{loop,host,request,timer,wait}.c
 
 实现提交为 `11293361a`。安装两端的预编译组件后，已有的 `--asyncio` 主队列计时与取消宿主，以及 `--ui` 的 XCUITest 控件交互用例，均在同一模拟器通过。[宿主入口](../../tests/ios-native-app/verify.py) · [控件交互用例](../../tests/ios-native-app/interaction/InteractionTests.swift)
 
-- 两个目标各构建 43 个 release 系统库。两套切片分别链接本目标的 OpenSSL、zstd、zlib-ng 和 Brotli。网络应用的 XCFramework 对两端均只导出 `scoop_app_init`。[发行配置](../../scripts/release.toml) · [组件组装测试](../../scripts/tests/test_package_toolchain.py)
+- 两个目标各构建 43 个 release 系统库。两套切片分别链接本目标的 OpenSSL、zstd、zlib-ng 和 Brotli。网络应用的 XCFramework 对两端均只导出 `scoop_app_init`。[发行配置](../../scripts/release.toml)
 - 从组装并解压的 iOS 组件构建独立消费者。模拟器宿主用 `scoop-database`（`8734043a04`）在应用容器的 SQLite 文件中建表、提交事务，关闭后重开并读回预期的 42。同一应用用 `scoop-markdown`（`bff90d2711`）解析出一级标题。设备切片和宿主均已交叉链接。
 - 13 个移植或扩展的系统库在 iOS 模拟器的 release 测试中完成 1,320 个用例，覆盖同步与异步回环网络、短读写与取消、压缩和解析错误、信任失败、磁盘缓存、范围续传、连接停机以及无控制终端的行编辑。macOS 的 asyncio、TLS、HTTP 服务端、terminal 和 readline 等 7 个库另通过 537 个用例，包含桌面 TTY、PTY 和 OpenSSL 互操作。
 - iPhone 18 Pro 模拟器（iOS 27.2）中的 UIKit 场景通过 ALPN 协商 HTTP/2，读取 Gzip JSON 并命中磁盘缓存，再经 HTTP/1.1 读取文件。下载在途时切到「设置」，切回同一进程后核对容器中的文件内容。关闭场景时，挂起的 TCP 读在主线程取消，资源释放后收到一次关闭通知。用默认系统信任向 `https://example.com/` 下载成功。容器内 stat、lstat 和 FIFO 创建也成功。[可复跑的宿主及真机参数](../../tests/ios-native-app/README.md#uikit-场景中的-https-与文件)
