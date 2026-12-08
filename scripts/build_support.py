@@ -99,20 +99,23 @@ def build_lock(path):
 def configure_cmake(command, **options):
     """Run a CMake configure command against a possibly existing build tree.
 
-    When a cached CMAKE_<LANG>_COMPILER differs from the requested one, CMake
-    deletes its cache and reconfigures without the other -D options. Start
-    from an empty cache instead, as `cmake --fresh` would.
+    CMake rejects a different source directory and can discard the requested
+    -D options when changing compilers. Start with a fresh cache in either case.
     """
-    objects = Path(command[command.index("-B") + 1])
+    cwd = Path(options.get("cwd") or ".")
+    objects = cwd / command[command.index("-B") + 1]
     cache = objects / "CMakeCache.txt"
     if cache.is_file():
         cached = dict(
             re.findall(
-                r"^(CMAKE_\w+_COMPILER):[A-Z]+=(.*)$",
+                r"^(CMAKE_(?:HOME_DIRECTORY|\w+_COMPILER)):[A-Z]+=(.*)$",
                 cache.read_text(encoding="utf-8", errors="replace"),
                 re.M,
             )
         )
+        previous_source = cached.get("CMAKE_HOME_DIRECTORY")
+        source = cwd / command[command.index("-S") + 1]
+        fresh = previous_source is not None and Path(previous_source).resolve() != source.resolve()
         for argument in map(str, command):
             requested = re.fullmatch(r"-D(CMAKE_\w+_COMPILER)=(.*)", argument)
             if (
@@ -120,9 +123,11 @@ def configure_cmake(command, **options):
                 and requested[1] in cached
                 and Path(cached[requested[1]]) != Path(requested[2])
             ):
-                cache.unlink()
-                shutil.rmtree(objects / "CMakeFiles", ignore_errors=True)
+                fresh = True
                 break
+        if fresh:
+            cache.unlink()
+            shutil.rmtree(objects / "CMakeFiles", ignore_errors=True)
     subprocess.run(command, check=True, **options)
 
 
