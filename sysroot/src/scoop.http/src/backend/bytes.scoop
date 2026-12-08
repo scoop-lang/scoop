@@ -112,12 +112,7 @@ internal class HttpByteStorage : Closeable {
 
 @Unsafe internal fun httpCopyBytes(pointer: Ptr<Byte>?, offset: Long, count: Long): Array<Byte> {
     if (count == 0L) return []
-    val source = pointer!!
-    return Array<Byte>(count) { index ->
-        @Unsafe {
-            return@Array source.load(offset + index)
-        }
-    }
+    return copyBytesFromPointer(pointer!! + offset, count)
 }
 
 @Extern(name = "scoop_platform_memory_resize", captureErrno = true)
