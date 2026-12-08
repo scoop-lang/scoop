@@ -757,7 +757,7 @@ body 的 EH、LSDA、unwind、紧凑 GC 表、关联常量与私有 Context cell
 
 Scoop 在普通 LLVM 优化前为已发出的只读运行时元数据指定目标段。LLVM 在 IR 优化或机器发射中由 switch 生成的引用查找表和跳转表属于该 callable 的关联常量。AddressTakenConstant／Singleton 描述需要装载期地址重定位的后端常量；ELF 的 .rodata 贡献另用 AddressTakenConstant／BackendReadOnlyData 描述，包含指向本函数代码的相对跳转表。BackendReadOnlyData 是 DefinitionAtomSubkey 的无 payload 变体（wire tag 10），不改变既有子键的编码。两个贡献均在机器发射后按实际对象保留或移除，表内引用沿用普通引用闭合及 fingerprint。ELF 同时识别普通段名及带当前 callable 实际符号后缀的 COMDAT 段名，不把其他函数、字符串或固定宽度 literal 段归入该贡献。Mach-O 的地址表放入只读 __DATA_CONST 段；ELF 分别使用 .data.rel.ro.scoop.constants 与 .rodata.scoop.constants，保留各自权限，并与 callable 一同进行 ODR 选择。它们不获得源码实体身份，不通过忽略 orphan relocation 或关闭 switch 优化绕过对象合同；固定宽度、无引用的数值 literal pool 保持原有按内容表示。
 
-ELF 的非合并 `.rodata`（ODR body 为 `.rodata.<primary symbol>`）可以与已有 atom 共享。后端表位于该段前缀，范围止于首个已有 atom 的起点（没有已有 atom 时止于段尾）；后续已有定义保持各自范围，空前缀不产生后端 atom。该前缀沿用 BackendReadOnlyData 子键，与 Singleton 引用表可以同时存在；LLVM 的 `.rodata.cst4`、`.rodata.cst8`、`.rodata.cst16` 和 `.rodata.cst32` 数值常量池分别按 4、8、16 和 32 字节元素处理。
+ELF 的非合并 `.rodata` 可以与已有 atom 共享。按函数分段时，从主函数实际的 `.text.<后缀>` 找到配对的 `.rodata.<后缀>`。后缀保留 LLVM 为冷热代码选择的部分，例如 `.text.unlikely.<主符号>` 的跳转表位于 `.rodata.unlikely.<主符号>`。常规的 `.rodata.<主符号>` 和共享 `.rodata` 沿用相同的范围规则。后端表位于该段前缀，范围止于首个已有 atom 的起点（没有已有 atom 时止于段尾）；后续已有定义保持各自范围，空前缀不产生后端 atom。该前缀沿用 BackendReadOnlyData 子键，与 Singleton 引用表可以同时存在；LLVM 的 `.rodata.cst4`、`.rodata.cst8`、`.rodata.cst16` 和 `.rodata.cst32` 数值常量池分别按 4、8、16 和 32 字节元素处理。
 
 ELF AArch64 的 PC 相对取址和低位地址指令可以用 section symbol 加 RELA addend 引用数值常量池中的具体元素。例如 ADRP／LDR 可以引用 `.rodata.cst16 + 16`，ADRP／ADD 可以取得 `.rodata.cst32` 中 32 字节常量的地址。对象生产按该偏移选取完整对齐的常量元素，将元素字节纳入 callable 内容指纹。指纹中的目标已是该元素，剩余 addend 为零；实际对象保留原指令和两条带原 addend 的重定位。
 
@@ -1803,7 +1803,7 @@ HIR 在完成常量名称求值后、请求宿主查询环境前，拒绝空、�
 
 MIR 保存完整常量值／对象引用，LIR 沿已有布局生成静态数组、enum／struct 值和 immortal relocation。Option<String> 使用运行时规范 2.5 的既有 niche；Some 空字符串引用实际非 null String。代码、初始化静态值和其他常量通过普通 relocation 引用实际发射的数据定义。debug／release 都直接生成静态内容，不在程序启动时构造数组、解码文件或组装目录；这一静态求值要求不等于必须合并相同内容。
 
-静态常量按实际引用选择定义及其既有 immortal 登记，不将全部常量变成无条件根，未引用的数据与登记一起裁剪，具体物理分组与选择见 2.19。该规则统一适用于普通字符串、编译期环境值和文件输入的静态对象。跨 Cone 内联后的常量引用仍指向实际 provider；源码所属 callable 不构成反向保留关系。includeDir 文件表的任一存活引用保留整张表及其实际引用的路径／字节对象，不按消费者访问的索引拆分表内元素。
+静态常量按实际引用选择定义及其既有 immortal 登记，不将全部常量变成无条件根，未引用的数据与登记一起裁剪，具体物理分组与选择见 2.19。该规则统一适用于普通字符串、编译期环境值和文件输入的静态对象。跨 Cone 内联后的常量引用仍指向实际 provider。导入普通函数的优化正文时，保留属性常量的持久 property id 和对象序号，和 provider 直接读取同一属性时引用相同定义。按值实例化进消费方正文的常量仍使用该实例的静态对象。源码所属 callable 不构成反向保留关系。includeDir 文件表的任一存活引用保留整张表及其实际引用的路径／字节对象，不按消费者访问的索引拆分表内元素。
 
 沿 2.7 的成功响应／构建记录增加实际输入：定义 Cone 根与解析后的实际根、单文件的 host locator／实际目标／长度／修改时间；目录根及 include／exclude、归一化匹配集合、所选文件 metadata，以及条目范围和遍历更新所需的目录／链接解析状态；实际查询的合法 SCOOP_ 环境变量名称与缺失／有效值状态。成功记录只在整次编译成功时发布。下一次先按记录判断更新：目录必须发现新增、删除、改名及链接解析目标变化，不能只检查旧匹配文件；glob 排除项的新增或链接改指也须满足目录范围。实际目标变更使相关输入重新求值，越界／断链则按原源码位置报告并使本次构建失败，不能继续使用旧结果；未匹配普通文件的内容变化不触发源码重编。env 的缺失与空值不同，未查询变量不影响复用。全部输入未变且输出存在时直接复用，只观察必要 metadata、目录条目、链接解析结果与已查询环境值，不读取源码、资源内容、命中 `.slib` 或执行工具探测；文件内容更新沿既有修改时间／长度规则，不增设内容 hash 验证。目录与链接状态服务匹配集合和实际目标更新，不能只依赖根目录 mtime 发现深层变化；同次观察结果直接复用，不在后续 stage 重做范围检查。
 

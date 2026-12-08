@@ -19,7 +19,7 @@
 
 HTTP/1 未完成行、H2 未完成帧／HPACK、发送 HPACK 与 DATA 使用可增长且可复用的原生存储。容量变化沿现有 GC pressure 机制登记。显式 close 释放容量，release 作为遗漏 close 的后备；两者不重复释放。NativeByteBuffer 输入只在实际同步解析时借用，借用结束后才推进其 reader。数组指针遵守有作用域 pin，任何可移动对象地址都不缓存到会话。
 
-公开 HttpField 和 Data 仍返回独立 Array，这是既有快照合同所需的分配。动态表可以复用合法的不可变字段；未完成数据和发送队列不为中间片段重复创建 Array。发送已序列化帧保留一个稳定输出区间，短取出、reset 和关闭流不能截断线上帧。
+公开 HttpField 和 Data 返回独立 Array。解码器在 native 输入的借用期内用 core 的 `copyBytesFromPointer` 一次复制完整区间，空区间直接返回空数组。调用方可以在 receive 返回后立即复用输入。动态表可以复用合法的不可变字段；未完成数据和发送队列不为中间片段重复创建 Array。发送已序列化帧保留一个稳定输出区间，短取出、reset 和关闭流不能截断线上帧。
 
 每个 HTTP/2 流把第一个待发送首部保存在内联 Option 值槽，只有确有多个首部时才创建额外队列；DATA 存储在第一次写入时创建。公开首部的校验与大小写处理直接构造最终字段数组，不创建中间 class 和 ArrayList。这些选择来自普通请求和 32 流 benchmark 中实际出现的分配热点。
 

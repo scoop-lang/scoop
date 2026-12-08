@@ -1,0 +1,35 @@
+schema = 1
+name = "immortal-template-property"
+inputs = ["provider", "consumer", "inspect.py"]
+tools = ["scoop", "scoopc", "python"]
+tags = ["link", "optimization", "compiler-correctness"]
+
+[[steps]]
+name = "prepare"
+files = [
+    {copy = {from = "${fixture}/provider", to = "${work}/provider"}},
+    {copy = {from = "${fixture}/consumer", to = "${work}/consumer"}},
+]
+
+[[steps]]
+name = "build"
+argv = ["${scoop}", "build", "${work}/consumer", "--release", "--emit", "lir", "--dump-scope", "sources", "--message-format", "json", "--dump-dir", "${work}/dump", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--target-dir", "${work}/target", "--cache-dir", "${cache}", {each = "${link_args}"}, "-o", "${work}/program"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "consumer"
+argv = ["${work}/program"]
+exit = 0
+stdout = "7\nfirst\nsecond\n"
+stderr = ""
+
+[[steps]]
+name = "provider-objects"
+argv = ["${python}", "${fixture}/inspect.py", "${work}/dump"]
+exit = 0
+stdout = ""
+stderr = ""
