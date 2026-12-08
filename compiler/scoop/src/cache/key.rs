@@ -226,6 +226,7 @@ pub struct ConeCompileCacheInputV1 {
     backend: BackendProfileFingerprint,
     apple_minimum_os: Option<scoop_lir::DarwinPackedVersionV1>,
     optimization: scoop_lir::OptimizationMode,
+    optimizer: scoop_mir::optimizer::OptimizerPolicy,
     debug_info: scoop_lir::DebugInfoLevel,
     receiver_profile: scoop_manifest::ReceiverProfile,
     purpose: CompilationPurpose,
@@ -250,6 +251,7 @@ impl ConeCompileCacheInputV1 {
             backend,
             apple_minimum_os,
             optimization: scoop_lir::OptimizationMode::Debug,
+            optimizer: scoop_mir::optimizer::OptimizerPolicy::RELEASE,
             debug_info: scoop_lir::DebugInfoLevel::None,
             receiver_profile: scoop_manifest::ReceiverProfile::Off,
             purpose: CompilationPurpose::Production,
@@ -266,6 +268,11 @@ impl ConeCompileCacheInputV1 {
         profile: &scoop_manifest::ReceiverProfile,
     ) -> Self {
         self.receiver_profile = profile.clone();
+        self
+    }
+
+    pub(crate) fn with_optimizer(mut self, policy: scoop_mir::optimizer::OptimizerPolicy) -> Self {
+        self.optimizer = policy;
         self
     }
 
@@ -302,9 +309,9 @@ impl ConeCompileCacheInputV1 {
 
 impl WireEncode for ConeCompileCacheInputV1 {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        let feedback = self.optimization == scoop_lir::OptimizationMode::Release
-            && self.receiver_profile != scoop_manifest::ReceiverProfile::Off;
-        encoder.map(if feedback { 12 } else { 11 })?;
+        let release = self.optimization == scoop_lir::OptimizationMode::Release;
+        let feedback = release && self.receiver_profile != scoop_manifest::ReceiverProfile::Off;
+        encoder.map(11 + u64::from(release) + u64::from(feedback))?;
         encoder.field(1)?;
         encoder.unsigned(1)?;
         encoder.field(2)?;
@@ -332,6 +339,10 @@ impl WireEncode for ConeCompileCacheInputV1 {
         if feedback {
             encoder.field(12)?;
             self.receiver_profile.encode(encoder)?;
+        }
+        if release {
+            encoder.field(13)?;
+            self.optimizer.encode(encoder)?;
         }
         Ok(())
     }

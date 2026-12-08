@@ -93,6 +93,9 @@ pub(super) struct BuildOptions {
     /// Native source debug information: none, line-tables or full; debug defaults to full.
     #[arg(long)]
     pub debug_info: Option<scoop_lir::DebugInfoLevel>,
+    /// Tune release MIR: escape, calls, inline-growth, rounds, poll and cfg.
+    #[arg(long = "opt", value_name = "KEY=VALUE,...")]
+    pub optimizer: Option<scoop_mir::optimizer::OptimizerPolicy>,
     #[arg(long)]
     pub target_dir: Option<PathBuf>,
     #[arg(long)]

@@ -123,6 +123,7 @@ pub struct ScoopcBuildRequestV1 {
     diagnostics: DiagnosticOutputPolicyV1,
     emit: StageDumpPolicyV1,
     optimization: OptimizationMode,
+    optimizer: scoop_mir::optimizer::OptimizerPolicy,
     debug_info: DebugInfoLevel,
     purpose: crate::CompilationPurpose,
     native_build: Option<NativeBuildPathsV1>,
@@ -159,6 +160,7 @@ impl ScoopcBuildRequestV1 {
             diagnostics,
             emit,
             optimization: OptimizationMode::Debug,
+            optimizer: Default::default(),
             debug_info: DebugInfoLevel::None,
             purpose: crate::CompilationPurpose::Production,
             native_build: None,
@@ -171,9 +173,18 @@ impl ScoopcBuildRequestV1 {
         self
     }
 
+    pub fn with_optimizer(mut self, policy: scoop_mir::optimizer::OptimizerPolicy) -> Self {
+        self.optimizer = policy;
+        self
+    }
+
     pub fn with_debug_info(mut self, level: DebugInfoLevel) -> Self {
         self.debug_info = level;
         self
+    }
+
+    pub const fn optimizer(&self) -> scoop_mir::optimizer::OptimizerPolicy {
+        self.optimizer
     }
 
     pub const fn debug_info(&self) -> DebugInfoLevel {
@@ -267,7 +278,7 @@ impl ScoopcBuildRequestV1 {
 
 impl WireEncode for ScoopcBuildRequestV1 {
     fn encode(&self, encoder: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        encoder.map(13)?;
+        encoder.map(14)?;
         encoder.field(1)?;
         self.current.encode(encoder)?;
         encoder.field(2)?;
@@ -296,7 +307,9 @@ impl WireEncode for ScoopcBuildRequestV1 {
             generator.encode(encoder)?;
         }
         encoder.field(13)?;
-        self.debug_info.encode(encoder)
+        self.debug_info.encode(encoder)?;
+        encoder.field(14)?;
+        self.optimizer.encode(encoder)
     }
 }
 

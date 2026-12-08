@@ -177,6 +177,7 @@ pub struct BuildGraphRequest {
     compiler: PairedScoopcLocator,
     diagnostics: DiagnosticsPolicy,
     optimization: scoop_lir::OptimizationMode,
+    optimizer: scoop_mir::optimizer::OptimizerPolicy,
     debug_info: scoop_lir::DebugInfoLevel,
     purpose: CompilationPurpose,
     jobs: std::num::NonZeroUsize,
@@ -192,6 +193,7 @@ pub(crate) struct BuildGraphRequestParts {
     pub(crate) compiler: PairedScoopcLocator,
     pub(crate) diagnostics: DiagnosticsPolicy,
     pub(crate) optimization: scoop_lir::OptimizationMode,
+    pub(crate) optimizer: scoop_mir::optimizer::OptimizerPolicy,
     pub(crate) debug_info: scoop_lir::DebugInfoLevel,
     pub(crate) purpose: CompilationPurpose,
     pub(crate) jobs: std::num::NonZeroUsize,
@@ -222,6 +224,7 @@ impl BuildGraphRequest {
             compiler,
             diagnostics,
             optimization: scoop_lir::OptimizationMode::Debug,
+            optimizer: Default::default(),
             debug_info: scoop_lir::DebugInfoLevel::None,
             purpose: CompilationPurpose::Production,
             jobs: std::thread::available_parallelism().unwrap_or(std::num::NonZeroUsize::MIN),
@@ -231,6 +234,11 @@ impl BuildGraphRequest {
 
     pub fn with_optimization(mut self, mode: scoop_lir::OptimizationMode) -> Self {
         self.optimization = mode;
+        self
+    }
+
+    pub fn with_optimizer(mut self, policy: scoop_mir::optimizer::OptimizerPolicy) -> Self {
+        self.optimizer = policy;
         self
     }
 
@@ -298,6 +306,7 @@ impl BuildGraphRequest {
             compiler: self.compiler,
             diagnostics: self.diagnostics,
             optimization: self.optimization,
+            optimizer: self.optimizer,
             debug_info: self.debug_info,
             purpose: self.purpose,
             jobs: self.jobs,

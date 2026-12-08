@@ -15,6 +15,7 @@ scoop-manifest.workspace = true
 scoop-doc.workspace = true
 pulldown-cmark.workspace = true
 scoop-lir.workspace = true
+scoop-mir.workspace = true
 scoop-linker.workspace = true
 scoop-protocol.workspace = true
 scoop-slib.workspace = true

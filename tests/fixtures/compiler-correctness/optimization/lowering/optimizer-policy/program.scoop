@@ -1,0 +1,83 @@
+interface Operation {
+    fun apply(x: Long): Long
+}
+
+class Add(val k: Long): Operation {
+    override fun apply(x: Long): Long = x + k
+}
+
+class Xor(val k: Long): Operation {
+    override fun apply(x: Long): Long = x.xor(k)
+}
+
+class Point(val x: Long)
+var saved: Point? = None
+
+fun publish(x: Long, keep: Boolean): Long {
+    val point = Point(x)
+    if (keep) { saved = Some(point) }
+    return point.x
+}
+
+fun known(x: Long): Long {
+    val op: Operation = Add(x)
+    return op.apply(7L)
+}
+
+fun mixed(op: Operation, x: Long): Long = op.apply(x)
+
+@Unsafe fun rawSum(ptr: Ptr<Byte>, size: Long): Long {
+    var sum = 0L
+    var i = 0L
+    while (i < size) {
+        sum += ptr.load(i).toLong()
+        i += 1L
+    }
+    return sum
+}
+
+@Unsafe fun collecting(ptr: Ptr<Byte>, n: Long): Long {
+    var total = 0L
+    var i = 0L
+    while (i < n) {
+        gcCollect()
+        total += ptr.load(i).toLong()
+        i += 1L
+    }
+    return total
+}
+
+fun diamond(x: Long): Long {
+    var value = x
+    if (x < 0L) {
+        if (x < -10L) { value = x + 2L }
+    } else {
+        if (x > 10L) { value = x - 2L }
+    }
+    return value
+}
+
+fun main(args: Array<String>) {
+    if (publish(8L, false) != 8L || when (saved) { case Some(_) -> true; case None -> false }) throw IllegalStateException()
+    if (publish(3L, true) != 3L) throw IllegalStateException()
+    gcCollect()
+    if (saved!!.x != 3L) throw IllegalStateException()
+    if (known(2L) != 9L || mixed(Add(2L), 6L) != 8L || mixed(Xor(2L), 6L) != 4L)
+        throw IllegalStateException()
+    if (diamond(-20L) != -18L || diamond(2L) != 2L || diamond(20L) != 18L)
+        throw IllegalStateException()
+    val n = 131L + args.size
+    val bytes = Array<Byte>(n) { _ -> 3.toByte() }
+    @Unsafe {
+        val total = bytes.withDataPointer(fun(p: Ptr<Byte>, size: Long): Long {
+            @Unsafe {
+                if (rawSum(p, 0L) != 0L || rawSum(p, 15L) != 45L ||
+                    rawSum(p, 64L) != 192L || collecting(p, 2L) != 6L)
+                    throw IllegalStateException()
+                return rawSum(p, size)
+            }
+        })
+        if (total != n * 3L) throw IllegalStateException()
+    }
+    println("optimizer policy")
+}

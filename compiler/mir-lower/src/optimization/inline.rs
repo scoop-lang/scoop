@@ -67,6 +67,7 @@ pub(super) struct Session<'b> {
     required: super::intrinsics::Entries,
     ordinary: bool,
     allocation_elision: bool,
+    growth_base: usize,
     imported: &'b crate::imported_bodies::ImportedBodies,
 }
 
@@ -81,6 +82,7 @@ impl<'b> Session<'b> {
         required: super::intrinsics::Entries,
         ordinary: bool,
         allocation_elision: bool,
+        growth_base: usize,
         imported: &'b crate::imported_bodies::ImportedBodies,
     ) -> Self {
         // Stable templates avoid counting an already expanded body as one level.
@@ -92,7 +94,7 @@ impl<'b> Session<'b> {
         let callers = templates
             .iter()
             .map(|(id, function)| CallerState {
-                growth: policy::Growth::new(costs[index(id)].size, 128),
+                growth: policy::Growth::new(costs[index(id)].size, growth_base),
                 ancestry: vec![vec![Target::Local(id)]; function.body.blocks.len()],
             })
             .collect();
@@ -126,6 +128,7 @@ impl<'b> Session<'b> {
             callers,
             required,
             ordinary,
+            growth_base,
             allocation_elision,
             imported,
         }
@@ -196,7 +199,7 @@ impl<'b> Session<'b> {
         }
         self.summaries.push(OnceCell::new());
         self.callers.push(CallerState {
-            growth: policy::Growth::new(size, 128),
+            growth: policy::Growth::new(size, self.growth_base),
             ancestry: vec![vec![Target::Local(id)]; function.body.blocks.len()],
         });
     }

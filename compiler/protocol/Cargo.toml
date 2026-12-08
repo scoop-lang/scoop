@@ -10,6 +10,7 @@ serde_json.workspace = true
 scoop-identity.workspace = true
 scoop-source.workspace = true
 scoop-lir.workspace = true
+scoop-mir.workspace = true
 scoop-slib.workspace = true
 scoop-manifest.workspace = true
 scoop-wire.workspace = true

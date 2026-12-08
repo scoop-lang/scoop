@@ -131,6 +131,7 @@ pub(super) fn execute(
         compiler,
         diagnostics: reporter.diagnostics_policy(),
         optimization: profile.optimization(),
+        optimizer: Default::default(),
         debug_info: scoop_lir::DebugInfoLevel::None,
         purpose,
         jobs: args.jobs.unwrap_or_else(|| {

@@ -92,6 +92,10 @@ impl<'input> ValidatedSingleConeBuildRequest<'input> {
         self.request.jobs
     }
 
+    pub const fn optimizer(&self) -> scoop_mir::optimizer::OptimizerPolicy {
+        self.request.optimizer
+    }
+
     pub const fn debug_info(&self) -> scoop_lir::DebugInfoLevel {
         self.request.debug_info
     }
