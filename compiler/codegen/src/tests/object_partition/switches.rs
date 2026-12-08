@@ -122,6 +122,13 @@ fn native_switch_tables_have_owned_ranges_and_follow_callable_odr_selection() {
                     plan.definition_role() == scoop_lir::StrongDefinitionRole::CallableBody
                 })
                 .unwrap();
+            if target == scoop_target_data::LINUX_X86_64_GNU_ID
+                && odr
+                && has_table
+                && !with_constant
+            {
+                check_profiled_elf_tables(&input, profile, plan);
+            }
             let coff = input.module().meta.target_profile.native_object_format()
                 == scoop_lir::NativeObjectFormat::Coff64;
             let kind = if coff {
@@ -212,5 +219,40 @@ fn native_switch_tables_have_owned_ranges_and_follow_callable_odr_selection() {
                 assert!(group.sections().any(|section| section == table.index()));
             }
         }
+    }
+}
+
+fn check_profiled_elf_tables(
+    input: &scoop_lir::ConeLirOutput,
+    profile: ValidatedBackendProfile,
+    plan: &scoop_lir::DefinitionSymbolPlanV1,
+) {
+    let context = inkwell::context::Context::create();
+    let machine = profile.create_target_machine().unwrap();
+    let module =
+        crate::emission::emit_llvm_module(&context, input.module(), &machine, profile).unwrap();
+    let primary = plan.primary_symbol().symbol();
+    let function = module
+        .get_function(primary.as_str())
+        .unwrap()
+        .as_global_value();
+    for prefix in ["hot", "unlikely"] {
+        let metadata = context.metadata_node(&[
+            context.metadata_string("function_section_prefix").into(),
+            context.metadata_string(prefix).into(),
+        ]);
+        function.set_metadata(metadata, context.get_kind_id("section_prefix"));
+        let object = machine
+            .write_to_memory_buffer(&module, inkwell::targets::FileType::Object)
+            .unwrap();
+        let file = object::File::parse(object.as_slice()).unwrap();
+        let table = file
+            .section_by_name(&format!(".rodata.{prefix}.{primary}"))
+            .unwrap();
+        assert!(table.relocations().count() >= 4);
+        assert_eq!(
+            crate::callable_constants::elf_readonly_extent(&file, plan),
+            Some((table.index(), table.size()))
+        );
     }
 }
