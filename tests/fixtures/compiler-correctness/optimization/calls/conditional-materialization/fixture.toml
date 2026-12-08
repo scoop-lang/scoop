@@ -1,0 +1,47 @@
+schema = 1
+name = "conditional-call-materialization"
+root = "program.scoop"
+inputs = ["program.scoop", "inspect.py"]
+tools = ["scoop", "python"]
+tags = ["optimization", "allocation", "gc", "compiler-correctness"]
+
+[[steps]]
+name = "build"
+argv = ["${scoop}", "--enable-gc-stress", "build", {each = "${link_args}"}, "${root}", "--release", "--sysroot", "${sysroot}", "--cache-dir", "${cache}", "--target-dir", "${work}/target", "--emit", "all", "--dump-dir", "${work}/dump", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "local"
+argv = ["${scoop}", "build", {each = "${link_args}"}, "${root}", "--release", "--opt", "escape=local", "--sysroot", "${sysroot}", "--cache-dir", "${cache}", "--target-dir", "${work}/local-target", "--emit", "mir", "--dump-dir", "${work}/local-dump", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "inspect"
+argv = ["${python}", "${fixture}/inspect.py", "${work}/dump/${build.result.root.identity}/mir.txt", "${work}/local-dump/${local.result.root.identity}/mir.txt"]
+exit = 0
+stdout = ""
+stderr = ""
+
+[[steps]]
+name = "moving"
+argv = ["${build.result.output}"]
+env = {SCOOP_GC_STRESS_MOVE = "1"}
+exit = 0
+stdout = "conditional call\n"
+stderr = ""
+
+[[steps]]
+name = "minor"
+argv = ["${build.result.output}"]
+env = {SCOOP_GC_STRESS_MINOR = "1"}
+exit = 0
+stdout = "conditional call\n"
+stderr = ""

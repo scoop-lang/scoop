@@ -290,7 +290,12 @@ fn run_with_intrinsics(
     if options.allocation_elision {
         if let Some(inliner) = &mut inliner {
             let first = module.functions.len();
-            let rewritten = field_readers::run(module, inliner, &mut registry);
+            let rewritten = field_readers::run(
+                module,
+                inliner,
+                &mut registry,
+                options.policy.escape == Escape::Partial,
+            );
             if module.functions.len() > first {
                 let workers = (0..module.functions.len())
                     .map(|i| i >= first)

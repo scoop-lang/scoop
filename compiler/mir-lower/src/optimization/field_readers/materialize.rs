@@ -37,23 +37,28 @@ impl Reader {
                 function.params.push(param.clone());
             }
         }
-        for (_, block) in function.body.blocks.iter_mut() {
-            for statement in &mut block.statements {
-                if let Some(call) = statement_call_mut(statement)
-                    && forwards_parameter(call, self.callee, &originals, &self.parameters)
-                {
-                    self.project_args(call);
-                    call.target = mir::CallTarget::Direct(mir::Callee::User(worker));
+        if let Some(plan) = &self.conditional {
+            let projection = self
+                .parameters
+                .iter()
+                .flatten()
+                .find(|p| p.class.is_some())
+                .expect("a conditional reader has a class argument");
+            plan.apply(&mut function.body, &fields, &projection.fields);
+        } else {
+            for (_, block) in function.body.blocks.iter_mut() {
+                for statement in &mut block.statements {
+                    if let Some(call) = statement_call_mut(statement)
+                        && forwards_parameter(call, self.callee, &originals, &self.parameters)
+                    {
+                        self.project_args(call);
+                        call.target = mir::CallTarget::Direct(mir::Callee::User(worker));
+                    }
                 }
+                mir::visit_block_exprs_mut(block, &mut |expr| {
+                    replace_field(expr, &fields);
+                });
             }
-            mir::visit_block_exprs_mut(block, &mut |expr| {
-                if let mir::ExprKind::FieldAccess { receiver, index } = &expr.kind
-                    && let mir::ExprKind::Local(object) = receiver.kind
-                    && let Some(local) = fields.get(&(object, *index))
-                {
-                    expr.kind = mir::ExprKind::Local(*local);
-                }
-            });
         }
         function.name = match self.callee {
             mir::Callee::External(id) => format!("external{}.$fields", index(id)),
@@ -146,5 +151,17 @@ impl Reader {
         body.blocks[site.block]
             .statements
             .splice(site.statement..site.statement, snapshots);
+    }
+}
+
+pub(super) fn replace_field(
+    expr: &mut mir::Expr,
+    fields: &std::collections::HashMap<(mir::LocalId, u32), mir::LocalId>,
+) {
+    if let mir::ExprKind::FieldAccess { receiver, index } = &expr.kind
+        && let mir::ExprKind::Local(object) = receiver.kind
+        && let Some(local) = fields.get(&(object, *index))
+    {
+        expr.kind = mir::ExprKind::Local(*local);
     }
 }

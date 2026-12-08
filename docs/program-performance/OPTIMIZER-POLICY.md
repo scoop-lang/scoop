@@ -27,6 +27,8 @@ Apple M3 Ultra、macOS arm64、LLVM 22.1.8。以同一组预编译依赖编译�
 
 在已知接收者内核中把增长常数从 128 分别改为 64、192，CPU 中位数为 1.505、1.498、1.504 ms。轮数 1、3、5 的结果也接近。保留 128 和三轮还考虑到 ArrayList 遍历的调用点确实会用到增长额度，跨轮传播与早停另有专测。[内联增长校准](INLINE-GROWTH.md) · [交互优化测试](../../compiler/mir-lower/src/tests/optimization/iterations.rs)
 
+对保留的直接调用另做了条件逃逸对照。被调函数在 250,000 次调用中每 1,024 次发布一次对象。改进前普通 Release 分配 6,000,000 B，新的 `escape=partial` 实测为 245 × 24 = 5,880 B，与显式在发布分支构造的对照一致。计算和 8,109,637,817 和末次发布值 249,856 均相同。可变字段在发布后从实际对象取值，构造副作用、跨调用的身份和 GC 移动另有定向用例。[跨调用条件物化用例](../../tests/fixtures/compiler-correctness/optimization/calls/conditional-materialization/fixture.toml)
+
 ### 与此前普通 Release 的对照
 
 旧版取主线 `f98e7ac6b`。新旧编译器使用同一 LLVM、源码与目标参数，各自重编依赖。在新编译器上单独复现轮询粒度的影响。macOS `sample` 对 `poll=1` 与 `poll=64` 分别取得 842 和 851 个主线程栈，均在 `scanLoop` 中。反汇编显示逐次轮询时每个字节的回边经过一次 `ldar`，分块后完整块的内层回边只执行读取、计算和分支。外层仍执行轮询。
