@@ -67,7 +67,9 @@ uv run --with psutil==7.2.2 --with h2==4.3.0 python benchmark/http/compare_serve
   --warmup 1 --seconds 2 --phase-settle 0.15 --repeats 3 --output /path/to/capacity-h1
 ```
 
-HTTP/2 使用 `--protocol h2 --connections 8 --http2-parallel 8`。每个协议另选低于其最慢容量的一档共同速率，用 `--rate` 和新输出目录测 CPU、P50 和 P99。最后将同一普通 Release 程序传给两个不同的 `--binary` 标签，在相同速率下复测 `--case small --workers 4`，估计主指标的波动。HTTP/1.1 的另外三条路由和全部 HTTP/2 流量用作留出，每个样本前后都核验响应与协议行为。[PGO 验收口径](../../docs/profiling/DESIGN.md#117-最终验收的-http-服务端负载)
+HTTP/2 使用 `--protocol h2 --connections 8 --http2-parallel 8`。每个协议另选低于其最慢容量的一档共同速率，用 `--rate` 和新输出目录测每请求 CPU、平均延迟、P50 和 P80，另列 P99 检查尾部。最后将同一普通 Release 程序传给两个不同的 `--binary` 标签，在相同速率下复测 `--case small --workers 4`，估计主指标的波动。HTTP/1.1 的另外三条路由和全部 HTTP/2 流量用作留出，每个样本前后都核验响应与协议行为。[PGO 验收口径](../../docs/profiling/DESIGN.md#117-最终验收的-http-服务端负载)
+
+wrk 直接输出测量窗口的 P80。oha 1.17.0 在生成汇总后将成功请求写入临时 SQLite，脚本从其中的 `duration` 取排序后下标为 `⌊0.8 × 请求数⌋` 的记录，保存 P80 后清理临时文件。请求耗时已在客户端落盘前确定。客户端进程 CPU 包含落盘成本，服务端 CPU 单独计量。[oha 分位数定义](https://github.com/hatoo/oha/blob/v1.17.0/src/result_data.rs#L38-L46) · [输出顺序](https://github.com/hatoo/oha/blob/v1.17.0/src/main.rs#L909-L917)
 
 调查某条路由的尾延迟时，把同一普通程序的两个标签和反馈程序放在同一个交错批次，并保留每轮的范围。固定速率下，oha 的 `p99_us` 从计划发送时刻计到响应完成，`first_byte_p99_us` 从实际开始请求计到首字节。定位慢请求时可在独立诊断轮给 oha 加 `--db-url`，按同一请求的计划、实际开始和完成时间计算。两个总体 P99 可能来自不同请求，不能相减拆分等待时间。[oha 请求计时](https://github.com/hatoo/oha/blob/v1.17.0/src/result_data.rs#L144-L158) · [逐请求记录](https://github.com/hatoo/oha/blob/v1.17.0/src/db.rs)
 

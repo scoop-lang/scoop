@@ -6,9 +6,11 @@ import json
 import random
 import resource
 import shutil
+import sqlite3
 import statistics
 import subprocess
 import time
+from contextlib import closing
 from pathlib import Path
 
 import psutil
@@ -100,6 +102,18 @@ def load_result(output):
     return result
 
 
+def oha_p80(database, requests):
+    with closing(sqlite3.connect(database)) as connection:
+        count = connection.execute("SELECT count(*) FROM oha").fetchone()[0]
+        if count != requests:
+            raise ValueError(f"oha recorded {count} durations for {requests} successful requests")
+        # Match oha's other percentiles: sorted element at floor(n * p).
+        duration = connection.execute(
+            "SELECT duration FROM oha ORDER BY duration LIMIT 1 OFFSET ?", (requests * 4 // 5,)
+        ).fetchone()[0]
+    return duration * 1e6
+
+
 def run_sample(args, variant, workers, case, repeat, *, make_load=load_command, verify=preflight):
     directory = args.output / f"{variant}-w{workers}-c{args.connections}-{case}-r{repeat}"
     saved = directory / "result.json"
@@ -123,6 +137,7 @@ def run_sample(args, variant, workers, case, repeat, *, make_load=load_command, 
         "requested_s": args.seconds,
         "client_threads": min(args.client_threads, args.connections),
     }
+    database = directory / "durations.sqlite" if result["tool"] == "oha" else None
     try:
         server, result["server_command"] = start(args.work, directory, variant, workers, args.port)
         result["verified_before"] = len(verify(args.port))
@@ -140,6 +155,8 @@ def run_sample(args, variant, workers, case, repeat, *, make_load=load_command, 
         result["warmup"] = load_result(warm.stdout)
         time.sleep(args.phase_settle)
         result["client_command"] = make_load(args, case, args.seconds)
+        if database is not None:
+            result["client_command"].extend(["--db-url", str(database.resolve())])
         before = snapshot(server.pid)
         children_before = resource.getrusage(resource.RUSAGE_CHILDREN)
         rss = [before["rss_bytes"]]
@@ -167,6 +184,8 @@ def run_sample(args, variant, workers, case, repeat, *, make_load=load_command, 
         children_after = resource.getrusage(resource.RUSAGE_CHILDREN)
         host_after = psutil.cpu_times()
         load = load_result((directory / "client.stdout").read_text())
+        if database is not None:
+            load["p80_us"] = oha_p80(database, load["requests"])
         cpu_s = after["user_s"] - before["user_s"] + after["system_s"] - before["system_s"]
         duration_s = load["duration_us"] / 1e6
         load.update(
@@ -199,7 +218,8 @@ def run_sample(args, variant, workers, case, repeat, *, make_load=load_command, 
         save(saved, result)
         print(
             f"{variant:7} w{workers} c{args.connections:3} {case:9} r{repeat}: "
-            f"{load['requests_per_second']:,.0f} req/s, p99 {load['p99_us']:,.0f} us, "
+            f"{load['requests_per_second']:,.0f} req/s, mean {load['latency_mean_us']:,.0f} us, "
+            f"p80 {load['p80_us']:,.0f} us, p99 {load['p99_us']:,.0f} us, "
             f"CPU {load['cpu_us_per_request']:.3f} us/req",
             flush=True,
         )
@@ -214,6 +234,8 @@ def run_sample(args, variant, workers, case, repeat, *, make_load=load_command, 
     finally:
         stop(client)
         stop(server)
+        if database is not None:
+            database.unlink(missing_ok=True)
 
 
 def summarize(results):
@@ -224,6 +246,7 @@ def summarize(results):
     summary = []
     metrics = (
         "requests_per_second",
+        "latency_mean_us",
         "p50_us",
         "p99_us",
         "cpu_us_per_request",
@@ -242,9 +265,9 @@ def summarize(results):
             "case": case,
             "samples": len(samples),
         }
-        group_metrics = metrics
-        if all("first_byte_p99_us" in sample for sample in samples):
-            group_metrics += ("first_byte_p99_us",)
+        group_metrics = metrics + tuple(
+            key for key in ("p80_us", "first_byte_p99_us") if all(key in s for s in samples)
+        )
         for metric in group_metrics:
             values = [sample[metric] for sample in samples]
             row[metric] = {
