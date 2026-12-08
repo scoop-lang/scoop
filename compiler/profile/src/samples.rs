@@ -1,4 +1,6 @@
 //! Relative CPU observations and their source coordinates in a Release image.
+use std::collections::BTreeMap;
+
 use crate::{BodyId, BodyKey};
 use serde::{Deserialize, Serialize};
 
@@ -44,8 +46,11 @@ pub enum SampleKind {
 #[derive(Debug)]
 pub struct SampleFeedback {
     pub index: SampleIndex,
-    pub weights: std::collections::BTreeMap<crate::Counter, SampleWeight>,
-    hottest: SampleWeight,
+    pub weights: BTreeMap<crate::Counter, SampleWeight>,
+    /// Minimum site weight covering the hottest 99% of mapped call-site mass.
+    pub hot_threshold: SampleWeight,
+    /// Site weight at 95% cumulative mass, used by the inline cost model.
+    pub hot_reference: SampleWeight,
 }
 
 impl SampleFeedback {
@@ -56,19 +61,21 @@ impl SampleFeedback {
                 index.schema
             ));
         }
-        let weights: std::collections::BTreeMap<_, _> = index.sites.iter().cloned().collect();
+        let weights: BTreeMap<_, _> = index.sites.iter().cloned().collect();
         if weights.len() != index.sites.len() {
             return Err("duplicate CPU sample call site".into());
         }
-        let hottest = weights.values().copied().max().unwrap_or_default();
+        let mut frequencies = BTreeMap::new();
+        for weight in weights.values() {
+            *frequencies.entry(weight.0).or_default() += 1;
+        }
+        let (_, [(reference, _), (threshold, _)]) =
+            crate::summary::mass_percentiles(&frequencies, [950_000, 990_000]);
         Ok(Self {
             index,
             weights,
-            hottest,
+            hot_threshold: SampleWeight(threshold),
+            hot_reference: SampleWeight(reference),
         })
-    }
-
-    pub fn hottest_site(&self) -> SampleWeight {
-        self.hottest
     }
 }

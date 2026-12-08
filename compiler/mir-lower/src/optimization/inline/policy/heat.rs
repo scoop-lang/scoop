@@ -103,10 +103,10 @@ pub(in crate::optimization::inline) fn for_inline(
         let mut heat = baseline;
         heat.sample = Some((site.location, weight));
         heat.source = InlineHeatSource::Sample;
-        // Use the same bounded range as exact feedback. A hot call inside a loop
-        // can then outrank the ordinary single-loop multiplier.
-        let relative = u128::from(weight.0) * 32 / u128::from(samples.hottest_site().0);
-        if relative >= 4 {
+        if weight >= samples.hot_threshold {
+            let reference = samples.hot_reference.0;
+            let relative =
+                (u128::from(weight.0.min(reference)) * 32 / u128::from(reference)).max(4);
             if u128::from(heat.numerator) < relative * u128::from(heat.denominator) {
                 (heat.numerator, heat.denominator) = (relative as u64, 1);
             }

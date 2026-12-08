@@ -103,36 +103,20 @@ impl BlockHistogram {
     }
 
     pub fn finish(self) -> ProgramSummary {
-        let total: u128 = self
-            .frequencies
-            .iter()
-            .map(|(&count, &blocks)| u128::from(count) * u128::from(blocks))
-            .sum();
-        let mut frequencies = self.frequencies.iter().rev();
-        let mut cumulative = 0_u128;
-        let mut min_count = 0;
-        let mut blocks = 0;
-        let mut percentiles = Vec::new();
-        if total > 0 {
-            for cutoff in CUTOFFS {
-                // Round up, including all blocks tied at the boundary.
-                let scale = 1_000_000;
-                let fraction = u128::from(cutoff);
-                let target =
-                    (total / scale) * fraction + ((total % scale) * fraction).div_ceil(scale);
-                while cumulative < target {
-                    let (&count, &frequency) = frequencies.next().expect("cutoff is at most 100%");
-                    cumulative += u128::from(count) * u128::from(frequency);
-                    blocks += frequency;
-                    min_count = count;
-                }
-                percentiles.push(BlockPercentile {
+        let (total, boundaries) = mass_percentiles(&self.frequencies, CUTOFFS);
+        let percentiles = if total == 0 {
+            Vec::new()
+        } else {
+            CUTOFFS
+                .into_iter()
+                .zip(boundaries)
+                .map(|(cutoff, (min_count, blocks))| BlockPercentile {
                     cutoff,
                     min_count,
                     blocks,
-                });
-            }
-        }
+                })
+                .collect()
+        };
         let threshold = |cutoff| {
             percentiles
                 .iter()
@@ -155,4 +139,33 @@ impl BlockHistogram {
             ..Default::default()
         }
     }
+}
+
+/// For each increasing cutoff in millionths, return the lowest weight and the
+/// number of sites that account for that share of the total, including ties.
+pub(super) fn mass_percentiles<const N: usize>(
+    frequencies: &BTreeMap<u64, u64>,
+    cutoffs: [u32; N],
+) -> (u128, [(u64, u64); N]) {
+    let total: u128 = frequencies
+        .iter()
+        .map(|(&weight, &sites)| u128::from(weight) * u128::from(sites))
+        .sum();
+    let mut descending = frequencies.iter().rev();
+    let mut cumulative = 0_u128;
+    let mut minimum = 0;
+    let mut sites = 0;
+    let boundaries = cutoffs.map(|cutoff| {
+        let scale = 1_000_000;
+        let fraction = u128::from(cutoff);
+        let target = (total / scale) * fraction + ((total % scale) * fraction).div_ceil(scale);
+        while cumulative < target {
+            let (&weight, &frequency) = descending.next().expect("cutoff is at most 100%");
+            cumulative += u128::from(weight) * u128::from(frequency);
+            minimum = weight;
+            sites += frequency;
+        }
+        (minimum, sites)
+    });
+    (total, boundaries)
 }
