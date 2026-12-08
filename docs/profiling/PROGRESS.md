@@ -8,6 +8,8 @@
 
 macOS ARM64 的三组服务端完成 HTTP/1.1 和 HTTP/2、五条路由、两种 worker 数的交错容量与同速率测量。360 个样本共完成 24,626,795 个请求，负载错误为零。HTTP/1.1 训练路由的每请求 CPU 未见稳定下降，热库组在留出回显上的 P99 有回退。完整 JSON 解码的热库收益、函数布局对照和未达到的训练成本目标均列出实际数字。[HTTP 服务端完整矩阵](VALIDATION.md#2026-12-08-http-服务端集成验收) · [插桩成本](VALIDATION.md#2026-12-08-生成树插桩的精度和训练成本) · [优化策略对照](VALIDATION.md#布局循环展开与值反馈的同索引对照)
 
+七个目标均已运行五阶段的正式 CLI 用例，72 个适用组合全部通过。Linux 与 Windows 各目标均用对应 ABI 的原生工具执行，Darwin x86_64 通过 Rosetta 执行。[七目标验收范围](VALIDATION.md#五阶段实现的七目标-cli-验收)
+
 ## 2026-12-08 普通 Release 的采样反馈
 
 `sample-build` 保存 x86_64 GNU ELF build ID、独立 DWARF 和原始调用映射。`optimize --sample-build … --perf-data …` 匹配采样映像、调用 perf 与配套 LLVM，按原始正文版本、调用位置及内联链传递相对样本权重。等成本调用交换样本后，MIR 用例中只有相应热调用触发追加内联。Darwin 上以相同参数验证了普通 Release 增加 `--emit symbols` 后的 192,384 字节机器指令逐字节一致。Linux GNU 上两次原生录制交换循环内两个调用点的冷热，反馈各选中一个不同的调用。两个采样产物在四种输入上与普通 Release 输出一致。[冷热互换与 ELF 配对结果](VALIDATION.md#linux-gnu-普通-release-的采样反馈)[使用方法](../../tooling/scoop-pgo/README.md#linux-上用-cpu-样本指导内联)
@@ -40,7 +42,7 @@ MIR 把 switch 的计数按 default 和 case 值保存。由比较链合成的 s
 
 ## 2026-12-08 全程序热度与函数布局
 
-后续五阶段实现在 `codex/pgo-production`。已接入物理块执行量分布、MIR 追加内联、LLVM `ProfileSummary` 与独立入口计数，Darwin 可用 `--profile-function-layout` 按实测直接调用排列函数。在同一批反馈对象上，该选项将定向用例的热调用距离从 296 字节降至 72 字节。完整 JSON 与 HTTP 的耗时、text 和留出回退在集成验收时测量。[本地验收](VALIDATION.md#全程序热度与-darwin-布局)
+后续五阶段实现在 `codex/pgo-production`。已接入物理块执行量分布、MIR 追加内联、LLVM `ProfileSummary` 与独立入口计数，Darwin 可用 `--profile-function-layout` 按实测直接调用排列函数。在同一批反馈对象上，该选项将定向用例的热调用距离从 296 字节降至 72 字节。完整 JSON 与 HTTP 的耗时、text 和留出结果见本页的集成验收记录。[本地验收](VALIDATION.md#全程序热度与-darwin-布局)
 
 动态字节复制已接入 LLVM 内存长度值采集、加权合并、分布比较和反馈代码生成。本机重编 core 后，不重叠复制与双向重叠移动两处各记录 99 次 16 字节和 1 次其他长度。两处采用的守卫权重均为 99∶1。留出输入包括 259、0、23 字节，分别核对目标内外的每个字节。选项及分布字段见[命令说明](../../tooling/scoop-pgo/README.md)。
 

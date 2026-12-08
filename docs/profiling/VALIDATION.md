@@ -210,6 +210,18 @@ Scoop 后端和 `llvm-profdata` 均使用 LLVM 22.1.8。每个目标都用对应
 macOS ARM64 的 Rust 工作区测试通过 6,606 项、忽略 3 项。fixture runner 的 86 项 Python 测试中，82 项通过、4 项跳过。上文的性能数字均来自 macOS ARM64。
 
 
+### 五阶段实现的七目标 CLI 验收
+
+各目标用配套 LLVM 22.1.8 及 compiler-rt 构建工具链，准备原生 runtime、普通与插桩系统库，运行 `tests/run_fixtures.py --filter profiling`。11 组用例涵盖训练与反馈命令、接收者及回调守卫、多路分支、循环、复制长度、生成树、热库重编、配权、GC 时间线和 Darwin 函数布局。合计通过 72 个适用的目标与用例组合，执行 163 个 fixture 进程步骤。[正式用例](../../tests/fixtures/compiler-correctness/profiling)
+
+| 执行环境 | 目标 | 通过 / 适用 | 进程步骤 |
+| --- | --- | ---: | ---: |
+| macOS ARM64 | AArch64 原生、x86_64 经 Rosetta | 各 11/11 | 各 24 |
+| Linux x86_64 | GNU、musl | 各 10/10 | 各 23 |
+| Windows x86_64 | MSVC-UCRT、LLVM-MinGW-UCRT、LLVM-MinGW-MSVCRT | 各 10/10 | 各 23 |
+
+Linux 和 Windows 的五个目标按声明跳过 Darwin 函数布局。工作分支的受影响 Rust crate 共通过 1,019 项测试，fixture runner 的 86 项 Python 测试通过 82 项、跳过 4 项。采样反馈另在 Linux x86_64 GNU 上通过真实 perf 录制验证。[普通 Release 的采样结果](#linux-gnu-普通-release-的采样反馈)
+
 ### 选定库的训练与反馈
 
 Darwin AArch64 的 `profiling-selected-library` 从正式 CLI 打包普通库，再让单文件应用按已解析的 `fixture:hot:1.0.0` 重编它。递归函数的独立机器入口只有一条记录，首轮为 200，追加同样的训练后为 400。库的优化报告消费了分支权重。两阶段的库分别位于应用构建目录，core 使用预编译产物。相同反馈重复优化的编译子进程数为零；新增训练只重编应用和所选库，结果均为 `480`。只提供库二进制时报告缺少匹配源码，上次可执行文件逐字节保留。[正式用例](../../tests/fixtures/compiler-correctness/profiling/libraries/fixture.toml)
