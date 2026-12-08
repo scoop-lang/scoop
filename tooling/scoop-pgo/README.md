@@ -24,6 +24,8 @@ scoop pgo optimize --data-dir target/json-pgo -o dist/decoder
 
 在需要分析虚方法或接口分派的源码 Cone 中设置 `[optimization].collect-receivers = true`。两次 instrument 会把各进程的类型次数相加，optimize 按调用点与内联上下文选择至多一个带检查的直接调用。使用 `--no-run` 时按提示同时设置 `SCOOP_PGO_RECEIVERS=1`。每个训练进程写出自己的 `receivers.toml`，合并结果见 `merged/receivers.json`。
 
+用 `scoop pgo instrument . --opt inline-growth=96,poll=32` 训练后，`scoop pgo optimize` 复用这组策略。`scoop pgo optimize --opt calls=direct` 只覆盖调用档位。运行频率按实际调用点调整允许的内联决策；报告中的 `optimizer`、`estimate.heat` 和 `region_remaining_growth` 可对照基础值与局部选择。
+
 后续命令复用实际选择的根、target、导出策略及路径已解析的构建选项；optimize 省略 root 时不会重新选择当前 workspace 的默认成员。切换 cwd 时显式指向原 `--data-dir`。jobs、输出、缓存、诊断、工具及配套预编译资源位置可以覆盖；不同根、目标、导出策略或语义选项使用另一数据目录。源码修改允许继续训练，过期正文的数据按正常匹配规则回退。
 
 训练命令会显示本次 run 的目录名。若交互与批处理使用相同的训练请求数，在优化命令中给交互 run 三倍权重，便可按 3∶1 合并两类请求。例如 `scoop pgo optimize --run-weight run-ABC123=3`。将示例名称替换为实际目录名，可重复指定不同 run。每个进程的频次和类型次数同时加权，省略的权重为 1。省略全部权重会恢复原始合计。

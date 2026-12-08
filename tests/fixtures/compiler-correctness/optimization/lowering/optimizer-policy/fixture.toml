@@ -1,0 +1,62 @@
+schema = 1
+name = "optimizer-policy"
+root = "program.scoop"
+inputs = ["program.scoop", "inspect.py"]
+tools = ["scoop", "python"]
+tags = ["optimization", "allocation", "gc", "compiler-correctness"]
+
+[[steps]]
+name = "low"
+argv = ["${scoop}", "build", {each = "${link_args}"}, "${root}", "--release", "--opt", "escape=off,calls=off,poll=1,cfg=basic", "--sysroot", "${sysroot}", "--cache-dir", "${cache}", "--target-dir", "${work}/low", "--emit", "all", "--dump-dir", "${work}/dump-low", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "run-low"
+argv = ["${low.result.output}"]
+exit = 0
+stdout = "optimizer policy\n"
+stderr = ""
+
+[[steps]]
+name = "medium"
+argv = ["${scoop}", "build", {each = "${link_args}"}, "${root}", "--release", "--opt", "escape=local,calls=direct,poll=16,cfg=basic", "--sysroot", "${sysroot}", "--cache-dir", "${cache}", "--target-dir", "${work}/medium", "--emit", "all", "--dump-dir", "${work}/dump-medium", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "run-medium"
+argv = ["${medium.result.output}"]
+exit = 0
+stdout = "optimizer policy\n"
+stderr = ""
+
+[[steps]]
+name = "default"
+argv = ["${scoop}", "--enable-gc-stress", "build", {each = "${link_args}"}, "${root}", "--release", "--sysroot", "${sysroot}", "--cache-dir", "${cache}", "--target-dir", "${work}/default", "--emit", "all", "--dump-dir", "${work}/dump-default", "--message-format", "json"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+
+[[steps]]
+name = "run-default"
+argv = ["${default.result.output}"]
+env = {SCOOP_GC_STRESS_MOVE = "1"}
+exit = 0
+stdout = "optimizer policy\n"
+stderr = ""
+
+[[steps]]
+name = "inspect"
+argv = ["${python}", "${fixture}/inspect.py", "${work}/dump-low/${low.result.root.identity}/mir.txt", "${work}/dump-medium/${medium.result.root.identity}/mir.txt", "${work}/dump-default/${default.result.root.identity}/mir.txt"]
+exit = 0
+stdout = ""
+stderr = ""

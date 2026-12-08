@@ -16,7 +16,11 @@ pub(in crate::tests) fn lower_tail(source: &hir::ExportHirOutput, enabled: bool)
         HashMap::new(),
         Vec::new(),
         &[],
-        enabled,
+        crate::MirOptimizationOptions {
+            coroutine_elision: enabled,
+            inline: enabled,
+            ..Default::default()
+        },
         None,
     )
     .0

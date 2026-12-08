@@ -65,6 +65,7 @@ pub fn execute(parsed: Parsed) -> Result<Option<ExitStatus>> {
             common.build.clone(),
             &parsed.provided,
             &cwd,
+            parsed.optimizer_override.as_deref(),
         )?
     } else {
         let mut options = common.build.clone().normalized(&cwd)?;
@@ -320,6 +321,7 @@ pub(crate) fn compatible(previous: &BuildInvocation, current: &BuildInvocation) 
             "release",
             "profile_use",
             "profile_use_required",
+            "optimizer",
             "profile_switch_weights",
             "profile_loop_unroll",
             "profile_callable_targets",

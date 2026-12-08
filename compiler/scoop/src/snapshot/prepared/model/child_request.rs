@@ -237,6 +237,7 @@ impl PreparedBuildGraph {
         )
         .map_err(ChildRequestPlanError::Protocol)?
         .with_optimization(self.context.optimization)
+        .with_optimizer(self.context.optimizer)
         .with_debug_info(self.context.debug_info)
         .with_export_ir(self.export_ir_for(identity))
         .with_instrumentation(self.context.instrumentation)

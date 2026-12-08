@@ -52,6 +52,31 @@ fn export_ir_changes_compile_reuse_without_changing_source_identity() {
 }
 
 #[test]
+fn optimizer_settings_partition_release_reuse_by_effective_value() {
+    let release = input(1).with_optimization(scoop_lir::OptimizationMode::Release);
+    let key = |text: &str| {
+        release
+            .clone()
+            .with_optimizer(text.parse().unwrap())
+            .key()
+            .unwrap()
+    };
+    let default = scoop_mir::optimizer::OptimizerPolicy::RELEASE;
+    assert_eq!(key(&default.to_string()), release.key().unwrap());
+    assert_eq!(key("poll=16,calls=direct"), key("calls=direct,poll=16"));
+    for setting in [
+        "escape=off",
+        "calls=direct",
+        "poll=16",
+        "rounds=1",
+        "inline-growth=1",
+    ] {
+        assert_ne!(key(setting), release.key().unwrap(), "{setting}");
+    }
+    assert_ne!(key("cfg=basic"), key("cfg=threaded"));
+}
+
+#[test]
 fn debug_info_changes_code_reuse_without_changing_semantic_dependencies() {
     let none = input(1);
     let lines = none

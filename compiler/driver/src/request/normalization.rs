@@ -111,6 +111,7 @@ pub fn normalize_protocol_build_request(
         }
         request
             .with_optimization(build.optimization())
+            .with_optimizer(build.optimizer())
             .with_debug_info(build.debug_info())
             .with_export_ir(build.export_ir())
             .with_instrumentation(build.instrumentation())

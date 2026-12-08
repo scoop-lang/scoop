@@ -319,7 +319,7 @@ impl Lowerer {
                 &mut imported_bodies,
             )
         });
-        if self.coroutine_elision {
+        if self.inline_suspend {
             optimization::inline_suspend_calls(&mut self);
         }
         self.transform_suspend_abis(module);

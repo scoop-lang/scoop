@@ -91,6 +91,7 @@ impl BuildOptions {
     /// Use the same declaration and defaults when invoking the separate driver.
     pub fn arguments(&self) -> Vec<OsString> {
         let mut args = Arguments::default();
+        args.optional("--opt", self.optimizer.map(|p| p.to_string()));
         args.optional("--target", self.target.as_deref());
         args.optional("--profile", self.profile.map(|p| p.as_str()));
         args.flag("--release", self.release);

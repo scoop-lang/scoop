@@ -72,7 +72,9 @@ fn specialize(
             return None;
         }
         let block = source.get(&current)?;
-        if block.unwind.is_some() || !operations::supported(module, block, true) {
+        if block.unwind.is_some()
+            || !operations::supported(module, block, operations::Scope::Managed)
+        {
             return None;
         }
         mir::visit_block_exprs(block, &mut |expr| {

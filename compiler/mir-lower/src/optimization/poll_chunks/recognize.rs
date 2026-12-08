@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use super::{
-    CHUNK, Loop,
+    Loop,
     checks::facts::{State, Value},
     header, mir, operations, region,
     values::{defined_local, definition, integer},
@@ -12,16 +12,18 @@ pub(super) fn eligible(
     function: &mir::Function,
     head: &header::Header,
     counted: &Loop,
+    chunk: u32,
+    scope: operations::Scope,
 ) -> bool {
-    !short(head, counted)
+    !short(head, counted, chunk)
         && counted
             .body
             .blocks
             .iter()
-            .all(|id| operations::supported(module, &function.body.blocks[*id], true))
+            .all(|id| operations::supported(module, &function.body.blocks[*id], scope))
 }
 
-pub(super) fn short(head: &header::Header, counted: &Loop) -> bool {
+pub(super) fn short(head: &header::Header, counted: &Loop, chunk: u32) -> bool {
     head.start
         .zip(integer(head.invariants.resolve(&counted.bound)))
         .is_some_and(|(start, end)| {
@@ -36,7 +38,7 @@ pub(super) fn short(head: &header::Header, counted: &Loop) -> bool {
             let trips = 1 + (distance - 1) / counted.step.abs();
             let signed_limit = 1i128 << (head.kind.width().bits() - 1);
             let last_update = start + trips * counted.step;
-            trips <= i128::from(CHUNK) && (-signed_limit..signed_limit).contains(&last_update)
+            trips <= i128::from(chunk) && (-signed_limit..signed_limit).contains(&last_update)
         })
 }
 

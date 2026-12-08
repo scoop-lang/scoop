@@ -1,11 +1,13 @@
 //! Local optimizations over complete MIR, before output validation and LIR.
 
+use mir::optimizer::{Calls, Escape, OptimizerPolicy};
 use scoop_mir as mir;
 
 mod allocation;
 mod array_fields;
 mod borrowed_values;
 mod branch_weights;
+mod cfg_threading;
 mod constants;
 mod copy_lengths;
 mod dispatch;
@@ -32,6 +34,8 @@ mod value_fields;
 /// Producer choices; they do not change entity or ABI identity.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct MirOptimizationOptions<'a> {
+    pub policy: OptimizerPolicy,
+    pub optimize_cfg: bool,
     pub receivers: ReceiverFeedback<'a>,
     pub devirtualize: bool,
     pub inline: bool,
@@ -43,16 +47,21 @@ pub struct MirOptimizationOptions<'a> {
 }
 
 impl MirOptimizationOptions<'_> {
-    pub const RELEASE: Self = Self {
-        receivers: ReceiverFeedback::Off,
-        devirtualize: true,
-        inline: true,
-        allocation_elision: true,
-        interface_views: true,
-        coroutine_elision: true,
-        profile_optimizations: scoop_profile::ProfileOptimizations::NONE,
-        poll_chunking: true,
-    };
+    pub const RELEASE: Self = Self::release(OptimizerPolicy::RELEASE);
+    pub const fn release(policy: OptimizerPolicy) -> Self {
+        Self {
+            policy,
+            optimize_cfg: true,
+            receivers: ReceiverFeedback::Off,
+            devirtualize: !matches!(policy.calls, Calls::Off),
+            inline: matches!(policy.calls, Calls::Inline),
+            allocation_elision: !matches!(policy.escape, Escape::Off),
+            interface_views: !matches!(policy.escape, Escape::Off),
+            coroutine_elision: !matches!(policy.escape, Escape::Off),
+            profile_optimizations: scoop_profile::ProfileOptimizations::NONE,
+            poll_chunking: policy.poll_interval() > 1,
+        }
+    }
 }
 
 pub(super) fn inline_suspend_calls(lowerer: &mut crate::Lowerer) {
@@ -65,7 +74,7 @@ pub(super) fn run(
     selected: &mir::SelectedExternalMirSet,
     options: MirOptimizationOptions,
 ) -> (usize, bool) {
-    run_to_limit(module, selected, options, 3)
+    run_to_limit(module, selected, options, options.policy.rounds())
 }
 
 #[cfg(test)]
@@ -79,7 +88,7 @@ pub(super) fn run_observed(
         module,
         &selected,
         options,
-        3,
+        options.policy.rounds(),
         &Default::default(),
         Default::default(),
         Some(&mut report),
@@ -97,7 +106,15 @@ pub(super) fn run_current(
     report: Option<&mut mir::optimization_report::OptimizationReport>,
 ) -> (usize, bool) {
     let required = intrinsics::entries(module, source, std::mem::take(&mut imported.required));
-    run_with_intrinsics(module, selected, options, 3, &required, imported, report)
+    run_with_intrinsics(
+        module,
+        selected,
+        options,
+        options.policy.rounds(),
+        &required,
+        imported,
+        report,
+    )
 }
 
 /// Return the rounds used and whether an unchanged round was observed.
@@ -139,6 +156,7 @@ fn run_with_intrinsics(
             required.clone(),
             options.inline,
             options.allocation_elision,
+            options.policy.inline_growth(),
             &imported,
         )
     });
@@ -157,6 +175,7 @@ fn run_with_intrinsics(
         && !options.allocation_elision
         && !options.interface_views
         && !options.poll_chunking
+        && !options.optimize_cfg
     {
         module.meta.local_values = registry.finish();
         if let Some(observer) = &observer {
@@ -248,7 +267,8 @@ fn run_with_intrinsics(
         }
         outcome.1 &= converged;
     }
-    if options.receivers != ReceiverFeedback::Off
+    if options.devirtualize
+        && options.receivers != ReceiverFeedback::Off
         && let Some(inliner) = &mut inliner
     {
         let active = receivers::run(
@@ -325,7 +345,14 @@ fn run_with_intrinsics(
                 );
             }
         }
-        allocation::sink_conditional(module, &mut registry, observer.as_ref(), inliner.as_ref());
+        if options.policy.escape == Escape::Partial {
+            allocation::sink_conditional(
+                module,
+                &mut registry,
+                observer.as_ref(),
+                inliner.as_ref(),
+            );
+        }
         if let Some(inliner) = &mut inliner {
             result_readers::run(module, inliner, &mut registry);
         }
@@ -340,12 +367,18 @@ fn run_with_intrinsics(
         poll_chunks::run(
             module,
             &mut registry,
+            options.policy.poll_interval(),
             options.profile_optimizations,
             observer.as_ref(),
         );
     }
-    if options.inline {
+    if options.optimize_cfg {
         switches::run(module);
+        if options.policy.thread_jumps {
+            for (_, function) in module.functions.iter_mut() {
+                cfg_threading::run(&mut function.body);
+            }
+        }
     }
     branch_weights::apply(module, observer.as_ref(), options.profile_optimizations);
     if options.profile_optimizations.copy_lengths {

@@ -162,6 +162,24 @@ fn core_manifest_request_round_trips_without_a_default_source_slot() {
         assert_eq!(decoded, exporting);
     }
 
+    let debug = encode(&request).unwrap();
+    let optimization = changed_scalar(&debug, &bytes);
+    let mut unknown = bytes;
+    assert_eq!(unknown[optimization], 2);
+    unknown[optimization] = 3;
+    assert!(decode_canonical::<DecodedScoopcRequestEnvelopeV1>(&unknown).is_err());
+
+    let policy = "calls=direct,poll=16".parse().unwrap();
+    let tuned = ScoopcRequestEnvelopeV1::new(
+        request.request_id(),
+        release.build().clone().with_optimizer(policy),
+    );
+    let decoded = decode_canonical::<DecodedScoopcRequestEnvelopeV1>(&encode(&tuned).unwrap())
+        .unwrap()
+        .validate()
+        .unwrap();
+    assert_eq!(decoded.build().optimizer(), policy);
+
     let paths = NativeBuildPathsV1 {
         sysroot: path("sysroot"),
         cache: path("cache"),
@@ -193,12 +211,33 @@ fn core_manifest_request_round_trips_without_a_default_source_slot() {
             .unwrap(),
         test
     );
-    assert!(decode_canonical::<crate::CompilationPurpose>(&[3]).is_err());
+    let purpose = changed_scalar(&debug, &bytes);
+    let mut unknown_purpose = bytes;
+    assert_eq!(unknown_purpose[purpose], 2);
+    unknown_purpose[purpose] = 3;
+    assert!(decode_canonical::<DecodedScoopcRequestEnvelopeV1>(&unknown_purpose).is_err());
     let mut missing = encode(request.build()).unwrap();
-    assert_eq!(&missing[missing.len() - 2..], &[16, 0x80]);
-    missing.truncate(missing.len() - 2);
-    missing[0] = 0xaf;
+    let purpose_key = changed_scalar(&missing, &encode(test.build()).unwrap()) - 1;
+    assert_eq!(&missing[purpose_key..purpose_key + 2], &[11, 1]);
+    missing.drain(purpose_key..purpose_key + 2);
+    assert!((0xa1..=0xb7).contains(&missing[0]));
+    missing[0] -= 1;
     assert!(decode_canonical::<super::decode::DecodedScoopcBuildRequestV1>(&missing).is_err());
+}
+
+fn changed_scalar(baseline: &[u8], changed: &[u8]) -> usize {
+    assert_eq!(baseline.len(), changed.len());
+    let mut differences = baseline
+        .iter()
+        .zip(changed)
+        .enumerate()
+        .filter_map(|(i, (a, b))| (a != b).then_some(i));
+    let index = differences.next().expect("one scalar changed");
+    assert!(
+        differences.next().is_none(),
+        "only one scalar should change"
+    );
+    index
 }
 
 #[test]

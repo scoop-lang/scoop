@@ -19,6 +19,7 @@ pub(super) fn project(
     target: mir::BlockId,
     head: &header::Header,
     original: &Loop,
+    chunk: u32,
 ) -> Option<Projection> {
     let mut state = facts::State::new(head, original.nonnegative);
     for &id in &head.chain {
@@ -37,7 +38,7 @@ pub(super) fn project(
             continue;
         };
         let block = &function.body.blocks[current];
-        if !operations::supported(module, block, true) {
+        if !operations::supported(module, block, operations::Scope::Managed) {
             return None;
         }
         for statement in &block.statements {
@@ -89,7 +90,14 @@ pub(super) fn project(
     let incoming = linear::predecessors(&projected.body);
     let projected_head = header::analyze(module, &projected, target, &incoming, false)?;
     let counted = recognize::shape(&projected, target, &projected_head, &incoming)?;
-    if !recognize::eligible(module, &projected, &projected_head, &counted) {
+    if !recognize::eligible(
+        module,
+        &projected,
+        &projected_head,
+        &counted,
+        chunk,
+        operations::Scope::Managed,
+    ) {
         return None;
     }
     Some(Projection {

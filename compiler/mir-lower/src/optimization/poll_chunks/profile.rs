@@ -2,7 +2,7 @@
 //! keeps its logical counter and inline path, including in the scalar tail.
 use std::num::NonZeroU32;
 
-use super::{CHUNK, Loop, mir, region::Region};
+use super::{Loop, mir, region::Region};
 use crate::optimization::profile_counts::completes;
 
 pub(super) fn has_marker(block: &mir::BasicBlock) -> bool {
@@ -47,6 +47,7 @@ pub(super) fn completion(
     body: &mut mir::Body,
     header: mir::BlockId,
     full: &Region,
+    chunk: u32,
 ) -> mir::BlockId {
     let mut updates = Vec::new();
     let mut add = |marker: &mir::ProfileMarker, step: u32| {
@@ -56,13 +57,13 @@ pub(super) fn completion(
     };
     for statement in &body.blocks[header].statements {
         if let mir::StatementKind::ProfileCounter(marker) = &statement.kind {
-            add(marker, CHUNK - 1);
+            add(marker, chunk - 1);
         }
     }
     for id in &full.blocks {
         body.blocks[*id].statements.retain(|s| {
             if let mir::StatementKind::ProfileCounter(marker) = &s.kind {
-                add(marker, CHUNK);
+                add(marker, chunk);
                 false
             } else {
                 true

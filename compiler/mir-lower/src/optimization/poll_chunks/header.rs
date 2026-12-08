@@ -54,7 +54,7 @@ pub(super) fn analyze(
         let supported = if with_markers {
             super::profile::scalar(block)
         } else {
-            operations::supported(module, block, false)
+            operations::supported(module, block, operations::Scope::Header)
         };
         if !supported {
             return None;

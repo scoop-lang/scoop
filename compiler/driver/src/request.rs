@@ -103,6 +103,7 @@ pub struct SingleConeBuildRequest {
     diagnostics: DiagnosticOutputPolicy,
     emit: StageDumpPolicy,
     optimization: scoop_lir::OptimizationMode,
+    optimizer: scoop_mir::optimizer::OptimizerPolicy,
     debug_info: scoop_lir::DebugInfoLevel,
     export_ir: scoop_hir::IrTemplateExport,
     instrumentation: scoop_profile::Instrumentation,
@@ -159,6 +160,7 @@ impl SingleConeBuildRequest {
             diagnostics,
             emit,
             optimization: scoop_lir::OptimizationMode::Debug,
+            optimizer: Default::default(),
             debug_info: scoop_lir::DebugInfoLevel::None,
             export_ir: scoop_hir::IrTemplateExport::Default,
             instrumentation: scoop_profile::Instrumentation::Off,
@@ -180,6 +182,11 @@ impl SingleConeBuildRequest {
 
     pub fn with_jobs(mut self, jobs: std::num::NonZeroUsize) -> Self {
         self.jobs = jobs;
+        self
+    }
+
+    pub fn with_optimizer(mut self, policy: scoop_mir::optimizer::OptimizerPolicy) -> Self {
+        self.optimizer = policy;
         self
     }
 

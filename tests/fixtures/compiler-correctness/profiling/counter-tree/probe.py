@@ -17,8 +17,8 @@ def run(*args):
 names = {"main", "chooseTree", "treeThrow", "treeKernel", "delayedFlow", "batchTree", "batchTerm"}
 references = {}
 slots = {}
-for mode in ("direct", "local", "tree"):
-    data = work / mode
+for mode, chunk in [("direct", 64), ("local", 64), ("tree", 64), ("tree", 16)]:
+    data = work / f"{mode}-{chunk}"
     output = run(
         *cli,
         "instrument",
@@ -30,6 +30,8 @@ for mode in ("direct", "local", "tree"):
         data,
         "--cache-dir",
         cache,
+        "--opt",
+        f"poll={chunk}",
         "--profile-counter-layout",
         mode,
         *(["--emit", "mir", "--dump-dir", work / "dump"] if mode == "tree" else []),
@@ -57,7 +59,33 @@ for mode in ("direct", "local", "tree"):
         assert any("flow" in s for s in sources), sources
         mir = next((work / "dump").rglob("mir.txt")).read_text(encoding="utf-8")
         functions = {f.split()[0]: f for f in mir.split("\n  fun ")[1:]}
-        assert " step 63\n" in functions["batchTree"]
-        assert " step 64\n" in functions["batchTree"]
-        assert " step 64\n" not in functions["treeKernel"]
+        assert f" step {chunk - 1}\n" in functions["batchTree"]
+        assert f" step {chunk}\n" in functions["batchTree"]
+        assert f" step {chunk}\n" not in functions["treeKernel"]
 assert slots["tree"] < slots["local"] < slots["direct"], slots
+
+# Replay one training key and override a different key for the release binary.
+dump = work / "policy-dump"
+binary = work / "policy-binary"
+run(
+    *cli,
+    "optimize",
+    "--data-dir",
+    work / "tree-16",
+    "--cache-dir",
+    cache,
+    "--opt",
+    "calls=off",
+    "--emit",
+    "optimizations",
+    "--dump-dir",
+    dump,
+    "-o",
+    binary,
+)
+reports = (json.loads(path.read_bytes()) for path in dump.rglob("optimizations.json"))
+report = next(r for r in reports if any(f["name"] == "chooseTree" for f in r["functions"]))
+policy = dict(part.split("=") for part in report["optimizer"].split(","))
+assert policy["calls"] == "off" and policy["poll"] == "16", policy
+assert not report["passes"]["inline"]
+assert run(binary).splitlines() == [b"12"]

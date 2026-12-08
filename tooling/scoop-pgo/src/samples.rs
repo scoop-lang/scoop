@@ -186,6 +186,7 @@ pub(super) fn optimize(parsed: &Parsed, args: &Optimize, cwd: &Path) -> Result<(
         args.common.build.clone(),
         &parsed.provided,
         cwd,
+        parsed.optimizer_override.as_deref(),
     )?;
     if options
         .target

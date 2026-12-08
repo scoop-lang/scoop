@@ -91,7 +91,7 @@ pub(super) fn assemble(
                     MirOptimizationOptions {
                         profile_optimizations: request.profile_optimizations(),
                         receivers,
-                        ..MirOptimizationOptions::RELEASE
+                        ..MirOptimizationOptions::release(request.optimizer())
                     }
                 }
             },
@@ -132,6 +132,8 @@ pub(super) fn assemble(
                 mir.strong.module(),
                 mir.strong.selected_callables(),
                 &foundations,
+                (request.optimization() == lir::OptimizationMode::Release)
+                    .then(|| request.optimizer()),
                 &report,
             ),
         ));

@@ -12,6 +12,7 @@ pub(super) fn render(
     module: &mir::Module,
     selected: &mir::SelectedExternalMirSet,
     foundations: &[&CanonicalHirFoundation],
+    policy: Option<mir::optimizer::OptimizerPolicy>,
     report: &OptimizationReport,
 ) -> String {
     let functions = module.functions.iter().map(|(id, function)| {
@@ -78,6 +79,7 @@ pub(super) fn render(
     }).collect::<Vec<_>>();
     let mut value = json!({
         "schema": 2, "cone": module.cone.to_string(),
+        "optimizer": policy.map(|p| p.to_string()),
         "passes": {"inline": report.inlining, "allocation-elision": report.allocation_elision},
         "rounds": report.rounds, "converged": report.converged,
         "profile_use": module.meta.profiling.use_summary(),

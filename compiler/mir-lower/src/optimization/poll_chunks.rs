@@ -23,8 +23,6 @@ mod values;
 
 pub(super) use inlining::CallRanges;
 
-const CHUNK: u32 = 64;
-
 struct Loop {
     header: mir::BlockId,
     body: region::Region,
@@ -41,6 +39,7 @@ struct Loop {
 pub(super) fn run(
     module: &mut mir::Module,
     registry: &mut LocalValueRegistry,
+    chunk: u32,
     options: scoop_profile::ProfileOptimizations,
     observer: Option<&super::observation::Observer<'_>>,
 ) {
@@ -60,7 +59,7 @@ pub(super) fn run(
         if function.gc_effect != mir::GcEffect::Managed {
             continue;
         }
-        fusion::run(module, id, owner, registry);
+        fusion::run(module, id, owner, registry, chunk);
         let function = &module.functions[id];
         let headers = function.body.loop_header_polls.clone();
         let trips = (options.loop_unroll
@@ -91,15 +90,24 @@ pub(super) fn run(
                     .chain(&original.body.blocks)
                     .any(|id| profile::has_marker(&function.body.blocks[*id]));
             let (mut counted, mut projected, guards) = if batch {
-                if !profile::eligible(function, &original) || recognize::short(&head, &original) {
+                if !profile::eligible(function, &original)
+                    || recognize::short(&head, &original, chunk)
+                {
                     continue;
                 }
                 (original, None, Vec::new())
             } else if let Some(projection) =
-                checks::project(module, function, target.header(), &head, &original)
+                checks::project(module, function, target.header(), &head, &original, chunk)
             {
                 (projection.counted, Some(projection.body), projection.guards)
-            } else if recognize::eligible(module, function, &head, &original) {
+            } else if recognize::eligible(
+                module,
+                function,
+                &head,
+                &original,
+                chunk,
+                operations::Scope::Bounded,
+            ) {
                 (original, None, Vec::new())
             } else {
                 continue;
@@ -164,7 +172,15 @@ pub(super) fn run(
                     observer.loop_trip(trip);
                 }
             }
-            expand(&mut function.body, counted, counter, full, &guards, batch);
+            expand(
+                &mut function.body,
+                counted,
+                counter,
+                full,
+                &guards,
+                batch,
+                chunk,
+            );
         }
     }
 }
@@ -176,6 +192,7 @@ fn expand(
     full: region::Region,
     guards: &[checks::facts::Guard],
     batch: bool,
+    chunk: u32,
 ) {
     let counter_kind = counted.counter_kind();
     let iterations = counted.trip_count();
@@ -213,7 +230,7 @@ fn expand(
             debug_origin: Default::default(),
             kind: mir::StatementKind::Assign {
                 local: counter,
-                value: constant(CHUNK),
+                value: constant(chunk),
             },
             span,
         }],
@@ -268,7 +285,7 @@ fn expand(
             unwind: None,
         });
     }
-    let chunk = body.blocks.alloc(mir::BasicBlock {
+    let chunk_entry = body.blocks.alloc(mir::BasicBlock {
         profile: None,
         terminator_origin: Default::default(),
         name: format!("poll.chunk.{}", body.blocks.len()),
@@ -285,7 +302,7 @@ fn expand(
             weights: None,
             cond: compare(
                 mir::IntegerComparisonOperator::GreaterThanOrEqual,
-                constant(CHUNK),
+                constant(chunk),
             ),
             then_block: full_entry,
             else_block: inner.entry,
@@ -300,11 +317,11 @@ fn expand(
     else {
         unreachable!("recognized conditional header")
     };
-    *then_block = chunk;
+    *then_block = chunk_entry;
     // Back edges now skip this condition until a whole chunk has finished.
     *profile = None;
     let full_exit = if batch {
-        profile::completion(body, header, &full)
+        profile::completion(body, header, &full, chunk)
     } else {
         header
     };

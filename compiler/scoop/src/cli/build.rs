@@ -69,6 +69,9 @@ pub(super) fn requests(
         .profile_use
         .map(|path| absolute(&cwd, path))
         .transpose()?;
+    if args.optimizer.is_some() && profile == BuildProfile::Debug {
+        return Err(config("--opt requires the release build profile"));
+    }
     let debug_info = args.debug_info.unwrap_or(match profile {
         BuildProfile::Debug => scoop_lir::DebugInfoLevel::Full,
         BuildProfile::Release => scoop_lir::DebugInfoLevel::None,
@@ -180,6 +183,7 @@ pub(super) fn requests(
         compiler: PairedScoopcLocator::new(compiler).map_err(config)?,
         diagnostics,
         optimization: profile.optimization(),
+        optimizer: args.optimizer.unwrap_or_default(),
         debug_info,
         export_ir: args.export_ir,
         instrumentation: profile.instrumentation(),

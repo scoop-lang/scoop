@@ -6,6 +6,27 @@ use scoop_protocol::package::PackageMemberSelectionV1;
 use std::ffi::OsString;
 use std::path::PathBuf;
 
+mod optimizer_text {
+    use scoop_mir::optimizer::OptimizerPolicy;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    pub fn serialize<S: Serializer>(
+        value: &Option<OptimizerPolicy>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        value.map(|p| p.to_string()).serialize(serializer)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(
+        d: D,
+    ) -> Result<Option<OptimizerPolicy>, D::Error> {
+        Option::<String>::deserialize(d)?
+            .map(|text| text.parse())
+            .transpose()
+            .map_err(serde::de::Error::custom)
+    }
+}
+
 mod native;
 mod paths;
 mod replay;
@@ -45,6 +66,10 @@ pub struct BuildOptions {
     #[arg(long)]
     #[serde(with = "paths::debug_info")]
     pub debug_info: Option<scoop_lir::DebugInfoLevel>,
+    /// Tune release MIR: escape, calls, inline-growth, rounds, poll and cfg.
+    #[arg(long = "opt", value_name = "KEY=VALUE,...")]
+    #[serde(default, with = "optimizer_text")]
+    pub optimizer: Option<scoop_mir::optimizer::OptimizerPolicy>,
     /// Optional cross-Cone IR templates: off, default or full.
     #[arg(long, default_value = "default")]
     #[serde(with = "paths::export_ir")]
