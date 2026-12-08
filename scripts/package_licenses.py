@@ -196,6 +196,14 @@ def collect_base_libraries(root, sysroot, target, *, source=None):
     """Ship notices for the libraries actually distributed for this target."""
     source = source or sysroot
     collector = Collector(root, "lib-base-" + target)
+    markdown = source / "src/scoop.markdown"
+    collector.add("Scoop-Markdown", "MIT OR Apache-2.0", license_files(markdown))
+    for name, license_name, filename in (
+        ("CommonMark-JS", "BSD-2-Clause and included notices", "commonmark-js.txt"),
+        ("WHATWG-HTML", "BSD-3-Clause and included notices", "whatwg-html.txt"),
+        ("Turndown", "MIT", "turndown.txt"),
+    ):
+        collector.add(name, license_name, [markdown / "licenses" / filename])
     for group in base_vendor(target):
         for name in BASE_GROUPS.get(group, ()):
             directory = source / "vendor" / name
@@ -271,6 +279,9 @@ def collect_gui_libraries(root, sysroot, target, *, source=None):
             "ISC and included MIT notices",
             license_files(source / "src/scoop.icons.lucide"),
         )
+        markdown = source / "src/scoop.ui.markdown"
+        collector.add("Scoop-UI-Markdown", "MIT OR Apache-2.0", license_files(markdown))
+        collector.add("Prism", "MIT", [markdown / "licenses/prism.txt"])
     if target in LINUX_GNU_TARGETS:
         for directory in sorted((sysroot / "lib" / target / GTK_NOTICE_DIRECTORY).iterdir()):
             collector.add(

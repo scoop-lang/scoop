@@ -1,0 +1,31 @@
+package scoop.markdown
+
+/** Opt-in, single-line ==highlight== syntax. Escaped closing equals signs stay in the body. */
+public object MarkdownHighlightExtension : MarkdownExtension {
+    public override val name: String = "highlight"
+    public override val trigger: String = "=="
+    public override val locations = MarkdownExtensionLocations()
+    public override fun parse(
+        input: MarkdownExtensionInput,
+        offset: Long
+    ): MarkdownExtensionMatch? {
+        if (!input.startsWith("==", offset)) return None
+        val body = offset + 2L
+        var at = body
+        while (at < input.byteLength) {
+            val ch = input.byteAt(at)
+            if (ch == 10 || ch == 13) return None
+            if (ch == 92) {
+                at += 2L;
+                continue
+            }
+            if (ch == 61 && input.byteAt(at + 1L) == 61)
+                return if (at > body)
+                    Some(MarkdownExtensionMatch(at + 2L, MarkdownRange(body, at)))
+                else
+                    None
+            at += 1L
+        }
+        return None
+    }
+}

@@ -1,0 +1,50 @@
+package scoop.markdown
+
+import scoop.test.*
+import scoop.text.*
+
+@Test
+private class MarkdownOutputTests {
+    @Test
+    fun htmlUsesNavigationFootnotesAndEscapesRawNodes() {
+        val source =
+            "# 雪\n\n# 雪\n\n| 左 | 右 |\n| :-- | --: |\n| ~~删除~~ | ![图](photo.png \"标题\") |\n\n文本[^n] 再次[^n]\n\n[^n]: 说明\n\n<i>raw</i>\n"
+        val parsed = MarkdownDocument.fromText(source).parse(MarkdownProfile.Editor)
+        val html = parsed.toHtml()
+        assertTrue(html.contains("align=\"right\""))
+        assertTrue(html.contains("<del>删除</del>"))
+        assertTrue(html.contains("alt=\"图\" title=\"标题\""))
+        for (heading in parsed.navigation().headings)
+            assertTrue(html.contains("id=\"" + heading.anchor + "\""))
+        assertTrue(html.contains("href=\"#fn-n\""))
+        assertTrue(html.contains("href=\"#fnref-n-2\""))
+        assertTrue(html.contains("&lt;i&gt;raw&lt;/i&gt;"))
+        assertTrue(
+            parsed.toHtml(MarkdownHtmlOptions(preserveRawHtml = true)).contains("<i>raw</i>")
+        )
+        val unknown = MarkdownDocument
+            .fromText("==<&>==")
+            .parse(MarkdownProfile(extensions = [MarkdownHighlightExtension]))
+        assertTrue(unknown.toHtml().contains("==&lt;&amp;&gt;=="))
+    }
+
+    @Test
+    fun explicitFormattingPreservesOpaqueBlocksAndListSemantics() {
+        val input =
+            "> *   外层\r\n>     *  内层\r\n\r\n```md\r\n*   bytes\r\n```\r\n\r\n[ref]: /uri\r\n\r\n保留  \r\n换行\r\n\r\n"
+        val document = MarkdownDocument.fromText(input)
+        val before = document.parse()
+        val options = MarkdownWriteOptions(finalNewline = false)
+        before.format(options).applyTo(document)
+        val output = document.toMarkdown()
+        assertTrue(output.startsWith("> - 外层\n>   - 内层\n"))
+        assertTrue(output.contains("```md\r\n*   bytes\r\n```"))
+        assertTrue(output.endsWith("保留  \n换行"))
+        assertEquals(before.toHtml(), document.parse().toHtml())
+        assertFalse(document.parse().format(options).changed)
+        val split = MarkdownDocument.fromText("* 一\n+ 二\n")
+        val original = split.parse().toHtml()
+        split.parse().format().applyTo(split)
+        assertEquals(original, split.parse().toHtml())
+    }
+}

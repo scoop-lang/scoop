@@ -37,6 +37,7 @@ class SysrootSelectionTests(unittest.TestCase):
                 "scoop.asyncio",
                 "scoop.cli",
                 "scoop.json",
+                "scoop.markdown",
                 "scoop.log",
                 "scoop.log.console",
                 "scoop.math",
@@ -76,6 +77,7 @@ class SysrootSelectionTests(unittest.TestCase):
                 "scoop.ui.style.fluent",
                 "scoop.ui.style.liquidglass",
                 "scoop.ui.component",
+                "scoop.ui.markdown",
             },
         )
         self.assertEqual(order[0], "scoop.core")
@@ -85,6 +87,7 @@ class SysrootSelectionTests(unittest.TestCase):
         self.assertLess(order.index("scoop.log"), order.index("scoop.log.console"))
         self.assertLess(order.index("scoop.idna"), order.index("scoop.url"))
         self.assertLess(order.index("scoop.json"), order.index("scoop.crypto"))
+        self.assertLess(order.index("scoop.markdown"), order.index("scoop.ui.markdown"))
         self.assertLess(order.index("scoop.asyncio"), order.index("scoop.compression"))
         self.assertLess(order.index("scoop.charset"), order.index("scoop.http"))
         self.assertLess(order.index("scoop.tls"), order.index("scoop.tls.asyncio"))

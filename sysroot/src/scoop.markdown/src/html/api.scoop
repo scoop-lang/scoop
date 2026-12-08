@@ -1,0 +1,40 @@
+package scoop.markdown
+
+/** Explicit conversion settings for new Markdown; no resource is fetched during import. */
+public struct MarkdownHtmlImportOptions(
+    /** Markdown syntax that the imported result must represent. */
+    val profile: MarkdownProfile = MarkdownProfile.Gfm,
+    /** Spelling and line-ending settings for newly generated Markdown. */
+    val write: MarkdownWriteOptions = MarkdownWriteOptions(finalNewline = false),
+    /** Optional base URI used only to resolve relative destinations, without fetching them. */
+    val baseUri: String? = None
+)
+
+/** Diagnostics and sourceRange refer to UTF-8 bytes in the original HTML argument. */
+public class MarkdownHtmlImportResult internal constructor(
+    /** Independent Markdown source generated from the selected HTML fragment. */
+    public val markdown: String,
+    /** Selected fragment range in original HTML UTF-8 bytes. */
+    public val sourceRange: MarkdownRange,
+    /** Conversion diagnostics whose ranges refer to the original HTML argument. */
+    public val diagnostics: Array<MarkdownDiagnostic>
+)
+
+/** Converts document/clipboard HTML into independent Markdown without changing an existing document. */
+public fun importMarkdownHtml(
+    html: String,
+    options: MarkdownHtmlImportOptions = MarkdownHtmlImportOptions()
+): MarkdownHtmlImportResult {
+    mdWriteOptions(options.write)
+    val input = mdHtmlInput(html)
+    val range = mdHtmlFragment(input)
+    val parser = MdHtmlParser(input, range)
+    val root = parser.parse()
+    val importer = MdHtmlImporter(input, options, parser.diagnostics)
+    val blocks = importer.blocks(root.children.toArray())
+    return MarkdownHtmlImportResult(
+        mdWriteDocument(blocks, options.write),
+        range,
+        importer.diagnostics.toArray()
+    )
+}

@@ -1,0 +1,29 @@
+package scoop.examples.markdown
+
+import scoop.markdown.*
+import scoop.test.*
+import scoop.text.*
+
+@Test
+private class MarkdownOutputConsumerTests {
+    @Test
+    fun aConsumerExportsHtmlAndFormatsWithoutPublishingAnEdit() {
+        val source = "# 说明\r\n\r\n*   [a &amp; b](asset.png)\r\n"
+        val document = MarkdownDocument.fromText(source)
+        val parsed = document.parse()
+        val writer = StringWriter()
+        parsed
+            .writeHtmlTo(
+                writer,
+                MarkdownHtmlOptions(resolveDestination = { value -> "files/" + value })
+            )
+        val html = writer.toString()
+        assertTrue(html.contains("<h1 id=\"说明\">说明</h1>"))
+        assertTrue(html.contains("href=\"files/asset.png\">a &amp; b</a>"))
+        val change = parsed.format()
+        assertEquals(source, document.toMarkdown())
+        change.applyTo(document)
+        assertEquals("# 说明\n\n- [a &amp; b](asset.png)\n", document.toMarkdown())
+        assertFalse(document.parse().format().changed)
+    }
+}
