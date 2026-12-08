@@ -2,6 +2,8 @@
 
 Scoop 内置 Markdown UI 库，提供源码编辑、只读预览、所见即所得和双栏编辑，以及可独立组合的查找、导航、大纲、折叠与格式工具。文档、解析和结构编辑由 `scoop.markdown` 提供；UI 层负责原生输入、虚拟视口、布局、交互与异步结果发布。
 
+编辑器随 macOS、GNU/Linux 和 Windows 的 GUI 组件发布。iOS 和 HarmonyOS 应用可使用 [scoop.markdown 文档库](../scoop.markdown/README.md)解析和编辑 Markdown。
+
 ## 开始使用
 
 在应用 Cone 中声明系统依赖，普通应用消费已安装的预编译库：

@@ -6,6 +6,8 @@
 
 `scoop:scoop.ui.markdown` 是纯 Scoop library Cone。它依赖独立的 `scoop.markdown` 和现有 UI／窗口／文本能力；文档 Cone 不反向依赖 UI。源码、富文本和双栏共享一个 MarkdownDocument、一套文档选区和历史。不同视图的布局与滚动独立，源内容只有同一条事务写入路径。
 
+编辑器使用桌面窗口菜单、文本光标和子进程图像工具。发行包在 macOS、GNU/Linux 和 Windows 提供 `scoop.ui.markdown`。iOS 和 HarmonyOS 使用 `scoop.markdown` 提供的文档、解析与编辑事务。
+
 ## 2. 文档编辑状态
 
 `MarkdownEditorState(document, selection)` 借用文档，通过普通内容订阅跟踪修改；状态绑定创建线程，UI 渲染／测量／scene／draw 期间不得修改。关闭状态释放订阅与历史，不关闭或重置借用的文档。关闭幂等，关闭后编辑接口报告状态错误。

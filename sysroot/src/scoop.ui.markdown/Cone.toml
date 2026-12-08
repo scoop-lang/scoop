@@ -12,7 +12,7 @@ readme = "README.md"
 
 [[sources]]
 path = "src"
-when = { os = ["darwin", "windows", "ios", "hmos"] }
+when = { os = ["darwin", "windows"] }
 
 [[sources]]
 path = "src"
