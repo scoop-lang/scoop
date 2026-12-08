@@ -66,9 +66,15 @@ pub(crate) fn elf_readonly_extent<'data>(
     file: &impl Object<'data>,
     plan: &DefinitionSymbolPlanV1,
 ) -> Option<(SectionIndex, u64)> {
-    let name = format!(".rodata.{}", plan.primary_symbol().symbol());
-    let section = file
-        .section_by_name(&name)
+    let primary = plan.primary_symbol().symbol();
+    // LLVM gives a COMDAT jump table the section prefix of its machine function.
+    let paired = file.symbol_by_name(primary.as_str()).and_then(|symbol| {
+        let text = file.section_by_index(symbol.section_index()?).ok()?;
+        let suffix = text.name().ok()?.strip_prefix(".text.")?;
+        file.section_by_name(&format!(".rodata.{suffix}"))
+    });
+    let section = paired
+        .or_else(|| file.section_by_name(&format!(".rodata.{primary}")))
         .or_else(|| file.section_by_name(".rodata"))?;
     // LLVM emits its tables before the module's already-owned globals. A plain
     // .rodata section can contain only those globals, with no backend prefix.
