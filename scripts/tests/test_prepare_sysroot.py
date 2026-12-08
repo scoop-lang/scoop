@@ -77,7 +77,6 @@ class SysrootSelectionTests(unittest.TestCase):
                 "scoop.ui.style.fluent",
                 "scoop.ui.style.liquidglass",
                 "scoop.ui.component",
-                "scoop.ui.markdown",
             },
         )
         self.assertEqual(order[0], "scoop.core")
@@ -87,7 +86,6 @@ class SysrootSelectionTests(unittest.TestCase):
         self.assertLess(order.index("scoop.log"), order.index("scoop.log.console"))
         self.assertLess(order.index("scoop.idna"), order.index("scoop.url"))
         self.assertLess(order.index("scoop.json"), order.index("scoop.crypto"))
-        self.assertLess(order.index("scoop.markdown"), order.index("scoop.ui.markdown"))
         self.assertLess(order.index("scoop.asyncio"), order.index("scoop.compression"))
         self.assertLess(order.index("scoop.charset"), order.index("scoop.http"))
         self.assertLess(order.index("scoop.tls"), order.index("scoop.tls.asyncio"))
@@ -95,6 +93,18 @@ class SysrootSelectionTests(unittest.TestCase):
         self.assertLess(order.index("scoop.http.asyncio"), order.index("scoop.http.server"))
         self.assertTrue(prepare_sysroot.matches_target({"os": "hmos", "env": "ohos"}, target))
         self.assertFalse(prepare_sysroot.matches_target({"os": "linux"}, target))
+
+    def test_markdown_distribution_matches_editor_platform_dependencies(self):
+        for target in [DARWIN, LINUX, WINDOWS, "aarch64-apple-ios", "aarch64-apple-ios-sim"]:
+            with self.subTest(target=target), tempfile.TemporaryDirectory() as work:
+                plan = cone_plan(prepare_sysroot.ROOT / "sysroot", Path(work), target)
+                self.assertIn("scoop.markdown", plan["base"])
+                if target in (DARWIN, LINUX, WINDOWS):
+                    self.assertIn("scoop.ui.markdown", plan["gui"])
+                    order = plan["order"]
+                    self.assertLess(order.index("scoop.markdown"), order.index("scoop.ui.markdown"))
+                else:
+                    self.assertNotIn("scoop.ui.markdown", plan["gui"])
 
     def test_builtin_dependency_order_selects_production_target_edges(self):
         manifest = {
