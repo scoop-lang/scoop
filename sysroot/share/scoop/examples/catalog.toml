@@ -99,6 +99,13 @@ summary = "预载 WAV 音效，用有界 PCM 流播放持续音频。"
 aliases = ["音频", "声音"]
 recommended = ["audio/battle-city"]
 
+[[groups]]
+id = "markdown"
+title = "Markdown"
+summary = "处理原始文稿、持久快照和可逆源码事务。"
+aliases = ["Markdown 文档", "scoop.markdown"]
+recommended = ["markdown/source"]
+
 [[topics]]
 id = "start/hello"
 title = "运行第一个程序"
@@ -112,6 +119,20 @@ files = [
   { path = "main.scoop", source = "share/scoop/examples/programs/start/hello/main.scoop", language = "scoop" },
 ]
 
+[[topics]]
+id = "markdown/source"
+title = "处理 Markdown 文稿与持久快照"
+summary = "使用内置文档库修改标题，保留旧快照，也可显式展开文件并输出派生文稿。"
+aliases = ["Markdown", "markdown-source"]
+keywords = ["MarkdownDocument", "MarkdownSnapshot", "MarkdownRange", "scoop.markdown", "UTF-8", "解析", "源映射", "事务", "include"]
+document = "topics/markdown/source.md"
+requirements = ["使用已准备 scoop.markdown 的配套工具链；无需图形会话或外部 Markdown 解析器。"]
+related = ["text/strings", "io/files", "ui/state"]
+files = [
+  { path = "Cone.toml", source = "src/scoop.markdown/examples/source/Cone.toml", language = "toml" },
+  { path = "src/main.scoop", source = "src/scoop.markdown/examples/source/src/main.scoop", language = "scoop" },
+  { path = "src/processing.scoop", source = "src/scoop.markdown/examples/source/src/processing.scoop", language = "scoop" },
+]
 [[topics]]
 id = "start/single-file"
 title = "在单文件中声明依赖"

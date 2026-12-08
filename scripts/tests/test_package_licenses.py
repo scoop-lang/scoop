@@ -14,7 +14,19 @@ from package_sources import BASE_GROUPS, base_vendor
 
 
 class ComponentLicenseTests(unittest.TestCase):
+    def stage_markdown_licenses(self, sysroot):
+        for cone in ("scoop.markdown", "scoop.ui.markdown"):
+            directory = sysroot / "src" / cone
+            directory.mkdir(parents=True, exist_ok=True)
+            for name in ("LICENSE-MIT", "LICENSE-APACHE"):
+                (directory / name).write_text(cone + " " + name)
+            (directory / "licenses").mkdir(exist_ok=True)
+        for name in ("commonmark-js.txt", "whatwg-html.txt", "turndown.txt"):
+            (sysroot / "src/scoop.markdown/licenses" / name).write_text(name + " notice")
+        (sysroot / "src/scoop.ui.markdown/licenses/prism.txt").write_text("Prism MIT notice")
+
     def stage_text_licenses(self, sysroot):
+        self.stage_markdown_licenses(sysroot)
         text = sysroot / "vendor/text_backend"
         for directory in (
             "unicode",
@@ -165,6 +177,13 @@ class ComponentLicenseTests(unittest.TestCase):
             self.assertEqual((base / "WHATWG-Encoding/LICENSE").read_text(), "encoding license")
             self.assertEqual((base / "Unicode-18.0.0/LICENSE").read_text(), "unicode license")
             self.assertEqual(
+                (base / "CommonMark-JS/commonmark-js.txt").read_text(), "commonmark-js.txt notice"
+            )
+            self.assertEqual(
+                (base / "WHATWG-HTML/whatwg-html.txt").read_text(), "whatwg-html.txt notice"
+            )
+            self.assertFalse((base / "Prism").exists())
+            self.assertEqual(
                 (base / "ICU4X-Segmenter-Data-2.4.0/LICENSE").read_text(),
                 "segmenter/data license",
             )
@@ -262,10 +281,13 @@ class ComponentLicenseTests(unittest.TestCase):
             self.assertNotIn("Rust-std", (gui / "README.md").read_text())
             self.assertEqual((gui / "Skia/LICENSE-expat").read_text(), "Expat license")
             self.assertEqual((gui / "Lucide/LICENSE").read_text(), "Lucide ISC and MIT license")
+            self.assertEqual((gui / "Prism/prism.txt").read_text(), "Prism MIT notice")
+            self.assertFalse((gui / "CommonMark-JS").exists())
 
     def test_svg_dependencies_ship_licenses_in_darwin_and_windows_gui_packages(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
+            self.stage_markdown_licenses(root / "sysroot")
             vendor = root / "sysroot/vendor/skia"
             vendor.mkdir(parents=True)
             (vendor / "LICENSE-skia").write_text("Skia license")
