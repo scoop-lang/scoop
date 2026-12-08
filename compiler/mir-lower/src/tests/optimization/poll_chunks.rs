@@ -167,8 +167,44 @@ fn bounded_inner_keeps_original_poll_and_generates_owned_counter() {
 }
 
 #[test]
-fn short_loop_nongc_zero_step_and_branching_latch_keep_polls() {
-    for variant in 0..4 {
+fn constant_bound_at_chunk_limit_keeps_one_entry_poll() {
+    let (mut module, id) = sample(hir::IntegerKind::SIGNED_32, false);
+    let body = &mut module.functions[id].body;
+    let header = body.loop_header_polls[0].header();
+    let mir::Terminator::Branch { cond, .. } = &mut body.blocks[header].terminator else {
+        unreachable!()
+    };
+    let mir::ExprKind::IntegerCompare { rhs, .. } = &mut cond.kind else {
+        unreachable!()
+    };
+    **rhs = mir::Expr::integer(mir::MirIntegerConstant::Signed32(64));
+    let blocks = body.blocks.len();
+    let locals = body.locals.len();
+    chunk(&mut module);
+    let body = &module.functions[id].body;
+    assert_eq!(body.loop_header_polls.len(), 1);
+    let entry_poll = body.loop_header_polls[0].header();
+    assert_ne!(entry_poll, header);
+    assert!(
+        matches!(body.blocks[entry_poll].terminator, mir::Terminator::Goto(test) if test == header)
+    );
+    assert_eq!(
+        body.blocks
+            .iter()
+            .flat_map(|(_, block)| block.terminator.normal_successors())
+            .filter(|&target| target == entry_poll)
+            .count(),
+        1
+    );
+    assert_eq!(body.blocks.len(), blocks + 1);
+    assert_eq!(body.locals.len(), locals);
+    chunk(&mut module);
+    assert_eq!(module.functions[id].body.blocks.len(), blocks + 1);
+}
+
+#[test]
+fn nongc_zero_step_and_branching_latch_keep_original_shape() {
+    for variant in 0..3 {
         let (mut module, id) = sample(hir::IntegerKind::SIGNED_32, false);
         let function = &mut module.functions[id];
         let header = function.body.loop_header_polls[0].header();
@@ -179,19 +215,8 @@ fn short_loop_nongc_zero_step_and_branching_latch_keep_polls() {
             unreachable!()
         };
         match variant {
-            0 => {
-                let mir::Terminator::Branch { cond, .. } =
-                    &mut function.body.blocks[header].terminator
-                else {
-                    unreachable!()
-                };
-                let mir::ExprKind::IntegerCompare { rhs, .. } = &mut cond.kind else {
-                    unreachable!()
-                };
-                **rhs = mir::Expr::integer(mir::MirIntegerConstant::Signed32(64));
-            }
-            1 => function.gc_effect = mir::GcEffect::NoGc,
-            2 => mir::visit_block_exprs_mut(&mut function.body.blocks[inner], &mut |expr| {
+            0 => function.gc_effect = mir::GcEffect::NoGc,
+            1 => mir::visit_block_exprs_mut(&mut function.body.blocks[inner], &mut |expr| {
                 if matches!(expr.kind, mir::ExprKind::IntegerLiteral(_)) {
                     *expr = mir::Expr::integer(mir::MirIntegerConstant::Signed32(0));
                 }
