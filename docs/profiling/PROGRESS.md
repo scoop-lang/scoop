@@ -181,3 +181,5 @@ MIR 把 switch 的计数按 default 和 case 值保存。由比较链合成的 s
 - 最终 `cargo fmt --all` 与 `cargo clippy --workspace --all-targets -- -D warnings` 通过；HIR、identity、MIR-lower 及文档测试合计 1,446 项通过，linker／toolchain 83 项通过。重新构建正式命令后，完整 profiling fixture 再次通过 9 次外部调用，覆盖训练、合并、反馈构建、运行、缓存更新、失败不发布及无探针输出。
 - 全 workspace 执行曾得到 6,446 项通过、53 项失败；修正本分支 schema 演进后的两处测试期望，并补齐本机 LLD 搜索路径后，相关测试复验通过。剩余失败涉及旧 TaskContext 快照、core descriptor 测试辅助逻辑，以及本机 LLVM 缺少项目要求的 Windows statepoint 补丁；前两类在独立主线 checkout 的代表测试中同样复现。本轮未改这些既有合同和工具链，范围见 [VALIDATION.md](VALIDATION.md)。
 - Windows 长路径发布和 ELF image header 解析已作为独立修复由 PR #131 合入主线。合入 `origin/main` 的 `306c818a04` 后，保留 PGO section 符号处理并复用主线通用回归；格式化及 workspace Clippy 零警告，dump 2 项、linker 18 项和完整 profiling fixture 的 9 次外部调用再次通过。
+
+Linux 补齐两种协议五路由的固定速率、容量和同二进制复测。四个用户态采样共 9,088 个样本。两端的普通与热库结果、平均值及 P80 见 [HTTP 归因复验](HTTP-ATTRIBUTION.md)。

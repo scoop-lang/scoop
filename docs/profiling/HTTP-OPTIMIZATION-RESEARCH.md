@@ -60,6 +60,19 @@ owner 在 `scoop_io_tcp_flush` 尝试非阻塞读。返回 would-block 后，它
 
 两批 HTTP/1.1 四 worker 回显中，CPU 均有六轮下降，但第二批的配对中位数缩小至 −1.74%。两批的 P80 配对中位数分别为 +0.63 和 +8.46 µs。直接登记就绪确定消除了一次失败读取，常态延迟的收益尚未成立。该改动保留为隔离实验。部署策略还需考察更多同时可读连接、突发流量和多机客户端下的表现。
 
+## Linux 用户态交叉采样
+
+在 i7-12700H 的 P 核（CPU 0–11）上，以原 HTTP/1.1 固定速率 29,650 请求/s 对普通版和热库版各采 `/small`、`/echo`。每次用 `perf record -F 199 -e cycles:u --call-graph fp -p PID` 采 8 秒，只记录目标服务端的用户态周期。各函数按采样的 period 加权，四次共 9,088 个样本。内核工作另看无采样测量的服务端系统 CPU。这个口径与 macOS 运行态样本上的系统调用入口占比不同。
+
+| 指标 | 普通 `/small` | 热库 `/small` | 普通 `/echo` | 热库 `/echo` |
+| --- | ---: | ---: | ---: | ---: |
+| 样本数 | 2,171 | 2,368 | 1,913 | 2,636 |
+| `fesetenv` 自身，用户态周期 | 2.80% | 2.15% | 1.64% | 2.13% |
+| `scoop_gc_mark_run_task` 自身，用户态周期 | 1.36% | 1.25% | 2.08% | 1.71% |
+| 分配字节/成功请求 | 6,015 | 5,965 | 12,454 | 12,399 |
+
+关闭 perf 后的三轮 HTTP/1.1 中，普通和热库 `/small` 的用户 CPU 分别为 29.17 和 28.18 µs/请求，系统 CPU 为 10.29 和 10.63。`/echo` 的用户 CPU 为 31.89 和 30.88，系统 CPU 为 9.62 和 11.64。Linux 上回显同样比静态响应多分配约 6.3 KiB/请求，浮点环境恢复也出现在四组 CPU 栈中。Darwin 的重复读取来自 dispatch 后端，Linux 使用自己的 io_uring 路径。[Linux 事件循环](../../sysroot/src/scoop.asyncio/native/linux/loop.c)
+
 ## 候选优化与实验顺序
 
 | 顺序 | 针对的现有工作 | 可检验的改动 | 决定是否保留的证据 |
@@ -78,4 +91,4 @@ owner 在 `scoop_io_tcp_flush` 尝试非阻塞读。返回 would-block 后，它
 
 **较低优先级的 FFI 成本。** `fesetenv` 自身约占 1%–1.4%。离开 NativeSafe 后，AArch64 路径恢复浮点环境。可先测连续短调用是否能在已有的 NativeSafe 批处理中合并转换。涉及阻塞、回调或锁的调用需要原有 GC 协作。任何浮点快路都要验证舍入、异常状态、FTZ 和回调返回后的宿主环境。当前数据支持先做前面几项。[native 转换](../../runtime/src/thread/transitions.c) · [AArch64 浮点环境](../../runtime/src/platform/arch/aarch64_float_environment.c) · [.NET 对短 FFI 调用的适用条件](https://learn.microsoft.com/en-us/dotnet/api/system.runtime.interopservices.suppressgctransitionattribute)
 
-若只安排编译器工作，连续字节复制的证据最直接。原 HTTP 写法在普通版与热库版中都保留了逐字节机器码，显式改用 core 原语后，相同 1 KiB 解码每次 CPU 从 1.008 降至 0.598 µs。旧热库最终 Arm64 的循环回边直接跳到一次 acquire load（`ldar`）和条件 safepoint 检查，随后每轮只做一次 `ldrb`、一次 `strb`。因此这里确有每字节轮询，即使从未触发慢路，LLVM 面对的也不是纯粹的拷贝循环。MIR lowering 已专门识别零初始化，普通生成器则展开为逐元素调用与存储。可在能证明连续且无副作用的初始化器上更早识别字节复制，复用已有批量原语的 GC 合同，在文件系统和加密两个调用方分别核对机器码。协程帧下沉应排在取得分配点数据之后。这样能分别验收默认 Release 的代码生成质量与真实服务器的收益。[数组生成器 lowering](../../compiler/mir-lower/src/body/arrays.rs) · [正文复制实测](HTTP-ATTRIBUTION.md#正文快照的针对性优化) · [现有分配观测的范围](../program-performance/INVESTIGATION.md)
+若只安排编译器工作，连续字节复制的证据最直接。原 HTTP 写法在普通版与热库版中都保留了逐字节机器码，显式改用 core 原语后，相同 1 KiB 解码每次 CPU 从 1.008 降至 0.598 µs。旧热库最终 Arm64 的循环回边直接跳到一次 acquire load（`ldar`）和条件 safepoint 检查，随后每轮只做一次 `ldrb`、一次 `strb`。即使慢路一次也没有触发，循环仍逐字节轮询，LLVM 需要保留这条 acquire load 和潜在调用。MIR lowering 已专门识别零初始化，普通生成器则展开为逐元素调用与存储。可在能证明连续且无副作用的初始化器上更早识别字节复制，复用已有批量原语的 GC 合同，在文件系统和加密两个调用方分别核对机器码。协程帧下沉应排在取得分配点数据之后。这样能分别验收默认 Release 的代码生成质量与真实服务器的收益。[数组生成器 lowering](../../compiler/mir-lower/src/body/arrays.rs) · [正文复制实测](HTTP-ATTRIBUTION.md#正文快照的针对性优化) · [现有分配观测的范围](../program-performance/INVESTIGATION.md)
