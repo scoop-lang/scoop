@@ -90,7 +90,7 @@ fn lower_test_input(module: &hir::ExportHirOutput, prepare_snapshots: bool) -> m
             HashMap::new(),
             Vec::new(),
             &[],
-            false,
+            Default::default(),
         )
         .0
     };

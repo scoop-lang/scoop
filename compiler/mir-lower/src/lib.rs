@@ -102,8 +102,15 @@ pub fn lower(
     let hir::ConcreteCoreProtocols::Defined(_) = &output.module().core_protocols else {
         return Err(DefinedCoreMirLoweringError::ImportedProtocols);
     };
-    let mut module =
-        lower_with_dependencies(output, Arena::new(), HashMap::new(), Vec::new(), &[], false).0;
+    let mut module = lower_with_dependencies(
+        output,
+        Arena::new(),
+        HashMap::new(),
+        Vec::new(),
+        &[],
+        MirOptimizationOptions::default(),
+    )
+    .0;
     throwable::prepare(&mut module, output.module());
     Ok(module)
 }
@@ -120,7 +127,7 @@ fn lower_with_dependencies(
     imported_dependency_callable_map: ImportedCallableMap,
     imported_singletons: Vec<(mir::ParamFreeMirObjectValueV1, mir::ExternalCallableUseId)>,
     external_signature_types: &[hir::TypeId],
-    coroutine_elision: bool,
+    optimization: MirOptimizationOptions,
 ) -> (mir::Module, imported_bodies::ImportedBodies) {
     let module = output.module();
     let shape_support = output.materialization().roots();
@@ -136,7 +143,8 @@ fn lower_with_dependencies(
     Lowerer {
         output,
         debug_records: mir::DebugRecords::default(),
-        coroutine_elision,
+        coroutine_elision: optimization.coroutine_elision,
+        inline_suspend: optimization.inline,
         core_protocols: module.core_protocols.clone(),
         functions: Arena::new(),
         extern_functions: Arena::new(),
@@ -294,6 +302,7 @@ struct Lowerer {
     /// Declaration indices of `Option`'s `Some` / `None` variants.
     coroutines: CoroutineRegistry,
     coroutine_elision: bool,
+    inline_suspend: bool,
     suspend_sources: Vec<SuspendSource>,
     closure_classes: Arena<mir::ClosureClass>,
     closure_invokes: Arena<mir::ClosureInvokeFunction>,

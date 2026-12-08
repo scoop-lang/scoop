@@ -1,5 +1,7 @@
 # 已采纳优化与开启条件
 
+普通 Release 的参数、分配量和循环 CPU 对照见 [优化策略与校准](OPTIMIZER-POLICY.md)。
+
 本表记录本次[程序性能优化主线](PROGRESS.md)已采纳的方案，详细设计、验证、收益与成本见各项链接。后续采纳新方案或调整默认策略时同步更新。
 
 “release 默认”指编译该 Cone 时使用 `scoop build --release` 或 `scoop build --profile release`，并满足表中的适用条件；独立编译器使用 `scoopc build --profile release`。CLI 默认 profile 为 debug。除表中明确列出的运行时参数外，下列优化没有各自独立的公开开关或用户可设等级，编译器内部选项不等于 CLI 参数。

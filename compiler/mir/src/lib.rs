@@ -31,6 +31,7 @@ pub use integer::*;
 
 pub mod cfg;
 pub mod optimization_report;
+pub mod optimizer;
 
 mod data_borrow;
 pub use data_borrow::*;

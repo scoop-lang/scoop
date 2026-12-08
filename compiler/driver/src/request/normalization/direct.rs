@@ -3,6 +3,7 @@ use super::*;
 #[derive(Debug, Default)]
 pub struct DirectBuildOptions {
     pub optimization: scoop_lir::OptimizationMode,
+    pub optimizer: scoop_mir::optimizer::OptimizerPolicy,
     pub debug_info: scoop_lir::DebugInfoLevel,
     pub target: Option<String>,
     pub sysroot: Option<PathBuf>,
@@ -138,6 +139,7 @@ fn normalize_direct(
             .with_native_sysroot(sysroot)
             .with_generators(generators)
             .with_optimization(options.optimization)
+            .with_optimizer(options.optimizer)
             .with_debug_info(options.debug_info)
     })
     .map_err(BuildRequestNormalizationError::Request)

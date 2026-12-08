@@ -29,6 +29,7 @@ impl Iteration {
         header: mir::BlockId,
         head: &Header,
         incoming: &[Vec<mir::BlockId>],
+        chunk: u32,
     ) -> Option<Self> {
         if head.chain != [header] || head.start != Some(0) || !head.ascending {
             return None;
@@ -44,7 +45,7 @@ impl Iteration {
             .any(|&b| !matches!(function.body.blocks[b].terminator, mir::Terminator::Goto(_)));
         let (projection, guards);
         let body = if projected {
-            projection = checks::project(module, function, header, head, &original)?;
+            projection = checks::project(module, function, header, head, &original, chunk)?;
             guards = projection.guards;
             &projection.body
         } else {

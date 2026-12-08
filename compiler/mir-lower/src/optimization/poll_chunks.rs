@@ -21,8 +21,6 @@ mod values;
 
 pub(super) use inlining::CallRanges;
 
-const CHUNK: u32 = 64;
-
 struct Loop {
     header: mir::BlockId,
     body: region::Region,
@@ -36,7 +34,7 @@ struct Loop {
     index_snapshots: BTreeSet<mir::LocalId>,
 }
 
-pub(super) fn run(module: &mut mir::Module, registry: &mut LocalValueRegistry) {
+pub(super) fn run(module: &mut mir::Module, registry: &mut LocalValueRegistry, chunk: u32) {
     let functions = module
         .functions
         .iter()
@@ -50,7 +48,7 @@ pub(super) fn run(module: &mut mir::Module, registry: &mut LocalValueRegistry) {
         if function.gc_effect != mir::GcEffect::Managed {
             continue;
         }
-        fusion::run(module, id, owner, registry);
+        fusion::run(module, id, owner, registry, chunk);
         let function = &module.functions[id];
         let headers = function.body.loop_header_polls.clone();
         for target in headers {
@@ -66,10 +64,17 @@ pub(super) fn run(module: &mut mir::Module, registry: &mut LocalValueRegistry) {
             // A checked failure is now an ordinary side exit. Fold proven
             // checks before accepting that region, so it can still vectorize.
             let (mut counted, mut projected, guards) = if let Some(projection) =
-                checks::project(module, function, target.header(), &head, &original)
+                checks::project(module, function, target.header(), &head, &original, chunk)
             {
                 (projection.counted, Some(projection.body), projection.guards)
-            } else if recognize::eligible(module, function, &head, &original) {
+            } else if recognize::eligible(
+                module,
+                function,
+                &head,
+                &original,
+                chunk,
+                operations::Scope::Bounded,
+            ) {
                 (original, None, Vec::new())
             } else {
                 continue;
@@ -120,7 +125,7 @@ pub(super) fn run(module: &mut mir::Module, registry: &mut LocalValueRegistry) {
                 owner,
                 id,
             );
-            expand(&mut function.body, counted, counter, full, &guards);
+            expand(&mut function.body, counted, counter, full, &guards, chunk);
         }
     }
 }
@@ -131,6 +136,7 @@ fn expand(
     counter: mir::LocalId,
     full: region::Region,
     guards: &[checks::facts::Guard],
+    chunk: u32,
 ) {
     let counter_kind = counted.counter_kind();
     let iterations = counted.trip_count();
@@ -167,7 +173,7 @@ fn expand(
             debug_origin: Default::default(),
             kind: mir::StatementKind::Assign {
                 local: counter,
-                value: constant(CHUNK),
+                value: constant(chunk),
             },
             span,
         }],
@@ -235,7 +241,7 @@ fn expand(
             weights: None,
             cond: compare(
                 mir::IntegerComparisonOperator::GreaterThanOrEqual,
-                constant(CHUNK),
+                constant(chunk),
             ),
             then_block: full_entry,
             else_block: inner.entry,

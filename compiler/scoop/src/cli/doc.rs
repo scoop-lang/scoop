@@ -140,6 +140,7 @@ pub(super) fn execute(
         compiler: compiler.clone(),
         diagnostics: reporter.diagnostics_policy(),
         optimization: Default::default(),
+        optimizer: Default::default(),
         debug_info: scoop_lir::DebugInfoLevel::None,
         purpose: scoop_protocol::CompilationPurpose::Production,
         jobs: args.jobs.unwrap_or_else(|| {

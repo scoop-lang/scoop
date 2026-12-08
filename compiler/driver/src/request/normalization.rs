@@ -111,6 +111,7 @@ pub fn normalize_protocol_build_request(
         }
         request
             .with_optimization(build.optimization())
+            .with_optimizer(build.optimizer())
             .with_debug_info(build.debug_info())
             .with_generators(
                 scoop_toolchain::GeneratorPrograms::from_registrations(build.generators())
