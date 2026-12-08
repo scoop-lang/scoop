@@ -1,4 +1,4 @@
-use std::io::{self, Write};
+use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
 
 pub(super) fn publish_map(map: &scoop_profile::ProfileMap, artifact: &Path) -> io::Result<PathBuf> {
@@ -11,8 +11,12 @@ pub(super) fn publish_map(map: &scoop_profile::ProfileMap, artifact: &Path) -> i
     let parent = std::fs::canonicalize(parent)?;
     let destination = parent.join(destination.file_name().expect("profile map basename"));
     let mut output = tempfile::NamedTempFile::new_in(&parent)?;
-    serde_json::to_writer(output.as_file_mut(), map)?;
-    output.write_all(b"\n")?;
+    {
+        let mut writer = BufWriter::new(output.as_file_mut());
+        serde_json::to_writer(&mut writer, map)?;
+        writer.write_all(b"\n")?;
+        writer.flush()?;
+    }
     output.persist(&destination).map_err(|error| error.error)?;
     Ok(destination)
 }
