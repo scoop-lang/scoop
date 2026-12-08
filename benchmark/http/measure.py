@@ -87,6 +87,7 @@ def load_result(output):
             "p50_us": percentiles["p50"] * 1e6,
             "p90_us": percentiles["p90"] * 1e6,
             "p99_us": percentiles["p99"] * 1e6,
+            "first_byte_p99_us": raw["firstBytePercentiles"]["p99"] * 1e6,
             "p999_us": percentiles["p99.9"] * 1e6,
             "max_us": summary["slowest"] * 1e6,
         }
@@ -241,7 +242,10 @@ def summarize(results):
             "case": case,
             "samples": len(samples),
         }
-        for metric in metrics:
+        group_metrics = metrics
+        if all("first_byte_p99_us" in sample for sample in samples):
+            group_metrics += ("first_byte_p99_us",)
+        for metric in group_metrics:
             values = [sample[metric] for sample in samples]
             row[metric] = {
                 "median": statistics.median(values),
