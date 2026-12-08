@@ -67,6 +67,57 @@ impl InlineReceivers {
         self.single_class(operand).map(|(_, class)| class)
     }
 
+    /// A materialized callee may publish or mutate the object. All aliases of
+    /// this dynamic instance must already be dead in both caller continuations.
+    pub fn consumed_at(
+        &self,
+        function: &mir::Function,
+        operand: &mir::Expr,
+        block: mir::BlockId,
+        statement: usize,
+    ) -> bool {
+        let Some(receiver) = self.receiver(operand) else {
+            return false;
+        };
+        let mentions = |expr: &mir::Expr| match expr.kind {
+            mir::ExprKind::Local(local) | mir::ExprKind::AddressOf { local, .. } => {
+                receiver.aliases.contains(&local)
+            }
+            _ => false,
+        };
+        let mut visited = vec![false; function.body.blocks.len()];
+        let mut pending = vec![(block, statement + 1)];
+        while let Some((id, start)) = pending.pop() {
+            if start == 0 && std::mem::replace(&mut visited[index(id)], true) {
+                continue;
+            }
+            let block = &function.body.blocks[id];
+            let fresh = id == receiver.allocation.0 && start <= receiver.allocation.1;
+            let end = if fresh {
+                receiver.allocation.1
+            } else {
+                block.statements.len()
+            };
+            let mut observed = false;
+            for stmt in &block.statements[start..end] {
+                mir::visit_statement_exprs(stmt, &mut |e| observed |= mentions(e));
+            }
+            if !fresh {
+                mir::visit_terminator_exprs(&block.terminator, &mut |e| observed |= mentions(e));
+                pending.extend(block.terminator.successors().map(|id| (id, 0)));
+            }
+            if observed {
+                return false;
+            }
+            // The selected call itself and any earlier statement in the
+            // allocation's block may transfer to its exceptional successor.
+            if start != 0 || !fresh || start < end {
+                pending.extend(block.unwind.map(|id| (id, 0)));
+            }
+        }
+        true
+    }
+
     pub fn receiver(&self, operand: &mir::Expr) -> Option<Receiver> {
         let (candidate, class) = self.single_class(operand)?;
         let allocation = &self.0.sources.allocations[candidate];
