@@ -1,0 +1,45 @@
+interface Op { fun apply(x: Long): Long }
+class Plus(val delta: Long): Op { override fun apply(x: Long): Long = x + delta }
+class Times(val scale: Long): Op { override fun apply(x: Long): Long = x * scale }
+fun exactPlus(op: Op): Boolean = op is Plus
+fun viaGuard(op: Op, value: Long): Long {
+    val view: Op = op
+    val matches = exactPlus(op)
+    if (matches) return view.apply(value)
+    return view.apply(value) + 1L
+}
+open class Base : Op {
+    open override fun apply(x: Long): Long = x
+}
+class Child : Base() { override fun apply(x: Long): Long = x - 3L }
+fun isBase(op: Op): Boolean = op is Base
+fun openGuard(op: Op): Long = if (isBase(op)) op.apply(10L) else 0L
+
+fun inverted(op: Op): Long {
+    val matches = exactPlus(op)
+    if (!matches) return 0L
+    return op.apply(8L)
+}
+
+fun changed(first: Op, replacement: Op): Long {
+    var current = first
+    val wasPlus = exactPlus(current)
+    current = replacement
+    return if (wasPlus) current.apply(5L) else 0L
+}
+
+fun joined(op: Op, skip: Boolean): Long {
+    if (!skip && !exactPlus(op)) return 0L
+    return op.apply(3L)
+}
+
+fun main() {
+    val p = Plus(7L)
+    val q = Times(4L)
+    if (viaGuard(p, 6L) != 13L || viaGuard(q, 6L) != 25L) throw IllegalStateException()
+    if (inverted(p) != 15L || inverted(q) != 0L) throw IllegalStateException()
+    if (openGuard(Child()) != 7L || openGuard(p) != 0L) throw IllegalStateException()
+    if (changed(p, q) != 20L || changed(q, p) != 0L) throw IllegalStateException()
+    if (joined(q, true) != 12L || joined(q, false) != 0L) throw IllegalStateException()
+    println("guarded receivers")
+}
