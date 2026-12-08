@@ -44,19 +44,30 @@ pipeline、TLS 或 HTTP/2。传输使用各实现默认的 TCP 选项。
 
 ## PGO 训练与留出请求
 
-`train_pgo.py` 启动 4 个 worker 的真实服务端，每条 HTTP/1.1 长连接依次完成四个 `/small` 和一个 `/json`。脚本检查每次响应并统计完成数，关闭标准输入后等待服务优雅退出。普通及训练程序使用相同的循环数、连接数和默认 GC 配置。运行 `scoop pgo instrument --no-run … -- 4 18285 nursery` 记录服务端参数，再用同一端口和该命令打印的训练环境启动服务。
+`train_pgo.py` 启动 4 个 worker 的真实服务端，每条 HTTP/1.1 长连接依次完成四个 `/small` 和一个 `/json`。脚本检查每次响应并统计完成数，关闭标准输入后等待服务优雅退出。验收使用 2,000 个循环、8 条连接和默认 GC 配置，每组各完成 8,000 次 `/small` 和 2,000 次 `/json`。运行 `scoop pgo instrument --no-run … -- 4 18285 nursery` 记录服务端参数，再用同一端口和该命令打印的训练环境启动服务。
 
 ```sh
 uv run --with psutil==7.2.2 python benchmark/http/train_pgo.py \
-  --binary /path/to/server-release --cycles 400 --connections 8
+  --binary /path/to/server-release --cycles 2000 --connections 8
 SCOOP_PROFILE_DIR=/path/to/data/runs/run-ID SCOOP_PGO_RECEIVERS=1 \
   uv run --with psutil==7.2.2 python benchmark/http/train_pgo.py \
-  --binary /path/to/server-instrumented --port 18285 --cycles 400 --connections 8
+  --binary /path/to/server-instrumented --port 18285 --cycles 2000 --connections 8
 ```
 
-在支持用户态分支栈的 Linux x86_64 GNU 机器上，给同一训练命令增加 `--perf-data target/cpu/http.perf.data`。服务端使用 `scoop pgo sample-build` 保存的普通 Release 程序。脚本让 perf 启动该程序，READY 后按相同顺序发送请求，以服务端子进程的 CPU 统计训练扰动。优雅停机后 perf 写完记录，随后可用 `scoop pgo optimize --sample-build target/cpu/sample-build.json --perf-data target/cpu/http.perf.data` 构建反馈程序。
+在支持用户态分支栈的 Linux x86_64 GNU 机器上，给同一训练命令增加 `--perf-data target/cpu/http.perf.data`。服务端使用 `scoop pgo sample-build` 保存的普通 Release 程序。脚本让 perf 启动该程序，READY 后按相同顺序发送请求。测采样扰动时，同一个普通二进制分别带和不带 `--perf-data` 运行，以服务端子进程的 CPU 和完成这批请求的墙钟作对照。优雅停机后 perf 写完记录，随后可用 `scoop pgo optimize --sample-build target/cpu/sample-build.json --perf-data target/cpu/http.perf.data` 构建反馈程序。
 
-反馈完成后用 `compare_servers.py` 测量两种协议、五条路由的普通 Release、仅应用 PGO、应用加热库 PGO 产物。保留 HTTP/1.1 的另外三条路由和全部 HTTP/2 流量用于留出验证。每次运行同时核验响应、连接复用和协议行为。[PGO 验收口径](../../docs/profiling/DESIGN.md#117-最终验收的-http-服务端负载)
+应用精确 PGO 与选库的精确 PGO 各用一个训练目录。在选库组和 Linux 采样组的初始构建上都传 `--rebuild-cone scoop:scoop.http.server`，反馈构建沿用该范围。用 `--emit optimizations --dump-dir <目录> --dump-scope sources` 观察应用和库中实际采用反馈的调用。
+
+反馈完成后用 `compare_servers.py` 交错测量无探针的产物。以下命令测 Linux 三组的 HTTP/1.1 容量，普通、仅应用、应用加热库的对照可替换三个二进制参数。
+
+```sh
+uv run --with psutil==7.2.2 --with h2==4.3.0 python benchmark/http/compare_servers.py \
+  --binary release=/path/to/release --binary exact=/path/to/exact --binary sampled=/path/to/sampled \
+  --protocol h1 --workers 1,4 --connections 64 --client-threads 4 \
+  --warmup 1 --seconds 2 --phase-settle 0.15 --repeats 3 --output /path/to/capacity-h1
+```
+
+HTTP/2 使用 `--protocol h2 --connections 8 --http2-parallel 8`。每个协议另选低于其最慢容量的一档共同速率，用 `--rate` 和新输出目录测 CPU、P50 和 P99。最后将同一普通 Release 程序传给两个不同的 `--binary` 标签，在相同速率下复测 `--case small --workers 4`，估计主指标的波动。HTTP/1.1 的另外三条路由和全部 HTTP/2 流量用作留出，每个样本前后都核验响应与协议行为。[PGO 验收口径](../../docs/profiling/DESIGN.md#117-最终验收的-http-服务端负载)
 
 ## 构建与核验
 
