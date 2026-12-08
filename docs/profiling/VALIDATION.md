@@ -329,6 +329,8 @@ macOS ARM64 上每个选项都使用同一份训练索引构建开启和关闭�
 
 ## 2026-12-08 HTTP 服务端集成验收
 
+后续按平均延迟、P75、P80 和每请求 CPU 复测相同负载，包含正文快照修复、相同二进制复测及系统调用计数。下方保留首次测量。[同负载复验](HTTP-ATTRIBUTION.md) · [CPU 热点与基础优化调研](HTTP-OPTIMIZATION-RESEARCH.md)
+
 macOS 27.2.1 ARM64，LLVM 22.1.8，同一份真实服务端、Release/full 系统库、行表、符号设置和默认 GC。通过独立客户端训练 HTTP/1.1 长连接，4 个 worker、8 条连接，各组完成 8,000 次 `GET /small` 和 2,000 次 `GET /json` 后优雅停机。原生 CPU 栈顶采样在 `scoop.http.server` 和 `scoop.asyncio` 分别识别出 41 和 35 个样本，本次只选前者重编。每条 HTTP/1.1 路由在测试前后核对状态、头部与响应内容，另验连接复用、HEAD 和空回显。HTTP/2 用独立客户端对十条交错流逐流核对字节。[训练程序](../../benchmark/http/train_pgo.py) · [交错测量](../../benchmark/http/compare_servers.py)
 
 三组依次为普通 Release/full、仅应用精确 PGO、应用加 `scoop.http.server` 精确 PGO。每个表格单元按这个顺序给出三个中位数。每种协议、worker 数和路由分别开新进程，随机交错三轮，每次预热 1 秒、测量 2 秒。HTTP/1.1 用 64 条长连接，HTTP/2 用 8 条连接、每连接 8 条并发流。容量单独测量，其余三列分别取同协议相同固定速率的结果。共 360 个计时样本，24,626,795 个成功请求，8,640 次计时窗口外的协议响应核验，失败样本和负载错误均为零。
