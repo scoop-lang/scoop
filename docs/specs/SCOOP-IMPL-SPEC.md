@@ -14,6 +14,8 @@ Windows 的三个完整 target 分别使用 MSVC＋UCRT、LLVM-MinGW＋MSVCRT �
 
 本地安装仅在找到 `llvm-config` 及该宿主发行所需的全部 LLVM 工具时复用自动发现的 SDK。各宿主都需要 `llvm-profdata`，Linux 还需要 `llvm-profgen`。若没有合适的候选目录，宿主构建步骤负责准备 LLVM。
 
+原生依赖需要重新配置时，若同一 CMake 构建目录改用另一份源码，构建脚本应使用新源码和本次配置选项重新生成构建文件。
+
 HMOS 的 lib-base、lib-gui 与 native 目标归档 是跨宿主公共组件，首批由 macOS ARM64 job 生产一次。所有已登记宿主的 bin 包包含对应宿主的 `scoop-hmos` 与 LLVM；最终发行清单为各宿主关联同一套 HMOS base / GUI / native 归档，不在每个宿主重复生产同名目标库。各 host 的清单片段记录其实际生产的组件，合并时以已成功生成的公共目标组件补齐宿主选择；缺少生产方的目标或归档应报错。默认桌面目标保持原有选择，添加 HMOS 时同时安装 base 和 native。
 
 HMOS native 组件放在 `lib/<target>/native/`，只带 OHOS 公共 / ARM64 头、ARM64 系统链接库、CRT、compiler-rt builtins、OHOS libc++ 头与 C++ / ABI / unwind 目标库，并包含 SDK 与 LLVM 许可。它不包含 SDK Clang、CMake、Ninja、ArkTS、Node、JRE 或 HDC 等宿主程序；那些工具由应用开发环境提供。资源准备从维护者指定的 native SDK 复制这些 ARM64 资源及原始 SDK 清单，后续应用无需指定 `--native-sysroot` 即可使用安装布局。不同目录的安装必须能够消费同一份预编译 base 和目标资源。

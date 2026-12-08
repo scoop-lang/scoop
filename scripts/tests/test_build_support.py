@@ -161,7 +161,24 @@ class MicrosoftDependencyTests(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("cmake"), "requires CMake")
-class CMakeCompilerChangeTests(unittest.TestCase):
+class CMakeConfigureTests(unittest.TestCase):
+    def test_changed_source_directory_reconfigures_existing_build(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for name in ("first source", "second source"):
+                source = root / name
+                source.mkdir()
+                (source / "CMakeLists.txt").write_text(
+                    "cmake_minimum_required(VERSION 3.20)\n"
+                    "project(probe NONE)\n"
+                    "configure_file(message.txt selected.txt COPYONLY)\n"
+                )
+                (source / "message.txt").write_text(name)
+                configure_cmake(
+                    ["cmake", "-S", name, "-B", "objects"], cwd=root, stdout=subprocess.DEVNULL
+                )
+                self.assertEqual((root / "objects/selected.txt").read_text(), name)
+
     def test_changed_compiler_keeps_requested_options(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
