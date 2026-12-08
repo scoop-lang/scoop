@@ -12,6 +12,8 @@ Windows 的三个完整 target 分别使用 MSVC＋UCRT、LLVM-MinGW＋MSVCRT �
 
 发行工具链按宿主、共享工具和目标库构建。每个宿主的 bin 交付该机器上运行的 Scoop 原生命令、LLVM／LLDB／Python 和相应动态库。维护 SDK 另保留 llvm-config、开发头、静态库和 CMake exports。全局 tools 交付同一次构建的 VSIX、WASM 和编程 skill，sources 交付 Scoop 的内置 Cone、原生胶水、示例和 FFI 公开头。目标基础库和 GUI 库分别交付 release .slib 及该目标所需的原生链接输入，必要许可随组件交付。上游源码与补丁按 target 的 vendor-base／vendor-gui 选取，多个目标可共用同一源码归档。完整发行索引列出计划交付的组件。本地索引可只交付一个目标的基础库，独立提供已有的 GUI 二进制或完整的 vendor 源码组。完整组成见[组件构建设计](../distribution/COMPONENT-BUILD-DESIGN.md)。
 
+本地安装仅在找到 `llvm-config` 及该宿主发行所需的全部 LLVM 工具时复用自动发现的 SDK。各宿主都需要 `llvm-profdata`，Linux 还需要 `llvm-profgen`。若没有合适的候选目录，宿主构建步骤负责准备 LLVM。
+
 HMOS 的 lib-base、lib-gui 与 native 目标归档 是跨宿主公共组件，首批由 macOS ARM64 job 生产一次。所有已登记宿主的 bin 包包含对应宿主的 `scoop-hmos` 与 LLVM；最终发行清单为各宿主关联同一套 HMOS base / GUI / native 归档，不在每个宿主重复生产同名目标库。各 host 的清单片段记录其实际生产的组件，合并时以已成功生成的公共目标组件补齐宿主选择；缺少生产方的目标或归档应报错。默认桌面目标保持原有选择，添加 HMOS 时同时安装 base 和 native。
 
 HMOS native 组件放在 `lib/<target>/native/`，只带 OHOS 公共 / ARM64 头、ARM64 系统链接库、CRT、compiler-rt builtins、OHOS libc++ 头与 C++ / ABI / unwind 目标库，并包含 SDK 与 LLVM 许可。它不包含 SDK Clang、CMake、Ninja、ArkTS、Node、JRE 或 HDC 等宿主程序；那些工具由应用开发环境提供。资源准备从维护者指定的 native SDK 复制这些 ARM64 资源及原始 SDK 清单，后续应用无需指定 `--native-sysroot` 即可使用安装布局。不同目录的安装必须能够消费同一份预编译 base 和目标资源。

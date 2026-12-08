@@ -154,10 +154,16 @@ def arguments(parser):
     parser.add_argument("--python-license", type=Path)
 
 
+def llvm_source_work(work, llvm_prefix):
+    # Incremental CMake builds keep the source path from the original work directory.
+    return work if llvm_prefix is not None else (work / "llvm").resolve().parent
+
+
 def host_inputs(args, work, release, python):
     llvm = args.llvm_prefix or work / "llvm/installed"
     debugger = args.debugger_prefix or work / "lldb/installed"
-    upstream = args.llvm_source or work / "inputs" / f"llvm-project-{build_llvm.VERSION}.src"
+    source_work = llvm_source_work(work, args.llvm_prefix)
+    upstream = args.llvm_source or source_work / "inputs" / f"llvm-project-{build_llvm.VERSION}.src"
     tools = ["scoop-bundle", "scoop-example", "scoop-hmos"]
     if host_definition(args.host)["system"] == "Darwin":
         tools.append("scoop-ios")
@@ -333,7 +339,9 @@ def build_locked(args, release, work, python):
     if windows:
         package_windows.host_environment(args, environment)
     if args.llvm_source is None:
-        args.llvm_source, _ = package_llvm.prepare(work, None, args.llvm_archive, args.download_dir)
+        args.llvm_source, _ = package_llvm.prepare(
+            llvm_source_work(work, args.llvm_prefix), None, args.llvm_archive, args.download_dir
+        )
     else:
         args.llvm_source = args.llvm_source.resolve(strict=True)
     if args.llvm_prefix is None:
