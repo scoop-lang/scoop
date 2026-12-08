@@ -50,6 +50,32 @@ private class Http1DecodeTests {
     }
 
     @Test
+    fun `binary body snapshot survives reuse of the decoder input`() {
+        val body = Array<Byte>(1024L) { index -> index.toByte() }
+        val head = "POST / HTTP/1.1\r\nContent-Length: 1024\r\n\r\n".toByteArray()
+        val events = ArrayList<Http1Event>()
+        Http1Decoder
+            .server()
+            .use { decoder ->
+                NativeByteBuffer
+                    .allocate(head.size + body.size)
+                    .use { buffer ->
+                        buffer.writeBytes(head)
+                        buffer.writeBytes(body)
+                        assertEquals(head.size + body.size, decoder.receive(buffer))
+                        buffer.clear()
+                        buffer.writeBytes(Array<Byte>(head.size + body.size) { _ -> 0.toByte() })
+                        drainHttp1(decoder, events)
+                    }
+            }
+        assertEquals(1L, http1EndCount(events))
+        val actual = http1Data(events)
+        assertEquals(body.size, actual.size)
+        for (index in 0L..<body.size)
+            assertEquals(body[index], actual[index])
+    }
+
+    @Test
     fun `consecutive messages preserve versions and fixed body bytes`() {
         val input =
             "POST / HTTP/1.0\r\nConnection: keep-alive\r\nContent-Length: 3\r\n\r\nabcQUERY /next HTTP/1.1\r\n\r\n"
