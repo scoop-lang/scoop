@@ -24,7 +24,7 @@ hmos = [
     "scoop.url",
     "scoop.graphics", "scoop.graphics.svg", "scoop.graphics.text", "scoop.icons.lucide",
     "scoop.window", "scoop.surface", "scoop.window.asyncio",
-    "scoop.ui", "scoop.ui.component", "scoop.ui.markdown", "scoop.ui.style", "scoop.ui.style.shadcn",
+    "scoop.ui", "scoop.ui.component", "scoop.ui.style", "scoop.ui.style.shadcn",
     "scoop.ui.style.macos", "scoop.ui.style.material", "scoop.ui.style.fluent",
     "scoop.ui.style.liquidglass",
 ]
@@ -35,7 +35,7 @@ ios = [
     "scoop.icons.lucide", "scoop.idna", "scoop.json", "scoop.log", "scoop.log.console",
     "scoop.markdown", "scoop.math", "scoop.os.ios", "scoop.os.nix", "scoop.platform", "scoop.readline",
     "scoop.regex", "scoop.std", "scoop.surface", "scoop.terminal", "scoop.terminal.asyncio",
-    "scoop.test", "scoop.text.backend", "scoop.tls", "scoop.tls.asyncio", "scoop.ui", "scoop.ui.component", "scoop.ui.markdown",
+    "scoop.test", "scoop.text.backend", "scoop.tls", "scoop.tls.asyncio", "scoop.ui", "scoop.ui.component",
     "scoop.ui.style", "scoop.ui.style.fluent", "scoop.ui.style.liquidglass",
     "scoop.ui.style.macos", "scoop.ui.style.material", "scoop.ui.style.shadcn", "scoop.url",
     "scoop.window", "scoop.window.asyncio",
