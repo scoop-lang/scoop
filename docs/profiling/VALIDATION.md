@@ -276,6 +276,17 @@ macOS ARM64 上每个选项都使用同一份训练索引构建开启和关闭�
 
 独立 CPU 归因对带行表的普通 Release/full 解码程序采样 1 秒。可归属的栈顶中，`scoop.json` 自身定义的正文占 186 个样本，包含 `JsonParser.value` 49 个、`take` 32 个、`whitespace` 26 个和 `sequence` 21 个。这些函数由 JSON 库独立发射。计时仍取无采集进程。完整解码的性能收益与专属库对照见本文件前表。定向多路分支和字节复制用例验证了匹配完整时实际生成的分支权重、16 字节快路和慢路。[多路分支用例](../../tests/fixtures/compiler-correctness/profiling/multiway/fixture.toml) · [复制长度用例](../../tests/fixtures/compiler-correctness/profiling/copy-lengths/fixture.toml)
 
+## Linux GNU 普通 Release 的采样反馈
+
+在 Intel i7-12700H 的 P 核上，以配套 LLVM 22.1.8 和 Linux perf 7.0.14 运行 `call-sites.scoop`。对同一带行表 ELF 的两个模式各录制 1 亿次迭代，使用用户态 cycles、分支栈和 100,003 周期采样间隔。另对两个模式各做 100 万次迭代的精确训练。`sample-build` 和对应普通 Release 的 `.text` 共 224,290 字节，逐字节相同。录制程序及采样反馈程序均无 InstrProf 计数段。[调用点源码与复现方法](../../tests/benchmarks/profiling/README.md)
+
+| 训练模式 | 第 46 行精确次数 | 第 48 行精确次数 | 第 46 行样本权重 | 第 48 行样本权重 | 采样驱动的实际追加内联 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 2 | 977 | 999,023 | 73 | 56,891 | 第 48 行 `mix(value)` |
+| 3 | 999,023 | 977 | 59,808 | 40 | 第 46 行 `mix(value + 17uL)` |
+
+每份采样索引都导入两个调用点，按原始位置和正文版本找到与精确训练一致的热点。两份索引的歧义权重均为 0，未归属权重分别为 96,204 和 101,710。相同录制再次反馈编译时复用原 LLVM 样本文件。给同一记录传入另一个同名 ELF 的真实录制，命令报告 build ID 不匹配。两个精确和两个采样产物在模式 0、1、2、3 上均与普通 Release 输出一致，前两个模式执行训练外的 `exercise`。计数与样本的单位各列保留。[采样命令与诊断](../../tooling/scoop-pgo/README.md#linux-上用-cpu-样本指导内联)
+
 ## 2026-12-08 HTTP 服务端集成验收
 
 macOS 27.2.1 ARM64，LLVM 22.1.8，同一份真实服务端、Release/full 系统库、行表、符号设置和默认 GC。通过独立客户端训练 HTTP/1.1 长连接，4 个 worker、8 条连接，各组完成 8,000 次 `GET /small` 和 2,000 次 `GET /json` 后优雅停机。原生 CPU 栈顶采样在 `scoop.http.server` 和 `scoop.asyncio` 分别识别出 41 和 35 个样本，本次只选前者重编。每条 HTTP/1.1 路由在测试前后核对状态、头部与响应内容，另验连接复用、HEAD 和空回显。HTTP/2 用独立客户端对十条交错流逐流核对字节。[训练程序](../../benchmark/http/train_pgo.py) · [交错测量](../../benchmark/http/compare_servers.py)

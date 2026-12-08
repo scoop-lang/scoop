@@ -10,7 +10,7 @@ macOS ARM64 的三组服务端完成 HTTP/1.1 和 HTTP/2、五条路由、两种
 
 ## 2026-12-08 普通 Release 的采样反馈
 
-`sample-build` 保存 x86_64 GNU ELF build ID、独立 DWARF 和原始调用映射。`optimize --sample-build … --perf-data …` 匹配采样映像、调用 perf 与配套 LLVM，按原始正文版本、调用位置及内联链传递相对样本权重。等成本调用交换样本后，MIR 用例中只有相应热调用触发追加内联。Darwin 上以相同参数验证了普通 Release 增加 `--emit symbols` 后的 192,384 字节机器指令逐字节一致。Linux 原生录制的验收单列。[使用方法](../../tooling/scoop-pgo/README.md#linux-上用-cpu-样本指导内联)
+`sample-build` 保存 x86_64 GNU ELF build ID、独立 DWARF 和原始调用映射。`optimize --sample-build … --perf-data …` 匹配采样映像、调用 perf 与配套 LLVM，按原始正文版本、调用位置及内联链传递相对样本权重。等成本调用交换样本后，MIR 用例中只有相应热调用触发追加内联。Darwin 上以相同参数验证了普通 Release 增加 `--emit symbols` 后的 192,384 字节机器指令逐字节一致。Linux GNU 上两次原生录制交换循环内两个调用点的冷热，反馈各选中一个不同的调用。两个采样产物在四种输入上与普通 Release 输出一致。[冷热互换与 ELF 配对结果](VALIDATION.md#linux-gnu-普通-release-的采样反馈)[使用方法](../../tooling/scoop-pgo/README.md#linux-上用-cpu-样本指导内联)
 
 ## 2026-12-08 托管回调目标反馈
 
