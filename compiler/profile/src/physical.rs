@@ -26,6 +26,8 @@ pub enum Relation {
 
 #[derive(Clone, Debug)]
 pub struct Observation {
+    /// Increment emitted at this instruction, independent of the slot's identity.
+    pub step: std::num::NonZeroU32,
     pub counter: Counter,
     pub relation: Option<Box<Relation>>,
 }
@@ -108,7 +110,10 @@ impl Record {
         calls: impl IntoIterator<Item = (&'a Counter, crate::BodyId)>,
     ) -> Self {
         let mut relations = BTreeMap::new();
-        for Observation { counter, relation } in observations {
+        for Observation {
+            counter, relation, ..
+        } in observations
+        {
             relations
                 .entry(counter)
                 .and_modify(|old| {

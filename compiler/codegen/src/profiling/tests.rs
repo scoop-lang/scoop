@@ -78,9 +78,17 @@ fn llvm_counters_use_atomic_updates_and_odr_groups_on_supported_formats() {
             let entry = context.append_basic_block(function, "entry");
             builder.position_at_end(entry);
             let record = LlvmProfileRecord::new(&module, function, 42, 3).unwrap();
-            record.increment(&builder, 0).unwrap();
-            record.increment(&builder, 2).unwrap();
-            assert!(record.increment(&builder, 3).is_err());
+            record
+                .increment(&builder, 0, std::num::NonZeroU32::MIN)
+                .unwrap();
+            record
+                .increment(&builder, 2, std::num::NonZeroU32::new(64).unwrap())
+                .unwrap();
+            assert!(
+                record
+                    .increment(&builder, 3, std::num::NonZeroU32::MIN)
+                    .is_err()
+            );
             builder.build_return(None).unwrap();
         }
         module.verify().unwrap();
@@ -92,7 +100,15 @@ fn llvm_counters_use_atomic_updates_and_odr_groups_on_supported_formats() {
             .filter(|line| line.contains("atomicrmw add"))
             .collect::<Vec<_>>();
         assert_eq!(updates.len(), 4, "{target}: {text}");
-        assert!(updates.iter().all(|line| line.contains("i64 1 monotonic")));
+        for step in [1, 64] {
+            assert_eq!(
+                updates
+                    .iter()
+                    .filter(|line| line.contains(&format!("i64 {step} monotonic")))
+                    .count(),
+                2
+            );
+        }
         assert!(!text.contains("call void @llvm.instrprof.increment"));
         let counters = module.get_global("__profc_shared").unwrap();
         assert_eq!(counters.get_value_type().into_array_type().len(), 3);

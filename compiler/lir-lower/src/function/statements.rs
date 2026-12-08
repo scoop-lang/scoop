@@ -41,6 +41,7 @@ impl<'a> FunctionLowerer<'a> {
                 {
                     self.push(lir::Instruction::ProfileCounter(
                         scoop_profile::Observation {
+                            step: marker.step,
                             counter: marker.resolve(&self.module.meta.profiling),
                             relation: marker.relation.clone(),
                         },

@@ -27,6 +27,7 @@ pub(super) fn analyze(
     function: &mir::Function,
     header: mir::BlockId,
     incoming: &[Vec<mir::BlockId>],
+    train_counters: bool,
 ) -> Option<Header> {
     let body = &function.body;
     if header == body.entry || incoming[index(header)].len() != 2 {
@@ -48,10 +49,20 @@ pub(super) fn analyze(
     let mut aliases = BTreeMap::new();
     let mut locals = BTreeSet::new();
     for &id in &chain {
-        if !operations::supported(module, &body.blocks[id], false) {
+        let block = &body.blocks[id];
+        let with_markers = train_counters && super::profile::has_marker(block);
+        let supported = if with_markers {
+            super::profile::scalar(block)
+        } else {
+            operations::supported(module, block, false)
+        };
+        if !supported {
             return None;
         }
-        for statement in &body.blocks[id].statements {
+        for statement in &block.statements {
+            if with_markers && matches!(statement.kind, mir::StatementKind::ProfileCounter(_)) {
+                continue;
+            }
             let (local, value) = definition(statement)?;
             if !locals.insert(local) {
                 return None;

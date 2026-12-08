@@ -171,6 +171,7 @@ impl FunctionLowerer<'_> {
         if let lir::CopySizeProfile::Record(site) = profile {
             self.push(lir::Instruction::ProfileCounter(
                 scoop_profile::Observation {
+                    step: std::num::NonZeroU32::MIN,
                     counter: (**site).clone(),
                     relation: None,
                 },

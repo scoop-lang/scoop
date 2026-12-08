@@ -512,6 +512,7 @@ fn sparse_counts_reconstruct_each_record_before_combining_inline_copies() {
             (c(3), None),
         ]
         .map(|(counter, relation)| Observation {
+            step: std::num::NonZeroU32::MIN,
             counter,
             relation: relation.map(Box::new),
         })

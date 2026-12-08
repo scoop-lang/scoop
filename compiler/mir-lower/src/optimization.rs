@@ -340,7 +340,7 @@ fn run_with_intrinsics(
         poll_chunks::run(
             module,
             &mut registry,
-            options.profile_optimizations.loop_unroll,
+            options.profile_optimizations,
             observer.as_ref(),
         );
     }

@@ -12,8 +12,13 @@ pub(super) fn dump_statements(
         let pad = "  ".repeat(indent);
         match &statement.kind {
             StatementKind::ProfileCounter(marker) => {
+                let step = if marker.step.get() == 1 {
+                    String::new()
+                } else {
+                    format!(" step {}", marker.step)
+                };
                 out.push_str(&format!(
-                    "{pad}profile {:?} {}:{}\n",
+                    "{pad}profile {:?} {}:{}{step}\n",
                     marker.kind, marker.site.plan.0, marker.site.position
                 ));
             }

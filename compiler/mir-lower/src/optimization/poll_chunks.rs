@@ -15,6 +15,7 @@ mod header;
 mod inlining;
 mod linear;
 mod operations;
+mod profile;
 mod recognize;
 mod region;
 mod trip_count;
@@ -40,9 +41,12 @@ struct Loop {
 pub(super) fn run(
     module: &mut mir::Module,
     registry: &mut LocalValueRegistry,
-    use_trips: bool,
+    options: scoop_profile::ProfileOptimizations,
     observer: Option<&super::observation::Observer<'_>>,
 ) {
+    let train_counters = module.meta.profiling.instrumentation
+        == scoop_profile::Instrumentation::Generate
+        && options.counter_layout == scoop_profile::CounterLayout::Tree;
     let functions = module
         .functions
         .iter()
@@ -59,12 +63,16 @@ pub(super) fn run(
         fusion::run(module, id, owner, registry);
         let function = &module.functions[id];
         let headers = function.body.loop_header_polls.clone();
-        let trips = (use_trips && !headers.is_empty() && module.meta.profiling.feedback.is_some())
-            .then(|| feedback::Sources::new(&function.body, &module.meta.profiling));
+        let trips = (options.loop_unroll
+            && !headers.is_empty()
+            && module.meta.profiling.feedback.is_some())
+        .then(|| feedback::Sources::new(&function.body, &module.meta.profiling));
         for target in headers {
             let function = &module.functions[id];
             let incoming = linear::predecessors(&function.body);
-            let Some(head) = header::analyze(module, function, target.header(), &incoming) else {
+            let Some(head) =
+                header::analyze(module, function, target.header(), &incoming, train_counters)
+            else {
                 continue;
             };
             let Some(original) = recognize::shape(function, target.header(), &head, &incoming)
@@ -76,7 +84,18 @@ pub(super) fn run(
             });
             // A checked failure is now an ordinary side exit. Fold proven
             // checks before accepting that region, so it can still vectorize.
-            let (mut counted, mut projected, guards) = if let Some(projection) =
+            let batch = train_counters
+                && original
+                    .header_chain
+                    .iter()
+                    .chain(&original.body.blocks)
+                    .any(|id| profile::has_marker(&function.body.blocks[*id]));
+            let (mut counted, mut projected, guards) = if batch {
+                if !profile::eligible(function, &original) || recognize::short(&head, &original) {
+                    continue;
+                }
+                (original, None, Vec::new())
+            } else if let Some(projection) =
                 checks::project(module, function, target.header(), &head, &original)
             {
                 (projection.counted, Some(projection.body), projection.guards)
@@ -145,7 +164,7 @@ pub(super) fn run(
                     observer.loop_trip(trip);
                 }
             }
-            expand(&mut function.body, counted, counter, full, &guards);
+            expand(&mut function.body, counted, counter, full, &guards, batch);
         }
     }
 }
@@ -156,6 +175,7 @@ fn expand(
     counter: mir::LocalId,
     full: region::Region,
     guards: &[checks::facts::Guard],
+    batch: bool,
 ) {
     let counter_kind = counted.counter_kind();
     let iterations = counted.trip_count();
@@ -283,7 +303,14 @@ fn expand(
     *then_block = chunk;
     // Back edges now skip this condition until a whole chunk has finished.
     *profile = None;
-    for inner in std::iter::once(full).chain(guards.is_empty().then_some(inner)) {
+    let full_exit = if batch {
+        profile::completion(body, header, &full)
+    } else {
+        header
+    };
+    // The profiled tail visits its original header (and its counters) each time.
+    let tail = (guards.is_empty() && !batch).then_some((inner, header));
+    for (inner, exit) in std::iter::once((full, full_exit)).chain(tail) {
         // The back edge skips the outer header. A saved pre-increment index
         // must name this iteration even after the induction variable changes.
         let snapshots = index_snapshots.iter().map(|&local| mir::Statement {
@@ -315,7 +342,7 @@ fn expand(
             weights: None,
             cond: compare(mir::IntegerComparisonOperator::NotEqual, constant(0)),
             then_block: inner.entry,
-            else_block: header,
+            else_block: exit,
         };
     }
     // Guarded kernels retain the original checked scalar path. Otherwise the

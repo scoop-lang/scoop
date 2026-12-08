@@ -394,7 +394,7 @@ pub(super) fn emit_function<'ctx>(
     if let Some((record, llvm_record)) = &emitter.profile_counters
         && record.has_dedicated_entry()
     {
-        llvm_record.increment(builder, llvm_record.last_slot())?;
+        llvm_record.increment(builder, llvm_record.last_slot(), std::num::NonZeroU32::MIN)?;
     }
     let mut initialization_successors = None;
     let mut young_successors = HashMap::new();

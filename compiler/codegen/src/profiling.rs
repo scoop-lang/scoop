@@ -100,7 +100,7 @@ fn block_observation<'a>(
     for instruction in block.instructions.iter() {
         match instruction {
             Instruction::ProfileCounter(observation) => {
-                if !repeated.contains(&observation.counter) {
+                if observation.step.get() == 1 && !repeated.contains(&observation.counter) {
                     return Some(&observation.counter);
                 }
             }
@@ -231,7 +231,7 @@ impl<'ctx> LlvmProfileRecord<'ctx> {
         name.set_linkage(Linkage::Private);
         name.set_constant(true);
         name.set_initializer(&value);
-        let intrinsic = Intrinsic::find("llvm.instrprof.increment")
+        let intrinsic = Intrinsic::find("llvm.instrprof.increment.step")
             .and_then(|intrinsic| intrinsic.get_declaration(module, &[]))
             .expect("LLVM 22.1 provides the non-overloaded instrprof increment");
         Ok(Self {
@@ -275,7 +275,12 @@ impl<'ctx> LlvmProfileRecord<'ctx> {
         self.counters - 1
     }
 
-    pub fn increment(&self, builder: &Builder<'ctx>, index: u32) -> Result<(), CodegenError> {
+    pub fn increment(
+        &self,
+        builder: &Builder<'ctx>,
+        index: u32,
+        step: std::num::NonZeroU32,
+    ) -> Result<(), CodegenError> {
         if index >= self.counters {
             return Err(CodegenError::internal(
                 "profile counter index exceeds its layout".into(),
@@ -291,6 +296,10 @@ impl<'ctx> LlvmProfileRecord<'ctx> {
                     self.count
                         .get_type()
                         .const_int(u64::from(index), false)
+                        .into(),
+                    self.hash
+                        .get_type()
+                        .const_int(u64::from(step.get()), false)
                         .into(),
                 ],
                 "",

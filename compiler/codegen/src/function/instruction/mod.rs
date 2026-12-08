@@ -39,7 +39,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                     .expect("every emitted counter has its assigned slot");
                 match record.sources[index] {
                     scoop_profile::CounterSource::Increment(slot) => {
-                        llvm_record.increment(self.builder, slot)
+                        llvm_record.increment(self.builder, slot, counter.step)
                     }
                     _ => Ok(()),
                 }

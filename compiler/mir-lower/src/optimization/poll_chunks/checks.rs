@@ -87,7 +87,7 @@ pub(super) fn project(
     }
     prune(&mut projected.body);
     let incoming = linear::predecessors(&projected.body);
-    let projected_head = header::analyze(module, &projected, target, &incoming)?;
+    let projected_head = header::analyze(module, &projected, target, &incoming, false)?;
     let counted = recognize::shape(&projected, target, &projected_head, &incoming)?;
     if !recognize::eligible(module, &projected, &projected_head, &counted) {
         return None;

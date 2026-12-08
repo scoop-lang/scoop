@@ -89,8 +89,8 @@ fn analyze(
     second_id: mir::BlockId,
 ) -> Option<Pair> {
     let body = &function.body;
-    let first_head = header::analyze(module, function, first_id, incoming)?;
-    let second_head = header::analyze(module, function, second_id, incoming)?;
+    let first_head = header::analyze(module, function, first_id, incoming, false)?;
+    let second_head = header::analyze(module, function, second_id, incoming, false)?;
     if first_head.exit != second_head.preheader
         || first_head.kind != second_head.kind
         || incoming[index(second_head.exit)] != [second_id]

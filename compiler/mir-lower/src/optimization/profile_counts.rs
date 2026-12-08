@@ -101,6 +101,9 @@ impl Layout {
                         mir::StatementKind::ProfileCounter(marker) => {
                             let counter = marker.resolve(profiling);
                             *occurrences.entry(counter.clone()).or_default() += 1;
+                            if marker.step.get() != 1 {
+                                continue;
+                            }
                             layout
                                 .groups
                                 .entry((region, scope(&counter)))

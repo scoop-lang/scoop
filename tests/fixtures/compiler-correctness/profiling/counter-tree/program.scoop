@@ -16,6 +16,18 @@ fun treeThrow(n: Int): Int {
     return n + 1
 }
 
+fun batchTerm(i: Int): Int = i + 3
+
+fun batchTree(n: Int): Int {
+    var i = 0
+    var sum = 0
+    while (i < n) {
+        sum += batchTerm(i)
+        i += 1
+    }
+    return sum
+}
+
 fun treeKernel(seed: Int): Int {
     var i = 0
     var sum = 0
@@ -46,6 +58,8 @@ suspend fun delayedFlow(gate: TreeGate): Int {
 
 @Unsafe fun main(): Int {
     val action: (Int) -> Int = { seed ->
+        val n = 63 + seed
+        if (batchTree(n) != n * (n + 5) / 2) throw IllegalStateException()
         if (treeKernel(seed) != 12300) throw IllegalStateException()
         0
     }
@@ -53,6 +67,8 @@ suspend fun delayedFlow(gate: TreeGate): Int {
     try {
         if (workers(handle.function, handle.context, 0, 4) != 0) return 3
     } finally { releaseForeignCallback(handle) }
+    if (batchTree(-1) != 0 || batchTree(0) != 0 || batchTree(1) != 3) return 4
+    if (batchTree(127) != 8382 || batchTree(128) != 8512 || batchTree(129) != 8643) return 5
     val gate = TreeGate()
     val done = TreeDone()
     startCoroutine(suspend { delayedFlow(gate) }, done)

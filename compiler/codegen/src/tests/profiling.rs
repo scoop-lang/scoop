@@ -41,6 +41,7 @@ fn profiling_counters_survive_production_object_emission() {
                 function.blocks[function.entry].instructions.insert(
                     position,
                     Instruction::ProfileCounter(scoop_profile::Observation {
+                        step: std::num::NonZeroU32::MIN,
                         relation: None,
                         counter: Counter {
                             location: Location {

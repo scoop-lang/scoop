@@ -21,6 +21,8 @@ pub struct ProfileSite {
 
 #[derive(Clone, Debug)]
 pub struct ProfileMarker {
+    /// Logical visits represented by this single execution of the marker.
+    pub step: std::num::NonZeroU32,
     /// Chosen after the last MIR rewrite, only for materialized training probes.
     pub relation: Option<Box<scoop_profile::Relation>>,
     pub site: ProfileSite,

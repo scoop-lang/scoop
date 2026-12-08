@@ -14,7 +14,7 @@ def run(*args):
     return result.stdout
 
 
-names = {"main", "chooseTree", "treeThrow", "treeKernel", "delayedFlow"}
+names = {"main", "chooseTree", "treeThrow", "treeKernel", "delayedFlow", "batchTree", "batchTerm"}
 references = {}
 slots = {}
 for mode in ("direct", "local", "tree"):
@@ -32,6 +32,7 @@ for mode in ("direct", "local", "tree"):
         cache,
         "--profile-counter-layout",
         mode,
+        *(["--emit", "mir", "--dump-dir", work / "dump"] if mode == "tree" else []),
     )
     assert output.splitlines() == [b"12"], output
     summary = json.loads((data / "merged/summary.json").read_bytes())
@@ -54,4 +55,9 @@ for mode in ("direct", "local", "tree"):
         assert slots[mode] == len(sources)
     if mode == "tree":
         assert any("flow" in s for s in sources), sources
+        mir = next((work / "dump").rglob("mir.txt")).read_text(encoding="utf-8")
+        functions = {f.split()[0]: f for f in mir.split("\n  fun ")[1:]}
+        assert " step 63\n" in functions["batchTree"]
+        assert " step 64\n" in functions["batchTree"]
+        assert " step 64\n" not in functions["treeKernel"]
 assert slots["tree"] < slots["local"] < slots["direct"], slots

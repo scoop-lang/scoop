@@ -13,8 +13,16 @@ pub(super) fn eligible(
     head: &header::Header,
     counted: &Loop,
 ) -> bool {
-    let short = head
-        .start
+    !short(head, counted)
+        && counted
+            .body
+            .blocks
+            .iter()
+            .all(|id| operations::supported(module, &function.body.blocks[*id], true))
+}
+
+pub(super) fn short(head: &header::Header, counted: &Loop) -> bool {
+    head.start
         .zip(integer(head.invariants.resolve(&counted.bound)))
         .is_some_and(|(start, end)| {
             let distance = if head.ascending {
@@ -29,13 +37,7 @@ pub(super) fn eligible(
             let signed_limit = 1i128 << (head.kind.width().bits() - 1);
             let last_update = start + trips * counted.step;
             trips <= i128::from(CHUNK) && (-signed_limit..signed_limit).contains(&last_update)
-        });
-    !short
-        && counted
-            .body
-            .blocks
-            .iter()
-            .all(|id| operations::supported(module, &function.body.blocks[*id], true))
+        })
 }
 
 /// Establish induction independently of whether the body may contain calls.

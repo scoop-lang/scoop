@@ -10,6 +10,11 @@ pub(super) fn dump_instruction(
         Instruction::ProfileCounter(observation) => {
             use scoop_profile::Relation;
             let counter = &observation.counter;
+            let step = if observation.step.get() == 1 {
+                String::new()
+            } else {
+                format!(" step {}", observation.step)
+            };
             let source = match observation.relation.as_deref() {
                 None => String::new(),
                 Some(Relation::Alias(slot)) => format!(" = {}", slot.location.position),
@@ -34,7 +39,7 @@ pub(super) fn dump_instruction(
                 }
             };
             buf.push_str(&format!(
-                "    profile {}:{}{source}\n",
+                "    profile {}:{}{step}{source}\n",
                 counter.location.body.body, counter.location.position
             ));
         }
