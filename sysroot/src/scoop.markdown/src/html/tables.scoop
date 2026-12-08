@@ -140,7 +140,7 @@ internal fun MdHtmlImporter.table(node: MdHtmlNode, style: MdHtmlStyle): MdWrite
     if (columns == 0L) return MdWriteBlock.Raw(retain(node, "An empty HTML table remains HTML"))
     val source = try {
         mdWriteTable(alignment.toArray(), output.toArray())
-    } catch (error: IllegalArgumentException) {
+    } catch (_: IllegalArgumentException) {
         return MdWriteBlock
             .Raw(
                 retain(node, "Cell content cannot be represented by a GFM table")

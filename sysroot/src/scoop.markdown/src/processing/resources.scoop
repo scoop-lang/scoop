@@ -16,7 +16,7 @@ internal class MdProcessingResources(
     var cacheable = true
 
     fun status(uri: String): MdResourceStatus {
-        when (val previous = observed[uri]) {
+        when (observed[uri]) {
             case Some(val value) -> return value
             case None -> Unit
         }

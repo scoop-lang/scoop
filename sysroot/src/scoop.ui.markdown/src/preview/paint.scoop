@@ -57,7 +57,7 @@ internal fun mdScenePreview(
                                     )
                                 )
                             val selected = when ((frame.document, frame.selection)) {
-                                case(Some(val document), Some(val selection)) ->
+                                case(Some(_), Some(val selection)) ->
                                     if (selection.collapsed)
                                         None
                                     else
@@ -121,7 +121,7 @@ internal fun mdScenePreview(
                 old?.close()
                 host.interactions.accepted()
                 host.visibleImages(frame, imageLease)
-                val model = frame.document ?: return@onFrameComplete
+                val _ = frame.document ?: return@onFrameComplete
                 if (frame.sourceRevision != Some(host.editor.snapshot.revision))
                     return@onFrameComplete
                 val hit = frame.hit(Point(frame.contentX, frame.scrollSnapshot.offset.y))

@@ -99,7 +99,7 @@ internal class MdBlockParser(
     fun appendLine(target: MdTextBuilder) {
         if (partialTab) {
             val spaces = StringBuilder()
-            for (index in 0L..<(4L - column % 4L))
+            for (_ in 0L..<(4L - column % 4L))
                 spaces.append(' ')
             target
                 .add(

@@ -69,7 +69,7 @@ internal class MdInlineParser(
                 case 60 -> if (!angle()) plain()
 
                 case 38 -> {
-                    when (val entity = mdEntity(input, position)) {
+                    when (mdEntity(input, position)) {
                         case Some(val value) -> {
                             val builder = MdTextBuilder()
                             builder
@@ -174,7 +174,7 @@ internal class MdInlineParser(
         var spaces = 0L
         while (input.at(start - spaces - 1L) == 32)
             spaces += 1L
-        when (val previous = block.last) {
+        when (block.last) {
             case Some(val node) ->
                 if (node.kind == MdKind.Text && spaces > 0L) {
                     val text = MdInput(node.text)

@@ -1,7 +1,7 @@
 package scoop.markdown
 
 internal fun MdBlockParser.continueCode(node: MdBuildNode): Int {
-    when (val fence = node.fence) {
+    when (node.fence) {
         case Some(val data) -> {
             val length = input.run(nextNonspace, data.marker.code)
             if (indent <

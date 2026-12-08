@@ -64,15 +64,14 @@ internal fun MdBlockParser.listMarker(paragraph: Boolean, consume: Boolean): MdL
         advance(1L, true)
     } while (column - afterColumn < 5L && offset < line.end && mdSpace(input.at(offset)))
     val spaces = column - afterColumn
-    var padding = 0L
-    if (spaces >= 5L || spaces < 1L || offset == line.end) {
-        padding = markerLength + 1L
+    val padding = if (spaces >= 5L || spaces < 1L || offset == line.end) {
         column = afterColumn
         offset = afterOffset
         partialTab = false
         if (offset < line.end && mdSpace(input.at(offset))) advance(1L, true)
+        markerLength + 1L
     } else
-        padding = markerLength + spaces
+        markerLength + spaces
     return Some(MdList(ordered, start, marker, markerOffset, padding))
 }
 
@@ -170,7 +169,7 @@ internal fun MdBlockParser.startBlock(container: MdBuildNode): Int {
     val itemEntry = offset
     val itemColumn = column
     val itemPartial = partialTab
-    when (val marker = listMarker(container.kind == MdKind.Paragraph, true)) {
+    when (listMarker(container.kind == MdKind.Paragraph, true)) {
         case Some(val data) -> {
             closeUnmatched()
             val matching = if (tip.kind == MdKind.ListBlock) tip.list!!.matches(data) else false
@@ -204,24 +203,24 @@ internal fun MdBlockParser.startSetext(paragraph: MdBuildNode, marker: Int): Boo
     }
     if (consumed == body.size) return false
     closeUnmatched()
-    var heading = paragraph
-    if (consumed > 0L) {
-        heading = MdBuildNode(
+    val heading = if (consumed > 0L) {
+        val node = MdBuildNode(
             MdKind.Heading,
             body.range(consumed, consumed).start,
             input.sourceEnd(line.next)
         )
-        heading.startLine = sourceLine(heading.start)
-        heading.endLine = lineIndex
-        heading.ready = Some(body.slice(consumed, body.size))
+        node.startLine = sourceLine(node.start)
+        node.endLine = lineIndex
+        node.ready = Some(body.slice(consumed, body.size))
         paragraph.ready = Some(body.slice(0L, consumed))
         paragraph.end = body.range(0L, consumed).end
         paragraph.endLine = sourceLine(paragraph.end - 1L)
         paragraph.open = false
-        paragraph.insertAfter(heading)
+        paragraph.insertAfter(node)
+        node
     } else {
-        heading = paragraph;
-        heading.kind = MdKind.Heading
+        paragraph.kind = MdKind.Heading
+        paragraph
     }
     heading.level = if (marker == 61) 1 else 2
     heading.setext = true

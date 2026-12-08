@@ -44,7 +44,7 @@ public class MarkdownNavigation internal constructor(
         if (!destination.startsWith("#")) return None
         val fragment = try {
             PercentEncoding.decodeUtf8(destination.substring(1L))
-        } catch (failure: UrlParseException) {
+        } catch (_: UrlParseException) {
             return None
         }
         return if (fragment == "") Some(MarkdownRange(0L, 0L)) else targets[fragment]

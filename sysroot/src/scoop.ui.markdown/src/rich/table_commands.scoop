@@ -25,7 +25,7 @@ internal fun mdRichTableStep(
         .prepareTransform {
             if (nextRow == table.children.size)
                 insertTableRow(table.id, table.children.size) {
-                    for (index in 0L..<width)
+                    for (_ in 0L..<width)
                         cell {}
                 }
         }

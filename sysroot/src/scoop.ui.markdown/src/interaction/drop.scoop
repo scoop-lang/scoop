@@ -96,16 +96,16 @@ internal class MdTextDrop(private val target: MdTextTarget) : Closeable {
         if (origin?.content?.plain != None && origin!!.content.plain != text) return false
         clear()
         val editor = target.editor
-        var changed = false
-        when (origin) {
+        val changed = when (origin) {
             case Some(val value) ->
                 if (request.effect == DragEffect.Move) {
                     if (!value.canMove) return false
                     if (value.editor === editor) {
-                        changed = target.move(value.selection.range, at)
+                        val changed = target.move(value.selection.range, at)
                         if (changed) value.moved = true
+                        changed
                     } else {
-                        changed = target
+                        target
                             .replace(
                                 MarkdownRange(at.byteOffset, at.byteOffset),
                                 value.content.markdown,
@@ -113,14 +113,14 @@ internal class MdTextDrop(private val target: MdTextTarget) : Closeable {
                             )
                     }
                 } else {
-                    changed = target
+                    target
                         .replace(
                             MarkdownRange(at.byteOffset, at.byteOffset),
                             value.content.markdown,
                             true
                         )
                 }
-            case None -> changed = target.replace(MarkdownRange(at.byteOffset, at.byteOffset), text)
+            case None -> target.replace(MarkdownRange(at.byteOffset, at.byteOffset), text)
         }
         if (changed && enabled && target.editor === editor)
             target.area.requestFocus(FocusOrigin.Pointer)

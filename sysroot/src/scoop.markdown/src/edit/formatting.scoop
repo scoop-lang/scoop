@@ -145,7 +145,7 @@ public fun MarkdownTransformBuilder.unwrapInline(id: MarkdownNodeId) {
 }
 
 private fun MarkdownTransformBuilder.retainedInline(node: MarkdownNode): MdWriteInline =
-    when (val style = mdInlineStyle(node)) {
+    when (mdInlineStyle(node)) {
         case Some(val value) -> mdWrappedInline(value, retainedChildren(node))
         case None -> MdWriteInline.Raw(snapshot.read(node.range))
     }
