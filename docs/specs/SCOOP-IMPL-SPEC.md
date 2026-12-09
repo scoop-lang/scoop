@@ -1674,7 +1674,7 @@ framework 对语言规范 12.2.5 中实际产出同名 Swift 模块的 product �
 
 动态 framework 在发布副本上由平台工具设置与实际布局相符的 install name，macOS 为 `@rpath/<product>.framework/Versions/A/<product>`，iOS 为 `@rpath/<product>.framework/<product>`，并完成实际需要的路径调整与开发 ad-hoc signing。静态 framework 只参与链接。resource bundle 保留 SwiftPM 实际名称，作为独立配套输出。macOS 在 CLI 程序相邻位置或 `.app/Contents/Resources` 部署资源。iOS 应用由 Xcode 宿主将私有动态 framework 嵌入 `.app/Frameworks`，将 SwiftPM 资源 bundle 放入应用资源目录。此流程不接管任意 Xcode project、Universal 或 XCFramework 生产。
 
-**生产绑定与独立消费。** source 构建中，driver 将逻辑 requirement 直接绑定到本次 Swift 生产结果，不把生成目录加入全局 roots 后重新任选库。普通未绑定的 native requirements 继续按 2.8 的搜索规则解析。artifact-only `scoop link`／`scoop-link` 通过既有 `--library-path` 接收 `.slib` 的配套原生目录，不构建 Swift、不回源修复缺库。两个入口接受相同 `--swift-toolchain` 资源选择以定位实际需要的 compatibility library；正常工具信息查询不表示允许 Swift 源码编译。缺失 native 文件、目标不相容和库归属冲突按普通链接错误报告。
+**生产绑定与独立消费。** source 构建中，driver 将逻辑 requirement 直接绑定到本次 Swift 生产结果，不把生成目录加入全局 roots 后重新任选库。其他清单或 extern 声明的未绑定 native requirements 只使用调用方显式提供的库目录、sysroot 和目标平台的查找规则。生产文件所在目录可用于处理已选对象的 autolink 及动态依赖。artifact-only `scoop link`／`scoop-link` 通过既有 `--library-path` 接收 `.slib` 的配套原生目录，不构建 Swift、不回源修复缺库。两个入口接受相同 `--swift-toolchain` 资源选择以定位实际需要的 compatibility library；正常工具信息查询不表示允许 Swift 源码编译。缺失 native 文件、目标不相容和库归属冲突按普通链接错误报告。
 
 显式原生目录中的 `native-outputs.json` 提供实际库／配套文件定位及资源部署描述，原生文件自身继续提供 autolink／目标／符号／装载信息。该描述不替换显式库绑定或放宽冲突规则，没有该文件的普通 library root 沿原规则使用。它不保存构建配方、源码、lock、摘要或成功凭证；仅在实际链接／部署需要时作普通格式读取，内容及文件选择作为正常输入记录，命中不重读复核。
 
