@@ -1,7 +1,7 @@
 schema = 1
 name = "compiler-performance-unused-dependency"
-inputs = ["library", "consumer"]
-tools = ["scoop", "scoopc"]
+inputs = ["library", "consumer", "stage_dependencies.py"]
+tools = ["scoop", "scoopc", "python"]
 when = { os = ["darwin", "linux"] }
 tags = ["compiler-performance", "artifacts", "run", "compiler-correctness"]
 [[steps]]
@@ -18,6 +18,14 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
+
+[[steps]]
+name = "stage_dependencies"
+argv = ["${python}", "${fixture}/stage_dependencies.py", "${work}/artifacts"]
+stdin = "${library.raw_stderr}"
+exit = 0
+stdout = ""
+stderr = ""
 
 [[steps]]
 name = "consumer"
