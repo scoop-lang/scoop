@@ -196,7 +196,7 @@ def prepare(args, build, prefix):
     files.extend(
         sorted(path.relative_to(stage) for path in (stage / "include").rglob("*") if path.is_file())
     )
-    publish_files(stage, prefix, files, build / "published.json")
+    publish_files(prefix, [(stage / path, path) for path in files], build / "published.json")
     save_record(record, inputs, objects, tools)
     print(f"Prepared {args.target} LLVM libunwind: {prefix}", flush=True)
 
