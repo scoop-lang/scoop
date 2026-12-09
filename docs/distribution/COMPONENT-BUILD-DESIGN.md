@@ -1,5 +1,7 @@
 # 宿主工具、共享工具和目标库的构建与打包
 
+本文对应现行 schema 2 的构建流程。四库 target、宿主与 tooling 的新边界及 50 个 Cone 的发布批次见[发布组件设计](DESIGN.md#2026-12-发布组件与标准库迁移)和[迁移清单](REGISTRY-MIGRATION.md)。
+
 2026-12-02 · 构建与发行设计。脚本用法与 schema 2 分别见[维护脚本说明](../../scripts/README.md)与[发行索引](MANIFEST.md)。
 
 VSIX 每次发行构建一次，供所有宿主安装。每个 target 可以独立准备第三方依赖、编译基础库或编译 UI 库。例如，只改 `scoop.ui.component` 时，维护者可以直接使用已有的宿主工具、基础库和 Skia 构建 UI 并重打 GUI 包。
