@@ -1,26 +1,29 @@
-# Registry 首版发布与管理设计草案
+# Registry 发布与管理设计
 
-状态为设计稿，更新于 2026-12-09。PM 和发布工具使用格式 2，增加包版本的目标范围和按 triple 获取的随包静态库。相关进度与用法见[包格式合同](../specs/SCOOP-PACKAGE-SPEC.md#91-按目标分发随包静态库)、[M63 实施记录](PROGRESS.md)和[现行 registry 指南](https://scoop-lang.org/guides/registry.html)。
+更新于 2026-12-09。PM 和发布工具使用格式 2，增加包版本的目标范围和按 triple 获取的随包静态库。相关进度与用法见[包格式合同](../specs/SCOOP-PACKAGE-SPEC.md#91-按目标分发随包静态库)、[M63 实施记录](PROGRESS.md)和[R2 发布命令](../../tooling/registry/README.md)。
 
-## 1. 建议采用的首版形态
+## 1. 正式 registry 的地址和职责
 
-首版采用 **本地源码打包与索引维护工具、独立 Git 维护仓库、CI 部署静态文件**。公共 registry 通过 PR 接收版本，维护者审核后由 CI 发布；自托管者可以直接使用相同工具生成目录，再用自己的部署方式上传。
+正式 registry 由 Cloudflare R2 bucket 托管。消费者的 base URL 为 `https://registry.scoop-lang.org/`，PM 通过普通 HTTP GET 读取格式 2 的配置、包索引和选中版本的归档。bucket 中当前的包索引记录已经发布的版本。
 
-HTTP 站点继续只提供 GET。发布管理使用 Git 托管平台现有的账号、评审和部署功能；这些信息不进入包格式、求解、语言身份或构建过程。
-
-| 部分 | 首版职责 |
+| 部分 | 职责 |
 | --- | --- |
-| 库的源码仓库 | 维护源码、测试、Cone.toml 和各目标的原生静态库输入 |
-| `scoop pm package` | 展开清单、确定随包文件、生成归档；显式检查归档中的独立 Cone |
-| `scoop pm registry …` | 维护本地静态目录，生成索引，添加版本与撤回／恢复版本 |
-| registry 的 Git 仓库 | 保存版本变更、维护说明和部署配置，承载 PR 审核 |
-| CI | 检查本次变更，部署已确定的文件，报告实际部署结果 |
-| 静态站点 | 提供 config、每包索引、共享源码归档和按 triple 分开的静态库归档 |
-| 消费者 | 按消费目标求解和锁定版本，复用共享源码，按需取得该目标的静态库 |
+| 库的源码仓库 | 维护 Cone.toml、源码、测试和各目标的原生输入 |
+| `scoop pm package` | 展开发布清单，生成共享源码归档和各 triple 的静态库归档，按指定目标检查独立 Cone |
+| `scoop pm registry` | 从实际归档生成单包索引，检查候选目录，处理版本的撤回和恢复 |
+| 维护者或发布 CI | 从 R2 读取当前包索引，在临时目录调用 PM，将本次归档和索引依序写入同一 bucket |
+| 消费者 | 按目标求解和锁定版本，复用共享源码，按需下载该 triple 的静态库 |
 
-建议先提供一套小规模 Git＋静态站点的参考部署。源码归档也可以纳入该独立仓库，避免第一版就需要归档上传服务。对象存储是同一静态目录的另一种部署选择，不在 PM 内增加存储后端框架。
+项目可将以下配置写入根清单，让普通 registry 依赖选用正式站点。`scoop:*` 裸版本沿用 sysroot 规则。希望从该站点取得某个 `scoop:*` 包时，在该依赖上显式给出同一 `registry` URL。
 
-## 2. 已有基础与需要补齐的内容
+```toml
+[registry]
+default = "https://registry.scoop-lang.org/"
+```
+
+维护端使用 R2 的 S3 API endpoint、bucket 名和本机或 CI 的写入身份。消费者清单和锁文件只保存公开 base。[R2 接入说明](../../tooling/registry/README.md)
+
+## 2. 已实现的读取协议
 
 已实现的消费者包括：
 
@@ -77,7 +80,7 @@ scoop pm package -p org.example:json --check
 
 ### 3.3 文件与 native 输入
 
-沿用当前草案的默认文件集、include／exclude 和 `[[publish.files]]` 映射。归档根直接包含独立 Cone.toml；源码、测试和 native 条件分支完整保留，不按打包主机截取文件集。
+沿用包管理规范第 9 节的默认文件集、include／exclude 和 `[[publish.files]]` 映射。归档根直接包含独立 Cone.toml；源码、测试和 native 条件分支完整保留，不按打包主机截取文件集。
 
 第 9 节的打包规则覆盖以下清单输入。
 
@@ -168,17 +171,17 @@ aarch64-apple-ios-sim = "native/ios-sim/libscoop_skia.a"
 | `registry init --root <dir>` | 创建格式 2 的静态目录，已有相同配置可直接报告已初始化 |
 | `registry add --root <dir> <archive>` | 读取共享源码归档的展开清单，按其中的文件映射从相邻的 `<version>/` 导入各目标归档。一次发布该版本的完整记录 |
 | `registry yank/unyank --root <dir> <coordinate>` | 只更新指定完整版本的撤回状态；相同状态直接成功，缺少版本报错 |
-| `registry check --root <dir> --against <base-dir>` | 供 PR 检查候选目录相对于已接纳目录的变化；只读取本次新增归档来完成归档／manifest 检查 |
+| `registry check --root <dir> --against <base-dir>` | 检查候选目录相对于已接纳目录的变化；只读取本次新增归档来完成归档／manifest 检查 |
 
 统一通过 `scoop pm registry …` 或 `scoop-pm registry …` 调用。这里不增加远端上传命令或 PM 内登录功能。最小日常浏览可先直接使用网页和索引文件，独立 list／info 命令不作为首版交付前置条件。
 
 例如：
 
 ```sh
-scoop pm registry init --root ../scoop-registry/public
-scoop pm registry add --root ../scoop-registry/public \
+scoop pm registry init --root ../registry-staging
+scoop pm registry add --root ../registry-staging \
   target/package/org.example/json/1.4.3.tar.zst
-scoop pm registry yank --root ../scoop-registry/public org.example:json:1.4.3
+scoop pm registry yank --root ../registry-staging org.example:json:1.4.3
 ```
 
 管理命令通过 `--root` 选择静态目录。部署时只复制公开文件，省略本地写入协调使用的 `.scoop/`。
@@ -199,67 +202,28 @@ add 从源码归档导出坐标、生产依赖和支持范围，核对每个新�
 
 ### 4.1 更新、冲突与失败
 
-add 在普通文件锁内更新对应包索引，保留全部旧版本，避免并发添加不同版本时丢失记录。已存在的完整版本报“已存在”，不提供覆盖选项，撤回后也不能重用版本。部署重试使用已提交的文件，不重新执行 package／add。
+add 在普通文件锁内更新对应包索引，保留全部旧版本，避免并发添加不同版本时丢失记录。已存在的完整版本报“已存在”，不提供覆盖选项，撤回后也不能重用版本。远端发布重试复用同一次打包所得的归档，基于当前包索引重新应用变更。
 
 归档先写临时文件并完成正常读取，然后放到最终位置；索引通过同目录临时文件替换。失败不能让索引指向不完整归档。若归档已落盘而索引更新失败，可以留下未引用归档；重试仅针对该未发布候选确认相同字节后继续，不覆盖索引中已存在的版本。
 
-`registry check --build-target <triple>` 可在已展开的候选中构建支持该目标的新增版本，使用独立 Cone 和临时 lock。普通 check 比较两个目录的 config／包索引和文件变更：旧版本不得删除或改变固定字段，允许 yanked 变化；新增版本必须有匹配归档。CI 同时拒绝直接修改或删除旧归档路径。该检查复用已有格式和 published_manifest 规则，不建立第二套依赖语义检查，不重新下载或解包所有未变化的旧版本。
+`registry check --build-target <triple>` 可在已展开的候选中构建支持该目标的新增版本，使用独立 Cone 和临时 lock。普通 check 比较两个目录的 config／包索引和文件变更：旧版本不得删除或改变固定字段，允许 yanked 变化；新增版本必须有匹配归档。check 同时拒绝直接修改或删除旧归档路径。该检查复用已有格式和 published_manifest 规则，不建立第二套依赖语义检查，不重新下载或解包所有未变化的旧版本。
 
-## 5. 公共 registry 的发布工作流
+## 5. 向 R2 发布版本
 
-[参考仓库模板](../../tooling/registry-template/README.md)提供静态目录、浏览页面生成器和 PR 检查／部署工作流。复制后的目录如下。
+1. 作者测试源码，在目标工具链上运行 `scoop pm package --check --target <triple>`。上层 Cone 所依赖的新版本先从对应来源发布。
+2. 维护者取得作者检查过的共享归档和相邻的目标归档目录，运行发布工具的 `add`。工具读取桶中的 `config.json` 和该包的当前索引，调用 `scoop-pm registry add` 验证全部新归档并生成候选索引。包坐标取自归档中的独立 Cone。
+3. 先上传共享源码和所有目标归档，每个对象使用 `If-None-Match: *`。全部成功后，对已有包使用刚读取的 ETag 条件替换索引，首次发布该包时只在索引不存在时创建。此时消费者即可按锁定的 URL 取得归档。
+4. 撤回和恢复使用 `yank`、`unyank`，同样从 R2 当前索引应用变更。生成浏览页时运行 `site`。源码仓库可以用已有 CI 执行上述命令。
 
-```text
-scoop-registry/
-  README.md
-  MAINTAINERS.md
-  .github/CODEOWNERS
-  .github/workflows/
-  public/
-```
-
-提交包含共享源码归档、该版本的全部目标归档和消费者索引。CI 部署已提交的文件。
-
-```mermaid
-flowchart LR
-    Source["库源码与正常测试"] --> Package["生成源码归档和目标静态库归档"]
-    Package --> Add["registry add：本地静态目录变更"]
-    Add --> PR["PR 检查与维护者审核"]
-    PR --> Main["合入 registry 主分支"]
-    Main --> Deploy["CI 部署同一批静态文件"]
-    Deploy --> HTTP["HTTP GET 站点"]
-    HTTP --> Client["PM 按目标解析、锁定和获取"]
-    Yank["registry yank / unyank"] --> PR
-```
-
-具体流程：
-
-1. 作者在源码仓库完成正常测试，检查最终归档；发布前先完成它依赖的新版本。
-2. 作者在 registry checkout 中运行 add，提交归档和索引的实际差异，创建 PR。首次加入包时附上源码仓库、维护联系人和使用说明。
-3. CI 检查本次新增归档及 metadata，比较既有版本是否被修改；在约定 target 对本次归档中的独立 Cone 做普通构建。作者本机检查和 registry 接收检查是两个实际输入边界；CI 内不再逐层重复同一事实。
-4. registry 维护者审阅新增版本、清单转换、随包文件与必要测试结果。PR 的检查任务与部署任务分开，检查任务不需要部署凭据。
-5. 合并前，以最新主分支检查冲突和变更。两条 PR 同时给一个包增加版本时，需要合并索引中的新增记录，不能让后合并者覆盖先前版本。
-6. 部署任务串行运行，基于轮到它时的最新主分支生成完整静态目录，并部署已提交的归档。合并成功不等于发布成功；实际部署成功才表示消费者可以取得该版本。
-
-新包接纳、后续版本、维护者变更和命名争议都通过普通 PR 处理。首版由少量 registry 维护者负责最终合并；包作者与联系信息记录在 MAINTAINERS.md，供人工协作，不参与 PM 判断一个包是否合法。
-
-CODEOWNERS 用于请求 registry 维护团队审阅，不能假设所有外部包作者都可直接作为有效 code owner：GitHub 要求 code owner 对该仓库具有写权限。无需为自动分配评审而给每位作者整个 registry 的写权限，外部作者仍通过 fork／PR 参与。见 [GitHub CODEOWNERS 文档](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners)。
-
-group 是现有坐标的一部分，不因看起来像反向域名就增加域名验证。变更维护联系人不会改变 group:name:version、来源 URL 或源码内容。
+本地静态目录的检查命令见 §4。正式站点的命令、环境变量和对象键示例见 [R2 发布指南](../../tooling/registry/README.md)。
 
 ## 6. 部署与版本管理规则
 
-### 6.1 稳定地址与发布顺序
+### 6.1 对象地址与缓存
 
-正式开放前确定自己控制的 registry base 和归档地址。推荐在同一稳定域名下使用相对 archive 路径，底层托管方式变化时继续保持原 URL 和原字节。
+`config.json`、`packages/<group>/<name>.json` 和 `archives/…` 直接作为桶根下的对象键。格式 2 的源码和原生归档都以公开 base 为解析起点，例如模拟器归档位于 `https://registry.scoop-lang.org/archives/org.example/draw/1.4.0/aarch64-apple-ios-sim.tar.zst`。包名和版本仅作布局示例。
 
-支持完整站点部署的托管方式，可部署包含所有旧记录、旧归档和新版本的完整目录。直接向对象存储／Web 目录更新时，先完成新增归档，再替换相应索引；不能用先上传索引再慢慢补文件的同步顺序。
-
-两个版本之间不需要全 registry 事务。多个互不依赖的版本可以共同提交；相互依赖的新版本按第 3 节逐步发布，不增加预发布 registry 映射或跨 registry 事务。
-
-config 和包索引采用适合更新的 HTTP 缓存策略；不可变归档可长期缓存。文件缺失返回正常 404，不使用 SPA fallback 返回 HTML。托管设置不改变客户端格式，也不要求客户端增加 HEAD 或条件请求。
-
-GitHub Pages 可作为小规模参考部署；其目前的已发布站点上限为 1 GB，不能据此承诺容纳不断增长的大型 native 归档。规模超过所选托管能力时，可迁移稳定域名背后的存储；若既有归档使用另一域名，则必须继续服务原 URL，后续新版本才选用新 URL。参见 [Pages 限制](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)与[自定义部署工作流](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)。
+配置、索引和浏览页使用 `Cache-Control: no-cache`，不可变归档使用可长期缓存的响应。公开域名按请求的对象键返回数据，缺件返回 404。R2 的条件请求只用于维护者写入。客户端的摘要取自实际 tar.zst 字节，ETag 用于更新时比较桶中索引的版本。[Cloudflare R2 条件写入](https://developers.cloudflare.com/r2/api/s3/api/#object-level-operations)
 
 ### 6.2 生命周期
 
@@ -276,25 +240,19 @@ GitHub Pages 可作为小规模参考部署；其目前的已发布站点上限�
 
 不把物理删除版本作为常规管理命令。撤回状态只有在客户端进行相关新解析并取得更新索引时才影响选择，不主动使已有缓存或 lock 失效，也不承诺离线客户端立即得知撤回。
 
-### 6.3 失败与回退
+### 6.3 失败与重试
 
-PR 检查失败只影响候选变更。部署失败时报告实际失败步骤，重试同一份已确定文件；旧站点继续服务。逐对象上传产生未引用归档可以接受，索引不能提前暴露它。
+归档上传中断时，该包的公开索引仍指向之前的版本。重跑 `add` 时使用同一批归档：若对象已存在，发布工具读取该对象比对 SHA-256；相同则继续，不同则报告对象键并停止。索引的条件写入冲突表示另一位维护者已经更新了这个包。重跑操作会读取最新索引，保留其他版本以及撤回状态。
 
-成功发布新版本后，不能通过部署旧 Git 快照来“回滚包”，因为这会移除新 lock 所需的记录或归档，也可能撤销后来的 yank。错误版本使用 yank／新版本修复；回退网页或部署脚本时，继续携带当前完整包目录。
+已发布版本有问题时，维护者撤回该版本并发布修复版。撤回后原索引记录和归档继续为已有 lock 服务。浏览页可以单独重新生成。
 
-串行部署在取得执行机会后选取最新主分支，防止一个旧提交的慢任务最后覆盖新目录。这使用 CI 现有的部署并发控制，不设计独立发布序号、收据或事务服务。
+## 7. 浏览页面
 
-## 7. 浏览页面与客户端协议分开
-
-首版提供静态首页、包／版本列表、撤回标记、依赖声明示例和发布指南即可。列表从当前索引生成，网页生成失败不修改已存在的包内容。网页生成由参考仓库的小型构建脚本负责，不增加 PM 内的通用站点引擎。
-
-后续需要 README、许可证、源码链接或更丰富的搜索时，可以从新归档中的既有 Cone 元数据生成独立页面数据。网页介绍可以独立更新。
-
-跨 target 的 API 文档构建、安装 executable、下载统计、评分、浏览器管理后台不作为此次发布工具交付的前置条件。现有 `scoop doc` 可以由作者正常使用，但不因此增加 registry 的文档编译服务。
+维护者运行 `site` 时，工具列举桶中 `packages/` 下的 JSON 索引，生成 `index.html`。页面列出每个包的版本、支持的目标、撤回状态和依赖声明，只需读取索引。PM 直接访问 §2 的对象。浏览页更新失败可独立重试。[生成命令](../../tooling/registry/README.md)
 
 ## 8. 实施顺序与验收
 
-R1 已在 macOS arm64 通过本地应用链接与静态库更新验证。R1 至 R4 交付从作者清单到消费者最终链接的功能，R5 负责参考部署和正式启用。
+R1 至 R4 从本地文件绑定推进到正式 PM 链接。R5 交付 R2 发布工具，生产启用以公开站点的实际读取结果为准。各平台的验收记录见 [实施记录](PROGRESS.md)。
 
 | 阶段 | 交付内容 | 代表性验收 |
 | --- | --- | --- |
@@ -302,7 +260,7 @@ R1 已在 macOS arm64 通过本地应用链接与静态库更新验证。R1 至 
 | R2 打包与静态目录（已实现） | 实现 `package --list/--check`、发布清单转换、按目标拆包及格式 2 的 `registry init/add/check/yank/unyank`。 | 检查实际 tar 成员和索引，源码包包含各平台源码和头文件，两份目标包各含自己的 `.a`。缺少其中一份时 add 失败，原索引仍可用。纯源码库只生成一份归档。 |
 | R3 求解与锁定（已实现） | PM 读取格式 2 索引，按请求的 triple 筛选版本，写入格式 2 的目标 resolution 及可选 `source.native`。 | 以 §3.4 的真机／模拟器例子验证版本回溯、精确要求无解、锁定版本复用和显式更新。HTTP 请求记录显示求解只读索引，`resolve` 只补选中的源码。 |
 | R4 按需获取与链接（已实现） | 接通 fetch、prepare、独立目标缓存、driver 传递绑定和原生配套文件交付。 | 实际发布后由新应用 build/run，终端输出来自随包静态库。记录 GET，确认只下载所选版本的源码和当前 triple 的原生归档。第二项目复用缓存，另一 triple 复用同版源码。验证 locked 补取、离线缺件、frozen 命中、摘要错误和并发首次获取。 |
-| R5 参考部署与启用（已提供模板） | 选择稳定地址和维护仓库，接入 PR 检查、串行静态部署和发布说明。 | 发布一个纯源码库和一个含目标静态库的库。新环境可使用旧 lock，撤回和部署重试均保留旧锁需要的归档。 |
+| R5 R2 发布与正式启用 | 维护工具对 R2 增量发布归档、条件更新索引和撤回状态，正式 base 为 `https://registry.scoop-lang.org/`。 | S3 兼容环境验证纯源码包、双目标静态库、失败重试及并发撤回。上线以正式域名能读取格式 2 配置、首批实际版本的索引及锁定归档为准。 |
 
 清单语法落在 `compiler/manifest`，求解、lock、归档和发布命令落在 `compiler/pm`。`compiler/protocol` 与 `compiler/scoop` 随 prepare 变更一起更新，驱动沿现有原生库绑定、更新判断和链接流程消费所选文件。各阶段复用现有归档 reader、下载摘要检查、普通文件锁和原子发布。`package --check` 调用配套 driver 做所选目标的 release 构建。
 
@@ -319,6 +277,6 @@ R1 已在 macOS arm64 通过本地应用链接与静态库更新验证。R1 至 
 
 ## 9. 实施时同步的文档
 
-[包管理规范 §9.1](../specs/SCOOP-PACKAGE-SPEC.md#91-按目标分发随包静态库)记录包格式合同。R1 落地时同步语言规范 12.2 的清单语法和编译器规范 2.8 的绑定入口。R2 至 R4 随交付更新包管理规范的读取格式、CLI、lock、prepare 与缓存章节，以及编程指南中的可运行命令。
+[包管理规范 §9.1](../specs/SCOOP-PACKAGE-SPEC.md#91-按目标分发随包静态库)记录现行合同。语言规范 §12.2 定义清单语法，编译器规范 §2.8 定义文件绑定。包管理规范覆盖索引、CLI、lock、prepare 与缓存，编程指南提供可运行命令。
 
-R1 至 R4 可使用本地静态站点完成验收，R5 确定长期域名、托管位置和维护团队。按实际验收结果更新实施记录和路线图。registry 携带指定 triple 的预编译 `.slib` 留待后续单独设计。
+registry 携带指定 triple 的预编译 `.slib` 留待后续单独设计。本轮的 registry 版本始终交付共享源码。

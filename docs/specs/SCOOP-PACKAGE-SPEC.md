@@ -1,12 +1,12 @@
 # Scoop 包管理规范
 
-状态：M63 本轮本地功能与静态 registry 消费已完成；源码打包/发布移至下一阶段。完成范围见[实施记录](../package-manager/PROGRESS.md)。Swift 原生库第一阶段的实现及目标验收见 [Swift 实施记录](../swift-libraries/PROGRESS.md)。
+M63 的本地包管理和静态 registry 消费已完成。2026-12-09 的格式 2 扩展支持源码打包、按 triple 分发静态库和增量发布。完成范围见[实施记录](../package-manager/PROGRESS.md)。Swift 原生库第一阶段的实现及目标验收见 [Swift 实施记录](../swift-libraries/PROGRESS.md)。
 
 本规范规定独立 `scoop-pm` 的 workspace、依赖来源、版本解析、`Cone.lock`、源码 registry 及其与构建 driver 的接口。实现步骤与设计取舍见[包管理设计](../package-manager/DESIGN.md)，调度、编译和链接继续遵守[编译器与产物规范 2.7～2.8](SCOOP-IMPL-SPEC.md#27-scoop-与-single-cone-scoopc)。
 
 Scoop 尚未发布。本次直接重定义 `Cone.toml` 的初始 schema，与仓库内清单、工具和测试一起实施，不提供旧清单兼容层。以下给出本轮消费合同及明确标注的下一阶段发布设计。
 
-本轮交付 workspace、path/Git/sysroot/artifact 依赖、版本与 lock、本地清单编辑、构建与 LSP 接入、配套工具发行，以及第 8 节静态 registry 的索引读取和归档下载消费。第 9 节源码打包/发布工具留至下一阶段；本轮以预先生成的静态文件验收消费闭环。
+本轮交付 workspace、path/Git/sysroot/artifact 依赖、版本与 lock、本地清单编辑、构建与 LSP 接入、配套工具发行，以及第 8 节静态 registry 的索引读取和归档下载消费。第 9 节定义源码打包、按目标分发静态库及索引更新的合同。
 
 第 8 节定义格式 2 的 registry 索引。Cone 的目标范围、静态库分发与获取合同见[第 9.1 节](#91-按目标分发随包静态库)。
 
@@ -403,7 +403,7 @@ check、doc、fmt、AST 观察和 LSP 只需展开后的语言输入，不启动
 
 ### 8.1 静态读取协议
 
-registry base 是第 4 节的规范化 HTTP(S) 目录 URL，例如 `https://packages.example.org/scoop/`。base 下提供 `config.json`（完整内容为 `{"format":2}`），以及 `packages/<group>/<name>.json`；group/name 使用 canonical 文本，点不拆目录。索引为 UTF-8 JSON 对象，必需字段如下，格式 2 不接受未知字段。客户端只请求实际需要的包记录，不需要全局包列表或目录浏览，也不克隆完整索引。
+registry base 是第 4 节的规范化 HTTP(S) 目录 URL，正式 registry 使用 `https://registry.scoop-lang.org/`。项目按第 4 节选择来源，lock 记录公开 base。base 下提供 `config.json`（完整内容为 `{"format":2}`），以及 `packages/<group>/<name>.json`；group/name 使用 canonical 文本，点不拆目录。索引为 UTF-8 JSON 对象，必需字段如下，格式 2 不接受未知字段。客户端只请求实际需要的包记录，不需要全局包列表或目录浏览，也不克隆完整索引。
 
 ```text
 config.json
@@ -487,7 +487,9 @@ Swift 原生库第一阶段实现后，源码包同样包含 `native.swift.packa
 
 `package --list` 输出最终文件清单和改写后的 manifest；默认 package 进行清单、依赖可发布性和归档检查，不隐式运行编译。`package --check` 先为已生成归档解包后的独立Cone解析消费者可用的来源，生成本次检查用的临时lock，再显式调用普通driver做一次`--locked`构建；不把发布者的path/override带入该检查。生产源码及工具保持原位，不通过隐藏原输入制造验收。该构建不会证明所有其他 target 都已验证，结果须标明实际 target。
 
-`scoop-pm registry add --root <directory> <archive>` 读取源码归档的展开清单，按第 9.1 节收齐该版本声明的目标归档，生成版本 metadata。已存在的完整版本报错。添加新版本时先落盘其全部归档，再原子更新对应包索引。`registry yank/unyank` 只变更状态。并发写由普通文件锁协调，静态目录交给已有站点部署方式托管。
+`scoop-pm registry add --root <directory> <archive>` 读取源码归档的展开清单，按第 9.1 节收齐该版本声明的目标归档，生成版本 metadata。已存在的完整版本报错。添加新版本时先落盘其全部归档，再原子更新对应包索引。`registry yank/unyank` 只变更状态。本地并发写由普通文件锁协调。
+
+正式 registry 以 Cloudflare R2 bucket 为发布存储。维护工具从桶中读取当前单包索引，复用上述命令生成候选。先以仅创建方式写入全部新增归档，再按读取时的 ETag 条件替换该包索引。首次创建索引要求对象尚不存在。并发冲突后重新读取索引再应用操作。撤回和恢复只条件更新索引。读取协议只使用公开 base，bucket 名、S3 API endpoint 和维护者的写入配置属于部署环境。
 
 ### 9.1 按目标分发随包静态库
 

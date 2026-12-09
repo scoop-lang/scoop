@@ -9,7 +9,7 @@ Scoop 尚未发布首个版本。语言、库和工具随主线一起演进。�
 | 语言与编译 | 类型检查、值类型、模式匹配、泛型单态化、协程、异常、C FFI。编译器支持多 Cone 工程和跨产物链接。[语言规范](specs/SCOOP-SPEC.md) · [编译器与产物规范](specs/SCOOP-IMPL-SPEC.md) |
 | 运行时 | 分代 Immix、精确栈根、线程协作、异常与原生栈，以及 runtime image 注册。[运行时规范](specs/SCOOP-RUNTIME-SPEC.md) · [实现入口](../runtime/README.md) |
 | 系统库 | core 与 std 提供类型、容器和编码协议。平台、异步 I/O、网络及图形系统以独立 Cone 交付。各库规范列出公开合同与平台条件。[系统库源码](../sysroot/src/) · [领域规范](specs/) |
-| 开发工具 | 构建、包管理、测试、格式化、文档生成、LSP、编辑器和原生调试工具可从安装包使用。[包管理规范](specs/SCOOP-PACKAGE-SPEC.md) · [编辑器工具](../tooling/README.md) · [调试交付范围](debugging/IMPLEMENTATION.md) |
+| 开发工具 | 构建、测试、格式化、文档生成、LSP 和原生调试工具可从安装包使用。registry 格式 2 已支持按 Cone 版本限制 triple，按目标发布、锁定和获取随包静态库。[registry 分阶段计划](package-manager/REGISTRY-V1.md#8-实施顺序与验收) · [包管理规范](specs/SCOOP-PACKAGE-SPEC.md) · [编辑器工具](../tooling/README.md) · [调试交付范围](debugging/IMPLEMENTATION.md) |
 | 目标与发行 | 编译器登记了 macOS、iOS、Linux、Windows 和鸿蒙 ARM64 目标。Linux 支持 x86_64 和 ARM64。ARM64 的 GNU 宿主可构建 GNU 与 musl 程序，GNU 目标另有桌面库。鸿蒙交付范围与实际宿主验证见[执行方案](harmonyos/EXECUTION-PLAN.md)。[Linux ARM64 验收](linux-arm64/VALIDATION.md) · [目标合同](specs/SCOOP-IMPL-SPEC.md) · [发行配置](../scripts/release.toml) · [构建与验证](../scripts/README.md) |
 
 - 图集支持从精灵表裁图、兼容目标打包和有序精灵批绘。自绘帧与 GIF 共用帧序列，每个视图独立计时。同一 UI 宿主可跨窗口共用控件端态、静态图标和透明度棋盘。[图集设计与实测](graphics/atlas/DESIGN.md)

@@ -1,6 +1,19 @@
 # M63 包管理实施记录
 
-状态：本轮本地功能与静态 registry 消费已完成（2026-10-28）。合同见[包管理规范](../specs/SCOOP-PACKAGE-SPEC.md)，实施划分见[设计](DESIGN.md#5-实施步骤与完成条件)。workspace、版本/lock、来源获取、driver/LSP、本地工具和 PM 配套发行均已接通；源码打包/发布流程留至下一阶段。按用户最后确认，本轮只做 PM 与 driver 依赖链路的定向验收，不继续完整 fixture。
+M63 于 2026-10-28 完成 workspace、版本求解、来源获取、driver/LSP 接入和静态 registry 消费。以下记录后续的发布与按目标消费扩展。[包管理规范](../specs/SCOOP-PACKAGE-SPEC.md) · [M63 设计](DESIGN.md#5-实施步骤与完成条件)
+
+## 2026-12-09 按目标分发随包静态库
+
+`[cone].supported-targets` 限定版本目标，`native.libraries.files` 绑定每个 triple 的静态库。`pm package` 生成共享源码和目标归档，`registry add` 从归档生成版本记录。PM 使用格式 2 的索引和 lock，按目标回溯、锁定原生归档，在 fetch 或需要链接的 prepare 中取得文件。[声明与分发](REGISTRY-V1.md#34-按-triple-发布静态库) · [求解与获取](DESIGN.md#21-按目标求解和获取静态库)
+
+| 验收环境 | 已验证范围 |
+| --- | --- |
+| macOS arm64 | manifest、PM、prepare 协议及链接器定向测试通过。本地链接、静态 HTTP 发布与消费、Swift 静态库依赖三个 CLI fixture 通过。更换随包静态库后，应用再次链接并输出新值。 |
+| Linux x86_64 GNU、Windows x64 MSVC | 两个平台各通过 30 项 PM 定向测试、本地随包静态库链接和静态 HTTP 发布消费两个 CLI fixture。验收包含真实应用链接、运行、撤回前的 lock 复用及 frozen 构建。 |
+| R2 发布工具，本地 S3 兼容环境 | 真实 PM 发布纯源码和双目标版本。验证索引最后写入、部分上传后重试、同键不同内容拒绝覆盖、并发撤回保留、恢复和浏览页生成。 |
+| 生产公开地址 | 2026-12-09 读取 `https://registry.scoop-lang.org/config.json` 返回 HTTP 404。生产启用待该地址提供格式 2 配置和首批实际发布的包。 |
+
+正式存储为 R2 bucket。发布命令使用维护环境的桶名、S3 endpoint 和已有写入身份，消费者只使用公开 base。[R2 发布指南](../../tooling/registry/README.md)
 
 ## 职责边界修订
 

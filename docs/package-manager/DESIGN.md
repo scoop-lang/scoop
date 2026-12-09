@@ -1,14 +1,8 @@
 # Scoop 包管理设计与实施步骤
 
-状态：本轮消费与工具接入已完成；对应 [M63 历史路线图](https://github.com/scoop-lang/scoop/blob/aa937c52e02120837e78c9a0c8b9572fd318e3a1/docs/ROADMAP.md#m63-独立包管理器与-workspace已完成)。更新日期：2026-10-28。规范合同见 [Scoop 包管理规范](../specs/SCOOP-PACKAGE-SPEC.md)，已完成范围与验证见[实施记录](PROGRESS.md)。
+M63 完成了 workspace、版本求解和构建工具接入。2026-12-09 的扩展支持按消费 triple 发布、锁定和取得静态库。独立的 `scoop-pm` 处理依赖来源、求解、`Cone.lock`、源码打包和本地索引维护。`scoop` 按 PM 交付的精确图调度构建和链接，`scoopc` 编译单个 Cone。[包管理规范](../specs/SCOOP-PACKAGE-SPEC.md) · [实施记录](PROGRESS.md)
 
-当前静态目录的组织、手工打包与部署步骤见[如何组织和发布 registry](https://scoop-lang.org/guides/registry.html)。
-
-2026-12-09 增补的 §2.1 描述下一阶段的消费设计，包括 Cone 支持的 triple、随包静态库和按目标下载。清单合同及分阶段实施顺序见[包管理规范 §9.1](../specs/SCOOP-PACKAGE-SPEC.md#91-按目标分发随包静态库)和 [registry 实施计划](REGISTRY-V1.md#8-实施顺序与验收)。
-
-采用独立 `scoop-pm` 可执行程序：它处理 workspace、版本求解、GitHub/Git、registry 消费和 `Cone.lock`，源码打包在下一阶段加入；`scoop` 取得 lock 的精确图与本地输入后继续使用现有构建调度、缓存和链接。`scoopc` 仍只编译一个 Cone。这将新增复杂度集中在 PM，便于在不启动 LLVM 的测试中验证解析和下载行为。
-
-本轮完成本地功能、工具接入与 registry 消费：workspace、path/Git/sysroot/artifact、lock、清单编辑、LSP、帮助/模板与发行，以及静态 HTTP 索引读取和选中源码包下载。源码打包/发布工具移至下一阶段，消费验收直接使用预先生成的静态目录。
+正式 registry 使用 `https://registry.scoop-lang.org/`，从 R2 公开提供格式 2 的静态文件。项目按既有来源规则选择 registry，PM 将规范化的公开 URL 写入锁文件。维护工具单独向 R2 写入归档和包索引。[registry 设计和分阶段计划](REGISTRY-V1.md#8-实施顺序与验收) · [R2 发布指南](../../tooling/registry/README.md)
 
 ## 1. 为什么这样拆分
 
@@ -81,7 +75,7 @@ test-dependencies = []
 
 [resolutions.nodes.source]
 kind = "registry"
-registry = "https://packages.example.org/"
+registry = "https://registry.scoop-lang.org/"
 archive = "archives/org.example/draw/1.4.0.tar.zst"
 sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
 native = { archive = "archives/org.example/draw/1.4.0/aarch64-apple-ios-sim.tar.zst", sha256 = "2222222222222222222222222222222222222222222222222222222222222222" }
@@ -117,7 +111,7 @@ PM 将选中的逻辑库名和具体文件位置随源码节点交给 `scoop`。
 
 [Cargo Git 依赖](https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html)中 version 用于检查选中 Git 源的包版本；这适合首版 Scoop 的多 Cone 仓库。以后若确实需要 Git SemVer tag 发布，可单独设计标签命名及每个 subdir 的版本发现，不能让首版隐式猜测。
 
-[Cargo 源码打包](https://doc.rust-lang.org/cargo/commands/cargo-package.html)和[registry 配置](https://doc.rust-lang.org/cargo/reference/registries.html)也提示要分清源码归档、消费索引与上传 API。M63 的静态 registry 可由普通 Web 托管；本轮先实现消费者，下一阶段由独立发布流程产生同一协议的静态文件，不需要同时建设公共网站。
+[Cargo 源码打包](https://doc.rust-lang.org/cargo/commands/cargo-package.html)和[registry 配置](https://doc.rust-lang.org/cargo/reference/registries.html)也提示要分清源码归档、消费索引与上传 API。M63 的静态 registry 可由普通 Web 托管；M63 先交付客户端，后续的打包和 R2 发布工具生成同一读取协议需要的文件。
 
 [Cargo home](https://doc.rust-lang.org/cargo/guide/cargo-home.html)将 registry 索引、下载归档、解包源码与 Git objects/checkouts 分开保存。Scoop 借鉴这种跨项目复用方式，在 `~/.scoop/packages/` 下由 PM 统一管理；lock 只记录可移植的来源与选择，源码位置由本机投影提供。编译结果仍由已有构建缓存按实际编译输入决定是否复用。
 
@@ -175,11 +169,11 @@ PM 的 library 入口供自身命令与单元测试使用；构建 driver 通过
 
 ### 第五步：静态 registry 消费
 
-本轮固定格式 1 的 config、每包 JSON 索引、源码归档与 URL 解析合同，完成 metadata 候选、选中归档获取、一次下载校验、撤回状态读取和共享源码缓存。服务器只需普通 GET 文件读取；不要求数据库、查询 API 或服务端版本求解。协议借鉴 [Cargo index](https://doc.rust-lang.org/cargo/reference/registry-index.html) 将候选依赖与归档位置/校验和分开的方式，采用每包一个 JSON 文档，具体合同见包管理规范第 8 节。
+M63 首先确定了 config、每包 JSON 索引、源码归档与 URL 解析合同，完成候选读取、选中归档获取、首次下载校验、撤回状态和共享源码缓存。格式 2 在此基础上增加了版本目标范围与每个 triple 的归档记录。服务器只需普通 GET 文件读取；不要求数据库、查询 API 或服务端版本求解。协议借鉴 [Cargo index](https://doc.rust-lang.org/cargo/reference/registry-index.html) 将候选依赖与归档位置/校验和分开的方式，采用每包一个 JSON 文档，具体合同见包管理规范第 8 节。
 
 验收：普通静态 HTTP 服务提供有传递依赖的包，真实消费、锁定、离线构建和更新；索引求解不下载全部候选源码。两个项目先后及并发消费同版本共用一次成功下载/解包，不同 registry 同名版本保持分离；撤回不破坏旧 lock；坏归档/metadata 不发布结果，同版本不能覆盖。源码和工具保持存在。
 
-下一阶段实现 package/list/check、发布清单转换与本地 registry 维护，并按 §2.1 演进目标筛选、锁定与获取协议。实施顺序与每阶段的验收条件见 [registry 实施计划](REGISTRY-V1.md#8-实施顺序与验收)。
+2026-12-09 已实现 package/list/check、发布清单转换、本地 registry 维护，以及 §2.1 的目标筛选、锁定和获取。实施顺序与每阶段的验收条件见 [registry 实施计划](REGISTRY-V1.md#8-实施顺序与验收)。
 
 ### 第六步：工具统一、发行与正式验收
 
@@ -205,6 +199,6 @@ PM 的 library 入口供自身命令与单元测试使用；构建 driver 通过
 
 ## 7. 本期明确不做的扩展
 
-源码打包/静态发布工具移至下一阶段；本轮验收包含静态 registry 的索引读取、下载和构建消费。多版本同程序、任意 feature/variant、build scripts、Gradle 式任务图、远端构建执行、二进制 registry、公共账号/上传网站、来源签名和包授权体系均不属于 M63。Git SemVer tag 自动枚举、registry 搜索服务和依赖平台条件也不作为交付前置项。
+M63 的初次验收覆盖静态 registry 的索引读取、下载和构建消费。后续扩展覆盖打包、静态发布和按目标消费。多版本同程序、任意 feature/variant、build scripts、Gradle 式任务图、远端构建执行、二进制 registry、公共账号/上传网站、来源签名和包授权体系均不属于 M63。Git SemVer tag 自动枚举、registry 搜索服务和依赖平台条件也不作为交付前置项。
 
 未来扩展应由实际使用场景驱动，并单独修改规范。当前完成条件是 workspace + path/Git/registry/sysroot/artifact + lock 经独立 PM 到编译/链接、LSP 和配套发行的可用闭环。
