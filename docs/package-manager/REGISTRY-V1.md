@@ -1,6 +1,6 @@
 # Registry 首版发布与管理设计草案
 
-状态为设计稿，更新于 2026-12-09。PM 和发布工具使用格式 2，增加包版本的目标范围和按 triple 获取的随包静态库。相关进度与用法见[待实现合同](../specs/SCOOP-PACKAGE-SPEC.md#91-按目标分发随包静态库)、[M63 实施记录](PROGRESS.md)和[现行 registry 指南](https://scoop-lang.org/guides/registry.html)。
+状态为设计稿，更新于 2026-12-09。PM 和发布工具使用格式 2，增加包版本的目标范围和按 triple 获取的随包静态库。相关进度与用法见[包格式合同](../specs/SCOOP-PACKAGE-SPEC.md#91-按目标分发随包静态库)、[M63 实施记录](PROGRESS.md)和[现行 registry 指南](https://scoop-lang.org/guides/registry.html)。
 
 ## 1. 建议采用的首版形态
 
@@ -31,7 +31,7 @@ HTTP 站点继续只提供 GET。发布管理使用 Git 托管平台现有的账
 
 对应实现主要位于 `compiler/pm/src/sources/registry/`。`RegistryIndex`／`RegistryVersion` 已有完整数据结构，`published_manifest` 已能检查独立发布清单并导出生产依赖。`compiler/manifest/src/package.rs` 已定义 `PublishConfig`，解析器已经接受 include、exclude 和文件映射。
 
-格式 2 的索引、版本级目标筛选、锁定、静态目录管理以及本地 Cone 的静态库绑定已实现。后续工作包括作者侧 package 命令和 registry 静态库的按需获取。目标版本求解、锁定和获取的职责见 [PM 设计](DESIGN.md#21-按目标求解和获取静态库)。
+格式 2 的索引、版本级目标筛选、锁定、静态目录管理以及按需获取与链接已实现。作者侧 package 命令见 §3。目标版本求解、锁定和获取的职责见 [PM 设计](DESIGN.md#21-按目标求解和获取静态库)。
 
 另外有两个现有约束必须反映在设计中：
 
@@ -93,7 +93,7 @@ scoop pm package -p org.example:json --check
 
 ### 3.4 按 triple 发布静态库
 
-例如 `org.example:draw:1.4.0` 使用两份 Skia 静态库。以下是拟支持的完整 Cone 清单。作者使用 Scoop 目标目录中的 canonical triple，真机和模拟器分别声明。
+例如 `org.example:draw:1.4.0` 使用两份 Skia 静态库。以下是完整的 Cone 清单。作者使用 Scoop 目标目录中的 canonical triple，真机和模拟器分别声明。
 
 ```toml
 schema = 1
@@ -293,7 +293,7 @@ R1 已在 macOS arm64 通过本地应用链接与静态库更新验证。R1 至 
 | R1 清单与本地链接（已实现） | manifest 解析 `supported-targets` 和静态库 `files`。PM 在 path／Git 源码上检查支持范围，通过 prepare 向 driver 交付选中的文件绑定。 | 本地应用经传递依赖调用真实 `.a` 中的函数。验证不支持的目标、缺少文件、同名冲突，以及只改 `.a` 后重新链接。 |
 | R2 打包与静态目录 | 实现 `package --list/--check`、发布清单转换、按目标拆包及格式 2 的 `registry init/add/check/yank/unyank`。 | 检查实际 tar 成员和索引，源码包包含各平台源码和头文件，两份目标包各含自己的 `.a`。缺少其中一份时 add 失败，原索引仍可用。纯源码库只生成一份归档。 |
 | R3 求解与锁定（已实现） | PM 读取格式 2 索引，按请求的 triple 筛选版本，写入格式 2 的目标 resolution 及可选 `source.native`。 | 以 §3.4 的真机／模拟器例子验证版本回溯、精确要求无解、锁定版本复用和显式更新。HTTP 请求记录显示求解只读索引，`resolve` 只补选中的源码。 |
-| R4 按需获取与链接 | 接通 fetch、prepare、独立目标缓存、driver 传递绑定和原生配套文件交付。 | 实际发布后由新应用 build/run，终端输出来自随包静态库。记录 GET，确认只下载所选版本的源码和当前 triple 的原生归档。第二项目复用缓存，另一 triple 复用同版源码。验证 locked 补取、离线缺件、frozen 命中、摘要错误和并发首次获取。 |
+| R4 按需获取与链接（已实现） | 接通 fetch、prepare、独立目标缓存、driver 传递绑定和原生配套文件交付。 | 实际发布后由新应用 build/run，终端输出来自随包静态库。记录 GET，确认只下载所选版本的源码和当前 triple 的原生归档。第二项目复用缓存，另一 triple 复用同版源码。验证 locked 补取、离线缺件、frozen 命中、摘要错误和并发首次获取。 |
 | R5 参考部署与启用 | 选择稳定地址和维护仓库，接入 PR 检查、串行静态部署和发布说明。 | 发布一个纯源码库和一个含目标静态库的库。新环境可使用旧 lock，撤回和部署重试均保留旧锁需要的归档。 |
 
 清单语法落在 `compiler/manifest`，求解、lock、归档和发布命令落在 `compiler/pm`。`compiler/protocol` 与 `compiler/scoop` 随 prepare 变更一起更新，驱动沿现有原生库绑定、更新判断和链接流程消费所选文件。各阶段复用现有归档 reader、下载摘要检查、普通文件锁和原子发布。`package --check` 调用配套 driver 做所选目标的 release 构建。
@@ -311,6 +311,6 @@ R1 已在 macOS arm64 通过本地应用链接与静态库更新验证。R1 至 
 
 ## 9. 实施时同步的文档
 
-[包管理规范 §9.1](../specs/SCOOP-PACKAGE-SPEC.md#91-按目标分发随包静态库)记录待实现合同。R1 落地时同步语言规范 12.2 的清单语法和编译器规范 2.8 的绑定入口。R2 至 R4 随交付更新包管理规范的读取格式、CLI、lock、prepare 与缓存章节，以及编程指南中的可运行命令。
+[包管理规范 §9.1](../specs/SCOOP-PACKAGE-SPEC.md#91-按目标分发随包静态库)记录包格式合同。R1 落地时同步语言规范 12.2 的清单语法和编译器规范 2.8 的绑定入口。R2 至 R4 随交付更新包管理规范的读取格式、CLI、lock、prepare 与缓存章节，以及编程指南中的可运行命令。
 
 R1 至 R4 可使用本地静态站点完成验收，R5 确定长期域名、托管位置和维护团队。按实际验收结果更新实施记录和路线图。registry 携带指定 triple 的预编译 `.slib` 留待后续单独设计。

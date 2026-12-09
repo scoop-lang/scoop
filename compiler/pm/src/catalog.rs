@@ -30,7 +30,10 @@ mod requirements;
 
 #[derive(Clone, Debug)]
 pub enum PackageInput {
-    Source(Box<WorkspaceMember>),
+    Source {
+        member: Box<WorkspaceMember>,
+        native_root: Option<PathBuf>,
+    },
     Prebuilt {
         path: PathBuf,
         summary: Box<scoop_slib::ArtifactManifestSummaryV1>,
@@ -47,6 +50,7 @@ pub struct CatalogOptions {
     pub artifact_roots: Vec<PathBuf>,
     pub default_registry: Option<RegistryUrl>,
     pub offline: bool,
+    pub require_native: bool,
     /// Metadata inspection must not materialize sources even from cached objects/archives.
     pub local_sources_only: bool,
 }
@@ -243,7 +247,10 @@ impl<'a> Catalog<'a> {
 
     pub fn materialize(&mut self, solution: &Solution) -> PmResult<()> {
         for candidate in solution.packages.values() {
-            if let LockedSource::Registry { registry, .. } = &candidate.source {
+            if let LockedSource::Registry {
+                registry, native, ..
+            } = &candidate.source
+            {
                 let version = &self.versions[&(candidate.key(), candidate.choice())];
                 let cached = if self.options.local_sources_only {
                     registry::cached(self.cache, registry, &candidate.coordinate, version)?
@@ -269,11 +276,29 @@ impl<'a> Catalog<'a> {
                         self.options.offline,
                     )?
                 };
+                let native_root = match (self.options.require_native, native) {
+                    (true, Some(archive)) => Some(registry::fetch_native(
+                        &self.http,
+                        registry,
+                        &candidate.coordinate,
+                        self.options.target.target().contract().canonical_triple(),
+                        archive,
+                        &cached.document,
+                        self.options.offline,
+                    )?),
+                    _ => None,
+                };
+                if let Some(path) = &native_root {
+                    self.observe_presence(path)?;
+                }
                 let member =
                     Workspace::packaged(cached.root, cached.manifest_text, cached.document)?;
                 self.packages.insert(
                     (candidate.key(), candidate.choice()),
-                    PackageInput::Source(Box::new(member)),
+                    PackageInput::Source {
+                        member: Box::new(member),
+                        native_root,
+                    },
                 );
             }
         }
@@ -383,7 +408,13 @@ impl<'a> Catalog<'a> {
         };
         self.packages.insert(
             (candidate.key(), candidate.choice()),
-            PackageInput::Source(Box::new(member)),
+            PackageInput::Source {
+                native_root: self
+                    .options
+                    .require_native
+                    .then(|| member.directory.clone()),
+                member: Box::new(member),
+            },
         );
         Ok(candidate)
     }

@@ -95,6 +95,7 @@ pub(super) fn execute(
         lockfile: args.lockfile,
         locked: fetch || args.locked || args.frozen,
         offline: args.offline || args.frozen,
+        require_native: fetch,
         update,
         precise,
     };

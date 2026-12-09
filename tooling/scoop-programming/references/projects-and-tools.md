@@ -63,6 +63,9 @@ workspace 根用 `[workspace] members = ["app", "library"]` 列出成员目录�
 
 仅支持部分消费目标的 Cone 可在自己的 `[cone]` 表中声明 `supported-targets = ["aarch64-apple-ios", "aarch64-apple-ios-sim"]`。使用 Scoop 目标目录中的 canonical triple，依赖和根都要支持请求的目标。省略该字段可让任一目标参与选择。
 
+格式 2 的 registry 每个版本共享一份源码，随包静态库按 triple 分开。运行 `scoop pm resolve --target <triple>` 可锁定目标原生归档；`scoop pm fetch --target <triple>` 按锁补齐该目标的文件，之后可用 `scoop build --target <triple> --frozen` 离线构建。仅运行 check、doc 或读取 metadata 时无需下载静态库。
+
+
 每个成员可以在自己的 `Cone.toml` 中添加 `[tool.<名称>]`。例如在 `[tool.bundle]` 中写 `config = "packaging/Bundle.toml"` 即可引用打包配置。外部工具通过 `scoop pm members --json` 读取该成员的具名表，各自解释字段。
 
 非 `scoop` group 的裸版本依赖要求明确的 `[registry] default`；它不会按 `--cone-path` 猜测本地产物。来源写法例如：

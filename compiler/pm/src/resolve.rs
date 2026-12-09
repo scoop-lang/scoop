@@ -23,6 +23,7 @@ pub struct ResolveRequest {
     pub members: MemberSelection,
     pub subprojects: Option<scoop_protocol::package::SubprojectSelection>,
     pub purpose: Purpose,
+    pub require_native: bool,
     pub target: String,
     pub sysroot: PathBuf,
     pub rebuild_cones: std::collections::BTreeSet<Key>,
@@ -148,6 +149,7 @@ pub(crate) fn resolve_with_overlays(
             .collect(),
         default_registry: config.registry,
         offline: request.offline,
+        require_native: request.require_native,
         local_sources_only,
     };
     let mut roots = Vec::new();

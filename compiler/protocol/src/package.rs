@@ -18,7 +18,7 @@ mod validate;
 pub use members::{PackageLockedPurposesV1, PackageMemberV1, PackageMembersV1};
 pub use overlays::{ManifestOverlayV1, ManifestOverlaysV1};
 
-pub const PACKAGE_PROTOCOL_VERSION: u32 = 15;
+pub const PACKAGE_PROTOCOL_VERSION: u32 = 16;
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -43,6 +43,7 @@ pub struct PrepareRequestV1 {
     pub members: PackageMemberSelectionV1,
     pub subprojects: Option<SubprojectSelection>,
     pub purpose: CompilationPurpose,
+    pub require_native: bool,
     pub target: String,
     pub sysroot: HostPathCarrier,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

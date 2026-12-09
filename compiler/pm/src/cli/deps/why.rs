@@ -44,6 +44,7 @@ pub(super) fn execute(args: DepsArgs, key: DependencyCoordinateKey) -> PmResult<
     let cwd = std::env::current_dir()
         .map_err(|error| PmError::new(scoop_source::DiagnosticCode::E2201, error.to_string()))?;
     let request = ResolveRequest {
+        require_native: false,
         cwd,
         input: args.members.input,
         subprojects: args.members.subprojects.selection(),

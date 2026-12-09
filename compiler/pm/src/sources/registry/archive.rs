@@ -112,3 +112,29 @@ pub(super) fn download(http: &ureq::Agent, url: &str, path: &Path, expected: &st
     output.flush().map_err(|error| PmError::io(path, error))?;
     Ok(())
 }
+
+/// Use the same member set when receiving a native archive and when fetching it.
+pub(crate) fn extract_native(
+    input: &Path,
+    root: &Path,
+    expected: &std::collections::BTreeSet<PathBuf>,
+) -> PmResult<()> {
+    let files = extract(input, root)?;
+    if let Some(missing) = expected.difference(&files).next() {
+        return Err(PmError::new(
+            scoop_source::DiagnosticCode::E2119,
+            format!("{} is missing {}", input.display(), missing.display()),
+        ));
+    }
+    if let Some(extra) = files.difference(expected).next() {
+        return Err(PmError::new(
+            scoop_source::DiagnosticCode::E2119,
+            format!(
+                "{} contains undeclared file {}",
+                input.display(),
+                extra.display()
+            ),
+        ));
+    }
+    Ok(())
+}

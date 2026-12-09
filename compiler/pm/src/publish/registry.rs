@@ -1,5 +1,5 @@
 use super::*;
-use crate::sources::registry::{FORMAT, RegistryIndex};
+use crate::sources::registry::{FORMAT, RegistryIndex, archive};
 use fs4::FileExt;
 use scoop_manifest::DependencyCoordinateKey;
 use std::collections::BTreeSet;
@@ -110,7 +110,7 @@ fn read_release(source: &Path, stage: &Path) -> PmResult<Release> {
         }
         let name = format!("{triple}.tar.zst");
         let archive = snapshot(&parent.join(&name), &name)?;
-        extract_native(&archive, &stage.join(&triple), &members)?;
+        archive::extract_native(&archive, &stage.join(&triple), &members)?;
         let hash = digest(&archive)?;
         files.push((archive, format!("{base}/{name}"), hash.clone()));
         native.insert(triple, hash);

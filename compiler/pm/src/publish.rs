@@ -8,7 +8,7 @@ use scoop_identity::{ConeCoordinate, RequestedConeKind};
 use sha2::{Digest, Sha256};
 
 use crate::sources::registry::{
-    RegistryArchive, RegistryDependency, RegistryVersion, archive, published_manifest,
+    RegistryArchive, RegistryDependency, RegistryVersion, published_manifest,
 };
 use crate::{PmError, PmResult};
 
@@ -66,28 +66,4 @@ fn version_record(
             .collect(),
         yanked: false,
     }
-}
-
-/// Use the same member set when receiving a native archive and when fetching it.
-pub(crate) fn extract_native(
-    input: &Path,
-    root: &Path,
-    expected: &std::collections::BTreeSet<PathBuf>,
-) -> PmResult<()> {
-    let files = archive::extract(input, root)?;
-    if let Some(missing) = expected.difference(&files).next() {
-        return Err(error(format!(
-            "{} is missing {}",
-            input.display(),
-            missing.display()
-        )));
-    }
-    if let Some(extra) = files.difference(expected).next() {
-        return Err(error(format!(
-            "{} contains undeclared file {}",
-            input.display(),
-            extra.display()
-        )));
-    }
-    Ok(())
 }

@@ -24,6 +24,8 @@ mod fetch;
 mod http;
 mod index;
 mod manifest;
+mod native;
+pub(crate) use native::fetch_native;
 
 pub(crate) use fetch::cached;
 pub use fetch::{CachedPackage, fetch, fetch_locked};

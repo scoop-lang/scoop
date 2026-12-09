@@ -56,6 +56,7 @@ pub(super) fn execute(args: MetadataArgs) -> PmResult<()> {
         }
     };
     let request = PrepareRequestV1 {
+        require_native: false,
         version: PACKAGE_PROTOCOL_VERSION,
         cwd: host(cwd.clone())?,
         input: args.members.input.map(host).transpose()?,

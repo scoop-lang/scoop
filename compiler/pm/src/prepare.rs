@@ -27,6 +27,7 @@ pub fn prepare(request: PrepareRequestV1) -> PmResult<PreparedWorkspaceV1> {
 
 pub fn metadata(mut request: PrepareRequestV1) -> PmResult<PreparedWorkspaceV1> {
     request.locked = true;
+    request.require_native = false;
     let local_sources_only = request.offline;
     prepare_with_sources(request, local_sources_only)
 }
@@ -37,6 +38,7 @@ pub fn metadata_with_overlays(
     overlays: crate::ManifestOverlays,
 ) -> PmResult<PreparedWorkspaceV1> {
     request.locked = true;
+    request.require_native = false;
     request.offline = true;
     if overlays.is_empty() {
         return metadata(request);
@@ -67,6 +69,23 @@ fn prepare_with_sources(
     let _guard = cache.lock("prepared", record.key())?;
     if let Some(prepared) = record.load()? {
         return Ok(prepared);
+    }
+    if !request.require_native {
+        // A prepared build also contains the complete frontend model.
+        let mut build = request.clone();
+        build.require_native = true;
+        let record = record::PreparedRecord::new(&cache, &build)?;
+        let _build_guard = cache.lock("prepared", record.key())?;
+        if let Some(mut prepared) = record.load()? {
+            for resolution in &mut prepared.resolutions {
+                for node in &mut resolution.nodes {
+                    if let PreparedConeV1::Source { config, .. } = &mut node.cone {
+                        config.static_libraries.clear();
+                    }
+                }
+            }
+            return Ok(prepared);
+        }
     }
     let request = resolve_request(request, &cache)?;
     let resolved = crate::resolve::resolve_with_sources(request, local_sources_only)?;
@@ -105,6 +124,7 @@ fn resolve_request(
         package_cache: Some(cache.root().to_owned()),
         lockfile: request.lockfile.as_ref().map(path).transpose()?,
         locked: request.locked,
+        require_native: request.require_native,
         offline: request.offline,
         update: None,
         precise: None,
@@ -129,7 +149,10 @@ fn project_root(root: ResolvedRoot) -> PmResult<PreparedResolutionV1> {
     for node in &root.resolution.nodes {
         let input = &root.inputs[&Key::from_coordinate(&node.coordinate)];
         let cone = match input {
-            PackageInput::Source(member) => {
+            PackageInput::Source {
+                member,
+                native_root,
+            } => {
                 let include_tests = root.resolution.purpose == Purpose::Test
                     && node.coordinate == root.resolution.root_coordinate;
                 PreparedConeV1::Source {
@@ -140,7 +163,9 @@ fn project_root(root: ResolvedRoot) -> PmResult<PreparedResolutionV1> {
                     ),
                     config: Box::new(expand_member(
                         member,
-                        Some((&root.resolution.target, &member.directory)),
+                        native_root
+                            .as_deref()
+                            .map(|path| (root.resolution.target.as_str(), path)),
                         &node.dependencies,
                         include_tests.then_some(node.test_dependencies.as_slice()),
                     )?),

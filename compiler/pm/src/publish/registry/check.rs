@@ -62,10 +62,10 @@ pub fn check(root: &Path, against: &Path) -> PmResult<()> {
                     )
                 {
                     // Only the relative archives are stored alongside this index.
-                    if let Some(path) = relative_archive(root, location)? {
-                        if digest(&path)? != *sha256 {
-                            return Err(error(format!("changed archive {}", path.display())));
-                        }
+                    if let Some(path) = relative_archive(root, location)?
+                        && digest(&path)? != *sha256
+                    {
+                        return Err(error(format!("changed archive {}", path.display())));
                     }
                 }
                 continue;

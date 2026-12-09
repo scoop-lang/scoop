@@ -18,16 +18,7 @@ fn publish_text(server: &Server, text: &str) -> RegistryVersion {
     let (coordinate, kind, dependencies, document) = published_manifest(text).unwrap();
     let name = coordinate.name();
     let version = coordinate.version();
-    let encoder = zstd::stream::Encoder::new(Vec::new(), 1).unwrap();
-    let mut archive = tar::Builder::new(encoder);
-    let mut header = tar::Header::new_gnu();
-    header.set_mode(0o644);
-    header.set_size(text.len() as u64);
-    header.set_cksum();
-    archive
-        .append_data(&mut header, "Cone.toml", text.as_bytes())
-        .unwrap();
-    let bytes = archive.into_inner().unwrap().finish().unwrap();
+    let bytes = single_file("Cone.toml", text.as_bytes());
     let location = format!("archives/{name}-{version}.tar.zst");
     let version = RegistryVersion {
         version: coordinate.version().into(),
@@ -45,6 +36,17 @@ fn publish_text(server: &Server, text: &str) -> RegistryVersion {
     };
     server.set(&format!("/{location}"), bytes);
     version
+}
+
+fn single_file(path: &str, bytes: &[u8]) -> Vec<u8> {
+    let encoder = zstd::stream::Encoder::new(Vec::new(), 1).unwrap();
+    let mut archive = tar::Builder::new(encoder);
+    let mut header = tar::Header::new_gnu();
+    header.set_mode(0o644);
+    header.set_size(bytes.len() as u64);
+    header.set_cksum();
+    archive.append_data(&mut header, path, bytes).unwrap();
+    archive.into_inner().unwrap().finish().unwrap()
 }
 
 pub(super) fn index(server: &Server, name: &str, versions: Vec<RegistryVersion>) {
@@ -291,12 +293,15 @@ fn registry_choices_and_locked_archives_follow_the_consuming_triple() {
             cone("draw", "1.4.0")
         ),
     );
-    for target in [device, simulator] {
+    for (target, path) in [(device, "phone.a"), (simulator, "sim.a")] {
+        let bytes = single_file(path, target.as_bytes());
+        let hash = scoop_wire::sha256(&bytes).to_string();
+        server.set(&format!("/archives/{target}.tar.zst"), bytes);
         both.native_archives.insert(
             target.into(),
             RegistryArchive {
                 archive: format!("archives/{target}.tar.zst"),
-                sha256: "ab".repeat(32),
+                sha256: hash,
             },
         );
     }
@@ -360,4 +365,52 @@ fn registry_choices_and_locked_archives_follow_the_consuming_triple() {
     for archive in both.native_archives.values() {
         assert_eq!(server.count(&format!("/{}", archive.archive)), 0);
     }
+    let frozen = ["fetch", "--target", simulator, "--frozen"];
+    let original = fs::read(app_path.join("Cone.lock")).unwrap();
+    failure(
+        pm(root, &app_path, &frozen),
+        "native archive for org.example:draw:1.4.0",
+    );
+    success(pm(
+        root,
+        &app_path,
+        &["metadata", "--target", simulator, "--offline", "--json"],
+    ));
+    let url = format!("/{}", both.native_archives[simulator].archive);
+    assert_eq!(server.count(&url), 0);
+    server.set(&url, b"wrong body".to_vec());
+    failure(
+        pm(root, &app_path, &["fetch", "--target", simulator]),
+        "SHA-256 mismatch",
+    );
+    assert_eq!(fs::read(app_path.join("Cone.lock")).unwrap(), original);
+    server.set(&url, single_file("sim.a", simulator.as_bytes()));
+    let other = root.join("other");
+    app(
+        root,
+        "other",
+        &format!(
+            "'org.example:draw' = {{version='=1.4.0', registry='{}'}}",
+            server.url
+        ),
+    );
+    success(pm(root, &other, &["resolve", "--target", simulator]));
+    std::thread::scope(|scope| {
+        for project in [&app_path, &other] {
+            scope.spawn(move || success(pm(root, project, &["fetch", "--target", simulator])));
+        }
+    });
+    success(pm(root, &app_path, &frozen));
+    assert_eq!(server.count(&url), 2);
+    assert_eq!(
+        server.count(&format!("/{}", both.native_archives[device].archive)),
+        0
+    );
+    success(pm(root, &other, &["resolve", "--target", device]));
+    success(pm(root, &other, &["fetch", "--target", device]));
+    assert_eq!(
+        server.count(&format!("/{}", both.native_archives[device].archive)),
+        1
+    );
+    assert_eq!(server.count(&format!("/{}", both.archive)), 1);
 }
