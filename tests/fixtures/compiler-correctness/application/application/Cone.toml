@@ -9,6 +9,6 @@ kind = "executable"
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
 "scoop:scoop.std" = "0.1.0"
-"scoop:scoop.json" = "0.1.0"
+"scoop:scoop.json" = { version = "=0.1.0", artifact = "../../artifacts/scoop/scoop.json/0.1.0/cone.slib" }
 "dev.m42:app-provider" = { version = "=0.1.0", artifact = "../../artifacts/dev.m42/app-provider/0.1.0/cone.slib" }
 "dev.m42:app-consumer" = { version = "=0.1.0", artifact = "../../artifacts/dev.m42/app-consumer/0.1.0/cone.slib" }

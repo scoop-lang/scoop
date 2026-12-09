@@ -50,3 +50,21 @@ uv run tooling/registry/publish.py site
 SCOOP_PM="$PWD/target/debug/scoop-pm" uv run --with 'boto3>=1.38,<2' --with 'moto[s3]>=5.1,<6' \
   python -m unittest discover -s tooling/registry
 ```
+
+## 使用固定版本的库运行本地 fixture
+
+先运行 `python3 scripts/checkout_libraries.py`，将 `sysroot/libraries/base` 和 `sysroot/libraries/ui` 各自克隆到临时目录，包含各自的 `vendor/`。在两个临时副本的根 `Cone.toml` 中，把现有 `[registry].default` 改为测试地址，例如 `http://127.0.0.1:8123/`。PM 打包时会把这个地址写入非系统依赖，传递依赖也会从同一站点获取。
+
+下面在临时目录中运行，`base/` 和 `ui/` 是上述两个副本。每次测试新的一组固定版本时使用空的 `site/` 和 `packages/`。
+
+```sh
+scoop pm registry init --root site
+scoop pm package base --workspace --target-dir packages --offline
+scoop pm package ui --workspace --target-dir packages --offline
+for archive in packages/package/scoop/*/*.tar.zst; do
+  scoop pm registry add --root site "$archive" || exit 1
+done
+python3 -m http.server 8123 --bind 127.0.0.1 --directory site
+```
+
+在运行 fixture 的测试用户配置中设置同一 `[registry].default`，再按常规使用准备好的开发 sysroot。例如 `python3 tests/run_fixtures.py --filter companion-json` 会从本地站点解析、下载并运行依赖 `scoop.json` 的程序。配置文件位置见 [PM 用户配置](../../docs/specs/SCOOP-PACKAGE-SPEC.md#41-来源选择)。

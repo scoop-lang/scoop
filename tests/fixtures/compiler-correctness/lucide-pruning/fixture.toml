@@ -47,7 +47,7 @@ diagnostics = []
 name = "extend"
 files = [
     {copy = {from = "${one.result.output}", to = "${work}/one-baseline.exe"}},
-    {copy = {from = "${sysroot}/src/scoop.icons.lucide", to = "${work}/library"}},
+    {copy = {from = "${repo}/sysroot/libraries/ui/src/scoop.icons.lucide", to = "${work}/library"}},
     {copy = {from = "${fixture}/one", to = "${work}/expanded"}},
     {copy = {from = "${fixture}/expanded.Cone.toml", to = "${work}/expanded/Cone.toml"}},
     {write = {path = "${work}/library/assets/added-probe.svg", data = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><path id=\"immortal-pruning-unused-probe\" d=\"M1 2L20 21\"/></svg>\n"}},
