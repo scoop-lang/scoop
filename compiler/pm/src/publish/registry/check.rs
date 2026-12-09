@@ -108,7 +108,7 @@ fn relative_archive(root: &Path, location: &str) -> PmResult<Option<PathBuf>> {
     if url::Url::parse(location).is_ok() {
         return Ok(None);
     }
-    let root = root.canonicalize().map_err(|e| PmError::io(root, e))?;
+    let root = dunce::canonicalize(root).map_err(|e| PmError::io(root, e))?;
     let base =
         url::Url::from_directory_path(&root).map_err(|_| error("invalid static directory"))?;
     let url = base.join(location).map_err(|e| error(e.to_string()))?;
