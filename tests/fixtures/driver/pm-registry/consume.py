@@ -34,7 +34,7 @@ def main():
     site = work / "static"
     base = site / "repo"
     base.mkdir(parents=True)
-    (base / "config.json").write_text('{"format":1}')
+    (base / "config.json").write_text('{"format":2}')
     requests = []
 
     class Handler(http.server.SimpleHTTPRequestHandler):
@@ -102,7 +102,7 @@ def main():
         index = base / f"packages/test/{name}.json"
         index.parent.mkdir(parents=True, exist_ok=True)
         index.write_text(
-            json.dumps({"format": 1, "group": "test", "name": name, "versions": versions[name]})
+            json.dumps({"format": 2, "group": "test", "name": name, "versions": versions[name]})
         )
 
     def leaf(version, value):

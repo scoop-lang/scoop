@@ -7,7 +7,7 @@ use crate::{PmError, PmResult};
 
 impl Lockfile {
     pub fn validate(&self) -> PmResult<()> {
-        if self.format != 1 {
+        if self.format != LOCK_FORMAT {
             return Err(PmError::new(
                 scoop_source::DiagnosticCode::E2113,
                 format!("unsupported Cone.lock format {}", self.format),
@@ -216,30 +216,17 @@ impl LockedSource {
                 registry,
                 archive,
                 sha256,
+                native,
             } => {
-                if archive.is_empty()
-                    || sha256.len() != 64
-                    || !sha256
-                        .bytes()
-                        .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-                {
-                    return Err(invalid(
-                        "registry archive and lowercase SHA-256 are required",
-                    ));
-                }
-                let base = url::Url::parse(registry.as_str())
-                    .map_err(|error| invalid(&error.to_string()))?;
-                let archive = base
-                    .join(archive)
-                    .map_err(|error| invalid(&error.to_string()))?;
-                if !matches!(archive.scheme(), "http" | "https")
-                    || !archive.username().is_empty()
-                    || archive.password().is_some()
-                    || archive.fragment().is_some()
-                {
-                    return Err(invalid(
-                        "archive must be an HTTP(S) URL without embedded credentials or fragment",
-                    ));
+                crate::sources::registry::validate_archive(registry, archive, sha256)
+                    .map_err(|reason| invalid(&reason))?;
+                if let Some(native) = native {
+                    crate::sources::registry::validate_archive(
+                        registry,
+                        &native.archive,
+                        &native.sha256,
+                    )
+                    .map_err(|reason| invalid(&reason))?;
                 }
             }
             Self::Sysroot { name } => {

@@ -185,7 +185,12 @@ impl Catalog<'_> {
             .map_err(|error| {
                 PmError::new(scoop_source::DiagnosticCode::E2010, error.to_string())
             })?;
-            let dependencies = self.index_requirements(&coordinate, &version.dependencies)?;
+            let target_mismatch = self.target_mismatch(version.supported_targets.as_deref());
+            let dependencies = if target_mismatch.is_none() {
+                self.index_requirements(&coordinate, &version.dependencies)?
+            } else {
+                Vec::new()
+            };
             let candidate = Candidate {
                 coordinate,
                 kind: version.kind,
@@ -193,10 +198,14 @@ impl Catalog<'_> {
                     registry: registry.clone(),
                     archive: version.archive.clone(),
                     sha256: version.sha256.clone(),
+                    native: version
+                        .native_archives
+                        .get(self.options.target.target().contract().canonical_triple())
+                        .cloned(),
                 },
                 dependencies,
                 yanked: version.yanked,
-                target_mismatch: None,
+                target_mismatch,
             };
             self.versions
                 .insert((candidate.key(), candidate.choice()), version.clone());

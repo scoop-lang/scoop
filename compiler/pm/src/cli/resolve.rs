@@ -101,7 +101,7 @@ pub(super) fn execute(
     let result = resolve(request)?;
     if args.json {
         let lock = Lockfile {
-            format: 1,
+            format: scoop_pm::lockfile::LOCK_FORMAT,
             resolutions: result
                 .roots
                 .into_iter()

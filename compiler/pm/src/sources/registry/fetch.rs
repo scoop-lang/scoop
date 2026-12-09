@@ -186,7 +186,24 @@ pub fn fetch(
     let (actual, kind, dependencies, document) = published_manifest(&text)?;
     let mut expected = version.dependencies.clone();
     expected.sort_by(|left, right| left.key.cmp(&right.key));
-    if &actual != coordinate || kind != version.kind || dependencies != expected {
+    let supported = document
+        .cone
+        .as_ref()
+        .and_then(|cone| cone.supported_targets.as_ref())
+        .map(|field| &field.value);
+    let native_targets: std::collections::BTreeSet<_> = scoop_toolchain::SOURCE_TARGETS
+        .iter()
+        .filter(|target| document.native.static_files(target.triple).next().is_some())
+        .map(|target| target.triple)
+        .collect();
+    if &actual != coordinate
+        || kind != version.kind
+        || dependencies != expected
+        || supported != version.supported_targets.as_ref()
+        || !native_targets
+            .into_iter()
+            .eq(version.native_archives.keys().map(String::as_str))
+    {
         return Err(PmError::new(
             scoop_source::DiagnosticCode::E2120,
             format!("archive manifest does not match registry metadata for {coordinate}"),

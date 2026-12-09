@@ -11,7 +11,13 @@ pub(super) fn publish(
     dependencies: &str,
 ) -> RegistryVersion {
     let text = format!("{}\n[dependencies]\n{dependencies}\n", cone(name, version));
-    let (coordinate, kind, dependencies, _) = published_manifest(&text).unwrap();
+    publish_text(server, &text)
+}
+
+fn publish_text(server: &Server, text: &str) -> RegistryVersion {
+    let (coordinate, kind, dependencies, document) = published_manifest(text).unwrap();
+    let name = coordinate.name();
+    let version = coordinate.version();
     let encoder = zstd::stream::Encoder::new(Vec::new(), 1).unwrap();
     let mut archive = tar::Builder::new(encoder);
     let mut header = tar::Header::new_gnu();
@@ -29,6 +35,12 @@ pub(super) fn publish(
         dependencies,
         archive: location.clone(),
         sha256: scoop_wire::sha256(&bytes).to_string(),
+        supported_targets: document
+            .cone
+            .unwrap()
+            .supported_targets
+            .map(|field| field.value),
+        native_archives: Default::default(),
         yanked: false,
     };
     server.set(&format!("/{location}"), bytes);
@@ -36,11 +48,11 @@ pub(super) fn publish(
 }
 
 pub(super) fn index(server: &Server, name: &str, versions: Vec<RegistryVersion>) {
-    server.set("/config.json", br#"{"format":1}"#.to_vec());
+    server.set("/config.json", br#"{"format":2}"#.to_vec());
     server.set(
         &format!("/packages/org.example/{name}.json"),
         serde_json::to_vec(&RegistryIndex {
-            format: 1,
+            format: 2,
             group: "org.example".into(),
             name: name.into(),
             versions,
@@ -150,7 +162,7 @@ fn real_registry_resolution_downloads_only_selected_versions_and_shares_across_p
         prepared_roots.push(config.root.to_path_buf().unwrap());
     }
     assert_eq!(prepared_roots[0], prepared_roots[1]);
-    assert!(prepared_roots[0].starts_with(root.join("cache/registry-v4")));
+    assert!(prepared_roots[0].starts_with(root.join("cache/registry-v5")));
     assert_eq!(server.total(), requests);
     let new = publish(
         &server,
@@ -265,4 +277,87 @@ fn registry_candidate_dependencies_follow_the_consumer_target() {
         1
     );
     assert_eq!(server.count("/archives/optional-backend-1.0.0.tar.zst"), 1);
+}
+
+#[test]
+fn registry_choices_and_locked_archives_follow_the_consuming_triple() {
+    use scoop_pm::{lockfile::LockedSource, sources::registry::RegistryArchive};
+    let server = Server::new();
+    let (device, simulator) = ("aarch64-apple-ios", "aarch64-apple-ios-sim");
+    let mut both = publish_text(
+        &server,
+        &format!(
+            "{}supported-targets = ['{device}', '{simulator}']\n[[native.libraries]]\nname='draw'\nkind='static'\nfiles={{'{device}'='phone.a', '{simulator}'='sim.a'}}",
+            cone("draw", "1.4.0")
+        ),
+    );
+    for target in [device, simulator] {
+        both.native_archives.insert(
+            target.into(),
+            RegistryArchive {
+                archive: format!("archives/{target}.tar.zst"),
+                sha256: "ab".repeat(32),
+            },
+        );
+    }
+    let phone = publish_text(
+        &server,
+        &format!(
+            "{}supported-targets = ['{device}']\n",
+            cone("draw", "1.4.1")
+        ),
+    );
+    index(&server, "draw", vec![both.clone(), phone.clone()]);
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    core(root);
+    app(
+        root,
+        "app",
+        &format!(
+            "'org.example:draw' = {{version='^1.4.0', registry='{}'}}",
+            server.url
+        ),
+    );
+    let app_path = root.join("app");
+    success(pm(root, &app_path, &["resolve", "--target", simulator]));
+    assert_eq!(server.count(&format!("/{}", phone.archive)), 0);
+    success(pm(root, &app_path, &["resolve", "--target", device]));
+    let locks = lock(&app_path);
+    for graph in locks.resolutions {
+        let draw = graph
+            .nodes
+            .iter()
+            .find(|node| node.coordinate.name() == "draw")
+            .unwrap();
+        let LockedSource::Registry { native, .. } = &draw.source else {
+            panic!()
+        };
+        if graph.target == simulator {
+            assert_eq!(draw.coordinate.version(), "1.4.0");
+            assert_eq!(native.as_ref(), both.native_archives.get(simulator));
+        } else {
+            assert_eq!(draw.coordinate.version(), "1.4.1");
+            assert!(native.is_none());
+        }
+    }
+    failure(
+        pm(
+            root,
+            &app_path,
+            &[
+                "update",
+                "--target",
+                simulator,
+                "--package",
+                "org.example:draw",
+                "--precise",
+                "1.4.1",
+            ],
+        ),
+        "does not support target aarch64-apple-ios-sim",
+    );
+    for archive in both.native_archives.values() {
+        assert_eq!(server.count(&format!("/{}", archive.archive)), 0);
+    }
 }

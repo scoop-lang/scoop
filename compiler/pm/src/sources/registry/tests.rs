@@ -37,13 +37,15 @@ fn publish(server: &Server, bytes: Vec<u8>) -> (ConeCoordinate, RegistryVersion,
         dependencies,
         archive: "archives/json.tar.zst".into(),
         sha256: scoop_wire::sha256(&bytes).to_string(),
+        supported_targets: None,
+        native_archives: Default::default(),
         yanked: false,
     };
-    server.set("/config.json", br#"{"format":1}"#.to_vec());
+    server.set("/config.json", br#"{"format":2}"#.to_vec());
     server.set(
         "/packages/org.example/json.json",
         serde_json::to_vec(&RegistryIndex {
-            format: 1,
+            format: 2,
             group: coordinate.group().into(),
             name: coordinate.name().into(),
             versions: vec![version.clone()],
@@ -260,7 +262,7 @@ fn malformed_index_records_fail_before_any_archive_download() {
     let client = client(&cache);
     let key = DependencyCoordinateKey::from_coordinate(&coordinate);
     let original = RegistryIndex {
-        format: 1,
+        format: 2,
         group: coordinate.group().into(),
         name: coordinate.name().into(),
         versions: vec![version.clone()],

@@ -48,7 +48,7 @@ pub fn load_index(
             None => {
                 let config: Config =
                     download_json(&client.http, &format!("{}config.json", registry.as_str()))?;
-                if config.format != 1 {
+                if config.format != FORMAT {
                     return Err(PmError::new(
                         scoop_source::DiagnosticCode::E2120,
                         format!("unsupported registry format {}", config.format),
@@ -58,7 +58,7 @@ pub fn load_index(
                 config
             }
         };
-        if config.format != 1 {
+        if config.format != FORMAT {
             return Err(PmError::new(
                 scoop_source::DiagnosticCode::E2120,
                 format!("unsupported registry format {}", config.format),
@@ -79,7 +79,7 @@ pub fn load_index(
 
 impl RegistryIndex {
     pub fn validate(&self, registry: &RegistryUrl, key: &DependencyCoordinateKey) -> PmResult<()> {
-        if self.format != 1 || self.group != key.group() || self.name != key.name() {
+        if self.format != FORMAT || self.group != key.group() || self.name != key.name() {
             return Err(PmError::new(
                 scoop_source::DiagnosticCode::E2120,
                 format!("invalid registry index identity or format for {key} at {registry}"),
@@ -105,18 +105,38 @@ impl RegistryIndex {
 
 impl RegistryVersion {
     pub fn validate(&self, registry: &RegistryUrl, coordinate: &ConeCoordinate) -> PmResult<()> {
-        archive_url(registry, &self.archive)?;
-        if self.version != coordinate.version()
-            || self.sha256.len() != 64
-            || !self
-                .sha256
-                .bytes()
-                .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-        {
-            return Err(PmError::new(
+        let invalid = |message: String| {
+            PmError::new(
                 scoop_source::DiagnosticCode::E2120,
-                format!("invalid registry version or SHA-256 for {coordinate}"),
-            ));
+                format!("{coordinate}: {message}"),
+            )
+        };
+        if self.version != coordinate.version() {
+            return Err(invalid(format!(
+                "registry version mismatch: {}",
+                self.version
+            )));
+        }
+        validate_archive(registry, &self.archive, &self.sha256).map_err(&invalid)?;
+        if let Some(targets) = &self.supported_targets {
+            scoop_manifest::package::validate_supported_targets(
+                targets,
+                scoop_toolchain::SOURCE_TARGETS,
+            )
+            .map_err(&invalid)?;
+        }
+        for (target, record) in &self.native_archives {
+            if !scoop_toolchain::SOURCE_TARGETS
+                .iter()
+                .any(|candidate| candidate.triple == target)
+                || self
+                    .supported_targets
+                    .as_ref()
+                    .is_some_and(|targets| !targets.contains(target))
+            {
+                return Err(invalid(format!("invalid native archive target {target}")));
+            }
+            validate_archive(registry, &record.archive, &record.sha256).map_err(&invalid)?;
         }
         let mut keys = BTreeSet::new();
         for dependency in &self.dependencies {
