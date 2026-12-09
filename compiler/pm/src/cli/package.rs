@@ -120,7 +120,20 @@ pub(super) fn build(
             .map_err(|e| PmError::new(e.code(), e.to_string()))?,
     );
     let manager = std::env::current_exe().map_err(|e| PmError::io(&cwd, e))?;
-    let driver = manager.with_file_name(scoop_toolchain::host_executable_name("scoop"));
+    let development_driver = manager.with_file_name(scoop_toolchain::host_executable_name("scoop"));
+    let driver = if cfg!(windows) {
+        let installed = manager.with_file_name("sco.exe");
+        if installed
+            .try_exists()
+            .map_err(|e| PmError::io(&installed, e))?
+        {
+            installed
+        } else {
+            development_driver
+        }
+    } else {
+        development_driver
+    };
     let mut resolve = Command::new(&manager);
     resolve.arg("resolve");
     let mut build = Command::new(driver);

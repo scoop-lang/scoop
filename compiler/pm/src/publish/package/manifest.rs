@@ -112,7 +112,7 @@ fn dependency(
             };
             let checkout = git::checkout(cache, source, &dep.base, pinned, offline)?;
             let path = checkout.root.join(source.subdir.as_path());
-            let dir = dunce::canonicalize(&path).map_err(|e| PmError::io(&path, e))?;
+            let dir = fs::canonicalize(&path).map_err(|e| PmError::io(&path, e))?;
             let workspace = Workspace::discover_cached(
                 &dir,
                 Some(&dir),

@@ -102,6 +102,11 @@ to='vendor/headers'
     let bytes = fs::read(&source).unwrap();
     success(pm(root, &[]));
     assert_eq!(bytes, fs::read(&source).unwrap());
+    let custom = root.join("draw/custom/package/org.example/draw/1.2.0.tar.zst");
+    for _ in 0..2 {
+        success(pm(root, &["--target-dir", "draw/custom"]));
+        assert_eq!(bytes, fs::read(&custom).unwrap());
+    }
     let shared = contents(&source);
     assert_eq!(
         shared.keys().cloned().collect::<Vec<_>>(),

@@ -12,7 +12,7 @@ pub(super) struct Files {
 
 fn normalized(path: &Path) -> PathBuf {
     let mut result = PathBuf::new();
-    for part in path.components() {
+    for part in dunce::simplified(path).components() {
         match part {
             Component::ParentDir => {
                 result.pop();
@@ -26,7 +26,14 @@ fn normalized(path: &Path) -> PathBuf {
 
 impl Files {
     pub fn collect(member: &WorkspaceMember, output: &Path) -> PmResult<Self> {
-        let root = member.directory.clone();
+        let root = normalized(&member.directory);
+        let output = normalized(output);
+        let output = match output.parent() {
+            Some(target_dir) if target_dir.starts_with(&root) && target_dir != root => {
+                target_dir.to_owned()
+            }
+            _ => output,
+        };
         let PublishConfig {
             include,
             exclude,
@@ -38,7 +45,7 @@ impl Files {
             root: root.clone(),
             mappings: Vec::new(),
             omitted,
-            output: normalized(output),
+            output,
         };
         let mut selected = BTreeSet::new();
         if let Some(list) = include {

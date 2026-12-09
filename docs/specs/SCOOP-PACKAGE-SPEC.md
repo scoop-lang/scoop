@@ -465,7 +465,7 @@ registry 客户端匹配 `NO_PROXY` 或 `no_proxy` 时，按逗号分隔条目�
 
 `scoop pm package [成员路径] [-p group:name | --workspace] [--list | --check] [--target <triple>] [--target-dir <目录>]` 从同一文件清单生成或检查发布包。`--list` 显示转换后的清单和每份归档的成员。`--check` 先生成全套归档，再把共享源码和选定 triple 的归档解到独立目录，用临时 lock 做普通 release 构建。`--sysroot`、`--package-cache-dir` 和 `--offline` 适用于检查和来源选择。维护命令使用 `registry init/add/check/yank/unyank --root <目录>`。比较已接纳的目录时使用 `registry check --root <候选目录> --against <基线目录>`。附加 `--build-target <triple>` 时，检查命令在已展开的新版本中选择支持该目标的 Cone，使用临时 lock 做 release 构建。
 
-`scoop pm package`为所选Cone在workspace（独立Cone即自身）的`target/package/<group>/<name>/`下产生`<version>.tar.zst`和`<version>.json`版本metadata，`--target-dir`可替换target根；多个成员不会因拼接包名而覆盖。归档根直接包含独立`Cone.toml`和该Cone的源码/资源。默认纳入Cone目录内的普通文件，排除`.git`、`.scoop`、`target`、`Cone.lock`及本次package输出；`[publish] include`可显式列出完整相对文件/目录清单，exclude再排除子集，首版均不解释glob。排序稳定，归档中的owner/时间不承载本机状态。
+`scoop pm package`为所选Cone在workspace（独立Cone即自身）的`target/package/<group>/<name>/`下产生`<version>.tar.zst`和`<version>.json`版本metadata，`--target-dir`可替换target根；多个成员不会因拼接包名而覆盖。归档根直接包含独立`Cone.toml`和该Cone的源码/资源。默认纳入Cone目录内的普通文件，排除`.git`、`.scoop`、`target`、`Cone.lock`及本次 package 输出（Cone 内单独指定的 target 目录一并排除）；`[publish] include`可显式列出完整相对文件/目录清单，exclude再排除子集，首版均不解释glob。排序稳定，归档中的owner/时间不承载本机状态。
 
 共享源码归档包含所有已声明平台分支需要的 Scoop/native 源码、资源及随包头文件。第 9.1 节声明的静态库单独按消费目标归档。系统 native 库保留逻辑依赖，系统 SDK 由构建环境提供。绝对本机路径、未映射的包外文件依赖和无法移植的 native 参数使 package 失败，并指出条目。
 
