@@ -65,6 +65,8 @@ workspace 根用 `[workspace] members = ["app", "library"]` 列出成员目录�
 
 格式 2 的 registry 每个版本共享一份源码，随包静态库按 triple 分开。运行 `scoop pm resolve --target <triple>` 可锁定目标原生归档；`scoop pm fetch --target <triple>` 按锁补齐该目标的文件，之后可用 `scoop build --target <triple> --frozen` 离线构建。仅运行 check、doc 或读取 metadata 时无需下载静态库。
 
+发布库时，先用 `scoop pm package -p group:name --list` 查看共享源码和每个 triple 的归档成员，再用 `scoop pm package -p group:name --check --target <triple>` 构建包内的独立 Cone。将生成的 `target/package/<group>/<name>/<version>.tar.zst` 连同相邻的 `<version>/` 目录交给 `scoop pm registry add --root <静态目录> <源码归档>`。首次建站使用 `scoop pm registry init --root <静态目录>`。
+
 
 每个成员可以在自己的 `Cone.toml` 中添加 `[tool.<名称>]`。例如在 `[tool.bundle]` 中写 `config = "packaging/Bundle.toml"` 即可引用打包配置。外部工具通过 `scoop pm members --json` 读取该成员的具名表，各自解释字段。
 

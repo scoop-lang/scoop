@@ -12,6 +12,7 @@ use crate::sources::registry::{
 };
 use crate::{PmError, PmResult};
 
+pub mod package;
 pub mod registry;
 
 fn error(message: impl Into<String>) -> PmError {

@@ -57,7 +57,7 @@ impl PmError {
         self
     }
 
-    pub(crate) fn io(path: &Path, error: std::io::Error) -> Self {
+    pub fn io(path: &Path, error: std::io::Error) -> Self {
         Self::new(
             scoop_source::DiagnosticCode::E2201,
             format!("{}: {error}", path.display()),

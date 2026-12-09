@@ -42,7 +42,7 @@ HTTP 站点继续只提供 GET。发布管理使用 Git 托管平台现有的账
 
 ### 3.1 打包与检查
 
-下列命令均为待实现接口；根选择继续采用现有 workspace／`-p` 规则：
+以下命令选择工作区中的一个库，根选择沿用 workspace／`-p` 规则。
 
 ```sh
 scoop pm package -p org.example:json --list
@@ -79,7 +79,7 @@ scoop pm package -p org.example:json --check
 
 沿用当前草案的默认文件集、include／exclude 和 `[[publish.files]]` 映射。归档根直接包含独立 Cone.toml；源码、测试和 native 条件分支完整保留，不按打包主机截取文件集。
 
-实施前应补全第 9 节的路径清单，使其覆盖目前实际存在的 manifest 能力：
+第 9 节的打包规则覆盖以下清单输入。
 
 - 生产与测试源码选择、native.sources、路径形式的 native.include、readme，以及 Windows 的 rc 输入；
 - 现有 native argv 规则已识别的 include／forced-include 路径参数，包括相应的 Windows 参数；
@@ -118,7 +118,7 @@ aarch64-apple-ios-sim = "native/ios-sim/libscoop_skia.a"
 
 打包器先按 §3.3 生成文件清单。共享源码归档保存展开后的完整 Cone.toml、源码、头文件和资源。把 `files` 引用的静态库从共享清单划入各自的目标归档，归档成员使用清单中的包内相对路径。同一 triple 启用的多份 `.a` 共用一个归档。缺少应交付的文件或被 `publish.exclude` 排除时，指出对应 triple 和路径。没有随包静态库的目标只消费共享源码。
 
-以下是拟发布到 `packages/org.example/draw.json` 的索引。示例摘要用于展示字段间的对应关系，发布工具使用各自压缩归档的实际 SHA-256。
+以下是发布到 `packages/org.example/draw.json` 的索引。示例摘要用于展示字段间的对应关系，发布工具使用各自压缩归档的实际 SHA-256。
 
 ```json
 {
@@ -153,7 +153,7 @@ aarch64-apple-ios-sim = "native/ios-sim/libscoop_skia.a"
 
 ## 4. 本地 registry 管理接口
 
-建议补齐以下接口。前三组构成现有草案的核心，初始化和变更检查使参考部署不必再手写格式操作。
+维护者在本地静态目录运行以下命令。
 
 | 命令 | 行为 |
 | --- | --- |
@@ -291,7 +291,7 @@ R1 已在 macOS arm64 通过本地应用链接与静态库更新验证。R1 至 
 | 阶段 | 交付内容 | 代表性验收 |
 | --- | --- | --- |
 | R1 清单与本地链接（已实现） | manifest 解析 `supported-targets` 和静态库 `files`。PM 在 path／Git 源码上检查支持范围，通过 prepare 向 driver 交付选中的文件绑定。 | 本地应用经传递依赖调用真实 `.a` 中的函数。验证不支持的目标、缺少文件、同名冲突，以及只改 `.a` 后重新链接。 |
-| R2 打包与静态目录 | 实现 `package --list/--check`、发布清单转换、按目标拆包及格式 2 的 `registry init/add/check/yank/unyank`。 | 检查实际 tar 成员和索引，源码包包含各平台源码和头文件，两份目标包各含自己的 `.a`。缺少其中一份时 add 失败，原索引仍可用。纯源码库只生成一份归档。 |
+| R2 打包与静态目录（已实现） | 实现 `package --list/--check`、发布清单转换、按目标拆包及格式 2 的 `registry init/add/check/yank/unyank`。 | 检查实际 tar 成员和索引，源码包包含各平台源码和头文件，两份目标包各含自己的 `.a`。缺少其中一份时 add 失败，原索引仍可用。纯源码库只生成一份归档。 |
 | R3 求解与锁定（已实现） | PM 读取格式 2 索引，按请求的 triple 筛选版本，写入格式 2 的目标 resolution 及可选 `source.native`。 | 以 §3.4 的真机／模拟器例子验证版本回溯、精确要求无解、锁定版本复用和显式更新。HTTP 请求记录显示求解只读索引，`resolve` 只补选中的源码。 |
 | R4 按需获取与链接（已实现） | 接通 fetch、prepare、独立目标缓存、driver 传递绑定和原生配套文件交付。 | 实际发布后由新应用 build/run，终端输出来自随包静态库。记录 GET，确认只下载所选版本的源码和当前 triple 的原生归档。第二项目复用缓存，另一 triple 复用同版源码。验证 locked 补取、离线缺件、frozen 命中、摘要错误和并发首次获取。 |
 | R5 参考部署与启用 | 选择稳定地址和维护仓库，接入 PR 检查、串行静态部署和发布说明。 | 发布一个纯源码库和一个含目标静态库的库。新环境可使用旧 lock，撤回和部署重试均保留旧锁需要的归档。 |

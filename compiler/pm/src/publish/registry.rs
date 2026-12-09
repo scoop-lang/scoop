@@ -38,7 +38,7 @@ fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> PmResult<T> {
         .map_err(|cause| error(format!("{}: {cause}", path.display())))
 }
 
-fn write_json(path: &Path, value: &impl serde::Serialize) -> PmResult<()> {
+pub(super) fn write_json(path: &Path, value: &impl serde::Serialize) -> PmResult<()> {
     let mut bytes = serde_json::to_vec_pretty(value).map_err(|e| error(e.to_string()))?;
     bytes.push(b'\n');
     crate::cache::atomic_write(path, &bytes)

@@ -1,10 +1,24 @@
 schema = 1
 name = "pm-static-registry-build"
-inputs = []
+inputs = ["answer.c"]
 support = ["consume.py"]
-tools = ["scoop", "scoopc", "scoop-pm", "python"]
-when = { os = ["darwin", "linux"] }
+tools = ["scoop", "scoopc", "scoop-pm", "python", "cc", "ar"]
+when = { os = ["darwin", "linux", "windows"] }
 tags = ["driver", "pm", "registry", "cache"]
+
+[[steps]]
+name = "compile"
+argv = ["${cc}", {each = "${cc_args}"}, "-c", "${fixture}/answer.c", "-o", "${work}/answer.o"]
+exit = 0
+stdout = ""
+stderr = ""
+
+[[steps]]
+name = "archive"
+argv = ["${ar}", "rcs", "${work}/supplied.a", "${work}/answer.o"]
+exit = 0
+stdout = ""
+stderr = ""
 
 [[steps]]
 name = "consume"
