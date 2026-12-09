@@ -3,9 +3,9 @@ name = "client-redirects"
 inputs = ["consumer", "peer.py"]
 support = [
     "../client-trailers/wire.py",
-    "../../../../sysroot/src/scoop.crypto/test-certificates/src/root.scoop",
-    "../../../../sysroot/src/scoop.crypto/test-certificates/src/server.scoop",
-    "../../../../sysroot/src/scoop.crypto/test-certificates/src/intermediate.scoop",
+    "../../../../sysroot/libraries/base/src/scoop.crypto/test-certificates/src/root.scoop",
+    "../../../../sysroot/libraries/base/src/scoop.crypto/test-certificates/src/server.scoop",
+    "../../../../sysroot/libraries/base/src/scoop.crypto/test-certificates/src/intermediate.scoop",
 ]
 tools = ["scoop", "scoopc", "python"]
 when = { os = ["darwin", "linux"] }
@@ -17,7 +17,7 @@ files = [
     {copy = {from = "${fixture}/consumer", to = "${work}/consumer"}},
     {copy = {from = "${fixture}/peer.py", to = "${work}/peer.py"}},
     {copy = {from = "${repo}/tests/fixtures/libraries/client-trailers/wire.py", to = "${work}/wire.py"}},
-    {copy = {from = "${repo}/sysroot/src/scoop.crypto/test-certificates/src/root.scoop", to = "${work}/consumer/src/root.scoop"}},
+    {copy = {from = "${repo}/sysroot/libraries/base/src/scoop.crypto/test-certificates/src/root.scoop", to = "${work}/consumer/src/root.scoop"}},
 ]
 
 [[steps]]
@@ -32,7 +32,7 @@ diagnostics = []
 
 [[steps]]
 name = "run"
-argv = ["${python}", "${work}/peer.py", "${build.result.output}", "${repo}/sysroot/src/scoop.crypto/test-certificates/src/server.scoop", "${repo}/sysroot/src/scoop.crypto/test-certificates/src/intermediate.scoop", "${work}/certificates"]
+argv = ["${python}", "${work}/peer.py", "${build.result.output}", "${repo}/sysroot/libraries/base/src/scoop.crypto/test-certificates/src/server.scoop", "${repo}/sysroot/libraries/base/src/scoop.crypto/test-certificates/src/intermediate.scoop", "${work}/certificates"]
 exit = 0
 stdout = "independent HTTP redirects ALPN gzip replay and network progress passed\n"
 stderr = ""

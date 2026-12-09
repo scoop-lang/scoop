@@ -1,7 +1,7 @@
 schema = 1
 name = "client-websocket"
 inputs = ["consumer", "peer.py", "peer_server.py", "wire.py"]
-support = ["../../../../sysroot/src/scoop.crypto/test-certificates/src/root.scoop"]
+support = ["../../../../sysroot/libraries/base/src/scoop.crypto/test-certificates/src/root.scoop"]
 tools = ["scoop", "scoopc", "python"]
 when = { os = ["darwin", "linux"] }
 tags = ["http", "websocket", "asyncio", "lifetime", "prebuilt", "libraries"]
@@ -13,7 +13,7 @@ files = [
     {copy = {from = "${fixture}/peer.py", to = "${work}/peer.py"}},
     {copy = {from = "${fixture}/peer_server.py", to = "${work}/peer_server.py"}},
     {copy = {from = "${fixture}/wire.py", to = "${work}/wire.py"}},
-    {copy = {from = "${repo}/sysroot/src/scoop.crypto/test-certificates/src/root.scoop", to = "${work}/consumer/src/root.scoop"}},
+    {copy = {from = "${repo}/sysroot/libraries/base/src/scoop.crypto/test-certificates/src/root.scoop", to = "${work}/consumer/src/root.scoop"}},
 ]
 
 [[steps]]

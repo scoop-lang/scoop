@@ -1,7 +1,7 @@
 schema = 1
 name = "client-continue"
 inputs = ["consumer", "peer.py", "wire.py"]
-support = ["../../../../sysroot/src/scoop.crypto/test-certificates/src/root.scoop"]
+support = ["../../../../sysroot/libraries/base/src/scoop.crypto/test-certificates/src/root.scoop"]
 tools = ["scoop", "scoopc", "python"]
 when = { os = ["darwin", "linux"] }
 tags = ["http", "client", "expect", "asyncio", "prebuilt", "libraries"]
@@ -10,7 +10,7 @@ variants = [{"name" = "release", "vars" = {"mode" = ["--release"]}}]
 name = "source"
 files = [
     {copy = {from = "${fixture}/consumer", to = "${work}/consumer"}},
-    {copy = {from = "${repo}/sysroot/src/scoop.crypto/test-certificates/src/root.scoop", to = "${work}/consumer/src/root.scoop"}},
+    {copy = {from = "${repo}/sysroot/libraries/base/src/scoop.crypto/test-certificates/src/root.scoop", to = "${work}/consumer/src/root.scoop"}},
 ]
 
 [[steps]]

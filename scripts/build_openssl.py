@@ -21,6 +21,7 @@ from build_support import (
     reusable,
     save_record,
 )
+from library_sources import BASE
 from target_catalog import (
     HMOS_TARGET,
     IOS_NATIVE_TARGETS,
@@ -124,7 +125,7 @@ def prepare(args):
     mingw = config == "mingw64"
     hmos = args.target == HMOS_TARGET
     windows_posix = platform.system() == "Windows" and (mingw or hmos)
-    archive = ROOT / f"sysroot/vendor/openssl/openssl-{VERSION}.tar.gz"
+    archive = BASE / f"vendor/openssl/openssl-{VERSION}.tar.gz"
     build = args.build_dir
     prefix = args.prefix
     inputs = {

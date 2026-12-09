@@ -17,9 +17,9 @@
 | 单独跨 FFI 读取输入包围盒 | 100 → 0 | 100 → 0 | 100 → 0 |
 | 原生文字绘制边界查询 | 76 → 0 | 76 → 0 | 69.3 → 0 |
 
-**激活点复用上一份已接受的结果**，包括搜遍候选点后得到的空值。输入场景相同时，只处理目标绑定、可用性或语义几何改变的节点。窗口输入区域、层叠顺序、形状、裁剪、变换或输入域变化时，按原来的顺序重新验证遮挡。丢弃的候选帧继续使用最近一次接受的几何。判断可复用需要比较精确几何，固定与悬停每帧新增 306 次原生快照比较，滚动约 211 次。下方整帧 CPU 已计入这项开销。[激活点发布](../../sysroot/src/scoop.ui/src/accessibility/root.scoop) · [语义几何](../../sysroot/src/scoop.ui/src/accessibility/scene.scoop) · [输入场景比较](../../sysroot/src/scoop.surface/src/shared/input/scene.scoop)
+**激活点复用上一份已接受的结果**，包括搜遍候选点后得到的空值。输入场景相同时，只处理目标绑定、可用性或语义几何改变的节点。窗口输入区域、层叠顺序、形状、裁剪、变换或输入域变化时，按原来的顺序重新验证遮挡。丢弃的候选帧继续使用最近一次接受的几何。判断可复用需要比较精确几何，固定与悬停每帧新增 306 次原生快照比较，滚动约 211 次。下方整帧 CPU 已计入这项开销。[激活点发布](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/accessibility/root.scoop) · [语义几何](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/accessibility/scene.scoop) · [输入场景比较](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/src/shared/input/scene.scoop)
 
-**输入几何在捕获时返回窗口逻辑坐标下的保守包围盒。**Scoop 直接排除盒外点，盒边和盒内保留原有 Skia 路径、孔洞与裁剪判定。另对同一带孔路径查询 128 × 96 个窗口点，分别测量过滤本身。两版分别把每个点的结果与原生精确查询对照，每种变换的 12,288 个结果均一致。浮点边缘、大平移抵消、镜像、斜切和奇异变换另有直接与原生 `contains` 逐点比对的测试。[命中入口](../../sysroot/src/scoop.graphics/src/native/geometry.scoop) · [原生范围计算](../../sysroot/src/scoop.graphics/native/shared/geometry.cpp) · [几何对照测试](../../sysroot/src/scoop.graphics/tests/native_geometry.scoop)
+**输入几何在捕获时返回窗口逻辑坐标下的保守包围盒。**Scoop 直接排除盒外点，盒边和盒内保留原有 Skia 路径、孔洞与裁剪判定。另对同一带孔路径查询 128 × 96 个窗口点，分别测量过滤本身。两版分别把每个点的结果与原生精确查询对照，每种变换的 12,288 个结果均一致。浮点边缘、大平移抵消、镜像、斜切和奇异变换另有直接与原生 `contains` 逐点比对的测试。[命中入口](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/src/native/geometry.scoop) · [原生范围计算](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/native/shared/geometry.cpp) · [几何对照测试](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/tests/native_geometry.scoop)
 
 | 变换 | 基线精确调用 | 改后精确调用 | 命中点数 |
 | --- | ---: | ---: | ---: |
@@ -29,7 +29,7 @@
 | 斜切与缩放 | 12,288 | 4,410 | 126 |
 | 不可逆变换 | 12,288 | 0 | 0 |
 
-**每个不可变的 `TextLayout` 在首次成功查询后保存文字绘制边界**，包含空矩形。每次读取仍检查所属线程与资源是否关闭。预热后的固定重绘每轮读取属性 9,120 次，全部复用缓存。[文字边界属性](../../sysroot/src/scoop.graphics.text/src/layout.scoop) · [线程、关闭与文字墨迹测试](../../sysroot/src/scoop.graphics.text/tests/paint_bounds.scoop)
+**每个不可变的 `TextLayout` 在首次成功查询后保存文字绘制边界**，包含空矩形。每次读取仍检查所属线程与资源是否关闭。预热后的固定重绘每轮读取属性 9,120 次，全部复用缓存。[文字边界属性](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics.text/src/layout.scoop) · [线程、关闭与文字墨迹测试](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics.text/tests/paint_bounds.scoop)
 
 ## 整帧 CPU 与托管分配
 
@@ -56,4 +56,4 @@
 
 同一窗口的 2240 × 1410 截图逐像素一致。固定重绘与往返滚动的首尾各有 115 条 AppKit 无障碍节点记录，角色、顺序、层级、标签、几何和 21 个激活点逐项一致。另将目录停在同一个滚动位置，73 条记录随滚动改变，改前改后的 115 条记录和 22 个激活点仍逐项相同。
 
-本机 release 共通过 481 项测试，另有 1 个 FPS 辅助入口由所属测试单独启动。新增的 17 步窗口测试逐帧核对中心点、替代点和空值，覆盖纯颜色变化、遮挡及换序、输入边界、同包围盒的孔洞、裁剪、变换、禁用、解绑和目标关闭。输入测试另覆盖候选帧丢弃、作用域重挂和窗口关闭。矩形和椭圆的原生裁剪基准在 8、64、256、1024 层均命中预期中心点。[窗口回归测试](../../sysroot/src/scoop.ui/tests/activation_reuse.scoop) · [输入修订测试](../../sysroot/src/scoop.surface/tests/input_hit.scoop)
+本机 release 共通过 481 项测试，另有 1 个 FPS 辅助入口由所属测试单独启动。新增的 17 步窗口测试逐帧核对中心点、替代点和空值，覆盖纯颜色变化、遮挡及换序、输入边界、同包围盒的孔洞、裁剪、变换、禁用、解绑和目标关闭。输入测试另覆盖候选帧丢弃、作用域重挂和窗口关闭。矩形和椭圆的原生裁剪基准在 8、64、256、1024 层均命中预期中心点。[窗口回归测试](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/tests/activation_reuse.scoop) · [输入修订测试](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/tests/input_hit.scoop)

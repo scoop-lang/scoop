@@ -122,20 +122,20 @@ P50 大体在 0.6 ms。oha 从预定发起时刻计算校正延迟，包含发�
 
 ## ResourceUseException 补充调查
 
-2026-12-06 在同一台机器、同一安装工具链上调查。真正的首个失败是 Darwin 接受连接后的初始化：`accept()` 已返回有效 fd，但客户端已 reset 该 TCP 连接；[socket_open.c](../../../../sysroot/src/scoop.platform/native/socket_open.c) 随后重复设置 `SO_NOSIGPIPE`，得到 `EINVAL(22)`。[Darwin accept_ready](../../../../sysroot/src/scoop.asyncio/native/darwin/socket_create.c) 将它报告为 `I/O endpoint create failed`；HTTP owner 的 `listener.accept()` 因此抛出异常，停止接受并退出。
+2026-12-06 在同一台机器、同一安装工具链上调查。真正的首个失败是 Darwin 接受连接后的初始化：`accept()` 已返回有效 fd，但客户端已 reset 该 TCP 连接；[socket_open.c](../../../../sysroot/src/scoop.platform/native/socket_open.c) 随后重复设置 `SO_NOSIGPIPE`，得到 `EINVAL(22)`。[Darwin accept_ready](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.asyncio/native/darwin/socket_create.c) 将它报告为 `I/O endpoint create failed`；HTTP owner 的 `listener.accept()` 因此抛出异常，停止接受并退出。
 
 原逻辑只在准备失败、关闭 fd 之前增加诊断的库副本，三次真实 wrk 复现均记录 `errno=22`、`SO_ERROR=54`（macOS 的 `ECONNRESET`）、`getpeername errno=22`。独立 C 程序用 `SO_LINGER={1,0}` 产生 reset，三轮共接受 1,951 个连接：`accept` 和 `fcntl(FD_CLOEXEC)` 均正常，`setsockopt(SO_NOSIGPIPE)` 全部失败为 22。另三轮跳过已继承的该选项后，1,714 个接受 fd 的准备均正常；所有这些 fd 的 `SO_NOSIGPIPE` 已为 1。地址探测一轮中，774 个连接的本地地址读取均正常、对端地址读取均失败为 22。上述计数针对已接受 fd；客户端连接失败单独记录。
 
 [公开 XNU 源码的 sosetoptlock](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/kern/uipc_socket.c) 对收发都已关闭的 socket 返回 EINVAL，与本机探针观察一致。公开源码仅用作机制参考；本机行为由 C 探针与实际失败 socket 的诊断确认。
 
-`ResourceUseException` 的传播链也已验证。[HttpServer.awaitTermination() 和 close()](../../../../sysroot/src/scoop.http.server/src/server.scoop) 都调用 [ServerState.reportFailure()](../../../../sysroot/src/scoop.http.server/src/server_state.scoop)，后者重复抛出缓存的 Throwable；[useAsync](../../../../sysroot/src/scoop.asyncio/src/resources.scoop) 将 body 与 cleanup 的异常组合。原安装 SDK 的两次身份探测和上述三次 socket 状态探测均得到 `primaryFailure === cleanupFailure` 为 true。因此这里的 cleanupFailure 是 `close()` 再次报告同一个 server failure，不代表观察到了另一个独立的关闭系统调用失败。
+`ResourceUseException` 的传播链也已验证。[HttpServer.awaitTermination() 和 close()](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.server/src/server.scoop) 都调用 [ServerState.reportFailure()](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.server/src/server_state.scoop)，后者重复抛出缓存的 Throwable；[useAsync](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.asyncio/src/resources.scoop) 将 body 与 cleanup 的异常组合。原安装 SDK 的两次身份探测和上述三次 socket 状态探测均得到 `primaryFailure === cleanupFailure` 为 true。因此这里的 cleanupFailure 是 `close()` 再次报告同一个 server failure，不代表观察到了另一个独立的关闭系统调用失败。
 
 | 仓库外对照 | 结果 |
 | --- | --- |
 | 只跳过重复设置 `SO_NOSIGPIPE`，保留其他原逻辑 | 3／3 服务仍退出，异常改为 `TCP address failed (native code 22)` |
 | 接受阶段读取并保存地址、丢弃对端地址已失效的连接、使用 listener 已设置并继承的 `SO_NOSIGPIPE` | 3／3 服务保持运行；每次连续执行两轮 1 秒后立即 3 秒的 256 连接压测，随后 14 个响应核验全部通过 |
 
-只跳过选项设置不能解决地址读取竞态：原实现的 [TcpListener](../../../../sysroot/src/scoop.asyncio/src/tcp_listener.scoop) 在原生接受完成、切换到目标事件循环构造 `TcpStream` 时才查询本地和对端地址，客户端可以在这段时间 reset。调查据此将修复位置限定在 Darwin 创建连接的边界，要求保存成功读取的地址，并继续正常报告真实 listener 错误。
+只跳过选项设置不能解决地址读取竞态：原实现的 [TcpListener](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.asyncio/src/tcp_listener.scoop) 在原生接受完成、切换到目标事件循环构造 `TcpStream` 时才查询本地和对端地址，客户端可以在这段时间 reset。调查据此将修复位置限定在 Darwin 创建连接的边界，要求保存成功读取的地址，并继续正常报告真实 listener 错误。
 
 接受层副本的 12 个压力窗口共完成 2,401,499 个请求，仍记录 5,745 次 read、31 次 write 错误，connect／HTTP status／timeout 计数均为零。它验证了处理失效连接可以避免整个服务退出，尚未完成突发场景的完整修复验收。这些诊断样本未纳入正式性能成绩。调查未修改仓库生产源码或原安装工具链，临时 SDK、差异和日志保存在仓库外。
 
@@ -147,7 +147,7 @@ P50 大体在 0.6 ms。oha 从预定发起时刻计算校正延迟，包含发�
 
 HTTP 重连回归还暴露了 connect 的可写通知之后才查询地址的竞态。连接端在 SO_ERROR 为零后检查实际对端地址，尚未完成连接时保持原等待；快照查询期间的真实连接错误用于本次创建失败，不自动重连。公开 Scoop API、runtime ABI 和 HTTP server 的失败报告合同保持。
 
-新增 [Darwin TCP 创建回归](../../../../sysroot/src/scoop.asyncio/test-platform/darwin/tcp_creation.scoop) 与 [HTTP 断流重连回归](../../../../sysroot/src/scoop.http.server/test-platform/standalone/server_resets.scoop)。前者的三项测试在原 SDK 上均失败，在修复 SDK 上均通过，分别覆盖接受地址快照、排队 reset 后的健康接受／取消／清理、连接地址快照；每项覆盖 IPv4 和 IPv6。HTTP 用例连续四轮各启动 256 个客户端，收到响应首字节后关闭未读完的连接；故意断流阶段允许真实 reset／broken-pipe，每轮随后完整核验健康响应，最后验证 graceful shutdown、awaitTermination 和 close。
+新增 [Darwin TCP 创建回归](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.asyncio/test-platform/darwin/tcp_creation.scoop) 与 [HTTP 断流重连回归](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.server/test-platform/standalone/server_resets.scoop)。前者的三项测试在原 SDK 上均失败，在修复 SDK 上均通过，分别覆盖接受地址快照、排队 reset 后的健康接受／取消／清理、连接地址快照；每项覆盖 IPv4 和 IPv6。HTTP 用例连续四轮各启动 256 个客户端，收到响应首字节后关闭未读完的连接；故意断流阶段允许真实 reset／broken-pipe，每轮随后完整核验健康响应，最后验证 graceful shutdown、awaitTermination 和 close。
 
 release 验证结果：`scoop.platform` **131／131**、`scoop.asyncio` **206／206**（另 4 项原有忽略）、`scoop.http.server` **178／178**，共 **515 项通过**。C 变更通过 clang-format 22.1.8 格式检查和 Apple Clang 21 的 `-Wall -Wextra -Werror` 语法检查。最初并行构建期间一次已有 TTY resize 用例超时，原版和修复版独立对照均通过，最终完整 asyncio 复跑通过；没有修改或放宽该 TTY 用例。
 

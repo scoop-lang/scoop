@@ -24,13 +24,13 @@
 | 范围 | 已有事实 | 本轮工作 |
 | --- | --- | --- |
 | SVG | 固定 Skia `f326a1e25fc736704063922b9ce76b527b1c5efe` 含 SVG DOM；[构建脚本](../../scripts/build_skia.py) 关闭 SVG／Expat，未发布 SVG 模块和头文件 | 启用依赖、增加普通图形 Cone、UI 展示和 Lucide 资源 |
-| 图形接入 | [withSkiaCanvas](../../sysroot/src/scoop.graphics/src/native/canvas.scoop) 提供受作用域约束的原生画布借用；graphics.text 已使用相同通路 | SVG 直接绘制到现有 CPU／GPU Canvas |
-| 字体装载 | [FontCollection](../../sysroot/src/scoop.graphics.text/src/fonts.scoop) 已有 `register(bytes, family, collectionIndex)`，native 复制数据并建立字体；Paragraph 保留快照 | 补目录、元数据、精确选择、复用已打开字面和选择替换 |
-| 字体变体 | [TextStyle](../../sysroot/src/scoop.graphics.text/src/style.scoop) 已有 weight／width／slant、FontVariation 与 OpenType feature，已有实际轴绘制测试 | 补可发现的轴／命名实例和有明确范围的选择入口 |
-| UI 字体更新 | UiWindow.defaultFonts 可替换；[FontWatch](../../sysroot/src/scoop.ui/src/layout/dependencies.scoop) 仅在已经请求的帧中检查 revision | 字体登记改变后按需唤醒实际使用者，不能等待偶然重绘 |
+| 图形接入 | [withSkiaCanvas](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/src/native/canvas.scoop) 提供受作用域约束的原生画布借用；graphics.text 已使用相同通路 | SVG 直接绘制到现有 CPU／GPU Canvas |
+| 字体装载 | [FontCollection](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics.text/src/fonts.scoop) 已有 `register(bytes, family, collectionIndex)`，native 复制数据并建立字体；Paragraph 保留快照 | 补目录、元数据、精确选择、复用已打开字面和选择替换 |
+| 字体变体 | [TextStyle](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics.text/src/style.scoop) 已有 weight／width／slant、FontVariation 与 OpenType feature，已有实际轴绘制测试 | 补可发现的轴／命名实例和有明确范围的选择入口 |
+| UI 字体更新 | UiWindow.defaultFonts 可替换；[FontWatch](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/layout/dependencies.scoop) 仅在已经请求的帧中检查 revision | 字体登记改变后按需唤醒实际使用者，不能等待偶然重绘 |
 | 桌面对象 | window 已有 owner、native lease、DesktopImage、Menu 和应用级 UI 挂载；托盘独立实现 | 复用生命周期和图像／菜单数据，增加 Taskbar／Dock 与通知 |
 | 应用部署 | [scoop-bundle](../scoop-bundle/DESIGN.md) 已有 macOS app、Linux desktop metadata 和 Windows NSIS／MSI | 补本轮实际需要的应用标识、通知注册及原生启动任务字段 |
-| Windows 形状 | 有 SetWindowRgn、DWM 外观接口、Surface Accepted 区域发布；[Windows Surface](../../sysroot/src/scoop.surface/native/windows/surface.cpp) 已使用 DirectComposition 和预乘 alpha | 检查 demo 与 Client 窗框组合，修复真实边框／区域问题 |
+| Windows 形状 | 有 SetWindowRgn、DWM 外观接口、Surface Accepted 区域发布；[Windows Surface](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/native/windows/surface.cpp) 已使用 DirectComposition 和预乘 alpha | 检查 demo 与 Client 窗框组合，修复真实边框／区域问题 |
 
 ### 2.1 Cone 分层
 
@@ -270,9 +270,9 @@ UI 包装提供 scope-owned 通知控制器和普通操作回调。发送通知�
 
 ### 7.1 问题定位时的证据
 
-1. [DocumentView](../../sysroot/src/scoop.ui.component/examples/native-desktop/src/document.scoop) 的 matchShape 默认 false；默认打开的是“Visual shape only”，不是原生 bounding region 模式。自动 smoke 会把它设为 true，因此不能用 smoke 成功推断默认人工路径正确。
-2. [ShapeView](../../sysroot/src/scoop.ui.component/examples/native-desktop/src/dialogs.scoop) 已请求 Client、透明背景和椭圆 clip，但仅在 matched 时设置 windowShape／inputShape。窗口初始尺寸是 390×390，resizable 仍沿默认值。
-3. [Win32 sw_style](../../sysroot/src/scoop.window/native/windows/window.c) 对 Client 使用 WS_POPUP，但 resizable 时仍添加 WS_THICKFRAME。它与 DWM 可见边框是否形成报告中的现象，需要真实窗口验证；不能仅看到该 bit 就把所有 Client 窗口的缩放能力删掉。
+1. [DocumentView](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/native-desktop/src/document.scoop) 的 matchShape 默认 false；默认打开的是“Visual shape only”，不是原生 bounding region 模式。自动 smoke 会把它设为 true，因此不能用 smoke 成功推断默认人工路径正确。
+2. [ShapeView](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/native-desktop/src/dialogs.scoop) 已请求 Client、透明背景和椭圆 clip，但仅在 matched 时设置 windowShape／inputShape。窗口初始尺寸是 390×390，resizable 仍沿默认值。
+3. [Win32 sw_style](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/native/windows/window.c) 对 Client 使用 WS_POPUP，但 resizable 时仍添加 WS_THICKFRAME。它与 DWM 可见边框是否形成报告中的现象，需要真实窗口验证；不能仅看到该 bit 就把所有 Client 窗口的缩放能力删掉。
 4. Surface 已经使用 CreateSwapChainForComposition、DirectComposition visual 与 DXGI_ALPHA_MODE_PREMULTIPLIED。没有证据支持以重写透明合成后端作为前置。
 5. 原生区域通过内容到外框偏移和 DPI 换算，并在尺寸／窗框变化后失效。Surface 比较 frameRevision，只在 Accepted 帧发布新区域。继续沿这一既有协议修复。
 

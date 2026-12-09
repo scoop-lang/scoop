@@ -1,8 +1,0 @@
-package scoop.readline
-
-import scoop.platform.io.standardInput
-import scoop.platform.io.standardOutput
-
-/** Mobile applications can redirect stdin; interactive editing is driven by Editor.start. */
-internal fun Editor.readDefaultLine(prompt: String, initial: String, cursor: Long): String =
-    readLineFrom(standardInput, standardOutput)

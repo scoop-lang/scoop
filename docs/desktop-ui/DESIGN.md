@@ -41,7 +41,7 @@ Linux 当前交付与验证边界见 [Window 规范第 12 节](../specs/SCOOP-WI
 | UI 更新 | State、Props、Element.update、scope 资源归属；逻辑更新不依赖 drawable | 应用级原生挂载、原生回调归属、原生附属声明 |
 | 自绘菜单 | DropdownMenu／ContextMenu／Menubar 支持 View、样式、受控关闭及 Portal | 原生菜单的受约束模型与组件，不继承无法实现的自绘保证 |
 
-源码依据：[窗口样式](../../sysroot/src/scoop.window/native/windows/window.c)、[AppKit 外观](../../sysroot/src/scoop.window/native/darwin/properties.m)、[UI 宿主](../../sysroot/src/scoop.ui/src/host/host.scoop)、[状态观察](../../sysroot/src/scoop.ui/src/state/observation.scoop)、[现有菜单值](../../sysroot/src/scoop.ui.component/src/menus/values.scoop)。
+源码依据：[窗口样式](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/native/windows/window.c)、[AppKit 外观](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/native/darwin/properties.m)、[UI 宿主](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/host/host.scoop)、[状态观察](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/state/observation.scoop)、[现有菜单值](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/menus/values.scoop)。
 
 Windows 的 Window／Surface 后端已存在，但上层控件基础还有独立的[Windows 交接项](../ui/component-foundations/PLATFORM.md)。新增组件的 Windows 验收必须以这些实际依赖完成为前提，不能把 Win32 或 D3D12 已存在等同于整个 UI 依赖闭包已经可用。
 
@@ -508,7 +508,7 @@ window 通过应用资源登记通知 tray 收尾，不遍历托盘私有对象�
 
 最后编写一个完整的桌面能力 demo，统一展示原生菜单栏／popup、托盘与邻近弹窗、可定制／异形窗口、owned 工具窗口、Owner／Application 模态、一次 raise／持续 topmost、原生打开／保存／目录面板，以及响应式 UI 包装和有序退出。demo 使用公共 API，明确引入托盘组件 Cone；在 macOS、Windows、Linux Wayland／X11 上展示实际支持的操作，能力缺失时说明原因并演示明确选择的降级，不伪造结果。
 
-示例入口位于 [native-desktop](../../sysroot/src/scoop.ui.component/examples/native-desktop/README.md)。正常启动提供交互展示；`--help` 不创建原生 Application，`--smoke` 在显示会话内验证有界的窗口、菜单、模态、文件面板和无窗口应用流程。实际平台结果与交互限制继续记录在[实施记录](PROGRESS.md)。
+示例入口位于 [native-desktop](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/native-desktop/README.md)。正常启动提供交互展示；`--help` 不创建原生 Application，`--smoke` 在显示会话内验证有界的窗口、菜单、模态、文件面板和无窗口应用流程。实际平台结果与交互限制继续记录在[实施记录](PROGRESS.md)。
 
 代表使用场景：
 
@@ -561,7 +561,7 @@ Linux 验证区分 X11／XWayland、Wayland、桌面 Shell／托盘宿主、GTK�
 
 窗口归属、模态和原生文件面板的官方依据集中在[配套设计第 9 节](WINDOWS-AND-DIALOGS.md#9-平台依据)。
 
-- 当前 Linux 基线：[Window 规范第 12 节](../specs/SCOOP-WINDOW-SPEC.md#12-linux-wayland-与-x11-后端)、[Linux GUI 实施记录](../linux-gui/PROGRESS.md)、[GTK 宿主源码](../../sysroot/src/scoop.window/native/linux/window.c)。
+- 当前 Linux 基线：[Window 规范第 12 节](../specs/SCOOP-WINDOW-SPEC.md#12-linux-wayland-与-x11-后端)、[Linux GUI 实施记录](../linux-gui/PROGRESS.md)、[GTK 宿主源码](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/native/linux/window.c)。
 - GTK：[GtkPopoverMenuBar](https://docs.gtk.org/gtk4/class.PopoverMenuBar.html)、[GtkPopoverMenu](https://docs.gtk.org/gtk4/class.PopoverMenu.html)、[GdkSurface.set_input_region](https://docs.gtk.org/gdk4/method.Surface.set_input_region.html)、[GdkToplevel.begin_move](https://docs.gtk.org/gdk4/method.Toplevel.begin_move.html)。
 - 托盘依赖核对：[libayatana-appindicator 构建依赖](https://github.com/AyatanaIndicators/libayatana-appindicator/blob/main/CMakeLists.txt)。
 

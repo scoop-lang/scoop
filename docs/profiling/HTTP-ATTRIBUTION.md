@@ -10,7 +10,7 @@
 
 在 Apple M3 Ultra 上，用原负载交错测七轮。4 worker 的 HTTP/1.1 `/small` 普通版和热库版的每请求 CPU 分别为 44.09 和 43.89 µs，其中系统 CPU 分别为 26.27 和 26.30 µs。每请求的 Unix 系统调用分别为 9.89 和 9.97 次，任务指令数为 172,528 和 172,850。相同普通二进制换一个标签得到 45.03 µs/请求。精确反馈在应用和服务端库采用了额外内联和分支权重，实测请求路径上的指令和系统调用差异仍落在普通版的重复波动内。
 
-独立采样在网络调用、worker 唤醒和 GC 中看到了持续工作。`/echo` 的阻塞栈包含 socket 收发、dispatch 完成通知和 worker 唤醒管道。线程栈采样会计入阻塞时间，CPU 占比采用上述进程计量。HTTP 解码器的 `httpCopyBytes` 在普通和热库版中都出现在受管代码栈顶。它来自预编译的 `scoop.http`，两版最终 Arm64 正文都为 908 字节，均保留逐字节加载和存储循环。重编 `scoop.http.server` 覆盖应用的服务逻辑，未覆盖这个解码器或底层事件循环。[编解码器](../../sysroot/src/scoop.http/src/backend/bytes.scoop) · [Darwin 事件循环](../../sysroot/src/scoop.asyncio/native/darwin/loop.c)
+独立采样在网络调用、worker 唤醒和 GC 中看到了持续工作。`/echo` 的阻塞栈包含 socket 收发、dispatch 完成通知和 worker 唤醒管道。线程栈采样会计入阻塞时间，CPU 占比采用上述进程计量。HTTP 解码器的 `httpCopyBytes` 在普通和热库版中都出现在受管代码栈顶。它来自预编译的 `scoop.http`，两版最终 Arm64 正文都为 908 字节，均保留逐字节加载和存储循环。重编 `scoop.http.server` 覆盖应用的服务逻辑，未覆盖这个解码器或底层事件循环。[编解码器](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http/src/backend/bytes.scoop) · [Darwin 事件循环](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.asyncio/native/darwin/loop.c)
 
 ## 上一轮的回显尾延迟
 
@@ -29,7 +29,7 @@
 
 ## 正文快照的针对性优化
 
-解码器在 native 输入借用期内调用 core 的 `copyBytesFromPointer`，一次复制所需区间并交付独立数组。修复后最终 Arm64 帮助函数为 436 字节，调用的 core 函数使用 `memcpy`。新测试以二进制正文覆盖完整字节范围，在消费解码事件前覆写输入缓冲，再逐字节核验 1 KiB 快照。完整 HTTP Cone 的 332 项测试通过。[独立修复 #352](https://github.com/scoop-lang/scoop/pull/352) · [快照测试](../../sysroot/src/scoop.http/tests/http1_decode.scoop)
+解码器在 native 输入借用期内调用 core 的 `copyBytesFromPointer`，一次复制所需区间并交付独立数组。修复后最终 Arm64 帮助函数为 436 字节，调用的 core 函数使用 `memcpy`。新测试以二进制正文覆盖完整字节范围，在消费解码事件前覆写输入缓冲，再逐字节核验 1 KiB 快照。完整 HTTP Cone 的 332 项测试通过。[独立修复 #352](https://github.com/scoop-lang/scoop/pull/352) · [快照测试](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http/tests/http1_decode.scoop)
 
 五轮交错的公开解码 API 测量中，HTTP/1 的 64 KiB 正文每次 CPU 从 32.63 µs（28.39–41.57）降至 10.57 µs（10.17–11.12）。HTTP/2 的 16 KiB 正文从 10.72 µs（9.58–12.79）降至 4.64 µs（4.50–4.75）。另用与网络回显相同的 1 KiB 正文单测 HTTP/1 解码，七轮、每轮 40,000 次，每次 CPU 从 1.008 µs（0.988–1.149）降至 0.598 µs（0.576–0.772）。
 

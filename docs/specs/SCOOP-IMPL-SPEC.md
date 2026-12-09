@@ -1399,6 +1399,8 @@ Apple Clang native 对象中的 `_objc_msgSend$<selector>` 未定义引用由 Da
 
 LIR foundation 以必需的 Boolean `native_cxx` 保存当前 Cone 在所选 target 下的显式 C++ 运行库需求；该字段与普通 native library 表一起进入 Code。foundation wire 为 8；production/8 不再复制这一数据，读取方采用同一份 foundation。需求不依赖是否选中 C++ 文件，也不从机器符号推断。C++ 编译器沿已选择 C driver 的配套位置解析，保留相同 target、sysroot 和环境；以实际目标 headers、对象和链接配置判断相容性，不要求 C/C++ driver 的完整版本文本相等；缺失配套 driver、标准库或 ABI 配置直接诊断。
 
+独立维护的 Cone 可以使用所选 Scoop SDK 的公共 C 头。平台库用于跨 Cone 的文件句柄、路径、终端、套接字和进程声明由 `scoop.platform` 维护，开发 sysroot 和发行源码包将这些头连同所需的内部引用按原相对层次装入 `include/scoop/platform/`。使用方通过 `#include <scoop/platform/...>` 引用。链接所用实现仍来自目标的 `scoop.platform.slib`。
+
 native 与 runtime 的真实编译保存源码、depfile 中实际使用的头文件（含 scoop_rt.h）、include 配置及影响 include 选择的目录状态。后续先检查这些输入的 metadata；全部未变化时不调用预处理器、不读取全部头文件。增加、删除或改变 include 搜索输入后重新发现并编译必要部分；所选 target、宏、SDK、C/C++ 配置与诊断位置沿正常工具调用传递。不为构建中外部替换输入建立稳定性检测、重试或不可变预处理镜像。
 
 Cone native 构建共用本次对象输出目录存放必要的 depfile 和中转输入，不为每个源码建立临时目录。GCC、Clang 与 clang-cl 通过 stdin 接收内存中的预处理文本，输入语言明确选择 C／C++／ObjC 的预处理形式；cl 保留一个可复用的必要输入文件。宏处理、已展开的 include 名称及诊断行映射仍由一次正常预处理取得：单独的编译 depfile 不包含实际 include 搜索候选，不能据此省略这一步。源码之间的宏作用域、静态定义和初始化顺序保持原翻译单元语义。
@@ -1571,7 +1573,7 @@ sysroot 采用同一源码与产物布局：`src/<cone-name>` 保存普通 Cone�
 
 文本算法由普通 Scoop 系统 Cone 交付：`scoop.text.backend` 提供共享 NFC、完整大小写及属性，`scoop.charset` 提供全部编码、字素／字典词分段及终端列宽，`scoop.idna` 提供 UTS #46 域名与原始 Punycode。Unicode 数据统一为 18.0.0，转换状态采用普通值类型。窗口 Linux 字符比较依赖共享 Unicode Cone。各库通过既有 `.slib` 构建和链接，不再交付 Rust 文本归档、文本 C ABI、目标 Rust 标准库通知或单独的文本准备入口。
 
-固定标准输入、采用的参考源码及其许可位于 `vendor/text_backend`。维护者显式运行 `scripts/generate_text_data.py` 转换本地输入，生成结果经既有 includeBytes 发射；普通构建不运行生成器、Cargo 或新增原生文本入口。发行的 base 组件收集实际采用的 Unicode、WHATWG、ICU4X、Punycode 和 unicode-width 许可。具体行为及表示见[迁移设计](../text-backend/DESIGN.md)、[共享 Unicode 规范](SCOOP-TEXT-BACKEND-SPEC.md)、字符集与 IDNA 规范。此迁移不改变产物格式或 runtime ABI。
+固定标准输入、采用的参考源码及其许可位于 `vendor/text_backend`。维护者显式运行 `sysroot/libraries/base/scripts/generate_text_data.py` 转换本地输入，生成结果经既有 includeBytes 发射；普通构建不运行生成器、Cargo 或新增原生文本入口。发行的 base 组件收集实际采用的 Unicode、WHATWG、ICU4X、Punycode 和 unicode-width 许可。具体行为及表示见[迁移设计](../text-backend/DESIGN.md)、[共享 Unicode 规范](SCOOP-TEXT-BACKEND-SPEC.md)、字符集与 IDNA 规范。此迁移不改变产物格式或 runtime ABI。
 
 post-install 在所选目标的组件包（含预编译系统 `.slib` 的 `lib-base-<target>` 包，以及可选的 `lib-gui-<target>` 包）安装完成后，使用配套工具为这些目标已安装的内置库源码生成文档。文档入口位于 SYSROOT 的 `docs/index.html`，按目标生成的共同站点位于 `docs/<canonical-target-triple>/`；页面、搜索、资源及内嵌源码保存在安装根，跨库导航遵守该目标的真实声明身份。内置库 Markdown 中指向仓库 `docs/`、`scripts/`、`tests/` 或可选 `vendor/` 的相对链接，在组装时改为本次源码 revision 的 GitHub 链接；这些设计及维护文档作为外部参考，库内资源仍使用相对链接并随离线站点提供。文档警告或生成失败使 post-install 返回非零状态；安装器保留已装工具链并提示用 `scoop-install docs` 重试。此步骤属于显式安装编排，普通 `scoop doc` 不隐式准备 sysroot；`.slib` 不增加完整源码、注释正文或文档缓存。
 

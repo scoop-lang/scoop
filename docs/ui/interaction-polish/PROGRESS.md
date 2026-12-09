@@ -65,7 +65,7 @@
 
 - Windows TSF 的独立选区变化沿同一 UTF-8 文本事务提交，保留选区方向、composition 与修订；选择本身不经过正文过滤，也不生成撤销项。GTK PRIMARY 的拥有、替换和清理独立于 Clipboard；两类文本宿主发布可复制选区，中键先读旧 PRIMARY，再按 Accepted 落点执行原粘贴策略。
 - 通过公开接口接入系统拼写／语法建议、可选自动替换、词典、Services 和长按触觉；控件及包装透传配置。检查结果只读，建议和服务返回绑定原文档／修订，自动替换与应用 policy 合并为一次编辑；受保护／遮蔽正文不自动导出。平台能力与完整原生文本检查客户端的边界见 [TEXT-SERVICES.md](TEXT-SERVICES.md)。
-- 将已有触摸示例扩展为[双窗口交互展示](../../../sysroot/src/scoop.ui.component/examples/touch-input/README.md)：滚动／文本配置、单多行编辑、虚拟重排、文本／URL／文件接收、图像变换和模态共用公共 API；重排、粘贴、文件选择及变换均有按钮／菜单等价入口。源完成按实际 Copy／Move 处理，原地重排不再次删除，源版本变化保留原数据。
+- 将已有触摸示例扩展为[双窗口交互展示](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/touch-input/README.md)：滚动／文本配置、单多行编辑、虚拟重排、文本／URL／文件接收、图像变换和模态共用公共 API；重排、粘贴、文件选择及变换均有按钮／菜单等价入口。源完成按实际 Copy／Move 处理，原地重排不再次删除，源版本变化保留原数据。
 - macOS 集中验证通过：9 个生产库、4 个测试程序及双窗口示例 release 构建，三层 API 文档生成与 13 项接口查询，修改源码格式与原生严格编译。运行首轮 13 个独立测试容器共 35 项全部通过，覆盖 UTF-8 选区／composition、拼写范围、编辑策略／撤销、PRIMARY 生命周期的不可用分支、组件透传及重排完成。App 用例不请求前台激活；未改动的设备与拖放结果复用。
 - 编译阶段的 FFI Unsafe 范围、可空标签、builder 接收者及测试状态捕获问题已集中修完；运行首轮没有遗留失败。Windows／Linux 的目标编译、PRIMARY 真实协议传输、系统服务实际提供者、触觉设备和读屏器保留在二级，不据本机模型用例宣称通过。
 
@@ -81,14 +81,14 @@
 - 三平台共用 Window／UI 拖放来源、目标和文本事务。Windows 接入 OLE 与真实兼容鼠标入口，GTK 接入 GDK 内容提供者及异步接收；UI 不重复接收系统提升的鼠标交互。直接 Touch／Pen 来源使用既有 ContactId、阈值和 claimContacts，系统接管收束普通输入；选区拖出保留端点把手、滚动竞争、Copy／Move 与单次撤销合同。
 - 文本输入公开用途、软键盘请求与实际遮挡状态；受保护用途优先 Password，自动请求只按明确输入执行一次。Windows 使用公开 TSF／InputPane，GTK 只提供公开的显示能力，macOS 明确返回不支持。真实遮挡沿 Accepted 几何显露 caret，支持浮动键盘四侧可用空间，用户定位中断旧请求，隐藏后不恢复过时位置。
 - 输入框外边距、候选项、Combobox、Sidebar、Chart 与附件滚动接入直接输入。Tooltip／HoverCard 默认允许长按，释放后保持、外部按下或失活关闭，普通短按继续执行原动作；图表通过短按选择数据，键盘与语义入口共用模型。自定义手势仍沿已有原始接触与归属边界扩展。
-- 新增 [触摸输入示例](../../../sysroot/src/scoop.ui.component/examples/touch-input/README.md)，更新跨平台拖放示例、规范与编程材料。生产依赖构建、两个示例的 release 构建、三层 API 文档生成及 14 项接口查询通过。macOS 本批 14 个独立测试容器共 32 项通过，覆盖来源准备／延迟结果、系统接管取消、用途／遮挡几何、Accepted 视口显露及停止、平台复制键、组件选项、菜单实际动作与图表 Touch／Pen 选择。70 个 Scoop 文件与 31 个 native 文件格式、macOS 新增原生代码严格语法／警告检查通过。窗口测试没有请求系统前台激活，未重复已有设备验收。
+- 新增 [触摸输入示例](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/touch-input/README.md)，更新跨平台拖放示例、规范与编程材料。生产依赖构建、两个示例的 release 构建、三层 API 文档生成及 14 项接口查询通过。macOS 本批 14 个独立测试容器共 32 项通过，覆盖来源准备／延迟结果、系统接管取消、用途／遮挡几何、Accepted 视口显露及停止、平台复制键、组件选项、菜单实际动作与图表 Touch／Pen 选择。70 个 Scoop 文件与 31 个 native 文件格式、macOS 新增原生代码严格语法／警告检查通过。窗口测试没有请求系统前台激活，未重复已有设备验收。
 - 编译轮次中已修复消费者类型／导入与旧测试接口；源码核对同时修复平台复制键、周期拖放回调中的重入关闭保活、不可用目标停止定时器及 GTK 空文本来源。真实触屏／笔、原生软键盘、Windows／Linux 目标构建和外部客户端仍在二级，不能由本机受控输入或源码实现替代。
 
 ### Accessibility 整批实现与本地验证
 
 - 公共模型与三平台投影的实现已补齐：状态、选择／展开、数值范围、实时公告、表格与虚拟集合、文本范围与子对象、实际布局显露、模态边界和关系生命周期。Windows 使用 UI Automation，Linux 通过公开 GtkAtSpiSocket 与 AT-SPI 接入现有 GTK 应用树；不另建应用循环。此处记录实现范围，不代表 Windows／Linux 已通过平台验收。
 - 控件接入覆盖基础编辑与选择、菜单／Tabs／Dialog、Calendar／DatePicker、OTP、表格／Chart、Command／Combobox、虚拟列表和会话控件。动作沿已有业务控制器和 Binding，拒绝的修改保留真实状态；装饰内容默认不增加无意义节点。Toast 和显式公告沿 busy 祖先合并延迟，隐藏、模态背景及保护文本不交付迟到公告。
-- 本轮测试源码覆盖稳定代理与表格、保留文本范围的编辑映射、公告合并、受控控件动作、表头与合并单元格、模态背景旧引用。新增可运行示例见 [accessibility](../../../sysroot/src/scoop.ui.component/examples/accessibility/README.md)。新增窗口场景不请求系统激活；已经确认的真实设备与拖放结果继续复用。
+- 本轮测试源码覆盖稳定代理与表格、保留文本范围的编辑映射、公告合并、受控控件动作、表头与合并单元格、模态背景旧引用。新增可运行示例见 [accessibility](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/accessibility/README.md)。新增窗口场景不请求系统激活；已经确认的真实设备与拖放结果继续复用。
 - 统一格式化、本机 native 严格语法／警告检查、生产依赖及受影响测试 Cone 的编译、示例 release 构建与 API 文档生成／查询通过。macOS 本轮共 22 项通过：Window 集合／表格／发布与原生模型 8 项，UI 文本／内容／显露 7 项，组件基础／组合控件／模态／选择／滚动／虚拟集合 7 项。每个窗口测试类在独立进程运行，未请求前台激活；Windows／Linux 尚未进行本轮目标编译或平台运行。
 - 首轮缺陷已闭合：文本模型更新所有登记范围文档，取消对活跃编辑宿主的错误依赖；模型先行、旧场景尚待逻辑更新时保留范围暂不可用，正常版本差不再导致发布失败；解除并恢复宿主绑定不会复活旧范围。新增无 drawable 的模型事务回归覆盖插入／undo／reset、保护、换绑和关闭，原生编辑动作场景检查暂不可用及下一次发布恢复。表头关系用例等待既有逻辑更新，测试按完整容器名隔离执行，避免类名子串误选另一 Application。
 
@@ -114,7 +114,7 @@
 - AppKit 的 Magnify／Rotate／Swipe 沿 Window input 和原队列交付；倍率增量、顺时针弧度、向右／向下的离散方向在平台边界明确转换。连续缩放与旋转分别维护活动状态，失焦、模态及原生接管沿已有取消入口终止，迟到更新不重启。原生手势不伪造触点或修改鼠标按钮。
 - Surface 在 Began 时记录最近 Accepted 几何的目标路径；后续交付沿该路径，目标／边界失效、失焦和关闭显式取消。短暂打开又关闭边界也终止原序列，不因最终路径相同而继续默认行为。局部位置随当前 Accepted 几何转换，倍率与角度保持原单位；滚轮残量和 momentum 路由不参与手势消费。
 - UI 的 `ComponentScope.transformGesture` 明确组合缩放与旋转，报告累计值、本次增量和完整结束／取消。选项变更、无效累计变换、阻止结束事件和处理器内关闭均清理会话；关闭只注销自己的登记。后续原始 contact 与自定义识别继续沿统一输入和归属边界接入，未提前加入识别器插件或占位 API。
-- [可运行示例](../../../sysroot/src/scoop.ui/examples/gestures/README.md)使用同一业务操作处理卡片缩放、旋转、恢复和切换；按钮提供 Tab、Enter／Space 与语义 Invoke。已用真实应用检查画面、焦点边框、按钮／键盘结果和原生语义树更新，修正了角度显示截断。补充 `SemanticRole.Image` 与 AppKit 图像角色映射，图像名称和几何沿现有合同发布，不隐含点击或焦点动作。
+- [可运行示例](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/examples/gestures/README.md)使用同一业务操作处理卡片缩放、旋转、恢复和切换；按钮提供 Tab、Enter／Space 与语义 Invoke。已用真实应用检查画面、焦点边框、按钮／键盘结果和原生语义树更新，修正了角度显示截断。补充 `SemanticRole.Image` 与 AppKit 图像角色映射，图像名称和几何沿现有合同发布，不隐含点击或焦点动作。
 - aarch64-apple-darwin release 共 21 项定向回归通过：Window 原生手势与既有 AppKit 输入各 1 项、Surface 手势路由 7 项及滚动回归 10 项、UI 组合手势实窗 1 项、含 Image 的 Window accessibility 原生方法 1 项。4 个 GUI 场景分别在独立进程执行。手势用例通过受控 NSEvent 属性进入生产 responder／队列，验证单位、相位、取消和组合。用户另在示例中确认真实触控板捏合与双指旋转正常，卡片和数值同步、松手后停止；原生 Swipe 的真实设备输入及读屏器验收仍待完成。
 - Scoop 格式与检查、Darwin 生产输入和新增原生测试的严格语法／警告检查通过。Window、Surface、UI 规范、accessibility 设计、README、示例与编程材料同步，三库生成 API 的导入路径和签名已核对；Window、Window.asyncio、Surface、UI、Style、四套主题与 Component 共 10 个开发产物已更新。Windows／GTK 手势采集、直接触屏与完整设备矩阵仍按 S8 推进。
 
@@ -377,7 +377,7 @@ required／invalid 等表单状态、复杂焦点、模态和其余控件仍按 
 
 - 新增 DragFormat／DragEffect、metadata DropOffer、自有 DragContent／DropRequest 和 Window.registerDropTarget。每窗一个资源；单项文本／URL 支持多表示，Files 要求完整列表，Enter／Over／prepare 不读正文，Drop 返回实际接收结果。已协商 Move 不在 BOOL 阶段改成 Copy。
 - AppKit destination 处理当前格式／effect、窗口逻辑位置、修饰键及同进程标记；handler 替换、禁用、读取期间状态变化、关窗、迟到调用和重入撤销旧协商。业务同步完成，数据复制后归接收者，不保留 pasteboard 指针。正常延迟原生操作允许在普通 pump 退栈后完成 leave，业务与更深原生重入仍拒绝。
-- 新增[拖放测试 Cone](../../../sysroot/src/scoop.window/tests-cones/drag-drop/README.md)，24 个主队列协议步骤通过：真实独立 pasteboard、延迟正文、Unicode／空串／URL／真实文件、多表示、拒收与不部分接收、重入、handler 自关／关窗、保留旧 view、Context 与异常收尾；在 native payload 释放后的 owner 回调继续读取已接收值。测试自行清理临时文件和 pasteboard。
+- 新增[拖放测试 Cone](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/tests-cones/drag-drop/README.md)，24 个主队列协议步骤通过：真实独立 pasteboard、延迟正文、Unicode／空串／URL／真实文件、多表示、拒收与不部分接收、重入、handler 自关／关窗、保留旧 view、Context 与异常收尾；在 native payload 释放后的 owner 回调继续读取已接收值。测试自行清理临时文件和 pasteboard。
 - Window 生产源码检查与 release 构建、测试源码检查、新增原生运行及既有 Window accessibility 原生回归通过。7 个 Scoop 文件和 5 个 native 文件格式检查、Objective-C 严格编译通过；API 查询核对工厂、公共值、handler 默认值及资源访问器和导入。
 - 同步 Window 拖放规范、主规范、设计、计划、README 与编程导航，局部 Markdown 链接核查通过；临时 API 站点清理，保留开发产物和共享缓存。
 
@@ -389,7 +389,7 @@ required／invalid 等表单状态、复杂焦点、模态和其余控件仍按 
 - UI 的 scope.dropTarget 借用挂载已有 InputArea，按需创建每根唯一的 AppKit 接收资源；候选只沿逻辑父链回退，Drop 重新确认落点与处理器修订，接收后自关仍保留实际结果。DropHover 可追踪读取，禁用／卸载／关窗清理反馈，offer 不在同步查询中重建控件。
 - 新 UiDropRoutingTest 用两个真实隐藏窗口和真实挂载，实际通过父目标回退、不穿透兄弟、格式／操作拒绝、处理器更换、模态、数据不匹配、禁用延迟 leave、借用资源、自关及根错误收尾。此测试直接提供候选路径，不声称覆盖实际窗口命中；也断言隐藏窗口未进入 measure／scene。
 - Window 增加默认关闭的 periodicUpdates，UI 请求 AppKit 活动拖放更新；切换不使协商失效，禁用／关闭不请求。原 24 阶段 destination 测试加入此选项后再次实际通过。
-- 新增 [drop-target 示例](../../../sysroot/src/scoop.ui/examples/drop-target/README.md)，完整 release 检查与链接通过。它包含文本／URL 子区域、文件父目标、当前反馈及接收结果；粘贴、键盘／语义 Press 和文本接收进入同一业务状态，实际 FocusTarget 和文本结果进入原语义树。
+- 新增 [drop-target 示例](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/examples/drop-target/README.md)，完整 release 检查与链接通过。它包含文本／URL 子区域、文件父目标、当前反馈及接收结果；粘贴、键盘／语义 Press 和文本接收进入同一业务状态，实际 FocusTarget 和文本结果进入原语义树。
 - 14 个 Scoop 文件及 2 个 native 文件的格式检查、Objective-C 严格编译通过；Surface／UI 含测试检查及 Window→Surface→UI 的开发 release 产物完成更新。API 文档及查询核对 hitInput、InputHit、periodicUpdates、dropTarget、DropArea／handlers／hover 的签名、访问器、默认值和导入路径；规范、设计、计划、README 和编程导航同步，局部 Markdown 目标检查通过。
 
 本批的实际桌面 Accepted 接收、外部 dragging session、VoiceOver 操作及其他平台尚未验收；原生协议方法、离屏几何、挂载逻辑与示例构建分别记录，不能互相替代。source、文本事务及三个范围的双向系统会话仍按 S6 继续。临时 API 站点清理，保留后续需要的开发产物与共享缓存。
@@ -400,7 +400,7 @@ required／invalid 等表单状态、复杂焦点、模态和其余控件仍按 
 - 普通指针沿 SystemOperation 通知结束，窗口系统移动仍只接受原来的 Down。完成结果回普通 owner 队列且只交付一次，先释放登记再执行业务。Dropped(Move) 不自动删除源；Native source 查询不进入 Scoop，源窗口失活不取消跨程序会话。
 - 明确 AppKit 公开 API 的取消边界：cancelPending 只取消未启动请求，close 清除业务回调；活动 OS 会话的数据与对象保留到真实 ended，不伪造 Cancelled 或完整 Move，未知结果保留 None。关窗自动撤销业务入口，原生迟到引用不保留 Scoop context。
 - 两个 DragSourceTest 实际通过。原生 item writer 使用独立 pasteboard 和真实临时文件，验证 Unicode／空串、URL 多表示、完整文件列表与无效输入；真实窗口事件方法验证 Down／Dragged、错误参数、窗口归属、启动前取消／关窗及窗口移动限制。显式 NativeDragSource 替身单独验证 Copy／Move／Link／NotDropped、失败、重复／迟到通知、关闭和完成处理器异常；这些替身结果不表示 AppKit 会话已运行。测试清理其临时文件和 pasteboard。
-- Window 含测试检查、生产 release 构建、源定向测试及既有 destination 的 24 阶段回归通过；[两窗口拖出／接收示例](../../../sysroot/src/scoop.window/examples/drag-drop/README.md)的完整 release 检查和链接通过。8 个 Scoop 文件、6 个 native 文件的格式检查与 Objective-C 严格编译通过；API 查询核对 beginDrag、结果／资源类型、取消、查询及关闭的签名、默认值、访问器与导入。
+- Window 含测试检查、生产 release 构建、源定向测试及既有 destination 的 24 阶段回归通过；[两窗口拖出／接收示例](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/examples/drag-drop/README.md)的完整 release 检查和链接通过。8 个 Scoop 文件、6 个 native 文件的格式检查与 Objective-C 严格编译通过；API 查询核对 beginDrag、结果／资源类型、取消、查询及关闭的签名、默认值、访问器与导入。
 - 同步 Window 主规范与拖放规范、设计、计划、README 和编程导航，局部 Markdown 目标检查通过；临时 API 站点清理，保留开发产物与共享缓存。
 
 实际 NSDraggingSession、外部程序的双向 Copy／Move、活动源关闭和跨窗口系统会话尚未验收。UI source、文本拖出与落点事务、其他平台继续按 S6 实现，不以本批准备通路或替身测试关闭对应条目。

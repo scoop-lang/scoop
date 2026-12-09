@@ -41,7 +41,7 @@ xcodebuild test -project tests/ios-native-app/interaction/Interaction.xcodeproj 
   -only-testing:InteractionTests/InteractionTests/testGeneratedCounter
 ```
 
-Gallery 使用同一测试工程，启动 Gallery 后将测试选择改为 `-only-testing:InteractionTests/GalleryTests/testGalleryNavigation`。本机原有的模拟器 sysroot 缺少新加的 Liquid Glass 主题库，运行 Gallery 的标准准备命令后构建通过。[Gallery 运行说明](../../sysroot/src/scoop.ui.component/examples/shadcn/README.md#在-iphone-和-ipad-上运行)
+Gallery 使用同一测试工程，启动 Gallery 后将测试选择改为 `-only-testing:InteractionTests/GalleryTests/testGalleryNavigation`。本机原有的模拟器 sysroot 缺少新加的 Liquid Glass 主题库，运行 Gallery 的标准准备命令后构建通过。[Gallery 运行说明](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/README.md#在-iphone-和-ipad-上运行)
 
 ## 按功能生成宿主
 

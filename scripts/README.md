@@ -1,5 +1,13 @@
 # 开发 sysroot 与发行准备
 
+开发与发行构建从三个源码根读取 Cone。四个系统库位于 `sysroot/src`，30 个基础库位于 `sysroot/libraries/base/src`，20 个图形及 UI 库位于 `sysroot/libraries/ui/src`。首次检出或更新 Scoop 提交后，在仓库根运行以下命令。
+
+```sh
+python3 scripts/checkout_libraries.py
+```
+
+[版本清单](../sysroot/libraries/versions.toml)记录两个库的远端与完整提交号。Scoop 使用 SHA-1，两个库使用 SHA-256，脚本分别检出到上述目录。已有兄弟仓库时可用 `python3 scripts/checkout_libraries.py --local ..` 从本地取得固定版本。维护者在对应库提交并推送后，更新清单中的提交号，再执行相同命令。源码及 vendor 归属见[基础库](https://github.com/scoop-lang/scoop-base-cones)与[UI 库](https://github.com/scoop-lang/scoop-ui)。现有 `prepare_sysroot.py`、native 配方与组件打包命令直接从对应仓库读取输入，旧 schema 2 的安装包在归档内合并各库的 `src/`、`vendor/`。开发请先准备公共头，供跨库 C 源码使用 `#include <scoop/platform/...>`。
+
 维护脚本与 fixture runner 共用 [`compiler/target-data/targets.toml`](../compiler/target-data/targets.toml) 的目标和宿主事实；目录读取不运行编译器。第三方配置名仍由各自 recipe 按机器／native 环境选择，实际使用的配置进入普通更新记录。
 
 这些脚本供维护仓库和制作发行包时手动运行，不属于 `scoop` 命令，也不由 driver、常规测试或 CI 自动调用。Python 脚本要求 Python 3.11 或更新版本；OpenSSL 解包使用 Python 3.12 或更新版本。
@@ -120,22 +128,22 @@ HMOS 图形库使用固定 Skia、FreeType、HarfBuzz 和内嵌 ICU，以配套 
 
 维护者可用 `python3 scripts/prepare_hmos.py --native-sdk /path/to/openharmony/native --sysroot ./sysroot` 将所选 SDK 的 ARM64 目标头、CRT、libc、C++、compiler-rt、许可和原始 SDK 清单放入 `lib/aarch64-unknown-linux-ohos/native/`。这一步不构建 Scoop 库，也不复制 SDK 的宿主程序。之后开发准备和普通编译可省略 `--native-sysroot`，从所选 Scoop sysroot 定位目标资源；显式覆盖仍有效。
 
-`build_nghttp2.py` 从 vendor 的固定 1.70.0 tag 归档构建纯静态协议库，保留完整上游核心，不构建应用、工具、测试或文档。使用同一目标部署／CPU 配置；工作目录默认为 `tmp/nghttp2/<triple>`，支持 `--build-dir`、`--prefix`、`--cc`。更新判断先于解包和 CMake，命中不读取或复验 archive。该脚本只供显式 HTTP/2 独立对端测试准备 nghttp2；正常目标准备和发行包不包含它。HTTP/1／HTTP/2 协议后端使用 Scoop，标准 Huffman 表的再生成见 [HTTP 表说明](../sysroot/vendor/http-tables/README.md)。三个 Windows target 使用 Ninja；Microsoft 在 x64 SDK／MSVC 开发环境中使用 clang-cl／cl 和 `/MD`，两个 LLVM-MinGW target 通过 `--cc` 指定其 CRT prefix 的 Clang。可用 `--build-dir E:/scoop-work/nghttp2/<target>` 将构建文件放在另一磁盘。
+`build_nghttp2.py` 从 vendor 的固定 1.70.0 tag 归档构建纯静态协议库，保留完整上游核心，不构建应用、工具、测试或文档。使用同一目标部署／CPU 配置；工作目录默认为 `tmp/nghttp2/<triple>`，支持 `--build-dir`、`--prefix`、`--cc`。更新判断先于解包和 CMake，命中不读取或复验 archive。该脚本只供显式 HTTP/2 独立对端测试准备 nghttp2；正常目标准备和发行包不包含它。HTTP/1／HTTP/2 协议后端使用 Scoop，标准 Huffman 表的再生成见 [HTTP 表说明](https://github.com/scoop-lang/scoop-base-cones/blob/main/vendor/http-tables/README.md)。三个 Windows target 使用 Ninja；Microsoft 在 x64 SDK／MSVC 开发环境中使用 clang-cl／cl 和 `/MD`，两个 LLVM-MinGW target 通过 `--cc` 指定其 CRT prefix 的 Clang。可用 `--build-dir E:/scoop-work/nghttp2/<target>` 将构建文件放在另一磁盘。
 
 `build_openssl.py` 使用固定 OpenSSL 3.5.9 的上游构建。Windows 的 Microsoft target 在 x64 SDK／MSVC 开发环境中以 clang-cl／cl、原生 Windows Perl、NASM、NMake 构建 `VC-WIN64A`，使用动态 CRT `/MD`。两个 MinGW target 必须通过 `--cc` 选择各自 CRT prefix 的 Clang，并使用完整的 MSYS Perl、GNU Make 和 Unix shell 构建 `mingw64`；`--perl`、`--make`、`--shell` 可显式指定维护工具。`--jobs` 控制 GNU Make 并发，NMake 串行执行。构建目录可用 `--build-dir E:/scoop-work/openssl-msvc`；目标资源位于 `sysroot/lib/<triple>/openssl`，普通应用无需 Perl／Make／MSYS。输入未变化时在解包和工具调用之前复用；`--rebuild` 可显式重新准备。
 
-文本算法由普通 Scoop Cone `scoop.text.backend`、`scoop.charset` 和 `scoop.idna` 构建，Unicode 数据统一为 18.0.0。维护者用 `python3 scripts/generate_text_data.py` 显式转换已固定的本地标准输入；可通过 `--component unicode|encoding|segmenter|width|idna` 只更新所属数据。生成的静态表随 Cone 源码提交，开发准备通过既有系统库构建发布 `.slib`。普通应用不运行生成器，也无需文本 Cargo 构建或独立文本原生归档。采用的标准、参考源码与许可见 [text vendor](../sysroot/vendor/text_backend/README.md)。
+文本算法由普通 Scoop Cone `scoop.text.backend`、`scoop.charset` 和 `scoop.idna` 构建，Unicode 数据统一为 18.0.0。维护者用 `python3 sysroot/libraries/base/scripts/generate_text_data.py` 显式转换已固定的本地标准输入；可通过 `--component unicode|encoding|segmenter|width|idna` 只更新所属数据。生成的静态表随 Cone 源码提交，开发准备通过既有系统库构建发布 `.slib`。普通应用不运行生成器，也无需文本 Cargo 构建或独立文本原生归档。采用的标准、参考源码与许可见 [text vendor](https://github.com/scoop-lang/scoop-base-cones/blob/main/vendor/text_backend/README.md)。
 
 
 `build_compression.py` 使用 CMake 依次准备 Zstandard 1.5.7、zlib-ng 2.3.3 和 Brotli 1.2.0；参数与目录布局同上。只发布静态库和头文件，不构建命令行程序、测试、benchmark 或并行压缩线程池；zlib-ng 保留原生命名前缀和运行时 CPU 检测。内存、同步与异步 API 共用同一个 `scoop.compression` Cone 和同一套后端。Windows 的目标编译器、Ninja、动态 CRT 与 E: 工作目录配置同 nghttp2；zstd 的 C++ 探测使用同一个编译器 prefix。zlib-ng 补丁在 Windows 通过 Git 应用，Unix 使用 patch。所有后端均先检查更新，命中时不启动工具；同一工作目录的并发准备使用已有文件锁串行协调。
 
 `build_pcre2.py` 从固定 PCRE2 10.49 源码准备 `libpcre2-8.a` 和 `include/pcre2.h`，启用 Unicode，只构建 8-bit 静态引擎；桌面启用 JIT，iOS 与 HMOS 显式关闭 JIT；不构建 POSIX wrapper、工具、上游测试或 benchmark。必须显式指定仓库外 `--build-dir`，目标和 C 编译器参数同上。输入未变化且输出存在时直接复用；PCRE2 和 SLJIT 许可随现有 vendor／发行流程收集。该 C 库独立于 Rust 文本后端。 HMOS 使用 `--target aarch64-unknown-linux-ohos`；通过 `--cc` 或 `LLVM_SYS_221_PREFIX` 选择宿主 LLVM 22，`--native-sysroot` 指向 OHOS SDK 的 `sysroot`，缺省为目标 prefix 内的 `native/sysroot`。macOS、Linux 和 Windows 均可使用这一交叉构建入口；Windows 需要 Ninja。
 
-`build_skia.py` 为两个 Darwin 目标准备 `libscoop_skia.a` 和 `include/skia`，使用固定 Skia 及配套 HarfBuzz、Apple Unicode 后端、ICU Bidi 子集与 PNG／JPEG 依赖。需要 GN、Ninja、Xcode 和 Apple Clang；`--gn` 选择已有 GN，`--sdk` 可指定 Xcode SDK 名称，默认 macosx。CPU 与最低部署系统来自发行配置；工作目录和目标资源按其他 native 准备脚本的方式显式选择。发行目标使用 `release.toml` 中的最低部署版本。源码、选项及必要部署补丁见 [vendor 说明](../sysroot/vendor/skia/README.md)。普通应用只消费预编译 Cone 和资源；完整 Darwin 发行准备同样接受 `package_toolchain.py --gn ...`，发行包含所需静态库及许可，头文件保留在维护 sysroot。
+`build_skia.py` 为两个 Darwin 目标准备 `libscoop_skia.a` 和 `include/skia`，使用固定 Skia 及配套 HarfBuzz、Apple Unicode 后端、ICU Bidi 子集与 PNG／JPEG 依赖。需要 GN、Ninja、Xcode 和 Apple Clang；`--gn` 选择已有 GN，`--sdk` 可指定 Xcode SDK 名称，默认 macosx。CPU 与最低部署系统来自发行配置；工作目录和目标资源按其他 native 准备脚本的方式显式选择。发行目标使用 `release.toml` 中的最低部署版本。源码、选项及必要部署补丁见 [vendor 说明](https://github.com/scoop-lang/scoop-ui/blob/main/vendor/skia/README.md)。普通应用只消费预编译 Cone 和资源；完整 Darwin 发行准备同样接受 `package_toolchain.py --gn ...`，发行包含所需静态库及许可，头文件保留在维护 sysroot。
 
 PCRE2 的三个 Windows target 在 Windows 构建，使用原生 Ninja；Microsoft 环境以 `--cc` 选择 clang-cl 或 cl，并在所选 x64 SDK／MSVC 开发环境运行，使用 `/MD`。两个 MinGW target 分别传入对应 CRT 的 LLVM-MinGW `bin/clang.exe`，不能共用另一 CRT 的 prefix。构建目录可放到其他盘，例如 `--build-dir E:/scoop-work/pcre2-msvc`。PCRE2 的生成头和静态 archive 发布到完整 target 的 sysroot 目录，普通 Cone 不执行准备脚本。Windows 构建与脚本测试使用支持 UTF-8 build file 的 Ninja；可用 `ninja -t wincodepage` 确认。
 
-`generate_public_suffix.py` 将 `sysroot/vendor/publicsuffix/public_suffix_list.dat` 的固定 PSL 规则、分区和版本注释生成普通 C 静态数据，供 HTTP Cone 打包。只有维护者更新快照时显式执行；脚本不下载数据，日常构建直接使用提交的 `.inc`。同步保留上游许可和同 revision 的测试向量，运行公共后缀的库测试及正式消费者；分发沿既有 vendor／license 收集路径携带这些资料。
+`generate_public_suffix.py` 将 `sysroot/libraries/base/vendor/publicsuffix/public_suffix_list.dat` 的固定 PSL 规则、分区和版本注释生成普通 C 静态数据，供 HTTP Cone 打包。只有维护者更新快照时显式执行；脚本不下载数据，日常构建直接使用提交的 `.inc`。同步保留上游许可和同 revision 的测试向量，运行公共后缀的库测试及正式消费者；分发沿既有 vendor／license 收集路径携带这些资料。
 
 开发 sysroot 准备完成后，设置 `SCOOP_SYSROOT="$PWD/sysroot"`，再运行相关的正式 CLI fixture 和库测试。Cargo 输出目录中的命令也遵守显式参数、环境变量、执行文件所属安装根的选择顺序，不再回退到编译时仓库。普通 build／run／test 和两个 link 命令默认使用目标 runtime 索引；`--runtime-root` 只用于明确需要源码构建的开发请求。准备 sysroot 不要求构建发行 LLVM、压缩归档或运行全套测试。
 

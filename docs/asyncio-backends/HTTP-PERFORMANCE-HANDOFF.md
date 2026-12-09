@@ -320,7 +320,7 @@ managed invoke 在机器栈映射中登记一个 root region table，替代逐�
 
 ## B53 已交付：应用执行可独立接入
 
-新增公开 `HttpApplication.executeHttp1(connection, incoming, info, requestId, options)`，在调用方管理的 H1 连接上执行当前未消费请求。请求 Job、Context、body 视图、middleware／路由、错误映射、响应、期限和清理与完整 server 共用；`HttpRequestOptions` 可独立创建或配置到 `HttpServerOptions.request`。原平铺请求选项已直接迁移。借用入口不移交 transport，WebSocket 升级在提交前返回 400；完整 server 的升级与 H2 路径保持原合同。用法见 [库说明](../../sysroot/src/scoop.http.server/README.md)。
+新增公开 `HttpApplication.executeHttp1(connection, incoming, info, requestId, options)`，在调用方管理的 H1 连接上执行当前未消费请求。请求 Job、Context、body 视图、middleware／路由、错误映射、响应、期限和清理与完整 server 共用；`HttpRequestOptions` 可独立创建或配置到 `HttpServerOptions.request`。原平铺请求选项已直接迁移。借用入口不移交 transport，WebSocket 升级在提交前返回 400；完整 server 的升级与 H2 路径保持原合同。用法见 [库说明](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.server/README.md)。
 
 在原 `fair` 程序中逐步换入应用执行，再换成同一三路径完整 server。1 KiB、64 连接、独立绑核、默认 GC，预热 2 秒＋测量 8 秒，正反顺序各一次，CPU 单位 μs/请求：
 
@@ -541,9 +541,9 @@ HTTP 响应编码和传输编排本来就在 Scoop。B44 没有发现能解释�
 
 主要代码入口：
 
-- [http1_head_deadline.scoop](../../sysroot/src/scoop.http.server/src/http1_head_deadline.scoop)、[server_http1.scoop](../../sysroot/src/scoop.http.server/src/server_http1.scoop)。
-- [http1_buffered_response.scoop](../../sysroot/src/scoop.http.asyncio/src/http1_buffered_response.scoop)、[http1_connection.scoop](../../sysroot/src/scoop.http.asyncio/src/http1_connection.scoop)。
-- [http1_io.scoop](../../sysroot/src/scoop.http.server/src/http1_io.scoop)、[response_execution.scoop](../../sysroot/src/scoop.http.server/src/response_execution.scoop)。
+- [http1_head_deadline.scoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.server/src/http1_head_deadline.scoop)、[server_http1.scoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.server/src/server_http1.scoop)。
+- [http1_buffered_response.scoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.asyncio/src/http1_buffered_response.scoop)、[http1_connection.scoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.asyncio/src/http1_connection.scoop)。
+- [http1_io.scoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.server/src/http1_io.scoop)、[response_execution.scoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.server/src/response_execution.scoop)。
 - 先更新了 [HTTP spec](../specs/SCOOP-HTTP-SPEC.md) 和 [server spec](../specs/SCOOP-HTTP-SERVER-SPEC.md)。
 
 完整小响应在本轮前后交替、每配置两次测量中：
@@ -564,7 +564,7 @@ HTTP 响应编码和传输编排本来就在 Scoop。B44 没有发现能解释�
 
 ## 已完成的底层工作，不要重新从零开始
 
-- B13／B15：业务 worker 已有无锁队列、外部 inbox、本地环形 FIFO 和批量 work stealing。对应 [coroutine_queue.scoop](../../sysroot/src/scoop.concurrent/src/coroutine_queue.scoop)、[coroutine_local_queue.scoop](../../sysroot/src/scoop.concurrent/src/coroutine_local_queue.scoop)、[coroutine_worker.scoop](../../sysroot/src/scoop.concurrent/src/coroutine_worker.scoop)。不是只有 GC 有 work stealing。
+- B13／B15：业务 worker 已有无锁队列、外部 inbox、本地环形 FIFO 和批量 work stealing。对应 [coroutine_queue.scoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.concurrent/src/coroutine_queue.scoop)、[coroutine_local_queue.scoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.concurrent/src/coroutine_local_queue.scoop)、[coroutine_worker.scoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.concurrent/src/coroutine_worker.scoop)。不是只有 GC 有 work stealing。
 - B18 起：每个 worker 驱动自己的 reactor，仍是一个逻辑 EventLoop、单 listener 和共享结构化任务树；资源及在途操作不随任务窃取迁移。[DESIGN.md](DESIGN.md) 记录了 owner、跨线程投递、Mio／Tokio／tokio-uring 参照。
 - B19～B29：完成批次、owner 直接登记、本地／外部队列复用、资源等待槽、取消监听复用、受控恢复、尾挂起转交及 TCP 批量提交已实现。TCP 达到用户认可的阶段目标后已转向 HTTP。
 - B34：旧固定 CLI 已含可组合异常状态及完整 EH 内联，曾修复多层 catch/finally 覆盖异常记录的真实错误。B57 配套 CLI 继承这些能力并加入本轮三项优化；固定 LLVM 仍来自 B28 源码构建及私有补丁。

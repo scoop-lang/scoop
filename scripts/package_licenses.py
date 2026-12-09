@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 
 from build_skia import DISTRIBUTION_TARGETS as SKIA_TARGETS
+from library_sources import cone_directories, vendor_directory
 from package_sources import BASE_GROUPS, HMOS_SKIA, WINDOWS_SKIA, base_vendor
 from prepare_gtk import NOTICE_DIRECTORY as GTK_NOTICE_DIRECTORY
 from prepare_tray import NOTICE_DIRECTORY as TRAY_NOTICE_DIRECTORY
@@ -195,8 +196,9 @@ def text_license_sources(vendor):
 def collect_base_libraries(root, sysroot, target, *, source=None):
     """Ship notices for the libraries actually distributed for this target."""
     source = source or sysroot
+    cones = cone_directories(source)
     collector = Collector(root, "lib-base-" + target)
-    markdown = source / "src/scoop.markdown"
+    markdown = cones["scoop.markdown"]
     collector.add("Scoop-Markdown", "MIT OR Apache-2.0", license_files(markdown))
     for name, license_name, filename in (
         ("CommonMark-JS", "BSD-2-Clause and included notices", "commonmark-js.txt"),
@@ -206,7 +208,7 @@ def collect_base_libraries(root, sysroot, target, *, source=None):
         collector.add(name, license_name, [markdown / "licenses" / filename])
     for group in base_vendor(target):
         for name in BASE_GROUPS.get(group, ()):
-            directory = source / "vendor" / name
+            directory = vendor_directory(source, name)
             if name == "liburing":
                 directory /= "2.15"
             if name == "text_backend":
@@ -228,7 +230,7 @@ def collect_base_libraries(root, sysroot, target, *, source=None):
         )
     if target in IOS_TARGETS:
         for name in ("scoop.terminal", "scoop.readline"):
-            collector.add(name, "See included documents", license_files(source / "src" / name))
+            collector.add(name, "See included documents", license_files(cones[name]))
     collector.finish()
 
 
@@ -269,17 +271,18 @@ def skia_notices(directory, target):
 def collect_gui_libraries(root, sysroot, target, *, source=None):
     """Licenses of one target's GUI package native components."""
     source = source or sysroot
+    cones = cone_directories(source)
     collector = Collector(root, "lib-gui-" + target)
     if target in SKIA_TARGETS:
         collector.add(
-            "Skia", "See included documents", skia_notices(source / "vendor/skia", target)
+            "Skia", "See included documents", skia_notices(vendor_directory(source, "skia"), target)
         )
         collector.add(
             "Lucide",
             "ISC and included MIT notices",
-            license_files(source / "src/scoop.icons.lucide"),
+            license_files(cones["scoop.icons.lucide"]),
         )
-        markdown = source / "src/scoop.ui.markdown"
+        markdown = cones["scoop.ui.markdown"]
         collector.add("Scoop-UI-Markdown", "MIT OR Apache-2.0", license_files(markdown))
         collector.add("Prism", "MIT", [markdown / "licenses/prism.txt"])
     if target in LINUX_GNU_TARGETS:

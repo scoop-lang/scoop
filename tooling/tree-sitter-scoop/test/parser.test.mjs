@@ -20,14 +20,18 @@ for await (const file of sources(path.join(root, "test/fixtures"))) {
 test("core and standard library sources stay compatible with the editor grammar", async () => {
   const failures = [];
   let count = 0;
-  for await (const file of sources(path.resolve(root, "../../sysroot/src"))) {
-    const tree = parser.parse(await readFile(file, "utf8"));
-    if (tree.rootNode.hasError)
-      failures.push(
-        `${path.relative(root, file)}: ${errors(tree).slice(0, 3).join("; ")}`,
-      );
-    tree.delete();
-    count++;
+  for (const directory of ["src", "libraries/base/src", "libraries/ui/src"]) {
+    for await (const file of sources(
+      path.resolve(root, "../../sysroot", directory),
+    )) {
+      const tree = parser.parse(await readFile(file, "utf8"));
+      if (tree.rootNode.hasError)
+        failures.push(
+          `${path.relative(root, file)}: ${errors(tree).slice(0, 3).join("; ")}`,
+        );
+      tree.delete();
+      count++;
+    }
   }
   assert.ok(
     count > 0,

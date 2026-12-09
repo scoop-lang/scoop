@@ -36,11 +36,11 @@ Apple M4 Pro，macOS 27.2.1，桌面 shadcn、系统配色，实测窗口含标�
 | 表格排序 | 29.8% | 18.7% | 10.4% | 2.8% | 13.6% | 5.9% |
 | 切换主题 | 44.9% | 19.1% | 7.1% | 11.8% | 8.8% | 4.5% |
 
-**场景回放和输入几何。** 悬停和滚动各有约 31% 的样本经过 `ScrollControl.scene`，约 27% 经过 `ActionInk.scene`。缓存命中后，`CachedScene.replay` 仍会呈现子节点、回放绘图、放置输入区域和语义几何。可先跟踪仅右侧动画变化时，左侧目录重复执行了哪些操作。[子节点呈现](../../sysroot/src/scoop.ui/src/layout/present.scoop#L90) · [缓存回放](../../sysroot/src/scoop.ui/src/layout/scene_cache.scoop#L49) · [按钮场景](../../sysroot/src/scoop.ui.component/src/actions/ink.scoop#L235)
+**场景回放和输入几何。** 悬停和滚动各有约 31% 的样本经过 `ScrollControl.scene`，约 27% 经过 `ActionInk.scene`。缓存命中后，`CachedScene.replay` 仍会呈现子节点、回放绘图、放置输入区域和语义几何。可先跟踪仅右侧动画变化时，左侧目录重复执行了哪些操作。[子节点呈现](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/layout/present.scoop#L90) · [缓存回放](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/layout/scene_cache.scoop#L49) · [按钮场景](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/actions/ink.scoop#L235)
 
-**语义发布和原生往返。** 帧被接受时，`RootSemantics.complete` 遍历已挂载的语义句柄、应用几何并请求发布。`publish` 刷新激活点并提交原生投影。悬停有 5.1% 的进程样本位于 `semanticActivation`。栈顶的 `fesetenv` 可追到 `geometryHit`、Canvas 状态作用域和文字绘制边界等调用返回 Scoop 时的浮点环境恢复。可优先减少未变几何的重新命中测试、发布和原生往返。[语义帧完成](../../sysroot/src/scoop.ui/src/accessibility/root.scoop#L208) · [激活点命中测试](../../sysroot/src/scoop.ui/src/accessibility/activation.scoop#L11) · [原生调用返回](../../runtime/src/thread/transitions.c#L199)
+**语义发布和原生往返。** 帧被接受时，`RootSemantics.complete` 遍历已挂载的语义句柄、应用几何并请求发布。`publish` 刷新激活点并提交原生投影。悬停有 5.1% 的进程样本位于 `semanticActivation`。栈顶的 `fesetenv` 可追到 `geometryHit`、Canvas 状态作用域和文字绘制边界等调用返回 Scoop 时的浮点环境恢复。可优先减少未变几何的重新命中测试、发布和原生往返。[语义帧完成](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/accessibility/root.scoop#L208) · [激活点命中测试](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/accessibility/activation.scoop#L11) · [原生调用返回](../../runtime/src/thread/transitions.c#L199)
 
-**状态变化和排版。** 拖动滑块时，20.4% 的样本经过 `reconcile`，14.8% 经过布局测量，7.9% 进入原生段落布局。筛选输入也同时触发这三条路径。Gallery 在构造 Slider 页时读取音量并生成带数值的文字，同一根组件也构造目录。可先缩小局部状态变化影响的组件范围，再核对段落宽度、内容身份和布局复用。[Gallery 根组件](../../sysroot/src/scoop.ui.component/examples/shadcn/src/gallery.scoop#L71) · [音量文字](../../sysroot/src/scoop.ui.component/examples/shadcn/src/slider.scoop#L38) · [组件更新](../../sysroot/src/scoop.ui/src/runtime/direction.scoop#L56) · [段落缓存](../../sysroot/src/scoop.ui/src/text/cache.scoop#L22)
+**状态变化和排版。** 拖动滑块时，20.4% 的样本经过 `reconcile`，14.8% 经过布局测量，7.9% 进入原生段落布局。筛选输入也同时触发这三条路径。Gallery 在构造 Slider 页时读取音量并生成带数值的文字，同一根组件也构造目录。可先缩小局部状态变化影响的组件范围，再核对段落宽度、内容身份和布局复用。[Gallery 根组件](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/src/gallery.scoop#L71) · [音量文字](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/src/slider.scoop#L38) · [组件更新](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/runtime/direction.scoop#L56) · [段落缓存](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/text/cache.scoop#L22)
 
 ## 托管分配和 GC
 
@@ -62,7 +62,7 @@ Apple M4 Pro，macOS 27.2.1，桌面 shadcn、系统配色，实测窗口含标�
 | 70 项 | 51.9% | 142.5 | 3.64 |
 | 1 项 | 40.3% | 137.7 | 2.93 |
 
-帧率来自稳定区间内完整的 Metal 呈现回执统计窗口。每帧 CPU 取该区间的进程 CPU 秒/墙钟秒除以帧率。缩短目录后每帧约少 **0.72 ms（20%）**。对应采样中，`CachedScene.replay` 从 32.3% 降到 13.5%，`ActionInk.scene` 从 28.1% 降到 8.8%，`RootSemantics.publish` 从 12.9% 降到 6.7%。点击 Stop 后两次测量均约 0.02% CPU。该对照可用于复测静态子树在相邻区域持续动画时的成本。[目录构造](../../sysroot/src/scoop.ui.component/examples/shadcn/src/gallery.scoop#L273) · [Spinner 场景](../../sysroot/src/scoop.ui.component/examples/shadcn/src/actions.scoop#L177)
+帧率来自稳定区间内完整的 Metal 呈现回执统计窗口。每帧 CPU 取该区间的进程 CPU 秒/墙钟秒除以帧率。缩短目录后每帧约少 **0.72 ms（20%）**。对应采样中，`CachedScene.replay` 从 32.3% 降到 13.5%，`ActionInk.scene` 从 28.1% 降到 8.8%，`RootSemantics.publish` 从 12.9% 降到 6.7%。点击 Stop 后两次测量均约 0.02% CPU。该对照可用于复测静态子树在相邻区域持续动画时的成本。[目录构造](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/src/gallery.scoop#L273) · [Spinner 场景](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/src/actions.scoop#L177)
 
 ## 原生往返从哪里来
 
@@ -76,9 +76,9 @@ Apple M4 Pro，macOS 27.2.1，桌面 shadcn、系统配色，实测窗口含标�
 
 前述 Spinner 对照也能看到目录规模的影响。保持右侧动画，依次展示 70、1、70 个目录项，每段 12 秒，普通安全返回栈分别出现 521、141、554 个 1 ms 样本，折合每个呈现帧约 0.30、0.09、0.32 ms。
 
-`RootSemantics.publish` 会让每个活动句柄重新求激活点。每个可用目标最多尝试 25 个候选位置，候选位置经 `InputArea.hitTest` 进入 `InputRouter.hit`，再按前后顺序扫描已放置区域。可先让仅颜色等绘制变化的帧复用激活点。目标、前景遮挡、输入边界、变换、裁剪或内容修订影响命中时重新计算。需要扫描时，可随场景保存保守的窗口坐标包围盒，在 Scoop 侧排除明确落在区域外的候选，其余仍走现有精确路径。帧外语义更新继续按现有时机发布。[语义发布](../../sysroot/src/scoop.ui/src/accessibility/root.scoop#L64) · [候选激活点](../../sysroot/src/scoop.ui/src/accessibility/activation.scoop#L11) · [命中遍历](../../sysroot/src/scoop.surface/src/shared/input/scene.scoop#L141) · [发布约定](../../docs/specs/SCOOP-UI-ACCESSIBILITY-SPEC.md#L29)
+`RootSemantics.publish` 会让每个活动句柄重新求激活点。每个可用目标最多尝试 25 个候选位置，候选位置经 `InputArea.hitTest` 进入 `InputRouter.hit`，再按前后顺序扫描已放置区域。可先让仅颜色等绘制变化的帧复用激活点。目标、前景遮挡、输入边界、变换、裁剪或内容修订影响命中时重新计算。需要扫描时，可随场景保存保守的窗口坐标包围盒，在 Scoop 侧排除明确落在区域外的候选，其余仍走现有精确路径。帧外语义更新继续按现有时机发布。[语义发布](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/accessibility/root.scoop#L64) · [候选激活点](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/accessibility/activation.scoop#L11) · [命中遍历](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/src/shared/input/scene.scoop#L141) · [发布约定](../../docs/specs/SCOOP-UI-ACCESSIBILITY-SPEC.md#L29)
 
-悬停和滚动的安全返回样本中，另有 6.8% 和 5.7% 来自 `textPaintBounds`。不可变 `TextLayout` 已在原生对象上缓存绘制边界，但每次读仍跨 FFI 并获取互斥锁。可在 Scoop 的布局对象上惰性保存首次成功返回的矩形，每次读取沿用所属线程与关闭状态检查。[Scoop 属性](../../sysroot/src/scoop.graphics.text/src/layout.scoop#L47) · [原生查询](../../sysroot/src/scoop.graphics.text/native/shared/text_paint.cpp#L6)
+悬停和滚动的安全返回样本中，另有 6.8% 和 5.7% 来自 `textPaintBounds`。不可变 `TextLayout` 已在原生对象上缓存绘制边界，但每次读仍跨 FFI 并获取互斥锁。可在 Scoop 的布局对象上惰性保存首次成功返回的矩形，每次读取沿用所属线程与关闭状态检查。[Scoop 属性](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics.text/src/layout.scoop#L47) · [原生查询](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics.text/native/shared/text_paint.cpp#L6)
 
 ## macOS arm64 返回路径对照
 

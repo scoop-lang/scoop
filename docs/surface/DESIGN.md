@@ -62,7 +62,7 @@ Surface 所需的两项 window 前置能力已先行补齐，详见[规范第 11
 
 native frame source、Skia context、dirty 管理、Area 命中、逻辑 focus、文本测量均属于 Surface／graphics，不应塞进 window。ApplicationHost 的 watch 接口目前服务 asyncio；macOS 的帧通知可以用现有主循环和 proxy 接通，不先增加通用外部调度器或多 attachment 框架。以后某个平台确实需要新的宿主等待能力时，再按真实句柄语义补窄接口。
 
-代码依据：[指针模型](../../sysroot/src/scoop.window/src/input/pointer.scoop)、[窗口重绘](../../sysroot/src/scoop.window/src/window.scoop)、[native lease](../../sysroot/src/scoop.window/src/native/lifetime.scoop)、[AppKit 指针](../../sysroot/src/scoop.window/native/darwin/input/pointer.m)、[Win32 指针／捕获](../../sysroot/src/scoop.window/native/windows/input/pointer.c)、[asyncio 接入](../../sysroot/src/scoop.window.asyncio/src/application.scoop)。
+代码依据：[指针模型](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/src/input/pointer.scoop)、[窗口重绘](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/src/window.scoop)、[native lease](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/src/native/lifetime.scoop)、[AppKit 指针](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/native/darwin/input/pointer.m)、[Win32 指针／捕获](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/native/windows/input/pointer.c)、[asyncio 接入](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window.asyncio/src/application.scoop)。
 
 ## 4. 共享层与平台层
 
@@ -121,14 +121,14 @@ macOS 下，surface 的 Objective-C 薄层提供 device／queue／drawable textu
 源码按以下职责组织；实际存在的模块以实施记录为准：
 
 ```text
-sysroot/src/scoop.graphics/
+sysroot/libraries/ui/src/scoop.graphics/
   src/geometry/       Point, Size, Rect, Transform, Color
   src/drawing/        Canvas, Paint, Path, Image, RasterSurface
   src/text/           FontCollection, Paragraph, TextLayout
   src/native/         Public low-level target and canvas bridge
   native/shared/      Skia and paragraph C++ bridge
   native/darwin/      CoreText and Ganesh Metal bridge
-sysroot/src/scoop.surface/
+sysroot/libraries/ui/src/scoop.surface/
   src/host/           SurfaceHost, SurfaceWindow
   src/frame/          FrameContext, shared frame scheduling
   src/animation/      AnimationSpec, Animatable
@@ -216,9 +216,9 @@ FrameClock 使用现有 MonotonicTimeSource，在 owner 开始本帧时采样一
 
 静止时必须停止 Surface 自身的周期唤醒及 GPU 工作，具体合同见[规范第 4.1 节](../specs/SCOOP-SURFACE-SPEC.md#41-空闲帧需求与原生等待)。目标是既没有持续绘制，也没有每次只检查一下就返回的空帧循环；无需为保持静态画面反复 present，不因缓存和 GPU 资源仍被持有就继续运行时钟。
 
-现有源码已有按需基础：[SurfaceWindow.refresh](../../sysroot/src/scoop.surface/src/shared/host/window.scoop)结合 dirty、AnimationTimeline.hasWork、尺寸与可见性设置需求；[macOS 适配](../../sysroot/src/scoop.surface/native/apple/renderer.m)在需求撤销时暂停 CAMetalDisplayLink，[Windows 适配](../../sysroot/src/scoop.surface/native/windows/notifications.cpp)解除 frame-latency 等待并退休排队通知。[动画时间轴](../../sysroot/src/scoop.surface/src/shared/animation/timeline.scoop)区分持有的动画与活动集合，[Animatable](../../sysroot/src/scoop.surface/src/shared/animation/animatable.scoop)在完成、暂停和取消时退出活动集合。UI 接入必须保留这些行为，并使自己的逻辑队列同样按需运行。
+现有源码已有按需基础：[SurfaceWindow.refresh](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/src/shared/host/window.scoop)结合 dirty、AnimationTimeline.hasWork、尺寸与可见性设置需求；[macOS 适配](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/native/apple/renderer.m)在需求撤销时暂停 CAMetalDisplayLink，[Windows 适配](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/native/windows/notifications.cpp)解除 frame-latency 等待并退休排队通知。[动画时间轴](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/src/shared/animation/timeline.scoop)区分持有的动画与活动集合，[Animatable](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/src/shared/animation/animatable.scoop)在完成、暂停和取消时退出活动集合。UI 接入必须保留这些行为，并使自己的逻辑队列同样按需运行。
 
-现有 [SurfaceHost 测试](../../sysroot/src/scoop.surface/tests/host.scoop)在一次性 WaitUntil 的静止区间检查 painter 计数不增加，也检查隐藏和最小化停帧。完整 UI 验收已补充逻辑／绘制入口、底层帧需求、display link 回调及提交计数的联合断言，见 [UI 实施记录](../ui/PROGRESS.md)；这些结果不代表已测量设备整体能耗或系统合成器活动。
+现有 [SurfaceHost 测试](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/tests/host.scoop)在一次性 WaitUntil 的静止区间检查 painter 计数不增加，也检查隐藏和最小化停帧。完整 UI 验收已补充逻辑／绘制入口、底层帧需求、display link 回调及提交计数的联合断言，见 [UI 实施记录](../ui/PROGRESS.md)；这些结果不代表已测量设备整体能耗或系统合成器活动。
 
 验收采用真实平台后端，至少检查以下组合：
 
@@ -303,7 +303,7 @@ drawable texture 交给 graphics.native，包装为尺寸与格式一致、top-l
 
 绘图完成后 flush／submit Skia 工作；使用与 Ganesh 同一 Metal queue，在其已提交命令之后提交普通 presentDrawable，紧邻实际呈现调用前执行 Window.prePresentNotify。CAMetalDisplayLink 自行安排其 drawable 的呈现节奏，不能把 targetPresentationTimestamp 传给 atTime 或 afterMinimumDuration 变体；系统会拒绝该组合。drawable 及 texture 引用保留到相应 GPU 使用结束，FrameClock 仍按第 6 节定义。
 
-普通帧不调用 waitUntilCompleted。现有 [Metal 示例](../../sysroot/src/scoop.window/examples/metal/renderer/native/metal.m)的 layer 安装和 lease 用法可参考，但其逐帧等待只是简单示例的做法，不成为正式 Surface 管线。GPU 完成回调只访问原生持有状态；需要报告业务错误时在仍运行期间排回 owner，关闭则在收尾过程中收集结果。
+普通帧不调用 waitUntilCompleted。现有 [Metal 示例](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/examples/metal/renderer/native/metal.m)的 layer 安装和 lease 用法可参考，但其逐帧等待只是简单示例的做法，不成为正式 Surface 管线。GPU 完成回调只访问原生持有状态；需要报告业务错误时在仍运行期间排回 owner，关闭则在收尾过程中收集结果。
 
 ### 9.4 DPI、窗口状态与输入
 
@@ -362,7 +362,7 @@ graphics／surface 的纯值和路由行为归所属 Cone 的 scoop.test；窗�
 
 ## 12. 调研来源
 
-调研日期为 2026-10-31。Slint 使用 1.18.1 标签；Skia 基线 `f326a1e25fc736704063922b9ce76b527b1c5efe` 已写入发行配置，配套 DEPS、启用模块和部署补丁见 [vendor 说明](../../sysroot/vendor/skia/README.md)。
+调研日期为 2026-10-31。Slint 使用 1.18.1 标签；Skia 基线 `f326a1e25fc736704063922b9ce76b527b1c5efe` 已写入发行配置，配套 DEPS、启用模块和部署补丁见 [vendor 说明](https://github.com/scoop-lang/scoop-ui/blob/main/vendor/skia/README.md)。
 
 - Flutter：[架构概览](https://docs.flutter.dev/resources/architectural-overview)、[TextPainter](https://api.flutter.dev/flutter/painting/TextPainter-class.html)、[Ticker](https://api.flutter.dev/flutter/scheduler/Ticker-class.html)、[输入与手势](https://docs.flutter.dev/ui/interactivity/gestures)。
 - Slint：[backend 与 renderer](https://github.com/slint-ui/slint/blob/v1.18.1/docs/astro/src/content/docs/guide/backends-and-renderers/backends_and_renderers.mdx)、[Skia renderer 的 Parley 文本调用](https://github.com/slint-ui/slint/blob/v1.18.1/internal/renderers/skia/itemrenderer.rs)。

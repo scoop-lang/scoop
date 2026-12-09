@@ -17,7 +17,13 @@ fn repository_sources_preserve_syntax_and_tokens() {
 fn check_repository_sources() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut files = Vec::new();
-    for directory in ["sysroot/src", "tests/fixtures", "examples"] {
+    for directory in [
+        "sysroot/src",
+        "sysroot/libraries/base/src",
+        "sysroot/libraries/ui/src",
+        "tests/fixtures",
+        "examples",
+    ] {
         let path = root.join(directory);
         if path.exists() {
             collect(&path, &mut files);

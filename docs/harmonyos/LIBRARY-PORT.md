@@ -103,7 +103,7 @@ Rust 文本后端的较早 UI 实验已有 OHOS 静态编译依据，见[UI 记�
 - HMOS 与 iOS 的 PCRE2 **构建配置必须为 JIT OFF**。不能以运行时 JIT 失败后回退作为交付方式，也不依赖应用取得可执行内存权限。
 - 不改变正则语法、Unicode 行为、捕获、回溯、替换或错误映射；无需换引擎或另做降级 API。
 - 除构建配置断言外，既有 release Cone 和预编译 Regex consumer 的并发只读等测试已通过。HAP 使用同一正式 archive，普通测试不增加 GC stress。
-- 同步[正则规范](../specs/SCOOP-REGEX-SPEC.md)、[库说明](../../sysroot/src/scoop.regex/README.md)与实际支持范围。规范约束不意味着 HMOS 资源已随包交付。
+- 同步[正则规范](../specs/SCOOP-REGEX-SPEC.md)、[库说明](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.regex/README.md)与实际支持范围。规范约束不意味着 HMOS 资源已随包交付。
 
 ## 4. platform：按实际能力接入
 
@@ -124,7 +124,7 @@ HMOS 已选入线程 / 同步、时钟、内存、环境查询、路径与文件
 
 ## 5. asyncio：epoll 后端已接通
 
-当前 [Linux ring](../../sysroot/src/scoop.asyncio/native/linux/ring.c)要求 io_uring 初始化成功、`IORING_FEAT_NODROP`，以及 ACCEPT / CONNECT / RECV / SEND / RECVMSG / SENDMSG / READ / WRITE / FSYNC / TIMEOUT / ASYNC_CANCEL / POLL_ADD 等 opcode。本轮连 `io_uring_setup` 都返回 ENOSYS，因此“扩大 when.os，再复用 liburing”不能交付当前基线。
+当前 [Linux ring](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.asyncio/native/linux/ring.c)要求 io_uring 初始化成功、`IORING_FEAT_NODROP`，以及 ACCEPT / CONNECT / RECV / SEND / RECVMSG / SENDMSG / READ / WRITE / FSYNC / TIMEOUT / ASYNC_CANCEL / POLL_ADD 等 opcode。本轮连 `io_uring_setup` 都返回 ENOSYS，因此“扩大 when.os，再复用 liburing”不能交付当前基线。
 
 现已在原有 backend 划分内增加 HMOS 的 epoll 实现，使用 eventfd 唤醒和 timerfd 定时器。Linux 继续使用 io_uring，Darwin 继续使用 GCD / dispatch source。详细生命周期、源码选择、Linux 先行验证与模拟器结果见 [HMOS asyncio](ASYNCIO.md)。
 

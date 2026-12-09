@@ -62,7 +62,7 @@ P0 表示先消除错误指导并改善当前开发路径；P1 表示补齐查�
 3. 将 `cli/options` 的用法错误写到公开标准错误流，帮助和正常结果仍按 CLI 合同输出；同步修正文案与现有外部验证。具体写入 API 以当前声明为准。
 4. 使用[标准更新工作流](UPDATE-WORKFLOW.md)整理本次受影响条目，并在仓库工作流约定、tooling 和示例维护说明中提供入口，使编译器/库维护者也能发现同步要求。直接修改失效表述，不无限追加历史注意事项。
 
-改动位置：`tooling/scoop-programming/references/`、`docs/specs/SCOOP-API-STYLE.md`、`sysroot/src/scoop.cli/examples/greet.scoop`、`sysroot/share/scoop/examples/topics/cli/options.md`、`tooling/scoop-example/tests/run_examples.py`。
+改动位置：`tooling/scoop-programming/references/`、`docs/specs/SCOOP-API-STYLE.md`、`sysroot/libraries/base/src/scoop.cli/examples/greet.scoop`、`sysroot/share/scoop/examples/topics/cli/options.md`、`tooling/scoop-example/tests/run_examples.py`。
 
 验收：相关正确写法由发布示例或 Cone 测试验证；真正非法的类型转换仍失败。CLI 用法错误退出 2、正文在 stderr、stdout 为空。修正文档与实现冲突时先处理对应规范，不借机改变未涉及的语言规则。
 
@@ -195,7 +195,7 @@ P0 表示先消除错误指导并改善当前开发路径；P1 表示补齐查�
 ### 其他库改进的边界
 
 - 先补现有 API 的可发现性与文档。已有 Option/Result 组合和结构相等断言不新增平行实现。
-- 文本宽度已有 [graphemes/unicodeScalarWidth](../../sysroot/src/scoop.charset/src/unicode.scoop) 及 [readline 布局实现](../../sysroot/src/scoop.readline/src/render/layout.scoop)。整理其单位、控制字符和 emoji 策略；标量宽度相加不能自动成为字素簇列宽。只有出现真实的公共复用需求时才提取共同 helper。
+- 文本宽度已有 [graphemes/unicodeScalarWidth](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.charset/src/unicode.scoop) 及 [readline 布局实现](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.readline/src/render/layout.scoop)。整理其单位、控制字符和 emoji 策略；标量宽度相加不能自动成为字素簇列宽。只有出现真实的公共复用需求时才提取共同 helper。
 - 外部命令访问示例优先查询真实可用的机器可读格式，减少重复启动和重复扫描；不要仅因一个应用需求就建设整套硬件信息库。
 - 其他领域发现 API 缺口时，先给出真实调用、现有能力不足的复现、最小新增合同和验收，再进入相应库计划。此项不授权统一重写所有内置库。
 

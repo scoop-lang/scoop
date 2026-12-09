@@ -4,6 +4,8 @@
 
 本轮拟把宿主工具、编辑器工具、目标运行环境和独立版本的 Cone 分开交付。应用只依赖四个系统 Cone 时，装好宿主和目标即可离线编译、运行和测试。应用首次使用其他库时，PM 按项目依赖与编译目标从 registry 获取该版本。设计日期为 2026-12-10，以下改动待实施。现行发行使用 schema 2，registry 已实现格式 2。[现行发行索引](MANIFEST.md) · [registry 格式 2](../package-manager/REGISTRY-V1.md) · [50 个 Cone 的迁移清单](REGISTRY-MIGRATION.md)
 
+源码按以下三个仓库维护。Scoop 的 `sysroot/src/` 保存四个系统 Cone，`sysroot/vendor/` 保存 LLVM、libbacktrace 与 Ryu。基础库仓库包含 30 个 Cone 及其 13 组 vendor，UI 仓库包含 20 个 Cone 及 Skia。Scoop 以[版本清单](../../sysroot/libraries/versions.toml)固定两个库的完整 Git 提交。开发与当前 schema 2 发行通过 `sysroot/libraries/base` 和 `sysroot/libraries/ui` 读取源码，归档安装后的 `src/`、`vendor/` 布局沿用当前合同。registry 首发和安装器切换按后文阶段实施。[构建入口](../../scripts/README.md)
+
 ### 发布物和文件归属
 
 | 发布物 | 粒度与内容 | 安装或获取时机 |

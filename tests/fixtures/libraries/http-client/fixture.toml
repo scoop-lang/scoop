@@ -2,9 +2,9 @@ schema = 1
 name = "http-client"
 inputs = ["consumer", "peer.py"]
 support = [
-    "../../../../sysroot/src/scoop.crypto/test-certificates/src/root.scoop",
-    "../../../../sysroot/src/scoop.crypto/test-certificates/src/server.scoop",
-    "../../../../sysroot/src/scoop.crypto/test-certificates/src/intermediate.scoop",
+    "../../../../sysroot/libraries/base/src/scoop.crypto/test-certificates/src/root.scoop",
+    "../../../../sysroot/libraries/base/src/scoop.crypto/test-certificates/src/server.scoop",
+    "../../../../sysroot/libraries/base/src/scoop.crypto/test-certificates/src/intermediate.scoop",
 ]
 tools = ["scoop", "scoopc", "python"]
 when = { os = ["darwin", "linux"] }
@@ -14,11 +14,11 @@ variants = [{"name" = "release", "vars" = {"mode" = ["--release"]}}]
 name = "source"
 files = [
     {copy = {from = "${fixture}/consumer", to = "${work}/consumer"}},
-    {copy = {from = "${repo}/sysroot/src/scoop.crypto/test-certificates/src/root.scoop", to = "${work}/consumer/src/root.scoop"}},
+    {copy = {from = "${repo}/sysroot/libraries/base/src/scoop.crypto/test-certificates/src/root.scoop", to = "${work}/consumer/src/root.scoop"}},
     {"replace" = {"path" = "${work}/consumer/src/root.scoop", "old" = "package scoop.tests.scoop.crypto.testdata\n", "new" = "package fixture.scoop.crypto.testdata\n"}},
-    {copy = {from = "${repo}/sysroot/src/scoop.crypto/test-certificates/src/server.scoop", to = "${work}/consumer/src/server.scoop"}},
+    {copy = {from = "${repo}/sysroot/libraries/base/src/scoop.crypto/test-certificates/src/server.scoop", to = "${work}/consumer/src/server.scoop"}},
     {"replace" = {"path" = "${work}/consumer/src/server.scoop", "old" = "package scoop.tests.scoop.crypto.testdata\n", "new" = "package fixture.scoop.crypto.testdata\n"}},
-    {copy = {from = "${repo}/sysroot/src/scoop.crypto/test-certificates/src/intermediate.scoop", to = "${work}/consumer/src/intermediate.scoop"}},
+    {copy = {from = "${repo}/sysroot/libraries/base/src/scoop.crypto/test-certificates/src/intermediate.scoop", to = "${work}/consumer/src/intermediate.scoop"}},
     {"replace" = {"path" = "${work}/consumer/src/intermediate.scoop", "old" = "package scoop.tests.scoop.crypto.testdata\n", "new" = "package fixture.scoop.crypto.testdata\n"}},
 ]
 
@@ -34,7 +34,7 @@ diagnostics = []
 
 [[steps]]
 name = "external"
-argv = ["${python}", "${fixture}/peer.py", "${build.result.output}", "${repo}/sysroot/src/scoop.crypto/test-certificates/src/server.scoop", "${repo}/sysroot/src/scoop.crypto/test-certificates/src/intermediate.scoop", "${work}/external"]
+argv = ["${python}", "${fixture}/peer.py", "${build.result.output}", "${repo}/sysroot/libraries/base/src/scoop.crypto/test-certificates/src/server.scoop", "${repo}/sysroot/libraries/base/src/scoop.crypto/test-certificates/src/intermediate.scoop", "${work}/external"]
 exit = 0
 stdout = "Python HTTP1 verifies plain TLS ALPN and permitted fallback clients\n"
 stderr = ""

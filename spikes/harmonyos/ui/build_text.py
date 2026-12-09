@@ -19,7 +19,9 @@ def main():
     work = args.work_dir.resolve()
     vendor = work / "rust-vendor"
     if not vendor.exists():
-        with tarfile.open(ROOT / "sysroot/vendor/text_backend/crates.tar.gz") as archive:
+        with tarfile.open(
+            ROOT / "sysroot/libraries/base/vendor/text_backend/crates.tar.gz"
+        ) as archive:
             archive.extractall(vendor, filter="data")
     environment = dict(
         os.environ, CARGO_TARGET_DIR=str(work / "rust-text"), CARGO_CACHE_RUSTC_INFO="0"

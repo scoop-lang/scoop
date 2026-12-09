@@ -21,9 +21,8 @@ def main():
     output = args.output.resolve()
     cone = output / "sysroot/src/scoop.asyncio"
     cone.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(repo / "sysroot/src/scoop.asyncio", cone)
-    (cone.parent / "scoop.platform").symlink_to(repo / "sysroot/src/scoop.platform")
-    (output / "sysroot/vendor").symlink_to(repo / "sysroot/vendor")
+    shutil.copytree(repo / "sysroot/libraries/base/src/scoop.asyncio", cone)
+    (output / "sysroot/vendor").symlink_to(repo / "sysroot/libraries/base/vendor")
     source = cone / "src"
     (source / "allocation_probe.scoop").write_text(
         """package scoop.asyncio

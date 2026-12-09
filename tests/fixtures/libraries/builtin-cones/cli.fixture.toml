@@ -6,7 +6,7 @@ when = { os = ["darwin", "linux"] }
 tags = ["libraries", "cone-tests"]
 [[steps]]
 name = "test"
-argv = ["${scoop}", "test", "${repo}/sysroot/src/scoop.cli", {each = "${link_args}"}, "--release", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "--target-dir", "${work}/target", "--message-format", "json"]
+argv = ["${scoop}", "test", "${repo}/sysroot/libraries/base/src/scoop.cli", {each = "${link_args}"}, "--release", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "--target-dir", "${work}/target", "--message-format", "json"]
 timeout = 600
 exit = 0
 stdout = ""

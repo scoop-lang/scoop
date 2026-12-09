@@ -1,6 +1,6 @@
 # scoop.graphics 的 SkSL 与组件效果
 
-2026-11-28。形状着色、子树滤镜与背景采样采用同一份 SkSL 程序和 Skia 公共接口。公开合同见 [graphics 效果规范第 5 节](../../specs/SCOOP-GRAPHICS-EFFECTS-SPEC.md#5-sksl-着色与背景采样)。[独立窗口示例](../../../sysroot/src/scoop.ui.component/examples/glass/README.md)展示高斯毛玻璃、圆角折射与整体透明度。
+2026-11-28。形状着色、子树滤镜与背景采样采用同一份 SkSL 程序和 Skia 公共接口。公开合同见 [graphics 效果规范第 5 节](../../specs/SCOOP-GRAPHICS-EFFECTS-SPEC.md#5-sksl-着色与背景采样)。[独立窗口示例](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/glass/README.md)展示高斯毛玻璃、圆角折射与整体透明度。
 
 ## 1. 程序与输入
 
@@ -68,7 +68,7 @@ runtimeShader 通过 sourceChild 指定源输入，sampleRadius 用局部逻辑�
 
 ## 6. 验证入口
 
-graphics 的 Cone 测试覆盖编译诊断、反射类型、参数快照、输入寿命、GPU context、分组滤镜及半透明背景重放。Glass studies 的窗口测试使用同一工具栏与真实滚动列表，对比两种滤镜单独开关时的帧，并在复位后核对像素。运行命令见[示例说明](../../../sysroot/src/scoop.ui.component/examples/glass/README.md)。
+graphics 的 Cone 测试覆盖编译诊断、反射类型、参数快照、输入寿命、GPU context、分组滤镜及半透明背景重放。Glass studies 的窗口测试使用同一工具栏与真实滚动列表，对比两种滤镜单独开关时的帧，并在复位后核对像素。运行命令见[示例说明](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/glass/README.md)。
 
 2026-11-28 的下层合成验证使用 macOS arm64、release：graphics 的 85 个测试全部通过，其中新增 5 组同时检查 Raster／Metal 的预乘插值、半透明与圆角空组、嵌套和异常恢复、邻域采样、清晰前景、2 倍 DPI 及关闭源资源后的记录重放。真实玻璃窗口通过 10 阶段滚动／透明度／停帧对照；UI scene-cache 测试同时通过，直接检查无入口滤镜的组复用场景计数、重放时的背景变化，以及借用滤镜时重新执行 scene。Scoop 格式与 check、C++ 告警检查、受影响 API 文档生成及 saveBackdropLayer 查询均通过。本次新增能力尚未在其他目标实跑。
 
@@ -79,4 +79,4 @@ graphics 的 Cone 测试覆盖编译诊断、反射类型、参数快照、输�
 - Skia 官方：[SkSL 与 Runtime Effects](https://skia.org/docs/user/sksl/)，包括输入 shader、局部坐标、颜色 uniform 与预乘 alpha。
 - 固定版本源码：[SkRuntimeEffect.h](https://github.com/google/skia/blob/f326a1e25fc736704063922b9ce76b527b1c5efe/include/effects/SkRuntimeEffect.h)，包含编译结果、uniform／child 反射与 shader／color filter／blender 创建入口。
 - 固定版本源码：[SkImageFilters.h](https://github.com/google/skia/blob/f326a1e25fc736704063922b9ce76b527b1c5efe/include/effects/SkImageFilters.h)，包含 RuntimeShader 图像滤镜、输入绑定与采样范围约定。
-- 本仓库：[绘图绑定](../../../sysroot/src/scoop.graphics/native/shared/drawing.cpp)、[Skia 依赖说明](../../../sysroot/vendor/skia/README.md)、[UI 公共自绘协议](../../specs/SCOOP-UI-SPEC.md#7-自绘布局输入与动画)。
+- 本仓库：[绘图绑定](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/native/shared/drawing.cpp)、[Skia 依赖说明](https://github.com/scoop-lang/scoop-ui/blob/main/vendor/skia/README.md)、[UI 公共自绘协议](../../specs/SCOOP-UI-SPEC.md#7-自绘布局输入与动画)。

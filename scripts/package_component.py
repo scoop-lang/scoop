@@ -14,6 +14,7 @@ import release_build
 from build_llvm import VERSION
 from build_support import RELEASE_CONFIG, ROOT, build_lock
 from build_target import cone_groups
+from library_sources import LIBRARY_VERSIONS, cone_directories, vendor_directory
 from package_libraries import library_files
 from prepare_gtk import NOTICE_DIRECTORY as GTK_NOTICES
 from prepare_tray import NOTICE_DIRECTORY as TRAY_NOTICES
@@ -69,10 +70,11 @@ def archive(directory, destination):
 def license_inputs(sysroot, target, group):
     source = ROOT / "sysroot"
     lib = sysroot / "lib" / target
+    cones = cone_directories(source)
     if group == "lib-gui":
         inputs = [
-            *package_licenses.skia_notices(source / "vendor/skia", target),
-            *package_licenses.license_files(source / "src/scoop.icons.lucide"),
+            *package_licenses.skia_notices(vendor_directory(source, "skia"), target),
+            *package_licenses.license_files(cones["scoop.icons.lucide"]),
         ]
         if target in LINUX_GNU_TARGETS:
             inputs.extend([lib / GTK_NOTICES, lib / TRAY_NOTICES])
@@ -80,7 +82,7 @@ def license_inputs(sysroot, target, group):
     inputs = []
     for group in package_sources.base_vendor(target):
         for name in package_sources.BASE_GROUPS.get(group, ()):
-            directory = source / "vendor" / name
+            directory = vendor_directory(source, name)
             if name == "text_backend":
                 for _, paths in package_licenses.text_license_sources(directory):
                     inputs.extend(paths)
@@ -96,7 +98,7 @@ def license_inputs(sysroot, target, group):
         inputs.append(lib / "unwind/share/compiler-rt/LICENSE.TXT")
     if target in IOS_TARGETS:
         for name in ("scoop.terminal", "scoop.readline"):
-            inputs.extend(package_licenses.license_files(source / "src" / name))
+            inputs.extend(package_licenses.license_files(cones[name]))
     return inputs
 
 
@@ -148,6 +150,7 @@ def publish_locked(args, release, component, target, cid, output, state):
     inputs = [
         Path(__file__),
         ROOT / "scripts/package_libraries.py",
+        ROOT / "scripts/library_sources.py",
         ROOT / "scripts/package_sources.py",
         ROOT / "scripts/package_licenses.py",
         ROOT / "scripts/package_manifest.py",
@@ -164,6 +167,7 @@ def publish_locked(args, release, component, target, cid, output, state):
     elif component == "tools":
         directory = args.work_dir / "tools/root"
     elif component == "sources":
+        inputs.append(LIBRARY_VERSIONS)
         files = package_sources.source_files()
         ignore = package_sources.source_ignores
     elif component in package_sources.GROUPS:

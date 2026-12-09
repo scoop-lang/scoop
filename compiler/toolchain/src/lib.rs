@@ -69,8 +69,8 @@ pub use paths::{
     artifact_candidate_path, configured_cache_root, configured_sysroot_root,
     default_profiling_runtime_index, default_runtime_index, development_runtime_root,
     development_workspace_root, host_executable_name, installed_executable, installed_host_tool,
-    profile_map_path, profiling_runtime_archive, shared_commands_root, sysroot_library_path,
-    target_library_root, versioned_cache_root,
+    profile_map_path, profiling_runtime_archive, shared_commands_root, sysroot_cone_source_paths,
+    sysroot_library_path, target_library_root, versioned_cache_root,
 };
 pub use registry::host_target_triple;
 pub use registry::{CToolchainOptions, ResolvedTargetProfile, select_target};

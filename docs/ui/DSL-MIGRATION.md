@@ -65,19 +65,19 @@ SpanStyle 的 `lineHeight: Option<Option<Double>>` 同样区分继承、清除�
 
 | 范围与现有实现 | 新入口与构造方式 | 必须覆盖的语义 |
 | --- | --- | --- |
-| [Row／Column／Stack](../../sysroot/src/scoop.ui.component/src/layout/containers.scoop) | `row { ... }`、`column { ... }`、`stack { ... }`；ChildrenBuilder 收集子项 | 源码顺序、空容器、循环、稳定 key、spacing、alignment；生成同一套组件描述 |
-| [Label](../../sysroot/src/scoop.ui.component/src/label.scoop)、[Button](../../sysroot/src/scoop.ui.component/src/button.scoop) | `label(text) { ... }`；`button(text, onClick = ...) { ... }`；String／StyledText 按类型区分 | 字体、段落、行内内容、主题、局部样式、enabled、focus、最新回调；文字和必需动作不使用缺失占位 |
-| [Checkbox](../../sysroot/src/scoop.ui.component/src/checkbox.scoop) | `checkbox(binding) { ... }`；自有状态入口以 `initialChecked` 表达初始化值 | 外部 Binding 与组件自有 State 是两种实际状态模型；同 key 重绘不重置自有状态，更换 Binding 立即生效 |
-| [Input](../../sysroot/src/scoop.ui.component/src/input.scoop)、[Textarea](../../sysroot/src/scoop.ui.component/src/textarea.scoop) | `input(editor) { ... }`、`textarea(editor) { ... }` | 完整编辑、提交、只读、校验说明、方向、换行、行数、滚动条、选择／光标样式与回调配置 |
-| [Frame](../../sysroot/src/scoop.ui.component/src/layout/frame.scoop)、[Styled](../../sysroot/src/scoop.ui.style/src/styled.scoop) | `frame(content) { ... }`、`styled(content) { ... }` | 一个内容槽、尺寸／padding／对齐、主题表面与效果；样式变空也不移除必要包装或重建内容 |
-| [Absolute](../../sysroot/src/scoop.ui.component/src/layout/absolute.scoop) | `absolute { item(content) { ... } }`，已有条目可显式 add | 每项 horizontal／vertical／zIndex 就近配置；逻辑子项顺序与绘制排序分别保持正确 |
-| [Portal](../../sysroot/src/scoop.ui/src/view/view.scoop)、[弹层配置](../../sysroot/src/scoop.ui/src/overlay/options.scoop) | `portal(open, content) { ... }`；placement、dismiss、modal 配置块 | open Binding、anchor、handle、onCloseRequest／onClosed、退出呈现、焦点屏障、外部点击与焦点恢复 |
-| [ScrollArea](../../sysroot/src/scoop.ui.component/src/scroll/area.scoop) | `scrollArea(content) { ... }` | 外部／内部 ScrollState、axes、chain、lineStep、滚动条、尺寸、focus 与 paintCache |
-| [VirtualList](../../sysroot/src/scoop.ui.component/src/virtual/list.scoop) | `virtualList(source, itemExtent) { ... }` | 固定／可变 extent、overscan、retention、navigation、handle、anchor、滚动与缓存；构造不枚举 source 或创建离屏项 |
-| [公共 Style](../../sysroot/src/scoop.ui.style/src/style.scoop)、[主题部件](../../sysroot/src/scoop.ui.style/src/theme/parts.scoop)、[控件样式](../../sysroot/src/scoop.ui.component/src/styles.scoop) | `style { ... }`、`styleOverride { ... }`；surface／marker／scrollbar／states 等嵌套配置 | 完整值与继承覆盖分开；ButtonStyle、CheckboxStyle、TextFieldStyle、SurfaceOptions、CheckboxOptions、RadioOptions、ScrollbarOptions 全量字段映射 |
-| [主题参数](../../sysroot/src/scoop.ui.style/src/theme/values.scoop)与三套主题 | 对 palette、typography、effects、motion 和部件外观作分组配置 | macOS／Material／Fluent 及 Light／Dark 的实际主题生产代码和局部覆盖均迁移；小型几何值直接构造 |
-| [StyledText／TextSpan](../../sysroot/src/scoop.graphics.text/src/content.scoop)、[InlineView](../../sysroot/src/scoop.ui/src/text/inline.scoop) | `styledText { text(...); span(...) { ... }; inlineObject(...) }`；UI 层提供行内 View 绑定装配 | 文本／span 数组快照、TextStyle／SpanStyle／ParagraphStyle、继承与顺序、InlineKey、替代文字和实际 View 匹配 |
-| [快捷键](../../sysroot/src/scoop.surface/src/shared/shortcuts/types.scoop)、[导航](../../sysroot/src/scoop.ui/src/focus/navigation_options.scoop) | 快捷键序列、binding 和 navigation 配置块；key／action／handle 为必需参数 | 生成 ShortcutBinding／NavigationOptions／FocusOptions 等配置；Scope、Target、监听器仍在挂载时创建和更新 |
+| [Row／Column／Stack](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/layout/containers.scoop) | `row { ... }`、`column { ... }`、`stack { ... }`；ChildrenBuilder 收集子项 | 源码顺序、空容器、循环、稳定 key、spacing、alignment；生成同一套组件描述 |
+| [Label](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/label.scoop)、[Button](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/button.scoop) | `label(text) { ... }`；`button(text, onClick = ...) { ... }`；String／StyledText 按类型区分 | 字体、段落、行内内容、主题、局部样式、enabled、focus、最新回调；文字和必需动作不使用缺失占位 |
+| [Checkbox](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/checkbox.scoop) | `checkbox(binding) { ... }`；自有状态入口以 `initialChecked` 表达初始化值 | 外部 Binding 与组件自有 State 是两种实际状态模型；同 key 重绘不重置自有状态，更换 Binding 立即生效 |
+| [Input](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/input.scoop)、[Textarea](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/textarea.scoop) | `input(editor) { ... }`、`textarea(editor) { ... }` | 完整编辑、提交、只读、校验说明、方向、换行、行数、滚动条、选择／光标样式与回调配置 |
+| [Frame](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/layout/frame.scoop)、[Styled](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.style/src/styled.scoop) | `frame(content) { ... }`、`styled(content) { ... }` | 一个内容槽、尺寸／padding／对齐、主题表面与效果；样式变空也不移除必要包装或重建内容 |
+| [Absolute](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/layout/absolute.scoop) | `absolute { item(content) { ... } }`，已有条目可显式 add | 每项 horizontal／vertical／zIndex 就近配置；逻辑子项顺序与绘制排序分别保持正确 |
+| [Portal](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/view/view.scoop)、[弹层配置](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/overlay/options.scoop) | `portal(open, content) { ... }`；placement、dismiss、modal 配置块 | open Binding、anchor、handle、onCloseRequest／onClosed、退出呈现、焦点屏障、外部点击与焦点恢复 |
+| [ScrollArea](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/scroll/area.scoop) | `scrollArea(content) { ... }` | 外部／内部 ScrollState、axes、chain、lineStep、滚动条、尺寸、focus 与 paintCache |
+| [VirtualList](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/virtual/list.scoop) | `virtualList(source, itemExtent) { ... }` | 固定／可变 extent、overscan、retention、navigation、handle、anchor、滚动与缓存；构造不枚举 source 或创建离屏项 |
+| [公共 Style](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.style/src/style.scoop)、[主题部件](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.style/src/theme/parts.scoop)、[控件样式](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/styles.scoop) | `style { ... }`、`styleOverride { ... }`；surface／marker／scrollbar／states 等嵌套配置 | 完整值与继承覆盖分开；ButtonStyle、CheckboxStyle、TextFieldStyle、SurfaceOptions、CheckboxOptions、RadioOptions、ScrollbarOptions 全量字段映射 |
+| [主题参数](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.style/src/theme/values.scoop)与三套主题 | 对 palette、typography、effects、motion 和部件外观作分组配置 | macOS／Material／Fluent 及 Light／Dark 的实际主题生产代码和局部覆盖均迁移；小型几何值直接构造 |
+| [StyledText／TextSpan](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics.text/src/content.scoop)、[InlineView](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/text/inline.scoop) | `styledText { text(...); span(...) { ... }; inlineObject(...) }`；UI 层提供行内 View 绑定装配 | 文本／span 数组快照、TextStyle／SpanStyle／ParagraphStyle、继承与顺序、InlineKey、替代文字和实际 View 匹配 |
+| [快捷键](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/src/shared/shortcuts/types.scoop)、[导航](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/focus/navigation_options.scoop) | 快捷键序列、binding 和 navigation 配置块；key／action／handle 为必需参数 | 生成 ShortcutBinding／NavigationOptions／FocusOptions 等配置；Scope、Target、监听器仍在挂载时创建和更新 |
 
 UI 新签名的代表用法如下。代码位于组件方法内，先显式保存组件引用；`nameEditor`、`accepted` 和 `saveName` 属于该持久组件／模型：
 
@@ -104,9 +104,9 @@ Props、具体 Component／Element 类型和 View 仍是同一条构造与挂载
 
 | 范围与现有实现 | 新 API 方向 | 调用方与验收重点 |
 | --- | --- | --- |
-| [JSON builders](../../sysroot/src/scoop.json/src/builders.scoop) | `jsonObject { add(name, value) }`、`jsonArray { add(value) }`；嵌套直接组合这两个值工厂 | JSON tests／examples、HTTP JSON 与展示材料；重复 key 拒绝、插入顺序、JSON null、数字 token、快照；不增加另一套 DOM 或 codec |
-| [URL builder](../../sysroot/src/scoop.url/src/builder.scoop) | `url { ... }` 与 `base.copy { ... }`；scheme／port／encoded 组件使用属性，原文编码与整组 authority 替换使用明确操作，替换 `toBuilder/setX/build` 链 | URL tests／examples、HTTP Location／WebSocket、client request／proxy 和 charset 消费方；raw／encoded、整条 path／segment 分名；query 的重复项、无值／空值和 URI／form 编码区别 |
-| [Graphics Path](../../sysroot/src/scoop.graphics/src/drawing/path.scoop) | `path(fillRule = ...) { moveTo(...); lineTo(...); ... }` 返回独立 Path；内部用 use 关闭构造器；追加／reset 返回 Unit，增量使用者显式管理同一个 PathBuilder 实现 | graphics、surface、主题 painter 和实际图形示例；正常／异常关闭、快照独立、reset 保留 fill rule、几何与调用方释放 |
+| [JSON builders](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.json/src/builders.scoop) | `jsonObject { add(name, value) }`、`jsonArray { add(value) }`；嵌套直接组合这两个值工厂 | JSON tests／examples、HTTP JSON 与展示材料；重复 key 拒绝、插入顺序、JSON null、数字 token、快照；不增加另一套 DOM 或 codec |
+| [URL builder](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.url/src/builder.scoop) | `url { ... }` 与 `base.copy { ... }`；scheme／port／encoded 组件使用属性，原文编码与整组 authority 替换使用明确操作，替换 `toBuilder/setX/build` 链 | URL tests／examples、HTTP Location／WebSocket、client request／proxy 和 charset 消费方；raw／encoded、整条 path／segment 分名；query 的重复项、无值／空值和 URI／form 编码区别 |
+| [Graphics Path](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/src/drawing/path.scoop) | `path(fillRule = ...) { moveTo(...); lineTo(...); ... }` 返回独立 Path；内部用 use 关闭构造器；追加／reset 返回 Unit，增量使用者显式管理同一个 PathBuilder 实现 | graphics、surface、主题 painter 和实际图形示例；正常／异常关闭、快照独立、reset 保留 fill rule、几何与调用方释放 |
 
 这些入口统一一次性装配的调用方式。可复用 native builder 按真实生命周期使用；作用域入口负责单次构造和清理。
 
@@ -114,12 +114,12 @@ Props、具体 Component／Element 类型和 View 仍是同一条构造与挂载
 
 | 范围与现有实现 | 新 API 方向 | 必须覆盖的语义 |
 | --- | --- | --- |
-| [字段与消息](../../sysroot/src/scoop.http/src/message/field_operations.scoop) | `httpFields { ... }` 收集有序 HttpField；供 client 请求、server 结果和 multipart 复用 | 支持真实字节和值文本入口，保留重复字段及顺序；add／set／remove 明确区分，Set-Cookie 不自动合并 |
-| [ClientConfig／CallOptions](../../sysroot/src/scoop.http.client/src/config.scoop) | `httpClientConfig { ... }`、`httpCallOptions { ... }`，按领域分组 | TLS、pool、TCP、H1／H2 policy／limits／settings、decoding、timeouts、redirects、retries、authentication、proxy、cookies、cache、interceptors、onAttempt、observer 全覆盖 |
-| [HttpRequest](../../sysroot/src/scoop.http.client/src/request.scoop) | `httpRequest(url) { method = ...; fields { ... }; body = ...; options { ... } }`；统一替换重复的长参数方法工厂 | URL 前置且完整；method、Host／framing、Content-Length、body metadata 和 per-call 覆盖继续按领域规则检查；构造不发送 |
-| [请求体](../../sysroot/src/scoop.http.client/src/body/body.scoop)、[part](../../sysroot/src/scoop.http.client/src/body/part.scoop) | multipart 收集块，把 part 的内容、文件名／媒体类型和字段放在一起；文本／字节等简单 body 工厂直接使用 | 只组装 body plan；不提前打开／消费流，不调用发送 producer；boundary、长度、trailer、压缩及可重放／一次性语义完整 |
-| [RouterBuilder／RouteGroup](../../sysroot/src/scoop.http.server/src/router.scoop) | `routing { ... }` 返回 HttpApplication；group 使用 receiver lambda；listen 的同步路由配置入口同步换成新签名 | 路由歧义／重复检查、方法匹配、group 前缀、middleware 进入／退出顺序、fallback 与冻结；保存 suspend handler，构造不运行请求 |
-| [ServerOptions](../../sysroot/src/scoop.http.server/src/server_options.scoop)、[HttpResult](../../sysroot/src/scoop.http.server/src/result.scoop) | server／application 分组配置、`httpResult { ... }`，结果共用字段收集入口 | 配置与 listen／takeOwnership／respond 分离；结果保存 body／producer，提交后的响应修改仍受正常状态规则约束 |
+| [字段与消息](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http/src/message/field_operations.scoop) | `httpFields { ... }` 收集有序 HttpField；供 client 请求、server 结果和 multipart 复用 | 支持真实字节和值文本入口，保留重复字段及顺序；add／set／remove 明确区分，Set-Cookie 不自动合并 |
+| [ClientConfig／CallOptions](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.client/src/config.scoop) | `httpClientConfig { ... }`、`httpCallOptions { ... }`，按领域分组 | TLS、pool、TCP、H1／H2 policy／limits／settings、decoding、timeouts、redirects、retries、authentication、proxy、cookies、cache、interceptors、onAttempt、observer 全覆盖 |
+| [HttpRequest](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.client/src/request.scoop) | `httpRequest(url) { method = ...; fields { ... }; body = ...; options { ... } }`；统一替换重复的长参数方法工厂 | URL 前置且完整；method、Host／framing、Content-Length、body metadata 和 per-call 覆盖继续按领域规则检查；构造不发送 |
+| [请求体](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.client/src/body/body.scoop)、[part](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.client/src/body/part.scoop) | multipart 收集块，把 part 的内容、文件名／媒体类型和字段放在一起；文本／字节等简单 body 工厂直接使用 | 只组装 body plan；不提前打开／消费流，不调用发送 producer；boundary、长度、trailer、压缩及可重放／一次性语义完整 |
+| [RouterBuilder／RouteGroup](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.server/src/router.scoop) | `routing { ... }` 返回 HttpApplication；group 使用 receiver lambda；listen 的同步路由配置入口同步换成新签名 | 路由歧义／重复检查、方法匹配、group 前缀、middleware 进入／退出顺序、fallback 与冻结；保存 suspend handler，构造不运行请求 |
+| [ServerOptions](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.server/src/server_options.scoop)、[HttpResult](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.server/src/result.scoop) | server／application 分组配置、`httpResult { ... }`，结果共用字段收集入口 | 配置与 listen／takeOwnership／respond 分离；结果保存 body／producer，提交后的响应修改仍受正常状态规则约束 |
 | HTTP 附属配置 | 请求／服务端入口就近配置 download／resume、SSE／WebSocket、压缩／解压、multipart 接收和文件响应策略 | 覆盖对应已有 options，继续使用各领域资源、取消、重试与流控合同；单个小选项值直接赋入，不为每项创建独立顶层 DSL |
 
 子配置只复用实际相同的类型。例如 client 默认 timeout 与 request timeout 共享配置实现，但 request 的“继承”语义单独表达；client/server 的 body 与资源模型不同，不强行合并。proxy selector、认证 provider、cookie jar、cache store、TLS identity 等现有对象由调用方提供，配置块不隐式创建一套服务容器。
@@ -128,8 +128,8 @@ Props、具体 Component／Element 类型和 View 仍是同一条构造与挂载
 
 | 范围与现有实现 | 新 API 方向 | 边界与调用方 |
 | --- | --- | --- |
-| [WindowAttributes](../../sysroot/src/scoop.window/src/window.scoop)及 ApplicationOptions | `windowAttributes { ... }`／`applicationOptions { ... }`，构建可独立消费的创建配置；平台设置进入对应 builder | 覆盖 macOS titlebar／activation 和现有目标选项；同步更新 window／surface／UI 示例。createWindow、Application 创建和现有窗口操作保持明确执行时点 |
-| [Readline Config](../../sysroot/src/scoop.readline/src/config.scoop) | `readlineConfig { ... }`，按 history、completion、键盘和显示配置组织 | 更新配置消费、examples、普通行为与既有 PTY 定向测试；描述构造不读取输入或创建编辑 session |
+| [WindowAttributes](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/src/window.scoop)及 ApplicationOptions | `windowAttributes { ... }`／`applicationOptions { ... }`，构建可独立消费的创建配置；平台设置进入对应 builder | 覆盖 macOS titlebar／activation 和现有目标选项；同步更新 window／surface／UI 示例。createWindow、Application 创建和现有窗口操作保持明确执行时点 |
+| [Readline Config](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.readline/src/config.scoop) | `readlineConfig { ... }`，按 history、completion、键盘和显示配置组织 | 更新配置消费、examples、普通行为与既有 PTY 定向测试；描述构造不读取输入或创建编辑 session |
 | [Command](../../sysroot/src/scoop.platform/src/process/command.scoop) | `command(executable) { ... }`，收集参数、环境、工作目录及 stdio | executable 必需，参数／环境输出快照；默认环境和目录的取值时点写入规范；spawn、PATH 查找与文件／管道所有权保持显式 |
 
 ### 3.4 已审查但不扩为 DSL 的入口

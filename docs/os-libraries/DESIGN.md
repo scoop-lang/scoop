@@ -58,7 +58,7 @@ public fun Path.createFifo(mode: Int)
 
 `userId`、`groupId` 是所有者和所属组，`deviceId`、`inode` 分别来自 `st_dev`、`st_ino`，较窄标识按目标位宽保留位模式后零扩展。`linkCount` 是硬链接数，按库的计数约定转换为 `Long`，超出表示范围时抛 `ArithmeticException`。设备号与 inode 组合可比较当次观察到的文件身份，删除后的 inode 可能被重用。
 
-`createFifo(mode)` 创建文件系统中的命名管道节点，成功返回 `Unit`。调用者显式给出权限，例如 `path.createFifo(mode = 0x180)` 请求八进制 0600。沿用 `requireFileMode` 检查权限位，实际读写权限受进程 umask 影响。用目标头文件把已检查的值转换为 `mode_t` 后调用 `mkfifo`。Darwin 的 `mode_t` 是 16 位，直接照搬现有测试里的 `UInt` extern 声明会丢掉这个 ABI 差异。已有同名节点时保留 `EEXIST`，打开端点和删除节点分别使用现有 `File.open` 和 `Path.delete`。[已有 FIFO 调用方](../../sysroot/src/scoop.asyncio/test-platform/unix/file_running_work.scoop) · [现有 mode 检查](../../sysroot/src/scoop.platform/src/native/file_options.scoop) · [Darwin 类型定义](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/sys/_types.h) · [mkfifo 语义](https://man7.org/linux/man-pages/man3/mkfifo.3.html)
+`createFifo(mode)` 创建文件系统中的命名管道节点，成功返回 `Unit`。调用者显式给出权限，例如 `path.createFifo(mode = 0x180)` 请求八进制 0600。沿用 `requireFileMode` 检查权限位，实际读写权限受进程 umask 影响。用目标头文件把已检查的值转换为 `mode_t` 后调用 `mkfifo`。Darwin 的 `mode_t` 是 16 位，直接照搬现有测试里的 `UInt` extern 声明会丢掉这个 ABI 差异。已有同名节点时保留 `EEXIST`，打开端点和删除节点分别使用现有 `File.open` 和 `Path.delete`。[已有 FIFO 调用方](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.asyncio/test-platform/unix/file_running_work.scoop) · [现有 mode 检查](../../sysroot/src/scoop.platform/src/native/file_options.scoop) · [Darwin 类型定义](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/sys/_types.h) · [mkfifo 语义](https://man7.org/linux/man-pages/man3/mkfifo.3.html)
 
 两个接口都通过 `Path.withNativePath` 同步借用原始路径字节。失败在原生调用返回时捕获 errno，按已有 `PlatformException` 提供 operation、`NativeError(PosixErrno, code)` 和原始路径上下文。首批操作只需 `Path`。将来若需要按打开的文件操作，再给 `File` 设计限定借用期的入口，目前的 `File.withHandle` 是 Cone 内部成员。[路径借用](../../sysroot/src/scoop.platform/src/fs/native_strings.scoop) · [File 所有权](../../sysroot/src/scoop.platform/src/fs/file.scoop) · [平台错误合同](../specs/SCOOP-PLATFORM-SPEC.md)
 
@@ -66,13 +66,13 @@ public fun Path.createFifo(mode: Int)
 
 ### Linux 事件计数器
 
-`EventFd.open()` 以初值 0 创建非阻塞、close-on-exec 的普通计数器，由实现 `Closeable` 的对象独占。`tryAdd(value: ULong): Boolean` 在加值成功时返回 `true`，剩余容量不足时返回 `false`，`ULong.MAX_VALUE` 是非法参数。`tryTake(): ULong?` 取出累计值并清零，当前为空时返回 `None`。`false` 和 `None` 分别对应写、读时的 `EAGAIN`。被 `EINTR` 打断且尚未传输时重试，其他系统错误保留原码。窗口后端的唤醒 fd 和现有监听测试都是这个用例。[Linux eventfd(2)](https://man7.org/linux/man-pages/man2/eventfd.2.html) · [窗口唤醒代码](../../sysroot/src/scoop.window/native/linux/application.c)
+`EventFd.open()` 以初值 0 创建非阻塞、close-on-exec 的普通计数器，由实现 `Closeable` 的对象独占。`tryAdd(value: ULong): Boolean` 在加值成功时返回 `true`，剩余容量不足时返回 `false`，`ULong.MAX_VALUE` 是非法参数。`tryTake(): ULong?` 取出累计值并清零，当前为空时返回 `None`。`false` 和 `None` 分别对应写、读时的 `EAGAIN`。被 `EINTR` 打断且尚未传输时重试，其他系统错误保留原码。窗口后端的唤醒 fd 和现有监听测试都是这个用例。[Linux eventfd(2)](https://man7.org/linux/man-pages/man2/eventfd.2.html) · [窗口唤醒代码](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/native/linux/application.c)
 
-与现有 `watchReadable` 对接时，`EventFd` 提供标注 `@Unsafe` 的方法 `fun <R> withFileDescriptor(block: (Int) -> R): R`。回调期间保活所有者，fd 仅供同步借用。若回调内运行窗口循环，监听须在借用结束前完成注销并退出在途回调。借用期间重入 `close()` 抛 `IllegalStateException`，跨线程使用与关闭由调用方同步。正常关闭先使对象失效，再执行一次原生 close。重复关闭无操作，已关闭的对象拒绝新的读写或借用。[现有监听与注销用例](../../sysroot/src/scoop.window/tests-cones/watch/test-linux/watch.scoop)
+与现有 `watchReadable` 对接时，`EventFd` 提供标注 `@Unsafe` 的方法 `fun <R> withFileDescriptor(block: (Int) -> R): R`。回调期间保活所有者，fd 仅供同步借用。若回调内运行窗口循环，监听须在借用结束前完成注销并退出在途回调。借用期间重入 `close()` 抛 `IllegalStateException`，跨线程使用与关闭由调用方同步。正常关闭先使对象失效，再执行一次原生 close。重复关闭无操作，已关闭的对象拒绝新的读写或借用。[现有监听与注销用例](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/tests-cones/watch/test-linux/watch.scoop)
 
 ### Windows 注册表
 
-先支持从 `RegistryHive.CurrentUser` 和 `RegistryHive.LocalMachine` 读取 `REG_DWORD` 与 `REG_SZ`。在 `RegistryHive` 上提供方法 `readDwordOrNone(subkey: OsString, name: OsString): UInt?` 和 `readStringOrNone(subkey: OsString, name: OsString): OsString?`。窗口主题读取 DWORD，桌面通知从注册表读取字符串。首批目标均为 x86-64，默认查询进程的原生注册表视图，空值名选择键的默认值。[窗口主题调用](../../sysroot/src/scoop.window/native/windows/properties.c) · [桌面通知调用](../../sysroot/src/scoop.desktop/native/windows/notification_text.cpp)
+先支持从 `RegistryHive.CurrentUser` 和 `RegistryHive.LocalMachine` 读取 `REG_DWORD` 与 `REG_SZ`。在 `RegistryHive` 上提供方法 `readDwordOrNone(subkey: OsString, name: OsString): UInt?` 和 `readStringOrNone(subkey: OsString, name: OsString): OsString?`。窗口主题读取 DWORD，桌面通知从注册表读取字符串。首批目标均为 x86-64，默认查询进程的原生注册表视图，空值名选择键的默认值。[窗口主题调用](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/native/windows/properties.c) · [桌面通知调用](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.desktop/native/windows/notification_text.cpp)
 
 调用 `RegGetValueW` 时按具体类型筛选，字符串查询关闭环境变量展开。名称入参拒绝内嵌 NUL，读取的字符串去掉结尾的终止符，其余 UTF-16 code unit 由 `OsString` 无损保存。缺失的键或值返回 `None`，已存在的空字符串返回 `Some(OsString.fromString(""))`。值在两次读取之间变长时按 `ERROR_MORE_DATA` 重新取数。类型错误、拒绝访问等失败使用函数直接返回的 `LSTATUS` 构造 Win32 域的 `NativeError`。通过 manifest 声明 `advapi32`。[Microsoft RegGetValueW](https://learn.microsoft.com/en-us/windows/win32/api/winreg/nf-winreg-reggetvaluew) · [OsString 与原生错误](../specs/SCOOP-PLATFORM-SPEC.md)
 

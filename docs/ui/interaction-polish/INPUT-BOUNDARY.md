@@ -22,14 +22,14 @@ flowchart LR
 
 | 位置 | 当前职责 | 对重构的影响 |
 | --- | --- | --- |
-| [window-clicks](../../../sysroot/src/scoop.window/tests-cones/clicks/Cone.toml)、[clicks.h](../../../sysroot/src/scoop.window/native/windows/input/clicks.h) | 六组纯计数测试；Windows 鼠标的时间、屏幕位置、按钮及取消历史 | 算法保持平台局部，AppKit／GTK 继续采用原生 count |
-| [Darwin pointer.m](../../../sysroot/src/scoop.window/native/darwin/input/pointer.m)、[keyboard.m](../../../sysroot/src/scoop.window/native/darwin/input/keyboard.m)、[lifecycle.m](../../../sysroot/src/scoop.window/native/darwin/input/lifecycle.m) | NSResponder 回调、坐标、按钮、滚动相位、键盘／IME 配合与焦点切换 | 保留原 SWView 状态和寿命，在 input 内初始化与清理 |
-| [Windows input](../../../sysroot/src/scoop.window/native/windows/input/lifecycle.c) | 消息分派、键盘／鼠标采集和窗口输入状态 | 键盘与 pointer 分开；SWInputState 随窗口保存，保留 DefWindowProc 的必要处理 |
-| [Linux input](../../../sysroot/src/scoop.window/native/linux/input/lifecycle.c) | controller 安装／断连、键盘／鼠标回调与状态释放 | 原生 sequence 与 Surface 归属各守一层；按下事件直接携带借用的 GdkEvent，并在入队前保留 |
-| [native/input.h](../../../sysroot/src/scoop.window/native/input.h) 与 [input/abi.scoop](../../../sysroot/src/scoop.window/src/native/input/abi.scoop) | 共享输入种类、相位、有名载荷和对应 CLayout | 窗口／时间放在事件头，避免输入继续复用无名参数槽 |
-| [input/events.scoop](../../../sysroot/src/scoop.window/src/native/input/events.scoop) | 把 typed native 载荷转换为公共事件 | 公共解码只解释 Window 相位；AppKit 位值在平台入口转换 |
-| [input/delivery.scoop](../../../sysroot/src/scoop.window/src/native/input/delivery.scoop) 与各平台 `input/delivery` | 复制、保留和释放原生输入附件 | 窗口移动、resize 和数据拖放继续消费同一附件，不新增交付队列 |
-| [Surface InputRouter](../../../sysroot/src/scoop.surface/src/shared/input/router.scoop) | 鼠标使用一份 pointer／pressed／pointerClaim；原生 Magnify／Rotate 已有独立序列路由 | 鼠标聚合模型之外，需要按触点分别保存接触路径和归属 |
+| [window-clicks](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/tests-cones/clicks/Cone.toml)、[clicks.h](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/native/windows/input/clicks.h) | 六组纯计数测试；Windows 鼠标的时间、屏幕位置、按钮及取消历史 | 算法保持平台局部，AppKit／GTK 继续采用原生 count |
+| [Darwin pointer.m](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/native/darwin/input/pointer.m)、[keyboard.m](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/native/darwin/input/keyboard.m)、[lifecycle.m](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/native/darwin/input/lifecycle.m) | NSResponder 回调、坐标、按钮、滚动相位、键盘／IME 配合与焦点切换 | 保留原 SWView 状态和寿命，在 input 内初始化与清理 |
+| [Windows input](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/native/windows/input/lifecycle.c) | 消息分派、键盘／鼠标采集和窗口输入状态 | 键盘与 pointer 分开；SWInputState 随窗口保存，保留 DefWindowProc 的必要处理 |
+| [Linux input](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/native/linux/input/lifecycle.c) | controller 安装／断连、键盘／鼠标回调与状态释放 | 原生 sequence 与 Surface 归属各守一层；按下事件直接携带借用的 GdkEvent，并在入队前保留 |
+| [native/input.h](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/native/input.h) 与 [input/abi.scoop](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/src/native/input/abi.scoop) | 共享输入种类、相位、有名载荷和对应 CLayout | 窗口／时间放在事件头，避免输入继续复用无名参数槽 |
+| [input/events.scoop](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/src/native/input/events.scoop) | 把 typed native 载荷转换为公共事件 | 公共解码只解释 Window 相位；AppKit 位值在平台入口转换 |
+| [input/delivery.scoop](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/src/native/input/delivery.scoop) 与各平台 `input/delivery` | 复制、保留和释放原生输入附件 | 窗口移动、resize 和数据拖放继续消费同一附件，不新增交付队列 |
+| [Surface InputRouter](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/src/shared/input/router.scoop) | 鼠标使用一份 pointer／pressed／pointerClaim；原生 Magnify／Rotate 已有独立序列路由 | 鼠标聚合模型之外，需要按触点分别保存接触路径和归属 |
 
 调研时相位转换存在一个可从源码确认的不一致。GTK 回调把 begin／scroll／end 分别写成 detail 0／1／2，`sw_pointer` 原样写入 `data.a`；公共 `scrollPhase` 却把它当 NSEventPhase 位值：
 

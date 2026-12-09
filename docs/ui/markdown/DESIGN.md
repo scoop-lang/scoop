@@ -1,6 +1,6 @@
 # Markdown UI 设计
 
-`scoop.ui.markdown` 将同一文稿接入原生源码编辑、可选择预览、富文本和双栏。它是纯 Scoop 库，依赖已有 UI、窗口、Surface 和文字排版能力。公开合同以 [UI 规范](../../specs/SCOOP-UI-MARKDOWN-SPEC.md)和 [库文档](../../../sysroot/src/scoop.ui.markdown/README.md)为准。
+`scoop.ui.markdown` 将同一文稿接入原生源码编辑、可选择预览、富文本和双栏。它是纯 Scoop 库，依赖已有 UI、窗口、Surface 和文字排版能力。公开合同以 [UI 规范](../../specs/SCOOP-UI-MARKDOWN-SPEC.md)和 [库文档](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.markdown/README.md)为准。
 
 ## 模型与所有权
 
@@ -31,6 +31,6 @@ maximumContentWidth 限制提供给预览／富文本块的列宽，并在较宽
 
 ## 应用与验证
 
-[写作示例](../../../sysroot/src/scoop.ui.markdown/examples/editor/README.md)参照 Typora，使用居中正文、紧凑标题与状态栏、按需大纲和格式工具；文件、附件、最近文件与恢复由应用管理。标题、状态和大纲局部观察，不因每次光标移动重建整页。
+[写作示例](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.markdown/examples/editor/README.md)参照 Typora，使用居中正文、紧凑标题与状态栏、按需大纲和格式工具；文件、附件、最近文件与恢复由应用管理。标题、状态和大纲局部观察，不因每次光标移动重建整页。
 
 行为使用 release Cone 测试，原生输入、实际菜单、滚动、几何和资源收尾使用独立窗口 Cone。[交互说明](INTERACTIONS.md)列出复现入口，[性能记录](PERFORMANCE.md)区分 CPU 工作、实际分配与输入到 Accepted 帧的时间。

@@ -2,7 +2,7 @@
 
 设计日期：2026-11-21；多列补充：2026-11-22。状态：组件与 Demo 已实现，验证范围及限制见[实施记录](PROGRESS.md)。`scoop.ui.component` 提供通用 Tree 和目录树入口，对齐 Ant Design Tree／DirectoryTree 的功能，支持同一组件的单列／多列模式及 VS Code 树视图的 Sticky Scroll（滚动时保留当前分支的祖先行）。
 
-公开接口和行为已纳入[组件规范](../../specs/SCOOP-UI-COMPONENT-SPEC.md)、[UI 规范](../../specs/SCOOP-UI-SPEC.md)和无障碍规范；本文说明其设计取舍，精确签名以规范与公开声明为准。可运行示例见 [UI Components Demo 的 Tree 页面](../../../sysroot/src/scoop.ui.component/examples/shadcn/README.md)。本次按用户要求只在本地 macOS 验证；公共接口保持平台无关，不将跨平台运行验收作为本次完成条件。
+公开接口和行为已纳入[组件规范](../../specs/SCOOP-UI-COMPONENT-SPEC.md)、[UI 规范](../../specs/SCOOP-UI-SPEC.md)和无障碍规范；本文说明其设计取舍，精确签名以规范与公开声明为准。可运行示例见 [UI Components Demo 的 Tree 页面](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/README.md)。本次按用户要求只在本地 macOS 验证；公共接口保持平台无关，不将跨平台运行验收作为本次完成条件。
 
 ## 1. 功能范围与参考边界
 
@@ -49,13 +49,13 @@
 | `dragSource`／`dropTarget` | 复用真实输入与系统会话；Tree 计算层级落点和自动展开 |
 | `ItemSemantics`／`SemanticGrid` | [PR #190](https://github.com/scoop-lang/scoop/pull/190) 已补充树形角色、父子／同级关系及离屏勾选；复用原 grid 准备、显露与焦点路径 |
 
-实现放在 `sysroot/src/scoop.ui.component/src/tree/`，按数据、状态、列、同级排序、展开投影、勾选、加载、布局、行、吸顶、导航、拖放和语义拆分。`tree(state) { ... }` 与 `directoryTree(state) { ... }` 使用同一组件及模型，两者都接受相同的列配置；不维护两套树，也不另建一份 TreeTable 实现。
+实现放在 `sysroot/libraries/ui/src/scoop.ui.component/src/tree/`，按数据、状态、列、同级排序、展开投影、勾选、加载、布局、行、吸顶、导航、拖放和语义拆分。`tree(state) { ... }` 与 `directoryTree(state) { ... }` 使用同一组件及模型，两者都接受相同的列配置；不维护两套树，也不另建一份 TreeTable 实现。
 
 Tree 使用自己的 `LazyElement<TreeLayout>`，在同一 Cone 内复用 `ScrollControl`、`ItemExtentIndex` 和现有虚拟列表的实际公共／内部算法。只在两个真实消费者需要时提取共享 helper；不先建立通用层级控件框架，也不把 Tree 的专用配置塞入所有 VirtualList。
 
 必要的无障碍扩展落在 `scoop.ui`／`scoop.window` 及其现有 provider。它们是普通 UI 库能力，不要求语言、编译器 stage 或 runtime GC 的专用支持。
 
-基础实现入口：[虚拟列表](../../../sysroot/src/scoop.ui.component/src/virtual/list.scoop)、[惰性布局](../../../sysroot/src/scoop.ui.component/src/virtual/ink.scoop)、[共享列宽](../../../sysroot/src/scoop.ui.component/src/table/tracks.scoop)、[列调宽](../../../sysroot/src/scoop.ui.component/src/table/column_resize.scoop)、[场景显露范围](../../../sysroot/src/scoop.ui/src/layout/scene.scoop)、[集合语义](../../../sysroot/src/scoop.ui/src/accessibility/collection.scoop)、[当前角色与属性](../../../sysroot/src/scoop.window/src/accessibility/values.scoop)。
+基础实现入口：[虚拟列表](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/virtual/list.scoop)、[惰性布局](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/virtual/ink.scoop)、[共享列宽](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/table/tracks.scoop)、[列调宽](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/table/column_resize.scoop)、[场景显露范围](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/layout/scene.scoop)、[集合语义](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/accessibility/collection.scoop)、[当前角色与属性](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/src/accessibility/values.scoop)。
 
 ## 3. 数据、状态与公开入口
 

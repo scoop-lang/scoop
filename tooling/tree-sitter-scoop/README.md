@@ -30,7 +30,8 @@ cd tree-sitter-scoop
 ```
 
 corpus 固定少量代表语法树；Node 测试覆盖每项语法的独立／组合 fixture、歧义分界、
-查询编译和 `sysroot/src` 下的实际 Scoop 源码。新增语言语法时，应同步更新 grammar
+查询编译和三个源码根中的系统库、基础库及 UI 库。首次检出请在 Scoop 仓库根执行
+`python3 scripts/checkout_libraries.py`。新增语言语法时，应同步更新 grammar
 及相关查询，并增加 fixture。
 
 WASM 构建依赖 WASI SDK 和 Binaryen；完整工具要求与版本锁定方式见

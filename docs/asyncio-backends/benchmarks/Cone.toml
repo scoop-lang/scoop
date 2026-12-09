@@ -9,7 +9,7 @@ path = "src"
 [[test.sources]]
 path = "tests"
 [dependencies]
-"scoop:scoop.asyncio" = { version = "0.1.0", path = "../../../sysroot/src/scoop.asyncio" }
+"scoop:scoop.asyncio" = { version = "0.1.0", path = "../../../sysroot/libraries/base/src/scoop.asyncio" }
 "scoop:scoop.platform" = "0.1.0"
 "scoop:scoop.std" = "0.1.0"
 "scoop:scoop.core" = "0.1.0"

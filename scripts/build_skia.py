@@ -28,6 +28,7 @@ from build_support import (
     save_record,
     source_patch_environment,
 )
+from library_sources import UI
 from target_catalog import HMOS_TARGET, IOS_TARGETS, native_configuration
 from target_catalog import TARGETS as CATALOG_TARGETS
 
@@ -155,7 +156,7 @@ OPTIONS = {
 
 
 def prepare(args):
-    vendor = ROOT / "sysroot/vendor/skia"
+    vendor = UI / "vendor/skia"
     target_configuration = native_configuration(args.target)
     windows = target_configuration["os"] == "windows"
     linux = target_configuration["os"] == "linux"

@@ -23,7 +23,7 @@ ar rcs "$work/libm34_container_bench.a" "$work/phases.o"
   --scoopc "$tools/scoopc" --sysroot "$source/sysroot" \
   --runtime-root "$source/runtime" --profile release --cache-dir "$work/cache" \
   -o "$work/artifacts/scoop/scoop.core/0.1.0/cone.slib"
-"$tools/scoop" build "$source/sysroot/src/scoop.json" \
+"$tools/scoop" build "$source/sysroot/libraries/base/src/scoop.json" \
   --scoopc "$tools/scoopc" --sysroot "$source/sysroot" \
   --runtime-root "$source/runtime" --profile release --cache-dir "$work/cache" \
   --cone-path "$work/artifacts" -o "$work/artifacts/scoop/scoop.json/0.1.0/cone.slib"

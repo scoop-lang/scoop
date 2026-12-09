@@ -170,6 +170,16 @@ pub fn rebuilt_library_lookup_root<'a>(root: &'a Path, name: &str) -> std::io::R
     Ok(root)
 }
 
+/// Installed releases flatten Cone sources. Development checkouts keep the two library repositories.
+pub fn sysroot_cone_source_paths<'a>(
+    sysroot: &'a Path,
+    name: &'a str,
+) -> impl Iterator<Item = PathBuf> + 'a {
+    ["src", "libraries/base/src", "libraries/ui/src"]
+        .into_iter()
+        .map(move |directory| sysroot.join(directory).join(name))
+}
+
 pub fn sysroot_library_path(
     sysroot: &Path,
     target: scoop_lir::LirTargetProfile,

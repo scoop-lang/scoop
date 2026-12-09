@@ -78,7 +78,7 @@ release 在 LIR 的 GC roots 定稿前，由 MIR 内联器消费建议。首版�
 | JSON 样本 `weight` | 查表 | 30 → 17 |
 | 稀疏整数样本 `sparse` | 两项分别测试 | 41 → 41 |
 
-`weight` 的 text 从 116 B 变为 47 B，另增加 48 B 常量表。同一样本组在 ARM64 上的机器指令数均未变化。下列原生对照决定最终启用范围。[窗口库映射](../../sysroot/src/scoop.window/src/menu/description.scoop) · [正则选项](../../sysroot/src/scoop.regex/src/options.scoop) · [密集与稀疏分派基准](../../tests/benchmarks/dispatch/multiway/src/main.scoop)
+`weight` 的 text 从 116 B 变为 47 B，另增加 48 B 常量表。同一样本组在 ARM64 上的机器指令数均未变化。下列原生对照决定最终启用范围。[窗口库映射](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/src/menu/description.scoop) · [正则选项](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.regex/src/options.scoop) · [密集与稀疏分派基准](../../tests/benchmarks/dispatch/multiway/src/main.scoop)
 
 在 nuc12 的 Linux x86-64 GNU（Core i7-12700H）上，用同一工具链、系统库和输入分别编译原管线、仅算术化、仅查表、组合四个完整程序。测量进程固定在同一性能核，2,400 万次调用，11 轮轮换执行顺序并检查结果。对带可达默认臂的 Managed 映射，组合选项在密集非线性输入上用时下降 7.97%，在约 95% 进入默认臂的输入上却增加 20.78%，后者 11/11 对更慢。稀疏映射指令数保持 41。仅查表与两项组合的 ELF 逐字节相同，LLVM 在查表选项下也识别线性映射。
 

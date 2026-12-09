@@ -2,11 +2,11 @@
 
 状态：首版已实现。日期：2026-10-26。验收范围与限制见 [实施记录](../math/PROGRESS.md)。
 
-本文件定义普通库 `scoop.math` 的公共合同。存储与算法取舍见 [math 设计](../math/DESIGN.md)，使用方法见[可运行示例](../../sysroot/src/scoop.math/examples/README.md)。语言、对象和产物分别遵守 [语言规范](SCOOP-SPEC.md)、[运行时规范](SCOOP-RUNTIME-SPEC.md)、[实现规范](SCOOP-IMPL-SPEC.md)；命名遵守 [库 API 风格](SCOOP-API-STYLE.md)。
+本文件定义普通库 `scoop.math` 的公共合同。存储与算法取舍见 [math 设计](../math/DESIGN.md)，使用方法见[可运行示例](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.math/examples/README.md)。语言、对象和产物分别遵守 [语言规范](SCOOP-SPEC.md)、[运行时规范](SCOOP-RUNTIME-SPEC.md)、[实现规范](SCOOP-IMPL-SPEC.md)；命名遵守 [库 API 风格](SCOOP-API-STYLE.md)。
 
 ## 1. 范围与依赖
 
-提供显式依赖的 library Cone `scoop:scoop.math:0.1.0`，源码目录为 `sysroot/src/scoop.math/`，公共 package 为 `scoop.math`。生产直接依赖 core 和 std；测试依赖 `scoop.test`。core、std 不反向依赖 math，math 不进入 prelude，也不改变 single-file 模式的默认依赖。
+提供显式依赖的 library Cone `scoop:scoop.math:0.1.0`，源码目录为 `sysroot/libraries/base/src/scoop.math/`，公共 package 为 `scoop.math`。生产直接依赖 core 和 std；测试依赖 `scoop.test`。core、std 不反向依赖 math，math 不进入 prelude，也不改变 single-file 模式的默认依赖。
 
 功能范围参考 Java SE 26 的 [Math](https://docs.oracle.com/en/java/javase/26/docs/api/java.base/java/lang/Math.html) 与 [java.math](https://docs.oracle.com/en/java/javase/26/docs/api/java.base/java/math/package-summary.html)，按 Scoop 类型和调用习惯组织：
 

@@ -10,6 +10,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import prepare_sysroot
+from library_sources import PLATFORM_HEADERS
 from prepare_sysroot import cone_order, cone_plan, has_target_sources
 from target_catalog import TARGET_FACTS
 
@@ -125,6 +126,11 @@ class SysrootSelectionTests(unittest.TestCase):
             runtime = root / "runtime"
             include = runtime / "include"
             include.mkdir(parents=True)
+            platform = root / "source/src/scoop.platform/native"
+            for name in PLATFORM_HEADERS:
+                path = platform / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(f"/* {name} */\n")
             names = ("scoop_rt.h", "scoop_runtime_metadata_v1.h", "scoop_app.h")
             for name in names:
                 (include / name).write_text("/* Runtime header. */\n")
@@ -136,17 +142,22 @@ class SysrootSelectionTests(unittest.TestCase):
                 concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool,
             ):
                 futures = [
-                    pool.submit(prepare_sysroot.prepare_headers, runtime, sysroot) for _ in range(3)
+                    pool.submit(prepare_sysroot.prepare_headers, runtime, sysroot, root / "source")
+                    for _ in range(3)
                 ]
                 for future in futures:
                     future.result()
-                self.assertEqual(copy.call_count, len(names))
+                self.assertEqual(copy.call_count, len(names) + len(PLATFORM_HEADERS))
+            self.assertEqual(
+                (sysroot / "include/scoop/platform/tty/terminal.h").read_text(),
+                "/* tty/terminal.h */\n",
+            )
             for name in names:
                 self.assertEqual(
                     (sysroot / "include" / name).read_text(), (include / name).read_text()
                 )
             (include / "scoop_rt.h").write_text("/* Updated runtime header. */\n")
-            prepare_sysroot.prepare_headers(runtime, sysroot)
+            prepare_sysroot.prepare_headers(runtime, sysroot, root / "source")
             self.assertEqual(
                 (sysroot / "include/scoop_rt.h").read_text(), "/* Updated runtime header. */\n"
             )

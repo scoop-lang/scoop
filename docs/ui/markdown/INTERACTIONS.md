@@ -7,12 +7,12 @@
 更新内置库后按 [准备说明](../../../scripts/README.md)显式准备开发 sysroot。普通应用消费已准备的系统库，从 Scoop 仓库根运行：
 
 ```sh
-scoop run sysroot/src/scoop.ui.markdown/examples/editor --release -- /absolute/path/document.md
-scoop run sysroot/src/scoop.ui.markdown/examples/source-editor --release -- /absolute/path/document.md
-scoop run sysroot/src/scoop.ui.markdown/examples/preview --release -- /absolute/path/document.md
+scoop run sysroot/libraries/ui/src/scoop.ui.markdown/examples/editor --release -- /absolute/path/document.md
+scoop run sysroot/libraries/ui/src/scoop.ui.markdown/examples/source-editor --release -- /absolute/path/document.md
+scoop run sysroot/libraries/ui/src/scoop.ui.markdown/examples/preview --release -- /absolute/path/document.md
 ```
 
-macOS 的标准 app 启动与独立测试命令见[应用说明](../../../sysroot/src/scoop.ui.markdown/examples/editor/README.md)和[窗口测试](../../../sysroot/src/scoop.ui.markdown/examples/editor/tests-cones/window/README.md)。每个窗口用例使用独立进程与新的事件目录，核对 begin、空 failures 的 end 和 complete；open 成功本身不证明用例通过。
+macOS 的标准 app 启动与独立测试命令见[应用说明](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.markdown/examples/editor/README.md)和[窗口测试](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.markdown/examples/editor/tests-cones/window/README.md)。每个窗口用例使用独立进程与新的事件目录，核对 begin、空 failures 的 end 和 complete；open 成功本身不证明用例通过。
 
 ## 自动覆盖
 

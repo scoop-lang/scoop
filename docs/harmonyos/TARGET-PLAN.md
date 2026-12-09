@@ -73,7 +73,7 @@ Scoop UI、Skia、字体、窗口、Surface、输入法、无障碍和 Gallery �
 
 本阶段不选入 graphics、window、surface、UI、desktop、tray，以及 Linux / macOS / iOS / Windows 专属库。平台专属能力按实际 API 需求提供，不为 target 名称创建空库。
 
-主要入口：`sysroot/src/*/Cone.toml`、[平台清单](../../sysroot/src/scoop.platform/Cone.toml)、[asyncio io_uring 依赖](../../sysroot/src/scoop.asyncio/native/linux/ring.c)、[TLS Linux 信任来源](../../sysroot/src/scoop.tls/native/system_linux.c)。
+主要入口：`sysroot/src/*/Cone.toml`、[平台清单](../../sysroot/src/scoop.platform/Cone.toml)、[asyncio io_uring 依赖](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.asyncio/native/linux/ring.c)、[TLS Linux 信任来源](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.tls/native/system_linux.c)。
 
 ### T5 · 更新原生依赖准备流程
 

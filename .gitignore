@@ -1,6 +1,8 @@
 /target
 /sysroot/lib
 /sysroot/include
+/sysroot/libraries/base/
+/sysroot/libraries/ui/
 /sysroot/commands/scoop-example
 /sysroot/commands/scoop-example.exe
 /tooling/scoop-example/target

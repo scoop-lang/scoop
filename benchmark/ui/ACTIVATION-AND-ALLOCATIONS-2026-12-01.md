@@ -6,9 +6,9 @@ macOS release Gallery 六轮交替对照中，目录悬停每个呈现帧的进�
 
 ## 激活点为什么会反复进入 Skia
 
-发布激活点时，UI 从可见区域的中心开始，最多尝试 5 × 5 个点。每个点都要经过当前输入场景的命中路由，才能识别遮挡、路径孔洞和前景输入区域。路由按绘制顺序从前往后扫描，过去每遇到一个可参与命中的区域，就跨一次普通 C 边界做精确几何测试。固定重绘中，原版平均每帧在这个入口做 3,260 次精确输入测试。[激活点搜索](../../sysroot/src/scoop.ui/src/accessibility/activation.scoop) · [输入路由](../../sysroot/src/scoop.surface/src/shared/input/scene.scoop)
+发布激活点时，UI 从可见区域的中心开始，最多尝试 5 × 5 个点。每个点都要经过当前输入场景的命中路由，才能识别遮挡、路径孔洞和前景输入区域。路由按绘制顺序从前往后扫描，过去每遇到一个可参与命中的区域，就跨一次普通 C 边界做精确几何测试。固定重绘中，原版平均每帧在这个入口做 3,260 次精确输入测试。[激活点搜索](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/accessibility/activation.scoop) · [输入路由](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/src/shared/input/scene.scoop)
 
-每个不可变的 `CanvasGeometry` 在第一次命中查询时取得路径的保守包围盒与逆平移。候选点按 Skia 相同的 float 精度变换到局部坐标，严格落在盒外时直接返回。盒边和盒内继续检查 viewport、裁剪链和实际路径。旋转、缩放、奇异变换及反向填充沿用精确查询。搜索顺序、区域资格和节点自己的形状检查照常执行。五个固定采样比例也由所有节点共享。[托管命中入口](../../sysroot/src/scoop.graphics/src/native/geometry.scoop) · [原生几何](../../sysroot/src/scoop.graphics/native/shared/geometry.cpp)
+每个不可变的 `CanvasGeometry` 在第一次命中查询时取得路径的保守包围盒与逆平移。候选点按 Skia 相同的 float 精度变换到局部坐标，严格落在盒外时直接返回。盒边和盒内继续检查 viewport、裁剪链和实际路径。旋转、缩放、奇异变换及反向填充沿用精确查询。搜索顺序、区域资格和节点自己的形状检查照常执行。五个固定采样比例也由所有节点共享。[托管命中入口](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/src/native/geometry.scoop) · [原生几何](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/native/shared/geometry.cpp)
 
 用独立计数构建包住主线程的 `refreshActivation`，分别计入输入区域查询、实际 Skia 测试以及发布语义节点时对其原生快照的检查。两轮固定重绘各 120 帧，以下计数逐轮相同。
 
@@ -33,9 +33,9 @@ macOS release Gallery 六轮交替对照中，目录悬停每个呈现帧的进�
 
 ## 重绘中的分配来自哪里
 
-`ActionInk.scene` 用于 Button、Badge、Toggle 和 Tab 等控件。相邻控件请求重绘时，它会再次构造样式覆盖和 `SurfaceOptions`，调用主题生成 `SurfaceGeometry`，再读取会创建新 `Style` 的 `contentStyle`。主题契约规定几何解析是纯操作，输入相同即可复用。[控件选项](../../sysroot/src/scoop.ui.component/src/actions/appearance.scoop) · [内容样式](../../sysroot/src/scoop.ui.style/src/theme/parts.scoop) · [主题契约](../../docs/specs/SCOOP-UI-THEME-SPEC.md)
+`ActionInk.scene` 用于 Button、Badge、Toggle 和 Tab 等控件。相邻控件请求重绘时，它会再次构造样式覆盖和 `SurfaceOptions`，调用主题生成 `SurfaceGeometry`，再读取会创建新 `Style` 的 `contentStyle`。主题契约规定几何解析是纯操作，输入相同即可复用。[控件选项](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/actions/appearance.scoop) · [内容样式](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.style/src/theme/parts.scoop) · [主题契约](../../docs/specs/SCOOP-UI-THEME-SPEC.md)
 
-每个控件现在保存上一份几何和内容样式。每次场景重绘仍采样交互动画，核对尺寸、布局方向、测量结果和完整的视觉状态。组件更新时丢弃旧值，主题、样式、分组和玻璃材质的更换均经过此处。测量阶段也复用本次已生成的选项。绘制背景与前景、登记输入和无障碍区域、绘制子节点都照常进行。[控件实现](../../sysroot/src/scoop.ui.component/src/actions/ink.scoop)
+每个控件现在保存上一份几何和内容样式。每次场景重绘仍采样交互动画，核对尺寸、布局方向、测量结果和完整的视觉状态。组件更新时丢弃旧值，主题、样式、分组和玻璃材质的更换均经过此处。测量阶段也复用本次已生成的选项。绘制背景与前景、登记输入和无障碍区域、绘制子节点都照常进行。[控件实现](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/actions/ink.scoop)
 
 固定重绘可以完全复用这些控件的几何。悬停和滚动仍有局部状态变化，计数版改后每帧分别构造约 3.9 和 2.7 次 `actionOptions`，原版两者都是约 94 次。下表的字节数取自 runtime 对整个进程的累计托管分配。
 
@@ -66,7 +66,7 @@ Apple M4 Pro，macOS 27.2.1，原版工作区 `f8848e2aebbb`，Scoop `0.0.0-dev.
 
 在同一窗口位置对照原版和改后 Gallery，静态窗口的 2240 × 1410 截图逐像素一致。固定重绘和往返滚动分别在开始及收束时比较 AppKit 无障碍树，115 个节点的顺序、层级、标识、角色、标签、窗口坐标中的几何及激活点一致，其中 21 个节点发布了激活点。两版的目录滚动条数值均实际往返变化。另将两版停在同一个向下滚动的位置，73 条节点记录随位置变化，两版在此处的 115 条记录及 22 个激活点也逐项相同。
 
-图形库在本机的 89 项测试全部通过，另外 15 项定向测试覆盖前景区域和输入边界、无障碍场景、控件状态、主题切换与成组按钮。新增测试把 120 组含浮点边缘、孔洞、裁剪、缩放及奇异变换的托管查询和同一快照的原生 `contains` 逐点比对，并检查关闭后查询。控件测试核对稳定帧复用次数与像素，随后验证悬停变色、离开后恢复、点击回调更新和空闲停帧。[几何对照](../../sysroot/src/scoop.graphics/tests/native_geometry.scoop) · [控件重绘与输入](../../sysroot/src/scoop.ui.component/tests-cones/input-reuse/tests/session.scoop)
+图形库在本机的 89 项测试全部通过，另外 15 项定向测试覆盖前景区域和输入边界、无障碍场景、控件状态、主题切换与成组按钮。新增测试把 120 组含浮点边缘、孔洞、裁剪、缩放及奇异变换的托管查询和同一快照的原生 `contains` 逐点比对，并检查关闭后查询。控件测试核对稳定帧复用次数与像素，随后验证悬停变色、离开后恢复、点击回调更新和空闲停帧。[几何对照](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/tests/native_geometry.scoop) · [控件重绘与输入](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/tests-cones/input-reuse/tests/session.scoop)
 
 ## 复测
 

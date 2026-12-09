@@ -1,4 +1,0 @@
-package scoop.cli.tests.cli.configuration.shadow
-
-@Target([AnnotationTarget.Field])
-public annotation class Serialize(val ignore: Boolean = true)

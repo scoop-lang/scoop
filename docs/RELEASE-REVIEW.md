@@ -15,7 +15,7 @@
 
 ## 系统库与运行时
 
-- **JSON 对象。** 解析、构造、编码和解码共用插入有序的哈希映射。过去解码含 n 个字段的对象时，每次取字段都线性扫描，全对象读取需要 O(n²) 次字段比较。现在每个字段按名查找，同时保留输入顺序、重复键的报错路径，以及缺失字段与显式 null 的区别。公开 builder 发布独立快照，保留 builder 的调用者可以继续添加字段。[JSON 规范](specs/SCOOP-JSON-SPEC.md) · [字段解码](../sysroot/src/scoop.json/src/decoding_containers.scoop)
+- **JSON 对象。** 解析、构造、编码和解码共用插入有序的哈希映射。过去解码含 n 个字段的对象时，每次取字段都线性扫描，全对象读取需要 O(n²) 次字段比较。现在每个字段按名查找，同时保留输入顺序、重复键的报错路径，以及缺失字段与显式 null 的区别。公开 builder 发布独立快照，保留 builder 的调用者可以继续添加字段。[JSON 规范](specs/SCOOP-JSON-SPEC.md) · [字段解码](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.json/src/decoding_containers.scoop)
 - **原生接口与工具链。** C 头文件在声明旁说明注册根槽位、句柄和回调的有效期，以及运行时可移动对象时如何访问其数据。正式构建说明给出配套 LLVM 22.1.8 的准备和加载方式，覆盖异常入口与 Windows statepoint 返回地址所依赖的补丁。[C 接口](../runtime/include/scoop_rt.h) · [LLVM 构建说明](../scripts/README.md)
 - **UTF-8 字符游标。** 字符读取入口拒绝指向续字节的游标，避免将尾部续字节误作字符首字节后读出有效数据范围。内容合法性继续由 String 构造保证，读取只检查当前游标。[字符读取](../runtime/src/strings.c)
 

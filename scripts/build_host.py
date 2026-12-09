@@ -24,6 +24,7 @@ from build_skia import DISTRIBUTION_TARGETS as SKIA_TARGETS
 from build_support import ROOT, build_lock, source_metadata
 from build_tools import extension_name
 from compression_backends import PACKAGES as COMPRESSION_PACKAGES
+from library_sources import BASE, cone_directories
 from prepare_sysroot import cone_plan
 from target_catalog import host_definition, native_target_for_host
 
@@ -70,8 +71,8 @@ def assemble_bin(root, targets, args, release, orders, python_version, native):
         f"{args.version}\nrevision: {args.revision}\nhost: {args.host}\n", encoding="utf-8"
     )
     cone_manifests = [
-        tomllib.loads(path.read_text(encoding="utf-8"))
-        for path in sorted((sysroot / "src").glob("*/Cone.toml"))
+        tomllib.loads((path / "Cone.toml").read_text(encoding="utf-8"))
+        for path in sorted(cone_directories(sysroot).values())
     ]
     share = root / "share/scoop"
     share.mkdir(parents=True, exist_ok=True)
@@ -114,7 +115,7 @@ def assemble_bin(root, targets, args, release, orders, python_version, native):
         f"{package['name']} = {json.dumps(release[package['name']])}"
         for package in COMPRESSION_PACKAGES
     ]
-    uring = (sysroot / "vendor/liburing/2.15/liburing.spec").read_text(encoding="utf-8")
+    uring = (BASE / "vendor/liburing/2.15/liburing.spec").read_text(encoding="utf-8")
     uring_version = re.search(r"^Version:\s+(\S+)", uring, re.MULTILINE)[1]
     manifest += [
         f"liburing = {json.dumps(uring_version)}",
@@ -179,10 +180,10 @@ def host_inputs(args, work, release, python):
         ROOT / "scripts/patches",
         ROOT / "scripts/release.toml",
         ROOT / "scripts/windows_debugger_launcher.c",
-        ROOT / "sysroot/vendor/liburing/2.15/liburing.spec",
+        BASE / "vendor/liburing/2.15/liburing.spec",
         ROOT / "sysroot/vendor/ryu/README.scoop.md",
         ROOT / "sysroot/vendor/llvm-project" / build_llvm.VERSION / "patches",
-        *sorted((ROOT / "sysroot/src").glob("*/Cone.toml")),
+        *(path / "Cone.toml" for path in sorted(cone_directories().values())),
         *package_licenses.license_files(ROOT),
     ]
     for name in (
@@ -191,6 +192,7 @@ def host_inputs(args, work, release, python):
         "build_llvm",
         "build_lldb",
         "build_support",
+        "library_sources",
         "package_llvm",
         "package_native",
         "package_debugger",

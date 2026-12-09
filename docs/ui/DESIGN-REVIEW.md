@@ -35,7 +35,7 @@
 
 ### 2.1 rebuild 无条件级联整棵子树
 
-**现状。** [reconcile.scoop](../../sysroot/src/scoop.ui/src/runtime/reconcile.scoop) 第 90–91 行对每个匹配成功的子节点执行 `child.replace(...)` 与 `child.rebuild(turn)`；`rebuild` 对 Component 重跑 render，对 Element 继续 reconcile 子项并调用 `update()`。路径上没有任何"输入未变则跳过"的判断。[State](../../sysroot/src/scoop.ui/src/state/state.scoop) 的 setter 也不比较新旧值（设计文档明确"首期写入即通知，包括同值写回"）。
+**现状。** [reconcile.scoop](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/runtime/reconcile.scoop) 第 90–91 行对每个匹配成功的子节点执行 `child.replace(...)` 与 `child.rebuild(turn)`；`rebuild` 对 Component 重跑 render，对 Element 继续 reconcile 子项并调用 `update()`。路径上没有任何"输入未变则跳过"的判断。[State](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/state/state.scoop) 的 setter 也不比较新旧值（设计文档明确"首期写入即通知，包括同值写回"）。
 
 **推演。** 根组件的一个 State 写入会重跑整个应用的 render 并调用全部 `Element.update`。典型的 hover 路径：
 
@@ -54,7 +54,7 @@
 
 ### 2.2 每帧全树 measure + scene
 
-**现状。** [root.scoop](../../sysroot/src/scoop.ui/src/host/root.scoop) 第 87 行在每个实际帧从根以 `Constraints.tight(frame.size)` 开始测量；[measure.scoop](../../sysroot/src/scoop.ui/src/layout/measure.scoop) 第 97 行进入时即清除 `metrics`。节点没有布局 dirty 标记，也没有 relayout boundary。场景同样每帧全树重放；输入区域几何（`SceneContext.place`）和焦点场景（`FocusController.beginFrame`）依赖这次重放，因此 scene 目前也不可跳过。
+**现状。** [root.scoop](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/host/root.scoop) 第 87 行在每个实际帧从根以 `Constraints.tight(frame.size)` 开始测量；[measure.scoop](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/layout/measure.scoop) 第 97 行进入时即清除 `metrics`。节点没有布局 dirty 标记，也没有 relayout boundary。场景同样每帧全树重放；输入区域几何（`SceneContext.place`）和焦点场景（`FocusController.beginFrame`）依赖这次重放，因此 scene 目前也不可跳过。
 
 像素缓存只有 `SceneContext.drawLayer`：调用方提供手写的 `revision: Long` 声明"所有影响像素的输入"，且只有在滚动视口给出 `PaintCachePolicy.Tiles` 时才真正缓存。
 
@@ -70,7 +70,7 @@
 
 ### 2.3 嵌套多次测量呈指数增长
 
-**现状。** [UI 规范第 330 行](../specs/SCOOP-UI-SPEC.md)允许子项在放置前以不同约束重新测量，但只复用"相邻同约束"的最后结果。[flex.scoop](../../sysroot/src/scoop.ui.component/src/layout/flex.scoop) 对每个子项最多调用三次 `measureChild`（第 78 行内容 basis、第 112 行分配后、第 145 行 Stretch），源码注释也承认只有主轴无界时嵌套才保持线性。框架没有 intrinsic 尺寸查询，内容 basis 只能用一次完整测量代替。
+**现状。** [UI 规范第 330 行](../specs/SCOOP-UI-SPEC.md)允许子项在放置前以不同约束重新测量，但只复用"相邻同约束"的最后结果。[flex.scoop](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/layout/flex.scoop) 对每个子项最多调用三次 `measureChild`（第 78 行内容 basis、第 112 行分配后、第 145 行 Stretch），源码注释也承认只有主轴无界时嵌套才保持线性。框架没有 intrinsic 尺寸查询，内容 basis 只能用一次完整测量代替。
 
 **推演。** 每层对子项以 k 种不同约束测量，子项又对其子项重复同样的过程，d 层嵌套最坏约为 kᵈ 次叶子测量。Flex 的 k 最大为 3，常见的 Column > Row > Frame > Label 组合已有 3–4 层；Data Table 的单元格、Sidebar 的嵌套分组会更深。由于 2.2 的每帧全量布局，这个乘数在每个动画帧都出现。
 
@@ -88,9 +88,9 @@
 
 | 需求 | 当前做法 | 代价 |
 | --- | --- | --- |
-| 布局方向 | 专门的 `ViewBody.Direction` 和 [direction.scoop](../../sysroot/src/scoop.ui/src/runtime/direction.scoop) 中独立的 `refreshDirection` 传播路径 | 框架核心多一种节点形状与一条更新路径 |
-| 主题 | [ThemeAccess](../../sysroot/src/scoop.ui.component/src/theme.scoop) 在挂载时从语言 Context 捕获一次，显式来源再走 Props | 局部主题只能逐层透传；Context 换绑不生效 |
-| 字体 | 不继承 | [themes 示例](../../sysroot/src/scoop.ui.component/examples/themes/src/main.scoop)中每个 label／button 都写 `this.fonts = Some(this @Showcase.fonts)` |
+| 布局方向 | 专门的 `ViewBody.Direction` 和 [direction.scoop](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/runtime/direction.scoop) 中独立的 `refreshDirection` 传播路径 | 框架核心多一种节点形状与一条更新路径 |
+| 主题 | [ThemeAccess](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/theme.scoop) 在挂载时从语言 Context 捕获一次，显式来源再走 Props | 局部主题只能逐层透传；Context 换绑不生效 |
+| 字体 | 不继承 | [themes 示例](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/themes/src/main.scoop)中每个 label／button 都写 `this.fonts = Some(this @Showcase.fonts)` |
 
 局部主题、字体集合、禁用态、组件密度、文字缩放等后续需求，按现有路线会各自变成一种 ViewBody 或一条 Props 透传链。
 
@@ -98,11 +98,11 @@
 
 ### 3.2 资源只能在首次 render 之后获取
 
-**现状。** [root.scoop](../../sysroot/src/scoop.ui/src/host/root.scoop) 第 52–53 行先 `rebuild`（即首次 render）再 `mountPending`（onMount）。InputArea、FocusTarget、Press、动画、painter 都只能在 onMount 中通过 ComponentScope 取得。
+**现状。** [root.scoop](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/host/root.scoop) 第 52–53 行先 `rebuild`（即首次 render）再 `mountPending`（onMount）。InputArea、FocusTarget、Press、动画、painter 都只能在 onMount 中通过 ComponentScope 取得。
 
 **后果。**
 
-- [Button](../../sysroot/src/scoop.ui.component/src/button.scoop) 用 `State<PressControl?>` 保存交互控件，第 32 行在 onMount 中写入，导致每个 Button 挂载后立即再 render 一次。
+- [Button](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/button.scoop) 用 `State<PressControl?>` 保存交互控件，第 32 行在 onMount 中写入，导致每个 Button 挂载后立即再 render 一次。
 - Element 字段普遍是 `Option` 加强制解包：`painters!!`、`motion!!`、`content!!`、`value.control.value!!`（第 122、177 行）。这正是 AGENTS 实现准则中"由结构保证不可能缺失，而不是靠 unwrap 兜底"所反对的形态，只是发生在库代码而非 IR。
 - 首次 render 读不到交互状态，只能用默认 `InteractionState()` 兜底。
 
@@ -110,7 +110,7 @@
 
 ### 3.3 View 形状扩张与身份中的配置位
 
-**现状。** 设计第 3 节称 View "仅保存空内容、Component 和 Element 三种形状"，[view.scoop](../../sysroot/src/scoop.ui/src/view/view.scoop) 实际有 Empty／Component／Element／Portal／Lazy／Direction 六种。每增加一种，[node.scoop](../../sysroot/src/scoop.ui/src/runtime/node.scoop) 的 replace／rebuild／mountPending／unmount、measure、finishMeasurement、scene、instances、direction 都要补分支。
+**现状。** 设计第 3 节称 View "仅保存空内容、Component 和 Element 三种形状"，[view.scoop](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/view/view.scoop) 实际有 Empty／Component／Element／Portal／Lazy／Direction 六种。每增加一种，[node.scoop](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/runtime/node.scoop) 的 replace／rebuild／mountPending／unmount、measure、finishMeasurement、scene、instances、direction 都要补分支。
 
 此外第 79 行 `ViewShape.Portal(options.isModal)` 把模态配置放进了身份：同一弹层在模态与非模态之间切换会卸载并重建内容，丢失内部 State 与焦点。
 
@@ -121,7 +121,7 @@
 
 ## 4. 错误隔离
 
-**现状。** [host.scoop](../../sysroot/src/scoop.ui/src/host/host.scoop) 的 `callback` 捕获任何异常后执行 `close()`（第 126 行），关闭宿主下的所有根和 SurfaceHost。设计第 10 节"首期沿 SurfaceHost 的现有异常通路关闭所管理的根和 Surface"在单窗口时合理，但设计第 9.1 节已支持多窗口共享一个 UiHost。
+**现状。** [host.scoop](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/host/host.scoop) 的 `callback` 捕获任何异常后执行 `close()`（第 126 行），关闭宿主下的所有根和 SurfaceHost。设计第 10 节"首期沿 SurfaceHost 的现有异常通路关闭所管理的根和 Surface"在单窗口时合理，但设计第 9.1 节已支持多窗口共享一个 UiHost。
 
 **后果。** 多窗口应用中，一个窗口的 render、measure 或输入处理抛错，会连带关闭其他与之无关的窗口和它们的业务状态观察者。
 
@@ -131,18 +131,18 @@
 
 ### 5.1 线性扫描的实例表与订阅表
 
-- [instances.scoop](../../sysroot/src/scoop.ui/src/runtime/instances.scoop) 的 `ActiveInstances` 是全局 `ArrayList`，`createNode` 第 23 行与 `releaseInstance` 第 53 行都线性扫描。挂载或卸载 N 个节点为 O(N²)；VirtualList 滚动会持续挂卸，所有窗口共享同一张表。
-- [observation.scoop](../../sysroot/src/scoop.ui/src/state/observation.scoop) 中 `StateSignal.subscribe`／`unsubscribe` 线性去重。一个共享 State 被 M 个列表项观察时，每次全量 rebuild 的重新订阅是 O(M²)；`DependencyCollector.read` 同样线性。
+- [instances.scoop](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/runtime/instances.scoop) 的 `ActiveInstances` 是全局 `ArrayList`，`createNode` 第 23 行与 `releaseInstance` 第 53 行都线性扫描。挂载或卸载 N 个节点为 O(N²)；VirtualList 滚动会持续挂卸，所有窗口共享同一张表。
+- [observation.scoop](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/state/observation.scoop) 中 `StateSignal.subscribe`／`unsubscribe` 线性去重。一个共享 State 被 M 个列表项观察时，每次全量 rebuild 的重新订阅是 O(M²)；`DependencyCollector.read` 同样线性。
 
 建议改为按引用身份的 HashSet（或在 MountedNode 上直接保存"是否已登记"位来检测重复挂载，省掉全局表）。
 
 ### 5.2 未缓存的 drawLayer 比直接绘制更贵
 
-[cache.scoop](../../sysroot/src/scoop.ui/src/paint/cache.scoop) 的 `drawUncached` 每次都 `recordDrawing`，再经 `replayPaintLayer`（第 144–147 行）执行 `saveLayer` 后回放。不在 Tiles 策略下时，一次 drawLayer 比直接 `draw` 多一次录制和一个离屏层。若隔离语义只需要独立的 Canvas 状态，可直接走 `withState` 绘制；只有确实需要合成隔离（透明度、混合）时才 saveLayer。
+[cache.scoop](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/paint/cache.scoop) 的 `drawUncached` 每次都 `recordDrawing`，再经 `replayPaintLayer`（第 144–147 行）执行 `saveLayer` 后回放。不在 Tiles 策略下时，一次 drawLayer 比直接 `draw` 多一次录制和一个离屏层。若隔离语义只需要独立的 Canvas 状态，可直接走 `withState` 绘制；只有确实需要合成隔离（透明度、混合）时才 saveLayer。
 
 ## 6. API 易用性
 
-**现状。** DSL 迁移的 D0a 规则禁止 receiver lambda 隐式访问外层 receiver。结合 3.1 的字体不继承，[themes 示例](../../sysroot/src/scoop.ui.component/examples/themes/src/main.scoop)的 render 中大量出现：
+**现状。** DSL 迁移的 D0a 规则禁止 receiver lambda 隐式访问外层 receiver。结合 3.1 的字体不继承，[themes 示例](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/themes/src/main.scoop)的 render 中大量出现：
 
 - `this @Showcase.xxx` 前缀，几乎每个子项都有；
 - `this.style = Some(spanStyle { ... })`、`this.width = Some(42.0)` 这类 Option 包装；

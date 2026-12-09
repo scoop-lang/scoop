@@ -106,7 +106,7 @@ OpenSSL、压缩库等脚本的 `--target` 选项取自宿主目录中的 `distr
 | `lib-base-aarch64-unknown-linux-gnu`、`lib-base-aarch64-unknown-linux-musl` | 各自的预编译非图形库、runtime 索引与归档、unwind 和 native 库 |
 | `lib-gui-aarch64-unknown-linux-gnu` | GNU 桌面 Cones、ARM64 Skia 和所需 GTK／托盘链接资源，按需追加 |
 
-**桌面与应用包。** 让 GTK 和托盘准备脚本接收实际 GNU 目标，从匹配的 pkg-config 目录取 headers 和库。Skia 的 Linux 配方已从目录选择 CPU，使用 `target_cpu="arm64"` 构建并验证。运行一个使用 GTK4／libadwaita、Skia 绘制的窗口，在 Wayland 和 X11 各完成首次绘制、事件派发和关闭。运行现有托盘 Cone 测试，验证图标注册与菜单回调。应用打包按所选 target 检查 ELF machine、系统 loader 与依赖，deb 使用 `arm64`，RPM 使用 `aarch64`，AppImage 选择配套 ARM64 runtime。[GTK 准备](../../scripts/prepare_gtk.py) · [托盘准备](../../scripts/prepare_tray.py) · [托盘测试](../../sysroot/src/scoop.tray/test-linux/protocol.scoop) · [Skia 构建](../../scripts/build_skia.py) · [应用打包](../../tooling/scoop-bundle/src/linux/)
+**桌面与应用包。** 让 GTK 和托盘准备脚本接收实际 GNU 目标，从匹配的 pkg-config 目录取 headers 和库。Skia 的 Linux 配方已从目录选择 CPU，使用 `target_cpu="arm64"` 构建并验证。运行一个使用 GTK4／libadwaita、Skia 绘制的窗口，在 Wayland 和 X11 各完成首次绘制、事件派发和关闭。运行现有托盘 Cone 测试，验证图标注册与菜单回调。应用打包按所选 target 检查 ELF machine、系统 loader 与依赖，deb 使用 `arm64`，RPM 使用 `aarch64`，AppImage 选择配套 ARM64 runtime。[GTK 准备](../../scripts/prepare_gtk.py) · [托盘准备](../../scripts/prepare_tray.py) · [托盘测试](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.tray/test-linux/protocol.scoop) · [Skia 构建](../../scripts/build_skia.py) · [应用打包](../../tooling/scoop-bundle/src/linux/)
 
 **调试与最终验收。** 按实现规范 §2.21、§2.22 沿用 DWARF 5、build-id、独立 `.debug` 与 `.gnu_debuglink`。现有 LLDB 静态 TLS 补丁按 AMD64 的线程指针布局取址。为 ARM64 静态 musl 按该 ABI 的线程指针、`PT_TLS` 对齐与符号偏移实现取址。用两个线程同一个 TLS 变量的不同值验证，在 GNU 动态程序上验证源码断点、回溯及异常源码位置。[调试合同](../debugging/IMPLEMENTATION.md) · [LLDB 补丁](../../scripts/patches/lldb-scoop-source-names.patch)
 

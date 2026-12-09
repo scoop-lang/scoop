@@ -47,4 +47,4 @@ fun main() {
 - [文件与线程示例](examples/README.md)
 - [平台库规范](../../../docs/specs/SCOOP-PLATFORM-SPEC.md)
 - [操作系统扩展规范](../../../docs/specs/SCOOP-OS-SPEC.md)
-- [异步 I/O](../scoop.asyncio/README.md)
+- [异步 I/O](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.asyncio/README.md)

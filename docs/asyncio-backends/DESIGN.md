@@ -27,7 +27,7 @@ Darwin、Linux GNU／musl 与 Windows IOCP 后端、宿主接入和消费者迁�
 | `src/native_loop.scoop`、`native/loop.h` | 完成记录、uv 错误与 uv handle | 平台无关记录与不透明 native handle |
 | `native/work.c`、`native/resolve.c`、文件／TTY helper | libuv worker／poll，部分已复用 platform | 复用 GC-free 平台 helper，由各后端提交 |
 
-表内路径均相对 [scoop.asyncio](../../sysroot/src/scoop.asyncio/)。当前 native 代码按 `common/`、`darwin/`、`linux/` 分目录，以真实职责拆文件。
+表内路径均相对 [scoop.asyncio](https://github.com/scoop-lang/scoop-base-cones/tree/main/src/scoop.asyncio)。当前 native 代码按 `common/`、`darwin/`、`linux/` 分目录，以真实职责拆文件。
 
 分层边界如下：
 

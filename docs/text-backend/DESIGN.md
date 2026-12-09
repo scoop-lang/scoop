@@ -26,7 +26,7 @@ Unicode 18.0.0 已于 2026-09-16 正式发布，本次实施统一采用该版�
 | 单标量及完整文本列宽 | unicode-width 0.2.2，加显式模糊宽度规则 | `scoop.charset` |
 | Linux 快捷键字符比较 | window C 调用 casefold 和 NFC 的旧 C ABI | window 的 Linux Scoop 适配，调用共享 Unicode 实现 |
 
-源码入口：[共享 Unicode](../../sysroot/src/scoop.text.backend/)、[charset](../../sysroot/src/scoop.charset/)、[IDNA](../../sysroot/src/scoop.idna/)、[Linux 字符比较](../../sysroot/src/scoop.window/platform/linux/shortcut_compare.scoop)。迁移前的 Rust／C 实现已退出工作树。
+源码入口：[共享 Unicode](https://github.com/scoop-lang/scoop-base-cones/tree/main/src/scoop.text.backend)、[charset](https://github.com/scoop-lang/scoop-base-cones/tree/main/src/scoop.charset)、[IDNA](https://github.com/scoop-lang/scoop-base-cones/tree/main/src/scoop.idna)、[Linux 字符比较](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/platform/linux/shortcut_compare.scoop)。迁移前的 Rust／C 实现已退出工作树。
 
 生产代码对旧 C ABI 的直接消费集中在上述库。`sysroot/native/text_backend/tests` 是旧 ABI 的专门测试，不构成继续保留该 ABI 的理由。
 
@@ -84,23 +84,23 @@ flowchart TD
 建议目录：
 
 ```text
-sysroot/src/scoop.text.backend/
+sysroot/libraries/base/src/scoop.text.backend/
   Cone.toml
   src/unicode/           # Properties, NFC and full case mapping
   src/data/              # Embedded Unicode tables
   tests/
-sysroot/src/scoop.charset/
+sysroot/libraries/base/src/scoop.charset/
   src/codec/             # Names, BOM, decoders, encoders and progress
   src/segment/           # Grapheme rules, word rules and dictionaries
   src/width/             # Scalar and contextual terminal widths
   src/data/              # Encoding, segmentation and width tables
-sysroot/src/scoop.idna/
+sysroot/libraries/base/src/scoop.idna/
   src/punycode/          # RFC 3492
   src/uts46/             # Mapping, label checks and domain assembly
   src/data/              # UTS #46 mapping tables
-sysroot/vendor/text_backend/
+sysroot/libraries/base/vendor/text_backend/
   encoding/ unicode/ punycode/ segmenter/ width/ idna/
-scripts/generate_text_data.py
+sysroot/libraries/base/scripts/generate_text_data.py
 ```
 
 共享 Cone 依赖 core 和 std；不依赖 charset、IDNA、platform、window 或图形库。charset 和 IDNA 分别增加对它的普通依赖。
@@ -252,7 +252,7 @@ Linux 快捷键比较的生产入口本来就在 Scoop。按现有目标源码�
 
 新共享 Cone 纳入 base 组件和各适用目标的库清单，包括 iOS／HMOS 显式清单。更新 `scripts/prepare_sysroot.py`、`scripts/release.toml` 及对应打包、源码组件、许可测试的实际声明。删除文本的 `build_text_backends.py`／`build_rust_text.py` 准备入口和文档命令，不留过时转发脚本。公共目标元数据只清理失去全部实际消费者的字段，不顺带重构目标系统。
 
-`sysroot/vendor/text_backend` 保留采用的标准数据、上游算法源码、来源版本及原许可／版权通知，去掉完整 Cargo vendor 构建闭包、Cargo.lock／packages.json 和无生产用途的 crate。Rust 工具链标准库通知只退出文本目标资源；编译器及其他 Rust 组件仍保留自身实际需要的许可。移植代码的上游通知不会因运行时代码变成 Scoop 而消失。
+`sysroot/libraries/base/vendor/text_backend` 保留采用的标准数据、上游算法源码、来源版本及原许可／版权通知，去掉完整 Cargo vendor 构建闭包、Cargo.lock／packages.json 和无生产用途的 crate。Rust 工具链标准库通知只退出文本目标资源；编译器及其他 Rust 组件仍保留自身实际需要的许可。移植代码的上游通知不会因运行时代码变成 Scoop 而消失。
 
 缓存沿现有更新规则：输入元数据未变化且所需输出存在时直接复用，判断先于数据读取、生成、复制、工具探测和链接准备。不校验命中产物的内容或生成过程，不增加另一套证明或恢复协议。
 

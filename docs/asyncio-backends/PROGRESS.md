@@ -951,10 +951,10 @@ Scoop 格式与受影响 Cone 检查通过。普通 release 验收共 **717 项*
 
 源码与独立计数给出的设计问题是：
 
-- 自写 C 桥接使用通用拥有型事件：字段在输入 → C buffer 复制，随后 [native/common.scoop](../../sysroot/src/scoop.http/src/native/common.scoop) 逐字段取回、构造临时 Array，[model.scoop](../../sysroot/src/scoop.http/src/model.scoop) 的构造器又取得独立快照。GET 没有正文也产生空 trailer 事件。问题在表示与接口粒度，不能仅归结为实现语言。
+- 自写 C 桥接使用通用拥有型事件：字段在输入 → C buffer 复制，随后 [native/common.scoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http/src/native/common.scoop) 逐字段取回、构造临时 Array，[model.scoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http/src/model.scoop) 的构造器又取得独立快照。GET 没有正文也产生空 trailer 事件。问题在表示与接口粒度，不能仅归结为实现语言。
 - 对协议／完整服务各做 1,000 个相同 GET，并减去同连接零 GET 控制：接收及事件访问共 **16 次普通 native 调用/请求**，再加 **3／4 次 switched 查询**；RECV、SEND 都各一次。它们包含返回 managed 的边界成本，和 C 函数本体耗时不同。若重做桥接，应批量交付结果、明确字节所有权并只构造一次消息，不能把 llhttp 的每个细碎回调直接换成 Scoop 回调。
-- [http1_input.scoop](../../sysroot/src/scoop.http.asyncio/src/http1_input.scoop) 把 C 队列转换为 Scoop 事件后再放入连接队列；[http1_operation.scoop](../../sysroot/src/scoop.http.asyncio/src/http1_operation.scoop) 对每次读写建立方向保护、取消监听和 idle 包装；body 完成及关闭继续经过各自状态与同步。HTTP 编码还有临时字符串、字段集合扫描和 ByteArrayBuilder 的多次快照。这些已是 Scoop 实现，重写 C 无法覆盖。
-- 最大差额位于完整请求执行：[server_http1.scoop](../../sysroot/src/scoop.http.server/src/server_http1.scoop)、[server_request.scoop](../../sysroot/src/scoop.http.server/src/server_request.scoop)、[response_execution.scoop](../../sysroot/src/scoop.http.server/src/response_execution.scoop) 又叠加请求边界、Context／body／response 表示、deadline 和资源收尾；静态响应还新建 native buffer，再复制到连接输出。下一步应围绕连接状态与一次请求的完整执行过程合并重复工作，保留真实生命周期合同；不要继续围绕约 0.2 μs 的解析本体做局部优化。
+- [http1_input.scoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.asyncio/src/http1_input.scoop) 把 C 队列转换为 Scoop 事件后再放入连接队列；[http1_operation.scoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.asyncio/src/http1_operation.scoop) 对每次读写建立方向保护、取消监听和 idle 包装；body 完成及关闭继续经过各自状态与同步。HTTP 编码还有临时字符串、字段集合扫描和 ByteArrayBuilder 的多次快照。这些已是 Scoop 实现，重写 C 无法覆盖。
+- 最大差额位于完整请求执行：[server_http1.scoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.server/src/server_http1.scoop)、[server_request.scoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.server/src/server_request.scoop)、[response_execution.scoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.server/src/response_execution.scoop) 又叠加请求边界、Context／body／response 表示、deadline 和资源收尾；静态响应还新建 native buffer，再复制到连接输出。下一步应围绕连接状态与一次请求的完整执行过程合并重复工作，保留真实生命周期合同；不要继续围绕约 0.2 μs 的解析本体做局部优化。
 
 本轮没有发现能够解释数倍差距的 C 解析算法或 TCP 发送次数问题；这不是完整 C 正确性审计。现有 C buffer 的所有权用于保证任意分段输入后事件仍有效，未来改为借用／区间表示必须同时处理 buffer 复用，不能简单删除复制。
 

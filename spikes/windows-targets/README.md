@@ -76,7 +76,7 @@ commands and imports stay in the build directory.
 
 Install the Rust 1.99.1 standard libraries for `x86_64-pc-windows-msvc`,
 `x86_64-pc-windows-gnullvm` and `x86_64-pc-windows-gnu`. Extract
-`sysroot/vendor/text_backend/crates.tar.gz` into `$vendorParent`; the extracted
+`sysroot/libraries/base/vendor/text_backend/crates.tar.gz` into `$vendorParent`; the extracted
 `crates` directory is `$vendor`. Then run:
 
 ```powershell

@@ -72,13 +72,10 @@ impl DiscoveredBuildGraph {
                 directories.push(root.as_path().join(coordinate.name()));
                 directories.push(root.as_path().to_owned());
             }
-            directories.push(
-                self.context
-                    .sysroot
-                    .as_path()
-                    .join("src")
-                    .join(coordinate.name()),
-            );
+            directories.extend(scoop_toolchain::sysroot_cone_source_paths(
+                self.context.sysroot.as_path(),
+                coordinate.name(),
+            ));
             let mut seen = BTreeSet::new();
             let mut source = None;
             for directory in directories {
@@ -103,7 +100,7 @@ impl DiscoveredBuildGraph {
                     break;
                 }
             }
-            let source = source.ok_or_else(|| error(format!("--rebuild-cone {key} requires matching library source for {coordinate}; supply its source directory with --cone-path or install it under sysroot/src")))?;
+            let source = source.ok_or_else(|| error(format!("--rebuild-cone {key} requires matching library source for {coordinate}; supply its source directory with --cone-path or install the library sources")))?;
             for coordinate in dependencies {
                 let dependency = coordinate
                     .identity()

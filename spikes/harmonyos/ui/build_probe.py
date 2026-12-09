@@ -12,6 +12,9 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "scripts"))
+from library_sources import cone_directories  # noqa: E402
+
 SPIKE = Path(__file__).resolve().parent
 TARGET = "aarch64-unknown-linux-musl"
 
@@ -53,7 +56,7 @@ def main():
     def manifest(name, sources, native_sources=(), native_libraries=()):
         cone = work / "sources" / name
         cone.mkdir(parents=True, exist_ok=True)
-        original = ROOT / "sysroot/src" / name
+        original = cone_directories()[name]
         data = tomllib.loads((original / "Cone.toml").read_text())
         for child in original.iterdir():
             if child.name == "Cone.toml":
@@ -149,7 +152,11 @@ def main():
         build(name, source, libraries / (name + ".slib"))
 
     run("rust-text", [sys.executable, SPIKE / "build_text.py", "--work-dir", work])
-    build("scoop.charset", ROOT / "sysroot/src/scoop.charset", libraries / "scoop.charset.slib")
+    build(
+        "scoop.charset",
+        ROOT / "sysroot/libraries/base/src/scoop.charset",
+        libraries / "scoop.charset.slib",
+    )
 
     skia = work / "skia"
     shutil.copy2(skia / "libscoop_skia.a", libraries / "libscoop_skia.a")
@@ -160,15 +167,21 @@ def main():
         (
             "scoop_graphics_ohos",
             [
-                *sorted((ROOT / "sysroot/src/scoop.graphics/native/shared").glob("*.cpp")),
-                ROOT / "sysroot/src/scoop.graphics/native/linux/gpu.cpp",
+                *sorted(
+                    (ROOT / "sysroot/libraries/ui/src/scoop.graphics/native/shared").glob("*.cpp")
+                ),
+                ROOT / "sysroot/libraries/ui/src/scoop.graphics/native/linux/gpu.cpp",
                 SPIKE / "graphics/gles.cpp",
             ],
         ),
         (
             "scoop_graphics_text_ohos",
             [
-                *sorted((ROOT / "sysroot/src/scoop.graphics.text/native/shared").glob("*.cpp")),
+                *sorted(
+                    (ROOT / "sysroot/libraries/ui/src/scoop.graphics.text/native/shared").glob(
+                        "*.cpp"
+                    )
+                ),
                 SPIKE / "graphics/fonts.cpp",
             ],
         ),
@@ -197,9 +210,9 @@ def main():
                     "-I",
                     skia / "source",
                     "-I",
-                    ROOT / "sysroot/src/scoop.graphics",
+                    ROOT / "sysroot/libraries/ui/src/scoop.graphics",
                     "-I",
-                    ROOT / "sysroot/src/scoop.graphics.text",
+                    ROOT / "sysroot/libraries/ui/src/scoop.graphics.text",
                     "-c",
                     source,
                     "-o",

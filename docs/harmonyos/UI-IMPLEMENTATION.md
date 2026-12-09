@@ -81,7 +81,7 @@ window 及依赖、四套主题的 OHOS release 构建，生产 / 探针原生�
 
 这一用例发现旧验证页的 ArkTS 定时刷新掩盖了 libuv 启动问题：`uv_poll_start` 的待提交注册未立即进入系统 loop。HMOS watch 现在持有 `uv_async`，在安装和移除时唤醒系统 libuv；poll 与 async 两个 handle 全部关闭后才报告移除完成。更新后，移除了首帧辅助延时的 [asyncio HAP](../../tests/hmos-native-app/asyncio/README.md)重新通过借用 fd、TCP / UDP / timer、线程唤醒、安装失败、非内联退休，以及显式关闭 / 根取消 / 回调失败三条清理路径。正式模板不再依赖 ArkTS 轮询。
 
-[HMOS Gallery](../../sysroot/src/scoop.ui.component/examples/shadcn/hmos/README.md)复用公共 Gallery Cone 和同一宿主。[交付工程验证](../../tests/hmos-native-app/gallery/README.md)通过真实系统语义查询与触摸：目录 / 详情导航、Button 计数、实际小艺拼音选词提交为“Scoop你”、主题切换保留正文、Material 明暗与 RTL、Liquid Glass 材质及背景滚动、前后台恢复后的页面和输入模型保持。检查背景变化时只比较实际 glass-backdrop 区域，排除系统时钟。当前测试覆盖这些组件组合；其他页面由公共 Gallery 提供，未将每个页面在鸿蒙逐项手测记为通过。
+[HMOS Gallery](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/hmos/README.md)复用公共 Gallery Cone 和同一宿主。[交付工程验证](../../tests/hmos-native-app/gallery/README.md)通过真实系统语义查询与触摸：目录 / 详情导航、Button 计数、实际小艺拼音选词提交为“Scoop你”、主题切换保留正文、Material 明暗与 RTL、Liquid Glass 材质及背景滚动、前后台恢复后的页面和输入模型保持。检查背景变化时只比较实际 glass-backdrop 区域，排除系统时钟。当前测试覆盖这些组件组合；其他页面由公共 Gallery 提供，未将每个页面在鸿蒙逐项手测记为通过。
 
 Gallery 也暴露了自绘编辑器的返回键差异：ArkUI 不会自动替 Scoop 的原生输入连接收起键盘。模板在 onBackPress 查询实际 Window 的键盘可见性，显示时请求系统隐藏并消费这次返回；不根据固定键盘高度猜测，也不重复注入字符。键盘隐藏后页面与正文仍在；其他返回沿 ArkUI 页面处理。实际窗口配置、已避免的安全区、Surface 重绑、减少动态和未知偏好继续按 U4 / U5 合同转发。
 

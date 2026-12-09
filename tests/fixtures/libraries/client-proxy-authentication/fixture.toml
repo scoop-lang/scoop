@@ -2,9 +2,9 @@ schema = 1
 name = "client-proxy-authentication"
 inputs = ["consumer", "peer.py", "auth_wire.py", "simple_peer.py", "digest_peer.py"]
 support = [
-    "../../../../sysroot/src/scoop.crypto/test-certificates/src/root.scoop",
-    "../../../../sysroot/src/scoop.crypto/test-certificates/src/server.scoop",
-    "../../../../sysroot/src/scoop.crypto/test-certificates/src/intermediate.scoop",
+    "../../../../sysroot/libraries/base/src/scoop.crypto/test-certificates/src/root.scoop",
+    "../../../../sysroot/libraries/base/src/scoop.crypto/test-certificates/src/server.scoop",
+    "../../../../sysroot/libraries/base/src/scoop.crypto/test-certificates/src/intermediate.scoop",
     "../client-trailers/wire.py",
     "../client-digest/oracle.py",
     "../client-network/peer.py",
@@ -26,7 +26,7 @@ files = [
     {copy = {from = "${repo}/tests/fixtures/libraries/client-trailers/wire.py", to = "${work}/wire.py"}},
     {copy = {from = "${repo}/tests/fixtures/libraries/client-digest/oracle.py", to = "${work}/oracle.py"}},
     {copy = {from = "${repo}/tests/fixtures/libraries/client-network/peer.py", to = "${work}/network_support.py"}},
-    {copy = {from = "${repo}/sysroot/src/scoop.crypto/test-certificates/src/root.scoop", to = "${work}/consumer/src/root.scoop"}},
+    {copy = {from = "${repo}/sysroot/libraries/base/src/scoop.crypto/test-certificates/src/root.scoop", to = "${work}/consumer/src/root.scoop"}},
 ]
 
 [[steps]]
@@ -42,7 +42,7 @@ diagnostics = []
 [[steps]]
 name = "run"
 timeout = 3600
-argv = ["${python}", "${work}/peer.py", "${build.result.output}", "${repo}/sysroot/src/scoop.crypto/test-certificates/src/server.scoop", "${repo}/sysroot/src/scoop.crypto/test-certificates/src/intermediate.scoop", "${work}/certificates"]
+argv = ["${python}", "${work}/peer.py", "${build.result.output}", "${repo}/sysroot/libraries/base/src/scoop.crypto/test-certificates/src/server.scoop", "${repo}/sysroot/libraries/base/src/scoop.crypto/test-certificates/src/intermediate.scoop", "${work}/certificates"]
 exit = 0
 stdout = "independent proxy Basic Bearer Digest and scoped authentication passed\n"
 stderr = ""

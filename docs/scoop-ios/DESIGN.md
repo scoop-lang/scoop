@@ -2,7 +2,7 @@
 
 `scoop-ios` 是面向 macOS 的 Scoop 外部命令。`new` 创建 iOS 应用骨架，`generate` 生成或更新 Xcode 工程。在 Xcode 选择 iPhone 模拟器并按 ⌘R，就能运行由 Scoop 驱动的应用。修改 Scoop 代码后，再按一次 ⌘R 即可看到变化。选择已配对的真机后，同一工程使用开发团队的签名运行。终端的 `build` 与 `run` 复用同一工程。[使用说明](../../tooling/scoop-ios/README.md)
 
-设计沿用 Gallery 已在模拟器和 iPhone 上验证的应用结构。UIKit 宿主管理应用生命周期，Scoop Cone 以 `native-app` 形式提供业务代码。此前开发者需要从仓库手动制作 XCFramework。生成的工程把所选平台的 framework 接入每一次 Xcode Build，编译器和公开头文件取自用户安装的 Scoop 工具链。[Gallery 工程](../../sysroot/src/scoop.ui.component/examples/shadcn/ios/App.xcodeproj) · [iOS 移植记录](../ui/IOS-PORT.md)
+设计沿用 Gallery 已在模拟器和 iPhone 上验证的应用结构。UIKit 宿主管理应用生命周期，Scoop Cone 以 `native-app` 形式提供业务代码。此前开发者需要从仓库手动制作 XCFramework。生成的工程把所选平台的 framework 接入每一次 Xcode Build，编译器和公开头文件取自用户安装的 Scoop 工具链。[Gallery 工程](https://github.com/scoop-lang/scoop-ui/tree/main/src/scoop.ui.component/examples/shadcn/ios/App.xcodeproj) · [iOS 移植记录](../ui/IOS-PORT.md)
 
 ## 1. 命令与首次运行
 
@@ -93,7 +93,7 @@ Xcode 从 Finder 启动也应能定位工具。共享配置默认令 `SCOOP_TOOL
 
 终端中的 `generate` 通过调用环境的 `SCOOP_EXECUTABLE` 或当前工具安装根的 `bin/scoop` 查询成员。外层 `scoop --sysroot <目录> ios …` 的 `--sysroot` 用于查找外部命令，单独指定构建的目标库时应使用 `SCOOP_SYSROOT`。
 
-Gallery 的移动端 Cone 位于 `shadcn/ios/Cone.toml`，页面和模型由 path 依赖共享。UIKit 代码位于 `Host/`，应用表声明位于 `Bridge/AppApi.h`，宿主导入 `ScoopApp` 并复用 Gallery 的 Bundle ID、部署版本和场景清单。在该成员目录运行 `scoop ios generate . --project-dir .` 即可更新工程。在 Apple Silicon Mac 上通过 `scoop-install component add ios` 安装两个目标的完整预编译库。[Gallery 成员](../../sysroot/src/scoop.ui.component/examples/shadcn/ios/Cone.toml) · [Gallery 宿主](../../sysroot/src/scoop.ui.component/examples/shadcn/ios/Host/SceneDelegate.swift) · [本地图形库准备](../../scripts/build_target.py)
+Gallery 的移动端 Cone 位于 `shadcn/ios/Cone.toml`，页面和模型由 path 依赖共享。UIKit 代码位于 `Host/`，应用表声明位于 `Bridge/AppApi.h`，宿主导入 `ScoopApp` 并复用 Gallery 的 Bundle ID、部署版本和场景清单。在该成员目录运行 `scoop ios generate . --project-dir .` 即可更新工程。在 Apple Silicon Mac 上通过 `scoop-install component add ios` 安装两个目标的完整预编译库。[Gallery 成员](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/ios/Cone.toml) · [Gallery 宿主](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/ios/Host/SceneDelegate.swift) · [本地图形库准备](../../scripts/build_target.py)
 
 ## 5. 实施顺序和验收
 

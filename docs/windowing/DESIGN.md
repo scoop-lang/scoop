@@ -4,7 +4,7 @@
 
 后续控件基础所需的公共键位、编辑命令、剪贴板与 IME 合同整理见 [跨平台抽象设计](../ui/component-foundations/PLATFORM.md)。该轮设计于 2026-11-04 完成，尚未实施；当前先做 macOS，Windows 分支随后满足同一公共合同，上层 UI 不另写平台代码。
 
-状态：基础架构、macOS／Windows GUI 骨架及 Linux GNU x86_64 的 GTK4／libadwaita Wayland／X11 后端已实现。更新：2026-11-07，同步 Linux 合入后的设计基线；本次仅更新文档。Linux 采用 GtkGLArea／Skia 呈现，musl 暂无 GUI。实现、验证与限制见 [PROGRESS.md](PROGRESS.md)及 [Linux GUI 实施记录](../linux-gui/PROGRESS.md)，使用方式见[窗口库 README](../../sysroot/src/scoop.window/README.md)。
+状态：基础架构、macOS／Windows GUI 骨架及 Linux GNU x86_64 的 GTK4／libadwaita Wayland／X11 后端已实现。更新：2026-11-07，同步 Linux 合入后的设计基线；本次仅更新文档。Linux 采用 GtkGLArea／Skia 呈现，musl 暂无 GUI。实现、验证与限制见 [PROGRESS.md](PROGRESS.md)及 [Linux GUI 实施记录](../linux-gui/PROGRESS.md)，使用方式见[窗口库 README](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/README.md)。
 
 本轮按 winit 的职责搭建可供 GUI 使用的骨架：真实窗口／主循环、显式生命周期与 proxy、基础窗口属性、DPI／显示器快照、键盘／指针／滚轮／文本输入、native lease、renderer 和 asyncio 接入。winit 的完整能力地图用于确定边界和后续扩展方向，不要求本轮复制它的全部平台扩展。独占全屏／显示模式切换、全局原始设备监听、触摸／高级手势、光标捕获、文件拖放及平台专有的复杂窗口交互分批补充；未实施项不以 Unsupported 伪装成平台不支持。控件、布局、菜单体系和应用编辑器仍由上层 GUI 实现。
 
@@ -18,12 +18,12 @@ Scoop 尚未发布任何版本。语言、库 API、runtime ABI、native 产物�
 
 | 已有实现 | 可复用的事实 | 窗口层的责任 |
 | --- | --- | --- |
-| [PlatformEventLoop](../../sysroot/src/scoop.asyncio/platform/desktop/platform_event_loop.scoop) | 单次 run／attach；attach 捕获 Context；初始化失败回滚 | 从主线程、当前 Job 外安装，不在窗口事件内再启动 loop |
-| [LoopDriver](../../sysroot/src/scoop.asyncio/src/loop/loop_drive.scoop) | 有限批次、非阻塞 pump、阻止递归进入 | 宿主保留原生输入和重绘的执行机会 |
-| [LoopMailbox](../../sysroot/src/scoop.asyncio/src/loop/loop_mailbox.scoop) | post 经根 continuation 执行；取消交给 owner | 直接复用任务、Context 和取消规则，不另建 GUI Job |
-| [EventLoopSession](../../sysroot/src/scoop.asyncio/src/loop/event_loop_session.scoop) | I/O 排空后注销 watch，再销毁并通知 onClosed | 在 onClosed 之前维持原生主循环 |
-| [EventLoopHost](../../sysroot/src/scoop.asyncio/src/loop/host/host.scoop) | 已迁入 Windows 分支的 EventLoopNotification 与 watch；remove 等 ready 退出 | 提供真实窗口宿主适配 |
-| [MainDispatchHost](../../sysroot/src/scoop.asyncio/platform/darwin/main_dispatch_host.scoop) | 主队列通知及 ForeignCallback 保活／异常观察 | 继续验证菜单跟踪、拖动和模态，不把 CFRunLoop 测试当成完整 AppKit 验收 |
+| [PlatformEventLoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.asyncio/platform/desktop/platform_event_loop.scoop) | 单次 run／attach；attach 捕获 Context；初始化失败回滚 | 从主线程、当前 Job 外安装，不在窗口事件内再启动 loop |
+| [LoopDriver](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.asyncio/src/loop/loop_drive.scoop) | 有限批次、非阻塞 pump、阻止递归进入 | 宿主保留原生输入和重绘的执行机会 |
+| [LoopMailbox](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.asyncio/src/loop/loop_mailbox.scoop) | post 经根 continuation 执行；取消交给 owner | 直接复用任务、Context 和取消规则，不另建 GUI Job |
+| [EventLoopSession](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.asyncio/src/loop/event_loop_session.scoop) | I/O 排空后注销 watch，再销毁并通知 onClosed | 在 onClosed 之前维持原生主循环 |
+| [EventLoopHost](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.asyncio/src/loop/host/host.scoop) | 已迁入 Windows 分支的 EventLoopNotification 与 watch；remove 等 ready 退出 | 提供真实窗口宿主适配 |
+| [MainDispatchHost](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.asyncio/platform/darwin/main_dispatch_host.scoop) | 主队列通知及 ForeignCallback 保活／异常观察 | 继续验证菜单跟踪、拖动和模态，不把 CFRunLoop 测试当成完整 AppKit 验收 |
 
 [实施记录](../asyncio-backends/PROGRESS.md)已报告 Darwin／GNU／musl、Linux 6.1、取消竞争和定向 moving GC 验收。本次复核 Darwin 常规 release 测试及真实 AppKit 模态／菜单 tracking，未重跑 Linux 或完整 GC stress 专测。[性能记录](../asyncio-backends/PERFORMANCE.md)是窗口接入前的基线；本阶段不预设新窗口层具有性能优势。
 

@@ -1,13 +1,15 @@
 # Sysroot 示例
 
+本目录的 `src/` 维护 core、std、test、platform。基础与 UI 示例来自两个库仓库的固定提交。先按[检出说明](../scripts/README.md)检出两个库仓库，再使用下列入口。
+
 每个正式库 Cone 的 `examples/` 都包含可运行示例和中文说明。示例使用公开 API；单文件头部的 `//! dep:` 声明额外依赖，core 和 std 由单文件入口默认提供。父库按自己的 `sources` 编译生产源码，默认目录为 `src/`。
 
 完整示例和独立测试项目登记在父库 `Cone.toml` 的 `[[examples]]` 与 `[[test-cones]]` 中。在仓库根目录选择项目：
 
 ```sh
-scoop run sysroot/src/scoop.ui.component --example shadcn --release
+scoop run sysroot/libraries/ui/src/scoop.ui.component --example shadcn --release
 scoop test sysroot/src/scoop.test --example assertions --release
-scoop check sysroot/src/scoop.window --test-cone clicks --release
+scoop check sysroot/libraries/ui/src/scoop.window --test-cone clicks --release
 scoop test sysroot/src/scoop.core --test-cone consumer --release
 ```
 
@@ -40,7 +42,7 @@ export TMPDIR="$PWD/target/examples/scratch"
 进入所选 Cone 的 `examples/` 后，按照其 README 运行，例如：
 
 ```sh
-cd sysroot/src/scoop.json/examples
+cd sysroot/libraries/base/src/scoop.json/examples
 scoop run --release typed.scoop
 ```
 
@@ -52,30 +54,30 @@ scoop run --release typed.scoop
 | --- | --- | --- |
 | [scoop.core](src/scoop.core/examples/README.md) | 值类型、模式匹配、Option、数组、字符串、编译期资源与块级 import | 按主题保存文件后运行 |
 | [scoop.std](src/scoop.std/examples/README.md) | 集合、文本与字节、日期与时长 | 独立运行 |
-| [scoop.math](src/scoop.math/examples/README.md) | 标量算术、大整数、十进制舍入、显式随机源素数 API | 独立运行 |
-| [scoop.cli](src/scoop.cli/examples/README.md) | 位置参数、选项、帮助、枚举和重复选项 | 按说明传参 |
+| [scoop.math](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.math/examples/README.md) | 标量算术、大整数、十进制舍入、显式随机源素数 API | 独立运行 |
+| [scoop.cli](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.cli/examples/README.md) | 位置参数、选项、帮助、枚举和重复选项 | 按说明传参 |
 | [scoop.test](src/scoop.test/examples/README.md) | 断言、异常、测试前后置钩子 | `scoop test` |
 | [scoop.platform](src/scoop.platform/examples/README.md) | 临时文件、目录、线程与原子计数 | 临时文件自动清理 |
-| [scoop.log](src/scoop.log/examples/README.md) | 自定义 provider、写出失败与 best-effort fallback | 独立运行，可关闭子进程 stderr |
-| [scoop.log.console](src/scoop.log.console/examples/README.md) | 入门、级别与惰性求值、格式与位置、异常、配置替换 | stdout／stderr 输出 |
-| [scoop.asyncio](src/scoop.asyncio/examples/README.md) | 并发任务、取消、本机 TCP echo | 使用系统分配的回环端口 |
-| [scoop.window](src/scoop.window/examples/metal/README.md) | AppKit 窗口、输入法、独立 Metal renderer 与显式 native lease | macOS 图形桌面及 Metal 设备 |
-| [scoop.window.asyncio](src/scoop.window.asyncio/examples/README.md) | 窗口标题定时更新、应用任务与 I/O 一同退出 | macOS 图形桌面 |
-| [scoop.charset](src/scoop.charset/examples/README.md) | 严格/有损转码、NFC、字素簇 | 独立运行 |
-| [scoop.idna](src/scoop.idna/examples/README.md) | 国际化域名、原始 Punycode | 独立运行 |
-| [scoop.url](src/scoop.url/examples/README.md) | 相对解析、组件构建、query 与表单 | 独立运行 |
-| [scoop.json](src/scoop.json/examples/README.md) | 类型 codec、不可变值树 | 独立运行 |
-| [scoop.regex](src/scoop.regex/examples/README.md) | 捕获、匹配、替换、分割 | 独立运行 |
-| [scoop.crypto](src/scoop.crypto/examples/README.md) | SHA-256、增量摘要、HMAC | 独立运行 |
-| [scoop.compression](src/scoop.compression/examples/README.md) | zstd/gzip 内存操作、文件流 | 临时文件自动清理 |
-| [scoop.tls](src/scoop.tls/examples/README.md) | 同步 TLS 服务端与客户端 | 临时证书、两个终端 |
-| [scoop.tls.asyncio](src/scoop.tls.asyncio/examples/README.md) | 异步 TLS、CA 文件加载、关闭握手 | 临时证书、两个终端 |
-| [scoop.http](src/scoop.http/examples/README.md) | HTTP/1 内存编解码、增量 SSE | 独立运行 |
-| [scoop.http.asyncio](src/scoop.http.asyncio/examples/README.md) | TCP 上的 HTTP/1 请求与响应 | 两个终端 |
-| [scoop.http.client](src/scoop.http.client/examples/README.md) | GET、类型化 JSON POST | 与 server 示例配对 |
-| [scoop.http.server](src/scoop.http.server/examples/README.md) | 路由、JSON、SSE、SPA | 前台服务，Ctrl+C 结束 |
-| [scoop.terminal](src/scoop.terminal/examples/README.md) | ANSI 样式、输入协议解析 | 样式需支持 ANSI 的终端 |
-| [scoop.terminal.asyncio](src/scoop.terminal.asyncio/examples/README.md) | 异步按键、尺寸、定时输出 | 真实 TTY |
-| [scoop.readline](src/scoop.readline/examples/README.md) | 历史提示、Vi、多行输入和补全 | 交互终端或重定向输入 |
+| [scoop.log](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.log/examples/README.md) | 自定义 provider、写出失败与 best-effort fallback | 独立运行，可关闭子进程 stderr |
+| [scoop.log.console](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.log.console/examples/README.md) | 入门、级别与惰性求值、格式与位置、异常、配置替换 | stdout／stderr 输出 |
+| [scoop.asyncio](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.asyncio/examples/README.md) | 并发任务、取消、本机 TCP echo | 使用系统分配的回环端口 |
+| [scoop.window](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/examples/metal/README.md) | AppKit 窗口、输入法、独立 Metal renderer 与显式 native lease | macOS 图形桌面及 Metal 设备 |
+| [scoop.window.asyncio](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window.asyncio/examples/README.md) | 窗口标题定时更新、应用任务与 I/O 一同退出 | macOS 图形桌面 |
+| [scoop.charset](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.charset/examples/README.md) | 严格/有损转码、NFC、字素簇 | 独立运行 |
+| [scoop.idna](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.idna/examples/README.md) | 国际化域名、原始 Punycode | 独立运行 |
+| [scoop.url](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.url/examples/README.md) | 相对解析、组件构建、query 与表单 | 独立运行 |
+| [scoop.json](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.json/examples/README.md) | 类型 codec、不可变值树 | 独立运行 |
+| [scoop.regex](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.regex/examples/README.md) | 捕获、匹配、替换、分割 | 独立运行 |
+| [scoop.crypto](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.crypto/examples/README.md) | SHA-256、增量摘要、HMAC | 独立运行 |
+| [scoop.compression](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.compression/examples/README.md) | zstd/gzip 内存操作、文件流 | 临时文件自动清理 |
+| [scoop.tls](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.tls/examples/README.md) | 同步 TLS 服务端与客户端 | 临时证书、两个终端 |
+| [scoop.tls.asyncio](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.tls.asyncio/examples/README.md) | 异步 TLS、CA 文件加载、关闭握手 | 临时证书、两个终端 |
+| [scoop.http](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http/examples/README.md) | HTTP/1 内存编解码、增量 SSE | 独立运行 |
+| [scoop.http.asyncio](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.asyncio/examples/README.md) | TCP 上的 HTTP/1 请求与响应 | 两个终端 |
+| [scoop.http.client](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.client/examples/README.md) | GET、类型化 JSON POST | 与 server 示例配对 |
+| [scoop.http.server](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.server/examples/README.md) | 路由、JSON、SSE、SPA | 前台服务，Ctrl+C 结束 |
+| [scoop.terminal](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.terminal/examples/README.md) | ANSI 样式、输入协议解析 | 样式需支持 ANSI 的终端 |
+| [scoop.terminal.asyncio](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.terminal.asyncio/examples/README.md) | 异步按键、尺寸、定时输出 | 真实 TTY |
+| [scoop.readline](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.readline/examples/README.md) | 历史提示、Vi、多行输入和补全 | 交互终端或重定向输入 |
 
 网络示例默认只使用本机回环地址，不需要外网。TLS 示例现场生成短期证书，不附带固定私钥。`consumer-tests` 目录作为父库名为 `consumer` 的独立测试项目登记。`test-native` 和测试数据 Cone 由使用它们的测试项目通过依赖引用。

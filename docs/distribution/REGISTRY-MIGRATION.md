@@ -1,6 +1,8 @@
 # 50 个 Cone 的 registry 迁移清单
 
-这份清单用于[发布组件重构](DESIGN.md#2026-12-发布组件与标准库迁移)的迁库阶段。仓库有 54 个顶层 Cone，坐标均为 `scoop:<目录名>:0.1.0`。`scoop.core`、`scoop.std`、`scoop.platform`、`scoop.test` 随各 target 交付，余下 50 个各自发版。表中的目标是首发拟承诺的范围，依据当前目标构建计划推导，实际发布须具备该 triple 的输入和验收结果。[Cone 清单](../../sysroot/src) · [目标选择与依赖筛选](../../scripts/prepare_sysroot.py) · [移动目标系统库集合](../../scripts/release.toml)
+这份清单用于[发布组件重构](DESIGN.md#2026-12-发布组件与标准库迁移)的迁库阶段。迁移前的单仓库有 54 个顶层 Cone，坐标均为 `scoop:<目录名>:0.1.0`。`scoop.core`、`scoop.std`、`scoop.platform`、`scoop.test` 随各 target 交付，余下 50 个各自发版。表中的目标是首发拟承诺的范围，依据当前目标构建计划推导，实际发布须具备该 triple 的输入和验收结果。[四个系统 Cone](../../sysroot/src) · [目标选择与依赖筛选](../../scripts/prepare_sysroot.py) · [移动目标系统库集合](../../scripts/release.toml)
+
+基础仓库已接收 30 个 Cone，UI 仓库已接收 20 个。库源码、测试、示例、对应 vendor 及生成器已迁出 Scoop。当前作为源码工作区可运行 `scoop pm package --workspace --list --offline`，正式的逐目标静态库归档仍按下列批次发布。[基础库仓库](https://github.com/scoop-lang/scoop-base-cones) · [UI 仓库](https://github.com/scoop-lang/scoop-ui)
 
 ## 支持的目标
 
@@ -27,7 +29,7 @@
 
 现有八个 Cone 声明了逻辑静态库，迁移后由表中五个 Cone 提供归档，其余三个消费它们的绑定。五个提供方合计九种文件名。按首发矩阵，每个 Cone 发一份共享源码归档，另有 `4 × 12 + 10 = 58` 份目标归档，压缩库每个目标的五份 `.a` 装在同一归档。相应的第三方许可证及声明随提供方分发。上游构建脚本可复用，CI 先为实际目标 SDK／ABI 产出静态对象，Windows MSVC 的上游静态 `.lib` 按现有配方交付为对应 `.a`，检查实际目标和 CRT。系统 DLL 的导入库仍由目标 SDK 提供。[压缩配方](../../scripts/compression_backends.py) · [当前目标产物路径](../../scripts/package_libraries.py)
 
-**随包静态库的声明。** 提供方在 `[[native.libraries]]` 写逻辑名、`kind = "static"` 和 `[native.libraries.files]`。每个有效 triple 映射到该 Cone 的包内路径，如 `native/<triple>/libpcre2-8.a`。若有 `when`，须覆盖其与版本支持集合的交集。消费者保留所需逻辑库名，由生产依赖引入绑定。`scoop.graphics.svg` 和 `scoop.graphics.text` 复用 `scoop.graphics` 的 Skia。`scoop.http` 现已声明逻辑 `z-ng`，本轮将其对 `scoop.compression` 的测试依赖提升为生产依赖。这样 HTTP 和压缩库同图时只有一个 `z-ng` 提供方，代价是单用 HTTP 也要获取该目标完整的 compression 归档。验收时同时检查链接输入和两库的行为。[按 triple 声明与归档示例](../package-manager/REGISTRY-V1.md#34-按-triple-发布静态库) · [HTTP 现有清单](../../sysroot/src/scoop.http/Cone.toml)
+**随包静态库的声明。** 提供方在 `[[native.libraries]]` 写逻辑名、`kind = "static"` 和 `[native.libraries.files]`。每个有效 triple 映射到该 Cone 的包内路径，如 `native/<triple>/libpcre2-8.a`。若有 `when`，须覆盖其与版本支持集合的交集。消费者保留所需逻辑库名，由生产依赖引入绑定。`scoop.graphics.svg` 和 `scoop.graphics.text` 复用 `scoop.graphics` 的 Skia。`scoop.http` 现已声明逻辑 `z-ng`，本轮将其对 `scoop.compression` 的测试依赖提升为生产依赖。这样 HTTP 和压缩库同图时只有一个 `z-ng` 提供方，代价是单用 HTTP 也要获取该目标完整的 compression 归档。验收时同时检查链接输入和两库的行为。[按 triple 声明与归档示例](../package-manager/REGISTRY-V1.md#34-按-triple-发布静态库) · [HTTP 现有清单](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http/Cone.toml)
 
 例如，按此方案发布 `scoop:scoop.regex:0.1.0` 后，`packages/scoop/scoop.regex.json` 指向所有目标共用的 `archives/scoop/scoop.regex/0.1.0.tar.zst`。iOS 模拟器的 `native-archives` 项指向 `archives/scoop/scoop.regex/0.1.0/aarch64-apple-ios-sim.tar.zst`，里面只装这一目标的 `libpcre2-8.a`。
 
@@ -41,60 +43,60 @@
 
 | 批次 | Cone（链接到现有清单） | 支持目标 | 直接生产依赖 | 随包静态库提供方（含传递） |
 | --- | --- | --- | --- | --- |
-| W1 | [scoop.audio](../../sysroot/src/scoop.audio/Cone.toml) | 桌面 | — | — |
-| W1 | [scoop.cli](../../sysroot/src/scoop.cli/Cone.toml) | 全目标 | — | — |
-| W1 | [scoop.concurrent](../../sysroot/src/scoop.concurrent/Cone.toml) | 全目标 | — | — |
-| W1 | [scoop.json](../../sysroot/src/scoop.json/Cone.toml) | 全目标 | — | — |
-| W1 | [scoop.log](../../sysroot/src/scoop.log/Cone.toml) | 全目标 | — | — |
-| W1 | [scoop.math](../../sysroot/src/scoop.math/Cone.toml) | 全目标 | — | — |
-| W1 | [scoop.os.ios](../../sysroot/src/scoop.os.ios/Cone.toml) | iOS | — | — |
-| W1 | [scoop.os.linux](../../sysroot/src/scoop.os.linux/Cone.toml) | Linux | — | — |
-| W1 | [scoop.os.macos](../../sysroot/src/scoop.os.macos/Cone.toml) | macOS | — | — |
-| W1 | [scoop.os.nix](../../sysroot/src/scoop.os.nix/Cone.toml) | 类 Unix | — | — |
-| W1 | [scoop.os.windows](../../sysroot/src/scoop.os.windows/Cone.toml) | Windows | — | — |
-| W1 | [scoop.regex](../../sysroot/src/scoop.regex/Cone.toml) | 全目标 | — | 自带 `regex` |
-| W1 | [scoop.terminal](../../sysroot/src/scoop.terminal/Cone.toml) | 全目标 | — | — |
-| W1 | [scoop.text.backend](../../sysroot/src/scoop.text.backend/Cone.toml) | 全目标 | — | — |
-| W2 | [scoop.asyncio](../../sysroot/src/scoop.asyncio/Cone.toml) | 全目标 | `concurrent` | — |
-| W2 | [scoop.charset](../../sysroot/src/scoop.charset/Cone.toml) | 全目标 | `text.backend` | — |
-| W2 | [scoop.crypto](../../sysroot/src/scoop.crypto/Cone.toml) | 全目标 | `json` | 自带 `crypto` |
-| W2 | [scoop.graphics](../../sysroot/src/scoop.graphics/Cone.toml) | 图形 | `math` | 自带 `graphics` |
-| W2 | [scoop.idna](../../sysroot/src/scoop.idna/Cone.toml) | 全目标 | `text.backend` | — |
-| W2 | [scoop.log.console](../../sysroot/src/scoop.log.console/Cone.toml) | 全目标 | `log` | — |
-| W2 | [scoop.window](../../sysroot/src/scoop.window/Cone.toml) | 图形 | `text.backend`（仅 GNU） | — |
-| W3 | [scoop.compression](../../sysroot/src/scoop.compression/Cone.toml) | 全目标 | `asyncio` | 自带 `compression` |
-| W3 | [scoop.desktop](../../sysroot/src/scoop.desktop/Cone.toml) | 桌面 | `window` | — |
-| W3 | [scoop.graphics.svg](../../sysroot/src/scoop.graphics.svg/Cone.toml) | 图形 | `graphics` | `graphics` |
-| W3 | [scoop.graphics.text](../../sysroot/src/scoop.graphics.text/Cone.toml) | 图形 | `graphics` | `graphics` |
-| W3 | [scoop.readline](../../sysroot/src/scoop.readline/Cone.toml) | 全目标 | `charset`、`terminal` | — |
-| W3 | [scoop.surface](../../sysroot/src/scoop.surface/Cone.toml) | 图形 | `graphics`、`math`、`window` | `graphics` |
-| W3 | [scoop.terminal.asyncio](../../sysroot/src/scoop.terminal.asyncio/Cone.toml) | 全目标 | `asyncio`、`terminal` | — |
-| W3 | [scoop.tls](../../sysroot/src/scoop.tls/Cone.toml) | 全目标 | `crypto` | 自带 `tls`，另用 `crypto` |
-| W3 | [scoop.tray](../../sysroot/src/scoop.tray/Cone.toml) | 桌面 | `window` | — |
-| W3 | [scoop.url](../../sysroot/src/scoop.url/Cone.toml) | 全目标 | `idna` | — |
-| W3 | [scoop.window.asyncio](../../sysroot/src/scoop.window.asyncio/Cone.toml) | 图形 | `asyncio`、`window` | — |
-| W4 | [scoop.http](../../sysroot/src/scoop.http/Cone.toml) | 全目标 | `charset`、`compression`、`crypto`、`idna`、`url` | `compression`、`crypto` |
-| W4 | [scoop.icons.lucide](../../sysroot/src/scoop.icons.lucide/Cone.toml) | 图形 | `graphics.svg` | `graphics` |
-| W4 | [scoop.markdown](../../sysroot/src/scoop.markdown/Cone.toml) | 全目标 | `charset`、`regex`、`url` | `regex` |
-| W4 | [scoop.tls.asyncio](../../sysroot/src/scoop.tls.asyncio/Cone.toml) | 全目标 | `asyncio`、`crypto`、`tls` | `crypto`、`tls` |
-| W4 | [scoop.ui](../../sysroot/src/scoop.ui/Cone.toml) | 图形 | `charset`、`graphics`、`graphics.text`、`math`、`surface`、`window` | `graphics` |
-| W5 | [scoop.http.asyncio](../../sysroot/src/scoop.http.asyncio/Cone.toml) | 全目标 | `asyncio`、`compression`、`concurrent`、`http` | `compression`、`crypto` |
-| W5 | [scoop.ui.style](../../sysroot/src/scoop.ui.style/Cone.toml) | 图形 | `graphics`、`graphics.text`、`math`、`surface`、`ui` | `graphics` |
-| W6 | [scoop.http.client](../../sysroot/src/scoop.http.client/Cone.toml) | 全目标 | `asyncio`、`charset`、`compression`、`concurrent`、`crypto`、`http`、`http.asyncio`、`json`、`tls`、`tls.asyncio`、`url` | `compression`、`crypto`、`tls` |
-| W6 | [scoop.http.server](../../sysroot/src/scoop.http.server/Cone.toml) | 全目标 | `asyncio`、`charset`、`compression`、`concurrent`、`http`、`http.asyncio`、`json`、`tls`、`tls.asyncio`、`url` | `compression`、`crypto`、`tls` |
-| W6 | [scoop.ui.component](../../sysroot/src/scoop.ui.component/Cone.toml) | 图形 | `charset`、`graphics`、`graphics.svg`、`graphics.text`、`icons.lucide`、`math`、`surface`、`ui`、`ui.style`、`window` | `graphics` |
-| W6 | [scoop.ui.style.fluent](../../sysroot/src/scoop.ui.style.fluent/Cone.toml) | 图形 | `graphics`、`graphics.text`、`surface`、`ui.style` | `graphics` |
-| W6 | [scoop.ui.style.liquidglass](../../sysroot/src/scoop.ui.style.liquidglass/Cone.toml) | 图形 | `graphics`、`graphics.text`、`surface`、`ui.style` | `graphics` |
-| W6 | [scoop.ui.style.macos](../../sysroot/src/scoop.ui.style.macos/Cone.toml) | 图形 | `graphics`、`graphics.text`、`surface`、`ui.style` | `graphics` |
-| W6 | [scoop.ui.style.material](../../sysroot/src/scoop.ui.style.material/Cone.toml) | 图形 | `graphics`、`graphics.text`、`surface`、`ui.style` | `graphics` |
-| W6 | [scoop.ui.style.shadcn](../../sysroot/src/scoop.ui.style.shadcn/Cone.toml) | 图形 | `graphics`、`graphics.text`、`surface`、`ui.style` | `graphics` |
-| W7 | [scoop.ui.component.desktop](../../sysroot/src/scoop.ui.component.desktop/Cone.toml) | 桌面 | `desktop`、`graphics`、`graphics.svg`、`ui`、`ui.component`、`window` | `graphics` |
-| W7 | [scoop.ui.component.tray](../../sysroot/src/scoop.ui.component.tray/Cone.toml) | 桌面 | `tray`、`ui`、`ui.component`、`window` | `graphics` |
-| W7 | [scoop.ui.markdown](../../sysroot/src/scoop.ui.markdown/Cone.toml) | 桌面 | `graphics`、`graphics.text`、`json`、`markdown`、`math`、`regex`、`surface`、`ui`、`ui.component`、`ui.style`、`url`、`window` | `graphics`、`regex` |
+| W1 | [scoop.audio](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.audio/Cone.toml) | 桌面 | — | — |
+| W1 | [scoop.cli](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.cli/Cone.toml) | 全目标 | — | — |
+| W1 | [scoop.concurrent](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.concurrent/Cone.toml) | 全目标 | — | — |
+| W1 | [scoop.json](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.json/Cone.toml) | 全目标 | — | — |
+| W1 | [scoop.log](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.log/Cone.toml) | 全目标 | — | — |
+| W1 | [scoop.math](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.math/Cone.toml) | 全目标 | — | — |
+| W1 | [scoop.os.ios](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.os.ios/Cone.toml) | iOS | — | — |
+| W1 | [scoop.os.linux](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.os.linux/Cone.toml) | Linux | — | — |
+| W1 | [scoop.os.macos](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.os.macos/Cone.toml) | macOS | — | — |
+| W1 | [scoop.os.nix](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.os.nix/Cone.toml) | 类 Unix | — | — |
+| W1 | [scoop.os.windows](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.os.windows/Cone.toml) | Windows | — | — |
+| W1 | [scoop.regex](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.regex/Cone.toml) | 全目标 | — | 自带 `regex` |
+| W1 | [scoop.terminal](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.terminal/Cone.toml) | 全目标 | — | — |
+| W1 | [scoop.text.backend](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.text.backend/Cone.toml) | 全目标 | — | — |
+| W2 | [scoop.asyncio](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.asyncio/Cone.toml) | 全目标 | `concurrent` | — |
+| W2 | [scoop.charset](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.charset/Cone.toml) | 全目标 | `text.backend` | — |
+| W2 | [scoop.crypto](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.crypto/Cone.toml) | 全目标 | `json` | 自带 `crypto` |
+| W2 | [scoop.graphics](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/Cone.toml) | 图形 | `math` | 自带 `graphics` |
+| W2 | [scoop.idna](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.idna/Cone.toml) | 全目标 | `text.backend` | — |
+| W2 | [scoop.log.console](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.log.console/Cone.toml) | 全目标 | `log` | — |
+| W2 | [scoop.window](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/Cone.toml) | 图形 | `text.backend`（仅 GNU） | — |
+| W3 | [scoop.compression](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.compression/Cone.toml) | 全目标 | `asyncio` | 自带 `compression` |
+| W3 | [scoop.desktop](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.desktop/Cone.toml) | 桌面 | `window` | — |
+| W3 | [scoop.graphics.svg](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics.svg/Cone.toml) | 图形 | `graphics` | `graphics` |
+| W3 | [scoop.graphics.text](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics.text/Cone.toml) | 图形 | `graphics` | `graphics` |
+| W3 | [scoop.readline](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.readline/Cone.toml) | 全目标 | `charset`、`terminal` | — |
+| W3 | [scoop.surface](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/Cone.toml) | 图形 | `graphics`、`math`、`window` | `graphics` |
+| W3 | [scoop.terminal.asyncio](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.terminal.asyncio/Cone.toml) | 全目标 | `asyncio`、`terminal` | — |
+| W3 | [scoop.tls](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.tls/Cone.toml) | 全目标 | `crypto` | 自带 `tls`，另用 `crypto` |
+| W3 | [scoop.tray](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.tray/Cone.toml) | 桌面 | `window` | — |
+| W3 | [scoop.url](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.url/Cone.toml) | 全目标 | `idna` | — |
+| W3 | [scoop.window.asyncio](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window.asyncio/Cone.toml) | 图形 | `asyncio`、`window` | — |
+| W4 | [scoop.http](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http/Cone.toml) | 全目标 | `charset`、`compression`、`crypto`、`idna`、`url` | `compression`、`crypto` |
+| W4 | [scoop.icons.lucide](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.icons.lucide/Cone.toml) | 图形 | `graphics.svg` | `graphics` |
+| W4 | [scoop.markdown](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.markdown/Cone.toml) | 全目标 | `charset`、`regex`、`url` | `regex` |
+| W4 | [scoop.tls.asyncio](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.tls.asyncio/Cone.toml) | 全目标 | `asyncio`、`crypto`、`tls` | `crypto`、`tls` |
+| W4 | [scoop.ui](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/Cone.toml) | 图形 | `charset`、`graphics`、`graphics.text`、`math`、`surface`、`window` | `graphics` |
+| W5 | [scoop.http.asyncio](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.asyncio/Cone.toml) | 全目标 | `asyncio`、`compression`、`concurrent`、`http` | `compression`、`crypto` |
+| W5 | [scoop.ui.style](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.style/Cone.toml) | 图形 | `graphics`、`graphics.text`、`math`、`surface`、`ui` | `graphics` |
+| W6 | [scoop.http.client](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.client/Cone.toml) | 全目标 | `asyncio`、`charset`、`compression`、`concurrent`、`crypto`、`http`、`http.asyncio`、`json`、`tls`、`tls.asyncio`、`url` | `compression`、`crypto`、`tls` |
+| W6 | [scoop.http.server](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.server/Cone.toml) | 全目标 | `asyncio`、`charset`、`compression`、`concurrent`、`http`、`http.asyncio`、`json`、`tls`、`tls.asyncio`、`url` | `compression`、`crypto`、`tls` |
+| W6 | [scoop.ui.component](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/Cone.toml) | 图形 | `charset`、`graphics`、`graphics.svg`、`graphics.text`、`icons.lucide`、`math`、`surface`、`ui`、`ui.style`、`window` | `graphics` |
+| W6 | [scoop.ui.style.fluent](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.style.fluent/Cone.toml) | 图形 | `graphics`、`graphics.text`、`surface`、`ui.style` | `graphics` |
+| W6 | [scoop.ui.style.liquidglass](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.style.liquidglass/Cone.toml) | 图形 | `graphics`、`graphics.text`、`surface`、`ui.style` | `graphics` |
+| W6 | [scoop.ui.style.macos](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.style.macos/Cone.toml) | 图形 | `graphics`、`graphics.text`、`surface`、`ui.style` | `graphics` |
+| W6 | [scoop.ui.style.material](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.style.material/Cone.toml) | 图形 | `graphics`、`graphics.text`、`surface`、`ui.style` | `graphics` |
+| W6 | [scoop.ui.style.shadcn](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.style.shadcn/Cone.toml) | 图形 | `graphics`、`graphics.text`、`surface`、`ui.style` | `graphics` |
+| W7 | [scoop.ui.component.desktop](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component.desktop/Cone.toml) | 桌面 | `desktop`、`graphics`、`graphics.svg`、`ui`、`ui.component`、`window` | `graphics` |
+| W7 | [scoop.ui.component.tray](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component.tray/Cone.toml) | 桌面 | `tray`、`ui`、`ui.component`、`window` | `graphics` |
+| W7 | [scoop.ui.markdown](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.markdown/Cone.toml) | 桌面 | `graphics`、`graphics.text`、`json`、`markdown`、`math`、`regex`、`surface`、`ui`、`ui.component`、`ui.style`、`url`、`window` | `graphics`、`regex` |
 
 ## 发布前补齐的输入
 
-1. **包内路径。** 对现有 50 份清单运行 `scoop pm package --list --offline`，28 份直接通过。为发布配置提供默认 registry 后，46 份可以列出文件。余下四份需用 `[[publish.files]]` 或包内目录布局处理越出 Cone 根的输入。`scoop.asyncio` 映射 liburing 的源文件与 include 树，`scoop.audio` 映射 miniaudio，`scoop.http` 映射 publicsuffix 数据／头，`scoop.surface` 映射 `scoop.window/native/hmos` 中使用的头。保留源文件的相对 include 关系，用解包后的文件实际编译。[打包文件规则](../package-manager/REGISTRY-V1.md#33-文件与-native-输入)
+1. **包内路径。** 源码拆分前，对 50 份清单运行 `scoop pm package --list --offline`，28 份直接通过。为发布配置提供默认 registry 后，46 份可以列出文件。迁移时已给剩余四份补上 `[[publish.files]]` 映射以处理越出 Cone 根的输入。`scoop.asyncio` 映射 liburing 的源文件与 include 树，`scoop.audio` 映射 miniaudio，`scoop.http` 映射 publicsuffix 数据／头，`scoop.surface` 映射 `scoop.window/native/hmos` 中使用的头。保留源文件的相对 include 关系，用解包后的文件实际编译。[打包文件规则](../package-manager/REGISTRY-V1.md#33-文件与-native-输入)
 2. **第三方头文件。** 现有 50 份清单中有 14 份使用 `native.include` 的 `sysroot` 路径，分别为 asyncio、compression、crypto、desktop、graphics、graphics.svg、graphics.text、http、regex、surface、tls、tray、window、window.asyncio。迁移时逐项判断头由谁交付。OpenSSL、PCRE2、压缩库和 Skia 等编译头进入实际使用它们的 Cone 共享源码包。目标相关的配置头按目录区分，以 `native.include` 的 `when` 选择。每个编译 Skia 胶水的 Cone 都应能找到自己的头。系统 SDK 头和 Scoop 公共 runtime 头用发布设计给出的路径。`package --list` 仍会接受旧 sysroot 相对头路径，实际闭环要用只有四库的候选安装来编译。
 3. **辅助测试包。** 50 份顶层清单共引用 11 个 `scoop.tests` 组的 path 测试依赖。发布时展开为带正式 registry URL 与版本要求的测试依赖。可在 W1 前准备 `asyncio-native`、`crypto-certificates`、`graphics-native`、`readline-native`、`registry-native`、`text-fonts`、`tray-native`、`window-native`。W2 后再准备 `desktop-native`（需 window）、`surface-native`（需 graphics、window、window-native）和 `tls-system-native`（需 asyncio、crypto、crypto-certificates）。这 11 个按自己的生产依赖发版，另行统计。库的发布索引只含生产边，例如 compression 的测试会用 HTTP，在 W4 的 HTTP 可取后补跑该组合，使生产发布顺序与测试顺序都可执行。
 4. **输入齐备后一次发布。** 当前 50 份顶层清单都需要补 `supported-targets`，五个提供方要补齐对应 `files` 及实际字节。CI 先收集提供方本版本所有目标的成品，再在相应目标工具链执行 `scoop pm package --check --target <triple>` 并链接使用其符号的应用。`--target` 选择检查目标，一次完整打包仍生成该版本全部目标归档。用同一组候选文件执行 `scoop pm registry add --root <目录> <源码归档>` 和 `scoop pm registry check --root <目录> --against <上一版目录>`。正式打包时把正式 registry URL 写入清单和索引，再用这组归档完成验收。先部署共享及目标归档，再更新单包索引，最后刷新浏览页。手动上传 R2 时按同样对象路径和顺序，保留已有版本和其他包索引。新增目标或更换任一已发布归档均发布新版本。[registry 管理和 R2 更新顺序](../package-manager/REGISTRY-V1.md#5-向-r2-发布版本)

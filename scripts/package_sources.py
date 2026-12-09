@@ -2,6 +2,7 @@
 
 import re
 import shutil
+import tomllib
 from pathlib import Path
 from urllib.parse import quote
 
@@ -9,6 +10,7 @@ import build_skia_hmos
 import build_skia_windows
 from build_llvm import VERSION
 from build_support import ROOT
+from library_sources import LIBRARY_VERSIONS, cone_directories, public_headers, vendor_directory
 from target_catalog import TARGETS
 
 COMMON_BASE = (
@@ -68,17 +70,23 @@ def gui_vendor(target):
 
 def source_files():
     source = ROOT / "sysroot"
-    files = [(source / name, Path(name)) for name in ("src", "share/scoop/examples")]
-    return files + [
-        (ROOT / "runtime/include" / name, Path("include") / name)
-        for name in ("scoop_app.h", "scoop_rt.h", "scoop_runtime_metadata_v1.h")
+    files = [
+        (directory, Path("src") / name) for name, directory in cone_directories(source).items()
     ]
+    examples = Path("share/scoop/examples")
+    files.append((source / examples, examples))
+    files.extend(
+        (path, Path("include") / name) for path, name in public_headers(ROOT / "runtime", source)
+    )
+    return files
 
 
 def vendor_files(group, args):
-    vendor = ROOT / "sysroot/vendor"
+    sysroot = ROOT / "sysroot"
     if group in BASE_GROUPS:
-        return [(vendor / name, Path("vendor") / name) for name in BASE_GROUPS[group]]
+        return [
+            (vendor_directory(sysroot, name), Path("vendor") / name) for name in BASE_GROUPS[group]
+        ]
     if group == "vendor-llvm":
         relative = Path("vendor/llvm-project") / VERSION
         source = ROOT / "sysroot" / relative
@@ -91,7 +99,7 @@ def vendor_files(group, args):
         files = [(source / name, relative / name) for name in ("README.md", "patches")]
         patch = ROOT / "scripts/patches/lldb-scoop-source-names.patch"
         return [*files, (archive, relative / filename), (patch, relative / "patches" / patch.name)]
-    skia = vendor / "skia"
+    skia = vendor_directory(sysroot, "skia")
     if group == "vendor-gui-windows":
         selected = WINDOWS_SKIA
     elif group == "vendor-gui-hmos":
@@ -108,6 +116,23 @@ def relocate_markdown_links(root, revision):
         + quote(revision.removesuffix("+modified"), safe="")
         + "/"
     )
+    vendor_urls = {
+        "ryu": repository + "sysroot/",
+        "libbacktrace": repository + "sysroot/",
+        "llvm-project": repository + "sysroot/",
+    }
+    with LIBRARY_VERSIONS.open("rb") as versions:
+        for name, library in tomllib.load(versions).items():
+            url = library["repository"].removesuffix(".git") + "/blob/" + library["revision"] + "/"
+            for entry in (LIBRARY_VERSIONS.parent / name / "vendor").iterdir():
+                if entry.is_dir():
+                    vendor_urls[entry.name] = url
+    # The release source component installs all Cone directories under src/.
+    catalog = root / "share/scoop/examples/catalog.toml"
+    text = catalog.read_text(encoding="utf-8")
+    catalog.write_text(
+        re.sub(r'(source = ")libraries/(?:base|ui)/src/', r"\1src/", text), encoding="utf-8"
+    )
     for path in (root / "src").rglob("*.md"):
         prefix = "../" * len(path.relative_to(root).parts)
         text = path.read_text(encoding="utf-8")
@@ -118,8 +143,8 @@ def relocate_markdown_links(root, revision):
         )
         vendor_prefix = "../" * (len(path.relative_to(root).parts) - 1)
         updated = re.sub(
-            r"(?<=\]\()" + re.escape(vendor_prefix) + r"(?=vendor/)",
-            repository + "sysroot/",
+            r"(?<=\]\()" + re.escape(vendor_prefix) + r"vendor/([^/)#]+)",
+            lambda match: vendor_urls[match[1]] + "vendor/" + match[1],
             updated,
         )
         if updated != text:

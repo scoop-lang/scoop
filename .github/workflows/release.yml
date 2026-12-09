@@ -60,6 +60,8 @@ jobs:
         with:
           ref: ${{ needs.version.outputs.revision }}
           persist-credentials: false
+      - name: Check out library sources
+        run: python3 scripts/checkout_libraries.py
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
@@ -128,6 +130,8 @@ jobs:
         id: python
         with:
           python-version: '3.13'
+      - name: Check out library sources
+        run: python scripts/checkout_libraries.py
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: stable
@@ -293,6 +297,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
+      - name: Check out library sources
+        run: python scripts/checkout_libraries.py
       - uses: ilammy/msvc-dev-cmd@v1
         if: runner.os == 'Windows'
         with:

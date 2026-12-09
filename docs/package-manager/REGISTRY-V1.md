@@ -158,11 +158,11 @@ aarch64-apple-ios-sim = "native/ios-sim/libscoop_skia.a"
 
 ### 3.5 scoop.ui 系列如何采用
 
-`scoop.ui` 本身包含 Scoop 和 C++ 源码，并依赖 `scoop.graphics` 等 Cone。各层可独立发布版本；需要从 registry 取得的 `scoop:*` 依赖在发布清单中显式给出 registry URL，裸版本按既有规则由 sysroot 提供。由实际拥有归档的一层声明 `files`，传递消费者无需逐层重复列出同一个文件。[scoop.ui 清单](../../sysroot/src/scoop.ui/Cone.toml)
+`scoop.ui` 本身包含 Scoop 和 C++ 源码，并依赖 `scoop.graphics` 等 Cone。各层可独立发布版本；需要从 registry 取得的 `scoop:*` 依赖在发布清单中显式给出 registry URL，裸版本按既有规则由 sysroot 提供。由实际拥有归档的一层声明 `files`，传递消费者无需逐层重复列出同一个文件。[scoop.ui 清单](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/Cone.toml)
 
 对仓库现有清单执行 `package --list` 时，`scoop.ui.component.desktop` 可直接列出发布文件。`scoop.ui` 和 `scoop.graphics` 都通过 path 声明了测试依赖 `scoop.tests:graphics-native:0.1.0`。给这两个 Cone 的发布环境配置默认 registry 后，两份清单都能独立展开。正式发布时还需让该测试库在指定来源可取，测试依赖只进入发布清单。
 
-例如当前 `scoop.graphics` 声明了逻辑库 `scoop_skia` 和 sysroot 相对的 Skia 头文件。若迁为自带静态库，该版本应列出真实提供的 triple、指定 `kind = "static"` 并为各目标填写 `files`。需要随包分发的头文件进入共享源码归档；继续使用 sysroot 的头文件则由对应 SDK 提供。系统 framework 和其他系统库保留原声明。包对支持目标的承诺取自作者声明，PM 按当前 triple 检查整个传递闭包。[scoop.graphics 清单](../../sysroot/src/scoop.graphics/Cone.toml)
+例如当前 `scoop.graphics` 声明了逻辑库 `scoop_skia` 和 sysroot 相对的 Skia 头文件。若迁为自带静态库，该版本应列出真实提供的 triple、指定 `kind = "static"` 并为各目标填写 `files`。需要随包分发的头文件进入共享源码归档；继续使用 sysroot 的头文件则由对应 SDK 提供。系统 framework 和其他系统库保留原声明。包对支持目标的承诺取自作者声明，PM 按当前 triple 检查整个传递闭包。[scoop.graphics 清单](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/Cone.toml)
 
 ## 4. 本地 registry 管理接口
 
