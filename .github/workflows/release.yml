@@ -65,10 +65,6 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: tooling/package-lock.json
-      - uses: actions/cache@v6
-        with:
-          path: tmp/downloads
-          key: release-shared-downloads-${{ hashFiles('scripts/release.toml') }}
       - name: Package the shared programming skill and VSIX
         env:
           VERSION: ${{ needs.version.outputs.version }}
@@ -78,8 +74,8 @@ jobs:
         with:
           name: scoop-release-tooling
           path: |
-            tmp/dist/scoop-*/scoop-*-tooling.tar.xz
-            tmp/dist/scoop-*/manifest-tooling.toml
+            tmp/dist/scoop-${{ needs.version.outputs.version }}/scoop-${{ needs.version.outputs.version }}-tooling.tar.xz
+            tmp/dist/scoop-${{ needs.version.outputs.version }}/manifest-tooling.toml
           compression-level: 0
           if-no-files-found: error
 

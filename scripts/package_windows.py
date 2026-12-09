@@ -51,23 +51,13 @@ def host_environment(args, environment):
         )
 
 
-def compiler(args, target):
-    prefix = mingw_prefix(args, target)
-    if prefix is not None:
-        return prefix / "bin/clang.exe"
-    return args.llvm_prefix / "bin/clang-cl.exe"
-
-
 def openssl_arguments(args, target):
     if mingw_prefix(args, target) is None:
         return ["--perl", args.windows_perl]
     return ["--perl", args.msys_perl, "--make", args.msys_make, "--shell", args.msys_shell]
 
 
-def stage_target_sdk(root, target, args, *, prefix=None):
-    prefix = prefix or mingw_prefix(args, target)
-    if prefix is None:
-        return
+def stage_target_sdk(root, target, prefix):
     selected = llvm_mingw_resource_triple(native_configuration(target)["arch"])
     destination = root / "lib" / target / "toolchain"
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -87,6 +77,7 @@ def stage_target_sdk(root, target, args, *, prefix=None):
             *(prefix / file for file in files),
             prefix / "LICENSE.TXT",
             *package_licenses.license_files(license_root),
+            Path(package_licenses.__file__),
             Path(__file__),
         ]
     )
@@ -107,5 +98,5 @@ def stage_target_sdk(root, target, args, *, prefix=None):
             (stage / relative).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(prefix / relative, stage / relative)
     with release_build.stage_directory(root / notice) as stage:
-        package_licenses.collect_mingw(root, prefix, "native-" + target, arch, destination=stage)
+        package_licenses.collect_mingw(stage, prefix, arch)
     release_build.save_inputs(record, inputs)

@@ -12,7 +12,7 @@ import package_component
 import package_manifest
 import package_windows
 import release_build
-from target_catalog import PROFILING_TARGETS, TARGETS, produced_targets
+from target_catalog import PROFILING_TARGETS, TARGETS, host_definition, produced_targets
 
 
 def argument_parser(description=__doc__, *, include_version=True):
@@ -34,20 +34,24 @@ def argument_parser(description=__doc__, *, include_version=True):
 
 def build_package(parser, args):
     release = release_build.configure(args, host_required=args.scope != "shared")
-    local = produced_targets(args.host) if args.host else []
-    targets = list(dict.fromkeys(args.target or (TARGETS if args.scope == "shared" else local)))
-    if args.scope == "all" and args.prepared_sysroot:
-        from target_catalog import host_definition
-
-        local = host_definition(args.host)["distribution_targets"]
-    if args.scope != "shared" and (extra := set(targets) - set(local)):
-        parser.error(f"{args.host} does not produce {', '.join(sorted(extra))}")
+    targets = []
+    if args.scope != "shared":
+        produced = produced_targets(args.host)
+        allowed = (
+            host_definition(args.host)["distribution_targets"]
+            if args.scope == "all" and args.prepared_sysroot
+            else produced
+        )
+        targets = list(dict.fromkeys(args.target or produced))
+        if extra := set(targets) - set(allowed):
+            parser.error(f"{args.host} does not produce {', '.join(sorted(extra))}")
     output = args.output_dir / ("scoop-" + args.version)
     tasks = []
-    fragments = []
 
-    def submit(component, target=None, docs=None):
-        tasks.append(pool.submit(package_component.publish, args, release, component, target, docs))
+    def submit(component, target=None, sysroot=None, docs=None):
+        tasks.append(
+            pool.submit(package_component.publish, args, release, component, target, sysroot, docs)
+        )
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
         if args.scope in ("all", "shared"):
@@ -69,7 +73,7 @@ def build_package(parser, args):
                 else:
                     docs = release_build.target_work(args, target) / "docs"
                     build_target.document(target_args, target, sysroot, docs)
-                submit("target", target, docs)
+                submit("target", target, sysroot, docs)
         fragments = [task.result() for task in tasks]
 
     label = "shared" if args.scope == "shared" else args.host

@@ -111,7 +111,7 @@ CI 增设一个共享作业，构建一次 VSIX，制作 `tools`、`sources` 和
 1. **拆构建入口。** 先更新实现规范第 1、2.7 节中受影响的发行职责，再抽出 host、tools 和四个 target 步骤。将 iOS、鸿蒙和桌面的配方接到同一组入口，先用现有发行布局验证产物。[编译器与产物规范](../specs/SCOOP-IMPL-SPEC.md)
 2. **拆归档。** 接入独立打包命令，准备好一个组件即可单独归档。迁移共享工具、vendor 源码、目标 Cone 清单和 iOS 组件。同步调整许可归属、维护脚本说明和安装包内的手动安装示例。[现有组件布局](DESIGN.md) · [随包说明](../../scripts/distribution/README.md)
 3. **切换消费方与发布。** 同步更新发行索引规范、独立仓库 `scoop-install`、官网的引导安装与镜像发布，以及本仓库的本地安装脚本。先用本地 schema 2 manifest 完成安装、追加目标和追加 GUI，再让正式 CI 发布新格式。[安装器分工](PACKAGING-DESIGN.md) · [本地安装入口](../../scripts/install_toolchain.py)
-4. **清理旧脚本。** 新入口通过构建、打包和安装验收后，逐项核对 CI、本地安装、开发 sysroot、测试和维护文档中的调用与示例。将调用迁到新入口，删除职责已被接管且没有独立用途的脚本。本次由 `build_target.py` 接管 `prepare_ios_ui.py` 的真机与模拟器准备，由 `build_tools.py` 接管 `package_tooling.py` 的扩展打包。`build_scoop_ios.py`、`build_scoop_hmos.py` 和 `build_scoop_bundle.py` 三个转发脚本的调用改用 `build_external_command.py`。五个旧脚本均已删除。OpenSSL、Skia 等单项脚本仍由目标构建步骤直接调用。
+4. **清理旧脚本。** 新入口通过构建、打包和安装验收后，逐项核对 CI、本地安装、开发 sysroot、测试和维护文档中的调用与示例。将调用迁到新入口，删除职责已被接管且没有独立用途的脚本。本次由 `build_target.py` 接管 `prepare_ios_ui.py` 的真机与模拟器准备，由 `build_tools.py` 接管 `package_tooling.py` 的扩展打包。`build_scoop_ios.py`、`build_scoop_hmos.py` 和 `build_scoop_bundle.py` 三个转发脚本的调用改用 `build_external_command.py`。API 与 PGO 命令也统一由这个入口安装到开发 sysroot 的 libexec/scoop/commands。宿主打包仅安装本次选定并构建的命令。OpenSSL、Skia 等单项脚本供开发 sysroot 和迁出库维护使用。
 
 | 验收场景 | 可观察结果 |
 | --- | --- |

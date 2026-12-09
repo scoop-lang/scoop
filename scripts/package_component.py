@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Archive one prepared release component or a target's selected vendor sources."""
+"""Archive a prepared host toolchain, shared tooling or target runtime and core libraries."""
 
 import hashlib
 import shutil
@@ -41,17 +41,17 @@ def target_licenses(sysroot, target):
         yield "compiler-rt-profile", [lib / "profiling/compiler-rt/LICENSE.TXT"]
 
 
-def copy_files(files, stage, ignore=None):
+def copy_files(files, stage):
     for source, relative in files:
         dest = stage / relative
         dest.parent.mkdir(parents=True, exist_ok=True)
         if source.is_dir():
-            shutil.copytree(source, dest, symlinks=True, ignore=ignore)
+            shutil.copytree(source, dest, symlinks=True)
         else:
             shutil.copy2(source, dest)
 
 
-def publish(args, release, component, target=None, docs=None):
+def publish(args, release, component, target=None, sysroot=None, docs=None):
     cid = component
     if component == "toolchain":
         cid += "-" + args.host
@@ -61,10 +61,10 @@ def publish(args, release, component, target=None, docs=None):
     state = output / ".inputs"
     state.mkdir(parents=True, exist_ok=True)
     with build_lock(state / (cid + ".lock")):
-        return publish_locked(args, release, component, target, cid, output, state, docs)
+        return publish_locked(args, release, component, target, cid, output, state, sysroot, docs)
 
 
-def publish_locked(args, release, component, target, cid, output, state, docs):
+def publish_locked(args, release, component, target, cid, output, state, sysroot, docs):
     destination = output / f"scoop-{args.version}-{cid}.tar.xz"
     fragment = output / f"manifest-{cid}.toml"
     data = {
@@ -90,11 +90,7 @@ def publish_locked(args, release, component, target, cid, output, state, docs):
     elif component == "tooling":
         directory = args.work_dir / "tools/root"
     else:
-        sysroot = (
-            args.prepared_sysroot
-            or getattr(args, "sysroot", None)
-            or release_build.target_work(args, target) / "sysroot"
-        )
+        sysroot = sysroot or release_build.target_work(args, target) / "sysroot"
         files = library_files(sysroot, target)
         site = Path("docs") / target
         files.append((docs or sysroot / site, site))
@@ -118,7 +114,7 @@ def publish_locked(args, release, component, target, cid, output, state, docs):
         with tempfile.TemporaryDirectory(prefix=".assemble-", dir=output) as tmp:
             stage = Path(tmp)
             copy_files(files, stage)
-            collector = package_licenses.Collector(stage, cid)
+            collector = package_licenses.Collector(stage / "share/licenses" / cid)
             for name, paths in licenses:
                 collector.add(name, "See included documents", paths)
             collector.finish()
@@ -146,7 +142,7 @@ def main():
     if bool(args.target) != target_needed:
         parser.error("select --target for a per-target component only")
     release = release_build.configure(args, host_required=args.component == "toolchain")
-    publish(args, release, args.component, args.target)
+    publish(args, release, args.component, args.target, args.prepared_sysroot)
 
 
 if __name__ == "__main__":

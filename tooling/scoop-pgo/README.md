@@ -84,7 +84,7 @@ scoop pgo optimize --sample-build target/cpu/sample-build.json --perf-data targe
 
 ```sh
 cargo build -p scoop -p scoopc -p scoop-pm -p scoop-pgo --bins
-python3 scripts/build_scoop_pgo.py --sysroot /path/to/development/sysroot
+python3 scripts/build_external_command.py scoop-pgo --sysroot /path/to/development/sysroot
 ```
 
 主驱动分发时向子进程传递 `SCOOP_DRIVER` 和 `SCOOP_SYSROOT`。直接调用独立程序可传 `--scoop`、`--sysroot`；开发目录还可通过 `--llvm-profdata` 指定配套 LLVM 22.1 工具。正式安装从自身 LLVM 工具目录定位，不从任意 PATH 选择另一版本。`--profile`、`--release`、`--profile-use`、`--profile-use-required` 由命令管理，显式传入会报错；`--emit-slib` 和 `--tests` 不属于训练入口。

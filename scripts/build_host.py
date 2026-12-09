@@ -136,20 +136,28 @@ def llvm_source_work(work, llvm_prefix):
     return work if llvm_prefix is not None else (work / "llvm").resolve().parent
 
 
+def standalone_commands(system):
+    names = ["scoop-example", "scoop-bundle", "scoop-hmos"]
+    if system == "Darwin":
+        names.append("scoop-ios")
+    return names
+
+
 def host_inputs(args, work, release, python, examples):
     llvm = args.llvm_prefix or work / "llvm/installed"
     debugger = args.debugger_prefix or work / "lldb/installed"
     source_work = llvm_source_work(work, args.llvm_prefix)
     upstream = args.llvm_source or source_work / "inputs" / f"llvm-project-{build_llvm.VERSION}.src"
-    tools = ["scoop-bundle", "scoop-example", "scoop-hmos"]
-    if host_definition(args.host)["system"] == "Darwin":
-        tools.append("scoop-ios")
     paths = [
         ROOT / "Cargo.toml",
         ROOT / "Cargo.lock",
         ROOT / "compiler",
         ROOT / "scripts/runtime_builder",
-        *(ROOT / "tooling" / name for name in tools),
+        ROOT / "tooling/scoop-pgo",
+        *(
+            ROOT / "tooling" / name
+            for name in standalone_commands(host_definition(args.host)["system"])
+        ),
         ROOT / "tooling/vscode-scoop/debugger",
         ROOT / "tooling/vscode-scoop/package.json",
         ROOT / "scripts/distribution",
@@ -180,7 +188,7 @@ def host_inputs(args, work, release, python, examples):
         "package_debugger_windows",
         "package_licenses",
         "package_windows",
-        "prepare_sysroot",
+        "build_tools",
         "release_build",
         "target_catalog",
     ):
@@ -213,13 +221,6 @@ def host_inputs(args, work, release, python, examples):
     archive = args.download_dir / f"llvm-project-{build_llvm.VERSION}.src.tar.xz"
     if not args.llvm_source and not args.llvm_archive and archive.is_file():
         paths.append(archive)
-    extra_commands = ROOT / "sysroot/commands"
-    built = {"scoop-example", "scoop-bundle", "scoop-api", "scoop-pgo", "scoop-hmos", "scoop-ios"}
-    paths.extend(
-        path
-        for path in sorted(extra_commands.iterdir())
-        if path.name != ".gitkeep" and path.stem not in built
-    )
     python_files = []
     if python:
         prefix = Path(python["prefix"])
@@ -463,10 +464,7 @@ def build_locked(args, release, work, python):
     command_env = environment.copy()
     command_env.pop("CARGO_ENCODED_RUSTFLAGS", None)
     commands = [cargo_output / "release" / (name + suffix) for name in ("scoop-api", "scoop-pgo")]
-    names = ["scoop-example", "scoop-bundle", "scoop-hmos"]
-    if host_system == "Darwin":
-        names.append("scoop-ios")
-    for name in names:
+    for name in standalone_commands(host_system):
         commands.append(
             build_external_command.build(name, Path(environment["CARGO_TARGET_DIR"]), command_env)
         )
@@ -477,25 +475,8 @@ def build_locked(args, release, work, python):
         debugger_files, python_version, python_license, debugger_search = assemble_llvm(
             bin_root, args, host_system, python
         )
-        ignored = [".gitkeep"]
-        for name in (
-            "scoop-example",
-            "scoop-bundle",
-            "scoop-api",
-            "scoop-pgo",
-            "scoop-hmos",
-            "scoop-ios",
-        ):
-            ignored.extend([name, name + ".exe"])
-        shutil.copytree(
-            ROOT / "sysroot/commands",
-            bin_root / "libexec/scoop/commands",
-            ignore=shutil.ignore_patterns(*ignored),
-        )
         for command in commands:
-            dest = bin_root / "libexec/scoop/commands" / command.name
-            shutil.copy2(command, dest)
-            debugger_files[command.resolve()] = dest
+            debugger_files[command.resolve()] = build_external_command.install(command, bin_root)
         if host_system != "Darwin":
             package_llvm.stage_unwind_headers(bin_root, args.llvm_source)
         if host_system == "Windows":

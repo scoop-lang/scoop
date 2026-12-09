@@ -209,9 +209,9 @@ python3 scripts/install_toolchain.py --install-dir "$HOME/.scoop-dev" --jobs 6
 
 ## 独立示例命令
 
-`python3 scripts/build_scoop_api.py` 构建无 LLVM 执行依赖的 `scoop-api` 并安装到开发 sysroot 的 `libexec/scoop/commands/`；使用 workspace lockfile，可指定 `--sysroot` 与 `--target-dir`。完整发行流程也包含该命令。API 数据由目标构建使用 `scoop doc` 随同页面生成，查询不触发生成。用法和格式见 [API 查询](../docs/scoop-doc/API.md)。
+`python3 scripts/build_external_command.py scoop-api` 构建无 LLVM 执行依赖的 `scoop-api` 并安装到开发 sysroot 的 `libexec/scoop/commands/`；使用 workspace lockfile，可指定 `--sysroot` 与 `--target-dir`。完整发行流程也包含该命令。API 数据由目标构建使用 `scoop doc` 随同页面生成，查询不触发生成。用法和格式见 [API 查询](../docs/scoop-doc/API.md)。
 
-`python3 scripts/build_scoop_pgo.py` 构建并安装独立 `scoop-pgo`，同样使用 workspace lockfile，接受 `--sysroot` 与 `--target-dir`。正式入口为 `scoop pgo instrument/optimize`，从当前目标包选择训练或反馈库；训练数据与普通构建缓存分开。开发时可用 `--llvm-profdata` 指向配套 LLVM 22.1，完整发行流程会安装该工具。Linux x86_64 GNU 还可用普通 Release 程序配合 perf 采样，Linux 宿主包内的 `llvm-profgen` 负责转换。使用方式见 [PGO 命令](../tooling/scoop-pgo/README.md)。
+`python3 scripts/build_external_command.py scoop-pgo` 构建并安装独立 `scoop-pgo`，同样使用 workspace lockfile，接受 `--sysroot` 与 `--target-dir`。正式入口为 `scoop pgo instrument/optimize`，从当前目标包选择训练或反馈库；训练数据与普通构建缓存分开。开发时可用 `--llvm-profdata` 指向配套 LLVM 22.1，完整发行流程会安装该工具。Linux x86_64 GNU 还可用普通 Release 程序配合 perf 采样，Linux 宿主包内的 `llvm-profgen` 负责转换。使用方式见 [PGO 命令](../tooling/scoop-pgo/README.md)。
 
 `python3 scripts/build_scoop_example.py` 仅构建 `tooling/scoop-example` 并将命令安装到开发 sysroot，不调用编译器。它使用独立 Cargo lockfile；新增示例与正文位于 `sysroot/share/scoop/examples`，已有库示例保持原文件。可用 `--sysroot` 安装到另一份配套工具链，用 `--target-dir` 指定构建缓存。完整打包入口自动完成这一步，并复制所有主题材料。内容维护和独立测试见[阅读器说明](../tooling/scoop-example/README.md)。
 

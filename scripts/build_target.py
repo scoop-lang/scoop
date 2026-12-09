@@ -137,7 +137,7 @@ def prepare(args, target, part, work, sysroot):
                     "build_windows_unwind.py", "unwind", lib / "unwind", [*options, *compiler]
                 )
                 if sdk:
-                    package_windows.stage_target_sdk(sysroot, target, args, prefix=sdk)
+                    package_windows.stage_target_sdk(sysroot, target, sdk)
                     if not saved_sdk.is_file() or saved_sdk.read_text(encoding="utf-8") != str(sdk):
                         staged = saved_sdk.with_suffix(".new")
                         staged.write_text(str(sdk), encoding="utf-8")

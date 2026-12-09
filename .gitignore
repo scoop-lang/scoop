@@ -20,4 +20,6 @@ __pycache__/
 /docs/**/validation/*
 !/docs/**/validation/*.md
 !/docs/**/validation/.gitignore
+# Generated commands can remain here after updating a development checkout.
+/sysroot/commands/scoop-*
 /sysroot/libexec/scoop/commands/

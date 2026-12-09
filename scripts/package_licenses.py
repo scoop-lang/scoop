@@ -25,10 +25,8 @@ def license_files(directory):
 class Collector:
     """Write one component's license table and documents under share/licenses."""
 
-    def __init__(self, root, component=None, *, destination=None):
-        self.destination = destination if destination is not None else root / "share/licenses"
-        if component is not None:
-            self.destination /= component
+    def __init__(self, destination):
+        self.destination = destination
         self.destination.mkdir(parents=True, exist_ok=True)
         self.rows = [
             "# Included component licenses",
@@ -54,7 +52,7 @@ class Collector:
 
 def collect_bin(root, repository, host):
     """Licenses of Scoop itself and the Rust dependencies of the host commands."""
-    collector = Collector(root)
+    collector = Collector(root / "share/licenses")
     own = license_files(repository)
     collector.add(
         "Scoop", "See project license" if own else "Not yet selected by the maintainer", own
@@ -134,7 +132,7 @@ def collect_bin(root, repository, host):
 
 def collect_llvm(root, source, host, native, python_license=None):
     """Licenses of the LLVM/LLDB toolchain package, including its Python runtime."""
-    collector = Collector(root, "llvm")
+    collector = Collector(root / "share/licenses/llvm")
     collector.add("LLVM", "Apache-2.0 WITH LLVM-exception", [source / "llvm/LICENSE.TXT"])
     if host_definition(host)["system"] == "Windows":
         for component in ("libcxx", "libcxxabi", "libunwind", "compiler-rt"):
@@ -160,15 +158,15 @@ def collect_llvm(root, source, host, native, python_license=None):
 
 
 def collect_hmos_native(root, sysroot):
-    collector = Collector(root, "native-" + HMOS_TARGET)
+    collector = Collector(root / "share/licenses" / ("native-" + HMOS_TARGET))
     native = sysroot / "lib" / HMOS_TARGET / "native"
     collector.add("OHOS-SDK", "See included documents", [native / "NOTICE.txt"])
     collector.add("LLVM", "See included documents", [native / "llvm/NOTICE"])
     collector.finish()
 
 
-def collect_mingw(root, prefix, component, architecture, *, destination=None):
-    collector = Collector(root, component if destination is None else None, destination=destination)
+def collect_mingw(destination, prefix, architecture):
+    collector = Collector(destination)
     collector.add(
         "LLVM-MinGW",
         "See included documents",
