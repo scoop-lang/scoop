@@ -5,7 +5,7 @@ name = "scoop.platform"
 version = "0.1.0"
 kind = "library"
 [dependencies]
-"scoop:scoop.helper" = {version = "0.1.0", path = "../scoop.helper"}
+"scoop:scoop.std" = {version = "0.1.0", path = "../scoop.std"}
 [native]
 c_flags = ["-Wall", "-Wextra", "-Werror"]
 [[native.sources]]

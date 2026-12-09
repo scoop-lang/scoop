@@ -19,12 +19,12 @@ files = [
  {symlink = {from = "${sysroot}/src/scoop.core", to = "${work}/sysroot/src/scoop.core"}},
  {copy = {from = "${fixture}/cone", to = "${work}/cone"}},
  {copy = {from = "${fixture}/platform", to = "${work}/sysroot/src/scoop.platform"}},
- {copy = {from = "${fixture}/helper", to = "${work}/sysroot/src/scoop.helper"}},
+ {copy = {from = "${fixture}/helper", to = "${work}/sysroot/src/scoop.std"}},
 ]
 
 [[steps]]
 name = "helper"
-argv = ["${scoop}", "build", {each = "${link_args}"}, "${work}/sysroot/src/scoop.helper", {each = "${options}"}, "--profile", "${profile}", "-o", "${work}/sysroot/lib/${target}/scoop.helper.slib"]
+argv = ["${scoop}", "build", {each = "${link_args}"}, "${work}/sysroot/src/scoop.std", {each = "${options}"}, "--profile", "${profile}", "-o", "${work}/sysroot/lib/${target}/scoop.std.slib"]
 exit = 0
 stdout = ""
 stderr = ""

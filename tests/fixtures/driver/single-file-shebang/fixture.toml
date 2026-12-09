@@ -10,12 +10,12 @@ tags = ["driver", "single-file", "shebang"]
 name = "prepare"
 files = [
     {copy = {from = "${root}", to = "${work}/script.scoop"}},
-    {replace = {path = "${work}/script.scoop", old = "/path/to/scoop", new = "${scoop}"}},
     {chmod = {path = "${work}/script.scoop", mode = "0755"}},
 ]
 
 [[steps]]
 name = "execute-script"
+env = {SCOOP_FIXTURE_DRIVER = "${scoop}"}
 argv = ["${work}/script.scoop", {each = "${link_args}"}, "--release", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "--target-dir", "${work}/target", "--message-format", "json", "--", "hello world", "--help"]
 exit = 0
 stdout = "hello world\n--help\n"
@@ -25,6 +25,7 @@ diagnostics = []
 
 [[steps]]
 name = "implicit-arguments"
+env = {SCOOP_FIXTURE_DRIVER = "${scoop}"}
 argv = ["${work}/script.scoop", {each = "${link_args}"}, "--release", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "--target-dir", "${work}/target", "--message-format", "json", "hello world", "--release"]
 exit = 0
 stdout = "hello world\n--release\n"

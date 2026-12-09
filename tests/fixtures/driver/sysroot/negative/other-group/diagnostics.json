@@ -1,7 +1,7 @@
 [
   {
     "code": "E2112",
-    "message": "registry index for different:scoop.platform at https://registry.scoop-lang.org/ is not cached",
+    "message": "registry index for different:scoop.platform at https://packages.example.invalid/ is not cached",
     "notes": [
       {
         "code": "H2101",

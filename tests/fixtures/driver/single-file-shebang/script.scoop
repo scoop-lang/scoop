@@ -1,4 +1,4 @@
-#!/path/to/scoop run
+#!/usr/bin/env -S "${SCOOP_FIXTURE_DRIVER}" run
 //! Ordinary comment, not documentation.
 fun main(args: Array<String>) {
     println(args[1])
