@@ -129,6 +129,7 @@ impl<'a> ProgramInputs<'a> {
                 }
             }
         }
+        let mut native = NativeInputs::read(libraries, library_paths, profile, &outputs)?;
         let mut roots = library_paths.to_vec();
         for output in &outputs {
             if let Some(parent) = output.library.parent() {
@@ -144,7 +145,6 @@ impl<'a> ProgramInputs<'a> {
         roots.sort();
         roots.dedup();
         let library_paths = roots.as_slice();
-        let mut native = NativeInputs::read(libraries, library_paths, profile, &outputs)?;
         native.observed_paths.extend(descriptors);
         native.include_embedded(closure, profile)?;
         if let Some(archive) = runtime.profile_runtime() {

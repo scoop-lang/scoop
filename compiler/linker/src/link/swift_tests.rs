@@ -197,3 +197,54 @@ fn archive_alternatives_are_lazy_but_extracted_strong_definitions_conflict() {
     assert!(failure.to_string().contains("conflicts"), "{failure}");
     assert!(failure.to_string().contains("_shared"), "{failure}");
 }
+
+#[test]
+fn binding_one_library_does_not_supply_a_search_root_for_other_declarations() {
+    let fixture = test_support::native_fixture();
+    let directory = fixture.directory.path();
+    let archive = directory.join("libGeometry.a");
+    let result = Command::new("/usr/bin/ar")
+        .arg("rcs")
+        .arg(&archive)
+        .arg(directory.join("m23_final.o"))
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let geometry = NativeLibraryOutput {
+        name: "Geometry".into(),
+        linkage: SwiftLinkage::Static,
+        format: SwiftLibraryFormat::Library,
+        library: archive.clone(),
+        binary: archive,
+        dependencies: Vec::new(),
+        resources: Vec::new(),
+    };
+    let link = |roots: &[std::path::PathBuf]| {
+        link_program(
+            &fixture.closure,
+            &fixture.runtime,
+            &fixture.profile,
+            ProgramLinkOptions {
+                native_outputs: std::slice::from_ref(&geometry),
+                ..Default::default()
+            },
+            roots,
+            &directory.join("program-with-geometry"),
+            &directory.join("cache"),
+        )
+    };
+    let error = link(&[])
+        .err()
+        .expect("m23_final needs an explicit search root");
+    assert!(error.to_string().contains("m23_final"), "{error}");
+    let linked = link(&fixture.library_paths).unwrap();
+    assert!(
+        linked
+            .input_paths
+            .contains(&directory.join("m23_final.o").canonicalize().unwrap())
+    );
+}
