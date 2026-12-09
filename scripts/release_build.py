@@ -28,9 +28,14 @@ def parser(description, *, version=True):
     return result
 
 
+def workspace_version():
+    with (ROOT / "Cargo.toml").open("rb") as cargo:
+        return tomllib.load(cargo)["workspace"]["package"]["version"]
+
+
 def configure(args, *, host_required=False):
     release = tomllib.loads(RELEASE_CONFIG.read_text(encoding="utf-8"))
-    args.version = args.version or release["version"]
+    args.version = args.version or workspace_version()
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]*", args.version):
         raise ValueError("--version must be usable as an archive name")
     if args.revision is None:
