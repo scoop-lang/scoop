@@ -217,7 +217,7 @@ def main():
         server.shutdown()
         server.server_close()
         thread.join()
-    print("static registry consumption passed")
+    sys.stdout.buffer.write(b"static registry consumption passed\n")
 
 
 if __name__ == "__main__":
