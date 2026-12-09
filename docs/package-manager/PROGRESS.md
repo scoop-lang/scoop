@@ -11,7 +11,7 @@ M63 于 2026-10-28 完成 workspace、版本求解、来源获取、driver/LSP �
 | macOS arm64 | manifest、PM、prepare 协议及链接器定向测试通过。本地链接、静态 HTTP 发布与消费、Swift 静态库依赖三个 CLI fixture 通过。更换随包静态库后，应用再次链接并输出新值。 |
 | Linux x86_64 GNU、Windows x64 MSVC | 两个平台各通过 30 项 PM 定向测试、本地随包静态库链接和静态 HTTP 发布消费两个 CLI fixture。验收包含真实应用链接、运行、撤回前的 lock 复用及 frozen 构建。 |
 | R2 发布工具，本地 S3 兼容环境 | 真实 PM 发布纯源码和双目标版本。验证索引最后写入、部分上传重试、同键不同内容拒绝覆盖、并发撤回保留、恢复和浏览页。另在本地 S3 HTTP 服务上通过发布脚本导入 macOS 与 iOS 模拟器的真实静态库。撤回后，新缓存仍能按旧 lock 取得 macOS 归档，`--frozen` 应用从该库读到 42。 |
-| 生产公开地址 | 2026-12-09 读取 `https://registry.scoop-lang.org/config.json` 返回 HTTP 404。生产启用待该地址提供格式 2 配置和首批实际发布的包。 |
+| 生产公开地址 | 2026-12-09 验证 R2 初始化完成。公开配置和包列表均返回 HTTP 200，字节与上传文件一致。PM 使用空缓存读到格式 2 配置，查询未发布包返回 404。当前包列表为空，两份对象的响应均未显式设置 `Cache-Control`。[配置](https://registry.scoop-lang.org/config.json) · [包列表](https://registry.scoop-lang.org/index.html) |
 
 正式存储为 R2 bucket。发布命令使用维护环境的桶名、S3 endpoint 和已有写入身份，消费者只使用公开 base。[R2 发布指南](../../tooling/registry/README.md)
 
