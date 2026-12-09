@@ -9,6 +9,7 @@ use scoop_protocol::package::{PACKAGE_PROTOCOL_VERSION, PackageMemberV1, Package
 mod deps;
 mod edit;
 mod metadata;
+mod registry;
 mod resolve;
 
 #[derive(Parser)]
@@ -54,6 +55,8 @@ enum Command {
     Update(resolve::UpdateArgs),
     /// Prepare local inputs using one JSON request on stdin and response on stdout.
     Prepare,
+    /// Maintain a local static HTTP registry directory.
+    Registry(registry::RegistryArgs),
     /// Bind installed library sources to dependencies already resolved by the application.
     #[command(hide = true)]
     BindLibrary {
@@ -126,6 +129,7 @@ fn execute(cli: Cli) -> PmResult<()> {
         Command::Fetch(args) => resolve::execute(args, true, None, None),
         Command::Update(args) => resolve::update(args),
         Command::Prepare => prepare(),
+        Command::Registry(args) => registry::execute(args),
         Command::BindLibrary {
             directory,
             coordinate,

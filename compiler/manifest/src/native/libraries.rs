@@ -34,6 +34,22 @@ impl NativeConfig {
         })
     }
 
+    /// Regular files to deliver in each target archive.
+    pub fn archive_members(
+        &self,
+    ) -> BTreeMap<String, std::collections::BTreeSet<std::path::PathBuf>> {
+        let mut targets = BTreeMap::new();
+        for library in &self.libraries {
+            for (triple, path) in &library.files {
+                targets
+                    .entry(triple.clone())
+                    .or_insert_with(std::collections::BTreeSet::new)
+                    .insert(path.as_path().to_owned());
+            }
+        }
+        targets
+    }
+
     pub fn library_requirements(
         &self,
         target: TargetProfileId,

@@ -463,7 +463,7 @@ registry 客户端匹配 `NO_PROXY` 或 `no_proxy` 时，按逗号分隔条目�
 
 ## 9. 源码打包与静态发布
 
-本节留至下一阶段，包含 package/list/check、发布清单转换、静态目录维护和发布流程；第 8 节客户端读取及下载消费在本轮完成。
+本节定义 package/list/check、发布清单转换和静态目录维护。维护命令使用 `registry init/add/check/yank/unyank --root <目录>`。比较已接纳的目录时使用 `registry check --root <候选目录> --against <基线目录>`。
 
 `scoop pm package`为所选Cone在workspace（独立Cone即自身）的`target/package/<group>/<name>/`下产生`<version>.tar.zst`和`<version>.json`版本metadata，`--target-dir`可替换target根；多个成员不会因拼接包名而覆盖。归档根直接包含独立`Cone.toml`和该Cone的源码/资源。默认纳入Cone目录内的普通文件，排除`.git`、`.scoop`、`target`、`Cone.lock`及本次package输出；`[publish] include`可显式列出完整相对文件/目录清单，exclude再排除子集，首版均不解释glob。排序稳定，归档中的owner/时间不承载本机状态。
 

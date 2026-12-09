@@ -31,7 +31,7 @@ HTTP 站点继续只提供 GET。发布管理使用 Git 托管平台现有的账
 
 对应实现主要位于 `compiler/pm/src/sources/registry/`。`RegistryIndex`／`RegistryVersion` 已有完整数据结构，`published_manifest` 已能检查独立发布清单并导出生产依赖。`compiler/manifest/src/package.rs` 已定义 `PublishConfig`，解析器已经接受 include、exclude 和文件映射。
 
-后续需实现 package 和 registry 管理命令、版本级目标筛选，以及随包原生文件从下载到最终链接的交接。当前将 `.a` 作为普通文件放入 tar.zst 可以完成传输，消费方仍需显式向链接器提供库目录。目标版本求解、锁定和获取的职责见 [PM 设计](DESIGN.md#21-按目标求解和获取静态库)。
+格式 2 的索引、版本级目标筛选、锁定、静态目录管理以及本地 Cone 的静态库绑定已实现。后续工作包括作者侧 package 命令和 registry 静态库的按需获取。目标版本求解、锁定和获取的职责见 [PM 设计](DESIGN.md#21-按目标求解和获取静态库)。
 
 另外有两个现有约束必须反映在设计中：
 
@@ -173,7 +173,7 @@ scoop pm registry add --root ../scoop-registry/public \
 scoop pm registry yank --root ../scoop-registry/public org.example:json:1.4.3
 ```
 
-本地目录约定为：
+管理命令通过 `--root` 选择静态目录。部署时只复制公开文件，省略本地写入协调使用的 `.scoop/`。
 
 ```text
 public/

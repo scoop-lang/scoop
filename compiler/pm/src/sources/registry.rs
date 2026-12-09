@@ -19,7 +19,7 @@ use crate::{
 
 pub const FORMAT: u32 = 2;
 
-mod archive;
+pub(crate) mod archive;
 mod fetch;
 mod http;
 mod index;

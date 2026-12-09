@@ -6,12 +6,13 @@ use std::{
 
 use super::*;
 
-pub(super) fn extract(input: &Path, output: &Path) -> PmResult<()> {
+pub(crate) fn extract(input: &Path, output: &Path) -> PmResult<BTreeSet<PathBuf>> {
     let file = fs::File::open(input).map_err(|error| PmError::io(input, error))?;
     let decoder =
         zstd::stream::read::Decoder::new(file).map_err(|error| PmError::io(input, error))?;
     let mut archive = tar::Archive::new(decoder);
     let mut entries = BTreeSet::new();
+    let mut files = BTreeSet::new();
     for entry in archive
         .entries()
         .map_err(|error| PmError::io(input, error))?
@@ -65,13 +66,14 @@ pub(super) fn extract(input: &Path, output: &Path) -> PmResult<()> {
                 .create_new(true)
                 .open(&destination)
                 .map_err(|error| PmError::io(&destination, error))?;
+            files.insert(path);
             io::copy(&mut entry, &mut file).map_err(|error| PmError::io(&destination, error))?;
         }
     }
     // Read the compressed stream through its checksum/trailer after the tar end marker.
     io::copy(&mut archive.into_inner(), &mut io::sink())
         .map_err(|error| PmError::io(input, error))?;
-    Ok(())
+    Ok(files)
 }
 
 pub(super) fn download(http: &ureq::Agent, url: &str, path: &Path, expected: &str) -> PmResult<()> {
