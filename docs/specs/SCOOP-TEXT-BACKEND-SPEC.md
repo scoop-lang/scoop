@@ -4,7 +4,7 @@
 
 ## 1. 数据和实现
 
-算法使用普通 Scoop 源码，Unicode 数据固定为 18.0.0，包括 macOS。`unicodeDataVersion(): String` 返回 `18.0.0`。数据从同版本 UnicodeData、DerivedCoreProperties、DerivedNormalizationProps、SpecialCasing、CaseFolding、DerivedBidiClass 和 DerivedJoiningType 生成，来源及原许可保存在 `sysroot/vendor/text_backend/unicode`。
+算法使用普通 Scoop 源码，Unicode 数据固定为 18.0.0，包括 macOS。`unicodeDataVersion(): String` 返回 `18.0.0`。数据从同版本 UnicodeData、DerivedCoreProperties、DerivedNormalizationProps、SpecialCasing、CaseFolding、DerivedBidiClass 和 DerivedJoiningType 生成，来源及原许可保存在 `sysroot/libraries/base/vendor/text_backend/unicode`。
 
 大表通过语言规范 §11.19 的 `includeBytes` 静态嵌入，不在第一次调用时解包或构造完整可变表。维护生成器只读取明确固定的本地输入；普通应用消费预编译 `.slib`，不执行生成器或获取外部数据。生成时检查必要的格式、标量映射和分解循环，后续查询复用这份已经建立的数据，不重复验证整表。
 

@@ -29,9 +29,11 @@ fn candidate(name: &str, version: &str, dependencies: Vec<Requirement>) -> Candi
             registry: registry(),
             archive: format!("{name}/{version}.tar.zst"),
             sha256: "aa".repeat(32),
+            native: None,
         },
         dependencies,
         yanked: false,
+        target_mismatch: None,
     }
 }
 
@@ -131,6 +133,7 @@ fn source_conflicts_are_constraints_and_can_backtrack_an_upstream_version() {
         registry: other.clone(),
         archive: "b.tar.zst".into(),
         sha256: "bb".repeat(32),
+        native: None,
     };
     let mut other_edge = edge("b", "1.0.0");
     other_edge.source = SourceRequest::Registry(other);
@@ -302,6 +305,7 @@ fn implicit_core_uses_the_explicit_transitive_choice_without_loading_the_sysroot
         },
         dependencies: vec![],
         yanked: false,
+        target_mismatch: None,
     };
     let implicit = Requirement {
         key: core.key(),

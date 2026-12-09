@@ -1,6 +1,6 @@
 # Regex 实施记录
 
-状态：已完成（2026-10-22）。分支：`codex/pcre2-regex`。依据：[设计](INVESTIGATION.md)、[公开规范](../specs/SCOOP-REGEX-SPEC.md)。用法见 [scoop.regex](../../sysroot/src/scoop.regex/README.md)。
+状态：已完成（2026-10-22）。分支：`codex/pcre2-regex`。依据：[设计](INVESTIGATION.md)、[公开规范](../specs/SCOOP-REGEX-SPEC.md)。用法见 [scoop.regex](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.regex/README.md)。
 
 ## 阶段
 

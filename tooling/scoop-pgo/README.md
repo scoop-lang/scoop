@@ -1,13 +1,13 @@
 # Scoop PGO
 
-`scoop-pgo` 是配套主驱动的外部命令，安装到 `<sysroot>/commands`，通过 `scoop pgo` 调用；Windows 对应 `sco pgo`。它保存构建设置、运行训练程序并管理计数合并，编译和链接仍使用正常 `scoop build`。详细合同见 [profiling 设计](../../docs/profiling/DESIGN.md)。
+`scoop-pgo` 是配套主驱动的外部命令，安装到 `<sysroot>/libexec/scoop/commands`，通过 `scoop pgo` 调用；Windows 对应 `sco pgo`。它保存构建设置、运行训练程序并管理计数合并，编译和链接仍使用正常 `scoop build`。详细合同见 [profiling 设计](../../docs/profiling/DESIGN.md)。
 
 ## 使用
 
-先安装当前目标的可选 `profiling` 组件。该组件包含 Profiling/full 训练库与 Release/full 无探针库；普通系统库无需替换。使用支持本功能的安装器和发行包：
+支持 profiling 的目标包包含 Profiling/full 训练库与 Release/full 无探针库。装好目标后即可运行训练和优化。
 
 ```sh
-scoop-install component add profiling --target aarch64-apple-darwin
+scoop-install target add aarch64-apple-darwin
 scoop pgo instrument . -- data/train-small.json
 scoop pgo instrument . -- data/train-large.json
 scoop pgo optimize -o dist/app
@@ -15,10 +15,10 @@ scoop pgo optimize -o dist/app
 
 数据缺省保存在调用 cwd 下的 `target/pgo`。可用 `--data-dir` 选择另一集合；`--target-dir` 仅控制普通构建输出和缓存，不移动训练数据。PGO 要求一个 executable 根，workspace 用 `-p group:name` 收窄选择。instrument 对源码 Cone 默认 `--export-ir full`，也可显式选择 off/default/full；系统组件的模板固定为 full。
 
-要让预编译库使用应用反馈，训练时用 `--rebuild-cone` 指定解析图中的库，可重复指定。版本取自应用；系统库源码放在 `<sysroot>/src/<name>`，自建库可用 `--cone-path` 指向库目录或其工作区。两阶段重编的 full 库分别写入应用构建目录的 `pgo-libraries/profiling` 和 `pgo-libraries/release`。`optimization.json` 中的 `profile_use.source_cones` 列出各源码库实际采用的反馈。
+要让预编译库使用应用反馈，训练时用 `--rebuild-cone` 指定解析图中的库，可重复指定。版本取自应用；使用开发 sysroot 时可在 `<sysroot>/src/<name>` 提供源码，发行安装可用 `--cone-path` 指向相应库目录或其工作区。两阶段重编的 full 库分别写入应用构建目录的 `pgo-libraries/profiling` 和 `pgo-libraries/release`。`optimization.json` 中的 `profile_use.source_cones` 列出各源码库实际采用的反馈。
 
 ```sh
-scoop pgo instrument . --data-dir target/json-pgo --rebuild-cone scoop:scoop.json -- corpus/train.json
+scoop pgo instrument . --data-dir target/json-pgo --rebuild-cone scoop:scoop.json --cone-path ../scoop-base-cones -- corpus/train.json
 scoop pgo optimize --data-dir target/json-pgo -o dist/decoder
 ```
 
@@ -84,7 +84,7 @@ scoop pgo optimize --sample-build target/cpu/sample-build.json --perf-data targe
 
 ```sh
 cargo build -p scoop -p scoopc -p scoop-pm -p scoop-pgo --bins
-python3 scripts/build_scoop_pgo.py --sysroot /path/to/development/sysroot
+python3 scripts/build_external_command.py scoop-pgo --sysroot /path/to/development/sysroot
 ```
 
 主驱动分发时向子进程传递 `SCOOP_DRIVER` 和 `SCOOP_SYSROOT`。直接调用独立程序可传 `--scoop`、`--sysroot`；开发目录还可通过 `--llvm-profdata` 指定配套 LLVM 22.1 工具。正式安装从自身 LLVM 工具目录定位，不从任意 PATH 选择另一版本。`--profile`、`--release`、`--profile-use`、`--profile-use-required` 由命令管理，显式传入会报错；`--emit-slib` 和 `--tests` 不属于训练入口。

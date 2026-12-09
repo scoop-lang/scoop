@@ -77,6 +77,11 @@ pub(super) fn of(request: &Request<'_>) -> BuildResult<Digest256> {
         (
             options.swift_toolchain.as_deref().map(path).transpose()?,
             request
+                .bundled
+                .iter()
+                .map(|(name, file)| Ok((name, path(file)?)))
+                .collect::<BuildResult<Vec<_>>>()?,
+            request
                 .graph
                 .swift_products()
                 .iter()

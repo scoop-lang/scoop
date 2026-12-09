@@ -44,7 +44,7 @@ Skia 固定为 `f326a1e25fc736704063922b9ce76b527b1c5efe`，配套 HarfBuzz／IC
 
 Scoop fmt／check、变更的 C++／Objective-C 严格编译检查通过；编译器前置修复通过完整工作区 Clippy、2,097 项 HIR 测试和 56 项工具链单测。固定依赖实际从归档准备；发行维护的定向测试通过。合并远端 main 的发行修复后，3 个相关脚本测试模块共执行 7 项，5 项通过、2 项按平台跳过。
 
-原生显示测试串行执行。macOS 可以拒绝后台 activate 请求；window 和 Surface 输入测试把准备期与功能验证分开，30 秒内等待真实窗口焦点，再用独立的 5 秒期限验证输入和收尾。桌面入口使用普通 `.app` 包装已构建的原 scoop.test 二进制，从访达启动后记录其原有结构化结果，没有强制激活或伪造焦点。命令、启动条件见 [Surface README](../../sysroot/src/scoop.surface/README.md)。
+原生显示测试串行执行。macOS 可以拒绝后台 activate 请求；window 和 Surface 输入测试把准备期与功能验证分开，30 秒内等待真实窗口焦点，再用独立的 5 秒期限验证输入和收尾。桌面入口使用普通 `.app` 包装已构建的原 scoop.test 二进制，从访达启动后记录其原有结构化结果，没有强制激活或伪造焦点。命令、启动条件见 [Surface README](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/README.md)。
 
 ## 桌面交互
 

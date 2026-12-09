@@ -86,5 +86,5 @@ WASI SDK 或外部 Tree-sitter 服务。语义功能需要 `scoop-lsp` 和已准
 默认发现 `~/.scoop/bin/scoop-lsp`，配置和测试准备见扩展 README。
 
 发行中的共享扩展由 `python3 scripts/build_tools.py` 按 npm lockfile 构建。运行
-`python3 scripts/package_component.py tools` 将 VSIX 与编程 skill 装入同一份跨宿主归档。
+`python3 scripts/package_component.py tooling` 将 VSIX 与编程 skill 装入同一份跨宿主归档。
 安装后的 VSIX 位于工具链根目录的 `tooling/`，宿主提供配套的 LSP 和调试器。

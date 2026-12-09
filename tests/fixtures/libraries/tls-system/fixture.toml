@@ -2,13 +2,13 @@ schema = 1
 name = "tls-system"
 inputs = ["consumer"]
 support = [
-    "../../../../sysroot/src/scoop.crypto/test-certificates",
-    "../../../../sysroot/src/scoop.tls/test-native",
-    "../../../../sysroot/src/scoop.tls/native/tls.h",
-    "../../../../sysroot/src/scoop.tls/native/system.h",
-    "../../../../sysroot/src/scoop.tls/native/verification_darwin.h",
-    "../../../../sysroot/src/scoop.crypto/native/common.h",
-    "../../../../sysroot/src/scoop.tls/test-platform/desktop/identity_peer_script.scoop",
+    "../../../../sysroot/libraries/base/src/scoop.crypto/test-certificates",
+    "../../../../sysroot/libraries/base/src/scoop.tls/test-native",
+    "../../../../sysroot/libraries/base/src/scoop.tls/native/tls.h",
+    "../../../../sysroot/libraries/base/src/scoop.tls/native/system.h",
+    "../../../../sysroot/libraries/base/src/scoop.tls/native/verification_darwin.h",
+    "../../../../sysroot/libraries/base/src/scoop.crypto/native/include/scoop_crypto_common.h",
+    "../../../../sysroot/libraries/base/src/scoop.tls/test-platform/desktop/identity_peer_script.scoop",
 ]
 tools = ["scoop", "scoopc"]
 when = { os = ["darwin", "linux"] }
@@ -18,13 +18,13 @@ variants = [{"name" = "release", "vars" = {"mode" = ["--release"]}}]
 name = "source"
 files = [
     {copy = {from = "${fixture}/consumer", to = "${work}/consumer"}},
-    {copy = {from = "${repo}/sysroot/src/scoop.crypto/test-certificates", to = "${work}/support/src/scoop.crypto/test-certificates"}},
-    {copy = {from = "${repo}/sysroot/src/scoop.tls/test-native", to = "${work}/support/src/scoop.tls/test-native"}},
-    {copy = {from = "${repo}/sysroot/src/scoop.tls/native/tls.h", to = "${work}/support/src/scoop.tls/native/tls.h"}},
-    {copy = {from = "${repo}/sysroot/src/scoop.tls/native/system.h", to = "${work}/support/src/scoop.tls/native/system.h"}},
-    {copy = {from = "${repo}/sysroot/src/scoop.tls/native/verification_darwin.h", to = "${work}/support/src/scoop.tls/native/verification_darwin.h"}},
-    {copy = {from = "${repo}/sysroot/src/scoop.crypto/native/common.h", to = "${work}/support/src/scoop.crypto/native/common.h"}},
-    {copy = {from = "${repo}/sysroot/src/scoop.tls/test-platform/desktop/identity_peer_script.scoop", to = "${work}/consumer/src/peer_script.scoop"}},
+    {copy = {from = "${repo}/sysroot/libraries/base/src/scoop.crypto/test-certificates", to = "${work}/support/src/scoop.crypto/test-certificates"}},
+    {copy = {from = "${repo}/sysroot/libraries/base/src/scoop.tls/test-native", to = "${work}/support/src/scoop.tls/test-native"}},
+    {copy = {from = "${repo}/sysroot/libraries/base/src/scoop.tls/native/tls.h", to = "${work}/support/src/scoop.tls/native/tls.h"}},
+    {copy = {from = "${repo}/sysroot/libraries/base/src/scoop.tls/native/system.h", to = "${work}/support/src/scoop.tls/native/system.h"}},
+    {copy = {from = "${repo}/sysroot/libraries/base/src/scoop.tls/native/verification_darwin.h", to = "${work}/support/src/scoop.tls/native/verification_darwin.h"}},
+    {copy = {from = "${repo}/sysroot/libraries/base/src/scoop.crypto/native/include/scoop_crypto_common.h", to = "${work}/support/src/scoop.crypto/native/include/scoop_crypto_common.h"}},
+    {copy = {from = "${repo}/sysroot/libraries/base/src/scoop.tls/test-platform/desktop/identity_peer_script.scoop", to = "${work}/consumer/src/peer_script.scoop"}},
     {"replace" = {"path" = "${work}/consumer/src/peer_script.scoop", "old" = "package scoop.tls\n", "new" = "package scoop.tests.scoop.tls\n"}},
 ]
 

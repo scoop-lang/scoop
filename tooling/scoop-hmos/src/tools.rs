@@ -14,8 +14,8 @@ pub fn executable(name: &str) -> String {
 
 pub fn root() -> Result<PathBuf> {
     Ok(env::current_exe()?
-        .parent()
-        .and_then(Path::parent)
+        .ancestors()
+        .nth(4)
         .context("cannot locate the scoop-hmos installation")?
         .to_owned())
 }

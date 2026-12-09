@@ -1,6 +1,6 @@
 schema = 1
 name = "containers-builder"
-inputs = ["Cone.toml", "src", "../../../../../sysroot/src/scoop.json"]
+inputs = ["Cone.toml", "src", "../../../../../sysroot/libraries/base/src/scoop.json"]
 tools = ["scoop", "scoopc"]
 tags = ["intrinsics", "values", "containers", "language"]
 variants = [{"name" = "release", "vars" = {"profile" = "release"}}]

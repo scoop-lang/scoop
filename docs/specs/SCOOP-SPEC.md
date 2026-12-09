@@ -3049,6 +3049,8 @@ kind = "library" # 或 "executable"、"native-app"
 - 单文件依赖头部仅到首个语言 token（包括被忽略的 package）之前；允许首行 shebang、空白和普通注释穿插。只有真实行注释 `//! dep: group:name:version` 指定精确坐标；不读取块注释、文档正文或字符串中的相似文本。dep 缺少冒号/坐标、非法 coordinate/SemVer、重复显式坐标均定位到原始注释行报错；其他 `//!` 与 token 后的所有注释按普通注释处理。默认依赖始终为 `scoop:scoop.core:0.1.0` 和 `scoop:scoop.std:0.1.0`，显式相同坐标只合并边，重复源码声明仍报错；不同版本沿现有版本冲突规则处理。普通 manifest build/test/doc 不解释这些注释。依赖不隐式导入名称，core prelude 保持；
 - manifest Cone的source identity是`(ConeIdentity, normalized Cone-relative source path)`，保留从Cone根开始的完整路径，不以显式源码根为基准截短；single-file 的原始输入使用相同pair形态，第一项固定为由reserved `scoop:single-file:0.0.0`计算的`ConeIdentity`，第二项固定为`main.scoop`。生成方法体在同一 Cone 下保留自己的逻辑来源，不成为额外的输入文件或顶层声明。host绝对路径、CLI relative/absolute/symlink spelling、inode、mtime、目录枚举顺序与临时输出路径不进入语义identity；只有语言允许跨文件同名的file-private/hidden实体才把该source identity加入其declaration key。single-file构建记录另外区分实际source及其修改时间／大小、实际依赖结果、compiler/schema/target/toolchain；需要编译时源码内容参与正常语义计算，不因共用reserved identity而冒用另一输入的缓存；
 
+schema 1 的 `[cone].supported-targets` 可将此版本限定到一组消费目标。数组须非空且每项唯一，使用[目标目录](../../compiler/target-data/targets.toml)中的 canonical triple。省略时该版本可用于任一目标。PM 按请求目标选择根和依赖版本，`when` 再筛选该目标上的源码、原生输入和依赖。
+
 Cone 可通过 `[tool.<名称>]` 表为外部工具保存配置。成员发现保留各工具的 TOML 内容和声明位置，普通编译只消费语言和构建字段。各工具负责解释自己的字段，例如 `scoop bundle` 使用 `[tool.bundle]` 选择打包配置或外置文件。详见[包管理规范 §2.3](SCOOP-PACKAGE-SPEC.md#23-外部工具配置)。
 
 executable Cone 可使用 `[windows]` 节：`subsystem = "console" | "gui"`（缺省 `"console"`）选择 Windows PE 的 console／GUI subsystem；可选 `rc = "resources/app.rc"` 指定相对于 Cone 根的 RC 文件。两项属于同一节，未知字段、非法取值及非 executable Cone 使用该节均为 manifest 错误。配置只作用于 Windows target；其他 target 不读取 RC 文件。两种 subsystem 保留相同的 Scoop `main`、Unicode argv、CRT 初始化／终止及退出码规则，不隐式启动窗口库或消息循环。测试 executable 始终使用 console，不继承生产 executable 的 GUI 配置。资源编译与 artifact-only 链接合同见实现规范及 [Windows 设计 3.4](../windows-targets/DESIGN.md#34-windows-executable-配置与资源)。
@@ -3125,7 +3127,9 @@ when = { os = "darwin" }
 
 `[[native.libraries]]` 以必需的 `name`、可选的 `kind` 和 12.2.2 的 `when` 声明逻辑 native 库；name 不是文件路径或 linker 参数。kind 可为 `default`（省略时采用）、`dynamic`、`static`、`framework`，分别对应实现规范 2.8 的 TargetDefault、Dynamic、StaticArchive、Framework；本清单不提供 grouping 或任意链接参数。按 target 筛选后的要求写入 `.slib` 并沿依赖闭包传递，与非空 `@Extern(lib = ...)` 使用同一库合并、符号绑定和冲突规则。native 源码可以是库的唯一使用者，不要求另写无用途的 Scoop extern 声明。
 
-库解析先检查全部显式 library roots；没有候选时检查所选 Scoop sysroot 的 `lib/<canonical-target-triple>` 和该目录下的 `openssl/lib`；这一层仍无候选才允许使用所选 target 的平台 provider 默认目录。Linux 使用所选 native toolchain/sysroot 的系统库目录，Darwin 使用所选 SDK 的库和 framework 目录。交叉编译不回退到宿主工具链或宿主系统目录。已选层中的候选损坏、不兼容或歧义仍报错，不能静默改用下一层。只查询实际声明的库；未使用的库不读取或准备。
+在显式 `kind = "static"` 的条目中可用 `files` 表将逻辑库名绑定到随 Cone 提供的文件。键为 canonical triple，值为 Cone 根内的相对文件路径。每个有效目标都须有一项，有效目标取 Cone 支持范围与本条目 `when` 的交集。相同目标和逻辑库名只能绑定同一文件。具体绑定优先；所选文件缺失或格式不兼容时报错。头文件通过 `native.include` 提供。
+
+未指定文件的库解析先检查全部显式 library roots；没有候选时检查所选 Scoop sysroot 的 `lib/<canonical-target-triple>` 和该目录下的 `openssl/lib`；这一层仍无候选才允许使用所选 target 的平台 provider 默认目录。Linux 使用所选 native toolchain/sysroot 的系统库目录，Darwin 使用所选 SDK 的库和 framework 目录。交叉编译不回退到宿主工具链或宿主系统目录。已选层中的候选损坏、不兼容或歧义仍报错，不能静默改用下一层。只查询实际声明的库；未使用的库不读取或准备。
 
 平台默认查找只解析已经声明的逻辑库需求，不发现相邻 native 源码或任意库；空 lib 的默认 namespace 也不因此扫描系统目录。具体 target、link mode、候选格式、产物绑定和缓存规则见实现规范 2.8。
 

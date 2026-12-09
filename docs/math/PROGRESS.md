@@ -8,8 +8,8 @@
 - Small 保存完整 Long；Large 使用不可变 UInt magnitude。Small 加乘除及十进制位数统计使用标量路径，BigDecimal 不嵌套额外 BigInteger 对象。大数算法、宽 scale、舍入和转换使用普通 Scoop；只有标量初等函数调用 libm。
 - 大整数包含正规化长除法、schoolbook/Karatsuba、不平衡乘法、Montgomery 模幂、整数平方根、无限补码位操作和显式 Random 的素数 API。二的幂进制直接按位分组。
 - 十进制包含八种舍入、精确和有限精度算术、负指数、单次正确舍入的 pow/sqrt、Long scale 边界、数值相等/hash、直接 binary32/binary64 转换。有限精度 pow 以精确系数幂为基线，计算成本随实际中间结果增长。
-- [四组可运行示例及中文说明](../../sysroot/src/scoop.math/examples/README.md)、[库说明](../../sysroot/src/scoop.math/README.md)、普通预编译消费者测试 Cone 和[规模基准](../../tests/benchmarks/math/README.md)。
-- num-bigint 0.5.1 的参考 revision 与 MIT 许可存于 [vendor](../../sysroot/vendor/num-bigint/README.scoop.md)，由既有发行脚本收集。
+- [四组可运行示例及中文说明](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.math/examples/README.md)、[库说明](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.math/README.md)、普通预编译消费者测试 Cone 和[规模基准](../../tests/benchmarks/math/README.md)。
+- num-bigint 0.5.1 的参考 revision 与 MIT 许可存于 [vendor](https://github.com/scoop-lang/scoop-base-cones/blob/main/vendor/num-bigint/README.scoop.md)，由既有发行脚本收集。
 
 ## 底层缺口闭合
 

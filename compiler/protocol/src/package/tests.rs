@@ -39,6 +39,7 @@ fn json_paths_validate_encoding_and_preserve_non_utf8() {
 fn request_requires_supported_version_absolute_cwd_and_nonempty_selection() {
     let cwd = HostPathCarrier::from_path(&std::env::current_dir().unwrap()).unwrap();
     let mut request = PrepareRequestV1 {
+        require_native: true,
         version: PACKAGE_PROTOCOL_VERSION,
         cwd: cwd.clone(),
         input: None,

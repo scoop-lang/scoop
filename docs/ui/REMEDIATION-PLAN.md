@@ -26,10 +26,10 @@
 
 复核主要依据：
 
-- [reconcile](../../sysroot/src/scoop.ui/src/runtime/reconcile.scoop)、[根更新与绘制](../../sysroot/src/scoop.ui/src/host/root.scoop)、[状态观察](../../sysroot/src/scoop.ui/src/state/observation.scoop)。
-- [测量协议实现](../../sysroot/src/scoop.ui/src/layout/measure.scoop)、[Flex](../../sysroot/src/scoop.ui.component/src/layout/flex.scoop)、[Grid](../../sysroot/src/scoop.ui.component/src/layout/grid.scoop)。
-- [ActionInk](../../sysroot/src/scoop.ui.component/src/actions/ink.scoop)、[段落缓存](../../sysroot/src/scoop.ui/src/text/cache.scoop)、[段落结果持有](../../sysroot/src/scoop.ui/src/text/retained.scoop)。
-- [组合计数测试](../../sysroot/src/scoop.ui/tests/composition.scoop)、[Tabs 跳过布局](../../sysroot/src/scoop.ui.component/src/tabs/layout.scoop)、[Command 缓存](../../sysroot/src/scoop.ui.component/src/command/component.scoop)、[Sidebar](../../sysroot/src/scoop.ui.component/src/sidebar/component.scoop)。
+- [reconcile](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/runtime/reconcile.scoop)、[根更新与绘制](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/host/root.scoop)、[状态观察](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/state/observation.scoop)。
+- [测量协议实现](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/layout/measure.scoop)、[Flex](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/layout/flex.scoop)、[Grid](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/layout/grid.scoop)。
+- [ActionInk](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/actions/ink.scoop)、[段落缓存](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/text/cache.scoop)、[段落结果持有](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/text/retained.scoop)。
+- [组合计数测试](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/tests/composition.scoop)、[Tabs 跳过布局](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/tabs/layout.scoop)、[Command 缓存](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/command/component.scoop)、[Sidebar](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/sidebar/component.scoop)。
 
 已有的局部更新、skipChild、虚拟化、查询缓存、静止停帧、失败帧不发布几何及资源清理必须继续有效。不能通过改成全量构造列表、隐藏项照常布局、放宽帧提交合同等方式换取局部计数下降。
 

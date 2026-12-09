@@ -108,6 +108,7 @@ pub(super) fn execute(
     for root in roots {
         prepared.push(super::package_manager::prepare(
             super::package_manager::PrepareInput {
+                require_native: false,
                 cwd: &cwd,
                 input: root,
                 options: args.packages.clone(),

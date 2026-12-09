@@ -13,58 +13,8 @@ import zipfile
 from pathlib import Path
 
 from build_support import ROOT
+from library_sources import CORE_CONES
 from target_catalog import HMOS_TARGET, TARGETS, current_host
-
-
-def check_graphics(driver, lsp, installed, target):
-    project = installed.parent / "graphics-consumer"
-    source = project / "src/main.scoop"
-    source.parent.mkdir(parents=True, exist_ok=True)
-    (project / "Cone.toml").write_text(
-        'schema = 1\n[cone]\ngroup = "dev.probe"\nname = "graphics-consumer"\n'
-        'version = "0.1.0"\nkind = "executable"\n[dependencies]\n'
-        '"scoop:scoop.graphics" = "0.1.0"\n',
-        encoding="utf-8",
-    )
-    source.write_text(
-        "package dev.probe\nimport scoop.graphics.*\n\nfun main() {\n"
-        "    val surface = RasterSurface(2, 2)\n"
-        "    surface.draw { canvas -> canvas.clear(Color.White) }\n"
-        "    println(surface.readPixels()[0L].toInt().and(255))\n"
-        "    surface.close()\n}\n",
-        encoding="utf-8",
-    )
-    result = subprocess.check_output(
-        [driver, "run", project, "--release", "--target", target, "--sysroot", installed],
-        cwd=project,
-        text=True,
-    )
-    if result.strip() != "255":
-        raise ValueError(f"Unexpected offscreen pixel for {target}: {result!r}")
-    definition = subprocess.check_output(
-        [
-            lsp,
-            "query",
-            "--project",
-            project,
-            "--sysroot",
-            installed,
-            "--target",
-            target,
-            "--format",
-            "json",
-            "definition",
-            source,
-            "--line",
-            "5",
-            "--column",
-            "20",
-        ],
-        cwd=project,
-        text=True,
-    )
-    if "/src/scoop.graphics/" not in definition.replace(chr(92), "/"):
-        raise ValueError(f"Missing installed graphics source definition: {definition}")
 
 
 def main():
@@ -80,7 +30,7 @@ def main():
     installed = args.work_dir.resolve() / "install root"
     windows = os.name == "nt"
     installed.mkdir(parents=True, exist_ok=True)
-    for component in (manifest["hosts"][host]["bin"], manifest["tools"], manifest["sources"]):
+    for component in (manifest["hosts"][host]["toolchain"], manifest["tooling"]):
         with tarfile.open(dist / manifest["archives"][component]["path"]) as package:
             names = package.getnames()
             if any(name.endswith(".slib") or name.startswith("./docs/") for name in names):
@@ -95,33 +45,20 @@ def main():
     targets = native_targets if windows or sys.platform == "linux" else native_targets[:1]
     ios_targets = [target for target in available if TARGETS[target]["os"] == "ios"]
     hmos_targets = [HMOS_TARGET] if HMOS_TARGET in manifest["targets"] else []
-    extracted = set()
-    for target in [*native_targets, *ios_targets, *hmos_targets]:
-        selection = manifest["targets"][target]
-        for key in ("base", "gui"):
-            component = selection.get(key)
-            if component is None or component in extracted:
-                continue
-            extracted.add(component)
-            path = dist / manifest["archives"][component]["path"]
-            with tarfile.open(path) as package:
-                names = package.getnames()
-                if not any(name.endswith(".slib") for name in names):
-                    raise SystemExit("Target packages must contain the prebuilt system slibs")
-                if any(
-                    name.startswith("./docs/")
-                    or (name.endswith(".h") and (target != HMOS_TARGET or key != "base"))
-                    for name in names
-                ):
-                    raise SystemExit(
-                        "Library packages must not contain development headers or generated documentation"
-                    )
-                package.extractall(installed, filter="data")
-        if "native" in selection:
-            with tarfile.open(dist / manifest["archives"][selection["native"]]["path"]) as package:
-                if any(name.endswith((".exe", ".dll")) for name in package.getnames()):
-                    raise SystemExit("Target SDK packages must not contain host programs")
-                package.extractall(installed, filter="data")
+    for target in available:
+        component = manifest["targets"][target]["target"]
+        with tarfile.open(dist / manifest["archives"][component]["path"]) as package:
+            prefix = f"./lib/{target}/"
+            libraries = {
+                name.removeprefix(prefix)
+                for name in package.getnames()
+                if name.startswith(prefix)
+                and "/" not in name.removeprefix(prefix)
+                and name.endswith(".slib")
+            }
+            if libraries != {name + ".slib" for name in CORE_CONES}:
+                raise ValueError(f"Unexpected system libraries for {target}: {libraries}")
+            package.extractall(installed, filter="data")
     release = tomllib.loads(Path("scripts/release.toml").read_text())
     clang = installed / "libexec/llvm/bin" / ("clang.exe" if windows else "clang")
     actual = subprocess.check_output([clang, "--version"], text=True).splitlines()[0]
@@ -132,10 +69,40 @@ def main():
         if windows
         else ["sh", str(installed / "post-install.sh")]
     )
-    subprocess.run([*post_install, "--jobs", args.jobs], check=True)
-    program = installed.parent / "hello.scoop"
-    program.write_text('fun main() { println("Scoop release smoke") }\n')
+    subprocess.run([*post_install, "--all-targets"], check=True)
+    program = installed.parent / "hello"
+    (program / "src").mkdir(parents=True, exist_ok=True)
+    (program / "Cone.toml").write_text(
+        'schema = 1\n[cone]\ngroup = "dev.probe"\nname = "hello"\nversion = "0.1.0"\nkind = "executable"\n'
+        + "[dependencies]\n"
+        + "".join(f'"scoop:{name}" = "0.1.0"\n' for name in CORE_CONES)
+        + '[[native.sources]]\npath = "probe.c"\n'
+    )
+    (program / "probe.c").write_text(
+        "#include <scoop_rt.h>\n#include <stdint.h>\n"
+        "#ifdef _WIN32\n#include <windows.h>\n"
+        "int32_t smoke_value(void) { return GetCurrentProcessId() ? 42 : 0; }\n"
+        "#else\nint32_t smoke_value(void) { return 42; }\n#endif\n"
+    )
+    (program / "src/main.scoop").write_text(
+        'package dev.probe\n@Extern(name = "smoke_value")\nprivate fun smokeValue(): Int\n'
+        '@Unsafe fun main() { if (smokeValue() == 42) println("Scoop release smoke") }\n'
+    )
     driver = installed / "bin" / ("sco.exe" if windows else "scoop")
+    build = [driver, "build", "--jobs", args.jobs]
+    example = subprocess.check_output(
+        [driver, "example", "json/typed", "--format", "source", "--file", "typed.scoop"],
+        text=True,
+    )
+    if "import scoop.json" not in example:
+        raise ValueError("The packaged example command could not read the JSON example")
+    api = json.loads(
+        subprocess.check_output(
+            [driver, "api", "search", "String", "--limit", "1", "--format", "json"]
+        )
+    )
+    if not api["items"] or api["target"] != manifest["hosts"][host]["default-target"]:
+        raise ValueError("The packaged API command could not read the default target's site")
     info = tomllib.loads((installed / "share/scoop/toolchain.toml").read_text(encoding="utf-8"))
     with zipfile.ZipFile(installed / info["vscode_extension"]) as vsix:
         if not any(name.endswith("tree-sitter-scoop.wasm") for name in vsix.namelist()):
@@ -173,15 +140,11 @@ def main():
         raise ValueError(
             f"Unexpected version from the bundled LLDB Python module: {debugger_version}"
         )
-    for target in targets:
-        if "gui" in manifest["targets"][target]:
-            check_graphics(driver, lsp, installed, target)
     for target in hmos_targets:
         library = installed.parent / "libscoop_app.so"
         subprocess.run(
             [
-                driver,
-                "build",
+                *build,
                 (ROOT / "tests/hmos-native-app/cone").resolve(),
                 "--release",
                 "--target",
@@ -229,9 +192,8 @@ def main():
     for target in ios_targets:
         subprocess.run(
             [
-                driver,
-                "build",
-                (ROOT / "tests/ios-native-app/protected-data/cone").resolve(),
+                *build,
+                (ROOT / "tests/ios-native-app/cone").resolve(),
                 "--release",
                 "--target",
                 target,
@@ -253,8 +215,7 @@ def main():
         binary = installed.parent / f"hello-{target}"
         subprocess.run(
             [
-                driver,
-                "build",
+                *build,
                 program,
                 "--release",
                 "--target",
@@ -269,20 +230,27 @@ def main():
         )
         subprocess.run(["lipo", "-verify_arch", TARGETS[target]["arch"], binary], check=True)
     for target in targets:
-        options = ["--release", "--target", target, "--sysroot", str(installed)]
-        result = subprocess.run(
-            [str(driver), "run", str(program), *options],
-            cwd=installed.parent,
-            text=True,
-            stdout=subprocess.PIPE,
-            check=True,
-        )
-        if result.stdout.strip() != "Scoop release smoke":
-            raise SystemExit(f"Unexpected program output for {target}: {result.stdout!r}")
+        options = ["--offline", "--release", "--target", target, "--sysroot", str(installed)]
+        binary = installed.parent / (f"hello-{target}.exe" if windows else f"hello-{target}")
+        subprocess.run([*build, program, *options, "-o", binary], cwd=installed.parent, check=True)
+        if subprocess.check_output([binary], text=True).strip() != "Scoop release smoke":
+            raise SystemExit(f"Unexpected program output for {target}")
+        if windows:
+            readobj = installed / "libexec/llvm/bin/llvm-readobj.exe"
+            imports = subprocess.check_output([readobj, "--coff-imports", binary], text=True)
+            dlls = {name.lower() for name in re.findall(r"^  Name: (.+)$", imports, re.M)}
+            legacy = "msvcrt.dll" in dlls
+            ucrt = any(
+                name == "ucrtbase.dll" or name.startswith("api-ms-win-crt-") for name in dlls
+            )
+            if legacy == ucrt or legacy != (
+                TARGETS[target]["native_environment"] == "LlvmMingwMsvcrt"
+            ):
+                raise ValueError(f"{target} linked unexpected CRT imports: {sorted(dlls)}")
         if TARGETS[target]["env"] == "musl":
             pie = installed.parent / f"hello-{target}-dynamic"
             subprocess.run(
-                [driver, "build", program, *options, "--link-mode", "dynamic", "-o", pie],
+                [*build, program, *options, "--link-mode", "dynamic", "-o", pie],
                 cwd=installed.parent,
                 check=True,
             )

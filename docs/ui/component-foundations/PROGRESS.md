@@ -119,9 +119,9 @@
 
 ## C1：公开 API 组合与两架构验收
 
-- [布局组合](../../../sysroot/src/scoop.ui.component/tests-cones/layout/tests/combination.scoop)用普通 View、Flex、Press、Drag、resizePair、ScrollViewport 和 snapTarget 组成可调整侧栏、固定按钮加弹性输入、不同宽度的吸附内容带。真实拖动后切换方向，保留 keyed 局部 State、焦点和 IME 连接；按实际测量锚点吸附，取消恢复起点，拖动不额外触发子项点击，结束后停帧。
-- [候选弹层](../../../sysroot/src/scoop.ui.component/tests-cones/overlays-items/tests/active.scoop)展示 window 从同一 ShortcutChord 生成的标签，ShortcutScope 用该 chord 开关虚拟候选列表，输入框持续持有焦点与连接。保留已有受控退出、悬浮走廊、typeahead 和关闭中资源借用组合，并复验独立的嵌套模态场景。
-- [文本组合](../../../sysroot/src/scoop.ui/tests-cones/editing/tests/ime.scoop)使用已启用的 macOS 系统简体拼音和带 CGEvent 的实际按键解释路径，覆盖原文预编辑、单字素长度约束、遮罩、方向切换、组合提交拒绝、撤销／重做、分槽显示、组合字符／emoji 粘贴、复制和拖选。分槽使用一份编辑模型；测试保存并恢复输入源与剪贴板。平台调用只在 window 的 native 测试辅助中，不进入 UI／Component 生产源码。
+- [布局组合](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/tests-cones/layout/tests/combination.scoop)用普通 View、Flex、Press、Drag、resizePair、ScrollViewport 和 snapTarget 组成可调整侧栏、固定按钮加弹性输入、不同宽度的吸附内容带。真实拖动后切换方向，保留 keyed 局部 State、焦点和 IME 连接；按实际测量锚点吸附，取消恢复起点，拖动不额外触发子项点击，结束后停帧。
+- [候选弹层](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/tests-cones/overlays-items/tests/active.scoop)展示 window 从同一 ShortcutChord 生成的标签，ShortcutScope 用该 chord 开关虚拟候选列表，输入框持续持有焦点与连接。保留已有受控退出、悬浮走廊、typeahead 和关闭中资源借用组合，并复验独立的嵌套模态场景。
+- [文本组合](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/tests-cones/editing/tests/ime.scoop)使用已启用的 macOS 系统简体拼音和带 CGEvent 的实际按键解释路径，覆盖原文预编辑、单字素长度约束、遮罩、方向切换、组合提交拒绝、撤销／重做、分槽显示、组合字符／emoji 粘贴、复制和拖选。分槽使用一份编辑模型；测试保存并恢复输入源与剪贴板。平台调用只在 window 的 native 测试辅助中，不进入 UI／Component 生产源码。
 - 可变列表与 RTL 虚拟列表的既有组合再次通过，覆盖稳定 key、已提交阅读位置、prepend、异步图像增高、恢复、手动中断、祖先与子项同轮更新，以及挂载资源释放。
 - aarch64 macOS release 的六个真实窗口组合全部通过。收尾修正了测试的窗口重显焦点、逐键交付、系统 IME 按键构造和标量／UTF-8 索引转换；只复跑受影响组合。C1 没有新增生产接口或修改生产实现。
 - x86_64 release：十一项受影响生产库和七个公共依赖共十八个库全部构建成功，六个窗口组合全部在 Rosetta 下通过；两架构共十二个组合运行通过。原有 core 预编译产物使用旧编译器格式，按当前工具链重建本次依赖，并用现有 runtime-only 入口准备 runtime。未增加旧格式兼容路径，也未重建编译器或无关系统库。

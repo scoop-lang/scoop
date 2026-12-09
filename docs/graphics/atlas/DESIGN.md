@@ -31,7 +31,7 @@ fun drawHero(canvas: Canvas, sheet: Image, bounds: Rect) {
 
 创建区域时检查正宽高、非负起点和图像边界，以宽整数计算右、下端点。空区域和越界源矩形报告 `IllegalArgumentException`，图集索引越界报告 `IndexOutOfBoundsException`。目的矩形沿用 Canvas 的有限坐标、零面积、变换、裁剪与透明度规则。
 
-紧排的外部精灵表用 Skia 的严格源矩形采样。库生成的页面在每个图块四边和四角复制一圈边缘像素，覆盖当前 Nearest／Linear 的采样范围。公开区域只含内容像素。现有 `drawImageRegion(image, source, destination, …)` 还承担相邻瓦片拼接，它需要读取源矩形外的延伸像素。把隔离采样放在新的区域重载，两种用途都能得到正确边缘。[现有子区绘制](../../../sysroot/src/scoop.graphics/native/shared/drawing.cpp) · [Skia 采样约定](https://github.com/google/skia/blob/f326a1e25fc736704063922b9ce76b527b1c5efe/include/core/SkCanvas.h)
+紧排的外部精灵表用 Skia 的严格源矩形采样。库生成的页面在每个图块四边和四角复制一圈边缘像素，覆盖当前 Nearest／Linear 的采样范围。公开区域只含内容像素。现有 `drawImageRegion(image, source, destination, …)` 还承担相邻瓦片拼接，它需要读取源矩形外的延伸像素。把隔离采样放在新的区域重载，两种用途都能得到正确边缘。[现有子区绘制](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/native/shared/drawing.cpp) · [Skia 采样约定](https://github.com/google/skia/blob/f326a1e25fc736704063922b9ce76b527b1c5efe/include/core/SkCanvas.h)
 
 ## 2. 在程序里生成图集
 
@@ -67,7 +67,7 @@ fun makePulse(canvas: Canvas): FrameSequence {
 
 ### 页面与区域的寿命
 
-`ImageAtlas` 和 `FrameSequence` 都是 owner 线程上的 `Closeable`，提供 `isClosed` 和幂等 `close()`。持有者按实际源页取得独立原生引用，包括 GPU context 及平台资源。关闭输入 Image 后，从它建立的图集可继续使用。关闭图集后，直接从它借出的区域失效，已由帧序列独立持有的页面则生存到序列关闭。`ImageRegion` 本身无需 close，也不向借用者交出可关闭的页句柄。访问已关闭来源或跨线程使用沿用 graphics 的状态错误。CPU 页可以在 owner 线程供不同后端消费，GPU 页只在同一实际 context 使用。当前绘图记录保活已经记录的原生图片。[图形资源线程边界](../../../sysroot/src/scoop.graphics/src/native/resource.scoop)
+`ImageAtlas` 和 `FrameSequence` 都是 owner 线程上的 `Closeable`，提供 `isClosed` 和幂等 `close()`。持有者按实际源页取得独立原生引用，包括 GPU context 及平台资源。关闭输入 Image 后，从它建立的图集可继续使用。关闭图集后，直接从它借出的区域失效，已由帧序列独立持有的页面则生存到序列关闭。`ImageRegion` 本身无需 close，也不向借用者交出可关闭的页句柄。访问已关闭来源或跨线程使用沿用 graphics 的状态错误。CPU 页可以在 owner 线程供不同后端消费，GPU 页只在同一实际 context 使用。当前绘图记录保活已经记录的原生图片。[图形资源线程边界](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/src/native/resource.scoop)
 
 ### 有序批量绘制
 
@@ -115,7 +115,7 @@ fun drawAnimation(canvas: Canvas, clip: FrameSequence, elapsed: Duration, bounds
 | 窗口隐藏、遮挡或条目离屏 | 撤销该实例的换帧需求，保持逻辑起点。再次可见时直接采样当前时间。显式暂停的实例保持冻结 |
 | 播完 | 逻辑时间到达末帧结束点进入 Finished，撤销后续需求。另一窗口的播放器独立计时 |
 
-离散播放器把**到期时间**交给现有窗口 `WindowDeadline`。Surface 在已有动画期限和播放器的有效期限中取最早值，每窗复用一个一次性 deadline。期限先到时，按当前单调时间采样，合并本窗已改变显示索引的重绘请求。真实帧先到时直接在该帧显示采样结果，并从同一起点推算下一边界。完成状态按实际读取登记失效。帧间隔较长时窗口可以休眠，隐藏的无限循环撤销换帧唤醒，有限播放只保留必要的结束期限。离屏时间轴通过已有 `advanceTo` 接收测试或应用给定的时刻。[时间轴与帧需求](../../specs/SCOOP-SURFACE-SPEC.md#5-动画) · [窗口 deadline 接入](../../../sysroot/src/scoop.surface/src/shared/host/window.scoop)
+离散播放器把**到期时间**交给现有窗口 `WindowDeadline`。Surface 在已有动画期限和播放器的有效期限中取最早值，每窗复用一个一次性 deadline。期限先到时，按当前单调时间采样，合并本窗已改变显示索引的重绘请求。真实帧先到时直接在该帧显示采样结果，并从同一起点推算下一边界。完成状态按实际读取登记失效。帧间隔较长时窗口可以休眠，隐藏的无限循环撤销换帧唤醒，有限播放只保留必要的结束期限。离屏时间轴通过已有 `advanceTo` 接收测试或应用给定的时刻。[时间轴与帧需求](../../specs/SCOOP-SURFACE-SPEC.md#5-动画) · [窗口 deadline 接入](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/src/shared/host/window.scoop)
 
 在 `scoop.ui.component` 增加 `imageView(region: ImageRegion, naturalSize: Size, configure: ImageViewBuilder.() -> Unit = {})` 和 `animatedImageView(sequence: FrameSequence, naturalSize: Size, configure: AnimatedImageViewBuilder.() -> Unit = {})`，顶层入口返回 View，同名 ChildrenBuilder 成员追加一个子项并返回 Unit。两者复用现有 fit、alignment、clip、sampling、opacity、key 和图片语义。动画 builder 增加 `playing: Boolean = true`。整段动画只测量一个 naturalSize，各帧映射到同一目标框。素材需要局部偏移时将其画进统一透明画布。换帧只失效绘制，同一序列更新样式不重启，换序列则从首帧按当前 playing 重新开始。展示借用素材，卸载释放自己的播放器。装饰动画可将 playing 绑定到系统减少动画偏好。[已有图片视图](../../specs/SCOOP-UI-COMPONENT-SPEC.md#10-imagepathsvg-与图标展示)
 
@@ -133,7 +133,7 @@ UI 按最近 Accepted 的实际呈现和 clip 管理播放器可见性，组继�
 
 ## 5. 全程序共用哪些控件像素
 
-一个 UiHost 在 owner 线程上延迟创建小图缓存，其兼容窗口共用条目。独立渲染 context 按同一描述生成自己的 GPU 资源。多个控件只要绘出相同外观就能命中，包括来自不同实例或不同 ThemeSource 的等价配置。每个控件自行登记布局、命中、绑定、语义和焦点，标签、图标子项及它们的整体透明度留在原场景顺序。[Metal 多窗口资源](../../../sysroot/src/scoop.surface/src/platform/metal/renderer.scoop) · [元素绘图缓存的现有用途](../../specs/SCOOP-UI-SPEC.md#721-有限绘图层与分块像素缓存)
+一个 UiHost 在 owner 线程上延迟创建小图缓存，其兼容窗口共用条目。独立渲染 context 按同一描述生成自己的 GPU 资源。多个控件只要绘出相同外观就能命中，包括来自不同实例或不同 ThemeSource 的等价配置。每个控件自行登记布局、命中、绑定、语义和焦点，标签、图标子项及它们的整体透明度留在原场景顺序。[Metal 多窗口资源](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/src/platform/metal/renderer.scoop) · [元素绘图缓存的现有用途](../../specs/SCOOP-UI-SPEC.md#721-有限绘图层与分块像素缓存)
 
 | 部件 | 可共享的单位 | 直接绘制的情形 |
 | --- | --- | --- |
@@ -159,21 +159,21 @@ CPU 按首次用到的端态保存独立 Image，命中走整图绘制。GPU 对
 
 ### Lucide 图标与 Spinner
 
-**静态小图标。** 文件树的文件／文件夹、菜单勾号、NumberBox 上下箭头、Toast 状态图标都在不同实例中重复出现。现有 `icon(asset)` 在挂载时解析 SVG，改颜色或重新绘制时复用这个实例的文档，但每次绘制仍会遍历 SVG。同一宿主的图标绘制入口用 `tryDrawSharedImage` 查找已栅格化的图像。缺页时才查询同一描边下的 SVG 墨迹范围，墨迹超出视口时，整个图标继续由原文档在目标画布上绘制。文件树使用的公共 `icon`、菜单勾号、导航箭头和侧栏图标已接入同一缓存。[文件树默认图标](../../../sysroot/src/scoop.ui.component/src/tree/row.scoop) · [Icon 绘制入口](../../../sysroot/src/scoop.ui.component/src/actions/icon.scoop) · [菜单勾号](../../../sysroot/src/scoop.ui.component/src/menus/row.scoop)
+**静态小图标。** 文件树的文件／文件夹、菜单勾号、NumberBox 上下箭头、Toast 状态图标都在不同实例中重复出现。现有 `icon(asset)` 在挂载时解析 SVG，改颜色或重新绘制时复用这个实例的文档，但每次绘制仍会遍历 SVG。同一宿主的图标绘制入口用 `tryDrawSharedImage` 查找已栅格化的图像。缺页时才查询同一描边下的 SVG 墨迹范围，墨迹超出视口时，整个图标继续由原文档在目标画布上绘制。文件树使用的公共 `icon`、菜单勾号、导航箭头和侧栏图标已接入同一缓存。[文件树默认图标](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/tree/row.scoop) · [Icon 绘制入口](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/actions/icon.scoop) · [菜单勾号](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/menus/row.scoop)
 
-按实际使用的 `SvgAsset.source`、最终视口与栅格尺寸、解析后的 RGBA 和有效描边宽度匹配。`absoluteStrokeWidth` 按实际显示宽度换算后参与匹配。相同素材在工具栏和树行中可以共用，只有实际引用的 SVG 进入程序。应用自带且边界明确的静态 `SvgAsset` 可以走同一入口。缓存按解析后的颜色保存，颜色插值、分数像素位置和连续缩放沿用矢量绘制。若以后对单色图标采用覆盖率遮罩并在绘制时着色，须验证半透明描边交叠处的合成与原 SVG 一致。[图标资产与链接裁剪](../../../sysroot/src/scoop.icons.lucide/README.md) · [Lucide 颜色语义](https://lucide.dev/guide/react/basics/color)
+按实际使用的 `SvgAsset.source`、最终视口与栅格尺寸、解析后的 RGBA 和有效描边宽度匹配。`absoluteStrokeWidth` 按实际显示宽度换算后参与匹配。相同素材在工具栏和树行中可以共用，只有实际引用的 SVG 进入程序。应用自带且边界明确的静态 `SvgAsset` 可以走同一入口。缓存按解析后的颜色保存，颜色插值、分数像素位置和连续缩放沿用矢量绘制。若以后对单色图标采用覆盖率遮罩并在绘制时着色，须验证半透明描边交叠处的合成与原 SVG 一致。[图标资产与链接裁剪](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.icons.lucide/README.md) · [Lucide 颜色语义](https://lucide.dev/guide/react/basics/color)
 
-**Spinner 依外观选择绘法。** 内置 Spinner 用 Lucide `loader-circle` 连续旋转。默认动画继续按当前角度绘制 SVG，停止或开启“减少动态”时可共用零度静图。对于设计为离散步进的加载动画，可在实际像素尺寸下把每个角度或亮点状态分别绘成一帧，用第 3 节的帧序列共享这些像素。各实例保留自己的起点、周期、可见性和 `running`。周期改变时仍可复用同一页。每圈 24 帧意味着一秒周期每 41.7 毫秒才换一次图，适合明确选择这种节奏的外观。[Spinner 绘制](../../../sysroot/src/scoop.ui.component/src/actions/spinner.scoop) · [Spinner 动画合同](../../specs/SCOOP-UI-COMPONENT-SPEC.md#112-spinner)
+**Spinner 依外观选择绘法。** 内置 Spinner 用 Lucide `loader-circle` 连续旋转。默认动画继续按当前角度绘制 SVG，停止或开启“减少动态”时可共用零度静图。对于设计为离散步进的加载动画，可在实际像素尺寸下把每个角度或亮点状态分别绘成一帧，用第 3 节的帧序列共享这些像素。各实例保留自己的起点、周期、可见性和 `running`。周期改变时仍可复用同一页。每圈 24 帧意味着一秒周期每 41.7 毫秒才换一次图，适合明确选择这种节奏的外观。[Spinner 绘制](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/actions/spinner.scoop) · [Spinner 动画合同](../../specs/SCOOP-UI-COMPONENT-SPEC.md#112-spinner)
 
 ### 其他可复用部件
 
 | 部件 | 建议和理由 |
 | --- | --- |
-| 颜色选择器的透明度棋盘 | Alpha 条和颜色预览每次按 8×8 逻辑单位逐格绘制。320×32 的底纹要画 160 个矩形。优先缓存同尺寸的不透明底纹，拖动时单独叠加当前颜色或渐变。同样的方案适用于应用内重复出现的透明色样。[颜色选择器底纹](../../../sysroot/src/scoop.ui.component/src/color_picker/bars.scoop) |
-| Slider 的滑块 | 当滑块由几层固定描边、外环或范围已知的阴影组成，值得测量同款滑块的复用收益。只缓存滑块本体，值、轨道、焦点与命中仍按实例处理。拖到分数设备像素位置时用原 painter。[滑块绘制](../../../sysroot/src/scoop.ui.component/src/slider/thumb.scoop) |
-| 树和菜单的展开箭头 | 已使用 Lucide 的稳定朝向可复用图标缓存。手绘折线本身很便宜，只有在密集列表中测得收益才增加缓存。展开过渡沿原有角度绘制，端点按实际 LTR／RTL 朝向取图。[树展开箭头](../../../sysroot/src/scoop.ui.component/src/tree/arrow.scoop) |
+| 颜色选择器的透明度棋盘 | Alpha 条和颜色预览每次按 8×8 逻辑单位逐格绘制。320×32 的底纹要画 160 个矩形。优先缓存同尺寸的不透明底纹，拖动时单独叠加当前颜色或渐变。同样的方案适用于应用内重复出现的透明色样。[颜色选择器底纹](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/color_picker/bars.scoop) |
+| Slider 的滑块 | 当滑块由几层固定描边、外环或范围已知的阴影组成，值得测量同款滑块的复用收益。只缓存滑块本体，值、轨道、焦点与命中仍按实例处理。拖到分数设备像素位置时用原 painter。[滑块绘制](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/slider/thumb.scoop) |
+| 树和菜单的展开箭头 | 已使用 Lucide 的稳定朝向可复用图标缓存。手绘折线本身很便宜，只有在密集列表中测得收益才增加缓存。展开过渡沿原有角度绘制，端点按实际 LTR／RTL 朝向取图。[树展开箭头](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/tree/arrow.scoop) |
 
-Separator 的主体只需一个矩形，Skeleton 的脉动只改圆角矩形的透明度，Progress 的前景是宽度或位置随进度变化的矩形。这三类继续使用原绘制入口。筛选其他候选时可以直接比较一次贴图替换了多少次路径、描边或填充，以及同样的像素在实际界面中会出现多少次。[Separator](../../../sysroot/src/scoop.ui.component/src/content/separator.scoop) · [Skeleton](../../../sysroot/src/scoop.ui.component/src/content/skeleton.scoop) · [Progress](../../../sysroot/src/scoop.ui.component/src/content/progress_ink.scoop)
+Separator 的主体只需一个矩形，Skeleton 的脉动只改圆角矩形的透明度，Progress 的前景是宽度或位置随进度变化的矩形。这三类继续使用原绘制入口。筛选其他候选时可以直接比较一次贴图替换了多少次路径、描边或填充，以及同样的像素在实际界面中会出现多少次。[Separator](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/content/separator.scoop) · [Skeleton](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/content/skeleton.scoop) · [Progress](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/content/progress_ink.scoop)
 
 ## 6. 实测依据与实施验收
 
@@ -226,4 +226,4 @@ Separator 的主体只需一个矩形，Skeleton 的脉动只改圆角矩形的�
 
 Surface 规范 §2、§5，UI 规范 §7，以及主题和控件规范给出相应合同。本次验证在本机 Raster 和 Metal 上运行，GIF 使用本机目标实际构建的 Skia 归档。`scoop example ui/atlas` 提供可直接运行的三帧动画示例。[编程材料更新工作流](../../scoop-programming/UPDATE-WORKFLOW.md)
 
-本机 release 验证通过 graphics 的 103 项测试、SVG 的 15 项测试及 Lucide 资产测试。窗口用例覆盖双窗只建一次图、逐帧呈现与空闲、单选组和切换控件的独立语义、减少动态时停帧，以及选色改变后棋盘和前景的实际合成。[双窗口像素对照](../../../sysroot/src/scoop.ui.component/tests-cones/layout/tests/shared_markers.scoop) · [颜色预览](../../../sysroot/src/scoop.ui.component/tests-cones/layout/tests/checker_preview.scoop) · [帧动画窗口](../../../sysroot/src/scoop.ui.component/tests-cones/layout/tests/animated_images.scoop)
+本机 release 验证通过 graphics 的 103 项测试、SVG 的 15 项测试及 Lucide 资产测试。窗口用例覆盖双窗只建一次图、逐帧呈现与空闲、单选组和切换控件的独立语义、减少动态时停帧，以及选色改变后棋盘和前景的实际合成。[双窗口像素对照](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/tests-cones/layout/tests/shared_markers.scoop) · [颜色预览](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/tests-cones/layout/tests/checker_preview.scoop) · [帧动画窗口](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/tests-cones/layout/tests/animated_images.scoop)

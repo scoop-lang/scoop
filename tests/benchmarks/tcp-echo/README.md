@@ -138,7 +138,7 @@ taskset -c 18 python3 tests/benchmarks/tcp-echo/measure.py \
 python3 tests/benchmarks/tcp-echo/prepare_allocation_probe.py \
   --repo "$PWD" --output "$bench_work/allocation-probe"
 ~/.scoop/bin/scoop fmt "$bench_work/allocation-probe/server.scoop" \
-  "$bench_work/allocation-probe/sysroot/src/scoop.asyncio/src/allocation_probe.scoop"
+  "$bench_work/allocation-probe/sysroot/libraries/base/src/scoop.asyncio/src/allocation_probe.scoop"
 cc -O2 -std=c11 -Wall -Wextra -Werror -Iruntime/include \
   -c tests/benchmarks/tcp-echo/allocation_probe.c -o "$bench_work/allocation_probe.o"
 ar rcs "$bench_work/bin/libecho_alloc.a" "$bench_work/allocation_probe.o"

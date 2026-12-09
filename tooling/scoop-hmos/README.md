@@ -79,7 +79,7 @@ UI 模板声明 `ohos.permission.VIBRATE`，供文字长按选择等默认触觉
 
 进程持有应用模型和一次初始化的 Scoop 函数表，窗口断开则关闭 UiHost、字体与异步连接；onClosed 等待资源与 watch 退休。Surface 单独重建保留当前窗口及模型。异步根错误通过宿主 reportError 报告并关闭连接；示例默认写标准错误，鸿蒙系统日志后端另行处理。UI 模板不默认请求剪贴板读取、网络或振动权限；添加相关功能时按平台要求在 module.json5 声明，并在实际用户操作中取得需要的授权。
 
-[HMOS Gallery](../../sysroot/src/scoop.ui.component/examples/shadcn/hmos/README.md)复用同一宿主和公共 Gallery Cone，提供现有组件、五套主题及应用组合。模板交互、重建和安装目录迁移的验证入口见 [UI 模板 HAP](../../tests/hmos-native-app/template/README.md)。
+[HMOS Gallery](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/hmos/README.md)复用同一宿主和公共 Gallery Cone，提供现有组件、五套主题及应用组合。模板交互、重建和安装目录迁移的验证入口见 [UI 模板 HAP](../../tests/hmos-native-app/template/README.md)。
 
 ## 验证
 

@@ -11,7 +11,7 @@ options = ["--sysroot", "${work}/installed resources", "--scoopc", "${scoopc}", 
 [[steps]]
 name = "prepare"
 files = [
- {copy = {from = "${fixture}/library", to = "${work}/installed resources/src/scoop.prepared"}},
+ {copy = {from = "${fixture}/library", to = "${work}/installed resources/src/scoop.std"}},
  {copy = {from = "${fixture}/consumer", to = "${work}/consumer"}},
  {copy = {from = "${sysroot}/lib/${target}/scoop.core.slib", to = "${work}/installed resources/lib/${target}/scoop.core.slib"}},
  {symlink = {from = "${sysroot}/src/scoop.core", to = "${work}/installed resources/src/scoop.core"}},
@@ -22,7 +22,7 @@ files = [
 
 [[steps]]
 name = "library"
-argv = ["${scoop}", "build", {each = "${link_args}"}, "${work}/installed resources/src/scoop.prepared", {each = "${options}"}, "--release", "--cache-dir", "${work}/producer-cache", "-o", "${work}/installed resources/lib/${target}/scoop.prepared.slib"]
+argv = ["${scoop}", "build", {each = "${link_args}"}, "${work}/installed resources/src/scoop.std", {each = "${options}"}, "--release", "--cache-dir", "${work}/producer-cache", "-o", "${work}/installed resources/lib/${target}/scoop.std.slib"]
 exit = 0
 stdout = ""
 stderr = ""
@@ -52,7 +52,7 @@ stderr = ""
 
 [[steps]]
 name = "edit_source"
-files = [{replace = {path = "${work}/installed resources/src/scoop.prepared/src/library.scoop", old = "Int = 42", new = "Int = 43"}}]
+files = [{replace = {path = "${work}/installed resources/src/scoop.std/src/library.scoop", old = "Int = 42", new = "Int = 43"}}]
 
 [[steps]]
 name = "warm"
@@ -73,7 +73,7 @@ stderr = ""
 
 [[steps]]
 name = "rebuild_library"
-argv = ["${scoop}", "build", {each = "${link_args}"}, "${work}/installed resources/src/scoop.prepared", {each = "${options}"}, "--release", "--cache-dir", "${work}/producer-cache", "-o", "${work}/installed resources/lib/${target}/scoop.prepared.slib"]
+argv = ["${scoop}", "build", {each = "${link_args}"}, "${work}/installed resources/src/scoop.std", {each = "${options}"}, "--release", "--cache-dir", "${work}/producer-cache", "-o", "${work}/installed resources/lib/${target}/scoop.std.slib"]
 exit = 0
 stdout = ""
 stderr = ""

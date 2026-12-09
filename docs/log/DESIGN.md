@@ -11,7 +11,7 @@
 | `scoop:scoop.log:0.1.0` | `LogLevel`、`LogRecord`、`LogProvider`、`NoopLogProvider`、`Logger`、`Log` | core、platform |
 | `scoop:scoop.log.console:0.1.0` | `ConsoleLogProvider`、`ConsoleStream`、默认格式函数 | core、std、platform、log |
 
-包名分别为 `scoop.log` 和 `scoop.log.console`，源码分别放在 `sysroot/src/scoop.log/` 与 `sysroot/src/scoop.log.console/`。使用日志的普通库只依赖 facade；可执行应用按需要依赖 console provider，并在入口配置。
+包名分别为 `scoop.log` 和 `scoop.log.console`，源码分别放在 `sysroot/libraries/base/src/scoop.log/` 与 `sysroot/libraries/base/src/scoop.log.console/`。使用日志的普通库只依赖 facade；可执行应用按需要依赖 console provider，并在入口配置。
 
 正常日志的取时、输出流和文本布局由 provider 决定。facade 统一处理消息求值失败和 provider 失败，后者使用固定格式直接写 stderr，见第 5 节。console provider 借用 `standardOutput`／`standardError`，使用 `SystemClock` 和 `Mutex`。
 
@@ -179,7 +179,7 @@ fallback 不使用 provider 的输出锁或共享缓冲，避免恢复路径重�
 
 ## 6. 使用示例
 
-以下示例展示应用配置；可直接编译运行的完整示例见 [facade examples](../../sysroot/src/scoop.log/examples/README.md) 与 [console examples](../../sysroot/src/scoop.log.console/examples/README.md)。
+以下示例展示应用配置；可直接编译运行的完整示例见 [facade examples](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.log/examples/README.md) 与 [console examples](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.log.console/examples/README.md)。
 
 ```scoop
 import scoop.log.*

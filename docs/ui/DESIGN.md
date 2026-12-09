@@ -406,7 +406,7 @@ UiHost 的 onRootError(WindowId, Throwable) 在失败窗口的输入、内容、
 | 完整 UI 离屏运行 | 当前 UiHost.attach 绑定 Window，InputArea 与动画属于 SurfaceWindow | 可由外部宿主持有的 UI 根，以及目标、尺寸、时间、输入和关闭的适配 |
 | 3D 与媒体处理 | Canvas 提供 2D 绘图；组件可以使用普通库并管理其资源 | 3D 渲染和媒体解码／音频由独立库或应用接入，不进入 UI 核心 |
 
-源码依据为 [MetalContext](../../sysroot/src/scoop.graphics/src/platform/darwin/metal.scoop)、[D3DContext](../../sysroot/src/scoop.graphics/src/platform/windows/d3d.scoop)、[RenderTarget](../../sysroot/src/scoop.graphics/src/native/target.scoop)及 [Image](../../sysroot/src/scoop.graphics/src/drawing/image.scoop)。现有 [Metal 测试](../../sysroot/src/scoop.graphics/tests/metal.scoop)使用的[原生目标](../../sysroot/src/scoop.graphics/test-native/native/metal.m)是同时可绘制和采样的离屏纹理；这证明目标包装已有基础，不代表完整 3D 合成或视频路径已经验证。
+源码依据为 [MetalContext](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/src/platform/darwin/metal.scoop)、[D3DContext](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/src/platform/windows/d3d.scoop)、[RenderTarget](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/src/native/target.scoop)及 [Image](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/src/drawing/image.scoop)。现有 [Metal 测试](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/tests/metal.scoop)使用的[原生目标](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/test-native/native/metal.m)是同时可绘制和采样的离屏纹理；这证明目标包装已有基础，不代表完整 3D 合成或视频路径已经验证。
 
 当前后端为 macOS 的 Metal 与 Windows 的 D3D12。GL／GLES 可以围绕 FBO 与纹理接入，Vulkan 可以围绕具有相应用途的 image 接入，但仍需实现与部署对应后端；不能因为使用 Skia 就宣称这些路径已经开放。这里的 GPU 渲染目标与负责窗口、帧和输入的 scoop.surface 是不同层次。
 

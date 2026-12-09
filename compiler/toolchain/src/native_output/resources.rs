@@ -77,7 +77,7 @@ pub fn deploy_native_resources(
             let mut inputs = Vec::new();
             let mut required = Vec::new();
             for (destination, source) in &copies {
-                let (files, observed) = files::publish(source, destination, cache)?;
+                let (files, observed) = files::publish(source, destination, cache, false)?;
                 required.extend(files);
                 inputs.extend(observed);
             }

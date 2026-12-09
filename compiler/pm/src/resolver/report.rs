@@ -80,7 +80,9 @@ pub(super) fn failure(
                                     reasons.push(format!("does not satisfy {version}"));
                                 }
                             }
-                            if !policy.permitted(candidate) {
+                            if let Some(reason) = &candidate.target_mismatch {
+                                reasons.push(reason.clone());
+                            } else if !policy.permitted(candidate) {
                                 reasons.push("excluded by lock, update, or yank policy".into());
                             }
                             if reasons.is_empty() {

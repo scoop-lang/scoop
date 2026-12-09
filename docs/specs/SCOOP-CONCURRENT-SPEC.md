@@ -1,6 +1,6 @@
 # Scoop 并发库规范
 
-本文规定普通 Cone `scoop:scoop.concurrent:0.1.0` 的合同。源码位于 `sysroot/src/scoop.concurrent/`，显式依赖 core、std、platform，测试依赖 scoop.test；公共声明属于 `scoop.concurrent`，不默认导入。实施与验证范围见[实施记录](../coroutine-executors/PROGRESS.md)，整体设计见[设计文档](../coroutine-executors/DESIGN.md)。
+本文规定普通 Cone `scoop:scoop.concurrent:0.1.0` 的合同。源码位于 `sysroot/libraries/base/src/scoop.concurrent/`，显式依赖 core、std、platform，测试依赖 scoop.test；公共声明属于 `scoop.concurrent`，不默认导入。实施与验证范围见[实施记录](../coroutine-executors/PROGRESS.md)，整体设计见[设计文档](../coroutine-executors/DESIGN.md)。
 
 ## 1. 分层与等待协议
 

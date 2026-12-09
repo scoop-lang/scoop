@@ -6,7 +6,7 @@
 
 关卡开始时在一个 `AudioOutput` 上预载开火和爆炸 WAV。每个开火事件调用一次 `shot.play(volume = 0.15)`，每个爆炸事件调用一次 `blast.play(volume = 0.20)`。同一素材的实例各自持有游标，句柄可以独立暂停、恢复或停止。
 
-背景音乐使用 `output.openStream(capacityFrames = 4096)`。生产者在独立线程逐块解码或合成 48 kHz 的双声道 Float，按 `write` 返回的帧数推进源游标，写满时睡眠。程序可在曲末从头生成或接着写下一曲；为需要的停顿调用 `drain()`。短音效和音乐共享同一默认设备。[双人事件](../../sysroot/src/scoop.audio/examples/battle-city/src/main.scoop) · [分块生产者](../../sysroot/src/scoop.audio/examples/battle-city/src/music.scoop)
+背景音乐使用 `output.openStream(capacityFrames = 4096)`。生产者在独立线程逐块解码或合成 48 kHz 的双声道 Float，按 `write` 返回的帧数推进源游标，写满时睡眠。程序可在曲末从头生成或接着写下一曲；为需要的停顿调用 `drain()`。短音效和音乐共享同一默认设备。[双人事件](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.audio/examples/battle-city/src/main.scoop) · [分块生产者](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.audio/examples/battle-city/src/music.scoop)
 
 ## 2. 数据与寿命
 
@@ -23,7 +23,7 @@
 
 miniaudio 的 `ma_pcm_rb` 是单生产者、单消费者的原生 PCM 数据源。其 `ma_data_source_node` 直接连到混音图的终点，按这次请求的帧数读取，欠载只给当前声部补静音。短音效使用独立的 `ma_audio_buffer_ref` 和 `ma_sound` 引用预解码样本。游戏线程可以停帧，两路播放仍由设备推进。[固定版源码](https://github.com/mackron/miniaudio/blob/0.11.26/miniaudio.h)
 
-写端在缓冲满时等待设备消费进展。设备回调只接触原生数据，完成混音后通知等待中的生产者。关闭操作会唤醒等待者，等待原生访问退出并从混音图移除数据源后才释放 ring。设备消费计数不含欠载静音，实际扬声器出声还要经过硬件缓冲。[实现](../../sysroot/src/scoop.audio/native/audio.c) · [Scoop 原生调用边界](../specs/SCOOP-RUNTIME-SPEC.md)
+写端在缓冲满时等待设备消费进展。设备回调只接触原生数据，完成混音后通知等待中的生产者。关闭操作会唤醒等待者，等待原生访问退出并从混音图移除数据源后才释放 ring。设备消费计数不含欠载静音，实际扬声器出声还要经过硬件缓冲。[实现](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.audio/native/audio.c) · [Scoop 原生调用边界](../specs/SCOOP-RUNTIME-SPEC.md)
 
 ## 4. 各平台可复用的后端
 
@@ -52,8 +52,8 @@ miniaudio 的 `ma_pcm_rb` 是单生产者、单消费者的原生 PCM 数据源�
 | Windows 11 x64 | MSVC/UCRT、LLVM-MinGW/UCRT 和 LLVM-MinGW/MSVCRT 各通过 17 个离线用例及 1 个设备用例。三个目标的双人坦克示例各消费 122,880 帧，默认 WASAPI 共享输出为 Dell AE515 声条。 |
 | iOS 与鸿蒙链接 | iOS 17 最低目标的 arm64 真机、模拟器各完成原生代码与系统 framework 链接。鸿蒙使用仓库 API 26 sysroot，把同版混音器及 OHAudio 写回调交叉链接成 AArch64 共享库，动态依赖为 `libohaudio.so` 和 `libc.so`。移动端实际出声、系统中断及路由切换待设备验收。 |
 
-离线用例以七个采样帧验证五路叠加。以 PCM16 数值表示，生产者依次提交音乐 `[100, 200, 300, 400, 500]` 及下一遍的前缀。第 2 帧双方同时开火，第 3 帧叠两次爆炸，第 4 帧只停第一声开火。两个声道的预期值均为 `[100, 200, 700, 1200, 800, 450, 200]`。随后两帧音乐缓冲为空，下一次写入的首帧为 300。[混音断言](../../sysroot/src/scoop.audio/tests/mixing.scoop)
+离线用例以七个采样帧验证五路叠加。以 PCM16 数值表示，生产者依次提交音乐 `[100, 200, 300, 400, 500]` 及下一遍的前缀。第 2 帧双方同时开火，第 3 帧叠两次爆炸，第 4 帧只停第一声开火。两个声道的预期值均为 `[100, 200, 700, 1200, 800, 450, 200]`。随后两帧音乐缓冲为空，下一次写入的首帧为 300。[混音断言](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.audio/tests/mixing.scoop)
 
-PCM 测试覆盖缓冲绕回、短写、唤醒、排空、关闭中断以及提前排入下一曲。真实设备用例确认由设备驱动的消费可解除写入和末帧等待。双人坦克示例使用两个短 WAV 和一条音乐流，三遍主题加一段新旋律共消费 122,880 帧。[环形缓冲测试](../../sysroot/src/scoop.audio/tests/stream.scoop) · [设备测试](../../sysroot/src/scoop.audio/tests/device.scoop) · [运行命令](../../sysroot/src/scoop.audio/README.md)
+PCM 测试覆盖缓冲绕回、短写、唤醒、排空、关闭中断以及提前排入下一曲。真实设备用例确认由设备驱动的消费可解除写入和末帧等待。双人坦克示例使用两个短 WAV 和一条音乐流，三遍主题加一段新旋律共消费 122,880 帧。[环形缓冲测试](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.audio/tests/stream.scoop) · [设备测试](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.audio/tests/device.scoop) · [运行命令](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.audio/README.md)
 
 本轮 Linux 实机覆盖 x86_64 GNU。Linux ARM64、移动端播放、桌面设备热切换及端到端出声延迟仍待实测。

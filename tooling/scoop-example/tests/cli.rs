@@ -56,7 +56,7 @@ impl Installation {
 
     fn executable(&self) -> PathBuf {
         self.root()
-            .join("commands")
+            .join("libexec/scoop/commands")
             .join(format!("scoop-example{}", std::env::consts::EXE_SUFFIX))
     }
 
@@ -86,7 +86,7 @@ impl Installation {
 #[test]
 fn published_catalog_has_complete_documents_and_real_files() {
     let catalog = Catalog::parse(&catalog_text()).unwrap();
-    assert_eq!(catalog.topics.len(), 33);
+    assert_eq!(catalog.topics.len(), 37);
     let root = repository().join("sysroot");
     for topic in catalog.topics {
         assert!(!topic.title.is_empty() && !topic.summary.is_empty());
@@ -175,7 +175,10 @@ fn directories_aliases_search_and_version_use_the_executable_installation() {
     assert_eq!(install.json(&[])["version"], "test-install\nrevision: abc");
     assert_eq!(install.json(&[])["kind"], "index");
     let all = install.json(&["--list"]);
-    assert_eq!(all["topics"].as_array().unwrap().len(), 33);
+    assert_eq!(
+        all["topics"].as_array().unwrap().len(),
+        Catalog::parse(&catalog_text()).unwrap().topics.len()
+    );
     let group = install.json(&["scoop.json"]);
     assert_eq!(group["kind"], "group");
     assert_eq!(group["topics"][0]["id"], "json/typed");
@@ -286,7 +289,7 @@ fn unreadable_content_does_not_emit_a_partial_topic() {
     fs::write(
         &index,
         text.replace(
-            "src/scoop.http.server/examples/hello.scoop",
+            "libraries/base/src/scoop.http.server/examples/hello.scoop",
             "src/missing.scoop",
         ),
     )

@@ -12,6 +12,8 @@ runner 本身使用 Python 3.11+ 标准库；Python peer 和辅助进程统一�
 `${sysroot}` 依次采用 `--sysroot`、`SCOOP_SYSROOT`、仓库 `sysroot`，直接读取已准备的资源，
 不复制完整 sysroot，也不自动调用准备、LLVM 构建或打包脚本。
 
+引用迁出库的用例通过 PM 从 registry 解析依赖。例如 `companion-json` 需要 `scoop:scoop.json:0.1.0`。默认使用官方 registry。在验证尚未发布的固定版本时，先按[本地库 registry 的准备步骤](../../tooling/registry/README.md#使用固定版本的库运行本地-fixture)准备测试站点，并把测试环境的 `[registry].default` 指向它。涉及第三方原生库的用例还需要目标开发 sysroot 的对应资源。
+
 Darwin／Linux 的 `http2-consumer` 用 nghttp2 作为独立互操作对端。完整验收前，维护者
 须用 `scripts/build_nghttp2.py` 为所选目标显式准备它，并把 `--prefix` 指向
 `${sysroot}/lib/${target}/nghttp2`；部署版本与所选 SDK 保持一致。普通 HTTP 库和发行组件
@@ -280,7 +282,7 @@ wait 之前只有后台进程的 `.pid` 可引用；result／stdout 等要等完
 
 workspace 多根命令使用 `json = "batch-stderr"`，按顺序在 `${step.records}` 保留每个构建／检查／测试结果；`result` 与 `test_result` 分别为最后一个对应结果。单次运行程序仍用原 `stderr` 模式，在首个工具结果后保留程序的 stderr 原文。
 
-Profiling 正确性用例使用显式准备的 `lib-profiling-<target>` 系统库组件；可用
+Profiling 正确性用例使用目标包中的 profiling 系统库或显式准备的同一组库；可用
 `prepare_sysroot.py --profiling --profile-runtime <目标 compiler-rt archive>` 准备。
 它们声明 `tools = ["llvm-profdata", ...]`，通过 `${llvm-profdata}` 合并计数。
 工具依次取 `--llvm-profdata`、`SCOOP_TEST_PAIRED_LLVM_PROFDATA`、

@@ -70,7 +70,7 @@ impl PreparedRecord {
         )?;
         let stem = cache
             .root()
-            .join("records/prepared-v1")
+            .join("records/prepared-v2")
             .join(scoop_wire::sha256(&key).to_string());
         Ok(Self {
             key,

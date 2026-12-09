@@ -5,6 +5,12 @@ use std::{fmt, str::FromStr};
 #[serde(try_from = "String", into = "String")]
 pub struct RegistryUrl(String);
 
+impl Default for RegistryUrl {
+    fn default() -> Self {
+        Self("https://registry.scoop-lang.org/".into())
+    }
+}
+
 impl RegistryUrl {
     pub fn as_str(&self) -> &str {
         &self.0

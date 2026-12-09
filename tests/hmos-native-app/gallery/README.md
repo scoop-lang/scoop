@@ -7,7 +7,7 @@ python3 tests/hmos-native-app/gallery/verify.py \
   --tool "$PWD/target/release/scoop-hmos" \
   --scoop "$PWD/target/release/scoop" --sysroot /path/to/installed-sysroot \
   --tools-root /path/to/command-line-tools --device 127.0.0.1:5555 \
-  --project "$PWD/sysroot/src/scoop.ui.component/examples/shadcn/hmos" \
+  --project "$PWD/sysroot/libraries/ui/src/scoop.ui.component/examples/shadcn/hmos" \
   --work-dir ../scoop-validation/hmos-gallery
 ```
 

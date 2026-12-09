@@ -4,7 +4,7 @@
 
 ## 进程 CPU 采样
 
-iPhone 13 Pro Max，iOS 27.2.1，Release Gallery。每次回放在 iOS 窗口触点入口注入 3 轮上拖、下拖，共 120 个窗口触点事件，每次拖动都检查目录项沿预期方向移动。合并三次原版 Time Profiler 回放，分别有 901、923、988 个进程运行态样本。另一次独立回放测试设置页进出 4 次和目录无障碍短滚往返 4 次。下表按目标进程的操作窗口计数，样本权重均为 1 ms。[窗口触点入口](../../sysroot/src/scoop.window/native/ios/view.m#L75)
+iPhone 13 Pro Max，iOS 27.2.1，Release Gallery。每次回放在 iOS 窗口触点入口注入 3 轮上拖、下拖，共 120 个窗口触点事件，每次拖动都检查目录项沿预期方向移动。合并三次原版 Time Profiler 回放，分别有 901、923、988 个进程运行态样本。另一次独立回放测试设置页进出 4 次和目录无障碍短滚往返 4 次。下表按目标进程的操作窗口计数，样本权重均为 1 ms。[窗口触点入口](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/native/ios/view.m#L75)
 
 | 采样位置 | 6 次拖动，三轮合计 | 设置页和短滚，一轮 |
 | --- | ---: | ---: |
@@ -23,7 +23,7 @@ iPhone 13 Pro Max，iOS 27.2.1，Release Gallery。每次回放在 iOS 窗口触
 
 另起计数版进程。从交互起止时的 runtime 累计指标取差，六次拖动两轮分别分配 **246.27 MiB、235.25 MiB** 托管对象，发生 **205、202 次 minor GC**，每轮另有一次 full GC。两轮累计 GC 暂停为 129.19、128.38 ms，其中根扫描 14.04、14.02 ms，等待线程停下 0.097、0.094 ms。这些计时是运行时的墙钟分段。工作线程可以并行消耗 CPU。[计数实现](../../runtime/src/gc/statistics.c#L44) · [GC 阶段计时](../../runtime/src/gc/collector.c#L157)
 
-三次拖动采样中，379 个运行态栈经过了分配慢路径，其中 357 个同时在收集。沿慢路径向上找到的 Scoop 分配调用方包括 `StylePainter.paint`（42 个样本）、`ArrayList.grow`（39）、`physicalStyle`（32）、`SurfaceOptionsBuilder.snapshot`（28）。这些计数衡量在慢路径采到的 CPU，精确的分配字节数只在上述整段范围测得。适合先复测重复绘制同一组件时的样式构造、快照复制和列表增长。[绘制](../../sysroot/src/scoop.ui.style/src/painter.scoop#L18) · [方向样式转换](../../sysroot/src/scoop.ui.style/src/theme/geometry.scoop#L72) · [样式快照](../../sysroot/src/scoop.ui.style/src/theme/option_builders.scoop#L31) · [列表扩容](../../sysroot/src/scoop.core/src/array_list.scoop#L27)
+三次拖动采样中，379 个运行态栈经过了分配慢路径，其中 357 个同时在收集。沿慢路径向上找到的 Scoop 分配调用方包括 `StylePainter.paint`（42 个样本）、`ArrayList.grow`（39）、`physicalStyle`（32）、`SurfaceOptionsBuilder.snapshot`（28）。这些计数衡量在慢路径采到的 CPU，精确的分配字节数只在上述整段范围测得。适合先复测重复绘制同一组件时的样式构造、快照复制和列表增长。[绘制](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.style/src/painter.scoop#L18) · [方向样式转换](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.style/src/theme/geometry.scoop#L72) · [样式快照](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.style/src/theme/option_builders.scoop#L31) · [列表扩容](../../sysroot/src/scoop.core/src/array_list.scoop#L27)
 
 ## 一次普通 C 调用经过什么
 
@@ -57,11 +57,11 @@ iPhone 上另起无逐调用计数的 Release Gallery，从 UIKit 调用 Scoop�
 | 传入并返回两个 Double 的 C-layout 结构，普通 C 调用 | 33.11 |
 | 同样的结构和计算，`@GCLeaf` | 1.72 |
 
-反汇编显示，上述标量和结构均直接调用目标 C 符号。Gallery 的 `geometryHit` 也在寄存器中传资源指针与两个坐标。该函数的工作量会随裁剪链和路径复杂度增长。`canvasScope` 分配子画布，`GraphicsResource.close` 释放底层资源。评估这些入口时，减少查询或合并操作能同时省去往返与 C 正文工作。`@GCLeaf` 适用于完整调用链都短时、无阻塞、无回调并满足 GC 契约的函数。[目标 C ABI](../../docs/specs/SCOOP-IMPL-SPEC.md#L728) · [GCLeaf 契约](../../docs/specs/SCOOP-SPEC.md#L3492) · [几何命中](../../sysroot/src/scoop.graphics/native/shared/geometry.cpp#L170) · [画布作用域](../../sysroot/src/scoop.graphics/native/shared/canvas.cpp#L13)
+反汇编显示，上述标量和结构均直接调用目标 C 符号。Gallery 的 `geometryHit` 也在寄存器中传资源指针与两个坐标。该函数的工作量会随裁剪链和路径复杂度增长。`canvasScope` 分配子画布，`GraphicsResource.close` 释放底层资源。评估这些入口时，减少查询或合并操作能同时省去往返与 C 正文工作。`@GCLeaf` 适用于完整调用链都短时、无阻塞、无回调并满足 GC 契约的函数。[目标 C ABI](../../docs/specs/SCOOP-IMPL-SPEC.md#L728) · [GCLeaf 契约](../../docs/specs/SCOOP-SPEC.md#L3492) · [几何命中](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/native/shared/geometry.cpp#L170) · [画布作用域](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/native/shared/canvas.cpp#L13)
 
 逐个解码两轮拖动里实际执行过的普通 C 站点，1,022,949 / 976,466 次（91.91% / 91.92%）直接跳转到有名的原生函数。另外 90,093 / 85,883 次通过寄存器中的函数指针间接调用。这两个窗口的命名调用目标里均没有编译器生成的 outbound storage bridge。这个结论只覆盖实际执行到的签名和站点。
 
-一个可逐项核查的 leaf 候选是 `drawingCompatible`，机器代码对应的 C++ 只读取两个资源的 GPU context 并比较指针，两轮分别调用 4,206、4,010 次，约占普通往返的 0.38%。图形资源的 owner 检查调用 `currentThreadId`，它已使用 `@GCLeaf`。[兼容性查询](../../sysroot/src/scoop.graphics/native/shared/recording.cpp#L64) · [指针比较](../../sysroot/src/scoop.graphics/native/shared/graphics.h#L204) · [当前线程声明](../../sysroot/src/scoop.platform/src/concurrent/thread.scoop#L148)
+一个可逐项核查的 leaf 候选是 `drawingCompatible`，机器代码对应的 C++ 只读取两个资源的 GPU context 并比较指针，两轮分别调用 4,206、4,010 次，约占普通往返的 0.38%。图形资源的 owner 检查调用 `currentThreadId`，它已使用 `@GCLeaf`。[兼容性查询](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/native/shared/recording.cpp#L64) · [指针比较](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/native/shared/graphics.h#L204) · [当前线程声明](../../sysroot/src/scoop.platform/src/concurrent/thread.scoop#L148)
 
 ## 调用从哪里来
 
@@ -75,7 +75,7 @@ iPhone 上另起无逐调用计数的 Release Gallery，从 UIKit 调用 Scoop�
 | `NativeAccessibilityProjection.text` | 95,652 | 91,182 |
 | `NativeAccessibilityProjection.publishNode` 内的直接调用 | 47,933 | 45,693 |
 
-这五处合计占两轮边界次数的 70.74%、70.72%。`geometryHit` 可先从无障碍激活点的重复命中测试入手。对画布作用域，可将连续绘制操作放入同一个真正需要的作用域，并核对裁剪、变换与异常退出时的状态恢复。[激活点候选](../../sysroot/src/scoop.ui/src/accessibility/activation.scoop#L25) · [画布状态恢复](../../sysroot/src/scoop.graphics/src/drawing/canvas.scoop#L76)
+这五处合计占两轮边界次数的 70.74%、70.72%。`geometryHit` 可先从无障碍激活点的重复命中测试入手。对画布作用域，可将连续绘制操作放入同一个真正需要的作用域，并核对裁剪、变换与异常退出时的状态恢复。[激活点候选](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/accessibility/activation.scoop#L25) · [画布状态恢复](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/src/drawing/canvas.scoop#L76)
 
 表中前四项覆盖的五个机器调用站点都把静态根条目数 0 传给 `push_caller_roots`。它们合计贡献 739,396 / 705,596 个空根帧，约占对应窗口全部空根帧的 74%。可用现有 Gallery 在这些真实站点上复测编译器合并空根帧的收益。
 
@@ -83,9 +83,9 @@ iPhone 上另起无逐调用计数的 Release Gallery，从 UIKit 调用 Scoop�
 
 ## 实测减少无障碍文本的 C 调用
 
-iOS 的几何更新目前会回退到完整节点发布。`publishNode` 先调用 `put`，再逐一发布名称、描述、自动化 ID、值、错误和 URL 六个文本字段。iOS 共享的 C++ 后端中，`put` 为本次待提交的节点创建全新的 `State`，六个字段初始都是空的 optional。Scoop 遇到 `None` 时，再传空指针与长度 −1，C++ 将同一个字段设为空。两轮拖动由这个分支产生 72,326 / 68,946 次调用，分别占全部普通往返的 6.50% / 6.49%。[iOS 几何发布选择](../../sysroot/src/scoop.window/platform/ios/abi.scoop#L61) · [节点发布](../../sysroot/src/scoop.window/src/accessibility/bridge.scoop#L138) · [清空分支](../../sysroot/src/scoop.window/src/accessibility/bridge.scoop#L256) · [C++ 待提交状态](../../sysroot/src/scoop.window/native/accessibility/publication.cpp#L82)
+iOS 的几何更新目前会回退到完整节点发布。`publishNode` 先调用 `put`，再逐一发布名称、描述、自动化 ID、值、错误和 URL 六个文本字段。iOS 共享的 C++ 后端中，`put` 为本次待提交的节点创建全新的 `State`，六个字段初始都是空的 optional。Scoop 遇到 `None` 时，再传空指针与长度 −1，C++ 将同一个字段设为空。两轮拖动由这个分支产生 72,326 / 68,946 次调用，分别占全部普通往返的 6.50% / 6.49%。[iOS 几何发布选择](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/platform/ios/abi.scoop#L61) · [节点发布](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/src/accessibility/bridge.scoop#L138) · [清空分支](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/src/accessibility/bridge.scoop#L256) · [C++ 待提交状态](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/native/accessibility/publication.cpp#L82)
 
-私有 iOS 原型在刚执行 `put` 的路径上跳过六个字段中的 `None`。`Some("")` 仍然调用 C 入口并发送零长度字符串。用相同的 C++ 发布实现对六个字段逐项测试有值、空字符串、缺失、Unicode、上次有值本次清除和中途 abort，十次发布后仍能从快照读回预期的状态。[文本转换](../../sysroot/src/scoop.window/native/accessibility/publication.cpp#L45) · [提交快照](../../sysroot/src/scoop.window/native/accessibility/tree.cpp#L270)
+私有 iOS 原型在刚执行 `put` 的路径上跳过六个字段中的 `None`。`Some("")` 仍然调用 C 入口并发送零长度字符串。用相同的 C++ 发布实现对六个字段逐项测试有值、空字符串、缺失、Unicode、上次有值本次清除和中途 abort，十次发布后仍能从快照读回预期的状态。[文本转换](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/native/accessibility/publication.cpp#L45) · [提交快照](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/native/accessibility/tree.cpp#L270)
 
 在 4 轮目录上下短滚中，两个原版计数进程都发生 **81,138** 次普通 C 调用，两个原型进程都是 **75,730** 次。差值正好是原版的 **5,408 次**空字段发布，占这段全部普通往返的 **6.67%**。四个进程对有值字段都调用了 1,744 次，托管分配增量都是 18,432,328 字节。拖动时原型同样将空字段发布降为 0，实际呈现帧数会随轮次变化，因此采用固定短滚的数字衡量减少了多少往返。
 

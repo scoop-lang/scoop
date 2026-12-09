@@ -81,13 +81,13 @@ event routing 的 handler、capture、bubble 和 defaultAction 已经是普通�
 
 | API | 现状 | 建议 |
 | --- | --- | --- |
-| [HTTP 路由](../../sysroot/src/scoop.http.server/src/router.scoop) | 已有 RouterBuilder、RouteGroup 和同步 group 回调，build 冻结路由 | 高收益：添加 `routing { ... }`，group 改为接收者 lambda；沿用路由检查、中间件顺序和冻结边界 |
-| [JSON 构造](../../sysroot/src/scoop.json/src/builders.scoop) | 已迁移为 `jsonObject { ... }`／`jsonArray { ... }`，add 返回 Unit，构造和快照方法仅供库内部使用 | 已完成：保留重复字段拒绝、插入顺序及已有 JsonValue；库测试与实际跨 Cone 示例通过 |
-| [HTTP 客户端配置](../../sysroot/src/scoop.http.client/src/config.scoop) | HttpClientConfig 含 TLS、超时、池、重试、代理等多层不可变值 | 高收益：分组配置 builder 生成同一 Config；原有验证仍在配置边界完成 |
-| [HTTP 请求](../../sysroot/src/scoop.http.client/src/request.scoop) | 不可变 HttpRequest 组合 URL、fields、body、options | 请求／头／multipart 的装配适合 builder；发送仍显式调用，保留请求体的资源与重放规则 |
-| [URL](../../sysroot/src/scoop.url/src/builder.scoop) | `url { ... }`／`base.copy { ... }` 配置独立快照，encoded 组件使用属性，原文编码与追加操作返回 Unit | 保留 raw／encoded、整条 path／segment、空与缺失组件及已有 authority 网络解释 |
-| [Graphics Path](../../sysroot/src/scoop.graphics/src/drawing/path.scoop) | `path(fillRule = ...) { ... }` 返回独立 Path，追加／reset 返回 Unit | 临时 builder 在 use 中关闭，返回 Path 的所有权交给调用方；增量构造显式管理同一个 PathBuilder 实现 |
-| [CLI schema](../../sysroot/src/scoop.cli/src/cli.scoop) | 已有按类型元数据／注解生成 schema 的主路径 | 优先级低；只为实际手写 CliEntry 集合提供便捷入口，继续利用类型和注解 |
+| [HTTP 路由](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.server/src/router.scoop) | 已有 RouterBuilder、RouteGroup 和同步 group 回调，build 冻结路由 | 高收益：添加 `routing { ... }`，group 改为接收者 lambda；沿用路由检查、中间件顺序和冻结边界 |
+| [JSON 构造](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.json/src/builders.scoop) | 已迁移为 `jsonObject { ... }`／`jsonArray { ... }`，add 返回 Unit，构造和快照方法仅供库内部使用 | 已完成：保留重复字段拒绝、插入顺序及已有 JsonValue；库测试与实际跨 Cone 示例通过 |
+| [HTTP 客户端配置](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.client/src/config.scoop) | HttpClientConfig 含 TLS、超时、池、重试、代理等多层不可变值 | 高收益：分组配置 builder 生成同一 Config；原有验证仍在配置边界完成 |
+| [HTTP 请求](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.client/src/request.scoop) | 不可变 HttpRequest 组合 URL、fields、body、options | 请求／头／multipart 的装配适合 builder；发送仍显式调用，保留请求体的资源与重放规则 |
+| [URL](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.url/src/builder.scoop) | `url { ... }`／`base.copy { ... }` 配置独立快照，encoded 组件使用属性，原文编码与追加操作返回 Unit | 保留 raw／encoded、整条 path／segment、空与缺失组件及已有 authority 网络解释 |
+| [Graphics Path](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/src/drawing/path.scoop) | `path(fillRule = ...) { ... }` 返回独立 Path，追加／reset 返回 Unit | 临时 builder 在 use 中关闭，返回 Path 的所有权交给调用方；增量构造显式管理同一个 PathBuilder 实现 |
+| [CLI schema](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.cli/src/cli.scoop) | 已有按类型元数据／注解生成 schema 的主路径 | 优先级低；只为实际手写 CliEntry 集合提供便捷入口，继续利用类型和注解 |
 
 Point、Size、Rect、Duration 等小值构造已经简洁。网络发送、文件读写、资源关闭以及动画播放等动作也有明确执行语义，不需要为了外观一致而改成配置 builder。StringBuilder 和 ByteArrayBuilder 已明确排除，本次不修改它们的 API、实现或调用方式。
 

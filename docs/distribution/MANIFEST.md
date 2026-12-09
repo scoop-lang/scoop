@@ -1,62 +1,28 @@
-# 发行索引 schema 2
+# 发行索引 schema 3
 
-每次发行发布固定的 `manifest.toml`。安装器按记录的归档 ID 解析组件。下面是 Apple Silicon 宿主的索引节选，完整索引还列出其他目标和每个引用的归档。
+每次发行发布固定的 `manifest.toml`。安装器默认选择一个宿主工具链及其默认目标。用 `target add <triple>` 增加目标，用 `component add tooling` 单独安装编程 skill 与 VSIX。以下是 Windows 索引节选。
 
 ```toml
-schema = 2
+schema = 3
 release = "1.2.3"
 version = "1.2.3"
 revision = "<git revision>"
-sources = "sources"
-tools = "tools"
-vendor-llvm = "vendor-llvm"
+tooling = "tooling"
 
-[hosts.aarch64-apple-darwin]
-default-target = "aarch64-apple-darwin"
-targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "aarch64-apple-ios", "aarch64-apple-ios-sim", "aarch64-unknown-linux-ohos"]
-ios = ["aarch64-apple-ios", "aarch64-apple-ios-sim"]
-bin = "bin-aarch64-apple-darwin"
+[hosts.x86_64-pc-windows-gnullvm]
+toolchain = "toolchain-x86_64-pc-windows-gnullvm"
+default-target = "x86_64-pc-windows-msvc-ucrt"
+targets = ["x86_64-pc-windows-msvc-ucrt", "x86_64-w64-windows-llvm-mingw-msvcrt", "x86_64-w64-windows-llvm-mingw-ucrt", "aarch64-unknown-linux-ohos"]
 
-[targets.aarch64-apple-ios]
-base = "lib-base-aarch64-apple-ios"
-gui = "lib-gui-aarch64-apple-ios"
-vendor-base = ["vendor-base-common", "vendor-backtrace"]
-vendor-gui = ["vendor-gui-common"]
+[targets.x86_64-w64-windows-llvm-mingw-ucrt]
+target = "target-x86_64-w64-windows-llvm-mingw-ucrt"
 
-[targets.aarch64-apple-darwin]
-base = "lib-base-aarch64-apple-darwin"
-gui = "lib-gui-aarch64-apple-darwin"
-profiling = "lib-profiling-aarch64-apple-darwin"
-
-[targets.aarch64-unknown-linux-ohos]
-base = "lib-base-aarch64-unknown-linux-ohos"
-gui = "lib-gui-aarch64-unknown-linux-ohos"
-native = "native-aarch64-unknown-linux-ohos"
-vendor-base = ["vendor-base-common", "vendor-backtrace"]
-vendor-gui = ["vendor-gui-common", "vendor-gui-hmos"]
-
-[archives.tools]
-path = "scoop-1.2.3-tools.tar.xz"
+[archives.tooling]
+path = "scoop-1.2.3-tooling.tar.xz"
 size = 12345
 sha256 = "<64 lowercase hex digits>"
 ```
 
-默认安装选择宿主 `bin`、全局 `tools` 和 `sources`、所选目标的 `base` 与必需的 `native`。各目标的 `requirements` 记录对应 OS、SDK 与 ABI 的要求。GUI 可单独追加，安装器同时选取同目标的 base。Apple Silicon 的 `ios` 可一次选择两套目标的 base 与 GUI。musl 提供 base。
+每个宿主和目标保留各自的 `requirements`。同一目标 ID 只引用一份归档，可跨宿主复用。每个目标归档按 triple 安装四种 runtime、四个系统库、目标文档及原生链接输入。MinGW 与鸿蒙目标自带相应 SDK 资源，支持 profiling 的目标同时带采集与反馈构建所需变体。MSVC 目标在宿主上使用 Windows SDK。Apple 宿主的 `ios` 选择同时安装真机和模拟器两个目标。其余 Cone 由 PM 从 registry 获取。
 
-`profiling` 是同 target 的可选完整模板/采集组件，缺省安装不选择它。引用存在时，归档提供 Profiling/full 与 Release/full 两套系统库、训练位置映射、profiling runtime 和目标 compiler-rt profile archive；两套库均包含该目标所有系统 Cone。它依赖同 target 的 base 及原有必要 native 组件；使用 GUI 的 native 资源仍需 gui。不存在引用表示这个 release/target 未提供该组件。追加、移除与升级沿既有组件选择，不把它当作新的 target 或版本。
-
-`component add vendor-base --target T` 和 `component add vendor-gui --target T` 按数组选择上游源码。多个目标共用的归档只下载一次，最后一个使用它的选择撤销时才删除。整组 `vendor` 包含可选的宿主 `vendor-llvm` 以及已选目标和库对应的上游源码。更新时继承这些选择。
-
-每个归档对应一个 `manifest-<组件 ID>.toml`。宿主片段声明可消费的目标，base 片段声明目标所需的其他组件。共享作业只生产一次 tools、sources 和原始 vendor 源码。鸿蒙目标的三个机器包由 Apple Silicon 生产，四个宿主引用相同的 ID。发布时按本次作业的清单收集归档及片段，检查发行身份、引用、文件和大小，最后更新固定索引。每个归档的 SHA-256 在生成时计算。[构建设计](COMPONENT-BUILD-DESIGN.md) · [发行工作流](../../.github/workflows/release.yml)
-
-本地按组件汇总时，`package_manifest.py --local` 需要宿主、tools、sources、所选目标的 base 和运行该目标所需的 native。GUI 二进制已归档即可列入索引，每组 vendor 源码所需的归档齐全后即可单独列入。iOS 整组在真机和模拟器的基础库与 GUI 都具备时提供。正式发行仍核对全部计划归档。
-
-官网镜像先上传归档，再发布 `versions/<版本>.toml`。最后更新的 `latest.toml` 是独立的指针格式。
-
-```toml
-schema = 1
-release = "1.2.3"
-manifest = "versions/1.2.3.toml"
-```
-
-追加组件使用已安装版本的固定索引。离线或私有镜像可传入本地或 HTTP(S) manifest。
+每个归档记录文件名、字节数与 SHA-256。镜像将文件名重写为下载 URL。生产清单要求宿主声明的全部目标及所有归档完整；本地构建只列出所选的目标。组件列表和发布顺序见[发布设计](DESIGN.md)。

@@ -67,7 +67,6 @@ Windows 宿主的主驱动安装为 `sco.exe`，避免与已有 Scoop 包管理�
   libexec/llvm/bin/                          宿主 Clang、LLD、LLVM 工具
   libexec/llvm/lib/                          宿主 LLVM 库
   libexec/llvm/lib/clang/<version>/include/   Clang builtin headers
-  libexec/mingw/include/                     公共 MinGW 与 libc++ 头（bin）
   libexec/scoop/include/unwind/              最终链接探测用 unwind 头（bin）
   lib/x86_64-pc-windows-msvc-ucrt/
     *.slib、runtime、各 native 组件
@@ -81,7 +80,7 @@ Windows 宿主的主驱动安装为 `sco.exe`，避免与已有 Scoop 包管理�
   include/                                  Scoop 公开 C 头文件
 ```
 
-MinGW 的目标 toolchain 仅保存数据：`include/_mingw.h`、`include/c++/v1/__config_site`、`x86_64-w64-mingw32/lib` 和所需的 `lib/clang/22/lib/windows`。公共头和宿主工具只随 bin 交付一次，目标 native 包不带 executable、Python、其他架构或操作系统资源；base／GUI 只保存链接产物、runtime 索引和许可。C、C++、RC 与最终链接共用解析结果，按目标配置头、Clang builtin 和公共 SDK 的实际顺序设置搜索路径；compiler-rt 指向所选目标。宿主工具位置由实际 executable 确定，Scoop `--sysroot` 单独选择目标数据。显式完整外部 native prefix 不混入随包公共头。详见[发行组件设计](../distribution/DESIGN.md)。
+每个 MinGW 目标包在 `lib/<triple>/toolchain` 保存所选 CRT 的全部 C／libc++ 开发头、启动对象、导入库、静态库和 compiler-rt builtins。宿主包提供一套 Clang／clang-cl、LLD 及 LLVM 工具。
 
 显式 Microsoft native sysroot 使用根下的 `msvc.toml` 指向开发资源；相对路径以该根解析，三个宿主使用相同格式。未提供显式根时，Windows 宿主从 Build Tools／SDK 定位实际 include 与 library 路径。下面是本地验证配置示例，版本号不是 canonical target 的组成部分：
 

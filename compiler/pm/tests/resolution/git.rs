@@ -169,3 +169,44 @@ fn git_workspaces_same_repo_paths_selectors_updates_and_submodules_use_exact_com
     success(pm(root, &root.join("app"), &["resolve"]));
     assert_eq!(selected(&root.join("app"), "json").0, first);
 }
+
+#[test]
+fn packaging_pins_the_declared_git_source_and_ignores_development_overrides() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let original = root.join("original");
+    let published = "https://packages.example.org/original.git";
+    init(&original);
+    write(&original.join("lib/Cone.toml"), &cone("helper", "1.2.0"));
+    let revision = commit(&original);
+    let project = root.join("project");
+    write(
+        &root.join("replacement/Cone.toml"),
+        &cone("helper", "9.9.9"),
+    );
+    write(
+        &project.join("Cone.toml"),
+        &format!(
+            "{}\n[dependencies]\n'org.example:helper'={{git='{published}',branch='main',subdir='lib'}}\n[overrides]\n'org.example:helper'={{path='../replacement'}}\n",
+            cone("draw", "1.0.0")
+        ),
+    );
+    let local_url = url::Url::from_directory_path(&original).unwrap();
+    let result = Command::new(env!("CARGO_BIN_EXE_scoop-pm"))
+        .current_dir(&project)
+        .args(["package", "--list", "--package-cache-dir"])
+        .arg(root.join("cache"))
+        .env("GIT_CONFIG_COUNT", "2")
+        .env("GIT_CONFIG_KEY_0", "protocol.file.allow")
+        .env("GIT_CONFIG_VALUE_0", "always")
+        .env("GIT_CONFIG_KEY_1", format!("url.{local_url}.insteadOf"))
+        .env("GIT_CONFIG_VALUE_1", published)
+        .output()
+        .unwrap();
+    let listed = success(result);
+    assert!(
+        listed.contains(&revision) && listed.contains("=1.2.0") && listed.contains(published),
+        "{listed}"
+    );
+    assert!(!listed.contains("9.9.9") && !listed.contains("replacement"));
+}

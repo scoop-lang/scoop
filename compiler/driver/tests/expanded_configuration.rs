@@ -33,6 +33,7 @@ fn child_checks_workspace_configuration_without_reinterpreting_the_manifest() {
                 manifest_path: host(&root.join("Cone.toml")),
                 manifest_text: text.into(),
                 manifest,
+                static_libraries: Default::default(),
                 metadata: Default::default(),
             }),
         },

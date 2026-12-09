@@ -93,10 +93,15 @@ impl<'a> Preparation<'a> {
             }
         }
         let target_root = crate::target_library_root(sysroot, compiler.c().target());
+        let public = sysroot.join("share/scoop/include");
+        let public = if public.is_dir() {
+            public
+        } else {
+            sysroot.join("include")
+        };
         let roots = InputRoots {
             cone: manifest.real_root().to_path_buf(),
-            public: sysroot
-                .join("include")
+            public: public
                 .canonicalize()
                 .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?,
             target: match target_root.canonicalize() {

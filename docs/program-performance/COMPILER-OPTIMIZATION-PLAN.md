@@ -6,7 +6,7 @@
 
 ## 基线与交付顺序
 
-源码基线为 `2cd422d89`。以下观测取自在 macOS ARM64 上用 `0bf29074c` 编译的 release 程序，两次提交之间相关优化实现一致。布局样例沿用了标准库声明。候选字节数按该目标的字段大小和对齐推算，吞吐与停顿收益有待比较。[DurationParts](../../sysroot/src/scoop.std/src/time/duration_parts.scoop) · [JsonNode](../../sysroot/src/scoop.json/src/json.scoop) · [JsonValueKind](../../sysroot/src/scoop.json/src/value_kind.scoop)
+源码基线为 `2cd422d89`。以下观测取自在 macOS ARM64 上用 `0bf29074c` 编译的 release 程序，两次提交之间相关优化实现一致。布局样例沿用了标准库声明。候选字节数按该目标的字段大小和对齐推算，吞吐与停顿收益有待比较。[DurationParts](../../sysroot/src/scoop.std/src/time/duration_parts.scoop) · [JsonNode](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.json/src/json.scoop) · [JsonValueKind](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.json/src/value_kind.scoop)
 
 | 样例 | 调研实测 | 实施后的验收目标 |
 | --- | --- | --- |
@@ -47,14 +47,14 @@ enum 等形共享与删除 `@InteriorMutable` 已分别交付。四项按字段�
 
 | 交付顺序 | 允许的变换与必要条件 | release 验收 |
 | --- | --- | --- |
-| 1. 副本更新与投影 | `val q = p.{x: nextX()}` 后只取 `q.y` 时沿原快照读取 `y`。把 `nextX()` 的调用、副作用和异常保留在更新处。连续更新按各自求值顺序覆盖字段。循环合流只给真正变化的字段传迭代值。 | 统计热循环中整值复制、载入与存储。验证 RHS 抛出、两次更新及 `@CLayout` 物化。实测问卷 `skip()` 中只改 `skipped` 的路径，检查 `State.value` 的订阅读取、setter 发布和实际观察到的通知。[问卷实现](../../sysroot/src/scoop.ui.component/src/questionnaire/state.scoop) |
+| 1. 副本更新与投影 | `val q = p.{x: nextX()}` 后只取 `q.y` 时沿原快照读取 `y`。把 `nextX()` 的调用、副作用和异常保留在更新处。连续更新按各自求值顺序覆盖字段。循环合流只给真正变化的字段传迭代值。 | 统计热循环中整值复制、载入与存储。验证 RHS 抛出、两次更新及 `@CLayout` 物化。实测问卷 `skip()` 中只改 `skipped` 的路径，检查 `State.value` 的订阅读取、setter 发布和实际观察到的通知。[问卷实现](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/questionnaire/state.scoop) |
 | 2. 跨 safepoint 活跃根 | 按投影与各后继的用途计算活跃字段，在调用前提取所需引用，复用现有根定稿、搬迁与恢复机制。整值作为实参时覆盖它在被调方执行期间需要的全部根。 | 比较 `RootPair` 的入口与内层 `gcCollect()` 的两张机器根表，内层只读 `first` 时从 2 个根减为 1 个。另验异常后继读取 `second`、整值传参及移动 GC 后的字段值。与下文“按字段保留跨点活跃根”合并交付。 |
 | 3. 已知 enum 变体 | 已构造的变体或已通过 tag 判断的同一快照提供 tag 和 payload 事实。支配路径上复用投影，构造后立即匹配可省去中间值。重新读取可变属性取得新的快照。 | 检查重复 tag 比较、payload 载入和整值物化。反例用两次 getter 读取返回不同变体。验证 `when` 首匹配、guard 副作用顺序及移动 GC 后的引用恢复。 |
 | 4. 数组元素字段写回 | 对 `a[i] = a[i].{x: newX}`，先证实数组与索引相同、元素已初始化、读取至存储期间别名和其他线程均不能改写该槽。仅在这些条件成立时写入变化字段。 | 整数字段变化时检查最终机器码中的字段 store，以及未变引用的载入、存储和卡标记。RHS 经别名改写同一元素时从原快照执行完整赋值。RHS 抛出时保留已经发生的副作用并跳过最终写回。旧代数组写入新引用仍须经屏障，在 minor GC 后可读。 |
 
 ### 副本更新与投影的实施结果
 
-release MIR 沿逻辑字段拆分未取址的 struct 与 tuple 局部。多字段更新先按原顺序求出右值，再提交新快照。交换两个字段、第二个更新抛出后在 catch 读取旧值、tuple 求值顺序及 `@CLayout` 按值返回均已覆盖。问卷 Cone 的测试让真实 `ApplicationComponent.render()` 读取可选题答案，随后调用 `skip()`。首轮观察到未跳过，setter 发布后触发第二次渲染，观察到已跳过。[字段用例](../../tests/fixtures/compiler-correctness/optimization/lowering/value-fields/program.scoop) · [问卷订阅用例](../../sysroot/src/scoop.ui.component/tests/questionnaire_observation.scoop)
+release MIR 沿逻辑字段拆分未取址的 struct 与 tuple 局部。多字段更新先按原顺序求出右值，再提交新快照。交换两个字段、第二个更新抛出后在 catch 读取旧值、tuple 求值顺序及 `@CLayout` 按值返回均已覆盖。问卷 Cone 的测试让真实 `ApplicationComponent.render()` 读取可选题答案，随后调用 `skip()`。首轮观察到未跳过，setter 发布后触发第二次渲染，观察到已跳过。[字段用例](../../tests/fixtures/compiler-correctness/optimization/lowering/value-fields/program.scoop) · [问卷订阅用例](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/tests/questionnaire_observation.scoop)
 
 macOS ARM64 上，对两个 Long 的 `@CLayout` 值更新 `x` 后只返回 `y`，原 release 机器码已经消除了整值复制。两边都执行 `nextX()`，函数 text 同为 64 B。对于含两个 String 的循环状态，原机器码也没有整值 store，但循环 poll 保活两个引用。字段传播后只有整数 `count` 参与迭代，循环 poll 留下一个引用，内层每 64 轮回到外层检查一次。函数 text 为 148 → 236 B。约 6400 万次更新，预热后 11 组交错运行的中位数为 27.61 → 23.23 ms，两边校验和均为 2048000032000007。该基准的一次冷编译为 6.06 → 6.05 s，程序 `__text` 为 191220 → 191308 B。[循环基准](../../tests/benchmarks/small-values/field-updates.scoop)
 
@@ -177,7 +177,7 @@ release 在常规内联之后检查仍保留的 Strong 直调。普通 class 在
 | 优化 | 第一步与实现位置 | 验收 |
 | --- | --- | --- |
 | 循环范围与分块 | 在 MIR 先识别倒序单位步长，再覆盖常量步长和运行期已证非负的起点。复用现有有界内层、边界 guard 与原循环后备。对可能溢出的步进使用原整数语义。先对照实现 §2.19 和 runtime §3.2 的分块条件。[循环识别](../../compiler/mir-lower/src/optimization/poll_chunks/recognize.rs) | 正序／倒序都验证零次、短尾和长循环。比较每块 poll、逐元素边界检查和吞吐，保留首次越界前的写入以及提前退出结果。[数组边界基准](ARRAY-BOUNDS.md) |
-| `when` 多路分派 | 在 MIR 把同一已求值 subject 的互斥 enum tag 或内建整数常量分组，模式失败和 guard 失败共享后续决策块。将全部后继纳入 CFG 和活跃性分析，经 MIR／LIR 多路分支交由 LLVM 选择比较树或跳转表。以语言 §5 规定的首个匹配和 guard 求值顺序为准。[当前分支 lowering](../../compiler/mir-lower/src/body/when.rs) | 用 `JsonValue.kind` 的六个变体和一个稀疏整数分支比较代码大小、热分派耗时。另验 subject 只求值一次，以及重叠模式与有副作用 guard 的顺序。[JSON 分派实例](../../sysroot/src/scoop.json/src/value.scoop) |
+| `when` 多路分派 | 在 MIR 把同一已求值 subject 的互斥 enum tag 或内建整数常量分组，模式失败和 guard 失败共享后续决策块。将全部后继纳入 CFG 和活跃性分析，经 MIR／LIR 多路分支交由 LLVM 选择比较树或跳转表。以语言 §5 规定的首个匹配和 guard 求值顺序为准。[当前分支 lowering](../../compiler/mir-lower/src/body/when.rs) | 用 `JsonValue.kind` 的六个变体和一个稀疏整数分支比较代码大小、热分派耗时。另验 subject 只求值一次，以及重叠模式与有副作用 guard 的顺序。[JSON 分派实例](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.json/src/value.scoop) |
 | 协程 frame 槽复用 | 利用各挂起点已有的活跃集合，为从不同时存活且物理类型与 scan 相同的 local 分配同一字段。保留各自的逻辑 saved value 身份，按状态保存、恢复和清除引用。按实现 §2.3、§2.13 及 runtime §8 确定跨 profile 共享 frame 的布局。[frame 构造](../../compiler/mir-lower/src/coroutine/frame.rs) | 两次真实挂起的程序覆盖互斥与同时存活两组 local，检查恢复值、异常／取消和挂起期间搬迁。比较 frame 字节、分配量及旧引用清除，并验证混合 profile 的共享实例。[协程基准](../../tests/benchmarks/coroutines/README.md) |
 | 反馈指导的去虚拟化与内联（PGO） | 先用现有符号采样定位仍热的间接调用，再在训练构建记录该调用点的接收者频率。编译时为高频目标生成类型检查与直接调用，未命中执行完整动态分派。以实现 §2.9、§2.19 为起点，将实际消费的 profile 作为构建输入。已有 exact receiver 的静态去虚拟化继续优先。[分派实现](../../compiler/mir-lower/src/optimization/dispatch.rs) · [现有 CPU 归因](CPU-PROFILING.md) | 用集合遍历或 UI 分派训练，在独立输入上比较普通 release 与反馈构建，记录命中率、耗时和 text 增量。增加接收者分布变化及缺少匹配记录的对照，检验后备路径。[跨 Cone 成员基准](../../tests/benchmarks/inlining/members/README.md) |
 
@@ -243,7 +243,7 @@ release MIR 将同一未取址 local 上至少三个不同的整数常量或普�
 
 先在 macOS ARM64 验证各项实现，再在 Linux GNU x86-64、Windows MSVC UCRT x86-64 分别用补丁版 LLVM 22.1.8 编译工作分支 `b03b13b13` 的宿主工具、runtime 和目标库。定向验收覆盖本计划实际改动的路径。
 
-- **macOS ARM64**。20 项正式 fixture、29 个配置、120 个子进程和 4 份产物快照通过。另运行真实问卷组件，首次渲染读到 `skipped == false`，调用 `skip()` 后恰好再次渲染并读到 `true`。每项优化的单变更 A/B 记录见上文。[问卷订阅测试](../../sysroot/src/scoop.ui.component/tests/questionnaire_observation.scoop)
+- **macOS ARM64**。20 项正式 fixture、29 个配置、120 个子进程和 4 份产物快照通过。另运行真实问卷组件，首次渲染读到 `skipped == false`，调用 `skip()` 后恰好再次渲染并读到 `true`。每项优化的单变更 A/B 记录见上文。[问卷订阅测试](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/tests/questionnaire_observation.scoop)
 - **Linux GNU x86-64**。同样的 20 项、29 个配置全部通过。用 ELF 对象里的调用重定位核对 compact GC 表，`fieldAfterGc` 的入口 poll 在返回 PC 46 保留 2 个根。`gcCollect()` 在基线 PC 81 有 2 个根，当前 PC 73 有 1 个根。整值传出的 `passWhole` 在入口、收集和间接调用处仍各有 3 个根。移动和 minor GC 下，正常和异常分支均返回预期字段。[字段根样例](../../tests/fixtures/compiler-correctness/optimization/lowering/value-field-roots/program.scoop)
 - **Windows MSVC UCRT x86-64**。相同的字段、enum、数组写屏障和异常用例在原生进程中通过 moving 与 minor GC。四项字段优化已纳入正式 Windows fixture 选择。COFF 的 `fieldAfterGc` 入口 PC 44 保留 2 个根，收集调用由基线 PC 79 的 2 个根变为当前 PC 71 的 1 个根，`passWhole` 的三个站点各有 3 个根。另外验证了按值复制原子引用、三种分块循环配置，以及实际接收者反馈的命中、未命中和缺失记录路径。[四项字段优化](#mir-按字段传播值) · [循环分块](#循环-poll-分块的实施结果)
 

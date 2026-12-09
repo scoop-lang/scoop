@@ -25,6 +25,7 @@ pub(super) struct Request<'a> {
     pub enable_startup_stats: bool,
     pub output: &'a Path,
     pub native_outputs: &'a [scoop_toolchain::NativeLibraryOutput],
+    pub bundled: &'a std::collections::BTreeMap<String, PathBuf>,
 }
 
 impl Request<'_> {

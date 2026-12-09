@@ -39,6 +39,14 @@ impl DependencyCoordinateKey {
         }
     }
 
+    pub fn is_system_library(&self) -> bool {
+        self.group == "scoop"
+            && matches!(
+                self.name.as_str(),
+                "scoop.core" | "scoop.std" | "scoop.test" | "scoop.platform"
+            )
+    }
+
     pub fn group(&self) -> &str {
         &self.group
     }

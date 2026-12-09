@@ -89,7 +89,14 @@ pub(super) fn source_node(
     )
     .map_err(error)?
     .with_input_root(config.input_root.to_path_buf().map_err(error)?)
-    .with_shared_source(shared_source);
+    .with_shared_source(shared_source)
+    .with_static_libraries(
+        config
+            .static_libraries
+            .into_iter()
+            .map(|(name, path)| Ok((name, path.to_path_buf().map_err(error)?)))
+            .collect::<Result<_, BuildGraphDiscoveryError>>()?,
+    );
     Ok(GraphNode::ManifestSource(Box::new(manifest)))
 }
 

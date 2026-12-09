@@ -19,7 +19,7 @@ struct Registry {
 }
 
 #[derive(Default)]
-pub(super) struct LoadedConfig {
+pub(crate) struct LoadedConfig {
     pub registry: Option<RegistryUrl>,
     pub input: Option<(PathBuf, Option<FileStamp>)>,
 }
@@ -37,7 +37,7 @@ pub(crate) fn path() -> Option<PathBuf> {
     directory.map(|directory| directory.join("scoop/config.toml"))
 }
 
-pub(super) fn registry(cache: &PackageCache) -> PmResult<LoadedConfig> {
+pub(crate) fn registry(cache: &PackageCache) -> PmResult<LoadedConfig> {
     let Some(path) = path() else {
         return Ok(LoadedConfig::default());
     };

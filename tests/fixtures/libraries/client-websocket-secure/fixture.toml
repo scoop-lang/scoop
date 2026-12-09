@@ -7,10 +7,10 @@ support = [
     "../client-websocket/wire.py",
     "../client-idle/wire.py",
     "../client-network/peer.py",
-    "../../../../sysroot/src/scoop.crypto/test-certificates/src/root.scoop",
-    "../../../../sysroot/src/scoop.crypto/test-certificates/src/server.scoop",
-    "../../../../sysroot/src/scoop.crypto/test-certificates/src/intermediate.scoop",
-    "../../../../sysroot/src/scoop.crypto/test-certificates/src/client.scoop",
+    "../../../../sysroot/libraries/base/src/scoop.crypto/test-certificates/src/root.scoop",
+    "../../../../sysroot/libraries/base/src/scoop.crypto/test-certificates/src/server.scoop",
+    "../../../../sysroot/libraries/base/src/scoop.crypto/test-certificates/src/intermediate.scoop",
+    "../../../../sysroot/libraries/base/src/scoop.crypto/test-certificates/src/client.scoop",
 ]
 tools = ["scoop", "scoopc", "python"]
 when = { os = ["darwin", "linux"] }
@@ -23,13 +23,13 @@ files = [
     {copy = {from = "${fixture}/peer.py", to = "${work}/peer.py"}},
     {copy = {from = "${repo}/tests/fixtures/libraries/client-websocket/peer_server.py", to = "${work}/peer_server.py"}},
     {copy = {from = "${repo}/tests/fixtures/libraries/client-websocket/wire.py", to = "${work}/wire.py"}},
-    {copy = {from = "${repo}/sysroot/src/scoop.crypto/test-certificates/src/root.scoop", to = "${work}/consumer/src/root.scoop"}},
+    {copy = {from = "${repo}/sysroot/libraries/base/src/scoop.crypto/test-certificates/src/root.scoop", to = "${work}/consumer/src/root.scoop"}},
     {copy = {from = "${repo}/tests/fixtures/libraries/client-websocket/consumer/src/session.scoop", to = "${work}/consumer/src/session.scoop"}},
     {copy = {from = "${repo}/tests/fixtures/libraries/client-idle/wire.py", to = "${work}/h2_wire.py"}},
     {copy = {from = "${repo}/tests/fixtures/libraries/client-network/peer.py", to = "${work}/network_support.py"}},
-    {copy = {from = "${repo}/sysroot/src/scoop.crypto/test-certificates/src/server.scoop", to = "${work}/consumer/src/server.scoop"}},
-    {copy = {from = "${repo}/sysroot/src/scoop.crypto/test-certificates/src/intermediate.scoop", to = "${work}/consumer/src/intermediate.scoop"}},
-    {copy = {from = "${repo}/sysroot/src/scoop.crypto/test-certificates/src/client.scoop", to = "${work}/consumer/src/client.scoop"}},
+    {copy = {from = "${repo}/sysroot/libraries/base/src/scoop.crypto/test-certificates/src/server.scoop", to = "${work}/consumer/src/server.scoop"}},
+    {copy = {from = "${repo}/sysroot/libraries/base/src/scoop.crypto/test-certificates/src/intermediate.scoop", to = "${work}/consumer/src/intermediate.scoop"}},
+    {copy = {from = "${repo}/sysroot/libraries/base/src/scoop.crypto/test-certificates/src/client.scoop", to = "${work}/consumer/src/client.scoop"}},
 ]
 
 [[steps]]

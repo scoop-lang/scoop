@@ -23,7 +23,7 @@ pub(super) fn execute(args: &[OsString], sysroot: Option<PathBuf>) -> BuildResul
     let mut filename = OsString::from("scoop-");
     filename.push(name);
     let filename = scoop_toolchain::host_executable_name(filename);
-    let mut executable = sysroot.join("commands").join(&filename);
+    let mut executable = sysroot.join("libexec/scoop/commands").join(&filename);
     if !executable.try_exists().map_err(config)?
         && let Some(shared) = scoop_toolchain::shared_commands_root()
     {
@@ -59,8 +59,8 @@ mod tests {
     fn external_command_receives_the_selected_driver_and_sysroot() {
         let temporary = tempfile::tempdir().unwrap();
         let root = temporary.path().join("selected root");
-        std::fs::create_dir_all(root.join("commands")).unwrap();
-        let command = root.join("commands/scoop-probe");
+        std::fs::create_dir_all(root.join("libexec/scoop/commands")).unwrap();
+        let command = root.join("libexec/scoop/commands/scoop-probe");
         std::fs::write(
             &command,
             b"#!/bin/sh\nprintf '%s\\n' \"$SCOOP_DRIVER\" \"$SCOOP_SYSROOT\" > \"$1\"\n",

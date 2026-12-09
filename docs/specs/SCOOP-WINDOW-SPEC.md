@@ -128,7 +128,7 @@ AppKit 使用原生内容尺寸／桌面坐标、titlebar 按钮、window level�
 
 createWindow 默认创建非模态的独立顶层窗口，也可通过 WindowRelation.Owned 建立固定的原生归属关系，通过 WindowRole.Tool 请求工具面板。关系、相对叠放、可见性意图与后代先销毁的合同见[归属与模态规范](SCOOP-WINDOW-MODAL-SPEC.md)。最后一个窗口实际 Destroyed 后，LastWindowPolicy.Exit 才触发应用退出；默认 KeepRunning，详见第 7 节。
 
-现有 [Darwin 测试](../../sysroot/src/scoop.window/tests/application.scoop)与 [Win32 测试](../../sysroot/src/scoop.window/test-windows/application.scoop)包含双窗口、不同 WindowId、分别请求销毁和重复销毁的用例。它们不构成模态窗口或父子窗口关系的实现证明。
+现有 [Darwin 测试](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/tests/application.scoop)与 [Win32 测试](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/test-windows/application.scoop)包含双窗口、不同 WindowId、分别请求销毁和重复销毁的用例。它们不构成模态窗口或父子窗口关系的实现证明。
 
 ### 4.2 装饰与窗口外观
 

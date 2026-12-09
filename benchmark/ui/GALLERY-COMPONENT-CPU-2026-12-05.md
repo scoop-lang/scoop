@@ -32,7 +32,7 @@ WindowServer 同时服务整张桌面，无法把该列全部归给某个窗口�
 
 ## 每帧还在做什么
 
-单独构建带计数的 UI 库，统计一轮完整输入中真正执行的操作。新段落排版是公共 UI `ParagraphCache` 在自然宽或指定宽度下创建 `TextLayout` 的次数。它覆盖整页的文字，底层字体塑形缓存的命中情况另计。时间和分配数据来自另一组使用发行库的进程。[段落布局入口](../../sysroot/src/scoop.graphics.text/src/paragraph.scoop#L31)
+单独构建带计数的 UI 库，统计一轮完整输入中真正执行的操作。新段落排版是公共 UI `ParagraphCache` 在自然宽或指定宽度下创建 `TextLayout` 的次数。它覆盖整页的文字，底层字体塑形缓存的命中情况另计。时间和分配数据来自另一组使用发行库的进程。[段落布局入口](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics.text/src/paragraph.scoop#L31)
 
 | 输入 | 呈现帧 | Gallery 根 render | 新建 NodeLayout | 公共段落新排版 | 控件内部的实际调用 |
 | --- | ---: | ---: | ---: | ---: | --- |
@@ -43,7 +43,7 @@ WindowServer 同时服务整张桌面，无法把该列全部归给某个窗口�
 | CommandBar 同项内移动 | 23 | 0 | 112 | 13 | 工具栏外层 measure 1 次，溢出计划计算 3 次，包括初次进入 |
 | Button 页固定请求 120 帧 | 120 | 0 | 0 | 0 | 每帧选中布局遍历 510 个节点，159 次场景缓存命中，缓存命令中仍有 101 次输入放置与 132 次语义几何登记 |
 
-布局请求先匹配版本、方向、约束和实际读取的布局环境。同一轮允许保留多种试测结果，跨轮保留最终选中的完整结果。根命中后，`finishMeasurement` 仍沿子结果递归。`LayoutStore.finish` 随后扫描保留结果、更新节点的布局依赖。Gallery 根视图已经包在 `cachedScene` 中，命中后仍会回放子项、绘图、输入放置和语义几何。在现有场景外再包一层相同的缓存，仍然会走这条回放路径。[Gallery 根场景](../../sysroot/src/scoop.ui.component/examples/shadcn/src/gallery.scoop#L104) · [根帧](../../sysroot/src/scoop.ui/src/host/root.scoop#L160) · [布局查找](../../sysroot/src/scoop.ui/src/layout/measure.scoop#L139) · [选中布局遍历](../../sysroot/src/scoop.ui/src/layout/finish.scoop#L4) · [结果保留](../../sysroot/src/scoop.ui/src/layout/result.scoop#L93) · [场景回放](../../sysroot/src/scoop.ui/src/layout/scene_cache.scoop#L51)
+布局请求先匹配版本、方向、约束和实际读取的布局环境。同一轮允许保留多种试测结果，跨轮保留最终选中的完整结果。根命中后，`finishMeasurement` 仍沿子结果递归。`LayoutStore.finish` 随后扫描保留结果、更新节点的布局依赖。Gallery 根视图已经包在 `cachedScene` 中，命中后仍会回放子项、绘图、输入放置和语义几何。在现有场景外再包一层相同的缓存，仍然会走这条回放路径。[Gallery 根场景](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/src/gallery.scoop#L104) · [根帧](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/host/root.scoop#L160) · [布局查找](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/layout/measure.scoop#L139) · [选中布局遍历](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/layout/finish.scoop#L4) · [结果保留](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/layout/result.scoop#L93) · [场景回放](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/layout/scene_cache.scoop#L51)
 
 Instruments Time Profiler 另录四次，限 Gallery PID 的 Running 样本，各去掉输入区间首尾约 100 ms。下表各列均包含子调用，允许重叠。GC 统计标记工作线程及收集入口，GPU 提交列为 CPU 端的 MetalFrame.submit。
 
@@ -58,10 +58,10 @@ Instruments Time Profiler 另录四次，限 Gallery PID 的 Running 样本，�
 
 ## 四个热点的区别
 
-- **Button**。Continue 的回调只增加计数，但计数文本是在 Gallery 根的 render 中读取的。每次点击都会重新创建目录和详情描述，包括目录项的闭包，再协调已经挂载的组件。按钮本身已经缓存表面尺寸，单纯外观变化可以只请求场景更新。[计数读取](../../sysroot/src/scoop.ui.component/examples/shadcn/src/gallery_demo.scoop#L172) · [目录构造](../../sysroot/src/scoop.ui.component/examples/shadcn/src/gallery.scoop#L275) · [按钮尺寸复用](../../sysroot/src/scoop.ui.component/src/actions/ink.scoop#L98)
-- **Slider**。数值读数已经独立订阅。滑轨确实需要移动拇指、更新填充和命中几何。拇指尺寸在实测中完整复用，额外工作出现在父布局和其他文本。Flex 会试测自然尺寸，分配主轴尺寸，必要时按交叉轴拉伸再测。节点跨帧只留选中结果，段落也只保存最近一次宽度及对应行内几何。下面的双宽度原型直接验证了相同文本反复使用两个宽度的开销。[读数订阅](../../sysroot/src/scoop.ui.component/examples/shadcn/src/slider.scoop#L33) · [滑轨测量和放置](../../sysroot/src/scoop.ui.component/src/slider/component.scoop#L73) · [Flex 试测](../../sysroot/src/scoop.ui.component/src/layout/flex.scoop#L63) · [段落缓存](../../sysroot/src/scoop.ui/src/text/cache.scoop#L22)
-- **Tree**。默认的 36 点固定行高、可见区及预留行、吸顶祖先、行高索引及按 key 取行的机制都在工作。344 次树布局共向框架请求测量 5,108 行次，平均每轮约 15 行，其中只有 293 次实际执行行元素的 measure。页面总成本还包括五列行内容、裁剪与合成、滚动引起的输入和可访问性几何变化。优先复用窗口内继续可见的稳定行，保留新进视口、吸顶边界和编辑焦点真正需要更新的部分。[可见区与按行去重](../../sysroot/src/scoop.ui.component/src/tree/layout.scoop#L124) · [行高索引](../../sysroot/src/scoop.ui.component/src/virtual/measurements.scoop#L19) · [正文与吸顶的呈现](../../sysroot/src/scoop.ui.component/src/tree/ink.scoop#L218)
-- **CommandBar**。悬停在命令之间切换时，按钮的内容描述会组合图标和标签。外观变化能够沿父链触发布局。命令条先取得自然宽，再测量限宽下的主命令与 More。窗口与命令内容不变时，243 次溢出计算有明确的优化空间。可以让按钮颜色与悬停动画只使场景失效，命令文字、字体、图标尺寸、间距或可用宽度变化时再更新宽度和溢出计划。[命令按钮内容](../../sysroot/src/scoop.ui.component/src/command_bar/component.scoop#L268) · [宽度试测](../../sysroot/src/scoop.ui.component/src/command_bar/layout.scoop#L106) · [溢出计划](../../sysroot/src/scoop.ui.component/src/command_bar/plan.scoop#L61)
+- **Button**。Continue 的回调只增加计数，但计数文本是在 Gallery 根的 render 中读取的。每次点击都会重新创建目录和详情描述，包括目录项的闭包，再协调已经挂载的组件。按钮本身已经缓存表面尺寸，单纯外观变化可以只请求场景更新。[计数读取](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/src/gallery_demo.scoop#L172) · [目录构造](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/src/gallery.scoop#L275) · [按钮尺寸复用](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/actions/ink.scoop#L98)
+- **Slider**。数值读数已经独立订阅。滑轨确实需要移动拇指、更新填充和命中几何。拇指尺寸在实测中完整复用，额外工作出现在父布局和其他文本。Flex 会试测自然尺寸，分配主轴尺寸，必要时按交叉轴拉伸再测。节点跨帧只留选中结果，段落也只保存最近一次宽度及对应行内几何。下面的双宽度原型直接验证了相同文本反复使用两个宽度的开销。[读数订阅](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/src/slider.scoop#L33) · [滑轨测量和放置](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/slider/component.scoop#L73) · [Flex 试测](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/layout/flex.scoop#L63) · [段落缓存](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/text/cache.scoop#L22)
+- **Tree**。默认的 36 点固定行高、可见区及预留行、吸顶祖先、行高索引及按 key 取行的机制都在工作。344 次树布局共向框架请求测量 5,108 行次，平均每轮约 15 行，其中只有 293 次实际执行行元素的 measure。页面总成本还包括五列行内容、裁剪与合成、滚动引起的输入和可访问性几何变化。优先复用窗口内继续可见的稳定行，保留新进视口、吸顶边界和编辑焦点真正需要更新的部分。[可见区与按行去重](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/tree/layout.scoop#L124) · [行高索引](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/virtual/measurements.scoop#L19) · [正文与吸顶的呈现](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/tree/ink.scoop#L218)
+- **CommandBar**。悬停在命令之间切换时，按钮的内容描述会组合图标和标签。外观变化能够沿父链触发布局。命令条先取得自然宽，再测量限宽下的主命令与 More。窗口与命令内容不变时，243 次溢出计算有明确的优化空间。可以让按钮颜色与悬停动画只使场景失效，命令文字、字体、图标尺寸、间距或可用宽度变化时再更新宽度和溢出计划。[命令按钮内容](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/command_bar/component.scoop#L268) · [宽度试测](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/command_bar/layout.scoop#L106) · [溢出计划](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/command_bar/plan.scoop#L61)
 
 三个对照分别改变一项输入或页面结构。
 
@@ -88,8 +88,8 @@ Chromium 的滚动偏移保存在属性树中。满足合成条件时，滚动�
 
 按这次采样，建议依次验证三处改动。
 
-1. **公共帧路径。** 对仍然有效的布局子树，跳过重复选择和依赖登记。位置、裁剪、层叠顺序和交互内容都稳定时，复用已提交的绘制、命中与无障碍几何。先用固定重绘的 Button 页面验证，目标是减少每帧 510 次节点遍历和 233 次缓存几何回放，再复跑 77 页。[选中布局遍历](../../sysroot/src/scoop.ui/src/layout/finish.scoop#L4) · [输入与语义回放](../../sysroot/src/scoop.ui/src/layout/scene_cache.scoop#L91)
-2. **Tree 和可滚动容器。** 将视口平移和稳定行内容分开。只更新新露出的行和发生状态变化的吸顶项，命中、键盘焦点和无障碍边界随当前视口移动。Scoop 已有记录 Drawing 和可选的瓦片缓存，可以先在 Tree 正文试用，比较约 21 个 Metal pass、每帧 GPU 时间和像素缓存内存，再决定缓存粒度。[现有 Drawing 与瓦片绘制](../../sysroot/src/scoop.ui/src/paint/layer.scoop#L34)
+1. **公共帧路径。** 对仍然有效的布局子树，跳过重复选择和依赖登记。位置、裁剪、层叠顺序和交互内容都稳定时，复用已提交的绘制、命中与无障碍几何。先用固定重绘的 Button 页面验证，目标是减少每帧 510 次节点遍历和 233 次缓存几何回放，再复跑 77 页。[选中布局遍历](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/layout/finish.scoop#L4) · [输入与语义回放](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/layout/scene_cache.scoop#L91)
+2. **Tree 和可滚动容器。** 将视口平移和稳定行内容分开。只更新新露出的行和发生状态变化的吸顶项，命中、键盘焦点和无障碍边界随当前视口移动。Scoop 已有记录 Drawing 和可选的瓦片缓存，可以先在 Tree 正文试用，比较约 21 个 Metal pass、每帧 GPU 时间和像素缓存内存，再决定缓存粒度。[现有 Drawing 与瓦片绘制](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/paint/layer.scoop#L34)
 3. **组件的局部失效。** 隔离 Button 示例的计数订阅，悬停配色复用 CommandBar 的宽度与溢出计划，Slider 的数值读数和滑轨仅更新受变化影响的部分。优先把第二个段落宽度留给实测反复试宽的文本，并比较原生常驻内存。
 
 复测时把 CPU 毫秒/呈现帧、帧率、托管 MB/帧与 GPU 时间放在一起，并复查未变文字的排版次数、同一滑块值和树滚动位置。单项优化应同时保持缩放、字体和主题切换后的尺寸、输入命中、吸顶以及键盘和无障碍操作正确。
@@ -195,6 +195,6 @@ Chromium 的滚动偏移保存在属性树中。满足合成条件时，滚动�
 
 </details>
 
-Avatar 在这个窗口里每帧有 56 个 Metal pass，Tree 有 20 个，Liquid Glass 有 16 个。三页测量时均复用了布局。Avatar 的裁剪与图层、Tree 的行内容以及玻璃的背板效果应分别用 GPU 捕获定位。Chart 已按几何版本保留基础绘图，轴标签或空数据文本的重新排版应在数据或提示变化时单独计数。Calendar 已按锚点及选项复用页，DataTable 已保留查询排序和列轨道结果，ListView、GridView 等使用按需条目。优先在这些既有边界上验证失效条件。[Avatar 实现](../../sysroot/src/scoop.ui.component/src/content/avatar_ink.scoop) · [Chart 图层](../../sysroot/src/scoop.ui.component/src/chart/ink.scoop#L329) · [Calendar 页缓存](../../sysroot/src/scoop.ui.component/src/calendar/control.scoop#L62) · [表格轨道](../../sysroot/src/scoop.ui.component/src/table/tracks.scoop#L20)
+Avatar 在这个窗口里每帧有 56 个 Metal pass，Tree 有 20 个，Liquid Glass 有 16 个。三页测量时均复用了布局。Avatar 的裁剪与图层、Tree 的行内容以及玻璃的背板效果应分别用 GPU 捕获定位。Chart 已按几何版本保留基础绘图，轴标签或空数据文本的重新排版应在数据或提示变化时单独计数。Calendar 已按锚点及选项复用页，DataTable 已保留查询排序和列轨道结果，ListView、GridView 等使用按需条目。优先在这些既有边界上验证失效条件。[Avatar 实现](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/content/avatar_ink.scoop) · [Chart 图层](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/chart/ink.scoop#L329) · [Calendar 页缓存](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/calendar/control.scoop#L62) · [表格轨道](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/table/tracks.scoop#L20)
 
 可复测的探针、Chrome 对照页和实验补丁打包在仓库同级的 `scoop-work/ui-component-cpu-20261205.jILsVN/gallery-cpu-repro.zip`。逐轮日志在同目录 `logs/`，Instruments 原始采样在 `traces/`。发行库计时、计数版和采样版分别运行。准备探针时与编译并行的校准轮次未计入 CPU 表。其他操作系统、其他主题和实际机器上的瞬时峰值需要使用相同口径另行测量。[已有 Gallery 测量入口](README.md) · [12 月 1 日的历史对照](GALLERY-BASELINE-COMPARISON-2026-12-01.md)

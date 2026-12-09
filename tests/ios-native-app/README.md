@@ -139,7 +139,7 @@ xcrun simctl launch --console --terminate-running-process "$SIMULATOR_UUID" dev.
 
 ## UI Gallery
 
-先按 [Gallery 构建说明](../../sysroot/src/scoop.ui.component/examples/shadcn/README.md)把 ScoopGallery 安装到 iPhone 和 iPad 模拟器。两个设备都使用 `dev.scoop.gallery`。用上文的 `xcodebuild test` 命令指定对应 destination，并用下表的方法名替换 `-only-testing:InteractionTests/GalleryTests/方法名` 的最后一段。
+先按 [Gallery 构建说明](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/README.md)把 ScoopGallery 安装到 iPhone 和 iPad 模拟器。两个设备都使用 `dev.scoop.gallery`。用上文的 `xcodebuild test` 命令指定对应 destination，并用下表的方法名替换 `-only-testing:InteractionTests/GalleryTests/方法名` 的最后一段。
 
 | 设备 | 方法名 | 观察结果 |
 | --- | --- | --- |

@@ -6,7 +6,7 @@
 
 | 原功能目录 | 场景 | 目标测试目录 |
 | --- | --- | --- |
-| `m38-cli` | `basic`, `configuration`, `numbers`, `stable-decoder` | `sysroot/src/scoop.cli/tests/cli/` |
+| `m38-cli` | `basic`, `configuration`, `numbers`, `stable-decoder` | `sysroot/libraries/base/src/scoop.cli/tests/cli/` |
 | `m42-algorithms` | `grouping`, `join`, `sorting`, `terminals`, `transforms`, `windows` | `sysroot/src/scoop.std/tests/algorithms/` |
 | `m42-bytes` | `bounds`, `floating`, `integers`, `snapshots` | `sysroot/src/scoop.std/tests/bytes/` |
 | `m42-datetime` | `calendar`, `date-arithmetic`, `date-text`, `date-time`, `instant`, `local-time`, `offset` | `sysroot/src/scoop.std/tests/datetime/` |
@@ -23,10 +23,10 @@
 | `m42-time` | `marks` | `sysroot/src/scoop.std/tests/time/` |
 | `m42-tree` | `basic`, `callbacks`, `floating`, `model`, `structure` | `sysroot/src/scoop.std/tests/tree/` |
 | `m42-uuid` | `parsing`, `random`, `values` | `sysroot/src/scoop.std/tests/uuid/` |
-| `m46-decoding` | `composition`, `records`, `scalars`, `sequences` | `sysroot/src/scoop.json/tests/decoding/` |
-| `m46-encoding` | `committed`, `composition`, `errors`, `keyed`, `unkeyed` | `sysroot/src/scoop.json/tests/encoding/` |
-| `m46-serialize` | `codecs`, `defaults`, `fields`, `generics`, `option`, `shapes`, `three-state` | `sysroot/src/scoop.json/tests/serialize/` |
-| `m46-values` | `errors`, `numbers`, `values` | `sysroot/src/scoop.json/tests/values/` |
+| `m46-decoding` | `composition`, `records`, `scalars`, `sequences` | `sysroot/libraries/base/src/scoop.json/tests/decoding/` |
+| `m46-encoding` | `committed`, `composition`, `errors`, `keyed`, `unkeyed` | `sysroot/libraries/base/src/scoop.json/tests/encoding/` |
+| `m46-serialize` | `codecs`, `defaults`, `fields`, `generics`, `option`, `shapes`, `three-state` | `sysroot/libraries/base/src/scoop.json/tests/serialize/` |
+| `m46-values` | `errors`, `numbers`, `values` | `sysroot/libraries/base/src/scoop.json/tests/values/` |
 | `m26-characters` | `basic`, `values` | `sysroot/src/scoop.core/consumer-tests/tests/characters/` |
 | `m26-lists` | `basic`, `iteration` | `sysroot/src/scoop.core/consumer-tests/tests/lists/` |
 | `m26-string-builder` | `basic`, `reentry`, `snapshot` | `sysroot/src/scoop.core/consumer-tests/tests/string-builder/` |

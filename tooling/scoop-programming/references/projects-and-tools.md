@@ -1,5 +1,8 @@
 # 项目、依赖与 CLI
 
+发行工具链提供 `scoop.core`、`scoop.std`、`scoop.test`、`scoop.platform`。在 `Cone.toml` 中给其他库声明版本，PM 使用项目或用户配置的 registry，缺省为 `https://registry.scoop-lang.org/`。用 `scoop-install target add <triple>` 安装目标、随附 SDK 及该目标支持的 profiling 变体。
+
+
 所有命令沿用主 skill 选中的 `scoop` 和 sysroot。选项细节以该版本的 `<command> --help` 为准。
 
 ## 选择输入形式
@@ -61,6 +64,13 @@ kind = "executable"
 
 workspace 根用 `[workspace] members = ["app", "library"]` 列出成员目录，可配置 `default-members`。成员通过 `{ workspace = true }` 显式继承根的 `[workspace.cone]` 字段或 `[workspace.dependencies]` 条目。`--workspace` 选择全部成员，`-p group:name` 选择指定成员；`run` 要求所选成员中只有一个 executable。不同程序可以锁定同一依赖的不同版本。
 
+仅支持部分消费目标的 Cone 可在自己的 `[cone]` 表中声明 `supported-targets = ["aarch64-apple-ios", "aarch64-apple-ios-sim"]`。使用 Scoop 目标目录中的 canonical triple，依赖和根都要支持请求的目标。省略该字段可让任一目标参与选择。
+
+格式 2 的 registry 每个版本共享一份源码，随包静态库按 triple 分开。运行 `scoop pm resolve --target <triple>` 可锁定目标原生归档；`scoop pm fetch --target <triple>` 按锁补齐该目标的文件，之后可用 `scoop build --target <triple> --frozen` 离线构建。仅运行 check、doc 或读取 metadata 时无需下载静态库。
+
+发布库时，先用 `scoop pm package -p group:name --list` 查看共享源码和每个 triple 的归档成员，再用 `scoop pm package -p group:name --check --target <triple>` 构建包内的独立 Cone。将生成的 `target/package/<group>/<name>/<version>.tar.zst` 连同相邻的 `<version>/` 目录交给 `scoop pm registry add --root <静态目录> <源码归档>`。首次创建本地目录使用 `scoop pm registry init --root <静态目录>`。正式 registry 的公开 base 为 `https://registry.scoop-lang.org/`，维护者用 R2 发布命令导入同一份打包输出。
+
+
 每个成员可以在自己的 `Cone.toml` 中添加 `[tool.<名称>]`。例如在 `[tool.bundle]` 中写 `config = "packaging/Bundle.toml"` 即可引用打包配置。外部工具通过 `scoop pm members --json` 读取该成员的具名表，各自解释字段。
 
 非 `scoop` group 的裸版本依赖要求明确的 `[registry] default`；它不会按 `--cone-path` 猜测本地产物。来源写法例如：
@@ -68,12 +78,12 @@ workspace 根用 `[workspace] members = ["app", "library"]` 列出成员目录�
 ```toml
 [dependencies]
 "example.lib:greeter" = { path = "../library" }
-"org.example:json" = { version = "1.4.0", registry = "https://packages.example.org/scoop/" }
+"org.example:json" = { version = "1.4.0", registry = "https://registry.scoop-lang.org/" }
 "org.example:codec" = { github = "example/codec", rev = "<实际 commit>" }
 "org.example:legacy" = { version = "=2.0.1", artifact = "../artifacts/legacy.slib" }
 ```
 
-Git/GitHub 可指定 branch、tag 或 rev，最终完整 commit 写入 `Cone.lock`；同仓库中的包可用 `subdir` 选择。不要把示例 URL、仓库或 commit 当作已存在的包。registry 只需托管静态索引和源码归档，PM 按索引下载所选版本；源码默认共享在 `~/.scoop/packages/`，构建输出仍归项目和构建缓存管理。
+Git/GitHub 可指定 branch、tag 或 rev，最终完整 commit 写入 `Cone.lock`；同仓库中的包可用 `subdir` 选择。不要把示例 URL、仓库或 commit 当作已存在的包。registry 托管静态索引、共享源码和可选的目标静态库归档。PM 按索引下载所选版本，源码默认共享在 `~/.scoop/packages/`，构建输出仍归项目和构建缓存管理。
 
 缺少 lock 时，普通 build/run 自动调用配套 PM 解析并生成；`--locked` 要求已有匹配 lock，`--frozen` 还禁止联网。提交项目的 `Cone.lock`；修改声明后运行 `scoop pm resolve`，显式升级用 `scoop pm update`，获取已有锁定来源用 `scoop pm fetch`。`deps --why group:name` 解释选择原因，`add/remove` 编辑声明后不自动更新 lock。语言服务缺少 lock 时可调用 PM 初始化，之后离线读取依赖 metadata；提示缺少输入时按实际诊断 resolve/fetch，不将整个语言服务流程描述为始终离线。源码打包和 publish 流程尚未提供。
 
@@ -166,7 +176,7 @@ when = { os = ["darwin", "ios"] }
 
 iOS 包在 `Package.swift` 设置兼容的部署版本，例如 `.iOS(.v17)`。分别使用 `--target aarch64-apple-ios` 和 `--target aarch64-apple-ios-sim` 构建设备与模拟器产物。iOS 私有动态 framework 和资源 bundle 由 Xcode 宿主嵌入应用，系统 framework 沿 SDK 链接。
 
-在同一个 Cone.toml 的 `native.libraries` 中显式声明 bridge 所需的系统／第三方 framework；Swift 包自己的链接设置只用于其构建。第三方库沿现有 `--library-path` 提供位置。
+在同一个 Cone.toml 的 `native.libraries` 中显式声明 bridge 所需的系统／第三方 framework；Swift 包自己的链接设置只用于其构建。第三方静态库可在显式 `kind = "static"` 的 `[[native.libraries]]` 下用 `[native.libraries.files]` 绑定。例如 `aarch64-apple-ios = "native/ios/libdraw.a"`。每个启用该库的支持目标都要有一项。PM 和 driver 将传递依赖的绑定用于链接；也可用 `--library-path` 提供无绑定的逻辑库。
 
 Swift 包根递归参与更新检查，包外本地依赖、第三方 framework、宏／插件输入必须在 `native.swift.inputs` 中列出目录／文件，环境变量列入 env；Scoop 不分析可执行的 Package.swift 来推导依赖。只改 Swift 实现时复用 Scoop `.slib`。`Package.resolved` 固定 Swift 远端选择；命中不调用 Swift。offline／frozen 支持命中复用，SwiftPM 无完整离线构建模式，未命中需先正常构建。
 

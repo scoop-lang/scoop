@@ -1,7 +1,7 @@
 schema = 1
 name = "client-cache-network"
 inputs = ["consumer", "peer.py"]
-support = ["../../../../sysroot/src/scoop.crypto/test-certificates/src/root.scoop", "../client-trailers/wire.py", "../client-digest/oracle.py"]
+support = ["../../../../sysroot/libraries/base/src/scoop.crypto/test-certificates/src/root.scoop", "../client-trailers/wire.py", "../client-digest/oracle.py"]
 tools = ["scoop", "scoopc", "python"]
 when = { os = ["darwin", "linux"] }
 tags = ["http", "cache", "client", "asyncio", "prebuilt", "libraries"]
@@ -13,7 +13,7 @@ files = [
     {copy = {from = "${fixture}/peer.py", to = "${work}/peer.py"}},
     {copy = {from = "${repo}/tests/fixtures/libraries/client-trailers/wire.py", to = "${work}/wire.py"}},
     {copy = {from = "${repo}/tests/fixtures/libraries/client-digest/oracle.py", to = "${work}/oracle.py"}},
-    {copy = {from = "${repo}/sysroot/src/scoop.crypto/test-certificates/src/root.scoop", to = "${work}/consumer/src/root.scoop"}},
+    {copy = {from = "${repo}/sysroot/libraries/base/src/scoop.crypto/test-certificates/src/root.scoop", to = "${work}/consumer/src/root.scoop"}},
 ]
 
 [[steps]]

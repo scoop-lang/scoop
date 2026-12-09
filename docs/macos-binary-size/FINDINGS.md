@@ -23,7 +23,7 @@ Scoop 层已经跟踪选中成员的物理引用，并用保留的定义重建�
 
 ## 2. 大枚举生成的 ARM64 机器码
 
-原 Counter 做完 DCE 后，最大的十个 Scoop callable 合计 4,430,436 字节，占 `__text` 的 35.6%。最大的是 `SurfaceHost.onEvent`，它按值接收和转发嵌套的 `ApplicationEvent`、`WindowEvent`。codegen 为 tagged enum 发射 64 位 tag，把每段非引用空间表示为 `[N x i8]`，在固定引用偏移插入托管指针。临时原型只把两处非引用区间交给现有 `MaybeUninit` 的整字存储辅助函数，保证 tag、大小、对齐和引用槽位置一致。两边使用同一编译器提交、LLVM 和优化选项。[真实调用点](../../sysroot/src/scoop.surface/src/shared/host/host.scoop) · [tagged enum 表示](../../compiler/codegen/src/llvm_types.rs) · [整字存储实现](../../compiler/codegen/src/llvm_types/maybe_uninit.rs)
+原 Counter 做完 DCE 后，最大的十个 Scoop callable 合计 4,430,436 字节，占 `__text` 的 35.6%。最大的是 `SurfaceHost.onEvent`，它按值接收和转发嵌套的 `ApplicationEvent`、`WindowEvent`。codegen 为 tagged enum 发射 64 位 tag，把每段非引用空间表示为 `[N x i8]`，在固定引用偏移插入托管指针。临时原型只把两处非引用区间交给现有 `MaybeUninit` 的整字存储辅助函数，保证 tag、大小、对齐和引用槽位置一致。两边使用同一编译器提交、LLVM 和优化选项。[真实调用点](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/src/shared/host/host.scoop) · [tagged enum 表示](../../compiler/codegen/src/llvm_types.rs) · [整字存储实现](../../compiler/codegen/src/llvm_types/maybe_uninit.rs)
 
 | 同输入、同一测量口径 | 字节数组 | 整字 |
 | --- | ---: | ---: |
@@ -35,13 +35,13 @@ Scoop 层已经跟踪选中成员的物理引用，并用保留的定义重建�
 | Counter 普通链接（字节） | 33,176,768 | 29,329,456 |
 | Counter 加 DCE（字节） | 17,685,856 | 13,855,072 |
 
-对照重建出的基线 `scoop.surface.slib` 与发行版逐字节一致。Counter 的对照只重编该库和应用根，其余系统库沿用发行版。整字版本仍有 12,524 条 `str` 和 12,261 条 `ldr`，有界块复制还有研究价值。用整字版本加 DCE 跑真实的 `SurfaceHostTest`，原生事件循环、帧回调、输入视图和窗口退出均通过。[SurfaceHost 测试](../../sysroot/src/scoop.surface/tests/host.scoop)
+对照重建出的基线 `scoop.surface.slib` 与发行版逐字节一致。Counter 的对照只重编该库和应用根，其余系统库沿用发行版。整字版本仍有 12,524 条 `str` 和 12,261 条 `ldr`，有界块复制还有研究价值。用整字版本加 DCE 跑真实的 `SurfaceHostTest`，原生事件循环、帧回调、输入视图和窗口退出均通过。[SurfaceHost 测试](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/tests/host.scoop)
 
 嵌套可空枚举返回 fixture、移动 GC fixture、另一个跨 Cone 的大值探针均在两种表示和两种链接下执行成功。大值探针在枚举的两个 512 字节数据段之间携带对象引用，跨库按值返回，触发 GC 后分别验证空、单引用和大 payload 三条路径。[枚举返回 fixture](../../tests/fixtures/compiler-correctness/codegen/nested-enum-return/fixture.toml)
 
 ## 3. 哪些文本操作适合交给 macOS
 
-`scoop.text` 是 `scoop.std` 的纯 Scoop 包，提供 ASCII、搜索、数字格式化等操作。原生 Rust 静态库 `libscoop_text_backend.a`（4,182,680 字节）由 `scoop.charset` 和 `scoop.idna` 声明。图形段落则由 `scoop.graphics.text` 引用 Skia 的 ICU4C。这三条路径可以独立改变。[纯文本包](../../sysroot/src/scoop.std/src/text) · [charset](../../sysroot/src/scoop.charset/Cone.toml) · [IDNA](../../sysroot/src/scoop.idna/Cone.toml) · [图形文本桥接](../../sysroot/src/scoop.graphics.text/native/shared/text.cpp)
+`scoop.text` 是 `scoop.std` 的纯 Scoop 包，提供 ASCII、搜索、数字格式化等操作。原生 Rust 静态库 `libscoop_text_backend.a`（4,182,680 字节）由 `scoop.charset` 和 `scoop.idna` 声明。图形段落则由 `scoop.graphics.text` 引用 Skia 的 ICU4C。这三条路径可以独立改变。[纯文本包](../../sysroot/src/scoop.std/src/text) · [charset](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.charset/Cone.toml) · [IDNA](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.idna/Cone.toml) · [图形文本桥接](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics.text/native/shared/text.cpp)
 
 ### 图形排版
 
@@ -54,7 +54,7 @@ Scoop 层已经跟踪选中成员的物理引用，并用保留的定义重建�
 | 加 DCE 后 `__text` | 3,624,856 | 3,183,076 |
 | 加 DCE 后 `_icudt78_dat` | 10,876,560 | 无此符号 |
 
-两种后端的普通链接及 DCE 版本均实际执行排版，输出一致。另测前导 U+FEFF、内嵌 NUL、CRLF、旗帜和 emoji ZWJ，公开的 UTF-8 字节边界相同。两个后端分别运行 `scoop.graphics.text` 的完整 release Cone 测试，均为 66/66，覆盖混排、行内盒、导航、命中、字体与 Metal 绘制。共用 Skia 归档的 `scoop.graphics.svg` 在两边也均为 14/14。独立 Core Text 探针用 `CTTypesetter` 排出两行、七个 glyph run，其中一个由右向左。现有 Skia Apple 后端已经覆盖本期段落需求。[图形文本测试](../../sysroot/src/scoop.graphics.text/tests) · [SVG 测试](../../sysroot/src/scoop.graphics.svg/tests) · [Apple Core Text 排版接口](https://developer.apple.com/documentation/coretext/cttypesetter)
+两种后端的普通链接及 DCE 版本均实际执行排版，输出一致。另测前导 U+FEFF、内嵌 NUL、CRLF、旗帜和 emoji ZWJ，公开的 UTF-8 字节边界相同。两个后端分别运行 `scoop.graphics.text` 的完整 release Cone 测试，均为 66/66，覆盖混排、行内盒、导航、命中、字体与 Metal 绘制。共用 Skia 归档的 `scoop.graphics.svg` 在两边也均为 14/14。独立 Core Text 探针用 `CTTypesetter` 排出两行、七个 glyph run，其中一个由右向左。现有 Skia Apple 后端已经覆盖本期段落需求。[图形文本测试](https://github.com/scoop-lang/scoop-ui/tree/main/src/scoop.graphics.text/tests) · [SVG 测试](https://github.com/scoop-lang/scoop-ui/tree/main/src/scoop.graphics.svg/tests) · [Apple Core Text 排版接口](https://developer.apple.com/documentation/coretext/cttypesetter)
 
 ### 域名、Unicode 与字符集
 
@@ -68,18 +68,18 @@ Scoop 层已经跟踪选中成员的物理引用，并用保留的定义重建�
 | 标量属性和列宽 | 13 个标量的 `UCHAR_POSIX_ALNUM` 相同。`wcwidth_l(en_US.UTF-8)` 将 U+17D8 从 3 列改为 1，U+1FAE9 从 2 改为 -1，NUL 从 -1 改为 0 | readline 会把负宽度的可打印字符显示为替代字符，保留现有宽度实现 |
 | 字符编码 | Big5 `88 62` 当前得到 U+00CA U+0304，系统 iconv 得到 U+F325。GBK `80` 当前为欧元，系统报错。Shift-JIS `81 60` 分别为 U+FF5E、U+301C。ISO-2022-JP 末尾 `1B 24` 处，Scoop 已消费 2 字节并报告偏移 0 的不完整输入，iconv 返回 EINVAL 且消费 0 | 保留 encoding_rs 和已有增量状态、背压及异常语义 |
 
-系统行为允许随 macOS 演进。编辑索引、原始输入字节偏移、流式消费量和输出内存所有权仍由公开 Scoop API 定义。[UTS #46](https://www.unicode.org/reports/tr46/) · [Apple 的 encodedHost](https://developer.apple.com/documentation/foundation/urlcomponents/encodedhost) · [UAX #29](https://www.unicode.org/reports/tr29/) · [WHATWG Encoding](https://encoding.spec.whatwg.org/) · [readline 渲染](../../sysroot/src/scoop.readline/src/render/layout.scoop)
+系统行为允许随 macOS 演进。编辑索引、原始输入字节偏移、流式消费量和输出内存所有权仍由公开 Scoop API 定义。[UTS #46](https://www.unicode.org/reports/tr46/) · [Apple 的 encodedHost](https://developer.apple.com/documentation/foundation/urlcomponents/encodedhost) · [UAX #29](https://www.unicode.org/reports/tr29/) · [WHATWG Encoding](https://encoding.spec.whatwg.org/) · [readline 渲染](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.readline/src/render/layout.scoop)
 
 ## 4. 复测口径与库大小
 
 - 基线提交 `c4139ec2a`，发行包 `0.0.0-dev.20261119-aarch64-apple-darwin`。实测 macOS 27.2.1、Apple M4 Pro、SDK 27.2、Mach-O 最低版本 27.0.1、LLVM/LLD 22.1.8。原生系统接口探针使用 Apple clang 21。所有百分比以同一行或明确指定的对照为分母。研究工作目录和原始 map 均在仓库外。
-- 链接复测用 `scoop build <输入> --release --sysroot <发行根> --linker <LLD 包装器> -o <目录>/program`。包装器将原参数原样交给配套 LLD 生成 map，再以相同 basename 追加 `-dead_strip -o <另一目录>/program -map <另一张 map>`。用 `stat -f %z` 取字节数，以 map 的 live／dead 区分符号归属。样本入口见 [Hello](../../sysroot/share/scoop/examples/programs/start/hello)、[file-report](../../sysroot/share/scoop/examples/programs/apps/file-report)、[Counter](../../sysroot/src/scoop.ui/examples/custom)、[IDNA](../../sysroot/src/scoop.idna/examples/domain_names.scoop)和[charset](../../sysroot/src/scoop.charset/examples)。
+- 链接复测用 `scoop build <输入> --release --sysroot <发行根> --linker <LLD 包装器> -o <目录>/program`。包装器将原参数原样交给配套 LLD 生成 map，再以相同 basename 追加 `-dead_strip -o <另一目录>/program -map <另一张 map>`。用 `stat -f %z` 取字节数，以 map 的 live／dead 区分符号归属。样本入口见 [Hello](../../sysroot/share/scoop/examples/programs/start/hello)、[file-report](../../sysroot/share/scoop/examples/programs/apps/file-report)、[Counter](https://github.com/scoop-lang/scoop-ui/tree/main/src/scoop.ui/examples/custom)、[IDNA](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.idna/examples/domain_names.scoop)和[charset](https://github.com/scoop-lang/scoop-base-cones/tree/main/src/scoop.charset/examples)。
 - 段落样本以 `FontCollection(true)`、字号 18 和宽 96 对 `abc אבג 中文 e\u{301} 👩‍💻` 做 `Paragraph.layout`。机器码复测用同一源树重建两个 `scoopc`，分别 `scoop build <scoop.surface> --emit-slib --scoopc <编译器> --release`，再让 Counter 消费该库。按链接 map 和符号输出找到 callable 的唯一定义对象，用 `llvm-objdump -d` 统计其代码段，排除别名和 GC 数据。
 - 发行包 44 个 release `.slib` 共 548,121,728 字节，压缩的 HIR／MIR／LIR 合计 382,528,914 字节。离线用目录成员序号替代已有成员 ID 引用，同压缩级别下这组帧降至 369,565,826 字节。该估算仅含帧，正式 reader 和构建成本尚未验证。此项留给后续的库分发优化。
 
 ## UI 事件的固定单调时钟
 
-在 macOS arm64 上，以 `6bfbafa10` 的相同 release 编译器、链接选项和 Counter 源码，仅迁移 UI 时钟并重编其依赖。Counter 从 **12,550,608** 降到 **11,592,848 字节**，减少 **957,760 字节（7.63%）**。其 Mach-O 的 `__TEXT,__text` 从 7,339,016 降到 6,495,560 字节。[Counter 样本](../../sysroot/src/scoop.ui/examples/custom)
+在 macOS arm64 上，以 `6bfbafa10` 的相同 release 编译器、链接选项和 Counter 源码，仅迁移 UI 时钟并重编其依赖。Counter 从 **12,550,608** 降到 **11,592,848 字节**，减少 **957,760 字节（7.63%）**。其 Mach-O 的 `__TEXT,__text` 从 7,339,016 降到 6,495,560 字节。[Counter 样本](https://github.com/scoop-lang/scoop-ui/tree/main/src/scoop.ui/examples/custom)
 
 下表中的大小来自可执行程序实际运行 `sizeOf<T>()`。GC 槽数取自同批发布的 `.slib` 中各值的扫描偏移。扫描槽数包含所有可能的变体。
 
@@ -94,8 +94,8 @@ Scoop 层已经跟踪选中成员的物理引用，并用保留的定义重建�
 | WindowEvent | 4,224 | 688 | 60 | 4 |
 | ApplicationEvent | 4,448 | 912 | 65 | 9 |
 
-此前 `PointerState` 的四个 GC 槽全部来自 `InputTime`。两个变体各自保存一个 `TimeMark`，其中含时间源和 Duration 的托管引用。含引用的变体各占一整个独立 payload，全体无引用变体共用一块、大小取最大值。这条规则在每层嵌套生效。旧 `WindowEvent` 的布局为 8 字节 tag、184 字节共享区、1,064 字节 Contact、360 字节 Keyboard、1,624 字节 Pointer、944 字节 Gesture 和 40 字节 TextInput，合计 4,224 字节。[枚举布局实现](../../compiler/lir-lower/src/metadata/representation.rs) · [窗口事件变体](../../sysroot/src/scoop.window/src/application.scoop)
+此前 `PointerState` 的四个 GC 槽全部来自 `InputTime`。两个变体各自保存一个 `TimeMark`，其中含时间源和 Duration 的托管引用。含引用的变体各占一整个独立 payload，全体无引用变体共用一块、大小取最大值。这条规则在每层嵌套生效。旧 `WindowEvent` 的布局为 8 字节 tag、184 字节共享区、1,064 字节 Contact、360 字节 Keyboard、1,624 字节 Pointer、944 字节 Gesture 和 40 字节 TextInput，合计 4,224 字节。[枚举布局实现](../../compiler/lir-lower/src/metadata/representation.rs) · [窗口事件变体](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/src/application.scoop)
 
-新时间点为 16 字节。指针、触点和手势都成为纯值后，三者在 `WindowEvent` 中共用 312 字节。加上 8 字节 tag、328 字节 Keyboard 和 40 字节 TextInput，得到 688 字节。高频输入保留按值传递。此轮收益全部来自去掉时钟引用及其嵌套影响。[指针输入](../../sysroot/src/scoop.window/src/input/pointer.scoop) · [输入时间](../../sysroot/src/scoop.window/src/input/time.scoop)
+新时间点为 16 字节。指针、触点和手势都成为纯值后，三者在 `WindowEvent` 中共用 312 字节。加上 8 字节 tag、328 字节 Keyboard 和 40 字节 TextInput，得到 688 字节。高频输入保留按值传递。此轮收益全部来自去掉时钟引用及其嵌套影响。[指针输入](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/src/input/pointer.scoop) · [输入时间](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/src/input/time.scoop)
 
-从两版 `scoop.surface.slib` 提取 `SurfaceHost.onEvent` 的唯一定义对象，`llvm-objdump -d` 得到 21,680 → 5,940 字节，5,420 → 1,485 条 ARM64 指令，其中 `ldr` 与 `str` 合计 4,707 → 886 条。归档本身的大小也有变化：`scoop.window.slib` 减少 129,164 字节，`scoop.surface.slib` 减少 331,152 字节，`scoop.ui.slib` 减少 794,947 字节，新增公共值类型的 `scoop.platform.slib` 增加 136,483 字节。这些是单独分发的压缩库文件，最终 binary 使用前述直接测量值。[事件转发](../../sysroot/src/scoop.surface/src/shared/host/host.scoop)
+从两版 `scoop.surface.slib` 提取 `SurfaceHost.onEvent` 的唯一定义对象，`llvm-objdump -d` 得到 21,680 → 5,940 字节，5,420 → 1,485 条 ARM64 指令，其中 `ldr` 与 `str` 合计 4,707 → 886 条。归档本身的大小也有变化：`scoop.window.slib` 减少 129,164 字节，`scoop.surface.slib` 减少 331,152 字节，`scoop.ui.slib` 减少 794,947 字节，新增公共值类型的 `scoop.platform.slib` 增加 136,483 字节。这些是单独分发的压缩库文件，最终 binary 使用前述直接测量值。[事件转发](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/src/shared/host/host.scoop)

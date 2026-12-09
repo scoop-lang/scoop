@@ -41,6 +41,7 @@ pub struct ConeDeclaration {
     #[serde(with = "crate::serde_record::RequestedKind")]
     pub kind: RequestedConeKind,
     pub kind_span: Range<usize>,
+    pub supported_targets: Option<ManifestValue<Vec<String>>>,
     pub metadata: ConeMetadata,
 }
 
@@ -153,6 +154,42 @@ pub struct PackageDocument {
     pub windows: crate::WindowsConfig,
     pub publish: PublishConfig,
     pub tool: BTreeMap<String, ToolMetadata>,
+}
+
+pub fn validate_supported_targets(
+    targets: &[String],
+    catalog: &[crate::SourceTarget<'_>],
+) -> Result<(), String> {
+    if targets.is_empty() {
+        return Err("supported-targets must contain at least one canonical triple".into());
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    for triple in targets {
+        if !catalog.iter().any(|target| target.triple == triple) {
+            return Err(format!(
+                "unknown canonical triple {triple:?} in supported-targets"
+            ));
+        }
+        if !seen.insert(triple) {
+            return Err(format!("duplicate triple {triple:?} in supported-targets"));
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn parse_supported_targets(
+    raw: Option<toml::Spanned<Vec<String>>>,
+    catalog: &[crate::SourceTarget<'_>],
+) -> Result<Option<ManifestValue<Vec<String>>>, ManifestParseError> {
+    raw.map(|raw| {
+        validate_supported_targets(raw.get_ref(), catalog)
+            .map_err(|reason| invalid(scoop_source::DiagnosticCode::E2008, reason, raw.span()))?;
+        Ok(ManifestValue {
+            span: raw.span(),
+            value: raw.into_inner(),
+        })
+    })
+    .transpose()
 }
 
 fn invalid(

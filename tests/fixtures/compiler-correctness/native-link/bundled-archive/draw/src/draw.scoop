@@ -1,0 +1,8 @@
+package dev.example.draw
+
+@Extern(lib = "geometry", name = "geometry_answer")
+private fun geometryAnswer(): Int
+
+public fun answer(): Int {
+    @Unsafe { return geometryAnswer() }
+}

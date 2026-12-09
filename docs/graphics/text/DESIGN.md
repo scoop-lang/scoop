@@ -8,7 +8,7 @@
 
 新增需求是把字体、字号和样式混排提升为公共内容描述，并让图片及任意自绘控件参与段落断行与行高计算。TextLayout 作为排版结果保留；内容、样式继承和行内 metrics 是其上游输入，控件挂载及绘制是其下游使用者。
 
-使用 `scoop.graphics.text` 表达图形领域的文本排版；`scoop.text` 已由 scoop.std 用于字符串操作、数值转换和 Hex，见[标准库规范](../../specs/SCOOP-STDLIB-SPEC.md)。排版库仍是独立 Cone，位于 `sysroot/src/scoop.graphics.text/`，与 graphics 通过普通依赖连接。
+使用 `scoop.graphics.text` 表达图形领域的文本排版；`scoop.text` 已由 scoop.std 用于字符串操作、数值转换和 Hex，见[标准库规范](../../specs/SCOOP-STDLIB-SPEC.md)。排版库仍是独立 Cone，位于 `sysroot/libraries/ui/src/scoop.graphics.text/`，与 graphics 通过普通依赖连接。
 
 拆为普通 `scoop.graphics.text` Cone，依赖 graphics 的几何、颜色和画布；字体与文字 API 随之迁出 graphics。Canvas.drawText 扩展定义在 graphics.text，维持单向依赖。surface 继续接收 Rect caret，不持有文本内容，不因本次拆分依赖 graphics.text。ui 通过本 Cone 内的 `scoop.ui.text` 公共适配包使用 graphics.text。
 
@@ -23,7 +23,7 @@
 | Apple TextKit attachment | attributed string 含附件，view provider 处理 view 接入 | 文本描述和 UI 实例分工；这不是 SwiftUI.Text 可以任意嵌入 View 的承诺 |
 | WPF InlineUIContainer | Run／Span 之间可以包含 Button 等 UIElement | 样式范围与原子行内对象采用不同布局语义 |
 
-Skia 固定版本 `f326a1e25fc736704063922b9ce76b527b1c5efe` 提供 addPlaceholder、PlaceholderStyle 及 getRectsForPlaceholders。接入按可见文本范围匹配逻辑对象，保留截断项和零尺寸项，已有 bidi、截断及图片的运行回归。实现时发现并通过[底层补丁](../../../sysroot/vendor/skia/patches/text-baselines.patch)统一实际绘制基线和对象共同的 ideographic 参照；补丁及目标资源见 [vendor 说明](../../../sysroot/vendor/skia/README.md)。实际 UI 控件组合已在后续批次完成 macOS 两架构验收。
+Skia 固定版本 `f326a1e25fc736704063922b9ce76b527b1c5efe` 提供 addPlaceholder、PlaceholderStyle 及 getRectsForPlaceholders。接入按可见文本范围匹配逻辑对象，保留截断项和零尺寸项，已有 bidi、截断及图片的运行回归。实现时发现并通过[底层补丁](https://github.com/scoop-lang/scoop-ui/blob/main/vendor/skia/patches/text-baselines.patch)统一实际绘制基线和对象共同的 ideographic 参照；补丁及目标资源见 [vendor 说明](https://github.com/scoop-lang/scoop-ui/blob/main/vendor/skia/README.md)。实际 UI 控件组合已在后续批次完成 macOS 两架构验收。
 
 ## 3. 描述与排版结果
 

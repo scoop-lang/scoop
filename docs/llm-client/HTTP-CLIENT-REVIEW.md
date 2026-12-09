@@ -10,7 +10,7 @@
 
 ## 2. 已有简易入口
 
-源码 [client.scoop](../../sysroot/src/scoop.http.client/src/client.scoop)提供：
+源码 [client.scoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.client/src/client.scoop)提供：
 
 ```text
 HttpClient.open(scope, config = HttpClientConfig())
@@ -23,7 +23,7 @@ client.openWebSocket(request, options = HttpWebSocketOptions())
 client.withWebSocket(request, options = HttpWebSocketOptions(), block)
 ```
 
-请求有 get／head／post／put／patch／delete 工厂。`RequestBody` 已有文本、JSON、字节、表单、multipart、文件、source 与 producer；不需要应用手写 Content-Length 或传输定界。完整 quickstart 在 [README](../../sysroot/src/scoop.http.client/README.md)。
+请求有 get／head／post／put／patch／delete 工厂。`RequestBody` 已有文本、JSON、字节、表单、multipart、文件、source 与 producer；不需要应用手写 Content-Length 或传输定界。完整 quickstart 在 [README](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.client/README.md)。
 
 普通应用只需显式启动一次 EventLoop，之后可写：
 
@@ -58,9 +58,9 @@ withHttpClient suspend { client ->
 | SSE 缓冲与上限 | 8 KiB 读取缓冲、64 KiB 单行、1 MiB 单事件 | 文本事件合适；base64 图像和较大的原生 item 可能超过，需要 LLM 侧明确覆盖 |
 | 完整 bytes／text／JSON | `maxBytes` 必填 | 边界明确；作为高级入口保留，日常入口可提供有限缺省值 |
 
-依据：[config](../../sysroot/src/scoop.http.client/src/config.scoop)、[timeouts](../../sysroot/src/scoop.http.client/src/timeouts/options.scoop)、[pool](../../sysroot/src/scoop.http.client/src/pool/options.scoop)、[retry](../../sysroot/src/scoop.http.client/src/retry/options.scoop)、[redirect](../../sysroot/src/scoop.http.client/src/redirect/options.scoop)、[SSE](../../sysroot/src/scoop.http.client/src/sse/api.scoop)及[消息规范 §5](../specs/SCOOP-HTTP-MESSAGE-SPEC.md)。
+依据：[config](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.client/src/config.scoop)、[timeouts](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.client/src/timeouts/options.scoop)、[pool](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.client/src/pool/options.scoop)、[retry](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.client/src/retry/options.scoop)、[redirect](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.client/src/redirect/options.scoop)、[SSE](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.client/src/sse/api.scoop)及[消息规范 §5](../specs/SCOOP-HTTP-MESSAGE-SPEC.md)。
 
-补充一个重试细节：现有实现会对明确未被 H2 处理的调用作有限的安全重试，这可包括 POST；不能笼统描述成“POST 永不重试”。普通连接故障重试和服务端 status 重试仍受方法与 body 重放条件限制。[实现](../../sysroot/src/scoop.http.client/src/retry/plan.scoop)
+补充一个重试细节：现有实现会对明确未被 H2 处理的调用作有限的安全重试，这可包括 POST；不能笼统描述成“POST 永不重试”。普通连接故障重试和服务端 status 重试仍受方法与 body 重放条件限制。[实现](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.client/src/retry/plan.scoop)
 
 ## 4. 具体发现与建议
 
@@ -68,7 +68,7 @@ withHttpClient suspend { client ->
 
 `openSse` 接受完整 HttpRequest，会保留 method、body、认证与调用 options。已有 [SSE fixture](../../tests/fixtures/libraries/client-sse/consumer/src/network.scoop)包含 POST、单次 body、重连和压缩组合。无需新增一个独立的“LLM POST SSE transport”。
 
-问题在错误入口：[openClientSseResponse](../../sysroot/src/scoop.http.client/src/sse/response.scoop)调用 `requireSuccess`，[openClientSse](../../sysroot/src/scoop.http.client/src/sse/operation.scoop)在失败时关闭响应；[HttpStatusException](../../sysroot/src/scoop.http.client/src/response.scoop)只有 head 与 URL。LLM 调用者因此取不到 `{"error": ...}` 中的详细 code、message 或 retry 信息。
+问题在错误入口：[openClientSseResponse](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.client/src/sse/response.scoop)调用 `requireSuccess`，[openClientSse](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.client/src/sse/operation.scoop)在失败时关闭响应；[HttpStatusException](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.client/src/response.scoop)只有 head 与 URL。LLM 调用者因此取不到 `{"error": ...}` 中的详细 code、message 或 retry 信息。
 
 **当前可用路径**：先 `withResponse`，检查 status 并有限读取错误正文；成功后校验 Content-Type，再用 `SseSource(response.body, ...)`。其构造默认借用 body，按作用域关闭 reader 和 response，即可复用已有 parser 与 HTTP 生命周期。
 
@@ -76,7 +76,7 @@ withHttpClient suspend { client ->
 
 ### 4.2 自定义认证字段没有跨 origin 剥离语义
 
-[redirectedClientFields](../../sysroot/src/scoop.http.client/src/redirect/fields.scoop)在跨 origin 时只移除 `Authorization` 和 `Cookie`。放在普通 fields 中的 `x-api-key`、`api-key`、`x-goog-api-key` 或自定义 token header 会原样转发。
+[redirectedClientFields](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.client/src/redirect/fields.scoop)在跨 origin 时只移除 `Authorization` 和 `Cookie`。放在普通 fields 中的 `x-api-key`、`api-key`、`x-goog-api-key` 或自定义 token header 会原样转发。
 
 这对支持任意第三方认证是具体风险。建议 LLM 默认 `redirects.enabled = false`。HTTP 若要方便此类消费者，可增加调用者显式指定的跨 origin 不转发字段，或为凭据提供按目标重新生成的入口；不依赖不断增长的品牌 header 黑名单。`HttpField.neverIndex` 是 HPACK 策略，不能当作跨站敏感字段标志。
 
@@ -84,7 +84,7 @@ withHttpClient suspend { client ->
 
 ### 4.3 有认证扩展点，但当前不是任意认证的统一入口
 
-[HttpAuthenticator](../../sysroot/src/scoop.http.client/src/authentication/options.scoop)的公共工厂只有 Basic、Bearer、Digest，底层 provider 枚举封闭。标准 Bearer 的异步加载、刷新和并发合并已经完善；刷新只响应规定的 Bearer challenge，没有 token 到期字段。[规范 §8.2](../specs/SCOOP-HTTP-CLIENT-SPEC.md)
+[HttpAuthenticator](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.client/src/authentication/options.scoop)的公共工厂只有 Basic、Bearer、Digest，底层 provider 枚举封闭。标准 Bearer 的异步加载、刷新和并发合并已经完善；刷新只响应规定的 Bearer challenge，没有 token 到期字段。[规范 §8.2](../specs/SCOOP-HTTP-CLIENT-SPEC.md)
 
 应用可通过 request fields、interceptor 或 `onAttempt` 提供其他认证；因此当前有接入方法，但不能把它宣传成完整 OAuth SDK，也不能让所有 API-key、query、SigV4 实现都伪装为 Bearer。
 
@@ -92,9 +92,9 @@ LLM 先提供独立、普通的认证接口，复用 HTTP 中适合的能力。�
 
 ### 4.4 `onAttempt` 的范围、顺序和能力需要交代清楚
 
-[onAttempt](../../sysroot/src/scoop.http.client/src/interceptors/attempt.scoop)提供实际 request target 和 fields 快照，可以每次尝试添加字段；**不能替换同名字段，也不能修改 URL／method／body**。它是 `HttpClientConfig` 的选项，`HttpCallOptions` 没有对应的请求级 hook。
+[onAttempt](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.client/src/interceptors/attempt.scoop)提供实际 request target 和 fields 快照，可以每次尝试添加字段；**不能替换同名字段，也不能修改 URL／method／body**。它是 `HttpClientConfig` 的选项，`HttpCallOptions` 没有对应的请求级 hook。
 
-[执行顺序](../../sysroot/src/scoop.http.client/src/lifetime/call_owner.scoop)是认证／Cookie／WS 准备、onAttempt、cache 判断，然后才等待连接池和建立连接。该设计允许凭据请求在占用池名额前完成，但也意味着带时间戳的签名可能在队列中变旧。
+[执行顺序](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.client/src/lifetime/call_owner.scoop)是认证／Cookie／WS 准备、onAttempt、cache 判断，然后才等待连接池和建立连接。该设计允许凭据请求在占用池名额前完成，但也意味着带时间戳的签名可能在队列中变旧。
 
 建议：
 
@@ -123,9 +123,9 @@ client.postJson(url, value, requestCodec, responseCodec, limits = ..., options =
 
 这些是待设计签名。它们应复用 execute／withResponse，完整消费后返回普通值并关闭响应；公开写明非 2xx 如何报告，以及 body 上限作用于解码后的实际字节。原有 execute／withResponse 保留给需要 status、headers、stream 和自定义错误处理的调用者。
 
-现有 `Json` 已通过 M55 支持 companion codec 缺省，但 [RequestBody.fromJson](../../sysroot/src/scoop.http.client/src/body/body.scoop)与 [HttpResponseBody.json](../../sysroot/src/scoop.http.client/src/response/body.scoop)仍要求显式 codec。可以依照相同的 `T.Companion : ValueEncoder<T>`／`ValueDecoder<T>` 条件添加便利重载，不增加反射。
+现有 `Json` 已通过 M55 支持 companion codec 缺省，但 [RequestBody.fromJson](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.client/src/body/body.scoop)与 [HttpResponseBody.json](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.client/src/response/body.scoop)仍要求显式 codec。可以依照相同的 `T.Companion : ValueEncoder<T>`／`ValueDecoder<T>` 条件添加便利重载，不增加反射。
 
-[HttpField](../../sysroot/src/scoop.http/src/model.scoop)当前使用字节输入，这对底层 HTTP 合理。高层可提供明确 UTF-8 的字符串字段构造，减少每次 `.toByteArray()`，但保留重复 header 的有序列表，不能把公共 header API 简化成丢重复项的 Map。
+[HttpField](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http/src/model.scoop)当前使用字节输入，这对底层 HTTP 合理。高层可提供明确 UTF-8 的字符串字段构造，减少每次 `.toByteArray()`，但保留重复 header 的有序列表，不能把公共 header API 简化成丢重复项的 Map。
 
 ## 5. 对缺省值的具体建议
 

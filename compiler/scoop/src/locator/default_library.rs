@@ -10,7 +10,9 @@ pub(crate) fn locate_build_dependency(
     match locate_from_search_roots(coordinate, search_roots, target, cache) {
         Ok(prebuilt) => Ok(prebuilt),
         Err(DependencyLocatorError::ArtifactNotFound { .. })
-            if coordinate.group() == "scoop" && *coordinate != ConeCoordinate::reserved_core() =>
+            if scoop_manifest::DependencyCoordinateKey::from_coordinate(coordinate)
+                .is_system_library()
+                && *coordinate != ConeCoordinate::reserved_core() =>
         {
             locate_sysroot_dependency(coordinate, library_root, target, cache)
         }

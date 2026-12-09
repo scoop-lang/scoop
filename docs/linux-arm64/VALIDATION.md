@@ -13,7 +13,7 @@
 `scoop build . --release --target aarch64-unknown-linux-musl --link-mode dynamic` 生成使用 musl 加载器的 ARM64 可执行文件。独立的 `scoop-link` 也接受该选项。用 GNU 目标重链接 musl 的 `.slib` 时实际得到 E2404。[CLI 构建与重链接](../../tests/fixtures/driver/linux/cli-program/fixture.toml) · [musl 动态用例](../../tests/fixtures/driver/linux/cli-program/pie.fixture.toml) · [Linux 共享库用例](../../tests/fixtures/driver/linux/native-dso/fixture.toml)
 
 - 原生 GNU 的 7 个和 musl 的 8 个定向 fixture 均通过。覆盖 C ABI 的 HFA 和栈参数、Scoop 小值、深递归、原生回调、DSO 符号版本和线程局部存储。GNU 动态、musl 静态与动态的异常展开均执行了清理、捕获及释放。[AAPCS64 互调用例](../../tests/fixtures/compiler-correctness/direct-c/linux-aapcs64/fixture.toml) · [展开探测](../../scripts/check_linux_unwind.py)
-- GNU 和 musl 各构建了 28 个非图形基础库。每种目标均在 release 模式下运行 35 个库及消费者测试 Cone，共 2,104 项，2,094 项通过，10 项按用例声明忽略，0 项失败。两种目标的 core 消费者各通过 142 项测试，HTTP 客户端各通过 254 项。[core 消费者](../../sysroot/src/scoop.core/consumer-tests) · [HTTP 客户端测试](../../sysroot/src/scoop.http.client/tests)
+- GNU 和 musl 各构建了 28 个非图形基础库。每种目标均在 release 模式下运行 35 个库及消费者测试 Cone，共 2,104 项，2,094 项通过，10 项按用例声明忽略，0 项失败。两种目标的 core 消费者各通过 142 项测试，HTTP 客户端各通过 254 项。[core 消费者](../../sysroot/src/scoop.core/consumer-tests) · [HTTP 客户端测试](https://github.com/scoop-lang/scoop-base-cones/tree/main/src/scoop.http.client/tests)
 - Bookworm 上的构建覆盖了宽字符字符串、32 字节 ELF 常量池、musl 原子操作辅助函数和 Linux UAPI 头的实际使用。[宽字符常量修复](https://github.com/scoop-lang/scoop/pull/250) · [ELF 常量池修复](https://github.com/scoop-lang/scoop/pull/249) · [musl 最终链接修复](https://github.com/scoop-lang/scoop/pull/247) · [liburing 头文件修复](https://github.com/scoop-lang/scoop/pull/248)
 
 ## GC 与页大小
@@ -22,7 +22,7 @@
 
 ## 桌面与调试
 
-o6 上的 Ubuntu ARM64 环境构建了全部 18 个 GNU 图形 Cone。X11 使用 Xvfb 和 Openbox，Wayland 使用 Weston headless，两者均启用 Mesa 软件渲染。两个会话各运行了一次双 EGL 窗口用例，检查实际绘制、像素、窗口尺寸变化及重新挂接。X11 下的 SNI／DBusMenu 用例验证了菜单操作和 watcher 重启后的恢复。[EGL 窗口用例](../../sysroot/src/scoop.surface/tests-linux/host.scoop) · [托盘协议用例](../../sysroot/src/scoop.tray/test-linux/protocol.scoop)
+o6 上的 Ubuntu ARM64 环境构建了全部 18 个 GNU 图形 Cone。X11 使用 Xvfb 和 Openbox，Wayland 使用 Weston headless，两者均启用 Mesa 软件渲染。两个会话各运行了一次双 EGL 窗口用例，检查实际绘制、像素、窗口尺寸变化及重新挂接。X11 下的 SNI／DBusMenu 用例验证了菜单操作和 watcher 重启后的恢复。[EGL 窗口用例](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/tests-linux/host.scoop) · [托盘协议用例](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.tray/test-linux/protocol.scoop)
 
 Bookworm 上的 GNU 动态 PIE 和默认静态 musl 程序均通过配套 LLDB 的 DAP 启动测试，包括源码断点、栈帧、局部变量和源码 TLS 变量 `threadCounter`。静态 musl 的原生双线程测试还验证了已初始化、零初始化和 64 字节对齐的 TLS 存储。GNU 异常用例在 `Derived.read` 的实际抛出行停住，回溯包含调用方 `main`，继续执行后完成捕获和清理。[静态 TLS](https://github.com/scoop-lang/scoop/pull/251) · [GNU 动态 TLS](https://github.com/scoop-lang/scoop/pull/252) · [配套 LLVM 与 LLD](https://github.com/scoop-lang/scoop/pull/253)
 

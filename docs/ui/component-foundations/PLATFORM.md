@@ -46,7 +46,7 @@ Surface 继续负责 scope 优先级、target → ancestor 的默认行为、模
 
 ## 2. 编辑命令由 window 产生
 
-保留已有 `TextEditCommand`、`TextMovement`、`TextDeletion`。把 [原 UI 编辑键位表](../../../sysroot/src/scoop.window/platform/darwin/editing_keys.scoop) 的 AppKit 键位表移入 window 的平台策略，UI 不再保存平台快捷键后备。
+保留已有 `TextEditCommand`、`TextMovement`、`TextDeletion`。把 [原 UI 编辑键位表](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/platform/darwin/editing_keys.scoop) 的 AppKit 键位表移入 window 的平台策略，UI 不再保存平台快捷键后备。
 
 `KeyEvent.textCommands` 的新合同为：当前后端针对该事件确定的有序语义编辑命令。优先使用原生编辑系统的命令；只有原生没有产生对应命令、没有通过 IME 消费该键时，才由同一 window 后端补充本平台的标准映射。没有编辑含义的键仍为空数组；空数组不再表示“请 UI 猜平台”。
 
@@ -69,7 +69,7 @@ macOS 的 Command／Option／Control 编辑习惯由 AppKit 后端实现；Windo
 3. 文本内容不包含 U+0000。`writeText` 在修改剪贴板之前以参数错误拒绝内嵌 NUL；读取到原生格式中实际属于文本内容的 NUL 时，以 Unsupported 错误报告，不能静默截短。原生字符串的结尾 NUL 不属于文本内容。
 4. 剪切先成功写入，再改变编辑模型。写入前的参数／转换失败不清空剪贴板；原生写入失败的外部状态按 OS 实际结果报告，不承诺无法提供的系统事务回滚。
 
-这会直接修改当前 macOS [剪贴板测试](../../../sysroot/src/scoop.window/tests/clipboard.scoop) 对 CRLF 和内嵌 NUL 的往返预期。原因是 Windows 标准 Unicode 剪贴板文本以 NUL 终止；不为保留旧行为增加私有交换格式。编辑模型本身仍可保存普通 Scoop 字符串，剪贴板限制不扩散成语言字符串限制。
+这会直接修改当前 macOS [剪贴板测试](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/tests/clipboard.scoop) 对 CRLF 和内嵌 NUL 的往返预期。原因是 Windows 标准 Unicode 剪贴板文本以 NUL 终止；不为保留旧行为增加私有交换格式。编辑模型本身仍可保存普通 Scoop 字符串，剪贴板限制不扩散成语言字符串限制。
 
 `ClipboardText`／`writeTexts` 允许 Markdown 编辑器同时提供纯文本和 `text/markdown`，接收端以 `readText(mediaType)` 选择格式。纯文本继续遵守以上换行规则，其他文本表示保留实际换行；所有表示共用 owner、NUL 和失败合同。多格式输入先完整检查，再经同一系统剪贴板发布，不增加进程私有内容回退。当前合同见[窗口规范 §2.2](../../specs/SCOOP-WINDOW-SPEC.md#22-gui-文本剪贴板)。
 

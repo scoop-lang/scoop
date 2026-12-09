@@ -1,6 +1,6 @@
 # HMOS asyncio 后端与验证
 
-2026-11-29。目标为 `aarch64-unknown-linux-ohos`，Native SDK 26.0.1.120 / API 26。实现复用现有 `LoopOwner`、协程执行器、完成批次、缓冲区借用及 managed blocking pool，增加原生 [epoll 后端](../../sysroot/src/scoop.asyncio/native/epoll/)。合同见[异步 I/O 规范 11.7](../specs/SCOOP-ASYNCIO-SPEC.md#117-hmos-就绪后端)。
+2026-11-29。目标为 `aarch64-unknown-linux-ohos`，Native SDK 26.0.1.120 / API 26。实现复用现有 `LoopOwner`、协程执行器、完成批次、缓冲区借用及 managed blocking pool，增加原生 [epoll 后端](https://github.com/scoop-lang/scoop-base-cones/tree/main/src/scoop.asyncio/native/epoll)。合同见[异步 I/O 规范 11.7](../specs/SCOOP-ASYNCIO-SPEC.md#117-hmos-就绪后端)。
 
 ## 支持范围与准备
 
@@ -26,7 +26,7 @@ Linux 正式目标继续使用 io_uring；本次 Linux 验证通过私有 C 构�
 
 ## 验证方法
 
-先在 `ssh nuc12` 的 Linux x86-64 上构建同一原生后端，验证文件位于 `~/repos/scoop-hmos-epoll-20261129`。六组原生用例覆盖 timer / 长期限 / 64 项批次、合并与跨线程唤醒、TCP 取消保留数据、背压下的双向等待与关闭、UDP 空包与截断、worker 真实退休。使用 `-Wall -Wextra -Werror`、AddressSanitizer 和 UndefinedBehaviorSanitizer；构建命令见[原生测试说明](../../sysroot/src/scoop.asyncio/test-native/README.md)。
+先在 `ssh nuc12` 的 Linux x86-64 上构建同一原生后端，验证文件位于 `~/repos/scoop-hmos-epoll-20261129`。六组原生用例覆盖 timer / 长期限 / 64 项批次、合并与跨线程唤醒、TCP 取消保留数据、背压下的双向等待与关闭、UDP 空包与截断、worker 真实退休。使用 `-Wall -Wextra -Werror`、AddressSanitizer 和 UndefinedBehaviorSanitizer；构建命令见[原生测试说明](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.asyncio/test-native/README.md)。
 
 Linux 通过后，同一组 C 用例由 SDK Clang 编译进普通 HAP，在 ARM64 模拟器逐组运行。随后用 Scoop 的 LLVM 22.1.8、正式 HMOS target 和正常预编译 `.slib` 验证 Scoop 层。设备为 `OpenHarmony-7.0.0.105` / API 26，内核为 Linux 5.10.210。
 

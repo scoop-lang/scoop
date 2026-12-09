@@ -24,6 +24,7 @@ from build_support import (
     save_record,
 )
 from compression_backends import PACKAGES
+from library_sources import BASE
 from target_catalog import (
     HMOS_NATIVE_TARGETS,
     HMOS_TARGET,
@@ -39,7 +40,7 @@ TARGETS = NATIVE_TARGETS | IOS_NATIVE_TARGETS | HMOS_NATIVE_TARGETS
 def prepare(package, args):
     host, default_cc = TARGETS[args.target]
     name, version = package["name"], package["version"]
-    vendor = ROOT / "sysroot/vendor" / name
+    vendor = BASE / "vendor" / name
     archive = vendor / f"{name}-{version}.tar.gz"
     patches = sorted((vendor / "patches").glob("*.patch"))
     build, prefix = args.build_dir / name, args.prefix

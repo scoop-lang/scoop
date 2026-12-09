@@ -8,7 +8,7 @@ iPhone 13 Pro Max，iOS 27.2.1。对 Gallery 的 3 轮目录上拖、下拖使�
 
 将 34 个叶样本的指令地址对齐到 4 字节，再与真机反汇编比对，25 个落在写 FPSR 的地址，3 个落在写 FPCR 的地址，5 个落在随后的返回值赋值，1 个落在读取环境的指令。采样 PC 能定位热点附近的指令，单条指令的延迟需通过计时实验测量。
 
-用 iOS 目标产物的符号表回查离返回边界最近的 Scoop 调用方，14 个样本来自 `geometryHit`。这 14 个样本的上层均有 `semanticActivation` 和 `RootSemantics.publish`。每次发布遍历活动节点并刷新激活点；每个点最多尝试 5 × 5 个位置，逐个走实际的输入命中路径。在几何、输入区域、遮挡、节点可用性等相关输入未变时复用激活点，是可以继续实测的跨平台优化。另有 4 个样本来自 `canvasScope`，其上层均为 `Canvas.withState`。[节点发布](../../sysroot/src/scoop.ui/src/accessibility/root.scoop#L96) · [激活点选择](../../sysroot/src/scoop.ui/src/accessibility/activation.scoop#L11) · [几何命中](../../sysroot/src/scoop.graphics/src/native/geometry.scoop#L43)
+用 iOS 目标产物的符号表回查离返回边界最近的 Scoop 调用方，14 个样本来自 `geometryHit`。这 14 个样本的上层均有 `semanticActivation` 和 `RootSemantics.publish`。每次发布遍历活动节点并刷新激活点；每个点最多尝试 5 × 5 个位置，逐个走实际的输入命中路径。在几何、输入区域、遮挡、节点可用性等相关输入未变时复用激活点，是可以继续实测的跨平台优化。另有 4 个样本来自 `canvasScope`，其上层均为 `Canvas.withState`。[节点发布](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/accessibility/root.scoop#L96) · [激活点选择](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/accessibility/activation.scoop#L11) · [几何命中](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/src/native/geometry.scoop#L43)
 
 ## 返回路径和回调的契约
 

@@ -16,12 +16,11 @@ def main():
     cone = output / "sysroot/src/scoop.asyncio"
     cone.parent.mkdir(parents=True, exist_ok=True)
     shutil.copytree(
-        repo / "sysroot/src/scoop.asyncio",
+        repo / "sysroot/libraries/base/src/scoop.asyncio",
         cone,
         ignore=shutil.ignore_patterns("target", "__pycache__", ".ruff_cache"),
     )
-    (cone.parent / "scoop.platform").symlink_to(repo / "sysroot/src/scoop.platform")
-    (output / "sysroot/vendor").symlink_to(repo / "sysroot/vendor")
+    (output / "sysroot/vendor").symlink_to(repo / "sysroot/libraries/base/vendor")
     for name in ["raw", "callback"]:
         shutil.copy2(templates / f"{name}.scoop", cone / f"src/diagnostic_{name}.scoop")
     server = (repo / "tests/benchmarks/tcp-echo/server.scoop").read_text()

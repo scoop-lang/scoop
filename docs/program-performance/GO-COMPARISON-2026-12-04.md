@@ -21,7 +21,7 @@
 
 保持数组、元素运算和归约顺序相同，只让第二个循环使用新 local。现有优化就能生成每 64 次迭代一个完整块，ARM64 乘加正文出现 `fmul.2d` 和 `fadd.2d`，求和按原顺序执行。首组五对运行从 0.790 降至 0.635 ms，实际计时产物中找到了对应的标量或向量指令序列。再做仅改 `arrayTransform` 的独立复测，七对从 **0.806 降至 0.652 ms（−19.0%）**，每对降低 18.1%～19.9%，完整程序的 `__text` 增加 436 B。首组两版单独执行八次的分配量均为 50,332,320 B，均有三次 full GC。[现有数组范围证明](ARRAY-BOUNDS.md) · [LLVM 22 的循环向量化与归约](https://releases.llvm.org/22.1.0/docs/Vectorizers.html)
 
-建议按当前自然循环的入口定义、到达该入口的赋值和唯一循环更新判定，允许同一 local 在退出后重新赋值，复用现有的支配关系、长度 guard、64 次分块和尾部。验收用原样复用 `i` 的源码，再覆盖循环出口读取 `i`、条件重置、取址、循环内额外更新、63/64/65 个元素以及严格浮点求和。core 的 UTF-8 编码、math 的多轮整数运算也有循环间重置索引的真实写法，可作为扩大覆盖时的样本。[UTF-8 编码](../../sysroot/src/scoop.core/src/utf8_encoding.scoop) · [Montgomery 乘法](../../sysroot/src/scoop.math/src/internal/integer/montgomery.scoop)
+建议按当前自然循环的入口定义、到达该入口的赋值和唯一循环更新判定，允许同一 local 在退出后重新赋值，复用现有的支配关系、长度 guard、64 次分块和尾部。验收用原样复用 `i` 的源码，再覆盖循环出口读取 `i`、条件重置、取址、循环内额外更新、63/64/65 个元素以及严格浮点求和。core 的 UTF-8 编码、math 的多轮整数运算也有循环间重置索引的真实写法，可作为扩大覆盖时的样本。[UTF-8 编码](../../sysroot/src/scoop.core/src/utf8_encoding.scoop) · [Montgomery 乘法](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.math/src/internal/integer/montgomery.scoop)
 
 ## 整数解析先消除逐数字的迭代器工作
 

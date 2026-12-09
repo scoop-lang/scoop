@@ -24,6 +24,7 @@ from build_support import (
     reusable,
     save_record,
 )
+from library_sources import BASE
 from target_catalog import (
     HMOS_NATIVE_TARGETS,
     HMOS_TARGET,
@@ -58,7 +59,7 @@ OPTIONS = {
 
 def prepare(args):
     host, default_cc = TARGETS[args.target]
-    archive = ROOT / f"sysroot/vendor/nghttp2/nghttp2-{VERSION}.tar.gz"
+    archive = BASE / f"vendor/nghttp2/nghttp2-{VERSION}.tar.gz"
     build, prefix = args.build_dir, args.prefix
     inputs = {
         "archive": metadata(archive),

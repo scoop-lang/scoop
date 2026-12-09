@@ -1,6 +1,6 @@
 # Scoop 图像滤镜与图层规范
 
-更新于 2026-11-28。本文扩展 [Surface 规范第 2 节](SCOOP-SURFACE-SPEC.md#2-几何与绘制)的 graphics 合同。基础滤镜与图层优化的历史验证见 [UI 实施记录](../ui/PROGRESS.md)和[基础设施实施记录](../ui/infrastructure/PROGRESS.md)。SkSL 与背景采样的 UI 接入见[公共样式规范](SCOOP-UI-STYLE-SPEC.md)和[独立工具栏示例](../../sysroot/src/scoop.ui.component/examples/glass/README.md)。
+更新于 2026-11-28。本文扩展 [Surface 规范第 2 节](SCOOP-SURFACE-SPEC.md#2-几何与绘制)的 graphics 合同。基础滤镜与图层优化的历史验证见 [UI 实施记录](../ui/PROGRESS.md)和[基础设施实施记录](../ui/infrastructure/PROGRESS.md)。SkSL 与背景采样的 UI 接入见[公共样式规范](SCOOP-UI-STYLE-SPEC.md)和[独立工具栏示例](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/glass/README.md)。
 
 ## 1. 职责与公开对象
 

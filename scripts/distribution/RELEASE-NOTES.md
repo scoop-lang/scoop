@@ -1,5 +1,9 @@
 # 安装包布局与编辑器扩展
 
+本轮发行使用 schema 3。每个宿主一个工具链，每个目标一个完整目标包，编程 skill 与 VSIX 作为可选 tooling 下载。目标包自带四个系统 Cone、四种 runtime、随附 SDK、离线文档和可用的 profiling 变体。宿主包提供 `scoop-llvm-profdata`，Linux 宿主还提供 `llvm-profgen`。项目依赖通过 PM 获取，缺省 registry 为 `https://registry.scoop-lang.org/`。安装示例见随包 README。
+
+## 之前发行的记录（schema 2）
+
 新增 `scoop pgo instrument/optimize`：训练使用 profiling/full，反馈构建复用实际项目与参数，生成无探针的 release binary。支持追加及外部训练、独立数据目录和优化决策报告；需要所选目标的 profiling 组件。
 
 新增按目标独立安装的 `lib-profiling-<target>` 组件，包含全部系统 Cone 的 Profiling/full 和 Release/full 两套 `.slib`、训练位置映射以及采集 runtime。通过 `scoop-install component add profiling --target <target>` 追加，普通构建继续选择原系统库；使用 GUI 时仍安装同目标 gui 组件以提供 native 资源。宿主包提供 `scoop-llvm-profdata`，训练 raw 数据由配套 LLVM 工具合并。Linux 宿主工具还包含 `llvm-profgen`，供 x86_64 GNU 的 `scoop pgo sample-build` 与 `optimize --sample-build … --perf-data …` 导入带分支栈的 perf 记录。PGO 命令与反馈优化的可用范围见所用版本的命令帮助及实施记录。
@@ -18,27 +22,27 @@ Windows 包包含 Microsoft UCRT、LLVM-MinGW MSVCRT 和 LLVM-MinGW UCRT 三套�
 
 VS Code 扩展接入 `scoop-lsp`，提供诊断、补全、签名、导航、符号、引用、重命名与快速修复。默认启动 `~/.scoop/bin/scoop-lsp`；Tree-sitter 继续提供高亮、折叠和缩进。
 
-## Scoop 编程 skill
+### Scoop 编程 skill
 
 工具包新增 `tooling/scoop-programming/`，面向 AI 提供 `scoop example` 检索、完整示例文件还原、语言差异、库 API 查找、Cone 依赖和 CLI 验证工作流。`share/scoop/toolchain.toml` 的 `programming_skill` 字段标明目录位置。skill 复用当前安装中的示例、文档和源码，随 dist 分发，不自动安装到 AI 工具或修改用户配置。
 
-## PCRE2 正则表达式库
+### PCRE2 正则表达式库
 
 新增普通 Cone `scoop.regex`，基于 PCRE2-8 10.49 提供编译模式、编号／命名捕获、惰性搜索、字面／模板／回调替换及分割。公开位置使用 Long Unicode 标量索引，结果为独立快照，Regex 使用 close/use 管理 native 生命周期。PCRE2 采用独立 C 静态库和可选 JIT，不增加 Rust staticlib；Darwin、GNU、musl 目标链接库及 PCRE2/SLJIT 许可随包交付，开发头保留在维护 sysroot。用法见 `src/scoop.regex/README.md`。
 
-## HTTP server 库
+### HTTP server 库
 
 新增纯 Scoop 的 `scoop.http.server`，提供显式路由、请求 Context、middleware、结果执行及 H1／H2／TLS 接入。公开便利能力包括 SSE、multipart 上传、query DTO 与静态 extractor、协商响应压缩、有限请求解压、条件文件／单 Range 响应，以及 HTTP/1.1 WebSocket／WSS 和 permessage-deflate。请求与会话沿结构化任务完成取消、排空及资源清理；WebSocket 在 HTTP 管线清理后启动独立会话。服务端 mTLS／动态 SNI、HTTP/3 和 H2 WebSocket 不在本次范围。
 
 该 Cone 由现有准备、打包与文档流程自动发现，源码随 sources 包提供，目标 `.slib` 随对应 lib 包预编译交付。入口和公开 API consumer 见 `src/scoop.http.server/README.md`；本次跨平台验证范围见仓库内的 `docs/http-server/PROGRESS.md`。
 
-## M60 API 文档与内置库文档交付
+### M60 API 文档与内置库文档交付
 
 新增 `scoop doc`，支持多 Cone、完整类型检查、声明与类型链接、继承／扩展导航、静态搜索及按输入变化复用。源代码直接嵌入 HTML；`.slib` 不增加完整源码或注释正文。渲染输入缺少源码文本时省略对应的源码展示和链接。
 
 发行包的所有生产内置 Cone 统一提供声明说明，包含此前新增的 `scoop.terminal` 和 `scoop.terminal.asyncio`。post-install 用配套工具为已选择的目标生成文档，安装根的 `docs/index.html` 可进入已经准备的完整离线站点。
 
-## M54 统一 HTTP client 与配套基础库
+### M54 统一 HTTP client 与配套基础库
 
 本期提供 Darwin/AArch64、Linux/GNU amd64 两类宿主工具包，覆盖 Darwin、GNU、musl 三个既有目标。宿主包包含 `scoop`、`scoopc`、`scoop-link`、`scoop-lsp`，以及配套 LLVM 的动态依赖。宿主清单 `share/scoop/toolchain.toml` 记录实际发行的 LLVM 版本。M47 延后，不附带 generator。
 

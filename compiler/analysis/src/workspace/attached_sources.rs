@@ -54,24 +54,27 @@ impl WorkspaceLoader {
         {
             return Ok(Vec::new());
         }
-        let root = configuration.sysroot.join("src").join(coordinate.name());
-        let path = root.join("Cone.toml");
-        if !path
-            .try_exists()
-            .map_err(|error| LoadError::new(scoop_source::DiagnosticCode::E2201, &path, error))?
+        for root in
+            scoop_toolchain::sysroot_cone_source_paths(&configuration.sysroot, coordinate.name())
         {
-            return Ok(Vec::new());
+            let path = root.join("Cone.toml");
+            if !path.try_exists().map_err(|error| {
+                LoadError::new(scoop_source::DiagnosticCode::E2201, &path, error)
+            })? {
+                continue;
+            }
+            let members = super::package::PackageInputs::new(configuration, host, overlays)?
+                .members(&root)?;
+            if let Some(member) = members
+                .members
+                .iter()
+                .find(|member| &member.coordinate == coordinate)
+            {
+                return self
+                    .files
+                    .member_sources(host, overlays, member, configuration, false);
+            }
         }
-        let members =
-            super::package::PackageInputs::new(configuration, host, overlays)?.members(&root)?;
-        let Some(member) = members
-            .members
-            .iter()
-            .find(|member| &member.coordinate == coordinate)
-        else {
-            return Ok(Vec::new());
-        };
-        self.files
-            .member_sources(host, overlays, member, configuration, false)
+        Ok(Vec::new())
     }
 }

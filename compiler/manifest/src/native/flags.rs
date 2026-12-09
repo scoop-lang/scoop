@@ -31,7 +31,7 @@ impl NativeIncludeFlag {
         }
     }
 
-    pub(crate) fn split(argument: &str) -> Option<(Self, &str)> {
+    pub fn split(argument: &str) -> Option<(Self, &str)> {
         if let Some(path) = argument.strip_prefix("/I") {
             return Some((Self::Search, path));
         }

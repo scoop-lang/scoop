@@ -1,0 +1,4 @@
+package dev.example.viewer
+import dev.example.draw.answer
+
+fun main() { println(answer()) }

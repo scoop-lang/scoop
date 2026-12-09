@@ -1,6 +1,6 @@
 # Scoop 示例阅读器
 
-`scoop example` 是安装在 `<SYSROOT>/commands/scoop-example` 的独立 Rust 程序，Windows 文件名为 `scoop-example.exe`。它通过已有外部命令入口运行，不依赖编译器 crate、LLVM 或系统库产物；查询时只读取配套的索引、说明和源码。
+`scoop example` 是安装在 `<SYSROOT>/libexec/scoop/commands/scoop-example` 的独立 Rust 程序，Windows 文件名为 `scoop-example.exe`。它通过已有外部命令入口运行，不依赖编译器 crate、LLVM 或系统库产物；查询时只读取配套的索引、说明和源码。
 
 Windows 主驱动名为 `sco.exe`，通过 `sco example` 调用该阅读器；帮助、目录提示与错误消息使用宿主的实际命令名。以下示例中的 `scoop` 在 Windows 上替换为 `sco`。macOS／Linux 继续使用 `scoop example`。
 
@@ -26,7 +26,7 @@ scoop example test/assertions --format json
 
 显式选择安装根时使用 `scoop --sysroot /path/to/scoop example ...`。程序始终从自身可执行文件位置读取内容，环境变量不会把它导向另一份安装。把输出的文件保存到可写目录后，按正文运行；后续 run/check/test 也应使用同一安装根。命令不会运行示例或写出项目。
 
-AI 编程工作流见配套 [scoop-programming skill](../scoop-programming/SKILL.md)：从主题检索和 JSON 文件还原开始，结合库 API、项目依赖及正式 CLI 完成验证。该目录随 dist 工具包提供，不自动安装到 AI 工具中。
+AI 编程工作流见配套 [scoop-programming skill](../scoop-programming/SKILL.md)：从主题检索和 JSON 文件还原开始，结合库 API、项目依赖及正式 CLI 完成验证。该目录随可选 tooling 组件提供，不自动安装到 AI 工具中。
 
 ## 开发安装
 
@@ -37,9 +37,9 @@ python3 scripts/build_scoop_example.py
 SCOOP_SYSROOT="$PWD/sysroot" scoop example --list
 ```
 
-构建缓存默认放在仓库旁的 `scoop-work/scoop-example/cargo`。`--target-dir` 可指定其他目录；`--sysroot` 可将命令和材料装入另一份已有的配套工具链。复用示例的源文件仍由该工具链的 `src/` 提供。完整发行脚本 `scripts/package_toolchain.py` 自动构建并安装本命令、打包内容。
+构建缓存默认放在仓库旁的 `scoop-work/scoop-example/cargo`。`--target-dir` 可指定其他目录；`--sysroot` 可将命令和材料装入另一份已有的配套工具链。开发树直接读取对应库的示例，独立安装时脚本将索引引用的示例一并复制到 `share/scoop/examples/`。完整发行脚本 `scripts/package_toolchain.py` 自动构建并安装本命令、打包内容。
 
-脚本遵循 `CARGO_BUILD_TARGET` 选择的 Rust 宿主产物目录，并保留 `.exe` 后缀。完整 Windows 发行按实际 PE imports 将本命令所需的非系统 DLL 一并放在 `commands/`；独立开发安装使用对应 Rust 目标的正常运行库环境。
+脚本遵循 `CARGO_BUILD_TARGET` 选择的 Rust 宿主产物目录，并保留 `.exe` 后缀。完整 Windows 发行按实际 PE imports 将本命令所需的非系统 DLL 一并放在 `libexec/scoop/commands/`；独立开发安装使用对应 Rust 目标的正常运行库环境。
 
 ## 内容维护
 

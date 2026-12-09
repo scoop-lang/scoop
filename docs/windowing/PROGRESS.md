@@ -1,6 +1,6 @@
 # 桌面窗口实施记录
 
-状态：基础架构、macOS 与 Windows 骨架已完成（2026-10-30）。使用方式见[窗口库 README](../../sysroot/src/scoop.window/README.md)。实际硬件／输入法交互的验证边界按平台分别记录。
+状态：基础架构、macOS 与 Windows 骨架已完成（2026-10-30）。使用方式见[窗口库 README](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/README.md)。实际硬件／输入法交互的验证边界按平台分别记录。
 
 基础阶段交付 `scoop.window`、`scoop.window.asyncio` 与真实 AppKit 后端；Windows 阶段复用共享架构接入 Win32。Linux／其他后端后续实施，不添加空实现。窗口逻辑、平台适配与测试均归属普通 Cone；编译器只补齐实际需要的 `.m` native 能力及实施中暴露的底层缺口。
 

@@ -1,12 +1,14 @@
 # Scoop 包管理规范
 
-状态：M63 本轮本地功能与静态 registry 消费已完成；源码打包/发布移至下一阶段。完成范围见[实施记录](../package-manager/PROGRESS.md)。Swift 原生库第一阶段的实现及目标验收见 [Swift 实施记录](../swift-libraries/PROGRESS.md)。
+M63 的本地包管理和静态 registry 消费已完成。2026-12-09 的格式 2 扩展支持源码打包、按 triple 分发静态库和增量发布。完成范围见[实施记录](../package-manager/PROGRESS.md)。Swift 原生库第一阶段的实现及目标验收见 [Swift 实施记录](../swift-libraries/PROGRESS.md)。
 
 本规范规定独立 `scoop-pm` 的 workspace、依赖来源、版本解析、`Cone.lock`、源码 registry 及其与构建 driver 的接口。实现步骤与设计取舍见[包管理设计](../package-manager/DESIGN.md)，调度、编译和链接继续遵守[编译器与产物规范 2.7～2.8](SCOOP-IMPL-SPEC.md#27-scoop-与-single-cone-scoopc)。
 
 Scoop 尚未发布。本次直接重定义 `Cone.toml` 的初始 schema，与仓库内清单、工具和测试一起实施，不提供旧清单兼容层。以下给出本轮消费合同及明确标注的下一阶段发布设计。
 
-本轮交付 workspace、path/Git/sysroot/artifact 依赖、版本与 lock、本地清单编辑、构建与 LSP 接入、配套工具发行，以及第 8 节静态 registry 的索引读取和归档下载消费。第 9 节源码打包/发布工具留至下一阶段；本轮以预先生成的静态文件验收消费闭环。
+本轮交付 workspace、path/Git/sysroot/artifact 依赖、版本与 lock、本地清单编辑、构建与 LSP 接入、配套工具发行，以及第 8 节静态 registry 的索引读取和归档下载消费。第 9 节定义源码打包、按目标分发静态库及索引更新的合同。
+
+第 8 节定义格式 2 的 registry 索引。Cone 的目标范围、静态库分发与获取合同见[第 9.1 节](#91-按目标分发随包静态库)。
 
 当前可用的手工打包、静态目录组织和部署方法见[如何组织和发布 registry](https://scoop-lang.org/guides/registry.html)。
 
@@ -60,6 +62,8 @@ default = "https://packages.example.org/"
 ```
 
 `license`、`repository`、`description`、`readme` 为可选发布/文档元数据；license 为 SPDX 表达式文本，repository 为 URL，readme 为相对路径。文档使用显式 readme；省略时查找 Cone 根下的可选 `README.md`。显式文件缺失报错，其相对资源链接以该文件所在目录为基准。它们不改变 ConeIdentity。未知 semantic 字段及错误类型报 manifest 错误。
+
+可选的 `[cone].supported-targets` 列出本版本支持的 canonical triple，省略表示可选任一目标。显式数组必须非空，目标取自 Scoop 目标目录且不得重复。PM 按根、用途和请求目标选择兼容的版本，工作区成员、path 和 Git Cone 由各自的清单提供目标范围。
 
 ### 2.2 版本语义
 
@@ -186,15 +190,15 @@ path = "tests-cones/input"
 | Git | `{ git = "https://host/repo.git", … }` 或 `{ github = "owner/repo", … }`；见 4.2 |
 | Registry | 字符串要求，或 `{ version = "1.2.0", registry = "https://host/index/" }`；version 必需 |
 | Artifact | `{ artifact = "../lib.slib", version = "=1.2.0" }`；必须为精确要求，消费现有 `.slib` |
-| Sysroot | 无显式来源的 `scoop` group 依赖；使用所选 target 的已发布系统库，版本必须满足声明 |
+| Sysroot | 无显式来源的 `scoop:scoop.core`、`scoop:scoop.std`、`scoop:scoop.test`、`scoop:scoop.platform`；使用所选 target 的已发布系统库，版本必须满足声明 |
 
 path、git/github、registry、artifact 互斥。registry 使用规范化的 HTTP(S) base URL：统一 scheme/host 大小写、默认端口与结尾 `/`，不接受 query/fragment 或内嵌凭据，不按重定向猜测其他 registry 等价性。首版直接使用 URL，不需要全局 registry 别名服务。
 
-未显式指定 registry 的普通依赖依次使用声明所在 Cone 的 `[registry].default`、所属 workspace 根的该字段、调用者配置文件中的默认值。用户配置位置为平台配置目录的 `scoop/config.toml`，使用同一 `[registry] default` 字段。没有默认值则报错，不假定尚未部署的官方站点。为保证远端清单可移植，Git Cone 的普通 registry 依赖必须在自身/所属 workspace 中固定 URL；发布的 registry 包必须展开全部 URL，不采用消费者配置。用户配置不改写已明确的来源。
+未显式指定 registry 的普通依赖依次使用声明所在 Cone 的 `[registry].default`、所属 workspace 根的该字段、调用者配置文件中的默认值。用户配置位置为平台配置目录的 `scoop/config.toml`，使用同一 `[registry] default` 字段。未配置时使用 `https://registry.scoop-lang.org/`。为保证远端清单可移植，Git Cone 的普通 registry 依赖使用自身或所属 workspace 的 URL，缺省使用同一官方地址；发布的 registry 包必须展开全部 URL，不采用消费者配置。用户配置不改写已明确的来源。
 
-无显式来源的 `scoop` group 继续使用显式 artifact search roots，找不到满足要求的候选时使用 `<sysroot>/lib/<target>/<name>.slib`，不去默认 registry 搜索。候选必须满足版本要求，且是目标兼容的 library；不同版本参与普通版本选择，同坐标的多个不同内容候选报歧义。隐式 core 固定为 `scoop:scoop.core:0.1.0`，全图复用已选显式 core，否则使用 sysroot。显式来源失败不切换其他来源。
+四个系统 Cone 的裸依赖优先使用显式 artifact search roots，找不到满足要求的候选时使用 `<sysroot>/lib/<target>/<name>.slib`，不去默认 registry 搜索。候选必须满足版本要求，且是目标兼容的 library；不同版本参与普通版本选择，同坐标的多个不同内容候选报歧义。隐式 core 固定为 `scoop:scoop.core:0.1.0`，全图复用已选显式 core，否则使用 sysroot。显式来源失败不切换其他来源。旧 lock 若将迁出库记为 sysroot，重新 resolve 会把当前目标记录更新为 registry；锁定模式要求先更新该条记录。
 
-非 `scoop` group 的普通 manifest 裸依赖改为 registry；`--cone-path` 不再充当其多源回退。单文件模式、artifact-only 链接和已有 `.slib` 传递依赖仍按原有精确 coordinate 搜索规则工作。
+其余 group:name 的普通 manifest 裸依赖使用 registry；`--cone-path` 不再充当其多源回退。单文件模式、artifact-only 链接和已有 `.slib` 传递依赖仍按原有精确 coordinate 搜索规则工作。
 
 ### 4.2 Git 与 GitHub
 
@@ -240,7 +244,7 @@ workspace 在根目录共享一个 `Cone.lock`；独立 Cone 放在自身目录�
 以下是一个完整的小型解析记录示例；源码和边的顺序均按 canonical coordinate 排列：
 
 ```toml
-format = 1
+format = 2
 
 [[resolutions]]
 root = "apps/server"
@@ -281,6 +285,8 @@ source是带kind的封闭记录，各分支必需字段如下，不接收其他�
 | `registry` | `registry`，base URL；`archive`，归档URL（可相对base）；`sha256` |
 | `artifact` | `path`，相对lock所在目录的`.slib`路径 |
 | `sysroot` | `name`，所选target下的逻辑系统库名 |
+
+registry 节点在本目标有原生归档时额外保存 `native = { archive, sha256 }`，其余目标的下载项留在索引中。
 
 具体版本由coordinate唯一提供。Git的实际选择使用commit；references保留对应的声明意图，元素为`default`、`branch:<name>`、`tag:<name>`或`rev:<value>`，去重并排序。同仓库内path边不增加selector，因此列表可以为空。日常使用lock必须匹配当前声明的selector；从branch改成tag或其他branch时不能继续冒用旧commit。多个selector解析到同一个repository/commit/subdir可以共存，selector本身不成为新的实际来源身份。显式`--lockfile`只改变锁文件位置，不改变workspace发现和root标识；path/artifact字段按实际lock目录重新表达。
 
@@ -337,7 +343,7 @@ driver 消费的是 lock 的精确图和本次已准备好的本地输入。port
 - SourceCone：完整 coordinate、kind、本地 Cone 根、已展开的 manifest 生产配置、所选根需要的测试配置、manifest 诊断来源，以及已绑定的精确 direct 边和测试边。配置含现有源码选择、native 声明、Windows executable 的 subsystem／RC 设置和文档元数据，不含源码正文或完整输入镜像。Windows 设置按语言规范 12.2 解析，保留到单 Cone 编译配置；PM 不读取 RC 内容或发现资源工具。
 - PrebuiltCone：完整 coordinate、本地 `.slib` 位置和精确依赖记录；sysroot 和 artifact 来源均落实为该形式。PM 提取过的必要摘要可随结果交付，但不能作为跳过实际 reader 所需格式/ABI 检查的授权凭据。
 
-版本 13 的共享数据类型位于 `scoop-protocol`，不依赖 PM 的求解或获取实现。请求字段为 `version/cwd/input/members/subprojects/purpose/target/sysroot/artifact_roots/package_cache/lockfile/locked/offline`；`members` 区分 `default`、`all` 和 `packages`。可选的 `subprojects` 指定角色和单项名称或该角色的全部项目。purpose 为 `production/test`。响应使用 `version/workspace/lockfile/resolutions`，每个 resolution 包含根相对路径、根 coordinate、purpose、target 和 nodes。节点包含 `cone`、精确 `dependencies` 与 `test_dependencies`；`cone.input` 区分 `source/prebuilt`。source 携带 `shared_source`：PM 已选的 Git／registry 来源为 true，普通 workspace／path 来源为 false；driver 据此约束 Swift 根 lock 的写入，不检查文件系统来源。source 的 native include 保留普通路径／target sysroot 相对路径种类；交付完整 `ParsedConeManifest`、本地根、原清单路径与文本、展开的文档 metadata。原清单文本仅服务诊断，不作为再次解析的输入；继承条目的诊断 span 指向成员的继承声明。prebuilt 交付本地路径和已有 `ArtifactManifestSummaryV1` 的 canonical CBOR 字节表示，复用既有摘要格式。
+版本 16 的共享数据类型位于 `scoop-protocol`，不依赖 PM 的求解或获取实现。请求字段为 `version/cwd/input/members/subprojects/purpose/require_native/target/sysroot/artifact_roots/package_cache/lockfile/locked/offline`；`members` 区分 `default`、`all` 和 `packages`。可选的 `subprojects` 指定角色和单项名称或该角色的全部项目。purpose 为 `production/test`。`require_native` 区分需要原生交付的 build/run/test 与仅需前端输入的 check/doc/metadata。缓存分别保存两种 prepare 结果。响应使用 `version/workspace/lockfile/resolutions`，每个 resolution 包含根相对路径、根 coordinate、purpose、target 和 nodes。节点包含 `cone`、精确 `dependencies` 与 `test_dependencies`；`cone.input` 区分 `source/prebuilt`。source 携带 `shared_source`：PM 已选的 Git／registry 来源为 true，普通 workspace／path 来源为 false；driver 据此约束 Swift 根 lock 的写入，不检查文件系统来源。source 的配置以 `static_libraries` 提供所选目标的逻辑库名到本地文件路径的绑定，driver 在单 Cone 编译前投影掉文件信息。source 的 native include 保留普通路径／target sysroot 相对路径种类；交付完整 `ParsedConeManifest`、本地根、原清单路径与文本、展开的文档 metadata。原清单文本仅服务诊断，不作为再次解析的输入；继承条目的诊断 span 指向成员的继承声明。prebuilt 交付本地路径和已有 `ArtifactManifestSummaryV1` 的 canonical CBOR 字节表示，复用既有摘要格式。
 
 生产配置只包含生产依赖；仅所选测试根绑定测试配置，传递依赖不携带可激活的测试边。源码配置中的原始 locator 不再参与 driver 发现：所有声明都已绑定到该解析单位内的精确 coordinate。隐式 core 保留在图的精确边中，不伪造原清单中的声明位置。协议边界检查版本、host path、节点/边对应关系及完整引用；不重做版本要求、workspace 继承和来源选择。
 
@@ -377,7 +383,7 @@ LSP 在 workspace 根打开时发现全部普通成员，显式成员目录选�
 
 同一次加载发现 lock 缺失时，共用该 lock 的各成员和配置都执行初始化。`auto` 为普通成员初始化 production 图，为登记的子项目按打开文件初始化 production 或 test 图。实际记录无法加载时报告该记录的问题。缺少适用记录及可用源码依赖输入的成员同样报告诊断。本地源码、语法诊断和 workspace 符号仍可使用，其他成员的图独立加载。首次 lock 只依据磁盘清单生成，未保存文本仅作为随后 members/metadata 的覆盖输入。已安装系统库的源码导航也使用 members 提供的源码选择。`Cone.lock` 与清单、源码和产物共同参与文件监听。已有记录的依赖变更仍由显式 resolve/fetch/build 触发。LSP 的 `packageManager` 默认取实际 scoop-lsp 同目录的 scoop-pm，`packageCacheDir` 与 `lockfile` 可显式配置，均沿配置根解析相对路径。
 
-`members --json` 的格式 13 同样由 `scoop-protocol` 定义：返回 workspace root、各普通成员和本次已加载子项目的 coordinate/kind/相对路径/本地目录/清单路径、selected 标记、子项目的 owner 相对路径、各成员的 subprojects 登记及生产/测试 SourceSelection 及第 2 节的成员 metadata 和具名工具表；本地路径使用无损 host path 载体。formatter 消费所选成员的源码集合，clean 使用 workspace root 定位统一 target；两者不调用 prepare，不创建或读取 lock。JSON 失败默认使用与 prepare 相同的结构化诊断记录，也可显式选择文本诊断。`fmt` 支持 `--workspace` 和可重复 `-p`，成员选择只接受一个 workspace 输入；多个显式文件仍可合并格式化。显式 `.scoop` 文件模式独立于 PM。
+`members --json` 的格式 15 同样由 `scoop-protocol` 定义：返回 workspace root、各普通成员和本次已加载子项目的 coordinate/kind/相对路径/本地目录/清单路径、selected 标记、子项目的 owner 相对路径、各成员的 subprojects 登记及生产/测试 SourceSelection 及第 2 节的成员 metadata 和具名工具表；本地路径使用无损 host path 载体。formatter 消费所选成员的源码集合，clean 使用 workspace root 定位统一 target；两者不调用 prepare，不创建或读取 lock。JSON 失败默认使用与 prepare 相同的结构化诊断记录，也可显式选择文本诊断。`fmt` 支持 `--workspace` 和可重复 `-p`，成员选择只接受一个 workspace 输入；多个显式文件仍可合并格式化。显式 `.scoop` 文件模式独立于 PM。
 
 ### 7.3 Swift 生产的 driver 交接
 
@@ -397,7 +403,7 @@ check、doc、fmt、AST 观察和 LSP 只需展开后的语言输入，不启动
 
 ### 8.1 静态读取协议
 
-registry base 是第 4 节的规范化 HTTP(S) 目录 URL，例如 `https://packages.example.org/scoop/`。base 下提供 `config.json`（完整内容为 `{"format":1}`），以及 `packages/<group>/<name>.json`；group/name 使用 canonical 文本，点不拆目录。索引为 UTF-8 JSON 对象，必需字段如下，格式 1 不接受未知字段。客户端只请求实际需要的包记录，不需要全局包列表或目录浏览，也不克隆完整索引。
+registry base 是第 4 节的规范化 HTTP(S) 目录 URL，正式 registry 使用 `https://registry.scoop-lang.org/`。项目按第 4 节选择来源，lock 记录公开 base。base 下提供 `config.json`（完整内容为 `{"format":2}`），以及 `packages/<group>/<name>.json`；group/name 使用 canonical 文本，点不拆目录。索引为 UTF-8 JSON 对象，必需字段如下，格式 2 不接受未知字段。客户端只请求实际需要的包记录，不需要全局包列表或目录浏览，也不克隆完整索引。
 
 ```text
 config.json
@@ -409,7 +415,7 @@ archives/org.example/json/1.4.3.tar.zst
 
 ```json
 {
-  "format": 1,
+  "format": 2,
   "group": "org.example",
   "name": "json",
   "versions": [
@@ -427,9 +433,9 @@ archives/org.example/json/1.4.3.tar.zst
 }
 ```
 
-每个版本记录必需完整版本、kind、生产依赖、archive、sha256、yanked。依赖条目必需key、version和source；source为`{kind="registry", registry=URL}`、`{kind="git", git=URL, commit=完整ID, subdir=目录}`或`{kind="sysroot"}`对应的JSON对象，不在索引内复制所依赖版本的归档位置。隐式core在索引中展开为普通精确边。只给消费者解析生产依赖，测试依赖保留在源包清单中但不参与传递求解。executable 和 native-app 版本可发布，但不能作为普通依赖候选。
+每个版本记录必需完整版本、kind、生产依赖、archive、sha256、yanked。可选的 `supported-targets` 从包清单导出。可选的 `native-archives` 按 canonical triple 存储对应静态库归档的 `archive` 和 `sha256`。PM 仅展开支持本目标的版本，版本选择、撤回与回溯仍遵守第 5 节。依赖条目必需key、version和source；source为`{kind="registry", registry=URL}`、`{kind="git", git=URL, commit=完整ID, subdir=目录}`或`{kind="sysroot"}`对应的JSON对象，不在索引内复制所依赖版本的归档位置。隐式core在索引中展开为普通精确边。只给消费者解析生产依赖，测试依赖保留在源包清单中但不参与传递求解。executable 和 native-app 版本可发布，但不能作为普通依赖候选。
 
-格式 1 的生产依赖记录可携带与清单同义的 `when` JSON 对象。源包和索引保留声明的所有目标分支，PM 在枚举候选的传递依赖时按消费目标筛选。若显式 core 带条件，索引保留该声明，未匹配时按隐式 core 规则取得精确生产边。索引和已选源码包的首次清单比对包含条件。
+格式 2 的生产依赖记录可携带与清单同义的 `when` JSON 对象。源包和索引保留声明的所有目标分支，PM 在枚举候选的传递依赖时按消费目标筛选。若显式 core 带条件，索引保留该声明，未匹配时按隐式 core 规则取得精确生产边。索引和已选源码包的首次清单比对包含条件。
 
 `archive` 是 HTTP(S) URL 或按标准 URL 规则相对 registry base 解析的引用，不能包含内嵌凭据或 fragment；允许归档位于其他静态站点。它不相对包索引文件或重定向后的地址解析。`sha256` 是实际 tar.zst 归档字节的 64 位小写十六进制摘要，示例值需替换为真实摘要。索引的 group/name 必须匹配请求，versions 可为空，完整版本文本不得重复；数组顺序不影响求解。依赖 key 不得重复，版本要求沿用第 2 节，不另设 registry 版本语法。
 
@@ -451,17 +457,17 @@ registry 客户端匹配 `NO_PROXY` 或 `no_proxy` 时，按逗号分隔条目�
 
 ### 8.3 已发布源码包的消费格式
 
-格式 1 的归档为 zstd 压缩的 tar，根目录直接包含 `Cone.toml`、源码及随包资源，不额外包一层包名目录。归档包含普通文件和目录。清单使用 schema 1，定义一个 Cone；workspace 继承必须展开，不含 workspace、根 overrides 或 publish 配置。路径按包内普通相对路径表达，随包内容必须足够用于声明的源码/native 输入。
+共享源码归档为 zstd 压缩的 tar，根目录直接包含 `Cone.toml`、源码及随包资源，不额外包一层包名目录。归档包含普通文件和目录。清单使用 schema 1，定义一个 Cone；workspace 继承必须展开，不含 workspace、根 overrides 或 publish 配置。路径按包内普通相对路径表达，随包内容必须足够用于声明的源码/native 输入。
 
 生产与测试依赖都须是可独立消费的显式 registry、完整 commit 的 Git，或 scoop 系统库来源，不能依赖发布者本地 path/artifact/default registry 配置。索引只列生产依赖，隐式 core 展开为精确依赖；源码中的普通 import、可见性和编译规则保持不变。消费者使用自己的 Cone.lock，归档不提供 Cone 依赖版本选择；Swift 原生构建根的 Package.resolved 属于 6.3 规定的生产输入。PM 在首次取得归档时将展开清单与索引匹配，然后把同一个共享源码目录交给构建；不需要先安装或调用 publish 工具。
 
 ## 9. 源码打包与静态发布
 
-本节留至下一阶段，包含 package/list/check、发布清单转换、静态目录维护和发布流程；第 8 节客户端读取及下载消费在本轮完成。
+`scoop pm package [成员路径] [-p group:name | --workspace] [--list | --check] [--target <triple>] [--target-dir <目录>]` 从同一文件清单生成或检查发布包。`--list` 显示转换后的清单和每份归档的成员。`--check` 先生成全套归档，再把共享源码和选定 triple 的归档解到独立目录，用临时 lock 做普通 release 构建。`--sysroot`、`--package-cache-dir` 和 `--offline` 适用于检查和来源选择。维护命令使用 `registry init/add/check/yank/unyank --root <目录>`。比较已接纳的目录时使用 `registry check --root <候选目录> --against <基线目录>`。附加 `--build-target <triple>` 时，检查命令在已展开的新版本中选择支持该目标的 Cone，使用临时 lock 做 release 构建。
 
-`scoop pm package`为所选Cone在workspace（独立Cone即自身）的`target/package/<group>/<name>/`下产生`<version>.tar.zst`和`<version>.json`版本metadata，`--target-dir`可替换target根；多个成员不会因拼接包名而覆盖。归档根直接包含独立`Cone.toml`和该Cone的源码/资源。默认纳入Cone目录内的普通文件，排除`.git`、`.scoop`、`target`、`Cone.lock`及本次package输出；`[publish] include`可显式列出完整相对文件/目录清单，exclude再排除子集，首版均不解释glob。排序稳定，归档中的owner/时间不承载本机状态。
+`scoop pm package`为所选Cone在workspace（独立Cone即自身）的`target/package/<group>/<name>/`下产生`<version>.tar.zst`和`<version>.json`版本metadata，`--target-dir`可替换target根；多个成员不会因拼接包名而覆盖。归档根直接包含独立`Cone.toml`和该Cone的源码/资源。默认纳入Cone目录内的普通文件，排除`.git`、`.scoop`、`target`、`Cone.lock`及本次 package 输出（Cone 内单独指定的 target 目录一并排除）；`[publish] include`可显式列出完整相对文件/目录清单，exclude再排除子集，首版均不解释glob。排序稳定，归档中的owner/时间不承载本机状态。
 
-包必须包含所有已声明平台分支需要的 Scoop/native 源码及随包头文件；不能只按打包主机 target 截取。系统 native 库仍是逻辑外部依赖，不把宿主 SDK/系统库打入包。绝对本机路径、未映射的包外文件依赖和无法移植的 native 参数使 package 失败，并指出条目。
+共享源码归档包含所有已声明平台分支需要的 Scoop/native 源码、资源及随包头文件。第 9.1 节声明的静态库单独按消费目标归档。系统 native 库保留逻辑依赖，系统 SDK 由构建环境提供。绝对本机路径、未映射的包外文件依赖和无法移植的 native 参数使 package 失败，并指出条目。
 
 现有多个 Cone 共用 `../../vendor` 的情况使用显式文件映射：
 
@@ -481,7 +487,19 @@ Swift 原生库第一阶段实现后，源码包同样包含 `native.swift.packa
 
 `package --list` 输出最终文件清单和改写后的 manifest；默认 package 进行清单、依赖可发布性和归档检查，不隐式运行编译。`package --check` 先为已生成归档解包后的独立Cone解析消费者可用的来源，生成本次检查用的临时lock，再显式调用普通driver做一次`--locked`构建；不把发布者的path/override带入该检查。生产源码及工具保持原位，不通过隐藏原输入制造验收。该构建不会证明所有其他 target 都已验证，结果须标明实际 target。
 
-`scoop-pm registry add --root <directory> <archive>` 维护符合第 8 节的本地静态目录：读归档的展开清单生成 metadata，检查目标版本未存在，先落盘归档，再原子更新对应包索引。`registry yank/unyank` 只变更状态。并发写由普通文件锁协调。静态目录可由用户已有站点部署方式托管；首版交付这组维护工具和 HTTP 消费闭环，不提供远端 `scoop publish`、托管账号或自定义上传服务。
+`scoop-pm registry add --root <directory> <archive>` 读取源码归档的展开清单，按第 9.1 节收齐该版本声明的目标归档，生成版本 metadata。已存在的完整版本报错。添加新版本时先落盘其全部归档，再原子更新对应包索引。`registry yank/unyank` 只变更状态。本地并发写由普通文件锁协调。
+
+正式 registry 以 Cloudflare R2 bucket 为发布存储。维护工具从桶中读取当前单包索引，复用上述命令生成候选。先以仅创建方式写入全部新增归档，再按读取时的 ETag 条件替换该包索引。首次创建索引要求对象尚不存在。并发冲突后重新读取索引再应用操作。撤回和恢复只条件更新索引。读取协议只使用公开 base，bucket 名、S3 API endpoint 和维护者的写入配置属于部署环境。
+
+### 9.1 按目标分发随包静态库
+
+本节定义随包静态库的声明、发布与消费合同。schema 1 的 `Cone.toml` 新增可选的 `[cone].supported-targets`，表示该版本支持的消费目标。值为非空数组，各元素取自 Scoop 目标目录的 canonical triple，重复或使用别名均报错。省略表示版本本身未限制目标。依赖和源码条目的 `when` 仍在所选目标内筛选各自的输入。工作区成员、path、Git 和 registry 源码 Cone 使用相同语义。[目标目录](../../compiler/target-data/targets.toml)
+
+语言规范 12.2.3 的 `[[native.libraries]]` 在显式 `kind = "static"` 时可增加 `files` 表，键为 canonical triple，值为 Cone 根内的相对文件路径。有效目标取 Cone 支持范围与该条目 `when` 的交集。发布时按目标目录检查覆盖，每个有效目标都须有对应文件，范围外的键、空表及同一逻辑库在同一目标绑定不同文件均为声明错误。选中绑定的文件缺失时报错。省略 `files` 的条目沿用已有的显式库目录及系统库查找规则。头文件沿用 `native.include`。
+
+registry 使用格式 2。每个版本有一份共享源码归档，以及可选的 `native-archives` 表，按 triple 给出该目标全部随包静态库的归档 URL 和 SHA-256。源码归档保留完整清单和各平台源码，已声明的静态库文件仅进入对应目标归档。版本索引包含清单声明的 `supported-targets`，PM 在下载前筛选候选。新增或替换已发布版本的目标或归档需要发布新版本。清单、索引及静态目录示例见 [registry 发布设计](../package-manager/REGISTRY-V1.md#34-按-triple-发布静态库)。
+
+`Cone.lock` 使用格式 2。每条 resolution 已有 canonical target，其 registry 节点固定源码归档的 URL、SHA-256，以及该目标实际选中的可选 `source.native = { archive, sha256 }`。求解、下载、离线模式与 prepare 的交接见 [PM 设计](../package-manager/DESIGN.md#21-按目标求解和获取静态库)。PM 交付源码节点和选中的原生文件位置，driver 负责把逻辑库绑定到这些文件。registry 携带预编译 `.slib` 留待后续设计。
 
 ## 10. 命令与失败行为
 
@@ -520,10 +538,12 @@ PM cache 默认根目录为 `~/.scoop/packages/`，与安装根下的 `bin`、`l
 
 ```text
 ~/.scoop/packages/
-  registry-v4/<registry-id>/
+  registry-v5/<registry-id>/
     index/<group>/<name>.json
     cache/<group>/<name>/<version>.tar.zst
+    cache/<group>/<name>/<version>/<triple>.tar.zst
     src/<group>/<name>/<version>/
+    native/<group>/<name>/<version>/<triple>/
   git/<repository-id>/
     db/
     checkouts/<full-commit>/

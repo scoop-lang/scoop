@@ -31,6 +31,7 @@ fn resolution(root: &str, version: &str) -> LockedResolution {
                     registry: "https://packages.example.org".parse().unwrap(),
                     archive: format!("archives/org.example/json/{version}.tar.zst"),
                     sha256: "ab".repeat(32),
+                    native: None,
                 },
                 dependencies: vec![core.clone()],
                 test_dependencies: vec![],
@@ -51,7 +52,7 @@ fn resolution(root: &str, version: &str) -> LockedResolution {
 #[test]
 fn round_trip_keeps_exact_coordinates_and_multiple_independent_resolutions() {
     let lock = Lockfile {
-        format: 1,
+        format: crate::lockfile::LOCK_FORMAT,
         resolutions: vec![
             resolution("server", "1.4.3"),
             resolution("cli", "2.0.0+metadata"),
@@ -109,7 +110,7 @@ fn tests_have_an_independent_graph_and_only_the_root_has_test_edges() {
     graph.nodes[0].test_dependencies.push(dependency);
     graph.validate().unwrap();
     let mut lock = Lockfile {
-        format: 1,
+        format: crate::lockfile::LOCK_FORMAT,
         resolutions: vec![graph.clone(), resolution(".", "2.0.0")],
     };
     lock.validate().unwrap();

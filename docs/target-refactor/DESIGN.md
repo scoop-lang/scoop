@@ -436,7 +436,7 @@ runner 的 `requires_target_execution` 默认开启；纯宿主工具用例显�
 
 GUI 回归按现有窗口库记录，在各自原生桌面串行执行，避免多个目标争用同一前台窗口。选择实际受本批变更影响的窗口／asyncio／renderer 测试，不把混合 DPI、所有实体键盘或输入法人工验收加入 target 重构的完成门槛，也不把 Windows 上的通过视作 AppKit 已复测。
 
-Windows TTY 测试按 [asyncio 原生测试辅助库](../../sysroot/src/scoop.asyncio/test-native/README.md)的要求，在每组独立的隐藏控制台中运行；调试验收使用配套发行启动入口，加载该包自己的 Python 和进程调试依赖。这些执行环境由验收脚本配置，不进入通用编译流程或目标机器合同。
+Windows TTY 测试按 [asyncio 原生测试辅助库](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.asyncio/test-native/README.md)的要求，在每组独立的隐藏控制台中运行；调试验收使用配套发行启动入口，加载该包自己的 Python 和进程调试依赖。这些执行环境由验收脚本配置，不进入通用编译流程或目标机器合同。
 
 每批 Rust 代码变更先 `cargo fmt --all`、`cargo clippy --workspace --all-targets`，再运行受影响的 ABI／对象／工具链／runtime 测试。Python 按仓库指定 Ruff 版本先格式化和检查。最终执行配套 sysroot 下的 workspace 测试、fixture runner 规则测试、正式 CLI fixture 与相关 Cone tests；文档记录范围、结果和未闭合项。按用户要求，原始日志及临时资源保留在 Git 忽略的 `tmp/target-refactor/`，不提交到验收文档目录。
 
@@ -454,6 +454,6 @@ Windows TTY 测试按 [asyncio 原生测试辅助库](../../sysroot/src/scoop.as
 [windows-driver]: ../../compiler/toolchain/src/native_driver.rs
 [windows-native]: ../../compiler/toolchain/src/windows_native.rs
 [windows-environment]: ../../compiler/toolchain/src/windows_c/environment.rs
-[windows-crypto]: ../../sysroot/src/scoop.crypto/Cone.toml
-[windows-crypto-target]: ../../sysroot/src/scoop.crypto/native/common.h
+[windows-crypto]: https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.crypto/Cone.toml
+[windows-crypto-target]: https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.crypto/native/include/scoop_crypto_common.h
 [windows-statepoint-patch]: ../../sysroot/vendor/llvm-project/22.1.8/patches/llvm-windows-statepoint-return-pc.patch

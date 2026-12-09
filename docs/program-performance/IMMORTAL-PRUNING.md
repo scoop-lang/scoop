@@ -12,7 +12,7 @@
 
 本项处理已有的三类 immortal 静态对象：普通字符串及 `includeStr`／`env` 产生的 String、`includeBytes` 的 `Array<Byte>`、`includeDir` 的文件表及其路径／字节对象。按对象的既有表示处理，不按 intrinsic 名称或 icon 库名称设置特例。
 
-Lucide 继续采用[现有独立入口](../../sysroot/src/scoop.icons.lucide/src/generated/search.scoop)：
+Lucide 继续采用[现有独立入口](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.icons.lucide/src/generated/search.scoop)：
 
 ```scoop
 public val search: SvgAsset get() {

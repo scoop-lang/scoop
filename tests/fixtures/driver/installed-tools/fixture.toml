@@ -20,6 +20,7 @@ files = [
  {symlink = {from = "${work}/installed tools/bin/scoopc", to = "${work}/launch/scoopc"}},
  {symlink = {from = "${work}/installed tools/bin/scoop-link", to = "${work}/launch/scoop-link"}},
  {symlink = {from = "${work}/installed tools/bin/scoop-pm", to = "${work}/launch/scoop-pm"}},
+ {symlink = {from = "${sysroot}/libexec", to = "${work}/installed tools/libexec"}},
  {symlink = {from = "${sysroot}/lib", to = "${work}/installed tools/lib"}},
  {symlink = {from = "${sysroot}/src", to = "${work}/installed tools/src"}},
  {symlink = {from = "${sysroot}/vendor", to = "${work}/installed tools/vendor"}},

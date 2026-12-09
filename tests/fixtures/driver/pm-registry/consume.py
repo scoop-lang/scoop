@@ -1,14 +1,11 @@
 """Compile packages served as ordinary files, without a publishing service."""
 
 import functools
-import hashlib
 import http.server
-import io
-import json
 import os
+import shutil
 import subprocess
 import sys
-import tarfile
 import threading
 import tomllib
 from pathlib import Path
@@ -33,8 +30,7 @@ def main():
     work = Path(directory)
     site = work / "static"
     base = site / "repo"
-    base.mkdir(parents=True)
-    (base / "config.json").write_text('{"format":1}')
+    run([pm, "registry", "init", "--root", base])
     requests = []
 
     class Handler(http.server.SimpleHTTPRequestHandler):
@@ -51,62 +47,62 @@ def main():
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     url = f"http://127.0.0.1:{server.server_port}/repo/"
-    versions = {}
 
-    def package(name, version, source, dependency=False, absolute=False):
-        dependencies = [
-            {
-                "key": "scoop:scoop.core",
-                "version": "=0.1.0",
-                "source": {"kind": "sysroot"},
-            }
-        ]
-        declaration = ""
-        if dependency:
-            declaration = f'"test:leaf" = {{version = "1.0.0", registry = "{url}"}}\n'
-            dependencies.append(
-                {
-                    "key": "test:leaf",
-                    "version": "1.0.0",
-                    "source": {"kind": "registry", "registry": url},
-                }
-            )
-        data = io.BytesIO()
-        with tarfile.open(fileobj=data, mode="w") as archive:
-            for path, text in {
-                "Cone.toml": manifest(name, version, dependencies=declaration),
-                "src/value.scoop": source,
-            }.items():
-                content = text.encode()
-                info = tarfile.TarInfo(path)
-                info.size = len(content)
-                archive.addfile(info, io.BytesIO(content))
-        # Test input preparation only; production publishing is a later milestone.
-        archive = subprocess.run(
-            ["zstd", "-q", "-c"], input=data.getvalue(), capture_output=True, check=True
-        ).stdout
-        relative = f"files/{name}/{version}.tar.zst"
-        destination = base / relative
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        destination.write_bytes(archive)
-        versions.setdefault(name, []).append(
-            {
-                "version": version,
-                "kind": "library",
-                "dependencies": dependencies,
-                "archive": url + relative if absolute else relative,
-                "sha256": hashlib.sha256(archive).hexdigest(),
-                "yanked": False,
-            }
+    def package(name, version, source, dependency=False, native=False):
+        author = work / "author" / name / version
+        (author / "src").mkdir(parents=True)
+        declaration = (
+            f'"test:leaf" = {{version = "1.0.0", registry = "{url}"}}' if dependency else ""
         )
-        index = base / f"packages/test/{name}.json"
-        index.parent.mkdir(parents=True, exist_ok=True)
-        index.write_text(
-            json.dumps({"format": 1, "group": "test", "name": name, "versions": versions[name]})
+        config = manifest(name, version, dependencies=declaration)
+        if native:
+            config = config.replace(
+                "[dependencies]", f'supported-targets = ["{target}"]\n[dependencies]'
+            )
+            config += f'\n[[native.libraries]]\nname="fixture"\nkind="static"\nfiles={{"{target}"="native/supplied.a"}}\n'
+            (author / "native").mkdir()
+            shutil.copyfile(work / "supplied.a", author / "native/supplied.a")
+        (author / "Cone.toml").write_text(config)
+        (author / "src/value.scoop").write_text(source)
+        output = work / "distribution"
+        arguments = [
+            pm,
+            "package",
+            author,
+            "--target-dir",
+            output,
+            "--package-cache-dir",
+            work / "author-cache",
+        ]
+        if native and version == "1.2.0":
+            arguments.extend(
+                ["--check", "--target", target, "--sysroot", sysroot, "--scoopc", scoopc]
+            )
+        run(arguments)
+        run(
+            [
+                pm,
+                "registry",
+                "add",
+                "--root",
+                base,
+                output / "package" / "test" / name / f"{version}.tar.zst",
+            ]
         )
 
     def leaf(version, value):
-        package("leaf", version, f"package test.leaf\npublic fun value(): Int = {value}\n")
+        native = version != "1.0.0"
+        implementation = (
+            f'@Extern(lib = "fixture", name = "registry_answer")\nprivate fun nativeAnswer(): Int\n'
+            f"public fun value(): Int {{ @Unsafe {{ return nativeAnswer() - {42 - value} }} }}"
+        )
+        package(
+            "leaf",
+            version,
+            "package test.leaf\n"
+            + (implementation if native else f"public fun value(): Int = {value}"),
+            native=native,
+        )
 
     def source(project, expected):
         (project / "src/main.scoop").write_text(
@@ -154,7 +150,6 @@ def main():
             "1.0.0",
             "package test.top\nimport test.leaf.value\npublic fun selected(): Int = value()\n",
             True,
-            True,
         )
         projects = [work / name for name in ("one", "two")]
         for project in projects:
@@ -171,9 +166,10 @@ def main():
             assert not (project / "Cone.lock").exists()
             invoke(project)
             assert selected(project) == "1.2.0"
-        assert requests.count("/repo/files/top/1.0.0.tar.zst") == 1, requests
-        assert requests.count("/repo/files/leaf/1.2.0.tar.zst") == 1, requests
-        assert "/repo/files/leaf/1.0.0.tar.zst" not in requests, requests
+        assert requests.count("/repo/archives/test/top/1.0.0.tar.zst") == 1, requests
+        assert requests.count("/repo/archives/test/leaf/1.2.0.tar.zst") == 1, requests
+        assert "/repo/archives/test/leaf/1.0.0.tar.zst" not in requests, requests
+        assert requests.count(f"/repo/archives/test/leaf/1.2.0/{target}.tar.zst") == 1, requests
         count = len(requests)
         leaf("1.3.0", 3)
         invoke(projects[0])
@@ -195,6 +191,22 @@ def main():
             ]
         )
         assert selected(projects[0]) == "1.3.0"
+        native_url = f"/repo/archives/test/leaf/1.3.0/{target}.tar.zst"
+        assert native_url not in requests, requests
+        run(
+            [
+                pm,
+                "fetch",
+                projects[0],
+                "--target",
+                target,
+                "--sysroot",
+                sysroot,
+                "--package-cache-dir",
+                work / "packages",
+            ]
+        )
+        assert requests.count(native_url) == 1, requests
         source(projects[0], 3)
         count = len(requests)
         for project in projects:
@@ -205,7 +217,7 @@ def main():
         server.shutdown()
         server.server_close()
         thread.join()
-    print("static registry consumption passed")
+    sys.stdout.buffer.write(b"static registry consumption passed\n")
 
 
 if __name__ == "__main__":

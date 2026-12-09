@@ -37,9 +37,9 @@
 
 本次查看的主要实现入口：
 
-- [挂载节点](../../sysroot/src/scoop.ui/src/runtime/node.scoop)、[SceneContext](../../sysroot/src/scoop.ui/src/layout/scene.scoop)、[Press](../../sysroot/src/scoop.ui/src/interaction/press.scoop)。
-- [文本模型](../../sysroot/src/scoop.ui/src/text/editor/state.scoop)、[文本宿主](../../sysroot/src/scoop.ui/src/text/editor/host.scoop)、[macOS 文本快照与 UTF-16 转换](../../sysroot/src/scoop.window/native/darwin/text_snapshot.m)。
-- [macOS 窗口对象](../../sysroot/src/scoop.window/native/darwin/window.h)、[Linux 窗口对象](../../sysroot/src/scoop.window/native/linux/window.h)、[窗口 Cone 的 native 依赖](../../sysroot/src/scoop.window/Cone.toml)。
+- [挂载节点](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/runtime/node.scoop)、[SceneContext](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/layout/scene.scoop)、[Press](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/interaction/press.scoop)。
+- [文本模型](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/text/editor/state.scoop)、[文本宿主](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/text/editor/host.scoop)、[macOS 文本快照与 UTF-16 转换](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/native/darwin/text_snapshot.m)。
+- [macOS 窗口对象](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/native/darwin/window.h)、[Linux 窗口对象](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/native/linux/window.h)、[窗口 Cone 的 native 依赖](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/Cone.toml)。
 - [Linux GUI 实施记录](../linux-gui/PROGRESS.md)：当前最低运行依赖为 GTK 4.18、libadwaita 1.4；内容经 GtkGLArea 呈现。
 
 ## 3. 分清三个访问层次
@@ -239,7 +239,7 @@ UIA 已将 `VirtualizedItem.Realize` 与 `ScrollItem.ScrollIntoView` 分开；Re
 
 对已实例化的离屏控件，不设置一个强制要求 `visible=true` 的通用语义动作门槛。读取、选择或 Invoke 是否可在离屏状态执行，由实际控件与平台合同决定；坐标点击需要真实可用的点击点，焦点／编辑需要时沿正常显露路径处理。enabled、readOnly、模态和生命周期检查始终有效。
 
-Scoop 已有 [VirtualListHandle.scrollToItem／focusItem](../../sysroot/src/scoop.ui.component/src/virtual/handle.scoop)、[LazyFocus](../../sysroot/src/scoop.ui/src/focus/lazy.scoop) 和按 key 的准备流程。显露可复用 scrollToItem，聚焦复用 focusItem；需要再明确一个不抢焦点的条目准备入口，不能把 focusItem 当作所有 accessibility 查询的实现方式。新入口复用已有 LazyChildren／布局机制，避免复制另一套虚拟列表。
+Scoop 已有 [VirtualListHandle.scrollToItem／focusItem](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/virtual/handle.scoop)、[LazyFocus](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/focus/lazy.scoop) 和按 key 的准备流程。显露可复用 scrollToItem，聚焦复用 focusItem；需要再明确一个不抢焦点的条目准备入口，不能把 focusItem 当作所有 accessibility 查询的实现方式。新入口复用已有 LazyChildren／布局机制，避免复制另一套虚拟列表。
 
 精确几何在对应布局与 Accepted 场景发布后才成为当前可操作位置。没有新布局的 KeepAlive 项不能把上次离屏前的位置继续当作当前点击坐标；未实现对象更不能用 extent 估算位置冒充实际 bounds。
 

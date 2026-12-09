@@ -13,6 +13,7 @@ import tomllib
 from pathlib import Path
 
 from build_support import build_lock
+from library_sources import CORE_CONES, cone_directories, public_headers
 from target_catalog import TARGET_FACTS, TARGETS
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -75,13 +76,13 @@ GUI_ROOT_CONES = ("scoop.window", "scoop.graphics")
 
 
 def cone_plan(sysroot, work, target):
-    source = sysroot / "src"
+    directories = cone_directories(sysroot)
     configured = SYSTEM_CONES.get(TARGETS[target]["os"])
-    manifests = sorted(
-        source.glob("*/Cone.toml")
-        if configured is None
-        else (source / name / "Cone.toml" for name in configured)
-    )
+    names = directories if configured is None else configured
+    for name in names:
+        if name not in directories:
+            raise ValueError(f"missing configured Cone {name} in source sysroot {sysroot}")
+    manifests = [directories[name] / "Cone.toml" for name in sorted(names)]
     inputs = [metadata(path) for path in manifests]
     inputs.append(metadata(Path(__file__).resolve()))
     inputs.append({"target_facts": TARGET_FACTS})
@@ -128,15 +129,16 @@ def cone_order(sysroot, work, target):
     return cone_plan(sysroot, work, target)["order"]
 
 
-def publish_files(source, destination, files, record):
+def publish_files(destination, files, record):
     """Stage known outputs before replacing a prepared directory."""
     destination = destination.resolve()
-    inputs = [metadata(source / relative) for relative in files]
+    files = list(files)
+    inputs = [[metadata(source), str(relative)] for source, relative in files]
     state = {"inputs": inputs, "destination": str(destination)}
     if (
         record.exists()
         and json.loads(record.read_text()) == state
-        and all((destination / relative).exists() for relative in files)
+        and all((destination / relative).exists() for _, relative in files)
     ):
         print(f"Reusing {destination}", flush=True)
         return
@@ -144,10 +146,10 @@ def publish_files(source, destination, files, record):
     with tempfile.TemporaryDirectory(prefix=".prepare-", dir=destination.parent) as temporary:
         staged = Path(temporary) / "new"
         staged.mkdir()
-        for relative in files:
+        for source, relative in files:
             output = staged / relative
             output.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source / relative, output)
+            shutil.copy2(source, output)
         previous = Path(temporary) / "previous"
         if destination.exists():
             destination.rename(previous)
@@ -161,14 +163,13 @@ def publish_files(source, destination, files, record):
     print(f"Prepared {destination}", flush=True)
 
 
-def prepare_headers(runtime_root, sysroot):
+def prepare_headers(runtime_root, sysroot, source_sysroot):
     state = sysroot / "lib"
     state.mkdir(parents=True, exist_ok=True)
     with build_lock(state / ".prepare-headers.lock"):
         publish_files(
-            runtime_root / "include",
             sysroot / "include",
-            [Path("scoop_rt.h"), Path("scoop_runtime_metadata_v1.h"), Path("scoop_app.h")],
+            public_headers(runtime_root, source_sysroot),
             state / ".prepare-headers.json",
         )
 
@@ -221,11 +222,48 @@ def runtime(args, work, environment, native, enable_gc_stress=False, enable_star
     if args.profiling:
         library_root /= "profiling"
     publish_files(
-        source,
         library_root / variant,
-        files,
+        [(source / relative, relative) for relative in files],
         work / f"{variant}.json",
     )
+
+
+def development_workspace(work, sources, names, library_root):
+    """Select local package artifacts for the explicit development build."""
+    workspace = work / "workspace"
+    workspace.mkdir(parents=True, exist_ok=True)
+    roots = sorted({source.parent for source in sources.values()})
+    aliases = {}
+    for index, root in enumerate(roots):
+        alias = workspace / f"src-{index}"
+        if (
+            alias.is_symlink() or (os.name == "nt" and alias.exists())
+        ) and alias.resolve() != root.resolve():
+            if os.name == "nt":
+                alias.rmdir()
+            else:
+                alias.unlink()
+        if not alias.exists():
+            if os.name == "nt":
+                subprocess.run(["cmd", "/d", "/c", "mklink", "/J", alias, root], check=True)
+            else:
+                alias.symlink_to(root, target_is_directory=True)
+        aliases[root] = alias.name
+    members = [f"{aliases[sources[name].parent]}/{name}" for name in names]
+    lines = ["schema = 1", "[workspace]", "members = " + json.dumps(members), "[overrides]"]
+    for name, source in sorted(sources.items()):
+        if name not in CORE_CONES:
+            with (source / "Cone.toml").open("rb") as stream:
+                cone = tomllib.load(stream)["cone"]
+            coordinate = json.dumps(f"{cone['group']}:{cone['name']}")
+            path = json.dumps(str(library_root / f"{name}.slib"))
+            version = json.dumps("=" + cone["version"])
+            lines.append(f"{coordinate} = {{ artifact = {path}, version = {version} }}")
+    manifest = workspace / "Cone.toml"
+    content = "\n".join(lines) + "\n"
+    if not manifest.is_file() or manifest.read_text(encoding="utf-8") != content:
+        manifest.write_text(content, encoding="utf-8")
+    return workspace
 
 
 def build_cones(
@@ -246,13 +284,19 @@ def build_cones(
 ):
     library_root = library_root or sysroot / "lib" / target
     library_root.mkdir(parents=True, exist_ok=True)
+    source = source_sysroot or sysroot
+    core_only = all(name in CORE_CONES for name in names)
+    sources = (
+        {name: source / "src" / name for name in names} if core_only else cone_directories(source)
+    )
+    workspace = None if core_only else development_workspace(work, sources, names, library_root)
     for name in names:
         print(f"Building {name} for {target}", flush=True)
         subprocess.run(
             [
                 binaries[0],
                 "build",
-                (source_sysroot or sysroot) / "src" / name,
+                *([workspace, "--package", f"scoop:{name}"] if workspace else [sources[name]]),
                 "--profile",
                 profile,
                 "--export-ir",
@@ -294,7 +338,7 @@ def main():
     parser.add_argument(
         "--runtime-builder", type=Path, help="Use the prebuilt host runtime builder"
     )
-    parser.add_argument("--part", choices=("base", "gui"))
+    parser.add_argument("--part", choices=("system", "base", "gui"))
     parser.add_argument("--runtime-root", type=Path, default=ROOT / "runtime")
     parser.add_argument("--work-dir", type=Path)
     parser.add_argument("--cache-dir", type=Path)
@@ -350,13 +394,22 @@ def main():
             native.extend([flag, str(value)])
 
     if args.part != "gui":
-        prepare_headers(args.runtime_root, args.sysroot)
+        header_source = args.source_sysroot
+        # A standalone runtime build may supply only a vendor tree. Its SDK headers
+        # come from the platform sources of this toolchain checkout in that case.
+        if args.runtime_only and not (header_source / "src/scoop.platform").is_dir():
+            header_source = ROOT / "sysroot"
+        prepare_headers(args.runtime_root, args.sysroot, header_source)
     if not args.runtime_only:
         scoop = args.scoop.resolve()
         scoopc = (
             args.scoopc or scoop.with_name("scoopc.exe" if os.name == "nt" else "scoopc")
         ).resolve()
-        names = cone_plan(args.source_sysroot, work, args.target)[args.part or "order"]
+        names = (
+            CORE_CONES
+            if args.part == "system"
+            else cone_plan(args.source_sysroot, work, args.target)[args.part or "order"]
+        )
         if not names:
             parser.error(f"{args.target} provides base libraries only")
         variants = (

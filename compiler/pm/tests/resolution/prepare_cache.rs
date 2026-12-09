@@ -6,7 +6,7 @@ use super::prepare::failure;
 use super::{prepare::*, support::*};
 
 pub(super) fn records(root: &Path) -> Vec<(std::path::PathBuf, std::time::SystemTime)> {
-    let mut records: Vec<_> = fs::read_dir(root.join("cache/records/prepared-v1"))
+    let mut records: Vec<_> = fs::read_dir(root.join("cache/records/prepared-v2"))
         .unwrap()
         .map(|entry| {
             let entry = entry.unwrap();

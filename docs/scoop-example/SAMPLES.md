@@ -5,8 +5,8 @@
 | 主题 | 说明与源码 | 查看完整输出 |
 | --- | --- | --- |
 | language/option | [正文](../../sysroot/share/scoop/examples/topics/language/option.md)、[程序](../../sysroot/share/scoop/examples/programs/language/option/main.scoop) | `scoop example language/option` |
-| json/typed | [正文](../../sysroot/share/scoop/examples/topics/json/typed.md)、[程序](../../sysroot/src/scoop.json/examples/typed.scoop) | `scoop example json/typed` |
-| http/get | [正文](../../sysroot/share/scoop/examples/topics/http/get.md)、[客户端](../../sysroot/src/scoop.http.client/examples/get.scoop)、[服务端](../../sysroot/src/scoop.http.server/examples/hello.scoop) | `scoop example http/get` |
+| json/typed | [正文](../../sysroot/share/scoop/examples/topics/json/typed.md)、[程序](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.json/examples/typed.scoop) | `scoop example json/typed` |
+| http/get | [正文](../../sysroot/share/scoop/examples/topics/http/get.md)、[客户端](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.client/examples/get.scoop)、[服务端](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.server/examples/hello.scoop) | `scoop example http/get` |
 
 默认输出依次包括标题、配套版本、摘要、运行条件、全部文件、运行方式、预期结果、关键说明、常见误用和相关主题。HTTP 页面包含两个完整文件与两个终端的操作顺序。
 

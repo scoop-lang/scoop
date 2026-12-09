@@ -8,7 +8,6 @@ use super::files::{self, available, error};
 use super::{NativeLibraryOutput, NativeOutputsDescriptor};
 use crate::ToolchainError;
 use crate::build_record::{self, Record, values};
-use crate::swift::SwiftProduct;
 
 #[derive(Serialize, Deserialize)]
 struct Publication {
@@ -20,11 +19,10 @@ struct Publication {
 }
 
 pub fn publish_native_outputs(
-    products: &[SwiftProduct],
+    outputs: Vec<NativeLibraryOutput>,
     destination: &Path,
     cache: &Path,
 ) -> Result<Vec<NativeLibraryOutput>, ToolchainError> {
-    let outputs = SwiftProduct::outputs(products)?;
     let destination = std::path::absolute(destination).map_err(error)?;
     let key = build_record::fingerprint(
         &scoop_protocol::HostPathCarrier::from_path(&destination).map_err(error)?,
@@ -34,7 +32,7 @@ pub fn publish_native_outputs(
     if outputs.is_empty() && !record.try_exists().map_err(error)? {
         return Ok(outputs);
     }
-    let signature = build_record::fingerprint(&products)?;
+    let signature = build_record::fingerprint(&outputs)?;
     let result = build_record::cached(
         &directory,
         key,
@@ -43,12 +41,20 @@ pub fn publish_native_outputs(
             let mut outputs = outputs;
             let mut copies = BTreeMap::new();
             for output in &mut outputs {
-                let mut add = |path: &Path, role: &str| -> Result<PathBuf, ToolchainError> {
-                    let basename = path
-                        .file_name()
-                        .ok_or_else(|| error("native output has no basename"))?;
-                    let target = destination.join(role).join(basename);
-                    if let Some(previous) = copies.insert(target.clone(), path.to_owned())
+                let mut add = |path: &Path,
+                               role: &str,
+                               archive: Option<&str>|
+                 -> Result<PathBuf, ToolchainError> {
+                    let root = destination.join(role);
+                    let target = match archive {
+                        Some(name) => root.join(format!("lib{name}.a")),
+                        None => root.join(
+                            path.file_name()
+                                .ok_or_else(|| error("native output has no basename"))?,
+                        ),
+                    };
+                    if let Some((previous, _)) =
+                        copies.insert(target.clone(), (path.to_owned(), archive.is_some()))
                         && previous != path
                     {
                         return Err(error(format!(
@@ -65,7 +71,10 @@ pub fn publish_native_outputs(
                     .strip_prefix(&output.library)
                     .map(Path::to_owned)
                     .ok();
-                output.library = add(&output.library, "libraries")?;
+                let archive_name = (output.kind()
+                    == scoop_identity::NativeLibraryKind::StaticArchive)
+                    .then_some(output.name.as_str());
+                output.library = add(&output.library, "libraries", archive_name)?;
                 output.binary = relative
                     .filter(|r| !r.as_os_str().is_empty())
                     .map_or_else(|| output.library.clone(), |r| output.library.join(r));
@@ -75,20 +84,20 @@ pub fn publish_native_outputs(
                         .strip_prefix(&dependency.library)
                         .map(Path::to_owned)
                         .ok();
-                    dependency.library = add(&dependency.library, "libraries")?;
+                    dependency.library = add(&dependency.library, "libraries", None)?;
                     dependency.binary = relative.filter(|r| !r.as_os_str().is_empty()).map_or_else(
                         || dependency.library.clone(),
                         |r| dependency.library.join(r),
                     );
                 }
                 for resource in &mut output.resources {
-                    *resource = add(resource, "resources")?;
+                    *resource = add(resource, "resources", None)?;
                 }
             }
             let mut required = Vec::new();
             let mut inputs = Vec::new();
-            for (target, source) in &copies {
-                let (paths, source_inputs) = files::publish(source, target, cache)?;
+            for (target, (source, file_only)) in &copies {
+                let (paths, source_inputs) = files::publish(source, target, cache, *file_only)?;
                 required.extend(paths);
                 inputs.extend(source_inputs);
             }

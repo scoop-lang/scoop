@@ -18,7 +18,7 @@ mod validate;
 pub use members::{PackageLockedPurposesV1, PackageMemberV1, PackageMembersV1};
 pub use overlays::{ManifestOverlayV1, ManifestOverlaysV1};
 
-pub const PACKAGE_PROTOCOL_VERSION: u32 = 14;
+pub const PACKAGE_PROTOCOL_VERSION: u32 = 16;
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -43,6 +43,7 @@ pub struct PrepareRequestV1 {
     pub members: PackageMemberSelectionV1,
     pub subprojects: Option<SubprojectSelection>,
     pub purpose: CompilationPurpose,
+    pub require_native: bool,
     pub target: String,
     pub sysroot: HostPathCarrier,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -145,11 +146,14 @@ pub struct ExpandedConeInputV1 {
     pub manifest_text: String,
     pub manifest: ParsedConeManifest,
     pub metadata: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub static_libraries: BTreeMap<String, HostPathCarrier>,
 }
 
 impl ExpandedConeInputV1 {
     pub fn into_compiler_projection(mut self) -> Self {
         self.manifest = self.manifest.into_compiler_projection();
+        self.static_libraries.clear();
         self
     }
 
@@ -163,6 +167,7 @@ impl ExpandedConeInputV1 {
             manifest_text: manifest.source_text().to_owned(),
             manifest: manifest.parsed().clone().into_bound(),
             metadata: manifest.metadata().clone(),
+            static_libraries: BTreeMap::new(),
         })
     }
 }

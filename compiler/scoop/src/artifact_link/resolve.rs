@@ -115,7 +115,9 @@ fn locate(
         .collect::<Vec<_>>();
     paths.sort();
     paths.dedup();
-    let default = (coordinate.group() == "scoop").then(|| {
+    let default = (scoop_manifest::DependencyCoordinateKey::from_coordinate(coordinate)
+        .is_system_library())
+    .then(|| {
         scoop_toolchain::target_library_root(&request.sysroot, selection.target())
             .join(format!("{}.slib", coordinate.name()))
     });

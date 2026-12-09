@@ -1,9 +1,0 @@
-package scoop.http
-
-@CLayout internal struct NativeHttpBytes(val data: Ptr<Byte>?, val size: Long)
-
-@Unsafe internal fun httpBytes(view: NativeHttpBytes): Array<Byte> = httpCopyBytes(
-    view.data,
-    0L,
-    view.size
-)

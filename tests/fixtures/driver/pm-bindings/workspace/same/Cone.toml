@@ -6,6 +6,6 @@ version = "1.0.0"
 kind = "executable"
 [dependencies]
 "dev.pm:shared" = {path = "../../shared"}
-"scoop:scoop.pm.value" = "=1.0.0"
+"scoop:scoop.platform" = "=1.0.0"
 [test-dependencies]
 "scoop:scoop.test" = "=0.1.0"

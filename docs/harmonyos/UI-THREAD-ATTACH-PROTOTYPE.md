@@ -14,8 +14,8 @@
 
 实际接入两个 owner 回调入口：
 
-- [Window 事件派发](../../sysroot/src/scoop.window/native/hmos/application.cpp)的 `deliver`，覆盖 owner mailbox 与窗口事件交付。
-- [Surface 帧时钟](../../sysroot/src/scoop.surface/native/hmos/clock.cpp)的 libuv `notify`，在释放帧时钟 mutex 后、进入 Scoop 回调前取得或借用登记。
+- [Window 事件派发](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/native/hmos/application.cpp)的 `deliver`，覆盖 owner mailbox 与窗口事件交付。
+- [Surface 帧时钟](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/native/hmos/clock.cpp)的 libuv `notify`，在释放帧时钟 mutex 后、进入 Scoop 回调前取得或借用登记。
 
 后端拥有的顶层线程按以下生命周期执行：
 

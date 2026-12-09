@@ -16,7 +16,7 @@ Scoop 的普通原生往返复用线程已有的 attachment。在 `ForeignCallba
 
 ## iOS 模拟器的 UIKit 主线程
 
-在同一台 M4 Pro 上运行 iOS 27.2 的 iPhone 17 模拟器。用 XCUITest 驱动 release Gallery，在切页和手势前后取计数。用 `pthread_main_np()` 识别 UIKit 主线程。对 `native-app` 的 Scoop registry 来说，这条线程属于 foreign thread。原版在 bootstrap 返回宿主前释放临时注册，UIKit 此后通过应用函数表回调。[native-app 生命周期](../../docs/specs/SCOOP-RUNTIME-SPEC.md#L374) · [UIKit 启动](../../sysroot/src/scoop.ui.component/examples/shadcn/ios/Host/AppDelegate.swift#L14) · [场景回调](../../sysroot/src/scoop.ui.component/examples/shadcn/ios/Host/SceneDelegate.swift#L17)
+在同一台 M4 Pro 上运行 iOS 27.2 的 iPhone 17 模拟器。用 XCUITest 驱动 release Gallery，在切页和手势前后取计数。用 `pthread_main_np()` 识别 UIKit 主线程。对 `native-app` 的 Scoop registry 来说，这条线程属于 foreign thread。原版在 bootstrap 返回宿主前释放临时注册，UIKit 此后通过应用函数表回调。[native-app 生命周期](../../docs/specs/SCOOP-RUNTIME-SPEC.md#L374) · [UIKit 启动](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/ios/Host/AppDelegate.swift#L14) · [场景回调](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/ios/Host/SceneDelegate.swift#L17)
 
 | 同一组操作 | 原版主线程回调 | 原版 attach / detach | 宿主持有时的主线程回调 | 持有期间 attach / detach |
 | --- | ---: | ---: | ---: | ---: |
@@ -34,11 +34,11 @@ iOS 27.2.1，Release Gallery，arm64。真机使用已安装的开发工具链 `
 | 进入 Settings 再返回目录，4 次 | 178、184 | 178 / 178、184 / 184 | 176、184 | 每遍 0 / 0 |
 | 目录向下、向上各一步，4 次 | 40、40 | 每遍 40 / 40 | 40、40 | 每遍 0 / 0 |
 
-每次导航都走 Gallery 按钮的 `accessibilityActivate`。目录滚动走 `accessibilityScroll`，每步都核对 Settings 项的纵坐标在 175 pt 和 135 pt 之间往返。两次持有注册的运行都在最后一层回调退出后只注销一次。[UIKit 无障碍入口](../../sysroot/src/scoop.window/native/ios/accessibility_view.m#L21)
+每次导航都走 Gallery 按钮的 `accessibilityActivate`。目录滚动走 `accessibilityScroll`，每步都核对 Settings 项的纵坐标在 175 pt 和 135 pt 之间往返。两次持有注册的运行都在最后一层回调退出后只注销一次。[UIKit 无障碍入口](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/native/ios/accessibility_view.m#L21)
 
 关闭逐调用计数后，以上 16 次操作在 6 对独立启动中按两种先后顺序各运行 3 对。每轮约 7.2 秒。默认和持有模式的进程 CPU 中位数分别为 **878.29 ms 和 893.90 ms**，每呈现帧 CPU 中位数分别为 **26.59 ms 和 26.91 ms**。在每对内计算持有相对默认的变化，整段 CPU 中位数为 **+0.08%**，范围 −3.29% 至 +8.64%，每帧 CPU 为 **+0.72%**，范围 −6.19% 至 +21.17%。两项都是 3 对升、3 对降。切页和短距离滚动的整段 CPU 没有显示出可重复的下降。
 
-另在 iOS 窗口后端的 `SWIView.enqueueContact:` 入口回放 3 轮上拖、下拖，每次含 1 个按下、18 个移动和 1 个抬起，共 120 个触点事件。事件经过正常窗口队列、手势识别和渲染，每次都核对可见目录项沿预期方向移动约 213 pt。输入从 UIKit 已转换好的触点开始，未覆盖触摸屏采集和 `UITouch` 转换。默认两遍分别有 **492 和 530 次主线程回调，同数的 attach/detach 对**。持有的两遍分别有 **500 和 504 次回调，均为 0 对**。[iOS 触点入队](../../sysroot/src/scoop.window/native/ios/view.m#L75)
+另在 iOS 窗口后端的 `SWIView.enqueueContact:` 入口回放 3 轮上拖、下拖，每次含 1 个按下、18 个移动和 1 个抬起，共 120 个触点事件。事件经过正常窗口队列、手势识别和渲染，每次都核对可见目录项沿预期方向移动约 213 pt。输入从 UIKit 已转换好的触点开始，未覆盖触摸屏采集和 `UITouch` 转换。默认两遍分别有 **492 和 530 次主线程回调，同数的 attach/detach 对**。持有的两遍分别有 **500 和 504 次回调，均为 0 对**。[iOS 触点入队](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/native/ios/view.m#L75)
 
 连续拖动的无逐调用计数版本也交替测了 6 对。默认和持有的整段进程 CPU 中位数分别为 **955.10 ms 和 954.44 ms**，每呈现帧 CPU 中位数分别为 **9.79 ms 和 9.38 ms**。逐对计算后，整段 CPU 变化中位数为 **+0.33%**（−2.67% 至 +4.39%，3 对更快），每帧 CPU 为 **−0.82%**（−12.67% 至 +4.72%，4 对更快）。启动计时前已进入目录，一轮拖动约 6.1 秒。每轮实际呈现 87 至 104 帧。
 
@@ -54,6 +54,6 @@ iOS 27.2.1，Release Gallery，arm64。真机使用已安装的开发工具链 `
 
 适合提前注册的入口是宿主管理的长寿命 OS 线程或一段确定在同一线程执行的回调循环。拥有者记录 `scoop_rt_attach_foreign_thread()` 返回的布尔值，在最后一层回调退出后，由同一线程对成功创建的 attachment 调用 `scoop_rt_detach_foreign_thread()`。中间每次回调仍建立自己的 GC 栈边界、TaskContext，保存并恢复宿主浮点环境。独立的窗口或可在线程池中迁移的回调 token 不适合作为线程 attachment 的拥有者。对于没有线程结束通知、且可能活过 Scoop main 的宿主线程池，保留现有临时注册，避免正常 shutdown 遇到残留非主线程。JNI 的宿主接口也将显式注册绑定到当前 native 线程，直至它自行解除。[已有 C API](../../runtime/include/scoop_rt.h#L133) · [回调契约](../../docs/specs/SCOOP-RUNTIME-SPEC.md#L834) · [shutdown 契约](../../docs/specs/SCOOP-RUNTIME-SPEC.md#L1022) · [JNI Invocation API](https://docs.oracle.com/en/java/javase/17/docs/specs/jni/invocation.html#attaching-to-the-vm)
 
-UIKit 可由持有主线程生命周期的宿主在 bootstrap 成功后注册一次，并在终止该宿主的正常路径上同线程配对注销。多个 scene 共用这条线程。Gallery 的鸿蒙桥接也从宿主事件入口调用应用函数表，仍需在该宿主上确认回调的 OS 线程归属。[鸿蒙桥接入口](../../sysroot/src/scoop.ui.component/examples/shadcn/hmos/hmos/entry/src/main/cpp/bridge.cpp#L40)
+UIKit 可由持有主线程生命周期的宿主在 bootstrap 成功后注册一次，并在终止该宿主的正常路径上同线程配对注销。多个 scene 共用这条线程。Gallery 的鸿蒙桥接也从宿主事件入口调用应用函数表，仍需在该宿主上确认回调的 OS 线程归属。[鸿蒙桥接入口](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/hmos/hmos/entry/src/main/cpp/bridge.cpp#L40)
 
 原始数据均在仓库外。桌面和模拟器的计数、宿主示例与 XCUITest 结果位于 `scoop-work/ui-thread-attach-20261201/`。真机逐轮 JSON 位于 `scoop-work/ui-thread-attach-iphone-20261201/raw/`，同级的 `helper/` 保存构建、驱动和分析脚本，`touch-profile/gallery.trace` 保存真机调用栈。测试结束后已原位装回从这台手机备份的 Gallery，并核对宿主和 framework 的 Mach-O UUID。正式 runtime 和 Gallery 源码沿用 `f8848e2ae`。

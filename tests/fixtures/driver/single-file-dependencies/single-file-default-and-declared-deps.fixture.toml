@@ -48,11 +48,14 @@ checks = [{"actual" = "${changed_body.result.dependencies.length}", "equals" = 2
 
 [[steps]]
 name = "copy_extra"
-files = [{"copy" = {"from" = "${fixture}/extra.scoop", "to" = "${work}/script.scoop"}}]
+files = [
+  {copy = {from = "${fixture}/extra.scoop", to = "${work}/script.scoop"}},
+  {copy = {from = "${sysroot}/lib/${target}/scoop.json.slib", to = "${work}/artifacts/scoop/scoop.json/0.1.0/cone.slib"}},
+]
 
 [[steps]]
 name = "extra"
-argv = ["${scoop}", "run", "${work}/script.scoop", {"each" = "${link_args}"}, {"each" = "${options}"}, "Ada", "--release"]
+argv = ["${scoop}", "run", "${work}/script.scoop", "--cone-path", "${work}/artifacts", {"each" = "${link_args}"}, {"each" = "${options}"}, "Ada", "--release"]
 exit = 0
 stdout = "00000000-0000-0000-0000-000000000000\n42\nAda\n--release\n"
 stderr = ""
@@ -62,7 +65,7 @@ checks = [{"actual" = "${extra.result.dependencies.length}", "equals" = 3}]
 
 [[steps]]
 name = "extra_warm"
-argv = ["${scoop}", "run", "${work}/script.scoop", {"each" = "${link_args}"}, {"each" = "${options}"}, "Ada", "--release"]
+argv = ["${scoop}", "run", "${work}/script.scoop", "--cone-path", "${work}/artifacts", {"each" = "${link_args}"}, {"each" = "${options}"}, "Ada", "--release"]
 exit = 0
 stdout = "00000000-0000-0000-0000-000000000000\n42\nAda\n--release\n"
 stderr = ""

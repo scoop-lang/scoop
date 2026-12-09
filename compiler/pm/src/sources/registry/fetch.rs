@@ -173,7 +173,7 @@ pub fn fetch(
     };
     let staged =
         tempfile::tempdir_in(source_parent).map_err(|error| PmError::io(source_parent, error))?;
-    archive::extract(
+    let members = archive::extract(
         download
             .as_ref()
             .map(|file| file.path())
@@ -186,7 +186,19 @@ pub fn fetch(
     let (actual, kind, dependencies, document) = published_manifest(&text)?;
     let mut expected = version.dependencies.clone();
     expected.sort_by(|left, right| left.key.cmp(&right.key));
-    if &actual != coordinate || kind != version.kind || dependencies != expected {
+    let supported = document
+        .cone
+        .as_ref()
+        .and_then(|cone| cone.supported_targets.as_ref())
+        .map(|field| &field.value);
+    let native = document.native.archive_members();
+    if &actual != coordinate
+        || kind != version.kind
+        || dependencies != expected
+        || supported != version.supported_targets.as_ref()
+        || !native.keys().eq(version.native_archives.keys())
+        || native.values().any(|files| !files.is_disjoint(&members))
+    {
         return Err(PmError::new(
             scoop_source::DiagnosticCode::E2120,
             format!("archive manifest does not match registry metadata for {coordinate}"),

@@ -59,9 +59,8 @@ def companions(target, args, sysroot, needed, scoop):
             result["cc_link_args"] = ["-fuse-ld=lld", "-rtlib=compiler-rt", "-unwindlib=none"]
             result["cc_args"] += ["-resource-dir=" + str(root / resources), "-nostdinc"]
             for include in (
-                root / "include",
                 bundled / resources / "include",
-                installed / "libexec/mingw/include",
+                root / "include",
             ):
                 result["cc_args"] += ["-isystem", str(include)]
         return result

@@ -67,7 +67,7 @@ CPU 记录来自一个包含用户手动交互的 45 秒采样窗口，使用 Hi
 
 **优先级：中。当前状态：激活成本已观察到，冗余程度待验证。**
 
-**观察到的现象。** `eglMakeCurrent` 调用链占约 3.5% 的采样 CPU 周期。[GraphicsResource.get](../../sysroot/src/scoop.graphics/src/native/resource.scoop)会调用平台图形访问入口；[鸿蒙 GLES 激活实现](../../sysroot/src/scoop.graphics/native/hmos/gles.cpp)依据资源的 Surface 激活上下文，未指定 Surface 时使用 pbuffer。实际窗口、离屏目标和图像等资源的访问可能带来不同的激活需求。
+**观察到的现象。** `eglMakeCurrent` 调用链占约 3.5% 的采样 CPU 周期。[GraphicsResource.get](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/src/native/resource.scoop)会调用平台图形访问入口；[鸿蒙 GLES 激活实现](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/native/hmos/gles.cpp)依据资源的 Surface 激活上下文，未指定 Surface 时使用 pbuffer。实际窗口、离屏目标和图像等资源的访问可能带来不同的激活需求。
 
 **建议调研方向。**
 
@@ -145,4 +145,4 @@ CPU 记录来自一个包含用户手动交互的 45 秒采样窗口，使用 Hi
 | `cpu-capture.log` | CPU 采样参数与完成记录 |
 | `gpu-driver.txt`、`gpu-memory.txt` | GPU 驱动与 Gallery GPU 资源信息 |
 
-宿主帧与异步派发实现见 [Surface 帧时钟](../../sysroot/src/scoop.surface/native/hmos/clock.cpp)、[窗口缓冲提交](../../sysroot/src/scoop.surface/native/hmos/renderer.cpp)和 [Harmony 异步宿主](../../sysroot/src/scoop.window.asyncio/native/hmos/host.cpp)。native-app 与外部线程接入合同见[运行时规范 2.8.1](../specs/SCOOP-RUNTIME-SPEC.md)。已有功能验证范围见 [UI 实施记录](UI-IMPLEMENTATION.md)。
+宿主帧与异步派发实现见 [Surface 帧时钟](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/native/hmos/clock.cpp)、[窗口缓冲提交](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/native/hmos/renderer.cpp)和 [Harmony 异步宿主](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window.asyncio/native/hmos/host.cpp)。native-app 与外部线程接入合同见[运行时规范 2.8.1](../specs/SCOOP-RUNTIME-SPEC.md)。已有功能验证范围见 [UI 实施记录](UI-IMPLEMENTATION.md)。

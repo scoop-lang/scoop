@@ -69,8 +69,8 @@ AG Grid Community 源码为 MIT，Enterprise 为商业许可。参考公开文�
 
 基础来源：
 
-- [现有列定义](../../../sysroot/src/scoop.ui.component/src/table/values.scoop)、[查询](../../../sysroot/src/scoop.ui.component/src/table/query.scoop)、[行构造](../../../sysroot/src/scoop.ui.component/src/table/data_component.scoop)。
-- [VirtualList](../../../sysroot/src/scoop.ui.component/src/virtual/list.scoop)、[LazyFocus](../../../sysroot/src/scoop.ui/src/focus/lazy.scoop)、[原生 Grid 元数据](../../../sysroot/src/scoop.window/src/accessibility/grid.scoop)。
+- [现有列定义](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/table/values.scoop)、[查询](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/table/query.scoop)、[行构造](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/table/data_component.scoop)。
+- [VirtualList](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/virtual/list.scoop)、[LazyFocus](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/focus/lazy.scoop)、[原生 Grid 元数据](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/src/accessibility/grid.scoop)。
 - [Table / DataTable 已有验收](../shadcn/PROGRESS.md)：包含百万行按需挂载及编辑／滚动组合，不能替代本设计的宽表格性能和新交互验证。
 
 ## 3. 分层与实现位置

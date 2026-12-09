@@ -8,7 +8,7 @@
 
 ## 1 调研依据和收益口径
 
-样本使用本机现有 release CLI、预编译 sysroot、LLVM 22.1 和 `aarch64-apple-darwin`，调试信息为 none。Counter 来自 `sysroot/src/scoop.ui/examples/custom`，控件示例来自 `sysroot/src/scoop.ui.component/examples/themes`。下表单位为 MiB，数量项除外。
+样本使用本机现有 release CLI、预编译 sysroot、LLVM 22.1 和 `aarch64-apple-darwin`，调试信息为 none。Counter 来自 `sysroot/libraries/ui/src/scoop.ui/examples/custom`，控件示例来自 `sysroot/libraries/ui/src/scoop.ui.component/examples/themes`。下表单位为 MiB，数量项除外。
 
 | 项目 | Counter | 控件示例 |
 | --- | ---: | ---: |

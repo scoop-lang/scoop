@@ -1,5 +1,14 @@
 # 发行组件精简验收
 
+## 2026-12 组件拆分（schema 3）
+
+- macOS ARM64 实际构建宿主、目标与 tooling 三个归档，用 0.4.0 候选安装器从本地清单安装。默认只取得宿主和目标，独立增删 tooling 后可继续查询四库 API。解包后的驱动离线编译并运行含 C FFI 的 Cone，示例命令、LSP 和 LLDB/Python 均可用。
+- ARM64 macOS 目标包含四个普通系统库、四种 runtime，以及配套的训练库、映射、Release/full 库和 profiling runtime。清单合并和官网 R2 索引生成均通过本地验收。
+- Apple Silicon 宿主使用同一套命令消费全部五个目标包。ARM64 macOS 程序已运行，x86_64 macOS 通过架构检查，iOS 真机和模拟器的 native-app 均链接成功。鸿蒙产物的入口导出、动态依赖和 RUNPATH 均符合约定。安装器通过 `component add ios` 和 `target add` 追加目标后能查询对应 API，移除模拟器目标会保留真机目标。再次执行同一发行构建复用了全部七份归档。
+- 同一驱动在 macOS 上分别使用两份 MinGW SDK 交叉链接调用 Windows API 的程序。PE 导入表分别选择 MSVCRT 和 UCRT。新布局的三目标原生编译、运行和 CRT 检查已加入 Windows release smoke，仍待 Windows runner 实测。
+
+## 之前的发行验收（schema 2）
+
 日期：2026-11-09。对应[设计](DESIGN.md)。
 
 本轮归档版本为 `0.0.0-distcleanup.20261109`，编译器构建基线为 `9b2631cb45d0c9b765a4459af8778addaab8faa9`，LLVM／LLDB 为 22.1.8。收尾时按用户要求将最新 `origin/main` 合入工作分支；该次合并不触发重打包，归档继续对应上述 revision。

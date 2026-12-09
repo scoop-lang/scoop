@@ -18,7 +18,7 @@
 | `/echo` | 20,949 → 11,954 | -42.9% | 11,979 | 20,947 → 11,953 | 12,013 |
 | `/large` | 8,086 → 5,597 | -30.8% | 5,631 | 8,085 → 5,597 | 5,803 |
 
-工程目标按 W1 的原始诊断口径验收。W4 单独列出，以反映调度和跨 worker 的开销。短读测试同时记录 native 目的缓冲容量，已声明 1 KiB 的正文以 1,025 B 容量读到真实 EOF，旧版的固定 scratch 为 8,192 B。[聚合边界测试](../../sysroot/src/scoop.http.server/tests/aggregate_boundaries.scoop)
+工程目标按 W1 的原始诊断口径验收。W4 单独列出，以反映调度和跨 worker 的开销。短读测试同时记录 native 目的缓冲容量，已声明 1 KiB 的正文以 1,025 B 容量读到真实 EOF，旧版的固定 scratch 为 8,192 B。[聚合边界测试](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.server/tests/aggregate_boundaries.scoop)
 
 ## nuc12 吞吐、CPU 与尾延迟
 

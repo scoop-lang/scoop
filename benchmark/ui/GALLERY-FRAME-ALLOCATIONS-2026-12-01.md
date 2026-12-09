@@ -26,11 +26,11 @@ Apple M4 Pro、macOS 27.2.1、arm64 release，同一窗口和屏幕缩放。基�
 | `FrameReads` 首次读某类依赖时才建列表，共享空快照 | 94,991 | 过去每次布局或场景回调都预建五个列表。每帧仅构造器就创建 1,315 个空列表、分配 42,080 B，另外还会分配后备数组和完成时的快照 |
 | 滤镜缓存先判同一数组，再按索引比较各项 | 56,962 | `sameEffects` 与 `sameShadows` 各调用 301 次/帧。原先为这两个循环创建的 602 个 `LongRange` 和 602 个迭代器，每帧合计 57,792 B |
 
-三个单项分别与原始基线对照。组合原型复用了原有的背景、边框和依赖失效逻辑。值相同但实例不同的滤镜数组仍逐项比较。[主题绘制](../../sysroot/src/scoop.ui.style/src/theme/painter.scoop) · [装饰绘制](../../sysroot/src/scoop.ui.style/src/painter.scoop) · [帧依赖](../../sysroot/src/scoop.ui/src/layout/dependencies.scoop) · [滤镜比较](../../sysroot/src/scoop.ui.style/src/cache/filters.scoop)
+三个单项分别与原始基线对照。组合原型复用了原有的背景、边框和依赖失效逻辑。值相同但实例不同的滤镜数组仍逐项比较。[主题绘制](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.style/src/theme/painter.scoop) · [装饰绘制](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.style/src/painter.scoop) · [帧依赖](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/layout/dependencies.scoop) · [滤镜比较](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.style/src/cache/filters.scoop)
 
 ## 滑块拖动引发的目录重建
 
-原始 Gallery 在根组件的 `render` 中调用 `sliderExamples`。音量标签读取 `data.single.value`，每次值改变都让包含 70 项目录的根组件重新构建。单独的对照仅把 Slider 分支包进一个子组件，在它的 `render` 里调用原函数，两个版本均链接基线 UI 库。[Gallery 页面选择](../../sysroot/src/scoop.ui.component/examples/shadcn/src/gallery_demo.scoop) · [数值读取位置](../../sysroot/src/scoop.ui.component/examples/shadcn/src/slider.scoop)
+原始 Gallery 在根组件的 `render` 中调用 `sliderExamples`。音量标签读取 `data.single.value`，每次值改变都让包含 70 项目录的根组件重新构建。单独的对照仅把 Slider 分支包进一个子组件，在它的 `render` 里调用原函数，两个版本均链接基线 UI 库。[Gallery 页面选择](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/src/gallery_demo.scoop) · [数值读取位置](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/src/slider.scoop)
 
 每轮在前台用同一轨迹拖动 9 秒，发送 540 次拖动，音量由 35% 变为 67%。分母是 Metal 报告有有效呈现时间的 drawable。三对普通 release 进程的中位数如下。
 
@@ -41,13 +41,13 @@ Apple M4 Pro、macOS 27.2.1、arm64 release，同一窗口和屏幕缩放。基�
 | 进程 CPU，占一核百分比 | 71.60% | 50.73% | −27.74% |
 | 实际呈现帧/秒 | 66.08 | 66.09 | +0.01% |
 
-两次独立的逐笔分配记录显示，每帧样式覆盖构造和快照从 864 kB 降至 209 kB，哈希存储构造从 507 kB 降至 145 kB，其中以 `ViewKey` 为键的后备数组从 263 kB 降至 57 kB。`matchSiblings` 每次建立去重集合及旧键位置表，这条路径可单独考察无显式键的调用。[兄弟节点匹配](../../sysroot/src/scoop.ui/src/runtime/sibling_matches.scoop)
+两次独立的逐笔分配记录显示，每帧样式覆盖构造和快照从 864 kB 降至 209 kB，哈希存储构造从 507 kB 降至 145 kB，其中以 `ViewKey` 为键的后备数组从 263 kB 降至 57 kB。`matchSiblings` 每次建立去重集合及旧键位置表，这条路径可单独考察无显式键的调用。[兄弟节点匹配](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/runtime/sibling_matches.scoop)
 
 另各录一段相同拖动的 Instruments Time Profiler。裁掉首尾各 30 ms，只统计 Gallery 进程的 Running 样本，单位为 1 ms。总样本 6,320 → 4,379，栈中包含 `reconcile` 的样本 1,401 → 511（22.2% → 11.7%），包含 GC 标记 worker 或收集入口的样本 1,832 → 888（29.0% → 20.3%）。缩小更新范围后，`UiRoot.paint` 仍出现在 1,666 个样本中，文字布局创建出现在 457 个样本中。各调用栈类别可交叠。
 
 ## 场景闭包的增量实测
 
-以本地通用原型 `663c401a7` 为基线，三个场景重新运行，对照实现为 `0131d5c07`。每个固定帧调用 106 次 `StylePainter.scene`。背景、内容和边框原先分别创建 360、328 和 352 B 的闭包。Scoop 将捕获的 struct 按值内联到闭包，每个回调都带上了 `DecorationDrawing` 里的完整圆角轮廓和四条带颜色的边。[值捕获规则](../../docs/specs/SCOOP-SPEC.md#813-捕获与局部函数) · [绘制实现](../../sysroot/src/scoop.ui.style/src/painter.scoop)
+以本地通用原型 `663c401a7` 为基线，三个场景重新运行，对照实现为 `0131d5c07`。每个固定帧调用 106 次 `StylePainter.scene`。背景、内容和边框原先分别创建 360、328 和 352 B 的闭包。Scoop 将捕获的 struct 按值内联到闭包，每个回调都带上了 `DecorationDrawing` 里的完整圆角轮廓和四条带颜色的边。[值捕获规则](../../docs/specs/SCOOP-SPEC.md#813-捕获与局部函数) · [绘制实现](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.style/src/painter.scoop)
 
 | 固定重绘，独立原型 | 绘制回调闭包 B/帧 | 新增绘制记录对象 B/帧 | 整帧分配 MB（两轮） |
 | --- | ---: | ---: | ---: |
@@ -58,7 +58,7 @@ Apple M4 Pro、macOS 27.2.1、arm64 release，同一窗口和屏幕缩放。基�
 
 上轮在 `main` 上只改成 class 曾净省 52,062 B/帧。本轮直接改成 class，每帧的闭包少分配 89,040 B，301 次 `prepare` 同时各分配一个 304 B 的对象。其中 195 次是上轮改过的主题装饰直接绘制，本来就无需把记录带进闭包。保留 struct，只传当帧不可变样式、方向和已准备的图形资源，背景在使用玻璃时解析圆角，边框在确有边框路径时解析物理边与颜色。原有的路径准备和参数检查照常执行。仅此一项就使三个闭包由每次合计 1,040 B 降到 312 B。
 
-每帧 106 次内容绘制中，104 次同时没有裁剪和内容滤镜。这 104 次直接将原内容回调交给 `context.withState`，每次仍有一个作用域隔离调用方。其余两次保留装饰和内容各自的借用边界。背景和边框仍按原顺序提交。逐笔计数中，固定帧闭包少分配 86,400 B，另外少建的两个上下文、两个作用域闭包、借用 Canvas 和资源包装合计 41,600 B。整帧正好少 **128,000 B、728 个对象**。三个场景中，逐笔归因的字节都与各自的 runtime 增量相等。[场景借用](../../sysroot/src/scoop.ui/src/layout/scene.scoop) · [帧作用域](../../sysroot/src/scoop.surface/src/shared/frame/context.scoop)
+每帧 106 次内容绘制中，104 次同时没有裁剪和内容滤镜。这 104 次直接将原内容回调交给 `context.withState`，每次仍有一个作用域隔离调用方。其余两次保留装饰和内容各自的借用边界。背景和边框仍按原顺序提交。逐笔计数中，固定帧闭包少分配 86,400 B，另外少建的两个上下文、两个作用域闭包、借用 Canvas 和资源包装合计 41,600 B。整帧正好少 **128,000 B、728 个对象**。三个场景中，逐笔归因的字节都与各自的 runtime 增量相等。[场景借用](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/layout/scene.scoop) · [帧作用域](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/src/shared/frame/context.scoop)
 
 以下是关闭逐笔记录后重新运行的六对独立进程，沿用上文的呈现帧与配对中位数口径。每对同一场景连续运行两个版本，顺序交替。
 
@@ -70,13 +70,13 @@ Apple M4 Pro、macOS 27.2.1、arm64 release，同一窗口和屏幕缩放。基�
 
 三个场景的每帧分配在全部六轮中都降低。固定重绘的每帧 CPU 六轮均降低，悬停和滚动则各有三轮升、三轮降。每帧均完成 2 个 Metal command buffer 和 4 个 render pass，空闲观察期均为 0 帧。
 
-本机 release 的 style、真实样式窗口、异常清理、主题、场景与绘制缓存、控件输入复用和交互共 **94 项测试通过**。像素用例对比 LTR、RTL 和同一几何改色后的方向边框与玻璃圆角，窗口用例检查普通、仅裁剪、仅滤镜、裁剪加滤镜这四种回调的借用及异常恢复。两版 Gallery 的静态截图逐字节一致，固定重绘和滚动首尾的 115 条无障碍记录及 21 个激活点均一致。本机的 `scoop-work/gallery-frame-allocations-20261201-Cogjt5/scene-captures/` 保留了逐次分配、六轮计时和 `summary.json`。[方向像素对照](../../sysroot/src/scoop.ui.style/tests/borders.scoop) · [场景借用回归](../../sysroot/src/scoop.ui.style/tests-cones/ui/tests/elements.scoop)
+本机 release 的 style、真实样式窗口、异常清理、主题、场景与绘制缓存、控件输入复用和交互共 **94 项测试通过**。像素用例对比 LTR、RTL 和同一几何改色后的方向边框与玻璃圆角，窗口用例检查普通、仅裁剪、仅滤镜、裁剪加滤镜这四种回调的借用及异常恢复。两版 Gallery 的静态截图逐字节一致，固定重绘和滚动首尾的 115 条无障碍记录及 21 个激活点均一致。本机的 `scoop-work/gallery-frame-allocations-20261201-Cogjt5/scene-captures/` 保留了逐次分配、六轮计时和 `summary.json`。[方向像素对照](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.style/tests/borders.scoop) · [场景借用回归](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.style/tests-cones/ui/tests/elements.scoop)
 
 ## 边框颜色判断的增量实测
 
 以上一轮场景闭包实现 `0131d5c07` 为基线，分别重跑固定重绘、目录悬停和往返滚动。逐笔分配显示，原来的 `BorderEdges.uniformColor` 在三个场景中每帧都创建 198 个 `Array<BorderEdge>`，每个 184 B，合计 **36,432 B/帧**。边已经是 struct，每条占 40 B 并内联在数组里。固定重绘的调用栈把这 198 次均分为两组，准备几何路径与实际绘制各 99 次。三个场景的逐笔记录均未出现单独分配的 `ListIterator<BorderEdge>`。
 
-实现 `f5d881652` 在准备路径时直接比较有宽度的边。绘制时沿用路径已有的分区结果，单色环从当前样式读颜色，多色边框按左、上、右、下顺序着色。这样既能复用几何，也能在宽度固定、颜色改变时画出新颜色。改后上述三个场景的四边数组分配均为零。[颜色判断](../../sysroot/src/scoop.ui.style/src/borders.scoop) · [路径准备](../../sysroot/src/scoop.ui.style/src/cache/geometry.scoop) · [边框绘制](../../sysroot/src/scoop.ui.style/src/painter.scoop)
+实现 `f5d881652` 在准备路径时直接比较有宽度的边。绘制时沿用路径已有的分区结果，单色环从当前样式读颜色，多色边框按左、上、右、下顺序着色。这样既能复用几何，也能在宽度固定、颜色改变时画出新颜色。改后上述三个场景的四边数组分配均为零。[颜色判断](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.style/src/borders.scoop) · [路径准备](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.style/src/cache/geometry.scoop) · [边框绘制](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.style/src/painter.scoop)
 
 | 六轮普通 release 配对 | 托管分配 MB/帧，基线 → 改后 | 配对分配变化 | 进程 CPU ms/帧，基线 → 改后 | 配对 CPU 变化 | CPU 较低 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -97,13 +97,13 @@ Apple M4 Pro、macOS 27.2.1、arm64 release，同一窗口和屏幕缩放。基�
 
 多色路径每次共少分配 648 B，来自三个四边数组、一个范围及其迭代器。离屏改色的六轮配对中，完整实现的每次绘制 CPU 中位变化为单色 −1.88%、多色 −1.48%。八份 40 × 32 的完整 RGBA 缓冲区在三个版本间逐字节相同。
 
-本机 release 的样式、主题、缓存和交互等 96 项测试通过，含 1,296 种四边组合及同一画笔跨分区改色的回归。两版 Gallery 静态截图一致，固定重绘和滚动首尾的 115 条无障碍记录及 21 个激活点也一致。逐轮计时、分配栈、离屏像素及汇总保存在本机 `scoop-work/gallery-frame-allocations-20261201-Cogjt5/border-colors/`。[边框回归测试](../../sysroot/src/scoop.ui.style/tests/borders.scoop)
+本机 release 的样式、主题、缓存和交互等 96 项测试通过，含 1,296 种四边组合及同一画笔跨分区改色的回归。两版 Gallery 静态截图一致，固定重绘和滚动首尾的 115 条无障碍记录及 21 个激活点也一致。逐轮计时、分配栈、离屏像素及汇总保存在本机 `scoop-work/gallery-frame-allocations-20261201-Cogjt5/border-colors/`。[边框回归测试](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.style/tests/borders.scoop)
 
 ## 帧依赖版本检查的增量实测
 
 以边框改动 `f5d881652` 为基线，`FrameInputs.frameChanged` 在每个固定重绘帧中分别遍历动画、默认字体和偏好三个依赖数组，各 237 次。原来的每个 `for` 都先向数组索取一个 48 B 的 `ListIterator`。调用栈显示，每类各有 204 次来自节点帧依赖检查、31 次来自场景缓存匹配、2 次来自绘制层。三类遍历合计 **711 个对象、34,128 B/帧**。[数组迭代](../../sysroot/src/scoop.core/src/arrays.scoop)
 
-固定重绘另做了仅跳过空数组的对照。每帧还创建 102 个动画迭代器和 1 个偏好迭代器，默认字体为零。因此原来的 711 次中有 608 次只为遍历空数组。实现 `97d58d34b` 按下标读取三个不可变数组，时间标记最先检查，任一版本不同时立即返回。逐笔记录中，这个方法在固定重绘、悬停和滚动的迭代器分配均降到零。两个版本的全量分配记录均与同轮 runtime 字节计数一致。[帧依赖检查](../../sysroot/src/scoop.ui/src/layout/dependencies.scoop)
+固定重绘另做了仅跳过空数组的对照。每帧还创建 102 个动画迭代器和 1 个偏好迭代器，默认字体为零。因此原来的 711 次中有 608 次只为遍历空数组。实现 `97d58d34b` 按下标读取三个不可变数组，时间标记最先检查，任一版本不同时立即返回。逐笔记录中，这个方法在固定重绘、悬停和滚动的迭代器分配均降到零。两个版本的全量分配记录均与同轮 runtime 字节计数一致。[帧依赖检查](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/layout/dependencies.scoop)
 
 | 普通 release | 托管分配 MB/帧，基线 → 改后 | 配对分配变化 | 进程 CPU ms/帧，基线 → 改后 | 配对 CPU 变化 | CPU 较低 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -123,7 +123,7 @@ Apple M4 Pro、macOS 27.2.1、arm64 release，同一窗口和屏幕缩放。基�
 | 第二个动画版本已变 | 48 | 48 | 0 | 12.6 → 4.1 |
 | 时间标记已变 | 0 | 0 | 0 | 2.8 → 2.8 |
 
-本机 release 的 UI、帧复用、场景与绘制缓存、默认字体和偏好等 188 项测试通过。新增断言检查时间和动画的提前返回，以及复用同一依赖快照时对偏好和默认字体更新的响应。两版 Gallery 的静态截图逐字节一致，固定重绘与滚动首尾的 115 条无障碍记录及 21 个激活点均一致。本机 `scoop-work/gallery-frame-allocations-20261201-Cogjt5/frame-checks/` 保留了采样栈、逐轮结果、独立测量程序及 `summary.json`。[依赖回归测试](../../sysroot/src/scoop.ui/tests/frame_dependencies.scoop)
+本机 release 的 UI、帧复用、场景与绘制缓存、默认字体和偏好等 188 项测试通过。新增断言检查时间和动画的提前返回，以及复用同一依赖快照时对偏好和默认字体更新的响应。两版 Gallery 的静态截图逐字节一致，固定重绘与滚动首尾的 115 条无障碍记录及 21 个激活点均一致。本机 `scoop-work/gallery-frame-allocations-20261201-Cogjt5/frame-checks/` 保留了采样栈、逐轮结果、独立测量程序及 `summary.json`。[依赖回归测试](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/tests/frame_dependencies.scoop)
 
 ## 全帧分配与滑块读数
 
@@ -131,7 +131,7 @@ Apple M4 Pro、macOS 27.2.1、arm64 release，同一窗口和屏幕缩放。基�
 
 ### 滑块拖动
 
-音量、价格范围、连续范围以及提交和取消次数原先在拼装页面的 `sliderExamples` 中读取，依赖登记在渲染整个目录的 `Gallery` 上。用同一套库和系统指针输入另加调用计数，540 次拖动事件期间，原版根组件渲染和滑块页面构建各 541 次。把四处读数分别移入文本组件后，两项均为 0，读数组件合计渲染 544 次。70 项目录始终保留。示例改动提交为 `36ec8b0e0`。[滑块读数](../../sysroot/src/scoop.ui.component/examples/shadcn/src/slider.scoop) · [目录根组件](../../sysroot/src/scoop.ui.component/examples/shadcn/src/gallery.scoop)
+音量、价格范围、连续范围以及提交和取消次数原先在拼装页面的 `sliderExamples` 中读取，依赖登记在渲染整个目录的 `Gallery` 上。用同一套库和系统指针输入另加调用计数，540 次拖动事件期间，原版根组件渲染和滑块页面构建各 541 次。把四处读数分别移入文本组件后，两项均为 0，读数组件合计渲染 544 次。70 项目录始终保留。示例改动提交为 `36ec8b0e0`。[滑块读数](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/src/slider.scoop) · [目录根组件](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/src/gallery.scoop)
 
 同一次实验包含四种构建，每种在四轮中分别排在第一、第二、第三和第四出场。每轮使用新进程，按 60 Hz 发送 540 次系统操作，复核音量由 35% 变为 67%。仅隔离整页的版本继续在同一个组件中构建整页内容。表中为四轮中位数，最后一列为每轮实际呈现帧数的范围。
 
@@ -144,11 +144,11 @@ Apple M4 Pro、macOS 27.2.1、arm64 release，同一窗口和屏幕缩放。基�
 
 从根组件读取改到各读数分别订阅，在相同的改后库上每帧又少分配 4.823 MB。相对本轮原始基线，整组优化的配对分配变化为 -77.3%，配对 CPU 变化为 -39.0%。
 
-改后单独跟踪的 595 个拖动帧仍有 **1.448 MB/帧**。其中 817 kB 的分配栈经过节点场景呈现，280 kB 经过节点测量，两组栈在这次记录中没有交集。剩余 351 kB 分布在输入分发、协调更新和其他调用中。场景呈现中有 140 kB 直接用于进入节点时的上下文、帧依赖读取和命令列表等准备工作。[场景呈现](../../sysroot/src/scoop.ui/src/layout/present.scoop) · [节点测量](../../sysroot/src/scoop.ui/src/layout/measure.scoop)
+改后单独跟踪的 595 个拖动帧仍有 **1.448 MB/帧**。其中 817 kB 的分配栈经过节点场景呈现，280 kB 经过节点测量，两组栈在这次记录中没有交集。剩余 351 kB 分布在输入分发、协调更新和其他调用中。场景呈现中有 140 kB 直接用于进入节点时的上下文、帧依赖读取和命令列表等准备工作。[场景呈现](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/layout/present.scoop) · [节点测量](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/layout/measure.scoop)
 
 ### 通用库的每帧装饰开销
 
-固定重绘时，有 594 kB/帧经过按钮和徽章共用的 `ActionInk.scene`，含子项、文字和语义几何。原先呈现普通子项也会提交空背景、空边框绘制块并建立额外作用域。改后有背景、阴影、玻璃或 backdrop 才提交背景块，有边框路径才提交边框块。普通子项直接按原顺序呈现，有裁剪或滤镜时继续使用对应的作用域。显式内容回调保持隔离。内置主题的画笔还会复用同一份不可变 `SurfaceGeometry` 已准备的装饰路径、样式和滤镜，继续在当前画布上绘制玻璃下层。通用改动提交为 `9fa33f638`。[装饰绘制](../../sysroot/src/scoop.ui.style/src/painter.scoop) · [内置主题](../../sysroot/src/scoop.ui.style/src/theme/painter.scoop)
+固定重绘时，有 594 kB/帧经过按钮和徽章共用的 `ActionInk.scene`，含子项、文字和语义几何。原先呈现普通子项也会提交空背景、空边框绘制块并建立额外作用域。改后有背景、阴影、玻璃或 backdrop 才提交背景块，有边框路径才提交边框块。普通子项直接按原顺序呈现，有裁剪或滤镜时继续使用对应的作用域。显式内容回调保持隔离。内置主题的画笔还会复用同一份不可变 `SurfaceGeometry` 已准备的装饰路径、样式和滤镜，继续在当前画布上绘制玻璃下层。通用改动提交为 `9fa33f638`。[装饰绘制](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.style/src/painter.scoop) · [内置主题](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.style/src/theme/painter.scoop)
 
 仅拆分空绘制和普通子项路径的一次固定重绘对照从 949.7 降至 834.9 kB/帧，再复用主题装饰后为 755.9 kB/帧。独立全量记录中，`ActionInk.scene` 固定帧的子树分配从 594 降至 418 kB，`ShapeThemePainter.drawSurface` 从 137 降至 57 kB。这两个调用栈存在包含关系。
 
@@ -178,13 +178,13 @@ Apple M4 Pro、macOS 27.2.1、arm64 release，同一窗口和屏幕缩放。基�
 
 ### 本机验证
 
-16 个 release 测试组共 **138 项通过**。覆盖样式、主题、裁剪、玻璃、缓存、输入、布局、滑块和 Gallery。相同画笔反复绘制两个尺寸相同但颜色不同的表面，并在失败的绘制后切回首个表面，像素结果正确。静态 Gallery 截图逐字节相同，固定重绘和滚动首尾的 115 个无障碍节点（含 21 个激活点）逐项一致。滑块 35% 和 67% 时各自的截图与 114 个无障碍节点均一致。另用系统操作核对价格下限 20 → 30、连续范围下限 30% → 40%、Escape 取消和范围重置，各步的读数、可访问名称及提交／取消次数一致。[主题回归用例](../../sysroot/src/scoop.ui.style/tests-cones/themes/tests/surface_reuse.scoop)
+16 个 release 测试组共 **138 项通过**。覆盖样式、主题、裁剪、玻璃、缓存、输入、布局、滑块和 Gallery。相同画笔反复绘制两个尺寸相同但颜色不同的表面，并在失败的绘制后切回首个表面，像素结果正确。静态 Gallery 截图逐字节相同，固定重绘和滚动首尾的 115 个无障碍节点（含 21 个激活点）逐项一致。滑块 35% 和 67% 时各自的截图与 114 个无障碍节点均一致。另用系统操作核对价格下限 20 → 30、连续范围下限 30% → 40%、Escape 取消和范围重置，各步的读数、可访问名称及提交／取消次数一致。[主题回归用例](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.style/tests-cones/themes/tests/surface_reuse.scoop)
 
 本机仓库外的 `scoop-work/gallery-frame-allocations-20261201-Cogjt5/frame-wide/` 保留 `summary.json`、逐次分配栈和交替测量记录。`study.py` 和 `slider_compare.py` 分别驱动目录及滑块负载，`report.py` 和 `drag_report.py` 生成分组统计。
 
 ## ActionInk 的布局测量
 
-以 `54dd3faef` 的滑块读数优化为基线。按钮、徽章、切换按钮和标签页共用的 `ActionInk` 现在按挂载实例保留已解析的选项与布局指标。主题或样式实例、控件形态、变体、视觉状态、组内位置或布局方向改变时重新解析。测量只保留最近一个最终尺寸对应的内容矩形，每次仍按当前子项尺寸计算放置点。自定义主题决定内容区域，组合控件按主题实际返回的外边界扣除接缝和内边距，绘制继续采样当前动画。[测量数据](../../sysroot/src/scoop.ui.component/src/actions/measurement.scoop) · [子项放置](../../sysroot/src/scoop.ui.component/src/actions/ink.scoop) · [回归测试](../../sysroot/src/scoop.ui.component/tests/action_measurement.scoop)
+以 `54dd3faef` 的滑块读数优化为基线。按钮、徽章、切换按钮和标签页共用的 `ActionInk` 现在按挂载实例保留已解析的选项与布局指标。主题或样式实例、控件形态、变体、视觉状态、组内位置或布局方向改变时重新解析。测量只保留最近一个最终尺寸对应的内容矩形，每次仍按当前子项尺寸计算放置点。自定义主题决定内容区域，组合控件按主题实际返回的外边界扣除接缝和内边距，绘制继续采样当前动画。[测量数据](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/actions/measurement.scoop) · [子项放置](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/actions/ink.scoop) · [回归测试](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/tests/action_measurement.scoop)
 
 本机 macOS arm64 release 的逐笔分配追踪覆盖改前 595 帧、改后 596 帧。两版均对真实窗口发送 540 次拖动输入，滑块从 35% 到 67%。下表按实际呈现帧计，后两行已包含在第一行中。
 
@@ -204,7 +204,7 @@ Apple M4 Pro、macOS 27.2.1、arm64 release，同一窗口和屏幕缩放。基�
 
 ## 帧内索引循环与 macOS 无障碍命中顺序
 
-以 `162d8c8a7` 为基线。语义文字子项比较、布局子节点呈现和输入活动快照比较改用下标遍历。macOS 在 AppKit 第一次按坐标命中时，按已发布树的场景顺序和节点 ID 建立索引。已排序的节点列表可跨发布复用，精确命中读取当前节点几何。可命中成员增删或成员的场景顺序改变时丢弃旧索引，再次查询时重建。[语义文字子项](../../sysroot/src/scoop.window/src/accessibility/text_children.scoop) · [子节点呈现](../../sysroot/src/scoop.ui/src/layout/present.scoop) · [输入活动快照](../../sysroot/src/scoop.surface/src/shared/input/activity.scoop) · [AppKit 命中索引](../../sysroot/src/scoop.window/native/darwin/accessibility.m)
+以 `162d8c8a7` 为基线。语义文字子项比较、布局子节点呈现和输入活动快照比较改用下标遍历。macOS 在 AppKit 第一次按坐标命中时，按已发布树的场景顺序和节点 ID 建立索引。已排序的节点列表可跨发布复用，精确命中读取当前节点几何。可命中成员增删或成员的场景顺序改变时丢弃旧索引，再次查询时重建。[语义文字子项](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/src/accessibility/text_children.scoop) · [子节点呈现](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/layout/present.scoop) · [输入活动快照](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/src/shared/input/activity.scoop) · [AppKit 命中索引](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/native/darwin/accessibility.m)
 
 本机 macOS arm64 Gallery，每轮按 60 Hz 发送 540 次系统拖动，音量从 35% 到 67%，保留 70 项目录。普通 release 使用六对独立进程，交替先后顺序，按每轮实际呈现帧数计算。下表分别给出两个版本的中位数，变化率按同一轮配对后取中位数。
 
@@ -217,15 +217,15 @@ Apple M4 Pro、macOS 27.2.1、arm64 release，同一窗口和屏幕缩放。基�
 
 两版各取得两次完整的 Instruments 录制，采样间隔 1 ms。一次停止超时的录制已重跑。改前 1,182 帧中有 311 个排序比较器样本，占主线程运行样本的 5.88%，改后 1,177 帧中有 0 个。原生无障碍提交栈含子调用的采样 CPU 从约 0.361 降至 0.042 ms/帧。另在拖动过程中主动发起 54 次系统坐标查询，并核对首尾把手与搜索框，全部命中相同目标。
 
-本机 release 的窗口无障碍、语义发布、输入活动与路由、场景缓存、文字及布局共 22 项定向测试通过。新增断言覆盖等长文字子项的范围变化，以及连续两次发布后还有待发布修改时的首次 AppKit 命中。滑块在 35% 和 67% 时的截图均与基线逐字节一致，各 114 条无障碍记录逐项一致。本机研究目录 `frame-wide/frame-index-hit-ISMZGscg/` 保留逐轮数据、分配栈与 Instruments 录制。[窗口命中回归](../../sysroot/src/scoop.window/tests-cones/accessibility/test-darwin/geometry.scoop) · [文字子项回归](../../sysroot/src/scoop.window/tests/semantic_publication.scoop)
+本机 release 的窗口无障碍、语义发布、输入活动与路由、场景缓存、文字及布局共 22 项定向测试通过。新增断言覆盖等长文字子项的范围变化，以及连续两次发布后还有待发布修改时的首次 AppKit 命中。滑块在 35% 和 67% 时的截图均与基线逐字节一致，各 114 条无障碍记录逐项一致。本机研究目录 `frame-wide/frame-index-hit-ISMZGscg/` 保留逐轮数据、分配栈与 Instruments 录制。[窗口命中回归](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/tests-cones/accessibility/test-darwin/geometry.scoop) · [文字子项回归](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/tests/semantic_publication.scoop)
 
 ## 下一批候选
 
-- **节点进入场景时的准备工作。** 改后每个固定帧仍有 182 次创建场景上下文。上下文、帧依赖读取和命令记录等直接初始化合计 138 kB/帧，拖动时为 140 kB/帧。可继续测量实际录制、提前失去缓存资格及有效重放的节点，再决定哪些准备可延后。[节点场景入口](../../sysroot/src/scoop.ui/src/layout/present.scoop)
-- **按用途设置列表容量。** 改后固定重绘的 `ArrayList.grow` 共 23.2 kB/帧，约 202 次，其中动画依赖占 9.0 kB，绘制键占 6.6 kB。滑块拖动中共 79.3 kB/帧，其中输入路由的 `InputScope` 后备数组占 32.8 kB。预留容量时应把初始后备数组一起计入。[列表增长策略](../../sysroot/src/scoop.core/src/array_list.scoop) · [输入路径](../../sysroot/src/scoop.surface/src/shared/input/scene.scoop)
+- **节点进入场景时的准备工作。** 改后每个固定帧仍有 182 次创建场景上下文。上下文、帧依赖读取和命令记录等直接初始化合计 138 kB/帧，拖动时为 140 kB/帧。可继续测量实际录制、提前失去缓存资格及有效重放的节点，再决定哪些准备可延后。[节点场景入口](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/layout/present.scoop)
+- **按用途设置列表容量。** 改后固定重绘的 `ArrayList.grow` 共 23.2 kB/帧，约 202 次，其中动画依赖占 9.0 kB，绘制键占 6.6 kB。滑块拖动中共 79.3 kB/帧，其中输入路由的 `InputScope` 后备数组占 32.8 kB。预留容量时应把初始后备数组一起计入。[列表增长策略](../../sysroot/src/scoop.core/src/array_list.scoop) · [输入路径](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/src/shared/input/scene.scoop)
 
 ## 验证与复测
 
-本机 release 的 UI 177 项、style 34 项，以及场景缓存、字体、挂载字体、布局和输入复用的 5 项独立 Cone 测试共 **216 项通过**。新增像素测试涵盖阴影、多色边框、玻璃、已有变换与裁剪，并在绘制后继续用同一画布画图。静态 Gallery 截图逐字节相同，固定重绘和滚动首尾的 115 条无障碍节点记录（含 21 个激活点）逐项相同。滑块实验在 35% 和 67% 两个状态分别核对，两版截图以及 114 条无障碍节点记录也全部一致。[像素用例](../../sysroot/src/scoop.ui.style/tests/painting.scoop)
+本机 release 的 UI 177 项、style 34 项，以及场景缓存、字体、挂载字体、布局和输入复用的 5 项独立 Cone 测试共 **216 项通过**。新增像素测试涵盖阴影、多色边框、玻璃、已有变换与裁剪，并在绘制后继续用同一画布画图。静态 Gallery 截图逐字节相同，固定重绘和滚动首尾的 115 条无障碍节点记录（含 21 个激活点）逐项相同。滑块实验在 35% 和 67% 两个状态分别核对，两版截图以及 114 条无障碍节点记录也全部一致。[像素用例](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.style/tests/painting.scoop)
 
 本次数据仅覆盖上述 macOS 窗口和交互。通用原型提交为 `663c401a7`。本机仓库外同级的 `scoop-work/gallery-frame-allocations-20261201-Cogjt5/` 保留了 `summary.json`、逐轮结果、分配站点、Instruments 录制和独立的 `slider-page.patch`。目录场景可用 `profile_hover.py` 的 `redraw`、`hover`、`scroll` 工作负载复测，滑块的系统操作和呈现计数在该目录的 `slider.py` 和 `control.m` 中。

@@ -96,7 +96,7 @@ def main():
     cone.mkdir(exist_ok=True)
     source = cone / "src"
     if not source.exists():
-        source.symlink_to(root / "sysroot/src/scoop.ui.component/examples/shadcn/src")
+        source.symlink_to(root / "sysroot/libraries/ui/src/scoop.ui.component/examples/shadcn/src")
     assets = Path(__file__).parent / "hover"
     for name in ("probe.scoop", "profile.m"):
         content = (assets / name).read_bytes()
@@ -106,7 +106,10 @@ def main():
     manifest = (
         (assets / "Cone.template.toml")
         .read_text()
-        .replace("@SURFACE_TEST_NATIVE@", str(root / "sysroot/src/scoop.surface/test-native"))
+        .replace(
+            "@SURFACE_TEST_NATIVE@",
+            str(root / "sysroot/libraries/ui/src/scoop.surface/test-native"),
+        )
     )
     destination = cone / "Cone.toml"
     if not destination.exists() or destination.read_text() != manifest:

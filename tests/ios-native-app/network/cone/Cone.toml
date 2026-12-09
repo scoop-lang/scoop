@@ -21,4 +21,4 @@ kind = "native-app"
 "scoop:scoop.url" = "0.1.0"
 "scoop:scoop.window" = "0.1.0"
 "scoop:scoop.window.asyncio" = "0.1.0"
-"scoop.tests:crypto-certificates" = { version = "0.1.0", path = "../../../../sysroot/src/scoop.crypto/test-certificates" }
+"scoop.tests:crypto-certificates" = { version = "0.1.0", path = "../../../../sysroot/libraries/base/src/scoop.crypto/test-certificates" }

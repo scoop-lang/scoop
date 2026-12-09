@@ -41,7 +41,7 @@ def host_entry(host, release):
     if info["system"] == "Darwin":
         requirements["minimum_os"] = release["macos_host_minimum"]
     entry = {
-        "bin": "bin-" + host,
+        "toolchain": "toolchain-" + host,
         "default-target": info["default_target"],
         "targets": targets,
         "requirements": requirements,
@@ -51,38 +51,27 @@ def host_entry(host, release):
     return entry
 
 
-def validate(manifest, *, local=False):
-    if manifest["schema"] != 2:
-        raise ValueError("Unsupported release manifest schema")
-    if not manifest["hosts"]:
-        raise ValueError("Missing host components")
-    references = {manifest["tools"], manifest["sources"]}
-    if "vendor-llvm" in manifest:
-        references.add(manifest["vendor-llvm"])
-    for host, selection in manifest["hosts"].items():
-        if selection["default-target"] not in selection["targets"]:
+def validate(manifest):
+    if manifest["schema"] != 3 or not manifest["hosts"]:
+        raise ValueError("Expected a schema 3 release with host components")
+    references = {manifest["tooling"]}
+    targets = set()
+    for host, entry in manifest["hosts"].items():
+        if entry["default-target"] not in entry["targets"]:
             raise ValueError(f"Missing default target for {host}")
-        references.add(selection["bin"])
-        for target in selection["targets"]:
-            if target not in manifest["targets"]:
-                raise ValueError(f"Missing target {target} for {host}")
-        for target in selection.get("ios", []):
-            if target not in selection["targets"] or "gui" not in manifest["targets"][target]:
-                raise ValueError(f"Incomplete iOS selection for {host}: {target}")
-    for target, entry in manifest["targets"].items():
-        if "base" not in entry:
-            raise ValueError(f"Missing base for {target}")
-        references.add(entry["base"])
-        references.update(entry[key] for key in ("gui", "native", "profiling") if key in entry)
-        if not local and (
-            not entry.get("vendor-base") or bool(entry.get("gui")) != bool(entry.get("vendor-gui"))
-        ):
-            raise ValueError(f"Incomplete vendor selections for {target}")
-        references.update(entry.get("vendor-base", []))
-        references.update(entry.get("vendor-gui", []))
-    if missing := references - manifest["archives"].keys():
-        raise ValueError(f"Missing component archives: {', '.join(sorted(missing))}")
-    return references
+        if set(entry.get("ios", ())) - set(entry["targets"]):
+            raise ValueError(f"Incomplete iOS selection for {host}")
+        references.add(entry["toolchain"])
+        targets.update(entry["targets"])
+    if targets != manifest["targets"].keys():
+        raise ValueError(
+            f"Target list differs from the available target packages: {targets ^ manifest['targets'].keys()}"
+        )
+    references.update(entry["target"] for entry in manifest["targets"].values())
+    if references != manifest["archives"].keys():
+        raise ValueError(
+            f"Archive list differs from the component references: {references ^ manifest['archives'].keys()}"
+        )
 
 
 def merge(paths, *, local=False):
@@ -98,37 +87,17 @@ def merge(paths, *, local=False):
                 if key in combined[section] and combined[section][key] != value:
                     raise ValueError(f"Conflicting {section}.{key} in {path}")
                 combined[section][key] = value
-    combined.update(tools="tools", sources="sources")
-    archives = combined["archives"]
-    for target, entry in combined["targets"].items():
-        if (component := "lib-profiling-" + target) in archives:
-            entry["profiling"] = component
-    if "vendor-llvm" in archives:
-        combined["vendor-llvm"] = "vendor-llvm"
+    combined["tooling"] = "tooling"
     if local:
-        for entry in combined["targets"].values():
-            if "gui" in entry and entry["gui"] not in archives:
-                del entry["gui"]
-            for source_group in ("vendor-base", "vendor-gui"):
-                if set(entry.get(source_group, ())).difference(archives):
-                    del entry[source_group]
-        for selection in combined["hosts"].values():
-            selection["targets"] = [
-                target for target in selection["targets"] if target in combined["targets"]
+        for host in combined["hosts"].values():
+            host["targets"] = [
+                target for target in host["targets"] if target in combined["targets"]
             ]
-            ios = selection.pop("ios", [])
-            if ios and all(
-                target in selection["targets"] and "gui" in combined["targets"][target]
-                for target in ios
-            ):
-                selection["ios"] = ios
-            if selection["targets"] and selection["default-target"] not in selection["targets"]:
-                selection["default-target"] = selection["targets"][0]
-    references = validate(combined, local=local)
-    if local:
-        combined["archives"] = {key: value for key, value in archives.items() if key in references}
-    elif unused := archives.keys() - references:
-        raise ValueError(f"Unreferenced component archives: {', '.join(sorted(unused))}")
+            if host.get("ios") and not set(host["ios"]).issubset(host["targets"]):
+                del host["ios"]
+            if host["targets"] and host["default-target"] not in host["targets"]:
+                host["default-target"] = host["targets"][0]
+    validate(combined)
     return combined
 
 

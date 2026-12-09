@@ -17,6 +17,7 @@ pub(super) fn publish(
     source: &Path,
     target: &Path,
     cache: &Path,
+    file_only: bool,
 ) -> Result<(Vec<PathBuf>, Vec<Input>), ToolchainError> {
     let key = build_record::fingerprint(
         &scoop_protocol::HostPathCarrier::from_path(target).map_err(error)?,
@@ -37,7 +38,14 @@ pub(super) fn publish(
             let candidate = directory.path().join("candidate");
             let mut inputs = Vec::new();
             let mut paths = Vec::new();
-            copy(source, &candidate, &mut inputs, &mut paths)?;
+            if file_only {
+                inputs.push(Input::read(source)?);
+                std::fs::copy(source, &candidate)
+                    .map_err(|cause| error(format!("{}: {cause}", source.display())))?;
+                paths.push(candidate.clone());
+            } else {
+                copy(source, &candidate, &mut inputs, &mut paths)?;
+            }
             let required = paths
                 .iter()
                 .map(|path| {

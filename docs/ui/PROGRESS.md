@@ -136,7 +136,7 @@ Scoop 格式检查和生产／测试类型检查通过；当前 Scoop CLI 无独
 | UI drawing Cone | 1／1 | 公开自绘接口、Rect／Path 命中、clip／坐标隔离、绘制顺序、基线、Surface 动画与停帧、可选放置、焦点退出、逻辑回调内关闭 |
 | UI errors Cone | 1／1 | 12 种构造／render／挂载／update／测量／绘制及协议失败，多根清理、资源关闭一次、错误合并、原生 view 恢复 |
 
-[自绘 Counter](../../sysroot/src/scoop.ui/examples/custom/README.md) 已通过生产类型检查和 aarch64 release 构建，只依赖 UI 及下层公开接口，实现成员 State、Path、输入和 spring 宽度动画。真实窗口交互由 drawing Cone 验证，未把示例构建计为额外运行测试。
+[自绘 Counter](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/examples/custom/README.md) 已通过生产类型检查和 aarch64 release 构建，只依赖 UI 及下层公开接口，实现成员 State、Path、输入和 spring 宽度动画。真实窗口交互由 drawing Cone 验证，未把示例构建计为额外运行测试。
 
 本轮未修改编译器、core／std／test，未使用 fixture 或运行全量测试。多种容器、公共文本和 asyncio／HTTP 的组合仍在后续批次验收；x86_64 在 aarch64 全部功能完成后补验。
 
@@ -229,7 +229,7 @@ Scoop 格式及生产／含测试的类型检查通过，aarch64 开发 sysroot 
 
 Row／Column／Stack／Frame 已通过公开 MeasureContext／PaintContext 接入。线性容器在主轴自然测量、交叉轴按约束对齐；Stack 按描述顺序叠放。Frame 提供明确尺寸、padding、对齐和 StyleOverride，可选择主题表面并透传真实子项基线。普通／主题表面沿同一节点更新，ThemePainterCache.clear 及时释放已不用的主题 painter，仍允许后续复用缓存。
 
-完整[主题展示](../../sysroot/src/scoop.ui.component/examples/themes/README.md)使用同一 Canvas 绘图辅助对象展示公共部件及状态，下方使用真实控件、计数、自有勾选状态和有序效果。风格、明暗和系统跟随分别控制；来源只在实际主题变化时发布 State，原生 ThemeChanged 不会造成周期任务。视觉检查发现初版过高，已把默认内容区调整为 670 逻辑单位并压缩留白；未缩放整棵 UI 或增加滚动行为。实际点击验证了三种风格、明暗和效果切换，以及计数和勾选状态的保留。
+完整[主题展示](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/themes/README.md)使用同一 Canvas 绘图辅助对象展示公共部件及状态，下方使用真实控件、计数、自有勾选状态和有序效果。风格、明暗和系统跟随分别控制；来源只在实际主题变化时发布 State，原生 ThemeChanged 不会造成周期任务。视觉检查发现初版过高，已把默认内容区调整为 670 逻辑单位并压缩留白；未缩放整棵 UI 或增加滚动行为。实际点击验证了三种风格、明暗和效果切换，以及计数和勾选状态的保留。
 
 Scoop 格式与生产／含测试类型检查通过，aarch64 开发 sysroot 已发布更新后的 style、三套主题与 component；展示 release 可执行文件已构建。release scoop.test：
 
@@ -260,7 +260,7 @@ Rust 格式、release clippy 的全部 target 检查及分配器定向测试 1�
 
 ### 3.17 真实下载、后台线程与双窗口
 
-独立[下载示例](../../sysroot/src/scoop.ui.component/examples/download/README.md)已交付。应用共享 HttpClient、DownloadModel、字体和后台任务集合；组件作用域拥有控制器并在卸载时取消任务、撤销发布。HTTP 使用 UI owner 的 EventLoop，SHA-256 在真正的 Thread 中打开文件并计算，通过合并 mailbox 投递只读进度；State 和 Canvas 始终归 owner。正常完成回收线程，事件循环退出后应用再取消并 join 剩余任务，不依赖必定执行的终态通知。
+独立[下载示例](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/download/README.md)已交付。应用共享 HttpClient、DownloadModel、字体和后台任务集合；组件作用域拥有控制器并在卸载时取消任务、撤销发布。HTTP 使用 UI owner 的 EventLoop，SHA-256 在真正的 Thread 中打开文件并计算，通过合并 mailbox 投递只读进度；State 和 Canvas 始终归 owner。正常完成回收线程，事件循环退出后应用再取消并 join 剩余任务，不依赖必定执行的终态通知。
 
 Scoop 格式及生产／含测试类型检查通过，aarch64 release 应用已构建，所属 Cone 的 scoop.test 5／5 通过。两项模型测试覆盖真实回调节流、未知与空长度；两项线程测试覆盖摘要与块尾、异线程 State 拒绝、取消、回调异常及 join 后清理。窗口测试使用真实 loopback HTTP 和两个 Metal 根，覆盖实际计数按钮、共享与自有 State、下载及校验取消／替换、已知／未知长度、HTTP 失败、隐藏时收尾、单根原生关闭和终态回调抛错；退出后向关闭 proxy 发布的任务仍由应用正确回收。
 

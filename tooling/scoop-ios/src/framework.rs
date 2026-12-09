@@ -73,7 +73,13 @@ pub fn build(manifest: &Path) -> Result<()> {
         return Err(error);
     }
 
-    let headers = PathBuf::from(setting("SCOOP_TOOLCHAIN_ROOT")?).join("include/scoop_app.h");
+    let toolchain = PathBuf::from(setting("SCOOP_TOOLCHAIN_ROOT")?);
+    let headers = toolchain.join("share/scoop/include/scoop_app.h");
+    let headers = if headers.is_file() {
+        headers
+    } else {
+        toolchain.join("include/scoop_app.h")
+    };
     let bridge = PathBuf::from(setting("SRCROOT")?).join("Bridge/AppApi.h");
     let metadata = FrameworkInfo {
         bundle_id: format!("{}.scoop", setting("PRODUCT_BUNDLE_IDENTIFIER")?),

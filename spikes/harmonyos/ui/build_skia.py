@@ -48,7 +48,7 @@ def main():
     work = args.work_dir.resolve()
     source = work / "source"
     work.mkdir(parents=True, exist_ok=True)
-    vendor = ROOT / "sysroot/vendor/skia"
+    vendor = ROOT / "sysroot/libraries/ui/vendor/skia"
     if not source.exists():
         for name, archive_root, destination in PACKAGES:
             output = source / destination

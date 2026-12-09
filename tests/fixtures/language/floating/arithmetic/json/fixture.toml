@@ -1,6 +1,6 @@
 schema = 1
 name = "floating-json"
-inputs = ["program", "native.c", "../../../../../../sysroot/src/scoop.json"]
+inputs = ["program", "native.c", "../../../../../../sysroot/libraries/base/src/scoop.json"]
 tools = ["scoop", "scoopc", "scoop-link", "cc", "ar"]
 tags = ["floating", "serialization", "json", "language"]
 [[steps]]

@@ -44,10 +44,12 @@ pub struct Lockfile {
     pub resolutions: Vec<LockedResolution>,
 }
 
+pub const LOCK_FORMAT: u32 = 2;
+
 impl Default for Lockfile {
     fn default() -> Self {
         Self {
-            format: 1,
+            format: LOCK_FORMAT,
             resolutions: Vec::new(),
         }
     }
@@ -94,6 +96,8 @@ pub enum LockedSource {
         registry: RegistryUrl,
         archive: String,
         sha256: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        native: Option<crate::sources::registry::RegistryArchive>,
     },
     Artifact {
         path: String,

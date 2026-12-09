@@ -46,7 +46,7 @@ class GraphicsValidation(Validation):
             ("scoop.graphics.text", ("system_fonts.scoop", "system_fonts_hmos.scoop")),
         ):
             for name in names:
-                source = ROOT / "sysroot/src" / library / "tests" / name
+                source = ROOT / "sysroot/libraries/ui/src" / library / "tests" / name
                 (self.project / "src" / name).write_text(
                     "".join(
                         line
@@ -57,7 +57,7 @@ class GraphicsValidation(Validation):
                 )
         (self.project / "src/data").mkdir()
         shutil.copyfile(
-            ROOT / "sysroot/src/scoop.graphics.text/tests/data/Roboto-Regular.ttf",
+            ROOT / "sysroot/libraries/ui/src/scoop.graphics.text/tests/data/Roboto-Regular.ttf",
             self.project / "src/data/Roboto-Regular.ttf",
         )
         manifest = self.project / "Cone.toml"
@@ -80,7 +80,7 @@ class GraphicsValidation(Validation):
             )
             + '\n"scoop.tests:graphics-native" = {path = '
             + '"'
-            + (ROOT / "sysroot/src/scoop.graphics/test-native").as_posix()
+            + (ROOT / "sysroot/libraries/ui/src/scoop.graphics/test-native").as_posix()
             + '"}\n',
             encoding="utf-8",
         )

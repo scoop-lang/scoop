@@ -2,11 +2,11 @@ schema = 1
 name = "tls-ca-file"
 inputs = ["consumer"]
 support = [
-    "../../../../sysroot/src/scoop.crypto/test-certificates/src/root.scoop",
-    "../../../../sysroot/src/scoop.crypto/test-certificates/src/server.scoop",
-    "../../../../sysroot/src/scoop.crypto/test-certificates/src/intermediate.scoop",
-    "../../../../sysroot/src/scoop.crypto/test-certificates/src/client.scoop",
-    "../../../../sysroot/src/scoop.tls/test-platform/desktop/identity_peer_script.scoop",
+    "../../../../sysroot/libraries/base/src/scoop.crypto/test-certificates/src/root.scoop",
+    "../../../../sysroot/libraries/base/src/scoop.crypto/test-certificates/src/server.scoop",
+    "../../../../sysroot/libraries/base/src/scoop.crypto/test-certificates/src/intermediate.scoop",
+    "../../../../sysroot/libraries/base/src/scoop.crypto/test-certificates/src/client.scoop",
+    "../../../../sysroot/libraries/base/src/scoop.tls/test-platform/desktop/identity_peer_script.scoop",
     "../tls-identity/consumer/src/peer.scoop",
 ]
 tools = ["scoop", "scoopc"]
@@ -17,11 +17,11 @@ variants = [{"name" = "release", "vars" = {"mode" = ["--release"]}}]
 name = "source"
 files = [
     {copy = {from = "${fixture}/consumer", to = "${work}/consumer"}},
-    {copy = {from = "${repo}/sysroot/src/scoop.crypto/test-certificates/src/root.scoop", to = "${work}/consumer/src/root.scoop"}},
-    {copy = {from = "${repo}/sysroot/src/scoop.crypto/test-certificates/src/server.scoop", to = "${work}/consumer/src/server.scoop"}},
-    {copy = {from = "${repo}/sysroot/src/scoop.crypto/test-certificates/src/intermediate.scoop", to = "${work}/consumer/src/intermediate.scoop"}},
-    {copy = {from = "${repo}/sysroot/src/scoop.crypto/test-certificates/src/client.scoop", to = "${work}/consumer/src/client.scoop"}},
-    {copy = {from = "${repo}/sysroot/src/scoop.tls/test-platform/desktop/identity_peer_script.scoop", to = "${work}/consumer/src/peer_script.scoop"}},
+    {copy = {from = "${repo}/sysroot/libraries/base/src/scoop.crypto/test-certificates/src/root.scoop", to = "${work}/consumer/src/root.scoop"}},
+    {copy = {from = "${repo}/sysroot/libraries/base/src/scoop.crypto/test-certificates/src/server.scoop", to = "${work}/consumer/src/server.scoop"}},
+    {copy = {from = "${repo}/sysroot/libraries/base/src/scoop.crypto/test-certificates/src/intermediate.scoop", to = "${work}/consumer/src/intermediate.scoop"}},
+    {copy = {from = "${repo}/sysroot/libraries/base/src/scoop.crypto/test-certificates/src/client.scoop", to = "${work}/consumer/src/client.scoop"}},
+    {copy = {from = "${repo}/sysroot/libraries/base/src/scoop.tls/test-platform/desktop/identity_peer_script.scoop", to = "${work}/consumer/src/peer_script.scoop"}},
     {"replace" = {"path" = "${work}/consumer/src/peer_script.scoop", "old" = "package scoop.tls\n", "new" = "package scoop.tests.scoop.tls\n"}},
     {copy = {from = "${repo}/tests/fixtures/libraries/tls-identity/consumer/src/peer.scoop", to = "${work}/consumer/src/peer.scoop"}},
 ]

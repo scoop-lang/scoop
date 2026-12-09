@@ -1,6 +1,0 @@
-package scoop.idna
-
-internal fun parseIdna(text: String): IdnaName {
-    val forms = convertIdnaName(text, IdnaInputKind.Domain, "IDNA parse")
-    return IdnaName(forms.ascii, forms.unicode)
-}

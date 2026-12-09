@@ -8,7 +8,7 @@ iOS 设备和模拟器使用 Darwin libdispatch，提供单循环的异步资源
 
 ## 1. 分层与目标
 
-源码位于 `sysroot/src/scoop.asyncio/`，显式依赖 core、std、platform、concurrent，测试依赖 scoop.test；公共声明属于 `scoop.asyncio`。不默认导入，不引入 compiler-known role、runtime 调度入口或新的 ABI。任务树与 execution 使用语言规范 11.9.1～11.9.3；阻塞池和跨 executor 同步使用[并发库](SCOOP-CONCURRENT-SPEC.md)，路径、地址、错误、时间和 buffer 直接复用平台库与标准库。
+源码位于 `sysroot/libraries/base/src/scoop.asyncio/`，显式依赖 core、std、platform、concurrent，测试依赖 scoop.test；公共声明属于 `scoop.asyncio`。不默认导入，不引入 compiler-known role、runtime 调度入口或新的 ABI。任务树与 execution 使用语言规范 11.9.1～11.9.3；阻塞池和跨 executor 同步使用[并发库](SCOOP-CONCURRENT-SPEC.md)，路径、地址、错误、时间和 buffer 直接复用平台库与标准库。
 
 库内 C shim 的完成记录 kind 与 Scoop 解码保持一致：既有通用／网络事件保留原编号，使用 `0x000–0x0ff` 段；文件／目录事件使用 `0x100–0x1ff` 段，依次为 Metadata `0x100`、Position `0x101`、Temporary `0x102`、DirectoryName `0x103`；TTY 事件使用 `0x200–0x2ff` 段，Resize 为 `0x200`、Timeout 为 `0x201`。两类新增事件分别在自己的段内追加，保留已有编号；未分配值仍按非法完成记录处理。此编号仅用于该 Cone 的 native 接口，不属于 runtime ABI 或公共 Scoop 枚举身份。
 

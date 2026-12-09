@@ -10,7 +10,7 @@ iOS 设备和模拟器各自提供协议、异步流适配、客户端和服务�
 
 `scoop:scoop.http:0.1.0` 提供字节消息、HTTP/1 增量编解码、HTTP/2 内存会话和协商数据处理，依赖 core、std、platform、url、idna、charset、crypto。`scoop:scoop.http.asyncio:0.1.0` 在普通 AsyncByteStream／AsyncCloseable 上协调传输、body 与连接生命周期。协议库不依赖异步平台后端、TLS 或 socket；异步协议适配不负责 TCP 建连、TLS 握手或证书校验。
 
-HTTP/1 状态机、HTTP/2 帧、HPACK、消息规则、流状态、SETTINGS 和流控全部使用普通 Scoop 实现。生产 Cone 不编译 llhttp，不链接 nghttp2；nghttp2 仅作为显式互操作测试的独立对端。公共接收、事件、短输出、关闭及 EOF 合同由本规范定义，不绑定上游版本或回调顺序。
+HTTP/1 状态机、HTTP/2 帧、HPACK、消息规则、流状态、SETTINGS 和流控全部使用普通 Scoop 实现。生产 Cone 不编译 llhttp，不链接 nghttp2；互操作测试显式使用 nghttp2 作为独立对端。公共接收、事件、短输出、关闭及 EOF 合同由本规范定义，不绑定上游版本或回调顺序。
 
 解析未完成的行、HPACK 输入／输出暂存、待发送 DATA 和帧序列化使用串行拥有的 unmanaged byte storage；其内容不含 managed reference。帧头、字节区间、窗口和输入／输出进度采用值记录。公开消息的 Array 快照只在完成相应数据时构造；已经交付的快照不引用可复用的暂存区。native buffer 的地址可以在其有效借用中用于 Scoop 解析，managed 数组内部地址只在语言规范 §13.11 的借用作用域内使用，不能跨分配或挂起缓存。原生容量沿既有 gcAdjustPressure 登记并在关闭或 release 时归还。
 
@@ -202,9 +202,9 @@ HttpTransport.takeOwnershipWithPrefix 接管已有传输与字节前缀快照，
 
 ## 8. 构建、交付与验证
 
-两个 Cone 使用 `sysroot/src` 布局，经普通 Scoop 编译发布目标 `.slib`。生产 HTTP 不消费 llhttp／nghttp2 的 C 源码、归档或头文件，正常 vendor-base 与目标组件不再准备／交付它们。public suffix、EventStream 校验和及 WebSocket deflate 等已有独立 native 功能按自身合同保留；本次迁移不改动压缩／TLS backend。
+两个 Cone 的源码位于基础库仓库的 `src/`，当前发行经普通 Scoop 编译生成目标 `.slib`。生产 HTTP 不消费 llhttp／nghttp2 的 C 源码、归档或头文件，正常 vendor-base 与目标组件不再准备／交付它们。public suffix、EventStream 校验和及 WebSocket deflate 等已有独立 native 功能按自身合同保留；本次迁移不改动压缩／TLS backend。
 
-维护者为独立互操作测试显式准备 nghttp2。旧 llhttp 供应源码及只验证旧 C 实现自回环的测试退出仓库；迁移基线从起点版本构建。这些测试输入不进入普通 HTTP 产物，应用不执行准备脚本。缓存遵守语言／实现规范，真实输入未变化时直接复用。
+维护者为独立互操作测试显式准备 nghttp2。更新 HPACK Huffman 表时，生成器从固定的 nghttp2 源码归档读取参考数据，生成结果及其 MIT 归属随 HTTP 源码交付。旧 llhttp 供应源码及只验证旧 C 实现自回环的测试退出仓库；迁移基线从起点版本构建。这些测试输入不进入普通 HTTP 产物，应用不执行准备脚本。缓存遵守语言／实现规范，真实输入未变化时直接复用。
 
 验证包括原公开 API 测试、独立 HTTP/1 与 nghttp2／Python h2／Rust HTTP/2 对端、RFC HPACK 向量、H2 帧和流状态错误、任意分段、字段快照、重复项、非 ASCII、各兼容开关、流控／并发流／错误作用域、ALPN、prior knowledge、h2c 和切换后缀。异步组合使用真实 loopback、短读写、背压、取消、并发关闭及定向 moving GC。
 

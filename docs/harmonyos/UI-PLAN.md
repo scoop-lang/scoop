@@ -61,7 +61,7 @@ flowchart TB
     J --> C
 ```
 
-系统拥有应用主循环。参考 [`UIKitApplication`](../../sysroot/src/scoop.window/platform/ios/scene.scoop) 和 [`attachUIKitScene`](../../sysroot/src/scoop.window.asyncio/platform/ios/application.scoop)，提供 HMOS 的宿主连接 / 断开入口，具体公开名字在实施时先写入窗口规范。HAP 不运行桌面的 `Application.run`，也不在主线程阻塞运行独立 `AsyncRuntime.run`。
+系统拥有应用主循环。参考 [`UIKitApplication`](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/platform/ios/scene.scoop) 和 [`attachUIKitScene`](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window.asyncio/platform/ios/application.scoop)，提供 HMOS 的宿主连接 / 断开入口，具体公开名字在实施时先写入窗口规范。HAP 不运行桌面的 `Application.run`，也不在主线程阻塞运行独立 `AsyncRuntime.run`。
 
 **owner 统一为实际承载该 XComponent 的应用主线程。** Window、UiHost、Surface、EGL context、输入派发与几何发布都在 owner 上执行。NativeVSync 记录时间戳和帧机会，通过现有 owner mailbox 的原生唤醒回到该线程；`uv_async` 会合并通知，收到通知后应排空已有队列，不能假定一次唤醒只对应一个任务。窗口 deadline 映射宿主一次性定时唤醒，动画由真实帧需求驱动。
 
@@ -87,7 +87,7 @@ flowchart TB
 - 将该 Skia DEPS 所需的 FreeType `264b5fbf5b912b39f98d038bf75d39be0a73f21b` 纳入正式固定源码、构建和许可收集。当前 Linux recipe 依赖宿主 FreeType / Fontconfig，Windows recipe 使用 DirectWrite，不能当成已具备 OHOS 的 FreeType 供应。
 - 构建 recipe 根据**目标**选择，macOS 上合并 OHOS ELF archive 使用 llvm-ar，Windows 宿主也不能套 COFF / DirectWrite recipe。原有输入更新与缓存复用规则保持，不增加来源审计或产物收据。
 
-现有 [`graphics/native/linux/gles.cpp`](../../sysroot/src/scoop.graphics/native/linux/gles.cpp) 和 [`src/platform/linux/gles.scoop`](../../sysroot/src/scoop.graphics/src/platform/linux/gles.scoop) 混有 GDK context 激活与 GtkGLArea。只抽出 Linux GNU 与 HMOS 两个实际调用方需要的通用 Ganesh / GLES 操作，GTK 入口仍由 Linux 源选择；鸿蒙增加自己的窗口目标和设备激活实现。不能把整个 Linux 文件选进 HMOS。
+现有 [`graphics/native/linux/gles.cpp`](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/native/linux/gles.cpp) 和 [`src/platform/linux/gles.scoop`](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/src/platform/linux/gles.scoop) 混有 GDK context 激活与 GtkGLArea。只抽出 Linux GNU 与 HMOS 两个实际调用方需要的通用 Ganesh / GLES 操作，GTK 入口仍由 Linux 源选择；鸿蒙增加自己的窗口目标和设备激活实现。不能把整个 Linux 文件选进 HMOS。
 
 正式 GPU 后端须覆盖上下文线程、像素格式 / 色彩空间 / alpha、上下翻转、离屏目标、图像读回、已有 native GPU 图像接口、提交完成和关闭顺序。当前 Linux 初始化还要求 EGL 1.5，需要核对鸿蒙实际版本与所用扩展。Surface 零尺寸、隐藏或暂不可用时返回现有 `Deferred` 并等待真实恢复；context loss 按既有错误与重建合同处理。
 
@@ -105,7 +105,7 @@ flowchart TB
 
 ### 4.3 window、公共 UI 和主题
 
-[`scoop.window/Cone.toml`](../../sysroot/src/scoop.window/Cone.toml) 的 iOS 集合已将 identity、geometry、activity、owner mailbox、contact / pointer / gesture、keyboard、text snapshot / command 和 accessibility 模型与桌面应用分开。为 HMOS 选择这些公共源，增加 `platform/hmos` 与 `native/hmos`，实现宿主连接、原生句柄 lease、尺寸 / density、焦点、可见性、投递和系统服务。
+[`scoop.window/Cone.toml`](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/Cone.toml) 的 iOS 集合已将 identity、geometry、activity、owner mailbox、contact / pointer / gesture、keyboard、text snapshot / command 和 accessibility 模型与桌面应用分开。为 HMOS 选择这些公共源，增加 `platform/hmos` 与 `native/hmos`，实现宿主连接、原生句柄 lease、尺寸 / density、焦点、可见性、投递和系统服务。
 
 坐标以现有窗口逻辑单位为准，XComponent 像素尺寸和输入位置只换算一次。记录稳定的触点 ID，正确处理 move / up / cancel、滚动接管、系统打断和窗口重建。保留平板硬件键盘、鼠标和快捷键的扩展入口；焦点与文字输入不能重复投递同一次输入。系统返回先交给实际页面导航 / 弹层语义，不能等同于退出整个 Scoop runtime。
 
@@ -137,7 +137,7 @@ XComponent 的 `OH_NativeXComponent_GetNativeAccessibilityProvider` 和 `OH_ArkU
 
 最小模板使用 `OHOS_STL=none`。SDK 的 XComponent C++ 头引用 `<vector>`，正式 UI 宿主选择 SDK `c++_shared`；HAP 包含 Scoop 模块、NAPI 桥接与对应的 libc++ 动态库。NAPI 宿主与 Scoop 模块保持 C ABI 边界，Skia 与 Scoop 自身 C++ 继续使用正式 target 规定的运行库与 unwind；不跨 DSO 传 STL / Skia 对象或转移 C++ 分配的所有权。
 
-[HMOS Gallery](../../sysroot/src/scoop.ui.component/examples/shadcn/hmos/README.md)沿 iOS 示例的组织方式，在同级提供 native-app 宿主，消费现有 `examples/shadcn/src` 公共 Gallery Cone；通过窗口异步桥运行组件、主题和应用组合。
+[HMOS Gallery](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/hmos/README.md)沿 iOS 示例的组织方式，在同级提供 native-app 宿主，消费现有 `examples/shadcn/src` 公共 Gallery Cone；通过窗口异步桥运行组件、主题和应用组合。
 
 发行沿现有组件设计：
 

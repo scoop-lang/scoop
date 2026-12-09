@@ -38,7 +38,7 @@
 
 Java 是 API 范围和对照数据来源，不是 Scoop 上游实现源码的默认移植来源。接口名相同也不能自动套用 Java 的相等、装箱、泛型擦除、数组结果或异常模型。
 
-调用形状如下；完整可运行程序见 [examples](../../sysroot/src/scoop.math/examples/README.md)：
+调用形状如下；完整可运行程序见 [examples](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.math/examples/README.md)：
 
 ```scoop
 import scoop.math.*
@@ -191,7 +191,7 @@ abs、min/max、符号、指数、相邻值、round 和可直接表达的受检/
 源码按实际职责拆分，不把全部大数算法放进一个 class 文件：
 
 ```text
-sysroot/src/scoop.math/
+sysroot/libraries/base/src/scoop.math/
   Cone.toml
   src/scalar/                 # Integer checks, floating wrappers and bit operations
   src/big_integer/            # Public type, arithmetic, bits, conversions and primes

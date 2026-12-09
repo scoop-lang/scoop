@@ -95,13 +95,14 @@ pub(super) fn execute(
         lockfile: args.lockfile,
         locked: fetch || args.locked || args.frozen,
         offline: args.offline || args.frozen,
+        require_native: fetch,
         update,
         precise,
     };
     let result = resolve(request)?;
     if args.json {
         let lock = Lockfile {
-            format: 1,
+            format: scoop_pm::lockfile::LOCK_FORMAT,
             resolutions: result
                 .roots
                 .into_iter()

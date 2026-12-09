@@ -1,3 +1,3 @@
 package dev.pm.shared
-import scoop.pm.value.value
+import scoop.platform.value
 public fun selected(): Int = value()

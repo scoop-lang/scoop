@@ -1,5 +1,0 @@
-package scoop.graphics
-
-import scoop.graphics.native.linux.GLESContext
-
-internal fun createTestGLESContext(): GLESContext = GLESContext.createOffscreen()

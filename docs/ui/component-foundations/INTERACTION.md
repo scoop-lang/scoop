@@ -4,7 +4,7 @@
 
 ## 1. 可组合的激活行为
 
-Button／Checkbox 迁移到 UI 的公共 [Press](../../../sysroot/src/scoop.ui/src/interaction/press.scoop) 行为与 `InteractionState`。行为借用调用方创建的 InputArea 和 scope，拥有自己的处理器登记／临时状态；关闭行为不关闭调用方的 area。通过 ComponentScope 登记清理，更新时接收最新 enabled、按键策略和动作。
+Button／Checkbox 迁移到 UI 的公共 [Press](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/interaction/press.scoop) 行为与 `InteractionState`。行为借用调用方创建的 InputArea 和 scope，拥有自己的处理器登记／临时状态；关闭行为不关闭调用方的 area。通过 ComponentScope 登记清理，更新时接收最新 enabled、按键策略和动作。
 
 `InteractionState` 提供 hovered、pressed、focused；选中／展开／校验错误仍是控件模型，不混入一次按下序列。行为使用已有默认动作和事件完成通知，不覆盖 area 唯一的 handler，不额外创建重叠命中区域。
 

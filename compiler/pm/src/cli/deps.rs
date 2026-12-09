@@ -124,7 +124,7 @@ pub(super) fn execute(args: DepsArgs) -> PmResult<()> {
         print_line(format_args!(
             "{}",
             serde_json::to_string_pretty(&Lockfile {
-                format: 1,
+                format: scoop_pm::lockfile::LOCK_FORMAT,
                 resolutions
             })
             .map_err(|error| PmError::new(

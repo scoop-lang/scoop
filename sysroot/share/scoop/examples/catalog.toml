@@ -129,9 +129,9 @@ document = "topics/markdown/source.md"
 requirements = ["使用已准备 scoop.markdown 的配套工具链；无需图形会话或外部 Markdown 解析器。"]
 related = ["text/strings", "io/files", "ui/state"]
 files = [
-  { path = "Cone.toml", source = "src/scoop.markdown/examples/source/Cone.toml", language = "toml" },
-  { path = "src/main.scoop", source = "src/scoop.markdown/examples/source/src/main.scoop", language = "scoop" },
-  { path = "src/processing.scoop", source = "src/scoop.markdown/examples/source/src/processing.scoop", language = "scoop" },
+  { path = "Cone.toml", source = "libraries/base/src/scoop.markdown/examples/source/Cone.toml", language = "toml" },
+  { path = "src/main.scoop", source = "libraries/base/src/scoop.markdown/examples/source/src/main.scoop", language = "scoop" },
+  { path = "src/processing.scoop", source = "libraries/base/src/scoop.markdown/examples/source/src/processing.scoop", language = "scoop" },
 ]
 [[topics]]
 id = "start/single-file"
@@ -143,7 +143,7 @@ document = "topics/start/single-file.md"
 requirements = ["使用配套工具链及其预编译系统库；以下运行命令使用 release。"]
 related = ["start/cone", "json/typed"]
 files = [
-  { path = "typed.scoop", source = "src/scoop.json/examples/typed.scoop", language = "scoop" },
+  { path = "typed.scoop", source = "libraries/base/src/scoop.json/examples/typed.scoop", language = "scoop" },
 ]
 
 [[topics]]
@@ -430,7 +430,7 @@ document = "topics/json/typed.md"
 requirements = ["使用配套工具链及其预编译系统库；以下运行命令使用 release。"]
 related = ["language/option", "language/companion", "start/single-file"]
 files = [
-  { path = "typed.scoop", source = "src/scoop.json/examples/typed.scoop", language = "scoop" },
+  { path = "typed.scoop", source = "libraries/base/src/scoop.json/examples/typed.scoop", language = "scoop" },
 ]
 
 [[topics]]
@@ -443,7 +443,7 @@ document = "topics/async/tasks.md"
 requirements = ["使用配套工具链及其预编译系统库；以下运行命令使用 release。"]
 related = ["language/lambdas", "http/get"]
 files = [
-  { path = "tasks.scoop", source = "src/scoop.asyncio/examples/tasks.scoop", language = "scoop" },
+  { path = "tasks.scoop", source = "libraries/base/src/scoop.asyncio/examples/tasks.scoop", language = "scoop" },
 ]
 
 [[topics]]
@@ -456,8 +456,8 @@ document = "topics/http/get.md"
 requirements = ["使用配套工具链及其预编译系统库；以下运行命令使用 release。", "需要两个终端和空闲的本机回环端口 8080；不需要外网。"]
 related = ["async/tasks", "json/typed", "io/resources"]
 files = [
-  { path = "client.scoop", source = "src/scoop.http.client/examples/get.scoop", language = "scoop" },
-  { path = "server.scoop", source = "src/scoop.http.server/examples/hello.scoop", language = "scoop" },
+  { path = "client.scoop", source = "libraries/base/src/scoop.http.client/examples/get.scoop", language = "scoop" },
+  { path = "server.scoop", source = "libraries/base/src/scoop.http.server/examples/hello.scoop", language = "scoop" },
 ]
 
 [[topics]]
@@ -470,7 +470,7 @@ document = "topics/http/existing-connection.md"
 requirements = ["使用配套工具链及其预编译系统库；以下运行命令使用 release。", "需要本机回环 TCP；自动选择临时端口，不需要外网。"]
 related = ["http/get", "async/tasks", "io/resources"]
 files = [
-  { path = "existing_connection.scoop", source = "src/scoop.http.server/examples/existing_connection.scoop", language = "scoop" },
+  { path = "existing_connection.scoop", source = "libraries/base/src/scoop.http.server/examples/existing_connection.scoop", language = "scoop" },
 ]
 
 [[topics]]
@@ -483,7 +483,7 @@ document = "topics/cli/options.md"
 requirements = ["使用配套工具链及其预编译系统库；以下运行命令使用 release。"]
 related = ["start/single-file", "language/errors"]
 files = [
-  { path = "greet.scoop", source = "src/scoop.cli/examples/greet.scoop", language = "scoop" },
+  { path = "greet.scoop", source = "libraries/base/src/scoop.cli/examples/greet.scoop", language = "scoop" },
 ]
 
 [[topics]]
@@ -582,10 +582,10 @@ document = "topics/audio/battle-city.md"
 requirements = ["macOS、Linux GNU 或 Windows，需要可用的默认音频输出和含 scoop.audio 的配套工具链。"]
 related = ["ui/atlas"]
 files = [
-  { path = "Cone.toml", source = "src/scoop.audio/examples/battle-city/Cone.toml", language = "toml" },
-  { path = "src/main.scoop", source = "src/scoop.audio/examples/battle-city/src/main.scoop", language = "scoop" },
-  { path = "src/sounds.scoop", source = "src/scoop.audio/examples/battle-city/src/sounds.scoop", language = "scoop" },
-  { path = "src/music.scoop", source = "src/scoop.audio/examples/battle-city/src/music.scoop", language = "scoop" },
+  { path = "Cone.toml", source = "libraries/base/src/scoop.audio/examples/battle-city/Cone.toml", language = "toml" },
+  { path = "src/main.scoop", source = "libraries/base/src/scoop.audio/examples/battle-city/src/main.scoop", language = "scoop" },
+  { path = "src/sounds.scoop", source = "libraries/base/src/scoop.audio/examples/battle-city/src/sounds.scoop", language = "scoop" },
+  { path = "src/music.scoop", source = "libraries/base/src/scoop.audio/examples/battle-city/src/music.scoop", language = "scoop" },
 ]
 
 [[topics]]
@@ -598,12 +598,12 @@ document = "topics/ui/state.md"
 requirements = ["使用配套工具链及其预编译系统库；以下运行命令使用 release。", "需要 macOS、Linux GNU 或 Windows 图形会话及已准备的 UI 系统库。"]
 related = ["language/lambdas", "test/assertions"]
 files = [
-  { path = "Cone.toml", source = "src/scoop.ui.component/examples/state/Cone.toml", language = "toml" },
-  { path = "src/main.scoop", source = "src/scoop.ui.component/examples/state/src/main.scoop", language = "scoop" },
-  { path = "src/model.scoop", source = "src/scoop.ui.component/examples/state/src/model.scoop", language = "scoop" },
-  { path = "src/panel.scoop", source = "src/scoop.ui.component/examples/state/src/panel.scoop", language = "scoop" },
-  { path = "tests/model.scoop", source = "src/scoop.ui.component/examples/state/tests/model.scoop", language = "scoop" },
-  { path = "tests/window.scoop", source = "src/scoop.ui.component/examples/state/tests/window.scoop", language = "scoop" },
+  { path = "Cone.toml", source = "libraries/ui/src/scoop.ui.component/examples/state/Cone.toml", language = "toml" },
+  { path = "src/main.scoop", source = "libraries/ui/src/scoop.ui.component/examples/state/src/main.scoop", language = "scoop" },
+  { path = "src/model.scoop", source = "libraries/ui/src/scoop.ui.component/examples/state/src/model.scoop", language = "scoop" },
+  { path = "src/panel.scoop", source = "libraries/ui/src/scoop.ui.component/examples/state/src/panel.scoop", language = "scoop" },
+  { path = "tests/model.scoop", source = "libraries/ui/src/scoop.ui.component/examples/state/tests/model.scoop", language = "scoop" },
+  { path = "tests/window.scoop", source = "libraries/ui/src/scoop.ui.component/examples/state/tests/window.scoop", language = "scoop" },
 ]
 
 [[topics]]

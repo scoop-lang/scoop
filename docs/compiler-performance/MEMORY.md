@@ -13,7 +13,7 @@ Cone cache 和输出目录，确认本库实际重新编译。系统文件缓存
 复现编译形状如下；每次测量分别提供新的缓存和输出目录，并选择对应版本的编译器：
 
 ```sh
-/usr/bin/time -l target/release/scoop build sysroot/src/scoop.ui.component \
+/usr/bin/time -l target/release/scoop build sysroot/libraries/ui/src/scoop.ui.component \
   --sysroot "$PWD/sysroot" --scoopc /path/to/scoopc \
   --profile release --emit-slib --jobs 4 \
   --cache-dir /path/to/fresh-cache --target-dir /path/to/fresh-output \

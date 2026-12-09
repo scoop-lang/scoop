@@ -24,6 +24,7 @@ from build_support import (
     reusable,
     save_record,
 )
+from library_sources import BASE
 from target_catalog import (
     HMOS_NATIVE_TARGETS,
     HMOS_TARGET,
@@ -53,7 +54,7 @@ OPTIONS = {
 
 
 def prepare(args):
-    archive = ROOT / f"sysroot/vendor/pcre2/pcre2-{VERSION}.tar.bz2"
+    archive = BASE / f"vendor/pcre2/pcre2-{VERSION}.tar.bz2"
     build = args.build_dir
     prefix = args.prefix
     host, default_cc = TARGETS[args.target]

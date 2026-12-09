@@ -11,17 +11,14 @@ pub(super) fn publish(
     dependencies: &str,
 ) -> RegistryVersion {
     let text = format!("{}\n[dependencies]\n{dependencies}\n", cone(name, version));
-    let (coordinate, kind, dependencies, _) = published_manifest(&text).unwrap();
-    let encoder = zstd::stream::Encoder::new(Vec::new(), 1).unwrap();
-    let mut archive = tar::Builder::new(encoder);
-    let mut header = tar::Header::new_gnu();
-    header.set_mode(0o644);
-    header.set_size(text.len() as u64);
-    header.set_cksum();
-    archive
-        .append_data(&mut header, "Cone.toml", text.as_bytes())
-        .unwrap();
-    let bytes = archive.into_inner().unwrap().finish().unwrap();
+    publish_text(server, &text)
+}
+
+fn publish_text(server: &Server, text: &str) -> RegistryVersion {
+    let (coordinate, kind, dependencies, document) = published_manifest(text).unwrap();
+    let name = coordinate.name();
+    let version = coordinate.version();
+    let bytes = single_file("Cone.toml", text.as_bytes());
     let location = format!("archives/{name}-{version}.tar.zst");
     let version = RegistryVersion {
         version: coordinate.version().into(),
@@ -29,23 +26,94 @@ pub(super) fn publish(
         dependencies,
         archive: location.clone(),
         sha256: scoop_wire::sha256(&bytes).to_string(),
+        supported_targets: document
+            .cone
+            .unwrap()
+            .supported_targets
+            .map(|field| field.value),
+        native_archives: Default::default(),
         yanked: false,
     };
     server.set(&format!("/{location}"), bytes);
     version
 }
 
+fn single_file(path: &str, bytes: &[u8]) -> Vec<u8> {
+    let encoder = zstd::stream::Encoder::new(Vec::new(), 1).unwrap();
+    let mut archive = tar::Builder::new(encoder);
+    let mut header = tar::Header::new_gnu();
+    header.set_mode(0o644);
+    header.set_size(bytes.len() as u64);
+    header.set_cksum();
+    archive.append_data(&mut header, path, bytes).unwrap();
+    archive.into_inner().unwrap().finish().unwrap()
+}
+
 pub(super) fn index(server: &Server, name: &str, versions: Vec<RegistryVersion>) {
-    server.set("/config.json", br#"{"format":1}"#.to_vec());
+    index_group(server, "org.example", name, versions);
+}
+
+fn index_group(server: &Server, group: &str, name: &str, versions: Vec<RegistryVersion>) {
+    server.set("/config.json", br#"{"format":2}"#.to_vec());
     server.set(
-        &format!("/packages/org.example/{name}.json"),
+        &format!("/packages/{group}/{name}.json"),
         serde_json::to_vec(&RegistryIndex {
-            format: 1,
-            group: "org.example".into(),
+            format: 2,
+            group: group.into(),
             name: name.into(),
             versions,
         })
         .unwrap(),
+    );
+}
+
+#[test]
+fn migrated_scoop_library_resolves_from_registry_with_a_legacy_sysroot_lock() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    core(root);
+    let registry = Server::new();
+    let source =
+        "schema=1\n[cone]\ngroup='scoop'\nname='scoop.json'\nversion='0.1.0'\nkind='library'\n";
+    index_group(
+        &registry,
+        "scoop",
+        "scoop.json",
+        vec![publish_text(&registry, source)],
+    );
+    app(
+        root,
+        "app",
+        &format!(
+            "'scoop:scoop.json'='0.1.0'\n[registry]\ndefault='{}'",
+            registry.url
+        ),
+    );
+    let input = root.join("app");
+    success(pm(root, &input, &["resolve"]));
+    let mut old = lock(&input);
+    let node = old.resolutions[0]
+        .nodes
+        .iter_mut()
+        .find(|node| node.coordinate.name() == "scoop.json")
+        .unwrap();
+    node.source = scoop_pm::lockfile::LockedSource::Sysroot {
+        name: "scoop.json".into(),
+    };
+    write(&input.join("Cone.lock"), &toml::to_string(&old).unwrap());
+    failure(
+        pm(root, &input, &["resolve", "--locked"]),
+        "no longer supplied by the target sysroot",
+    );
+    success(pm(root, &input, &["resolve"]));
+    let current = lock(&input);
+    let node = current.resolutions[0]
+        .nodes
+        .iter()
+        .find(|node| node.coordinate.name() == "scoop.json")
+        .unwrap();
+    assert!(
+        matches!(&node.source, scoop_pm::lockfile::LockedSource::Registry { registry: url, .. } if url.as_str() == registry.url)
     );
 }
 
@@ -150,7 +218,7 @@ fn real_registry_resolution_downloads_only_selected_versions_and_shares_across_p
         prepared_roots.push(config.root.to_path_buf().unwrap());
     }
     assert_eq!(prepared_roots[0], prepared_roots[1]);
-    assert!(prepared_roots[0].starts_with(root.join("cache/registry-v4")));
+    assert!(prepared_roots[0].starts_with(root.join("cache/registry-v5")));
     assert_eq!(server.total(), requests);
     let new = publish(
         &server,
@@ -265,4 +333,138 @@ fn registry_candidate_dependencies_follow_the_consumer_target() {
         1
     );
     assert_eq!(server.count("/archives/optional-backend-1.0.0.tar.zst"), 1);
+}
+
+#[test]
+fn registry_choices_and_locked_archives_follow_the_consuming_triple() {
+    use scoop_pm::{lockfile::LockedSource, sources::registry::RegistryArchive};
+    let server = Server::new();
+    let (device, simulator) = ("aarch64-apple-ios", "aarch64-apple-ios-sim");
+    let mut both = publish_text(
+        &server,
+        &format!(
+            "{}supported-targets = ['{device}', '{simulator}']\n[[native.libraries]]\nname='draw'\nkind='static'\nfiles={{'{device}'='phone.a', '{simulator}'='sim.a'}}",
+            cone("draw", "1.4.0")
+        ),
+    );
+    for (target, path) in [(device, "phone.a"), (simulator, "sim.a")] {
+        let bytes = single_file(path, target.as_bytes());
+        let hash = scoop_wire::sha256(&bytes).to_string();
+        server.set(&format!("/archives/{target}.tar.zst"), bytes);
+        both.native_archives.insert(
+            target.into(),
+            RegistryArchive {
+                archive: format!("archives/{target}.tar.zst"),
+                sha256: hash,
+            },
+        );
+    }
+    let phone = publish_text(
+        &server,
+        &format!(
+            "{}supported-targets = ['{device}']\n",
+            cone("draw", "1.4.1")
+        ),
+    );
+    index(&server, "draw", vec![both.clone(), phone.clone()]);
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    core(root);
+    app(
+        root,
+        "app",
+        &format!(
+            "'org.example:draw' = {{version='^1.4.0', registry='{}'}}",
+            server.url
+        ),
+    );
+    let app_path = root.join("app");
+    success(pm(root, &app_path, &["resolve", "--target", simulator]));
+    assert_eq!(server.count(&format!("/{}", phone.archive)), 0);
+    success(pm(root, &app_path, &["resolve", "--target", device]));
+    let locks = lock(&app_path);
+    for graph in locks.resolutions {
+        let draw = graph
+            .nodes
+            .iter()
+            .find(|node| node.coordinate.name() == "draw")
+            .unwrap();
+        let LockedSource::Registry { native, .. } = &draw.source else {
+            panic!()
+        };
+        if graph.target == simulator {
+            assert_eq!(draw.coordinate.version(), "1.4.0");
+            assert_eq!(native.as_ref(), both.native_archives.get(simulator));
+        } else {
+            assert_eq!(draw.coordinate.version(), "1.4.1");
+            assert!(native.is_none());
+        }
+    }
+    failure(
+        pm(
+            root,
+            &app_path,
+            &[
+                "update",
+                "--target",
+                simulator,
+                "--package",
+                "org.example:draw",
+                "--precise",
+                "1.4.1",
+            ],
+        ),
+        "does not support target aarch64-apple-ios-sim",
+    );
+    for archive in both.native_archives.values() {
+        assert_eq!(server.count(&format!("/{}", archive.archive)), 0);
+    }
+    let frozen = ["fetch", "--target", simulator, "--frozen"];
+    let original = fs::read(app_path.join("Cone.lock")).unwrap();
+    failure(
+        pm(root, &app_path, &frozen),
+        "native archive for org.example:draw:1.4.0",
+    );
+    success(pm(
+        root,
+        &app_path,
+        &["metadata", "--target", simulator, "--offline", "--json"],
+    ));
+    let url = format!("/{}", both.native_archives[simulator].archive);
+    assert_eq!(server.count(&url), 0);
+    server.set(&url, b"wrong body".to_vec());
+    failure(
+        pm(root, &app_path, &["fetch", "--target", simulator]),
+        "SHA-256 mismatch",
+    );
+    assert_eq!(fs::read(app_path.join("Cone.lock")).unwrap(), original);
+    server.set(&url, single_file("sim.a", simulator.as_bytes()));
+    let other = root.join("other");
+    app(
+        root,
+        "other",
+        &format!(
+            "'org.example:draw' = {{version='=1.4.0', registry='{}'}}",
+            server.url
+        ),
+    );
+    success(pm(root, &other, &["resolve", "--target", simulator]));
+    std::thread::scope(|scope| {
+        for project in [&app_path, &other] {
+            scope.spawn(move || success(pm(root, project, &["fetch", "--target", simulator])));
+        }
+    });
+    success(pm(root, &app_path, &frozen));
+    assert_eq!(server.count(&url), 2);
+    assert_eq!(
+        server.count(&format!("/{}", both.native_archives[device].archive)),
+        0
+    );
+    success(pm(root, &other, &["resolve", "--target", device]));
+    success(pm(root, &other, &["fetch", "--target", device]));
+    assert_eq!(
+        server.count(&format!("/{}", both.native_archives[device].archive)),
+        1
+    );
+    assert_eq!(server.count(&format!("/{}", both.archive)), 1);
 }

@@ -70,6 +70,7 @@ pub struct LoadedConeManifest {
     parsed: ParsedConeManifest,
     metadata: std::collections::BTreeMap<String, String>,
     shared_source: bool,
+    static_libraries: std::collections::BTreeMap<String, PathBuf>,
 }
 
 impl LoadedConeManifest {
@@ -96,6 +97,7 @@ impl LoadedConeManifest {
             parsed,
             metadata,
             shared_source: false,
+            static_libraries: Default::default(),
         })
     }
 
@@ -106,6 +108,18 @@ impl LoadedConeManifest {
     pub fn with_shared_source(mut self, shared: bool) -> Self {
         self.shared_source = shared;
         self
+    }
+
+    pub fn with_static_libraries(
+        mut self,
+        files: std::collections::BTreeMap<String, PathBuf>,
+    ) -> Self {
+        self.static_libraries = files;
+        self
+    }
+
+    pub fn static_libraries(&self) -> &std::collections::BTreeMap<String, PathBuf> {
+        &self.static_libraries
     }
 
     pub fn is_shared_source(&self) -> bool {

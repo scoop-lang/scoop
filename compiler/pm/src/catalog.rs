@@ -30,7 +30,10 @@ mod requirements;
 
 #[derive(Clone, Debug)]
 pub enum PackageInput {
-    Source(Box<WorkspaceMember>),
+    Source {
+        member: Box<WorkspaceMember>,
+        native_root: Option<PathBuf>,
+    },
     Prebuilt {
         path: PathBuf,
         summary: Box<scoop_slib::ArtifactManifestSummaryV1>,
@@ -47,6 +50,7 @@ pub struct CatalogOptions {
     pub artifact_roots: Vec<PathBuf>,
     pub default_registry: Option<RegistryUrl>,
     pub offline: bool,
+    pub require_native: bool,
     /// Metadata inspection must not materialize sources even from cached objects/archives.
     pub local_sources_only: bool,
 }
@@ -134,7 +138,27 @@ impl<'a> Catalog<'a> {
         let source = LockedSource::Path {
             path: self.lock_path(&member.directory)?,
         };
-        self.register_source(member.clone(), source, &Context::Local, purpose)
+        let candidate = self.register_source(member.clone(), source, &Context::Local, purpose)?;
+        if let Some(reason) = &candidate.target_mismatch {
+            let declaration = member
+                .document
+                .cone
+                .as_ref()
+                .expect("workspace member has a Cone");
+            let field = declaration
+                .supported_targets
+                .as_ref()
+                .expect("restricted target");
+            return Err(PmError::new(
+                scoop_source::DiagnosticCode::E2110,
+                format!("{}: {reason}", candidate.coordinate),
+            )
+            .at(ManifestOrigin {
+                manifest: member.manifest.clone(),
+                span: field.span.clone(),
+            }));
+        }
+        Ok(candidate)
     }
 
     pub(crate) fn update_policy(&mut self, policy: &ResolvePolicy) {
@@ -223,7 +247,10 @@ impl<'a> Catalog<'a> {
 
     pub fn materialize(&mut self, solution: &Solution) -> PmResult<()> {
         for candidate in solution.packages.values() {
-            if let LockedSource::Registry { registry, .. } = &candidate.source {
+            if let LockedSource::Registry {
+                registry, native, ..
+            } = &candidate.source
+            {
                 let version = &self.versions[&(candidate.key(), candidate.choice())];
                 let cached = if self.options.local_sources_only {
                     registry::cached(self.cache, registry, &candidate.coordinate, version)?
@@ -249,11 +276,29 @@ impl<'a> Catalog<'a> {
                         self.options.offline,
                     )?
                 };
+                let native_root = match (self.options.require_native, native) {
+                    (true, Some(archive)) => Some(registry::fetch_native(
+                        &self.http,
+                        registry,
+                        &candidate.coordinate,
+                        self.options.target.target().contract().canonical_triple(),
+                        archive,
+                        &cached.document,
+                        self.options.offline,
+                    )?),
+                    _ => None,
+                };
+                if let Some(path) = &native_root {
+                    self.observe_presence(path)?;
+                }
                 let member =
                     Workspace::packaged(cached.root, cached.manifest_text, cached.document)?;
                 self.packages.insert(
                     (candidate.key(), candidate.choice()),
-                    PackageInput::Source(Box::new(member)),
+                    PackageInput::Source {
+                        member: Box::new(member),
+                        native_root,
+                    },
                 );
             }
         }
@@ -342,19 +387,48 @@ impl<'a> Catalog<'a> {
         context: &Context,
         purpose: Purpose,
     ) -> PmResult<Candidate> {
-        let dependencies = self.source_requirements(&member, context, purpose)?;
+        let supported = member
+            .document
+            .cone
+            .as_ref()
+            .and_then(|cone| cone.supported_targets.as_ref());
+        let target_mismatch = self.target_mismatch(supported.map(|field| field.value.as_slice()));
+        let dependencies = if target_mismatch.is_none() {
+            self.source_requirements(&member, context, purpose)?
+        } else {
+            Vec::new()
+        };
         let candidate = Candidate {
             coordinate: member.cone.coordinate.clone(),
             kind: member.cone.kind,
             source,
             dependencies,
+            target_mismatch,
             yanked: false,
         };
         self.packages.insert(
             (candidate.key(), candidate.choice()),
-            PackageInput::Source(Box::new(member)),
+            PackageInput::Source {
+                native_root: self
+                    .options
+                    .require_native
+                    .then(|| member.directory.clone()),
+                member: Box::new(member),
+            },
         );
         Ok(candidate)
+    }
+
+    fn target_mismatch(&self, supported: Option<&[String]>) -> Option<String> {
+        let triple = self.options.target.target().contract().canonical_triple();
+        supported
+            .filter(|targets| !targets.iter().any(|target| target == triple))
+            .map(|targets| {
+                format!(
+                    "does not support target {triple}; supported targets: {}",
+                    targets.join(", ")
+                )
+            })
     }
 
     fn lock_path(&self, path: &Path) -> PmResult<String> {

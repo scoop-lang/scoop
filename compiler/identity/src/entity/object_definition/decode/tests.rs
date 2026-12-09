@@ -202,13 +202,27 @@ fn atom_resolution_rejects_an_unknown_plan_reference() {
 }
 
 #[test]
+fn value_profiling_atom_roles_use_their_assigned_wire_tags() {
+    for (tag, role) in [
+        (15, DefinitionAtomRole::ProfileValues),
+        (16, DefinitionAtomRole::ProfileValueNodes),
+    ] {
+        assert_eq!(encode(&role).unwrap(), [tag]);
+        assert_eq!(
+            decode_canonical::<DefinitionAtomRole>(&[tag]).unwrap(),
+            role
+        );
+    }
+}
+
+#[test]
 fn object_definition_decoders_reject_unknown_tags() {
     assert_unknown::<DecodedStrongDefinitionEntity>(b"\xa1\x00\x18\xff", 255);
     assert_unknown::<DecodedObjectDefinitionPlanOwner>(b"\xa1\x00\x03", 3);
     assert_unknown::<StrongDefinitionRole>(b"\x18\xff", 255);
     assert_unknown::<StrongDefinitionRole>(b"\x0a", 10);
     assert_unknown::<ObjectDefinitionPlanRole>(b"\xa1\x00\x03", 3);
-    assert_unknown::<DefinitionAtomRole>(b"\x0f", 15);
+    assert_unknown::<DefinitionAtomRole>(b"\x18\xff", 255);
     assert_unknown::<ConeImageSupportRole>(b"\x0d", 13);
     assert_unknown::<DecodedDefinitionAtomSubkey>(b"\xa1\x00\x0b", 11);
 }

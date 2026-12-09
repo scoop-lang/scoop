@@ -4,7 +4,7 @@
 
 ## 1. 后端与范围
 
-编码识别、BOM 和全部 43 种编码的增量转换由普通 Scoop 代码实现。遗留编码固定采用 WHATWG Encoding 提交 `7d2e3e08e11f57ba1b080390b490d53648c6f69c` 的索引及 codec 算法；UTF-8／16／32、真正的 ASCII／Latin-1 按 Unicode 与相应编码标准实现。各目标消费相同的普通 `.slib`，不调用系统 iconv、进程 locale 或 Rust 编码库。实际全集、显式别名及非对称映射见 [ENCODINGS.md](../../sysroot/src/scoop.charset/ENCODINGS.md)。标准输入和许可随源码保留，维护用 Python 生成静态字节表，普通构建不执行生成器。
+编码识别、BOM 和全部 43 种编码的增量转换由普通 Scoop 代码实现。遗留编码固定采用 WHATWG Encoding 提交 `7d2e3e08e11f57ba1b080390b490d53648c6f69c` 的索引及 codec 算法；UTF-8／16／32、真正的 ASCII／Latin-1 按 Unicode 与相应编码标准实现。各目标消费相同的普通 `.slib`，不调用系统 iconv、进程 locale 或 Rust 编码库。实际全集、显式别名及非对称映射见 [ENCODINGS.md](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.charset/ENCODINGS.md)。标准输入和许可随源码保留，维护用 Python 生成静态字节表，普通构建不执行生成器。
 
 支持 UTF-8、US-ASCII、ISO-8859-1、Windows-1252、UTF-16LE／BE、UTF-32LE／BE、GB18030、GBK、Big5、Shift_JIS、EUC-JP 和 ISO-2022-JP。GB18030 为 WHATWG 定义的带网页兼容差异的 2022 映射，不提供年份别名。GBK 解码兼容四字节 GB18030，编码限 GBK；Big5 可解码为一对标量；Shift_JIS、EUC-KR 包含标准所选的厂商扩展；EUC-JP 解码支持 JIS X 0212，编码不输出该集合。CP1258 不隐式分解或规范化。严格转换拒绝该标准中的非法输入／不可表示字符，不额外承诺一一映射或旧后端的实现特例。
 

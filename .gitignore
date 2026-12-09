@@ -1,18 +1,14 @@
 /target
 /sysroot/lib
 /sysroot/include
-/sysroot/commands/scoop-example
-/sysroot/commands/scoop-example.exe
+/sysroot/libraries/base/
+/sysroot/libraries/ui/
 /tooling/scoop-example/target
 /tooling/scoop-ios/target
-/sysroot/commands/scoop-ios
 /tooling/scoop-hmos/target
-/sysroot/commands/scoop-hmos
 /tooling/scoop-bundle/target
 /tooling/scoop-bundle/examples/*/target
 /tooling/scoop-bundle/examples/*/Cone.lock
-/sysroot/commands/scoop-bundle
-/sysroot/commands/scoop-bundle.exe
 /sysroot/vendor/llvm-project/*/*.src/
 /sysroot/vendor/llvm-project/*/*.src.tar.xz
 /tmp
@@ -24,3 +20,6 @@ __pycache__/
 /docs/**/validation/*
 !/docs/**/validation/*.md
 !/docs/**/validation/.gitignore
+# Generated commands can remain here after updating a development checkout.
+/sysroot/commands/scoop-*
+/sysroot/libexec/scoop/commands/

@@ -17,11 +17,15 @@ use crate::{
     cache::{PackageCache, atomic_write},
 };
 
-mod archive;
+pub const FORMAT: u32 = 2;
+
+pub(crate) mod archive;
 mod fetch;
 mod http;
 mod index;
 mod manifest;
+mod native;
+pub(crate) use native::fetch_native;
 
 pub(crate) use fetch::cached;
 pub use fetch::{CachedPackage, fetch, fetch_locked};
@@ -66,7 +70,42 @@ pub struct RegistryVersion {
     pub dependencies: Vec<RegistryDependency>,
     pub archive: String,
     pub sha256: String,
+    #[serde(
+        default,
+        rename = "supported-targets",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub supported_targets: Option<Vec<String>>,
+    #[serde(
+        default,
+        rename = "native-archives",
+        skip_serializing_if = "std::collections::BTreeMap::is_empty"
+    )]
+    pub native_archives: std::collections::BTreeMap<String, RegistryArchive>,
     pub yanked: bool,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RegistryArchive {
+    pub archive: String,
+    pub sha256: String,
+}
+
+pub(crate) fn validate_archive(
+    registry: &RegistryUrl,
+    archive: &str,
+    digest: &str,
+) -> Result<(), String> {
+    archive_url(registry, archive).map_err(|error| error.message)?;
+    if digest.len() != 64
+        || !digest
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    {
+        return Err("registry archive requires a lowercase SHA-256".into());
+    }
+    Ok(())
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]

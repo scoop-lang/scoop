@@ -10,15 +10,15 @@
 | `LayoutStore.finish` 的保留列表 | 每帧从 8 逐次翻倍到 512，120 帧共 840 次扩容，复制 60,480 个旧引用 | 用已有的 `results.size` 作为上界。本次每帧预留 482 槽，扩容和旧引用复制均降到 0。包含初始数组的分配从 998,400 B 降至 465,600 B |
 | 输入命中路由的祖先列表 | 13,440 次扩容，容量 8、16、32 各占 5,040、5,040、3,360 次，共 2.15 MB | 深度取决于实际输入层级与当前边界。表中的 32 是这个 Gallery 页面观察到的值，库沿用动态容量 |
 
-场景命令是值类型枚举。只要触发默认的首次扩容，一个一项列表就为八条命令付费。单独把所有场景命令列表预留到 16，120 帧分配从约 271 MB 升到 351 MB。按用途设置容量的版本降到 234 MB。布局保留列表能从输入直接得到上界，在大量节点同时退出的一帧，该上界可能高于实际保留数。[场景录制](../../sysroot/src/scoop.ui/src/layout/scene.scoop) · [布局保留](../../sysroot/src/scoop.ui/src/layout/result.scoop)
+场景命令是值类型枚举。只要触发默认的首次扩容，一个一项列表就为八条命令付费。单独把所有场景命令列表预留到 16，120 帧分配从约 271 MB 升到 351 MB。按用途设置容量的版本降到 234 MB。布局保留列表能从输入直接得到上界，在大量节点同时退出的一帧，该上界可能高于实际保留数。[场景录制](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/layout/scene.scoop) · [布局保留](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/layout/result.scoop)
 
-在中间版本中，嵌套命令列表已预留 1 槽，顶层仍按默认容量增长。此时 120 帧剩下的 9,000 次命令扩容中，8,880 次发生在 Label 登记语义时，120 次发生在文本框登记语义时，共分配 15.19 MB。保持其他改动相同，仅改变顶层列表，预留 1 槽和 2 槽的两次试跑中位数分别为 180.22 MB 和 184.85 MB。超过初始容量的命令序列仍按元素数翻倍增长。[标签场景](../../sysroot/src/scoop.ui.component/src/label.scoop)
+在中间版本中，嵌套命令列表已预留 1 槽，顶层仍按默认容量增长。此时 120 帧剩下的 9,000 次命令扩容中，8,880 次发生在 Label 登记语义时，120 次发生在文本框登记语义时，共分配 15.19 MB。保持其他改动相同，仅改变顶层列表，预留 1 槽和 2 槽的两次试跑中位数分别为 180.22 MB 和 184.85 MB。超过初始容量的命令序列仍按元素数翻倍增长。[标签场景](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/label.scoop)
 
 汇总固定重绘中所有元素类型的 `ArrayList.grow`，次数从 85,903 降到 37,691，扩容时新建数组的字节数从 85.69 MB 降到 4.94 MB，分别减少 56.12% 和 94.24%。扩容统计只计入新分配的替换数组，表中的命令后备存储也计入了预留的初始数组。
 
 滚动时仍会出现较长的命令序列。基线在 605 帧内为命令列表扩容 237,358 次。最终版在 607 帧内扩容 14 次，其中 7 次从 1 扩到 2，7 次从 2 扩到 4，总共分配 9,072 B。
 
-读取动画或帧时间、使用需要即时执行的场景操作，都会让这次场景失去回放资格。过去仍向列表写命令和复制嵌套快照，最后统一丢弃。现在读取时就标记共享的场景状态，后续只执行实际绘制、输入区域登记与依赖观察。仍可回放的嵌套场景保留独立命令和原来的执行顺序。[依赖读取](../../sysroot/src/scoop.ui/src/layout/dependencies.scoop) · [场景提交](../../sysroot/src/scoop.ui/src/layout/present.scoop)
+读取动画或帧时间、使用需要即时执行的场景操作，都会让这次场景失去回放资格。过去仍向列表写命令和复制嵌套快照，最后统一丢弃。现在读取时就标记共享的场景状态，后续只执行实际绘制、输入区域登记与依赖观察。仍可回放的嵌套场景保留独立命令和原来的执行顺序。[依赖读取](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/layout/dependencies.scoop) · [场景提交](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/layout/present.scoop)
 
 ## 哪些小对象可以消除
 
@@ -32,9 +32,9 @@
 
 焦点列表扩容时仍搬移 14,400 个已有槽。每槽从 8 B 的引用变为 16 B 的记录，相应的复制量从 115,200 B 增到 230,400 B。表中的净分配收益已计入更宽的数组。该段基线采样里，新创建的 `FontRead` 和上一轮已复用的 `ActionSurface` 均为 0 个，字体路径的收益来自省掉遍历游标。
 
-另外两个高频小对象是 `Canvas`（179,400 × 32 B）和 `GraphicsResource`（217,080 × 32 B）。同一画布的别名要看到子画布的借用状态，同一原生资源的别名要看到关闭后清空的指针。按值复制这两个状态会改变行为。`ListIterator` 同样维护可变游标，现有 `iterator()` 还通过接口返回。直接省掉空集合的迭代便能消除对应分配。[焦点记录](../../sysroot/src/scoop.ui/src/focus/scene.scoop) · [帧完成回调](../../sysroot/src/scoop.ui/src/host/root.scoop) · [画布借用](../../sysroot/src/scoop.graphics/src/drawing/canvas.scoop) · [资源关闭](../../sysroot/src/scoop.graphics/src/native/resource.scoop) · [迭代器](../../sysroot/src/scoop.core/src/iteration.scoop)
+另外两个高频小对象是 `Canvas`（179,400 × 32 B）和 `GraphicsResource`（217,080 × 32 B）。同一画布的别名要看到子画布的借用状态，同一原生资源的别名要看到关闭后清空的指针。按值复制这两个状态会改变行为。`ListIterator` 同样维护可变游标，现有 `iterator()` 还通过接口返回。直接省掉空集合的迭代便能消除对应分配。[焦点记录](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/focus/scene.scoop) · [帧完成回调](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/host/root.scoop) · [画布借用](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/src/drawing/canvas.scoop) · [资源关闭](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/src/native/resource.scoop) · [迭代器](../../sysroot/src/scoop.core/src/iteration.scoop)
 
-在最终构建的逐笔采集中，120 帧的托管对象从 3,058,791 个降到 2,757,093 个，总量从 270,722,352 B 降到 180,106,248 B。按单个分配点的字节数排序，剩余前三项为 `StylePainter.paint` 的 8.61 MB、`LongRange.iterator` 的 6.83 MB 和 `FrameContext` 作用域回调的 6.13 MB。[样式绘制](../../sysroot/src/scoop.ui.style/src/painter.scoop) · [整数范围](../../sysroot/src/scoop.core/src/ranges.scoop) · [帧作用域](../../sysroot/src/scoop.surface/src/shared/frame/context.scoop)
+在最终构建的逐笔采集中，120 帧的托管对象从 3,058,791 个降到 2,757,093 个，总量从 270,722,352 B 降到 180,106,248 B。按单个分配点的字节数排序，剩余前三项为 `StylePainter.paint` 的 8.61 MB、`LongRange.iterator` 的 6.83 MB 和 `FrameContext` 作用域回调的 6.13 MB。[样式绘制](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.style/src/painter.scoop) · [整数范围](../../sysroot/src/scoop.core/src/ranges.scoop) · [帧作用域](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/src/shared/frame/context.scoop)
 
 ## 单项对照
 
@@ -67,6 +67,6 @@
 
 固定重绘每次等待 120 帧。悬停和滚动每种各发送 240 次输入，滚轮每 30 次反向，等待动画收束后用实际呈现帧数归一化。工作区旁的 `scoop-work/ui-activation-allocations-20261201/types-study/` 保存逐类型和逐栈明细，`raw/` 保存逐轮进程 CPU、GC、Metal 及无障碍对照。仓库内的工作负载支持用 `--baseline` 对比两份 release Gallery。[复测入口](profile_hover.py)
 
-最终构建的 176 项 `scoop.ui` 测试及场景缓存、控件输入复用、布局保留、字体唤醒四项定向测试全部通过。新增用例在同一个嵌套作用域依次读动画、读帧时间，随后恢复静态，连续四次提交的场景执行计数为 1、2、3、3。此前用顶层默认容量的中间版本还通过了 16 个测试 Cone 的 193 项测试。[场景缓存回归](../../sysroot/src/scoop.ui/tests-cones/scene-cache/tests/session.scoop)
+最终构建的 176 项 `scoop.ui` 测试及场景缓存、控件输入复用、布局保留、字体唤醒四项定向测试全部通过。新增用例在同一个嵌套作用域依次读动画、读帧时间，随后恢复静态，连续四次提交的场景执行计数为 1、2、3、3。此前用顶层默认容量的中间版本还通过了 16 个测试 Cone 的 193 项测试。[场景缓存回归](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/tests-cones/scene-cache/tests/session.scoop)
 
 固定位置的 2240 × 1410 窗口截图与基线逐像素相同。固定重绘和往返滚动均比较了开始和收束时的 AppKit 无障碍树，115 条节点记录和 21 个激活点逐项相同。在另一个向下滚动的位置，73 条节点记录相对顶部发生变化，两个版本在该位置的 115 条记录及 22 个激活点也一致。

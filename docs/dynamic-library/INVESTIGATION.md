@@ -40,7 +40,7 @@ flowchart LR
 | Mach-O image 定位 | 固定使用 `_dyld_get_image_header(0)`，要求 `MH_EXECUTE` | 会读取 host executable，必须改成定位承载 runtime 的模块。见 [image/macho.c](../../runtime/src/platform/image/macho.c) |
 | ELF／PE image 定位 | ELF 按 runtime 函数地址寻找所属 `PT_LOAD`；PE 用 `GetModuleHandleExW(FROM_ADDRESS)` | 已有定位自身模块的结构，需要实际 DSO／DLL 验收。见 [image/elf.c](../../runtime/src/platform/image/elf.c)、[image/pe.c](../../runtime/src/platform/image/pe.c) |
 | 宿主线程浮点状态 | 创建 thread state 时重设浮点环境，detach 没有对应恢复 | 嵌入式边界需要保存、建立和恢复浮点环境。见 [thread.c](../../runtime/src/thread.c)、[AArch64](../../runtime/src/platform/arch/aarch64_float_environment.c)、[x86-64](../../runtime/src/platform/arch/x86_64_float_environment.c) |
-| 主循环接入 | `PlatformEventLoop.attach`、`EventLoopHost`、Darwin `MainDispatchHost` 已存在 | 异步应用可以复用已有宿主接入，不必在编译器内增加调度器。见 [asyncio 规范 §11](../specs/SCOOP-ASYNCIO-SPEC.md)、[MainDispatchHost](../../sysroot/src/scoop.asyncio/platform/darwin/main_dispatch_host.scoop) |
+| 主循环接入 | `PlatformEventLoop.attach`、`EventLoopHost`、Darwin `MainDispatchHost` 已存在 | 异步应用可以复用已有宿主接入，不必在编译器内增加调度器。见 [asyncio 规范 §11](../specs/SCOOP-ASYNCIO-SPEC.md)、[MainDispatchHost](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.asyncio/platform/darwin/main_dispatch_host.scoop) |
 
 当前登记的 target 是 macOS AArch64／x86-64、Linux x86-64 GNU／musl，以及三个 Windows x86-64 环境；事实来源是 [targets.toml](../../compiler/target-data/targets.toml)。移动 target 不在本轮前置条件和验收范围中。
 

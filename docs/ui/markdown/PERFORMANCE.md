@@ -8,7 +8,7 @@
 
 对照完成后，工作分支合入 main 的 `f98e7ac6b`，以 `b78a71556` 更新默认工具链为 `0.0.0-dev.local.20261208063421002370`，重新生成本机 51 个系统库并发布安装文档。本文数值仍来自两侧相同的 `22167b0e` 对照；更新后的消费者与原生功能验证不混入该性能表。
 
-固定语料为 [data 中两份完整规范](../../../sysroot/src/scoop.ui.markdown/tests-cones/editor/data/README.md)，分别 641,186／546,814 字节，连同分隔共 1,188,002 字节。程序默认通过 `includeStr` 嵌入语料，仍单独报告装载与拼接成本，不计入文档交给编辑器之后的首视口；最后一组两侧装载分别约 0.525／0.608ms。混合语料实际大小为 1,049,035／5,243,799／20,971,697 字节，保留完整 UTF-8 与物理行边界。
+固定语料为 [data 中两份完整规范](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.markdown/tests-cones/editor/data/README.md)，分别 641,186／546,814 字节，连同分隔共 1,188,002 字节。程序默认通过 `includeStr` 嵌入语料，仍单独报告装载与拼接成本，不计入文档交给编辑器之后的首视口；最后一组两侧装载分别约 0.525／0.608ms。混合语料实际大小为 1,049,035／5,243,799／20,971,697 字节，保留完整 UTF-8 与物理行边界。
 
 窗口为 1,200 × 800 逻辑单位，16px 正文、1.5 行高、Roboto 与 Noto Sans CJK、默认浅色主题、Markdown／代码高亮和一个后台解析 worker。换宽在 900 与 1,200 间交替。混合语料中的图片与公式使用未配置外部 renderer 时的回退展示；外部工具冷启动不混入文本输入数字，其适配与像素合同有独立原生测试。
 
@@ -71,7 +71,7 @@
 
 ## 复现
 
-构建和打包沿[原生窗口说明](../../../sysroot/src/scoop.ui.markdown/tests-cones/editor/README.md)。从仓库根运行，使用新的空事件目录：
+构建和打包沿[原生窗口说明](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.markdown/tests-cones/editor/README.md)。从仓库根运行，使用新的空事件目录：
 
 ```sh
 mkdir /tmp/scoop-markdown-performance-events

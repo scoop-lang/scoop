@@ -1,5 +1,7 @@
 # Scoop
 
+开发完整编译器和库时，在 Scoop 仓库根运行 `python3 scripts/checkout_libraries.py`，取得该提交指定的基础库和 UI 库。[源码布局与构建入口](scripts/README.md)
+
 Scoop 是一门静态类型、编译到原生代码的编程语言。它以 Kotlin 核心语法为基础，引入真正的值类型，使用单态化泛型和 LLVM 后端，并由 C runtime 提供分代 Immix GC。
 
 项目仍处于未发布阶段，语言、库 API、ABI 和编译产物格式会随实现直接演进。当前进度和待完成能力见[实现路线图](docs/ROADMAP.md)。

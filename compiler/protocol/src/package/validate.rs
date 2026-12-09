@@ -143,6 +143,11 @@ impl ExpandedConeInputV1 {
         absolute(&self.root)?;
         absolute(&self.manifest_path)?;
         absolute(&self.input_root)?;
+        for (name, path) in &self.static_libraries {
+            scoop_identity::CanonicalNativeLibraryName::new(name)
+                .map_err(|error| error.to_string())?;
+            absolute(path)?;
+        }
         if self
             .manifest
             .locators()

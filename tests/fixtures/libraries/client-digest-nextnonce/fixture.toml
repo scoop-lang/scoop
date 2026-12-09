@@ -1,7 +1,7 @@
 schema = 1
 name = "client-digest-nextnonce"
 inputs = ["consumer", "peer.py"]
-support = ["../client-digest/consumer/src/support.scoop", "../client-digest/http1_peer.py", "../client-digest/oracle.py", "../client-trailers/wire.py", "../../../../sysroot/src/scoop.crypto/test-certificates/src/root.scoop"]
+support = ["../client-digest/consumer/src/support.scoop", "../client-digest/http1_peer.py", "../client-digest/oracle.py", "../client-trailers/wire.py", "../../../../sysroot/libraries/base/src/scoop.crypto/test-certificates/src/root.scoop"]
 tools = ["scoop", "scoopc", "python"]
 when = { os = ["darwin", "linux"] }
 tags = ["http", "client", "authentication", "asyncio", "prebuilt", "libraries"]
@@ -15,7 +15,7 @@ files = [
     {copy = {from = "${repo}/tests/fixtures/libraries/client-digest/http1_peer.py", to = "${work}/http1_peer.py"}},
     {copy = {from = "${repo}/tests/fixtures/libraries/client-digest/oracle.py", to = "${work}/oracle.py"}},
     {copy = {from = "${repo}/tests/fixtures/libraries/client-trailers/wire.py", to = "${work}/wire.py"}},
-    {copy = {from = "${repo}/sysroot/src/scoop.crypto/test-certificates/src/root.scoop", to = "${work}/consumer/src/root.scoop"}},
+    {copy = {from = "${repo}/sysroot/libraries/base/src/scoop.crypto/test-certificates/src/root.scoop", to = "${work}/consumer/src/root.scoop"}},
 ]
 
 [[steps]]

@@ -4,7 +4,7 @@
 
 建议保留 `scoop.ui` 的布局、绘制、事件路由和控件。`scoop.platform` 按文件选入移动端可用的系统服务，`scoop.window` 保留窗口和输入模型并实现 UIKit 宿主，`scoop.desktop` 继续作为桌面扩展。先跑通一个 `Label` 和一个能计数的 `Button`，再在同一页加入 `ScrollArea` 和 `Input`。各阶段都能用这个应用验证新增能力。
 
-本期应用交付为现有的 **Scoop UI Gallery**。基础 UI 通过模拟器验收后，将 Gallery 的 65 个组件页和 4 个组合应用接入 iOS，保留现有模型、画面和交互。Gallery 对四套主题和异步任务的额外依赖见[本期 Gallery 交付](#本期-gallery-交付)。[现有示例](../../sysroot/src/scoop.ui.component/examples/shadcn/README.md)
+本期应用交付为现有的 **Scoop UI Gallery**。基础 UI 通过模拟器验收后，将 Gallery 的 65 个组件页和 4 个组合应用接入 iOS，保留现有模型、画面和交互。Gallery 对四套主题和异步任务的额外依赖见[本期 Gallery 交付](#本期-gallery-交付)。[现有示例](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/README.md)
 
 ## 本期实现与验证
 
@@ -17,9 +17,9 @@
 | 布局与主题 | 同一 `UiHost` 从场景挂载根节点，按安全区布局。 | Label、Button、ScrollArea、Input 在 iPhone 横竖屏响应点击、编辑和滚动到末行。按 Home 后保留计数和文本。Gallery 中可依次切换 macOS、Fluent、shadcn、Material 四套样式，以及明暗、RTL 和减少动态。 |
 | 异步与本地集成 | `attachUIKitScene` 在主队列提供结构化作用域。每个场景拥有字体、Gallery 模型和任务。两个目标可在本地分别组装基础库与 GUI 库。 | 模拟器上短定时在原主线程恢复，长任务在关闭时先执行 finally。Gallery 的 Toast 等待后显示完成，Tree 首次加载失败后重试成功，Conversation 实际发出并完成流式回复。普通 Gallery 构建也能消费解包后的本地预编译库。 |
 
-这些运行结果来自模拟器。真机各项单列在文末交付记录。基础验证按[宿主说明](../../tests/ios-native-app/README.md)复现，Gallery 按[示例说明](../../sysroot/src/scoop.ui.component/examples/shadcn/README.md)构建。
+这些运行结果来自模拟器。真机各项单列在文末交付记录。基础验证按[宿主说明](../../tests/ios-native-app/README.md)复现，Gallery 按[示例说明](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/README.md)构建。
 
-调研时的发布清单为两个 iOS 目标各提供 runtime、`scoop.core`、`scoop.std` 和 `scoop.os.ios`。后者已有查询受保护数据状态的 UIKit 调用。按生产依赖展开，`scoop.ui.component` 连自身共涉及 14 个 Cone，其中 `scoop.window`、`scoop.surface`、`scoop.graphics`、`scoop.graphics.text`、`scoop.graphics.svg`、`scoop.icons.lucide`、`scoop.ui`、`scoop.ui.style`、`scoop.ui.component` 共 9 个在调研基线上缺少 iOS 生产源选择。具体主题还要由应用选入，首屏建议为 `scoop.ui.style.shadcn` 增加 iOS 源文件条件。`scoop.desktop`、托盘及其控件扩展都在这条依赖链之外。[发布清单](../../scripts/release.toml) · [控件清单](../../sysroot/src/scoop.ui.component/Cone.toml) · [现有 iOS 宿主验收](../../tests/ios-native-app/README.md)
+调研时的发布清单为两个 iOS 目标各提供 runtime、`scoop.core`、`scoop.std` 和 `scoop.os.ios`。后者已有查询受保护数据状态的 UIKit 调用。按生产依赖展开，`scoop.ui.component` 连自身共涉及 14 个 Cone，其中 `scoop.window`、`scoop.surface`、`scoop.graphics`、`scoop.graphics.text`、`scoop.graphics.svg`、`scoop.icons.lucide`、`scoop.ui`、`scoop.ui.style`、`scoop.ui.component` 共 9 个在调研基线上缺少 iOS 生产源选择。具体主题还要由应用选入，首屏建议为 `scoop.ui.style.shadcn` 增加 iOS 源文件条件。`scoop.desktop`、托盘及其控件扩展都在这条依赖链之外。[发布清单](../../scripts/release.toml) · [控件清单](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/Cone.toml) · [现有 iOS 宿主验收](../../tests/ios-native-app/README.md)
 
 ## 三个库的接口取舍
 
@@ -51,7 +51,7 @@
 | 仅桌面 | `Application.run` 的阻塞入口、`ApplicationProxy.requestExit`、`LastWindowPolicy.Exit`，以及 `desktopCapabilities()`、`systemTaskbarBounds`、`systemMenuBarHeight`、`requestPosition`、`beginMove/beginResize`、窗口层级和最小化/最大化、桌面模态窗口、原生标题栏和桌面菜单栏 | 桌面保留进程退出、全局桌面坐标、窗口管理和系统菜单集成。控件树内的菜单、弹层及编辑命令继续复用。 |
 | 按需 | `ActiveApplication.openFile/saveFile/selectDirectory`、系统跨应用拖放、`requestHapticFeedback` | 如有文件选择需求，接 `UIDocumentPickerViewController`，在接口中明确复制到容器还是在授权期访问外部 URL。场景内拖放已复用现有路由。长按选词所用的触觉请求已接入 UIKit 反馈生成器，实际反馈由设备决定。跨应用拖放可另接系统实现。 |
 
-`Application.run` 启动阻塞循环，`runUiApplication` 在恢复事件中创建桌面窗口。iOS 宿主在 `appInit` 返回后，从场景连接回调把事件投给 `UiHost.onEvent`。两层宿主从该事件取得 `ActiveApplication` 及其 `ApplicationProxy`，此时再用 `UiHost.attach(window, create)` 挂载根节点。输入候选位置、命中测试和 VoiceOver 元素框都取最近一次已接受提交的几何。宿主回调沿用 `foreignCallback` 的函数、上下文和释放约定。[窗口源码](../../sysroot/src/scoop.window/src/) · [UI 宿主](../../sysroot/src/scoop.ui/src/host/host.scoop) · [UIKit 场景生命周期](https://developer.apple.com/documentation/uikit/managing-your-app-s-life-cycle) · [UITextInput](https://developer.apple.com/documentation/uikit/uitextinput) · [键盘布局](https://developer.apple.com/documentation/uikit/uikeyboardlayoutguide) · [UIKit 无障碍容器](https://developer.apple.com/documentation/uikit/uiaccessibilitycontainer)
+`Application.run` 启动阻塞循环，`runUiApplication` 在恢复事件中创建桌面窗口。iOS 宿主在 `appInit` 返回后，从场景连接回调把事件投给 `UiHost.onEvent`。两层宿主从该事件取得 `ActiveApplication` 及其 `ApplicationProxy`，此时再用 `UiHost.attach(window, create)` 挂载根节点。输入候选位置、命中测试和 VoiceOver 元素框都取最近一次已接受提交的几何。宿主回调沿用 `foreignCallback` 的函数、上下文和释放约定。[窗口源码](https://github.com/scoop-lang/scoop-ui/tree/main/src/scoop.window/src) · [UI 宿主](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/host/host.scoop) · [UIKit 场景生命周期](https://developer.apple.com/documentation/uikit/managing-your-app-s-life-cycle) · [UITextInput](https://developer.apple.com/documentation/uikit/uitextinput) · [键盘布局](https://developer.apple.com/documentation/uikit/uikeyboardlayoutguide) · [UIKit 无障碍容器](https://developer.apple.com/documentation/uikit/uiaccessibilitycontainer)
 
 ### `scoop.desktop`
 
@@ -61,14 +61,14 @@
 | 仅桌面 | `DesktopWindow.setIcon/setOverlayIcon/setProgress/setMiniwindowCaption/setThumbnailTooltip`，以及 `DesktopImage`、`DesktopProgress`、`JumpListTask` | 保留桌面窗口、任务栏和缩略图装饰。`scoop.ui.component.desktop` 和托盘扩展继续按桌面目标选入。 |
 | 按需复用 | `NotificationId`、`NotificationContent`、`NotificationAction` 等通知数据类型 | 若移动应用需要本地通知，可复用相同字段和动作标识。移动端授权、投递、撤销与点击回调由 UIKit 宿主接 `UNUserNotificationCenter`。当前 `prepareNotifications` / `DesktopApplication.openNotifications` 的所有者关系保留在桌面。iOS 的数字徽章也应使用系统的数字语义。 |
 
-首版 iOS 依赖图可以完全排除 `scoop.desktop`。仍要处理的是 **`scoop.window` 自己声明的桌面接口**，以及 `surface` 和 `ui` 初始化时对它们的调用。[桌面应用接口](../../sysroot/src/scoop.desktop/src/application.scoop) · [桌面窗口接口](../../sysroot/src/scoop.desktop/src/window.scoop) · [通知接口](../../sysroot/src/scoop.desktop/src/notification/) · [Apple 通知中心](https://developer.apple.com/documentation/usernotifications/unusernotificationcenter)
+首版 iOS 依赖图可以完全排除 `scoop.desktop`。仍要处理的是 **`scoop.window` 自己声明的桌面接口**，以及 `surface` 和 `ui` 初始化时对它们的调用。[桌面应用接口](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.desktop/src/application.scoop) · [桌面窗口接口](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.desktop/src/window.scoop) · [通知接口](https://github.com/scoop-lang/scoop-ui/tree/main/src/scoop.desktop/src/notification) · [Apple 通知中心](https://developer.apple.com/documentation/usernotifications/unusernotificationcenter)
 
 ## 上屏前要改的依赖
 
-1. **按使用方接入桌面装饰和菜单。** 公共 `SurfaceHost.attach` 已可直接接收 UIKit 的场景窗口。桌面在首次调用 `createWindowRegion` 时才查询该窗口的 `frameCapabilities`，首次在绘制中登记的区域也参与本帧提交。UI 层的 `UiMenuBars`、桌面菜单、模态与文件对话框已随桌面源选入。控件的 `platform/desktop/native/` 标题栏和原生菜单也按目标选择，树内菜单与弹层继续共用。[桌面装饰扩展](../../sysroot/src/scoop.surface/src/platform/desktop/window.scoop) · [公共 Surface 验收应用](../../tests/ios-native-app/surface/cone/src/app.scoop) · [UI 根挂载](../../sysroot/src/scoop.ui/src/host/host.scoop) · [控件原生集成](../../sysroot/src/scoop.ui.component/platform/desktop/native/)
+1. **按使用方接入桌面装饰和菜单。** 公共 `SurfaceHost.attach` 已可直接接收 UIKit 的场景窗口。桌面在首次调用 `createWindowRegion` 时才查询该窗口的 `frameCapabilities`，首次在绘制中登记的区域也参与本帧提交。UI 层的 `UiMenuBars`、桌面菜单、模态与文件对话框已随桌面源选入。控件的 `platform/desktop/native/` 标题栏和原生菜单也按目标选择，树内菜单与弹层继续共用。[桌面装饰扩展](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/src/platform/desktop/window.scoop) · [公共 Surface 验收应用](../../tests/ios-native-app/surface/cone/src/app.scoop) · [UI 根挂载](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/host/host.scoop) · [控件原生集成](https://github.com/scoop-lang/scoop-ui/tree/main/src/scoop.ui.component/platform/desktop/native)
 2. **图形按设备和模拟器分别构建。** 为 Skia 配置 `target_os="ios"`、`target_cpu="arm64"`、`ios_min_target="17.0"`，模拟器另设 `ios_use_simulator=true`。当前固定版本的上游 GN 同时加 `-arch arm64` 和 `-arch arm64e`，与桌面 `-mcpu=generic` 组合时，探针在 arm64e 指针认证处编译失败。只选 `arm64` 后通过。分别构建含 Ganesh Metal、SkParagraph、HarfBuzz、CoreText、Apple Unicode 和 SVG 的完整 Skia，以及 `scoop.charset` 所需的 `libscoop_text_backend.a`。阶段 6 在本地沿用现有包结构，将文字后端放入相应目标的基础库包、Skia 放入图形库包。[系统库打包](../../scripts/package_toolchain.py) · [Skia 构建脚本](../../scripts/build_skia.py) · [文字后端脚本](../../scripts/build_text_backends.py) · [固定版本的 Skia 构建规则](https://github.com/google/skia/blob/f326a1e25fc736704063922b9ce76b527b1c5efe/gn/skia/BUILD.gn)
-3. **让 UIKit 视图承载 Metal。** 调研基线的 Darwin 渲染器依赖 `NSView` 和 AppKit。已增加由 `UIView` 持有 `CAMetalLayer` 的实现，沿用 `WindowRenderer.configure/setFrameDemand/acquire` 契约。阶段 2 已将 Ganesh Metal 入口移到两端共用的 `scoop.graphics.native.metal.MetalContext`。它接收设备、队列和纹理，可以由 UIKit 渲染器直接调用。把点尺寸乘显示比例得到像素尺寸，用 `CAMetalDisplayLink` 按帧需求驱动。零尺寸或暂时取不到 drawable 时返回 `FrameAcquisition.Deferred`。只在 `FrameCompletion.submission` 为 `FrameSubmission.Accepted` 时公布几何。场景失活时停止请求新帧，应用进入后台的回调返回前确保已提交的 GPU 命令完成调度，回前台再请求一帧。[现有渲染器](../../sysroot/src/scoop.surface/native/apple/renderer.m) · [提交结果](../../sysroot/src/scoop.surface/src/shared/frame/completion.scoop) · [CAMetalDisplayLink](https://developer.apple.com/documentation/quartzcore/cametaldisplaylink) · [Metal 后台规则](https://developer.apple.com/documentation/metal/preparing-your-metal-app-to-run-in-the-background)
-4. **首屏同时接通基础语义。** `Label`、`Button` 的语义注册会经 `scope.semantics` 创建窗口级 provider。首屏实现名称、按钮角色和激活动作，从第一个演示页即可验证一次辅助操作只触发一次按钮回调。滚动、编辑与辅助偏好在后续阶段扩展。[控件语义注册](../../sysroot/src/scoop.ui.component/src/semantic_platform.scoop) · [UI 语义后端](../../sysroot/src/scoop.ui/src/accessibility/platform.scoop)
+3. **让 UIKit 视图承载 Metal。** 调研基线的 Darwin 渲染器依赖 `NSView` 和 AppKit。已增加由 `UIView` 持有 `CAMetalLayer` 的实现，沿用 `WindowRenderer.configure/setFrameDemand/acquire` 契约。阶段 2 已将 Ganesh Metal 入口移到两端共用的 `scoop.graphics.native.metal.MetalContext`。它接收设备、队列和纹理，可以由 UIKit 渲染器直接调用。把点尺寸乘显示比例得到像素尺寸，用 `CAMetalDisplayLink` 按帧需求驱动。零尺寸或暂时取不到 drawable 时返回 `FrameAcquisition.Deferred`。只在 `FrameCompletion.submission` 为 `FrameSubmission.Accepted` 时公布几何。场景失活时停止请求新帧，应用进入后台的回调返回前确保已提交的 GPU 命令完成调度，回前台再请求一帧。[现有渲染器](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/native/apple/renderer.m) · [提交结果](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/src/shared/frame/completion.scoop) · [CAMetalDisplayLink](https://developer.apple.com/documentation/quartzcore/cametaldisplaylink) · [Metal 后台规则](https://developer.apple.com/documentation/metal/preparing-your-metal-app-to-run-in-the-background)
+4. **首屏同时接通基础语义。** `Label`、`Button` 的语义注册会经 `scope.semantics` 创建窗口级 provider。首屏实现名称、按钮角色和激活动作，从第一个演示页即可验证一次辅助操作只触发一次按钮回调。滚动、编辑与辅助偏好在后续阶段扩展。[控件语义注册](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/src/semantic_platform.scoop) · [UI 语义后端](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui/src/accessibility/platform.scoop)
 
 ## 实施顺序与阶段验收
 
@@ -87,7 +87,7 @@
 
 ## 本期 Gallery 交付
 
-目标为 `scoop.ui.component/examples/shadcn` 下窗口标题为 **Scoop — UI Gallery** 的应用。其 `Demo` 当前有 69 项，包含 Settings、Workspace、Data、Conversation 四个组合应用。iOS 继续使用该目录的 `GalleryModel`、页面分派和示例数据，桌面与移动端能够从同一份目录发现新增页面。[示例清单](../../sysroot/src/scoop.ui.component/examples/shadcn/Cone.toml) · [页面目录](../../sysroot/src/scoop.ui.component/examples/shadcn/src/model.scoop) · [页面分派](../../sysroot/src/scoop.ui.component/examples/shadcn/src/gallery_demo.scoop)
+目标为 `scoop.ui.component/examples/shadcn` 下窗口标题为 **Scoop — UI Gallery** 的应用。其 `Demo` 当前有 69 项，包含 Settings、Workspace、Data、Conversation 四个组合应用。iOS 继续使用该目录的 `GalleryModel`、页面分派和示例数据，桌面与移动端能够从同一份目录发现新增页面。[示例清单](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/Cone.toml) · [页面目录](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/src/model.scoop) · [页面分派](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/src/gallery_demo.scoop)
 
 | 实施顺序 | 改动 | 验收 |
 | --- | --- | --- |
@@ -96,7 +96,7 @@
 | 3 · 接通演示依赖的异步操作 | Gallery 的 Toast、Tree、消息、问卷和 Conversation 调用 `currentApplicationScope().launch`、`currentEventLoop().sleep`，并在离页时取消任务。为 UIKit 主循环接入实际需要的异步唤醒、应用作用域及取消，与桌面复用页面逻辑。 | 打开 Toast 等到延时状态更新，Tree 的首次加载失败后重试成功，Conversation 能流式追加回复。运行中离页再返回，旧任务不会改写新页面。在 Settings 提交一次中文编辑，在 Workspace 修改草稿，在 Data 删除并撤销一行。 |
 | 4 · 交付应用和复现方法 | 在示例 README 记录从本地 sysroot 构建、启动模拟器、开发签名运行和验收结果。 | iPhone、iPad 模拟器完成上述检查后，在真机从同一工程启动 Gallery，验证触摸、中文输入、VoiceOver 和恢复。交付本地应用与工程，iOS target 保持未发布。 |
 
-两端共用 `src` 中的页面和模型。桌面从 `Application.runWithAsyncio` 进入事件循环，iOS 由 `attachUIKitScene` 接入 UIKit 主队列。[桌面启动入口](../../sysroot/src/scoop.ui.component/examples/shadcn/platform/desktop/main.scoop) · [窗口与 asyncio 的绑定](../../sysroot/src/scoop.window.asyncio/src/application.scoop) · [Gallery 导航](../../sysroot/src/scoop.ui.component/examples/shadcn/src/gallery.scoop)
+两端共用 `src` 中的页面和模型。桌面从 `Application.runWithAsyncio` 进入事件循环，iOS 由 `attachUIKitScene` 接入 UIKit 主队列。[桌面启动入口](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/platform/desktop/main.scoop) · [窗口与 asyncio 的绑定](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window.asyncio/src/application.scoop) · [Gallery 导航](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/src/gallery.scoop)
 
 ### 本期交付记录
 
@@ -115,4 +115,4 @@
 
 真机的 XCTest 运行器已安装并启动，但在第一个用例开始前，设备拒绝了与 Xcode 的测试连接（退出码 74）。无线和 USB 均复现。真机验收使用 Device Hub 和手机上的人工操作。完成后已移除临时测试运行器，手机保留 Gallery。
 
-本期交付使用本地开发包，iOS target 未发布。Gallery 当前使用 `scoop ios generate` 生成的共享工程。[Gallery Xcode 工程](../../sysroot/src/scoop.ui.component/examples/shadcn/ios/App.xcodeproj) · [Gallery 场景入口](../../sysroot/src/scoop.ui.component/examples/shadcn/ios/src/app.scoop) · [系统交互测试](../../tests/ios-native-app/interaction/GalleryTests.swift)
+本期交付使用本地开发包，iOS target 未发布。Gallery 当前使用 `scoop ios generate` 生成的共享工程。[Gallery Xcode 工程](https://github.com/scoop-lang/scoop-ui/tree/main/src/scoop.ui.component/examples/shadcn/ios/App.xcodeproj) · [Gallery 场景入口](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.ui.component/examples/shadcn/ios/src/app.scoop) · [系统交互测试](../../tests/ios-native-app/interaction/GalleryTests.swift)
