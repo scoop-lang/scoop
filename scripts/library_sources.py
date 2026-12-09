@@ -7,6 +7,7 @@ SYSROOT = ROOT / "sysroot"
 BASE = SYSROOT / "libraries/base"
 UI = SYSROOT / "libraries/ui"
 LIBRARY_VERSIONS = SYSROOT / "libraries/versions.toml"
+CORE_CONES = ("scoop.core", "scoop.std", "scoop.platform", "scoop.test")
 PLATFORM_HEADERS = (
     "directory_owner.h",
     "file_handles.h",

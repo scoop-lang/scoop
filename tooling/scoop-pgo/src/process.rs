@@ -18,8 +18,8 @@ impl Tools {
     pub fn resolve(cli: &Cli, saved: Option<&SavedBuild>, cwd: &Path) -> Result<Self> {
         let exe = std::env::current_exe()?;
         let install = exe
-            .parent()
-            .and_then(Path::parent)
+            .ancestors()
+            .nth(4)
             .ok_or("cannot locate command installation")?;
         let driver = cli
             .scoop

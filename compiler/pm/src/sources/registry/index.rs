@@ -160,10 +160,10 @@ impl RegistryVersion {
                 ));
             }
             match &dependency.source {
-                RegistrySource::Sysroot if dependency.key.group() != "scoop" => {
+                RegistrySource::Sysroot if !dependency.key.is_system_library() => {
                     return Err(PmError::new(
                         scoop_source::DiagnosticCode::E2011,
-                        "sysroot dependency must use the scoop group",
+                        "sysroot dependency must be one of the four system libraries",
                     ));
                 }
                 RegistrySource::Git {

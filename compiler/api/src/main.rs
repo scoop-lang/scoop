@@ -3,7 +3,7 @@ use scoop_api::ApiError;
 use scoop_api::query::{Catalog, Selection};
 use scoop_source::DiagnosticCode as C;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 #[derive(Clone, Copy, PartialEq, ValueEnum)]
@@ -54,19 +54,17 @@ fn installation_root(args: &Args) -> Result<PathBuf, ApiError> {
     let executable = std::env::current_exe().map_err(|e| ApiError::new(C::E2201, e))?;
     if let Some(commands) = executable
         .parent()
-        .filter(|path| path.file_name().is_some_and(|name| name == "commands"))
+        .filter(|p| p.ends_with("libexec/scoop/commands"))
+        && let Some(root) = commands.ancestors().nth(3)
     {
-        return commands
-            .parent()
-            .map(Path::to_path_buf)
-            .ok_or_else(|| ApiError::new(C::E2302, "cannot locate installation root"));
+        return Ok(root.to_owned());
     }
     std::env::var_os("SCOOP_SYSROOT")
         .map(PathBuf::from)
         .ok_or_else(|| {
             ApiError::new(C::E2302, "cannot locate installed documentation").with_help(
                 C::H2301,
-                "provide --sysroot or --docs, or install scoop-api in <SYSROOT>/commands",
+                "provide --sysroot or --docs, or install scoop-api in <SYSROOT>/libexec/scoop/commands",
             )
         })
 }

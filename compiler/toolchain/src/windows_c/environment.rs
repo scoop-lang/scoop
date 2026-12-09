@@ -71,15 +71,11 @@ impl WindowsCEnvironment {
                 root.join("lib"),
             ]);
             if let Some(llvm) = bundled_llvm {
-                let shared = llvm.with_file_name("mingw").join("include");
-                environment.includes = vec![
-                    root.join("include"),
-                    llvm.join("lib/clang/22/include"),
-                    shared.clone(),
-                ];
+                environment.includes =
+                    vec![llvm.join("lib/clang/22/include"), root.join("include")];
                 let resources = BundledMinGw {
                     resource_dir: root.join("lib/clang/22"),
-                    cxx_includes: vec![root.join("include/c++/v1"), shared.join("c++/v1")],
+                    cxx_includes: vec![root.join("include/c++/v1")],
                 };
                 environment.bundled_mingw = Some(resources);
             }

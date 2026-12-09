@@ -35,7 +35,7 @@ def build(name, target_dir, environment=None):
 
 
 def install(binary, sysroot):
-    commands = sysroot / "commands"
+    commands = sysroot / "libexec/scoop/commands"
     commands.mkdir(parents=True, exist_ok=True)
     shutil.copy2(binary, commands / binary.name)
 
@@ -51,7 +51,7 @@ def main():
     target_dir = args.target_dir or ROOT.parent / "scoop-work" / args.name / "cargo"
     binary = build(args.name, target_dir.resolve())
     install(binary, args.sysroot.resolve())
-    print(f"Installed {args.sysroot.resolve() / 'commands' / binary.name}")
+    print(f"Installed {args.sysroot.resolve() / 'libexec/scoop/commands' / binary.name}")
 
 
 if __name__ == "__main__":

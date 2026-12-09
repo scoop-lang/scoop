@@ -11,21 +11,21 @@ name = "prepare"
 files = [
   {copy = {from = "${fixture}/scoop-script", to = "${work}/shared home/commands/scoop-shared"}},
   {chmod = {path = "${work}/shared home/commands/scoop-shared", mode = "755"}},
-  {mkdir = {path = "${work}/selected root/commands"}},
-  {copy = {from = "${fixture}/scoop-script", to = "${work}/environment/commands/scoop-probe"}},
-  {chmod = {path = "${work}/environment/commands/scoop-probe", mode = "755"}},
-  {copy = {from = "${fixture}/scoop-script", to = "${work}/selected root/commands/scoop-script"}},
-  {chmod = {path = "${work}/selected root/commands/scoop-script", mode = "755"}},
-  {copy = {from = "${fixture}/scoop-script", to = "${work}/selected root/commands/scoop-disabled"}},
-  {chmod = {path = "${work}/selected root/commands/scoop-disabled", mode = "644"}},
+  {mkdir = {path = "${work}/selected root/libexec/scoop/commands"}},
+  {copy = {from = "${fixture}/scoop-script", to = "${work}/environment/libexec/scoop/commands/scoop-probe"}},
+  {chmod = {path = "${work}/environment/libexec/scoop/commands/scoop-probe", mode = "755"}},
+  {copy = {from = "${fixture}/scoop-script", to = "${work}/selected root/libexec/scoop/commands/scoop-script"}},
+  {chmod = {path = "${work}/selected root/libexec/scoop/commands/scoop-script", mode = "755"}},
+  {copy = {from = "${fixture}/scoop-script", to = "${work}/selected root/libexec/scoop/commands/scoop-disabled"}},
+  {chmod = {path = "${work}/selected root/libexec/scoop/commands/scoop-disabled", mode = "644"}},
   {copy = {from = "${scoop}", to = "${work}/installation/bin/scoop"}},
-  {copy = {from = "${fixture}/scoop-script", to = "${work}/installation/commands/scoop-script"}},
-  {chmod = {path = "${work}/installation/commands/scoop-script", mode = "755"}},
+  {copy = {from = "${fixture}/scoop-script", to = "${work}/installation/libexec/scoop/commands/scoop-script"}},
+  {chmod = {path = "${work}/installation/libexec/scoop/commands/scoop-script", mode = "755"}},
 ]
 
 [[steps]]
 name = "compile"
-argv = ["${cc}", {each = "${cc_args}"}, {each = "${cc_link_args}"}, "-Wall", "-Wextra", "-Werror", "${root}", "-o", "${work}/selected root/commands/scoop-probe"]
+argv = ["${cc}", {each = "${cc_args}"}, {each = "${cc_link_args}"}, "-Wall", "-Wextra", "-Werror", "${root}", "-o", "${work}/selected root/libexec/scoop/commands/scoop-probe"]
 exit = 0
 stdout = ""
 stderr = ""
@@ -36,7 +36,7 @@ argv = ["${scoop}", "--enable-gc-stress", "--sysroot", "selected root", "probe",
 env = {SCOOP_SYSROOT = "${work}/environment", CLI_PAYLOAD = "inherited value"}
 stdin = "stdin bytes\n"
 exit = 0
-stdout = "argv0=${work}/selected root/commands/scoop-probe\ncwd=${work}\nenv=inherited value\narg1=2d2d68656c70\narg2=\narg3=74776f20776f726473\narg4=2d2d\narg5=2d2d737973726f6f74\narg6=6368696c642d726f6f74\narg7=2d2d656e61626c652d67632d737472657373\narg8=ff\nstdin bytes\n"
+stdout = "argv0=${work}/selected root/libexec/scoop/commands/scoop-probe\ncwd=${work}\nenv=inherited value\narg1=2d2d68656c70\narg2=\narg3=74776f20776f726473\narg4=2d2d\narg5=2d2d737973726f6f74\narg6=6368696c642d726f6f74\narg7=2d2d656e61626c652d67632d737472657373\narg8=ff\nstdin bytes\n"
 stderr = "command stderr\n"
 
 [[steps]]
@@ -66,7 +66,7 @@ name = "empty_arguments"
 argv = ["${scoop}", "--sysroot", "${work}/selected root", "probe"]
 env = {CLI_PAYLOAD = "no arguments"}
 exit = 0
-stdout = "argv0=${work}/selected root/commands/scoop-probe\ncwd=${work}\nenv=no arguments\n"
+stdout = "argv0=${work}/selected root/libexec/scoop/commands/scoop-probe\ncwd=${work}\nenv=no arguments\n"
 stderr = "command stderr\n"
 
 [[steps]]
@@ -88,14 +88,14 @@ name = "missing"
 argv = ["${scoop}", "--sysroot", "${work}/selected root", "missing"]
 exit = 1
 stdout = ""
-stderr = "error[E2202]: cannot run external command ${work}/selected root/commands/scoop-missing: No such file or directory (os error 2)\n"
+stderr = "error[E2202]: cannot run external command ${work}/selected root/libexec/scoop/commands/scoop-missing: No such file or directory (os error 2)\n"
 
 [[steps]]
 name = "not_executable"
 argv = ["${scoop}", "--sysroot", "${work}/selected root", "disabled"]
 exit = 1
 stdout = ""
-stderr = "error[E2202]: cannot run external command ${work}/selected root/commands/scoop-disabled: Permission denied (os error 13)\n"
+stderr = "error[E2202]: cannot run external command ${work}/selected root/libexec/scoop/commands/scoop-disabled: Permission denied (os error 13)\n"
 
 [[steps]]
 name = "invalid_name"

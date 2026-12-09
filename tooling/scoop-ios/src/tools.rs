@@ -10,8 +10,8 @@ use anyhow::{Context, Result, ensure};
 pub fn root() -> Result<PathBuf> {
     let executable = env::current_exe()?;
     Ok(executable
-        .parent()
-        .and_then(Path::parent)
+        .ancestors()
+        .nth(4)
         .context("cannot locate the scoop-ios installation")?
         .to_owned())
 }

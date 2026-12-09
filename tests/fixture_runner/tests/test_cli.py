@@ -464,6 +464,5 @@ class EnvironmentTests(unittest.TestCase):
                             for include in (
                                 native / "include",
                                 llvm / "lib/clang/22/include",
-                                installed / "libexec/mingw/include",
                             ):
                                 self.assertIn(str(include), common["cc_args"])

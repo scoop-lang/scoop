@@ -4,7 +4,6 @@
 import copy
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -20,12 +19,10 @@ import package_llvm
 import package_native
 import package_windows
 import release_build
-from build_skia import DISTRIBUTION_TARGETS as SKIA_TARGETS
+from build_scoop_example import example_sources, stage_examples
 from build_support import ROOT, build_lock, source_metadata
 from build_tools import extension_name
-from compression_backends import PACKAGES as COMPRESSION_PACKAGES
-from library_sources import BASE, cone_directories
-from prepare_sysroot import cone_plan
+from library_sources import BASE, CORE_CONES, UI, public_headers
 from target_catalog import host_definition, native_target_for_host
 
 TOOLS = (
@@ -63,7 +60,7 @@ def assemble_llvm(root, args, host_system, python):
     return native, version, license_file, search
 
 
-def assemble_bin(root, targets, args, release, orders, python_version, native):
+def assemble_bin(root, targets, args, release, python_version, native):
     """Stage the host command package, installation manifest and shared documents."""
     sysroot = ROOT / "sysroot"
     host_system = host_definition(args.host)["system"]
@@ -72,7 +69,7 @@ def assemble_bin(root, targets, args, release, orders, python_version, native):
     )
     cone_manifests = [
         tomllib.loads((path / "Cone.toml").read_text(encoding="utf-8"))
-        for path in sorted(cone_directories(sysroot).values())
+        for path in (sysroot / "src" / name for name in CORE_CONES)
     ]
     share = root / "share/scoop"
     share.mkdir(parents=True, exist_ok=True)
@@ -99,42 +96,16 @@ def assemble_bin(root, targets, args, release, orders, python_version, native):
         f"lldb = {json.dumps(release['llvm'])}",
         f"debugger_python = {json.dumps(python_version)}",
         'debugger_formatters = "share/scoop/debugger/scoop_lldb.py"',
-        f"openssl = {json.dumps(release['openssl'])}",
-        f"pcre2 = {json.dumps(release['pcre2'])}",
         f"host_libraries = {json.dumps(sorted(path.name for path in native))}",
     ]
     if host_system == "Windows":
         manifest.append(f"llvm_mingw = {json.dumps(release['llvm_mingw'])}")
-    if any(target in SKIA_TARGETS for target in targets):
-        manifest.append(f"skia = {json.dumps(release['skia'])}")
-    manifest += [
-        f"{name} = {json.dumps(release[name])}"
-        for name in ("encoding_standard", "punycode_source", "icu4x", "unicode", "unicode-width")
-    ]
-    manifest += [
-        f"{package['name']} = {json.dumps(release[package['name']])}"
-        for package in COMPRESSION_PACKAGES
-    ]
-    uring = (BASE / "vendor/liburing/2.15/liburing.spec").read_text(encoding="utf-8")
-    uring_version = re.search(r"^Version:\s+(\S+)", uring, re.MULTILINE)[1]
-    manifest += [
-        f"liburing = {json.dumps(uring_version)}",
-        "ryu_revision = "
-        + json.dumps(
-            re.search(
-                r"固定 commit：`([0-9a-f]+)`",
-                (sysroot / "vendor/ryu/README.scoop.md").read_text(encoding="utf-8"),
-            )[1]
-        ),
-    ]
     for target in targets:
         manifest += ["", f"[targets.{target}]"]
         manifest += [
             f"{key} = {json.dumps(value)}" for key, value in release["targets"][target].items()
         ]
-        base_cones, gui_cones = orders[target]["base"], orders[target]["gui"]
-        manifest.append(f"cones = {json.dumps(base_cones)}")
-        manifest.append(f"gui_cones = {json.dumps(gui_cones)}")
+        manifest.append(f"cones = {json.dumps(CORE_CONES)}")
     for cone_manifest in cone_manifests:
         cone = cone_manifest["cone"]
         manifest += [
@@ -143,6 +114,11 @@ def assemble_bin(root, targets, args, release, orders, python_version, native):
             f"coordinate = {json.dumps(':'.join(cone[key] for key in ('group', 'name', 'version')))}",
         ]
     (share / "toolchain.toml").write_text("\n".join(manifest) + "\n", encoding="utf-8")
+    for source, relative in public_headers(ROOT / "runtime", sysroot):
+        destination = share / "include" / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, destination)
+    stage_examples(root)
     package_licenses.collect_bin(root, ROOT, args.host)
 
 
@@ -160,7 +136,7 @@ def llvm_source_work(work, llvm_prefix):
     return work if llvm_prefix is not None else (work / "llvm").resolve().parent
 
 
-def host_inputs(args, work, release, python):
+def host_inputs(args, work, release, python, examples):
     llvm = args.llvm_prefix or work / "llvm/installed"
     debugger = args.debugger_prefix or work / "lldb/installed"
     source_work = llvm_source_work(work, args.llvm_prefix)
@@ -177,14 +153,19 @@ def host_inputs(args, work, release, python):
         ROOT / "tooling/vscode-scoop/debugger",
         ROOT / "tooling/vscode-scoop/package.json",
         ROOT / "scripts/distribution",
+        ROOT / "scripts/build_scoop_example.py",
         ROOT / "scripts/patches",
         ROOT / "scripts/release.toml",
         ROOT / "scripts/windows_debugger_launcher.c",
-        BASE / "vendor/liburing/2.15/liburing.spec",
+        ROOT / "sysroot/share/scoop/examples",
+        *(ROOT / "sysroot" / name for name in examples),
+        *(src for src, _ in public_headers(ROOT / "runtime", ROOT / "sysroot")),
         ROOT / "sysroot/vendor/ryu/README.scoop.md",
         ROOT / "sysroot/vendor/llvm-project" / build_llvm.VERSION / "patches",
-        *(path / "Cone.toml" for path in sorted(cone_directories().values())),
+        *(ROOT / "sysroot/src" / name / "Cone.toml" for name in CORE_CONES),
         *package_licenses.license_files(ROOT),
+        *package_licenses.license_files(BASE),
+        *package_licenses.license_files(UI),
     ]
     for name in (
         "build_host",
@@ -204,9 +185,10 @@ def host_inputs(args, work, release, python):
         "target_catalog",
     ):
         paths.append(ROOT / "scripts" / (name + ".py"))
-    for prefix in (args.mingw_msvcrt, args.mingw_ucrt):
-        if prefix:
-            paths.extend([prefix / "include", prefix / "LICENSE.TXT", prefix / "bin"])
+    if args.mingw_ucrt:
+        paths.extend(
+            args.mingw_ucrt / name for name in ("bin", "include", "x86_64-w64-mingw32/lib")
+        )
     for path in [
         llvm / "bin",
         llvm / "lib",
@@ -301,18 +283,20 @@ def build(args, release):
         if state.is_file():
             previous = json.loads(state.read_text(encoding="utf-8"))
             if previous.get("inputs") == host_inputs(
-                args, work, release, previous.get("python")
+                args, work, release, previous.get("python"), previous.get("examples", ())
             ) and all((work / path).exists() for path in previous["outputs"]):
                 print(f"Reusing host {args.host}", flush=True)
                 return work / "root"
         python = package_debugger.python_paths(args.debugger_python)
         dest = build_locked(copy.copy(args), release, work, python)
+        examples = [path.relative_to(ROOT / "sysroot").as_posix() for path in example_sources()]
         outputs = [str(path.relative_to(work)) for path in dest.rglob("*") if path.is_file()]
         outputs.append("scoop-runtime-builder" + (".exe" if os.name == "nt" else ""))
         release_build.save_inputs(
             state,
             {
-                "inputs": host_inputs(args, work, release, python),
+                "inputs": host_inputs(args, work, release, python, examples),
+                "examples": examples,
                 "outputs": outputs,
                 "python": python,
             },
@@ -323,8 +307,8 @@ def build(args, release):
 def build_locked(args, release, work, python):
     host_system = host_definition(args.host)["system"]
     windows = host_system == "Windows"
-    if windows and (not args.mingw_ucrt or not args.mingw_msvcrt):
-        raise ValueError("the Windows host build requires --mingw-ucrt and --mingw-msvcrt")
+    if windows and not args.mingw_ucrt:
+        raise ValueError("the Windows host build requires --mingw-ucrt")
     scratch = work / "scratch"
     scratch.mkdir(parents=True, exist_ok=True)
     environment = dict(
@@ -487,11 +471,6 @@ def build_locked(args, release, work, python):
             build_external_command.build(name, Path(environment["CARGO_TARGET_DIR"]), command_env)
         )
     targets = host_definition(args.host)["distribution_targets"]
-    orders = {}
-    for target in targets:
-        selection = work / "cones" / target
-        selection.mkdir(parents=True, exist_ok=True)
-        orders[target] = cone_plan(ROOT / "sysroot", selection, target)
     destination = work / "root"
     with release_build.stage_directory(destination) as bin_root:
         stage_binaries(bin_root, binaries, host_system)
@@ -510,17 +489,15 @@ def build_locked(args, release, work, python):
             ignored.extend([name, name + ".exe"])
         shutil.copytree(
             ROOT / "sysroot/commands",
-            bin_root / "commands",
+            bin_root / "libexec/scoop/commands",
             ignore=shutil.ignore_patterns(*ignored),
         )
         for command in commands:
-            dest = bin_root / "commands" / command.name
+            dest = bin_root / "libexec/scoop/commands" / command.name
             shutil.copy2(command, dest)
             debugger_files[command.resolve()] = dest
         if host_system != "Darwin":
             package_llvm.stage_unwind_headers(bin_root, args.llvm_source)
-        if windows:
-            package_windows.stage_shared_headers(bin_root, args)
         if host_system == "Windows":
             native = package_native.windows(
                 bin_root,
@@ -544,7 +521,7 @@ def build_locked(args, release, work, python):
                 search_directories=debugger_search,
             )
         package_licenses.collect_llvm(bin_root, args.llvm_source, args.host, native, python_license)
-        assemble_bin(bin_root, targets, args, release, orders, python_version, native)
+        assemble_bin(bin_root, targets, args, release, python_version, native)
         if windows:
             package_llvm.share_windows_aliases(bin_root, package_debugger.LLVM_TOOLS)
     shutil.copy2(builder, helper)

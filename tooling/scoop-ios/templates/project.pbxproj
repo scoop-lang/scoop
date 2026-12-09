@@ -245,7 +245,7 @@
       );
       runOnlyForDeploymentPostprocessing = 0;
       shellPath = /bin/sh;
-      shellScript = "exec \"$SCOOP_TOOLCHAIN_ROOT/commands/scoop-ios\" xcode-framework \"$SRCROOT\"/'__CONE_MANIFEST__'\n";
+      shellScript = "exec \"$SCOOP_TOOLCHAIN_ROOT/libexec/scoop/commands/scoop-ios\" xcode-framework \"$SRCROOT\"/'__CONE_MANIFEST__'\n";
     };
   };
   rootObject = 200000000000000000000001;

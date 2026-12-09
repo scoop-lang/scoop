@@ -45,6 +45,56 @@ fn contents(archive: &Path) -> BTreeMap<String, Vec<u8>> {
 }
 
 #[test]
+fn publication_defaults_to_the_official_registry_except_for_system_libraries() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(
+        &root.join("Cone.toml"),
+        r#"schema=1
+[cone]
+group="org.example"
+name="draw"
+version="1.0.0"
+kind="library"
+[dependencies]
+"scoop:scoop.std"="0.1.0"
+"scoop:scoop.json"="0.1.0"
+"org.example:codec"="1.0.0"
+"org.example:explicit"={version="1.0.0",registry="https://private.example/"}
+"#,
+    );
+    write(&root.join("src/value.scoop"), "package draw");
+    let output = Command::new(env!("CARGO_BIN_EXE_scoop-pm"))
+        .args(["package", "--offline"])
+        .env("HOME", root)
+        .env("XDG_CONFIG_HOME", root)
+        .env("APPDATA", root)
+        .arg("--package-cache-dir")
+        .arg(root.join("cache"))
+        .current_dir(root)
+        .output()
+        .unwrap();
+    success(output);
+    let files = contents(&root.join("target/package/org.example/draw/1.0.0.tar.zst"));
+    let manifest: toml::Table = std::str::from_utf8(&files["Cone.toml"])
+        .unwrap()
+        .parse()
+        .unwrap();
+    let deps = &manifest["dependencies"];
+    assert!(deps["scoop:scoop.std"].get("registry").is_none());
+    for key in ["scoop:scoop.json", "org.example:codec"] {
+        assert_eq!(
+            deps[key]["registry"].as_str(),
+            Some("https://registry.scoop-lang.org/")
+        );
+    }
+    assert_eq!(
+        deps["org.example:explicit"]["registry"].as_str(),
+        Some("https://private.example/")
+    );
+}
+
+#[test]
 fn package_splits_targets_expands_declarations_and_maps_vendor_inputs() {
     let work = tempfile::tempdir().unwrap();
     let root = work.path();

@@ -144,7 +144,7 @@ impl Catalog<'_> {
                 }
                 SourceRequest::Artifact(lexical(&declaration.base.join(path)))
             }
-            PackageSource::Default if key.group() == "scoop" => SourceRequest::System,
+            PackageSource::Default if key.is_system_library() => SourceRequest::System,
             PackageSource::Default => SourceRequest::Registry(
                 declaration
                     .registry
@@ -156,17 +156,7 @@ impl Catalog<'_> {
                             None
                         }
                     })
-                    .ok_or_else(|| {
-                        PmError::new(
-                            scoop_source::DiagnosticCode::E2116,
-                            format!("no default registry for {key}"),
-                        )
-                        .with_help(
-                            scoop_source::DiagnosticCode::H2103,
-                            "declare registry.default or an explicit registry URL".to_owned(),
-                        )
-                        .at(declaration.origin.clone())
-                    })?,
+                    .unwrap_or_default(),
             ),
         })
     }

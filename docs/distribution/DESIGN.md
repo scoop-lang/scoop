@@ -2,9 +2,9 @@
 
 ## 2026-12 发布组件与标准库迁移
 
-本轮拟把宿主工具、编辑器工具、目标运行环境和独立版本的 Cone 分开交付。应用只依赖四个系统 Cone 时，装好宿主和目标即可离线编译、运行和测试。应用首次使用其他库时，PM 按项目依赖与编译目标从 registry 获取该版本。设计日期为 2026-12-10，以下改动待实施。现行发行使用 schema 2，registry 已实现格式 2。[现行发行索引](MANIFEST.md) · [registry 格式 2](../package-manager/REGISTRY-V1.md) · [50 个 Cone 的迁移清单](REGISTRY-MIGRATION.md)
+本轮把宿主工具、编辑器工具、目标运行环境和独立版本的 Cone 分开交付。应用只依赖四个系统 Cone 时，装好宿主和目标即可离线编译、运行和测试。应用首次使用其他库时，PM 按项目依赖与编译目标从 registry 获取该版本。设计日期为 2026-12-10。本轮构建生成 schema 3，registry 使用格式 2。[现行发行索引](MANIFEST.md) · [registry 格式 2](../package-manager/REGISTRY-V1.md) · [50 个 Cone 的迁移清单](REGISTRY-MIGRATION.md)
 
-源码按以下三个仓库维护。Scoop 的 `sysroot/src/` 保存四个系统 Cone，`sysroot/vendor/` 保存 LLVM、libbacktrace 与 Ryu。基础库仓库包含 30 个 Cone 及其 13 组 vendor，UI 仓库包含 20 个 Cone 及 Skia。Scoop 以[版本清单](../../sysroot/libraries/versions.toml)固定两个库的完整 Git 提交。开发与当前 schema 2 发行通过 `sysroot/libraries/base` 和 `sysroot/libraries/ui` 读取源码，归档安装后的 `src/`、`vendor/` 布局沿用当前合同。registry 首发和安装器切换按后文阶段实施。[构建入口](../../scripts/README.md)
+源码按以下三个仓库维护。Scoop 的 `sysroot/src/` 保存四个系统 Cone，`sysroot/vendor/` 保存 LLVM、libbacktrace 与 Ryu。基础库仓库包含 30 个 Cone 及其 13 组 vendor，UI 仓库包含 20 个 Cone 及 Skia。Scoop 以[版本清单](../../sysroot/libraries/versions.toml)固定两个库的完整 Git 提交。开发及示例模板构建通过 `sysroot/libraries/base` 和 `sysroot/libraries/ui` 读取源码。registry 首发和安装器切换按后文阶段实施。[构建入口](../../scripts/README.md)
 
 ### 发布物和文件归属
 
@@ -12,35 +12,35 @@
 | --- | --- | --- |
 | `toolchain-<host>` | 每个宿主一份。`bin/` 放 `scoop`（Windows 为 `sco.exe`）、`scoopc`、`scoop-link`、`scoop-pm`、`scoop-lsp`、`scoop-cli-generator`、`scoop-codec-generator`。`libexec/` 放随附扩展命令、LLVM、LLDB、DAP、调试用 Python 及运行这些工具所需的动态库。`share/` 放命令资源、调试脚本、示例、公共 C 头和发行说明。随包交付 `VERSION`、许可证及第三方声明。 | 默认安装，按执行工具的 host 选择。宿主可为该发行列出的多个 target 编译。 |
 | `tooling` | 每次发行一份，共享编程 skill 和带语法资源的 VS Code VSIX。VSIX 调用已选 toolchain 的 LSP 和调试器。 | 用 `component add tooling` 显式安装，可单独移除，升级 toolchain 时保留选择。 |
-| `target-<triple>` | 每个 canonical triple 一份，含本目标四种 runtime、其链接必需文件，以及 `scoop.core`、`scoop.test`、`scoop.std`、`scoop.platform` 的预编译库及随库文档。 | 默认装 host 的 `default-target`。交叉编译用 `target add <triple>`，同一 triple 的目标包可由多个 host 共用。 |
+| `target-<triple>` | 每个 canonical triple 一份，含本目标四种 runtime、其链接必需文件、随附 SDK、支持的 profiling 变体，以及 `scoop.core`、`scoop.test`、`scoop.std`、`scoop.platform` 的预编译库及随库文档。 | 默认装 host 的 `default-target`。交叉编译用 `target add <triple>`，同一 triple 的目标包可由多个 host 共用。 |
 | registry Cone | 其余 50 个 Cone 各用自己的 `group:name:version` 发布。一版一份共享源码归档，内含独立 `Cone.toml`、Scoop／C 等源码、头文件、资源及许可。拥有第三方静态库的 Cone 还为每个适用 triple 发布一份包含该目标全部随包 `.a` 的归档。 | PM 为项目选择版本和目标，按操作取得所需归档。纯源码 Cone 和仅使用系统 SDK 的 Cone 只发源码。 |
 
-**宿主资源。** 现有随附命令在 `<sysroot>/commands`。迁移到 `libexec/scoop/commands/`，包括 `scoop-api`、`scoop-bundle`、`scoop-example`、`scoop-hmos`、`scoop-pgo` 及 Darwin 上的 `scoop-ios`。同步修改打包、外部命令查找、子命令独立启动时的安装根定位，以及使用这些路径的测试。查找顺序仍为所选 toolchain 优先，其次为用户命令目录 `$SCOOP_HOME/commands`（默认 `~/.scoop/commands`）。把旧 `sources` 包里的 `share/scoop/examples` 和 `scoop_rt.h`、`scoop_app.h`、`scoop_runtime_metadata_v1.h` 移入宿主包，三个头统一放在 `share/scoop/include/`，native 编译入口使用这个目录。示例作为命令模板交付，示例项目用普通依赖声明取得所需库。[宿主构建](../../scripts/build_host.py) · [现有源码包内容](../../scripts/package_sources.py) · [扩展命令发现](../../compiler/scoop/src/cli/external.rs) · [原生编译入口](../../compiler/toolchain/src/native/prepare.rs)
+**宿主资源。** 随附命令安装在 `libexec/scoop/commands/`，包括 `scoop-api`、`scoop-bundle`、`scoop-example`、`scoop-hmos`、`scoop-pgo` 及 Darwin 上的 `scoop-ios`。同步修改打包、外部命令查找、子命令独立启动时的安装根定位，以及使用这些路径的测试。查找顺序仍为所选 toolchain 优先，其次为用户命令目录 `$SCOOP_HOME/commands`（默认 `~/.scoop/commands`）。把旧 `sources` 包里的 `share/scoop/examples` 和 `scoop_rt.h`、`scoop_app.h`、`scoop_runtime_metadata_v1.h` 移入宿主包，三个头统一放在 `share/scoop/include/`，native 编译入口使用这个目录。示例作为命令模板交付，示例项目用普通依赖声明取得所需库。[宿主构建](../../scripts/build_host.py) · [现有源码包内容](../../scripts/build_host.py) · [扩展命令发现](../../compiler/scoop/src/cli/external.rs) · [原生编译入口](../../compiler/toolchain/src/native/prepare.rs)
 
 **目标内容。** `lib/<triple>/` 顶层的系统库固定为 `scoop.core.slib`、`scoop.test.slib`、`scoop.std.slib`、`scoop.platform.slib`。`runtime/`、`runtime-stress/`、`runtime-startup-stats/`、`runtime-stress-startup-stats/` 各装 `runtime.a`（Windows 为 `runtime.lib`）和 `index.cbor`。目标链接配方要求的 Linux／Windows `libunwind.a`、AArch64 Linux musl 的 compiler-builtins 及许可归 runtime。四个系统 Cone 的 API 站点在生产该 target 时生成，装入现有 `docs/<triple>/`，供 `scoop api` 离线查阅。独立库的 API 从 PM 准备的项目源码生成，LSP 也使用该来源。系统库源码导航可使用与 toolchain revision 匹配的开发源码树。[目标文件选择](../../scripts/package_libraries.py) · [LSP 源码定位](../../compiler/analysis/src/workspace/attached_sources.rs)
 
-**SDK 与 PGO。** 两种 MinGW CRT 和鸿蒙的 `native-<triple>` 仍作为所选目标的 SDK 配套，按索引随 target 安装。两个 MinGW 目标共享的开发头随 Windows 宿主在 `libexec/mingw/include/` 交付一次。Apple SDK、Windows MSVC SDK、Linux sysroot 等遵循各自现有要求。可选 `lib-profiling-<triple>` 仅在本次发行有产物的目标上提供。它交付四库的 Profiling/full、训练映射和 Release/full，四种 profiling runtime 各带目标 compiler-rt `profile.a`。其余 Cone 用解析到的同版本源码参加项目的训练和反馈构建。现有 profiling 配方覆盖 macOS 两个架构、x86_64 Linux GNU／musl 和三个 Windows ABI。[目标目录与 profiling 范围](../../scripts/target_catalog.py) · [PGO 设计](../profiling/DESIGN.md)
+**SDK 与 PGO。** 两种 MinGW CRT 各自的 SDK 资源与鸿蒙 native SDK 直接收入其目标包。每个 MinGW 归档在 `lib/<triple>/toolchain/include/` 交付本 CRT 对应的完整 C 和 libc++ 头。Apple SDK、Windows MSVC SDK、Linux sysroot 等遵循各自现有要求。支持 profiling 的目标包同时交付四库的 Profiling/full、训练映射和 Release/full，四种 profiling runtime 各带目标 compiler-rt `profile.a`。其余 Cone 用解析到的同版本源码参加项目的训练和反馈构建。现有 profiling 配方覆盖 macOS 两个架构、x86_64 Linux GNU／musl 和三个 Windows ABI。[目标目录与 profiling 范围](../../scripts/target_catalog.py) · [PGO 设计](../profiling/DESIGN.md)
 
 ### PM 的来源、求解和链接
 
-1. **裸版本依赖的来源由坐标决定。** 只有 `scoop:scoop.core`、`scoop:scoop.test`、`scoop:scoop.std`、`scoop:scoop.platform` 以裸版本请求时取所选 sysroot 的目标产物。保留隐式 core 的精确边。PM 用已安装的四库版本检查约束，选择与之相容的 registry 版本。其余 `scoop:*` 如 `"scoop:scoop.json" = "0.1.0"`，按项目的 `[registry].default` 解析，缺省使用 `https://registry.scoop-lang.org/`。显式 registry、path、Git 和本地产物遵循各自的来源与现有 core 规则。其他 group 的默认来源按现有规则处理。在残留旧 `.slib` 的安装里也用同一选择。单文件或 artifact-only 链接优先使用显式产物目录，仅四库可从目标 sysroot 自动定位，缺少其他精确输入时给出所需坐标。[PM 的产物查找](../../compiler/pm/src/catalog/artifacts.rs) · [直接链接的产物查找](../../compiler/scoop/src/artifact_link/resolve.rs)
+1. **裸版本依赖的来源由坐标决定。** 只有 `scoop:scoop.core`、`scoop:scoop.test`、`scoop:scoop.std`、`scoop:scoop.platform` 以裸版本请求时取所选 sysroot 的目标产物。保留隐式 core 的精确边。PM 用已安装的四库版本检查约束，选择与之相容的 registry 版本。其余 `scoop:*` 如 `"scoop:scoop.json" = "0.1.0"`，按项目的 `[registry].default` 解析，缺省使用 `https://registry.scoop-lang.org/`。显式 registry、path、Git 和本地产物遵循各自的来源与现有 core 规则。其他 group 的裸版本也遵循 Cone、workspace、用户配置、官方默认值的优先顺序。在残留旧 `.slib` 的安装里也用同一选择。单文件或 artifact-only 链接优先使用显式产物目录，仅四库可从目标 sysroot 自动定位，缺少其他精确输入时给出所需坐标。[PM 的产物查找](../../compiler/pm/src/catalog/artifacts.rs) · [直接链接的产物查找](../../compiler/scoop/src/artifact_link/resolve.rs)
 2. **求解、打包和读索引共用四库判定。** 开发清单展开、发布清单改写、registry 索引导出及校验、lock 有效性检查都采用同一组坐标。发布清单把迁出库的普通和测试依赖展开为带版本要求和确定 registry URL 的依赖，四库保留 sysroot 来源。索引只记录生产依赖，并按这四个坐标校验标为 `sysroot` 的边。官方包发布使用正式 base URL，应用在独立 registry 发布自己的包时，其显式配置优先。[求解时的默认来源](../../compiler/pm/src/catalog/requirements.rs) · [发布清单转换](../../compiler/pm/src/publish/package/manifest.rs) · [索引生成与校验](../../compiler/pm/src/sources/registry/manifest.rs)
 3. **按 root、purpose、canonical triple 求解和锁定。** 迁移清单中的每个正式版本都在 `[cone].supported-targets` 写明完整 triple。候选先检查版本、目标范围和条件依赖，再选兼容版本。无解时指出依赖路径与请求目标。`Cone.lock` 继续使用格式 2，记下精确版本、依赖、registry URL、共享归档及 SHA-256，并且只在该目标有随包文件时记录对应的 `source.native` 与 SHA-256。读取已有格式 2 lock 时，在所选 resolution 内识别迁出的 sysroot 节点。遇到这样的节点，`--locked`／`--frozen` 报该 resolution 过期，普通 `scoop pm resolve` 重算受影响的图，符合要求的其他锁定版本继续复用。多目标各存自己的 resolution。
 4. **按操作取文件。** `pm resolve`、只需语言输入的 `check`／`doc` 取选中的共享源码。`pm fetch --locked --target <triple>`、最终链接与需交付配套文件的 `--emit-slib` 才取该图中尚未缓存的目标归档。不同 target 共用同一版源码，各自缓存自己的 `.a`。`--locked` 允许补取锁定字节，`--offline` 按本地输入工作，`--frozen` 要求有效 lock 和所需本地文件。driver 接受 PM 准备的精确文件绑定，沿依赖图传给链接器。同名库由不同文件提供时报告冲突，已选绑定缺失时报告包、triple 与文件。系统 framework、系统动态库等显式逻辑依赖继续走目标 SDK 或系统搜索路径。[按操作获取与缓存](../package-manager/DESIGN.md#21-按目标求解和获取静态库)
 
 ### 构建、索引和安装器
 
-发行索引拟升级为 **schema 3**。`https://release.scoop-lang.org/` 分发宿主与组件，`https://registry.scoop-lang.org/` 分发 Cone，两个索引分别维护。固定发行清单仍含 `release`、`version`、`revision` 和 `archives.<id>.{path,size,sha256}`。本地产物使用文件名，镜像把 `path` 改写为发布 URL。发布器合并组件片段时检查归档引用是否齐全，目标包及其必要 SDK 就绪后才将该 triple 列入宿主的可安装目标。[现行 schema 2](MANIFEST.md) · [发行索引生成器](../../scripts/package_manifest.py)
+发行索引使用 **schema 3**。`https://release.scoop-lang.org/` 分发宿主与组件，`https://registry.scoop-lang.org/` 分发 Cone，两个索引分别维护。固定发行清单仍含 `release`、`version`、`revision` 和 `archives.<id>.{path,size,sha256}`。本地产物使用文件名，镜像把 `path` 改写为发布 URL。发布器合并组件片段时检查归档引用是否齐全，目标包及其必要 SDK 就绪后才将该 triple 列入宿主的可安装目标。[schema 3 格式](MANIFEST.md) · [发行索引生成器](../../scripts/package_manifest.py)
 
 | schema 3 字段 | 含义 |
 | --- | --- |
 | `hosts.<host>.toolchain`、`default-target`、`targets` | 宿主包 ID、默认 triple、本次该宿主可消费且实际发布的 triples。保留宿主和目标的 SDK／系统要求。 |
 | `tooling` | 全局共享包的 ID，安装选择独立于 target。 |
 | `targets.<triple>.target` | 该 triple 的 runtime 和四库包 ID。iOS 真机、模拟器为两条独立记录，`ios` 组合操作展开成两个 target。 |
-| `targets.<triple>.native`、`profiling` | 有对应产物时填归档 ID。选择 target 自动带入必要 SDK，profiling 由用户单独选择。 |
+| `targets.<triple>.requirements` | 该目标的 OS、CPU、SDK 与 ABI 要求。目标专用 SDK 与可用的 profiling 变体均随 `target` 归档下载。 |
 
 - **发布构建。** 把宿主二进制、扩展、示例与公共头装入 `toolchain`，共享作业单独制作 `tooling`。将四库及其依赖闭包作为目标构建入口，解除 `build_target.py`、`prepare_sysroot.py`、打包文件列表、许可证归集对全量 base／GUI 和第三方配方的依赖。Skia、OpenSSL、压缩库、PCRE2 等改为各 Cone 的发布输入。开发全库测试可显式准备源码 workspace，同一轮发行的 target 作业只生产 runtime 和四库。同步精简宿主 `share/scoop/toolchain.toml` 中按 target 枚举的系统库与上游版本，独立库版本与原生配方由各 Cone 维护。上游 vendor 源码与完整开发 SDK 作为维护构建输入。同步 workflow、manifest 片段合并及归档引用检查。[目标构建](../../scripts/build_target.py) · [sysroot 准备](../../scripts/prepare_sysroot.py) · [组件打包](../../scripts/package_component.py) · [发行工作流](../../.github/workflows/release.yml)
-- **安装器与官网。** `scoop-install` 改写 manifest 解析、默认归档选择、安装状态和组件增删。默认下载 host toolchain、一个 target 及其必要 native SDK。增加／移除 tooling 独立于目标列表，增删 target 只变更其独占文件，升级保留用户选择的 targets、tooling 和 profiling。旧 schema 2 安装升级到新版本时将 base／GUI 选择归并为同一 target，已有 tools 的用户保留 tooling，旧 sources／vendor 选择留在原版本。新版本在自己的目录完成安装后切换活动版本及命令入口。官网索引生成器和 CI 识别新 ID、生产宿主与对象路径。官网 `install.sh`／`install.ps1` 指向支持 schema 3 的安装器并透传组件选项。固定版本清单就绪后再更新 `latest.toml`。[安装器组件模型](https://github.com/scoop-lang/scoop-install/blob/e5d887582c6a27c4a9d6a83d0268dbff4a06620e/src/model.rs) · [官网发布工具](https://github.com/scoop-lang/scoop-lang.org/blob/22b8c603dd15171ed60967fb450ec3cc849694fc/tools/publish_release_index.py)
+- **安装器与官网。** `scoop-install` 改写 manifest 解析、默认归档选择、安装状态和组件增删。默认下载 host toolchain、一个 target 及其必要 native SDK。增加／移除 tooling 独立于目标列表，增删 target 只变更其独占文件，升级保留用户选择的 targets 和 tooling。旧 schema 2 安装升级到新版本时将 base／GUI 选择归并为同一 target，已有 tools 的用户保留 tooling，旧 sources／vendor 选择留在原版本。新版本在自己的目录完成安装后切换活动版本及命令入口。官网索引生成器和 CI 识别新 ID、生产宿主与对象路径。官网 `install.sh`／`install.ps1` 指向支持 schema 3 的安装器并透传组件选项。固定版本清单就绪后再更新 `latest.toml`。[安装器组件模型](https://github.com/scoop-lang/scoop-install/blob/e5d887582c6a27c4a9d6a83d0268dbff4a06620e/src/model.rs) · [官网发布工具](https://github.com/scoop-lang/scoop-lang.org/blob/22b8c603dd15171ed60967fb450ec3cc849694fc/tools/publish_release_index.py)
 - **消费入口。** 随库交付的 API 站点替代安装后的全库源码扫描，`scoop-install docs` 与两个 `post-install` 脚本改为按已装目标发现站点。更新 `scoop api` 对安装根的推断、LSP 对 registry 源码的定位、PGO 对项目依赖的源码发现，以及示例、fixture 与编程材料中关于预装 GUI／安装 sources 的说明。PM 管理 registry 缓存，安装器按发行版本和组件管理文件。构建缺少目标环境时提示 `scoop-install target add <triple>`，安装 target 时只下载发行清单列出的组件。[API 命令](../../compiler/api/src/main.rs) · [PGO 库发现](../../compiler/scoop/src/discovery/profile_libraries.rs) · [安装后脚本](../../scripts/distribution/post-install.sh)
 
 ### 实施顺序与验收
@@ -50,14 +50,14 @@
 | 1 · 固定边界 | 先更新[包规范](../specs/SCOOP-PACKAGE-SPEC.md)、[编译器构建契约](../specs/SCOOP-IMPL-SPEC.md)及发行索引规范。用现有 target 目录展开 12 个 triple、核对 54 个顶层清单 = 4 + 50，逐项检查生产依赖在该目标可用。用真实宿主、四种 runtime 与四库制作最小 target，隔离包缓存，基本应用 `run --offline`、`@Test` 用例 `test --offline` 成功，lock 只出现实际用到的系统坐标。 |
 | 2 · PM 与 registry 先通 | 在候选 registry 对 `scoop.json` 和 `scoop.regex` 分别跑纯源码和带 `.a` 的消费者。裸版本、显式来源、已有 sysroot lock 分别覆盖，检查旧 lock 在 `--locked` 下报过期，重解后来源正确。两个目标冷缓存解析只取一次共享源码，各自 fetch 只取自己的归档。用限制目标的候选版本验证回退或无解，再验证 `fetch --locked` 后断网 `build --frozen`。 |
 | 3 · 按批迁库 | 按清单七批制作正式版本。每批使用前序批次已发布到正式 URL 的依赖打包，本批部署完成后再发布上层。每批逐库核对完整归档、目标绑定、头文件和生产边。每个声明的 triple 以对应 SDK 从共享归档编译并链接真实 consumer，能执行的平台跑行为测试，iOS 真机和模拟器分别记录实际构建、链接和运行覆盖。每批的代表用例、测试辅助包和发布顺序见[逐批验收](REGISTRY-MIGRATION.md#每批验收)。 |
-| 4 · 组件和安装器联调 | 在候选发行源用新的安装器从空目录安装，分别验证宿主命令、扩展／generator、示例、C FFI、调试器和 API 查询。核对实际下载清单，增删 tooling、第二 target 与 profiling 后其余选择仍可用，覆盖旧安装升级、iOS 两目标及 MinGW 两 CRT。支持 PGO 的目标用一个 registry 依赖完成采集与反馈。目标包验收按四库和 runtime 文件清单进行。阶段 3 和 4 可用同一候选版本并行。 |
+| 4 · 组件和安装器联调 | 在候选发行源用新的安装器从空目录安装，分别验证宿主命令、扩展／generator、示例、C FFI、调试器和 API 查询。核对实际下载清单，增删 tooling 和第二 target 后其余选择仍可用，覆盖旧安装升级、iOS 两目标及 MinGW 两 CRT。支持 PGO 的目标用一个 registry 依赖完成采集与反馈。目标包验收按四库和 runtime 文件清单进行。阶段 3 和 4 可用同一候选版本并行。 |
 | 5 · 正式切换 | 各库版本先在 R2 对消费者可见。以新缓存从正式地址解析并抓取代表性的纯源码、TLS／压缩和 GUI 项目，按目标检查 lock、归档请求及最终链接。再将已验收的宿主／tooling／target 归档部署到 release 域名，发布固定版本清单，最后切换 latest。发布失败时继续使用上一固定发行或指针，已发布的库版本按 registry 的撤回／新版本流程处理。 |
 
 已有的 macOS arm64 最小安装实验覆盖了仅用四库的离线运行与测试。12 个 triple 的库迁移、跨目标链接和新安装器均以以上验收为准。本轮 registry 分发源码和随包原生静态库，按 triple 携带预编译 `.slib` 留待后续设计。
 
-## 2026-11 发行组件精简与 Windows 工具资源拆分（已实施）
+## 历史设计：2026-11 发行组件与 Windows 工具资源拆分（schema 2）
 
-以下保留当时的组件决策和验收记录。对应发行索引为 [schema 2](MANIFEST.md)。
+以下保留当时的组件决策和验收记录。当时使用 schema 2，当前索引见[发行清单](MANIFEST.md)。
 
 日期：2026-11-09。
 

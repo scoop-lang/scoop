@@ -63,12 +63,14 @@ fn dependency(
     let mut entry = Table::new();
     let mut version = dep.request.requirement.as_ref().map(ToString::to_string);
     match &dep.request.source {
-        PackageSource::Default if key.group() == "scoop" => {}
+        PackageSource::Default if key.is_system_library() => {}
         PackageSource::Default | PackageSource::Path(_) => {
-            let registry =
-                dep.registry.as_ref().or(default).ok_or_else(|| {
-                    error(format!("publishing {key} requires a default registry"))
-                })?;
+            let registry = dep
+                .registry
+                .as_ref()
+                .or(default)
+                .cloned()
+                .unwrap_or_default();
             entry.insert("registry".into(), Value::from(registry.to_string()));
         }
         PackageSource::Registry(registry) => {

@@ -60,8 +60,6 @@ jobs:
         with:
           ref: ${{ needs.version.outputs.revision }}
           persist-credentials: false
-      - name: Check out library sources
-        run: python3 scripts/checkout_libraries.py
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
@@ -71,27 +69,19 @@ jobs:
         with:
           path: tmp/downloads
           key: release-shared-downloads-${{ hashFiles('scripts/release.toml') }}
-      - name: Package the shared tools and upstream sources once
+      - name: Package the shared programming skill and VSIX
         env:
           VERSION: ${{ needs.version.outputs.version }}
           REVISION: ${{ needs.version.outputs.revision }}
-        run: |
-          python3 scripts/package_toolchain.py --scope shared --version "$VERSION" --revision "$REVISION" --download-dir tmp/downloads
-          cd "tmp/dist/scoop-$VERSION"
-          mkdir -p ../../release-defaults ../../release-vendor
-          while IFS= read -r file; do
-            case "$file" in *-vendor-*.tar.xz) mv "$file" ../../release-vendor/ ;; *) mv "$file" ../../release-defaults/ ;; esac
-          done < packages-shared.list
+        run: python3 scripts/package_toolchain.py --scope shared --version "$VERSION" --revision "$REVISION"
       - uses: actions/upload-artifact@v7
         with:
-          name: scoop-release-defaults
-          path: tmp/release-defaults/*
+          name: scoop-release-tooling
+          path: |
+            tmp/dist/scoop-*/scoop-*-tooling.tar.xz
+            tmp/dist/scoop-*/manifest-tooling.toml
           compression-level: 0
-      - uses: actions/upload-artifact@v7
-        with:
-          name: scoop-release-vendor
-          path: tmp/release-vendor/*
-          compression-level: 0
+          if-no-files-found: error
 
   package:
     needs: version
@@ -101,16 +91,12 @@ jobs:
         include:
           - runner: xcode-27
             host: aarch64-apple-darwin
-            rust-targets: aarch64-apple-darwin,x86_64-apple-darwin,aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-unknown-linux-ohos
           - runner: windows-2025
             host: x86_64-pc-windows-gnullvm
-            rust-targets: x86_64-pc-windows-msvc,x86_64-pc-windows-gnu,x86_64-pc-windows-gnullvm
           - runner: ubuntu-26.04
             host: x86_64-unknown-linux-gnu
-            rust-targets: x86_64-unknown-linux-gnu,x86_64-unknown-linux-musl
           - runner: ubuntu-26.04-arm
             host: aarch64-unknown-linux-gnu
-            rust-targets: aarch64-unknown-linux-gnu,aarch64-unknown-linux-musl
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 360
     env:
@@ -135,21 +121,20 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: stable
-          targets: ${{ matrix.rust-targets }}
+          targets: ${{ matrix.host }}
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: . -> tmp/package/host/${{ matrix.host }}/cargo
       - name: Install macOS build dependencies
         if: runner.os == 'macOS'
-        run: brew install cmake ninja swig pkg-config gn
+        run: brew install cmake ninja swig pkg-config
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential clang cmake ninja-build swig pkg-config \
             libedit-dev libffi-dev liblzma-dev libncurses-dev libxml2-dev libzstd-dev zlib1g-dev \
-            musl-tools linux-libc-dev patchelf perl xz-utils generate-ninja \
-            libgtk-4-dev libadwaita-1-dev libdbusmenu-glib-dev libfontconfig-dev libfreetype-dev libegl-dev libgles-dev
+            musl-tools linux-libc-dev patchelf xz-utils
       - name: Select the Windows SDK and MSVC tools
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
@@ -159,22 +144,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          choco install nasm swig strawberryperl --yes --no-progress
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          "$env:ProgramFiles\NASM" >> $env:GITHUB_PATH
-          $gn = Join-Path $env:RUNNER_TEMP 'gn'
-          $url = 'https://chrome-infra-packages.appspot.com/dl/gn/gn/windows-amd64/+/git_revision:ed7fee04cb30b96ed40ef188acfad5417349e399'
-          curl.exe -fL --retry 3 $url -o "$gn.zip"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Expand-Archive -LiteralPath "$gn.zip" -DestinationPath $gn
-          $gn >> $env:GITHUB_PATH
-      - name: Prepare MSYS Perl and Make for MinGW OpenSSL
-        if: runner.os == 'Windows'
-        id: msys2
-        uses: msys2/setup-msys2@v2
-        with:
-          msystem: MSYS
-          install: make perl
+          choco install swig --yes --no-progress
       - name: Reuse upstream downloads
         uses: actions/cache@v6
         with:
@@ -198,7 +168,6 @@ jobs:
           ruff check scripts
       - name: Build the host tools and their production targets
         env:
-          MSYS2_ROOT: ${{ steps.msys2.outputs.msys2-location }}
           SCOOP_HMOS_NATIVE_SDK: ${{ vars.SCOOP_HMOS_NATIVE_SDK }}
         run: |
           python - <<'PY'
@@ -246,12 +215,6 @@ jobs:
               for crt in ('msvcrt', 'ucrt'):
                   prefix = Path('tmp/llvm-mingw', f'llvm-mingw-{release["llvm_mingw"]}-{crt}-x86_64').resolve()
                   arguments += ['--mingw-' + crt, str(prefix)]
-              msys = Path(os.environ['MSYS2_ROOT']) / 'usr/bin'
-              arguments += [
-                  '--windows-perl', 'C:/Strawberry/perl/bin/perl.exe',
-                  '--msys-perl', str(msys / 'perl.exe'), '--msys-make', str(msys / 'make.exe'),
-                  '--msys-shell', str(msys / 'sh.exe'),
-              ]
           subprocess.run(arguments, check=True)
           PY
       - name: Select the archives and fragments from this build
@@ -297,8 +260,6 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
-      - name: Check out library sources
-        run: python scripts/checkout_libraries.py
       - uses: ilammy/msvc-dev-cmd@v1
         if: runner.os == 'Windows'
         with:
@@ -308,7 +269,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y musl
       - uses: actions/download-artifact@v8
         with:
-          name: scoop-release-defaults
+          name: scoop-release-tooling
           path: packages
       - uses: actions/download-artifact@v8
         with:

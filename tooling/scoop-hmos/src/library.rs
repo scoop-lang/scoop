@@ -55,7 +55,12 @@ impl Library {
                 .unwrap_or(&scoop)
                 .to_owned()
         });
-        let header = sysroot.join("include/scoop_app.h");
+        let header = sysroot.join("share/scoop/include/scoop_app.h");
+        let header = if header.is_file() {
+            header
+        } else {
+            sysroot.join("include/scoop_app.h")
+        };
         let bytes = fs::read(&header)
             .with_context(|| format!("read public native-app header {}", header.display()))?;
         tools::write_file(&self.module_dir.join(".scoop/include/scoop_app.h"), &bytes)?;

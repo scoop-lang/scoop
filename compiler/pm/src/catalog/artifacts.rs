@@ -184,7 +184,7 @@ impl Catalog<'_> {
                 None => result.push(candidate),
             }
         }
-        if result.is_empty() && requirement.key.group() == "scoop" {
+        if result.is_empty() && requirement.key.is_system_library() {
             let library_root = self.options.system_library_root.clone().unwrap_or_else(|| {
                 scoop_toolchain::target_library_root(
                     &self.options.sysroot,
@@ -206,7 +206,7 @@ impl Catalog<'_> {
                 return Err(PmError::new(
                     scoop_source::DiagnosticCode::E2101,
                     format!(
-                        "profiling system library {} is missing at {}; install lib-profiling-{target} with `scoop-install component add profiling --target {target}`",
+                        "profiling system library {} is missing at {}; install the complete target package with `scoop-install target add {target}`",
                         requirement.key,
                         path.display()
                     ),

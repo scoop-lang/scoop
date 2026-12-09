@@ -162,7 +162,7 @@ impl fmt::Display for DependencyLocatorError {
                 }) {
                     write!(
                         formatter,
-                        "; install lib-profiling-{target} with `scoop-install component add profiling --target {target}`"
+                        "; install the complete target package with `scoop-install target add {target}`"
                     )?;
                 }
                 Ok(())

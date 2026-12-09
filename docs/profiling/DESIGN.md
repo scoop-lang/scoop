@@ -350,8 +350,8 @@ profiling 可以链接用户显式选择的无插桩第三方预编译库，报�
 ### 9.2 日常入口
 
 ```sh
-# 首次使用时单独安装当前 target 的组件；使用提供该组件的发行版本。
-scoop-install component add profiling --target aarch64-apple-darwin
+# 安装提供 profiling 的目标包，已安装的目标可直接开始训练。
+scoop-install target add aarch64-apple-darwin
 
 # 构建并运行第一份训练输入。
 scoop pgo instrument . -- data/train-small.json
@@ -462,19 +462,11 @@ instrument 使用组件中的 Profiling/full 系统库，optimize 自动切换�
 
 ## 10. 构建、缓存与工具链配套
 
-### 10.1 可单独安装的 profiling 系统库组件
+### 10.1 随目标包发布的 profiling 系统库
 
-沿用[发行组件设计](../distribution/DESIGN.md)和[发行索引](../distribution/MANIFEST.md)，增加每 target 一份的可选组件：
+支持 profiling 的目标将训练库、反馈库与普通库放在同一个 `target-<triple>` 归档。安装或移除目标时一起处理这些文件。组件索引见[发行清单](../distribution/MANIFEST.md)。
 
-```text
-component: lib-profiling-<target>
-archive:   scoop-<version>-lib-profiling-<target>.tar.xz
-installer: scoop-install component add profiling --target <target>
-```
-
-组件不进入普通默认安装，可在同一版本安装后追加下载、列出和移除；首次安装也可显式选中。归档顶层仍是安装根内容，与普通 base/gui/native 组件并存。同一个组件内提供训练和反馈所需的配套库，避免让用户再选择另一个用于关闭探针的组件。
-
-| 组件内容 | 构建设置 | 用途 |
+| 目标包内容 | 构建设置 | 用途 |
 | --- | --- | --- |
 | 训练系统 `.slib` | Profiling/Generate、export-ir=full、line-tables | 全部系统 Scoop 正文具备实际采集能力，保留完整模板 |
 | 配套无插桩系统 `.slib` | Release/Off、export-ir=full | 反馈编译有同样的模板范围，最终机器码无探针；不冒称已应用用户 PGO 数据 |
@@ -483,7 +475,7 @@ installer: scoop-install component add profiling --target <target>
 
 两组 `.slib` 从同一 release、同一目标的相同系统库源码生成，**全部使用 `export-ir=full`**。配套 Release/full 库是本设计建议的必要搭配：普通系统库仍可采用 default，单靠它不能保证保留训练时已有的全部跨 Cone 候选；直接重用训练库又会把探针带进最终程序。
 
-该 target 发行的系统 Cone 全部纳入，两组集合一致，包括该 target 提供的 GUI Cone。只增加这一个可选库组件；既有 base/gui/native 的第三方 native 链接资源继续复用，不重复打包 Skia、OpenSSL、SDK 等。安装 profiling 需要同 target 的 base 和原有必要 native 组件；使用 GUI 库时仍按正常要求安装 gui 组件，不因只安装 profiling 就自动下载 GUI native 资源。
+两套系统库都包含 scoop.core、scoop.std、scoop.platform 和 scoop.test。应用的其他依赖仍按 Cone 声明及当前目标解析。
 
 拟定安装布局：
 
@@ -508,13 +500,11 @@ installer: scoop-install component add profiling --target <target>
 | profiling | `lib/<target>/profiling/instrumented/` | 组件中的 profiling runtime，链接目标 profile 库 |
 | release + profile-use | `lib/<target>/profiling/release/` | 原有无插桩 runtime，不链接 profile 库 |
 
-安装 profiling 不改变普通 debug/release 的默认选择。不能把上述目录都作为无序搜索路径后任取同身份 `.slib`，也不能在一个系统依赖闭包内静默混用训练库与普通库。显式第三方依赖仍采用用户选择；维护生产所需的源码/依赖/runtime 输入继续走既有低层路径，不以“组件已经安装”限制组件自身的构建。
+普通 debug/release 使用目标根目录的四库。不能把上述目录都作为无序搜索路径后任取同身份 `.slib`，也不能在一个系统依赖闭包内静默混用训练库与普通库。显式第三方依赖仍采用用户选择；维护生产所需的源码/依赖/runtime 输入继续走既有低层路径，不以“组件已经安装”限制组件自身的构建。
 
 系统库的 Cone 坐标和版本保持相同，变化的是本次绑定到的本地预编译路径。scoop 将已选系统库根传入现有 PM/依赖准备接口，PM 不读取运行计数或决定优化；profile 不成为新的 ConeIdentity 或 lock 中的 package 版本。
 
-发行 manifest 的 `targets.<target>` 新增 `profiling = "lib-profiling-<target>"` 引用，对应归档仍使用已有 path/size/SHA-256 字段和首次下载检查。不存在该引用表示该 release/target 尚未提供组件；存在但本机未安装时，profiling/PGO 命令提示安装。日常构建使用已解析的本地路径，不读取发行归档作验证。
-
-Scoop 维护脚本负责预编译两组库、组装 runtime/映射及发布组件。独立 `scoop-install` 仓库同步组件选择、追加安装、移除、升级保留选择与 target 移除行为；官网/bootstrap 转交组件选择。安装过程只取得预编译资源，不要求 Cargo/CMake 或现场编译系统库。移除组件只移除其专用目录，普通库、源码和其他组件保持可用。
+发行清单的 `targets.<triple>.target` 指向包含该目标全部可用变体的归档。维护脚本预编译两套库、runtime 和映射。安装器随目标解包，升级时保留已选目标。日常构建按所选模式使用本地资源。
 
 ### 10.2 编译配置与缓存
 

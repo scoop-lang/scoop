@@ -24,8 +24,6 @@ def default_toolchain(install_dir):
 
 
 def install_package(installer, install_dir, args, manifest):
-    with manifest.open("rb") as source:
-        release = tomllib.load(source)
     command = [installer, "--home", install_dir, "--host", args.host]
     package = [args.version, "--manifest", manifest]
     install = [*command, "toolchain", "install", *package]
@@ -33,9 +31,6 @@ def install_package(installer, install_dir, args, manifest):
 
     current = default_toolchain(install_dir)
     if current is None:
-        target = release["hosts"][args.host]["default-target"]
-        if "gui" in release["targets"][target]:
-            install += ["--component", "gui"]
         return subprocess.run([*install, *docs_options]).returncode
 
     return subprocess.run([*command, "update", *package, *docs_options]).returncode
@@ -79,12 +74,6 @@ def local_dependencies(args):
         lldb = prepared / "lldb/installed"
         if args.debugger_prefix is None and (lldb / "bin" / ("lldb" + suffix)).is_file():
             args.debugger_prefix = lldb
-    if args.gn == "gn":
-        for folder in ("tools", "gn"):
-            gn = dependencies / folder / ("gn" + suffix)
-            if gn.is_file():
-                args.gn = str(gn)
-                break
 
 
 def main(argv=None):

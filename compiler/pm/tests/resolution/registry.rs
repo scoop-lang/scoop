@@ -50,16 +50,70 @@ fn single_file(path: &str, bytes: &[u8]) -> Vec<u8> {
 }
 
 pub(super) fn index(server: &Server, name: &str, versions: Vec<RegistryVersion>) {
+    index_group(server, "org.example", name, versions);
+}
+
+fn index_group(server: &Server, group: &str, name: &str, versions: Vec<RegistryVersion>) {
     server.set("/config.json", br#"{"format":2}"#.to_vec());
     server.set(
-        &format!("/packages/org.example/{name}.json"),
+        &format!("/packages/{group}/{name}.json"),
         serde_json::to_vec(&RegistryIndex {
             format: 2,
-            group: "org.example".into(),
+            group: group.into(),
             name: name.into(),
             versions,
         })
         .unwrap(),
+    );
+}
+
+#[test]
+fn migrated_scoop_library_resolves_from_registry_with_a_legacy_sysroot_lock() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    core(root);
+    let registry = Server::new();
+    let source =
+        "schema=1\n[cone]\ngroup='scoop'\nname='scoop.json'\nversion='0.1.0'\nkind='library'\n";
+    index_group(
+        &registry,
+        "scoop",
+        "scoop.json",
+        vec![publish_text(&registry, source)],
+    );
+    app(
+        root,
+        "app",
+        &format!(
+            "'scoop:scoop.json'='0.1.0'\n[registry]\ndefault='{}'",
+            registry.url
+        ),
+    );
+    let input = root.join("app");
+    success(pm(root, &input, &["resolve"]));
+    let mut old = lock(&input);
+    let node = old.resolutions[0]
+        .nodes
+        .iter_mut()
+        .find(|node| node.coordinate.name() == "scoop.json")
+        .unwrap();
+    node.source = scoop_pm::lockfile::LockedSource::Sysroot {
+        name: "scoop.json".into(),
+    };
+    write(&input.join("Cone.lock"), &toml::to_string(&old).unwrap());
+    failure(
+        pm(root, &input, &["resolve", "--locked"]),
+        "no longer supplied by the target sysroot",
+    );
+    success(pm(root, &input, &["resolve"]));
+    let current = lock(&input);
+    let node = current.resolutions[0]
+        .nodes
+        .iter()
+        .find(|node| node.coordinate.name() == "scoop.json")
+        .unwrap();
+    assert!(
+        matches!(&node.source, scoop_pm::lockfile::LockedSource::Registry { registry: url, .. } if url.as_str() == registry.url)
     );
 }
 

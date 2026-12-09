@@ -206,7 +206,7 @@ def windows(bin_root, llvm_root, binaries, llvm_bin, additional=None, *, search_
     readobj = llvm_bin / "llvm-readobj.exe"
     queue = [(path.resolve(), bin_root / "bin") for path in binaries]
     queue += [(source, destination.parent) for source, destination in (additional or {}).items()]
-    for directory in (bin_root / "commands", llvm_root / "libexec/llvm/bin"):
+    for directory in (bin_root / "libexec/scoop/commands", llvm_root / "libexec/llvm/bin"):
         queue += [(path, path.parent) for path in directory.rglob("*.exe")]
     search = [Path(path) for path in os.get_exec_path() if path]
     search = list(

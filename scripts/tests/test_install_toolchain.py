@@ -20,7 +20,6 @@ class LocalDependenciesTests(unittest.TestCase):
         self.dependencies = work / "scoop-dep"
         self.prepared = self.dependencies / "build/package-aarch64-apple-darwin"
         self.prepared.mkdir(parents=True)
-        self.gn = self.dependencies / "gn" / ("gn.exe" if os.name == "nt" else "gn")
         self.enterContext(patch.object(install_toolchain, "ROOT", work / "scoop"))
         self.host = self.enterContext(
             patch.object(
@@ -57,31 +56,6 @@ class LocalDependenciesTests(unittest.TestCase):
                 install_toolchain.local_dependencies(self.arguments())
 
                 self.assertEqual(os.environ.copy(), before)
-
-    def test_uses_existing_local_gn(self):
-        self.gn.parent.mkdir()
-        self.gn.touch()
-        args = self.arguments()
-
-        install_toolchain.local_dependencies(args)
-
-        self.assertEqual(args.gn, str(self.gn))
-
-    def test_keeps_path_lookup_when_local_gn_is_absent(self):
-        args = self.arguments()
-
-        install_toolchain.local_dependencies(args)
-
-        self.assertEqual(args.gn, "gn")
-
-    def test_preserves_explicit_gn(self):
-        self.gn.parent.mkdir()
-        self.gn.touch()
-        args = self.arguments("--gn", "custom-gn")
-
-        install_toolchain.local_dependencies(args)
-
-        self.assertEqual(args.gn, "custom-gn")
 
     def test_missing_resources_use_normal_package_preparation(self):
         args = self.arguments()
@@ -145,17 +119,6 @@ class LocalDependenciesTests(unittest.TestCase):
         install_toolchain.local_dependencies(args)
         self.assertEqual(args.llvm_prefix, explicit)
 
-    def test_reuses_gn_before_the_first_build(self):
-        self.gn.parent.mkdir()
-        self.gn.touch()
-        args = self.arguments("--work-dir", str(self.dependencies / "first-build"))
-
-        install_toolchain.local_dependencies(args)
-
-        self.assertEqual(args.gn, str(self.gn))
-        self.assertIsNone(args.llvm_prefix)
-        self.assertIsNone(args.debugger_prefix)
-
 
 class InstallToolchainTests(unittest.TestCase):
     def setUp(self):
@@ -169,7 +132,7 @@ class InstallToolchainTests(unittest.TestCase):
         self.installer.chmod(0o755)
         self.manifest = work / "dist" / "manifest.toml"
         self.host = "aarch64-apple-darwin"
-        self.targets = {self.host: {"gui": f"lib-gui-{self.host}"}}
+        self.targets = {self.host: {"target": f"target-{self.host}"}}
         self.enterContext(patch.object(Path, "home", return_value=self.home))
         self.enterContext(patch.object(install_toolchain, "local_dependencies"))
         self.enterContext(
@@ -207,7 +170,7 @@ class InstallToolchainTests(unittest.TestCase):
     def test_updates_existing_default_in_default_directory(self):
         (self.default_dir / "settings.toml").write_text('default = "old"\n', encoding="utf-8")
         target = "x86_64-apple-darwin"
-        self.targets[target] = {"gui": f"lib-gui-{target}"}
+        self.targets[target] = {"target": f"target-{target}"}
         self.query.side_effect = [
             target + " (installed)\n",
             "vendor-base --target aarch64-apple-ios (installed)\n",
@@ -236,15 +199,12 @@ class InstallToolchainTests(unittest.TestCase):
                 args.version,
                 "--manifest",
                 self.manifest,
-                "--component",
-                "gui",
                 "--skip-docs",
                 home=custom_dir,
             )
         )
 
-    def test_omits_gui_when_the_default_target_has_no_gui_package(self):
-        self.targets[self.host] = {}
+    def test_installs_the_default_target(self):
 
         self.assertEqual(install_toolchain.main([]), 0)
 

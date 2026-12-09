@@ -9,9 +9,7 @@ import build_host
 import build_target
 import build_tools
 import package_component
-import package_llvm
 import package_manifest
-import package_sources
 import package_windows
 import release_build
 from target_catalog import PROFILING_TARGETS, TARGETS, produced_targets
@@ -48,46 +46,30 @@ def build_package(parser, args):
     tasks = []
     fragments = []
 
-    def submit(component, target=None):
-        tasks.append(pool.submit(package_component.publish, args, release, component, target))
+    def submit(component, target=None, docs=None):
+        tasks.append(pool.submit(package_component.publish, args, release, component, target, docs))
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
         if args.scope in ("all", "shared"):
             build_tools.build(args)
-            submit("tools")
-            submit("sources")
-            groups = {"vendor-llvm"}
-            for target in targets:
-                groups.update(package_sources.base_vendor(target))
-                if build_target.cone_groups(args, target)[1]:
-                    groups.update(package_sources.gui_vendor(target))
-            args.llvm_archive = package_llvm.source_archive(args.llvm_archive, args.download_dir)
-            for group in sorted(groups):
-                submit(group)
+            submit("tooling")
         if args.scope != "shared":
             build_host.build(args, release)
             target_args = copy.copy(args)
             target_args.llvm_prefix = None
-            submit("bin")
+            submit("toolchain")
             for target in targets:
-                has_gui = bool(build_target.cone_groups(args, target)[1])
-                if args.prepared_sysroot is None:
-                    build_target.build(target_args, target, "vendor-base")
-                    build_target.build(target_args, target, "base")
-                submit("lib-base", target)
-                if package_component.native_component(target):
-                    submit("native", target)
-                if has_gui:
-                    if args.prepared_sysroot is None:
-                        build_target.build(target_args, target, "vendor-gui")
-                        build_target.build(target_args, target, "gui")
-                    submit("lib-gui", target)
-                if target in PROFILING_TARGETS:
-                    if args.prepared_sysroot is None:
+                docs = None
+                sysroot = args.prepared_sysroot
+                if sysroot is None:
+                    build_target.build(target_args, target, "target-native")
+                    sysroot = build_target.build(target_args, target, "system")
+                    if target in PROFILING_TARGETS:
                         build_target.build(target_args, target, "profiling")
-                    elif not (args.prepared_sysroot / "lib" / target / "profiling").is_dir():
-                        continue
-                    submit("lib-profiling", target)
+                else:
+                    docs = release_build.target_work(args, target) / "docs"
+                    build_target.document(target_args, target, sysroot, docs)
+                submit("target", target, docs)
         fragments = [task.result() for task in tasks]
 
     label = "shared" if args.scope == "shared" else args.host

@@ -190,15 +190,15 @@ path = "tests-cones/input"
 | Git | `{ git = "https://host/repo.git", … }` 或 `{ github = "owner/repo", … }`；见 4.2 |
 | Registry | 字符串要求，或 `{ version = "1.2.0", registry = "https://host/index/" }`；version 必需 |
 | Artifact | `{ artifact = "../lib.slib", version = "=1.2.0" }`；必须为精确要求，消费现有 `.slib` |
-| Sysroot | 无显式来源的 `scoop` group 依赖；使用所选 target 的已发布系统库，版本必须满足声明 |
+| Sysroot | 无显式来源的 `scoop:scoop.core`、`scoop:scoop.std`、`scoop:scoop.test`、`scoop:scoop.platform`；使用所选 target 的已发布系统库，版本必须满足声明 |
 
 path、git/github、registry、artifact 互斥。registry 使用规范化的 HTTP(S) base URL：统一 scheme/host 大小写、默认端口与结尾 `/`，不接受 query/fragment 或内嵌凭据，不按重定向猜测其他 registry 等价性。首版直接使用 URL，不需要全局 registry 别名服务。
 
-未显式指定 registry 的普通依赖依次使用声明所在 Cone 的 `[registry].default`、所属 workspace 根的该字段、调用者配置文件中的默认值。用户配置位置为平台配置目录的 `scoop/config.toml`，使用同一 `[registry] default` 字段。没有默认值则报错，不假定尚未部署的官方站点。为保证远端清单可移植，Git Cone 的普通 registry 依赖必须在自身/所属 workspace 中固定 URL；发布的 registry 包必须展开全部 URL，不采用消费者配置。用户配置不改写已明确的来源。
+未显式指定 registry 的普通依赖依次使用声明所在 Cone 的 `[registry].default`、所属 workspace 根的该字段、调用者配置文件中的默认值。用户配置位置为平台配置目录的 `scoop/config.toml`，使用同一 `[registry] default` 字段。未配置时使用 `https://registry.scoop-lang.org/`。为保证远端清单可移植，Git Cone 的普通 registry 依赖使用自身或所属 workspace 的 URL，缺省使用同一官方地址；发布的 registry 包必须展开全部 URL，不采用消费者配置。用户配置不改写已明确的来源。
 
-无显式来源的 `scoop` group 继续使用显式 artifact search roots，找不到满足要求的候选时使用 `<sysroot>/lib/<target>/<name>.slib`，不去默认 registry 搜索。候选必须满足版本要求，且是目标兼容的 library；不同版本参与普通版本选择，同坐标的多个不同内容候选报歧义。隐式 core 固定为 `scoop:scoop.core:0.1.0`，全图复用已选显式 core，否则使用 sysroot。显式来源失败不切换其他来源。
+四个系统 Cone 的裸依赖优先使用显式 artifact search roots，找不到满足要求的候选时使用 `<sysroot>/lib/<target>/<name>.slib`，不去默认 registry 搜索。候选必须满足版本要求，且是目标兼容的 library；不同版本参与普通版本选择，同坐标的多个不同内容候选报歧义。隐式 core 固定为 `scoop:scoop.core:0.1.0`，全图复用已选显式 core，否则使用 sysroot。显式来源失败不切换其他来源。旧 lock 若将迁出库记为 sysroot，重新 resolve 会把当前目标记录更新为 registry；锁定模式要求先更新该条记录。
 
-非 `scoop` group 的普通 manifest 裸依赖改为 registry；`--cone-path` 不再充当其多源回退。单文件模式、artifact-only 链接和已有 `.slib` 传递依赖仍按原有精确 coordinate 搜索规则工作。
+其余 group:name 的普通 manifest 裸依赖使用 registry；`--cone-path` 不再充当其多源回退。单文件模式、artifact-only 链接和已有 `.slib` 传递依赖仍按原有精确 coordinate 搜索规则工作。
 
 ### 4.2 Git 与 GitHub
 

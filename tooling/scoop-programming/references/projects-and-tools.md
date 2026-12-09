@@ -1,5 +1,8 @@
 # 项目、依赖与 CLI
 
+发行工具链提供 `scoop.core`、`scoop.std`、`scoop.test`、`scoop.platform`。在 `Cone.toml` 中给其他库声明版本，PM 使用项目或用户配置的 registry，缺省为 `https://registry.scoop-lang.org/`。用 `scoop-install target add <triple>` 安装目标、随附 SDK 及该目标支持的 profiling 变体。
+
+
 所有命令沿用主 skill 选中的 `scoop` 和 sysroot。选项细节以该版本的 `<command> --help` 为准。
 
 ## 选择输入形式

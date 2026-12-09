@@ -19,7 +19,7 @@ mod tests_forwarding;
     name = if cfg!(windows) { "sco" } else { "scoop" },
     version = scoop_toolchain::VERSION,
     about = "Build, check, format, test, run, and link Scoop programs",
-    after_help = "Other commands run <SYSROOT>/commands/scoop-<command> with all following arguments unchanged. Put Scoop options before an external command."
+    after_help = "Other commands run <SYSROOT>/libexec/scoop/commands/scoop-<command> with all following arguments unchanged. Put Scoop options before an external command."
 )]
 pub(super) struct Cli {
     /// Scoop installation root; defaults to SCOOP_SYSROOT or the installation directory.

@@ -1,5 +1,8 @@
 # Scoop 包管理设计与实施步骤
 
+普通版本依赖依次采用 Cone、workspace、用户配置的 registry，缺省为 `https://registry.scoop-lang.org/`。只有 `scoop:scoop.core`、`scoop:scoop.std`、`scoop:scoop.test`、`scoop:scoop.platform` 的裸版本使用所选目标的预编译系统库。发布器将其他依赖的 registry URL 展开到发布清单与索引。
+
+
 M63 完成了 workspace、版本求解和构建工具接入。2026-12-09 的扩展支持按消费 triple 发布、锁定和取得静态库。独立的 `scoop-pm` 处理依赖来源、求解、`Cone.lock`、源码打包和本地索引维护。`scoop` 按 PM 交付的精确图调度构建和链接，`scoopc` 编译单个 Cone。[包管理规范](../specs/SCOOP-PACKAGE-SPEC.md) · [实施记录](PROGRESS.md)
 
 正式 registry 使用 `https://registry.scoop-lang.org/`，从 R2 公开提供格式 2 的静态文件。项目按既有来源规则选择 registry，PM 将规范化的公开 URL 写入锁文件。维护工具单独向 R2 写入归档和包索引。[registry 设计和分阶段计划](REGISTRY-V1.md#8-实施顺序与验收) · [R2 发布指南](../../tooling/registry/README.md)

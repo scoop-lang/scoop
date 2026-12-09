@@ -76,13 +76,13 @@ impl Error {
 pub fn installation_root(executable: &Path) -> Result<PathBuf, Error> {
     let commands = executable
         .parent()
-        .filter(|p| p.file_name().is_some_and(|n| n == "commands"));
+        .filter(|p| p.ends_with("libexec/scoop/commands"));
     commands
-        .and_then(Path::parent)
+        .and_then(|p| p.ancestors().nth(3))
         .map(Path::to_path_buf)
         .ok_or_else(|| {
             Error::content(format!(
-                "请先将 scoop-example 安装到 <SYSROOT>/commands，再通过 {COMMAND_NAME} 查询。"
+                "请先将 scoop-example 安装到 <SYSROOT>/libexec/scoop/commands，再通过 {COMMAND_NAME} 查询。"
             ))
         })
 }

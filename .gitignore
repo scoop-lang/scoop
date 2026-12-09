@@ -3,18 +3,12 @@
 /sysroot/include
 /sysroot/libraries/base/
 /sysroot/libraries/ui/
-/sysroot/commands/scoop-example
-/sysroot/commands/scoop-example.exe
 /tooling/scoop-example/target
 /tooling/scoop-ios/target
-/sysroot/commands/scoop-ios
 /tooling/scoop-hmos/target
-/sysroot/commands/scoop-hmos
 /tooling/scoop-bundle/target
 /tooling/scoop-bundle/examples/*/target
 /tooling/scoop-bundle/examples/*/Cone.lock
-/sysroot/commands/scoop-bundle
-/sysroot/commands/scoop-bundle.exe
 /sysroot/vendor/llvm-project/*/*.src/
 /sysroot/vendor/llvm-project/*/*.src.tar.xz
 /tmp
@@ -26,3 +20,4 @@ __pycache__/
 /docs/**/validation/*
 !/docs/**/validation/*.md
 !/docs/**/validation/.gitignore
+/sysroot/libexec/scoop/commands/

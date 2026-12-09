@@ -56,7 +56,7 @@ impl Installation {
 
     fn executable(&self) -> PathBuf {
         self.root()
-            .join("commands")
+            .join("libexec/scoop/commands")
             .join(format!("scoop-example{}", std::env::consts::EXE_SUFFIX))
     }
 

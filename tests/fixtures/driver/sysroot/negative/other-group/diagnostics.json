@@ -1,12 +1,12 @@
 [
   {
-    "code": "E2116",
-    "message": "no default registry for different:scoop.platform",
+    "code": "E2112",
+    "message": "registry index for different:scoop.platform at https://registry.scoop-lang.org/ is not cached",
     "notes": [
       {
-        "code": "H2103",
+        "code": "H2101",
         "kind": "help",
-        "message": "declare registry.default or an explicit registry URL",
+        "message": "resolve without --offline",
         "notes": [],
         "origin": {
           "kind": "none"

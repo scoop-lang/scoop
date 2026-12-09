@@ -10,7 +10,7 @@ from build_support import ROOT
 
 
 def install(binary, sysroot):
-    commands = sysroot / "commands"
+    commands = sysroot / "libexec/scoop/commands"
     commands.mkdir(parents=True, exist_ok=True)
     shutil.copy2(binary, commands / binary.name)
 
