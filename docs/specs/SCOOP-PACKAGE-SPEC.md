@@ -8,6 +8,8 @@ Scoop 尚未发布。本次直接重定义 `Cone.toml` 的初始 schema，与仓
 
 本轮交付 workspace、path/Git/sysroot/artifact 依赖、版本与 lock、本地清单编辑、构建与 LSP 接入、配套工具发行，以及第 8 节静态 registry 的索引读取和归档下载消费。第 9 节源码打包/发布工具留至下一阶段；本轮以预先生成的静态文件验收消费闭环。
 
+下一阶段拟增加 Cone 的目标范围与按 triple 下载的随包静态库，见[第 9.1 节](#91-按目标分发随包静态库)。第 8 节描述当前已实现的格式 1。
+
 当前可用的手工打包、静态目录组织和部署方法见[如何组织和发布 registry](https://scoop-lang.org/guides/registry.html)。
 
 Swift 生产声明、两套锁文件的职责、driver 交接与失效规则分别见 2.4、6.3、7.3、11.3；完整设计见 [Swift 原生库](../swift-libraries/DESIGN.md)。这些条目不表示当前 PM 协议或 CLI 已支持 Swift 构建。
@@ -461,7 +463,7 @@ registry 客户端匹配 `NO_PROXY` 或 `no_proxy` 时，按逗号分隔条目�
 
 `scoop pm package`为所选Cone在workspace（独立Cone即自身）的`target/package/<group>/<name>/`下产生`<version>.tar.zst`和`<version>.json`版本metadata，`--target-dir`可替换target根；多个成员不会因拼接包名而覆盖。归档根直接包含独立`Cone.toml`和该Cone的源码/资源。默认纳入Cone目录内的普通文件，排除`.git`、`.scoop`、`target`、`Cone.lock`及本次package输出；`[publish] include`可显式列出完整相对文件/目录清单，exclude再排除子集，首版均不解释glob。排序稳定，归档中的owner/时间不承载本机状态。
 
-包必须包含所有已声明平台分支需要的 Scoop/native 源码及随包头文件；不能只按打包主机 target 截取。系统 native 库仍是逻辑外部依赖，不把宿主 SDK/系统库打入包。绝对本机路径、未映射的包外文件依赖和无法移植的 native 参数使 package 失败，并指出条目。
+共享源码归档包含所有已声明平台分支需要的 Scoop/native 源码、资源及随包头文件。第 9.1 节声明的静态库单独按消费目标归档。系统 native 库保留逻辑依赖，系统 SDK 由构建环境提供。绝对本机路径、未映射的包外文件依赖和无法移植的 native 参数使 package 失败，并指出条目。
 
 现有多个 Cone 共用 `../../vendor` 的情况使用显式文件映射：
 
@@ -481,7 +483,17 @@ Swift 原生库第一阶段实现后，源码包同样包含 `native.swift.packa
 
 `package --list` 输出最终文件清单和改写后的 manifest；默认 package 进行清单、依赖可发布性和归档检查，不隐式运行编译。`package --check` 先为已生成归档解包后的独立Cone解析消费者可用的来源，生成本次检查用的临时lock，再显式调用普通driver做一次`--locked`构建；不把发布者的path/override带入该检查。生产源码及工具保持原位，不通过隐藏原输入制造验收。该构建不会证明所有其他 target 都已验证，结果须标明实际 target。
 
-`scoop-pm registry add --root <directory> <archive>` 维护符合第 8 节的本地静态目录：读归档的展开清单生成 metadata，检查目标版本未存在，先落盘归档，再原子更新对应包索引。`registry yank/unyank` 只变更状态。并发写由普通文件锁协调。静态目录可由用户已有站点部署方式托管；首版交付这组维护工具和 HTTP 消费闭环，不提供远端 `scoop publish`、托管账号或自定义上传服务。
+`scoop-pm registry add --root <directory> <archive>` 读取源码归档的展开清单，按第 9.1 节收齐该版本声明的目标归档，生成版本 metadata。已存在的完整版本报错。添加新版本时先落盘其全部归档，再原子更新对应包索引。`registry yank/unyank` 只变更状态。并发写由普通文件锁协调，静态目录交给已有站点部署方式托管。
+
+### 9.1 按目标分发随包静态库
+
+本节是待实现的发布与消费合同。schema 1 的 `Cone.toml` 新增可选的 `[cone].supported-targets`，表示该版本支持的消费目标。值为非空数组，各元素取自 Scoop 目标目录的 canonical triple，重复或使用别名均报错。省略表示版本本身未限制目标。依赖和源码条目的 `when` 仍在所选目标内筛选各自的输入。工作区成员、path、Git 和 registry 源码 Cone 使用相同语义。[目标目录](../../compiler/target-data/targets.toml)
+
+语言规范 12.2.3 的 `[[native.libraries]]` 在显式 `kind = "static"` 时可增加 `files` 表，键为 canonical triple，值为 Cone 根内的相对文件路径。有效目标取 Cone 支持范围与该条目 `when` 的交集。发布时按目标目录检查覆盖，每个有效目标都须有对应文件，范围外的键、空表及同一逻辑库在同一目标绑定不同文件均为声明错误。选中绑定的文件缺失时报错。省略 `files` 的条目沿用已有的显式库目录及系统库查找规则。头文件沿用 `native.include`。
+
+拟采用 registry 格式 2。每个版本有一份共享源码归档，以及可选的 `native-archives` 表，按 triple 给出该目标全部随包静态库的归档 URL 和 SHA-256。源码归档保留完整清单和各平台源码，已声明的静态库文件仅进入对应目标归档。版本索引包含清单声明的 `supported-targets`，PM 在下载前筛选候选。新增或替换已发布版本的目标或归档需要发布新版本。清单、索引及静态目录示例见 [registry 发布设计](../package-manager/REGISTRY-V1.md#34-按-triple-发布静态库)。
+
+拟采用 `Cone.lock` 格式 2。每条 resolution 已有 canonical target，其 registry 节点固定源码归档的 URL、SHA-256，以及该目标实际选中的可选 `source.native = { archive, sha256 }`。求解、下载、离线模式与 prepare 的交接见 [PM 设计](../package-manager/DESIGN.md#21-按目标求解和获取静态库)。PM 交付源码节点和选中的原生文件位置，driver 负责把逻辑库绑定到这些文件。registry 携带预编译 `.slib` 留待后续设计。
 
 ## 10. 命令与失败行为
 

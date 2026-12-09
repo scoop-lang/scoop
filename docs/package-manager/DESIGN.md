@@ -4,7 +4,7 @@
 
 当前静态目录的组织、手工打包与部署步骤见[如何组织和发布 registry](https://scoop-lang.org/guides/registry.html)。
 
-下一阶段的发布工具、PR 管理与静态部署流程见 [Registry 首版设计草案](REGISTRY-V1.md)；该文档仍处于讨论阶段，不改变本轮已完成范围。
+2026-12-09 增补的 §2.1 描述下一阶段的消费设计，包括 Cone 支持的 triple、随包静态库和按目标下载。清单合同及分阶段实施顺序见[包管理规范 §9.1](../specs/SCOOP-PACKAGE-SPEC.md#91-按目标分发随包静态库)和 [registry 实施计划](REGISTRY-V1.md#8-实施顺序与验收)。
 
 采用独立 `scoop-pm` 可执行程序：它处理 workspace、版本求解、GitHub/Git、registry 消费和 `Cone.lock`，源码打包在下一阶段加入；`scoop` 取得 lock 的精确图与本地输入后继续使用现有构建调度、缓存和链接。`scoopc` 仍只编译一个 Cone。这将新增复杂度集中在 PM，便于在不启动 LLVM 的测试中验证解析和下载行为。
 
@@ -53,6 +53,54 @@ flowchart TD
 | 发布范围 | 本轮交付静态索引读取、源码下载与构建消费；源码打包、索引维护和 publish 流程留至下一阶段 |
 
 最容易遗漏的两点是“多个解析闭包中的同一个 Cone”及“.slib 已固定的依赖”。前者可能需要以不同上游版本分别编译，不能跨根仅用 ConeIdentity 去重；后者即使版本范围兼容，也不能修改 lock 后继续冒用已绑定其他依赖的旧二进制。两者都复用现有实际依赖结果参与构建键的原则，不修改实体 ID。
+
+### 2.1 按目标求解和获取静态库
+
+**选版本。** PM 将请求中的目标规范化为 Scoop 的 canonical triple，优先复用本目标仍有效的锁定选择。需要求解时，从包索引读取每个版本的 `supported-targets`，省略该字段的版本可参与任一目标的求解。对合格候选按该目标展开依赖的 `when`，沿用 SemVer、yank 和全图回溯规则。`update --precise` 指定的版本也须支持消费目标。根、path 或 Git Cone 在展开清单后做同样的目标检查，来源覆盖后的候选也要适用于该目标。无解诊断指出依赖路径、版本要求、请求的 triple 和候选声明的目标。
+
+例如，应用要求 `org.example:draw` 的 `^1.4.0`。若 1.4.1 仅支持 iOS 真机，1.4.0 同时支持真机和模拟器，在没有旧 lock 和其他约束时，`aarch64-apple-ios` 选 1.4.1，`aarch64-apple-ios-sim` 选 1.4.0。两个结果各自写入该应用的目标 resolution。模拟器若明确要求 `=1.4.1`，在读取索引后即可报错，此时没有请求任何版本的归档。
+
+**锁定下载项。** 对全图选中的每个 registry 版本，从索引取共享源码的 `archive`、`sha256`，再按 resolution 的 target 精确查找 `native-archives[target]`。有记录就将这一项写入节点的 `source.native`，没有随包静态库则省略该字段。首次取得源码时，沿现有清单与索引比对一并核对支持范围和有随包文件的目标集合。以下摘录模拟器的锁定记录，应用根和 core 节点略。归档及摘要对应 [registry 索引示例](REGISTRY-V1.md#34-按-triple-发布静态库)。
+
+```toml
+format = 2
+
+[[resolutions]]
+root = "."
+purpose = "production"
+target = "aarch64-apple-ios-sim"
+root-coordinate = "org.example:viewer:1.0.0"
+
+[[resolutions.nodes]]
+coordinate = "org.example:draw:1.4.0"
+kind = "library"
+dependencies = ["scoop:scoop.core:0.1.0"]
+test-dependencies = []
+
+[resolutions.nodes.source]
+kind = "registry"
+registry = "https://packages.example.org/"
+archive = "archives/org.example/draw/1.4.0.tar.zst"
+sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+native = { archive = "archives/org.example/draw/1.4.0/aarch64-apple-ios-sim.tar.zst", sha256 = "2222222222222222222222222222222222222222222222222222222222222222" }
+```
+
+**按操作获取。** 选择依赖图只用索引，源码和静态库在图确定后按下表获取。`native` 记录确定可下载的字节，本机文件可以在随后第一次链接或显式 fetch 时取得。
+
+| 操作 | 所需归档和结果 |
+| --- | --- |
+| `pm resolve`、仅需语言输入的 `check`／`doc` | 准备所选版本的源码，锁定该目标的静态库归档。仅检查或生成文档时无需下载 `.a`。 |
+| `pm fetch` | 为所选 resolution 备齐源码和锁定的目标归档，供以后离线构建。 |
+| `build`／`run`／`test` 的最终链接，或 library／`--emit-slib` 交付配套文件 | 在同一次 prepare 请求中表明需要原生文件，只取本目标尚未缓存的归档。 |
+| `pm metadata --offline`、本地成员发现和格式化 | 沿现有命令使用本地项目模型或源码选择，均无需静态库归档。 |
+
+以示例中的 draw 为例，冷缓存的模拟器 `resolve` 读取 config 和包索引，并下载 `1.4.0.tar.zst`。随后 `fetch --locked` 只补 `aarch64-apple-ios-sim.tar.zst`。若真机也固定使用 1.4.0，则首次真机链接只需再取 `aarch64-apple-ios.tar.zst`。
+
+`--locked` 需要当前 root、purpose、target 的有效记录，允许联网补取已锁定而本地缺少的文件。新环境可读取该锁定版本的索引 metadata，下载位置和摘要仍须与锁一致。`--offline` 使用已有索引、源码和目标归档，按操作报告缺少的具体包、triple 或归档。`--frozen` 同时要求有效锁和本地输入。锁定的撤回版本仍能 fetch。已选归档发生 404、摘要不符或缺少声明的文件时，该请求失败。本次所需获取全部成功后才发布新的 lock 或准备结果，已成功写入的 lock 可供后续重试。
+
+**缓存和链接。** 共享源码的缓存键沿用 registry URL、group、name、version。静态库在独立目录按同一键加 triple 缓存。真机与模拟器可并发复用同一份源码，各自展开到自己的原生目录。同一个归档的首次获取用普通文件锁和临时目录协调，校验下载摘要后发布。已有解包结果直接复用。prepare 缓存须区分只需源码与需要原生文件的请求。
+
+PM 将选中的逻辑库名和具体文件位置随源码节点交给 `scoop`。registry 文件相对于该目标的原生目录，path 和 Git 文件相对于各自的 Cone 根。`scoop` 通过已有原生库绑定将它们沿依赖闭包传到最终链接。实际文件的格式、目标 ABI 和部署版本由既有链接流程检查。两个依赖为同一逻辑库提供不同文件时，报告双方来源。只改静态库内容会更新最终链接或 `.native/` 配套输出，复用源码和逻辑需求均未变的 Scoop 编译结果。[原生文件绑定合同](../specs/SCOOP-IMPL-SPEC.md#281-swift-原生库的链接与发布)
 
 ## 3. 从其他工具借鉴什么
 
@@ -129,7 +177,7 @@ PM 的 library 入口供自身命令与单元测试使用；构建 driver 通过
 
 验收：普通静态 HTTP 服务提供有传递依赖的包，真实消费、锁定、离线构建和更新；索引求解不下载全部候选源码。两个项目先后及并发消费同版本共用一次成功下载/解包，不同 registry 同名版本保持分离；撤回不破坏旧 lock；坏归档/metadata 不发布结果，同版本不能覆盖。源码和工具保持存在。
 
-下一阶段实现 package/list/check、workspace/path/Git 的发布转换、native vendor 映射与本地 registry add/yank/unyank；这些工具产生上述静态文件，发布流程不改变客户端协议。其验收包含真实打包、目录维护与带共享 vendor native 文件的消费者编译。
+下一阶段实现 package/list/check、发布清单转换与本地 registry 维护，并按 §2.1 演进目标筛选、锁定与获取协议。实施顺序与每阶段的验收条件见 [registry 实施计划](REGISTRY-V1.md#8-实施顺序与验收)。
 
 ### 第六步：工具统一、发行与正式验收
 
@@ -148,7 +196,7 @@ PM 的 library 入口供自身命令与单元测试使用；构建 driver 通过
 | 构建边界 | prepare 请求/响应格式、配套工具失败 | 无 lock 的 build/run 自动 prepare → 生成 lock → 编译/链接/运行；PM 失败不启动编译，两个闭包的实际依赖绑定 |
 | 生产/测试 | 只启用根测试依赖、正确源码角色 | 普通构建不下载测试包，测试配置修改不失效生产结果 |
 | 产物与缓存 | 精确 prebuilt 约束、实际输入更新 | 旧 slib 不能重绑定；未变化不重复读取摘要/探测/复制 |
-| 发布（下一阶段） | 清单展开、path 转换、Git 固定、归档文件集 | 归档解包后普通编译；HTTP 消费 native vendor 包 |
+| 发布与随包静态库（下一阶段） | 清单展开、目标范围、每目标的文件绑定和归档选择 | 在静态 HTTP 服务记录实际 GET，以传递依赖完成链接和运行，验证不同 triple 各自锁定和复用 |
 | 工具与发行 | members/deps/metadata 输出与诊断 | LSP 缺 lock 时自动 resolve、已有 lock 时离线读取，doc 多根、分发含 PM，single-file/link 不依赖 PM |
 
 验证以真实调用次数、输出与结果为证据；不删除/移走源码、工具或原产物要求缓存仍可用。不新增 GC stress 或与包管理无关的语言组合测试。原始日志放仓库外，后续验收记录仅保存范围、结论和必要限制。
