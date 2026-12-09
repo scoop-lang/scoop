@@ -65,6 +65,8 @@ scoop build my-cone --release --target "$musl_target"
 scoop build my-cone --release --target "$musl_target" --link-mode dynamic
 ```
 
+从 registry 构建用到 `scoop.asyncio` 的 musl 应用时，liburing 的 C 源码需要目标 Linux 的 UAPI 头文件，包括 `linux/swab.h` 及其引用的 `asm/`、`asm-generic/` 头。在 Debian 系的同架构宿主上，这些头来自 `linux-libc-dev`。如果 musl 编译器单独搜索自己的 libc 头，可以给只含这三组内核头的目录设置 `C_INCLUDE_PATH`，或用 `scoop build --cc <musl 编译器驱动>` 选择已配置它们的工具链。
+
 第一条构建命令生成静态可执行文件。第二条生成动态 PIE，运行机器需要同架构的 musl 加载器及程序依赖的动态库。ARM64 的加载器路径为 `/lib/ld-musl-aarch64.so.1`。
 
 Windows 应用可在 `Cone.toml` 中选择 GUI 子系统并嵌入资源：
