@@ -9,16 +9,21 @@ import scoop.tests.window.*
 import scoop.tests.markdown.native.*
 import scoop.time.Duration
 import scoop.ui.*
+import scoop.ui.component.TreeProjection
 import scoop.ui.style.ThemeSource
 import scoop.ui.markdown.*
 import scoop.window.*
 
 internal enum EditorProbeScenario {
-    Reuse, Formatting, Typing, Attachments, Links, Writing, Appearance
+    Reuse, Formatting, Typing, Attachments, Links, Writing, Appearance, Outline
 }
 
 @Test
 private class EditorApplicationWindowTests {
+    @Test
+    fun outlineTreeKeepsExpansionAndTracksOnlyCurrentHeadings() {
+        runEditorProbe(EditorProbeScenario.Outline)
+    }
     @Test
     fun nativeAppearanceChangesKeepTheMountedEditorAndItsInputHistory() {
         runEditorProbe(EditorProbeScenario.Appearance)
@@ -111,6 +116,8 @@ internal class EditorFeatureProbe(
     var second: EditorSession? = None
     var empty: EditorSession? = None
     var appearanceRoot: EditorWindow? = None
+    var savedOutline: EditorOutlineSnapshot? = None
+    var savedOutlineProjection: TreeProjection<Long>? = None
     val root: EditorWindow get() = first!!.root!!
     val window: Window get() = first!!.window
 
@@ -155,6 +162,7 @@ internal class EditorFeatureProbe(
                                     case Reuse -> editorReuseStep(this, app)
                                     case Formatting -> editorFeatureStep(this, app)
                                     case Appearance -> editorAppearanceStep(this, app)
+                                    case Outline -> editorOutlineStep(this, app)
                                 }
                             }
                         }

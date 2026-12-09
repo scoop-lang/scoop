@@ -4,6 +4,8 @@ application／platform 使用相对符号链接编译当前应用，不维护另
 
 每个方法在独立进程启动，核对 begin、空 failures 的 end 和 complete。方法包括 writingAndExportingInTheCenteredWorkspace（居中正文、贴边滚动条、留白滚轮、大纲、窄窗与导出）、nativeAppearanceChangesKeepTheMountedEditorAndItsInputHistory（本窗口明暗切换、稳定编辑器和原生输入）、openingRelativeLinksReusesDocumentsAndPositionsChineseAnchors、openingFilesReusesOnlyUnchangedUntitledWindows、droppingFilesAndPastingASystemImageInsertsSavedAttachments、typingMarkdownThroughAppKitAndChineseComposition、formattingMenusToolbarAndWrappingFollowTheActivePane 和 twoUnsavedWindowsRecoverAfterForcedExit。
 
+outlineTreeKeepsExpansionAndTracksOnlyCurrentHeadings 验证实际窗口中的内建 Tree、标题跳转与高亮、光标移动复用树投影、隐藏／显示保留折叠、解析期间旧索引禁止跳转，以及新分支、叶标题新增子标题和无标题文稿的更新。
+
 从 Scoop 仓库根执行：
 
 ```sh

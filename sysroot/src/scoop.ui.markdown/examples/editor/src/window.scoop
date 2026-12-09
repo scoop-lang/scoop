@@ -48,6 +48,7 @@ internal class EditorWindow(
     internal val search = scope
         .resource { MarkdownSearchController(view, workers, scope.application.proxy()) }
     internal val navigation = scope.resource { MarkdownNavigationController(view, parser) }
+    internal val outlineTree = scope.resource { EditorOutlineTree(navigation) }
     internal val folding = scope.resource { MarkdownFoldingController(view, parser) }
     internal val outline = state(false)
     internal val formatTools = state(false)
