@@ -267,12 +267,12 @@ private fun <T> treeTitle(
         this.spacing = 0.0
         this.alignment = CrossAlignment.Center
         this
-            .add(
+            .item(
                 treeSlot(empty()) {
                     this.width = Some(row.depth.toDouble() * options.indent * density);
                     this.height = Some(1.0)
                 }
-            )
+            ) { this.shrink = 0.0 }
         val status = options.state.loadStatus(row.key)
         val failed = when (status) {
             case Failed(_) -> true;
@@ -316,12 +316,12 @@ private fun <T> treeTitle(
                 }
             )
         this
-            .add(
+            .item(
                 treeSlot(disclosure) {
                     this.width = Some(slot);
                     this.height = Some(slot)
                 }
-            )
+            ) { this.shrink = 0.0 }
         if (treeCheckingEnabled(options.state.checking)) {
             val check = if (!row.node.checkable)
                 empty()
@@ -350,12 +350,12 @@ private fun <T> treeTitle(
                     )
                 }
             this
-                .add(
+                .item(
                     treeSlot(check) {
                         this.width = Some(slot);
                         this.height = Some(slot)
                     }
-                )
+                ) { this.shrink = 0.0 }
         }
         val decoration: View? = when (options.icon) {
             case Some(val build) -> build(row)
@@ -378,12 +378,12 @@ private fun <T> treeTitle(
         when (decoration) {
             case Some(val view) ->
                 this
-                    .add(
+                    .item(
                         treeSlot(view) {
                             this.width = Some(slot);
                             this.height = Some(slot)
                         }
-                    );
+                    ) { this.shrink = 0.0 };
             case None -> {}
         }
         this.item(title) { this.shrink = 1.0 }
