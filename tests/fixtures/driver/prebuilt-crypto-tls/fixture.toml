@@ -9,8 +9,15 @@ variants = [{"name" = "release", "vars" = {"profile" = "release"}}]
 options = ["--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${work}/cache", "--target-dir", "${work}/target", "--message-format", "json"]
 
 [[steps]]
+name = "prepare"
+files = [
+  {copy = {from = "${fixture}/cone", to = "${work}/cone"}},
+  {symlink = {from = "${sysroot}/lib/${target}", to = "${work}/prebuilt"}},
+]
+
+[[steps]]
 name = "cold"
-argv = ["${scoop}", "build", "${fixture}/cone", "--lockfile", "${work}/source-lock-0.lock", {each = "${link_args}"}, {each = "${options}"}, "--profile", "${profile}"]
+argv = ["${scoop}", "build", "${work}/cone", "--lockfile", "${work}/source-lock-0.lock", {each = "${link_args}"}, {each = "${options}"}, "--profile", "${profile}"]
 exit = 0
 stdout = ""
 stderr = ""
@@ -26,7 +33,7 @@ stdout = "prebuilt crypto and TLS\n"
 stderr = ""
 [[steps]]
 name = "warm"
-argv = ["${scoop}", "build", "${fixture}/cone", "--lockfile", "${work}/source-lock-0.lock", {each = "${link_args}"}, {each = "${options}"}, "--profile", "${profile}"]
+argv = ["${scoop}", "build", "${work}/cone", "--lockfile", "${work}/source-lock-0.lock", {each = "${link_args}"}, {each = "${options}"}, "--profile", "${profile}"]
 exit = 0
 stdout = ""
 stderr = ""

@@ -7,6 +7,7 @@ tags = ["driver", "pm", "workspace", "cache", "test-command"]
 
 [vars]
 options = ["--release", "--sysroot", "${sysroot}", "--cache-dir", "${cache}", "--package-cache", "${work}/packages", "--message-format", "json", "--target-dir", "${work}/outputs"]
+# Use two versions of a system Cone to exercise per-root artifact selection through --cone-path.
 members = ["${work}/project", "--workspace", "--cone-path", "${work}/artifacts", "--jobs", "2"]
 doc_options = ["--sysroot", "${sysroot}", "--cache-dir", "${cache}", "--package-cache", "${work}/packages", "--message-format", "json", "--output-dir", "${work}/docs"]
 
@@ -21,7 +22,7 @@ files = [
 
 [[steps]]
 name = "value1"
-argv = ["${scoop}", "build", "${work}/value1", {each = "${compile_args}"}, {each = "${options}"}, "-o", "${work}/artifacts/scoop/scoop.pm.value/1.0.0/cone.slib"]
+argv = ["${scoop}", "build", "${work}/value1", {each = "${compile_args}"}, {each = "${options}"}, "-o", "${work}/artifacts/scoop/scoop.platform/1.0.0/cone.slib"]
 exit = 0
 stdout = ""
 stderr = ""
@@ -30,7 +31,7 @@ diagnostics = []
 
 [[steps]]
 name = "value2"
-argv = ["${scoop}", "build", "${work}/value2", {each = "${compile_args}"}, {each = "${options}"}, "-o", "${work}/artifacts/scoop/scoop.pm.value/2.0.0/cone.slib"]
+argv = ["${scoop}", "build", "${work}/value2", {each = "${compile_args}"}, {each = "${options}"}, "-o", "${work}/artifacts/scoop/scoop.platform/2.0.0/cone.slib"]
 exit = 0
 stdout = ""
 stderr = ""

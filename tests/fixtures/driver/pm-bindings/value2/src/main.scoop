@@ -1,2 +1,2 @@
-package scoop.pm.value
+package scoop.platform
 public fun value(): Int = 2

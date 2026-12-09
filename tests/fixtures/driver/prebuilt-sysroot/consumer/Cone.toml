@@ -5,4 +5,4 @@ name = "consumer"
 version = "0.1.0"
 kind = "executable"
 [dependencies]
-"scoop:scoop.prepared" = "0.1.0"
+"scoop:scoop.std" = "0.1.0"

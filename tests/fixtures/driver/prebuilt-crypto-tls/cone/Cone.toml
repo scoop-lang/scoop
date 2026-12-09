@@ -8,3 +8,8 @@ kind = "executable"
 "scoop:scoop.std" = "0.1.0"
 "scoop:scoop.crypto" = "0.1.0"
 "scoop:scoop.tls" = "0.1.0"
+
+[overrides]
+"scoop:scoop.crypto" = { version = "=0.1.0", artifact = "../prebuilt/scoop.crypto.slib" }
+"scoop:scoop.json" = { version = "=0.1.0", artifact = "../prebuilt/scoop.json.slib" }
+"scoop:scoop.tls" = { version = "=0.1.0", artifact = "../prebuilt/scoop.tls.slib" }

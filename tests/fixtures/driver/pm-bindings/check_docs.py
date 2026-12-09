@@ -60,9 +60,9 @@ for scope in scopes:
     assert len(shared) == 1
     shared_paths.append(shared[0])
     text = shared[0].read_text()
-    versions.append(1 if "scoop:scoop.pm.value:1.0.0" in text else 2)
-    assert f"scoop:scoop.pm.value:{versions[-1]}.0.0" in text
-    assert f"scoop:scoop.pm.value:{3 - versions[-1]}.0.0" not in text
+    versions.append(1 if "scoop:scoop.platform:1.0.0" in text else 2)
+    assert f"scoop:scoop.platform:{versions[-1]}.0.0" in text
+    assert f"scoop:scoop.platform:{3 - versions[-1]}.0.0" not in text
     index = (scope / "assets/index.js").read_text()
     assert "dev.pm:shared:1.0.0" in index
 assert sorted(versions) == ([2] if mixed else [1, 1, 2])

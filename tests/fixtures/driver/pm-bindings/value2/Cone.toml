@@ -1,6 +1,6 @@
 schema = 1
 [cone]
 group = "scoop"
-name = "scoop.pm.value"
+name = "scoop.platform"
 version = "2.0.0"
 kind = "library"

@@ -5,4 +5,4 @@ name = "shared"
 version = "1.0.0"
 kind = "library"
 [dependencies]
-"scoop:scoop.pm.value" = ">=1.0.0, <3.0.0"
+"scoop:scoop.platform" = ">=1.0.0, <3.0.0"
