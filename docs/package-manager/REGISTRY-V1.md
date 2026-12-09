@@ -151,6 +151,14 @@ aarch64-apple-ios-sim = "native/ios-sim/libscoop_skia.a"
 
 每个版本的 `archive` 和 `sha256` 必填。索引按清单原样保留可选的目标限制。`native-archives` 只列有随包静态库的 triple，纯源码版本省略整个表。所有归档 URL 均相对于 registry base 解析，也可使用显式 HTTP(S) URL。索引只公布求解与下载需要的信息，逻辑库名和文件路径由共享清单提供。
 
+### 3.5 scoop.ui 系列如何采用
+
+`scoop.ui` 本身包含 Scoop 和 C++ 源码，并依赖 `scoop.graphics` 等 Cone。各层可独立发布版本；需要从 registry 取得的 `scoop:*` 依赖在发布清单中显式给出 registry URL，裸版本按既有规则由 sysroot 提供。由实际拥有归档的一层声明 `files`，传递消费者无需逐层重复列出同一个文件。[scoop.ui 清单](../../sysroot/src/scoop.ui/Cone.toml)
+
+对仓库现有清单执行 `package --list` 时，`scoop.ui.component.desktop` 可直接列出发布文件。`scoop.ui` 和 `scoop.graphics` 都通过 path 声明了测试依赖 `scoop.tests:graphics-native:0.1.0`。给这两个 Cone 的发布环境配置默认 registry 后，两份清单都能独立展开。正式发布时还需让该测试库在指定来源可取，测试依赖只进入发布清单。
+
+例如当前 `scoop.graphics` 声明了逻辑库 `scoop_skia` 和 sysroot 相对的 Skia 头文件。若迁为自带静态库，该版本应列出真实提供的 triple、指定 `kind = "static"` 并为各目标填写 `files`。需要随包分发的头文件进入共享源码归档；继续使用 sysroot 的头文件则由对应 SDK 提供。系统 framework 和其他系统库保留原声明。包对支持目标的承诺取自作者声明，PM 按当前 triple 检查整个传递闭包。[scoop.graphics 清单](../../sysroot/src/scoop.graphics/Cone.toml)
+
 ## 4. 本地 registry 管理接口
 
 维护者在本地静态目录运行以下命令。
@@ -195,11 +203,11 @@ add 在普通文件锁内更新对应包索引，保留全部旧版本，避免�
 
 归档先写临时文件并完成正常读取，然后放到最终位置；索引通过同目录临时文件替换。失败不能让索引指向不完整归档。若归档已落盘而索引更新失败，可以留下未引用归档；重试仅针对该未发布候选确认相同字节后继续，不覆盖索引中已存在的版本。
 
-check 比较两个目录的 config／包索引和文件变更：旧版本不得删除或改变固定字段，允许 yanked 变化；新增版本必须有匹配归档。CI 同时拒绝直接修改或删除旧归档路径。该检查复用已有格式和 published_manifest 规则，不建立第二套依赖语义检查，不重新下载或解包所有未变化的旧版本。
+`registry check --build-target <triple>` 可在已展开的候选中构建支持该目标的新增版本，使用独立 Cone 和临时 lock。普通 check 比较两个目录的 config／包索引和文件变更：旧版本不得删除或改变固定字段，允许 yanked 变化；新增版本必须有匹配归档。CI 同时拒绝直接修改或删除旧归档路径。该检查复用已有格式和 published_manifest 规则，不建立第二套依赖语义检查，不重新下载或解包所有未变化的旧版本。
 
 ## 5. 公共 registry 的发布工作流
 
-建议采用一个独立的 registry 仓库：
+[参考仓库模板](../../tooling/registry-template/README.md)提供静态目录、浏览页面生成器和 PR 检查／部署工作流。复制后的目录如下。
 
 ```text
 scoop-registry/
@@ -294,7 +302,7 @@ R1 已在 macOS arm64 通过本地应用链接与静态库更新验证。R1 至 
 | R2 打包与静态目录（已实现） | 实现 `package --list/--check`、发布清单转换、按目标拆包及格式 2 的 `registry init/add/check/yank/unyank`。 | 检查实际 tar 成员和索引，源码包包含各平台源码和头文件，两份目标包各含自己的 `.a`。缺少其中一份时 add 失败，原索引仍可用。纯源码库只生成一份归档。 |
 | R3 求解与锁定（已实现） | PM 读取格式 2 索引，按请求的 triple 筛选版本，写入格式 2 的目标 resolution 及可选 `source.native`。 | 以 §3.4 的真机／模拟器例子验证版本回溯、精确要求无解、锁定版本复用和显式更新。HTTP 请求记录显示求解只读索引，`resolve` 只补选中的源码。 |
 | R4 按需获取与链接（已实现） | 接通 fetch、prepare、独立目标缓存、driver 传递绑定和原生配套文件交付。 | 实际发布后由新应用 build/run，终端输出来自随包静态库。记录 GET，确认只下载所选版本的源码和当前 triple 的原生归档。第二项目复用缓存，另一 triple 复用同版源码。验证 locked 补取、离线缺件、frozen 命中、摘要错误和并发首次获取。 |
-| R5 参考部署与启用 | 选择稳定地址和维护仓库，接入 PR 检查、串行静态部署和发布说明。 | 发布一个纯源码库和一个含目标静态库的库。新环境可使用旧 lock，撤回和部署重试均保留旧锁需要的归档。 |
+| R5 参考部署与启用（已提供模板） | 选择稳定地址和维护仓库，接入 PR 检查、串行静态部署和发布说明。 | 发布一个纯源码库和一个含目标静态库的库。新环境可使用旧 lock，撤回和部署重试均保留旧锁需要的归档。 |
 
 清单语法落在 `compiler/manifest`，求解、lock、归档和发布命令落在 `compiler/pm`。`compiler/protocol` 与 `compiler/scoop` 随 prepare 变更一起更新，驱动沿现有原生库绑定、更新判断和链接流程消费所选文件。各阶段复用现有归档 reader、下载摘要检查、普通文件锁和原子发布。`package --check` 调用配套 driver 做所选目标的 release 构建。
 

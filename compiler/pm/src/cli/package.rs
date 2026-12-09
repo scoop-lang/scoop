@@ -94,11 +94,32 @@ fn check(
     let temporary = tempfile::tempdir().map_err(|e| PmError::io(cwd, e))?;
     let cone = temporary.path().join("cone");
     plan.unpack_check(source, triple, &cone)?;
+    build(
+        &plan.coordinate,
+        &cone,
+        triple,
+        args.sysroot.as_deref(),
+        args.scoopc.as_deref(),
+        cache,
+        args.offline,
+    )
+}
+
+pub(super) fn build(
+    coordinate: &scoop_identity::ConeCoordinate,
+    cone: &Path,
+    triple: &str,
+    sysroot: Option<&Path>,
+    compiler: Option<&Path>,
+    cache: &PackageCache,
+    offline: bool,
+) -> PmResult<()> {
+    let cwd = std::env::current_dir().map_err(|e| PmError::io(cone, e))?;
     let sysroot = cwd.join(
-        scoop_toolchain::configured_sysroot_root(args.sysroot.clone())
+        scoop_toolchain::configured_sysroot_root(sysroot.map(Path::to_owned))
             .map_err(|e| PmError::new(e.code(), e.to_string()))?,
     );
-    let manager = std::env::current_exe().map_err(|e| PmError::io(cwd, e))?;
+    let manager = std::env::current_exe().map_err(|e| PmError::io(&cwd, e))?;
     let driver = manager.with_file_name(scoop_toolchain::host_executable_name("scoop"));
     let mut resolve = Command::new(&manager);
     resolve.arg("resolve");
@@ -107,19 +128,19 @@ fn check(
         .arg("--package-manager")
         .arg(&manager)
         .args(["build", "--release", "--locked"]);
-    if let Some(compiler) = &args.scoopc {
+    if let Some(compiler) = compiler {
         build.arg("--scoopc").arg(cwd.join(compiler));
     }
     resolve.arg("--package-cache-dir").arg(cache.root());
     build.arg("--package-cache").arg(cache.root());
     for mut command in [resolve, build] {
         command
-            .current_dir(&cone)
+            .current_dir(cone)
             .arg("--target")
             .arg(triple)
             .arg("--sysroot")
             .arg(&sysroot);
-        if args.offline {
+        if offline {
             command.arg("--offline");
         }
         let status = command
@@ -129,10 +150,7 @@ fn check(
         if !status.success() {
             return Err(PmError::new(
                 scoop_source::DiagnosticCode::E2121,
-                format!(
-                    "checking {} for {triple} failed with {status}",
-                    plan.coordinate
-                ),
+                format!("checking {} for {triple} failed with {status}", coordinate),
             ));
         }
     }

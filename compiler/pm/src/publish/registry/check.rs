@@ -27,6 +27,15 @@ fn indexes(root: &Path) -> PmResult<BTreeSet<DependencyCoordinateKey>> {
 }
 
 pub fn check(root: &Path, against: &Path) -> PmResult<()> {
+    check_target(root, against, None, |_, _| Ok(()))
+}
+
+pub fn check_target(
+    root: &Path,
+    against: &Path,
+    target: Option<&str>,
+    mut build: impl FnMut(&ConeCoordinate, &Path) -> PmResult<()>,
+) -> PmResult<()> {
     configured(root)?;
     configured(against)?;
     let baseline = indexes(against)?;
@@ -72,12 +81,20 @@ pub fn check(root: &Path, against: &Path) -> PmResult<()> {
             }
             let stage = tempfile::tempdir().map_err(|e| PmError::io(root, e))?;
             let source = root.join(format!("{}.tar.zst", archive_base(&coordinate)));
-            let mut actual = read_release(&source, stage.path())?;
+            let mut actual = read_release(&source, stage.path(), target)?;
             actual.version.yanked = version.yanked;
             if actual.coordinate != coordinate || actual.version != version {
                 return Err(error(format!(
                     "published files do not match index for {coordinate}"
                 )));
+            }
+            if let Some(target) = target
+                && version
+                    .supported_targets
+                    .as_ref()
+                    .is_none_or(|values| values.iter().any(|t| t == target))
+            {
+                build(&coordinate, &stage.path().join("source"))?;
             }
         }
         if let Some((version, _)) = old.first_key_value() {

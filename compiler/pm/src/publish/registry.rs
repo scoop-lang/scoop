@@ -5,7 +5,7 @@ use scoop_manifest::DependencyCoordinateKey;
 use std::collections::BTreeSet;
 
 mod check;
-pub use check::check;
+pub use check::{check, check_target};
 
 #[derive(serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -79,7 +79,7 @@ struct Release {
 }
 
 /// Validate a version's staged input files before publishing its index.
-fn read_release(source: &Path, stage: &Path) -> PmResult<Release> {
+fn read_release(source: &Path, stage: &Path, build_target: Option<&str>) -> PmResult<Release> {
     let snapshot = |from: &Path, name: &str| -> PmResult<PathBuf> {
         let path = stage.join(name);
         fs::copy(from, &path).map_err(|e| PmError::io(from, e))?;
@@ -111,6 +111,15 @@ fn read_release(source: &Path, stage: &Path) -> PmResult<Release> {
         let name = format!("{triple}.tar.zst");
         let archive = snapshot(&parent.join(&name), &name)?;
         archive::extract_native(&archive, &stage.join(&triple), &members)?;
+        if build_target == Some(triple.as_str()) {
+            for name in &members {
+                let destination = expanded.join(name);
+                let parent = destination.parent().expect("native file has a parent");
+                fs::create_dir_all(parent).map_err(|e| PmError::io(parent, e))?;
+                fs::rename(stage.join(&triple).join(name), &destination)
+                    .map_err(|e| PmError::io(&destination, e))?;
+            }
+        }
         let hash = digest(&archive)?;
         files.push((archive, format!("{base}/{name}"), hash.clone()));
         native.insert(triple, hash);
@@ -129,7 +138,7 @@ fn read_release(source: &Path, stage: &Path) -> PmResult<Release> {
 pub fn add(root: &Path, source: &Path) -> PmResult<ConeCoordinate> {
     configured(root)?;
     let stage = tempfile::tempdir().map_err(|e| PmError::io(root, e))?;
-    let release = read_release(source, stage.path())?;
+    let release = read_release(source, stage.path(), None)?;
     let key = DependencyCoordinateKey::from_coordinate(&release.coordinate);
     let _guard = lock(root, &key)?;
     let path = index_path(root, &key);

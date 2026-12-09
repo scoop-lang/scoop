@@ -63,7 +63,20 @@ fn add_waits_for_both_targets_and_check_preserves_old_archives() {
     let coordinate = registry::add(&public, &new).unwrap();
     assert!(registry::add(&public, &new).is_err());
     registry::yank(&public, &coordinate, true).unwrap();
-    registry::check(&public, &baseline).unwrap();
+    let mut built = Vec::new();
+    registry::check_target(
+        &public,
+        &baseline,
+        Some("aarch64-apple-ios-sim"),
+        |coordinate, cone| {
+            built.push(coordinate.clone());
+            assert_eq!(fs::read(cone.join("sim/libdraw.a")).unwrap(), b"sim");
+            assert!(!cone.join("device/libdraw.a").exists());
+            Ok(())
+        },
+    )
+    .unwrap();
+    assert_eq!(built, [coordinate.clone()]);
     registry::yank(&public, &coordinate, false).unwrap();
     let previous = public.join("archives/org.example/draw/1.0.0.tar.zst");
     let mut bytes = fs::read(&previous).unwrap();

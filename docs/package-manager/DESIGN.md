@@ -56,6 +56,8 @@ flowchart TD
 
 ### 2.1 按目标求解和获取静态库
 
+作者清单、按 triple 拆包的实际路径，以及 scoop.ui／scoop.graphics 的采用方式见 [registry 设计 §3.4–3.5](REGISTRY-V1.md#34-按-triple-发布静态库)。
+
 **选版本。** PM 将请求中的目标规范化为 Scoop 的 canonical triple，优先复用本目标仍有效的锁定选择。需要求解时，从包索引读取每个版本的 `supported-targets`，省略该字段的版本可参与任一目标的求解。对合格候选按该目标展开依赖的 `when`，沿用 SemVer、yank 和全图回溯规则。`update --precise` 指定的版本也须支持消费目标。根、path 或 Git Cone 在展开清单后做同样的目标检查，来源覆盖后的候选也要适用于该目标。无解诊断指出依赖路径、版本要求、请求的 triple 和候选声明的目标。
 
 例如，应用要求 `org.example:draw` 的 `^1.4.0`。若 1.4.1 仅支持 iOS 真机，1.4.0 同时支持真机和模拟器，在没有旧 lock 和其他约束时，`aarch64-apple-ios` 选 1.4.1，`aarch64-apple-ios-sim` 选 1.4.0。两个结果各自写入该应用的目标 resolution。模拟器若明确要求 `=1.4.1`，在读取索引后即可报错，此时没有请求任何版本的归档。
