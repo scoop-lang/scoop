@@ -32,6 +32,7 @@ fn candidate(name: &str, version: &str, dependencies: Vec<Requirement>) -> Candi
         },
         dependencies,
         yanked: false,
+        target_mismatch: None,
     }
 }
 
@@ -302,6 +303,7 @@ fn implicit_core_uses_the_explicit_transitive_choice_without_loading_the_sysroot
         },
         dependencies: vec![],
         yanked: false,
+        target_mismatch: None,
     };
     let implicit = Requirement {
         key: core.key(),

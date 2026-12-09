@@ -61,6 +61,8 @@ kind = "executable"
 
 workspace 根用 `[workspace] members = ["app", "library"]` 列出成员目录，可配置 `default-members`。成员通过 `{ workspace = true }` 显式继承根的 `[workspace.cone]` 字段或 `[workspace.dependencies]` 条目。`--workspace` 选择全部成员，`-p group:name` 选择指定成员；`run` 要求所选成员中只有一个 executable。不同程序可以锁定同一依赖的不同版本。
 
+仅支持部分消费目标的 Cone 可在自己的 `[cone]` 表中声明 `supported-targets = ["aarch64-apple-ios", "aarch64-apple-ios-sim"]`。使用 Scoop 目标目录中的 canonical triple，依赖和根都要支持请求的目标。省略该字段可让任一目标参与选择。
+
 每个成员可以在自己的 `Cone.toml` 中添加 `[tool.<名称>]`。例如在 `[tool.bundle]` 中写 `config = "packaging/Bundle.toml"` 即可引用打包配置。外部工具通过 `scoop pm members --json` 读取该成员的具名表，各自解释字段。
 
 非 `scoop` group 的裸版本依赖要求明确的 `[registry] default`；它不会按 `--cone-path` 猜测本地产物。来源写法例如：

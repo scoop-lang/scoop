@@ -83,6 +83,7 @@ impl Catalog<'_> {
             source,
             dependencies,
             yanked: false,
+            target_mismatch: None,
         };
         self.inputs.insert(path.clone(), stamp);
         self.packages.insert(

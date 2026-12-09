@@ -40,6 +40,7 @@ pub fn try_locked(
             candidate.key() == edge.key
                 && candidate.kind == RequestedConeKind::Library
                 && policy.is_locked(candidate)
+                && policy.permitted(candidate)
                 && edge
                     .versions
                     .iter()

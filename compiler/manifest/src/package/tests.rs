@@ -262,3 +262,20 @@ fn conditional_dependency_syntax_is_checked_before_selection() {
         .is_err()
     );
 }
+
+#[test]
+fn supported_targets_require_distinct_canonical_triples() {
+    let parse_targets = |targets| parse(&format!("{CONE}supported-targets = {targets}\n"));
+    let doc = parse_targets("['aarch64-apple-darwin', 'x86_64-unknown-linux-musl']").unwrap();
+    assert_eq!(doc.cone.unwrap().supported_targets.unwrap().value.len(), 2);
+    for targets in [
+        "[]",
+        "['arm64-apple-darwin']",
+        "['unknown']",
+        "['aarch64-apple-darwin', 'aarch64-apple-darwin']",
+    ] {
+        let error = parse_targets(targets).unwrap_err();
+        assert!(error.to_string().contains("supported-targets"));
+        assert!(error.span().is_some());
+    }
+}

@@ -50,6 +50,8 @@ pub(super) struct RawCone {
     pub name: Spanned<String>,
     pub version: Spanned<toml::Value>,
     pub kind: Spanned<String>,
+    #[serde(rename = "supported-targets")]
+    pub supported_targets: Option<Spanned<Vec<String>>>,
     pub license: Option<Spanned<toml::Value>>,
     pub repository: Option<Spanned<toml::Value>>,
     pub description: Option<Spanned<String>>,

@@ -196,6 +196,7 @@ impl Catalog<'_> {
                 },
                 dependencies,
                 yanked: version.yanked,
+                target_mismatch: None,
             };
             self.versions
                 .insert((candidate.key(), candidate.choice()), version.clone());

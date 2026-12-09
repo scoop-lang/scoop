@@ -56,6 +56,8 @@ pub struct Candidate {
     pub source: LockedSource,
     pub dependencies: Vec<Requirement>,
     pub yanked: bool,
+    /// An ineligible version is retained for the resolution diagnostic.
+    pub target_mismatch: Option<String>,
 }
 
 impl Candidate {
@@ -93,7 +95,7 @@ impl ResolvePolicy {
 
     fn permitted(&self, candidate: &Candidate) -> bool {
         let locked = self.is_locked(candidate);
-        if self.strict && !locked {
+        if candidate.target_mismatch.is_some() || (self.strict && !locked) {
             return false;
         }
         if candidate.yanked && (!locked || self.updating(&candidate.key())) {

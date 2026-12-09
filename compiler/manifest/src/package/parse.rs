@@ -81,7 +81,7 @@ pub fn parse_package_manifest(
         ));
     }
     let native = raw.native.parse(catalog)?;
-    let cone = raw.cone.map(cone).transpose()?;
+    let cone = raw.cone.map(|raw| cone(raw, catalog)).transpose()?;
     let windows = crate::windows::parse(
         raw.windows,
         cone.as_ref()
@@ -124,7 +124,10 @@ pub fn parse_package_manifest(
     })
 }
 
-fn cone(value: Spanned<RawCone>) -> Result<ConeDeclaration, ManifestParseError> {
+fn cone(
+    value: Spanned<RawCone>,
+    catalog: &[crate::SourceTarget<'_>],
+) -> Result<ConeDeclaration, ManifestParseError> {
     let span = value.span();
     let raw = value.into_inner();
     let kind = match raw.kind.get_ref().as_str() {
@@ -157,6 +160,7 @@ fn cone(value: Spanned<RawCone>) -> Result<ConeDeclaration, ManifestParseError> 
         version: inheritable(raw.version)?,
         kind,
         kind_span: raw.kind.span(),
+        supported_targets: super::parse_supported_targets(raw.supported_targets, catalog)?,
         metadata: ConeMetadata {
             license: raw.license.map(inheritable).transpose()?,
             repository: raw.repository.map(inheritable).transpose()?,

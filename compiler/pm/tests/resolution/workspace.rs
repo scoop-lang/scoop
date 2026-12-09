@@ -166,3 +166,38 @@ fn target_edges_are_selected_before_sources_overrides_and_lock_binding() {
     );
     assert!(!invoke(root, &locked).status.success());
 }
+
+#[test]
+fn source_targets_apply_to_roots_and_path_dependencies_even_with_a_lock() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    core(root);
+    app(root, "app", "'org.example:draw' = { path = '../draw' }");
+    let path = root.join("draw/Cone.toml");
+    let manifest = cone("draw", "1.0.0");
+    write(&path, &manifest);
+    let target = "aarch64-apple-ios-sim";
+    let args = ["resolve", "--target", target];
+    success(pm(root, &root.join("app"), &args));
+    write(
+        &path,
+        &format!("{manifest}supported-targets = ['aarch64-apple-ios']\n"),
+    );
+    failure(
+        pm(
+            root,
+            &root.join("app"),
+            &["resolve", "--target", target, "--locked"],
+        ),
+        "does not support target aarch64-apple-ios-sim",
+    );
+    failure(
+        pm(root, &root.join("draw"), &args),
+        "supported targets: aarch64-apple-ios",
+    );
+    success(pm(
+        root,
+        &root.join("app"),
+        &["resolve", "--target", "aarch64-apple-ios"],
+    ));
+}

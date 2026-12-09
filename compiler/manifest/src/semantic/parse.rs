@@ -35,6 +35,8 @@ struct RawCone {
     name: Spanned<String>,
     version: Spanned<String>,
     kind: Spanned<String>,
+    #[serde(rename = "supported-targets")]
+    supported_targets: Option<Spanned<Vec<String>>>,
 }
 
 #[derive(Deserialize)]
@@ -87,6 +89,7 @@ pub fn parse_cone_manifest(
     let name_span = raw_cone.name.span();
     let version_span = raw_cone.version.span();
     let kind_span = raw_cone.kind.span();
+    crate::package::parse_supported_targets(raw_cone.supported_targets, catalog)?;
     let group = raw_cone.group.into_inner();
     let name = raw_cone.name.into_inner();
     let version = raw_cone.version.into_inner();

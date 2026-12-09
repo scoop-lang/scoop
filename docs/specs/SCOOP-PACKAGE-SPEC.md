@@ -63,6 +63,8 @@ default = "https://packages.example.org/"
 
 `license`、`repository`、`description`、`readme` 为可选发布/文档元数据；license 为 SPDX 表达式文本，repository 为 URL，readme 为相对路径。文档使用显式 readme；省略时查找 Cone 根下的可选 `README.md`。显式文件缺失报错，其相对资源链接以该文件所在目录为基准。它们不改变 ConeIdentity。未知 semantic 字段及错误类型报 manifest 错误。
 
+可选的 `[cone].supported-targets` 列出本版本支持的 canonical triple，省略表示可选任一目标。显式数组必须非空，目标取自 Scoop 目标目录且不得重复。PM 按根、用途和请求目标选择兼容的版本，工作区成员、path 和 Git Cone 由各自的清单提供目标范围。
+
 ### 2.2 版本语义
 
 依赖 key 是完整 `group:name`，不支持 alias。版本要求采用以下闭合语法，数值部分必须完整写出 `major.minor.patch`：
