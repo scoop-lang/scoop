@@ -31,6 +31,7 @@ impl RawNativeConfig {
     pub(crate) fn parse(
         self,
         catalog: &[crate::SourceTarget<'_>],
+        supported: Option<&[String]>,
     ) -> Result<NativeConfig, ManifestParseError> {
         let config = NativeConfig {
             sources: self
@@ -51,11 +52,7 @@ impl RawNativeConfig {
                 .map(|raw| parse_cxx(raw, catalog))
                 .transpose()?
                 .unwrap_or_default(),
-            libraries: self
-                .libraries
-                .into_iter()
-                .map(|raw| super::libraries::parse(raw, catalog))
-                .collect::<Result<_, _>>()?,
+            libraries: super::libraries::parse_all(self.libraries, catalog, supported)?,
             swift: self
                 .swift
                 .into_iter()

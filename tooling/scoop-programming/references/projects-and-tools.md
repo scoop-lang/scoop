@@ -168,7 +168,7 @@ when = { os = ["darwin", "ios"] }
 
 iOS 包在 `Package.swift` 设置兼容的部署版本，例如 `.iOS(.v17)`。分别使用 `--target aarch64-apple-ios` 和 `--target aarch64-apple-ios-sim` 构建设备与模拟器产物。iOS 私有动态 framework 和资源 bundle 由 Xcode 宿主嵌入应用，系统 framework 沿 SDK 链接。
 
-在同一个 Cone.toml 的 `native.libraries` 中显式声明 bridge 所需的系统／第三方 framework；Swift 包自己的链接设置只用于其构建。第三方库沿现有 `--library-path` 提供位置。
+在同一个 Cone.toml 的 `native.libraries` 中显式声明 bridge 所需的系统／第三方 framework；Swift 包自己的链接设置只用于其构建。第三方静态库可在显式 `kind = "static"` 的 `[[native.libraries]]` 下用 `[native.libraries.files]` 绑定。例如 `aarch64-apple-ios = "native/ios/libdraw.a"`。每个启用该库的支持目标都要有一项。PM 和 driver 将传递依赖的绑定用于链接；也可用 `--library-path` 提供无绑定的逻辑库。
 
 Swift 包根递归参与更新检查，包外本地依赖、第三方 framework、宏／插件输入必须在 `native.swift.inputs` 中列出目录／文件，环境变量列入 env；Scoop 不分析可执行的 Package.swift 来推导依赖。只改 Swift 实现时复用 Scoop `.slib`。`Package.resolved` 固定 Swift 远端选择；命中不调用 Swift。offline／frozen 支持命中复用，SwiftPM 无完整离线构建模式，未命中需先正常构建。
 

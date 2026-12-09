@@ -11,6 +11,7 @@ use crate::{
     build_runtime, read_built_program,
 };
 
+mod bundled;
 mod error;
 mod executable;
 mod outcome;
@@ -75,6 +76,7 @@ fn prepare(
             "native-app requires a native host; run accepts executable Cones",
         ));
     }
+    let bundled = bundled::collect(&graph)?;
     let mut prepared = graph.prepare().map_err(BuildFailure::preparation)?;
     let sources = source_context(&prepared);
     let output = output_path(
@@ -106,9 +108,10 @@ fn prepare(
                 .with_context(graph.warnings(), &sources));
         }
         let finish = || -> BuildResult<_> {
+            let native_outputs = bundled::outputs(graph.swift_products(), &bundled)?;
             if request.emit_slib || matches!(graph, crate::BuildGraphOutcome::Library { .. }) {
                 let native_outputs = scoop_toolchain::native_output::publish_native_outputs(
-                    graph.swift_products(),
+                    native_outputs,
                     &output.path().with_extension("native"),
                     &cache,
                 )
@@ -148,9 +151,6 @@ fn prepare(
                 }
                 return Ok((None, native_outputs));
             }
-            let native_outputs =
-                scoop_toolchain::swift::SwiftProduct::outputs(graph.swift_products())
-                    .map_err(output_error)?;
             let function_order = if request.profile_function_layout {
                 scoop_profile::function_order(
                     graph
@@ -175,6 +175,7 @@ fn prepare(
                 enable_startup_stats: request.enable_startup_stats,
                 output: output.path(),
                 native_outputs: &native_outputs,
+                bundled: &bundled,
                 function_order: &function_order,
             })?;
             if let Some(file) = &linked.debug_file {

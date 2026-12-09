@@ -1,0 +1,106 @@
+schema = 1
+name = "cone-bundled-static-archive"
+inputs = ["app", "draw", "geometry.c"]
+tools = ["scoop", "scoopc", "cc", "ar"]
+when = { os = ["darwin", "linux", "windows"] }
+tags = ["native-link", "package-manager", "compiler-correctness"]
+
+[vars]
+options = ["--release", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "--message-format", "json"]
+
+[[steps]]
+name = "prepare"
+files = [
+    { copy = { from = "${fixture}/app", to = "${work}/app" } },
+    { copy = { from = "${fixture}/draw", to = "${work}/draw" } },
+    { copy = { from = "${fixture}/geometry.c", to = "${work}/geometry.c" } },
+    { write = { path = "${work}/draw/Cone.toml", data = """schema = 1
+[cone]
+group = "dev.example"
+name = "draw"
+version = "1.0.0"
+kind = "library"
+supported-targets = ["${target}"]
+[[native.libraries]]
+name = "geometry"
+kind = "static"
+[native.libraries.files]
+"${target}" = "supplied.a"
+""" } },
+]
+
+[[steps]]
+name = "compile_first"
+argv = ["${cc}", {each = "${cc_args}"}, "-c", "${work}/geometry.c", "-o", "${work}/geometry.o"]
+exit = 0
+stdout = ""
+stderr = ""
+
+[[steps]]
+name = "archive_first"
+argv = ["${ar}", "rcs", "${work}/draw/supplied.a", "${work}/geometry.o"]
+exit = 0
+stdout = ""
+stderr = ""
+
+[[steps]]
+name = "build"
+argv = ["${scoop}", "build", "${work}/app", {each = "${options}"}, {each = "${link_args}"}, "-o", "${work}/viewer.exe"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [{ actual = "${build.result.root.coordinate.name}", equals = "viewer" }]
+
+[[steps]]
+name = "run"
+argv = ["${build.result.output}"]
+exit = 0
+stdout = "42\n"
+stderr = ""
+
+[[steps]]
+name = "library"
+argv = ["${scoop}", "build", "${work}/draw", {each = "${options}"}, {each = "${link_args}"}, "-o", "${work}/draw.slib"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [{ file = "${work}/draw.native/libraries/libgeometry.a", exists = true }]
+
+[[steps]]
+name = "change_native"
+files = [{ replace = { path = "${work}/geometry.c", old = "42", new = "123" } }]
+
+[[steps]]
+name = "compile_second"
+argv = ["${cc}", {each = "${cc_args}"}, "-c", "${work}/geometry.c", "-o", "${work}/geometry.o"]
+exit = 0
+stdout = ""
+stderr = ""
+
+[[steps]]
+name = "archive_second"
+argv = ["${ar}", "rcs", "${work}/draw/supplied.a", "${work}/geometry.o"]
+exit = 0
+stdout = ""
+stderr = ""
+
+[[steps]]
+name = "relink"
+argv = ["${scoop}", "build", "${work}/app", {each = "${options}"}, {each = "${link_args}"}, "-o", "${work}/viewer.exe"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [{ actual = "${relink.result.observations.child_invocations.length}", equals = 0 }, { actual = "${relink.result.link_plan_fingerprint}", not_equals = "${build.result.link_plan_fingerprint}" }]
+
+[[steps]]
+name = "run_updated"
+argv = ["${relink.result.output}"]
+exit = 0
+stdout = "123\n"
+stderr = ""

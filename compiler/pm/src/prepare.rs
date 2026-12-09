@@ -140,6 +140,7 @@ fn project_root(root: ResolvedRoot) -> PmResult<PreparedResolutionV1> {
                     ),
                     config: Box::new(expand_member(
                         member,
+                        Some((&root.resolution.target, &member.directory)),
                         &node.dependencies,
                         include_tests.then_some(node.test_dependencies.as_slice()),
                     )?),
@@ -170,6 +171,7 @@ fn project_root(root: ResolvedRoot) -> PmResult<PreparedResolutionV1> {
 
 fn expand_member(
     member: &crate::WorkspaceMember,
+    native: Option<(&str, &Path)>,
     dependencies: &[ConeCoordinate],
     tests: Option<&[ConeCoordinate]>,
 ) -> PmResult<ExpandedConeInputV1> {
@@ -192,6 +194,18 @@ fn expand_member(
         manifest_text: member.manifest_text.clone(),
         manifest,
         metadata: member.cone.metadata.clone(),
+        static_libraries: native
+            .into_iter()
+            .flat_map(|(triple, root)| {
+                member
+                    .cone
+                    .native
+                    .static_files(triple)
+                    .map(move |(name, path)| {
+                        Ok((name.to_owned(), host(&root.join(path.as_path()))?))
+                    })
+            })
+            .collect::<PmResult<_>>()?,
     })
 }
 
@@ -223,6 +237,15 @@ pub fn bind_library(
         .map_err(|error| PmError::new(error.code(), error.to_string()))?;
     let target = scoop_toolchain::source_target(selection.target().id())
         .map_err(|error| PmError::new(error.code(), error.to_string()))?;
+    if member
+        .document
+        .cone
+        .as_ref()
+        .and_then(|cone| cone.supported_targets.as_ref())
+        .is_some_and(|targets| !targets.value.iter().any(|triple| triple == target.triple))
+    {
+        return Ok(None);
+    }
     let mut actual: std::collections::BTreeMap<_, _> = dependencies
         .iter()
         .map(|edge| (Key::from_coordinate(edge), edge))
@@ -258,7 +281,13 @@ pub fn bind_library(
     {
         return Err(mismatch(&key));
     }
-    expand_member(member, dependencies, None).map(Some)
+    expand_member(
+        member,
+        Some((target.triple, &member.directory)),
+        dependencies,
+        None,
+    )
+    .map(Some)
 }
 
 fn path(carrier: &HostPathCarrier) -> PmResult<std::path::PathBuf> {

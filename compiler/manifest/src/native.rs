@@ -43,6 +43,9 @@ impl NativeConfig {
         projected
             .libraries
             .extend(self.swift.iter().map(SwiftLibrary::requirement));
+        for library in &mut projected.libraries {
+            library.files.clear();
+        }
         projected.swift.clear();
         projected
     }

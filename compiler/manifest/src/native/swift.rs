@@ -78,6 +78,7 @@ impl SwiftLibrary {
             name: self.product.clone(),
             kind: self.library_kind(),
             predicate: self.predicate.clone(),
+            files: Default::default(),
         }
     }
 }

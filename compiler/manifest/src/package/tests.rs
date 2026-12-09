@@ -279,3 +279,52 @@ fn supported_targets_require_distinct_canonical_triples() {
         assert!(error.span().is_some());
     }
 }
+
+#[test]
+fn static_files_cover_exactly_the_active_supported_targets() {
+    let declaration = |kind: &str, files: &str| {
+        format!(
+            "{CONE}supported-targets = ['aarch64-apple-darwin', 'x86_64-unknown-linux-gnu']\n[[native.libraries]]\nname = 'draw'\nkind = '{kind}'\nwhen = {{os = 'linux'}}\nfiles = {files}\n"
+        )
+    };
+    let file = "{x86_64-unknown-linux-gnu='native/libdraw.a'}";
+    let parsed = parse(&declaration("static", file)).unwrap();
+    let files: Vec<_> = parsed
+        .native
+        .static_files("x86_64-unknown-linux-gnu")
+        .collect();
+    assert_eq!(files[0].0, "draw");
+    assert_eq!(files[0].1.as_str(), "native/libdraw.a");
+    assert_eq!(
+        parsed.native.static_files("aarch64-apple-darwin").count(),
+        0
+    );
+    assert_eq!(
+        parsed
+            .native
+            .compiler_projection()
+            .static_files("x86_64-unknown-linux-gnu")
+            .count(),
+        0
+    );
+    for (kind, files) in [
+        ("default", file),
+        ("static", "{}"),
+        ("static", "{x86_64-unknown-linux-gnu='../outside.a'}"),
+        ("static", "{aarch64-apple-darwin='extra.a'}"),
+        (
+            "static",
+            "{x86_64-unknown-linux-gnu='draw.a', x86_64-unknown-linux-musl='other.a'}",
+        ),
+    ] {
+        let error = parse(&declaration(kind, files)).unwrap_err();
+        assert!(error.span().is_some(), "{error}");
+    }
+    let conflicting = format!(
+        "{}\n[[native.libraries]]\nname='draw'\nkind='static'\nwhen={{os='linux'}}\nfiles={{x86_64-unknown-linux-gnu='other.a'}}",
+        declaration("static", file)
+    );
+    let error = parse(&conflicting).unwrap_err();
+    assert!(error.to_string().contains("conflicting"), "{error}");
+    assert!(error.span().is_some());
+}

@@ -341,7 +341,7 @@ driver 消费的是 lock 的精确图和本次已准备好的本地输入。port
 - SourceCone：完整 coordinate、kind、本地 Cone 根、已展开的 manifest 生产配置、所选根需要的测试配置、manifest 诊断来源，以及已绑定的精确 direct 边和测试边。配置含现有源码选择、native 声明、Windows executable 的 subsystem／RC 设置和文档元数据，不含源码正文或完整输入镜像。Windows 设置按语言规范 12.2 解析，保留到单 Cone 编译配置；PM 不读取 RC 内容或发现资源工具。
 - PrebuiltCone：完整 coordinate、本地 `.slib` 位置和精确依赖记录；sysroot 和 artifact 来源均落实为该形式。PM 提取过的必要摘要可随结果交付，但不能作为跳过实际 reader 所需格式/ABI 检查的授权凭据。
 
-版本 13 的共享数据类型位于 `scoop-protocol`，不依赖 PM 的求解或获取实现。请求字段为 `version/cwd/input/members/subprojects/purpose/target/sysroot/artifact_roots/package_cache/lockfile/locked/offline`；`members` 区分 `default`、`all` 和 `packages`。可选的 `subprojects` 指定角色和单项名称或该角色的全部项目。purpose 为 `production/test`。响应使用 `version/workspace/lockfile/resolutions`，每个 resolution 包含根相对路径、根 coordinate、purpose、target 和 nodes。节点包含 `cone`、精确 `dependencies` 与 `test_dependencies`；`cone.input` 区分 `source/prebuilt`。source 携带 `shared_source`：PM 已选的 Git／registry 来源为 true，普通 workspace／path 来源为 false；driver 据此约束 Swift 根 lock 的写入，不检查文件系统来源。source 的 native include 保留普通路径／target sysroot 相对路径种类；交付完整 `ParsedConeManifest`、本地根、原清单路径与文本、展开的文档 metadata。原清单文本仅服务诊断，不作为再次解析的输入；继承条目的诊断 span 指向成员的继承声明。prebuilt 交付本地路径和已有 `ArtifactManifestSummaryV1` 的 canonical CBOR 字节表示，复用既有摘要格式。
+版本 15 的共享数据类型位于 `scoop-protocol`，不依赖 PM 的求解或获取实现。请求字段为 `version/cwd/input/members/subprojects/purpose/target/sysroot/artifact_roots/package_cache/lockfile/locked/offline`；`members` 区分 `default`、`all` 和 `packages`。可选的 `subprojects` 指定角色和单项名称或该角色的全部项目。purpose 为 `production/test`。响应使用 `version/workspace/lockfile/resolutions`，每个 resolution 包含根相对路径、根 coordinate、purpose、target 和 nodes。节点包含 `cone`、精确 `dependencies` 与 `test_dependencies`；`cone.input` 区分 `source/prebuilt`。source 携带 `shared_source`：PM 已选的 Git／registry 来源为 true，普通 workspace／path 来源为 false；driver 据此约束 Swift 根 lock 的写入，不检查文件系统来源。source 的配置以 \`static_libraries\` 提供所选目标的逻辑库名到本地文件路径的绑定，driver 在单 Cone 编译前投影掉文件信息。source 的 native include 保留普通路径／target sysroot 相对路径种类；交付完整 `ParsedConeManifest`、本地根、原清单路径与文本、展开的文档 metadata。原清单文本仅服务诊断，不作为再次解析的输入；继承条目的诊断 span 指向成员的继承声明。prebuilt 交付本地路径和已有 `ArtifactManifestSummaryV1` 的 canonical CBOR 字节表示，复用既有摘要格式。
 
 生产配置只包含生产依赖；仅所选测试根绑定测试配置，传递依赖不携带可激活的测试边。源码配置中的原始 locator 不再参与 driver 发现：所有声明都已绑定到该解析单位内的精确 coordinate。隐式 core 保留在图的精确边中，不伪造原清单中的声明位置。协议边界检查版本、host path、节点/边对应关系及完整引用；不重做版本要求、workspace 继承和来源选择。
 
@@ -489,7 +489,7 @@ Swift 原生库第一阶段实现后，源码包同样包含 `native.swift.packa
 
 ### 9.1 按目标分发随包静态库
 
-本节是待实现的发布与消费合同。schema 1 的 `Cone.toml` 新增可选的 `[cone].supported-targets`，表示该版本支持的消费目标。值为非空数组，各元素取自 Scoop 目标目录的 canonical triple，重复或使用别名均报错。省略表示版本本身未限制目标。依赖和源码条目的 `when` 仍在所选目标内筛选各自的输入。工作区成员、path、Git 和 registry 源码 Cone 使用相同语义。[目标目录](../../compiler/target-data/targets.toml)
+本节定义随包静态库的声明、发布与消费合同。schema 1 的 `Cone.toml` 新增可选的 `[cone].supported-targets`，表示该版本支持的消费目标。值为非空数组，各元素取自 Scoop 目标目录的 canonical triple，重复或使用别名均报错。省略表示版本本身未限制目标。依赖和源码条目的 `when` 仍在所选目标内筛选各自的输入。工作区成员、path、Git 和 registry 源码 Cone 使用相同语义。[目标目录](../../compiler/target-data/targets.toml)
 
 语言规范 12.2.3 的 `[[native.libraries]]` 在显式 `kind = "static"` 时可增加 `files` 表，键为 canonical triple，值为 Cone 根内的相对文件路径。有效目标取 Cone 支持范围与该条目 `when` 的交集。发布时按目标目录检查覆盖，每个有效目标都须有对应文件，范围外的键、空表及同一逻辑库在同一目标绑定不同文件均为声明错误。选中绑定的文件缺失时报错。省略 `files` 的条目沿用已有的显式库目录及系统库查找规则。头文件沿用 `native.include`。
 

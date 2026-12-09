@@ -1,0 +1,8 @@
+schema = 1
+[cone]
+group = "dev.example"
+name = "viewer"
+version = "1.0.0"
+kind = "executable"
+[dependencies]
+"dev.example:draw" = { path = "../draw" }

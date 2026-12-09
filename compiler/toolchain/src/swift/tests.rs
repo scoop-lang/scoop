@@ -141,7 +141,7 @@ public func resource() -> URL { Bundle.module.bundleURL }
     let companion = temp.path().join("client.native");
     let publish = |product: &SwiftProduct| {
         crate::native_output::publish_native_outputs(
-            std::slice::from_ref(product),
+            vec![product.output.clone()],
             &companion,
             &temp.path().join("publication-cache"),
         )

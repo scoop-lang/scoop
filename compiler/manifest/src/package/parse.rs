@@ -80,8 +80,13 @@ pub fn parse_package_manifest(
             entry.span.clone(),
         ));
     }
-    let native = raw.native.parse(catalog)?;
     let cone = raw.cone.map(|raw| cone(raw, catalog)).transpose()?;
+    let supported = cone
+        .as_ref()
+        .and_then(|cone| cone.supported_targets.as_ref());
+    let native = raw
+        .native
+        .parse(catalog, supported.map(|field| field.value.as_slice()))?;
     let windows = crate::windows::parse(
         raw.windows,
         cone.as_ref()

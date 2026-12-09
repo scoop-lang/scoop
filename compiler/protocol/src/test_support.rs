@@ -11,6 +11,7 @@ pub(crate) fn manifest(root: &str) -> CurrentConeRequestV1 {
             input_root: HostPathCarrier::from_path(&root).unwrap(),
             manifest_text: text.into(),
             manifest: scoop_manifest::parse_cone_manifest(text, &[]).unwrap(),
+            static_libraries: Default::default(),
             metadata: Default::default(),
         }),
     }
