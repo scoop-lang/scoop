@@ -9,9 +9,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import package_llvm
-from build_support import RELEASE_CONFIG, ROOT
+from build_support import ROOT
 from download_support import download_directory
 from package_toolchain import argument_parser, build_package
+from release_build import workspace_version
 from target_catalog import current_host
 
 
@@ -94,8 +95,7 @@ def main(argv=None):
     if installer is None:
         parser.error("scoop-install is required in the selected home, ~/.scoop/bin or PATH")
 
-    release = tomllib.loads(RELEASE_CONFIG.read_text(encoding="utf-8"))
-    args.version = f"{release['version']}.local.{datetime.now(UTC):%Y%m%d%H%M%S%f}"
+    args.version = f"{workspace_version()}.local.{datetime.now(UTC):%Y%m%d%H%M%S%f}"
     host = current_host()
     if host is None or args.scope != "all":
         parser.error("local installation requires --scope all on a supported build host")

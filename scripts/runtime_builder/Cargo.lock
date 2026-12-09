@@ -721,7 +721,7 @@ dependencies = [
 
 [[package]]
 name = "scoop"
-version = "0.0.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "clap",
  "dunce",
@@ -752,7 +752,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-api"
-version = "0.0.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "clap",
  "scoop-source",
@@ -763,7 +763,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-ast"
-version = "0.0.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "scoop-identity",
  "scoop-source",
@@ -771,7 +771,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-doc"
-version = "0.0.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "minijinja",
  "pathdiff",
@@ -789,7 +789,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-fmt"
-version = "0.0.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "pretty",
  "scoop-syntax",
@@ -797,7 +797,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-hir"
-version = "0.0.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "imbl",
  "la-arena",
@@ -809,7 +809,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-identity"
-version = "0.0.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "rustc-hash 2.1.3",
  "scoop-wire",
@@ -818,7 +818,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-linker"
-version = "0.0.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "ar_archive_writer",
  "clap",
@@ -839,7 +839,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-lir"
-version = "0.0.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "la-arena",
  "scoop-identity",
@@ -850,7 +850,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-manifest"
-version = "0.0.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "rustix",
  "scoop-identity",
@@ -865,7 +865,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-mir"
-version = "0.0.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "la-arena",
  "scoop-identity",
@@ -876,7 +876,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-parser"
-version = "0.0.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "scoop-ast",
  "scoop-identity",
@@ -887,7 +887,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-process"
-version = "0.0.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "rustix",
  "signal-hook",
@@ -896,7 +896,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-profile"
-version = "0.0.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "scoop-identity",
  "scoop-wire",
@@ -905,7 +905,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-protocol"
-version = "0.0.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "base64",
  "scoop-hir",
@@ -934,7 +934,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-slib"
-version = "0.0.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "object 0.37.3",
  "scoop-hir",
@@ -951,7 +951,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-source"
-version = "0.0.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "annotate-snippets",
  "scoop-identity",
@@ -960,7 +960,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-syntax"
-version = "0.0.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "rowan",
  "scoop-source",
@@ -968,7 +968,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-target-data"
-version = "0.0.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "scoop-identity",
  "scoop-lir",
@@ -979,7 +979,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-toolchain"
-version = "0.0.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "clap",
  "dunce",
@@ -1006,7 +1006,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-wire"
-version = "0.0.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "minicbor",
  "sha2",

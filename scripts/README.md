@@ -179,7 +179,7 @@ python3 scripts/prepare_sysroot.py \
 ```sh
 python3 scripts/checkout_libraries.py
 python3 scripts/package_toolchain.py --target aarch64-apple-darwin
-python3 scripts/release_smoke.py --dist tmp/dist/scoop-0.0.0-dev --work-dir tmp/release-smoke
+python3 scripts/release_smoke.py --dist tmp/dist/scoop-0.1.0-alpha.1 --work-dir tmp/release-smoke
 ```
 
 `--scope shared` 生产一次 skill 与 VSIX 的 `tooling` 归档。`--scope host` 构建当前 host 的二进制、扩展命令、生成器、公共头及示例，然后为负责的每个 triple 生产一个完整的 `target-<triple>`。示例模板取自固定的库仓库。各目标的日常与 profiling 库构建只使用 Scoop 仓库的四个系统 Cone。维护者准备其他库时仍可显式使用 `build_target.py --part vendor-base/base/vendor-gui/gui` 对应的单个步骤。
