@@ -2,6 +2,8 @@
 
 本轮发行使用 schema 3。每个宿主一个工具链，每个目标一个完整目标包，编程 skill 与 VSIX 作为可选 tooling 下载。目标包自带四个系统 Cone、四种 runtime、随附 SDK、离线文档和可用的 profiling 变体。宿主包提供 `scoop-llvm-profdata`，Linux 宿主还提供 `llvm-profgen`。项目依赖通过 PM 获取，缺省 registry 为 `https://registry.scoop-lang.org/`。安装示例见随包 README。
 
+`scoop pm resolve`、`fetch`、`update` 和自动准备依赖的构建命令会显示 registry 下载进度，原生归档标明目标 triple。缓存命中时没有下载日志。可写模式下，PM 会在求解和下载成功后自动重建格式 1 的 `Cone.lock`。`--locked` 和 `--frozen` 仍禁止改写锁文件。
+
 采用共享目标清单后，各宿主的 `scoop-install target list` 提供同一组 triple，默认只装本机目标。`target add` 按需下载对应归档。`target list --installed` 显示本机选择。交叉链接取决于目标 SDK 和外部开发库，跨系统生成的程序要在匹配的环境里运行。
 
 ## 之前发行的记录（schema 2）
