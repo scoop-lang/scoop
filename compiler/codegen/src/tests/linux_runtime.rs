@@ -115,7 +115,7 @@ fn linux_anchors_relocate_nested_roots_across_stack_arguments() {
                 command.arg(workspace.join(source));
             }
             for source in profile
-                .runtime_sources()
+                .runtime_sources(false)
                 .into_iter()
                 .filter(|path| path.starts_with("runtime/src/platform/frame/"))
             {

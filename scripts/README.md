@@ -10,7 +10,7 @@ python3 scripts/checkout_libraries.py
 
 维护脚本与 fixture runner 共用 [`compiler/target-data/targets.toml`](../compiler/target-data/targets.toml) 的目标和宿主事实；目录读取不运行编译器。第三方配置名仍由各自 recipe 按机器／native 环境选择，实际使用的配置进入普通更新记录。
 
-这些脚本供维护仓库和制作发行包时手动运行，不属于 `scoop` 命令，也不由 driver、常规测试或 CI 自动调用。Python 脚本要求 Python 3.11 或更新版本；OpenSSL 解包使用 Python 3.12 或更新版本。
+维护者和 GitHub Actions 显式调用这些脚本准备测试环境和制作发行包。普通 `scoop` 命令与测试本身不会自动执行准备步骤。Python 脚本要求 Python 3.11 或更新版本；OpenSSL 解包使用 Python 3.12 或更新版本。
 
 多个 target 可以并行准备到同一个 sysroot。公共 runtime 头文件共用 sysroot 内的更新记录，并通过已有文件锁协调发布；各 target 的 Cone、runtime 产物与工作目录仍独立。
 
@@ -22,7 +22,7 @@ OpenSSL 的 Darwin/AArch64 构建也保留 Apple Clang 的平台特性，不传 
 
 内置的 `scoop-codec-generator` 和 `scoop-cli-generator` 是随 `scoopc` 安装的宿主程序。开发时用 `cargo build -p scoop-generators --bins` 构建到同一 profile 的工具目录。
 
-五个命令（`scoop`、`scoopc`、`scoop-link`、`scoop-lsp`、`scoop-pm`）的 `--version` 显示相同发行版本与源码 revision。开发构建读取默认版本和当前 Git revision；发行构建显式设置 `SCOOP_RELEASE_VERSION` 与 `SCOOP_SOURCE_REVISION`，不在运行时读取 Git 或发行清单。
+五个命令（`scoop`、`scoopc`、`scoop-link`、`scoop-lsp`、`scoop-pm`）的 `--version` 显示相同发行版本与源码 revision。开发构建使用 [Cargo 工作区](../Cargo.toml)的版本和当前 Git revision。发行构建显式设置 `SCOOP_RELEASE_VERSION` 与 `SCOOP_SOURCE_REVISION`，不在运行时读取 Git 或发行清单。
 
 Windows 安装包将主驱动命名为 `sco.exe`，其版本信息使用 `sco`；其他可执行程序保持原名，macOS／Linux 仍用 `scoop`。Cargo package 和内部输出名继续为 `scoop`／`scoop.exe`，`package_toolchain.py` 组装时只重命名 Windows 主驱动。维护脚本的 `--scoop` 接受实际路径：开发构建可传 `.../release/scoop.exe`，安装包验证传 `.../bin/sco.exe`；外部命令仍以 `scoop-` 开头。
 
@@ -203,9 +203,13 @@ python3 scripts/install_toolchain.py --install-dir "$HOME/.scoop-dev" --jobs 6
 
 `--work-dir`、`--download-dir`、`--llvm-prefix` 和 `--debugger-prefix` 可显式选择资源。未指定时，本地入口复用相邻的 `scoop-dep/downloads`和已准备的 LLVM／LLDB。自动发现的 LLVM SDK 要包含当前宿主打包所需的工具。若候选 SDK 都缺少工具（如 `llvm-profdata`），安装脚本会在所选工作目录构建 LLVM，可复用其中已有的 CMake 对象。Cargo 和 npm 使用调用方的缓存配置。各个本地版本的归档和 manifest 供后续追加组件使用。用 `--skip-docs` 暂缓离线文档入口索引生成，之后用 `scoop-install docs` 补齐。
 
-## GitHub Release
+## GitHub Actions
 
-版本 tag 或显式指定已有 tag 的 workflow dispatch 触发发行。共享作业构建 VSIX 和源码包，四个宿主作业构建 native 工具与分配给它们的目标。烟测合并对应宿主的归档与共同的鸿蒙资源，发布作业汇总本次成功产出的全部片段，先上传归档和固定 manifest，再发布 GitHub Release。[发行工作流](../.github/workflows/release.yml)
+[CI](../.github/workflows/ci.yml) 在拉取请求和推送到 `main` 时运行。它检查工作流、Rust 格式和 Python 脚本，运行维护脚本与 fixture runner 单测。Windows x64 运行编译器前端、各层 lowering 和 fixture runner 测试。macOS ARM64、Linux x86_64 和 Linux ARM64 在原生宿主上准备补丁版 LLVM、四个系统库和 runtime，运行 Clippy、Rust 工作区测试、core 与 std 测试及选定的 CLI fixture。Linux 另准备 GNU 和 musl 的展开库，ARM64 还运行 AAPCS64 参数传递用例。完整 fixture 验收仍按 [runner 说明](../tests/fixture_runner/README.md)单独执行。
+
+[发布工作流](../.github/workflows/release.yml) 仅在推送 `v*` 标签时运行。标签去掉开头的 `v` 后作为打包版本，例如 `v0.1.0-alpha.1` 生成预发布版，`v0.1.0` 生成正式版。工作流先在标签对应的提交上运行 CI，再制作共享的编程 skill 和 VSIX，以及四个宿主的工具链和目标包。两个 Linux 宿主分别构建并烟测本架构的 GNU 和 musl 目标。四个宿主全部通过安装烟测后，发布作业合并并检查归档清单，将组件和 `manifest.toml` 上传至草稿，再公开 GitHub Release。
+
+发布前在仓库的 Actions 变量 `SCOOP_HMOS_NATIVE_SDK` 中填写华为 [Command Line Tools 26.0.0 Release](https://developer.huawei.com/consumer/cn/download/command-line-tools-for-hmos) 的 macOS ARM64 ZIP 下载直链。当前使用 `commandline-tools-mac-arm64-26.0.0.865.zip`，内含 Native SDK `26.0.0.105`。macOS 作业只解压 `command-line-tools/sdk/default/openharmony/native`，为所有宿主准备鸿蒙目标。也可指定构建机上的 native SDK 目录，或以该目录内容为根的 HTTPS 归档。日常 CI 不需要此变量。
 
 ## 独立示例命令
 

@@ -44,12 +44,8 @@ fn main() {
     for name in ["SCOOP_RELEASE_VERSION", "SCOOP_SOURCE_REVISION"] {
         println!("cargo:rerun-if-env-changed={name}");
     }
-    let version = std::env::var("SCOOP_RELEASE_VERSION").unwrap_or_else(|_| {
-        config["version"]
-            .as_str()
-            .expect("release version")
-            .to_owned()
-    });
+    let version = std::env::var("SCOOP_RELEASE_VERSION")
+        .unwrap_or_else(|_| env!("CARGO_PKG_VERSION").to_owned());
     let revision = std::env::var("SCOOP_SOURCE_REVISION")
         .ok()
         .or_else(|| git(&["rev-parse", "HEAD"]))
