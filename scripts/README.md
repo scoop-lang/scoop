@@ -188,7 +188,17 @@ python3 scripts/release_smoke.py --dist tmp/dist/scoop-0.1.0-alpha.1 --work-dir 
 
 各入口共享 `--version`、`--revision`、`--work-dir`、`--output-dir`。可用 `--llvm-prefix`、`--llvm-source`、`--debugger-prefix` 和 `--vscode-extension` 复用既有构建。用 `--prepared-sysroot` 时目标目录须已有全部必需变体；打包入口使用所选目标与四库生成 API 站点。`package_component.py target --target T --prepared-sysroot PATH` 可单独归档已经准备好文档和库的目标。
 
-CI 合并同次发行各作业的 `manifest-*.toml`，核对归档和目标后发布。手动合并使用 `python3 scripts/package_manifest.py --check-archives --output DIST/manifest.toml DIST/manifest-*.toml`。本机只组装部分目标时加 `--local`。组件字段见[发行索引](../docs/distribution/MANIFEST.md)。
+正式发行的所有生产作业和合并步骤都传入同一组 `--release-host`。每个作业只构建本机负责的组件，宿主包内的目标说明覆盖本次完整计划。三宿主示例可在每台机器上分别执行打包命令，将各自 `packages-<host>.list` 所列文件和共享 tooling 收集到 `DIST` 后再合并。
+
+```sh
+set -- --release-host aarch64-apple-darwin --release-host x86_64-unknown-linux-gnu --release-host x86_64-pc-windows-gnullvm
+python3 scripts/package_toolchain.py --scope host "$@"
+python3 scripts/package_manifest.py "$@" --output DIST/manifest.toml DIST/manifest-*.toml
+```
+
+本机只组装部分目标时使用 `--local` 代替整组 `--release-host`。合并局部清单会保留所有实际提供的 triple。从源码安装若继承其他作业的目标，提供包含全部选中资源的 `--prepared-sysroot`。可以使用配套目标的构建目录，也可把各目标归档解压到同一目录，保留库、SDK 及 `share/licenses/`。缺少该目录时在构建前列出无法本地生产的目标，原安装保持不变。组件字段见[发行索引](../docs/distribution/MANIFEST.md)。
+
+`release_smoke.py` 解包当前宿主、tooling 和清单所列的目标，检查宿主元数据与离线 API。它按宿主选择本地链接、移动平台链接与可执行测试。包中含 MinGW 时，macOS 和 Linux 也检查调用 Windows API 的 x64 PE 及 CRT。追加 `--regex-version 0.1.0` 会从默认 registry 取用该版 `scoop.regex`，验证共享源码、每个目标的 PCRE2 归档以及冻结构建。GitHub 发布工作流把各宿主生成的两种 EXE 送到 Windows 运行。
 
 ## 从源码更新本地工具链
 

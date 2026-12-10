@@ -63,7 +63,7 @@ done
 All pages, source text, and search resources are included locally.</p><ul>
 HTML
     while IFS= read -r scoop_target; do
-        if [ -f "$scoop_root/docs/$scoop_target/index.html" ]; then
+        if scoop_installed "$scoop_target" && [ -f "$scoop_root/docs/$scoop_target/index.html" ]; then
             printf '<li><a href="%s/index.html">%s</a></li>\n' "$scoop_target" "$scoop_target"
         fi
     done < "$scoop_plan/targets.list"

@@ -30,15 +30,23 @@ def archive(directory, destination):
 def target_licenses(sysroot, target):
     lib = sysroot / "lib" / target
     source = ROOT / "sysroot/vendor"
+    notices = sysroot / "share/licenses" / f"target-{target}"
+
+    def llvm(component, directory):
+        # A distributed target keeps these files with its notices, outside lib/.
+        built = lib / directory / "LICENSE.TXT"
+        packaged = notices / component / "LICENSE.TXT"
+        return component, [packaged if packaged.is_file() else built]
+
     yield "ryu", package_licenses.license_files(source / "ryu")
     if TARGETS[target]["os"] != "windows":
         yield "libbacktrace", package_licenses.license_files(source / "libbacktrace")
     if TARGETS[target]["os"] in ("linux", "windows"):
-        yield "libunwind", [lib / "unwind/share/libunwind/LICENSE.TXT"]
+        yield llvm("libunwind", "unwind/share/libunwind")
     if linux_compiler_builtins(target):
-        yield "compiler-builtins", [lib / "unwind/share/compiler-rt/LICENSE.TXT"]
+        yield llvm("compiler-builtins", "unwind/share/compiler-rt")
     if target in PROFILING_TARGETS:
-        yield "compiler-rt-profile", [lib / "profiling/compiler-rt/LICENSE.TXT"]
+        yield llvm("compiler-rt-profile", "profiling/compiler-rt")
 
 
 def copy_files(files, stage):
@@ -87,6 +95,7 @@ def publish_locked(args, release, component, target, cid, output, state, sysroot
     if component == "toolchain":
         directory = release_build.host_work(args) / "root"
         data["hosts"] = {args.host: package_manifest.host_entry(args.host, release)}
+        data["planned-targets"] = args.release_targets
     elif component == "tooling":
         directory = args.work_dir / "tools/root"
     else:
@@ -100,6 +109,8 @@ def publish_locked(args, release, component, target, cid, output, state, sysroot
             files.append((sysroot / notices, notices))
         licenses = list(target_licenses(sysroot, target))
         inputs.extend(path for _, paths in licenses for path in paths)
+        if args.host:
+            data["producer"] = args.host
         data["targets"] = {target: {"target": cid, "requirements": release["targets"][target]}}
     paths = [directory] if directory else [path for path, _ in files]
     current = {"inputs": release_build.file_inputs([*inputs, *paths]), "fragment": data.copy()}
@@ -142,6 +153,9 @@ def main():
     if bool(args.target) != target_needed:
         parser.error("select --target for a per-target component only")
     release = release_build.configure(args, host_required=args.component == "toolchain")
+    if args.component == "toolchain":
+        plan = release_build.host_work(args) / "root/share/scoop/install/targets.list"
+        args.release_targets = plan.read_text(encoding="utf-8").splitlines()
     publish(args, release, args.component, args.target, args.prepared_sysroot)
 
 

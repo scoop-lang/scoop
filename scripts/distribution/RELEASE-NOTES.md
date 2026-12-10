@@ -2,6 +2,8 @@
 
 本轮发行使用 schema 3。每个宿主一个工具链，每个目标一个完整目标包，编程 skill 与 VSIX 作为可选 tooling 下载。目标包自带四个系统 Cone、四种 runtime、随附 SDK、离线文档和可用的 profiling 变体。宿主包提供 `scoop-llvm-profdata`，Linux 宿主还提供 `llvm-profgen`。项目依赖通过 PM 获取，缺省 registry 为 `https://registry.scoop-lang.org/`。安装示例见随包 README。
 
+采用共享目标清单后，各宿主的 `scoop-install target list` 提供同一组 triple，默认只装本机目标。`target add` 按需下载对应归档。`target list --installed` 显示本机选择。交叉链接取决于目标 SDK 和外部开发库，跨系统生成的程序要在匹配的环境里运行。
+
 ## 之前发行的记录（schema 2）
 
 新增 `scoop pgo instrument/optimize`：训练使用 profiling/full，反馈构建复用实际项目与参数，生成无探针的 release binary。支持追加及外部训练、独立数据目录和优化决策报告；需要所选目标的 profiling 组件。

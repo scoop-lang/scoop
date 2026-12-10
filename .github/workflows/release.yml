@@ -19,6 +19,8 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       revision: ${{ steps.version.outputs.revision }}
       prerelease: ${{ steps.version.outputs.prerelease }}
+      matrix: ${{ steps.version.outputs.matrix }}
+      hosts: ${{ steps.version.outputs.hosts }}
     steps:
       - name: Check the HarmonyOS SDK setting before starting the builds
         if: vars.SCOOP_HMOS_NATIVE_SDK == ''
@@ -40,6 +42,19 @@ jobs:
             echo "revision=$(git rev-parse HEAD)"
             echo "prerelease=$prerelease"
           } >> "$GITHUB_OUTPUT"
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          builders = {
+              "aarch64-apple-darwin": "xcode-27",
+              "x86_64-pc-windows-gnullvm": "windows-2025",
+              "x86_64-unknown-linux-gnu": "ubuntu-26.04",
+              "aarch64-unknown-linux-gnu": "ubuntu-26.04-arm",
+          }
+          print("hosts=" + " ".join(builders))
+          print("matrix=" + json.dumps({"include": [
+              {"runner": runner, "host": host} for host, runner in builders.items()
+          ]}))
+          PY
 
   ci:
     needs: version
@@ -76,22 +91,14 @@ jobs:
     needs: [version, ci]
     strategy:
       fail-fast: false
-      matrix: &hosts
-        include:
-          - runner: xcode-27
-            host: aarch64-apple-darwin
-          - runner: windows-2025
-            host: x86_64-pc-windows-gnullvm
-          - runner: ubuntu-26.04
-            host: x86_64-unknown-linux-gnu
-          - runner: ubuntu-26.04-arm
-            host: aarch64-unknown-linux-gnu
+      matrix: ${{ fromJSON(needs.version.outputs.matrix) }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 360
     env:
       RELEASE_VERSION: ${{ needs.version.outputs.version }}
       SOURCE_REVISION: ${{ needs.version.outputs.revision }}
       PACKAGE_HOST: ${{ matrix.host }}
+      RELEASE_HOSTS: ${{ needs.version.outputs.hosts }}
       BUILD_JOBS: '3'
     defaults:
       run:
@@ -200,6 +207,8 @@ jobs:
               '--download-dir', str(downloads),
               '--jobs', os.environ['BUILD_JOBS'], '--python-license', str(license_file),
           ]
+          for producer in os.environ['RELEASE_HOSTS'].split():
+              arguments += ['--release-host', producer]
           suffix = '.exe' if sys.platform == 'win32' else ''
           for component, option, executable in (
               ('llvm', '--llvm-prefix', 'llvm-config'),
@@ -230,10 +239,14 @@ jobs:
       - name: Select the archives and fragments from this build
         run: |
           cd "tmp/dist/scoop-$RELEASE_VERSION"
-          mkdir -p ../../release-host ../../release-hmos
+          mkdir -p ../../release-host ../../release-hmos ../../release-mingw
           while IFS= read -r file; do
             file=${file%$'\r'}
-            case "$file" in *-aarch64-unknown-linux-ohos.*) mv "$file" ../../release-hmos/ ;; *) mv "$file" ../../release-host/ ;; esac
+            case "$file" in
+              *-aarch64-unknown-linux-ohos.*) mv "$file" ../../release-hmos/ ;;
+              *-windows-llvm-mingw-*) mv "$file" ../../release-mingw/ ;;
+              *) mv "$file" ../../release-host/ ;;
+            esac
           done < "packages-$PACKAGE_HOST.list"
       - uses: actions/upload-artifact@v7
         with:
@@ -248,12 +261,19 @@ jobs:
           path: tmp/release-hmos/*
           compression-level: 0
           if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'Windows'
+        with:
+          name: scoop-release-mingw
+          path: tmp/release-mingw/*
+          compression-level: 0
+          if-no-files-found: error
 
   smoke:
     needs: [version, shared, package]
     strategy:
       fail-fast: false
-      matrix: *hosts
+      matrix: ${{ fromJSON(needs.version.outputs.matrix) }}
     runs-on: ${{ matrix.runner }}
     defaults:
       run:
@@ -285,13 +305,50 @@ jobs:
         with:
           name: scoop-release-hmos
           path: packages
-      - name: Install shared and native packages and exercise the tools
+      - uses: actions/download-artifact@v8
+        with:
+          name: scoop-release-mingw
+          path: packages
+      - name: Exercise local targets and cross-link the Windows probes
         run: |
           python scripts/package_manifest.py --local --output packages/manifest.toml packages/manifest-*.toml
-          python scripts/release_smoke.py --dist packages --work-dir "tmp/release smoke"
+          python scripts/release_smoke.py --dist packages --work-dir "tmp/release smoke" --regex-version 0.1.0
+      - uses: actions/upload-artifact@v7
+        with:
+          name: scoop-probes-${{ matrix.host }}
+          path: tmp/release smoke/cross/regex-*.exe
+          if-no-files-found: error
+
+  verify-windows:
+    needs: [version, smoke]
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.revision }}
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: scoop-probes-*
+          path: probes
+      - name: Run both CRT variants from every build host
+        env:
+          RELEASE_HOSTS: ${{ needs.version.outputs.hosts }}
+        shell: bash
+        run: |
+          PYTHONPATH=scripts python - <<'PY'
+          import os
+          from pathlib import Path
+          from release_mingw import run_probes
+          for host in os.environ['RELEASE_HOSTS'].split():
+              run_probes(Path('probes') / ('scoop-probes-' + host))
+          PY
 
   publish:
-    needs: [version, smoke]
+    needs: [version, verify-windows]
     runs-on: ubuntu-26.04
     permissions:
       contents: write
@@ -306,7 +363,12 @@ jobs:
           path: packages
           merge-multiple: true
       - name: Merge the release manifest
-        run: python3 scripts/package_manifest.py --check-archives --output packages/manifest.toml packages/manifest-*.toml
+        env:
+          RELEASE_HOSTS: ${{ needs.version.outputs.hosts }}
+        run: |
+          plan=()
+          for host in $RELEASE_HOSTS; do plan+=(--release-host "$host"); done
+          python3 scripts/package_manifest.py "${plan[@]}" --check-archives --output packages/manifest.toml packages/manifest-*.toml
       - name: Publish all packages to GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}

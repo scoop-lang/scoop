@@ -5,7 +5,14 @@ import json
 import tomllib
 from pathlib import Path
 
-from target_catalog import IOS_TARGETS, host_definition
+from target_catalog import (
+    HOST_NAMES,
+    IOS_TARGETS,
+    TARGETS,
+    host_definition,
+    ordered_targets,
+    release_plan,
+)
 
 IDENTITY = ("schema", "release", "version", "revision")
 SECTIONS = ("hosts", "targets", "archives")
@@ -36,46 +43,44 @@ def write(path, manifest):
 
 def host_entry(host, release):
     info = host_definition(host)
-    targets = info["distribution_targets"]
     requirements = release["targets"][info["default_target"]].copy()
     if info["system"] == "Darwin":
         requirements["minimum_os"] = release["macos_host_minimum"]
-    entry = {
+    return {
         "toolchain": "toolchain-" + host,
         "default-target": info["default_target"],
-        "targets": targets,
         "requirements": requirements,
     }
-    if ios := [name for name in targets if name in IOS_TARGETS]:
-        entry["ios"] = ios
-    return entry
 
 
 def validate(manifest):
-    if manifest["schema"] != 3 or not manifest["hosts"]:
-        raise ValueError("Expected a schema 3 release with host components")
+    if manifest["schema"] != 3 or not manifest["hosts"] or not manifest["targets"]:
+        raise ValueError("Expected a schema 3 release with host and target components")
+    targets = manifest["targets"]
+    if unknown := targets.keys() - TARGETS.keys():
+        raise ValueError(f"Unknown targets: {sorted(unknown)}")
     references = {manifest["tooling"]}
-    targets = set()
     for host, entry in manifest["hosts"].items():
-        if entry["default-target"] not in entry["targets"]:
-            raise ValueError(f"Missing default target for {host}")
-        if set(entry.get("ios", ())) - set(entry["targets"]):
-            raise ValueError(f"Incomplete iOS selection for {host}")
+        if entry["toolchain"] != "toolchain-" + host:
+            raise ValueError(f"Incorrect toolchain for {host}")
         references.add(entry["toolchain"])
-        targets.update(entry["targets"])
-    if targets != manifest["targets"].keys():
+    for target, entry in targets.items():
+        if entry["target"] != "target-" + target:
+            raise ValueError(f"Incorrect archive for {target}")
+        references.add(entry["target"])
+    archives = manifest["archives"]
+    if references != archives.keys():
         raise ValueError(
-            f"Target list differs from the available target packages: {targets ^ manifest['targets'].keys()}"
+            f"Archive list differs from component references: {sorted(references ^ archives.keys())}"
         )
-    references.update(entry["target"] for entry in manifest["targets"].values())
-    if references != manifest["archives"].keys():
-        raise ValueError(
-            f"Archive list differs from the component references: {references ^ manifest['archives'].keys()}"
-        )
+    if len({archive["path"] for archive in archives.values()}) != len(archives):
+        raise ValueError("Multiple components share an archive path")
 
 
-def merge(paths, *, local=False):
+def merge(paths, *, local=False, release_hosts=None):
     combined = {section: {} for section in SECTIONS}
+    host_plans = {}
+    producers = {}
     for path in paths:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
         for key in IDENTITY:
@@ -84,20 +89,43 @@ def merge(paths, *, local=False):
             combined[key] = data[key]
         for section in SECTIONS:
             for key, value in data.get(section, {}).items():
-                if key in combined[section] and combined[section][key] != value:
-                    raise ValueError(f"Conflicting {section}.{key} in {path}")
+                if key in combined[section]:
+                    raise ValueError(f"Duplicate or conflicting {section}.{key} in {path}")
                 combined[section][key] = value
+        for target in data.get("targets", {}):
+            producers[target] = data.get("producer")
+        for host in data.get("hosts", {}):
+            host_plans[host] = data.get("planned-targets")
     combined["tooling"] = "tooling"
-    if local:
-        for host in combined["hosts"].values():
-            host["targets"] = [
-                target for target in host["targets"] if target in combined["targets"]
-            ]
-            if host.get("ios") and not set(host["ios"]).issubset(host["targets"]):
-                del host["ios"]
-            if host["targets"] and host["default-target"] not in host["targets"]:
-                host["default-target"] = host["targets"][0]
+    hosts, targets = combined["hosts"], combined["targets"]
+    if not local:
+        expected_hosts = release_hosts or list(hosts)
+        if missing := hosts.keys() ^ set(expected_hosts):
+            raise ValueError(f"Release host set differs from plan: {sorted(missing)}")
+        plan = release_plan(expected_hosts)
+        for triple, producer in plan.items():
+            if triple not in targets:
+                raise ValueError(f"Missing target {triple} from {producer}")
+            if producers[triple] != producer:
+                raise ValueError(f"Expected {triple} from {producer}, got {producers[triple]}")
+        if extra := targets.keys() - plan.keys():
+            raise ValueError(f"Unplanned targets: {sorted(extra)}")
     validate(combined)
+    for name, host in hosts.items():
+        ordered = ordered_targets(name, targets, local=local)
+        if not local:
+            if host["default-target"] != ordered[0]:
+                raise ValueError(f"Expected default target {ordered[0]} for {name}")
+            if host_plans[name] != ordered:
+                raise ValueError(
+                    f"Host {name} was assembled for a different target list: {host_plans[name]} (expected {ordered})"
+                )
+        host["default-target"] = ordered[0]
+        host["targets"] = ordered
+        if set(IOS_TARGETS).issubset(targets):
+            host["ios"] = list(IOS_TARGETS)
+        else:
+            host.pop("ios", None)
     return combined
 
 
@@ -114,10 +142,18 @@ def main():
         action="store_true",
         help="Check files and sizes in the output directory before release",
     )
+    parser.add_argument(
+        "--release-host",
+        choices=HOST_NAMES,
+        action="append",
+        help="Required production host (repeat for all jobs)",
+    )
     parser.add_argument("fragments", type=Path, nargs="+")
     args = parser.parse_args()
-    manifest = merge(args.fragments, local=args.local)
-    if args.check_archives:
+    if args.local == bool(args.release_host):
+        parser.error("select --local or specify all --release-host jobs")
+    manifest = merge(args.fragments, local=args.local, release_hosts=args.release_host)
+    if not args.local or args.check_archives:
         for entry in manifest["archives"].values():
             path = args.output.parent / entry["path"]
             if path.stat().st_size != entry["size"]:

@@ -27,7 +27,7 @@ class PostInstallTests(unittest.TestCase):
         lib.mkdir(parents=True)
         (lib / "scoop.core.slib").touch()
         site = self.root / "docs" / target
-        site.mkdir(parents=True)
+        site.mkdir(parents=True, exist_ok=True)
         (site / "index.html").write_text("Prebuilt API")
 
     def index(self, shell, *args):
@@ -40,6 +40,10 @@ class PostInstallTests(unittest.TestCase):
 
     def exercise(self, shell):
         self.target(GNU)
+        # A prebuilt site by itself does not install its target libraries.
+        site = self.root / "docs" / MUSL
+        site.mkdir(parents=True)
+        (site / "index.html").write_text("Prebuilt API")
         result = self.index(shell, "--all-targets")
         self.assertEqual(result.returncode, 0, result.stderr)
         index = self.root / "docs/index.html"

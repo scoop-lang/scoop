@@ -10,6 +10,7 @@ with CATALOG_PATH.open("rb") as source:
 
 TARGETS = {target["canonical"]: target for target in _catalog["targets"]}
 HOSTS = _catalog["hosts"]
+HOST_NAMES = tuple(host["rust_target"] for host in HOSTS)
 TARGET_FACTS = {
     name: {key: target[key] for key in ("os", "arch", "env")} for name, target in TARGETS.items()
 }
@@ -43,12 +44,37 @@ HMOS_NATIVE_TARGETS = {HMOS_TARGET: (None, "clang")}
 
 
 def produced_targets(host):
-    """HMOS components are built once; every host advertises the shared target."""
+    """Only the Apple Silicon job produces the shared HMOS package."""
     return [
         target
         for target in host_definition(host)["distribution_targets"]
         if target != HMOS_TARGET or host == HMOS_PRODUCER
     ]
+
+
+def release_plan(hosts):
+    """Map each target to its sole producer in this release."""
+    producers = {}
+    for host in hosts:
+        if host not in HOST_NAMES:
+            raise ValueError(f"Unknown release host {host}")
+        for target in produced_targets(host):
+            if target in producers:
+                raise ValueError(
+                    f"Duplicate producers for {target}: {producers[target]} and {host}"
+                )
+            producers[target] = host
+    return producers
+
+
+def ordered_targets(host, targets, *, local=False):
+    """Use the same initial selection and ordering in the host archive and index."""
+    default = host_definition(host)["default_target"]
+    if default not in targets:
+        if not local or not targets:
+            raise ValueError(f"Missing default target {default} for {host}")
+        default = next(iter(targets))
+    return [default, *sorted(set(targets) - {default})]
 
 
 def ios_sdk(target):
