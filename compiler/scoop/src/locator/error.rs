@@ -153,19 +153,9 @@ impl fmt::Display for DependencyLocatorError {
             } => {
                 write!(
                     formatter,
-                    "sysroot artifact {coordinate} for {target} was not found at {}",
+                    "sysroot artifact {coordinate} for {target} was not found at {}. For an installed toolchain, run `scoop-install target add {target}`",
                     path.display()
-                )?;
-                if path.parent().is_some_and(|parent| {
-                    parent.ends_with("profiling/instrumented")
-                        || parent.ends_with("profiling/release")
-                }) {
-                    write!(
-                        formatter,
-                        "; install the complete target package with `scoop-install target add {target}`"
-                    )?;
-                }
-                Ok(())
+                )
             }
             Self::AmbiguousArtifact {
                 coordinate,

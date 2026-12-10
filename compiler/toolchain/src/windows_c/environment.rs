@@ -2,6 +2,22 @@ use std::ffi::OsString;
 
 use super::*;
 
+#[cfg(all(test, not(windows)))]
+#[test]
+fn msvc_cross_build_explains_the_required_sdk_layout() {
+    let error = WindowsCEnvironment::resolve(
+        scoop_target_data::WINDOWS_X86_64_MSVC_UCRT,
+        Path::new("clang"),
+        None,
+        None,
+    )
+    .unwrap_err();
+    assert!(error.0.contains("msvc.toml"));
+    for field in ["--native-sysroot", "vc_tools", "windows_sdk", "sdk_version"] {
+        assert!(error.2[0].message.contains(field));
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct WindowsCEnvironment {
     pub(crate) machine: crate::windows_machine::WindowsToolchainMachine,
@@ -106,7 +122,10 @@ impl WindowsCEnvironment {
                 lib.join("um").join(machine.msvc_library_directory()),
             ];
         } else {
-            environment.discover_microsoft()?;
+            environment.discover_microsoft().map_err(|cause| cause.with_help(
+                scoop_source::DiagnosticCode::H2301,
+                format!("for {}, point --native-sysroot at a directory containing msvc.toml with [msvc] vc_tools, windows_sdk and sdk_version", target.contract().canonical_triple()),
+            ))?;
         }
         Ok(environment)
     }
@@ -118,10 +137,6 @@ impl WindowsCEnvironment {
                 error(
                     scoop_source::DiagnosticCode::E2302,
                     "no Microsoft C++ Build Tools and Windows SDK found".to_owned(),
-                )
-                .with_help(
-                    scoop_source::DiagnosticCode::H2301,
-                    "provide an explicit native sysroot",
                 )
             })?;
         // find-msvc-tools reuses an initialized developer shell without

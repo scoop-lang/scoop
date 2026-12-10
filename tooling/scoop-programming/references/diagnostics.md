@@ -37,3 +37,5 @@
 外部命令成功且输出为空仍是成功；非零退出、信号终止、启动失败和通信失败有不同含义。进程、文件或网络的测试替身保留这些区别，再用少量受控的真实集成验证管道与收尾。
 
 先核对真实 TTY、服务监听、目标库和 native 资源等运行前提。缓存清理不会修复类型、import 或语义问题；不要将清空缓存、重建 sysroot 或换版本作为默认排错步骤。
+
+跨目标构建时，先按报错路径区分缺少的输入。安装版的 `lib/<triple>/` 缺系统库或 runtime 时，用 `scoop-install target list` 查看当前版本，按需执行 `scoop-install target add <triple>`。自备 Scoop 资源用 `--sysroot` 选择。目标 libc 头、MSVC 的 Windows SDK 等外部资源使用 `--native-sysroot`，Linux 驱动可用 `--cc` 指定。若程序已生成但宿主无法启动，使用 `build` 或 `test --no-run` 生成产物，再交给相应环境运行。

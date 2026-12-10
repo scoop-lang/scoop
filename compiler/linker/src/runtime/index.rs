@@ -25,14 +25,19 @@ impl RuntimeObjectSet {
         let path = std::path::absolute(path)
             .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
         let bytes = std::fs::read(&path).map_err(|cause| {
-            error(
-                scoop_source::DiagnosticCode::E2201,
-                format!(
-                    "runtime index {} for {}: {cause}",
-                    path.display(),
-                    target.contract().canonical_triple()
-                ),
-            )
+            let triple = target.contract().canonical_triple();
+            let mut message = format!("runtime index {} for {triple}: {cause}", path.display());
+            if cause.kind() == std::io::ErrorKind::NotFound
+                && path.ends_with("index.cbor")
+                && path
+                    .ancestors()
+                    .any(|dir| dir.ends_with(Path::new("lib").join(triple)))
+            {
+                message.push_str(&format!(
+                    ". For an installed toolchain, run `scoop-install target add {triple}`"
+                ));
+            }
+            error(scoop_source::DiagnosticCode::E2201, message)
         })?;
         let index: Index = decode_canonical(&bytes)
             .map_err(|cause| error(scoop_source::DiagnosticCode::E2307, cause))?;

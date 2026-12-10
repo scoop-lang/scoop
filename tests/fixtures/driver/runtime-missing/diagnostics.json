@@ -1,7 +1,7 @@
 [
   {
     "code": "E2201",
-    "message": "runtime index ${work}/sysroot/lib/${target}/runtime/index.cbor for ${target}: No such file or directory (os error 2)",
+    "message": "runtime index ${work}/sysroot/lib/${target}/runtime/index.cbor for ${target}: No such file or directory (os error 2). For an installed toolchain, run `scoop-install target add ${target}`",
     "notes": [],
     "origin": {
       "kind": "host",

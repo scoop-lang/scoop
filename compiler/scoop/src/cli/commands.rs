@@ -103,14 +103,35 @@ pub(super) fn execute(
                 );
             }
             let request = requests.pop().expect("one selected root");
+            let triple = request
+                .graph
+                .target_selection()
+                .target()
+                .contract()
+                .canonical_triple();
             let cwd = request.cwd.clone();
             let result = scoop::build(request)?;
             reporter.built(&result).map_err(config)?;
             match result {
                 BuildOutcome::Executable {
                     build, executable, ..
-                } => super::run::program(&executable, &build.output, &args.program_args, &cwd)
-                    .map(CommandOutcome::Child),
+                } => {
+                    let status = super::run::program(
+                        &executable,
+                        &build.output,
+                        &args.program_args,
+                        &cwd,
+                        triple,
+                    )?;
+                    // Some Unix launchers report an incompatible executable via the child status.
+                    if !status.success()
+                        && matches!(reporter.0, MessageFormat::Human)
+                        && scoop_toolchain::host_target_triple().ok() != Some(triple)
+                    {
+                        eprintln!("{}", scoop_toolchain::execution_error(triple, status));
+                    }
+                    Ok(CommandOutcome::Child(status))
+                }
                 _ => Err(config("run did not produce an executable")),
             }
         }
@@ -165,6 +186,11 @@ pub(super) fn execute(
                     super::test_run::Options {
                         isolate,
                         nocapture: args.nocapture,
+                        triple: summary
+                            .target_selection()
+                            .target()
+                            .contract()
+                            .canonical_triple(),
                     },
                     &cwd,
                     reporter,

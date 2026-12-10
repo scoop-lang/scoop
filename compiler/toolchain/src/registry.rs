@@ -133,6 +133,17 @@ impl ResolvedTargetProfile {
 }
 
 pub fn host_target_triple() -> Result<&'static str, ToolchainError> {
+    Ok(current_host()?.default_target)
+}
+
+pub fn execution_error(target: &str, cause: impl std::fmt::Display) -> String {
+    match current_host() {
+        Ok(host) => format!("program for {target} on host {}: {cause}", host.rust_target),
+        Err(host) => format!("program for {target} ({host}): {cause}"),
+    }
+}
+
+fn current_host() -> Result<&'static scoop_target_data::HostDefinition, ToolchainError> {
     let os = std::env::consts::OS;
     let arch = std::env::consts::ARCH;
     let environment = if cfg!(target_env = "musl") {
@@ -140,14 +151,12 @@ pub fn host_target_triple() -> Result<&'static str, ToolchainError> {
     } else {
         ""
     };
-    scoop_target_data::host(os, arch, environment)
-        .map(|host| host.default_target)
-        .ok_or_else(|| {
-            ToolchainError::new(
-                scoop_source::DiagnosticCode::E2301,
-                format!("unsupported host {arch}-{os}-{environment}"),
-            )
-        })
+    scoop_target_data::host(os, arch, environment).ok_or_else(|| {
+        ToolchainError::new(
+            scoop_source::DiagnosticCode::E2301,
+            format!("unsupported host {arch}-{os}-{environment}"),
+        )
+    })
 }
 
 pub fn select_target(triple: &str) -> Result<ValidatedLirTargetSelection, ToolchainError> {

@@ -59,6 +59,8 @@ Apple 部署平台是目录的显式目标事实，选择对应的 SDK、带版�
 
 output target、编译器 host 与发行资源是三个独立支持结果。backend 能发射某一 output target 不自动要求同架构 host 包，也不证明该 target 的 runtime、系统库和发行资源已经准备；反向也不能由 host 可执行或资源目录推定 output target 已完成 ABI、GC、EH 与链接验收。
 
+缺少所选目标的系统库或 runtime 索引时，诊断包含 canonical triple、实际查找路径和发行安装使用的 `scoop-install target add <triple>` 提示。需要原生工具时才解析相应输入。Linux 驱动或 libc 头探测失败、MSVC 缺少外部 SDK 时保留原始错误，说明所需目标环境和适用的 `--cc`、`--native-sysroot` 配置。执行 `run`、`test` 或 PGO 采集程序失败时报告程序目标、当前宿主和系统错误，允许系统已有的兼容执行环境工作。构建完成无需本机能执行产物。
+
 Darwin/amd64 使用 `org.scoop-lang.backend-profile/llvm-22-1-darwin-x86-64/1`，CPU 基线为 x86-64，LLVM data layout 为 `e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128`。Scoop 小值／interface 分量规则复用现有实现；C 固定签名使用 SysV AMD64 分类，包含 narrow integer 扩展、整 aggregate 的寄存器耗尽回退、byval 与 sret。EH 使用 Darwin 系统 unwind 与 Dwarf personality，LSDA 为 LPStart `0xff`、type table `0x9b`、call-site `0x01`，无 type table 时允许 `0xff`。managed frame 明确选择 SysV AMD64 固定帧，配套 Mach-O anchor 使用 Apple 符号命名，保持 frame pointer、禁用 red zone 与尾调用。
 
 Darwin 两个架构分别使用自身 target sysroot。amd64 的 generated-C、native、runtime 和 startup 同样显式选择 x86-64 CPU、目标 SDK 与部署版本。两个架构的发行目标库、runtime 与配套原生库均以 macOS 15.0 为最低部署版本。编译器及 LLVM／LLDB 宿主工具单独采用 macOS 27.0.1 基线。AArch64 宿主发行携带两个 Darwin 目标的 lib 组件包，amd64 宿主默认并携带 amd64 目标，发行组合与运行能力分别判断。

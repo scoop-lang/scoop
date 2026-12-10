@@ -47,7 +47,11 @@ pub fn resolve_linux_c_toolchain(
         .unwrap_or_else(|| Path::new(default_driver));
     let search_path = std::env::var_os("PATH")
         .ok_or_else(|| error(scoop_source::DiagnosticCode::E2302, "PATH is not set"))?;
-    let driver = find_program(selected_driver.as_os_str(), &search_path)?;
+    let triple = target.contract().canonical_triple();
+    let driver = find_program(selected_driver.as_os_str(), &search_path).map_err(|cause| {
+        cause.with_help(scoop_source::DiagnosticCode::H2301,
+            format!("install the {default_driver} driver for {triple} or select a matching C driver with --cc"))
+    })?;
     // Only a wrapper that actually reads REALGCC receives this environment input.
     let real_gcc = underlying_compiler(
         uses_real_gcc(&driver)?,
@@ -87,7 +91,12 @@ pub fn resolve_linux_c_toolchain(
         format!("{PROBE_PREFIX}{libc_check}\nint scoop_linux_c_probe(void) {{ return 0; }}\n"),
     )
     .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?;
-    let macros = run(paths.command().args(["-dM", "-E"]).arg(&source))?;
+    let macros = run(paths.command().args(["-dM", "-E"]).arg(&source)).map_err(|cause| {
+        let libc = match selected.libc { LinuxLibc::Gnu => "glibc", LinuxLibc::Musl => "musl" };
+        cause.with_help(scoop_source::DiagnosticCode::H2301, format!(
+            "check the {libc} development headers for {triple}. Select the target SDK with --native-sysroot or a matching C driver with --cc"
+        ))
+    })?;
     let macros_text = std::str::from_utf8(&macros.stdout)
         .map_err(|cause| error(scoop_source::DiagnosticCode::E2303, cause))?;
     let configuration = sha256(&macros.stdout);

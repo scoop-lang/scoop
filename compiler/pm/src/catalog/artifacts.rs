@@ -7,7 +7,16 @@ use super::*;
 
 impl Catalog<'_> {
     pub(super) fn artifact(&mut self, path: &Path, source: LockedSource) -> PmResult<Candidate> {
-        let path = fs::canonicalize(path).map_err(|error| PmError::io(path, error))?;
+        let path = fs::canonicalize(path).map_err(|error| {
+            if error.kind() == std::io::ErrorKind::NotFound && let LockedSource::Sysroot { name } = &source {
+                let target = self.options.target.target().contract().canonical_triple();
+                return PmError::new(scoop_source::DiagnosticCode::E2101, format!(
+                    "system library {name} for {target} was not found at {}. For an installed toolchain, run `scoop-install target add {target}`",
+                    path.display()
+                ));
+            }
+            PmError::io(path, error)
+        })?;
         let source = match source {
             LockedSource::Artifact { .. } => LockedSource::Artifact {
                 path: self.lock_path(&path)?,
@@ -198,20 +207,6 @@ impl Catalog<'_> {
                 &library_root
             };
             let path = library_root.join(format!("{}.slib", requirement.key.name()));
-            if (library_root.ends_with("profiling/instrumented")
-                || library_root.ends_with("profiling/release"))
-                && matches!(path.try_exists(), Ok(false))
-            {
-                let target = self.options.target.target().contract().canonical_triple();
-                return Err(PmError::new(
-                    scoop_source::DiagnosticCode::E2101,
-                    format!(
-                        "profiling system library {} is missing at {}; install the complete target package with `scoop-install target add {target}`",
-                        requirement.key,
-                        path.display()
-                    ),
-                ));
-            }
             result.push(self.artifact(
                 &path,
                 LockedSource::Sysroot {
