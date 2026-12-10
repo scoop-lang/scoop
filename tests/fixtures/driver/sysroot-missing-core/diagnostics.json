@@ -1,7 +1,7 @@
 [
   {
     "code": "E2101",
-    "message": "sysroot artifact scoop:scoop.core:0.1.0 for ${target} was not found at ${work}/sysroot/lib/${target}/scoop.core.slib",
+    "message": "sysroot artifact scoop:scoop.core:0.1.0 for ${target} was not found at ${work}/sysroot/lib/${target}/scoop.core.slib. For an installed toolchain, run `scoop-install target add ${target}`",
     "notes": [],
     "origin": {
       "end": null,

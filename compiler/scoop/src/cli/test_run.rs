@@ -13,6 +13,7 @@ mod events;
 pub(super) mod model;
 
 pub(super) struct Options {
+    pub triple: &'static str,
     pub isolate: bool,
     pub nocapture: bool,
 }
@@ -101,12 +102,18 @@ fn run_cases(
         use std::os::unix::process::CommandExt;
         command.arg0(output);
     }
-    let mut child = command
-        .scoop_spawn()
-        .map_err(|error| failure(scoop_source::DiagnosticCode::E2202, error))?;
-    let status = child
-        .wait()
-        .map_err(|error| failure(scoop_source::DiagnosticCode::E2204, error))?;
+    let mut child = command.scoop_spawn().map_err(|error| {
+        failure(
+            scoop_source::DiagnosticCode::E2202,
+            scoop_toolchain::execution_error(options.triple, error),
+        )
+    })?;
+    let status = child.wait().map_err(|error| {
+        failure(
+            scoop_source::DiagnosticCode::E2204,
+            scoop_toolchain::execution_error(options.triple, error),
+        )
+    })?;
     drop(child);
     let expected: Vec<_> = keys.iter().map(String::as_str).collect();
     let mut result = match File::open(run.path().join("events.jsonl")) {
@@ -127,6 +134,11 @@ fn run_cases(
             .any(|case| case.status == Status::Failed);
     if !status.success() && !ordinary_failure && result.target_failure.is_none() {
         result.target_failure = Some(format!("test process failed: {status}"));
+    }
+    if let Some(reason) = &mut result.target_failure
+        && scoop_toolchain::host_target_triple().ok() != Some(options.triple)
+    {
+        *reason = scoop_toolchain::execution_error(options.triple, &*reason);
     }
     if !options.nocapture {
         result.output = Some(

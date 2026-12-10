@@ -4,12 +4,41 @@ use std::process::ExitStatus;
 
 use scoop::{BuildFailure, BuildFailurePhase, BuildResult};
 
+#[test]
+fn a_failed_launch_reports_both_platforms_and_the_os_error() {
+    let root = tempfile::tempdir().unwrap();
+    let executable = root.path().join("not-built");
+    let failure = program(
+        &executable,
+        &executable,
+        &[],
+        root.path(),
+        "x86_64-w64-windows-llvm-mingw-ucrt",
+    )
+    .unwrap_err();
+    let message = failure.to_string();
+    assert!(
+        message.contains("x86_64-w64-windows-llvm-mingw-ucrt on host "),
+        "{message}"
+    );
+    assert!(message.contains(std::env::consts::ARCH), "{message}");
+    assert!(message.contains("os error"), "{message}");
+}
+
 pub(super) fn program(
     executable: &Path,
     output: &Path,
     args: &[OsString],
     cwd: &Path,
+    triple: &str,
 ) -> BuildResult<ExitStatus> {
+    let failure = |error| {
+        BuildFailure::tool(
+            scoop_source::DiagnosticCode::E2204,
+            BuildFailurePhase::Run,
+            scoop_toolchain::execution_error(triple, error),
+        )
+    };
     #[cfg(windows)]
     {
         scoop_process::run_program(executable, output, args, cwd).map_err(failure)
@@ -35,12 +64,4 @@ pub(super) fn program(
         drop(child);
         Ok(status)
     }
-}
-
-fn failure(error: impl std::fmt::Display) -> Box<BuildFailure> {
-    BuildFailure::tool(
-        scoop_source::DiagnosticCode::E2204,
-        BuildFailurePhase::Run,
-        error,
-    )
 }

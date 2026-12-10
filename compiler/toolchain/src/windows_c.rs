@@ -94,7 +94,10 @@ pub(crate) fn resolve_default(
         )
         .with_help(
             scoop_source::DiagnosticCode::H2301,
-            format!("install native-{}", target.contract().canonical_triple()),
+            format!(
+                "run `scoop-install target add {}` or provide --native-sysroot",
+                target.contract().canonical_triple()
+            ),
         ));
     }
     resolve_with_resources(

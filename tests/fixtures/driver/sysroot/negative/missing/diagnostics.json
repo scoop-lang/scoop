@@ -1,7 +1,7 @@
 [
   {
-    "code": "E2201",
-    "message": "${work}/sysroot/lib/${target}/scoop.platform.slib: No such file or directory (os error 2)",
+    "code": "E2101",
+    "message": "system library scoop.platform for ${target} was not found at ${work}/sysroot/lib/${target}/scoop.platform.slib. For an installed toolchain, run `scoop-install target add ${target}`",
     "notes": [],
     "origin": {
       "end": 145,
