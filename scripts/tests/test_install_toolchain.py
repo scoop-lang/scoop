@@ -1,3 +1,4 @@
+import io
 import os
 import subprocess
 import sys
@@ -212,6 +213,19 @@ class InstallToolchainTests(unittest.TestCase):
         self.run_installer.assert_called_once_with(
             self.command("toolchain", "install", version, "--manifest", self.manifest)
         )
+
+    def test_inherited_foreign_target_requires_a_prepared_sysroot(self):
+        (self.default_dir / "settings.toml").write_text('default = "old"\n', encoding="utf-8")
+        foreign = "x86_64-w64-windows-llvm-mingw-ucrt"
+        self.query.side_effect = [f"{self.host}\n{foreign}\n", ""] * 2
+        with patch("sys.stderr", new_callable=io.StringIO) as error, self.assertRaises(SystemExit):
+            install_toolchain.main([])
+        self.assertIn(foreign, error.getvalue())
+        self.assertIn("--prepared-sysroot", error.getvalue())
+        self.run_installer.assert_not_called()
+        self.build.assert_not_called()
+        self.assertEqual(install_toolchain.main(["--prepared-sysroot", "all-targets"]), 0)
+        self.assertEqual(self.build.call_args.args[1].target, [self.host, foreign])
 
     def test_failed_build_does_not_call_installer(self):
         self.build.side_effect = subprocess.CalledProcessError(1, ["cargo", "build"])

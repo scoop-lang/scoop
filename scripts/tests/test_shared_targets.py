@@ -1,0 +1,140 @@
+"""Test the production plan, generated host metadata and component merge."""
+
+import sys
+import tempfile
+import tomllib
+import unittest
+from argparse import Namespace
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import build_host
+import package_manifest
+import package_toolchain
+from build_support import RELEASE_CONFIG
+from target_catalog import IOS_TARGETS, host_definition, ordered_targets, release_plan
+
+MAC = "aarch64-apple-darwin"
+LINUX = "x86_64-unknown-linux-gnu"
+WINDOWS = "x86_64-pc-windows-gnullvm"
+ARM = "aarch64-unknown-linux-gnu"
+HOSTS = [MAC, LINUX, WINDOWS]
+MINGW = "x86_64-w64-windows-llvm-mingw-ucrt"
+
+
+class SharedTargets(unittest.TestCase):
+    def setUp(self):
+        self.work = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.release = tomllib.loads(RELEASE_CONFIG.read_text(encoding="utf-8"))
+
+    def fragment(self, cid, **data):
+        path = self.work / f"manifest-{cid}.toml"
+        package_manifest.write(
+            path,
+            dict(
+                schema=3,
+                version="1",
+                release="1",
+                revision="r",
+                archives={cid: {"path": f"{cid}.tar.xz", "size": 1, "sha256": "a" * 64}},
+                **data,
+            ),
+        )
+        return path
+
+    def fragments(self, hosts=HOSTS):
+        plan = release_plan(hosts)
+        result = [self.fragment("tooling")]
+        for h in hosts:
+            entry = package_manifest.host_entry(h, self.release)
+            self.assertNotIn("targets", entry)
+            result.append(
+                self.fragment(
+                    entry["toolchain"],
+                    hosts={h: entry},
+                    **{"planned-targets": ordered_targets(h, plan)},
+                )
+            )
+        for t, h in plan.items():
+            result.append(
+                self.fragment("target-" + t, producer=h, targets={t: {"target": "target-" + t}})
+            )
+        return result
+
+    def test_every_host_gets_the_same_release_and_its_own_default(self):
+        for hosts, count in [(HOSTS, 10), ([*HOSTS, ARM], 12)]:
+            result = package_manifest.merge(self.fragments(hosts), release_hosts=hosts)
+            self.assertEqual(len(result["targets"]), count)
+            self.assertEqual(len(result["archives"]), count + len(hosts) + 1)
+            for h, entry in result["hosts"].items():
+                default = host_definition(h)["default_target"]
+                expected = [default, *sorted(result["targets"].keys() - {default})]
+                self.assertEqual(entry["default-target"], default)
+                self.assertEqual(entry["targets"], expected)
+                self.assertEqual(entry["ios"], list(IOS_TARGETS))
+                self.assertIn(MINGW, entry["targets"])
+
+    def test_incomplete_or_conflicting_release_stops_before_publication(self):
+        paths = self.fragments()
+        with self.assertRaisesRegex(ValueError, "Duplicate.*" + MINGW):
+            package_manifest.merge([*paths, self.work / f"manifest-target-{MINGW}.toml"])
+        with self.assertRaisesRegex(ValueError, "Missing target.*" + MAC):
+            package_manifest.merge([p for p in paths if p.name != f"manifest-target-{MAC}.toml"])
+        with self.assertRaisesRegex(ValueError, "host set.*" + ARM):
+            package_manifest.merge(paths, release_hosts=[*HOSTS, ARM])
+        with self.assertRaisesRegex(ValueError, "Duplicate producers.*x86_64-apple-darwin"):
+            release_plan([MAC, "x86_64-apple-darwin"])
+        for file, key, value, error in [
+            ("tooling", "revision", "other", "revision"),
+            ("toolchain-" + MAC, "planned-targets", [MAC], "different target list"),
+            ("target-" + MINGW, "producer", LINUX, "Expected " + MINGW),
+            (
+                "toolchain-" + MAC,
+                "hosts",
+                {MAC: {"toolchain": "toolchain-" + MAC, "default-target": MINGW}},
+                "default target",
+            ),
+            ("target-" + MINGW, "archives", {}, "Archive list"),
+        ]:
+            path = self.work / f"manifest-{file}.toml"
+            original = path.read_text(encoding="utf-8")
+            package_manifest.write(path, {**tomllib.loads(original), key: value})
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, error):
+                package_manifest.merge(paths, release_hosts=HOSTS)
+            path.write_text(original, encoding="utf-8")
+
+    def test_local_target_subset_and_partial_ios(self):
+        paths = self.fragments()
+        subset = [
+            paths[0],
+            paths[1],
+            self.work / f"manifest-target-{MINGW}.toml",
+            self.work / f"manifest-target-{IOS_TARGETS[0]}.toml",
+        ]
+        host = package_manifest.merge(subset, local=True)["hosts"][MAC]
+        self.assertEqual(host["default-target"], MINGW)
+        self.assertEqual(host["targets"], [MINGW, IOS_TARGETS[0]])
+        self.assertNotIn("ios", host)
+
+    def test_host_installation_files_follow_the_plan(self):
+        share = self.work / "share/scoop"
+        share.mkdir(parents=True)
+        args = Namespace(version="1", revision="r", host=WINDOWS)
+        for jobs in (HOSTS, [*HOSTS, ARM]):
+            args.release_host = jobs
+            args.release_targets = build_host.select_targets(args, [MINGW])
+            build_host.write_target_metadata(self.work, args, self.release, "3", [])
+            targets = (share / "install/targets.list").read_text().splitlines()
+            info = tomllib.loads((share / "toolchain.toml").read_text(encoding="utf-8"))
+            self.assertEqual(targets[0], "x86_64-pc-windows-msvc-ucrt")
+            self.assertEqual(info["default_target"], targets[0])
+            self.assertEqual(list(info["targets"]), targets)
+            self.assertEqual(set(targets), set(release_plan(jobs)))
+
+    def test_prepared_cross_inputs_do_not_change_production_jobs(self):
+        parser = package_toolchain.argument_parser()
+        args = parser.parse_args(["--prepared-sysroot", str(self.work), "--target", MINGW])
+        args.host = MAC
+        self.assertEqual(package_toolchain.selected_targets(parser, args), [MINGW])
+        self.assertNotIn(MINGW, release_plan([MAC]))

@@ -23,7 +23,14 @@ from build_scoop_example import example_sources, stage_examples
 from build_support import ROOT, build_lock, source_metadata
 from build_tools import extension_name
 from library_sources import BASE, CORE_CONES, UI, public_headers
-from target_catalog import host_definition, native_target_for_host
+from target_catalog import (
+    HOST_NAMES,
+    host_definition,
+    native_target_for_host,
+    ordered_targets,
+    produced_targets,
+    release_plan,
+)
 
 TOOLS = (
     "scoop",
@@ -60,17 +67,13 @@ def assemble_llvm(root, args, host_system, python):
     return native, version, license_file, search
 
 
-def assemble_bin(root, targets, args, release, python_version, native):
+def assemble_bin(root, args, release, python_version, native):
     """Stage the host command package, installation manifest and shared documents."""
     sysroot = ROOT / "sysroot"
     host_system = host_definition(args.host)["system"]
     (root / "VERSION").write_text(
         f"{args.version}\nrevision: {args.revision}\nhost: {args.host}\n", encoding="utf-8"
     )
-    cone_manifests = [
-        tomllib.loads((path / "Cone.toml").read_text(encoding="utf-8"))
-        for path in (sysroot / "src" / name for name in CORE_CONES)
-    ]
     share = root / "share/scoop"
     share.mkdir(parents=True, exist_ok=True)
     for name in ("README.md", "RELEASE-NOTES.md"):
@@ -79,11 +82,27 @@ def assemble_bin(root, targets, args, release, python_version, native):
     shutil.copy2(ROOT / "scripts/distribution" / installer, root / installer)
     if installer.endswith(".sh"):
         (root / installer).chmod(0o755)
+    for source, relative in public_headers(ROOT / "runtime", sysroot):
+        destination = share / "include" / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, destination)
+    stage_examples(root)
+    package_licenses.collect_bin(root, ROOT, args.host)
+    metadata = {"python_version": python_version, "libraries": sorted(path.name for path in native)}
+    write_target_metadata(root, args, release, **metadata)
+    return metadata
+
+
+def write_target_metadata(root, args, release, python_version, libraries):
+    share = root / "share/scoop"
+    targets = args.release_targets
+    default_target = targets[0]
     plan = share / "install"
-    plan.mkdir()
-    default_target = host_definition(args.host)["default_target"]
-    ordered_targets = [default_target, *(target for target in targets if target != default_target)]
-    (plan / "targets.list").write_text("\n".join(ordered_targets) + "\n", encoding="utf-8")
+    plan.mkdir(exist_ok=True)
+    cone_manifests = [
+        tomllib.loads((ROOT / "sysroot/src" / name / "Cone.toml").read_text(encoding="utf-8"))
+        for name in CORE_CONES
+    ]
     manifest = [
         "schema = 1",
         f"version = {json.dumps(args.version)}",
@@ -96,9 +115,9 @@ def assemble_bin(root, targets, args, release, python_version, native):
         f"lldb = {json.dumps(release['llvm'])}",
         f"debugger_python = {json.dumps(python_version)}",
         'debugger_formatters = "share/scoop/debugger/scoop_lldb.py"',
-        f"host_libraries = {json.dumps(sorted(path.name for path in native))}",
+        f"host_libraries = {json.dumps(libraries)}",
     ]
-    if host_system == "Windows":
+    if host_definition(args.host)["system"] == "Windows":
         manifest.append(f"llvm_mingw = {json.dumps(release['llvm_mingw'])}")
     for target in targets:
         manifest += ["", f"[targets.{target}]"]
@@ -113,16 +132,27 @@ def assemble_bin(root, targets, args, release, python_version, native):
             "[[cones]]",
             f"coordinate = {json.dumps(':'.join(cone[key] for key in ('group', 'name', 'version')))}",
         ]
-    (share / "toolchain.toml").write_text("\n".join(manifest) + "\n", encoding="utf-8")
-    for source, relative in public_headers(ROOT / "runtime", sysroot):
-        destination = share / "include" / relative
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, destination)
-    stage_examples(root)
-    package_licenses.collect_bin(root, ROOT, args.host)
+    for path, lines in ((plan / "targets.list", targets), (share / "toolchain.toml", manifest)):
+        staged = path.with_suffix(".new")
+        staged.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        staged.replace(path)
+
+
+def select_targets(args, local_targets):
+    if args.release_host:
+        if args.host not in args.release_host:
+            raise ValueError(f"Release plan omits build host {args.host}")
+        return ordered_targets(args.host, release_plan(args.release_host))
+    return ordered_targets(args.host, local_targets, local=True)
 
 
 def arguments(parser):
+    parser.add_argument(
+        "--release-host",
+        action="append",
+        choices=HOST_NAMES,
+        help="One producer in the full release plan (repeat for every participating host)",
+    )
     parser.add_argument("--llvm-source", type=Path)
     parser.add_argument("--llvm-archive", type=Path)
     parser.add_argument("--llvm-prefix", type=Path)
@@ -286,10 +316,14 @@ def build(args, release):
             if previous.get("inputs") == host_inputs(
                 args, work, release, previous.get("python"), previous.get("examples", ())
             ) and all((work / path).exists() for path in previous["outputs"]):
+                if previous["targets"] != args.release_targets:
+                    write_target_metadata(work / "root", args, release, **previous["metadata"])
+                    previous["targets"] = args.release_targets
+                    release_build.save_inputs(state, previous)
                 print(f"Reusing host {args.host}", flush=True)
                 return work / "root"
         python = package_debugger.python_paths(args.debugger_python)
-        dest = build_locked(copy.copy(args), release, work, python)
+        dest, metadata = build_locked(copy.copy(args), release, work, python)
         examples = [path.relative_to(ROOT / "sysroot").as_posix() for path in example_sources()]
         outputs = [str(path.relative_to(work)) for path in dest.rglob("*") if path.is_file()]
         outputs.append("scoop-runtime-builder" + (".exe" if os.name == "nt" else ""))
@@ -299,6 +333,8 @@ def build(args, release):
                 "inputs": host_inputs(args, work, release, python, examples),
                 "examples": examples,
                 "outputs": outputs,
+                "metadata": metadata,
+                "targets": args.release_targets,
                 "python": python,
             },
         )
@@ -468,7 +504,6 @@ def build_locked(args, release, work, python):
         commands.append(
             build_external_command.build(name, Path(environment["CARGO_TARGET_DIR"]), command_env)
         )
-    targets = host_definition(args.host)["distribution_targets"]
     destination = work / "root"
     with release_build.stage_directory(destination) as bin_root:
         stage_binaries(bin_root, binaries, host_system)
@@ -502,11 +537,11 @@ def build_locked(args, release, work, python):
                 search_directories=debugger_search,
             )
         package_licenses.collect_llvm(bin_root, args.llvm_source, args.host, native, python_license)
-        assemble_bin(bin_root, targets, args, release, python_version, native)
+        metadata = assemble_bin(bin_root, args, release, python_version, native)
         if windows:
             package_llvm.share_windows_aliases(bin_root, package_debugger.LLVM_TOOLS)
     shutil.copy2(builder, helper)
-    return destination
+    return destination, metadata
 
 
 def main():
@@ -515,6 +550,7 @@ def main():
     package_windows.arguments(parser)
     args = parser.parse_args()
     release = release_build.configure(args, host_required=True)
+    args.release_targets = select_targets(args, produced_targets(args.host))
     build(args, release)
 
 

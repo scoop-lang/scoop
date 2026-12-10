@@ -13,7 +13,7 @@ from build_support import ROOT
 from download_support import download_directory
 from package_toolchain import argument_parser, build_package
 from release_build import workspace_version
-from target_catalog import current_host
+from target_catalog import current_host, produced_targets
 
 
 def default_toolchain(install_dir):
@@ -101,6 +101,13 @@ def main(argv=None):
         parser.error("local installation requires --scope all on a supported build host")
     inherited = local_targets(installer, install_dir, host)
     args.target = list(dict.fromkeys([*inherited, *(args.target or [])]))
+    if not args.prepared_sysroot and (
+        extra := set(args.target) - set(produced_targets(host["rust_target"]))
+    ):
+        parser.error(
+            f"Cannot build {', '.join(sorted(extra))} on {host['rust_target']}. "
+            "Pass --prepared-sysroot containing all selected targets to keep the installation."
+        )
     local_dependencies(args)
     manifest = build_package(parser, args)
     return install_package(installer, install_dir, args, manifest)

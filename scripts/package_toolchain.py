@@ -12,7 +12,7 @@ import package_component
 import package_manifest
 import package_windows
 import release_build
-from target_catalog import PROFILING_TARGETS, TARGETS, host_definition, produced_targets
+from target_catalog import PROFILING_TARGETS, TARGETS, produced_targets
 
 
 def argument_parser(description=__doc__, *, include_version=True):
@@ -32,19 +32,26 @@ def argument_parser(description=__doc__, *, include_version=True):
     return parser
 
 
+def selected_targets(parser, args):
+    produced = produced_targets(args.host)
+    targets = list(dict.fromkeys(args.target or produced))
+    allowed = TARGETS if args.scope == "all" and args.prepared_sysroot else produced
+    if extra := set(targets) - set(allowed):
+        parser.error(
+            f"{args.host} does not produce {', '.join(sorted(extra))}. "
+            "Use --scope all --prepared-sysroot with all selected target resources."
+        )
+    return targets
+
+
 def build_package(parser, args):
     release = release_build.configure(args, host_required=args.scope != "shared")
+    if args.release_host and args.scope != "host":
+        parser.error("--release-host is for --scope host. Local packages use the selected targets.")
     targets = []
     if args.scope != "shared":
-        produced = produced_targets(args.host)
-        allowed = (
-            host_definition(args.host)["distribution_targets"]
-            if args.scope == "all" and args.prepared_sysroot
-            else produced
-        )
-        targets = list(dict.fromkeys(args.target or produced))
-        if extra := set(targets) - set(allowed):
-            parser.error(f"{args.host} does not produce {', '.join(sorted(extra))}")
+        targets = selected_targets(parser, args)
+        args.release_targets = build_host.select_targets(args, targets)
     output = args.output_dir / ("scoop-" + args.version)
     tasks = []
 

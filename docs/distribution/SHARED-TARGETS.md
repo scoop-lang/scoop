@@ -19,7 +19,7 @@ scoop build . --release --target x86_64-w64-windows-llvm-mingw-ucrt -o app.exe
 | --- | --- | --- |
 | 编译器认识哪些目标 | [目标目录](../../compiler/target-data/targets.toml)中的 canonical triple、架构、ABI 和实现选择 | 前端、代码生成、工具链和 PM |
 | 本次由哪台机器生产目标包 | 发布作业选择的宿主和 [`produced_targets(host)`](../../scripts/target_catalog.py)，每个目标只有一个生产者 | 构建、组包、归档收集 |
-| 这个版本可安装哪些目标 | 合并后的 [schema 3 顶层 `targets`](MANIFEST.md#共享目标集合设计稿) | 所有宿主的安装器、项目工具链选择 |
+| 这个版本可安装哪些目标 | 合并后的 [schema 3 顶层 `targets`](MANIFEST.md#共享目标集合) | 所有宿主的安装器、项目工具链选择 |
 | 某个 Cone 版本支持哪些目标 | `[cone].supported-targets`、条件依赖和按 triple 发布的原生归档 | PM 的版本选择和 `Cone.lock` |
 | 哪些组合通过了哪些验证 | 该发行的宿主 × 目标验收记录，包括外部 SDK 条件和实际产物 | 发布维护者和用户 |
 
