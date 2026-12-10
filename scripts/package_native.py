@@ -171,38 +171,6 @@ def linux(bin_root, llvm_root, binaries, llvm_lib, additional=None, *, search_di
     return list(libraries.values())
 
 
-def windows_system(name):
-    name = name.lower()
-    return name.startswith(("api-ms-win-", "ext-ms-win-")) or name in {
-        "advapi32.dll",
-        "bcrypt.dll",
-        "bcryptprimitives.dll",
-        "crypt32.dll",
-        "cryptbase.dll",
-        "dbghelp.dll",
-        "gdi32.dll",
-        "iphlpapi.dll",
-        "kernel32.dll",
-        "msvcrt.dll",
-        "ntdll.dll",
-        "ole32.dll",
-        "oleaut32.dll",
-        "psapi.dll",
-        "propsys.dll",
-        "rpcrt4.dll",
-        "secur32.dll",
-        "shell32.dll",
-        "shlwapi.dll",
-        "ucrtbase.dll",
-        "user32.dll",
-        "userenv.dll",
-        "version.dll",
-        "winhttp.dll",
-        "winmm.dll",
-        "ws2_32.dll",
-    }
-
-
 def windows(bin_root, llvm_root, binaries, llvm_bin, additional=None, *, search_directories=()):
     """Put each executable's non-system PE dependencies beside that executable."""
     readobj = llvm_bin / "llvm-readobj.exe"
@@ -210,10 +178,14 @@ def windows(bin_root, llvm_root, binaries, llvm_bin, additional=None, *, search_
     queue += [(source, destination.parent) for source, destination in (additional or {}).items()]
     for directory in (bin_root / "libexec/scoop/commands", llvm_root / "libexec/llvm/bin"):
         queue += [(path, path.parent) for path in directory.rglob("*.exe")]
+    system = (Path(os.environ["SYSTEMROOT"]) / "System32").resolve()
     search = [Path(path) for path in os.get_exec_path() if path]
     search = list(
         dict.fromkeys(
-            [source.parent for source in (additional or {})] + list(search_directories) + search
+            [source.parent for source in (additional or {})]
+            + list(search_directories)
+            + [system]
+            + search
         )
     )
     libraries, shared, copied, visited = {}, {}, set(), set()
@@ -226,7 +198,8 @@ def windows(bin_root, llvm_root, binaries, llvm_bin, additional=None, *, search_
             r"^  Name: (.+)$", output(str(readobj), "--coff-imports", str(source)), re.M
         )
         for name in imports:
-            if windows_system(name):
+            # API sets are loader contracts and may have no corresponding file.
+            if name.lower().startswith(("api-ms-", "ext-ms-")):
                 continue
             dependency = next(
                 (
@@ -238,6 +211,8 @@ def windows(bin_root, llvm_root, binaries, llvm_bin, additional=None, *, search_
             )
             if dependency is None:
                 raise ValueError(f"cannot locate dependency {name} of {source}")
+            if dependency.parent == system:
+                continue
             key = name.lower()
             previous = libraries.get(key)
             if (

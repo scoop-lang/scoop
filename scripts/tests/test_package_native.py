@@ -1,17 +1,61 @@
-"""Exercise the macOS host packager with real universal Mach-O dependencies."""
+"""Exercise host packaging of shared libraries."""
 
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import package_native
 from build_support import apple_architecture
 from target_catalog import current_host
+
+
+class WindowsPackagingTests(unittest.TestCase):
+    def setUp(self):
+        self.work = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.root = self.work / "package"
+        (self.root / "bin").mkdir(parents=True)
+        self.system = self.work / "Windows/System32"
+        self.system.mkdir(parents=True)
+        self.enterContext(patch.dict(os.environ, SYSTEMROOT=str(self.system.parent), PATH=""))
+
+    def package(self, imports):
+        def readobj(tool, option, source):
+            return "\n".join(f"  Name: {name}" for name in imports[Path(source).name])
+
+        with patch.object(package_native, "output", readobj):
+            return package_native.windows(self.root, self.root, [self.work / "tool.exe"], self.work)
+
+    def test_system_imports_stop_at_the_loader_boundary(self):
+        (self.system / "comdlg32.dll").touch()
+        (self.system / "vcruntime140.dll").write_bytes(b"system copy")
+        private = self.work / "vcruntime140.dll"
+        private.write_bytes(b"python copy")
+        copied = self.package(
+            {
+                "tool.exe": [
+                    "comdlg32.dll",
+                    "vcruntime140.dll",
+                    "ext-ms-win32-subsystem-query-l1-1-0.dll",
+                ],
+                private.name: ["API-MS-Win-Core-Synch-L1-2-0.dll"],
+            }
+        )
+        self.assertEqual(copied, [private])
+        self.assertEqual((self.root / "bin" / private.name).read_bytes(), b"python copy")
+        self.assertFalse((self.root / "bin/comdlg32.dll").exists())
+
+    def test_missing_private_dependency_is_an_error(self):
+        with self.assertRaisesRegex(
+            ValueError, r"cannot locate dependency missing.dll of .*tool.exe"
+        ):
+            self.package({"tool.exe": ["missing.dll"]})
 
 
 @unittest.skipUnless(sys.platform == "darwin", "macOS loader and signing tools")
