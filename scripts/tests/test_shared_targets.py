@@ -10,9 +10,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import build_host
+import package_component
 import package_manifest
 import package_toolchain
 from build_support import RELEASE_CONFIG
+from release_smoke import smoke_targets
 from target_catalog import IOS_TARGETS, host_definition, ordered_targets, release_plan
 
 MAC = "aarch64-apple-darwin"
@@ -131,6 +133,39 @@ class SharedTargets(unittest.TestCase):
             self.assertEqual(info["default_target"], targets[0])
             self.assertEqual(list(info["targets"]), targets)
             self.assertEqual(set(targets), set(release_plan(jobs)))
+
+    def test_installation_does_not_schedule_foreign_programs(self):
+        all_targets = list(release_plan([*HOSTS, ARM]))
+        for host in [*HOSTS, ARM]:
+            link, execute = smoke_targets(host, all_targets)
+            self.assertIn(MINGW, link)
+            self.assertIn("aarch64-unknown-linux-ohos", link)
+            self.assertEqual(set(IOS_TARGETS).issubset(link), host == MAC)
+            self.assertEqual(MINGW in execute, host == WINDOWS)
+            self.assertIn(host_definition(host)["default_target"], execute)
+            self.assertEqual(LINUX in execute, host == LINUX)
+            self.assertEqual(ARM in execute, host == ARM)
+            self.assertNotIn("aarch64-unknown-linux-ohos", execute)
+        self.assertEqual(smoke_targets(LINUX, [MINGW]), ([MINGW], set()))
+
+    def test_repackage_prepared_and_installed_target_notices(self):
+        raw = self.work / "build"
+        installed = self.work / "installed"
+        for component, path in (
+            ("libunwind", "unwind/share/libunwind"),
+            ("compiler-rt-profile", "profiling/compiler-rt"),
+        ):
+            for root, expected in (
+                (raw, raw / "lib" / LINUX / path / "LICENSE.TXT"),
+                (
+                    installed,
+                    installed / f"share/licenses/target-{LINUX}" / component / "LICENSE.TXT",
+                ),
+            ):
+                expected.parent.mkdir(parents=True, exist_ok=True)
+                expected.write_text(component)
+                selected = dict(package_component.target_licenses(root, LINUX))
+                self.assertEqual(selected[component], [expected])
 
     def test_prepared_cross_inputs_do_not_change_production_jobs(self):
         parser = package_toolchain.argument_parser()

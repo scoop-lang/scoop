@@ -1135,7 +1135,7 @@ Windows 默认工具选择分别保存实际宿主安装根与所选 Scoop sysro
 
 发行组件索引使用 schema 3 TOML。每次发行按选定作业展开生产计划，每个 canonical triple 只有一个生产者和一个 `target` 归档。正式合并核对发行身份、宿主、生产者、目标、归档及默认项。顶层 `targets` 决定本版所有宿主可安装的集合。每个宿主的 `targets` 列表将自身默认目标排在首位，余项按 triple 排序。两种 iOS 目标都存在时，所有宿主提供同一 `ios` 组合。首次安装默认只取本机 `toolchain` 和默认目标，`tooling` 按需共享。各归档记录 path、size 和 SHA-256。旧版继续按已发布的宿主列表选取。字段见[发行索引格式](../distribution/MANIFEST.md)。
 
-宿主组装使用完整计划写出 `targets.list` 和 `toolchain.toml`，计划变化可复用已有命令。本地子集只列实际打包的目标，缺少默认目标时以首个入选目标作为初装项。源码安装继承已选的目标。超出本机生产范围时需要显式提供含全部选定资源的 `--prepared-sysroot`，缺失时在构建前报告并保留现有安装。
+宿主组装使用完整计划写出 `targets.list` 和 `toolchain.toml`，计划变化可复用已有命令。本地子集只列实际打包的目标，缺少默认目标时以首个入选目标作为初装项。源码安装继承已选的目标。超出本机生产范围时需要显式提供含全部选定资源的 `--prepared-sysroot`，缺失时在构建前报告并保留现有安装。该目录可以是构建阶段准备的 sysroot，也可以由配套目标归档解压而成。组包时分别从构建目录或 `share/licenses/target-<triple>/` 取得 LLVM 组件许可。
 
 维护下载目录由 `--download-dir`、`SCOOP_DOWNLOAD_DIR`、仓库 `tmp/downloads` 依次选择，相对路径按调用 cwd 解析。原文件按依赖、固定版本／revision 和文件名保存，与工作目录及 Scoop 版本无关。显式本地输入优先；自动获取先复用下载目录，再用已有 vendor 输入，均缺失才请求声明的固定 URL。命中只判断输入配置／元信息和文件存在，不读内容、重算摘要或发送网络请求；普通构建复用先于下载和输入准备。首次下载使用单文件锁、同目录临时文件和原子替换；失败不发布。已有固定摘要只在首次下载流检查，解包和补丁工作在独立 work-dir。LLVM 源码归档、LLVM-MinGW ZIP 和所选 CPython LICENSE 使用此入口；其余本地 vendor 输入和 Cargo／npm 缓存沿用原有机制。详见[源码与下载设计](../distribution/PACKAGING-DESIGN.md)。
 

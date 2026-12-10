@@ -51,7 +51,7 @@ foreach ($scoopTarget in $scoopTargets) {
 }
 
 $scoopLinks = foreach ($scoopTarget in $scoopAvailable) {
-    if (Test-Path -LiteralPath "$scoopRoot/docs/$scoopTarget/index.html") {
+    if ((ScoopInstalled $scoopTarget) -and (Test-Path -LiteralPath "$scoopRoot/docs/$scoopTarget/index.html")) {
         '<li><a href="{0}/index.html">{0}</a></li>' -f $scoopTarget
     }
 }

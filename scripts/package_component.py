@@ -30,15 +30,23 @@ def archive(directory, destination):
 def target_licenses(sysroot, target):
     lib = sysroot / "lib" / target
     source = ROOT / "sysroot/vendor"
+    notices = sysroot / "share/licenses" / f"target-{target}"
+
+    def llvm(component, directory):
+        # A distributed target keeps these files with its notices, outside lib/.
+        built = lib / directory / "LICENSE.TXT"
+        packaged = notices / component / "LICENSE.TXT"
+        return component, [packaged if packaged.is_file() else built]
+
     yield "ryu", package_licenses.license_files(source / "ryu")
     if TARGETS[target]["os"] != "windows":
         yield "libbacktrace", package_licenses.license_files(source / "libbacktrace")
     if TARGETS[target]["os"] in ("linux", "windows"):
-        yield "libunwind", [lib / "unwind/share/libunwind/LICENSE.TXT"]
+        yield llvm("libunwind", "unwind/share/libunwind")
     if linux_compiler_builtins(target):
-        yield "compiler-builtins", [lib / "unwind/share/compiler-rt/LICENSE.TXT"]
+        yield llvm("compiler-builtins", "unwind/share/compiler-rt")
     if target in PROFILING_TARGETS:
-        yield "compiler-rt-profile", [lib / "profiling/compiler-rt/LICENSE.TXT"]
+        yield llvm("compiler-rt-profile", "profiling/compiler-rt")
 
 
 def copy_files(files, stage):
