@@ -6,6 +6,7 @@ pub mod edit;
 mod error;
 pub mod lockfile;
 pub mod prepare;
+pub mod progress;
 pub mod publish;
 pub mod resolve;
 pub mod resolver;

@@ -107,7 +107,15 @@ pub fn run() -> Result<(), (PmError, bool)> {
                 || matches!(&cli.command, Command::Metadata(args) if args.json())
         }
     };
-    execute(cli).map_err(|error| (error, machine))
+    scoop_process::initialize().map_err(|error| {
+        (
+            PmError::new(scoop_source::DiagnosticCode::E2204, error.to_string()),
+            machine,
+        )
+    })?;
+    let result = execute(cli, machine);
+    scoop_process::finish_interruption();
+    result.map_err(|error| (error, machine))
 }
 
 fn print_line(line: std::fmt::Arguments<'_>) -> PmResult<()> {
@@ -119,7 +127,7 @@ fn print_line(line: std::fmt::Arguments<'_>) -> PmResult<()> {
     })
 }
 
-fn execute(cli: Cli) -> PmResult<()> {
+fn execute(cli: Cli, machine: bool) -> PmResult<()> {
     match cli.command {
         Command::New { workspace } => create_workspace(&workspace),
         Command::Members(args) => members(args),
@@ -128,9 +136,9 @@ fn execute(cli: Cli) -> PmResult<()> {
         Command::Deps(args) => deps::execute(args),
         Command::LockedPurposes(args) => deps::locked_purposes(args),
         Command::Metadata(args) => metadata::execute(args),
-        Command::Resolve(args) => resolve::execute(args, false, None, None),
-        Command::Fetch(args) => resolve::execute(args, true, None, None),
-        Command::Update(args) => resolve::update(args),
+        Command::Resolve(args) => resolve::execute(args, false, None, None, machine),
+        Command::Fetch(args) => resolve::execute(args, true, None, None, machine),
+        Command::Update(args) => resolve::update(args, machine),
         Command::Prepare => prepare(),
         Command::Registry(args) => registry::execute(args),
         Command::Package(args) => package::execute(args),
@@ -157,7 +165,8 @@ fn prepare() -> PmResult<()> {
             format!("invalid package preparation request: {error}"),
         )
     })?;
-    let prepared = scoop_pm::prepare::prepare(request)?;
+    let prepared =
+        scoop_pm::prepare::prepare(request, scoop_pm::progress::Progress::for_prepare())?;
     let response = serde_json::to_vec(&prepared)
         .map_err(|error| PmError::new(scoop_source::DiagnosticCode::ICE2501, error.to_string()))?;
     let mut stdout = std::io::stdout().lock();

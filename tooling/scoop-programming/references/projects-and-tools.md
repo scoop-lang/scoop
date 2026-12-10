@@ -85,7 +85,9 @@ workspace 根用 `[workspace] members = ["app", "library"]` 列出成员目录�
 
 Git/GitHub 可指定 branch、tag 或 rev，最终完整 commit 写入 `Cone.lock`；同仓库中的包可用 `subdir` 选择。不要把示例 URL、仓库或 commit 当作已存在的包。registry 托管静态索引、共享源码和可选的目标静态库归档。PM 按索引下载所选版本，源码默认共享在 `~/.scoop/packages/`，构建输出仍归项目和构建缓存管理。
 
-缺少 lock 时，普通 build/run 自动调用配套 PM 解析并生成；`--locked` 要求已有匹配 lock，`--frozen` 还禁止联网。提交项目的 `Cone.lock`；修改声明后运行 `scoop pm resolve`，显式升级用 `scoop pm update`，获取已有锁定来源用 `scoop pm fetch`。`deps --why group:name` 解释选择原因，`add/remove` 编辑声明后不自动更新 lock。语言服务缺少 lock 时可调用 PM 初始化，之后离线读取依赖 metadata；提示缺少输入时按实际诊断 resolve/fetch，不将整个语言服务流程描述为始终离线。源码打包和 publish 流程尚未提供。
+首次下载时，`scoop pm resolve`、`fetch`、`update` 和 `scoop build/run/test/check/doc` 会在 stderr 显示 registry、Cone 版本及传输进度。原生归档行会标明 triple。管道和 CI 使用逐行输出，缓存命中时没有下载日志。自动化使用 PM 的 `--json` 或构建命令的 `--message-format json` 可关闭进度。
+
+缺少 lock 时，普通 build/run 自动调用配套 PM 解析并生成。旧格式 1 的 `Cone.lock` 由普通 resolve、update、fetch 或构建按本次请求重建为格式 2，失败时保留原文件；`--locked` 要求已有匹配 lock，`--frozen` 还禁止联网。提交项目的 `Cone.lock`；修改声明后运行 `scoop pm resolve`，显式升级用 `scoop pm update`，获取已有锁定来源用 `scoop pm fetch`。`deps --why group:name` 解释选择原因，`add/remove` 编辑声明后不自动更新 lock。语言服务缺少 lock 时可调用 PM 初始化，之后离线读取依赖 metadata；提示缺少输入时按实际诊断 resolve/fetch，不将整个语言服务流程描述为始终离线。源码打包和 publish 流程尚未提供。
 
 ### 登记示例和独立测试 Cone
 

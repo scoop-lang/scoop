@@ -103,6 +103,7 @@ pub(super) fn requests(
             .transpose()?,
     );
     let inputs = prepare(PrepareInput {
+        diagnostics,
         require_native: true,
         cwd: &cwd,
         input: args.root_input,

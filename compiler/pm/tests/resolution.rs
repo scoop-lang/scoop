@@ -15,6 +15,8 @@ mod overlays;
 mod prepare;
 #[path = "resolution/prepare_cache.rs"]
 mod prepare_cache;
+#[path = "resolution/progress.rs"]
+mod progress;
 #[path = "resolution/registry.rs"]
 mod registry;
 #[path = "resolution/support.rs"]

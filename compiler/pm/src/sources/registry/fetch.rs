@@ -164,7 +164,9 @@ pub fn fetch(
         let file = tempfile::NamedTempFile::new_in(archive_parent)
             .map_err(|error| PmError::io(archive_parent, error))?;
         archive::download(
-            &client.http,
+            client,
+            coordinate,
+            None,
             &archive_url(registry, &version.archive)?,
             file.path(),
             &version.sha256,

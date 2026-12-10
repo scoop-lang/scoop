@@ -76,24 +76,37 @@ pub(crate) fn extract(input: &Path, output: &Path) -> PmResult<BTreeSet<PathBuf>
     Ok(files)
 }
 
-pub(super) fn download(http: &ureq::Agent, url: &str, path: &Path, expected: &str) -> PmResult<()> {
+pub(super) fn download(
+    client: &RegistryClient<'_>,
+    coordinate: &ConeCoordinate,
+    target: Option<&str>,
+    url: &str,
+    path: &Path,
+    expected: &str,
+) -> PmResult<()> {
     use sha2::{Digest, Sha256};
     use std::io::Write;
 
-    let mut response = super::http::get(http, url)?;
+    let mut transfer = client
+        .progress
+        .map(|progress| progress.start(coordinate, target));
+    let mut response = super::http::get(&client.http, url)?;
+    if let Some(transfer) = &mut transfer {
+        transfer.set_total(response.body().content_length());
+    }
     let mut input = response.body_mut().as_reader();
     let mut output = fs::File::create(path).map_err(|error| PmError::io(path, error))?;
     let mut digest = Sha256::new();
     let mut buffer = [0; 65536];
     loop {
-        scoop_process::check_interrupted().map_err(|error| {
-            PmError::new(scoop_source::DiagnosticCode::E2204, error.to_string())
-        })?;
         let length = input.read(&mut buffer).map_err(|error| {
             PmError::new(
                 scoop_source::DiagnosticCode::E2117,
                 format!("GET {url}: {error}"),
             )
+        })?;
+        scoop_process::check_interrupted().map_err(|error| {
+            PmError::new(scoop_source::DiagnosticCode::E2204, error.to_string())
         })?;
         if length == 0 {
             break;
@@ -102,6 +115,9 @@ pub(super) fn download(http: &ureq::Agent, url: &str, path: &Path, expected: &st
         output
             .write_all(&buffer[..length])
             .map_err(|error| PmError::io(path, error))?;
+        if let Some(transfer) = &mut transfer {
+            transfer.advance(length);
+        }
     }
     if scoop_wire::Digest256::from_array(digest.finalize().into()).to_string() != expected {
         return Err(PmError::new(
@@ -110,6 +126,9 @@ pub(super) fn download(http: &ureq::Agent, url: &str, path: &Path, expected: &st
         ));
     }
     output.flush().map_err(|error| PmError::io(path, error))?;
+    if let Some(transfer) = transfer {
+        transfer.finish();
+    }
     Ok(())
 }
 

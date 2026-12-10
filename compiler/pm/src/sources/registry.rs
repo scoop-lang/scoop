@@ -35,10 +35,11 @@ pub use manifest::published_manifest;
 pub struct RegistryClient<'a> {
     cache: &'a PackageCache,
     http: ureq::Agent,
+    progress: Option<&'a crate::progress::Progress>,
 }
 
 impl<'a> RegistryClient<'a> {
-    pub fn new(cache: &'a PackageCache) -> Self {
+    pub fn new(cache: &'a PackageCache, progress: Option<&'a crate::progress::Progress>) -> Self {
         let mut config = ureq::Agent::config_builder()
             .timeout_connect(Some(std::time::Duration::from_secs(30)))
             .timeout_per_read(Some(std::time::Duration::from_secs(30)));
@@ -48,6 +49,7 @@ impl<'a> RegistryClient<'a> {
         Self {
             cache,
             http: config.build().into(),
+            progress,
         }
     }
 }

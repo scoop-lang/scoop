@@ -76,7 +76,7 @@ fn add_waits_for_both_targets_and_check_preserves_old_archives() {
         },
     )
     .unwrap();
-    assert_eq!(built, [coordinate.clone()]);
+    assert_eq!(built, std::slice::from_ref(&coordinate));
     registry::yank(&public, &coordinate, false).unwrap();
     let previous = public.join("archives/org.example/draw/1.0.0.tar.zst");
     let mut bytes = fs::read(&previous).unwrap();

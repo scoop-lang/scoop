@@ -94,6 +94,7 @@ impl<'a> Catalog<'a> {
         workspace: &Workspace,
         policy: &ResolvePolicy,
         options: CatalogOptions,
+        progress: Option<&'a crate::progress::Progress>,
     ) -> Self {
         let overrides = workspace
             .document
@@ -119,7 +120,7 @@ impl<'a> Catalog<'a> {
         Self {
             overlays: workspace.overlays.clone(),
             cache,
-            http: RegistryClient::new(cache),
+            http: RegistryClient::new(cache, progress),
             policy: policy.clone(),
             options,
             overrides,

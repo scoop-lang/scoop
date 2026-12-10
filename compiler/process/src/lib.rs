@@ -1,7 +1,7 @@
 //! Scoped child-process I/O and interruption handling for compiler tools.
-use std::io::{self, Read, Write};
+use std::io::{self, IsTerminal, Read, Write};
 use std::ops::{Deref, DerefMut};
-use std::process::{Child, Command, ExitStatus, Output, Stdio};
+use std::process::{Child, ChildStderr, Command, ExitStatus, Output, Stdio};
 
 #[cfg(unix)]
 mod signals;
@@ -85,12 +85,24 @@ fn exit_with_signal(signal: i32) -> ! {
     std::process::exit(1)
 }
 
+pub fn interactive_stderr() -> bool {
+    io::stderr().is_terminal()
+        && std::env::var_os("CI").is_none()
+        && std::env::var("TERM").as_deref() != Ok("dumb")
+}
+
 pub trait CommandExt {
     fn scoop_spawn(&mut self) -> io::Result<ToolChild>;
     /// Capture stdout/stderr for a noninteractive compiler tool.
     fn scoop_output(&mut self) -> io::Result<Output>;
     /// Send input while concurrently draining both output pipes.
     fn scoop_output_with_input(&mut self, input: &[u8]) -> io::Result<Output>;
+    /// Drain stderr as it arrives, retaining the bytes needed for diagnostics.
+    fn scoop_output_with_input_and_stderr(
+        &mut self,
+        input: &[u8],
+        read_stderr: fn(ChildStderr) -> io::Result<Vec<u8>>,
+    ) -> io::Result<Output>;
 }
 
 impl CommandExt for Command {
@@ -116,6 +128,14 @@ impl CommandExt for Command {
     }
 
     fn scoop_output_with_input(&mut self, input: &[u8]) -> io::Result<Output> {
+        self.scoop_output_with_input_and_stderr(input, read_pipe)
+    }
+
+    fn scoop_output_with_input_and_stderr(
+        &mut self,
+        input: &[u8],
+        read_stderr: fn(ChildStderr) -> io::Result<Vec<u8>>,
+    ) -> io::Result<Output> {
         let mut child = self
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -124,7 +144,7 @@ impl CommandExt for Command {
         let mut stdin = child.stdin.take().expect("stdin was configured as a pipe");
         std::thread::scope(|scope| {
             let writer = scope.spawn(move || stdin.write_all(input));
-            let output = child.wait_with_output();
+            let output = child.wait_with_stderr(read_stderr);
             let written = writer
                 .join()
                 .map_err(|_| io::Error::other("stdin writer panicked"))?;
@@ -177,12 +197,19 @@ impl ToolChild {
         }
     }
 
-    pub fn wait_with_output(mut self) -> io::Result<Output> {
+    pub fn wait_with_output(self) -> io::Result<Output> {
+        self.wait_with_stderr(read_pipe)
+    }
+
+    fn wait_with_stderr(
+        mut self,
+        read_stderr: fn(ChildStderr) -> io::Result<Vec<u8>>,
+    ) -> io::Result<Output> {
         drop(self.child.stdin.take());
         let stdout = self.child.stdout.take();
         let stderr = self.child.stderr.take();
-        let stdout = std::thread::spawn(move || read_pipe(stdout));
-        let stderr = std::thread::spawn(move || read_pipe(stderr));
+        let stdout = std::thread::spawn(move || stdout.map_or_else(|| Ok(Vec::new()), read_pipe));
+        let stderr = std::thread::spawn(move || stderr.map_or_else(|| Ok(Vec::new()), read_stderr));
         let status = self.wait()?;
         let stdout = stdout
             .join()
@@ -207,10 +234,8 @@ impl Drop for ToolChild {
     }
 }
 
-fn read_pipe(pipe: Option<impl Read>) -> io::Result<Vec<u8>> {
+fn read_pipe(mut pipe: impl Read) -> io::Result<Vec<u8>> {
     let mut bytes = Vec::new();
-    if let Some(mut pipe) = pipe {
-        pipe.read_to_end(&mut bytes)?;
-    }
+    pipe.read_to_end(&mut bytes)?;
     Ok(bytes)
 }

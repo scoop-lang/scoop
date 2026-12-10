@@ -39,6 +39,9 @@ pub fn load_index(
             "resolve without --offline".to_string(),
         ));
     }
+    if let Some(progress) = client.progress {
+        progress.updating(registry.as_str());
+    }
     let config_path = directory.join("config.json");
     {
         let _config_guard = cache.lock("registry-config", registry.as_str().as_bytes())?;

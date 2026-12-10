@@ -301,6 +301,8 @@ registry 节点在本目标有原生归档时额外保存 `native = { archive, s
 | `--offline` | 不访问网络；可用现有 lock、本地 Git objects、已缓存索引和归档求解；本地信息不足则明确失败 |
 | `--frozen` | `--locked --offline` |
 
+当前 `Cone.lock` 的顶层 `format` 为 2。对语法有效、标明旧格式 1 的文件，默认 resolve、update、fetch 和自动 prepare 从清单重新求解本次所选的根、用途和 triple，不按当前结构反序列化旧节点。只有求解和所需下载全部成功后才原子替换旧文件。普通 fetch 仍要求已有 lock，只有旧格式需要重新求解。显式 `--locked`、`--frozen` 和只读查询不改写文件，`--offline` 重建时只用本地输入。未来格式、缺失或非法的格式号、损坏的 TOML 和当前格式的无效图均报告诊断并保留原文件。
+
 读取 lock 时只做必要的格式、坐标和图结构检查。对源清单的约束匹配、workspace 展开与来源选择由 PM 负责；driver 不再做第二次求解。PM 使用普通本地解析记录按 manifest/lock/config/工具的路径、mtime、大小判断更新；命中不重读清单正文、Git checkout 内容或归档摘要。输入发生变化后只更新受影响的解析单位；仅测试配置变化不使生产结果失效。
 
 默认构建的有效 lock 不进行网络 freshness 请求。首次解析、增加 registry 来源或明确 update 时，联网模式刷新相关包索引；共享源码缓存仍直接复用同一版本。旧选择/缓存 metadata 不能满足已改变的全图要求时，只刷新冲突涉及的来源后重试；`--locked` 不走这条更新路径。离线解析只能使用本机索引和 Git 对象，可能选不到联网时的新版本，诊断应说明信息来源，不冒充已检查远端最新状态。
@@ -332,7 +334,9 @@ registry 节点在本目标有原生归档时额外保存 `native = { archive, s
 
 driver 消费的是 lock 的精确图和本次已准备好的本地输入。portable source 不能直接当作本机文件路径，因此 PM 将 lock 投影为 `PreparedWorkspace` 返回；这份投影不是第二份 lock，不接受独立编辑，不记录另一套版本选择，也不是构建结果收据。
 
-`scoop-pm prepare` 是唯一自动构建接口。请求/响应采用版本为 12 的 UTF-8 JSON，展开 native 配置包含独立的 `objc_flags` 和 Swift 原生库生产声明；一次进程从 stdin 读取一个请求至 EOF，处理本次选中的全部根，成功后将完整响应写入 stdout。driver 并发写入请求和读取 stdout／stderr，只消费正常退出进程的完整响应；失败不提供部分成功结果。不为 IPC 创建请求／响应文件或临时目录，不保留旧的文件参数入口；PM 的正常包源码缓存和解析复用不受影响。
+`scoop-pm prepare` 是唯一自动构建接口。请求/响应采用与配套 `PACKAGE_PROTOCOL_VERSION` 一致的 UTF-8 JSON，展开 native 配置包含独立的 `objc_flags` 和 Swift 原生库生产声明；一次进程从 stdin 读取一个请求至 EOF，处理本次选中的全部根，成功后将完整响应写入 stdout。driver 并发写入请求和读取 stdout／stderr，只消费正常退出进程的完整响应；失败不提供部分成功结果。不为 IPC 创建请求／响应文件或临时目录，不保留旧的文件参数入口；PM 的正常包源码缓存和解析复用不受影响。
+
+人类可读的 driver 可按 §10 请求 PM 实时转发下载进度。进度与请求、成功响应、失败诊断分离，不参与准备缓存的键。直接调用 prepare 默认不发送进度。
 
 失败诊断默认写 stderr 的单个 JSON 记录，字段为 `version` 和 `diagnostic`，后者复用 `StructuredDiagnosticV1` 的 canonical CBOR 字节表示，保存实现规范 §2.11 的规则编号与递归原因、附注和建议；清单主位置及相关声明保留为 host path/span，driver 直接交给现有诊断展示。其他面向人的 PM 命令默认输出文本诊断。全局 `--diagnostic-format human|json` 可独立选择 stderr 的诊断格式，不改变成功的数据输出；例如打包器用 `--diagnostic-format human members --json` 取得结构化成员信息并直接展示失败原因。未知协议版本明确失败，不在 driver 中降级成旧解析器。
 
@@ -502,6 +506,10 @@ registry 使用格式 2。每个版本有一份共享源码归档，以及可选
 `Cone.lock` 使用格式 2。每条 resolution 已有 canonical target，其 registry 节点固定源码归档的 URL、SHA-256，以及该目标实际选中的可选 `source.native = { archive, sha256 }`。求解、下载、离线模式与 prepare 的交接见 [PM 设计](../package-manager/DESIGN.md#21-按目标求解和获取静态库)。PM 交付源码节点和选中的原生文件位置，driver 负责把逻辑库绑定到这些文件。registry 携带预编译 `.slib` 留待后续设计。
 
 ## 10. 命令与失败行为
+
+`scoop pm resolve/fetch/update` 以及自动准备依赖的 `scoop build/run/test/check/doc` 在人类可读模式下向 stderr 报告实际的 registry 网络活动。更新索引时显示 registry 地址。获取归档时显示 Cone 坐标，原生归档另带目标 triple。终端原地刷新下载量、总量、进度条和速率，没有 Content-Length 时仅显示已下载量与速率。CI、重定向和简单终端使用限频的逐行记录。成功下载后汇总不同 Cone 坐标数、归档数、实际接收的归档字节和耗时。仅更新索引不产生下载汇总。缓存命中不产生进度，失败或中断结束动态行，不输出成功汇总。
+
+`--json`、`--diagnostic-format json`、`--message-format json` 和 IDE 使用的结构化命令不输出人类可读进度。普通命令原有的 stdout 结果与错误诊断保留。
 
 | 命令 | 行为 |
 | --- | --- |

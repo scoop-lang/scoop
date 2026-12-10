@@ -185,7 +185,19 @@ fn real_registry_resolution_downloads_only_selected_versions_and_shares_across_p
     );
     for name in ["first", "second"] {
         app(root, name, &dependencies);
-        success(pm(root, &root.join(name), &["resolve"]));
+        let output = pm(root, &root.join(name), &["resolve"]);
+        let log = String::from_utf8_lossy(&output.stderr);
+        assert!(!log.contains(['\r', '\x1b', '\x1e']));
+        if name == "first" {
+            assert_eq!(log.matches("Updating").count(), 1);
+            assert!(log.contains(url));
+            assert!(log.contains("Downloading org.example:a:1.1.0"));
+            assert!(log.contains("Downloaded 2 packages (2 archives, "));
+            assert!(log.contains("B/s"));
+        } else {
+            assert!(!log.contains("Downloading"));
+        }
+        success(output);
     }
     assert_eq!(server.count("/archives/a-1.2.0.tar.zst"), 0);
     assert_eq!(server.count("/archives/json-2.0.0.tar.zst"), 0);
@@ -461,7 +473,14 @@ fn registry_choices_and_locked_archives_follow_the_consuming_triple() {
         0
     );
     success(pm(root, &other, &["resolve", "--target", device]));
-    success(pm(root, &other, &["fetch", "--target", device]));
+    let output = pm(root, &other, &["fetch", "--target", device]);
+    let log = String::from_utf8_lossy(&output.stderr);
+    assert!(log.contains(&format!("Downloading org.example:draw:1.4.0 ({device})")));
+    assert!(log.contains("Downloaded 1 package (1 archive, "));
+    success(output);
+    let cached = pm(root, &other, &["fetch", "--target", device]);
+    assert!(cached.stderr.is_empty());
+    success(cached);
     assert_eq!(
         server.count(&format!("/{}", both.native_archives[device].archive)),
         1

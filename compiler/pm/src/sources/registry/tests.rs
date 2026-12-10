@@ -6,6 +6,7 @@ use server::Server;
 fn client(cache: &PackageCache) -> RegistryClient<'_> {
     RegistryClient {
         cache,
+        progress: None,
         http: ureq::Agent::config_builder().proxy(None).build().into(),
     }
 }

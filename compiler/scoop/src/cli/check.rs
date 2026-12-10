@@ -74,6 +74,7 @@ pub(super) fn execute(
     )?;
     let search = paths(&cwd, args.cone_path)?;
     let inputs = super::package_manager::prepare(super::package_manager::PrepareInput {
+        diagnostics: reporter.diagnostics_policy(),
         require_native: false,
         cwd: &cwd,
         input: args.root_input,
