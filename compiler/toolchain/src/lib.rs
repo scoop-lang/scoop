@@ -72,8 +72,8 @@ pub use paths::{
     profile_map_path, profiling_runtime_archive, shared_commands_root, sysroot_cone_source_paths,
     sysroot_library_path, target_library_root, versioned_cache_root,
 };
-pub use registry::host_target_triple;
 pub use registry::{CToolchainOptions, ResolvedTargetProfile, select_target};
+pub use registry::{execution_error, host_target_triple};
 pub use runtime::ValidatedRuntimeBuildProfile;
 pub use system_provider::{
     LIBSYSTEM_INSTALL_NAME, NativeExport, PreviousExport, SystemExportKind, SystemProvider,

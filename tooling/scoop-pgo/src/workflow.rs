@@ -269,8 +269,9 @@ pub fn execute(parsed: Parsed) -> Result<Option<ExitStatus>> {
         .stdin(Stdio::inherit())
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit())
-        .scoop_spawn()?
-        .wait()?;
+        .scoop_spawn()
+        .and_then(|mut child| child.wait())
+        .map_err(|cause| scoop_toolchain::execution_error(&target, cause))?;
     run.status = Some(RunStatus::from_status(status));
     run.raw = data::raw_files(&directory)?;
     data::write_json(&directory.join("run.json"), &run)?;
@@ -299,7 +300,8 @@ pub fn execute(parsed: Parsed) -> Result<Option<ExitStatus>> {
             eprintln!("scoop-pgo: {error}");
         }
         eprintln!(
-            "Training process exited with {status}; recorded run: {}",
+            "Training {}. Recorded run: {}",
+            scoop_toolchain::execution_error(&target, status),
             directory.display()
         );
         return Ok(Some(status));

@@ -1,6 +1,21 @@
 use super::*;
 
 #[test]
+fn missing_cross_driver_identifies_the_target_and_driver_selection() {
+    let root = tempfile::tempdir().unwrap();
+    let error = resolve_linux_c_toolchain(
+        scoop_target_data::LINUX_X86_64_MUSL,
+        Some(&root.path().join("missing-cross-cc")),
+        None,
+    )
+    .unwrap_err();
+    assert!(error.0.contains("missing-cross-cc"));
+    for option in ["x86_64-unknown-linux-musl", "musl-gcc", "--cc"] {
+        assert!(error.2[0].message.contains(option));
+    }
+}
+
+#[test]
 fn real_gcc_override_belongs_only_to_musl_wrappers() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().as_os_str();
