@@ -17,7 +17,15 @@ mod changes;
 pub(crate) mod config;
 mod solving;
 
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub enum LockMode {
+    Normal,
+    Fetch,
+    Locked,
+}
+
 pub struct ResolveRequest {
+    pub progress: Option<crate::progress::Progress>,
     pub cwd: PathBuf,
     pub input: Option<PathBuf>,
     pub members: MemberSelection,
@@ -31,7 +39,7 @@ pub struct ResolveRequest {
     pub artifact_roots: Vec<PathBuf>,
     pub package_cache: Option<PathBuf>,
     pub lockfile: Option<PathBuf>,
-    pub locked: bool,
+    pub lock_mode: LockMode,
     pub offline: bool,
     pub update: Option<Vec<Key>>,
     pub precise: Option<(Key, String)>,
@@ -62,7 +70,7 @@ pub fn resolve(request: ResolveRequest) -> PmResult<ResolvedWorkspace> {
 /// Inspect current declarations against a fixed lock. Offline inspection only
 /// uses source directories that have already been materialized.
 pub fn inspect(mut request: ResolveRequest) -> PmResult<ResolvedWorkspace> {
-    request.locked = true;
+    request.lock_mode = LockMode::Locked;
     let local_sources_only = request.offline;
     resolve_with_sources(request, local_sources_only)
 }
@@ -83,7 +91,7 @@ pub(crate) fn resolve_with_overlays(
     local_sources_only: bool,
     overlays: crate::workspace::ManifestOverlays,
 ) -> PmResult<ResolvedWorkspace> {
-    if request.locked && request.update.is_some() {
+    if request.lock_mode != LockMode::Normal && request.update.is_some() {
         return Err(PmError::new(
             scoop_source::DiagnosticCode::E2001,
             "update cannot be combined with --locked/--frozen",
@@ -106,6 +114,11 @@ pub(crate) fn resolve_with_overlays(
         .map(|path| request.cwd.join(path))
         .unwrap_or_else(|| workspace.root.join("Cone.lock"));
     let transaction = LockTransaction::open(&lockfile, &cache)?;
+    let locked = match request.lock_mode {
+        LockMode::Normal => false,
+        LockMode::Fetch => !transaction.outdated,
+        LockMode::Locked => true,
+    };
     let lockfile = transaction.path().to_owned();
     let source_target = scoop_toolchain::source_target(target.target().id())
         .map_err(|error| PmError::new(error.code(), error.to_string()))?;
@@ -153,14 +166,20 @@ pub(crate) fn resolve_with_overlays(
         local_sources_only,
     };
     let mut roots = Vec::new();
-    let mut catalog = Catalog::new(&cache, &workspace, &ResolvePolicy::default(), options);
+    let mut catalog = Catalog::new(
+        &cache,
+        &workspace,
+        &ResolvePolicy::default(),
+        options,
+        request.progress.as_ref(),
+    );
     for key in selected {
         let member = &workspace.members[&key];
         let previous =
             transaction
                 .current()
                 .resolution(&member.relative_path, request.purpose, target_name);
-        if request.locked && previous.is_none() {
+        if locked && previous.is_none() {
             return Err(PmError::new(
                 scoop_source::DiagnosticCode::E2111,
                 format!(
@@ -170,7 +189,7 @@ pub(crate) fn resolve_with_overlays(
             )
             .with_help(scoop_source::DiagnosticCode::H2101, "run scoop pm resolve"));
         }
-        if request.locked
+        if locked
             && let Some(retired) = previous.and_then(|graph| {
                 graph.nodes.iter().find(|node| {
                     matches!(node.source, LockedSource::Sysroot { .. })
@@ -193,14 +212,14 @@ pub(crate) fn resolve_with_overlays(
                 .flat_map(|graph| &graph.nodes)
                 .map(|node| (Key::from_coordinate(&node.coordinate), node.clone()))
                 .collect(),
-            strict: request.locked,
+            strict: locked,
             update: request.update.clone(),
             precise: request.precise.clone(),
         };
         catalog.update_policy(&policy);
         let root = catalog.root(member, request.purpose)?;
         let solution = solving::solve(root, &mut policy, &mut catalog).map_err(|mut error| {
-            if request.locked && !error.resolution_conflicts.is_empty() {
+            if locked && !error.resolution_conflicts.is_empty() {
                 error = error.with_help(scoop_source::DiagnosticCode::H2101, "Cone.lock cannot satisfy the current requirements; run scoop pm resolve");
             }
             if request.offline && !error.resolution_conflicts.is_empty() {
@@ -213,7 +232,7 @@ pub(crate) fn resolve_with_overlays(
             request.purpose,
             target_name.into(),
         )?;
-        if request.locked && previous != Some(&resolution) {
+        if locked && previous != Some(&resolution) {
             return Err(PmError::new(
                 scoop_source::DiagnosticCode::E2111,
                 format!("Cone.lock no longer matches {}", member.cone.coordinate),
@@ -275,7 +294,9 @@ pub(crate) fn resolve_with_overlays(
             target_name,
         ) != Some(&root.resolution)
     });
-    if !request.locked {
+    scoop_process::check_interrupted()
+        .map_err(|error| PmError::new(scoop_source::DiagnosticCode::E2204, error.to_string()))?;
+    if !locked {
         let members = workspace.lock_roots(transaction.current());
         transaction.publish(
             roots.iter().map(|root| root.resolution.clone()).collect(),
@@ -283,6 +304,9 @@ pub(crate) fn resolve_with_overlays(
         )?;
     }
     observed.insert(lockfile.clone(), crate::cache::FileStamp::read(&lockfile)?);
+    if let Some(progress) = request.progress {
+        progress.finish();
+    }
     Ok(ResolvedWorkspace {
         workspace,
         lockfile,

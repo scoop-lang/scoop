@@ -2,6 +2,7 @@
 
 import functools
 import http.server
+import json
 import os
 import shutil
 import subprocess
@@ -10,10 +11,11 @@ import threading
 import tomllib
 from pathlib import Path
 
+ENVIRONMENT = {**os.environ, "NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"}
+
 
 def run(arguments):
-    environment = {**os.environ, "NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"}
-    result = subprocess.run(arguments, capture_output=True, text=True, env=environment)
+    result = subprocess.run(arguments, capture_output=True, text=True, env=ENVIRONMENT)
     assert result.returncode == 0, (arguments, result.stdout, result.stderr)
     return result
 
@@ -32,11 +34,22 @@ def main():
     base = site / "repo"
     run([pm, "registry", "init", "--root", base])
     requests = []
+    native_path = f"/repo/archives/test/leaf/1.2.0/{target}.tar.zst"
+    announced = threading.Event()
 
     class Handler(http.server.SimpleHTTPRequestHandler):
         def do_GET(self):
             requests.append(self.path)
+            # The driver must relay the announcement while prepare is still running.
+            if self.path == native_path and not announced.wait(10):
+                self.send_error(504, "no live archive progress")
+                return
             super().do_GET()
+
+        def send_header(self, keyword, value):
+            if self.path == native_path and keyword.lower() == "content-length":
+                return
+            super().send_header(keyword, value)
 
         def log_message(self, *args):
             pass
@@ -110,29 +123,44 @@ def main():
             f"fun main() {{ if (selected() != {expected}) throw IllegalStateException() }}\n"
         )
 
-    def invoke(project, *options):
-        return run(
-            [
-                scoop,
-                "--package-manager",
-                pm,
-                "run",
-                str(project),
-                "--release",
-                *compile_args,
-                "--sysroot",
-                sysroot,
-                "--scoopc",
-                scoopc,
-                "--cache-dir",
-                cone_cache,
-                "--package-cache",
-                str(work / "packages"),
-                "--message-format",
-                "json",
-                *options,
-            ]
-        )
+    def invoke(project, *options, live=False):
+        arguments = [
+            scoop,
+            "--package-manager",
+            pm,
+            "run",
+            str(project),
+            "--release",
+            *compile_args,
+            "--sysroot",
+            sysroot,
+            "--scoopc",
+            scoopc,
+            "--cache-dir",
+            cone_cache,
+            "--package-cache",
+            str(work / "packages"),
+            *options,
+        ]
+        if not live:
+            result = run([*arguments, "--message-format", "json"])
+            for line in result.stderr.splitlines():
+                json.loads(line)
+            return result
+        with subprocess.Popen(
+            arguments, stderr=subprocess.PIPE, text=True, env=ENVIRONMENT
+        ) as process:
+            log = []
+            for line in process.stderr:
+                log.append(line)
+                if f"Downloading test:leaf:1.2.0 ({target})" in line:
+                    announced.set()
+                    native_status = len(log)
+            assert process.wait() == 0, log
+        assert announced.is_set(), log
+        assert "/s" in log[native_status] and " / " not in log[native_status], log
+        assert sum("Updating" in line for line in log) == 1, log
+        assert any("Downloaded 2 packages (3 archives," in line for line in log), log
 
     def selected(project):
         lock = tomllib.loads((project / "Cone.lock").read_text())
@@ -164,7 +192,7 @@ def main():
             )
             source(project, 2)
             assert not (project / "Cone.lock").exists()
-            invoke(project)
+            invoke(project, live=project == projects[0])
             assert selected(project) == "1.2.0"
         assert requests.count("/repo/archives/test/top/1.0.0.tar.zst") == 1, requests
         assert requests.count("/repo/archives/test/leaf/1.2.0.tar.zst") == 1, requests
@@ -175,7 +203,7 @@ def main():
         invoke(projects[0])
         assert selected(projects[0]) == "1.2.0"
         assert len(requests) == count, requests[count:]
-        run(
+        update = run(
             [
                 pm,
                 "update",
@@ -190,6 +218,7 @@ def main():
                 str(work / "packages"),
             ]
         )
+        assert "Updating" in update.stderr and "Downloading test:leaf:1.3.0" in update.stderr
         assert selected(projects[0]) == "1.3.0"
         native_url = f"/repo/archives/test/leaf/1.3.0/{target}.tar.zst"
         assert native_url not in requests, requests

@@ -46,7 +46,9 @@ pub(crate) fn fetch_native(
         fs::create_dir_all(&store).map_err(|e| PmError::io(&store, e))?;
         let file = tempfile::NamedTempFile::new_in(&store).map_err(|e| PmError::io(&store, e))?;
         archive::download(
-            &client.http,
+            client,
+            coordinate,
+            Some(target),
             &archive_url(registry, &archive.archive)?,
             file.path(),
             &archive.sha256,

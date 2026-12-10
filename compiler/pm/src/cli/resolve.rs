@@ -1,6 +1,6 @@
 use scoop_pm::{
     lockfile::{Lockfile, Purpose},
-    resolve::{ResolveRequest, resolve},
+    resolve::{LockMode, ResolveRequest, resolve},
 };
 
 use super::*;
@@ -46,7 +46,7 @@ pub(super) struct UpdateArgs {
     precise: Option<String>,
 }
 
-pub(super) fn update(args: UpdateArgs) -> PmResult<()> {
+pub(super) fn update(args: UpdateArgs, machine: bool) -> PmResult<()> {
     let precise = match args.precise {
         Some(value) if args.package.len() == 1 => Some((args.package[0].clone(), value)),
         Some(_) => {
@@ -57,7 +57,7 @@ pub(super) fn update(args: UpdateArgs) -> PmResult<()> {
         }
         None => None,
     };
-    execute(args.resolve, false, Some(args.package), precise)
+    execute(args.resolve, false, Some(args.package), precise, machine)
 }
 
 pub(super) fn execute(
@@ -65,6 +65,7 @@ pub(super) fn execute(
     fetch: bool,
     update: Option<Vec<DependencyCoordinateKey>>,
     precise: Option<(DependencyCoordinateKey, String)>,
+    machine: bool,
 ) -> PmResult<()> {
     let cwd = std::env::current_dir()
         .map_err(|error| PmError::new(scoop_source::DiagnosticCode::E2201, error.to_string()))?;
@@ -93,7 +94,14 @@ pub(super) fn execute(
         artifact_roots: args.cone_path,
         package_cache: args.package_cache_dir,
         lockfile: args.lockfile,
-        locked: fetch || args.locked || args.frozen,
+        progress: (!machine && !args.json).then(scoop_pm::progress::Progress::stderr),
+        lock_mode: if args.locked || args.frozen {
+            LockMode::Locked
+        } else if fetch {
+            LockMode::Fetch
+        } else {
+            LockMode::Normal
+        },
         offline: args.offline || args.frozen,
         require_native: fetch,
         update,

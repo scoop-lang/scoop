@@ -10,26 +10,50 @@ use crate::{
     cache::{PackageCache, atomic_write},
 };
 
+enum StoredLock {
+    Missing,
+    Outdated,
+    Current(Lockfile),
+}
+
 impl Lockfile {
     pub fn read(path: &Path) -> PmResult<Option<Self>> {
+        Ok(match Self::load(path)? {
+            StoredLock::Current(lock) => Some(lock),
+            StoredLock::Missing | StoredLock::Outdated => None,
+        })
+    }
+
+    fn load(path: &Path) -> PmResult<StoredLock> {
         let text = match fs::read_to_string(path) {
             Ok(text) => text,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                return Ok(StoredLock::Missing);
+            }
             Err(error) => return Err(PmError::io(path, error)),
         };
-        let lock: Self = toml::from_str(&text).map_err(|error| {
+        let invalid = |error: &dyn std::fmt::Display| {
             PmError::new(
                 scoop_source::DiagnosticCode::E2113,
                 format!("{}: {error}", path.display()),
             )
-        })?;
-        lock.validate().map_err(|error| {
-            PmError::new(
-                scoop_source::DiagnosticCode::E2113,
-                format!("{}: {error}", path.display()),
-            )
-        })?;
-        Ok(Some(lock))
+        };
+        // Old records can have an entirely different shape. Inspect the table
+        // before deserializing nodes, without reading or parsing the file twice.
+        let document = toml_edit::ImDocument::parse(text).map_err(|error| invalid(&error))?;
+        if let Some(format) = document.get("format").and_then(|item| item.as_integer()) {
+            if (1..i64::from(LOCK_FORMAT)).contains(&format) {
+                return Ok(StoredLock::Outdated);
+            }
+            if format != i64::from(LOCK_FORMAT) {
+                return Err(invalid(&format_args!(
+                    "unsupported Cone.lock format {format}"
+                )));
+            }
+        }
+        let lock: Self = toml_edit::de::from_document(document).map_err(|error| invalid(&error))?;
+        lock.validate().map_err(|error| invalid(&error))?;
+        Ok(StoredLock::Current(lock))
     }
 
     pub fn resolution(
@@ -49,6 +73,7 @@ impl Lockfile {
 pub struct LockTransaction {
     path: PathBuf,
     current: Lockfile,
+    pub(crate) outdated: bool,
     _guard: File,
 }
 
@@ -70,10 +95,16 @@ impl LockTransaction {
             )
         })?);
         let guard = cache.lock("lockfiles", path.as_os_str().as_encoded_bytes())?;
-        let current = Lockfile::read(&path)?.unwrap_or_default();
+        let stored = Lockfile::load(&path)?;
+        let outdated = matches!(stored, StoredLock::Outdated);
+        let current = match stored {
+            StoredLock::Current(lock) => lock,
+            StoredLock::Missing | StoredLock::Outdated => Lockfile::default(),
+        };
         Ok(Self {
             path,
             current,
+            outdated,
             _guard: guard,
         })
     }

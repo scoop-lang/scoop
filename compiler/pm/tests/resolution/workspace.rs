@@ -3,6 +3,44 @@ use std::fs;
 use super::support::*;
 
 #[test]
+fn old_lock_is_rebuilt_only_after_a_successful_writable_resolution() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let dir = root.join("app");
+    let path = dir.join("Cone.lock");
+    core(root);
+    app(root, "app", "");
+    failure(pm(root, &dir, &["fetch"]), "no locked resolution");
+    let old = "# old graph\nformat = 1\n[[resolutions]]\nlegacy = true\n";
+    write(&path, old);
+    for flags in [["resolve", "--locked"], ["fetch", "--frozen"]] {
+        failure(pm(root, &dir, &flags), "no locked resolution");
+        assert_eq!(fs::read_to_string(&path).unwrap(), old);
+    }
+    for action in ["resolve", "fetch", "update"] {
+        write(&path, old);
+        success(pm(root, &dir, &[action, "--offline"]));
+        let current = lock(&dir);
+        assert_eq!(current.format, scoop_pm::lockfile::LOCK_FORMAT);
+        assert_eq!(current.resolutions.len(), 1);
+    }
+    write(&path, old);
+    super::prepare::prepared(root, &super::prepare::request(root, &dir));
+    assert_eq!(lock(&dir).resolutions.len(), 1);
+    for invalid in [
+        "format = 3\nunknown = true",
+        "format = 0\nresolutions = []",
+        "format = 1\n[[bad",
+        "format = 2\n[[resolutions]]\nlegacy = true",
+        "resolutions = []",
+    ] {
+        write(&path, invalid);
+        failure(pm(root, &dir, &["resolve"]), "E2113");
+        assert_eq!(fs::read_to_string(&path).unwrap(), invalid);
+    }
+}
+
+#[test]
 fn multiple_roots_are_independent_and_production_does_not_load_test_dependencies() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();

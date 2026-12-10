@@ -16,20 +16,24 @@ use crate::{
     MemberSelection, PmError, PmResult,
     catalog::PackageInput,
     lockfile::Purpose,
-    resolve::{ResolveRequest, ResolvedRoot, ResolvedWorkspace},
+    progress::Progress,
+    resolve::{LockMode, ResolveRequest, ResolvedRoot, ResolvedWorkspace},
 };
 
 mod record;
 
-pub fn prepare(request: PrepareRequestV1) -> PmResult<PreparedWorkspaceV1> {
-    prepare_with_sources(request, false)
+pub fn prepare(
+    request: PrepareRequestV1,
+    progress: Option<Progress>,
+) -> PmResult<PreparedWorkspaceV1> {
+    prepare_with_sources(request, false, progress)
 }
 
 pub fn metadata(mut request: PrepareRequestV1) -> PmResult<PreparedWorkspaceV1> {
     request.locked = true;
     request.require_native = false;
     let local_sources_only = request.offline;
-    prepare_with_sources(request, local_sources_only)
+    prepare_with_sources(request, local_sources_only, None)
 }
 
 /// Inspect unsaved local declarations without publishing their project model.
@@ -58,6 +62,7 @@ pub fn metadata_with_overlays(
 fn prepare_with_sources(
     request: PrepareRequestV1,
     local_sources_only: bool,
+    progress: Option<Progress>,
 ) -> PmResult<PreparedWorkspaceV1> {
     request
         .validate()
@@ -87,7 +92,8 @@ fn prepare_with_sources(
             return Ok(prepared);
         }
     }
-    let request = resolve_request(request, &cache)?;
+    let mut request = resolve_request(request, &cache)?;
+    request.progress = progress;
     let resolved = crate::resolve::resolve_with_sources(request, local_sources_only)?;
     let inputs = record::Inputs::capture(&resolved)?;
     let prepared = project(resolved)?;
@@ -123,7 +129,12 @@ fn resolve_request(
             .collect::<PmResult<_>>()?,
         package_cache: Some(cache.root().to_owned()),
         lockfile: request.lockfile.as_ref().map(path).transpose()?,
-        locked: request.locked,
+        progress: None,
+        lock_mode: if request.locked {
+            LockMode::Locked
+        } else {
+            LockMode::Normal
+        },
         require_native: request.require_native,
         offline: request.offline,
         update: None,

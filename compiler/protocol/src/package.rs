@@ -20,6 +20,10 @@ pub use overlays::{ManifestOverlayV1, ManifestOverlaysV1};
 
 pub const PACKAGE_PROTOCOL_VERSION: u32 = 16;
 
+/// Only the human-facing driver opts into framed stderr during prepare.
+pub const PREPARE_PROGRESS_ENV: &str = "SCOOP_INTERNAL_PM_PROGRESS";
+pub const PREPARE_PROGRESS_PREFIX: &str = "\x1e";
+
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PackageDiagnosticV1 {
