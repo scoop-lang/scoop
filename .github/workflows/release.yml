@@ -2,58 +2,51 @@ name: Release toolchain
 
 on:
   push:
-    tags: ['v[0-9]*']
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: Existing version tag to build and publish (for example v0.1.0)
-        required: true
-        type: string
+    tags: ['v*']
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ inputs.tag || github.ref_name }}
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   version:
+    if: github.event.deleted == false
     runs-on: ubuntu-26.04
     outputs:
-      tag: ${{ steps.version.outputs.tag }}
       version: ${{ steps.version.outputs.version }}
       revision: ${{ steps.version.outputs.revision }}
       prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
+      - name: Check the HarmonyOS SDK setting before starting the builds
+        if: vars.SCOOP_HMOS_NATIVE_SDK == ''
+        run: |
+          echo "::error::Set SCOOP_HMOS_NATIVE_SDK to the native SDK directory or its HTTPS archive URL"
+          exit 1
       - uses: actions/checkout@v7
         with:
-          ref: refs/tags/${{ inputs.tag || github.ref_name }}
           persist-credentials: false
       - name: Read release version
         id: version
-        env:
-          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          python3 - <<'PY'
-          import os, re, subprocess
-          tag = os.environ['RELEASE_TAG']
-          if not re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?', tag):
-              raise SystemExit('Release tags must use vMAJOR.MINOR.PATCH[-PRERELEASE][+BUILD]')
-          version = tag[1:]
-          values = {
-              'tag': tag,
-              'version': version,
-              'revision': subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(),
-              'prerelease': str('-' in version.split('+')[0]).lower(),
-          }
-          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
-              for name, value in values.items():
-                  print(f'{name}={value}', file=output)
-          PY
+          version=${GITHUB_REF_NAME#v}
+          : "${version:?Expected a version after v}"
+          prerelease=false
+          if [[ "${version%%+*}" == *-* ]]; then prerelease=true; fi
+          {
+            echo "version=$version"
+            echo "revision=$(git rev-parse HEAD)"
+            echo "prerelease=$prerelease"
+          } >> "$GITHUB_OUTPUT"
+
+  ci:
+    needs: version
+    uses: ./.github/workflows/ci.yml
 
   shared:
-    needs: version
+    needs: [version, ci]
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
@@ -80,10 +73,10 @@ jobs:
           if-no-files-found: error
 
   package:
-    needs: version
+    needs: [version, ci]
     strategy:
       fail-fast: false
-      matrix:
+      matrix: &hosts
         include:
           - runner: xcode-27
             host: aarch64-apple-darwin
@@ -114,6 +107,18 @@ jobs:
           python-version: '3.13'
       - name: Check out library sources
         run: python scripts/checkout_libraries.py
+      - name: Prepare the HarmonyOS native SDK on its build host
+        if: runner.os == 'macOS'
+        env:
+          SDK: ${{ vars.SCOOP_HMOS_NATIVE_SDK }}
+        run: |
+          if [[ "$SDK" == https://* ]]; then
+            mkdir -p "$RUNNER_TEMP/ohos-native"
+            curl -fsSL --retry 3 "$SDK" -o "$RUNNER_TEMP/ohos-native.tar"
+            tar -xf "$RUNNER_TEMP/ohos-native.tar" -C "$RUNNER_TEMP/ohos-native"
+            SDK="$RUNNER_TEMP/ohos-native"
+          fi
+          echo "SCOOP_HMOS_NATIVE_SDK=$SDK" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: stable
@@ -150,21 +155,22 @@ jobs:
       - name: Prepare the fixed LLVM-MinGW toolchains
         if: runner.os == 'Windows'
         run: python scripts/package_inputs.py --download-dir tmp/downloads --work-dir tmp/llvm-mingw --mingw msvcrt ucrt
-      - name: Reuse the matching LLVM and LLDB SDKs
+      - uses: ./.github/actions/llvm
+        if: runner.os != 'Windows'
+        with:
+          host: ${{ matrix.host }}
+      - name: Reuse the Windows LLVM SDK
+        if: runner.os == 'Windows'
         uses: actions/cache@v6
         with:
-          path: |
-            tmp/package/host/${{ matrix.host }}/llvm/installed
-            tmp/package/host/${{ matrix.host }}/lldb/installed
-          key: release-sdk-${{ matrix.runner }}-python-${{ steps.python.outputs.python-version }}-${{ hashFiles('scripts/release.toml', 'scripts/build_llvm.py', 'scripts/build_lldb.py', 'scripts/build_support.py', 'scripts/patches/**', 'compiler/target-data/targets.toml', 'sysroot/vendor/llvm-project/**') }}
-      - name: Check maintenance scripts
-        run: |
-          python -m pip install ruff==0.16.10
-          ruff format --check scripts
-          ruff check scripts
+          path: tmp/package/host/${{ matrix.host }}/llvm/installed
+          key: llvm-${{ matrix.host }}-${{ hashFiles('scripts/release.toml', 'scripts/build_llvm.py', 'scripts/build_support.py', 'scripts/target_catalog.py', 'compiler/target-data/targets.toml', 'sysroot/vendor/llvm-project/**') }}
+      - name: Reuse the matching LLDB SDK
+        uses: actions/cache@v6
+        with:
+          path: tmp/package/host/${{ matrix.host }}/lldb/installed
+          key: lldb-${{ matrix.host }}-python-${{ steps.python.outputs.python-version }}-${{ hashFiles('scripts/release.toml', 'scripts/build_llvm.py', 'scripts/build_lldb.py', 'scripts/build_support.py', 'scripts/target_catalog.py', 'scripts/patches/**', 'compiler/target-data/targets.toml', 'sysroot/vendor/llvm-project/**') }}
       - name: Build the host tools and their production targets
-        env:
-          SCOOP_HMOS_NATIVE_SDK: ${{ vars.SCOOP_HMOS_NATIVE_SDK }}
         run: |
           python - <<'PY'
           import os, platform, shlex, subprocess, sys, tomllib
@@ -218,6 +224,7 @@ jobs:
           cd "tmp/dist/scoop-$RELEASE_VERSION"
           mkdir -p ../../release-host ../../release-hmos
           while IFS= read -r file; do
+            file=${file%$'\r'}
             case "$file" in *-aarch64-unknown-linux-ohos.*) mv "$file" ../../release-hmos/ ;; *) mv "$file" ../../release-host/ ;; esac
           done < "packages-$PACKAGE_HOST.list"
       - uses: actions/upload-artifact@v7
@@ -238,12 +245,7 @@ jobs:
     needs: [version, shared, package]
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - {runner: xcode-27, host: aarch64-apple-darwin}
-          - {runner: windows-2025, host: x86_64-pc-windows-gnullvm}
-          - {runner: ubuntu-26.04, host: x86_64-unknown-linux-gnu}
-          - {runner: ubuntu-26.04-arm, host: aarch64-unknown-linux-gnu}
+      matrix: *hosts
     runs-on: ${{ matrix.runner }}
     defaults:
       run:
@@ -301,7 +303,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ needs.version.outputs.tag }}
+          RELEASE_TAG: ${{ github.ref_name }}
           RELEASE_VERSION: ${{ needs.version.outputs.version }}
           PRERELEASE: ${{ needs.version.outputs.prerelease }}
         run: |

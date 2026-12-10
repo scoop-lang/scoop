@@ -1,0 +1,39 @@
+name: Prepare the Scoop LLVM SDK
+description: Build or restore the patched LLVM and Clang distribution for a Unix host
+inputs:
+  host:
+    description: Rust host triple
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache/restore@v6
+      id: sdk
+      with:
+        path: tmp/package/host/${{ inputs.host }}/llvm/installed
+        key: llvm-${{ inputs.host }}-${{ hashFiles('scripts/release.toml', 'scripts/build_llvm.py', 'scripts/build_support.py', 'scripts/target_catalog.py', 'compiler/target-data/targets.toml', 'sysroot/vendor/llvm-project/**') }}
+    - name: Build LLVM with the repository patches
+      if: steps.sdk.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        HOST_TRIPLE: ${{ inputs.host }}
+        PYTHONPATH: scripts
+      run: |
+        python - <<'PY'
+        import os
+        from pathlib import Path
+        import package_llvm
+        import release_build
+
+        host = Path("tmp/package/host") / os.environ["HOST_TRIPLE"]
+        source, _ = package_llvm.prepare(host, None, None)
+        release_build.script("build_llvm.py", [
+            "--source", source, "--build-dir", host / "llvm",
+            "--cc", "clang", "--cxx", "clang++", "--jobs", 3,
+        ])
+        PY
+    - uses: actions/cache/save@v6
+      if: steps.sdk.outputs.cache-hit != 'true'
+      with:
+        path: tmp/package/host/${{ inputs.host }}/llvm/installed
+        key: ${{ steps.sdk.outputs.cache-primary-key }}

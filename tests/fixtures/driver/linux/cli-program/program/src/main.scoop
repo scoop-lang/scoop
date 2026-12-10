@@ -16,13 +16,10 @@ fun message(): String {
 }
 
 fun main() {
-    var caught = false
+    println(message())
     try {
-        println(message())
         throw IllegalStateException()
-    } catch (error: IllegalStateException) {
-        caught = true
+    } catch (_: IllegalStateException) {
+        println("GC and EH passed")
     }
-    if (!caught) { throw IllegalStateException() }
-    println("GC and EH passed")
 }

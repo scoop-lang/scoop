@@ -65,7 +65,7 @@ fn elf_images_use_loaded_segments_and_code_bounds() {
             command.arg(workspace.join(source));
         }
         for source in profile
-            .runtime_sources()
+            .runtime_sources(false)
             .into_iter()
             .filter(|path| path.starts_with("runtime/src/platform/frame/") && path.ends_with(".c"))
         {

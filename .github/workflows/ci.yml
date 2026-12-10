@@ -1,0 +1,134 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+env:
+  CARGO_INCREMENTAL: '0'
+  CARGO_PROFILE_DEV_DEBUG: '0'
+
+jobs:
+  checks:
+    name: Formatting, workflows and Python tests
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Check workflows and formatting
+        run: |
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          cargo fmt --all --check
+          python -m pip install -r tests/requirements-dev.txt
+          ruff format --check scripts tests/fixture_runner tests/run_fixtures.py
+          ruff check scripts tests/fixture_runner tests/run_fixtures.py
+      - name: Test build scripts and fixture runner
+        run: |
+          python scripts/checkout_libraries.py
+          python -m unittest discover -s scripts/tests
+          python -m unittest discover -s tests/fixture_runner/tests
+          python tests/run_fixtures.py --all --list > /dev/null
+
+  windows:
+    name: Windows compiler front end and fixture runner
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - run: python -m unittest discover -s tests/fixture_runner/tests
+      - run: cargo test --locked -p scoop-parser -p scoop-fmt -p scoop-hir-lower -p scoop-mir-lower -p scoop-lir-lower
+
+  native:
+    name: Compiler and CLI (${{ matrix.host }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-26.04
+            host: x86_64-unknown-linux-gnu
+          - runner: ubuntu-26.04-arm
+            host: aarch64-unknown-linux-gnu
+          - runner: xcode-27
+            host: aarch64-apple-darwin
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 360
+    env:
+      HOST_TRIPLE: ${{ matrix.host }}
+      LLVM_SYS_221_PREFIX: ${{ github.workspace }}/tmp/package/host/${{ matrix.host }}/llvm/installed
+      SCOOP_SYSROOT: ${{ github.workspace }}/sysroot
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang cmake musl-tools
+      - uses: ./.github/actions/llvm
+        with:
+          host: ${{ matrix.host }}
+      - name: Select the matching LLVM at runtime
+        run: echo "RUSTFLAGS=-C link-arg=-Wl,-rpath,$LLVM_SYS_221_PREFIX/lib" >> "$GITHUB_ENV"
+      - uses: Swatinem/rust-cache@v2
+      - name: Build paired compiler tools
+        run: |
+          python scripts/checkout_libraries.py
+          cargo clippy --workspace --all-targets --locked
+          cargo build --workspace --bins --locked
+      - uses: actions/cache@v6
+        if: runner.os == 'Linux'
+        id: unwind
+        with:
+          path: sysroot/lib/*/unwind
+          key: unwind-${{ matrix.host }}-${{ hashFiles('scripts/build_llvm_unwind.py', 'scripts/build_target.py', 'scripts/build_support.py', 'scripts/target_catalog.py', 'scripts/release.toml', 'compiler/target-data/targets.toml', 'sysroot/vendor/llvm-project/**') }}
+      - name: Prepare GNU and musl unwind libraries
+        if: runner.os == 'Linux' && steps.unwind.outputs.cache-hit != 'true'
+        run: |
+          for target in "$HOST_TRIPLE" "${HOST_TRIPLE%-gnu}-musl"; do
+            python scripts/build_target.py --target "$target" --part target-native \
+              --sysroot "$SCOOP_SYSROOT" --musl-include "/usr/include/$(uname -m)-linux-musl" \
+              --unwind-cc "$LLVM_SYS_221_PREFIX/bin/clang" --unwind-cxx "$LLVM_SYS_221_PREFIX/bin/clang++"
+          done
+      - name: Prepare the four system libraries and runtime
+        run: python scripts/prepare_sysroot.py --target "$HOST_TRIPLE" --part system --scoop target/debug/scoop
+      - name: Test the Rust workspace
+        run: cargo test --workspace --locked
+      - name: Test core and std
+        run: |
+          target/debug/scoop test --release sysroot/src/scoop.core/consumer-tests
+          target/debug/scoop test --release sysroot/src/scoop.std
+      - name: Exercise the CLI, diagnostics and native linking
+        run: |
+          python tests/run_fixtures.py --target "$HOST_TRIPLE" \
+            --filter tool-versions --filter cli-diagnostics-source-snippets --filter test-list \
+            --filter cli-library-toolchain --filter cli-program --filter native-dso \
+            --filter linux-aapcs64-arguments
