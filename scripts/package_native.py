@@ -14,10 +14,10 @@ def output(*args):
     return subprocess.check_output(args, text=True, env=dict(os.environ, LC_ALL="C")).strip()
 
 
-def darwin_rpaths(path):
+def darwin_rpaths(load_commands):
     paths = []
     selected = False
-    for line in output("otool", "-l", str(path)).splitlines():
+    for line in load_commands.splitlines():
         line = line.strip()
         if line.startswith("cmd "):
             selected = line == "cmd LC_RPATH"
@@ -44,7 +44,9 @@ def install_relpath(private, destination, bin_root, llvm_root):
     return os.path.relpath(private.relative_to(llvm_root), destination_rel)
 
 
-def darwin(bin_root, llvm_root, binaries, llvm_lib, additional=None):
+def darwin(bin_root, llvm_root, binaries, llvm_lib, additional=None, *, architecture):
+    # Universal Python libraries have separate headers and load commands for each slice.
+    otool = ("otool", "-arch", architecture)
     private = llvm_root / "libexec/llvm/lib"
     private.mkdir(parents=True, exist_ok=True)
     files = {path.resolve(): bin_root / "bin" / path.name for path in binaries}
@@ -56,12 +58,12 @@ def darwin(bin_root, llvm_root, binaries, llvm_lib, additional=None):
     while queue:
         source, inherited = queue.pop(0)
         destination = files[source]
-        rpaths = darwin_rpaths(source)
+        rpaths = darwin_rpaths(output(*otool, "-l", str(source)))
         search = [loader_path(path, source, executable) for path in rpaths] + inherited
         arguments = []
-        names = output("otool", "-D", str(source)).splitlines()[1:]
+        names = output(*otool, "-D", str(source)).splitlines()[1:]
         own_name = names[0] if names else None
-        for line in output("otool", "-L", str(source)).splitlines()[1:]:
+        for line in output(*otool, "-L", str(source)).splitlines()[1:]:
             name = line.strip().rsplit(" (compatibility version ", 1)[0]
             if name == own_name or name.startswith(("/usr/lib/", "/System/Library/")):
                 continue

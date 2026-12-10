@@ -20,7 +20,7 @@ import package_native
 import package_windows
 import release_build
 from build_scoop_example import example_sources, stage_examples
-from build_support import ROOT, build_lock, source_metadata
+from build_support import ROOT, apple_architecture, build_lock, source_metadata
 from build_tools import extension_name
 from library_sources import BASE, CORE_CONES, UI, public_headers
 from target_catalog import (
@@ -342,7 +342,8 @@ def build(args, release):
 
 
 def build_locked(args, release, work, python):
-    host_system = host_definition(args.host)["system"]
+    host = host_definition(args.host)
+    host_system = host["system"]
     windows = host_system == "Windows"
     if windows and not args.mingw_ucrt:
         raise ValueError("the Windows host build requires --mingw-ucrt")
@@ -525,7 +526,12 @@ def build_locked(args, release, work, python):
             )
         elif host_system == "Darwin":
             native = package_native.darwin(
-                bin_root, bin_root, binaries, args.llvm_prefix / "lib", debugger_files
+                bin_root,
+                bin_root,
+                binaries,
+                args.llvm_prefix / "lib",
+                debugger_files,
+                architecture=apple_architecture(host["arch"]),
             )
         else:
             native = package_native.linux(
