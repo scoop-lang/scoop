@@ -113,10 +113,18 @@ jobs:
           SDK: ${{ vars.SCOOP_HMOS_NATIVE_SDK }}
         run: |
           if [[ "$SDK" == https://* ]]; then
-            mkdir -p "$RUNNER_TEMP/ohos-native"
-            curl -fsSL --retry 3 "$SDK" -o "$RUNNER_TEMP/ohos-native.tar"
-            tar -xf "$RUNNER_TEMP/ohos-native.tar" -C "$RUNNER_TEMP/ohos-native"
+            archive="$RUNNER_TEMP/ohos-sdk.archive"
+            curl -fsSL --retry 3 "$SDK" -o "$archive"
             SDK="$RUNNER_TEMP/ohos-native"
+            mkdir -p "$SDK"
+            native=command-line-tools/sdk/default/openharmony/native
+            if unzip -Z1 "$archive" "$native/oh-uni-package.json" >/dev/null 2>&1; then
+              /usr/bin/tar -xf "$archive" -C "$SDK" "$native"
+              SDK="$SDK/$native"
+            else
+              /usr/bin/tar -xf "$archive" -C "$SDK"
+            fi
+            rm "$archive"
           fi
           echo "SCOOP_HMOS_NATIVE_SDK=$SDK" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@master

@@ -209,7 +209,7 @@ python3 scripts/install_toolchain.py --install-dir "$HOME/.scoop-dev" --jobs 6
 
 [发布工作流](../.github/workflows/release.yml) 仅在推送 `v*` 标签时运行。标签去掉开头的 `v` 后作为打包版本，例如 `v0.1.0-alpha.1` 生成预发布版，`v0.1.0` 生成正式版。工作流先在标签对应的提交上运行 CI，再制作共享的编程 skill 和 VSIX，以及四个宿主的工具链和目标包。两个 Linux 宿主分别构建并烟测本架构的 GNU 和 musl 目标。四个宿主全部通过安装烟测后，发布作业合并并检查归档清单，将组件和 `manifest.toml` 上传至草稿，再公开 GitHub Release。
 
-发布前在仓库的 Actions 变量中设置 `SCOOP_HMOS_NATIVE_SDK`。macOS ARM64 作业用它准备所有宿主共用的鸿蒙目标。可填写构建机上的 native SDK 目录，或在 GitHub 托管环境中填写可直接下载的 HTTPS 归档地址。归档根目录应直接包含 `oh-uni-package.json`、`llvm/`、`sysroot/` 和许可文件。日常 CI 不需要此变量。
+发布前在仓库的 Actions 变量 `SCOOP_HMOS_NATIVE_SDK` 中填写华为 [Command Line Tools 26.0.0 Release](https://developer.huawei.com/consumer/cn/download/command-line-tools-for-hmos) 的 macOS ARM64 ZIP 下载直链。当前使用 `commandline-tools-mac-arm64-26.0.0.865.zip`，内含 Native SDK `26.0.0.105`。macOS 作业只解压 `command-line-tools/sdk/default/openharmony/native`，为所有宿主准备鸿蒙目标。也可指定构建机上的 native SDK 目录，或以该目录内容为根的 HTTPS 归档。日常 CI 不需要此变量。
 
 ## 独立示例命令
 
