@@ -4,10 +4,14 @@
 
 ```sh
 scoop-install toolchain install latest
+scoop-install target list
 scoop-install target add x86_64-apple-darwin
+scoop-install target list --installed
 scoop-install component add tooling
 scoop --version
 ```
+
+采用共享清单的发行在各宿主上列出同一组目标，初装只取本机工具和默认目标。已有版本的可安装范围以 `target list` 为准。可以在 macOS 或 Linux 上添加 `x86_64-w64-windows-llvm-mingw-ucrt`，执行 `scoop build . --release --target x86_64-w64-windows-llvm-mingw-ucrt -o app.exe`，再到 Windows 上运行程序。其他目标可能还要安装对应的 SDK 或交叉工具链。
 
 手动安装时将同一发行的归档解压到同一目录，把 `bin` 加入 PATH。在 Unix 上运行 `sh post-install.sh --all-targets`，Windows 上运行 `.\post-install.ps1 --all-targets`，生成已装目标的离线文档入口 `docs/index.html`。每个目标自身的站点和 API 索引已随包提供。可用 `scoop api --help` 和 `scoop example --help` 查询配套命令。
 

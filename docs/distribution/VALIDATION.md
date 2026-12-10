@@ -1,11 +1,38 @@
-# 发行组件精简验收
+# 发行组件与跨宿主验收
+
+## 2026-12-10 共享目标候选
+
+本次按[跨宿主设计](SHARED-TARGETS.md)构建三份宿主工具链、十个目标和一份 tooling。候选沿用工作区版本号 `0.1.0-alpha.1`，通过本地 HTTP 服务分发工具链，安装在独立目录。已发布版本及 `latest` 保持原样。官网生成器重放既有三宿主清单后，归档地址、大小和摘要与原发布索引相同。
+
+按正式发布规则合并清单时，检查了全部十四份归档。官网生成的十个目标 URL 都在 `<版本>/targets/` 下，三种宿主各自的默认目标排在首位。每个文件的 SHA-256 与索引相符。四宿主、十二目标方案通过清单测试，本轮未实际生产 Linux ARM64 包，也未触发 GitHub 的标签发布。
+
+### 安装与按需下载
+
+在 macOS ARM64、Linux x86_64 GNU 和 Windows x64 上分别用本地构建的 `scoop-install 0.5.0` 安装候选版本。三台宿主各自完成十个目标的安装与移除。对比 HTTP 请求记录，三台机器的目标归档路径集合完全一致。每台初装只请求版本清单、宿主工具链和默认目标，整个过程每份目标归档只下载一次。
+
+逐项检查 `target list --installed`、项目指定目标、重复添加、iOS 组合安装后分开移除、自动生成与显式重建离线文档。清单外的目标在发起下载前即被拒绝。安装器 CLI 测试另验证了升级时一次列出新版本缺少的全部已选目标，失败后保留原默认版本和组件选择。
+
+### 构建与运行范围
+
+| 目标 | macOS ARM64 宿主 | Linux x86_64 GNU 宿主 | Windows x64 宿主 |
+| --- | --- | --- | --- |
+| macOS ARM64、x86_64 | 运行通过，x86_64 用 Rosetta | 未验证链接 | 未验证链接 |
+| iOS ARM64 真机、模拟器 | 两份 Mach-O 的架构、平台和最低版本通过 | 未验证链接 | 未验证链接 |
+| 鸿蒙 ARM64 | 共享库链接通过 | 共享库链接通过 | 共享库链接通过 |
+| Linux x86_64 GNU、musl | 需要目标 glibc 开发头、musl 驱动 | GNU、静态 musl、动态 musl 运行通过 | 未验证链接 |
+| Windows MSVC UCRT | 需要配置 MSVC 和 Windows SDK | 未验证链接 | 运行通过 |
+| Windows MinGW MSVCRT、UCRT | 两份交叉产物在 Windows 运行通过 | 两份交叉产物在 Windows 运行通过 | 两种 CRT 均运行通过 |
+
+- 在 macOS 生成含两个 triple 的 `Cone.lock`，Linux 在独立包缓存中复用原文件。两台机器分别做 `fetch --locked`、`build --frozen`。每台只取一次 `scoop.regex` 源码及每个 CRT 各一份 PCRE2 归档。C FFI 调用 Windows API，检查 PE32+ x64、CRT 导入和实际运行输出。按 CRT 分组，两个宿主的 EXE 字节一致。先用已发布的 MinGW 目标包和公开 registry 验证，再换用本轮构建的目标包与 `scoop.regex 0.1.0` 的本地镜像复验。两轮各有四份交叉产物在 Windows 运行通过。Windows 本机构建的两种 CRT 版本也通过了 `scoop.regex` 运行测试。
+- 鸿蒙检查 ELF 架构、唯一入口、动态依赖和 RUNPATH。未执行移动设备部署。Mac 上缺目标系统库、glibc 开发头、musl 驱动和 `msvc.toml` 均有对应诊断，尝试直接运行 Windows 程序时报出实际宿主和目标。
+- 在 macOS 仅组装 Linux GNU 目标的局部清单，用真实安装器安装并查询 API。直接使用构建目录、使用已解压目标归档两条路径均能组包，libunwind 和 profiling 许可一致。恢复十目标计划时复用了原宿主编译器。
 
 ## 2026-12 组件拆分（schema 3）
 
 - macOS ARM64 实际构建宿主、目标与 tooling 三个归档，用 0.4.0 候选安装器从本地清单安装。默认只取得宿主和目标，独立增删 tooling 后可继续查询四库 API。解包后的驱动离线编译并运行含 C FFI 的 Cone，示例命令、LSP 和 LLDB/Python 均可用。
 - ARM64 macOS 目标包含四个普通系统库、四种 runtime，以及配套的训练库、映射、Release/full 库和 profiling runtime。清单合并和官网 R2 索引生成均通过本地验收。
 - Apple Silicon 宿主使用同一套命令消费全部五个目标包。ARM64 macOS 程序已运行，x86_64 macOS 通过架构检查，iOS 真机和模拟器的 native-app 均链接成功。鸿蒙产物的入口导出、动态依赖和 RUNPATH 均符合约定。安装器通过 `component add ios` 和 `target add` 追加目标后能查询对应 API，移除模拟器目标会保留真机目标。再次执行同一发行构建复用了全部七份归档。
-- 同一驱动在 macOS 上分别使用两份 MinGW SDK 交叉链接调用 Windows API 的程序。PE 导入表分别选择 MSVCRT 和 UCRT。新布局的三目标原生编译、运行和 CRT 检查已加入 Windows release smoke，仍待 Windows runner 实测。
+- 同一驱动在 macOS 上分别使用两份 MinGW SDK 交叉链接调用 Windows API 的程序。PE 导入表分别选择 MSVCRT 和 UCRT。三种 Windows 目标的原生编译、运行和 CRT 检查已加入发行验收。
 
 ## 之前的发行验收（schema 2）
 

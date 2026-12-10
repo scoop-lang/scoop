@@ -1,6 +1,6 @@
 # 项目、依赖与 CLI
 
-发行工具链提供 `scoop.core`、`scoop.std`、`scoop.test`、`scoop.platform`。在 `Cone.toml` 中给其他库声明版本，PM 使用项目或用户配置的 registry，缺省为 `https://registry.scoop-lang.org/`。用 `scoop-install target add <triple>` 安装目标、随附 SDK 及该目标支持的 profiling 变体。
+发行工具链提供 `scoop.core`、`scoop.std`、`scoop.test`、`scoop.platform`。在 `Cone.toml` 中给其他库声明版本，PM 使用项目或用户配置的 registry，缺省为 `https://registry.scoop-lang.org/`。用 `scoop-install target list` 查看当前版本提供的目标，`target list --installed` 只列本机已装的目标。用 `scoop-install target add <triple>` 安装目标、随附 SDK 及该目标支持的 profiling 变体。采用共享目标清单的版本在各宿主上提供相同的可安装集合。交叉构建时给 `scoop build` 指定 `--target <triple>`。MinGW 两种 CRT 各带自己的 SDK，MSVC、Apple 或 Linux 目标还可能需要外部 SDK 或工具。运行、测试和 PGO 采集需要能执行目标程序的环境。
 
 
 所有命令沿用主 skill 选中的 `scoop` 和 sysroot。选项细节以该版本的 `<command> --help` 为准。

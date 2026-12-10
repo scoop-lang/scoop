@@ -1,6 +1,6 @@
 # 跨宿主共享 target 包
 
-2026-12-10 设计稿。基线为 [Scoop 0.1.0-alpha.1 的发行清单](https://release.scoop-lang.org/versions/0.1.0-alpha.1.toml)。文中的安装行为适用于采用本设计的新发行，实测结果单独列在第 6 节。
+2026-12-10。本文说明新发行的构建、安装和验收规则。[Scoop 0.1.0-alpha.1](https://release.scoop-lang.org/versions/0.1.0-alpha.1.toml) 的公开清单保持原有宿主范围，第 6 节记录这份基线。新方案的实测结果见[发行验收](VALIDATION.md)。
 
 一次发行只维护一组可安装的目标。用户在 macOS、Linux 或 Windows 上执行 `scoop-install target list`，看到相同的 triple 集合。每个宿主只默认安装自己的工具链和一个目标。追加某个目标时，所有宿主下载同一份目标包。能否链接项目取决于这次构建用到的工具、目标 SDK 和原生库，能否运行还取决于执行环境。
 
@@ -29,7 +29,7 @@ scoop build . --release --target x86_64-w64-windows-llvm-mingw-ucrt -o app.exe
 
 ### 构建任务
 
-发布开始时，用本次选中的生产作业展开目标集合。按 `0.1.0-alpha.1` 的范围，macOS 作业生产两个 macOS、两个 iOS 和一个鸿蒙目标，Linux 作业生产 x86_64 GNU 与 musl，Windows 作业生产 MSVC UCRT 及两个 MinGW 目标。三个作业合计十个目标，另有三个宿主包和一个共享 tooling。将来纳入 Linux ARM64 作业时，它生产的 GNU 和 musl 两个目标也同时对所有宿主开放。
+发布开始时，用本次选中的生产作业展开目标集合。按 `0.1.0-alpha.1` 的范围，macOS 作业生产两个 macOS、两个 iOS 和一个鸿蒙目标，Linux 作业生产 x86_64 GNU 与 musl，Windows 作业生产 MSVC UCRT 及两个 MinGW 目标。三个作业合计十个目标，另有三个宿主包和一个共享 tooling。[GitHub 发布工作流](../../.github/workflows/release.yml) 还包含 Linux ARM64 作业，它额外生产 GNU 和 musl 两个目标。按该四机计划，每个宿主都能安装十二个目标，共十七份归档。
 
 - [`targets.toml`](../../compiler/target-data/targets.toml) 中原有的 `distribution_targets` 用于维护构建和原生测试范围。发行编排通过 `produced_targets` 选择本机任务，保留鸿蒙由 Apple Silicon 作业生产一次的安排。扩大可安装集合时，避免把十个目标逐个加入三台机器的生产任务或本机执行测试。
 - [`package_toolchain.py`](../../scripts/package_toolchain.py) 的 `--target` 继续选择本次要生产的组件。CI 和本地三机发布入口把本次发行的完整目标计划传给各宿主的 [`build_host.py`](../../scripts/build_host.py)，在组装阶段写入 `share/scoop/install/targets.list` 和 `share/scoop/toolchain.toml` 的目标说明。计划变化时更新组包输入，复用已有宿主二进制。各目标包之间、目标包与宿主包之间可以并行生产。
@@ -43,7 +43,7 @@ scoop build . --release --target x86_64-w64-windows-llvm-mingw-ucrt -o app.exe
 2. 从顶层 `targets` 生成每个宿主的 `targets` 数组，默认目标在前，其余按 triple 排序。各数组的集合完全相等。两个 iOS 目标齐备时，为每个宿主生成相同的 `ios` 组合。保留这两个 schema 3 字段使现有安装器能直接读取新清单，维护者只配置生产范围和各宿主的默认值。
 3. `--local` 清单只列本次提供的目标片段。单机打包或局部验收可以用正式发行的子集，缺少一侧 iOS 包就省略 `ios` 组合。局部清单缺少宿主默认目标时，沿用现有规则，把本次打包的首个目标作为本地初装项。正式发行始终要求宿主的真实默认目标在计划内。
 
-[官网索引生成器](https://github.com/scoop-lang/scoop-lang.org/blob/9765ca0d1c46a1fa18dfeef61bed4d1205a849b8/tools/publish_release_index.py) 现在逐个遍历消费宿主分配目标路径，只有鸿蒙单独指向 macOS。共享列表会让同一组件同时落到多个平台目录。新发行按组件类别遍历一次，将本地文件名改写成唯一的下载 URL。
+官网的 `tools/publish_release_index.py` 在各宿主都列出顶层全部目标时，直接遍历顶层目标表，为每份归档分配唯一的下载 URL。[旧索引生成器](https://github.com/scoop-lang/scoop-lang.org/blob/9765ca0d1c46a1fa18dfeef61bed4d1205a849b8/tools/publish_release_index.py) 使用消费宿主对应的平台目录，鸿蒙归入 macOS。重试已有的分宿主发行时仍沿用其原始路径。
 
 | 组件 | 新发行的 R2 对象键 |
 | --- | --- |
@@ -68,7 +68,7 @@ scoop build . --release --target x86_64-w64-windows-llvm-mingw-ucrt -o app.exe
 
 `scoop-install` 增删组件时通过安装状态更新 `docs/index.html`。显式 `scoop-install docs` 和手工解压还会调用 [POSIX 脚本](../../scripts/distribution/post-install.sh) 或 [PowerShell 脚本](../../scripts/distribution/post-install.ps1)。两者按宿主包内完整的 `targets.list` 排序，默认目标排首位。`--all-targets` 只索引实际安装的目标，`--target` 按现有 `scoop.core.slib` 和站点入口判断目标是否就绪。发布验收要分别覆盖自动更新入口和显式重建入口。
 
-从源码运行 [`install_toolchain.py`](../../scripts/install_toolchain.py) 时，继承的目标中可能包含其他机器生产的包。显式传入 `--prepared-sysroot` 时，从配套目录组装所有选定目标，允许使用目标目录中已登记的跨宿主资源。自动从源码构建时，先将已选目标与本机生产范围比较。若超出范围，列出需要准备的 triple，提示提供完整的 `--prepared-sysroot`，保留原安装和默认选择。
+从源码运行 [`install_toolchain.py`](../../scripts/install_toolchain.py) 时，继承的目标中可能包含其他机器生产的包。显式传入 `--prepared-sysroot` 时，从配套目录组装所有选定目标。目录可以来自源码构建，也可将匹配的目标归档解压到同一根目录。解压时保留 `lib/` 和 `share/licenses/`，打包入口会重新生成离线文档。自动从源码构建时，先将已选目标与本机生产范围比较。若超出范围，列出需要准备的 triple，提示提供完整的 `--prepared-sysroot`，保留原安装和默认选择。
 
 ## 4. 从依赖求解到运行
 
@@ -90,7 +90,7 @@ scoop build . --release --target x86_64-w64-windows-llvm-mingw-ucrt -o app.exe
 | macOS、iOS | 使用对应 Apple SDK，分别选择 macOS、iPhoneOS 和 iPhoneSimulator。Swift、Xcode 工程、签名及设备操作需要对应的 Apple 工具 | 检查 Mach-O 架构、平台和最低部署版本。设备与模拟器分别验收 |
 | 鸿蒙 ARM64 | 目标包携带 `lib/<triple>/native/` 下的 OHOS 原生资源，宿主提供 Clang 和 LLD。HAP 打包和部署使用应用开发环境 | 验证共享库的架构、入口、依赖及运行路径。HAP 和设备运行分别记录 |
 
-## 6. 已验证的组合与后续验收
+## 6. 既有发行基线与实施顺序
 
 下表记录 `0.1.0-alpha.1` 归档的实际验证范围。每列表示运行 Scoop 的宿主。每行合并的目标具有相同的验证结果。“待验”表示这次没有覆盖该组合。“缺环境”记录 Mac 在只使用发行包和系统默认工具时的结果。
 
@@ -105,7 +105,7 @@ scoop build . --release --target x86_64-w64-windows-llvm-mingw-ucrt -o app.exe
 
 Mac 上的两个 MinGW 实验使用已发布的宿主和目标归档，显式组合到同一临时安装根。带 C FFI 和 `scoop.regex` 的程序生成了两份 x64 PE，锁文件分别引用对应 triple 的 PCRE2 归档，导入表分别选择 UCRT 和 MSVCRT。正式 alpha 清单依然只在 Windows 宿主列出这两个目标。
 
-另一次实验在本地清单副本中为三个宿主列出相同的十个目标。`scoop-install 0.4.0` 在 macOS 上列出十个目标，默认只装本机目标，添加 MinGW UCRT 后成功构建含 Windows API 调用的 EXE。旧宿主包的 `targets.list` 使显式 `docs` 拒绝新目标。在临时安装根把该文件改为完整列表后，显式文档重建、重复添加、拒绝未发行的 Linux ARM64 目标和移除 MinGW 均符合预期。官网现有发布脚本在处理同一份候选清单时复现了对象路径冲突。
+另一次实验在本地清单副本中为三个宿主列出相同的十个目标。`scoop-install 0.4.0` 在 macOS 上列出十个目标，默认只装本机目标，添加 MinGW UCRT 后成功构建含 Windows API 调用的 EXE。旧宿主包的 `targets.list` 使显式 `docs` 拒绝新目标。在临时安装根把该文件改为完整列表后，显式文档重建、重复添加、拒绝未发行的 Linux ARM64 目标和移除 MinGW 均符合预期。重构前的官网发布脚本在处理这份候选清单时复现了对象路径冲突。
 
 ### 实施顺序
 
