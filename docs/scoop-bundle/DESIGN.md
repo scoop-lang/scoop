@@ -29,13 +29,13 @@ Windows 快捷方式写入与 tool.bundle.identifier 一致的 AppUserModelID。
 
 ## 2. 工具组织与现有接口
 
-实际宿主程序安装为 `<SYSROOT>/commands/scoop-bundle`，Windows 为 `scoop-bundle.exe`。用户入口为 macOS/Linux 的 `scoop bundle` 与 Windows 的 `sco bundle`，复用已有 argv、cwd、环境、标准流和退出状态转发。
+实际宿主程序安装为 `<SYSROOT>/libexec/scoop/commands/scoop-bundle`，Windows 为 `scoop-bundle.exe`。用户入口为 macOS/Linux 的 `scoop bundle` 与 Windows 的 `sco bundle`，复用已有 argv、cwd、环境、标准流和退出状态转发。
 
 工具按 [scoop-example](../../tooling/scoop-example/Cargo.toml) 的方式放在独立的 `tooling/scoop-bundle/` Rust package 中，拥有自身 Cargo.lock 和维护构建入口，不依赖 LLVM 或编译 stage 实现。内部按配置、构建调用、文件部署、各平台后端划分普通模块；六种固定格式不需要动态插件接口。
 
 | 现有能力 | 复用方式与必要补充 |
 | --- | --- |
-| 外部子命令分发 | 直接复用 `commands/` 查找；不将 bundle 改成 driver 内置命令 |
+| 外部子命令分发 | 由驱动从 `libexec/scoop/commands/` 查找并转发参数 |
 | `scoop pm members --json` | 复用根发现、成员选择和 workspace 继承；补充已展开的发布 metadata、所选成员的 bundle 配置及声明位置 |
 | `scoop build --message-format json` | 消费成功记录中的 `output`、`root.coordinate`、`profile`；补充实际 canonical `target`，不猜测输出路径 |
 | `[windows].subsystem` / `[windows].rc` | 继续控制 exe 的 subsystem 与内嵌 PE 资源；安装包 metadata 不覆盖这些编译输入 |
@@ -89,7 +89,7 @@ sco bundle . --format nsis --format msi
 
 特殊 native 构建选项可先通过正常 build 生成程序，再使用 `--executable`；首期不增加任意 shell hook 或另一套构建参数 DSL。
 
-项目模式默认使用 bundle 所在安装根的 `bin/scoop`（Windows `bin/sco.exe`）及配套 PM。外部转发只传递原环境，不能假设父进程的 `--sysroot` 被加入环境；bundle 根据实际安装位置确定默认根，自己收到的显式参数优先，调用子程序时传入最终选择。
+项目模式优先使用 bundle 收到的 `--scoop` 和 `--sysroot`，未指定的项分别取自驱动传入的 `SCOOP_DRIVER` 和 `SCOOP_SYSROOT`。直接执行外部命令时，缺省项使用 `libexec/scoop/commands/` 所属安装根的 `bin/scoop`（Windows 为 `bin/sco.exe`）和安装根本身。`pm members` 与 `build` 使用同一组选择。成员清单使用 `scoop-protocol` 的 `PackageMembersV1` 和 `PACKAGE_PROTOCOL_VERSION`，与配套 PM 同步。
 
 现有 build JSON 按行写入 stderr。bundle 消费匹配所选 Cone 的成功记录，并要求子进程成功退出；编译失败时显示原诊断，不继续打包磁盘上旧的可执行文件。bundle 自身的 JSON 结果写 stdout，进度和外部工具日志写 stderr；子进程参数直接按 argv 传递。
 

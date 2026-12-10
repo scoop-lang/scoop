@@ -5,6 +5,8 @@ use std::{
 };
 
 use anyhow::{Context, Result, bail, ensure};
+use scoop_manifest::{RequestedConeKind, package::ToolMetadata};
+use scoop_protocol::package::{PACKAGE_PROTOCOL_VERSION, PackageMembersV1};
 use serde_json::Value;
 
 use crate::{
@@ -46,20 +48,26 @@ pub fn prepare(args: &Args) -> Result<Input> {
         });
     }
     let own = std::env::current_exe()?;
-    let installed_root = own
-        .parent()
-        .and_then(|p| p.parent())
-        .context("cannot locate bundle installation")?;
-    let sysroot = host_path::absolute(
-        &args
-            .sysroot
-            .clone()
-            .or_else(|| std::env::var_os("SCOOP_SYSROOT").map(PathBuf::from))
-            .unwrap_or_else(|| installed_root.into()),
-    )?;
-    let scoop = match &args.scoop {
-        Some(path) => host_path::absolute(path)?,
-        None => installed_root
+    let installed_root = || {
+        own.ancestors()
+            .nth(4)
+            .context("cannot locate bundle installation")
+    };
+    let sysroot = match args
+        .sysroot
+        .clone()
+        .or_else(|| std::env::var_os("SCOOP_SYSROOT").map(PathBuf::from))
+    {
+        Some(path) => host_path::absolute(&path)?,
+        None => installed_root()?.to_owned(),
+    };
+    let scoop = match args
+        .scoop
+        .clone()
+        .or_else(|| std::env::var_os("SCOOP_DRIVER").map(PathBuf::from))
+    {
+        Some(path) => host_path::absolute(&path)?,
+        None => installed_root()?
             .join("bin")
             .join(if cfg!(windows) { "sco.exe" } else { "scoop" }),
     };
@@ -88,53 +96,42 @@ pub fn prepare(args: &Args) -> Result<Input> {
         result.status,
         String::from_utf8_lossy(&result.stderr)
     );
-    let members: Value =
+    let members: PackageMembersV1 =
         serde_json::from_slice(&result.stdout).context("invalid PM members JSON")?;
     ensure!(
-        members["format"] == 13,
-        "scoop-bundle requires PM members protocol 13; update the paired Scoop tools"
+        members.format == PACKAGE_PROTOCOL_VERSION,
+        "scoop-bundle requires PM members protocol {PACKAGE_PROTOCOL_VERSION}, got {}; update the paired Scoop tools",
+        members.format
     );
-    let selected: Vec<_> = members["members"]
-        .as_array()
-        .context("PM members is not an array")?
-        .iter()
-        .filter(|m| m["selected"] == true)
-        .collect();
+    let mut selected = members.members.iter().filter(|member| member.selected);
+    let selection_error = "bundle requires exactly one selected Cone; use -p group:name";
+    let member = selected.next().context(selection_error)?;
+    ensure!(selected.next().is_none(), selection_error);
     ensure!(
-        selected.len() == 1,
-        "bundle requires exactly one selected Cone; use -p group:name"
-    );
-    let member = selected[0];
-    ensure!(
-        member["kind"] == "executable",
+        member.kind == RequestedConeKind::Executable,
         "bundle requires an executable Cone"
     );
-    let coordinate = member["coordinate"]
-        .as_str()
-        .context("invalid Cone coordinate")?;
-    let parts: Vec<_> = coordinate.split(':').collect();
-    ensure!(parts.len() == 3, "invalid Cone coordinate {coordinate:?}");
-    let manifest = host_path::decode(&member["manifest"])?;
-    let metadata = serde_json::from_value::<BTreeMap<String, String>>(member["metadata"].clone())?;
+    let coordinate = &member.coordinate;
+    let manifest = member.manifest.to_path_buf()?;
     let (config, source) = match &args.config {
         Some(path) => {
             let path = host_path::absolute(path)?;
             (config::parse_external(&path)?, path)
         }
-        None => member_config(member, &manifest)?,
+        None => member_config(&member.tool, &manifest)?,
     };
     let mut settings = Loaded::finish(
         config,
         source.clone(),
-        Some(parts[1]),
-        Some(parts[2]),
-        &metadata,
+        Some(coordinate.name()),
+        Some(coordinate.version()),
+        &member.metadata,
     )
     .with_context(|| source.display().to_string())?;
     let profile = args.profile.unwrap_or_default().as_str();
     let target_dir = match &args.target_dir {
         Some(path) => host_path::absolute(path)?,
-        None => host_path::decode(&members["root"])?.join("target"),
+        None => members.root.to_path_buf()?.join("target"),
     };
     let mut build = base();
     build
@@ -173,9 +170,9 @@ pub fn prepare(args: &Args) -> Result<Input> {
     {
         if let Ok(record) = serde_json::from_slice::<Value>(line)
             && record["kind"] == "executable"
-            && record["root"]["coordinate"]["group"] == parts[0]
-            && record["root"]["coordinate"]["name"] == parts[1]
-            && record["root"]["coordinate"]["version"] == parts[2]
+            && record["root"]["coordinate"]["group"] == coordinate.group()
+            && record["root"]["coordinate"]["name"] == coordinate.name()
+            && record["root"]["coordinate"]["version"] == coordinate.version()
         {
             success = Some(record);
         } else {
@@ -212,16 +209,18 @@ pub fn prepare(args: &Args) -> Result<Input> {
     })
 }
 
-fn member_config(member: &Value, manifest: &Path) -> Result<(Config, PathBuf)> {
-    let entry = &member["tool"]["bundle"];
-    let text = entry["toml"].as_str().with_context(|| {
+fn member_config(
+    tools: &BTreeMap<String, ToolMetadata>,
+    manifest: &Path,
+) -> Result<(Config, PathBuf)> {
+    let entry = tools.get("bundle").with_context(|| {
         format!(
             "{}: missing [tool.bundle] configuration",
             manifest.display()
         )
     })?;
-    let location = || format!("{}: [tool.bundle] at {}", manifest.display(), entry["span"]);
-    let table: toml::Table = toml::from_str(text).with_context(location)?;
+    let location = || format!("{}: [tool.bundle] at {:?}", manifest.display(), entry.span);
+    let table: toml::Table = toml::from_str(&entry.toml).with_context(location)?;
     if let Some(reference) = table.get("config") {
         ensure!(
             table.len() == 1,
@@ -272,7 +271,6 @@ fn output_root(args: &Args, target: PathBuf) -> Result<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
     #[test]
     fn member_config_selects_only_bundle_and_resolves_its_external_file() {
@@ -281,14 +279,26 @@ mod tests {
         let external = root.path().join("Bundle.toml");
         let fields = "schema = 1\nidentifier = 'dev.example.app'\n";
         std::fs::write(&external, format!("[bundle]\n{fields}")).unwrap();
-        let member = |toml: &str| {
-            json!({"tool": {
-                "bundle": {"toml": toml, "span": {"start": 20, "end": 26}},
-                "ios": {"toml": "host-features = ['notification-response']"}
-            }})
+        let tools = |toml: &str| {
+            BTreeMap::from([
+                (
+                    "bundle".into(),
+                    ToolMetadata {
+                        toml: toml.into(),
+                        span: 20..26,
+                    },
+                ),
+                (
+                    "ios".into(),
+                    ToolMetadata {
+                        toml: "host-features = ['notification-response']".into(),
+                        span: 50..53,
+                    },
+                ),
+            ])
         };
         for (table, origin) in [(fields, &manifest), ("config = 'Bundle.toml'", &external)] {
-            let (config, source) = member_config(&member(table), &manifest).unwrap();
+            let (config, source) = member_config(&tools(table), &manifest).unwrap();
             assert_eq!(config.identifier, "dev.example.app");
             assert_eq!(&source, origin);
         }

@@ -1,6 +1,6 @@
 # scoop-bundle
 
-将已经链接的 Scoop 可执行程序和附加文件打包为应用。外部命令安装在 sysroot 的 `commands/`，通过 `scoop bundle`（Windows 为 `sco bundle`）调用。
+将已经链接的 Scoop 可执行程序和附加文件打包为应用。外部命令安装在 sysroot 的 `libexec/scoop/commands/`，通过 `scoop bundle`（Windows 为 `sco bundle`）调用。
 
 设计与阶段范围见 [设计文档](../../docs/scoop-bundle/DESIGN.md)，验证进度见 [实施记录](../../docs/scoop-bundle/PROGRESS.md)。首期格式为 macOS app、Linux deb/rpm/AppImage 和 Windows NSIS/MSI。各宿主的实际验证范围以实施记录为准。
 
@@ -10,10 +10,9 @@ python3 scripts/build_external_command.py scoop-bundle --sysroot ./sysroot
 # Installed toolchain.
 scoop bundle ./my-application --format app --macos-deployment-target 15.0
 
-# Development checkout with explicitly paired tools.
+# Development checkout with the selected sysroot.
 SCOOP_SYSROOT="$PWD/sysroot" target/release/scoop bundle \
-  tooling/scoop-bundle/examples/resources \
-  --scoop "$PWD/target/release/scoop" --format app
+  tooling/scoop-bundle/examples/resources --format app
 
 # Existing program: no PM or compiler invocation.
 scoop bundle --executable ./dist/editor --target aarch64-apple-darwin \
@@ -24,7 +23,7 @@ macOS 项目模式的 `--macos-deployment-target` 同时设置主程序和 `.app
 
 项目配置位于 `Cone.toml` 的 `[tool.bundle]`，也可以仅声明 `config = "packaging/Bundle.toml"`。独立文件仍使用 `[bundle]` 表；已有程序模式必须提供 name、version、identifier。命令行 `--config` 选择完整外置配置，相对文件路径以该配置文件所在目录为基准。
 
-项目入口消费当前配套包管理器的 `pm members --json` 协议 13，选定一个 executable Cone 并读取其 metadata 和 `tool.bundle` 配置；构建仍交给同一 Scoop 工具链。macOS 自动接收构建 JSON 中的 Swift resource bundle，并按原名放入 `Contents/Resources`，包含来自静态库的资源。已有程序模式用 `bundle.files` 显式声明这些资源。
+项目模式使用调用它的驱动和所选 sysroot，可以用 `--scoop` 和 `--sysroot` 分别覆盖。它读取配套包管理器的 `pm members --json` 结果，选定一个 executable Cone 并读取其 metadata 和 `tool.bundle` 配置；构建仍交给同一 Scoop 工具链。macOS 自动接收构建 JSON 中的 Swift resource bundle，并按原名放入 `Contents/Resources`，包含来自静态库的资源。已有程序模式用 `bundle.files` 显式声明这些资源。
 
 资源示例见 [Cone.toml](examples/resources/Cone.toml) 与 [main.scoop](examples/resources/src/main.scoop)。程序通过 `executablePath()` 访问固定相对布局，在其他 cwd 启动同样可用。
 

@@ -53,10 +53,12 @@ pub struct Args {
     pub target_dir: Option<PathBuf>,
     #[arg(long)]
     pub output_dir: Option<PathBuf>,
+    /// Main driver, defaulting to SCOOP_DRIVER or the installed driver.
     #[arg(long)]
     pub scoop: Option<PathBuf>,
     #[arg(long)]
     pub package_manager: Option<PathBuf>,
+    /// Installation root, defaulting to SCOOP_SYSROOT or the command installation.
     #[arg(long)]
     pub sysroot: Option<PathBuf>,
     #[arg(long)]
