@@ -4,6 +4,7 @@
 #include <poll.h>
 #include <pthread.h>
 #include <signal.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/event.h>
@@ -16,7 +17,9 @@
 
 extern const ScoopThreadVmOps scoop_darwin_thread_vm_ops;
 static const ScoopThreadVmOps *const vm = &scoop_darwin_thread_vm_ops;
-static volatile sig_atomic_t calls, signal_ok, mask_ok;
+// Process-directed signals may run on a worker while the main thread observes them.
+_Static_assert(ATOMIC_INT_LOCK_FREE == 2, "signal observations require lock-free atomics");
+static atomic_int calls, signal_ok, mask_ok;
 
 static void resize_handler(int signal, siginfo_t *info, void *context) {
     (void)context;
@@ -82,7 +85,12 @@ static void discard_while_resizing(int ready) {
         const struct timespec delay = {0, 1000000};
         for (unsigned attempt = 0; attempt < 1000 && calls == 0; ++attempt)
             nanosleep(&delay, NULL);
-        assert(calls == 1 && signal_ok && mask_ok);
+        int observed_calls = calls, observed_signal_ok = signal_ok, observed_mask_ok = mask_ok;
+        if (observed_calls != 1 || !observed_signal_ok || !observed_mask_ok)
+            fprintf(stderr,
+                    "signal observation at iteration %u: calls=%d signal_ok=%d mask_ok=%d\n",
+                    repeat, observed_calls, observed_signal_ok, observed_mask_ok);
+        assert(observed_calls == 1 && observed_signal_ok && observed_mask_ok);
         assert(raise(SIGWINCH) == 0);
         assert(calls == 1);
         for (size_t offset = 0; offset < page; ++offset)
