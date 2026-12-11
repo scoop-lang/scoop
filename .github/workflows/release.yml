@@ -286,9 +286,9 @@ jobs:
         if: runner.os == 'Windows'
         with:
           arch: amd64
-      - name: Install the system runtime for the dynamic musl probe
+      - name: Install the musl compiler driver and runtime for Linux probes
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y musl
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
       - uses: actions/download-artifact@v8
         with:
           name: scoop-release-tooling
