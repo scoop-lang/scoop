@@ -12,6 +12,8 @@ Windows 的三个完整 target 分别使用 MSVC＋UCRT、LLVM-MinGW＋MSVCRT �
 
 发行清单 schema 3 关联每个 host 的 toolchain、每个 canonical triple 的 target、全局共享 tooling。toolchain 提供原生命令、扩展、生成器、LLVM／LLDB／Python、公共 C 头、示例及许可。tooling 提供编程 skill 与 VSIX。目标包提供 runtime、core／std／test／platform、离线 API、该目标随附的 SDK 及可用 profiling 变体。其余 Cone 使用 PM registry，完整格式见[发行索引](../distribution/MANIFEST.md)。
 
+标签发行将同一批已验收归档发布到 GitHub Releases 与 R2。R2 先发布全部归档，再发布 `versions/<version>.toml`；稳定版本最后更新根目录的 `latest.toml`，预发布版本只提供精确版本入口。索引路径与缓存策略见[发行索引](../distribution/MANIFEST.md#r2-发布入口)，具体编排见[发布工作流](../../.github/workflows/release.yml)。
+
 本地安装仅在找到 `llvm-config` 及该宿主发行所需的全部 LLVM 工具时复用自动发现的 SDK。各宿主都需要 `llvm-profdata`，Linux 还需要 `llvm-profgen`。若没有合适的候选目录，宿主构建步骤负责准备 LLVM。
 
 原生依赖需要重新配置时，若同一 CMake 构建目录改用另一份源码，构建脚本应使用新源码和本次配置选项重新生成构建文件。
