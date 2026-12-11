@@ -4,6 +4,8 @@
 
 `scoop pm resolve`、`fetch`、`update` 和自动准备依赖的构建命令会显示 registry 下载进度，原生归档标明目标 triple。缓存命中时没有下载日志。可写模式下，PM 会在求解和下载成功后自动重建格式 1 的 `Cone.lock`。`--locked` 和 `--frozen` 仍禁止改写锁文件。
 
+宿主工具链新增 `scoop-db-generator`。依赖 `scoop:scoop.db` 并使用 `@GenerateWith("scoop.db", …)` 的项目可以直接运行 `scoop build`、`scoop check` 或 `scoop test`。行映射接口由数据库库的 `scoop.db.row` 包提供。
+
 采用共享目标清单后，各宿主的 `scoop-install target list` 提供同一组 triple，默认只装本机目标。`target add` 按需下载对应归档。`target list --installed` 显示本机选择。交叉链接取决于目标 SDK 和外部开发库，跨系统生成的程序要在匹配的环境里运行。
 
 ## 之前发行的记录（schema 2）

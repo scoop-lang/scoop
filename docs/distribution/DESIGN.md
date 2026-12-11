@@ -18,7 +18,7 @@
 
 | 发布物 | 粒度与内容 | 安装或获取时机 |
 | --- | --- | --- |
-| `toolchain-<host>` | 每个宿主一份。`bin/` 放 `scoop`（Windows 为 `sco.exe`）、`scoopc`、`scoop-link`、`scoop-pm`、`scoop-lsp`、`scoop-cli-generator`、`scoop-codec-generator`。`libexec/` 放随附扩展命令、LLVM、LLDB、DAP、调试用 Python 及运行这些工具所需的动态库。`share/` 放命令资源、调试脚本、示例、公共 C 头和发行说明。随包交付 `VERSION`、许可证及第三方声明。 | 默认安装，按执行工具的 host 选择。宿主可为该发行列出的多个 target 编译。 |
+| `toolchain-<host>` | 每个宿主一份。`bin/` 放 `scoop`（Windows 为 `sco.exe`）、`scoopc`、`scoop-link`、`scoop-pm`、`scoop-lsp`、`scoop-cli-generator`、`scoop-codec-generator`、`scoop-db-generator`。`libexec/` 放随附扩展命令、LLVM、LLDB、DAP、调试用 Python 及运行这些工具所需的动态库。`share/` 放命令资源、调试脚本、示例、公共 C 头和发行说明。随包交付 `VERSION`、许可证及第三方声明。 | 默认安装，按执行工具的 host 选择。宿主可为该发行列出的多个 target 编译。 |
 | `tooling` | 每次发行一份，共享编程 skill 和带语法资源的 VS Code VSIX。VSIX 调用已选 toolchain 的 LSP 和调试器。 | 用 `component add tooling` 显式安装，可单独移除，升级 toolchain 时保留选择。 |
 | `target-<triple>` | 每个 canonical triple 一份，含本目标四种 runtime、其链接必需文件、随附 SDK、支持的 profiling 变体，以及 `scoop.core`、`scoop.test`、`scoop.std`、`scoop.platform` 的预编译库及随库文档。 | 默认装 host 的 `default-target`。交叉编译用 `target add <triple>`，同一 triple 的目标包可由多个 host 共用。 |
 | registry Cone | 其余 50 个 Cone 各用自己的 `group:name:version` 发布。一版一份共享源码归档，内含独立 `Cone.toml`、Scoop／C 等源码、头文件、资源及许可。拥有第三方静态库的 Cone 还为每个适用 triple 发布一份包含该目标全部随包 `.a` 的归档。 | PM 为项目选择版本和目标，按操作取得所需归档。纯源码 Cone 和仅使用系统 SDK 的 Cone 只发源码。 |

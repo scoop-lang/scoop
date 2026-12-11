@@ -1431,7 +1431,9 @@ machine transport 为一次 request/response 的 length-prefixed canonical CBOR�
 
 protocol 19 的 current 输入为 ExpandedCone（tag 3）或 SingleFile（tag 2）；旧 ManifestRoot tag 1 不再接受。ExpandedCone 的 field 1 保存包管理规范 7.1 的 ExpandedConeInputV1 UTF-8 JSON 字节，沿用现有 CBOR frame，不生成临时清单或源码树。parent 交付已绑定依赖的生产/测试配置、原始清单诊断文本及 host 路径；child 只解码必要格式与引用，不重新读取或解释原始清单。native 准备同样复用 parent 已加载的配置。独立 scoop-pm 的 JSON prepare 协议由包管理规范 7 定义；两种协议各自检查版本，不扩展成可协商任意构建任务的服务协议。
 
-本机编译结果保存在 `compile-v4`：按输入键保存普通 `record.cbor`（生产摘要、warning 与实际 generator 工具输入）。成功 response 的 field 5 返回实际调用的名称、所选程序路径、generator 协议版本和程序修改时间／大小；v1 没有额外生成器选项，程序更新状态表示实际工具版本，不额外启动版本探测。命中先按已用名称比较当前绑定和程序状态，未使用的注册不参与输入键或失效；缺失／变化使该 Cone 正常重编译。内置的 scoop.codec 与 scoop.cli 分别解析到所选 scoopc 同目录的 scoop-codec-generator 与 scoop-cli-generator。
+本机编译结果保存在 `compile-v4`：按输入键保存普通 `record.cbor`（生产摘要、warning 与实际 generator 工具输入）。成功 response 的 field 5 返回实际调用的名称、所选程序路径、generator 协议版本和程序修改时间／大小；v1 没有额外生成器选项，程序更新状态表示实际工具版本，不额外启动版本探测。命中先按已用名称比较当前绑定和程序状态，未使用的注册不参与输入键或失效；缺失／变化使该 Cone 正常重编译。
+
+宿主工具链将 `scoop-codec-generator`、`scoop-cli-generator` 和 `scoop-db-generator` 与 `scoopc` 安装在同一目录，分别作为 `scoop.codec`、`scoop.cli` 和 `scoop.db` 的默认程序。使用数据库行映射的 Cone 通过普通依赖引入 `scoop:scoop.db`，由该库的 `scoop.db.row` 包提供 `RowWriter<T>`、`RowReader<T>` 和列注解。编译器在 `@GenerateWith("scoop.db", …)` 选中待生成方法时启动宿主程序。
 
 同一输入键下的不同 generator 结果按生产摘要中已有的 artifact fingerprint 分目录保存 `artifact.slib` 与其 dumps，使新绑定产生的结果不覆盖仍被其他构建使用的路径。记录只指向最近完成的结果，旧版本路径不在发布时删除；这仍是普通编译缓存，不另建 generator 缓存。命中只读记录、比较实际输入并检查所需输出是否存在；输出数据在真正的编译／链接消费者需要时才读取。编译成功后的输出经 rename 发布，记录普通原子替换，不读回、同步落盘或比较并发产物。取得构建锁后重查输入与结果即可复用。库的用户输出在目标位置旁保存所对应结果的普通记录；未变化且文件存在时不读回或重新复制。相同位置改为可执行文件时废止此前库输出记录，不使下一次库构建误用其他构建结果。
 
@@ -2158,7 +2160,7 @@ ValueEncoder<R>.encode 与 ValueDecoder<R>.decode 是实际 companion/codec 的�
 
 `scoop-codec-generator` 通过 2.20 的宿主进程协议接收显式选择的编码和解码方法，读取公共语义查询后返回普通 Scoop 正文。字段策略、形状诊断、默认值分支和构造均由生成器负责，HIR lowering 使用普通方法检查路径。
 
-两个内置生成器共用默认值识别与构造代码生成。通过已有 `describeDefaults` 查询读取绑定后的默认正文，只识别语言规范 11.13.3 的 Boolean 字面量、直接核心 None 和空数组字面量；不读取源码文本或执行默认表达式。输入转换及容器检查完成后，简单默认值以独立的 presence 选择补齐，构造调用始终显式传入该字段。只有仍需省略实参的默认值参与构造调用的组合展开；仅含简单默认值的模型，生成正文随字段数量线性增长。显式提供的值仍调用所选完整字段 parser／codec，嵌套 Option 的字段值与输入存在性保持区分，空数组不共享运行期实例。其他默认值、固定忽略和 required 保持原规则，不新增默认值执行协议或 runtime ABI。
+`scoop.codec` 和 `scoop.cli` 共用默认值识别与构造代码生成。通过已有 `describeDefaults` 查询读取绑定后的默认正文，只识别语言规范 11.13.3 的 Boolean 字面量、直接核心 None 和空数组字面量；不读取源码文本或执行默认表达式。输入转换及容器检查完成后，简单默认值以独立的 presence 选择补齐，构造调用始终显式传入该字段。只有仍需省略实参的默认值参与构造调用的组合展开；仅含简单默认值的模型，生成正文随字段数量线性增长。显式提供的值仍调用所选完整字段 parser／codec，嵌套 Option 的字段值与输入存在性保持区分，空数组不共享运行期实例。其他默认值、固定忽略和 required 保持原规则，不新增默认值执行协议或 runtime ABI。
 
 Serialize 的 rename／required／emitNull／ignore 来自同一已绑定 annotation 配置，当前源码与依赖使用已有静态值，不扩展 wire 参数值域。字段的声明处 Option 事实从原成员已绑定、展开 alias 的类型取得；具体化后不重新推断。None 省略只检查 default 的直接 typed None 表达式，不执行 default 或通用常量等价性分析。合成结果为普通 typed 字段访问、Option presence 分支、None 值、调用、控制流、闭包与构造；encode/decode 分别保留语言规范 11.13 的求值顺序、缺失字段处理和可见性。Export HIR 保存完整正文及支持声明，下游只实例化，不重新解释 annotation 或搜索 codec。
 

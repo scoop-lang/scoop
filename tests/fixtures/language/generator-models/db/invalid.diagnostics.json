@@ -1,0 +1,373 @@
+[
+  {
+    "code": "GENERATOR_DIAGNOSTIC",
+    "message": "duplicate database column `id`",
+    "notes": [
+      {
+        "code": "N0003",
+        "kind": "note",
+        "message": "reported by generator `scoop.db`",
+        "notes": [],
+        "origin": {
+          "cone": "63ef5e3c68499f04b6fbb5c49d97c5b629915ba70631fb04e7c72c3204005a5e",
+          "end": 196,
+          "kind": "source",
+          "path": "src/models.scoop",
+          "start": 174
+        }
+      },
+      {
+        "code": "N0003",
+        "kind": "note",
+        "message": "implementation requested here",
+        "notes": [],
+        "origin": {
+          "cone": "63ef5e3c68499f04b6fbb5c49d97c5b629915ba70631fb04e7c72c3204005a5e",
+          "end": 196,
+          "kind": "source",
+          "path": "src/models.scoop",
+          "start": 174
+        }
+      }
+    ],
+    "origin": {
+      "cone": "63ef5e3c68499f04b6fbb5c49d97c5b629915ba70631fb04e7c72c3204005a5e",
+      "end": 133,
+      "kind": "source",
+      "path": "src/models.scoop",
+      "start": 127
+    },
+    "severity": "error"
+  },
+  {
+    "code": "GENERATOR_DIAGNOSTIC",
+    "message": "DbColumn emitNull requires an Option field",
+    "notes": [
+      {
+        "code": "N0003",
+        "kind": "note",
+        "message": "reported by generator `scoop.db`",
+        "notes": [],
+        "origin": {
+          "cone": "63ef5e3c68499f04b6fbb5c49d97c5b629915ba70631fb04e7c72c3204005a5e",
+          "end": 372,
+          "kind": "source",
+          "path": "src/models.scoop",
+          "start": 352
+        }
+      },
+      {
+        "code": "N0003",
+        "kind": "note",
+        "message": "implementation requested here",
+        "notes": [],
+        "origin": {
+          "cone": "63ef5e3c68499f04b6fbb5c49d97c5b629915ba70631fb04e7c72c3204005a5e",
+          "end": 372,
+          "kind": "source",
+          "path": "src/models.scoop",
+          "start": 352
+        }
+      }
+    ],
+    "origin": {
+      "cone": "63ef5e3c68499f04b6fbb5c49d97c5b629915ba70631fb04e7c72c3204005a5e",
+      "end": 301,
+      "kind": "source",
+      "path": "src/models.scoop",
+      "start": 275
+    },
+    "severity": "error"
+  },
+  {
+    "code": "GENERATOR_DIAGNOSTIC",
+    "message": "omitted parameter `hidden` requires a default or Option",
+    "notes": [
+      {
+        "code": "N0003",
+        "kind": "note",
+        "message": "reported by generator `scoop.db`",
+        "notes": [],
+        "origin": {
+          "cone": "63ef5e3c68499f04b6fbb5c49d97c5b629915ba70631fb04e7c72c3204005a5e",
+          "end": 549,
+          "kind": "source",
+          "path": "src/models.scoop",
+          "start": 527
+        }
+      },
+      {
+        "code": "N0003",
+        "kind": "note",
+        "message": "implementation requested here",
+        "notes": [],
+        "origin": {
+          "cone": "63ef5e3c68499f04b6fbb5c49d97c5b629915ba70631fb04e7c72c3204005a5e",
+          "end": 549,
+          "kind": "source",
+          "path": "src/models.scoop",
+          "start": 527
+        }
+      }
+    ],
+    "origin": {
+      "cone": "63ef5e3c68499f04b6fbb5c49d97c5b629915ba70631fb04e7c72c3204005a5e",
+      "end": 486,
+      "kind": "source",
+      "path": "src/models.scoop",
+      "start": 480
+    },
+    "severity": "error"
+  },
+  {
+    "code": "GENERATOR_DIAGNOSTIC",
+    "message": "DbColumn ignore cannot be combined with other settings",
+    "notes": [
+      {
+        "code": "N0003",
+        "kind": "note",
+        "message": "reported by generator `scoop.db`",
+        "notes": [],
+        "origin": {
+          "cone": "63ef5e3c68499f04b6fbb5c49d97c5b629915ba70631fb04e7c72c3204005a5e",
+          "end": 750,
+          "kind": "source",
+          "path": "src/models.scoop",
+          "start": 726
+        }
+      },
+      {
+        "code": "N0003",
+        "kind": "note",
+        "message": "implementation requested here",
+        "notes": [],
+        "origin": {
+          "cone": "63ef5e3c68499f04b6fbb5c49d97c5b629915ba70631fb04e7c72c3204005a5e",
+          "end": 750,
+          "kind": "source",
+          "path": "src/models.scoop",
+          "start": 726
+        }
+      }
+    ],
+    "origin": {
+      "cone": "63ef5e3c68499f04b6fbb5c49d97c5b629915ba70631fb04e7c72c3204005a5e",
+      "end": 673,
+      "kind": "source",
+      "path": "src/models.scoop",
+      "start": 632
+    },
+    "severity": "error"
+  },
+  {
+    "code": "GENERATOR_DIAGNOSTIC",
+    "message": "no database column mapping for `Unmapped`; provide a ColumnCodec or RowReader companion",
+    "notes": [
+      {
+        "code": "N0003",
+        "kind": "note",
+        "message": "reported by generator `scoop.db`",
+        "notes": [],
+        "origin": {
+          "cone": "63ef5e3c68499f04b6fbb5c49d97c5b629915ba70631fb04e7c72c3204005a5e",
+          "end": 943,
+          "kind": "source",
+          "path": "src/models.scoop",
+          "start": 923
+        }
+      },
+      {
+        "code": "N0003",
+        "kind": "note",
+        "message": "implementation requested here",
+        "notes": [],
+        "origin": {
+          "cone": "63ef5e3c68499f04b6fbb5c49d97c5b629915ba70631fb04e7c72c3204005a5e",
+          "end": 943,
+          "kind": "source",
+          "path": "src/models.scoop",
+          "start": 923
+        }
+      }
+    ],
+    "origin": {
+      "cone": "63ef5e3c68499f04b6fbb5c49d97c5b629915ba70631fb04e7c72c3204005a5e",
+      "end": 878,
+      "kind": "source",
+      "path": "src/models.scoop",
+      "start": 874
+    },
+    "severity": "error"
+  },
+  {
+    "code": "GENERATOR_DIAGNOSTIC",
+    "message": "multiple matching ColumnCodec constructor dependencies",
+    "notes": [
+      {
+        "code": "N0003",
+        "kind": "note",
+        "message": "reported by generator `scoop.db`",
+        "notes": [],
+        "origin": {
+          "cone": "63ef5e3c68499f04b6fbb5c49d97c5b629915ba70631fb04e7c72c3204005a5e",
+          "end": 1093,
+          "kind": "source",
+          "path": "src/models.scoop",
+          "start": 1071
+        }
+      },
+      {
+        "code": "N0003",
+        "kind": "note",
+        "message": "implementation requested here",
+        "notes": [],
+        "origin": {
+          "cone": "63ef5e3c68499f04b6fbb5c49d97c5b629915ba70631fb04e7c72c3204005a5e",
+          "end": 1093,
+          "kind": "source",
+          "path": "src/models.scoop",
+          "start": 1071
+        }
+      }
+    ],
+    "origin": {
+      "cone": "63ef5e3c68499f04b6fbb5c49d97c5b629915ba70631fb04e7c72c3204005a5e",
+      "end": 1032,
+      "kind": "source",
+      "path": "src/models.scoop",
+      "start": 1026
+    },
+    "severity": "error"
+  },
+  {
+    "code": "GENERATOR_DIAGNOSTIC",
+    "message": "row generation requires the primary constructor to be the only visible constructor",
+    "notes": [
+      {
+        "code": "N0003",
+        "kind": "note",
+        "message": "reported by generator `scoop.db`",
+        "notes": [],
+        "origin": {
+          "cone": "63ef5e3c68499f04b6fbb5c49d97c5b629915ba70631fb04e7c72c3204005a5e",
+          "end": 1432,
+          "kind": "source",
+          "path": "src/models.scoop",
+          "start": 1403
+        }
+      },
+      {
+        "code": "N0003",
+        "kind": "note",
+        "message": "implementation requested here",
+        "notes": [],
+        "origin": {
+          "cone": "63ef5e3c68499f04b6fbb5c49d97c5b629915ba70631fb04e7c72c3204005a5e",
+          "end": 1432,
+          "kind": "source",
+          "path": "src/models.scoop",
+          "start": 1403
+        }
+      }
+    ],
+    "origin": {
+      "cone": "63ef5e3c68499f04b6fbb5c49d97c5b629915ba70631fb04e7c72c3204005a5e",
+      "end": 1371,
+      "kind": "source",
+      "path": "src/models.scoop",
+      "start": 1320
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1008",
+    "message": "class `AmbiguousReader` does not implement interface method `RowReader<Ambiguous>.readRow`",
+    "notes": [],
+    "origin": {
+      "cone": "63ef5e3c68499f04b6fbb5c49d97c5b629915ba70631fb04e7c72c3204005a5e",
+      "end": 1240,
+      "kind": "source",
+      "path": "src/models.scoop",
+      "start": 1096
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1008",
+    "message": "object `Duplicate.Companion` does not implement interface method `RowWriter<Duplicate>.writeRow`",
+    "notes": [],
+    "origin": {
+      "cone": "63ef5e3c68499f04b6fbb5c49d97c5b629915ba70631fb04e7c72c3204005a5e",
+      "end": 248,
+      "kind": "source",
+      "path": "src/models.scoop",
+      "start": 203
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1008",
+    "message": "object `BadNull.Companion` does not implement interface method `RowWriter<BadNull>.writeRow`",
+    "notes": [],
+    "origin": {
+      "cone": "63ef5e3c68499f04b6fbb5c49d97c5b629915ba70631fb04e7c72c3204005a5e",
+      "end": 422,
+      "kind": "source",
+      "path": "src/models.scoop",
+      "start": 379
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1008",
+    "message": "object `NoDefault.Companion` does not implement interface method `RowReader<NoDefault>.readRow`",
+    "notes": [],
+    "origin": {
+      "cone": "63ef5e3c68499f04b6fbb5c49d97c5b629915ba70631fb04e7c72c3204005a5e",
+      "end": 601,
+      "kind": "source",
+      "path": "src/models.scoop",
+      "start": 556
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1008",
+    "message": "object `Conflicting.Companion` does not implement interface method `RowReader<Conflicting>.readRow`",
+    "notes": [],
+    "origin": {
+      "cone": "63ef5e3c68499f04b6fbb5c49d97c5b629915ba70631fb04e7c72c3204005a5e",
+      "end": 804,
+      "kind": "source",
+      "path": "src/models.scoop",
+      "start": 757
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1008",
+    "message": "object `Missing.Companion` does not implement interface method `RowReader<Missing>.readRow`",
+    "notes": [],
+    "origin": {
+      "cone": "63ef5e3c68499f04b6fbb5c49d97c5b629915ba70631fb04e7c72c3204005a5e",
+      "end": 993,
+      "kind": "source",
+      "path": "src/models.scoop",
+      "start": 950
+    },
+    "severity": "error"
+  },
+  {
+    "code": "E1008",
+    "message": "object `OtherConstructor.Companion` does not implement interface method `RowReader<OtherConstructor>.readRow`",
+    "notes": [],
+    "origin": {
+      "cone": "63ef5e3c68499f04b6fbb5c49d97c5b629915ba70631fb04e7c72c3204005a5e",
+      "end": 1491,
+      "kind": "source",
+      "path": "src/models.scoop",
+      "start": 1439
+    },
+    "severity": "error"
+  }
+]

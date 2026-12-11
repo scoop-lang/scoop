@@ -20,7 +20,7 @@ python3 scripts/checkout_libraries.py
 
 OpenSSL 的 Darwin/AArch64 构建也保留 Apple Clang 的平台特性，不传 `-mcpu=generic`；x86-64 仍显式使用对应 CPU 基线。Windows 打包在 MSVC 开发环境中运行，Rust build script／proc macro 的 linker 使用 `VCToolsInstallDir` 下的 x64 `link.exe`，避免 Git／MSYS 的同名工具。Linux 收集共享库时保留已有 `LD_LIBRARY_PATH`，同时优先查找选定 LLVM 的库；随包 Python 等依赖仍复制进发行包并改写为相对加载路径。
 
-内置的 `scoop-codec-generator` 和 `scoop-cli-generator` 是随 `scoopc` 安装的宿主程序。开发时用 `cargo build -p scoop-generators --bins` 构建到同一 profile 的工具目录。
+`scoop-codec-generator`、`scoop-cli-generator` 和 `scoop-db-generator` 随 `scoopc` 安装在宿主工具链的 `bin/` 下。开发时用 `cargo build -p scoop-generators --bins` 将它们构建到同一 profile 的工具目录。使用 `@GenerateWith("scoop.db", …)` 的 Cone 需要引入提供 `scoop.db.row` 的数据库库。[数据库行映射用法](https://github.com/scoop-lang/scoop-database/tree/main/packages/scoop.db)
 
 五个命令（`scoop`、`scoopc`、`scoop-link`、`scoop-lsp`、`scoop-pm`）的 `--version` 显示相同发行版本与源码 revision。开发构建使用 [Cargo 工作区](../Cargo.toml)的版本和当前 Git revision。发行构建显式设置 `SCOOP_RELEASE_VERSION` 与 `SCOOP_SOURCE_REVISION`，不在运行时读取 Git 或发行清单。
 

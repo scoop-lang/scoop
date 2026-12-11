@@ -309,6 +309,19 @@ jobs:
         run: |
           python scripts/package_manifest.py --local --output packages/manifest.toml packages/manifest-*.toml
           python scripts/release_smoke.py --dist packages --work-dir "tmp/release smoke" --regex-version 0.1.0
+      - name: Check out the database row mapping tests
+        uses: actions/checkout@v7
+        with:
+          repository: scoop-lang/scoop-database
+          ref: 8734043a0405e0731b286d65d36184743b21977d
+          path: tmp/scoop-database
+          persist-credentials: false
+      - name: Exercise the packaged database generator
+        working-directory: tmp/scoop-database
+        run: |
+          driver="../release smoke/install root/bin/scoop"
+          if [[ "$RUNNER_OS" == Windows ]]; then driver="../release smoke/install root/bin/sco.exe"; fi
+          "$driver" test --release -p scoop:scoop.db --filter RowWriterTests
       - uses: actions/upload-artifact@v7
         with:
           name: scoop-probes-${{ matrix.host }}
