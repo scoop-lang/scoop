@@ -33,18 +33,11 @@ fun appInit(hostApi: Ptr<Unit>, outAppApi: Ptr<Unit>): Unit {
         { value: Int ->
             val request = Request(value, state)
             gcCollect()
-            var moved = 0L
             @Unsafe {
-                moved = lastMoved()
-            }
-            if (moved <= 0L || request.state !== state || request.value != value) {
-                -1
-            } else {
-                var fromHost = 0
-                @Unsafe {
-                    fromHost = host.service(request.value)
+                if (lastMoved() <= 0L || request.state !== state || request.value != value) {
+                    return@foreignCallback -1
                 }
-                fromHost + request.state.bias
+                return@foreignCallback host.service(request.value) + request.state.bias
             }
         },
         1L,

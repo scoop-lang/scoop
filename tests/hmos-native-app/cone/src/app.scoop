@@ -33,11 +33,10 @@ fun appInit(hostApi: Ptr<Unit>, outAppApi: Ptr<Unit>) {
         { value: Int ->
             val request = Request(value, state)
             gcCollect()
-            var result = 0
             @Unsafe {
-                result = host.service(request.value) + request.state.bias + cppProbe(value) - value
+                val fromHost = host.service(request.value)
+                return@foreignCallback fromHost + request.state.bias + cppProbe(value) - value
             }
-            result
         },
         1L,
         ForeignCallbackMode.Reusable
