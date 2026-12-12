@@ -1,5 +1,5 @@
 use super::*;
-use crate::native_input::{NativeContent, NativeFileKind};
+use crate::native_input::{DependencyProvider, NativeContent, NativeDependency, NativeFileKind};
 use crate::program::DefinitionOwner;
 
 impl ElfNamespace {
@@ -49,28 +49,31 @@ impl ElfNamespace {
                 let child = if let Some(child) = names.get(name) {
                     *child
                 } else {
-                    let file = self.dependency(
+                    let dependency = self.dependency(
                         &self.providers[&id],
                         name,
                         roots,
                         profile,
                         &mut native.observed_paths,
                     )?;
-                    let child = file.id;
-                    native.files.entry(child).or_insert(file);
-                    self.insert(native, child, &mut names)?;
-                    if self.providers[&child].name != *name {
+                    let NativeDependency {
+                        file,
+                        provider: DependencyProvider::Elf(child),
+                    } = dependency
+                    else {
                         return Err(error(
                             scoop_source::DiagnosticCode::E2305,
-                            format!(
-                                "ELF dependency {name} has different SONAME {}",
-                                self.providers[&child].name
-                            ),
+                            "ELF dependency resolved to a different object format",
                         ));
-                    }
+                    };
+                    native.files.entry(child).or_insert(file);
+                    self.insert(native, child, &mut names)?;
                     child
                 };
-                edges.push(child);
+                edges.push(ElfDependency {
+                    name: name.clone(),
+                    provider: child,
+                });
                 pending.insert(child);
             }
             self.edges.insert(id, edges);
@@ -134,7 +137,7 @@ impl ElfNamespace {
         roots: &[PathBuf],
         profile: &ValidatedFinalLinkProfile,
         observed: &mut Vec<PathBuf>,
-    ) -> Result<crate::native_input::NativeFile, LinkError> {
+    ) -> Result<NativeDependency, LinkError> {
         let parent = provider.locator.parent().ok_or_else(|| {
             error(
                 scoop_source::DiagnosticCode::E2305,
@@ -208,7 +211,8 @@ impl ElfNamespace {
                     ),
                 )
             })?;
-            candidates.entry(file.id).or_insert(file);
+            let dependency = file.into_dependency(name)?;
+            candidates.entry(dependency.file.id).or_insert(dependency);
         }
         if candidates.len() != 1 {
             return Err(error(
@@ -242,7 +246,7 @@ impl ElfNamespace {
             .collect();
         while let Some(id) = pending.pop_first() {
             if self.selected.insert(id) {
-                pending.extend(&self.edges[&id]);
+                pending.extend(self.edges[&id].iter().map(|edge| edge.provider));
             }
         }
         let order = self.selected_order();
@@ -275,17 +279,20 @@ impl ElfNamespace {
                 {
                     continue;
                 }
-                if self.selected.iter().any(|id| {
-                    let provider = &self.providers[id];
-                    import
-                        .library
-                        .as_ref()
-                        .is_none_or(|name| name == &provider.name)
-                        && provider
-                            .interface
-                            .symbols
-                            .find(&import.name, import.version.as_deref())
-                            .is_some()
+                let dependency = import
+                    .library
+                    .as_ref()
+                    .and_then(|name| self.edges[id].iter().find(|edge| &edge.name == name));
+                if self.selected.iter().any(|candidate| {
+                    let provider = &self.providers[candidate];
+                    import.library.as_ref().is_none_or(|name| match dependency {
+                        Some(edge) => edge.provider == *candidate,
+                        None => name == &provider.name,
+                    }) && provider
+                        .interface
+                        .symbols
+                        .find(&import.name, import.version.as_deref())
+                        .is_some()
                 }) {
                     continue;
                 }
@@ -328,7 +335,7 @@ impl ElfNamespace {
         let mut pending = vec![*input];
         while let Some(id) = pending.pop() {
             if closure.insert(id) {
-                pending.extend(&self.edges[&id]);
+                pending.extend(self.edges[&id].iter().map(|edge| edge.provider));
             }
         }
         let mut requirements = BTreeSet::new();
@@ -363,7 +370,7 @@ impl ElfNamespace {
                 continue;
             }
             result.push(id);
-            pending.extend(&self.edges[&id]);
+            pending.extend(self.edges[&id].iter().map(|edge| edge.provider));
         }
         result
     }

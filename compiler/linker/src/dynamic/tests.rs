@@ -4,12 +4,30 @@ use std::process::Command;
 
 #[test]
 fn absolute_load_alias_binds_the_actual_single_dylib_provider() {
+    check_load_alias(None);
+}
+
+#[test]
+fn rpath_load_alias_binds_the_actual_single_dylib_provider() {
+    check_load_alias(Some("@rpath"));
+}
+
+#[test]
+fn loader_path_alias_binds_the_actual_single_dylib_provider() {
+    check_load_alias(Some("@loader_path"));
+}
+
+fn check_load_alias(prefix: Option<&str>) {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
     let profile =
         ValidatedFinalLinkProfile::resolve(scoop_toolchain::host_target_triple().unwrap()).unwrap();
     let child = root.join("canonical.dylib");
     let alias = root.join("published.dylib");
+    let load_name = prefix.map_or_else(
+        || alias.to_string_lossy().into_owned(),
+        |prefix| format!("{prefix}/published.dylib"),
+    );
     let parent = root.join("parent.dylib");
     std::fs::write(root.join("child.c"), "int child(void) { return 42; }\n").unwrap();
     std::fs::write(
@@ -23,7 +41,7 @@ fn absolute_load_alias_binds_the_actual_single_dylib_provider() {
     let output = Command::new("install_name_tool")
         .arg("-change")
         .arg(&child)
-        .arg(&alias)
+        .arg(&load_name)
         .arg(&parent)
         .output()
         .unwrap();
@@ -32,6 +50,19 @@ fn absolute_load_alias_binds_the_actual_single_dylib_provider() {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
+    if prefix == Some("@rpath") {
+        let output = Command::new("install_name_tool")
+            .arg("-add_rpath")
+            .arg(root)
+            .arg(&parent)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
 
     // The normal loader accepts the published path without rewriting the
     // child's LC_ID_DYLIB or hiding any source or build input.
@@ -69,7 +100,7 @@ fn absolute_load_alias_binds_the_actual_single_dylib_provider() {
     let index = parent
         .dependencies
         .iter()
-        .position(|edge| Path::new(&edge.name) == alias)
+        .position(|edge| edge.name == load_name)
         .unwrap();
     let mut native = NativeInputs::default();
     let mut graph = DynamicInputs::read(&mut native, &[], &profile).unwrap();

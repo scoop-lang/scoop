@@ -45,7 +45,7 @@ jobs:
           python tests/run_fixtures.py --all --list > /dev/null
 
   windows:
-    name: Windows compiler front end and fixture runner
+    name: Windows front end, DLL imports and fixture runner
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v7
@@ -58,6 +58,10 @@ jobs:
           python-version: '3.13'
       - run: python -m unittest discover -s tests/fixture_runner/tests
       - run: cargo test --locked -p scoop-parser -p scoop-fmt -p scoop-hir-lower -p scoop-mir-lower -p scoop-lir-lower
+      - name: Test Windows DLL import names with the native loader
+        env:
+          SCOOP_TEST_CLANG: 'C:\Program Files\LLVM\bin\clang.exe'
+        run: cargo test --locked -p scoop-linker --lib native_input::coff_import::tests
 
   native:
     name: Compiler and CLI (${{ matrix.host }})
