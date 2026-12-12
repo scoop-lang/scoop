@@ -82,7 +82,7 @@ impl DynamicInputs {
                         "dynamic library has no root record",
                     )
                 })?;
-                locate::runpath(root, roots, profile)?;
+                locate::direct_runpath(root, roots, profile)?;
                 self.roots.insert(root.id);
                 for record in records {
                     self.insert(record.clone(), &mut names)?;
@@ -98,17 +98,27 @@ impl DynamicInputs {
             let provider = self.providers[&id].clone();
             for (index, edge) in provider.dependencies.iter().enumerate() {
                 match self.edges.get(&(id, index)) {
-                    Some(LoadTarget::Provider(_)) => continue,
+                    Some(LoadTarget::Provider { .. }) => continue,
                     Some(LoadTarget::AbsentWeak) if !names.contains_key(&edge.name) => continue,
                     _ => {}
                 }
                 if let LoadKind::Previous { current_version } = edge.kind {
                     let target = self.previous_target(&provider, edge, current_version, profile)?;
-                    self.edges.insert((id, index), LoadTarget::Provider(target));
+                    self.edges.insert(
+                        (id, index),
+                        LoadTarget::Provider {
+                            id: target,
+                            runpath: None,
+                        },
+                    );
                     continue;
                 }
-                let target = if let Some(target) = names.get(&edge.name) {
-                    *target
+                // A relative load belongs to this parent, even when its spelling
+                // coincides with an install name already present in the graph.
+                let (target, runpath) = if edge.name.starts_with('/')
+                    && let Some(target) = names.get(&edge.name)
+                {
+                    (*target, None)
                 } else {
                     let Some(dependency) = locate::dependency(
                         &provider,
@@ -124,7 +134,7 @@ impl DynamicInputs {
                     let NativeDependency {
                         file,
                         provider: DependencyProvider::MachO(target),
-                    } = dependency
+                    } = dependency.input
                     else {
                         return Err(error(
                             scoop_source::DiagnosticCode::E2305,
@@ -142,7 +152,7 @@ impl DynamicInputs {
                         pending.insert(record.id);
                     }
                     native.files.entry(file.id).or_insert(file);
-                    target
+                    (target, dependency.runpath)
                 };
                 let child = &self.providers[&target];
                 if child.current_version < edge.compatibility_version {
@@ -154,7 +164,13 @@ impl DynamicInputs {
                         ),
                     ));
                 }
-                self.edges.insert((id, index), LoadTarget::Provider(target));
+                self.edges.insert(
+                    (id, index),
+                    LoadTarget::Provider {
+                        id: target,
+                        runpath,
+                    },
+                );
             }
         }
         Ok(())
@@ -237,7 +253,7 @@ impl DynamicInputs {
         // The fixed provider remains an explicit load input even without calls.
         imports.entry(self.system).or_default();
         for id in imports.keys() {
-            if let Some(path) = locate::runpath(&self.providers[id], roots, profile)? {
+            if let Some(path) = locate::direct_runpath(&self.providers[id], roots, profile)? {
                 self.rpaths.insert(path);
             }
         }
@@ -252,15 +268,13 @@ impl DynamicInputs {
                 if matches!(edge.kind, LoadKind::Previous { .. }) {
                     continue;
                 }
-                let Some(child) = self.edges[&(id, index)].provider() else {
+                let LoadTarget::Provider { id: child, runpath } = &self.edges[&(id, index)] else {
                     continue;
                 };
-                if edge.name.starts_with("@rpath/")
-                    && let Some(path) = locate::runpath(&self.providers[&child], roots, profile)?
-                {
-                    self.rpaths.insert(path);
+                if let Some(path) = runpath {
+                    self.rpaths.insert(path.clone());
                 }
-                pending.insert(child);
+                pending.insert(*child);
             }
         }
         for (id, symbols) in imports {

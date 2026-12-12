@@ -3,7 +3,7 @@ use scoop_wire::WireEncode;
 
 impl ElfNamespace {
     pub fn encode(&self, e: &mut Encoder) -> Result<(), scoop_wire::cbor::EncodeError> {
-        e.array(4)?;
+        e.array(6)?;
         e.unsigned(2)?;
         e.array(self.bindings.len() as u64)?;
         for (symbol, binding) in &self.bindings {
@@ -24,11 +24,25 @@ impl ElfNamespace {
                 }
             }
         }
-        e.array(self.selected.len() as u64)?;
-        for id in &self.selected {
-            e.array(2)?;
+        e.array(self.link_inputs.len() as u64)?;
+        for id in &self.link_inputs {
+            id.encode(e)?;
+        }
+        e.array(self.load_order.len() as u64)?;
+        for id in &self.load_order {
+            e.array(3)?;
             id.encode(e)?;
             e.text(&self.providers[id].name)?;
+            e.array(self.edges[id].len() as u64)?;
+            for edge in &self.edges[id] {
+                e.array(2)?;
+                e.text(&edge.name)?;
+                edge.provider.encode(e)?;
+            }
+        }
+        e.array(self.program_exports.len() as u64)?;
+        for symbol in &self.program_exports {
+            e.text(symbol)?;
         }
         e.array(self.rpaths.len() as u64)?;
         for path in &self.rpaths {
@@ -45,11 +59,14 @@ impl ElfNamespace {
                 .filter(|b| matches!(b, ElfBinding::System(_)))
                 .count()
         );
-        for id in &self.selected {
+        for id in &self.load_order {
             text.push_str(&format!(
                 "ELF shared library {id} name={:?}\n",
                 self.providers[id].name
             ));
+            for edge in &self.edges[id] {
+                text.push_str(&format!("  needed {:?} -> {}\n", edge.name, edge.provider));
+            }
         }
         for (symbol, binding) in &self.bindings {
             if let ElfBinding::Shared { input, export } = binding {

@@ -1,5 +1,8 @@
 use super::*;
-use crate::native_input::{NativeContent, NativeFileKind};
+use scoop_identity::{
+    CanonicalNativeLibraryName, NativeLibraryGrouping, NativeLibraryKind, NativeLinkRequirementId,
+    NativeLinkRequirementKey,
+};
 use std::process::Command;
 
 #[test]
@@ -19,7 +22,8 @@ fn loader_path_alias_binds_the_actual_single_dylib_provider() {
 
 fn check_load_alias(prefix: Option<&str>) {
     let directory = tempfile::tempdir().unwrap();
-    let root = directory.path();
+    let root = &directory.path().join("libs");
+    std::fs::create_dir(root).unwrap();
     let profile =
         ValidatedFinalLinkProfile::resolve(scoop_toolchain::host_target_triple().unwrap()).unwrap();
     let child = root.join("canonical.dylib");
@@ -28,7 +32,7 @@ fn check_load_alias(prefix: Option<&str>) {
         || alias.to_string_lossy().into_owned(),
         |prefix| format!("{prefix}/published.dylib"),
     );
-    let parent = root.join("parent.dylib");
+    let parent = root.join("libparent.dylib");
     std::fs::write(root.join("child.c"), "int child(void) { return 42; }\n").unwrap();
     std::fs::write(
         root.join("parent.c"),
@@ -51,9 +55,10 @@ fn check_load_alias(prefix: Option<&str>) {
         String::from_utf8_lossy(&output.stderr)
     );
     if prefix == Some("@rpath") {
+        // The parent's own search directory is valid but does not host the alias.
         let output = Command::new("install_name_tool")
             .arg("-add_rpath")
-            .arg(root)
+            .arg(directory.path())
             .arg(&parent)
             .output()
             .unwrap();
@@ -64,15 +69,68 @@ fn check_load_alias(prefix: Option<&str>) {
         );
     }
 
-    // The normal loader accepts the published path without rewriting the
-    // child's LC_ID_DYLIB or hiding any source or build input.
+    let key = NativeLinkRequirementKey::for_target(
+        profile.target().wire_id(),
+        CanonicalNativeLibraryName::new("parent").unwrap(),
+        NativeLibraryKind::Dynamic,
+        NativeLibraryGrouping::Independent,
+    );
+    let requirement = NativeLinkRequirementId::from_key(&key).unwrap();
+    let roots = [root.to_owned(), directory.path().to_owned()];
+    let mut native = NativeInputs::read(
+        BTreeMap::from([(requirement, (key, vec!["alias-test".to_owned()]))]),
+        &roots,
+        &profile,
+        &[],
+    )
+    .unwrap();
+    let mut graph = DynamicInputs::read(&mut native, &roots, &profile).unwrap();
+    let binding = graph
+        .candidates(
+            &native,
+            "_parent",
+            Some(&native.libraries[&requirement].inputs),
+        )
+        .unwrap()
+        .pop()
+        .unwrap();
+    let index = graph.providers[&binding.owner]
+        .dependencies
+        .iter()
+        .position(|edge| edge.name == load_name)
+        .unwrap();
+    let target = graph.edges[&(binding.owner, index)].provider().unwrap();
+    assert_eq!(
+        graph.providers[&target].declared_install_name,
+        child.to_string_lossy()
+    );
+    let canonical_root = root.canonicalize().unwrap();
+    assert!(native.observed_paths.iter().any(|path| {
+        path.file_name() == alias.file_name()
+            && path.parent().unwrap().canonicalize().ok().as_ref() == Some(&canonical_root)
+    }));
+    graph
+        .project(
+            &BTreeMap::from([("_parent".into(), binding)]),
+            &roots,
+            &profile,
+        )
+        .unwrap();
+    let expected =
+        (prefix == Some("@rpath")).then(|| canonical_root.to_string_lossy().into_owned());
+    assert_eq!(graph.rpaths, expected.into_iter().collect());
+
     std::fs::write(
         root.join("main.c"),
         "extern int parent(void); int main(void) { return parent() != 42; }\n",
     )
     .unwrap();
-    let output = Command::new("xcrun")
-        .args(["clang", "-mmacosx-version-min=15.0"])
+    let mut command = Command::new("xcrun");
+    command.args(["clang", "-mmacosx-version-min=15.0"]);
+    for path in &graph.rpaths {
+        command.args(["-Xlinker", "-rpath", "-Xlinker"]).arg(path);
+    }
+    let output = command
         .arg(root.join("main.c"))
         .arg(&parent)
         .arg("-o")
@@ -90,33 +148,6 @@ fn check_load_alias(prefix: Option<&str>) {
             .unwrap()
             .success()
     );
-
-    let file =
-        crate::native_input::locate::read(&parent, NativeFileKind::Dylib, &profile, false).unwrap();
-    let NativeContent::Dynamic(records) = file.content else {
-        panic!("parent is a dylib");
-    };
-    let parent = records[0].clone();
-    let index = parent
-        .dependencies
-        .iter()
-        .position(|edge| edge.name == load_name)
-        .unwrap();
-    let mut native = NativeInputs::default();
-    let mut graph = DynamicInputs::read(&mut native, &[], &profile).unwrap();
-    graph.providers.insert(parent.id, parent.clone());
-    graph.roots.insert(parent.id);
-    graph
-        .extend(&mut native, &[root.to_owned()], &profile)
-        .unwrap();
-    let LoadTarget::Provider(target) = graph.edges[&(parent.id, index)] else {
-        panic!("absolute load resolves to its provider");
-    };
-    assert_eq!(
-        graph.providers[&target].declared_install_name,
-        child.to_string_lossy()
-    );
-    assert!(native.observed_paths.iter().any(|path| path == &alias));
 }
 
 fn compile_dylib(source: &Path, output: &Path, dependencies: &[&Path]) {

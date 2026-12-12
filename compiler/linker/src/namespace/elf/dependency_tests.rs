@@ -35,7 +35,7 @@ fn check_load_alias(path_kind: LoadPath, soname: bool, actual_version: &str) {
     let root = directory.path();
     let triple = format!("{}-unknown-linux-gnu", std::env::consts::ARCH);
     let profile = ValidatedFinalLinkProfile::resolve(&triple).unwrap();
-    let child = root.join("libcanonical.so.1");
+    let child = root.join("actual.so");
     let alias = root.join("published.so");
     let stub = root.join("link-input.so");
     let parent = root.join("libparent.so");
@@ -59,17 +59,19 @@ fn check_load_alias(path_kind: LoadPath, soname: bool, actual_version: &str) {
     compile_child(
         &profile,
         &root.join("child.c"),
-        &root.join("actual.map"),
+        Some(&root.join("actual.map")),
         &child,
         soname.then_some("libcanonical.so.1"),
     );
     std::os::unix::fs::symlink(&child, &alias).unwrap();
-    // A normal link-only input names the published runtime path. Both inputs
-    // and their sources remain present while the actual loader uses the alias.
+    // glibc expands $ORIGIN in DT_NEEDED but not in a matching VERNEED
+    // filename. Use an unversioned import for the literal token. The bare
+    // alias exercises version lookup with $ORIGIN in the parent's RUNPATH.
+    let versioned = !matches!(path_kind, LoadPath::Origin);
     compile_child(
         &profile,
         &root.join("child.c"),
-        &root.join("link.map"),
+        versioned.then_some(root.join("link.map")).as_deref(),
         &stub,
         Some(&load_name),
     );
@@ -93,27 +95,6 @@ fn check_load_alias(path_kind: LoadPath, soname: bool, actual_version: &str) {
         "extern int parent(void); int main(void) { return parent() != 42; }\n",
     )
     .unwrap();
-    checked(
-        profile
-            .startup_toolchain()
-            .driver_command()
-            .arg(root.join("main.c"))
-            .arg(&parent)
-            .arg("-Wl,--allow-shlib-undefined")
-            .arg("-o")
-            .arg(&program),
-    );
-    let output = Command::new(&program).output().unwrap();
-    if actual_version == "SCOOP_ALIAS_1" {
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-    } else {
-        assert!(!output.status.success());
-        assert!(String::from_utf8_lossy(&output.stderr).contains("SCOOP_ALIAS_1"));
-    }
 
     let key = NativeLinkRequirementKey::for_target(
         profile.target().wire_id(),
@@ -138,8 +119,8 @@ fn check_load_alias(path_kind: LoadPath, soname: bool, actual_version: &str) {
     assert!(interface.needed.contains(&load_name));
     assert!(interface.symbols.imports.iter().any(|import| {
         import.name == "answer"
-            && import.library.as_deref() == Some(load_name.as_str())
-            && import.version.as_deref() == Some("SCOOP_ALIAS_1")
+            && import.library.as_deref() == versioned.then_some(load_name.as_str())
+            && import.version.as_deref() == versioned.then_some("SCOOP_ALIAS_1")
     }));
     let mut namespace = ElfNamespace::read(&mut native, &roots, &profile).unwrap();
     let edge = namespace.edges[&parent_id]
@@ -147,7 +128,12 @@ fn check_load_alias(path_kind: LoadPath, soname: bool, actual_version: &str) {
         .find(|edge| edge.name == load_name)
         .unwrap();
     let child_id = edge.provider;
-    assert_eq!(namespace.providers[&child_id].name, "libcanonical.so.1");
+    let child_name = if soname {
+        "libcanonical.so.1"
+    } else {
+        "actual.so"
+    };
+    assert_eq!(namespace.providers[&child_id].name, child_name);
     assert_eq!(namespace.providers[&child_id].locator, child);
     let NativeBinding::Elf(binding) = namespace
         .candidates("parent", Some(&[parent_id]), false)
@@ -158,27 +144,61 @@ fn check_load_alias(path_kind: LoadPath, soname: bool, actual_version: &str) {
     };
     namespace.bindings.insert("parent".to_owned(), binding);
     let result = namespace.project(&BTreeMap::new());
-    if actual_version == "SCOOP_ALIAS_1" {
-        result.unwrap();
-        assert!(namespace.selected.contains(&child_id));
-    } else {
+    if actual_version != "SCOOP_ALIAS_1" {
         let error = result.unwrap_err();
         assert_eq!(error.code(), scoop_source::DiagnosticCode::E2308);
         assert!(error.to_string().contains("SCOOP_ALIAS_1"));
+        // Check the rejection against the native loader with the same inputs.
+        checked(
+            profile
+                .startup_toolchain()
+                .driver_command()
+                .arg(root.join("main.c"))
+                .arg(&parent)
+                .arg("-Wl,--allow-shlib-undefined")
+                .arg("-o")
+                .arg(&program),
+        );
+        let output = Command::new(&program).output().unwrap();
+        assert!(!output.status.success());
+        assert!(String::from_utf8_lossy(&output.stderr).contains("SCOOP_ALIAS_1"));
+        return;
     }
+    result.unwrap();
+    assert_eq!(namespace.load_order, [parent_id, child_id]);
+    assert_eq!(namespace.link_inputs, [parent_id]);
+
+    let ValidatedFinalLinkProfile::Linux(linux) = &profile else {
+        panic!("expected a Linux link profile");
+    };
+    let scratch = root.join("link");
+    let mut command = linux.command(&scratch, &program).unwrap();
+    command.arg(root.join("main.c"));
+    namespace
+        .append_shared_inputs(&native, &scratch, &mut command)
+        .unwrap();
+    linux.append_system_libraries(&mut command);
+    checked(&mut command);
+    let bytes = std::fs::read(&program).unwrap();
+    let executable = ElfFile64::parse(bytes.as_slice()).unwrap();
+    let dynamic = crate::native_input::elf_dynamic::dynamic_strings(&executable).unwrap();
+    assert!(dynamic.contains(&(elf::DT_NEEDED, "libparent.so".into())));
+    assert!(!dynamic.contains(&(elf::DT_NEEDED, child_name.into())));
+    checked(&mut Command::new(&program));
 }
 
 fn compile_child(
     profile: &ValidatedFinalLinkProfile,
     source: &std::path::Path,
-    versions: &std::path::Path,
+    versions: Option<&std::path::Path>,
     output: &std::path::Path,
     soname: Option<&str>,
 ) {
     let mut command = profile.startup_toolchain().driver_command();
-    command
-        .args(["-shared", "-fPIC"])
-        .arg(format!("-Wl,--version-script={}", versions.display()));
+    command.args(["-shared", "-fPIC"]);
+    if let Some(versions) = versions {
+        command.arg(format!("-Wl,--version-script={}", versions.display()));
+    }
     if let Some(soname) = soname {
         command.arg(format!("-Wl,-soname,{soname}"));
     }
