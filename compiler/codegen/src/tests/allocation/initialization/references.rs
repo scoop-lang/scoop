@@ -97,7 +97,6 @@ fn initialization_keeps_unwritten_references_safe_at_a_poll() {
                     safepoint: test_safepoint(105),
                     live: statepoint_live(vec![statepoint_value(
                         scoop_lir::CallerRootSource::Temp(out),
-                        MANAGED_PTR,
                         &[0],
                     )]),
                 },

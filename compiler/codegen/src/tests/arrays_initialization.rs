@@ -23,7 +23,6 @@ fn reference_arrays() -> Vec<Module> {
         elements: vec![Value::Param(0); 3],
         live: statepoint_live(vec![statepoint_value(
             scoop_lir::CallerRootSource::Param(0),
-            element.clone(),
             &[0],
         )]),
     }]
@@ -56,8 +55,8 @@ fn reference_arrays() -> Vec<Module> {
             scoop_lir::ArrayAssemblyPart::Element(Value::Param(1)),
         ],
         live: statepoint_live(vec![
-            statepoint_value(scoop_lir::CallerRootSource::Param(0), MANAGED_PTR, &[0]),
-            statepoint_value(scoop_lir::CallerRootSource::Param(1), element, &[0]),
+            statepoint_value(scoop_lir::CallerRootSource::Param(0), &[0]),
+            statepoint_value(scoop_lir::CallerRootSource::Param(1), &[0]),
         ]),
     }]
     .into();

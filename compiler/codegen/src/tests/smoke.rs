@@ -562,7 +562,6 @@ fn statepoint_plan_cannot_publish_a_machine_scalar_as_a_managed_root() {
         &mut call,
         statepoint_live(vec![statepoint_value(
             scoop_lir::CallerRootSource::Local(local),
-            LirType::MachineScalar(MachineScalarKind::EnumTag),
             &[0],
         )]),
     );

@@ -653,7 +653,7 @@ pub(super) fn dump_instruction(
             },
             site.target.into_raw(),
             safepoint_name(function, site.safepoint),
-            live_set_name(&site.live)
+            live_set_name(function, &site.live)
         )),
         Instruction::LandingPad { record, raw } => buf.push_str(&format!(
             "    (t{}, t{}) = landingpad : ({}, {})\n",
@@ -693,7 +693,7 @@ pub(super) fn dump_instruction(
             value_name(*count),
             value_name(Value::Global(*overflow_message)),
             safepoint_name(function, *safepoint),
-            live_set_name(live),
+            live_set_name(function, live),
             function.temps[*out].ty.dump()
         )),
         Instruction::ArrayAlloc {
@@ -710,7 +710,7 @@ pub(super) fn dump_instruction(
                 array_type.into_raw(),
                 elements.join(", "),
                 safepoint_name(function, *safepoint),
-                live_set_name(live),
+                live_set_name(function, live),
                 function.temps[*out].ty.dump()
             ))
         }
@@ -740,7 +740,7 @@ pub(super) fn dump_instruction(
                 parts.join(", "),
                 value_name(Value::Global(*overflow_message)),
                 safepoint_name(function, *safepoint),
-                live_set_name(live),
+                live_set_name(function, live),
                 function.temps[*out].ty.dump()
             ))
         }
@@ -796,7 +796,7 @@ pub(super) fn dump_instruction(
             array_type.into_raw(),
             value_name(*operand),
             safepoint_name(function, *safepoint),
-            live_set_name(live),
+            live_set_name(function, live),
             function.temps[*out].ty.dump()
         )),
         Instruction::EnumWrap {

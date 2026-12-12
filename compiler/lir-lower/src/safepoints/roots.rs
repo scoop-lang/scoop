@@ -1,14 +1,15 @@
 use super::scans::flatten_scan;
 use super::*;
 
-pub(super) fn live_value_ty(value: LiveValue, function: &lir::Function) -> &lir::LirType {
-    match value {
-        LiveValue::Param(index) => {
-            function.signature.arguments()[index as usize].logical_storage_type()
-        }
-        LiveValue::Local(id) => function.locals[id].ty(),
-        LiveValue::Temp(id) => &function.temps[id].ty,
-    }
+pub(super) fn live_value_ty(
+    value: LiveValue,
+    function: &lir::Function,
+) -> StorageResult<&lir::LirType> {
+    root_source(value)
+        .storage_type(function)
+        .ok_or(StorageLoweringError::InvalidRepresentation(
+            "root source is outside the function's parameters, locals or temporaries",
+        ))
 }
 
 pub(super) fn sorted_live(live: &HashSet<LiveValue>) -> Vec<LiveValue> {
@@ -40,7 +41,7 @@ pub(super) fn caller_root(
     structs: &lir::StructDefs,
     enums: &lir::EnumDefs,
 ) -> StorageResult<Option<lir::CallerRoot>> {
-    let scan = root_scan(context, live_value_ty(value, function), structs, enums, 0)?;
+    let scan = root_scan(context, live_value_ty(value, function)?, structs, enums, 0)?;
     Ok(lir::NonEmptyRefScan::new(scan).map(|scan| lir::CallerRoot {
         source: root_source(value),
         scan,
@@ -99,8 +100,8 @@ fn live_set(
 ) -> StorageResult<lir::StatepointLiveSet> {
     let mut values = Vec::new();
     for value in sorted_live(live) {
-        let ty = live_value_ty(value, function).clone();
-        let scan = root_scan(context, &ty, structs, enums, 0)?;
+        let ty = live_value_ty(value, function)?;
+        let scan = root_scan(context, ty, structs, enums, 0)?;
         let mut offsets = Vec::new();
         flatten_scan(&scan, &mut offsets)?;
         offsets.sort_unstable();
@@ -119,7 +120,6 @@ fn live_set(
         ))?;
         values.push(lir::StatepointLiveValue {
             source: root_source(value),
-            ty,
             leaves,
             restore: restore(value),
         });
@@ -139,7 +139,7 @@ pub(super) fn include_managed_operands(
 ) -> StorageResult<()> {
     for operand in operands {
         if let Some(value) = LiveValue::from_value(operand)
-            && root_scan(context, live_value_ty(value, function), structs, enums, 0)?
+            && root_scan(context, live_value_ty(value, function)?, structs, enums, 0)?
                 .contains_reference()
         {
             roots.insert(value);

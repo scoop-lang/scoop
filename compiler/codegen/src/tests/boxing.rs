@@ -118,7 +118,6 @@ fn roundtrip_module(ty: LirType, size: u64, offsets: &[u64]) -> Module {
             } else {
                 statepoint_live(vec![statepoint_value(
                     scoop_lir::CallerRootSource::Local(source),
-                    ty.clone(),
                     offsets,
                 )])
             };

@@ -59,7 +59,6 @@ fn managed_observations_end_at_safepoints_without_adding_roots() {
     let live = scoop_lir::StatepointLiveSet::new(vec![scoop_lir::StatepointLiveValue {
         restore: true,
         source: scoop_lir::CallerRootSource::Param(0),
-        ty: MANAGED_PTR,
         leaves: scoop_lir::ManagedLeafPaths::new(vec![scoop_lir::ManagedLeafPath {
             byte_offset: 0,
         }])

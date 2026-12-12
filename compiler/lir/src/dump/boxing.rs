@@ -27,7 +27,7 @@ pub(super) fn dump_boxing(function: &Function, instruction: &Instruction, buf: &
                 out.into_raw(),
                 payload,
                 safepoint_name(function, *safepoint),
-                live_set_name(live)
+                live_set_name(function, live)
             ));
         }
         Instruction::UnboxValue { object, result } => {

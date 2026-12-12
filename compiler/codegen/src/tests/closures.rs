@@ -90,8 +90,8 @@ fn closure_abi_module() -> Module {
     );
     let closure_roots = || {
         statepoint_live(vec![
-            statepoint_value(scoop_lir::CallerRootSource::Param(0), MANAGED_PTR, &[0]),
-            statepoint_value(scoop_lir::CallerRootSource::Param(2), MANAGED_PTR, &[0]),
+            statepoint_value(scoop_lir::CallerRootSource::Param(0), &[0]),
+            statepoint_value(scoop_lir::CallerRootSource::Param(2), &[0]),
         ])
     };
     set_managed_live(&mut ordinary_site, closure_roots());

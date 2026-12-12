@@ -60,7 +60,6 @@ pub(super) fn classes_module_for(target: scoop_lir::LirTargetProfile) -> Module 
         &mut result_call,
         statepoint_live(vec![statepoint_value(
             scoop_lir::CallerRootSource::Param(1),
-            MANAGED_PTR,
             &[0],
         )]),
     );
@@ -77,8 +76,8 @@ pub(super) fn classes_module_for(target: scoop_lir::LirTargetProfile) -> Module 
     set_managed_live(
         &mut void_call,
         statepoint_live(vec![
-            statepoint_value(scoop_lir::CallerRootSource::Param(1), MANAGED_PTR, &[0]),
-            statepoint_value(scoop_lir::CallerRootSource::Temp(t0), MANAGED_PTR, &[0]),
+            statepoint_value(scoop_lir::CallerRootSource::Param(1), &[0]),
+            statepoint_value(scoop_lir::CallerRootSource::Temp(t0), &[0]),
         ]),
     );
     let mut blocks = Arena::default();
@@ -357,7 +356,6 @@ pub(super) fn heap_module_for(target: scoop_lir::LirTargetProfile) -> Module {
         safepoint: test_safepoint(2),
         live: statepoint_live(vec![statepoint_value(
             scoop_lir::CallerRootSource::Temp(t3),
-            MANAGED_PTR,
             &[0],
         )]),
     };
@@ -385,7 +383,6 @@ pub(super) fn heap_module_for(target: scoop_lir::LirTargetProfile) -> Module {
         &mut dispatch_site,
         statepoint_live(vec![statepoint_value(
             scoop_lir::CallerRootSource::Temp(t3),
-            MANAGED_PTR,
             &[0],
         )]),
     );
@@ -505,7 +502,6 @@ fn keep_heap_object_live_for_appended_access(function: &mut Function, object: Te
 
         let mut live = vec![statepoint_value(
             scoop_lir::CallerRootSource::Temp(object),
-            MANAGED_PTR,
             &[0],
         )];
         live.extend_from_slice(roots.as_slice());

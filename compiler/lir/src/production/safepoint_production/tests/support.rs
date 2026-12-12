@@ -121,7 +121,15 @@ fn semantic_module(
         callable_body: body.clone(),
         gc_effect: GcEffect::Managed,
         signature: ScoopAbiSignature::new(
-            Vec::new(),
+            vec![crate::AbiArgument::Direct(
+                crate::AbiValue::new(
+                    crate::LirType::Aggregate(vec![crate::MANAGED_PTR; 2]),
+                    crate::AbiNonZeroLayout::new(16, 8).unwrap(),
+                    crate::RefScan::References(vec![0, 8]),
+                )
+                .unwrap()
+                .into(),
+            )],
             AbiReturn::UnitVoid,
             crate::CallingConvention::Cdecl,
         ),
@@ -177,7 +185,6 @@ fn live_roots() -> StatepointLiveSet {
     StatepointLiveSet::new(vec![StatepointLiveValue {
         restore: true,
         source: crate::CallerRootSource::Param(0),
-        ty: crate::LirType::Aggregate(vec![crate::MANAGED_PTR; 2]),
         leaves: ManagedLeafPaths::new(vec![
             ManagedLeafPath { byte_offset: 0 },
             ManagedLeafPath { byte_offset: 8 },

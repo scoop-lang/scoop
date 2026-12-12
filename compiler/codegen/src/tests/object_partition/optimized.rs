@@ -30,7 +30,6 @@ fn pair_roots(null: bool) -> Module {
     };
     site.live = statepoint_live(vec![statepoint_value(
         scoop_lir::CallerRootSource::Temp(result),
-        pair,
         &[0, 8],
     )]);
     let value = if null {

@@ -281,7 +281,7 @@ pub(super) fn exceptional_roots_name(roots: &ExceptionalRootSet) -> String {
         .join(", ")
 }
 
-pub(super) fn live_set_name(live: &StatepointLiveSet) -> String {
+pub(super) fn live_set_name(function: &Function, live: &StatepointLiveSet) -> String {
     live.as_slice()
         .iter()
         .map(|value| {
@@ -296,7 +296,11 @@ pub(super) fn live_set_name(live: &StatepointLiveSet) -> String {
             format!(
                 "{}:{}@{offsets}{usage}",
                 value.source.dump(),
-                value.ty.dump()
+                value
+                    .source
+                    .storage_type(function)
+                    .map(LirType::dump)
+                    .unwrap_or_else(|| "<invalid root source>".into())
             )
         })
         .collect::<Vec<_>>()
@@ -328,7 +332,7 @@ pub(super) fn call_site_name(function: &Function, site: &CallSite) -> String {
                 "{} sp{} live=[{}] {}",
                 typed_target_name("managed", &call),
                 safepoint_name(function, site.safepoint),
-                live_set_name(&site.live),
+                live_set_name(function, &site.live),
                 typed_call_name(function, &call)
             )
         }

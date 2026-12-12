@@ -61,7 +61,6 @@ fn zst_arrays_keep_count_checks_without_payload_access() {
                 safepoint: test_safepoint(2),
                 live: statepoint_live(vec![statepoint_value(
                     scoop_lir::CallerRootSource::Temp(literal),
-                    MANAGED_PTR,
                     &[0],
                 )]),
             },
@@ -86,7 +85,6 @@ fn zst_arrays_keep_count_checks_without_payload_access() {
                 safepoint: test_safepoint(3),
                 live: statepoint_live(vec![statepoint_value(
                     scoop_lir::CallerRootSource::Temp(assembled),
-                    MANAGED_PTR,
                     &[0],
                 )]),
             },

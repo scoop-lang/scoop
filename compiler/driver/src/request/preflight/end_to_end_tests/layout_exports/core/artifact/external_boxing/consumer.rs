@@ -113,7 +113,6 @@ pub(super) fn roundtrip(
                 StatepointLiveSet::new(vec![StatepointLiveValue {
                     restore: true,
                     source: CallerRootSource::Local(source),
-                    ty: value.storage_type().clone(),
                     leaves: ManagedLeafPaths::new(
                         offsets
                             .iter()

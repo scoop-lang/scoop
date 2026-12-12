@@ -38,7 +38,6 @@ fn barrier_module() -> Module {
     let live_array = || {
         statepoint_live(vec![statepoint_value(
             scoop_lir::CallerRootSource::Param(1),
-            MANAGED_PTR,
             &[0],
         )])
     };

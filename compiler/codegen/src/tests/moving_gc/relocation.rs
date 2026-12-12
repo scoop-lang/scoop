@@ -8,7 +8,6 @@ fn managed_live_plan_produces_as1_relocation() {
     let live = scoop_lir::StatepointLiveSet::new(vec![scoop_lir::StatepointLiveValue {
         restore: true,
         source: scoop_lir::CallerRootSource::Param(0),
-        ty: MANAGED_PTR,
         leaves,
     }])
     .unwrap();
