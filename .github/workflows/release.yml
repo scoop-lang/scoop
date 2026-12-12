@@ -312,12 +312,12 @@ jobs:
       - name: Check out the database row mapping tests
         uses: actions/checkout@v7
         with:
-          repository: scoop-lang/scoop-database
-          ref: 8734043a0405e0731b286d65d36184743b21977d
-          path: tmp/scoop-database
+          repository: scoop-lang/scoop-base-cones
+          ref: 9e310132e52971ce8cfeaec071373b25f6e2f46cb83a502a1b379d3c8317edf7
+          path: tmp/scoop-base-cones
           persist-credentials: false
       - name: Exercise the packaged database generator
-        working-directory: tmp/scoop-database
+        working-directory: tmp/scoop-base-cones
         run: |
           driver="../release smoke/install root/bin/scoop"
           if [[ "$RUNNER_OS" == Windows ]]; then driver="../release smoke/install root/bin/sco.exe"; fi
