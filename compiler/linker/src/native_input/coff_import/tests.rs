@@ -42,7 +42,7 @@ fn windows_import_library_filename_does_not_replace_the_runtime_dll_name() {
             .arg(format!("/implib:{}", library.display()))
             .arg(&object),
     );
-    let target = scoop_target_data::layout(scoop_target_data::WINDOWS_X86_64_MSVC_UCRT).unwrap();
+    let target = scoop_target_data::WINDOWS_X86_64_MSVC_UCRT;
     let bytes = std::fs::read(&library).unwrap();
     let archive = ArchiveFile::parse(bytes.as_slice()).unwrap();
     let mut found = false;
