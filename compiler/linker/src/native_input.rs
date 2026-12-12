@@ -13,6 +13,8 @@ use crate::{LinkError, error, native_object::NativeObjectInfo};
 mod archive;
 pub(crate) mod autolink;
 pub(crate) mod coff_import;
+mod dependency;
+pub(crate) use dependency::{DependencyProvider, NativeDependency};
 pub(crate) mod elf_dynamic;
 mod embedded;
 mod objects;

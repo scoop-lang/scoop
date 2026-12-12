@@ -45,7 +45,7 @@ impl ElfNamespace {
                         symbols.insert(symbol.clone(), export.definition);
                     }
                 }
-                self.needed.insert(name.clone());
+                self.system_needed.insert(name.clone());
                 self.system_interfaces
                     .insert(name.clone(), interface.symbols);
                 (NativeFileKind::SharedObject, name)

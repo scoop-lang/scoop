@@ -1,13 +1,16 @@
 use super::*;
 
 pub(super) struct CallableCodePlan {
-    pub safepoints: statepoint::LoweredSafepoints,
+    pub safepoints: BTreeMap<u64, usize>,
     pub has_unwind: bool,
 }
 
 pub(super) struct PreparedCallableModule<'ctx> {
     pub llvm: LlvmModule<'ctx>,
-    pub plan: CallableCodePlan,
+    pub lowered: statepoint::LoweredSafepoints,
+    pub has_unwind: bool,
+    pub owner: inkwell::values::FunctionValue<'ctx>,
+    pub gc_map: Option<GlobalValue<'ctx>>,
 }
 
 pub(super) fn prepare_non_callable_strong_llvm_module<
@@ -104,7 +107,8 @@ pub(super) fn prepare_callable_strong_llvm_module<'ctx, D, C, I>(
     statepoint::optimize(&llvm, machine, expected, profile)?;
     let has_unwind = prune_unused_personalities(&llvm);
     let safepoints = statepoint::lower(&llvm, machine, profile)?;
-    runtime_metadata_v1::bind_callable_gc_map(context, &llvm, production, body, &safepoints)?;
+    let gc_map =
+        runtime_metadata_v1::bind_callable_gc_map(context, &llvm, production, body, &safepoints)?;
     if profile.lir_target_profile().native_object_format() == scoop_lir::NativeObjectFormat::Coff64
     {
         llvm.run_passes(
@@ -123,28 +127,16 @@ pub(super) fn prepare_callable_strong_llvm_module<'ctx, D, C, I>(
             crate::profiling::associate_elf_callable_record(&llvm, function.symbol())?;
         }
     }
+    let owner = llvm.get_function(function.symbol()).ok_or_else(|| {
+        CodegenError::internal(format!("missing emitted callable {}", function.symbol()))
+    })?;
     Ok(PreparedCallableModule {
         llvm,
-        plan: CallableCodePlan {
-            safepoints,
-            has_unwind,
-        },
+        owner,
+        gc_map,
+        lowered: safepoints,
+        has_unwind,
     })
-}
-
-pub(super) fn emit_object(
-    machine: &TargetMachine,
-    llvm: &LlvmModule<'_>,
-) -> Result<Vec<u8>, CodegenError> {
-    machine
-        .write_to_memory_buffer(llvm, FileType::Object)
-        .map(|buffer| buffer.as_slice().to_vec())
-        .map_err(|error| {
-            CodegenError::backend(
-                format!("LLVM cannot emit a callable object: {error}"),
-                error,
-            )
-        })
 }
 
 fn optimize_and_lower_module(

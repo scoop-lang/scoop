@@ -65,23 +65,4 @@ impl<D, C, I> StrongRegistrationProductionSurface<D, C, I> {
     ) -> &crate::StrongInitializationUnitRegistrationPlanSet<I> {
         &self.initialization_units
     }
-
-    pub fn safepoint_semantics(&self) -> StrongSafepointSemanticPlanSetV1 {
-        StrongSafepointSemanticPlanSetV1::from_artifact(
-            self.safepoints.producer(),
-            self.safepoints
-                .sites()
-                .iter()
-                .map(|plan| {
-                    StrongSafepointSemanticPlanV1::from_artifact(
-                        plan.site(),
-                        plan.safepoint(),
-                        plan.owner(),
-                        plan.role(),
-                        plan.root_pair_count(),
-                    )
-                })
-                .collect(),
-        )
-    }
 }

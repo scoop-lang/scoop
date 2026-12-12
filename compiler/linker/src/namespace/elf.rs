@@ -5,6 +5,8 @@ use object::{Object, elf};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+#[cfg(all(test, target_os = "linux"))]
+mod dependency_tests;
 mod graph;
 mod plan;
 mod system;
@@ -34,6 +36,11 @@ pub(crate) struct ElfProvider {
     pub interface: Arc<ElfDynamic>,
 }
 
+pub(crate) struct ElfDependency {
+    pub name: String,
+    pub provider: NativeInputId,
+}
+
 pub(crate) struct ElfNamespace {
     pub system: BTreeMap<String, NativeSymbolDefinition>,
     pub bindings: BTreeMap<String, ElfBinding>,
@@ -42,13 +49,15 @@ pub(crate) struct ElfNamespace {
     compatibility_inputs: BTreeSet<NativeInputId>,
     pub providers: BTreeMap<NativeInputId, ElfProvider>,
     pub roots: Vec<NativeInputId>,
-    pub selected: BTreeSet<NativeInputId>,
+    pub link_inputs: Vec<NativeInputId>,
+    pub load_order: Vec<NativeInputId>,
+    pub program_exports: BTreeSet<String>,
     pub expanded: BTreeSet<NativeInputId>,
-    pub edges: BTreeMap<NativeInputId, Vec<NativeInputId>>,
+    pub edges: BTreeMap<NativeInputId, Vec<ElfDependency>>,
     pub rpaths: BTreeSet<PathBuf>,
     include_library_rpaths: bool,
     pub paths: Vec<PathBuf>,
-    pub needed: BTreeSet<String>,
+    system_needed: BTreeSet<String>,
 }
 
 impl ElfNamespace {
@@ -70,14 +79,16 @@ impl ElfNamespace {
             compatibility_inputs: BTreeSet::new(),
             providers: BTreeMap::new(),
             roots: Vec::new(),
-            selected: BTreeSet::new(),
+            link_inputs: Vec::new(),
+            load_order: Vec::new(),
+            program_exports: BTreeSet::new(),
             expanded: BTreeSet::new(),
             edges: BTreeMap::new(),
             rpaths: BTreeSet::new(),
             include_library_rpaths: elf.include_library_rpaths,
             bindings: BTreeMap::new(),
             paths: elf.system_paths.to_vec(),
-            needed: BTreeSet::new(),
+            system_needed: BTreeSet::new(),
         };
         result.read_system(profile, elf.compatibility_providers)?;
         result.read_graph(native, roots, profile, elf.conflicting_unwind_prefixes)?;

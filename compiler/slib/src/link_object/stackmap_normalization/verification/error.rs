@@ -20,6 +20,10 @@ pub enum ScoopStackmapReadError {
         member: SlibMemberId,
         table_index: u32,
     },
+    MissingMachineRecord {
+        owner: PersistentCallableBodyId,
+        safepoint_id: u64,
+    },
     UnexpectedSafepointId {
         member: SlibMemberId,
         owner: PersistentCallableBodyId,

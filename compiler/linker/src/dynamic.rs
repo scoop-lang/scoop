@@ -16,6 +16,9 @@ mod plan;
 mod read;
 mod stub;
 
+#[cfg(all(test, target_os = "macos"))]
+mod tests;
+
 fn platform(
     profile: &ValidatedFinalLinkProfile,
 ) -> Result<scoop_target_data::ApplePlatform, LinkError> {
@@ -70,16 +73,19 @@ pub(crate) enum LoadKind {
     Previous { current_version: u32 },
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub(crate) enum LoadTarget {
-    Provider(NativeDynamicProviderId),
+    Provider {
+        id: NativeDynamicProviderId,
+        runpath: Option<String>,
+    },
     AbsentWeak,
 }
 
 impl LoadTarget {
-    fn provider(self) -> Option<NativeDynamicProviderId> {
+    fn provider(&self) -> Option<NativeDynamicProviderId> {
         match self {
-            Self::Provider(id) => Some(id),
+            Self::Provider { id, .. } => Some(*id),
             Self::AbsentWeak => None,
         }
     }

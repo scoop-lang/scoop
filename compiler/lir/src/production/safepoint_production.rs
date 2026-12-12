@@ -16,6 +16,10 @@ pub struct StrongSafepointProductionPlanV1 {
 }
 
 impl StrongSafepointProductionPlanV1 {
+    pub const fn semantic(self) -> StrongSafepointSemanticPlanV1 {
+        self.semantic
+    }
+
     pub const fn site(self) -> PersistentSafepointSiteId {
         self.semantic.site()
     }

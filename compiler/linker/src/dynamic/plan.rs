@@ -27,12 +27,12 @@ impl DynamicInputs {
                     LoadKind::Previous { .. } => 3,
                 })?;
                 e.unsigned(u64::from(dependency.compatibility_version))?;
-                match self.edges[&(provider.id, index)] {
-                    LoadTarget::Provider(id) => {
+                match self.edges[&(provider.id, index)].provider() {
+                    Some(id) => {
                         e.array(1)?;
                         id.encode(e)?;
                     }
-                    LoadTarget::AbsentWeak => e.array(0)?,
+                    None => e.array(0)?,
                 }
             }
             e.array(provider.rpaths.len() as u64)?;
@@ -101,9 +101,9 @@ impl DynamicInputs {
                         LoadKind::Previous { .. } => "previous",
                     },
                     edge.name,
-                    match self.edges[&(provider.id, index)] {
-                        LoadTarget::Provider(id) => id.to_string(),
-                        LoadTarget::AbsentWeak => "absent".to_owned(),
+                    match self.edges[&(provider.id, index)].provider() {
+                        Some(id) => id.to_string(),
+                        None => "absent".to_owned(),
                     }
                 ));
             }

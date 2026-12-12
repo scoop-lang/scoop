@@ -1,7 +1,7 @@
 //! Read emitted stackmaps and join them to their callable and safepoint identities.
 
-use scoop_identity::{StrongDefinitionEntityKind, StrongDefinitionRole};
-use scoop_lir::{StrongSafepointSemanticPlanSetV1, StrongSafepointSemanticPlanV1};
+use scoop_identity::{DigestNodeId, StrongDefinitionEntityKind, StrongDefinitionRole};
+use scoop_lir::{StrongSafepointProductionPlanSetV1, StrongSafepointProductionPlanV1};
 use std::collections::BTreeMap;
 
 use super::{
@@ -23,6 +23,7 @@ pub struct ScoopStackmapRecordV1 {
     member: SlibMemberId,
     function_symbol_table_index: u32,
     object_return_pc: u64,
+    stackmap_node: DigestNodeId,
     normalized: VerifiedNormalizedStackmapRecordV1,
 }
 
@@ -40,6 +41,10 @@ impl ScoopStackmapRecordV1 {
         self.object_return_pc
     }
 
+    pub(in crate::link_object) const fn stackmap_node(&self) -> DigestNodeId {
+        self.stackmap_node
+    }
+
     pub const fn normalized(&self) -> &VerifiedNormalizedStackmapRecordV1 {
         &self.normalized
     }
@@ -48,7 +53,6 @@ impl ScoopStackmapRecordV1 {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ScoopStackmapSetV1 {
     builtins: VerifiedBuiltinObjectStrongRelocationSetV1,
-    semantic_plan: StrongSafepointSemanticPlanSetV1,
     records: Vec<ScoopStackmapRecordV1>,
 }
 
@@ -59,15 +63,11 @@ impl ScoopStackmapSetV1 {
     }
 
     pub const fn producer(&self) -> scoop_identity::ConeIdentity {
-        self.semantic_plan.producer()
+        self.builtins.producer()
     }
 
     pub const fn builtins(&self) -> &VerifiedBuiltinObjectStrongRelocationSetV1 {
         &self.builtins
-    }
-
-    pub const fn semantic_plan(&self) -> &StrongSafepointSemanticPlanSetV1 {
-        &self.semantic_plan
     }
 
     pub fn records(&self) -> &[ScoopStackmapRecordV1] {
@@ -77,15 +77,15 @@ impl ScoopStackmapSetV1 {
 
 pub fn read_scoop_stackmaps_v1(
     builtins: VerifiedBuiltinObjectStrongRelocationSetV1,
-    semantic_plan: StrongSafepointSemanticPlanSetV1,
+    plan: &StrongSafepointProductionPlanSetV1,
     scoop_objects: &[ScoopLirObjectCandidateV1<'_>],
 ) -> Result<ScoopStackmapSetV1, ScoopStackmapReadError> {
-    let sites = semantic_plan
+    let mut pending = plan
         .sites()
         .iter()
         .map(|site| (site.safepoint().get(), *site))
         .collect::<BTreeMap<_, _>>();
-    let mut records = Vec::with_capacity(sites.len());
+    let mut records = Vec::with_capacity(pending.len());
     for object in scoop_objects {
         let members = builtins.strong_relocations().members();
         let index = members
@@ -99,21 +99,23 @@ pub fn read_scoop_stackmaps_v1(
                     source,
                 })?
         {
-            read_member_records(member, section, &sites, &mut records)?;
+            read_member_records(member, section, &mut pending, &mut records)?;
         }
     }
+    if let Some((id, site)) = pending.first_key_value() {
+        return Err(ScoopStackmapReadError::MissingMachineRecord {
+            owner: site.owner(),
+            safepoint_id: *id,
+        });
+    }
     records.sort_unstable_by_key(|record| record.normalized.canonical().site());
-    Ok(ScoopStackmapSetV1 {
-        builtins,
-        semantic_plan,
-        records,
-    })
+    Ok(ScoopStackmapSetV1 { builtins, records })
 }
 
 fn read_member_records(
     member: &VerifiedMemberObjectRelocationIndexV1,
     section: ObjectStackmapSectionV3,
-    sites: &BTreeMap<u64, StrongSafepointSemanticPlanV1>,
+    pending: &mut BTreeMap<u64, StrongSafepointProductionPlanV1>,
     records: &mut Vec<ScoopStackmapRecordV1>,
 ) -> Result<(), ScoopStackmapReadError> {
     for function in section.functions() {
@@ -142,7 +144,7 @@ fn read_member_records(
             });
         };
         for parsed in function.parsed().records() {
-            let plan = sites.get(&parsed.safepoint_id()).copied().ok_or(
+            let plan = pending.remove(&parsed.safepoint_id()).ok_or(
                 ScoopStackmapReadError::UnexpectedSafepointId {
                     member: member.member(),
                     owner,
@@ -169,7 +171,7 @@ fn read_member_records(
             );
             let normalized = normalize_stackmap_record_v1(
                 member.definitions().sections().envelope().target(),
-                plan,
+                plan.semantic(),
                 section.constants(),
                 provisional,
             )
@@ -182,6 +184,7 @@ fn read_member_records(
                 member: member.member(),
                 function_symbol_table_index: function.target_symbol_table_index(),
                 object_return_pc,
+                stackmap_node: plan.normalized_stackmap_fingerprint_node(),
                 normalized,
             });
         }

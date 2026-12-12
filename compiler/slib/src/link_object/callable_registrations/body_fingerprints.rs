@@ -137,7 +137,7 @@ fn compute_strong_callable_body_object_fingerprints_inner_v1(
         .iter()
         .map(|object| (object.member(), object.bytes()))
         .collect::<BTreeMap<_, _>>();
-    let stackmap_inputs = stackmap_inputs(&stackmaps)?;
+    let stackmap_inputs = stackmap_inputs(&stackmaps);
     let mut fingerprints = Vec::with_capacity(registrations.plan().registrations().len());
     for plan in registrations.plan().registrations() {
         let member = builtins
@@ -265,26 +265,16 @@ struct AssociatedFingerprintAtom {
 
 fn stackmap_inputs(
     stackmaps: &ScoopStackmapSetV1,
-) -> Result<
-    BTreeMap<PersistentCallableBodyId, BTreeMap<DigestNodeId, [u8; 32]>>,
-    StrongCallableBodyFingerprintError,
-> {
+) -> BTreeMap<PersistentCallableBodyId, BTreeMap<DigestNodeId, [u8; 32]>> {
     let mut inputs: BTreeMap<_, BTreeMap<_, _>> = BTreeMap::new();
     for record in stackmaps.records() {
-        let canonical = record.normalized().canonical();
-        let key = scoop_identity::DigestNodeKey::stackmap_record(canonical.site());
-        let node = DigestNodeId::from_key(&key).map_err(|source| {
-            StrongCallableBodyFingerprintError::StackmapNodeIdentity {
-                site: canonical.site(),
-                source,
-            }
-        })?;
+        let normalized = record.normalized();
         inputs
-            .entry(canonical.owner())
+            .entry(normalized.canonical().owner())
             .or_default()
-            .insert(node, *record.normalized().fingerprint().as_array());
+            .insert(record.stackmap_node(), *normalized.fingerprint().as_array());
     }
-    Ok(inputs)
+    inputs
 }
 
 fn checked_atom_bytes(

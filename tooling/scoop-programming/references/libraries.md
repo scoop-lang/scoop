@@ -131,7 +131,7 @@ macOS 由 NSVisualEffectView 合成，Windows 按真实 HWND 查询 DWM Desktop 
 
 ## 游戏音效与音乐
 
-在 macOS、Linux GNU 或 Windows 上显式依赖 `"scoop:scoop.audio" = "0.1.0"` 并导入 `scoop.audio.*`。用 `AudioOutput.open().use { output -> … }` 管理整场播放，关卡开始时通过 `output.loadWav(bytes)` 预载素材。每次游戏事件调用一次 `clip.play(volume = 0.15)`，连续触发同一素材会重叠。持续音频用 `output.openStream(capacityFrames = 4096)`。生产者分块提交 48 kHz、双声道交错的 Float 样本，`write` 等有空位并返回实际接受的帧数，`tryWrite` 满时返回 0。每次推进帧偏移量，保留未写的余部。无缝换曲可立即接写下一曲，`consumedFrames` 给出消费进度。需要等尾帧时用 `drain()`，再写仍用同一流。生产者可运行在独立线程，关闭操作回到输出的创建线程。查看 `scoop example audio/battle-city`。[音频播放库规范](../../../docs/specs/SCOOP-AUDIO-SPEC.md)
+在 macOS、Linux GNU 或 Windows 上显式依赖 `"scoop:scoop.audio" = "0.1.0"` 并导入 `scoop.audio.*`。用 `AudioOutput.open().use { output -> … }` 管理整场播放，关卡开始时通过 `output.loadWav(bytes)` 预载素材。每次游戏事件调用一次 `clip.play(volume = 0.15)`，连续触发同一素材会重叠。持续音频用 `output.openStream(capacityFrames = 4096)`。生产者分块提交 48 kHz、双声道交错的 Float 样本，`write` 等有空位并返回实际接受的帧数，`tryWrite` 满时返回 0。每次推进帧偏移量，保留未写的余部。无缝换曲可立即接写下一曲，`consumedFrames` 给出消费进度。流的 `pause()` / `resume()` 保留队列和消费位置，其他声部继续混音。需要等尾帧时用 `drain()`，再写仍用同一流。生产者可运行在独立线程，流的控制和关闭回到输出的创建线程。查看 `scoop example audio/battle-city`。[音频播放库规范](../../../docs/specs/SCOOP-AUDIO-SPEC.md)
 
 浮点文本使用 `scoop.text.toFloatOrNone`／`toDoubleOrNone`，直接按目标精度最近偶数舍入，允许 subnormal 和带符号零。JSON 与 CLI 复用该实现并保留各自语法限制；普通应用不绑定内部 runtime 解析符号。
 

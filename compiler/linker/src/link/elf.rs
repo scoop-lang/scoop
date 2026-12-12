@@ -42,7 +42,13 @@ pub(super) fn append_inputs(
         inputs.symbol("scoop_td_String"),
         inputs.string_target
     ));
-    shared::append(inputs, directory, command)?;
+    let crate::namespace::NativeNamespace::Elf(namespace) = &inputs.namespace else {
+        return Err(error(
+            scoop_source::DiagnosticCode::ICE2201,
+            "ELF link requires an ELF namespace",
+        ));
+    };
+    namespace.append_shared_inputs(&inputs.native, directory, command)?;
     Ok(())
 }
 

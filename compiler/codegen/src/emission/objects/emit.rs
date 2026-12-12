@@ -1,6 +1,7 @@
 use super::*;
 
-use super::callables::{PreparedCallableObject, emit_callables};
+use super::callable_object::EmittedCallable;
+use super::callables::emit_callables;
 
 pub(super) fn emit_object_set_with_production<
     D: scoop_lir::StrongDescriptorReference + Sync,
@@ -34,7 +35,7 @@ pub(super) fn emit_object_set_with_production<
         &mut production,
         callables
             .iter()
-            .map(|(body, object)| (*body, &object.plan, &object.backend_constants)),
+            .map(|(body, object)| (*body, object.plan(), &object.backend_constants)),
     )?;
     let partition = ScoopLirObjectPartitionV1::from_foundation(
         input,
@@ -108,13 +109,13 @@ pub(super) fn emit_object_set_with_production<
 }
 
 fn finish_callable_object(
-    prepared: PreparedCallableObject,
+    emitted: EmittedCallable,
     units: &ScoopLirObjectUnitSetV1,
     surface: &scoop_lir::ObjectSymbolSurfaceV1,
     profile: ValidatedBackendProfile,
     body: scoop_lir::PersistentCallableBodyId,
 ) -> Result<EmittedConeObjectMemberV1, CodegenError> {
-    let PreparedCallableObject { mut bytes, .. } = prepared;
+    let mut bytes = emitted.into_bytes();
     let definition = units
         .definition_plans()
         .iter()

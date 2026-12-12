@@ -59,10 +59,6 @@ impl ConeProductionSectionV2 {
         self.registration_production().safepoints()
     }
 
-    pub fn safepoint_semantics(&self) -> crate::StrongSafepointSemanticPlanSetV1 {
-        self.registration_production().safepoint_semantics()
-    }
-
     pub fn immortal_registrations(&self) -> &crate::StrongImmortalObjectRegistrationPlanSetV1 {
         self.registration_production().immortal_objects()
     }

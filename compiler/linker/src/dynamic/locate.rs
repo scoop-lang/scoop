@@ -1,5 +1,17 @@
 use super::*;
-use crate::native_input::{NativeContent, NativeFile, NativeFileKind};
+use crate::native_input::{NativeDependency, NativeFileKind};
+
+#[derive(Clone, Copy)]
+enum SearchOrigin<'a> {
+    File,
+    Sdk,
+    Runpath(&'a Path),
+}
+
+pub(super) struct LocatedDependency {
+    pub input: NativeDependency,
+    pub runpath: Option<String>,
+}
 
 pub(super) fn dependency(
     parent: &DynamicProvider,
@@ -7,10 +19,10 @@ pub(super) fn dependency(
     roots: &[PathBuf],
     profile: &ValidatedFinalLinkProfile,
     observed: &mut Vec<PathBuf>,
-) -> Result<Option<NativeFile>, LinkError> {
+) -> Result<Option<LocatedDependency>, LinkError> {
     let name = dependency.name.as_str();
     let mut paths = BTreeMap::new();
-    let mut add = |priority: u8, path: PathBuf, system: bool| {
+    let mut add = |priority: u8, path: PathBuf, origin| {
         let text = path.extension().is_some_and(|extension| extension == "tbd");
         paths.insert(
             (priority, path.clone()),
@@ -20,7 +32,7 @@ pub(super) fn dependency(
                 } else {
                     NativeFileKind::Dylib
                 },
-                system,
+                origin,
             ),
         );
         if path
@@ -29,7 +41,7 @@ pub(super) fn dependency(
         {
             paths.insert(
                 (priority, path.with_extension("tbd")),
-                (NativeFileKind::TextStub, system),
+                (NativeFileKind::TextStub, origin),
             );
         }
     };
@@ -46,7 +58,7 @@ pub(super) fn dependency(
                     )
                 })?
                 .join(suffix),
-            false,
+            SearchOrigin::File,
         );
     } else if let Some(suffix) = name.strip_prefix("@rpath/") {
         for (priority, group) in [roots, profile.default_library_roots()]
@@ -54,19 +66,19 @@ pub(super) fn dependency(
             .enumerate()
         {
             for root in group {
-                add(priority as u8, root.join(suffix), false);
+                add(
+                    priority as u8,
+                    root.join(suffix),
+                    SearchOrigin::Runpath(root),
+                );
             }
         }
-        let all_roots: Vec<_> = roots
-            .iter()
-            .chain(profile.default_library_roots())
-            .cloned()
-            .collect();
         for root in &parent.rpaths {
+            let all_roots = roots.iter().chain(profile.default_library_roots());
             add(
                 2,
-                loader_directory(root, parent, &all_roots)?.join(suffix),
-                false,
+                loader_directory(root, parent, all_roots)?.join(suffix),
+                SearchOrigin::File,
             );
         }
     } else if name.starts_with('/') {
@@ -79,10 +91,10 @@ pub(super) fn dependency(
                 add(
                     priority as u8,
                     root.join(name.trim_start_matches('/')),
-                    false,
+                    SearchOrigin::File,
                 );
                 if let Some(basename) = path.file_name() {
-                    add(priority as u8, root.join(basename), false);
+                    add(priority as u8, root.join(basename), SearchOrigin::File);
                 }
                 if let Some((prefix, rest)) = name.split_once(".framework/")
                     && let Some(framework) = Path::new(prefix).file_name()
@@ -90,7 +102,7 @@ pub(super) fn dependency(
                     add(
                         priority as u8,
                         root.join(format!("{}.framework/{rest}", framework.to_string_lossy())),
-                        false,
+                        SearchOrigin::File,
                     );
                 }
             }
@@ -101,7 +113,9 @@ pub(super) fn dependency(
                 .sdk_root()
                 .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2201, cause))?
                 .join(name.trim_start_matches('/'));
-            add(2, path.with_extension("tbd"), true);
+            add(2, path.with_extension("tbd"), SearchOrigin::Sdk);
+        } else {
+            add(2, path.to_owned(), SearchOrigin::File);
         }
     } else {
         return Err(error(
@@ -112,10 +126,10 @@ pub(super) fn dependency(
             ),
         ));
     }
-    let mut candidates = BTreeMap::new();
+    let mut candidates = BTreeMap::<_, LocatedDependency>::new();
     let mut found = Vec::new();
     let mut previous_priority = 0;
-    for ((priority, path), (kind, system)) in paths {
+    for ((priority, path), (kind, origin)) in paths {
         if priority != previous_priority && !candidates.is_empty() {
             break;
         }
@@ -131,6 +145,7 @@ pub(super) fn dependency(
             }
             Ok(_) => {}
         }
+        let system = matches!(origin, SearchOrigin::Sdk);
         let file =
             crate::native_input::locate::read(&path, kind, profile, system).map_err(|err| {
                 error(
@@ -142,27 +157,19 @@ pub(super) fn dependency(
                     ),
                 )
             })?;
-        if let NativeContent::Dynamic(records) = &file.content {
-            if !name.starts_with("@loader_path/")
-                && !records
-                    .iter()
-                    .any(|record| record.declared_install_name == name)
-            {
-                return Err(error(
-                    scoop_source::DiagnosticCode::E2305,
-                    format!(
-                        "dynamic dependency {} does not declare install name {name}",
-                        path.display()
-                    ),
-                ));
-            }
-        }
+        let Ok(input) = file.into_dependency(name) else {
+            continue;
+        };
         found.push(path);
         if candidates
-            .get(&file.id)
-            .is_none_or(|previous: &NativeFile| file.locator < previous.locator)
+            .get(&input.file.id)
+            .is_none_or(|previous| input.file.locator < previous.input.file.locator)
         {
-            candidates.insert(file.id, file);
+            let runpath = match origin {
+                SearchOrigin::Runpath(root) => Some(canonical_runpath(root)?),
+                SearchOrigin::File | SearchOrigin::Sdk => None,
+            };
+            candidates.insert(input.file.id, LocatedDependency { input, runpath });
         }
     }
     if candidates.is_empty() && dependency.kind == LoadKind::Weak {
@@ -190,10 +197,10 @@ pub(super) fn dependency(
     })
 }
 
-fn loader_directory(
+fn loader_directory<'a>(
     value: &str,
     parent: &DynamicProvider,
-    roots: &[PathBuf],
+    mut roots: impl Iterator<Item = &'a PathBuf>,
 ) -> Result<PathBuf, LinkError> {
     if value == "@loader_path" {
         return parent.locator.parent().map(Path::to_owned).ok_or_else(|| {
@@ -216,11 +223,10 @@ fn loader_directory(
             .join(suffix));
     }
     if value.starts_with('/')
-        && roots
-            .iter()
-            .any(|root| std::fs::canonicalize(root).ok().as_deref() == Some(Path::new(value)))
+        && let Ok(directory) = std::fs::canonicalize(value)
+        && roots.any(|root| std::fs::canonicalize(root).ok().as_ref() == Some(&directory))
     {
-        return Ok(PathBuf::from(value));
+        return Ok(directory);
     }
     Err(error(
         scoop_source::DiagnosticCode::E2305,
@@ -231,7 +237,14 @@ fn loader_directory(
     ))
 }
 
-pub(super) fn runpath(
+fn canonical_runpath(root: &Path) -> Result<String, LinkError> {
+    Ok(std::fs::canonicalize(root)
+        .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?
+        .to_string_lossy()
+        .into_owned())
+}
+
+pub(super) fn direct_runpath(
     provider: &DynamicProvider,
     roots: &[PathBuf],
     profile: &ValidatedFinalLinkProfile,
@@ -261,12 +274,7 @@ pub(super) fn runpath(
                 .as_ref()
                 == Some(&provider.locator)
         {
-            matching.insert(
-                std::fs::canonicalize(root)
-                    .map_err(|cause| error(scoop_source::DiagnosticCode::E2201, cause))?
-                    .to_string_lossy()
-                    .into_owned(),
-            );
+            matching.insert(canonical_runpath(root)?);
         }
     }
     matching.pop_first().map(Some).ok_or_else(|| {

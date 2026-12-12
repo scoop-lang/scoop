@@ -3,8 +3,8 @@ use scoop_lir::{
     DarwinCBridgeDeploymentContractV1, DarwinPackedVersionV1, GeneratedBridgePlanSetV1,
     ObjectSymbolSurfaceV1, ProducerUnitPartitionV1, StrongCallableRegistrationPlanSetV1,
     StrongImmortalObjectRegistrationPlanSetV1, StrongInitializationUnitRegistrationPlanSetV1,
-    StrongSafepointProductionPlanSetV1, StrongSafepointSemanticPlanSetV1,
-    StrongStaticStorageRegistrationPlanSetV1, StrongTypeRegistrationPlanSetV1,
+    StrongSafepointProductionPlanSetV1, StrongStaticStorageRegistrationPlanSetV1,
+    StrongTypeRegistrationPlanSetV1,
 };
 
 use crate::SlibMemberId;
@@ -26,7 +26,6 @@ pub(crate) enum Corruption {
 
 pub(crate) struct Fixture {
     pub(crate) builtins: VerifiedBuiltinObjectStrongRelocationSetV1,
-    pub(crate) semantic_plan: StrongSafepointSemanticPlanSetV1,
     pub(crate) canonical_callables: scoop_lir::CanonicalCallableAbisV1,
     pub(crate) canonical_shapes: scoop_lir::CanonicalShapeAbisV1,
     pub(crate) registration_plan: StrongSafepointProductionPlanSetV1,
@@ -60,7 +59,6 @@ impl Fixture {
                 .map(|plan| plan.semantic()),
         )
         .unwrap();
-        let semantic_plan = StrongSafepointSemanticPlanSetV1::from_module(&inputs.module).unwrap();
         let bridge_plan = GeneratedBridgePlanSetV1::from_foundation(&inputs.foundation).unwrap();
         let partition = ProducerUnitPartitionV1::from_foundation(&inputs.foundation).unwrap();
         let member_plan = PlannedLinkObjectMemberSetV1::new(
@@ -102,7 +100,6 @@ impl Fixture {
         .unwrap();
         Self {
             builtins,
-            semantic_plan,
             canonical_callables,
             canonical_shapes,
             registration_plan: inputs.registration_plan,
@@ -121,8 +118,7 @@ impl Fixture {
             self.member,
             &self.object_bytes,
         )];
-        read_scoop_stackmaps_v1(self.builtins.clone(), self.semantic_plan.clone(), &objects)
-            .unwrap()
+        read_scoop_stackmaps_v1(self.builtins.clone(), &self.registration_plan, &objects).unwrap()
     }
 
     pub(crate) fn object_data(&self) -> VerifiedBuiltinObjectStrongRelocationSetV1 {

@@ -1,5 +1,5 @@
 use super::*;
-use crate::native_input::{NativeContent, NativeFileKind};
+use crate::native_input::{DependencyProvider, NativeContent, NativeDependency, NativeFileKind};
 use crate::program::DefinitionOwner;
 
 impl ElfNamespace {
@@ -32,7 +32,7 @@ impl ElfNamespace {
             let interface = self.providers[&id].interface.clone();
             let mut edges = Vec::new();
             for name in &interface.needed {
-                if self.needed.contains(name) {
+                if self.system_needed.contains(name) {
                     continue;
                 }
                 if conflicting_unwind_prefixes
@@ -46,31 +46,36 @@ impl ElfNamespace {
                         ),
                     ));
                 }
-                let child = if let Some(child) = names.get(name) {
+                let child = if !name.contains('/')
+                    && let Some(child) = names.get(name)
+                {
                     *child
                 } else {
-                    let file = self.dependency(
+                    let dependency = self.dependency(
                         &self.providers[&id],
                         name,
                         roots,
                         profile,
                         &mut native.observed_paths,
                     )?;
-                    let child = file.id;
-                    native.files.entry(child).or_insert(file);
-                    self.insert(native, child, &mut names)?;
-                    if self.providers[&child].name != *name {
+                    let NativeDependency {
+                        file,
+                        provider: DependencyProvider::Elf(child),
+                    } = dependency
+                    else {
                         return Err(error(
                             scoop_source::DiagnosticCode::E2305,
-                            format!(
-                                "ELF dependency {name} has different SONAME {}",
-                                self.providers[&child].name
-                            ),
+                            "ELF dependency resolved to a different object format",
                         ));
-                    }
+                    };
+                    native.files.entry(child).or_insert(file);
+                    self.insert(native, child, &mut names)?;
                     child
                 };
-                edges.push(child);
+                edges.push(ElfDependency {
+                    name: name.clone(),
+                    provider: child,
+                });
                 pending.insert(child);
             }
             self.edges.insert(id, edges);
@@ -105,7 +110,7 @@ impl ElfNamespace {
                 })?
                 .to_owned(),
         };
-        if self.needed.contains(&name) {
+        if self.system_needed.contains(&name) {
             return Err(error(
                 scoop_source::DiagnosticCode::E2306,
                 format!("native ELF library {name} conflicts with the selected system library"),
@@ -134,7 +139,7 @@ impl ElfNamespace {
         roots: &[PathBuf],
         profile: &ValidatedFinalLinkProfile,
         observed: &mut Vec<PathBuf>,
-    ) -> Result<crate::native_input::NativeFile, LinkError> {
+    ) -> Result<NativeDependency, LinkError> {
         let parent = provider.locator.parent().ok_or_else(|| {
             error(
                 scoop_source::DiagnosticCode::E2305,
@@ -208,7 +213,8 @@ impl ElfNamespace {
                     ),
                 )
             })?;
-            candidates.entry(file.id).or_insert(file);
+            let dependency = file.into_dependency(name)?;
+            candidates.entry(dependency.file.id).or_insert(dependency);
         }
         if candidates.len() != 1 {
             return Err(error(
@@ -232,7 +238,7 @@ impl ElfNamespace {
         &mut self,
         definitions: &BTreeMap<String, DefinitionOwner>,
     ) -> Result<(), LinkError> {
-        let mut pending: BTreeSet<_> = self
+        let mut direct: BTreeSet<_> = self
             .bindings
             .values()
             .filter_map(|binding| match binding {
@@ -240,15 +246,36 @@ impl ElfNamespace {
                 ElfBinding::System(_) => None,
             })
             .collect();
-        while let Some(id) = pending.pop_first() {
-            if self.selected.insert(id) {
-                pending.extend(&self.edges[&id]);
+        let roots: Vec<_> = self
+            .roots
+            .iter()
+            .copied()
+            .filter(|id| direct.contains(id))
+            .collect();
+        // A bare dependency with the same load name can use the executable's
+        // RUNPATH. Promoting a path or alias would request a different file.
+        let closure = self.dependency_order(&roots);
+        for id in &closure {
+            for edge in &self.edges[id] {
+                if !edge.name.contains('/') && edge.name == self.providers[&edge.provider].name {
+                    direct.insert(edge.provider);
+                }
             }
         }
-        let order = self.selected_order();
+        self.link_inputs = closure
+            .iter()
+            .copied()
+            .filter(|id| direct.contains(id))
+            .collect();
+        // The loader searches all direct inputs before their dependencies.
+        self.load_order = if closure.starts_with(&self.link_inputs) {
+            closure
+        } else {
+            self.dependency_order(&self.link_inputs)
+        };
         for (symbol, binding) in &self.bindings {
             if let ElfBinding::Shared { input, .. } = binding
-                && let Some(actual) = order.iter().find(|id| {
+                && let Some(actual) = self.load_order.iter().find(|id| {
                     self.providers[id]
                         .interface
                         .symbols
@@ -266,26 +293,33 @@ impl ElfNamespace {
                 ));
             }
         }
-        for id in &self.selected {
+        for id in &self.load_order {
             let provider = &self.providers[id];
             for import in &provider.interface.symbols.imports {
-                if import.weak
-                    || (import.version.is_none() && definitions.contains_key(&import.name))
-                    || self.system_import(import)
-                {
+                if import.version.is_none() && definitions.contains_key(&import.name) {
+                    // The native linker only sees imports of direct inputs.
+                    if !direct.contains(id) {
+                        self.program_exports.insert(import.name.clone());
+                    }
                     continue;
                 }
-                if self.selected.iter().any(|id| {
-                    let provider = &self.providers[id];
-                    import
-                        .library
-                        .as_ref()
-                        .is_none_or(|name| name == &provider.name)
-                        && provider
-                            .interface
-                            .symbols
-                            .find(&import.name, import.version.as_deref())
-                            .is_some()
+                if import.weak || self.system_import(import) {
+                    continue;
+                }
+                let dependency = import
+                    .library
+                    .as_ref()
+                    .and_then(|name| self.edges[id].iter().find(|edge| &edge.name == name));
+                if self.load_order.iter().any(|candidate| {
+                    let provider = &self.providers[candidate];
+                    import.library.as_ref().is_none_or(|name| match dependency {
+                        Some(edge) => edge.provider == *candidate,
+                        None => name == &provider.name,
+                    }) && provider
+                        .interface
+                        .symbols
+                        .find(&import.name, import.version.as_deref())
+                        .is_some()
                 }) {
                     continue;
                 }
@@ -298,12 +332,11 @@ impl ElfNamespace {
                 ));
             }
         }
-        for id in &self.selected {
+        if !self.include_library_rpaths {
+            return Ok(());
+        }
+        for id in &self.link_inputs {
             let provider = &self.providers[id];
-            self.needed.insert(provider.name.clone());
-            if !self.include_library_rpaths {
-                continue;
-            }
             self.rpaths.insert(
                 provider
                     .locator
@@ -324,13 +357,7 @@ impl ElfNamespace {
         let ElfBinding::Shared { input, .. } = binding else {
             return Vec::new();
         };
-        let mut closure = BTreeSet::new();
-        let mut pending = vec![*input];
-        while let Some(id) = pending.pop() {
-            if closure.insert(id) {
-                pending.extend(&self.edges[&id]);
-            }
-        }
+        let closure = self.dependency_order(&[*input]);
         let mut requirements = BTreeSet::new();
         for id in &closure {
             if !self.expanded.insert(*id) {
@@ -354,16 +381,16 @@ impl ElfNamespace {
         requirements.into_iter().collect()
     }
 
-    pub fn selected_order(&self) -> Vec<NativeInputId> {
-        let mut pending = std::collections::VecDeque::from(self.roots.clone());
+    fn dependency_order(&self, roots: &[NativeInputId]) -> Vec<NativeInputId> {
+        let mut pending = std::collections::VecDeque::from(roots.to_vec());
         let mut seen = BTreeSet::new();
         let mut result = Vec::new();
         while let Some(id) = pending.pop_front() {
-            if !self.selected.contains(&id) || !seen.insert(id) {
+            if !seen.insert(id) {
                 continue;
             }
             result.push(id);
-            pending.extend(&self.edges[&id]);
+            pending.extend(self.edges[&id].iter().map(|edge| edge.provider));
         }
         result
     }
