@@ -150,7 +150,7 @@ struct User(val name: String, val note: String? = None) {
 
 ## 数据库行映射
 
-在 `Cone.toml` 中引入 `scoop:scoop.db`，在模型文件中导入 `scoop.db.row.*`。在 companion 上声明 `RowWriter<T>` 和 `RowReader<T>`，用 `@GenerateWith("scoop.db", ["RowWriter<T>", "RowReader<T>"])` 生成读写方法。只需读或写时，两处都只列所需接口。宿主工具链会在构建时自动调用 `scoop-db-generator`。[可运行的 SQLite record 示例](https://github.com/scoop-lang/scoop-database/tree/main/examples/records)
+在 `Cone.toml` 中引入 `scoop:scoop.db`，在模型文件中导入 `scoop.db.row.*`。在 companion 上声明 `RowWriter<T>` 和 `RowReader<T>`，用 `@GenerateWith("scoop.db", ["RowWriter<T>", "RowReader<T>"])` 生成读写方法。只需读或写时，两处都只列所需接口。宿主工具链会在构建时自动调用 `scoop-db-generator`。[可运行的 SQLite record 示例](https://github.com/scoop-lang/scoop-base-cones/tree/main/src/scoop.db.sqlite/examples/records)
 
 ## 命令行参数
 
