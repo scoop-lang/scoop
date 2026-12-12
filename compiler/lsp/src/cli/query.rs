@@ -25,23 +25,20 @@ pub(super) struct Output {
     pub messages: Vec<LogMessageParams>,
 }
 
+enum PreparedQuery<'a> {
+    Capabilities,
+    WorkspaceSymbols(&'a str),
+    Document {
+        uri: String,
+        text: String,
+        manifest: bool,
+        method: &'static str,
+        params: Value,
+    },
+}
+
 pub(super) fn execute(query: &Query) -> QueryResult<Output> {
-    let capabilities = matches!(query.kind, QueryKind::Capabilities);
-    let root = if capabilities {
-        None
-    } else {
-        Some(project_root(&query.project)?)
-    };
-    let document = query
-        .kind
-        .document()
-        .map(|document| {
-            read_document(document).map_err(|error| QueryError {
-                code: error.code,
-                message: format!("{}: {}", document.file.display(), error.message),
-            })
-        })
-        .transpose()?;
+    let (root, request) = query.kind.prepare(&query.project)?;
     let mut client = Client::start()?;
     let initialized = client.request("initialize", json!({
         "processId": std::process::id(),
@@ -77,30 +74,31 @@ pub(super) fn execute(query: &Query) -> QueryResult<Output> {
         ));
     }
     client.notify("initialized", json!({}))?;
-    let mut result = if capabilities {
-        initialized
-    } else if let Some((uri, text)) = &document {
-        client.notify(
-            "textDocument/didOpen",
-            json!({"textDocument": {
-                "uri": uri, "languageId": "scoop", "version": 1, "text": text,
-            }}),
-        )?;
-        let (method, params) = query.kind.request(uri);
-        let value = client.request(method, params)?;
-        // Manifests publish project diagnostics during refresh rather than through the worker.
-        if !query
-            .kind
-            .document()
-            .is_some_and(|d| d.file.file_name().is_some_and(|name| name == "Cone.toml"))
-        {
-            client.wait_diagnostics(uri, 1)?;
+    let mut result = match request {
+        PreparedQuery::Capabilities => initialized,
+        PreparedQuery::WorkspaceSymbols(name) => {
+            client.request("workspace/symbol", json!({"query": name}))?
         }
-        value
-    } else if let QueryKind::WorkspaceSymbols { name } = &query.kind {
-        client.request("workspace/symbol", json!({"query": name}))?
-    } else {
-        return Err(QueryError::new(C::ICE2502, "query requires a document"));
+        PreparedQuery::Document {
+            uri,
+            text,
+            manifest,
+            method,
+            params,
+        } => {
+            client.notify(
+                "textDocument/didOpen",
+                json!({"textDocument": {
+                    "uri": uri, "languageId": "scoop", "version": 1, "text": text,
+                }}),
+            )?;
+            let value = client.request(method, params)?;
+            // Manifest diagnostics are published during project refresh.
+            if !manifest {
+                client.wait_diagnostics(&uri, 1)?;
+            }
+            value
+        }
     };
     // Read notifications preceding the shutdown response before publishing the complete result.
     client.finish()?;
@@ -218,22 +216,6 @@ fn absolute_option(path: &Option<PathBuf>) -> QueryResult<Option<PathBuf>> {
 }
 
 impl QueryKind {
-    fn document(&self) -> Option<&Document> {
-        match self {
-            Self::Hover(p)
-            | Self::Signature(p)
-            | Self::Completion(p)
-            | Self::Definition(p)
-            | Self::TypeDefinition(p)
-            | Self::Implementation(p)
-            | Self::SuperDeclarations(p)
-            | Self::CodeActions(p)
-            | Self::References(p) => Some(&p.document),
-            Self::Symbols(d) | Self::Diagnostics(d) => Some(d),
-            Self::WorkspaceSymbols { .. } | Self::Capabilities => None,
-        }
-    }
-
     fn name(&self) -> &'static str {
         match self {
             Self::Hover(_) => "hover",
@@ -252,41 +234,72 @@ impl QueryKind {
         }
     }
 
-    fn request(&self, uri: &str) -> (&'static str, Value) {
-        let (method, position) = match self {
-            Self::Hover(p) => ("textDocument/hover", Some(p)),
-            Self::Signature(p) => ("textDocument/signatureHelp", Some(p)),
-            Self::Completion(p) => ("textDocument/completion", Some(p)),
-            Self::Definition(p) => ("textDocument/definition", Some(p)),
-            Self::TypeDefinition(p) => ("textDocument/typeDefinition", Some(p)),
-            Self::Implementation(p) => ("textDocument/implementation", Some(p)),
-            Self::SuperDeclarations(p) => ("scoop/superDeclarations", Some(p)),
-            Self::References(p) => ("textDocument/references", Some(p)),
+    fn prepare(&self, project: &Path) -> QueryResult<(Option<PathBuf>, PreparedQuery<'_>)> {
+        let (method, document, mut params) = match self {
+            Self::Capabilities => return Ok((None, PreparedQuery::Capabilities)),
+            Self::WorkspaceSymbols { name } => {
+                return Ok((
+                    Some(project_root(project)?),
+                    PreparedQuery::WorkspaceSymbols(name),
+                ));
+            }
+            Self::Hover(p) => positioned("textDocument/hover", p),
+            Self::Signature(p) => positioned("textDocument/signatureHelp", p),
+            Self::Completion(p) => positioned("textDocument/completion", p),
+            Self::Definition(p) => positioned("textDocument/definition", p),
+            Self::TypeDefinition(p) => positioned("textDocument/typeDefinition", p),
+            Self::Implementation(p) => positioned("textDocument/implementation", p),
+            Self::SuperDeclarations(p) => positioned("scoop/superDeclarations", p),
+            Self::References(p) => {
+                let (method, document, mut params) = positioned("textDocument/references", p);
+                params["context"] = json!({"includeDeclaration": true});
+                (method, document, params)
+            }
             Self::CodeActions(p) => {
-                let point = json!({"line": p.line - 1, "character": p.column - 1});
-                return (
+                let point = point(p);
+                (
                     "textDocument/codeAction",
+                    &p.document,
                     json!({
-                        "textDocument": {"uri": uri},
                         "range": {"start": point, "end": point},
                         "context": {"diagnostics": [], "only": ["quickfix"]},
                     }),
-                );
+                )
             }
-            Self::Symbols(_) => ("textDocument/documentSymbol", None),
-            // A cheap document query orders the response after workspace refresh and didOpen.
-            Self::Diagnostics(_) => ("textDocument/documentSymbol", None),
-            Self::WorkspaceSymbols { name } => return ("workspace/symbol", json!({"query": name})),
-            Self::Capabilities => return ("initialize", Value::Null),
+            // A cheap document query orders diagnostics after workspace refresh and didOpen.
+            Self::Symbols(d) | Self::Diagnostics(d) => {
+                ("textDocument/documentSymbol", d, json!({}))
+            }
         };
-        let mut params = json!({"textDocument": {"uri": uri}});
-        if let Some(position) = position {
-            params["position"] =
-                json!({"line": position.line - 1, "character": position.column - 1});
-        }
-        if matches!(self, Self::References(_)) {
-            params["context"] = json!({"includeDeclaration": true});
-        }
-        (method, params)
+        let root = project_root(project)?;
+        let (uri, text) = read_document(document).map_err(|error| QueryError {
+            code: error.code,
+            message: format!("{}: {}", document.file.display(), error.message),
+        })?;
+        params["textDocument"] = json!({"uri": uri});
+        Ok((
+            Some(root),
+            PreparedQuery::Document {
+                uri,
+                text,
+                method,
+                params,
+                manifest: document
+                    .file
+                    .file_name()
+                    .is_some_and(|name| name == "Cone.toml"),
+            },
+        ))
     }
+}
+
+fn point(p: &super::Position) -> Value {
+    json!({"line": p.line - 1, "character": p.column - 1})
+}
+
+fn positioned<'a>(
+    method: &'static str,
+    p: &'a super::Position,
+) -> (&'static str, &'a Document, Value) {
+    (method, &p.document, json!({"position": point(p)}))
 }
