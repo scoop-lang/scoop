@@ -5,8 +5,7 @@ use scoop_hir as hir;
 use super::arguments::{CandidateArgumentMap, SourceInputId, SourceInputKind, SuppliedArgumentMap};
 use super::candidates::ValueParameter;
 use super::constraints::{
-    Constraint, ConstraintFailure, ConstraintOrigin, InferenceEnvironmentId, InferenceSession,
-    TypeTerm,
+    Constraint, ConstraintFailure, ConstraintOrigin, InferenceSession, TypeTerm,
 };
 use super::solver::{ConcreteInferenceArguments, PartialInferenceArguments};
 use crate::Lowerer;
@@ -81,7 +80,6 @@ pub(crate) struct ArgumentInferenceInput<'a> {
     pub(crate) patterns: &'a [ArgumentPattern],
     pub(crate) parameters: &'a [hir::TypeParamId],
     pub(crate) session: &'a mut InferenceSession,
-    pub(crate) environment: InferenceEnvironmentId,
     pub(crate) result: DeclarationResult,
     pub(crate) expected_result: Option<hir::TypeId>,
     pub(crate) forced_hint: Option<(usize, hir::TypeId)>,
@@ -132,15 +130,12 @@ impl Lowerer {
             session: &mut *input.session,
             ..input
         })?;
-        let types = self
-            .solve_constraints(input.session)
-            .map_err(|failure| {
-                Box::new(ArgumentInferenceFailure {
-                    arguments: values.clone(),
-                    kind: failure.into(),
-                })
-            })?
-            .arguments_for(input.session, input.environment);
+        let types = self.solve_constraints(input.session).map_err(|failure| {
+            Box::new(ArgumentInferenceFailure {
+                arguments: values.clone(),
+                kind: failure.into(),
+            })
+        })?;
         Ok(InferredArguments {
             result,
             types,

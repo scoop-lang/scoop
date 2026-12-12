@@ -247,7 +247,7 @@ impl Lowerer {
         parameters: &[hir::TypeParamDecl],
         arguments: &[TypeId],
     ) -> bool {
-        let (session, _) = self.declaration_applicability_session(DeclarationApplicabilityInput {
+        let session = self.declaration_applicability_session(DeclarationApplicabilityInput {
             availability: None,
             owner_parameters: parameters,
             callable_parameters: &[],
@@ -257,7 +257,18 @@ impl Lowerer {
             explicit_arguments: &[],
             bound_receiver: None,
         });
-        self.solve_constraints(&session).is_ok()
+        use crate::call_resolution::constraints::InferenceFailure;
+        match self.solve_constraints(&session) {
+            Ok(_) => true,
+            Err(InferenceFailure::Constraint(_)) => false,
+            Err(InferenceFailure::Internal(error)) => {
+                self.diagnostics.push(scoop_ast::Diagnostic::internal(
+                    scoop_source::DiagnosticCode::ICE0601,
+                    error,
+                ));
+                false
+            }
+        }
     }
 
     pub(crate) fn applicable_conditional_interfaces(

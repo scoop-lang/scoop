@@ -117,8 +117,7 @@ impl Lowerer {
                 }
             };
             let view = self.nominal_constructor_view(source, span);
-            let mut session = InferenceSession::new();
-            let environment = session.add_environment(&view.signature.owner_parameters, &[]);
+            let mut session = InferenceSession::new(&view.signature.owner_parameters, &[]);
             session.push(
                 Constraint::Subtype(
                     TypeTerm::Type(view.signature.return_type),
@@ -126,9 +125,17 @@ impl Lowerer {
                 ),
                 ConstraintOrigin::ExpectedResult,
             );
-            if let Ok(solution) = self.solve_constraints(&session) {
-                let element = solution.type_for(session.owner_variables(environment)[0]);
-                return Some(self.array_type(kind, element));
+            use crate::call_resolution::constraints::InferenceFailure;
+            match self.solve_constraints(&session) {
+                Ok(solution) => return Some(self.array_type(kind, solution.owner[0])),
+                Err(InferenceFailure::Constraint(_)) => continue,
+                Err(InferenceFailure::Internal(error)) => {
+                    self.diagnostics.push(scoop_ast::Diagnostic::internal(
+                        scoop_source::DiagnosticCode::ICE0601,
+                        error,
+                    ));
+                    return None;
+                }
             }
         }
         None

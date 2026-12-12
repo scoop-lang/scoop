@@ -9,15 +9,13 @@ fn fixed_point_facts_keep_unbound_parameters_for_the_complete_boundary() {
     let mut lowerer = nominals::lowerer();
     let callable = parameter(90, 0);
     let parameters = [callable.id];
-    let mut session = InferenceSession::new();
-    let environment = session.add_environment(&[], &[callable]);
+    let mut session = InferenceSession::new(&[], &[callable]);
     let result = DeclarationResult::Known(lowerer.boolean);
     let input = ArgumentInferenceInput {
         expressions: &[],
         patterns: &[],
         parameters: &parameters,
         session: &mut session,
-        environment,
         result,
         expected_result: None,
         forced_hint: None,
@@ -45,9 +43,8 @@ fn fixed_point_hints_do_not_certify_kind_bounds() {
     let mut lowerer = nominals::lowerer();
     let callable = parameter(91, 0);
     let parameters = [callable.id];
-    let mut session = InferenceSession::new();
-    let environment = session.add_environment(&[], std::slice::from_ref(&callable));
-    let variable = session.callable_variables(environment)[0];
+    let mut session = InferenceSession::new(&[], std::slice::from_ref(&callable));
+    let variable = session.callable_variables()[0];
     session.push(
         Constraint::Equal(variable.into(), lowerer.string.into()),
         ConstraintOrigin::ExplicitTypeArgument(0),
@@ -61,7 +58,6 @@ fn fixed_point_hints_do_not_certify_kind_bounds() {
         patterns: &[],
         parameters: &parameters,
         session: &mut session,
-        environment,
         result: DeclarationResult::Known(lowerer.boolean),
         expected_result: None,
         forced_hint: None,
@@ -106,14 +102,12 @@ fn failed_argument_keeps_the_preceding_checked_expression() {
         ty: lowerer.boolean,
         exact: false,
     }; 2];
-    let mut session = InferenceSession::new();
-    let environment = session.add_environment(&[], &[]);
+    let mut session = InferenceSession::new(&[], &[]);
     let Err(failure) = lowerer.infer_contextual_argument_facts(ArgumentInferenceInput {
         expressions: &expressions,
         patterns: &patterns,
         parameters: &[],
         session: &mut session,
-        environment,
         result: DeclarationResult::Known(lowerer.boolean),
         expected_result: None,
         forced_hint: None,

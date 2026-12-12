@@ -12,8 +12,8 @@ mod validation;
 use scoop_hir as hir;
 
 use super::constraints::{
-    ConstraintFailure, ConstraintFailureKind, ConstraintOrigin, InferenceEnvironmentId,
-    InferenceSession, InferenceSessionId, InferenceVariableId, TypeTerm,
+    ConstraintFailure, ConstraintFailureKind, ConstraintOrigin, InferenceSession,
+    InferenceVariableId, TypeTerm,
 };
 use super::relations::{
     AtomicConstraint, AtomicConstraintKind, reduce_constraints, type_contains_session_parameter,
@@ -27,12 +27,6 @@ pub(crate) struct ConcreteInferenceArguments {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct InferenceSolution {
-    session: InferenceSessionId,
-    bindings: Vec<(InferenceVariableId, hir::TypeId)>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct PartialInferenceArguments {
     pub(crate) owner: Vec<Option<hir::TypeId>>,
     pub(crate) callable: Vec<Option<hir::TypeId>>,
@@ -43,37 +37,6 @@ enum CompletionMode {
     Complete,
     Satisfiable,
     Partial,
-}
-
-impl InferenceSolution {
-    pub(crate) fn type_for(&self, variable: impl Into<InferenceVariableId>) -> hir::TypeId {
-        let variable = variable.into();
-        assert_eq!(variable.session(), self.session);
-        self.bindings
-            .iter()
-            .find_map(|(candidate, ty)| (*candidate == variable).then_some(*ty))
-            .expect("a successful inference solution binds every variable")
-    }
-
-    pub(crate) fn arguments_for(
-        &self,
-        session: &InferenceSession,
-        environment: InferenceEnvironmentId,
-    ) -> ConcreteInferenceArguments {
-        assert_eq!(session.id(), self.session);
-        ConcreteInferenceArguments {
-            owner: session
-                .owner_variables(environment)
-                .iter()
-                .map(|variable| self.type_for(*variable))
-                .collect(),
-            callable: session
-                .callable_variables(environment)
-                .iter()
-                .map(|variable| self.type_for(*variable))
-                .collect(),
-        }
-    }
 }
 
 #[derive(Debug, Clone)]
@@ -132,18 +95,17 @@ impl Lowerer {
     pub(crate) fn solve_constraints(
         &mut self,
         session: &InferenceSession,
-    ) -> Result<InferenceSolution, InferenceFailure> {
+    ) -> Result<ConcreteInferenceArguments, InferenceFailure> {
         let bindings = self.solve_constraint_bindings(session, CompletionMode::Complete)?;
-        Ok(InferenceSolution {
-            session: session.id(),
-            bindings: session
-                .variables()
-                .iter()
-                .copied()
-                .zip(bindings.into_iter().map(|binding| {
-                    binding.expect("a complete inference solution binds every variable")
-                }))
+        let mut types = bindings
+            .into_iter()
+            .map(|binding| binding.expect("a complete inference solution binds every variable"));
+        Ok(ConcreteInferenceArguments {
+            owner: types
+                .by_ref()
+                .take(session.owner_variables().len())
                 .collect(),
+            callable: types.take(session.callable_variables().len()).collect(),
         })
     }
 
@@ -168,29 +130,16 @@ impl Lowerer {
     pub(crate) fn solve_constraints_partially(
         &mut self,
         session: &InferenceSession,
-        environment: InferenceEnvironmentId,
     ) -> Result<PartialInferenceArguments, InferenceFailure> {
-        let bindings = self.solve_constraint_bindings(session, CompletionMode::Partial)?;
-        let lookup = |variable: InferenceVariableId| {
-            bindings[session
-                .variable_index(variable)
-                .expect("partial solution variable belongs to its session")]
-        };
+        let mut bindings = self
+            .solve_constraint_bindings(session, CompletionMode::Partial)?
+            .into_iter();
         Ok(PartialInferenceArguments {
-            owner: session
-                .owner_variables(environment)
-                .iter()
-                .copied()
-                .map(InferenceVariableId::from)
-                .map(lookup)
+            owner: bindings
+                .by_ref()
+                .take(session.owner_variables().len())
                 .collect(),
-            callable: session
-                .callable_variables(environment)
-                .iter()
-                .copied()
-                .map(InferenceVariableId::from)
-                .map(lookup)
-                .collect(),
+            callable: bindings.take(session.callable_variables().len()).collect(),
         })
     }
 
@@ -214,10 +163,7 @@ impl Lowerer {
 
         loop {
             let mut progress = false;
-            for state in &states {
-                let index = session
-                    .variable_index(state.variable)
-                    .expect("variable state belongs to its inference session");
+            for (index, state) in states.iter().enumerate() {
                 if bindings[index].is_some() {
                     continue;
                 }
@@ -254,11 +200,8 @@ impl Lowerer {
             }
         }
 
-        if let Some(state) = states.iter().find(|state| {
-            let index = session
-                .variable_index(state.variable)
-                .expect("variable state belongs to its inference session");
-            bindings[index].is_none()
+        if let Some((state, _)) = states.iter().zip(&bindings).find(|(state, binding)| {
+            binding.is_none()
                 && match completion {
                     CompletionMode::Complete => true,
                     CompletionMode::Satisfiable => {
@@ -272,11 +215,8 @@ impl Lowerer {
             return Err(self.no_unique_failure(session, &bindings, state));
         }
 
-        for state in &states {
-            let Some(solution) = bindings[session
-                .variable_index(state.variable)
-                .expect("variable state belongs to its inference session")]
-            else {
+        for (state, &binding) in states.iter().zip(&bindings) {
+            let Some(solution) = binding else {
                 debug_assert_ne!(completion, CompletionMode::Complete);
                 continue;
             };

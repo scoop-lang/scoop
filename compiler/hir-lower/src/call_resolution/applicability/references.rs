@@ -82,7 +82,7 @@ impl Lowerer {
         return_type: hir::TypeId,
         expected_type: hir::TypeId,
     ) -> Result<(), crate::call_resolution::constraints::InferenceFailure> {
-        let mut session = InferenceSession::new();
+        let mut session = InferenceSession::new(&[], &[]);
         let shape = CallableShape {
             category,
             is_suspend,
@@ -197,15 +197,14 @@ impl Lowerer {
             let function = self.intern_function_type(effects.is_suspend, parameters, result);
             self.function_types[function].canonical_type
         });
-        let (mut session, environment) =
-            self.declaration_applicability_session(DeclarationApplicabilityInput {
-                availability: signature.availability,
-                owner_parameters,
-                callable_parameters,
-                type_arguments: DeclarationTypeArguments::Callable { owner_arguments },
-                explicit_arguments: &[],
-                bound_receiver,
-            });
+        let mut session = self.declaration_applicability_session(DeclarationApplicabilityInput {
+            availability: signature.availability,
+            owner_parameters,
+            callable_parameters,
+            type_arguments: DeclarationTypeArguments::Callable { owner_arguments },
+            explicit_arguments: &[],
+            bound_receiver,
+        });
 
         let parameter_term = |index: usize, ty| {
             if index == 0 {
@@ -261,7 +260,7 @@ impl Lowerer {
             ConstraintOrigin::ExpectedResult,
         );
 
-        let solution = self
+        let arguments = self
             .solve_constraints(&session)
             .map_err(|failure| match failure {
                 crate::call_resolution::constraints::InferenceFailure::Constraint(failure) => {
@@ -271,7 +270,6 @@ impl Lowerer {
                     ReferenceApplicabilityFailure::Internal(failure)
                 }
             })?;
-        let arguments = solution.arguments_for(&session, environment);
         let type_args: Vec<_> = arguments
             .owner
             .into_iter()

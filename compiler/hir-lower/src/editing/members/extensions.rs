@@ -108,7 +108,7 @@ impl Lowerer {
         declared: hir::TypeId,
         receiver: hir::TypeId,
     ) -> bool {
-        let (session, _) = self.declaration_applicability_session(DeclarationApplicabilityInput {
+        let session = self.declaration_applicability_session(DeclarationApplicabilityInput {
             availability: None,
             owner_parameters: &[],
             callable_parameters: parameters,

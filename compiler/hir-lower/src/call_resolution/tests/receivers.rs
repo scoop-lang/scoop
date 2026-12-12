@@ -18,9 +18,8 @@ fn equivalent_function_adapters_preserve_the_input_inference_shape() {
     for source in [receiver, flat] {
         for lower_bound in [true, false] {
             let parameter = parameter(80, 0);
-            let mut session = InferenceSession::new();
-            let environment = session.add_environment(&[], &[parameter]);
-            let variable = session.callable_variables(environment)[0];
+            let mut session = InferenceSession::new(&[], &[parameter]);
+            let variable = session.callable_variables()[0];
             let constraint = if lower_bound {
                 Constraint::Subtype(source.into(), variable.into())
             } else {
@@ -28,10 +27,7 @@ fn equivalent_function_adapters_preserve_the_input_inference_shape() {
             };
             session.push(constraint, ConstraintOrigin::Declaration);
             assert_eq!(
-                lowerer
-                    .solve_constraints(&session)
-                    .unwrap()
-                    .type_for(variable),
+                lowerer.solve_constraints(&session).unwrap().callable[0],
                 source
             );
         }
@@ -44,9 +40,8 @@ fn mixed_receiver_shapes_need_an_explicit_inference_choice() {
     let int = lowerer.integer_type(hir::IntegerKind::SIGNED_32);
     let receiver = lowerer.intern_receiver_function_type(false, Some(int), vec![], int);
     let flat = lowerer.intern_function_type(false, vec![int], int);
-    let mut session = InferenceSession::new();
-    let environment = session.add_environment(&[], &[parameter(81, 0)]);
-    let variable = session.callable_variables(environment)[0];
+    let mut session = InferenceSession::new(&[], &[parameter(81, 0)]);
+    let variable = session.callable_variables()[0];
     for signature in [receiver, flat] {
         session.push(
             Constraint::Subtype(

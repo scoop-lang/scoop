@@ -30,18 +30,15 @@ use nominals::{add_generic_struct, add_interface};
 fn inference_variables_are_fresh_and_keep_owner_callable_groups_distinct() {
     let owner = parameter(10, 0);
     let callable = parameter(11, 1);
-    let mut first = InferenceSession::new();
-    let first_environment = first.add_environment(
+    let first = InferenceSession::new(
         std::slice::from_ref(&owner),
         std::slice::from_ref(&callable),
     );
-    let mut second = InferenceSession::new();
-    let second_environment = second.add_environment(&[], std::slice::from_ref(&callable));
+    let second = InferenceSession::new(&[], std::slice::from_ref(&callable));
 
-    let first_owner = first.owner_variables(first_environment)[0];
-    let first_callable = first.callable_variables(first_environment)[0];
-    let second_callable = second.callable_variables(second_environment)[0];
-    assert_ne!(first.id(), second.id());
+    let first_owner = first.owner_variables()[0];
+    let first_callable = first.callable_variables()[0];
+    let second_callable = second.callable_variables()[0];
     assert_ne!(
         InferenceVariableId::from(first_owner),
         InferenceVariableId::from(first_callable)
@@ -58,13 +55,12 @@ fn exact_variable_relations_reach_a_fixed_point() {
     let mut lowerer = nominals::lowerer();
     let owner = parameter(20, 0);
     let callable = parameter(21, 1);
-    let mut session = InferenceSession::new();
-    let environment = session.add_environment(
+    let mut session = InferenceSession::new(
         std::slice::from_ref(&owner),
         std::slice::from_ref(&callable),
     );
-    let owner_variable = session.owner_variables(environment)[0];
-    let callable_variable = session.callable_variables(environment)[0];
+    let owner_variable = session.owner_variables()[0];
+    let callable_variable = session.callable_variables()[0];
     session.push(
         Constraint::Equal(owner_variable.into(), callable_variable.into()),
         ConstraintOrigin::Declaration,
@@ -81,15 +77,7 @@ fn exact_variable_relations_reach_a_fixed_point() {
         .solve_constraints(&session)
         .expect("variable equality propagates");
     assert_eq!(
-        solution.type_for(owner_variable),
-        lowerer.integer_type(hir::IntegerKind::SIGNED_32)
-    );
-    assert_eq!(
-        solution.type_for(callable_variable),
-        lowerer.integer_type(hir::IntegerKind::SIGNED_32)
-    );
-    assert_eq!(
-        solution.arguments_for(&session, environment),
+        solution,
         super::solver::ConcreteInferenceArguments {
             owner: vec![lowerer.integer_type(hir::IntegerKind::SIGNED_32)],
             callable: vec![lowerer.integer_type(hir::IntegerKind::SIGNED_32)],
@@ -101,9 +89,8 @@ fn exact_variable_relations_reach_a_fixed_point() {
 fn subtype_bounds_choose_the_unique_expressible_minimum() {
     let mut lowerer = nominals::lowerer();
     let callable = parameter(30, 0);
-    let mut session = InferenceSession::new();
-    let environment = session.add_environment(&[], std::slice::from_ref(&callable));
-    let variable = session.callable_variables(environment)[0];
+    let mut session = InferenceSession::new(&[], std::slice::from_ref(&callable));
+    let variable = session.callable_variables()[0];
     for ty in [
         lowerer.integer_type(hir::IntegerKind::SIGNED_32),
         lowerer.integer_type(hir::IntegerKind::UNSIGNED_32),
@@ -117,7 +104,7 @@ fn subtype_bounds_choose_the_unique_expressible_minimum() {
     let solution = lowerer
         .solve_constraints(&session)
         .expect("Any is the actual unique minimum in the primitive test lattice");
-    assert_eq!(solution.type_for(variable), lowerer.any);
+    assert_eq!(solution.callable[0], lowerer.any);
 }
 
 #[test]
@@ -129,9 +116,8 @@ fn incomparable_minimal_upper_bounds_are_not_collapsed_to_any() {
     let first_child = add_interface(&mut lowerer, "FirstChild", parents.clone());
     let second_child = add_interface(&mut lowerer, "SecondChild", parents);
     let callable = parameter(40, 0);
-    let mut session = InferenceSession::new();
-    let environment = session.add_environment(&[], std::slice::from_ref(&callable));
-    let variable = session.callable_variables(environment)[0];
+    let mut session = InferenceSession::new(&[], std::slice::from_ref(&callable));
+    let variable = session.callable_variables()[0];
     for (index, ty) in [first_child, second_child].into_iter().enumerate() {
         session.push(
             Constraint::Subtype(ty.into(), variable.into()),
@@ -164,9 +150,7 @@ fn function_variance_generates_bidirectional_bounds() {
     let actual = lowerer.function_types[actual].canonical_type;
     let expected = lowerer.intern_function_type(false, vec![parameter_ty], parameter_ty);
     let expected = lowerer.function_types[expected].canonical_type;
-    let mut session = InferenceSession::new();
-    let environment = session.add_environment(&[], std::slice::from_ref(&callable));
-    let variable = session.callable_variables(environment)[0];
+    let mut session = InferenceSession::new(&[], std::slice::from_ref(&callable));
     session.push(
         Constraint::Subtype(actual.into(), TypeTerm::Type(expected)),
         ConstraintOrigin::Argument(super::arguments::SourceInputId::from_test_index(0)),
@@ -176,7 +160,7 @@ fn function_variance_generates_bidirectional_bounds() {
         .solve_constraints(&session)
         .expect("function parameter and return variance agree on Int");
     assert_eq!(
-        solution.type_for(variable),
+        solution.callable[0],
         lowerer.integer_type(hir::IntegerKind::SIGNED_32)
     );
 }
@@ -185,9 +169,8 @@ fn function_variance_generates_bidirectional_bounds() {
 fn duplicate_lower_bounds_are_complete_constraints() {
     let mut lowerer = nominals::lowerer();
     let callable = parameter(51, 0);
-    let mut session = InferenceSession::new();
-    let environment = session.add_environment(&[], std::slice::from_ref(&callable));
-    let variable = session.callable_variables(environment)[0];
+    let mut session = InferenceSession::new(&[], std::slice::from_ref(&callable));
+    let variable = session.callable_variables()[0];
     for index in 0..2 {
         session.push(
             Constraint::Subtype(lowerer.string.into(), variable.into()),
@@ -198,16 +181,15 @@ fn duplicate_lower_bounds_are_complete_constraints() {
     let solution = lowerer
         .solve_constraints(&session)
         .expect("duplicate materialized bounds do not mean an unresolved bound");
-    assert_eq!(solution.type_for(variable), lowerer.string);
+    assert_eq!(solution.callable[0], lowerer.string);
 }
 
 #[test]
 fn an_upper_only_constraint_chooses_its_unique_greatest_solution() {
     let mut lowerer = nominals::lowerer();
     let callable = parameter(55, 0);
-    let mut session = InferenceSession::new();
-    let environment = session.add_environment(&[], std::slice::from_ref(&callable));
-    let variable = session.callable_variables(environment)[0];
+    let mut session = InferenceSession::new(&[], std::slice::from_ref(&callable));
+    let variable = session.callable_variables()[0];
     session.push(
         Constraint::Subtype(
             variable.into(),
@@ -220,7 +202,7 @@ fn an_upper_only_constraint_chooses_its_unique_greatest_solution() {
         .solve_constraints(&session)
         .expect("a contravariant occurrence can determine its upper bound");
     assert_eq!(
-        solution.type_for(variable),
+        solution.callable[0],
         lowerer.integer_type(hir::IntegerKind::SIGNED_32)
     );
 }
@@ -241,9 +223,7 @@ fn rigid_outer_parameters_survive_nested_application_inference() {
     let expected = lowerer.struct_applications[expected].canonical_type;
     let outer_ty = lowerer.intern_type(Type::Param(outer.id));
     let actual = lowerer.struct_application(structure, vec![outer_ty]);
-    let mut session = InferenceSession::new();
-    let environment = session.add_environment(&[], std::slice::from_ref(&callable));
-    let variable = session.callable_variables(environment)[0];
+    let mut session = InferenceSession::new(&[], std::slice::from_ref(&callable));
     session.push(
         Constraint::Subtype(TypeTerm::Rigid(actual), TypeTerm::Type(expected)),
         ConstraintOrigin::Argument(super::arguments::SourceInputId::from_test_index(0)),
@@ -252,16 +232,15 @@ fn rigid_outer_parameters_survive_nested_application_inference() {
     let solution = lowerer
         .solve_constraints(&session)
         .expect("an outer parameter is a rigid input, not the candidate variable");
-    assert_eq!(solution.type_for(variable), outer_ty);
+    assert_eq!(solution.callable[0], outer_ty);
 }
 
 #[test]
 fn lower_bound_solution_is_not_widened_to_satisfy_a_kind() {
     let mut lowerer = nominals::lowerer();
     let callable = parameter(54, 0);
-    let mut session = InferenceSession::new();
-    let environment = session.add_environment(&[], std::slice::from_ref(&callable));
-    let variable = session.callable_variables(environment)[0];
+    let mut session = InferenceSession::new(&[], std::slice::from_ref(&callable));
+    let variable = session.callable_variables()[0];
     session.push(
         Constraint::Subtype(
             lowerer.integer_type(hir::IntegerKind::SIGNED_32).into(),
@@ -288,9 +267,8 @@ fn lower_bound_solution_is_not_widened_to_satisfy_a_kind() {
 fn exact_solution_still_has_to_satisfy_kind_bounds() {
     let mut lowerer = nominals::lowerer();
     let callable = parameter(60, 0);
-    let mut session = InferenceSession::new();
-    let environment = session.add_environment(&[], std::slice::from_ref(&callable));
-    let variable = session.callable_variables(environment)[0];
+    let mut session = InferenceSession::new(&[], std::slice::from_ref(&callable));
+    let variable = session.callable_variables()[0];
     session.push(
         Constraint::Equal(variable.into(), lowerer.string.into()),
         ConstraintOrigin::ExplicitTypeArgument(0),
@@ -314,9 +292,8 @@ fn exact_solution_still_has_to_satisfy_interface_bounds() {
     let mut lowerer = nominals::lowerer();
     let required = add_interface(&mut lowerer, "Required", Vec::new());
     let callable = parameter(61, 0);
-    let mut session = InferenceSession::new();
-    let environment = session.add_environment(&[], std::slice::from_ref(&callable));
-    let variable = session.callable_variables(environment)[0];
+    let mut session = InferenceSession::new(&[], std::slice::from_ref(&callable));
+    let variable = session.callable_variables()[0];
     session.push(
         Constraint::Equal(variable.into(), lowerer.string.into()),
         ConstraintOrigin::ExplicitTypeArgument(0),
@@ -345,9 +322,8 @@ fn concrete_application_materializes_every_argument() {
         callable.clone(),
         hir::StructRepresentation::Declared(Vec::new()),
     );
-    let mut session = InferenceSession::new();
-    let environment = session.add_environment(&[], std::slice::from_ref(&callable));
-    let variable = session.callable_variables(environment)[0];
+    let mut session = InferenceSession::new(&[], std::slice::from_ref(&callable));
+    let variable = session.callable_variables()[0];
     session.push(
         Constraint::Equal(
             variable.into(),
@@ -388,9 +364,8 @@ fn pointer_concrete_application_uses_the_typed_pointer_representation() {
         callable.clone(),
         hir::StructRepresentation::Intrinsic(hir::IntrinsicTypeKind::Ptr),
     );
-    let mut session = InferenceSession::new();
-    let environment = session.add_environment(&[], std::slice::from_ref(&callable));
-    let variable = session.callable_variables(environment)[0];
+    let mut session = InferenceSession::new(&[], std::slice::from_ref(&callable));
+    let variable = session.callable_variables()[0];
     session.push(
         Constraint::Equal(
             variable.into(),
@@ -441,9 +416,8 @@ fn function_pointer_concrete_application_requires_a_function_type() {
     let int = lowerer.integer_type(hir::IntegerKind::SIGNED_32);
     let function = lowerer.intern_function_type(false, vec![int], int);
     let function = lowerer.function_types[function].canonical_type;
-    let mut session = InferenceSession::new();
-    let environment = session.add_environment(&[], std::slice::from_ref(&callable));
-    let variable = session.callable_variables(environment)[0];
+    let mut session = InferenceSession::new(&[], std::slice::from_ref(&callable));
+    let variable = session.callable_variables()[0];
     session.push(
         Constraint::Equal(variable.into(), function.into()),
         ConstraintOrigin::Receiver,
@@ -471,9 +445,8 @@ fn function_pointer_concrete_application_requires_a_function_type() {
             .any(|(_, ty)| matches!(ty, Type::FunPtr(found) if *found == signature))
     );
 
-    let mut invalid = InferenceSession::new();
-    let environment = invalid.add_environment(&[], std::slice::from_ref(&callable));
-    let variable = invalid.callable_variables(environment)[0];
+    let mut invalid = InferenceSession::new(&[], std::slice::from_ref(&callable));
+    let variable = invalid.callable_variables()[0];
     invalid.push(
         Constraint::Equal(variable.into(), int.into()),
         ConstraintOrigin::Receiver,
@@ -502,7 +475,7 @@ fn callable_shape_keeps_managed_and_native_categories_separate() {
     let int = lowerer.integer_type(hir::IntegerKind::SIGNED_32);
     let signature = lowerer.intern_function_type(false, vec![int], int);
     let native = lowerer.intern_type(Type::FunPtr(signature));
-    let mut session = InferenceSession::new();
+    let mut session = InferenceSession::new(&[], &[]);
     session.push(
         Constraint::CallableShape(
             CallableShape {
@@ -531,7 +504,7 @@ fn native_callable_shape_checks_explicit_parameter_and_return_types() {
     let int = lowerer.integer_type(hir::IntegerKind::SIGNED_32);
     let signature = lowerer.intern_function_type(false, vec![int], int);
     let native = lowerer.intern_type(Type::FunPtr(signature));
-    let mut session = InferenceSession::new();
+    let mut session = InferenceSession::new(&[], &[]);
     session.push(
         Constraint::CallableShape(
             CallableShape {
@@ -558,11 +531,9 @@ fn native_callable_shape_checks_explicit_parameter_and_return_types() {
 fn a_variable_from_another_session_is_rejected() {
     let mut lowerer = nominals::lowerer();
     let callable = parameter(70, 0);
-    let mut first = InferenceSession::new();
-    first.add_environment(&[], std::slice::from_ref(&callable));
-    let mut second = InferenceSession::new();
-    let environment = second.add_environment(&[], std::slice::from_ref(&callable));
-    let foreign = second.callable_variables(environment)[0];
+    let mut first = InferenceSession::new(&[], std::slice::from_ref(&callable));
+    let second = InferenceSession::new(&[], std::slice::from_ref(&callable));
+    let foreign = second.callable_variables()[0];
     first.push(
         Constraint::Equal(
             foreign.into(),
@@ -594,4 +565,32 @@ fn constraint_failure(
             panic!("unexpected inference invariant failure: {error}")
         }
     }
+}
+
+#[test]
+fn captures_constrain_the_session_without_becoming_declaration_arguments() {
+    let mut lowerer = nominals::lowerer();
+    let mut session = InferenceSession::new(&[parameter(901, 0)], &[parameter(902, 1)]);
+    let owner = session.owner_variables()[0];
+    let callable = session.callable_variables()[0];
+    let capture = session.add_owner_parameters(&[parameter(903, 0)])[0];
+    assert_ne!(owner, capture);
+    session.push(
+        Constraint::Equal(owner.into(), capture.into()),
+        ConstraintOrigin::Receiver,
+    );
+    session.push(
+        Constraint::Equal(capture.into(), lowerer.string.into()),
+        ConstraintOrigin::Receiver,
+    );
+    let partial = lowerer.solve_constraints_partially(&session).unwrap();
+    assert_eq!(partial.owner, [Some(lowerer.string)]);
+    assert_eq!(partial.callable, [None]);
+    session.push(
+        Constraint::Equal(callable.into(), lowerer.boolean.into()),
+        ConstraintOrigin::Declaration,
+    );
+    let full = lowerer.solve_constraints(&session).unwrap();
+    assert_eq!(full.owner, [lowerer.string]);
+    assert_eq!(full.callable, [lowerer.boolean]);
 }

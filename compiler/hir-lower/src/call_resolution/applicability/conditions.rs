@@ -26,8 +26,7 @@ impl Lowerer {
             })
             .collect::<Vec<_>>();
         self.substitute_parameter_bounds(&mut parameters, &bindings);
-        let environment = session.add_environment(&parameters, &[]);
-        let variables = session.owner_variables(environment).to_vec();
+        let variables = session.add_owner_parameters(&parameters);
         for (variable, argument) in variables.into_iter().zip(application.arguments) {
             session.push(
                 Constraint::Equal(variable.into(), TypeTerm::Type(argument)),
