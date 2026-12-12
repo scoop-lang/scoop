@@ -48,34 +48,48 @@ impl CodegenError {
     }
 
     pub fn internal_cause(message: String, cause: impl Into<Box<dyn Error + Send + Sync>>) -> Self {
-        Self::caused(CodegenErrorKind::Internal, message, cause)
+        Self::caused(
+            scoop_source::DiagnosticCode::ICE2301,
+            CodegenErrorKind::Internal,
+            message,
+            cause,
+        )
     }
 
     pub fn backend(message: String, cause: impl Into<Box<dyn Error + Send + Sync>>) -> Self {
-        Self::caused(CodegenErrorKind::Backend, message, cause)
+        Self::caused(
+            scoop_source::DiagnosticCode::ICE2301,
+            CodegenErrorKind::Backend,
+            message,
+            cause,
+        )
     }
 
     pub fn io(message: String, cause: std::io::Error) -> Self {
-        Self::caused(CodegenErrorKind::Io, message, cause)
+        Self::caused(
+            scoop_source::DiagnosticCode::E2201,
+            CodegenErrorKind::Io,
+            message,
+            cause,
+        )
     }
 
-    pub fn tool(message: String, cause: impl Into<Box<dyn Error + Send + Sync>>) -> Self {
-        Self::caused(CodegenErrorKind::Tool, message, cause)
+    pub fn tool(
+        code: scoop_source::DiagnosticCode,
+        message: String,
+        cause: impl Into<Box<dyn Error + Send + Sync>>,
+    ) -> Self {
+        Self::caused(code, CodegenErrorKind::Tool, message, cause)
     }
 
     fn caused(
+        code: scoop_source::DiagnosticCode,
         kind: CodegenErrorKind,
         message: String,
         cause: impl Into<Box<dyn Error + Send + Sync>>,
     ) -> Self {
         Self {
-            code: match kind {
-                CodegenErrorKind::Internal | CodegenErrorKind::Backend => {
-                    scoop_source::DiagnosticCode::ICE2301
-                }
-                CodegenErrorKind::Io => scoop_source::DiagnosticCode::E2201,
-                CodegenErrorKind::Tool => scoop_source::DiagnosticCode::ICE2302,
-            },
+            code,
             kind,
             message,
             cause: Some(cause.into()),
