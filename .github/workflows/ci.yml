@@ -133,4 +133,4 @@ jobs:
           python tests/run_fixtures.py --target "$HOST_TRIPLE" \
             --filter tool-versions --filter cli-diagnostics-source-snippets --filter test-list \
             --filter cli-library-toolchain --filter cli-program --filter native-dso \
-            --filter linux-aapcs64-arguments
+            --filter linux-aapcs64-arguments --filter generator-db-invalid-models

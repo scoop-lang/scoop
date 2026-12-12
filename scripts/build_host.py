@@ -40,6 +40,7 @@ TOOLS = (
     "scoop-pm",
     "scoop-codec-generator",
     "scoop-cli-generator",
+    "scoop-db-generator",
 )
 
 

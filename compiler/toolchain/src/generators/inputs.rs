@@ -134,6 +134,7 @@ mod tests {
         for (name, executable) in [
             ("scoop.codec", "scoop-codec-generator"),
             ("scoop.cli", "scoop-cli-generator"),
+            ("scoop.db", "scoop-db-generator"),
         ] {
             let program = root
                 .canonicalize()

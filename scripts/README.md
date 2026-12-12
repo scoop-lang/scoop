@@ -20,7 +20,7 @@ python3 scripts/checkout_libraries.py
 
 OpenSSL 的 Darwin/AArch64 构建也保留 Apple Clang 的平台特性，不传 `-mcpu=generic`；x86-64 仍显式使用对应 CPU 基线。Windows 打包在 MSVC 开发环境中运行，Rust build script／proc macro 的 linker 使用 `VCToolsInstallDir` 下的 x64 `link.exe`，避免 Git／MSYS 的同名工具。Linux 收集共享库时保留已有 `LD_LIBRARY_PATH`，同时优先查找选定 LLVM 的库；随包 Python 等依赖仍复制进发行包并改写为相对加载路径。
 
-内置的 `scoop-codec-generator` 和 `scoop-cli-generator` 是随 `scoopc` 安装的宿主程序。开发时用 `cargo build -p scoop-generators --bins` 构建到同一 profile 的工具目录。
+`scoop-codec-generator`、`scoop-cli-generator` 和 `scoop-db-generator` 随 `scoopc` 安装在宿主工具链的 `bin/` 下。开发时用 `cargo build -p scoop-generators --bins` 将它们构建到同一 profile 的工具目录。使用 `@GenerateWith("scoop.db", …)` 的 Cone 需要引入提供 `scoop.db.row` 的数据库库。[数据库行映射用法](https://github.com/scoop-lang/scoop-database/tree/main/packages/scoop.db)
 
 五个命令（`scoop`、`scoopc`、`scoop-link`、`scoop-lsp`、`scoop-pm`）的 `--version` 显示相同发行版本与源码 revision。开发构建使用 [Cargo 工作区](../Cargo.toml)的版本和当前 Git revision。发行构建显式设置 `SCOOP_RELEASE_VERSION` 与 `SCOOP_SOURCE_REVISION`，不在运行时读取 Git 或发行清单。
 
@@ -179,7 +179,7 @@ python3 scripts/prepare_sysroot.py \
 ```sh
 python3 scripts/checkout_libraries.py
 python3 scripts/package_toolchain.py --target aarch64-apple-darwin
-python3 scripts/release_smoke.py --dist tmp/dist/scoop-0.1.0-alpha.1 --work-dir tmp/release-smoke
+python3 scripts/release_smoke.py --dist tmp/dist/scoop-0.1.0-alpha.2 --work-dir tmp/release-smoke
 ```
 
 `--scope shared` 生产一次 skill 与 VSIX 的 `tooling` 归档。`--scope host` 构建当前 host 的二进制、扩展命令、生成器、公共头及示例，然后为负责的每个 triple 生产一个完整的 `target-<triple>`。示例模板取自固定的库仓库。各目标的日常与 profiling 库构建只使用 Scoop 仓库的四个系统 Cone。维护者准备其他库时仍可显式使用 `build_target.py --part vendor-base/base/vendor-gui/gui` 对应的单个步骤。
@@ -217,7 +217,7 @@ python3 scripts/install_toolchain.py --install-dir "$HOME/.scoop-dev" --jobs 6
 
 [CI](../.github/workflows/ci.yml) 在拉取请求和推送到 `main` 时运行。它检查工作流、Rust 格式和 Python 脚本，运行维护脚本与 fixture runner 单测。Windows x64 运行编译器前端、各层 lowering 和 fixture runner 测试。macOS ARM64、Linux x86_64 和 Linux ARM64 在原生宿主上准备补丁版 LLVM、四个系统库和 runtime，运行 Clippy、Rust 工作区测试、core 与 std 测试及选定的 CLI fixture。Linux 另准备 GNU 和 musl 的展开库，ARM64 还运行 AAPCS64 参数传递用例。完整 fixture 验收仍按 [runner 说明](../tests/fixture_runner/README.md)单独执行。
 
-[发布工作流](../.github/workflows/release.yml) 仅在推送 `v*` 标签时运行。标签去掉开头的 `v` 后作为打包版本，例如 `v0.1.0-alpha.1` 生成预发布版，`v0.1.0` 生成正式版。工作流从标签提交读取版本和矩阵，直接并行制作共享的编程 skill 和 VSIX 以及四个宿主的工具链和目标包。发版不会再次调用 CI，也不查询 `main` 的 CI 状态。两个 Linux 宿主分别构建并烟测本架构的 GNU 和 musl 目标。独立验收机安装 `musl-tools`，用 `musl-gcc` 编译测试程序，再运行静态程序和动态 PIE。四个宿主全部通过安装烟测、各自生成的两种 MinGW 程序都在 Windows 上运行通过后，发布作业合并并检查归档清单，将组件和 `manifest.toml` 上传至 GitHub Release 草稿，再发布到 R2，最后公开 GitHub Release。
+[发布工作流](../.github/workflows/release.yml) 仅在推送 `v*` 标签时运行。标签去掉开头的 `v` 后作为打包版本，例如 `v0.1.0-alpha.2` 生成预发布版，`v0.1.0` 生成正式版。工作流从标签提交读取版本和矩阵，直接并行制作共享的编程 skill 和 VSIX 以及四个宿主的工具链和目标包。发版不会再次调用 CI，也不查询 `main` 的 CI 状态。两个 Linux 宿主分别构建并烟测本架构的 GNU 和 musl 目标。独立验收机安装 `musl-tools`，用 `musl-gcc` 编译测试程序，再运行静态程序和动态 PIE。四个宿主全部通过安装烟测、各自生成的两种 MinGW 程序都在 Windows 上运行通过后，发布作业合并并检查归档清单，将组件和 `manifest.toml` 上传至 GitHub Release 草稿，再发布到 R2，最后公开 GitHub Release。
 
 在 Scoop 仓库的 **Settings → Secrets and variables → Actions** 配置以下 R2 设置，名称与安装器仓库一致：
 

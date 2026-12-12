@@ -112,6 +112,7 @@ fn builtin_program(name: &str) -> Option<&'static str> {
     match name {
         "scoop.codec" => Some("scoop-codec-generator"),
         "scoop.cli" => Some("scoop-cli-generator"),
+        "scoop.db" => Some("scoop-db-generator"),
         _ => None,
     }
 }

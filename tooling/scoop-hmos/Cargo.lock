@@ -597,7 +597,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-ast"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "scoop-identity",
  "scoop-source",
@@ -605,7 +605,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-hir"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "imbl",
  "la-arena",
@@ -617,7 +617,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-hmos"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -633,7 +633,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-identity"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "rustc-hash",
  "scoop-wire",
@@ -642,7 +642,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-lir"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "la-arena",
  "scoop-identity",
@@ -653,7 +653,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-manifest"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "rustix",
  "scoop-identity",
@@ -668,7 +668,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-mir"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "la-arena",
  "scoop-identity",
@@ -679,7 +679,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-profile"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "scoop-identity",
  "scoop-wire",
@@ -688,7 +688,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-protocol"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "base64",
  "scoop-hir",
@@ -706,7 +706,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-slib"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "object",
  "scoop-hir",
@@ -723,7 +723,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-source"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "annotate-snippets",
  "scoop-identity",
@@ -732,7 +732,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-target-data"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "scoop-identity",
  "scoop-lir",
@@ -743,7 +743,7 @@ dependencies = [
 
 [[package]]
 name = "scoop-wire"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "minicbor",
  "sha2",

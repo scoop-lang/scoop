@@ -1,0 +1,10 @@
+schema = 1
+
+[cone]
+group = "scoop.database.tests"
+name = "invalid-mappings"
+version = "0.1.0"
+kind = "library"
+
+[dependencies]
+"scoop:scoop.db" = { github = "scoop-lang/scoop-database", rev = "8734043a0405e0731b286d65d36184743b21977d", subdir = "packages/scoop.db", version = "0.1.0" }

@@ -1,0 +1,14 @@
+schema = 1
+name = "generator-db-invalid-models"
+inputs = ["invalid"]
+tools = ["scoop"]
+tags = ["language", "negative", "expected-error"]
+
+[[steps]]
+name = "check"
+argv = ["${scoop}", "check", "--release", "--target", "${target}", "${fixture}/invalid", "--sysroot", "${sysroot}", "--lockfile", "${work}/Cone.lock", "--cache-dir", "${cache}", "--message-format", "json"]
+exit = 1
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = {file = "invalid.diagnostics.json"}
