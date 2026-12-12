@@ -24,18 +24,12 @@ fn procedure_abi(target: lir::LirTargetProfile) -> Result<ProcedureAbi, AbiPlanE
 
 pub fn plan(input: &lir::AbiPlanningInput) -> Result<lir::AbiPlanSet, AbiPlanError> {
     let abi = procedure_abi(input.target)?;
-    Ok(lir::AbiPlanSet {
-        scoop: input
-            .scoop
-            .iter()
-            .map(|(_, request)| scoop::classify(input, request, abi))
-            .collect::<Result<_, _>>()?,
-        c: input
-            .c
-            .iter()
-            .map(|(_, request)| c::classify(input, request, abi))
-            .collect::<Result<_, _>>()?,
-    })
+    input
+        .try_plan(
+            |request| scoop::classify(input, request, abi),
+            |request| c::classify(input, request, abi),
+        )
+        .map_err(AbiPlanError::Value)
 }
 
 #[cfg(test)]
