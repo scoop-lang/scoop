@@ -1,9 +1,9 @@
 use super::model::{PreparedBuildGraph, PreparedGraphNode, child_request::ChildInvocationPlanV1};
 use crate::{
     ArtifactClosureValidationError, BuildArtifact, ChildRequestPlanError, ChildTransportError,
-    CompileBuildRecordV1, CompileCacheEntryV1, CompileCacheKeyError, CompileCacheKeyLockV1,
-    CompileCacheLookupV1, CompileCacheStoreError, CompileCacheStoreV1, CompletedNode,
-    CompletedNodeOrigin, ConeCompileCacheKeyV1,
+    CompileBuildRecordV1, CompileCacheEntryV1, CompileCacheKeyError, CompileCacheLookupV1,
+    CompileCacheStoreError, CompileCacheStoreV1, CompletedNode, CompletedNodeOrigin,
+    ConeCompileCacheKeyV1, ExclusiveCompileCacheLock,
 };
 use scoop_identity::ConeIdentity;
 use scoop_protocol::{
@@ -21,7 +21,7 @@ pub(crate) enum PreparedSourceExecution {
 pub(crate) struct PendingSourceExecution {
     identity: ConeIdentity,
     pub(crate) invocation: ChildInvocationPlanV1,
-    lock: CompileCacheKeyLockV1,
+    lock: ExclusiveCompileCacheLock,
     operation: PendingOperation,
 }
 
@@ -65,12 +65,13 @@ impl PreparedBuildGraph {
         let store = CompileCacheStoreV1::new(self.compile_store_root(identity));
         {
             let Some(lock) = store
-                .acquire_available(key, crate::CompileCacheLockModeV1::Shared, wait_for_lock)
+                .shared_available(key, wait_for_lock)
                 .map_err(Error::CacheStore)?
             else {
                 return Ok(PreparedSourceExecution::WaitingForLock);
             };
-            if let CompileCacheLookupV1::Hit(entry) = self.lookup_current(&store, &lock)?
+            if let CompileCacheLookupV1::Hit(entry) =
+                self.current_entry(lock.lookup().map_err(Error::CacheStore)?)?
                 && self
                     .missing_dumps(identity, &entry.dumps_path())
                     .map_err(Error::Observation)?
@@ -83,12 +84,12 @@ impl PreparedBuildGraph {
             }
         }
         let Some(lock) = store
-            .acquire_available(key, crate::CompileCacheLockModeV1::Exclusive, wait_for_lock)
+            .exclusive_available(key, wait_for_lock)
             .map_err(Error::CacheStore)?
         else {
             return Ok(PreparedSourceExecution::WaitingForLock);
         };
-        let cached = self.lookup_current(&store, &lock)?;
+        let cached = self.current_entry(lock.lookup().map_err(Error::CacheStore)?)?;
         let operation = if let CompileCacheLookupV1::Hit(entry) = cached {
             let missing = self
                 .missing_dumps(identity, &entry.dumps_path())
@@ -138,7 +139,6 @@ impl PreparedBuildGraph {
             lock,
             operation,
         } = pending;
-        let store = CompileCacheStoreV1::new(self.compile_store_root(identity));
         match (operation, response.map_err(Error::ChildTransport)?) {
             (_, ScoopcResponseEnvelopeV1::Failure { diagnostics, .. }) => {
                 Err(Error::ChildFailure(diagnostics))
@@ -164,12 +164,11 @@ impl PreparedBuildGraph {
             ) => {
                 let result = (|| {
                     let summary = success.summary().ok_or(Error::UnexpectedResponse)?;
-                    let dumps = store.result_directory(lock.key(), summary).join("dumps");
+                    let dumps = lock.result_directory(summary).join("dumps");
                     self.store_dumps(identity, None, success.emitted_dump_descriptors(), &dumps)
                         .map_err(Error::Observation)?;
-                    let entry = store
+                    let entry = lock
                         .publish(
-                            &lock,
                             invocation.output_path(),
                             CompileBuildRecordV1 {
                                 summary: summary.clone(),
@@ -238,14 +237,10 @@ impl PreparedBuildGraph {
             .map_err(OrdinarySourceExecutionError::Completion)
     }
 
-    fn lookup_current(
+    fn current_entry(
         &self,
-        store: &CompileCacheStoreV1,
-        lock: &CompileCacheKeyLockV1,
+        cached: CompileCacheLookupV1,
     ) -> Result<CompileCacheLookupV1, OrdinarySourceExecutionError> {
-        let cached = store
-            .lookup(lock)
-            .map_err(OrdinarySourceExecutionError::CacheStore)?;
         if let CompileCacheLookupV1::Hit(entry) = &cached
             && !scoop_toolchain::compiler_inputs_current(&entry.record.compiler_inputs)
         {

@@ -336,7 +336,6 @@ impl ClassifyBuildFailure for CompileCacheStoreError {
                 operation: CacheIoOperation::Lock,
                 ..
             } => classified(BuildFailurePhase::Cache, DiagnosticCode::E2201),
-            Self::WrongLock => classified(BuildFailurePhase::Cache, DiagnosticCode::ICE2201),
             Self::Io {
                 operation: CacheIoOperation::Publish | CacheIoOperation::Write,
                 ..

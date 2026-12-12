@@ -37,35 +37,95 @@ impl CompileCacheStoreV1 {
         self.namespace.join(key.to_string())
     }
 
-    pub(crate) fn result_directory(
-        &self,
-        key: ConeCompileCacheKeyV1,
-        summary: &scoop_slib::ArtifactManifestSummaryV1,
-    ) -> PathBuf {
-        self.entry_path(key)
-            .join(summary.artifact_fingerprint().to_string())
+    fn open_key(&self, key: ConeCompileCacheKeyV1) -> Result<CacheKeyFile, CompileCacheStoreError> {
+        let directory = self.namespace.join(".locks");
+        std::fs::create_dir_all(&directory).map_err(|source| {
+            CompileCacheStoreError::io(CacheIoOperation::CreateDirectory, &directory, source)
+        })?;
+        let path = directory.join(format!("{key}.lock"));
+        let file = open_build_lock(&path)
+            .map_err(|source| CompileCacheStoreError::io(CacheIoOperation::Open, &path, source))?;
+        Ok(CacheKeyFile {
+            entry: self.entry_path(key),
+            file,
+            path,
+        })
     }
 
     pub fn acquire_shared(
         &self,
         key: ConeCompileCacheKeyV1,
-    ) -> Result<CompileCacheKeyLockV1, CompileCacheStoreError> {
-        self.acquire(key, CompileCacheLockModeV1::Shared)
+    ) -> Result<SharedCompileCacheLock, CompileCacheStoreError> {
+        let key = self.open_key(key)?;
+        FileExt::lock_shared(&key.file).map_err(|e| key.lock_error(e))?;
+        Ok(SharedCompileCacheLock(key))
     }
 
     pub fn acquire_exclusive(
         &self,
         key: ConeCompileCacheKeyV1,
-    ) -> Result<CompileCacheKeyLockV1, CompileCacheStoreError> {
-        self.acquire(key, CompileCacheLockModeV1::Exclusive)
+    ) -> Result<ExclusiveCompileCacheLock, CompileCacheStoreError> {
+        let key = self.open_key(key)?;
+        FileExt::lock(&key.file).map_err(|e| key.lock_error(e))?;
+        Ok(ExclusiveCompileCacheLock(key))
     }
 
-    pub fn lookup(
+    pub(crate) fn shared_available(
         &self,
-        lock: &CompileCacheKeyLockV1,
-    ) -> Result<CompileCacheLookupV1, CompileCacheStoreError> {
-        self.check_lock(lock, false)?;
-        let entry = self.entry_path(lock.key);
+        key: ConeCompileCacheKeyV1,
+        wait: bool,
+    ) -> Result<Option<SharedCompileCacheLock>, CompileCacheStoreError> {
+        if wait {
+            return self.acquire_shared(key).map(Some);
+        }
+        let key = self.open_key(key)?;
+        let acquired = key.acquired(FileExt::try_lock_shared(&key.file))?;
+        Ok(acquired.then_some(SharedCompileCacheLock(key)))
+    }
+
+    pub(crate) fn exclusive_available(
+        &self,
+        key: ConeCompileCacheKeyV1,
+        wait: bool,
+    ) -> Result<Option<ExclusiveCompileCacheLock>, CompileCacheStoreError> {
+        if wait {
+            return self.acquire_exclusive(key).map(Some);
+        }
+        let key = self.open_key(key)?;
+        let acquired = key.acquired(FileExt::try_lock(&key.file))?;
+        Ok(acquired.then_some(ExclusiveCompileCacheLock(key)))
+    }
+}
+
+#[derive(Debug)]
+struct CacheKeyFile {
+    entry: PathBuf,
+    file: File,
+    path: PathBuf,
+}
+
+impl CacheKeyFile {
+    fn lock_error(&self, error: std::io::Error) -> CompileCacheStoreError {
+        CompileCacheStoreError::io(CacheIoOperation::Lock, &self.path, error)
+    }
+
+    fn acquired(
+        &self,
+        result: Result<(), fs4::TryLockError>,
+    ) -> Result<bool, CompileCacheStoreError> {
+        match result {
+            Ok(()) => Ok(true),
+            Err(fs4::TryLockError::WouldBlock) => Ok(false),
+            Err(fs4::TryLockError::Error(source)) => Err(self.lock_error(source)),
+        }
+    }
+
+    fn result_directory(&self, summary: &scoop_slib::ArtifactManifestSummaryV1) -> PathBuf {
+        self.entry.join(summary.artifact_fingerprint().to_string())
+    }
+
+    fn lookup(&self) -> Result<CompileCacheLookupV1, CompileCacheStoreError> {
+        let entry = &self.entry;
         let path = entry.join(RECORD_FILE);
         let bytes = match std::fs::read(&path) {
             Ok(bytes) => bytes,
@@ -84,9 +144,7 @@ impl CompileCacheStoreV1 {
         let record =
             CompileBuildRecordV1::decode(&mut decoder).map_err(CompileCacheStoreError::Decode)?;
         decoder.finish().map_err(CompileCacheStoreError::Decode)?;
-        let artifact = self
-            .result_directory(lock.key, &record.summary)
-            .join(ARTIFACT_FILE);
+        let artifact = self.result_directory(&record.summary).join(ARTIFACT_FILE);
         if !artifact.try_exists().map_err(|source| {
             CompileCacheStoreError::io(CacheIoOperation::Inspect, &artifact, source)
         })? {
@@ -105,15 +163,42 @@ impl CompileCacheStoreV1 {
             record,
         })))
     }
+}
+
+#[derive(Debug)]
+pub struct SharedCompileCacheLock(CacheKeyFile);
+
+impl SharedCompileCacheLock {
+    pub fn path(&self) -> &Path {
+        &self.0.path
+    }
+
+    pub fn lookup(&self) -> Result<CompileCacheLookupV1, CompileCacheStoreError> {
+        self.0.lookup()
+    }
+}
+
+#[derive(Debug)]
+pub struct ExclusiveCompileCacheLock(CacheKeyFile);
+
+impl ExclusiveCompileCacheLock {
+    pub fn lookup(&self) -> Result<CompileCacheLookupV1, CompileCacheStoreError> {
+        self.0.lookup()
+    }
+
+    pub(crate) fn result_directory(
+        &self,
+        summary: &scoop_slib::ArtifactManifestSummaryV1,
+    ) -> PathBuf {
+        self.0.result_directory(summary)
+    }
 
     pub fn publish(
         &self,
-        lock: &CompileCacheKeyLockV1,
         output: &Path,
         record: CompileBuildRecordV1,
     ) -> Result<CompileCacheEntryV1, CompileCacheStoreError> {
-        self.check_lock(lock, true)?;
-        let entry = self.entry_path(lock.key);
+        let entry = self.0.entry.clone();
         std::fs::create_dir_all(&entry).map_err(|source| {
             CompileCacheStoreError::io(CacheIoOperation::CreateDirectory, &entry, source)
         })?;
@@ -129,7 +214,7 @@ impl CompileCacheStoreV1 {
         temporary.write_all(&bytes).map_err(|source| {
             CompileCacheStoreError::io(CacheIoOperation::Write, temporary.path(), source)
         })?;
-        let result = self.result_directory(lock.key, &record.summary);
+        let result = self.result_directory(&record.summary);
         std::fs::create_dir_all(&result).map_err(|source| {
             CompileCacheStoreError::io(CacheIoOperation::CreateDirectory, &result, source)
         })?;
@@ -148,106 +233,6 @@ impl CompileCacheStoreV1 {
             CompileCacheStoreError::io(CacheIoOperation::Publish, path, error.error)
         })?;
         Ok(CompileCacheEntryV1 { artifact, record })
-    }
-
-    fn acquire(
-        &self,
-        key: ConeCompileCacheKeyV1,
-        mode: CompileCacheLockModeV1,
-    ) -> Result<CompileCacheKeyLockV1, CompileCacheStoreError> {
-        self.acquire_available(key, mode, true)
-            .map(|lock| lock.expect("blocking acquisition returns a lock or an error"))
-    }
-
-    pub(crate) fn acquire_available(
-        &self,
-        key: ConeCompileCacheKeyV1,
-        mode: CompileCacheLockModeV1,
-        wait: bool,
-    ) -> Result<Option<CompileCacheKeyLockV1>, CompileCacheStoreError> {
-        let directory = self.namespace.join(".locks");
-        std::fs::create_dir_all(&directory).map_err(|source| {
-            CompileCacheStoreError::io(CacheIoOperation::CreateDirectory, &directory, source)
-        })?;
-        let path = directory.join(format!("{key}.lock"));
-        let file = open_build_lock(&path)
-            .map_err(|source| CompileCacheStoreError::io(CacheIoOperation::Open, &path, source))?;
-        if wait {
-            match mode {
-                CompileCacheLockModeV1::Shared => FileExt::lock_shared(&file),
-                CompileCacheLockModeV1::Exclusive => FileExt::lock(&file),
-            }
-            .map_err(|source| CompileCacheStoreError::io(CacheIoOperation::Lock, &path, source))?;
-        } else {
-            let acquired = match mode {
-                CompileCacheLockModeV1::Shared => FileExt::try_lock_shared(&file),
-                CompileCacheLockModeV1::Exclusive => FileExt::try_lock(&file),
-            };
-            match acquired {
-                Ok(()) => {}
-                Err(fs4::TryLockError::WouldBlock) => return Ok(None),
-                Err(fs4::TryLockError::Error(source)) => {
-                    return Err(CompileCacheStoreError::io(
-                        CacheIoOperation::Lock,
-                        &path,
-                        source,
-                    ));
-                }
-            }
-        }
-        Ok(Some(CompileCacheKeyLockV1 {
-            namespace: self.namespace.clone(),
-            key,
-            mode,
-            file,
-            path,
-        }))
-    }
-
-    fn check_lock(
-        &self,
-        lock: &CompileCacheKeyLockV1,
-        exclusive: bool,
-    ) -> Result<(), CompileCacheStoreError> {
-        if lock.namespace != self.namespace
-            || (exclusive && lock.mode != CompileCacheLockModeV1::Exclusive)
-        {
-            return Err(CompileCacheStoreError::WrongLock);
-        }
-        Ok(())
-    }
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum CompileCacheLockModeV1 {
-    Shared,
-    Exclusive,
-}
-
-#[derive(Debug)]
-pub struct CompileCacheKeyLockV1 {
-    namespace: PathBuf,
-    key: ConeCompileCacheKeyV1,
-    mode: CompileCacheLockModeV1,
-    file: File,
-    path: PathBuf,
-}
-
-impl CompileCacheKeyLockV1 {
-    pub const fn key(&self) -> ConeCompileCacheKeyV1 {
-        self.key
-    }
-    pub const fn mode(&self) -> CompileCacheLockModeV1 {
-        self.mode
-    }
-    pub fn path(&self) -> &Path {
-        &self.path
-    }
-}
-
-impl Drop for CompileCacheKeyLockV1 {
-    fn drop(&mut self) {
-        let _ = FileExt::unlock(&self.file);
     }
 }
 
