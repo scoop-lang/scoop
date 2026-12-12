@@ -146,8 +146,10 @@ impl Lowerer {
                 body: mir::Body::unreachable(Arena::new()),
             });
             self.top_level.push(function);
-            self.source_callables
-                .record_callable_reference(module, function, id);
+            self.source_callables.push((
+                function,
+                crate::source_callables::SourceCallable::Reference(id),
+            ));
             let invoke = self
                 .closure_invokes
                 .alloc(mir::ClosureInvokeFunction { function });

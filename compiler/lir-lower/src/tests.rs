@@ -857,26 +857,22 @@ fn nominal_descriptor_symbols_use_exact_type_identity() {
             body: mir::Body::unreachable(Arena::new()),
         });
         source.top_level.push(invoke_function);
-        source_callables.push(
-            mir::SourceCallableMaterialization::new(
-                invoke_function,
-                materialization,
-                scoop_identity::ExactCallableSignature::new(
-                    scoop_identity::Effect::Ordinary,
-                    None,
-                    Vec::new(),
-                    source
-                        .meta
-                        .source_exact_types
-                        .get(&mir::Type::Any)
-                        .unwrap()
-                        .identity_record()
-                        .id(),
-                ),
+        source_callables.push(mir::SourceCallableMaterialization::strong(
+            invoke_function,
+            scoop_identity::StrongCallableDefinitionOwner::GeneratedCallable(callable),
+            scoop_identity::ExactCallableSignature::new(
+                scoop_identity::Effect::Ordinary,
                 None,
-            )
-            .unwrap(),
-        );
+                Vec::new(),
+                source
+                    .meta
+                    .source_exact_types
+                    .get(&mir::Type::Any)
+                    .unwrap()
+                    .identity_record()
+                    .id(),
+            ),
+        ));
         let invoke = source
             .closure_invoke_functions
             .alloc(mir::ClosureInvokeFunction {

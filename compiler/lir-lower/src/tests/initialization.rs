@@ -32,16 +32,11 @@ fn initialization_function(
         .unwrap()
         .identity_record()
         .id();
-    let source = mir::SourceCallableMaterialization::new(
+    let source = mir::SourceCallableMaterialization::strong(
         function,
-        CallableMaterialization::new(
-            CallableTemplateOwner::Generated(generated),
-            CallableMaterializationContext::NoSubstitution,
-        ),
+        scoop_identity::StrongCallableDefinitionOwner::GeneratedCallable(generated),
         ExactCallableSignature::new(Effect::Ordinary, None, vec![], exact),
-        None,
-    )
-    .unwrap();
+    );
     let mut signatures: Vec<_> = module.meta.callable_signatures.iter().cloned().collect();
     signatures.push(source.signature_record().clone());
     module.meta.callable_signatures = mir::MirCallableSignatures::checked(signatures).unwrap();

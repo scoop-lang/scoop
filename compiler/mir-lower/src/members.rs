@@ -122,7 +122,7 @@ impl Lowerer {
         self.top_level.push(id);
         self.ctors.insert(constructor_id, id);
         self.source_callables
-            .record_class_constructor(module, id, constructor_id);
+            .push((id, SourceCallable::ClassConstructor(constructor_id)));
         id
     }
 
@@ -155,7 +155,7 @@ impl Lowerer {
         self.top_level.push(id);
         self.struct_ctors.insert(constructor_id, id);
         self.source_callables
-            .record_struct_constructor(module, id, constructor_id);
+            .push((id, SourceCallable::StructConstructor(constructor_id)));
         id
     }
 

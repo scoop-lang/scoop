@@ -11,7 +11,8 @@ impl Lowerer {
         module: &hir::Module,
         shape_support: &[scoop_hir::LocalShapeSupportRoot],
         external_signature_types: &[hir::TypeId],
-    ) -> (mir::Module, crate::imported_bodies::ImportedBodies) {
+    ) -> Result<(mir::Module, crate::imported_bodies::ImportedBodies), SourceCallableLoweringError>
+    {
         // Struct / class / interface ids first (types can reference
         // any of them regardless of declaration order), then the temporary
         // type context, then the field types themselves — which can
@@ -287,9 +288,9 @@ impl Lowerer {
         // includes hidden class-initializer receivers and source result types
         // that a later physical ABI transform may erase or replace.
         // Owned language builtins are required exports even without source uses.
-        for source in self
-            .source_callables
-            .required_types(module)
+        let source_callable_materializations =
+            lower_source_callables(module, &self.source_callables)?;
+        for source in required_signature_types(module, &source_callable_materializations)?
             .into_iter()
             .chain(crate::types::owned_builtin_types(module))
             .chain([module.string, module.throwable_trace_bytes])
@@ -400,7 +401,7 @@ impl Lowerer {
                 external_callables: self.external_callables,
                 source_exact_types: self.source_exact_types.finish(),
                 generated_exact_types,
-                source_callable_materializations: self.source_callables.finish(),
+                source_callable_materializations,
                 local_values: self.local_values.finish(),
                 closure_environments: self.closure_environments,
                 function_bridges: self.function_bridges,
@@ -425,7 +426,7 @@ impl Lowerer {
         if let Some(profiling) = profiling {
             output.meta.profiling = profiling.finish(&mut output, &mut imported_bodies);
         }
-        (output, imported_bodies)
+        Ok((output, imported_bodies))
     }
 
     fn generated_exact_types(

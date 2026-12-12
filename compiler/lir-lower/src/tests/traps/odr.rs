@@ -26,12 +26,7 @@ fn odr_trap_support_keeps_its_body_owner_across_producers() {
         CallableInstantiationOwner::NoOwner,
         NonEmptyVec::from_first(mir::core_unit_exact_type(), []),
     );
-    let materialization = CallableMaterialization::new(
-        CallableTemplateOwner::GenericFunction(origin),
-        CallableMaterializationContext::Application(
-            PersistentCallableApplicationId::from_key(&application).unwrap(),
-        ),
-    );
+    let id = PersistentCallableApplicationId::from_key(&application).unwrap();
     let group = OdrGroupId::from_key(&SpecializationKey::Callable { application }).unwrap();
     let mut constants = Vec::new();
     for name in ["first", "second"] {
@@ -47,9 +42,11 @@ fn odr_trap_support_keeps_its_body_owner_across_producers() {
         let main = builder.main(Arena::new(), Vec::new());
         let mut module = builder.finish_with_types(main, producer, Vec::new());
         module.output = mir::MirOutput::Library;
-        let source = mir::SourceCallableMaterialization::new(
+        let source = mir::SourceCallableMaterialization::application(
             function,
-            materialization,
+            CallableTemplateOwner::GenericFunction(origin),
+            id,
+            group,
             module
                 .meta
                 .source_callable_materializations
@@ -58,7 +55,6 @@ fn odr_trap_support_keeps_its_body_owner_across_producers() {
                 .signature_record()
                 .signature()
                 .clone(),
-            Some(group),
         )
         .unwrap();
         module.meta.source_callable_materializations =

@@ -23,6 +23,7 @@ pub(in crate::tests) fn lower_tail(source: &hir::ExportHirOutput, enabled: bool)
         },
         None,
     )
+    .unwrap()
     .0
 }
 

@@ -45,7 +45,14 @@ fn direct(
     function: FunctionId,
     materialization: CallableMaterialization,
 ) -> SourceCallableMaterialization {
-    SourceCallableMaterialization::new(function, materialization, signature(), None).unwrap()
+    let CallableTemplateOwner::Function(id) = materialization.template() else {
+        panic!("expected function")
+    };
+    SourceCallableMaterialization::strong(
+        function,
+        StrongCallableDefinitionOwner::Function(id),
+        signature(),
+    )
 }
 
 fn applied(
@@ -126,11 +133,12 @@ fn substituted_callable_uses_its_callable_body_member_as_signature_subject() {
     let CallableMaterializationContext::Application(application) = materialization.context() else {
         unreachable!()
     };
-    let entry = SourceCallableMaterialization::new(
+    let entry = SourceCallableMaterialization::application(
         FunctionId::from_raw(2_u32.into()),
-        materialization,
+        materialization.template(),
+        application,
+        group.id(),
         signature(),
-        Some(group.id()),
     )
     .unwrap();
 
@@ -143,32 +151,6 @@ fn substituted_callable_uses_its_callable_body_member_as_signature_subject() {
     assert_eq!(
         entry.signature_record().subject(),
         CallableSignatureSubject::odr(CallableOdrMemberId::from_key(member.key()).unwrap())
-    );
-}
-
-#[test]
-fn materialization_context_requires_exactly_its_odr_group_shape() {
-    let source = materialization("context");
-    let (application, group) = applied(source);
-    assert_eq!(
-        SourceCallableMaterialization::new(
-            FunctionId::from_raw(0_u32.into()),
-            source,
-            signature(),
-            Some(group.id()),
-        )
-        .unwrap_err(),
-        SourceCallableMaterializationError::UnexpectedOdrGroup
-    );
-    assert_eq!(
-        SourceCallableMaterialization::new(
-            FunctionId::from_raw(0_u32.into()),
-            application,
-            signature(),
-            None,
-        )
-        .unwrap_err(),
-        SourceCallableMaterializationError::MissingOdrGroup
     );
 }
 
@@ -195,23 +177,26 @@ fn relation_rejects_duplicate_functions_and_materializations() {
     );
 
     let (first_application, group) = applied(materialization("application"));
-    let application = first_application.context();
-    let second_application =
-        CallableMaterialization::new(materialization("other").template(), application);
+    let CallableMaterializationContext::Application(application) = first_application.context()
+    else {
+        panic!("expected application")
+    };
     assert_eq!(
         SourceCallableMaterializations::checked(vec![
-            SourceCallableMaterialization::new(
+            SourceCallableMaterialization::application(
                 first,
-                first_application,
+                first_application.template(),
+                application,
+                group.id(),
                 signature(),
-                Some(group.id()),
             )
             .unwrap(),
-            SourceCallableMaterialization::new(
+            SourceCallableMaterialization::application(
                 second,
-                second_application,
+                materialization("other").template(),
+                application,
+                group.id(),
                 signature(),
-                Some(group.id()),
             )
             .unwrap(),
         ])
@@ -220,5 +205,64 @@ fn relation_rejects_duplicate_functions_and_materializations() {
             first: 0,
             index: 1,
         }
+    );
+}
+
+#[test]
+fn initialization_uses_generated_identity_for_both_materialization_and_member() {
+    use scoop_identity::{
+        GeneratedCallableKey, InitializationCallableRole, InitializationUnitKey, NonEmptyVec,
+        PersistentGenericTypeId, SourceNominalKind,
+    };
+    let companion =
+        PersistentGenericTypeId::from_source_declaration(&SourceDeclarationKey::nominal(
+            SourceDeclarationSite::new(
+                ConeIdentity::SINGLE_FILE,
+                PackagePath::root(),
+                DefinitionOwnerChain::top_level(),
+                DeclarationScope::ConeWide,
+            )
+            .unwrap(),
+            CanonicalIdentifier::new("Container").unwrap(),
+            SourceNominalKind::Struct,
+            1,
+        ))
+        .unwrap();
+    let key = InitializationUnitKey::GenericCompanionApplication {
+        companion,
+        arguments: NonEmptyVec::from_first(exact_unit(), []),
+    };
+    let unit = PersistentInitializationUnitId::from_key(&key).unwrap();
+    let group = OdrGroupId::from_key(&key.specialization_key().unwrap()).unwrap();
+    let generated =
+        PersistentGeneratedCallableId::from_key(&GeneratedCallableKey::Initialization {
+            unit,
+            role: InitializationCallableRole::Ensure,
+        })
+        .unwrap();
+    let entry = SourceCallableMaterialization::initialization_application(
+        FunctionId::from_raw(1_u32.into()),
+        generated,
+        unit,
+        group,
+        signature(),
+    )
+    .unwrap();
+    assert_eq!(
+        entry.materialization(),
+        CallableMaterialization::new(
+            CallableTemplateOwner::Generated(generated),
+            CallableMaterializationContext::InitializationApplication(unit),
+        )
+    );
+    let member = entry.odr_member_record().unwrap();
+    assert_eq!(member.key().group(), group);
+    assert_eq!(
+        member.key().discriminator(),
+        &OdrMemberDiscriminator::GeneratedCallable(generated)
+    );
+    assert_eq!(
+        entry.signature_record().subject(),
+        CallableSignatureSubject::odr(CallableOdrMemberId::from_key(member.key()).unwrap())
     );
 }

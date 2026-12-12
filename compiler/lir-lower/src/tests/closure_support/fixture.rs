@@ -154,13 +154,11 @@ pub(super) fn sample() -> Sample {
         .filter(|source| source.function() != bridge)
         .map(|source| {
             if source.function() == invoke {
-                mir::SourceCallableMaterialization::new(
+                mir::SourceCallableMaterialization::strong(
                     invoke,
-                    materialization,
+                    scoop_identity::StrongCallableDefinitionOwner::GeneratedCallable(callable.id()),
                     signature.clone(),
-                    None,
                 )
-                .unwrap()
             } else {
                 source.clone()
             }
