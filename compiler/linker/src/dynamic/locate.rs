@@ -102,6 +102,8 @@ pub(super) fn dependency(
                 .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2201, cause))?
                 .join(name.trim_start_matches('/'));
             add(2, path.with_extension("tbd"), true);
+        } else {
+            add(2, path.to_owned(), false);
         }
     } else {
         return Err(error(
@@ -143,11 +145,17 @@ pub(super) fn dependency(
                 )
             })?;
         if let NativeContent::Dynamic(records) = &file.content {
+            let absolute_file =
+                Path::new(name).is_absolute() && path == Path::new(name) && records.len() == 1;
             if !name.starts_with("@loader_path/")
+                && !absolute_file
                 && !records
                     .iter()
                     .any(|record| record.declared_install_name == name)
             {
+                if Path::new(name).is_absolute() {
+                    continue;
+                }
                 return Err(error(
                     scoop_source::DiagnosticCode::E2305,
                     format!(

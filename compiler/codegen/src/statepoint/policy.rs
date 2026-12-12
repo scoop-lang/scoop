@@ -178,9 +178,11 @@ pub(super) fn finish_managed_optimization(
     function: FunctionValue<'_>,
     machine: &TargetMachine,
 ) -> Result<(), CodegenError> {
+    // SCCP can remove a predecessor after its predicate information was built.
+    // Consume the newly known branch facts before freezing roots and sites.
     function
         .run_passes(
-            "constraint-elimination,sccp,unreachableblockelim",
+            "constraint-elimination,sccp,correlated-propagation,sccp,unreachableblockelim",
             machine,
             PassBuilderOptions::create(),
         )

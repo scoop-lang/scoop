@@ -16,6 +16,9 @@ mod plan;
 mod read;
 mod stub;
 
+#[cfg(all(test, target_os = "macos"))]
+mod tests;
+
 fn platform(
     profile: &ValidatedFinalLinkProfile,
 ) -> Result<scoop_target_data::ApplePlatform, LinkError> {

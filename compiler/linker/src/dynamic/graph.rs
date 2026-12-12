@@ -130,7 +130,11 @@ impl DynamicInputs {
                     let target = records
                         .iter()
                         .find(|record| record.declared_install_name == edge.name)
-                        .or_else(|| edge.name.starts_with("@loader_path/").then(|| &records[0]))
+                        .or_else(|| {
+                            (edge.name.starts_with("@loader_path/")
+                                || (Path::new(&edge.name).is_absolute() && records.len() == 1))
+                                .then(|| &records[0])
+                        })
                         .ok_or_else(|| {
                             error(
                                 scoop_source::DiagnosticCode::E2305,
@@ -142,6 +146,7 @@ impl DynamicInputs {
                         self.insert(record.clone(), &mut names)?;
                         pending.insert(record.id);
                     }
+                    names.insert(edge.name.clone(), target);
                     native.files.entry(file.id).or_insert(file);
                     target
                 };
