@@ -14,12 +14,15 @@ fn elf_callable_fingerprints_normalize_section_bases_and_preserve_rela_addends()
             moving_gc::qualification::stackmap_qualification_module(),
             target,
         );
-        let semantics = scoop_lir::StrongSafepointSemanticPlanSetV1::from_module(&module).unwrap();
         let mut fixture = SlibObjects::new(module, directory.path());
         let fingerprints = |fixture: &SlibObjects| {
             let stackmaps = read_scoop_stackmaps_v1(
                 fixture.builtins(&fixture.objects),
-                semantics.clone(),
+                fixture
+                    .emitted
+                    .production
+                    .registration_production()
+                    .safepoints(),
                 &candidates(&fixture.objects),
             )
             .unwrap();

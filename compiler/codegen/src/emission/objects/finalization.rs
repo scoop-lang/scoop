@@ -27,7 +27,7 @@ pub(super) fn finalize_production<'a, D, C, I>(
         let (plan, _) = bodies
             .get(&registration.owner())
             .expect("every callable was prepared before finalizing production");
-        if let Some(count) = plan.safepoints.root_count(registration.safepoint().get()) {
+        if let Some(&count) = plan.safepoints.get(&registration.safepoint().get()) {
             let count = u32::try_from(count).map_err(|cause| {
                 CodegenError::internal_cause("physical root count exceeds u32::MAX".into(), cause)
                     .with_code(scoop_source::DiagnosticCode::ICE2302)
@@ -56,7 +56,7 @@ pub(super) fn finalize_production<'a, D, C, I>(
                 removed_atoms.insert(crate::callable_constants::atom(definition, kind)?);
             }
         }
-        if plan.safepoints.site_count() == 0 {
+        if plan.safepoints.is_empty() {
             roles.push(DefinitionAtomRole::Stackmap);
         }
         if !plan.has_unwind {

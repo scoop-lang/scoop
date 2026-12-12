@@ -12,7 +12,7 @@ fn reads_actual_stackmap_records_and_return_addresses() {
     )];
 
     let verified =
-        read_scoop_stackmaps_v1(fixture.builtins, fixture.semantic_plan, &objects).unwrap();
+        read_scoop_stackmaps_v1(fixture.builtins, &fixture.registration_plan, &objects).unwrap();
 
     assert_eq!(
         verified.producer(),
@@ -32,8 +32,8 @@ fn reads_actual_stackmap_records_and_return_addresses() {
             .iter()
             .map(|record| record.normalized().canonical().site())
             .collect::<Vec<_>>(),
-        verified
-            .semantic_plan()
+        fixture
+            .registration_plan
             .sites()
             .iter()
             .map(|site| site.site())
@@ -63,7 +63,7 @@ fn reports_an_unknown_safepoint_reference() {
     )];
 
     assert!(matches!(
-        read_scoop_stackmaps_v1(fixture.builtins, fixture.semantic_plan, &objects),
+        read_scoop_stackmaps_v1(fixture.builtins, &fixture.registration_plan, &objects),
         Err(ScoopStackmapReadError::UnexpectedSafepointId {
             member: actual,
             ..
@@ -81,7 +81,7 @@ fn compact_macho_map_preserves_code_symbols_and_other_relocations() {
         &fixture.object_bytes,
     )];
     let records =
-        read_scoop_stackmaps_v1(fixture.builtins, fixture.semantic_plan, &objects).unwrap();
+        read_scoop_stackmaps_v1(fixture.builtins, &fixture.registration_plan, &objects).unwrap();
     let compact = crate::compact_callable_gc_object_v1(
         scoop_target_data::DARWIN_AARCH64,
         &fixture.object_bytes,

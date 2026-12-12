@@ -795,7 +795,7 @@ ELF atom 边界归一化按每个实际对象建立一次原始符号名到符�
 
 relocation 的 section、atom、offset 和 target 均属于本次实际对象。raw source-native symbol 按 Darwin 添加一个前导下划线、ELF 保持 bytes 的规则正规化。Scoop-owned symbol 从 persistent identity 产生，不用 FQN 或 source 短名回退。
 
-所有 Scoop body、NoGc body、managed adapter、root/init gateway 与 release hook 都有 callable registration；实际有 site 的登记引用运行时规范 2.8 的紧凑 GC 表，没有 site 时为 null。生成 C bridge/trampoline、runtime C 和 ordinary native producer 使用各自实际对象合同。实际保留的 safepoint 与其 owner、role、machine root count、stackmap 完整对应；无 safepoint 的 body 也可合法登记。
+所有 Scoop body、NoGc body、managed adapter、root/init gateway 与 release hook 都有 callable registration；实际有 site 的登记引用运行时规范 2.8 的紧凑 GC 表，没有 site 时为 null。生成 C bridge/trampoline、runtime C 和 ordinary native producer 使用各自实际对象合同。目标 AsmPrinter 发射最终的机器 STATEPOINT 时登记所属 callable 和原 SafepointId，同一条机器指令产生调用、返回 PC 标签与 LLVM v3 记录。RS4GC 给出每个候选站点的根合同。只有实际发射的站点进入产物，对象生产按 owner 与 SafepointId 为每个实际站点（包括零根调用）匹配唯一的 v3 记录，按该站点的 role、根数与目标帧布局归一化根位置。紧凑 GC 表与指纹共用该结果。异常调用的返回 PC 遵循目标 EH 发射规则。若一个 callable 的全部站点均被删除，其登记中的 GC 表指针为 null，也不生产 GC 表 atom。
 
 LLVM v3 仅存在于真实机器输入。driver 在现有对象生产边界读取并复用实际 stackmap 结果，将有序根位置转成 4-byte 定长编码，在函数内共享布局，物化 callable 所属的 GC 表 atom 与普通引用，并移除原始 stackmap section。codegen 停止生成独立逐 site registration；实际根数沿已有生产结果传递。原始输入与完成转换的对象由实际输入／输出类型区分，最终产物必须持有完整的空／非空 site 状态。转换只执行一次；重新计算实际变动的对象范围和已有内容指纹，不重跑 LIR 语义／根分析、不在最终链接或 runtime 重新转换。新写入的 section、symbol、relocation、表范围与编码承担必要的对象格式检查，stage 仍只经 IR／meta 通信。
 
@@ -2257,7 +2257,7 @@ codegen 在生成带 SafepointId 的普通调用、显式 statepoint 以及保�
 
 两条 release 管线均在 SROA／mem2reg 与初始表达式化简后执行 constraint-elimination、correlated-propagation 和 SCCP，再用 InstCombine、受限 GVN、BDCE、DSE／ADCE、MemorySSA early-CSE 及不可达块清理收尾。范围事实只来自实际支配条件和对应整数语义，不凭无溢出假设删除检查。NoGc 在同一标量阶段之后执行其既有循环／向量优化；不重复运行整个标量管线。Managed 不因此启用一般 SimplifyCFG、循环复制或跳转线程化。机器 O2 不等于 LLVM IR 的 default<O2>；不能用默认 O2／O3 替代这里的管线选择。NoGc／gc-leaf 本身也不提供 readonly、无副作用或内存不相交的事实。
 
-release 的短路条件与合流形成的不可达错误分支，在 GC 根和 safepoint 计划定稿前由普通 LLVM CFG 化简消除；仅做常量传播不足以识别这些关系。Managed 管线的该化简关闭块推测及公共指令提升／下沉，随后沿用 MemorySSA 整理根加载，保留仍可达的错误调用与根恢复。后段加载合并可能新暴露与支配分支矛盾的动态比较，收尾应消费这些路径约束；常量传播改变前驱后，以 LLVM 的相关值传播消费已知分支条件，再折叠其暴露的常量并删除不可达块。相同动态条件经普通合流块再次测试时也适用，不把其中不可达的异常分配保留到机器下降。debug 保留原来的 O0 控制流和对应实际调用点。不能等机器发射删除调用后再忽略缺失的 stackmap，也不为已删除的分支登记运行时 safepoint。
+普通 LLVM CFG 化简在 GC 根定稿前消除 release 短路条件与合流中可识别的不可达错误分支。Managed 管线的该化简关闭块推测及公共指令提升／下沉，随后沿用 MemorySSA 整理根加载，保留仍可达的错误调用与根恢复。后段加载合并可能新暴露与支配分支矛盾的动态比较，收尾应消费这些路径约束；常量传播改变前驱后，以 LLVM 的相关值传播消费已知分支条件，再折叠其暴露的常量并删除不可达块。相同动态条件经普通合流块再次测试时也适用，不把其中不可达的异常分配保留到机器下降。debug 保留原来的 O0 控制流和对应实际调用点。目标机器仍可化简控制流。对象生产按 2.5 使用实际发射的站点，实际调用缺少 stackmap 是生产错误。
 
 release 可按目标为已有整数 `switch` 选择 SimplifyCFG 的算术映射或常量查表。目标选择遵守原默认分支、值表示、常量表重定位以及上述 Managed CFG 限制。具体选项和启用范围由目标机器码与原生测量决定。
 
@@ -2400,7 +2400,7 @@ release 对 typed ArraySet 的 stride 大于 16 bytes、恰有一个 managed lea
 
 依据语言规范 1.2，编译器可以假定普通非原子访问不存在数据竞争，不为竞争场景提供单字或逐字段不撕裂的保证。普通字段、数组元素、全局存储和聚合值复制无需为此改用 LLVM `unordered` 原子 load/store、增加发布屏障或限制访问的机器指令粒度；显式同步原语以及 runtime/GC 内部同步的契约仍须保持。
 
-最终 GC 计划从实际保留的 callable/site 和完整逻辑 managed leaves 得到。普通优化后保留逻辑根身份，标明包含可移动对象的 base phi/select；RS4GC 完成真实下降后，先清理 unreachable 前末尾无使用者的 gc.relocate，再按实际保留的搬迁根与调用期间显式栈槽的总数生成物理根生产记录，随后执行机器发射和原 stackmap 格式／根合同检查。此清理只处理终止块中连续的末尾无用 relocation，不重写控制流、不运行 InstCombine、PRE 或代码复制；它使无返回后继的调用后无用 relocation 与机器准备阶段一致。调用实参仍按 ABI 传入，被调用帧负责它实际继续使用的引用。正常返回的普通调用中，直接实参仅在调用期间保活且 RS4GC 的搬迁结果没有后继使用时，AArch64 后端在调用前将对象基址写入指针大小的显式栈槽，将槽地址列入 LLVM statepoint 的 gc-live。每个调用点同时存活的不同对象各占一槽，同一函数内先后执行的调用可复用。x86-64 使用 LLVM 自身的重定位槽，通过 llvm.fake.use 保留调用期间的根。返回后仍使用的引用沿用 gc.relocate，共享同一实际引用时优先使用其已有搬迁结果。LLVM v3 记录在 base／derived 对之后列出显式栈槽的 Direct 位置。对象生产时按相同帧边界验证该指针槽，将槽内的引用归入既有紧凑 GC 根表。显式 native／EH roots 保持现有表示。多个逻辑 leaf 可以对应同一 SSA 值；已知 null／不可移动常量通常不产生 relocation pair，但不能仅按已折叠的逻辑恢复标记提前推算物理根数：共享后继或循环仍可能使原动态 SSA 值跨站点存活。该计数消费实际下降结果，不添加独立的指针活跃性分析或 RS4GC 策略复核器。每个保留 site 具有唯一 owner/role，site identity 不因删除其他 site 而重编号。
+最终 GC 计划从实际保留的 callable/site 和完整逻辑 managed leaves 得到。普通优化后保留逻辑根身份，标明包含可移动对象的 base phi/select；RS4GC 完成真实下降后，先清理 unreachable 前末尾无使用者的 gc.relocate，再按保留的搬迁根与调用期间显式栈槽的总数确定候选站点的物理根数。目标机器发射时按 2.5 选出最终站点，实际对象的 stackmap 继续按格式与根合同验证。此清理只处理终止块中连续的末尾无用 relocation，不重写控制流、不运行 InstCombine、PRE 或代码复制；它使无返回后继的调用后无用 relocation 与机器准备阶段一致。调用实参仍按 ABI 传入，被调用帧负责它实际继续使用的引用。正常返回的普通调用中，直接实参仅在调用期间保活且 RS4GC 的搬迁结果没有后继使用时，AArch64 后端在调用前将对象基址写入指针大小的显式栈槽，将槽地址列入 LLVM statepoint 的 gc-live。每个调用点同时存活的不同对象各占一槽，同一函数内先后执行的调用可复用。x86-64 使用 LLVM 自身的重定位槽，通过 llvm.fake.use 保留调用期间的根。返回后仍使用的引用沿用 gc.relocate，共享同一实际引用时优先使用其已有搬迁结果。LLVM v3 记录在 base／derived 对之后列出显式栈槽的 Direct 位置。对象生产时按相同帧边界验证该指针槽，将槽内的引用归入既有紧凑 GC 根表。显式 native／EH roots 保持现有表示。多个逻辑 leaf 可以对应同一 SSA 值；已知 null／不可移动常量通常不产生 relocation pair，但不能仅按已折叠的逻辑恢复标记提前推算物理根数：共享后继或循环仍可能使原动态 SSA 值跨站点存活。该计数消费实际下降结果，不添加独立的指针活跃性分析或 RS4GC 策略复核器。每个保留 site 具有唯一 owner/role，site identity 不因删除其他 site 而重编号。
 
 普通优化可删除已经没有后继用途的恢复标记，例如不可能取得正常结果的协程适配入口。仅当保留的调用紧接 unreachable、二者之间没有其他指令时，根身份定稿允许原逻辑 leaf 的标记缺失；仍拒绝额外或重复身份。具有正常返回后继、分支、invoke 异常出口或后续操作的调用继续要求完整恢复。最终物理根数仍由上述 RS4GC 与机器 stackmap 路径取得，不从原始逻辑数量推算，也不为这种终止路径重新插入保活用途。
 

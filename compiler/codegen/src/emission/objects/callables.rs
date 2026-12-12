@@ -3,8 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 pub(super) struct PreparedCallableObject {
-    pub bytes: Vec<u8>,
-    pub plan: CallableCodePlan,
+    pub emitted: callable_object::EmittedCallable,
     pub backend_constants: BTreeSet<scoop_lir::CallableConstantKind>,
 }
 
@@ -74,25 +73,24 @@ pub(super) fn emit_callables<D: Sync, C: Sync, I: Sync>(
                     function,
                     declarations,
                 )?;
-                let mut bytes = emit_object(&machine, &prepared.llvm)?;
+                let mut emitted = callable_object::emit(&machine, prepared)?;
                 if profile.lir_target_profile().native_object_format()
                     == scoop_lir::NativeObjectFormat::Coff64
                 {
                     crate::coff_object::merge_callable_constants(
-                        &mut bytes,
+                        &mut emitted.bytes,
                         profile.lir_target_profile().object_target(),
                     )?;
                 }
                 let backend_constants = crate::callable_constants::present(
-                    &bytes,
+                    &emitted.bytes,
                     profile.lir_target_profile(),
                     definitions[&body],
                 )?;
                 Ok((
                     body,
                     PreparedCallableObject {
-                        bytes,
-                        plan: prepared.plan,
+                        emitted,
                         backend_constants,
                     },
                 ))

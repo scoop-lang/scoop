@@ -34,7 +34,7 @@ pub(super) fn emit_object_set_with_production<
         &mut production,
         callables
             .iter()
-            .map(|(body, object)| (*body, &object.plan, &object.backend_constants)),
+            .map(|(body, object)| (*body, &object.emitted.plan, &object.backend_constants)),
     )?;
     let partition = ScoopLirObjectPartitionV1::from_foundation(
         input,
@@ -114,7 +114,7 @@ fn finish_callable_object(
     profile: ValidatedBackendProfile,
     body: scoop_lir::PersistentCallableBodyId,
 ) -> Result<EmittedConeObjectMemberV1, CodegenError> {
-    let PreparedCallableObject { mut bytes, .. } = prepared;
+    let mut bytes = prepared.emitted.bytes;
     let definition = units
         .definition_plans()
         .iter()

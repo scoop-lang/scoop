@@ -3,19 +3,12 @@ use super::*;
 impl PreparedLayoutObjects {
     pub(crate) fn callable_metadata(
         &self,
-    ) -> (
-        slib::CallableRegistrationDataV1,
-        slib::SafepointProductionDataV1,
-    ) {
+    ) -> (slib::CallableRegistrationDataV1, slib::ScoopStackmapSetV1) {
         let callables = bind_callable_registrations_v1(
             self.builtins.clone(),
             self.production.callable_registrations().clone(),
         );
-        let safepoints = bind_safepoint_production_v1(
-            self.stackmaps.clone(),
-            self.production.safepoint_production().clone(),
-        );
-        (callables, safepoints)
+        (callables, self.stackmaps.clone())
     }
 
     pub(crate) fn fingerprint_callable_objects(
@@ -41,8 +34,7 @@ pub(super) fn finalize(
     let candidates = input.candidates();
     let production = &input.production;
     let (callables, safepoints) = input.callable_metadata();
-    let safepoints = compute_strong_safepoint_fingerprints_v1(safepoints)
-        .map_err(BuiltinObjectProductionError::SafepointFingerprints)?;
+    let safepoints = compute_strong_safepoint_fingerprints_v1(safepoints);
 
     let callables = input.fingerprint_callable_objects(callables, undefined)?;
     let callables = compute_strong_callable_fingerprints_v1(

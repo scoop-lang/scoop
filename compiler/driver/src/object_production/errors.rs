@@ -14,7 +14,6 @@ pub enum BuiltinObjectProductionError {
     StrongRelocations(BuiltinObjectSetValidationError),
     Stackmaps(ScoopStackmapReadError),
     CompactGc(scoop_slib::CompactGcMapError),
-    SafepointFingerprints(StrongSafepointFingerprintError),
     DefinedSymbols(DefinedLinkSymbolOwnerBuildError),
     CurrentConeRequirements(CurrentConeUndefinedRequirementValidationError),
     NativeRequirementSurface(CanonicalNativeExternalRequirementBuildError),
@@ -72,7 +71,6 @@ impl std::error::Error for BuiltinObjectProductionError {
             Self::StrongRelocations(source) => Some(source),
             Self::Stackmaps(source) => Some(source),
             Self::CompactGc(source) => Some(source),
-            Self::SafepointFingerprints(source) => Some(source),
             Self::DefinedSymbols(source) => Some(source),
             Self::CurrentConeRequirements(source) => Some(source),
             Self::NativeRequirementSurface(source) => Some(source),
@@ -110,7 +108,7 @@ impl BuiltinObjectProductionError {
         use scoop_source::DiagnosticCode as C;
         match self {
             Self::ReadObject { .. } => C::E2201,
-            Self::Stackmaps(_) | Self::CompactGc(_) | Self::SafepointFingerprints(_) => C::ICE1101,
+            Self::Stackmaps(_) | Self::CompactGc(_) => C::ICE1101,
             _ => C::ICE2302,
         }
     }
