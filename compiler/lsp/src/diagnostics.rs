@@ -74,7 +74,13 @@ pub(crate) fn semantic(
     source_id: SourceId,
     semantics: &mut SemanticSession,
 ) -> Result<Vec<scoop_source::SourceDiagnostic>, ResponseError> {
-    match semantics.diagnostics(snapshot, source_id) {
+    semantic_result(semantics.diagnostics(snapshot, source_id))
+}
+
+fn semantic_result(
+    result: Result<Vec<scoop_source::SourceDiagnostic>, ProjectAnalysisError>,
+) -> Result<Vec<scoop_source::SourceDiagnostic>, ResponseError> {
+    match result {
         Ok(diagnostics) => Ok(diagnostics),
         Err(
             ProjectAnalysisError::ConfigurationUnavailable
@@ -87,9 +93,11 @@ pub(crate) fn semantic(
             ErrorCode::RequestCanceled,
             "analysis revision changed",
         )),
-        Err(ProjectAnalysisError::Internal(message)) => {
-            Err(convert::error(ErrorCode::InternalError, message))
-        }
+        Err(ProjectAnalysisError::Internal { code, message }) => Err(ResponseError {
+            code: ErrorCode::InternalError as i32,
+            message,
+            data: Some(serde_json::json!({"code": code})),
+        }),
         Err(
             ProjectAnalysisError::Artifact(message) | ProjectAnalysisError::Dependency(message),
         ) => Err(convert::error(ErrorCode::RequestFailed, message)),
@@ -97,5 +105,28 @@ pub(crate) fn semantic(
             ErrorCode::RequestFailed,
             format!("{error:?}"),
         )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn upstream_internal_diagnostic_keeps_its_identifier_and_stops_analysis() {
+        let error = semantic_result(Err(ProjectAnalysisError::Internal {
+            code: scoop_source::DiagnosticCode::ICE0501.into(),
+            message: "invalid HIR".into(),
+        }))
+        .unwrap_err();
+        assert_eq!(error.code, ErrorCode::InternalError as i32);
+        assert_eq!(error.message, "invalid HIR");
+        assert_eq!(error.data.unwrap()["code"], "ICE0501");
+        assert_eq!(
+            convert::error(ErrorCode::InternalError, "query")
+                .data
+                .unwrap()["code"],
+            "ICE2502"
+        );
     }
 }

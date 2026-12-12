@@ -42,7 +42,10 @@ pub enum ProjectAnalysisError {
     Cancelled,
     MissingSource(SourceId),
     ConfigurationUnavailable,
-    Internal(String),
+    Internal {
+        code: scoop_source::DiagnosticIdentifier,
+        message: String,
+    },
     SourceDependencyUnavailable {
         cone: ConeIdentity,
         diagnostics: Vec<scoop_source::SourceDiagnostic>,
