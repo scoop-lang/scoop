@@ -50,7 +50,7 @@ impl Lowerer {
     pub(crate) fn declaration_applicability_session(
         &mut self,
         input: DeclarationApplicabilityInput<'_>,
-    ) -> (InferenceSession, super::constraints::InferenceEnvironmentId) {
+    ) -> InferenceSession {
         let DeclarationApplicabilityInput {
             availability,
             owner_parameters,
@@ -59,9 +59,8 @@ impl Lowerer {
             explicit_arguments,
             bound_receiver,
         } = input;
-        let mut session = InferenceSession::new();
-        let environment = session.add_environment(owner_parameters, callable_parameters);
-        let owner_variables = session.owner_variables(environment).to_vec();
+        let mut session = InferenceSession::new(owner_parameters, callable_parameters);
+        let owner_variables = session.owner_variables().to_vec();
         let explicit_variables: Vec<super::constraints::InferenceVariableId> = match type_arguments
         {
             DeclarationTypeArguments::Callable { owner_arguments } => {
@@ -73,7 +72,7 @@ impl Lowerer {
                     );
                 }
                 session
-                    .callable_variables(environment)
+                    .callable_variables()
                     .iter()
                     .copied()
                     .map(Into::into)
@@ -138,22 +137,22 @@ impl Lowerer {
                 ConstraintOrigin::Receiver,
             );
         }
-        (session, environment)
+        session
     }
 
     pub(crate) fn solve_nominal_applicability(
         &mut self,
         input: NominalApplicabilityInput<'_>,
     ) -> Result<Vec<hir::TypeId>, crate::call_resolution::constraints::InferenceFailure> {
-        let (session, environment) = self.nominal_applicability_session(input);
+        let session = self.nominal_applicability_session(input);
         let solution = self.solve_constraints(&session)?;
-        Ok(solution.arguments_for(&session, environment).owner)
+        Ok(solution.owner)
     }
 
     pub(crate) fn nominal_applicability_session(
         &mut self,
         input: NominalApplicabilityInput<'_>,
-    ) -> (InferenceSession, super::constraints::InferenceEnvironmentId) {
+    ) -> InferenceSession {
         let NominalApplicabilityInput {
             view,
             argument_map,
@@ -162,21 +161,20 @@ impl Lowerer {
             argument_types,
         } = input;
         debug_assert_eq!(argument_map.source_order.len(), argument_types.len());
-        let (mut session, environment) =
-            self.declaration_applicability_session(DeclarationApplicabilityInput {
-                availability: None,
-                owner_parameters: &view.signature.owner_parameters,
-                callable_parameters: &[],
-                type_arguments: DeclarationTypeArguments::Nominal {
-                    template: self
-                        .nominal_application(view.signature.return_type)
-                        .expect("a nominal candidate retains its full result application")
-                        .template,
-                    expected_arguments,
-                },
-                explicit_arguments,
-                bound_receiver: None,
-            });
+        let mut session = self.declaration_applicability_session(DeclarationApplicabilityInput {
+            availability: None,
+            owner_parameters: &view.signature.owner_parameters,
+            callable_parameters: &[],
+            type_arguments: DeclarationTypeArguments::Nominal {
+                template: self
+                    .nominal_application(view.signature.return_type)
+                    .expect("a nominal candidate retains its full result application")
+                    .template,
+                expected_arguments,
+            },
+            explicit_arguments,
+            bound_receiver: None,
+        });
         for (index, (pattern, actual)) in argument_map
             .inference_patterns(&view.signature.value_parameters)
             .into_iter()
@@ -188,7 +186,7 @@ impl Lowerer {
             }
         }
 
-        (session, environment)
+        session
     }
 
     pub(crate) fn add_declaration_bounds<'a>(

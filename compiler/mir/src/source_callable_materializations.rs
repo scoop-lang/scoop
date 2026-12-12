@@ -2,7 +2,8 @@ use scoop_identity::{
     CallableMaterialization, CallableMaterializationContext, CallableOdrMemberId, CallableOwner,
     CallableTemplateOwner, CborIdentityRecord, CoreBuiltinNominal, ExactCallableSignature,
     ExactTypeKey, OdrGroupId, OdrMemberDiscriminator, OdrMemberId, OdrMemberIdentityError,
-    OdrMemberKey, OdrMemberRole,
+    OdrMemberKey, OdrMemberRole, PersistentCallableApplicationId, PersistentGeneratedCallableId,
+    PersistentInitializationUnitId, StrongCallableDefinitionOwner,
 };
 use scoop_wire::HashError;
 
@@ -31,63 +32,86 @@ pub struct SourceCallableMaterialization {
 }
 
 impl SourceCallableMaterialization {
-    pub fn new(
+    pub fn strong(
+        function: FunctionId,
+        owner: StrongCallableDefinitionOwner,
+        signature: ExactCallableSignature,
+    ) -> Self {
+        use StrongCallableDefinitionOwner as Strong;
+        let template = match owner {
+            Strong::Function(id) => CallableTemplateOwner::Function(id),
+            Strong::Constructor(id) => CallableTemplateOwner::Constructor(id),
+            Strong::PropertyAccessor(id) => CallableTemplateOwner::Accessor(id),
+            Strong::GeneratedCallable(id) => CallableTemplateOwner::Generated(id),
+        };
+        Self {
+            function,
+            materialization: CallableMaterialization::new(
+                template,
+                CallableMaterializationContext::NoSubstitution,
+            ),
+            owner: SourceCallableOwner::Lexical(None),
+            signature: CallableSignatureRecord::new(
+                CallableSignatureSubject::strong(owner.callable_owner()),
+                signature,
+            ),
+        }
+    }
+
+    pub fn application(
+        function: FunctionId,
+        template: CallableTemplateOwner,
+        application: PersistentCallableApplicationId,
+        group: OdrGroupId,
+        signature: ExactCallableSignature,
+    ) -> Result<Self, SourceCallableMaterializationError> {
+        let discriminator = match template {
+            CallableTemplateOwner::Generated(id) => OdrMemberDiscriminator::GeneratedCallable(id),
+            _ => OdrMemberDiscriminator::CallableApplication(application),
+        };
+        Self::odr(
+            function,
+            CallableMaterialization::new(
+                template,
+                CallableMaterializationContext::Application(application),
+            ),
+            callable_member(group, discriminator)?,
+            signature,
+        )
+    }
+
+    pub fn initialization_application(
+        function: FunctionId,
+        generated: PersistentGeneratedCallableId,
+        unit: PersistentInitializationUnitId,
+        group: OdrGroupId,
+        signature: ExactCallableSignature,
+    ) -> Result<Self, SourceCallableMaterializationError> {
+        Self::odr(
+            function,
+            CallableMaterialization::new(
+                CallableTemplateOwner::Generated(generated),
+                CallableMaterializationContext::InitializationApplication(unit),
+            ),
+            callable_member(group, OdrMemberDiscriminator::GeneratedCallable(generated))?,
+            signature,
+        )
+    }
+
+    fn odr(
         function: FunctionId,
         materialization: CallableMaterialization,
+        member: SourceCallableOdrMemberRecord,
         signature: ExactCallableSignature,
-        odr_group: Option<OdrGroupId>,
     ) -> Result<Self, SourceCallableMaterializationError> {
-        let (subject, odr_member) = match materialization.context() {
-            CallableMaterializationContext::NoSubstitution => {
-                if odr_group.is_some() {
-                    return Err(SourceCallableMaterializationError::UnexpectedOdrGroup);
-                }
-                let owner = match materialization.template() {
-                    CallableTemplateOwner::Function(id) => CallableOwner::Function(id),
-                    CallableTemplateOwner::Constructor(id) => CallableOwner::Constructor(id),
-                    CallableTemplateOwner::Accessor(id) => CallableOwner::Accessor(id),
-                    CallableTemplateOwner::Generated(id) => CallableOwner::Generated(id),
-                    CallableTemplateOwner::GenericFunction(_)
-                    | CallableTemplateOwner::VariantConstructor(_)
-                    | CallableTemplateOwner::ReleaseHook(_) => {
-                        return Err(SourceCallableMaterializationError::InvalidStrongTemplate);
-                    }
-                };
-                (CallableSignatureSubject::strong(owner), None)
-            }
-            CallableMaterializationContext::Application(application) => {
-                let group = odr_group.ok_or(SourceCallableMaterializationError::MissingOdrGroup)?;
-                let discriminator = match materialization.template() {
-                    CallableTemplateOwner::Generated(generated) => {
-                        OdrMemberDiscriminator::GeneratedCallable(generated)
-                    }
-                    _ => OdrMemberDiscriminator::CallableApplication(application),
-                };
-                let member = callable_member(group, discriminator)?;
-                let subject = CallableSignatureSubject::odr(
-                    CallableOdrMemberId::from_key(member.key())
-                        .map_err(SourceCallableMaterializationError::OdrMember)?,
-                );
-                (subject, Some(member))
-            }
-            CallableMaterializationContext::InitializationApplication(_) => {
-                let CallableTemplateOwner::Generated(generated) = materialization.template() else {
-                    return Err(SourceCallableMaterializationError::InvalidInitializationTemplate);
-                };
-                let group = odr_group.ok_or(SourceCallableMaterializationError::MissingOdrGroup)?;
-                let member =
-                    callable_member(group, OdrMemberDiscriminator::GeneratedCallable(generated))?;
-                let subject = CallableSignatureSubject::odr(
-                    CallableOdrMemberId::from_key(member.key())
-                        .map_err(SourceCallableMaterializationError::OdrMember)?,
-                );
-                (subject, Some(member))
-            }
-        };
+        let subject = CallableSignatureSubject::odr(
+            CallableOdrMemberId::from_key(member.key())
+                .map_err(SourceCallableMaterializationError::OdrMember)?,
+        );
         Ok(Self {
             function,
             materialization,
-            owner: SourceCallableOwner::Lexical(odr_member),
+            owner: SourceCallableOwner::Lexical(Some(member)),
             signature: CallableSignatureRecord::new(subject, signature),
         })
     }
@@ -311,10 +335,6 @@ impl std::error::Error for SourceCallableMaterializationRelationError {}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum SourceCallableMaterializationError {
-    MissingOdrGroup,
-    UnexpectedOdrGroup,
-    InvalidStrongTemplate,
-    InvalidInitializationTemplate,
     OdrMember(OdrMemberIdentityError),
     OdrMemberRecord(HashError),
     GeneratedCallable(scoop_identity::GeneratedCallableIdentityError),
@@ -324,28 +344,31 @@ pub enum SourceCallableMaterializationError {
 impl std::fmt::Display for SourceCallableMaterializationError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::MissingOdrGroup => {
-                formatter.write_str("a substituted source callable requires an ODR group")
-            }
-            Self::UnexpectedOdrGroup => formatter
-                .write_str("an unsubstituted source callable cannot belong to an ODR group"),
-            Self::InvalidStrongTemplate => formatter.write_str(
-                "a strong source callable requires a concrete function, constructor, accessor, or generated template",
-            ),
-            Self::InvalidInitializationTemplate => formatter.write_str(
-                "an initialization application source callable requires a generated template",
-            ),
             Self::OdrMember(error) => write!(formatter, "invalid callable ODR member: {error}"),
             Self::OdrMemberRecord(error) => {
-                write!(formatter, "cannot derive callable ODR member identity: {error}")
+                write!(
+                    formatter,
+                    "cannot derive callable ODR member identity: {error}"
+                )
             }
-            Self::GeneratedCallable(error) => write!(formatter, "cannot derive equality identity: {error}"),
+            Self::GeneratedCallable(error) => {
+                write!(formatter, "cannot derive equality identity: {error}")
+            }
             Self::ExactOwner(error) => error.fmt(formatter),
         }
     }
 }
 
-impl std::error::Error for SourceCallableMaterializationError {}
+impl std::error::Error for SourceCallableMaterializationError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::OdrMember(e) => Some(e),
+            Self::OdrMemberRecord(e) => Some(e),
+            Self::GeneratedCallable(e) => Some(e),
+            Self::ExactOwner(e) => Some(e),
+        }
+    }
+}
 
 #[cfg(test)]
 mod tests;

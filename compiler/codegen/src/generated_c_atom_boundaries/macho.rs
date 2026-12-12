@@ -8,8 +8,10 @@ pub(super) fn materialize(
     atoms: &[&DefinitionSymbolPlanV1],
 ) -> Result<Vec<u8>, CodegenError> {
     let layout = MachOLayout::parse(&bytes, target)?;
-    let file = object::File::parse(bytes.as_slice())
-        .map_err(|error| CodegenError::tool(error.to_string(), error))?;
+    let file = object::File::parse(bytes.as_slice()).map_err(|error| {
+        CodegenError::internal_cause(error.to_string(), error)
+            .with_code(scoop_source::DiagnosticCode::ICE2302)
+    })?;
     let eh = file.section_by_name("__eh_frame");
     let eh_ranges = eh
         .as_ref()
@@ -34,7 +36,10 @@ pub(super) fn materialize(
         let primary = layout.require_external_definition(&primary_name)?;
         let primary_section = file
             .section_by_index(object::SectionIndex(primary.section_ordinal() as usize))
-            .map_err(|error| CodegenError::tool(error.to_string(), error))?;
+            .map_err(|error| {
+                CodegenError::internal_cause(error.to_string(), error)
+                    .with_code(scoop_source::DiagnosticCode::ICE2302)
+            })?;
         let primary_end = primary_ends[&(primary_section.index().0, primary.value())];
         for boundary in definition.atom_boundaries() {
             let (section, start, end) = match boundary.atom_role() {

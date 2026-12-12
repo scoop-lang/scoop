@@ -1,5 +1,4 @@
 use super::*;
-use crate::FnVarargOmission;
 
 impl Lowerer {
     pub(crate) fn pending_default_interfaces(&self) -> usize {
@@ -25,60 +24,74 @@ impl Lowerer {
             let mut parameters = Vec::with_capacity(recipe.sources.len());
             let mut complete = true;
             for (index, parameter) in recipe.sources.iter().enumerate() {
-                let key = SourceDefaultKey::new(source_owner, index);
-                let template =
-                    self.default_templates
-                        .get(&key.tuple())
-                        .map(|source| match source {
-                            DefaultExprTemplateRef::Export(source) => *source,
-                            DefaultExprTemplateRef::Local(_) => {
-                                unreachable!("exported parameters use exported defaults")
-                            }
-                        });
-                if matches!(
-                    self.default_preparation.states.get(&key),
-                    Some(PreparationState::Failed)
-                ) {
-                    complete = false;
-                    continue;
-                }
-                let calling = match &parameter.calling {
-                    FnParamCalling::Required => match template {
-                        Some(source) => hir::ExportParameterCalling::Default {
-                            value_type: parameter.ty,
-                            source,
-                        },
-                        None => hir::ExportParameterCalling::Required {
-                            value_type: parameter.ty,
-                        },
-                    },
-                    FnParamCalling::Default { .. } => hir::ExportParameterCalling::Default {
+                let shape = self.source_parameter_calling(
+                    source_owner,
+                    index,
+                    parameter.ty,
+                    &parameter.calling,
+                );
+                let calling = match shape {
+                    ValueParameterCalling::Required => hir::ExportParameterCalling::Required {
                         value_type: parameter.ty,
-                        source: template.expect("a successful declared default is prepared"),
                     },
-                    FnParamCalling::Vararg {
-                        element_ty,
-                        omission,
+                    ValueParameterCalling::Default(DefaultArgumentSource::Ready(
+                        DefaultExprTemplateRef::Export(source),
+                    )) => hir::ExportParameterCalling::Default {
+                        value_type: parameter.ty,
+                        source,
+                    },
+                    ValueParameterCalling::Vararg {
+                        element_type,
+                        array_type,
+                        omission: VarargOmission::EmptyArray,
                     } => {
                         let parameter_type = self.export_vararg_parameter_types.alloc(
                             hir::ExportVarargParameterType {
-                                element_type: *element_ty,
-                                array_type: parameter.ty,
+                                element_type,
+                                array_type,
                             },
                         );
-                        let omission = match (template, omission) {
-                            (Some(source), _) => hir::ExportVarargOmission::Default(source),
-                            (None, FnVarargOmission::EmptyArray) => {
-                                hir::ExportVarargOmission::EmptyArray
-                            }
-                            (None, FnVarargOmission::Default { .. }) => {
-                                unreachable!("a successful declared default is prepared")
-                            }
-                        };
                         hir::ExportParameterCalling::Vararg {
                             parameter_type,
-                            omission,
+                            omission: hir::ExportVarargOmission::EmptyArray,
                         }
+                    }
+                    ValueParameterCalling::Vararg {
+                        element_type,
+                        array_type,
+                        omission:
+                            VarargOmission::Default(DefaultArgumentSource::Ready(
+                                DefaultExprTemplateRef::Export(source),
+                            )),
+                    } => {
+                        let parameter_type = self.export_vararg_parameter_types.alloc(
+                            hir::ExportVarargParameterType {
+                                element_type,
+                                array_type,
+                            },
+                        );
+                        hir::ExportParameterCalling::Vararg {
+                            parameter_type,
+                            omission: hir::ExportVarargOmission::Default(source),
+                        }
+                    }
+                    ValueParameterCalling::Default(source)
+                    | ValueParameterCalling::Vararg {
+                        omission: VarargOmission::Default(source),
+                        ..
+                    } => {
+                        if matches!(
+                            source,
+                            DefaultArgumentSource::Ready(DefaultExprTemplateRef::Local(_))
+                        ) {
+                            self.error(
+                                scoop_source::DiagnosticCode::ICE0501,
+                                parameter.name.span,
+                                "local template in exported default".into(),
+                            );
+                        }
+                        complete = false;
+                        continue;
                     }
                 };
                 parameters.push(hir::ExportValueParameter {

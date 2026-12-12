@@ -12,10 +12,11 @@ mod expression;
 mod floating_calls;
 mod floating_inference;
 mod floating_values;
-pub(super) use floating_calls::{ResolvedConstFloatIntrinsic, evaluate_float_call};
+mod numeric_calls;
 pub(super) use floating_values::{
     evaluate_float_binary, evaluate_float_unary, float_binary_operator,
 };
+pub(super) use numeric_calls::NumericArguments;
 mod dependencies;
 mod integer_authority;
 mod integer_calls;
@@ -23,11 +24,8 @@ mod integer_intrinsics;
 mod integer_values;
 mod lookup;
 
-pub(super) use integer_intrinsics::{ConstIntegerIntrinsicKind, ResolvedConstIntegerIntrinsic};
-pub(super) use integer_values::{
-    IntegerBinaryResult, convert_integer_constant, evaluate_integer_binary,
-    evaluate_integer_no_gc_operation,
-};
+use integer_intrinsics::ConstIntegerIntrinsicKind;
+pub(super) use integer_values::{IntegerBinaryResult, evaluate_integer_unary};
 pub(crate) use integer_values::{evaluate_hir_integer_constant, integer_wrapping_neg};
 
 #[derive(Clone)]
@@ -39,9 +37,9 @@ enum ConstState {
 }
 
 #[derive(Clone)]
-struct EvaluatedConst {
-    value: hir::ConstPropertyValue,
-    ty: hir::TypeId,
+pub(super) struct EvaluatedConst {
+    pub(super) value: hir::ConstPropertyValue,
+    pub(super) ty: hir::TypeId,
 }
 
 fn imported_const_intrinsic_callable(
@@ -259,12 +257,16 @@ impl Lowerer {
                     );
                     return None;
                 };
-                let operation = match operator {
-                    ast::UnOp::Plus => hir::NoGcIntegerOperation::UnaryPlus,
-                    ast::UnOp::Neg => hir::NoGcIntegerOperation::UnaryMinus,
-                    ast::UnOp::Not => {
-                        unreachable!("the outer match selected an integer unary operator")
-                    }
+                let (operation, unary) = if operator == ast::UnOp::Plus {
+                    (
+                        hir::NoGcIntegerOperation::UnaryPlus,
+                        hir::IntegerUnaryOperator::UnaryPlus,
+                    )
+                } else {
+                    (
+                        hir::NoGcIntegerOperation::UnaryMinus,
+                        hir::IntegerUnaryOperator::UnaryMinus,
+                    )
                 };
                 if !self.const_integer_operation_available(
                     hir::IntegerIntrinsicKind::NoGcOperation { kind, operation },
@@ -278,9 +280,8 @@ impl Lowerer {
                     return None;
                 }
                 Some(EvaluatedConst {
-                    value: evaluate_integer_no_gc_operation(operation, value, None)
-                        .expect("a typed unary integer intrinsic accepts one owner operand"),
-                    ty: self.integer_no_gc_result_type(kind, operation),
+                    value: hir::ConstPropertyValue::Integer(evaluate_integer_unary(unary, value)),
+                    ty: operand.ty,
                 })
             }
             (ast::UnOp::Not, hir::ConstPropertyValue::Boolean(value)) => Some(EvaluatedConst {

@@ -111,7 +111,8 @@ pub fn lower_current_cone(
         &signature_types.into_iter().collect::<Vec<_>>(),
         optimization,
         profiling.mode(),
-    );
+    )
+    .map_err(CurrentConeMirLoweringError::SourceCallable)?;
     profiling.apply(&mut module.meta.profiling);
     optimization::run_current(
         &mut module,
@@ -324,6 +325,7 @@ fn lower_runtime_constructors(
 
 #[derive(Debug)]
 pub enum CurrentConeMirLoweringError {
+    SourceCallable(SourceCallableLoweringError),
     MissingSingletonEnsure(scoop_identity::PersistentObjectValueId),
     Occurrences(scoop_hir::DependencyCallOccurrenceError),
     InvalidCoreFunction,
@@ -343,6 +345,9 @@ pub enum CurrentConeMirLoweringError {
 
 impl std::fmt::Display for CurrentConeMirLoweringError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if let Self::SourceCallable(source) = self {
+            return source.fmt(formatter);
+        }
         if let Self::InvalidOutput(source) = self {
             return source.fmt(formatter);
         }
@@ -356,6 +361,7 @@ impl std::fmt::Display for CurrentConeMirLoweringError {
 impl std::error::Error for CurrentConeMirLoweringError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
+            Self::SourceCallable(error) => Some(error),
             Self::Occurrences(error) => Some(error),
             Self::InvalidOutput(error) => Some(error),
             _ => None,

@@ -115,7 +115,7 @@ pub(super) fn annotate_root_plans(
                         if let Some(value) = LiveValue::from_value(*element)
                             && root_scan(
                                 context,
-                                live_value_ty(value, function),
+                                live_value_ty(value, function)?,
                                 structs,
                                 enums,
                                 0,
@@ -236,7 +236,7 @@ pub(super) fn annotate_root_plans(
                             if let Some(value) = LiveValue::from_value(argument.logical_value())
                                 && root_scan(
                                     context,
-                                    live_value_ty(value, function),
+                                    live_value_ty(value, function)?,
                                     structs,
                                     enums,
                                     0,

@@ -794,7 +794,10 @@ fn loop_header_poll_carries_live_managed_root() {
     let live = site.live.as_slice();
     assert_eq!(live.len(), 1);
     assert_eq!(live[0].source, lir::CallerRootSource::Param(1));
-    assert_eq!(live[0].ty, lir::MANAGED_PTR);
+    assert_eq!(
+        live[0].source.storage_type(function),
+        Some(&lir::MANAGED_PTR)
+    );
     assert!(live[0].restore);
     assert_eq!(
         live[0].leaves.as_slice(),

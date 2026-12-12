@@ -73,7 +73,7 @@ impl Lowerer {
         if captures.is_empty() {
             return;
         }
-        session.add_environment(&captures, &[]);
+        session.add_owner_parameters(&captures);
         for parameter in captures {
             let variable = session
                 .variable_for(parameter.id)

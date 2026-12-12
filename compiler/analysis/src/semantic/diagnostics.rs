@@ -65,7 +65,10 @@ impl SemanticSession {
             .iter()
             .find(|diagnostic| diagnostic.kind() == scoop_source::DiagnosticKind::Internal)
         {
-            return Err(ProjectAnalysisError::Internal(internal.message.clone()));
+            return Err(ProjectAnalysisError::Internal {
+                code: internal.code.clone(),
+                message: internal.message.clone(),
+            });
         }
         let mut diagnostics = diagnostics
             .into_iter()

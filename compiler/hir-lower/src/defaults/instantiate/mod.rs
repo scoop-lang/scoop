@@ -1,7 +1,7 @@
 use scoop_hir as hir;
 use std::collections::HashMap;
 
-use crate::defaults::{DefaultArgumentSource, DefaultExprTemplateRef};
+use crate::defaults::DefaultExprTemplateRef;
 use crate::{Lowerer, Type};
 
 mod closures;
@@ -49,14 +49,13 @@ impl Lowerer {
 
     pub(crate) fn instantiate_default(
         &mut self,
-        source: DefaultArgumentSource,
+        template: DefaultExprTemplateRef,
         bindings: &[(hir::TypeParamId, hir::TypeId)],
         receiver: Option<&hir::Expr>,
         value_parameters: &[hir::Expr],
         call_span: scoop_ast::Span,
         sink: &mut Vec<hir::Statement>,
     ) -> Option<hir::Expr> {
-        let template = self.resolve_default_argument(source, call_span)?;
         let (template, captures, template_bindings) = match template {
             DefaultExprTemplateRef::Local(template) => {
                 let template = self.local_default_exprs[template].clone();

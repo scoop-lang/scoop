@@ -52,22 +52,20 @@ impl Lowerer {
         let patterns = input
             .argument_map
             .inference_patterns(&input.signature.value_parameters);
-        let (mut session, environment) =
-            self.declaration_applicability_session(DeclarationApplicabilityInput {
-                availability: input.signature.availability,
-                owner_parameters: &input.signature.owner_parameters,
-                callable_parameters: &input.signature.callable_parameters,
-                type_arguments: input.type_arguments,
-                explicit_arguments: input.explicit_arguments,
-                bound_receiver: input.bound_receiver,
-            });
+        let mut session = self.declaration_applicability_session(DeclarationApplicabilityInput {
+            availability: input.signature.availability,
+            owner_parameters: &input.signature.owner_parameters,
+            callable_parameters: &input.signature.callable_parameters,
+            type_arguments: input.type_arguments,
+            explicit_arguments: input.explicit_arguments,
+            bound_receiver: input.bound_receiver,
+        });
         let diagnostics_before = self.diagnostics.len();
         let inferred = self.infer_contextual_arguments(ArgumentInferenceInput {
             expressions: input.expressions,
             patterns: &patterns,
             parameters: &parameters,
             session: &mut session,
-            environment,
             result: input.result,
             expected_result: input.expected_result,
             forced_hint: input.forced_hint,

@@ -30,6 +30,7 @@ impl Lowerer {
         .cloned()
         .unwrap_or_default();
         if source_parameters.len() != parameters.len() || parameters.len() != callings.len() {
+            self.reject_parameter_interface(source_owner);
             return;
         }
         let sources = source_parameters

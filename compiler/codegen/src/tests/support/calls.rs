@@ -129,13 +129,11 @@ pub(in crate::tests) fn test_safepoint(raw: u64) -> scoop_lir::SafepointSiteRef 
 
 pub(in crate::tests) fn statepoint_value(
     source: scoop_lir::CallerRootSource,
-    ty: LirType,
     offsets: &[u64],
 ) -> scoop_lir::StatepointLiveValue {
     scoop_lir::StatepointLiveValue {
         restore: true,
         source,
-        ty,
         leaves: scoop_lir::ManagedLeafPaths::new(
             offsets
                 .iter()

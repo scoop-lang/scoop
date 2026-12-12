@@ -11,6 +11,7 @@ mod resolve;
 pub(crate) enum DefaultArgumentSource {
     Ready(DefaultExprTemplateRef),
     Parameter(SourceDefaultKey),
+    InvalidSignature,
 }
 
 #[derive(Clone)]
@@ -34,21 +35,91 @@ struct ParameterRecipe {
     kind: RecipeKind,
     // Shared initializers can register another executable copy of a local callable.
     observe_source: bool,
+    order: usize,
 }
-#[derive(Clone, Copy)]
+type DefaultErrors = Rc<hir::NonEmptyVec<ast::Diagnostic>>;
+
+#[derive(Clone)]
 enum PreparationState {
-    Active,
-    Failed,
+    Active(usize),
+    Ready(DefaultExprTemplateRef),
+    Failed(DefaultErrors),
 }
+
+#[derive(Clone, Copy)]
+enum Request {
+    Declaration,
+    Inherited,
+    Omitted { file: usize, span: ast::Span },
+}
+
+#[derive(Clone, Copy)]
+struct Frame {
+    key: SourceDefaultKey,
+    request: Request,
+    unavailable: bool,
+}
+
+pub(crate) enum DefaultFailure {
+    Diagnosed(DefaultErrors),
+    Unavailable,
+    Cancelled,
+}
+
+type Prepared = Result<DefaultExprTemplateRef, DefaultFailure>;
 
 #[derive(Clone, Default)]
 pub(crate) struct DefaultPreparation {
     recipes: HashMap<SourceParameterOwner, Rc<ParameterRecipe>>,
     export_order: Vec<hir::ExportParameterOwner>,
     states: HashMap<SourceDefaultKey, PreparationState>,
+    active: Vec<Frame>,
+    invalid_signatures: std::collections::HashSet<SourceParameterOwner>,
+}
+
+impl DefaultPreparation {
+    pub(crate) fn dependency_unavailable(&self) -> bool {
+        self.active.last().is_some_and(|frame| frame.unavailable)
+    }
+
+    pub(crate) fn mark_dependency_unavailable(&mut self) {
+        if let Some(frame) = self.active.last_mut() {
+            frame.unavailable = true;
+        }
+    }
+
+    pub(super) fn argument(&self, key: SourceDefaultKey) -> DefaultArgumentSource {
+        if self.invalid_signatures.contains(&key.owner) {
+            return DefaultArgumentSource::InvalidSignature;
+        }
+        self.ready(key).map_or(
+            DefaultArgumentSource::Parameter(key),
+            DefaultArgumentSource::Ready,
+        )
+    }
+
+    pub(crate) fn ready(&self, key: SourceDefaultKey) -> Option<DefaultExprTemplateRef> {
+        match self.states.get(&key) {
+            Some(PreparationState::Ready(template)) => Some(*template),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn templates(
+        &self,
+    ) -> impl Iterator<Item = (SourceParameterOwner, DefaultExprTemplateRef)> + '_ {
+        self.states.iter().filter_map(|(key, state)| match state {
+            PreparationState::Ready(template) => Some((key.owner, *template)),
+            _ => None,
+        })
+    }
 }
 
 impl Lowerer {
+    pub(super) fn reject_parameter_interface(&mut self, owner: SourceParameterOwner) {
+        self.default_preparation.invalid_signatures.insert(owner);
+    }
+
     pub(crate) fn complete_constructor_default_context(
         &mut self,
         class: hir::ClassId,
@@ -77,6 +148,7 @@ impl Lowerer {
             file: self.current_file,
             paths: self.definition_paths.clone(),
             observe_source: self.editing_prepared_bodies.is_some(),
+            order: self.default_preparation.recipes.len(),
         };
         assert!(
             self.default_preparation
@@ -125,7 +197,7 @@ impl Lowerer {
                         ..
                     }
             ) {
-                self.prepare_default(SourceDefaultKey::new(owner, index), source.name.span);
+                self.check_default(SourceDefaultKey::new(owner, index));
             }
         }
     }

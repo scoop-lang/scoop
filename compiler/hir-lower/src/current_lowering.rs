@@ -62,13 +62,55 @@ pub fn lower_current_export_with_cancellation(
     })
 }
 
+/// A driver lowering failure always has a primary error, even if warnings came first.
+#[derive(Debug)]
+pub struct CurrentHirFailure {
+    warnings: Vec<SourceDiagnostic>,
+    error: Box<SourceDiagnostic>,
+    rest: std::vec::IntoIter<SourceDiagnostic>,
+}
+
+impl CurrentHirFailure {
+    fn new(diagnostics: Vec<SourceDiagnostic>) -> Self {
+        let mut warnings = Vec::new();
+        let mut rest = diagnostics.into_iter();
+        let error = loop {
+            match rest.next() {
+                Some(d) if d.severity == scoop_source::DiagnosticSeverity::Warning => {
+                    warnings.push(d)
+                }
+                Some(error) => break error,
+                None => {
+                    break SourceDiagnostic::internal(
+                        scoop_source::DiagnosticCode::ICE0501,
+                        "current Cone HIR lowering failed without an error diagnostic",
+                    );
+                }
+            }
+        };
+        Self {
+            warnings,
+            error: Box::new(error),
+            rest,
+        }
+    }
+
+    pub fn into_parts(self) -> (scoop_source::DiagnosticIdentifier, Vec<SourceDiagnostic>) {
+        let primary = self.error.code.clone();
+        let mut diagnostics = self.warnings;
+        diagnostics.push(*self.error);
+        diagnostics.extend(self.rest);
+        (primary, diagnostics)
+    }
+}
+
 /// Lowers current sources, asking the driver to fill missing interface bodies.
 pub fn lower_current_cone_with_generator(
     requested: scoop_identity::RequestedConeKind,
     input: &CurrentConeSources<'_, '_>,
     generator: &mut dyn hir::MethodBodyGenerator,
-) -> Result<hir::DependencyHirOutput, Vec<SourceDiagnostic>> {
-    lower_current_mode(requested, input, false, Some(generator))
+) -> Result<hir::DependencyHirOutput, CurrentHirFailure> {
+    lower_current_mode(requested, input, false, Some(generator)).map_err(CurrentHirFailure::new)
 }
 
 /// Builds the current Cone's tests with a generated executable entry.
@@ -87,13 +129,14 @@ pub fn lower_current_tests(
 pub fn lower_current_tests_with_generator(
     input: &CurrentConeSources<'_, '_>,
     generator: &mut dyn hir::MethodBodyGenerator,
-) -> Result<hir::DependencyHirOutput, Vec<SourceDiagnostic>> {
+) -> Result<hir::DependencyHirOutput, CurrentHirFailure> {
     lower_current_mode(
         scoop_identity::RequestedConeKind::Executable,
         input,
         true,
         Some(generator),
     )
+    .map_err(CurrentHirFailure::new)
 }
 
 fn lower_current_mode(
@@ -288,5 +331,29 @@ impl Lowerer {
             diagnostic.resolve_sources(&sources);
         }
         diagnostics
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use scoop_source::{DiagnosticCode as C, DiagnosticSeverity as S};
+
+    #[test]
+    fn lowering_failure_preserves_order_and_uses_the_first_error() {
+        let warning = SourceDiagnostic::without_location(C::W0801, S::Warning, "unused");
+        let errors = vec![
+            warning.clone(),
+            SourceDiagnostic::without_location(C::E0501, S::Error, "first"),
+            SourceDiagnostic::without_location(C::E0701, S::Error, "second"),
+        ];
+        let (primary, diagnostics) = CurrentHirFailure::new(errors.clone()).into_parts();
+        assert_eq!(primary, C::E0501);
+        assert_eq!(diagnostics, errors);
+        for input in [vec![], vec![warning]] {
+            let (primary, diagnostics) = CurrentHirFailure::new(input).into_parts();
+            assert_eq!(primary, C::ICE0501);
+            assert_eq!(diagnostics.last().unwrap().code, primary);
+        }
     }
 }

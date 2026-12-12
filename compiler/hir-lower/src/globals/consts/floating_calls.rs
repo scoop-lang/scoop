@@ -1,4 +1,3 @@
-use super::floating_values::{convert_float_constant, evaluate_float_binary, evaluate_float_unary};
 use super::*;
 
 pub(in crate::globals) struct ResolvedConstFloatIntrinsic {
@@ -59,66 +58,7 @@ impl Lowerer {
         None
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub(in crate::globals::consts) fn evaluate_const_float_call(
-        &mut self,
-        resolved: ResolvedConstFloatIntrinsic,
-        receiver: EvaluatedConst,
-        args: &[ast::CallArgument],
-        file: usize,
-        declarations: &[PendingConst<'_>],
-        ordinary: &[PendingOrdinary<'_>],
-        states: &mut [ConstState],
-        stack: &mut Vec<usize>,
-        span: ast::Span,
-    ) -> Option<EvaluatedConst> {
-        if !resolved.arguments_match(args) {
-            self.error(
-                scoop_source::DiagnosticCode::ICE0501,
-                span,
-                "const floating intrinsic arguments do not match its declaration".into(),
-            );
-            return None;
-        }
-        let right = if let [argument] = args {
-            let value = self.evaluate_const_expression(
-                &argument.expression,
-                Some(receiver.ty),
-                file,
-                declarations,
-                ordinary,
-                states,
-                stack,
-            )?;
-            if !self.types_equal(receiver.ty, value.ty) {
-                self.error(
-                    scoop_source::DiagnosticCode::E0501,
-                    argument.span,
-                    format!(
-                        "const floating intrinsic expected {}, found {}",
-                        self.type_name(receiver.ty),
-                        self.type_name(value.ty)
-                    ),
-                );
-                return None;
-            }
-            Some(value.value)
-        } else {
-            None
-        };
-        let value = evaluate_float_call(resolved.kind, receiver.value, right);
-        let ty = self.float_const_result_type(&value)?;
-        self.observe_constant_intrinsic(
-            span,
-            resolved.callable,
-            &resolved.parameters,
-            (!args.is_empty()).then_some(receiver.ty),
-            ty,
-        );
-        Some(EvaluatedConst { value, ty })
-    }
-
-    pub(in crate::globals) fn float_const_result_type(
+    pub(in crate::globals) fn numeric_const_result_type(
         &mut self,
         value: &hir::ConstPropertyValue,
     ) -> Option<hir::TypeId> {
@@ -127,49 +67,8 @@ impl Lowerer {
             hir::ConstPropertyValue::Integer(value) => self.integer_type(value.kind()),
             hir::ConstPropertyValue::Boolean(_) => self.boolean,
             _ => {
-                unreachable!("floating operations have numeric or Boolean results")
+                unreachable!("numeric operations have numeric or Boolean results")
             }
         })
-    }
-}
-
-impl ResolvedConstFloatIntrinsic {
-    pub(in crate::globals) fn arguments_match(&self, arguments: &[ast::CallArgument]) -> bool {
-        self.parameters.len() == arguments.len()
-            && self
-                .parameters
-                .iter()
-                .zip(arguments)
-                .all(|(name, argument)| {
-                    matches!(argument.spread, ast::SpreadSyntax::Plain)
-                        && match &argument.name {
-                            ast::CallArgumentName::Positional => true,
-                            ast::CallArgumentName::TrailingLambda => false,
-                            ast::CallArgumentName::Named(found) => found.text == *name,
-                        }
-                })
-    }
-}
-
-pub(in crate::globals) fn evaluate_float_call(
-    intrinsic: hir::FloatIntrinsicKind,
-    receiver: hir::ConstPropertyValue,
-    argument: Option<hir::ConstPropertyValue>,
-) -> hir::ConstPropertyValue {
-    match (intrinsic, receiver, argument) {
-        (
-            hir::FloatIntrinsicKind::Unary { operation, .. },
-            hir::ConstPropertyValue::Float(value),
-            None,
-        ) => evaluate_float_unary(operation, value),
-        (
-            hir::FloatIntrinsicKind::Binary { operation, .. },
-            hir::ConstPropertyValue::Float(lhs),
-            Some(hir::ConstPropertyValue::Float(rhs)),
-        ) => evaluate_float_binary(operation, lhs, rhs),
-        (hir::FloatIntrinsicKind::Conversion(conversion), value, None) => {
-            convert_float_constant(conversion, value)
-        }
-        _ => unreachable!("constant call operands have the resolved intrinsic signature"),
     }
 }

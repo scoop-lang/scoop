@@ -168,6 +168,7 @@ fn partial_mapping_still_rejects_already_decidable_argument_errors() {
                 ..positional(false)
             }],
             ArgumentShapeFailure::UnknownName {
+                source: SourceInputId::from_index(0),
                 name: "unknown".into(),
             },
         ),
@@ -184,6 +185,7 @@ fn partial_mapping_still_rejects_already_decidable_argument_errors() {
         (
             vec![positional(true)],
             ArgumentShapeFailure::SpreadForRegular {
+                source: SourceInputId::from_index(0),
                 name: "first".into(),
             },
         ),

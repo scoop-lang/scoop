@@ -36,20 +36,13 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
         &self,
         source: scoop_lir::CallerRootSource,
     ) -> Result<&LirType, CodegenError> {
-        match source {
-            scoop_lir::CallerRootSource::Param(index) => self
-                .function
-                .signature
-                .arguments()
-                .get(index as usize)
-                .map(scoop_lir::AbiArgument::logical_storage_type)
-                .ok_or_else(|| {
-                    CodegenError::internal(format!("statepoint param {index} is out of range"))
-                        .with_code(scoop_source::DiagnosticCode::ICE1101)
-                }),
-            scoop_lir::CallerRootSource::Local(id) => Ok(self.function.locals[id].ty()),
-            scoop_lir::CallerRootSource::Temp(id) => Ok(&self.function.temps[id].ty),
-        }
+        source.storage_type(self.function).ok_or_else(|| {
+            CodegenError::internal(format!(
+                "statepoint source {source:?} is out of range in @{}",
+                self.function.symbol()
+            ))
+            .with_code(scoop_source::DiagnosticCode::ICE1101)
+        })
     }
 
     pub(super) fn root_source_storage(
@@ -72,7 +65,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                     self.structs,
                     self.enums,
                     self.managed_address_space,
-                    self.function.locals[id].ty(),
+                    source_ty,
                 )?,
             }),
             scoop_lir::CallerRootSource::Param(_) | scoop_lir::CallerRootSource::Temp(_) => {
@@ -96,14 +89,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
         let mut leaves = Vec::new();
         for item in live.as_slice() {
             let source_ty = self.statepoint_source_type(item.source)?;
-            if source_ty != &item.ty {
-                return Err(CodegenError::internal(format!(
-                    "statepoint {} source type is incomplete or inconsistent",
-                    safepoint.get()
-                ))
-                .with_code(scoop_source::DiagnosticCode::ICE1101));
-            }
-            if machine_types::contains_machine_scalar(self.structs, self.enums, &item.ty) {
+            if machine_types::contains_machine_scalar(self.structs, self.enums, source_ty) {
                 return Err(CodegenError::internal(format!(
                     "statepoint {} cannot treat an internal machine scalar as a managed root",
                     safepoint.get()
@@ -115,7 +101,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                 self.structs,
                 self.enums,
                 self.managed_address_space,
-                &item.ty,
+                source_ty,
             )?;
             let storage = match item.source {
                 scoop_lir::CallerRootSource::Local(id) => self.local_pointer(id)?,
@@ -195,7 +181,7 @@ impl<'ctx> FnEmitter<'_, 'ctx> {
                         .value
                         .into()
                 }
-                _ if self.is_interface_storage(&item.ty) => self.interface_with_object(
+                _ if self.is_interface_storage(source_ty) => self.interface_with_object(
                     storage,
                     leaves
                         .last()

@@ -12,7 +12,6 @@ fn fixture(size: u64, references: Vec<u64>) -> (Module, TempId) {
         site,
         statepoint_live(vec![statepoint_value(
             scoop_lir::CallerRootSource::Param(0),
-            MANAGED_PTR,
             &[0],
         )]),
     );
@@ -150,8 +149,8 @@ fn reference_initialization_stops_at_observation_address_and_call() {
                 set_managed_live(
                     &mut site,
                     statepoint_live(vec![
-                        statepoint_value(scoop_lir::CallerRootSource::Param(0), MANAGED_PTR, &[0]),
-                        statepoint_value(scoop_lir::CallerRootSource::Temp(out), MANAGED_PTR, &[0]),
+                        statepoint_value(scoop_lir::CallerRootSource::Param(0), &[0]),
+                        statepoint_value(scoop_lir::CallerRootSource::Temp(out), &[0]),
                     ]),
                 );
                 Instruction::Call { site }

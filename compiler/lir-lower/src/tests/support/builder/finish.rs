@@ -173,19 +173,11 @@ impl Builder {
                 Vec::new(),
             );
             let owner = PersistentFunctionId::from_source_declaration(&declaration).unwrap();
-            let materialization = CallableMaterialization::new(
-                CallableTemplateOwner::Function(owner),
-                CallableMaterializationContext::NoSubstitution,
-            );
-            source_callables.push(
-                mir::SourceCallableMaterialization::new(
-                    function_id,
-                    materialization,
-                    ExactCallableSignature::new(Effect::Ordinary, None, parameters, result),
-                    None,
-                )
-                .unwrap(),
-            );
+            source_callables.push(mir::SourceCallableMaterialization::strong(
+                function_id,
+                scoop_identity::StrongCallableDefinitionOwner::Function(owner),
+                ExactCallableSignature::new(Effect::Ordinary, None, parameters, result),
+            ));
         }
         let source_exact_types = mir::SourceExactTypeIdentities::checked(exact_types).unwrap();
         let source_callable_materializations =

@@ -239,3 +239,31 @@ fn named_infix_syntax_shares_the_original_target_with_body_calls() {
     let target = index.targets_at(&at(FILE, text, "shl 1L", 3))[0];
     assert_eq!(index.references_to(target).count(), 2);
 }
+
+#[test]
+fn bad_numeric_arguments_are_source_errors_and_preserve_independent_diagnostics() {
+    use scoop_source::DiagnosticCode as C;
+    for (expression, code, needle) in [
+        ("3L.toInt(1)", C::E0701, "3L.toInt(1)"),
+        ("7.compareTo(rhs = 3)", C::E0702, "rhs"),
+        ("(1.5).plus(rhs = 2.0)", C::E0702, "rhs"),
+        ("8.div(rhs = 2)", C::E0702, "rhs"),
+        ("3.plus(*1)", C::E0707, "*"),
+        ("3 shiftBits 2L", C::E1518, "shiftBits"),
+        ("2.plus(other = 3L.toInt(1))", C::E0701, "3L.toInt(1)"),
+    ] {
+        let invalid = format!("const val invalid: Int = {expression}");
+        let zero = "const val zero: Int = 1 / 0";
+        for text in [format!("{invalid}\n{zero}"), format!("{zero}\n{invalid}")] {
+            let analysis = analyze_files(&[(FILE, &text)]);
+            let diagnostics = analysis.diagnostics();
+            assert_eq!(diagnostics.len(), 2, "{expression}: {diagnostics:?}");
+            assert!(diagnostics.iter().any(|d| d.code == C::E1519));
+            assert!(
+                diagnostics.iter().any(|d| d.code == code
+                    && d.span() == Some(at(FILE, &text, needle, needle.len()).span)),
+                "{expression}: {diagnostics:?}"
+            );
+        }
+    }
+}

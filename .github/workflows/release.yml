@@ -404,19 +404,16 @@ jobs:
           AWS_RETRY_MODE: standard
           AWS_MAX_ATTEMPTS: '4'
           RELEASE_VERSION: ${{ needs.version.outputs.version }}
-          PRERELEASE: ${{ needs.version.outputs.prerelease }}
         run: |
           : "${R2_ACCOUNT_ID:?Set the R2_ACCOUNT_ID repository variable}"
           : "${R2_BUCKET_NAME:?Set the R2_BUCKET_NAME repository variable}"
           : "${AWS_ACCESS_KEY_ID:?Set the R2_ACCESS_KEY_ID repository secret}"
           : "${AWS_SECRET_ACCESS_KEY:?Set the R2_SECRET_ACCESS_KEY repository secret}"
-          options=()
-          if [[ "$PRERELEASE" == false ]]; then options+=(--latest); fi
           python3 scripts/publish_release.py packages/manifest.toml \
             --bucket "$R2_BUCKET_NAME" \
             --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" \
-            "${options[@]}"
-          echo "Published Scoop $RELEASE_VERSION to s3://$R2_BUCKET_NAME/" >> "$GITHUB_STEP_SUMMARY"
+            --latest
+          echo "Published Scoop $RELEASE_VERSION to s3://$R2_BUCKET_NAME/ and updated [latest.toml](https://release.scoop-lang.org/latest.toml)" >> "$GITHUB_STEP_SUMMARY"
       - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}

@@ -27,7 +27,6 @@ fn initialization_ready_path_keeps_roots_and_runtime_only_on_the_slow_edge() {
     };
     call.live = statepoint_live(vec![statepoint_value(
         scoop_lir::CallerRootSource::Param(1),
-        MANAGED_PTR,
         &[0],
     )]);
     let mut blocks = Arena::default();

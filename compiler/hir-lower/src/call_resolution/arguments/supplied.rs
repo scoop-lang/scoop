@@ -75,11 +75,13 @@ impl<D: Copy> SuppliedArgumentMap<D> {
                         ParameterCalling::Required | ParameterCalling::Default(_) => {
                             if mapped[next].is_some() {
                                 return Err(ArgumentShapeFailure::DuplicateParameter {
+                                    source,
                                     name: parameter.name.to_owned(),
                                 });
                             }
                             if argument.spread {
                                 return Err(ArgumentShapeFailure::SpreadForRegular {
+                                    source,
                                     name: parameter.name.to_owned(),
                                 });
                             }
@@ -121,12 +123,14 @@ impl<D: Copy> SuppliedArgumentMap<D> {
                         .position(|parameter| parameter.name == name)
                     else {
                         return Err(ArgumentShapeFailure::UnknownName {
+                            source,
                             name: name.to_owned(),
                         });
                     };
                     let parameter = &parameters[index];
                     if mapped[index].is_some() {
                         return Err(ArgumentShapeFailure::DuplicateParameter {
+                            source,
                             name: parameter.name.to_owned(),
                         });
                     }
@@ -134,6 +138,7 @@ impl<D: Copy> SuppliedArgumentMap<D> {
                         ParameterCalling::Required | ParameterCalling::Default(_) => {
                             if argument.spread {
                                 return Err(ArgumentShapeFailure::SpreadForRegular {
+                                    source,
                                     name: parameter.name.to_owned(),
                                 });
                             }

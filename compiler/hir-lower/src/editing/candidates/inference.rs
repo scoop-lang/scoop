@@ -87,15 +87,14 @@ impl Lowerer {
                 .resolve_call_type_args(&call.type_args)
                 .ok_or(U::BodyFailure)?,
         };
-        let (mut session, environment) =
-            state.declaration_applicability_session(DeclarationApplicabilityInput {
-                availability: signature.availability,
-                owner_parameters: &signature.owner_parameters,
-                callable_parameters: &signature.callable_parameters,
-                type_arguments,
-                explicit_arguments: &explicit,
-                bound_receiver: receiver,
-            });
+        let mut session = state.declaration_applicability_session(DeclarationApplicabilityInput {
+            availability: signature.availability,
+            owner_parameters: &signature.owner_parameters,
+            callable_parameters: &signature.callable_parameters,
+            type_arguments,
+            explicit_arguments: &explicit,
+            bound_receiver: receiver,
+        });
         let parameters = signature
             .owner_parameters
             .iter()
@@ -111,7 +110,6 @@ impl Lowerer {
             patterns: &patterns[..expressions.len()],
             parameters: &ids,
             session: &mut session,
-            environment,
             result: DeclarationResult::Known(signature.return_type),
             expected_result: None,
             forced_hint: None,

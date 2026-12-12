@@ -133,8 +133,8 @@ impl Lowerer {
             probe.type_params_in_scope.push(parameter.clone());
         }
 
-        let mut session = InferenceSession::new();
-        session.add_environment(target.owner_parameters, target.callable_parameters);
+        let mut session =
+            InferenceSession::new(target.owner_parameters, target.callable_parameters);
         probe.bind_forwarding_captures(&mut session, target);
         probe.add_declaration_bounds(
             &mut session,

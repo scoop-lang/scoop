@@ -19,26 +19,17 @@ impl InferenceSessionId {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) struct InferenceEnvironmentId(u32);
-
-impl InferenceEnvironmentId {
-    pub(crate) const fn index(self) -> usize {
-        self.0 as usize
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct OwnerInferenceVariableId {
     session: InferenceSessionId,
-    environment: InferenceEnvironmentId,
-    index: u32,
+    slot: usize,
+    index: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct CallableInferenceVariableId {
     session: InferenceSessionId,
-    environment: InferenceEnvironmentId,
-    index: u32,
+    slot: usize,
+    index: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -48,17 +39,17 @@ pub(crate) enum InferenceVariableId {
 }
 
 impl InferenceVariableId {
-    pub(crate) const fn session(self) -> InferenceSessionId {
+    const fn slot(self) -> usize {
         match self {
-            Self::Owner(variable) => variable.session,
-            Self::Callable(variable) => variable.session,
+            Self::Owner(variable) => variable.slot,
+            Self::Callable(variable) => variable.slot,
         }
     }
 
     pub(crate) const fn group_index(self) -> usize {
         match self {
-            Self::Owner(variable) => variable.index as usize,
-            Self::Callable(variable) => variable.index as usize,
+            Self::Owner(variable) => variable.index,
+            Self::Callable(variable) => variable.index,
         }
     }
 }
@@ -325,100 +316,78 @@ impl std::fmt::Display for InferenceInvariantError {
 }
 impl std::error::Error for InferenceInvariantError {}
 
-#[derive(Debug, Clone)]
-struct InferenceEnvironment {
-    owner_variables: Vec<OwnerInferenceVariableId>,
-    callable_variables: Vec<CallableInferenceVariableId>,
-}
-
-/// One isolated inference graph. Environments let pairwise specificity put
-/// both declarations in a single graph while retaining the owner/callable
-/// distinction for each declaration.
-#[derive(Debug, Clone)]
+/// The first two variable groups belong to the selected declaration.
+/// Conditional requirements and forwarding captures add private variables
+/// after them and never become arguments of the declaration.
+#[derive(Debug)]
 pub(crate) struct InferenceSession {
     id: InferenceSessionId,
-    environments: Vec<InferenceEnvironment>,
+    owner_variables: Vec<OwnerInferenceVariableId>,
+    callable_variables: Vec<CallableInferenceVariableId>,
     variables: Vec<InferenceVariableId>,
     by_parameter: HashMap<hir::TypeParamId, InferenceVariableId>,
     constraints: Vec<ConstraintRecord>,
 }
 
 impl InferenceSession {
-    pub(crate) fn new() -> Self {
-        Self {
+    pub(crate) fn new(
+        owner_parameters: &[hir::TypeParamDecl],
+        callable_parameters: &[hir::TypeParamDecl],
+    ) -> Self {
+        let mut session = Self {
             id: InferenceSessionId::fresh(),
-            environments: Vec::new(),
+            owner_variables: Vec::new(),
+            callable_variables: Vec::new(),
             variables: Vec::new(),
             by_parameter: HashMap::new(),
             constraints: Vec::new(),
+        };
+        session.owner_variables = session.add_owner_parameters(owner_parameters);
+        for (index, parameter) in callable_parameters.iter().enumerate() {
+            let variable = CallableInferenceVariableId {
+                session: session.id,
+                slot: session.variables.len(),
+                index,
+            };
+            session.register_parameter(parameter.id, variable.into());
+            session.callable_variables.push(variable);
         }
+        session
     }
 
-    pub(crate) fn add_environment(
+    pub(super) fn add_owner_parameters(
         &mut self,
-        owner_parameters: &[hir::TypeParamDecl],
-        callable_parameters: &[hir::TypeParamDecl],
-    ) -> InferenceEnvironmentId {
-        let environment = InferenceEnvironmentId(
-            u32::try_from(self.environments.len())
-                .expect("inference environment count exceeds u32"),
-        );
-        let owner_variables = owner_parameters
+        parameters: &[hir::TypeParamDecl],
+    ) -> Vec<OwnerInferenceVariableId> {
+        parameters
             .iter()
             .enumerate()
             .map(|(index, parameter)| {
                 let variable = OwnerInferenceVariableId {
                     session: self.id,
-                    environment,
-                    index: u32::try_from(index)
-                        .expect("owner inference variable count exceeds u32"),
+                    slot: self.variables.len(),
+                    index,
                 };
                 self.register_parameter(parameter.id, variable.into());
                 variable
             })
-            .collect();
-        let callable_variables = callable_parameters
-            .iter()
-            .enumerate()
-            .map(|(index, parameter)| {
-                let variable = CallableInferenceVariableId {
-                    session: self.id,
-                    environment,
-                    index: u32::try_from(index)
-                        .expect("callable inference variable count exceeds u32"),
-                };
-                self.register_parameter(parameter.id, variable.into());
-                variable
-            })
-            .collect();
-        self.environments.push(InferenceEnvironment {
-            owner_variables,
-            callable_variables,
-        });
-        environment
+            .collect()
     }
 
     fn register_parameter(&mut self, parameter: hir::TypeParamId, variable: InferenceVariableId) {
-        assert_eq!(variable.session(), self.id);
         assert!(
             self.by_parameter.insert(parameter, variable).is_none(),
-            "one declaration type parameter cannot occur in two inference environments"
+            "one declaration type parameter cannot occur twice in an inference session"
         );
         self.variables.push(variable);
     }
 
-    pub(crate) fn owner_variables(
-        &self,
-        environment: InferenceEnvironmentId,
-    ) -> &[OwnerInferenceVariableId] {
-        &self.environments[environment.index()].owner_variables
+    pub(crate) fn owner_variables(&self) -> &[OwnerInferenceVariableId] {
+        &self.owner_variables
     }
 
-    pub(crate) fn callable_variables(
-        &self,
-        environment: InferenceEnvironmentId,
-    ) -> &[CallableInferenceVariableId] {
-        &self.environments[environment.index()].callable_variables
+    pub(crate) fn callable_variables(&self) -> &[CallableInferenceVariableId] {
+        &self.callable_variables
     }
 
     pub(crate) fn variable_for(&self, parameter: hir::TypeParamId) -> Option<InferenceVariableId> {
@@ -430,10 +399,6 @@ impl InferenceSession {
             .push(ConstraintRecord { constraint, origin });
     }
 
-    pub(crate) const fn id(&self) -> InferenceSessionId {
-        self.id
-    }
-
     pub(crate) fn variables(&self) -> &[InferenceVariableId] {
         &self.variables
     }
@@ -443,19 +408,8 @@ impl InferenceSession {
     }
 
     pub(crate) fn variable_index(&self, variable: InferenceVariableId) -> Option<usize> {
-        (variable.session() == self.id)
-            .then(|| {
-                self.variables
-                    .iter()
-                    .position(|candidate| *candidate == variable)
-            })
-            .flatten()
-    }
-}
-
-impl Default for InferenceSession {
-    fn default() -> Self {
-        Self::new()
+        let slot = variable.slot();
+        (self.variables.get(slot) == Some(&variable)).then_some(slot)
     }
 }
 

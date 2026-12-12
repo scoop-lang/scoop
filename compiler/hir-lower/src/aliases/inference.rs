@@ -24,17 +24,16 @@ impl Lowerer {
             return_type: alias.target,
         };
         let mapped = self.alias_constructor_signature(alias, &signature, explicit, span)?;
-        let (mut session, environment) =
-            self.declaration_applicability_session(DeclarationApplicabilityInput {
-                availability: mapped.signature.availability,
-                owner_parameters: &[],
-                callable_parameters: &mapped.signature.callable_parameters,
-                type_arguments: DeclarationTypeArguments::Callable {
-                    owner_arguments: &[],
-                },
-                explicit_arguments: &mapped.explicit,
-                bound_receiver: None,
-            });
+        let mut session = self.declaration_applicability_session(DeclarationApplicabilityInput {
+            availability: mapped.signature.availability,
+            owner_parameters: &[],
+            callable_parameters: &mapped.signature.callable_parameters,
+            type_arguments: DeclarationTypeArguments::Callable {
+                owner_arguments: &[],
+            },
+            explicit_arguments: &mapped.explicit,
+            bound_receiver: None,
+        });
         if let Some(expected) =
             expected.filter(
                 |expected| match (&self.types[alias.target], &self.types[*expected]) {
@@ -60,7 +59,7 @@ impl Lowerer {
         }
         match self.solve_constraints(&session) {
             Ok(solution) => {
-                let arguments = solution.arguments_for(&session, environment).callable;
+                let arguments = solution.callable;
                 let bindings = mapped
                     .signature
                     .callable_parameters

@@ -14,7 +14,6 @@ impl Lowerer {
             patterns,
             parameters,
             session,
-            environment,
             result,
             mut expected_result,
             forced_hint,
@@ -27,7 +26,7 @@ impl Lowerer {
             .collect::<Vec<_>>();
         let mut independent_failures = (0..expressions.len()).map(|_| None).collect::<Vec<_>>();
         let initial = self
-            .solve_constraints_partially(session, environment)
+            .solve_constraints_partially(session)
             .map_err(|failure| {
                 Box::new(ArgumentInferenceFailure {
                     arguments: values.clone(),
@@ -99,7 +98,7 @@ impl Lowerer {
             let partial = match previous.take() {
                 Some(partial) => partial,
                 None => {
-                    match self.solve_constraints_partially(session, environment) {
+                    match self.solve_constraints_partially(session) {
                         Ok(partial) => partial,
                         Err(constraint) => {
                             let constraint = match constraint {

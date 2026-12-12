@@ -64,7 +64,7 @@ R2 发布索引按组件分配路径。共享目标使用 `<版本>/targets/<文
 
 安装器默认从 `https://release.scoop-lang.org/versions/<version>.toml` 读取精确版本。该索引继续使用 schema 3；例如共享目标的 `archives.<id>.path` 为 `../<version>/targets/<文件名>`，相对于索引 URL 解析后指向同一发行的归档。GitHub Release 保留打包时的 `manifest.toml` 及原归档文件名。
 
-根目录的 `latest.toml` 使用独立的 schema 1，指向已完整发布的稳定版本：
+[根目录的 `latest.toml`](https://release.scoop-lang.org/latest.toml) 使用独立的 schema 1，指向最近一次在 R2 完成归档和固定索引上传的工具链版本，包含预发布版本。
 
 ```toml
 schema = 1
@@ -72,6 +72,6 @@ release = "1.2.3"
 manifest = "versions/1.2.3.toml"
 ```
 
-发布工作流先将归档上传到 GitHub Release 草稿，再依次上传 R2 的全部归档、固定版本索引和稳定版 `latest.toml`，最后公开 GitHub Release。归档或固定索引上传失败时不更新 `latest.toml`，可以重新运行失败的发布作业。预发布版本发布全部归档与固定索引，保留既有的最新稳定版入口。
+发布工作流先将归档上传到 GitHub Release 草稿，再依次上传 R2 的全部归档、固定版本索引和根目录 `latest.toml`，最后公开 GitHub Release。归档或固定索引上传失败时不更新 `latest.toml`，可以重新运行失败的发布作业。GitHub 仍将预发布版本标为 prerelease，保留 GitHub 自身的稳定版入口。
 
 版本归档和固定索引使用 `Cache-Control: public, max-age=31536000, immutable`；可变的 `latest.toml` 使用 `Cache-Control: no-cache`。工具链的根目录索引与安装器自身的 `installers/latest.toml` 独立。

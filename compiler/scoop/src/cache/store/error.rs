@@ -21,7 +21,6 @@ pub enum CompileCacheStoreError {
     },
     Encode(scoop_wire::cbor::EncodeError),
     Decode(scoop_wire::WireError),
-    WrongLock,
 }
 
 impl CompileCacheStoreError {
@@ -48,9 +47,6 @@ impl fmt::Display for CompileCacheStoreError {
             } => write!(f, "cache {operation:?} {}: {source}", path.display()),
             Self::Encode(source) => write!(f, "cannot write build record: {source}"),
             Self::Decode(source) => write!(f, "cannot read build record: {source}"),
-            Self::WrongLock => {
-                f.write_str("compile cache operation requires the matching build lock")
-            }
         }
     }
 }
@@ -61,7 +57,6 @@ impl std::error::Error for CompileCacheStoreError {
             Self::Io { source, .. } => Some(source),
             Self::Encode(source) => Some(source),
             Self::Decode(source) => Some(source),
-            Self::WrongLock => None,
         }
     }
 }

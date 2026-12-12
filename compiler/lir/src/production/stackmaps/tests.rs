@@ -23,6 +23,25 @@ fn derives_canonical_site_semantics_and_managed_leaf_count() {
         0,
     );
 
+    assert_eq!(
+        crate::CallerRootSource::Param(0).storage_type(&function),
+        Some(&LirType::Aggregate(vec![crate::MANAGED_PTR; 2]))
+    );
+    assert!(
+        crate::CallerRootSource::Param(1)
+            .storage_type(&function)
+            .is_none()
+    );
+    assert!(
+        crate::CallerRootSource::Local(crate::LocalId::from_raw(0u32.into()))
+            .storage_type(&function)
+            .is_none()
+    );
+    assert!(
+        crate::CallerRootSource::Temp(crate::TempId::from_raw(0u32.into()))
+            .storage_type(&function)
+            .is_none()
+    );
     let plans =
         StrongSafepointSemanticPlanSetV1::from_functions(ConeIdentity::SINGLE_FILE, &[function])
             .unwrap();
@@ -211,7 +230,15 @@ fn poll_function(
         callable_body: body,
         gc_effect: effect,
         signature: ScoopAbiSignature::new(
-            Vec::new(),
+            vec![crate::AbiArgument::Direct(
+                crate::AbiValue::new(
+                    crate::LirType::Aggregate(vec![crate::MANAGED_PTR; 2]),
+                    crate::AbiNonZeroLayout::new(16, 8).unwrap(),
+                    crate::RefScan::References(vec![0, 8]),
+                )
+                .unwrap()
+                .into(),
+            )],
             AbiReturn::UnitVoid,
             CallingConvention::Cdecl,
         ),
@@ -286,7 +313,6 @@ fn live_roots(offsets: &[u64]) -> StatepointLiveSet {
     StatepointLiveSet::new(vec![StatepointLiveValue {
         restore: true,
         source: crate::CallerRootSource::Param(0),
-        ty: LirType::Aggregate(vec![crate::MANAGED_PTR; offsets.len()]),
         leaves: ManagedLeafPaths::new(
             offsets
                 .iter()

@@ -7,6 +7,7 @@ impl Lowerer {
             .unavailable_signature(function)
             .is_some()
         {
+            self.reject_parameter_interface(SourceParameterOwner::Function(function));
             return;
         }
         let signature = self.signatures[&function].clone();

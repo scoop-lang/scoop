@@ -33,7 +33,6 @@ fn string_copy_reloads_its_only_input_after_allocation() {
                 safepoint: test_safepoint(1),
                 live: statepoint_live(vec![statepoint_value(
                     scoop_lir::CallerRootSource::Param(0),
-                    MANAGED_PTR,
                     &[0],
                 )]),
             },
@@ -181,7 +180,6 @@ fn byte_buffer_copies_write_and_restore_the_managed_prefix() {
                 safepoint: test_safepoint(1),
                 live: statepoint_live(vec![statepoint_value(
                     scoop_lir::CallerRootSource::Param(3),
-                    MANAGED_PTR,
                     &[0],
                 )]),
             },

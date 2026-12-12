@@ -47,6 +47,17 @@ pub enum ProtocolWriteError {
     Frame(ProtocolFrameError),
 }
 
+impl ProtocolWriteError {
+    pub fn code(&self) -> scoop_source::DiagnosticCode {
+        use scoop_source::DiagnosticCode as C;
+        match self {
+            Self::Frame(ProtocolFrameError::Allocation) => C::E2205,
+            Self::Wire(error) if error.is_capacity_error() => C::E2205,
+            Self::Wire(_) | Self::Frame(_) => C::ICE2501,
+        }
+    }
+}
+
 impl fmt::Display for ProtocolWriteError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -70,6 +81,18 @@ pub enum ProtocolReadError {
     Frame(ProtocolFrameError),
     Wire(WireError),
     Validation(crate::ProtocolValidationError),
+}
+
+impl ProtocolReadError {
+    pub fn code(&self) -> scoop_source::DiagnosticCode {
+        use scoop_source::DiagnosticCode as C;
+        match self {
+            Self::Frame(ProtocolFrameError::Allocation) => C::E2205,
+            Self::Wire(error) if error.is_allocation_error() => C::E2205,
+            Self::Validation(crate::ProtocolValidationError::UnsupportedVersion(_)) => C::E2501,
+            Self::Frame(_) | Self::Wire(_) | Self::Validation(_) => C::E2502,
+        }
+    }
 }
 
 impl fmt::Display for ProtocolReadError {

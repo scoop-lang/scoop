@@ -87,7 +87,6 @@ pub(in crate::tests) fn stackmap_qualification_module() -> Module {
                 MANAGED_PTR,
                 statepoint_live(vec![statepoint_value(
                     scoop_lir::CallerRootSource::Param(0),
-                    MANAGED_PTR,
                     &[0],
                 )]),
                 Some(Value::Param(0)),
@@ -99,7 +98,6 @@ pub(in crate::tests) fn stackmap_qualification_module() -> Module {
                 pair.clone(),
                 statepoint_live(vec![statepoint_value(
                     scoop_lir::CallerRootSource::Param(0),
-                    pair,
                     &[0, 8],
                 )]),
                 Some(Value::Param(0)),

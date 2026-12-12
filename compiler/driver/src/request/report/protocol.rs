@@ -137,7 +137,7 @@ impl SingleConeProductionError {
             Self::Production(error) => match error.cause() {
                 CurrentConeProductionFailure::Hir(CurrentConeHirStageError::Lowering(
                     diagnostics,
-                )) => diagnostics.structured()?,
+                )) => diagnostics.set().structured()?,
                 _ => vec![tool_error(self)?],
             },
             _ => vec![tool_error(self)?],

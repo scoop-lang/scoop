@@ -105,21 +105,30 @@ impl Lowerer {
             parameters,
             condition,
         } = family;
-        let mut session = InferenceSession::new();
-        let environment = session.add_environment(&parameters, &[]);
+        let mut session = InferenceSession::new(&parameters, &[]);
         session.push(
             Constraint::Equal(TypeTerm::Type(base), TypeTerm::Rigid(parent)),
             ConstraintOrigin::ExpectedResult,
         );
-        let Ok(solution) = self.solve_constraints_partially(&session, environment) else {
-            if self.sealed_applications_may_equal(base, parent, &parameters) {
-                return Some(Family {
-                    ty,
-                    parameters: parameters.to_vec(),
-                    condition,
-                });
+        use crate::call_resolution::constraints::InferenceFailure;
+        let solution = match self.solve_constraints_partially(&session) {
+            Ok(solution) => solution,
+            Err(InferenceFailure::Internal(error)) => {
+                self.diagnostics.push(scoop_ast::Diagnostic::internal(
+                    scoop_source::DiagnosticCode::ICE0601,
+                    error,
+                ));
+                return None;
             }
-            return None;
+            Err(InferenceFailure::Constraint(_)) => {
+                return self
+                    .sealed_applications_may_equal(base, parent, &parameters)
+                    .then_some(Family {
+                        ty,
+                        parameters,
+                        condition,
+                    });
+            }
         };
         let bindings = parameters
             .iter()
@@ -179,8 +188,7 @@ impl Lowerer {
             .filter(|parameter| identities.insert(parameter.id))
             .cloned()
             .collect::<Vec<_>>();
-        let mut session = InferenceSession::new();
-        session.add_environment(parameters, &outer);
+        let mut session = InferenceSession::new(parameters, &outer);
         self.add_declaration_bounds(&mut session, parameters.iter().chain(&outer));
         session.push(
             Constraint::Equal(TypeTerm::Type(base), TypeTerm::Type(parent)),

@@ -248,10 +248,9 @@ impl ChildProtocolError {
         match self {
             Self::UnsupportedVersion(_) => C::E2501,
             Self::ReadRequest(_) | Self::WriteResponse(_) => C::E2204,
-            Self::DecodeRequest(_) => C::E2502,
-            Self::ConstructResponse(_) | Self::DiagnosticMapping(_) | Self::EncodeResponse(_) => {
-                C::ICE2501
-            }
+            Self::DecodeRequest(error) => error.code(),
+            Self::EncodeResponse(error) => error.code(),
+            Self::ConstructResponse(_) | Self::DiagnosticMapping(_) => C::ICE2501,
             Self::DumpOutput(_) => C::E2201,
         }
     }
@@ -301,6 +300,41 @@ mod tests {
     };
 
     use super::*;
+
+    #[test]
+    fn protocol_capacity_does_not_mask_invalid_messages() {
+        use scoop_protocol::{
+            ProtocolFrameError as F, ProtocolReadError as R, ProtocolWriteError as W,
+        };
+        use scoop_source::DiagnosticCode as C;
+        use scoop_wire::cbor::EncodeError as E;
+        assert_eq!(
+            ChildProtocolError::DecodeRequest(R::Validation(
+                scoop_protocol::ProtocolValidationError::UnsupportedVersion(0)
+            ))
+            .code(),
+            C::E2501
+        );
+        for cause in [
+            W::Frame(F::Allocation),
+            W::Wire(E::LengthLimit),
+            W::Wire(E::Allocation),
+        ] {
+            assert_eq!(ChildProtocolError::EncodeResponse(cause).code(), C::E2205);
+        }
+        assert_eq!(
+            ChildProtocolError::EncodeResponse(W::Wire(E::OutputSinkMismatch)).code(),
+            C::ICE2501
+        );
+        assert_eq!(
+            ChildProtocolError::DecodeRequest(R::Frame(F::MissingLength)).code(),
+            C::E2502
+        );
+        assert_eq!(
+            ChildProtocolError::DecodeRequest(R::Frame(F::Allocation)).code(),
+            C::E2205
+        );
+    }
 
     fn host_path(path: &str) -> HostPathCarrier {
         HostPathCarrier::from_path(Path::new(path)).unwrap()

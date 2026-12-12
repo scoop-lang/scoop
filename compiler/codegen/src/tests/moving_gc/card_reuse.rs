@@ -85,9 +85,7 @@ fn field_barriers_are_rebuilt_after_a_collecting_call() {
         statepoint_live(
             [0, 2]
                 .into_iter()
-                .map(|index| {
-                    statepoint_value(scoop_lir::CallerRootSource::Param(index), MANAGED_PTR, &[0])
-                })
+                .map(|index| statepoint_value(scoop_lir::CallerRootSource::Param(index), &[0]))
                 .collect(),
         ),
     );

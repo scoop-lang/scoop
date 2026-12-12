@@ -29,7 +29,6 @@ impl ManagedLeafPaths {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StatepointLiveValue {
     pub source: CallerRootSource,
-    pub ty: LirType,
     pub leaves: ManagedLeafPaths,
     /// The continuation, a lowering expansion, or indirect argument storage
     /// needs the relocated leaves. Dead direct operands need no restoration.
@@ -343,6 +342,27 @@ impl InvokeSite {
 }
 
 impl CallerRootSource {
+    /// The function owns the logical storage type for every root source.
+    pub fn storage_type(self, function: &Function) -> Option<&LirType> {
+        match self {
+            Self::Param(index) => function
+                .signature
+                .arguments()
+                .get(index as usize)
+                .map(AbiArgument::logical_storage_type),
+            Self::Local(id) => function
+                .locals
+                .values()
+                .nth(id.into_raw().into_u32() as usize)
+                .map(|local| local.ty()),
+            Self::Temp(id) => function
+                .temps
+                .values()
+                .nth(id.into_raw().into_u32() as usize)
+                .map(|temp| &temp.ty),
+        }
+    }
+
     fn sort_key(self) -> (u8, u32) {
         match self {
             Self::Param(index) => (0, index),

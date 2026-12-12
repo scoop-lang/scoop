@@ -61,6 +61,19 @@ pub enum HashError {
     RuntimeEncoding(crate::RuntimeEncodeError),
 }
 
+impl HashError {
+    pub fn is_capacity_error(&self) -> bool {
+        match self {
+            Self::LengthOverflow
+            | Self::RuntimeEncoding(
+                crate::RuntimeEncodeError::Allocation | crate::RuntimeEncodeError::LengthOverflow,
+            ) => true,
+            Self::CborEncoding(error) => error.is_capacity_error(),
+            Self::InvalidDomain => false,
+        }
+    }
+}
+
 impl fmt::Display for HashError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {

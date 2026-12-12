@@ -123,7 +123,6 @@ pub(super) fn arrays_module() -> Module {
                 safepoint: test_safepoint(2),
                 live: statepoint_live(vec![statepoint_value(
                     scoop_lir::CallerRootSource::Local(numbers),
-                    MANAGED_PTR,
                     &[0],
                 )]),
             },
@@ -138,7 +137,6 @@ pub(super) fn arrays_module() -> Module {
                 safepoint: test_safepoint(3),
                 live: statepoint_live(vec![statepoint_value(
                     scoop_lir::CallerRootSource::Temp(t3),
-                    MANAGED_PTR,
                     &[0],
                 )]),
             },
@@ -167,8 +165,8 @@ pub(super) fn arrays_module() -> Module {
                 array_type: mutable_point_array,
                 safepoint: test_safepoint(4),
                 live: statepoint_live(vec![
-                    statepoint_value(scoop_lir::CallerRootSource::Temp(t3), MANAGED_PTR, &[0]),
-                    statepoint_value(scoop_lir::CallerRootSource::Temp(t5), MANAGED_PTR, &[0]),
+                    statepoint_value(scoop_lir::CallerRootSource::Temp(t3), &[0]),
+                    statepoint_value(scoop_lir::CallerRootSource::Temp(t5), &[0]),
                 ]),
             },
             Instruction::IntegerBinary {
@@ -203,7 +201,6 @@ pub(super) fn arrays_module() -> Module {
                 safepoint: test_safepoint(5),
                 live: statepoint_live(vec![statepoint_value(
                     scoop_lir::CallerRootSource::Local(numbers),
-                    MANAGED_PTR,
                     &[0],
                 )]),
             },

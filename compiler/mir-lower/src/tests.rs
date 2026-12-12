@@ -94,6 +94,7 @@ fn lower_test_input(module: &hir::ExportHirOutput, prepare_snapshots: bool) -> m
             Default::default(),
             None,
         )
+        .unwrap()
         .0
     };
     // Handcrafted unit modules use hidden, valid exception shells to satisfy

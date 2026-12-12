@@ -79,8 +79,23 @@ pub struct AbiPlanningInput {
 /// Each arena retains the corresponding request arena's order. These are
 /// fully classified signatures, never defaults or slots to fill during LIR.
 pub struct AbiPlanSet {
-    pub scoop: Arena<ScoopAbiSignature>,
-    pub c: Arena<DirectCSignature>,
+    scoop: Arena<ScoopAbiSignature>,
+    c: Arena<DirectCSignature>,
+}
+
+impl AbiPlanningInput {
+    /// Classify both request arenas in their original order. A failed request
+    /// aborts the entire set before any signature can be consumed.
+    pub fn try_plan<E>(
+        &self,
+        scoop: impl FnMut(&ScoopAbiRequest) -> Result<ScoopAbiSignature, E>,
+        c: impl FnMut(&CAbiRequest) -> Result<DirectCSignature, E>,
+    ) -> Result<AbiPlanSet, E> {
+        Ok(AbiPlanSet {
+            scoop: self.scoop.values().map(scoop).collect::<Result<_, _>>()?,
+            c: self.c.values().map(c).collect::<Result<_, _>>()?,
+        })
+    }
 }
 
 impl AbiPlanSet {

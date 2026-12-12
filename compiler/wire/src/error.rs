@@ -60,6 +60,10 @@ impl WireError {
         }
     }
 
+    pub fn is_allocation_error(&self) -> bool {
+        matches!(self.kind, WireErrorKind::Allocation)
+    }
+
     pub fn kind(&self) -> &WireErrorKind {
         &self.kind
     }

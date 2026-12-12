@@ -21,7 +21,8 @@ fn lower_profile(
             ..Default::default()
         },
         input.mode(),
-    );
+    )
+    .unwrap();
     input.apply(&mut module.meta.profiling);
     module
 }

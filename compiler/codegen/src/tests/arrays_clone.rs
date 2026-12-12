@@ -36,7 +36,6 @@ pub(super) fn reference_clone_module() -> Module {
             safepoint: test_safepoint(1),
             live: statepoint_live(vec![statepoint_value(
                 scoop_lir::CallerRootSource::Param(0),
-                MANAGED_PTR,
                 &[0],
             )]),
         }]

@@ -8,7 +8,7 @@ fn foreign_type_parameters_are_internal_in_solving_and_satisfiability() {
     let mut lowerer = nominals::lowerer();
     let foreign = parameter(100, 0).id;
     let ty = lowerer.intern_type(Type::Param(foreign));
-    let mut session = InferenceSession::new();
+    let mut session = InferenceSession::new(&[], &[]);
     session.push(
         Constraint::Equal(TypeTerm::Type(ty), lowerer.boolean.into()),
         ConstraintOrigin::Declaration,

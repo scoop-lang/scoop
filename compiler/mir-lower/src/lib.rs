@@ -80,6 +80,7 @@ use globals::*;
 use immortals::ImmortalRegistry;
 use local_values::*;
 use lowering_support::*;
+pub use source_callables::SourceCallableLoweringError;
 use source_callables::*;
 
 use coroutine_registry::{CoroutineRegistry, SuspendSource};
@@ -113,6 +114,7 @@ pub fn lower(
         MirOptimizationOptions::default(),
         None,
     )
+    .map_err(DefinedCoreMirLoweringError::SourceCallable)?
     .0;
     throwable::prepare(&mut module, output.module());
     Ok(module)
@@ -132,7 +134,7 @@ fn lower_with_dependencies(
     external_signature_types: &[hir::TypeId],
     optimization: MirOptimizationOptions,
     profiling: Option<profiling::PlanMode>,
-) -> (mir::Module, imported_bodies::ImportedBodies) {
+) -> Result<(mir::Module, imported_bodies::ImportedBodies), SourceCallableLoweringError> {
     let module = output.module();
     let shape_support = output.materialization().roots();
     let output = match output.output_kind() {
@@ -194,7 +196,7 @@ fn lower_with_dependencies(
             &Arena::new(),
         ),
         source_exact_types: SourceExactTypeRegistry::default(),
-        source_callables: SourceCallableRegistry::default(),
+        source_callables: Vec::new(),
         local_values: LocalValueRegistry::default(),
         coroutines: CoroutineRegistry::default(),
         suspend_sources: Vec::new(),
@@ -221,18 +223,30 @@ fn lower_with_dependencies(
     .run(module, shape_support, external_signature_types)
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum DefinedCoreMirLoweringError {
+    SourceCallable(SourceCallableLoweringError),
     ImportedProtocols,
 }
 
 impl std::fmt::Display for DefinedCoreMirLoweringError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str("defined-core MIR lowering cannot consume imported core protocols")
+        match self {
+            Self::SourceCallable(error) => error.fmt(formatter),
+            Self::ImportedProtocols => formatter
+                .write_str("defined-core MIR lowering cannot consume imported core protocols"),
+        }
     }
 }
 
-impl std::error::Error for DefinedCoreMirLoweringError {}
+impl std::error::Error for DefinedCoreMirLoweringError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::SourceCallable(error) => Some(error),
+            Self::ImportedProtocols => None,
+        }
+    }
+}
 
 fn defined_protocols(protocols: &hir::ConcreteCoreProtocols) -> &hir::DefinedConcreteCoreProtocols {
     let hir::ConcreteCoreProtocols::Defined(protocols) = protocols else {
@@ -301,7 +315,7 @@ struct Lowerer {
     /// Exact HIR type relations registered as types cross into MIR.
     source_exact_types: SourceExactTypeRegistry,
     /// Typed MIR locations of callables transposed from LocalConcrete HIR.
-    source_callables: SourceCallableRegistry,
+    source_callables: Vec<(mir::FunctionId, SourceCallable)>,
     /// Typed MIR locations of transposed and MIR-generated semantic values.
     local_values: LocalValueRegistry,
     /// Declaration indices of `Option`'s `Some` / `None` variants.
@@ -369,19 +383,24 @@ fn initialization_odr_group(
     module: &hir::Module,
     identity: hir::PersistentInitializationUnitId,
 ) -> hir::OdrGroupId {
-    let unit = module
+    try_initialization_odr_group(module, identity)
+        .expect("an initialization application retains its concrete specialization")
+}
+
+fn try_initialization_odr_group(
+    module: &hir::Module,
+    identity: hir::PersistentInitializationUnitId,
+) -> Result<hir::OdrGroupId, SourceCallableLoweringError> {
+    let specialization = module
         .initialization_units
         .iter()
-        .find_map(|(_, unit)| (unit.identity.id() == identity).then_some(unit))
-        .expect("an initialization application retains its concrete unit");
-    hir::OdrGroupId::from_key(
-        &unit
-            .identity
-            .key()
-            .specialization_key()
-            .expect("an initialization application has a specialization"),
-    )
-    .expect("an initialization specialization key is hashable")
+        .find(|(_, unit)| unit.identity.id() == identity)
+        .and_then(|(_, unit)| unit.identity.key().specialization_key())
+        .ok_or(SourceCallableLoweringError::InvalidInitializationUnit(
+            identity,
+        ))?;
+    hir::OdrGroupId::from_key(&specialization)
+        .map_err(SourceCallableLoweringError::InitializationGroup)
 }
 
 fn finish_cfg_body(

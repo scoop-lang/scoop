@@ -99,47 +99,13 @@ impl Lowerer {
             .select_static_integer_literal_receiver_kind(lhs, Some(rhs), &name.text, expected, true)
             .map(|kind| self.integer_type(kind));
         let left = self.evaluate_static_value(lhs, receiver_expected)?;
-        let hir::Type::Integer(kind) = self.types[left.ty] else {
-            return None;
-        };
-        let resolved = self.resolve_const_integer_intrinsic(kind, &name.text)?;
-        let ConstIntegerIntrinsicKind::NoGcOperation(operation) = resolved.kind else {
-            return None;
-        };
-        if !resolved.is_infix || operation.arity() != hir::IntegerOperationArity::Binary {
-            return None;
-        }
-        let right_expected = if matches!(
-            operation,
-            hir::NoGcIntegerOperation::Shl
-                | hir::NoGcIntegerOperation::Shr
-                | hir::NoGcIntegerOperation::Ushr
-        ) {
-            self.integer_type(hir::IntegerKind::SIGNED_64)
-        } else {
-            left.ty
-        };
-        let right = self.evaluate_static_value(rhs, Some(right_expected))?;
-        if right.ty != right_expected {
-            return None;
-        }
-        let (
-            hir::ConstPropertyValue::Integer(left_value),
-            hir::ConstPropertyValue::Integer(right_value),
-        ) = (left.value, right.value)
-        else {
-            return None;
-        };
-        let value = evaluate_integer_no_gc_operation(operation, left_value, Some(right_value))?;
-        let ty = self.integer_no_gc_result_type(kind, operation);
-        self.observe_constant_intrinsic(
+        self.fold_numeric_call(
+            left,
+            name,
+            NumericArguments::Infix(rhs),
             span,
-            resolved.callable,
-            &resolved.parameters,
-            Some(right_expected),
-            ty,
-        );
-        Some(StaticValue { value, ty })
+            |probe, expr, ty| probe.evaluate_static_value(expr, Some(ty)),
+        )
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -172,115 +138,12 @@ impl Lowerer {
         };
         let receiver_expected = receiver_kind.map(|kind| self.integer_type(kind));
         let receiver = self.evaluate_static_value(receiver, receiver_expected)?;
-        if let Some(resolved) = self.resolve_const_float_intrinsic(receiver.ty, &name.text) {
-            return self.evaluate_static_float_call(resolved, receiver, args, span);
-        }
-        let hir::Type::Integer(source_kind) = self.types[receiver.ty] else {
-            return None;
-        };
-        let hir::ConstPropertyValue::Integer(receiver_value) = receiver.value else {
-            return None;
-        };
-        let resolved = self.resolve_const_integer_intrinsic(source_kind, &name.text)?;
-        let mut parameter_type = None;
-        let evaluated = match resolved.kind {
-            ConstIntegerIntrinsicKind::NoGcOperation(operation) => {
-                let right = match (operation.arity(), args) {
-                    (hir::IntegerOperationArity::Unary, []) => None,
-                    (hir::IntegerOperationArity::Binary, [argument])
-                        if matches!(argument.spread, ast::SpreadSyntax::Plain)
-                            && match &argument.name {
-                                ast::CallArgumentName::Positional => true,
-                                ast::CallArgumentName::TrailingLambda => false,
-                                ast::CallArgumentName::Named(argument_name) => resolved
-                                    .parameters
-                                    .first()
-                                    .is_some_and(|parameter| *parameter == argument_name.text),
-                            } =>
-                    {
-                        let expected = if matches!(
-                            operation,
-                            hir::NoGcIntegerOperation::Shl
-                                | hir::NoGcIntegerOperation::Shr
-                                | hir::NoGcIntegerOperation::Ushr
-                        ) {
-                            self.integer_type(hir::IntegerKind::SIGNED_64)
-                        } else {
-                            receiver.ty
-                        };
-                        parameter_type = Some(expected);
-                        let value =
-                            self.evaluate_static_value(&argument.expression, Some(expected))?;
-                        if !self.types_equal(value.ty, expected) {
-                            return None;
-                        }
-                        let hir::ConstPropertyValue::Integer(value) = value.value else {
-                            return None;
-                        };
-                        Some(value)
-                    }
-                    _ => return None,
-                };
-                Some(StaticValue {
-                    value: evaluate_integer_no_gc_operation(operation, receiver_value, right)?,
-                    ty: self.integer_no_gc_result_type(source_kind, operation),
-                })
-            }
-            ConstIntegerIntrinsicKind::ManagedDivRem(operation) => {
-                let [argument] = args else {
-                    return None;
-                };
-                let named_argument_matches = match &argument.name {
-                    ast::CallArgumentName::Positional => true,
-                    ast::CallArgumentName::TrailingLambda => false,
-                    ast::CallArgumentName::Named(argument_name) => resolved
-                        .parameters
-                        .first()
-                        .is_some_and(|parameter| *parameter == argument_name.text),
-                };
-                if !matches!(argument.spread, ast::SpreadSyntax::Plain) || !named_argument_matches {
-                    return None;
-                }
-                let right = self.evaluate_static_value(&argument.expression, Some(receiver.ty))?;
-                parameter_type = Some(receiver.ty);
-                if !self.types_equal(right.ty, receiver.ty) {
-                    return None;
-                }
-                let hir::ConstPropertyValue::Integer(right_value) = right.value else {
-                    return None;
-                };
-                let operator = match operation {
-                    hir::IntegerDivRem::Div => ast::BinOp::Div,
-                    hir::IntegerDivRem::Rem => ast::BinOp::Rem,
-                };
-                let IntegerBinaryResult::Value(value) =
-                    evaluate_integer_binary(operator, receiver_value, right_value)
-                else {
-                    return None;
-                };
-                Some(StaticValue {
-                    value,
-                    ty: receiver.ty,
-                })
-            }
-            ConstIntegerIntrinsicKind::Conversion(target_kind) if args.is_empty() => {
-                Some(StaticValue {
-                    value: hir::ConstPropertyValue::Integer(convert_integer_constant(
-                        receiver_value,
-                        target_kind,
-                    )),
-                    ty: self.integer_type(target_kind),
-                })
-            }
-            ConstIntegerIntrinsicKind::Conversion(_) => None,
-        }?;
-        self.observe_constant_intrinsic(
+        self.fold_numeric_call(
+            receiver,
+            name,
+            NumericArguments::Method(args),
             span,
-            resolved.callable,
-            &resolved.parameters,
-            parameter_type,
-            evaluated.ty,
-        );
-        Some(evaluated)
+            |probe, expr, ty| probe.evaluate_static_value(expr, Some(ty)),
+        )
     }
 }

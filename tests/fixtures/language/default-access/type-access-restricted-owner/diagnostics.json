@@ -27,19 +27,6 @@
   },
   {
     "code": "E0720",
-    "message": "default expression references a type outside the callable's complete call domain",
-    "notes": [],
-    "origin": {
-      "cone": "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6",
-      "end": 173,
-      "kind": "source",
-      "path": "main.scoop",
-      "start": 157
-    },
-    "severity": "error"
-  },
-  {
-    "code": "E0720",
     "message": "default expression references a constructor outside the callable's complete call domain",
     "notes": [],
     "origin": {

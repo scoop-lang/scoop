@@ -2,7 +2,7 @@ use scoop_ast as ast;
 use scoop_hir as hir;
 
 use super::integer_values::{
-    IntegerBinaryResult, evaluate_integer_binary, evaluate_integer_no_gc_operation, signed_value,
+    IntegerBinaryResult, evaluate_integer_binary, evaluate_integer_pair, signed_value,
 };
 use crate::Lowerer;
 
@@ -145,18 +145,6 @@ impl Lowerer {
         .then_some(expected)
     }
 
-    pub(in crate::globals) fn integer_no_gc_result_type(
-        &self,
-        source: hir::IntegerKind,
-        operation: hir::NoGcIntegerOperation,
-    ) -> hir::TypeId {
-        match operation {
-            hir::NoGcIntegerOperation::CompareTo => self.integer_type(hir::IntegerKind::SIGNED_64),
-            hir::NoGcIntegerOperation::Equals => self.boolean,
-            _ => self.integer_type(source),
-        }
-    }
-
     pub(in crate::globals) fn evaluate_typed_integer_binary_operator(
         &self,
         operator: ast::BinOp,
@@ -193,7 +181,12 @@ impl Lowerer {
             }) {
                 return IntegerBinaryResult::Unsupported;
             }
-            let Some(value) = evaluate_integer_no_gc_operation(operation, left, Some(right)) else {
+            let hir::IntegerOperator::Binary(op) =
+                (hir::IntegerOperation::NoGc { kind, operation }).classify()
+            else {
+                return IntegerBinaryResult::Unsupported;
+            };
+            let IntegerBinaryResult::Value(value) = evaluate_integer_pair(op, left, right) else {
                 return IntegerBinaryResult::Unsupported;
             };
             return match (operator, value) {

@@ -264,9 +264,13 @@ impl Lowerer {
 
     pub(crate) fn commit_layer_diagnostics(&mut self, failed: &Lowerer) {
         self.retain_rejected_callable_references(failed);
+        if failed.default_preparation.dependency_unavailable() {
+            self.default_preparation.mark_dependency_unavailable();
+        }
         let baseline = self.diagnostics.len();
         debug_assert!(
             failed.diagnostics.len() > baseline
+                || failed.default_preparation.dependency_unavailable()
                 || failed.body_cancelled()
                 || self
                     .diagnostics

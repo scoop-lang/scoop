@@ -88,15 +88,26 @@ fn imported_intrinsics_keep_edited_parameter_names() {
     method.params[0].name.text = "distance".into();
     let core = support::trusted_core_from_source(source, "");
     let source = fixture("edited-parameter.scoop");
-    let parsed = support::parsed_ordinary_text(&source);
-    let protocols = core.foundation.import_core_inputs(&core.interface).unwrap();
-    let world = core.world(parsed.cone());
-    let input = CurrentConeSources::try_new(&parsed, protocols, &world).unwrap();
-    let output = lower_current_cone(scoop_identity::RequestedConeKind::Library, &input).unwrap();
+    let lower = |source: &str| {
+        let parsed = support::parsed_ordinary_text(source);
+        let protocols = core.foundation.import_core_inputs(&core.interface).unwrap();
+        let world = core.world(parsed.cone());
+        let input = CurrentConeSources::try_new(&parsed, protocols, &world).unwrap();
+        lower_current_cone(scoop_identity::RequestedConeKind::Library, &input)
+    };
+    let output = lower(&source).unwrap();
     for name in ["named", "shifted"] {
         assert_eq!(
             const_integer(&output, name),
             hir::HirIntegerConstant::Signed32(12)
         );
     }
+    let previous = source.replace("distance", "count");
+    let Err(errors) = lower(&previous) else {
+        panic!("the previous parameter name must be rejected");
+    };
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert_eq!(errors[0].code, scoop_source::DiagnosticCode::E0702);
+    let span = errors[0].span().unwrap();
+    assert_eq!(&previous[span.start as usize..span.end as usize], "count");
 }

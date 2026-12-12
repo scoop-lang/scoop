@@ -1,10 +1,10 @@
 use super::*;
 use la_arena::Arena;
 use scoop_identity::{
-    CallableMaterialization, CallableMaterializationContext, CallableTemplateOwner,
-    CanonicalIdentifier, CborIdentityRecord, DeclarationScope, DefinitionOwnerChain, Effect,
-    ExactCallableSignature, GeneratedCallableKey, InitializationUnitKey, PackagePath,
-    PersistentGeneratedCallableId, PersistentPropertyId, PropertyOwner, SourceDeclarationSite,
+    CallableTemplateOwner, CanonicalIdentifier, CborIdentityRecord, DeclarationScope,
+    DefinitionOwnerChain, Effect, ExactCallableSignature, GeneratedCallableKey,
+    InitializationUnitKey, PackagePath, PersistentGeneratedCallableId, PersistentPropertyId,
+    PropertyOwner, SourceDeclarationSite,
 };
 
 pub(super) fn unit_id() -> InitializationUnitId {
@@ -48,6 +48,9 @@ pub(super) fn fixture() -> Module {
         .get(cycle_thrower)
         .unwrap()
         .materialization();
+    let CallableTemplateOwner::Function(id) = materialization.template() else {
+        panic!("expected function")
+    };
     let body = &mut module.functions[cycle_thrower];
     body.gc_effect = GcEffect::Managed;
     let local = body.body.locals.alloc(Local {
@@ -63,13 +66,11 @@ pub(super) fn fixture() -> Module {
     });
     replace_source(
         &mut module,
-        SourceCallableMaterialization::new(
+        SourceCallableMaterialization::strong(
             cycle_thrower,
-            materialization,
+            scoop_identity::StrongCallableDefinitionOwner::Function(id),
             ExactCallableSignature::new(Effect::Ordinary, None, vec![string_exact], unit_exact),
-            None,
-        )
-        .unwrap(),
+        ),
     );
     let mut add = |role| {
         let generated =
@@ -87,16 +88,11 @@ pub(super) fn fixture() -> Module {
             return_ty: Type::Unit,
             body: Body::unreachable(Arena::new()),
         });
-        let source = SourceCallableMaterialization::new(
+        let source = SourceCallableMaterialization::strong(
             function,
-            CallableMaterialization::new(
-                CallableTemplateOwner::Generated(generated),
-                CallableMaterializationContext::NoSubstitution,
-            ),
+            scoop_identity::StrongCallableDefinitionOwner::GeneratedCallable(generated),
             ExactCallableSignature::new(Effect::Ordinary, None, vec![], unit_exact),
-            None,
-        )
-        .unwrap();
+        );
         replace_source(&mut module, source);
         module.top_level.push(function);
         function
@@ -277,13 +273,10 @@ fn base_module() -> Module {
     );
     replace_source(
         &mut module,
-        SourceCallableMaterialization::new(
+        SourceCallableMaterialization::strong(
             entry,
-            CallableMaterialization::new(
-                CallableTemplateOwner::Function(
-                    PersistentFunctionId::from_source_declaration(&declaration).unwrap(),
-                ),
-                CallableMaterializationContext::NoSubstitution,
+            scoop_identity::StrongCallableDefinitionOwner::Function(
+                PersistentFunctionId::from_source_declaration(&declaration).unwrap(),
             ),
             ExactCallableSignature::new(
                 Effect::Ordinary,
@@ -291,9 +284,7 @@ fn base_module() -> Module {
                 vec![],
                 crate::core_unit_exact_type(),
             ),
-            None,
-        )
-        .unwrap(),
+        ),
     );
     module
 }

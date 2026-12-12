@@ -23,7 +23,6 @@ fn switched_context_module() -> Module {
     };
     site.live = statepoint_live(vec![statepoint_value(
         scoop_lir::CallerRootSource::Temp(previous),
-        MANAGED_PTR,
         &[0],
     )]);
     let mut blocks = Arena::default();

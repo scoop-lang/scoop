@@ -283,3 +283,49 @@ fn large_scoop_hfas_follow_the_target_and_copy_addresses_meet_native_alignment()
         }
     }
 }
+
+#[test]
+fn both_request_arenas_are_classified_in_order_and_failure_stops_planning() {
+    let mut input = input(scoop_target_data::LINUX_X86_64_GNU);
+    let value = input.values.alloc(AbiPlanningValue::Scalar {
+        value: storage(LirType::F64, 8),
+        carrier: AbiCarrier::Float(FloatKind::F64),
+    });
+    let mut ids = Vec::new();
+    for count in [2, 0, 1] {
+        let scoop = input.scoop.alloc(ScoopAbiRequest {
+            arguments: vec![value; count],
+            result: LogicalAbiResult::Void,
+        });
+        let c = input.c.alloc(CAbiRequest {
+            arguments: vec![
+                CAbiValueInput {
+                    value,
+                    ty: CType::Float(FloatKind::F64)
+                };
+                count
+            ],
+            result: LogicalCAbiResult::Void,
+        });
+        ids.push((scoop, c, count));
+    }
+    let plans = plan(&input).unwrap();
+    for (scoop, c, count) in ids {
+        assert_eq!(plans.scoop(scoop).arguments().len(), count);
+        assert_eq!(plans.c(c).params.len(), count);
+    }
+    let mut visited = Vec::new();
+    let abi = procedure_abi(input.target).unwrap();
+    let result = input.try_plan(
+        |request| scoop::classify(&input, request, abi),
+        |request| {
+            visited.push(request.arguments.len());
+            if request.arguments.is_empty() {
+                return Err(AbiValueError::InvalidCoercion);
+            }
+            c::classify(&input, request, abi)
+        },
+    );
+    assert!(matches!(result, Err(AbiValueError::InvalidCoercion)));
+    assert_eq!(visited, [2, 0]);
+}

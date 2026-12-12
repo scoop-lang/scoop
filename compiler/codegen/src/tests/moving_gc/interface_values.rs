@@ -225,7 +225,6 @@ fn boundary(kind: Boundary) -> Module {
                 &mut site,
                 statepoint_live(vec![statepoint_value(
                     scoop_lir::CallerRootSource::Local(locals[3]),
-                    LirType::Interface,
                     &[0],
                 )]),
             );
@@ -346,7 +345,6 @@ fn canonical_interface_temporaries_reload_after_a_collecting_call() {
             &mut site,
             statepoint_live(vec![statepoint_value(
                 scoop_lir::CallerRootSource::Temp(original),
-                LirType::Interface,
                 &[0],
             )]),
         );

@@ -2,19 +2,12 @@ use scoop_ast as ast;
 use scoop_hir as hir;
 
 use super::consts::{
-    ConstIntegerIntrinsicKind, IntegerBinaryResult, convert_integer_constant,
-    evaluate_integer_binary, evaluate_integer_no_gc_operation,
+    EvaluatedConst as StaticValue, IntegerBinaryResult, NumericArguments, evaluate_integer_unary,
 };
 use crate::Lowerer;
 
-mod floating;
 mod integer_calls;
 use super::consts::{evaluate_float_binary, evaluate_float_unary, float_binary_operator};
-
-struct StaticValue {
-    value: hir::ConstPropertyValue,
-    ty: hir::TypeId,
-}
 
 impl Lowerer {
     pub(super) fn static_property_constant(
@@ -198,12 +191,16 @@ impl Lowerer {
                         let hir::Type::Integer(kind) = self.types[operand.ty] else {
                             return None;
                         };
-                        let operation = match op {
-                            ast::UnOp::Plus => hir::NoGcIntegerOperation::UnaryPlus,
-                            ast::UnOp::Neg => hir::NoGcIntegerOperation::UnaryMinus,
-                            ast::UnOp::Not => {
-                                unreachable!("the outer match selected an integer unary operator")
-                            }
+                        let (operation, unary) = if *op == ast::UnOp::Plus {
+                            (
+                                hir::NoGcIntegerOperation::UnaryPlus,
+                                hir::IntegerUnaryOperator::UnaryPlus,
+                            )
+                        } else {
+                            (
+                                hir::NoGcIntegerOperation::UnaryMinus,
+                                hir::IntegerUnaryOperator::UnaryMinus,
+                            )
                         };
                         if !self.const_integer_operation_available(
                             hir::IntegerIntrinsicKind::NoGcOperation { kind, operation },
@@ -211,8 +208,10 @@ impl Lowerer {
                             return None;
                         }
                         Some(StaticValue {
-                            value: evaluate_integer_no_gc_operation(operation, value, None)?,
-                            ty: self.integer_no_gc_result_type(kind, operation),
+                            value: hir::ConstPropertyValue::Integer(evaluate_integer_unary(
+                                unary, value,
+                            )),
+                            ty: operand.ty,
                         })
                     }
                     (ast::UnOp::Not, hir::ConstPropertyValue::Boolean(value)) => {
