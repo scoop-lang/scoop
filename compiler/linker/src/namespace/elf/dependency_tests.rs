@@ -1,5 +1,9 @@
 use super::*;
-use crate::native_input::{NativeContent, NativeFileKind};
+use crate::native_input::NativeContent;
+use scoop_identity::{
+    CanonicalNativeLibraryName, NativeLibraryGrouping, NativeLibraryKind, NativeLinkRequirementId,
+    NativeLinkRequirementKey,
+};
 use scoop_process::CommandExt;
 use std::process::Command;
 
@@ -111,9 +115,23 @@ fn check_load_alias(path_kind: LoadPath, soname: bool, actual_version: &str) {
         assert!(String::from_utf8_lossy(&output.stderr).contains("SCOOP_ALIAS_1"));
     }
 
-    let file =
-        crate::native_input::locate::read(&parent, NativeFileKind::SharedObject, &profile, false)
-            .unwrap();
+    let key = NativeLinkRequirementKey::for_target(
+        profile.target().wire_id(),
+        CanonicalNativeLibraryName::new("parent").unwrap(),
+        NativeLibraryKind::Dynamic,
+        NativeLibraryGrouping::Independent,
+    );
+    let requirement = NativeLinkRequirementId::from_key(&key).unwrap();
+    let roots = [root.to_owned()];
+    let mut native = NativeInputs::read(
+        BTreeMap::from([(requirement, (key, vec!["alias-test".to_owned()]))]),
+        &roots,
+        &profile,
+        &[],
+    )
+    .unwrap();
+    let parent_id = native.libraries[&requirement].inputs[0];
+    let file = &native.files[&parent_id];
     let NativeContent::ElfDynamic(interface) = &file.content else {
         panic!("parent is an ELF DSO");
     };
@@ -123,10 +141,7 @@ fn check_load_alias(path_kind: LoadPath, soname: bool, actual_version: &str) {
             && import.library.as_deref() == Some(load_name.as_str())
             && import.version.as_deref() == Some("SCOOP_ALIAS_1")
     }));
-    let parent_id = file.id;
-    let mut native = NativeInputs::default();
-    native.files.insert(parent_id, file);
-    let mut namespace = ElfNamespace::read(&mut native, &[root.to_owned()], &profile).unwrap();
+    let mut namespace = ElfNamespace::read(&mut native, &roots, &profile).unwrap();
     let edge = namespace.edges[&parent_id]
         .iter()
         .find(|edge| edge.name == load_name)
