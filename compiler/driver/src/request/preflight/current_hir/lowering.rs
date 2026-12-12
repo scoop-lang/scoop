@@ -96,20 +96,20 @@ impl CurrentConeHir {
 }
 
 fn finish_lowering(
-    result: Result<scoop_hir::DependencyHirOutput, Vec<scoop_ast::SourceDiagnostic>>,
+    result: Result<scoop_hir::DependencyHirOutput, scoop_hir_lower::CurrentHirFailure>,
     parsed: &scoop_ast::CurrentConeParsedSources,
     generator: &mut crate::generation::ExternalGenerator<'_>,
 ) -> Result<scoop_hir::DependencyHirOutput, CurrentConeHirStageError> {
-    result.map_err(|mut diagnostics| {
+    result.map_err(|failure| {
         let warnings = crate::CurrentConeDiagnosticSet::bind_local(
             std::mem::take(&mut generator.warnings),
             parsed,
         );
         match warnings {
             Ok(warnings) => {
-                diagnostics.extend(warnings);
-                CurrentConeHirStageError::Lowering(crate::CurrentConeDiagnosticSet::from_bound(
-                    diagnostics,
+                CurrentConeHirStageError::Lowering(super::errors::CurrentHirDiagnostics::new(
+                    failure,
+                    warnings,
                     parsed,
                     &generator.sources,
                 ))

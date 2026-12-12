@@ -173,7 +173,7 @@ mod visibility;
 
 pub use current_input::*;
 pub use current_lowering::{
-    lower_current_cone, lower_current_cone_with_generator, lower_current_export,
+    CurrentHirFailure, lower_current_cone, lower_current_cone_with_generator, lower_current_export,
     lower_current_export_with_cancellation, lower_current_tests,
     lower_current_tests_with_generator,
 };

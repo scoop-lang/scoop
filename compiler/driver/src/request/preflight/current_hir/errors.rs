@@ -1,11 +1,37 @@
 use std::fmt;
 
 #[derive(Debug)]
+pub struct CurrentHirDiagnostics {
+    primary: scoop_source::DiagnosticIdentifier,
+    set: crate::CurrentConeDiagnosticSet,
+}
+
+impl CurrentHirDiagnostics {
+    pub(super) fn new(
+        failure: scoop_hir_lower::CurrentHirFailure,
+        warnings: Vec<scoop_ast::SourceDiagnostic>,
+        parsed: &scoop_ast::CurrentConeParsedSources,
+        generated: &[scoop_hir::GeneratedMethodSource],
+    ) -> Self {
+        let (primary, mut diagnostics) = failure.into_parts();
+        diagnostics.extend(warnings);
+        Self {
+            primary,
+            set: crate::CurrentConeDiagnosticSet::from_bound(diagnostics, parsed, generated),
+        }
+    }
+
+    pub fn set(&self) -> &crate::CurrentConeDiagnosticSet {
+        &self.set
+    }
+}
+
+#[derive(Debug)]
 pub enum CurrentConeHirStageError {
     SemanticWorld(scoop_hir::ImportedSemanticWorldBuildError),
     NominalClassifier(scoop_hir::NominalExactLeafClassifierBuildError),
     Input(scoop_hir_lower::CurrentConeSourceError),
-    Lowering(crate::CurrentConeDiagnosticSet),
+    Lowering(CurrentHirDiagnostics),
     Diagnostics(crate::CurrentConeDiagnosticSetError),
     Foundation(scoop_hir::HirFoundationBuildError),
     ProductionSection(scoop_hir::CoreBootstrapInterfaceBuildError),
@@ -28,9 +54,9 @@ impl fmt::Display for CurrentConeHirStageError {
                 write!(
                     formatter,
                     "current Cone HIR lowering failed with {} diagnostic(s)",
-                    diagnostics.diagnostics().len()
+                    diagnostics.set.diagnostics().len()
                 )?;
-                write!(formatter, "\n{}", diagnostics.render_human())
+                write!(formatter, "\n{}", diagnostics.set.render_human())
             }
             Self::Diagnostics(source) => source.fmt(formatter),
             Self::Foundation(source) => source.fmt(formatter),
@@ -61,11 +87,7 @@ impl CurrentConeHirStageError {
         match self {
             Self::SemanticWorld(_) | Self::NominalClassifier(_) => C::ICE0501.into(),
             Self::Input(_) => C::ICE0301.into(),
-            Self::Lowering(ds) => ds
-                .diagnostics()
-                .first()
-                .map(|d| d.code.clone())
-                .unwrap_or(C::ICE2501.into()),
+            Self::Lowering(ds) => ds.primary.clone(),
             Self::Diagnostics(_) => C::ICE0401.into(),
             Self::Foundation(_) | Self::ProductionSection(_) | Self::CrossConeSection(_) => {
                 C::ICE2401.into()
