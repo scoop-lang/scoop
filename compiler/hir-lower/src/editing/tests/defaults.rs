@@ -113,7 +113,7 @@ fn default_and_caller_queries_reuse_the_first_prepared_template() {
         let Body::Default(key) = body.id else {
             unreachable!()
         };
-        let template = analysis.lowerer.default_templates[&key.tuple()];
+        let template = analysis.lowerer.default_preparation.ready(key).unwrap();
         let count = analysis.lowerer.export_default_exprs.len();
         assert_eq!(facts(&mut analysis, &body).callables.len(), 1);
         assert!(matches!(
@@ -135,7 +135,10 @@ fn default_and_caller_queries_reuse_the_first_prepared_template() {
                 .unavailable
                 .is_empty()
         );
-        assert_eq!(analysis.lowerer.default_templates[&key.tuple()], template);
+        assert_eq!(
+            analysis.lowerer.default_preparation.ready(key).unwrap(),
+            template
+        );
         assert_eq!(analysis.lowerer.export_default_exprs.len(), count);
         assert!(
             analysis

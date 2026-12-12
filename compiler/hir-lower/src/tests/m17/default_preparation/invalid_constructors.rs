@@ -8,7 +8,9 @@ fn invalid_constructor_parameters_keep_the_original_diagnostic() {
         "class Broken { constructor(value: Int = 1, missing: Missing) {} }",
         "struct Broken { constructor(value: Int = 1, missing: Missing) {} }",
     ] {
-        let source = format!("{declaration}\nfun main() {{ Broken() }}");
+        let source = format!(
+            "{declaration}\nfun take(value: Broken = Broken()) {{}}\nfun main() {{ Broken(); take() }}"
+        );
         let errors = lower_source(&source).unwrap_err();
         assert!(
             errors.iter().any(|error| error.message.contains("Missing")),
@@ -17,7 +19,8 @@ fn invalid_constructor_parameters_keep_the_original_diagnostic() {
         assert!(
             errors
                 .iter()
-                .all(|error| !error.message.contains("default")),
+                .all(|error| error.kind() != ast::DiagnosticKind::Internal
+                    && !error.message.contains("default")),
             "{source}\n{errors:#?}"
         );
     }

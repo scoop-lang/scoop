@@ -27,13 +27,12 @@ impl Lowerer {
                     if !self.function_parameter_has_default(parent, key.position as usize) {
                         continue;
                     }
-                    let source = self.prepare_default(
-                        SourceDefaultKey::new(
+                    let source = self
+                        .resolve_inherited_template(SourceDefaultKey::new(
                             SourceParameterOwner::Function(parent),
                             key.position as usize,
-                        ),
-                        span,
-                    )?;
+                        ))
+                        .ok()?;
                     let source = self.inherited_default_source(source);
                     let parameters = self.signatures[&parent]
                         .type_params

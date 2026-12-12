@@ -223,9 +223,9 @@ impl Lowerer {
 
     fn default_pointee_application_occurrences(&mut self) -> Vec<PointeeApplicationOccurrence> {
         let mut templates = Vec::new();
-        for ((owner, _), template) in &self.default_templates {
-            if !templates.contains(&(*owner, *template)) {
-                templates.push((*owner, *template));
+        for (owner, template) in self.default_preparation.templates() {
+            if !templates.contains(&(owner, template)) {
+                templates.push((owner, template));
             }
         }
         templates.sort_by_key(|(owner, template)| {
@@ -303,9 +303,9 @@ impl Lowerer {
         &mut self,
     ) -> Vec<PointeeApplicationOccurrence> {
         let mut templates = Vec::new();
-        for ((owner, _), template) in &self.default_templates {
-            if !templates.contains(&(*owner, *template)) {
-                templates.push((*owner, *template));
+        for (owner, template) in self.default_preparation.templates() {
+            if !templates.contains(&(owner, template)) {
+                templates.push((owner, template));
             }
         }
         templates.sort_by_key(|(owner, template)| {

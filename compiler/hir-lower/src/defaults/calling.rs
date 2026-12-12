@@ -12,13 +12,10 @@ impl Lowerer {
     ) -> ValueParameterCalling {
         let key = SourceDefaultKey::new(owner, index);
         let inherited = matches!(owner, SourceParameterOwner::Function(function) if self.function_parameter_has_default(function, index));
-        let existing = self.default_templates.get(&key.tuple()).copied();
-        let source = existing.map_or(
-            DefaultArgumentSource::Parameter(key),
-            DefaultArgumentSource::Ready,
-        );
+        let source = self.default_preparation.argument(key);
+        let existing = matches!(source, DefaultArgumentSource::Ready(_));
         match calling {
-            FnParamCalling::Required if existing.is_some() || inherited => {
+            FnParamCalling::Required if existing || inherited => {
                 ValueParameterCalling::Default(source)
             }
             FnParamCalling::Required => ValueParameterCalling::Required,
@@ -31,7 +28,7 @@ impl Lowerer {
                 array_type: value_type,
                 omission: match omission {
                     FnVarargOmission::Default { .. } => VarargOmission::Default(source),
-                    FnVarargOmission::EmptyArray if existing.is_some() || inherited => {
+                    FnVarargOmission::EmptyArray if existing || inherited => {
                         VarargOmission::Default(source)
                     }
                     FnVarargOmission::EmptyArray => VarargOmission::EmptyArray,
@@ -52,8 +49,12 @@ impl Lowerer {
                 continue;
             }
             if self
-                .default_templates
-                .contains_key(&(SourceParameterOwner::Function(function), index as u32))
+                .default_preparation
+                .ready(SourceDefaultKey::new(
+                    SourceParameterOwner::Function(function),
+                    index,
+                ))
+                .is_some()
             {
                 return true;
             }

@@ -82,14 +82,16 @@ impl Lowerer {
                     .enumerate()
                     .all(|(index, calling)| match calling {
                         crate::FnParamCalling::Required => false,
-                        crate::FnParamCalling::Default { .. } => {
-                            self.default_templates.contains_key(&(owner, index as u32))
-                        }
+                        crate::FnParamCalling::Default { .. } => self
+                            .default_preparation
+                            .ready(hir::SourceDefaultKey::new(owner, index))
+                            .is_some(),
                         crate::FnParamCalling::Vararg { omission, .. } => match omission {
                             crate::FnVarargOmission::EmptyArray => true,
-                            crate::FnVarargOmission::Default { .. } => {
-                                self.default_templates.contains_key(&(owner, index as u32))
-                            }
+                            crate::FnVarargOmission::Default { .. } => self
+                                .default_preparation
+                                .ready(hir::SourceDefaultKey::new(owner, index))
+                                .is_some(),
                         },
                     })
             })

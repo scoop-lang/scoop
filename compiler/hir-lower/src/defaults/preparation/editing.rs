@@ -73,10 +73,10 @@ impl Lowerer {
     }
 
     pub(crate) fn lower_editing_default(&mut self, key: SourceDefaultKey) -> Option<ObservedBody> {
-        let origin = self.editing_default_source(key)?.origin;
+        self.editing_default_source(key)?;
         let id = hir::EditingSourceBodyId::Default(key);
         if !self.editing_prepared_bodies.as_ref()?.contains_key(&id) {
-            self.prepare_default(key, origin.span);
+            self.check_default(key);
         }
         self.editing_prepared_bodies.as_mut()?.remove(&id)
     }

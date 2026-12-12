@@ -297,7 +297,6 @@ impl Lowerer {
             export_default_sources: Shared::default(),
             export_vararg_parameter_types: Shared::default(),
             local_default_exprs: Shared::default(),
-            default_templates: Shared::default(),
             default_preparation: Shared::default(),
             lowering_default_template: false,
             function_coercion_by_types: Shared::default(),

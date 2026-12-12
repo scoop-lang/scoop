@@ -83,6 +83,9 @@ impl Lowerer {
                 };
                 let fields = self.structs[structure].semantic_fields();
                 if declaration.fields.len() != fields.len() || fields.len() != callings.len() {
+                    self.reject_parameter_interface(SourceParameterOwner::StructConstructor(
+                        constructor,
+                    ));
                     continue;
                 }
                 let sources = declaration
@@ -189,6 +192,10 @@ impl Lowerer {
                             &sources,
                             &context,
                         );
+                    } else {
+                        self.reject_parameter_interface(SourceParameterOwner::ClassConstructor(
+                            primary,
+                        ));
                     }
                 }
             }
@@ -233,6 +240,8 @@ impl Lowerer {
                 else {
                     continue;
                 };
+                let variant = hir::EnumVariantRef::checked(&self.enums, enumeration, variant_index)
+                    .expect("a source enum variant index is checked against its declaration");
                 let source_fields = match &source_variant.kind {
                     ast::VariantDeclKind::Unit
                     | ast::VariantDeclKind::Constant(_)
@@ -244,6 +253,9 @@ impl Lowerer {
                 if fields.len() != callings.len()
                     || source_fields.is_some_and(|source| source.len() != fields.len())
                 {
+                    self.reject_parameter_interface(SourceParameterOwner::VariantConstructor(
+                        variant,
+                    ));
                     continue;
                 }
                 let sources = fields
@@ -262,8 +274,6 @@ impl Lowerer {
                         calling,
                     })
                     .collect::<Vec<_>>();
-                let variant = hir::EnumVariantRef::checked(&self.enums, enumeration, variant_index)
-                    .expect("a source enum variant index is checked against its declaration");
                 let context = DefaultContext {
                     definition_root: hir::LexicalDefinitionRoot::VariantConstructor(variant),
                     source_context: hir::SourceContextSubject::Nominal(

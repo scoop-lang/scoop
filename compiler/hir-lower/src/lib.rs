@@ -687,8 +687,6 @@ pub(crate) struct Lowerer {
     pub(crate) export_default_sources: Shared<Arena<hir::ExportDefaultSource>>,
     pub(crate) export_vararg_parameter_types: Shared<Arena<hir::ExportVarargParameterType>>,
     pub(crate) local_default_exprs: Shared<Arena<defaults::LocalDefaultExpr>>,
-    pub(crate) default_templates:
-        Shared<HashMap<(defaults::SourceParameterOwner, u32), defaults::DefaultExprTemplateRef>>,
     pub(crate) default_preparation: Shared<defaults::DefaultPreparation>,
     /// True only while constructing a declaration-bound default template.
     /// Nested omissions remain definition-only until the outer template is

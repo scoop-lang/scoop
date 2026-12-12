@@ -61,8 +61,11 @@ impl Lowerer {
             },
             sink,
             |state, source, context| {
+                let template = state
+                    .resolve_default_argument(*source, context.call_span)
+                    .ok()?;
                 state.instantiate_default(
-                    *source,
+                    template,
                     &bindings,
                     context.receiver,
                     context.parameters,
@@ -111,8 +114,11 @@ impl Lowerer {
             },
             sink,
             |state, source, context| {
+                let template = state
+                    .resolve_default_argument(*source, context.call_span)
+                    .ok()?;
                 state.instantiate_default(
-                    *source,
+                    template,
                     &bindings,
                     context.receiver,
                     context.parameters,
