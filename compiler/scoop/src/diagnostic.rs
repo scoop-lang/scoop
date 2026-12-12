@@ -351,15 +351,16 @@ impl ClassifyBuildFailure for CompileCacheStoreError {
 impl ClassifyBuildFailure for ChildTransportError {
     fn classification(&self) -> BuildFailureClassification {
         match self {
-            Self::Response { .. } | Self::RequestIdMismatch { .. } => {
+            Self::Response { source, .. } => {
+                classified(BuildFailurePhase::ChildTransport, source.code())
+            }
+            Self::RequestIdMismatch { .. } => {
                 classified(BuildFailurePhase::ChildTransport, DiagnosticCode::E2502)
             }
             Self::Signal | Self::ExitMismatch { .. } => {
                 classified(BuildFailurePhase::ChildTransport, DiagnosticCode::E2203)
             }
-            Self::Request(_) => {
-                classified(BuildFailurePhase::ChildTransport, DiagnosticCode::ICE2501)
-            }
+            Self::Request(error) => classified(BuildFailurePhase::ChildTransport, error.code()),
             Self::MissingExecutableParent { .. } => {
                 classified(BuildFailurePhase::ChildTransport, DiagnosticCode::E2302)
             }

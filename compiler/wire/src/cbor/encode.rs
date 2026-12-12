@@ -131,6 +131,12 @@ pub enum EncodeError {
     InvalidValue(String),
 }
 
+impl EncodeError {
+    pub fn is_capacity_error(&self) -> bool {
+        matches!(self, Self::Allocation | Self::LengthLimit)
+    }
+}
+
 impl From<minicbor::encode::Error<OutputError>> for EncodeError {
     fn from(error: minicbor::encode::Error<OutputError>) -> Self {
         match error.into_write() {
