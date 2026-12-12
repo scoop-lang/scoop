@@ -1,5 +1,5 @@
 use super::*;
-use crate::native_input::{NativeContent, NativeFileKind};
+use crate::native_input::{DependencyProvider, NativeContent, NativeDependency, NativeFileKind};
 
 impl DynamicInputs {
     pub fn read(
@@ -110,7 +110,7 @@ impl DynamicInputs {
                 let target = if let Some(target) = names.get(&edge.name) {
                     *target
                 } else {
-                    let Some(file) = locate::dependency(
+                    let Some(dependency) = locate::dependency(
                         &provider,
                         edge,
                         roots,
@@ -121,23 +121,22 @@ impl DynamicInputs {
                         self.edges.insert((id, index), LoadTarget::AbsentWeak);
                         continue;
                     };
+                    let NativeDependency {
+                        file,
+                        provider: DependencyProvider::MachO(target),
+                    } = dependency
+                    else {
+                        return Err(error(
+                            scoop_source::DiagnosticCode::E2305,
+                            "Mach-O dependency resolved to a different object format",
+                        ));
+                    };
                     let NativeContent::Dynamic(records) = &file.content else {
                         return Err(error(
                             scoop_source::DiagnosticCode::E2305,
                             "dynamic dependency resolved to a static input",
                         ));
                     };
-                    let target = records
-                        .iter()
-                        .find(|record| record.declared_install_name == edge.name)
-                        .or_else(|| edge.name.starts_with("@loader_path/").then(|| &records[0]))
-                        .ok_or_else(|| {
-                            error(
-                                scoop_source::DiagnosticCode::E2305,
-                                format!("dynamic file does not contain {}", edge.name),
-                            )
-                        })?
-                        .id;
                     for record in records {
                         self.insert(record.clone(), &mut names)?;
                         pending.insert(record.id);

@@ -32,7 +32,7 @@ pub(super) struct SemanticInputs {
     pub(super) definitions: Vec<ObjectDefinitionPlanId>,
     pub(super) plan: StrongInitializationUnitRegistrationPlanSetV1,
     pub(super) callable_plan: StrongCallableRegistrationPlanSetV1,
-    pub(super) safepoints: StrongSafepointSemanticPlanSetV1,
+    pub(super) safepoints: scoop_lir::StrongSafepointProductionPlanSetV1,
 }
 
 pub(super) fn inputs(lazy: bool) -> SemanticInputs {
@@ -196,6 +196,8 @@ pub(super) fn inputs(lazy: bool) -> SemanticInputs {
     )
     .unwrap();
     let safepoints = StrongSafepointSemanticPlanSetV1::from_module(&module).unwrap();
+    let safepoints =
+        scoop_lir::StrongSafepointProductionPlanSetV1::new(&safepoints, &digest_plan).unwrap();
     let definitions = [cell.definition.id(), registration.definition.id()]
         .into_iter()
         .chain(storages.iter().flat_map(|storage| {

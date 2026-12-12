@@ -795,7 +795,7 @@ ELF atom 边界归一化按每个实际对象建立一次原始符号名到符�
 
 relocation 的 section、atom、offset 和 target 均属于本次实际对象。raw source-native symbol 按 Darwin 添加一个前导下划线、ELF 保持 bytes 的规则正规化。Scoop-owned symbol 从 persistent identity 产生，不用 FQN 或 source 短名回退。
 
-所有 Scoop body、NoGc body、managed adapter、root/init gateway 与 release hook 都有 callable registration；实际有 site 的登记引用运行时规范 2.8 的紧凑 GC 表，没有 site 时为 null。生成 C bridge/trampoline、runtime C 和 ordinary native producer 使用各自实际对象合同。实际保留的 safepoint 与其 owner、role、machine root count、stackmap 完整对应；无 safepoint 的 body 也可合法登记。
+所有 Scoop body、NoGc body、managed adapter、root/init gateway 与 release hook 都有 callable registration；实际有 site 的登记引用运行时规范 2.8 的紧凑 GC 表，没有 site 时为 null。生成 C bridge/trampoline、runtime C 和 ordinary native producer 使用各自实际对象合同。目标 AsmPrinter 发射最终的机器 STATEPOINT 时登记所属 callable 和原 SafepointId，同一条机器指令产生调用、返回 PC 标签与 LLVM v3 记录。RS4GC 给出每个候选站点的根合同。只有实际发射的站点进入产物，对象生产按 owner 与 SafepointId 为每个实际站点（包括零根调用）匹配唯一的 v3 记录，按该站点的 role、根数与目标帧布局归一化根位置。紧凑 GC 表与指纹共用该结果。异常调用的返回 PC 遵循目标 EH 发射规则。若一个 callable 的全部站点均被删除，其登记中的 GC 表指针为 null，也不生产 GC 表 atom。
 
 LLVM v3 仅存在于真实机器输入。driver 在现有对象生产边界读取并复用实际 stackmap 结果，将有序根位置转成 4-byte 定长编码，在函数内共享布局，物化 callable 所属的 GC 表 atom 与普通引用，并移除原始 stackmap section。codegen 停止生成独立逐 site registration；实际根数沿已有生产结果传递。原始输入与完成转换的对象由实际输入／输出类型区分，最终产物必须持有完整的空／非空 site 状态。转换只执行一次；重新计算实际变动的对象范围和已有内容指纹，不重跑 LIR 语义／根分析、不在最终链接或 runtime 重新转换。新写入的 section、symbol、relocation、表范围与编码承担必要的对象格式检查，stage 仍只经 IR／meta 通信。
 
@@ -1641,7 +1641,9 @@ native 对象按普通目标工具链输入处理，不按段名、load command 
 
 非空 `@Extern(lib=L)` 在 Darwin 的每个显式 library root R 下，对 TargetDefault 检查 `R/L.o`、`R/libL.a`、`R/libL.dylib`、`R/libL.tbd` 与 `R/L.framework/L`；不去掉已有 lib 前缀或扩展名，不递归扫描。显式 kind 只收窄对应格式；相同内容及加载合同的重复候选可合并，不同候选为歧义。空 lib 只查询已引入的 runtime/native 对象和动态 exports，不扫描目录搜索任意库。
 
-Darwin 支持 `.o`、`.a`、dylib/framework 与所选 SDK 的系统 providers。普通 load/re-export、真实 install name、target/deployment、symbol kind 和绑定关系参与解析；显式库不能被另一库的同名 export 替代。多个已引入 framework 经 re-export 到达同一最终 provider 和同一原始符号时，默认 namespace 将它们视为一个定义，保留实际选中的装载路径；不同最终定义仍按强弱规则诊断歧义。显式 library 仍只能沿该库自己的导出链绑定。动态库内部的 undefined symbol、two-level／flat namespace 和 weak binding 由实际 loader 按库自身的装载信息处理；reader 不扫描内部导入的 C++ ABI 前缀或 ordinal 来拒绝输入。Scoop 所选 export 的种类、实际 re-export ordinal 和显式库归属仍按本次解析需要处理。`@rpath` 从明确目录解析，实际 LC_RPATH 进入输出和 link plan；依赖中的 `@loader_path` 相对 provider。需要部署布局才能解释的直接 `@loader_path`、`@executable_path` 或未知形式拒绝。
+原生动态依赖的定位名称与实际 provider 身份分开处理。先按所选平台的路径规则定位文件，再由统一的原生输入接口选择该文件的 provider。单个 ELF DSO 或单个 Mach-O image 可以通过不同的路径、符号链接或加载名称引用，不要求定位名称与 `DT_SONAME`／`LC_ID_DYLIB` 字符串相同；包含多个 image 的文本 stub 仍按实际声明名选择目标 image。依赖绑定保存实际的类型化 provider id，同一输入的别名复用该 provider。依赖者相关的相对路径按各自上下文定位，不把相同的相对名称作为跨目录的全局别名。目标、格式、ABI、符号版本与平台 compatibility version 等检查继续使用实际输入。Windows 的导入库保留成员中的 DLL 名称与符号／ordinal，链接输入文件名不替代运行时 DLL 名称。
+
+Darwin 支持 `.o`、`.a`、dylib/framework 与所选 SDK 的系统 providers。普通 load/re-export、真实 install name、target/deployment、symbol kind 和绑定关系参与解析；显式库不能被另一库的同名 export 替代。多个已引入 framework 经 re-export 到达同一最终 provider 和同一原始符号时，默认 namespace 将它们视为一个定义，保留实际选中的装载路径；不同最终定义仍按强弱规则诊断歧义。显式 library 仍只能沿该库自己的导出链绑定。动态库内部的 undefined symbol、two-level／flat namespace 和 weak binding 由实际 loader 按库自身的装载信息处理；reader 不扫描内部导入的 C++ ABI 前缀或 ordinal 来拒绝输入。Scoop 所选 export 的种类、实际 re-export ordinal 和显式库归属仍按本次解析需要处理。`@rpath` 从明确目录解析，实际 LC_RPATH 进入输出和 link plan；依赖中的 `@loader_path` 相对 provider。绝对 load 路径先选择明确 SDK／库目录中的候选，再尝试该绝对路径本身。绝对路径、`@rpath` 与 `@loader_path` 在完成定位后使用上述统一的 provider 选择规则。目标、部署版本和 compatibility version 继续按实际文件检查。需要部署布局才能解释的直接 `@loader_path`、`@executable_path` 或未知形式拒绝。
 
 Darwin 由 2.8 选中的 LLD 直接链接，使用所选 SDK/deployment 与显式 libSystem stub，Level I unwind 经系统正常导出解析；C++ 模式同时使用配套 libc++ 与 C++ ABI 运行库。普通 Mach-O executable 在无需保留符号或独立调试文件时使用 `-dead_strip`，从入口、登记表、原生初始化与可寻址回调沿重定位保留实际引用。共享库和保留调试符号的链接维持其符号集合。Darwin ARM64 最终链接使用 `-ignore_optimization_hints`。所用 LLD 22.1 对非相邻的 `AdrpLdrGot` 提示可能提前改写目标寄存器，破坏中间指令仍在使用的值。此选项适用于 executable 和共享库，常规重定位和可达性裁剪照常执行。不同 body 的 function ICF、LTO 与 raw 用户 linker options 不属于此策略。callable GC 表及其引用位于普通只读 metadata 段，采用传统 rebase/bind（no_fixup_chains）格式；普通绑定与随后执行的 weak coalescing 分别解释，允许同一指针对相同符号和 addend 具有这两阶段记录。实际需要的 ad-hoc signing 属于平台装载格式。
 
@@ -1661,7 +1663,7 @@ Linux 的普通 release executable 在无需保留符号或独立调试文件时
 
 最终链接按既有选择顺序将对象路径写入临时 response file，正确引用路径中的空白、引号和反斜杠。Linux 由实际 GNU linker 展开对象列表，不能由 C／C++ driver 先展开成再次受系统 argv 长度限制的命令。response file 与链接工作目录只承担工具参数传递，不改变对象选择、输入检查、顺序或 ResolvedLinkPlan 身份，也不开放用户 linker 参数。
 
-DSO 依赖查找使用显式 roots、provider 目录、实际 RPATH/RUNPATH 与所选系统目录。真实 SONAME、DT_NEEDED、加载顺序和 RUNPATH 进入 link plan，临时快照路径不写入 executable 的依赖名；同名导出使实际 ELF 顺序无法满足显式库绑定时报告冲突。
+DSO 依赖查找使用显式 roots、provider 目录、实际 RPATH/RUNPATH 与所选系统目录；包含路径的 DT_NEEDED 按该路径及实际 $ORIGIN 上下文定位。定位后的 ELF DSO 使用上述统一的 provider 选择规则，SONAME 缺失时保留实际文件名作为加载信息，不以定位名称与 SONAME／文件名不相等拒绝有效输入。版本化导入的库名称沿该依赖者的实际依赖边绑定到 provider，再核对所需符号版本，不因定位别名与 SONAME 不同误报缺失。真实 SONAME、DT_NEEDED、加载顺序和 RUNPATH 进入 link plan，临时快照路径不写入 executable 的依赖名；同名导出使实际 ELF 顺序无法满足显式库绑定时报告冲突。
 
 链接生成 `int main(int argc, char **argv)`、最终 image descriptors、五张 producer pointer tables、image pointer array 与唯一 root entry 引用。C main 按运行时规范 2.8 调用 `scoop_rt_run_program(images, image_count, root_entry, (int32_t)argc, (const char *const *)argv, enable_stack_trace)`，末尾常量由 2.21 的链接选项确定。main 原样返回其 C int 结果，不丢弃 argv[0] 或主动截断退出码。这些生成物只引用所选记录，不复制 TD、storage、cell 或 gateway body，也不在 C main 中构造 managed Array/String。`scoop_td_String` 是实际 String TD 的同地址 alias。
 
@@ -2255,11 +2257,11 @@ codegen 在生成带 SafepointId 的普通调用、显式 statepoint 以及保�
 
 两条 release 管线均在 SROA／mem2reg 与初始表达式化简后执行 constraint-elimination、correlated-propagation 和 SCCP，再用 InstCombine、受限 GVN、BDCE、DSE／ADCE、MemorySSA early-CSE 及不可达块清理收尾。范围事实只来自实际支配条件和对应整数语义，不凭无溢出假设删除检查。NoGc 在同一标量阶段之后执行其既有循环／向量优化；不重复运行整个标量管线。Managed 不因此启用一般 SimplifyCFG、循环复制或跳转线程化。机器 O2 不等于 LLVM IR 的 default<O2>；不能用默认 O2／O3 替代这里的管线选择。NoGc／gc-leaf 本身也不提供 readonly、无副作用或内存不相交的事实。
 
-release 的短路条件与合流形成的不可达错误分支，在 GC 根和 safepoint 计划定稿前由普通 LLVM CFG 化简消除；仅做常量传播不足以识别这些关系。Managed 管线的该化简关闭块推测及公共指令提升／下沉，随后沿用 MemorySSA 整理根加载，保留仍可达的错误调用与根恢复。后段加载合并可能新暴露与支配分支矛盾的动态比较，收尾应消费这些路径约束，再折叠常量与删除不可达块。debug 保留原来的 O0 控制流和对应实际调用点。不能等机器发射删除调用后再忽略缺失的 stackmap，也不为已删除的分支登记运行时 safepoint。
+普通 LLVM CFG 化简在 GC 根定稿前消除 release 短路条件与合流中可识别的不可达错误分支。Managed 管线的该化简关闭块推测及公共指令提升／下沉，随后沿用 MemorySSA 整理根加载，保留仍可达的错误调用与根恢复。后段加载合并可能新暴露与支配分支矛盾的动态比较，收尾应消费这些路径约束；常量传播改变前驱后，以 LLVM 的相关值传播消费已知分支条件，再折叠其暴露的常量并删除不可达块。相同动态条件经普通合流块再次测试时也适用，不把其中不可达的异常分配保留到机器下降。debug 保留原来的 O0 控制流和对应实际调用点。目标机器仍可化简控制流。对象生产按 2.5 使用实际发射的站点，实际调用缺少 stackmap 是生产错误。
 
 release 可按目标为已有整数 `switch` 选择 SimplifyCFG 的算术映射或常量查表。目标选择遵守原默认分支、值表示、常量表重定位以及上述 Managed CFG 限制。具体选项和启用范围由目标机器码与原生测量决定。
 
-Managed release 在全部标量及受限内层优化之后、最终根计划之前，再执行路径约束化简、SCCP 与不可达块清理，折叠后段 GVN／MemorySSA 优化新暴露的常量条件。单独的 unreachableblockelim 不承担常量终结指令折叠；不能让 RS4GC 首次删除这些路径而留下过时的 site／根描述。此收尾只做常量传播和死路径删除，不开放一般 CFG 复制，也不在根定稿之后补做普通优化。
+Managed release 在全部标量及受限内层优化之后、最终根计划之前，再执行路径约束化简、SCCP、相关值传播、SCCP 与不可达块清理，折叠后段 GVN／MemorySSA 优化及前驱变化新暴露的条件。单独的 unreachableblockelim 不承担常量终结指令折叠；不能让 RS4GC 首次删除这些路径而留下过时的 site／根描述。此收尾只做路径事实传播、常量折叠和死路径删除，不开放一般 CFG 复制，也不在根定稿之后补做普通优化。
 
 两条 release 管线在上述 BDCE 与 DSE 之间执行 memcpyopt，消除可转发的按值中间副本并合并初始化；SROA 在前、死存储与死代码清理在后。消除的是可替换的复制，不改变值的独立性：源值在复制与消费之间被写入时仍保留快照。含引用副本保留 AS1 provenance、实际需要的 typed logical root restore、2.5 的标量重定位与必要存储／屏障／发布；不能以 NoGc 或 byval 推导整个调用无内存副作用。其普通优化仍先于最终根计划与 RS4GC，不为复制优化移动握手或复制 SafepointId。
 
@@ -2398,7 +2400,7 @@ release 对 typed ArraySet 的 stride 大于 16 bytes、恰有一个 managed lea
 
 依据语言规范 1.2，编译器可以假定普通非原子访问不存在数据竞争，不为竞争场景提供单字或逐字段不撕裂的保证。普通字段、数组元素、全局存储和聚合值复制无需为此改用 LLVM `unordered` 原子 load/store、增加发布屏障或限制访问的机器指令粒度；显式同步原语以及 runtime/GC 内部同步的契约仍须保持。
 
-最终 GC 计划从实际保留的 callable/site 和完整逻辑 managed leaves 得到。普通优化后保留逻辑根身份，标明包含可移动对象的 base phi/select；RS4GC 完成真实下降后，先清理 unreachable 前末尾无使用者的 gc.relocate，再按实际保留的搬迁根与调用期间显式栈槽的总数生成物理根生产记录，随后执行机器发射和原 stackmap 格式／根合同检查。此清理只处理终止块中连续的末尾无用 relocation，不重写控制流、不运行 InstCombine、PRE 或代码复制；它使无返回后继的调用后无用 relocation 与机器准备阶段一致。调用实参仍按 ABI 传入，被调用帧负责它实际继续使用的引用。正常返回的普通调用中，直接实参仅在调用期间保活且 RS4GC 的搬迁结果没有后继使用时，AArch64 后端在调用前将对象基址写入指针大小的显式栈槽，将槽地址列入 LLVM statepoint 的 gc-live。每个调用点同时存活的不同对象各占一槽，同一函数内先后执行的调用可复用。x86-64 使用 LLVM 自身的重定位槽，通过 llvm.fake.use 保留调用期间的根。返回后仍使用的引用沿用 gc.relocate，共享同一实际引用时优先使用其已有搬迁结果。LLVM v3 记录在 base／derived 对之后列出显式栈槽的 Direct 位置。对象生产时按相同帧边界验证该指针槽，将槽内的引用归入既有紧凑 GC 根表。显式 native／EH roots 保持现有表示。多个逻辑 leaf 可以对应同一 SSA 值；已知 null／不可移动常量通常不产生 relocation pair，但不能仅按已折叠的逻辑恢复标记提前推算物理根数：共享后继或循环仍可能使原动态 SSA 值跨站点存活。该计数消费实际下降结果，不添加独立的指针活跃性分析或 RS4GC 策略复核器。每个保留 site 具有唯一 owner/role，site identity 不因删除其他 site 而重编号。
+最终 GC 计划从实际保留的 callable/site 和完整逻辑 managed leaves 得到。普通优化后保留逻辑根身份，标明包含可移动对象的 base phi/select；RS4GC 完成真实下降后，先清理 unreachable 前末尾无使用者的 gc.relocate，再按保留的搬迁根与调用期间显式栈槽的总数确定候选站点的物理根数。目标机器发射时按 2.5 选出最终站点，实际对象的 stackmap 继续按格式与根合同验证。此清理只处理终止块中连续的末尾无用 relocation，不重写控制流、不运行 InstCombine、PRE 或代码复制；它使无返回后继的调用后无用 relocation 与机器准备阶段一致。调用实参仍按 ABI 传入，被调用帧负责它实际继续使用的引用。正常返回的普通调用中，直接实参仅在调用期间保活且 RS4GC 的搬迁结果没有后继使用时，AArch64 后端在调用前将对象基址写入指针大小的显式栈槽，将槽地址列入 LLVM statepoint 的 gc-live。每个调用点同时存活的不同对象各占一槽，同一函数内先后执行的调用可复用。x86-64 使用 LLVM 自身的重定位槽，通过 llvm.fake.use 保留调用期间的根。返回后仍使用的引用沿用 gc.relocate，共享同一实际引用时优先使用其已有搬迁结果。LLVM v3 记录在 base／derived 对之后列出显式栈槽的 Direct 位置。对象生产时按相同帧边界验证该指针槽，将槽内的引用归入既有紧凑 GC 根表。显式 native／EH roots 保持现有表示。多个逻辑 leaf 可以对应同一 SSA 值；已知 null／不可移动常量通常不产生 relocation pair，但不能仅按已折叠的逻辑恢复标记提前推算物理根数：共享后继或循环仍可能使原动态 SSA 值跨站点存活。该计数消费实际下降结果，不添加独立的指针活跃性分析或 RS4GC 策略复核器。每个保留 site 具有唯一 owner/role，site identity 不因删除其他 site 而重编号。
 
 普通优化可删除已经没有后继用途的恢复标记，例如不可能取得正常结果的协程适配入口。仅当保留的调用紧接 unreachable、二者之间没有其他指令时，根身份定稿允许原逻辑 leaf 的标记缺失；仍拒绝额外或重复身份。具有正常返回后继、分支、invoke 异常出口或后续操作的调用继续要求完整恢复。最终物理根数仍由上述 RS4GC 与机器 stackmap 路径取得，不从原始逻辑数量推算，也不为这种终止路径重新插入保活用途。
 

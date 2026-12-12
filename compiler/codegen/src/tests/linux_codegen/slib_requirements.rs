@@ -9,11 +9,14 @@ fn elf_allocation_tls_is_a_runtime_requirement_with_a_platform_resolver() {
     let directory = tempfile::tempdir().unwrap();
     for target in native_linux_targets() {
         let module = super::super::objects::heap_module_for(target);
-        let semantics = scoop_lir::StrongSafepointSemanticPlanSetV1::from_module(&module).unwrap();
         let fixture = SlibObjects::new(module, directory.path());
         let stackmaps = read_scoop_stackmaps_v1(
             fixture.builtins(&fixture.objects),
-            semantics,
+            fixture
+                .emitted
+                .production
+                .registration_production()
+                .safepoints(),
             &super::slib_support::candidates(&fixture.objects),
         )
         .unwrap();

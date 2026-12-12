@@ -22,10 +22,6 @@ pub enum StrongCallableBodyFingerprintError {
     BodyRange {
         body: PersistentCallableBodyId,
     },
-    StackmapNodeIdentity {
-        site: scoop_identity::PersistentSafepointSiteId,
-        source: HashError,
-    },
     Relocation {
         body: PersistentCallableBodyId,
         kind: ObjectDefinitionRelocationFailureV1,
@@ -48,7 +44,7 @@ impl fmt::Display for StrongCallableBodyFingerprintError {
 impl std::error::Error for StrongCallableBodyFingerprintError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::StackmapNodeIdentity { source, .. } | Self::Hash { source, .. } => Some(source),
+            Self::Hash { source, .. } => Some(source),
             _ => None,
         }
     }

@@ -16,6 +16,10 @@ impl LoweredSafepoints {
     pub(crate) fn root_count(&self, id: u64) -> Option<usize> {
         self.roots.get(&id).copied()
     }
+
+    pub(crate) fn into_counts(self) -> BTreeMap<u64, usize> {
+        self.roots
+    }
 }
 
 /// Match instruction selection's removal of unused relocations immediately

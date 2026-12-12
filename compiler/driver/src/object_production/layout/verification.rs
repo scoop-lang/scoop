@@ -50,7 +50,7 @@ pub(crate) fn prepare(
     let mut builtins = relocations;
     let mut stackmaps = read_scoop_stackmaps_v1(
         builtins.clone(),
-        production.safepoint_semantics(),
+        production.safepoint_production(),
         &candidates,
     )
     .map_err(BuiltinObjectProductionError::Stackmaps)?;

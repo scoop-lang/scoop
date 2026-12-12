@@ -1,5 +1,5 @@
 use super::*;
-use crate::native_input::{NativeContent, NativeFile, NativeFileKind};
+use crate::native_input::{NativeDependency, NativeFileKind};
 
 pub(super) fn dependency(
     parent: &DynamicProvider,
@@ -7,7 +7,7 @@ pub(super) fn dependency(
     roots: &[PathBuf],
     profile: &ValidatedFinalLinkProfile,
     observed: &mut Vec<PathBuf>,
-) -> Result<Option<NativeFile>, LinkError> {
+) -> Result<Option<NativeDependency>, LinkError> {
     let name = dependency.name.as_str();
     let mut paths = BTreeMap::new();
     let mut add = |priority: u8, path: PathBuf, system: bool| {
@@ -102,6 +102,8 @@ pub(super) fn dependency(
                 .map_err(|cause| error(scoop_source::DiagnosticCode::ICE2201, cause))?
                 .join(name.trim_start_matches('/'));
             add(2, path.with_extension("tbd"), true);
+        } else {
+            add(2, path.to_owned(), false);
         }
     } else {
         return Err(error(
@@ -142,27 +144,17 @@ pub(super) fn dependency(
                     ),
                 )
             })?;
-        if let NativeContent::Dynamic(records) = &file.content {
-            if !name.starts_with("@loader_path/")
-                && !records
-                    .iter()
-                    .any(|record| record.declared_install_name == name)
-            {
-                return Err(error(
-                    scoop_source::DiagnosticCode::E2305,
-                    format!(
-                        "dynamic dependency {} does not declare install name {name}",
-                        path.display()
-                    ),
-                ));
-            }
-        }
+        let Ok(dependency) = file.into_dependency(name) else {
+            continue;
+        };
         found.push(path);
         if candidates
-            .get(&file.id)
-            .is_none_or(|previous: &NativeFile| file.locator < previous.locator)
+            .get(&dependency.file.id)
+            .is_none_or(|previous: &NativeDependency| {
+                dependency.file.locator < previous.file.locator
+            })
         {
-            candidates.insert(file.id, file);
+            candidates.insert(dependency.file.id, dependency);
         }
     }
     if candidates.is_empty() && dependency.kind == LoadKind::Weak {

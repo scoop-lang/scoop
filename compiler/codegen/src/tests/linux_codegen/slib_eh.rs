@@ -16,13 +16,18 @@ fn elf_exception_personality_pointer_belongs_to_its_callable() {
                     refresh_test_safepoints(function);
                 }
             }
-            let semantics =
-                scoop_lir::StrongSafepointSemanticPlanSetV1::from_module(&module).unwrap();
             let fixture = SlibObjects::new(module, directory.path());
             let builtins = fixture.builtins(&fixture.objects);
-            let stackmaps =
-                read_scoop_stackmaps_v1(builtins, semantics, &candidates(&fixture.objects))
-                    .unwrap();
+            let stackmaps = read_scoop_stackmaps_v1(
+                builtins,
+                fixture
+                    .emitted
+                    .production
+                    .registration_production()
+                    .safepoints(),
+                &candidates(&fixture.objects),
+            )
+            .unwrap();
             let callables = fixture.callables(stackmaps);
             assert!(!callables.fingerprints().is_empty());
             let mut pointers = 0;

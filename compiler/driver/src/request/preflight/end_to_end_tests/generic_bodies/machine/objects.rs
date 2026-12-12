@@ -34,7 +34,7 @@ pub(super) fn verify(
             .len()
     );
     assert_eq!(
-        safepoints.plan().sites().len(),
+        safepoints.records().len(),
         prepared.production.safepoint_production().sites().len()
     );
     let actual_odr = callables

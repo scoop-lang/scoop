@@ -54,3 +54,6 @@ impl CoffImport {
         }
     }
 }
+
+#[cfg(all(test, windows, target_arch = "x86_64"))]
+mod tests;

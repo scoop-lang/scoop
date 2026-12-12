@@ -95,16 +95,18 @@ pub(super) fn check(
         );
     }
     let safepoints = registrations.safepoints();
-    for (computed, plan) in safepoints
+    for (computed, record) in safepoints
         .fingerprints()
         .iter()
-        .zip(safepoints.production().plan().sites())
+        .zip(safepoints.production().records())
     {
+        let site = record.normalized().canonical();
+        assert_eq!(computed.site(), site.site());
         fingerprints
-            .get_mut(&plan.owner())
+            .get_mut(&site.owner())
             .unwrap()
             .safepoints
-            .push((plan.site(), computed.stackmap()));
+            .push((site.site(), computed.stackmap()));
     }
     assert_ne!(image.fingerprint().as_array(), &[0; 32]);
     fingerprints

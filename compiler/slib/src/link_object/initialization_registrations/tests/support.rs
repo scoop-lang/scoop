@@ -7,7 +7,7 @@ use scoop_lir::{
     ConeLirFoundation, DarwinCBridgeDeploymentContractV1, DarwinPackedVersionV1,
     GeneratedBridgePlanSetV1, ObjectSymbolSurfaceV1, ProducerUnitPartitionV1,
     StrongCallableRegistrationPlanSetV1, StrongInitializationUnitRegistrationPlanSetV1,
-    StrongSafepointSemanticPlanSetV1,
+    StrongSafepointProductionPlanSetV1,
 };
 
 use crate::SlibMemberId;
@@ -23,7 +23,7 @@ pub(super) struct Fixture {
     pub(super) foundation: ConeLirFoundation,
     pub(super) plan: StrongInitializationUnitRegistrationPlanSetV1,
     pub(super) callable_plan: StrongCallableRegistrationPlanSetV1,
-    pub(super) safepoints: StrongSafepointSemanticPlanSetV1,
+    pub(super) safepoints: StrongSafepointProductionPlanSetV1,
     pub(super) member: SlibMemberId,
     pub(super) object_bytes: Vec<u8>,
 }
@@ -88,12 +88,7 @@ impl Fixture {
     }
 
     pub(super) fn verified_stackmaps(&self) -> ScoopStackmapSetV1 {
-        read_scoop_stackmaps_v1(
-            self.builtins.clone(),
-            self.safepoints.clone(),
-            &self.objects(),
-        )
-        .unwrap()
+        read_scoop_stackmaps_v1(self.builtins.clone(), &self.safepoints, &self.objects()).unwrap()
     }
 
     pub(super) fn undefined_requirements(&self) -> CanonicalUndefinedSymbolRequirementSetV1 {

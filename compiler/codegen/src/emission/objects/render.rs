@@ -46,7 +46,13 @@ pub fn render_llvm_ir_members(
             )?;
             callables.insert(
                 body,
-                (prepared.llvm.print_to_string().to_string(), prepared.plan),
+                (
+                    prepared.llvm.print_to_string().to_string(),
+                    CallableCodePlan {
+                        safepoints: prepared.lowered.into_counts(),
+                        has_unwind: prepared.has_unwind,
+                    },
+                ),
             );
         }
         callables
@@ -55,8 +61,8 @@ pub fn render_llvm_ir_members(
     let foundation = finalization::finalize_production(
         input,
         &mut production,
-        // IR rendering precedes machine-generated constants; retain their candidate
-        // atoms here. Object emission projects the actual sections before packaging.
+        // This observation describes IR candidates. Object production uses the
+        // sites and constant sections from each emitted machine function.
         callables
             .iter()
             .map(|(body, (_, plan))| (*body, plan, &constants)),

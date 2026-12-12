@@ -34,9 +34,9 @@ pub(crate) fn bind_callable_gc_map<'ctx, D, C, I>(
     production: &scoop_lir::ConeProductionSection<D, C, I>,
     body: scoop_lir::PersistentCallableBodyId,
     expected: &crate::statepoint::LoweredSafepoints,
-) -> Result<(), CodegenError> {
+) -> Result<Option<GlobalValue<'ctx>>, CodegenError> {
     if expected.site_count() == 0 {
-        return Ok(());
+        return Ok(None);
     }
     let plan = production
         .registration_production()
@@ -89,5 +89,5 @@ pub(crate) fn bind_callable_gc_map<'ctx, D, C, I>(
         .collect::<Vec<_>>();
     fields[5] = map.as_pointer_value().into();
     descriptor.set_initializer(&value.get_type().const_named_struct(&fields));
-    Ok(())
+    Ok(Some(map))
 }
