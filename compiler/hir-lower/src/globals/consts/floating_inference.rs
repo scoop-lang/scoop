@@ -56,7 +56,7 @@ impl Lowerer {
     ) -> Option<hir::FloatKind> {
         self.select_const_float_receiver_kind(receiver, expected, |probe, kind, ty| {
             let resolved = probe.resolve_const_float_intrinsic(ty, name)?;
-            if !resolved.arguments_match(args) {
+            if super::numeric_calls::bind_arguments(&resolved.parameters, args).is_err() {
                 return None;
             }
             if let [argument] = args

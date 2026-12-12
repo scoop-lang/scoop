@@ -32,7 +32,10 @@ fn a_trailing_lambda_does_not_overwrite_an_explicit_last_argument() {
     for first in [argument(None, false), argument(Some("p0"), false)] {
         assert_eq!(
             CandidateArgumentMap::source(&view(1, ReceiverShape::None), &[first, trailing()]),
-            Err(ArgumentShapeFailure::DuplicateParameter { name: "p0".into() }),
+            Err(ArgumentShapeFailure::DuplicateParameter {
+                source: SourceInputId::from_index(0),
+                name: "p0".into()
+            }),
         );
     }
 }

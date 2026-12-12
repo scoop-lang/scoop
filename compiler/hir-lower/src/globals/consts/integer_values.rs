@@ -29,84 +29,81 @@ pub(in crate::globals) fn convert_integer_constant(
     )
 }
 
-pub(in crate::globals) fn evaluate_integer_no_gc_operation(
-    operation: hir::NoGcIntegerOperation,
+pub(in crate::globals) fn evaluate_integer_unary(
+    operation: hir::IntegerUnaryOperator,
+    value: hir::HirIntegerConstant,
+) -> hir::HirIntegerConstant {
+    use hir::IntegerUnaryOperator as U;
+    let bits = value.raw_bits();
+    let raw = match operation {
+        U::UnaryPlus => bits,
+        U::UnaryMinus => 0u64.wrapping_sub(bits),
+        U::Inc => bits.wrapping_add(1),
+        U::Dec => bits.wrapping_sub(1),
+        U::Inv => !bits,
+    };
+    integer_from_raw(value.kind(), raw & value.kind().width().raw_mask())
+}
+
+pub(in crate::globals) fn integer_rhs_kind(
+    operation: hir::IntegerBinaryOperator,
+    kind: hir::IntegerKind,
+) -> hir::IntegerKind {
+    use hir::IntegerBinaryOperator as B;
+    match operation {
+        B::Shl | B::Shr | B::Ushr => hir::IntegerKind::SIGNED_64,
+        _ => kind,
+    }
+}
+
+pub(in crate::globals) fn evaluate_integer_pair(
+    operation: hir::IntegerBinaryOperator,
     left: hir::HirIntegerConstant,
-    right: Option<hir::HirIntegerConstant>,
-) -> Option<hir::ConstPropertyValue> {
+    right: hir::HirIntegerConstant,
+) -> IntegerBinaryResult {
+    use IntegerBinaryResult::Value as ResultValue;
+    use hir::ConstPropertyValue as Value;
+    use hir::IntegerBinaryOperator as B;
     let kind = left.kind();
-    let mask = kind.width().raw_mask();
-    let left_raw = left.raw_bits();
-    let value = match operation {
-        hir::NoGcIntegerOperation::UnaryPlus => right.is_none().then_some(left_raw)?,
-        hir::NoGcIntegerOperation::UnaryMinus => {
-            right.is_none().then_some(0_u64.wrapping_sub(left_raw))?
+    if right.kind() != integer_rhs_kind(operation, kind) {
+        return IntegerBinaryResult::Unsupported;
+    }
+    let lhs = left.raw_bits();
+    let rhs = right.raw_bits();
+    let shift = || (rhs & u64::from(kind.width().bits() - 1)) as u32;
+    let raw = match operation {
+        B::Add => lhs.wrapping_add(rhs),
+        B::Sub => lhs.wrapping_sub(rhs),
+        B::Mul => lhs.wrapping_mul(rhs),
+        B::And => lhs & rhs,
+        B::Or => lhs | rhs,
+        B::Xor => lhs ^ rhs,
+        B::Shl => lhs.wrapping_shl(shift()),
+        B::Shr if kind.signedness() == hir::IntegerSignedness::Signed => {
+            (signed_value(kind, lhs) >> shift()) as u64
         }
-        hir::NoGcIntegerOperation::Inc => right.is_none().then_some(left_raw.wrapping_add(1))?,
-        hir::NoGcIntegerOperation::Dec => right.is_none().then_some(left_raw.wrapping_sub(1))?,
-        hir::NoGcIntegerOperation::Inv => right.is_none().then_some(!left_raw)?,
-        hir::NoGcIntegerOperation::Add
-        | hir::NoGcIntegerOperation::Sub
-        | hir::NoGcIntegerOperation::Mul
-        | hir::NoGcIntegerOperation::And
-        | hir::NoGcIntegerOperation::Or
-        | hir::NoGcIntegerOperation::Xor => {
-            let right = right.filter(|right| right.kind() == kind)?.raw_bits();
-            match operation {
-                hir::NoGcIntegerOperation::Add => left_raw.wrapping_add(right),
-                hir::NoGcIntegerOperation::Sub => left_raw.wrapping_sub(right),
-                hir::NoGcIntegerOperation::Mul => left_raw.wrapping_mul(right),
-                hir::NoGcIntegerOperation::And => left_raw & right,
-                hir::NoGcIntegerOperation::Or => left_raw | right,
-                hir::NoGcIntegerOperation::Xor => left_raw ^ right,
-                _ => unreachable!("the outer match selected an integer binary operation"),
-            }
-        }
-        hir::NoGcIntegerOperation::Shl
-        | hir::NoGcIntegerOperation::Shr
-        | hir::NoGcIntegerOperation::Ushr => {
-            let right = right.filter(|right| right.kind() == hir::IntegerKind::SIGNED_64)?;
-            let count = right.raw_bits() & u64::from(kind.width().bits() - 1);
-            match operation {
-                hir::NoGcIntegerOperation::Shl => left_raw.wrapping_shl(count as u32),
-                hir::NoGcIntegerOperation::Shr
-                    if kind.signedness() == hir::IntegerSignedness::Signed =>
-                {
-                    (signed_value(kind, left_raw) >> count) as u64
-                }
-                hir::NoGcIntegerOperation::Shr | hir::NoGcIntegerOperation::Ushr => {
-                    left_raw >> count
-                }
-                _ => unreachable!("the outer match selected an integer shift operation"),
-            }
-        }
-        hir::NoGcIntegerOperation::CompareTo => {
-            let right = right.filter(|right| right.kind() == kind)?;
+        B::Shr | B::Ushr => lhs >> shift(),
+        B::CompareTo => {
             let ordering = match kind.signedness() {
                 hir::IntegerSignedness::Signed => {
-                    signed_value(kind, left_raw).cmp(&signed_value(kind, right.raw_bits()))
+                    signed_value(kind, lhs).cmp(&signed_value(kind, rhs))
                 }
-                hir::IntegerSignedness::Unsigned => left_raw.cmp(&right.raw_bits()),
+                hir::IntegerSignedness::Unsigned => lhs.cmp(&rhs),
             };
             let raw = match ordering {
                 std::cmp::Ordering::Less => u64::MAX,
                 std::cmp::Ordering::Equal => 0,
                 std::cmp::Ordering::Greater => 1,
             };
-            return Some(hir::ConstPropertyValue::Integer(
-                hir::HirIntegerConstant::Signed64(raw),
-            ));
+            return ResultValue(Value::Integer(hir::HirIntegerConstant::Signed64(raw)));
         }
-        hir::NoGcIntegerOperation::Equals => {
-            let right = right.filter(|right| right.kind() == kind)?;
-            return Some(hir::ConstPropertyValue::Boolean(
-                left_raw == right.raw_bits(),
-            ));
-        }
+        B::Equals => return ResultValue(Value::Boolean(lhs == rhs)),
+        B::Div => return evaluate_integer_binary(ast::BinOp::Div, left, right),
+        B::Rem => return evaluate_integer_binary(ast::BinOp::Rem, left, right),
     };
-    Some(hir::ConstPropertyValue::Integer(integer_from_raw(
+    ResultValue(Value::Integer(integer_from_raw(
         kind,
-        value & mask,
+        raw & kind.width().raw_mask(),
     )))
 }
 
@@ -147,46 +144,34 @@ fn evaluate_hir_integer_constant_inner(
             (value.kind() == conversion.source)
                 .then(|| convert_integer_constant(value, conversion.target_kind))
         }
-        hir::ExprKind::IntegerOperation(arguments) => {
-            let operation = arguments.descriptor();
-            let (left, right) = match arguments {
-                hir::IntegerExpression::Unary { operand, .. } => (
-                    evaluate_hir_integer_constant_inner(operand, setup, visiting)?,
-                    None,
-                ),
-                hir::IntegerExpression::Binary { lhs, rhs, .. } => (
-                    evaluate_hir_integer_constant_inner(lhs, setup, visiting)?,
-                    Some(evaluate_hir_integer_constant_inner(rhs, setup, visiting)?),
-                ),
-            };
-            match &operation {
-                hir::IntegerOperation::NoGc {
-                    kind, operation, ..
-                } if left.kind() == *kind => {
-                    match evaluate_integer_no_gc_operation(*operation, left, right)? {
-                        hir::ConstPropertyValue::Integer(value) => Some(value),
-                        _ => None,
-                    }
-                }
-                hir::IntegerOperation::Managed {
-                    kind, operation, ..
-                } if left.kind() == *kind && right.is_some_and(|right| right.kind() == *kind) => {
-                    let operator = match operation {
-                        hir::IntegerDivRem::Div => ast::BinOp::Div,
-                        hir::IntegerDivRem::Rem => ast::BinOp::Rem,
-                    };
-                    match evaluate_integer_binary(operator, left, right?) {
-                        IntegerBinaryResult::Value(hir::ConstPropertyValue::Integer(value)) => {
-                            Some(value)
-                        }
-                        IntegerBinaryResult::Value(_)
-                        | IntegerBinaryResult::DivisionByZero
-                        | IntegerBinaryResult::Unsupported => None,
-                    }
-                }
-                _ => None,
+        hir::ExprKind::IntegerOperation(arguments) => match arguments {
+            hir::IntegerExpression::Unary {
+                kind,
+                operation,
+                operand,
+            } => {
+                let operand = evaluate_hir_integer_constant_inner(operand, setup, visiting)?;
+                (operand.kind() == *kind).then(|| evaluate_integer_unary(*operation, operand))
             }
-        }
+            hir::IntegerExpression::Binary {
+                kind,
+                operation,
+                lhs,
+                rhs,
+            } => {
+                let lhs = evaluate_hir_integer_constant_inner(lhs, setup, visiting)?;
+                if lhs.kind() != *kind {
+                    return None;
+                }
+                let rhs = evaluate_hir_integer_constant_inner(rhs, setup, visiting)?;
+                match evaluate_integer_pair(*operation, lhs, rhs) {
+                    IntegerBinaryResult::Value(hir::ConstPropertyValue::Integer(value)) => {
+                        Some(value)
+                    }
+                    _ => None,
+                }
+            }
+        },
         _ => None,
     }
 }

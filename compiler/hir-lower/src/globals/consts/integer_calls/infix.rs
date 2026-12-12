@@ -4,10 +4,7 @@ use scoop_hir as hir;
 use crate::Lowerer;
 use crate::globals::{PendingConst, PendingOrdinary};
 
-use super::super::{
-    ConstIntegerIntrinsicKind, ConstState, EvaluatedConst, ResolvedConstIntegerIntrinsic,
-    evaluate_integer_no_gc_operation,
-};
+use super::super::{ConstState, EvaluatedConst, NumericArguments};
 
 impl Lowerer {
     #[allow(clippy::too_many_arguments)]
@@ -55,85 +52,22 @@ impl Lowerer {
             states,
             stack,
         )?;
-        let hir::Type::Integer(kind) = self.types[left.ty] else {
-            self.error(
-                scoop_source::DiagnosticCode::E0501,
-                name.span,
-                "integer const intrinsic requires an integer receiver".to_string(),
-            );
-            return None;
-        };
-        let Some(ResolvedConstIntegerIntrinsic {
-            kind: ConstIntegerIntrinsicKind::NoGcOperation(operation),
-            is_infix,
-            callable,
-            parameters,
-        }) = self.resolve_const_integer_intrinsic(kind, &name.text)
-        else {
-            self.error(
-                scoop_source::DiagnosticCode::ICE0501,
-                name.span,
-                "const initializer did not resolve to the exact typed core integer intrinsic"
-                    .to_string(),
-            );
-            return None;
-        };
-        if !is_infix || operation.arity() != hir::IntegerOperationArity::Binary {
-            self.error(
-                scoop_source::DiagnosticCode::E1518,
-                name.span,
-                "const infix call did not resolve to a typed core integer infix intrinsic"
-                    .to_string(),
-            );
-            return None;
-        }
-        let shift = matches!(
-            operation,
-            hir::NoGcIntegerOperation::Shl
-                | hir::NoGcIntegerOperation::Shr
-                | hir::NoGcIntegerOperation::Ushr
-        );
-        let right_expected = if shift {
-            self.integer_type(hir::IntegerKind::SIGNED_64)
-        } else {
-            left.ty
-        };
-        let right = self.evaluate_const_expression(
-            rhs,
-            Some(right_expected),
-            file,
-            declarations,
-            ordinary,
-            states,
-            stack,
-        )?;
-        let (
-            hir::ConstPropertyValue::Integer(left_value),
-            hir::ConstPropertyValue::Integer(right_value),
-        ) = (left.value, right.value)
-        else {
-            self.error(
-                scoop_source::DiagnosticCode::E0501,
-                span,
-                "integer const intrinsic requires integer operands".to_string(),
-            );
-            return None;
-        };
-        if right.ty != right_expected {
-            self.error(
-                scoop_source::DiagnosticCode::E0501,
-                span,
-                format!(
-                    "integer const intrinsic expected {}, found {}",
-                    self.type_name(right_expected),
-                    self.type_name(right.ty)
-                ),
-            );
-            return None;
-        }
-        let value = evaluate_integer_no_gc_operation(operation, left_value, Some(right_value))?;
-        let ty = self.integer_no_gc_result_type(kind, operation);
-        self.observe_constant_intrinsic(span, callable, &parameters, Some(right_expected), ty);
-        Some(EvaluatedConst { value, ty })
+        self.fold_numeric_call(
+            left,
+            name,
+            NumericArguments::Infix(rhs),
+            span,
+            |lowerer, expr, ty| {
+                lowerer.evaluate_const_expression(
+                    expr,
+                    Some(ty),
+                    file,
+                    declarations,
+                    ordinary,
+                    states,
+                    stack,
+                )
+            },
+        )
     }
 }

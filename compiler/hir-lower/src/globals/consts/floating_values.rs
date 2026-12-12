@@ -10,7 +10,7 @@ use scoop_hir::{
 };
 
 mod conversions;
-pub(in crate::globals) use conversions::convert_float_constant;
+pub(in crate::globals) use conversions::{convert_float, float_to_integer, integer_to_float};
 
 pub(in crate::globals) fn float_binary_operator(operator: scoop_ast::BinOp) -> Option<B> {
     use scoop_ast::BinOp as A;

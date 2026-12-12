@@ -109,12 +109,12 @@ pub(crate) struct SuppliedArgumentMap<D = DefaultArgumentSource> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ArgumentShapeFailure {
     Arity { expected: usize, supplied: usize },
-    UnknownName { name: String },
-    DuplicateParameter { name: String },
+    UnknownName { name: String, source: SourceInputId },
+    DuplicateParameter { name: String, source: SourceInputId },
     PositionalAfterNamed,
     PositionalForNamedOnly,
     NamedForPositionalOnly,
-    SpreadForRegular { name: String },
+    SpreadForRegular { name: String, source: SourceInputId },
     MissingRequired { name: String },
     MixedVarargInputs { name: String },
     TrailingForVararg { name: String },
@@ -153,8 +153,8 @@ impl ArgumentShapeFailure {
             Self::Arity { expected, supplied } => {
                 format!("expects {expected} argument(s), but {supplied} were supplied")
             }
-            Self::UnknownName { name } => format!("has no parameter named `{name}`"),
-            Self::DuplicateParameter { name } => {
+            Self::UnknownName { name, .. } => format!("has no parameter named `{name}`"),
+            Self::DuplicateParameter { name, .. } => {
                 format!("parameter `{name}` is supplied more than once")
             }
             Self::PositionalAfterNamed => {
@@ -166,7 +166,7 @@ impl ArgumentShapeFailure {
             Self::NamedForPositionalOnly => {
                 "positional variants do not accept named arguments".to_string()
             }
-            Self::SpreadForRegular { name } => {
+            Self::SpreadForRegular { name, .. } => {
                 format!("spread is only allowed for vararg parameter `{name}`")
             }
             Self::MissingRequired { name } => {
