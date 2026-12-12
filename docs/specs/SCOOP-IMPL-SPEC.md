@@ -1901,6 +1901,10 @@ build、check、doc 和 LSP 的共享 HIR 路径使用同一求值规则。doc �
 
 ### 2.11 输出完备性与 typed identity
 
+常量调用按语言规范 8.5、8.6 和 9.1.2 绑定已选 core intrinsic 的实参。常量专用入口找不到允许的操作时在操作名报告 E1518，实参数量不符在调用处报告 E0701，未知实参名在名称处报告 E0702，其余映射失败沿用对应的 E07 规则。先完成映射和操作数类型检查，再按运算种类和固定元数求值。普通静态初始化探测失败仍回到普通表达式检查。
+
+默认值的可省略性由声明决定。实际展开按声明与形参位置复用成功模板或原始失败原因。依赖项失败不在调用处额外报错，不按新增诊断条数推断成败。展开环在环内实际省略参数的调用点报告一次 E0722，以目标声明登记顺序和形参位置确定同一环的报告位置。独立声明继续检查，失败接口不发布。
+
 语言9.1.8的条件接口声明属于原nominal owner，保存原Cone、typed owner、完整目标interface、规范化正向条件及真实成员／slot引用。companion使用原host binder和singleton，条件声明、函数、slot及concrete实现使用相应不同typed identity；不以字符串或未决application代替具体实体。HIR在定义处收集完整关系集合，检查重叠、条件作用域、继承覆盖及全部实现正文。条件成员的签名和正文保留本地条件环境；条件查询不能使用实现正文的局部this事实证明guard。
 
 Export HIR保留完整条件关系、成员适用性、投影绑定、继承及必要support body，不按某个consumer的import或已用实参裁剪接口集合。消费方、再次发布方和linker不能为外来owner追加实现。查询结果只有在相同参数事实下复用；完全具体的同一application保持唯一接口集合。实际编码改变时升级对应格式，IR/meta只承载数据与正常格式／引用检查，不重建语义查询器。
@@ -2435,6 +2439,8 @@ OptimizationMode 在 machine request field 9 中编码 Debug=1、Release=2；生
 digest kinds 4、8、9，digest owner tags 4、11、9，保留不用；全部 runtime digest patch role 与 patch intent 退役。registration 公共 identity 只含 linkage、semantic ID、ODR group/member；body、layout、descriptor、scan 与 normalized-stackmap fingerprints 仍用于所选实现自身的内容、引用及 GC 合同，不作为不同优化正文必须相等的条件。
 
 ### 2.20 可恢复语法与语言服务公共基础
+
+同一源码快照内，默认值与调用方的查询顺序不影响最终诊断。取消的查询不提交准备结果。内部失败仍中止受影响的分析，若已有具体内部编号，LSP 在 JSON-RPC 内部错误的 data.code 中保留该编号。查询实现自身的关系缺失使用 ICE2502。
 
 **可操作的语义诊断。** 重载失败复用参数检查已取得的诊断。已经发生的内层表达式错误不因外层较早的候选约束失败而丢失；独立合成与当前期望类型下检查得到相同错误时，可以保留原错误的位置及附注。仍可能被期望类型解决的推断失败不能提前当作根因；真正独立的声明、参数或约束错误继续报告，不放宽成功候选的选择规则。
 
