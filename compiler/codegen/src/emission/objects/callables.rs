@@ -1,14 +1,9 @@
+use super::callable_object::EmittedCallable;
 use super::*;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-pub(super) struct PreparedCallableObject {
-    pub emitted: callable_object::EmittedCallable,
-    pub backend_constants: BTreeSet<scoop_lir::CallableConstantKind>,
-}
-
-type CallableResult =
-    Result<(scoop_lir::PersistentCallableBodyId, PreparedCallableObject), CodegenError>;
+type CallableResult = Result<(scoop_lir::PersistentCallableBodyId, EmittedCallable), CodegenError>;
 type WorkerResult = Result<Vec<(usize, CallableResult)>, CodegenError>;
 
 pub(super) fn emit_callables<D: Sync, C: Sync, I: Sync>(
@@ -19,7 +14,7 @@ pub(super) fn emit_callables<D: Sync, C: Sync, I: Sync>(
     mut safepoints: BTreeMap<String, statepoint::ExpectedSafepoints>,
     profile: ValidatedBackendProfile,
     slots: &scoop_process::WorkerSlots,
-) -> Result<BTreeMap<scoop_lir::PersistentCallableBodyId, PreparedCallableObject>, CodegenError> {
+) -> Result<BTreeMap<scoop_lir::PersistentCallableBodyId, EmittedCallable>, CodegenError> {
     let preparation_slot = slots.acquire();
     let functions = module
         .callable_bodies()
@@ -73,27 +68,13 @@ pub(super) fn emit_callables<D: Sync, C: Sync, I: Sync>(
                     function,
                     declarations,
                 )?;
-                let mut emitted = callable_object::emit(&machine, prepared)?;
-                if profile.lir_target_profile().native_object_format()
-                    == scoop_lir::NativeObjectFormat::Coff64
-                {
-                    crate::coff_object::merge_callable_constants(
-                        &mut emitted.bytes,
-                        profile.lir_target_profile().object_target(),
-                    )?;
-                }
-                let backend_constants = crate::callable_constants::present(
-                    &emitted.bytes,
+                let emitted = callable_object::emit(
+                    &machine,
+                    prepared,
                     profile.lir_target_profile(),
                     definitions[&body],
                 )?;
-                Ok((
-                    body,
-                    PreparedCallableObject {
-                        emitted,
-                        backend_constants,
-                    },
-                ))
+                Ok((body, emitted))
             })();
             if result.is_err() {
                 stopped.store(true, Ordering::Relaxed);

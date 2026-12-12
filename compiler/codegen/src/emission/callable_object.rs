@@ -5,7 +5,10 @@ use inkwell::values::AsValueRef;
 use llvm_sys::core::LLVMDisposeMessage;
 use llvm_sys::prelude::{LLVMMemoryBufferRef, LLVMModuleRef, LLVMValueRef};
 use llvm_sys::target_machine::LLVMTargetMachineRef;
-use std::collections::BTreeMap;
+use scoop_lir::{
+    CallableConstantKind, DefinitionSymbolPlanV1, LirTargetProfile, NativeObjectFormat,
+};
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::{CStr, c_char, c_void};
 use std::ptr;
 
@@ -23,13 +26,26 @@ unsafe extern "C" {
 
 // The bytes and their site plan are returned together by the same emission.
 pub(super) struct EmittedCallable {
-    pub bytes: Vec<u8>,
-    pub plan: CallableCodePlan,
+    bytes: Vec<u8>,
+    plan: CallableCodePlan,
+    pub(super) backend_constants: BTreeSet<CallableConstantKind>,
+}
+
+impl EmittedCallable {
+    pub(super) fn plan(&self) -> &CallableCodePlan {
+        &self.plan
+    }
+
+    pub(super) fn into_bytes(self) -> Vec<u8> {
+        self.bytes
+    }
 }
 
 pub(super) fn emit(
     machine: &TargetMachine,
     prepared: PreparedCallableModule<'_>,
+    target: LirTargetProfile,
+    definition: &DefinitionSymbolPlanV1,
 ) -> Result<EmittedCallable, CodegenError> {
     unsafe extern "C" fn record(output: *mut c_void, owner: LLVMValueRef, id: u64) {
         // SAFETY: emit supplies this vector for the synchronous assembler run.
@@ -83,8 +99,14 @@ pub(super) fn emit(
             return Err(error("was emitted more than once"));
         }
     }
+    let mut bytes = buffer.as_slice().to_vec();
+    if target.native_object_format() == NativeObjectFormat::Coff64 {
+        crate::coff_object::merge_callable_constants(&mut bytes, target.object_target())?;
+    }
+    let backend_constants = crate::callable_constants::present(&bytes, target, definition)?;
     Ok(EmittedCallable {
-        bytes: buffer.as_slice().to_vec(),
+        bytes,
+        backend_constants,
         plan: CallableCodePlan {
             safepoints,
             has_unwind: prepared.has_unwind,
