@@ -65,7 +65,9 @@ def main():
     parser.add_argument("manifest", type=Path, help="Merged and verified release manifest")
     parser.add_argument("--bucket", required=True, help="R2 bucket name")
     parser.add_argument("--endpoint-url", required=True, help="R2 S3 API endpoint")
-    parser.add_argument("--latest", action="store_true", help="Update the latest stable release")
+    parser.add_argument(
+        "--latest", action="store_true", help="Update the root latest.toml toolchain index"
+    )
     args = parser.parse_args()
     publish(args.manifest, args.bucket, args.endpoint_url, latest=args.latest)
 

@@ -64,7 +64,7 @@ class PublishReleaseTests(unittest.TestCase):
                 "size": len(contents),
                 "sha256": hashlib.sha256(contents).hexdigest(),
             }
-        self.remote = {"latest.toml": b"previous stable release"}
+        self.remote = {"latest.toml": b"previous release"}
         self.commands = []
         self.failed_key = None
         self.enterContext(patch.object(publish_release.subprocess, "run", side_effect=self.upload))
@@ -122,11 +122,27 @@ class PublishReleaseTests(unittest.TestCase):
         self.assertEqual(self.commands[-1][-1], "no-cache")
         self.assertEqual(tomllib.loads(self.manifest_path.read_text()), self.manifest)
 
-    def test_prerelease_publishes_fixed_index_and_preserves_latest(self):
+    def test_prerelease_updates_latest_after_publishing_the_version_index(self):
+        version = "1.2.3-alpha.1"
+        self.manifest["version"] = self.manifest["release"] = version
+        self.publish()
+        key = f"versions/{version}.toml"
+        self.assertEqual(tomllib.loads(self.remote[key].decode())["version"], version)
+        self.assertEqual(
+            tomllib.loads(self.remote["latest.toml"].decode()),
+            {"schema": 1, "release": version, "manifest": key},
+        )
+        self.assertEqual(
+            [command[4] for command in self.commands[-2:]],
+            [f"s3://scoop-releases/{key}", "s3://scoop-releases/latest.toml"],
+        )
+        self.assertEqual(self.commands[-1][-1], "no-cache")
+
+    def test_explicit_version_only_upload_preserves_latest(self):
         self.manifest["version"] = self.manifest["release"] = "1.2.3-alpha.1"
         self.publish(latest=False)
         self.assertIn("versions/1.2.3-alpha.1.toml", self.remote)
-        self.assertEqual(self.remote["latest.toml"], b"previous stable release")
+        self.assertEqual(self.remote["latest.toml"], b"previous release")
         self.assertEqual(len(self.commands), len(self.platforms) + 1)
 
     def test_archive_upload_failure_does_not_publish_indexes(self):
@@ -136,13 +152,13 @@ class PublishReleaseTests(unittest.TestCase):
         with self.assertRaises(subprocess.CalledProcessError):
             self.publish()
         self.assertNotIn("versions/1.2.3.toml", self.remote)
-        self.assertEqual(self.remote["latest.toml"], b"previous stable release")
+        self.assertEqual(self.remote["latest.toml"], b"previous release")
 
     def test_fixed_index_upload_failure_preserves_latest(self):
         self.failed_key = "versions/1.2.3.toml"
         with self.assertRaises(subprocess.CalledProcessError):
             self.publish()
-        self.assertEqual(self.remote["latest.toml"], b"previous stable release")
+        self.assertEqual(self.remote["latest.toml"], b"previous release")
         self.assertEqual(len(self.commands), len(self.platforms) + 1)
 
 

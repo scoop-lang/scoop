@@ -228,7 +228,7 @@ python3 scripts/install_toolchain.py --install-dir "$HOME/.scoop-dev" --jobs 6
 | Secret | `R2_ACCESS_KEY_ID` | 具有该 bucket 对象读写权限的 R2 S3 API Access Key ID |
 | Secret | `R2_SECRET_ACCESS_KEY` | 对应的 R2 S3 API Secret Access Key |
 
-发布步骤通过 AWS CLI 使用 `https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com` 和 region `auto`。`scripts/publish_release.py` 消费已合并的清单，上传同一批归档并生成 `versions/<version>.toml`；稳定版最后更新 `latest.toml`，预发布版保留最新稳定版入口。归档路径、索引格式及缓存策略见[发行索引](../docs/distribution/MANIFEST.md#r2-发布入口)。R2 上传失败时保留 GitHub 草稿，重新运行发布作业即可重试。
+发布步骤通过 AWS CLI 使用 `https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com` 和 region `auto`。`scripts/publish_release.py` 消费已合并的清单，上传同一批归档并生成 `versions/<version>.toml`。发布工作流对稳定版和预发布版都传入 `--latest`，在固定索引上传成功后更新 [`latest.toml`](https://release.scoop-lang.org/latest.toml)。归档路径、索引格式及缓存策略见[发行索引](../docs/distribution/MANIFEST.md#r2-发布入口)。R2 上传失败时保留 GitHub 草稿，重新运行发布作业即可重试。
 
 发布前在仓库的 Actions 变量 `SCOOP_HMOS_NATIVE_SDK` 中填写华为 [Command Line Tools 26.0.0 Release](https://developer.huawei.com/consumer/cn/download/command-line-tools-for-hmos) 的 macOS ARM64 ZIP 下载直链。当前使用 `commandline-tools-mac-arm64-26.0.0.865.zip`，内含 Native SDK `26.0.0.105`。macOS 作业只解压 `command-line-tools/sdk/default/openharmony/native`，为所有宿主准备鸿蒙目标。也可指定构建机上的 native SDK 目录，或以该目录内容为根的 HTTPS 归档。日常 CI 不需要此变量。
 
