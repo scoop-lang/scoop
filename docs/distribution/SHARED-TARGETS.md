@@ -33,7 +33,7 @@ scoop build . --release --target x86_64-w64-windows-llvm-mingw-ucrt -o app.exe
 
 - [`targets.toml`](../../compiler/target-data/targets.toml) 中原有的 `distribution_targets` 用于维护构建和原生测试范围。发行编排通过 `produced_targets` 选择本机任务，保留鸿蒙由 Apple Silicon 作业生产一次的安排。扩大可安装集合时，避免把十个目标逐个加入三台机器的生产任务或本机执行测试。
 - [`package_toolchain.py`](../../scripts/package_toolchain.py) 的 `--target` 继续选择本次要生产的组件。CI 和本地三机发布入口把本次发行的完整目标计划传给各宿主的 [`build_host.py`](../../scripts/build_host.py)，在组装阶段写入 `share/scoop/install/targets.list` 和 `share/scoop/toolchain.toml` 的目标说明。计划变化时更新组包输入，复用已有宿主二进制。各目标包之间、目标包与宿主包之间可以并行生产。
-- 宿主包提供可在本机执行的编译器、PM、生成器、扩展命令、LLVM 工具及公共 C 头。目标包使用 `lib/<triple>/`、`docs/<triple>/` 和按目标区分的许可目录，包含四种 runtime、四个系统 Cone、链接资源、适用的 SDK 和 profiling 变体。归档内的路径相对安装根，随包 SDK 只提供目标数据。所有宿主共用同一份 `tooling`。详细内容见[组件归属](DESIGN.md#发布物和文件归属)。
+- 宿主包提供可在本机执行的编译器、PM、生成器、扩展命令、LLVM 工具及公共 C 头。目标包使用 `lib/<triple>/`、`docs/<triple>/` 和按目标区分的许可目录，包含四种 runtime、两个系统 Cone、链接资源、适用的 SDK 和 profiling 变体。归档内的路径相对安装根，随包 SDK 只提供目标数据。所有宿主共用同一份 `tooling`。详细内容见[组件归属](DESIGN.md#发布物和文件归属)。
 
 ### 清单合并与对象路径
 
@@ -73,7 +73,7 @@ scoop build . --release --target x86_64-w64-windows-llvm-mingw-ucrt -o app.exe
 ## 4. 从依赖求解到运行
 
 1. **选择目标。** `scoop build --target <triple>` 显式选取 canonical triple。省略时取宿主默认目标。编译器按目标目录和所选 Scoop sysroot 工作，普通编译无需读取发行站点或 CI 矩阵。缺少系统库或 runtime 时指出缺少的 triple 和所选 sysroot，普通安装布局下给出 `scoop-install target add <triple>` 提示。
-2. **求解和下载。** PM 按根、用途和目标筛选版本与条件依赖，从该目标的四个系统库中选取所需依赖。同一项目、同一工具链版本和同一目标在不同宿主可沿用格式 2 的 `Cone.lock`。`source.native` 绑定目标归档及摘要。构建机路径、SDK 位置和宿主工具选择只在本机解析。更换 CRT 时使用另一份 resolution，复用相同版本的共享源码。`resolve` 取得求解所需的元数据和源码，`fetch --locked` 或实际链接按需补取当前目标的静态库。`--frozen` 缺少锁定输入时直接报告。详见[包管理规范](../specs/SCOOP-PACKAGE-SPEC.md#91-按目标分发随包静态库)。
+2. **求解和下载。** PM 按根、用途和目标筛选版本与条件依赖，从该目标的两个系统库中选取所需依赖。同一项目、同一工具链版本和同一目标在不同宿主可沿用格式 2 的 `Cone.lock`。`source.native` 绑定目标归档及摘要。构建机路径、SDK 位置和宿主工具选择只在本机解析。更换 CRT 时使用另一份 resolution，复用相同版本的共享源码。`resolve` 取得求解所需的元数据和源码，`fetch --locked` 或实际链接按需补取当前目标的静态库。`--frozen` 缺少锁定输入时直接报告。详见[包管理规范](../specs/SCOOP-PACKAGE-SPEC.md#91-按目标分发随包静态库)。
 3. **编译和链接。** 使用现有工具链选择与缓存更新逻辑。实际需要生成 C 桥、编译 C/C++、调用 Swift 或链接时才准备相应工具和 SDK。库编译只要求本次使用的输入，最终链接再解析所需的 CRT、启动对象、系统库和 framework。外部 SDK 通过 `--native-sysroot` 选择，Scoop 系统库通过 `--sysroot` 选择。跨目标链接严格使用目标 ABI 和目标库搜索路径。[工具链合同](../specs/SCOOP-IMPL-SPEC.md#1-范围与目标兼容性)
 4. **执行。** 编译和链接完成即满足 `build` 的产物要求。`run`、`test` 及 PGO 采集还需要实际执行条件。跨宿主 CI 可把产物送到匹配的系统执行，移动应用交给对应的模拟器或设备。运行失败时分别报告产物目标、当前宿主和执行错误。
 

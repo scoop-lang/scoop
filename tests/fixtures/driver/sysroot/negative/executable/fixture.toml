@@ -15,12 +15,12 @@ files = [
  {symlink = {from = "${sysroot}/lib/${target}/runtime", to = "${work}/sysroot/lib/${target}/runtime"}},
  {symlink = {from = "${sysroot}/src/scoop.core", to = "${work}/sysroot/src/scoop.core"}},
  {copy = {from = "${fixture}/cone", to = "${work}/cone"}},
- {copy = {from = "${fixture}/platform", to = "${work}/sysroot/src/scoop.platform"}},
+ {copy = {from = "${fixture}/platform", to = "${work}/sysroot/src/scoop.test"}},
 ]
 
 [[steps]]
 name = "library"
-argv = ["${scoop}", "build", "--profile", "release", {each = "${compile_args}"}, "${work}/sysroot/src/scoop.platform", "--sysroot", "${work}/sysroot", "-o", "${work}/sysroot/lib/${target}/scoop.platform.slib", "--emit-slib", "--cache-dir", "${cache}", "--target-dir", "${work}/compiler-output", "--message-format", "json"]
+argv = ["${scoop}", "build", "--profile", "release", {each = "${compile_args}"}, "${work}/sysroot/src/scoop.test", "--sysroot", "${work}/sysroot", "-o", "${work}/sysroot/lib/${target}/scoop.test.slib", "--emit-slib", "--cache-dir", "${cache}", "--target-dir", "${work}/compiler-output", "--message-format", "json"]
 exit = 0
 stdout = ""
 stderr = ""

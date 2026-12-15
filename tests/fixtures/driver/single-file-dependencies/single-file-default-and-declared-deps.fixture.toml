@@ -16,62 +16,62 @@ files = [{"copy" = {"from" = "${fixture}/default.scoop", "to" = "${work}/script.
 name = "defaults"
 argv = ["${scoop}", "run", "${work}/script.scoop", {"each" = "${link_args}"}, {"each" = "${options}"}, "Ada", "--release"]
 exit = 0
-stdout = "00000000-0000-0000-0000-000000000000\nAda\n--release\n"
+stdout = "42\nAda\n--release\n"
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{"actual" = "${defaults.result.dependencies.length}", "equals" = 2}]
+checks = [{"actual" = "${defaults.result.dependencies.length}", "equals" = 1}]
 
 [[steps]]
 name = "warm"
 argv = ["${scoop}", "run", "${work}/script.scoop", {"each" = "${link_args}"}, {"each" = "${options}"}, "Ada", "--release"]
 exit = 0
-stdout = "00000000-0000-0000-0000-000000000000\nAda\n--release\n"
+stdout = "42\nAda\n--release\n"
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{"actual" = "${warm.result.dependencies.length}", "equals" = 2}, {"actual" = "${warm.result.observations.child_invocations.length}", "equals" = 0}]
+checks = [{"actual" = "${warm.result.dependencies.length}", "equals" = 1}, {"actual" = "${warm.result.observations.child_invocations.length}", "equals" = 0}]
 
 [[steps]]
 name = "body"
-files = [{"replace" = {"path" = "${work}/script.scoop", "old" = "0uL, 0uL", "new" = "0uL, 1uL"}}]
+files = [{"replace" = {"path" = "${work}/script.scoop", "old" = "40 + 2", "new" = "40 + 3"}}]
 
 [[steps]]
 name = "changed_body"
 argv = ["${scoop}", "run", "${work}/script.scoop", {"each" = "${link_args}"}, {"each" = "${options}"}, "Ada", "--release"]
 exit = 0
-stdout = "00000000-0000-0000-0000-000000000001\nAda\n--release\n"
+stdout = "43\nAda\n--release\n"
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{"actual" = "${changed_body.result.dependencies.length}", "equals" = 2}, {"actual" = "${changed_body.result.observations.child_invocations.length}", "equals" = 1}]
+checks = [{"actual" = "${changed_body.result.dependencies.length}", "equals" = 1}, {"actual" = "${changed_body.result.observations.child_invocations.length}", "equals" = 1}]
 
 [[steps]]
 name = "copy_extra"
 files = [
   {copy = {from = "${fixture}/extra.scoop", to = "${work}/script.scoop"}},
-  {copy = {from = "${sysroot}/lib/${target}/scoop.json.slib", to = "${work}/artifacts/scoop/scoop.json/0.1.0/cone.slib"}},
+  {copy = {from = "${sysroot}/lib/${target}/scoop.std.slib", to = "${work}/artifacts/scoop/scoop.std/0.1.0/cone.slib"}},
 ]
 
 [[steps]]
 name = "extra"
 argv = ["${scoop}", "run", "${work}/script.scoop", "--cone-path", "${work}/artifacts", {"each" = "${link_args}"}, {"each" = "${options}"}, "Ada", "--release"]
 exit = 0
-stdout = "00000000-0000-0000-0000-000000000000\n42\nAda\n--release\n"
+stdout = "00000000-0000-0000-0000-000000000000\nAda\n--release\n"
 stderr = ""
 json = "stderr"
 diagnostics = {"file" = "warning.json"}
-checks = [{"actual" = "${extra.result.dependencies.length}", "equals" = 3}]
+checks = [{"actual" = "${extra.result.dependencies.length}", "equals" = 2}]
 
 [[steps]]
 name = "extra_warm"
 argv = ["${scoop}", "run", "${work}/script.scoop", "--cone-path", "${work}/artifacts", {"each" = "${link_args}"}, {"each" = "${options}"}, "Ada", "--release"]
 exit = 0
-stdout = "00000000-0000-0000-0000-000000000000\n42\nAda\n--release\n"
+stdout = "00000000-0000-0000-0000-000000000000\nAda\n--release\n"
 stderr = ""
 json = "stderr"
 diagnostics = {"file" = "warning.json"}
-checks = [{"actual" = "${extra_warm.result.dependencies.length}", "equals" = 3}, {"actual" = "${extra_warm.result.observations.child_invocations.length}", "equals" = 0}]
+checks = [{"actual" = "${extra_warm.result.dependencies.length}", "equals" = 2}, {"actual" = "${extra_warm.result.observations.child_invocations.length}", "equals" = 0}]
 
 [[steps]]
 name = "direct"
@@ -93,7 +93,7 @@ diagnostics = []
 name = "linked"
 argv = ["${work}/linked", "Ada", "--release"]
 exit = 0
-stdout = "00000000-0000-0000-0000-000000000000\n42\nAda\n--release\n"
+stdout = "00000000-0000-0000-0000-000000000000\nAda\n--release\n"
 stderr = ""
 
 [[steps]]
@@ -104,11 +104,11 @@ files = [{"copy" = {"from" = "${fixture}/default.scoop", "to" = "${work}/script.
 name = "removed"
 argv = ["${scoop}", "run", "${work}/script.scoop", {"each" = "${link_args}"}, {"each" = "${options}"}, "Ada", "--release"]
 exit = 0
-stdout = "00000000-0000-0000-0000-000000000000\nAda\n--release\n"
+stdout = "42\nAda\n--release\n"
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{"actual" = "${removed.result.dependencies.length}", "equals" = 2}, {"actual" = "${removed.result.root.artifact_fingerprint}", "equals" = "${defaults.result.root.artifact_fingerprint}"}]
+checks = [{"actual" = "${removed.result.dependencies.length}", "equals" = 1}, {"actual" = "${removed.result.root.artifact_fingerprint}", "equals" = "${defaults.result.root.artifact_fingerprint}"}]
 
 [[steps]]
 name = "manifest"

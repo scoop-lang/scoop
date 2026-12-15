@@ -41,7 +41,7 @@ Scoop 层已经跟踪选中成员的物理引用，并用保留的定义重建�
 
 ## 3. 哪些文本操作适合交给 macOS
 
-`scoop.text` 是 `scoop.std` 的纯 Scoop 包，提供 ASCII、搜索、数字格式化等操作。原生 Rust 静态库 `libscoop_text_backend.a`（4,182,680 字节）由 `scoop.charset` 和 `scoop.idna` 声明。图形段落则由 `scoop.graphics.text` 引用 Skia 的 ICU4C。这三条路径可以独立改变。[纯文本包](../../sysroot/src/scoop.std/src/text) · [charset](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.charset/Cone.toml) · [IDNA](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.idna/Cone.toml) · [图形文本桥接](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics.text/native/shared/text.cpp)
+`scoop.text` 是 `scoop.std` 的纯 Scoop 包，提供 ASCII、搜索、数字格式化等操作。原生 Rust 静态库 `libscoop_text_backend.a`（4,182,680 字节）由 `scoop.charset` 和 `scoop.idna` 声明。图形段落则由 `scoop.graphics.text` 引用 Skia 的 ICU4C。这三条路径可以独立改变。[纯文本包](https://github.com/scoop-lang/scoop-base-cones/tree/main/src/scoop.std/src/text) · [charset](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.charset/Cone.toml) · [IDNA](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.idna/Cone.toml) · [图形文本桥接](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics.text/native/shared/text.cpp)
 
 ### 图形排版
 

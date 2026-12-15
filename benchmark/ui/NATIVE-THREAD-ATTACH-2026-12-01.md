@@ -12,7 +12,7 @@ Scoop 的普通原生往返复用线程已有的 attachment。在 `ForeignCallba
 | 滚动 9 秒 | 13,385,823 | 14,561 | 0 / 0 |
 | 拖动滑块 9 秒 | 8,832,878 | 9,455 | 0 / 0 |
 
-`scoop.platform.Thread.start` 的线程正文通过单个 OneShot 回调进入 Scoop。正文里的循环及间接发起的普通 FFI 可以复用这次 attachment。[Thread.start](../../sysroot/src/scoop.platform/src/concurrent/thread.scoop#L76) · [原生线程入口](../../sysroot/src/scoop.platform/native/threads.c#L38)
+`scoop.platform.Thread.start` 的线程正文通过单个 OneShot 回调进入 Scoop。正文里的循环及间接发起的普通 FFI 可以复用这次 attachment。[Thread.start](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.platform/src/concurrent/thread.scoop#L76) · [原生线程入口](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.platform/native/threads.c#L38)
 
 ## iOS 模拟器的 UIKit 主线程
 

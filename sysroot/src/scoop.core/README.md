@@ -46,4 +46,4 @@ fun main() {
 
 - [核心语言示例](examples/README.md)
 - [语言与核心库规范](../../../docs/specs/SCOOP-SPEC.md)
-- [标准基础库](../scoop.std/README.md)
+- [标准基础库](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.std/README.md)

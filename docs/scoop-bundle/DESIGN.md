@@ -37,13 +37,13 @@ Windows 快捷方式写入与 tool.bundle.identifier 一致的 AppUserModelID。
 | --- | --- |
 | 外部子命令分发 | 由驱动从 `libexec/scoop/commands/` 查找并转发参数 |
 | `scoop pm members --json` | 复用根发现、成员选择和 workspace 继承；补充已展开的发布 metadata、所选成员的 bundle 配置及声明位置 |
-| `scoop build --message-format json` | 消费成功记录中的 `output`、`root.coordinate`、`profile`；补充实际 canonical `target`，不猜测输出路径 |
+| `scoop build --result-json` | 继承构建 stderr，读取 stdout 成功记录中的 `output`、`root.coordinate`、`profile`、`target` 和 `native_outputs` |
 | `[windows].subsystem` / `[windows].rc` | 继续控制 exe 的 subsystem 与内嵌 PE 资源；安装包 metadata 不覆盖这些编译输入 |
 | 工具链发行脚本 | 构建并安装外部命令，将其依赖许可纳入现有收集过程 |
 
 PM 通过成员的 `tool.bundle` 条目交付 TOML 内容和清单位置。scoop-bundle 解释打包字段，按需读取外部配置和资源。通用工具表的编译与协议合同见[包管理规范 §2.3](../specs/SCOOP-PACKAGE-SPEC.md#23-外部工具配置)。
 
-成员接口提供已展开的名称、版本、description、license、repository，打包器不再解释 workspace 继承或依赖规则。当前成员 JSON 使用协议 12，HostPathCarrier 的 bytes 是标准 Base64 字符串，按宿主保留 Unix 原始字节或 Windows WTF-16LE；构建结果中的普通字符串及非 Unicode 路径展示继续按其各自格式读取。调用时使用 PM 的 `--diagnostic-format human`，成功 stdout 仍为成员 JSON，失败 stderr 可直接展示清单位置及原因，不把 CBOR 字节数组打印给用户。原始 manifest 文本仍只服务诊断。上述两处 JSON 扩展按各自现有格式规则同步生产者与消费者，不另建构建收据或完整编译协议。
+成员接口提供已展开的名称、版本、description、license、repository，打包器不再解释 workspace 继承或依赖规则。成员 JSON 使用配套工具的 `PACKAGE_PROTOCOL_VERSION`，HostPathCarrier 的 bytes 是标准 Base64 字符串，按宿主保留 Unix 原始字节或 Windows WTF-16LE；构建结果中的普通字符串及非 Unicode 路径展示继续按其各自格式读取。调用时使用 PM 的 `--diagnostic-format human`，成功 stdout 仍为成员 JSON，失败 stderr 可直接展示清单位置及原因，不把 CBOR 字节数组打印给用户。原始 manifest 文本仍只服务诊断。上述两处 JSON 扩展按各自现有格式规则同步生产者与消费者，不另建构建收据或完整编译协议。
 
 项目构建结果的 `native_outputs[].resources` 提供原生库所需的已部署 resource bundle，macOS 将它们按原名复制到 `Contents/Resources`，静态 Swift 库同样适用。这些资源的路径及 metadata 纳入既有 bundle 更新记录；不读取 Swift 配方或推断 `.a` 内的资源，静态库本身不成为应用 payload。已有程序模式继续由 `bundle.files` 显式声明额外资源。
 
@@ -91,7 +91,7 @@ sco bundle . --format nsis --format msi
 
 项目模式优先使用 bundle 收到的 `--scoop` 和 `--sysroot`，未指定的项分别取自驱动传入的 `SCOOP_DRIVER` 和 `SCOOP_SYSROOT`。直接执行外部命令时，缺省项使用 `libexec/scoop/commands/` 所属安装根的 `bin/scoop`（Windows 为 `bin/sco.exe`）和安装根本身。`pm members` 与 `build` 使用同一组选择。成员清单使用 `scoop-protocol` 的 `PackageMembersV1` 和 `PACKAGE_PROTOCOL_VERSION`，与配套 PM 同步。
 
-现有 build JSON 按行写入 stderr。bundle 消费匹配所选 Cone 的成功记录，并要求子进程成功退出；编译失败时显示原诊断，不继续打包磁盘上旧的可执行文件。bundle 自身的 JSON 结果写 stdout，进度和外部工具日志写 stderr；子进程参数直接按 argv 传递。
+项目模式下，显式的 `-p` 同时传给成员选择和 build，避免工作区根的默认成员参与构建。build 的 stderr 直接连到 bundle 的 stderr，实时显示下载、编译、警告、错误和构建摘要。配套工具选项 `--result-json` 将与普通 build JSON 模式相同的成功记录写入子进程 stdout。bundle 等待子进程成功退出并取得所选 Cone 的可执行程序记录后才打包。编译失败时保留原诊断，停止打包。bundle 自身的 stdout 只写打包结果，`--message-format json` 下每行是一条打包记录。
 
 默认产物目录为：
 

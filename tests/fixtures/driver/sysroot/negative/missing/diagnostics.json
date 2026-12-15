@@ -1,13 +1,13 @@
 [
   {
     "code": "E2101",
-    "message": "system library scoop.platform for ${target} was not found at ${work}/sysroot/lib/${target}/scoop.platform.slib. For an installed toolchain, run `scoop-install target add ${target}`",
+    "message": "system library scoop.test for ${target} was not found at ${work}/sysroot/lib/${target}/scoop.test.slib. For an installed toolchain, run `scoop-install target add ${target}`",
     "notes": [],
     "origin": {
-      "end": 145,
+      "end": 141,
       "kind": "host",
       "path": "${work}/cone/Cone.toml",
-      "start": 138
+      "start": 134
     },
     "severity": "error"
   }

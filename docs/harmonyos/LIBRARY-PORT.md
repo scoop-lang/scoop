@@ -107,7 +107,7 @@ Rust 文本后端的较早 UI 实验已有 OHOS 静态编译依据，见[UI 记�
 
 ## 4. platform：按实际能力接入
 
-主要入口：[Cone.toml](../../sysroot/src/scoop.platform/Cone.toml)、[系统身份](../../sysroot/src/scoop.platform/src/system/target.scoop)、[原生身份](../../sysroot/src/scoop.platform/native/target.c)、[平台规范](../specs/SCOOP-PLATFORM-SPEC.md)。
+主要入口：[Cone.toml](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.platform/Cone.toml)、[系统身份](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.platform/src/system/target.scoop)、[原生身份](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.platform/native/target.c)、[平台规范](../specs/SCOOP-PLATFORM-SPEC.md)。
 
 HMOS 已选入线程 / 同步、时钟、内存、环境查询、路径与文件、随机数和网络的 Scoop / native 文件及对应测试。process 与终端能力排除在当前源集合外。各目标通过既有 manifest 条件表达支持范围。
 

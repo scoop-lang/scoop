@@ -18,7 +18,7 @@ no note
 
 ## 关键说明
 
-`//! dep: scoop:scoop.json:0.1.0` 是依赖声明，必须出现在语言 token 之前。坐标包含 group、name、精确版本；此处使用配套系统库。单文件入口默认有 core/std，额外的 JSON 库仍需声明。
+`//! dep: scoop:scoop.json:0.1.0` 是依赖声明，必须出现在语言 token 之前。单文件只隐式依赖 `scoop.core`。JSON、std 和其他普通库都按 `group:name:精确版本` 从缺省 registry 获取，不限制包名。直接使用 std 时再写一行 `//! dep: scoop:scoop.std:0.1.0`。
 
 `import scoop.json.*` 把库里的名称引入当前文件；依赖声明和 import 分工不同，不能相互替代。单文件模式不读取相邻 Cone.toml；要使用 manifest 的依赖和多个文件，请改用 Cone 入口。JSON codec 的解释见 `json/typed`。
 

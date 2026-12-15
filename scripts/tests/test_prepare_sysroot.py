@@ -10,7 +10,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import prepare_sysroot
-from library_sources import PLATFORM_HEADERS
+from library_sources import BASE, CORE_CONES, PLATFORM_HEADERS, SYSROOT, public_headers
 from prepare_sysroot import cone_order, cone_plan, has_target_sources
 from target_catalog import TARGET_FACTS
 
@@ -20,6 +20,14 @@ WINDOWS = "x86_64-pc-windows-msvc-ucrt"
 
 
 class SysrootSelectionTests(unittest.TestCase):
+    def test_sdk_ships_core_and_test_with_platform_headers_from_base(self):
+        self.assertEqual(CORE_CONES, ("scoop.core", "scoop.test"))
+        headers = dict(public_headers(prepare_sysroot.ROOT / "runtime", SYSROOT))
+        for name in PLATFORM_HEADERS:
+            source = BASE / "src/scoop.platform/native" / name
+            self.assertTrue(source.is_file(), source)
+            self.assertEqual(headers[source], Path("scoop/platform") / name)
+
     def test_hmos_base_uses_its_own_os_and_complete_dependency_graph(self):
         target = "aarch64-unknown-linux-ohos"
         with tempfile.TemporaryDirectory() as temporary:

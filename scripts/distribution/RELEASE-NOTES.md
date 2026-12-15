@@ -1,6 +1,6 @@
 # 安装包布局与编辑器扩展
 
-本轮发行使用 schema 3。每个宿主一个工具链，每个目标一个完整目标包，编程 skill 与 VSIX 作为可选 tooling 下载。目标包自带四个系统 Cone、四种 runtime、随附 SDK、离线文档和可用的 profiling 变体。宿主包提供 `scoop-llvm-profdata`，Linux 宿主还提供 `llvm-profgen`。项目依赖通过 PM 获取，缺省 registry 为 `https://registry.scoop-lang.org/`。安装示例见随包 README。
+本轮发行使用 schema 3。每个宿主一个工具链，每个目标一个完整目标包，编程 skill 与 VSIX 作为可选 tooling 下载。目标包自带 `scoop.core`、`scoop.test`、四种 runtime、随附 SDK、离线文档和可用的 profiling 变体。宿主包提供 `scoop-llvm-profdata`，Linux 宿主还提供 `llvm-profgen`。`scoop.std` 和 `scoop.platform` 由 scoop-base-cones 发布。单文件只隐式依赖 core，其他直接依赖通过 `//! dep: group:name:version` 声明精确版本。项目依赖通过 PM 获取，缺省 registry 为 `https://registry.scoop-lang.org/`。安装示例见随包 README。
 
 `scoop pm resolve`、`fetch`、`update` 和自动准备依赖的构建命令会显示 registry 下载进度，原生归档标明目标 triple。缓存命中时没有下载日志。可写模式下，PM 会在求解和下载成功后自动重建格式 1 的 `Cone.lock`。`--locked` 和 `--frozen` 仍禁止改写锁文件。
 

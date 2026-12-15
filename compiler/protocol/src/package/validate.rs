@@ -6,6 +6,17 @@ impl PrepareRequestV1 {
     pub fn validate(&self) -> Result<(), String> {
         version(self.version)?;
         absolute(&self.cwd)?;
+        if let PackageMemberSelectionV1::SingleFile { dependencies } = &self.members {
+            absolute(self.input.as_ref().ok_or("single-file input is missing")?)?;
+            if self.subprojects.is_some()
+                || self.purpose != CompilationPurpose::Production
+                || !dependencies
+                    .iter()
+                    .any(|d| *d.coordinate() == ConeCoordinate::reserved_core())
+            {
+                return Err("invalid single-file preparation request".into());
+            }
+        }
         if let Some(root) = &self.system_library_root {
             absolute(root)?;
         }
@@ -90,6 +101,16 @@ impl PreparedResolutionV1 {
                 }
             }
             match &node.cone {
+                PreparedConeV1::SingleFile { source, header } => {
+                    absolute(source)?;
+                    if coordinate != &self.coordinate
+                        || self.purpose != CompilationPurpose::Production
+                    {
+                        return Err("single-file input must be a production root".into());
+                    }
+                    let expected: Vec<_> = header.iter().map(|d| d.coordinate().clone()).collect();
+                    same_edges(&expected, &node.dependencies)?;
+                }
                 PreparedConeV1::Source { config, .. } => {
                     config.validate()?;
                     let mut expected: Vec<_> = config

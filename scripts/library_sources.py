@@ -7,7 +7,7 @@ SYSROOT = ROOT / "sysroot"
 BASE = SYSROOT / "libraries/base"
 UI = SYSROOT / "libraries/ui"
 LIBRARY_VERSIONS = SYSROOT / "libraries/versions.toml"
-CORE_CONES = ("scoop.core", "scoop.std", "scoop.platform", "scoop.test")
+CORE_CONES = ("scoop.core", "scoop.test")
 PLATFORM_HEADERS = (
     "directory_owner.h",
     "file_handles.h",
@@ -55,6 +55,7 @@ def public_headers(runtime_root, source_sysroot):
     """Yield each SDK header's source and its installed path below include/."""
     for name in ("scoop_rt.h", "scoop_runtime_metadata_v1.h", "scoop_app.h"):
         yield runtime_root / "include" / name, Path(name)
-    platform = source_sysroot / "src/scoop.platform/native"
+    root = BASE if source_sysroot.resolve() == SYSROOT else source_sysroot
+    platform = root / "src/scoop.platform/native"
     for name in PLATFORM_HEADERS:
         yield platform / name, Path("scoop/platform") / name

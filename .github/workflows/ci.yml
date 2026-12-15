@@ -124,14 +124,13 @@ jobs:
               --sysroot "$SCOOP_SYSROOT" --musl-include "/usr/include/$(uname -m)-linux-musl" \
               --unwind-cc "$LLVM_SYS_221_PREFIX/bin/clang" --unwind-cxx "$LLVM_SYS_221_PREFIX/bin/clang++"
           done
-      - name: Prepare the four system libraries and runtime
+      - name: Prepare the two system libraries and runtime
         run: python scripts/prepare_sysroot.py --target "$HOST_TRIPLE" --part system --scoop target/debug/scoop
       - name: Test the Rust workspace
         run: cargo test --workspace --locked
-      - name: Test core and std
+      - name: Test core
         run: |
           target/debug/scoop test --release sysroot/src/scoop.core/consumer-tests
-          target/debug/scoop test --release sysroot/src/scoop.std
       - name: Exercise the CLI, diagnostics and native linking
         run: |
           python tests/run_fixtures.py --target "$HOST_TRIPLE" \

@@ -81,7 +81,7 @@ def main():
         (cone / "Cone.toml").write_text(text)
         return cone
 
-    platform_data = tomllib.loads((ROOT / "sysroot/src/scoop.platform/Cone.toml").read_text())
+    platform_data = tomllib.loads((ROOT / "sysroot/libraries/base/src/scoop.platform/Cone.toml").read_text())
     platform_sources = [item["path"] for item in platform_data["sources"] if "when" not in item]
     platform_sources += [
         "platform/posix/" + name + ".scoop" for name in ("files", "temporary", "system_version")

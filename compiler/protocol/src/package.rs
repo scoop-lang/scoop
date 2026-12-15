@@ -18,7 +18,7 @@ mod validate;
 pub use members::{PackageLockedPurposesV1, PackageMemberV1, PackageMembersV1};
 pub use overlays::{ManifestOverlayV1, ManifestOverlaysV1};
 
-pub const PACKAGE_PROTOCOL_VERSION: u32 = 16;
+pub const PACKAGE_PROTOCOL_VERSION: u32 = 17;
 
 /// Only the human-facing driver opts into framed stderr during prepare.
 pub const PREPARE_PROGRESS_ENV: &str = "SCOOP_INTERNAL_PM_PROGRESS";
@@ -70,9 +70,14 @@ pub struct SubprojectSelection {
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "selection", rename_all = "snake_case", deny_unknown_fields)]
 pub enum PackageMemberSelectionV1 {
+    SingleFile {
+        dependencies: Vec<scoop_manifest::SingleFileDependency>,
+    },
     Default,
     All,
-    Packages { keys: Vec<DependencyCoordinateKey> },
+    Packages {
+        keys: Vec<DependencyCoordinateKey>,
+    },
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -108,6 +113,10 @@ pub struct PreparedNodeV1 {
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "input", rename_all = "snake_case", deny_unknown_fields)]
 pub enum PreparedConeV1 {
+    SingleFile {
+        source: HostPathCarrier,
+        header: Vec<scoop_manifest::SingleFileDependency>,
+    },
     Source {
         config: Box<ExpandedConeInputV1>,
         /// Shared Git/registry input; native producers must not update its lock.
@@ -123,6 +132,10 @@ pub enum PreparedConeV1 {
 impl PreparedConeV1 {
     pub fn coordinate(&self) -> &ConeCoordinate {
         match self {
+            Self::SingleFile { .. } => {
+                static ROOT: std::sync::OnceLock<ConeCoordinate> = std::sync::OnceLock::new();
+                ROOT.get_or_init(ConeCoordinate::reserved_single_file)
+            }
             Self::Source { config, .. } => config.manifest.semantic().coordinate(),
             Self::Prebuilt { summary, .. } => summary.cone().coordinate(),
         }
@@ -130,6 +143,7 @@ impl PreparedConeV1 {
 
     pub fn kind(&self) -> RequestedConeKind {
         match self {
+            Self::SingleFile { .. } => RequestedConeKind::Executable,
             Self::Source { config, .. } => config.manifest.semantic().requested_kind(),
             Self::Prebuilt { summary, .. } => match summary.cone().kind() {
                 scoop_slib::ConeKind::Library => RequestedConeKind::Library,

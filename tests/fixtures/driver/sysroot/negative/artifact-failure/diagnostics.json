@@ -4,10 +4,10 @@
     "message": "${work}/bad.slib: archive global magic is not canonical",
     "notes": [],
     "origin": {
-      "end": 184,
+      "end": 180,
       "kind": "host",
       "path": "${work}/cone/Cone.toml",
-      "start": 138
+      "start": 134
     },
     "severity": "error"
   }

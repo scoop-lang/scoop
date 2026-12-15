@@ -23,7 +23,7 @@ macOS 项目模式的 `--macos-deployment-target` 同时设置主程序和 `.app
 
 项目配置位于 `Cone.toml` 的 `[tool.bundle]`，也可以仅声明 `config = "packaging/Bundle.toml"`。独立文件仍使用 `[bundle]` 表；已有程序模式必须提供 name、version、identifier。命令行 `--config` 选择完整外置配置，相对文件路径以该配置文件所在目录为基准。
 
-项目模式使用调用它的驱动和所选 sysroot，可以用 `--scoop` 和 `--sysroot` 分别覆盖。它读取配套包管理器的 `pm members --json` 结果，选定一个 executable Cone 并读取其 metadata 和 `tool.bundle` 配置；构建仍交给同一 Scoop 工具链。macOS 自动接收构建 JSON 中的 Swift resource bundle，并按原名放入 `Contents/Resources`，包含来自静态库的资源。已有程序模式用 `bundle.files` 显式声明这些资源。
+项目模式使用调用它的驱动和所选 sysroot，可以用 `--scoop` 和 `--sysroot` 分别覆盖。它读取配套包管理器的 `pm members --json` 结果，选定一个 executable Cone 并读取其 metadata 和 `tool.bundle` 配置；构建仍交给同一 Scoop 工具链。依赖下载、编译和链接进度、诊断及构建摘要与直接运行 `scoop build` 一样实时显示在 stderr。使用 `--message-format json` 时，stdout 只包含打包结果。macOS 自动接收构建 JSON 中的 Swift resource bundle，并按原名放入 `Contents/Resources`，包含来自静态库的资源。已有程序模式用 `bundle.files` 显式声明这些资源。
 
 资源示例见 [Cone.toml](examples/resources/Cone.toml) 与 [main.scoop](examples/resources/src/main.scoop)。程序通过 `executablePath()` 访问固定相对布局，在其他 cwd 启动同样可用。
 

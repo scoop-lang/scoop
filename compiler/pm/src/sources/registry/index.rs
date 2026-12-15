@@ -166,7 +166,7 @@ impl RegistryVersion {
                 RegistrySource::Sysroot if !dependency.key.is_system_library() => {
                     return Err(PmError::new(
                         scoop_source::DiagnosticCode::E2011,
-                        "sysroot dependency must be one of the four system libraries",
+                        "sysroot dependency must be scoop:scoop.core or scoop:scoop.test",
                     ));
                 }
                 RegistrySource::Git {

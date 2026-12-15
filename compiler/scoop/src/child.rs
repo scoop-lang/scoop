@@ -13,7 +13,7 @@ use scoop_protocol::{
 
 use crate::ResolvedPairedScoopc;
 
-mod progress;
+use crate::progress::BuildProgress;
 
 const COMPILER_FAILURE_EXIT_CODE: i32 = 1;
 
@@ -68,17 +68,20 @@ impl SingleConeCompilerRunner for ProductionSingleConeCompilerRunner {
     ) -> Result<ScoopcResponseEnvelopeV1, ChildTransportError> {
         let progress = io
             .report_progress
-            .then(|| progress::CompilationProgress::start(request))
+            .then(|| BuildProgress::compiler(request))
             .transpose()
             .map_err(ChildTransportError::WriteLog)?;
         let result = self.invoke_child(tool, request, io);
         if let Some(progress) = progress {
+            let status = match &result {
+                Ok(
+                    ScoopcResponseEnvelopeV1::Success { .. }
+                    | ScoopcResponseEnvelopeV1::Observed { .. },
+                ) => "Finished",
+                _ => "Failed",
+            };
             progress
-                .finish(matches!(
-                    &result,
-                    Ok(ScoopcResponseEnvelopeV1::Success { .. }
-                        | ScoopcResponseEnvelopeV1::Observed { .. })
-                ))
+                .finish(status)
                 .map_err(ChildTransportError::WriteLog)?;
         }
         result

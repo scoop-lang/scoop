@@ -1,3 +1,5 @@
+//! dep: scoop:scoop.std:0.1.0
+
 import scoop.text.toFloatOrNone
 import scoop.text.toDoubleOrNone
 

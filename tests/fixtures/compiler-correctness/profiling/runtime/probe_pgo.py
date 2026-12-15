@@ -166,7 +166,7 @@ for name, value in [("one", 4), ("two", 8)]:
     (cone / "src").mkdir(parents=True)
     (cone / "Cone.toml").write_text(
         f'schema = 1\n[cone]\ngroup = "example.pgo"\nname = "{name}"\n'
-        'version = "0.1.0"\nkind = "executable"\n[dependencies]\n"scoop:scoop.std" = "0.1.0"\n'
+        'version = "0.1.0"\nkind = "executable"\n'
     )
     (cone / "src/main.scoop").write_text(
         f"package example.pgo\nfun helper(value: Int): Int {{ return value + 1 }}\nfun main() {{ println(helper({value})) }}\n"

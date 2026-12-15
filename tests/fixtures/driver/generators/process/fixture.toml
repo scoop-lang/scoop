@@ -15,7 +15,7 @@ files = [
 
 [[steps]]
 name = "compile"
-argv = ["${scoopc}", "build", "${root}", "--profile", "release", {each = "${compile_args}"}, "--sysroot", "${sysroot}", "--direct-slib", "${sysroot}/lib/${target}/scoop.std.slib", "--generator", "test.peer=generator", "--out-slib", "${work}/program.slib", "--emit", "all", "--dump-dir", "${work}/dumps"]
+argv = ["${scoopc}", "build", "${root}", "--profile", "release", {each = "${compile_args}"}, "--sysroot", "${sysroot}", "--generator", "test.peer=generator", "--out-slib", "${work}/program.slib", "--emit", "all", "--dump-dir", "${work}/dumps"]
 exit = 0
 stdout = ""
 stderr = "generator: 1 request, 2 owners, 3 methods, queries completed\n"
@@ -55,7 +55,7 @@ files = [{replace = {path = "${work}/generator", old = 'MODE = "normal"', new = 
 
 [[steps]]
 name = "warning"
-argv = ["${scoopc}", "build", "${root}", "--profile", "release", {each = "${compile_args}"}, "--sysroot", "${sysroot}", "--direct-slib", "${sysroot}/lib/${target}/scoop.std.slib", "--generator", "test.peer=generator", "--out-slib", "${work}/warning.slib"]
+argv = ["${scoopc}", "build", "${root}", "--profile", "release", {each = "${compile_args}"}, "--sysroot", "${sysroot}", "--generator", "test.peer=generator", "--out-slib", "${work}/warning.slib"]
 exit = 0
 stdout = ""
 stderr = "warning[GENERATOR_DIAGNOSTIC]: peer diagnostic\n --> ${root}:6:29\n  |\n6 | @GenerateWith(\"test.peer\", [\"Sum\", \"OtherSum\", \"Label\"])\n  |                             ^^^^^\nnote[N0003]: reported by generator `test.peer`\n --> ${root}:6:29\n  |\n6 | @GenerateWith(\"test.peer\", [\"Sum\", \"OtherSum\", \"Label\"])\n  |                             ^^^^^\n"

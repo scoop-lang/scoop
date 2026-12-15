@@ -74,7 +74,7 @@ val (quotient, remainder) = large.divideAndRemainder(BigInteger(97L))
 
 依赖为 `math -> std -> core`，math 直接使用 core 也显式声明 core dependency；测试依赖单独列出。math 不依赖 platform、crypto、JSON 或一个新的 Rust runtime。
 
-std 的 [DecimalMagnitude](../../sysroot/src/scoop.std/src/text/decimal_magnitude.scoop) 只服务私有十进制到浮点解析，操作集合很小。它不是可直接提升为 BigInteger 的完整实现：缺少有符号算术、通用除法、位语义、不可变发布及公开转换。保留这一局部实现，不借本任务移动 std 的数值文本 API 或制造依赖环。
+std 的 [DecimalMagnitude](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.std/src/text/decimal_magnitude.scoop) 只服务私有十进制到浮点解析，操作集合很小。它不是可直接提升为 BigInteger 的完整实现：缺少有符号算术、通用除法、位语义、不可变发布及公开转换。保留这一局部实现，不借本任务移动 std 的数值文本 API 或制造依赖环。
 
 ## 4. 存储模型与不可变边界
 

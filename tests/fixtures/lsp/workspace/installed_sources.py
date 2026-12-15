@@ -1,6 +1,5 @@
 """Installed source navigation keeps the selected precompiled dependency semantics."""
 
-import json
 import shutil
 import sys
 from pathlib import Path
@@ -8,6 +7,8 @@ from pathlib import Path
 
 def location(sysroot, relative, declaration, name):
     path = (Path(sysroot) / "src" / relative).resolve()
+    if relative.startswith("scoop.std/") and (sysroot / "libraries/base").is_dir():
+        path = (sysroot / "libraries/base/src" / relative).resolve()
     lines = path.read_text().splitlines()
     line = next(index for index, text in enumerate(lines) if declaration in text)
     start = lines[line].index(name)
@@ -33,7 +34,9 @@ def main():
     source = root / "src/navigation.scoop"
     text = source.read_text()
     manifest = root / "Cone.toml"
-    original_manifest = manifest.read_text()
+    installed = sysroot / "lib" / target / "scoop.std.slib"
+    original_manifest = manifest.read_text().replace("STD_ARTIFACT", str(installed))
+    manifest.write_text(original_manifest)
     lock = root / "Cone.lock"
     assert not lock.exists()
     peer = Peer(server, package_manager, sysroot, target, root.parent / "pm-cache")
@@ -78,10 +81,7 @@ def main():
         assert query("definition", 4, "floorSeconds") == expected
 
     def change_dependency(path, version):
-        updated = original_manifest.replace(
-            '"scoop:scoop.std" = "0.1.0"',
-            f'"scoop:scoop.std" = {{version = "=0.1.0", artifact = {json.dumps(str(path))}}}',
-        )
+        updated = original_manifest.replace(str(installed), str(path))
         manifest.write_text(updated)
         peer.resolve(root)
         if version == 1:
@@ -171,7 +171,7 @@ def main():
         assert query("definition", 0, "Duration") is None
         for name in ("scoop.core", "scoop.std"):
             shutil.copytree(
-                sysroot / "src" / name,
+                sysroot / ("src" if name == "scoop.core" else "libraries/base/src") / name,
                 relocated / "src" / name,
                 ignore=shutil.ignore_patterns("tests", "consumer-tests", "examples", "target"),
             )

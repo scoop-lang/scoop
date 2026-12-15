@@ -1,6 +1,8 @@
 # 50 个 Cone 的 registry 迁移清单
 
-这份清单用于[发布组件重构](DESIGN.md#2026-12-发布组件与标准库迁移)的迁库阶段。迁移前的单仓库有 54 个顶层 Cone，坐标均为 `scoop:<目录名>:0.1.0`。`scoop.core`、`scoop.std`、`scoop.platform`、`scoop.test` 随各 target 交付，余下 50 个各自发版。表中的目标是首发拟承诺的范围，依据当前目标构建计划推导，实际发布须具备该 triple 的输入和验收结果。[四个系统 Cone](../../sysroot/src) · [目标选择与依赖筛选](../../scripts/prepare_sysroot.py) · [移动目标系统库集合](../../scripts/release.toml)
+当前工具链随目标交付 `scoop.core` 和 `scoop.test`。在下表首批之前，先从 scoop-base-cones 发布 `scoop.std` 0.1.0，再发布 `scoop.platform` 0.1.1。platform 对 std 的依赖必须指向 registry。切换站点前，按依赖顺序重新打包所有把这两个库标为 sysroot 的依赖方，并重建相应索引。PM 会校验索引中的每个版本，旧条目仍在时仅追加新版本也会失败。下表保留首轮迁移时各库的分批记录。
+
+这份清单用于[发布组件重构](DESIGN.md#2026-12-发布组件与标准库迁移)的迁库阶段。迁移前的单仓库有 54 个顶层 Cone，坐标均为 `scoop:<目录名>:0.1.0`。`scoop.core`、`scoop.std`、`scoop.platform`、`scoop.test` 随各 target 交付，余下 50 个各自发版。表中的目标是首发拟承诺的范围，依据当前目标构建计划推导，实际发布须具备该 triple 的输入和验收结果。[当前系统 Cone](../../sysroot/src) · [目标选择与依赖筛选](../../scripts/prepare_sysroot.py) · [移动目标系统库集合](../../scripts/release.toml)
 
 基础仓库已接收 30 个 Cone，UI 仓库已接收 20 个。库源码、测试、示例、对应 vendor 及生成器已迁出 Scoop。当前作为源码工作区可运行 `scoop pm package --workspace --list --offline`，正式的逐目标静态库归档仍按下列批次发布。[基础库仓库](https://github.com/scoop-lang/scoop-base-cones) · [UI 仓库](https://github.com/scoop-lang/scoop-ui)
 

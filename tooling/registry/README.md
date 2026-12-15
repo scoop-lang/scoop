@@ -2,6 +2,8 @@
 
 正式公开地址是 `https://registry.scoop-lang.org/`。PM 从该地址读取 `config.json`、单包索引和归档。发布工具在维护者机器或库的发布 CI 中运行，写入绑定到该域名的 Cloudflare R2 bucket。[公共 bucket 与自定义域名](https://developers.cloudflare.com/r2/buckets/public-buckets/)
 
+工具链仅提供 `scoop.core` 和 `scoop.test`。准备新 registry 时先从 scoop-base-cones 打包并发布 `scoop.std`，再发布 `scoop.platform` 和其余依赖库。检查 `packages/scoop/scoop.platform.json`，其中 std 的来源应为 `registry`。迁移现有站点时需重新生成仍将 std 或 platform 记为 `sysroot` 的包索引及对应源码包，首次切换应在新的 registry 根验证完整依赖图，避免覆盖已发布版本。
+
 ## 准备环境
 
 使用支持 registry 格式 2 的 `scoop-pm`、Python 3.11 或以上版本和 `uv`。以下命令从本仓库根目录运行。`uv run` 按脚本声明加载 boto3。维护端需要桶的读取、列举和写入权限。将桶名和 R2 控制台显示的 S3 API endpoint 配置在发布环境中。boto3 使用已有的 AWS profile 或 CI 凭据环境变量，签名区域为 `auto`。[Cloudflare R2 的 boto3 配置](https://developers.cloudflare.com/r2/examples/aws/boto3/)

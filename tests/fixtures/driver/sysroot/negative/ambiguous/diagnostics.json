@@ -1,13 +1,13 @@
 [
   {
     "code": "E2106",
-    "message": "ambiguous artifacts for scoop:scoop.platform:0.1.0 in search roots",
+    "message": "ambiguous artifacts for scoop:scoop.test:0.1.0 in search roots",
     "notes": [],
     "origin": {
-      "end": 147,
+      "end": 143,
       "kind": "host",
       "path": "${work}/cone/Cone.toml",
-      "start": 140
+      "start": 136
     },
     "severity": "error"
   }

@@ -214,3 +214,72 @@ impl Catalog<'_> {
         Ok(result)
     }
 }
+
+impl Catalog<'_> {
+    /// A script supplies exact coordinates, with no enclosing workspace or overrides.
+    pub(crate) fn single_file_root(
+        &mut self,
+        path: &Path,
+        header: &[scoop_manifest::SingleFileDependency],
+    ) -> PmResult<Candidate> {
+        let mut dependencies = Vec::new();
+        let mut seen = BTreeSet::new();
+        for declaration in header {
+            let coordinate = declaration.coordinate();
+            let key = Key::from_coordinate(coordinate);
+            let origins: Vec<_> = declaration
+                .span()
+                .map(|span| ManifestOrigin {
+                    manifest: path.to_owned(),
+                    span,
+                })
+                .into_iter()
+                .collect();
+            if !seen.insert(key.clone()) {
+                let mut error = PmError::new(
+                    scoop_source::DiagnosticCode::E2110,
+                    format!("conflicting single-file versions for {key}"),
+                );
+                error.origins = origins;
+                return Err(error);
+            }
+            let source = if *coordinate == ConeCoordinate::reserved_core() {
+                SourceRequest::ImplicitCore
+            } else if key.is_system_library() {
+                SourceRequest::ExactArtifact(coordinate.clone())
+            } else {
+                let mut source = SourceRequest::Registry(
+                    self.options.default_registry.clone().unwrap_or_default(),
+                );
+                for root in self.options.artifact_roots.clone() {
+                    let candidate = scoop_toolchain::artifact_candidate_path(&root, coordinate);
+                    if self.observe_presence(&candidate)? {
+                        source = SourceRequest::ExactArtifact(coordinate.clone());
+                        break;
+                    }
+                }
+                source
+            };
+            dependencies.push(Requirement {
+                key,
+                versions: vec![
+                    format!("={}", coordinate.version())
+                        .parse()
+                        .expect("single-file coordinate is valid"),
+                ],
+                source,
+                origins,
+                test: false,
+                artifact: None,
+            });
+        }
+        Ok(Candidate {
+            coordinate: ConeCoordinate::reserved_single_file(),
+            kind: RequestedConeKind::Executable,
+            source: LockedSource::Path { path: ".".into() },
+            dependencies,
+            yanked: false,
+            target_mismatch: None,
+        })
+    }
+}

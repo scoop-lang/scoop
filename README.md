@@ -40,7 +40,9 @@ scoop run --release hello.scoop
 Hello, Scoop! (3, 4)
 ```
 
-单文件程序不需要 `Cone.toml`。创建一个包含示例测试的项目：
+单文件只隐式依赖 `scoop.core`。使用集合等标准库 API 时，在首个语言 token 前加入 `//! dep: scoop:scoop.std:0.1.0`，再用 `import` 引入名称。其他库也可用 `//! dep: group:name:version` 声明精确版本。Scoop 从缺省 registry 下载依赖，无需 `Cone.toml`。
+
+也可以创建带示例测试的项目。
 
 ```sh
 scoop new --group examples.hello hello
@@ -77,7 +79,7 @@ export PATH="$PWD/target/release:$PATH"
 
 如果设置了 `CARGO_TARGET_DIR`，相应调整命令路径。LLVM 是 Scoop 后端使用的外部依赖，不要求它与 Rust 工具链自带的 LLVM 版本相同。
 
-运行 Scoop 程序前，还需要显式准备开发 sysroot。先按[准备脚本说明](scripts/README.md)构建目标所需的 native 后端，再准备 runtime 和内置库。例如，在 Apple Silicon macOS 上：
+运行 Scoop 程序前，还需要显式准备开发 sysroot。先执行 `python3 scripts/checkout_libraries.py`，按[准备脚本说明](scripts/README.md)构建目标所需的 native 后端，再准备 runtime 和内置库。例如，在 Apple Silicon macOS 上：
 
 ```sh
 python3 scripts/prepare_sysroot.py \
@@ -118,7 +120,7 @@ python3 tests/run_fixtures.py --all
 | --- | --- |
 | [compiler/](compiler/) | Rust 编译器、各阶段 IR、构建驱动、链接器、包管理器和语言服务 |
 | [runtime/](runtime/) | C runtime、GC、异常与 FFI 支持 |
-| [sysroot/src/](sysroot/src/) | core、标准基础库及其他内置 Cone 的 Scoop 源码 |
+| [sysroot/src/](sysroot/src/) | `scoop.core` 与 `scoop.test` 的源码 |
 | [sysroot/vendor/](sysroot/vendor/) | native 后端及其他第三方组件的固定输入和许可说明 |
 | [tests/](tests/) | Cone 测试、编译器 fixture 及公共 runner |
 | [tooling/](tooling/) | Tree-sitter、VS Code 扩展、示例阅读器及配套编程资料 |

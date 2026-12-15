@@ -49,7 +49,8 @@ pub struct BuildOptions {
     #[command(flatten)]
     #[serde(flatten)]
     pub packages: PackageOptions,
-    /// Cone directory, Cone.toml, or one .scoop file; defaults to ./Cone.toml.
+    /// Cone directory, Cone.toml, or one .scoop file. A single file implicitly depends
+    /// only on scoop.core. Declare registry dependencies with //! dep: group:name:version.
     #[serde(with = "paths::optional")]
     pub root_input: Option<PathBuf>,
     #[arg(long)]
@@ -125,6 +126,7 @@ pub struct BuildOptions {
     /// Maximum concurrent compiler workers across Cones and code generation; defaults to available CPUs.
     #[arg(short = 'j', long)]
     pub jobs: Option<std::num::NonZeroUsize>,
+    /// Search for exact single-file artifacts before using the default registry.
     #[arg(long)]
     #[serde(with = "paths::multiple")]
     pub cone_path: Vec<PathBuf>,
@@ -215,6 +217,7 @@ pub struct PackageOptions {
     #[command(flatten)]
     #[serde(flatten)]
     pub members: MemberOptions,
+    /// Use a specific lockfile. Single-file locks default to the package cache.
     #[arg(long)]
     #[serde(with = "paths::optional")]
     pub lockfile: Option<PathBuf>,

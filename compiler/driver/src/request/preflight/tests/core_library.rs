@@ -124,17 +124,7 @@ fn assert_core_views_share_the_dependency_closure(
         CurrentConeInput::SingleFile {
             source: SingleFileLocator::from_path(source).unwrap(),
         },
-        ExplicitDependencyInputs::new(
-            vec![
-                HostArtifactLocator::new(super::super::single_file_tests::standard_library(
-                    target,
-                    core,
-                    source.parent().unwrap(),
-                ))
-                .unwrap(),
-            ],
-            Vec::new(),
-        ),
+        ExplicitDependencyInputs::new(Vec::new(), Vec::new()),
         TrustedCoreInput::Artifact(HostArtifactLocator::new(core).unwrap()),
         target.clone(),
         SlibOutputDestination::new(source.with_extension("shared-views.slib")).unwrap(),
@@ -272,17 +262,7 @@ fn build_consumer(
         CurrentConeInput::SingleFile {
             source: SingleFileLocator::from_path(source).unwrap(),
         },
-        ExplicitDependencyInputs::new(
-            vec![
-                HostArtifactLocator::new(super::super::single_file_tests::standard_library(
-                    target,
-                    core,
-                    source.parent().unwrap(),
-                ))
-                .unwrap(),
-            ],
-            Vec::new(),
-        ),
+        ExplicitDependencyInputs::new(Vec::new(), Vec::new()),
         TrustedCoreInput::Artifact(HostArtifactLocator::new(core).unwrap()),
         target.clone(),
         SlibOutputDestination::new(output).unwrap(),

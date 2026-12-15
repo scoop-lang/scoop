@@ -1,12 +1,13 @@
 use std::collections::HashSet;
 use std::io;
+use std::os::unix::process::CommandExt;
 use std::process::{Child, Command, ExitStatus};
 use std::sync::{
     Arc, Mutex, OnceLock,
     atomic::{AtomicI32, Ordering},
 };
 
-use rustix::process::{Pid, Signal, kill_process};
+use rustix::process::{Pid, Signal, kill_process, kill_process_group};
 use signal_hook::consts::signal::{SIGHUP, SIGINT, SIGQUIT, SIGTERM};
 use signal_hook::iterator::Signals;
 
@@ -34,13 +35,33 @@ pub(super) fn initialize() -> io::Result<()> {
         .name("scoop-signals".to_owned())
         .spawn(move || {
             for signal in signals.forever() {
+                let build = super::BUILD_PROGRESS.get().is_some();
+                let cancel = build && signal == SIGINT;
+                if cancel {
+                    super::report_cancellation();
+                }
                 relay.interrupted.store(signal, Ordering::SeqCst);
                 if let Some(signal) = Signal::from_named_raw(signal)
                     && let Ok(pids) = relay.pids.lock()
                 {
                     for pid in pids.iter() {
-                        let _ = kill_process(*pid, signal);
+                        if build {
+                            let _ = kill_process_group(*pid, signal);
+                        } else {
+                            let _ = kill_process(*pid, signal);
+                        }
                     }
+                    if cancel && !pids.is_empty() {
+                        // Keep group leaders registered until escalation, even if
+                        // a tool exits before its workers release inherited pipes.
+                        std::thread::sleep(std::time::Duration::from_millis(100));
+                        for pid in pids.iter() {
+                            let _ = kill_process_group(*pid, Signal::KILL);
+                        }
+                    }
+                }
+                if cancel {
+                    super::finish_cancelled_build();
                 }
             }
         })?;
@@ -65,6 +86,10 @@ pub(super) fn spawn(command: &mut Command) -> io::Result<Child> {
         .lock()
         .map_err(|_| io::Error::other("child process lock poisoned"))?;
     super::check_interrupted()?;
+    if super::BUILD_PROGRESS.get().is_some() {
+        // Give each build tool and its workers a group owned by this driver.
+        command.process_group(0);
+    }
     let child = command.spawn()?;
     pids.insert(Pid::from_child(&child));
     Ok(child)

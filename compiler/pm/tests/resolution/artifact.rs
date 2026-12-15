@@ -129,8 +129,10 @@ fn equal_coordinates_with_different_artifact_contents_are_ambiguous() {
     );
     for (directory, seed) in [("one", 2), ("two", 3)] {
         artifact(
-            &root.join(directory).join("scoop/scoop.std/0.1.0/cone.slib"),
-            ConeCoordinate::new("scoop", "scoop.std", "0.1.0").unwrap(),
+            &root
+                .join(directory)
+                .join("scoop/scoop.test/0.1.0/cone.slib"),
+            ConeCoordinate::new("scoop", "scoop.test", "0.1.0").unwrap(),
             vec![core.clone()],
             seed,
         );
@@ -139,7 +141,7 @@ fn equal_coordinates_with_different_artifact_contents_are_ambiguous() {
     write(
         &app.join("Cone.toml"),
         &format!(
-            "{}\n[dependencies]\n'scoop:scoop.std'='0.1.0'\n",
+            "{}\n[dependencies]\n'scoop:scoop.test'='0.1.0'\n",
             cone("app", "0.1.0")
         ),
     );

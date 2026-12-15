@@ -34,7 +34,7 @@
 
 ## 3. 当前基线与必须保留的行为
 
-改造前的 [HashStorage](../../sysroot/src/scoop.std/src/collections/hash_storage.scoop) 使用线性开放寻址，`states` 的 0／1／2 分别表示 empty／full／deleted。`HashEntry<K,V>` 平坦保存 key、value 和完整 `Long hash`；`occupied` 统计 full 与 deleted，在 75% 时同容量清理或倍增。
+改造前的 [HashStorage](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.std/src/collections/hash_storage.scoop) 使用线性开放寻址，`states` 的 0／1／2 分别表示 empty／full／deleted。`HashEntry<K,V>` 平坦保存 key、value 和完整 `Long hash`；`occupied` 统计 full 与 deleted，在 75% 时同容量清理或倍增。
 
 现有实现已经具有以下正确设计，改造时保留：
 

@@ -73,6 +73,9 @@ pub(super) use scoop::options::{BuildOptions, DumpScope, Emit, MessageFormat, Na
 pub(super) struct BuildArgs {
     #[command(flatten)]
     pub options: BuildOptions,
+    /// Emit build results on stdout while keeping human progress and diagnostics on stderr.
+    #[arg(long, hide = true, conflicts_with = "message_format")]
+    pub result_json: bool,
     #[arg(short = 'o')]
     pub output: Option<PathBuf>,
     /// Publish the root .slib without preparing runtime or linking an executable.

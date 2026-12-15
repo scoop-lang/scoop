@@ -1,7 +1,7 @@
 use super::*;
 use crate::{lockfile::LockedSource, resolver::Candidate};
 
-pub(super) fn solve(
+pub(crate) fn solve(
     root: Candidate,
     policy: &mut ResolvePolicy,
     catalog: &mut Catalog<'_>,

@@ -6,7 +6,7 @@
 
 ## 基线与交付顺序
 
-源码基线为 `2cd422d89`。以下观测取自在 macOS ARM64 上用 `0bf29074c` 编译的 release 程序，两次提交之间相关优化实现一致。布局样例沿用了标准库声明。候选字节数按该目标的字段大小和对齐推算，吞吐与停顿收益有待比较。[DurationParts](../../sysroot/src/scoop.std/src/time/duration_parts.scoop) · [JsonNode](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.json/src/json.scoop) · [JsonValueKind](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.json/src/value_kind.scoop)
+源码基线为 `2cd422d89`。以下观测取自在 macOS ARM64 上用 `0bf29074c` 编译的 release 程序，两次提交之间相关优化实现一致。布局样例沿用了标准库声明。候选字节数按该目标的字段大小和对齐推算，吞吐与停顿收益有待比较。[DurationParts](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.std/src/time/duration_parts.scoop) · [JsonNode](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.json/src/json.scoop) · [JsonValueKind](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.json/src/value_kind.scoop)
 
 | 样例 | 调研实测 | 实施后的验收目标 |
 | --- | --- | --- |

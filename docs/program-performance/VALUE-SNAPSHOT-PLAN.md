@@ -30,9 +30,9 @@
 
 ## 按调用者需要的字段返回
 
-已有 M4 产物中，`HashMap.locate` 将标记、下标、混合哈希写进调用者的 24 字节返回槽。`hash-map` 热循环每轮查找三次，其中两个 `get` 只读取标记及命中下标。`containsKey` 只需要标记，插入路径还需要混合哈希。先对保留了直接调用的两个 `get` 特化返回值，使两个分量可走寄存器。复用现有私有特化入口的做法，完整结果仍由通用入口提供。裁去结果字段时保留原求值的副作用、比较器调用和异常顺序。[HashMap](../../sysroot/src/scoop.std/src/collections/hash_map.scoop) · [热循环](../../benchmark/scoop/src/libraries.scoop) · [现有按字段传参](../../compiler/mir-lower/src/optimization/field_readers.rs)
+已有 M4 产物中，`HashMap.locate` 将标记、下标、混合哈希写进调用者的 24 字节返回槽。`hash-map` 热循环每轮查找三次，其中两个 `get` 只读取标记及命中下标。`containsKey` 只需要标记，插入路径还需要混合哈希。先对保留了直接调用的两个 `get` 特化返回值，使两个分量可走寄存器。复用现有私有特化入口的做法，完整结果仍由通用入口提供。裁去结果字段时保留原求值的副作用、比较器调用和异常顺序。[HashMap](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.std/src/collections/hash_map.scoop) · [热循环](../../benchmark/scoop/src/libraries.scoop) · [现有按字段传参](../../compiler/mir-lower/src/optimization/field_readers.rs)
 
-`TreeMap.containsKey` 只读 `TreeLocation.found`，可作为第二个候选。先检查 release 是否已通过内联消除整值返回，再决定是否生成只返回 Boolean 的入口。两种架构分别记录返回槽读写、耗时和函数体复制增加的 text。[TreeMap 调用点](../../sysroot/src/scoop.std/src/collections/tree_map.scoop)
+`TreeMap.containsKey` 只读 `TreeLocation.found`，可作为第二个候选。先检查 release 是否已通过内联消除整值返回，再决定是否生成只返回 Boolean 的入口。两种架构分别记录返回槽读写、耗时和函数体复制增加的 text。[TreeMap 调用点](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.std/src/collections/tree_map.scoop)
 
 ## 大值跨只读直接调用共用栈槽
 
@@ -81,7 +81,7 @@ Windows 的 48 B 只读热路径在首轮中位数增加 1.8%。对同一对可�
 - **值数组。** 对 131,072 个 24 B 记录，初始化、更新与求和由三遍合成一遍，每次完整运行的元素逻辑读写量由 12 MiB 降到 3 MiB。最终数组与归约校验均相同。函数体在三台机器上都变小。Windows 的栈帧从 152 B 增至 216 B，ARM64 与 Linux x86-64 分别维持 144 B 和 72 B。严格浮点的 `array-transform` 单列为对照。[循环源码](../../benchmark/scoop/src/objects.scoop) · [边界与条件更新](../../tests/fixtures/compiler-correctness/optimization/lowering/conditional-arrays/)
 - **装箱。** 一个 16 B 的值在循环中被发布 0、1、64 次时，实际箱子分配从 0、1、64 次变为 0、1、1 次。取得箱子的引用后，复制该引用和从它派生接口视图都保留身份。[循环装箱](../../tests/fixtures/compiler-correctness/optimization/lowering/boxing-reuse/) · [跨 Cone 的箱子与接口视图](../../tests/fixtures/compiler-correctness/interfaces/artifacts/)
 - **入口和挂起点。** `fieldAfterGc` 只在收集后读取第一个字段，机器根表中入口 poll 和显式收集两个站点的根数从 `[2, 1]` 变为 `[1, 1]`。ARM64 的栈帧从 48 B 降到 32 B，Linux x86-64 从 40 B 降到 24 B，Windows x86-64 从 72 B 降到 56 B。挂起后只需序号的协程帧从 104 B、5 个引用槽降到 96 B、4 个引用槽。并发挂起 256 个各持有一个 64 KiB 字节数组的协程后，收集再恢复，三次校验和均为 32,896。[入口根用例](../../tests/fixtures/compiler-correctness/optimization/lowering/value-field-roots/) · [协程测试](../../tests/fixtures/compiler-correctness/coroutines/field-snapshots/)
-- **部分返回。** 热循环中两处 `HashMap.get` 只取标记与下标，插入路径保留 24 B 完整结果。ARM64 的两个字段改走寄存器，Windows x64 的返回槽从 24 B 缩至 16 B。ARM64 新专用入口额外占 1,484 B，原入口仍为 1,476 B。单独启用部分返回的 11 组交错测量中，`hash-map` 从 4.257 ms 到 4.322 ms（+1.5%）。`TreeMap.containsKey` 在专用入口只返回 Boolean。本次保留这两个有明确调用者的特化。完整分支在三台机器上的哈希表耗时中位数均增加约 2%。[HashMap 调用点](../../sysroot/src/scoop.std/src/collections/hash_map.scoop) · [TreeMap 调用点](../../sysroot/src/scoop.std/src/collections/tree_map.scoop)
+- **部分返回。** 热循环中两处 `HashMap.get` 只取标记与下标，插入路径保留 24 B 完整结果。ARM64 的两个字段改走寄存器，Windows x64 的返回槽从 24 B 缩至 16 B。ARM64 新专用入口额外占 1,484 B，原入口仍为 1,476 B。单独启用部分返回的 11 组交错测量中，`hash-map` 从 4.257 ms 到 4.322 ms（+1.5%）。`TreeMap.containsKey` 在专用入口只返回 Boolean。本次保留这两个有明确调用者的特化。完整分支在三台机器上的哈希表耗时中位数均增加约 2%。[HashMap 调用点](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.std/src/collections/hash_map.scoop) · [TreeMap 调用点](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.std/src/collections/tree_map.scoop)
 - **只读借用。** 递归热路径和从不进入递归的对照共用同一个六字段 reader，只改变递归条件。ARM64 的早期实现把返回的 48 B 再复制进借用槽，后一个对照从 34.90 ms 退化到 42.56 ms。让生产者直接写入借用槽后，两版都约 34.79 ms。源程序真正取址、间接写入和异常路径仍按各自的存储语义处理。[LIR 栈槽选择](../../compiler/lir-lower/src/function/value_slots.rs) · [跨基本块回归](../../tests/fixtures/compiler-correctness/optimization/lowering/value-address/)
 - **编译开销。** 仅比较值版本分析改动 `055b9be84` → `d56593bc4`，在 M4 Pro 上使用相同的预编译系统库交替新建 7 次应用缓存，`value-fields` 的编译中位数为 4,696 → 4,680 ms（−0.3%，MAD 分别为 11、13 ms）。该测量只覆盖这一个输入。[测试输入](../../tests/fixtures/compiler-correctness/optimization/lowering/value-fields/program.scoop)
 

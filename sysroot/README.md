@@ -1,8 +1,8 @@
 # Sysroot 示例
 
-本目录的 `src/` 维护 core、std、test、platform。基础与 UI 示例来自两个库仓库的固定提交。先按[检出说明](../scripts/README.md)检出两个库仓库，再使用下列入口。
+本目录的 `src/` 维护 core 和 test。std 和 platform 由 scoop-base-cones 维护。基础与 UI 示例来自两个库仓库的固定提交。先按[检出说明](../scripts/README.md)检出两个库仓库，再使用下列入口。
 
-每个正式库 Cone 的 `examples/` 都包含可运行示例和中文说明。示例使用公开 API；单文件头部的 `//! dep:` 声明额外依赖，core 和 std 由单文件入口默认提供。父库按自己的 `sources` 编译生产源码，默认目录为 `src/`。
+每个正式库 Cone 的 `examples/` 都包含可运行示例和中文说明。示例使用公开 API；单文件仅隐式依赖 core，在文件头用 `//! dep: group:name:version` 声明其他直接依赖。父库按自己的 `sources` 编译生产源码，默认目录为 `src/`。
 
 完整示例和独立测试项目登记在父库 `Cone.toml` 的 `[[examples]]` 与 `[[test-cones]]` 中。在仓库根目录选择项目：
 
@@ -46,18 +46,18 @@ cd sysroot/libraries/base/src/scoop.json/examples
 scoop run --release typed.scoop
 ```
 
-所有示例使用 release。单文件消费预编译库，不会自动编译相邻的父 Cone；库源码更新后需重新准备 sysroot。单文件示例的编译输出默认放在当前目录的 `target/`，也可用 `--target-dir` 指定位置。`scoop.test` 的两个完整示例都是带测试的 library Cone。
+所有示例使用 release。单文件按精确版本从缺省 registry 获取普通库，忽略邻近的父 Cone 清单。单文件示例的编译输出默认放在当前目录的 `target/`，也可用 `--target-dir` 指定位置。`scoop.test` 的两个完整示例都是带测试的 library Cone。
 
 ## 示例索引
 
 | Cone | 示例主题 | 运行条件 |
 | --- | --- | --- |
 | [scoop.core](src/scoop.core/examples/README.md) | 值类型、模式匹配、Option、数组、字符串、编译期资源与块级 import | 按主题保存文件后运行 |
-| [scoop.std](src/scoop.std/examples/README.md) | 集合、文本与字节、日期与时长 | 独立运行 |
+| [scoop.std](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.std/examples/README.md) | 集合、文本与字节、日期与时长 | 独立运行 |
 | [scoop.math](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.math/examples/README.md) | 标量算术、大整数、十进制舍入、显式随机源素数 API | 独立运行 |
 | [scoop.cli](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.cli/examples/README.md) | 位置参数、选项、帮助、枚举和重复选项 | 按说明传参 |
 | [scoop.test](src/scoop.test/examples/README.md) | 断言、异常、测试前后置钩子 | `scoop test` |
-| [scoop.platform](src/scoop.platform/examples/README.md) | 临时文件、目录、线程与原子计数 | 临时文件自动清理 |
+| [scoop.platform](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.platform/examples/README.md) | 临时文件、目录、线程与原子计数 | 临时文件自动清理 |
 | [scoop.log](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.log/examples/README.md) | 自定义 provider、写出失败与 best-effort fallback | 独立运行，可关闭子进程 stderr |
 | [scoop.log.console](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.log.console/examples/README.md) | 入门、级别与惰性求值、格式与位置、异常、配置替换 | stdout／stderr 输出 |
 | [scoop.asyncio](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.asyncio/examples/README.md) | 并发任务、取消、本机 TCP echo | 使用系统分配的回环端口 |

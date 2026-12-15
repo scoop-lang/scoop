@@ -40,9 +40,9 @@
 | --- | --- | --- | --- | --- |
 | text/strings | 怎样构造和遍历文本？f-string、字符迭代、StringBuilder | 插值结果与明确的 Unicode 标量/字节数 | 普通字符串不做 $ 插值；UTF-8、Char 与 Long 索引；字素与标量不同 | 从 [core collections](../../sysroot/src/scoop.core/examples/collections.scoop) 拆出文本例子，核对当前 String API 名称 |
 | collections/list | 怎样累积元素并得到只读快照？ArrayList → Array，再修改原列表 | 快照仍为原值，列表为新值 | val binding 与容器可变性不同；Array/MutableArray；toArray 是浅快照；索引为 Long | 从 [core collections](../../sysroot/src/scoop.core/examples/collections.scoop) 拆出纯容器例子 |
-| collections/map | 怎样统计词频并处理不存在的键？LinkedHashMap 计数 | red=2、blue=1，保持插入顺序 | get 的 Option；缺失值默认值；字典接口的 Hash/Equals 要求不能任意套给自定义类型 | 从 [std collections](../../sysroot/src/scoop.std/examples/collections.scoop) 拆出词频程序 |
+| collections/map | 怎样统计词频并处理不存在的键？LinkedHashMap 计数 | red=2、blue=1，保持插入顺序 | get 的 Option；缺失值默认值；字典接口的 Hash/Equals 要求不能任意套给自定义类型 | 从 [std collections](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.std/examples/collections.scoop) 拆出词频程序 |
 | io/resources | 怎样在成功和异常路径释放句柄？临时文件的写入/读取置于 use 中 | 文件内容可读；受控异常之后仍完成关闭和临时目录清理 | use 与 useAsync；借用与拥有；close、flush/finish 的不同职责；正文与清理同时失败的规则 | 新增真实文件句柄程序，参考 [file_stream.scoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.compression/examples/file_stream.scoop)，不引入压缩算法 |
-| io/files | 怎样写入、追加和遍历文件？在临时目录中操作 notes.txt | 两行文本、bytes=26、notes.txt | Path/OsString；entries 的 use；临时目录 finally 清理；没有硬编码用户路径 | 直接复用 [files.scoop](../../sysroot/src/scoop.platform/examples/files.scoop) |
+| io/files | 怎样写入、追加和遍历文件？在临时目录中操作 notes.txt | 两行文本、bytes=26、notes.txt | Path/OsString；entries 的 use；临时目录 finally 清理；没有硬编码用户路径 | 直接复用 [files.scoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.platform/examples/files.scoop) |
 | json/typed | 怎样把 struct 编码成 JSON 并解码回来？User 的数组和可选字段 | JSON 文本、Ada: 9、no note | public companion 的 encoder/decoder；默认字段；显式 codec 是另一实际入口 | 直接复用 [typed.scoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.json/examples/typed.scoop)；[样稿](SAMPLES.md#2-jsontyped) |
 | async/tasks | 怎样在事件循环中启动和等待任务？两个定时任务与取消清理 | 42、Cancelled task cleaned up | 普通 main；显式 EventLoop/suspend lambda；await/join；取消和 finally；不承诺新线程 | 复用 [tasks.scoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.asyncio/examples/tasks.scoop)；后续取消专题再独立编写 |
 | http/get | 怎样发 HTTP 请求并读取正文？完整 client 加本机 hello server | 200、Hello, Scoop! | 启动/停止服务；系统信任与 HTTP 本机例子；响应只消费一次；正文上限；作用域关闭 | 复用 [get.scoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.client/examples/get.scoop) 和 [hello.scoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.server/examples/hello.scoop)；[样稿](SAMPLES.md#3-httpget) |
@@ -81,13 +81,13 @@
 
 | ID | 现有来源 | 内容重点与编辑动作 |
 | --- | --- | --- |
-| collections/transform | [std collections.scoop](../../sysroot/src/scoop.std/examples/collections.scoop) | 从混合例子拆出 filter → sorted → joinToString；说明急切求值、新结果与就地修改的命名 |
-| text/bytes | [text_and_bytes.scoop](../../sysroot/src/scoop.std/examples/text_and_bytes.scoop) | 文本、UTF-8、Base64、hex 与明确端序；数字解析拆给 text/numbers，避免混成“所有文本 API” |
+| collections/transform | [std collections.scoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.std/examples/collections.scoop) | 从混合例子拆出 filter → sorted → joinToString；说明急切求值、新结果与就地修改的命名 |
+| text/bytes | [text_and_bytes.scoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.std/examples/text_and_bytes.scoop) | 文本、UTF-8、Base64、hex 与明确端序；数字解析拆给 text/numbers，避免混成“所有文本 API” |
 | text/encoding | [encoding.scoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.charset/examples/encoding.scoop) | 指定字符集、严格失败和显式有损转换；不把 NFC 作为隐式转码步骤 |
 | text/unicode | [unicode.scoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.charset/examples/unicode.scoop) | NFC 与字素簇；用分解音标和 emoji 显示和标量计数的差异 |
 | text/regex | [captures.scoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.regex/examples/captures.scoop) | 命名捕获、查找与完整匹配；Regex 的 use；日期形状不等于日历校验 |
 | text/regex-replace | [replace_and_split.scoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.regex/examples/replace_and_split.scoop) | replace 的字面值、replaceTemplate 的捕获展开、split；正确处理 $ |
-| time/dates | [dates.scoop](../../sysroot/src/scoop.std/examples/dates.scoop) | 月末运算、闰年、日期差和 Duration；固定日期输出，不依赖本机时钟 |
+| time/dates | [dates.scoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.std/examples/dates.scoop) | 月末运算、闰年、日期差和 Duration；固定日期输出，不依赖本机时钟 |
 
 ### 2.2 JSON、URL 和 HTTP
 
@@ -112,7 +112,7 @@
 
 | ID | 现有来源 | 内容重点与编辑动作 |
 | --- | --- | --- |
-| io/threads | [threads.scoop](../../sysroot/src/scoop.platform/examples/threads.scoop) | Thread、AtomicInt、join、dispose；固定最终计数，不承诺线程调度顺序 |
+| io/threads | [threads.scoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.platform/examples/threads.scoop) | Thread、AtomicInt、join、dispose；固定最终计数，不承诺线程调度顺序 |
 | async/tcp-echo | [tcp_echo.scoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.asyncio/examples/tcp_echo.scoop) | 同一 loop 内的 listener/client、系统分配端口、缓冲、半关闭和 useAsync |
 | test/lifecycle | [lifecycle Cone](../../sysroot/src/scoop.test/examples/lifecycle/Cone.toml) 及生产/测试源码 | BeforeTest/AfterTest、每个测试独立实例；实际两个用例通过 |
 | cli/repeated-options | [repeated_options.scoop](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.cli/examples/repeated_options.scoop) | 重复选项、枚举选择、Option 路径；例子只展示解析，不暗示写文件 |

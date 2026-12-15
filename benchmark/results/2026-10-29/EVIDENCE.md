@@ -114,8 +114,8 @@ hashMap
 源码位置：
 
 - [StringIterator](../../../sysroot/src/scoop.core/src/string_iterator.scoop)：保存 `String` 引用与字节游标，逐次产生 `Option<Char>`。
-- [整数解析](../../../sysroot/src/scoop.std/src/text/integer_parse.scoop)：每次解析先取得 iterator，逐字符调用 `textDigit` 和 `next`。
-- [HashMap](../../../sysroot/src/scoop.std/src/collections/hash_map.scoop) 与 [HashStorage](../../../sysroot/src/scoop.std/src/collections/hash_storage.scoop)：查询、增长、状态数组与 entry 数组。
+- [整数解析](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.std/src/text/integer_parse.scoop)：每次解析先取得 iterator，逐字符调用 `textDigit` 和 `next`。
+- [HashMap](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.std/src/collections/hash_map.scoop) 与 [HashStorage](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.std/src/collections/hash_storage.scoop)：查询、增长、状态数组与 entry 数组。
 
 八次完整 kernel 的独立诊断：
 

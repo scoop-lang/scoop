@@ -33,7 +33,7 @@ impl ArtifactCacheRoot {
             Err(error) => (true, error.duration()),
         };
         let byte_length = source.byte_length();
-        let directory = self.as_path().join("single-file-headers-v2");
+        let directory = self.as_path().join("single-file-headers-v3");
         let name = sha256(source.physical_path().as_os_str().as_encoded_bytes()).to_string();
         let record = directory.join(format!("{name}.json"));
         if let Some(header) = read_record(&record, modified, byte_length)? {

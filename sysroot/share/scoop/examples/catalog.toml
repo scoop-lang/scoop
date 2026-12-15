@@ -404,7 +404,7 @@ document = "topics/io/files.md"
 requirements = ["使用配套工具链及其预编译系统库；以下运行命令使用 release。", "当前用户可创建临时目录；程序自行清理它创建的文件。"]
 related = ["io/resources", "io/unix-files", "text/strings"]
 files = [
-  { path = "files.scoop", source = "src/scoop.platform/examples/files.scoop", language = "scoop" },
+  { path = "files.scoop", source = "libraries/base/src/scoop.platform/examples/files.scoop", language = "scoop" },
 ]
 
 [[topics]]

@@ -19,13 +19,27 @@ json = "stderr"
 diagnostics = []
 
 [[steps]]
-name = "version_conflict"
+name = "explicit_std_version"
 argv = ["${scoop}", "build", {"each" = "${link_args}"}, "--release", "--sysroot", "${sysroot}", "--scoopc", "${scoopc}", "--cache-dir", "${cache}", "--target-dir", "${work}/target", "--message-format", "json", "${work}/version.scoop", "--cone-path", "${work}/cones"]
+exit = 0
+stdout = ""
+stderr = ""
+json = "stderr"
+diagnostics = []
+checks = [{actual = "${explicit_std_version.result.dependencies.length}", equals = 2}]
+
+[[steps]]
+name = "conflicting_headers"
+files = [{write = {path = "${work}/conflict.scoop", data = "//! dep: scoop:scoop.std:0.1.0\n//! dep: scoop:scoop.std:0.2.0\nfun main() {}\n"}}]
+
+[[steps]]
+name = "version_conflict"
+argv = ["${scoop}", "check", "${work}/conflict.scoop", {each = "${compile_args}"}, "--release", "--sysroot", "${sysroot}", "--offline", "--cache-dir", "${cache}", "--message-format", "json"]
 exit = 1
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = [{"code" = "E2104", "message" = "resolved graph contains multiple exact versions; scoop:scoop.std = 0.1.0 0.2.0", "notes" = [], "origin" = {"kind" = "none"}, "phase" = "GraphVersionKind", "severity" = "error"}]
+diagnostics = [{code = "E2110", message = "conflicting single-file versions for scoop:scoop.std", notes = [], origin = {kind = "host", path = "${work}/conflict.scoop", start = 31, end = 61}, severity = "error"}]
 
 [[steps]]
 name = "executable"

@@ -26,8 +26,6 @@ mod loading;
 mod machine;
 mod observation;
 mod packages;
-#[cfg(test)]
-mod single_file_tests;
 pub use machine::{CurrentConeLirStageError, CurrentConeMirStageError};
 mod production;
 mod validated;

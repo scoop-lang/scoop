@@ -191,6 +191,27 @@ fn profiling_mapping_is_a_required_cached_output() {
     assert!(matches!(lock.lookup().unwrap(), CompileCacheLookupV1::Miss));
 }
 
+#[cfg(unix)]
+#[test]
+fn inherited_descriptors_do_not_extend_compile_cache_locks() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = store(temp.path());
+    let key = key(b"concurrent-spawn");
+
+    // Like a child between fork and exec, keep the open file description alive.
+    let reader = store.acquire_shared(key).unwrap();
+    let _inherited_reader = reader.0.file.try_clone().unwrap();
+    drop(reader);
+    let writer = store
+        .exclusive_available(key, false)
+        .unwrap()
+        .expect("a completed lookup must not defer compilation");
+
+    let _inherited_writer = writer.0.file.try_clone().unwrap();
+    drop(writer);
+    assert!(store.shared_available(key, false).unwrap().is_some());
+}
+
 #[test]
 fn shared_hits_and_competing_writers_recheck_the_locked_key() {
     let temp = tempfile::tempdir().unwrap();

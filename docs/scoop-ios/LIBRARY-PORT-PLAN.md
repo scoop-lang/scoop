@@ -20,7 +20,7 @@ iOS 已经选入 macOS 使用的 `native/darwin/{loop,host,request,timer,wait}.c
 
 - [x] **1. 异步资源、字节流和 SQLite。** 在 `scoop.asyncio` 的 iOS 源集合选入 `src/resources.scoop` 和 `src/streams.scoop`，交付 `AsyncCloseable`、`useAsync`、`AsyncByteSource` 和 `AsyncByteSink`。独立的 `scoop.db`、`scoop.db.sql`、`scoop.db.sqlite` 只需其中的资源关闭接口即可消费现有 executor。用安装包构建应用，在容器文件中建表、事务写入，关闭后重开并核对数据。用独立 `scoop.markdown` 解析标题作为已交付文本依赖的对照。[资源关闭](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.asyncio/src/resources.scoop) · [字节流](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.asyncio/src/streams.scoop) · [SQLite 与 Markdown 实验](LIBRARY-GAPS.md#在两个-sdk-上验证了什么)
 
-- [x] **2. 同步网络和系统随机数。** 此批可与第 1 批并行。`scoop.platform` 选入 `src/net`、POSIX resolver 和四份地址、socket、解析 C 源，补上基于 `SecRandomCopyBytes` 的 iOS 熵源。验收 `IpAddress`、`IpNetwork`、`localhost` 解析、IPv4/IPv6 回环 TCP 半关闭、UDP 报文边界，以及 `SystemRandom` 对空区间和指定区间的填充。[网络 API](../../sysroot/src/scoop.platform/src/net/) · [平台库规范](../specs/SCOOP-PLATFORM-SPEC.md)
+- [x] **2. 同步网络和系统随机数。** 此批可与第 1 批并行。`scoop.platform` 选入 `src/net`、POSIX resolver 和四份地址、socket、解析 C 源，补上基于 `SecRandomCopyBytes` 的 iOS 熵源。验收 `IpAddress`、`IpNetwork`、`localhost` 解析、IPv4/IPv6 回环 TCP 半关闭、UDP 报文边界，以及 `SystemRandom` 对空区间和指定区间的填充。[网络 API](https://github.com/scoop-lang/scoop-base-cones/tree/main/src/scoop.platform/src/net/) · [平台库规范](../specs/SCOOP-PLATFORM-SPEC.md)
 
 - [x] **3. 压缩、HTTP 协议及异步流适配。** `scoop.compression` 依赖第 1 批的流，`scoop.http` 使用第 2 批的 IP 地址，`scoop.http.asyncio` 消费两者。让现有 CMake 准备脚本为两个 SDK 各自产出 zstd、zlib-ng 和 Brotli 的头文件及五个静态归档；HTTP/1 与 HTTP/2 协议及 HPACK 随普通 Scoop Cone 编译。用安装包核对压缩往返与截断输入、分块输入的 HTTP/1 消息、内存中完整的 HTTP/2 请求和响应，并让异步协议层实际在字节流上收发正文。此批可先于异步 socket 交付。[压缩准备](../../scripts/build_compression.py) · [HTTP 协议规范](../specs/SCOOP-HTTP-SPEC.md)
 
@@ -46,7 +46,7 @@ iOS 已经选入 macOS 使用的 `native/darwin/{loop,host,request,timer,wait}.c
 | `scoop.readline` | 已交付 | 基于终端事件子集移植 `Editor.start` 驱动的编辑会话、历史与显式字节流上的 `readLineFrom`。用按键编辑一行 Unicode 文本，并用输入输出流验证提交与 EOF。自动打开控制终端和挂起进程的入口按桌面目标选取。[编辑器](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.readline/src/editor.scoop) · [终端适配](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.readline/platform/desktop/terminal/terminal.scoop) |
 | `scoop.desktop`、`scoop.ui.component.desktop` | 桌面专用 | 桌面窗口命令、Dock 和菜单绑定归现有桌面宿主。移动端文件选择、通知有实际调用方时，从对应 UIKit 场景接入系统服务，分别验收选择或取消、通知动作回调。[移动端接口取舍](../ui/IOS-PORT.md#三个库的接口取舍) |
 | `scoop.tray`、`scoop.ui.component.tray` | 桌面专用 | 系统托盘及其控件按提供托盘的桌面目标交付。iOS 的应用动作由现有窗口和控件承载。[托盘规范](../specs/SCOOP-TRAY-SPEC.md) |
-| `scoop.os.linux`、`scoop.os.macos`、`scoop.os.windows` | 各 OS 专用 | 分别按 Linux 事件计数器、macOS 目录事件、Windows 注册表的所属系统交付。iOS 专有能力已有 `scoop.os.ios` 入口。持久文件与缓存目录可先由 Foundation 宿主传入；调用方需要保存凭据时，再为 Keychain 的写入、读取与删除制定库合同。[OS 扩展规范](../specs/SCOOP-OS-SPEC.md) · [iOS 目录桥接](../../sysroot/src/scoop.platform/native/ios_directories.m) |
+| `scoop.os.linux`、`scoop.os.macos`、`scoop.os.windows` | 各 OS 专用 | 分别按 Linux 事件计数器、macOS 目录事件、Windows 注册表的所属系统交付。iOS 专有能力已有 `scoop.os.ios` 入口。持久文件与缓存目录可先由 Foundation 宿主传入；调用方需要保存凭据时，再为 Keychain 的写入、读取与删除制定库合同。[OS 扩展规范](../specs/SCOOP-OS-SPEC.md) · [iOS 目录桥接](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.platform/native/ios_directories.m) |
 
 ## 每批如何交付
 

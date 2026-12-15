@@ -36,7 +36,13 @@ def run(command, cone, *arguments, exit_code=0):
         check=False,
     )
     assert process.returncode == exit_code, process.stderr
-    assert not process.stdout, process.stdout
+    if "--result-json" in arguments and exit_code == 0:
+        record = json.loads(process.stdout)
+        assert record["kind"] == "artifact" and record["profile"] == "release", record
+        assert record["output"] == canonical_host_path(output), record
+        assert record["root"]["coordinate"]["name"] == "root", record
+    else:
+        assert not process.stdout, process.stdout
     return process.stderr
 
 
@@ -69,7 +75,7 @@ def progress(stderr, expected, status="Finished"):
 coordinates = {name: f"test.progress:{name}:1.0.0" for name in ("root", "left", "right")}
 build_options = ["--release", "--emit-slib", "-o", output]
 build_summary = f"built {canonical_host_path(output)} (release)\n"
-cold = run("build", root, *build_options)
+cold = run("build", root, *build_options, "--result-json")
 assert progress(cold, dict.fromkeys(coordinates.values(), "Compiling")) == build_summary, cold
 assert output.is_file()
 warm = run("build", root, *build_options)
@@ -95,7 +101,9 @@ assert (
 source = root / "src" / "api.scoop"
 source.write_text(source.read_text().replace("left() + right()", '"wrong type"'), encoding="utf-8")
 failed_output = work / "failed.slib"
-failed = run("build", root, "--release", "--emit-slib", "-o", failed_output, exit_code=1)
+failed = run(
+    "build", root, "--release", "--emit-slib", "-o", failed_output, "--result-json", exit_code=1
+)
 diagnostics = progress(failed, {coordinates["root"]: "Compiling"}, status="Failed")
 assert "error[E0501]" in diagnostics and "found String" in diagnostics, diagnostics
 assert not failed_output.exists()

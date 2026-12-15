@@ -26,12 +26,6 @@ fn write_core(sysroot: &std::path::Path) {
         Vec::new(),
     );
     std::fs::write(directory.join("scoop.core.slib"), artifact.as_bytes()).unwrap();
-    let standard = ConeCoordinate::new("scoop", "scoop.std", "0.1.0").unwrap();
-    std::fs::write(
-        directory.join("scoop.std.slib"),
-        manifest_artifact(standard, "std"),
-    )
-    .unwrap();
 }
 
 fn request(

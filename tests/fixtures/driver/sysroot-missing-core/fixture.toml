@@ -7,7 +7,7 @@ tags = ["sysroot", "negative", "driver"]
 
 [[steps]]
 name = "sources_present"
-files = [{copy = {from = "${sysroot}/lib/${target}/scoop.std.slib", to = "${work}/sysroot/lib/${target}/scoop.std.slib"}}, {symlink = {from = "${sysroot}/src/scoop.core", to = "${work}/sysroot/src/scoop.core"}}]
+files = [{copy = {from = "${sysroot}/lib/${target}/scoop.test.slib", to = "${work}/sysroot/lib/${target}/scoop.test.slib"}}, {symlink = {from = "${sysroot}/src/scoop.core", to = "${work}/sysroot/src/scoop.core"}}]
 
 [[steps]]
 name = "reject"

@@ -61,7 +61,7 @@ iPhone 上另起无逐调用计数的 Release Gallery，从 UIKit 调用 Scoop�
 
 逐个解码两轮拖动里实际执行过的普通 C 站点，1,022,949 / 976,466 次（91.91% / 91.92%）直接跳转到有名的原生函数。另外 90,093 / 85,883 次通过寄存器中的函数指针间接调用。这两个窗口的命名调用目标里均没有编译器生成的 outbound storage bridge。这个结论只覆盖实际执行到的签名和站点。
 
-一个可逐项核查的 leaf 候选是 `drawingCompatible`，机器代码对应的 C++ 只读取两个资源的 GPU context 并比较指针，两轮分别调用 4,206、4,010 次，约占普通往返的 0.38%。图形资源的 owner 检查调用 `currentThreadId`，它已使用 `@GCLeaf`。[兼容性查询](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/native/shared/recording.cpp#L64) · [指针比较](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/native/shared/graphics.h#L204) · [当前线程声明](../../sysroot/src/scoop.platform/src/concurrent/thread.scoop#L148)
+一个可逐项核查的 leaf 候选是 `drawingCompatible`，机器代码对应的 C++ 只读取两个资源的 GPU context 并比较指针，两轮分别调用 4,206、4,010 次，约占普通往返的 0.38%。图形资源的 owner 检查调用 `currentThreadId`，它已使用 `@GCLeaf`。[兼容性查询](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/native/shared/recording.cpp#L64) · [指针比较](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.graphics/native/shared/graphics.h#L204) · [当前线程声明](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.platform/src/concurrent/thread.scoop#L148)
 
 ## 调用从哪里来
 

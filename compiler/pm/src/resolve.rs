@@ -15,7 +15,7 @@ use crate::{
 
 mod changes;
 pub(crate) mod config;
-mod solving;
+pub(crate) mod solving;
 
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub enum LockMode {

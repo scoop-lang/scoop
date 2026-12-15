@@ -1,0 +1,67 @@
+schema = 1
+name = "build-interrupt"
+inputs = ["cones/left"]
+tools = ["scoop"]
+when = {os = ["darwin", "linux"]}
+tags = ["driver", "progress", "process"]
+
+[vars]
+options = ["--release", "--sysroot", "${sysroot}", "--scoopc", "${work}/scoopc", "--cache-dir", "${work}/cache", "-o", "${work}/left.slib"]
+
+[[steps]]
+name = "prepare"
+files = [
+  {copy = {from = "${fixture}/cones/left", to = "${work}/left"}},
+  {concat = {path = "${work}/scoopc", parts = ["#!/bin/sh\ntrap '' INT\n: > ready\nsleep 20\n"]}},
+  {chmod = {path = "${work}/scoopc", mode = "755"}},
+]
+
+[[steps]]
+name = "build"
+argv = ["${scoop}", "build", "${work}/left", {each = "${compile_args}"}, {each = "${options}"}]
+background = true
+timeout = 5
+signal = "SIGINT"
+stdout = ""
+stderr = "   Compiling test.progress:left:1.0.0\n  Cancelling build\n"
+
+[[steps]]
+name = "ready"
+await_file = "${work}/ready"
+timeout = 5
+
+[[steps]]
+name = "interrupt"
+send_signal = {process = "build", signal = "SIGINT"}
+
+[[steps]]
+name = "reap"
+wait = "build"
+checks = [{file = "${work}/left.slib", exists = false}]
+
+[[steps]]
+name = "next-marker"
+files = [{replace = {path = "${work}/scoopc", old = "> ready", new = "> json-ready"}}]
+
+[[steps]]
+name = "json-build"
+argv = ["${scoop}", "build", "${work}/left", "--message-format", "json", {each = "${compile_args}"}, {each = "${options}"}]
+background = true
+timeout = 5
+signal = "SIGINT"
+stdout = ""
+stderr = ""
+
+[[steps]]
+name = "json-ready"
+await_file = "${work}/json-ready"
+timeout = 5
+
+[[steps]]
+name = "json-interrupt"
+send_signal = {process = "json-build", signal = "SIGINT"}
+
+[[steps]]
+name = "json-reap"
+wait = "json-build"
+checks = [{file = "${work}/left.slib", exists = false}]

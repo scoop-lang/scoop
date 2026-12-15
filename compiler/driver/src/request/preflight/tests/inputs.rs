@@ -90,7 +90,7 @@ fn empty_core_dependencies_run_the_shared_closure() {
     assert!(matches!(
         loaded.validate_inner(None, ConeIdentity::SINGLE_FILE, target.lir_target_selection(), CompilationPurpose::Production, &scoop_manifest::parse_single_file_dependencies("").unwrap()),
         Err(error) if matches!(error.as_ref(), ExplicitDependencyValidationError::ManifestDirectSet { declared, actual }
-            if declared.len() == 2 && actual.is_empty()),
+            if declared.len() == 1 && actual.is_empty()),
     ));
 }
 

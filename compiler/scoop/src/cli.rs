@@ -53,7 +53,12 @@ pub(super) fn main() -> ExitCode {
         }
     };
     let reporter = Reporter(cli.command.message_format());
-    if let Err(error) = scoop_process::initialize() {
+    let initialized = if matches!(cli.command, args::Command::Build(_)) {
+        scoop_process::initialize_build(matches!(reporter.0, MessageFormat::Human))
+    } else {
+        scoop_process::initialize()
+    };
+    if let Err(error) = initialized {
         let _ = reporter.failure(&BuildFailure::tool(
             scoop_source::DiagnosticCode::E2201,
             BuildFailurePhase::Request,

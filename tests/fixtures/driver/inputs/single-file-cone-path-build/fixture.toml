@@ -19,4 +19,4 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{actual = "${accept.result.dependencies.length}", equals = 2}]
+checks = [{actual = "${accept.result.dependencies.length}", equals = 1}]

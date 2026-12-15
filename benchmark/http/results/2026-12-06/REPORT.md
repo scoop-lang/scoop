@@ -122,7 +122,7 @@ P50 大体在 0.6 ms。oha 从预定发起时刻计算校正延迟，包含发�
 
 ## ResourceUseException 补充调查
 
-2026-12-06 在同一台机器、同一安装工具链上调查。真正的首个失败是 Darwin 接受连接后的初始化：`accept()` 已返回有效 fd，但客户端已 reset 该 TCP 连接；[socket_open.c](../../../../sysroot/src/scoop.platform/native/socket_open.c) 随后重复设置 `SO_NOSIGPIPE`，得到 `EINVAL(22)`。[Darwin accept_ready](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.asyncio/native/darwin/socket_create.c) 将它报告为 `I/O endpoint create failed`；HTTP owner 的 `listener.accept()` 因此抛出异常，停止接受并退出。
+2026-12-06 在同一台机器、同一安装工具链上调查。真正的首个失败是 Darwin 接受连接后的初始化：`accept()` 已返回有效 fd，但客户端已 reset 该 TCP 连接；[socket_open.c](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.platform/native/socket_open.c) 随后重复设置 `SO_NOSIGPIPE`，得到 `EINVAL(22)`。[Darwin accept_ready](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.asyncio/native/darwin/socket_create.c) 将它报告为 `I/O endpoint create failed`；HTTP owner 的 `listener.accept()` 因此抛出异常，停止接受并退出。
 
 原逻辑只在准备失败、关闭 fd 之前增加诊断的库副本，三次真实 wrk 复现均记录 `errno=22`、`SO_ERROR=54`（macOS 的 `ECONNRESET`）、`getpeername errno=22`。独立 C 程序用 `SO_LINGER={1,0}` 产生 reset，三轮共接受 1,951 个连接：`accept` 和 `fcntl(FD_CLOEXEC)` 均正常，`setsockopt(SO_NOSIGPIPE)` 全部失败为 22。另三轮跳过已继承的该选项后，1,714 个接受 fd 的准备均正常；所有这些 fd 的 `SO_NOSIGPIPE` 已为 1。地址探测一轮中，774 个连接的本地地址读取均正常、对端地址读取均失败为 22。上述计数针对已接受 fd；客户端连接失败单独记录。
 

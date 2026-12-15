@@ -36,7 +36,7 @@
 
 F08 已通过最小程序确认：当 `optional` 的参数为 `String?` 时，`assertEquals(Some("x"), optional("x"))` 会产生误导性的候选错误；将内层调用修正为 `optional(Some("x"))` 后，原 `assertEquals` 可以编译并通过 Cone 测试。现有测试库已提供结构相等重载，无需再增加 Option 专用断言或改变语言的可空转换规则。
 
-相关现有入口：[skill](../../tooling/scoop-programming/SKILL.md)、[语言参考](../../tooling/scoop-programming/references/language.md)、[API 风格](../specs/SCOOP-API-STYLE.md)、[Option 实现](../../sysroot/src/scoop.std/src/results/option.scoop)、[相等断言](../../sysroot/src/scoop.test/src/equality.scoop)。
+相关现有入口：[skill](../../tooling/scoop-programming/SKILL.md)、[语言参考](../../tooling/scoop-programming/references/language.md)、[API 风格](../specs/SCOOP-API-STYLE.md)、[Option 实现](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.std/src/results/option.scoop)、[相等断言](../../sysroot/src/scoop.test/src/equality.scoop)。
 
 ## 3. 实施顺序与交付
 

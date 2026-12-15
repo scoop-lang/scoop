@@ -13,7 +13,7 @@ pub(super) fn validate(
     sources: &CurrentConeParsedSources,
 ) -> Result<(), CurrentConeSourceStageError> {
     let coordinate = manifest.coordinate();
-    if coordinate.group() == "scoop" && matches!(coordinate.name(), "scoop.core" | "scoop.std") {
+    if coordinate.group() == "scoop" && coordinate.name() == "scoop.core" {
         return Ok(());
     }
     let mut diagnostics = Vec::new();

@@ -66,6 +66,13 @@ impl ProjectBuilder {
                 })
                 .collect::<Result<_, _>>()?;
             let input = match node.cone {
+                PreparedConeV1::SingleFile { .. } => {
+                    return Err(LoadError::new(
+                        scoop_source::DiagnosticCode::E2502,
+                        &builder.manifest,
+                        "a single file is not a workspace member",
+                    ));
+                }
                 PreparedConeV1::Source { config, .. } => {
                     let manifest = loader.files.expanded(
                         host,

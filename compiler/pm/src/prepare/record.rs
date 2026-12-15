@@ -14,14 +14,16 @@ pub(super) struct Inputs(Vec<Input>);
 
 impl Inputs {
     pub fn capture(resolved: &ResolvedWorkspace) -> PmResult<Self> {
-        let mut inputs: BTreeMap<_, _> = resolved
-            .missing_inputs
-            .iter()
-            .map(|path| (path.clone(), None))
-            .collect();
+        Self::from_paths(&resolved.inputs, &resolved.missing_inputs)
+    }
+
+    pub fn from_paths(
+        observed: &BTreeMap<PathBuf, FileStamp>,
+        missing: &std::collections::BTreeSet<PathBuf>,
+    ) -> PmResult<Self> {
+        let mut inputs: BTreeMap<_, _> = missing.iter().map(|path| (path.clone(), None)).collect();
         inputs.extend(
-            resolved
-                .inputs
+            observed
                 .iter()
                 .map(|(path, stamp)| (path.clone(), Some(stamp.clone()))),
         );

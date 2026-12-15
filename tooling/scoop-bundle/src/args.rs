@@ -72,6 +72,7 @@ pub struct Args {
     /// Repackage and sign even when the inputs have not changed.
     #[arg(long)]
     pub force: bool,
+    /// Format bundle results on stdout. Build progress and diagnostics go to stderr.
     #[arg(long, value_enum, default_value_t)]
     pub message_format: MessageFormat,
 }

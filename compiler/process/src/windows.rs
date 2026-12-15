@@ -38,6 +38,10 @@ unsafe extern "system" fn control_handler(event: u32) -> i32 {
     if !matches!(event, CTRL_C_EVENT | CTRL_BREAK_EVENT | CTRL_CLOSE_EVENT) {
         return 0;
     }
+    let cancel = event == CTRL_C_EVENT && super::BUILD_PROGRESS.get().is_some();
+    if cancel {
+        super::report_cancellation();
+    }
     INTERRUPTED.store(STATUS_CONTROL_C_EXIT, Ordering::SeqCst);
     let Ok(children) = CHILDREN.lock() else {
         return 0;
@@ -52,6 +56,10 @@ unsafe extern "system" fn control_handler(event: u32) -> i32 {
         for child in children.values() {
             unsafe { WaitForSingleObject(child.as_raw_handle(), INFINITE) };
         }
+    }
+    drop(children);
+    if cancel {
+        super::finish_cancelled_build();
     }
     1
 }
