@@ -1,3 +1,6 @@
+# Built in dependency order for every toolchain target.
+bundled_cones = ["scoop.core", "scoop.test"]
+
 [base]
 repository = "https://github.com/scoop-lang/scoop-base-cones.git"
 revision = "a70155adfe828b3ad80571a9ec1f9234e47af16ea00558fe8b9062f6d4913be7"

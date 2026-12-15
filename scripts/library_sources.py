@@ -8,9 +8,8 @@ SYSROOT = ROOT / "sysroot"
 BASE = SYSROOT / "libraries/base"
 UI = SYSROOT / "libraries/ui"
 LIBRARY_VERSIONS = SYSROOT / "libraries/versions.toml"
-BUNDLED_CONES = tomllib.loads((ROOT / "scripts/release.toml").read_text(encoding="utf-8"))[
-    "bundled_cones"
-]
+LIBRARY_REPOSITORIES = tomllib.loads(LIBRARY_VERSIONS.read_text(encoding="utf-8"))
+BUNDLED_CONES = LIBRARY_REPOSITORIES.pop("bundled_cones")
 PLATFORM_HEADERS = (
     "directory_owner.h",
     "file_handles.h",

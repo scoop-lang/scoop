@@ -13,9 +13,6 @@ zlib-ng = "2.3.3"
 brotli = "1.2.0"
 skia = "f326a1e25fc736704063922b9ce76b527b1c5efe"
 
-# Built in dependency order for every toolchain target.
-bundled_cones = ["scoop.core", "scoop.test"]
-
 [system_cones]
 hmos = [
     "scoop.asyncio", "scoop.charset", "scoop.cli", "scoop.compression", "scoop.concurrent",

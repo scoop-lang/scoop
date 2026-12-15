@@ -265,6 +265,7 @@ def host_inputs(args, work, release, python, examples):
         "version": args.version,
         "revision": args.revision,
         "release": release,
+        "bundled_cones": BUNDLED_CONES,
         "python": str(args.debugger_python),
         "python-files": release_build.file_inputs(
             python_files,
