@@ -15,7 +15,7 @@ scoop test sysroot/src/scoop.core --test-cone consumer --release
 
 用 VS Code 打开父库即可编辑示例和独立测试项目。项目共用父库的 `Cone.lock` 和默认构建目录，各自使用自己的依赖。`scoop test <父库> --test-cones` 执行当前目标适用的独立测试项目，其中的图形测试会打开原生窗口。
 
-按问题阅读已发布的 26 个主题，可直接使用已安装的外部命令：
+用 `scoop example` 列出当前工具链提供的主题，也可按关键词检索或按主题名阅读。
 
 ```sh
 scoop example

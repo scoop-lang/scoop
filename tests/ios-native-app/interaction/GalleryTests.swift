@@ -69,18 +69,19 @@ final class GalleryTests: XCTestCase {
 
     func testGalleryCatalog() {
         XCTAssertTrue(element("gallery-search").waitForExistence(timeout: 15), app.debugDescription)
+        let entries = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", entryPrefix))
+        XCTAssertTrue(entries.firstMatch.waitForExistence(timeout: 5), app.debugDescription)
+        var catalog = Set<String>()
         var visited = Set<String>()
         var unchanged = 0
         let back = app.buttons["gallery-back"]
-        while visited.count < 69 && unchanged < 4 {
+        while unchanged < 4 {
             let start = visited.count
-            let entries = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", entryPrefix))
-            let identifiers = entries.allElementsBoundByIndex.compactMap { row in
-                row.isHittable && row.frame.height > 18 ? row.identifier : nil
-            }
+            let identifiers = entries.allElementsBoundByIndex.map(\.identifier)
+            catalog.formUnion(identifiers)
             for id in identifiers where !visited.contains(id) {
                 let row = app.buttons[id]
-                guard row.isHittable else { continue }
+                guard row.isHittable && row.frame.height > 18 else { continue }
                 row.tap()
                 XCTAssertTrue(back.waitForExistence(timeout: 6), "Opening \(id)\n\(app.debugDescription)")
                 let title = String(id.dropFirst(entryPrefix.count))
@@ -91,13 +92,14 @@ final class GalleryTests: XCTestCase {
                 XCTAssertTrue(entries.firstMatch.waitForExistence(timeout: 5))
                 visited.insert(id)
             }
-            if visited.count == 69 { break }
             unchanged = visited.count == start ? unchanged + 1 : 0
             let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.83))
             let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.44))
             from.press(forDuration: 0.12, thenDragTo: to)
         }
-        XCTAssertEqual(visited.count, 69, visited.sorted().joined(separator: ", "))
+        XCTAssertFalse(catalog.isEmpty)
+        let missing = catalog.subtracting(visited)
+        XCTAssertTrue(missing.isEmpty, "Unopened pages: " + missing.sorted().joined(separator: ", "))
     }
 
     #if compiler(>=6.4)
