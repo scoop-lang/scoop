@@ -40,7 +40,15 @@ uv run tooling/registry/publish.py unyank org.example:draw:1.4.0
 uv run tooling/registry/publish.py site
 ```
 
-撤回和恢复只改指定包的索引。旧 lock 继续使用原归档。`site` 只读取包索引，重建公开的 `/index.html`。自定义域名应让配置、索引和页面遵循对象的 `no-cache` 策略，并允许不可变归档长期缓存。验收正式站点时，对第一批实际发布的版本执行 `scoop pm resolve --target <triple>` 和 `scoop pm fetch --locked --target <triple>`，从新缓存核对选中的源码和目标归档。[消费与锁定规则](../../docs/package-manager/DESIGN.md#21-按目标求解和获取静态库)
+撤回和恢复只改指定包的索引。旧 lock 继续使用原归档。
+
+手动部署的首页可在 `<head>` 中声明 `<meta name="scoop-registry-catalog" content="packages.json">`。只要存在该标记或根目录已有 `packages.json`，`site` 就保留首页，按 `packages/<group>/<name>.json` 的实际对象键生成[包目录](../../docs/package-manager/REGISTRY-V1.md#7-浏览页面)。两者都没有时，`site` 生成静态 `index.html`。
+
+初次部署时，先让所有发布任务使用新版脚本，再上传带标记的首页并运行 `site`。如已有带说明、分类与图标的 `packages.json`，可在上传首页前先放入桶的根目录。后续新增或移除包时再次运行 `site`。浏览器直接读取单包索引，已有包的版本变化无需重写目录。
+
+本地调试时，运行 `python3 tooling/registry/registry_catalog.py <registry-root>` 可从完整的 Registry 目录生成 `packages.json`。
+
+自定义域名应让配置、索引和页面遵循对象的 `no-cache` 策略，并允许不可变归档长期缓存。验收正式站点时，对第一批实际发布的版本执行 `scoop pm resolve --target <triple>` 和 `scoop pm fetch --locked --target <triple>`，从新缓存核对选中的源码和目标归档。[消费与锁定规则](../../docs/package-manager/DESIGN.md#21-按目标求解和获取静态库)
 
 ## 本地验收
 

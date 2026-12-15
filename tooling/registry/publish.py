@@ -17,6 +17,7 @@ from pathlib import Path
 import boto3
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
+from registry_catalog import CATALOG, MARKER, render_catalog
 from registry_page import render
 
 
@@ -76,17 +77,26 @@ def upload_archive(client, bucket, root, record):
 
 
 def publish_site(client, bucket):
+    old, catalog_etag = read_object(client, bucket, CATALOG)
     previous, etag = read_object(client, bucket, "index.html")
+    pages = client.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix="packages/")
+    keys = (obj["Key"] for page in pages for obj in page.get("Contents", []))
+    if old is not None or (previous and MARKER in previous):
+        # Keep the directory up to date even during a manual homepage replacement.
+        catalog = render_catalog(keys, old)
+        if old != catalog:
+            write_index(client, bucket, CATALOG, catalog, catalog_etag)
+        return CATALOG
+
     packages = []
-    for page in client.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix="packages/"):
-        for obj in page.get("Contents", []):
-            key = obj["Key"]
-            if key.endswith(".json"):
-                data, _ = read_object(client, bucket, key)
-                packages.append((key, json.loads(data)))
+    for key in keys:
+        if key.endswith(".json"):
+            data, _ = read_object(client, bucket, key)
+            packages.append((key, json.loads(data)))
     html = render(packages).encode("utf-8")
     if previous != html:
         write_index(client, bucket, "index.html", html, etag, "text/html; charset=utf-8")
+    return "index.html"
 
 
 def publish(client, bucket, pm, root, action, argument=None):
@@ -111,8 +121,7 @@ def publish(client, bucket, pm, root, action, argument=None):
 
     if action == "site":
         registry("init")
-        publish_site(client, bucket)
-        return "index.html"
+        return publish_site(client, bucket)
 
     if action == "add":
         archive = Path(argument).resolve(strict=True)
@@ -175,7 +184,7 @@ def main():
     )
     for action in ("yank", "unyank"):
         commands.add_parser(action).add_argument("argument", metavar="group:name:version")
-    commands.add_parser("site", help="Regenerate index.html from the published package indexes")
+    commands.add_parser("site", help="Update the browser directory or the static registry page")
     args = parser.parse_args()
     if not args.bucket or not args.endpoint_url:
         parser.error("supply --bucket and --endpoint-url or set R2_BUCKET and R2_ENDPOINT_URL")
