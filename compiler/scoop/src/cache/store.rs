@@ -104,6 +104,15 @@ struct CacheKeyFile {
     path: PathBuf,
 }
 
+#[cfg(unix)]
+impl Drop for CacheKeyFile {
+    fn drop(&mut self) {
+        // A concurrent spawn can inherit this open file description until exec.
+        // Closing our descriptor alone can leave the next try_lock blocked.
+        let _ = FileExt::unlock(&self.file);
+    }
+}
+
 impl CacheKeyFile {
     fn lock_error(&self, error: std::io::Error) -> CompileCacheStoreError {
         CompileCacheStoreError::io(CacheIoOperation::Lock, &self.path, error)

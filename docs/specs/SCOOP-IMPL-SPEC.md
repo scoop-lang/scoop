@@ -1283,7 +1283,7 @@ M63统一采用包管理规范3.1的`target/<target>/<profile>/<group>/<name>/`�
 
 编译输入的依赖均使用exact version、全部为library，同一程序闭包中同一group:name只允许一个版本。M63中原manifest要求/来源由PM求解为该精确图，循环/来源冲突在解析边界诊断；实际产物消费继续检查target/ABI/schema与精确语义绑定，不因manifest范围兼容而重绑旧`.slib`。不为复用已完成节点重读产物或重算语义/内容摘要。canonical记录顺序由每个静态图生成，逐次取全部前驱已排序的coordinate bytes最小者，不按输入顺序或并发完成顺序决定。实际执行使用依赖完成后的ready set，按canonical顺序优先启动可运行节点；独立源码Cone可以并发，每个child仍只编译一个Cone。
 
-`scoop build/run/test` 的 `-j N`／`--jobs N` 指定同时运行的编译 worker 上限，N 必须为正，默认使用宿主可用并行度。父调度器在就绪 Cone 间分配剩余并行度，各活跃 child 获得的 worker 数之和不超过 N；只有一个就绪 Cone 时可使用全部剩余并行度。直接 `scoopc build` 接受同样的选项。并发数通过 child 的执行参数传递，只影响调度，不进入语言身份、编译键、产物格式或 machine protocol。缓存更新判定与锁内重查先于 child 请求准备；命中节点与等待其他任务锁的节点不占用编译 worker，缺失的显式观察沿相同调度执行。同键锁覆盖实际编译／观察到结果发布，不在运行 child 时释放。持有运行任务的锁时，其他键的锁获取不得阻塞该任务完成与释放锁；繁忙键延期到后续调度。节点成功后立即供其 dependents 使用；观察记录和 warning 按 canonical 顺序汇集。
+`scoop build/run/test` 的 `-j N`／`--jobs N` 指定同时运行的编译 worker 上限，N 必须为正，默认使用宿主可用并行度。父调度器在就绪 Cone 间分配剩余并行度，各活跃 child 获得的 worker 数之和不超过 N；只有一个就绪 Cone 时可使用全部剩余并行度。直接 `scoopc build` 接受同样的选项。并发数通过 child 的执行参数传递，只影响调度，不进入语言身份、编译键、产物格式或 machine protocol。缓存更新判定与锁内重查先于 child 请求准备；命中节点与等待其他任务锁的节点不占用编译 worker，缺失的显式观察沿相同调度执行。同键锁覆盖实际编译／观察到结果发布，不在运行 child 时释放。Unix 上，编译缓存的共享锁与独占锁在各自的操作结束时显式释放，避免并发启动的子进程因临时继承文件描述符而延长持锁时间。持有运行任务的锁时，其他键的锁获取不得阻塞该任务完成与释放锁；繁忙键延期到后续调度。节点成功后立即供其 dependents 使用；观察记录和 warning 按 canonical 顺序汇集。
 
 多个workspace根共用此jobs上限；诊断先按root key、再按各图canonical顺序汇集，不能为每个根另开N个worker。PM只准备依赖，不调度编译child；源码包下载锁与编译任务锁分别协调各自结果。
 
