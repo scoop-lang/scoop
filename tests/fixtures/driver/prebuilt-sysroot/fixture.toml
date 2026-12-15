@@ -18,6 +18,7 @@ files = [
  {symlink = {from = "${sysroot}/vendor", to = "${work}/installed resources/vendor"}},
  {symlink = {from = "${sysroot}/include", to = "${work}/installed resources/include"}},
  {symlink = {from = "${sysroot}/lib/${target}/runtime", to = "${work}/installed resources/lib/${target}/runtime"}},
+ {symlink = {from = "${sysroot}/lib/${target}/unwind", to = "${work}/installed resources/lib/${target}/unwind"}},
 ]
 
 [[steps]]
