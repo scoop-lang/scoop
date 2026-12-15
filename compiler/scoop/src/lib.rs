@@ -19,6 +19,7 @@ mod locator;
 mod materialize;
 pub mod options;
 mod program_link;
+mod progress;
 mod request;
 mod runtime_build;
 mod schedule;

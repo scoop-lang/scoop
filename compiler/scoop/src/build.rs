@@ -78,6 +78,7 @@ fn prepare(
     }
     let bundled = bundled::collect(&graph)?;
     let mut prepared = graph.prepare().map_err(BuildFailure::preparation)?;
+    let report_progress = prepared.diagnostics() == crate::DiagnosticsPolicy::Human;
     let sources = source_context(&prepared);
     let output = output_path(
         &prepared,
@@ -164,6 +165,7 @@ fn prepare(
             };
             let linked = executable::get(executable::Request {
                 graph: &graph,
+                report_progress,
                 runtime: &request.runtime,
                 target: &target,
                 cache: &cache,

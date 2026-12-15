@@ -32,6 +32,30 @@ pub fn initialize() -> io::Result<()> {
     Ok(())
 }
 
+// Only the build driver owns a tree of noninteractive tools. Programs run by
+// other commands may handle interrupts themselves or need to finish a report.
+static BUILD_PROGRESS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+
+pub fn initialize_build(report_progress: bool) -> io::Result<()> {
+    let _ = BUILD_PROGRESS.set(report_progress);
+    initialize()
+}
+
+#[cfg(any(unix, windows))]
+fn report_cancellation() {
+    if BUILD_PROGRESS.get() == Some(&true) {
+        let _ = writeln!(io::stderr().lock(), "{:>12} build", "Cancelling");
+    }
+}
+
+#[cfg(any(unix, windows))]
+fn finish_cancelled_build() {
+    // Normally the driver reaps its tools, drops staging files and exits first.
+    // A blocking cache lock or in-process work may prevent it from getting there.
+    std::thread::sleep(std::time::Duration::from_millis(250));
+    finish_interruption();
+}
+
 pub fn interrupted_signal() -> Option<i32> {
     #[cfg(any(unix, windows))]
     {

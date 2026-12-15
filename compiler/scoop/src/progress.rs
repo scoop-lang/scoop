@@ -1,17 +1,17 @@
-//! Human progress for an actual compiler invocation, independent of its wire output.
+//! Human progress for actual compiler and linker work.
 
 use std::io::{self, Write};
 use std::time::Instant;
 
 use scoop_protocol::{CurrentConeRequestV1, ScoopcOutputRequestV1, ScoopcRequestEnvelopeV1};
 
-pub(super) struct CompilationProgress {
+pub(crate) struct BuildProgress {
     coordinate: String,
     started: Instant,
 }
 
-impl CompilationProgress {
-    pub fn start(request: &ScoopcRequestEnvelopeV1) -> io::Result<Self> {
+impl BuildProgress {
+    pub fn compiler(request: &ScoopcRequestEnvelopeV1) -> io::Result<Self> {
         let coordinate = match request.build().current() {
             CurrentConeRequestV1::ExpandedCone { config } => {
                 config.manifest.semantic().coordinate().to_string()
@@ -24,6 +24,11 @@ impl CompilationProgress {
             ScoopcOutputRequestV1::Check => "Checking",
             ScoopcOutputRequestV1::Documentation(_) => "Documenting",
         };
+        Self::start(action, coordinate)
+    }
+
+    pub fn start(action: &str, coordinate: String) -> io::Result<Self> {
+        scoop_process::check_interrupted()?;
         write_line(format!("{action:>12} {coordinate}\n"))?;
         Ok(Self {
             coordinate,
@@ -31,8 +36,10 @@ impl CompilationProgress {
         })
     }
 
-    pub fn finish(self, success: bool) -> io::Result<()> {
-        let status = if success { "Finished" } else { "Failed" };
+    pub fn finish(self, status: &str) -> io::Result<()> {
+        if scoop_process::interrupted_signal().is_some() {
+            return Ok(());
+        }
         write_line(format!(
             "{status:>12} {} in {:.2}s\n",
             self.coordinate,

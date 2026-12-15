@@ -13,6 +13,7 @@ mod tests;
 
 pub(super) struct Request<'a> {
     pub graph: &'a crate::BuildGraphOutcome,
+    pub report_progress: bool,
     pub function_order: &'a [String],
     pub runtime: &'a RuntimeInput,
     pub target: &'a GraphTarget,
@@ -61,15 +62,46 @@ pub(super) fn get(request: Request<'_>) -> BuildResult<Executable> {
         refresh_outputs(&mut executable, request.native_outputs);
         return Ok(executable);
     }
-    std::fs::create_dir_all(&namespace)
-        .map_err(|error| failure(scoop_source::DiagnosticCode::E2201, error))?;
+    std::fs::create_dir_all(&namespace).map_err(link_io_error)?;
     let lock = crate::cache::open_build_lock(&namespace.join(format!("{key}.lock")))
-        .map_err(|error| failure(scoop_source::DiagnosticCode::E2201, error))?;
-    FileExt::lock(&lock).map_err(|error| failure(scoop_source::DiagnosticCode::E2201, error))?;
+        .map_err(link_io_error)?;
+    FileExt::lock(&lock).map_err(link_io_error)?;
+    scoop_process::check_interrupted().map_err(link_io_error)?;
     if let Some(mut executable) = record::load(&entry)? {
         refresh_outputs(&mut executable, request.native_outputs);
         return Ok(executable);
     }
+    let progress = request
+        .report_progress
+        .then(|| {
+            let cone = request.graph.root().artifact().summary().cone();
+            crate::progress::BuildProgress::start("Linking", cone.coordinate().to_string())
+        })
+        .transpose()
+        .map_err(link_io_error)?;
+    let result = link(request, &namespace, key, &entry);
+    if let Some(progress) = progress {
+        progress
+            .finish(if result.is_ok() {
+                "Linked"
+            } else {
+                "Failed linking"
+            })
+            .map_err(link_io_error)?;
+    }
+    result
+}
+
+fn link_io_error(error: std::io::Error) -> Box<BuildFailure> {
+    failure(scoop_source::DiagnosticCode::E2201, error)
+}
+
+fn link(
+    request: Request<'_>,
+    namespace: &Path,
+    key: scoop_wire::Digest256,
+    entry: &Path,
+) -> BuildResult<Executable> {
     let target = request.target.production().map_err(|error| {
         BuildFailure::tool(
             scoop_source::DiagnosticCode::E2303,
@@ -87,14 +119,15 @@ pub(super) fn get(request: Request<'_>) -> BuildResult<Executable> {
         request.enable_startup_stats,
         request.profile == crate::BuildProfile::Profiling,
     )?;
-    let directory = tempfile::Builder::new()
-        .prefix("program-")
-        .tempdir_in(&namespace)
-        .map_err(|error| failure(scoop_source::DiagnosticCode::E2201, error))?;
     let closure =
         read_built_program(request.graph.closure(), target).map_err(BuildFailure::link)?;
     let profile = scoop_linker::resolve_program_link_profile(&closure, target, request.options)
         .map_err(BuildFailure::link)?;
+    scoop_process::check_interrupted().map_err(link_io_error)?;
+    let directory = tempfile::Builder::new()
+        .prefix("program-")
+        .tempdir_in(namespace)
+        .map_err(link_io_error)?;
     let linked = scoop_linker::link_program(
         &closure,
         &runtime,
@@ -146,8 +179,9 @@ pub(super) fn get(request: Request<'_>) -> BuildResult<Executable> {
         fingerprint: linked.fingerprint,
         result_key,
     };
+    scoop_process::check_interrupted().map_err(link_io_error)?;
+    record::save(entry, &executable, inputs)?;
     let _ = directory.keep();
-    record::save(&entry, &executable, inputs)?;
     Ok(executable)
 }
 

@@ -1119,7 +1119,9 @@ MIR `identity-foundation/6` 与 LIR foundation 保存实际实现的实体目录
 
 准备完成的源码节点直接保存该节点必需的 direct／support 依赖投影；manifest source 和 single-file 分支均完整，预编译节点不携带源码投影。缓存键与 child request 复用节点内的同一投影，不从独立旁表恢复。依赖完成顺序和实际产物查找仍由普通调度处理，不新增缓存内容复核或状态证明。
 
-常规 human 输出在每次实际调用 `scoopc` 前向 stderr 写一行进度：机器产物为 `Compiling <coordinate>`，根前端检查为 `Checking <coordinate>`，仅文档请求为 `Documenting <coordinate>`。本次调用结束后写 `Finished <coordinate> in <seconds>s` 或 `Failed <coordinate> in <seconds>s`，使用单调时钟测量该编译器调用的墙钟耗时，秒数保留两位小数。状态右对齐，每条信息完整成行；独立 Cone 并发时不要求固定完成顺序。预编译库和缓存命中没有实际编译调用，不输出编译起止信息。状态不替代原始诊断和最终 build/check/doc 摘要，单 Cone 的 `Finished` 不表示后续最终链接已完成。JSON 模式继续输出既有结构化诊断与结果，不混入 human 进度文本；进度和耗时不进入编译请求、产物或缓存键。
+常规 human 输出在每次实际调用 `scoopc` 前向 stderr 写一行进度：机器产物为 `Compiling <coordinate>`，根前端检查为 `Checking <coordinate>`，仅文档请求为 `Documenting <coordinate>`。本次调用结束后写 `Finished <coordinate> in <seconds>s` 或 `Failed <coordinate> in <seconds>s`，使用单调时钟测量该编译器调用的墙钟耗时，秒数保留两位小数。状态右对齐，每条信息完整成行；独立 Cone 并发时不要求固定完成顺序。预编译库和缓存命中没有实际编译调用，不输出编译起止信息。
+
+构建需要实际执行最终链接时，在准备链接输入前向 stderr 写 `Linking <root-coordinate>`，结束后写 `Linked <root-coordinate> in <seconds>s` 或 `Failed linking <root-coordinate> in <seconds>s`。耗时格式同编译进度。最终产物缓存命中、库构建和 `--emit-slib` 均跳过链接进度。原始诊断和最终命令摘要照常输出。JSON 模式只输出既有结构化诊断与结果。进度和耗时不进入编译请求、产物或缓存键。
 
 **M63包管理，本轮消费与工具接入已完成。** manifest/workspace根选择、版本要求、Git/registry获取和`Cone.lock`由独立`scoop-pm`负责，完整合同见[包管理规范](SCOOP-PACKAGE-SPEC.md)，实施步骤见[包管理设计](../package-manager/DESIGN.md)。`scoop pm`转发到配套可执行程序；普通manifest构建通过一次prepare请求取得lock的精确图、本地源码/产物位置和已展开配置，再接入现有调度。默认 build/run 遇到缺失或旧格式 lock 时由 PM 解析，成功后写入当前格式，显式 locked/frozen 禁止改写。人类可读的 build/run/test/check/doc 在等待 prepare 时实时转发 PM 的下载进度，机器模式保持静默，详见[包管理规范 §7.1](SCOOP-PACKAGE-SPEC.md#71-便携-lock-与本地准备结果)。driver不链接PM实现，不处理网络或再次求解；registry源码缓存默认放在`~/.scoop/packages/`供多个项目共享。以下workspace/锁定输入规则已经实现，machine protocol版本在对应段落单独说明；源码打包/发布流程留至下一阶段。
 
@@ -1464,6 +1466,8 @@ generator 的 stderr 沿 driver 日志目标输出。scoop 在取得合法的 ch
 包管理机器协议版本为 12，编译器机器协议版本为 39，generator 协议版本为 2。诊断具有明确 Error/Warning severity，primary 与 notes 保存实际 Cone、logical source 和 byte span。源码读取等文件级错误仅有实际 host path、没有字节区间时，使用独立的 HostPath origin（wire tag 5），不得丢失路径或伪造区间；已有 HostPathSpan 编码保持。产物错误保存 container/manifest/member/section 与 wire field path，I/O 错误不伪装成源码位置。human 与逐行 JSON（schema 2）使用同一结构化记录，写 stderr；stdout 留给被执行程序。缓存中的 warning 在本次显示时附加 locator，不丢失原位置。显示源码诊断时仅按需读取涉及的文件以计算行列和提取片段，同一轮显示共享读取结果；此读取不参与缓存更新判定。
 
 human 诊断采用源码片段展示：先输出 severity、可用的错误代码和说明，再显示文件、行列、带行号的源码及标记实际 byte span 的下划线；related notes 显示各自的来源。UTF-8 字符、制表符、跨行范围及文件末尾的零宽位置应正确对齐；长片段可以折叠。终端可使用颜色，重定向输出不包含终端控制序列。源码不可读或无有效范围时仍保留原错误及可用的路径／字节位置，不猜测源码。导入建议的声明只有产物位置时，human 输出直接给出可用的 import，JSON 保留声明来源、字节范围和 importPath。普通编译在声明或导入失败处报告根错误，后续引用停止查找。编辑查询可在使用处用 E2505 表示所需语义不可用。JSON 继续输出结构化字段，不混入终端排版。
+
+`scoop build` 收到 Ctrl+C 后立即停止派发任务，human 模式向 stderr 提示 `Cancelling build`。中断时不等待当前 Cone 编译或链接正常完成，不把取消报告为编译或链接失败。Unix 将 SIGINT 转发到本次构建启动的工具进程组，短暂等待清理后终止仍在运行的任务。此取消行为不改变 `scoop run` 的程序信号传递或 `scoop test` 的报告流程。
 
 工具中断停止后续构建并回收正在运行的 child。Unix 向 child 传递原信号并保留真实 signal；Windows 处理 Ctrl+C／Ctrl+Break／console close，以持有的 process handle 终止尚在运行的 child，使用 `STATUS_CONTROL_C_EXIT`，不将它解释为 POSIX signal。Windows 外部程序的普通退出保留完整 32-bit 状态。某节点失败后停止派发新节点，不启动 dependent 或 program-link，并等待已启动的 child 收尾；失败节点不发布结果，已经成功的节点继续遵循普通缓存规则。已收集失败按 canonical 顺序选择报告，不能因为完成时间不同而重排同一组诊断。
 

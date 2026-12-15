@@ -37,6 +37,7 @@ impl OutputLocation {
     pub(crate) fn publish(&self, source: &Path, result: Option<&[u8; 32]>) -> io::Result<()> {
         scoop_process::check_interrupted()?;
         let _lock = self.lock()?;
+        scoop_process::check_interrupted()?;
         let record = self.record_path();
         if let Some(result) = result {
             let previous = match std::fs::read(&record) {
@@ -54,10 +55,12 @@ impl OutputLocation {
                 .tempdir_in(&self.parent)?;
             let candidate = staging.path().join("bundle");
             copy_directory(source, &candidate)?;
+            scoop_process::check_interrupted()?;
             scoop_linker::replace_debug_bundle(&candidate, &self.path)?;
         } else {
             let candidate = tempfile::NamedTempFile::new_in(&self.parent)?;
             std::fs::copy(source, candidate.path())?;
+            scoop_process::check_interrupted()?;
             candidate.persist(&self.path).map_err(|error| error.error)?;
         }
         if let Some(result) = result {
