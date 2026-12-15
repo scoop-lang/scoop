@@ -25,9 +25,33 @@ impl DiscoveredBuildGraph {
         }
         let mut nodes = BTreeMap::new();
         let mut pending = Vec::new();
+        let mut edges = BTreeMap::new();
         for node in resolution.nodes {
             let identity = node.cone.coordinate().identity().map_err(error)?;
             let graph_node = match node.cone {
+                PreparedConeV1::SingleFile { source, header } => {
+                    let source = SingleFileLocator::from_path(source.to_path_buf().map_err(error)?)
+                        .map_err(error)?;
+                    for dependency in header {
+                        let coordinate = dependency.coordinate();
+                        let target = coordinate.identity().map_err(error)?;
+                        edges.insert(
+                            (identity, target),
+                            DiscoveredDependencyEdge::new(
+                                identity,
+                                target,
+                                coordinate.clone(),
+                                EdgeOrigin::SingleFile {
+                                    source: source.display_path().to_owned(),
+                                    span: dependency.span(),
+                                },
+                                None,
+                            ),
+                        );
+                    }
+                    nodes.insert(identity, GraphNode::SingleFile(source));
+                    continue;
+                }
                 PreparedConeV1::Source {
                     config,
                     shared_source,
@@ -42,7 +66,6 @@ impl DiscoveredBuildGraph {
             pending.push((identity, node.dependencies, node.test_dependencies));
             nodes.insert(identity, graph_node);
         }
-        let mut edges = BTreeMap::new();
         for (dependent, production, tests) in pending {
             let node = &nodes[&dependent];
             for coordinate in production.into_iter().chain(tests) {
@@ -67,9 +90,17 @@ impl DiscoveredBuildGraph {
 
 impl ResolvedBuildGraph {
     pub fn load(root: BuildRootInput, context: BuildContext) -> BuildResult<Self> {
-        LoadedBuildRoot::from_input(root, context)
-            .map_err(BuildFailure::root)?
-            .discover()
+        LoadedBuildRoot::load(root, context)?.resolve()
+    }
+}
+
+impl LoadedBuildRoot {
+    pub fn load(root: BuildRootInput, context: BuildContext) -> BuildResult<Self> {
+        Self::from_input(root, context).map_err(BuildFailure::root)
+    }
+
+    pub fn resolve(self) -> BuildResult<ResolvedBuildGraph> {
+        self.discover()
             .map_err(BuildFailure::discovery)?
             .resolve()
             .map_err(BuildFailure::classified)

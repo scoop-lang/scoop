@@ -72,14 +72,14 @@ fn explicit_dependency_roles_are_preserved() {
 fn single_file_dependencies_are_preserved_in_the_request() {
     let directory = TempDirectory::new();
     let source = directory.0.join("main.scoop");
-    std::fs::write(&source, "fun main() {}\n").unwrap();
-    let std = directory.0.join("std.slib");
+    std::fs::write(&source, "//! dep: dev:library:1.0.0\nfun main() {}\n").unwrap();
+    let library = directory.0.join("library.slib");
     let support = directory.0.join("support.slib");
-    std::fs::write(&std, []).unwrap();
+    std::fs::write(&library, []).unwrap();
     std::fs::write(&support, []).unwrap();
     let request = normalize_direct_build_request(
         &source,
-        vec![std],
+        vec![library],
         vec![support],
         directory.0.join("main.slib"),
         DiagnosticOutputPolicy::Human,

@@ -24,15 +24,15 @@ json = "stderr"
 diagnostics = []
 checks = [
   {"actual" = "${cold.result.kind}", "equals" = "executable"},
-  {"actual" = "${cold.result.dependencies.length}", "equals" = 2},
+  {"actual" = "${cold.result.dependencies.length}", "equals" = 1},
   {"actual" = "${cold.result.observations.child_invocations}", "equals" = ["${cold.result.root.identity}"]},
   {"glob" = "${work}/cache/toolchains/*/compile-v*/.staging/*", "equals" = []},
   {"actual" = "${cold.result.dependencies.0.coordinate}", "equals" = {"group" = "scoop", "name" = "scoop.core", "version" = "0.1.0"}},
   {"actual" = "${cold.result.observations.nodes.0.identity}", "equals" = "${cold.result.dependencies.0.identity}"},
   {"actual" = "${cold.result.observations.nodes.0.origin}", "equals" = "prebuilt"},
   {"actual" = "${cold.result.root.coordinate}", "equals" = {"group" = "scoop", "name" = "single-file", "version" = "0.0.0"}},
-  {"actual" = "${cold.result.observations.nodes.2.identity}", "equals" = "${cold.result.root.identity}"},
-  {"actual" = "${cold.result.observations.nodes.2.origin}", "equals" = "compiled"},
+  {"actual" = "${cold.result.observations.nodes.1.identity}", "equals" = "${cold.result.root.identity}"},
+  {"actual" = "${cold.result.observations.nodes.1.origin}", "equals" = "compiled"},
 ]
 
 [[steps]]
@@ -45,7 +45,7 @@ json = "stderr"
 diagnostics = []
 checks = [
   {"actual" = "${warm.result.kind}", "equals" = "executable"},
-  {"actual" = "${warm.result.dependencies.length}", "equals" = 2},
+  {"actual" = "${warm.result.dependencies.length}", "equals" = 1},
   {"actual" = "${warm.result.observations.child_invocations}", "equals" = []},
   {"glob" = "${work}/cache/toolchains/*/compile-v*/.staging/*", "equals" = []},
   {"actual" = "${warm.result.dependencies.0.coordinate}", "equals" = {"group" = "scoop", "name" = "scoop.core", "version" = "0.1.0"}},
@@ -55,10 +55,10 @@ checks = [
   {"actual" = "${warm.result.observations.nodes.0.cache_key}", "equals" = "${cold.result.observations.nodes.0.cache_key}"},
   {"file" = "${warm.result.dependencies.0.path}", "same_as" = "${cold.result.dependencies.0.path}"},
   {"actual" = "${warm.result.root.coordinate}", "equals" = {"group" = "scoop", "name" = "single-file", "version" = "0.0.0"}},
-  {"actual" = "${warm.result.observations.nodes.2.identity}", "equals" = "${warm.result.root.identity}"},
-  {"actual" = "${warm.result.observations.nodes.2.origin}", "equals" = "cache"},
+  {"actual" = "${warm.result.observations.nodes.1.identity}", "equals" = "${warm.result.root.identity}"},
+  {"actual" = "${warm.result.observations.nodes.1.origin}", "equals" = "cache"},
   {"actual" = "${warm.result.root.artifact_fingerprint}", "equals" = "${cold.result.root.artifact_fingerprint}"},
-  {"actual" = "${warm.result.observations.nodes.2.cache_key}", "equals" = "${cold.result.observations.nodes.2.cache_key}"},
+  {"actual" = "${warm.result.observations.nodes.1.cache_key}", "equals" = "${cold.result.observations.nodes.1.cache_key}"},
   {"file" = "${warm.result.root.path}", "same_as" = "${cold.result.root.path}"},
 ]
 
@@ -70,7 +70,7 @@ files = [
 
 [[steps]]
 name = "manual"
-argv = ["${scoopc}", "build", "--profile", "release", {"each" = "${compile_args}"}, "${work}/input.scoop", "--sysroot", "${work}/manual-sysroot", "--direct-slib", "${sysroot}/lib/${target}/scoop.std.slib", "--out-slib", "${work}/manual.slib"]
+argv = ["${scoopc}", "build", "--profile", "release", {"each" = "${compile_args}"}, "${work}/input.scoop", "--sysroot", "${work}/manual-sysroot", "--out-slib", "${work}/manual.slib"]
 exit = 0
 stdout = ""
 stderr = ""

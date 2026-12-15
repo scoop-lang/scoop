@@ -14,8 +14,9 @@ project = work / "project"
 
 def document(label):
     command = [scoop, "doc", str(project / "consumer"), str(project / "provider")]
-    command.extend(
-        str(sysroot / "src" / name) for name in ("scoop.core", "scoop.std", "scoop.test")
+    command.extend(str(sysroot / "src" / name) for name in ("scoop.core", "scoop.test"))
+    command.append(
+        str(Path(__file__).resolve().parents[5] / "sysroot/libraries/base/src/scoop.std")
     )
     command.extend(
         [

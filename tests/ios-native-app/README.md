@@ -80,7 +80,7 @@ xcrun devicectl device process launch --device "$DEVICE_ID" --activate dev.scoop
 用本地开发 sysroot 构建平台库，模拟器命令如下。设备切片使用 `aarch64-apple-ios`。这两份本地库供开发宿主消费。
 
 ```sh
-target/release/scoop build sysroot/src/scoop.platform --release \
+target/release/scoop build sysroot/libraries/base/src/scoop.platform --release \
   --target aarch64-apple-ios-sim --sysroot sysroot \
   -o sysroot/lib/aarch64-apple-ios-sim/scoop.platform.slib
 ```

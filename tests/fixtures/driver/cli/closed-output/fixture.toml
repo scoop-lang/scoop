@@ -7,7 +7,7 @@ requires_target_execution = false
 
 [[steps]]
 name = "closed-pipe"
-argv = ["${python}", "${fixture}/closed_output.py", "${scoopc}", "${scoop-link}", "${scoop-pm}", "${scoop-api}", "${scoop}", "${repo}/sysroot/src/scoop.std"]
+argv = ["${python}", "${fixture}/closed_output.py", "${scoopc}", "${scoop-link}", "${scoop-pm}", "${scoop-api}", "${scoop}", "${repo}/sysroot/src/scoop.test"]
 exit = 0
 stdout = ""
 stderr = ""

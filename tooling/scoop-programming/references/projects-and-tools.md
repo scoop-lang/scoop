@@ -1,6 +1,6 @@
 # 项目、依赖与 CLI
 
-发行工具链提供 `scoop.core`、`scoop.std`、`scoop.test`、`scoop.platform`。在 `Cone.toml` 中给其他库声明版本，PM 使用项目或用户配置的 registry，缺省为 `https://registry.scoop-lang.org/`。用 `scoop-install target list` 查看当前版本提供的目标，`target list --installed` 只列本机已装的目标。用 `scoop-install target add <triple>` 安装目标、随附 SDK 及该目标支持的 profiling 变体。采用共享目标清单的版本在各宿主上提供相同的可安装集合。交叉构建时给 `scoop build` 指定 `--target <triple>`。MinGW 两种 CRT 各带自己的 SDK，MSVC、Apple 或 Linux 目标还可能需要外部 SDK 或工具。运行、测试和 PGO 采集需要能执行目标程序的环境。
+发行工具链提供 `scoop.core` 和 `scoop.test`。在 `Cone.toml` 中给 `scoop.std`、`scoop.platform` 和其他普通库声明版本，PM 使用项目或用户配置的 registry，缺省为 `https://registry.scoop-lang.org/`。用 `scoop-install target list` 查看当前版本提供的目标，`target list --installed` 只列本机已装的目标。用 `scoop-install target add <triple>` 安装目标、随附 SDK 及该目标支持的 profiling 变体。采用共享目标清单的版本在各宿主上提供相同的可安装集合。交叉构建时给 `scoop build` 指定 `--target <triple>`。MinGW 两种 CRT 各带自己的 SDK，MSVC、Apple 或 Linux 目标还可能需要外部 SDK 或工具。运行、测试和 PGO 采集需要能执行目标程序的环境。
 
 
 所有命令沿用主 skill 选中的 `scoop` 和 sysroot。选项细节以该版本的 `<command> --help` 为准。
@@ -9,7 +9,7 @@
 
 | 形式         | 入口与规则                                                                                                                      |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| 单文件       | `scoop run main.scoop --release` 只编译这个文件，不读取邻近 `Cone.toml` 或其他源码。默认依赖 core 和 std，名称仍需相应 import。 |
+| 单文件       | `scoop run main.scoop --release` 只编译这个文件，不读取邻近 `Cone.toml` 或其他源码。只隐式依赖 core，名称仍需相应 import。 |
 | 可执行 Cone  | `scoop run app --release` 或 `scoop run app/Cone.toml --release` 选择完整项目。默认从 `src/` 递归选择 `.scoop` 文件。           |
 | library Cone | `scoop build library --release` 产生库产物；通过库测试或真实消费者验证，不给库添加虚假 main 来运行。                            |
 
@@ -35,7 +35,7 @@ scoop pm new --workspace my-workspace
 import scoop.json.*
 ```
 
-这是精确 coordinate，普通 manifest 模式不解释此注释。把单文件移入 Cone 时要将依赖移到 `Cone.toml`。下面展示 manifest 的字段形状，名称与版本应取实际项目和所选库：
+每行指定一个精确坐标，包名不限。单文件按用户配置的缺省 registry 获取普通依赖，未配置时使用官方 registry。使用 std 时写 `//! dep: scoop:scoop.std:0.1.0`，使用 platform 时写 `//! dep: scoop:scoop.platform:0.1.1`。锁文件默认保存在包缓存中，可用 `--lockfile` 指定。manifest 模式忽略此注释。把单文件移入 Cone 时要将依赖移到 `Cone.toml`。下面展示 manifest 的字段形状，名称与版本应取实际项目和所选库：
 
 ```toml
 schema = 1

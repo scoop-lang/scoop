@@ -30,7 +30,11 @@ pub(in crate::cli) struct PrepareInput<'a> {
 }
 
 pub(in crate::cli) enum Inputs {
-    SingleFile(BuildRootInput),
+    SingleFile {
+        root: BuildRootInput,
+        request: Box<PrepareRequestV1>,
+        executable: PathBuf,
+    },
     Workspace(Box<PreparedWorkspaceV1>),
 }
 
@@ -39,7 +43,7 @@ impl Inputs {
         match explicit {
             Some(path) => absolute(cwd, path),
             None => Ok(match self {
-                Self::SingleFile(_) => cwd.join("target"),
+                Self::SingleFile { .. } => cwd.join("target"),
                 Self::Workspace(prepared) => prepared
                     .workspace
                     .to_path_buf()
@@ -50,24 +54,37 @@ impl Inputs {
     }
 
     pub fn graphs(self, context: BuildContext) -> BuildResult<Vec<ResolvedBuildGraph>> {
-        match self {
-            Self::SingleFile(root) => {
-                ResolvedBuildGraph::load(root, context).map(|graph| vec![graph])
+        let prepared = match self {
+            Self::SingleFile {
+                root,
+                mut request,
+                executable,
+            } => {
+                let loaded = scoop::LoadedBuildRoot::load(root, context.clone())?;
+                let dependencies = loaded.single_file_dependencies();
+                if dependencies.len() == 1 || request.purpose != CompilationPurpose::Production {
+                    return loaded.resolve().map(|graph| vec![graph]);
+                }
+                request.members = scoop_protocol::package::PackageMemberSelectionV1::SingleFile {
+                    dependencies: dependencies.to_vec(),
+                };
+                invoke(&request, executable, context.diagnostics)?
             }
-            Self::Workspace(prepared) => prepared
-                .resolutions
-                .into_iter()
-                .map(|resolution| {
-                    let root = BuildRootInput::prepared(resolution).map_err(config)?;
-                    ResolvedBuildGraph::load(root, context.clone())
-                })
-                .collect(),
-        }
+            Self::Workspace(prepared) => prepared,
+        };
+        prepared
+            .resolutions
+            .into_iter()
+            .map(|resolution| {
+                let root = BuildRootInput::prepared(resolution).map_err(config)?;
+                ResolvedBuildGraph::load(root, context.clone())
+            })
+            .collect()
     }
 }
 
 pub(in crate::cli) fn prepare(input: PrepareInput<'_>) -> BuildResult<Inputs> {
-    if let Some(source) = input.input.as_ref().filter(|path| {
+    let single_file = if let Some(source) = input.input.as_ref().filter(|path| {
         path.extension().is_some_and(|ext| ext == "scoop") && !input.cwd.join(path).is_dir()
     }) {
         if input.options.selects_members() {
@@ -75,9 +92,13 @@ pub(in crate::cli) fn prepare(input: PrepareInput<'_>) -> BuildResult<Inputs> {
                 "workspace member selection requires a manifest input",
             ));
         }
-        return crate::cli::paths::single_file_root(input.cwd, source.clone())
-            .map(Inputs::SingleFile);
-    }
+        Some(crate::cli::paths::single_file_root(
+            input.cwd,
+            source.clone(),
+        )?)
+    } else {
+        None
+    };
     let path = |path: &Path| HostPathCarrier::from_path(path).map_err(config);
     let request = PrepareRequestV1 {
         version: PACKAGE_PROTOCOL_VERSION,
@@ -113,10 +134,25 @@ pub(in crate::cli) fn prepare(input: PrepareInput<'_>) -> BuildResult<Inputs> {
         offline: input.options.offline || input.options.frozen,
     };
     let executable = super::executable(input.cwd, input.executable)?;
-    let request = serde_json::to_vec(&request).map_err(config)?;
+    if let Some(root) = single_file {
+        return Ok(Inputs::SingleFile {
+            root,
+            request: Box::new(request),
+            executable,
+        });
+    }
+    invoke(&request, executable, input.diagnostics).map(Inputs::Workspace)
+}
+
+fn invoke(
+    request: &PrepareRequestV1,
+    executable: PathBuf,
+    diagnostics: scoop::DiagnosticsPolicy,
+) -> BuildResult<Box<PreparedWorkspaceV1>> {
+    let request = serde_json::to_vec(request).map_err(config)?;
     let mut command = Command::new(&executable);
     command.arg("prepare");
-    let output = match input.diagnostics {
+    let output = match diagnostics {
         scoop::DiagnosticsPolicy::Human => {
             let mode = if scoop_process::interactive_stderr() {
                 "tty"
@@ -142,7 +178,7 @@ pub(in crate::cli) fn prepare(input: PrepareInput<'_>) -> BuildResult<Inputs> {
     super::check_output(&output, "preparation")?;
     let response: PreparedWorkspaceV1 = serde_json::from_slice(&output.stdout).map_err(config)?;
     response.validate().map_err(config)?;
-    Ok(Inputs::Workspace(Box::new(response)))
+    Ok(Box::new(response))
 }
 
 // The PM emits one complete progress line per frame. Preserve all other bytes,

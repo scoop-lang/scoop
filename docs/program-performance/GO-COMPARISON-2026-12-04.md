@@ -25,7 +25,7 @@
 
 ## 整数解析先消除逐数字的迭代器工作
 
-`String.toLong()` 的默认十进制路径进入通用的 `parseIntegerMagnitude`。实际机器码创建 `StringIterator`，数字循环调用 `textDigit` 和 UTF-8 标量解码 helper。语法只接收 ASCII 的数字和大小写字母，UTF-8 首个高位字节已经足以拒绝该输入。Go 的解析实现也按字节识别数字，并为常用进制准备溢出阈值。[Scoop 解析正文](../../sysroot/src/scoop.std/src/text/integer_parse.scoop) · [Scoop 数字语法](../../sysroot/src/scoop.std/src/text/number_format.scoop) · [Go 整数解析实现](https://go.dev/src/internal/strconv/atoi.go)
+`String.toLong()` 的默认十进制路径进入通用的 `parseIntegerMagnitude`。实际机器码创建 `StringIterator`，数字循环调用 `textDigit` 和 UTF-8 标量解码 helper。语法只接收 ASCII 的数字和大小写字母，UTF-8 首个高位字节已经足以拒绝该输入。Go 的解析实现也按字节识别数字，并为常用进制准备溢出阈值。[Scoop 解析正文](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.std/src/text/integer_parse.scoop) · [Scoop 数字语法](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.std/src/text/number_format.scoop) · [Go 整数解析实现](https://go.dev/src/internal/strconv/atoi.go)
 
 在隔离的 core/std 中做了两步对照。第一步把 `StringIterator.next` 的标量解码和游标推进放到一起。第二步让整数解析直接从 String 读字节，保留进制 2～36、符号处理、正负上下限和原有错误行为。原型用一个很小的 core 转发函数访问已有的有界字节读取，整个解析过程无需复制字节数组或 pin String。基准应用源码相同，重建原版库的对照可执行文件与发布工具链构建的基线逐字节相同。
 
@@ -34,7 +34,7 @@
 | 10 万次整数解析，含 256 个输入字符串的构造 | 3.307 | 3.330 | **1.406** |
 | 混合 Unicode 遍历 | 0.594 | 0.584 | 0.587 |
 
-整数解析的总耗时下降 **57.5%**。独立执行八次完整内核，分配从 **25,693,344 B 降至 93,344 B**，差额恰好每次解析 32 B，minor GC 从 24 次降至 0 次。机器码在数字循环内直接 `ldrb`。这些数据包括输入构造，暂停时间没有被当作全部提速的解释。建议先交付库的字节扫描，沿用原来的受检和返回 None 两组 API。整数边界、错误及字符串的四项定向 Cone 测试已通过，覆盖全角数字、阿拉伯数字、嵌入 NUL、非法进制和整数溢出。[整数边界测试](../../sysroot/src/scoop.std/tests/text/integers/main.scoop) · [错误路径测试](../../sysroot/src/scoop.std/tests/text/parse-errors/main.scoop)
+整数解析的总耗时下降 **57.5%**。独立执行八次完整内核，分配从 **25,693,344 B 降至 93,344 B**，差额恰好每次解析 32 B，minor GC 从 24 次降至 0 次。机器码在数字循环内直接 `ldrb`。这些数据包括输入构造，暂停时间没有被当作全部提速的解释。建议先交付库的字节扫描，沿用原来的受检和返回 None 两组 API。整数边界、错误及字符串的四项定向 Cone 测试已通过，覆盖全角数字、阿拉伯数字、嵌入 NUL、非法进制和整数溢出。[整数边界测试](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.std/tests/text/integers/main.scoop) · [错误路径测试](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.std/tests/text/parse-errors/main.scoop)
 
 这里还有一项可以单独计量的**编译器优化**。调用方传入常量进制 10 和 Long 上下限，跨 Cone 的实际调用仍进入通用实现，每串先执行一次 `udiv`。在库副本中复制同一解析正文，代入这三个常量，其他进制和类型沿用通用入口，模拟编译器按实参特化。特化后的字节版正文消除了运行时除法。七对独立对照从 **1.355 降至 1.225 ms（−9.6%）**，每对都更快，程序 `__text` 比通用字节版增加 424 B。保留标量迭代器时，相同做法的五对中位数从 3.425 降到 3.277 ms（−4.3%）。两组百分比各自使用同期对照。原版和最终原型另通过 35 种进制的有符号和无符号边界、溢出、无效后缀以及 UTF-8 各宽度边界校验。可先在已有正文的热调用点尝试按实参特化，结合代码增长和独立消费者收益决定是否采用。[Scoop 的正文导入](BODY-EXPORT.md) · [LLVM 22.1.8 的函数特化实现](https://github.com/llvm/llvm-project/blob/llvmorg-22.1.8/llvm/lib/Transforms/IPO/FunctionSpecialization.cpp)
 

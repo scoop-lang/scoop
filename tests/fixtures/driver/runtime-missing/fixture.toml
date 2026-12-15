@@ -11,7 +11,6 @@ options = ["--sysroot", "${work}/sysroot", "--scoopc", "${scoopc}", "--cache-dir
 name = "prepare"
 files = [
  {copy = {from = "${sysroot}/lib/${target}/scoop.core.slib", to = "${work}/sysroot/lib/${target}/scoop.core.slib"}},
- {copy = {from = "${sysroot}/lib/${target}/scoop.std.slib", to = "${work}/sysroot/lib/${target}/scoop.std.slib"}},
  {symlink = {from = "${sysroot}/src", to = "${work}/sysroot/src"}},
  {symlink = {from = "${sysroot}/vendor", to = "${work}/sysroot/vendor"}},
 ]

@@ -7,7 +7,10 @@ tags = ["lsp", "cli"]
 
 [[steps]]
 name = "prepare"
-files = [{copy = {from = "${fixture}/project", to = "${work}/project"}}]
+files = [
+  {copy = {from = "${fixture}/project", to = "${work}/project"}},
+  {replace = {path = "${work}/project/Cone.toml", old = "STD_ARTIFACT", new = "${sysroot}/lib/${target}/scoop.std.slib"}},
+]
 
 [[steps]]
 name = "queries"

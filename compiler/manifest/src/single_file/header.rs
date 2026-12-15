@@ -41,17 +41,10 @@ impl std::error::Error for SingleFileHeaderError {}
 pub fn parse_single_file_dependencies(
     source: &str,
 ) -> Result<Vec<SingleFileDependency>, SingleFileHeaderError> {
-    let mut dependencies = [
-        ConeCoordinate::reserved_core(),
-        ConeCoordinate::new("scoop", "scoop.std", "0.1.0")
-            .expect("the standard library coordinate is valid"),
-    ]
-    .into_iter()
-    .map(|coordinate| SingleFileDependency {
-        coordinate,
+    let mut dependencies = vec![SingleFileDependency {
+        coordinate: ConeCoordinate::reserved_core(),
         span: None,
-    })
-    .collect::<Vec<_>>();
+    }];
     let mut explicit = BTreeSet::new();
     let mut offset = if source.starts_with("#!") {
         line_end(source, 0)

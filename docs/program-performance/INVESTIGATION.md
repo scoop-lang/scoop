@@ -53,7 +53,7 @@
 - [LLVM 管线](../../compiler/codegen/src/statepoint/policy.rs)、[Managed 有界 SIMD 资格](../../compiler/codegen/src/statepoint/bounded_loops.rs)、[逐 callable 发射选择](../../compiler/codegen/src/emission.rs)。
 - [Scoop ABI 分类](../../compiler/codegen/abi-plan/src/scoop.rs)、[typed closure 与动态 bridge 的不同调用路径](../../compiler/lir-lower/src/function/call/dispatch.rs)。普通 typed closure 调用已有 typed invoke，不能将全部函数值调用都描述为 Any 装箱。
 - [GC 各阶段](../../runtime/src/gc/collector.c)、[block 元数据](../../runtime/src/gc/heap_internal.h)、[分配完成](../../runtime/src/gc/allocation.c)、[批量 mark 队列](../../runtime/src/gc/mark_queue.c)。
-- [HashStorage](../../sysroot/src/scoop.std/src/collections/hash_storage.scoop)、[ArrayList](../../sysroot/src/scoop.core/src/array_list.scoop)、[UTF-8 访问](../../runtime/src/strings.c)。
+- [HashStorage](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.std/src/collections/hash_storage.scoop)、[ArrayList](../../sysroot/src/scoop.core/src/array_list.scoop)、[UTF-8 访问](../../runtime/src/strings.c)。
 
 既有数据说明优化空间很大，但也说明不能只看分配数：
 

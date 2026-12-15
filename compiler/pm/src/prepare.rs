@@ -21,6 +21,7 @@ use crate::{
 };
 
 mod record;
+mod single_file;
 
 pub fn prepare(
     request: PrepareRequestV1,
@@ -92,6 +93,11 @@ fn prepare_with_sources(
             return Ok(prepared);
         }
     }
+    if let PackageMemberSelectionV1::SingleFile { dependencies } = &request.members {
+        let (prepared, inputs) = single_file::prepare(&request, dependencies, &cache, progress)?;
+        record.publish(&prepared, &inputs)?;
+        return Ok(prepared);
+    }
     let mut request = resolve_request(request, &cache)?;
     request.progress = progress;
     let resolved = crate::resolve::resolve_with_sources(request, local_sources_only)?;
@@ -110,6 +116,12 @@ fn resolve_request(
         input: request.input.as_ref().map(path).transpose()?,
         subprojects: request.subprojects,
         members: match request.members {
+            PackageMemberSelectionV1::SingleFile { .. } => {
+                return Err(PmError::new(
+                    scoop_source::DiagnosticCode::E2018,
+                    "workspace metadata requires a manifest",
+                ));
+            }
             PackageMemberSelectionV1::Default => MemberSelection::Default,
             PackageMemberSelectionV1::All => MemberSelection::All,
             PackageMemberSelectionV1::Packages { keys } => MemberSelection::Packages(keys),
@@ -159,34 +171,9 @@ fn project_root(root: ResolvedRoot) -> PmResult<PreparedResolutionV1> {
     let mut nodes = Vec::new();
     for node in &root.resolution.nodes {
         let input = &root.inputs[&Key::from_coordinate(&node.coordinate)];
-        let cone = match input {
-            PackageInput::Source {
-                member,
-                native_root,
-            } => {
-                let include_tests = root.resolution.purpose == Purpose::Test
-                    && node.coordinate == root.resolution.root_coordinate;
-                PreparedConeV1::Source {
-                    shared_source: matches!(
-                        &node.source,
-                        crate::lockfile::LockedSource::Git { .. }
-                            | crate::lockfile::LockedSource::Registry { .. }
-                    ),
-                    config: Box::new(expand_member(
-                        member,
-                        native_root
-                            .as_deref()
-                            .map(|path| (root.resolution.target.as_str(), path)),
-                        &node.dependencies,
-                        include_tests.then_some(node.test_dependencies.as_slice()),
-                    )?),
-                }
-            }
-            PackageInput::Prebuilt { path, summary } => PreparedConeV1::Prebuilt {
-                artifact: host(path)?,
-                summary: summary.clone(),
-            },
-        };
+        let include_tests = root.resolution.purpose == Purpose::Test
+            && node.coordinate == root.resolution.root_coordinate;
+        let cone = project_input(input, node, &root.resolution.target, include_tests)?;
         nodes.push(PreparedNodeV1 {
             cone,
             dependencies: node.dependencies.clone(),
@@ -202,6 +189,36 @@ fn project_root(root: ResolvedRoot) -> PmResult<PreparedResolutionV1> {
         },
         target: root.resolution.target,
         nodes,
+    })
+}
+
+fn project_input(
+    input: &PackageInput,
+    node: &crate::lockfile::LockedNode,
+    target: &str,
+    include_tests: bool,
+) -> PmResult<PreparedConeV1> {
+    Ok(match input {
+        PackageInput::Source {
+            member,
+            native_root,
+        } => PreparedConeV1::Source {
+            shared_source: matches!(
+                &node.source,
+                crate::lockfile::LockedSource::Git { .. }
+                    | crate::lockfile::LockedSource::Registry { .. }
+            ),
+            config: Box::new(expand_member(
+                member,
+                native_root.as_deref().map(|path| (target, path)),
+                &node.dependencies,
+                include_tests.then_some(node.test_dependencies.as_slice()),
+            )?),
+        },
+        PackageInput::Prebuilt { path, summary } => PreparedConeV1::Prebuilt {
+            artifact: host(path)?,
+            summary: summary.clone(),
+        },
     })
 }
 

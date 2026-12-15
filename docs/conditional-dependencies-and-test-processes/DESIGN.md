@@ -101,7 +101,7 @@ private class SessionTests {
 
 隔离用例的 `end` 及 JSON 用例报告增加 `process`，沿用整轮报告已有的 `{"code": 0, "signal": null}` 或 `{"code": null, "signal": 6}`。Windows 退出码保留完整 32 位。启动失败时 `process` 为 null，`interruption` 记录实际错误。所有中断即使 `failures` 为空也计为失败。父入口完成所有选中用例后只写一次 `complete`，全部通过返回 0，任一失败返回 1。JSON 沿用 stdout/stderr 各自的 UTF-8 文本或 hex 编码，通过用例的输出按现有展示规则处理。独立运行遇到子进程中断时，父入口将用例名和中断原因写至 stderr。[现有事件读取](../../compiler/scoop/src/cli/test_run/events.rs) · [报告字段](../../compiler/scoop/src/cli/presentation/test_report.rs) · [结果与捕获](../../sysroot/src/scoop.test/src/execution/report.scoop)
 
-进程操作放在 `scoop.test` 现有的私有 native 测试支持中。macOS/Linux 使用 `posix_spawn` 和 `waitpid`，Windows 使用 `CreateProcessW` 并等待和关闭进程句柄。等待沿普通 NativeSafe FFI 执行。这个边界使 `scoop.platform` 自身的测试仍可使用 `scoop.test`。若目标环境不提供自启动能力，该目标的测试支持在实际请求启动时返回具体错误。交叉目标的 `check --tests`、`test --no-run` 和 `--list` 仍可按已有构建条件完成。[测试库清单](../../sysroot/src/scoop.test/Cone.toml) · [平台库清单](../../sysroot/src/scoop.platform/Cone.toml)
+进程操作放在 `scoop.test` 现有的私有 native 测试支持中。macOS/Linux 使用 `posix_spawn` 和 `waitpid`，Windows 使用 `CreateProcessW` 并等待和关闭进程句柄。等待沿普通 NativeSafe FFI 执行。这个边界使 `scoop.platform` 自身的测试仍可使用 `scoop.test`。若目标环境不提供自启动能力，该目标的测试支持在实际请求启动时返回具体错误。交叉目标的 `check --tests`、`test --no-run` 和 `--list` 仍可按已有构建条件完成。[测试库清单](../../sysroot/src/scoop.test/Cone.toml) · [平台库清单](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.platform/Cone.toml)
 
 ## 实施与验收
 

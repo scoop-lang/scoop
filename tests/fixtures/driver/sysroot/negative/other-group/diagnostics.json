@@ -1,7 +1,7 @@
 [
   {
     "code": "E2112",
-    "message": "registry index for different:scoop.platform at https://packages.example.invalid/ is not cached",
+    "message": "registry index for different:scoop.test at https://packages.example.invalid/ is not cached",
     "notes": [
       {
         "code": "H2101",
@@ -14,10 +14,10 @@
       }
     ],
     "origin": {
-      "end": 149,
+      "end": 145,
       "kind": "host",
       "path": "${work}/cone/Cone.toml",
-      "start": 142
+      "start": 138
     },
     "severity": "error"
   }

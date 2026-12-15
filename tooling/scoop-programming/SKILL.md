@@ -73,7 +73,7 @@ scoop example start/cone --format json
 新建多文件项目优先使用 `scoop new my-app --group example.app`，目标目录须尚不存在，默认带测试。iPhone 或 iPad 应用在 macOS 上用 `scoop ios new my-app --group example.app`，随后打开 `my-app/ios/App.xcodeproj`。小型独立程序可以使用单文件模式。[项目与命令](references/projects-and-tools.md)
 
 - 传项目目录或 `Cone.toml` 才会编译整个 Cone；传 `src/main.scoop` 会选择单文件模式。
-- 依赖声明和 import 分别负责可用库与可用名称；单文件 `//! dep:` 注释在 manifest 模式中不起作用。
+- 单文件仅隐式依赖 `scoop.core`。在文件头用 `//! dep: group:name:version` 声明其他直接依赖的精确版本，再用 import 引入名称。例如集合扩展需要 `//! dep: scoop:scoop.std:0.1.0`。manifest 模式在 `Cone.toml` 中声明依赖。
 - 复用系统库的现有能力；按业务需要处理缺失值、错误、取消和资源关闭。
 
 ## 验证修改

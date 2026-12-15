@@ -58,7 +58,7 @@ SDK 自身的静态 C 程序运行成功，故该结果只说明当前 Scoop 静
 
 ### 平台库
 
-`scoop.platform` 编译失败于 [native/process.c](../../sysroot/src/scoop.platform/native/process.c) 的 `posix_spawn_file_actions_addchdir_np`。本次 SDK 的 `spawn.h` 未声明该接口；进程工作目录设置实现不能直接沿用当前 Linux 路径。
+`scoop.platform` 编译失败于 [native/process.c](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.platform/native/process.c) 的 `posix_spawn_file_actions_addchdir_np`。本次 SDK 的 `spawn.h` 未声明该接口；进程工作目录设置实现不能直接沿用当前 Linux 路径。
 
 本次未提供替代 process 实现，也未验证依赖整个 `scoop.platform` 的平台／网络／桌面库。其他接口仍需在正式移植时按实际用法验证，不能从这次 core/runtime 成功推导全平台库可用。
 

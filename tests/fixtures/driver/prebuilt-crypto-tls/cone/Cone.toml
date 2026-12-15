@@ -10,6 +10,8 @@ kind = "executable"
 "scoop:scoop.tls" = "0.1.0"
 
 [overrides]
-"scoop:scoop.crypto" = { version = "=0.1.0", artifact = "../prebuilt/scoop.crypto.slib" }
+"scoop:scoop.std" = { version = "=0.1.0", artifact = "../prebuilt/scoop.std.slib" }
+"scoop:scoop.platform" = { version = "=0.1.1", artifact = "../prebuilt/scoop.platform.slib" }
+"scoop:scoop.crypto" = { version = "=0.1.1", artifact = "../prebuilt/scoop.crypto.slib" }
 "scoop:scoop.json" = { version = "=0.1.0", artifact = "../prebuilt/scoop.json.slib" }
-"scoop:scoop.tls" = { version = "=0.1.0", artifact = "../prebuilt/scoop.tls.slib" }
+"scoop:scoop.tls" = { version = "=0.1.1", artifact = "../prebuilt/scoop.tls.slib" }

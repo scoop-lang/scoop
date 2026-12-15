@@ -1,14 +1,14 @@
 schema = 1
 name = "pm-workspace-bindings"
-inputs = ["workspace", "shared", "value1", "value2", "check_docs.py"]
+inputs = ["registry.py", "workspace", "shared", "value1", "value2", "check_docs.py"]
 tools = ["scoop", "scoopc", "scoop-pm", "python"]
 when = { os = ["darwin", "linux"] }
 tags = ["driver", "pm", "workspace", "cache", "test-command"]
 
 [vars]
 options = ["--release", "--sysroot", "${sysroot}", "--cache-dir", "${cache}", "--package-cache", "${work}/packages", "--message-format", "json", "--target-dir", "${work}/outputs"]
-# Use two versions of a system Cone to exercise per-root artifact selection through --cone-path.
-members = ["${work}/project", "--workspace", "--cone-path", "${work}/artifacts", "--jobs", "2"]
+# Each workspace root selects one of two cached registry versions.
+members = ["${work}/project", "--workspace", "--jobs", "2"]
 doc_options = ["--sysroot", "${sysroot}", "--cache-dir", "${cache}", "--package-cache", "${work}/packages", "--message-format", "json", "--output-dir", "${work}/docs"]
 
 [[steps]]
@@ -21,22 +21,11 @@ files = [
 ]
 
 [[steps]]
-name = "value1"
-argv = ["${scoop}", "build", "${work}/value1", {each = "${compile_args}"}, {each = "${options}"}, "-o", "${work}/artifacts/scoop/scoop.platform/1.0.0/cone.slib"]
+name = "registry"
+argv = ["${python}", "${fixture}/registry.py", "${scoop-pm}", "${work}", "${sysroot}", "${target}"]
 exit = 0
 stdout = ""
 stderr = ""
-json = "stderr"
-diagnostics = []
-
-[[steps]]
-name = "value2"
-argv = ["${scoop}", "build", "${work}/value2", {each = "${compile_args}"}, {each = "${options}"}, "-o", "${work}/artifacts/scoop/scoop.platform/2.0.0/cone.slib"]
-exit = 0
-stdout = ""
-stderr = ""
-json = "stderr"
-diagnostics = []
 
 [[steps]]
 name = "build"
@@ -51,9 +40,9 @@ checks = [
   {actual = "${build.records.0.root.coordinate.name}", equals = "one"},
   {actual = "${build.records.1.root.coordinate.name}", equals = "same"},
   {actual = "${build.records.2.root.coordinate.name}", equals = "two"},
-  {actual = "${build.records.0.observations.child_invocations.length}", equals = 2},
+  {actual = "${build.records.0.observations.child_invocations.length}", equals = 3},
   {actual = "${build.records.1.observations.child_invocations.length}", equals = 1},
-  {actual = "${build.records.2.observations.child_invocations.length}", equals = 2},
+  {actual = "${build.records.2.observations.child_invocations.length}", equals = 3},
   {actual = "${build.records.0.dependencies.1.coordinate.version}", equals = "1.0.0"},
   {actual = "${build.records.2.dependencies.1.coordinate.version}", equals = "2.0.0"},
   {actual = "${build.records.0.dependencies.2.identity}", equals = "${build.records.2.dependencies.2.identity}"},
@@ -63,7 +52,7 @@ checks = [
 
 [[steps]]
 name = "frozen"
-argv = ["${scoop}", "build", "${work}/project", "--workspace", "--cone-path", "${work}/artifacts", "--jobs", "1", "--frozen", {each = "${link_args}"}, {each = "${options}"}]
+argv = ["${scoop}", "build", "${work}/project", "--workspace", "--jobs", "1", "--frozen", {each = "${link_args}"}, {each = "${options}"}]
 exit = 0
 stdout = ""
 stderr = ""
@@ -84,8 +73,8 @@ stderr = ""
 json = "stderr"
 diagnostics = []
 checks = [
-  {actual = "${doc_cold.result.cones.length}", equals = 6},
-  {actual = "${doc_cold.result.observations.child_invocations.length}", equals = 5},
+  {actual = "${doc_cold.result.cones.length}", equals = 9},
+  {actual = "${doc_cold.result.observations.child_invocations.length}", equals = 7},
 ]
 
 [[steps]]
@@ -142,6 +131,7 @@ checks = [
 [[steps]]
 name = "artifact_consumer"
 files = [
+  {copy = {from = "${build.records.0.dependencies.1.path}", to = "${work}/artifacts/scoop/scoop.platform/1.0.0/cone.slib"}},
   {write = {path = "${work}/artifact-consumer/Cone.toml", data = "schema = 1\n[cone]\ngroup = \"dev.pm\"\nname = \"artifact-consumer\"\nversion = \"1.0.0\"\nkind = \"library\"\n[dependencies]\n\"dev.pm:shared\" = { version = \"=1.0.0\", artifact = \"${build.records.0.dependencies.2.path}\" }\n"}},
   {write = {path = "${work}/artifact-consumer/src/main.scoop", data = "package dev.pm.artifact\npublic import dev.pm.shared.selected as inherited\n"}},
 ]
@@ -155,7 +145,7 @@ stderr = ""
 json = "stderr"
 diagnostics = []
 checks = [
-  {actual = "${doc_artifact.result.cones.length}", equals = 3},
+  {actual = "${doc_artifact.result.cones.length}", equals = 4},
   {actual = "${doc_artifact.result.observations.child_invocations.length}", equals = 1},
 ]
 

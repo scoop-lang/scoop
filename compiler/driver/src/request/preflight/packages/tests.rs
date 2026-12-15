@@ -71,14 +71,14 @@ fn rejects_missing_or_unrelated_packages_without_string_prefix_matching() {
 }
 
 #[test]
-fn only_core_and_std_are_exempt_from_manifest_package_requirements() {
-    for name in ["scoop.core", "scoop.std"] {
-        for source in ["fun value() = 1", "package unrelated.api\nfun value() = 1"] {
-            parsed("scoop", name, source).unwrap();
-            assert!(parsed("other", name, source).is_err());
+fn only_core_is_exempt_from_manifest_package_requirements() {
+    for source in ["fun value() = 1", "package unrelated.api\nfun value() = 1"] {
+        parsed("scoop", "scoop.core", source).unwrap();
+        assert!(parsed("other", "scoop.core", source).is_err());
+        for name in ["scoop.std", "scoop.platform", "scoop.cli"] {
+            assert!(parsed("scoop", name, source).is_err());
         }
     }
-    assert!(parsed("scoop", "scoop.cli", "fun value() = 1").is_err());
 }
 
 #[test]

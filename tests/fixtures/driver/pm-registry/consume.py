@@ -14,9 +14,9 @@ from pathlib import Path
 ENVIRONMENT = {**os.environ, "NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"}
 
 
-def run(arguments):
+def run(arguments, expected=0):
     result = subprocess.run(arguments, capture_output=True, text=True, env=ENVIRONMENT)
-    assert result.returncode == 0, (arguments, result.stdout, result.stderr)
+    assert result.returncode == expected, (arguments, result.stdout, result.stderr)
     return result
 
 
@@ -123,7 +123,7 @@ def main():
             f"fun main() {{ if (selected() != {expected}) throw IllegalStateException() }}\n"
         )
 
-    def invoke(project, *options, live=False):
+    def invoke(project, *options, live=False, cache="packages", expected=0):
         arguments = [
             scoop,
             "--package-manager",
@@ -139,11 +139,11 @@ def main():
             "--cache-dir",
             cone_cache,
             "--package-cache",
-            str(work / "packages"),
+            str(work / cache),
             *options,
         ]
         if not live:
-            result = run([*arguments, "--message-format", "json"])
+            result = run([*arguments, "--message-format", "json"], expected)
             for line in result.stderr.splitlines():
                 json.loads(line)
             return result
@@ -242,6 +242,42 @@ def main():
             result = invoke(project, "--frozen")
             assert not result.stdout, result.stdout
         assert len(requests) == count, requests[count:]
+        # A script has no workspace. Only the user registry supplies its direct
+        # dependency, even beside a broken manifest and an unrelated lock.
+        home = work / "home"
+        ENVIRONMENT.update(HOME=str(home), XDG_CONFIG_HOME=str(home), APPDATA=str(home))
+        config_root = home / "Library/Application Support" if sys.platform == "darwin" else home
+        config = config_root / "scoop/config.toml"
+        config.parent.mkdir(parents=True)
+        config.write_text(f'[registry]\ndefault = "{url}"\n')
+        script = home / "project.scoop"
+        (home / "Cone.toml").write_text("[invalid")
+        lock = home / "Cone.lock"
+        lock.write_text("keep this lock")
+        script.write_text(
+            "//! dep: test:top:1.0.0\nimport test.top.selected\n"
+            "fun main() { println(selected()) }\n"
+        )
+        cache = "script-packages"
+        offline = invoke(script, "--offline", cache=cache, expected=1)
+        diagnostic = json.loads(offline.stderr)
+        assert diagnostic["code"] == "E2112", diagnostic
+        assert diagnostic["origin"]["start"] == 0 and "test:top" in diagnostic["message"]
+        assert len(requests) == count, requests[count:]
+        result = invoke(script, cache=cache)
+        assert result.stdout == "3\n", result.stdout
+        assert "/repo/archives/test/top/1.0.0.tar.zst" in requests[count:]
+        assert native_url in requests[count:]
+        count = len(requests)
+        assert invoke(script, "--frozen", cache=cache).stdout == "3\n"
+        # Pin the older exact release even though newer compatible versions exist.
+        script.write_text(
+            "//! dep: test:leaf:1.0.0\nimport test.leaf.value\nfun main() { println(value()) }\n"
+        )
+        assert len(requests) == count, requests[count:]
+        assert invoke(script, cache=cache).stdout == "1\n"
+        assert "/repo/archives/test/leaf/1.0.0.tar.zst" in requests[count:]
+        assert lock.read_text() == "keep this lock"
     finally:
         server.shutdown()
         server.server_close()

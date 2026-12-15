@@ -1,7 +1,7 @@
 [
   {
     "code": "E2008",
-    "message": "${work}/sysroot/src/scoop.platform/Cone.toml: invalid Cone.toml: TOML parse error at line 1, column 10\n  |\n1 | [invalid manifest\n  |          ^\ninvalid table header\nexpected `.`, `]`\n",
+    "message": "${work}/sysroot/src/scoop.test/Cone.toml: invalid Cone.toml: TOML parse error at line 1, column 10\n  |\n1 | [invalid manifest\n  |          ^\ninvalid table header\nexpected `.`, `]`\n",
     "notes": [
       {
         "code": "N0001",
@@ -9,17 +9,17 @@
         "message": "related declaration",
         "notes": [],
         "origin": {
-          "end": 199,
+          "end": 191,
           "kind": "host",
           "path": "${work}/cone/Cone.toml",
-          "start": 138
+          "start": 134
         }
       }
     ],
     "origin": {
       "end": 10,
       "kind": "host",
-      "path": "${work}/sysroot/src/scoop.platform/Cone.toml",
+      "path": "${work}/sysroot/src/scoop.test/Cone.toml",
       "start": 9
     },
     "severity": "error"

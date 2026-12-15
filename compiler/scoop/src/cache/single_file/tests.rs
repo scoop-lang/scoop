@@ -26,10 +26,10 @@ fn check_header_updates(cache_root: &Path) {
     let locator = SingleFileLocator::from_path(&path).unwrap();
     let cache = ArtifactCacheRoot::new(cache_root).unwrap();
     let defaults = cache.load_single_file_header(&locator).unwrap();
-    assert_eq!(defaults.len(), 2);
+    assert_eq!(defaults.len(), 1);
     assert_eq!(cache.load_single_file_header(&locator).unwrap(), defaults);
     let records = || {
-        std::fs::read_dir(cache.as_path().join("single-file-headers-v2"))
+        std::fs::read_dir(cache.as_path().join("single-file-headers-v3"))
             .unwrap()
             .filter(|entry| entry.as_ref().unwrap().path().extension().unwrap() == "json")
             .count()
@@ -40,8 +40,8 @@ fn check_header_updates(cache_root: &Path) {
     assert_eq!(records(), 1);
     std::fs::write(&path, "//! dep: dev:library:1.0.0\nfun main() {}\n").unwrap();
     let explicit = cache.load_single_file_header(&locator).unwrap();
-    assert_eq!(explicit.len(), 3);
-    assert_eq!(&explicit[..2], defaults);
+    assert_eq!(explicit.len(), 2);
+    assert_eq!(&explicit[..1], defaults);
     std::fs::write(&path, "fun main() {}\n").unwrap();
     assert_eq!(cache.load_single_file_header(&locator).unwrap(), defaults);
 }
@@ -59,7 +59,7 @@ fn malformed_changed_header_is_located_and_never_cached_as_default() {
         assert_eq!(error.span(), Some(0..8));
     }
     assert!(
-        std::fs::read_dir(cache.as_path().join("single-file-headers-v2"))
+        std::fs::read_dir(cache.as_path().join("single-file-headers-v3"))
             .unwrap()
             .all(|entry| entry.unwrap().path().extension().unwrap() == "lock")
     );

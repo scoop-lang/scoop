@@ -10,7 +10,7 @@ Windows 的三个完整 target 分别使用 MSVC＋UCRT、LLVM-MinGW＋MSVCRT �
 
 宿主 LLVM 准备同时安装 LLVM／Clang 动态库、Rust 构建所需的 llvm-config／头文件、Clang／clang-cl／Clang++、LLD 及所需 LLVM 对象／归档／资源工具。LLVM 与 inkwell 均只启用实际使用的 AArch64／X86 backend，不引用未构建 target 的初始化入口。Windows x64 宿主采用 LLVM-MinGW UCRT 开发环境构建，Rust 宿主为 `x86_64-pc-windows-gnullvm`；宿主身份不覆盖应用选择的完整 Scoop target。Windows 使用原生 Ninja 和 `.exe`／DLL 布局，必需的宿主 LLVM／Clang、C++／unwind DLL 与实际引用它们的工具相邻安装；Darwin／Linux 保持各自的 rpath 与动态库规则。开发安装与运行期工具包的组装仍由维护脚本负责，普通编译不构建宿主 LLVM。
 
-发行清单 schema 3 关联每个 host 的 toolchain、每个 canonical triple 的 target、全局共享 tooling。toolchain 提供原生命令、扩展、生成器、LLVM／LLDB／Python、公共 C 头、示例及许可。tooling 提供编程 skill 与 VSIX。目标包提供 runtime、core／std／test／platform、离线 API、该目标随附的 SDK 及可用 profiling 变体。其余 Cone 使用 PM registry，完整格式见[发行索引](../distribution/MANIFEST.md)。
+发行清单 schema 3 关联每个 host 的 toolchain、每个 canonical triple 的 target、全局共享 tooling。toolchain 提供原生命令、扩展、生成器、LLVM／LLDB／Python、公共 C 头、示例及许可。tooling 提供编程 skill 与 VSIX。目标包提供 runtime、core／test、离线 API、该目标随附的 SDK 及可用 profiling 变体。其余 Cone 使用 PM registry，完整格式见[发行索引](../distribution/MANIFEST.md)。
 
 标签发行将同一批已验收归档发布到 GitHub Releases 与 R2。R2 先发布全部归档，再发布 `versions/<version>.toml`。两步都成功后，稳定版本和预发布版本均更新根目录的 `latest.toml`。索引路径与缓存策略见[发行索引](../distribution/MANIFEST.md#r2-发布入口)，具体编排见[发布工作流](../../.github/workflows/release.yml)。
 
@@ -18,7 +18,7 @@ Windows 的三个完整 target 分别使用 MSVC＋UCRT、LLVM-MinGW＋MSVCRT �
 
 原生依赖需要重新配置时，若同一 CMake 构建目录改用另一份源码，构建脚本应使用新源码和本次配置选项重新生成构建文件。
 
-鸿蒙的 target 归档由 macOS ARM64 作业生产一次，包含 runtime、四库和随附 native SDK，所有已登记宿主共用。宿主包提供对应的 `scoop-hmos` 和 LLVM。
+鸿蒙的 target 归档由 macOS ARM64 作业生产一次，包含 runtime、core、test 和随附 native SDK，所有已登记宿主共用。宿主包提供对应的 `scoop-hmos` 和 LLVM。
 
 HMOS 目标包内的 SDK 放在 `lib/<target>/native/`，只带 OHOS 公共 / ARM64 头、ARM64 系统链接库、CRT、compiler-rt builtins、OHOS libc++ 头与 C++ / ABI / unwind 目标库，并包含 SDK 与 LLVM 许可。它不包含 SDK Clang、CMake、Ninja、ArkTS、Node、JRE 或 HDC 等宿主程序；那些工具由应用开发环境提供。资源准备从维护者指定的 native SDK 复制这些 ARM64 资源及原始 SDK 清单，后续应用无需指定 `--native-sysroot` 即可使用安装布局。不同目录的安装必须能够消费同一份预编译 base 和目标资源。
 
@@ -26,7 +26,7 @@ HMOS 第三方库的准备脚本使用宿主的 LLVM 22 工具和同一 OHOS 目
 
 发行按 host 和 canonical target triple 分包。Windows 使用单个 gnullvm Rust 宿主构建命令、扩展和 runtime 准备工具。每个 MinGW 目标在自身的 `lib/<target>/toolchain` 保存完整 C／C++ 头、对应 CRT、启动对象、导入库、编译器 builtins 和许可；MSVC UCRT 使用 Windows SDK 和 Visual Studio Build Tools。
 
-目标构建入口准备 runtime 的原生依赖，编译四个系统 Cone 并生成文档。支持 profiling 的目标还生产采集、反馈与 profile runtime。维护者可显式准备开发库 workspace，开发产物通过 workspace 的 artifact overrides 使用。Linux GNU 默认使用所选 LLVM 的 Clang，musl 使用本目标工具链。
+目标构建入口准备 runtime 的原生依赖，编译两个系统 Cone 并生成文档。支持 profiling 的目标还生产采集、反馈与 profile runtime。维护者可显式准备开发库 workspace，开发产物通过 workspace 的 artifact overrides 使用。Linux GNU 默认使用所选 LLVM 的 Clang，musl 使用本目标工具链。
 
 一个 Cone 是一次独立编译的单位。library 和 executable Cone 都产生完整 `.slib`；executable 的最终程序由独立链接阶段从产物闭包生成。产物是编译结果，不承担独立分发认证或源码／工具移除后的可用性保证。缓存只判断正常输入是否变化，不检查输出是否遭到外部破坏。
 
@@ -175,7 +175,7 @@ AST 保留原始源码顺序、byte span、显式类型实参、位置／命名�
 
 lambda 的 AST 挂起标记只记录源码是否显式写出 `suspend`；未写时表示效果尚未指定。匿名函数使用独立节点，其普通/挂起标记始终是显式效果。HIR 按语言规范 8.1.2、8.6 为每个候选分别完成 lambda 的期望类型与效果推导，包括编辑态恢复；成功 HIR 中函数签名及函数类型的挂起性均为确定值。对称回调重载的缺省比较复用声明类型与精确 binder 重命名，不比较已推导的具体类型，不在候选之间泄漏实体或诊断。MIR/LIR 和跨 Cone 模板继续消费已绑定的唯一 callable 类型，不重新推导效果，也不增加运行时效果检测或普通到 suspend 的 adapter。
 
-driver 在完整解析后、HIR 前统一检查语言规范 12.1 的 manifest package/group 关系，生产、测试和文档路径共用此检查；只比较已经解析的实际名称段，不用字符串前缀或重新拆分转义段。core/std 豁免只按其 group/name 识别。单文件的 AST 与原文继续保留合法 package header，driver 产生 warning；HIR 创建当前 source namespace 时使用保留的 single-file 身份选择 RootPackage。AST 观察同样返回该 warning；HIR 失败时保留已经产生的源码 warning。后续 IR 不再重验 package/group，也不改源码或诊断偏移。
+driver 在完整解析后、HIR 前统一检查语言规范 12.1 的 manifest package/group 关系，生产、测试和文档路径共用此检查；只比较已经解析的实际名称段，不用字符串前缀或重新拆分转义段。core 豁免只按其 group/name 识别。单文件的 AST 与原文继续保留合法 package header，driver 产生 warning；HIR 创建当前 source namespace 时使用保留的 single-file 身份选择 RootPackage。AST 观察同样返回该 warning；HIR 失败时保留已经产生的源码 warning。后续 IR 不再重验 package/group，也不改源码或诊断偏移。
 
 AST 不包含依赖 locator 解析、构建顺序、已推断类型或实体身份猜测。词法与语法恢复收集 Error 级诊断；任何解析失败阻止成功 HIR 输出。面向编辑态的可恢复语法结果与成功编译 AST 分开，公共基础的合同见 2.20；保留错误语法不表示该程序可以进入后续编译阶段。
 
@@ -1131,7 +1131,7 @@ MIR `identity-foundation/6` 与 LIR foundation 保存实际实现的实体目录
 
 `scripts/install_toolchain.py` 复用该入口更新本地工具链；自动选择本地依赖资源时只复用实际存在的资源，LLVM／LLDB 和扩展缺失时继续由打包入口按原流程下载／构建，保留显式工具参数。下载／工作目录选择不改变 Cargo 或 npm 的缓存与联网配置，这些配置继续由调用环境及相应工具管理，缺失依赖按工具的正常流程下载。
 
-归档输出至 tmp/dist/scoop-<version>/ 或显式目录。每个组件成功后产生独立索引片段，发布只选本次请求的组件。宿主 VERSION 记录版本、revision 和宿主，VSIX 和编程 skill 随 tooling。每个目标包随附四个系统 Cone 的文档，安装时更新站点入口。
+归档输出至 tmp/dist/scoop-<version>/ 或显式目录。每个组件成功后产生独立索引片段，发布只选本次请求的组件。宿主 VERSION 记录版本、revision 和宿主，VSIX 和编程 skill 随 tooling。每个目标包随附两个系统 Cone 的文档，安装时更新站点入口。
 
 Windows 默认工具选择分别保存实际宿主安装根与所选 Scoop sysroot：Clang／LLD 和 Clang builtin headers 取自宿主安装根，目标 SDK 取自 `<sysroot>/lib/<target>/toolchain`。generated-C、native C/C++、RC 预处理和最终链接消费同一次解析结果；MinGW 的 C 头及 C++ 的 libc++ 目录均取自所选目标 SDK，Clang resource-dir 指向目标 compiler-rt，并显式保留宿主 builtin include。最终 driver／linker 不从目标数据包寻找。显式完整外部 native prefix 仍使用自身的头、库与工具，不混入随包公共头。Scoop sysroot 加入 target request 的 field 3；compiler protocol 以同一请求传递实际调用配置，删除原调用配置中的工具输入指纹，不保存 native 工具巡检记录，不改 `.slib` 或 runtime ABI。
 
@@ -1173,7 +1173,7 @@ scoopc build <file.scoop> [--direct-slib direct.slib]... [--support-slib support
 
 按[包管理规范 2.2](SCOOP-PACKAGE-SPEC.md#22-版本语义)的条件依赖规则，prepare 交付针对请求用途与目标筛选过的精确生产和测试边。driver 从该图调度并形成 direct/support 输入，编译器与链接器消费通常的目标产物。
 
-低层 `scoop-link` 使用相同的普通产物链接合同。manifest build/run省略root时按包管理规范3.1从cwd定位最近清单及所属workspace，成员内默认该成员，workspace根采用default-members；`run -- args`也采用该选择，必须得到唯一executable。低层scoopc输入必需。single-file与artifact-only link不启动PM或读取相邻workspace。
+低层 `scoop-link` 使用相同的普通产物链接合同。manifest build/run省略root时按包管理规范3.1从cwd定位最近清单及所属workspace，成员内默认该成员，workspace根采用default-members；`run -- args`也采用该选择，必须得到唯一executable。低层scoopc输入必需。单文件与 artifact-only link 均不读取相邻 workspace。后者只消费产物，不启动 PM。
 
 `scoop` 优先解析内置子命令；其余子命令名称必须是单个文件名，优先执行所选 `<SYSROOT>/libexec/scoop/commands/scoop-<名称>`，不存在时查找 `SCOOP_HOME/commands` 下的同名共享自定义命令（未设置 SCOOP_HOME 时为用户 `~/.scoop/commands`），Windows 使用 `scoop-<名称>.exe`。目标为宿主可直接执行的程序（Unix 包括带解释器声明的脚本），不经过 shell 解释或 PATH 搜索。子命令名称之后的全部参数原样传递，包含选项、`--`、空字符串及宿主原始参数字节；Windows 保留原 UTF-16 参数。`scoop` 自身的选项必须放在外部子命令之前。`--sysroot` 采用本节既有的显式参数、`SCOOP_SYSROOT`、安装根优先顺序，对内置子命令仍可放在子命令前后。外部程序继承 cwd 和标准输入输出。驱动在继承的环境中设置 `SCOOP_DRIVER` 和 `SCOOP_SYSROOT`，分别指向当前驱动的可执行文件和本次选定的系统根目录。正常退出码与信号终止状态由 `scoop` 传回；程序缺失、不可执行或启动失败按实际路径报告，不触发编译、链接或工具探测。
 
@@ -1219,9 +1219,9 @@ manifest 字段、路径形式及 `when` 的合法性先于 target 筛选检查�
 
 更新判定只发现选中文件集合及其修改时间、大小和逻辑名，不先读源码内容。`sources` 的语义投影区分默认与显式模式，规范化路径、条目顺序和条件的等价写法；未选中文件的内容与原始 span 不使编译失效。需要编译时，parent传递本地位置和已展开的源码配置，scoopc读取本次所需源码；不创建、封存完整输入镜像，不检查读取前后inode、owner、权限或文件替换。两端复用同一已展开源码选择规则，向parser交付相同的完整集合；scoopc不通过读取原manifest补充配置，后续阶段不能再追加默认源码。`SourceIdentity`、file-private实体及SourceLocation使用从Cone根开始的完整路径，选择条目的顺序和分组不进入身份；改变源码集合只通过既有源码内容、依赖和指纹规则影响产物。
 
-SingleFile 的 coordinate 为保留值 `scoop:single-file:0.0.0`，kind 为 Executable；用户 manifest 不能声明该 coordinate。生效直接依赖为 `{core, std} ∪ 头部显式 dep`，共享单文件头部读取器按语言规范 12.1 处理坐标与原始 span。build/run 接受 cone-path，按既有精确 coordinate 查找库产物及传递闭包；不下载依赖或从相邻 manifest 构建。scoopc 接受 direct/support slib：沿用现有 core 槽位，调用者提供 std 与其他所需产物，检查 direct 集合及 support 闭包，不自行定位其余依赖。缺失 std 不能回退 core-only。单文件 `.slib` 仍要求一个源码及 executable kind，分类为 LocalExecutableRoot，可缓存、运行与显式 link，不能成为其他 Cone 的依赖或可分发 Cone。
+SingleFile 的 coordinate 为保留值 `scoop:single-file:0.0.0`，kind 为 Executable；用户 manifest 不能声明该 coordinate。生效直接依赖为 `{core} ∪ 头部显式 dep`，共享单文件头部读取器按语言规范 12.2 处理精确坐标与原始 span。build/run/check 在只有 core 时直接使用目标 core。其他依赖复用 PM 的求解、下载、锁定与缓存，见包管理规范 §4.1。PM 协议 17 表达单文件的精确请求及独立可执行根，driver 编排普通库编译，不在相邻目录生成或发现 manifest。scoopc 只接收 core 槽位与显式 direct/support slib，检查 direct 集合及 support 闭包，不自行获取依赖。单文件 `.slib` 仍要求一个源码及 executable kind，分类为 LocalExecutableRoot，可缓存、运行与显式 link，不能成为其他 Cone 的依赖或可分发 Cone。
 
-单文件头部解析记录使用独立 `single-file-headers-v2` namespace，每个实际输入路径复用一份记录和锁，记录保存 mtime、大小及已解析依赖；更新判断先于源码读取。记录命中不打开源码或读取命中产物复核；输入变化才重读头部并发现依赖。头部语法或坐标错误使用本次读取的原文和指令 span。命令行显示出错行和标记，JSON 保留字节范围并给出行列。实际编译的 scoopc 在一次源文件读取中复用文本处理头部与语法，保留 shebang、注释和 package 的原文与位置。默认依赖只在共享读取器中定义，图、子请求、direct 集合校验和编译缓存均使用该集合；模式与依赖改变通过实际输入及现有结果指纹判断更新。
+单文件头部解析记录使用独立 `single-file-headers-v3` namespace，每个实际输入路径复用一份记录和锁，记录保存 mtime、大小及已解析依赖；更新判断先于源码读取。记录命中不打开源码或读取命中产物复核；输入变化才重读头部并发现依赖。头部语法或坐标错误使用本次读取的原文和指令 span。命令行显示出错行和标记，JSON 保留字节范围并给出行列。实际编译的 scoopc 在一次源文件读取中复用文本处理头部与语法，保留 shebang、注释和 package 的原文与位置。默认依赖只在共享读取器中定义，图、子请求、direct 集合校验和编译缓存均使用该集合；模式与依赖改变通过实际输入及现有结果指纹判断更新。
 
 测试配置遵守语言规范 12.2.4。PM 的包声明保留独立的测试源码清单、测试依赖及其 locator/span；生产语义投影仅含生产字段。普通 build/run 与生产用途的 scoopc 不发现测试文件或定位测试依赖，编译缓存键不包含测试配置或测试文件摘要。PM 按 manifest/lock/config 的路径、mtime、大小和工具版本复用已有解析及准备记录，未变化时不打开原清单或重跑 TOML parser；变化时按有效配置判断相应用途是否更新，缺失输入仍报告普通定位错误。原始文本与 span 只用于诊断，文本变化本身不等于生产语义变化。记录格式或解析规则改变时升级 namespace，不迁移旧记录或重放语言规则。
 
@@ -1293,9 +1293,9 @@ M63统一采用包管理规范3.1的`target/<target>/<profile>/<group>/<name>/`�
 
 显式声明 core 版本但未指定 locator 时，复用图中已选 core；尚未选定时先查显式 artifact search root。搜索无候选不立即报缺失，待其他声明的源码／产物依赖展开完毕后，若仍无 core 才使用上述 sysroot 缺省来源。这使普通库的显式 core 依赖与隐式 core 边绑定同一实际库，也允许后续发现的依赖提供显式 core locator；无效候选或显式 locator 错误仍直接报告。
 
-其他已声明的 `scoop` group 依赖在没有显式 locator、且全部显式 artifact search root 均无候选时，最后检查 `<sysroot>/lib/<canonical-target-triple>/<name>.slib`。使用普通产物入口匹配完整 coordinate、library kind 和目标，继续定位其实际产物依赖；不要求额外的 cone-path，不因应用选择 debug 或空缓存而重建发布库。其他 group 不查该默认位置；显式来源失败、候选歧义或已选 artifact 不兼容时不回退。随包源码只供阅读和显式源码请求，默认定位不读取它。`scoop link` 遵守同一显式产物优先、最后采用 sysroot 产物的顺序，不读取源码或补建缺失 artifact。
+显式声明的 `scoop:scoop.test` 依赖在没有显式 locator、且全部显式 artifact search root 均无候选时，最后检查 `<sysroot>/lib/<canonical-target-triple>/<name>.slib`。使用普通产物入口匹配完整 coordinate、library kind 和目标，继续定位其实际产物依赖；不要求额外的 cone-path，不因应用选择 debug 或空缓存而重建发布库。其他 group 不查该默认位置；显式来源失败、候选歧义或已选 artifact 不兼容时不回退。随包源码只供阅读和显式源码请求，默认定位不读取它。`scoop link` 遵守同一显式产物优先、最后采用 sysroot 产物的顺序，不读取源码或补建缺失 artifact。
 
-M63中上述manifest来源选择由PM执行：四个系统 Cone 以外的裸依赖按配置或官方 registry 解析，系统库候选需满足版本要求后锁成精确coordinate；core仍固定0.1.0。单文件与artifact-only链接保留原精确artifact查找方式，不沿PM自动下载缺失来源。
+M63中上述manifest来源选择由PM执行：两个系统 Cone 以外的裸依赖按配置或官方 registry 解析，系统库候选需满足版本要求后锁成精确coordinate；core仍固定0.1.0。单文件声明的普通库也使用缺省 registry。artifact-only 链接保持精确产物查找，不下载源码。
 
 配套 scoopc 默认来自 scoop executable 同目录，允许显式指定。调用方使用当前本机编译协议；每个 source cache miss 才启动一次 single-Cone 编译，传入实际 direct/support artifact 路径，两组互斥。工具启动、协议读写和实际编译失败正常报告。普通构建不查询能力握手，不保存工具文件状态、能力响应或配套身份记录；编译器文件、路径和探测结果不作为缓存更新输入。所选工具链的明确发行身份用于选择缓存命名空间，不扫描工具文件；同一命名空间内部仍只按正常输入更新判断。compile key domain 为 `scoop-cone-compile-cache-v14`，保留当前 Cone 的有效配置、源码状态、依赖结果、目标、优化与调试选项及编译用途，不重放 child 成功产物及依赖闭包的完整验证。
 
@@ -1339,7 +1339,7 @@ Compiler protocol 38 的 build field 16 保存可选反馈索引路径，success
 
 PGO 数据目录缺省为调用 cwd 下的 `target/pgo`，独立于 `--target-dir`。instrument 固定 Profiling、缺省 full，构建成功后保存映射，再运行原生进程；optimize 固定 Release/Use|required，不运行结果。同一目录使用普通文件锁协调；允许源码修改与重复训练，不混合根项目、target、导出策略或不同语义选项。已保存的 root 在后续省略输入时直接复用，工具和无探针资源位置、jobs、缓存、输出与诊断设置可覆盖。原始 argv 包括空字符串以原生编码保存，标准流与业务退出状态保持原样。`--no-run` 生成外部运行目录；后续 optimize 收集其实际计数。合并保留全零记录，输入更新先于读取和工具调用；新增或变化的输入经配套 LLVM merge 及同一 Scoop reader 成功后发布索引与摘要。损坏或缺失输入停止，不回退到旧合并结果。
 
-维护生产可用 `--system-library-root` 显式选择一套目标系统库目录，沿相同依赖通道传递，不改变 native sysroot。PM protocol 为 14，prepare request 的 `system_library_root` 传递上层已选路径；PM 沿正常依赖规则消费该路径，不决定采集或反馈模式。系统库在依赖解析之前选择：profiling 使用 `<sysroot>/lib/<target>/profiling/instrumented`，Release 反馈构建使用配套的 `profiling/release`，普通构建使用原 target 根。支持 profiling 的目标包 `target-<target>` 随附两套库，四个系统 Cone 均使用 full 导出。缺少所需变体时报出目标和安装命令。维护构建可通过显式低层依赖及 core bootstrap 生产这些变体。runtime 选择独立带采集能力的对象索引和目标对应的 compiler-rt profile archive。程序输出目录与 `SCOOP_PROFILE_DIR` 不作为源码编译输入。
+维护生产可用 `--system-library-root` 显式选择一套目标系统库目录，沿相同依赖通道传递，不改变 native sysroot。PM protocol 为 17，prepare request 的 `system_library_root` 传递上层已选路径；PM 沿正常依赖规则消费该路径，不决定采集或反馈模式。系统库在依赖解析之前选择：profiling 使用 `<sysroot>/lib/<target>/profiling/instrumented`，Release 反馈构建使用配套的 `profiling/release`，普通构建使用原 target 根。支持 profiling 的目标包 `target-<target>` 随附两套库，两个系统 Cone 均使用 full 导出。缺少所需变体时报出目标和安装命令。维护构建可通过显式低层依赖及 core bootstrap 生产这些变体。runtime 选择独立带采集能力的对象索引和目标对应的 compiler-rt profile archive。程序输出目录与 `SCOOP_PROFILE_DIR` 不作为源码编译输入。
 
 `scoop --enable-gc-stress` 是可放在子命令前后的全局构建选项，对 build/run/test/link 的最终 runtime 选择生效，独立于 debug/release；低层 scoop-link 提供同名选项。默认选择不含 stress 支持的 runtime，启用后选择含 stress 能力的版本，再由运行时环境变量控制开关（运行时规范第 3 章）。该选择不改变 Scoop 源码编译或普通库 `.slib` 的身份、profile 和缓存；只影响 runtime 对象及最终链接结果。显式 `--runtime-objects` 的能力必须与请求相符。
 
@@ -1405,7 +1405,7 @@ Apple Clang native 对象中的 `_objc_msgSend$<selector>` 未定义引用由 Da
 
 LIR foundation 以必需的 Boolean `native_cxx` 保存当前 Cone 在所选 target 下的显式 C++ 运行库需求；该字段与普通 native library 表一起进入 Code。foundation wire 为 8；production/8 不再复制这一数据，读取方采用同一份 foundation。需求不依赖是否选中 C++ 文件，也不从机器符号推断。C++ 编译器沿已选择 C driver 的配套位置解析，保留相同 target、sysroot 和环境；以实际目标 headers、对象和链接配置判断相容性，不要求 C/C++ driver 的完整版本文本相等；缺失配套 driver、标准库或 ABI 配置直接诊断。
 
-独立维护的 Cone 可以使用所选 Scoop SDK 的公共 C 头。平台库用于跨 Cone 的文件句柄、路径、终端、套接字和进程声明由 `scoop.platform` 维护，开发 sysroot 和发行源码包将这些头连同所需的内部引用按原相对层次装入 `include/scoop/platform/`。使用方通过 `#include <scoop/platform/...>` 引用。链接所用实现仍来自目标的 `scoop.platform.slib`。
+独立维护的 Cone 可以使用所选 Scoop SDK 的公共 C 头。平台库用于跨 Cone 的文件句柄、路径、终端、套接字和进程声明由 `scoop.platform` 维护，开发 sysroot 和宿主工具包从固定的 scoop-base-cones 提交将这些头及其内部引用按原相对层次装入 `include/scoop/platform/`。使用方通过 `#include <scoop/platform/...>` 引用。实现由 registry 中的 `scoop.platform` 按目标构建并链接，目标包不预装该库。
 
 native 与 runtime 的真实编译保存源码、depfile 中实际使用的头文件（含 scoop_rt.h）、include 配置及影响 include 选择的目录状态。后续先检查这些输入的 metadata；全部未变化时不调用预处理器、不读取全部头文件。增加、删除或改变 include 搜索输入后重新发现并编译必要部分；所选 target、宏、SDK、C/C++ 配置与诊断位置沿正常工具调用传递。不为构建中外部替换输入建立稳定性检测、重试或不可变预处理镜像。
 
@@ -1577,13 +1577,13 @@ runtime 构建配置的 field 4、5 分别保存 Boolean `enable_gc_stress`、`e
 
 runtime object index schema 8 保存一份 native 归档的相对路径（field 11），以及按 RuntimeObjectId 排序的成员身份、生产时已有的对象摘要、定义／引用和 target/runtime ABI。成员记录直接使用 fingerprint 中的四字段对象记录，不再保存独立文件 locator。归档采用目标原生格式，Mach-O／ELF 发布为 `runtime.a`，COFF 发布为 `runtime.lib`，内部成员按索引顺序排列；开发缓存使用同一布局。归档路径使用 UTF-8 文本和 `/` 分隔符，不保存生产宿主的路径编码；同一份目标 runtime 资源可由 Windows、Linux 和 Darwin 宿主消费。相对路径可以包含正常的 `..`，不检查文件系统来源；路径必须非空、无 NUL、反斜线或盘符冒号，且不能以 `/` 开头。消费时检查格式、target（含 libc）、runtime ABI 和最低部署要求；Darwin runtime 的最低系统版本不能高于本次链接选择的部署版本。生产时完整 C toolchain 合同保留为实际生产记录，不作为工具更新巡检输入，不要求消费方编译器版本、SDK 或工具路径与生产方相同。读取 index 直接采用这些结果，不打开归档、核对 digest、重建符号摘要或重放 runtime ABI 导出检查；首次生成对象时读取所需符号并检查 runtime ABI 导出。定义的绑定区分 Strong、Common 与 Weak；wire tag 分别为 0、2、1。native linker 按本节整体加载规则直接消费 runtime 归档，普通程序构建不提取成员文件；更新输入只记录 index 与归档。旧索引需重新准备；此格式变更不改变 runtime ABI 或 `.slib`。
 
-发行 schema 3 每个 host 交付命令、生成器、扩展及辅助文件。每个 canonical target triple 交付一个归档，内含四个系统 Cone（core、std、test、platform）的预编译库和文档、四种 runtime、该目标需随附的 SDK 及受支持的 profiling 变体。外部 Cone 由 PM 从 registry 取得。开发源码目录与发布安装目录分别按[发行索引](../distribution/MANIFEST.md)维护。
+发行 schema 3 每个 host 交付命令、生成器、扩展及辅助文件。每个 canonical target triple 交付一个归档，内含两个系统 Cone（core、test）的预编译库和文档、四种 runtime、该目标需随附的 SDK 及受支持的 profiling 变体。外部 Cone 由 PM 从 registry 取得。开发源码目录与发布安装目录分别按[发行索引](../distribution/MANIFEST.md)维护。
 
 文本算法由普通 Scoop 系统 Cone 交付：`scoop.text.backend` 提供共享 NFC、完整大小写及属性，`scoop.charset` 提供全部编码、字素／字典词分段及终端列宽，`scoop.idna` 提供 UTS #46 域名与原始 Punycode。Unicode 数据统一为 18.0.0，转换状态采用普通值类型。窗口 Linux 字符比较依赖共享 Unicode Cone。各库通过既有 `.slib` 构建和链接，不再交付 Rust 文本归档、文本 C ABI、目标 Rust 标准库通知或单独的文本准备入口。
 
 固定标准输入、采用的参考源码及其许可位于 `vendor/text_backend`。维护者显式运行 `sysroot/libraries/base/scripts/generate_text_data.py` 转换本地输入，生成结果经既有 includeBytes 发射；普通构建不运行生成器、Cargo 或新增原生文本入口。拥有相应输入的 registry Cone 在源码或原生归档中收集实际采用的 Unicode、WHATWG、ICU4X、Punycode 和 unicode-width 许可。具体行为及表示见[迁移设计](../text-backend/DESIGN.md)、[共享 Unicode 规范](SCOOP-TEXT-BACKEND-SPEC.md)、字符集与 IDNA 规范。此迁移不改变产物格式或 runtime ABI。
 
-发布构建使用所选目标及四个系统 Cone 源码生成共同的离线 API 站点，并将文档和 API 索引随目标交付在 `docs/<canonical-target-triple>/`。post-install 根据已安装的目标更新 `docs/index.html`。系统库文档生成失败阻止发布该目标。
+发布构建使用所选目标及两个系统 Cone 源码生成共同的离线 API 站点，并将文档和 API 索引随目标交付在 `docs/<canonical-target-triple>/`。post-install 根据已安装的目标更新 `docs/index.html`。系统库文档生成失败阻止发布该目标。
 
 每个实际目标站点同时发布 `api/index.json` 与按 Cone 分开的 `api/<doc-cone-key>.json`，采用公开 schema 1。它们从现有 `ConeInput`、有效可见性、声明签名、文档和 export binding 投影，保存目标、坐标、完整重载、receiver、约束、可导入绑定、源码位置及已有说明；缺失说明保持缺失，不从名称推测异常或资源合同。文档键仍为展示地址，不替代语言实体 id。发布、更新判断和失败不发布使用原有文档流程，命中时不重读输入或重验产物；私有文档缓存不是查询接口。
 
@@ -1730,7 +1730,7 @@ macOS 项目打包将 `--macos-deployment-target` 传给源项目构建，成品
 
 Apple Silicon macOS 工具链提供可选组件 `ios`。一个归档同时安装 `aarch64-apple-ios` 和 `aarch64-apple-ios-sim` 的预编译系统 Cone（含 UI、异步文件与网络、压缩、TLS、HTTP 和终端协议）、对应平台的原生静态库及各自四种 runtime 配置。两个目标共用 `scripts/release.toml` 的 iOS 系统 Cone 清单，编译与链接仍按各自的 target identity 进行。UIKit、Objective-C runtime 与系统展开库由 Xcode 的对应 SDK 提供。
 
-开发宿主使用 macOS Xcode。`aarch64-apple-ios-sim` 选择 `iphonesimulator` SDK、带版本的 `arm64-apple-ios<version>-simulator` triple、Mach-O `IOSSIMULATOR` 平台与 LLD `-platform_version ios-simulator`。`aarch64-apple-ios` 选择 `iphoneos` SDK、`arm64-apple-ios<version>` triple、Mach-O `IOS` 平台与 LLD `-platform_version ios`。两者的发行目标库、runtime 和配套原生库均以 iOS 17.0 为基线。应用通过 `--ios-deployment-target` 或 `IPHONEOS_DEPLOYMENT_TARGET` 选择最低版本，优先级与缓存规则见第 1 节。Scoop 对象、generated-C、C／C++／Objective-C 对象、runtime 与 startup 均按目标生成，各自的开发 sysroot 提供 `scoop.core`、`scoop.std` 和 runtime。应用可从源码构建其他相容的 Cone。
+开发宿主使用 macOS Xcode。`aarch64-apple-ios-sim` 选择 `iphonesimulator` SDK、带版本的 `arm64-apple-ios<version>-simulator` triple、Mach-O `IOSSIMULATOR` 平台与 LLD `-platform_version ios-simulator`。`aarch64-apple-ios` 选择 `iphoneos` SDK、`arm64-apple-ios<version>` triple、Mach-O `IOS` 平台与 LLD `-platform_version ios`。两者的发行目标库、runtime 和配套原生库均以 iOS 17.0 为基线。应用通过 `--ios-deployment-target` 或 `IPHONEOS_DEPLOYMENT_TARGET` 选择最低版本，优先级与缓存规则见第 1 节。Scoop 对象、generated-C、C／C++／Objective-C 对象、runtime 与 startup 均按目标生成，各自的开发 sysroot 提供 `scoop.core`、`scoop.test` 和 runtime。应用可从源码构建其他相容的 Cone。
 
 原生对象的部署记录、归档中实际使用的成员、动态库和 SDK 文本 stub 按选中的 Apple 平台消费。存在部署记录的输入必须有匹配的目标平台，最低版本不能超过本次部署版本。设备、模拟器和 macOS 的 ARM64 输入分别解析。模拟器 SDK 的 libSystem 会显式 re-export 宿主的核心系统库；沿已选 SDK 的实际 re-export 边读取这些库时，允许选择同架构的 macOS 文本 stub 切片。SDK 库名（例如 `m`）若选中了固定 libSystem 的同一份根 stub，则复用已解析的 libSystem 导出，包括经 re-export 可见的符号。显式搜索目录仍优先，单独提供的 stub 按输入目标校验。应用的部署版本只作用于应用目标平台的 stub 指令。沿用已有读取边界与更新记录。
 

@@ -32,7 +32,7 @@
 
 ### UI 使用固定单调时钟
 
-窗口输入、帧采样、动画、手势和 UI 控件定时器都使用进程现有的 `MonotonicTimeSource`。这个决定同时适用于离屏渲染。每帧采样一次，帧内动画和完成回调共用该时刻。平台输入保留原生发生时间 `Event` 与接收时间 `Observed` 的区别，原生回调采到的读数随事件传递。macOS 两个入口都已读取 `CLOCK_MONOTONIC`。[窗口事件时间](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/native/darwin/window.m) · [平台时钟](../../sysroot/src/scoop.platform/native/time.c)
+窗口输入、帧采样、动画、手势和 UI 控件定时器都使用进程现有的 `MonotonicTimeSource`。这个决定同时适用于离屏渲染。每帧采样一次，帧内动画和完成回调共用该时刻。平台输入保留原生发生时间 `Event` 与接收时间 `Observed` 的区别，原生回调采到的读数随事件传递。macOS 两个入口都已读取 `CLOCK_MONOTONIC`。[窗口事件时间](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/native/darwin/window.m) · [平台时钟](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.platform/native/time.c)
 
 在 `scoop.platform.time` 提供明确属于这个时钟的值类型 `MonotonicInstant`。系统读数保存整秒 `Long` 和秒内纳秒 `Int`。显式调用可传有符号纳秒调整量，比较、哈希和排期使用规范化读数。在此类型上比较时刻、求时间差和加减 `Duration`。窗口原生入口收到整数后直接构造时刻，应用主动取时由同一个 `MonotonicTimeSource` 读取。只在通用计时 API 的实际边界转换，避免在普通事件转发时构造 `Duration` 或保存 `TimeSource` 接口引用。
 

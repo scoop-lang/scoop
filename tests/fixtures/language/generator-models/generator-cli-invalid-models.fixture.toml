@@ -7,7 +7,10 @@ tags = ["cli", "negative", "language", "expected-error"]
 
 [[steps]]
 name = "prepare_cli"
-files = [{copy = {from = "${sysroot}/lib/${target}/scoop.cli.slib", to = "${work}/artifacts/scoop/scoop.cli/0.1.0/cone.slib"}}]
+files = [
+  {copy = {from = "${sysroot}/lib/${target}/scoop.cli.slib", to = "${work}/artifacts/scoop/scoop.cli/0.1.0/cone.slib"}},
+  {copy = {from = "${sysroot}/lib/${target}/scoop.std.slib", to = "${work}/artifacts/scoop/scoop.std/0.1.0/cone.slib"}},
+]
 
 [[steps]]
 name = "reject"

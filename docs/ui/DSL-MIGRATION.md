@@ -130,7 +130,7 @@ Props、具体 Component／Element 类型和 View 仍是同一条构造与挂载
 | --- | --- | --- |
 | [WindowAttributes](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/src/window.scoop)及 ApplicationOptions | `windowAttributes { ... }`／`applicationOptions { ... }`，构建可独立消费的创建配置；平台设置进入对应 builder | 覆盖 macOS titlebar／activation 和现有目标选项；同步更新 window／surface／UI 示例。createWindow、Application 创建和现有窗口操作保持明确执行时点 |
 | [Readline Config](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.readline/src/config.scoop) | `readlineConfig { ... }`，按 history、completion、键盘和显示配置组织 | 更新配置消费、examples、普通行为与既有 PTY 定向测试；描述构造不读取输入或创建编辑 session |
-| [Command](../../sysroot/src/scoop.platform/src/process/command.scoop) | `command(executable) { ... }`，收集参数、环境、工作目录及 stdio | executable 必需，参数／环境输出快照；默认环境和目录的取值时点写入规范；spawn、PATH 查找与文件／管道所有权保持显式 |
+| [Command](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.platform/src/process/command.scoop) | `command(executable) { ... }`，收集参数、环境、工作目录及 stdio | executable 必需，参数／环境输出快照；默认环境和目录的取值时点写入规范；spawn、PATH 查找与文件／管道所有权保持显式 |
 
 ### 3.4 已审查但不扩为 DSL 的入口
 

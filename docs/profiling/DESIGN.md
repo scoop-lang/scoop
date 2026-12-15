@@ -640,7 +640,7 @@ LIR 将这份分布和实际发射函数的独立入口次数传给 codegen，�
 | --- | --- | --- |
 | 多路分支与循环 | 为 MIR `switch` 的 default 和各 case 按 case 值编号。沿最终后继顺序传给 LLVM，default 排首位。合并、复制后只有能唯一对应的计数可用。循环先在现有小循环部分展开上试用入口、回边与全局热度估计收益，沿用现有合法性和 GC poll 条件。 | default、A、B 的计数为 3、90、7 时，交换两个 case 后 LLVM 权重须为 3、7、90。覆盖两个 case 共用后继、零次 default、反向分布和缺测。用热、冷两个已满足展开条件的循环核对选择、尾段、异常出口和 poll 间距。平均迭代次数只作收益估计。[多路分支负载](../../tests/benchmarks/dispatch/multiway) · [LLVM switch 权重](https://releases.llvm.org/22.1.0/docs/BranchWeightMetadata.html#switchinst) |
 | 间接调用目标 | 对保留下来的 Scoop 函数指针或闭包回调收集实际目标次数。训练构建把进程内目标映射到稳定的 callable 身份。先为占优且签名、ABI 可解析的目标生成一个带检查的直接调用，沿用闭包环境和原间接调用慢路。 | 用 99∶1 训练，再用反向比例和训练外第三目标执行。另用不同捕获值调用同一闭包正文。核对返回、抛出、移动 GC、目标与实参单次求值，以及实际守卫和慢路。无法映射的目标计入未归属统计。若真实热点有两个高频可解析目标，再单独对比普通分派、单守卫与双守卫的收益和代码增长。 |
-| 内存操作长度 | 从已有字节复制中的动态长度 `memcpy`／`memmove` 开始。按站点记录常见长度和其余次数，仅在实际长度等于被选常量时走定长快路。训练探针置于取得托管对象派生地址之前，复制仍遵守原边界、重叠及写屏障规则。 | 用以 16 字节为主、留出以长拷贝为主的输入检查长度分布和快慢路，覆盖零长度、重叠的 move 和非常见长度。逐字节核对输出及 LLVM 复制种类，在实际字节缓冲负载上测量端到端耗时和 text 增量。[字节复制 lowering](../../compiler/codegen/src/function/instruction/byte_copy.rs) · [标准库字节缓冲](../../sysroot/src/scoop.std/src/bytes/byte_builder.scoop) |
+| 内存操作长度 | 从已有字节复制中的动态长度 `memcpy`／`memmove` 开始。按站点记录常见长度和其余次数，仅在实际长度等于被选常量时走定长快路。训练探针置于取得托管对象派生地址之前，复制仍遵守原边界、重叠及写屏障规则。 | 用以 16 字节为主、留出以长拷贝为主的输入检查长度分布和快慢路，覆盖零长度、重叠的 move 和非常见长度。逐字节核对输出及 LLVM 复制种类，在实际字节缓冲负载上测量端到端耗时和 text 增量。[字节复制 lowering](../../compiler/codegen/src/function/instruction/byte_copy.rs) · [标准库字节缓冲](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.std/src/bytes/byte_builder.scoop) |
 
 每个子项分别与“同一 profile、关闭该子项”的构建比较。已知热度改变却没有改变任何实际决策时，记录覆盖和原因。守卫或展开带来的净收益及留出回退分别报告。
 

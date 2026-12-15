@@ -13,7 +13,7 @@
 
 ## 组合 Option/Result，保留失败信息
 
-Option 的组合扩展由 `scoop.std` 提供，package 为 `scoop`；源码在 `<SYSROOT>/src/scoop.std/src/results/option.scoop`。manifest 必须声明实际直接使用的 std 依赖。
+Option 的组合扩展由 `scoop.std` 提供，package 为 `scoop`；源码在 [scoop-base-cones](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.std/src/results/option.scoop)。使用这些扩展需要显式声明 std 依赖。
 
 | 操作需求                     | 查询现有 API | 需要核对的区别                                     |
 | ---------------------------- | ------------ | -------------------------------------------------- |

@@ -1,13 +1,13 @@
 [
   {
     "code": "E2102",
-    "message": "expected scoop:scoop.platform from sysroot/artifact search roots, source declares scoop:scoop.different:0.1.0",
+    "message": "expected scoop:scoop.test from sysroot/artifact search roots, source declares scoop:scoop.different:0.1.0",
     "notes": [],
     "origin": {
-      "end": 145,
+      "end": 141,
       "kind": "host",
       "path": "${work}/cone/Cone.toml",
-      "start": 138
+      "start": 134
     },
     "severity": "error"
   }

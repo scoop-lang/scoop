@@ -118,13 +118,13 @@
 
 ### 4.1 当前已经是平坦存储
 
-[HashStorage](../../sysroot/src/scoop.std/src/collections/hash_storage.scoop) 采用开放寻址和线性探测，状态 0/1/2 表示空/占用/删除，75% occupied 时清理或增长。它没有每个 entry 一个链表节点：K、V、缓存 Long hash 内联在 `MaybeUninit<HashEntry<K,V>>` 中。
+[HashStorage](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.std/src/collections/hash_storage.scoop) 采用开放寻址和线性探测，状态 0/1/2 表示空/占用/删除，75% occupied 时清理或增长。它没有每个 entry 一个链表节点：K、V、缓存 Long hash 内联在 `MaybeUninit<HashEntry<K,V>>` 中。
 
 明确的额外成本包括：
 
 - 状态数组用 Int，每槽 4 B，探测逐槽进行。
 - `start` 使用动态 `% capacity`；ARM64 实际保留 `sdiv + msub` 和可抛出的除零后备，没有自动变成掩码。采用 mask 前须让所有容量路径保持二次幂；当前接近上界的分支会选择 `INT64_MAX`，不能直接机械替换 `%`。
-- 未命中插入先 [locate](../../sysroot/src/scoop.std/src/collections/hash_map.scoop) 再 vacant，从起点探测两次；中间若没有 rehash，可以复用第一次找到的空位/墓碑。
+- 未命中插入先 [locate](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.std/src/collections/hash_map.scoop) 再 vacant，从起点探测两次；中间若没有 rehash，可以复用第一次找到的空位/墓碑。
 - 普通探测循环逐槽检查状态数组和元素数组边界，并执行 loop poll；基线没有把整段探测变成 SIMD。
 - Long key 的实际路径仍有 hash helper、ModificationCounter.check 和 start 调用；hash/equals 后的版本检查也保留。编译器可研究对真实、可见且无写副作用正文的证明与内联，但 NoGC 不等于无副作用，不能删除任意用户回调的重入检查。
 
@@ -184,7 +184,7 @@ Abseil 的设计明确要求 hash 在整个 bit 空间有良好分布。Scoop �
 
 还要保持现有普通语义：替换 value 保留原 key 对象；替换不让 iterator 结构失效；用户 hash/equals 抛出前不提交结构变化；回调重入后检查已有修改状态；删除清空整个退出使用的 wrapper，不能只改 control byte 留住引用。
 
-[HashSet](../../sysroot/src/scoop.std/src/collections/hash_set.scoop) 直接复用 HashMap；[LinkedHashMap](../../sysroot/src/scoop.std/src/collections/linked_map.scoop) 的 positions 也依赖 HashMap 的内部 locate/slot 接口。分组改造需要同步这两个实际消费者，并保留 LinkedHashMap 的插入顺序。K/V 继续用普通托管数组和 typed GC scan；C/Rust 的通用原生 hashmap 不能直接接管 Scoop 的引用及回调合同。
+[HashSet](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.std/src/collections/hash_set.scoop) 直接复用 HashMap；[LinkedHashMap](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.std/src/collections/linked_map.scoop) 的 positions 也依赖 HashMap 的内部 locate/slot 接口。分组改造需要同步这两个实际消费者，并保留 LinkedHashMap 的插入顺序。K/V 继续用普通托管数组和 typed GC scan；C/Rust 的通用原生 hashmap 不能直接接管 Scoop 的引用及回调合同。
 
 ## 5. 推荐推进顺序
 

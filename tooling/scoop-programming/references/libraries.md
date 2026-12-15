@@ -4,7 +4,7 @@
 
 读取 UTF-8 编码的单个字节可用 `text.getUtf8ByteAt(i)`，其中 `0L <= i < text.byteLength`。例如 `"雪".getUtf8ByteAt(1L).toUByte()` 返回 `155u` 的八位值。遍历 Unicode 标量使用 `for (ch in text)`。
 
-拼装已知长度的字节序列时，用 `scoop.bytes.ByteArrayBuilder(initialCapacity = length)` 预留空间。初始 `size` 为零，写满后仍可追加。长度未知时用无参构造，`toByteArray()` 返回独立快照。[字节构建示例](../../../sysroot/src/scoop.std/examples/text_and_bytes.scoop)
+拼装已知长度的字节序列时，用 `scoop.bytes.ByteArrayBuilder(initialCapacity = length)` 预留空间。初始 `size` 为零，写满后仍可追加。长度未知时用无参构造，`toByteArray()` 返回独立快照。[字节构建示例](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.std/examples/text_and_bytes.scoop)
 
 已有字节数组可用 `src.copyInto(dst, sourceOffset, destinationOffset, count)` 写入受检区间，可写数组的重叠搬迁保留原字节顺序。`dst.copyOfPrefix(count)` 导出独立的不可变前缀。计算单调时钟上的有限超时可用 `MonotonicTimeSource.now().deadlineAfter(limit)`，随后直接比较截止时间。
 
@@ -12,10 +12,10 @@
 
 ## 查找顺序
 
-1. 用 `scoop api search "Option orElse"` 等命令按名称、库、receiver 与说明查找，再用 `scoop api show orElse --cone scoop.std` 读取全部重载。`--format json` 保留 signature、receiver、属性 getter/setter 可见性、documentation、source 和 imports；从 imports 的 coordinate 声明依赖，从 path 取得实际导入路径。关键字或含空格的名称使用反引号。
+1. 工具链随附 core 和 test 的文档。查询 std、platform 等 registry 库时，先从依赖该库的项目运行 `scoop doc . --output-dir ./api-docs`，查询时传 `--docs ./api-docs`。用 `scoop api search "Option orElse"` 等命令按名称、库、receiver 与说明查找，再用 `scoop api show orElse --cone scoop.std` 读取全部重载。`--format json` 保留 signature、receiver、属性 getter/setter 可见性、documentation、source 和 imports；从 imports 的 coordinate 声明依赖，从 path 取得实际导入路径。关键字或含空格的名称使用反引号。
 2. 默认查询安装根的宿主默认目标；应用选择其他目标时传 `--target`。自己的文档用 `scoop doc . --output-dir ./api-docs` 显式生成，再传 `--docs ./api-docs` 查询。文档缺失时工具会报告读取错误；不要把它解释为 API 不存在，也不要通过查询隐式重建工具链。
-3. `<SYSROOT>/docs/index.html` 是离线页面入口，选择实际目标；`<SYSROOT>/src/<cone>/examples/README.md` 和库根 README 提供完整用法及运行条件。
-4. 对未记录的行为、默认值正文或尚不确定的组合，用 `rg` 在该库的源码和测试定位实际声明。例如 `rg -n 'fun decodeFromString|fun encodeToString' <SYSROOT>/src/scoop.json`。查找 package、可见性、泛型条件、默认参数和 suspend 标记。文档的 `…` 表示省略默认表达式，不能当作实际值。
+3. `<SYSROOT>/docs/index.html` 是离线页面入口，选择实际目标；库源码中的 `examples/README.md` 和库根 README 提供完整用法及运行条件。
+4. 对未记录的行为、默认值正文或尚不确定的组合，用 `rg` 在该库的源码和测试定位实际声明。例如 `rg -n 'fun decodeFromString|fun encodeToString' <base-checkout>/src/scoop.json`。查找 package、可见性、泛型条件、默认参数和 suspend 标记。文档的 `…` 表示省略默认表达式，不能当作实际值。
 5. API 文档不代表库已进入当前项目。核对 Cone 的准确坐标，声明直接使用的库并添加 import；源码依赖使用项目指定版本。文档里没有的说明保持未知，不依据名称猜测资源责任或异常。
 
 编辑器已有 Scoop LSP 时，利用诊断、补全、签名、跳转定义、引用和重命名核对项目语义。LSP 不代替正式 CLI 构建／测试，也不负责安装工具链。
@@ -158,7 +158,7 @@ struct User(val name: String, val note: String? = None) {
 
 ## 线程和工作线程池
 
-从 `scoop.platform.concurrent` 导入 `Thread`、`ThreadAttributes`、`threadAttributes`、`ThreadPriority` 与 `CpuSet`。默认用 `Thread.start { … }.join()`，需要配置时用 `Thread.start(ThreadAttributes(name = "worker", stackSize = 2097152L)) { … }.join()`。栈大小按字节计，0 沿用默认值。`threadAttributes { onStart { … } }` 的初始化在新线程执行，启动方等待其完成。初始化失败从 start 抛出，正文失败从 join 抛出。只有已知可用的逻辑 CPU 才适合设置 `cpuAffinity`，Apple 不支持精确绑核。POSIX 上可用 `scoop.platform.native.withPthreadAttributes` 在创建者上临时借用 `pthread_attr_t`，详见[平台库说明](../../../sysroot/src/scoop.platform/README.md#配置线程)。
+从 `scoop.platform.concurrent` 导入 `Thread`、`ThreadAttributes`、`threadAttributes`、`ThreadPriority` 与 `CpuSet`。默认用 `Thread.start { … }.join()`，需要配置时用 `Thread.start(ThreadAttributes(name = "worker", stackSize = 2097152L)) { … }.join()`。栈大小按字节计，0 沿用默认值。`threadAttributes { onStart { … } }` 的初始化在新线程执行，启动方等待其完成。初始化失败从 start 抛出，正文失败从 join 抛出。只有已知可用的逻辑 CPU 才适合设置 `cpuAffinity`，Apple 不支持精确绑核。POSIX 上可用 `scoop.platform.native.withPthreadAttributes` 在创建者上临时借用 `pthread_attr_t`，详见[平台库说明](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.platform/README.md#配置线程)。
 
 `scoop.concurrent` 的 `multiThreadExecutor` 和 `scoop.asyncio` 的 `asyncRuntime` 用 `threadAttributes = settings` 或 `threadAttributesByIndex { index -> ThreadAttributes(name = f"cpu-${index}") }` 配置协程 worker。阻塞线程在独立的 `blocking { … }` 中配置，编号分别从 0 开始。`eventLoop` 只配置自己的阻塞池。借用池在创建 `BlockingTaskPool` 时指定属性。
 

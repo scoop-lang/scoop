@@ -1,7 +1,7 @@
 [
   {
     "code": "E2113",
-    "message": "cycle in locked dependency graph at scoop:scoop.platform:0.1.0",
+    "message": "cycle in locked dependency graph at scoop:scoop.test:0.1.0",
     "notes": [],
     "origin": {
       "kind": "none"

@@ -7,53 +7,49 @@ tags = ["driver", "single-file", "dependencies", "negative"]
 
 [[steps]]
 name = "prepare"
-files = [{"copy" = {"from" = "${sysroot}/lib/${target}/scoop.core.slib", "to" = "${work}/core-only/lib/${target}/scoop.core.slib"}}, {"write" = {"path" = "${work}/default.scoop", "data" = "//! dep: scoop:scoop.core:0.1.0\n//! dep: scoop:scoop.std:0.1.0\nfun main() {}\n"}}, {"write" = {"path" = "${work}/missing.scoop", "data" = "//! dep: dev.missing:absent:1.0.0\nfun main() {}\n"}}, {"write" = {"path" = "${work}/previous.slib", "data" = "previous artifact"}}]
+files = [
+  {write = {path = "${work}/default.scoop", data = "//! dep: scoop:scoop.core:0.1.0\n//! dep: scoop:scoop.test:0.1.0\nfun main() {}\n"}},
+  {write = {path = "${work}/undeclared.scoop", data = "import scoop.collections.listOf\nfun main() {}\n"}},
+  {write = {path = "${work}/plain.scoop", data = "fun main() {}\n"}},
+  {write = {path = "${work}/previous.slib", data = "previous artifact"}},
+]
 
 [[steps]]
-name = "missing_std"
-argv = ["${scoop}", "build", {"each" = "${link_args}"}, "--release", "--message-format", "json", "--cache-dir", "${cache}", "--target-dir", "${work}/target", "${work}/default.scoop", "--sysroot", "${work}/core-only"]
+name = "undeclared_std"
+argv = ["${scoop}", "check", "${work}/undeclared.scoop", {each = "${compile_args}"}, "--release", "--offline", "--sysroot", "${sysroot}", "--cache-dir", "${cache}", "--message-format", "json"]
 exit = 1
 stdout = ""
 stderr = ""
 json = "stderr"
-diagnostics = {"file" = "missing_std.diagnostics.json"}
-
-[[steps]]
-name = "missing_explicit"
-argv = ["${scoop}", "build", {"each" = "${link_args}"}, "--release", "--message-format", "json", "--cache-dir", "${cache}", "--target-dir", "${work}/target", "${work}/missing.scoop", "--sysroot", "${sysroot}"]
-exit = 1
-stdout = ""
-stderr = ""
-json = "stderr"
-diagnostics = {"file" = "missing_explicit.diagnostics.json"}
+diagnostics = [{code = "E0406", message = "import target is not available in the current compilation unit", notes = [], origin = {kind = "source", cone = "00769af7cd4a85d98841cd63dabb8e73c4d41bce56f5e225f7295dd27c3f39b6", path = "main.scoop", start = 7, end = 31}, severity = "error"}]
 
 [[steps]]
 name = "missing_direct"
 argv = ["${scoopc}", "build", "${work}/default.scoop", {"each" = "${compile_args}"}, "--profile", "release", "--sysroot", "${sysroot}", "--out-slib", "${work}/previous.slib"]
 exit = 1
 stdout = ""
-stderr = "error[E2107]: manifest dependency set does not equal the direct artifact set: declared [ConeCoordinate { group: \"scoop\", name: \"scoop.std\", version: \"0.1.0\" }, ConeCoordinate { group: \"scoop\", name: \"scoop.core\", version: \"0.1.0\" }], actual [ConeCoordinate { group: \"scoop\", name: \"scoop.core\", version: \"0.1.0\" }]\n"
+stderr = "error[E2107]: manifest dependency set does not equal the direct artifact set: declared [ConeCoordinate { group: \"scoop\", name: \"scoop.test\", version: \"0.1.0\" }, ConeCoordinate { group: \"scoop\", name: \"scoop.core\", version: \"0.1.0\" }], actual [ConeCoordinate { group: \"scoop\", name: \"scoop.core\", version: \"0.1.0\" }]\n"
 checks = [{"file" = "${work}/previous.slib", "equals" = "previous artifact"}]
 
 [[steps]]
 name = "wrong_role"
-argv = ["${scoopc}", "build", "${work}/default.scoop", {"each" = "${compile_args}"}, "--profile", "release", "--sysroot", "${sysroot}", "--out-slib", "${work}/previous.slib", "--support-slib", "${sysroot}/lib/${target}/scoop.std.slib"]
+argv = ["${scoopc}", "build", "${work}/default.scoop", {"each" = "${compile_args}"}, "--profile", "release", "--sysroot", "${sysroot}", "--out-slib", "${work}/previous.slib", "--support-slib", "${sysroot}/lib/${target}/scoop.test.slib"]
 exit = 1
 stdout = ""
-stderr = "error[E2107]: manifest dependency set does not equal the direct artifact set: declared [ConeCoordinate { group: \"scoop\", name: \"scoop.std\", version: \"0.1.0\" }, ConeCoordinate { group: \"scoop\", name: \"scoop.core\", version: \"0.1.0\" }], actual [ConeCoordinate { group: \"scoop\", name: \"scoop.core\", version: \"0.1.0\" }]\n"
+stderr = "error[E2107]: manifest dependency set does not equal the direct artifact set: declared [ConeCoordinate { group: \"scoop\", name: \"scoop.test\", version: \"0.1.0\" }, ConeCoordinate { group: \"scoop\", name: \"scoop.core\", version: \"0.1.0\" }], actual [ConeCoordinate { group: \"scoop\", name: \"scoop.core\", version: \"0.1.0\" }]\n"
 checks = [{"file" = "${work}/previous.slib", "equals" = "previous artifact"}]
 
 [[steps]]
 name = "extra_direct"
-argv = ["${scoopc}", "build", "${work}/default.scoop", {"each" = "${compile_args}"}, "--profile", "release", "--sysroot", "${sysroot}", "--out-slib", "${work}/previous.slib", "--direct-slib", "${sysroot}/lib/${target}/scoop.std.slib", "--direct-slib", "${sysroot}/lib/${target}/scoop.json.slib"]
+argv = ["${scoopc}", "build", "${work}/plain.scoop", {"each" = "${compile_args}"}, "--profile", "release", "--sysroot", "${sysroot}", "--out-slib", "${work}/previous.slib", "--direct-slib", "${sysroot}/lib/${target}/scoop.test.slib"]
 exit = 1
 stdout = ""
-stderr = "error[E2107]: manifest dependency set does not equal the direct artifact set: declared [ConeCoordinate { group: \"scoop\", name: \"scoop.std\", version: \"0.1.0\" }, ConeCoordinate { group: \"scoop\", name: \"scoop.core\", version: \"0.1.0\" }], actual [ConeCoordinate { group: \"scoop\", name: \"scoop.std\", version: \"0.1.0\" }, ConeCoordinate { group: \"scoop\", name: \"scoop.json\", version: \"0.1.0\" }, ConeCoordinate { group: \"scoop\", name: \"scoop.core\", version: \"0.1.0\" }]\n"
+stderr = "error[E2107]: manifest dependency set does not equal the direct artifact set: declared [ConeCoordinate { group: \"scoop\", name: \"scoop.core\", version: \"0.1.0\" }], actual [ConeCoordinate { group: \"scoop\", name: \"scoop.test\", version: \"0.1.0\" }, ConeCoordinate { group: \"scoop\", name: \"scoop.core\", version: \"0.1.0\" }]\n"
 checks = [{"file" = "${work}/previous.slib", "equals" = "previous artifact"}]
 
 [[steps]]
-name = "explicit_defaults_merge"
-argv = ["${scoopc}", "build", "${work}/default.scoop", {"each" = "${compile_args}"}, "--profile", "release", "--sysroot", "${sysroot}", "--out-slib", "${work}/previous.slib", "--direct-slib", "${sysroot}/lib/${target}/scoop.std.slib"]
+name = "explicit_core_merges"
+argv = ["${scoopc}", "build", "${work}/default.scoop", {"each" = "${compile_args}"}, "--profile", "release", "--sysroot", "${sysroot}", "--out-slib", "${work}/previous.slib", "--direct-slib", "${sysroot}/lib/${target}/scoop.test.slib"]
 exit = 0
 stdout = ""
 stderr = ""

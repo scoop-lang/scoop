@@ -84,7 +84,7 @@ files = [
 
 [[steps]]
 name = "compile"
-argv = ["${scoopc}", "build", "${root}", "--profile", "release", {each = "${compile_args}"}, "--sysroot", "${sysroot}", "--direct-slib", "${sysroot}/lib/${target}/scoop.std.slib", "--generator", "test.peer=generator", "--out-slib", "${work}/failed.slib", "--emit", "generated", "--dump-dir", "${work}/dumps"]
+argv = ["${scoopc}", "build", "${root}", "--profile", "release", {each = "${compile_args}"}, "--sysroot", "${sysroot}", "--generator", "test.peer=generator", "--out-slib", "${work}/failed.slib", "--emit", "generated", "--dump-dir", "${work}/dumps"]
 exit = 1
 stdout = ""
 stderr = "${expected}"

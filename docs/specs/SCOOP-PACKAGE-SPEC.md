@@ -25,7 +25,7 @@ Swift 生产声明、两套锁文件的职责、driver 交接与失效规则分�
 
 `scoop-pm` 是独立可执行程序和可独立测试的 Rust crate，不依赖 LLVM 或编译 stage 实现。driver 不链接 resolver、Git 或 HTTP 客户端。共享代码限于 manifest 数据、精确图/请求的数据格式和已有产物 reader；不另建任务 DSL、通用插件系统或服务进程。
 
-`driver` 库的源码 Cone 入口同样只接受已通过 PM 协议边界检查的精确图，不保留从原始 manifest 查找来源的旁路。其单 Cone 配置通过展开字段组装，不重新解析文本；包图的版本、来源及闭合性沿 PM 结果复用，driver 只建立实际构建顺序与 direct/support 投影。单文件入口继续读取自己的精确依赖头，并查找预编译产物闭包。
+`driver` 库的源码 Cone 入口同样只接受已通过 PM 协议边界检查的精确图，不保留从原始 manifest 查找来源的旁路。其单 Cone 配置通过展开字段组装，不重新解析文本；包图的版本、来源及闭合性沿 PM 结果复用，driver 只建立实际构建顺序与 direct/support 投影。单文件入口读取自己的精确依赖头，按 §4.1 准备额外依赖。
 
 `scoop pm <command> …` 等价于 `scoop-pm <command> …`，转发剩余 argv、退出状态及标准流。默认使用 `scoop` 同目录的配套程序，允许 `--package-manager <path>` 显式选择。`pm` 是明确的配套入口，优先于现有 `<SYSROOT>/commands/` 外部命令查找；该既有机制保持，不增加新的插件框架。
 
@@ -190,15 +190,17 @@ path = "tests-cones/input"
 | Git | `{ git = "https://host/repo.git", … }` 或 `{ github = "owner/repo", … }`；见 4.2 |
 | Registry | 字符串要求，或 `{ version = "1.2.0", registry = "https://host/index/" }`；version 必需 |
 | Artifact | `{ artifact = "../lib.slib", version = "=1.2.0" }`；必须为精确要求，消费现有 `.slib` |
-| Sysroot | 无显式来源的 `scoop:scoop.core`、`scoop:scoop.std`、`scoop:scoop.test`、`scoop:scoop.platform`；使用所选 target 的已发布系统库，版本必须满足声明 |
+| Sysroot | 无显式来源的 `scoop:scoop.core`、`scoop:scoop.test`；使用所选 target 的已发布系统库，版本必须满足声明 |
 
 path、git/github、registry、artifact 互斥。registry 使用规范化的 HTTP(S) base URL：统一 scheme/host 大小写、默认端口与结尾 `/`，不接受 query/fragment 或内嵌凭据，不按重定向猜测其他 registry 等价性。首版直接使用 URL，不需要全局 registry 别名服务。
 
 未显式指定 registry 的普通依赖依次使用声明所在 Cone 的 `[registry].default`、所属 workspace 根的该字段、调用者配置文件中的默认值。用户配置位置为平台配置目录的 `scoop/config.toml`，使用同一 `[registry] default` 字段。未配置时使用 `https://registry.scoop-lang.org/`。为保证远端清单可移植，Git Cone 的普通 registry 依赖使用自身或所属 workspace 的 URL，缺省使用同一官方地址；发布的 registry 包必须展开全部 URL，不采用消费者配置。用户配置不改写已明确的来源。
 
-四个系统 Cone 的裸依赖优先使用显式 artifact search roots，找不到满足要求的候选时使用 `<sysroot>/lib/<target>/<name>.slib`，不去默认 registry 搜索。候选必须满足版本要求，且是目标兼容的 library；不同版本参与普通版本选择，同坐标的多个不同内容候选报歧义。隐式 core 固定为 `scoop:scoop.core:0.1.0`，全图复用已选显式 core，否则使用 sysroot。显式来源失败不切换其他来源。旧 lock 若将迁出库记为 sysroot，重新 resolve 会把当前目标记录更新为 registry；锁定模式要求先更新该条记录。
+两个系统 Cone 的裸依赖优先使用显式 artifact search roots，找不到满足要求的候选时使用 `<sysroot>/lib/<target>/<name>.slib`，不去默认 registry 搜索。候选必须满足版本要求，且是目标兼容的 library；不同版本参与普通版本选择，同坐标的多个不同内容候选报歧义。隐式 core 固定为 `scoop:scoop.core:0.1.0`，全图复用已选显式 core，否则使用 sysroot。显式来源失败不切换其他来源。旧 lock 若将迁出库记为 sysroot，重新 resolve 会把当前目标记录更新为 registry；锁定模式要求先更新该条记录。
 
-其余 group:name 的普通 manifest 裸依赖使用 registry；`--cone-path` 不再充当其多源回退。单文件模式、artifact-only 链接和已有 `.slib` 传递依赖仍按原有精确 coordinate 搜索规则工作。
+其余 group:name 的普通 manifest 裸依赖使用 registry；`--cone-path` 不再充当其多源回退。artifact-only 链接和已有 `.slib` 传递依赖仍按原有精确 coordinate 搜索规则工作。
+
+单文件 build、run、check 的唯一隐式依赖是 core。每条 `//! dep: group:name:version` 指定精确版本，不限制 group 或包名。显式 `--cone-path` 的精确产物优先，系统库由 sysroot 提供，其余直接依赖使用用户配置的缺省 registry，未配置时使用官方 registry。传递依赖按包中声明的来源与版本要求求解。单文件不读取邻近 workspace 或其锁。额外依赖复用包缓存、按目标锁定、离线与冻结选项，缺省锁在包缓存中按单文件路径区分，可用 `--lockfile` 指定。未声明其他依赖时无需访问 registry 或启动 PM。
 
 ### 4.2 Git 与 GitHub
 
@@ -342,12 +344,13 @@ driver 消费的是 lock 的精确图和本次已准备好的本地输入。port
 
 消息中的 host path 保存平台编码标签与标准 Base64 字节字符串，无损表示 Unix 字节和 Windows WTF-16LE；不使用整数数组或有损 UTF-8 转换。源码节点除解析后的实际 Cone 根外保留输入定位目录 `input_root`，供编译期 include 的路径范围判断；这一定位不改变 Cone 身份。
 
-请求的必需信息是：协议版本、cwd/显式 root、成员选择、purpose、canonical target、sysroot、artifact search roots、PM cache 位置和 locked/offline 策略；可选指定 lock 路径。profile、编译参数、native 工具位置和输出调度不参与求解。响应的必需信息是：协议版本、workspace/lock 位置、所选解析单位，以及每个单位的完整精确节点和边。节点用 `SourceCone` 或 `PrebuiltCone` 闭合表示：
+请求的必需信息是：协议版本、cwd/显式 root、成员选择、purpose、canonical target、sysroot、artifact search roots、PM cache 位置和 locked/offline 策略；可选指定 lock 路径。profile、编译参数、native 工具位置和输出调度不参与求解。响应的必需信息是：协议版本、workspace/lock 位置、所选解析单位，以及每个单位的完整精确节点和边。节点分为 `SingleFile`、`SourceCone` 和 `PrebuiltCone`。
 
+- SingleFile 仅作为根，保留脚本路径、头部依赖和各条声明的位置。
 - SourceCone：完整 coordinate、kind、本地 Cone 根、已展开的 manifest 生产配置、所选根需要的测试配置、manifest 诊断来源，以及已绑定的精确 direct 边和测试边。配置含现有源码选择、native 声明、Windows executable 的 subsystem／RC 设置和文档元数据，不含源码正文或完整输入镜像。Windows 设置按语言规范 12.2 解析，保留到单 Cone 编译配置；PM 不读取 RC 内容或发现资源工具。
 - PrebuiltCone：完整 coordinate、本地 `.slib` 位置和精确依赖记录；sysroot 和 artifact 来源均落实为该形式。PM 提取过的必要摘要可随结果交付，但不能作为跳过实际 reader 所需格式/ABI 检查的授权凭据。
 
-版本 16 的共享数据类型位于 `scoop-protocol`，不依赖 PM 的求解或获取实现。请求字段为 `version/cwd/input/members/subprojects/purpose/require_native/target/sysroot/artifact_roots/package_cache/lockfile/locked/offline`；`members` 区分 `default`、`all` 和 `packages`。可选的 `subprojects` 指定角色和单项名称或该角色的全部项目。purpose 为 `production/test`。`require_native` 区分需要原生交付的 build/run/test 与仅需前端输入的 check/doc/metadata。缓存分别保存两种 prepare 结果。响应使用 `version/workspace/lockfile/resolutions`，每个 resolution 包含根相对路径、根 coordinate、purpose、target 和 nodes。节点包含 `cone`、精确 `dependencies` 与 `test_dependencies`；`cone.input` 区分 `source/prebuilt`。source 携带 `shared_source`：PM 已选的 Git／registry 来源为 true，普通 workspace／path 来源为 false；driver 据此约束 Swift 根 lock 的写入，不检查文件系统来源。source 的配置以 `static_libraries` 提供所选目标的逻辑库名到本地文件路径的绑定，driver 在单 Cone 编译前投影掉文件信息。source 的 native include 保留普通路径／target sysroot 相对路径种类；交付完整 `ParsedConeManifest`、本地根、原清单路径与文本、展开的文档 metadata。原清单文本仅服务诊断，不作为再次解析的输入；继承条目的诊断 span 指向成员的继承声明。prebuilt 交付本地路径和已有 `ArtifactManifestSummaryV1` 的 canonical CBOR 字节表示，复用既有摘要格式。
+版本 17 的共享数据类型位于 `scoop-protocol`，不依赖 PM 的求解或获取实现。请求字段为 `version/cwd/input/members/subprojects/purpose/require_native/target/sysroot/rebuild_cones/system_library_root/artifact_roots/package_cache/lockfile/locked/offline`；`members` 区分 `default`、`all`、`packages` 和 `single_file`。单文件请求携带已解析的依赖及原始 span，目标为 production，不选择子项目。可选的 `subprojects` 指定角色和单项名称或该角色的全部项目。purpose 为 `production/test`。`require_native` 区分需要原生交付的 build/run/test 与仅需前端输入的 check/doc/metadata。缓存分别保存两种 prepare 结果。响应使用 `version/workspace/lockfile/resolutions`，每个 resolution 包含根相对路径、根 coordinate、purpose、target 和 nodes。节点包含 `cone`、精确 `dependencies` 与 `test_dependencies`；`cone.input` 区分 `single_file/source/prebuilt`。source 携带 `shared_source`：PM 已选的 Git／registry 来源为 true，普通 workspace／path 来源为 false；driver 据此约束 Swift 根 lock 的写入，不检查文件系统来源。source 的配置以 `static_libraries` 提供所选目标的逻辑库名到本地文件路径的绑定，driver 在单 Cone 编译前投影掉文件信息。source 的 native include 保留普通路径／target sysroot 相对路径种类；交付完整 `ParsedConeManifest`、本地根、原清单路径与文本、展开的文档 metadata。原清单文本仅服务诊断，不作为再次解析的输入；继承条目的诊断 span 指向成员的继承声明。prebuilt 交付本地路径和已有 `ArtifactManifestSummaryV1` 的 canonical CBOR 字节表示，复用既有摘要格式。
 
 生产配置只包含生产依赖；仅所选测试根绑定测试配置，传递依赖不携带可激活的测试边。源码配置中的原始 locator 不再参与 driver 发现：所有声明都已绑定到该解析单位内的精确 coordinate。隐式 core 保留在图的精确边中，不伪造原清单中的声明位置。协议边界检查版本、host path、节点/边对应关系及完整引用；不重做版本要求、workspace 继承和来源选择。
 
@@ -375,7 +378,7 @@ PM 启动、协议、求解或获取失败时，本次命令立即失败，不�
 
 `scoopc` 不读取 `Cone.toml` 或 `Cone.lock`，不处理 workspace、版本要求、来源定位或声明与产物的匹配。普通 Cone 的 build/check/test/doc 和 AST 观察均走上层 `scoop`；现有独立 manifest 入口退役，不为其增加新版清单适配。`scoopc` 保留精确 direct 集合、support 闭包、单版本、产物语义指纹和 target/ABI 的普通编译输入检查，不重复 PM 的版本范围判断。只观察 AST 时沿用不加载依赖产物的规则。
 
-single-file build/run 和 artifact-only `scoop link` 保持现有精确输入方式，不启动 PM、不读取邻近 workspace。低层单文件 `scoopc build/check` 仍可接收一个 `.scoop` 文件和显式 direct/support 产物；头部使用现有精确坐标，不引入包版本要求。普通 core 槽位与显式 core 自举参数保持。
+单文件依赖见 §4.1。artifact-only `scoop link` 保持现有精确输入方式，不启动 PM、不读取邻近 workspace。低层单文件 `scoopc build/check` 仍可接收一个 `.scoop` 文件和显式 direct/support 产物；头部使用现有精确坐标，不引入包版本要求。普通 core 槽位与显式 core 自举参数保持。
 
 需要分开编译和链接时使用 `scoop build --emit-slib`：仍经 PM/lock 准备完整图和正常单 Cone 编译，但将根 `.slib` 作为输出，不准备 runtime、不执行最终链接。`-o` 指定产物位置，默认成员输出名为 `<name>.slib`；单文件使用源文件 stem。JSON 成功结果的 `kind` 为 `artifact`，保留 root/dependencies 与编译观察，不含 runtime/link 字段。`--tests` 只与 `--emit-slib` 一起使用，选择 Test 锁定图和测试入口产物，默认仍为 Production；普通测试继续使用 `scoop test`。该输出选择不进入编译缓存键，后续普通 build 可直接复用 `.slib` 后链接。
 

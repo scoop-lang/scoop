@@ -25,15 +25,15 @@ files = [{"copy" = {"from" = "${provider.result.dependencies.1.path}", "to" = "$
 name = "run"
 argv = ["${scoop}", "run", "${fixture}/native.scoop", {"each" = "${link_args}"}, {"each" = "${options}"}, "--cone-path", "${work}/cones"]
 exit = 0
-stdout = "7\n00000000-0000-0000-0000-000000000000\n"
+stdout = "7\n"
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{"actual" = "${run.result.dependencies.length}", "equals" = 4}]
+checks = [{"actual" = "${run.result.dependencies.length}", "equals" = 3}]
 
 [[steps]]
 name = "direct"
-argv = ["${scoopc}", "build", "${fixture}/native.scoop", {"each" = "${compile_args}"}, "--profile", "release", "--sysroot", "${sysroot}", "--direct-slib", "${work}/cones/dev.facade/facade/1.0.0/cone.slib", "--direct-slib", "${sysroot}/lib/${target}/scoop.std.slib", "--support-slib", "${work}/cones/dev.leaf/leaf/1.0.0/cone.slib", "--out-slib", "${work}/direct.slib"]
+argv = ["${scoopc}", "build", "${fixture}/native.scoop", {"each" = "${compile_args}"}, "--profile", "release", "--sysroot", "${sysroot}", "--direct-slib", "${work}/cones/dev.facade/facade/1.0.0/cone.slib", "--support-slib", "${work}/cones/dev.leaf/leaf/1.0.0/cone.slib", "--out-slib", "${work}/direct.slib"]
 exit = 0
 stdout = ""
 stderr = ""
@@ -51,7 +51,7 @@ diagnostics = []
 name = "linked"
 argv = ["${work}/linked"]
 exit = 0
-stdout = "7\n00000000-0000-0000-0000-000000000000\n"
+stdout = "7\n"
 stderr = ""
 
 [[steps]]
@@ -89,7 +89,7 @@ files = [{"copy" = {"from" = "${updated_provider.result.dependencies.1.path}", "
 name = "updated_run"
 argv = ["${scoop}", "run", "${fixture}/native.scoop", {"each" = "${link_args}"}, {"each" = "${options}"}, "--cone-path", "${work}/cones"]
 exit = 0
-stdout = "8\n00000000-0000-0000-0000-000000000000\n"
+stdout = "8\n"
 stderr = ""
 json = "stderr"
 diagnostics = []

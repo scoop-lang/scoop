@@ -1,13 +1,13 @@
 [
   {
     "code": "E2401",
-    "message": "${work}/artifacts/scoop/scoop.platform/0.1.0/cone.slib: archive global magic is not canonical",
+    "message": "${work}/artifacts/scoop/scoop.test/0.1.0/cone.slib: archive global magic is not canonical",
     "notes": [],
     "origin": {
-      "end": 145,
+      "end": 141,
       "kind": "host",
       "path": "${work}/cone/Cone.toml",
-      "start": 138
+      "start": 134
     },
     "severity": "error"
   }

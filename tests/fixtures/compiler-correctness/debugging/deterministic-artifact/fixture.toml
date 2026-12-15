@@ -8,7 +8,7 @@ tags = ["debug-info", "artifacts", "compiler-correctness"]
 variants = [{name = "debug", vars = {profile = "debug"}}, {name = "release", vars = {profile = "release"}}]
 
 [vars]
-options = ["${root}", "--sysroot", "${sysroot}", "--direct-slib", "${sysroot}/lib/${target}/scoop.std.slib", "--debug-info", "full", "--out-slib", "${work}/program.slib"]
+options = ["${root}", "--sysroot", "${sysroot}", "--debug-info", "full", "--out-slib", "${work}/program.slib"]
 
 [[steps]]
 name = "first"

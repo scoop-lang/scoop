@@ -39,7 +39,7 @@ stderr = "error[E2014]: ${message}\n --> ${work}/main.scoop:${line}:1\n  |\n${sn
 
 [[steps]]
 name = "direct"
-argv = ["${scoopc}", "build", "${work}/main.scoop", {"each" = "${compile_args}"}, "--profile", "release", "--sysroot", "${sysroot}", "--direct-slib", "${sysroot}/lib/${target}/scoop.std.slib", "--out-slib", "${work}/previous.slib"]
+argv = ["${scoopc}", "build", "${work}/main.scoop", {"each" = "${compile_args}"}, "--profile", "release", "--sysroot", "${sysroot}", "--out-slib", "${work}/previous.slib"]
 exit = 1
 stdout = ""
 stderr = "error[E2014]: ${message}\n --> ${work}/main.scoop:${line}:1\n  |\n${snippet}\n"

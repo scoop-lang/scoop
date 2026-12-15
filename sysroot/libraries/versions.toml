@@ -1,6 +1,6 @@
 [base]
 repository = "https://github.com/scoop-lang/scoop-base-cones.git"
-revision = "dc0b60d32608e15944e8540a4e46b930f193113d72d5b573e70f4ca9e124c5da"
+revision = "7fa4416c1f86900119d8eb9232dbf440f0174e3c37a51466301cab23fead9c38"
 
 [ui]
 repository = "https://github.com/scoop-lang/scoop-ui.git"

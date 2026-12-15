@@ -32,7 +32,7 @@
 
 SDK 检查使用 `xcrun clang -fsyntax-only`，覆盖设备与模拟器的目标头文件。设备上的沙盒及文件系统行为仍以实际应用调用为准。[Apple 文件系统指南](https://developer.apple.com/library/archive/documentation/FileManagement/Conceptual/FileSystemProgrammingGuide/FileSystemOverview/FileSystemOverview.html) · [UIKit 数据保护状态](https://developer.apple.com/documentation/uikit/uiapplication/isprotecteddataavailable)
 
-首版向 macOS、Linux 提供完整的 Unix 文件接口，iOS 独立提供 UIKit 入口。当前 `Path`、`FileMetadata` 和 `PlatformException` 所属的 `scoop.platform` 只为 macOS 和 Linux 选择 POSIX 后端，iOS 尚缺这组库依赖和 FIFO 行为的真机验证。这个选择的代价是 iOS 调用方暂时无法用同一条 import 读取 Unix 文件元数据。[平台清单](../../sysroot/src/scoop.platform/Cone.toml) · [发行目标配置](../../scripts/release.toml)
+首版向 macOS、Linux 提供完整的 Unix 文件接口，iOS 独立提供 UIKit 入口。当前 `Path`、`FileMetadata` 和 `PlatformException` 所属的 `scoop.platform` 只为 macOS 和 Linux 选择 POSIX 后端，iOS 尚缺这组库依赖和 FIFO 行为的真机验证。这个选择的代价是 iOS 调用方暂时无法用同一条 import 读取 Unix 文件元数据。[平台清单](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.platform/Cone.toml) · [发行目标配置](../../scripts/release.toml)
 
 若同一份库代码确实需要在三端使用 `openat`、`fstat` 等接口，再评估给 iOS 发布 `scoop.os.nix.fs` 子集。届时用该调用方验证相同的路径表示、错误和 fd 所有权，并先解决 `Path`、`PlatformException` 等直接依赖在 iOS 上的供应。判断依据是该用例在真机上成立，以及共享公开 API 能省去多少调用方适配。
 
@@ -54,13 +54,13 @@ public fun Path.unixMetadata(followLinks: Boolean = true): UnixFileMetadata
 public fun Path.createFifo(mode: Int)
 ```
 
-`unixMetadata()` 默认调用一次 `stat`。`followLinks = false` 时调用一次 `lstat`，观察最后一个目录项自身，包括指向缺失目标的符号链接。`basic` 和其余字段从同一份 `struct stat` 生成。把已有 POSIX 实现中转换文件种类、权限和时间的部分提取给两个调用方共用，Scoop 侧沿用 `decodeFileMetadata`。[现有 POSIX 元数据转换](../../sysroot/src/scoop.platform/native/file_metadata.c) · [现有 Scoop 元数据解码](../../sysroot/src/scoop.platform/src/native/file_metadata.scoop)
+`unixMetadata()` 默认调用一次 `stat`。`followLinks = false` 时调用一次 `lstat`，观察最后一个目录项自身，包括指向缺失目标的符号链接。`basic` 和其余字段从同一份 `struct stat` 生成。把已有 POSIX 实现中转换文件种类、权限和时间的部分提取给两个调用方共用，Scoop 侧沿用 `decodeFileMetadata`。[现有 POSIX 元数据转换](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.platform/native/file_metadata.c) · [现有 Scoop 元数据解码](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.platform/src/native/file_metadata.scoop)
 
 `userId`、`groupId` 是所有者和所属组，`deviceId`、`inode` 分别来自 `st_dev`、`st_ino`，较窄标识按目标位宽保留位模式后零扩展。`linkCount` 是硬链接数，按库的计数约定转换为 `Long`，超出表示范围时抛 `ArithmeticException`。设备号与 inode 组合可比较当次观察到的文件身份，删除后的 inode 可能被重用。
 
-`createFifo(mode)` 创建文件系统中的命名管道节点，成功返回 `Unit`。调用者显式给出权限，例如 `path.createFifo(mode = 0x180)` 请求八进制 0600。沿用 `requireFileMode` 检查权限位，实际读写权限受进程 umask 影响。用目标头文件把已检查的值转换为 `mode_t` 后调用 `mkfifo`。Darwin 的 `mode_t` 是 16 位，直接照搬现有测试里的 `UInt` extern 声明会丢掉这个 ABI 差异。已有同名节点时保留 `EEXIST`，打开端点和删除节点分别使用现有 `File.open` 和 `Path.delete`。[已有 FIFO 调用方](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.asyncio/test-platform/unix/file_running_work.scoop) · [现有 mode 检查](../../sysroot/src/scoop.platform/src/native/file_options.scoop) · [Darwin 类型定义](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/sys/_types.h) · [mkfifo 语义](https://man7.org/linux/man-pages/man3/mkfifo.3.html)
+`createFifo(mode)` 创建文件系统中的命名管道节点，成功返回 `Unit`。调用者显式给出权限，例如 `path.createFifo(mode = 0x180)` 请求八进制 0600。沿用 `requireFileMode` 检查权限位，实际读写权限受进程 umask 影响。用目标头文件把已检查的值转换为 `mode_t` 后调用 `mkfifo`。Darwin 的 `mode_t` 是 16 位，直接照搬现有测试里的 `UInt` extern 声明会丢掉这个 ABI 差异。已有同名节点时保留 `EEXIST`，打开端点和删除节点分别使用现有 `File.open` 和 `Path.delete`。[已有 FIFO 调用方](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.asyncio/test-platform/unix/file_running_work.scoop) · [现有 mode 检查](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.platform/src/native/file_options.scoop) · [Darwin 类型定义](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/sys/_types.h) · [mkfifo 语义](https://man7.org/linux/man-pages/man3/mkfifo.3.html)
 
-两个接口都通过 `Path.withNativePath` 同步借用原始路径字节。失败在原生调用返回时捕获 errno，按已有 `PlatformException` 提供 operation、`NativeError(PosixErrno, code)` 和原始路径上下文。首批操作只需 `Path`。将来若需要按打开的文件操作，再给 `File` 设计限定借用期的入口，目前的 `File.withHandle` 是 Cone 内部成员。[路径借用](../../sysroot/src/scoop.platform/src/fs/native_strings.scoop) · [File 所有权](../../sysroot/src/scoop.platform/src/fs/file.scoop) · [平台错误合同](../specs/SCOOP-PLATFORM-SPEC.md)
+两个接口都通过 `Path.withNativePath` 同步借用原始路径字节。失败在原生调用返回时捕获 errno，按已有 `PlatformException` 提供 operation、`NativeError(PosixErrno, code)` 和原始路径上下文。首批操作只需 `Path`。将来若需要按打开的文件操作，再给 `File` 设计限定借用期的入口，目前的 `File.withHandle` 是 Cone 内部成员。[路径借用](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.platform/src/fs/native_strings.scoop) · [File 所有权](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.platform/src/fs/file.scoop) · [平台错误合同](../specs/SCOOP-PLATFORM-SPEC.md)
 
 ## 4. 各平台的第一个用例
 

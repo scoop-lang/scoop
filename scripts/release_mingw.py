@@ -54,7 +54,7 @@ def registry_probe(sdk, work, targets, *, version, registry=None, locked=None):
     (project / "src").mkdir(parents=True, exist_ok=True)
     manifest = (
         'schema = 1\n[cone]\ngroup = "release.probe"\nname = "windows-ffi"\nversion = "0.1.0"\nkind = "executable"\n'
-        '[dependencies]\n"scoop:scoop.core" = "0.1.0"\n"scoop:scoop.std" = "0.1.0"\n'
+        '[dependencies]\n"scoop:scoop.core" = "0.1.0"\n'
         f'"scoop:scoop.regex" = "={version}"\n'
         '[[native.sources]]\npath = "probe.c"\n'
     )

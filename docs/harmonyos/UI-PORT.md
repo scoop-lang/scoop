@@ -60,7 +60,7 @@ Scoop 的实验 target identity 仍借用 `aarch64-unknown-linux-musl`；所有�
 | 层 | 需要实施的内容 | 现有入口与鸿蒙接口 |
 | --- | --- | --- |
 | target / toolchain / package | 定义独立 OHOS 目标身份和条件，登记 SDK sysroot、原生 ELF TLS、C++ / unwind、Rust backend、系统动态库与 HAP 产物路径 | [实现规范](../specs/SCOOP-IMPL-SPEC.md)、`compiler/toolchain`、`compiler/linker`、[发布清单](../../scripts/release.toml) |
-| `scoop.platform` | 把实验的源码选择整理为正式移动端集合；按应用 Context 提供容器与资源路径，验证 UI 实际用到的线程、时钟、文件、缓冲区 | [平台清单](../../sysroot/src/scoop.platform/Cone.toml)，资源从 UIAbility Context 提供 |
+| `scoop.platform` | 把实验的源码选择整理为正式移动端集合；按应用 Context 提供容器与资源路径，验证 UI 实际用到的线程、时钟、文件、缓冲区 | [平台清单](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.platform/Cone.toml)，资源从 UIAbility Context 提供 |
 | `scoop.graphics` / `.text` | 提供 OHOS EGL 设备与 render target；规定当前上下文、Surface 失效和资源关闭顺序；实现字体家族、样式与语言回退 | [实验适配](../../spikes/harmonyos/ui/graphics/)，SDK `OH_Drawing_GetSystemFontConfigInfo` 可查询字体目录、别名和 BCP 47 回退配置，仍需桥接至所用 Skia |
 | `scoop.window` | 由 UIAbility / XComponent 驱动现有 ApplicationHandler；实现 Window 身份、原生句柄租约、逻辑与像素尺寸、比例、焦点、可见性、触摸 ID / 取消、主线程投递与定时 | [UIKit 宿主参照](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.window/platform/ios/scene.scoop)，`OH_NativeXComponent`、`OH_WindowManager_GetWindowProperties` |
 | `scoop.surface` | 在共享帧调度上实现获取、绘制、提交、关闭；合并帧需求，连接 VSync；窗口断开时取消帧与输入，Surface 重建时重建图形目标 | [共享调度](https://github.com/scoop-lang/scoop-ui/blob/main/src/scoop.surface/src/shared/frame/scheduler.scoop)，`OH_NativeVSync_Create` / `OH_NativeVSync_RequestFrame` 与 EGL |

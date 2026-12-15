@@ -102,7 +102,7 @@ release 在 LIR 的 GC roots 定稿前，由 MIR 内联器消费建议。首版�
 | `div-rem-pairs` | 标准库整数解析在 ARM64 已生成一次 `udiv` 和一次 `msub`。额外运行该 pass 在 x86-64 也未减少除法。 |
 | `loop-idiom`、`jump-threading` | 清零样本在 ARM64 从 24 条指令变为 8 条并调用 `bzero`，既有清零计时未见改善。跳转线程化在历史分支负载出现过约 8% 回退。维持逐负载验证。 |
 
-复测可直接使用仓库的 Mandelbrot、整数与值复制内核，以及标准库对同一输入求商和余数的解析循环。[数值内核](../../benchmark/scoop/src/numeric.scoop) · [循环样本](../../tests/benchmarks/codegen/loops.scoop) · [值复制样本](../../tests/benchmarks/codegen/pipeline.scoop) · [整数解析](../../sysroot/src/scoop.std/src/text/integer_parse.scoop) · [清零和跳转线程化的历史计时](https://github.com/scoop-lang/scoop/blob/aa937c52e02120837e78c9a0c8b9572fd318e3a1/docs/milestone58/PERFORMANCE.md#L108-L115)
+复测可直接使用仓库的 Mandelbrot、整数与值复制内核，以及标准库对同一输入求商和余数的解析循环。[数值内核](../../benchmark/scoop/src/numeric.scoop) · [循环样本](../../tests/benchmarks/codegen/loops.scoop) · [值复制样本](../../tests/benchmarks/codegen/pipeline.scoop) · [整数解析](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.std/src/text/integer_parse.scoop) · [清零和跳转线程化的历史计时](https://github.com/scoop-lang/scoop/blob/aa937c52e02120837e78c9a0c8b9572fd318e3a1/docs/milestone58/PERFORMANCE.md#L108-L115)
 
 ## 规范变更
 

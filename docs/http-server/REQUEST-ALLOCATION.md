@@ -18,9 +18,9 @@ nuc12 的原报告位于 `~/repos/scoop/benchmark/http/results/2026-12-07-linux/
 
 ## 字节构建与 HTTP/1 头
 
-`ByteArrayBuilder(initialCapacity = n)` 一次预留正容量，初始长度为零。默认空构建器首次写入取 `max(64, required)`，后续按需翻倍，`clear()` 保留容量。扩容只搬迁已写前缀，追加不可变字节数组直接复制连续区间。其他 `List<Byte>` 先取得完整快照，读取异常时保留原内容。导出数组独立，长度等于已写字节数。[标准库规范](../specs/SCOOP-STDLIB-SPEC.md#51-字节构建与读取) · [构建器](../../sysroot/src/scoop.std/src/bytes/byte_builder.scoop)
+`ByteArrayBuilder(initialCapacity = n)` 一次预留正容量，初始长度为零。默认空构建器首次写入取 `max(64, required)`，后续按需翻倍，`clear()` 保留容量。扩容只搬迁已写前缀，追加不可变字节数组直接复制连续区间。其他 `List<Byte>` 先取得完整快照，读取异常时保留原内容。导出数组独立，长度等于已写字节数。[标准库规范](../specs/SCOOP-STDLIB-SPEC.md#51-字节构建与读取) · [构建器](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.std/src/bytes/byte_builder.scoop)
 
-core 提供字节数组的受检区间复制、可写数组的重叠移动及不可变前缀快照。范围用 `count <= size - offset` 检查。LLVM 仅在可重叠的路径发出 `memmove`。生成快照时先分配目标，再从有效 GC 引用取得源地址。native 来源通过受限的 `@Unsafe copyBytesFromPointer` 复制，`NativeByteBuffer` 在持有自身状态期间完成复制，成功后才推进读游标。[字节操作](../../sysroot/src/scoop.core/src/byte_ranges.scoop) · [代码生成](../../compiler/codegen/src/function/instruction/byte_copy.rs) · [native 缓冲](../../sysroot/src/scoop.platform/src/memory/native_byte_buffer.scoop)
+core 提供字节数组的受检区间复制、可写数组的重叠移动及不可变前缀快照。范围用 `count <= size - offset` 检查。LLVM 仅在可重叠的路径发出 `memmove`。生成快照时先分配目标，再从有效 GC 引用取得源地址。native 来源通过受限的 `@Unsafe copyBytesFromPointer` 复制，`NativeByteBuffer` 在持有自身状态期间完成复制，成功后才推进读游标。[字节操作](../../sysroot/src/scoop.core/src/byte_ranges.scoop) · [代码生成](../../compiler/codegen/src/function/instruction/byte_copy.rs) · [native 缓冲](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.platform/src/memory/native_byte_buffer.scoop)
 
 128 B 覆盖基准中完整的 115 B 文本响应头。过去分段写入的后备容量依次为 13、26、52、104、208 B。64 B 通用起步仍需增长一次，调用点预留 128 B 只需一块后备数组。nuc12 首轮 builder 消费程序各执行 50,000 次、三组独立进程并扣除启动量，旧版／64 B 默认／128 B 预留分别为 1,288／440／328 B 每次构建。逐字节写 5 B 从 120 升至 176 B，写 40 B 从 336 降至 208 B。通用和协议调用点因此使用不同初值。
 

@@ -7,4 +7,10 @@ version = "0.1.0"
 kind = "library"
 
 [dependencies]
-"scoop:scoop.db" = { github = "scoop-lang/scoop-database", rev = "8734043a0405e0731b286d65d36184743b21977d", subdir = "packages/scoop.db", version = "0.1.0" }
+"scoop:scoop.db" = { path = "../../../../../../sysroot/libraries/base/src/scoop.db" }
+
+[overrides]
+"scoop:scoop.std" = { path = "../../../../../../sysroot/libraries/base/src/scoop.std" }
+"scoop:scoop.platform" = { path = "../../../../../../sysroot/libraries/base/src/scoop.platform" }
+"scoop:scoop.concurrent" = { path = "../../../../../../sysroot/libraries/base/src/scoop.concurrent" }
+"scoop:scoop.asyncio" = { path = "../../../../../../sysroot/libraries/base/src/scoop.asyncio" }

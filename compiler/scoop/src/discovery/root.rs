@@ -104,6 +104,13 @@ impl LoadedBuildRoot {
         Ok(Self { root, context })
     }
 
+    pub fn single_file_dependencies(&self) -> &[scoop_manifest::SingleFileDependency] {
+        match &self.root {
+            LoadedRootInput::SingleFile { dependencies, .. } => dependencies,
+            LoadedRootInput::Prepared { .. } => &[],
+        }
+    }
+
     pub fn root_identity(&self) -> ConeIdentity {
         match &self.root {
             LoadedRootInput::Prepared { identity, .. } => *identity,

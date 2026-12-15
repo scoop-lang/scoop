@@ -64,7 +64,7 @@ files = [
 
 [[steps]]
 name = "direct"
-argv = ["${scoopc}", "build", {each = "${compile_args}"}, "${root}", "--sysroot", "${work}/direct-sysroot", "--profile", "${profile}", "--direct-slib", "${sysroot}/lib/${target}/scoop.std.slib", "--out-slib", "${work}/direct.slib"]
+argv = ["${scoopc}", "build", {each = "${compile_args}"}, "${root}", "--sysroot", "${work}/direct-sysroot", "--profile", "${profile}", "--out-slib", "${work}/direct.slib"]
 exit = 0
 stdout = ""
 stderr = ""

@@ -7,8 +7,9 @@ tags = ["stdlib", "codecs", "compiler-correctness"]
 [[steps]]
 name = "prepare"
 files = [
-  {"copy" = {"from" = "${sysroot}/src/scoop.std", "to" = "${work}/sources/std"}},
+  {"copy" = {"from" = "${repo}/sysroot/libraries/base/src/scoop.std", "to" = "${work}/sources/std"}},
   {"copy" = {"from" = "${repo}/sysroot/libraries/base/src/scoop.json", "to" = "${work}/sources/json"}},
+  {replace = {path = "${work}/sources/json/Cone.toml", old = '"scoop:scoop.std" = "0.1.0"', new = '"scoop:scoop.std" = { version = "=0.1.0", artifact = "../../artifacts/scoop/scoop.std/0.1.0/cone.slib" }'}},
   {"copy" = {"from" = "${fixture}/provider", "to" = "${work}/sources/provider"}},
   {"copy" = {"from" = "${fixture}/consumer", "to" = "${work}/sources/consumer"}},
   {"copy" = {"from" = "${fixture}/application", "to" = "${work}/sources/application"}},

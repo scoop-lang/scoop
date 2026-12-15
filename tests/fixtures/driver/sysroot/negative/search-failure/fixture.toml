@@ -15,9 +15,9 @@ files = [
  {symlink = {from = "${sysroot}/lib/${target}/runtime", to = "${work}/sysroot/lib/${target}/runtime"}},
  {symlink = {from = "${sysroot}/src/scoop.core", to = "${work}/sysroot/src/scoop.core"}},
  {copy = {from = "${fixture}/cone", to = "${work}/cone"}},
- {copy = {from = "${fixture}/platform", to = "${work}/sysroot/src/scoop.platform"}},
- {mkdir = {path = "${work}/artifacts/scoop/scoop.platform/0.1.0"}},
- {write = {path = "${work}/artifacts/scoop/scoop.platform/0.1.0/cone.slib", data = "invalid artifact"}},
+ {copy = {from = "${fixture}/platform", to = "${work}/sysroot/src/scoop.test"}},
+ {mkdir = {path = "${work}/artifacts/scoop/scoop.test/0.1.0"}},
+ {write = {path = "${work}/artifacts/scoop/scoop.test/0.1.0/cone.slib", data = "invalid artifact"}},
 ]
 
 [[steps]]

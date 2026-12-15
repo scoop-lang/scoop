@@ -62,17 +62,12 @@ fn publication_failures_preserve_destinations_and_current_warnings() {
 
     let source = temp.path().join("single-file.scoop");
     std::fs::write(&source, "package test\nfun main() {}\n").unwrap();
-    let standard =
-        super::super::single_file_tests::standard_library(&target, &core_output, temp.path());
     let single_output = temp.path().join("single-file.slib");
     let single = SingleConeBuildRequest::new(
         CurrentConeInput::SingleFile {
             source: scoop_manifest::SingleFileLocator::from_path(&source).unwrap(),
         },
-        ExplicitDependencyInputs::new(
-            vec![HostArtifactLocator::new(standard).unwrap()],
-            Vec::new(),
-        ),
+        ExplicitDependencyInputs::new(Vec::new(), Vec::new()),
         TrustedCoreInput::Artifact(HostArtifactLocator::new(&core_output).unwrap()),
         target,
         SlibOutputDestination::new(&single_output).unwrap(),

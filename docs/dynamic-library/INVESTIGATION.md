@@ -64,7 +64,7 @@ int32_t scoop_app_init(const void *host_api, void *out_app_api);
 
 所有 native-app 仍先产生完整 `.slib`，最终共享库由独立 linker 消费静态依赖闭包生成。普通依赖仍是 library Cone；不增加“消费另一份 Scoop `.so` 作为语言依赖”的通道。`scoop build` 与独立 `scoop-link` 都应支持这一产物，`run` 对它给出需要 native host 的明确诊断。
 
-嵌入式入口不借用 executable 的退出码或伪造 `argc/argv`。如果首版不接收命令行输入，可规定原始参数集合为空，并同步 [平台 arguments API](../../sysroot/src/scoop.platform/src/env/arguments.scoop) 的合同；host 服务、路径和应用配置通过显式参数提供。若 eager initializer 允许使用 host 配置，必须在 eager 执行前保存该 GC-free 配置，不能直到业务初始化函数中才使它可用。
+嵌入式入口不借用 executable 的退出码或伪造 `argc/argv`。如果首版不接收命令行输入，可规定原始参数集合为空，并同步 [平台 arguments API](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.platform/src/env/arguments.scoop) 的合同；host 服务、路径和应用配置通过显式参数提供。若 eager initializer 允许使用 host 配置，必须在 eager 执行前保存该 GC-free 配置，不能直到业务初始化函数中才使它可用。
 
 ## 4. runtime 生命周期与宿主边界
 

@@ -5,4 +5,4 @@ name = "sysroot-use"
 version = "0.1.0"
 kind = "executable"
 [dependencies]
-"scoop:scoop.platform" = "0.1.0"
+"scoop:scoop.test" = "0.1.0"

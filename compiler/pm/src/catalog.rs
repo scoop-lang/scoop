@@ -119,13 +119,28 @@ impl<'a> Catalog<'a> {
             .collect();
         Self {
             overlays: workspace.overlays.clone(),
+            overrides,
+            inputs: workspace.inputs.iter().cloned().collect(),
+            missing_inputs: workspace.missing_inputs.clone(),
+            ..Self::standalone(cache, policy, options, progress)
+        }
+    }
+
+    pub(crate) fn standalone(
+        cache: &'a PackageCache,
+        policy: &ResolvePolicy,
+        options: CatalogOptions,
+        progress: Option<&'a crate::progress::Progress>,
+    ) -> Self {
+        Self {
+            overlays: Default::default(),
             cache,
             http: RegistryClient::new(cache, progress),
             policy: policy.clone(),
             options,
-            overrides,
-            inputs: workspace.inputs.iter().cloned().collect(),
-            missing_inputs: workspace.missing_inputs.clone(),
+            overrides: BTreeMap::new(),
+            inputs: BTreeMap::new(),
+            missing_inputs: BTreeSet::new(),
             packages: BTreeMap::new(),
             source_candidates: BTreeMap::new(),
             indexes: BTreeMap::new(),
