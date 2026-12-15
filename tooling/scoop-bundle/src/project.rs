@@ -1,10 +1,10 @@
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
-    process::Command,
+    process::{Command, Stdio},
 };
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, ensure};
 use scoop_manifest::{RequestedConeKind, package::ToolMetadata};
 use scoop_protocol::package::{PACKAGE_PROTOCOL_VERSION, PackageMembersV1};
 use serde_json::Value;
@@ -137,9 +137,12 @@ pub fn prepare(args: &Args) -> Result<Input> {
     build
         .arg("build")
         .arg(&manifest)
-        .args(["--profile", profile, "--message-format", "json"])
+        .args(["--profile", profile, "--result-json"])
         .arg("--target-dir")
         .arg(&target_dir);
+    if let Some(package) = &args.package {
+        build.args(["-p", package]);
+    }
     if let Some(version) = &args.macos_deployment_target {
         build.args(["--macos-deployment-target", version]);
         settings.config.macos.minimum_system_version = Some(version.clone());
@@ -160,35 +163,23 @@ pub fn prepare(args: &Args) -> Result<Input> {
         build.arg("-j").arg(jobs.to_string());
     }
     let output = build
+        .stderr(Stdio::inherit())
         .output()
         .with_context(|| format!("execute {} build", scoop.display()))?;
-    let mut success = None;
-    for line in output
-        .stderr
-        .split(|&byte| byte == b'\n')
-        .filter(|line| !line.is_empty())
-    {
-        if let Ok(record) = serde_json::from_slice::<Value>(line)
-            && record["kind"] == "executable"
-            && record["root"]["coordinate"]["group"] == coordinate.group()
-            && record["root"]["coordinate"]["name"] == coordinate.name()
-            && record["root"]["coordinate"]["version"] == coordinate.version()
-        {
-            success = Some(record);
-        } else {
-            eprintln!("{}", String::from_utf8_lossy(line));
-        }
-    }
-    if !output.stdout.is_empty() {
-        eprint!("{}", String::from_utf8_lossy(&output.stdout));
-    }
-    if !output.status.success() {
-        bail!(
-            "Scoop build failed ({}); no bundle was generated",
-            output.status
-        );
-    }
-    let success = success.context("Scoop build did not return the selected executable record")?;
+    ensure!(
+        output.status.success(),
+        "Scoop build failed ({}); no bundle was generated",
+        output.status
+    );
+    let success: Value =
+        serde_json::from_slice(&output.stdout).context("invalid Scoop build result")?;
+    ensure!(
+        success["kind"] == "executable"
+            && success["root"]["coordinate"]["group"] == coordinate.group()
+            && success["root"]["coordinate"]["name"] == coordinate.name()
+            && success["root"]["coordinate"]["version"] == coordinate.version(),
+        "Scoop build did not return the selected executable record"
+    );
     let target = Target::parse(
         success["target"]
             .as_str()

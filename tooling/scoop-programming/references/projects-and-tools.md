@@ -151,7 +151,7 @@ single-file run 允许第一个普通程序位置参数开始转发；为避免�
 
 ## Apple 应用的最低部署版本
 
-`scoop bundle . --format app` 使用当前驱动及其选定的 sysroot 读取 `[tool.bundle]`、构建并打包 macOS 应用。Windows 使用 `sco bundle`。驱动从 `libexec/scoop/commands/` 启动配套的外部命令，项目模式通常无需传入 `--scoop` 或 `--sysroot`。
+`scoop bundle . --format app` 使用当前驱动及其选定的 sysroot 读取 `[tool.bundle]`、构建并打包 macOS 应用。构建进度和诊断实时写入 stderr，`--message-format json` 的 stdout 只包含打包结果。Windows 使用 `sco bundle`。驱动从 `libexec/scoop/commands/` 启动配套的外部命令，项目模式通常无需传入 `--scoop` 或 `--sysroot`。
 
 `scoop build --release --macos-deployment-target 15.0` 构建 macOS 程序。iPhone 使用 `scoop build --release --target aarch64-apple-ios --ios-deployment-target 17.0`，模拟器将目标改为 `aarch64-apple-ios-sim`。`scoop link` 接受相同选项，`scoop bundle` 的 macOS 项目模式也可传 `--macos-deployment-target`。Xcode 宿主用 `IPHONEOS_DEPLOYMENT_TARGET` 同时设置宿主和 Scoop framework。
 

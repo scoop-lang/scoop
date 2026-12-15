@@ -135,6 +135,11 @@ impl Reporter {
                 build.profile.as_str()
             );
         }
+        Self::write_build_record(outcome, io::stderr().lock())
+    }
+
+    pub fn write_build_record(outcome: &BuildOutcome, mut output: impl Write) -> io::Result<()> {
+        let build = outcome.artifacts();
         let root = build.graph.root();
         let dependencies = build
             .graph
@@ -195,7 +200,8 @@ impl Reporter {
                     json!({ "containers": test_list::containers(directory) });
             }
         }
-        write_json(&record)
+        serde_json::to_writer(&mut output, &record)?;
+        writeln!(output)
     }
 
     pub fn linked(&self, outcome: &LinkOutcome, dump_plan: bool) -> io::Result<()> {

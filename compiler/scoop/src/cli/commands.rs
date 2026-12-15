@@ -76,6 +76,10 @@ pub(super) fn execute(
             }
             for result in scoop::build_all(requests)? {
                 reporter.built(&result).map_err(config)?;
+                if args.result_json {
+                    Reporter::write_build_record(&result, std::io::stdout().lock())
+                        .map_err(config)?;
+                }
             }
             Ok(CommandOutcome::Complete(true))
         }
