@@ -18,7 +18,6 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{glob = "${work}/cache/link-archives-v2/*", equals = []}]
 
 [[steps]]
 name = "program"

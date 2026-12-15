@@ -42,8 +42,9 @@ class TargetRecipeTests(unittest.TestCase):
         for target_name in WINDOWS_TARGETS:
             target, microsoft, processor = build_windows_unwind.target_recipe(target_name)
             self.assertEqual(microsoft, target["native_environment"] == "MicrosoftUcrt")
-            self.assertEqual(processor, "AMD64")
-            self.assertNotEqual(target["llvm_triple"], "")
+            if target["arch"] == "x86_64":
+                self.assertEqual(processor, "AMD64")
+            self.assertTrue(target["llvm_triple"])
 
     def test_each_host_selects_native_target_facts_without_parsing_its_triple(self):
         for host in HOSTS:

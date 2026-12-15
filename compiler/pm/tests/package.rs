@@ -45,7 +45,7 @@ fn contents(archive: &Path) -> BTreeMap<String, Vec<u8>> {
 }
 
 #[test]
-fn publication_defaults_to_the_official_registry_except_for_system_libraries() {
+fn publication_preserves_bare_requirements_and_explicit_registries() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     write(
@@ -57,10 +57,6 @@ name="draw"
 version="1.0.0"
 kind="library"
 [dependencies]
-"scoop:scoop.std"="0.1.0"
-"scoop:scoop.platform"="0.1.1"
-"scoop:scoop.test"="0.1.0"
-"scoop:scoop.json"="0.1.0"
 "org.example:codec"="1.0.0"
 "org.example:explicit"={version="1.0.0",registry="https://private.example/"}
 "#,
@@ -83,18 +79,8 @@ kind="library"
         .parse()
         .unwrap();
     let deps = &manifest["dependencies"];
-    assert!(deps["scoop:scoop.test"].get("registry").is_none());
-    for key in [
-        "scoop:scoop.std",
-        "scoop:scoop.platform",
-        "scoop:scoop.json",
-        "org.example:codec",
-    ] {
-        assert_eq!(
-            deps[key]["registry"].as_str(),
-            Some("https://registry.scoop-lang.org/")
-        );
-    }
+    assert!(deps["org.example:codec"].get("registry").is_none());
+    assert_eq!(deps["org.example:codec"]["version"].as_str(), Some("1.0.0"));
     assert_eq!(
         deps["org.example:explicit"]["registry"].as_str(),
         Some("https://private.example/")

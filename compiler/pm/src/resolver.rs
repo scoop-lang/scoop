@@ -34,7 +34,7 @@ pub enum SourceRequest {
     },
     Registry(RegistryUrl),
     Artifact(PathBuf),
-    System,
+    Default(RegistryUrl),
     ExactArtifact(ConeCoordinate),
     ImplicitCore,
 }

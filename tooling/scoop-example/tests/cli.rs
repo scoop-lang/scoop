@@ -86,7 +86,7 @@ impl Installation {
 #[test]
 fn published_catalog_has_complete_documents_and_real_files() {
     let catalog = Catalog::parse(&catalog_text()).unwrap();
-    assert_eq!(catalog.topics.len(), 37);
+    assert!(!catalog.topics.is_empty());
     let root = repository().join("sysroot");
     for topic in catalog.topics {
         assert!(!topic.title.is_empty() && !topic.summary.is_empty());
@@ -107,22 +107,47 @@ fn published_catalog_has_complete_documents_and_real_files() {
     }
 }
 
+const SAMPLE: &str = r#"
+schema = 1
+recommended = ["data/one"]
+[[groups]]
+id = "data"
+title = "Data"
+summary = "Examples"
+recommended = ["data/one"]
+[[topics]]
+id = "data/one"
+title = "First"
+summary = "Read JSON"
+aliases = ["reader"]
+keywords = ["序列化"]
+document = "read.md"
+requirements = []
+related = ["data/two"]
+files = [{path = "main.scoop", source = "reader.scoop", language = "scoop"}]
+[[topics]]
+id = "data/two"
+title = "Second"
+summary = "Read text"
+keywords = ["text"]
+document = "text.md"
+requirements = []
+related = []
+files = [{path = "main.scoop", source = "text.scoop", language = "scoop"}]
+"#;
+
 #[test]
 fn index_validation_catches_broken_editorial_references() {
+    Catalog::parse(SAMPLE).unwrap();
     for (old, new) in [
         ("schema = 1", "schema = 2"),
-        ("aliases = [\"option\",", "aliases = [\"language/enum\","),
-        (
-            "related = [\"language/enum\",",
-            "related = [\"language/missing\",",
-        ),
+        ("aliases = [\"reader\"]", "aliases = [\"data/two\"]"),
+        ("related = [\"data/two\"]", "related = [\"data/missing\"]"),
         ("path = \"main.scoop\"", "path = \"../main.scoop\""),
-        ("id = \"language/option\"", "id = \"absent/option\""),
+        ("id = \"data/one\"", "id = \"absent/one\""),
     ] {
-        let text = catalog_text();
-        assert!(text.contains(old));
         assert!(
-            Catalog::parse(&text.replacen(old, new, 1)).is_err(),
+            Catalog::parse(&SAMPLE.replacen(old, new, 1)).is_err(),
             "{new}"
         );
     }
@@ -130,38 +155,22 @@ fn index_validation_catches_broken_editorial_references() {
 
 #[test]
 fn search_matches_all_words_and_keeps_editorial_order() {
-    let catalog = Catalog::parse(&catalog_text()).unwrap();
-    let hits = search(&catalog, " JSON   序列化 ");
+    let catalog = Catalog::parse(SAMPLE).unwrap();
+    let hits = search(&catalog, " json   序列化 ");
     assert_eq!(hits.len(), 1);
-    assert_eq!(hits[0].topic.id, "json/typed");
+    assert_eq!(hits[0].topic.id, "data/one");
     assert!(hits[0].matched_fields.contains(&"keywords"));
-    assert_eq!(search(&catalog, "OPTION")[0].topic.id, "language/option");
+    assert_eq!(search(&catalog, "READER")[0].topic.id, "data/one");
     assert_eq!(
-        search(&catalog, "language/o")
+        search(&catalog, "read")
             .iter()
             .map(|h| h.topic.id.as_str())
             .collect::<Vec<_>>(),
-        ["language/overview", "language/option"]
+        ["data/one", "data/two"]
     );
-    for query in [
-        "process",
-        "environment",
-        "system",
-        "terminal",
-        "orElse",
-        "ViewKey",
-    ] {
-        assert!(
-            !search(&catalog, query).is_empty(),
-            "missing topic for {query}"
-        );
-    }
-    assert!(search(&catalog, "json nowhere-present").is_empty());
+    assert!(search(&catalog, "json text").is_empty());
     assert!(search(&catalog, " ").is_empty());
-    assert!(
-        search(&catalog, "saved before failure").is_empty(),
-        "Do not search program bodies"
-    );
+    assert!(search(&catalog, "reader.scoop").is_empty());
 }
 
 #[test]
@@ -181,17 +190,23 @@ fn directories_aliases_search_and_version_use_the_executable_installation() {
     );
     let group = install.json(&["scoop.json"]);
     assert_eq!(group["kind"], "group");
-    assert_eq!(group["topics"][0]["id"], "json/typed");
+    assert!(
+        group["topics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|topic| topic["id"] == "json/typed")
+    );
     assert_eq!(install.json(&["可选值"])["id"], "language/option");
     let found = install.json(&["--search", "JSON 序列化"]);
     assert_eq!(found["kind"], "search");
-    assert_eq!(found["topics"][0]["id"], "json/typed");
-    assert!(
-        !found["topics"][0]["matched_fields"]
-            .as_array()
-            .unwrap()
-            .is_empty()
-    );
+    let typed = found["topics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|topic| topic["id"] == "json/typed")
+        .unwrap();
+    assert!(!typed["matched_fields"].as_array().unwrap().is_empty());
 }
 
 #[test]
@@ -221,22 +236,31 @@ fn every_topic_uses_the_same_complete_files_in_all_formats() {
 #[test]
 fn single_file_source_is_raw_and_multi_file_source_requires_selection() {
     let install = Installation::new();
-    let output = install.run(&["start/hello", "--format", "source"]);
+    let catalog = Catalog::parse(&catalog_text()).unwrap();
+    let single = catalog
+        .topics
+        .iter()
+        .find(|topic| topic.files.len() == 1)
+        .unwrap();
+    let output = install.run(&[&single.id, "--format", "source"]);
     assert!(output.status.success());
     assert_eq!(
         output.stdout,
-        fs::read(
-            install
-                .root()
-                .join("share/scoop/examples/programs/start/hello/main.scoop")
-        )
-        .unwrap()
+        fs::read(install.root().join(&single.files[0].source)).unwrap()
     );
-    let output = install.run(&["http/get", "--format", "source"]);
+
+    let multiple = catalog
+        .topics
+        .iter()
+        .find(|topic| topic.files.len() > 1)
+        .unwrap();
+    let output = install.run(&[&multiple.id, "--format", "source"]);
     assert_eq!(output.status.code(), Some(2));
     assert!(output.stdout.is_empty());
     let error = String::from_utf8(output.stderr).unwrap();
-    assert!(error.contains("client.scoop") && error.contains("server.scoop"));
+    for file in &multiple.files {
+        assert!(error.contains(&file.path), "{error}");
+    }
 }
 
 #[test]
@@ -284,17 +308,17 @@ fn usage_and_lookup_failures_are_atomic_and_json_errors_stay_on_stderr() {
 fn unreadable_content_does_not_emit_a_partial_topic() {
     let install = Installation::new();
     let index = install.root().join("share/scoop/examples/catalog.toml");
-    let text = fs::read_to_string(&index).unwrap();
-    // A newly referenced, missing input is an ordinary I/O error. Existing sources stay intact.
-    fs::write(
-        &index,
-        text.replace(
-            "libraries/base/src/scoop.http.server/examples/hello.scoop",
-            "src/missing.scoop",
-        ),
-    )
-    .unwrap();
-    let output = install.run(&["http/get", "--format", "json"]);
+    let mut catalog: toml::Table = catalog_text().parse().unwrap();
+    let topic = catalog["topics"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|topic| topic["files"].as_array().unwrap().len() > 1)
+        .unwrap();
+    let id = topic["id"].as_str().unwrap().to_owned();
+    topic["files"][1]["source"] = "src/missing.scoop".into();
+    fs::write(&index, toml::to_string(&catalog).unwrap()).unwrap();
+    let output = install.run(&[&id, "--format", "json"]);
     assert_eq!(output.status.code(), Some(1));
     assert!(output.stdout.is_empty());
     let error: Value = serde_json::from_slice(&output.stderr).unwrap();

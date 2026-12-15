@@ -324,7 +324,7 @@ fn implicit_core_uses_the_explicit_transitive_choice_without_loading_the_sysroot
         |edge| {
             assert!(!matches!(
                 edge.source,
-                SourceRequest::ImplicitCore | SourceRequest::System
+                SourceRequest::ImplicitCore | SourceRequest::Default(_)
             ));
             Ok(vec![if edge.key == core.key() {
                 core.clone()

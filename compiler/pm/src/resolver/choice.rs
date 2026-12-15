@@ -9,9 +9,9 @@ enum Source {
     First,
     Path(String),
     Git(String, String, String),
+    Sysroot(String),
     Registry(String),
     Artifact(String),
-    Sysroot(String),
     Last,
 }
 
@@ -53,6 +53,13 @@ impl Choice {
                 .parse()
                 .expect("coordinate has a valid version"),
             source,
+        }
+    }
+
+    pub(super) fn at_registry(&self, registry: &RegistryUrl) -> Self {
+        Self {
+            version: self.version.clone(),
+            source: Source::Registry(registry.to_string()),
         }
     }
 

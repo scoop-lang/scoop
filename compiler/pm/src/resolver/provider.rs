@@ -91,6 +91,13 @@ where
                     .all(|version| version.matches(&choice.version))
             {
                 range = range.union(&Domain::singleton(choice.clone()));
+                // A bare requirement can share an explicit registry choice from another
+                // edge. Do not load that registry just to use an installed library.
+                if let SourceRequest::Default(registry) = &dependency.source
+                    && matches!(candidate.source, LockedSource::Sysroot { .. })
+                {
+                    range = range.union(&Domain::singleton(choice.at_registry(registry)));
+                }
             }
             available.entry(choice).or_insert(candidate);
         }

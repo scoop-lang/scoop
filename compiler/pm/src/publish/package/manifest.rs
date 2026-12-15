@@ -63,8 +63,8 @@ fn dependency(
     let mut entry = Table::new();
     let mut version = dep.request.requirement.as_ref().map(ToString::to_string);
     match &dep.request.source {
-        PackageSource::Default if key.is_system_library() => {}
-        PackageSource::Default | PackageSource::Path(_) => {
+        PackageSource::Default => {}
+        PackageSource::Path(_) => {
             let registry = dep
                 .registry
                 .as_ref()

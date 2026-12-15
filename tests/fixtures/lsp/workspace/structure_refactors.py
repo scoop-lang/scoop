@@ -1,16 +1,13 @@
 """Exercise versioned import edits, declaration moves and parameter reordering."""
 
-from pathlib import Path
-
 from rename_support import RenameWorkspace, manifest
 
 
 def check(peer, root):
     project = root / "structure-refactors"
     manifest(project, "structure-refactors")
-    artifact = Path(peer.sysroot) / "lib" / peer.target / "scoop.std.slib"
     with (project / "Cone.toml").open("a") as handle:
-        handle.write(f'"scoop:scoop.std" = {{version = "=0.1.0", artifact = "{artifact}"}}\n')
+        handle.write('"scoop:scoop.std" = "=0.1.0"\n')
     source = "src/original.scoop"
     destination = "src/destination.scoop"
     support = "src/support.scoop"

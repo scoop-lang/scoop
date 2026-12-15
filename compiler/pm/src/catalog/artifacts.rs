@@ -193,7 +193,14 @@ impl Catalog<'_> {
                 None => result.push(candidate),
             }
         }
-        if result.is_empty() && requirement.key.is_system_library() {
+        if result.is_empty() {
+            if self.policy.strict
+                && let SourceRequest::Default(registry) = &requirement.source
+                && let Some(locked) = self.policy.locked.get(&requirement.key)
+                && matches!(&locked.source, LockedSource::Registry {registry: url, ..} if url == registry)
+            {
+                return self.registry(requirement, registry);
+            }
             let library_root = self.options.system_library_root.clone().unwrap_or_else(|| {
                 scoop_toolchain::target_library_root(
                     &self.options.sysroot,
@@ -207,14 +214,30 @@ impl Catalog<'_> {
                 &library_root
             };
             let path = library_root.join(format!("{}.slib", requirement.key.name()));
-            result.push(self.artifact(
-                &path,
-                LockedSource::Sysroot {
-                    name: requirement.key.name().into(),
-                },
-            )?);
+            if self.observe_presence(&path)?
+                || matches!(requirement.source, SourceRequest::ImplicitCore)
+            {
+                let candidate = self.artifact(
+                    &path,
+                    LockedSource::Sysroot {
+                        name: requirement.key.name().into(),
+                    },
+                )?;
+                let version = candidate.choice().version;
+                if candidate.key() == requirement.key
+                    && requirement
+                        .versions
+                        .iter()
+                        .all(|range| range.matches(&version))
+                {
+                    result.push(candidate);
+                }
+            }
         }
         if result.is_empty() {
+            if let SourceRequest::Default(registry) = &requirement.source {
+                return self.registry(requirement, registry);
+            }
             return Err(PmError::new(
                 scoop_source::DiagnosticCode::E2101,
                 format!(

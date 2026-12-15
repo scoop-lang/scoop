@@ -126,7 +126,7 @@ fn published_dependency(
         PackageSource::Registry(registry) => RegistrySource::Registry {
             registry: registry.clone(),
         },
-        PackageSource::Default if key.is_system_library() => RegistrySource::Sysroot,
+        PackageSource::Default => RegistrySource::Sysroot,
         PackageSource::Git(source) => {
             let GitReference::Revision(commit) = &source.reference else {
                 return Err(PmError::new(

@@ -73,22 +73,25 @@ impl Catalog<'_> {
         context: &Context,
         test: bool,
     ) -> PmResult<Requirement> {
-        let mut requirement = Requirement {
+        // Resolve only the replacement when an override supplies the locator.
+        let mut versions: Vec<_> = dependency.request.requirement.iter().cloned().collect();
+        let mut origins = vec![dependency.origin.clone()];
+        origins.extend(dependency.inherited_at.clone());
+        let source = if let Some(replacement) = self.overrides.get(key) {
+            versions.extend(replacement.request.requirement.clone());
+            origins.push(replacement.origin.clone());
+            self.request_source(key, replacement, &Context::Local)?
+        } else {
+            self.request_source(key, dependency, context)?
+        };
+        Ok(Requirement {
             key: key.clone(),
-            versions: dependency.request.requirement.iter().cloned().collect(),
-            source: SourceRequest::System,
-            origins: vec![dependency.origin.clone()],
+            versions,
+            source,
+            origins,
             test,
             artifact: None,
-        };
-        requirement.origins.extend(dependency.inherited_at.clone());
-        // Apply replacements before touching the original locator or inferring its version.
-        if self.overrides.contains_key(key) {
-            self.apply_override(&mut requirement)?;
-        } else {
-            requirement.source = self.request_source(key, dependency, context)?;
-        }
-        Ok(requirement)
+        })
     }
 
     pub(super) fn apply_override(&self, requirement: &mut Requirement) -> PmResult<()> {
@@ -144,8 +147,12 @@ impl Catalog<'_> {
                 }
                 SourceRequest::Artifact(lexical(&declaration.base.join(path)))
             }
-            PackageSource::Default if key.is_system_library() => SourceRequest::System,
-            PackageSource::Default => SourceRequest::Registry(
+            PackageSource::Default
+                if *key == Key::from_coordinate(&ConeCoordinate::reserved_core()) =>
+            {
+                SourceRequest::ImplicitCore
+            }
+            PackageSource::Default => SourceRequest::Default(
                 declaration
                     .registry
                     .clone()
@@ -165,6 +172,7 @@ impl Catalog<'_> {
         &self,
         coordinate: &ConeCoordinate,
         entries: &[registry::RegistryDependency],
+        registry: &RegistryUrl,
     ) -> PmResult<Vec<Requirement>> {
         let target = self.dependency_target()?;
         let mut result = entries
@@ -196,7 +204,7 @@ impl Catalog<'_> {
                     {
                         SourceRequest::ImplicitCore
                     }
-                    registry::RegistrySource::Sysroot => SourceRequest::System,
+                    registry::RegistrySource::Sysroot => SourceRequest::Default(registry.clone()),
                 };
                 let mut requirement = Requirement {
                     key: entry.key.clone(),
@@ -245,20 +253,8 @@ impl Catalog<'_> {
             }
             let source = if *coordinate == ConeCoordinate::reserved_core() {
                 SourceRequest::ImplicitCore
-            } else if key.is_system_library() {
-                SourceRequest::ExactArtifact(coordinate.clone())
             } else {
-                let mut source = SourceRequest::Registry(
-                    self.options.default_registry.clone().unwrap_or_default(),
-                );
-                for root in self.options.artifact_roots.clone() {
-                    let candidate = scoop_toolchain::artifact_candidate_path(&root, coordinate);
-                    if self.observe_presence(&candidate)? {
-                        source = SourceRequest::ExactArtifact(coordinate.clone());
-                        break;
-                    }
-                }
-                source
+                SourceRequest::Default(self.options.default_registry.clone().unwrap_or_default())
             };
             dependencies.push(Requirement {
                 key,

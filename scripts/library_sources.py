@@ -1,5 +1,6 @@
 """Authoritative development sources for the Scoop system, base and UI libraries."""
 
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -7,7 +8,9 @@ SYSROOT = ROOT / "sysroot"
 BASE = SYSROOT / "libraries/base"
 UI = SYSROOT / "libraries/ui"
 LIBRARY_VERSIONS = SYSROOT / "libraries/versions.toml"
-CORE_CONES = ("scoop.core", "scoop.test")
+BUNDLED_CONES = tomllib.loads((ROOT / "scripts/release.toml").read_text(encoding="utf-8"))[
+    "bundled_cones"
+]
 PLATFORM_HEADERS = (
     "directory_owner.h",
     "file_handles.h",

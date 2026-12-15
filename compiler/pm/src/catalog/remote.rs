@@ -187,7 +187,7 @@ impl Catalog<'_> {
             })?;
             let target_mismatch = self.target_mismatch(version.supported_targets.as_deref());
             let dependencies = if target_mismatch.is_none() {
-                self.index_requirements(&coordinate, &version.dependencies)?
+                self.index_requirements(&coordinate, &version.dependencies, registry)?
             } else {
                 Vec::new()
             };

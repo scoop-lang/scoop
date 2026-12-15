@@ -1,4 +1,4 @@
 package test.m52
-import scoop.std.*
+import example.values.*
 
 fun main(): Int = identity(answer())

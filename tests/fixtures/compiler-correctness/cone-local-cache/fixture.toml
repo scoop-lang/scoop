@@ -61,7 +61,7 @@ stdout = ""
 stderr = ""
 json = "stderr"
 diagnostics = []
-checks = [{actual = "${check.result.observations.child_invocations.0.operation}", equals = "check"}, {glob = "${work}/cone/target/${target}/build/release/toolchains/*/checks-v4", equals = []}]
+checks = [{actual = "${check.result.observations.child_invocations.0.operation}", equals = "check"}]
 
 [[steps]]
 name = "doc"

@@ -22,7 +22,7 @@ import release_build
 from build_scoop_example import example_sources, stage_examples
 from build_support import ROOT, apple_architecture, build_lock, source_metadata
 from build_tools import extension_name
-from library_sources import BASE, CORE_CONES, UI, public_headers
+from library_sources import BASE, BUNDLED_CONES, UI, public_headers
 from target_catalog import (
     HOST_NAMES,
     host_definition,
@@ -102,7 +102,7 @@ def write_target_metadata(root, args, release, python_version, libraries):
     plan.mkdir(exist_ok=True)
     cone_manifests = [
         tomllib.loads((ROOT / "sysroot/src" / name / "Cone.toml").read_text(encoding="utf-8"))
-        for name in CORE_CONES
+        for name in BUNDLED_CONES
     ]
     manifest = [
         "schema = 1",
@@ -125,7 +125,7 @@ def write_target_metadata(root, args, release, python_version, libraries):
         manifest += [
             f"{key} = {json.dumps(value)}" for key, value in release["targets"][target].items()
         ]
-        manifest.append(f"cones = {json.dumps(CORE_CONES)}")
+        manifest.append(f"cones = {json.dumps(BUNDLED_CONES)}")
     for cone_manifest in cone_manifests:
         cone = cone_manifest["cone"]
         manifest += [
@@ -201,7 +201,7 @@ def host_inputs(args, work, release, python, examples):
         *(src for src, _ in public_headers(ROOT / "runtime", ROOT / "sysroot")),
         ROOT / "sysroot/vendor/ryu/README.scoop.md",
         ROOT / "sysroot/vendor/llvm-project" / build_llvm.VERSION / "patches",
-        *(ROOT / "sysroot/src" / name / "Cone.toml" for name in CORE_CONES),
+        *(ROOT / "sysroot/src" / name / "Cone.toml" for name in BUNDLED_CONES),
         *package_licenses.license_files(ROOT),
         *package_licenses.license_files(BASE),
         *package_licenses.license_files(UI),
@@ -470,6 +470,8 @@ def build_locked(args, release, work, python):
             "scoop-api",
             "-p",
             "scoop-pgo",
+            "-p",
+            "scoop-runtime-builder",
             "--bins",
             "-j",
             str(args.jobs),
@@ -482,21 +484,6 @@ def build_locked(args, release, work, python):
     if windows:
         cargo_output /= args.host
     binaries = [cargo_output / "release" / (name + suffix) for name in TOOLS]
-    subprocess.run(
-        [
-            "cargo",
-            "build",
-            "--release",
-            "--locked",
-            "--manifest-path",
-            ROOT / "scripts/runtime_builder/Cargo.toml",
-            "-j",
-            str(args.jobs),
-        ],
-        cwd=ROOT,
-        env=environment,
-        check=True,
-    )
     builder = cargo_output / "release" / ("scoop-runtime-builder" + suffix)
     helper = work / builder.name
     command_env = environment.copy()

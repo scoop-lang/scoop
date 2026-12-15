@@ -1,6 +1,6 @@
 schema = 1
 [cone]
-group = "scoop"
-name = "scoop.test"
-version = "0.1.0"
+group = "example"
+name = "values"
+version = "1.2.3"
 kind = "library"

@@ -12,7 +12,6 @@ import zipfile
 from pathlib import Path
 
 from build_support import ROOT
-from library_sources import CORE_CONES
 from release_mingw import MINGW_TARGETS, PROBE_C, check_pe, registry_probe
 from target_catalog import HMOS_TARGET, TARGETS, current_host, host_definition
 
@@ -67,7 +66,12 @@ def check_bundle(driver, program, default, jobs):
     if TARGETS[default]["os"] != "darwin":
         # No native installer tools are needed to diagnose the missing project table.
         result = subprocess.run(command, capture_output=True, text=True)
-        if result.returncode != 1 or "missing [tool.bundle] configuration" not in result.stderr:
+        error = json.loads(result.stdout)
+        if (
+            result.returncode != 1
+            or error.get("kind") != "bundle-error"
+            or "[tool.bundle]" not in error.get("message", "")
+        ):
             raise ValueError(f"Unexpected bundle project result: {result.stdout}{result.stderr}")
         return
     record = json.loads(subprocess.check_output([*command, "--format", "app"], text=True))
@@ -103,6 +107,7 @@ def main():
                     f"{component} must not contain slibs or generated API documentation"
                 )
             package.extractall(installed, filter="data")
+    info = tomllib.loads((installed / "share/scoop/toolchain.toml").read_text(encoding="utf-8"))
     available = manifest["hosts"][host]["targets"]
     link, execute = smoke_targets(host, available)
     ios_targets = [t for t in link if TARGETS[t]["os"] == "ios"]
@@ -111,17 +116,11 @@ def main():
     for target in available:
         component = manifest["targets"][target]["target"]
         with tarfile.open(dist / manifest["archives"][component]["path"]) as package:
-            prefix = f"./lib/{target}/"
-            libraries = {
-                name.removeprefix(prefix)
-                for name in package.getnames()
-                if name.startswith(prefix)
-                and "/" not in name.removeprefix(prefix)
-                and name.endswith(".slib")
-            }
-            if libraries != {name + ".slib" for name in CORE_CONES}:
-                raise ValueError(f"Unexpected system libraries for {target}: {libraries}")
             package.extractall(installed, filter="data")
+        for name in info["targets"][target]["cones"]:
+            library = installed / "lib" / target / f"{name}.slib"
+            if not library.is_file():
+                raise ValueError(f"Missing declared toolchain library: {library}")
     release = tomllib.loads((ROOT / "scripts/release.toml").read_text(encoding="utf-8"))
     clang = installed / "libexec/llvm/bin" / ("clang.exe" if windows else "clang")
     actual = subprocess.check_output([clang, "--version"], text=True).splitlines()[0]
@@ -138,9 +137,7 @@ def main():
     (program / "src").mkdir(parents=True, exist_ok=True)
     (program / "Cone.toml").write_text(
         'schema = 1\n[cone]\ngroup = "dev.probe"\nname = "hello"\nversion = "0.1.0"\nkind = "executable"\n'
-        + "[dependencies]\n"
-        + "".join(f'"scoop:{name}" = "0.1.0"\n' for name in CORE_CONES)
-        + '[[native.sources]]\npath = "probe.c"\n'
+        '[[native.sources]]\npath = "probe.c"\n'
         + (
             '[tool.bundle]\nschema = 1\nidentifier = "dev.probe.hello"\n'
             if TARGETS[default]["os"] == "darwin"
@@ -168,7 +165,6 @@ def main():
     )
     if not api["items"] or api["target"] != default:
         raise ValueError("The packaged API command could not read the default target's site")
-    info = tomllib.loads((installed / "share/scoop/toolchain.toml").read_text(encoding="utf-8"))
     plan = (installed / "share/scoop/install/targets.list").read_text().splitlines()
     if (
         list(info["targets"]) != plan

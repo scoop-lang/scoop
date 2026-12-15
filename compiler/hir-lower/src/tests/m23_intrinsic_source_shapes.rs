@@ -66,7 +66,18 @@ fn shared_nominal_producer_preserves_every_intrinsic_family() {
             hir::ClassRepresentation::Declared => continue,
         }
     }
-    assert_eq!(expected.len(), 22);
+    // The synthetic core declares a subset of the registered families.
+    for spec in hir::INTRINSIC_TYPE_REGISTRY {
+        let name = spec.kind.source_name();
+        if module.structs.iter().any(|(_, decl)| decl.name == name)
+            || module.classes.iter().any(|(_, decl)| decl.name == name)
+        {
+            assert!(
+                expected.iter().any(|(_, _, kind)| *kind == spec.kind),
+                "{name}"
+            );
+        }
+    }
 
     for (owner, name, family) in expected {
         let record = public.get(owner).unwrap();

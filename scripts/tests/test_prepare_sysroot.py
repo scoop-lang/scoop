@@ -3,6 +3,7 @@
 import concurrent.futures
 import sys
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -10,7 +11,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import prepare_sysroot
-from library_sources import BASE, CORE_CONES, PLATFORM_HEADERS, SYSROOT, public_headers
+from library_sources import BASE, PLATFORM_HEADERS, SYSROOT, cone_directories, public_headers
 from prepare_sysroot import cone_order, cone_plan, has_target_sources
 from target_catalog import TARGET_FACTS
 
@@ -20,100 +21,17 @@ WINDOWS = "x86_64-pc-windows-msvc-ucrt"
 
 
 class SysrootSelectionTests(unittest.TestCase):
-    def test_sdk_ships_core_and_test_with_platform_headers_from_base(self):
-        self.assertEqual(CORE_CONES, ("scoop.core", "scoop.test"))
+    def test_platform_headers_are_installed_in_the_public_include_tree(self):
         headers = dict(public_headers(prepare_sysroot.ROOT / "runtime", SYSROOT))
         for name in PLATFORM_HEADERS:
             source = BASE / "src/scoop.platform/native" / name
             self.assertTrue(source.is_file(), source)
             self.assertEqual(headers[source], Path("scoop/platform") / name)
 
-    def test_hmos_base_uses_its_own_os_and_complete_dependency_graph(self):
+    def test_hmos_source_conditions_do_not_select_linux(self):
         target = "aarch64-unknown-linux-ohos"
-        with tempfile.TemporaryDirectory() as temporary:
-            plan = cone_plan(prepare_sysroot.ROOT / "sysroot", Path(temporary), target)
-        base, gui = plan["base"], plan["gui"]
-        order = plan["order"]
-        self.assertEqual(
-            set(base),
-            {
-                "scoop.core",
-                "scoop.std",
-                "scoop.test",
-                "scoop.text.backend",
-                "scoop.platform",
-                "scoop.concurrent",
-                "scoop.asyncio",
-                "scoop.cli",
-                "scoop.json",
-                "scoop.markdown",
-                "scoop.log",
-                "scoop.log.console",
-                "scoop.math",
-                "scoop.regex",
-                "scoop.idna",
-                "scoop.charset",
-                "scoop.url",
-                "scoop.crypto",
-                "scoop.compression",
-                "scoop.http",
-                "scoop.tls",
-                "scoop.tls.asyncio",
-                "scoop.http.asyncio",
-                "scoop.http.client",
-                "scoop.http.server",
-                "scoop.os.nix",
-                "scoop.readline",
-                "scoop.terminal",
-                "scoop.terminal.asyncio",
-            },
-        )
-        self.assertEqual(
-            set(gui),
-            {
-                "scoop.graphics",
-                "scoop.graphics.svg",
-                "scoop.graphics.text",
-                "scoop.icons.lucide",
-                "scoop.window",
-                "scoop.surface",
-                "scoop.window.asyncio",
-                "scoop.ui",
-                "scoop.ui.style",
-                "scoop.ui.style.shadcn",
-                "scoop.ui.style.macos",
-                "scoop.ui.style.material",
-                "scoop.ui.style.fluent",
-                "scoop.ui.style.liquidglass",
-                "scoop.ui.component",
-            },
-        )
-        self.assertEqual(order[0], "scoop.core")
-        self.assertLess(order.index("scoop.platform"), order.index("scoop.concurrent"))
-        self.assertLess(order.index("scoop.concurrent"), order.index("scoop.asyncio"))
-        self.assertLess(order.index("scoop.platform"), order.index("scoop.log"))
-        self.assertLess(order.index("scoop.log"), order.index("scoop.log.console"))
-        self.assertLess(order.index("scoop.idna"), order.index("scoop.url"))
-        self.assertLess(order.index("scoop.json"), order.index("scoop.crypto"))
-        self.assertLess(order.index("scoop.asyncio"), order.index("scoop.compression"))
-        self.assertLess(order.index("scoop.charset"), order.index("scoop.http"))
-        self.assertLess(order.index("scoop.tls"), order.index("scoop.tls.asyncio"))
-        self.assertLess(order.index("scoop.http.asyncio"), order.index("scoop.http.client"))
-        self.assertLess(order.index("scoop.http.asyncio"), order.index("scoop.http.server"))
         self.assertTrue(prepare_sysroot.matches_target({"os": "hmos", "env": "ohos"}, target))
         self.assertFalse(prepare_sysroot.matches_target({"os": "linux"}, target))
-
-    def test_markdown_distribution_matches_editor_platform_dependencies(self):
-        for target in [DARWIN, LINUX, WINDOWS, "aarch64-apple-ios", "aarch64-apple-ios-sim"]:
-            with self.subTest(target=target), tempfile.TemporaryDirectory() as work:
-                plan = cone_plan(prepare_sysroot.ROOT / "sysroot", Path(work), target)
-                self.assertIn("scoop.markdown", plan["base"])
-                if target in (DARWIN, LINUX, WINDOWS):
-                    self.assertIn("scoop.ui.markdown", plan["gui"])
-                    order = plan["order"]
-                    self.assertLess(order.index("scoop.markdown"), order.index("scoop.ui.markdown"))
-                else:
-                    self.assertNotIn("scoop.ui.markdown", plan["gui"])
 
     def test_builtin_dependency_order_selects_production_target_edges(self):
         manifest = {
@@ -199,12 +117,35 @@ class SysrootSelectionTests(unittest.TestCase):
                 cone_order(root, root, LINUX)
 
     def test_repository_graph_is_complete_for_every_target(self):
+        sources = {
+            name: tomllib.loads((directory / "Cone.toml").read_text(encoding="utf-8"))
+            for name, directory in cone_directories().items()
+        }
         with tempfile.TemporaryDirectory() as temporary:
-            work = Path(temporary)
-            for target in TARGET_FACTS:
+            for target, facts in TARGET_FACTS.items():
                 with self.subTest(target=target):
-                    order = cone_order(prepare_sysroot.ROOT / "sysroot", work, target)
-                    self.assertIn("scoop.core", order)
+                    plan = cone_plan(SYSROOT, Path(temporary), target)
+                    configured = prepare_sysroot.SYSTEM_CONES.get(facts["os"], sources)
+                    selected = [
+                        name for name in configured if has_target_sources(sources[name], target)
+                    ]
+                    self.assertCountEqual(plan["order"], selected)
+                    self.assertCountEqual(plan["base"] + plan["gui"], selected)
+                    built = set()
+                    gui = set()
+                    for name in plan["order"]:
+                        manifest = sources[name]
+                        cone = manifest["cone"]
+                        key = f"{cone['group']}:{cone['name']}"
+                        deps = set(prepare_sysroot.target_dependencies(manifest, target))
+                        if key != "scoop:scoop.core":
+                            deps.add("scoop:scoop.core")
+                        self.assertFalse(deps - built, f"{key} built before {deps - built}")
+                        if name in plan["base"]:
+                            self.assertFalse(deps & gui, f"base {key} needs GUI {deps & gui}")
+                        else:
+                            gui.add(key)
+                        built.add(key)
 
     def test_conditions_and_empty_selection_keep_compiler_responsibility(self):
         self.assertTrue(has_target_sources({}, LINUX))

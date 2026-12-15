@@ -119,7 +119,7 @@ impl std::fmt::Display for SourceRequest {
                 checkout.repository, checkout.commit
             ),
             Self::ExactArtifact(coordinate) => write!(f, "exact artifact {coordinate}"),
-            Self::System => f.write_str("sysroot/artifact search roots"),
+            Self::Default(registry) => write!(f, "artifact search roots, sysroot or {registry}"),
             Self::ImplicitCore => f.write_str("shared implicit core"),
         }
     }

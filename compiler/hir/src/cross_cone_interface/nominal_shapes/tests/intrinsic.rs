@@ -1,30 +1,10 @@
 use super::*;
-use crate::{IntegerKind, IntrinsicTypeKind, IntrinsicTypeTarget};
+use crate::{IntrinsicTypeKind, IntrinsicTypeTarget};
 
 mod contracts;
 
 fn families() -> impl Iterator<Item = IntrinsicTypeKind> {
-    IntegerKind::ALL
-        .into_iter()
-        .map(IntrinsicTypeKind::Integer)
-        .chain([
-            IntrinsicTypeKind::Unit,
-            IntrinsicTypeKind::Boolean,
-            IntrinsicTypeKind::Char,
-            IntrinsicTypeKind::String,
-            IntrinsicTypeKind::Throwable,
-            IntrinsicTypeKind::Array,
-            IntrinsicTypeKind::MutableArray,
-            IntrinsicTypeKind::Ptr,
-            IntrinsicTypeKind::FunPtr,
-            IntrinsicTypeKind::GcLeafFunPtr,
-        ])
-        .chain(
-            crate::AtomicValueKind::ALL
-                .iter()
-                .copied()
-                .map(IntrinsicTypeKind::Atomic),
-        )
+    crate::INTRINSIC_TYPE_REGISTRY.iter().map(|spec| spec.kind)
 }
 
 #[test]
@@ -48,17 +28,10 @@ fn intrinsic_source_shapes_keep_every_family_and_fixed_tag_through_both_readers(
             [&[0xa2, 0, 6, 1][..], &encode(&representation).unwrap()].concat()
         );
         assert!(encodings.insert(bytes.clone()));
-        assert_eq!(encode(&decode_shape(&shape)).unwrap(), bytes);
-        assert_eq!(
-            decode_shape(&shape).resolve(&mut identities).unwrap(),
-            shape
-        );
-        assert_eq!(
-            decode_shape(&shape).resolve(&mut identities).unwrap(),
-            shape
-        );
+        let decoded = decode_shape(&shape);
+        assert_eq!(encode(&decoded).unwrap(), bytes);
+        assert_eq!(decoded.resolve(&mut identities).unwrap(), shape);
     }
-    assert_eq!(encodings.len(), 22);
 }
 
 #[test]

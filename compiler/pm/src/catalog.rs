@@ -219,7 +219,7 @@ impl<'a> Catalog<'a> {
                     .and_then(|source| self.artifact(path, source))
                     .map(|node| vec![node])
             }
-            SourceRequest::System
+            SourceRequest::Default(_)
             | SourceRequest::ImplicitCore
             | SourceRequest::ExactArtifact(_) => self.search_artifacts(requirement),
         };

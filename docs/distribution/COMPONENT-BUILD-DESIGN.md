@@ -20,7 +20,7 @@ VSIX 每次发行构建一次，供所有宿主安装。每个 target 可以独�
 
 | 单元 | 直接输入 | 输出和使用方 |
 | --- | --- | --- |
-| `host <host>` | 宿主工具链、固定 LLVM 源码和补丁或已有 LLVM／LLDB prefix、Scoop 的 Rust workspace 和外部命令 | 可运行的 `scoop`、`scoopc`、`scoop-link`、`scoop-lsp`、`scoop-pm`、生成器和外部子命令，以及 LLVM／LLDB／Python 的发行文件，装入 `bin-<host>`。供构建用的 LLVM SDK 和内部 `scoop-runtime-builder` 留在工作目录 |
+| `host <host>` | 宿主工具链、固定 LLVM 源码和补丁或已有 LLVM／LLDB prefix、Scoop 的 Rust workspace 和外部命令 | 可运行的 `scoop`、`scoopc`、`scoop-link`、`scoop-lsp`、`scoop-pm`、生成器和外部子命令，以及 LLVM／LLDB／Python 的发行文件，装入 `bin-<host>`。内部 `scoop-runtime-builder` 与编译器在同一次 Cargo 构建中生成，和 LLVM SDK 一起留在工作目录 |
 | `tools` | 扩展、Tree-sitter 语法、npm lockfile、编程 skill | 每个 release 生成一份带 WASM 的 VSIX，和 skill 一起装入全局 `tools`。扩展从用户所选宿主调用相应的 LSP 和调试器 |
 | `vendor-base <target>` | 此目标用到的上游源码、补丁、目标 C／Rust 工具链及适用的 SDK | 准备 OpenSSL、文本、URL、PCRE2、压缩及适用的 unwind 等目标头文件和机器库，供 base 编译与组装。相同的源码选择也用于制作可选 vendor 源码包 |
 | `base <target>` | 已构建的宿主 Scoop 命令与 runtime builder、目标基础原生依赖、基础 Cone 和 runtime 源码 | 基础 Cone 的 release `.slib`、四种 runtime 归档及各自的 `index.cbor`。将它们和应用链接所需的基础原生库装入 `lib-base-<target>` |
